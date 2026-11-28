@@ -103,9 +103,9 @@ if len(sys.argv) == 3 and sys.argv[1] == "--preview":
 def segment_mask(count, gap=0.22, slant=0.35, ss=4):
     yy, xx = np.mgrid[0:H * ss, 0:W * ss].astype(float)
     yy, xx = (yy + 0.5) / ss, (xx + 0.5) / ss
-    # Shear: lower rows shift left, giving the forward lean. Slant in segment widths per bar height.
+    # Shear: upper rows shift right, so segments lean forward like "/". Slant in segment widths.
     seg_w = W / count
-    u = (xx + (1 - yy / H) * slant * seg_w) / seg_w
+    u = (xx + (yy / H) * slant * seg_w) / seg_w
     # Gaps only between segments (u = 1 .. count-1), so both ends stay straight at the texture edge.
     inside = ~((u >= 1) & (u < count) & ((u % 1.0) < gap))
     m = inside.reshape(H, ss, W, ss).mean(axis=(1, 3))
