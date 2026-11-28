@@ -15,6 +15,9 @@ local statusbars = {
     ["Borometer Segmente 20"] = "segmente20",
     ["Borometer Segmente 10"] = "segmente10",
     ["Borometer Segmente 5"] = "segmente5",
+    ["Borometer Klinge"] = "klinge",
+    ["Borometer Klinge Segmente"] = "klinge_segmente",
+    ["Borometer Klinge Raster"] = "klinge_raster",
 }
 local backgrounds = {
     ["Borometer Hintergrund"] = "hintergrund",
@@ -22,6 +25,9 @@ local backgrounds = {
     ["Borometer Segmente 20 Hintergrund"] = "segmente20_hg",
     ["Borometer Segmente 10 Hintergrund"] = "segmente10_hg",
     ["Borometer Segmente 5 Hintergrund"] = "segmente5_hg",
+    ["Borometer Klinge Hintergrund"] = "klinge_hg",
+    ["Borometer Klinge Segmente Hintergrund"] = "klinge_segmente_hg",
+    ["Borometer Klinge Raster Hintergrund"] = "klinge_raster_hg",
 }
 
 -- Global table for addons without LibSharedMedia: name -> file path.

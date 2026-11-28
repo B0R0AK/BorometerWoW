@@ -153,3 +153,68 @@ if len(sys.argv) == 3 and sys.argv[1] == "--preview":
     seg_png = pathlib.Path(sys.argv[2]).with_name("media-segmente.png")
     img.save(seg_png)
     print("preview", seg_png)
+
+
+# --- Klinge: flat, Destiny-like look (inspired, not copied) -----------------------------------
+# Thin flat body, bright 1px lip, both ends cut diagonally ("/" like the segments),
+# optional long segments with hairline gaps and fine tick marks.
+def blade_mask(cut=0.045, gaps=(), gap_w=3.0, ss=4):
+    yy, xx = np.mgrid[0:H * ss, 0:W * ss].astype(float)
+    yy, xx = (yy + 0.5) / ss, (xx + 0.5) / ss
+    lean = (yy / H) * cut * W  # 0 at the top, cut*W at the bottom
+    inside = (xx >= cut * W - lean) & (xx <= W - lean)  # top-left and bottom-right cut away
+    for g in gaps:  # gap centers as fraction of the width, same lean as the ends
+        c = g * W + cut * W / 2 - lean
+        inside &= np.abs(xx - c) > gap_w / 2
+    return inside.reshape(H, ss, W, ss).mean(axis=(1, 3))
+
+
+def blade_shade(ticks=0):
+    shade = np.full((H, W), 0.90)
+    shade[:3] = 1.0           # bright lip
+    shade[3:5] = 0.80         # thin dark line under it, gives the crisp HUD edge
+    shade[-3:] = 0.68         # bottom seam
+    if ticks:
+        shade[5:-3][:, (np.arange(W) % (W // ticks)) == 0] *= 0.78
+    return shade
+
+
+blades = {
+    "klinge": (blade_shade(), blade_mask()),
+    "klinge_segmente": (blade_shade(), blade_mask(gaps=(1 / 3, 2 / 3))),
+    "klinge_raster": (blade_shade(ticks=16), blade_mask()),
+}
+for name, (shade, m) in blades.items():
+    write_tga(name + ".tga", shade, m)
+    write_tga(name + "_hg.tga", 0.28 + 0.08 * v, m)
+print("wrote", ", ".join(blades), "(+ _hg)")
+
+if len(sys.argv) == 3 and sys.argv[1] == "--preview":
+    from PIL import Image, ImageDraw
+
+    def blade_bar(name, color, fill, height):
+        shade, m = blades[name]
+        bgshade = 0.28 + 0.08 * v
+        cut = int(W * fill)
+        rgb = np.where(x[..., None] < cut, shade[..., None] * np.array(color),
+                       bgshade[..., None] * np.array((60, 45, 25)) * 2.2)
+        a = m[..., None]
+        out_ = (np.array((6, 4, 2)) * (1 - a) + rgb * a).clip(0, 255).astype(np.uint8)
+        # Show it the way a nameplate would: squashed to a thin bar.
+        return Image.fromarray(out_).resize((W * 2, height), Image.LANCZOS)
+
+    rows = [("Klinge", "klinge", (244, 236, 225), 0.68), ("Klinge, Gegner", "klinge", (224, 100, 79), 0.52),
+            ("Klinge, Boss", "klinge", (224, 166, 74), 0.81),
+            ("Klinge Segmente", "klinge_segmente", (111, 168, 216), 0.58),
+            ("Klinge Segmente", "klinge_segmente", (244, 236, 225), 1.0),
+            ("Klinge Raster", "klinge_raster", (140, 193, 105), 0.74)]
+    pad, label, h = 22, 230, 22
+    img = Image.new("RGB", (label + W * 2 + pad, pad + len(rows) * (h + pad)), (6, 4, 2))
+    d = ImageDraw.Draw(img)
+    for i, (txt, n, c, f) in enumerate(rows):
+        top = pad + i * (h + pad)
+        d.text((16, top + 5), txt, fill=(224, 166, 74))
+        img.paste(blade_bar(n, c, f, h), (label, top))
+    p_ = pathlib.Path(sys.argv[2]).with_name("media-klinge.png")
+    img.save(p_)
+    print("preview", p_)

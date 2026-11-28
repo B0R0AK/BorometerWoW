@@ -115,3 +115,4 @@ Gebaut: Cast-Balken, Auren (AuraContainer), Frame-Extras, Cooldown Manager, Boss
 | M4 | Wird LibSharedMedia auch dann gefunden, wenn Borometer_Media vor dem Addon mit der Bibliothek lädt (Nachregistrierung über `ADDON_LOADED`)? |
 | M5 | Segmente: schneidet die StatusBar die Textur beim Füllen ab (Segmente bleiben stehen) oder staucht sie (Segmente wandern)? Nur beim Abschneiden passt die Füllung zum Segment-Hintergrund. |
 | M6 | Segmente: Bietet Plater für den Leistenhintergrund eine Texturwahl aus LibSharedMedia, damit `Segmente … Hintergrund` dieselben Lücken zeigt? |
+| M7 | Klinge: Das rechte schräge Ende ist nur bei voller Leiste sichtbar (die Füllung schneidet es ab). Sieht der gerade Füllrand bei Teilfüllung neben dem schrägen Hintergrund gut aus? |
