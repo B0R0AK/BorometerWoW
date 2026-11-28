@@ -122,8 +122,8 @@ def segmented(count):
     return shade, m
 
 
-segs = {n: segmented(n) for n in (10, 5)}
-print("wrote segmente10, segmente5 (+ _hg)")
+segs = {n: segmented(n) for n in (20, 10, 5)}
+print("wrote segmente20, segmente10, segmente5 (+ _hg)")
 
 if len(sys.argv) == 3 and sys.argv[1] == "--preview":
     from PIL import Image, ImageDraw
@@ -138,7 +138,8 @@ if len(sys.argv) == 3 and sys.argv[1] == "--preview":
         canvas = np.array((6, 4, 2)) * (1 - alpha) + rgb * alpha
         return Image.fromarray(canvas.clip(0, 255).astype(np.uint8))
 
-    rows = [("10 Segmente", 10, (244, 236, 225), 0.73), ("10, Gesundheit", 10, (140, 193, 105), 0.45),
+    rows = [("20 Segmente", 20, (244, 236, 225), 0.83), ("20, Gesundheit", 20, (140, 193, 105), 0.38),
+            ("10 Segmente", 10, (244, 236, 225), 0.73), ("10, Gesundheit", 10, (140, 193, 105), 0.45),
             ("10, Mana", 10, (0, 112, 222), 0.90), ("5 Segmente", 5, (224, 166, 74), 0.60),
             ("5, Wut", 5, (224, 100, 79), 0.30)]
     pad, label = 10, 100
