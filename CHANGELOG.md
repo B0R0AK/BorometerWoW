@@ -9,3 +9,4 @@
 - Datenschicht (`Data`): nach dem Kampf Schaden und Heilung der letzten Sitzung als Klartext kopieren, bis zu 10 Kämpfe im Speicher.
 - Ring (`Ring`): Auswertung als Glutring mit Anteilen je Quelle, Quellenliste, Tabs Schaden/Heilung. `/bm ring [demo]`.
 - Tools: `tools/gen-media.py` erzeugt die Ring-Texturen.
+- Neues Begleit-Addon `Borometer_Media`: sechs Leistentexturen (Glatt, Glanz, Kante, Glut, Rillen, Welle) und ein Hintergrund, registriert über LibSharedMedia für Plater und andere Addons. Erzeugt mit `tools/gen-bars.py --preview <png>`, Vorschau in `docs/media-vorschau.png`.

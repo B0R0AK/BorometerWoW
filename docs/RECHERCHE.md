@@ -105,3 +105,11 @@ Gebaut: Cast-Balken, Auren (AuraContainer), Frame-Extras, Cooldown Manager, Boss
 | R3 | Liefert `GetAvailableCombatSessions()` aufsteigende `sessionID`? (Code nimmt die größte.) Ist die Sitzung 1 s nach `PLAYER_REGEN_ENABLED` schon Klartext (3 Versuche im Abstand 1,5 s)? |
 | R4 | Bleiben `name`/`sourceGUID` in Instanzen nach dem Kampf geheim? Dann zeigt der Ring den Klassennamen. |
 | R5 | Classic ("WoW Forever"): `C_DamageMeter` fehlt dort. Der Ring liest nur `ns.Data`-Snapshots, eine Combat-Log-Quelle für Classic ist noch nicht gebaut. |
+
+## Borometer_Media (Leistentexturen): im Spiel prüfen
+| # | Frage |
+|---|---|
+| M1 | Erscheinen die sechs Leisten (`Borometer Glatt` … `Borometer Welle`) und `Borometer Hintergrund` in Platers Textur-Auswahl (Gesundheit, Mana/Ressource, Zauberleiste)? |
+| M2 | Platynator: Liest er Leistentexturen aus LibSharedMedia? Nicht belegt (weder Doku noch Quellcode geprüft). Falls nein, bleiben nur seine eigenen Designs; die Pfade stehen dann in der globalen Tabelle `BorometerMedia`. |
+| M3 | Wirken die Texturen bei 4–8 px Plakettenhöhe noch sauber (Kante unten, Rillen, Welle), oder flimmern sie beim Skalieren? |
+| M4 | Wird LibSharedMedia auch dann gefunden, wenn Borometer_Media vor dem Addon mit der Bibliothek lädt (Nachregistrierung über `ADDON_LOADED`)? |

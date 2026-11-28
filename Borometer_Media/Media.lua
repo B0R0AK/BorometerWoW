@@ -1,0 +1,45 @@
+-- Registers the Borometer bar textures with LibSharedMedia-3.0.
+-- Brings no copy of the library: Plater, SharedMedia, Details! and most UI packs embed it.
+-- If none has loaded it yet, we retry on every ADDON_LOADED until one does.
+local _, ns = ...
+
+local PATH = "Interface\\AddOns\\Borometer_Media\\Textures\\"
+
+local statusbars = {
+    ["Borometer Glatt"] = "glatt",
+    ["Borometer Glanz"] = "glanz",
+    ["Borometer Kante"] = "kante",
+    ["Borometer Glut"] = "glut",
+    ["Borometer Rillen"] = "rillen",
+    ["Borometer Welle"] = "welle",
+}
+local backgrounds = {
+    ["Borometer Hintergrund"] = "hintergrund",
+}
+
+-- Global table for addons without LibSharedMedia: name -> file path.
+BorometerMedia = { statusbar = {}, background = {} }
+for name, file in pairs(statusbars) do BorometerMedia.statusbar[name] = PATH .. file .. ".tga" end
+for name, file in pairs(backgrounds) do BorometerMedia.background[name] = PATH .. file .. ".tga" end
+ns.media = BorometerMedia
+
+local function register()
+    local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
+    if not LSM then return false end
+    for kind, list in pairs(BorometerMedia) do
+        for name, path in pairs(list) do
+            LSM:Register(kind, name, path)
+        end
+    end
+    return true
+end
+
+if not register() then
+    local f = CreateFrame("Frame")
+    f:RegisterEvent("ADDON_LOADED")
+    f:SetScript("OnEvent", function(self)
+        if register() then
+            self:UnregisterEvent("ADDON_LOADED")
+        end
+    end)
+end
