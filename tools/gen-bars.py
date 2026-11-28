@@ -95,3 +95,60 @@ if len(sys.argv) == 3 and sys.argv[1] == "--preview":
     img = img.resize((img.width * 2, img.height * 2), Image.NEAREST)
     img.save(sys.argv[2])
     print("preview", sys.argv[2])
+
+
+# --- Segmentierte Leisten: schräge Blöcke mit durchsichtigen Lücken -----------------------------
+# Fill and background share the same mask, so empty segments show as dark blocks in the same shape.
+# Rendered 4x supersampled for clean slanted edges.
+def segment_mask(count, gap=0.22, slant=0.35, ss=4):
+    yy, xx = np.mgrid[0:H * ss, 0:W * ss].astype(float)
+    yy, xx = (yy + 0.5) / ss, (xx + 0.5) / ss
+    # Shear: lower rows shift left, giving the forward lean. Slant in segment widths per bar height.
+    seg_w = W / count
+    u = (xx + (1 - yy / H) * slant * seg_w) / seg_w
+    # Gaps only between segments (u = 1 .. count-1), so both ends stay straight at the texture edge.
+    inside = ~((u >= 1) & (u < count) & ((u % 1.0) < gap))
+    m = inside.reshape(H, ss, W, ss).mean(axis=(1, 3))
+    return m
+
+
+def segmented(count):
+    m = segment_mask(count)
+    shade = 1.0 - 0.22 * v ** 1.2
+    shade[0] = 1.0
+    shade[-2:] *= 0.70
+    write_tga(f"segmente{count}.tga", shade, m)
+    write_tga(f"segmente{count}_hg.tga", 0.30 + 0.10 * v, m)
+    return shade, m
+
+
+segs = {n: segmented(n) for n in (10, 5)}
+print("wrote segmente10, segmente5 (+ _hg)")
+
+if len(sys.argv) == 3 and sys.argv[1] == "--preview":
+    from PIL import Image, ImageDraw
+
+    def bar(n, color, fill, bgcol=(60, 45, 25)):
+        shade, m = segs[n]
+        bgshade = 0.30 + 0.10 * v
+        cut = int(W * fill)
+        rgb = np.where(x[..., None] < cut, shade[..., None] * np.array(color),
+                       bgshade[..., None] * np.array(bgcol) * 2.2)
+        alpha = m[..., None]
+        canvas = np.array((6, 4, 2)) * (1 - alpha) + rgb * alpha
+        return Image.fromarray(canvas.clip(0, 255).astype(np.uint8))
+
+    rows = [("10 Segmente", 10, (244, 236, 225), 0.73), ("10, Gesundheit", 10, (140, 193, 105), 0.45),
+            ("10, Mana", 10, (0, 112, 222), 0.90), ("5 Segmente", 5, (224, 166, 74), 0.60),
+            ("5, Wut", 5, (224, 100, 79), 0.30)]
+    pad, label = 10, 100
+    img = Image.new("RGB", (label + W + pad * 2, pad + len(rows) * (H + pad)), (6, 4, 2))
+    d = ImageDraw.Draw(img)
+    for i, (txt, n, c, f) in enumerate(rows):
+        top = pad + i * (H + pad)
+        d.text((8, top + 10), txt, fill=(224, 166, 74))
+        img.paste(bar(n, c, f), (label, top))
+    img = img.resize((img.width * 2, img.height * 2), Image.LANCZOS)
+    seg_png = pathlib.Path(sys.argv[2]).with_name("media-segmente.png")
+    img.save(seg_png)
+    print("preview", seg_png)

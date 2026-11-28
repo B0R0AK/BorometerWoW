@@ -113,3 +113,5 @@ Gebaut: Cast-Balken, Auren (AuraContainer), Frame-Extras, Cooldown Manager, Boss
 | M2 | Platynator: Liest er Leistentexturen aus LibSharedMedia? Nicht belegt (weder Doku noch Quellcode geprüft). Falls nein, bleiben nur seine eigenen Designs; die Pfade stehen dann in der globalen Tabelle `BorometerMedia`. |
 | M3 | Wirken die Texturen bei 4–8 px Plakettenhöhe noch sauber (Kante unten, Rillen, Welle), oder flimmern sie beim Skalieren? |
 | M4 | Wird LibSharedMedia auch dann gefunden, wenn Borometer_Media vor dem Addon mit der Bibliothek lädt (Nachregistrierung über `ADDON_LOADED`)? |
+| M5 | Segmente: schneidet die StatusBar die Textur beim Füllen ab (Segmente bleiben stehen) oder staucht sie (Segmente wandern)? Nur beim Abschneiden passt die Füllung zum Segment-Hintergrund. |
+| M6 | Segmente: Bietet Plater für den Leistenhintergrund eine Texturwahl aus LibSharedMedia, damit `Segmente … Hintergrund` dieselben Lücken zeigt? |

@@ -12,9 +12,14 @@ local statusbars = {
     ["Borometer Glut"] = "glut",
     ["Borometer Rillen"] = "rillen",
     ["Borometer Welle"] = "welle",
+    ["Borometer Segmente 10"] = "segmente10",
+    ["Borometer Segmente 5"] = "segmente5",
 }
 local backgrounds = {
     ["Borometer Hintergrund"] = "hintergrund",
+    -- Same gaps as the segmented bars; pick the matching one as bar background.
+    ["Borometer Segmente 10 Hintergrund"] = "segmente10_hg",
+    ["Borometer Segmente 5 Hintergrund"] = "segmente5_hg",
 }
 
 -- Global table for addons without LibSharedMedia: name -> file path.
