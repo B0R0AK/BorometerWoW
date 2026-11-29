@@ -116,11 +116,17 @@ if len(sys.argv) == 3 and sys.argv[1] == "--preview":
 # --- Segmentierte Leisten: schräge Blöcke mit durchsichtigen Lücken -----------------------------
 # Fill and background share the same mask, so empty segments show as dark blocks in the same shape.
 # Rendered 4x supersampled for clean slanted edges.
-def segment_mask(count, gap=0.22, slant=0.35, slanted_ends=False, ss=4):
+# Lean of every segment over the full bar height, in base pixels. Same angle for 20, 10 and 5.
+# 4.5 px looked almost vertical on a 260x26 nameplate; 10 px (stage A) was chosen in-game.
+LEAN = 10
+
+
+def segment_mask(count, gap=0.22, slanted_ends=False, ss=4):
     yy, xx = np.mgrid[0:H * ss, 0:W * ss].astype(float)
     yy, xx = (yy + 0.5) / ss, (xx + 0.5) / ss
     # Shear: upper rows shift right, so segments lean forward like "/". Slant in segment widths.
     seg_w = W / count
+    slant = LEAN * S / seg_w
     u = (xx + (yy / H) * slant * seg_w) / seg_w
     if not slanted_ends:
         # Gaps only between segments (u = 1 .. count-1), both ends straight at the texture edge.
