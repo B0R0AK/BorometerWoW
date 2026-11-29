@@ -1,0 +1,68 @@
+local _, ns = ...
+
+-- Display names and groups for the skin switches. A skin missing here still shows, under
+-- "Weitere" with its internal name, so a new skin never disappears from the panel.
+ns.SkinLabels = {
+    groups = { "Charakter", "Fenster", "Händler & Post", "Sammlung & Inhalte", "Gruppe & Gilde",
+        "System", "Addons", "Weitere" },
+    skins = {
+        CharacterFrame = { "Charakterfenster", "Charakter" },
+        Talents = { "Talente & Zauberbuch", "Charakter" },
+        InspectFrame = { "Inspizieren", "Charakter" },
+        DressUpFrame = { "Anprobe", "Charakter" },
+        Bags = { "Taschen", "Charakter" },
+        BankFrame = { "Bank", "Charakter" },
+
+        GossipFrame = { "Gespräche (Gossip)", "Fenster" },
+        QuestFrame = { "Quests", "Fenster" },
+        QuestLogPopupDetailFrame = { "Quest-Details", "Fenster" },
+        ItemTextFrame = { "Bücher & Briefe", "Fenster" },
+        WorldMap = { "Weltkarte", "Fenster" },
+        TaxiFrame = { "Flugmeister", "Fenster" },
+        LootFrame = { "Beute", "Fenster" },
+        StaticPopups = { "Dialoge", "Fenster" },
+        Tooltips = { "Tooltips", "Fenster" },
+
+        MerchantFrame = { "Händler", "Händler & Post" },
+        MailFrame = { "Briefkasten", "Händler & Post" },
+        OpenMailFrame = { "Brief lesen", "Händler & Post" },
+        TradeFrame = { "Handel", "Händler & Post" },
+        AuctionHouseFrame = { "Auktionshaus", "Händler & Post" },
+        ClassTrainerFrame = { "Lehrer", "Händler & Post" },
+        TabardFrame = { "Wappenrock", "Händler & Post" },
+        ItemSocketingFrame = { "Sockel", "Händler & Post" },
+
+        CollectionsJournal = { "Sammlungen", "Sammlung & Inhalte" },
+        EncounterJournal = { "Abenteuerführer", "Sammlung & Inhalte" },
+        AchievementFrame = { "Erfolge", "Sammlung & Inhalte" },
+        ProfessionsFrame = { "Berufe", "Sammlung & Inhalte" },
+        ProfessionsBookFrame = { "Berufsbuch", "Sammlung & Inhalte" },
+        CalendarFrame = { "Kalender", "Sammlung & Inhalte" },
+
+        FriendsFrame = { "Freunde", "Gruppe & Gilde" },
+        PVEFrame = { "Gruppensuche", "Gruppe & Gilde" },
+        LFGParentFrame = { "Gruppensuche (Forever)", "Gruppe & Gilde" },
+        RaidParentFrame = { "Schlachtzug", "Gruppe & Gilde" },
+        CommunitiesFrame = { "Gilde & Communities", "Gruppe & Gilde" },
+        GuildBankFrame = { "Gildenbank", "Gruppe & Gilde" },
+        GuildRegistrarFrame = { "Gildenregistrierung", "Gruppe & Gilde" },
+        PetitionFrame = { "Satzung", "Gruppe & Gilde" },
+
+        GameMenuFrame = { "Spielmenü", "System" },
+        SettingsPanel = { "Einstellungen", "System" },
+        AddonList = { "Addon-Liste", "System" },
+        ChatConfigFrame = { "Chat-Einstellungen", "System" },
+        HelpFrame = { "Hilfe", "System" },
+        MacroFrame = { "Makros", "System" },
+        TimeManagerFrame = { "Uhr & Stoppuhr", "System" },
+
+        DamageMeter = { "Blizzard Damage Meter", "Addons" },
+        Baganator = { "Baganator", "Addons" },
+    },
+}
+
+function ns.SkinLabels:Get(name)
+    local entry = self.skins[name]
+    if entry then return entry[1], entry[2] end
+    return name, "Weitere"
+end

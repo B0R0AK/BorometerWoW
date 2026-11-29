@@ -7,6 +7,8 @@ local help = {
     "/bm ring [demo] - Auswertung (Glutring) zeigen, demo = Testdaten",
     "/bm unlock - eigene Frames (XP-Balken, Auswertung) verschieben an/aus",
     "/bm scale <0.4-1.15|auto|off> - UI-Skalierung, auto = pixelgenau",
+    "/bm skins - Skins einzeln an/aus (Fenster), /bm skins list - Liste im Chat",
+    "/bm skin <name> on|off - einen Skin schalten (wirkt nach /reload)",
     "/bm windows reset - gemerkte Fensterpositionen löschen",
     "/bm windows mod <none|shift|ctrl|alt> - Taste zum Ziehen von Fenstern",
     "/bm module <name> on|off - Modul schalten",
@@ -22,6 +24,12 @@ SlashCmdList.BOROMETER = function(msg)
         ns.Mover:Toggle()
     elseif cmd == "ring" and ns.Ring then
         ns.Ring:Toggle(a == "demo")
+    elseif cmd == "skins" and a == "list" then
+        ns.SkinsPanel:PrintList()
+    elseif cmd == "skins" then
+        ns.SkinsPanel:Toggle()
+    elseif cmd == "skin" and a and (b == "on" or b == "off") then
+        ns.SkinsPanel:Set(a, b == "on")
     elseif cmd == "scale" and ns.UIScale then
         ns.UIScale:Set(a and a:lower())
     elseif cmd == "windows" and a == "reset" then

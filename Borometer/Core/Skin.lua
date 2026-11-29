@@ -7,9 +7,12 @@ ns.Skin = Skin
 
 local pending = {}  -- addonName -> array of skins
 local applied = {}
+local all, byName = {}, {}  -- registration order, for the options panel
 
 local function run(skin)
     if applied[skin.name] then return end
+    -- Master switch: the "Skins" module. Off means no skin runs at all (after /reload).
+    if not ns.Config:IsModuleEnabled("Skins") then return end
     if not ns.Config:Get("skins").enabled[skin.name] then return end
     applied[skin.name] = true
     -- A window addon can load in combat (opened from a keybind). Skins hook scripts and change
@@ -17,9 +20,13 @@ local function run(skin)
     ns.Combat:Defer(ns.Debug.Guard, "Skin:" .. skin.name, skin.fn)
 end
 
--- addon = name of the Blizzard addon providing the frame, or nil for always-loaded UI.
+-- addon = name of the Blizzard (or third-party) addon providing the frame, or nil for
+-- always-loaded UI.
 function Skin:Register(name, addon, fn)
+    assert(not byName[name], "duplicate skin " .. name)
     local skin = { name = name, addon = addon, fn = fn }
+    all[#all + 1] = skin
+    byName[name] = skin
     local key = addon or "*"
     pending[key] = pending[key] or {}
     table.insert(pending[key], skin)
@@ -49,3 +56,26 @@ end)
 ns.Events:Register("ADDON_LOADED", Skin, function(_, _, addon)
     if ns.Config.ready then runList(pending[addon]) end
 end)
+
+-- Read side for the options panel. Skins cannot be undone at runtime (art is hidden, hooks stay),
+-- so a switch takes effect after /reload; IsApplied tells whether one already ran this session.
+function Skin:List()
+    local out = {}
+    for i, skin in ipairs(all) do out[i] = { name = skin.name, addon = skin.addon } end
+    return out
+end
+
+function Skin:IsEnabled(name)
+    return ns.Config:Get("skins").enabled[name] ~= false
+end
+
+function Skin:SetEnabled(name, state)
+    if not byName[name] then return false end
+    ns.Config:Get("skins").enabled[name] = state and true or false
+    return true
+end
+
+function Skin:IsApplied(name)
+    return applied[name] == true
+end
+
