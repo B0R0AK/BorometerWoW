@@ -639,4 +639,62 @@ test("tooltips: recolor after Blizzard re-applies the backdrop", function()
     assert(tip.NineSlice.center and tip.NineSlice.center[1] == ns.Theme.color.comb[1])
 end)
 
+-- skins module + Baganator --------------------------------------------------------------
+test("skins panel: builds, switches one skin and all, list and slash", function()
+    SlashCmdList.BOROMETER("skins")
+    local list = ns.Skin:List()
+    assert(#list > 40, "skins " .. #list)
+    SlashCmdList.BOROMETER("skin Tooltips off")
+    assert(not ns.Skin:IsEnabled("Tooltips") and ns.Config:Get("skins").enabled.Tooltips == false)
+    SlashCmdList.BOROMETER("skin Nope off")  -- unknown name only prints
+    ns.SkinsPanel:SetAll(false)
+    for _, s in ipairs(ns.Skin:List()) do assert(not ns.Skin:IsEnabled(s.name)) end
+    ns.SkinsPanel:SetAll(true)
+    SlashCmdList.BOROMETER("skins list")
+    SlashCmdList.BOROMETER("skins")  -- closes
+end)
+
+test("skins: a switched-off skin does not run, master switch stops all", function()
+    local ran = {}
+    ns.Skin:Register("OffOne", "Blizzard_OffOne", function() ran.one = true end)
+    ns.Skin:SetEnabled("OffOne", false)
+    S.loaded.Blizzard_OffOne = true
+    S.fire("ADDON_LOADED", "Blizzard_OffOne")
+    assert(not ran.one)
+    ns.Config:Get("modules").Skins = false
+    ns.Skin:Register("Master", "Blizzard_Master", function() ran.master = true end)
+    S.loaded.Blizzard_Master = true
+    S.fire("ADDON_LOADED", "Blizzard_Master")
+    ns.Config:Get("modules").Skins = nil
+    assert(not ran.master, "ran with master switch off")
+end)
+
+local function baganator(current)
+    local listeners, frames = {}, {}
+    Baganator = { API = { Skins = {
+        GetCurrentSkin = function() return current end,
+        GetAllFrames = function() return frames end,
+        RegisterListener = function(fn) listeners[#listeners + 1] = fn end,
+    } } }
+    return listeners, frames
+end
+
+test("baganator: existing and new regions skinned, art stays hidden", function()
+    local listeners, frames = baganator("blizzard")
+    local early = S.newWidget(); early.Left, early.Middle, early.Right = S.newWidget(), S.newWidget(), S.newWidget()
+    function early:GetFontString() end
+    frames[1] = { regionType = "Button", region = early }
+    S.loaded.Baganator = true
+    S.fire("ADDON_LOADED", "Baganator")
+    assert(early.Left.alpha == 0, "region created before the hook not skinned")
+    assert(#listeners == 1)
+    local view = S.newWidget(); view.NineSlice, view.Bg = S.newWidget(), S.newWidget()
+    listeners[1]({ regionType = "ButtonFrame", region = view })
+    assert(view.NineSlice.alpha == 0 and view.Bg.alpha == 0)
+    view.Bg:SetAlpha(0.7)  -- Baganator's transparency setting
+    assert(view.Bg.alpha == 0, "Baganator restored its background")
+    listeners[1]({ regionType = "Divider", region = S.newWidget() })  -- unknown types are ignored
+    listeners[1]("garbage")
+end)
+
 print(("OK %d tests"):format(passed))

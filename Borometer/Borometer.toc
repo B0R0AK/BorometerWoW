@@ -26,6 +26,7 @@ Skins\Talents.lua
 Skins\Windows.lua
 Skins\Tooltips.lua
 Skins\Bags.lua
+Skins\Baganator.lua
 
 Modules\DamageMeterSkin\Entries.lua
 Modules\DamageMeterSkin\DamageMeterSkin.lua
@@ -38,3 +39,5 @@ Modules\UIScale\UIScale.lua
 Modules\WindowMover\WindowMover.lua
 Modules\XPBar\XPBar.lua
 Modules\Minimap\Minimap.lua
+Modules\Skins\Labels.lua
+Modules\Skins\Skins.lua

@@ -135,4 +135,12 @@ Quelle: Blizzards UI-Code im Spiegel `Gethe/wow-ui-source`, Branch `forever` (na
 | F13 | Tooltips: Hintergrund dunkel, Qualitätsfarbe der Item-Tooltips bleibt sichtbar? Kein Taint beim Gesundheitsbalken (`GameTooltipStatusBar`, secureMixin) | Tooltips |
 | F14 | Taschen: Slots nach Taschenwechsel und Sortieren, Qualitätsrahmen sichtbar, Taschen-Portrait anklickbar | Bags |
 | F15 | Fenster, das im Kampf zum ersten Mal geöffnet wird: bleibt unverändert bis Kampfende, dann geskinnt, kein `ADDON_ACTION_BLOCKED` | Skin-Registry |
+| F16 | `/bm skins`: Fenster lesbar, Schalter merken sich nach `/reload`, „nach /reload“-Hinweis stimmt, Hauptschalter aus = kein Skin | Skins |
+| F17 | Baganator (Theme „Blizzard“): Rahmen, Slots, Knöpfe, Suchfeld, Tabs, Scrollbalken; Transparenz-Regler in Baganator bringt Blizzards Rahmen nicht zurück; anderes Baganator-Theme = Hinweis im Chat, kein Skin | Baganator |
+
+### Baganator (Stand 2026-11-29, Version 855)
+Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Skinner (`jncl/Skinner`, `AddonSkins/Baganator.lua`). Das offizielle Repo war nicht erreichbar. TOC: `## Interface: 120100, 120105, 16001, …`, also auch Forever.
+- `Baganator.API.Skins.RegisterListener(fn)`: `fn({ regionType, region, tags })` für jede neu erzeugte Region, nach Baganators eigenem Skin. `GetAllFrames()` liefert die schon erzeugten, `GetCurrentSkin()` den Schlüssel des aktiven Themes (`blizzard`, `dark`, `elvui` …).
+- `regionType`: ButtonFrame, ItemButton, Button, IconButton, SearchBox, EditBox, TabButton, TopTabButton, SideTabButton, TrimScrollBar, CheckBox, Slider, InsetFrame, CornerWidget, Dropdown, Divider.
+- Das Theme „blizzard“ setzt `Bg`, `TopTileStreaks`, `NineSlice` und die klassischen Rahmenteile bei jeder Einstellungsänderung per `SetAlpha` neu.
 

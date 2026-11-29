@@ -18,4 +18,6 @@
 - Skins für alle übrigen Fenster (`Skins/Window.lua`, `Skins/Windows.lua`): ein allgemeiner Fenster-Skin für Blizzards Vorlagen (PortraitFrame, ButtonFrame, BasicFrame, DefaultPanel, Dialoge) mit Titelleiste, Inset, Tabs (unten, oben, seitlich, TabSystem), Knöpfen, Eingabefeldern und Scrollbalken. Gilt für 39 Fenster plus Weltkarte und Dialoge (`StaticPopup1-4`).
 - Tooltips (`Skins/Tooltips.lua`) und Taschen inklusive Item-Slots (`Skins/Bags.lua`).
 - Skin-Registry: Skins, deren Blizzard-Addon im Kampf lädt, laufen erst nach dem Kampf.
+- Modul `Skins`: Einstellungsfenster `/bm skins` mit einem Schalter pro Skin (gruppiert: Charakter, Fenster, Händler & Post, Sammlung & Inhalte, Gruppe & Gilde, System, Addons), Hauptschalter, „Alle an/aus“, „Neu laden“. Außerdem `/bm skin <name> on|off` und `/bm skins list`. Änderungen wirken nach `/reload` und werden im Fenster so markiert.
+- Baganator-Skin (`Skins/Baganator.lua`) über Baganators öffentliche Skin-Schnittstelle (`Baganator.API.Skins`), nur zusammen mit Baganators Theme „Blizzard“.
 
