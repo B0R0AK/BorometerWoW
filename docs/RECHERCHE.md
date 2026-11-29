@@ -120,3 +120,4 @@ Gebaut: Cast-Balken, Auren (AuraContainer), Frame-Extras, Cooldown Manager, Boss
 | M9 | Absorb/Heilung: Lässt Plater für Schild- und Heilvorhersage eine Textur aus LibSharedMedia wählen? Wirkt die Transparenz wie gedacht? |
 | M10 | Rahmen: Zeigt die Backdrop-Kante (8 Kacheln à 64 px, Ecken schräg) als `edgeFile` mit `edgeSize` 2–6 die Ecken richtig herum? Werden Rahmen aus LibSharedMedia in Plater angeboten? |
 | M11 | Funke und Glühen sind als Typ `background` registriert (LibSharedMedia hat keinen eigenen Typ). Findet Plater sie dort, oder nur über `BorometerMedia`? Funke ist für den Blend-Modus ADD gedacht. |
+| M12 | WoW Forever: Interface 16001 ist aus einem Addon-Leitfaden und TacoTips Angaben übernommen, nicht direkt bei Blizzard oder warcraft.wiki.gg bestätigt. Im Forever-Client mit `/dump select(4, GetBuildInfo())` prüfen; lädt Borometer_Media dort ohne "veraltet"-Hinweis? |

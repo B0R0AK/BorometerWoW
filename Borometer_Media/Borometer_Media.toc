@@ -1,4 +1,4 @@
-## Interface: 120105
+## Interface: 120105, 16001
 ## Title: Borometer Media
 ## Notes: Leistentexturen im Borometer-Design für Plater, Platynator und alle Addons mit LibSharedMedia.
 ## Author: B0R0AK
