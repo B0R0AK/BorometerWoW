@@ -50,6 +50,15 @@ function widget:ClearAllPoints() self.points = {} end
 function widget:SetPoint(...) self.points = self.points or {}; self.points[#self.points + 1] = { ... } end
 function widget:SetSize(w, h) self.w, self.h = w, h end
 function widget:SetScale(s) self.scale = s end
+function widget:GetScale() return self.scale or 1 end
+function widget:GetPoint() local p = self.points and self.points[1]; if p then return unpack(p) end end
+function widget:SetShown(v) self.shown = v and true or false end
+function widget:GetNumChildren() return 0 end
+function widget:GetChildren() end
+function widget:SetMaskTexture(t) self.mask = t end
+function widget:SetColorTexture(r, g, b, a) self.color = { r, g, b, a } end
+function widget:StartMoving() self.moving = true end
+function widget:StopMovingOrSizing() self.moving = false end
 function widget:GetEffectiveScale() return self.effScale or 1 end
 function widget:IsProtected() return self.protected == true end
 function widget:SetAlpha(a) self.alpha = a end
@@ -190,6 +199,22 @@ function ReloadUI() S.reloaded = true end
 function debugprofilestop() return os.clock() * 1000 end
 function RegisterUnitWatch(f) f.watched = true end
 SlashCmdList = {}
+S.cvars = { useUiScale = "0", uiscale = "1" }
+function GetCVar(k) return S.cvars[k] end
+function SetCVar(k, v) S.cvars[k] = tostring(v) end
+S.screenHeight = 1440
+function GetPhysicalScreenSize() return 2560, S.screenHeight end
+function IsShiftKeyDown() return S.shift == true end
+function IsControlKeyDown() return false end
+function IsAltKeyDown() return false end
+S.xp = { cur = 450, max = 1000, rested = 200, level = 12, capped = false }
+function UnitXP() return S.xp.cur end
+function UnitXPMax() return S.xp.max end
+function GetXPExhaustion() return S.xp.rested end
+function UnitLevel() return S.xp.level end
+function IsXPUserDisabled() return false end
+GameRulesUtil = { IsPlayerAtEffectiveMaxLevel = function() return S.xp.capped end }
+function BreakUpLargeNumbers(n) return tostring(n) end
 -- Post-hook like the client: original runs first, its results are returned unchanged.
 function hooksecurefunc(t, k, fn)
     if type(t) == "string" then t, k, fn = _G, t, k end

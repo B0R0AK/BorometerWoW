@@ -5,7 +5,10 @@ SLASH_BOROMETER2 = "/bm"
 
 local help = {
     "/bm ring [demo] - Auswertung (Glutring) zeigen, demo = Testdaten",
-    "/bm unlock - Frames verschieben an/aus",
+    "/bm unlock - eigene Frames (XP-Balken, Auswertung) verschieben an/aus",
+    "/bm scale <0.4-1.15|auto|off> - UI-Skalierung, auto = pixelgenau",
+    "/bm windows reset - gemerkte Fensterpositionen löschen",
+    "/bm windows mod <none|shift|ctrl|alt> - Taste zum Ziehen von Fenstern",
     "/bm module <name> on|off - Modul schalten",
     "/bm modules - Module auflisten",
     "/bm resetpos - Positionen zurücksetzen",
@@ -19,6 +22,12 @@ SlashCmdList.BOROMETER = function(msg)
         ns.Mover:Toggle()
     elseif cmd == "ring" and ns.Ring then
         ns.Ring:Toggle(a == "demo")
+    elseif cmd == "scale" and ns.UIScale then
+        ns.UIScale:Set(a and a:lower())
+    elseif cmd == "windows" and a == "reset" then
+        ns:GetModule("WindowMover"):Reset()
+    elseif cmd == "windows" and a == "mod" and (b == "none" or b == "shift" or b == "ctrl" or b == "alt") then
+        ns.Config:Get("windows").modifier = b
     elseif cmd == "resetpos" then
         ns.Mover:ResetAll()
     elseif cmd == "reset" then

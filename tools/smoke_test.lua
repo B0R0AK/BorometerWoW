@@ -19,13 +19,65 @@ local function test(name, fn)
     passed = passed + 1
 end
 
+-- fake Forever UI (1.60.1): only the keys the skins and UI modules touch --------
+local function region() return S.newWidget() end
+local function fireHooks(frame, script, ...)
+    for _, h in ipairs(frame.hooks) do if h[1] == script then h[2](frame, ...) end end
+end
+S.fireHooks = fireHooks
+local function portraitFrame(name)
+    local f = CreateFrame("Frame", name)
+    f.NineSlice, f.PortraitContainer, f.Bg, f.TopTileStreaks = region(), region(), region(), region()
+    f.TitleContainer = region()
+    f.TitleContainer.TitleText = region()
+    f.CloseButton = region()
+    return f
+end
+portraitFrame("CharacterFrame")
+CharacterFrame.LeftPaneHost, CharacterFrame.RightPaneHost = region(), region()
+CreateFrame("Frame", "PaperDollFrame")
+PaperDollFrame.TopBackgroundStripHost = region()
+PaperDollFrame.EquipmentManagerPane = region()
+PaperDollFrame.EquipmentManagerPane.EquipSet, PaperDollFrame.EquipmentManagerPane.SaveSet = region(), region()
+for _, slot in ipairs({ "Head", "Ranged", "Ammo" }) do
+    local b = CreateFrame("ItemButton", "Character" .. slot .. "Slot")
+    b.icon, b.BorderFrame = region(), region()
+    function b:GetName() return self.name end
+    function b:SetTexCoord() end
+end
+CreateFrame("ModelScene", "CharacterModelScene")
+CharacterModelScene.BackgroundTopLeft, CharacterModelScene.BackgroundOverlay = region(), region()
+CreateFrame("Frame", "CharacterStatsPane")
+CharacterStatsPane.AttributesCategory = region()
+CharacterStatsPane.AttributesCategory.Title = region()
+CreateFrame("Frame", "MinimapCluster")
+CreateFrame("Minimap", "Minimap")
+MinimapCluster.ZoneTextButton = region()
+function MinimapCluster:UpdateMinimapConfig() Minimap:SetMaskTexture("ui-hud-minimap-frame-generic-mask") end
+MinimapCompassTexture = region()
+CreateFrame("Frame", "MainStatusTrackingBarContainer")
+function ShowUIPanel(f) f.shown = true end
+function HideUIPanel(f) f.shown = false end
+function UpdateUIPanelPositions() end
+
 -- boot ----------------------------------------------------------------------
+-- Every error a module or skin raises at boot goes through Debug.Print; collect them.
+local bootErrors, print0 = {}, ns.Debug.Print
+ns.Debug.Print = function(...)
+    local line = table.concat({ ... }, " ")
+    if line:find("Error") then bootErrors[#bootErrors + 1] = line end
+end
 S.fire("ADDON_LOADED", "Borometer")
 S.fire("PLAYER_LOGIN")
+ns.Debug.Print = print0
 test("config creates the profile", function()
     local db = BorometerDB
     assert(db.profileKeys["Tester-Realm"] == "Default")
     assert(db.profiles.Default.modules and db.profiles.Default.movers)
+end)
+
+test("boot: no module or skin raises", function()
+    assert(#bootErrors == 0, bootErrors[1])
 end)
 
 test("config fill is additive", function()
@@ -367,6 +419,117 @@ test("data: no capture in combat, demo snapshot renders both tabs", function()
     ns.Ring:Refresh()
     ns.Config:Get("ring").type = "damage"
     ns.Ring:Refresh()
+end)
+
+-- forever UI ----------------------------------------------------------------------
+local C = ns.Theme.color
+
+test("skins: character window gets the Ember panel, slots and model", function()
+    assert(CharacterFrame.NineSlice.alpha == 0 and CharacterFrame.PortraitContainer.alpha == 0)
+    assert(CharacterFrame.TitleContainer.TitleText.font[1] == ns.Theme.font)
+    assert(CharacterHeadSlot.BorderFrame.alpha == 0 and CharacterAmmoSlot.BorderFrame.alpha == 0)
+    assert(CharacterModelScene.BackgroundOverlay.alpha == 0 and CharacterModelScene.BackgroundTopLeft.alpha < 1)
+    local t = CharacterStatsPane.AttributesCategory.Title
+    assert(t.font and t.font[1] == ns.Theme.font)
+end)
+
+test("skins: talents lazy with Blizzard_PlayerSpells, tabs follow selection", function()
+    local f = CreateFrame("Frame", "PlayerSpellsFrame")
+    for k, v in pairs({ NineSlice = 1, PortraitContainer = 1, Bg = 1, TitleContainer = 1, CloseButton = 1 }) do
+        f[k] = S.newWidget()
+    end
+    f.TitleContainer.TitleText = S.newWidget()
+    local tabs = S.newWidget()
+    local tab = S.newWidget()
+    tab.Left, tab.Text = S.newWidget(), S.newWidget()
+    function tab:SetTabSelected(sel) self.isSelected = sel end
+    tabs.tabs = { tab }
+    function tabs:AddTab() end
+    f.TabSystem = tabs
+    f.TalentsFrame = S.newWidget()
+    f.TalentsFrame.Background = S.newWidget()
+    f.TalentsFrame.specBackgrounds = { S.newWidget() }
+    S.loaded.Blizzard_PlayerSpells = true
+    S.fire("ADDON_LOADED", "Blizzard_PlayerSpells")
+    assert(f.NineSlice.alpha == 0 and f.TalentsFrame.Background.alpha == 0)
+    assert(f.TalentsFrame.specBackgrounds[1].alpha == 0.3)
+    assert(tab.Left.alpha == 0)
+    tab:SetTabSelected(true)
+    assert(tab.Text.vcolor == nil)  -- text color goes through SetTextColor, the stub ignores it
+end)
+
+test("uiscale: auto picks pixel perfect, below the CVar range only UIParent", function()
+    SlashCmdList.BOROMETER("scale auto")
+    assert(math.abs(UIParent:GetScale() - 768 / 1440) < 1e-6)
+    assert(S.cvars.uiscale == "1", "CVar must stay inside Blizzard's range")
+    SlashCmdList.BOROMETER("scale 0.8")
+    assert(S.cvars.useUiScale == "1" and math.abs(tonumber(S.cvars.uiscale) - 0.8) < 1e-6)
+    assert(math.abs(UIParent:GetScale() - 0.8) < 1e-6)
+    S.inCombat = true
+    SlashCmdList.BOROMETER("scale 0.9")
+    assert(math.abs(UIParent:GetScale() - 0.8) < 1e-6, "scale changed in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(math.abs(UIParent:GetScale() - 0.9) < 1e-6)
+    SlashCmdList.BOROMETER("scale 9")
+    assert(ns.Config:Get("uiscale").value == 1.15)
+end)
+
+test("windows: drag saves, panel layout and OnShow restore, combat guard", function()
+    local f = CharacterFrame
+    assert(f.movable ~= false)
+    S.fireHooks(f, "OnMouseDown", "LeftButton")
+    assert(f.moving)
+    f:ClearAllPoints(); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -80)
+    S.fireHooks(f, "OnMouseUp", "LeftButton")
+    local pos = ns.Config:Get("windows").pos.CharacterFrame
+    assert(pos and pos[3] == 40 and pos[4] == -80)
+    f:ClearAllPoints(); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)  -- Blizzard's layout
+    ShowUIPanel(f)
+    assert(f.points[1][4] == 40, "not restored after panel layout")
+    f.protected, S.inCombat = true, true
+    f:ClearAllPoints(); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 1, 1)
+    S.fireHooks(f, "OnShow")
+    S.fireHooks(f, "OnMouseDown", "LeftButton")
+    assert(f.points[1][4] == 1 and not f.moving, "protected frame touched in combat")
+    f.protected, S.inCombat = false, false
+    ns.Config:Get("windows").modifier = "shift"
+    S.fireHooks(f, "OnMouseDown", "LeftButton")
+    assert(not f.moving, "modifier ignored")
+    ns.Config:Get("windows").modifier = "none"
+    SlashCmdList.BOROMETER("windows reset")
+    assert(ns.Config:Get("windows").pos.CharacterFrame == nil)
+end)
+
+test("xpbar: values, rested, max level hides, Blizzard bar faded", function()
+    local holder
+    for _, w in ipairs(S.frames) do
+        if w.kind == "Frame" and w.w == 520 and w.h == 10 then holder = w end
+    end
+    assert(holder and holder.shown, "no xp bar")
+    assert(MainStatusTrackingBarContainer.alpha == 0)
+    local bars = {}
+    for _, w in ipairs(S.frames) do if w.kind == "StatusBar" and w.parent == holder then bars[#bars + 1] = w end end
+    assert(#bars == 2)
+    local rested, xp = bars[1], bars[2]
+    assert(xp.value == 450 and xp.max == 1000 and rested.value == 650)
+    S.xp.cur = S.secret("xp")
+    S.fire("PLAYER_XP_UPDATE")
+    assert(issecretvalue(xp.value) and rested.value == 0)
+    S.xp.cur, S.xp.capped = 450, true
+    S.fire("PLAYER_LEVEL_UP")
+    assert(not holder.shown)
+    S.xp.capped = false
+    S.fire("PLAYER_XP_UPDATE")
+    assert(holder.shown)
+end)
+
+test("minimap: square mask survives Blizzard's config update, compass hidden", function()
+    assert(Minimap.mask == ns.Theme.bar)
+    MinimapCluster:UpdateMinimapConfig()
+    assert(Minimap.mask == ns.Theme.bar, "mask lost after UpdateMinimapConfig")
+    assert(MinimapCompassTexture.alpha == 0 and MinimapCluster.ZoneTextButton.alpha == nil)
+    assert(GetMinimapShape and GetMinimapShape() == "SQUARE")
 end)
 
 print(("OK %d tests"):format(passed))

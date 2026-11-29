@@ -1,6 +1,6 @@
-## Interface: 120105
+## Interface: 120105, 16001
 ## Title: Borometer
-## Notes: Damage-Meter-Skin für Retail im Borometer-Design, plus Auswertung nach dem Kampf.
+## Notes: Borometer-Design für Retail und WoW Forever: Damage-Meter-Skin, Auswertung nach dem Kampf, UI-Skalierung, Fenster verschieben, Skins, XP-Balken, Minimap.
 ## Author: B0R0AK
 ## Version: 0.1.0
 ## SavedVariables: BorometerDB
@@ -20,6 +20,8 @@ Core\Slash.lua
 Media\Theme.lua
 
 Skins\Common.lua
+Skins\Character.lua
+Skins\Talents.lua
 
 Modules\DamageMeterSkin\Entries.lua
 Modules\DamageMeterSkin\DamageMeterSkin.lua
@@ -27,3 +29,8 @@ Modules\DamageMeterSkin\DamageMeterSkin.lua
 Modules\Data\Data.lua
 
 Modules\Ring\Ring.lua
+
+Modules\UIScale\UIScale.lua
+Modules\WindowMover\WindowMover.lua
+Modules\XPBar\XPBar.lua
+Modules\Minimap\Minimap.lua
