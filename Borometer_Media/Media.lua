@@ -18,6 +18,15 @@ local statusbars = {
     ["Borometer Klinge"] = "klinge",
     ["Borometer Klinge Segmente"] = "klinge_segmente",
     ["Borometer Klinge Raster"] = "klinge_raster",
+    ["Borometer Chevron"] = "chevron",
+    ["Borometer Waben"] = "waben",
+    ["Borometer LED"] = "led",
+    ["Borometer Gebürstet"] = "gebuerstet",
+    ["Borometer Glutadern"] = "glutadern",
+    ["Borometer Doppelstrich"] = "doppelstrich",
+    -- Overlays: white with alpha, meant to sit on top of another bar (shields, incoming heals).
+    ["Borometer Absorb"] = "absorb",
+    ["Borometer Heilung"] = "heilung",
 }
 local backgrounds = {
     ["Borometer Hintergrund"] = "hintergrund",
@@ -34,12 +43,27 @@ local backgrounds = {
     ["Borometer Klinge Hintergrund"] = "klinge_hg",
     ["Borometer Klinge Segmente Hintergrund"] = "klinge_segmente_hg",
     ["Borometer Klinge Raster Hintergrund"] = "klinge_raster_hg",
+    ["Borometer Chevron Hintergrund"] = "chevron_hg",
+    ["Borometer Waben Hintergrund"] = "waben_hg",
+    ["Borometer LED Hintergrund"] = "led_hg",
+    ["Borometer Gebürstet Hintergrund"] = "gebuerstet_hg",
+    ["Borometer Glutadern Hintergrund"] = "glutadern_hg",
+    ["Borometer Doppelstrich Hintergrund"] = "doppelstrich_hg",
+    -- Not backgrounds in the strict sense, but LibSharedMedia has no type for them.
+    ["Borometer Funke"] = "funke",
+    ["Borometer Ziel-Glühen"] = "ziel_glow",
+    ["Borometer Bedrohung-Glühen"] = "bedrohung_glow",
+}
+-- Backdrop edge file: 8 tiles (left, right, top, bottom, corners), corners cut diagonally.
+local borders = {
+    ["Borometer Rahmen"] = "rahmen",
 }
 
 -- Global table for addons without LibSharedMedia: name -> file path.
-BorometerMedia = { statusbar = {}, background = {} }
+BorometerMedia = { statusbar = {}, background = {}, border = {} }
 for name, file in pairs(statusbars) do BorometerMedia.statusbar[name] = PATH .. file .. ".tga" end
 for name, file in pairs(backgrounds) do BorometerMedia.background[name] = PATH .. file .. ".tga" end
+for name, file in pairs(borders) do BorometerMedia.border[name] = PATH .. file .. ".tga" end
 ns.media = BorometerMedia
 
 local function register()

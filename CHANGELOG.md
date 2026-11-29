@@ -14,3 +14,4 @@
 - Borometer_Media: Klinge (flache Leiste mit schrägen Enden, angelehnt an Destiny-2-HUDs), Klinge Segmente (3 Abschnitte), Klinge Raster (feine Teilstriche), je mit Hintergrund. Vorschau in `docs/media-klinge.png`.
 - Borometer_Media: alle Texturen in 1024x128 statt 256x32 (scharf auch auf 4K und bei breiten Leisten), rund 10 MB.
 - Borometer_Media: passende Hintergründe für Glatt, Glanz, Kante, Glut, Rillen und Welle. Klinge- und Segment-Hintergründe übernehmen jetzt Lichtkante und Teilstriche. Übersicht mit `tools/gen-overview.py` in `docs/media-uebersicht.png`.
+- Borometer_Media: Muster-Leisten Chevron, Waben, LED, Gebürstet, Glutadern, Doppelstrich (je mit Hintergrund); Überlagerungen Absorb und Heilung; Funke, Rahmen (Backdrop-Kante), Ziel- und Bedrohungs-Glühen.

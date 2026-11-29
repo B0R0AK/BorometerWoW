@@ -32,7 +32,8 @@ def write_tga(name, gray, alpha=None):
     g = (np.clip(gray, 0, 1) * 255).astype(np.uint8)
     a = np.full_like(g, 255) if alpha is None else (np.clip(alpha, 0, 1) * 255).astype(np.uint8)
     bgra = np.stack([g, g, g, a], axis=-1)
-    header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, W, H, 32, 8 | 0x20)
+    h, w = g.shape
+    header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, w, h, 32, 8 | 0x20)
     (out / name).write_bytes(header + bgra.tobytes())
     return g
 
@@ -241,3 +242,127 @@ if len(sys.argv) == 3 and sys.argv[1] == "--preview":
     p_ = pathlib.Path(sys.argv[2]).with_name("media-klinge.png")
     img.save(p_)
     print("preview", p_)
+
+
+# --- Weitere Leisten -----------------------------------------------------------------------------
+# All measures in base pixels (256x32 layout), b() converts to texture pixels.
+def b(px_):
+    return px_ * S
+
+
+def supersample(fn, shape=None, ss=4):
+    """Evaluates a boolean shape fn(yy, xx) on a finer grid and averages: clean diagonal edges."""
+    h, w = shape or (H, W)
+    yy, xx = np.mgrid[0:h * ss, 0:w * ss].astype(float)
+    yy, xx = (yy + 0.5) / ss, (xx + 0.5) / ss
+    return fn(yy, xx).reshape(h, ss, w, ss).mean(axis=(1, 3))
+
+
+def value_noise(cell_y, cell_x, seed):
+    r = np.random.default_rng(seed)
+    n = r.random((int(H / cell_y) + 2, int(W / cell_x) + 2))
+    yi, xi = y / cell_y, x / cell_x
+    y0, x0 = yi.astype(int), xi.astype(int)
+    fy, fx = yi - y0, xi - x0
+    fy, fx = fy * fy * (3 - 2 * fy), fx * fx * (3 - 2 * fx)
+    top = n[y0, x0] * (1 - fx) + n[y0, x0 + 1] * fx
+    bot = n[y0 + 1, x0] * (1 - fx) + n[y0 + 1, x0 + 1] * fx
+    return top * (1 - fy) + bot * fy
+
+
+base_shade = edges(1.0 - 0.22 * v)
+extra = {}
+
+# Chevron: ">" arrows with see-through gaps, points in fill direction (good for cast bars).
+period, gap_c, depth = b(256 / 12), b(4.5), b(7)
+extra["chevron"] = (base_shade, supersample(
+    lambda yy, xx: ((xx + np.abs(yy - H / 2) / (H / 2) * depth) % period) >= gap_c))
+
+# Waben: fine hexagon grid, darker seams on the falloff.
+def hex_lines(yy, xx, size=b(7), line=b(0.9)):
+    q = xx / (size * 1.5)
+    col = np.floor(q)
+    yo = yy / (size * np.sqrt(3)) - 0.5 * (col % 2)
+    row = np.floor(yo)
+    best = np.full(xx.shape, np.inf)
+    second = np.full(xx.shape, np.inf)
+    for dc in (-1, 0, 1):
+        for dr in (-1, 0, 1):
+            c = col + dc
+            r = row + dr
+            cx = c * size * 1.5
+            cy = (r + 0.5 * (c % 2) + 0.5) * size * np.sqrt(3)
+            d = np.hypot(xx - cx, yy - cy)
+            second = np.where(d < best, best, np.minimum(second, d))
+            best = np.minimum(best, d)
+    return (second - best) < line
+
+
+extra["waben"] = (base_shade * (1 - 0.30 * supersample(hex_lines)), None)
+
+# LED: square cells in two rows with see-through gaps, like a level meter.
+cell, gap_l = b(256 / 32), b(1.6)
+extra["led"] = (base_shade, supersample(
+    lambda yy, xx: ((xx % cell) >= gap_l) & ((yy % (H / 2)) >= gap_l) & (yy >= gap_l / 2)))
+
+# Gebürstet: fine horizontal metal streaks.
+streak = value_noise(b(0.7), b(40), 11) * 0.6 + value_noise(b(1.5), b(90), 12) * 0.4
+extra["gebuerstet"] = (edges(0.80 + 0.20 * streak - 0.12 * v), None)
+
+# Glutadern: dark crust with glowing cracks, the most Ember one.
+n = value_noise(b(6), b(14), 21) * 0.65 + value_noise(b(3), b(7), 22) * 0.35
+veins = np.exp(-((np.abs(n - 0.5) / 0.035) ** 2))
+extra["glutadern"] = (edges(0.42 + 0.10 * value_noise(b(4), b(10), 23) + 0.55 * veins - 0.08 * v), None)
+
+# Doppelstrich: two thin lines, nothing in between.
+extra["doppelstrich"] = (np.full((H, W), 1.0) - 0.15 * v, supersample(
+    lambda yy, xx: ((yy >= H * 0.22) & (yy < H * 0.40)) | ((yy >= H * 0.60) & (yy < H * 0.78))))
+
+for name, (shade, m) in extra.items():
+    write_tga(name + ".tga", shade, m)
+    write_tga(name + "_hg.tga", 0.20 + 0.20 * np.clip(shade, 0, 1), m)
+print("wrote", ", ".join(extra), "(+ _hg)")
+
+
+# --- Überlagerungen, Funke, Rahmen, Glühen -------------------------------------------------------
+# White with alpha; the nameplate addon tints them and lays them over the bar.
+over = {}
+# Absorb: diagonal stripes, half transparent, for shields on top of health.
+ph = ((x - y) % b(8)) / b(8)
+stripes = supersample(lambda yy, xx: (((xx - yy) % b(8)) / b(8)) < 0.5)
+over["absorb"] = (np.ones((H, W)), 0.18 + 0.50 * stripes)
+# Heilvorhersage: soft, brighter toward the top.
+over["heilung"] = (np.ones((H, W)), 0.75 - 0.30 * v)
+for name, (g, a) in over.items():
+    write_tga(name + ".tga", g, a)
+
+# Funke: soft vertical spark for the fill edge, 64x128, use with ADD blend.
+fy_, fx_ = np.mgrid[0:128, 0:64].astype(float)
+spark = np.exp(-(((fx_ - 31.5) / 7) ** 2)) * np.exp(-(((fy_ - 63.5) / 52) ** 4))
+spark += 0.6 * np.exp(-(((fx_ - 31.5) / 2.2) ** 2)) * np.exp(-(((fy_ - 63.5) / 58) ** 6))
+write_tga("funke.tga", np.ones_like(spark), np.clip(spark, 0, 1))
+
+# Rahmen: backdrop edge file (8 tiles: left, right, top, bottom, TL, TR, BL, BR), 64 px per tile.
+# Edge tiles are solid, so they are right whichever way the engine rotates top/bottom.
+# Corners are cut diagonally (outer triangle transparent) like the Klinge ends.
+T = 64
+tiles = [np.ones((T, T)) for _ in range(4)]
+cut_ = lambda f: supersample(f, (T, T))
+tiles.append(cut_(lambda yy, xx: (xx + yy) >= T * 0.5))            # TL
+tiles.append(cut_(lambda yy, xx: ((T - xx) + yy) >= T * 0.5))      # TR
+tiles.append(cut_(lambda yy, xx: (xx + (T - yy)) >= T * 0.5))      # BL
+tiles.append(cut_(lambda yy, xx: ((T - xx) + (T - yy)) >= T * 0.5))  # BR
+edge = np.concatenate(tiles, axis=1)
+write_tga("rahmen.tga", np.ones_like(edge), edge)
+
+# Glühen: soft glow around a nameplate-shaped box, 512x128. Ziel wide and soft, Bedrohung tight.
+gy, gx = np.mgrid[0:128, 0:512].astype(float)
+def box_dist(inset_x=40, inset_y=34):
+    dx = np.maximum(np.abs(gx - 255.5) - (256 - inset_x), 0)
+    dy = np.maximum(np.abs(gy - 63.5) - (64 - inset_y), 0)
+    return np.hypot(dx, dy)
+d_ = box_dist()
+inside_ = (np.abs(gx - 255.5) < 256 - 40) & (np.abs(gy - 63.5) < 64 - 34)
+write_tga("ziel_glow.tga", np.ones_like(d_), np.where(inside_, 0.0, np.exp(-((d_ / 16) ** 1.5))))
+write_tga("bedrohung_glow.tga", np.ones_like(d_), np.where(inside_, 0.0, np.exp(-((d_ / 10) ** 0.9))))
+print("wrote absorb, heilung, funke, rahmen, ziel_glow, bedrohung_glow")
