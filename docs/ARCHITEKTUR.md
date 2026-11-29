@@ -18,6 +18,10 @@ Borometer/                das Addon (wird gezippt)
   Skins/Common.lua        Helfer für Skins: Panel, Tab, Button, Item-Slot (nur Alpha und eigene Regionen)
   Skins/Character.lua     Charakterfenster (Forever-Layout, Retail geschützt durch Prüfungen)
   Skins/Talents.lua       PlayerSpellsFrame: Rahmen, Tabs, Talentbaum-Hintergrund
+  Skins/Window.lua        Skin.Window: allgemeiner Fenster-Skin, erkennt Bedienelemente an Vorlagen-Schlüsseln
+  Skins/Windows.lua       Liste aller übrigen Fenster (Name, Blizzard-Addon, Optionen), Weltkarte, Dialoge
+  Skins/Tooltips.lua      Tooltip-Farben (Post-Hook auf SharedTooltip_SetBackdropStyle)
+  Skins/Bags.lua          Taschen und Item-Slots (Post-Hook auf UpdateItems)
   Modules/
     DamageMeterSkin/      Blizzards DamageMeter im Borometer-Design (fertig, ungetestet im Spiel)
     Data/                 Sitzung nach dem Kampf als Klartext-Snapshot (`ns.Data`), Teil von M02

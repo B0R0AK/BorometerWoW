@@ -15,3 +15,7 @@
 - Skins: Charakterfenster (`Skins/Character.lua`) und Talentfenster (`Skins/Talents.lua`) im Ember-Design; gemeinsame Helfer in `Skins/Common.lua` (Panel, Tab, Button, Item-Slot).
 - XP-Balken (`XPBar`): eigener Balken mit Erholt-Anteil und 10-%-Marken, verschiebbar mit `/bm unlock`.
 - Minimap (`Minimap`): eckig, Ember-Rahmen, Kompassring ausgeblendet, `GetMinimapShape` für Minimap-Button-Bibliotheken.
+- Skins für alle übrigen Fenster (`Skins/Window.lua`, `Skins/Windows.lua`): ein allgemeiner Fenster-Skin für Blizzards Vorlagen (PortraitFrame, ButtonFrame, BasicFrame, DefaultPanel, Dialoge) mit Titelleiste, Inset, Tabs (unten, oben, seitlich, TabSystem), Knöpfen, Eingabefeldern und Scrollbalken. Gilt für 39 Fenster plus Weltkarte und Dialoge (`StaticPopup1-4`).
+- Tooltips (`Skins/Tooltips.lua`) und Taschen inklusive Item-Slots (`Skins/Bags.lua`).
+- Skin-Registry: Skins, deren Blizzard-Addon im Kampf lädt, laufen erst nach dem Kampf.
+

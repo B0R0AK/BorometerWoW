@@ -129,3 +129,10 @@ Quelle: Blizzards UI-Code im Spiegel `Gethe/wow-ui-source`, Branch `forever` (na
 | F7 | Minimap eckig nach `rotateMinimap` an/aus, Rahmen nicht über der Karte, Zonentext lesbar, Buttons (Tracking, Kalender, Addon-Fach) klickbar | Minimap |
 | F8 | XP-Balken: Erholt-Anteil, Ausblenden auf Maximalstufe, Blizzards Balken (Alpha 0) fängt noch Maus/Tooltip ab? | XPBar |
 | F9 | Damage-Meter-Skin in Forever, alle Stile, ohne Klassifizierungs-Icons | DamageMeterSkin |
+| F10 | Alle Fenster aus `Skins/Windows.lua` einmal öffnen: Inhalt sichtbar (nichts Wichtiges ausgeblendet), besonders die Fenster ohne Vorlage (Kalender, Erfolge, Chat-Einstellungen), bei denen alle eigenen Texturen ausgeblendet werden | Windows |
+| F11 | Tabs: unten (Freunde, Sammlungen), oben, seitlich (Charakter-Modi), TabSystem (Berufe, Bank): Auswahl gold, Text lesbar | Window |
+| F12 | Weltkarte: Titelleiste deckt keine Karte ab, Rahmen nur als Linie | Windows |
+| F13 | Tooltips: Hintergrund dunkel, Qualitätsfarbe der Item-Tooltips bleibt sichtbar? Kein Taint beim Gesundheitsbalken (`GameTooltipStatusBar`, secureMixin) | Tooltips |
+| F14 | Taschen: Slots nach Taschenwechsel und Sortieren, Qualitätsrahmen sichtbar, Taschen-Portrait anklickbar | Bags |
+| F15 | Fenster, das im Kampf zum ersten Mal geöffnet wird: bleibt unverändert bis Kampfende, dann geskinnt, kein `ADDON_ACTION_BLOCKED` | Skin-Registry |
+
