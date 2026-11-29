@@ -112,20 +112,31 @@ if len(sys.argv) == 3 and sys.argv[1] == "--preview":
 # --- Segmentierte Leisten: schräge Blöcke mit durchsichtigen Lücken -----------------------------
 # Fill and background share the same mask, so empty segments show as dark blocks in the same shape.
 # Rendered 4x supersampled for clean slanted edges.
-def segment_mask(count, gap=0.22, slant=0.35, ss=4):
+def segment_mask(count, gap=0.22, slant=0.35, slanted_ends=False, ss=4):
     yy, xx = np.mgrid[0:H * ss, 0:W * ss].astype(float)
     yy, xx = (yy + 0.5) / ss, (xx + 0.5) / ss
     # Shear: upper rows shift right, so segments lean forward like "/". Slant in segment widths.
     seg_w = W / count
     u = (xx + (yy / H) * slant * seg_w) / seg_w
-    # Gaps only between segments (u = 1 .. count-1), so both ends stay straight at the texture edge.
-    inside = ~((u >= 1) & (u < count) & ((u % 1.0) < gap))
+    if not slanted_ends:
+        # Gaps only between segments (u = 1 .. count-1), both ends straight at the texture edge.
+        inside = ~((u >= 1) & (u < count) & ((u % 1.0) < gap))
+    else:
+        # Outer ends lean like the gaps: the bar is one parallelogram from u = slant to u = count,
+        # split into equal segments that keep the gap/segment ratio.
+        span = count - slant
+        step = span / (count - gap)  # count segments + (count - 1) gaps, gap = gap * step
+        w = u - slant
+        inside = (w >= 0) & (w <= span) & ((w % step) <= step * (1 - gap))
     m = inside.reshape(H, ss, W, ss).mean(axis=(1, 3))
     return m
 
 
+SLANTED_ENDS = (20, 10)  # these lean at both outer ends too
+
+
 def segmented(count):
-    m = segment_mask(count)
+    m = segment_mask(count, slanted_ends=count in SLANTED_ENDS)
     shade = 1.0 - 0.22 * v ** 1.2
     shade[:S] = 1.0
     shade[-2 * S:] *= 0.70
