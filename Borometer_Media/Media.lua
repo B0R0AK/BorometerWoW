@@ -21,6 +21,12 @@ local statusbars = {
 }
 local backgrounds = {
     ["Borometer Hintergrund"] = "hintergrund",
+    ["Borometer Glatt Hintergrund"] = "glatt_hg",
+    ["Borometer Glanz Hintergrund"] = "glanz_hg",
+    ["Borometer Kante Hintergrund"] = "kante_hg",
+    ["Borometer Glut Hintergrund"] = "glut_hg",
+    ["Borometer Rillen Hintergrund"] = "rillen_hg",
+    ["Borometer Welle Hintergrund"] = "welle_hg",
     -- Same gaps as the segmented bars; pick the matching one as bar background.
     ["Borometer Segmente 20 Hintergrund"] = "segmente20_hg",
     ["Borometer Segmente 10 Hintergrund"] = "segmente10_hg",

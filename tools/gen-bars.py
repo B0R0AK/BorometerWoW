@@ -79,11 +79,13 @@ bars["welle"] = edges(liquid + glint, top=0.0)
 
 for name, img in bars.items():
     write_tga(name + ".tga", img)
+    # Matching background: same structure, dark and flattened, so the empty part keeps the look.
+    write_tga(name + "_hg.tga", 0.20 + 0.20 * np.clip(img, 0, 1))
 
 # Hintergrund: dark, also tinted by the addon's background color; inverse falloff.
 bg = 0.30 + 0.12 * v + grain(0.05)
 write_tga("hintergrund.tga", bg)
-print("wrote", ", ".join(list(bars) + ["hintergrund"]))
+print("wrote", ", ".join(list(bars) + ["hintergrund"]), "(+ _hg)")
 
 if len(sys.argv) == 3 and sys.argv[1] == "--preview":
     from PIL import Image, ImageDraw
@@ -128,7 +130,7 @@ def segmented(count):
     shade[:S] = 1.0
     shade[-2 * S:] *= 0.70
     write_tga(f"segmente{count}.tga", shade, m)
-    write_tga(f"segmente{count}_hg.tga", 0.30 + 0.10 * v, m)
+    write_tga(f"segmente{count}_hg.tga", 0.20 + 0.20 * shade, m)
     return shade, m
 
 
@@ -196,7 +198,7 @@ blades = {
 }
 for name, (shade, m) in blades.items():
     write_tga(name + ".tga", shade, m)
-    write_tga(name + "_hg.tga", 0.28 + 0.08 * v, m)
+    write_tga(name + "_hg.tga", 0.20 + 0.20 * shade, m)
 print("wrote", ", ".join(blades), "(+ _hg)")
 
 if len(sys.argv) == 3 and sys.argv[1] == "--preview":
