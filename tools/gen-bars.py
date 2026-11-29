@@ -2,7 +2,8 @@
 """Renders the bar textures for Borometer_Media (Plater, Platynator, every LibSharedMedia user).
 
 Bars are grayscale with full alpha: the nameplate addon tints them (class color, mana blue, ...),
-so brightness only carries shape and light. 256x32, 32-bit TGA, top-left origin.
+so brightness only carries shape and light. 1024x128 (4x the 256x32 base layout), 32-bit TGA,
+top-left origin. Every pixel measure is written for the base layout and scaled by S.
 Optional: --preview <png> renders a tinted overview.
 """
 import pathlib
@@ -11,11 +12,20 @@ import sys
 
 import numpy as np
 
-W, H = 256, 32
+S = 4  # resolution factor over the 256x32 base layout
+W, H = 256 * S, 32 * S
 out = pathlib.Path(__file__).resolve().parent.parent / "Borometer_Media" / "Textures"
 y, x = np.mgrid[0:H, 0:W].astype(float)
 v = y / (H - 1)  # 0 = top, 1 = bottom
 rng = np.random.default_rng(7)
+PW, PH = 256, 32  # preview size per bar
+py_, px = np.mgrid[0:PH, 0:PW].astype(float)
+pv = py_ / (PH - 1)
+
+
+def down(a):
+    """Downscale a float array to preview size (area average, like the GPU's mipmaps)."""
+    return a.reshape(PH, H // PH, PW, W // PW).mean(axis=(1, 3))
 
 
 def write_tga(name, gray, alpha=None):
@@ -30,15 +40,15 @@ def write_tga(name, gray, alpha=None):
 def edges(img, top=0.10, bottom=0.30):
     """Light 1px lip on top, darker 2px seam at the bottom: keeps bars readable when stacked."""
     img = img.copy()
-    img[0] = np.minimum(img[0] + top, 1)
-    img[-2:] *= 1 - bottom
+    img[:S] = np.minimum(img[:S] + top, 1)
+    img[-2 * S:] *= 1 - bottom
     return img
 
 
 def grain(scale):
     # Smooth value noise, stretched horizontally so it survives the bar being scaled.
-    n = rng.random((H // 4 + 2, W // 16 + 2))
-    yi, xi = y / 4, x / 16
+    n = rng.random((H // (4 * S) + 2, W // (16 * S) + 2))
+    yi, xi = y / (4 * S), x / (16 * S)
     y0, x0 = yi.astype(int), xi.astype(int)
     fy, fx = yi - y0, xi - x0
     fy, fx = fy * fy * (3 - 2 * fy), fx * fx * (3 - 2 * fx)
@@ -58,7 +68,7 @@ bars["kante"] = edges(np.full((H, W), 0.88), top=0.12, bottom=0.45)
 # Glut: ember grain over the falloff, for the Ember look.
 bars["glut"] = edges(1.0 - 0.26 * v + grain(0.16))
 # Rillen: diagonal grooves, good for energy/rage or absorbs.
-phase = ((x + y) % 10) / 10
+phase = ((x + y) % (10 * S)) / (10 * S)
 grooves = 0.5 + 0.5 * np.cos(phase * 2 * np.pi)
 bars["rillen"] = edges((0.98 - 0.22 * v) * (0.80 + 0.20 * grooves))
 # Welle: liquid look for mana: brighter crest that rolls along the bar.
@@ -79,19 +89,19 @@ if len(sys.argv) == 3 and sys.argv[1] == "--preview":
     from PIL import Image, ImageDraw
     tints = {"Gesundheit": (140, 193, 105), "Mana": (0, 112, 222), "Bernstein": (200, 121, 30)}
     rows, pad, label = list(bars), 8, 90
-    img = Image.new("RGB", (label + len(tints) * (W + pad) + pad, pad + len(rows) * (H + pad) + 20), (6, 4, 2))
+    img = Image.new("RGB", (label + len(tints) * (PW + pad) + pad, pad + len(rows) * (PH + pad) + 20), (6, 4, 2))
     d = ImageDraw.Draw(img)
     for j, t in enumerate(tints):
-        d.text((label + pad + j * (W + pad), 4), t, fill=(244, 236, 225))
+        d.text((label + pad + j * (PW + pad), 4), t, fill=(244, 236, 225))
     for i, name in enumerate(rows):
-        top = 20 + pad + i * (H + pad)
+        top = 20 + pad + i * (PH + pad)
         d.text((8, top + 10), name, fill=(224, 166, 74))
-        g = np.clip(bars[name], 0, 1)[..., None]
+        g = np.clip(down(bars[name]), 0, 1)[..., None]
         for j, c in enumerate(tints.values()):
             fill = (g * np.array(c)).astype(np.uint8)
-            bgimg = (np.clip(bg, 0, 1)[..., None] * np.array((60, 45, 25))).astype(np.uint8)
-            fill[:, int(W * 0.7):] = bgimg[:, int(W * 0.7):]  # 70 % filled, shows the background too
-            img.paste(Image.fromarray(fill), (label + pad + j * (W + pad), top))
+            bgimg = (np.clip(down(bg), 0, 1)[..., None] * np.array((60, 45, 25))).astype(np.uint8)
+            fill[:, int(PW * 0.7):] = bgimg[:, int(PW * 0.7):]  # 70 % filled, shows the background too
+            img.paste(Image.fromarray(fill), (label + pad + j * (PW + pad), top))
     img = img.resize((img.width * 2, img.height * 2), Image.NEAREST)
     img.save(sys.argv[2])
     print("preview", sys.argv[2])
@@ -115,8 +125,8 @@ def segment_mask(count, gap=0.22, slant=0.35, ss=4):
 def segmented(count):
     m = segment_mask(count)
     shade = 1.0 - 0.22 * v ** 1.2
-    shade[0] = 1.0
-    shade[-2:] *= 0.70
+    shade[:S] = 1.0
+    shade[-2 * S:] *= 0.70
     write_tga(f"segmente{count}.tga", shade, m)
     write_tga(f"segmente{count}_hg.tga", 0.30 + 0.10 * v, m)
     return shade, m
@@ -129,10 +139,10 @@ if len(sys.argv) == 3 and sys.argv[1] == "--preview":
     from PIL import Image, ImageDraw
 
     def bar(n, color, fill, bgcol=(60, 45, 25)):
-        shade, m = segs[n]
-        bgshade = 0.30 + 0.10 * v
-        cut = int(W * fill)
-        rgb = np.where(x[..., None] < cut, shade[..., None] * np.array(color),
+        shade, m = (down(a) for a in segs[n])
+        bgshade = 0.30 + 0.10 * pv
+        cut = int(PW * fill)
+        rgb = np.where(px[..., None] < cut, shade[..., None] * np.array(color),
                        bgshade[..., None] * np.array(bgcol) * 2.2)
         alpha = m[..., None]
         canvas = np.array((6, 4, 2)) * (1 - alpha) + rgb * alpha
@@ -143,10 +153,10 @@ if len(sys.argv) == 3 and sys.argv[1] == "--preview":
             ("10, Mana", 10, (0, 112, 222), 0.90), ("5 Segmente", 5, (224, 166, 74), 0.60),
             ("5, Wut", 5, (224, 100, 79), 0.30)]
     pad, label = 10, 100
-    img = Image.new("RGB", (label + W + pad * 2, pad + len(rows) * (H + pad)), (6, 4, 2))
+    img = Image.new("RGB", (label + PW + pad * 2, pad + len(rows) * (PH + pad)), (6, 4, 2))
     d = ImageDraw.Draw(img)
     for i, (txt, n, c, f) in enumerate(rows):
-        top = pad + i * (H + pad)
+        top = pad + i * (PH + pad)
         d.text((8, top + 10), txt, fill=(224, 166, 74))
         img.paste(bar(n, c, f), (label, top))
     img = img.resize((img.width * 2, img.height * 2), Image.LANCZOS)
@@ -158,7 +168,7 @@ if len(sys.argv) == 3 and sys.argv[1] == "--preview":
 # --- Klinge: flat, Destiny-like look (inspired, not copied) -----------------------------------
 # Thin flat body, bright 1px lip, both ends cut diagonally ("/" like the segments),
 # optional long segments with hairline gaps and fine tick marks.
-def blade_mask(cut=0.045, gaps=(), gap_w=3.0, ss=4):
+def blade_mask(cut=0.045, gaps=(), gap_w=3.0 * S, ss=4):
     yy, xx = np.mgrid[0:H * ss, 0:W * ss].astype(float)
     yy, xx = (yy + 0.5) / ss, (xx + 0.5) / ss
     lean = (yy / H) * cut * W  # 0 at the top, cut*W at the bottom
@@ -171,11 +181,11 @@ def blade_mask(cut=0.045, gaps=(), gap_w=3.0, ss=4):
 
 def blade_shade(ticks=0):
     shade = np.full((H, W), 0.90)
-    shade[:3] = 1.0           # bright lip
-    shade[3:5] = 0.80         # thin dark line under it, gives the crisp HUD edge
-    shade[-3:] = 0.68         # bottom seam
+    shade[:3 * S] = 1.0           # bright lip
+    shade[3 * S:5 * S] = 0.80     # thin dark line under it, gives the crisp HUD edge
+    shade[-3 * S:] = 0.68         # bottom seam
     if ticks:
-        shade[5:-3][:, (np.arange(W) % (W // ticks)) == 0] *= 0.78
+        shade[5 * S:-3 * S][:, (np.arange(W) % (W // ticks)) < S] *= 0.78
     return shade
 
 
@@ -193,15 +203,15 @@ if len(sys.argv) == 3 and sys.argv[1] == "--preview":
     from PIL import Image, ImageDraw
 
     def blade_bar(name, color, fill, height):
-        shade, m = blades[name]
-        bgshade = 0.28 + 0.08 * v
-        cut = int(W * fill)
-        rgb = np.where(x[..., None] < cut, shade[..., None] * np.array(color),
+        shade, m = (down(a) for a in blades[name])
+        bgshade = 0.28 + 0.08 * pv
+        cut = int(PW * fill)
+        rgb = np.where(px[..., None] < cut, shade[..., None] * np.array(color),
                        bgshade[..., None] * np.array((60, 45, 25)) * 2.2)
         a = m[..., None]
         out_ = (np.array((6, 4, 2)) * (1 - a) + rgb * a).clip(0, 255).astype(np.uint8)
         # Show it the way a nameplate would: squashed to a thin bar.
-        return Image.fromarray(out_).resize((W * 2, height), Image.LANCZOS)
+        return Image.fromarray(out_).resize((PW * 2, height), Image.LANCZOS)
 
     rows = [("Klinge", "klinge", (244, 236, 225), 0.68), ("Klinge, Gegner", "klinge", (224, 100, 79), 0.52),
             ("Klinge, Boss", "klinge", (224, 166, 74), 0.81),
@@ -209,7 +219,7 @@ if len(sys.argv) == 3 and sys.argv[1] == "--preview":
             ("Klinge Segmente", "klinge_segmente", (244, 236, 225), 1.0),
             ("Klinge Raster", "klinge_raster", (140, 193, 105), 0.74)]
     pad, label, h = 22, 230, 22
-    img = Image.new("RGB", (label + W * 2 + pad, pad + len(rows) * (h + pad)), (6, 4, 2))
+    img = Image.new("RGB", (label + PW * 2 + pad, pad + len(rows) * (h + pad)), (6, 4, 2))
     d = ImageDraw.Draw(img)
     for i, (txt, n, c, f) in enumerate(rows):
         top = pad + i * (h + pad)
