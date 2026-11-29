@@ -12,7 +12,9 @@ local function run(skin)
     if applied[skin.name] then return end
     if not ns.Config:Get("skins").enabled[skin.name] then return end
     applied[skin.name] = true
-    ns.Debug.Guard("Skin:" .. skin.name, skin.fn)
+    -- A window addon can load in combat (opened from a keybind). Skins hook scripts and change
+    -- art on frames that may be protected then, so they wait for the end of combat.
+    ns.Combat:Defer(ns.Debug.Guard, "Skin:" .. skin.name, skin.fn)
 end
 
 -- addon = name of the Blizzard addon providing the frame, or nil for always-loaded UI.
