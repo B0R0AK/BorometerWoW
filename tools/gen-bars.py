@@ -132,7 +132,7 @@ def segment_mask(count, gap=0.22, slant=0.35, slanted_ends=False, ss=4):
     return m
 
 
-SLANTED_ENDS = (20, 10)  # these lean at both outer ends too
+SLANTED_ENDS = (20, 10, 5)  # these lean at both outer ends too
 
 
 def segmented(count):

@@ -10,7 +10,7 @@
 - Ring (`Ring`): Auswertung als Glutring mit Anteilen je Quelle, Quellenliste, Tabs Schaden/Heilung. `/bm ring [demo]`.
 - Tools: `tools/gen-media.py` erzeugt die Ring-Texturen.
 - Neues Begleit-Addon `Borometer_Media`: sechs Leistentexturen (Glatt, Glanz, Kante, Glut, Rillen, Welle) und ein Hintergrund, registriert über LibSharedMedia für Plater und andere Addons. Erzeugt mit `tools/gen-bars.py --preview <png>`, Vorschau in `docs/media-vorschau.png`.
-- Borometer_Media: segmentierte Leisten (20, 10 und 5 schräge Segmente; bei 20 und 10 sind auch die äußeren Enden schräg) mit passendem Hintergrund, Vorschau in `docs/media-segmente.png`.
+- Borometer_Media: segmentierte Leisten (20, 10 und 5 schräge Segmente; auch die äußeren Enden sind schräg) mit passendem Hintergrund, Vorschau in `docs/media-segmente.png`.
 - Borometer_Media: Klinge (flache Leiste mit schrägen Enden, angelehnt an Destiny-2-HUDs), Klinge Segmente (3 Abschnitte), Klinge Raster (feine Teilstriche), je mit Hintergrund. Vorschau in `docs/media-klinge.png`.
 - Borometer_Media: alle Texturen in 1024x128 statt 256x32 (scharf auch auf 4K und bei breiten Leisten), rund 10 MB.
 - Borometer_Media: passende Hintergründe für Glatt, Glanz, Kante, Glut, Rillen und Welle. Klinge- und Segment-Hintergründe übernehmen jetzt Lichtkante und Teilstriche. Übersicht mit `tools/gen-overview.py` in `docs/media-uebersicht.png`.
