@@ -16,5 +16,6 @@ read_globals = {
     "Minimap", "MinimapCluster", "MinimapCompassTexture", "MinimapCompassTextureUnderlay", "MinimapZoneText",
     "TimeManagerClockButton", "TimeManagerClockTicker", "CharacterFrame", "PaperDollFrame", "CharacterStatsPane",
     "CharacterStatsPaneScrollBox", "CharacterStatsPanePetScrollBox", "CharacterModelScene", "CharacterLevelText",
-    "PlayerSpellsFrame",
+    "PlayerSpellsFrame", "PanelTemplates_SelectTab", "PanelTemplates_DeselectTab", "SharedTooltip_SetBackdropStyle",
+    "GameTooltipStatusBar", "NUM_CONTAINER_FRAMES", "ContainerFrameCombinedBags", "WorldMapFrame",
 }

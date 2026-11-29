@@ -1,0 +1,143 @@
+local _, ns = ...
+
+-- Generic window skin. Almost every Blizzard window in Forever (1.60.1) is built from a handful of
+-- templates: PortraitFrameTemplate / ButtonFrameTemplate (NineSlice, Bg, Portrait, Inset),
+-- PortraitFrameFlatTemplate, BasicFrameTemplate (corner textures), DefaultPanelTemplate and
+-- dialogs (Border/BG). Skin.Window hides that art, adds the Ember panel and then walks the
+-- window's children once to restyle the controls it recognises by their template keys.
+-- Controls created later from pools (list rows) are not reached; dedicated skins handle those.
+local Skin = ns.Skin
+local Theme = ns.Theme
+local C = Theme.color
+local isWidget = Skin.IsWidget
+
+-- Art regions and frames by key. Frame-level art only, content keys are never on this list.
+local ART_FRAMES = { "NineSlice", "Border", "PortraitContainer" }
+local ART_KEYS = { "Bg", "TopTileStreaks", "TitleBg", "InsetBg",
+    "TopLeftCorner", "TopRightCorner", "TopBorder", "BotLeftCorner", "BotRightCorner",
+    "BottomBorder", "LeftBorder", "RightBorder", "InsetBorderTopLeft", "InsetBorderTopRight",
+    "InsetBorderBottomLeft", "InsetBorderBottomRight", "InsetBorderTop", "InsetBorderBottom",
+    "InsetBorderLeft", "InsetBorderRight" }
+local CLOSE_KEYS = { "CloseButton", "ClosePanelButton" }
+local MAX_DEPTH = 4
+
+local function titleStrip(frame, height)
+    local r = C.raise
+    local strip = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+    strip:SetColorTexture(r[1], r[2], r[3], 1)
+    strip:SetPoint("TOPLEFT", 1, -1)
+    strip:SetPoint("TOPRIGHT", -1, -1)
+    strip:SetHeight(height)
+    local a = C.amber
+    local line = frame:CreateTexture(nil, "BACKGROUND", nil, -5)
+    line:SetColorTexture(a[1], a[2], a[3], 1)
+    line:SetHeight(1)
+    line:SetPoint("TOPLEFT", strip, "BOTTOMLEFT")
+    line:SetPoint("TOPRIGHT", strip, "BOTTOMRIGHT")
+end
+
+local function has(obj, key) return isWidget(obj[key]) end
+
+-- Recognises one control by its template keys. Returns true for leaf controls (no descent).
+local function skinControl(child)
+    if has(child, "Track") and (has(child, "Back") or has(child, "Forward")) then
+        Skin.ScrollBar(child)
+        return true
+    end
+    if type(child.tabs) == "table" and type(child.AddTab) == "function" then
+        Skin.TabSystem(child)
+        return true
+    end
+    if has(child, "LeftActive") and has(child, "Left") and has(child, "Middle") then
+        Skin.Tab(child)
+        return true
+    end
+    if has(child, "SelectedTexture") and has(child, "TabGlow") then
+        Skin.SideTab(child)
+        return true
+    end
+    if has(child, "Left") and has(child, "Middle") and has(child, "Right") then
+        if child:IsObjectType("EditBox") then
+            Skin.EditBox(child)
+            return true
+        end
+        if child:IsObjectType("Button") then
+            Skin.Button(child)
+            return true
+        end
+    end
+    if has(child, "NineSlice") and has(child, "Bg") and not has(child, "TitleContainer") then
+        Skin.Inset(child)  -- InsetFrameTemplate; its children are content, keep descending
+    end
+    return false
+end
+
+function Skin.Scan(frame, depth)
+    depth = depth or 0
+    if depth > MAX_DEPTH then return end
+    for i = 1, select("#", frame:GetChildren()) do
+        local child = select(i, frame:GetChildren())
+        if isWidget(child) and not skinControl(child) then Skin.Scan(child, depth + 1) end
+    end
+end
+
+-- Tabs that hang off the window: FrameNameTab1..n (PanelTabButtonTemplate), frame.Tabs,
+-- frame.TabSystem.
+local function skinTabs(frame)
+    local name = frame:GetName()
+    if type(name) == "string" then
+        for i = 1, 12 do
+            local tab = _G[name .. "Tab" .. i]
+            if not isWidget(tab) then break end
+            if has(tab, "TabGlow") then Skin.SideTab(tab) else Skin.Tab(tab) end
+        end
+    end
+    if type(frame.Tabs) == "table" then
+        for _, tab in ipairs(frame.Tabs) do
+            if has(tab, "TabGlow") then Skin.SideTab(tab) else Skin.Tab(tab) end
+        end
+    end
+    if has(frame, "TabSystem") then Skin.TabSystem(frame.TabSystem) end
+end
+
+-- opts: title (FontString), titleHeight, noTitle (dialogs), strip (hide all own textures),
+-- fillAlpha (0 for frames that lie over content, like the world map border),
+-- hide (extra keys to hide), scan = false (skip the child walk).
+function Skin.Window(frame, opts)
+    if not Skin.Once(frame) then return end
+    opts = opts or {}
+    Skin.HookPanelTabs()
+    local templated = false
+    for _, key in ipairs(ART_FRAMES) do
+        if has(frame, key) then
+            frame[key]:SetAlpha(0)
+            templated = true
+        end
+    end
+    for _, key in ipairs(ART_KEYS) do Skin.Hide(frame[key]) end
+    for _, key in ipairs(opts.hide or {}) do Skin.Hide(frame[key]) end
+    -- Template-less windows (Calendar, Achievements, Chat config) carry their art as own regions.
+    if opts.strip or not templated then Skin.StripTextures(frame) end
+
+    if opts.fillAlpha == 0 then Skin.Outline(frame) else Skin.Box(frame, frame, C.comb, opts.fillAlpha or 0.96) end
+    if not opts.noTitle then titleStrip(frame, opts.titleHeight or 22) end
+
+    local name = frame:GetName()
+    local title = opts.title
+        or (has(frame, "TitleContainer") and frame.TitleContainer.TitleText)
+        or frame.TitleText
+        or (type(name) == "string" and _G[name .. "TitleText"])
+    Skin.Font(title, Theme.fontSize.large, C.gold)
+
+    for _, key in ipairs(CLOSE_KEYS) do Skin.CloseButton(frame[key]) end
+    if type(name) == "string" then Skin.CloseButton(_G[name .. "CloseButton"]) end
+
+    if has(frame, "Inset") then Skin.Inset(frame.Inset) end
+    skinTabs(frame)
+    if opts.scan ~= false then Skin.Scan(frame) end
+end
+
+-- Kept for the character and talent skins.
+function Skin.Panel(frame, titleHeight)
+    Skin.Window(frame, { titleHeight = titleHeight })
+end

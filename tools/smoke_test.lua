@@ -57,6 +57,9 @@ function MinimapCluster:UpdateMinimapConfig() Minimap:SetMaskTexture("ui-hud-min
 MinimapCompassTexture = region()
 CreateFrame("Frame", "MainStatusTrackingBarContainer")
 function ShowUIPanel(f) f.shown = true end
+function PanelTemplates_SelectTab() end
+function PanelTemplates_DeselectTab() end
+function SharedTooltip_SetBackdropStyle() end
 function HideUIPanel(f) f.shown = false end
 function UpdateUIPanelPositions() end
 
@@ -530,6 +533,110 @@ test("minimap: square mask survives Blizzard's config update, compass hidden", f
     assert(Minimap.mask == ns.Theme.bar, "mask lost after UpdateMinimapConfig")
     assert(MinimapCompassTexture.alpha == 0 and MinimapCluster.ZoneTextButton.alpha == nil)
     assert(GetMinimapShape and GetMinimapShape() == "SQUARE")
+end)
+
+-- generic window skins ----------------------------------------------------------------
+local function w(kind)
+    local o = S.newWidget()
+    if kind then function o:IsObjectType(t) return t == kind end end
+    return o
+end
+local function withChildren(f, kids) function f:GetChildren() return unpack(kids) end end
+local function edgeColor(obj)
+    for _, h in ipairs(obj.created or {}) do if h.color then return h.color end end
+end
+
+test("windows: templated window, tabs, controls by template keys", function()
+    local f = CreateFrame("Frame", "FriendsFrame")
+    f.NineSlice, f.PortraitContainer, f.Bg, f.CloseButton = w(), w(), w(), w()
+    f.TitleContainer = w(); f.TitleContainer.TitleText = w()
+    f.Inset = w(); f.Inset.NineSlice, f.Inset.Bg = w(), w()
+    local tab1 = CreateFrame("Button", "FriendsFrameTab1")
+    tab1.Left, tab1.Middle, tab1.Right, tab1.LeftActive, tab1.Text = w(), w(), w(), w(), w()
+    function tab1:IsEnabled() return false end  -- selected panel tab
+    local button = w("Button")
+    button.Left, button.Middle, button.Right = w(), w(), w()
+    function button:GetFontString() return nil end
+    local edit = w("EditBox")
+    edit.Left, edit.Middle, edit.Right = w(), w(), w()
+    local bar = w(); bar.Track, bar.Back = w(), w(); bar.Track.Thumb = w(); bar.Track.Begin = w()
+    local holder = w()
+    withChildren(holder, { button, edit })
+    withChildren(f, { holder, bar })
+    S.loaded.Blizzard_FriendsFrame = true
+    S.fire("ADDON_LOADED", "Blizzard_FriendsFrame")
+    assert(f.NineSlice.alpha == 0 and f.Bg.alpha == 0 and f.Inset.NineSlice.alpha == 0)
+    assert(f.TitleContainer.TitleText.font[1] == ns.Theme.font)
+    assert(tab1.Left.alpha == 0, "left"); assert(tab1.LeftActive.alpha == 0, "la"); assert(tab1.Text.font, "font")
+    assert(button.Left.alpha == 0 and edit.Middle.alpha == 0, "nested controls not found")
+    assert(bar.Track.Begin.alpha == 0, "scroll bar not found")
+end)
+
+test("windows: panel tab selection repaints through PanelTemplates hooks", function()
+    local tab = FriendsFrameTab1
+    PanelTemplates_DeselectTab(tab)
+    PanelTemplates_SelectTab(tab)
+end)
+
+test("windows: template-less window strips own art, world map gets no fill", function()
+    local cal = CreateFrame("Frame", "CalendarFrame")
+    local stripped = false
+    function cal:GetNumRegions() stripped = true; return 0 end
+    S.loaded.Blizzard_Calendar = true
+    S.fire("ADDON_LOADED", "Blizzard_Calendar")
+    assert(stripped)
+
+    local map = CreateFrame("Frame", "WorldMapFrame")
+    local border = w()
+    border.NineSlice = w()
+    local made = {}
+    function border:CreateTexture() local t = w(); made[#made + 1] = t; return t end
+    map.BorderFrame = border
+    S.loaded.Blizzard_WorldMap = true
+    S.fire("ADDON_LOADED", "Blizzard_WorldMap")
+    assert(border.NineSlice.alpha == 0)
+    for _, t in ipairs(made) do
+        local c = t.color
+        assert(not (c and c[1] == ns.Theme.color.comb[1] and c[4] and c[4] > 0), "fill over the map")
+    end
+end)
+
+test("skins: a window addon loaded in combat is skinned after combat", function()
+    local ran = false
+    ns.Skin:Register("CombatLazy", "Blizzard_CombatLazy", function() ran = true end)
+    S.inCombat = true
+    S.loaded.Blizzard_CombatLazy = true
+    S.fire("ADDON_LOADED", "Blizzard_CombatLazy")
+    assert(not ran, "skin ran in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(ran)
+end)
+
+test("bags: item buttons styled on every UpdateItems", function()
+    local bag = CreateFrame("Frame", "ContainerFrame1")
+    bag.NineSlice = w()
+    local items = {}
+    function bag:EnumerateValidItems() return ipairs(items) end
+    function bag:UpdateItems() end
+    S.loaded.Blizzard_UIPanels_Game = true
+    -- Bags registered for Blizzard_UIPanels_Game, which the stub reports loaded now.
+    S.fire("ADDON_LOADED", "Blizzard_UIPanels_Game")
+    local item = w(); item.icon = w()
+    function item.icon:SetTexCoord(...) self.coords = { ... } end
+    items[1] = item
+    assert(not item.icon.coords)
+    bag:UpdateItems()
+    assert(item.icon.coords and item.icon.coords[1] == 0.08, "item not styled after UpdateItems")
+    assert(bag.NineSlice.alpha == 0)
+end)
+
+test("tooltips: recolor after Blizzard re-applies the backdrop", function()
+    local tip = w(); tip.NineSlice = w()
+    function tip.NineSlice:SetCenterColor(r, g, b, a) self.center = { r, g, b, a } end
+    function tip.NineSlice:SetBorderColor(r, g, b, a) self.border = { r, g, b, a } end
+    SharedTooltip_SetBackdropStyle(tip)
+    assert(tip.NineSlice.center and tip.NineSlice.center[1] == ns.Theme.color.comb[1])
 end)
 
 print(("OK %d tests"):format(passed))

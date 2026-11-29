@@ -20,8 +20,12 @@ Core\Slash.lua
 Media\Theme.lua
 
 Skins\Common.lua
+Skins\Window.lua
 Skins\Character.lua
 Skins\Talents.lua
+Skins\Windows.lua
+Skins\Tooltips.lua
+Skins\Bags.lua
 
 Modules\DamageMeterSkin\Entries.lua
 Modules\DamageMeterSkin\DamageMeterSkin.lua
