@@ -312,7 +312,8 @@ test("dmskin: lazy on ADDON_LOADED, windows and existing rows skinned", function
     assert(dmWin.SessionDropdown.Background.alpha == 0)
     local bar = dmWin.rows[1].StatusBar
     assert(bar.barFile == ns.Theme.bar and bar.BackgroundEdge.textureSet and rawget(bar.BackgroundEdge, "file") == nil)
-    assert(bar.Name.font[1] == ns.Theme.font)
+    assert(bar.Name.font[1] == ns.Theme.bodyBold, "row names are semibold body type")
+    assert(bar.Value.font[1] == ns.Theme.display, "row values are Anton")
 end)
 
 test("dmskin: pooled rows are hooked once, secrets pass untouched", function()
@@ -331,20 +332,26 @@ test("dmskin: track restyled after Blizzard's UpdateStyle", function()
     local row = dmWin.rows[2]
     row:UpdateStyle()
     local track = row.StatusBar.Background
-    assert(track.color and track.color[1] == ns.Theme.color.pitch[1])
+    assert(track.color and track.color[1] == ns.Theme.color.comb[1] and track.color[4] == 1)
 end)
 
-test("dmskin: Ember bar colors, class colors respected", function()
+test("dmskin: fills mixed 62 % into comb (amber, class, enemy)", function()
     local C, row = ns.Theme.color, newEntry()
+    local function near(v, c)
+        local m = DMS.Mix(c)
+        return math.abs(v[1] - m[1]) < 1e-6 and math.abs(v[2] - m[2]) < 1e-6 and math.abs(v[3] - m[3]) < 1e-6
+    end
     dmWin:InitEntry(row, secretSource())
     local fill = row.StatusBar:GetStatusBarTexture()
-    assert(fill.vertex[1] == C.gold[1] and fill.vertex[2] == C.gold[2])
+    assert(near(fill.vertex, C.amber), "default fill is amber")
     row.isClassColorDesired = true
     row:UpdateStatusBarColor()
-    assert(fill.vertex[1] == WARRIOR.r)
+    assert(near(fill.vertex, { WARRIOR.r, WARRIOR.g, WARRIOR.b }), "class color kept")
     row:SetStatusBarColor(DAMAGE_METER_STATUS_BAR_ENEMY_COLOR)
     row:SetStatusBarColor(DAMAGE_METER_STATUS_BAR_ENEMY_COLOR)
-    assert(fill.vertex[1] == C.neg[1] and fill.vertex[2] == C.neg[2])
+    assert(near(fill.vertex, C.neg))
+    local m = DMS.Mix({ 1, 1, 1 })
+    assert(math.abs(m[1] - (0.62 + C.comb[1] * 0.38)) < 1e-6)
 end)
 
 test("dmskin: secondary windows and spell rows created later", function()
@@ -429,11 +436,11 @@ local C = ns.Theme.color
 
 test("skins: character window gets the Ember panel, slots and model", function()
     assert(CharacterFrame.NineSlice.alpha == 0 and CharacterFrame.PortraitContainer.alpha == 0)
-    assert(CharacterFrame.TitleContainer.TitleText.font[1] == ns.Theme.font)
+    assert(CharacterFrame.TitleContainer.TitleText.font[1] == ns.Theme.display, "window titles are Anton")
     assert(CharacterHeadSlot.BorderFrame.alpha == 0 and CharacterAmmoSlot.BorderFrame.alpha == 0)
     assert(CharacterModelScene.BackgroundOverlay.alpha == 0 and CharacterModelScene.BackgroundTopLeft.alpha < 1)
     local t = CharacterStatsPane.AttributesCategory.Title
-    assert(t.font and t.font[1] == ns.Theme.font)
+    assert(t.font and t.font[1] == ns.Theme.display, "field heads are Anton")
 end)
 
 test("skins: talents lazy with Blizzard_PlayerSpells, tabs follow selection", function()
@@ -554,6 +561,7 @@ test("windows: templated window, tabs, controls by template keys", function()
     local tab1 = CreateFrame("Button", "FriendsFrameTab1")
     tab1.Left, tab1.Middle, tab1.Right, tab1.LeftActive, tab1.Text = w(), w(), w(), w(), w()
     function tab1:IsEnabled() return false end  -- selected panel tab
+    tab1.SetTabSelected = false  -- panel tabs have no SetTabSelected (the stub would invent one)
     local button = w("Button")
     button.Left, button.Middle, button.Right = w(), w(), w()
     function button:GetFontString() return nil end
@@ -566,7 +574,8 @@ test("windows: templated window, tabs, controls by template keys", function()
     S.loaded.Blizzard_FriendsFrame = true
     S.fire("ADDON_LOADED", "Blizzard_FriendsFrame")
     assert(f.NineSlice.alpha == 0 and f.Bg.alpha == 0 and f.Inset.NineSlice.alpha == 0)
-    assert(f.TitleContainer.TitleText.font[1] == ns.Theme.font)
+    assert(f.TitleContainer.TitleText.font[1] == ns.Theme.display)
+    assert(tab1.Text.font[1] == ns.Theme.bodyBold, "selected tab is semibold")
     assert(tab1.Left.alpha == 0, "left"); assert(tab1.LeftActive.alpha == 0, "la"); assert(tab1.Text.font, "font")
     assert(button.Left.alpha == 0 and edit.Middle.alpha == 0, "nested controls not found")
     assert(bar.Track.Begin.alpha == 0, "scroll bar not found")
@@ -636,7 +645,8 @@ test("tooltips: recolor after Blizzard re-applies the backdrop", function()
     function tip.NineSlice:SetCenterColor(r, g, b, a) self.center = { r, g, b, a } end
     function tip.NineSlice:SetBorderColor(r, g, b, a) self.border = { r, g, b, a } end
     SharedTooltip_SetBackdropStyle(tip)
-    assert(tip.NineSlice.center and tip.NineSlice.center[1] == ns.Theme.color.comb[1])
+    assert(tip.NineSlice.center and math.abs(tip.NineSlice.center[1] - 0.071) < 1e-6, "surf-tip center")
+    assert(tip.NineSlice.border and tip.NineSlice.border[1] == ns.Theme.color.ctlEdge[1], "cool ring")
 end)
 
 -- skins module + Baganator --------------------------------------------------------------
@@ -695,6 +705,52 @@ test("baganator: existing and new regions skinned, art stays hidden", function()
     assert(view.Bg.alpha == 0, "Baganator restored its background")
     listeners[1]({ regionType = "Divider", region = S.newWidget() })  -- unknown types are ignored
     listeners[1]("garbage")
+end)
+
+-- design system (Borometer DESIGN.md) ----------------------------------------------------
+test("design: plate builds sliced fill, ring, light edge and shadow", function()
+    local owner, made = S.newWidget(), {}
+    function owner:CreateTexture(_, layer, _, sub)
+        local t = S.newWidget()
+        t.layer, t.sub = layer, sub
+        function t:SetTextureSliceMargins(...) self.slice = { ... } end
+        function t:SetGradient(o, lo, hi) self.grad = { o, lo, hi } end
+        function t:SetVertexColor(r, g, b, a) self.vc = { r, g, b, a } end
+        made[#made + 1] = t
+        return t
+    end
+    local p = ns.Theme:Plate(owner, { radius = 11, grad = ns.Theme.grad.lift1, ring = C.hairStrong, lit = true, shadow = true })
+    assert(#made == 4, "shadow, fill, ring, lit: " .. #made)
+    assert(p.fill.slice and p.fill.slice[1] == 13, "fill sliced with radius + 2")
+    assert(p.fill.texture:find("round11"), "rounded texture")
+    assert(p.fill.grad[1] == "VERTICAL" and p.fill.grad[3].r == ns.Theme.grad.lift1[1][1], "top color on max")
+    assert(p.ring[1].vc[4] == C.hairStrong[4])
+    assert(p.lit.vc[1] == C.litEdge[1] and p.shadow.sub < p.fill.sub)
+    local sq = ns.Theme:Plate(owner, { fill = C.comb, ring = C.hair })
+    assert(#sq.ring == 4 and not sq.fill.slice, "square plates draw four hairlines")
+end)
+
+test("design: type roles, Anton only for numbers and heads, dark ink on gold has no shadow", function()
+    local fs = S.newWidget()
+    function fs:SetShadowOffset(x, y) self.shadow = { x, y } end
+    ns.Theme:SetRole(fs, "hero")
+    assert(fs.font[1] == ns.Theme.display and fs.font[2] == 60 and fs.font[3] == "OUTLINE")
+    ns.Theme:SetRole(fs, "label")
+    assert(fs.font[1] == ns.Theme.body and fs.font[3] == "" and fs.shadow[1] == 1)
+    ns.Theme:SetRole(fs, "labelBold", C.inkOnGold)
+    assert(fs.font[1] == ns.Theme.bodyBold and fs.shadow[1] == 0, "no shadow on gold")
+    for _, r in pairs(ns.Theme.roles) do assert(r[2] >= 11, "nothing below 11 pt") end
+end)
+
+test("design: hot button gets the gold ramp, normal buttons lift-2 with a cool ring", function()
+    local hot, normal = w("Button"), w("Button")
+    local hotFs, fs = S.newWidget(), S.newWidget()
+    function hot:GetFontString() return hotFs end
+    function normal:GetFontString() return fs end
+    ns.Skin.Button(hot, true)
+    ns.Skin.Button(normal)
+    assert(hotFs.font[1] == ns.Theme.bodyBold, "hot ink is semibold")
+    assert(fs.font[1] == ns.Theme.body, "buttons never in Anton")
 end)
 
 print(("OK %d tests"):format(passed))

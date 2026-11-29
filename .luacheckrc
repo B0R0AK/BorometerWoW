@@ -17,5 +17,5 @@ read_globals = {
     "TimeManagerClockButton", "TimeManagerClockTicker", "CharacterFrame", "PaperDollFrame", "CharacterStatsPane",
     "CharacterStatsPaneScrollBox", "CharacterStatsPanePetScrollBox", "CharacterModelScene", "CharacterLevelText",
     "PlayerSpellsFrame", "PanelTemplates_SelectTab", "PanelTemplates_DeselectTab", "SharedTooltip_SetBackdropStyle",
-    "GameTooltipStatusBar", "NUM_CONTAINER_FRAMES", "ContainerFrameCombinedBags", "WorldMapFrame", "Baganator", "ReloadUI",
+    "GameTooltipStatusBar", "NUM_CONTAINER_FRAMES", "ContainerFrameCombinedBags", "WorldMapFrame", "Baganator", "ReloadUI", "CreateColor", "GetTime", "AbbreviateNumbers", "LOCALIZED_CLASS_NAMES_MALE",
 }

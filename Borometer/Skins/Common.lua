@@ -1,11 +1,13 @@
 local _, ns = ...
 
--- Shared helpers for Blizzard window skins. Skins call these, they never style by hand.
+-- Shared helpers for Blizzard window skins, built on Borometer's DESIGN.md components
+-- (Buttons, Umschalter, Symbolleiste, Felder, Tooltips). Skins call these, they never style by hand.
 -- Rule: no keys are written into Blizzard frames (taint). We hide art by alpha (Blizzard keeps
 -- calling Show/Hide and SetAtlas on it, alpha survives that) and add our own regions.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
+local R = Theme.radius
 
 local skinned = setmetatable({}, { __mode = "k" })
 
@@ -32,121 +34,96 @@ function Skin.Hide(region)
     if isWidget(region) then region:SetAlpha(0) end
 end
 
-function Skin.Font(fs, size, color)
+-- `role` from Theme.roles; the old (size, color) form maps to running text.
+function Skin.Font(fs, role, color)
     if not isWidget(fs) then return end
-    fs:SetFont(Theme.font, size or Theme.fontSize.normal, "OUTLINE")
-    fs:SetShadowOffset(0, 0)
-    local c = color or C.text
-    fs:SetTextColor(c[1], c[2], c[3])
+    if type(role) == "number" then
+        Theme:SetRole(fs, "label", color, role)
+    else
+        Theme:SetRole(fs, role or "label", color)
+    end
 end
 
 function Skin.Tint(texture, color, desaturate)
     if not isWidget(texture) then return end
     if desaturate then texture:SetDesaturated(true) end
-    texture:SetVertexColor(color[1], color[2], color[3])
+    texture:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
 end
 
--- Edge as four 1px lines around `anchor`, outset by -inset. Returned as a list so SetEdge can
--- recolor it. Lines instead of a full rect under the fill: a translucent fill stays its own color.
-local function edgeLines(owner, anchor, inset, layer, sublevel, color)
-    local c = color or C.ridge
-    local lines = {}
-    local function line(p1, p2, horizontal)
-        local t = owner:CreateTexture(nil, layer, nil, sublevel)
-        t:SetColorTexture(c[1], c[2], c[3], 1)
-        t:SetPoint(p1, anchor, p1, (p1:find("LEFT") and inset or -inset), (p1:find("TOP") and -inset or inset))
-        t:SetPoint(p2, anchor, p2, (p2:find("LEFT") and inset or -inset), (p2:find("TOP") and -inset or inset))
-        if horizontal then t:SetHeight(1) else t:SetWidth(1) end
-        lines[#lines + 1] = t
-    end
-    line("TOPLEFT", "TOPRIGHT", true)
-    line("BOTTOMLEFT", "BOTTOMRIGHT", true)
-    line("TOPLEFT", "BOTTOMLEFT", false)
-    line("TOPRIGHT", "BOTTOMRIGHT", false)
-    return lines
+-- Field (DESIGN.md "Feld"): comb, square, hairline edge.
+function Skin.Field(owner, anchor, inset)
+    return Theme:Plate(owner, { anchor = anchor, inset = inset, fill = C.comb, ring = C.hair })
 end
 
--- Flat panel on `owner`, placed around `anchor` (default: owner). Textures instead of a backdrop
--- frame: they sit under the owner's children and need no Mixin on Blizzard frames.
--- Returns edge, fill so callers can recolor (hover, selection).
-function Skin.Box(owner, anchor, fill, alpha, inset, sublevel)
-    anchor, inset, sublevel = anchor or owner, inset or 0, sublevel or -8
-    local f = fill or C.comb
-    local bg = owner:CreateTexture(nil, "BACKGROUND", nil, sublevel)
-    bg:SetColorTexture(f[1], f[2], f[3], alpha or 0.95)
-    bg:SetPoint("TOPLEFT", anchor, "TOPLEFT", inset + 1, -inset - 1)
-    bg:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -inset - 1, inset + 1)
-    local edge = edgeLines(owner, anchor, inset, "BACKGROUND", sublevel + 1)
-    return edge, bg
-end
-
--- Edge only: for frames that lie over content (no fill may cover it).
-function Skin.Outline(owner, color)
-    return edgeLines(owner, owner, 0, "BORDER", -8, color)
-end
-
-function Skin.SetEdge(edge, color)
-    for _, t in ipairs(edge) do t:SetColorTexture(color[1], color[2], color[3], 1) end
-end
-
--- Gold edge on hover, ridge otherwise.
-function Skin.HoverEdge(frame, edge)
-    frame:HookScript("OnEnter", function() Skin.SetEdge(edge, C.gold) end)
-    frame:HookScript("OnLeave", function() Skin.SetEdge(edge, C.ridge) end)
-end
-
--- UIPanelCloseButton: red atlas becomes a gold glyph. Atlases are re-set on state changes,
--- vertex color and desaturation survive that.
+-- UIPanelCloseButton: the red atlas becomes a quiet glyph in smoke, gold under the pointer.
+-- Atlases are re-set on state changes, vertex color and desaturation survive that.
 function Skin.CloseButton(button)
     if not Skin.Once(button) then return end
-    Skin.Tint(button:GetNormalTexture(), C.gold, true)
+    local normal = button:GetNormalTexture()
+    Skin.Tint(normal, C.dim, true)
     Skin.Tint(button:GetPushedTexture(), C.amber, true)
-    Skin.Tint(button:GetDisabledTexture(), C.dim, true)
+    Skin.Tint(button:GetDisabledTexture(), C.ridge, true)
     Skin.Hide(button:GetHighlightTexture())
+    button:HookScript("OnEnter", function() Skin.Tint(normal, C.gold, true) end)
+    button:HookScript("OnLeave", function() Skin.Tint(normal, C.dim, true) end)
 end
 
--- UIPanelButtonTemplate family (Left/Middle/Right art).
-function Skin.Button(button)
+-- Button (DESIGN.md, Buttons): a forged plate, quiet at rest. lift-2, 1px cool ring, gold light
+-- edge, 5px radius; under the pointer lift-3 and the stronger ring. `hot` = the one hot button of
+-- a bar: gold ramp with dark ink.
+function Skin.Button(button, hot)
     if not Skin.Once(button) then return end
     Skin.Hide(button.Left)
     Skin.Hide(button.Middle)
     Skin.Hide(button.Right)
+    Skin.Hide(button.Center)
     Skin.Hide(button:GetNormalTexture())
     Skin.Hide(button:GetPushedTexture())
     Skin.Hide(button:GetDisabledTexture())
     Skin.Hide(button:GetHighlightTexture())
-    local edge = Skin.Box(button, button, C.raise, 1)
-    Skin.HoverEdge(button, edge)
     local fs = button:GetFontString()
-    if isWidget(fs) then Skin.Font(fs, Theme.fontSize.normal, C.lite) end
+    if hot then
+        Theme:Plate(button, { radius = R.control, grad = Theme.grad.hot, ring = false, lit = true })
+        if isWidget(fs) then Skin.Font(fs, "labelBold", C.inkOnGold) end
+        return
+    end
+    local plate = Theme:Plate(button, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })
+    button:HookScript("OnEnter", function()
+        plate:SetFill(Theme.grad.lift3)
+        plate:SetRing(C.ctlEdgeHi)
+    end)
+    button:HookScript("OnLeave", function()
+        plate:SetFill(Theme.grad.lift2)
+        plate:SetRing(C.ctlEdge)
+    end)
+    if isWidget(fs) then Skin.Font(fs, "label", C.text) end
 end
 
 local TAB_ART = { "Left", "Right", "Middle", "LeftActive", "RightActive", "MiddleActive",
-    "LeftHighlight", "RightHighlight", "MiddleHighlight" }
+    "LeftHighlight", "RightHighlight", "MiddleHighlight", "LeftDisabled", "RightDisabled", "MiddleDisabled" }
 
-local tabEdges = setmetatable({}, { __mode = "k" })
+local tabPlates = setmetatable({}, { __mode = "k" })
 
+-- Toggle (DESIGN.md, Umschalter): inactive tabs are bare smoke text; the active one is the glowing
+-- plate (surf-on), lite ink, semibold, 1px cool ring.
 local function paintTab(tab, selected)
-    local edge = tabEdges[tab]
-    if not edge then return end
-    Skin.SetEdge(edge, selected and C.gold or C.ridge)
-    local fs = tab.Text
+    local plate = tabPlates[tab]
+    if not plate then return end
+    plate:SetShown(selected and true or false)
+    local fs = isWidget(tab.Text) and tab.Text or tab:GetFontString()
     if isWidget(fs) then
-        local c = selected and C.gold or C.dim
-        fs:SetTextColor(c[1], c[2], c[3])
+        Theme:SetRole(fs, selected and "labelBold" or "label", selected and C.lite or C.dim)
     end
 end
 
 -- One tab of a TabSystem (TabSystemButtonTemplate) or of the classic PanelTabButtonTemplate.
--- Both share the Left/Middle/Right(+Active/Highlight) art. TabSystem tabs report selection
--- through SetTabSelected, panel tabs through PanelTemplates_SelectTab/DeselectTab (hooked once
--- globally below); a selected panel tab is a disabled one.
+-- TabSystem tabs report selection through SetTabSelected, panel tabs through
+-- PanelTemplates_SelectTab/DeselectTab (hooked once globally below); a selected panel tab is a
+-- disabled one.
 function Skin.Tab(tab)
     if not Skin.Once(tab) then return end
     for _, key in ipairs(TAB_ART) do Skin.Hide(tab[key]) end
-    tabEdges[tab] = Skin.Box(tab, tab, C.raise, 1, 3)
-    local fs = isWidget(tab.Text) and tab.Text or tab:GetFontString()
-    Skin.Font(fs, Theme.fontSize.normal, C.dim)
+    tabPlates[tab] = Theme:Plate(tab, { radius = R.nest, grad = Theme.grad.surfOn, ring = C.ctlEdge, inset = 2 })
     if type(tab.SetTabSelected) == "function" then
         hooksecurefunc(tab, "SetTabSelected", paintTab)
         paintTab(tab, tab.isSelected)
@@ -167,55 +144,27 @@ function Skin.HookPanelTabs()
     end
 end
 
--- LargeSideTabButtonTemplate (icon tabs on the side): own box, Blizzard's selected glow tinted.
+-- Side tabs (LargeSideTabButtonTemplate) as the icon rail (DESIGN.md, Symbolleiste): 9px plates;
+-- chosen = gold tint plus a 3 x 16 gold mark on the left edge. Blizzard flips SelectedTexture in
+-- SetChecked, so the post-hook follows it.
 function Skin.SideTab(tab)
     if not Skin.Once(tab) then return end
     Skin.Hide(tab.Background)
-    Skin.Box(tab, tab, C.raise, 1, 2)
-    Skin.Tint(tab.SelectedTexture, C.gold, true)
+    Skin.Hide(tab.SelectedTexture)
+    Theme:Plate(tab, { radius = R.popover, fill = C.comb, ring = C.hair })
+    local on = Theme:Plate(tab, { radius = R.popover, fill = C.tint, ring = false, base = 1 })
+    local mark = tab:CreateTexture(nil, "OVERLAY")
+    mark:SetTexture(Theme.bar)
+    mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+    mark:SetSize(3, 16)
+    mark:SetPoint("LEFT", tab, "LEFT", -1, 0)
+    local function paint(_, checked)
+        on:SetShown(checked and true or false)
+        mark:SetShown(checked and true or false)
+    end
+    if type(tab.SetChecked) == "function" then hooksecurefunc(tab, "SetChecked", paint) end
+    paint(nil, isWidget(tab.SelectedTexture) and tab.SelectedTexture:IsShown())
     if isWidget(tab.Icon) then tab.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-end
-
-local SCROLL_ART = { "Begin", "Middle", "End" }
-
--- WowTrimScrollBar / MinimalScrollBar: flat track, amber thumb, gold arrows.
-function Skin.ScrollBar(bar)
-    if not Skin.Once(bar) then return end
-    Skin.Hide(bar.Backplate)
-    Skin.Hide(bar.Background)
-    local track, thumb = bar.Track, isWidget(bar.Track) and bar.Track.Thumb
-    if isWidget(track) then
-        for _, k in ipairs(SCROLL_ART) do Skin.Hide(track[k]) end
-        Skin.Box(track, track, C.pitch, 0.8)
-    end
-    if isWidget(thumb) then
-        for _, k in ipairs(SCROLL_ART) do Skin.Hide(thumb[k]) end
-        local edge = Skin.Box(thumb, thumb, C.deep, 1)
-        Skin.SetEdge(edge, C.amber)
-    end
-    for _, key in ipairs({ "Back", "Forward" }) do
-        local arrow = bar[key]
-        if isWidget(arrow) then Skin.Tint(arrow.Texture, C.gold, true) end
-    end
-end
-
--- InsetFrameTemplate: NineSlice border off, background darker than the panel.
-function Skin.Inset(inset)
-    if not Skin.Once(inset) then return end
-    if isWidget(inset.NineSlice) then inset.NineSlice:SetAlpha(0) end
-    Skin.Hide(inset.Bg)
-    Skin.Box(inset, inset, C.pitch, 0.6)
-end
-
--- Edit boxes from InputBoxTemplate / SearchBoxTemplate (Left/Middle/Right art).
-function Skin.EditBox(box)
-    if not Skin.Once(box) then return end
-    Skin.Hide(box.Left)
-    Skin.Hide(box.Middle)
-    Skin.Hide(box.Right)
-    local edge = Skin.Box(box, box, C.pitch, 0.9, 0)
-    box:HookScript("OnEditFocusGained", function() Skin.SetEdge(edge, C.amber) end)
-    box:HookScript("OnEditFocusLost", function() Skin.SetEdge(edge, C.ridge) end)
 end
 
 -- TabSystemTemplate: tabs come from a pool, AddTab is the only way in.
@@ -227,7 +176,52 @@ function Skin.TabSystem(system)
     end)
 end
 
--- Item slot buttons: hide the slot art, square amber edge, cropped icon.
+local SCROLL_ART = { "Begin", "Middle", "End" }
+
+-- WowTrimScrollBar / MinimalScrollBar: the track as a well, the thumb as a bronze mark.
+function Skin.ScrollBar(bar)
+    if not Skin.Once(bar) then return end
+    Skin.Hide(bar.Backplate)
+    Skin.Hide(bar.Background)
+    local track, thumb = bar.Track, isWidget(bar.Track) and bar.Track.Thumb
+    if isWidget(track) then
+        for _, k in ipairs(SCROLL_ART) do Skin.Hide(track[k]) end
+        Theme:Plate(track, { fill = C.well, ring = false })
+    end
+    if isWidget(thumb) then
+        for _, k in ipairs(SCROLL_ART) do Skin.Hide(thumb[k]) end
+        local plate = Theme:Plate(thumb, { fill = C.thumb, ring = false, inset = 1 })
+        thumb:HookScript("OnEnter", function() plate:SetFill(C.deep) end)
+        thumb:HookScript("OnLeave", function() plate:SetFill(C.thumb) end)
+    end
+    for _, key in ipairs({ "Back", "Forward" }) do
+        local arrow = bar[key]
+        if isWidget(arrow) then Skin.Tint(arrow.Texture, C.dim, true) end
+    end
+end
+
+-- InsetFrameTemplate as a field: NineSlice border off, comb with a hairline.
+function Skin.Inset(inset)
+    if not Skin.Once(inset) then return end
+    if isWidget(inset.NineSlice) then inset.NineSlice:SetAlpha(0) end
+    Skin.Hide(inset.Bg)
+    Skin.Field(inset)
+end
+
+-- Edit boxes (InputBoxTemplate / SearchBoxTemplate) as a well with a hairline; the focus ring is
+-- gold (DESIGN.md, Fokus).
+function Skin.EditBox(box)
+    if not Skin.Once(box) then return end
+    Skin.Hide(box.Left)
+    Skin.Hide(box.Middle)
+    Skin.Hide(box.Right)
+    local plate = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2 })
+    box:HookScript("OnEditFocusGained", function() plate:SetRing(C.gold) end)
+    box:HookScript("OnEditFocusLost", function() plate:SetRing(C.hairStrong) end)
+end
+
+-- Item slots: slot art off, a square dark mark, cropped icon. The quality border (IconBorder)
+-- stays Blizzard's.
 function Skin.ItemSlot(button)
     if not Skin.Once(button) then return end
     local name = button:GetName()
@@ -236,5 +230,5 @@ function Skin.ItemSlot(button)
     Skin.Hide(button:GetNormalTexture())
     local icon = isWidget(button.icon) and button.icon or button.Icon
     if isWidget(icon) then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-    Skin.Box(button, button, C.pitch, 1, -1, -8)
+    Theme:Plate(button, { fill = C.pitch, ring = C.hairStrong, inset = -1 })
 end

@@ -9,58 +9,83 @@ local Theme = ns.Theme
 local C = Theme.color
 local Labels = ns.SkinLabels
 
-local COLUMNS, COL_WIDTH, ROW, PAD = 3, 210, 18, 12
-local panel, rows, master, hint
+local COLUMNS, COL_WIDTH, ROW, PAD, HEAD = 3, 214, 22, 16, 46
+local panel, rows, master, hint, reload
 
-local function tex(parent, layer, color, alpha)
-    local t = parent:CreateTexture(nil, layer)
-    t:SetColorTexture(color[1], color[2], color[3], alpha or 1)
-    return t
-end
-
--- Small flat button in Ember style (no Blizzard template, nothing to strip).
+-- Button (DESIGN.md, Buttons): lift-2 plate, cool ring, gold light edge; lift-3 under the pointer.
+-- No Blizzard template, nothing to strip. `hot` builds the one hot button of the bar.
 local function button(parent, text, width, onClick)
-    local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
-    b:SetSize(width, 20)
-    Theme:Backdrop(b)
-    local fs = Theme:Text(b, Theme.fontSize.normal, C.lite)
-    fs:SetPoint("CENTER")
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(width, 24)
+    local plate = Theme:Plate(b, { radius = Theme.radius.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })
+    local fs = Theme:Text(b, nil, C.text, "label")
+    fs:SetPoint("CENTER", 0, 0)
     fs:SetText(text)
-    b:SetScript("OnEnter", function(self) local g = C.gold; self:SetBackdropBorderColor(g[1], g[2], g[3], 1) end)
-    b:SetScript("OnLeave", function(self) local r = C.ridge; self:SetBackdropBorderColor(r[1], r[2], r[3], 1) end)
+    b.hot = false
+    function b:SetHot(hot)
+        self.hot = hot
+        plate:SetFill(hot and Theme.grad.hot or Theme.grad.lift2)
+        plate:SetRing(C.ctlEdge, hot and 0 or nil)
+        Theme:SetRole(fs, hot and "labelBold" or "label", hot and C.inkOnGold or C.text)
+    end
+    b:SetScript("OnEnter", function(self)
+        if self.hot then return end
+        plate:SetFill(Theme.grad.lift3)
+        plate:SetRing(C.ctlEdgeHi)
+    end)
+    b:SetScript("OnLeave", function(self)
+        if self.hot then return end
+        plate:SetFill(Theme.grad.lift2)
+        plate:SetRing(C.ctlEdge)
+    end)
     b:SetScript("OnClick", onClick)
     return b
 end
 
--- One switch: square box (amber when on), label, and a dim "nach /reload" when the saved
--- state differs from what is running.
+-- Quiet glyph button (close): smoke, gold under the pointer.
+local function glyph(parent, text, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(24, 24)
+    local fs = Theme:Text(b, Theme.fs.lg, C.dim, "label")
+    fs:SetPoint("CENTER")
+    fs:SetText(text)
+    b:SetScript("OnEnter", function() Theme:SetRole(fs, "label", C.gold, Theme.fs.lg) end)
+    b:SetScript("OnLeave", function() Theme:SetRole(fs, "label", C.dim, Theme.fs.lg) end)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+-- One switch (DESIGN.md, Weeklies: the check is a gold square with dark ink; open is a well with
+-- a hairline). A dim "nach /reload" stands beside it when the saved state differs from what runs.
 local function toggle(parent, getState, setState, label)
     local t = CreateFrame("Button", nil, parent)
-    t:SetSize(COL_WIDTH - 8, ROW)
-    local box = tex(t, "ARTWORK", C.ridge)
-    box:SetSize(12, 12)
-    box:SetPoint("LEFT", 0, 0)
-    local fill = tex(t, "OVERLAY", C.amber)
-    fill:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -2)
-    fill:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -2, 2)
-    local fs = Theme:Text(t, Theme.fontSize.normal, C.text)
-    fs:SetPoint("LEFT", box, "RIGHT", 6, 0)
+    t:SetSize(COL_WIDTH - 12, ROW)
+    local holder = CreateFrame("Frame", nil, t)
+    holder:SetSize(14, 14)
+    holder:SetPoint("LEFT", 0, 0)
+    local off = Theme:Plate(holder, { radius = Theme.radius.control, fill = C.wellDeep, ring = C.hairStrong })
+    local on = Theme:Plate(holder, { radius = Theme.radius.control, grad = Theme.grad.hot, ring = false, base = 1 })
+    local check = Theme:Text(holder, Theme.fs.sm, C.inkOnGold, "labelBold")
+    check:SetPoint("CENTER", 0, 0)
+    check:SetText("✓")
+    local fs = Theme:Text(t, nil, C.text, "label")
+    fs:SetPoint("LEFT", holder, "RIGHT", 8, 0)
     fs:SetText(label)
-    local note = Theme:Text(t, Theme.fontSize.small, C.dim)
+    local note = Theme:Text(t, nil, C.dimmer, "hint")
     note:SetPoint("LEFT", fs, "RIGHT", 6, 0)
     function t:Refresh(pending)
-        local on = getState()
-        fill:SetShown(on)
-        local c = on and C.text or C.dim
-        fs:SetTextColor(c[1], c[2], c[3])
+        local state = getState() and true or false
+        on:SetShown(state)
+        check:SetShown(state)
+        Theme:SetRole(fs, "label", state and C.text or C.dim)
         note:SetText(pending and "nach /reload" or "")
     end
-    t:SetScript("OnClick", function(self)
+    t:SetScript("OnClick", function()
         setState(not getState())
         M:Refresh()
     end)
-    t:SetScript("OnEnter", function() local g = C.gold; box:SetColorTexture(g[1], g[2], g[3], 1) end)
-    t:SetScript("OnLeave", function() local r = C.ridge; box:SetColorTexture(r[1], r[2], r[3], 1) end)
+    t:SetScript("OnEnter", function() off:SetRing(C.gold) end)
+    t:SetScript("OnLeave", function() off:SetRing(C.hairStrong) end)
     return t
 end
 
@@ -84,7 +109,7 @@ local function grouped()
 end
 
 local function build()
-    panel = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    panel = CreateFrame("Frame", nil, UIParent)
     panel:SetFrameStrata("DIALOG")
     panel:SetClampedToScreen(true)
     panel:SetMovable(true)
@@ -92,58 +117,65 @@ local function build()
     panel:RegisterForDrag("LeftButton")
     panel:SetScript("OnDragStart", panel.StartMoving)
     panel:SetScript("OnDragStop", panel.StopMovingOrSizing)
-    Theme:Backdrop(panel, C.ridge)
     panel:SetPoint("CENTER")
     panel:Hide()
+    -- A dialog is a card (DESIGN.md: 11px, lift-1, light edge, cast shadow).
+    Theme:Plate(panel, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong,
+        lit = true, shadow = true })
 
-    local strip = tex(panel, "BACKGROUND", C.raise)
-    strip:SetPoint("TOPLEFT", 1, -1)
-    strip:SetPoint("TOPRIGHT", -1, -1)
-    strip:SetHeight(26)
-    local line = tex(panel, "BORDER", C.amber)
-    line:SetHeight(1)
-    line:SetPoint("TOPLEFT", strip, "BOTTOMLEFT")
-    line:SetPoint("TOPRIGHT", strip, "BOTTOMRIGHT")
-    local title = Theme:Text(panel, Theme.fontSize.large, C.gold)
-    title:SetPoint("LEFT", strip, "LEFT", PAD, 0)
-    title:SetText("Borometer  ·  Skins")
-    local close = button(panel, "×", 20, function() panel:Hide() end)
-    close:SetPoint("RIGHT", strip, "RIGHT", -4, 0)
+    -- Head of the area (Kopfzeile, at least 46): name left in Anton 17, state beside it, actions
+    -- right, a hairline under it.
+    local head = CreateFrame("Frame", nil, panel)
+    head:SetPoint("TOPLEFT")
+    head:SetPoint("TOPRIGHT")
+    head:SetHeight(HEAD)
+    Theme:Hairline(panel, head, "bottom", C.hair)
+    local word = Theme:Display(head, "wordmark", C.dim)
+    word:SetPoint("TOPLEFT", PAD, -8)
+    word:SetText("BOROMETER")
+    local title = Theme:Display(head, "section", C.text)
+    title:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -1)
+    title:SetText("Skins")
+    local count = Theme:Text(head, nil, C.dim, "hint")
+    count:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 2)
+    count:SetText(("%d Fenster und Addons"):format(#ns.Skin:List()))
+
+    local close = glyph(head, "×", function() panel:Hide() end)
+    close:SetPoint("RIGHT", head, "RIGHT", -8, 0)
+    reload = button(head, "Neu laden", 92, ReloadUI)
+    reload:SetPoint("RIGHT", close, "LEFT", -8, 0)
+    local none = button(head, "Alle aus", 78, function() M:SetAll(false) end)
+    none:SetPoint("RIGHT", reload, "LEFT", -6, 0)
+    local allOn = button(head, "Alle an", 78, function() M:SetAll(true) end)
+    allOn:SetPoint("RIGHT", none, "LEFT", -6, 0)
 
     rows = {}
-    local y = -26 - PAD
+    local y = -HEAD - 10
     master = toggle(panel, function() return ns.Config:IsModuleEnabled("Skins") end,
         function(v) ns.Config:Get("modules").Skins = v end, "Skins aktiv (alle)")
     master:SetPoint("TOPLEFT", PAD, y)
 
-    local reload = button(panel, "Neu laden", 90, ReloadUI)
-    reload:SetPoint("TOPRIGHT", -PAD, y + 1)
-    local none = button(panel, "Alle aus", 80, function() M:SetAll(false) end)
-    none:SetPoint("RIGHT", reload, "LEFT", -6, 0)
-    local allOn = button(panel, "Alle an", 80, function() M:SetAll(true) end)
-    allOn:SetPoint("RIGHT", none, "LEFT", -6, 0)
-
-    -- Flow groups down COLUMNS columns of roughly equal height.
+    -- Groups flow down COLUMNS fields of roughly equal height, joined by hairlines.
     local groups = grouped()
     local total = 0
     for _, g in ipairs(groups) do total = total + #g.skins + 2 end
     local perColumn = math.ceil(total / COLUMNS)
-    local top = y - ROW - PAD
+    local top = y - ROW - 12
     local col, used, maxUsed = 0, 0, 0
     for _, g in ipairs(groups) do
         if used > 0 and used + #g.skins + 1 > perColumn and col < COLUMNS - 1 then
             col, used = col + 1, 0
         end
         local x = PAD + col * COL_WIDTH
-        local head = Theme:Text(panel, Theme.fontSize.normal, C.gold)
-        head:SetPoint("TOPLEFT", x, top - used * ROW)
-        head:SetText(g.title)
+        local gh = Theme:Display(panel, "headline", C.text)
+        gh:SetPoint("TOPLEFT", x, top - used * ROW - 2)
+        gh:SetText(g.title)
         used = used + 1
         for _, s in ipairs(g.skins) do
             local name = s.name
             local row = toggle(panel, function() return ns.Skin:IsEnabled(name) end,
                 function(v) ns.Skin:SetEnabled(name, v) end, s.label)
-            row:SetPoint("TOPLEFT", x + 4, top - used * ROW)
+            row:SetPoint("TOPLEFT", x, top - used * ROW)
             row.skin = name
             rows[#rows + 1] = row
             used = used + 1
@@ -151,17 +183,28 @@ local function build()
         used = used + 1
         maxUsed = math.max(maxUsed, used)
     end
+    local fieldTop = top + 6
+    for c = 1, COLUMNS - 1 do
+        local line = panel:CreateTexture(nil, "BORDER")
+        line:SetTexture(Theme.bar)
+        local h = C.hair
+        line:SetVertexColor(h[1], h[2], h[3], h[4])
+        line:SetWidth(1)
+        line:SetPoint("TOPLEFT", PAD + c * COL_WIDTH - 10, fieldTop)
+        line:SetHeight(maxUsed * ROW - 6)
+    end
 
-    hint = Theme:Text(panel, Theme.fontSize.small, C.dim)
-    hint:SetPoint("BOTTOMLEFT", PAD, PAD)
+    hint = Theme:Text(panel, nil, C.dimmer, "hint")
+    hint:SetPoint("BOTTOMLEFT", PAD, 12)
     hint:SetText("Skins lassen sich nicht im laufenden Spiel zurücknehmen: Änderungen wirken nach /reload.")
-    panel:SetSize(PAD * 2 + COLUMNS * COL_WIDTH, -top + maxUsed * ROW + PAD + 16)
+    panel:SetSize(PAD * 2 + COLUMNS * COL_WIDTH - 10, -top + maxUsed * ROW + 34)
 end
 
 function M:Refresh()
     if not panel or not panel:IsShown() then return end
     local active = ns.Config:IsModuleEnabled("Skins")
-    master:Refresh(active ~= self.startedActive)
+    local anyPending = active ~= self.startedActive
+    master:Refresh(anyPending)
     for _, row in ipairs(rows) do
         local on = ns.Skin:IsEnabled(row.skin)
         local running = ns.Skin:IsApplied(row.skin)
@@ -170,7 +213,10 @@ function M:Refresh()
         local pending = (running and not on)
             or (on and not running and self.startedActive and self.loadedAtOpen[row.skin])
         row:Refresh(pending)
+        anyPending = anyPending or pending
     end
+    -- "Neu laden" glows only when there is something to reload: the one hot button of the bar.
+    reload:SetHot(anyPending and true or false)
 end
 
 function M:SetAll(state)

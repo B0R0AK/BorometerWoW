@@ -3,7 +3,8 @@ local _, ns = ...
 -- Generic window skin. Almost every Blizzard window in Forever (1.60.1) is built from a handful of
 -- templates: PortraitFrameTemplate / ButtonFrameTemplate (NineSlice, Bg, Portrait, Inset),
 -- PortraitFrameFlatTemplate, BasicFrameTemplate (corner textures), DefaultPanelTemplate and
--- dialogs (Border/BG). Skin.Window hides that art, adds the Ember panel and then walks the
+-- dialogs (Border/BG). Skin.Window hides that art, lays a Borometer card under it (DESIGN.md:
+-- 11px radius, lift-1 gradient, gold light edge, cast shadow, cool hairline ring) and then walks the
 -- window's children once to restyle the controls it recognises by their template keys.
 -- Controls created later from pools (list rows) are not reached; dedicated skins handle those.
 local Skin = ns.Skin
@@ -21,19 +22,16 @@ local ART_KEYS = { "Bg", "TopTileStreaks", "TitleBg", "InsetBg",
 local CLOSE_KEYS = { "CloseButton", "ClosePanelButton" }
 local MAX_DEPTH = 4
 
-local function titleStrip(frame, height)
-    local r = C.raise
-    local strip = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
-    strip:SetColorTexture(r[1], r[2], r[3], 1)
-    strip:SetPoint("TOPLEFT", 1, -1)
-    strip:SetPoint("TOPRIGHT", -1, -1)
-    strip:SetHeight(height)
-    local a = C.amber
-    local line = frame:CreateTexture(nil, "BACKGROUND", nil, -5)
-    line:SetColorTexture(a[1], a[2], a[3], 1)
-    line:SetHeight(1)
-    line:SetPoint("TOPLEFT", strip, "BOTTOMLEFT")
-    line:SetPoint("TOPRIGHT", strip, "BOTTOMRIGHT")
+-- Head of a window (DESIGN.md, Kopfzeile eines Bereichs): the title in Anton 17 on the card's
+-- lighter top, separated from the content by a hairline. No colored strip, no amber line: gold
+-- belongs to numbers and the active choice.
+local function headLine(frame, height)
+    local spacer = frame:CreateTexture(nil, "BACKGROUND", nil, -4)
+    spacer:SetPoint("TOPLEFT", 1, -1)
+    spacer:SetPoint("TOPRIGHT", -1, -1)
+    spacer:SetHeight(height)
+    spacer:SetAlpha(0)
+    Theme:Hairline(frame, spacer, "bottom", C.hairStrong)
 end
 
 local function has(obj, key) return isWidget(obj[key]) end
@@ -119,15 +117,20 @@ function Skin.Window(frame, opts)
     -- Template-less windows (Calendar, Achievements, Chat config) carry their art as own regions.
     if opts.strip or not templated then Skin.StripTextures(frame) end
 
-    if opts.fillAlpha == 0 then Skin.Outline(frame) else Skin.Box(frame, frame, C.comb, opts.fillAlpha or 0.96) end
-    if not opts.noTitle then titleStrip(frame, opts.titleHeight or 22) end
+    if opts.fillAlpha == 0 then
+        Theme:Plate(frame, { radius = Theme.radius.surface, fill = C.comb, alpha = 0, ring = C.hairStrong })
+    else
+        Theme:Plate(frame, { radius = Theme.radius.surface, grad = Theme.grad.lift1, alpha = opts.fillAlpha,
+            ring = C.hairStrong, lit = true, shadow = true })
+    end
+    if not opts.noTitle then headLine(frame, opts.titleHeight or 24) end
 
     local name = frame:GetName()
     local title = opts.title
         or (has(frame, "TitleContainer") and frame.TitleContainer.TitleText)
         or frame.TitleText
         or (type(name) == "string" and _G[name .. "TitleText"])
-    Skin.Font(title, Theme.fontSize.large, C.gold)
+    Skin.Font(title, "section", C.text)
 
     for _, key in ipairs(CLOSE_KEYS) do Skin.CloseButton(frame[key]) end
     if type(name) == "string" then Skin.CloseButton(_G[name .. "CloseButton"]) end

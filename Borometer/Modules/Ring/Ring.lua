@@ -14,13 +14,15 @@ ns.Config:Register("ring", { autoShow = true, type = "damage" })
 local MAX_SOURCES = 6
 local SEGMENTS = MAX_SOURCES + 1  -- sources plus "rest"
 local RING = 184
-local ROW_H = 18
+local ROW_H = 28  -- name, the 3px track under it (DESIGN.md: Regel von der Spur)
+local NUMBERS_W = 108  -- value and share column right of the lane
 local WIDTH = 300
 local SPAN = 100000  -- frozen cooldowns run this long, the drift is invisible
 
-local LABEL = { damage = { "Schaden", "DPS" }, healing = { "Heilung", "HPS" } }
+local LABEL = { damage = { "Schaden", "DPS", "Schaden pro Sekunde" },
+    healing = { "Heilung", "HPS", "Heilung pro Sekunde" } }
 
-local frame, segs, rows, tabs, center, centerSub, title, halo, pulse
+local frame, segs, rows, tabs, center, centerSub, centerTotal, title, meta, halo
 
 local function className(class)
     return LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class] or class or "?"
@@ -48,23 +50,18 @@ local function createRing(parent)
     local holder = CreateFrame("Frame", nil, parent)
     holder:SetSize(RING, RING)
 
+    -- The glow of the big number (--hero-glow): a warm halo, still. DESIGN.md allows four
+    -- colored glows; this is one of them. No looping animation.
     halo = holder:CreateTexture(nil, "BACKGROUND")
     halo:SetTexture(Theme.glow)
     halo:SetBlendMode("ADD")
     halo:SetPoint("CENTER")
     halo:SetSize(RING, RING)  -- same geometry as the ring texture, so the halo sits on it
-    pulse = halo:CreateAnimationGroup()
-    pulse:SetLooping("BOUNCE")
-    local a = pulse:CreateAnimation("Alpha")
-    a:SetFromAlpha(1)
-    a:SetToAlpha(0.45)
-    a:SetDuration(2.4)
-    a:SetSmoothing("IN_OUT")
 
     local track = holder:CreateTexture(nil, "BORDER")
     track:SetTexture(Theme.ring)
     track:SetAllPoints()
-    track:SetVertexColor(C.ridge[1], C.ridge[2], C.ridge[3], 0.9)
+    track:SetVertexColor(C.ridgeSoft[1], C.ridgeSoft[2], C.ridgeSoft[3], 1)
 
     segs = {}
     for i = 1, SEGMENTS do
@@ -83,29 +80,47 @@ local function createRing(parent)
     local textLayer = CreateFrame("Frame", nil, holder)
     textLayer:SetAllPoints()
     textLayer:SetFrameLevel(holder:GetFrameLevel() + SEGMENTS + 2)
-    center = Theme:Text(textLayer, 24, C.lite)
-    center:SetPoint("CENTER", 0, 8)
-    centerSub = Theme:Text(textLayer, Theme.fontSize.normal, C.dim)
-    centerSub:SetPoint("CENTER", 0, -14)
+    -- The big number is the rate (DESIGN.md, Glutring: "466.8k / damage per second"), in Anton
+    -- with its contour; the total below it in soft ink.
+    center = Theme:Display(textLayer, "number", C.lite)
+    center:SetPoint("CENTER", 0, 10)
+    centerSub = Theme:Text(textLayer, nil, C.dim, "hint")
+    centerSub:SetPoint("TOP", center, "BOTTOM", 0, -2)
+    centerTotal = Theme:Text(textLayer, nil, C.inkSoft, "labelBold")
+    centerTotal:SetPoint("TOP", centerSub, "BOTTOM", 0, -3)
     return holder
 end
 
+-- A source row (DESIGN.md, Schadenstabelle): name, value in Anton, share in hint; under the name the
+-- 3px track in the source's color on a lane that shows where 100 % lies. A bar never lies under text.
 local function createRow(parent, i)
     local row = CreateFrame("Frame", nil, parent)
-    row:SetSize(WIDTH - 24, ROW_H)
-    row:SetPoint("TOPLEFT", 12, -(i - 1) * ROW_H)
-    row.swatch = row:CreateTexture(nil, "ARTWORK")
-    row.swatch:SetSize(8, 8)
-    row.swatch:SetPoint("LEFT", 0, 0)
-    row.swatch:SetTexture(Theme.bar)
-    row.name = Theme:Text(row, Theme.fontSize.normal)
-    row.name:SetPoint("LEFT", 14, 0)
-    row.name:SetWidth(120)
+    row:SetSize(WIDTH - 32, ROW_H)
+    row:SetPoint("TOPLEFT", 16, -(i - 1) * ROW_H)
+    row.name = Theme:Text(row, nil, C.text, "label")
+    row.name:SetPoint("TOPLEFT", 0, -3)
+    row.name:SetWidth(WIDTH - 32 - NUMBERS_W)
     row.name:SetJustifyH("LEFT")
-    row.pct = Theme:Text(row, Theme.fontSize.small, C.dim)
-    row.pct:SetPoint("RIGHT", 0, 0)
-    row.value = Theme:Text(row, Theme.fontSize.normal, C.gold)
-    row.value:SetPoint("RIGHT", row.pct, "LEFT", -8, 0)
+    row.pct = Theme:Text(row, nil, C.dim, "hint")
+    row.pct:SetPoint("TOPRIGHT", 0, -4)
+    row.pct:SetWidth(42)
+    row.pct:SetJustifyH("RIGHT")
+    row.value = Theme:Display(row, "headline", C.inkHi)
+    row.value:SetPoint("TOPRIGHT", row.pct, "TOPLEFT", -8, 2)
+    local lane = row:CreateTexture(nil, "ARTWORK")
+    lane:SetTexture(Theme.bar)
+    local t = C.tintSoft
+    lane:SetVertexColor(t[1], t[2], t[3], t[4])
+    lane:SetHeight(3)
+    -- The lane ends with the name column (DESIGN.md: "bis zum Ende der Namensspalte"), so the
+    -- value and share never stand on a bar.
+    lane:SetPoint("BOTTOMLEFT", 0, 5)
+    lane:SetPoint("BOTTOMRIGHT", -NUMBERS_W, 5)
+    row.track = row:CreateTexture(nil, "OVERLAY")
+    row.track:SetTexture(Theme.bar)
+    row.track:SetHeight(3)
+    row.track:SetPoint("BOTTOMLEFT", lane, "BOTTOMLEFT")
+    row.laneWidth = WIDTH - 32 - NUMBERS_W
     return row
 end
 
@@ -114,12 +129,14 @@ local function setTab(key)
     M:Refresh()
 end
 
+-- Toggle (DESIGN.md, Umschalter): bare smoke text; the active one is the surf-on plate with a
+-- cool ring and lite ink.
 local function createTab(parent, key, x)
-    local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
-    b:SetSize(80, 20)
-    b:SetPoint("TOPLEFT", x, -30)
-    Theme:Backdrop(b)
-    b.label = Theme:Text(b, Theme.fontSize.normal)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(76, 24)
+    b:SetPoint("TOPLEFT", x, -54)
+    b.plate = Theme:Plate(b, { radius = Theme.radius.nest, grad = Theme.grad.surfOn, ring = C.ctlEdge })
+    b.label = Theme:Text(b, nil, C.dim, "label")
     b.label:SetPoint("CENTER")
     b.label:SetText(LABEL[key][1])
     b:SetScript("OnClick", function() setTab(key) end)
@@ -128,33 +145,43 @@ local function createTab(parent, key, x)
 end
 
 local function build()
-    frame = CreateFrame("Frame", "BorometerRingFrame", UIParent, "BackdropTemplate")
-    frame:SetSize(WIDTH, 78 + RING + 12 + MAX_SOURCES * ROW_H + 10)
+    frame = CreateFrame("Frame", "BorometerRingFrame", UIParent)
+    frame:SetSize(WIDTH, 92 + RING + 16 + MAX_SOURCES * ROW_H + 12)
     frame:SetFrameStrata("MEDIUM")
     frame:SetClampedToScreen(true)
-    Theme:Backdrop(frame, C.amber, 0.6)
+    Theme:Plate(frame, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong,
+        lit = true, shadow = true })
     ns.Mover:Register(frame, "Ring", { "RIGHT", "RIGHT", -60, 0 })
 
-    title = Theme:Text(frame, Theme.fontSize.large, C.gold)
-    title:SetPoint("TOPLEFT", 12, -9)
+    -- Head: the boss in Anton (Heldenschrift of names), the facts line under it.
+    title = Theme:Display(frame, "section", C.text)
+    title:SetPoint("TOPLEFT", 16, -12)
+    title:SetPoint("RIGHT", -36, 0)
+    title:SetJustifyH("LEFT")
+    meta = Theme:Text(frame, nil, C.dim, "hint")
+    meta:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
 
     local close = CreateFrame("Button", nil, frame)
-    close:SetSize(18, 18)
-    close:SetPoint("TOPRIGHT", -6, -6)
-    local x = Theme:Text(close, Theme.fontSize.large, C.dim)
+    close:SetSize(24, 24)
+    close:SetPoint("TOPRIGHT", -8, -8)
+    local x = Theme:Text(close, Theme.fs.lg, C.dim, "label")
     x:SetPoint("CENTER")
-    x:SetText("x")
+    x:SetText("×")
     close:SetScript("OnClick", function() frame:Hide() end)
-    close:SetScript("OnEnter", function() x:SetTextColor(C.gold[1], C.gold[2], C.gold[3]) end)
-    close:SetScript("OnLeave", function() x:SetTextColor(C.dim[1], C.dim[2], C.dim[3]) end)
+    close:SetScript("OnEnter", function() Theme:SetRole(x, "label", C.gold, Theme.fs.lg) end)
+    close:SetScript("OnLeave", function() Theme:SetRole(x, "label", C.dim, Theme.fs.lg) end)
 
-    tabs = { createTab(frame, "damage", 12), createTab(frame, "healing", 98) }
+    local well = CreateFrame("Frame", nil, frame)
+    well:SetPoint("TOPLEFT", 14, -52)
+    well:SetSize(160, 28)
+    Theme:Plate(well, { radius = Theme.radius.nest, fill = C.well, ring = C.hair })
+    tabs = { createTab(frame, "damage", 16), createTab(frame, "healing", 96) }
 
     local ring = createRing(frame)
-    ring:SetPoint("TOP", 0, -58)
+    ring:SetPoint("TOP", 0, -90)
 
     local list = CreateFrame("Frame", nil, frame)
-    list:SetPoint("TOPLEFT", 0, -(58 + RING + 12))
+    list:SetPoint("TOPLEFT", 0, -(90 + RING + 16))
     list:SetSize(WIDTH, MAX_SOURCES * ROW_H)
     rows = {}
     for i = 1, MAX_SOURCES do rows[i] = createRow(list, i) end
@@ -177,12 +204,14 @@ local function fill(data)
             segs[i]:SetSwipeColor(col[1], col[2], col[3], 1)
             setArc(segs[i], cum)
 
-            row.swatch:SetVertexColor(col[1], col[2], col[3])
+            row.track:SetVertexColor(col[1], col[2], col[3], 1)
+            local top = sources[1].amount
+            row.track:SetWidth(math.max(1, row.laneWidth * (top > 0 and s.amount / top or 0)))
             row.name:SetText(s.name or className(s.class))
-            local nc = s.isPlayer and C.lite or C.text
-            row.name:SetTextColor(nc[1], nc[2], nc[3])
+            -- Your own row: semibold (DESIGN.md marks "du" by weight, not by gold).
+            Theme:SetRole(row.name, s.isPlayer and "labelBold" or "label", C.text)
             row.value:SetText(AbbreviateNumbers(s.amount))
-            row.pct:SetFormattedText("%.1f%%", s.amount / total * 100)
+            row.pct:SetFormattedText("%.1f %%", s.amount / total * 100)
             row:Show()
         else
             row:Hide()
@@ -194,8 +223,9 @@ local function fill(data)
         setArc(segs[SEGMENTS], 1)
     end
 
-    local color = classColor(sources[1].class)
-    halo:SetVertexColor(color[1] * 0.5 + C.amber[1] * 0.5, color[2] * 0.5 + C.amber[2] * 0.5, color[3] * 0.5 + C.amber[3] * 0.5)
+    local a = C.amber
+    halo:SetVertexColor(a[1], a[2], a[3], 1)
+    halo:SetAlpha(0.42)  -- --hero-glow: rgba(200,121,30,.42)
 end
 
 function M:Refresh()
@@ -205,26 +235,27 @@ function M:Refresh()
     local data = snap and snap.types[key]
     for _, b in ipairs(tabs) do
         local on = b.key == key
-        local edge = on and C.gold or C.ridge
-        b:SetBackdropBorderColor(edge[1], edge[2], edge[3], 1)
-        local tc = on and C.lite or C.dim
-        b.label:SetTextColor(tc[1], tc[2], tc[3])
+        b.plate:SetShown(on)
+        Theme:SetRole(b.label, on and "labelBold" or "label", on and C.lite or C.dim)
     end
     title:SetText(snap and (snap.name or "Borometer") or "Borometer")
     if not data then
         for i = 1, SEGMENTS do segs[i]:Hide() end
         for i = 1, MAX_SOURCES do rows[i]:Hide() end
-        center:SetText("-")
+        center:SetText("–")
         centerSub:SetText("noch kein Kampf")
-        pulse:Stop()
-        halo:SetAlpha(0.15)
+        centerTotal:SetText("")
+        meta:SetText("")
+        halo:SetAlpha(0.12)
         return
     end
-    center:SetText(AbbreviateNumbers(data.total))
     local perSecond = data.duration > 0 and data.total / data.duration or 0
-    centerSub:SetText(("%s %s"):format(LABEL[key][2], AbbreviateNumbers(perSecond)))
+    center:SetText(AbbreviateNumbers(perSecond))
+    centerSub:SetText(LABEL[key][3])
+    centerTotal:SetText(("%s %s"):format(AbbreviateNumbers(data.total), LABEL[key][1]))
+    meta:SetText(("%d:%02d  ·  %d Quellen"):format(math.floor(data.duration / 60), math.floor(data.duration % 60),
+        #data.sources))
     fill(data)
-    if not pulse:IsPlaying() then pulse:Play() end
 end
 
 function M:Show()

@@ -30,10 +30,9 @@ end
 local function styleStatRow(frame)
     if not Skin.Once(frame) then return end
     Skin.Hide(frame.Background)
-    if Skin.IsWidget(frame.Title) then Skin.Font(frame.Title, Theme.fontSize.normal, C.gold) end
+    if Skin.IsWidget(frame.Title) then Skin.Font(frame.Title, "headline", C.text) end
     if Skin.IsWidget(frame.Label) then
-        local d = C.dim
-        frame.Label:SetTextColor(d[1], d[2], d[3])
+        Skin.Font(frame.Label, "label", C.dim)
     end
 end
 
@@ -53,7 +52,7 @@ local function styleStatsPane()
         local cat = pane[key]
         if Skin.IsWidget(cat) then
             Skin.Hide(cat.Background)
-            Skin.Font(cat.Title, Theme.fontSize.normal, C.gold)
+            Skin.Font(cat.Title, "headline", C.text)
         end
     end
     if Skin.IsWidget(pane.ItemLevelFrame) then Skin.Hide(pane.ItemLevelFrame.Background) end
@@ -67,7 +66,7 @@ local function styleModel()
         if Skin.IsWidget(scene[key]) then scene[key]:SetAlpha(0.35) end
     end
     Skin.Hide(scene.BackgroundOverlay)
-    Skin.Box(scene, scene, C.pitch, 0.9)
+    Theme:Plate(scene, { fill = C.pitch, alpha = 0.9, ring = C.hair })
 end
 
 ns.Skin:Register("CharacterFrame", nil, function()
@@ -91,7 +90,7 @@ ns.Skin:Register("CharacterFrame", nil, function()
     styleStatsPane()
     styleStatsScroll(CharacterStatsPaneScrollBox)
     styleStatsScroll(CharacterStatsPanePetScrollBox)
-    Skin.Font(CharacterLevelText, Theme.fontSize.normal, C.lite)
+    Skin.Font(CharacterLevelText, "label", C.inkSoft)
 
     if doll then
         local sets = doll.EquipmentManagerPane

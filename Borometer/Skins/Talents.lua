@@ -16,13 +16,11 @@ local function styleTalents(talents)
     for _, key in ipairs(TALENT_ART) do Skin.Hide(talents[key]) end
     -- Spec art behind the tree, dimmed so nodes read clearly on warm black.
     for _, tex in ipairs(type(talents.specBackgrounds) == "table" and talents.specBackgrounds or {}) do tex:SetAlpha(0.3) end
-    Skin.Box(talents, talents, C.pitch, 1, 0, -8)
-    Skin.Button(talents.ApplyButton)
+    Theme:Plate(talents, { fill = C.pitch, ring = C.hair })
+    Skin.Button(talents.ApplyButton, true)  -- the one hot button of the talent bar
     Skin.Button(talents.InspectCopyButton)
     if Skin.IsWidget(talents.TabSystem) then Skin.TabSystem(talents.TabSystem) end
-    if Skin.IsWidget(talents.SearchBox) then
-        Skin.Box(talents.SearchBox, talents.SearchBox, C.comb, 1, 0, -8)
-    end
+    if Skin.IsWidget(talents.SearchBox) then Skin.EditBox(talents.SearchBox) end
 end
 
 -- Activate buttons of the specialization tab live in a pool that refills on every layout.

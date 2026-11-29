@@ -19,13 +19,15 @@ local function mask()
     Skin.Hide(MinimapCompassTextureUnderlay)
 end
 
+-- DESIGN.md: something that lies over the world is a card: cool hairline ring, gold light edge,
+-- cast shadow. The minimap stays square (a map is content, not a control).
 local function buildBorder()
-    border = CreateFrame("Frame", nil, Minimap, "BackdropTemplate")
+    border = CreateFrame("Frame", nil, Minimap)
     border:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -3, 3)
     border:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 3, -3)
     -- Below the map: only the 3px rim shows, the map draws over the fill.
     border:SetFrameLevel(math.max(0, Minimap:GetFrameLevel() - 1))
-    Theme:Backdrop(border, C.amber, 0.8)
+    Theme:Plate(border, { grad = Theme.grad.lift1, ring = C.hairStrong, lit = true, shadow = true })
 end
 
 local function styleHeader()
@@ -37,8 +39,10 @@ local function styleHeader()
     end
     -- Blizzard recolors the zone text by PvP status, so only the font changes here.
     if Skin.IsWidget(MinimapZoneText) then
-        MinimapZoneText:SetFont(Theme.font, Theme.fontSize.normal, "OUTLINE")
-        MinimapZoneText:SetShadowOffset(0, 0)
+        -- Anton like every name in a head (DESIGN.md: headline); the PvP color stays Blizzard's.
+        MinimapZoneText:SetFont(Theme.display, Theme.fs.md, "OUTLINE")
+        MinimapZoneText:SetShadowColor(0, 0, 0, 0.9)
+        MinimapZoneText:SetShadowOffset(1, -1)
     end
     if cluster and Skin.IsWidget(cluster.Tracking) then Skin.Hide(cluster.Tracking.Background) end
 end
@@ -47,7 +51,7 @@ local function styleClock()
     local clock = TimeManagerClockButton
     if not clock or not Skin.Once(clock) then return end
     Skin.StripTextures(clock)
-    Skin.Font(TimeManagerClockTicker, Theme.fontSize.normal, C.lite)
+    Skin.Font(TimeManagerClockTicker, "label", C.inkSoft)
 end
 
 local started = false

@@ -37,34 +37,30 @@ end
 
 local function skinTitleBar(win)
     Skin.StripTextures(win)  -- the window itself only carries the header art
+    -- DESIGN.md, Titelleiste: pitch with a hairline under it; the meter type is the field head
+    -- (Anton 15), the session a pill in a well (like the fight choice in Borometer).
     local header = win.Header
-    local r = C.raise
+    local p = C.pitch
     local fill = win:CreateTexture(nil, "BACKGROUND", nil, 1)
-    fill:SetColorTexture(r[1], r[2], r[3], 0.95)
+    fill:SetColorTexture(p[1], p[2], p[3], 0.96)
     fill:SetAllPoints(header)
-    local a = C.amber
-    local line = win:CreateTexture(nil, "BORDER")
-    line:SetColorTexture(a[1], a[2], a[3], 1)
-    line:SetHeight(1)
-    line:SetPoint("TOPLEFT", header, "BOTTOMLEFT")
-    line:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT")
+    Theme:Hairline(win, header, "bottom", C.hairStrong)
 
-    local size = Theme.fontSize.normal
     local typeDropdown, sessionDropdown = win.DamageMeterTypeDropdown, win.SessionDropdown
-    DMS.Font(win.SessionTimer, size, C.dim)
-    DMS.Font(typeDropdown.TypeName, size, C.gold)
-    DMS.Font(sessionDropdown.SessionName, size, C.lite)
-    DMS.Tint(typeDropdown.Arrow, C.gold, true)
+    DMS.Font(win.SessionTimer, "hint", C.dim)
+    DMS.Font(typeDropdown.TypeName, "headline", C.text)
+    DMS.Font(sessionDropdown.SessionName, "label", C.inkSoft)
+    DMS.Tint(typeDropdown.Arrow, C.dim, true)
 
     -- WowStyle2 dropdown re-sets its background atlas on every button state; alpha survives that.
     sessionDropdown.Background:SetAlpha(0)
-    DMS.Box(sessionDropdown, sessionDropdown, 0, 0, 0, 0, C.comb, 1)
-    DMS.Tint(sessionDropdown.Arrow, C.gold)  -- Blizzard toggles its desaturation itself
+    Theme:Plate(sessionDropdown, { radius = Theme.radius.popover, fill = C.well, ring = C.hair })
+    DMS.Tint(sessionDropdown.Arrow, C.dim)  -- Blizzard toggles its desaturation itself
 
     -- Settings dropdown and minimize button swap atlases on state changes; tint survives that.
-    DMS.Tint(win.SettingsDropdown.Icon, C.gold, true)
+    DMS.Tint(win.SettingsDropdown.Icon, C.dim, true)
     local minimize = win.MinimizeButton
-    DMS.Tint(minimize:GetNormalTexture(), C.gold, true)
+    DMS.Tint(minimize:GetNormalTexture(), C.dim, true)
     DMS.Tint(minimize:GetPushedTexture(), C.amber, true)
 end
 
@@ -77,13 +73,12 @@ local function skinSessionWindow(win)
     -- Blizzard drives this texture's alpha from the Edit Mode transparency; we only recolor it.
     local bg = C.comb
     container.Background:SetColorTexture(bg[1], bg[2], bg[3], 1)
-    DMS.Font(container.NotActive, Theme.fontSize.normal, C.dim)
+    DMS.Font(container.NotActive, "hint", C.dim)
 
-    -- Edge only, as an own frame under the container so it hides with the minimized window.
-    local edge = CreateFrame("Frame", nil, container, "BackdropTemplate")
+    -- Ring only, as an own frame under the container so it hides with the minimized window.
+    local edge = CreateFrame("Frame", nil, container)
     edge:SetAllPoints(win)
-    Theme:Backdrop(edge)
-    edge:SetBackdropColor(bg[1], bg[2], bg[3], 0)
+    Theme:Plate(edge, { fill = C.comb, alpha = 0, ring = C.hairStrong })
 
     -- InitEntry runs for every acquired, reused and local-player row, on every refresh.
     hooksecurefunc(win, "InitEntry", onInitEntry)

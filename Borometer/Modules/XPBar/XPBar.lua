@@ -57,34 +57,60 @@ local function statusBar(parent, color, alpha, level)
 end
 
 local function build(cfg)
-    holder = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    holder = CreateFrame("Frame", nil, UIParent)
     holder:SetSize(cfg.width, cfg.height)
     holder:SetFrameStrata("LOW")
-    Theme:Backdrop(holder)
+    -- DESIGN.md: the lane (Bahn) shows where 100 % lies; a well with a hairline, square (a mark).
+    Theme:Plate(holder, { grad = Theme.grad.bar, ring = C.hairStrong, shadow = true })
 
-    -- Rested under the XP fill, both above the holder's backdrop.
-    rested = statusBar(holder, C.lite, 0.3, 1)
+    -- Rested under the XP fill, both above the holder's plate.
+    rested = statusBar(holder, C.lite, 0.22, 1)
     bar = statusBar(holder, C.amber, 1, 2)
 
+    -- Metal sheen of the fill (--fill-tex-kompakt): a light top edge and a dark bottom edge.
     local fill = bar:GetStatusBarTexture()
+    local top = bar:CreateTexture(nil, "ARTWORK")
+    top:SetTexture(Theme.bar)
+    top:SetVertexColor(1, 1, 1, 0.5)
+    top:SetHeight(1)
+    top:SetPoint("TOPLEFT", fill, "TOPLEFT")
+    top:SetPoint("TOPRIGHT", fill, "TOPRIGHT")
+    local bottom = bar:CreateTexture(nil, "ARTWORK")
+    bottom:SetTexture(Theme.bar)
+    bottom:SetVertexColor(0, 0, 0, 0.4)
+    bottom:SetHeight(1)
+    bottom:SetPoint("BOTTOMLEFT", fill, "BOTTOMLEFT")
+    bottom:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
+
+    -- The glow at the end of the bar (--bar-glow, one of the four allowed glows).
+    local glow = bar:CreateTexture(nil, "OVERLAY")
+    glow:SetTexture(Theme.bar)
+    glow:SetBlendMode("ADD")
+    glow:SetWidth(8)
+    glow:SetPoint("TOPRIGHT", fill, "TOPRIGHT")
+    glow:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
+    local e = C.amber
+    glow:SetGradient("HORIZONTAL", CreateColor(e[1], e[2], e[3], 0), CreateColor(e[1], e[2], e[3], 0.55))
     local spark = bar:CreateTexture(nil, "OVERLAY")
-    local g = C.gold
-    spark:SetColorTexture(g[1], g[2], g[3], 1)
+    local l = C.lite
+    spark:SetTexture(Theme.bar)
+    spark:SetVertexColor(l[1], l[2], l[3], 1)
     spark:SetWidth(1)
     spark:SetPoint("TOPRIGHT", fill, "TOPRIGHT")
     spark:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
 
-    local r = C.ridge
+    local h = C.hairStrong
     for i = 1, 9 do
         local tick = bar:CreateTexture(nil, "OVERLAY")
-        tick:SetColorTexture(r[1], r[2], r[3], 0.9)
+        tick:SetTexture(Theme.bar)
+        tick:SetVertexColor(h[1], h[2], h[3], h[4])
         tick:SetWidth(1)
         tick:SetPoint("TOP", holder, "TOPLEFT", cfg.width * i / 10, -1)
         tick:SetPoint("BOTTOM", holder, "BOTTOMLEFT", cfg.width * i / 10, 1)
     end
 
-    text = Theme:Text(bar, Theme.fontSize.small, C.text)
-    text:SetPoint("BOTTOM", holder, "TOP", 0, 3)
+    text = Theme:Text(bar, nil, C.inkSoft, "hint")
+    text:SetPoint("BOTTOM", holder, "TOP", 0, 4)
     text:SetShown(cfg.alwaysText)
     holder:EnableMouse(true)
     holder:SetScript("OnEnter", function() text:Show() end)

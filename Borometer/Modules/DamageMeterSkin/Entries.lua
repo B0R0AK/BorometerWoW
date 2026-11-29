@@ -14,11 +14,26 @@ ns.DamageMeterSkin = DMS
 local hooked = setmetatable({}, { __mode = "k" })
 local lastColor = setmetatable({}, { __mode = "k" })
 
-function DMS.Font(fs, size, color)
+-- `role` from Theme.roles (DESIGN.md typography); a number keeps the old (size) form.
+function DMS.Font(fs, role, color)
     if not fs then return end
-    fs:SetFont(Theme.font, size, "OUTLINE")
-    fs:SetShadowOffset(0, 0)
-    fs:SetTextColor(color[1], color[2], color[3])
+    if type(role) == "number" then
+        Theme:SetRole(fs, "label", color, role)
+    else
+        Theme:SetRole(fs, role, color)
+    end
+end
+
+-- DESIGN.md, Overlay: a row's fill is its color mixed 62 % into comb (opaque), the left edge
+-- carries the full color.
+local MIX = 0.62
+function DMS.Mix(c)
+    local base = C.comb
+    return {
+        c[1] * MIX + base[1] * (1 - MIX),
+        c[2] * MIX + base[2] * (1 - MIX),
+        c[3] * MIX + base[3] * (1 - MIX),
+    }
 end
 
 -- Flat panel from two textures on `owner`, placed relative to `anchor`. Regions instead of a
@@ -47,8 +62,9 @@ end
 local function restyle(entry)
     local bar = entry.StatusBar
     local track = bar.Background
-    local p = C.pitch
-    track:SetColorTexture(p[1], p[2], p[3], 0.6)
+    -- The lane (Bahn): opaque comb, so the row reads as one plate with its fill on it.
+    local p = C.comb
+    track:SetColorTexture(p[1], p[2], p[3], 1)
     track:ClearAllPoints()
     track:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
     track:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
@@ -56,20 +72,33 @@ end
 
 -- Post-hook of SetStatusBarColor. `color` is one of Blizzard's color tables, picked from
 -- non-secret fields (classFilename, sourceDisplayType). Class colors stay when the player turned
--- them on in Blizzard's settings; everything else becomes Ember.
+-- them on in Blizzard's settings (a player keeps his color, like a group member in Borometer);
+-- a row without its own color is amber (DESIGN.md: "Balkenfüllung ohne eigene Farbe").
 local function pick(entry, color)
     if color == DAMAGE_METER_STATUS_BAR_ENEMY_COLOR then return C.neg end
-    if color == DAMAGE_METER_STATUS_BAR_CREATURE_COLOR then return C.amber end
-    if not entry.isClassColorDesired or color == DAMAGE_METER_STATUS_BAR_DEFAULT_COLOR then return C.gold end
-    return nil
+    if color == DAMAGE_METER_STATUS_BAR_CREATURE_COLOR then return Theme.seriesRest end
+    if not entry.isClassColorDesired or color == DAMAGE_METER_STATUS_BAR_DEFAULT_COLOR or not color then
+        return C.amber
+    end
+    local r, g, b = color:GetRGB()
+    return { r, g, b }
+end
+
+local edges = setmetatable({}, { __mode = "k" })
+
+local function paint(entry, color)
+    local c = pick(entry, color)
+    local m = DMS.Mix(c)
+    entry.StatusBar:GetStatusBarTexture():SetVertexColor(m[1], m[2], m[3])
+    local edge = edges[entry]
+    if edge then edge:SetVertexColor(c[1], c[2], c[3], 1) end
 end
 
 local function recolor(entry, color)
     -- Blizzard skips SetVertexColor when the color did not change; then ours is still in place.
     if lastColor[entry] == color then return end
     lastColor[entry] = color
-    local c = pick(entry, color)
-    if c then entry.StatusBar:GetStatusBarTexture():SetVertexColor(c[1], c[2], c[3]) end
+    paint(entry, color)
 end
 
 function DMS.SkinEntry(entry)
@@ -81,8 +110,15 @@ function DMS.SkinEntry(entry)
     bar:SetStatusBarTexture(Theme.bar)
     -- The shadow edge is only ever shown/hidden and alpha-set by Blizzard, never re-textured.
     bar.BackgroundEdge:SetTexture(nil)
-    DMS.Font(bar.Name, Theme.fontSize.normal, C.text)
-    DMS.Font(bar.Value, Theme.fontSize.normal, C.lite)
+    -- Left edge in the full row color, anchored to the bar (never to its secret-sized fill).
+    local edge = bar:CreateTexture(nil, "OVERLAY")
+    edge:SetTexture(Theme.bar)
+    edge:SetWidth(3)
+    edge:SetPoint("TOPLEFT", bar, "TOPLEFT")
+    edge:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT")
+    edges[entry] = edge
+    DMS.Font(bar.Name, "labelBold", C.text)
+    DMS.Font(bar.Value, "value", C.inkHi)
 
     hooksecurefunc(entry, "UpdateStyle", restyle)
     hooksecurefunc(entry, "SetStatusBarColor", recolor)
@@ -91,12 +127,7 @@ function DMS.SkinEntry(entry)
     -- The new bar texture may come back white, and Blizzard only recolors on a change.
     local color = entry.statusBarColor
     lastColor[entry] = color
-    local c = pick(entry, color)
-    if c then
-        bar:GetStatusBarTexture():SetVertexColor(c[1], c[2], c[3])
-    elseif color then
-        bar:GetStatusBarTexture():SetVertexColor(color:GetRGB())
-    end
+    paint(entry, color)
 end
 
 -- Exposed for tests only.

@@ -4,14 +4,17 @@ local _, ns = ...
 -- SharedTooltip_SetBackdropStyle every time a tooltip is shown, so the recolor is a post-hook.
 -- Only colors change; tooltip contents (which can be secret) are never read.
 local Skin = ns.Skin
-local C = ns.Theme.color
+local Theme = ns.Theme
+local C = Theme.color
 
 local function recolor(tooltip)
     local nine = tooltip and tooltip.NineSlice
     if not Skin.IsWidget(nine) or type(nine.SetCenterColor) ~= "function" then return end
-    local bg, edge = C.comb, C.ridge
-    nine:SetCenterColor(bg[1], bg[2], bg[3], 0.95)
-    nine:SetBorderColor(edge[1], edge[2], edge[3], 1)
+    -- DESIGN.md, Tooltips: surf-tip (#1a1108 -> #0a0603) with a floating cool ring. NineSlice takes
+    -- one center color, so the middle of the gradient; the border art is tinted to the ring.
+    nine:SetCenterColor(0.071, 0.047, 0.024, 0.97)
+    local ring = C.ctlEdge
+    nine:SetBorderColor(ring[1], ring[2], ring[3], 0.55)
 end
 
 Skin:Register("Tooltips", nil, function()
@@ -25,6 +28,6 @@ Skin:Register("Tooltips", nil, function()
     local bar = GameTooltipStatusBar
     if Skin.IsWidget(bar) then
         bar:SetStatusBarTexture(ns.Theme.bar)
-        Skin.Box(bar, bar, C.pitch, 0.8, -1)
+        Theme:Plate(bar, { fill = C.well, ring = false, inset = -1 })
     end
 end)
