@@ -15,11 +15,17 @@ Borometer/                das Addon (wird gezippt)
     Skin.lua              Skin-Registry, lazy pro Blizzard-Addon
     Slash.lua             /bm, /borometer
   Media/Theme.lua         Ember-Palette, Fonts, Backdrop-Helfer
-  Skins/Common.lua        Frame/Button-Helfer für Skins
+  Skins/Common.lua        Helfer für Skins: Panel, Tab, Button, Item-Slot (nur Alpha und eigene Regionen)
+  Skins/Character.lua     Charakterfenster (Forever-Layout, Retail geschützt durch Prüfungen)
+  Skins/Talents.lua       PlayerSpellsFrame: Rahmen, Tabs, Talentbaum-Hintergrund
   Modules/
     DamageMeterSkin/      Blizzards DamageMeter im Borometer-Design (fertig, ungetestet im Spiel)
     Data/                 Sitzung nach dem Kampf als Klartext-Snapshot (`ns.Data`), Teil von M02
     Ring/                 Glutring-Auswertung (Cooldown-Swipes, Halo-Animation), Teil von M03/M04
+    UIScale/              UI-Skalierung, pixelgenau, unter 0,65 über UIParent
+    WindowMover/          Blizzard-Fenster ziehen und Position merken
+    XPBar/                eigener Erfahrungsbalken (ns.Mover)
+    Minimap/              eckige Minimap im Ember-Rahmen (Position bleibt beim Edit Mode)
     (geplant) History, Breakdown, Live, Optionen, siehe docs/vorhaben/BACKLOG.md
 tools/                    check.sh, Smoke-Test, Referenzen, gen-media.py (Ring-Texturen)
 ```
@@ -42,3 +48,6 @@ function M:OnEnable() end
 function M:OnDisable() end                        -- oder: "wirkt nach /reload" dokumentieren
 ```
 Module sprechen nur über `ns.*` Core-Dienste miteinander, nie über Globals.
+
+## Spielversionen
+Eine TOC für Retail (120105) und WoW Forever (16001). Forever ist kein eigener Classic-Client, sondern der 12.x-Client mit Spieltyp `camelot`: Blizzard lädt Mainline-Code plus `Camelot/`-Overrides. Frame-Namen der Skins sind gegen den Forever-Stand (`Gethe/wow-ui-source`, Branch `forever`, 1.60.1) geprüft, jeder Zugriff ist abgesichert, damit dieselben Dateien auf Retail laufen.

@@ -1,7 +1,7 @@
 # Borometer (WoW)
 
-Damage-Meter-Addon für WoW Retail (Midnight, Interface 120105 = Patch 12.1.5), in Lua. Name des Addons: **Borometer**, Repo: **BorometerWoW**. Das Repo trug früher den Namen BoroFrame (ein größeres UI, das aufgegeben wurde).
-Aufgabe: (1) Blizzards eingebautes Damage Meter im Borometer-Design skinnen, (2) eigene Zusatzanzeigen auf Basis von `C_DamageMeter`, vor allem eine Auswertung nach dem Kampf (Ring, Anteile, Fähigkeiten) wie im Borometer für Throne and Liberty.
+Addon für WoW Retail (Midnight, Interface 120105 = Patch 12.1.5) und WoW Forever (Interface 16001, derselbe 12.x-Client mit Spieltyp `camelot`), in Lua. Name des Addons: **Borometer**, Repo: **BorometerWoW**. Das Repo trug früher den Namen BoroFrame (ein größeres UI, das aufgegeben wurde).
+Aufgabe: (1) Blizzards eingebautes Damage Meter im Borometer-Design skinnen, (2) eigene Zusatzanzeigen auf Basis von `C_DamageMeter`, vor allem eine Auswertung nach dem Kampf (Ring, Anteile, Fähigkeiten) wie im Borometer für Throne and Liberty, (3) schlanke UI im selben Design: Skalierung, Fenster verschieben, Charakter- und Talentfenster, XP-Balken, Minimap.
 Design: Ember-Palette (warmes Schwarz, Bernstein, Gold), `Borometer/Media/Theme.lua`.
 
 ## Zuerst lesen

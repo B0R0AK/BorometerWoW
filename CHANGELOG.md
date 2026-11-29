@@ -9,3 +9,9 @@
 - Datenschicht (`Data`): nach dem Kampf Schaden und Heilung der letzten Sitzung als Klartext kopieren, bis zu 10 Kämpfe im Speicher.
 - Ring (`Ring`): Auswertung als Glutring mit Anteilen je Quelle, Quellenliste, Tabs Schaden/Heilung. `/bm ring [demo]`.
 - Tools: `tools/gen-media.py` erzeugt die Ring-Texturen.
+- WoW Forever: TOC lädt auch im Forever-Client (`## Interface: 120105, 16001`). Forever läuft auf dem 12.x-Client mit `C_DamageMeter`, Damage-Meter-Skin, Datenschicht und Ring gelten dort unverändert.
+- UI-Skalierung (`UIScale`): `/bm scale <0.4-1.15|auto|off>`, `auto` = pixelgenau (768 / Bildschirmhöhe), unter 0,65 über `UIParent:SetScale`.
+- Fenster verschieben (`WindowMover`): Blizzard-Fenster per Linksklick ziehen, Position gemerkt, `/bm windows reset`, `/bm windows mod <taste>`.
+- Skins: Charakterfenster (`Skins/Character.lua`) und Talentfenster (`Skins/Talents.lua`) im Ember-Design; gemeinsame Helfer in `Skins/Common.lua` (Panel, Tab, Button, Item-Slot).
+- XP-Balken (`XPBar`): eigener Balken mit Erholt-Anteil und 10-%-Marken, verschiebbar mit `/bm unlock`.
+- Minimap (`Minimap`): eckig, Ember-Rahmen, Kompassring ausgeblendet, `GetMinimapShape` für Minimap-Button-Bibliotheken.

@@ -104,4 +104,28 @@ Gebaut: Cast-Balken, Auren (AuraContainer), Frame-Extras, Cooldown Manager, Boss
 | R2 | Ist die TGA (256x256, 32 Bit, oben links) ohne Rand-Artefakte sichtbar, und passt der Halo (`glow.tga`, ADD) auf den Ring? |
 | R3 | Liefert `GetAvailableCombatSessions()` aufsteigende `sessionID`? (Code nimmt die größte.) Ist die Sitzung 1 s nach `PLAYER_REGEN_ENABLED` schon Klartext (3 Versuche im Abstand 1,5 s)? |
 | R4 | Bleiben `name`/`sourceGUID` in Instanzen nach dem Kampf geheim? Dann zeigt der Ring den Klassennamen. |
-| R5 | Classic ("WoW Forever"): `C_DamageMeter` fehlt dort. Der Ring liest nur `ns.Data`-Snapshots, eine Combat-Log-Quelle für Classic ist noch nicht gebaut. |
+| R5 | ~~Classic ("WoW Forever"): `C_DamageMeter` fehlt dort.~~ Widerlegt (2026-11-29): Forever hat `Blizzard_DamageMeter` (`AllowLoadGameType: standard, camelot`), siehe Abschnitt „WoW Forever“. Im Spiel prüfen, ob `C_DamageMeter` dort dieselben Sitzungen liefert. |
+
+## WoW Forever (Stand 2026-11-29, Client 1.60.1 Build 71139)
+Quelle: Blizzards UI-Code im Spiegel `Gethe/wow-ui-source`, Branch `forever` (nach `.refs/wow-ui-forever` klonen: `git clone --depth 1 -b forever https://github.com/Gethe/wow-ui-source .refs/wow-ui-forever`). Community-Seiten zu Forever widersprechen sich, maßgeblich ist der Code.
+- **Interface 16001.** Der Client ist der 12.x-Client mit Spieltyp `camelot`. TOC-Zeilen wie `[Family]` (Mainline) und `[Game]` (Camelot) zeigen, was geladen wird. Secret Values und gesperrtes `COMBAT_LOG_EVENT_UNFILTERED` gelten wie in Retail.
+- **Damage Meter:** `Blizzard_DamageMeter` ist identisch bis auf `Camelot/DamageMeterEntryOverrides.lua` (keine Klassifizierungs-Icons) und kleine Secret-Fixes. Unser Skin braucht keine Änderung.
+- **Charakterfenster:** `Camelot/CharacterFrame.xml`, `PaperDollFrame.xml`: `CharacterFrame` (PortraitFrameBaseTemplate), `LeftPaneHost`, `RightPaneHost`, `CharacterStatsPaneScrollBox` (ScrollBox), Modus-Seitentabs `CharacterFrameModeTab1..6`, Slots inkl. `CharacterRangedSlot`, `CharacterAmmoSlot`.
+- **Talente:** kein `Blizzard_TalentUI`, sondern `Blizzard_PlayerSpells` mit `Camelot/ClassTalents`: `PlayerSpellsFrame.TalentsFrame` mit `Background`, `BackgroundBorder`, `Divider*`, `specBackgrounds`, `TabSystem`, `ApplyButton`.
+- **Minimap:** Mainline-`Minimap.xml` plus `Camelot/Minimap.lua`; `MinimapCluster:UpdateMinimapConfig()` setzt Maske und Kompass-Atlas bei jeder Änderung von `rotateMinimap` neu (darum der Post-Hook).
+- **XP:** `Blizzard_StatusTrackingBar`, `MainStatusTrackingBarContainer` (Edit Mode).
+- **Fensterlayout:** `FramePositionDelegate` ist lokal und `SetForbidden()`; nur die Globals `ShowUIPanel`, `HideUIPanel`, `UpdateUIPanelPositions` sind hakbar.
+- **UI-Skala:** Blizzards Regler (CVar `uiscale`) reicht von 0,65 bis 1,15.
+
+### Im Spiel prüfen (Forever-UI)
+| # | Frage | Modul |
+|---|---|---|
+| F1 | Startet ohne Lua-Fehler (`/console scriptErrors 1`), auch mit `addonCombatRestrictionsForced 1`? | alle |
+| F2 | `UIParent:SetScale` unter 0,65: alles scharf, kein Taint (`ADDON_ACTION_BLOCKED`), hält nach Grafikoptionen und Auflösungswechsel? | UIScale |
+| F3 | Fenster ziehen: bleibt Position nach Öffnen eines zweiten Fensters (Panel-Layout)? Kein Taint beim Öffnen im Kampf? Stört Ziehen Klicks im Fenster (Charaktermodell, Talentbaum)? Falls ja: `/bm windows mod shift` | WindowMover |
+| F4 | `PlayerSpellsFrame` ist zum Teil geschützt (Talente lernen): lässt er sich außerhalb des Kampfes ziehen, ohne Taint beim Anwenden von Talenten? | WindowMover, Talents |
+| F5 | Charakterfenster: Kontrast Slots, Modell-Hintergrund, Werte-Liste (ScrollBox-Callback), alle sechs Modus-Tabs (Ruf, Fertigkeiten, PvP …) | Character |
+| F6 | Talentfenster: Knoten lesbar auf gedimmter Spec-Grafik, Tabs zeigen Auswahl, Anwenden-Knopf sichtbar | Talents |
+| F7 | Minimap eckig nach `rotateMinimap` an/aus, Rahmen nicht über der Karte, Zonentext lesbar, Buttons (Tracking, Kalender, Addon-Fach) klickbar | Minimap |
+| F8 | XP-Balken: Erholt-Anteil, Ausblenden auf Maximalstufe, Blizzards Balken (Alpha 0) fängt noch Maus/Tooltip ab? | XPBar |
+| F9 | Damage-Meter-Skin in Forever, alle Stile, ohne Klassifizierungs-Icons | DamageMeterSkin |
