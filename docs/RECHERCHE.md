@@ -144,3 +144,13 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 - `regionType`: ButtonFrame, ItemButton, Button, IconButton, SearchBox, EditBox, TabButton, TopTabButton, SideTabButton, TrimScrollBar, CheckBox, Slider, InsetFrame, CornerWidget, Dropdown, Divider.
 - Das Theme „blizzard“ setzt `Bg`, `TopTileStreaks`, `NineSlice` und die klassischen Rahmenteile bei jeder Einstellungsänderung per `SetAlpha` neu.
 
+### Design (DESIGN.md) im Spiel prüfen
+| # | Frage | Teil |
+|---|---|---|
+| D1 | Laden Anton und Boro Sans (`SetFont` mit TTF aus dem Addon-Ordner)? Umlaute, „·“, „…“, „✓“ sichtbar? Kyrillische oder asiatische Namen fallen auf leere Kästchen: dann für Spielernamen auf `STANDARD_TEXT_FONT` zurückfallen | Theme |
+| D2 | Nine-Slice (`SetTextureSliceMargins`) mit den 32-px-TGAs: Ecken scharf bei UI-Skala 0,53 bis 1,15, keine Säume? | Plate |
+| D3 | `SetGradient` auf geslicten Texturen: Verlauf über die ganze Fläche oder je Kachel? | Plate |
+| D4 | Schlagschatten (`shadow.tga`) unter Fenstern sichtbar, aber nicht über Nachbarfenstern | Plate |
+| D5 | Kontrast der kühlen Haarlinien (`hairStrong`) über hellen Zonen (Schnee, Wüste) | alle |
+| D6 | Damage-Meter-Zeilen: Kante links und Mischfarbe bei allen vier Blizzard-Stilen, auch wenn Blizzard den Balken ausblendet | DamageMeterSkin |
+

@@ -14,7 +14,10 @@ Borometer/                das Addon (wird gezippt)
     Mover.lua             gespeicherte Positionen, Unlock-Modus (für eigene Fenster)
     Skin.lua              Skin-Registry, lazy pro Blizzard-Addon
     Slash.lua             /bm, /borometer
-  Media/Theme.lua         Ember-Palette, Fonts, Backdrop-Helfer
+  Media/Theme.lua         Design-Tokens aus Borometers DESIGN.md: Farben, Verläufe, Schriftrollen, Radien
+  Media/Plate.lua         Theme:Plate (Metallplatte: Rundung, Verlauf, Ring, Lichtkante, Schatten), Haarlinien
+  Media/Fonts/            Anton, Boro Sans (= Source Sans 3, verändert), OFL-Lizenzen
+  Media/*.tga             Ring, Glutschein, Nine-Slice-Formen (tools/gen-media.py)
   Skins/Common.lua        Helfer für Skins: Panel, Tab, Button, Item-Slot (nur Alpha und eigene Regionen)
   Skins/Character.lua     Charakterfenster (Forever-Layout, Retail geschützt durch Prüfungen)
   Skins/Talents.lua       PlayerSpellsFrame: Rahmen, Tabs, Talentbaum-Hintergrund
@@ -55,3 +58,10 @@ Module sprechen nur über `ns.*` Core-Dienste miteinander, nie über Globals.
 
 ## Spielversionen
 Eine TOC für Retail (120105) und WoW Forever (16001). Forever ist kein eigener Classic-Client, sondern der 12.x-Client mit Spieltyp `camelot`: Blizzard lädt Mainline-Code plus `Camelot/`-Overrides. Frame-Namen der Skins sind gegen den Forever-Stand (`Gethe/wow-ui-source`, Branch `forever`, 1.60.1) geprüft, jeder Zugriff ist abgesichert, damit dieselben Dateien auf Retail laufen.
+
+## Design
+Maßgeblich ist `DESIGN.md` im Repo `B0R0AK/Borometer-Rework` (Stand 28.11.2026), Thema Dunkel. Übertragen auf WoW:
+- Farben, Verläufe und Schriftgrößen stehen als Tokens in `Media/Theme.lua`, nie als Zahl an einer Regel.
+- Flächen sind `Theme:Plate`-Platten aus Texturen am Besitzer (kein Mixin in Blizzard-Frames). Rundung über `SetTextureSliceMargins`, Verlauf über `SetGradient`.
+- Abweichungen, weil WoW es nicht kann oder es nicht passt: Kontur nur auf Anton (WoWs `OUTLINE` ist für Fließtext zu dick), Anton ohne tabellarische Ziffern (die Schrift hat keine), Fenster behalten Blizzards Inhaltslayout (Karte mit Kopfzeile statt Begleit-App-Rahmen), kein Pergament-, TnL- oder Rauchglas-Thema.
+

@@ -2,7 +2,7 @@
 
 Addon für WoW Retail (Midnight, Interface 120105 = Patch 12.1.5) und WoW Forever (Interface 16001, derselbe 12.x-Client mit Spieltyp `camelot`), in Lua. Name des Addons: **Borometer**, Repo: **BorometerWoW**. Das Repo trug früher den Namen BoroFrame (ein größeres UI, das aufgegeben wurde).
 Aufgabe: (1) Blizzards eingebautes Damage Meter im Borometer-Design skinnen, (2) eigene Zusatzanzeigen auf Basis von `C_DamageMeter`, vor allem eine Auswertung nach dem Kampf (Ring, Anteile, Fähigkeiten) wie im Borometer für Throne and Liberty, (3) schlanke UI im selben Design: Skalierung, Fenster verschieben, Charakter- und Talentfenster, XP-Balken, Minimap.
-Design: Ember-Palette (warmes Schwarz, Bernstein, Gold), `Borometer/Media/Theme.lua`.
+Design: Borometers `DESIGN.md` („Glühendes Metall“, Repo `B0R0AK/Borometer-Rework`), übertragen in `Borometer/Media/Theme.lua` (Tokens, Schriftrollen) und `Media/Plate.lua` (Flächen). Abweichungen stehen in `docs/ARCHITEKTUR.md`, Abschnitt Design.
 
 ## Zuerst lesen
 - `docs/ARCHITEKTUR.md` Aufbau und Datenmodell
@@ -21,5 +21,5 @@ Design: Ember-Palette (warmes Schwarz, Bernstein, Gold), `Borometer/Media/Theme.
 2. Eigene Auswertungen nur mit nicht geheimen Daten: erst nach `PLAYER_REGEN_ENABLED` lesen und mit `issecretvalue` prüfen, dann in eigene Tabellen kopieren.
 3. Secure-Frames im Kampf nur über `ns.Combat:Defer`.
 4. Kein `OnUpdate` pro Frame. `ns.Scheduler`, Engine-Timer, Pools.
-5. Farben/Fonts nur aus `ns.Theme`.
+5. Farben, Schriften, Radien nur aus `ns.Theme`; Flächen über `Theme:Plate`. Gold nur auf Zahlen, Auswahl und dem einen heißen Knopf (Glut-Regel).
 6. Nichts, was nicht im Spiel getestet werden kann, als fertig melden. Offene Prüfungen kommen in den PR.

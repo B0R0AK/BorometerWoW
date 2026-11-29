@@ -20,4 +20,12 @@
 - Skin-Registry: Skins, deren Blizzard-Addon im Kampf lädt, laufen erst nach dem Kampf.
 - Modul `Skins`: Einstellungsfenster `/bm skins` mit einem Schalter pro Skin (gruppiert: Charakter, Fenster, Händler & Post, Sammlung & Inhalte, Gruppe & Gilde, System, Addons), Hauptschalter, „Alle an/aus“, „Neu laden“. Außerdem `/bm skin <name> on|off` und `/bm skins list`. Änderungen wirken nach `/reload` und werden im Fenster so markiert.
 - Baganator-Skin (`Skins/Baganator.lua`) über Baganators öffentliche Skin-Schnittstelle (`Baganator.API.Skins`), nur zusammen mit Baganators Theme „Blizzard“.
+- Design nach Borometers `DESIGN.md` („Glühendes Metall“, Stand Borometer-Rework 28.11.2026):
+  - Schriften Anton (Zahlen, Überschriften, Wortmarke) und Source Sans 3 (als „Boro Sans“, siehe `Media/Fonts/README.md`) statt Friz Quadrata; Rollen und Skala 11–60 in `Theme.roles`/`Theme.fs`.
+  - Alle Tokens aus `DESIGN.md` im Theme: Flächenstufen, Verläufe (`lift`, `surf-on`, heißer Knopf), Lichtkante, kühle Knopfkante und Haarlinien, zwölf Reihenfarben, Trefferarten.
+  - `Theme:Plate`: Metallplatten mit Rundung (Nine-Slice-Texturen 5/6/9/11 px aus `tools/gen-media.py`), Verlauf, Ring, Lichtkante und Schlagschatten.
+  - Fenster als Karte mit Kopfzeile (Anton 17 über Haarlinie) statt Titelleiste mit Bernsteinlinie; Tabs als Umschalter, Seitentabs als Symbolleiste mit Goldmarke, Knöpfe als Metallplatten, ein heißer Knopf (Talente anwenden, „Neu laden“ nur wenn nötig), Felder, Mulden, Tooltips.
+  - Damage Meter nach der Kompakt-Regel: Füllung 62 % in `comb` gemischt, volle Farbkante links, Namen halbfett, Zahlen in Anton; ohne eigene Farbe Amber.
+  - Glutring: große Zahl ist die Rate (Anton, Glutschein), Liste mit Spur unter dem Namen, die nie unter Zahlen läuft.
+  - XP-Balken mit Metallglanz und Schein am Balkenende, Minimap als Karte, Skins-Fenster neu gesetzt.
 
