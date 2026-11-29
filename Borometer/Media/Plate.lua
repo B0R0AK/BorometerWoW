@@ -1,0 +1,140 @@
+local _, ns = ...
+
+-- Metal plates (DESIGN.md, Elevation & Depth): a filled shape with a vertical gradient, a 1px ring,
+-- the gold light edge on top (--edge-lit) and, for things that lie over others, a soft cast
+-- shadow. Built from textures on the owner (BACKGROUND layer), so they sit under its children and
+-- need no Mixin on Blizzard frames. Rounded corners use nine-slice textures (Media/round*.tga).
+local Theme = ns.Theme
+
+local Plate = {}
+Plate.__index = Plate
+
+local SUB = { shadow = -8, fill = -7, ring = -6, lit = -5 }
+local STRETCHED = Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched or 0
+
+local function sliced(tex, file, margin)
+    tex:SetTexture(file)
+    tex:SetTextureSliceMargins(margin, margin, margin, margin)
+    tex:SetTextureSliceMode(STRETCHED)
+end
+
+local function gradient(tex, top, bottom, alpha)
+    tex:SetGradient("VERTICAL",
+        CreateColor(bottom[1], bottom[2], bottom[3], alpha or bottom[4] or 1),
+        CreateColor(top[1], top[2], top[3], alpha or top[4] or 1))
+end
+
+-- Square corners: the ring as four 1px lines.
+local function lineRing(owner, anchor, layer, sublevel)
+    local lines = {}
+    local function line(p1, p2, horizontal)
+        local t = owner:CreateTexture(nil, layer, nil, sublevel)
+        t:SetTexture(Theme.bar)
+        t:SetPoint(p1, anchor, p1)
+        t:SetPoint(p2, anchor, p2)
+        if horizontal then t:SetHeight(1) else t:SetWidth(1) end
+        lines[#lines + 1] = t
+    end
+    line("TOPLEFT", "TOPRIGHT", true)
+    line("BOTTOMLEFT", "BOTTOMRIGHT", true)
+    line("TOPLEFT", "BOTTOMLEFT", false)
+    line("TOPRIGHT", "BOTTOMRIGHT", false)
+    return lines
+end
+
+-- opts:
+--   anchor   region to cover (default owner); inset (px, negative = outset)
+--   radius   0 (square) or 5/6/9/11
+--   fill     color table, or grad = { top, bottom }; alpha
+--   ring     color table (false = none); lit = true for the gold light edge; shadow = true
+--   layer    draw layer (default BACKGROUND); base sublevel offset (default 0)
+function Theme:Plate(owner, opts)
+    opts = opts or {}
+    local anchor, inset = opts.anchor or owner, opts.inset or 0
+    local layer, base = opts.layer or "BACKGROUND", opts.base or 0
+    local shape = self.shape[opts.radius or 0]
+    local p = setmetatable({ owner = owner }, Plate)
+
+    if opts.shadow then
+        local s = owner:CreateTexture(nil, layer, nil, SUB.shadow + base)
+        sliced(s, self.shadow.file, self.shadow.margin)
+        s:SetVertexColor(0, 0, 0, 0.75)
+        s:SetPoint("TOPLEFT", anchor, "TOPLEFT", inset - 14, -inset + 6)
+        s:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -inset + 14, inset - 18)
+        p.shadow = s
+    end
+
+    local fill = owner:CreateTexture(nil, layer, nil, SUB.fill + base)
+    if shape then sliced(fill, shape.fill, shape.margin) else fill:SetTexture(self.bar) end
+    fill:SetPoint("TOPLEFT", anchor, "TOPLEFT", inset, -inset)
+    fill:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -inset, inset)
+    p.fill = fill
+    p:SetFill(opts.grad or opts.fill or self.color.comb, opts.alpha)
+
+    if opts.ring ~= false then
+        if shape then
+            local ring = owner:CreateTexture(nil, layer, nil, SUB.ring + base)
+            sliced(ring, shape.ring, shape.margin)
+            ring:SetAllPoints(fill)
+            p.ring = { ring }
+        else
+            p.ring = lineRing(owner, fill, layer, SUB.ring + base)
+        end
+        p:SetRing(opts.ring or self.color.hairStrong)
+    end
+
+    if opts.lit then
+        local lit = owner:CreateTexture(nil, layer, nil, SUB.lit + base)
+        lit:SetTexture(self.bar)
+        local c = self.color.litEdge
+        lit:SetVertexColor(c[1], c[2], c[3], c[4])
+        local r = shape and (opts.radius - 1) or 0
+        lit:SetPoint("TOPLEFT", fill, "TOPLEFT", r + 1, -1)
+        lit:SetPoint("TOPRIGHT", fill, "TOPRIGHT", -r - 1, -1)
+        lit:SetHeight(1)
+        p.lit = lit
+    end
+    return p
+end
+
+-- `fill`: a color table, or a gradient { top, bottom } of color tables.
+function Plate:SetFill(fill, alpha)
+    local tex = self.fill
+    if type(fill[1]) == "table" then
+        tex:SetVertexColor(1, 1, 1, 1)
+        gradient(tex, fill[1], fill[2], alpha)
+    else
+        tex:SetGradient("VERTICAL", CreateColor(fill[1], fill[2], fill[3], alpha or fill[4] or 1),
+            CreateColor(fill[1], fill[2], fill[3], alpha or fill[4] or 1))
+    end
+end
+
+function Plate:SetRing(color, alpha)
+    if not self.ring then return end
+    for _, t in ipairs(self.ring) do t:SetVertexColor(color[1], color[2], color[3], alpha or color[4] or 1) end
+end
+
+function Plate:SetShown(shown)
+    for _, key in ipairs({ "shadow", "fill", "lit" }) do
+        if self[key] then self[key]:SetShown(shown) end
+    end
+    for _, t in ipairs(self.ring or {}) do t:SetShown(shown) end
+end
+
+-- A hairline (DESIGN.md: "Haarfuge"), horizontal under `anchor` or vertical beside it.
+function Theme:Hairline(owner, anchor, where, color)
+    local t = owner:CreateTexture(nil, "BORDER")
+    t:SetTexture(self.bar)
+    local c = color or self.color.hair
+    t:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
+    if where == "right" then
+        t:SetWidth(1)
+        t:SetPoint("TOPLEFT", anchor, "TOPRIGHT")
+        t:SetPoint("BOTTOMLEFT", anchor, "BOTTOMRIGHT")
+    else
+        t:SetHeight(1)
+        t:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT")
+        t:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT")
+    end
+    return t
+end

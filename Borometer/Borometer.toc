@@ -18,6 +18,7 @@ Core\Skin.lua
 Core\Slash.lua
 
 Media\Theme.lua
+Media\Plate.lua
 
 Skins\Common.lua
 Skins\Window.lua

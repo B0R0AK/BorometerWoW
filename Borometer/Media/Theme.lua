@@ -1,48 +1,146 @@
 local _, ns = ...
 
--- Ember palette, taken from the Borometer design: warm black, amber, gold.
+-- Design tokens, taken from Borometer's DESIGN.md ("Glühendes Metall", dark theme) and the values in
+-- its styles.css. Gold glows only on what counts (the big number, the active choice, the one hot
+-- button); everything else is metal: stepped surfaces, hairlines, a gold light edge on top.
 local Theme = {}
 ns.Theme = Theme
 
-local function hex(h)
+local function hex(h, a)
     return {
         tonumber(h:sub(1, 2), 16) / 255,
         tonumber(h:sub(3, 4), 16) / 255,
         tonumber(h:sub(5, 6), 16) / 255,
+        a,
     }
 end
+local function rgba(r, g, b, a) return { r / 255, g / 255, b / 255, a } end
 
 Theme.color = {
-    pitch = hex("060402"), comb = hex("0f0a05"), raise = hex("211708"), ridge = hex("2e2110"),
-    text = hex("f4ece1"), dim = hex("b3a189"),
+    -- surfaces, darkest first: pitch (title/status bars), comb (fields, rails), comb2 (content), raise
+    pitch = hex("060402"), comb = hex("0f0a05"), comb2 = hex("171008"), raise = hex("211708"),
+    ridge = hex("2e2110"), ridgeSoft = hex("1e1509"),
+    -- ink: text, ink-soft, dim (smoke), dimmer (ash, carries the 11 pt type)
+    text = hex("f4ece1"), inkSoft = hex("d9cdbb"), dim = hex("b3a189"), dimmer = hex("a08d74"),
+    inkHi = hex("ffffff"), inkOnGold = hex("180d02"),
+    -- the glow: lite (active ink), gold (numbers, selection), amber (fills), hot foot, deep bronze
     amber = hex("c8791e"), gold = hex("e0a64a"), lite = hex("efc078"), deep = hex("8a5314"),
-    pos = hex("8cc169"), neg = hex("e0644f"), info = hex("6fa8d8"),
+    hotFoot = hex("b36d1e"),
+    pos = hex("8cc169"), neg = hex("e0644f"), info = hex("6fa8d8"), danger = hex("b4352a"),
+    -- hit kinds
+    catNormal = hex("6b5f4f"), catHeavy = hex("cbbca6"), catCritHeavy = hex("d35503"), catShield = hex("6f8f99"),
+    -- cool lines: control ring, hairlines (cool grey at low alpha, never brown)
+    ctlEdge = rgba(198, 214, 226, 0.45), ctlEdgeHi = rgba(198, 214, 226, 0.72),
+    hair = rgba(198, 214, 226, 0.101), hairStrong = rgba(198, 214, 226, 0.158),
+    -- washes
+    well = rgba(0, 0, 0, 0.34), wellDeep = rgba(0, 0, 0, 0.44),
+    tint = rgba(224, 166, 74, 0.12), tintSoft = rgba(224, 166, 74, 0.045),
+    litEdge = rgba(224, 166, 74, 0.16), ember = rgba(200, 121, 30, 0.16),
+    thumb = hex("3c2c15"),
 }
 
-Theme.font = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+-- Twelve series colors for abilities (rank 1 is sky blue: gold is never a series color).
+Theme.series = {
+    hex("6baffa"), hex("8e2dc3"), hex("0094c1"), hex("e60012"), hex("5c5898"), hex("51ac61"),
+    hex("b6007f"), hex("8d7af7"), hex("447700"), hex("e052ac"), hex("3c4dff"), hex("ac5f66"),
+}
+Theme.seriesRest = hex("bcb6b1")
+
+-- Vertical gradients as { top, bottom } (CSS linear-gradient(180deg, top, bottom)).
+Theme.grad = {
+    lift1 = { hex("140d06"), hex("0d0804") },     -- cards
+    lift2 = { hex("1c1309"), hex("120c06") },     -- buttons at rest
+    lift3 = { hex("241809"), hex("180f07") },     -- buttons under the pointer
+    surfOn = { hex("2a1c0c"), hex("1d1308") },    -- active toggle
+    surfTip = { hex("1a1108"), hex("0a0603") },   -- tooltips, menus
+    hot = { hex("efc078"), hex("b36d1e") },       -- the hot button: lite -> amber -> hot foot
+    bar = { hex("150e07"), hex("0c0804") },       -- bars, strips
+}
+
+-- Fonts: Anton for numbers, headings and the word mark; Source Sans 3 (as "Boro Sans", see
+-- Media/Fonts/README.md) for all other text. Never Anton on running text or buttons.
+local FONTS = "Interface\\AddOns\\Borometer\\Media\\Fonts\\"
+Theme.display = FONTS .. "Anton.ttf"
+Theme.body = FONTS .. "BoroSans-Regular.ttf"
+Theme.bodyBold = FONTS .. "BoroSans-SemiBold.ttf"
+Theme.font = Theme.body
+
+-- Type scale (px): 11 · 11.5 · 12.5 · 13.5 · 15 · 17 · 21 · 30 · 40 · 60. Nothing below 11.
+Theme.fs = { micro = 11, xs = 11.5, sm = 12.5, base = 13.5, md = 15, lg = 17, xl = 21, x2 = 30, x3 = 40, hero = 60 }
+-- Older names, kept for existing callers.
+Theme.fontSize = { small = Theme.fs.xs, normal = Theme.fs.sm, large = Theme.fs.lg }
+
+-- Roles from DESIGN.md (Typography / Hierarchy): font, size, default ink, outline.
+-- Display type carries a sharp dark contour; running text only the shadow (WoW's OUTLINE is
+-- thicker than one device pixel and smears small text).
+Theme.roles = {
+    hero = { Theme.display, Theme.fs.hero, "lite", "OUTLINE" },
+    number = { Theme.display, Theme.fs.x3, "lite", "OUTLINE" },
+    verdict = { Theme.display, Theme.fs.xl, "lite", "OUTLINE" },
+    section = { Theme.display, Theme.fs.lg, "text", "OUTLINE" },   -- head of a window / area
+    headline = { Theme.display, Theme.fs.md, "text", "OUTLINE" },  -- field heads, numbers in lists
+    value = { Theme.display, 14, "inkHi", "OUTLINE" },             -- DPS in a meter row
+    body = { Theme.body, Theme.fs.base, "text", "" },
+    label = { Theme.body, Theme.fs.sm, "text", "" },
+    labelBold = { Theme.bodyBold, Theme.fs.sm, "text", "" },
+    hint = { Theme.body, Theme.fs.xs, "dim", "" },
+    wordmark = { Theme.display, Theme.fs.sm, "text", "OUTLINE" },
+}
+
 Theme.bar = "Interface\\Buttons\\WHITE8X8"
 Theme.edge = "Interface\\Buttons\\WHITE8X8"
 Theme.ring = "Interface\\AddOns\\Borometer\\Media\\ring.tga"
 Theme.glow = "Interface\\AddOns\\Borometer\\Media\\glow.tga"
-Theme.fontSize = { small = 10, normal = 12, large = 14 }
 Theme.pad = 2
+
+-- Corner radii (DESIGN.md, Shapes) and their nine-slice textures (tools/gen-media.py).
+local MEDIA = "Interface\\AddOns\\Borometer\\Media\\"
+Theme.radius = { mark = 0, control = 5, nest = 6, popover = 9, surface = 11 }
+Theme.shape = {}
+for _, r in ipairs({ 5, 6, 9, 11 }) do
+    Theme.shape[r] = { fill = MEDIA .. "round" .. r .. ".tga", ring = MEDIA .. "ring" .. r .. ".tga", margin = r + 2 }
+end
+Theme.shadow = { file = MEDIA .. "shadow.tga", margin = 24 }
+
+-- Applies a type role to a FontString: font, size, ink, contour and the dark shadow every text has.
+-- Dark ink on gold gets neither contour nor shadow (it would smear).
+function Theme:SetRole(fs, role, color, size)
+    local r = self.roles[role] or self.roles.label
+    local onGold = color == self.color.inkOnGold
+    fs:SetFont(r[1], size or r[2], onGold and "" or r[4])
+    local c = color or self.color[r[3]]
+    fs:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+    if onGold then
+        fs:SetShadowOffset(0, 0)
+    else
+        fs:SetShadowColor(0, 0, 0, 0.9)
+        fs:SetShadowOffset(1, -1)
+    end
+end
+
+function Theme:Text(parent, size, color, role)
+    local fs = parent:CreateFontString(nil, "OVERLAY")
+    self:SetRole(fs, role or "label", color or self.color.text, size)
+    fs:SetWordWrap(false)
+    return fs
+end
+
+-- Anton text (numbers, headings).
+function Theme:Display(parent, role, color)
+    local fs = parent:CreateFontString(nil, "OVERLAY")
+    self:SetRole(fs, role or "headline", color)
+    fs:SetWordWrap(false)
+    return fs
+end
 
 local backdropInfo = { bgFile = Theme.bar, edgeFile = Theme.edge, edgeSize = 1 }
 
--- Flat dark panel with a 1px edge. `edge` is a color table, alpha applies to the edge.
+-- Flat panel with a 1px edge, for small helper frames (mover overlays). Real surfaces use
+-- Theme:Plate (Media/Plate.lua). `edge` is a color table, alpha applies to the edge.
 function Theme:Backdrop(frame, edge, edgeAlpha)
-    edge = edge or self.color.ridge
+    edge = edge or self.color.hairStrong
     frame:SetBackdrop(backdropInfo)
     local bg = self.color.comb
-    frame:SetBackdropColor(bg[1], bg[2], bg[3], 0.92)
-    frame:SetBackdropBorderColor(edge[1], edge[2], edge[3], edgeAlpha or 1)
-end
-
-function Theme:Text(parent, size, color)
-    local fs = parent:CreateFontString(nil, "OVERLAY")
-    fs:SetFont(self.font, size or self.fontSize.normal, "OUTLINE")
-    local c = color or self.color.text
-    fs:SetTextColor(c[1], c[2], c[3])
-    fs:SetWordWrap(false)
-    return fs
+    frame:SetBackdropColor(bg[1], bg[2], bg[3], 0.94)
+    frame:SetBackdropBorderColor(edge[1], edge[2], edge[3], edgeAlpha or edge[4] or 1)
 end
