@@ -2,8 +2,8 @@
 """Renders the bar textures for Borometer_Media (Plater, Platynator, every LibSharedMedia user).
 
 Bars are grayscale with full alpha: the nameplate addon tints them (class color, mana blue, ...),
-so brightness only carries shape and light. 1024x128 (4x the 256x32 base layout), 32-bit TGA,
-top-left origin. Every pixel measure is written for the base layout and scaled by S.
+so brightness only carries shape and light. 256x32, 32-bit TGA, top-left origin.
+Every pixel measure is written for the base layout and scaled by S.
 Optional: --preview <png> renders a tinted overview.
 """
 import pathlib
@@ -12,7 +12,10 @@ import sys
 
 import numpy as np
 
-S = 4  # resolution factor over the 256x32 base layout
+# Resolution factor over the 256x32 base layout. Keep it at 1: WoW samples addon TGAs without
+# mipmaps, so a texture much larger than the bar on screen aliases (jagged slanted edges).
+# 256x32 is close to a typical nameplate (about 120-260 x 8-24 px).
+S = 1
 W, H = 256 * S, 32 * S
 out = pathlib.Path(__file__).resolve().parent.parent / "Borometer_Media" / "Textures"
 y, x = np.mgrid[0:H, 0:W].astype(float)
@@ -336,16 +339,17 @@ over["heilung"] = (np.ones((H, W)), 0.75 - 0.30 * v)
 for name, (g, a) in over.items():
     write_tga(name + ".tga", g, a)
 
-# Funke: soft vertical spark for the fill edge, 64x128, use with ADD blend.
-fy_, fx_ = np.mgrid[0:128, 0:64].astype(float)
-spark = np.exp(-(((fx_ - 31.5) / 7) ** 2)) * np.exp(-(((fy_ - 63.5) / 52) ** 4))
-spark += 0.6 * np.exp(-(((fx_ - 31.5) / 2.2) ** 2)) * np.exp(-(((fy_ - 63.5) / 58) ** 6))
+# Funke: soft vertical spark for the fill edge, 16x32, use with ADD blend.
+fy_, fx_ = np.mgrid[0:32, 0:16].astype(float)
+spark = np.exp(-(((fx_ - 7.5) / 1.8) ** 2)) * np.exp(-(((fy_ - 15.5) / 13) ** 4))
+spark += 0.6 * np.exp(-(((fx_ - 7.5) / 0.6) ** 2)) * np.exp(-(((fy_ - 15.5) / 14.5) ** 6))
 write_tga("funke.tga", np.ones_like(spark), np.clip(spark, 0, 1))
 
-# Rahmen: backdrop edge file (8 tiles: left, right, top, bottom, TL, TR, BL, BR), 64 px per tile.
+# Rahmen: backdrop edge file (8 tiles: left, right, top, bottom, TL, TR, BL, BR), 16 px per tile
+# (shown at edgeSize 2-6, so small tiles avoid aliasing).
 # Edge tiles are solid, so they are right whichever way the engine rotates top/bottom.
 # Corners are cut diagonally (outer triangle transparent) like the Klinge ends.
-T = 64
+T = 16
 tiles = [np.ones((T, T)) for _ in range(4)]
 cut_ = lambda f: supersample(f, (T, T))
 tiles.append(cut_(lambda yy, xx: (xx + yy) >= T * 0.5))            # TL
@@ -355,14 +359,12 @@ tiles.append(cut_(lambda yy, xx: ((T - xx) + (T - yy)) >= T * 0.5))  # BR
 edge = np.concatenate(tiles, axis=1)
 write_tga("rahmen.tga", np.ones_like(edge), edge)
 
-# Glühen: soft glow around a nameplate-shaped box, 512x128. Ziel wide and soft, Bedrohung tight.
-gy, gx = np.mgrid[0:128, 0:512].astype(float)
-def box_dist(inset_x=40, inset_y=34):
-    dx = np.maximum(np.abs(gx - 255.5) - (256 - inset_x), 0)
-    dy = np.maximum(np.abs(gy - 63.5) - (64 - inset_y), 0)
-    return np.hypot(dx, dy)
-d_ = box_dist()
-inside_ = (np.abs(gx - 255.5) < 256 - 40) & (np.abs(gy - 63.5) < 64 - 34)
-write_tga("ziel_glow.tga", np.ones_like(d_), np.where(inside_, 0.0, np.exp(-((d_ / 16) ** 1.5))))
-write_tga("bedrohung_glow.tga", np.ones_like(d_), np.where(inside_, 0.0, np.exp(-((d_ / 10) ** 0.9))))
+# Glühen: soft glow around a nameplate-shaped box, 256x64. Ziel wide and soft, Bedrohung tight.
+gy, gx = np.mgrid[0:64, 0:256].astype(float)
+IX, IY = 20, 17  # inset of the box from the texture edge
+d_ = np.hypot(np.maximum(np.abs(gx - 127.5) - (128 - IX), 0), np.maximum(np.abs(gy - 31.5) - (32 - IY), 0))
+# Inside the box the glow fades out over 1 px instead of a hard step (no aliasing at the edge).
+inside_ = np.clip(np.minimum((128 - IX) - np.abs(gx - 127.5), (32 - IY) - np.abs(gy - 31.5)) + 0.5, 0, 1)
+write_tga("ziel_glow.tga", np.ones_like(d_), (1 - inside_) * np.exp(-((d_ / 8) ** 1.5)))
+write_tga("bedrohung_glow.tga", np.ones_like(d_), (1 - inside_) * np.exp(-((d_ / 5) ** 0.9)))
 print("wrote absorb, heilung, funke, rahmen, ziel_glow, bedrohung_glow")

@@ -116,7 +116,7 @@ Gebaut: Cast-Balken, Auren (AuraContainer), Frame-Extras, Cooldown Manager, Boss
 | M5 | Segmente: schneidet die StatusBar die Textur beim Füllen ab (Segmente bleiben stehen) oder staucht sie (Segmente wandern)? Nur beim Abschneiden passt die Füllung zum Segment-Hintergrund. |
 | M6 | Segmente: Bietet Plater für den Leistenhintergrund eine Texturwahl aus LibSharedMedia, damit `Segmente … Hintergrund` dieselben Lücken zeigt? |
 | M7 | Klinge: Das rechte schräge Ende ist nur bei voller Leiste sichtbar (die Füllung schneidet es ab). Sieht der gerade Füllrand bei Teilfüllung neben dem schrägen Hintergrund gut aus? |
-| M8 | Auflösung: Sehen die 1024x128-Texturen auf kleinen Plaketten (z. B. 120x8) beim Verkleinern sauber aus, oder flimmern feine Details (Rillen, 20 Segmente, Teilstriche)? |
+| M8 | Auflösung: Befund im Spiel (Segmente 20, 1024x128 auf ca. 260x22 px): treppige Kanten, offenbar ohne Mipmaps abgetastet. Deshalb 256x32. Prüfen, ob 256x32 auf 1080p sauber ist; bei 4K-Plaketten ggf. 512x64. Alternative: BLP mit Mipmaps (ungetestet). |
 | M9 | Absorb/Heilung: Lässt Plater für Schild- und Heilvorhersage eine Textur aus LibSharedMedia wählen? Wirkt die Transparenz wie gedacht? |
 | M10 | Rahmen: Zeigt die Backdrop-Kante (8 Kacheln à 64 px, Ecken schräg) als `edgeFile` mit `edgeSize` 2–6 die Ecken richtig herum? Werden Rahmen aus LibSharedMedia in Plater angeboten? |
 | M11 | Funke und Glühen sind als Typ `background` registriert (LibSharedMedia hat keinen eigenen Typ). Findet Plater sie dort, oder nur über `BorometerMedia`? Funke ist für den Blend-Modus ADD gedacht. |
