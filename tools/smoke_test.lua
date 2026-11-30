@@ -1560,6 +1560,17 @@ test("own unit frames: secure buttons, values straight into the bars, secret hea
     ns.Config:Get("ownframes").text = "both"
     ns.OwnFramesModule:Apply()
     ns.Config:Get("ownframes").text = "percent"
+    -- Target auras: readable data with duration and stacks, secret data icon only.
+    local t = BorometerUnit_target
+    S.unitExists = { target = true }
+    C_UnitAuras = C_UnitAuras or {}
+    C_UnitAuras.GetAuraDataByIndex = function(unit, i, filter)
+        if i == 1 and filter:find("HARMFUL") then return { icon = 1, duration = 10, expirationTime = 20, applications = 3, dispelName = "Magic" } end
+        if i == 1 then return { icon = S.secret("icon"), duration = S.secret("d"), expirationTime = S.secret("e"), applications = S.secret("a") } end
+    end
+    t:GetScript("OnEvent")(t, "UNIT_AURA", "target")
+    assert(t.auraButtons and t.auraButtons[1].count.text == 3 and t.auraButtons[2], "debuff with stacks, buff icon only")
+    S.unitExists = nil
     ns.Settings:Open("ownframes")
     BorometerSettings:Hide()
 end)

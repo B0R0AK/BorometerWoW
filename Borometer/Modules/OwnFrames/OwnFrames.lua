@@ -29,7 +29,9 @@ local function frameDefaults(key)
     local small = key == "tot"
     return { width = small and 130 or 230, health = small and 18 or 24, power = small and 0 or 6 }
 end
-local defaults = { enabled = true, text = "percent", classColor = true, frames = {} }
+local defaults = { enabled = true, text = "percent", classColor = true, frames = {},
+    -- Auras under target and focus (added 30.11.2026).
+    auras = { target = true, focus = true, size = 22, perRow = 8, max = 16, onlyMine = false } }
 for _, u in ipairs(UNITS) do defaults.frames[u.key] = frameDefaults(u.key) end
 ns.Config:Register("ownframes", defaults)
 
@@ -105,6 +107,7 @@ local function updatePower(f)
     f.power:SetStatusBarColor(c[1], c[2], c[3])
 end
 
+local updateAuras  -- below, with the aura buttons
 local function updateAll(f)
     local u = f.unit
     if not UnitExists(u) then return end
@@ -115,6 +118,86 @@ local function updateAll(f)
     f.health:SetStatusBarColor(c[1], c[2], c[3])
     updateHealth(f)
     updatePower(f)
+    updateAuras(f)
+end
+
+-- Auras under target and focus. Readable aura data (out of combat, most of the open world) gives
+-- duration, stacks and a dispel-coloured ring; secret data (combat restrictions) only the icon,
+-- which goes straight into the texture. Nothing secret is compared or computed.
+local DISPEL = { Magic = { 0.2, 0.6, 1 }, Curse = { 0.6, 0, 1 }, Disease = { 0.6, 0.4, 0 }, Poison = { 0, 0.6, 0 } }
+
+local function auraButton(f, i)
+    f.auraButtons = f.auraButtons or {}
+    local b = f.auraButtons[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, f.auraHolder)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", 1, -1)
+    b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.plate = Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, keepRing = true })
+    b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+    b.cd:SetAllPoints(b.icon)
+    b.cd:SetDrawEdge(false)
+    b.count = Theme:Text(b, 11, C.inkHi, "value")
+    b.count:SetPoint("BOTTOMRIGHT", 1, -1)
+    b.count:SetDrawLayer("OVERLAY", 7)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+        if GameTooltip.SetUnitAura then GameTooltip:SetUnitAura(f.unit, self.index, self.filter) end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.auraButtons[i] = b
+    return b
+end
+
+updateAuras = function(f)
+    if not f.auraHolder then return end
+    local o = cfg().auras
+    if not o[f.key] or not UnitExists(f.unit) or not C_UnitAuras or not C_UnitAuras.GetAuraDataByIndex then
+        f.auraHolder:Hide()
+        return
+    end
+    f.auraHolder:Show()
+    local size, perRow, max = o.size, o.perRow, o.max
+    local shown = 0
+    local function add(filter)
+        for i = 1, 40 do
+            if shown >= max then return end
+            local data = C_UnitAuras.GetAuraDataByIndex(f.unit, i, filter)
+            if not data then return end
+            shown = shown + 1
+            local b = auraButton(f, shown)
+            b.index, b.filter = i, filter
+            b:SetSize(size, size)
+            b:ClearAllPoints()
+            local col, row = (shown - 1) % perRow, math.floor((shown - 1) / perRow)
+            b:SetPoint("TOPLEFT", f.auraHolder, "TOPLEFT", col * (size + 3), -row * (size + 3))
+            b.icon:SetTexture(data.icon)
+            local dur, exp, apps = data.duration, data.expirationTime, data.applications
+            if plain(dur) and plain(exp) and dur > 0 then
+                b.cd:SetCooldown(exp - dur, dur)
+                b.cd:Show()
+            else
+                b.cd:Hide()
+            end
+            if plain(apps) and apps > 1 then b.count:SetText(apps) else b.count:SetText("") end
+            local ring = C.hairStrong
+            if filter:find("HARMFUL") then
+                local d = data.dispelName
+                ring = (plain(d) and DISPEL[d]) or C.neg
+            end
+            b.plate:SetRing(ring)
+            b:Show()
+        end
+    end
+    local mine = o.onlyMine and "|PLAYER" or ""
+    add("HARMFUL" .. mine)
+    add("HELPFUL")
+    for i = shown + 1, #(f.auraButtons or {}) do f.auraButtons[i]:Hide() end
+    local rows = math.max(1, math.ceil(shown / perRow))
+    f.auraHolder:SetSize(perRow * (size + 3), rows * (size + 3))
 end
 
 -- Layout of one frame from its settings (out of combat: the frame is protected).
@@ -133,7 +216,7 @@ local function layout(f)
         f.power:SetPoint("TOPRIGHT", f.health, "BOTTOMRIGHT", 0, -1)
         f.power:SetHeight(math.max(1, o.power))
     end
-    local size = math.max(9, math.min(15, o.health - 10))
+    local size = math.max(10, math.min(15, o.health - 8))
     f.name:SetFont(Theme.bodyBold, size, "")
     f.hpText:SetFont(Theme.bodyBold, size, "")
     f.level:SetFont(Theme.display, size, "OUTLINE")
@@ -188,8 +271,15 @@ local function build(u)
     f:RegisterUnitEvent("UNIT_NAME_UPDATE", u.unit)
     f:RegisterUnitEvent("UNIT_LEVEL", u.unit)
     f:RegisterUnitEvent("UNIT_FACTION", u.unit)
+    if u.key == "target" or u.key == "focus" then
+        f.auraHolder = CreateFrame("Frame", nil, f)
+        f.auraHolder:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -3)
+        f.auraHolder:SetSize(10, 10)
+        f:RegisterUnitEvent("UNIT_AURA", u.unit)
+    end
     f:SetScript("OnEvent", function(self, event)
-        if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then updateHealth(self)
+        if event == "UNIT_AURA" then updateAuras(self)
+        elseif event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then updateHealth(self)
         elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then updatePower(self)
         else updateAll(self) end
     end)

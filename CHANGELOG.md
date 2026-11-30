@@ -113,4 +113,5 @@
 - Eigene Borometer-Einheitenfenster (neue Seite): Spieler, Ziel, Ziel des Ziels, Fokus im flachen Stil (Leben in Klassenfarbe/Reaktion, Kraftbalken, Name und Lebenstext im Balken, Stufe in Akzent); Breite und Balkenhöhen je Fenster, Lebenstext Prozent/Zahl/beides/aus; Linksklick Ziel, Rechtsklick Menü; Blizzards Fenster sind dann aus. Geheime Werte gehen unverändert in die Balken.
 - Verschieben: der Knopf öffnet den Verschiebemodus immer (vorher schloss der erste Klick einen noch offenen); „Fertig“ bringt die Einstellungen zurück, wenn man von dort kam.
 - Weltkarte (M) lässt sich am Rand und Titel verschieben (nicht maximiert).
+- Eigene Einheitenfenster: Auren unter Ziel und Fokus (Debuffs zuerst, Rahmen in Bannfarbe, Restdauer und Stapel wo lesbar, im Kampf in Instanzen nur Symbol), Tooltip; Größe, pro Reihe, höchstens, nur eigene Debuffs. Schrift im Ziel des Ziels etwas größer.
 
