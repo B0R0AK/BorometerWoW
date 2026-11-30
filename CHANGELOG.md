@@ -88,4 +88,5 @@
 - Fenster-Skins: die automatische Erkennung skinnt jetzt auch Klappmenüs (Blizzards neues Menüsystem), Häkchen, Gegenstandsknöpfe und schmale Scrollbalken in allen Fenstern.
 - Dunkles Quest-, Gesprächs- und Buchfenster: Blizzards Einstellung „Questtext-Kontrast: dunkel“ mit heller Schrift, die Pergament-Hintergründe aus, Borometers Fläche darunter; ausgeschaltet kehrt der alte Wert zurück.
 - Neue Seite „Fenster“: Deckkraft, Rahmenfarbe und Titelgröße für alle Fenster-Skins oder für ein Fenster allein.
+- Einheitenfenster: ein Wechsel der Lebenstext-Anzeige (Zahl, Prozent, beides) wirkt sofort, nicht erst über „Aus“.
 

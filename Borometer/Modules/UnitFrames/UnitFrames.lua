@@ -334,8 +334,13 @@ end
 local function applyTextSetting()
     local mode = TEXT_CVAR[cfg().text]
     if not mode or not SetCVar then return end
-    if GetCVar("statusTextDisplay") ~= mode then SetCVar("statusTextDisplay", mode) end
     local want = mode == "NONE" and "0" or "1"
+    local changed = GetCVar("statusTextDisplay") ~= mode
+    if changed then SetCVar("statusTextDisplay", mode) end
+    -- Blizzard's bars redraw their text only on a change of "statusText" (TextStatusBarMixin,
+    -- CVAR_UPDATE); a new display mode alone was shown only after going through "Aus"
+    -- (tested 30.11.2026). So the switch is flipped once.
+    if changed and want == "1" and GetCVar("statusText") == "1" then SetCVar("statusText", "0") end
     if GetCVar("statusText") ~= want then SetCVar("statusText", want) end
 end
 
