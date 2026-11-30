@@ -1339,6 +1339,12 @@ test("dmskin: new settings (texture, lane, edge, fonts, inks, head, window) appl
     assert(bar.Name.font[1] == ns.Theme.bodyBold)
 end)
 
+test("skin font: a frame where a font string was expected is skipped", function()
+    local f = CreateFrame("Frame")
+    f.SetFont = nil
+    ns.Skin.Font(f, "label")  -- must not raise
+end)
+
 test("settings window: every page opens, embedded dialogs lose their card, look applies", function()
     for _, key in ipairs({ "general", "look", "skins", "meter", "minimap", "unitframes", "xpbar", "general" }) do
         ns.Settings:Open(key)

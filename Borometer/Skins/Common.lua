@@ -36,7 +36,9 @@ end
 
 -- `role` from Theme.roles; the old (size, color) form maps to running text.
 function Skin.Font(fs, role, color)
-    if not isWidget(fs) then return end
+    -- Only font strings: in 12.x some fields that used to be font strings are frames (tested
+    -- 30.11.2026, aura buttons: SetFont was nil).
+    if not isWidget(fs) or type(fs.SetFont) ~= "function" then return end
     if type(role) == "number" then
         Theme:SetRole(fs, "label", color, role)
     else
