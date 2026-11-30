@@ -1090,11 +1090,16 @@ test("minimap options: wide shape crops via mask and hit rect, switches hide and
     function Minimap:SetHitRectInsets(l, r, t, b) insets = { l, r, t, b } end
     SlashCmdList.BOROMETER("minimap")
     SlashCmdList.BOROMETER("minimap debug")
+    local inset
+    C_Minimap = C_Minimap or {}
+    C_Minimap.SetMinimapInsetInfo = function(a, b, c) inset = { a, b, c } end
+    C_Minimap.ClearMinimapInsetInfo = function() inset = "clear" end
     local o = ns.Config:Get("minimap")
     o.shape = "169"
     ns:GetModule("Minimap"):Apply()
     assert(Minimap.mask == ns.Theme.minimapShape["169"].mask, "16:9 mask")
     assert(math.abs(insets[3] - 200 * (1 - 0.5625) / 2) < 1e-6, "clicks in the cropped stripe do not ping")
+    assert(type(inset) == "table" and inset[1] == 0 and inset[2] > 6.28 and inset[3] < 0.5625, "quest arrows inside the band")
     MinimapCluster:UpdateMinimapConfig()
     assert(Minimap.mask == ns.Theme.minimapShape["169"].mask, "mask kept after Blizzard's update")
     o.shapeMode = "size"
@@ -1107,6 +1112,7 @@ test("minimap options: wide shape crops via mask and hit rect, switches hide and
     o.shape = "square"
     ns:GetModule("Minimap"):Apply()
     assert(Minimap.mask == ns.Theme.bar and insets[3] == 0 and size[2] == 200, "back to a square")
+    assert(inset == "clear", "square: Blizzard's arrows")
     local sel = CreateFrame("Frame")
     MinimapCluster.Selection = sel
     local insets

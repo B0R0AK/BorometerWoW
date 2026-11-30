@@ -154,6 +154,28 @@ local function fitClamp()
 end
 M.FitClamp = fitClamp
 
+-- Quest arrows at the edge (the game draws them for targets beyond the map) sit on a circle as
+-- big as the square map, so on wide shapes they land in the cropped stripes (tested 30.11.2026).
+-- C_Minimap.SetMinimapInsetInfo(minAngle, maxAngle, scalar) pulls the arrows in that angle range
+-- closer to the centre; Blizzard uses it for the landing page button (Blizzard_ExpansionLandingPage:
+-- 2.10 to 2.54, 0.8). Over the whole circle with the kept share of the height, every arrow stays
+-- inside the visible band (a circle of that radius fits it). Square: Blizzard's state (cleared).
+-- Blizzard sets or clears its own range when the landing page overlay changes; hooks put ours back.
+local ARROW_MARGIN = 0.06  -- the arrow's own size, as share of the radius
+local insetBusy = false
+local function arrowInset()
+    if not (C_Minimap and C_Minimap.SetMinimapInsetInfo) or insetBusy then return end
+    insetBusy = true
+    local keep = shape().keep
+    if ns.Config:Get("minimap").square and keep < 1 then
+        C_Minimap.SetMinimapInsetInfo(0, 2 * math.pi, keep - ARROW_MARGIN)
+    elseif C_Minimap.ClearMinimapInsetInfo then
+        C_Minimap.ClearMinimapInsetInfo()
+    end
+    insetBusy = false
+end
+M.ArrowInset = arrowInset
+
 local function applyShape()
     if not border then return end
     ns.Combat:Defer(function()
@@ -174,6 +196,7 @@ local function applyShape()
         mask()
         placeDiel()
         placeZoom()
+        arrowInset()
         fitClamp()
         if C_Timer then C_Timer.After(0, function() ns.Combat:Defer(fitClamp) end) end
     end)
@@ -319,6 +342,10 @@ function M:OnEnable()
     M:Apply()
     if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
         EventRegistry:RegisterCallback("EditMode.Enter", function() ns.Combat:Defer(fitClamp) end, M)
+    end
+    if C_Minimap and C_Minimap.SetMinimapInsetInfo then
+        hooksecurefunc(C_Minimap, "SetMinimapInsetInfo", arrowInset)
+        if C_Minimap.ClearMinimapInsetInfo then hooksecurefunc(C_Minimap, "ClearMinimapInsetInfo", arrowInset) end
     end
     if type(MinimapCluster.UpdateClampOffsets) == "function" then
         hooksecurefunc(MinimapCluster, "UpdateClampOffsets", clampInsets)

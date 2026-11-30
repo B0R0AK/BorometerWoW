@@ -67,4 +67,5 @@
 - Minimap: die Methode „Größe“ ist entfernt (das Spiel zeichnet die Karte dann nur teilweise, darunter blieb ein leerer Streifen); breite Formen immer mit Maske.
 - Minimap breit: die ganze quadratische Karte bleibt auf dem Bildschirm (das Spiel schob die Zeichnung sonst nach oben, darunter blieb ein leerer Streifen); die Karte hält dadurch unten etwas Abstand.
 - Fehler behoben: Handelsfenster-Skin las verbotene Rahmen (wird jetzt übersprungen), Auren-Skin rief SetTexCoord auf einem Icon ohne Textur auf.
+- Minimap 4:3/16:9: Quest-Pfeile (Ziele außerhalb der Karte) werden über C_Minimap.SetMinimapInsetInfo nach innen gezogen und bleiben im sichtbaren Band; Quadrat: Blizzards Verhalten.
 
