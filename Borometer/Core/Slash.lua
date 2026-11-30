@@ -20,6 +20,7 @@ local help = {
     "/bm tray - Inhalt der Addon-Tasche auflisten (Fehlersuche)",
     "/bm skins - Skins einzeln an/aus (Fenster), /bm skins list - Liste im Chat",
     "/bm skin <name> on|off - einen Skin schalten (wirkt nach /reload)",
+    "/bm skin add - Fenster unter der Maus bekommt den Borometer-Skin (auch fremde Addons), /bm skin remove <name>",
     "/bm windows reset - gemerkte Fensterpositionen löschen",
     "/bm windows mod <none|shift|ctrl|alt> - Taste zum Ziehen von Fenstern",
     "/bm module <name> on|off - Modul schalten",
@@ -37,6 +38,10 @@ SlashCmdList.BOROMETER = function(msg)
         ns.Mover:Toggle()
     elseif cmd == "ring" and ns.Ring then
         ns.Ring:Toggle(a == "demo")
+    elseif cmd == "skin" and a == "add" then
+        ns.Skin.AddCustom()
+    elseif cmd == "skin" and a == "remove" then
+        ns.Skin.RemoveCustom(b)
     elseif cmd == "settings" and a == "debug" then
         ns.Settings:Report()
     elseif cmd == "version" then

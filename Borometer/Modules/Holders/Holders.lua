@@ -1,0 +1,45 @@
+local _, ns = ...
+
+-- Which Blizzard frames get a Borometer frame (Core/Holder.lua): unit frames, damage meter,
+-- buffs and debuffs. Each is held once its owner addon has loaded.
+local M = ns:NewModule("Holders")
+local H = ns.Holder
+
+local SPECS = {
+    { key = "player", frame = "PlayerFrame", label = "Spielerfenster", protected = true, point = "TOPLEFT",
+        pos = { "TOPLEFT", "TOPLEFT", 260, -40 }, size = { 232, 100 } },
+    { key = "target", frame = "TargetFrame", label = "Zielfenster", protected = true, point = "TOPLEFT",
+        pos = { "TOPLEFT", "TOPLEFT", 520, -40 }, size = { 232, 100 } },
+    { key = "focus", frame = "FocusFrame", label = "Fokusfenster", protected = true, point = "TOPLEFT",
+        pos = { "TOPLEFT", "TOPLEFT", 520, -180 }, size = { 232, 100 } },
+    { key = "meter", frame = "DamageMeter", label = "Damage Meter", addon = "Blizzard_DamageMeter", point = "TOPLEFT",
+        pos = { "BOTTOMRIGHT", "BOTTOMRIGHT", -320, 200 }, size = { 280, 40 } },
+    { key = "buffs", frame = "BuffFrame", label = "Buffs", addon = "Blizzard_BuffFrame", point = "TOPRIGHT",
+        pos = { "TOPRIGHT", "TOPRIGHT", -240, -16 }, size = { 280, 44 } },
+    { key = "debuffs", frame = "DebuffFrame", label = "Debuffs", addon = "Blizzard_BuffFrame", point = "TOPRIGHT",
+        pos = { "TOPRIGHT", "TOPRIGHT", -240, -130 }, size = { 280, 44 } },
+}
+M.SPECS = SPECS
+for _, s in ipairs(SPECS) do H:Register(s) end
+
+local function holdAll()
+    for _, s in ipairs(SPECS) do
+        if not s.addon or (C_AddOns and C_AddOns.IsAddOnLoaded(s.addon)) or _G[s.frame] then H:Hold(s) end
+    end
+end
+
+function M:OnEnable()
+    ns.Events:Register("PLAYER_ENTERING_WORLD", self, function()
+        holdAll()
+        H:Apply()
+    end)
+    ns.Events:Register("ADDON_LOADED", self, function() holdAll() end)
+    if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
+        EventRegistry:RegisterCallback("EditMode.Exit", function() H:Apply() end, M)
+    end
+    holdAll()
+end
+
+function M:OnDisable()
+    ns.Debug.Print("Holders: Ausschalten wirkt nach /reload.")
+end

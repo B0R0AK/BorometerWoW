@@ -278,6 +278,10 @@ local function buildWindows()
     s.check("Gegenstandsstufe auf der Ausrüstung", cfgGet("character", "itemLevel"), cfgSet("character", "itemLevel"),
         character)
 
+    s.section("Fenster anderer Addons", "Dungeon Journal, Auctionator, Chattynator und andere")
+    s.note("Maus über das Fenster halten und /bm skin add eingeben: das Fenster bekommt den Borometer-Skin, "
+        .. "auch nach dem Neuladen. /bm skin remove zeigt die Liste, /bm skin remove <Name> nimmt eines heraus.")
+
     s.section("Quest-Tracker")
     local function tracker() if Skin.ApplyTracker then Skin.ApplyTracker() end end
     s.check("Dunkle Glasfläche unter den Abschnitten", cfgGet("tracker", "glass"), cfgSet("tracker", "glass"), tracker)
@@ -392,28 +396,50 @@ local function buildQuestTracker()
     return s.finish()
 end
 
--- Buffs and debuffs in Borometer's frames (Modules/Auras/AuraFrames.lua).
-local function buildAuras()
+-- Blizzard frames in Borometer frames (Core/Holder.lua): one row per frame.
+local function buildHolders()
     local s, f = sheet(CONTENT_W)
     local UI = ns.UI
-    local AF = ns.AuraFramesModule
-    local function apply() if AF then AF:Apply() end s.refresh() end
-    local start = ns.Config:Get("auraframes").takeover
-    s.section("Buffs und Debuffs", "Blizzards Leisten in Borometers Rahmen; Dauer, Stapel und Abbrechen bleiben Blizzards")
-    local on = s.check("In Borometers Rahmen setzen", cfgGet("auraframes", "takeover"), cfgSet("auraframes", "takeover"))
-    on.Refresh0 = on.Refresh
-    function on:Refresh() self:Refresh0(ns.Config:Get("auraframes").takeover ~= start and L("nach /reload") or nil) end
-    s.row("Buffs", UI.Stepper(f, cfgGet("auraframes", "buffScale"), cfgSet("auraframes", "buffScale"), 0.5, 2.5, 0.05,
-        pct, apply))
-    s.row("Debuffs", UI.Stepper(f, cfgGet("auraframes", "debuffScale"), cfgSet("auraframes", "debuffScale"), 0.5, 2.5,
-        0.05, pct, apply))
+    local H = ns.Holder
+    s.section("Blizzard-Rahmen in Borometer", "Ort über „Rahmen verschieben“ oder den Edit Mode; Blizzard rechnet weiter alles")
+    for _, e in ipairs(H:Entries()) do
+        local c = H:Config(e.key)
+        local start = c.enabled
+        local check = s.check(e.label, function() return H:Config(e.key).enabled end,
+            function(v) H:Config(e.key).enabled = v end)
+        check.Refresh0 = check.Refresh
+        function check:Refresh() self:Refresh0(H:Config(e.key).enabled ~= start and L("nach /reload") or nil) end
+        s.row("   " .. L("Skalierung"), UI.Stepper(f, function() return H:Config(e.key).scale end,
+            function(v) H:Config(e.key).scale = v end, 0.4, 2.5, 0.05, pct, function() H:Apply(e.key) s.refresh() end))
+    end
     s.button("Verschieben", 140, function()
         frame:Hide()
         if ns.Hub then ns.Hub:ToggleMovers() end
     end)
     s.skip(34)
-    s.note("Symbolgröße, Reihen, Richtung und Anzahl stellst du in Blizzards Edit Mode bei „Buffs“ und „Debuffs“ ein. "
-        .. "In 12.x sind Aurendaten für Addons im Kampf geheim; deshalb rechnet weiter Blizzard.")
+    s.note("Größe und Inhalt der Rahmen selbst (Symbolgröße der Buffs, Breite des Meters, Rahmengröße der "
+        .. "Einheitenfenster) bleiben Einstellungen von Blizzards Edit Mode. Einheitenfenster werden nur außerhalb "
+        .. "des Kampfes verschoben.")
+    return s.finish()
+end
+
+-- Look of Blizzard's buff and debuff buttons (Skins/Auras.lua).
+local function buildAuraLook()
+    local s, f = sheet(CONTENT_W)
+    local UI = ns.UI
+    local function apply() if ns.Skin.ApplyAuras then ns.Skin.ApplyAuras() end s.refresh() end
+    local function g(k) return cfgGet("auralook", k) end
+    local function st(k) return cfgSet("auralook", k) end
+    local function pt(v) return ("%s pt"):format(v) end
+    s.section("Buffs und Debuffs", "Aussehen der Symbole")
+    s.row("Rahmenfarbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
+        g("border"), st("border"), apply))
+    s.row("Dauer", UI.Stepper(f, g("durationSize"), st("durationSize"), 8, 18, 0.5, pt, apply))
+    s.row("Farbe der Dauer", UI.Choice(f, { { "soft", "Hell" }, { "accent", "Akzent" }, { "white", "Weiß" } },
+        g("durationColor"), st("durationColor"), apply))
+    s.row("Stapelzahl", UI.Stepper(f, g("countSize"), st("countSize"), 9, 22, 0.5, pt, apply))
+    s.check("Symbole eckig zuschneiden", g("crop"), st("crop"), apply)
+    s.note("Symbolgröße, Reihen, Richtung und Anzahl: Blizzards Edit Mode. Ort und Skalierung: Seite „Borometer-Rahmen“.")
     return s.finish()
 end
 
@@ -425,7 +451,8 @@ PAGES = {
         function() return ns.SkinsPanel and ns.SkinsPanel:Frame() end },
     { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
         function() return ns.MeterOptions and ns.MeterOptions:Frame() end },
-    { "auras", "Buffs und Debuffs", "Ort und Größe der Buff- und Debuff-Leiste", buildAuras },
+    { "holders", "Borometer-Rahmen", "Blizzard-Rahmen mit Ort und Skalierung von Borometer", buildHolders },
+    { "auras", "Buffs und Debuffs", "Rahmen, Dauer, Stapelzahl", buildAuraLook },
     { "questtracker", "Quest-Tracker", "Eigener Tracker: Größe, Schrift, Fläche", buildQuestTracker },
     { "actionbars", "Aktionsleisten", "Ort, Spalten, Größe, Abstand, Ausblenden", buildActionBars },
     { "minimap", "Minimap", "Form, Kopfleiste, Knöpfe", function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end },

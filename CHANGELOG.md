@@ -107,4 +107,7 @@
 - Eigener Quest-Tracker (neue Seite): verfolgte Quests mit Stufe in Schwierigkeitsfarbe, Ziele mit Fortschritt (✓ bei erfüllten), „Fertig – beim Questgeber abgeben“, Klick öffnet die Quest, Rechtsklick nimmt sie aus der Verfolgung, Questgegenstände als geschützte Knöpfe; Breite, höchste Höhe, Schriftgrößen, Glasfläche, Ort; Blizzards Tracker ausgeblendet (abschaltbar).
 - Buffs und Debuffs (neue Seite): Blizzards Buff- und Debuff-Leiste in Borometers eigenen Rahmen; Ort über „Rahmen verschieben“/Edit Mode, Skalierung je Leiste 50–250 %, Blizzards Edit-Mode-Kästen aus. Dauer, Stapel und Abbrechen bleiben Blizzards (Aurendaten sind in 12.x für Addons im Kampf geheim).
 - Fenster verschieben: ein geschütztes Fenster, das im Kampf geladen wird (Zauberbuch per Taste), wird erst nach dem Kampf verschiebbar gemacht; vorher ADDON_ACTION_BLOCKED (PlayerSpellsFrame:SetClampedToScreen).
+- Borometer-Rahmen (neue Seite, ersetzt die Buff-Rahmen): Spieler-, Ziel- und Fokusfenster, Damage Meter, Buffs und Debuffs sitzen in Borometers Rahmen mit eigenem Ort und eigener Skalierung; je Rahmen an/aus. Blizzard rechnet weiter alles, Edit-Mode-Kästen dieser Rahmen sind aus; Einheitenfenster nur außerhalb des Kampfes.
+- Buffs und Debuffs (Seite neu): Rahmenfarbe (fein, Akzent, ohne), Größe und Farbe der Dauer, Größe der Stapelzahl, eckiger Zuschnitt; neue Aurenknöpfe werden nachgestylt.
+- `/bm skin add`: das Fenster unter der Maus bekommt den Borometer-Fenster-Skin, auch Fenster anderer Addons (Dungeon Journal, Auctionator, Chattynator); `/bm skin remove [Name]`.
 

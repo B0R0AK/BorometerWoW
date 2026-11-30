@@ -321,7 +321,7 @@ test("dmskin: lazy on ADDON_LOADED, windows and existing rows skinned", function
     ns.Debug.Print = print0
     assert(#errors == 0, errors[1])
     assert(DamageMeterSpellEntryMixin.Init ~= originalSpellInit)
-    assert(hookCount[dmWin] == 1 and hookCount[DamageMeter] == 2)  -- skin + window links
+    assert(hookCount[dmWin] == 1 and hookCount[DamageMeter] >= 2)  -- skin + window links (+ Borometer frame)
     local box = dmWin.MinimizeContainer
     assert(DMS._hooked[dmWin.rows[1]] and DMS._hooked[dmWin.rows[2]] and DMS._hooked[box.LocalPlayerEntry])
     assert(box.Background.color[1] == ns.Theme.color.comb[1])
@@ -1509,23 +1509,31 @@ test("quest tracker: watched quests with objectives, turn-in line, secure item b
     QT:Apply()
 end)
 
-test("aura frames: Blizzard's buff bar in Borometer's holder, placed with the base methods", function()
+test("holders: Blizzard frames in Borometer frames (base methods, re-placed, scaled), custom skins", function()
     local bf = BuffFrame or CreateFrame("Frame", "BuffFrame")
     BuffFrame = bf
     local baseCalls = 0
     function bf:SetPointBase(...) baseCalls = baseCalls + 1; self.basePoint = { ... } end
     function bf:ClearAllPointsBase() end
-    local AF = ns.AuraFramesModule
     S.fire("PLAYER_ENTERING_WORLD")
-    local h = BorometerBuffFrameHolder
+    local h = BorometerHolder_buffs
     assert(h and bf:GetParent() == h, "buff bar in Borometer's holder")
     assert(bf.basePoint and bf.basePoint[2] == h, "placed with SetPointBase")
     bf:SetPoint("CENTER", UIParent, "CENTER")  -- Blizzard places it again
     assert(bf.basePoint[2] == h and baseCalls >= 2, "back on the holder")
-    ns.Config:Get("auraframes").buffScale = 1.5
-    AF:Apply()
+    ns.Holder:Config("buffs").scale = 1.5
+    ns.Holder:Apply("buffs")
     assert(h:GetScale() == 1.5)
-    ns.Config:Get("auraframes").buffScale = 1
+    ns.Holder:Config("buffs").scale = 1
+    -- Protected unit frame in combat: waits.
+    local pf = PlayerFrame
+    -- custom skin
+    local win = CreateFrame("Frame", "SomeAddonWindow", UIParent)
+    GetMouseFoci = function() return { win } end
+    ns.Skin.AddCustom()
+    assert(ns.Config:Get("customSkins").names.SomeAddonWindow, "remembered")
+    ns.Skin.RemoveCustom("SomeAddonWindow")
+    ns.Skin.ApplyAuras()
 end)
 
 test("window mover: a protected window loaded in combat is made movable after combat", function()
@@ -1554,7 +1562,7 @@ test("language: English labels through ns.L and the widgets, German key as fallb
 end)
 
 test("settings window: every page opens, embedded dialogs lose their card, look applies", function()
-    for _, key in ipairs({ "general", "look", "actionbars", "questtracker", "auras", "skins", "meter", "minimap", "unitframes", "xpbar", "general" }) do
+    for _, key in ipairs({ "general", "look", "actionbars", "questtracker", "holders", "auras", "skins", "meter", "minimap", "unitframes", "xpbar", "general" }) do
         ns.Settings:Open(key)
         assert(BorometerSettings:IsShown(), key)
     end

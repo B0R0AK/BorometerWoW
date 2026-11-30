@@ -1,0 +1,119 @@
+local _, ns = ...
+
+-- Borometer frames for Blizzard frames (wish 30.11.2026: player, target, damage meter, buffs …
+-- "in Borometer"): a Blizzard frame is reparented into a holder of Borometer, which carries the
+-- position (ns.Mover: "Rahmen verschieben", Edit Mode) and the scale. Blizzard keeps running the
+-- frame. Many of these are Edit Mode systems: Edit Mode replaces their SetPoint/ClearAllPoints/
+-- SetScale with its own versions; Borometer calls the original widget methods (SetPointBase,
+-- ClearAllPointsBase), never the overrides, so no Edit Mode code runs from addon code. When Blizzard
+-- places the frame again (Edit Mode, managed frame containers) a post-hook puts it back. Protected
+-- frames (unit frames) are only touched out of combat (ns.Combat:Defer). Their Edit Mode box is
+-- hidden (alpha, no mouse), the holder appears in Edit Mode instead.
+-- Settings: holders[key] = { enabled, scale }; switching enabled needs a /reload.
+local H = {}
+ns.Holder = H
+
+ns.Config:Register("holders", {})
+
+local entries, order = {}, {}
+
+function H:Config(key, default)
+    local all = ns.Config:Get("holders")
+    all[key] = all[key] or {}
+    local c = all[key]
+    if c.enabled == nil then c.enabled = default ~= false end
+    if c.scale == nil then c.scale = 1 end
+    return c
+end
+
+local function place(e)
+    local f, h = e.frame, e.holder
+    if not f or not h or e.placing then return end
+    if e.protected and InCombatLockdown() then
+        if not e.waiting then
+            e.waiting = true
+            ns.Combat:Defer(function() e.waiting = false place(e) end)
+        end
+        return
+    end
+    e.placing = true
+    local clear = f.ClearAllPointsBase or f.ClearAllPoints
+    local set = f.SetPointBase or f.SetPoint
+    clear(f)
+    set(f, e.point or "TOPLEFT", h, e.point or "TOPLEFT", 0, 0)
+    e.placing = false
+end
+
+local function quietSelection(e)
+    local sel = e.frame.Selection
+    if not ns.Skin.IsWidget(sel) then return end
+    local function quiet(self)
+        self:SetAlpha(0)
+        if self.EnableMouse and not InCombatLockdown() then self:EnableMouse(false) end
+    end
+    for _, method in ipairs({ "Show", "ShowHighlighted", "ShowSelected" }) do
+        if type(sel[method]) == "function" then hooksecurefunc(sel, method, quiet) end
+    end
+    quiet(sel)
+end
+
+function H:Apply(key)
+    for _, k in ipairs(order) do
+        local e = entries[k]
+        if (not key or key == k) and e.holder then
+            local s = math.max(0.4, math.min(2.5, H:Config(k).scale or 1))
+            if e.protected and InCombatLockdown() then
+                ns.Combat:Defer(function() H:Apply(k) end)
+            else
+                e.holder:SetScale(s)
+                place(e)
+            end
+        end
+    end
+end
+
+-- spec: key, frame (name), label, pos (Mover default), point (anchor of frame and holder),
+-- size {w, h} of the holder (the drag handle), protected (unit frames), default (enabled).
+function H:Hold(spec)
+    local e = entries[spec.key]
+    if e and e.holder then return e.holder end
+    e = e or { key = spec.key, label = spec.label, protected = spec.protected, point = spec.point }
+    if not entries[spec.key] then
+        entries[spec.key] = e
+        order[#order + 1] = spec.key
+    end
+    if not H:Config(spec.key, spec.default).enabled then return end
+    local f = _G[spec.frame]
+    if not ns.Skin.IsWidget(f) then return end
+    if spec.protected and InCombatLockdown() then
+        ns.Combat:Defer(function() H:Hold(spec) end)
+        return
+    end
+    e.frame = f
+    local h = CreateFrame("Frame", "BorometerHolder_" .. spec.key, UIParent)
+    h:SetSize(spec.size and spec.size[1] or 200, spec.size and spec.size[2] or 60)
+    h:SetFrameStrata(f:GetFrameStrata() or "LOW")
+    e.holder = h
+    ns.Mover:Register(h, "Holder_" .. spec.key, spec.pos, spec.label)
+    f:SetParent(h)
+    hooksecurefunc(f, "SetPoint", function() place(e) end)
+    quietSelection(e)
+    H:Apply(spec.key)
+    return h
+end
+
+-- Known holders for the settings page, before their frames exist.
+function H:Register(spec)
+    if entries[spec.key] then return end
+    entries[spec.key] = { key = spec.key, label = spec.label, protected = spec.protected, point = spec.point,
+        spec = spec }
+    order[#order + 1] = spec.key
+end
+
+function H:Entries()
+    local out = {}
+    for _, k in ipairs(order) do out[#out + 1] = entries[k] end
+    return out
+end
+
+function H:IsHeld(key) return entries[key] and entries[key].holder ~= nil end
