@@ -127,6 +127,25 @@ local function hideArt()
     if ns.Skin.IsWidget(main.EndCaps) and main.EndCaps.SetAlpha then main.EndCaps:SetAlpha(0) end
 end
 
+-- Blizzard's bars stay (they are the buttons' parents), but their Edit Mode boxes would stand
+-- empty where the buttons used to be (wish 30.11.2026). The box is the bar's Selection frame:
+-- invisible and without mouse while Borometer arranges that bar; Edit Mode shows it again on
+-- enter, a hook hides it again.
+local function hideSelection(i)
+    local blizz = _G[BARS[i].frame]
+    local sel = ns.Skin.IsWidget(blizz) and blizz.Selection
+    if not ns.Skin.IsWidget(sel) then return end
+    local function quiet(self)
+        if not M.BarConfig(i).enabled then return end
+        self:SetAlpha(0)
+        if self.EnableMouse and not InCombatLockdown() then self:EnableMouse(false) end
+    end
+    for _, method in ipairs({ "Show", "ShowHighlighted", "ShowSelected" }) do
+        if type(sel[method]) == "function" then hooksecurefunc(sel, method, quiet) end
+    end
+    quiet(sel)
+end
+
 function M:OnEnable()
     if active or not cfg().takeover then return end
     if InCombatLockdown() then
@@ -145,6 +164,7 @@ function M:OnEnable()
         end
     end
     hideArt()
+    for i = 1, #BARS do hideSelection(i) end
     if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
         EventRegistry:RegisterCallback("EditMode.Exit", function() M:Layout() end, M)
     end
