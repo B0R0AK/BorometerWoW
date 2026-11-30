@@ -19,7 +19,13 @@ local function style(tip)
     local arrow = tip.Arrow
     if isWidget(arrow) then
         if isWidget(arrow.Glow) then arrow.Glow:SetAlpha(0) end
-        if isWidget(arrow.Arrow) then Skin.Tint(arrow.Arrow, C.gold, true) end
+        if isWidget(arrow.Arrow) then
+            Skin.Tint(arrow.Arrow, C.gold, true)
+            -- Blizzard's arrow is sized for its glow box; on the slimmer card it read as a heavy
+            -- chevron (tested 30.11.2026). Smaller, a little softer.
+            arrow.Arrow:SetScale(0.6)
+            arrow.Arrow:SetAlpha(0.85)
+        end
     end
     local close = tip.CloseButton
     if isWidget(close) then
