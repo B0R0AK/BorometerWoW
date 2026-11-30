@@ -177,3 +177,4 @@
   - Fenster, Klappmenü und Scrollbalken im Borometer-Stil.
   - Gegenstandskarten ohne gemalten Hintergrund auf Borometer-Flächen, Gegenstände in Borometer-Slots. Qualitätsfarbe und Gewinner-Häkchen bleiben.
   - Wurf-Timer als dunkle Mulde mit bernsteinfarbener Füllung, Ziehgriff gedämpft.
+- Skin für Blizzards Hilfeblasen (z. B. „Your loot rolls appear here“): Statt des gelb leuchtenden Kastens erscheint eine dunkle Borometer-Karte mit goldenem Rand und Schatten. Der Pfeil ist golden ohne Leuchten, „×“ und „Okay“ haben den Borometer-Stil.

@@ -550,3 +550,4 @@ T["RaidControl: Ausschalten wirkt nach /reload."] = "RaidControl: switching off 
 T["Post: Briefe und Anhänge"] = "Mail: letters and attachments"
 T["Einstellungen: Liste, Reiter, Regler"] = "Settings: list, tabs, controls"
 T["Würfe (Loot Rolls)"] = "Loot rolls"
+T["Hilfeblasen"] = "Help tips"

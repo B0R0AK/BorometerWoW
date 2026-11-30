@@ -49,6 +49,7 @@ Skins\Legacy.lua
 Skins\Mail.lua
 Skins\Settings.lua
 Skins\LootHistory.lua
+Skins\HelpTips.lua
 
 Modules\Options\Widgets.lua
 
