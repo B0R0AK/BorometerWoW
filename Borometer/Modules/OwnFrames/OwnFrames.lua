@@ -85,6 +85,10 @@ local function updateAbsorb(f)
     a:SetMinMaxValues(0, UnitHealthMax(u))
     local v = UnitGetTotalAbsorbs and UnitGetTotalAbsorbs(u)
     a:SetValue(v or 0)
+    -- The strip along the bottom: always visible, also at full health (tested 30.11.2026: at
+    -- 100 % the shield behind the fill was cut away entirely).
+    f.absorbStrip:SetMinMaxValues(0, UnitHealthMax(u))
+    f.absorbStrip:SetValue(v or 0)
 end
 
 local function updateHealth(f)
@@ -285,6 +289,13 @@ local function build(u)
     f.absorb:SetStatusBarTexture(Theme.bar)
     f.absorb:SetStatusBarColor(C.info[1], C.info[2], C.info[3], 0.55)
     f.absorb:SetPoint("TOPLEFT", f.health:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
+    f.absorbStrip = CreateFrame("StatusBar", nil, f.health)
+    f.absorbStrip:SetStatusBarTexture(Theme.bar)
+    f.absorbStrip:SetStatusBarColor(C.info[1], C.info[2], C.info[3], 1)
+    f.absorbStrip:SetPoint("BOTTOMLEFT", f.health, "BOTTOMLEFT", 0, 0)
+    f.absorbStrip:SetPoint("BOTTOMRIGHT", f.health, "BOTTOMRIGHT", 0, 0)
+    f.absorbStrip:SetHeight(3)
+    f.absorbStrip:SetFrameLevel(f.health:GetFrameLevel() + 2)
     if u.key ~= "tot" then f.power = bar(f, 1) end
     local text = CreateFrame("Frame", nil, f)
     text:SetAllPoints(f)

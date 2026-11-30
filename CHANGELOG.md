@@ -149,3 +149,4 @@
   - Regler und Fortschrittsbalken in Fenstern sind dunkle Mulden mit flachem Balken. Blizzards Balkenfarbe bleibt.
   - Neue Einstellung unter Fenster → Kontrast: „Hoch“ legt die Fenster auf tiefes Schwarz mit kräftigerem Rand.
 - Eigene Einheitenfenster: Ein Absorbschild erscheint als halbtransparenter blauer Balken direkt hinter dem Leben. Was über volles Leben hinausgeht, wird am Rand abgeschnitten. Der Schild funktioniert auch im Kampf, weil die Engine die Werte zusammenrechnet und nicht Borometer.
+- Absorbschild auch bei vollem Leben sichtbar: Ein blauer Streifen am unteren Rand des Lebensbalkens zeigt den Schild im Verhältnis zum Höchstleben. Vorher schnitt der Rand den Schild bei 100 % Leben ganz ab.
