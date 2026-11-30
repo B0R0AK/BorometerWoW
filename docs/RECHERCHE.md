@@ -194,4 +194,5 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D40 | Minimap-Übernahme: Karte, Kopfleiste (Zone, Lupe, Uhr, Kalender, Fach, Post-/Handwerksanzeige) im Borometer-Rahmen, Größe/Skalierung/Ort; Questpfeile, Ping, Addon-Tasche, Zoom; Auge (QueueStatusButton) und Sonne an sinnvoller Stelle; Edit Mode ohne Fehler; kein Taint | Minimap |
 | D41 | Aktionsleisten: Knöpfe in Borometers Rahmen, Seitenwechsel (Gestalt, Fahrzeug, Überschreibleiste), Tastenbelegung, Abklingzeiten, Reichweite; Edit-Mode-Größe der Blizzard-Leiste stört die Knopfgröße nicht; kein ADDON_ACTION_BLOCKED im Kampf; Blizzards Leistenkästen im Edit Mode leer | ActionBars |
 | D42 | Eigener Quest-Tracker: Liste aktualisiert bei Fortschritt/Annahme/Abgabe; Questgegenstand per Klick benutzbar, auch im Kampf (kein Blockieren), Abklingzeit sichtbar; Blizzards Tracker bleibt aus (auch im Edit Mode); Klick/Rechtsklick auf Titel | QuestTracker |
+| D43 | Buff-/Debuff-Rahmen: Leisten sitzen im Borometer-Rahmen und bleiben dort nach Edit Mode und neuen Auren; Rechtsklick bricht Buffs ab; Skalierung; kein Taint (SetPointBase statt Edit-Mode-SetPoint) | AuraFrames |
 

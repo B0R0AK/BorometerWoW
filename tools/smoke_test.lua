@@ -1509,6 +1509,25 @@ test("quest tracker: watched quests with objectives, turn-in line, secure item b
     QT:Apply()
 end)
 
+test("aura frames: Blizzard's buff bar in Borometer's holder, placed with the base methods", function()
+    local bf = BuffFrame or CreateFrame("Frame", "BuffFrame")
+    BuffFrame = bf
+    local baseCalls = 0
+    function bf:SetPointBase(...) baseCalls = baseCalls + 1; self.basePoint = { ... } end
+    function bf:ClearAllPointsBase() end
+    local AF = ns.AuraFramesModule
+    S.fire("PLAYER_ENTERING_WORLD")
+    local h = BorometerBuffFrameHolder
+    assert(h and bf:GetParent() == h, "buff bar in Borometer's holder")
+    assert(bf.basePoint and bf.basePoint[2] == h, "placed with SetPointBase")
+    bf:SetPoint("CENTER", UIParent, "CENTER")  -- Blizzard places it again
+    assert(bf.basePoint[2] == h and baseCalls >= 2, "back on the holder")
+    ns.Config:Get("auraframes").buffScale = 1.5
+    AF:Apply()
+    assert(h:GetScale() == 1.5)
+    ns.Config:Get("auraframes").buffScale = 1
+end)
+
 test("language: English labels through ns.L and the widgets, German key as fallback", function()
     local g = ns.Config:Get("general")
     g.language = "en"
@@ -1522,7 +1541,7 @@ test("language: English labels through ns.L and the widgets, German key as fallb
 end)
 
 test("settings window: every page opens, embedded dialogs lose their card, look applies", function()
-    for _, key in ipairs({ "general", "look", "actionbars", "questtracker", "skins", "meter", "minimap", "unitframes", "xpbar", "general" }) do
+    for _, key in ipairs({ "general", "look", "actionbars", "questtracker", "auras", "skins", "meter", "minimap", "unitframes", "xpbar", "general" }) do
         ns.Settings:Open(key)
         assert(BorometerSettings:IsShown(), key)
     end

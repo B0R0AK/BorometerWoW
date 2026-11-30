@@ -431,3 +431,12 @@ T["Fläche"] = "Surface"
 T["Dunkle Glasfläche"] = "Dark glass"
 T["Erfolge, Szenarien und Weltquests zeigt nur Blizzards Tracker; wer sie braucht, lässt ihn eingeschaltet."] = "Achievements, scenarios and world quests are only in Blizzard's tracker; keep it on if you need them."
 
+-- Buffs and debuffs
+T["Buffs und Debuffs"] = "Buffs and debuffs"
+T["Ort und Größe der Buff- und Debuff-Leiste"] = "Place and size of the buff and debuff bars"
+T["Blizzards Leisten in Borometers Rahmen; Dauer, Stapel und Abbrechen bleiben Blizzards"] = "Blizzard's bars in Borometer's frames; durations, stacks and cancelling stay Blizzard's"
+T["In Borometers Rahmen setzen"] = "Put them in Borometer's frames"
+T["Buffs"] = "Buffs"
+T["Debuffs"] = "Debuffs"
+T["Symbolgröße, Reihen, Richtung und Anzahl stellst du in Blizzards Edit Mode bei „Buffs“ und „Debuffs“ ein. In 12.x sind Aurendaten für Addons im Kampf geheim; deshalb rechnet weiter Blizzard."] = "Icon size, rows, direction and count are set in Blizzard's Edit Mode under \"Buffs\" and \"Debuffs\". In 12.x aura data is secret to addons in combat, so Blizzard keeps doing the work."
+

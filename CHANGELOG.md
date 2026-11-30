@@ -105,4 +105,5 @@
 - Aktionsleisten (neue Seite): Borometer ordnet Blizzards Aktionsknöpfe in eigenen Rahmen an (Ort über „Rahmen verschieben“/Edit Mode, Spalten, Knopfgröße, Abstand, Deckkraft, erst bei Maus darüber); Blizzards Knöpfe, Tastenbelegung und Seitenwechsel bleiben Blizzards, die Leistenkunst der Hauptleiste ist aus. Nur außerhalb des Kampfes.
 - Aktionsleisten: Blizzards leere Leistenkästen sind im Edit Mode ausgeblendet und nicht mehr anklickbar, solange Borometer die Leiste anordnet.
 - Eigener Quest-Tracker (neue Seite): verfolgte Quests mit Stufe in Schwierigkeitsfarbe, Ziele mit Fortschritt (✓ bei erfüllten), „Fertig – beim Questgeber abgeben“, Klick öffnet die Quest, Rechtsklick nimmt sie aus der Verfolgung, Questgegenstände als geschützte Knöpfe; Breite, höchste Höhe, Schriftgrößen, Glasfläche, Ort; Blizzards Tracker ausgeblendet (abschaltbar).
+- Buffs und Debuffs (neue Seite): Blizzards Buff- und Debuff-Leiste in Borometers eigenen Rahmen; Ort über „Rahmen verschieben“/Edit Mode, Skalierung je Leiste 50–250 %, Blizzards Edit-Mode-Kästen aus. Dauer, Stapel und Abbrechen bleiben Blizzards (Aurendaten sind in 12.x für Addons im Kampf geheim).
 

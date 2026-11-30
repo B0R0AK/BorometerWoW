@@ -392,6 +392,31 @@ local function buildQuestTracker()
     return s.finish()
 end
 
+-- Buffs and debuffs in Borometer's frames (Modules/Auras/AuraFrames.lua).
+local function buildAuras()
+    local s, f = sheet(CONTENT_W)
+    local UI = ns.UI
+    local AF = ns.AuraFramesModule
+    local function apply() if AF then AF:Apply() end s.refresh() end
+    local start = ns.Config:Get("auraframes").takeover
+    s.section("Buffs und Debuffs", "Blizzards Leisten in Borometers Rahmen; Dauer, Stapel und Abbrechen bleiben Blizzards")
+    local on = s.check("In Borometers Rahmen setzen", cfgGet("auraframes", "takeover"), cfgSet("auraframes", "takeover"))
+    on.Refresh0 = on.Refresh
+    function on:Refresh() self:Refresh0(ns.Config:Get("auraframes").takeover ~= start and L("nach /reload") or nil) end
+    s.row("Buffs", UI.Stepper(f, cfgGet("auraframes", "buffScale"), cfgSet("auraframes", "buffScale"), 0.5, 2.5, 0.05,
+        pct, apply))
+    s.row("Debuffs", UI.Stepper(f, cfgGet("auraframes", "debuffScale"), cfgSet("auraframes", "debuffScale"), 0.5, 2.5,
+        0.05, pct, apply))
+    s.button("Verschieben", 140, function()
+        frame:Hide()
+        if ns.Hub then ns.Hub:ToggleMovers() end
+    end)
+    s.skip(34)
+    s.note("Symbolgröße, Reihen, Richtung und Anzahl stellst du in Blizzards Edit Mode bei „Buffs“ und „Debuffs“ ein. "
+        .. "In 12.x sind Aurendaten für Addons im Kampf geheim; deshalb rechnet weiter Blizzard.")
+    return s.finish()
+end
+
 PAGES = {
     { "general", "Allgemein", "Skalierung, Glutring, Blizzard-Teile, Rahmen", buildGeneral },
     { "look", "Aussehen", "Schrift, Akzentfarbe, Flächen", buildLook },
@@ -400,6 +425,7 @@ PAGES = {
         function() return ns.SkinsPanel and ns.SkinsPanel:Frame() end },
     { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
         function() return ns.MeterOptions and ns.MeterOptions:Frame() end },
+    { "auras", "Buffs und Debuffs", "Ort und Größe der Buff- und Debuff-Leiste", buildAuras },
     { "questtracker", "Quest-Tracker", "Eigener Tracker: Größe, Schrift, Fläche", buildQuestTracker },
     { "actionbars", "Aktionsleisten", "Ort, Spalten, Größe, Abstand, Ausblenden", buildActionBars },
     { "minimap", "Minimap", "Form, Kopfleiste, Knöpfe", function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end },
