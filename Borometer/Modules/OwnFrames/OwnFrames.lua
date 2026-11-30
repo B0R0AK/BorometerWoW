@@ -75,16 +75,36 @@ local function powerColor(unit)
     return Theme.seriesRest
 end
 
--- Absorb shield (wish 30.11.2026): a second bar with the same maximum, its left edge on the end
--- of the health fill. The engine does the sum; no secret value is compared or added. Past full
--- health it runs on beside the bar (overflow, up to a third of the bar's width).
+-- Absorb shield (wish 30.11.2026). Values may be secret, so the engine does the maths:
+--   absorb      a bar with the health maximum whose left edge sits on the end of the health fill.
+--               With Blizzard's heal prediction calculator (12.x) it gets the shield clamped to the
+--               missing health, so it never runs past the bar.
+--   overAbsorb  overflow inside the bar: when the shield is larger than the missing health (the
+--               calculator's secret "clamped" flag), the whole shield is drawn from the right edge
+--               of the bar over the health, and a bright edge marks it. Shown with
+--               SetAlphaFromBoolean, the only way to use a secret flag.
+-- Without the calculator (older client): the shield behind the fill, cut at the bar's edge.
 local function updateAbsorb(f)
     local a = f.absorb
     if not a then return end
     local u = f.unit
-    a:SetMinMaxValues(0, UnitHealthMax(u))
-    local v = UnitGetTotalAbsorbs and UnitGetTotalAbsorbs(u)
-    a:SetValue(v or 0)
+    local max = UnitHealthMax(u)
+    local total = UnitGetTotalAbsorbs and UnitGetTotalAbsorbs(u)
+    a:SetMinMaxValues(0, max)
+    local calc = f.calc
+    if calc and UnitGetDetailedHealPrediction then
+        UnitGetDetailedHealPrediction(u, nil, calc)
+        local amount, clamped = calc:GetDamageAbsorbs()
+        a:SetValue(amount or 0)
+        f.overAbsorb:SetMinMaxValues(0, max)
+        f.overAbsorb:SetValue(total or 0)
+        if clamped ~= nil then
+            f.overAbsorb:SetAlphaFromBoolean(clamped, 1, 0)
+            f.overEdge:SetAlphaFromBoolean(clamped, 1, 0)
+        end
+    else
+        a:SetValue(total or 0)
+    end
 end
 
 local function updateHealth(f)
@@ -213,7 +233,6 @@ local function layout(f)
     local barW = math.max(1, o.width - S.pad * 2 - (pw > 0 and (pw - S.pad + 2) or 0))
     f.absorb:SetWidth(barW)
     f.absorb:SetHeight(o.health)
-    f.absorbClip:SetWidth(barW + math.floor(barW / 3))
     if f.power then
         f.power:SetShown(hasPower)
         f.power:ClearAllPoints()
@@ -279,13 +298,9 @@ local function build(u)
     f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
     f.portraitPlate = Theme:Plate(f, { anchor = f.portrait, inset = -1, fill = C.comb, ring = C.hairStrong })
     f.health = bar(f, 1)
-    -- Overflow (wish 30.11.2026): the clip reaches a third of the bar past its right edge, so a
-    -- shield at full health shows beside the bar instead of being cut away.
     local clip = CreateFrame("Frame", nil, f.health)
-    clip:SetPoint("TOPLEFT", f.health, "TOPLEFT", 0, 0)
-    clip:SetPoint("BOTTOMLEFT", f.health, "BOTTOMLEFT", 0, 0)
+    clip:SetAllPoints(f.health)
     clip:SetClipsChildren(true)
-    f.absorbClip = clip
     clip:SetFrameLevel(f.health:GetFrameLevel() + 1)
     f.absorb = CreateFrame("StatusBar", nil, clip)
     f.absorb:SetStatusBarTexture(Theme.bar)
@@ -293,6 +308,29 @@ local function build(u)
     -- 30.11.2026: a blue strip at the bottom edge was taken for the power bar).
     f.absorb:SetStatusBarColor(C.inkHi[1], C.inkHi[2], C.inkHi[3], 0.45)
     f.absorb:SetPoint("TOPLEFT", f.health:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
+    f.overAbsorb = CreateFrame("StatusBar", nil, clip)
+    f.overAbsorb:SetAllPoints(f.health)
+    f.overAbsorb:SetReverseFill(true)
+    f.overAbsorb:SetStatusBarTexture(Theme.bar)
+    f.overAbsorb:SetStatusBarColor(C.inkHi[1], C.inkHi[2], C.inkHi[3], 0.35)
+    f.overAbsorb:SetAlpha(0)
+    f.overEdge = f.overAbsorb:CreateTexture(nil, "OVERLAY")
+    f.overEdge:SetTexture(Theme.bar)
+    f.overEdge:SetVertexColor(C.inkHi[1], C.inkHi[2], C.inkHi[3], 1)
+    f.overEdge:SetPoint("TOPRIGHT", f.health, "TOPRIGHT", 0, 0)
+    f.overEdge:SetPoint("BOTTOMRIGHT", f.health, "BOTTOMRIGHT", 0, 0)
+    f.overEdge:SetWidth(2)
+    f.overEdge:SetAlpha(0)
+    if CreateUnitHealPredictionCalculator then
+        local ok, calc = pcall(CreateUnitHealPredictionCalculator)
+        if ok and calc then
+            local E = Enum.UnitDamageAbsorbClampMode
+            if E and type(calc.SetDamageAbsorbClampMode) == "function" then
+                pcall(calc.SetDamageAbsorbClampMode, calc, E.MissingHealthWithoutIncomingHeals or E.MissingHealth)
+            end
+            f.calc = calc
+        end
+    end
     if u.key ~= "tot" then f.power = bar(f, 1) end
     local text = CreateFrame("Frame", nil, f)
     text:SetAllPoints(f)

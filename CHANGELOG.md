@@ -152,3 +152,4 @@
 - Absorbschild auch bei vollem Leben sichtbar: Ein blauer Streifen am unteren Rand des Lebensbalkens zeigt den Schild im Verhältnis zum Höchstleben. Vorher schnitt der Rand den Schild bei 100 % Leben ganz ab.
 - Absorbschild: Der Streifen sitzt an der Oberkante des Lebensbalkens und ist fast weiß, 4 px hoch. Unten und blau war er vom Manabalken nicht zu unterscheiden. Der Schild hinter dem Leben ist ebenfalls hell.
 - Absorbschild mit Überlauf: Bei vollem Leben läuft der Schild rechts neben dem Lebensbalken weiter, bis zu einem Drittel der Balkenbreite. Der Streifen an der Oberkante ist dafür entfallen.
+- Absorbschild mit Überlauf im Balken: Blizzards Heilvorhersage-Rechner (12.x) kürzt den Schild hinter dem Leben auf das fehlende Leben. Ist der Schild größer, steht er zusätzlich von rechts über dem Lebensbalken, mit hellem Rand an der rechten Kante. Der Überlauf neben dem Balken ist entfallen.

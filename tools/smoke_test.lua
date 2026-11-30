@@ -1820,8 +1820,18 @@ test("own unit frames: secure buttons, values straight into the bars, secret hea
     f:GetScript("OnEvent")(f, "UNIT_HEALTH", "player")
     assert(issecretvalue(f.health.value), "secret health goes into the bar untouched")
     assert(f.absorb and issecretvalue(f.absorb.value), "secret absorb goes into the shield bar untouched")
-    assert(f.absorbClip and #f.absorbClip.points == 2 and f.absorbClip.points[2][1] == "BOTTOMLEFT",
-        "overflow: the clip is anchored left only, its width reaches past the bar")
+    -- Heal prediction calculator: clamped shield behind the fill, overflow from the right on the flag.
+    CreateUnitHealPredictionCalculator = function()
+        return { GetDamageAbsorbs = function() return S.secret("clampedAbsorb"), true end,
+            SetDamageAbsorbClampMode = function() end }
+    end
+    UnitGetDetailedHealPrediction = function() end
+    f.calc = CreateUnitHealPredictionCalculator()
+    f:GetScript("OnEvent")(f, "UNIT_ABSORB_AMOUNT_CHANGED", "player")
+    assert(issecretvalue(f.absorb.value), "clamped shield behind the fill")
+    assert(issecretvalue(f.overAbsorb.value) and f.overAbsorb.alphaBool and f.overAbsorb.alphaBool[1] == true,
+        "overflow drawn in the bar while clamped")
+    f.calc, CreateUnitHealPredictionCalculator, UnitGetDetailedHealPrediction = nil, nil, nil
     assert(f.absorb.points and f.absorb.points[1][2] == f.health:GetStatusBarTexture(), "shield starts at the end of the health fill")
     ns.Config:Get("ownframes").text = "both"
     ns.OwnFramesModule:Apply()
