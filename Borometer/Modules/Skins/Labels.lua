@@ -56,6 +56,7 @@ ns.SkinLabels = {
 
         GameMenuFrame = { "Spielmenü", "System" },
         Legacy = { "Vermächtnis (Legacy)", "System" },
+        LootHistory = { "Würfe (Loot Rolls)", "Gruppe & Gilde" },
         MailDetails = { "Post: Briefe und Anhänge", "Händler & Post" },
         SettingsPanel = { "Einstellungen", "System" },
         SettingsDetails = { "Einstellungen: Liste, Reiter, Regler", "System" },

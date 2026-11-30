@@ -48,6 +48,7 @@ Skins\Questie.lua
 Skins\Legacy.lua
 Skins\Mail.lua
 Skins\Settings.lua
+Skins\LootHistory.lua
 
 Modules\Options\Widgets.lua
 

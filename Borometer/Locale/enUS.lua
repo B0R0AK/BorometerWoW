@@ -549,3 +549,4 @@ T["Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“"] = "Group tab at the edge
 T["RaidControl: Ausschalten wirkt nach /reload."] = "RaidControl: switching off takes effect after /reload."
 T["Post: Briefe und Anhänge"] = "Mail: letters and attachments"
 T["Einstellungen: Liste, Reiter, Regler"] = "Settings: list, tabs, controls"
+T["Würfe (Loot Rolls)"] = "Loot rolls"

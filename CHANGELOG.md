@@ -173,3 +173,7 @@
   - Kategorienliste: Der goldene Balken der gewählten Kategorie ist eine goldene Tönung, die gewählte Kategorie steht in Akzentfarbe, die übrigen hell. Die Abschnittsköpfe haben keinen gemalten Streifen mehr.
   - Die Reiter „Game“ und „AddOns“ sind Borometer-Knöpfe, der braune Innenrahmen ist aus.
   - Klappmenüs und die Pfeile daneben sind gedämpft.
+- Skin für die Würfe (Loot Rolls):
+  - Fenster, Klappmenü und Scrollbalken im Borometer-Stil.
+  - Gegenstandskarten ohne gemalten Hintergrund auf Borometer-Flächen, Gegenstände in Borometer-Slots. Qualitätsfarbe und Gewinner-Häkchen bleiben.
+  - Wurf-Timer als dunkle Mulde mit bernsteinfarbener Füllung, Ziehgriff gedämpft.
