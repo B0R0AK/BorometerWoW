@@ -75,6 +75,40 @@ function Skin.CloseButton(button)
     button:HookScript("OnLeave", function() Theme:SetRole(glyph, "label", C.dim, Theme.fs.lg) end)
 end
 
+-- Maximize and minimize (MaximizeMinimizeButtonFrameTemplate, world map): the same quiet style as
+-- close, but their own mark, drawn from hairlines: an open square to enlarge, a bar to shrink
+-- (before 30.11.2026 both got the close "x" and read as a second close button).
+function Skin.SizeButton(button, kind)
+    if not Skin.Once(button) then return end
+    for _, tex in ipairs({ button:GetNormalTexture(), button:GetPushedTexture(), button:GetDisabledTexture(),
+        button:GetHighlightTexture() }) do
+        if isWidget(tex) then tex:SetAlpha(0) end
+    end
+    local parts = {}
+    local function line(w, h, point, x, y)
+        local t = button:CreateTexture(nil, "OVERLAY")
+        t:SetTexture(Theme.bar)
+        t:SetSize(w, h)
+        t:SetPoint(point, button, "CENTER", x, y)
+        parts[#parts + 1] = t
+    end
+    if kind == "max" then
+        line(10, 1, "CENTER", 0, 4)    -- top
+        line(10, 1, "CENTER", 0, -4)   -- bottom
+        line(1, 9, "CENTER", -5, 0)    -- left
+        line(1, 9, "CENTER", 5, 0)     -- right
+        line(10, 1, "CENTER", 0, 3)    -- second top line: the head of a window
+    else
+        line(10, 2, "CENTER", 0, -3)
+    end
+    local function ink(c)
+        for _, t in ipairs(parts) do t:SetVertexColor(c[1], c[2], c[3], 1) end
+    end
+    ink(C.dim)
+    button:HookScript("OnEnter", function() ink(C.gold) end)
+    button:HookScript("OnLeave", function() ink(C.dim) end)
+end
+
 -- Button (DESIGN.md, Buttons): a forged plate, quiet at rest. lift-2, 1px cool ring, gold light
 -- edge, 5px radius; under the pointer lift-3 and the stronger ring. `hot` = the one hot button of
 -- a bar: gold ramp with dark ink.

@@ -129,3 +129,4 @@
 - Weltkarte: Die Knöpfe auf der Karte lassen sich wieder anklicken. Der Hook zum Verschieben hing am Rahmen über der ganzen Karte und hat jeden Klick abgefangen. Jetzt hängt er nur an der Titelleiste.
 - Skin für das Vermächtnis-Fenster (Legacy, nur Forever): Fortschrittsleiste mit Belohnungskarten, Legacy-Herausforderungen mit Kategorienliste und Karten, Baumseite. Die gemalten Hintergründe sind aus, Karten und Listenknöpfe stehen auf Borometer-Flächen, die Fortschrittsbalken sind bernsteinfarben. Die gewählte Kategorie und die gewählte Karte bekommen den goldenen Rand.
 - Minimap-Markierungen: Ein fehlerhafter Rahmen eines anderen Addons hält den Filter nicht mehr auf. `/bm minimap pins` nennt den letzten Fehler.
+- Weltkarte: Der Knopf zum Vergrößern zeigt ein Quadrat, der zum Verkleinern einen Strich. Vorher zeigten beide ein „×“ wie der Schließen-Knopf.

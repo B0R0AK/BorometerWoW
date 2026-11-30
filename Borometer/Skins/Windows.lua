@@ -80,8 +80,8 @@ Skin:Register("WorldMap", "Blizzard_WorldMap", function()
         Skin.Window(border, { fillAlpha = 0, scan = false })
         local maxmin = border.MaxMinButtonFrame
         if Skin.IsWidget(maxmin) then
-            Skin.CloseButton(maxmin.MaximizeButton)
-            Skin.CloseButton(maxmin.MinimizeButton)
+            Skin.SizeButton(maxmin.MaximizeButton, "max")
+            Skin.SizeButton(maxmin.MinimizeButton, "min")
         end
     end
     if Skin.IsWidget(map.NavBar) then Skin.NavBar(map.NavBar) end
