@@ -38,7 +38,9 @@ local function parts(key)
         return { unit = "player", frame = f, portrait = box.PlayerPortrait, art = box.FrameTexture,
             flash = box.FrameFlash, status = main.StatusTexture, main = main, healthBox = bars,
             health = bars.HealthBar, mana = Skin.IsWidget(main.ManaBarArea) and main.ManaBarArea.ManaBar or nil,
-            name = PlayerName, level = PlayerLevelText, levelBg = main.LevelBackgroundCircle }
+            name = PlayerName, level = PlayerLevelText, levelBg = main.LevelBackgroundCircle,
+            hit = main.HitIndicator,
+            context = f.PlayerFrameContent and f.PlayerFrameContent.PlayerFrameContentContextual or {} }
     elseif key == "target" then
         local f = TargetFrame
         if not Skin.IsWidget(f) then return end
@@ -78,10 +80,17 @@ local function reactionColor(unit)
     return C.pos
 end
 
--- Mana and other power in Blizzard's power colours (PowerBarColor); unknown or secret: rest grey.
+-- Mana and other power: the common ones in quieter tones than Blizzard's pure blue and red
+-- (tested 30.11.2026: pure blue next to the flat bars looked harsh), the rest in Blizzard's power
+-- colours (PowerBarColor); unknown or secret: rest grey.
+local POWER = {
+    MANA = { 0.27, 0.50, 0.92 }, RAGE = { 0.80, 0.27, 0.22 }, ENERGY = { 0.90, 0.78, 0.35 },
+    FOCUS = { 0.85, 0.52, 0.25 }, RUNIC_POWER = { 0.30, 0.72, 0.88 },
+}
 local function powerColor(unit)
     local _, token = UnitPowerType(unit)
     if token == nil or ns.IsSecret(token) then return Theme.seriesRest end
+    if POWER[token] then return POWER[token] end
     local c = PowerBarColor and PowerBarColor[token]
     if type(c) ~= "table" or not c.r then return Theme.seriesRest end
     return { c.r, c.g, c.b }
@@ -148,7 +157,8 @@ end
 -- Name and level: hidden with Hide; Blizzard's Show/SetShown/SetAlpha/SetTextColor are answered
 -- by hiding again while the switch is off.
 local concealed = {}
-local function conceal(region, hidden)
+-- keep = true: on the way back nothing is shown, Blizzard shows the region when it wants it.
+local function conceal(region, hidden, keep)
     if not Skin.IsWidget(region) then return end
     if concealed[region] == nil then
         local function again(self)
@@ -162,7 +172,7 @@ local function conceal(region, hidden)
     concealed[region] = hidden and true or false
     if hidden then
         region:Hide()
-    elseif was then
+    elseif was and not keep then
         region:Show()
     end
 end
@@ -173,12 +183,15 @@ local function decorate(key, p)
     local d = {}
     if Skin.IsWidget(p.main) and Skin.IsWidget(p.healthBox) then
         local bottom = Skin.IsWidget(p.mana) and p.mana or p.healthBox
-        local top = key == "tot" and 4 or 18  -- the name sits above the bars, except on the small frame
         local plate = Theme:Plate(p.main, { anchor = p.healthBox, radius = Theme.radius.control,
             grad = Theme.grad.bar, ring = C.hairStrong })
-        plate.fill:ClearAllPoints()
-        plate.fill:SetPoint("TOPLEFT", p.healthBox, "TOPLEFT", -4, top)
-        plate.fill:SetPoint("BOTTOMRIGHT", bottom, "BOTTOMRIGHT", 4, -4)
+        -- Top edge set in applyFrame: it holds the name row only while the name shows.
+        function d.fitPlate(withName)
+            local top = (key ~= "tot" and withName) and 18 or 4
+            plate.fill:ClearAllPoints()
+            plate.fill:SetPoint("TOPLEFT", p.healthBox, "TOPLEFT", -4, top)
+            plate.fill:SetPoint("BOTTOMRIGHT", bottom, "BOTTOMRIGHT", 4, -4)
+        end
         d.plate = plate
     end
     if Skin.IsWidget(p.level) and Skin.IsWidget(p.main) then
@@ -214,11 +227,24 @@ local function applyFrame(key)
     local d = decorate(key, p)
 
     alpha(p.art, not on)
-    alpha(p.flash, not on)
-    alpha(p.status, not on)
-    alpha(p.nameBg, not on)
-    if d.plate then d.plate:SetShown(on) end
+    -- Combat flash and status glow run through Blizzard's flash (alpha animated), the name
+    -- background is re-shown with the faction: alpha did not hold (tested 30.11.2026, red ring
+    -- around the hidden portrait in combat), so they are concealed like name and level.
+    conceal(p.flash, on, true)
+    conceal(p.status, on, true)
+    conceal(p.nameBg, on, true)
+    if d.plate then
+        d.plate:SetShown(on)
+        if d.fitPlate then d.fitPlate(o.name) end
+    end
     alpha(p.portrait, o.portrait)
+    -- Without the portrait its overlays go too: damage numbers (HitIndicator), combat swords and
+    -- the corner ornament sit where the portrait was.
+    alpha(p.hit, o.portrait)
+    if p.context then
+        alpha(p.context.AttackIcon, o.portrait)
+        alpha(p.context.PlayerPortraitCornerIcon, o.portrait and not on)
+    end
     if d.ring then d.ring:SetShown(on and o.portrait) end
     -- Fonts first: SetTextColor would undo an alpha set before it.
     if on then
