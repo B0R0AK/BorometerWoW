@@ -219,3 +219,7 @@
   - Senkrechte Ausrichtung.
   - Text im Balken, daneben zur Bildschirmmitte, oben, unten, links oder rechts.
   - Tooltip mit Erfahrung, Rest bis zur nächsten Stufe, erholter Erfahrung, Erfahrung pro Stunde in dieser Sitzung und der Zeit bis zur Stufe bei diesem Tempo.
+- Damage Meter, mehr Einstellungen:
+  - Sichtbarkeit: immer, nur im Kampf, nur in Gruppe oder Instanz, oder außerhalb des Kampfes abgedunkelt (Deckkraft einstellbar). Mit der Maus darüber ist es immer ganz sichtbar.
+  - Die Kopfzeile ist immer zu sehen oder nur, wenn die Maus über dem Meter ist.
+  - Zeilenhöhe, Abstand, Zahlenformat, Spezialisierungssymbol und Textgröße bleiben Einstellungen von Blizzards Edit Mode. Die Seite sagt jetzt, wo und warum.

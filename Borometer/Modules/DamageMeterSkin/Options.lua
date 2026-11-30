@@ -111,6 +111,15 @@ local function build()
         getter("titleFont"), setter("titleFont"), onChange))
     row("Titelgröße", UI.Stepper(panel, getter("titleSize"), setter("titleSize"), 11, 21, 0.5, pt, onChange))
     check("Feld um die Sitzung (Aktuell, Gesamt)", "sessionPill")
+    local function vis() if ns.MeterVisibility then ns.MeterVisibility:Apply() end Options:Refresh() end
+    row("Kopfzeile", UI.Choice(panel, { { "always", "Immer" }, { "hover", "Bei Maus darüber" } },
+        getter("headMode"), setter("headMode"), vis))
+    y = y - 8
+
+    section("Sichtbarkeit")
+    row("Zeigen", UI.Choice(panel, { { "always", "Immer" }, { "combat", "Im Kampf" }, { "group", "In Gruppe" },
+        { "fade", "Abdunkeln" } }, getter("visibility"), setter("visibility"), vis))
+    row("Abgedunkelt", UI.Stepper(panel, getter("fadeAlpha"), setter("fadeAlpha"), 0.1, 0.9, 0.05, pct, vis))
     y = y - 8
 
     section("Fenster")
@@ -151,8 +160,9 @@ local function build()
     foot:SetPoint("RIGHT", panel, "RIGHT", -PAD - 110, 0)
     foot:SetWordWrap(true)
     foot:SetJustifyH("LEFT")
-    foot:SetText(L("Größe, Balkenhöhe, Abstand, Transparenz, Klassenfarbe, Spec-Icon und Textgröße "
-        .. "stellt Blizzards Edit Mode ein."))
+    foot:SetText(L("Größe, Balkenhöhe, Abstand, Zahlen, Transparenz, Klassenfarbe, Spec-Icon und Textgröße "
+        .. "stellt Blizzards Edit Mode ein (Esc → Bearbeitungsmodus → Damage Meter anklicken). Borometer schreibt "
+        .. "diese Werte bewusst nicht: Blizzards Meter liefe sonst im Kampf mit Addon-Werten und bräche an geheimen Zahlen."))
     local reset = UI.Button(panel, "Zurücksetzen", 100, function() Options:Reset() end)
     reset:SetPoint("TOPRIGHT", -PAD, y + 2)
     panel:SetSize(widest, -y + 40)

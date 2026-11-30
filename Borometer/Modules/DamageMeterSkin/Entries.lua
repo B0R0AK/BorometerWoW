@@ -50,6 +50,8 @@ ns.Config:Register("meter", {
     windowBg = "comb",     -- comb | pitch
     borderColor = "hair",  -- hair | accent
     breakdownAlpha = 0.95,
+    -- Added 30.11.2026 (Visibility.lua): always | combat | group | fade; dimmed alpha; head always | hover.
+    visibility = "always", fadeAlpha = 0.35, headMode = "always",
 })
 
 local function cfg() return ns.Config:Get("meter") end

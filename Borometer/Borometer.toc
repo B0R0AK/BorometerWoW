@@ -57,6 +57,7 @@ Modules\DamageMeterSkin\Entries.lua
 Modules\DamageMeterSkin\DamageMeterSkin.lua
 Modules\DamageMeterSkin\Options.lua
 Modules\DamageMeterSkin\Link.lua
+Modules\DamageMeterSkin\Visibility.lua
 
 Modules\Data\Data.lua
 

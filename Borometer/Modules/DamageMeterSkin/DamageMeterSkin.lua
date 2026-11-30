@@ -38,6 +38,7 @@ local function skinSourceWindow(sw)
 end
 
 local windows = setmetatable({}, { __mode = "k" })  -- session window -> our regions
+function DMS.WindowRegions(win) return windows[win] end
 
 -- Head and frame after the meter settings (/bm meter): head dark or clear, title size, border.
 local function applyWindow(win)

@@ -1149,6 +1149,23 @@ test("xp bar: vertical, honour mode, second bar, text position, tooltip", functi
     X:Apply()
 end)
 
+test("meter visibility: only in combat on Borometer's holder, poll only while needed", function()
+    local V = ns.MeterVisibility
+    local h = BorometerHolder_meter or DamageMeter or CreateFrame("Frame", "DamageMeter")
+    local o = ns.Config:Get("meter")
+    o.visibility = "combat"
+    V:Apply()
+    h = BorometerHolder_meter or DamageMeter
+    assert(h.alpha == 0, "hidden out of combat")
+    S.inCombat = true
+    V.Step()
+    assert(h.alpha == 1, "shown in combat")
+    S.inCombat = false
+    o.visibility = "always"
+    V:Apply()
+    assert(h.alpha == 1)
+end)
+
 -- design system (Borometer DESIGN.md) ----------------------------------------------------
 test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local owner, made = S.newWidget(), {}
