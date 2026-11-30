@@ -64,10 +64,17 @@ local function styleButton(button)
         iconInk(self, false)
     end)
     if type(button.SetPushed) == "function" then
-        hooksecurefunc(button, "SetPushed", function(self) self.bm.mark:Show() end)
+        hooksecurefunc(button, "SetPushed", function(self)
+            self.bm.mark:Show()
+            Skin.Hide(self:GetHighlightTexture())  -- Blizzard sets its glow again here
+        end)
     end
     if type(button.SetNormal) == "function" then
-        hooksecurefunc(button, "SetNormal", function(self) self.bm.mark:Hide() iconInk(self, false) end)
+        hooksecurefunc(button, "SetNormal", function(self)
+            self.bm.mark:Hide()
+            iconInk(self, false)
+            Skin.Hide(self:GetHighlightTexture())
+        end)
     end
     buttons[#buttons + 1] = button
     paint(button)

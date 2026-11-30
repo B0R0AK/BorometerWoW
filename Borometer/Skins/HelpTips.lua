@@ -15,7 +15,7 @@ local function style(tip)
     if not isWidget(tip) or not Skin.Once(tip) then return end
     Skin.StripTextures(tip)
     if isWidget(tip.BG) then tip.BG:SetAlpha(0) end
-    Theme:Plate(tip, { radius = Theme.radius.popover, grad = Theme.grad.surfTip, ring = C.gold, lit = true, shadow = true })
+    Theme:Plate(tip, { radius = Theme.radius.popover, grad = Theme.grad.surfTip, ring = C.gold, lit = true })
     local arrow = tip.Arrow
     if isWidget(arrow) then
         if isWidget(arrow.Glow) then arrow.Glow:SetAlpha(0) end

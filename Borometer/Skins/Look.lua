@@ -88,25 +88,29 @@ local function isQuestBg(tex)
     return type(atlas) == "string" and (atlas:find("^QuestBG") or atlas:find("^QuestDetailsBackgrounds")) and true
 end
 
--- Walks a window and hides the quest background atlases (alpha survives Blizzard's SetAtlas).
-function Skin.HideQuestBackgrounds(frame, depth)
-    depth = depth or 0
-    if not Skin.IsWidget(frame) or depth > 6 then return end
+-- Walks a window and hides the quest background atlases (alpha survives Blizzard's SetAtlas, so
+-- a texture hidden once stays hidden). Runs on every show of the quest and gossip windows; a full
+-- walk of one window at most every 3 seconds, without closures or new tables (review 30.11.2026).
+local lastWalk = setmetatable({}, { __mode = "k" })
+local function walk(frame, depth)
+    if depth > 6 or not Skin.IsWidget(frame) then return end
     if type(frame.IsForbidden) == "function" and frame:IsForbidden() then return end
-    if not cfg().questDark then return end
-    local ok, regions = pcall(function() return { frame:GetRegions() } end)
-    if ok then
-        for _, r in ipairs(regions) do
-            if Skin.IsWidget(r) and r.IsObjectType and r:IsObjectType("Texture") and isQuestBg(r) then
-                r:SetAlpha(0)
-                hiddenBg[r] = true
-            end
+    for i = 1, frame:GetNumRegions() do
+        local r = select(i, frame:GetRegions())
+        if Skin.IsWidget(r) and not hiddenBg[r] and r.IsObjectType and r:IsObjectType("Texture") and isQuestBg(r) then
+            r:SetAlpha(0)
+            hiddenBg[r] = true
         end
     end
-    local ok2, children = pcall(function() return { frame:GetChildren() } end)
-    if ok2 then
-        for _, c in ipairs(children) do Skin.HideQuestBackgrounds(c, depth + 1) end
-    end
+    for i = 1, frame:GetNumChildren() do walk(select(i, frame:GetChildren()), depth + 1) end
+end
+
+function Skin.HideQuestBackgrounds(frame)
+    if not Skin.IsWidget(frame) or not cfg().questDark then return end
+    local now = GetTime and GetTime() or 0
+    if lastWalk[frame] and now - lastWalk[frame] < 3 then return end
+    lastWalk[frame] = now
+    walk(frame, 0)
 end
 
 -- The CVar: on sets 4 and remembers the player's own value; off gives it back.
@@ -151,6 +155,8 @@ end
 
 local owner = {}
 ns.Events:Register("PLAYER_LOGIN", owner, function()
+    -- Not while the skins are switched off as a whole (review 30.11.2026).
+    if not ns.Config:IsModuleEnabled("Skins") then return end
     Skin.ApplyQuestDark()
     Skin.ApplyQuestFonts()
 end)

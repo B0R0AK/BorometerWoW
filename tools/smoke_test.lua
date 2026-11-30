@@ -722,7 +722,7 @@ test("tooltips: recolor after Blizzard re-applies the backdrop", function()
     function tip.NineSlice:SetCenterColor(r, g, b, a) self.center = { r, g, b, a } end
     function tip.NineSlice:SetBorderColor(r, g, b, a) self.border = { r, g, b, a } end
     SharedTooltip_SetBackdropStyle(tip)
-    assert(tip.NineSlice.center and math.abs(tip.NineSlice.center[1] - 0.071) < 1e-6, "surf-tip center")
+    assert(tip.NineSlice.center and math.abs(tip.NineSlice.center[1] - 0.071) < 0.002, "surf-tip center (middle of the token gradient)")
     assert(tip.NineSlice.border and tip.NineSlice.border[1] == ns.Theme.color.ctlEdge[1], "cool ring")
 end)
 

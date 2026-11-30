@@ -238,3 +238,29 @@
 - Weltkarte (Fenster-Aussehen → Weltkarte):
   - Dungeoneingänge: Borometer schaltet Blizzards eigene Kartensymbole für Dungeon- und Raideingänge ein (Spieleinstellung `showDungeonEntrancesOnMap`).
   - Angrenzende Gebiete: Ein kleines Schild „› Name“ an der Grenze zeigt, wo ein Nachbargebiet liegt. Ein Klick öffnet es auf der Karte. Berechnet wird das aus Blizzards Gebietsrechtecken auf dem Kontinent. Es zeigt die Richtung, nicht den genauen Weg oder Pass.
+- Revision aller Skins nach einer unabhängigen Prüfung:
+  - Behoben:
+    - Die Werte- und Rufzeilen im Charakterfenster blieben beim ersten Öffnen teils ungestylt.
+    - Die Einstellungen zur Tastenbelegung (Position, aus) setzte Blizzard bei jedem Aktionswechsel zurück.
+    - Der Übernehmen-Knopf der Talente war nicht der goldene Knopf.
+    - Die Legacy-Fortschrittsbalken behielten Blizzards Rahmen.
+    - Blizzards Glanz kam auf den Mikromenü-Knöpfen nach dem ersten Fenster zurück.
+    - Taschenplätze bekamen Qualitätsring und Gegenstandsstufe.
+    - Fokus- und Auswahlringe fehlten bei „Rahmenlinien aus“.
+  - Performance:
+    - Post legt beim Öffnen keine neuen Flächen mehr an.
+    - Listenzeilen machen beim Scrollen nur noch das Nötige, Einstellungsregler nur in Blizzards Einstellungen.
+    - Das Dungeon Journal wartet ohne Dauerschleife auf sein Fenster.
+    - Die Questhintergründe werden seltener durchsucht.
+    - Flächen erzeugen beim Hover keine neuen Farbobjekte.
+    - Qualitätsfarben werden einmal angelegt.
+    - Eigene Fenster-Skins (`/bm skin add`) laufen je Fenster nur einmal.
+  - Einheitlich:
+    - Hover auf Aktionsknöpfen in der hellen Kante statt Gold.
+    - Tooltip-Farbe und Skin-Liste aus den Farbtokens, ohne Grün und Rot.
+    - Hilfeblasen ohne dunklen Hof.
+    - Regler mit derselben Kante wie Felder.
+  - Sicher:
+    - Schrift der Aktionsknöpfe ändert sich nur außerhalb des Kampfes.
+    - Geheime Textfarben werden nie verglichen.
+    - Questkontrast und eigene Skins bleiben aus, wenn alle Skins aus sind.

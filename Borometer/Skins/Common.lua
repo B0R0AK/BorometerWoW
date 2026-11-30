@@ -315,7 +315,8 @@ function Skin.EditBox(box)
     Skin.Hide(box.Left)
     Skin.Hide(box.Middle)
     Skin.Hide(box.Right)
-    local plate = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2 })
+    -- keepRing: the gold focus ring must show also with "rings off" (review 30.11.2026).
+    local plate = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2, keepRing = true })
     box:HookScript("OnEditFocusGained", function() plate:SetRing(C.gold) end)
     box:HookScript("OnEditFocusLost", function() plate:SetRing(C.hairStrong) end)
 end

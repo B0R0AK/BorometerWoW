@@ -11,9 +11,14 @@ local Skin = ns.Skin
 ns.Config:Register("customSkins", { names = {} })
 local function cfg() return ns.Config:Get("customSkins") end
 
+-- Skinned names: each once (review 30.11.2026: this ran on every ADDON_LOADED and queued a
+-- deferred job each time in combat). Not while the skins are switched off as a whole.
+local applied = {}
 local function apply(name)
+    if applied[name] or not ns.Config:IsModuleEnabled("Skins") then return applied[name] or false end
     local f = _G[name]
     if not Skin.IsWidget(f) then return false end
+    applied[name] = true
     ns.Combat:Defer(ns.Debug.Guard, "Skin:" .. name, Skin.Window, f)
     return true
 end

@@ -24,6 +24,7 @@ local function cfg() return ns.Config:Get("character") end
 -- quality colour (from green up; Blizzard's own quality border goes), the item level sits in the
 -- lower corner in the accent (Glut-Regel: gold on numbers). Nothing here is secret.
 local levels = setmetatable({}, { __mode = "k" })
+local qualityColors = {}  -- quality -> colour table, built once (review 30.11.2026)
 local function updateSlot(button)
     local plate = Skin.slotPlates[button]
     if not plate then return end
@@ -34,12 +35,16 @@ local function updateSlot(button)
     local color = C.hairStrong
     if o.qualityRing and quality and quality >= 2 and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality] then
         local q = ITEM_QUALITY_COLORS[quality]
-        color = { q.r, q.g, q.b, 1 }
+        color = qualityColors[quality]
+        if not color then
+            color = { q.r, q.g, q.b, 1 }
+            qualityColors[quality] = color
+        end
     end
     plate:SetRing(color)
     local fs = levels[button]
     if not fs then
-        fs = Theme:Text(button, 11, C.lite, "value")
+        fs = Theme:Text(button, Theme.fs.micro, C.lite, "value")
         fs:SetDrawLayer("OVERLAY", 7)
         fs:SetPoint("BOTTOMRIGHT", -2, 2)
         levels[button] = fs
@@ -52,9 +57,12 @@ local function updateSlot(button)
     fs:SetText(level and level > 1 and tostring(level) or "")
 end
 
+-- Only the equipment slots (the bag bar's CharacterBag*Slot buttons are slots too; review
+-- 30.11.2026: they got a quality ring and an item level).
 function Skin.ApplyCharacter()
     for button in pairs(Skin.slotPlates) do
-        if levels[button] ~= nil or (type(button.GetName) == "function" and tostring(button:GetName()):find("^Character")) then
+        local name = type(button.GetName) == "function" and button:GetName()
+        if levels[button] ~= nil or (type(name) == "string" and name:find("^Character") and not name:find("Bag")) then
             updateSlot(button)
         end
     end

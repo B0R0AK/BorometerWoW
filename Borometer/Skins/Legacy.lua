@@ -18,7 +18,7 @@ local plates = setmetatable({}, { __mode = "k" })
 local function card(f, radius)
     local p = plates[f]
     if not p then
-        p = Theme:Plate(f, { radius = radius or R.control, fill = C.comb, ring = C.hairStrong })
+        p = Theme:Plate(f, { radius = radius or R.control, fill = C.comb, ring = C.hairStrong, keepRing = true })
         plates[f] = p
     end
     return p

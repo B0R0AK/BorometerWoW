@@ -56,8 +56,9 @@ local function styleButton(b)
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     end
     -- A square mark with a cool hairline; gold under the pointer (hover = the one gold edge).
-    local plate = Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, inset = -1 })
-    b:HookScript("OnEnter", function() plate:SetRing(C.gold) end)
+    local plate = Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, inset = -1, keepRing = true })
+    -- Hover in the bright control edge; gold stays for the active state (Glut rule; review 30.11.2026).
+    b:HookScript("OnEnter", function() plate:SetRing(C.ctlEdgeHi) end)
     b:HookScript("OnLeave", function() plate:SetRing(C.hairStrong) end)
     -- Active (stance, auto attack, toggled): Blizzard's checked frame, tinted gold.
     Skin.Tint(b:GetCheckedTexture(), C.gold, true)

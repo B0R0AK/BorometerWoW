@@ -120,8 +120,16 @@ function Plate:SetFill(fill, alpha)
         tex:SetVertexColor(1, 1, 1, 1)
         gradient(tex, fill[1], fill[2], alpha)
     else
-        tex:SetGradient("VERTICAL", CreateColor(fill[1], fill[2], fill[3], alpha or fill[4] or 1),
-            CreateColor(fill[1], fill[2], fill[3], alpha or fill[4] or 1))
+        -- Flat colour: the plate keeps its own two colour objects (review 30.11.2026: two new
+        -- CreateColor per hover on every button).
+        local a = alpha or fill[4] or 1
+        local c = self.flat
+        if not c then
+            c = CreateColor(0, 0, 0, 0)
+            self.flat = c
+        end
+        c.r, c.g, c.b, c.a = fill[1], fill[2], fill[3], a
+        tex:SetGradient("VERTICAL", c, c)
     end
 end
 
@@ -130,11 +138,14 @@ function Plate:SetRing(color, alpha)
     for _, t in ipairs(self.ring) do t:SetVertexColor(color[1], color[2], color[3], alpha or color[4] or 1) end
 end
 
+local PARTS = { "shadow", "fill", "lit" }
 function Plate:SetShown(shown)
-    for _, key in ipairs({ "shadow", "fill", "lit" }) do
-        if self[key] then self[key]:SetShown(shown) end
+    for i = 1, #PARTS do
+        local t = self[PARTS[i]]
+        if t then t:SetShown(shown) end
     end
-    for _, t in ipairs(self.ring or {}) do t:SetShown(shown) end
+    local ring = self.ring
+    if ring then for i = 1, #ring do ring[i]:SetShown(shown) end end
 end
 
 -- A hairline (DESIGN.md: "Haarfuge"), horizontal under `anchor` or vertical beside it.

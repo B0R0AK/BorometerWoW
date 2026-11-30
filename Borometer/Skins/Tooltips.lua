@@ -12,7 +12,8 @@ local function recolor(tooltip)
     if not Skin.IsWidget(nine) or type(nine.SetCenterColor) ~= "function" then return end
     -- DESIGN.md, Tooltips: surf-tip (#1a1108 -> #0a0603) with a floating cool ring. NineSlice takes
     -- one center color, so the middle of the gradient; the border art is tinted to the ring.
-    nine:SetCenterColor(0.071, 0.047, 0.024, 0.97)
+    local top, foot = Theme.grad.surfTip[1], Theme.grad.surfTip[2]
+    nine:SetCenterColor((top[1] + foot[1]) / 2, (top[2] + foot[2]) / 2, (top[3] + foot[3]) / 2, 0.97)
     local ring = C.ctlEdge
     nine:SetBorderColor(ring[1], ring[2], ring[3], 0.55)
 end

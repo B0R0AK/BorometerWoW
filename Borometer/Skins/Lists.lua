@@ -151,7 +151,7 @@ function Skin.Slider(slider)
     if type(slider.GetBackdrop) == "function" and type(slider.SetBackdrop) == "function" then
         pcall(slider.SetBackdrop, slider, nil)
     end
-    Theme:Plate(slider, { radius = Theme.radius.control, fill = C.well, ring = C.hair, inset = 3 })
+    Theme:Plate(slider, { radius = Theme.radius.control, fill = C.well, ring = C.hairStrong, inset = 3 })
     local thumb = type(slider.GetThumbTexture) == "function" and slider:GetThumbTexture()
     if isTexture(thumb) then
         thumb:SetTexture(Theme.bar)

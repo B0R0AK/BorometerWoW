@@ -266,7 +266,9 @@ function M:PrintList()
     for _, g in ipairs(grouped()) do
         local parts = {}
         for _, s in ipairs(g.skins) do
-            local c = ns.Skin:IsEnabled(s.name) and "8cc169" or "e0644f"
+            -- On in accent, off dimmed: no green/red as a verdict (review 30.11.2026).
+            local function hex(t) return ("%02x%02x%02x"):format(t[1] * 255, t[2] * 255, t[3] * 255) end
+            local c = ns.Skin:IsEnabled(s.name) and hex(ns.Theme.color.lite) or hex(ns.Theme.color.dim)
             parts[#parts + 1] = ("|cff%s%s|r"):format(c, s.name)
         end
         ns.Debug.Print(L(g.title) .. ": " .. table.concat(parts, ", "))

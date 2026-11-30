@@ -54,6 +54,18 @@ local function styleAura(button)
         styled[button] = false
     end
     Skin.Hide(button.TempEnchantBorder)
+    -- Blizzard tints the duration with SetVertexColor on every update (gold/white by time left,
+    -- review 30.11.2026); the vertex colour multiplies our ink, so it is held neutral.
+    local dur = button.Duration
+    if Skin.IsWidget(dur) and type(dur.SetVertexColor) == "function" then
+        local busy = false
+        hooksecurefunc(dur, "SetVertexColor", function(self)
+            if busy then return end
+            busy = true
+            self:SetVertexColor(1, 1, 1, 1)
+            busy = false
+        end)
+    end
     paint(button)
 end
 
