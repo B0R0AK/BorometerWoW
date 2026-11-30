@@ -1560,16 +1560,15 @@ test("own unit frames: secure buttons, values straight into the bars, secret hea
     ns.Config:Get("ownframes").text = "both"
     ns.OwnFramesModule:Apply()
     ns.Config:Get("ownframes").text = "percent"
-    -- Target auras: readable data with duration and stacks, secret data icon only.
-    local t = BorometerUnit_target
-    S.unitExists = { target = true }
-    C_UnitAuras = C_UnitAuras or {}
-    C_UnitAuras.GetAuraDataByIndex = function(unit, i, filter)
-        if i == 1 and filter:find("HARMFUL") then return { icon = 1, duration = 10, expirationTime = 20, applications = 3, dispelName = "Magic" } end
-        if i == 1 then return { icon = S.secret("icon"), duration = S.secret("d"), expirationTime = S.secret("e"), applications = S.secret("a") } end
-    end
-    t:GetScript("OnEvent")(t, "UNIT_AURA", "target")
-    assert(t.auraButtons and t.auraButtons[1].count.text == 3 and t.auraButtons[2], "debuff with stacks, buff icon only")
+    -- Target auras: Blizzard's container under Borometer's frame, Blizzard's frame invisible.
+    local container = CreateFrame("Frame")
+    function TargetFrame:GetAuraContainer() return container end
+    function TargetFrame:AnchorAuraContainer() end
+    ns.OwnFramesModule._disableBlizzard()
+    assert(TargetFrame.alpha == 0, "Blizzard's target frame invisible")
+    assert(container:GetParent() == BorometerUnit_target.auraHolder, "Blizzard's auras under Borometer's target")
+    TargetFrame:AnchorAuraContainer()
+    assert(container.points[1][2] == BorometerUnit_target.auraHolder, "re-anchored after Blizzard")
     S.unitExists = nil
     ns.Settings:Open("ownframes")
     BorometerSettings:Hide()

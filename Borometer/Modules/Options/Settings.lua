@@ -458,15 +458,12 @@ local function buildOwnFrames()
     s.row("Lebenstext", UI.Choice(f, { { "percent", "Prozent" }, { "value", "Zahl" }, { "both", "Beides" },
         { "none", "Aus" } }, cfgGet("ownframes", "text"), cfgSet("ownframes", "text"), apply))
 
-    s.section("Auren am Ziel und Fokus", "Im Kampf in Instanzen ohne Restdauer und Stapel (Daten geheim)")
+    s.section("Auren am Ziel und Fokus", "Blizzards Aurenanzeige unter Borometers Fenster; Anzahl und Reihen wie bei Blizzard")
     local function ag(k) return function() return ns.Config:Get("ownframes").auras[k] end end
     local function as(k) return function(v) ns.Config:Get("ownframes").auras[k] = v end end
     s.check("Am Ziel zeigen", ag("target"), as("target"), apply)
     s.check("Am Fokus zeigen", ag("focus"), as("focus"), apply)
-    s.check("Nur eigene Debuffs", ag("onlyMine"), as("onlyMine"), apply)
     s.row("Symbolgröße", UI.Stepper(f, ag("size"), as("size"), 14, 40, 1, px, apply))
-    s.row("Pro Reihe", UI.Stepper(f, ag("perRow"), as("perRow"), 4, 16, 1, function(v) return ("%d"):format(v) end, apply))
-    s.row("Höchstens", UI.Stepper(f, ag("max"), as("max"), 4, 40, 1, function(v) return ("%d"):format(v) end, apply))
 
     s.section("Größe je Fenster")
     s.row("Fenster", UI.Choice(f, { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel des Ziels" },

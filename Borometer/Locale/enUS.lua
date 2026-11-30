@@ -486,4 +486,5 @@ T["Nur eigene Debuffs"] = "Only my debuffs"
 T["Symbolgröße"] = "Icon size"
 T["Pro Reihe"] = "Per row"
 T["Höchstens"] = "At most"
+T["Blizzards Aurenanzeige unter Borometers Fenster; Anzahl und Reihen wie bei Blizzard"] = "Blizzard's aura display under Borometer's frame; count and rows as Blizzard's"
 

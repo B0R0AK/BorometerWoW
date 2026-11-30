@@ -114,4 +114,5 @@
 - Verschieben: der Knopf öffnet den Verschiebemodus immer (vorher schloss der erste Klick einen noch offenen); „Fertig“ bringt die Einstellungen zurück, wenn man von dort kam.
 - Weltkarte (M) lässt sich am Rand und Titel verschieben (nicht maximiert).
 - Eigene Einheitenfenster: Auren unter Ziel und Fokus (Debuffs zuerst, Rahmen in Bannfarbe, Restdauer und Stapel wo lesbar, im Kampf in Instanzen nur Symbol), Tooltip; Größe, pro Reihe, höchstens, nur eigene Debuffs. Schrift im Ziel des Ziels etwas größer.
+- Eigene Einheitenfenster, Auren: Borometer liest die Auren des Ziels nicht mehr selbst (in 12.x im Kampf für Addons verboten, Fehler „Auras cannot be accessed when secret while tainted“); stattdessen bleibt Blizzards Ziel-/Fokusfenster unsichtbar aktiv und seine Aurenanzeige sitzt unter Borometers Fenster (mit Restdauer und Stapeln, auch im Kampf). Größe über die Symbolgröße.
 

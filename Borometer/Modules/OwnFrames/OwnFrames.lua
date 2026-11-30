@@ -121,83 +121,32 @@ local function updateAll(f)
     updateAuras(f)
 end
 
--- Auras under target and focus. Readable aura data (out of combat, most of the open world) gives
--- duration, stacks and a dispel-coloured ring; secret data (combat restrictions) only the icon,
--- which goes straight into the texture. Nothing secret is compared or computed.
-local DISPEL = { Magic = { 0.2, 0.6, 1 }, Curse = { 0.6, 0, 1 }, Disease = { 0.6, 0.4, 0 }, Poison = { 0, 0.6, 0 } }
-
-local function auraButton(f, i)
-    f.auraButtons = f.auraButtons or {}
-    local b = f.auraButtons[i]
-    if b then return b end
-    b = CreateFrame("Button", nil, f.auraHolder)
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetPoint("TOPLEFT", 1, -1)
-    b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
-    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.plate = Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, keepRing = true })
-    b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
-    b.cd:SetAllPoints(b.icon)
-    b.cd:SetDrawEdge(false)
-    b.count = Theme:Text(b, 11, C.inkHi, "value")
-    b.count:SetPoint("BOTTOMRIGHT", 1, -1)
-    b.count:SetDrawLayer("OVERLAY", 7)
-    b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
-        if GameTooltip.SetUnitAura then GameTooltip:SetUnitAura(f.unit, self.index, self.filter) end
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    f.auraButtons[i] = b
-    return b
+-- Auras under target and focus. In 12.x an addon may not read the target's auras in combat at
+-- all (tested 30.11.2026: "Auras cannot be accessed when secret while tainted"). Blizzard's target
+-- and focus frames therefore stay alive (events on, invisible, no mouse) and their own aura
+-- container (an AuraContainer widget, filled by Blizzard's code, durations and stacks included)
+-- is moved under Borometer's frame. Blizzard re-anchors it in AnchorAuraContainer; a post-hook
+-- puts it back. Size: the holder's scale.
+local AURA_BASE = 21  -- size of Blizzard's target aura icons
+local function adoptAuras(f, blizz)
+    if not f.auraHolder or not ns.Skin.IsWidget(blizz) or type(blizz.GetAuraContainer) ~= "function" then return end
+    local c = blizz:GetAuraContainer()
+    if not ns.Skin.IsWidget(c) then return end
+    f.auraContainer = c
+    c:SetParent(f.auraHolder)
+    local function place()
+        c:ClearAllPoints()
+        c:SetPoint("TOPLEFT", f.auraHolder, "TOPLEFT", 0, 0)
+    end
+    if type(blizz.AnchorAuraContainer) == "function" then hooksecurefunc(blizz, "AnchorAuraContainer", place) end
+    place()
 end
 
 updateAuras = function(f)
     if not f.auraHolder then return end
     local o = cfg().auras
-    if not o[f.key] or not UnitExists(f.unit) or not C_UnitAuras or not C_UnitAuras.GetAuraDataByIndex then
-        f.auraHolder:Hide()
-        return
-    end
-    f.auraHolder:Show()
-    local size, perRow, max = o.size, o.perRow, o.max
-    local shown = 0
-    local function add(filter)
-        for i = 1, 40 do
-            if shown >= max then return end
-            local data = C_UnitAuras.GetAuraDataByIndex(f.unit, i, filter)
-            if not data then return end
-            shown = shown + 1
-            local b = auraButton(f, shown)
-            b.index, b.filter = i, filter
-            b:SetSize(size, size)
-            b:ClearAllPoints()
-            local col, row = (shown - 1) % perRow, math.floor((shown - 1) / perRow)
-            b:SetPoint("TOPLEFT", f.auraHolder, "TOPLEFT", col * (size + 3), -row * (size + 3))
-            b.icon:SetTexture(data.icon)
-            local dur, exp, apps = data.duration, data.expirationTime, data.applications
-            if plain(dur) and plain(exp) and dur > 0 then
-                b.cd:SetCooldown(exp - dur, dur)
-                b.cd:Show()
-            else
-                b.cd:Hide()
-            end
-            if plain(apps) and apps > 1 then b.count:SetText(apps) else b.count:SetText("") end
-            local ring = C.hairStrong
-            if filter:find("HARMFUL") then
-                local d = data.dispelName
-                ring = (plain(d) and DISPEL[d]) or C.neg
-            end
-            b.plate:SetRing(ring)
-            b:Show()
-        end
-    end
-    local mine = o.onlyMine and "|PLAYER" or ""
-    add("HARMFUL" .. mine)
-    add("HELPFUL")
-    for i = shown + 1, #(f.auraButtons or {}) do f.auraButtons[i]:Hide() end
-    local rows = math.max(1, math.ceil(shown / perRow))
-    f.auraHolder:SetSize(perRow * (size + 3), rows * (size + 3))
+    f.auraHolder:SetShown(o[f.key] and true or false)
+    f.auraHolder:SetScale(math.max(0.5, math.min(2, (o.size or AURA_BASE) / AURA_BASE)))
 end
 
 -- Layout of one frame from its settings (out of combat: the frame is protected).
@@ -275,11 +224,9 @@ local function build(u)
         f.auraHolder = CreateFrame("Frame", nil, f)
         f.auraHolder:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -3)
         f.auraHolder:SetSize(10, 10)
-        f:RegisterUnitEvent("UNIT_AURA", u.unit)
     end
     f:SetScript("OnEvent", function(self, event)
-        if event == "UNIT_AURA" then updateAuras(self)
-        elseif event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then updateHealth(self)
+        if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then updateHealth(self)
         elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then updatePower(self)
         else updateAll(self) end
     end)
@@ -290,17 +237,45 @@ end
 
 -- Blizzard's own frames off: hidden parent, events off (out of combat, at login).
 local hidden
+local function invisible(f)
+    -- Alpha 0 (kept, Blizzard sets alpha itself in places) and no mouse, so Borometer's frame
+    -- gets the clicks; events stay on, Blizzard keeps the frame's auras up to date.
+    local busy = false
+    f:SetAlpha(0)
+    hooksecurefunc(f, "SetAlpha", function(self)
+        if busy then return end
+        busy = true
+        self:SetAlpha(0)
+        busy = false
+    end)
+    f:EnableMouse(false)
+    if ns.Skin.IsWidget(f.totFrame) then
+        f.totFrame:EnableMouse(false)
+    end
+    local sel = f.Selection
+    if ns.Skin.IsWidget(sel) then
+        sel:SetAlpha(0)
+        sel:EnableMouse(false)
+    end
+end
+
 local function disableBlizzard()
     hidden = hidden or CreateFrame("Frame", nil, UIParent)
     hidden:Hide()
-    for _, name in ipairs({ "PlayerFrame", "TargetFrame", "FocusFrame" }) do
+    if ns.Skin.IsWidget(PlayerFrame) then
+        PlayerFrame:UnregisterAllEvents()
+        PlayerFrame:SetParent(hidden)
+    end
+    for key, name in pairs({ target = "TargetFrame", focus = "FocusFrame" }) do
         local f = _G[name]
         if ns.Skin.IsWidget(f) then
-            f:UnregisterAllEvents()
-            f:SetParent(hidden)
+            invisible(f)
+            if frames[key] then adoptAuras(frames[key], f) end
         end
     end
 end
+
+M._disableBlizzard = disableBlizzard  -- for tests
 
 function M:Apply()
     ns.Combat:Defer(function()
