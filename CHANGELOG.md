@@ -30,4 +30,6 @@
   - XP-Balken mit Metallglanz und Schein am Balkenende, Minimap als Karte, Skins-Fenster neu gesetzt.
 - Nach dem ersten Spieltest (Forever, 30.11.2026, keine Lua-Fehler): Schlagschatten unter Fenstern, Minimap, XP-Balken, Glutring und Skins-Fenster entfernt; Spielmenü-Knöpfe (aus Blizzards Pool, nach jedem Öffnen) und Kopfplatte des Spielmenüs geskinnt; Fenstertitel bleiben in Textfarbe, auch wenn Blizzard sie beim Tab-Wechsel gelb färbt (Ruf, Fertigkeiten).
 - Zweite Runde nach dem Spieltest: Blizzards XP-Balken bleibt aus (Verwalter versteckt statt Alpha), große Zahl im Glutring gerundet nach der Punkt-Regel (`Theme.Short`: 3.7, 466.8k, 1.37M), Ringbogen zeigt den Anteil (vorher leer bei 100 %), „1 Quelle“.
+- Weltkarte: Fläche unter der Karte (vorher schwebten Titel, Navigationsleiste und Questlog frei über der Welt).
+- Damage Meter: Einstellungsfenster `/bm meter` (wirkt sofort): Balkenfarbe (Klasse, Amber, Reihenfarben), Stärke der Füllung, Farbkante, Metallglanz, eigene Zeile hervorheben (Goldkante, Schimmer, beides), Zahlen in Anton oder Textschrift, Schriftgrößen, Kontur, Kopfzeile dunkel oder durchsichtig, Titelgröße, Rahmenlinie. Was Blizzards Edit Mode kann, steht nicht doppelt drin. Gemeinsame Bedienelemente in `Modules/Options/Widgets.lua` (`ns.UI`).
 

@@ -1,0 +1,192 @@
+local _, ns = ...
+
+-- Controls for Borometer's own option windows, after DESIGN.md (Components): forged buttons with
+-- one hot button per bar, toggles (Umschalter) on a well, gold checks, a stepper for numbers,
+-- dialogs as cards with a head line. No Blizzard templates, nothing to strip.
+local UI = {}
+ns.UI = UI
+local Theme = ns.Theme
+local C = Theme.color
+local R = Theme.radius
+
+-- Button: lift-2 plate, cool ring, gold light edge; lift-3 under the pointer. SetHot(true) turns it
+-- into the hot button (gold ramp, dark ink).
+function UI.Button(parent, text, width, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(width, 24)
+    local plate = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })
+    local fs = Theme:Text(b, nil, C.text, "label")
+    fs:SetPoint("CENTER", 0, 0)
+    fs:SetText(text)
+    b.hot = false
+    function b:SetHot(hot)
+        self.hot = hot
+        plate:SetFill(hot and Theme.grad.hot or Theme.grad.lift2)
+        plate:SetRing(C.ctlEdge, hot and 0 or nil)
+        Theme:SetRole(fs, hot and "labelBold" or "label", hot and C.inkOnGold or C.text)
+    end
+    b:SetScript("OnEnter", function(self)
+        if self.hot then return end
+        plate:SetFill(Theme.grad.lift3)
+        plate:SetRing(C.ctlEdgeHi)
+    end)
+    b:SetScript("OnLeave", function(self)
+        if self.hot then return end
+        plate:SetFill(Theme.grad.lift2)
+        plate:SetRing(C.ctlEdge)
+    end)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+-- Quiet glyph button (close): smoke, gold under the pointer.
+function UI.Glyph(parent, text, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(24, 24)
+    local fs = Theme:Text(b, Theme.fs.lg, C.dim, "label")
+    fs:SetPoint("CENTER")
+    fs:SetText(text)
+    b:SetScript("OnEnter", function() Theme:SetRole(fs, "label", C.gold, Theme.fs.lg) end)
+    b:SetScript("OnLeave", function() Theme:SetRole(fs, "label", C.dim, Theme.fs.lg) end)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+-- Check (DESIGN.md, Weeklies: gold square with dark ink; open is a well with a hairline).
+-- get() returns the state, set(v) stores it; t:Refresh(note) redraws, `note` is a dim hint beside it.
+function UI.Check(parent, width, label, get, set, onChange)
+    local t = CreateFrame("Button", nil, parent)
+    t:SetSize(width, 22)
+    local box = CreateFrame("Frame", nil, t)
+    box:SetSize(14, 14)
+    box:SetPoint("LEFT", 0, 0)
+    local off = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong })
+    local on = Theme:Plate(box, { radius = R.control, grad = Theme.grad.hot, ring = false, base = 1 })
+    local check = Theme:Text(box, Theme.fs.sm, C.inkOnGold, "labelBold")
+    check:SetPoint("CENTER", 0, 0)
+    check:SetText("✓")
+    local fs = Theme:Text(t, nil, C.text, "label")
+    fs:SetPoint("LEFT", box, "RIGHT", 8, 0)
+    fs:SetText(label)
+    local note = Theme:Text(t, nil, C.dimmer, "hint")
+    note:SetPoint("LEFT", fs, "RIGHT", 6, 0)
+    function t:Refresh(noteText)
+        local state = get() and true or false
+        on:SetShown(state)
+        check:SetShown(state)
+        Theme:SetRole(fs, "label", state and C.text or C.dim)
+        note:SetText(noteText or "")
+    end
+    t:SetScript("OnClick", function()
+        set(not get())
+        if onChange then onChange() end
+    end)
+    t:SetScript("OnEnter", function() off:SetRing(C.gold) end)
+    t:SetScript("OnLeave", function() off:SetRing(C.hairStrong) end)
+    return t
+end
+
+-- Toggle row (DESIGN.md, Umschalter): choices on a well; the active one is the surf-on plate with
+-- lite ink. choices = { { value, "Label" }, ... }.
+function UI.Choice(parent, choices, get, set, onChange)
+    local row = CreateFrame("Frame", nil, parent)
+    Theme:Plate(row, { radius = R.nest, fill = C.well, ring = C.hair })
+    local x, items = 2, {}
+    for _, c in ipairs(choices) do
+        local b = CreateFrame("Button", nil, row)
+        local fs = Theme:Text(b, nil, C.dim, "label")
+        fs:SetPoint("CENTER")
+        fs:SetText(c[2])
+        local w = math.max(56, math.floor((fs:GetStringWidth() or 40) + 26))
+        b:SetSize(w, 22)
+        b:SetPoint("LEFT", x, 0)
+        b.plate = Theme:Plate(b, { radius = R.nest, grad = Theme.grad.surfOn, ring = C.ctlEdge })
+        b.fs, b.value = fs, c[1]
+        b:SetScript("OnClick", function()
+            set(c[1])
+            row:Refresh()
+            if onChange then onChange() end
+        end)
+        items[#items + 1] = b
+        x = x + w + 2
+    end
+    row:SetSize(x + 2, 26)
+    function row:Refresh()
+        local v = get()
+        for _, b in ipairs(items) do
+            local active = b.value == v
+            b.plate:SetShown(active)
+            Theme:SetRole(b.fs, active and "labelBold" or "label", active and C.lite or C.dim)
+        end
+    end
+    return row
+end
+
+-- Stepper for a number: "–  62 %  +". fmt(v) gives the text.
+function UI.Stepper(parent, get, set, min, max, step, fmt, onChange)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetSize(120, 24)
+    local value = Theme:Text(row, nil, C.lite, "labelBold")
+    value:SetPoint("CENTER")
+    local function change(d)
+        local v = math.floor((get() + d) / step + 0.5) * step
+        set(math.min(max, math.max(min, v)))
+        row:Refresh()
+        if onChange then onChange() end
+    end
+    local minus = UI.Button(row, "–", 24, function() change(-step) end)
+    minus:SetPoint("LEFT")
+    local plus = UI.Button(row, "+", 24, function() change(step) end)
+    plus:SetPoint("RIGHT")
+    function row:Refresh() value:SetText(fmt(get())) end
+    return row
+end
+
+-- Dialog card with a head (wordmark, Anton title, hint, close glyph). Movable by its head.
+function UI.Dialog(title, hint, width, height)
+    local f = CreateFrame("Frame", nil, UIParent)
+    f:SetFrameStrata("DIALOG")
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:SetSize(width, height)
+    f:SetPoint("CENTER")
+    f:Hide()
+    Theme:Plate(f, { radius = R.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
+    local head = CreateFrame("Frame", nil, f)
+    head:SetPoint("TOPLEFT")
+    head:SetPoint("TOPRIGHT")
+    head:SetHeight(46)
+    Theme:Hairline(f, head, "bottom", C.hair)
+    local word = Theme:Display(head, "wordmark", C.dim)
+    word:SetPoint("TOPLEFT", 16, -8)
+    word:SetText("BOROMETER")
+    local t = Theme:Display(head, "section", C.text)
+    t:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -1)
+    t:SetText(title)
+    if hint then
+        local h = Theme:Text(head, nil, C.dim, "hint")
+        h:SetPoint("BOTTOMLEFT", t, "BOTTOMRIGHT", 8, 2)
+        h:SetText(hint)
+    end
+    local close = UI.Glyph(head, "×", function() f:Hide() end)
+    close:SetPoint("RIGHT", head, "RIGHT", -8, 0)
+    f.head, f.close = head, close
+    return f
+end
+
+-- Field head inside a dialog (Anton 15) with an optional hint under it.
+function UI.FieldHead(parent, text, hint)
+    local fs = Theme:Display(parent, "headline", C.text)
+    fs:SetText(text)
+    if hint then
+        local h = Theme:Text(parent, nil, C.dim, "hint")
+        h:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -2)
+        h:SetText(hint)
+        fs.hint = h
+    end
+    return fs
+end

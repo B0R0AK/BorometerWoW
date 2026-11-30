@@ -321,11 +321,12 @@ end)
 test("dmskin: pooled rows are hooked once, secrets pass untouched", function()
     local row = dmWin.rows[1]
     for _ = 1, 3 do dmWin:InitEntry(row, secretSource()) end
-    assert(hookCount[row] == 2, "hooks " .. tostring(hookCount[row]))
+    -- UpdateStyle, SetStatusBarColor, Init: three hooks, once, however often the row is reused.
+    assert(hookCount[row] == 3, "hooks " .. tostring(hookCount[row]))
     local pooled = newEntry()  -- acquired later from the pool
     dmWin:InitEntry(pooled, secretSource())
     dmWin:InitEntry(pooled, secretSource())
-    assert(hookCount[pooled] == 2)
+    assert(hookCount[pooled] == 3)
     assert(issecretvalue(pooled.StatusBar.value) and issecretvalue(pooled.StatusBar.max))
     assert(issecretvalue(pooled.StatusBar.Name.text))
 end)
@@ -364,7 +365,7 @@ test("dmskin: secondary windows and spell rows created later", function()
     assert(hookCount[win2] == 1)
     local spell = newEntry(DamageMeterSpellEntryMixin)
     spell:Init(secretSource())
-    assert(DMS._hooked[spell] and hookCount[spell] == 2)
+    assert(DMS._hooked[spell] and hookCount[spell] == 3)
 end)
 
 -- data + ring -------------------------------------------------------------------
@@ -597,6 +598,8 @@ test("windows: template-less window strips own art, world map gets no fill", fun
     assert(stripped)
 
     local map = CreateFrame("Frame", "WorldMapFrame")
+    local mapTex = {}
+    function map:CreateTexture() local t = w(); mapTex[#mapTex + 1] = t; return t end
     local border = w()
     border.NineSlice = w()
     local made = {}
@@ -605,6 +608,7 @@ test("windows: template-less window strips own art, world map gets no fill", fun
     S.loaded.Blizzard_WorldMap = true
     S.fire("ADDON_LOADED", "Blizzard_WorldMap")
     assert(border.NineSlice.alpha == 0)
+    assert(#mapTex > 0, "no background under the map window")
     for _, t in ipairs(made) do
         local c = t.color
         assert(not (c and c[1] == ns.Theme.color.comb[1] and c[4] and c[4] > 0), "fill over the map")
@@ -799,6 +803,46 @@ test("xpbar: Blizzard's bar manager hidden and kept hidden", function()
     m:Show()
     S.fireHooks(m, "OnShow")
     assert(not m.shown, "shown again")
+end)
+
+test("meter options: panel builds, settings apply live to rows, reset restores defaults", function()
+    SlashCmdList.BOROMETER("meter")
+    local o = ns.Config:Get("meter")
+    local row = newEntry()
+    dmWin:InitEntry(row, secretSource())
+    local fill = row.StatusBar:GetStatusBarTexture()
+    o.colorMode, o.fill = "amber", 1
+    ns.DamageMeterSkin.ApplyAll()
+    assert(math.abs(fill.vertex[1] - ns.Theme.color.amber[1]) < 1e-6, "full amber")
+    o.numberFont, o.valueSize = "body", 18
+    ns.DamageMeterSkin.ApplyAll()
+    assert(row.StatusBar.Value.font[1] == ns.Theme.bodyBold and row.StatusBar.Value.font[2] == 18)
+    o.colorMode = "series"
+    row.index = 2
+    ns.DamageMeterSkin.ApplyAll()
+    assert(math.abs(fill.vertex[1] - ns.Theme.series[2][1]) < 1e-6, "rank 2 series color")
+    row.index = S.secret("index")
+    ns.DamageMeterSkin.ApplyAll()  -- a secret index must not be compared or indexed
+    ns.MeterOptions:Reset()
+    assert(o.colorMode == "class" and o.fill == 0.62 and o.valueSize == 14)
+    SlashCmdList.BOROMETER("meter")
+end)
+
+test("meter: own row gets the gold edge, others keep their color", function()
+    local o = ns.Config:Get("meter")
+    o.self = "both"
+    local me = newEntry({ isLocalPlayer = true })
+    dmWin:InitEntry(me, secretSource())
+    local d = ns.DamageMeterSkin._deco
+    local G = ns.Theme.color.gold
+    assert(d[me].edge.vcolor[1] == G[1] and d[me].wash.shown, "own row: gold edge and wash")
+    local other = newEntry({ isLocalPlayer = S.secret("islocal", "boolean") })
+    dmWin:InitEntry(other, secretSource())  -- secret flag: treated as not own, no error
+    assert(d[other].edge.vcolor[1] ~= G[1] and not d[other].wash.shown)
+    o.self = "off"
+    ns.DamageMeterSkin.ApplyAll()
+    assert(d[me].edge.vcolor[1] ~= G[1] and not d[me].wash.shown, "off: no highlight")
+    o.self = "edge"
 end)
 
 print(("OK %d tests"):format(passed))

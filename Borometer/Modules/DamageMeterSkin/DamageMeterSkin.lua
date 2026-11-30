@@ -35,20 +35,39 @@ local function skinSourceWindow(sw)
     skinEntries(sw)
 end
 
+local windows = setmetatable({}, { __mode = "k" })  -- session window -> our regions
+
+-- Head and frame after the meter settings (/bm meter): head dark or clear, title size, border.
+local function applyWindow(win)
+    local w = windows[win]
+    if not w then return end
+    local o = DMS.Config()
+    local p = C.pitch
+    w.headFill:SetVertexColor(p[1], p[2], p[3], o.header == "clear" and 0 or 0.96)
+    w.hair:SetShown(o.header ~= "clear")
+    Theme:SetRole(w.title, "headline", C.text, o.titleSize)
+    if w.border then w.border:SetShown(o.border) end
+end
+
+function DMS.ApplyAll()
+    for win in pairs(windows) do applyWindow(win) end
+    DMS.ApplyRows()
+end
+
 local function skinTitleBar(win)
     Skin.StripTextures(win)  -- the window itself only carries the header art
     -- DESIGN.md, Titelleiste: pitch with a hairline under it; the meter type is the field head
     -- (Anton 15), the session a pill in a well (like the fight choice in Borometer).
     local header = win.Header
-    local p = C.pitch
     local fill = win:CreateTexture(nil, "BACKGROUND", nil, 1)
-    fill:SetColorTexture(p[1], p[2], p[3], 0.96)
+    fill:SetTexture(Theme.bar)
     fill:SetAllPoints(header)
-    Theme:Hairline(win, header, "bottom", C.hairStrong)
+    local hair = Theme:Hairline(win, header, "bottom", C.hairStrong)
 
     local typeDropdown, sessionDropdown = win.DamageMeterTypeDropdown, win.SessionDropdown
     DMS.Font(win.SessionTimer, "hint", C.dim)
-    DMS.Font(typeDropdown.TypeName, "headline", C.text)
+    windows[win] = windows[win] or {}
+    windows[win].headFill, windows[win].hair, windows[win].title = fill, hair, typeDropdown.TypeName
     DMS.Font(sessionDropdown.SessionName, "label", C.inkSoft)
     DMS.Tint(typeDropdown.Arrow, C.dim, true)
 
@@ -79,6 +98,8 @@ local function skinSessionWindow(win)
     local edge = CreateFrame("Frame", nil, container)
     edge:SetAllPoints(win)
     Theme:Plate(edge, { fill = C.comb, alpha = 0, ring = C.hairStrong })
+    windows[win].border = edge
+    applyWindow(win)
 
     -- InitEntry runs for every acquired, reused and local-player row, on every refresh.
     hooksecurefunc(win, "InitEntry", onInitEntry)

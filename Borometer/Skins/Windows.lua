@@ -57,10 +57,16 @@ for _, entry in ipairs(WINDOWS) do
 end
 
 -- World map: the border frame (PortraitFrameTemplateMinimizable) lies over the map at HIGH strata,
--- so it only gets edge and title strip, no fill.
+-- so it only gets ring and head line, no fill. Its Bg was the window's background, so the card goes
+-- on WorldMapFrame itself: regions on the frame draw under its children (map canvas, quest log,
+-- navigation bar). Tested 30.11.2026: without it title, nav bar and quest log floated over the world.
 Skin:Register("WorldMap", "Blizzard_WorldMap", function()
-    local border = WorldMapFrame and WorldMapFrame.BorderFrame
+    local map = WorldMapFrame
+    if not Skin.IsWidget(map) then return end
+    ns.Theme:Plate(map, { radius = ns.Theme.radius.surface, grad = ns.Theme.grad.lift1, ring = false, lit = true })
+    local border = map.BorderFrame
     if Skin.IsWidget(border) then Skin.Window(border, { fillAlpha = 0, scan = false }) end
+    if Skin.IsWidget(map.NavBar) then Skin.Scan(map.NavBar) end
 end)
 
 -- Game menu (MainMenuFrameTemplate): DialogBorder and the metal header plate. Its buttons

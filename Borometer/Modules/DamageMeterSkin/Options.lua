@@ -1,0 +1,122 @@
+local _, ns = ...
+
+-- /bm meter: settings of the damage meter skin. Everything here applies live (no /reload).
+-- What Blizzard's Edit Mode already offers (size, bar height, padding, transparency, class color
+-- on/off, spec icon, text size) is not repeated; the footer says where to find it.
+local Options = {}
+ns.MeterOptions = Options
+local Theme = ns.Theme
+local C = Theme.color
+
+local WIDTH, LABEL_W, PAD, ROW = 470, 170, 16, 30
+local panel, controls
+
+local function cfg() return ns.Config:Get("meter") end
+
+local function apply()
+    if ns.DamageMeterSkin and ns.DamageMeterSkin.ApplyAll then ns.DamageMeterSkin.ApplyAll() end
+end
+
+local function setter(key) return function(v) cfg()[key] = v end end
+local function getter(key) return function() return cfg()[key] end end
+local function pct(v) return ("%d %%"):format(math.floor(v * 100 + 0.5)) end
+local function pt(v) return ("%s pt"):format((v % 1 == 0) and ("%d"):format(v) or ("%.1f"):format(v)) end
+
+local function build()
+    local UI = ns.UI
+    panel = UI.Dialog("Damage Meter", "Darstellung des Blizzard-Meters", WIDTH, 100)
+    controls = {}
+    local y = -46 - 12
+
+    local function section(title)
+        local h = UI.FieldHead(panel, title)
+        h:SetPoint("TOPLEFT", PAD, y)
+        y = y - 24
+    end
+    local function row(label, control)
+        local fs = Theme:Text(panel, nil, C.dim, "label")
+        fs:SetPoint("TOPLEFT", PAD, y - 5)
+        fs:SetText(label)
+        control:SetPoint("TOPLEFT", PAD + LABEL_W, y)
+        controls[#controls + 1] = control
+        y = y - ROW
+    end
+    local function check(label, key)
+        local c = UI.Check(panel, WIDTH - PAD * 2, label, getter(key), setter(key), function()
+            Options:Refresh()
+            apply()
+        end)
+        c:SetPoint("TOPLEFT", PAD, y)
+        controls[#controls + 1] = c
+        y = y - 24
+    end
+    local function onChange() apply() end
+
+    section("Balken")
+    row("Farbe", UI.Choice(panel, { { "class", "Klasse" }, { "amber", "Amber" }, { "series", "Reihenfarben" } },
+        getter("colorMode"), setter("colorMode"), onChange))
+    row("Füllung", UI.Stepper(panel, getter("fill"), setter("fill"), 0.3, 1, 0.05, pct, onChange))
+    check("Farbkante links", "edge")
+    check("Metallglanz auf der Füllung", "sheen")
+    y = y - 8
+
+    section("Eigene Zeile")
+    row("Hervorheben", UI.Choice(panel, { { "off", "Aus" }, { "edge", "Goldkante" }, { "wash", "Schimmer" },
+        { "both", "Beides" } }, getter("self"), setter("self"), onChange))
+    y = y - 8
+
+    section("Schrift")
+    row("Zahlen", UI.Choice(panel, { { "display", "Anton" }, { "body", "Textschrift" } },
+        getter("numberFont"), setter("numberFont"), onChange))
+    row("Namen", UI.Stepper(panel, getter("nameSize"), setter("nameSize"), 11, 17, 0.5, pt, onChange))
+    row("Zahlengröße", UI.Stepper(panel, getter("valueSize"), setter("valueSize"), 11, 21, 1, pt, onChange))
+    check("Kontur um Namen und Zahlen", "outline")
+    y = y - 8
+
+    section("Kopf und Rahmen")
+    row("Kopfzeile", UI.Choice(panel, { { "dark", "Dunkel" }, { "clear", "Durchsichtig" } },
+        getter("header"), setter("header"), onChange))
+    row("Titelgröße", UI.Stepper(panel, getter("titleSize"), setter("titleSize"), 12.5, 21, 0.5, pt, onChange))
+    check("Rahmenlinie ums Fenster", "border")
+    y = y - 10
+
+    local rule = panel:CreateTexture(nil, "BORDER")
+    rule:SetTexture(Theme.bar)
+    rule:SetVertexColor(C.hair[1], C.hair[2], C.hair[3], C.hair[4])
+    rule:SetHeight(1)
+    rule:SetPoint("TOPLEFT", 1, y + 6)
+    rule:SetPoint("TOPRIGHT", -1, y + 6)
+    local foot = Theme:Text(panel, nil, C.dimmer, "hint")
+    foot:SetPoint("TOPLEFT", PAD, y)
+    foot:SetWidth(WIDTH - PAD * 2 - 110)
+    foot:SetWordWrap(true)
+    foot:SetJustifyH("LEFT")
+    foot:SetText("Größe, Balkenhöhe, Abstand, Transparenz, Klassenfarbe, Spec-Icon und Textgröße "
+        .. "stellt Blizzards Edit Mode ein.")
+    local reset = UI.Button(panel, "Zurücksetzen", 100, function() Options:Reset() end)
+    reset:SetPoint("TOPRIGHT", -PAD, y + 2)
+    panel:SetHeight(-y + 40)
+end
+
+function Options:Refresh()
+    if not panel then return end
+    for _, c in ipairs(controls) do c:Refresh() end
+end
+
+-- Back to the defaults registered in Entries.lua.
+function Options:Reset()
+    wipe(cfg())
+    ns.Config:Register("meter", ns.Config:Defaults("meter"))
+    self:Refresh()
+    apply()
+end
+
+function Options:Toggle()
+    if not panel then build() end
+    if panel:IsShown() then
+        panel:Hide()
+        return
+    end
+    panel:Show()
+    self:Refresh()
+end

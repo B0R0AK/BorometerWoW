@@ -34,6 +34,11 @@ function Config:Register(section, sectionDefaults)
     end
 end
 
+-- The registered defaults of a section (read-only use: reset buttons refill from them).
+function Config:Defaults(section)
+    return defaults[section]
+end
+
 function Config:Get(section)
     return profile[section]
 end

@@ -29,8 +29,11 @@ Skins\Tooltips.lua
 Skins\Bags.lua
 Skins\Baganator.lua
 
+Modules\Options\Widgets.lua
+
 Modules\DamageMeterSkin\Entries.lua
 Modules\DamageMeterSkin\DamageMeterSkin.lua
+Modules\DamageMeterSkin\Options.lua
 
 Modules\Data\Data.lua
 
