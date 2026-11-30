@@ -505,6 +505,8 @@ local function buildOwnFrames()
     local on = s.check("Eigene Einheitenfenster (Blizzards aus)", cfgGet("ownframes", "enabled"), cfgSet("ownframes", "enabled"))
     on.Refresh0 = on.Refresh
     function on:Refresh() self:Refresh0(ns.Config:Get("ownframes").enabled ~= start and L("nach /reload") or nil) end
+    s.row("Design", UI.Choice(f, { { "flat", "Flach" }, { "portrait", "Mit Porträt" }, { "metal", "Glühendes Metall" },
+        { "glass", "Glas" }, { "compact", "Kompakt" } }, cfgGet("ownframes", "style"), cfgSet("ownframes", "style"), apply))
     s.check("Leben in Klassenfarbe (sonst Reaktion)", cfgGet("ownframes", "classColor"), cfgSet("ownframes", "classColor"), apply)
     s.row("Lebenstext", UI.Choice(f, { { "percent", "Prozent" }, { "value", "Zahl" }, { "both", "Beides" },
         { "none", "Aus" } }, cfgGet("ownframes", "text"), cfgSet("ownframes", "text"), apply))

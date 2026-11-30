@@ -137,3 +137,9 @@
   - Rand in der Farbe des Typs (Magie, Fluch, Gift, Krankheit), Ablauf-Spirale, goldenes Pulsieren kurz vor Ablauf, Rahmenfarbe, eckiger Zuschnitt.
   - Rechtsklick bricht einen Buff ab, Tooltip wie bei Blizzard. Waffenverzauberungen stehen bei den Buffs. Ort über „Verschieben“.
   - Blizzards Buff- und Debuffleiste sind dann aus.
+- Eigene Einheitenfenster: Unter Borometer-Einheitenfenster → „Design“ gibt es fünf Designs für alle vier Fenster:
+  - Flach: wie bisher.
+  - Mit Porträt: Porträt der Einheit links neben den Balken.
+  - Glühendes Metall: Karte mit Verlauf, goldener Lichtkante und Schatten, Name in der Titelschrift über dem Balken.
+  - Glas: halbtransparent, Name und Leben über dem Balken.
+  - Kompakt: knapp gerahmt, Mana als 2-px-Linie.

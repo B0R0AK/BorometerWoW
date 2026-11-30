@@ -29,7 +29,7 @@ local function frameDefaults(key)
     local small = key == "tot"
     return { width = small and 130 or 230, health = small and 18 or 24, power = small and 0 or 6 }
 end
-local defaults = { enabled = true, text = "percent", classColor = true, frames = {},
+local defaults = { enabled = true, text = "percent", classColor = true, style = "flat", frames = {},
     -- Auras under target and focus (added 30.11.2026).
     auras = { target = true, focus = true, size = 22, perRow = 8, max = 16, onlyMine = false } }
 for _, u in ipairs(UNITS) do defaults.frames[u.key] = frameDefaults(u.key) end
@@ -116,6 +116,7 @@ local function updateAll(f)
     if plain(level) and level <= 0 then f.level:SetText("??") else f.level:SetText(level) end
     local c = healthColor(u)
     f.health:SetStatusBarColor(c[1], c[2], c[3])
+    if f.portrait and f.portrait:IsShown() and SetPortraitTexture then SetPortraitTexture(f.portrait, u) end
     updateHealth(f)
     updatePower(f)
     updateAuras(f)
@@ -149,28 +150,87 @@ updateAuras = function(f)
     f.auraHolder:SetScale(math.max(0.5, math.min(2, (o.size or AURA_BASE) / AURA_BASE)))
 end
 
+-- Designs (wish 30.11.2026: portrait, glowing metal, minimal/glass, compact with class colour).
+-- One setting for all four frames; each design is a set of numbers and switches read by layout.
+--   pad: inner margin; head: a head line above the bar (name, level; glass also health);
+--   portrait: unit portrait left of the bars; metal: the forged plate with light edge and shadow;
+--   alpha: plate opacity; lane: opacity of the empty bar; powerMax: cap for the power bar height.
+local STYLES = {
+    flat = { pad = 2, alpha = 0.9, lane = 1 },
+    portrait = { pad = 3, alpha = 0.9, lane = 1, portrait = true },
+    metal = { pad = 5, alpha = 1, lane = 1, head = true, metal = true, nameDisplay = true },
+    glass = { pad = 2, alpha = 0.35, lane = 0.35, head = true, hpInHead = true, ring = C.hair },
+    compact = { pad = 1, alpha = 0.9, lane = 1, powerMax = 2, ring = false },
+}
+M.STYLES = STYLES
+local function styleOf() return STYLES[cfg().style] or STYLES.flat end
+
 -- Layout of one frame from its settings (out of combat: the frame is protected).
 local function layout(f)
-    local o = M.FrameConfig(f.key)
-    local hasPower = o.power > 0
-    f:SetSize(o.width, o.health + (hasPower and (o.power + 1) or 0) + 4)
+    local o, S = M.FrameConfig(f.key), styleOf()
+    local small = f.key == "tot"
+    local powerH = o.power > 0 and math.min(o.power, S.powerMax or o.power) or 0
+    local hasPower = powerH > 0 and f.power ~= nil
+    local size = math.max(10, math.min(15, o.health - 8))
+    local headH = (S.head and not small) and (size + 8) or 0
+    local barsH = o.health + (hasPower and (powerH + 1) or 0)
+    local pw = (S.portrait and not small) and (barsH + S.pad * 2 + headH) or 0
+    f:SetSize(o.width, headH + barsH + S.pad * 2)
+
+    f.plate:SetShown(not S.metal)
+    f.metalPlate:SetShown(S.metal and true or false)
+    f.plate:SetFill(C.pitch, S.alpha)
+    f.plate:SetRing(S.ring == false and { 0, 0, 0, 0 } or (S.ring or C.hairStrong))
+    for _, lane in ipairs(f.lanes) do lane:SetAlpha(S.lane) end
+
+    f.portrait:SetShown(pw > 0)
+    f.portraitPlate:SetShown(pw > 0)
+    if pw > 0 then
+        f.portrait:ClearAllPoints()
+        f.portrait:SetPoint("TOPLEFT", S.pad + 1, -S.pad - 1)
+        f.portrait:SetSize(pw - S.pad * 2 - 2, pw - S.pad * 2 - 2)
+    end
+
     f.health:ClearAllPoints()
-    f.health:SetPoint("TOPLEFT", 2, -2)
-    f.health:SetPoint("TOPRIGHT", -2, -2)
+    f.health:SetPoint("TOPLEFT", S.pad + (pw > 0 and (pw - S.pad + 2) or 0), -S.pad - headH)
+    f.health:SetPoint("TOPRIGHT", -S.pad, -S.pad - headH)
     f.health:SetHeight(o.health)
     if f.power then
         f.power:SetShown(hasPower)
         f.power:ClearAllPoints()
         f.power:SetPoint("TOPLEFT", f.health, "BOTTOMLEFT", 0, -1)
         f.power:SetPoint("TOPRIGHT", f.health, "BOTTOMRIGHT", 0, -1)
-        f.power:SetHeight(math.max(1, o.power))
+        f.power:SetHeight(math.max(1, powerH))
     end
-    local size = math.max(10, math.min(15, o.health - 8))
-    f.name:SetFont(Theme.bodyBold, size, "")
+
+    -- Texts: in the bar (flat, portrait, compact), the name above it (metal), all above it (glass).
+    f.name:ClearAllPoints()
+    f.level:ClearAllPoints()
+    f.hpText:ClearAllPoints()
+    if headH > 0 then
+        f.name:SetPoint("BOTTOMLEFT", f.health, "TOPLEFT", 1, 3)
+        f.level:SetPoint("LEFT", f.name, "RIGHT", 6, 0)
+        if S.hpInHead then
+            f.hpText:SetPoint("BOTTOMRIGHT", f.health, "TOPRIGHT", -1, 3)
+        else
+            f.hpText:SetPoint("RIGHT", f.health, "RIGHT", -6, 0)
+        end
+        f.name:SetPoint("RIGHT", f.health, "RIGHT", -70, 0)
+    else
+        f.name:SetPoint("LEFT", f.health, "LEFT", 6, 0)
+        f.name:SetPoint("RIGHT", f.health, "RIGHT", -64, 0)
+        f.level:SetPoint("RIGHT", f.health, "RIGHT", -6, 0)
+        f.hpText:SetPoint("RIGHT", f.level, "LEFT", -6, 0)
+    end
+    if S.nameDisplay and not small then
+        f.name:SetFont(Theme.display, size + 2, "OUTLINE")
+    else
+        f.name:SetFont(Theme.bodyBold, size, "")
+    end
     f.hpText:SetFont(Theme.bodyBold, size, "")
     f.level:SetFont(Theme.display, size, "OUTLINE")
-    f.hpText:SetShown(f.key ~= "tot")
-    f.level:SetShown(f.key ~= "tot")
+    f.hpText:SetShown(not small)
+    f.level:SetShown(not small)
 end
 
 local function bar(parent, level)
@@ -180,6 +240,8 @@ local function bar(parent, level)
     local lane = b:CreateTexture(nil, "BACKGROUND")
     lane:SetAllPoints()
     lane:SetColorTexture(C.comb[1], C.comb[2], C.comb[3], 1)
+    parent.lanes = parent.lanes or {}
+    parent.lanes[#parent.lanes + 1] = lane
     return b
 end
 
@@ -190,21 +252,23 @@ local function build(u)
     f:SetAttribute("*type1", "target")
     f:SetAttribute("*type2", "togglemenu")
     f:RegisterForClicks("AnyUp")
-    Theme:Plate(f, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.9, ring = C.hairStrong })
+    f.plate = Theme:Plate(f, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.9, ring = C.hairStrong })
+    -- Glowing metal (DESIGN.md card): lift-1 gradient, gold light edge, cast shadow.
+    f.metalPlate = Theme:Plate(f, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong,
+        lit = true, shadow = true })
+    f.portrait = f:CreateTexture(nil, "ARTWORK")
+    f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
+    f.portraitPlate = Theme:Plate(f, { anchor = f.portrait, inset = -1, fill = C.comb, ring = C.hairStrong })
     f.health = bar(f, 1)
     if u.key ~= "tot" then f.power = bar(f, 1) end
     local text = CreateFrame("Frame", nil, f)
-    text:SetAllPoints(f.health)
+    text:SetAllPoints(f)
     text:SetFrameLevel(f:GetFrameLevel() + 4)
     f.name = Theme:Text(text, nil, C.text, "labelBold")
-    f.name:SetPoint("LEFT", f.health, "LEFT", 6, 0)
-    f.name:SetPoint("RIGHT", f.health, "RIGHT", -64, 0)
     f.name:SetJustifyH("LEFT")
     f.name:SetWordWrap(false)
     f.level = Theme:Text(text, nil, C.lite, "value")
-    f.level:SetPoint("RIGHT", f.health, "RIGHT", -6, 0)
     f.hpText = Theme:Text(text, nil, C.inkHi, "labelBold")
-    f.hpText:SetPoint("RIGHT", f.level, "LEFT", -6, 0)
     for _, fs in ipairs({ f.name, f.level, f.hpText }) do
         fs:SetShadowColor(0, 0, 0, 1)
         fs:SetShadowOffset(1, -1)
@@ -220,6 +284,7 @@ local function build(u)
     f:RegisterUnitEvent("UNIT_NAME_UPDATE", u.unit)
     f:RegisterUnitEvent("UNIT_LEVEL", u.unit)
     f:RegisterUnitEvent("UNIT_FACTION", u.unit)
+    f:RegisterUnitEvent("UNIT_PORTRAIT_UPDATE", u.unit)
     if u.key == "target" or u.key == "focus" then
         f.auraHolder = CreateFrame("Frame", nil, f)
         f.auraHolder:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -3)
