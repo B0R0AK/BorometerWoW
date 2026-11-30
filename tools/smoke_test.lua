@@ -1016,6 +1016,25 @@ test("raid control: one button opens Blizzard's group manager beside it, the edg
     assert(m.collapsed and m.alpha == 0, "second click closes it")
 end)
 
+test("look: text outline for all roles and Theme:Flags, slug falls back without the client's support", function()
+    local Theme, Look = ns.Theme, ns.Look
+    local o = ns.Config:Get("look")
+    local saved = {}
+    for k, r in pairs(Theme.roles) do saved[k] = r[4] end
+    o.outline = "slug"
+    Look:_Reset()
+    Look:Apply()
+    assert(Theme.roles.label[4] == "OUTLINE, SLUG" and Theme:Flags("") == "OUTLINE, SLUG", "slug outline everywhere")
+    local fo = S.newWidget()
+    local calls = {}
+    function fo:SetFont(file, size, flags) calls[#calls + 1] = flags; if flags:find("SLUG") then error("unknown flag") end end
+    Look:SetFlags(fo, "x", 12, "OUTLINE, SLUG")
+    assert(calls[2] == "OUTLINE", "fallback to the plain outline")
+    o.outline = "role"
+    Theme.outline = nil
+    for k, r in pairs(Theme.roles) do r[4] = saved[k] end
+end)
+
 -- design system (Borometer DESIGN.md) ----------------------------------------------------
 test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local owner, made = S.newWidget(), {}

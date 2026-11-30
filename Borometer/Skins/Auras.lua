@@ -34,11 +34,11 @@ local function paint(button)
     local ink = (o.durationColor == "accent" and C.lite) or (o.durationColor == "white" and C.inkHi) or C.inkSoft
     if Skin.IsWidget(button.Duration) and type(button.Duration.SetFont) == "function" then
         Skin.Font(button.Duration, "hint", ink)
-        button.Duration:SetFont(Theme.body, o.durationSize, "OUTLINE")
+        button.Duration:SetFont(Theme.body, o.durationSize, Theme:Flags("OUTLINE"))
     end
     if Skin.IsWidget(button.Count) and type(button.Count.SetFont) == "function" then
         Skin.Font(button.Count, "value", C.inkHi)
-        button.Count:SetFont(Theme.display, o.countSize, "OUTLINE")
+        button.Count:SetFont(Theme.display, o.countSize, Theme:Flags("OUTLINE"))
     end
     if Skin.IsWidget(button.Symbol) then Skin.Font(button.Symbol, "hint", C.inkHi) end
 end

@@ -178,3 +178,7 @@
   - Gegenstandskarten ohne gemalten Hintergrund auf Borometer-Flächen, Gegenstände in Borometer-Slots. Qualitätsfarbe und Gewinner-Häkchen bleiben.
   - Wurf-Timer als dunkle Mulde mit bernsteinfarbener Füllung, Ziehgriff gedämpft.
 - Skin für Blizzards Hilfeblasen (z. B. „Your loot rolls appear here“): Statt des gelb leuchtenden Kastens erscheint eine dunkle Borometer-Karte mit goldenem Rand und Schatten. Der Pfeil ist golden ohne Leuchten, „×“ und „Okay“ haben den Borometer-Stil.
+- Kontur der Schrift (Aussehen → „Kontur der Schrift“, wirkt nach „Übernehmen und neu laden“):
+  - Für alle Borometer-Texte zur Wahl: Standard (wie gestaltet), Aus, Kontur, Dick, Slug und Slug dick. Slug ist Blizzards schärferer Schriftrenderer (Flag `SLUG`). Kennt der Client ihn nicht, gilt die einfache Kontur.
+  - Wahlweise auch für Blizzards Standardschriften in Fenstern, Tooltips und Chat.
+  - Texte mit eigener Kontur-Einstellung (Damage Meter, Einheitenfenster-Seite, XP-Balken) behalten diese.

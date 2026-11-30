@@ -110,6 +110,11 @@ Theme.minimapShape = {
 
 -- Applies a type role to a FontString: font, size, ink, contour and the dark shadow every text has.
 -- Dark ink on gold gets neither contour nor shadow (it would smear).
+-- Flags for a font: the look's outline setting (Media/Look.lua) wins over the given default.
+function Theme:Flags(default)
+    return self.outline or default or ""
+end
+
 function Theme:SetRole(fs, role, color, size)
     local r = self.roles[role] or self.roles.label
     local onGold = color == self.color.inkOnGold

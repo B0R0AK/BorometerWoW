@@ -75,7 +75,7 @@ local function applyHeader(header, h)
     if not h.text then return end
     local size = h.main and (cfg().headSize + 2) or cfg().headSize
     Theme:SetRole(h.text, h.main and "section" or "headline", C.text)
-    h.text:SetFont(Theme.display, size, "OUTLINE")
+    h.text:SetFont(Theme.display, size, Theme:Flags("OUTLINE"))
 end
 
 local moduleGlass, applyGlass
@@ -96,13 +96,13 @@ local function styleFonts()
     local line, head = ObjectiveTrackerLineFont, ObjectiveTrackerHeaderFont
     if line and line.GetFont then
         local _, size = line:GetFont()
-        line:SetFont(Theme.body, o.lineSize > 0 and o.lineSize or (size or 12) + 0.5, "")
+        line:SetFont(Theme.body, o.lineSize > 0 and o.lineSize or (size or 12) + 0.5, Theme:Flags(""))
         line:SetShadowColor(0, 0, 0, 0.95)
         line:SetShadowOffset(1, -1)
     end
     if head and head.GetFont then
         local _, size = head:GetFont()
-        head:SetFont(Theme.bodyBold, o.titleSize > 0 and o.titleSize or (size or 14), "")
+        head:SetFont(Theme.bodyBold, o.titleSize > 0 and o.titleSize or (size or 14), Theme:Flags(""))
         head:SetShadowColor(0, 0, 0, 0.95)
         head:SetShadowOffset(1, -1)
     end

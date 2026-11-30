@@ -154,7 +154,7 @@ local function layout()
             if info and -y < maxH then
                 nt = nt + 1
                 local t = fs(titles, nt, "labelBold")
-                t:SetFont(Theme.bodyBold, o.titleSize, "")
+                t:SetFont(Theme.bodyBold, o.titleSize, Theme:Flags(""))
                 local level = info.level
                 local col = difficulty(level)
                 t:SetTextColor(col[1], col[2], col[3])
@@ -194,7 +194,7 @@ local function layout()
                 if ready then
                     nl = nl + 1
                     local l = fs(lines, nl, "label")
-                    l:SetFont(Theme.body, o.lineSize, "")
+                    l:SetFont(Theme.body, o.lineSize, Theme:Flags(""))
                     l:SetTextColor(C.lite[1], C.lite[2], C.lite[3])
                     l:ClearAllPoints()
                     l:SetPoint("TOPLEFT", content, "TOPLEFT", 16, y)
@@ -206,7 +206,7 @@ local function layout()
                         if obj.text and obj.text ~= "" then
                             nl = nl + 1
                             local l = fs(lines, nl, "label")
-                            l:SetFont(Theme.body, o.lineSize, "")
+                            l:SetFont(Theme.body, o.lineSize, Theme:Flags(""))
                             local ink = obj.finished and C.dim or C.inkSoft
                             l:SetTextColor(ink[1], ink[2], ink[3])
                             l:ClearAllPoints()

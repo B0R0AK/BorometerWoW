@@ -193,7 +193,7 @@ local function buildLook()
         local fs = Theme:Text(f, nil, C.inkSoft, "label")
         function fs:Refresh()
             local path = fontOf(o[key]) or fallback
-            self:SetFont(path, 15, "")
+            self:SetFont(path, 15, Theme:Flags(""))
             self:SetText(L(text))
         end
         return fs
@@ -230,6 +230,13 @@ local function buildLook()
     s.row("Ecken", UI.Choice(f, { { "round", "Rund" }, { "soft", "Leicht rund" }, { "square", "Eckig" } },
         cfgGet("look", "corners"), cfgSet("look", "corners"), onChange))
     s.check("Rahmenlinien um Flächen", cfgGet("look", "rings"), cfgSet("look", "rings"), onChange)
+
+    s.section("Kontur der Schrift", "Für alle Borometer-Texte; Slug ist Blizzards schärferer Schriftrenderer")
+    s.row("Kontur", UI.Choice(f, { { "role", "Standard" }, { "none", "Aus" }, { "outline", "Kontur" },
+        { "thick", "Dick" }, { "slug", "Slug" }, { "slugthick", "Slug dick" } },
+        cfgGet("look", "outline"), cfgSet("look", "outline"), onChange))
+    s.check("Auch Blizzards Schriften (Fenster, Tooltips, Chat)", cfgGet("look", "outlineBlizzard"),
+        cfgSet("look", "outlineBlizzard"), onChange)
     s.skip(10)
 
     local apply = s.button("Übernehmen und neu laden", 220, ReloadUI)

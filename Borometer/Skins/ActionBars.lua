@@ -78,7 +78,7 @@ function Skin.ActionText(b)
         count = Skin.IsWidget(text.Count) and text.Count or count
     end
     if Skin.IsWidget(key) and type(key.SetFont) == "function" then
-        key:SetFont(Theme.bodyBold, o.hotkeySize or 12, "OUTLINE")
+        key:SetFont(Theme.bodyBold, o.hotkeySize or 12, Theme:Flags("OUTLINE"))
         key:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
         key:SetShadowColor(0, 0, 0, 1)
         key:SetShadowOffset(1, -1)
@@ -88,11 +88,11 @@ function Skin.ActionText(b)
         key:SetShown(o.showHotkey ~= false)
     end
     if Skin.IsWidget(count) and type(count.SetFont) == "function" then
-        count:SetFont(Theme.display, o.countSize or 14, "OUTLINE")
+        count:SetFont(Theme.display, o.countSize or 14, Theme:Flags("OUTLINE"))
         count:SetTextColor(C.lite[1], C.lite[2], C.lite[3])
     end
     if Skin.IsWidget(name) and type(name.SetFont) == "function" then
-        name:SetFont(Theme.body, 10, "OUTLINE")
+        name:SetFont(Theme.body, 10, Theme:Flags("OUTLINE"))
         name:SetTextColor(C.inkSoft[1], C.inkSoft[2], C.inkSoft[3])
         name:SetShown(o.showMacroName ~= false)
     end

@@ -320,7 +320,7 @@ function UI.Dropdown(parent, width, choices, get, set, onChange, font)
                     local active = item[1] == get()
                     Theme:SetRole(row.fs, active and "labelBold" or "label", active and C.lite or C.text)
                     local path = font and font(item[1])
-                    if path then row.fs:SetFont(path, Theme.fs.sm, "") end
+                    if path then row.fs:SetFont(path, Theme.fs.sm, Theme:Flags("")) end
                     row.fs:SetText(L(item[2]))
                     row:SetScript("OnClick", function()
                         set(item[1])

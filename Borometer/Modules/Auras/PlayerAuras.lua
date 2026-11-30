@@ -98,7 +98,7 @@ local function style(b, kind)
         p.timer:SetPoint("TOP", b, "BOTTOM", 0, -2)
     end
     local ink = timerInk()
-    p.timer:SetFont(Theme.body, o.timerSize, "OUTLINE")
+    p.timer:SetFont(Theme.body, o.timerSize, Theme:Flags("OUTLINE"))
     p.timer:SetTextColor(ink[1], ink[2], ink[3])
     if o.timer then b:SetDurationText(p.timer) else b:ClearDurationText() p.timer:SetText("") end
 
@@ -107,7 +107,7 @@ local function style(b, kind)
     local dx = cp:find("RIGHT") and -1 or (cp:find("LEFT") and 2 or 0)
     local dy = cp:find("BOTTOM") and 2 or (cp:find("TOP") and -1 or 0)
     p.count:SetPoint(cp, b, cp, dx, dy)
-    p.count:SetFont(Theme.display, o.countSize, "OUTLINE")
+    p.count:SetFont(Theme.display, o.countSize, Theme:Flags("OUTLINE"))
     p.count:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
 
     if o.swipe then b:SetDurationCooldown(p.cooldown) p.cooldown:Show() else b:ClearDurationCooldown() p.cooldown:Hide() end
@@ -150,9 +150,9 @@ local function build(b, kind)
     -- Fonts first: Blizzard writes into the strings as soon as they are handed over (tested
     -- 30.11.2026: "FontString:SetText(): Font not set").
     p.timer = top:CreateFontString(nil, "OVERLAY")
-    p.timer:SetFont(Theme.body, kcfg(kind).timerSize, "OUTLINE")
+    p.timer:SetFont(Theme.body, kcfg(kind).timerSize, Theme:Flags("OUTLINE"))
     p.count = top:CreateFontString(nil, "OVERLAY")
-    p.count:SetFont(Theme.display, kcfg(kind).countSize, "OUTLINE")
+    p.count:SetFont(Theme.display, kcfg(kind).countSize, Theme:Flags("OUTLINE"))
     p.count:SetJustifyH("RIGHT")
     b:SetApplicationCount(p.count)
     -- Dispel colour as a 2px frame around the icon (debuffs: magic, curse, poison, disease).

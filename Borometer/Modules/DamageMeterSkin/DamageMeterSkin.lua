@@ -48,7 +48,7 @@ local function applyWindow(win)
     w.headFill:SetVertexColor(p[1], p[2], p[3], o.header == "clear" and 0 or (o.headerAlpha or 0.96))
     w.hair:SetShown(o.header ~= "clear")
     Theme:SetRole(w.title, "headline", C.text, o.titleSize)
-    if o.titleFont == "body" then w.title:SetFont(Theme.bodyBold, o.titleSize, "") end
+    if o.titleFont == "body" then w.title:SetFont(Theme.bodyBold, o.titleSize, Theme:Flags("")) end
     if w.border then
         w.border:SetShown(o.border)
         w.borderPlate:SetRing(o.borderColor == "accent" and C.gold or C.hairStrong)

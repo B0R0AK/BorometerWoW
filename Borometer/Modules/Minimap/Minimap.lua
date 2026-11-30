@@ -533,7 +533,7 @@ styleHeader = function()
     if Skin.IsWidget(MinimapZoneText) then
         local o = ns.Config:Get("minimap")
         local face = ns.Look and ns.Look:FontPath(o.zoneFont) or Theme.display
-        MinimapZoneText:SetFont(face, o.zoneSize or Theme.fs.md, "OUTLINE")
+        MinimapZoneText:SetFont(face, o.zoneSize or Theme.fs.md, Theme:Flags("OUTLINE"))
         MinimapZoneText:SetShadowColor(0, 0, 0, 0.9)
         MinimapZoneText:SetShadowOffset(1, -1)
         if not M.zoneHooked then
@@ -565,7 +565,7 @@ styleClock = function()
     if Skin.Once(clock) then Skin.StripTextures(clock) end
     if Skin.IsWidget(TimeManagerClockTicker) then
         Skin.Font(TimeManagerClockTicker, "label", C.inkSoft)
-        TimeManagerClockTicker:SetFont(Theme.body, ns.Config:Get("minimap").clockSize or Theme.fs.sm, "")
+        TimeManagerClockTicker:SetFont(Theme.body, ns.Config:Get("minimap").clockSize or Theme.fs.sm, Theme:Flags(""))
     end
 end
 

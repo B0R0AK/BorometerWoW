@@ -17,7 +17,42 @@ ns.Config:Register("look", {
     alpha = 1,              -- opacity of surfaces (0.4 .. 1)
     corners = "round",      -- round | soft | square
     rings = true,           -- hairline rings around surfaces
+    outline = "role",       -- text outline: role (Borometer's design) | none | outline | thick | slug | slugthick
+    outlineBlizzard = false, -- the same outline on Blizzard's standard fonts
 })
+
+-- Outline flags (wish 30.11.2026: outlines for all texts, also "slug" outlines). SLUG renders the
+-- font with the Slug library (Warcraft Wiki, API FontInstance:SetFont, comma-separated flags);
+-- an older client that does not know it falls back to the plain outline.
+Look.OUTLINES = {
+    none = "", outline = "OUTLINE", thick = "THICKOUTLINE", slug = "OUTLINE, SLUG", slugthick = "THICKOUTLINE, SLUG",
+}
+
+-- Blizzard's standard font objects for "also Blizzard's fonts".
+local BLIZZARD_FONTS = { "GameFontNormal", "GameFontHighlight", "GameFontDisable", "GameFontNormalSmall",
+    "GameFontHighlightSmall", "GameFontDisableSmall", "GameFontNormalLarge", "GameFontHighlightLarge",
+    "GameFontNormalMed3", "GameFontNormalHuge", "GameFontHighlightLeft", "GameFontNormalLeft",
+    "GameFontHighlightSmallLeft", "GameFontHighlightMedium", "SystemFont_Shadow_Med1", "SystemFont_Shadow_Large",
+    "SystemFont_Small2", "NumberFontNormal", "NumberFontNormalSmall", "GameTooltipText", "GameTooltipHeaderText",
+    "GameTooltipTextSmall", "QuestFont", "QuestFontNormalSmall", "ChatFontNormal", "ChatFontSmall" }
+
+-- Sets flags on a font object or string; SLUG unknown to the client: plain outline.
+function Look:SetFlags(obj, file, size, flags)
+    local ok = pcall(obj.SetFont, obj, file, size, flags)
+    if not ok and flags:find("SLUG") then
+        pcall(obj.SetFont, obj, file, size, (flags:gsub(",%s*SLUG", "")))
+    end
+end
+
+local function blizzardOutline(flags)
+    for _, name in ipairs(BLIZZARD_FONTS) do
+        local f = _G[name]
+        if type(f) == "table" and type(f.GetFont) == "function" then
+            local file, size = f:GetFont()
+            if file and size then Look:SetFlags(f, file, size, flags) end
+        end
+    end
+end
 
 -- Fonts that every client has, plus Borometer's own.
 Look.FONTS = {
@@ -135,6 +170,14 @@ function Look:Apply()
         elseif r[1] == oldBold then r[1] = Theme.bodyBold
         else r[1] = Theme.body end
         r[2] = r[2] * scale
+    end
+
+    -- Outline: every role takes the chosen flags; direct SetFont calls ask Theme:Flags.
+    local flags = Look.OUTLINES[o.outline]
+    Theme.outline = flags
+    if flags then
+        for _, r in pairs(Theme.roles) do r[4] = flags end
+        if o.outlineBlizzard then blizzardOutline(flags) end
     end
 
     -- Accent: the ramp and every token made from gold.

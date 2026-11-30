@@ -261,12 +261,12 @@ local function layout(f)
         f.hpText:SetPoint("RIGHT", f.level, "LEFT", -6, 0)
     end
     if S.nameDisplay and not small then
-        f.name:SetFont(Theme.display, size + 2, "OUTLINE")
+        f.name:SetFont(Theme.display, size + 2, Theme:Flags("OUTLINE"))
     else
-        f.name:SetFont(Theme.bodyBold, size, "")
+        f.name:SetFont(Theme.bodyBold, size, Theme:Flags(""))
     end
-    f.hpText:SetFont(Theme.bodyBold, size, "")
-    f.level:SetFont(Theme.display, size, "OUTLINE")
+    f.hpText:SetFont(Theme.bodyBold, size, Theme:Flags(""))
+    f.level:SetFont(Theme.display, size, Theme:Flags("OUTLINE"))
     f.hpText:SetShown(not small)
     f.level:SetShown(not small)
 end

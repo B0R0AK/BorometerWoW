@@ -300,7 +300,7 @@ local function applyFrame(key)
             if all.nameColor == "accent" then ink = C.lite
             elseif all.nameColor == "class" then ink = classColor(p.unit) or C.text end
             Skin.Font(p.name, "labelBold", ink)
-            p.name:SetFont(faceOf(all.nameFont, Theme.bodyBold), all.nameSize, "")
+            p.name:SetFont(faceOf(all.nameFont, Theme.bodyBold), all.nameSize, Theme:Flags(""))
         end
         if Skin.IsWidget(p.level) then Skin.Font(p.level, "headline", C.lite) end
         -- Health and power texts: Blizzard fills them (secret values in combat); only setters here.
