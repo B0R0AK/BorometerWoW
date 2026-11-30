@@ -304,22 +304,22 @@ local function build(u)
     clip:SetFrameLevel(f.health:GetFrameLevel() + 1)
     f.absorb = CreateFrame("StatusBar", nil, clip)
     f.absorb:SetStatusBarTexture(Theme.bar)
-    -- Shield ink: near white, so it does not read as the blue mana bar right below (tested
-    -- 30.11.2026: a blue strip at the bottom edge was taken for the power bar).
-    f.absorb:SetStatusBarColor(C.inkHi[1], C.inkHi[2], C.inkHi[3], 0.45)
+    -- Shield blue (C.info) at 70 %: white vanished on the priest's white class colour (tested
+    -- 30.11.2026), the earlier blue strip at the bottom edge read as the mana bar.
+    f.absorb:SetStatusBarColor(C.info[1], C.info[2], C.info[3], 0.7)
     f.absorb:SetPoint("TOPLEFT", f.health:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
     f.overAbsorb = CreateFrame("StatusBar", nil, clip)
     f.overAbsorb:SetAllPoints(f.health)
     f.overAbsorb:SetReverseFill(true)
     f.overAbsorb:SetStatusBarTexture(Theme.bar)
-    f.overAbsorb:SetStatusBarColor(C.inkHi[1], C.inkHi[2], C.inkHi[3], 0.35)
+    f.overAbsorb:SetStatusBarColor(C.info[1], C.info[2], C.info[3], 0.6)
     f.overAbsorb:SetAlpha(0)
     f.overEdge = f.overAbsorb:CreateTexture(nil, "OVERLAY")
     f.overEdge:SetTexture(Theme.bar)
-    f.overEdge:SetVertexColor(C.inkHi[1], C.inkHi[2], C.inkHi[3], 1)
+    f.overEdge:SetVertexColor(0.55, 0.85, 1, 1)
     f.overEdge:SetPoint("TOPRIGHT", f.health, "TOPRIGHT", 0, 0)
     f.overEdge:SetPoint("BOTTOMRIGHT", f.health, "BOTTOMRIGHT", 0, 0)
-    f.overEdge:SetWidth(2)
+    f.overEdge:SetWidth(3)
     f.overEdge:SetAlpha(0)
     if CreateUnitHealPredictionCalculator then
         local ok, calc = pcall(CreateUnitHealPredictionCalculator)
