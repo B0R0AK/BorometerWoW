@@ -555,7 +555,7 @@ end)
 test("xpbar: values, rested, max level hides, Blizzard bar faded", function()
     local holder
     for _, w in ipairs(S.frames) do
-        if w.kind == "Frame" and w.w == 520 and w.h == 10 then holder = w end
+        if w.kind == "Frame" and w.w == 520 and w.h == 16 then holder = w end
     end
     assert(holder and holder.shown, "no xp bar")
     local bars = {}
@@ -1034,9 +1034,11 @@ end)
 test("xpbar: text below the bar in the upper half of the screen, above it in the lower half", function()
     local holder
     for _, f in ipairs(S.frames) do
-        if f.kind == "Frame" and f.w == 520 and f.h == 10 then holder = f end
+        if f.kind == "Frame" and f.w == 520 and f.h == 16 then holder = f end
     end
     local text = ns:GetModule("XPBar")._text
+    ns.Config:Get("xpbar").textPos = "outside"
+    ns.XPBar:Apply()
     function UIParent:GetHeight() return 1000 end
     function holder:GetCenter() return 500, 980 end
     holder.scripts.OnEnter(holder)
@@ -1044,6 +1046,19 @@ test("xpbar: text below the bar in the upper half of the screen, above it in the
     function holder:GetCenter() return 500, 20 end
     holder.scripts.OnEnter(holder)
     assert(text.points[1][1] == "BOTTOM" and text.points[1][3] == "TOP", "text above the bar at the bottom")
+    local o = ns.Config:Get("xpbar")
+    o.textPos, o.height, o.width, o.ticks, o.color = "inside", 20, 600, 20, "classic"
+    ns.XPBar:Apply()
+    assert(holder.w == 600 and holder.h == 20, "size from the options")
+    assert(not text:IsShown(), "inside: the one-line text is off")
+    o.hideInCombat = true
+    S.fire("PLAYER_REGEN_DISABLED")
+    assert(not holder.shown, "hidden in combat")
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(holder.shown, "back after combat")
+    o.hideInCombat, o.width, o.height, o.ticks, o.color = false, 520, 16, 10, "glut"
+    ns.XPBar:Apply()
+    SlashCmdList.BOROMETER("xp")
 end)
 
 test("bag bar: slots as marks, frame art gone; can be hidden and stays hidden", function()

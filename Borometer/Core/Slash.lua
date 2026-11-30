@@ -10,6 +10,7 @@ local help = {
     "/bm - Borometer-Menü, /bm help - diese Liste",
     "/bm meter - Darstellung des Damage Meters (Farben, eigene Zeile, Schrift, Kopf)",
     "/bm frames - Spieler-, Ziel- und Ziel-des-Ziels-Fenster",
+    "/bm xp - Erfahrungsbalken: Größe, Text, Farbe",
     "/bm minimap - Form der Minimap und ihre Knöpfe",
     "/bm tray - Inhalt der Addon-Tasche auflisten (Fehlersuche)",
     "/bm skins - Skins einzeln an/aus (Fenster), /bm skins list - Liste im Chat",
@@ -31,6 +32,8 @@ SlashCmdList.BOROMETER = function(msg)
         ns.Mover:Toggle()
     elseif cmd == "ring" and ns.Ring then
         ns.Ring:Toggle(a == "demo")
+    elseif cmd == "xp" and ns.XPBarOptions then
+        ns.XPBarOptions:Toggle()
     elseif cmd == "frames" and ns.UnitFrameOptions then
         ns.UnitFrameOptions:Toggle()
     elseif cmd == "minimap" and ns.MinimapOptions then

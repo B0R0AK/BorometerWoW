@@ -49,6 +49,7 @@ Modules\Ring\Ring.lua
 Modules\UIScale\UIScale.lua
 Modules\WindowMover\WindowMover.lua
 Modules\XPBar\XPBar.lua
+Modules\XPBar\Options.lua
 Modules\Minimap\Tray.lua
 Modules\Minimap\Minimap.lua
 Modules\Minimap\Options.lua

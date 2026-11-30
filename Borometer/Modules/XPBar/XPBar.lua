@@ -1,16 +1,33 @@
 local _, ns = ...
 
--- Experience bar in Ember style: XP fill, rested overlay, ten-percent ticks, text on hover.
--- Own frame, placed with ns.Mover (/bm unlock). Blizzard's bars are hidden through their manager
--- (see hideBlizzard); the Edit Mode containers themselves are never moved.
+-- Experience bar in Borometer style: a rounded lane (well), the fill as forged metal (gradient,
+-- light top edge, glow at its end), rested XP as a pale overlay, optional ticks, and the text
+-- either inside the bar (level left, numbers centre, percent right in gold: Glut-Regel, gold on
+-- numbers) or as one line beside it. Options: /bm xp. Own frame, placed with ns.Mover; Blizzard's
+-- bars are hidden through their manager (see hideBlizzard), Edit Mode containers are never moved.
 local M = ns:NewModule("XPBar")
+ns.XPBar = M
 local Theme = ns.Theme
 local C = Theme.color
 
-ns.Config:Register("xpbar", { width = 520, height = 10, hideBlizzard = true, alwaysText = false })
+ns.Config:Register("xpbar", {
+    width = 520, height = 16, hideBlizzard = true,
+    text = "always",      -- always | hover | off
+    textPos = "inside",   -- inside | outside (beside the bar, towards the screen centre)
+    show = { level = true, numbers = true, percent = true, rested = true },
+    ticks = 10,           -- 0 | 10 | 20
+    color = "glut",       -- glut | class | classic
+    hideInCombat = false,
+})
 
-local holder, bar, rested, text
+local INSIDE_MIN = 14  -- below this height the text goes beside the bar
+
+local holder, lane, bar, rested, restMark, glow, spark, sheen
+local line, left, mid, right
+local ticks = {}
 local hidden = false
+
+local function cfg() return ns.Config:Get("xpbar") end
 
 local function atMax()
     if IsXPUserDisabled and IsXPUserDisabled() then return true end
@@ -20,8 +37,50 @@ local function atMax()
     return false
 end
 
+local function inside()
+    local o = cfg()
+    return o.textPos == "inside" and o.height >= INSIDE_MIN
+end
+
+-- Colour of the fill: top and bottom of a vertical gradient.
+local CLASSIC = { 0.30, 0.52, 0.95 }
+local function fillColors()
+    local mode = cfg().color
+    local base
+    if mode == "class" then
+        local _, class = UnitClass("player")
+        local c = class and not ns.IsSecret(class) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        if c then base = { c.r, c.g, c.b } end
+    elseif mode == "classic" then
+        base = CLASSIC
+    end
+    if not base then return Theme.grad.hot[1], Theme.grad.hot[2] end
+    local function mix(c, t, a) return { c[1] + (t - c[1]) * a, c[2] + (t - c[2]) * a, c[3] + (t - c[3]) * a } end
+    return mix(base, 1, 0.25), mix(base, 0, 0.3)
+end
+
+local function paintFill()
+    local top, bottom = fillColors()
+    local tex = bar:GetStatusBarTexture()
+    tex:SetVertexColor(1, 1, 1, 1)
+    tex:SetGradient("VERTICAL", CreateColor(bottom[1], bottom[2], bottom[3], 1), CreateColor(top[1], top[2], top[3], 1))
+    glow:SetGradient("HORIZONTAL", CreateColor(top[1], top[2], top[3], 0), CreateColor(top[1], top[2], top[3], 0.5))
+    local r = rested:GetStatusBarTexture()
+    r:SetVertexColor(top[1], top[2], top[3], 0.28)
+    restMark:SetVertexColor(top[1], top[2], top[3], 0.9)
+end
+
+local function setText(fs, ...)
+    if fs then fs:SetFormattedText(...) end
+end
+
 local function update()
+    if not holder then return end
     if atMax() then
+        holder:Hide()
+        return
+    end
+    if cfg().hideInCombat and M.inCombat then
         holder:Hide()
         return
     end
@@ -33,80 +92,128 @@ local function update()
     -- XP is not on the secret list; the guard keeps this from breaking if that ever changes.
     if ns.IsSecret(cur) or ns.IsSecret(max) or ns.IsSecret(exhaust) then
         rested:SetValue(0)
-        text:SetFormattedText("%s / %s", cur, max)
+        restMark:Hide()
+        line:SetFormattedText("%s / %s", cur, max)
+        left:SetText("")
+        mid:SetFormattedText("%s / %s", cur, max)
+        right:SetText("")
         return
     end
-    rested:SetValue(math.min(max, cur + (exhaust or 0)))
+    local o = cfg()
+    local restTo = math.min(max, cur + (exhaust or 0))
+    rested:SetValue(restTo)
+    local w = o.width - 4
+    restMark:SetShown(exhaust and exhaust > 0 and max > 0 and restTo < max)
+    if max > 0 then restMark:SetPoint("TOP", lane, "TOPLEFT", 2 + w * restTo / max, -2) end
+    if max > 0 then restMark:SetPoint("BOTTOM", lane, "BOTTOMLEFT", 2 + w * restTo / max, 2) end
+
     local pct = max > 0 and cur / max * 100 or 0
-    if exhaust and exhaust > 0 then
-        text:SetFormattedText("Stufe %d  ·  %s / %s  ·  %.1f%%  ·  erholt %.0f%%", UnitLevel("player"),
-            BreakUpLargeNumbers(cur), BreakUpLargeNumbers(max), pct, exhaust / max * 100)
+    local parts = {}
+    local levelText = ("Stufe %d"):format(UnitLevel("player") or 0)
+    local numbers = ("%s / %s"):format(BreakUpLargeNumbers(cur), BreakUpLargeNumbers(max))
+    local percent = ("%.1f\194\160%%"):format(pct)
+    local restText = (exhaust and exhaust > 0 and max > 0) and ("erholt %.0f\194\160%%"):format(exhaust / max * 100) or nil
+    if o.show.level then parts[#parts + 1] = levelText end
+    if o.show.numbers then parts[#parts + 1] = numbers end
+    if o.show.percent then parts[#parts + 1] = percent end
+    if o.show.rested and restText then parts[#parts + 1] = restText end
+    line:SetText(table.concat(parts, "  ·  "))
+    left:SetText(o.show.level and levelText or "")
+    local centre = {}
+    if o.show.numbers then centre[#centre + 1] = numbers end
+    if o.show.rested and restText then centre[#centre + 1] = restText end
+    mid:SetText(table.concat(centre, "  ·  "))
+    right:SetText(o.show.percent and percent or "")
+end
+
+-- Beside the bar: on the side facing the screen centre (tested 30.11.2026: at the top edge the
+-- text above the bar was cut off).
+local function placeLine()
+    if not line then return end
+    local _, y = holder:GetCenter()
+    local top = UIParent:GetHeight()
+    line:ClearAllPoints()
+    if y and top and y > top / 2 then
+        line:SetPoint("TOP", holder, "BOTTOM", 0, -4)
     else
-        text:SetFormattedText("Stufe %d  ·  %s / %s  ·  %.1f%%", UnitLevel("player"),
-            BreakUpLargeNumbers(cur), BreakUpLargeNumbers(max), pct)
+        line:SetPoint("BOTTOM", holder, "TOP", 0, 4)
     end
 end
 
-local function statusBar(parent, color, alpha, level)
+-- Which text shows now: `hover` is true while the pointer is on the bar.
+local function showText(hover)
+    local o = cfg()
+    local on = o.text == "always" or (o.text == "hover" and hover)
+    local inBar = inside()
+    line:SetShown(on and not inBar)
+    left:SetShown(on and inBar)
+    mid:SetShown(on and inBar)
+    right:SetShown(on and inBar)
+    if on and not inBar then placeLine() end
+end
+
+local function layoutTicks()
+    local o = cfg()
+    local n = o.ticks or 0
+    local w = o.width - 4
+    for i = 1, math.max(#ticks, n) do
+        local t = ticks[i]
+        if i < n then
+            if not t then
+                t = bar:CreateTexture(nil, "OVERLAY")
+                t:SetTexture(Theme.bar)
+                t:SetWidth(1)
+                ticks[i] = t
+            end
+            t:ClearAllPoints()
+            t:SetPoint("TOP", lane, "TOPLEFT", 2 + w * i / n, -3)
+            t:SetPoint("BOTTOM", lane, "BOTTOMLEFT", 2 + w * i / n, 3)
+            -- Quiet notches: dark on the fill, a hairline on the empty lane.
+            t:SetVertexColor(0, 0, 0, 0.35)
+            t:Show()
+        elseif t then
+            t:Hide()
+        end
+    end
+end
+
+local function statusBar(parent, level)
     local sb = CreateFrame("StatusBar", nil, parent)
     sb:SetStatusBarTexture(Theme.bar)
-    sb:SetStatusBarColor(color[1], color[2], color[3], alpha or 1)
-    sb:SetPoint("TOPLEFT", 1, -1)
-    sb:SetPoint("BOTTOMRIGHT", -1, 1)
+    sb:SetPoint("TOPLEFT", 2, -2)
+    sb:SetPoint("BOTTOMRIGHT", -2, 2)
     sb:SetFrameLevel(parent:GetFrameLevel() + level)
     return sb
 end
 
--- The text goes on the side facing the screen centre: above the bar in the lower half, below it in
--- the upper half (tested 30.11.2026: dragged to the top edge, the text above was cut off).
-local function placeText()
-    if not text then return end
-    local _, y = holder:GetCenter()
-    local top = UIParent:GetHeight()
-    text:ClearAllPoints()
-    if y and top and y > top / 2 then
-        text:SetPoint("TOP", holder, "BOTTOM", 0, -4)
-    else
-        text:SetPoint("BOTTOM", holder, "TOP", 0, 4)
-    end
-end
-
-local function build(cfg)
+local function build()
     holder = CreateFrame("Frame", nil, UIParent)
-    holder:SetSize(cfg.width, cfg.height)
     holder:SetFrameStrata("LOW")
-    -- DESIGN.md: the lane (Bahn) shows where 100 % lies; a well with a hairline, square (a mark).
-    Theme:Plate(holder, { grad = Theme.grad.bar, ring = C.hairStrong })
+    lane = holder
+    -- DESIGN.md: the lane (Bahn) shows where 100 % lies; a well with a fine ring.
+    Theme:Plate(holder, { radius = Theme.radius.control, grad = Theme.grad.bar, ring = C.hairStrong })
+    holder:SetSize(cfg().width, cfg().height)
 
-    -- Rested under the XP fill, both above the holder's plate.
-    rested = statusBar(holder, C.lite, 0.22, 1)
-    bar = statusBar(holder, C.amber, 1, 2)
-
-    -- Metal sheen of the fill (--fill-tex-kompakt): a light top edge and a dark bottom edge.
+    rested = statusBar(holder, 1)
+    bar = statusBar(holder, 2)
     local fill = bar:GetStatusBarTexture()
-    local top = bar:CreateTexture(nil, "ARTWORK")
-    top:SetTexture(Theme.bar)
-    top:SetVertexColor(1, 1, 1, 0.5)
-    top:SetHeight(1)
-    top:SetPoint("TOPLEFT", fill, "TOPLEFT")
-    top:SetPoint("TOPRIGHT", fill, "TOPRIGHT")
-    local bottom = bar:CreateTexture(nil, "ARTWORK")
-    bottom:SetTexture(Theme.bar)
-    bottom:SetVertexColor(0, 0, 0, 0.4)
-    bottom:SetHeight(1)
-    bottom:SetPoint("BOTTOMLEFT", fill, "BOTTOMLEFT")
-    bottom:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
 
-    -- The glow at the end of the bar (--bar-glow, one of the four allowed glows).
-    local glow = bar:CreateTexture(nil, "OVERLAY")
+    -- Metal sheen of the fill: a light top edge.
+    sheen = bar:CreateTexture(nil, "ARTWORK")
+    sheen:SetTexture(Theme.bar)
+    sheen:SetVertexColor(1, 1, 1, 0.35)
+    sheen:SetHeight(1)
+    sheen:SetPoint("TOPLEFT", fill, "TOPLEFT")
+    sheen:SetPoint("TOPRIGHT", fill, "TOPRIGHT")
+
+    -- The glow at the end of the fill (--bar-glow) and a fine bright edge.
+    glow = bar:CreateTexture(nil, "OVERLAY")
     glow:SetTexture(Theme.bar)
     glow:SetBlendMode("ADD")
-    glow:SetWidth(8)
+    glow:SetWidth(10)
     glow:SetPoint("TOPRIGHT", fill, "TOPRIGHT")
     glow:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
-    local e = C.amber
-    glow:SetGradient("HORIZONTAL", CreateColor(e[1], e[2], e[3], 0), CreateColor(e[1], e[2], e[3], 0.55))
-    local spark = bar:CreateTexture(nil, "OVERLAY")
+    spark = bar:CreateTexture(nil, "OVERLAY")
     local l = C.lite
     spark:SetTexture(Theme.bar)
     spark:SetVertexColor(l[1], l[2], l[3], 1)
@@ -114,31 +221,47 @@ local function build(cfg)
     spark:SetPoint("TOPRIGHT", fill, "TOPRIGHT")
     spark:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
 
-    local h = C.hairStrong
-    for i = 1, 9 do
-        local tick = bar:CreateTexture(nil, "OVERLAY")
-        tick:SetTexture(Theme.bar)
-        tick:SetVertexColor(h[1], h[2], h[3], h[4])
-        tick:SetWidth(1)
-        tick:SetPoint("TOP", holder, "TOPLEFT", cfg.width * i / 10, -1)
-        tick:SetPoint("BOTTOM", holder, "BOTTOMLEFT", cfg.width * i / 10, 1)
-    end
+    -- Where the rested XP ends.
+    restMark = rested:CreateTexture(nil, "OVERLAY")
+    restMark:SetTexture(Theme.bar)
+    restMark:SetWidth(1)
 
-    text = Theme:Text(bar, nil, C.inkSoft, "hint")
-    M._text = text  -- for tests
-    placeText()
-    text:SetShown(cfg.alwaysText)
+    -- Text: on a frame above the fill so the bar never covers it.
+    local textLayer = CreateFrame("Frame", nil, holder)
+    textLayer:SetAllPoints()
+    textLayer:SetFrameLevel(holder:GetFrameLevel() + 5)
+    left = Theme:Text(textLayer, nil, C.text, "labelBold")
+    left:SetPoint("LEFT", 8, 0)
+    right = Theme:Text(textLayer, nil, C.lite, "labelBold")
+    right:SetPoint("RIGHT", -8, 0)
+    mid = Theme:Text(textLayer, nil, C.text, "label")
+    mid:SetPoint("CENTER", 0, 0)
+    line = Theme:Text(textLayer, nil, C.inkSoft, "hint")
+    M._text = line  -- for tests
+
     holder:SetClampedToScreen(true)
     holder:EnableMouse(true)
-    holder:SetScript("OnEnter", function()
-        placeText()
-        text:Show()
-    end)
-    holder:SetScript("OnLeave", function() text:SetShown(cfg.alwaysText) end)
+    holder:SetScript("OnEnter", function() showText(true) end)
+    holder:SetScript("OnLeave", function() showText(false) end)
 
     ns.Mover:Register(holder, "XPBar", { "BOTTOM", "BOTTOM", 0, 6 }, "Erfahrungsbalken")
-    -- After a move (Mover re-applies the point) the side of the text may change.
-    hooksecurefunc(holder, "SetPoint", placeText)
+    -- After a move (Mover re-applies the point) the side of the line may change.
+    hooksecurefunc(holder, "SetPoint", placeLine)
+end
+
+-- Size, colours, ticks and text after a change in the options.
+function M:Apply()
+    if not holder then return end
+    local o = cfg()
+    holder:SetSize(o.width, o.height)
+    local font = math.max(10, math.min(Theme.fs.base, o.height - 3))
+    Theme:SetRole(left, "labelBold", C.text, font)
+    Theme:SetRole(mid, "label", C.text, font)
+    Theme:SetRole(right, "labelBold", C.lite, font)
+    paintFill()
+    layoutTicks()
+    showText(holder:IsMouseOver() and true or false)
+    update()
 end
 
 -- Blizzard's own XP/reputation bars. Fading by alpha does not hold: the containers fade back in
@@ -155,17 +278,24 @@ local function hideBlizzard()
 end
 
 local EVENTS = { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD",
-    "ENABLE_XP_GAIN", "DISABLE_XP_GAIN" }
+    "ENABLE_XP_GAIN", "DISABLE_XP_GAIN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }
 
 function M:OnEnable()
-    local cfg = ns.Config:Get("xpbar")
-    if not holder then build(cfg) end
-    for _, e in ipairs(EVENTS) do ns.Events:Register(e, self, update) end
-    if cfg.hideBlizzard and not hidden then
+    local o = cfg()
+    if not holder then build() end
+    for _, e in ipairs(EVENTS) do
+        ns.Events:Register(e, self, function(_, event)
+            -- PLAYER_REGEN_DISABLED comes before the lockdown starts, so the event decides.
+            if event == "PLAYER_REGEN_DISABLED" then M.inCombat = true
+            elseif event == "PLAYER_REGEN_ENABLED" then M.inCombat = false end
+            update()
+        end)
+    end
+    if o.hideBlizzard and not hidden then
         hidden = true
         hideBlizzard()
     end
-    update()
+    self:Apply()
 end
 
 function M:OnDisable()

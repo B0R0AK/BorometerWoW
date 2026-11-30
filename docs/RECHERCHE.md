@@ -180,4 +180,5 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D26 | Einheitenfenster neu: Name/Stufe bleiben aus (auch nach Stufenaufstieg, Fahrzeug, Zielwechsel); flache Balken behalten ihre Farbe nach Kraftwechsel (Druide Gestalt) und Klassifizierung (Elite-Ziel); Abzeichen der Stufe liegt hinter der Zahl, nicht davor | UnitFrames |
 | D27 | „‹ Zurück“ in Skins, Damage Meter, Minimap, Einheitenfenster, Glutring; Minimap-Knopf: Klicks, Ziehen, Position nach /reload, bei 4:3 und 16:9 sichtbar, nicht in der Addon-Tasche | Widgets, Minimap |
 | D28 | Minimap breit: Edit-Mode-Kasten so hoch wie die Karte, unten an den Rand ziehbar; Position nach /reload; Sonne, Zoom, Questsymbole am Rand; kein Taint-Fehler beim Verlassen des Edit Mode | Minimap |
+| D29 | Erfahrungsbalken: Verlauf der Füllung sichtbar (SetGradient auf der StatusBar-Textur), Text im Balken lesbar bei 14–30 px, Erholt-Marke an der richtigen Stelle, im Kampf ausblenden | XPBar |
 

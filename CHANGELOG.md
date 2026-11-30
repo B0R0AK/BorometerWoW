@@ -60,4 +60,5 @@
 - Alle Borometer-Fenster (außer dem Menü) haben „‹ Zurück“: zum Fenster davor, sonst ins Menü.
 - Eigener Minimap-Knopf: Linksklick Menü, Rechtsklick Addon-Tasche, ziehen verschiebt; an/aus und „Knopf an den Rand“ unter `/bm minimap`.
 - Minimap 4:3 und 16:9: Blizzards Kartenbehälter wird so hoch wie die sichtbare Karte, der Kasten im Edit Mode schrumpft mit und die Karte lässt sich bis an den unteren Rand ziehen.
+- Erfahrungsbalken neu: abgerundete Bahn, Füllung als Metallverlauf mit Glut am Ende, Erholt-Bonus blass mit Endmarke, Text im Balken (Stufe links, Zahlen mittig, Prozent rechts in Gold). Einstellungen `/bm xp` (auch im Menü): Breite, Höhe, Text immer/beim Zeigen/aus, im Balken/daneben, Teile einzeln, Farbe Glut/Klasse/Klassisch, Teilstriche 0/10/20, im Kampf ausblenden.
 
