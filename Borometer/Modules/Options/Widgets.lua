@@ -241,6 +241,16 @@ function UI.Embed(f, host)
     end
     f:SetMovable(false)
     f:RegisterForDrag()
+    -- A dialog is clamped to the screen; as a page that kept it from scrolling and shifted it when
+    -- the window moved (tested 30.11.2026).
+    f:SetClampedToScreen(false)
+    -- The wheel over the page scrolls the settings window.
+    f:EnableMouseWheel(true)
+    f:SetScript("OnMouseWheel", function(_, delta)
+        local sf = host:GetParent()
+        local handler = sf and sf:GetScript("OnMouseWheel")
+        if handler then handler(sf, delta) end
+    end)
     f.embedded = true
     f:Show()
     return f

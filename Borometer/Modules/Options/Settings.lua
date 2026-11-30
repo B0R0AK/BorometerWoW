@@ -26,6 +26,11 @@ local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) 
 local function sheet(width)
     local f = CreateFrame("Frame", nil, body)
     f:SetWidth(width)
+    f:EnableMouseWheel(true)
+    f:SetScript("OnMouseWheel", function(_, delta)
+        local handler = scroll:GetScript("OnMouseWheel")
+        if handler then handler(scroll, delta) end
+    end)
     local y, controls = -4, {}
     local api = {}
     function api.section(text, note)
