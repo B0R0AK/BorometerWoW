@@ -12,7 +12,7 @@ local Theme = ns.Theme
 local C = Theme.color
 
 ns.Config:Register("skinLook", { alpha = 1, border = "hair", titleSize = 17, questDark = true, per = {},
-    prevContrast = nil })
+    prevContrast = nil, questFont = true })
 
 local function cfg() return ns.Config:Get("skinLook") end
 local windows = {}   -- name -> { frame, plate, title, clear }
@@ -120,5 +120,31 @@ function Skin.ApplyQuestDark()
     end
 end
 
+-- Borometer's type in quest texts (Blizzard's font objects, so quest log, quest window, gossip and
+-- the map's quest details all follow): titles in the display face, text in the body face. Font
+-- objects keep the change until /reload; switching it off needs a reload.
+local QUEST_TITLES = { "QuestTitleFont", "QuestTitleFontBlackShadow", "QuestFont_Huge", "QuestFont_Shadow_Huge" }
+local QUEST_TEXTS = { "QuestFont", "QuestFontLeft", "QuestFontNormalSmall" }
+function Skin.ApplyQuestFonts()
+    if not cfg().questFont then return end
+    for _, name in ipairs(QUEST_TITLES) do
+        local f = _G[name]
+        if type(f) == "table" and f.SetFont then
+            local _, size = f:GetFont()
+            f:SetFont(Theme.display, math.max(15, size or 18), "")
+        end
+    end
+    for _, name in ipairs(QUEST_TEXTS) do
+        local f = _G[name]
+        if type(f) == "table" and f.SetFont then
+            local _, size = f:GetFont()
+            f:SetFont(Theme.body, math.max(12, (size or 13) + 0.5), "")
+        end
+    end
+end
+
 local owner = {}
-ns.Events:Register("PLAYER_LOGIN", owner, function() Skin.ApplyQuestDark() end)
+ns.Events:Register("PLAYER_LOGIN", owner, function()
+    Skin.ApplyQuestDark()
+    Skin.ApplyQuestFonts()
+end)

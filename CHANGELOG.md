@@ -89,4 +89,6 @@
 - Dunkles Quest-, Gesprächs- und Buchfenster: Blizzards Einstellung „Questtext-Kontrast: dunkel“ mit heller Schrift, die Pergament-Hintergründe aus, Borometers Fläche darunter; ausgeschaltet kehrt der alte Wert zurück.
 - Neue Seite „Fenster“: Deckkraft, Rahmenfarbe und Titelgröße für alle Fenster-Skins oder für ein Fenster allein.
 - Einheitenfenster: ein Wechsel der Lebenstext-Anzeige (Zahl, Prozent, beides) wirkt sofort, nicht erst über „Aus“.
+- Schließen-Knöpfe aller Fenster-Skins: Blizzards Rahmen um das Kreuz ganz aus, ein ruhiges „ד, golden unter dem Mauszeiger.
+- Questtexte in Borometers Schriften (Überschriften Anton, Text Source Sans 3) im Questfenster, Questlog, Gespräch und den Kartendetails; abschaltbar unter Fenster.
 

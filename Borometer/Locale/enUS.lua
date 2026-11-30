@@ -377,3 +377,5 @@ T["Alle Fenster"] = "All windows"
 T["(noch kein Fenster geöffnet)"] = "(no window opened yet)"
 T["Wie alle Fenster"] = "Same as all windows"
 T["Die Liste zeigt die Fenster, die seit dem Laden einmal offen waren. Welche Fenster einen Skin bekommen, steht auf der Seite „Skins“."] = "The list shows the windows opened at least once since loading. Which windows get a skin is set on the \"Skins\" page."
+T["Borometer-Schrift in Questtexten (Ausschalten wirkt nach dem Neuladen)"] = "Borometer's fonts in quest texts (turning off takes effect after a reload)"
+

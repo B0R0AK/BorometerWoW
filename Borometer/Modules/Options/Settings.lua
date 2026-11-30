@@ -248,6 +248,8 @@ local function buildWindows()
     s.section("Quest- und Gesprächsfenster")
     s.check("Dunkel mit heller Schrift (statt Pergament)", cfgGet("skinLook", "questDark"), cfgSet("skinLook", "questDark"),
         function() Skin.ApplyQuestDark() end)
+    s.check("Borometer-Schrift in Questtexten (Ausschalten wirkt nach dem Neuladen)", cfgGet("skinLook", "questFont"),
+        cfgSet("skinLook", "questFont"), function() Skin.ApplyQuestFonts() end)
     s.note("Nutzt Blizzards Barrierefreiheits-Einstellung „Questtext-Kontrast“; ausgeschaltet kehrt dein alter Wert zurück. "
         .. "Fenster, die schon offen waren, zeigen den Hintergrund nach dem Neuladen richtig.")
 

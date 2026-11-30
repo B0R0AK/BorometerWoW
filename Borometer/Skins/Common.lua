@@ -61,13 +61,18 @@ end
 -- Atlases are re-set on state changes, vertex color and desaturation survive that.
 function Skin.CloseButton(button)
     if not Skin.Once(button) then return end
-    local normal = button:GetNormalTexture()
-    Skin.Tint(normal, C.dim, true)
-    Skin.Tint(button:GetPushedTexture(), C.amber, true)
-    Skin.Tint(button:GetDisabledTexture(), C.ridge, true)
-    Skin.Hide(button:GetHighlightTexture())
-    button:HookScript("OnEnter", function() Skin.Tint(normal, C.gold, true) end)
-    button:HookScript("OnLeave", function() Skin.Tint(normal, C.dim, true) end)
+    -- Blizzard's close atlases carry their own frame (silver box, red button); tinting left that
+    -- box visible (tested 30.11.2026, quest window). Now all its textures go (alpha survives the
+    -- atlas changes on press and hover) and a quiet "×" glyph takes their place, gold under the pointer.
+    for _, tex in ipairs({ button:GetNormalTexture(), button:GetPushedTexture(), button:GetDisabledTexture(),
+        button:GetHighlightTexture() }) do
+        if isWidget(tex) then tex:SetAlpha(0) end
+    end
+    local glyph = Theme:Text(button, Theme.fs.lg, C.dim, "label")
+    glyph:SetPoint("CENTER", 0, 1)
+    glyph:SetText("×")
+    button:HookScript("OnEnter", function() Theme:SetRole(glyph, "label", C.gold, Theme.fs.lg) end)
+    button:HookScript("OnLeave", function() Theme:SetRole(glyph, "label", C.dim, Theme.fs.lg) end)
 end
 
 -- Button (DESIGN.md, Buttons): a forged plate, quiet at rest. lift-2, 1px cool ring, gold light
