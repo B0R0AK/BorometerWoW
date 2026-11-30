@@ -35,7 +35,7 @@ local function barDefaults(i)
     local vertical = i == 4 or i == 5
     return { enabled = true, columns = vertical and 1 or 12, size = 38, spacing = 4, alpha = 1, fade = false }
 end
-local defaults = { takeover = true, bars = {} }
+local defaults = { takeover = true, bars = {}, hotkeySize = 12, countSize = 14, showHotkey = true, showMacroName = true }
 for i = 1, #BARS do defaults.bars[i] = barDefaults(i) end
 ns.Config:Register("actionbars", defaults)
 

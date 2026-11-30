@@ -13,6 +13,7 @@ local BARS = { "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightB
     "MultiBarRightButton", "MultiBar5Button", "MultiBar6Button", "MultiBar7Button", "StanceButton",
     "PetActionButton" }
 
+local styled = {}
 local function styleButton(b)
     if not Skin.Once(b) then return end
     -- Frame art: slot, background, the rounded frame and its pushed variant.
@@ -60,17 +61,54 @@ local function styleButton(b)
     b:HookScript("OnLeave", function() plate:SetRing(C.hairStrong) end)
     -- Active (stance, auto attack, toggled): Blizzard's checked frame, tinted gold.
     Skin.Tint(b:GetCheckedTexture(), C.gold, true)
+    styled[#styled + 1] = b
+    Skin.ActionText(b)
+end
+
+-- Key binding, count and macro name: light bold type with a black outline, so it reads on bright
+-- icons too (tested 30.11.2026: small smoke-grey text without outline vanished on the icons).
+-- Sizes from the action bar settings. Blizzard tints the key binding red when out of range; the
+-- tint is a vertex colour on top of ours and stays.
+function Skin.ActionText(b)
+    local o = ns.Config:Get("actionbars")
+    local key, count, name = b.HotKey, b.Count, b.Name
     local text = b.TextOverlayContainer
-    if Skin.IsWidget(b.HotKey) then Skin.Font(b.HotKey, "hint", C.dim) end
-    if Skin.IsWidget(b.Count) then Skin.Font(b.Count, "value", C.inkHi) end
-    if Skin.IsWidget(b.Name) then Skin.Font(b.Name, "hint", C.inkSoft) end
     if Skin.IsWidget(text) then
-        if Skin.IsWidget(text.HotKey) then Skin.Font(text.HotKey, "hint", C.dim) end
-        if Skin.IsWidget(text.Count) then Skin.Font(text.Count, "value", C.inkHi) end
+        key = Skin.IsWidget(text.HotKey) and text.HotKey or key
+        count = Skin.IsWidget(text.Count) and text.Count or count
+    end
+    if Skin.IsWidget(key) and type(key.SetFont) == "function" then
+        key:SetFont(Theme.bodyBold, o.hotkeySize or 12, "OUTLINE")
+        key:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
+        key:SetShadowColor(0, 0, 0, 1)
+        key:SetShadowOffset(1, -1)
+        key:ClearAllPoints()
+        key:SetPoint("TOPRIGHT", b, "TOPRIGHT", -2, -3)
+        key:SetJustifyH("RIGHT")
+        key:SetShown(o.showHotkey ~= false)
+    end
+    if Skin.IsWidget(count) and type(count.SetFont) == "function" then
+        count:SetFont(Theme.display, o.countSize or 14, "OUTLINE")
+        count:SetTextColor(C.lite[1], C.lite[2], C.lite[3])
+    end
+    if Skin.IsWidget(name) and type(name.SetFont) == "function" then
+        name:SetFont(Theme.body, 10, "OUTLINE")
+        name:SetTextColor(C.inkSoft[1], C.inkSoft[2], C.inkSoft[3])
+        name:SetShown(o.showMacroName ~= false)
     end
 end
 
+function Skin.ApplyActionText()
+    for _, b in ipairs(styled) do Skin.ActionText(b) end
+end
+
 Skin:Register("ActionBars", "Blizzard_ActionBar", function()
+    -- Blizzard shows and hides the key binding per button (range dot, no binding); our switch wins.
+    if type(ActionButton_UpdateHotkeys) == "function" then
+        hooksecurefunc("ActionButton_UpdateHotkeys", function(self)
+            if ns.Config:Get("actionbars").showHotkey == false and Skin.IsWidget(self.HotKey) then self.HotKey:Hide() end
+        end)
+    end
     for _, prefix in ipairs(BARS) do
         for i = 1, 12 do
             local b = _G[prefix .. i]

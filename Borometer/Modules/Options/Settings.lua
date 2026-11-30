@@ -349,6 +349,14 @@ local function buildActionBars()
         relayout))
     s.row("Deckkraft", UI.Stepper(f, get("alpha"), set("alpha"), 0.1, 1, 0.05, pct, relayout))
     s.check("Erst bei Maus darüber zeigen", get("fade"), set("fade"), relayout)
+
+    s.section("Schrift auf den Knöpfen", "Für alle Leisten")
+    local function text() if ns.Skin.ApplyActionText then ns.Skin.ApplyActionText() end s.refresh() end
+    local function pt(v) return ("%s pt"):format(v) end
+    s.check("Tastenbelegung zeigen", cfgGet("actionbars", "showHotkey"), cfgSet("actionbars", "showHotkey"), text)
+    s.row("Tastenbelegung", UI.Stepper(f, cfgGet("actionbars", "hotkeySize"), cfgSet("actionbars", "hotkeySize"), 8, 20, 0.5, pt, text))
+    s.row("Anzahl", UI.Stepper(f, cfgGet("actionbars", "countSize"), cfgSet("actionbars", "countSize"), 9, 22, 0.5, pt, text))
+    s.check("Makronamen zeigen", cfgGet("actionbars", "showMacroName"), cfgSet("actionbars", "showMacroName"), text)
     s.button("Verschieben", 140, function()
         if ns.Hub then ns.Hub:ToggleMovers() end
     end)

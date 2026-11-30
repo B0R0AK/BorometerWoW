@@ -1396,7 +1396,7 @@ test("action bars and auras: frame art off, square icons, nothing on secure butt
     S.fire("PLAYER_REGEN_ENABLED")
     assert(b.SlotArt.alpha == 0 and b.SlotBackground.alpha == 0 and not masked)
     assert(b.icon.coords and b.icon.coords[1] == 0.08)
-    assert(b.HotKey.font and b.HotKey.font[1] == ns.Theme.body)
+    assert(b.HotKey.font and b.HotKey.font[1] == ns.Theme.bodyBold and b.HotKey.font[3] == "OUTLINE", "key binding bold with outline")
     assert(aura.Icon.coords and aura.Count.font[1] == ns.Theme.display)
 end)
 
