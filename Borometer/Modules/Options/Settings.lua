@@ -310,7 +310,7 @@ local function build()
     reload:SetPoint("BOTTOMLEFT", 12, 40)
     local foot = Theme:Text(side, nil, C.dimmer, "hint")
     foot:SetPoint("BOTTOMLEFT", 16, 16)
-    foot:SetText("/bm help · /rl")
+    foot:SetText(("/bm help · /rl · Build %s"):format(ns.build or "?"))
 
     -- Page head.
     title = Theme:Display(frame, "section", C.text)
