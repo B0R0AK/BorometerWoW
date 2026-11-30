@@ -70,6 +70,57 @@ local function build()
     row("Farbe", choice({ { "glut", "Glut" }, { "class", "Klasse" }, { "classic", "Klassisch" } }, "color"), y)
     y = y - 32
     row("Teilstriche", choice({ { 0, "Keine" }, { 10, "10" }, { 20, "20" } }, "ticks"), y)
+    y = y - 32
+    row("Textur", UI.Dropdown(panel, 200, function()
+        local out = { { "metal", "Metall" } }
+        for _, c in ipairs(ns.Look:BarChoices()) do if c[1] ~= "gradient" then out[#out + 1] = c end end
+        return out
+    end, function() return cfg().texture end, function(v) cfg().texture = v end, apply), y)
+    y = y - 32
+    local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+    row("Deckkraft", UI.Stepper(panel, function() return cfg().plateAlpha end, function(v) cfg().plateAlpha = v end,
+        0.2, 1, 0.05, pct, apply), y)
+    y = y - 32
+    row("Rahmenfarbe", choice({ { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } }, "borderColor"), y)
+    y = y - 32
+    local function flag(label, key)
+        local c = UI.Check(panel, WIDTH - PAD * 2, label, function() return cfg()[key] end,
+            function(v) cfg()[key] = v end, function() Options:Refresh() apply() end)
+        c:SetPoint("TOPLEFT", PAD, y)
+        controls[#controls + 1] = c
+        y = y - 26
+    end
+    flag("Erholte Erfahrung im Balken zeigen", "restedBar")
+    flag("Glühen am Ende der Füllung", "glow")
+    y = y - 8
+
+    h = UI.FieldHead(panel, "Schrift")
+    h:SetPoint("TOPLEFT", PAD, y)
+    y = y - 26
+    row("Schrift", UI.Dropdown(panel, 200, function()
+        local out = { { "body", "Textschrift" }, { "display", "Überschrift (Anton)" } }
+        for _, f in ipairs(ns.Look:FontChoices()) do if f[1] ~= "borometer" then out[#out + 1] = f end end
+        return out
+    end, function() return cfg().textFont end, function(v) cfg().textFont = v end, apply,
+        function(k) return ns.Look:FontPath(k) end), y)
+    y = y - 32
+    row("Größe", UI.Stepper(panel, function() return cfg().textSize end, function(v) cfg().textSize = v end,
+        0, 20, 0.5, function(v) return v == 0 and L("Automatisch") or ("%s pt"):format(v) end, apply), y)
+    y = y - 32
+    row("Rand der Schrift", choice({ { "shadow", "Schatten" }, { "outline", "Kontur" }, { "none", "Ohne" } },
+        "textEdge"), y)
+    y = y - 32
+    row("Stufe", choice({ { "text", "Hell" }, { "accent", "Akzent" } }, "levelColor"), y)
+    y = y - 32
+    row("Prozent", choice({ { "accent", "Akzent" }, { "text", "Hell" } }, "percentColor"), y)
+    y = y - 32
+    row("Zahlen", choice({ { "full", "12.345" }, { "short", "12.3k" } }, "numberFormat"), y)
+    y = y - 34
+
+    h = UI.FieldHead(panel, "Höchststufe")
+    h:SetPoint("TOPLEFT", PAD, y)
+    y = y - 26
+    row("Dann zeigen", choice({ { "rep", "Beobachteten Ruf" }, { "hide", "Nichts" } }, "atMax"), y)
     y = y - 34
     local combat = UI.Check(panel, WIDTH - PAD * 2, "Im Kampf ausblenden",
         function() return cfg().hideInCombat end, function(v) cfg().hideInCombat = v end,
@@ -78,7 +129,7 @@ local function build()
     controls[#controls + 1] = combat
     y = y - 30
     local move = UI.Button(panel, "Verschieben", 120, function()
-        panel:Hide()
+        if BorometerSettings then BorometerSettings:Hide() end
         if ns.Hub then ns.Hub:ToggleMovers() end
     end)
     move:SetPoint("TOPLEFT", PAD, y)

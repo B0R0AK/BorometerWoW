@@ -1379,6 +1379,30 @@ test("minimap: new settings apply (head, colours, wheel, auto zoom, coords, cloc
     SlashCmdList.BOROMETER("minimap")
 end)
 
+test("xpbar: new settings and the watched reputation at max level", function()
+    local o = ns.Config:Get("xpbar")
+    o.texture, o.textSize, o.textEdge, o.levelColor, o.percentColor = "flat", 12, "outline", "accent", "text"
+    o.numberFormat, o.restedBar, o.glow, o.plateAlpha, o.borderColor = "short", false, false, 0.5, "class"
+    ns.XPBar:Apply()
+    S.xp.capped = true
+    C_Reputation = { GetWatchedFactionData = function()
+        return { name = "Orgrimmar", reaction = 5, currentReactionThreshold = 3000, nextReactionThreshold = 9000,
+            currentStanding = 4500 }
+    end }
+    S.fire("UPDATE_FACTION")
+    assert(ns.XPBar.mode == "rep", "reputation at max level")
+    o.atMax = "hide"
+    S.fire("UPDATE_FACTION")
+    S.xp.capped = false
+    o.atMax = "rep"
+    o.texture, o.textSize, o.textEdge, o.levelColor, o.percentColor = "metal", 0, "shadow", "text", "accent"
+    o.numberFormat, o.restedBar, o.glow, o.plateAlpha, o.borderColor = "full", true, true, 1, "hair"
+    ns.XPBar:Apply()
+    S.fire("PLAYER_XP_UPDATE")
+    assert(ns.XPBar.mode == "xp")
+    SlashCmdList.BOROMETER("xp")
+end)
+
 test("language: English labels through ns.L and the widgets, German key as fallback", function()
     local g = ns.Config:Get("general")
     g.language = "en"

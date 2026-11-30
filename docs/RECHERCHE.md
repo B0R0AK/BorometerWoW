@@ -187,4 +187,5 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D33 | Meter-Optionen live: Verlauf und LSM-Textur auf der Füllung ohne Taint/Fehler im Kampf (SetTexture/SetGradient auf Blizzards Fülltextur), Namen in Zeilenfarbe, Zahlen in Akzent, Schatten statt Kontur, schwarzer Fensterhintergrund folgt Edit-Mode-Transparenz | DamageMeterSkin |
 | D34 | Einheitenfenster-Optionen: Statustext-CVars wirken sofort; Lebenstext im Kampf (geheime Werte) mit eigener Schrift ohne Fehler; ausgeblendeter Text bleibt aus; Verlauf auf Leben/Mana; Name des Ziels in Klassenfarbe wechselt mit dem Ziel | UnitFrames |
 | D35 | Minimap-Optionen: Zonenname in Akzent bleibt nach Zonenwechsel; Koordinaten draußen korrekt, in Instanzen leer ohne Fehler; Auto-Zoom setzt nach der Zeit auf 0; Mausrad aus; Uhr 24 h/Ortszeit wirkt sofort | Minimap |
+| D36 | Erfahrungsbalken: Ruf auf Höchststufe (C_Reputation.GetWatchedFactionData in Forever? Name/Stufe/Fortschritt stimmen, Wechsel des beobachteten Rufs aktualisiert); flache und LSM-Textur, Kurzzahlen | XPBar |
 

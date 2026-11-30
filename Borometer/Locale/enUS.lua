@@ -355,3 +355,12 @@ T["Ortszeit statt Serverzeit"] = "Local time instead of server time"
 T["Spalten"] = "Columns"
 T["Knopfgröße"] = "Button size"
 
+-- Experience bar, more settings
+T["Metall"] = "Metal"
+T["Erholte Erfahrung im Balken zeigen"] = "Show rested experience in the bar"
+T["Glühen am Ende der Füllung"] = "Glow at the end of the fill"
+T["Höchststufe"] = "Max level"
+T["Dann zeigen"] = "Then show"
+T["Beobachteten Ruf"] = "Watched reputation"
+T["Nichts"] = "Nothing"
+

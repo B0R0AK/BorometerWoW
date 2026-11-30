@@ -19,6 +19,14 @@ ns.Config:Register("xpbar", {
     ticks = 10,           -- 0 | 10 | 20
     color = "glut",       -- glut | class | classic
     hideInCombat = false,
+    -- Added 30.11.2026 (wish: more settings):
+    atMax = "rep",        -- at max level: rep (the watched reputation) | hide
+    texture = "metal",    -- metal (gradient with sheen) | flat | a LibSharedMedia status bar
+    textFont = "body", textSize = 0, textEdge = "shadow",   -- size 0 = from the bar height; outline | shadow | none
+    levelColor = "text", percentColor = "accent",           -- text | accent
+    numberFormat = "full",  -- full (12,345) | short (12.3k)
+    restedBar = true, glow = true,
+    plateAlpha = 1, borderColor = "hair",                   -- hair | accent | class
 })
 
 local INSIDE_MIN = 14  -- below this height the text goes beside the bar
@@ -62,9 +70,21 @@ end
 
 local function paintFill()
     local top, bottom = fillColors()
+    local o = cfg()
     local tex = bar:GetStatusBarTexture()
-    tex:SetVertexColor(1, 1, 1, 1)
-    tex:SetGradient("VERTICAL", CreateColor(bottom[1], bottom[2], bottom[3], 1), CreateColor(top[1], top[2], top[3], 1))
+    local file = (o.texture == "metal" or o.texture == "flat" or o.texture == nil) and Theme.bar
+        or (ns.Look and ns.Look:BarPath(o.texture)) or Theme.bar
+    tex:SetTexture(file)
+    rested:GetStatusBarTexture():SetTexture(file)
+    if o.texture == "flat" then
+        tex:SetVertexColor(top[1] * 0.85 + bottom[1] * 0.15, top[2] * 0.85 + bottom[2] * 0.15, top[3] * 0.85 + bottom[3] * 0.15, 1)
+    else
+        tex:SetVertexColor(1, 1, 1, 1)
+        tex:SetGradient("VERTICAL", CreateColor(bottom[1], bottom[2], bottom[3], 1), CreateColor(top[1], top[2], top[3], 1))
+    end
+    sheen:SetShown(o.texture == "metal" or o.texture == nil)
+    glow:SetShown(o.glow ~= false)
+    spark:SetShown(o.glow ~= false)
     glow:SetGradient("HORIZONTAL", CreateColor(top[1], top[2], top[3], 0), CreateColor(top[1], top[2], top[3], 0.5))
     local r = rested:GetStatusBarTexture()
     r:SetVertexColor(top[1], top[2], top[3], 0.28)
@@ -77,15 +97,17 @@ end
 
 local function update()
     if not holder then return end
-    if atMax() then
-        holder:Hide()
-        return
-    end
     if cfg().hideInCombat and M.inCombat then
         holder:Hide()
         return
     end
+    if atMax() then
+        if cfg().atMax == "rep" and M.ShowReputation and M.ShowReputation() then return end
+        holder:Hide()
+        return
+    end
     holder:Show()
+    M.mode = "xp"
     local cur, max, exhaust = UnitXP("player"), UnitXPMax("player"), GetXPExhaustion()
     bar:SetMinMaxValues(0, max)
     bar:SetValue(cur)
@@ -102,16 +124,17 @@ local function update()
     end
     local o = cfg()
     local restTo = math.min(max, cur + (exhaust or 0))
-    rested:SetValue(restTo)
+    rested:SetValue(o.restedBar and restTo or 0)
     local w = o.width - 4
-    restMark:SetShown(exhaust and exhaust > 0 and max > 0 and restTo < max)
+    restMark:SetShown(o.restedBar and exhaust and exhaust > 0 and max > 0 and restTo < max)
     if max > 0 then restMark:SetPoint("TOP", lane, "TOPLEFT", 2 + w * restTo / max, -2) end
     if max > 0 then restMark:SetPoint("BOTTOM", lane, "BOTTOMLEFT", 2 + w * restTo / max, 2) end
 
     local pct = max > 0 and cur / max * 100 or 0
     local parts = {}
     local levelText = L("Stufe %d"):format(UnitLevel("player") or 0)
-    local numbers = ("%s / %s"):format(BreakUpLargeNumbers(cur), BreakUpLargeNumbers(max))
+    local fmt = o.numberFormat == "short" and Theme.Short or BreakUpLargeNumbers
+    local numbers = ("%s / %s"):format(fmt(cur), fmt(max))
     local percent = ("%.1f\194\160%%"):format(pct)
     local restText = (exhaust and exhaust > 0 and max > 0) and L("erholt %.0f\194\160%%"):format(exhaust / max * 100) or nil
     if o.show.level then parts[#parts + 1] = levelText end
@@ -125,6 +148,32 @@ local function update()
     if o.show.rested and restText then centre[#centre + 1] = restText end
     mid:SetText(table.concat(centre, "  ·  "))
     right:SetText(o.show.percent and percent or "")
+end
+
+-- At max level: the watched reputation (Blizzard's reputation bar is hidden with its manager).
+-- Values of reputations are not secret; the guard keeps it safe anyway.
+function M.ShowReputation()
+    local data = C_Reputation and C_Reputation.GetWatchedFactionData and C_Reputation.GetWatchedFactionData()
+    if not data or not data.name then return false end
+    local lo, hi, now = data.currentReactionThreshold, data.nextReactionThreshold, data.currentStanding
+    if not (lo and hi and now) or ns.IsSecret(now) or ns.IsSecret(hi) then return false end
+    holder:Show()
+    M.mode = "rep"
+    local max, cur = math.max(1, hi - lo), math.max(0, now - lo)
+    bar:SetMinMaxValues(0, max)
+    bar:SetValue(math.min(cur, max))
+    rested:SetValue(0)
+    restMark:Hide()
+    local o = cfg()
+    local fmt = o.numberFormat == "short" and Theme.Short or BreakUpLargeNumbers
+    local standing = _G["FACTION_STANDING_LABEL" .. tostring(data.reaction)] or ""
+    local numbers = ("%s / %s"):format(fmt(cur), fmt(max))
+    local percent = ("%.1f\194\160%%"):format(cur / max * 100)
+    line:SetText(table.concat({ data.name, standing, numbers, percent }, "  ·  "))
+    left:SetText(data.name)
+    mid:SetText(o.show.numbers and ("%s  ·  %s"):format(standing, numbers) or standing)
+    right:SetText(o.show.percent and percent or "")
+    return true
 end
 
 -- Beside the bar: on the side facing the screen centre (tested 30.11.2026: at the top edge the
@@ -192,7 +241,8 @@ local function build()
     holder:SetFrameStrata("LOW")
     lane = holder
     -- DESIGN.md: the lane (Bahn) shows where 100 % lies; a well with a fine ring.
-    Theme:Plate(holder, { radius = Theme.radius.control, grad = Theme.grad.bar, ring = C.hairStrong })
+    M.plate = Theme:Plate(holder, { radius = Theme.radius.control, grad = Theme.grad.bar, ring = C.hairStrong,
+        keepRing = true })
     holder:SetSize(cfg().width, cfg().height)
 
     rested = statusBar(holder, 1)
@@ -255,10 +305,34 @@ function M:Apply()
     if not holder then return end
     local o = cfg()
     holder:SetSize(o.width, o.height)
-    local font = math.max(10, math.min(Theme.fs.base, o.height - 3))
-    Theme:SetRole(left, "labelBold", C.text, font)
+    local font = (o.textSize and o.textSize > 0) and o.textSize or math.max(10, math.min(Theme.fs.base, o.height - 3))
+    local face = ns.Look and ns.Look:FontPath(o.textFont) or Theme.bodyBold
+    local flags = o.textEdge == "outline" and "OUTLINE" or ""
+    local levelInk = o.levelColor == "accent" and C.lite or C.text
+    local pctInk = o.percentColor == "text" and C.text or C.lite
+    Theme:SetRole(left, "labelBold", levelInk, font)
     Theme:SetRole(mid, "label", C.text, font)
-    Theme:SetRole(right, "labelBold", C.lite, font)
+    Theme:SetRole(right, "labelBold", pctInk, font)
+    for _, fs in ipairs({ left, mid, right, line }) do
+        fs:SetFont(face, fs == line and math.max(9, font - 1) or font, flags)
+        if o.textEdge == "shadow" then
+            fs:SetShadowColor(0, 0, 0, 1)
+            fs:SetShadowOffset(1, -1)
+        else
+            fs:SetShadowOffset(0, 0)
+        end
+    end
+    if M.plate then
+        M.plate:SetFill(Theme.grad.bar, o.plateAlpha or 1)
+        local ring = C.hairStrong
+        if o.borderColor == "accent" then ring = C.gold
+        elseif o.borderColor == "class" then
+            local _, class = UnitClass("player")
+            local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+            if c then ring = { c.r, c.g, c.b, 1 } end
+        end
+        M.plate:SetRing(ring)
+    end
     paintFill()
     layoutTicks()
     showText(holder:IsMouseOver() and true or false)
@@ -279,7 +353,7 @@ local function hideBlizzard()
 end
 
 local EVENTS = { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD",
-    "ENABLE_XP_GAIN", "DISABLE_XP_GAIN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }
+    "ENABLE_XP_GAIN", "DISABLE_XP_GAIN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_FACTION" }
 
 function M:OnEnable()
     local o = cfg()
