@@ -175,7 +175,7 @@ local function build()
     x:SetPoint("CENTER")
     x:SetText("×")
     close:SetScript("OnClick", function() frame:Hide() end)
-    close:SetScript("OnEnter", function() Theme:SetRole(x, "label", C.gold, Theme.fs.lg) end)
+    close:SetScript("OnEnter", function() Theme:SetRole(x, "label", C.inkHi, Theme.fs.lg) end)
     close:SetScript("OnLeave", function() Theme:SetRole(x, "label", C.dim, Theme.fs.lg) end)
     ns.UI.AddBack(frame):SetPoint("RIGHT", close, "LEFT", -4, 0)
 

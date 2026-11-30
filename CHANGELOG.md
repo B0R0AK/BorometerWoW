@@ -264,3 +264,8 @@
     - Schrift der Aktionsknöpfe ändert sich nur außerhalb des Kampfes.
     - Geheime Textfarben werden nie verglichen.
     - Questkontrast und eigene Skins bleiben aus, wenn alle Skins aus sind.
+- Einheitlicher Hover überall:
+  - Knöpfe heben sich unter der Maus (hellere Fläche, helle Kante). Das gilt auch für Mikromenü, Gruppen-Knopf und Edit-Mode-Knopf.
+  - Felder, Slots, Kartenschilder und Schalter bekommen die helle Kante.
+  - Zeichen wie „×“, „‹ Zurück“, „+/–“ sowie Vergrößern und Verkleinern werden von gedämpft zu hell.
+  - Gold bleibt der Auswahl, dem aktiven Zustand, Zahlen, dem heißen Knopf und dem Eingabefokus vorbehalten. Im Verschiebemodus ist das angeklickte Element golden, unter der Maus nur hell umrandet.

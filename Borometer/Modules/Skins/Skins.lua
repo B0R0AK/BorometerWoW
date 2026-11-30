@@ -50,7 +50,7 @@ local function glyph(parent, text, onClick)
     local fs = Theme:Text(b, Theme.fs.lg, C.dim, "label")
     fs:SetPoint("CENTER")
     fs:SetText(L(text))
-    b:SetScript("OnEnter", function() Theme:SetRole(fs, "label", C.gold, Theme.fs.lg) end)
+    b:SetScript("OnEnter", function() Theme:SetRole(fs, "label", C.inkHi, Theme.fs.lg) end)
     b:SetScript("OnLeave", function() Theme:SetRole(fs, "label", C.dim, Theme.fs.lg) end)
     b:SetScript("OnClick", onClick)
     return b
@@ -85,7 +85,7 @@ local function toggle(parent, getState, setState, label)
         setState(not getState())
         M:Refresh()
     end)
-    t:SetScript("OnEnter", function() off:SetRing(C.gold) end)
+    t:SetScript("OnEnter", function() off:SetRing(C.ctlEdgeHi) end)
     t:SetScript("OnLeave", function() off:SetRing(C.hairStrong) end)
     return t
 end

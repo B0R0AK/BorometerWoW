@@ -186,11 +186,14 @@ local function createOverlay(entry)
     label:SetPoint("LEFT", 6, 0)
     label:SetText(L(entry.label))
     tag:SetSize(math.max(40, (label:GetStringWidth() or 40) + 12), 18)
+    -- Hover: the bright control edge; the selected element (arrow keys) in gold (Glut rule).
     local function hot(on)
-        on = on or selected == o
-        plate:SetRing(on and C.gold or C.ctlEdge)
-        tagPlate:SetRing(on and C.gold or C.hair)
-        label:SetTextColor((on and C.lite or C.text)[1], (on and C.lite or C.text)[2], (on and C.lite or C.text)[3])
+        local sel = selected == o
+        local ring = sel and C.gold or (on and C.ctlEdgeHi or C.ctlEdge)
+        plate:SetRing(ring)
+        tagPlate:SetRing(sel and C.gold or (on and C.ctlEdgeHi or C.hair))
+        local ink = sel and C.lite or (on and C.inkHi or C.text)
+        label:SetTextColor(ink[1], ink[2], ink[3])
     end
     o:SetScript("OnEnter", function(self)
         hot(true)

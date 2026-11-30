@@ -288,7 +288,7 @@ local function build()
         cfg().collapsed = not cfg().collapsed
         layout()
     end)
-    toggle:SetScript("OnEnter", function() glyph:SetTextColor(C.gold[1], C.gold[2], C.gold[3]) end)
+    toggle:SetScript("OnEnter", function() glyph:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3]) end)
     toggle:SetScript("OnLeave", function() glyph:SetTextColor(C.dim[1], C.dim[2], C.dim[3]) end)
     local rule = frame:CreateTexture(nil, "BORDER")
     rule:SetTexture(Theme.bar)

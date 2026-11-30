@@ -47,7 +47,7 @@ local function styleMinimize(header)
     local glyph = Theme:Text(button, Theme.fs.lg, C.dim, "label")
     glyph:SetPoint("CENTER", 0, 1)
     glyph:SetText("–")
-    button:HookScript("OnEnter", function() glyph:SetTextColor(C.gold[1], C.gold[2], C.gold[3]) end)
+    button:HookScript("OnEnter", function() glyph:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3]) end)
     button:HookScript("OnLeave", function() glyph:SetTextColor(C.dim[1], C.dim[2], C.dim[3]) end)
     if type(header.SetCollapsed) == "function" then
         hooksecurefunc(header, "SetCollapsed", function(_, collapsed) glyph:SetText(collapsed and "+" or "–") end)

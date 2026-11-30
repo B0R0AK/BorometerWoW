@@ -48,14 +48,14 @@ function UI.Button(parent, text, width, onClick)
     return b
 end
 
--- Quiet glyph button (close): smoke, gold under the pointer.
+-- Quiet glyph button (close): smoke, bright under the pointer.
 function UI.Glyph(parent, text, onClick)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(24, 24)
     local fs = Theme:Text(b, Theme.fs.lg, C.dim, "label")
     fs:SetPoint("CENTER")
     fs:SetText(text)
-    b:SetScript("OnEnter", function() Theme:SetRole(fs, "label", C.gold, Theme.fs.lg) end)
+    b:SetScript("OnEnter", function() Theme:SetRole(fs, "label", C.inkHi, Theme.fs.lg) end)
     b:SetScript("OnLeave", function() Theme:SetRole(fs, "label", C.dim, Theme.fs.lg) end)
     b:SetScript("OnClick", onClick)
     return b
@@ -90,7 +90,7 @@ function UI.Check(parent, width, label, get, set, onChange)
         set(not get())
         if onChange then onChange() end
     end)
-    t:SetScript("OnEnter", function() off:SetRing(C.gold) end)
+    t:SetScript("OnEnter", function() off:SetRing(C.ctlEdgeHi) end)
     t:SetScript("OnLeave", function() off:SetRing(C.hairStrong) end)
     return t
 end
@@ -168,7 +168,7 @@ function UI.AddBack(frame, head)
     fs:SetPoint("CENTER")
     fs:SetText(L("‹ Zurück"))
     b:SetSize(math.max(60, math.floor((fs:GetStringWidth() or 50) + 12)), 24)
-    b:SetScript("OnEnter", function() Theme:SetRole(fs, "label", C.gold) end)
+    b:SetScript("OnEnter", function() Theme:SetRole(fs, "label", C.inkHi) end)
     b:SetScript("OnLeave", function() Theme:SetRole(fs, "label", C.dim) end)
     b:SetScript("OnClick", function()
         local prev = frame.prev
@@ -376,13 +376,15 @@ function UI.EditModeButton(parent, width, onClick)
     fs:SetPoint("CENTER")
     fs:SetText(L("Edit Mode"))
     b:HookScript("OnEnter", function(self)
-        plate:SetRing(C.gold)
+        plate:SetFill(Theme.grad.lift3)
+        plate:SetRing(C.ctlEdgeHi)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(L("Blizzards Bearbeitungsmodus"))
         GameTooltip:AddLine(L("Rahmen von Blizzard und Borometer verschieben und einstellen"), 1, 1, 1, true)
         GameTooltip:Show()
     end)
     b:HookScript("OnLeave", function()
+        plate:SetFill(Theme.grad.lift2)
         plate:SetRing(C.ctlEdge)
         GameTooltip:Hide()
     end)

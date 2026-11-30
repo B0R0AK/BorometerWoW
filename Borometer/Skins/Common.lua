@@ -57,7 +57,10 @@ function Skin.Field(owner, anchor, inset)
     return Theme:Plate(owner, { anchor = anchor, inset = inset, fill = C.comb, ring = C.hair })
 end
 
--- UIPanelCloseButton: the red atlas becomes a quiet glyph in smoke, gold under the pointer.
+-- UIPanelCloseButton: the red atlas becomes a quiet glyph in smoke, bright under the pointer.
+-- Hover everywhere (unified 30.11.2026): plates lift (lift-3) with the bright control edge,
+-- rings alone take the bright edge, glyphs and text links go from smoke to bright ink. Gold is
+-- for the active choice, numbers and the one hot button only (Glut rule).
 -- Atlases are re-set on state changes, vertex color and desaturation survive that.
 function Skin.CloseButton(button)
     if not isWidget(button) then return end
@@ -80,7 +83,7 @@ function Skin.CloseButton(button)
     local glyph = Theme:Text(button, Theme.fs.lg, C.dim, "label")
     glyph:SetPoint("CENTER", 0, 1)
     glyph:SetText("×")
-    button:HookScript("OnEnter", function() Theme:SetRole(glyph, "label", C.gold, Theme.fs.lg) end)
+    button:HookScript("OnEnter", function() Theme:SetRole(glyph, "label", C.inkHi, Theme.fs.lg) end)
     button:HookScript("OnLeave", function() Theme:SetRole(glyph, "label", C.dim, Theme.fs.lg) end)
 end
 
@@ -114,7 +117,7 @@ function Skin.SizeButton(button, kind)
         for _, t in ipairs(parts) do t:SetVertexColor(c[1], c[2], c[3], 1) end
     end
     ink(C.dim)
-    button:HookScript("OnEnter", function() ink(C.gold) end)
+    button:HookScript("OnEnter", function() ink(C.inkHi) end)
     button:HookScript("OnLeave", function() ink(C.dim) end)
 end
 
@@ -187,6 +190,12 @@ end
 -- DESIGN.md's "one step lighter" alone was invisible over the game world (tested 30.11.2026).
 -- The gold wash comes from the button's highlight texture (Skin.Button); the hooks add lift-3 and
 -- the stronger ring where they survive (buttons whose scripts Blizzard does not re-set).
+-- Ring-only hover (slots, signs, toggles, cards).
+function Skin.HoverRing(frame, plate, rest)
+    frame:HookScript("OnEnter", function() plate:SetRing(C.ctlEdgeHi) end)
+    frame:HookScript("OnLeave", function() plate:SetRing(rest or C.ctlEdge) end)
+end
+
 function Skin.Hover(button, plate, fs)
     button:HookScript("OnEnter", function(self)
         if self.IsEnabled and not self:IsEnabled() then return end
