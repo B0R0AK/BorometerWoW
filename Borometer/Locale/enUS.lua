@@ -386,3 +386,7 @@ T["Abschnittstitel"] = "Section titles"
 T["Questtitel"] = "Quest titles"
 T["Ziele"] = "Objectives"
 
+-- Character window
+T["Rahmen der Ausrüstung in Qualitätsfarbe"] = "Equipment border in quality colour"
+T["Gegenstandsstufe auf der Ausrüstung"] = "Item level on equipment"
+

@@ -1432,6 +1432,22 @@ test("window skins: look per window, dark quest text, new controls recognised", 
     BorometerSettings:Hide()
 end)
 
+test("character: quality ring and item level on the slots", function()
+    local b = CreateFrame("Button", "CharacterTestSlot")
+    function b:GetID() return 16 end
+    ns.Skin.ItemSlot(b)
+    GetInventoryItemQuality = function() return 4 end
+    GetInventoryItemID = function() return 1234 end
+    ItemLocation = { CreateFromEquipmentSlot = function() return {} end }
+    C_Item = C_Item or {}
+    C_Item.DoesItemExist = function() return true end
+    C_Item.GetCurrentItemLevel = function() return 42 end
+    ITEM_QUALITY_COLORS = { [4] = { r = 0.64, g = 0.21, b = 0.93 } }
+    ns.Skin.ApplyCharacter()
+    local plate = ns.Skin.slotPlates[b]
+    assert(plate and plate.ring[1].vcolor[1] == 0.64, "epic ring")
+end)
+
 test("language: English labels through ns.L and the widgets, German key as fallback", function()
     local g = ns.Config:Get("general")
     g.language = "en"

@@ -254,6 +254,9 @@ end
 
 -- Item slots: slot art off, a square dark mark, cropped icon. The quality border (IconBorder)
 -- stays Blizzard's.
+-- Item slot plates by button, so skins can colour the ring (item quality) later.
+Skin.slotPlates = setmetatable({}, { __mode = "k" })
+
 function Skin.ItemSlot(button)
     if not Skin.Once(button) then return end
     local name = button:GetName()
@@ -262,7 +265,9 @@ function Skin.ItemSlot(button)
     Skin.Hide(button:GetNormalTexture())
     local icon = isWidget(button.icon) and button.icon or button.Icon
     if isWidget(icon) then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-    Theme:Plate(button, { fill = C.pitch, ring = C.hairStrong, inset = -1 })
+    local plate = Theme:Plate(button, { fill = C.pitch, ring = C.hairStrong, inset = -1, keepRing = true })
+    Skin.slotPlates[button] = plate
+    return plate
 end
 
 -- Dropdown (WowStyle1/2DropdownTemplate, the 11.x menu system): the text holder becomes a well,

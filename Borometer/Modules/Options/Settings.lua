@@ -253,6 +253,13 @@ local function buildWindows()
     s.note("Nutzt Blizzards Barrierefreiheits-Einstellung „Questtext-Kontrast“; ausgeschaltet kehrt dein alter Wert zurück. "
         .. "Fenster, die schon offen waren, zeigen den Hintergrund nach dem Neuladen richtig.")
 
+    s.section("Charakterfenster")
+    local function character() if Skin.ApplyCharacter then Skin.ApplyCharacter() end end
+    s.check("Rahmen der Ausrüstung in Qualitätsfarbe", cfgGet("character", "qualityRing"), cfgSet("character", "qualityRing"),
+        character)
+    s.check("Gegenstandsstufe auf der Ausrüstung", cfgGet("character", "itemLevel"), cfgSet("character", "itemLevel"),
+        character)
+
     s.section("Quest-Tracker")
     local function tracker() if Skin.ApplyTracker then Skin.ApplyTracker() end end
     s.check("Dunkle Glasfläche unter den Abschnitten", cfgGet("tracker", "glass"), cfgSet("tracker", "glass"), tracker)

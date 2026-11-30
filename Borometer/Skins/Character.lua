@@ -16,6 +16,50 @@ local MODEL_BACKGROUNDS = { "BackgroundTopLeft", "BackgroundTopRight", "Backgrou
     "BackgroundBotRight" }
 local CATEGORIES = { "ItemLevelCategory", "AttributesCategory", "EnhancementsCategory" }
 
+-- Added 30.11.2026 (wish: a nicer character window): quality ring and item level on the slots.
+ns.Config:Register("character", { qualityRing = true, itemLevel = true })
+local function cfg() return ns.Config:Get("character") end
+
+-- After Blizzard's own slot update (PaperDollItemSlotButton_Update): the ring takes the item's
+-- quality colour (from green up; Blizzard's own quality border goes), the item level sits in the
+-- lower corner in the accent (Glut-Regel: gold on numbers). Nothing here is secret.
+local levels = setmetatable({}, { __mode = "k" })
+local function updateSlot(button)
+    local plate = Skin.slotPlates[button]
+    if not plate then return end
+    local o = cfg()
+    local id = button:GetID()
+    local quality = id and GetInventoryItemQuality("player", id)
+    if Skin.IsWidget(button.IconBorder) then button.IconBorder:SetAlpha(o.qualityRing and 0 or 1) end
+    local color = C.hairStrong
+    if o.qualityRing and quality and quality >= 2 and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality] then
+        local q = ITEM_QUALITY_COLORS[quality]
+        color = { q.r, q.g, q.b, 1 }
+    end
+    plate:SetRing(color)
+    local fs = levels[button]
+    if not fs then
+        fs = Theme:Text(button, 11, C.lite, "value")
+        fs:SetDrawLayer("OVERLAY", 7)
+        fs:SetPoint("BOTTOMRIGHT", -2, 2)
+        levels[button] = fs
+    end
+    local level
+    if o.itemLevel and id and GetInventoryItemID("player", id) and ItemLocation and C_Item and C_Item.GetCurrentItemLevel then
+        local loc = ItemLocation:CreateFromEquipmentSlot(id)
+        if loc and C_Item.DoesItemExist(loc) then level = C_Item.GetCurrentItemLevel(loc) end
+    end
+    fs:SetText(level and level > 1 and tostring(level) or "")
+end
+
+function Skin.ApplyCharacter()
+    for button in pairs(Skin.slotPlates) do
+        if levels[button] ~= nil or (type(button.GetName) == "function" and tostring(button:GetName()):find("^Character")) then
+            updateSlot(button)
+        end
+    end
+end
+
 -- Hides the art of a pane host and of its art-only child frames (the divider).
 local function stripHost(host)
     if not Skin.IsWidget(host) then return end
@@ -34,6 +78,31 @@ local function styleStatRow(frame)
     if Skin.IsWidget(frame.Label) then
         Skin.Font(frame.Label, "label", C.dim)
     end
+    -- The value is a number: accent ink (DESIGN.md Glut-Regel).
+    if Skin.IsWidget(frame.Value) then Skin.Font(frame.Value, "labelBold", C.lite) end
+end
+
+-- Reputation list rows (ScrollBox elements): names in Borometer type, the bar a dark well with
+-- Blizzard's coloured fill (the colour tells the standing), headers in Anton.
+local function styleRepRow(row)
+    if not Skin.Once(row) then return end
+    if Skin.IsWidget(row.Name) then Skin.Font(row.Name, "headline", C.text) end
+    local content = row.Content
+    if not Skin.IsWidget(content) then return end
+    if Skin.IsWidget(content.Name) then Skin.Font(content.Name, "label", C.text) end
+    local bar = content.ReputationBar
+    local area = Skin.IsWidget(bar) and bar.FillArea
+    if Skin.IsWidget(area) then
+        for _, r in ipairs({ area:GetRegions() }) do
+            if Skin.IsWidget(r) and r ~= area.Fill and r.IsObjectType and r:IsObjectType("Texture")
+                and not r:IsObjectType("MaskTexture") then
+                r:SetAlpha(0)
+            end
+        end
+        Theme:Plate(area, { radius = Theme.radius.control, fill = C.well, ring = C.hairStrong })
+        if Skin.IsWidget(area.Text) then Skin.Font(area.Text, "hint", C.inkSoft) end
+    end
+    if Skin.IsWidget(content.BackgroundHighlight) then content.BackgroundHighlight:SetAlpha(0) end
 end
 
 local function styleStatsScroll(holder)
@@ -85,6 +154,14 @@ ns.Skin:Register("CharacterFrame", nil, function()
     for _, slot in ipairs(SLOTS) do
         local button = _G["Character" .. slot .. "Slot"]
         Skin.ItemSlot(button)
+        if Skin.IsWidget(button) then updateSlot(button) end
+    end
+    if type(PaperDollItemSlotButton_Update) == "function" then
+        hooksecurefunc("PaperDollItemSlotButton_Update", updateSlot)
+    end
+    local rep = ReputationFrame
+    if Skin.IsWidget(rep) and Skin.IsWidget(rep.ScrollBox) and ScrollUtil and ScrollUtil.AddInitializedFrameCallback then
+        ScrollUtil.AddInitializedFrameCallback(rep.ScrollBox, function(_, row) styleRepRow(row) end, rep, true)
     end
     styleModel()
     styleStatsPane()

@@ -189,4 +189,5 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D35 | Minimap-Optionen: Zonenname in Akzent bleibt nach Zonenwechsel; Koordinaten draußen korrekt, in Instanzen leer ohne Fehler; Auto-Zoom setzt nach der Zeit auf 0; Mausrad aus; Uhr 24 h/Ortszeit wirkt sofort | Minimap |
 | D36 | Erfahrungsbalken: Ruf auf Höchststufe (C_Reputation.GetWatchedFactionData in Forever? Name/Stufe/Fortschritt stimmen, Wechsel des beobachteten Rufs aktualisiert); flache und LSM-Textur, Kurzzahlen | XPBar |
 | D37 | Fenster-Skins: Klappmenüs (DropdownButton), Häkchen (CheckButton ≤ 36 px), ItemButton in Händler/Post/Bank/Auktionshaus sehen richtig aus, keine Fehler; dunkles Questfenster: Text hell, Hintergrund weg in Quest-, Gesprächs-, Buch- und Kartendetails; Einstellung je Fenster wirkt | Skins |
+| D38 | Charakterfenster: Qualitätsrahmen und Gegenstandsstufe stimmen nach Ausrüstungswechsel; Rufliste (ScrollBox) beim Scrollen gestylt, Balkenfarbe bleibt; keine Fehler im Kampf | Skins |
 
