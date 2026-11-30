@@ -144,3 +144,17 @@ function Theme:Backdrop(frame, edge, edgeAlpha)
     frame:SetBackdropColor(bg[1], bg[2], bg[3], 0.94)
     frame:SetBackdropBorderColor(edge[1], edge[2], edge[3], edgeAlpha or edge[4] or 1)
 end
+
+-- Short numbers (DESIGN.md, Punkt-Regel): 3.7 · 466 · 466.8k · 1.37M · 2.15B, always with a point,
+-- never an unrounded float. Blizzard's AbbreviateNumbers leaves values below 1000 untouched
+-- (tested 30.11.2026: the ring showed 3.6666666666667). Only for plain numbers, never secrets.
+function Theme.Short(n)
+    if type(n) ~= "number" or n ~= n then return "–" end
+    local a = math.abs(n)
+    if a < 10 then return ("%.1f"):format(n) end
+    if a < 1000 then return ("%d"):format(math.floor(n + 0.5)) end
+    if a < 1e6 then return ("%.1fk"):format(n / 1e3) end
+    if a < 1e9 then return ("%.2fM"):format(n / 1e6) end
+    return ("%.2fB"):format(n / 1e9)
+end
+

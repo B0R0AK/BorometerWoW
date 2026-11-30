@@ -39,9 +39,11 @@ local function same(a, b)
 end
 
 -- Draws the wedge from 12 o'clock to `fraction` of the circle and keeps it there.
+-- Tested 30.11.2026 (Forever): with SetReverse(true) the frozen swipe shows the remaining part
+-- (1 - elapsed), so the elapsed time is 1 - fraction (a single source at 100 % drew nothing).
 local function setArc(cd, fraction)
     fraction = math.min(math.max(fraction, 0.001), 0.9995)
-    cd:SetCooldown(GetTime() - fraction * SPAN, SPAN)
+    cd:SetCooldown(GetTime() - (1 - fraction) * SPAN, SPAN)
     cd:Pause()
     cd:Show()
 end
@@ -210,7 +212,7 @@ local function fill(data)
             row.name:SetText(s.name or className(s.class))
             -- Your own row: semibold (DESIGN.md marks "du" by weight, not by gold).
             Theme:SetRole(row.name, s.isPlayer and "labelBold" or "label", C.text)
-            row.value:SetText(AbbreviateNumbers(s.amount))
+            row.value:SetText(Theme.Short(s.amount))
             row.pct:SetFormattedText("%.1f %%", s.amount / total * 100)
             row:Show()
         else
@@ -250,11 +252,12 @@ function M:Refresh()
         return
     end
     local perSecond = data.duration > 0 and data.total / data.duration or 0
-    center:SetText(AbbreviateNumbers(perSecond))
+    center:SetText(Theme.Short(perSecond))
     centerSub:SetText(LABEL[key][3])
-    centerTotal:SetText(("%s %s"):format(AbbreviateNumbers(data.total), LABEL[key][1]))
-    meta:SetText(("%d:%02d  ·  %d Quellen"):format(math.floor(data.duration / 60), math.floor(data.duration % 60),
-        #data.sources))
+    centerTotal:SetText(("%s %s"):format(Theme.Short(data.total), LABEL[key][1]))
+    local n = #data.sources
+    meta:SetText(("%d:%02d  ·  %d %s"):format(math.floor(data.duration / 60), math.floor(data.duration % 60),
+        n, n == 1 and "Quelle" or "Quellen"))
     fill(data)
 end
 

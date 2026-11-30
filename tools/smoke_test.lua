@@ -56,6 +56,8 @@ MinimapCluster.ZoneTextButton = region()
 function MinimapCluster:UpdateMinimapConfig() Minimap:SetMaskTexture("ui-hud-minimap-frame-generic-mask") end
 MinimapCompassTexture = region()
 CreateFrame("Frame", "MainStatusTrackingBarContainer")
+CreateFrame("Frame", "StatusTrackingBarManager")
+StatusTrackingBarManager:RegisterEvent("UPDATE_FACTION")
 function ShowUIPanel(f) f.shown = true end
 function PanelTemplates_SelectTab() end
 function PanelTemplates_DeselectTab() end
@@ -406,7 +408,7 @@ test("ring: auto shows, arcs are cumulative and nested", function()
     local arcs = {}
     for _, w in ipairs(S.frames) do if w.kind == "Cooldown" and w.cd then arcs[#arcs + 1] = w end end
     assert(#arcs == 3, "arcs " .. #arcs)
-    local function frac(w) return (now - w.cd[1]) / w.cd[2] end
+    local function frac(w) return 1 - (now - w.cd[1]) / w.cd[2] end  -- the swipe shows 1 - elapsed
     assert(math.abs(frac(arcs[1]) - 0.5) < 1e-6 and math.abs(frac(arcs[2]) - 5 / 6) < 1e-6 and frac(arcs[3]) > 0.999)
 end)
 
@@ -517,7 +519,6 @@ test("xpbar: values, rested, max level hides, Blizzard bar faded", function()
         if w.kind == "Frame" and w.w == 520 and w.h == 10 then holder = w end
     end
     assert(holder and holder.shown, "no xp bar")
-    assert(MainStatusTrackingBarContainer.alpha == 0)
     local bars = {}
     for _, w in ipairs(S.frames) do if w.kind == "StatusBar" and w.parent == holder then bars[#bars + 1] = w end end
     assert(#bars == 2)
@@ -783,6 +784,21 @@ test("windows: title ink survives Blizzard's SetTitleColor", function()
     S.fire("ADDON_LOADED", "Blizzard_MacroUI")
     f:SetTitleColor()
     assert(f.TitleContainer.TitleText.ink[1] == C.text[1], "title went yellow")
+end)
+
+test("short numbers: rounded, point as decimal mark", function()
+    local f = ns.Theme.Short
+    assert(f(3.6666666666667) == "3.7", f(3.6666666666667))
+    assert(f(44) == "44" and f(999.6) == "1000" and f(466800) == "466.8k" and f(1370000) == "1.37M")
+    assert(f(0) == "0.0" and f(nil) == "–")
+end)
+
+test("xpbar: Blizzard's bar manager hidden and kept hidden", function()
+    local m = StatusTrackingBarManager
+    assert(m and not m.shown and next(m.events) == nil, "manager still visible or listening")
+    m:Show()
+    S.fireHooks(m, "OnShow")
+    assert(not m.shown, "shown again")
 end)
 
 print(("OK %d tests"):format(passed))

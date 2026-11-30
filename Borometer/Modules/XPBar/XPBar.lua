@@ -1,8 +1,8 @@
 local _, ns = ...
 
 -- Experience bar in Ember style: XP fill, rested overlay, ten-percent ticks, text on hover.
--- Own frame, placed with ns.Mover (/bm unlock). Blizzard's status bars stay in place and are
--- only faded out (alpha), because they belong to Edit Mode and moving or hiding them taints.
+-- Own frame, placed with ns.Mover (/bm unlock). Blizzard's bars are hidden through their manager
+-- (see hideBlizzard); the Edit Mode containers themselves are never moved.
 local M = ns:NewModule("XPBar")
 local Theme = ns.Theme
 local C = Theme.color
@@ -10,6 +10,7 @@ local C = Theme.color
 ns.Config:Register("xpbar", { width = 520, height = 10, hideBlizzard = true, alwaysText = false })
 
 local holder, bar, rested, text
+local hidden = false
 
 local function atMax()
     if IsXPUserDisabled and IsXPUserDisabled() then return true end
@@ -119,11 +120,17 @@ local function build(cfg)
     ns.Mover:Register(holder, "XPBar", { "BOTTOM", "BOTTOM", 0, 6 })
 end
 
-local function fadeBlizzard()
-    for _, name in ipairs({ "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer" }) do
-        local f = _G[name]
-        if f then f:SetAlpha(0) end
-    end
+-- Blizzard's own XP/reputation bars. Fading by alpha does not hold: the containers fade back in
+-- through their own FadeInAnimation (tested 30.11.2026, Forever: the bar came back at the top).
+-- So the manager that parents both containers is hidden, its events unregistered, and hidden
+-- again whenever something shows it. Same approach as other UI packages (ElvUI); the manager is
+-- not protected. Blizzard's calls on it (UpdateBarsShown …) keep working on a hidden frame.
+local function hideBlizzard()
+    local manager = StatusTrackingBarManager
+    if not manager then return end
+    manager:UnregisterAllEvents()
+    manager:Hide()
+    manager:HookScript("OnShow", manager.Hide)
 end
 
 local EVENTS = { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD",
@@ -133,7 +140,10 @@ function M:OnEnable()
     local cfg = ns.Config:Get("xpbar")
     if not holder then build(cfg) end
     for _, e in ipairs(EVENTS) do ns.Events:Register(e, self, update) end
-    if cfg.hideBlizzard then fadeBlizzard() end
+    if cfg.hideBlizzard and not hidden then
+        hidden = true
+        hideBlizzard()
+    end
     update()
 end
 

@@ -100,7 +100,7 @@ Gebaut: Cast-Balken, Auren (AuraContainer), Frame-Extras, Cooldown Manager, Boss
 ## Glutring (Data, Ring): im Spiel prüfen
 | # | Frage |
 |---|---|
-| R1 | `Cooldown:SetCooldown(GetTime() - f*100000, 100000)` plus `Pause()` mit `SetSwipeTexture(ring.tga)` und `SetReverse(true)`: zeigt es den Bogen 0..f im Uhrzeigersinn, bleibt er stehen, wird er von OmniCC o. Ä. überlagert? |
+| R1 | ~~`SetCooldown(GetTime() - f*SPAN, SPAN)` mit `SetReverse(true)` zeigt den Bogen 0..f?~~ **Getestet 30.11.2026 (Forever): nein**, der eingefrorene Swipe zeigt 1 − f (eine Quelle mit 100 % ergab einen leeren Ring). Code setzt jetzt `GetTime() - (1-f)*SPAN`. Offen: Lage des Bogens (ab 12 Uhr im Uhrzeigersinn?) und OmniCC. |
 | R2 | Ist die TGA (256x256, 32 Bit, oben links) ohne Rand-Artefakte sichtbar, und passt der Halo (`glow.tga`, ADD) auf den Ring? |
 | R3 | Liefert `GetAvailableCombatSessions()` aufsteigende `sessionID`? (Code nimmt die größte.) Ist die Sitzung 1 s nach `PLAYER_REGEN_ENABLED` schon Klartext (3 Versuche im Abstand 1,5 s)? |
 | R4 | Bleiben `name`/`sourceGUID` in Instanzen nach dem Kampf geheim? Dann zeigt der Ring den Klassennamen. |
@@ -153,4 +153,9 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D4 | Schlagschatten (`shadow.tga`) unter Fenstern sichtbar, aber nicht über Nachbarfenstern | Plate |
 | D5 | Kontrast der kühlen Haarlinien (`hairStrong`) über hellen Zonen (Schnee, Wüste) | alle |
 | D6 | Damage-Meter-Zeilen: Kante links und Mischfarbe bei allen vier Blizzard-Stilen, auch wenn Blizzard den Balken ausblendet | DamageMeterSkin |
+
+### Erster Spieltest (Forever, 30.11.2026)
+- Keine Lua-Fehler beim Login und beim Öffnen von Spielmenü, Charakter, Ruf, Fertigkeiten, Quest, Minimap, Damage Meter, Glutring. Schriften laden (D1 für Latein: ja).
+- Gefunden und behoben: Schlagschatten wirkt als dunkler Hof (entfernt); Spielmenü-Knöpfe rot (Pool, jetzt Post-Hook auf `InitButtons`); Titel gelb bei Ruf/Fertigkeiten (`SetTitleColor`, jetzt Post-Hook); Blizzards XP-Balken blendet sich per Animation wieder ein (jetzt `StatusTrackingBarManager` versteckt); große Ringzahl ungerundet (`AbbreviateNumbers` rundet unter 1000 nicht, jetzt `Theme.Short`); Ringbogen leer (R1).
+- Offen aus den Bildern: Questfenster zeigt noch Blizzards Pergament mit dunkler Schrift (eigener Skin nötig: Pergament aus, Schriftfarben der Questtexte hell).
 
