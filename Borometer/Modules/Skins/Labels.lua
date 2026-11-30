@@ -65,6 +65,7 @@ ns.SkinLabels = {
         DamageMeter = { "Blizzard Damage Meter", "Addons" },
         Baganator = { "Baganator", "Addons" },
         ForeverDungeonJournal = { "Forever Dungeon Journal", "Addons" },
+        Questie = { "Questie", "Addons" },
     },
 }
 

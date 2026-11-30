@@ -43,6 +43,7 @@ Skins\ActionBars.lua
 Skins\Auras.lua
 Skins\Baganator.lua
 Skins\ForeverDungeonJournal.lua
+Skins\Questie.lua
 
 Modules\Options\Widgets.lua
 

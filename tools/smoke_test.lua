@@ -805,6 +805,24 @@ test("forever dungeon journal: inner backdrops take Borometer colours and keep t
     ForeverDungeonJournalFrame = nil
 end)
 
+test("questie: tracker backdrop in Borometer colour, Questie's alpha kept", function()
+    local base = CreateFrame("Frame")
+    function base:SetBackdropColor(r, g, b, a) self.bd = { r, g, b, a } end
+    function base:SetBackdropBorderColor(r, g, b, a) self.bb = { r, g, b, a } end
+    function base:GetBackdropColor() return 0, 0, 0, 0.5 end
+    function base:GetBackdropBorderColor() return 1, 1, 1, 0 end
+    S.loaded.Questie = true
+    S.fire("ADDON_LOADED", "Questie")  -- tracker not built yet: waits
+    Questie_BaseFrame = base
+    S.update(1.1)
+    local comb = ns.Theme.color.comb
+    assert(base.bd and base.bd[1] == comb[1] and base.bd[4] == 0.5, "colour swapped, alpha kept")
+    base:SetBackdropColor(0, 0, 0, 0.2)  -- Questie fades
+    assert(base.bd[1] == comb[1] and base.bd[4] == 0.2, "fade keeps Borometer colour")
+    assert(base.bb[4] == 0, "no border while Questie has none")
+    Questie_BaseFrame = nil
+end)
+
 -- design system (Borometer DESIGN.md) ----------------------------------------------------
 test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local owner, made = S.newWidget(), {}
