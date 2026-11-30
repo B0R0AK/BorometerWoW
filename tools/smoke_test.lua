@@ -1403,6 +1403,29 @@ test("xpbar: new settings and the watched reputation at max level", function()
     SlashCmdList.BOROMETER("xp")
 end)
 
+test("window skins: look per window, dark quest text, new controls recognised", function()
+    local Skin = ns.Skin
+    local f = CreateFrame("Frame", "BorometerTestWindow")
+    Skin.current = "TestWindow"
+    Skin.Window(f)
+    Skin.current = nil
+    local o = ns.Config:Get("skinLook")
+    o.per.TestWindow = { alpha = 0.5, border = "accent" }
+    Skin.ApplyAllLooks()
+    assert(Skin.LookValue("TestWindow", "alpha") == 0.5 and Skin.LookValue("Other", "alpha") == o.alpha)
+    o.per.TestWindow = nil
+    S.cvars.QuestTextContrast = "1"
+    o.questDark = true
+    Skin.ApplyQuestDark()
+    assert(S.cvars.QuestTextContrast == "4" and o.prevContrast == "1", "dark quest text on")
+    o.questDark = false
+    Skin.ApplyQuestDark()
+    assert(S.cvars.QuestTextContrast == "1", "player's value back")
+    o.questDark = true
+    ns.Settings:Open("windows")
+    BorometerSettings:Hide()
+end)
+
 test("language: English labels through ns.L and the widgets, German key as fallback", function()
     local g = ns.Config:Get("general")
     g.language = "en"

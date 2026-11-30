@@ -50,11 +50,20 @@ local WINDOWS = {
     { "RaidParentFrame", "Blizzard_RaidFrame" },
 }
 
+local QUEST_WINDOWS = { GossipFrame = true, QuestFrame = true, QuestLogPopupDetailFrame = true, ItemTextFrame = true }
+
 for _, entry in ipairs(WINDOWS) do
     local name, addon, opts = entry[1], entry[2], entry[3]
     Skin:Register(name, addon, function()
         local frame = _G[name]
-        if Skin.IsWidget(frame) then Skin.Window(frame, opts) end
+        if not Skin.IsWidget(frame) then return end
+        Skin.Window(frame, opts)
+        -- Quest, gossip and book windows: with the dark quest text their background atlases go
+        -- (Skins/Look.lua); Blizzard sets them on show, so they are looked for on every show.
+        if QUEST_WINDOWS[name] and Skin.HideQuestBackgrounds then
+            Skin.HideQuestBackgrounds(frame)
+            frame:HookScript("OnShow", function(self) Skin.HideQuestBackgrounds(self) end)
+        end
     end)
 end
 
@@ -76,6 +85,14 @@ Skin:Register("WorldMap", "Blizzard_WorldMap", function()
         end
     end
     if Skin.IsWidget(map.NavBar) then Skin.NavBar(map.NavBar) end
+    -- Quest details beside the map carry the quest background too (QuestMapFrame.DetailsFrame).
+    if Skin.HideQuestBackgrounds and Skin.IsWidget(QuestMapFrame) then
+        Skin.HideQuestBackgrounds(QuestMapFrame)
+        QuestMapFrame:HookScript("OnShow", function(self) Skin.HideQuestBackgrounds(self) end)
+        if Skin.IsWidget(QuestMapFrame.DetailsFrame) then
+            QuestMapFrame.DetailsFrame:HookScript("OnShow", function(self) Skin.HideQuestBackgrounds(self) end)
+        end
+    end
     -- The quest log beside the map: its buttons (Back, Abandon, Share, Track), scroll bar and
     -- search box. Only this frame is walked, never the map canvas with its pins.
     if Skin.IsWidget(QuestMapFrame) then Skin.Scan(QuestMapFrame) end

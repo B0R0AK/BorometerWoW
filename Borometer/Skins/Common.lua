@@ -260,6 +260,40 @@ function Skin.ItemSlot(button)
     Theme:Plate(button, { fill = C.pitch, ring = C.hairStrong, inset = -1 })
 end
 
+-- Dropdown (WowStyle1/2DropdownTemplate, the 11.x menu system): the text holder becomes a well,
+-- the arrow smoke, the text soft ink. Blizzard re-sets the atlases on state changes; alpha and
+-- vertex colour survive that.
+function Skin.Dropdown(dd)
+    if not Skin.Once(dd) then return end
+    if isWidget(dd.Background) then dd.Background:SetAlpha(0) end
+    Theme:Plate(dd, { radius = Theme.radius.control, fill = C.well, ring = C.hairStrong })
+    if isWidget(dd.Arrow) then Skin.Tint(dd.Arrow, C.dim, true) end
+    if isWidget(dd.Text) then Skin.Font(dd.Text, "label", C.inkSoft) end
+end
+
+-- Check button (UICheckButtonTemplate and the minimal ones): the box a well with a hairline, the
+-- check in gold (DESIGN.md: gold marks the active choice), the label in text ink.
+function Skin.CheckButton(cb)
+    if not Skin.Once(cb) then return end
+    local normal, pushed = cb:GetNormalTexture(), cb:GetPushedTexture()
+    if isWidget(normal) then normal:SetAlpha(0) end
+    if isWidget(pushed) then pushed:SetAlpha(0) end
+    local box = CreateFrame("Frame", nil, cb)
+    box:SetPoint("TOPLEFT", 5, -5)
+    box:SetPoint("BOTTOMRIGHT", -5, 5)
+    box:SetFrameLevel(math.max(0, cb:GetFrameLevel() - 1))
+    Theme:Plate(box, { radius = Theme.radius.control, fill = C.wellDeep, ring = C.hairStrong })
+    local checked = cb:GetCheckedTexture()
+    if isWidget(checked) then Skin.Tint(checked, C.gold, true) end
+    local hl = cb:GetHighlightTexture()
+    if isWidget(hl) then
+        Skin.Tint(hl, C.lite, true)
+        hl:SetAlpha(0.25)
+    end
+    local text = isWidget(cb.Text) and cb.Text or (type(cb:GetName()) == "string" and _G[cb:GetName() .. "Text"])
+    if isWidget(text) then Skin.Font(text, "label", C.text) end
+end
+
 -- NavBar (breadcrumb, e.g. World > Kalimdor > Durotar): the bar becomes a well, each crumb bare
 -- text with a "›" after it, the dropdown arrow in smoke. Crumbs are created on demand in
 -- NavBar_AddButton, so the global post-hook styles every new one.

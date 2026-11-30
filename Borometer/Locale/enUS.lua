@@ -364,3 +364,16 @@ T["Dann zeigen"] = "Then show"
 T["Beobachteten Ruf"] = "Watched reputation"
 T["Nichts"] = "Nothing"
 
+
+-- Windows page
+T["Fenster"] = "Windows"
+T["Darstellung der Fenster-Skins, dunkles Questfenster"] = "Look of the window skins, dark quest window"
+T["Quest- und Gesprächsfenster"] = "Quest and gossip windows"
+T["Dunkel mit heller Schrift (statt Pergament)"] = "Dark with light text (instead of parchment)"
+T["Nutzt Blizzards Barrierefreiheits-Einstellung „Questtext-Kontrast“; ausgeschaltet kehrt dein alter Wert zurück. Fenster, die schon offen waren, zeigen den Hintergrund nach dem Neuladen richtig."] = "Uses Blizzard's accessibility setting \"Quest text contrast\"; switched off, your old value returns. Windows that were already open show the background correctly after a reload."
+T["Darstellung"] = "Look"
+T["Für alle Fenster oder für eines allein"] = "For all windows or for one alone"
+T["Alle Fenster"] = "All windows"
+T["(noch kein Fenster geöffnet)"] = "(no window opened yet)"
+T["Wie alle Fenster"] = "Same as all windows"
+T["Die Liste zeigt die Fenster, die seit dem Laden einmal offen waren. Welche Fenster einen Skin bekommen, steht auf der Seite „Skins“."] = "The list shows the windows opened at least once since loading. Which windows get a skin is set on the \"Skins\" page."

@@ -1,0 +1,124 @@
+local _, ns = ...
+
+-- Look of the skinned windows (wish 30.11.2026: settings per skin) and the dark quest text.
+-- Skin.Window files every card here under the running skin's name (Skin.current); the settings
+-- page "Fenster" sets opacity, ring colour and title size for all windows or for one of them.
+--   questDark  Blizzard's own accessibility setting "Quest text contrast" (CVar
+--              QuestTextContrast = 4: dark background, light text in quest, gossip and book
+--              windows; Blizzard colours the texts itself). Its dark background atlases
+--              (QuestBG-*, QuestDetailsBackgrounds-*) are hidden so Borometer's card shows.
+local Skin = ns.Skin
+local Theme = ns.Theme
+local C = Theme.color
+
+ns.Config:Register("skinLook", { alpha = 1, border = "hair", titleSize = 17, questDark = true, per = {},
+    prevContrast = nil })
+
+local function cfg() return ns.Config:Get("skinLook") end
+local windows = {}   -- name -> { frame, plate, title, clear }
+local order = {}
+
+function Skin.RegisterWindow(name, frame, plate, title, clear)
+    if not name then return end
+    local e = windows[name]
+    if not e then
+        e = { name = name }
+        windows[name] = e
+        order[#order + 1] = name
+    end
+    e.frame, e.plate, e.title, e.clear = frame, plate, title, clear
+    Skin.ApplyWindowLook(e)
+    return e
+end
+
+-- The value for one window: its own setting, else the one for all windows.
+function Skin.LookValue(name, key)
+    local per = name and cfg().per[name]
+    if per and per[key] ~= nil then return per[key] end
+    return cfg()[key]
+end
+
+local function ringColor(mode)
+    if mode == "accent" then return C.gold end
+    if mode == "class" then
+        local _, class = UnitClass("player")
+        local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        if c then return { c.r, c.g, c.b, 1 } end
+    end
+    return C.hairStrong
+end
+
+function Skin.TitleFont(title, entry)
+    if not Skin.IsWidget(title) then return end
+    local size = entry and Skin.LookValue(entry.name, "titleSize") or 17
+    Skin.Font(title, "section", C.text)
+    if type(title.SetFont) == "function" then title:SetFont(Theme.display, size, "OUTLINE") end
+end
+
+function Skin.ApplyWindowLook(e)
+    if not e or not e.plate then return end
+    if not e.clear then e.plate:SetFill(Theme.grad.lift1, Skin.LookValue(e.name, "alpha")) end
+    e.plate:SetRing(ringColor(Skin.LookValue(e.name, "border")))
+    if e.title then Skin.TitleFont(e.title, e) end
+end
+
+function Skin.ApplyAllLooks()
+    for _, name in ipairs(order) do Skin.ApplyWindowLook(windows[name]) end
+end
+
+-- Names of the skinned windows seen so far (for the settings page), in first-seen order.
+function Skin.WindowNames()
+    local out = {}
+    for _, n in ipairs(order) do out[#out + 1] = n end
+    return out
+end
+
+-- Dark quest text ----------------------------------------------------------------------------
+local hiddenBg = setmetatable({}, { __mode = "k" })
+
+local function isQuestBg(tex)
+    if type(tex.GetAtlas) ~= "function" then return false end
+    local atlas = tex:GetAtlas()
+    return type(atlas) == "string" and (atlas:find("^QuestBG") or atlas:find("^QuestDetailsBackgrounds")) and true
+end
+
+-- Walks a window and hides the quest background atlases (alpha survives Blizzard's SetAtlas).
+function Skin.HideQuestBackgrounds(frame, depth)
+    depth = depth or 0
+    if not Skin.IsWidget(frame) or depth > 6 then return end
+    if type(frame.IsForbidden) == "function" and frame:IsForbidden() then return end
+    if not cfg().questDark then return end
+    local ok, regions = pcall(function() return { frame:GetRegions() } end)
+    if ok then
+        for _, r in ipairs(regions) do
+            if Skin.IsWidget(r) and r.IsObjectType and r:IsObjectType("Texture") and isQuestBg(r) then
+                r:SetAlpha(0)
+                hiddenBg[r] = true
+            end
+        end
+    end
+    local ok2, children = pcall(function() return { frame:GetChildren() } end)
+    if ok2 then
+        for _, c in ipairs(children) do Skin.HideQuestBackgrounds(c, depth + 1) end
+    end
+end
+
+-- The CVar: on sets 4 and remembers the player's own value; off gives it back.
+function Skin.ApplyQuestDark()
+    if not GetCVar or not SetCVar then return end
+    local o = cfg()
+    local now = GetCVar("QuestTextContrast")
+    if o.questDark then
+        if now ~= "4" then
+            o.prevContrast = now
+            SetCVar("QuestTextContrast", "4")
+        end
+    elseif now == "4" and o.prevContrast then
+        SetCVar("QuestTextContrast", o.prevContrast)
+        o.prevContrast = nil
+        for tex in pairs(hiddenBg) do tex:SetAlpha(1) end
+    end
+end
+
+local owner = {}
+ns.Events:Register("PLAYER_LOGIN", owner, function() Skin.ApplyQuestDark() end)

@@ -17,7 +17,14 @@ local function run(skin)
     applied[skin.name] = true
     -- A window addon can load in combat (opened from a keybind). Skins hook scripts and change
     -- art on frames that may be protected then, so they wait for the end of combat.
-    ns.Combat:Defer(ns.Debug.Guard, "Skin:" .. skin.name, skin.fn)
+    -- Skin.current names the running skin, so Skin.Window can file its card under it (settings
+    -- per window, Skins/Look.lua).
+    ns.Combat:Defer(ns.Debug.Guard, "Skin:" .. skin.name, function()
+        Skin.current = skin.name
+        local ok, err = pcall(skin.fn)
+        Skin.current = nil
+        if not ok then error(err, 0) end
+    end)
 end
 
 -- addon = name of the Blizzard (or third-party) addon providing the frame, or nil for

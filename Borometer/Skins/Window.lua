@@ -38,8 +38,25 @@ local function has(obj, key) return isWidget(obj[key]) end
 
 -- Recognises one control by its template keys. Returns true for leaf controls (no descent).
 local function skinControl(child)
-    if has(child, "Track") and (has(child, "Back") or has(child, "Forward")) then
+    -- ScrollBar with arrows, and the MinimalScrollBar (track with a thumb, no arrows).
+    if has(child, "Track") and (has(child, "Back") or has(child, "Forward") or has(child.Track, "Thumb")) then
         Skin.ScrollBar(child)
+        return true
+    end
+    -- Added 30.11.2026: dropdowns of the menu system, check buttons, item buttons.
+    if child:IsObjectType("DropdownButton") and (has(child, "Arrow") or has(child, "Background")) then
+        Skin.Dropdown(child)
+        return true
+    end
+    if child:IsObjectType("CheckButton") and not has(child, "Left") then
+        local w, h = child:GetSize()
+        if w and h and w <= 36 and h <= 36 then
+            Skin.CheckButton(child)
+            return true
+        end
+    end
+    if child:IsObjectType("ItemButton") then
+        Skin.ItemSlot(child)
         return true
     end
     if type(child.tabs) == "table" and type(child.AddTab) == "function" then
@@ -126,10 +143,11 @@ function Skin.Window(frame, opts)
     -- Template-less windows (Calendar, Achievements, Chat config) carry their art as own regions.
     if opts.strip or not templated then Skin.StripTextures(frame) end
 
+    local plate
     if opts.fillAlpha == 0 then
-        Theme:Plate(frame, { radius = Theme.radius.surface, fill = C.comb, alpha = 0, ring = C.hairStrong })
+        plate = Theme:Plate(frame, { radius = Theme.radius.surface, fill = C.comb, alpha = 0, ring = C.hairStrong })
     else
-        Theme:Plate(frame, { radius = Theme.radius.surface, grad = Theme.grad.lift1, alpha = opts.fillAlpha,
+        plate = Theme:Plate(frame, { radius = Theme.radius.surface, grad = Theme.grad.lift1, alpha = opts.fillAlpha,
             ring = C.hairStrong, lit = true })
     end
     if not opts.noTitle then headLine(frame, opts.titleHeight or 24) end
@@ -139,11 +157,14 @@ function Skin.Window(frame, opts)
         or (has(frame, "TitleContainer") and frame.TitleContainer.TitleText)
         or frame.TitleText
         or (type(name) == "string" and _G[name .. "TitleText"])
-    Skin.Font(title, "section", C.text)
+    local entry = Skin.RegisterWindow and Skin.RegisterWindow(Skin.current or name, frame, plate,
+        isWidget(title) and title or nil, opts.fillAlpha == 0)
+    local function titleInk() Skin.TitleFont(title, entry) end
+    titleInk()
     -- PortraitFrameMixin:SetTitleColor re-colors the title on every tab change (Reputation and
     -- Skills set it yellow); the post-hook puts the ink back.
     if isWidget(title) and type(frame.SetTitleColor) == "function" then
-        hooksecurefunc(frame, "SetTitleColor", function() Skin.Font(title, "section", C.text) end)
+        hooksecurefunc(frame, "SetTitleColor", titleInk)
     end
 
     for _, key in ipairs(CLOSE_KEYS) do Skin.CloseButton(frame[key]) end

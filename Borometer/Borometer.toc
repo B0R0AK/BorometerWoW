@@ -29,6 +29,7 @@ Media\Look.lua
 
 Skins\Common.lua
 Skins\Window.lua
+Skins\Look.lua
 Skins\Character.lua
 Skins\Talents.lua
 Skins\Windows.lua

@@ -223,9 +223,63 @@ local function buildLook()
     return s.finish()
 end
 
+-- The windows page: look of all skinned windows, one window on its own, dark quest text.
+local function buildWindows()
+    local s, f = sheet(CONTENT_W)
+    local UI = ns.UI
+    local Skin = ns.Skin
+    local selected = "*"   -- "*" = all windows
+    local function target()
+        local o = ns.Config:Get("skinLook")
+        if selected == "*" then return o end
+        o.per[selected] = o.per[selected] or {}
+        return o.per[selected]
+    end
+    local function get(key)
+        return function()
+            if selected == "*" then return ns.Config:Get("skinLook")[key] end
+            return Skin.LookValue(selected, key)
+        end
+    end
+    local function set(key) return function(v) target()[key] = v end end
+    local function applyLook() Skin.ApplyAllLooks() s.refresh() end
+    local function pct2(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+
+    s.section("Quest- und Gesprächsfenster")
+    s.check("Dunkel mit heller Schrift (statt Pergament)", cfgGet("skinLook", "questDark"), cfgSet("skinLook", "questDark"),
+        function() Skin.ApplyQuestDark() end)
+    s.note("Nutzt Blizzards Barrierefreiheits-Einstellung „Questtext-Kontrast“; ausgeschaltet kehrt dein alter Wert zurück. "
+        .. "Fenster, die schon offen waren, zeigen den Hintergrund nach dem Neuladen richtig.")
+
+    s.section("Darstellung", "Für alle Fenster oder für eines allein")
+    s.row("Fenster", UI.Dropdown(f, 240, function()
+        local out = { { "*", "Alle Fenster" } }
+        for _, n in ipairs(Skin.WindowNames()) do
+            local label = ns.SkinLabels and ns.SkinLabels:Get(n) or n
+            out[#out + 1] = { n, label }
+        end
+        if #out == 1 then out[2] = { "-", "(noch kein Fenster geöffnet)" } end
+        return out
+    end, function() return selected end, function(v) if v ~= "-" then selected = v end end, function() s.refresh() end))
+    s.row("Deckkraft", UI.Stepper(f, get("alpha"), set("alpha"), 0.3, 1, 0.05, pct2, applyLook))
+    s.row("Rahmenfarbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
+        get("border"), set("border"), applyLook))
+    s.row("Titelgröße", UI.Stepper(f, get("titleSize"), set("titleSize"), 12, 24, 0.5,
+        function(v) return ("%s pt"):format(v) end, applyLook))
+    s.button("Wie alle Fenster", 170, function()
+        if selected ~= "*" then ns.Config:Get("skinLook").per[selected] = nil end
+        applyLook()
+    end)
+    s.skip(34)
+    s.note("Die Liste zeigt die Fenster, die seit dem Laden einmal offen waren. Welche Fenster einen Skin "
+        .. "bekommen, steht auf der Seite „Skins“.")
+    return s.finish()
+end
+
 PAGES = {
     { "general", "Allgemein", "Skalierung, Glutring, Blizzard-Teile, Rahmen", buildGeneral },
     { "look", "Aussehen", "Schrift, Akzentfarbe, Flächen", buildLook },
+    { "windows", "Fenster", "Darstellung der Fenster-Skins, dunkles Questfenster", buildWindows },
     { "skins", "Skins", "Fenster einzeln an- und ausschalten",
         function() return ns.SkinsPanel and ns.SkinsPanel:Frame() end },
     { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
