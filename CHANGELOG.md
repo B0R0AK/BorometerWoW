@@ -83,4 +83,5 @@
 - UI-Skalierung neu: Borometer setzt nur noch die Skalierung der Oberfläche und schreibt Blizzards Regler nie; „Blizzard“ gibt den Wert des Reglers sofort zurück, „Fest“ und „Pixelgenau“ gelten gegen den Regler.
 - Größe der Borometer-Fenster (Allgemein): Einstellungen, Glutring, Addon-Tasche je 50–200 %.
 - Einheitenfenster, mehr Einstellungen: Balkentextur (flach, Verlauf, LibSharedMedia), Farbe von Gegnern/NPCs (Reaktion, Akzent, Blizzard), Kraftfarben ruhig oder Blizzard; Lebenstext (Blizzards Statustext: Zahl, Prozent, beides, aus; je Fenster ein/aus) mit eigener Schrift, Größe und Rand; Namen mit Schrift, Größe, Farbe (hell, Klasse, Akzent); Deckkraft und Rahmenfarbe der Platte, Stufe als Abzeichen an/aus.
+- Minimap, mehr Einstellungen: Höhe der Kopfleiste, Schrift/Größe/Farbe des Zonennamens (PvP-Farbe, hell, Akzent), Größe der Uhr, Rahmenfarbe (fein, Akzent, Klasse) und Deckkraft; Zoomen mit dem Mausrad an/aus, automatisch herauszoomen nach 5–60 s, Koordinaten unten auf der Karte; Uhr 24 h und Ortszeit (Blizzards Einstellungen); Addon-Tasche mit 2–10 Spalten und Knopfgröße 20–44 px.
 

@@ -12,15 +12,24 @@ local C = Theme.color
 
 ns.Config:Register("minimap", {
     square = true, head = true, tray = true, button = true,
+    -- Added 30.11.2026 (wish: more settings):
+    headHeight = 24, zoneFont = "display", zoneSize = 15, zoneColor = "pvp",  -- pvp | text | accent
+    clockSize = 12.5, borderColor = "hair", cardAlpha = 1,                     -- hair | accent | class
+    wheelZoom = true, autoZoom = 0,   -- seconds until the map zooms out again; 0 = never
+    coords = false,
+    trayColumns = 5, traySize = 30,
     shape = "square",  -- square | 43 | 169
     shapeMode = "mask", -- only mask; "size" was removed after the test (see sizeMode)
     show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true,
         diel = true },
 })
 
-local HEAD = 24  -- head band of the map card: tracking, zone, clock, calendar, compartment
+-- Head band of the map card (tracking, zone, clock, calendar, compartment); height from settings.
+local function HEAD() return math.max(18, math.min(40, ns.Config:Get("minimap").headHeight or 24)) end
 
 local border
+-- Defined further down, used by M:Apply.
+local styleHeader, styleClock, styleCard, applyCoords
 
 local function shape()
     return Theme.minimapShape[ns.Config:Get("minimap").shape] or Theme.minimapShape.square
@@ -56,18 +65,18 @@ local function buildBorder()
     border:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 3, -3)
     -- Below the map: only the rim shows, the map draws over the fill.
     border:SetFrameLevel(math.max(0, Minimap:GetFrameLevel() - 1))
-    Theme:Plate(border, { grad = Theme.grad.lift1, ring = C.hairStrong })
+    M.borderPlate = Theme:Plate(border, { grad = Theme.grad.lift1, ring = C.hairStrong })
     M.border = border
 
     if not ns.Config:Get("minimap").head or not MinimapCluster then return end
     head = CreateFrame("Frame", nil, MinimapCluster)
-    head:SetHeight(HEAD)
+    head:SetHeight(HEAD())
     -- Flush on the rim: same width as the card, one pixel overlap so the rings meet.
     head:SetPoint("BOTTOMLEFT", border, "TOPLEFT", 0, -1)
     head:SetPoint("BOTTOMRIGHT", border, "TOPRIGHT", 0, -1)
     -- At the cluster's own level: its regions lie under the header items (children, one higher).
     head:SetFrameLevel(MinimapCluster:GetFrameLevel())
-    Theme:Plate(head, { grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
+    M.headPlate = Theme:Plate(head, { grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
     M.head = head
 end
 
@@ -275,7 +284,7 @@ local function layoutHead()
             local left = Skin.IsWidget(tracking) and tracking:IsShown() and tracking or nil
             zone:SetPoint("LEFT", left or head, left and "RIGHT" or "LEFT", 4, 0)
             zone:SetPoint("RIGHT", right or head, right and "LEFT" or "RIGHT", -4, 0)
-            zone:SetHeight(HEAD - 2)
+            zone:SetHeight(HEAD() - 2)
         end
         -- Blizzard gives the zone text a fixed 110 px; spanned over the button it truncates with
         -- an ellipsis instead of running under the clock (tested 30.11.2026).
@@ -283,7 +292,7 @@ local function layoutHead()
             MinimapZoneText:ClearAllPoints()
             MinimapZoneText:SetPoint("LEFT", zone, "LEFT", 2, 0)
             MinimapZoneText:SetPoint("RIGHT", zone, "RIGHT", -2, 0)
-            MinimapZoneText:SetHeight(HEAD - 4)
+            MinimapZoneText:SetHeight(HEAD() - 4)
             MinimapZoneText:SetWordWrap(false)
             MinimapZoneText:SetJustifyH("LEFT")
         end
@@ -296,30 +305,140 @@ function M:Apply()
     applyShape()
     applyVisibility()
     layoutHead()
+    styleCard()
+    styleHeader()
+    styleClock()
+    applyCoords()
+    Minimap:EnableMouseWheel(ns.Config:Get("minimap").wheelZoom ~= false)
+    if ns.MinimapTray and ns.MinimapTray.Relayout then ns.MinimapTray:Relayout() end
 end
 
-local function styleHeader()
+styleHeader = function()
     local cluster = MinimapCluster
     local zone = cluster and cluster.ZoneTextButton
     if Skin.IsWidget(zone) then
         Skin.Hide(zone.StateTexture)
         Skin.Hide(zone.AddTexture)
     end
-    -- Blizzard recolors the zone text by PvP status, so only the font changes here.
+    -- Blizzard recolors the zone text by PvP status (Minimap_Update); with zoneColor text/accent a
+    -- post-hook puts our ink back. Font and size from the settings (default Anton 15, DESIGN.md).
     if Skin.IsWidget(MinimapZoneText) then
-        -- Anton like every name in a head (DESIGN.md: headline); the PvP color stays Blizzard's.
-        MinimapZoneText:SetFont(Theme.display, Theme.fs.md, "OUTLINE")
+        local o = ns.Config:Get("minimap")
+        local face = ns.Look and ns.Look:FontPath(o.zoneFont) or Theme.display
+        MinimapZoneText:SetFont(face, o.zoneSize or Theme.fs.md, "OUTLINE")
         MinimapZoneText:SetShadowColor(0, 0, 0, 0.9)
         MinimapZoneText:SetShadowOffset(1, -1)
+        if not M.zoneHooked then
+            M.zoneHooked = true
+            local busy = false
+            hooksecurefunc(MinimapZoneText, "SetTextColor", function(self)
+                local mode = ns.Config:Get("minimap").zoneColor
+                if busy or mode == "pvp" or mode == nil then return end
+                local c = mode == "accent" and C.lite or C.text
+                busy = true
+                self:SetTextColor(c[1], c[2], c[3], 1)
+                busy = false
+            end)
+        end
+        local mode = o.zoneColor
+        if mode == "accent" or mode == "text" then
+            local c = mode == "accent" and C.lite or C.text
+            MinimapZoneText:SetTextColor(c[1], c[2], c[3], 1)
+        elseif type(Minimap_Update) == "function" then
+            Minimap_Update()  -- Blizzard's PvP colour again
+        end
     end
     if cluster and Skin.IsWidget(cluster.Tracking) then Skin.Hide(cluster.Tracking.Background) end
 end
 
-local function styleClock()
+styleClock = function()
     local clock = TimeManagerClockButton
-    if not clock or not Skin.Once(clock) then return end
-    Skin.StripTextures(clock)
-    Skin.Font(TimeManagerClockTicker, "label", C.inkSoft)
+    if not clock then return end
+    if Skin.Once(clock) then Skin.StripTextures(clock) end
+    if Skin.IsWidget(TimeManagerClockTicker) then
+        Skin.Font(TimeManagerClockTicker, "label", C.inkSoft)
+        TimeManagerClockTicker:SetFont(Theme.body, ns.Config:Get("minimap").clockSize or Theme.fs.sm, "")
+    end
+end
+
+-- Card colours: ring of rim and head band (fine, accent, class), opacity of the card.
+styleCard = function()
+    local o = ns.Config:Get("minimap")
+    local ring = C.hairStrong
+    if o.borderColor == "accent" then ring = C.gold
+    elseif o.borderColor == "class" then
+        local _, class = UnitClass("player")
+        local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        if c then ring = { c.r, c.g, c.b, 1 } end
+    end
+    for _, plate in ipairs({ M.borderPlate, M.headPlate }) do
+        if plate then
+            plate:SetFill(Theme.grad.lift1, o.cardAlpha or 1)
+            plate:SetRing(ring)
+        end
+    end
+    if head then head:SetHeight(HEAD()) end
+end
+
+-- Mouse wheel zoom is Blizzard's (MinimapMixin:OnMouseWheel); the switch only turns the wheel off.
+-- Zooming out by itself: after the last zoom change (MINIMAP_UPDATE_ZOOM) the map goes back to zoom 0.
+local zoomGen = 0  -- only the last zoom change's timer acts
+local function onZoom()
+    local sec = ns.Config:Get("minimap").autoZoom or 0
+    zoomGen = zoomGen + 1
+    if sec <= 0 or (Minimap:GetZoom() or 0) == 0 then return end
+    local gen = zoomGen
+    ns.Scheduler:After(sec, function()
+        if gen == zoomGen and (Minimap:GetZoom() or 0) > 0 then Minimap:SetZoom(0) end
+    end)
+end
+
+-- Coordinates under the map, updated four times a second while the map shows. Outside the open
+-- world (instances) the position is not given or may be secret: then the line stays empty.
+local coordsText, coordsTicker
+local function updateCoords()
+    if not coordsText then return end
+    local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local pos = map and not ns.IsSecret(map) and C_Map.GetPlayerMapPosition(map, "player")
+    local x, y = nil, nil
+    if pos and pos.GetXY then x, y = pos:GetXY() end
+    if x and y and not ns.IsSecret(x) and not ns.IsSecret(y) and (x > 0 or y > 0) then
+        coordsText:SetFormattedText("%.1f  %.1f", x * 100, y * 100)
+    else
+        coordsText:SetText("")
+    end
+end
+
+applyCoords = function()
+    local on = ns.Config:Get("minimap").coords
+    if on and not coordsText and border then
+        coordsText = Theme:Text(border, nil, C.inkSoft, "labelBold")
+        coordsText:SetDrawLayer("OVERLAY", 7)
+        coordsText:SetPoint("BOTTOM", border, "BOTTOM", 0, 8)
+        coordsText:SetShadowColor(0, 0, 0, 1)
+        coordsText:SetShadowOffset(1, -1)
+    end
+    if coordsText then coordsText:SetShown(on) end
+    if on and not coordsTicker then
+        coordsTicker = ns.Scheduler:Every(0.25, function()
+            if Minimap:IsVisible() then updateCoords() end
+        end, M)
+    elseif not on and coordsTicker then
+        ns.Scheduler:Cancel(coordsTicker)
+        coordsTicker = nil
+    end
+end
+
+-- Clock: Blizzard's own settings (CVars of the time manager), so its tooltip and calendar agree.
+function M:SetClock(key, value)
+    local cvar = key == "military" and "timeMgrUseMilitaryTime" or "timeMgrUseLocalTime"
+    SetCVar(cvar, value and "1" or "0")
+    if TimeManagerClockButton_Update then TimeManagerClockButton_Update() end
+end
+
+function M:GetClock(key)
+    local cvar = key == "military" and "timeMgrUseMilitaryTime" or "timeMgrUseLocalTime"
+    return GetCVar(cvar) == "1"
 end
 
 local started = false
@@ -341,6 +460,7 @@ function M:OnEnable()
         hooksecurefunc(MinimapCluster, "SetHeaderUnderneath", layoutHead)
     end
     M:Apply()
+    ns.Events:Register("MINIMAP_UPDATE_ZOOM", M, onZoom)
     if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
         EventRegistry:RegisterCallback("EditMode.Enter", function() ns.Combat:Defer(fitClamp) end, M)
     end

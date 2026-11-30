@@ -1362,6 +1362,23 @@ test("unit frames: health text setting, NPC accent, gradient, plate, texts hidde
     SlashCmdList.BOROMETER("frames")
 end)
 
+test("minimap: new settings apply (head, colours, wheel, auto zoom, coords, clock, tray)", function()
+    local o, mm = ns.Config:Get("minimap"), ns:GetModule("Minimap")
+    o.headHeight, o.zoneColor, o.borderColor, o.cardAlpha, o.wheelZoom = 30, "accent", "class", 0.6, false
+    o.autoZoom, o.coords, o.trayColumns, o.traySize = 10, true, 3, 36
+    C_Map = C_Map or {}
+    C_Map.GetBestMapForUnit = function() return 1 end
+    C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.5, 0.25 end } end
+    mm:Apply()
+    mm:SetClock("military", true)
+    assert(S.cvars.timeMgrUseMilitaryTime == "1" and mm:GetClock("military"))
+    S.fire("MINIMAP_UPDATE_ZOOM")
+    o.headHeight, o.zoneColor, o.borderColor, o.cardAlpha, o.wheelZoom = 24, "pvp", "hair", 1, true
+    o.autoZoom, o.coords, o.trayColumns, o.traySize = 0, false, 5, 30
+    mm:Apply()
+    SlashCmdList.BOROMETER("minimap")
+end)
+
 test("language: English labels through ns.L and the widgets, German key as fallback", function()
     local g = ns.Config:Get("general")
     g.language = "en"

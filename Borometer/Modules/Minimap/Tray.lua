@@ -16,7 +16,10 @@ ns.MinimapTray = Tray
 local Theme = ns.Theme
 local C = Theme.color
 
-local COLS, SIZE, GAP, PAD, HEAD = 5, 30, 6, 12, 40
+local GAP, PAD, HEAD = 6, 12, 40
+-- Columns and button size from the minimap settings (trayColumns, traySize).
+local function COLS() return math.max(2, math.min(10, ns.Config:Get("minimap").trayColumns or 5)) end
+local function SIZE() return math.max(20, math.min(44, ns.Config:Get("minimap").traySize or 30)) end
 -- Named Blizzard children of Minimap/MinimapBackdrop (Forever 1.60.1) and Borometer's own.
 local BLIZZARD = { HybridMinimap = true, MinimapBackdrop = true, ExpansionLandingPageMinimapButton = true,
     BorometerAddonTray = true }
@@ -31,14 +34,16 @@ local function layout()
         -- Addons can hide their button (LibDBIcon "hide"); only shown ones take a slot.
         if b:IsShown() then shown[#shown + 1] = b end
     end
+    local cols, size = COLS(), SIZE()
     for i, b in ipairs(shown) do
-        local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
+        local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
+        b:SetSize(size, size)
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + col * (SIZE + GAP), -HEAD - row * (SIZE + GAP))
+        b:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + col * (size + GAP), -HEAD - row * (size + GAP))
     end
     placing = false
-    local rows = math.max(1, math.ceil(#shown / COLS))
-    frame:SetSize(PAD * 2 + COLS * SIZE + (COLS - 1) * GAP, HEAD + rows * (SIZE + GAP) - GAP + PAD)
+    local rows = math.max(1, math.ceil(#shown / cols))
+    frame:SetSize(PAD * 2 + cols * size + (cols - 1) * GAP, HEAD + rows * (size + GAP) - GAP + PAD)
     empty:SetShown(#shown == 0)
 end
 
@@ -83,7 +88,7 @@ function Tray:Add(b)
     b:SetFrameLevel(frame:GetFrameLevel() + 5)
     if fixedStrata then b:SetFixedFrameStrata(true) end
     if fixedLevel then b:SetFixedFrameLevel(true) end
-    b:SetSize(SIZE, SIZE)
+    b:SetSize(SIZE(), SIZE())
     style(b)
     hooksecurefunc(b, "SetPoint", keep)
     b:HookScript("OnShow", keep)
@@ -115,6 +120,11 @@ function Tray:Scan()
             end
         end
     end
+end
+
+-- After a change of columns or size in the settings.
+function Tray:Relayout()
+    if frame then ns.Combat:Defer(layout) end
 end
 
 function Tray:Toggle()

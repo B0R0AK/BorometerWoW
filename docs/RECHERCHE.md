@@ -186,4 +186,5 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D32 | Einstellungsfenster: alle Seiten öffnen, Mausrad scrollt lange Seiten, Klappmenü der Schriften zeigt LSM-Schriften; Aussehen nach /reload: andere Schrift überall, Akzent Frost färbt Zahlen/Auswahl/heißen Knopf, Eckig ohne Rundungen, Deckkraft 60 % | Settings, Look |
 | D33 | Meter-Optionen live: Verlauf und LSM-Textur auf der Füllung ohne Taint/Fehler im Kampf (SetTexture/SetGradient auf Blizzards Fülltextur), Namen in Zeilenfarbe, Zahlen in Akzent, Schatten statt Kontur, schwarzer Fensterhintergrund folgt Edit-Mode-Transparenz | DamageMeterSkin |
 | D34 | Einheitenfenster-Optionen: Statustext-CVars wirken sofort; Lebenstext im Kampf (geheime Werte) mit eigener Schrift ohne Fehler; ausgeblendeter Text bleibt aus; Verlauf auf Leben/Mana; Name des Ziels in Klassenfarbe wechselt mit dem Ziel | UnitFrames |
+| D35 | Minimap-Optionen: Zonenname in Akzent bleibt nach Zonenwechsel; Koordinaten draußen korrekt, in Instanzen leer ohne Fehler; Auto-Zoom setzt nach der Zeit auf 0; Mausrad aus; Uhr 24 h/Ortszeit wirkt sofort | Minimap |
 

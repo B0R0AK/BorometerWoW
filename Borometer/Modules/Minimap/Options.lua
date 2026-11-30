@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- /bm minimap: shape and Blizzard's small buttons. Shape and switches apply live; the head band
 -- and the addon tray are built once and switch after /reload. Size and position of the minimap
@@ -86,7 +87,74 @@ local function build()
         if ns.MinimapButton then ns.MinimapButton:Reset() end
     end)
     reset:SetPoint("TOPLEFT", PAD, y)
-    y = y - 30
+    y = y - 40
+
+    -- More settings (30.11.2026): look of the card, map behaviour, clock, addon tray.
+    local LABEL_W = 150
+    local function getter(k) return function() return cfg()[k] end end
+    local function setter(k) return function(v) cfg()[k] = v end end
+    local function onChange() Options:Refresh() apply() end
+    local function section(text)
+        local hd = UI.FieldHead(panel, text)
+        hd:SetPoint("TOPLEFT", PAD, y)
+        y = y - 26
+    end
+    local function row(label, control)
+        local fs = Theme:Text(panel, nil, C.dim, "label")
+        fs:SetPoint("TOPLEFT", PAD, y - 5)
+        fs:SetText(L(label))
+        control:SetPoint("TOPLEFT", PAD + LABEL_W, y)
+        controls[#controls + 1] = control
+        y = y - 30
+    end
+    local function check(label, get, set, onChg)
+        local c = UI.Check(panel, WIDTH - PAD * 2, label, get, set, function() Options:Refresh() if onChg then onChg() else apply() end end)
+        c:SetPoint("TOPLEFT", PAD, y)
+        controls[#controls + 1] = c
+        y = y - 24
+    end
+    local function px(v) return ("%d\194\160px"):format(v) end
+    local function pt(v) return ("%s pt"):format((v % 1 == 0) and ("%d"):format(v) or ("%.1f"):format(v)) end
+    local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+    local function fontChoices()
+        local out = { { "display", "Überschrift (Anton)" }, { "body", "Textschrift" } }
+        for _, f in ipairs(ns.Look:FontChoices()) do if f[1] ~= "borometer" then out[#out + 1] = f end end
+        return out
+    end
+
+    section("Aussehen")
+    row("Höhe der Kopfleiste", UI.Stepper(panel, getter("headHeight"), setter("headHeight"), 18, 40, 1, px, onChange))
+    row("Schrift des Zonennamens", UI.Dropdown(panel, 200, fontChoices, getter("zoneFont"), setter("zoneFont"), onChange,
+        function(k) return ns.Look:FontPath(k) end))
+    row("Größe des Zonennamens", UI.Stepper(panel, getter("zoneSize"), setter("zoneSize"), 10, 24, 0.5, pt, onChange))
+    row("Farbe des Zonennamens", UI.Choice(panel, { { "pvp", "PvP-Farbe" }, { "text", "Hell" }, { "accent", "Akzent" } },
+        getter("zoneColor"), setter("zoneColor"), onChange))
+    row("Größe der Uhr", UI.Stepper(panel, getter("clockSize"), setter("clockSize"), 9, 20, 0.5, pt, onChange))
+    row("Rahmenfarbe", UI.Choice(panel, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
+        getter("borderColor"), setter("borderColor"), onChange))
+    row("Deckkraft", UI.Stepper(panel, getter("cardAlpha"), setter("cardAlpha"), 0.2, 1, 0.05, pct, onChange))
+    y = y - 6
+
+    section("Karte")
+    check("Zoomen mit dem Mausrad", getter("wheelZoom"), setter("wheelZoom"))
+    row("Automatisch herauszoomen", UI.Stepper(panel, getter("autoZoom"), setter("autoZoom"), 0, 60, 5,
+        function(v) return v == 0 and L("Aus") or ("%d\194\160s"):format(v) end, onChange))
+    check("Koordinaten unten auf der Karte", getter("coords"), setter("coords"))
+    y = y - 6
+
+    section("Uhr")
+    local mm = ns:GetModule("Minimap")
+    check("24-Stunden-Anzeige", function() return mm:GetClock("military") end,
+        function(v) mm:SetClock("military", v) end, function() end)
+    check("Ortszeit statt Serverzeit", function() return mm:GetClock("local") end,
+        function(v) mm:SetClock("local", v) end, function() end)
+    y = y - 6
+
+    section("Addon-Tasche")
+    row("Spalten", UI.Stepper(panel, getter("trayColumns"), setter("trayColumns"), 2, 10, 1,
+        function(v) return ("%d"):format(v) end, onChange))
+    row("Knopfgröße", UI.Stepper(panel, getter("traySize"), setter("traySize"), 20, 44, 2, px, onChange))
+    y = y - 6
     panel:SetHeight(-y + 16)
 end
 
