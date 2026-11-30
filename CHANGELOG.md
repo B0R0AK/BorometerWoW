@@ -119,3 +119,4 @@
 - Aktionsleisten: Ein Klick oder Tastendruck auf einen Aktionsknopf ist wieder zu sehen. Der Knopf leuchtet dann golden auf. Vorher war Blizzards Anzeige für den gedrückten Zustand ausgeblendet.
 - Minimap 4:3/16:9: Markierungen anderer Addons (HereBeDragons, z. B. Foreverwisp) im abgeschnittenen Streifen über und unter der Karte sind ausgeblendet. Sobald sie im sichtbaren Band liegen, erscheinen sie wieder.
 - Minimap-Markierungen, zweiter Anlauf: Der Filter sieht jetzt auch die Liste von HereBeDragons und Markierungen in Behältern anderer Addons. Setzt ein Addon die Deckkraft neu, bleibt die Markierung trotzdem verborgen. `/bm minimap pins` zeigt, was der Filter findet.
+- Minimap-Markierungen, dritter Anlauf: Neben der Markierung selbst gehen auch ihre Grafiken auf Deckkraft 0, damit eine pulsierende Randmarkierung wie die von Foreverwisp unsichtbar bleibt. Ob eine Markierung klein genug ist, misst Borometer jetzt im Verhältnis zur Kartengröße.

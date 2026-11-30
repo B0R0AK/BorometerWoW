@@ -227,8 +227,12 @@ local function foreignFrame(child)
     return true
 end
 
+-- Pins are small against the map (a fixed 64 missed pins on a large, scaled map); compared in
+-- screen units, so a pin with its own scale counts right.
 local function small(f)
-    return (f:GetWidth() or 0) <= PIN_MAX and (f:GetHeight() or 0) <= PIN_MAX
+    local ratio = (f:GetEffectiveScale() or 1) / (Minimap:GetEffectiveScale() or 1)
+    local limit = math.max(PIN_MAX, (Minimap:GetWidth() or 0) * 0.3)
+    return (f:GetWidth() or 0) * ratio <= limit and (f:GetHeight() or 0) * ratio <= limit
 end
 
 local function pinCandidates(out)
@@ -253,11 +257,52 @@ local function pinCandidates(out)
     return out
 end
 
+-- A pin and its own textures go to alpha 0: an alpha animation on the pin (Foreverwisp's edge
+-- marker pulses) overrides the frame's alpha without SetAlpha, so the hook alone did not hold it
+-- (30.11.2026); textures at 0 stay invisible under such an animation, and an animation on a
+-- texture stays invisible under the frame at 0. Old texture alphas come back with the pin.
+local regionAlpha = setmetatable({}, { __mode = "k" })
+
 local function keepHidden(self)
-    if pinBusy or not pinHidden[self] then return end
+    if pinBusy or not (pinHidden[self] or regionAlpha[self]) then return end
     pinBusy = true
     self:SetAlpha(0)
     pinBusy = false
+end
+
+local function hidePin(pin)
+    if not pinHooked[pin] and type(pin.SetAlpha) == "function" then
+        pinHooked[pin] = true
+        hooksecurefunc(pin, "SetAlpha", keepHidden)
+    end
+    pinHidden[pin] = true
+    pinBusy = true
+    pin:SetAlpha(0)
+    for _, r in ipairs({ pin:GetRegions() }) do
+        if type(r.SetAlpha) == "function" and type(r.GetAlpha) == "function" then
+            if regionAlpha[r] == nil then
+                regionAlpha[r] = r:GetAlpha() or 1
+                if not pinHooked[r] then
+                    pinHooked[r] = true
+                    hooksecurefunc(r, "SetAlpha", keepHidden)
+                end
+            end
+            r:SetAlpha(0)
+        end
+    end
+    pinBusy = false
+end
+
+local function showPin(pin)
+    pinHidden[pin] = nil
+    pin:SetAlpha(1)
+    for _, r in ipairs({ pin:GetRegions() }) do
+        local a = regionAlpha[r]
+        if a ~= nil then
+            regionAlpha[r] = nil
+            r:SetAlpha(a)
+        end
+    end
 end
 
 local function outside(pin, my, ms, band)
@@ -277,17 +322,9 @@ local function filterPins()
     for pin in pairs(pinCandidates({})) do
         local out = wide and my and outside(pin, my, ms, band) or false
         if out then
-            if not pinHooked[pin] and type(pin.SetAlpha) == "function" then
-                pinHooked[pin] = true
-                hooksecurefunc(pin, "SetAlpha", keepHidden)
-            end
-            pinHidden[pin] = true
-            pinBusy = true
-            pin:SetAlpha(0)
-            pinBusy = false
+            hidePin(pin)
         elseif pinHidden[pin] then
-            pinHidden[pin] = nil
-            pin:SetAlpha(1)
+            showPin(pin)
         end
     end
 end

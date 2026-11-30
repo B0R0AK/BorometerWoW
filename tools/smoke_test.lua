@@ -1409,10 +1409,20 @@ test("minimap: addon pins outside the wide band are hidden, inside shown again",
     function inner:IsShown() return true end
     function inner:GetCenter() return 100, 10 end
     function big:GetChildren() return inner end
+    local tex = CreateFrame("Frame")
+    tex.alpha = 0.8
+    function tex:GetAlpha() return self.alpha end
+    function inner:GetRegions() return tex end
     mm.FilterPins()
     assert(inner.alpha == 0, "pin in a container hidden")
+    assert(tex.alpha == 0, "the pin's textures hidden too (alpha animations)")
     inner:SetAlpha(1)
     assert(inner.alpha == 0, "owner's alpha kept at 0")
+    tex:SetAlpha(1)
+    assert(tex.alpha == 0, "texture alpha kept at 0")
+    function inner:GetCenter() return 100, 100 end
+    mm.FilterPins()
+    assert(inner.alpha == 1 and tex.alpha == 0.8, "back in the band: old alphas")
     SlashCmdList.BOROMETER("minimap pins")
     o.shape = oldShape
     Minimap.GetChildren = oldGC
