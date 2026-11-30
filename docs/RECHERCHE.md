@@ -168,4 +168,5 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D14 | Edit Mode: Borometer-Leiste oben, Verschieben von XP-Balken und Glutring, Positionen bleiben nach Verlassen; Addon-Fach zeigt Borometer mit Symbol | Hub |
 | D15 | Endcaps: Grafik weg (Alpha) auch nach Größenwechsel und Edit Mode; im Edit Mode bleibt Blizzards Auswahlrahmen klickbar | Hub |
 | D16 | Glutring öffnet nicht mehr von selbst (Migration 2), nur über Menü, `/bm ring` oder den Schalter „nach jedem Kampf“ | Ring |
+| D17 | Taschenleiste: Slots, Schlüsselbund, Anzahl freier Plätze lesbar; ausgeblendet auch nach Edit Mode und /reload; Taschen per B weiter offen | BagBar, Hub |
 

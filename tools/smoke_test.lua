@@ -1017,4 +1017,27 @@ test("xpbar: text below the bar in the upper half of the screen, above it in the
     assert(text.points[1][1] == "BOTTOM" and text.points[1][3] == "TOP", "text above the bar at the bottom")
 end)
 
+test("bag bar: slots as marks, frame art gone; can be hidden and stays hidden", function()
+    local bar = CreateFrame("Frame", "BagsBar")
+    bar.BorderArt = w()
+    local slot = CreateFrame("ItemButton", "CharacterBag0Slot")
+    slot.icon = w()
+    function slot:SetTexCoord() end
+    local key = CreateFrame("ItemButton", "KeyRingButton")
+    key.icon = w()
+    S.loaded.Blizzard_MainMenuBarBagButtons = true
+    S.fire("ADDON_LOADED", "Blizzard_MainMenuBarBagButtons")
+    assert(bar.BorderArt.alpha == 0)
+    assert(ns.Skin.Once(slot) == false and ns.Skin.Once(key) == false, "slots skinned")
+    ns.Config:Get("hide").bagBar = true
+    ns.Hub:ApplyHidden()
+    assert(not bar.shown, "bag bar hidden")
+    bar:Show()
+    S.fireHooks(bar, "OnShow")
+    assert(not bar.shown, "Edit Mode showed it again, hidden again")
+    ns.Config:Get("hide").bagBar = false
+    ns.Hub:ApplyHidden()
+    assert(bar.shown)
+end)
+
 print(("OK %d tests"):format(passed))

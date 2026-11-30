@@ -16,7 +16,7 @@ local menu, bar
 -- Blizzard decorations that can be hidden. Only the art is faded (alpha on the texture): the end
 -- caps are Edit Mode systems of the (protected) main action bar and re-show themselves through
 -- SetShown, which alpha on their texture survives. Edit Mode itself offers "Hidden" for them too.
-ns.Config:Register("hide", { endCaps = false })
+ns.Config:Register("hide", { endCaps = false, bagBar = false })
 
 local function capTextures()
     local caps = MainActionBar and MainActionBar.EndCaps
@@ -29,10 +29,26 @@ local function capTextures()
     return out
 end
 
+-- The bag bar is hidden as a whole (no art left, no invisible buttons in the way). Blizzard and
+-- Edit Mode show it again through Show/SetShown, so OnShow hides it while the switch is on.
+local bagHook = false
+local function applyBagBar(hidden)
+    local bar = BagsBar
+    if not bar then return end
+    if not bagHook then
+        bagHook = true
+        bar:HookScript("OnShow", function(self)
+            if ns.Config:Get("hide").bagBar then ns.Combat:Defer(self.Hide, self) end
+        end)
+    end
+    if hidden then bar:Hide() else bar:Show() end
+end
+
 function Hub:ApplyHidden()
     ns.Combat:Defer(function()
-        local hidden = ns.Config:Get("hide").endCaps
-        for _, t in ipairs(capTextures()) do t:SetAlpha(hidden and 0 or 1) end
+        local hide = ns.Config:Get("hide")
+        for _, t in ipairs(capTextures()) do t:SetAlpha(hide.endCaps and 0 or 1) end
+        applyBagBar(hide.bagBar)
     end)
 end
 
@@ -50,7 +66,7 @@ end
 
 local function build()
     local UI = ns.UI
-    menu = UI.Dialog("Menü", nil, 300, 46 + 12 + #ENTRIES * 44 + 30 + 34 + 34 + 20)
+    menu = UI.Dialog("Menü", nil, 300, 46 + 12 + #ENTRIES * 44 + 30 + 34 + 34 + 20 + 24)
     local y = -46 - 12
     for _, e in ipairs(ENTRIES) do
         local b = UI.Button(menu, e[1], 268, function()
@@ -84,6 +100,17 @@ local function build()
     caps:SetPoint("TOPLEFT", 16, y)
     menu.caps = caps
     caps:Refresh()
+    y = y - 24
+    local bags = UI.Check(menu, 268, "Taschenleiste (Öffnen mit Taste B)",
+        function() return ns.Config:Get("hide").bagBar end,
+        function(v) ns.Config:Get("hide").bagBar = v end,
+        function()
+            Hub:ApplyHidden()
+            menu.bags:Refresh()
+        end)
+    bags:SetPoint("TOPLEFT", 16, y)
+    menu.bags = bags
+    bags:Refresh()
     local help = Theme:Text(menu, nil, C.dimmer, "hint")
     help:SetPoint("BOTTOMLEFT", 16, 12)
     help:SetText("Alle Befehle: /bm help")

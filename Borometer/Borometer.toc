@@ -31,6 +31,7 @@ Skins\Tooltips.lua
 Skins\Bags.lua
 Skins\ObjectiveTracker.lua
 Skins\MicroMenu.lua
+Skins\BagBar.lua
 Skins\Baganator.lua
 
 Modules\Options\Widgets.lua
