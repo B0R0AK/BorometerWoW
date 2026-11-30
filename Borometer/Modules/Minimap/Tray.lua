@@ -69,8 +69,20 @@ local function style(b)
     Theme:Plate(b, { radius = Theme.radius.control, fill = C.comb, ring = C.hairStrong })
 end
 
+-- Map pins are buttons on the minimap too, but no addon buttons: Questie's quest icons are named
+-- buttons (QuestieFrame1..n) and went into the tray (tested 30.11.2026). Pins that HereBeDragons
+-- places, and Questie's pool by name, stay on the map.
+local function isPin(b)
+    local hbd = LibStub and LibStub("HereBeDragons-Pins-2.0", true)
+    if hbd and type(hbd.minimapPins) == "table" and hbd.minimapPins[b] then return true end
+    local name = b.GetName and b:GetName()
+    return type(name) == "string" and name:find("^QuestieFrame%d") ~= nil
+end
+Tray.IsPin = isPin
+
 function Tray:Add(b)
     if not frame or type(b) ~= "table" or known[b] or not b.SetParent then return end
+    if isPin(b) then return end
     if b.IsProtected and b:IsProtected() then return end
     known[b] = true
     buttons[#buttons + 1] = b

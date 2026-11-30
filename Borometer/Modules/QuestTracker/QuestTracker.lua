@@ -18,7 +18,7 @@ ns.Config:Register("questtracker", {
     width = 270, maxHeight = 520,
     glass = true, glassAlpha = 0.5,
     headSize = 15, titleSize = 13, lineSize = 12,
-    difficultyColor = true, collapsed = false,
+    difficultyColor = true, collapsed = false, yieldToQuestie = true,
 })
 
 local function cfg() return ns.Config:Get("questtracker") end
@@ -115,11 +115,26 @@ local function watched()
     return out
 end
 
+-- Questie brings its own tracker; both on the screen lay over each other (tested 30.11.2026).
+-- While Questie's tracker is switched on (its profile setting trackerEnabled), Borometer's steps
+-- aside; Questie's tracker gets the Borometer look from Skins/Questie.lua.
+local function questieOwns()
+    if cfg().yieldToQuestie == false then return false end
+    local q = rawget(_G, "Questie")
+    local p = type(q) == "table" and type(q.db) == "table" and q.db.profile
+    return type(p) == "table" and p.trackerEnabled == true
+end
+M.QuestieOwns = questieOwns
+
 -- Builds the list. Item buttons move only out of combat (else the layout is redone after combat).
 local function layout()
     if not frame then return end
     local o = cfg()
     local combat = InCombatLockdown()
+    if questieOwns() then
+        if frame:IsShown() then ns.Combat:Defer(frame.Hide, frame) end
+        return
+    end
     local width = o.width
     frame:SetWidth(width)
     content:SetWidth(width)

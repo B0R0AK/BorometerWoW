@@ -823,6 +823,24 @@ test("questie: tracker backdrop in Borometer colour, Questie's alpha kept", func
     Questie_BaseFrame = nil
 end)
 
+test("questie: own tracker steps aside, Questie's map icons stay out of the tray", function()
+    local qt = ns.QuestTrackerModule
+    Questie = { db = { profile = { trackerEnabled = true } } }
+    assert(qt.QuestieOwns(), "Questie's tracker on")
+    ns.Config:Get("questtracker").yieldToQuestie = false
+    assert(not qt.QuestieOwns(), "setting off")
+    ns.Config:Get("questtracker").yieldToQuestie = true
+    qt:Apply()
+    Questie = nil
+    assert(not qt.QuestieOwns())
+    local pin = CreateFrame("Button")
+    pin.name = "QuestieFrame12"
+    assert(ns.MinimapTray.IsPin(pin), "Questie pin")
+    local btn = CreateFrame("Button")
+    btn.name = "LibDBIcon10_Questie"
+    assert(not ns.MinimapTray.IsPin(btn), "Questie's minimap button stays a button")
+end)
+
 -- design system (Borometer DESIGN.md) ----------------------------------------------------
 test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local owner, made = S.newWidget(), {}

@@ -26,7 +26,21 @@ local function recolor(f)
     busy = false
 end
 
+-- Surfaces drawn as NineSlice pieces (keys Center, TopEdge …), not as a backdrop: the brown inner
+-- panel was one (homePanel.Center, tested 30.11.2026); tinted on every walk.
+local EDGES = { "TopEdge", "BottomEdge", "LeftEdge", "RightEdge", "TopLeftCorner", "TopRightCorner",
+    "BottomLeftCorner", "BottomRightCorner" }
+
+local function pieces(f)
+    if not Skin.IsWidget(f.Center) or type(f.Center.SetVertexColor) ~= "function" then return end
+    Skin.Tint(f.Center, { C.comb[1], C.comb[2], C.comb[3], 0.92 }, true)
+    for _, k in ipairs(EDGES) do
+        if Skin.IsWidget(f[k]) then Skin.Tint(f[k], C.hairStrong, true) end
+    end
+end
+
 local function surface(f)
+    pieces(f)
     if type(f.SetBackdropColor) ~= "function" then return end
     if Skin.Once(f) then
         hooksecurefunc(f, "SetBackdropColor", recolor)
@@ -38,7 +52,7 @@ end
 -- Thin textures (dividers, about 1-3 px) become hairlines; the gold line under the head was one.
 local function lines(f)
     for _, r in ipairs({ f:GetRegions() }) do
-        if r:IsObjectType("Texture") then
+        if r:IsObjectType("Texture") or r:IsObjectType("Line") then
             local w, h = r:GetSize()
             if (h and h > 0 and h <= 3 and (w or 0) > 40) or (w and w > 0 and w <= 3 and (h or 0) > 40) then
                 Skin.Tint(r, C.hairStrong, true)
@@ -60,25 +74,34 @@ local function walk(f, depth)
     end
 end
 
--- The title: the largest font string in the window's own regions or its head children.
+-- The title: the font string that reads "Journal" (the addon's title in every language seen),
+-- else the largest one, in the window and its non-button children down to three levels (the
+-- first version looked one level deep and missed it, 30.11.2026).
 local function findTitle(f)
-    local best, size = nil, 0
-    local function look(frame)
+    local best, size, named = nil, 0, nil
+    local function look(frame, depth)
         for _, r in ipairs({ frame:GetRegions() }) do
             if r:IsObjectType("FontString") then
+                local text = r:GetText()
+                if not named and type(text) == "string" and text:find("Journal") then named = r end
                 local _, s = r:GetFont()
                 if s and s > size then best, size = r, s end
             end
         end
+        if depth >= 3 then return end
+        for _, child in ipairs({ frame:GetChildren() }) do
+            local name = child:GetName()
+            if not child:IsObjectType("Button") and not child:IsObjectType("EditBox") and not (name and SKIP[name]) then
+                look(child, depth + 1)
+            end
+        end
     end
-    look(f)
-    for _, child in ipairs({ f:GetChildren() }) do
-        if not child:IsObjectType("Button") then look(child) end
-    end
-    return best
+    look(f, 1)
+    return named or best
 end
 
 local function inner(f)
+    pieces(f)
     lines(f)
     walk(f, 1)
 end

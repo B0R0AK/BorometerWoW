@@ -374,6 +374,7 @@ local function buildQuestTracker()
     function on:Refresh() self:Refresh0(ns.Config:Get("questtracker").enabled ~= start and L("nach /reload") or nil) end
     s.check("Blizzards Tracker ausblenden (Einschalten nach /reload)", g("hideBlizzard"), st("hideBlizzard"))
     s.check("Questtitel in Schwierigkeitsfarbe", g("difficultyColor"), st("difficultyColor"), apply)
+    s.check("Questies Tracker hat Vorrang (wenn er in Questie an ist)", g("yieldToQuestie"), st("yieldToQuestie"), apply)
 
     s.section("Größe")
     s.row("Breite", UI.Stepper(f, g("width"), st("width"), 180, 420, 10, px, apply))
