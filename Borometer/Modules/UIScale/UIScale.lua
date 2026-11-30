@@ -7,7 +7,7 @@ local L = ns.L
 local M = ns:NewModule("UIScale")
 ns.UIScale = M
 
-local MIN, MAX = 0.4, 1.15
+local MIN, MAX = 0.4, 1  -- above 1 the UI outgrows the screen (Edit Mode's Save out of reach)
 
 ns.Config:Register("uiscale", { mode = "off", value = 0.71 })  -- mode: off | auto | fixed
 

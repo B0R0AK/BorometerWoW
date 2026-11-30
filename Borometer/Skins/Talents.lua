@@ -46,9 +46,25 @@ end
 -- (PagedContentFrameBaseMixin.Event.OnUpdate), each visible frame is styled then, once.
 local BOOK_ART = { "TopBar", "BookBGHalved", "BookBGLeft", "BookBGRight", "BookCornerFlipbook", "Bookmark" }
 
+-- Blizzard sets the entry's backplate alpha on every update (tested 30.11.2026: the smudged
+-- streaks stayed), so its texture is emptied instead, also after a new atlas.
+local function emptyTexture(tex)
+    if not Skin.IsWidget(tex) then return end
+    tex:SetTexture(nil)
+    if type(tex.SetAtlas) == "function" then
+        local busy = false
+        hooksecurefunc(tex, "SetAtlas", function(self)
+            if busy then return end
+            busy = true
+            self:SetTexture(nil)
+            busy = false
+        end)
+    end
+end
+
 local function styleSpellItem(item)
     if not Skin.Once(item) then return end
-    Skin.Hide(item.Backplate)
+    emptyTexture(item.Backplate)
     local text = item.TextContainer
     if Skin.IsWidget(text) then
         if Skin.IsWidget(text.Name) then Skin.Font(text.Name, "body", C.text) end
@@ -62,7 +78,7 @@ end
 local function styleSpellHeader(header)
     if not Skin.Once(header) then return end
     Skin.Hide(header.Border)
-    Skin.Hide(header.Backplate)
+    emptyTexture(header.Backplate)
     if Skin.IsWidget(header.Text) then
         Skin.Font(header.Text, "section", C.text)
         Theme:Hairline(header, header.Text, "bottom", C.hairStrong)

@@ -111,8 +111,16 @@ local function buildGeneral()
         if ns.Config:Get("uiscale").mode == "off" then ns.UIScale:Release() else ns.UIScale:Apply() end
     end
     s.row("UI-Skalierung", UI.Choice(f, { { "off", "Blizzard" }, { "auto", "Pixelgenau" }, { "fixed", "Fest" } },
-        cfgGet("uiscale", "mode"), cfgSet("uiscale", "mode"), function() s.refresh() applyScale() end))
-    s.row("Fester Wert", UI.Stepper(f, cfgGet("uiscale", "value"), cfgSet("uiscale", "value"), 0.4, 1.15, 0.01,
+        cfgGet("uiscale", "mode"), function(v)
+            local o = ns.Config:Get("uiscale")
+            -- Switching to "Fest" starts from the scale in use now, not from an old saved value
+            -- (tested 30.11.2026: a saved 1.10 made everything huge, Edit Mode's Save out of reach).
+            if v == "fixed" and o.mode ~= "fixed" then
+                o.value = math.floor(math.min(1, UIParent:GetScale()) * 100 + 0.5) / 100
+            end
+            o.mode = v
+        end, function() s.refresh() applyScale() end))
+    s.row("Fester Wert", UI.Stepper(f, cfgGet("uiscale", "value"), cfgSet("uiscale", "value"), 0.4, 1, 0.01,
         function(v) return ("%.2f"):format(v) end, function()
             ns.Config:Get("uiscale").mode = "fixed"
             s.refresh()

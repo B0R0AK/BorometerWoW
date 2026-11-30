@@ -97,4 +97,7 @@
 - Knöpfe: Blizzards gelber Hover-Schimmer kam bei jedem Öffnen des Spielmenüs zurück und flackerte über Borometers Hover; jede neu gesetzte Hover-Grafik bleibt jetzt aus.
 - UI-Skalierung: Knopf „Blizzard-Standard (lädt neu)“ und Anzeige der aktuellen Skalierung und von Blizzards Regler.
 - Zauberbuch: Buchkunst (Pergament, Lesezeichen, Eselsohr) aus, dunkle Borometer-Seite; Einträge mit heller Schrift, Kategorien in Anton mit feiner Linie, Reiter, Suchfeld, Einstellungs-Klappmenü und Blätterknöpfe im Borometer-Stil. Einträge werden bei jedem Blättern erfasst.
+- Knöpfe: der Hover kommt jetzt aus der Hover-Grafik des Knopfes selbst (das Spiel zeigt sie von allein); Blizzards Spielmenü setzt seine Maus-Skripte bei jedem Öffnen neu und hatte die Hover-Hooks verworfen, daher das Flackern.
+- UI-Skalierung „Fest“: höchstens 1.00, und der Wechsel auf „Fest“ beginnt bei der gerade geltenden Größe statt bei einem alten Wert.
+- Zauberbuch: die verwischten Streifen hinter den Einträgen sind aus.
 

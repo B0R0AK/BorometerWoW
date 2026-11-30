@@ -528,7 +528,7 @@ test("uiscale: Borometer scales UIParent only, Blizzard's slider untouched; Bliz
     SlashCmdList.BOROMETER("scale off")
     assert(math.abs(UIParent:GetScale() - 0.9) < 1e-6, "Blizzard's slider value back at once")
     SlashCmdList.BOROMETER("scale 9")
-    assert(ns.Config:Get("uiscale").value == 1.15)
+    assert(ns.Config:Get("uiscale").value == 1)
     SlashCmdList.BOROMETER("scale off")
     -- Element sizes
     ns.Config:Get("elementScale").ring = 1.5
@@ -956,13 +956,14 @@ test("buttons: hover shows the gold tint and lite ink, leave restores", function
     local fs = S.newWidget()
     function b:GetFontString() return fs end
     function b:IsEnabled() return true end
+    local hl = S.newWidget()
+    function b:GetHighlightTexture() return hl end
+    function b:SetHighlightTexture() end
     ns.Skin.Button(b)
     S.fireHooks(b, "OnEnter")
-    local lite = ns.Theme.color.lite
     assert(fs.font and fs.font[1] == ns.Theme.body)
-    assert(fs.tc and fs.tc[1] == lite[1], "hover ink is lite")
+    assert(math.abs(hl.alpha - ns.Theme.color.pickWash[4]) < 1e-6, "hover wash is the highlight texture")
     S.fireHooks(b, "OnLeave")
-    assert(fs.tc[1] == ns.Theme.color.text[1])
 end)
 
 test("minimap: head band holds zone, clock, calendar; tray collects LibDBIcon buttons", function()
@@ -1448,14 +1449,15 @@ test("character: quality ring and item level on the slots", function()
     assert(plate and plate.ring[1].vcolor[1] == 0.64, "epic ring")
 end)
 
-test("buttons: a highlight set again later (game menu re-init) stays hidden", function()
+test("buttons: a highlight set again later (game menu re-init) becomes our wash again", function()
     local b = CreateFrame("Button")
     local hl = S.newWidget()
     function b:GetHighlightTexture() return hl end
     function b:SetHighlightAtlas() hl = S.newWidget() end
+    function b:SetHighlightTexture() end
     ns.Skin.Button(b)
     b:SetHighlightAtlas("128-RedButton-Highlight")
-    assert(hl.alpha == 0, "new highlight hidden")
+    assert(math.abs(hl.alpha - ns.Theme.color.pickWash[4]) < 1e-6, "Blizzard's glow replaced by the wash")
 end)
 
 test("language: English labels through ns.L and the widgets, German key as fallback", function()

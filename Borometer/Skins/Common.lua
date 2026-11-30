@@ -87,18 +87,36 @@ function Skin.Button(button, hot)
     Skin.Hide(button:GetNormalTexture())
     Skin.Hide(button:GetPushedTexture())
     Skin.Hide(button:GetDisabledTexture())
-    Skin.Hide(button:GetHighlightTexture())
-    -- Three-slice buttons (game menu, red buttons) set a new highlight atlas whenever they are
-    -- initialised again; the game menu does that on every open. Blizzard's yellow glow then lay
-    -- over our hover and flickered (tested 30.11.2026, video). Every new highlight is hidden too.
-    for _, method in ipairs({ "SetHighlightAtlas", "SetHighlightTexture" }) do
-        if type(button[method]) == "function" then
-            hooksecurefunc(button, method, function(self)
-                local h = self:GetHighlightTexture()
-                if isWidget(h) then h:SetAlpha(0) end
-            end)
+    -- Hover through the button's own highlight texture: the client shows it under the pointer by
+    -- itself. Scripts are not enough: the game menu re-sets OnEnter/OnLeave with SetScript on every
+    -- open (MainMenuFrameMixin:AddButton), which drops hooks, and its three-slice buttons set a new
+    -- highlight atlas (Blizzard's yellow glow) on init; both made the hover flicker (tested
+    -- 30.11.2026, video). Every highlight Blizzard sets becomes our gold wash (--pick-wash).
+    local busy = false
+    local function ownHighlight(self)
+        if busy or hot then
+            local h = self:GetHighlightTexture()
+            if isWidget(h) then h:SetAlpha(0) end
+            return
         end
+        busy = true
+        self:SetHighlightTexture(Theme.bar)
+        local h = self:GetHighlightTexture()
+        if isWidget(h) then
+            local w = C.pickWash
+            h:SetVertexColor(w[1], w[2], w[3], 1)
+            h:SetAlpha(w[4] or 0.18)
+            h:SetBlendMode("BLEND")
+            h:ClearAllPoints()
+            h:SetPoint("TOPLEFT", 1, -1)
+            h:SetPoint("BOTTOMRIGHT", -1, 1)
+        end
+        busy = false
     end
+    for _, method in ipairs({ "SetHighlightAtlas", "SetHighlightTexture" }) do
+        if type(button[method]) == "function" then hooksecurefunc(button, method, ownHighlight) end
+    end
+    ownHighlight(button)
     local fs = button:GetFontString()
     if hot then
         Theme:Plate(button, { radius = R.control, grad = Theme.grad.hot, ring = false, lit = true })
@@ -124,21 +142,17 @@ end
 
 -- Hover of a button: lift-3, the stronger ring and the gold selection wash (--pick-wash, 18 %).
 -- DESIGN.md's "one step lighter" alone was invisible over the game world (tested 30.11.2026).
+-- The gold wash comes from the button's highlight texture (Skin.Button); the hooks add lift-3 and
+-- the stronger ring where they survive (buttons whose scripts Blizzard does not re-set).
 function Skin.Hover(button, plate, fs)
-    local wash = Theme:Plate(button, { radius = R.control, fill = C.pickWash, ring = false, base = 1 })
-    wash:SetShown(false)
     button:HookScript("OnEnter", function(self)
         if self.IsEnabled and not self:IsEnabled() then return end
         plate:SetFill(Theme.grad.lift3)
         plate:SetRing(C.ctlEdgeHi)
-        wash:SetShown(true)
-        if isWidget(fs) then Theme:SetRole(fs, "label", C.lite) end
     end)
     button:HookScript("OnLeave", function()
         plate:SetFill(Theme.grad.lift2)
         plate:SetRing(C.ctlEdge)
-        wash:SetShown(false)
-        if isWidget(fs) then Theme:SetRole(fs, "label", C.text) end
     end)
 end
 
