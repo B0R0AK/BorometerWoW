@@ -110,20 +110,28 @@ local function placeZoom()
     end
 end
 
--- Blizzard's container around the map (MinimapCluster.MinimapContainer, atlas size 215 x 226 in
--- Forever) decides the size of MinimapCluster (a ResizeLayoutFrame) and so of its Edit Mode box.
--- On wide shapes it stays square, the box reaches far below the visible map and Edit Mode's
--- clamping keeps the map off the bottom edge (tested 30.11.2026). Its height follows the shape;
--- Blizzard sets the atlas size again in UpdateMinimapConfig, the hook there runs this again.
-local containerH  -- Blizzard's own height of the container
-local function fitContainer(keep)
-    local box = MinimapCluster and MinimapCluster.MinimapContainer
-    if not Skin.IsWidget(box) or not baseSize then return end
-    containerH = containerH or box:GetHeight()
-    if not containerH or containerH <= 0 then return end
-    box:SetHeight(containerH - baseSize * (1 - keep))
-    if type(MinimapCluster.Layout) == "function" then MinimapCluster:Layout() end
+-- MinimapCluster (a ResizeLayoutFrame and Edit Mode system) is as big as Blizzard's square map
+-- container plus header, far bigger than a wide or cropped map. Edit Mode draws its box from the
+-- cluster's Selection frame and keeps that box on screen (EditModeSystemMixin:UpdateClampOffsets:
+-- clamp insets = Selection edges minus frame edges), so the map could not reach the bottom edge
+-- (tested 30.11.2026; shrinking the container did not shrink the frame). The Selection frame is
+-- anchored to our card (head band plus rim) instead, and the clamp insets follow it the same way
+-- Blizzard computes them. The cluster's own size and position stay Blizzard's.
+local function fitClamp()
+    local cluster = MinimapCluster
+    local sel = cluster and cluster.Selection
+    if not Skin.IsWidget(cluster) or not Skin.IsWidget(sel) or not border then return end
+    local top = head and head:IsShown() and head or border
+    sel:ClearAllPoints()
+    sel:SetPoint("TOPLEFT", top, "TOPLEFT", 0, 0)
+    sel:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", 0, 0)
+    if type(cluster.SetClampRectInsets) ~= "function" then return end
+    local cl, cr, ct, cb = cluster:GetLeft(), cluster:GetRight(), cluster:GetTop(), cluster:GetBottom()
+    local sl, sr, st, sb = sel:GetLeft(), sel:GetRight(), sel:GetTop(), sel:GetBottom()
+    if not (cl and cr and ct and cb and sl and sr and st and sb) then return end
+    cluster:SetClampRectInsets(sl - cl, sr - cr, st - ct, sb - cb)
 end
+M.FitClamp = fitClamp
 
 local function applyShape()
     if not border then return end
@@ -142,10 +150,11 @@ local function applyShape()
         border:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -3, 3 - crop)
         border:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 3, -3 + crop)
         Minimap:SetHitRectInsets(0, 0, crop, crop)
-        fitContainer(keep)
         mask()
         placeDiel()
         placeZoom()
+        fitClamp()
+        if C_Timer then C_Timer.After(0, function() ns.Combat:Defer(fitClamp) end) end
     end)
 end
 
@@ -278,12 +287,7 @@ function M:OnEnable()
     styleHeader()
     styleClock()
     if MinimapCluster and MinimapCluster.UpdateMinimapConfig then
-        hooksecurefunc(MinimapCluster, "UpdateMinimapConfig", function()
-            -- Blizzard has just set the container back to its atlas size.
-            local box = MinimapCluster.MinimapContainer
-            if Skin.IsWidget(box) then containerH = box:GetHeight() end
-            applyShape()
-        end)
+        hooksecurefunc(MinimapCluster, "UpdateMinimapConfig", function() applyShape() end)
     end
     if MinimapCluster and type(MinimapCluster.SetEditModeScale) == "function" then
         hooksecurefunc(MinimapCluster, "SetEditModeScale", function() ns.Combat:Defer(placeDiel) end)
@@ -292,6 +296,12 @@ function M:OnEnable()
         hooksecurefunc(MinimapCluster, "SetHeaderUnderneath", layoutHead)
     end
     M:Apply()
+    if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
+        EventRegistry:RegisterCallback("EditMode.Enter", function() ns.Combat:Defer(fitClamp) end, M)
+    end
+    if MinimapCluster.HookScript then
+        MinimapCluster:HookScript("OnSizeChanged", function() ns.Combat:Defer(fitClamp) end)
+    end
     ns.Events:Register("ADDON_LOADED", self, function(_, _, addon)
         if addon == "Blizzard_TimeManager" then
             styleClock()

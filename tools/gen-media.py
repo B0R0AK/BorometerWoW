@@ -73,7 +73,7 @@ d = rounded_sdf(64, 14) + 8
 write_shape("shadow.tga", np.exp(-np.maximum(d, 0) ** 2 / (2 * 7.0 ** 2)) * 0.9)
 print("wrote round*/ring*.tga, shadow.tga")
 
-# Addon icon (TOC IconTexture, addon list and compartment): the glow ring on warm black, 64x64,
+# Old addon icon (now drawn by gen-icon.py, which runs after this script and overwrites icon.tga).
 # in color: Borometer's mark is gold on pitch.
 def write_rgba(name, rgba):
     h, w, _ = rgba.shape

@@ -62,4 +62,6 @@
 - Minimap 4:3 und 16:9: Blizzards Kartenbehälter wird so hoch wie die sichtbare Karte, der Kasten im Edit Mode schrumpft mit und die Karte lässt sich bis an den unteren Rand ziehen.
 - Erfahrungsbalken neu: abgerundete Bahn, Füllung als Metallverlauf mit Glut am Ende, Erholt-Bonus blass mit Endmarke, Text im Balken (Stufe links, Zahlen mittig, Prozent rechts in Gold). Einstellungen `/bm xp` (auch im Menü): Breite, Höhe, Text immer/beim Zeigen/aus, im Balken/daneben, Teile einzeln, Farbe Glut/Klasse/Klassisch, Teilstriche 0/10/20, im Kampf ausblenden.
 - Einheitenfenster: roter Kampfring, Schadenszahlen und Kampfschwerter verschwinden mit dem Porträt; Namenshintergrund des Ziels bleibt aus; Mana, Wut, Energie, Fokus, Runenmacht in ruhigeren Tönen; die Platte schrumpft, wenn der Name aus ist.
+- Minimap: der Kasten im Edit Mode liegt jetzt genau auf der sichtbaren Karte (Kopfleiste bis Rand), die Karte lässt sich bis an jeden Bildschirmrand ziehen. Der Versuch mit dem verkleinerten Kartenbehälter ist zurückgenommen.
+- Neues Borometer-Icon (Messbogen in Glut um ein B); der Minimap-Knopf liegt in der Addon-Tasche, solange die Tasche an ist.
 

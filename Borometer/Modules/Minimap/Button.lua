@@ -2,13 +2,12 @@ local _, ns = ...
 
 -- Borometer's own minimap button: left click opens the menu, right click the addon tray, drag
 -- moves it (the place is kept relative to the map's centre). Works with or without Borometer's
--- minimap module; the tray skips it (Tray.lua, BLIZZARD list), it always stays on the map.
+-- minimap module. With the addon tray on it lives in the tray like every other addon button
+-- (wish 30.11.2026); then it is not dragged. The icon carries its own dark plate (Media/icon.tga).
 local Button = {}
 ns.MinimapButton = Button
-local Theme = ns.Theme
-local C = Theme.color
-
 local SIZE = 28
+local ICON = "Interface\\AddOns\\Borometer\\Media\\icon"
 local button
 
 local function cfg() return ns.Config:Get("minimap") end
@@ -29,7 +28,7 @@ local function tooltip(self)
     GameTooltip:SetText("Borometer")
     GameTooltip:AddLine("Linksklick: Menü", 1, 1, 1)
     if ns.MinimapTray and BorometerAddonTray then GameTooltip:AddLine("Rechtsklick: Addon-Tasche", 1, 1, 1) end
-    GameTooltip:AddLine("Ziehen: verschieben", 1, 1, 1)
+    if self:GetParent() == Minimap then GameTooltip:AddLine("Ziehen: verschieben", 1, 1, 1) end
     GameTooltip:Show()
 end
 
@@ -42,22 +41,18 @@ local function build()
     button:SetMovable(true)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     button:RegisterForDrag("LeftButton")
-    local plate = Theme:Plate(button, { radius = Theme.radius.control, grad = Theme.grad.lift2, ring = C.ctlEdge,
-        lit = true })
     local icon = button:CreateTexture(nil, "ARTWORK")
-    icon:SetPoint("TOPLEFT", 4, -4)
-    icon:SetPoint("BOTTOMRIGHT", -4, 4)
-    icon:SetTexture("Interface\\AddOns\\Borometer\\Media\\icon")
-    button:SetScript("OnEnter", function(self)
-        plate:SetFill(Theme.grad.lift3)
-        plate:SetRing(C.ctlEdgeHi)
-        tooltip(self)
-    end)
-    button:SetScript("OnLeave", function()
-        plate:SetFill(Theme.grad.lift2)
-        plate:SetRing(C.ctlEdge)
-        GameTooltip:Hide()
-    end)
+    icon:SetAllPoints()
+    icon:SetTexture(ICON)
+    button.icon = icon  -- the tray crops and frames `icon` like a LibDBIcon button
+    -- Under the pointer the mark lights up: the icon once more, added.
+    local lit = button:CreateTexture(nil, "HIGHLIGHT")
+    lit:SetAllPoints(icon)
+    lit:SetTexture(ICON)
+    lit:SetBlendMode("ADD")
+    lit:SetAlpha(0.35)
+    button:SetScript("OnEnter", tooltip)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
     button:SetScript("OnClick", function(_, which)
         if which == "RightButton" and ns.MinimapTray and BorometerAddonTray then
             ns.MinimapTray:Toggle()
@@ -66,10 +61,12 @@ local function build()
         end
     end)
     button:SetScript("OnDragStart", function(self)
+        if self:GetParent() ~= Minimap then return end  -- in the tray the grid places it
         GameTooltip:Hide()
         self:StartMoving()
     end)
     button:SetScript("OnDragStop", function(self)
+        if self:GetParent() ~= Minimap then return end
         self:StopMovingOrSizing()
         local mx, my = Minimap:GetCenter()
         local bx, by = self:GetCenter()
@@ -90,11 +87,12 @@ function Button:Apply()
     end
     if not button then build() end
     button:Show()
+    if ns.MinimapTray and BorometerAddonTray then ns.MinimapTray:Add(button) end
 end
 
 function Button:Reset()
     cfg().buttonPos = nil
-    if button then place() end
+    if button and button:GetParent() == Minimap then place() end
 end
 
 ns.Events:Register("PLAYER_LOGIN", Button, function() Button:Apply() end)

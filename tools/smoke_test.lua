@@ -1106,18 +1106,24 @@ test("minimap options: wide shape crops via mask and hit rect, switches hide and
     o.shape = "square"
     ns:GetModule("Minimap"):Apply()
     assert(Minimap.mask == ns.Theme.bar and insets[3] == 0 and size[2] == 200, "back to a square")
-    local box, laid = CreateFrame("Frame"), false
-    local boxH = 226
-    function box:GetHeight() return boxH end
-    function box:SetHeight(h) boxH = h end
-    function MinimapCluster:Layout() laid = true end
-    MinimapCluster.MinimapContainer = box
+    local sel = CreateFrame("Frame")
+    MinimapCluster.Selection = sel
+    local insets
+    function MinimapCluster:SetClampRectInsets(...) insets = { ... } end
+    function MinimapCluster:GetLeft() return 0 end
+    function MinimapCluster:GetRight() return 300 end
+    function MinimapCluster:GetTop() return 400 end
+    function MinimapCluster:GetBottom() return 0 end
+    function sel:GetLeft() return 40 end
+    function sel:GetRight() return 280 end
+    function sel:GetTop() return 360 end
+    function sel:GetBottom() return 200 end
     o.shape = "169"
     ns:GetModule("Minimap"):Apply()
-    assert(math.abs(boxH - (226 - 200 * (1 - 0.5625))) < 1e-6 and laid, "Edit Mode box follows the wide shape")
+    local mm = ns:GetModule("Minimap")
+    assert(sel.points[1][2] == (mm.head or mm.border) and sel.points[2][2] == mm.border, "Edit Mode box on our card")
+    assert(insets[1] == 40 and insets[2] == -20 and insets[3] == -40 and insets[4] == 200, "clamp follows the box")
     o.shape = "square"
-    ns:GetModule("Minimap"):Apply()
-    assert(boxH == 226, "square: Blizzard's height")
     local diel = CreateFrame("Frame")
     MinimapCluster.DielFrame = diel
     ns:GetModule("Minimap"):Apply()

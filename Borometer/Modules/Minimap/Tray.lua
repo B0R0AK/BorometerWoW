@@ -18,7 +18,7 @@ local C = Theme.color
 local COLS, SIZE, GAP, PAD, HEAD = 5, 30, 6, 12, 40
 -- Named Blizzard children of Minimap/MinimapBackdrop (Forever 1.60.1) and Borometer's own.
 local BLIZZARD = { HybridMinimap = true, MinimapBackdrop = true, ExpansionLandingPageMinimapButton = true,
-    BorometerAddonTray = true, BorometerMinimapButton = true }
+    BorometerAddonTray = true }
 local frame, empty, anchorTo
 local buttons, known = {}, {}
 local placing = false
