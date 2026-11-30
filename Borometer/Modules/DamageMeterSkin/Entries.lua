@@ -37,6 +37,8 @@ ns.Config:Register("meter", {
     header = "dark",       -- dark | clear
     titleSize = 15,
     border = true,         -- hairline ring around the window
+    link = {},             -- [2], [3]: below | above | right | left | nil (Link.lua)
+    linkGap = 0,
 })
 
 local function cfg() return ns.Config:Get("meter") end

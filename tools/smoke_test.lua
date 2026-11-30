@@ -321,7 +321,7 @@ test("dmskin: lazy on ADDON_LOADED, windows and existing rows skinned", function
     ns.Debug.Print = print0
     assert(#errors == 0, errors[1])
     assert(DamageMeterSpellEntryMixin.Init ~= originalSpellInit)
-    assert(hookCount[dmWin] == 1 and hookCount[DamageMeter] == 1)
+    assert(hookCount[dmWin] == 1 and hookCount[DamageMeter] == 2)  -- skin + window links
     local box = dmWin.MinimizeContainer
     assert(DMS._hooked[dmWin.rows[1]] and DMS._hooked[dmWin.rows[2]] and DMS._hooked[box.LocalPlayerEntry])
     assert(box.Background.color[1] == ns.Theme.color.comb[1])
@@ -374,9 +374,9 @@ end)
 test("dmskin: secondary windows and spell rows created later", function()
     DamageMeter:SetupSessionWindow(2, {})
     local win2 = DamageMeterSessionWindow2
-    assert(hookCount[win2] == 1 and DMS._hooked[win2.rows[1]])
+    assert(hookCount[win2] == 2 and DMS._hooked[win2.rows[1]])
     DamageMeter:SetupSessionWindow(2, { sessionWindow = win2 })
-    assert(hookCount[win2] == 1)
+    assert(hookCount[win2] == 2)  -- skin + link, once each
     local spell = newEntry(DamageMeterSpellEntryMixin)
     spell:Init(secretSource())
     assert(DMS._hooked[spell] and hookCount[spell] == 3)
@@ -1287,6 +1287,28 @@ test("navigation: back from a window opened from the menu, minimap button", func
     ns.MinimapButton:Apply()
     assert(not BorometerMinimapButton:IsShown(), "minimap button off")
     ns.Config:Get("minimap").button = true
+end)
+
+test("meter windows: window 2 linked below window 1 follows, drag puts it back; /rl; move bar", function()
+    local w1 = CreateFrame("Frame", "DamageMeterSessionWindow1")
+    local w2 = CreateFrame("Frame", "DamageMeterSessionWindow2")
+    function w2:GetHeight() return 120 end
+    function w2:StopMovingOrSizing() end
+    local o = ns.Config:Get("meter")
+    o.link = { [2] = "below" }
+    ns.MeterLink:Apply()
+    assert(w2.points[1][1] == "TOPLEFT" and w2.points[1][2] == w1 and w2.points[1][3] == "BOTTOMLEFT", "below 1")
+    assert(w2.points[2][1] == "TOPRIGHT" and w2.points[2][3] == "BOTTOMRIGHT", "same width")
+    w2:ClearAllPoints()
+    w2:SetPoint("CENTER", UIParent, "CENTER", 10, 10)  -- dragged away
+    w2:StopMovingOrSizing()
+    assert(w2.points[1][2] == w1, "back on window 1 after a drag")
+    o.link = {}
+    assert(type(SlashCmdList.BOROMETERRELOAD) == "function" and SLASH_BOROMETERRELOAD1 == "/rl")
+    ns.Mover:SetUnlocked(true)
+    assert(BorometerMoveBar and BorometerMoveBar:IsShown(), "move bar shows")
+    BorometerMoveBar:Hide()
+    assert(not ns.Mover:IsUnlocked(), "closing the bar locks again")
 end)
 
 print(("OK %d tests"):format(passed))

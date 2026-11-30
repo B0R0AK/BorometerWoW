@@ -175,7 +175,54 @@ local function buildBar()
     bar:Hide()
 end
 
+-- Bar while Borometer's own frames are unlocked outside Edit Mode ("Rahmen verschieben"): says what
+-- to do and is the way out (tested 30.11.2026: there was none but /bm unlock). Escape closes it too.
+local moveBar
+local inEditMode = false
+local function buildMoveBar()
+    local UI = ns.UI
+    moveBar = CreateFrame("Frame", "BorometerMoveBar", UIParent)
+    moveBar:SetFrameStrata("DIALOG")
+    moveBar:SetPoint("TOP", 0, -12)
+    moveBar:EnableMouse(true)
+    Theme:Plate(moveBar, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
+    local word = Theme:Display(moveBar, "wordmark", C.dim)
+    word:SetPoint("LEFT", 14, 0)
+    word:SetText("BOROMETER")
+    local hint = Theme:Text(moveBar, nil, C.text, "label")
+    hint:SetPoint("LEFT", word, "RIGHT", 12, 0)
+    hint:SetText("Erfahrungsbalken und Glutring ziehen")
+    local done = UI.Button(moveBar, "Fertig", 80, function() ns.Mover:SetUnlocked(false) end)
+    done:SetHot(true)
+    done:SetPoint("RIGHT", -12, 0)
+    local reset = UI.Button(moveBar, "Zurücksetzen", 110, function() ns.Mover:ResetAll() end)
+    reset:SetPoint("RIGHT", done, "LEFT", -6, 0)
+    local back = UI.Button(moveBar, "‹ Menü", 80, function()
+        ns.Mover:SetUnlocked(false)
+        Hub:Show()
+    end)
+    back:SetPoint("RIGHT", reset, "LEFT", -6, 0)
+    moveBar:SetSize(14 + 80 + 12 + 230 + 80 + 6 + 110 + 6 + 80 + 12, 44)
+    moveBar:SetScript("OnHide", function()
+        if ns.Mover:IsUnlocked() and not inEditMode then ns.Mover:SetUnlocked(false) end
+    end)
+    if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerMoveBar") end
+    moveBar:Hide()
+end
+
+hooksecurefunc(ns.Mover, "SetUnlocked", function(_, state)
+    if inEditMode then return end
+    if state then
+        if not moveBar then buildMoveBar() end
+        moveBar:Show()
+    elseif moveBar then
+        moveBar:Hide()
+    end
+end)
+
 local function onEnterEditMode()
+    inEditMode = true
+    if moveBar then moveBar:Hide() end
     if not bar then buildBar() end
     bar:Show()
     if ns.Ring and ns.Ring.Prepare then ns.Ring:Prepare() end
@@ -183,6 +230,7 @@ local function onEnterEditMode()
 end
 
 local function onExitEditMode()
+    inEditMode = false
     if bar then bar:Hide() end
     if ns.Mover:IsUnlocked() then ns.Mover:SetUnlocked(false) end
 end

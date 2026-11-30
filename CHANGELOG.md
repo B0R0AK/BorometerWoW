@@ -68,4 +68,7 @@
 - Minimap breit: die ganze quadratische Karte bleibt auf dem Bildschirm (das Spiel schob die Zeichnung sonst nach oben, darunter blieb ein leerer Streifen); die Karte hält dadurch unten etwas Abstand.
 - Fehler behoben: Handelsfenster-Skin las verbotene Rahmen (wird jetzt übersprungen), Auren-Skin rief SetTexCoord auf einem Icon ohne Textur auf.
 - Minimap 4:3/16:9: Quest-Pfeile (Ziele außerhalb der Karte) werden über C_Minimap.SetMinimapInsetInfo nach innen gezogen und bleiben im sichtbaren Band; Quadrat: Blizzards Verhalten.
+- `/rl` lädt die Oberfläche neu.
+- „Rahmen verschieben“ zeigt oben eine Leiste mit Fertig, Zurücksetzen und ‹ Menü (Escape schließt sie).
+- Damage Meter: Fenster 2 und 3 lassen sich an das Fenster davor koppeln (darunter, darüber, rechts, links, mit Abstand) und folgen ihm, auch im Edit Mode (`/bm meter`, „Fenster koppeln“).
 

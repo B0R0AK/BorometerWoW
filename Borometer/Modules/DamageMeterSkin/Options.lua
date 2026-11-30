@@ -81,6 +81,23 @@ local function build()
         getter("header"), setter("header"), onChange))
     row("Titelgröße", UI.Stepper(panel, getter("titleSize"), setter("titleSize"), 12.5, 21, 0.5, pt, onChange))
     check("Rahmenlinie ums Fenster", "border")
+    y = y - 8
+
+    section("Fenster koppeln")
+    local SIDE = { { "free", "Frei" }, { "below", "Darunter" }, { "above", "Darüber" }, { "right", "Rechts" },
+        { "left", "Links" } }
+    for i = 2, 3 do
+        row(("Fenster %d an %d"):format(i, i - 1), UI.Choice(panel, SIDE,
+            function() return (cfg().link or {})[i] or "free" end,
+            function(v)
+                cfg().link = cfg().link or {}
+                cfg().link[i] = v ~= "free" and v or nil
+            end,
+            function() if ns.MeterLink then ns.MeterLink:Apply() end end))
+    end
+    row("Abstand", UI.Stepper(panel, function() return cfg().linkGap or 0 end,
+        function(v) cfg().linkGap = v end, 0, 12, 1, function(v) return ("%d\194\160px"):format(v) end,
+        function() if ns.MeterLink then ns.MeterLink:Apply() end end))
     y = y - 10
 
     local rule = panel:CreateTexture(nil, "BORDER")

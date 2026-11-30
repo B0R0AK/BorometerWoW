@@ -182,4 +182,5 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D28 | Minimap breit: Edit-Mode-Kasten so hoch wie die Karte, unten an den Rand ziehbar; Position nach /reload; Sonne, Zoom, Questsymbole am Rand; kein Taint-Fehler beim Verlassen des Edit Mode | Minimap |
 | D29 | Erfahrungsbalken: Verlauf der Füllung sichtbar (SetGradient auf der StatusBar-Textur), Text im Balken lesbar bei 14–30 px, Erholt-Marke an der richtigen Stelle, im Kampf ausblenden | XPBar |
 | D30 | ~~Quest-Pfeile bei 16:9 im sichtbaren Band~~ bestätigt 30.11.2026 (SetMinimapInsetInfo über 0..2π wirkt in Forever); offen: 4:3, Erweiterungsseite überschreibt nicht | Minimap |
+| D31 | Gekoppelte Meter-Fenster: Fenster 2 unter 1 bleibt nach /reload, nach Edit-Mode-Verschieben von 1, nach Ziehen und Größe ändern von 2 angedockt; Blizzards gespeicherte Position überschreibt die Kopplung nicht | MeterLink |
 

@@ -3,11 +3,16 @@ local _, ns = ...
 SLASH_BOROMETER1 = "/borometer"
 SLASH_BOROMETER2 = "/bm"
 
+-- /rl reloads the interface (wish 30.11.2026), like /reload. Another addon that also claims /rl
+-- may win; then /reload still works.
+SLASH_BOROMETERRELOAD1 = "/rl"
+SlashCmdList.BOROMETERRELOAD = function() ReloadUI() end
+
 local help = {
     "/bm ring [demo] - Auswertung (Glutring) zeigen, demo = Testdaten",
     "/bm unlock - eigene Frames (XP-Balken, Auswertung) verschieben an/aus",
     "/bm scale <0.4-1.15|auto|off> - UI-Skalierung, auto = pixelgenau",
-    "/bm - Borometer-Menü, /bm help - diese Liste",
+    "/bm - Borometer-Menü, /bm help - diese Liste, /rl - Oberfläche neu laden",
     "/bm meter - Darstellung des Damage Meters (Farben, eigene Zeile, Schrift, Kopf)",
     "/bm frames - Spieler-, Ziel- und Ziel-des-Ziels-Fenster",
     "/bm xp - Erfahrungsbalken: Größe, Text, Farbe",
