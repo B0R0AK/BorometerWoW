@@ -320,6 +320,26 @@ function M:OnEnable()
     end
 end
 
+-- /bm minimap debug: sizes and anchors, for diagnosis in the game.
+function M:Report()
+    local P = ns.Debug.Print
+    local o = ns.Config:Get("minimap")
+    local function rect(f)
+        if not Skin.IsWidget(f) or not f:GetLeft() then return "-" end
+        return ("%.0f,%.0f %.0fx%.0f s%.2f"):format(f:GetLeft(), f:GetBottom(), f:GetWidth(), f:GetHeight(),
+            f:GetEffectiveScale())
+    end
+    P(("Minimap: Form %s, Methode %s, quadratisch %s, Basis %s"):format(tostring(o.shape),
+        tostring(o.shapeMode), tostring(o.square), tostring(baseSize)))
+    P("  Minimap " .. rect(Minimap) .. ", Rand " .. rect(border) .. ", Kopf " .. rect(head))
+    local box = MinimapCluster and MinimapCluster.MinimapContainer
+    P("  Behälter " .. rect(box) .. ", Cluster " .. rect(MinimapCluster) .. ", Auswahl "
+        .. rect(MinimapCluster and MinimapCluster.Selection))
+    local _, rel, _, x, y = border and border:GetPoint(1)
+    P(("  Rand-Anker oben %s %.1f, Form %s"):format(rel == Minimap and "Minimap" or tostring(rel), y or 0,
+        GetMinimapShape and GetMinimapShape() or "-"))
+end
+
 function M:OnDisable()
     ns.Debug.Print("Minimap: Deaktivieren wirkt nach /reload.")
 end

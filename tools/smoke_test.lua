@@ -1089,6 +1089,7 @@ test("minimap options: wide shape crops via mask and hit rect, switches hide and
     local insets
     function Minimap:SetHitRectInsets(l, r, t, b) insets = { l, r, t, b } end
     SlashCmdList.BOROMETER("minimap")
+    SlashCmdList.BOROMETER("minimap debug")
     local o = ns.Config:Get("minimap")
     o.shape = "169"
     ns:GetModule("Minimap"):Apply()
