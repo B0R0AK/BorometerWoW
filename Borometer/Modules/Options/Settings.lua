@@ -286,6 +286,8 @@ local function buildWindows()
     s.check("Dungeoneingänge zeigen (Blizzards Kartensymbole)", cfgGet("worldmap", "dungeons"), cfgSet("worldmap", "dungeons"), mapx)
     s.check("Angrenzende Gebiete an der Grenze beschriften (Klick öffnet sie)", cfgGet("worldmap", "neighbors"),
         cfgSet("worldmap", "neighbors"), mapx)
+    s.note("Mit Leatrix Maps oder Leatrix Plus zeichnet Borometer beides nicht selbst: Leatrix zeigt Eingänge und "
+        .. "Übergänge genauer. Blizzards eigene Eingangssymbole schaltest du auf der Weltkarte im Filtermenü oben rechts.")
 
     s.section("Charakterfenster")
     local function character() if Skin.ApplyCharacter then Skin.ApplyCharacter() end end

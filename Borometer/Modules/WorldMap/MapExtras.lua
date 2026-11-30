@@ -180,8 +180,21 @@ local function blizzardEntrancesShown(map)
     return false
 end
 
+-- Leatrix Maps / Leatrix Plus draw dungeon entrances and zone crossings from their own,
+-- hand-placed data (wish 30.11.2026). With one of them loaded Borometer draws neither, so nothing
+-- shows twice; their data stays theirs.
+local function leatrix()
+    local loaded = C_AddOns and C_AddOns.IsAddOnLoaded
+    return loaded and (loaded("Leatrix_Maps") or loaded("Leatrix_Plus")) and true or false
+end
+M.Leatrix = leatrix
+
 local function refresh()
     hideSigns()
+    if leatrix() then
+        for _, m in ipairs(marks) do m:Hide() end
+        return
+    end
     for _, m in ipairs(marks) do m:Hide() end
     local map = WorldMapFrame
     if not cfg().neighbors or not map or not map:IsShown() then return end
@@ -241,6 +254,7 @@ function M:Report()
     if not id then P(L("Weltkarte: keine Karte offen.")) return end
     P(L("Weltkarte %d: %d Eingänge, %d angrenzende Gebiete, Blizzards Eingänge %s"):format(id, #M.Entrances(id),
         #M.Neighbors(id), blizzardEntrancesShown(map) and L("an") or L("aus")))
+    if leatrix() then P(L("Leatrix ist geladen: Borometer zeichnet keine eigenen Schilder und Eingänge.")) end
 end
 
 function M:Apply()

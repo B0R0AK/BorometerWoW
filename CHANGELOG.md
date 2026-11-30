@@ -274,3 +274,4 @@
   - Angrenzende Gebiete werden jetzt an den echten Gebietsgrenzen gefunden statt an groben Rechtecken. Borometer fragt die Karte an vielen Punkten ab, welches Gebiet dort liegt. Das Schild sitzt in der Mitte der gemeinsamen Grenze.
   - Dungeon- und Raideingänge zeichnet Borometer selbst aus Blizzards Dungeonführer-Daten. Tooltip mit dem Namen. Blizzards eigene Symbole haben Vorrang, falls sie erscheinen.
   - `/bm map` nennt für die offene Karte die Zahl der Eingänge und Nachbargebiete.
+- Weltkarte: Ist Leatrix Maps oder Leatrix Plus geladen, zeichnet Borometer keine eigenen Gebietsschilder und Eingänge. Leatrix zeigt beides aus eigenen, genauen Daten, so erscheint nichts doppelt.

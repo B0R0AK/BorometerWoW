@@ -682,3 +682,5 @@ T["Angrenzende Gebiete an der Grenze beschriften (Klick öffnet sie)"] = "Label 
 T["Eingang"] = "Entrance"
 T["Weltkarte: keine Karte offen."] = "World map: no map open."
 T["Weltkarte %d: %d Eingänge, %d angrenzende Gebiete, Blizzards Eingänge %s"] = "World map %d: %d entrances, %d neighbouring zones, Blizzard's entrances %s"
+T["Leatrix ist geladen: Borometer zeichnet keine eigenen Schilder und Eingänge."] = "Leatrix is loaded: Borometer draws no signs or entrances of its own."
+T["Mit Leatrix Maps oder Leatrix Plus zeichnet Borometer beides nicht selbst: Leatrix zeigt Eingänge und Übergänge genauer. Blizzards eigene Eingangssymbole schaltest du auf der Weltkarte im Filtermenü oben rechts."] = "With Leatrix Maps or Leatrix Plus Borometer draws neither itself: Leatrix shows entrances and crossings more precisely. Blizzard's own entrance icons are switched in the world map's filter menu, top right."
