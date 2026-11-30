@@ -68,9 +68,15 @@ function Skin.ScrollBoxRows(box)
     if not isWidget(box) or boxes[box] then return end
     if not (ScrollUtil and ScrollUtil.AddInitializedFrameCallback) then return end
     boxes[box] = true
+    -- Rows that exist already: only when the list has its view (a ScrollBox without one fails
+    -- in ForEachFrame, tested 30.11.2026 on the character and bank windows). ForEachFrame hands
+    -- the frame first, the initialized callback the owner first.
+    if type(box.GetView) == "function" and box:GetView() then
+        box:ForEachFrame(function(row) ns.Debug.Guard("Skin:ListRow", Skin.ListRow, row) end)
+    end
     ScrollUtil.AddInitializedFrameCallback(box, function(_, row)
         ns.Debug.Guard("Skin:ListRow", Skin.ListRow, row)
-    end, box, true)
+    end, box, false)
 end
 
 function Skin.IsScrollBox(f)

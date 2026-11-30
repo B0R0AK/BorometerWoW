@@ -155,3 +155,5 @@
 - Absorbschild mit Überlauf im Balken: Blizzards Heilvorhersage-Rechner (12.x) kürzt den Schild hinter dem Leben auf das fehlende Leben. Ist der Schild größer, steht er zusätzlich von rechts über dem Lebensbalken, mit hellem Rand an der rechten Kante. Der Überlauf neben dem Balken ist entfallen.
 - Aktionsleisten: Die Tastenbelegung ist hell und fett mit schwarzer Kontur, oben rechts auf dem Knopf. Vorher war sie klein, grau und ohne Kontur und auf hellen Symbolen nicht zu lesen. Unter Aktionsleisten → „Schrift auf den Knöpfen“ lassen sich die Größe der Tastenbelegung und die Größe der Anzahl einstellen, Tastenbelegung und Makronamen lassen sich ausblenden.
 - Absorbschild in Schildblau statt Weiß. Auf dem weißen Lebensbalken des Priesters war der weiße Schild nicht zu sehen. Die Kante beim Überlauf ist hellblau und 3 px breit.
+- Behoben: Die eigenen Buff-Fenster brachen beim Start ab (Fehler „Font not set“). Die Schrift wird jetzt gesetzt, bevor Blizzard in die Felder schreibt.
+- Behoben: Fehler „ScrollBox.lua:595“ beim Charakter- und Bankfenster. Der Skin für Listenzeilen greift jetzt erst, wenn die Liste aufgebaut ist.

@@ -893,6 +893,8 @@ test("player auras: own windows on Blizzard's aura container, options reach grou
         end
         b.dispel = 0
         function b:AddDispelTypeTexture() self.dispel = self.dispel + 1 end
+        function b:SetApplicationCount(fs) assert(fs.font, "font set before Blizzard writes into the count") self.SetApplicationCount_ = fs end
+        function b:SetDurationText(fs) assert(fs.font, "font set before Blizzard writes the time") self.SetDurationText_ = fs end
         function b:SetCancelAuraButtons(v) self.cancel = v end
         return b
     end
@@ -947,7 +949,7 @@ test("skin overhaul: list rows, gold labels, sliders, bars, contrast", function(
     local function tex() local t = S.newWidget(); function t:IsObjectType(k) return k == "Texture" end; return t end
     local box = S.newWidget()
     box.ScrollTarget = S.newWidget()
-    function box:ForEachFrame() end
+    function box:ForEachFrame() error("ForEachFrame without a view") end
     function box:GetView() end
     assert(Skin.IsScrollBox(box))
     Skin.ScrollBoxRows(box)

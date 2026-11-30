@@ -147,8 +147,12 @@ local function build(b, kind)
     local top = CreateFrame("Frame", nil, b)
     top:SetAllPoints(b)
     top:SetFrameLevel(p.cooldown:GetFrameLevel() + 2)
+    -- Fonts first: Blizzard writes into the strings as soon as they are handed over (tested
+    -- 30.11.2026: "FontString:SetText(): Font not set").
     p.timer = top:CreateFontString(nil, "OVERLAY")
+    p.timer:SetFont(Theme.body, kcfg(kind).timerSize, "OUTLINE")
     p.count = top:CreateFontString(nil, "OVERLAY")
+    p.count:SetFont(Theme.display, kcfg(kind).countSize, "OUTLINE")
     p.count:SetJustifyH("RIGHT")
     b:SetApplicationCount(p.count)
     -- Dispel colour as a 2px frame around the icon (debuffs: magic, curse, poison, disease).
