@@ -2,8 +2,8 @@ local _, ns = ...
 
 -- Tray for addon minimap buttons: right-click on the minimap opens it (Escape or another
 -- right-click closes it). Collected are LibDBIcon buttons (LibDBIcon-1.0, the library almost every
--- addon uses for its minimap button), found through the library itself and by name
--- (LibDBIcon10_*). Blizzard's own minimap buttons stay where they are.
+-- addon uses for its minimap button), found through the library itself, plus any other named
+-- button on the minimap. Blizzard's own minimap buttons stay where they are.
 -- Buttons belong to other addons: we reparent and place them, hide their round border art and
 -- re-place them after their own SetPoint (LibDBIcon re-anchors on refresh or drag). Nothing else in
 -- them is changed.
@@ -16,6 +16,9 @@ local Theme = ns.Theme
 local C = Theme.color
 
 local COLS, SIZE, GAP, PAD, HEAD = 5, 30, 6, 12, 40
+-- Named Blizzard children of Minimap/MinimapBackdrop (Forever 1.60.1) and Borometer's own.
+local BLIZZARD = { HybridMinimap = true, MinimapBackdrop = true, ExpansionLandingPageMinimapButton = true,
+    BorometerAddonTray = true }
 local frame, empty, anchorTo
 local buttons, known = {}, {}
 local placing = false
@@ -94,11 +97,21 @@ function Tray:Scan()
     if lib and type(lib.objects) == "table" then
         for _, b in pairs(lib.objects) do self:Add(b) end
     end
-    if Minimap then
-        for i = 1, select("#", Minimap:GetChildren()) do
-            local child = select(i, Minimap:GetChildren())
-            local name = child and child.GetName and child:GetName()
-            if type(name) == "string" and name:find("^LibDBIcon10_") then self:Add(child) end
+    -- Buttons of addons with their own minimap code (not LibDBIcon): any named button directly on
+    -- the minimap or its backdrop. In Forever 1.60.1 Blizzard puts no named button there (checked
+    -- in its UI code: only HybridMinimap and MinimapBackdrop are named children); the day/night
+    -- sun sits on MinimapContainer and is never touched. Tested 30.11.2026: a graphics addon's
+    -- eye button stayed outside with the LibDBIcon-only rule.
+    for _, parent in ipairs({ Minimap, MinimapBackdrop }) do
+        if parent and parent.GetChildren then
+            for i = 1, select("#", parent:GetChildren()) do
+                local child = select(i, parent:GetChildren())
+                local name = child and child.GetName and child:GetName()
+                local button = child and child.IsObjectType and child:IsObjectType("Button")
+                if type(name) == "string" and not BLIZZARD[name] and (button or name:find("^LibDBIcon10_")) then
+                    self:Add(child)
+                end
+            end
         end
     end
 end

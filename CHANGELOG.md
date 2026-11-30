@@ -45,4 +45,5 @@
 - Taschenleiste (`Skins/BagBar.lua`): Rucksack, Taschen und Schlüsselbund als eckige Marken, Leistenrahmen als Mulde. Im Menü abschaltbar („Taschenleiste“, Taschen öffnen weiter mit B); Blizzard und Edit Mode blenden sie nicht wieder ein.
 - Addon-Tasche: Knöpfe sichtbar (lagen unter der Taschenfläche, LibDBIcon setzt MEDIUM-Ebene); Rechtsklick auf die Minimap pingt nicht mehr, alle anderen Klicks gehen an Blizzard weiter.
 - Addon-Tasche: LibDBIcon sperrt Ebene und Stufe seiner Knöpfe; die Sperre wird zum Umsetzen kurz aufgehoben. `/bm tray` listet den Inhalt der Tasche zur Fehlersuche.
+- Addon-Tasche sammelt auch Knöpfe von Addons ohne LibDBIcon (benannte Knöpfe an der Minimap); Blizzards eigene bleiben.
 

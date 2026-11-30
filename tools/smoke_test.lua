@@ -959,12 +959,20 @@ test("minimap: head band holds zone, clock, calendar; tray collects LibDBIcon bu
     function icon:SetFrameStrata(st) if not self.fixed then self.strata = st end end
     icon.border, icon.icon = S.newWidget(), S.newWidget()
     function icon:IsShown() return true end
-    function Minimap:GetChildren() return icon end
+    local eye = CreateFrame("Button", "ForeverGraphicsEnhancerMinimapButton")
+    eye.parent = Minimap
+    function eye:IsObjectType(t) return t == "Button" end
+    function eye:IsShown() return true end
+    local hybrid = CreateFrame("Button", "HybridMinimap")
+    function hybrid:IsObjectType(t) return t == "Button" end
+    function Minimap:GetChildren() return icon, eye, hybrid end
     Minimap.scripts.OnMouseUp(Minimap, "RightButton")
     assert(tray.shown, "right-click opens the tray")
     assert(icon.parent == tray and icon.border.alpha == 0, "button moved into the tray, ring art hidden")
     assert(icon.strata == tray.strata, "button on the tray's strata, not under its plate")
     assert(icon.fixed == true, "LibDBIcon's lock restored")
+    assert(eye.parent == tray, "named addon button without LibDBIcon collected")
+    assert(hybrid.parent ~= tray, "Blizzard's HybridMinimap left alone")
     SlashCmdList.BOROMETER("tray")
     icon:SetPoint("CENTER", Minimap, "CENTER", 80, 0)  -- LibDBIcon re-anchors on refresh
     S.fireHooks(icon, "OnShow")
