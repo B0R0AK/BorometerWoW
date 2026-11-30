@@ -357,3 +357,35 @@ function UI.FieldHead(parent, text, hint)
     end
     return fs
 end
+
+-- Edit Mode button (wish 30.11.2026). A secure action button running Blizzard's own /editmode
+-- command: Blizzard's code opens the Edit Mode, nothing of it is called from addon code (that
+-- would taint the Edit Mode). Set up once, out of combat; in combat Blizzard refuses by itself.
+-- onClick runs after the click (e.g. to close Borometer's window).
+function UI.EditModeButton(parent, width, onClick)
+    local b = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
+    b:SetSize(width, 26)
+    -- Attributes of a secure button only out of combat (the window may be built in combat).
+    ns.Combat:Defer(function()
+        b:SetAttribute("type", "macro")
+        b:SetAttribute("macrotext", (_G.SLASH_EDITMODE1 or "/editmode"))
+        b:RegisterForClicks("AnyUp", "AnyDown")
+    end)
+    local plate = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })
+    local fs = Theme:Text(b, nil, C.text, "label")
+    fs:SetPoint("CENTER")
+    fs:SetText(L("Edit Mode"))
+    b:HookScript("OnEnter", function(self)
+        plate:SetRing(C.gold)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L("Blizzards Bearbeitungsmodus"))
+        GameTooltip:AddLine(L("Rahmen von Blizzard und Borometer verschieben und einstellen"), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    b:HookScript("OnLeave", function()
+        plate:SetRing(C.ctlEdge)
+        GameTooltip:Hide()
+    end)
+    if onClick then b:HookScript("OnClick", function() onClick() end) end
+    return b
+end

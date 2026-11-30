@@ -772,8 +772,11 @@ local function build()
             y = y - 29
         end
     end
-    local reload = UI.Button(side, "Neu laden", SIDE - 24, ReloadUI)
+    local half = math.floor((SIDE - 24 - 6) / 2)
+    local reload = UI.Button(side, "Neu laden", half, ReloadUI)
     reload:SetPoint("BOTTOMLEFT", 12, 40)
+    local edit = UI.EditModeButton(side, half, function() frame:Hide() end)
+    edit:SetPoint("LEFT", reload, "RIGHT", 6, 0)
     local foot = Theme:Text(side, nil, C.dimmer, "hint")
     foot:SetPoint("BOTTOMLEFT", 16, 16)
     foot:SetText(L("/bm help · /rl · Build %s"):format(ns.build or "?"))

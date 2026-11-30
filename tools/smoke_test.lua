@@ -1166,6 +1166,11 @@ test("meter visibility: only in combat on Borometer's holder, poll only while ne
     assert(h.alpha == 1)
 end)
 
+test("edit mode button: a secure button running Blizzard's /editmode", function()
+    local b = ns.UI.EditModeButton(UIParent, 100)
+    assert(b:GetAttribute("type") == "macro" and b:GetAttribute("macrotext"):find("editmode"), "runs /editmode")
+end)
+
 -- design system (Borometer DESIGN.md) ----------------------------------------------------
 test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local owner, made = S.newWidget(), {}

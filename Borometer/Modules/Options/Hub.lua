@@ -226,9 +226,12 @@ local function buildMoveBar()
         function(v) ns.Config:Get("moverOptions").snap = v end,
         function() moveBar.snap:Refresh() end)
     snap:SetPoint("RIGHT", back, "LEFT", -10, 0)
+    -- Blizzard's Edit Mode from here too (Borometer's frames take part in it).
+    local edit = ns.UI.EditModeButton(moveBar, 100, function() ns.Mover:SetUnlocked(false) end)
+    edit:SetPoint("RIGHT", snap, "LEFT", -8, 0)
     moveBar.snap = snap
     snap:Refresh()
-    moveBar:SetSize(14 + 80 + 12 + 230 + 120 + 10 + 80 + 6 + 110 + 6 + 80 + 12, 44)
+    moveBar:SetSize(14 + 80 + 12 + 230 + 100 + 8 + 120 + 10 + 80 + 6 + 110 + 6 + 80 + 12, 44)
     -- Hidden before the OnHide script exists: the first build (inside SetUnlocked(true)) hid the
     -- new bar, its OnHide switched the move mode off again, and it took a second click
     -- (tested 30.11.2026).
