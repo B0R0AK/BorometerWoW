@@ -59,4 +59,5 @@
 - Einheitenfenster: Name und Stufe blieben sichtbar (Blizzards Textfarbe hob das Ausblenden auf), jetzt versteckt und gegen Blizzards Show gesichert. Borometer-Rahmen neu: flache Balken (Klassenfarbe, sonst Reaktion; Kraft in Blizzards Kraftfarben), Platte über Namenszeile und Balken, Stufe als kleines Abzeichen mit goldener Zahl, Namenshintergrund des Ziels aus.
 - Alle Borometer-Fenster (außer dem Menü) haben „‹ Zurück“: zum Fenster davor, sonst ins Menü.
 - Eigener Minimap-Knopf: Linksklick Menü, Rechtsklick Addon-Tasche, ziehen verschiebt; an/aus und „Knopf an den Rand“ unter `/bm minimap`.
+- Minimap 4:3 und 16:9: Blizzards Kartenbehälter wird so hoch wie die sichtbare Karte, der Kasten im Edit Mode schrumpft mit und die Karte lässt sich bis an den unteren Rand ziehen.
 

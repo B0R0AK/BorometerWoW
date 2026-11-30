@@ -1091,6 +1091,18 @@ test("minimap options: wide shape crops via mask and hit rect, switches hide and
     o.shape = "square"
     ns:GetModule("Minimap"):Apply()
     assert(Minimap.mask == ns.Theme.bar and insets[3] == 0 and size[2] == 200, "back to a square")
+    local box, laid = CreateFrame("Frame"), false
+    local boxH = 226
+    function box:GetHeight() return boxH end
+    function box:SetHeight(h) boxH = h end
+    function MinimapCluster:Layout() laid = true end
+    MinimapCluster.MinimapContainer = box
+    o.shape = "169"
+    ns:GetModule("Minimap"):Apply()
+    assert(math.abs(boxH - (226 - 200 * (1 - 0.5625))) < 1e-6 and laid, "Edit Mode box follows the wide shape")
+    o.shape = "square"
+    ns:GetModule("Minimap"):Apply()
+    assert(boxH == 226, "square: Blizzard's height")
     local diel = CreateFrame("Frame")
     MinimapCluster.DielFrame = diel
     ns:GetModule("Minimap"):Apply()

@@ -110,6 +110,21 @@ local function placeZoom()
     end
 end
 
+-- Blizzard's container around the map (MinimapCluster.MinimapContainer, atlas size 215 x 226 in
+-- Forever) decides the size of MinimapCluster (a ResizeLayoutFrame) and so of its Edit Mode box.
+-- On wide shapes it stays square, the box reaches far below the visible map and Edit Mode's
+-- clamping keeps the map off the bottom edge (tested 30.11.2026). Its height follows the shape;
+-- Blizzard sets the atlas size again in UpdateMinimapConfig, the hook there runs this again.
+local containerH  -- Blizzard's own height of the container
+local function fitContainer(keep)
+    local box = MinimapCluster and MinimapCluster.MinimapContainer
+    if not Skin.IsWidget(box) or not baseSize then return end
+    containerH = containerH or box:GetHeight()
+    if not containerH or containerH <= 0 then return end
+    box:SetHeight(containerH - baseSize * (1 - keep))
+    if type(MinimapCluster.Layout) == "function" then MinimapCluster:Layout() end
+end
+
 local function applyShape()
     if not border then return end
     ns.Combat:Defer(function()
@@ -127,6 +142,7 @@ local function applyShape()
         border:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -3, 3 - crop)
         border:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 3, -3 + crop)
         Minimap:SetHitRectInsets(0, 0, crop, crop)
+        fitContainer(keep)
         mask()
         placeDiel()
         placeZoom()
@@ -262,7 +278,12 @@ function M:OnEnable()
     styleHeader()
     styleClock()
     if MinimapCluster and MinimapCluster.UpdateMinimapConfig then
-        hooksecurefunc(MinimapCluster, "UpdateMinimapConfig", mask)
+        hooksecurefunc(MinimapCluster, "UpdateMinimapConfig", function()
+            -- Blizzard has just set the container back to its atlas size.
+            local box = MinimapCluster.MinimapContainer
+            if Skin.IsWidget(box) then containerH = box:GetHeight() end
+            applyShape()
+        end)
     end
     if MinimapCluster and type(MinimapCluster.SetEditModeScale) == "function" then
         hooksecurefunc(MinimapCluster, "SetEditModeScale", function() ns.Combat:Defer(placeDiel) end)
