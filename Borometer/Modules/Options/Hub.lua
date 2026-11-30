@@ -50,7 +50,7 @@ end
 
 local function build()
     local UI = ns.UI
-    menu = UI.Dialog("Menü", nil, 300, 46 + 12 + #ENTRIES * 44 + 30 + 34 + 34)
+    menu = UI.Dialog("Menü", nil, 300, 46 + 12 + #ENTRIES * 44 + 30 + 34 + 34 + 20)
     local y = -46 - 12
     for _, e in ipairs(ENTRIES) do
         local b = UI.Button(menu, e[1], 268, function()
@@ -63,7 +63,14 @@ local function build()
         hint:SetText(e[2])
         y = y - 44
     end
-    y = y - 6
+    local auto = UI.Check(menu, 268, "Glutring nach jedem Kampf zeigen",
+        function() return ns.Config:Get("ring").autoShow end,
+        function(v) ns.Config:Get("ring").autoShow = v end,
+        function() menu.auto:Refresh() end)
+    auto:SetPoint("TOPLEFT", 16, y + 6)
+    menu.auto = auto
+    auto:Refresh()
+    y = y - 26
     local head = UI.FieldHead(menu, "Blizzard ausblenden")
     head:SetPoint("TOPLEFT", 16, y)
     y = y - 24

@@ -410,14 +410,38 @@ test("data: finished fight is copied, sorted, newest session wins", function()
     assert(snap.types.healing == nil)
 end)
 
-test("ring: auto shows, arcs are cumulative and nested", function()
+test("ring: opens on demand, segments coloured by share with hairline gaps", function()
     local f = BorometerRingFrame
+    assert(not (f and f.shown), "ring must not open by itself after a fight")
+    ns.Ring:Show()
+    f = BorometerRingFrame
     assert(f and f.shown)
-    local arcs = {}
-    for _, w in ipairs(S.frames) do if w.kind == "Cooldown" and w.cd then arcs[#arcs + 1] = w end end
-    assert(#arcs == 3, "arcs " .. #arcs)
-    local function frac(w) return 1 - (now - w.cd[1]) / w.cd[2] end  -- the swipe shows 1 - elapsed
-    assert(math.abs(frac(arcs[1]) - 0.5) < 1e-6 and math.abs(frac(arcs[2]) - 5 / 6) < 1e-6 and frac(arcs[3]) > 0.999)
+    local segs = ns.Ring._segs()
+    assert(#segs == 180)
+    local shown = 0
+    for _, t in ipairs(segs) do if t.shown then shown = shown + 1 end end
+    -- 300/200/100 of 600: 90 + 60 + 30 steps, minus one hairline gap per arc.
+    assert(shown == 177, "steps " .. shown)
+    assert(segs[1].shown and not segs[90].shown and segs[91].shown, "first arc ends with a gap at step 90")
+end)
+
+test("ring: autoShow opens it after a fight when switched on", function()
+    BorometerRingFrame:Hide()
+    ns.Config:Get("ring").autoShow = true
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    S.runTimers()
+    assert(BorometerRingFrame.shown)
+    ns.Config:Get("ring").autoShow = false
+end)
+
+test("config: migration 2 clears the old ring autoShow", function()
+    local db = { profiles = { Old = { ring = { autoShow = true, type = "damage" } } }, version = 1 }
+    BorometerDB, saved = db, BorometerDB
+    ns.Config._init()
+    assert(db.version == 2 and db.profiles.Old.ring.autoShow == nil, "old autoShow kept")
+    BorometerDB = saved
+    ns.Config._init()
 end)
 
 test("data: secret session is skipped without error", function()

@@ -6,7 +6,7 @@ local _, ns = ...
 local Config = {}
 ns.Config = Config
 
-local DB_VERSION = 1
+local DB_VERSION = 2
 local defaults = {}
 local db, profile
 
@@ -23,7 +23,13 @@ end
 
 -- Ordered, versioned migrations. Add one per structural change, never edit old ones.
 local migrations = {
-    -- [2] = function(db) ... end,
+    -- 2 (30.11.2026): the ring opens on demand. Profiles saved before still carry autoShow = true
+    -- from the old default; additive defaults never overwrite, so the old value is cleared here.
+    [2] = function(db)
+        for _, p in pairs(db.profiles or {}) do
+            if type(p.ring) == "table" then p.ring.autoShow = nil end
+        end
+    end,
 }
 
 function Config:Register(section, sectionDefaults)

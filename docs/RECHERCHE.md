@@ -100,7 +100,7 @@ Gebaut: Cast-Balken, Auren (AuraContainer), Frame-Extras, Cooldown Manager, Boss
 ## Glutring (Data, Ring): im Spiel prüfen
 | # | Frage |
 |---|---|
-| R1 | ~~`SetCooldown(GetTime() - f*SPAN, SPAN)` mit `SetReverse(true)` zeigt den Bogen 0..f?~~ **Getestet 30.11.2026 (Forever): nein**, der eingefrorene Swipe zeigt 1 − f (eine Quelle mit 100 % ergab einen leeren Ring). Code setzt jetzt `GetTime() - (1-f)*SPAN`. Offen: Lage des Bogens (ab 12 Uhr im Uhrzeigersinn?) und OmniCC. |
+| R1 | ~~`SetCooldown(GetTime() - f*SPAN, SPAN)` mit `SetReverse(true)` zeigt den Bogen 0..f?~~ **Getestet 30.11.2026 (Forever): nein**, der eingefrorene Swipe zeigt 1 − f (eine Quelle mit 100 % ergab einen leeren Ring). Auch mit `GetTime() - (1-f)*SPAN` blieb der Ring leer (2. Test 30.11.2026). **Ersetzt:** Der Ring besteht jetzt aus 180 gedrehten Segment-Texturen (`SetRotation`), eingefärbt nach Anteil. Prüfen: Ring sichtbar, Segmente ohne Lücken, Verlauf innen dunkler. |
 | R2 | Ist die TGA (256x256, 32 Bit, oben links) ohne Rand-Artefakte sichtbar, und passt der Halo (`glow.tga`, ADD) auf den Ring? |
 | R3 | Liefert `GetAvailableCombatSessions()` aufsteigende `sessionID`? (Code nimmt die größte.) Ist die Sitzung 1 s nach `PLAYER_REGEN_ENABLED` schon Klartext (3 Versuche im Abstand 1,5 s)? |
 | R4 | Bleiben `name`/`sourceGUID` in Instanzen nach dem Kampf geheim? Dann zeigt der Ring den Klassennamen. |
@@ -167,4 +167,5 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D13 | Mikromenü: aktiver Zustand bei offenem Fenster, gesperrte Knöpfe (Housing), Hinweis-Punkt sichtbar; kein Taint beim Öffnen von Fenstern über die Knöpfe im Kampf | MicroMenu |
 | D14 | Edit Mode: Borometer-Leiste oben, Verschieben von XP-Balken und Glutring, Positionen bleiben nach Verlassen; Addon-Fach zeigt Borometer mit Symbol | Hub |
 | D15 | Endcaps: Grafik weg (Alpha) auch nach Größenwechsel und Edit Mode; im Edit Mode bleibt Blizzards Auswahlrahmen klickbar | Hub |
+| D16 | Glutring öffnet nicht mehr von selbst (Migration 2), nur über Menü, `/bm ring` oder den Schalter „nach jedem Kampf“ | Ring |
 

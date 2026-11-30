@@ -41,4 +41,5 @@
 - Blizzards Bearbeitungsmodus: Beim Öffnen werden Erfahrungsbalken und Glutring verschiebbar, oben erscheint eine Borometer-Leiste (Skins, Damage Meter, Positionen zurücksetzen).
 - Minimap-Kopfleiste als eigener Rahmen in Blizzards Kopf-Skalierung: bei 200 % Kartengröße bleibt sie bündig und gleich hoch; Zonenname zwischen Lupe und Uhr begrenzt, zu lang wird mit „…“ gekürzt (vorher lief er unter die Uhr).
 - Erfahrungsbalken: Text unter dem Balken, wenn er in der oberen Bildschirmhälfte liegt (vorher am oberen Rand abgeschnitten); Balken bleibt im Bildschirm.
+- Glutring: Ring aus 180 Segmenten statt eingefrorener Cooldowns (die im Spiel nichts zeichneten), mit Verlauf von innen nach außen und Haarfuge zwischen den Quellen. Öffnet nur noch bei Bedarf (Menü, `/bm ring`); „Glutring nach jedem Kampf zeigen“ als Schalter im Menü, bestehende Profile per Migration umgestellt.
 

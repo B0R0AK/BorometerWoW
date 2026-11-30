@@ -2,22 +2,27 @@ local _, ns = ...
 
 -- Post-fight view: a glowing ember ring split by share, a source list underneath.
 -- Works on plain snapshots from ns.Data only, so it never sees a secret value.
--- Arcs are Cooldown swipes frozen at a fraction (the client draws the wedge, no per-frame Lua),
--- the glow is a looping alpha animation.
+-- The ring is built from STEPS small rotated segments, coloured by share (plain textures, drawn
+-- once per fight, no per-frame Lua). Tested 30.11.2026: frozen Cooldown swipes, the first
+-- approach, drew nothing in Forever, even after inverting the fraction.
+-- Opens on demand (menu, /bm ring); "autoShow" opens it after every fight, off by default.
 local M = ns:NewModule("Ring")
 ns.Ring = M
 local Theme = ns.Theme
 local C = Theme.color
 
-ns.Config:Register("ring", { autoShow = true, type = "damage" })
+ns.Config:Register("ring", { autoShow = false, type = "damage" })
 
 local MAX_SOURCES = 6
-local SEGMENTS = MAX_SOURCES + 1  -- sources plus "rest"
+local STEPS = 180                -- segments around the ring (2 degrees each)
 local RING = 184
 local ROW_H = 28  -- name, the 3px track under it (DESIGN.md: Regel von der Spur)
 local NUMBERS_W = 108  -- value and share column right of the lane
 local WIDTH = 300
-local SPAN = 100000  -- frozen cooldowns run this long, the drift is invisible
+-- Ring geometry, matching ring.tga (inner 0.70, outer 0.90 of the radius).
+local R_IN, R_OUT = RING / 2 * 0.70, RING / 2 * 0.90
+local R_MID, THICK = (R_IN + R_OUT) / 2, R_OUT - R_IN
+local SEG_W = 2 * math.pi * R_OUT / STEPS + 0.8  -- slight overlap, no seams between steps
 
 local LABEL = { damage = { "Schaden", "DPS", "Schaden pro Sekunde" },
     healing = { "Heilung", "HPS", "Heilung pro Sekunde" } }
@@ -38,14 +43,11 @@ local function same(a, b)
     return a and b and math.abs(a[1] - b[1]) + math.abs(a[2] - b[2]) + math.abs(a[3] - b[3]) < 0.02
 end
 
--- Draws the wedge from 12 o'clock to `fraction` of the circle and keeps it there.
--- Tested 30.11.2026 (Forever): with SetReverse(true) the frozen swipe shows the remaining part
--- (1 - elapsed), so the elapsed time is 1 - fraction (a single source at 100 % drew nothing).
-local function setArc(cd, fraction)
-    fraction = math.min(math.max(fraction, 0.001), 0.9995)
-    cd:SetCooldown(GetTime() - (1 - fraction) * SPAN, SPAN)
-    cd:Pause()
-    cd:Show()
+-- Colours one segment: full colour outside, 55 % inside (DESIGN.md: "von innen nach außen
+-- kräftiger"). The texture's vertical axis points outward after rotation, so VERTICAL is radial.
+local function paintStep(t, c)
+    t:SetGradient("VERTICAL", CreateColor(c[1] * 0.55, c[2] * 0.55, c[3] * 0.55, 1), CreateColor(c[1], c[2], c[3], 1))
+    t:Show()
 end
 
 local function createRing(parent)
@@ -66,22 +68,20 @@ local function createRing(parent)
     track:SetVertexColor(C.ridgeSoft[1], C.ridgeSoft[2], C.ridgeSoft[3], 1)
 
     segs = {}
-    for i = 1, SEGMENTS do
-        local cd = CreateFrame("Cooldown", nil, holder)
-        cd:SetAllPoints()
-        cd:SetFrameLevel(holder:GetFrameLevel() + 1 + (SEGMENTS - i))  -- shorter arcs sit on top
-        cd:SetSwipeTexture(Theme.ring)
-        cd:SetDrawEdge(false)
-        cd:SetDrawBling(false)
-        cd:SetReverse(true)
-        cd:SetHideCountdownNumbers(true)
-        cd:EnableMouse(false)
-        segs[i] = cd
+    for k = 1, STEPS do
+        local angle = (k - 0.5) / STEPS * 2 * math.pi  -- clockwise from 12 o'clock
+        local t = holder:CreateTexture(nil, "ARTWORK")
+        t:SetTexture(Theme.bar)
+        t:SetSize(SEG_W, THICK)
+        t:SetPoint("CENTER", holder, "CENTER", R_MID * math.sin(angle), R_MID * math.cos(angle))
+        t:SetRotation(-angle)
+        t:Hide()
+        segs[k] = t
     end
 
     local textLayer = CreateFrame("Frame", nil, holder)
     textLayer:SetAllPoints()
-    textLayer:SetFrameLevel(holder:GetFrameLevel() + SEGMENTS + 2)
+    textLayer:SetFrameLevel(holder:GetFrameLevel() + 2)
     -- The big number is the rate (DESIGN.md, Glutring: "466.8k / damage per second"), in Anton
     -- with its contour; the total below it in soft ink.
     center = Theme:Display(textLayer, "number", C.lite)
@@ -194,7 +194,7 @@ local function fill(data)
     local sources = data.sources
     local n = math.min(#sources, MAX_SOURCES)
     local cum, prev = 0, nil
-    for i = 1, SEGMENTS do segs[i]:Hide() end
+    for k = 1, STEPS do segs[k]:Hide() end
 
     for i = 1, MAX_SOURCES do
         local row, s = rows[i], sources[i]
@@ -202,9 +202,12 @@ local function fill(data)
             local col = classColor(s.class)
             if same(col, prev) then col = { col[1] * 0.7, col[2] * 0.7, col[3] * 0.7 } end
             prev = col
+            local first = math.floor(cum * STEPS + 0.5) + 1
             cum = cum + s.amount / total
-            segs[i]:SetSwipeColor(col[1], col[2], col[3], 1)
-            setArc(segs[i], cum)
+            local last = math.floor(cum * STEPS + 0.5)
+            -- A hairline gap (one step) after each arc, when the ring holds more than one arc.
+            if n > 1 and last - first >= 2 then last = last - 1 end
+            for k = first, math.min(last, STEPS) do paintStep(segs[k], col) end
 
             row.track:SetVertexColor(col[1], col[2], col[3], 1)
             local top = sources[1].amount
@@ -220,9 +223,8 @@ local function fill(data)
         end
     end
 
-    if #sources > n and cum < 0.995 then  -- everyone below the list, as one dim wedge
-        segs[SEGMENTS]:SetSwipeColor(C.deep[1], C.deep[2], C.deep[3], 1)
-        setArc(segs[SEGMENTS], 1)
+    if #sources > n and cum < 0.995 then  -- everyone below the list, as one dim arc
+        for k = math.floor(cum * STEPS + 0.5) + 1, STEPS do paintStep(segs[k], C.deep) end
     end
 
     local a = C.amber
@@ -242,7 +244,7 @@ function M:Refresh()
     end
     title:SetText(snap and (snap.name or "Borometer") or "Borometer")
     if not data then
-        for i = 1, SEGMENTS do segs[i]:Hide() end
+        for k = 1, STEPS do segs[k]:Hide() end
         for i = 1, MAX_SOURCES do rows[i]:Hide() end
         center:SetText("–")
         centerSub:SetText("noch kein Kampf")
@@ -260,6 +262,8 @@ function M:Refresh()
         n, n == 1 and "Quelle" or "Quellen"))
     fill(data)
 end
+
+M._segs = function() return segs end  -- for tests
 
 -- Builds the (hidden) window, so it can be placed in Edit Mode before the first fight.
 function M:Prepare()
