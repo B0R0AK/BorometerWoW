@@ -1487,6 +1487,28 @@ test("action bars: Blizzard's buttons anchored to Borometer's holders, sized and
     AB:Layout(1)
 end)
 
+test("quest tracker: watched quests with objectives, turn-in line, secure item button, Blizzard's hidden", function()
+    C_QuestLog = C_QuestLog or {}
+    C_QuestLog.GetNumQuestWatches = function() return 2 end
+    C_QuestLog.GetQuestIDForQuestWatchIndex = function(i) return 100 + i end
+    C_QuestLog.GetLogIndexForQuestID = function(id) return id - 100 end
+    C_QuestLog.GetInfo = function(i) return { title = "Quest " .. i, level = 4 } end
+    C_QuestLog.ReadyForTurnIn = function(id) return id == 102 end
+    C_QuestLog.GetQuestObjectives = function() return { { text = "0/5 Peons", finished = false } } end
+    GetQuestLogSpecialItemInfo = function(i) if i == 1 then return "item:1", 134400 end end
+    GetQuestDifficultyColor = function() return { r = 1, g = 1, b = 0 } end
+    local QT = ns.QuestTrackerModule
+    QT:Apply()
+    local f = BorometerQuestTracker
+    assert(f and f:IsShown(), "tracker shown")
+    assert(BorometerQuestItem1 and BorometerQuestItem1:GetAttribute("item") == "item:1", "quest item on a secure button")
+    assert(BorometerQuestItem1:GetParent() == UIParent, "item button not under the tracker")
+    ns.Config:Get("questtracker").collapsed = true
+    QT:Apply()
+    ns.Config:Get("questtracker").collapsed = false
+    QT:Apply()
+end)
+
 test("language: English labels through ns.L and the widgets, German key as fallback", function()
     local g = ns.Config:Get("general")
     g.language = "en"
@@ -1500,7 +1522,7 @@ test("language: English labels through ns.L and the widgets, German key as fallb
 end)
 
 test("settings window: every page opens, embedded dialogs lose their card, look applies", function()
-    for _, key in ipairs({ "general", "look", "actionbars", "skins", "meter", "minimap", "unitframes", "xpbar", "general" }) do
+    for _, key in ipairs({ "general", "look", "actionbars", "questtracker", "skins", "meter", "minimap", "unitframes", "xpbar", "general" }) do
         ns.Settings:Open(key)
         assert(BorometerSettings:IsShown(), key)
     end

@@ -414,3 +414,20 @@ T["Erst bei Maus darüber zeigen"] = "Show only on mouseover"
 T["Leiste 1 ist die Hauptleiste mit Seitenwechsel (Gestalten, Fahrzeuge). Leisten 2–8 erscheinen nur, wenn sie in Blizzards Edit Mode eingeschaltet sind. Anordnen geht außerhalb des Kampfes."] = "Bar 1 is the main bar with paging (forms, vehicles). Bars 2–8 only appear when they are switched on in Blizzard's Edit Mode. Arranging works out of combat."
 for i = 1, 8 do T["Leiste " .. i] = "Bar " .. i end
 
+-- Own quest tracker
+T["Quests"] = "Quests"
+T["Fertig – beim Questgeber abgeben"] = "Done – turn in at the quest giver"
+T["Eigener Tracker: Größe, Schrift, Fläche"] = "Own tracker: size, fonts, surface"
+T["Borometer-Quest-Tracker"] = "Borometer quest tracker"
+T["Verfolgte Quests mit Zielen; Klick öffnet die Quest, Rechtsklick nimmt sie heraus"] = "Tracked quests with objectives; click opens the quest, right-click untracks it"
+T["Eigenen Quest-Tracker zeigen"] = "Show Borometer's quest tracker"
+T["Blizzards Tracker ausblenden (Einschalten nach /reload)"] = "Hide Blizzard's tracker (showing it again after /reload)"
+T["Questtitel in Schwierigkeitsfarbe"] = "Quest titles in difficulty colour"
+T["Größe"] = "Size"
+T["Breite"] = "Width"
+T["Höchste Höhe"] = "Maximum height"
+T["Überschrift"] = "Heading"
+T["Fläche"] = "Surface"
+T["Dunkle Glasfläche"] = "Dark glass"
+T["Erfolge, Szenarien und Weltquests zeigt nur Blizzards Tracker; wer sie braucht, lässt ihn eingeschaltet."] = "Achievements, scenarios and world quests are only in Blizzard's tracker; keep it on if you need them."
+

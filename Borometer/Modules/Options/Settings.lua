@@ -354,6 +354,44 @@ local function buildActionBars()
     return s.finish()
 end
 
+-- Borometer's own quest tracker (Modules/QuestTracker).
+local function buildQuestTracker()
+    local s, f = sheet(CONTENT_W)
+    local UI = ns.UI
+    local QT = ns.QuestTrackerModule
+    local function apply() if QT and QT.Apply then QT:Apply() end s.refresh() end
+    local function g(k) return cfgGet("questtracker", k) end
+    local function st(k) return cfgSet("questtracker", k) end
+    local start = ns.Config:Get("questtracker").enabled
+    local function pt(v) return ("%s pt"):format(v) end
+    local function px(v) return ("%d\194\160px"):format(v) end
+
+    s.section("Borometer-Quest-Tracker", "Verfolgte Quests mit Zielen; Klick öffnet die Quest, Rechtsklick nimmt sie heraus")
+    local on = s.check("Eigenen Quest-Tracker zeigen", g("enabled"), st("enabled"))
+    on.Refresh0 = on.Refresh
+    function on:Refresh() self:Refresh0(ns.Config:Get("questtracker").enabled ~= start and L("nach /reload") or nil) end
+    s.check("Blizzards Tracker ausblenden (Einschalten nach /reload)", g("hideBlizzard"), st("hideBlizzard"))
+    s.check("Questtitel in Schwierigkeitsfarbe", g("difficultyColor"), st("difficultyColor"), apply)
+
+    s.section("Größe")
+    s.row("Breite", UI.Stepper(f, g("width"), st("width"), 180, 420, 10, px, apply))
+    s.row("Höchste Höhe", UI.Stepper(f, g("maxHeight"), st("maxHeight"), 200, 1000, 20, px, apply))
+    s.row("Überschrift", UI.Stepper(f, g("headSize"), st("headSize"), 11, 22, 0.5, pt, apply))
+    s.row("Questtitel", UI.Stepper(f, g("titleSize"), st("titleSize"), 9, 18, 0.5, pt, apply))
+    s.row("Ziele", UI.Stepper(f, g("lineSize"), st("lineSize"), 9, 16, 0.5, pt, apply))
+
+    s.section("Fläche")
+    s.check("Dunkle Glasfläche", g("glass"), st("glass"), apply)
+    s.row("Deckkraft", UI.Stepper(f, g("glassAlpha"), st("glassAlpha"), 0.1, 0.9, 0.05, pct, apply))
+    s.button("Verschieben", 140, function()
+        frame:Hide()
+        if ns.Hub then ns.Hub:ToggleMovers() end
+    end)
+    s.skip(34)
+    s.note("Erfolge, Szenarien und Weltquests zeigt nur Blizzards Tracker; wer sie braucht, lässt ihn eingeschaltet.")
+    return s.finish()
+end
+
 PAGES = {
     { "general", "Allgemein", "Skalierung, Glutring, Blizzard-Teile, Rahmen", buildGeneral },
     { "look", "Aussehen", "Schrift, Akzentfarbe, Flächen", buildLook },
@@ -362,6 +400,7 @@ PAGES = {
         function() return ns.SkinsPanel and ns.SkinsPanel:Frame() end },
     { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
         function() return ns.MeterOptions and ns.MeterOptions:Frame() end },
+    { "questtracker", "Quest-Tracker", "Eigener Tracker: Größe, Schrift, Fläche", buildQuestTracker },
     { "actionbars", "Aktionsleisten", "Ort, Spalten, Größe, Abstand, Ausblenden", buildActionBars },
     { "minimap", "Minimap", "Form, Kopfleiste, Knöpfe", function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end },
     { "unitframes", "Einheitenfenster", "Spieler, Ziel, Ziel des Ziels",
