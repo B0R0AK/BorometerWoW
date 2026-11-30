@@ -1345,6 +1345,23 @@ test("skin font: a frame where a font string was expected is skipped", function(
     ns.Skin.Font(f, "label")  -- must not raise
 end)
 
+test("unit frames: health text setting, NPC accent, gradient, plate, texts hidden per frame", function()
+    local o = ns.Config:Get("unitframes")
+    local main = PlayerFrame.PlayerFrameContent.PlayerFrameContentMain
+    local txt = S.newWidget()
+    main.HealthBarsContainer.HealthBarText = txt
+    o.text, o.npcColor, o.barTexture, o.plateAlpha, o.borderColor, o.nameColor = "percent", "accent", "gradient", 0.5, "accent", "class"
+    o.player.text = false
+    ns.UnitFrames:Apply()
+    assert(S.cvars.statusTextDisplay == "PERCENT" and S.cvars.statusText == "1", "Blizzard's status text set")
+    assert(not txt:IsShown(), "player's health text hidden")
+    o.player.text = true
+    ns.UnitFrames:Apply()
+    o.text, o.npcColor, o.barTexture, o.plateAlpha, o.borderColor, o.nameColor = "blizzard", "reaction", "flat", 1, "hair", "text"
+    ns.UnitFrames:Apply()
+    SlashCmdList.BOROMETER("frames")
+end)
+
 test("language: English labels through ns.L and the widgets, German key as fallback", function()
     local g = ns.Config:Get("general")
     g.language = "en"

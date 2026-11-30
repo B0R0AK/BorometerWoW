@@ -19,10 +19,24 @@ local C = Theme.color
 
 ns.Config:Register("unitframes", {
     style = true,
-    player = { classColor = true, portrait = true, name = true, level = true },
-    target = { classColor = true, portrait = true, name = true, level = true },
+    player = { classColor = true, portrait = true, name = true, level = true, text = true },
+    target = { classColor = true, portrait = true, name = true, level = true, text = true },
     tot = { classColor = true, portrait = true, name = true },
+    -- Added 30.11.2026 (wish: more settings):
+    text = "blizzard",     -- health/power text: blizzard (Blizzard's setting) | numeric | percent | both | none
+    textFont = "body", textSize = 10, textEdge = "outline",   -- outline | shadow | none
+    nameFont = "body", nameSize = 12.5,
+    nameColor = "text",    -- text | class | accent
+    barTexture = "flat",   -- flat | gradient | a LibSharedMedia status bar (Borometer frame)
+    npcColor = "reaction", -- reaction | accent | blizzard
+    powerColor = "borometer", -- borometer | blizzard
+    plateAlpha = 1,
+    borderColor = "hair",  -- hair | accent | class
+    badge = true,          -- level as a badge (Borometer frame)
 })
+
+-- Blizzard's status text setting (CVar statusTextDisplay, account wide, also party frames).
+local TEXT_CVAR = { numeric = "NUMERIC", percent = "PERCENT", both = "BOTH", none = "NONE" }
 
 local function cfg() return ns.Config:Get("unitframes") end
 local function style() return cfg().style end
@@ -40,6 +54,13 @@ local function parts(key)
             health = bars.HealthBar, mana = Skin.IsWidget(main.ManaBarArea) and main.ManaBarArea.ManaBar or nil,
             name = PlayerName, level = PlayerLevelText, levelBg = main.LevelBackgroundCircle,
             hit = main.HitIndicator,
+            texts = { bars.HealthBarText, bars.LeftText, bars.RightText,
+                Skin.IsWidget(main.ManaBarArea) and Skin.IsWidget(main.ManaBarArea.ManaBar)
+                    and main.ManaBarArea.ManaBar.ManaBarText or nil,
+                Skin.IsWidget(main.ManaBarArea) and Skin.IsWidget(main.ManaBarArea.ManaBar)
+                    and main.ManaBarArea.ManaBar.LeftText or nil,
+                Skin.IsWidget(main.ManaBarArea) and Skin.IsWidget(main.ManaBarArea.ManaBar)
+                    and main.ManaBarArea.ManaBar.RightText or nil },
             context = f.PlayerFrameContent and f.PlayerFrameContent.PlayerFrameContentContextual or {} }
     elseif key == "target" then
         local f = TargetFrame
@@ -50,7 +71,11 @@ local function parts(key)
         return { unit = "target", frame = f, portrait = box.Portrait, art = box.FrameTexture,
             flash = box.Flash, main = main, healthBox = bars, health = bars.HealthBar, mana = main.ManaBar,
             name = main.Name, level = main.LevelText, levelBg = main.LevelBackgroundCircle,
-            nameBg = main.ReputationColor }
+            nameBg = main.ReputationColor,
+            texts = { bars.HealthBarText, bars.LeftText, bars.RightText,
+                Skin.IsWidget(main.ManaBar) and main.ManaBar.ManaBarText or nil,
+                Skin.IsWidget(main.ManaBar) and main.ManaBar.LeftText or nil,
+                Skin.IsWidget(main.ManaBar) and main.ManaBar.RightText or nil } }
     elseif key == "tot" then
         local f = TargetFrame and TargetFrame.totFrame
         if not Skin.IsWidget(f) then return end
@@ -90,7 +115,7 @@ local POWER = {
 local function powerColor(unit)
     local _, token = UnitPowerType(unit)
     if token == nil or ns.IsSecret(token) then return Theme.seriesRest end
-    if POWER[token] then return POWER[token] end
+    if POWER[token] and cfg().powerColor ~= "blizzard" then return POWER[token] end
     local c = PowerBarColor and PowerBarColor[token]
     if type(c) ~= "table" or not c.r then return Theme.seriesRest end
     return { c.r, c.g, c.b }
@@ -102,7 +127,7 @@ local busy = false
 local function flatten(bar)
     if busy or not Skin.IsWidget(bar) then return end
     busy = true
-    bar:SetStatusBarTexture(Theme.bar)
+    bar:SetStatusBarTexture(ns.Look and ns.Look:BarPath(cfg().barTexture) or Theme.bar)
     busy = false
 end
 
@@ -116,15 +141,28 @@ local function paint(key, which, r, g, b)
     if not Skin.IsWidget(tex) then return end
     local grey = r ~= nil and not ns.IsSecret(r) and r == g and g == b and r < 0.9  -- tapped, offline
     local c
+    local o = cfg()
     if which == "health" then
-        c = cfg()[key].classColor and classColor(p.unit)
-        if not c and style() then c = grey and C.catNormal or reactionColor(p.unit) end
+        c = o[key].classColor and classColor(p.unit)
+        if not c and style() then
+            if grey then c = C.catNormal
+            elseif o.npcColor == "accent" then c = C.amber
+            elseif o.npcColor == "blizzard" then
+                if r ~= nil and not ns.IsSecret(r) then c = { r, g, b } else c = { 0, 0.8, 0.2 } end
+            else c = reactionColor(p.unit) end
+        end
     elseif style() then
         c = grey and C.catNormal or powerColor(p.unit)
     end
     if c then
         tex:SetDesaturated(not style())
-        tex:SetVertexColor(c[1], c[2], c[3], 1)
+        if style() and o.barTexture == "gradient" then
+            tex:SetVertexColor(1, 1, 1, 1)
+            tex:SetGradient("VERTICAL", CreateColor(c[1] * 0.7, c[2] * 0.7, c[3] * 0.7, 1),
+                CreateColor(math.min(1, c[1] * 1.15), math.min(1, c[2] * 1.15), math.min(1, c[3] * 1.15), 1))
+        else
+            tex:SetVertexColor(c[1], c[2], c[3], 1)
+        end
     else
         tex:SetDesaturated(false)
     end
@@ -236,6 +274,12 @@ local function applyFrame(key)
     if d.plate then
         d.plate:SetShown(on)
         if d.fitPlate then d.fitPlate(o.name) end
+        local opts = cfg()
+        d.plate:SetFill(Theme.grad.bar, opts.plateAlpha or 1)
+        local ring = C.hairStrong
+        if opts.borderColor == "accent" then ring = C.gold
+        elseif opts.borderColor == "class" then ring = classColor("player") or C.hairStrong end
+        d.plate:SetRing(ring)
     end
     alpha(p.portrait, o.portrait)
     -- Without the portrait its overlays go too: damage numbers (HitIndicator), combat swords and
@@ -247,15 +291,39 @@ local function applyFrame(key)
     end
     if d.ring then d.ring:SetShown(on and o.portrait) end
     -- Fonts first: SetTextColor would undo an alpha set before it.
+    local all = cfg()
+    local function faceOf(k, fallback) return ns.Look and ns.Look:FontPath(k) or fallback end
+    local function edgeOf(mode) return mode == "outline" and "OUTLINE" or "" end
     if on then
-        if Skin.IsWidget(p.name) then Skin.Font(p.name, "labelBold", C.text) end
+        if Skin.IsWidget(p.name) and type(p.name.SetFont) == "function" then
+            local ink = C.text
+            if all.nameColor == "accent" then ink = C.lite
+            elseif all.nameColor == "class" then ink = classColor(p.unit) or C.text end
+            Skin.Font(p.name, "labelBold", ink)
+            p.name:SetFont(faceOf(all.nameFont, Theme.bodyBold), all.nameSize, "")
+        end
         if Skin.IsWidget(p.level) then Skin.Font(p.level, "headline", C.lite) end
+        -- Health and power texts: Blizzard fills them (secret values in combat); only setters here.
+        for _, fs in pairs(p.texts or {}) do
+            if Skin.IsWidget(fs) and type(fs.SetFont) == "function" then
+                fs:SetFont(faceOf(all.textFont, Theme.bodyBold), all.textSize, edgeOf(all.textEdge))
+                if all.textEdge == "shadow" then
+                    fs:SetShadowColor(0, 0, 0, 1)
+                    fs:SetShadowOffset(1, -1)
+                else
+                    fs:SetShadowOffset(0, 0)
+                end
+            end
+        end
+    end
+    if o.text ~= nil then
+        for _, fs in pairs(p.texts or {}) do conceal(fs, not o.text, true) end
     end
     conceal(p.name, not o.name)
     if o.level ~= nil then
         conceal(p.level, not o.level)
         alpha(p.levelBg, o.level and not on)
-        if d.badge then d.badge:SetShown(on and o.level) end
+        if d.badge then d.badge:SetShown(on and o.level and cfg().badge ~= false) end
     end
     for _, which in ipairs({ "health", "mana" }) do
         if on then flatten(p[which]) end
@@ -263,8 +331,17 @@ local function applyFrame(key)
     end
 end
 
+local function applyTextSetting()
+    local mode = TEXT_CVAR[cfg().text]
+    if not mode or not SetCVar then return end
+    if GetCVar("statusTextDisplay") ~= mode then SetCVar("statusTextDisplay", mode) end
+    local want = mode == "NONE" and "0" or "1"
+    if GetCVar("statusText") ~= want then SetCVar("statusText", want) end
+end
+
 function M:Apply()
     ns.Combat:Defer(function()
+        applyTextSetting()
         for _, key in ipairs(KEYS) do applyFrame(key) end
     end)
 end
@@ -274,6 +351,13 @@ local function onUnitChange()
     for _, key in ipairs(KEYS) do
         paint(key, "health")
         paint(key, "mana")
+        -- Name in class colour follows the unit (a setter on Blizzard's font string, fine in combat).
+        local p = parts(key)
+        if p and style() and cfg().nameColor == "class" and Skin.IsWidget(p.name)
+            and type(p.name.SetTextColor) == "function" then
+            local c = classColor(p.unit) or C.text
+            p.name:SetTextColor(c[1], c[2], c[3], 1)
+        end
     end
 end
 

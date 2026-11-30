@@ -328,3 +328,14 @@ T["Größe der Borometer-Fenster"] = "Size of Borometer's windows"
 T["Minimap, Damage Meter, Einheitenfenster, Buffs und Leisten: im Edit Mode"] = "Minimap, damage meter, unit frames, buffs and bars: in Edit Mode"
 T["Addon-Tasche"] = "Addon tray"
 
+-- Unit frames, more settings
+T["Lebenstext"] = "Health text"
+T["Gegner und NPCs"] = "Enemies and NPCs"
+T["Reaktion"] = "Reaction"
+T["Kraft (Mana, Wut …)"] = "Power (mana, rage …)"
+T["Ruhig"] = "Calm"
+T["Anzeige"] = "Display"
+T["Zahl"] = "Number"
+T["Stufe als Abzeichen"] = "Level as a badge"
+T["Die Anzeige des Lebenstexts ist Blizzards Einstellung „Statustext“ und gilt auch für Gruppenfenster. Textur, Farben, Schriften und Rahmen gelten mit dem Borometer-Rahmen."] = "The health text display is Blizzard's \"status text\" setting and also applies to party frames. Texture, colours, fonts and frame apply with the Borometer frame."
+

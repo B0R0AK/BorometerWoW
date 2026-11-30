@@ -82,4 +82,5 @@
 - Addon-Tasche: Hinweis „Rechtsklick auf die Karte“ entfernt.
 - UI-Skalierung neu: Borometer setzt nur noch die Skalierung der Oberfläche und schreibt Blizzards Regler nie; „Blizzard“ gibt den Wert des Reglers sofort zurück, „Fest“ und „Pixelgenau“ gelten gegen den Regler.
 - Größe der Borometer-Fenster (Allgemein): Einstellungen, Glutring, Addon-Tasche je 50–200 %.
+- Einheitenfenster, mehr Einstellungen: Balkentextur (flach, Verlauf, LibSharedMedia), Farbe von Gegnern/NPCs (Reaktion, Akzent, Blizzard), Kraftfarben ruhig oder Blizzard; Lebenstext (Blizzards Statustext: Zahl, Prozent, beides, aus; je Fenster ein/aus) mit eigener Schrift, Größe und Rand; Namen mit Schrift, Größe, Farbe (hell, Klasse, Akzent); Deckkraft und Rahmenfarbe der Platte, Stufe als Abzeichen an/aus.
 
