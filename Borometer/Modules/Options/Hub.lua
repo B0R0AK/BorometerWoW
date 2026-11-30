@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- Borometer's menu: one card with the entry points (skins, damage meter, ring, moving frames).
 -- Opened by /bm, by Blizzard's addon compartment (the counter at the minimap, see the TOC field
@@ -98,7 +99,7 @@ local function build()
         b:SetPoint("TOPLEFT", 16, y)
         local hint = Theme:Text(menu, nil, C.dim, "hint")
         hint:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 2, -2)
-        hint:SetText(e[2])
+        hint:SetText(L(e[2]))
         y = y - 44
     end
     local auto = UI.Check(menu, 268, "Glutring nach jedem Kampf zeigen",
@@ -135,7 +136,7 @@ local function build()
     bags:Refresh()
     local help = Theme:Text(menu, nil, C.dimmer, "hint")
     help:SetPoint("BOTTOMLEFT", 16, 12)
-    help:SetText("Alle Befehle: /bm help")
+    help:SetText(L("Alle Befehle: /bm help"))
 end
 
 -- The menu became the settings window (Settings.lua, wish 30.11.2026); /bm, the compartment and
@@ -175,7 +176,7 @@ local function buildBar()
     end
     local hint = Theme:Text(bar, nil, C.dim, "hint")
     hint:SetPoint("LEFT", x + 6, 0)
-    hint:SetText("Erfahrungsbalken und Glutring ziehen")
+    hint:SetText(L("Erfahrungsbalken und Glutring ziehen"))
     bar:SetSize(x + 6 + 220, 40)
     bar:Hide()
 end
@@ -196,7 +197,7 @@ local function buildMoveBar()
     word:SetText("BOROMETER")
     local hint = Theme:Text(moveBar, nil, C.text, "label")
     hint:SetPoint("LEFT", word, "RIGHT", 12, 0)
-    hint:SetText("Erfahrungsbalken und Glutring ziehen")
+    hint:SetText(L("Erfahrungsbalken und Glutring ziehen"))
     local done = UI.Button(moveBar, "Fertig", 80, function() ns.Mover:SetUnlocked(false) end)
     done:SetHot(true)
     done:SetPoint("RIGHT", -12, 0)

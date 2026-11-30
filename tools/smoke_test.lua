@@ -1345,6 +1345,18 @@ test("skin font: a frame where a font string was expected is skipped", function(
     ns.Skin.Font(f, "label")  -- must not raise
 end)
 
+test("language: English labels through ns.L and the widgets, German key as fallback", function()
+    local g = ns.Config:Get("general")
+    g.language = "en"
+    assert(ns.L("Einstellungen") == "Settings" and ns.L("Unbekannt ohne Übersetzung") == "Unbekannt ohne Übersetzung")
+    local b = ns.UI.Button(UIParent, "Zurücksetzen", 100)
+    assert(b.label.text == "Reset", tostring(b.label.text))
+    assert(ns.L("Stufe %d"):format(5) == "Level 5")
+    g.language = "de"
+    assert(ns.L("Einstellungen") == "Einstellungen")
+    g.language = "auto"
+end)
+
 test("settings window: every page opens, embedded dialogs lose their card, look applies", function()
     for _, key in ipairs({ "general", "look", "skins", "meter", "minimap", "unitframes", "xpbar", "general" }) do
         ns.Settings:Open(key)

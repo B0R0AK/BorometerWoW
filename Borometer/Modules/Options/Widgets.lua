@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- Controls for Borometer's own option windows, after DESIGN.md (Components): forged buttons with
 -- one hot button per bar, toggles (Umschalter) on a well, gold checks, a stepper for numbers,
@@ -17,7 +18,7 @@ function UI.Button(parent, text, width, onClick)
     local plate = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })
     local fs = Theme:Text(b, nil, C.text, "label")
     fs:SetPoint("CENTER", 0, 0)
-    fs:SetText(text)
+    fs:SetText(L(text))
     b.label = fs
     b.hot = false
     -- Hover as in Skin.Hover: lift-3, stronger ring, gold hover tint, lite ink.
@@ -75,7 +76,7 @@ function UI.Check(parent, width, label, get, set, onChange)
     check:SetText("✓")
     local fs = Theme:Text(t, nil, C.text, "label")
     fs:SetPoint("LEFT", box, "RIGHT", 8, 0)
-    fs:SetText(label)
+    fs:SetText(L(label))
     local note = Theme:Text(t, nil, C.dimmer, "hint")
     note:SetPoint("LEFT", fs, "RIGHT", 6, 0)
     function t:Refresh(noteText)
@@ -83,7 +84,7 @@ function UI.Check(parent, width, label, get, set, onChange)
         on:SetShown(state)
         check:SetShown(state)
         Theme:SetRole(fs, "label", state and C.text or C.dim)
-        note:SetText(noteText or "")
+        note:SetText(L(noteText or ""))
     end
     t:SetScript("OnClick", function()
         set(not get())
@@ -104,7 +105,7 @@ function UI.Choice(parent, choices, get, set, onChange)
         local b = CreateFrame("Button", nil, row)
         local fs = Theme:Text(b, nil, C.dim, "label")
         fs:SetPoint("CENTER")
-        fs:SetText(c[2])
+        fs:SetText(L(c[2]))
         local w = math.max(56, math.floor((fs:GetStringWidth() or 40) + 26))
         b:SetSize(w, 22)
         b:SetPoint("LEFT", x, 0)
@@ -165,7 +166,7 @@ function UI.AddBack(frame, head)
     local b = CreateFrame("Button", nil, head or frame)
     local fs = Theme:Text(b, nil, C.dim, "label")
     fs:SetPoint("CENTER")
-    fs:SetText("‹ Zurück")
+    fs:SetText(L("‹ Zurück"))
     b:SetSize(math.max(60, math.floor((fs:GetStringWidth() or 50) + 12)), 24)
     b:SetScript("OnEnter", function() Theme:SetRole(fs, "label", C.gold) end)
     b:SetScript("OnLeave", function() Theme:SetRole(fs, "label", C.dim) end)
@@ -209,11 +210,11 @@ function UI.Dialog(title, hint, width, height, root)
     f.head = head
     local t = Theme:Display(head, "section", C.text)
     t:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -1)
-    t:SetText(title)
+    t:SetText(L(title))
     if hint then
         local h = Theme:Text(head, nil, C.dim, "hint")
         h:SetPoint("BOTTOMLEFT", t, "BOTTOMRIGHT", 8, 2)
-        h:SetText(hint)
+        h:SetText(L(hint))
     end
     local close = UI.Glyph(head, "×", function() f:Hide() end)
     close:SetPoint("RIGHT", head, "RIGHT", -8, 0)
@@ -287,7 +288,7 @@ function UI.Dropdown(parent, width, choices, get, set, onChange, font)
     local function list() return type(choices) == "function" and choices() or choices end
     function b:Refresh()
         local v, label = get(), tostring(get())
-        for _, c in ipairs(list()) do if c[1] == v then label = c[2] end end
+        for _, c in ipairs(list()) do if c[1] == v then label = L(c[2]) end end
         fs:SetText(label)
     end
     local ROWS, ROW_H = 12, 22
@@ -320,7 +321,7 @@ function UI.Dropdown(parent, width, choices, get, set, onChange, font)
                     Theme:SetRole(row.fs, active and "labelBold" or "label", active and C.lite or C.text)
                     local path = font and font(item[1])
                     if path then row.fs:SetFont(path, Theme.fs.sm, "") end
-                    row.fs:SetText(item[2])
+                    row.fs:SetText(L(item[2]))
                     row:SetScript("OnClick", function()
                         set(item[1])
                         p:Hide()
@@ -347,11 +348,11 @@ end
 -- Field head inside a dialog (Anton 15) with an optional hint under it.
 function UI.FieldHead(parent, text, hint)
     local fs = Theme:Display(parent, "headline", C.text)
-    fs:SetText(text)
+    fs:SetText(L(text))
     if hint then
         local h = Theme:Text(parent, nil, C.dim, "hint")
         h:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -2)
-        h:SetText(hint)
+        h:SetText(L(hint))
         fs.hint = h
     end
     return fs

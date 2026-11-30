@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- Minimap in Borometer style: square, 4:3 or 16:9 (wide shapes crop the square map with a mask,
 -- nothing is stretched), a head band, and switches for Blizzard's small buttons (/bm minimap). Position and size stay with Blizzard's Edit Mode
@@ -377,14 +378,14 @@ function M:Report()
         return ("%.0f,%.0f %.0fx%.0f s%.2f"):format(f:GetLeft(), f:GetBottom(), f:GetWidth(), f:GetHeight(),
             f:GetEffectiveScale())
     end
-    P(("Minimap: Form %s, Methode %s, quadratisch %s, Basis %s"):format(tostring(o.shape),
+    P(L("Minimap: Form %s, Methode %s, quadratisch %s, Basis %s"):format(tostring(o.shape),
         tostring(o.shapeMode), tostring(o.square), tostring(baseSize)))
     P("  Minimap " .. rect(Minimap) .. ", Rand " .. rect(border) .. ", Kopf " .. rect(head))
     local box = MinimapCluster and MinimapCluster.MinimapContainer
     P("  Behälter " .. rect(box) .. ", Cluster " .. rect(MinimapCluster) .. ", Auswahl "
         .. rect(MinimapCluster and MinimapCluster.Selection))
     local _, rel, _, x, y = border and border:GetPoint(1)
-    P(("  Rand-Anker oben %s %.1f, Form %s"):format(rel == Minimap and "Minimap" or tostring(rel), y or 0,
+    P(L("  Rand-Anker oben %s %.1f, Form %s"):format(rel == Minimap and "Minimap" or tostring(rel), y or 0,
         GetMinimapShape and GetMinimapShape() or "-"))
 end
 

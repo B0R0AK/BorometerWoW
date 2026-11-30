@@ -78,4 +78,6 @@
 - UI-Skalierung: „Fest“ folgt Blizzards eigenem Regler (er wird nicht mehr zurückgesetzt); „Blizzard“ gibt die Skalierung sofort ohne Neuladen zurück.
 - Damage Meter, mehr Einstellungen: Balkentextur (flach, Verlauf, LibSharedMedia), Deckkraft der Bahn, Breite der Farbkante; Namen und Zahlen je mit eigener Schrift, Größe und Farbe (hell/weiß, Akzent, Zeilenfarbe); Rand der Schrift (Kontur, dick, Schatten, ohne); Kopf mit Deckkraft, Titelschrift, Sitzungsfeld an/aus; Fensterhintergrund warm/schwarz, Rahmenfarbe fein/Akzent, Deckkraft der Aufschlüsselung.
 - Einstellungsfenster: lange Seiten scrollen mit dem Mausrad; eingebettete Seiten waren noch am Bildschirmrand festgeklemmt und verschoben sich mit dem Fenster.
+- Englisch: alle Texte über `ns.L` (Quelltext deutsch, `Locale/enUS.lua`), Sprache automatisch nach Client oder fest unter Allgemein → Sprache (wirkt nach dem Neuladen); TOC-Beschreibung englisch mit deutscher Fassung.
+- Addon-Tasche: Hinweis „Rechtsklick auf die Karte“ entfernt.
 

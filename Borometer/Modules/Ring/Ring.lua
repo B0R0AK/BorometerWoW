@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- Post-fight view: a glowing ember ring split by share, a source list underneath.
 -- Works on plain snapshots from ns.Data only, so it never sees a secret value.
@@ -143,7 +144,7 @@ local function createTab(parent, key, x)
     b.plate = Theme:Plate(b, { radius = Theme.radius.nest, grad = Theme.grad.surfOn, ring = C.ctlEdge })
     b.label = Theme:Text(b, nil, C.dim, "label")
     b.label:SetPoint("CENTER")
-    b.label:SetText(LABEL[key][1])
+    b.label:SetText(L(LABEL[key][1]))
     b:SetScript("OnClick", function() setTab(key) end)
     b.key = key
     return b
@@ -251,7 +252,7 @@ function M:Refresh()
         for k = 1, STEPS do segs[k]:Hide() end
         for i = 1, MAX_SOURCES do rows[i]:Hide() end
         center:SetText("–")
-        centerSub:SetText("noch kein Kampf")
+        centerSub:SetText(L("noch kein Kampf"))
         centerTotal:SetText("")
         meta:SetText("")
         halo:SetAlpha(0.12)
@@ -259,11 +260,11 @@ function M:Refresh()
     end
     local perSecond = data.duration > 0 and data.total / data.duration or 0
     center:SetText(Theme.Short(perSecond))
-    centerSub:SetText(LABEL[key][3])
-    centerTotal:SetText(("%s %s"):format(Theme.Short(data.total), LABEL[key][1]))
+    centerSub:SetText(L(LABEL[key][3]))
+    centerTotal:SetText(("%s %s"):format(Theme.Short(data.total), L(LABEL[key][1])))
     local n = #data.sources
     meta:SetText(("%d:%02d  ·  %d %s"):format(math.floor(data.duration / 60), math.floor(data.duration % 60),
-        n, n == 1 and "Quelle" or "Quellen"))
+        n, n == 1 and L("Quelle") or L("Quellen")))
     fill(data)
 end
 

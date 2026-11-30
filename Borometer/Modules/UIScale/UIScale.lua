@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- UI scale. Blizzard's own slider (CVar uiscale) stops at 0.65; pixel-perfect scale on
 -- 1440p and 4K is lower (768 / screen height), so below that we scale UIParent directly.
@@ -59,7 +60,7 @@ function M:Set(arg)
         cfg.mode = arg
     else
         local target = self:Target()
-        ns.Debug.Print(("UI-Skalierung: %s%s"):format(cfg.mode,
+        ns.Debug.Print(L("UI-Skalierung: %s%s"):format(cfg.mode,
             target and (" (%.3f)"):format(target) or ""))
         return
     end

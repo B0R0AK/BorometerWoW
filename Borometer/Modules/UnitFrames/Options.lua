@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- /bm frames: player, target and target-of-target frames. Applies live, out of combat.
 local Options = {}
@@ -51,9 +52,9 @@ local function build()
     note:SetPoint("RIGHT", panel, "RIGHT", -PAD, 0)
     note:SetWordWrap(true)
     note:SetJustifyH("LEFT")
-    note:SetText("Klassenfarbe nur bei Spielern; ist die Klasse im Kampf geheim, bleibt Blizzards Grün. "
+    note:SetText(L("Klassenfarbe nur bei Spielern; ist die Klasse im Kampf geheim, bleibt Blizzards Grün. "
         .. "Position und Größe: Edit Mode. Änderungen im Kampf wirken nach dem Kampf. "
-        .. "Rahmen ausschalten: Blizzards Balken kommen nach /reload ganz zurück.")
+        .. "Rahmen ausschalten: Blizzards Balken kommen nach /reload ganz zurück."))
     panel:SetHeight(-y + 60)
 end
 

@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- Baganator (third-party bag addon, also built for Forever: its TOC lists 16001).
 -- Uses Baganator's public skin API: Baganator.API.Skins.RegisterListener reports every region
@@ -61,7 +62,7 @@ Skin:Register("Baganator", "Baganator", function()
     end
     local current = type(api.GetCurrentSkin) == "function" and api.GetCurrentSkin()
     if current and current ~= "blizzard" then
-        ns.Debug.Print(("Baganator nutzt den Skin \"%s\". Für das Borometer-Design in Baganator "
+        ns.Debug.Print(L("Baganator nutzt den Skin \"%s\". Für das Borometer-Design in Baganator "
             .. "unter Theme \"Blizzard\" wählen und neu laden."):format(tostring(current)))
         return
     end

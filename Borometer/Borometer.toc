@@ -1,6 +1,7 @@
 ## Interface: 120105, 16001
 ## Title: Borometer
-## Notes: Borometer-Design für Retail und WoW Forever: Damage-Meter-Skin, Auswertung nach dem Kampf, UI-Skalierung, Fenster verschieben, Skins, XP-Balken, Minimap.
+## Notes: Borometer look for WoW Retail and WoW Forever: damage meter skin, fight review, UI scale, moving windows, skins, XP bar, minimap, unit frames.
+## Notes-deDE: Borometer-Design für Retail und WoW Forever: Damage-Meter-Skin, Auswertung nach dem Kampf, UI-Skalierung, Fenster verschieben, Skins, XP-Balken, Minimap.
 ## Author: B0R0AK
 ## Version: 0.1.0
 ## SavedVariables: BorometerDB
@@ -16,6 +17,8 @@ Core\Scheduler.lua
 Core\Pool.lua
 Core\Combat.lua
 Core\Config.lua
+Core\Locale.lua
+Locale\enUS.lua
 Core\Mover.lua
 Core\Skin.lua
 Core\Slash.lua

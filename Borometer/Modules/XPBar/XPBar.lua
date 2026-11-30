@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- Experience bar in Borometer style: a rounded lane (well), the fill as forged metal (gradient,
 -- light top edge, glow at its end), rested XP as a pale overlay, optional ticks, and the text
@@ -109,10 +110,10 @@ local function update()
 
     local pct = max > 0 and cur / max * 100 or 0
     local parts = {}
-    local levelText = ("Stufe %d"):format(UnitLevel("player") or 0)
+    local levelText = L("Stufe %d"):format(UnitLevel("player") or 0)
     local numbers = ("%s / %s"):format(BreakUpLargeNumbers(cur), BreakUpLargeNumbers(max))
     local percent = ("%.1f\194\160%%"):format(pct)
-    local restText = (exhaust and exhaust > 0 and max > 0) and ("erholt %.0f\194\160%%"):format(exhaust / max * 100) or nil
+    local restText = (exhaust and exhaust > 0 and max > 0) and L("erholt %.0f\194\160%%"):format(exhaust / max * 100) or nil
     if o.show.level then parts[#parts + 1] = levelText end
     if o.show.numbers then parts[#parts + 1] = numbers end
     if o.show.percent then parts[#parts + 1] = percent end

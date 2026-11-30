@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- Tray for addon minimap buttons: right-click on the minimap opens it (Escape or another
 -- right-click closes it). Collected are LibDBIcon buttons (LibDBIcon-1.0, the library almost every
@@ -137,13 +138,10 @@ function Tray:Start(anchor)
     Theme:Plate(frame, { radius = Theme.radius.popover, grad = Theme.grad.surfTip, ring = C.hairStrong, lit = true })
     local title = Theme:Display(frame, "headline", C.text)
     title:SetPoint("TOPLEFT", PAD, -10)
-    title:SetText("Addons")
-    local hint = Theme:Text(frame, nil, C.dim, "hint")
-    hint:SetPoint("LEFT", title, "RIGHT", 8, -1)
-    hint:SetText("Rechtsklick auf die Karte")
+    title:SetText(L("Addons"))
     empty = Theme:Text(frame, nil, C.dimmer, "hint")
     empty:SetPoint("TOPLEFT", PAD, -HEAD)
-    empty:SetText("Keine Addon-Knöpfe gefunden.")
+    empty:SetText(L("Keine Addon-Knöpfe gefunden."))
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerAddonTray") end
 
     local blizzard = Minimap:GetScript("OnMouseUp")
@@ -169,11 +167,11 @@ function Tray:Report()
         return
     end
     self:Scan()
-    ns.Debug.Print(("Addon-Tasche: %d Knöpfe, Tasche %s / Ebene %d"):format(#buttons,
+    ns.Debug.Print(L("Addon-Tasche: %d Knöpfe, Tasche %s / Ebene %d"):format(#buttons,
         tostring(frame:GetFrameStrata()), frame:GetFrameLevel()))
     for _, b in ipairs(buttons) do
         local point, rel = b:GetPoint()
-        ns.Debug.Print(("  %s: %s, %s/%d, Alpha %.2f, Eltern %s, Anker %s an %s"):format(
+        ns.Debug.Print(L("  %s: %s, %s/%d, Alpha %.2f, Eltern %s, Anker %s an %s"):format(
             tostring(b:GetName()), b:IsShown() and "sichtbar" or "versteckt", tostring(b:GetFrameStrata()),
             b:GetFrameLevel() or -1, b:GetAlpha() or -1, b:GetParent() == frame and "Tasche" or "fremd",
             tostring(point), rel and (rel.GetName and rel:GetName() or "?") or "-"))

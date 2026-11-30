@@ -5,8 +5,10 @@ ns.Debug = Debug
 
 local seen = {}
 
-function Debug.Print(...)
-    print("|cffe0a64aBorometer|r", ...)
+-- The first argument is translated (ns.L); formatted texts translate their pattern before format.
+function Debug.Print(first, ...)
+    if type(first) == "string" and ns.L then first = ns.L(first) end
+    print("|cffe0a64aBorometer|r", first, ...)
 end
 
 -- Runs fn in an error boundary. One broken module or skin must not stop the rest.

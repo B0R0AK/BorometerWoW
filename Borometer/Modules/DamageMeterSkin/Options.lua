@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- /bm meter: settings of the damage meter skin. Everything here applies live (no /reload).
 -- What Blizzard's Edit Mode already offers (size, bar height, padding, transparency, class color
@@ -38,7 +39,7 @@ local function build()
     local function row(label, control)
         local fs = Theme:Text(panel, nil, C.dim, "label")
         fs:SetPoint("TOPLEFT", PAD, y - 5)
-        fs:SetText(label)
+        fs:SetText(L(label))
         control:SetPoint("TOPLEFT", PAD + LABEL_W, y)
         controls[#controls + 1] = control
         -- Never let a control run past the card (tested 30.11.2026: four choices did).
@@ -126,7 +127,7 @@ local function build()
     local SIDE = { { "free", "Frei" }, { "below", "Darunter" }, { "above", "Darüber" }, { "right", "Rechts" },
         { "left", "Links" } }
     for i = 2, 3 do
-        row(("Fenster %d an %d"):format(i, i - 1), UI.Choice(panel, SIDE,
+        row(L("Fenster %d an %d"):format(i, i - 1), UI.Choice(panel, SIDE,
             function() return (cfg().link or {})[i] or "free" end,
             function(v)
                 cfg().link = cfg().link or {}
@@ -150,8 +151,8 @@ local function build()
     foot:SetPoint("RIGHT", panel, "RIGHT", -PAD - 110, 0)
     foot:SetWordWrap(true)
     foot:SetJustifyH("LEFT")
-    foot:SetText("Größe, Balkenhöhe, Abstand, Transparenz, Klassenfarbe, Spec-Icon und Textgröße "
-        .. "stellt Blizzards Edit Mode ein.")
+    foot:SetText(L("Größe, Balkenhöhe, Abstand, Transparenz, Klassenfarbe, Spec-Icon und Textgröße "
+        .. "stellt Blizzards Edit Mode ein."))
     local reset = UI.Button(panel, "Zurücksetzen", 100, function() Options:Reset() end)
     reset:SetPoint("TOPRIGHT", -PAD, y + 2)
     panel:SetSize(widest, -y + 40)

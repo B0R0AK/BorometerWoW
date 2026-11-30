@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- /bm xp: size, text, colour and ticks of the experience bar. Applies live.
 local Options = {}
@@ -15,7 +16,7 @@ local function apply() if ns.XPBar then ns.XPBar:Apply() end end
 local function row(label, control, y)
     local fs = Theme:Text(panel, nil, C.text, "label")
     fs:SetPoint("TOPLEFT", PAD, y - 4)
-    fs:SetText(label)
+    fs:SetText(L(label))
     control:SetPoint("TOPLEFT", PAD + 110, y)
     controls[#controls + 1] = control
 end
@@ -50,7 +51,7 @@ local function build()
     y = y - 30
     local hint = Theme:Text(panel, nil, C.dimmer, "hint")
     hint:SetPoint("TOPLEFT", PAD + 110, y + 2)
-    hint:SetText("Im Balken ab 14\194\160px Höhe, sonst daneben.")
+    hint:SetText(L("Im Balken ab 14\194\160px Höhe, sonst daneben."))
     y = y - 20
     local x = PAD
     for _, sw in ipairs({ { "level", "Stufe" }, { "numbers", "Zahlen" }, { "percent", "Prozent" }, { "rested", "Erholt" } }) do
@@ -83,7 +84,7 @@ local function build()
     move:SetPoint("TOPLEFT", PAD, y)
     local note = Theme:Text(panel, nil, C.dimmer, "hint")
     note:SetPoint("LEFT", move, "RIGHT", 10, 0)
-    note:SetText("oder im Edit Mode ziehen")
+    note:SetText(L("oder im Edit Mode ziehen"))
     y = y - 30
     panel:SetHeight(-y + 16)
 end

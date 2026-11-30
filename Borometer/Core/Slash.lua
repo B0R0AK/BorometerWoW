@@ -40,7 +40,7 @@ SlashCmdList.BOROMETER = function(msg)
     elseif cmd == "settings" and a == "debug" then
         ns.Settings:Report()
     elseif cmd == "version" then
-        ns.Debug.Print(("Build %s"):format(ns.build or "?"))
+        ns.Debug.Print(ns.L("Build %s"):format(ns.build or "?"))
     elseif cmd == "xp" and ns.XPBarOptions then
         ns.XPBarOptions:Toggle()
     elseif cmd == "frames" and ns.UnitFrameOptions then
@@ -71,7 +71,7 @@ SlashCmdList.BOROMETER = function(msg)
         ns.Config:Reset()
     elseif cmd == "modules" then
         for name, m in pairs(ns.modules) do
-            ns.Debug.Print(name, m:IsEnabled() and "|cff8cc169an|r" or "|cffe0644faus|r")
+            ns.Debug.Print(name, m:IsEnabled() and ("|cff8cc169" .. ns.L("an") .. "|r") or ("|cffe0644f" .. ns.L("aus") .. "|r"))
         end
     elseif cmd == "module" and a and ns.modules[a] and (b == "on" or b == "off") then
         ns.Config:SetModuleEnabled(a, b == "on")

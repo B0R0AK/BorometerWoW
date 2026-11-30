@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- Options panel for the skins: one switch per skin, grouped, plus the master switch (this module).
 -- Skins hide Blizzard art and install hooks that cannot be undone, so every change is marked
@@ -20,7 +21,7 @@ local function button(parent, text, width, onClick)
     local plate = Theme:Plate(b, { radius = Theme.radius.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })
     local fs = Theme:Text(b, nil, C.text, "label")
     fs:SetPoint("CENTER", 0, 0)
-    fs:SetText(text)
+    fs:SetText(L(text))
     b.hot = false
     function b:SetHot(hot)
         self.hot = hot
@@ -48,7 +49,7 @@ local function glyph(parent, text, onClick)
     b:SetSize(24, 24)
     local fs = Theme:Text(b, Theme.fs.lg, C.dim, "label")
     fs:SetPoint("CENTER")
-    fs:SetText(text)
+    fs:SetText(L(text))
     b:SetScript("OnEnter", function() Theme:SetRole(fs, "label", C.gold, Theme.fs.lg) end)
     b:SetScript("OnLeave", function() Theme:SetRole(fs, "label", C.dim, Theme.fs.lg) end)
     b:SetScript("OnClick", onClick)
@@ -70,7 +71,7 @@ local function toggle(parent, getState, setState, label)
     check:SetText("✓")
     local fs = Theme:Text(t, nil, C.text, "label")
     fs:SetPoint("LEFT", holder, "RIGHT", 8, 0)
-    fs:SetText(label)
+    fs:SetText(L(label))
     local note = Theme:Text(t, nil, C.dimmer, "hint")
     note:SetPoint("LEFT", fs, "RIGHT", 6, 0)
     function t:Refresh(pending)
@@ -78,7 +79,7 @@ local function toggle(parent, getState, setState, label)
         on:SetShown(state)
         check:SetShown(state)
         Theme:SetRole(fs, "label", state and C.text or C.dim)
-        note:SetText(pending and "nach /reload" or "")
+        note:SetText(pending and L("nach /reload") or "")
     end
     t:SetScript("OnClick", function()
         setState(not getState())
@@ -138,7 +139,7 @@ local function build()
     title:SetText("Skins")
     local count = Theme:Text(head, nil, C.dim, "hint")
     count:SetPoint("LEFT", head, "LEFT", PAD, 0)
-    count:SetText(("%d Fenster und Addons"):format(#ns.Skin:List()))
+    count:SetText(L("%d Fenster und Addons"):format(#ns.Skin:List()))
 
     local close = glyph(head, "×", function() panel:Hide() end)
     close:SetPoint("RIGHT", head, "RIGHT", -8, 0)
@@ -173,7 +174,7 @@ local function build()
         local x = PAD + col * COL_WIDTH
         local gh = Theme:Display(panel, "headline", C.text)
         gh:SetPoint("TOPLEFT", x, top - used * ROW - 2)
-        gh:SetText(g.title)
+        gh:SetText(L(g.title))
         used = used + 1
         for _, s in ipairs(g.skins) do
             local name = s.name
@@ -200,7 +201,7 @@ local function build()
 
     hint = Theme:Text(panel, nil, C.dimmer, "hint")
     hint:SetPoint("BOTTOMLEFT", PAD, 12)
-    hint:SetText("Skins lassen sich nicht im laufenden Spiel zurücknehmen: Änderungen wirken nach /reload.")
+    hint:SetText(L("Skins lassen sich nicht im laufenden Spiel zurücknehmen: Änderungen wirken nach /reload."))
     panel:SetSize(PAD * 2 + COLUMNS * COL_WIDTH - 10, -top + maxUsed * ROW + 34)
 end
 
@@ -254,10 +255,10 @@ end
 -- `/bm skin <name> on|off`
 function M:Set(name, state)
     if not ns.Skin:SetEnabled(name, state) then
-        ns.Debug.Print("Unbekannter Skin: " .. tostring(name) .. " (Liste: /bm skins list)")
+        ns.Debug.Print(L("Unbekannter Skin: %s (Liste: /bm skins list)"):format(tostring(name)))
         return
     end
-    ns.Debug.Print(("Skin %s %s, wirkt nach /reload."):format(name, state and "an" or "aus"))
+    ns.Debug.Print(L("Skin %s %s, wirkt nach /reload."):format(name, state and L("an") or L("aus")))
     self:Refresh()
 end
 
@@ -268,7 +269,7 @@ function M:PrintList()
             local c = ns.Skin:IsEnabled(s.name) and "8cc169" or "e0644f"
             parts[#parts + 1] = ("|cff%s%s|r"):format(c, s.name)
         end
-        ns.Debug.Print(g.title .. ": " .. table.concat(parts, ", "))
+        ns.Debug.Print(L(g.title) .. ": " .. table.concat(parts, ", "))
     end
 end
 

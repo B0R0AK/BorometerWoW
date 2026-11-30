@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- Saved positions and an unlock mode with drag overlays. Positions are stored per profile.
 local Mover = {}
@@ -39,7 +40,7 @@ local function createOverlay(entry)
     local label = o:CreateFontString(nil, "OVERLAY")
     ns.Theme:SetRole(label, "labelBold", ns.Theme.color.lite)
     label:SetPoint("CENTER")
-    label:SetText(entry.label)
+    label:SetText(L(entry.label))
     o:SetScript("OnDragStart", function(self) self:StartMoving() end)
     o:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()

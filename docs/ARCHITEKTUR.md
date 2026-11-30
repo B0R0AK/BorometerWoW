@@ -69,3 +69,8 @@ Maßgeblich ist `DESIGN.md` im Repo `B0R0AK/Borometer-Rework` (Stand 28.11.2026)
 - `Media/Look.lua` liest den Abschnitt `look` und ändert beim Login, vor dem Start der Module, die Tokens in `ns.Theme` an Ort und Stelle (Schriftpfade und -größen der Rollen, Akzentrampe aus Gold, `Theme.look` für Deckkraft, Ecken, Rahmenlinien). `Theme:Plate` liest `Theme.look`. Änderungen brauchen ein Neuladen.
 - `Modules/Options/Settings.lua` ist das eine Einstellungsfenster. Die Dialoge der Module bleiben eigene Bausteine (`UI.Dialog`) und werden als Seiten eingebettet (`UI.Embed`, `Options:Frame()`); ihr `Toggle` öffnet die Seite.
 
+### Sprachen (30.11.2026)
+- Quelltext der Texte ist deutsch. `Core/Locale.lua` stellt `ns.L` bereit (Tabelle und Funktion); `Locale/enUS.lua` übersetzt, Schlüssel ist der deutsche Text. Fehlt eine Übersetzung, erscheint der deutsche Text.
+- Die Widgets (`Options/Widgets.lua`) und `ns.Debug.Print` übersetzen selbst; formatierte Texte übersetzen ihr Muster vor `format` (`L("Stufe %d"):format(n)`).
+- Sprache: `general.language` = auto | de | en, auto nach `GetLocale()`. Gilt nach dem Neuladen.
+

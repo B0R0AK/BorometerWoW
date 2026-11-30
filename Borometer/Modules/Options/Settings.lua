@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- Borometer's settings window (wish 30.11.2026: one window, categories in a sidebar): left the
 -- wordmark and the pages, right the page with its head and a scrolling body. Pages are built on
@@ -42,7 +43,7 @@ local function sheet(width)
     function api.row(label, control, height)
         local fs = Theme:Text(f, nil, C.dim, "label")
         fs:SetPoint("TOPLEFT", 0, y - 5)
-        fs:SetText(label)
+        fs:SetText(L(label))
         control:SetPoint("TOPLEFT", 170, y)
         if control.Refresh then controls[#controls + 1] = control end
         y = y - (height or 32)
@@ -70,7 +71,7 @@ local function sheet(width)
         fs:SetWidth(width)
         fs:SetJustifyH("LEFT")
         fs:SetWordWrap(true)
-        fs:SetText(text)
+        fs:SetText(L(text))
         y = y - math.max(18, (fs:GetStringHeight() or 14) + 6)
         return fs
     end
@@ -90,6 +91,20 @@ local CONTENT_W = W - SIDE - PAD * 2 - 14
 local function buildGeneral()
     local s, f = sheet(CONTENT_W)
     local UI = ns.UI
+    s.section("Sprache", "Wirkt nach dem Neuladen")
+    local startLang = ns.Config:Get("general").language
+    local langNote
+    s.row("Sprache", UI.Choice(f, { { "auto", "Automatisch" }, { "de", "Deutsch" }, { "en", "English" } },
+        cfgGet("general", "language"), cfgSet("general", "language"), function()
+            s.refresh()
+            if langNote then langNote:SetShown(ns.Config:Get("general").language ~= startLang) end
+        end))
+    local reloadLang = s.button("Neu laden", 120, ReloadUI, 170)
+    reloadLang:SetHot(true)
+    langNote = reloadLang
+    langNote:SetShown(false)
+    s.skip(34)
+
     s.section("Oberfläche", "Skalierung der ganzen Benutzeroberfläche; „Blizzard“ überlässt sie Blizzards Regler")
     local function applyScale()
         if not ns.UIScale then return end
@@ -151,7 +166,7 @@ local function buildLook()
         function fs:Refresh()
             local path = fontOf(o[key]) or fallback
             self:SetFont(path, 15, "")
-            self:SetText(text)
+            self:SetText(L(text))
         end
         return fs
     end
@@ -222,8 +237,8 @@ local function showPage(key)
     local p = page(key) or PAGES[1]
     current = p[1]
     for k, nav in pairs(navs) do nav:SetActive(k == current) end
-    title:SetText(p[2])
-    hint:SetText(p[3])
+    title:SetText(L(p[2]))
+    hint:SetText(L(p[3]))
     for _, f in pairs(built) do f:Hide() end
     local f = built[p[1]]
     if not f then
@@ -254,7 +269,7 @@ local function navButton(parent, label, key)
     edge:SetVertexColor(g[1], g[2], g[3], 1)
     local fs = Theme:Text(b, nil, C.inkSoft, "label")
     fs:SetPoint("LEFT", 14, 0)
-    fs:SetText(label)
+    fs:SetText(L(label))
     wash:SetShown(false)
     local active = false
     function b:SetActive(state)
@@ -312,7 +327,7 @@ local function build()
     word:SetText("BOROMETER")
     local head = Theme:Display(side, "section", C.text)
     head:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -2)
-    head:SetText("Einstellungen")
+    head:SetText(L("Einstellungen"))
     local y = -70
     for _, p in ipairs(PAGES) do
         local b = navButton(side, p[2], p[1])
@@ -324,7 +339,7 @@ local function build()
     reload:SetPoint("BOTTOMLEFT", 12, 40)
     local foot = Theme:Text(side, nil, C.dimmer, "hint")
     foot:SetPoint("BOTTOMLEFT", 16, 16)
-    foot:SetText(("/bm help · /rl · Build %s"):format(ns.build or "?"))
+    foot:SetText(L("/bm help · /rl · Build %s"):format(ns.build or "?"))
 
     -- Page head.
     title = Theme:Display(frame, "section", C.text)
@@ -395,10 +410,10 @@ function Settings:Report()
     local P = ns.Debug.Print
     if not frame then P("Einstellungen: nicht gebaut.") return end
     local f = current and built[current]
-    P(("Seite %s: Bereich %.0f, gescrollt %.0f, Ansicht %.0f, Inhalt %.0f"):format(tostring(current),
+    P(L("Seite %s: Bereich %.0f, gescrollt %.0f, Ansicht %.0f, Inhalt %.0f"):format(tostring(current),
         scroll:GetVerticalScrollRange() or -1, scroll:GetVerticalScroll() or -1, scroll:GetHeight() or -1,
         body:GetHeight() or -1))
-    P(("  Fenster oben %.0f, Inhalt oben %.0f, Seite oben %s, geklemmt: Fenster %s, Seite %s, Skala %.3f"):format(
+    P(L("  Fenster oben %.0f, Inhalt oben %.0f, Seite oben %s, geklemmt: Fenster %s, Seite %s, Skala %.3f"):format(
         frame:GetTop() or -1, body:GetTop() or -1, f and f:GetTop() and ("%.0f"):format(f:GetTop()) or "-",
         tostring((frame:IsClampedToScreen())), tostring((f and f:IsClampedToScreen())), UIParent:GetScale()))
 end

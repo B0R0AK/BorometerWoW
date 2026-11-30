@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- Borometer's own minimap button: left click opens the menu, right click the addon tray, drag
 -- moves it (the place is kept relative to the map's centre). Works with or without Borometer's
@@ -26,9 +27,9 @@ end
 local function tooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetText("Borometer")
-    GameTooltip:AddLine("Linksklick: Menü", 1, 1, 1)
-    if ns.MinimapTray and BorometerAddonTray then GameTooltip:AddLine("Rechtsklick: Addon-Tasche", 1, 1, 1) end
-    if self:GetParent() == Minimap then GameTooltip:AddLine("Ziehen: verschieben", 1, 1, 1) end
+    GameTooltip:AddLine(L("Linksklick: Menü"), 1, 1, 1)
+    if ns.MinimapTray and BorometerAddonTray then GameTooltip:AddLine(L("Rechtsklick: Addon-Tasche"), 1, 1, 1) end
+    if self:GetParent() == Minimap then GameTooltip:AddLine(L("Ziehen: verschieben"), 1, 1, 1) end
     GameTooltip:Show()
 end
 
