@@ -91,6 +91,25 @@ local function placeDiel()
     diel:SetPoint("CENTER", border, "TOPRIGHT", -20, -20)
 end
 
+-- Zoom buttons: Blizzard anchors them to the square's bottom right; on wide shapes that is in the
+-- cropped stripe (tested 30.11.2026). They go into the bottom right corner of our rim.
+local function placeZoom()
+    if not border then return end
+    local zin, zout = Minimap.ZoomIn, Minimap.ZoomOut
+    if Skin.IsWidget(zout) then
+        zout:ClearAllPoints()
+        zout:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", -6, 6)
+    end
+    if Skin.IsWidget(zin) then
+        zin:ClearAllPoints()
+        if Skin.IsWidget(zout) then
+            zin:SetPoint("BOTTOM", zout, "TOP", 0, 2)
+        else
+            zin:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", -6, 26)
+        end
+    end
+end
+
 local function applyShape()
     if not border then return end
     ns.Combat:Defer(function()
@@ -110,6 +129,7 @@ local function applyShape()
         Minimap:SetHitRectInsets(0, 0, crop, crop)
         mask()
         placeDiel()
+        placeZoom()
     end)
 end
 

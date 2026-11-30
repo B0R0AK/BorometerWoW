@@ -1095,6 +1095,10 @@ test("minimap options: wide shape crops via mask and hit rect, switches hide and
     MinimapCluster.DielFrame = diel
     ns:GetModule("Minimap"):Apply()
     assert(diel.points[1][2] == ns:GetModule("Minimap").border, "sun in the corner of our rim")
+    local zin, zout = CreateFrame("Button"), CreateFrame("Button")
+    Minimap.ZoomIn, Minimap.ZoomOut = zin, zout
+    ns:GetModule("Minimap"):Apply()
+    assert(zout.points[1][2] == ns:GetModule("Minimap").border and zin.points[1][2] == zout, "zoom in the rim")
 
     local cal = CreateFrame("Button", "GameTimeFrame")
     o.show.calendar = false
