@@ -36,20 +36,7 @@ local function build()
         function() return cfg().shape end, function(v) cfg().shape = v end, apply)
     shape:SetPoint("TOPLEFT", PAD, y)
     controls[#controls + 1] = shape
-    y = y - 32
-    local mode = UI.Choice(panel, { { "mask", "Methode: Maske" }, { "size", "Größe (Test)" } },
-        function() return cfg().shapeMode end, function(v) cfg().shapeMode = v end, apply)
-    mode:SetPoint("TOPLEFT", PAD, y)
-    controls[#controls + 1] = mode
-    y = y - 30
-    local note = Theme:Text(panel, nil, C.dimmer, "hint")
-    note:SetPoint("TOPLEFT", PAD, y + 4)
-    note:SetPoint("RIGHT", panel, "RIGHT", -PAD, 0)
-    note:SetWordWrap(true)
-    note:SetJustifyH("LEFT")
-    note:SetText("Maske: Karte oben und unten beschnitten, Addon-Symbole können im Streifen liegen. "
-        .. "Größe: die Karte selbst wird niedriger; ob das Spiel sie verzerrt, bitte prüfen.")
-    y = y - 40
+    y = y - 38
 
     h = UI.FieldHead(panel, "Kopfleiste")
     h:SetPoint("TOPLEFT", PAD, y)

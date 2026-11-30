@@ -64,4 +64,5 @@
 - Einheitenfenster: roter Kampfring, Schadenszahlen und Kampfschwerter verschwinden mit dem Porträt; Namenshintergrund des Ziels bleibt aus; Mana, Wut, Energie, Fokus, Runenmacht in ruhigeren Tönen; die Platte schrumpft, wenn der Name aus ist.
 - Minimap: der Kasten im Edit Mode liegt jetzt genau auf der sichtbaren Karte (Kopfleiste bis Rand), die Karte lässt sich bis an jeden Bildschirmrand ziehen. Der Versuch mit dem verkleinerten Kartenbehälter ist zurückgenommen.
 - Neues Borometer-Icon (Messbogen in Glut um ein B); der Minimap-Knopf liegt in der Addon-Tasche, solange die Tasche an ist.
+- Minimap: die Methode „Größe“ ist entfernt (das Spiel zeichnet die Karte dann nur teilweise, darunter blieb ein leerer Streifen); breite Formen immer mit Maske.
 

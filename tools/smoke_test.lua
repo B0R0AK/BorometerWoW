@@ -1101,7 +1101,7 @@ test("minimap options: wide shape crops via mask and hit rect, switches hide and
     function Minimap:GetWidth() return 200 end
     function Minimap:SetSize(w, h) size = { w, h } end
     ns:GetModule("Minimap"):Apply()
-    assert(size and size[2] == 200 * 0.5625 and Minimap.mask == ns.Theme.bar and insets[3] == 0, "size method")
+    assert(size and size[2] == 200 and Minimap.mask == ns.Theme.minimapShape["169"].mask, "old size setting: mask")
     o.shapeMode = "mask"
     o.shape = "square"
     ns:GetModule("Minimap"):Apply()

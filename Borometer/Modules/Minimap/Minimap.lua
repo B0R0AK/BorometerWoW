@@ -12,7 +12,7 @@ local C = Theme.color
 ns.Config:Register("minimap", {
     square = true, head = true, tray = true, button = true,
     shape = "square",  -- square | 43 | 169
-    shapeMode = "mask", -- mask (crop with a mask texture) | size (make the minimap itself lower; test)
+    shapeMode = "mask", -- only mask; "size" was removed after the test (see sizeMode)
     show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true,
         diel = true },
 })
@@ -25,8 +25,11 @@ local function shape()
     return Theme.minimapShape[ns.Config:Get("minimap").shape] or Theme.minimapShape.square
 end
 
+-- The size method (a lower minimap instead of a mask) is gone: the game draws the map only in
+-- part of a non-square minimap and leaves an empty stripe (tested 30.11.2026). Always the mask;
+-- an old "size" setting falls back to it.
 local function sizeMode()
-    return ns.Config:Get("minimap").shapeMode == "size"
+    return false
 end
 
 local function mask()
