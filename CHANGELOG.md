@@ -92,4 +92,5 @@
 - Schließen-Knöpfe aller Fenster-Skins: Blizzards Rahmen um das Kreuz ganz aus, ein ruhiges „ד, golden unter dem Mauszeiger.
 - Questtexte in Borometers Schriften (Überschriften Anton, Text Source Sans 3) im Questfenster, Questlog, Gespräch und den Kartendetails; abschaltbar unter Fenster.
 - Minimap eckig: die Ringe um Quest-, Aufgaben- und Grabungsgebiete (für die runde Karte gemacht, von der Maske nicht geschnitten) sind aus; die Gebiete selbst bleiben.
+- Quest-Tracker neu: Kopfzeilen ohne Blizzards Leisten (Anton, feine Linie unter den Abschnitten), ruhige „–“/„+“ statt der Einklapp-Knöpfe, dunkle Glasfläche unter jedem Abschnitt (an/aus, Deckkraft); Größen von Abschnittstiteln, Questtiteln und Zielen unter Einstellungen → Fenster.
 

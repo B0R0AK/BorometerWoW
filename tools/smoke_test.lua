@@ -943,6 +943,12 @@ test("quest tracker: heads lose the bar art, fonts follow Blizzard's text size",
     assert(later.Header.Background.alpha == 0, "modules added later")
     ObjectiveTrackerManager:SetTextSize(16)
     assert(ObjectiveTrackerLineFont.face[2] == 16.5 and ObjectiveTrackerHeaderFont.face[2] == 18, "Edit Mode size kept")
+    local o = ns.Config:Get("tracker")
+    o.lineSize, o.titleSize, o.glass = 14, 15, false
+    ns.Skin.ApplyTracker()
+    assert(ObjectiveTrackerLineFont.face[2] == 14 and ObjectiveTrackerHeaderFont.face[2] == 15, "own sizes")
+    o.lineSize, o.titleSize, o.glass = 0, 0, true
+    ns.Skin.ApplyTracker()
 end)
 
 test("buttons: hover shows the gold tint and lite ink, leave restores", function()

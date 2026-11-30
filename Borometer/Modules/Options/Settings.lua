@@ -253,6 +253,19 @@ local function buildWindows()
     s.note("Nutzt Blizzards Barrierefreiheits-Einstellung „Questtext-Kontrast“; ausgeschaltet kehrt dein alter Wert zurück. "
         .. "Fenster, die schon offen waren, zeigen den Hintergrund nach dem Neuladen richtig.")
 
+    s.section("Quest-Tracker")
+    local function tracker() if Skin.ApplyTracker then Skin.ApplyTracker() end end
+    s.check("Dunkle Glasfläche unter den Abschnitten", cfgGet("tracker", "glass"), cfgSet("tracker", "glass"), tracker)
+    s.row("Deckkraft", UI.Stepper(f, cfgGet("tracker", "glassAlpha"), cfgSet("tracker", "glassAlpha"), 0.1, 0.9, 0.05,
+        pct2, tracker))
+    s.row("Abschnittstitel", UI.Stepper(f, cfgGet("tracker", "headSize"), cfgSet("tracker", "headSize"), 11, 22, 0.5,
+        function(v) return ("%s pt"):format(v) end, tracker))
+    local function auto(v) return v == 0 and L("Automatisch") or ("%s pt"):format(v) end
+    s.row("Questtitel", UI.Stepper(f, cfgGet("tracker", "titleSize"), cfgSet("tracker", "titleSize"), 0, 20, 0.5,
+        auto, tracker))
+    s.row("Ziele", UI.Stepper(f, cfgGet("tracker", "lineSize"), cfgSet("tracker", "lineSize"), 0, 18, 0.5,
+        auto, tracker))
+
     s.section("Darstellung", "Für alle Fenster oder für eines allein")
     s.row("Fenster", UI.Dropdown(f, 240, function()
         local out = { { "*", "Alle Fenster" } }
