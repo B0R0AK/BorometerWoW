@@ -9,6 +9,7 @@ local help = {
     "/bm scale <0.4-1.15|auto|off> - UI-Skalierung, auto = pixelgenau",
     "/bm - Borometer-Menü, /bm help - diese Liste",
     "/bm meter - Darstellung des Damage Meters (Farben, eigene Zeile, Schrift, Kopf)",
+    "/bm tray - Inhalt der Addon-Tasche auflisten (Fehlersuche)",
     "/bm skins - Skins einzeln an/aus (Fenster), /bm skins list - Liste im Chat",
     "/bm skin <name> on|off - einen Skin schalten (wirkt nach /reload)",
     "/bm windows reset - gemerkte Fensterpositionen löschen",
@@ -28,6 +29,8 @@ SlashCmdList.BOROMETER = function(msg)
         ns.Mover:Toggle()
     elseif cmd == "ring" and ns.Ring then
         ns.Ring:Toggle(a == "demo")
+    elseif cmd == "tray" and ns.MinimapTray then
+        ns.MinimapTray:Report()
     elseif cmd == "meter" and ns.MeterOptions then
         ns.MeterOptions:Toggle()
     elseif cmd == "skins" and a == "list" then

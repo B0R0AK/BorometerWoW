@@ -44,4 +44,5 @@
 - Glutring: Ring aus 180 Segmenten statt eingefrorener Cooldowns (die im Spiel nichts zeichneten), mit Verlauf von innen nach außen und Haarfuge zwischen den Quellen. Öffnet nur noch bei Bedarf (Menü, `/bm ring`); „Glutring nach jedem Kampf zeigen“ als Schalter im Menü, bestehende Profile per Migration umgestellt.
 - Taschenleiste (`Skins/BagBar.lua`): Rucksack, Taschen und Schlüsselbund als eckige Marken, Leistenrahmen als Mulde. Im Menü abschaltbar („Taschenleiste“, Taschen öffnen weiter mit B); Blizzard und Edit Mode blenden sie nicht wieder ein.
 - Addon-Tasche: Knöpfe sichtbar (lagen unter der Taschenfläche, LibDBIcon setzt MEDIUM-Ebene); Rechtsklick auf die Minimap pingt nicht mehr, alle anderen Klicks gehen an Blizzard weiter.
+- Addon-Tasche: LibDBIcon sperrt Ebene und Stufe seiner Knöpfe; die Sperre wird zum Umsetzen kurz aufgehoben. `/bm tray` listet den Inhalt der Tasche zur Fehlersuche.
 

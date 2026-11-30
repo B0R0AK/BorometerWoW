@@ -952,6 +952,11 @@ test("minimap: head band holds zone, clock, calendar; tray collects LibDBIcon bu
     assert(tray and not tray.shown, "tray built, closed")
     local icon = CreateFrame("Button", "LibDBIcon10_Test")
     icon.parent = Minimap
+    -- LibDBIcon locks strata and level; the stub honours the lock like the client.
+    icon.fixed = true
+    function icon:IsFrameStrataFixed() return self.fixed end
+    function icon:SetFixedFrameStrata(v) self.fixed = v end
+    function icon:SetFrameStrata(st) if not self.fixed then self.strata = st end end
     icon.border, icon.icon = S.newWidget(), S.newWidget()
     function icon:IsShown() return true end
     function Minimap:GetChildren() return icon end
@@ -959,6 +964,8 @@ test("minimap: head band holds zone, clock, calendar; tray collects LibDBIcon bu
     assert(tray.shown, "right-click opens the tray")
     assert(icon.parent == tray and icon.border.alpha == 0, "button moved into the tray, ring art hidden")
     assert(icon.strata == tray.strata, "button on the tray's strata, not under its plate")
+    assert(icon.fixed == true, "LibDBIcon's lock restored")
+    SlashCmdList.BOROMETER("tray")
     icon:SetPoint("CENTER", Minimap, "CENTER", 80, 0)  -- LibDBIcon re-anchors on refresh
     S.fireHooks(icon, "OnShow")
     assert(icon.points[#icon.points][2] == tray, "put back into the grid")

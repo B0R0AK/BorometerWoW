@@ -69,8 +69,16 @@ function Tray:Add(b)
     b:SetParent(frame)
     -- LibDBIcon sets MEDIUM strata on its buttons; under the tray (DIALOG) its plate covered them
     -- (tested 30.11.2026: tray looked empty, buttons gone from the map).
+    -- Newer LibDBIcon also locks strata and level (SetFixedFrameStrata/Level), which makes the
+    -- setters silently do nothing: unlock, set, lock again.
+    local fixedStrata = b.IsFrameStrataFixed and b:IsFrameStrataFixed()
+    local fixedLevel = b.IsFrameLevelFixed and b:IsFrameLevelFixed()
+    if b.SetFixedFrameStrata then b:SetFixedFrameStrata(false) end
+    if b.SetFixedFrameLevel then b:SetFixedFrameLevel(false) end
     b:SetFrameStrata(frame:GetFrameStrata())
     b:SetFrameLevel(frame:GetFrameLevel() + 5)
+    if fixedStrata then b:SetFixedFrameStrata(true) end
+    if fixedLevel then b:SetFixedFrameLevel(true) end
     b:SetSize(SIZE, SIZE)
     style(b)
     hooksecurefunc(b, "SetPoint", keep)
@@ -140,3 +148,22 @@ function Tray:Start(anchor)
     layout()
     self:Scan()
 end
+
+-- /bm tray: what the tray holds, for diagnosis in the game.
+function Tray:Report()
+    if not frame then
+        ns.Debug.Print("Addon-Tasche: aus (Minimap-Modul oder Einstellung tray).")
+        return
+    end
+    self:Scan()
+    ns.Debug.Print(("Addon-Tasche: %d Knöpfe, Tasche %s / Ebene %d"):format(#buttons,
+        tostring(frame:GetFrameStrata()), frame:GetFrameLevel()))
+    for _, b in ipairs(buttons) do
+        local point, rel = b:GetPoint()
+        ns.Debug.Print(("  %s: %s, %s/%d, Alpha %.2f, Eltern %s, Anker %s an %s"):format(
+            tostring(b:GetName()), b:IsShown() and "sichtbar" or "versteckt", tostring(b:GetFrameStrata()),
+            b:GetFrameLevel() or -1, b:GetAlpha() or -1, b:GetParent() == frame and "Tasche" or "fremd",
+            tostring(point), rel and (rel.GetName and rel:GetName() or "?") or "-"))
+    end
+end
+
