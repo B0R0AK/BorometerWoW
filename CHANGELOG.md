@@ -223,3 +223,4 @@
   - Sichtbarkeit: immer, nur im Kampf, nur in Gruppe oder Instanz, oder außerhalb des Kampfes abgedunkelt (Deckkraft einstellbar). Mit der Maus darüber ist es immer ganz sichtbar.
   - Die Kopfzeile ist immer zu sehen oder nur, wenn die Maus über dem Meter ist.
   - Zeilenhöhe, Abstand, Zahlenformat, Spezialisierungssymbol und Textgröße bleiben Einstellungen von Blizzards Edit Mode. Die Seite sagt jetzt, wo und warum.
+- Zauberleiste: Die verbleibende Zeit erscheint jetzt rechts in der Leiste, mit einer Nachkommastelle (z. B. 1.4). Blizzards Zeitbindung war nicht eingeschaltet, deshalb blieb das Feld leer.

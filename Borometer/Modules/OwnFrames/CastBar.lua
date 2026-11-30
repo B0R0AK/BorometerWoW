@@ -52,7 +52,10 @@ local function update(c)
     end
     c.icon:SetTexture(tex)
     c.name:SetText(text)
-    if c.binding and d then pcall(c.binding.SetDuration, c.binding, d) end
+    if c.binding and d then
+        pcall(c.binding.SetDuration, c.binding, d)
+        if type(c.binding.Enable) == "function" then pcall(c.binding.Enable, c.binding) end
+    end
     colors()
     if type(notInt) == "boolean" and AMBER then
         c.bar:GetStatusBarTexture():SetVertexColorFromBoolean(notInt, LOCKED, AMBER)
@@ -124,14 +127,30 @@ local function build(key, f)
     c.lock:SetPoint("BOTTOMLEFT", c.bar, "BOTTOMLEFT", 0, 0)
     c.lock:SetWidth(2)
     c.lock:SetAlpha(0)
+    -- Time left: Blizzard's duration text binding samples the (secret) duration itself. It must be
+    -- enabled to update the font string (tested 30.11.2026: without Enable the time stayed
+    -- empty). Format "1.4": a numeric rule formatter with one decimal; else the seconds formatter.
     if C_DurationUtil and C_DurationUtil.CreateDurationTextBinding then
         local ok, b = pcall(C_DurationUtil.CreateDurationTextBinding)
         if ok and b then
-            pcall(b.SetFontString, b, c.time)
-            if C_StringUtil and C_StringUtil.CreateSecondsFormatter then
-                local okf, fmt = pcall(C_StringUtil.CreateSecondsFormatter)
-                if okf and fmt then pcall(b.SetFormatter, b, fmt) end
+            pcall(b.SetToDefaults, b)
+            local fmt
+            if C_StringUtil and C_StringUtil.CreateNumericRuleFormatter then
+                local okr, rf = pcall(C_StringUtil.CreateNumericRuleFormatter)
+                if okr and rf then
+                    pcall(rf.SetBreakpoints, rf, { { threshold = 0, step = 0.1, format = "%.1f" } })
+                    fmt = rf
+                end
             end
+            if not fmt and C_StringUtil and C_StringUtil.CreateSecondsFormatter then
+                local okf, sf = pcall(C_StringUtil.CreateSecondsFormatter)
+                if okf then fmt = sf end
+            end
+            if fmt then pcall(b.SetFormatter, b, fmt) end
+            pcall(b.SetFontString, b, c.time)
+            if type(b.SetUpdateInterval) == "function" then pcall(b.SetUpdateInterval, b, 0.05) end
+            if type(b.SetEnabled) == "function" then pcall(b.SetEnabled, b, true) end
+            if type(b.Enable) == "function" then pcall(b.Enable, b) end
             c.binding = b
         end
     end
