@@ -76,4 +76,5 @@
 - Seite „Aussehen“: Schrift für Überschriften/Zahlen und für Text (Client-Schriften und LibSharedMedia), Schriftgröße 80–140 %, Akzentfarbe (Glut, Klasse, Frost, Jade, Amethyst, Karmin), Deckkraft der Flächen, Ecken rund/leicht rund/eckig, Rahmenlinien; wirkt nach dem Neuladen.
 - UI-Skalierung: Endlosschleife behoben (C stack overflow beim Ändern im Einstellungsfenster: das Spiel meldet die Änderung sofort zurück und speichert den Wert in eigener Genauigkeit); jetzt mit Sperre und jeder Wert nur einmal geschrieben.
 - UI-Skalierung: „Fest“ folgt Blizzards eigenem Regler (er wird nicht mehr zurückgesetzt); „Blizzard“ gibt die Skalierung sofort ohne Neuladen zurück.
+- Damage Meter, mehr Einstellungen: Balkentextur (flach, Verlauf, LibSharedMedia), Deckkraft der Bahn, Breite der Farbkante; Namen und Zahlen je mit eigener Schrift, Größe und Farbe (hell/weiß, Akzent, Zeilenfarbe); Rand der Schrift (Kontur, dick, Schatten, ohne); Kopf mit Deckkraft, Titelschrift, Sitzungsfeld an/aus; Fensterhintergrund warm/schwarz, Rahmenfarbe fein/Akzent, Deckkraft der Aufschlüsselung.
 

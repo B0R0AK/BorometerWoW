@@ -7,6 +7,7 @@ local Options = {}
 ns.MeterOptions = Options
 local Theme = ns.Theme
 local C = Theme.color
+local DMS = ns.DamageMeterSkin
 
 local WIDTH, LABEL_W, PAD, ROW = 500, 130, 16, 30
 local panel, controls
@@ -55,11 +56,26 @@ local function build()
     end
     local function onChange() apply() end
 
+    local function fonts() return ns.Look:FontChoices() end
+    local function fontPreview(key) return ns.Look:FontPath(key) end
+    local function fontChoices()
+        local out = { { "body", "Textschrift" }, { "display", "Überschrift (Anton)" } }
+        for _, f in ipairs(fonts()) do
+            if f[1] ~= "borometer" then out[#out + 1] = f end
+        end
+        return out
+    end
+
     section("Balken")
-    row("Farbe", UI.Choice(panel, { { "class", "Klasse" }, { "amber", "Amber" }, { "series", "Reihenfarben" } },
+    row("Farbe", UI.Choice(panel, { { "class", "Klasse" }, { "amber", "Akzent" }, { "series", "Reihenfarben" } },
         getter("colorMode"), setter("colorMode"), onChange))
+    row("Textur", UI.Dropdown(panel, 200, function() return ns.Look:BarChoices() end,
+        getter("barTexture"), setter("barTexture"), onChange))
     row("Füllung", UI.Stepper(panel, getter("fill"), setter("fill"), 0.3, 1, 0.05, pct, onChange))
-    check("Farbkante links", "edge")
+    row("Bahn", UI.Stepper(panel, getter("laneAlpha"), setter("laneAlpha"), 0, 1, 0.05, pct, onChange))
+    row("Farbkante", UI.Stepper(panel, getter("edgeWidth"), setter("edgeWidth"), 1, 8, 1,
+        function(v) return ("%d\194\160px"):format(v) end, onChange))
+    check("Farbkante links zeigen", "edge")
     check("Metallglanz auf der Füllung", "sheen")
     y = y - 8
 
@@ -68,19 +84,42 @@ local function build()
         { "both", "Beides" } }, getter("self"), setter("self"), onChange))
     y = y - 8
 
-    section("Schrift")
-    row("Zahlen", UI.Choice(panel, { { "display", "Anton" }, { "body", "Textschrift" } },
-        getter("numberFont"), setter("numberFont"), onChange))
-    row("Namen", UI.Stepper(panel, getter("nameSize"), setter("nameSize"), 11, 17, 0.5, pt, onChange))
-    row("Zahlengröße", UI.Stepper(panel, getter("valueSize"), setter("valueSize"), 11, 21, 1, pt, onChange))
-    check("Kontur um Namen und Zahlen", "outline")
+    section("Namen")
+    row("Schrift", UI.Dropdown(panel, 200, fontChoices, getter("nameFont"), setter("nameFont"), onChange, fontPreview))
+    row("Größe", UI.Stepper(panel, getter("nameSize"), setter("nameSize"), 9, 20, 0.5, pt, onChange))
+    row("Farbe", UI.Choice(panel, { { "text", "Hell" }, { "row", "Zeilenfarbe" } },
+        getter("nameColor"), setter("nameColor"), onChange))
     y = y - 8
 
-    section("Kopf und Rahmen")
-    row("Kopfzeile", UI.Choice(panel, { { "dark", "Dunkel" }, { "clear", "Durchsichtig" } },
+    section("Zahlen")
+    row("Schrift", UI.Dropdown(panel, 200, fontChoices,
+        function() return cfg().valueFont or (cfg().numberFont == "body" and "body" or "display") end,
+        setter("valueFont"), onChange, fontPreview))
+    row("Größe", UI.Stepper(panel, getter("valueSize"), setter("valueSize"), 9, 24, 1, pt, onChange))
+    row("Farbe", UI.Choice(panel, { { "white", "Weiß" }, { "gold", "Akzent" }, { "row", "Zeilenfarbe" } },
+        getter("valueColor"), setter("valueColor"), onChange))
+    row("Rand der Schrift", UI.Choice(panel, { { "outline", "Kontur" }, { "thick", "Dick" }, { "shadow", "Schatten" },
+        { "none", "Ohne" } }, function() return DMS.TextEdge(cfg()) end, setter("textEdge"), onChange))
+    y = y - 8
+
+    section("Kopf")
+    row("Hintergrund", UI.Choice(panel, { { "dark", "Dunkel" }, { "clear", "Durchsichtig" } },
         getter("header"), setter("header"), onChange))
-    row("Titelgröße", UI.Stepper(panel, getter("titleSize"), setter("titleSize"), 12.5, 21, 0.5, pt, onChange))
+    row("Deckkraft", UI.Stepper(panel, getter("headerAlpha"), setter("headerAlpha"), 0.2, 1, 0.05, pct, onChange))
+    row("Titelschrift", UI.Choice(panel, { { "display", "Anton" }, { "body", "Textschrift" } },
+        getter("titleFont"), setter("titleFont"), onChange))
+    row("Titelgröße", UI.Stepper(panel, getter("titleSize"), setter("titleSize"), 11, 21, 0.5, pt, onChange))
+    check("Feld um die Sitzung (Aktuell, Gesamt)", "sessionPill")
+    y = y - 8
+
+    section("Fenster")
+    row("Hintergrund", UI.Choice(panel, { { "comb", "Warm" }, { "pitch", "Schwarz" } },
+        getter("windowBg"), setter("windowBg"), onChange))
     check("Rahmenlinie ums Fenster", "border")
+    row("Rahmenfarbe", UI.Choice(panel, { { "hair", "Fein" }, { "accent", "Akzent" } },
+        getter("borderColor"), setter("borderColor"), onChange))
+    row("Aufschlüsselung", UI.Stepper(panel, getter("breakdownAlpha"), setter("breakdownAlpha"), 0.3, 1, 0.05, pct,
+        onChange))
     y = y - 8
 
     section("Fenster koppeln")

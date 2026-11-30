@@ -16,6 +16,7 @@ local BLIZZARD_ADDON = "Blizzard_DamageMeter"
 local MAX_WINDOWS = 3
 
 local done = setmetatable({}, { __mode = "k" })
+local breakdowns = setmetatable({}, { __mode = "k" })  -- source window -> its panel texture
 
 local function onInitEntry(_, frame)
     DMS.SkinEntry(frame)
@@ -31,7 +32,8 @@ local function skinSourceWindow(sw)
     done[sw] = true
     Skin.StripTextures(sw)  -- the only region is the shadowed dropdown background
     -- The scroll box sits 20/15 px inside the old art (shadow margin); the panel hugs it.
-    DMS.Box(sw, sw.Background, 12, -8, -12, 10, C.comb, 0.95)
+    local _, bg = DMS.Box(sw, sw.Background, 12, -8, -12, 10, C.comb, DMS.Config().breakdownAlpha or 0.95)
+    breakdowns[sw] = bg
     skinEntries(sw)
 end
 
@@ -43,14 +45,28 @@ local function applyWindow(win)
     if not w then return end
     local o = DMS.Config()
     local p = C.pitch
-    w.headFill:SetVertexColor(p[1], p[2], p[3], o.header == "clear" and 0 or 0.96)
+    w.headFill:SetVertexColor(p[1], p[2], p[3], o.header == "clear" and 0 or (o.headerAlpha or 0.96))
     w.hair:SetShown(o.header ~= "clear")
     Theme:SetRole(w.title, "headline", C.text, o.titleSize)
-    if w.border then w.border:SetShown(o.border) end
+    if o.titleFont == "body" then w.title:SetFont(Theme.bodyBold, o.titleSize, "") end
+    if w.border then
+        w.border:SetShown(o.border)
+        w.borderPlate:SetRing(o.borderColor == "accent" and C.gold or C.hairStrong)
+    end
+    if w.pill then w.pill:SetShown(o.sessionPill ~= false) end
+    if w.background then
+        local bg = o.windowBg == "pitch" and C.pitch or C.comb
+        -- Blizzard drives this texture's alpha from Edit Mode transparency; only the colour is ours.
+        w.background:SetColorTexture(bg[1], bg[2], bg[3], 1)
+    end
 end
 
 function DMS.ApplyAll()
     for win in pairs(windows) do applyWindow(win) end
+    for _, bg in pairs(breakdowns) do
+        local c = C.comb
+        bg:SetColorTexture(c[1], c[2], c[3], DMS.Config().breakdownAlpha or 0.95)
+    end
     DMS.ApplyRows()
 end
 
@@ -73,7 +89,7 @@ local function skinTitleBar(win)
 
     -- WowStyle2 dropdown re-sets its background atlas on every button state; alpha survives that.
     sessionDropdown.Background:SetAlpha(0)
-    Theme:Plate(sessionDropdown, { radius = Theme.radius.popover, fill = C.well, ring = C.hair })
+    windows[win].pill = Theme:Plate(sessionDropdown, { radius = Theme.radius.popover, fill = C.well, ring = C.hair })
     DMS.Tint(sessionDropdown.Arrow, C.dim)  -- Blizzard toggles its desaturation itself
 
     -- Settings dropdown and minimize button swap atlases on state changes; tint survives that.
@@ -90,14 +106,13 @@ local function skinSessionWindow(win)
 
     local container = win.MinimizeContainer
     -- Blizzard drives this texture's alpha from the Edit Mode transparency; we only recolor it.
-    local bg = C.comb
-    container.Background:SetColorTexture(bg[1], bg[2], bg[3], 1)
+    windows[win].background = container.Background
     DMS.Font(container.NotActive, "hint", C.dim)
 
     -- Ring only, as an own frame under the container so it hides with the minimized window.
     local edge = CreateFrame("Frame", nil, container)
     edge:SetAllPoints(win)
-    Theme:Plate(edge, { fill = C.comb, alpha = 0, ring = C.hairStrong })
+    windows[win].borderPlate = Theme:Plate(edge, { fill = C.comb, alpha = 0, ring = C.hairStrong, keepRing = true })
     windows[win].border = edge
     applyWindow(win)
 

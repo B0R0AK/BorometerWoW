@@ -72,6 +72,29 @@ local function fontPath(key)
     if lsm then return lsm:Fetch("font", key, true) end
 end
 
+-- Public: font path for a key of the pickers ("display"/"body" = the look's own faces).
+function Look:FontPath(key)
+    if key == "display" then return Theme.display end
+    if key == "body" or key == "borometer" or key == nil then return Theme.bodyBold end
+    return fontPath(key) or Theme.bodyBold
+end
+
+-- Bar textures: flat, Borometer's gradient, and LibSharedMedia's status bars when installed.
+function Look:BarChoices()
+    local out = { { "flat", "Flach" }, { "gradient", "Verlauf" } }
+    local lsm = LibStub and LibStub("LibSharedMedia-3.0", true)
+    if lsm and type(lsm.List) == "function" then
+        for _, name in ipairs(lsm:List("statusbar") or {}) do out[#out + 1] = { name, name } end
+    end
+    return out
+end
+
+function Look:BarPath(key)
+    if key == "flat" or key == "gradient" or key == nil then return Theme.bar end
+    local lsm = LibStub and LibStub("LibSharedMedia-3.0", true)
+    return lsm and lsm:Fetch("statusbar", key, true) or Theme.bar
+end
+
 -- Choices for the font pickers: client fonts and, when installed, LibSharedMedia's.
 function Look:FontChoices()
     local out = {}

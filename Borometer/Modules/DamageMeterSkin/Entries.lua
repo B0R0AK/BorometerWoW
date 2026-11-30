@@ -39,6 +39,17 @@ ns.Config:Register("meter", {
     border = true,         -- hairline ring around the window
     link = {},             -- [2], [3]: below | above | right | left | nil (Link.lua)
     linkGap = 0,
+    -- Added 30.11.2026 (wish: more settings for every element):
+    barTexture = "flat",   -- flat | gradient | a LibSharedMedia status bar
+    laneAlpha = 1,         -- the lane (track) under the fill
+    edgeWidth = 3,
+    nameFont = "body", nameColor = "text",       -- body | display | font key; text | row
+    valueFont = nil, valueColor = "white",       -- valueFont nil: numberFont decides; white | gold | row
+    textEdge = nil,        -- outline | thick | shadow | none (nil: from the old `outline` switch)
+    headerAlpha = 0.96, titleFont = "display", sessionPill = true,
+    windowBg = "comb",     -- comb | pitch
+    borderColor = "hair",  -- hair | accent
+    breakdownAlpha = 0.95,
 })
 
 local function cfg() return ns.Config:Get("meter") end
@@ -81,9 +92,9 @@ end
 local function restyle(entry)
     local bar = entry.StatusBar
     local track = bar.Background
-    -- The lane (Bahn): opaque comb, so the row reads as one plate with its fill on it.
+    -- The lane (Bahn): comb, opaque by default, so the row reads as one plate with its fill on it.
     local p = C.comb
-    track:SetColorTexture(p[1], p[2], p[3], 1)
+    track:SetColorTexture(p[1], p[2], p[3], cfg().laneAlpha or 1)
     track:ClearAllPoints()
     track:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
     track:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
@@ -127,13 +138,39 @@ local function line(bar, layer)
     return t
 end
 
+local function textEdge(o)
+    if o.textEdge then return o.textEdge end
+    return o.outline == false and "none" or "outline"
+end
+DMS.TextEdge = textEdge
+
+local function face(key, fallback)
+    if key == nil then return fallback end
+    return ns.Look and ns.Look:FontPath(key) or fallback
+end
+
 local function paint(entry, color)
     local d = deco[entry]
     if not d then return end
     local o = cfg()
     local c = pick(entry, color)
     local m = DMS.Mix(c)
-    entry.StatusBar:GetStatusBarTexture():SetVertexColor(m[1], m[2], m[3])
+    -- The fill: texture (flat, gradient or LibSharedMedia) on Blizzard's own fill texture object,
+    -- so its anchors and our sheen lines stay; gradient = lighter top, darker foot.
+    local fill = entry.StatusBar:GetStatusBarTexture()
+    local tex = ns.Look and ns.Look:BarPath(o.barTexture) or Theme.bar
+    if d.tex ~= tex then
+        fill:SetTexture(tex)
+        d.tex = tex
+    end
+    if o.barTexture == "gradient" then
+        fill:SetVertexColor(1, 1, 1, 1)
+        fill:SetGradient("VERTICAL", CreateColor(m[1] * 0.72, m[2] * 0.72, m[3] * 0.72, 1),
+            CreateColor(math.min(1, m[1] * 1.18), math.min(1, m[2] * 1.18), math.min(1, m[3] * 1.18), 1))
+    else
+        fill:SetVertexColor(m[1], m[2], m[3])  -- sets every vertex: also undoes a gradient
+    end
+    d.edge:SetWidth(o.edgeWidth or 3)
 
     local me = isSelf(entry) and o.self ~= "off"
     local goldEdge = me and (o.self == "edge" or o.self == "both")
@@ -144,14 +181,29 @@ local function paint(entry, color)
     d.sheenTop:SetShown(o.sheen)
     d.sheenBottom:SetShown(o.sheen)
 
-    -- Fonts: names in the text face (semibold), values in Anton or in the text face.
+    -- Fonts: names in the text face (semibold) by default, values in Anton or in the text face;
+    -- each with its own face and ink. Ink "row" is the row colour lifted towards white.
     local bar = entry.StatusBar
-    local flags = o.outline and "OUTLINE" or ""
-    local nameInk = goldEdge and C.lite or C.text
+    local edgeMode = textEdge(o)
+    local flags = (edgeMode == "outline" and "OUTLINE") or (edgeMode == "thick" and "THICKOUTLINE") or ""
+    local lifted = { c[1] + (1 - c[1]) * 0.35, c[2] + (1 - c[2]) * 0.35, c[3] + (1 - c[3]) * 0.35 }
+    local nameInk = goldEdge and C.lite or (o.nameColor == "row" and lifted) or C.text
     Theme:SetRole(bar.Name, "labelBold", nameInk, o.nameSize)
-    bar.Name:SetFont(Theme.bodyBold, o.nameSize, flags)
-    Theme:SetRole(bar.Value, "value", C.inkHi, o.valueSize)
-    bar.Value:SetFont(o.numberFont == "body" and Theme.bodyBold or Theme.display, o.valueSize, flags)
+    bar.Name:SetFont(face(o.nameFont, Theme.bodyBold), o.nameSize, flags)
+    local valueInk = (o.valueColor == "gold" and C.gold) or (o.valueColor == "row" and lifted) or C.inkHi
+    Theme:SetRole(bar.Value, "value", valueInk, o.valueSize)
+    local valueFace = o.valueFont or (o.numberFont == "body" and "body" or "display")
+    bar.Value:SetFont(face(valueFace, Theme.display), o.valueSize, flags)
+    for _, fs in ipairs({ bar.Name, bar.Value }) do
+        if edgeMode == "shadow" then
+            fs:SetShadowColor(0, 0, 0, 1)
+            fs:SetShadowOffset(1, -1)
+        elseif edgeMode ~= "none" then
+            fs:SetShadowOffset(0, 0)
+        else
+            fs:SetShadowOffset(0, 0)
+        end
+    end
 end
 
 local function recolor(entry, color)
@@ -213,7 +265,10 @@ end
 
 -- Re-applies the settings to every skinned row (options panel).
 function DMS.ApplyRows()
-    for entry in pairs(hooked) do paint(entry, entry.statusBarColor) end
+    for entry in pairs(hooked) do
+        restyle(entry)
+        paint(entry, entry.statusBarColor)
+    end
 end
 
 -- Exposed for tests only.

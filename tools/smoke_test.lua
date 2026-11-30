@@ -1323,6 +1323,22 @@ test("meter windows: window 2 linked below window 1 follows, drag puts it back; 
     assert(not ns.Mover:IsUnlocked(), "closing the bar locks again")
 end)
 
+test("dmskin: new settings (texture, lane, edge, fonts, inks, head, window) apply live", function()
+    local o, row = ns.Config:Get("meter"), dmWin.rows[1]
+    o.barTexture, o.laneAlpha, o.edgeWidth = "gradient", 0.5, 5
+    o.valueColor, o.nameColor, o.textEdge, o.nameFont = "gold", "row", "shadow", "display"
+    o.headerAlpha, o.titleFont, o.sessionPill, o.windowBg, o.borderColor = 0.5, "body", false, "pitch", "accent"
+    ns.DamageMeterSkin.ApplyAll()
+    local bar = row.StatusBar
+    assert(bar.Background.color[4] == 0.5, "lane opacity")
+    assert(bar.Name.font[1] == ns.Theme.display, "name font")
+    o.barTexture, o.laneAlpha, o.edgeWidth = "flat", 1, 3
+    o.valueColor, o.nameColor, o.textEdge, o.nameFont = "white", "text", nil, "body"
+    o.headerAlpha, o.titleFont, o.sessionPill, o.windowBg, o.borderColor = 0.96, "display", true, "comb", "hair"
+    ns.DamageMeterSkin.ApplyAll()
+    assert(bar.Name.font[1] == ns.Theme.bodyBold)
+end)
+
 test("settings window: every page opens, embedded dialogs lose their card, look applies", function()
     for _, key in ipairs({ "general", "look", "skins", "meter", "minimap", "unitframes", "xpbar", "general" }) do
         ns.Settings:Open(key)
