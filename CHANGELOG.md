@@ -116,3 +116,5 @@
 - Eigene Einheitenfenster: Auren unter Ziel und Fokus (Debuffs zuerst, Rahmen in Bannfarbe, Restdauer und Stapel wo lesbar, im Kampf in Instanzen nur Symbol), Tooltip; Größe, pro Reihe, höchstens, nur eigene Debuffs. Schrift im Ziel des Ziels etwas größer.
 - Eigene Einheitenfenster, Auren: Borometer liest die Auren des Ziels nicht mehr selbst (in 12.x im Kampf für Addons verboten, Fehler „Auras cannot be accessed when secret while tainted“); stattdessen bleibt Blizzards Ziel-/Fokusfenster unsichtbar aktiv und seine Aurenanzeige sitzt unter Borometers Fenster (mit Restdauer und Stapeln, auch im Kampf). Größe über die Symbolgröße.
 
+- Aktionsleisten: Ein Klick oder Tastendruck auf einen Aktionsknopf ist wieder zu sehen. Der Knopf leuchtet dann golden auf. Vorher war Blizzards Anzeige für den gedrückten Zustand ausgeblendet.
+- Minimap 4:3/16:9: Markierungen anderer Addons (HereBeDragons, z. B. Foreverwisp) im abgeschnittenen Streifen über und unter der Karte sind ausgeblendet. Sobald sie im sichtbaren Band liegen, erscheinen sie wieder.

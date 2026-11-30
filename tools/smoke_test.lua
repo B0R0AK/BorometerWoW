@@ -1375,6 +1375,38 @@ test("unit frames: health text setting, NPC accent, gradient, plate, texts hidde
     SlashCmdList.BOROMETER("frames")
 end)
 
+test("minimap: addon pins outside the wide band are hidden, inside shown again", function()
+    local o = ns.Config:Get("minimap")
+    local oldShape, oldGC = o.shape, Minimap.GetChildren
+    function Minimap:GetHeight() return 200 end
+    function Minimap:GetWidth() return 200 end
+    function Minimap:GetCenter() return 100, 100 end
+    function Minimap:IsVisible() return true end
+    local pin = CreateFrame("Frame")
+    function pin:GetWidth() return 16 end
+    function pin:GetHeight() return 16 end
+    function pin:IsShown() return true end
+    local y = 190
+    function pin:GetCenter() return 100, y end
+    local big = CreateFrame("Frame")
+    function big:GetWidth() return 300 end
+    function big:GetHeight() return 300 end
+    function big:GetCenter() return 100, 190 end
+    function Minimap:GetChildren() return pin, big end
+    o.shape = "169"
+    local mm = ns:GetModule("Minimap")
+    mm:Apply()
+    mm.FilterPins()
+    assert(pin.alpha == 0, "pin in the cropped stripe hidden")
+    assert(big.alpha ~= 0, "large frames untouched")
+    y = 120
+    mm.FilterPins()
+    assert(pin.alpha == 1, "pin inside the band shown again")
+    o.shape = oldShape
+    Minimap.GetChildren = oldGC
+    mm:Apply()
+end)
+
 test("minimap: new settings apply (head, colours, wheel, auto zoom, coords, clock, tray)", function()
     local o, mm = ns.Config:Get("minimap"), ns:GetModule("Minimap")
     o.headHeight, o.zoneColor, o.borderColor, o.cardAlpha, o.wheelZoom = 30, "accent", "class", 0.6, false

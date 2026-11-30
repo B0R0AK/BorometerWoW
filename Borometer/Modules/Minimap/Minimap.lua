@@ -196,6 +196,67 @@ local function arrowInset()
 end
 M.ArrowInset = arrowInset
 
+-- Addon pins (HereBeDragons: Foreverwisp, quest and gathering addons) are children of the
+-- Minimap placed within the whole square; the mask does not cut child frames, so on 4:3 and 16:9
+-- they stood out over the card in the cropped stripes (tested 30.11.2026, Foreverwisp). A light
+-- poll (0.2 s, only while the map is shown and the shape is wide) sets alpha 0 on small foreign
+-- children whose centre lies outside the visible band and gives it back once they are inside.
+-- Only alpha is touched, and only on frames this hid; Blizzard's and Borometer's frames are skipped.
+local PIN_MAX = 64
+local pinHidden = setmetatable({}, { __mode = "k" })
+local pinPoll
+
+local function foreign(child)
+    if child == border or child == Minimap.ZoomIn or child == Minimap.ZoomOut then return false end
+    local name = child.GetName and child:GetName()
+    if type(name) == "string" and (name:find("^Minimap") or name:find("^Borometer") or name:find("^LibDBIcon")
+        or name:find("^GameTime") or name:find("^TimeManager") or name:find("^QueueStatus")) then
+        return false
+    end
+    local w, h = child:GetWidth(), child:GetHeight()
+    return (w or 0) <= PIN_MAX and (h or 0) <= PIN_MAX
+end
+
+local function filterPins()
+    if not Minimap:IsVisible() then return end
+    local keep = shape().keep
+    local wide = ns.Config:Get("minimap").square and keep < 1
+    local _, my = Minimap:GetCenter()
+    local ms = Minimap:GetEffectiveScale()
+    local band = (Minimap:GetHeight() or 0) * keep / 2
+    for _, child in ipairs({ Minimap:GetChildren() }) do
+        if pinHidden[child] or foreign(child) then
+            local out = false
+            if wide and my and child:IsShown() then
+                local _, cy = child:GetCenter()
+                if cy then
+                    local dy = math.abs(cy * child:GetEffectiveScale() / ms - my)
+                    out = dy > band
+                end
+            end
+            if out and not pinHidden[child] then
+                pinHidden[child] = true
+                child:SetAlpha(0)
+            elseif not out and pinHidden[child] then
+                pinHidden[child] = nil
+                child:SetAlpha(1)
+            end
+        end
+    end
+end
+M.FilterPins = filterPins
+
+local function pinFilter()
+    local wide = ns.Config:Get("minimap").square and shape().keep < 1
+    if wide and not pinPoll then
+        pinPoll = ns.Scheduler:Every(0.2, filterPins, M)
+    elseif not wide and pinPoll then
+        ns.Scheduler:Cancel(pinPoll)
+        pinPoll = nil
+        filterPins()
+    end
+end
+
 local function applyShape()
     if not border then return end
     ns.Combat:Defer(function()
@@ -222,6 +283,7 @@ local function applyShape()
         placeDiel()
         placeZoom()
         arrowInset()
+        pinFilter()
         fitClamp()
         if C_Timer then C_Timer.After(0, function() ns.Combat:Defer(fitClamp) end) end
     end)

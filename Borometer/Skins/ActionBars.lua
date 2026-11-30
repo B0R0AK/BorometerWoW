@@ -19,8 +19,35 @@ local function styleButton(b)
     Skin.Hide(b.SlotArt)
     Skin.Hide(b.SlotBackground)
     Skin.Hide(b:GetNormalTexture())
-    Skin.Hide(b:GetPushedTexture())
     Skin.Hide(b:GetHighlightTexture())
+    -- Pressed (click or key): the button's own pushed texture becomes a gold wash; the client
+    -- shows it by itself on a click, and Blizzard sets the pushed state on a key press
+    -- (tested 30.11.2026: hiding it left no feedback at all). Blizzard re-sets the pushed atlas in
+    -- UpdateButtonArt; the hook turns it into the wash again (in combat only colour and alpha are
+    -- touched, no new texture is set on the protected button).
+    local busy = false
+    local function pressed(self)
+        if busy then return end
+        busy = true
+        if not InCombatLockdown() then self:SetPushedTexture(Theme.bar) end
+        local t = self:GetPushedTexture()
+        if Skin.IsWidget(t) then
+            local g = C.gold
+            t:SetDesaturated(true)
+            t:SetVertexColor(g[1], g[2], g[3], 1)
+            t:SetAlpha(0.35)
+            t:SetBlendMode("ADD")
+            if not InCombatLockdown() then
+                t:ClearAllPoints()
+                t:SetAllPoints(b.icon or self)
+            end
+        end
+        busy = false
+    end
+    for _, method in ipairs({ "SetPushedAtlas", "SetPushedTexture" }) do
+        if type(b[method]) == "function" then hooksecurefunc(b, method, pressed) end
+    end
+    pressed(b)
     -- Square icon: the rounded mask off, edges cropped.
     local icon = b.icon
     if Skin.IsWidget(icon) then
