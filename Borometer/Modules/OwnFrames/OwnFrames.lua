@@ -75,11 +75,24 @@ local function powerColor(unit)
     return Theme.seriesRest
 end
 
+-- Absorb shield (wish 30.11.2026): a second bar with the same maximum, its left edge on the end
+-- of the health fill, clipped by the health bar. The engine does the sum; no secret value is
+-- compared or added. What goes past full health is cut at the right edge.
+local function updateAbsorb(f)
+    local a = f.absorb
+    if not a then return end
+    local u = f.unit
+    a:SetMinMaxValues(0, UnitHealthMax(u))
+    local v = UnitGetTotalAbsorbs and UnitGetTotalAbsorbs(u)
+    a:SetValue(v or 0)
+end
+
 local function updateHealth(f)
     local u = f.unit
     if not UnitExists(u) then return end
     f.health:SetMinMaxValues(0, UnitHealthMax(u))
     f.health:SetValue(UnitHealth(u))
+    updateAbsorb(f)
     local mode = cfg().text
     local text = ""
     if mode ~= "none" then
@@ -195,6 +208,10 @@ local function layout(f)
     f.health:SetPoint("TOPLEFT", S.pad + (pw > 0 and (pw - S.pad + 2) or 0), -S.pad - headH)
     f.health:SetPoint("TOPRIGHT", -S.pad, -S.pad - headH)
     f.health:SetHeight(o.health)
+    -- The absorb bar spans the health bar's width (fixed numbers: the bar holds secret values,
+    -- its size is not read back).
+    f.absorb:SetWidth(math.max(1, o.width - S.pad * 2 - (pw > 0 and (pw - S.pad + 2) or 0)))
+    f.absorb:SetHeight(o.health)
     if f.power then
         f.power:SetShown(hasPower)
         f.power:ClearAllPoints()
@@ -260,6 +277,14 @@ local function build(u)
     f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
     f.portraitPlate = Theme:Plate(f, { anchor = f.portrait, inset = -1, fill = C.comb, ring = C.hairStrong })
     f.health = bar(f, 1)
+    local clip = CreateFrame("Frame", nil, f.health)
+    clip:SetAllPoints(f.health)
+    clip:SetClipsChildren(true)
+    clip:SetFrameLevel(f.health:GetFrameLevel() + 1)
+    f.absorb = CreateFrame("StatusBar", nil, clip)
+    f.absorb:SetStatusBarTexture(Theme.bar)
+    f.absorb:SetStatusBarColor(C.info[1], C.info[2], C.info[3], 0.55)
+    f.absorb:SetPoint("TOPLEFT", f.health:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
     if u.key ~= "tot" then f.power = bar(f, 1) end
     local text = CreateFrame("Frame", nil, f)
     text:SetAllPoints(f)
@@ -278,6 +303,7 @@ local function build(u)
     if u.unit ~= "player" then RegisterUnitWatch(f) end
     f:RegisterUnitEvent("UNIT_HEALTH", u.unit)
     f:RegisterUnitEvent("UNIT_MAXHEALTH", u.unit)
+    f:RegisterUnitEvent("UNIT_ABSORB_AMOUNT_CHANGED", u.unit)
     f:RegisterUnitEvent("UNIT_POWER_UPDATE", u.unit)
     f:RegisterUnitEvent("UNIT_MAXPOWER", u.unit)
     f:RegisterUnitEvent("UNIT_DISPLAYPOWER", u.unit)
@@ -291,7 +317,7 @@ local function build(u)
         f.auraHolder:SetSize(10, 10)
     end
     f:SetScript("OnEvent", function(self, event)
-        if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then updateHealth(self)
+        if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" or event == "UNIT_ABSORB_AMOUNT_CHANGED" then updateHealth(self)
         elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then updatePower(self)
         else updateAll(self) end
     end)

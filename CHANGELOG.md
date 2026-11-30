@@ -148,3 +148,4 @@
   - Beschriftungen: Blizzards goldene Beschriftungen in Fenstern sind hell. Gold bleibt für Zahlen und die Auswahl.
   - Regler und Fortschrittsbalken in Fenstern sind dunkle Mulden mit flachem Balken. Blizzards Balkenfarbe bleibt.
   - Neue Einstellung unter Fenster → Kontrast: „Hoch“ legt die Fenster auf tiefes Schwarz mit kräftigerem Rand.
+- Eigene Einheitenfenster: Ein Absorbschild erscheint als halbtransparenter blauer Balken direkt hinter dem Leben. Was über volles Leben hinausgeht, wird am Rand abgeschnitten. Der Schild funktioniert auch im Kampf, weil die Engine die Werte zusammenrechnet und nicht Borometer.
