@@ -390,3 +390,8 @@ T["Ziele"] = "Objectives"
 T["Rahmen der Ausrüstung in Qualitätsfarbe"] = "Equipment border in quality colour"
 T["Gegenstandsstufe auf der Ausrüstung"] = "Item level on equipment"
 
+-- UI scale reset
+T["Blizzard-Standard (lädt neu)"] = "Blizzard standard (reloads)"
+T["Jetzt: %.2f · Blizzards Regler: %s"] = "Now: %.2f · Blizzard's slider: %s"
+T["aus (automatisch)"] = "off (automatic)"
+

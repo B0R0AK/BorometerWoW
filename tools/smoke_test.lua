@@ -1448,6 +1448,16 @@ test("character: quality ring and item level on the slots", function()
     assert(plate and plate.ring[1].vcolor[1] == 0.64, "epic ring")
 end)
 
+test("buttons: a highlight set again later (game menu re-init) stays hidden", function()
+    local b = CreateFrame("Button")
+    local hl = S.newWidget()
+    function b:GetHighlightTexture() return hl end
+    function b:SetHighlightAtlas() hl = S.newWidget() end
+    ns.Skin.Button(b)
+    b:SetHighlightAtlas("128-RedButton-Highlight")
+    assert(hl.alpha == 0, "new highlight hidden")
+end)
+
 test("language: English labels through ns.L and the widgets, German key as fallback", function()
     local g = ns.Config:Get("general")
     g.language = "en"

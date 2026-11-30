@@ -88,6 +88,17 @@ function Skin.Button(button, hot)
     Skin.Hide(button:GetPushedTexture())
     Skin.Hide(button:GetDisabledTexture())
     Skin.Hide(button:GetHighlightTexture())
+    -- Three-slice buttons (game menu, red buttons) set a new highlight atlas whenever they are
+    -- initialised again; the game menu does that on every open. Blizzard's yellow glow then lay
+    -- over our hover and flickered (tested 30.11.2026, video). Every new highlight is hidden too.
+    for _, method in ipairs({ "SetHighlightAtlas", "SetHighlightTexture" }) do
+        if type(button[method]) == "function" then
+            hooksecurefunc(button, method, function(self)
+                local h = self:GetHighlightTexture()
+                if isWidget(h) then h:SetAlpha(0) end
+            end)
+        end
+    end
     local fs = button:GetFontString()
     if hot then
         Theme:Plate(button, { radius = R.control, grad = Theme.grad.hot, ring = false, lit = true })

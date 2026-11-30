@@ -118,6 +118,16 @@ local function buildGeneral()
             s.refresh()
             applyScale()
         end))
+    s.button("Blizzard-Standard (lädt neu)", 220, function() if ns.UIScale then ns.UIScale:ResetToBlizzard() end end, 170)
+    s.skip(34)
+    local now = s.note("")
+    local refresh1 = s.refresh
+    function s.refresh()
+        refresh1()
+        local blizz = GetCVar("useUiScale") == "1" and tonumber(GetCVar("uiscale")) or nil
+        now:SetText(L("Jetzt: %.2f · Blizzards Regler: %s"):format(UIParent:GetScale(),
+            blizz and ("%.2f"):format(blizz) or L("aus (automatisch)")))
+    end
 
     s.section("Größe der Borometer-Fenster", "Minimap, Damage Meter, Einheitenfenster, Buffs und Leisten: im Edit Mode")
     local function sizes() if ns.UIScale then ns.UIScale:ApplyElements() end end

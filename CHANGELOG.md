@@ -94,4 +94,6 @@
 - Minimap eckig: die Ringe um Quest-, Aufgaben- und Grabungsgebiete (für die runde Karte gemacht, von der Maske nicht geschnitten) sind aus; die Gebiete selbst bleiben.
 - Quest-Tracker neu: Kopfzeilen ohne Blizzards Leisten (Anton, feine Linie unter den Abschnitten), ruhige „–“/„+“ statt der Einklapp-Knöpfe, dunkle Glasfläche unter jedem Abschnitt (an/aus, Deckkraft); Größen von Abschnittstiteln, Questtiteln und Zielen unter Einstellungen → Fenster.
 - Charakterfenster: Ausrüstungsplätze mit Rahmen in Qualitätsfarbe (ab grün) und Gegenstandsstufe in der Ecke (beides abschaltbar unter Fenster), Werte der Attribute in Akzentfarbe, Rufliste mit dunklen Balken (Blizzards Farbe für den Ruf bleibt) und Anton-Kopfzeilen.
+- Knöpfe: Blizzards gelber Hover-Schimmer kam bei jedem Öffnen des Spielmenüs zurück und flackerte über Borometers Hover; jede neu gesetzte Hover-Grafik bleibt jetzt aus.
+- UI-Skalierung: Knopf „Blizzard-Standard (lädt neu)“ und Anzeige der aktuellen Skalierung und von Blizzards Regler.
 

@@ -95,6 +95,14 @@ function M:Release()
     end)
 end
 
+-- Back to Blizzard's standard: Borometer's scale off and a reload, so the client sets the
+-- interface scale from its own setting again (Blizzard's slider and "use UI scale" stay as the
+-- player set them in Blizzard's options).
+function M:ResetToBlizzard()
+    ns.Config:Get("uiscale").mode = "off"
+    ReloadUI()
+end
+
 function M:OnEnable()
     -- Blizzard re-applies its own scale on these; ours has to follow.
     ns.Events:Register("UI_SCALE_CHANGED", self, function()
