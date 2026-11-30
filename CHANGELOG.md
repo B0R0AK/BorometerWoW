@@ -169,3 +169,7 @@
 - Dialoge (z. B. „Sekunden bis zum Beenden“): Die roten Knöpfe sind Borometer-Knöpfe.
 - Behoben: Der Knopf „Schließen“ unten rechts in den Einstellungen war rot mit einem „×“ über dem Text. Knöpfe mit Text sind jetzt normale Borometer-Knöpfe.
 - Listen: Beschriftungen in Blizzards Listen, etwa den Spieleinstellungen, sind bei jedem Füllen hell statt golden. Häkchen in Listenzeilen haben den Borometer-Stil.
+- Einstellungen im Detail (Skin „Einstellungen: Liste, Reiter, Regler“):
+  - Kategorienliste: Der goldene Balken der gewählten Kategorie ist eine goldene Tönung, die gewählte Kategorie steht in Akzentfarbe, die übrigen hell. Die Abschnittsköpfe haben keinen gemalten Streifen mehr.
+  - Die Reiter „Game“ und „AddOns“ sind Borometer-Knöpfe, der braune Innenrahmen ist aus.
+  - Klappmenüs und die Pfeile daneben sind gedämpft.

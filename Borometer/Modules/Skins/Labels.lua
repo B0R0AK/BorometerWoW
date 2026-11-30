@@ -58,6 +58,7 @@ ns.SkinLabels = {
         Legacy = { "Vermächtnis (Legacy)", "System" },
         MailDetails = { "Post: Briefe und Anhänge", "Händler & Post" },
         SettingsPanel = { "Einstellungen", "System" },
+        SettingsDetails = { "Einstellungen: Liste, Reiter, Regler", "System" },
         AddonList = { "Addon-Liste", "System" },
         ChatConfigFrame = { "Chat-Einstellungen", "System" },
         HelpFrame = { "Hilfe", "System" },

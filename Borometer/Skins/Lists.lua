@@ -68,6 +68,7 @@ end
 -- lists: gold labels), and rows may hold check buttons; both are handled after the initializer.
 local function refreshRow(row)
     Skin.InkGold(row)
+    if Skin.SettingsRowControls then Skin.SettingsRowControls(row) end
     for _, child in ipairs({ row:GetChildren() }) do
         if isWidget(child) then
             Skin.InkGold(child)

@@ -47,6 +47,7 @@ Skins\ForeverDungeonJournal.lua
 Skins\Questie.lua
 Skins\Legacy.lua
 Skins\Mail.lua
+Skins\Settings.lua
 
 Modules\Options\Widgets.lua
 
