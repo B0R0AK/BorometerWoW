@@ -225,3 +225,4 @@
   - Zeilenhöhe, Abstand, Zahlenformat, Spezialisierungssymbol und Textgröße bleiben Einstellungen von Blizzards Edit Mode. Die Seite sagt jetzt, wo und warum.
 - Zauberleiste: Die verbleibende Zeit erscheint jetzt rechts in der Leiste, mit einer Nachkommastelle (z. B. 1.4). Blizzards Zeitbindung war nicht eingeschaltet, deshalb blieb das Feld leer.
 - Knopf „Edit Mode“ unten in der Seitenleiste der Einstellungen (neben „Neu laden“) und in der Leiste des Verschiebemodus. Er führt Blizzards eigenen Befehl `/editmode` aus. So öffnet Blizzard den Bearbeitungsmodus selbst, ohne Taint. Im Kampf lässt Blizzard ihn nicht zu.
+- Verschiebemodus: Ein angeklicktes Element bleibt golden markiert und lässt sich mit den Pfeiltasten um 1 Bildschirmpixel verschieben, mit Umschalt um 10. Andere Tasten gehen weiter ans Spiel.

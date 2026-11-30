@@ -17,6 +17,8 @@ ns.Mover = Mover
 local registered = {}
 local overlays
 local unlocked = false
+local selected          -- overlay picked last (click or drag): the arrow keys move it
+local keys              -- keyboard catcher while the move mode is open
 local SNAP = 10
 local MIN_W, MIN_H = 60, 22
 
@@ -118,6 +120,54 @@ local function place(o, entry)
     end
 end
 
+-- One physical pixel in UIParent units (pixel-perfect nudging).
+local function pixel()
+    local _, h = GetPhysicalScreenSize and GetPhysicalScreenSize()
+    local s = UIParent:GetEffectiveScale()
+    if not h or h == 0 or not s or s == 0 then return 1 end
+    return 768 / h / s
+end
+Mover.Pixel = pixel
+
+function Mover.Select(o)
+    local old = selected
+    selected = o
+    if old and old ~= o and old.hot then old.hot(false) end
+    if o and o.hot then o.hot(true) end
+end
+
+-- Arrow keys move the selected element by one pixel, Shift by ten (wish 30.11.2026).
+function Mover.Nudge(dx, dy)
+    local o = selected
+    if not o or not o:IsShown() then return false end
+    local entry = o.entry
+    local cx, cy = o:GetCenter()
+    if not cx then return false end
+    local p = pixel()
+    o:ClearAllPoints()
+    o:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx + dx * p, cy + dy * p)
+    save(entry, o)
+    ns.Combat:Defer(apply, entry)
+    return true
+end
+
+local ARROWS = { UP = { 0, 1 }, DOWN = { 0, -1 }, LEFT = { -1, 0 }, RIGHT = { 1, 0 } }
+local function keyCatcher()
+    if keys then return keys end
+    keys = CreateFrame("Frame", nil, UIParent)
+    keys:SetScript("OnKeyDown", function(self, key)
+        local a = ARROWS[key]
+        local used = false
+        if a then
+            local n = IsShiftKeyDown() and 10 or 1
+            used = Mover.Nudge(a[1] * n, a[2] * n)
+        end
+        -- Other keys (and arrows without a selection) go on to the game.
+        if not InCombatLockdown() then self:SetPropagateKeyboardInput(not used) end
+    end)
+    return keys
+end
+
 local function createOverlay(entry)
     local T, C = ns.Theme, ns.Theme.color
     local o = CreateFrame("Frame", nil, UIParent)
@@ -126,6 +176,7 @@ local function createOverlay(entry)
     o:EnableMouse(true)
     o:RegisterForDrag("LeftButton")
     o:SetClampedToScreen(true)
+    o.entry = entry
     local plate = T:Plate(o, { radius = T.radius.control, fill = C.pitch, alpha = 0.55, ring = C.ctlEdge })
     local tag = CreateFrame("Frame", nil, o)
     tag:SetPoint("BOTTOMLEFT", o, "TOPLEFT", 0, 2)
@@ -136,6 +187,7 @@ local function createOverlay(entry)
     label:SetText(L(entry.label))
     tag:SetSize(math.max(40, (label:GetStringWidth() or 40) + 12), 18)
     local function hot(on)
+        on = on or selected == o
         plate:SetRing(on and C.gold or C.ctlEdge)
         tagPlate:SetRing(on and C.gold or C.hair)
         label:SetTextColor((on and C.lite or C.text)[1], (on and C.lite or C.text)[2], (on and C.lite or C.text)[3])
@@ -145,12 +197,15 @@ local function createOverlay(entry)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(L(entry.label))
         GameTooltip:AddLine(L("Ziehen: verschieben (Umschalt: ohne Einrasten)"), 1, 1, 1)
+        GameTooltip:AddLine(L("Anklicken, dann Pfeiltasten: 1 Pixel (Umschalt: 10)"), 1, 1, 1)
         if pageOf(entry.id) then GameTooltip:AddLine(L("Rechtsklick: Einstellungen"), 1, 1, 1) end
         GameTooltip:Show()
     end)
     o:SetScript("OnLeave", function() hot(false) GameTooltip:Hide() end)
+    o.hot = hot
     o:SetScript("OnDragStart", function(self)
         GameTooltip:Hide()
+        Mover.Select(self)
         self:StartMoving()
         -- The element follows the overlay while dragging.
         if not (InCombatLockdown() and entry.frame:IsProtected()) then
@@ -171,7 +226,8 @@ local function createOverlay(entry)
         save(entry, self)
         ns.Combat:Defer(apply, entry)
     end)
-    o:SetScript("OnMouseUp", function(_, button)
+    o:SetScript("OnMouseUp", function(self, button)
+        if button == "LeftButton" then Mover.Select(self) end
         if button == "RightButton" then
             local key = pageOf(entry.id)
             if key and ns.Settings then
@@ -191,6 +247,12 @@ function Mover:SetUnlocked(state)
     end
     unlocked = state
     overlays = overlays or {}
+    local k = keyCatcher()
+    k:EnableKeyboard(state and true or false)
+    if state then k:Show() else
+        k:Hide()
+        selected = nil
+    end
     for id, entry in pairs(registered) do
         local o = overlays[id]
         if state then
@@ -223,6 +285,8 @@ end
 ns.Events:Register("PLAYER_REGEN_DISABLED", Mover, function()
     if unlocked then Mover:SetUnlocked(false) end
 end)
+
+function Mover._overlay(id) return overlays and overlays[id] end  -- tests
 
 function Mover:IsUnlocked()
     return unlocked

@@ -671,3 +671,4 @@ T["Größe, Balkenhöhe, Abstand, Zahlen, Transparenz, Klassenfarbe, Spec-Icon u
 T["Edit Mode"] = "Edit Mode"
 T["Blizzards Bearbeitungsmodus"] = "Blizzard's Edit Mode"
 T["Rahmen von Blizzard und Borometer verschieben und einstellen"] = "Move and set up Blizzard's and Borometer's frames"
+T["Anklicken, dann Pfeiltasten: 1 Pixel (Umschalt: 10)"] = "Click, then arrow keys: 1 pixel (Shift: 10)"

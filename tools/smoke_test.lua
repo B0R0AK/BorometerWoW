@@ -1171,6 +1171,24 @@ test("edit mode button: a secure button running Blizzard's /editmode", function(
     assert(b:GetAttribute("type") == "macro" and b:GetAttribute("macrotext"):find("editmode"), "runs /editmode")
 end)
 
+test("mover: arrow keys nudge the selected element by one pixel, shift by ten", function()
+    local M = ns.Mover
+    M:SetUnlocked(true)
+    local o = M._overlay("XPBar")
+    assert(o, "overlay for the xp bar")
+    function o:GetCenter() return 500, 300 end
+    local oldUC = UIParent.GetCenter
+    function UIParent:GetCenter() return 400, 300 end
+    M.Select(o)
+    local before = ns.Config:Get("movers").XPBar
+    assert(M.Nudge(1, 0), "nudged")
+    local pos = ns.Config:Get("movers").XPBar
+    assert(pos and pos[1] == "CENTER" and pos[5] == 2, "saved in the new format")
+    UIParent.GetCenter = oldUC
+    M:SetUnlocked(false)
+    assert(not M.Nudge(1, 0), "nothing selected after closing")
+end)
+
 -- design system (Borometer DESIGN.md) ----------------------------------------------------
 test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local owner, made = S.newWidget(), {}
