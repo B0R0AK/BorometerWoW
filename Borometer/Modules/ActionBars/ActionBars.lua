@@ -33,7 +33,7 @@ local DEFAULT_POS = {
 
 local function barDefaults(i)
     local vertical = i == 4 or i == 5
-    return { enabled = true, columns = vertical and 1 or 12, size = 38, spacing = 4, alpha = 1, fade = false }
+    return { enabled = true, count = 12, columns = vertical and 1 or 12, size = 38, spacing = 4, alpha = 1, fade = false }
 end
 local defaults = { takeover = true, bars = {}, hotkeySize = 12, countSize = 14, showHotkey = true, showMacroName = true }
 for i = 1, #BARS do defaults.bars[i] = barDefaults(i) end
@@ -75,12 +75,44 @@ local function hookHover(i, b)
     b:HookScript("OnLeave", function() setAlpha(i, false) end)
 end
 
+-- Buttons past the bar's count (wish 30.11.2026: 1 to 12 buttons per bar) are parked in a
+-- hidden frame: Blizzard shows and hides action buttons itself (grid, empty slots), a hidden
+-- parent keeps them out of sight whatever it does. Out of combat only, like all layout here;
+-- raising the count gives them back to their own bar.
+local parking
+local parked = setmetatable({}, { __mode = "k" })  -- button -> its own parent
+local function park(b)
+    parking = parking or CreateFrame("Frame", nil, UIParent)
+    parking:Hide()
+    if not parked[b] then
+        parked[b] = b:GetParent()
+        b:SetParent(parking)
+    end
+end
+local function unpark(b)
+    local home = parked[b]
+    if home then
+        parked[b] = nil
+        b:SetParent(home)
+    end
+end
+
 -- Places one bar's buttons on its holder. Out of combat only (the buttons are protected).
 local function layoutBar(i)
     local bar, holder = BARS[i], holders[i]
     if not holder then return end
     local o = M.BarConfig(i)
-    local list = buttons(bar)
+    local all = buttons(bar)
+    local count = math.max(1, math.min(12, o.count or 12))
+    local list = {}
+    for n, b in ipairs(all) do
+        if n <= count or not o.enabled then
+            unpark(b)
+            if n <= count then list[#list + 1] = b end
+        else
+            park(b)
+        end
+    end
     if not o.enabled or #list == 0 then
         -- Not arranged: the buttons are left where they are; Blizzard's own layout returns after
         -- /reload (calling Blizzard's layout from here would taint the protected bar).
@@ -88,7 +120,7 @@ local function layoutBar(i)
         return
     end
     holder:Show()
-    local cols = math.max(1, math.min(12, o.columns))
+    local cols = math.max(1, math.min(#list, o.columns))
     local rows = math.ceil(#list / cols)
     local size, gap = o.size, o.spacing
     holder:SetSize(cols * size + (cols - 1) * gap, rows * size + (rows - 1) * gap)

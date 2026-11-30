@@ -339,6 +339,8 @@ local function buildActionBars()
     s.row("Leiste", UI.Choice(f, { { 1, "1" }, { 2, "2" }, { 3, "3" }, { 4, "4" }, { 5, "5" }, { 6, "6" }, { 7, "7" },
         { 8, "8" } }, function() return selected end, function(v) selected = v end, function() s.refresh() end))
     s.check("Diese Leiste anordnen (aus: Blizzards Platz nach /reload)", get("enabled"), set("enabled"), relayout)
+    s.row("Knöpfe", UI.Stepper(f, get("count"), set("count"), 1, 12, 1, function(v) return ("%d"):format(v) end,
+        relayout))
     s.row("Spalten", UI.Stepper(f, get("columns"), set("columns"), 1, 12, 1, function(v) return ("%d"):format(v) end,
         relayout))
     s.row("Knopfgröße", UI.Stepper(f, get("size"), set("size"), 20, 64, 1, function(v) return ("%d\194\160px"):format(v) end,

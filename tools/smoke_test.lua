@@ -1044,6 +1044,25 @@ test("mover: first open stays open, right click maps to the page, snapping finds
     M:SetUnlocked(false)
 end)
 
+test("action bars: button count 1-12, buttons past the count parked, back when raised", function()
+    local AB = ns.ActionBarsModule
+    assert(AB and AB:IsActive(), "action bars active in the test client")
+    local bar = AB.BARS[1]
+    local bs = {}
+    for n = 1, 6 do
+        local b = _G[bar.prefix .. n] or CreateFrame("CheckButton", bar.prefix .. n)
+        b.parent = b.parent or UIParent
+        bs[n] = b
+    end
+    local home = bs[5]:GetParent()
+    AB.BarConfig(1).count = 4
+    AB:Layout(1)
+    assert(bs[5]:GetParent() ~= home and bs[4]:GetParent() == home, "button 5 parked, 4 stays")
+    AB.BarConfig(1).count = 12
+    AB:Layout(1)
+    assert(bs[5]:GetParent() == home, "back on its bar")
+end)
+
 -- design system (Borometer DESIGN.md) ----------------------------------------------------
 test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local owner, made = S.newWidget(), {}

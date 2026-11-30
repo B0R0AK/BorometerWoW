@@ -195,3 +195,4 @@
   - Einrasten beim Loslassen an Bildschirmrändern, der Bildschirmmitte und den Kanten und Mitten anderer Elemente. Abschaltbar in der Leiste oben, Umschalt beim Loslassen setzt es einmal aus.
   - Rechtsklick auf ein Element öffnet seine Einstellungsseite.
   - Neue Markierungen: dunkles Glas mit feinem Rand, der Name in einem kleinen Schild darüber, golden unter der Maus, mit Tooltip.
+- Aktionsleisten: Je Leiste lässt sich unter Aktionsleisten → „Knöpfe“ einstellen, wie viele Knöpfe sie zeigt, 1 bis 12. Überzählige Knöpfe sind ausgeblendet, ihre Tastenbelegung bleibt. Die Spaltenzahl richtet sich höchstens nach der Knopfzahl. Änderungen wirken außerhalb des Kampfes.
