@@ -1350,6 +1350,7 @@ test("settings window: every page opens, embedded dialogs lose their card, look 
         ns.Settings:Open(key)
         assert(BorometerSettings:IsShown(), key)
     end
+    SlashCmdList.BOROMETER("settings debug")
     SlashCmdList.BOROMETER("meter")      -- other page: switches
     assert(BorometerSettings:IsShown())
     SlashCmdList.BOROMETER("meter")      -- same page again: closes

@@ -276,12 +276,26 @@ local function build()
     frame:SetSize(W, H)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
-    frame:SetClampedToScreen(true)
+    -- Not clamped: with a larger UI scale ("Fest", "Blizzard") the scrolled page reaches past the
+    -- screen, and clamping held the content still (tested 30.11.2026: scrolling worked only with
+    -- "Pixelgenau"). The window opens centred; dragging stops at the screen edge (OnDragStop).
+    frame:SetClampedToScreen(false)
     frame:SetMovable(true)
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        -- Keep the head on screen without clamping the whole frame.
+        local top, left = self:GetTop(), self:GetLeft()
+        local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+        if top and left and sw and sh then
+            local x = math.max(-W + 120, math.min(sw - 120, left))
+            local y = math.max(80, math.min(sh, top))
+            self:ClearAllPoints()
+            self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+        end
+    end)
     frame:Hide()
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerSettings") end
     Theme:Plate(frame, { radius = R.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
@@ -332,6 +346,7 @@ local function build()
     scroll:SetPoint("BOTTOMRIGHT", -PAD - 8, 14)
     body = CreateFrame("Frame", nil, scroll)
     body:SetSize(CONTENT_W, 1)
+    body:SetClampedToScreen(false)
     scroll:SetScrollChild(body)
     scroll:EnableMouseWheel(true)
     local thumb = frame:CreateTexture(nil, "ARTWORK")
@@ -374,3 +389,16 @@ function Settings:Toggle(key)
 end
 
 function Settings:IsShown() return frame and frame:IsShown() end
+
+-- /bm settings debug: scroll state of the open page, for diagnosis in the game.
+function Settings:Report()
+    local P = ns.Debug.Print
+    if not frame then P("Einstellungen: nicht gebaut.") return end
+    local f = current and built[current]
+    P(("Seite %s: Bereich %.0f, gescrollt %.0f, Ansicht %.0f, Inhalt %.0f"):format(tostring(current),
+        scroll:GetVerticalScrollRange() or -1, scroll:GetVerticalScroll() or -1, scroll:GetHeight() or -1,
+        body:GetHeight() or -1))
+    P(("  Fenster oben %.0f, Inhalt oben %.0f, Seite oben %s, geklemmt: Fenster %s, Seite %s, Skala %.3f"):format(
+        frame:GetTop() or -1, body:GetTop() or -1, f and f:GetTop() and ("%.0f"):format(f:GetTop()) or "-",
+        tostring((frame:IsClampedToScreen())), tostring((f and f:IsClampedToScreen())), UIParent:GetScale()))
+end

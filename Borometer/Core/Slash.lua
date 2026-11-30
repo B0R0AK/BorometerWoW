@@ -37,6 +37,8 @@ SlashCmdList.BOROMETER = function(msg)
         ns.Mover:Toggle()
     elseif cmd == "ring" and ns.Ring then
         ns.Ring:Toggle(a == "demo")
+    elseif cmd == "settings" and a == "debug" then
+        ns.Settings:Report()
     elseif cmd == "version" then
         ns.Debug.Print(("Build %s"):format(ns.build or "?"))
     elseif cmd == "xp" and ns.XPBarOptions then
