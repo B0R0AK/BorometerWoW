@@ -1,0 +1,141 @@
+local _, ns = ...
+
+-- Borometer's menu: one card with the entry points (skins, damage meter, ring, moving frames).
+-- Opened by /bm, by Blizzard's addon compartment (the counter at the minimap, see the TOC field
+-- AddonCompartmentFunc) and from the Borometer bar that appears in Blizzard's Edit Mode.
+-- In Edit Mode, Borometer's own frames (XP bar, ring) become movable through ns.Mover. Blizzard
+-- announces Edit Mode through EventRegistry ("EditMode.Enter"/"EditMode.Exit"), which other
+-- Blizzard code listens to the same way; nothing is registered into Edit Mode itself (that taints).
+local Hub = {}
+ns.Hub = Hub
+local Theme = ns.Theme
+local C = Theme.color
+
+local menu, bar
+
+-- Blizzard decorations that can be hidden. Only the art is faded (alpha on the texture): the end
+-- caps are Edit Mode systems of the (protected) main action bar and re-show themselves through
+-- SetShown, which alpha on their texture survives. Edit Mode itself offers "Hidden" for them too.
+ns.Config:Register("hide", { endCaps = false })
+
+local function capTextures()
+    local caps = MainActionBar and MainActionBar.EndCaps
+    if type(caps) ~= "table" then return {} end
+    local out = {}
+    for _, key in ipairs({ "LeftEndCap", "RightEndCap" }) do
+        local cap = caps[key]
+        if type(cap) == "table" and type(cap.Texture) == "table" then out[#out + 1] = cap.Texture end
+    end
+    return out
+end
+
+function Hub:ApplyHidden()
+    ns.Combat:Defer(function()
+        local hidden = ns.Config:Get("hide").endCaps
+        for _, t in ipairs(capTextures()) do t:SetAlpha(hidden and 0 or 1) end
+    end)
+end
+
+local ENTRIES = {
+    { "Skins", "Fenster einzeln an- und ausschalten", function() ns.SkinsPanel:Toggle() end },
+    { "Damage Meter", "Farben, eigene Zeile, Schrift, Kopf", function() ns.MeterOptions:Toggle() end },
+    { "Glutring", "Auswertung des letzten Kampfes", function() ns.Ring:Toggle() end },
+    { "Rahmen verschieben", "Erfahrungsbalken und Glutring", function() Hub:ToggleMovers() end },
+}
+
+function Hub:ToggleMovers()
+    if ns.Ring and ns.Ring.Prepare then ns.Ring:Prepare() end
+    ns.Mover:Toggle()
+end
+
+local function build()
+    local UI = ns.UI
+    menu = UI.Dialog("Menü", nil, 300, 46 + 12 + #ENTRIES * 44 + 30 + 34 + 34)
+    local y = -46 - 12
+    for _, e in ipairs(ENTRIES) do
+        local b = UI.Button(menu, e[1], 268, function()
+            menu:Hide()
+            e[3]()
+        end)
+        b:SetPoint("TOPLEFT", 16, y)
+        local hint = Theme:Text(menu, nil, C.dim, "hint")
+        hint:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 2, -2)
+        hint:SetText(e[2])
+        y = y - 44
+    end
+    y = y - 6
+    local head = UI.FieldHead(menu, "Blizzard ausblenden")
+    head:SetPoint("TOPLEFT", 16, y)
+    y = y - 24
+    local caps = UI.Check(menu, 268, "Greifen/Wyvern an der Aktionsleiste",
+        function() return ns.Config:Get("hide").endCaps end,
+        function(v) ns.Config:Get("hide").endCaps = v end,
+        function()
+            Hub:ApplyHidden()
+            menu.caps:Refresh()
+        end)
+    caps:SetPoint("TOPLEFT", 16, y)
+    menu.caps = caps
+    caps:Refresh()
+    local help = Theme:Text(menu, nil, C.dimmer, "hint")
+    help:SetPoint("BOTTOMLEFT", 16, 12)
+    help:SetText("Alle Befehle: /bm help")
+end
+
+function Hub:Toggle()
+    if not menu then build() end
+    menu:SetShown(not menu:IsShown())
+end
+
+-- The bar shown while Blizzard's Edit Mode is open: says that Borometer's frames move now and
+-- opens the menus without leaving Edit Mode.
+local function buildBar()
+    local UI = ns.UI
+    bar = CreateFrame("Frame", nil, UIParent)
+    bar:SetFrameStrata("DIALOG")
+    bar:SetPoint("TOP", 0, -12)
+    Theme:Plate(bar, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
+    local word = Theme:Display(bar, "wordmark", C.dim)
+    word:SetPoint("LEFT", 14, 0)
+    word:SetText("BOROMETER")
+    local x = 14 + 80
+    for _, e in ipairs({ { "Skins", function() ns.SkinsPanel:Toggle() end },
+        { "Damage Meter", function() ns.MeterOptions:Toggle() end },
+        { "Positionen zurücksetzen", function() ns.Mover:ResetAll() end } }) do
+        local width = e[1]:len() * 7 + 26
+        local b = UI.Button(bar, e[1], width, e[2])
+        b:SetPoint("LEFT", x, 0)
+        x = x + width + 6
+    end
+    local hint = Theme:Text(bar, nil, C.dim, "hint")
+    hint:SetPoint("LEFT", x + 6, 0)
+    hint:SetText("Erfahrungsbalken und Glutring ziehen")
+    bar:SetSize(x + 6 + 220, 40)
+    bar:Hide()
+end
+
+local function onEnterEditMode()
+    if not bar then buildBar() end
+    bar:Show()
+    if ns.Ring and ns.Ring.Prepare then ns.Ring:Prepare() end
+    ns.Mover:SetUnlocked(true)
+end
+
+local function onExitEditMode()
+    if bar then bar:Hide() end
+    if ns.Mover:IsUnlocked() then ns.Mover:SetUnlocked(false) end
+end
+
+ns.Events:Register("PLAYER_LOGIN", Hub, function()
+    Hub:ApplyHidden()
+    if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
+        EventRegistry:RegisterCallback("EditMode.Enter", onEnterEditMode, Hub)
+        EventRegistry:RegisterCallback("EditMode.Exit", onExitEditMode, Hub)
+    end
+end)
+
+-- Blizzard's addon compartment calls this global by name (TOC: AddonCompartmentFunc). It is one
+-- of the documented exceptions to "no globals", like the slash commands.
+function Borometer_OnAddonCompartmentClick()
+    Hub:Toggle()
+end

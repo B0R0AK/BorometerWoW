@@ -7,6 +7,7 @@ local help = {
     "/bm ring [demo] - Auswertung (Glutring) zeigen, demo = Testdaten",
     "/bm unlock - eigene Frames (XP-Balken, Auswertung) verschieben an/aus",
     "/bm scale <0.4-1.15|auto|off> - UI-Skalierung, auto = pixelgenau",
+    "/bm - Borometer-Menü, /bm help - diese Liste",
     "/bm meter - Darstellung des Damage Meters (Farben, eigene Zeile, Schrift, Kopf)",
     "/bm skins - Skins einzeln an/aus (Fenster), /bm skins list - Liste im Chat",
     "/bm skin <name> on|off - einen Skin schalten (wirkt nach /reload)",
@@ -21,7 +22,9 @@ local help = {
 SlashCmdList.BOROMETER = function(msg)
     local cmd, a, b = strsplit(" ", strtrim(msg or ""))
     cmd = (cmd or ""):lower()
-    if cmd == "unlock" then
+    if cmd == "" and ns.Hub then
+        ns.Hub:Toggle()
+    elseif cmd == "unlock" then
         ns.Mover:Toggle()
     elseif cmd == "ring" and ns.Ring then
         ns.Ring:Toggle(a == "demo")

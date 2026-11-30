@@ -4,6 +4,8 @@
 ## Author: B0R0AK
 ## Version: 0.1.0
 ## SavedVariables: BorometerDB
+## AddonCompartmentFunc: Borometer_OnAddonCompartmentClick
+## IconTexture: Interface\AddOns\Borometer\Media\icon
 ## X-Website: https://github.com/B0R0AK/BorometerWoW
 
 Core\Init.lua
@@ -28,6 +30,7 @@ Skins\Windows.lua
 Skins\Tooltips.lua
 Skins\Bags.lua
 Skins\ObjectiveTracker.lua
+Skins\MicroMenu.lua
 Skins\Baganator.lua
 
 Modules\Options\Widgets.lua
@@ -47,3 +50,4 @@ Modules\Minimap\Tray.lua
 Modules\Minimap\Minimap.lua
 Modules\Skins\Labels.lua
 Modules\Skins\Skins.lua
+Modules\Options\Hub.lua

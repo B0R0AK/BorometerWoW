@@ -23,6 +23,7 @@ ns.SkinLabels = {
         StaticPopups = { "Dialoge", "Fenster" },
         Tooltips = { "Tooltips", "Fenster" },
         ObjectiveTracker = { "Quest-Tracker", "Fenster" },
+        MicroMenu = { "Mikromenü", "System" },
 
         MerchantFrame = { "Händler", "Händler & Post" },
         MailFrame = { "Briefkasten", "Händler & Post" },

@@ -153,7 +153,7 @@ local function build()
     frame:SetClampedToScreen(true)
     Theme:Plate(frame, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong,
         lit = true })
-    ns.Mover:Register(frame, "Ring", { "RIGHT", "RIGHT", -60, 0 })
+    ns.Mover:Register(frame, "Ring", { "RIGHT", "RIGHT", -60, 0 }, "Glutring")
 
     -- Head: the boss in Anton (Heldenschrift of names), the facts line under it.
     title = Theme:Display(frame, "section", C.text)
@@ -259,6 +259,13 @@ function M:Refresh()
     meta:SetText(("%d:%02d  ·  %d %s"):format(math.floor(data.duration / 60), math.floor(data.duration % 60),
         n, n == 1 and "Quelle" or "Quellen"))
     fill(data)
+end
+
+-- Builds the (hidden) window, so it can be placed in Edit Mode before the first fight.
+function M:Prepare()
+    if frame then return end
+    build()
+    frame:Hide()
 end
 
 function M:Show()

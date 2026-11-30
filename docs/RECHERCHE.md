@@ -164,4 +164,7 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D10 | Minimap-Kopfleiste: bleiben Zonenname, Uhr, Kalender, Addon-Fach an ihrem Platz nach Edit Mode („Kopf unter der Karte“), Zonenwechsel, `/reload`? Ist die Lupe (Verfolgung) in Forever sichtbar? | Minimap |
 | D11 | Addon-Tasche: welche Addon-Knöpfe kommen mit (nur LibDBIcon)? Ziehen eines Knopfes, Addon blendet Knopf aus/ein. Rechtsklick pingt zusätzlich die Karte (Blizzard) – stört das? | MinimapTray |
 | D12 | Weltkarte: Brotkrumen nach Zonenwechsel, Questlog-Knöpfe in allen Zuständen (Details, Liste), Maximieren/Minimieren | WorldMap |
+| D13 | Mikromenü: aktiver Zustand bei offenem Fenster, gesperrte Knöpfe (Housing), Hinweis-Punkt sichtbar; kein Taint beim Öffnen von Fenstern über die Knöpfe im Kampf | MicroMenu |
+| D14 | Edit Mode: Borometer-Leiste oben, Verschieben von XP-Balken und Glutring, Positionen bleiben nach Verlassen; Addon-Fach zeigt Borometer mit Symbol | Hub |
+| D15 | Endcaps: Grafik weg (Alpha) auch nach Größenwechsel und Edit Mode; im Edit Mode bleibt Blizzards Auswahlrahmen klickbar | Hub |
 

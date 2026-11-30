@@ -19,9 +19,10 @@ local function apply(entry)
     end
 end
 
--- default = { point, relPoint, x, y } relative to UIParent.
-function Mover:Register(frame, id, default)
-    local entry = { frame = frame, id = id, default = { default[1], UIParent, default[2], default[3], default[4] } }
+-- default = { point, relPoint, x, y } relative to UIParent; label = name shown on the overlay.
+function Mover:Register(frame, id, default, label)
+    local entry = { frame = frame, id = id, label = label or id,
+        default = { default[1], UIParent, default[2], default[3], default[4] } }
     registered[id] = entry
     ns.Combat:Defer(apply, entry)
 end
@@ -38,7 +39,7 @@ local function createOverlay(entry)
     local label = o:CreateFontString(nil, "OVERLAY")
     ns.Theme:SetRole(label, "labelBold", ns.Theme.color.lite)
     label:SetPoint("CENTER")
-    label:SetText(entry.id)
+    label:SetText(entry.label)
     o:SetScript("OnDragStart", function(self) self:StartMoving() end)
     o:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
@@ -81,3 +82,8 @@ end
 ns.Events:Register("PLAYER_REGEN_DISABLED", Mover, function()
     if unlocked then Mover:SetUnlocked(false) end
 end)
+
+function Mover:IsUnlocked()
+    return unlocked
+end
+

@@ -72,3 +72,27 @@ for radius in (5, 6, 9, 11):
 d = rounded_sdf(64, 14) + 8
 write_shape("shadow.tga", np.exp(-np.maximum(d, 0) ** 2 / (2 * 7.0 ** 2)) * 0.9)
 print("wrote round*/ring*.tga, shadow.tga")
+
+# Addon icon (TOC IconTexture, addon list and compartment): the glow ring on warm black, 64x64,
+# in color: Borometer's mark is gold on pitch.
+def write_rgba(name, rgba):
+    h, w, _ = rgba.shape
+    header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, w, h, 32, 8 | 0x20)
+    (out / name).write_bytes(header + rgba[..., [2, 1, 0, 3]].tobytes())
+
+
+N = 64
+yy, xx = np.mgrid[0:N, 0:N] + 0.5
+rr = np.hypot(xx - N / 2, yy - N / 2) / (N / 2)
+icon = np.zeros((N, N, 4), np.float64)
+icon[..., :3] = np.array([0x06, 0x04, 0x02]) / 255
+bg = np.clip((0.98 - rr) / 0.03, 0, 1)
+ring_a = np.clip((rr - 0.52) / 0.04, 0, 1) * np.clip((0.80 - rr) / 0.04, 0, 1)
+gold = np.array([0xe0, 0xa6, 0x4a]) / 255
+lite = np.array([0xef, 0xc0, 0x78]) / 255
+shade = np.clip((yy / N), 0, 1)[..., None]
+col = lite * (1 - shade) + gold * shade
+icon[..., :3] = icon[..., :3] * (1 - ring_a[..., None]) + col * ring_a[..., None]
+icon[..., 3] = bg
+write_rgba("icon.tga", (np.clip(icon, 0, 1) * 255).astype(np.uint8))
+print("wrote icon.tga")

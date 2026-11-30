@@ -117,7 +117,7 @@ local function build(cfg)
     holder:SetScript("OnEnter", function() text:Show() end)
     holder:SetScript("OnLeave", function() text:SetShown(cfg.alwaysText) end)
 
-    ns.Mover:Register(holder, "XPBar", { "BOTTOM", "BOTTOM", 0, 6 })
+    ns.Mover:Register(holder, "XPBar", { "BOTTOM", "BOTTOM", 0, 6 }, "Erfahrungsbalken")
 end
 
 -- Blizzard's own XP/reputation bars. Fading by alpha does not hold: the containers fade back in

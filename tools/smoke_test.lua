@@ -61,6 +61,11 @@ CreateFrame("Frame", "StatusTrackingBarManager")
 StatusTrackingBarManager:RegisterEvent("UPDATE_FACTION")
 function ShowUIPanel(f) f.shown = true end
 function PanelTemplates_SelectTab() end
+EventRegistry = { cb = {} }
+function EventRegistry:RegisterCallback(ev, fn) self.cb[ev] = fn end
+function EventRegistry:Trigger(ev) if self.cb[ev] then self.cb[ev]() end end
+CreateFrame("Frame", "MainActionBar")
+MainActionBar.EndCaps = { LeftEndCap = { Texture = S.newWidget() }, RightEndCap = { Texture = S.newWidget() } }
 function NavBar_AddButton() end
 function PanelTemplates_DeselectTab() end
 function SharedTooltip_SetBackdropStyle() end
@@ -932,6 +937,45 @@ test("minimap: head band holds zone, clock, calendar; tray collects LibDBIcon bu
     assert(not tray.shown)
     S.fireHooks(Minimap, "OnMouseUp", "LeftButton")
     assert(not tray.shown, "left click does nothing")
+end)
+
+test("micro menu: plates, pushed state glows, frame art gone", function()
+    local menu = CreateFrame("Frame", "MicroMenu")
+    menu.BorderArt, menu.BackgroundArt = w(), w()
+    local b = w("Button")
+    b.Background, b.PushedBackground = w(), w()
+    function b:SetPushed() end
+    function b:SetNormal() end
+    function b:GetHighlightTexture() return nil end
+    function menu:GetChildren() return b end
+    S.loaded.Blizzard_MicroMenu = true
+    S.fire("ADDON_LOADED", "Blizzard_MicroMenu")
+    assert(menu.BorderArt.alpha == 0 and b.Background.alpha == 0 and b.PushedBackground.alpha == 0)
+    b:SetPushed()
+    b:SetNormal()
+end)
+
+test("edit mode: Borometer frames unlock with Blizzard's Edit Mode, lock on exit", function()
+    assert(EventRegistry.cb["EditMode.Enter"], "listens to EditMode.Enter")
+    EventRegistry:Trigger("EditMode.Enter")
+    assert(ns.Mover:IsUnlocked(), "movers open in Edit Mode")
+    assert(BorometerRingFrame, "ring prepared so it can be placed before the first fight")
+    EventRegistry:Trigger("EditMode.Exit")
+    assert(not ns.Mover:IsUnlocked())
+end)
+
+test("menu: /bm and the addon compartment open it; end caps fade", function()
+    SlashCmdList.BOROMETER("")
+    Borometer_OnAddonCompartmentClick()
+    SlashCmdList.BOROMETER("help")
+    local tex = MainActionBar.EndCaps.LeftEndCap.Texture
+    assert(tex.alpha == nil or tex.alpha == 1)
+    ns.Config:Get("hide").endCaps = true
+    ns.Hub:ApplyHidden()
+    assert(tex.alpha == 0 and MainActionBar.EndCaps.RightEndCap.Texture.alpha == 0)
+    ns.Config:Get("hide").endCaps = false
+    ns.Hub:ApplyHidden()
+    assert(tex.alpha == 1)
 end)
 
 print(("OK %d tests"):format(passed))

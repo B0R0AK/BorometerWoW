@@ -36,4 +36,7 @@
 - Knöpfe: sichtbarer Hover (goldener Hover-Schimmer, hellerer Ring, helle Schrift); nur „eine Stufe heller“ war über der Spielwelt nicht zu sehen.
 - Minimap: Kopfleiste über der Karte mit Verfolgung, Zonenname, Uhr, Addon-Fach und Kalender (vorher schwebte der Zonenname versetzt darüber). Tasche für Addon-Knöpfe (LibDBIcon): Rechtsklick auf die Karte öffnet sie, Esc oder nochmal Rechtsklick schließt.
 - Weltkarte: Questlog-Knöpfe (Zurück, Abgeben, Teilen, Verfolgen), Navigationsleiste als Brotkrumen auf einer Mulde, Maximieren-Knopf getönt.
+- Mikromenü (`Skins/MicroMenu.lua`): Knöpfe als Metallplatten mit Hover, offenes Fenster als aktive Auswahl, Leistenrahmen als Mulde.
+- Borometer-Menü (`/bm`, Blizzards Addon-Fach an der Minimap): Skins, Damage Meter, Glutring, Rahmen verschieben; Schalter „Greifen/Wyvern an der Aktionsleiste“ ausblenden. Eigenes Symbol (`Media/icon.tga`).
+- Blizzards Bearbeitungsmodus: Beim Öffnen werden Erfahrungsbalken und Glutring verschiebbar, oben erscheint eine Borometer-Leiste (Skins, Damage Meter, Positionen zurücksetzen).
 
