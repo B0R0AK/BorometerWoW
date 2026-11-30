@@ -47,7 +47,8 @@ end
 function Skin.SettingsRowControls(frame, depth)
     depth = depth or 0
     if depth > 3 or not isWidget(frame) then return end
-    for _, child in ipairs({ frame:GetChildren() }) do
+    for i = 1, frame:GetNumChildren() do
+        local child = select(i, frame:GetChildren())
         if isWidget(child) then
             if child:IsObjectType("DropdownButton") then
                 Skin.Dropdown(child)

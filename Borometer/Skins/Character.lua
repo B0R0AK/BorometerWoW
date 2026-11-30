@@ -110,7 +110,10 @@ local function styleStatsScroll(holder)
     Skin.Hide(holder.Border)
     if Skin.IsWidget(holder.ClassBackground) then holder.ClassBackground:SetAlpha(0.25) end
     if Skin.IsWidget(holder.ScrollBox) and ScrollUtil and ScrollUtil.AddInitializedFrameCallback then
-        ScrollUtil.AddInitializedFrameCallback(holder.ScrollBox, function(_, frame) styleStatRow(frame) end, holder, true)
+        -- Existing rows only when the list has its view (ForEachFrame hands the frame first);
+        -- the callback hands the owner first.
+        if holder.ScrollBox:GetView() then holder.ScrollBox:ForEachFrame(function(frame) styleStatRow(frame) end) end
+        ScrollUtil.AddInitializedFrameCallback(holder.ScrollBox, function(_, frame) styleStatRow(frame) end, holder, false)
     end
 end
 
@@ -161,7 +164,8 @@ ns.Skin:Register("CharacterFrame", nil, function()
     end
     local rep = ReputationFrame
     if Skin.IsWidget(rep) and Skin.IsWidget(rep.ScrollBox) and ScrollUtil and ScrollUtil.AddInitializedFrameCallback then
-        ScrollUtil.AddInitializedFrameCallback(rep.ScrollBox, function(_, row) styleRepRow(row) end, rep, true)
+        if rep.ScrollBox:GetView() then rep.ScrollBox:ForEachFrame(function(row) styleRepRow(row) end) end
+        ScrollUtil.AddInitializedFrameCallback(rep.ScrollBox, function(_, row) styleRepRow(row) end, rep, false)
     end
     styleModel()
     styleStatsPane()

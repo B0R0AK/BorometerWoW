@@ -121,15 +121,24 @@ local function skin(f)
 end
 
 -- The addon builds its window when it is opened first, not when it loads (tested 30.11.2026: the
--- skin found no window and never ran). A light poll (1 s, a global lookup) waits for it and stops.
+-- skin found no window and never ran). No poll (review 30.11.2026: an endless poll kept the
+-- scheduler's OnUpdate running): the window is looked for after mouse clicks (the minimap button,
+-- a menu entry) and after key bindings fire, both cheap global lookups; the events go once it is
+-- found.
+local owner = {}
+local function look()
+    local f = ForeverDungeonJournalFrame
+    if not Skin.IsWidget(f) then return end
+    ns.Events:UnregisterAll(owner)
+    ns.Debug.Guard("Skin:ForeverDungeonJournal", skin, f)
+end
+
 Skin:Register("ForeverDungeonJournal", "ForeverDungeonJournal", function()
     if Skin.IsWidget(ForeverDungeonJournalFrame) then return skin(ForeverDungeonJournalFrame) end
-    local handle
-    handle = ns.Scheduler:Every(1, function()
-        local f = ForeverDungeonJournalFrame
-        if Skin.IsWidget(f) then
-            ns.Scheduler:Cancel(handle)
-            ns.Debug.Guard("Skin:ForeverDungeonJournal", skin, f)
-        end
-    end, Skin)
+    for _, e in ipairs({ "GLOBAL_MOUSE_UP", "MODIFIER_STATE_CHANGED", "PLAYER_STARTED_MOVING" }) do
+        ns.Events:Register(e, owner, function() C_Timer.After(0, look) end)
+    end
+    if hooksecurefunc and type(ChatEdit_SendText) == "function" then
+        hooksecurefunc("ChatEdit_SendText", function() C_Timer.After(0, look) end)  -- slash commands
+    end
 end)

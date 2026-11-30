@@ -131,9 +131,11 @@ end
 ns.Skin:Register("Talents", "Blizzard_PlayerSpells", function()
     local frame = PlayerSpellsFrame
     if not frame then return end
+    -- The talent bar first: its Apply button is the one hot button, and the generic walk of
+    -- Skin.Panel would make it a plain one (Skin.Once; review 30.11.2026).
+    styleTalents(frame.TalentsFrame)
     Skin.Panel(frame)
     if Skin.IsWidget(frame.TabSystem) then Skin.TabSystem(frame.TabSystem) end
-    styleTalents(frame.TalentsFrame)
     styleSpec(frame.SpecFrame)
     styleSpellBook(frame.SpellBookFrame)
 end)

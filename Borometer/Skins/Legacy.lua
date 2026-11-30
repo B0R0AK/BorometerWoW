@@ -25,8 +25,11 @@ local function card(f, radius)
 end
 
 -- Progress bar (LegacyProgressBarTemplate): frame art off, a well with an amber fill.
+local barsDone = setmetatable({}, { __mode = "k" })
 local function bar(sb, background)
-    if not Skin.IsWidget(sb) or not Skin.Once(sb) then return end
+    if not Skin.IsWidget(sb) or barsDone[sb] then return end
+    barsDone[sb] = true
+    Skin.Once(sb)  -- the generic StatusBar skin of the window walk stays out
     Skin.Hide(sb.ProgressBarFrame)
     Skin.Hide(background)
     Theme:Plate(sb, { radius = R.control, fill = C.well, ring = C.hair, inset = -1 })
@@ -86,6 +89,12 @@ end
 Skin:Register("Legacy", "Blizzard_LegacySystem", function()
     local f = LegacySystemFrame
     if not Skin.IsWidget(f) then return end
+    -- Own progress bars before the generic window walk (review 30.11.2026).
+    if Skin.IsWidget(f.RewardTrackPage) then
+        bar(f.RewardTrackPage.LegacyRewardProgressBar, f.RewardTrackPage.ProgressBarBackground)
+    end
+    local sumEarly = Skin.IsWidget(f.ChallengesPage) and f.ChallengesPage.LegacyChallengePointSummary
+    if Skin.IsWidget(sumEarly) then bar(sumEarly.PointsBar, sumEarly.ProgressBarBackground) end
     Skin.Window(f)
 
     local reward = f.RewardTrackPage

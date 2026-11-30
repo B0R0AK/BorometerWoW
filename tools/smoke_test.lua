@@ -798,7 +798,8 @@ test("forever dungeon journal: inner backdrops take Borometer colours and keep t
     S.loaded.ForeverDungeonJournal = true
     S.fire("ADDON_LOADED", "ForeverDungeonJournal")  -- window not built yet: waits
     ForeverDungeonJournalFrame = f  -- built on the first open
-    S.update(1.1)
+    S.fire("GLOBAL_MOUSE_UP", "LeftButton")  -- the click that opened it
+    S.runTimers(true)
     local comb = ns.Theme.color.comb
     assert(panel.bd and panel.bd[1] == comb[1], "panel recoloured")
     panel:SetBackdropColor(0.3, 0.2, 0.1, 1)  -- the addon sets its brown again
@@ -976,6 +977,7 @@ test("skin overhaul: list rows, gold labels, sliders, bars, contrast", function(
     function gold:IsObjectType(k) return k == "FontString" end
     function gold:GetTextColor() return 1, 0.82, 0 end
     function panel:GetRegions() return gold end
+    function panel:GetNumRegions() return 1 end
     Skin.InkGold(panel)
     assert(gold.tc and gold.tc[1] == ns.Theme.color.text[1], "gold label to text ink")
     local bar = S.newWidget()

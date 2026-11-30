@@ -63,6 +63,11 @@ local function styleButton(b)
     Skin.Tint(b:GetCheckedTexture(), C.gold, true)
     styled[#styled + 1] = b
     Skin.ActionText(b)
+    -- Blizzard re-anchors and shows the key binding in UpdateHotkeys (a mixin method, there is no
+    -- global function): place and switch it again after every call (review 30.11.2026).
+    if type(b.UpdateHotkeys) == "function" then
+        hooksecurefunc(b, "UpdateHotkeys", function(self) Skin.ActionText(self) end)
+    end
 end
 
 -- Key binding, count and macro name: light bold type with a black outline, so it reads on bright
@@ -99,16 +104,13 @@ function Skin.ActionText(b)
 end
 
 function Skin.ApplyActionText()
-    for _, b in ipairs(styled) do Skin.ActionText(b) end
+    -- The buttons are protected: their regions are touched out of combat only (rule 3).
+    ns.Combat:Defer(function()
+        for _, b in ipairs(styled) do Skin.ActionText(b) end
+    end)
 end
 
 Skin:Register("ActionBars", "Blizzard_ActionBar", function()
-    -- Blizzard shows and hides the key binding per button (range dot, no binding); our switch wins.
-    if type(ActionButton_UpdateHotkeys) == "function" then
-        hooksecurefunc("ActionButton_UpdateHotkeys", function(self)
-            if ns.Config:Get("actionbars").showHotkey == false and Skin.IsWidget(self.HotKey) then self.HotKey:Hide() end
-        end)
-    end
     for _, prefix in ipairs(BARS) do
         for i = 1, 12 do
             local b = _G[prefix .. i]

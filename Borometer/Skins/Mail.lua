@@ -79,11 +79,12 @@ local function sendMail()
     textures(f, function(t) if t ~= SendMailErrorCoin then t:SetAlpha(0) end end)
     hide("SendStationeryBackgroundLeft")
     hide("SendStationeryBackgroundRight")
-    if isWidget(SendMailScrollFrame) then
+    -- Plates once (this runs on every show; review 30.11.2026: new plates per show grew memory).
+    if isWidget(SendMailScrollFrame) and Skin.Once(SendMailScrollFrame) then
         Theme:Plate(SendMailScrollFrame, { radius = Theme.radius.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2 })
     end
     for i = 1, 16 do slot(_G["SendMailAttachment" .. i]) end
-    if isWidget(SendMailMoneyBg) then
+    if isWidget(SendMailMoneyBg) and Skin.Once(SendMailMoneyBg) then
         Skin.StripTextures(SendMailMoneyBg)
         Skin.Field(SendMailMoneyBg)
     end
@@ -100,7 +101,7 @@ local function openMail()
         end)
     end
     hide("OpenMailArithmeticLine")
-    if isWidget(OpenMailScrollFrame) then
+    if isWidget(OpenMailScrollFrame) and Skin.Once(OpenMailScrollFrame) then
         Theme:Plate(OpenMailScrollFrame, { radius = Theme.radius.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2 })
     end
     for i = 1, 16 do slot(_G["OpenMailAttachmentButton" .. i]) end

@@ -65,37 +65,57 @@ function Skin.ListRow(row)
 end
 
 -- Per initialization: Blizzard sets the label ink again each time a row is filled (settings
--- lists: gold labels), and rows may hold check buttons; both are handled after the initializer.
-local function refreshRow(row)
+-- lists: gold labels), so InkGold runs on every fill. Check buttons and the settings controls
+-- (dropdowns, steppers) are styled once per row; the settings controls only in lists of
+-- Blizzard's settings panel (review 30.11.2026: a recursive walk on every fill of every list).
+-- Children are walked with select(), without new tables.
+local rowControls = setmetatable({}, { __mode = "k" })
+local function refreshRow(row, settings)
     Skin.InkGold(row)
-    if Skin.SettingsRowControls then Skin.SettingsRowControls(row) end
-    for _, child in ipairs({ row:GetChildren() }) do
-        if isWidget(child) then
-            Skin.InkGold(child)
-            if child:IsObjectType("CheckButton") and Skin.CheckButton then
-                local w, h = child:GetSize()
-                if w and h and w <= 36 and h <= 36 then Skin.CheckButton(child) end
-            end
+    local n = row:GetNumChildren()
+    for i = 1, n do
+        local child = select(i, row:GetChildren())
+        if isWidget(child) then Skin.InkGold(child) end
+    end
+    if rowControls[row] then return end
+    rowControls[row] = true
+    for i = 1, n do
+        local child = select(i, row:GetChildren())
+        if isWidget(child) and child:IsObjectType("CheckButton") and Skin.CheckButton then
+            local w, h = child:GetSize()
+            if w and h and w <= 36 and h <= 36 then Skin.CheckButton(child) end
         end
     end
+    if settings and Skin.SettingsRowControls then Skin.SettingsRowControls(row) end
+end
+
+local function inSettings(f)
+    local p, depth = f, 0
+    while p and depth < 8 do
+        if p == SettingsPanel then return true end
+        p = p.GetParent and p:GetParent()
+        depth = depth + 1
+    end
+    return false
 end
 
 function Skin.ScrollBoxRows(box)
     if not isWidget(box) or boxes[box] then return end
     if not (ScrollUtil and ScrollUtil.AddInitializedFrameCallback) then return end
     boxes[box] = true
+    local settings = SettingsPanel ~= nil and inSettings(box)
     -- Rows that exist already: only when the list has its view (a ScrollBox without one fails
     -- in ForEachFrame, tested 30.11.2026 on the character and bank windows). ForEachFrame hands
     -- the frame first, the initialized callback the owner first.
     if type(box.GetView) == "function" and box:GetView() then
         box:ForEachFrame(function(row)
             ns.Debug.Guard("Skin:ListRow", Skin.ListRow, row)
-            ns.Debug.Guard("Skin:ListRow", refreshRow, row)
+            ns.Debug.Guard("Skin:ListRow", refreshRow, row, settings)
         end)
     end
     ScrollUtil.AddInitializedFrameCallback(box, function(_, row)
         ns.Debug.Guard("Skin:ListRow", Skin.ListRow, row)
-        ns.Debug.Guard("Skin:ListRow", refreshRow, row)
+        ns.Debug.Guard("Skin:ListRow", refreshRow, row, settings)
     end, box, false)
 end
 
@@ -111,10 +131,14 @@ end
 
 function Skin.InkGold(frame)
     if not isWidget(frame) or type(frame.GetRegions) ~= "function" then return end
-    for _, r in ipairs({ frame:GetRegions() }) do
+    for i = 1, frame:GetNumRegions() do
+        local r = select(i, frame:GetRegions())
         if isWidget(r) and type(r.IsObjectType) == "function" and r:IsObjectType("FontString") then
             local cr, cg, cb = r:GetTextColor()
-            if isBlizzardGold(cr, cg, cb) then r:SetTextColor(C.text[1], C.text[2], C.text[3]) end
+            -- Colours can be secret (a window added with /bm skin add): never compare those.
+            if not (issecretvalue and issecretvalue(cr)) and isBlizzardGold(cr, cg, cb) then
+                r:SetTextColor(C.text[1], C.text[2], C.text[3])
+            end
         end
     end
 end
@@ -137,7 +161,7 @@ function Skin.Slider(slider)
 end
 
 local BAR_ART_KEYS = { "Border", "BorderLeft", "BorderRight", "BorderMid", "BorderMiddle", "LeftBorder", "RightBorder",
-    "MiddleBorder", "BarBG", "BG", "Background", "BarFrame", "Frame", "Overlay" }
+    "MiddleBorder", "BarBG", "BG", "Background", "BarFrame", "Frame", "Overlay", "ProgressBarFrame" }
 
 function Skin.StatusBar(bar)
     if not Skin.Once(bar) then return end
