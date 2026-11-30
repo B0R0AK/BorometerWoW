@@ -60,6 +60,15 @@ end
 -- UIPanelCloseButton: the red atlas becomes a quiet glyph in smoke, gold under the pointer.
 -- Atlases are re-set on state changes, vertex color and desaturation survive that.
 function Skin.CloseButton(button)
+    if not isWidget(button) then return end
+    -- A close button with a word on it (the settings panel's "Close", a red three-slice button)
+    -- is a normal button; the "x" glyph lay over its text (tested 30.11.2026).
+    local text = type(button.GetText) == "function" and button:GetText()
+    local w = button:GetWidth() or 0
+    if (type(text) == "string" and text ~= "") or w > 40 then
+        Skin.Button(button)
+        return
+    end
     if not Skin.Once(button) then return end
     -- Blizzard's close atlases carry their own frame (silver box, red button); tinting left that
     -- box visible (tested 30.11.2026, quest window). Now all its textures go (alpha survives the

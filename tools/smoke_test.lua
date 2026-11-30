@@ -981,6 +981,13 @@ test("skin overhaul: list rows, gold labels, sliders, bars, contrast", function(
     Skin.ApplyAllLooks()
     ns.Config:Get("skinLook").contrast = "normal"
     Skin.ApplyAllLooks()
+    -- A close button with a word on it is a normal button, no "x" glyph over its text.
+    local cb = CreateFrame("Button")
+    cb.Left, cb.Right, cb.Center = tex(), tex(), tex()
+    function cb:GetText() return "Close" end
+    function cb:GetFontString() return nil end
+    Skin.CloseButton(cb)
+    assert(cb.Center.alpha == 0, "word close button skinned as a button")
     ScrollUtil = nil
 end)
 

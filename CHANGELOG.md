@@ -167,3 +167,5 @@
   - Brief lesen: Briefpapier aus, Text in einer Mulde, Anhänge als Slots.
   - Brief- und Rechnungstext ist hell statt dunkelbraun.
 - Dialoge (z. B. „Sekunden bis zum Beenden“): Die roten Knöpfe sind Borometer-Knöpfe.
+- Behoben: Der Knopf „Schließen“ unten rechts in den Einstellungen war rot mit einem „×“ über dem Text. Knöpfe mit Text sind jetzt normale Borometer-Knöpfe.
+- Listen: Beschriftungen in Blizzards Listen, etwa den Spieleinstellungen, sind bei jedem Füllen hell statt golden. Häkchen in Listenzeilen haben den Borometer-Stil.

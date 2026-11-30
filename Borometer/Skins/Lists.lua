@@ -64,6 +64,21 @@ function Skin.ListRow(row)
     Theme:Hairline(row, row, "bottom", C.hair)
 end
 
+-- Per initialization: Blizzard sets the label ink again each time a row is filled (settings
+-- lists: gold labels), and rows may hold check buttons; both are handled after the initializer.
+local function refreshRow(row)
+    Skin.InkGold(row)
+    for _, child in ipairs({ row:GetChildren() }) do
+        if isWidget(child) then
+            Skin.InkGold(child)
+            if child:IsObjectType("CheckButton") and Skin.CheckButton then
+                local w, h = child:GetSize()
+                if w and h and w <= 36 and h <= 36 then Skin.CheckButton(child) end
+            end
+        end
+    end
+end
+
 function Skin.ScrollBoxRows(box)
     if not isWidget(box) or boxes[box] then return end
     if not (ScrollUtil and ScrollUtil.AddInitializedFrameCallback) then return end
@@ -72,10 +87,14 @@ function Skin.ScrollBoxRows(box)
     -- in ForEachFrame, tested 30.11.2026 on the character and bank windows). ForEachFrame hands
     -- the frame first, the initialized callback the owner first.
     if type(box.GetView) == "function" and box:GetView() then
-        box:ForEachFrame(function(row) ns.Debug.Guard("Skin:ListRow", Skin.ListRow, row) end)
+        box:ForEachFrame(function(row)
+            ns.Debug.Guard("Skin:ListRow", Skin.ListRow, row)
+            ns.Debug.Guard("Skin:ListRow", refreshRow, row)
+        end)
     end
     ScrollUtil.AddInitializedFrameCallback(box, function(_, row)
         ns.Debug.Guard("Skin:ListRow", Skin.ListRow, row)
+        ns.Debug.Guard("Skin:ListRow", refreshRow, row)
     end, box, false)
 end
 
