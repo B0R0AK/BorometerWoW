@@ -64,15 +64,40 @@ function M:Set(arg)
         return
     end
     if cfg.mode == "off" then
-        ns.Debug.Print("UI-Skalierung aus, Blizzards Einstellung gilt nach /reload.")
+        self:Release()
         return
     end
     self:Apply()
 end
 
+-- Back to Blizzard's setting at once: UIParent takes the scale of Blizzard's slider again.
+function M:Release()
+    ns.Combat:Defer(function()
+        local cvar = tonumber(GetCVar("uiscale"))
+        if GetCVar("useUiScale") == "1" and cvar then
+            UIParent:SetScale(cvar)
+        else
+            UIParent:SetScale(1)
+        end
+        written = nil
+    end)
+end
+
 function M:OnEnable()
     -- Blizzard re-applies its own scale on these; ours has to follow.
-    ns.Events:Register("UI_SCALE_CHANGED", self, function() if not applying then self:Apply() end end)
+    ns.Events:Register("UI_SCALE_CHANGED", self, function()
+        if applying then return end
+        -- Blizzard's own slider moved (tested 30.11.2026: with "Fest" set, Blizzard's slider could
+        -- not make the UI smaller, Borometer set it back). A fixed value follows Blizzard's slider;
+        -- pixel perfect stays pixel perfect.
+        local cfg = ns.Config:Get("uiscale")
+        local cvar = tonumber(GetCVar("uiscale"))
+        if cfg.mode == "fixed" and cvar and GetCVar("useUiScale") == "1" and math.abs(cvar - cfg.value) > 0.001 then
+            cfg.value = cvar
+            written = cvar
+        end
+        self:Apply()
+    end)
     ns.Events:Register("DISPLAY_SIZE_CHANGED", self, function() self:Apply() end)
     self:Apply()
 end

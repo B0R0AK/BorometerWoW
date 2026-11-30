@@ -85,8 +85,11 @@ local CONTENT_W = W - SIDE - PAD * 2 - 14
 local function buildGeneral()
     local s, f = sheet(CONTENT_W)
     local UI = ns.UI
-    s.section("Oberfläche", "Skalierung der ganzen Benutzeroberfläche")
-    local function applyScale() if ns.UIScale then ns.UIScale:Apply() end end
+    s.section("Oberfläche", "Skalierung der ganzen Benutzeroberfläche; „Blizzard“ überlässt sie Blizzards Regler")
+    local function applyScale()
+        if not ns.UIScale then return end
+        if ns.Config:Get("uiscale").mode == "off" then ns.UIScale:Release() else ns.UIScale:Apply() end
+    end
     s.row("UI-Skalierung", UI.Choice(f, { { "off", "Blizzard" }, { "auto", "Pixelgenau" }, { "fixed", "Fest" } },
         cfgGet("uiscale", "mode"), cfgSet("uiscale", "mode"), function() s.refresh() applyScale() end))
     s.row("Fester Wert", UI.Stepper(f, cfgGet("uiscale", "value"), cfgSet("uiscale", "value"), 0.4, 1.15, 0.01,
