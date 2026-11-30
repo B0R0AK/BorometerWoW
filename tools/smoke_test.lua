@@ -61,6 +61,7 @@ CreateFrame("Frame", "StatusTrackingBarManager")
 StatusTrackingBarManager:RegisterEvent("UPDATE_FACTION")
 function ShowUIPanel(f) f.shown = true end
 function PanelTemplates_SelectTab() end
+function NavBar_AddButton() end
 function PanelTemplates_DeselectTab() end
 function SharedTooltip_SetBackdropStyle() end
 function HideUIPanel(f) f.shown = false end
@@ -606,8 +607,29 @@ test("windows: template-less window strips own art, world map gets no fill", fun
     local made = {}
     function border:CreateTexture() local t = w(); made[#made + 1] = t; return t end
     map.BorderFrame = border
+    local function crumb()
+        local c = w("Button")
+        local fs = S.newWidget()
+        function c:GetFontString() return fs end
+        c.fs = fs
+        return c
+    end
+    local nav = w()
+    nav.home, nav.navList = crumb(), {}
+    map.NavBar = nav
+    local abandon = w("Button")
+    abandon.Left, abandon.Middle, abandon.Right = w(), w(), w()
+    function abandon:GetFontString() return nil end
+    local qlog = CreateFrame("Frame", "QuestMapFrame")
+    function qlog:GetChildren() return abandon end
     S.loaded.Blizzard_WorldMap = true
     S.fire("ADDON_LOADED", "Blizzard_WorldMap")
+    assert(nav.home.fs.font and nav.home.fs.font[1] == ns.Theme.body, "home crumb styled")
+    local later = crumb()
+    nav.navList[1] = later
+    NavBar_AddButton(nav, { name = "Durotar" })
+    assert(later.fs.font and later.fs.font[1] == ns.Theme.body, "crumb added later styled")
+    assert(abandon.Middle.alpha == 0, "quest log button skinned")
     assert(border.NineSlice.alpha == 0)
     assert(#mapTex > 0, "no background under the map window")
     for _, t in ipairs(made) do

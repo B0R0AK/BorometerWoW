@@ -65,8 +65,18 @@ Skin:Register("WorldMap", "Blizzard_WorldMap", function()
     if not Skin.IsWidget(map) then return end
     ns.Theme:Plate(map, { radius = ns.Theme.radius.surface, grad = ns.Theme.grad.lift1, ring = false, lit = true })
     local border = map.BorderFrame
-    if Skin.IsWidget(border) then Skin.Window(border, { fillAlpha = 0, scan = false }) end
-    if Skin.IsWidget(map.NavBar) then Skin.Scan(map.NavBar) end
+    if Skin.IsWidget(border) then
+        Skin.Window(border, { fillAlpha = 0, scan = false })
+        local maxmin = border.MaxMinButtonFrame
+        if Skin.IsWidget(maxmin) then
+            Skin.CloseButton(maxmin.MaximizeButton)
+            Skin.CloseButton(maxmin.MinimizeButton)
+        end
+    end
+    if Skin.IsWidget(map.NavBar) then Skin.NavBar(map.NavBar) end
+    -- The quest log beside the map: its buttons (Back, Abandon, Share, Track), scroll bar and
+    -- search box. Only this frame is walked, never the map canvas with its pins.
+    if Skin.IsWidget(QuestMapFrame) then Skin.Scan(QuestMapFrame) end
 end)
 
 -- Game menu (MainMenuFrameTemplate): DialogBorder and the metal header plate. Its buttons

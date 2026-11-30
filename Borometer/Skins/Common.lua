@@ -245,3 +245,47 @@ function Skin.ItemSlot(button)
     if isWidget(icon) then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     Theme:Plate(button, { fill = C.pitch, ring = C.hairStrong, inset = -1 })
 end
+
+-- NavBar (breadcrumb, e.g. World > Kalimdor > Durotar): the bar becomes a well, each crumb bare
+-- text with a "›" after it, the dropdown arrow in smoke. Crumbs are created on demand in
+-- NavBar_AddButton, so the global post-hook styles every new one.
+local navBars = setmetatable({}, { __mode = "k" })
+
+local function styleCrumb(button)
+    if not Skin.Once(button) then return end
+    Skin.StripTextures(button)
+    Skin.Hide(button:GetNormalTexture())
+    Skin.Hide(button:GetPushedTexture())
+    Skin.Hide(button:GetHighlightTexture())
+    local fs = button:GetFontString()
+    if isWidget(fs) then Skin.Font(fs, "label", C.inkSoft) end
+    local sep = Theme:Text(button, nil, C.dimmer, "label")
+    sep:SetPoint("RIGHT", button, "RIGHT", -2, 0)
+    sep:SetText("›")
+    local arrow = button.MenuArrowButton
+    if isWidget(arrow) then Skin.Tint(arrow.Art, C.dim, true) end
+    button:HookScript("OnEnter", function() if isWidget(fs) then Theme:SetRole(fs, "label", C.lite) end end)
+    button:HookScript("OnLeave", function() if isWidget(fs) then Theme:SetRole(fs, "label", C.inkSoft) end end)
+end
+
+local function styleCrumbs(bar)
+    if not navBars[bar] then return end
+    if isWidget(bar.home) then styleCrumb(bar.home) end
+    for _, b in ipairs(type(bar.navList) == "table" and bar.navList or {}) do styleCrumb(b) end
+end
+
+local navHook = false
+function Skin.NavBar(bar)
+    if not Skin.Once(bar) then return end
+    navBars[bar] = true
+    Skin.StripTextures(bar)
+    if isWidget(bar.overlay) then Skin.StripTextures(bar.overlay) end
+    Theme:Plate(bar, { radius = R.nest, fill = C.well, ring = C.hair })
+    if isWidget(bar.overflow) then Skin.Tint(bar.overflow:GetNormalTexture(), C.dim, true) end
+    styleCrumbs(bar)
+    if not navHook and type(NavBar_AddButton) == "function" then
+        navHook = true
+        hooksecurefunc("NavBar_AddButton", styleCrumbs)
+    end
+end
+
