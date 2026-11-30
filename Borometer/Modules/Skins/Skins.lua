@@ -120,7 +120,7 @@ local function build()
     panel:SetPoint("CENTER")
     panel:Hide()
     -- A dialog is a card (DESIGN.md: 11px, lift-1, light edge, cast shadow).
-    Theme:Plate(panel, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong,
+    panel.plate = Theme:Plate(panel, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong,
         lit = true })
 
     -- Head of the area (Kopfzeile, at least 46): name left in Anton 17, state beside it, actions
@@ -137,18 +137,21 @@ local function build()
     title:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -1)
     title:SetText("Skins")
     local count = Theme:Text(head, nil, C.dim, "hint")
-    count:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 2)
+    count:SetPoint("LEFT", head, "LEFT", PAD, 0)
     count:SetText(("%d Fenster und Addons"):format(#ns.Skin:List()))
 
     local close = glyph(head, "×", function() panel:Hide() end)
     close:SetPoint("RIGHT", head, "RIGHT", -8, 0)
+    -- Embedded in the settings window: the head keeps its buttons, the rest goes (UI.Embed).
+    panel.word, panel.title, panel.close, panel.keepHead = word, title, close, true
     reload = button(head, "Neu laden", 92, ReloadUI)
     reload:SetPoint("RIGHT", close, "LEFT", -8, 0)
     local none = button(head, "Alle aus", 78, function() M:SetAll(false) end)
     none:SetPoint("RIGHT", reload, "LEFT", -6, 0)
     local allOn = button(head, "Alle an", 78, function() M:SetAll(true) end)
     allOn:SetPoint("RIGHT", none, "LEFT", -6, 0)
-    ns.UI.AddBack(panel, head):SetPoint("RIGHT", allOn, "LEFT", -8, 0)
+    panel.back = ns.UI.AddBack(panel, head)
+    panel.back:SetPoint("RIGHT", allOn, "LEFT", -8, 0)
 
     rows = {}
     local y = -HEAD - 10
@@ -225,17 +228,27 @@ function M:SetAll(state)
     self:Refresh()
 end
 
-function M:Toggle()
-    if not panel then build() end
-    if panel:IsShown() then panel:Hide() return end
+local function markLoaded()
     -- Which owner addons are loaded now: an enabled skin of a loaded addon that did not run
     -- was switched on after login and needs a reload.
-    self.loadedAtOpen = {}
+    M.loadedAtOpen = {}
     for _, skin in ipairs(ns.Skin:List()) do
-        self.loadedAtOpen[skin.name] = not skin.addon or C_AddOns.IsAddOnLoaded(skin.addon)
+        M.loadedAtOpen[skin.name] = not skin.addon or C_AddOns.IsAddOnLoaded(skin.addon)
     end
-    panel:Show()
-    self:Refresh()
+end
+
+-- As a page of the settings window (Settings.lua).
+function M:Frame()
+    if not panel then build() end
+    panel.OnPage = function()
+        markLoaded()
+        M:Refresh()
+    end
+    return panel
+end
+
+function M:Toggle()
+    ns.Settings:Toggle("skins")
 end
 
 -- `/bm skin <name> on|off`

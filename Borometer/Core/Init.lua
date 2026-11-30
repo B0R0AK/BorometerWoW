@@ -44,6 +44,8 @@ end
 
 -- Called once from Config after SavedVariables are ready.
 function ns:StartModules()
+    -- The global look first: modules build their frames from Theme's tokens.
+    if ns.Look then ns.Debug.Guard("Look:Apply", ns.Look.Apply, ns.Look) end
     for _, m in ipairs(order) do
         if m.OnInitialize then ns.Debug.Guard(m.name .. ":OnInitialize", m.OnInitialize, m) end
     end

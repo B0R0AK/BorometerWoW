@@ -55,7 +55,14 @@ function Theme:Plate(owner, opts)
     opts = opts or {}
     local anchor, inset = opts.anchor or owner, opts.inset or 0
     local layer, base = opts.layer or "BACKGROUND", opts.base or 0
-    local shape = self.shape[opts.radius or 0]
+    -- Global look (Media/Look.lua): corners round | soft (all 5) | square, rings on/off.
+    local look = self.look
+    local radius = opts.radius or 0
+    if look and look.corners == "square" then radius = 0
+    elseif look and look.corners == "soft" and radius > 5 then radius = 5 end
+    local ringOpt = opts.ring
+    if look and not look.rings and not opts.keepRing then ringOpt = false end
+    local shape = self.shape[radius]
     local p = setmetatable({ owner = owner }, Plate)
 
     if opts.shadow then
@@ -74,7 +81,7 @@ function Theme:Plate(owner, opts)
     p.fill = fill
     p:SetFill(opts.grad or opts.fill or self.color.comb, opts.alpha)
 
-    if opts.ring ~= false then
+    if ringOpt ~= false then
         if shape then
             local ring = owner:CreateTexture(nil, layer, nil, SUB.ring + base)
             sliced(ring, shape.ring, shape.margin)
@@ -83,7 +90,7 @@ function Theme:Plate(owner, opts)
         else
             p.ring = lineRing(owner, fill, layer, SUB.ring + base)
         end
-        p:SetRing(opts.ring or self.color.hairStrong)
+        p:SetRing(ringOpt or self.color.hairStrong)
     end
 
     if opts.lit then
@@ -91,7 +98,7 @@ function Theme:Plate(owner, opts)
         lit:SetTexture(self.bar)
         local c = self.color.litEdge
         lit:SetVertexColor(c[1], c[2], c[3], c[4])
-        local r = shape and (opts.radius - 1) or 0
+        local r = shape and (radius - 1) or 0
         lit:SetPoint("TOPLEFT", fill, "TOPLEFT", r + 1, -1)
         lit:SetPoint("TOPRIGHT", fill, "TOPRIGHT", -r - 1, -1)
         lit:SetHeight(1)
@@ -103,6 +110,12 @@ end
 -- `fill`: a color table, or a gradient { top, bottom } of color tables.
 function Plate:SetFill(fill, alpha)
     local tex = self.fill
+    -- Global surface opacity (Media/Look.lua) scales every fill.
+    local k = Theme.look and Theme.look.alpha or 1
+    if k < 1 then
+        local base = alpha or (type(fill[1]) == "table" and (fill[1][4] or 1)) or fill[4] or 1
+        alpha = base * k
+    end
     if type(fill[1]) == "table" then
         tex:SetVertexColor(1, 1, 1, 1)
         gradient(tex, fill[1], fill[2], alpha)

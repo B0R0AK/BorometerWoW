@@ -65,3 +65,7 @@ Maßgeblich ist `DESIGN.md` im Repo `B0R0AK/Borometer-Rework` (Stand 28.11.2026)
 - Flächen sind `Theme:Plate`-Platten aus Texturen am Besitzer (kein Mixin in Blizzard-Frames). Rundung über `SetTextureSliceMargins`, Verlauf über `SetGradient`.
 - Abweichungen, weil WoW es nicht kann oder es nicht passt: Kontur nur auf Anton (WoWs `OUTLINE` ist für Fließtext zu dick), Anton ohne tabellarische Ziffern (die Schrift hat keine), Fenster behalten Blizzards Inhaltslayout (Karte mit Kopfzeile statt Begleit-App-Rahmen), kein Pergament-, TnL- oder Rauchglas-Thema, kein Schlagschatten (`--cast`): im Spiel getestet am 30.11.2026, über der hellen Spielwelt wirkt er als dunkler Hof um jedes Fenster; Hover der Knöpfe stärker als im Design (dazu `--tint-hover` und helle Schrift), weil „eine Stufe heller“ im Spiel nicht zu sehen war.
 
+### Aussehen und Einstellungsfenster (30.11.2026)
+- `Media/Look.lua` liest den Abschnitt `look` und ändert beim Login, vor dem Start der Module, die Tokens in `ns.Theme` an Ort und Stelle (Schriftpfade und -größen der Rollen, Akzentrampe aus Gold, `Theme.look` für Deckkraft, Ecken, Rahmenlinien). `Theme:Plate` liest `Theme.look`. Änderungen brauchen ein Neuladen.
+- `Modules/Options/Settings.lua` ist das eine Einstellungsfenster. Die Dialoge der Module bleiben eigene Bausteine (`UI.Dialog`) und werden als Seiten eingebettet (`UI.Embed`, `Options:Frame()`); ihr `Toggle` öffnet die Seite.
+

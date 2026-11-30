@@ -1,0 +1,368 @@
+local _, ns = ...
+
+-- Borometer's settings window (wish 30.11.2026: one window, categories in a sidebar): left the
+-- wordmark and the pages, right the page with its head and a scrolling body. Pages are built on
+-- first use; the option dialogs of the modules (meter, minimap, unit frames, XP bar, skins) are
+-- embedded as pages (UI.Embed), "Allgemein" and "Aussehen" are built here.
+-- /bm, the addon compartment, the minimap button and every /bm <page> open it.
+local Settings = {}
+ns.Settings = Settings
+local Theme = ns.Theme
+local C = Theme.color
+local R = Theme.radius
+
+local W, H, SIDE, HEAD, PAD = 920, 640, 200, 56, 20
+local frame, title, hint, scroll, body, current
+local navs, built = {}, {}
+
+-- Pages: key, sidebar label, hint under the title, builder (returns the page frame).
+local PAGES
+
+local function cfgGet(section, key) return function() return ns.Config:Get(section)[key] end end
+local function cfgSet(section, key) return function(v) ns.Config:Get(section)[key] = v end end
+local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+
+-- Layout helper for pages built here: rows top to bottom.
+local function sheet(width)
+    local f = CreateFrame("Frame", nil, body)
+    f:SetWidth(width)
+    local y, controls = -4, {}
+    local api = {}
+    function api.section(text, note)
+        if y < -4 then y = y - 10 end
+        local h = ns.UI.FieldHead(f, text, note)
+        h:SetPoint("TOPLEFT", 0, y)
+        y = y - (note and 40 or 26)
+    end
+    function api.row(label, control, height)
+        local fs = Theme:Text(f, nil, C.dim, "label")
+        fs:SetPoint("TOPLEFT", 0, y - 5)
+        fs:SetText(label)
+        control:SetPoint("TOPLEFT", 170, y)
+        if control.Refresh then controls[#controls + 1] = control end
+        y = y - (height or 32)
+        return control
+    end
+    function api.check(label, get, set, onChange)
+        local c = ns.UI.Check(f, width, label, get, set, function()
+            api.refresh()
+            if onChange then onChange() end
+        end)
+        c:SetPoint("TOPLEFT", 0, y)
+        controls[#controls + 1] = c
+        y = y - 26
+        return c
+    end
+    function api.button(text, w, onClick, x)
+        local b = ns.UI.Button(f, text, w, onClick)
+        b:SetPoint("TOPLEFT", x or 0, y)
+        return b
+    end
+    function api.skip(dy) y = y - dy end
+    function api.note(text)
+        local fs = Theme:Text(f, nil, C.dimmer, "hint")
+        fs:SetPoint("TOPLEFT", 0, y)
+        fs:SetWidth(width)
+        fs:SetJustifyH("LEFT")
+        fs:SetWordWrap(true)
+        fs:SetText(text)
+        y = y - math.max(18, (fs:GetStringHeight() or 14) + 6)
+        return fs
+    end
+    function api.refresh() for _, c in ipairs(controls) do c:Refresh() end end
+    function api.finish()
+        f:SetHeight(-y + 20)
+        f.Refresh = api.refresh
+        api.refresh()
+        return f
+    end
+    return api, f
+end
+
+local CONTENT_W = W - SIDE - PAD * 2 - 14
+
+-- The general page: interface scale, Glutring, Blizzard parts, frames, commands.
+local function buildGeneral()
+    local s, f = sheet(CONTENT_W)
+    local UI = ns.UI
+    s.section("Oberfläche", "Skalierung der ganzen Benutzeroberfläche")
+    local function applyScale() if ns.UIScale then ns.UIScale:Apply() end end
+    s.row("UI-Skalierung", UI.Choice(f, { { "off", "Blizzard" }, { "auto", "Pixelgenau" }, { "fixed", "Fest" } },
+        cfgGet("uiscale", "mode"), cfgSet("uiscale", "mode"), function() s.refresh() applyScale() end))
+    s.row("Fester Wert", UI.Stepper(f, cfgGet("uiscale", "value"), cfgSet("uiscale", "value"), 0.4, 1.15, 0.01,
+        function(v) return ("%.2f"):format(v) end, function()
+            ns.Config:Get("uiscale").mode = "fixed"
+            s.refresh()
+            applyScale()
+        end))
+
+    s.section("Glutring", "Auswertung des letzten Kampfes")
+    s.check("Nach jedem Kampf zeigen", cfgGet("ring", "autoShow"), cfgSet("ring", "autoShow"))
+    s.button("Glutring zeigen", 150, function() if ns.Ring then ns.Ring:Toggle() end end)
+    s.skip(34)
+
+    s.section("Blizzard ausblenden")
+    local function hidden() if ns.Hub then ns.Hub:ApplyHidden() end end
+    s.check("Greifen/Wyvern an der Aktionsleiste", cfgGet("hide", "endCaps"), cfgSet("hide", "endCaps"), hidden)
+    s.check("Taschenleiste (Öffnen mit Taste B)", cfgGet("hide", "bagBar"), cfgSet("hide", "bagBar"), hidden)
+
+    s.section("Rahmen", "Erfahrungsbalken und Glutring; im Edit Mode lassen sie sich ebenso ziehen")
+    s.button("Rahmen verschieben", 170, function()
+        frame:Hide()
+        if ns.Hub then ns.Hub:ToggleMovers() end
+    end)
+    s.button("Positionen zurücksetzen", 190, function() ns.Mover:ResetAll() end, 180)
+    s.skip(34)
+
+    s.section("Befehle")
+    s.note("/bm öffnet dieses Fenster, /bm help listet alle Befehle, /rl lädt die Oberfläche neu.")
+    return s.finish()
+end
+
+-- The look page: fonts, size, accent, surfaces. Takes effect after a reload.
+local function buildLook()
+    local s, f = sheet(CONTENT_W)
+    local UI, Look = ns.UI, ns.Look
+    local o = ns.Config:Get("look")
+    local start = {}
+    for k, v in pairs(o) do start[k] = v end
+    local function changed()
+        for k, v in pairs(o) do if start[k] ~= v then return true end end
+        return false
+    end
+    local pending
+
+    local function fontOf(key)
+        if key == "borometer" then return nil end
+        for _, ft in ipairs(Look.FONTS) do if ft[1] == key then return ft[3] end end
+        local lsm = LibStub and LibStub("LibSharedMedia-3.0", true)
+        return lsm and lsm:Fetch("font", key, true)
+    end
+    local function preview(key, fallback, text)
+        local fs = Theme:Text(f, nil, C.inkSoft, "label")
+        function fs:Refresh()
+            local path = fontOf(o[key]) or fallback
+            self:SetFont(path, 15, "")
+            self:SetText(text)
+        end
+        return fs
+    end
+    local function onChange()
+        s.refresh()
+        pending:SetShown(changed())
+    end
+
+    s.section("Schrift", "Eigene Schriften anderer Addons erscheinen hier, wenn LibSharedMedia geladen ist")
+    local disp = s.row("Überschriften, Zahlen", UI.Dropdown(f, 220, function() return Look:FontChoices() end,
+        cfgGet("look", "display"), cfgSet("look", "display"), onChange, fontOf), 30)
+    local pd = preview("display", "Interface\\AddOns\\Borometer\\Media\\Fonts\\Anton.ttf", "BOROMETER  466.8k")
+    pd:SetPoint("LEFT", disp, "RIGHT", 14, 0)
+    s.skip(4)
+    local txt = s.row("Text", UI.Dropdown(f, 220, function() return Look:FontChoices() end,
+        cfgGet("look", "body"), cfgSet("look", "body"), onChange, fontOf), 30)
+    local pb = preview("body", "Interface\\AddOns\\Borometer\\Media\\Fonts\\BoroSans-Regular.ttf",
+        "Schaden, Heilung, Valley of Trials")
+    pb:SetPoint("LEFT", txt, "RIGHT", 14, 0)
+    s.skip(4)
+    s.row("Schriftgröße", UI.Stepper(f, cfgGet("look", "scale"), cfgSet("look", "scale"), 0.8, 1.4, 0.05, pct, onChange))
+    -- Previews take part in Refresh.
+    local refresh0 = s.refresh
+    function s.refresh() refresh0() pd:Refresh() pb:Refresh() end
+
+    s.section("Akzentfarbe", "Gold auf Zahlen, Auswahl und dem heißen Knopf")
+    local choices = {}
+    for _, a in ipairs(Look.ACCENTS) do choices[#choices + 1] = { a[1], a[2] } end
+    s.row("Farbe", UI.Choice(f, choices, cfgGet("look", "accent"), cfgSet("look", "accent"), onChange))
+
+    s.section("Flächen und Rahmen")
+    s.row("Deckkraft", UI.Stepper(f, cfgGet("look", "alpha"), cfgSet("look", "alpha"), 0.4, 1, 0.05, pct, onChange))
+    s.row("Ecken", UI.Choice(f, { { "round", "Rund" }, { "soft", "Leicht rund" }, { "square", "Eckig" } },
+        cfgGet("look", "corners"), cfgSet("look", "corners"), onChange))
+    s.check("Rahmenlinien um Flächen", cfgGet("look", "rings"), cfgSet("look", "rings"), onChange)
+    s.skip(10)
+
+    local apply = s.button("Übernehmen und neu laden", 220, ReloadUI)
+    apply:SetHot(true)
+    s.button("Zurücksetzen", 130, function()
+        for k, v in pairs(ns.Config:Defaults("look")) do o[k] = v end
+        onChange()
+    end, 232)
+    s.skip(34)
+    pending = s.note("Das Aussehen gilt für alles, was Borometer zeichnet, und wirkt nach dem Neuladen.")
+    pending:SetTextColor(C.lite[1], C.lite[2], C.lite[3])
+    return s.finish()
+end
+
+PAGES = {
+    { "general", "Allgemein", "Skalierung, Glutring, Blizzard-Teile, Rahmen", buildGeneral },
+    { "look", "Aussehen", "Schrift, Akzentfarbe, Flächen", buildLook },
+    { "skins", "Skins", "Fenster einzeln an- und ausschalten",
+        function() return ns.SkinsPanel and ns.SkinsPanel:Frame() end },
+    { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
+        function() return ns.MeterOptions and ns.MeterOptions:Frame() end },
+    { "minimap", "Minimap", "Form, Kopfleiste, Knöpfe", function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end },
+    { "unitframes", "Einheitenfenster", "Spieler, Ziel, Ziel des Ziels",
+        function() return ns.UnitFrameOptions and ns.UnitFrameOptions:Frame() end },
+    { "xpbar", "Erfahrungsbalken", "Größe, Text, Farbe", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end },
+}
+
+local function page(key)
+    for _, p in ipairs(PAGES) do if p[1] == key then return p end end
+end
+
+local function showPage(key)
+    local p = page(key) or PAGES[1]
+    current = p[1]
+    for k, nav in pairs(navs) do nav:SetActive(k == current) end
+    title:SetText(p[2])
+    hint:SetText(p[3])
+    for _, f in pairs(built) do f:Hide() end
+    local f = built[p[1]]
+    if not f then
+        f = p[4]()
+        if not f then return end
+        if f:GetParent() ~= body then ns.UI.Embed(f, body) else f:SetPoint("TOPLEFT", 0, 0) end
+        built[p[1]] = f
+    end
+    f:Show()
+    if f.Refresh then f:Refresh() end
+    if f.embedded and f.OnPage then f:OnPage() end
+    local h = (f:GetHeight() or 0) - (f.embedded and not f.keepHead and 46 or 0)
+    body:SetHeight(math.max(1, h))
+    scroll:SetVerticalScroll(0)
+end
+
+local function navButton(parent, label, key)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(SIDE - 24, 30)
+    local on = Theme:Plate(b, { radius = R.nest, grad = Theme.grad.surfOn, ring = C.ctlEdge })
+    local wash = Theme:Plate(b, { radius = R.nest, fill = C.pickWash, ring = false, base = 1 })
+    local edge = b:CreateTexture(nil, "ARTWORK")
+    edge:SetTexture(Theme.bar)
+    edge:SetWidth(2)
+    edge:SetPoint("TOPLEFT", 0, -6)
+    edge:SetPoint("BOTTOMLEFT", 0, 6)
+    local g = C.gold
+    edge:SetVertexColor(g[1], g[2], g[3], 1)
+    local fs = Theme:Text(b, nil, C.inkSoft, "label")
+    fs:SetPoint("LEFT", 14, 0)
+    fs:SetText(label)
+    wash:SetShown(false)
+    local active = false
+    function b:SetActive(state)
+        active = state
+        on:SetShown(state)
+        edge:SetShown(state)
+        Theme:SetRole(fs, state and "labelBold" or "label", state and C.lite or C.inkSoft)
+    end
+    b:SetScript("OnEnter", function() if not active then wash:SetShown(true) end end)
+    b:SetScript("OnLeave", function() wash:SetShown(false) end)
+    b:SetScript("OnClick", function() wash:SetShown(false) showPage(key) end)
+    b:SetActive(false)
+    return b
+end
+
+local function build()
+    local UI = ns.UI
+    frame = CreateFrame("Frame", "BorometerSettings", UIParent)
+    frame:SetSize(W, H)
+    frame:SetPoint("CENTER")
+    frame:SetFrameStrata("DIALOG")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:Hide()
+    if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerSettings") end
+    Theme:Plate(frame, { radius = R.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
+
+    -- Sidebar: a darker strip with the wordmark and the pages.
+    local side = CreateFrame("Frame", nil, frame)
+    side:SetPoint("TOPLEFT", 1, -1)
+    side:SetPoint("BOTTOMLEFT", 1, 1)
+    side:SetWidth(SIDE)
+    Theme:Plate(side, { radius = R.surface, fill = C.pitch, alpha = 0.55, ring = false })
+    Theme:Hairline(frame, side, "right", C.hair)
+    local word = Theme:Display(side, "wordmark", C.dim)
+    word:SetPoint("TOPLEFT", 18, -16)
+    word:SetText("BOROMETER")
+    local head = Theme:Display(side, "section", C.text)
+    head:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -2)
+    head:SetText("Einstellungen")
+    local y = -70
+    for _, p in ipairs(PAGES) do
+        local b = navButton(side, p[2], p[1])
+        b:SetPoint("TOPLEFT", 12, y)
+        navs[p[1]] = b
+        y = y - 34
+    end
+    local reload = UI.Button(side, "Neu laden", SIDE - 24, ReloadUI)
+    reload:SetPoint("BOTTOMLEFT", 12, 40)
+    local foot = Theme:Text(side, nil, C.dimmer, "hint")
+    foot:SetPoint("BOTTOMLEFT", 16, 16)
+    foot:SetText("/bm help · /rl")
+
+    -- Page head.
+    title = Theme:Display(frame, "section", C.text)
+    title:SetPoint("TOPLEFT", side, "TOPRIGHT", PAD, -16)
+    hint = Theme:Text(frame, nil, C.dim, "hint")
+    hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
+    local close = UI.Glyph(frame, "×", function() frame:Hide() end)
+    close:SetPoint("TOPRIGHT", -10, -12)
+    local line = frame:CreateTexture(nil, "BORDER")
+    line:SetTexture(Theme.bar)
+    line:SetVertexColor(C.hair[1], C.hair[2], C.hair[3], C.hair[4])
+    line:SetHeight(1)
+    line:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, -HEAD)
+    line:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -HEAD)
+
+    -- Scrolling body: mouse wheel, and a thin thumb in smoke on the right.
+    scroll = CreateFrame("ScrollFrame", nil, frame)
+    scroll:SetPoint("TOPLEFT", side, "TOPRIGHT", PAD, -HEAD - 14)
+    scroll:SetPoint("BOTTOMRIGHT", -PAD - 8, 14)
+    body = CreateFrame("Frame", nil, scroll)
+    body:SetSize(CONTENT_W, 1)
+    scroll:SetScrollChild(body)
+    scroll:EnableMouseWheel(true)
+    local thumb = frame:CreateTexture(nil, "ARTWORK")
+    thumb:SetTexture(Theme.bar)
+    thumb:SetWidth(3)
+    local t = C.thumb
+    thumb:SetVertexColor(t[1], t[2], t[3], 1)
+    local function placeThumb()
+        local range = scroll:GetVerticalScrollRange() or 0
+        local view = scroll:GetHeight() or 1
+        thumb:SetShown(range > 1)
+        if range <= 1 then return end
+        local hgt = math.max(30, view * view / (view + range))
+        local pos = (scroll:GetVerticalScroll() or 0) / range * (view - hgt)
+        thumb:ClearAllPoints()
+        thumb:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 10, -pos)
+        thumb:SetHeight(hgt)
+    end
+    scroll:SetScript("OnMouseWheel", function(self, delta)
+        local range = self:GetVerticalScrollRange() or 0
+        self:SetVerticalScroll(math.max(0, math.min(range, (self:GetVerticalScroll() or 0) - delta * 40)))
+        placeThumb()
+    end)
+    scroll:SetScript("OnScrollRangeChanged", placeThumb)
+    thumb:Hide()
+end
+
+function Settings:Open(key)
+    if not frame then build() end
+    frame:Show()
+    showPage(key or current or "general")
+end
+
+function Settings:Toggle(key)
+    if frame and frame:IsShown() and (key == nil or key == current) then
+        frame:Hide()
+        return
+    end
+    self:Open(key)
+end
+
+function Settings:IsShown() return frame and frame:IsShown() end

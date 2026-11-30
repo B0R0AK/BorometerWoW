@@ -71,4 +71,7 @@
 - `/rl` lädt die Oberfläche neu.
 - „Rahmen verschieben“ zeigt oben eine Leiste mit Fertig, Zurücksetzen und ‹ Menü (Escape schließt sie).
 - Damage Meter: Fenster 2 und 3 lassen sich an das Fenster davor koppeln (darunter, darüber, rechts, links, mit Abstand) und folgen ihm, auch im Edit Mode (`/bm meter`, „Fenster koppeln“).
+- Einstellungsfenster mit Seitenleiste (`/bm`, Addon-Fach, Minimap-Knopf): Allgemein, Aussehen, Skins, Damage Meter, Minimap, Einheitenfenster, Erfahrungsbalken; die bisherigen Dialoge sind Seiten darin, `/bm meter` usw. öffnen die passende Seite.
+- Seite „Allgemein“: UI-Skalierung (Blizzard, pixelgenau, fester Wert), Glutring, Blizzard ausblenden, Rahmen verschieben, Positionen zurücksetzen.
+- Seite „Aussehen“: Schrift für Überschriften/Zahlen und für Text (Client-Schriften und LibSharedMedia), Schriftgröße 80–140 %, Akzentfarbe (Glut, Klasse, Frost, Jade, Amethyst, Karmin), Deckkraft der Flächen, Ecken rund/leicht rund/eckig, Rahmenlinien; wirkt nach dem Neuladen.
 

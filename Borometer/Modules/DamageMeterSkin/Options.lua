@@ -131,12 +131,13 @@ function Options:Reset()
     apply()
 end
 
-function Options:Toggle()
+-- As a page of the settings window (Settings.lua).
+function Options:Frame()
     if not panel then build() end
-    if panel:IsShown() then
-        panel:Hide()
-        return
-    end
-    panel:Show()
-    self:Refresh()
+    panel.OnPage = function() Options:Refresh() end
+    return panel
+end
+
+function Options:Toggle()
+    ns.Settings:Toggle("meter")
 end

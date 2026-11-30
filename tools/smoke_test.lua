@@ -1261,7 +1261,7 @@ test("unit frames: class colour on Blizzard's green, secret target keeps green, 
 end)
 
 test("navigation: back from a window opened from the menu, minimap button", function()
-    ns.Hub:Show()
+    ns.Hub:ShowMenu()
     local menu = ns.Hub.menu
     assert(menu:IsShown())
     local d = ns.UI.Dialog("Test", nil, 200, 100)
@@ -1275,10 +1275,10 @@ test("navigation: back from a window opened from the menu, minimap button", func
     other.back:GetScript("OnClick")(other.back)
     assert(d:IsShown() and not other:IsShown(), "back to the window before")
     d:Hide()
-    d:Show()  -- opened directly: back leads to the menu
+    d:Show()  -- opened directly: back leads to the settings window
     d.back:GetScript("OnClick")(d.back)
-    assert(menu:IsShown(), "direct open: back to the menu")
-    menu:Hide()
+    assert(BorometerSettings:IsShown(), "direct open: back to the settings")
+    BorometerSettings:Hide()
     ns.Config:Get("minimap").button = true
     ns.MinimapButton:Apply()
     assert(BorometerMinimapButton and BorometerMinimapButton:IsShown(), "minimap button shown")
@@ -1309,6 +1309,34 @@ test("meter windows: window 2 linked below window 1 follows, drag puts it back; 
     assert(BorometerMoveBar and BorometerMoveBar:IsShown(), "move bar shows")
     BorometerMoveBar:Hide()
     assert(not ns.Mover:IsUnlocked(), "closing the bar locks again")
+end)
+
+test("settings window: every page opens, embedded dialogs lose their card, look applies", function()
+    for _, key in ipairs({ "general", "look", "skins", "meter", "minimap", "unitframes", "xpbar", "general" }) do
+        ns.Settings:Open(key)
+        assert(BorometerSettings:IsShown(), key)
+    end
+    SlashCmdList.BOROMETER("meter")      -- other page: switches
+    assert(BorometerSettings:IsShown())
+    SlashCmdList.BOROMETER("meter")      -- same page again: closes
+    assert(not BorometerSettings:IsShown(), "toggle closes")
+    SlashCmdList.BOROMETER("")
+    assert(BorometerSettings:IsShown(), "/bm opens the settings")
+    BorometerSettings:Hide()
+    -- Look: accent and corners change Theme's tokens in place.
+    local o = ns.Config:Get("look")
+    local gold0 = { ns.Theme.color.gold[1], ns.Theme.color.gold[2], ns.Theme.color.gold[3] }
+    o.accent, o.corners, o.scale = "frost", "square", 1
+    ns.Look:_Reset()
+    ns.Look:Apply()
+    assert(ns.Theme.color.gold[1] ~= gold0[1], "accent changed gold")
+    assert(ns.Theme.look.corners == "square")
+    local f = CreateFrame("Frame")
+    local p = ns.Theme:Plate(f, { radius = 11 })
+    assert(#p.ring == 4, "square corners: line ring")
+    ns.Theme.look = nil
+    ns.Theme.color.gold[1], ns.Theme.color.gold[2], ns.Theme.color.gold[3] = gold0[1], gold0[2], gold0[3]
+    o.accent, o.corners = "glut", "round"
 end)
 
 print(("OK %d tests"):format(passed))

@@ -138,12 +138,17 @@ local function build()
     help:SetText("Alle Befehle: /bm help")
 end
 
+-- The menu became the settings window (Settings.lua, wish 30.11.2026); /bm, the compartment and
+-- the minimap button open it. The old menu card (build) stays for the tests of the navigation.
 function Hub:Toggle()
-    if not menu then build() end
-    menu:SetShown(not menu:IsShown())
+    ns.Settings:Toggle()
 end
 
 function Hub:Show()
+    ns.Settings:Open()
+end
+
+function Hub:ShowMenu()
     if not menu then build() end
     menu:Show()
 end

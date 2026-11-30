@@ -21,6 +21,7 @@ Core\Slash.lua
 
 Media\Theme.lua
 Media\Plate.lua
+Media\Look.lua
 
 Skins\Common.lua
 Skins\Window.lua
@@ -59,4 +60,5 @@ Modules\UnitFrames\UnitFrames.lua
 Modules\UnitFrames\Options.lua
 Modules\Skins\Labels.lua
 Modules\Skins\Skins.lua
+Modules\Options\Settings.lua
 Modules\Options\Hub.lua

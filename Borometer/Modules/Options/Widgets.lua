@@ -18,6 +18,7 @@ function UI.Button(parent, text, width, onClick)
     local fs = Theme:Text(b, nil, C.text, "label")
     fs:SetPoint("CENTER", 0, 0)
     fs:SetText(text)
+    b.label = fs
     b.hot = false
     -- Hover as in Skin.Hover: lift-3, stronger ring, gold hover tint, lite ink.
     local wash = Theme:Plate(b, { radius = R.control, fill = C.pickWash, ring = false, base = 1 })
@@ -196,15 +197,16 @@ function UI.Dialog(title, hint, width, height, root)
     f:SetSize(width, height)
     f:SetPoint("CENTER")
     f:Hide()
-    Theme:Plate(f, { radius = R.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
+    f.plate = Theme:Plate(f, { radius = R.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
     local head = CreateFrame("Frame", nil, f)
     head:SetPoint("TOPLEFT")
     head:SetPoint("TOPRIGHT")
     head:SetHeight(46)
-    Theme:Hairline(f, head, "bottom", C.hair)
+    f.headLine = Theme:Hairline(f, head, "bottom", C.hair)
     local word = Theme:Display(head, "wordmark", C.dim)
     word:SetPoint("TOPLEFT", 16, -8)
     word:SetText("BOROMETER")
+    f.head = head
     local t = Theme:Display(head, "section", C.text)
     t:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -1)
     t:SetText(title)
@@ -220,6 +222,116 @@ function UI.Dialog(title, hint, width, height, root)
         UI.AddBack(f, head):SetPoint("RIGHT", close, "LEFT", -4, 0)
     end
     return f
+end
+
+-- A dialog shown as a page of the settings window (Settings.lua): its card, head and dragging go,
+-- the settings window gives title and frame. The head is 46 high; the page is shifted up by it.
+function UI.Embed(f, host)
+    f:SetParent(host)
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", host, "TOPLEFT", 0, f.keepHead and 0 or 46)
+    if f.plate then f.plate:SetShown(false) end
+    if f.keepHead then
+        for _, k in ipairs({ "word", "title", "close", "back" }) do
+            if f[k] then f[k]:Hide() end
+        end
+    else
+        if f.head then f.head:Hide() end
+        if f.headLine then f.headLine:Hide() end
+    end
+    f:SetMovable(false)
+    f:RegisterForDrag()
+    f.embedded = true
+    f:Show()
+    return f
+end
+
+-- Drop-down list: a button with the current choice; a click opens the list under it (mouse wheel
+-- scrolls long lists). choices = { { value, "Label" }, ... }; font(value) may return a font path
+-- for each row's own preview.
+local popup
+local function popupFrame()
+    if popup then return popup end
+    popup = CreateFrame("Frame", "BorometerDropdownList", UIParent)
+    popup:SetFrameStrata("FULLSCREEN_DIALOG")
+    popup:SetClampedToScreen(true)
+    popup:EnableMouse(true)
+    popup:EnableMouseWheel(true)
+    Theme:Plate(popup, { radius = R.popover, grad = Theme.grad.surfTip, ring = C.hairStrong })
+    popup.rows = {}
+    popup:Hide()
+    if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerDropdownList") end
+    return popup
+end
+
+function UI.Dropdown(parent, width, choices, get, set, onChange, font)
+    local b = UI.Button(parent, "", width, nil)
+    local fs = b.label
+    fs:ClearAllPoints()
+    fs:SetPoint("LEFT", 10, 0)
+    fs:SetPoint("RIGHT", -22, 0)
+    fs:SetJustifyH("LEFT")
+    local arrow = Theme:Text(b, nil, C.dim, "label")
+    arrow:SetPoint("RIGHT", -8, 0)
+    arrow:SetText("▾")
+    local function list() return type(choices) == "function" and choices() or choices end
+    function b:Refresh()
+        local v, label = get(), tostring(get())
+        for _, c in ipairs(list()) do if c[1] == v then label = c[2] end end
+        fs:SetText(label)
+    end
+    local ROWS, ROW_H = 12, 22
+    b:SetScript("OnClick", function(self)
+        local p = popupFrame()
+        if p:IsShown() and p.owner == self then p:Hide() return end
+        p.owner = self
+        local items, offset = list(), 0
+        local function draw()
+            for i = 1, ROWS do
+                local row = p.rows[i]
+                if not row then
+                    row = CreateFrame("Button", nil, p)
+                    row:SetHeight(ROW_H)
+                    row.fs = Theme:Text(row, nil, C.text, "label")
+                    row.fs:SetPoint("LEFT", 10, 0)
+                    row.wash = Theme:Plate(row, { radius = R.control, fill = C.pickWash, ring = false })
+                    row.wash:SetShown(false)
+                    row:SetScript("OnEnter", function(r) r.wash:SetShown(true) end)
+                    row:SetScript("OnLeave", function(r) r.wash:SetShown(false) end)
+                    p.rows[i] = row
+                end
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", 4, -4 - (i - 1) * ROW_H)
+                row:SetPoint("RIGHT", -4, 0)
+                local item = items[i + offset]
+                row:SetShown(item ~= nil)
+                if item then
+                    local active = item[1] == get()
+                    Theme:SetRole(row.fs, active and "labelBold" or "label", active and C.lite or C.text)
+                    local path = font and font(item[1])
+                    if path then row.fs:SetFont(path, Theme.fs.sm, "") end
+                    row.fs:SetText(item[2])
+                    row:SetScript("OnClick", function()
+                        set(item[1])
+                        p:Hide()
+                        b:Refresh()
+                        if onChange then onChange() end
+                    end)
+                end
+            end
+        end
+        p:SetScript("OnMouseWheel", function(_, delta)
+            offset = math.max(0, math.min(#items - ROWS, offset - delta))
+            draw()
+        end)
+        p:ClearAllPoints()
+        p:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -2)
+        p:SetSize(math.max(width, 160), 8 + math.min(ROWS, #items) * ROW_H)
+        draw()
+        p:Show()
+    end)
+    b:HookScript("OnHide", function(self) if popup and popup.owner == self then popup:Hide() end end)
+    return b
 end
 
 -- Field head inside a dialog (Anton 15) with an optional hint under it.
