@@ -32,4 +32,5 @@
 - Zweite Runde nach dem Spieltest: Blizzards XP-Balken bleibt aus (Verwalter versteckt statt Alpha), große Zahl im Glutring gerundet nach der Punkt-Regel (`Theme.Short`: 3.7, 466.8k, 1.37M), Ringbogen zeigt den Anteil (vorher leer bei 100 %), „1 Quelle“.
 - Weltkarte: Fläche unter der Karte (vorher schwebten Titel, Navigationsleiste und Questlog frei über der Welt).
 - Damage Meter: Einstellungsfenster `/bm meter` (wirkt sofort): Balkenfarbe (Klasse, Amber, Reihenfarben), Stärke der Füllung, Farbkante, Metallglanz, eigene Zeile hervorheben (Goldkante, Schimmer, beides), Zahlen in Anton oder Textschrift, Schriftgrößen, Kontur, Kopfzeile dunkel oder durchsichtig, Titelgröße, Rahmenlinie. Was Blizzards Edit Mode kann, steht nicht doppelt drin. Gemeinsame Bedienelemente in `Modules/Options/Widgets.lua` (`ns.UI`).
+- Quest-Tracker (`Skins/ObjectiveTracker.lua`): Kopfzeilen in Anton mit Haarlinie statt Metallbalken, Questtitel halbfett und Ziele in der Textschrift mit Schatten; Blizzards Farben und die Textgröße aus dem Edit Mode bleiben.
 

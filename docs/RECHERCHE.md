@@ -159,4 +159,6 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 - Gefunden und behoben: Schlagschatten wirkt als dunkler Hof (entfernt); Spielmenü-Knöpfe rot (Pool, jetzt Post-Hook auf `InitButtons`); Titel gelb bei Ruf/Fertigkeiten (`SetTitleColor`, jetzt Post-Hook); Blizzards XP-Balken blendet sich per Animation wieder ein (jetzt `StatusTrackingBarManager` versteckt); große Ringzahl ungerundet (`AbbreviateNumbers` rundet unter 1000 nicht, jetzt `Theme.Short`); Ringbogen leer (R1).
 - Offen aus den Bildern: Questfenster zeigt noch Blizzards Pergament mit dunkler Schrift (eigener Skin nötig: Pergament aus, Schriftfarben der Questtexte hell).
 | D7 | Damage Meter: Metallglanz-Linien hängen an der Füllung (Größe aus geheimen Werten). Erben sie den Secret-Aspekt ohne Fehler, auch im Kampf mit `addonCombatRestrictionsForced 1`? Eigene Zeile (`isLocalPlayer`) im Kampf erkannt? Reihenfarben: ist `entry.index` im Kampf Klartext? | DamageMeterSkin |
+| D8 | Quest-Tracker: Lesbarkeit über hellem Boden (Wüste, Schnee); Textgröße im Edit Mode ändern, bleibt die Schrift? Ziehen der Questzeilen, Klick auf POI | ObjectiveTracker |
+| D9 | `/bm meter`: jede Einstellung wirkt sofort, auch auf Zeilen, die erst später entstehen; Zurücksetzen | MeterOptions |
 

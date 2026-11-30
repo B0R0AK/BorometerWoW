@@ -22,6 +22,7 @@ ns.SkinLabels = {
         LootFrame = { "Beute", "Fenster" },
         StaticPopups = { "Dialoge", "Fenster" },
         Tooltips = { "Tooltips", "Fenster" },
+        ObjectiveTracker = { "Quest-Tracker", "Fenster" },
 
         MerchantFrame = { "Händler", "Händler & Post" },
         MailFrame = { "Briefkasten", "Händler & Post" },

@@ -27,6 +27,7 @@ Skins\Talents.lua
 Skins\Windows.lua
 Skins\Tooltips.lua
 Skins\Bags.lua
+Skins\ObjectiveTracker.lua
 Skins\Baganator.lua
 
 Modules\Options\Widgets.lua

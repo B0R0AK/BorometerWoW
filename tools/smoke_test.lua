@@ -845,4 +845,33 @@ test("meter: own row gets the gold edge, others keep their color", function()
     o.self = "edge"
 end)
 
+test("quest tracker: heads lose the bar art, fonts follow Blizzard's text size", function()
+    local tracker = CreateFrame("Frame", "ObjectiveTrackerFrame")
+    tracker.Header = w(); tracker.Header.Background, tracker.Header.Text = w(), w()
+    local quests = w(); quests.Header = w(); quests.Header.Background, quests.Header.Text = w(), w()
+    tracker.modules = { quests }
+    function tracker:AddModule(m) table.insert(self.modules, m) end
+    local function fontObj(size)
+        local f = w()
+        f.size = size
+        function f:GetFont() return "Fonts\\FRIZQT__.TTF", self.size end
+        function f:SetFont(p, s, fl) self.face = { p, s, fl } end
+        return f
+    end
+    ObjectiveTrackerLineFont, ObjectiveTrackerHeaderFont = fontObj(12), fontObj(14)
+    ObjectiveTrackerManager = { SetTextSize = function(_, n)
+        ObjectiveTrackerLineFont.size, ObjectiveTrackerHeaderFont.size = n, n + 2
+    end }
+    S.loaded.Blizzard_ObjectiveTracker = true
+    S.fire("ADDON_LOADED", "Blizzard_ObjectiveTracker")
+    assert(tracker.Header.Background.alpha == 0 and quests.Header.Background.alpha == 0)
+    assert(quests.Header.Text.font[1] == ns.Theme.display, "module heads in Anton")
+    assert(ObjectiveTrackerLineFont.face[1] == ns.Theme.body and ObjectiveTrackerHeaderFont.face[1] == ns.Theme.bodyBold)
+    local later = w(); later.Header = w(); later.Header.Background = w()
+    tracker:AddModule(later)
+    assert(later.Header.Background.alpha == 0, "modules added later")
+    ObjectiveTrackerManager:SetTextSize(16)
+    assert(ObjectiveTrackerLineFont.face[2] == 16.5 and ObjectiveTrackerHeaderFont.face[2] == 18, "Edit Mode size kept")
+end)
+
 print(("OK %d tests"):format(passed))
