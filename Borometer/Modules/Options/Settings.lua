@@ -153,6 +153,10 @@ local function buildGeneral()
     local function hidden() if ns.Hub then ns.Hub:ApplyHidden() end end
     s.check("Greifen/Wyvern an der Aktionsleiste", cfgGet("hide", "endCaps"), cfgSet("hide", "endCaps"), hidden)
     s.check("Taschenleiste (Öffnen mit Taste B)", cfgGet("hide", "bagBar"), cfgSet("hide", "bagBar"), hidden)
+    local rcStart = ns.Config:Get("raidcontrol").enabled
+    local rc = s.check("Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“", cfgGet("raidcontrol", "enabled"), cfgSet("raidcontrol", "enabled"))
+    rc.Refresh0 = rc.Refresh
+    function rc:Refresh() self:Refresh0(ns.Config:Get("raidcontrol").enabled ~= rcStart and L("nach /reload") or nil) end
 
     s.section("Rahmen", "Erfahrungsbalken und Glutring; im Edit Mode lassen sie sich ebenso ziehen")
     s.button("Rahmen verschieben", 170, function()

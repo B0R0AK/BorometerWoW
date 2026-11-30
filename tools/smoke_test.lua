@@ -984,6 +984,31 @@ test("skin overhaul: list rows, gold labels, sliders, bars, contrast", function(
     ScrollUtil = nil
 end)
 
+test("raid control: one button opens Blizzard's group manager beside it, the edge tab is gone", function()
+    local m = CreateFrame("Frame", "CompactRaidFrameManager")
+    m.Background, m.toggleButtonForward, m.toggleButtonBack = S.newWidget(), S.newWidget(), S.newWidget()
+    m.displayFrame = S.newWidget()
+    m.collapsed = true
+    function CompactRaidFrameManager_Expand() m.collapsed = false end
+    function CompactRaidFrameManager_Collapse() m.collapsed = true end
+    function CompactRaidFrameManager_Toggle()
+        if m.collapsed then CompactRaidFrameManager_Expand() else CompactRaidFrameManager_Collapse() end
+    end
+    function CompactRaidFrameManager_UpdateShown() end
+    m:Show()
+    S.loaded.Blizzard_CompactRaidFrames = true
+    S.fire("ADDON_LOADED", "Blizzard_CompactRaidFrames")
+    local b = BorometerRaidControl
+    assert(b and m.Background.alpha == 0, "button built, painted background off")
+    CompactRaidFrameManager_Collapse()
+    assert(m.alpha == 0, "closed: the edge tab is invisible")
+    b:GetScript("OnClick")(b)
+    assert(not m.collapsed and m.alpha == 1, "click opens the manager")
+    assert(m.points[1][2] == b, "manager beside the button")
+    b:GetScript("OnClick")(b)
+    assert(m.collapsed and m.alpha == 0, "second click closes it")
+end)
+
 -- design system (Borometer DESIGN.md) ----------------------------------------------------
 test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local owner, made = S.newWidget(), {}

@@ -157,3 +157,7 @@
 - Absorbschild in Schildblau statt Weiß. Auf dem weißen Lebensbalken des Priesters war der weiße Schild nicht zu sehen. Die Kante beim Überlauf ist hellblau und 3 px breit.
 - Behoben: Die eigenen Buff-Fenster brachen beim Start ab (Fehler „Font not set“). Die Schrift wird jetzt gesetzt, bevor Blizzard in die Felder schreibt.
 - Behoben: Fehler „ScrollBox.lua:595“ beim Charakter- und Bankfenster. Der Skin für Listenzeilen greift jetzt erst, wenn die Liste aufgebaut ist.
+- Gruppen-Steuerung als Knopf (Standard an, abschaltbar unter Allgemein → Blizzard ausblenden, wirkt nach /reload):
+  - Blizzards Lasche am linken Bildschirmrand ist weg. Ein Knopf „Gruppe“ bzw. „Raid“ öffnet die Gruppen-Steuerung (Markierungen, Bereitschaftscheck, Rollen) direkt darunter und schließt sie wieder.
+  - Der Knopf erscheint nur in einer Gruppe und lässt sich verschieben.
+  - Das Fenster selbst ist gestaltet: Fläche, Haarlinien statt der Trenner, Borometer-Schrift, Knöpfe und Klappmenüs.
