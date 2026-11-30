@@ -76,8 +76,8 @@ local function powerColor(unit)
 end
 
 -- Absorb shield (wish 30.11.2026): a second bar with the same maximum, its left edge on the end
--- of the health fill, clipped by the health bar. The engine does the sum; no secret value is
--- compared or added. What goes past full health is cut at the right edge.
+-- of the health fill. The engine does the sum; no secret value is compared or added. Past full
+-- health it runs on beside the bar (overflow, up to a third of the bar's width).
 local function updateAbsorb(f)
     local a = f.absorb
     if not a then return end
@@ -85,10 +85,6 @@ local function updateAbsorb(f)
     a:SetMinMaxValues(0, UnitHealthMax(u))
     local v = UnitGetTotalAbsorbs and UnitGetTotalAbsorbs(u)
     a:SetValue(v or 0)
-    -- The strip along the bottom: always visible, also at full health (tested 30.11.2026: at
-    -- 100 % the shield behind the fill was cut away entirely).
-    f.absorbStrip:SetMinMaxValues(0, UnitHealthMax(u))
-    f.absorbStrip:SetValue(v or 0)
 end
 
 local function updateHealth(f)
@@ -214,8 +210,10 @@ local function layout(f)
     f.health:SetHeight(o.health)
     -- The absorb bar spans the health bar's width (fixed numbers: the bar holds secret values,
     -- its size is not read back).
-    f.absorb:SetWidth(math.max(1, o.width - S.pad * 2 - (pw > 0 and (pw - S.pad + 2) or 0)))
+    local barW = math.max(1, o.width - S.pad * 2 - (pw > 0 and (pw - S.pad + 2) or 0))
+    f.absorb:SetWidth(barW)
     f.absorb:SetHeight(o.health)
+    f.absorbClip:SetWidth(barW + math.floor(barW / 3))
     if f.power then
         f.power:SetShown(hasPower)
         f.power:ClearAllPoints()
@@ -281,9 +279,13 @@ local function build(u)
     f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
     f.portraitPlate = Theme:Plate(f, { anchor = f.portrait, inset = -1, fill = C.comb, ring = C.hairStrong })
     f.health = bar(f, 1)
+    -- Overflow (wish 30.11.2026): the clip reaches a third of the bar past its right edge, so a
+    -- shield at full health shows beside the bar instead of being cut away.
     local clip = CreateFrame("Frame", nil, f.health)
-    clip:SetAllPoints(f.health)
+    clip:SetPoint("TOPLEFT", f.health, "TOPLEFT", 0, 0)
+    clip:SetPoint("BOTTOMLEFT", f.health, "BOTTOMLEFT", 0, 0)
     clip:SetClipsChildren(true)
+    f.absorbClip = clip
     clip:SetFrameLevel(f.health:GetFrameLevel() + 1)
     f.absorb = CreateFrame("StatusBar", nil, clip)
     f.absorb:SetStatusBarTexture(Theme.bar)
@@ -291,18 +293,6 @@ local function build(u)
     -- 30.11.2026: a blue strip at the bottom edge was taken for the power bar).
     f.absorb:SetStatusBarColor(C.inkHi[1], C.inkHi[2], C.inkHi[3], 0.45)
     f.absorb:SetPoint("TOPLEFT", f.health:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
-    f.absorbStrip = CreateFrame("StatusBar", nil, f.health)
-    f.absorbStrip:SetStatusBarTexture(Theme.bar)
-    f.absorbStrip:SetStatusBarColor(C.inkHi[1], C.inkHi[2], C.inkHi[3], 0.9)
-    f.absorbStrip:SetPoint("TOPLEFT", f.health, "TOPLEFT", 0, 0)
-    f.absorbStrip:SetPoint("TOPRIGHT", f.health, "TOPRIGHT", 0, 0)
-    f.absorbStrip:SetHeight(4)
-    local stripLane = f.absorbStrip:CreateTexture(nil, "BACKGROUND")
-    stripLane:SetPoint("BOTTOMLEFT", f.absorbStrip, "BOTTOMLEFT", 0, -1)
-    stripLane:SetPoint("BOTTOMRIGHT", f.absorbStrip, "BOTTOMRIGHT", 0, -1)
-    stripLane:SetHeight(1)
-    stripLane:SetColorTexture(0, 0, 0, 0)
-    f.absorbStrip:SetFrameLevel(f.health:GetFrameLevel() + 2)
     if u.key ~= "tot" then f.power = bar(f, 1) end
     local text = CreateFrame("Frame", nil, f)
     text:SetAllPoints(f)

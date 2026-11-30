@@ -1820,7 +1820,8 @@ test("own unit frames: secure buttons, values straight into the bars, secret hea
     f:GetScript("OnEvent")(f, "UNIT_HEALTH", "player")
     assert(issecretvalue(f.health.value), "secret health goes into the bar untouched")
     assert(f.absorb and issecretvalue(f.absorb.value), "secret absorb goes into the shield bar untouched")
-    assert(f.absorbStrip and issecretvalue(f.absorbStrip.value), "and into the strip, visible at full health")
+    assert(f.absorbClip and #f.absorbClip.points == 2 and f.absorbClip.points[2][1] == "BOTTOMLEFT",
+        "overflow: the clip is anchored left only, its width reaches past the bar")
     assert(f.absorb.points and f.absorb.points[1][2] == f.health:GetStatusBarTexture(), "shield starts at the end of the health fill")
     ns.Config:Get("ownframes").text = "both"
     ns.OwnFramesModule:Apply()
