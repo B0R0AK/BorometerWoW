@@ -1107,6 +1107,25 @@ test("own unit frames: pet, party and boss frames, shared settings, colour modes
     OF:Apply()
 end)
 
+test("minimap: head band below, combat fade on the holder", function()
+    local mm = ns:GetModule("Minimap")
+    local o = ns.Config:Get("minimap")
+    o.headPos = "bottom"
+    mm.AnchorHead()
+    if mm.head then assert(mm.head.points[1][1] == "TOPLEFT", "head under the map") end
+    o.headPos = "top"
+    mm.AnchorHead()
+    o.combatMode, o.combatAlpha = "fade", 0.4
+    S.inCombat = true
+    mm.SituationAlpha()
+    local box = (ns.MinimapTakeover and ns.MinimapTakeover:Holder()) or MinimapCluster
+    assert(box.alpha == 0.4, "dimmed in combat")
+    S.inCombat = false
+    mm.SituationAlpha()
+    assert(box.alpha == 1, "back after combat")
+    o.combatMode = "none"
+end)
+
 -- design system (Borometer DESIGN.md) ----------------------------------------------------
 test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local owner, made = S.newWidget(), {}

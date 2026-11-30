@@ -23,6 +23,14 @@ ns.Config:Register("minimap", {
     shapeMode = "mask", -- only mask; "size" was removed after the test (see sizeMode)
     show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true,
         diel = true },
+    -- Added 30.11.2026 (wish: place the buttons, hide in combat):
+    headPos = "top",        -- top | bottom (the head band above or below the map)
+    headMirror = false,     -- tracking and zone right, clock, compartment, calendar left
+    headItemScale = 1,      -- size of the head band's buttons
+    indicatorPos = "TOPLEFT", -- mail / crafting order indicator: a corner of the map
+    combatMode = "none",    -- none | fade | hide (in combat)
+    combatAlpha = 0.3,
+    instanceMode = "none",  -- none | fade | hide (in dungeons and raids)
 })
 
 -- Head band of the map card (tracking, zone, clock, calendar, compartment); height from settings.
@@ -66,6 +74,19 @@ end
 -- minimap grew to twice its height at 200 % while the items inside stayed small.
 local head
 
+-- The head band above or below the map (setting headPos).
+function M.AnchorHead()
+    if not head or not border then return end
+    head:ClearAllPoints()
+    if ns.Config:Get("minimap").headPos == "bottom" then
+        head:SetPoint("TOPLEFT", border, "BOTTOMLEFT", 0, 1)
+        head:SetPoint("TOPRIGHT", border, "BOTTOMRIGHT", 0, 1)
+    else
+        head:SetPoint("BOTTOMLEFT", border, "TOPLEFT", 0, -1)
+        head:SetPoint("BOTTOMRIGHT", border, "TOPRIGHT", 0, -1)
+    end
+end
+
 local function buildBorder()
     border = CreateFrame("Frame", nil, Minimap)
     border:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -3, 3)
@@ -80,8 +101,7 @@ local function buildBorder()
     head = CreateFrame("Frame", nil, takeover or MinimapCluster)
     head:SetHeight(HEAD())
     -- Flush on the rim: same width as the card, one pixel overlap so the rings meet.
-    head:SetPoint("BOTTOMLEFT", border, "TOPLEFT", 0, -1)
-    head:SetPoint("BOTTOMRIGHT", border, "TOPRIGHT", 0, -1)
+    M.AnchorHead()
     -- At the cluster's own level: its regions lie under the header items (children, one higher).
     head:SetFrameLevel((takeover or MinimapCluster):GetFrameLevel())
     M.headPlate = Theme:Plate(head, { grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
@@ -473,14 +493,25 @@ end
 local function layoutHead()
     if not head then return end
     ns.Combat:Defer(function()
+        local o = ns.Config:Get("minimap")
+        M.AnchorHead()
         local cluster = MinimapCluster
         local tracking = cluster and cluster.Tracking
-        place(tracking, "LEFT", head, "LEFT", 6, 0)
+        -- Size of the head band's buttons.
+        local sc = math.max(0.6, math.min(1.6, o.headItemScale or 1))
+        for _, f in ipairs({ tracking, GameTimeFrame, AddonCompartmentFrame, TimeManagerClockButton }) do
+            if Skin.IsWidget(f) and f.SetScale then f:SetScale(sc) end
+        end
+        -- Mirrored: tracking and zone on the right, the other buttons on the left.
+        local mirror = o.headMirror
+        local A, B = mirror and "RIGHT" or "LEFT", mirror and "LEFT" or "RIGHT"
+        local sign = mirror and 1 or -1
+        place(tracking, A, head, A, -sign * 6, 0)
         -- Switched-off items take no place in the row.
         local right
         local function after(frame)
             if not Skin.IsWidget(frame) or not frame:IsShown() then return end
-            place(frame, "RIGHT", right or head, right and "LEFT" or "RIGHT", -4, 0)
+            place(frame, B, right or head, right and A or B, sign * 4, 0)
             right = frame
         end
         after(GameTimeFrame)
@@ -490,9 +521,17 @@ local function layoutHead()
         if Skin.IsWidget(zone) then
             zone:ClearAllPoints()
             local left = Skin.IsWidget(tracking) and tracking:IsShown() and tracking or nil
-            zone:SetPoint("LEFT", left or head, left and "RIGHT" or "LEFT", 4, 0)
-            zone:SetPoint("RIGHT", right or head, right and "LEFT" or "RIGHT", -4, 0)
+            zone:SetPoint(A, left or head, left and B or A, -sign * 4, 0)
+            zone:SetPoint(B, right or head, right and A or B, sign * 4, 0)
             zone:SetHeight(HEAD() - 2)
+        end
+        -- Mail / crafting order indicator in a corner of the map.
+        local ind = cluster and cluster.IndicatorFrame
+        if Skin.IsWidget(ind) then
+            local c = o.indicatorPos or "TOPLEFT"
+            ind:ClearAllPoints()
+            ind:SetPoint(c, Minimap, c, c:find("LEFT") and 4 or -4, c:find("TOP") and -4 or 4)
+            ind:SetFrameLevel(Minimap:GetFrameLevel() + 5)
         end
         -- Blizzard gives the zone text a fixed 110 px; spanned over the button it truncates with
         -- an ellipsis instead of running under the clock (tested 30.11.2026).
@@ -502,11 +541,28 @@ local function layoutHead()
             MinimapZoneText:SetPoint("RIGHT", zone, "RIGHT", -2, 0)
             MinimapZoneText:SetHeight(HEAD() - 4)
             MinimapZoneText:SetWordWrap(false)
-            MinimapZoneText:SetJustifyH("LEFT")
+            MinimapZoneText:SetJustifyH(ns.Config:Get("minimap").headMirror and "RIGHT" or "LEFT")
         end
     end)
 end
 M.LayoutHead = layoutHead
+
+-- Combat and instances (wish 30.11.2026): the map fades or hides. Alpha on the holder (or the
+-- cluster), which is not protected; clicks stay possible.
+local function situationAlpha()
+    local o = ns.Config:Get("minimap")
+    local alpha = 1
+    local function mode(m)
+        if m == "hide" then alpha = 0 elseif m == "fade" then alpha = math.min(alpha, o.combatAlpha or 0.3) end
+    end
+    if InCombatLockdown() or (UnitAffectingCombat and UnitAffectingCombat("player")) then mode(o.combatMode) end
+    local inInstance, kind = false, nil
+    if IsInInstance then inInstance, kind = IsInInstance() end
+    if inInstance and (kind == "party" or kind == "raid") then mode(o.instanceMode) end
+    local box = (ns.MinimapTakeover and ns.MinimapTakeover:Holder()) or MinimapCluster
+    if box and box.SetAlpha then box:SetAlpha(alpha) end
+end
+M.SituationAlpha = situationAlpha
 
 -- Re-applies shape and switches (options panel).
 function M:Apply()
@@ -671,6 +727,9 @@ function M:OnEnable()
     end
     M:Apply()
     ns.Events:Register("MINIMAP_UPDATE_ZOOM", M, onZoom)
+    for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
+        ns.Events:Register(e, M, function() C_Timer.After(0, situationAlpha) end)
+    end
     if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
         EventRegistry:RegisterCallback("EditMode.Enter", function() ns.Combat:Defer(fitClamp) end, M)
     end

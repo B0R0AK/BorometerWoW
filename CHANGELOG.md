@@ -210,3 +210,6 @@
   - Restzeit-Balken am unteren Rand des Symbols, Höhe 1–8 px.
   - Fläche hinter dem Fenster mit Deckkraft. Wahlweise ist das Fenster erst sichtbar, wenn die Maus darüber ist.
   - Hervorgehobene Buffs (nach /reload): Kurze eigene Buffs wie Procs, bis zu einer wählbaren Gesamtdauer, erscheinen zusätzlich groß in einem eigenen Fenster mit allen Einstellungen der anderen. In der normalen Buffleiste bleiben sie trotzdem, weil Blizzards Auren-Behälter keinen Filter „länger als“ kennt.
+- Minimap, mehr Einstellungen:
+  - Knöpfe: Die Kopfleiste steht über oder unter der Karte. Gespiegelt stehen Zone und Lupe rechts, Uhr, Addon-Fach und Kalender links. Die Größe der Knöpfe ist einstellbar, das Post- und Handwerkssymbol sitzt in einer wählbaren Ecke der Karte.
+  - Kampf und Instanzen: Die Karte bleibt normal, dunkelt ab oder blendet sich aus, getrennt für Kampf und für Dungeons und Raids. Die Deckkraft beim Abdunkeln ist einstellbar.

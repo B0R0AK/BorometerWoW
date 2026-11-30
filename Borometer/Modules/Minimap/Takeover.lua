@@ -30,12 +30,18 @@ function T:Layout(head)
     Minimap:SetSize(size, size)
     holder:SetSize(size + 6, size * keep + 6 + head)
     Minimap:ClearAllPoints()
-    Minimap:SetPoint("CENTER", holder, "CENTER", 0, -head / 2)
+    -- The head band takes its height above the map, or below it (headPos "bottom").
+    local below = o.headPos == "bottom"
+    Minimap:SetPoint("CENTER", holder, "CENTER", 0, below and head / 2 or -head / 2)
     holder:SetScale(math.max(0.5, math.min(2, o.mapScale or 1)))
     -- Keep the whole square on screen: the game draws a minimap that reaches past the screen edge
     -- shifted, which left an empty stripe (tested 30.11.2026). Insets widen the clamp rect.
     local extra = size * (1 - keep) / 2
-    holder:SetClampRectInsets(0, 0, math.max(0, extra - head), -extra)
+    if below then
+        holder:SetClampRectInsets(0, 0, extra, -math.max(0, extra - head))
+    else
+        holder:SetClampRectInsets(0, 0, math.max(0, extra - head), -extra)
+    end
 end
 
 -- Reparents the map and the header items once. Returns the holder or nil (takeover off).

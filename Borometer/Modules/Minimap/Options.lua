@@ -154,6 +154,24 @@ local function build()
     row("Deckkraft", UI.Stepper(panel, getter("cardAlpha"), setter("cardAlpha"), 0.2, 1, 0.05, pct, onChange))
     y = y - 6
 
+    section("Knöpfe")
+    row("Kopfleiste", UI.Choice(panel, { { "top", "Über der Karte" }, { "bottom", "Unter der Karte" } },
+        getter("headPos"), setter("headPos"), onChange))
+    check("Gespiegelt (Zone rechts, Uhr und Kalender links)", getter("headMirror"), setter("headMirror"))
+    row("Größe der Knöpfe", UI.Stepper(panel, getter("headItemScale"), setter("headItemScale"), 0.6, 1.6, 0.05, pct, onChange))
+    row("Post- und Handwerkssymbol", UI.Choice(panel, { { "TOPLEFT", "Oben links" }, { "TOPRIGHT", "Oben rechts" },
+        { "BOTTOMLEFT", "Unten links" }, { "BOTTOMRIGHT", "Unten rechts" } }, getter("indicatorPos"), setter("indicatorPos"), onChange))
+    y = y - 6
+
+    section("Kampf und Instanzen")
+    local MODES = { { "none", "Normal" }, { "fade", "Abdunkeln" }, { "hide", "Ausblenden" } }
+    local mm0 = ns:GetModule("Minimap")
+    local function situ() Options:Refresh() if mm0.SituationAlpha then mm0.SituationAlpha() end end
+    row("Im Kampf", UI.Choice(panel, MODES, getter("combatMode"), setter("combatMode"), situ))
+    row("In Dungeons und Raids", UI.Choice(panel, MODES, getter("instanceMode"), setter("instanceMode"), situ))
+    row("Deckkraft beim Abdunkeln", UI.Stepper(panel, getter("combatAlpha"), setter("combatAlpha"), 0.1, 0.9, 0.05, pct, situ))
+    y = y - 6
+
     section("Karte")
     check("Zoomen mit dem Mausrad", getter("wheelZoom"), setter("wheelZoom"))
     row("Automatisch herauszoomen", UI.Stepper(panel, getter("autoZoom"), setter("autoZoom"), 0, 60, 5,
