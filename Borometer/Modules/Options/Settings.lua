@@ -473,8 +473,16 @@ local function buildAuraLook()
     local on = s.check("Eigene Buff- und Debuff-Fenster (Blizzards aus)", cfgGet("playerauras", "enabled"), cfgSet("playerauras", "enabled"))
     on.Refresh0 = on.Refresh
     function on:Refresh() self:Refresh0(ns.Config:Get("playerauras").enabled ~= start and L("nach /reload") or nil) end
-    s.row("Fenster", UI.Choice(f, { { "buffs", "Buffs" }, { "debuffs", "Debuffs" } },
+    s.row("Fenster", UI.Choice(f, { { "buffs", "Buffs" }, { "debuffs", "Debuffs" }, { "highlight", "Hervorgehoben" } },
         function() return kind end, function(v) kind = v end, function() s.refresh() end))
+    local hl = s.check("Hervorgehobene Buffs: kurze eigene Buffs (Procs) zusätzlich groß", cfgGet("playerauras", "highlightOn"),
+        cfgSet("playerauras", "highlightOn"))
+    local hlStart = ns.Config:Get("playerauras").highlightOn
+    hl.Refresh0 = hl.Refresh
+    function hl:Refresh() self:Refresh0(ns.Config:Get("playerauras").highlightOn ~= hlStart and L("nach /reload") or nil) end
+    s.row("Hervorgehoben bis", UI.Stepper(f, function() return PA.KindConfig("highlight").maxDur end,
+        function(v) PA.KindConfig("highlight").maxDur = v end, 5, 300, 5,
+        function(v) return ("%d\194\160s"):format(v) end, apply))
 
     s.section("Größe und Raster")
     s.row("Symbolgröße", UI.Stepper(f, kg("size"), ks("size"), 16, 64, 1, px, apply))
@@ -492,6 +500,27 @@ local function buildAuraLook()
     s.row("Stapelzahl", UI.Choice(f, { { "BOTTOMRIGHT", "Unten rechts" }, { "TOPRIGHT", "Oben rechts" },
         { "CENTER", "Mitte" } }, kg("countPos"), ks("countPos"), apply))
     s.row("Größe der Stapel", UI.Stepper(f, kg("countSize"), ks("countSize"), 9, 24, 0.5, pt, apply))
+
+    s.section("Schrift und Format")
+    local function fontChoices()
+        local out = { { "body", "Text (Borometer)" }, { "display", "Zahlen (Anton)" } }
+        for _, c in ipairs(ns.Look:FontChoices()) do if c[1] ~= "borometer" then out[#out + 1] = c end end
+        return out
+    end
+    local EDGES = { { "outline", "Kontur" }, { "thick", "Dick" }, { "shadow", "Schatten" }, { "none", "Ohne" } }
+    s.row("Schrift der Zeit", UI.Dropdown(f, 220, fontChoices, kg("timerFont"), ks("timerFont"), apply))
+    s.row("Rand der Zeit", UI.Choice(f, EDGES, kg("timerEdge"), ks("timerEdge"), apply))
+    s.row("Zeitformat", UI.Choice(f, { { "short", "Kurz (45s, 2m)" }, { "long", "Lang (1 Min 30 Sek)" } },
+        kg("timerFormat"), ks("timerFormat"), apply))
+    s.row("Schrift der Stapel", UI.Dropdown(f, 220, fontChoices, kg("countFont"), ks("countFont"), apply))
+    s.row("Rand der Stapel", UI.Choice(f, EDGES, kg("countEdge"), ks("countEdge"), apply))
+    s.check("Restzeit-Balken am unteren Rand", kg("bar"), ks("bar"), apply)
+    s.row("Höhe des Balkens", UI.Stepper(f, kg("barHeight"), ks("barHeight"), 1, 8, 1, px, apply))
+
+    s.section("Fläche")
+    s.check("Fläche hinter dem Fenster", kg("bg"), ks("bg"), apply)
+    s.row("Deckkraft der Fläche", UI.Stepper(f, kg("bgAlpha"), ks("bgAlpha"), 0.1, 1, 0.05, pct, apply))
+    s.check("Erst bei Maus darüber zeigen", kg("fade"), ks("fade"), apply)
 
     s.section("Sortierung und Filter")
     s.row("Sortieren nach", UI.Choice(f, { { "time", "Restzeit" }, { "name", "Name" }, { "default", "Blizzard" } },

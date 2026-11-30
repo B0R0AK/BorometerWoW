@@ -940,6 +940,14 @@ test("player auras: own windows on Blizzard's aura container, options reach grou
     assert(made[1].SetFlowLayoutGrowthDirection_[1] == 1, "grows right")
     assert(BuffFrame and BuffFrame.bmHidden, "Blizzard's buffs hidden")
     k.sort, k.ownOnly, k.max, k.growX = "time", false, 40, "left"
+    local h = PA.KindConfig("highlight")
+    assert(h.maxDur == 30 and h.ownOnly and h.timerFormat == "short", "highlight defaults")
+    k.bg, k.fade = true, true
+    PA:Apply()
+    assert(BorometerAuraHolder_buffs.poll, "fade polls the mouse while on")
+    k.bg, k.fade = false, false
+    PA:Apply()
+    assert(not BorometerAuraHolder_buffs.poll, "and stops when off")
 end)
 
 test("skin overhaul: list rows, gold labels, sliders, bars, contrast", function()

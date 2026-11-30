@@ -205,3 +205,8 @@
   - Farben: Lebensfarbe nach Klasse, Reaktion, fest (Jade, Gold, Frost, Karmin, Rauch) oder nach Leben (Verlauf rot → bernstein → grün, auch im Kampf), Hintergrund dunkel, schwarz oder rot für verlorenes Leben, Kraftfarbe nach Art oder Akzent, Balkentextur auch aus LibSharedMedia.
   - Texte je Fenster: Name, Leben, Stufe und Kraft als Text einzeln, Anordnung (Name links, rechts, Mitte) und Schriftgröße.
   - Neue Fenster: Begleiter, Gruppe 1–4 (im Schlachtzug ausgeblendet, wahlweise sichtbar) und Boss 1–5. Gruppe und Boss stehen untereinander, verschiebbar als Block, mit Abstand. Blizzards Gruppen- und Bossfenster sind dann aus, raidartige Gruppenfenster bleiben Blizzards.
+- Eigene Buff-Fenster, mehr Einstellungen:
+  - Schrift und Format: Schriftart und Rand (Kontur, dick, Schatten, ohne) für Zeit und Stapel getrennt, Zeitformat kurz (45s) oder lang (1 Min 30 Sek).
+  - Restzeit-Balken am unteren Rand des Symbols, Höhe 1–8 px.
+  - Fläche hinter dem Fenster mit Deckkraft. Wahlweise ist das Fenster erst sichtbar, wenn die Maus darüber ist.
+  - Hervorgehobene Buffs (nach /reload): Kurze eigene Buffs wie Procs, bis zu einer wählbaren Gesamtdauer, erscheinen zusätzlich groß in einem eigenen Fenster mit allen Einstellungen der anderen. In der normalen Buffleiste bleiben sie trotzdem, weil Blizzards Auren-Behälter keinen Filter „länger als“ kennt.

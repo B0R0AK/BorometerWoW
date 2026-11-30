@@ -15,6 +15,11 @@ ns.PlayerAurasModule = M
 local Theme = ns.Theme
 local C = Theme.color
 
+-- Shared additions (wish 30.11.2026): fonts and outlines of time and stacks, time format, a
+-- duration bar under the icon, a surface behind the window and fading until the mouse is over it.
+local EXTRA = { timerFont = "body", timerEdge = "outline", countFont = "display", countEdge = "outline",
+    timerFormat = "short", bar = false, barHeight = 3, bg = false, bgAlpha = 0.6, fade = false }
+
 local KIND_DEFAULTS = {
     buffs = { size = 32, perRow = 12, spacing = 4, rowSpacing = 16, growX = "left", growY = "down", max = 40,
         sort = "time", reverse = false, ownOnly = false, hidePermanent = false, timer = true, timerPos = "below",
@@ -23,8 +28,15 @@ local KIND_DEFAULTS = {
     debuffs = { size = 40, perRow = 8, spacing = 5, rowSpacing = 16, growX = "left", growY = "down", max = 16,
         sort = "time", reverse = false, ownOnly = false, hidePermanent = false, timer = true, timerPos = "below",
         timerSize = 12, countPos = "BOTTOMRIGHT", countSize = 14, dispel = true, swipe = true, expiry = true },
+    -- Highlight: short own buffs (procs) large in a window of their own, in addition to the buff
+    -- window (Blizzard's container has no "longer than" filter, so they show in both).
+    highlight = { size = 46, perRow = 6, spacing = 6, rowSpacing = 18, growX = "right", growY = "down", max = 6,
+        sort = "time", reverse = false, ownOnly = true, hidePermanent = true, maxDur = 30, timer = true,
+        timerPos = "below", timerSize = 14, countPos = "BOTTOMRIGHT", countSize = 16, dispel = false, swipe = true,
+        expiry = true, enchants = false },
 }
-ns.Config:Register("playerauras", { enabled = true, buffs = {}, debuffs = {} })
+for _, d in pairs(KIND_DEFAULTS) do for k, v in pairs(EXTRA) do if d[k] == nil then d[k] = v end end end
+ns.Config:Register("playerauras", { enabled = true, highlightOn = false, buffs = {}, debuffs = {}, highlight = {} })
 
 local function cfg() return ns.Config:Get("playerauras") end
 local function kcfg(kind)
@@ -37,9 +49,9 @@ local function kcfg(kind)
 end
 M.KindConfig = kcfg
 
-local FILTER = { buffs = "HELPFUL", debuffs = "HARMFUL" }
+local FILTER = { buffs = "HELPFUL", debuffs = "HARMFUL", highlight = "HELPFUL" }
 local GROUP = "all"
-local holders, containers, buttons = {}, {}, { buffs = {}, debuffs = {} }
+local holders, containers, buttons = {}, {}, { buffs = {}, debuffs = {}, highlight = {} }
 local active = false
 
 local function sortMethod(o)
@@ -60,6 +72,7 @@ local function candidateFilters(o)
     if o.ownOnly then f.isFromPlayerOrPlayerPet = true end
     -- Any maxDuration hides permanent auras (Blizzard's note); one day keeps every timed aura.
     if o.hidePermanent then f.maxDuration = 86400 end
+    if o.maxDur and o.maxDur > 0 then f.maxDuration = o.maxDur end
     return next(f) and f or nil
 end
 
@@ -81,6 +94,42 @@ end
 local function timerInk()
     local d = ns.Config:Get("auralook").durationColor
     return (d == "accent" and C.lite) or (d == "white" and C.inkHi) or C.inkSoft
+end
+
+local function face(key, fallback)
+    if key == "display" then return Theme.display end
+    if key == "body" or key == nil then return fallback or Theme.body end
+    return ns.Look and ns.Look:FontPath(key) or fallback or Theme.body
+end
+
+local function setFont(fs, file, size, edge)
+    local flags = (edge == "outline" and "OUTLINE") or (edge == "thick" and "THICKOUTLINE") or ""
+    fs:SetFont(file, size, flags)
+    if edge == "shadow" then
+        fs:SetShadowColor(0, 0, 0, 1)
+        fs:SetShadowOffset(1, -1)
+    else
+        fs:SetShadowOffset(0, 0)
+    end
+end
+
+-- Long time format ("1 Min 30 Sek"): Blizzard's seconds formatter with whole words and two units.
+local longFormatter
+local function formatter(o)
+    if o.timerFormat ~= "long" then return nil end
+    if longFormatter == nil then
+        longFormatter = false
+        if C_StringUtil and C_StringUtil.CreateSecondsFormatter then
+            local ok, f = pcall(C_StringUtil.CreateSecondsFormatter)
+            if ok and f then
+                pcall(f.SetDefaultAbbreviation, f, Enum.SecondsFormatterAbbreviation and Enum.SecondsFormatterAbbreviation.Truncate)
+                pcall(f.SetDesiredUnitCount, f, 2)
+                pcall(f.SetMinInterval, f, Enum.SecondsFormatterInterval and Enum.SecondsFormatterInterval.Seconds)
+                longFormatter = f
+            end
+        end
+    end
+    return longFormatter or nil
 end
 
 -- The look of one button, from the settings; also used to restyle existing buttons (out of combat).
@@ -155,6 +204,16 @@ local function build(b, kind)
     p.count:SetFont(Theme.display, kcfg(kind).countSize, Theme:Flags("OUTLINE"))
     p.count:SetJustifyH("RIGHT")
     b:SetApplicationCount(p.count)
+    p.durBar = CreateFrame("StatusBar", nil, top)
+    p.durBar:SetStatusBarTexture(Theme.bar)
+    p.durBar:SetStatusBarColor(C.amber[1], C.amber[2], C.amber[3], 1)
+    p.durBar:SetPoint("BOTTOMLEFT", p.icon, "BOTTOMLEFT", 0, 0)
+    p.durBar:SetPoint("BOTTOMRIGHT", p.icon, "BOTTOMRIGHT", 0, 0)
+    p.durBar:SetHeight(3)
+    p.durBar:Hide()
+    local durLane = p.durBar:CreateTexture(nil, "BACKGROUND")
+    durLane:SetAllPoints()
+    durLane:SetColorTexture(0, 0, 0, 0.6)
     -- Dispel colour as a 2px frame around the icon (debuffs: magic, curse, poison, disease).
     p.edges = {}
     for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 2 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 2 },
@@ -182,7 +241,7 @@ local function build(b, kind)
     a:SetFromAlpha(0)
     a:SetToAlpha(0.35)
     a:SetDuration(0.6)
-    if kind == "buffs" and type(b.SetCancelAuraButtons) == "function" then b:SetCancelAuraButtons("RightButtonUp") end
+    if kind ~= "debuffs" and type(b.SetCancelAuraButtons) == "function" then b:SetCancelAuraButtons("RightButtonUp") end
     if type(b.SetTooltipAnchorPoint) == "function" then b:SetTooltipAnchorPoint("ANCHOR_BOTTOMLEFT") end
     buttons[kind][#buttons[kind] + 1] = b
     style(b, kind)
@@ -202,15 +261,35 @@ local function flow(kind)
     local pt = anchorPoint(o)
     c:SetPoint(pt, holders[kind], pt, 0, 0)
     local rows = math.max(1, math.ceil(math.min(o.max, o.perRow * 2) / o.perRow))
-    holders[kind]:SetSize(o.perRow * (o.size + o.spacing) - o.spacing, rows * (o.size + lineGap(o)))
+    local h = holders[kind]
+    h:SetSize(o.perRow * (o.size + o.spacing) - o.spacing, rows * (o.size + lineGap(o)))
+    -- Surface behind the window, and fading until the mouse is over it (on the holder: the
+    -- container and its buttons may not be touched while auras are secret).
+    if h.bg then
+        h.bg:SetShown(o.bg and true or false)
+        h.bg:SetFill(C.pitch, o.bgAlpha)
+    end
+    if o.fade and not h.poll then
+        h.poll = ns.Scheduler:Every(0.2, function()
+            h:SetAlpha((MouseIsOver and MouseIsOver(h)) and 1 or 0)
+        end, M)
+    elseif not o.fade and h.poll then
+        ns.Scheduler:Cancel(h.poll)
+        h.poll = nil
+        h:SetAlpha(1)
+    end
 end
 
 local function create(kind)
     local o = kcfg(kind)
     local holder = CreateFrame("Frame", "BorometerAuraHolder_" .. kind, UIParent)
     holders[kind] = holder
-    local default = kind == "buffs" and { "TOPRIGHT", "TOPRIGHT", -240, -16 } or { "TOPRIGHT", "TOPRIGHT", -240, -150 }
-    ns.Mover:Register(holder, "PlayerAuras_" .. kind, default, kind == "buffs" and "Buffs" or "Debuffs")
+    holder.bg = Theme:Plate(holder, { radius = Theme.radius.popover, fill = C.pitch, alpha = 0.6, ring = C.hair, inset = -6 })
+    holder.bg:SetShown(false)
+    local DEFAULTS = { buffs = { "TOPRIGHT", "TOPRIGHT", -240, -16 }, debuffs = { "TOPRIGHT", "TOPRIGHT", -240, -150 },
+        highlight = { "CENTER", "CENTER", 0, -120 } }
+    local LABELS = { buffs = "Buffs", debuffs = "Debuffs", highlight = "Hervorgehobene Buffs" }
+    ns.Mover:Register(holder, "PlayerAuras_" .. kind, DEFAULTS[kind], LABELS[kind])
     local c = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
     containers[kind] = c
     c:SetUnit("player")
@@ -250,6 +329,7 @@ function M:Apply()
     ns.Combat:Defer(function()
         applyKind("buffs")
         applyKind("debuffs")
+        applyKind("highlight")
     end)
 end
 
@@ -258,7 +338,7 @@ function M:IsActive() return active end
 -- Tests only: forget the built windows so OnEnable builds them again.
 function M._reset()
     active = false
-    buttons = { buffs = {}, debuffs = {} }
+    buttons = { buffs = {}, debuffs = {}, highlight = {} }
 end
 
 -- Blizzard's buff and debuff frames stay hidden (Edit Mode and the panel code show them again).
@@ -280,6 +360,7 @@ function M:OnEnable()
         local ok, err = pcall(function()
             create("buffs")
             create("debuffs")
+            if cfg().highlightOn then create("highlight") end
         end)
         if not ok then
             ns.Debug.Print(ns.L("Eigene Buff-Fenster nicht verfügbar, Blizzards bleiben: %s"):format(tostring(err)))
