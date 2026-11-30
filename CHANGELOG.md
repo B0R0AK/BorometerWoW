@@ -130,3 +130,10 @@
 - Skin für das Vermächtnis-Fenster (Legacy, nur Forever): Fortschrittsleiste mit Belohnungskarten, Legacy-Herausforderungen mit Kategorienliste und Karten, Baumseite. Die gemalten Hintergründe sind aus, Karten und Listenknöpfe stehen auf Borometer-Flächen, die Fortschrittsbalken sind bernsteinfarben. Die gewählte Kategorie und die gewählte Karte bekommen den goldenen Rand.
 - Minimap-Markierungen: Ein fehlerhafter Rahmen eines anderen Addons hält den Filter nicht mehr auf. `/bm minimap pins` nennt den letzten Fehler.
 - Weltkarte: Der Knopf zum Vergrößern zeigt ein Quadrat, der zum Verkleinern einen Strich. Vorher zeigten beide ein „×“ wie der Schließen-Knopf.
+- Eigene Buff- und Debuff-Fenster (Standard an, abschaltbar, wirkt nach /reload). Gebaut auf Blizzards Auren-Behälter aus 12.1, der die Auren auch im Kampf sicher sortiert, filtert und aktualisiert. Einstellbar je Fenster:
+  - Größe, Symbole pro Reihe, Höchstzahl, Abstand, Reihenabstand, Wachstum nach links oder rechts und oben oder unten.
+  - Restzeit an oder aus, unter oder auf dem Symbol, Größe und Farbe. Stapelzahl unten rechts, oben rechts oder in der Mitte, mit eigener Größe.
+  - Sortierung nach Restzeit, Name oder Blizzard, auch umgekehrt. Filter „Nur eigene“ und „Dauerhafte ausblenden“.
+  - Rand in der Farbe des Typs (Magie, Fluch, Gift, Krankheit), Ablauf-Spirale, goldenes Pulsieren kurz vor Ablauf, Rahmenfarbe, eckiger Zuschnitt.
+  - Rechtsklick bricht einen Buff ab, Tooltip wie bei Blizzard. Waffenverzauberungen stehen bei den Buffs. Ort über „Verschieben“.
+  - Blizzards Buff- und Debuffleiste sind dann aus.

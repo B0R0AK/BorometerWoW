@@ -876,6 +876,70 @@ test("legacy system: pages lose their art, pooled cards and categories styled by
     LegacySystemFrame, LegacyChallengeTemplateMixin, LegacyChallengeCategoryMixin = nil, nil, nil
 end)
 
+test("player auras: own windows on Blizzard's aura container, options reach groups and buttons", function()
+    local origCreate = CreateFrame
+    local made = {}
+    AuraContainerSortMethod = { Default = 0, Expiration = 4, Name = 6 }
+    AuraContainerSortDirection = { Normal = 0, Reverse = 1 }
+    AnchorUtil = AnchorUtil or {}
+    AnchorUtil.FlowDirection = { Left = -1, Right = 1, Up = 1, Down = -1 }
+    Enum.CustomAuraButtonDispelTypeTextureStyle = { PreserveAsset = 3 }
+    local function fakeButton()
+        local b = origCreate("Button")
+        for _, m in ipairs({ "SetIcon", "SetApplicationCount", "SetDurationText", "ClearDurationText",
+            "SetDurationCooldown", "ClearDurationCooldown", "ClearDispelTypeTextures", "ClearPandemicRegions",
+            "ClearPandemicActiveAnimations", "AddPandemicRegion", "AddPandemicActiveAnimation" }) do
+            b[m] = function(self, x) self[m .. "_"] = x or true end
+        end
+        b.dispel = 0
+        function b:AddDispelTypeTexture() self.dispel = self.dispel + 1 end
+        function b:SetCancelAuraButtons(v) self.cancel = v end
+        return b
+    end
+    CreateFrame = function(kind, name, parent, template)
+        if kind == "AuraContainer" then
+            local c = origCreate("Frame", name, parent)
+            c.groups = {}
+            function c:SetUnit(u) self.unit = u end
+            function c:AddAuraGroup(key, filter, o)
+                self.groups[key] = { filter = filter, o = o }
+                self.button = fakeButton()
+                o.initializeFrame(self.button)
+            end
+            for _, m in ipairs({ "SetFlowLayoutAnchorPoint", "SetFlowLayoutGrowthDirection", "SetFlowLayoutMaximumLineSize",
+                "SetAuraGroupSortMethod", "SetAuraGroupCandidateFilters", "SetAuraGroupMaxFrameCount", "SetAuraGroupLayout" }) do
+                c[m] = function(self, ...) self[m .. "_"] = { ... } end
+            end
+            made[#made + 1] = c
+            return c
+        end
+        return origCreate(kind, name, parent, template)
+    end
+    local PA = ns.PlayerAurasModule
+    ns.Config:Get("playerauras").enabled = true
+    PA._reset()
+    BuffFrame = BuffFrame or origCreate("Frame", "BuffFrame")
+    PA:OnEnable()
+    CreateFrame = origCreate
+    assert(PA:IsActive(), "own windows on")
+    assert(#made == 2 and made[1].unit == "player", "two containers on the player: " .. #made .. " " .. tostring(made[1] and made[1].unit))
+    assert(made[1].groups.all.filter == "HELPFUL" and made[2].groups.all.filter == "HARMFUL")
+    local o = made[1].groups.all.o
+    assert(o.sortMethod == 4 and o.maxFrameCount == 40 and o.layout.elementWidth == 32, "buff defaults")
+    local b = made[1].button
+    assert(b.bm and b.SetIcon_ and b.cancel == "RightButtonUp", "buff button built, right click cancels")
+    assert(made[2].button.dispel == 4, "debuffs: dispel colour frame")
+    local k = PA.KindConfig("buffs")
+    k.sort, k.ownOnly, k.max, k.growX = "name", true, 20, "right"
+    PA:Apply()
+    assert(made[1].SetAuraGroupSortMethod_[2] == 6, "sort by name")
+    assert(made[1].SetAuraGroupCandidateFilters_[2].isFromPlayerOrPlayerPet == true, "own only")
+    assert(made[1].SetAuraGroupMaxFrameCount_[2] == 20)
+    assert(made[1].SetFlowLayoutGrowthDirection_[1] == 1, "grows right")
+    assert(BuffFrame and BuffFrame.bmHidden, "Blizzard's buffs hidden")
+    k.sort, k.ownOnly, k.max, k.growX = "time", false, 40, "left"
+end)
+
 -- design system (Borometer DESIGN.md) ----------------------------------------------------
 test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local owner, made = S.newWidget(), {}
@@ -1659,6 +1723,7 @@ end)
 test("holders: Blizzard frames in Borometer frames (base methods, re-placed, scaled), custom skins", function()
     local bf = BuffFrame or CreateFrame("Frame", "BuffFrame")
     BuffFrame = bf
+    ns.Config:Get("playerauras").enabled = false  -- Blizzard's buff bar in a holder (own windows off)
     local baseCalls = 0
     function bf:SetPointBase(...) baseCalls = baseCalls + 1; self.basePoint = { ... } end
     function bf:ClearAllPointsBase() end

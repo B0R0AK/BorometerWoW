@@ -420,23 +420,73 @@ local function buildHolders()
     return s.finish()
 end
 
--- Look of Blizzard's buff and debuff buttons (Skins/Auras.lua).
+-- Buffs and debuffs: Borometer's own windows (Modules/Auras/PlayerAuras.lua) with grid, time,
+-- sorting, filters and expiry per kind; the shared look (ring, timer ink, crop) also styles
+-- Blizzard's buttons when the own windows are off (Skins/Auras.lua).
 local function buildAuraLook()
     local s, f = sheet(CONTENT_W)
     local UI = ns.UI
-    local function apply() if ns.Skin.ApplyAuras then ns.Skin.ApplyAuras() end s.refresh() end
+    local PA = ns.PlayerAurasModule
+    local kind = "buffs"
+    local function apply()
+        if ns.Skin.ApplyAuras then ns.Skin.ApplyAuras() end
+        if PA then PA:Apply() end
+        s.refresh()
+    end
     local function g(k) return cfgGet("auralook", k) end
     local function st(k) return cfgSet("auralook", k) end
+    local function kg(k) return function() return PA.KindConfig(kind)[k] end end
+    local function ks(k) return function(v) PA.KindConfig(kind)[k] = v end end
     local function pt(v) return ("%s pt"):format(v) end
-    s.section("Buffs und Debuffs", "Aussehen der Symbole")
+    local function px(v) return ("%d\194\160px"):format(v) end
+    local function n(v) return ("%d"):format(v) end
+    local start = ns.Config:Get("playerauras").enabled
+
+    s.section("Borometer-Buff-Fenster", "Eigene Fenster für Buffs und Debuffs; Blizzard ordnet, filtert und aktualisiert sie auch im Kampf")
+    local on = s.check("Eigene Buff- und Debuff-Fenster (Blizzards aus)", cfgGet("playerauras", "enabled"), cfgSet("playerauras", "enabled"))
+    on.Refresh0 = on.Refresh
+    function on:Refresh() self:Refresh0(ns.Config:Get("playerauras").enabled ~= start and L("nach /reload") or nil) end
+    s.row("Fenster", UI.Choice(f, { { "buffs", "Buffs" }, { "debuffs", "Debuffs" } },
+        function() return kind end, function(v) kind = v end, function() s.refresh() end))
+
+    s.section("Größe und Raster")
+    s.row("Symbolgröße", UI.Stepper(f, kg("size"), ks("size"), 16, 64, 1, px, apply))
+    s.row("Pro Reihe", UI.Stepper(f, kg("perRow"), ks("perRow"), 1, 24, 1, n, apply))
+    s.row("Höchstens", UI.Stepper(f, kg("max"), ks("max"), 1, 40, 1, n, apply))
+    s.row("Abstand", UI.Stepper(f, kg("spacing"), ks("spacing"), 0, 20, 1, px, apply))
+    s.row("Reihenabstand", UI.Stepper(f, kg("rowSpacing"), ks("rowSpacing"), 0, 30, 1, px, apply))
+    s.row("Wachsen nach", UI.Choice(f, { { "left", "Links" }, { "right", "Rechts" } }, kg("growX"), ks("growX"), apply))
+    s.row("Neue Reihe", UI.Choice(f, { { "down", "Unten" }, { "up", "Oben" } }, kg("growY"), ks("growY"), apply))
+
+    s.section("Zeit und Stapel")
+    s.check("Restzeit zeigen", kg("timer"), ks("timer"), apply)
+    s.row("Restzeit", UI.Choice(f, { { "below", "Unter dem Symbol" }, { "on", "Auf dem Symbol" } }, kg("timerPos"), ks("timerPos"), apply))
+    s.row("Größe der Zeit", UI.Stepper(f, kg("timerSize"), ks("timerSize"), 8, 20, 0.5, pt, apply))
+    s.row("Farbe der Zeit", UI.Choice(f, { { "soft", "Hell" }, { "accent", "Akzent" }, { "white", "Weiß" } },
+        g("durationColor"), st("durationColor"), apply))
+    s.row("Stapelzahl", UI.Choice(f, { { "BOTTOMRIGHT", "Unten rechts" }, { "TOPRIGHT", "Oben rechts" },
+        { "CENTER", "Mitte" } }, kg("countPos"), ks("countPos"), apply))
+    s.row("Größe der Stapel", UI.Stepper(f, kg("countSize"), ks("countSize"), 9, 24, 0.5, pt, apply))
+
+    s.section("Sortierung und Filter")
+    s.row("Sortieren nach", UI.Choice(f, { { "time", "Restzeit" }, { "name", "Name" }, { "default", "Blizzard" } },
+        kg("sort"), ks("sort"), apply))
+    s.check("Umgekehrt", kg("reverse"), ks("reverse"), apply)
+    s.check("Nur eigene (von dir oder deinem Begleiter)", kg("ownOnly"), ks("ownOnly"), apply)
+    s.check("Dauerhafte ausblenden (ohne Ablaufzeit)", kg("hidePermanent"), ks("hidePermanent"), apply)
+
+    s.section("Rand und Ablauf")
     s.row("Rahmenfarbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
         g("border"), st("border"), apply))
-    s.row("Dauer", UI.Stepper(f, g("durationSize"), st("durationSize"), 8, 18, 0.5, pt, apply))
-    s.row("Farbe der Dauer", UI.Choice(f, { { "soft", "Hell" }, { "accent", "Akzent" }, { "white", "Weiß" } },
-        g("durationColor"), st("durationColor"), apply))
-    s.row("Stapelzahl", UI.Stepper(f, g("countSize"), st("countSize"), 9, 22, 0.5, pt, apply))
+    s.check("Rand in der Farbe des Typs (Magie, Fluch, Gift, Krankheit)", kg("dispel"), ks("dispel"), apply)
+    s.check("Ablauf-Spirale", kg("swipe"), ks("swipe"), apply)
+    s.check("Kurz vor Ablauf golden pulsieren", kg("expiry"), ks("expiry"), apply)
     s.check("Symbole eckig zuschneiden", g("crop"), st("crop"), apply)
-    s.note("Symbolgröße, Reihen, Richtung und Anzahl: Blizzards Edit Mode. Ort und Skalierung: Seite „Borometer-Rahmen“.")
+    s.note("Rechtsklick auf einen Buff bricht ihn ab. Waffenverzauberungen stehen bei den Buffs. Änderungen am Aussehen "
+        .. "wirken außerhalb des Kampfes. Ort: „Verschieben“. Ohne eigene Fenster gelten Rahmen, Zeit und Zuschnitt für Blizzards Symbole, "
+        .. "Größe und Reihen dann im Edit Mode.")
+    s.button("Verschieben", 140, function() if ns.Hub then ns.Hub:ToggleMovers() end end)
+    s.skip(34)
     return s.finish()
 end
 
@@ -491,7 +541,7 @@ PAGES = {
     { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
         function() return ns.MeterOptions and ns.MeterOptions:Frame() end },
     { "holders", "Borometer-Rahmen", "Blizzard-Rahmen mit Ort und Skalierung von Borometer", buildHolders },
-    { "auras", "Buffs und Debuffs", "Rahmen, Dauer, Stapelzahl", buildAuraLook },
+    { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter", buildAuraLook },
     { "questtracker", "Quest-Tracker", "Eigener Tracker: Größe, Schrift, Fläche", buildQuestTracker },
     { "actionbars", "Aktionsleisten", "Ort, Spalten, Größe, Abstand, Ausblenden", buildActionBars },
     { "minimap", "Minimap", "Form, Kopfleiste, Knöpfe", function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end },

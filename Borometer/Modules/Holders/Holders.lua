@@ -14,9 +14,9 @@ local SPECS = {
         pos = { "TOPLEFT", "TOPLEFT", 520, -180 }, size = { 232, 100 } },
     { key = "meter", frame = "DamageMeter", label = "Damage Meter", addon = "Blizzard_DamageMeter", point = "TOPLEFT",
         pos = { "BOTTOMRIGHT", "BOTTOMRIGHT", -320, 200 }, size = { 280, 40 } },
-    { key = "buffs", frame = "BuffFrame", label = "Buffs", addon = "Blizzard_BuffFrame", point = "TOPRIGHT",
+    { key = "buffs", skipIf = function() return ns.Config:Get("playerauras").enabled end, frame = "BuffFrame", label = "Buffs", addon = "Blizzard_BuffFrame", point = "TOPRIGHT",
         pos = { "TOPRIGHT", "TOPRIGHT", -240, -16 }, size = { 280, 44 } },
-    { key = "debuffs", frame = "DebuffFrame", label = "Debuffs", addon = "Blizzard_BuffFrame", point = "TOPRIGHT",
+    { key = "debuffs", skipIf = function() return ns.Config:Get("playerauras").enabled end, frame = "DebuffFrame", label = "Debuffs", addon = "Blizzard_BuffFrame", point = "TOPRIGHT",
         pos = { "TOPRIGHT", "TOPRIGHT", -240, -130 }, size = { 280, 44 } },
 }
 M.SPECS = SPECS

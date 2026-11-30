@@ -1,0 +1,294 @@
+local _, ns = ...
+
+-- Borometer's own buff and debuff windows (wish 30.11.2026: size and grid, time and stacks,
+-- sorting and filters, border and expiry for buffs and debuffs). Built on Blizzard's
+-- CustomAuraContainerTemplate (Blizzard_AuraContainer, 12.1; read from Forever's UI code): Blizzard
+-- finds, sorts, filters, lays out and updates the auras in secure code, also in combat when aura
+-- data is secret; Borometer only builds the look of each button (initializeFrame) and passes
+-- options. Rules from that code: display regions are children of the button; nothing is anchored
+-- to the container (it carries forbidden layout aspects); buttons may not be touched while auras
+-- are secret, so style changes wait for the end of combat. Blizzard's BuffFrame and DebuffFrame
+-- are hidden while this is on. If the container cannot be created (older client), Blizzard's
+-- frames stay and nothing else changes.
+local M = ns:NewModule("PlayerAuras")
+ns.PlayerAurasModule = M
+local Theme = ns.Theme
+local C = Theme.color
+
+local KIND_DEFAULTS = {
+    buffs = { size = 32, perRow = 12, spacing = 4, rowSpacing = 16, growX = "left", growY = "down", max = 40,
+        sort = "time", reverse = false, ownOnly = false, hidePermanent = false, timer = true, timerPos = "below",
+        timerSize = 11, countPos = "BOTTOMRIGHT", countSize = 13, dispel = false, swipe = false, expiry = true,
+        enchants = true },
+    debuffs = { size = 40, perRow = 8, spacing = 5, rowSpacing = 16, growX = "left", growY = "down", max = 16,
+        sort = "time", reverse = false, ownOnly = false, hidePermanent = false, timer = true, timerPos = "below",
+        timerSize = 12, countPos = "BOTTOMRIGHT", countSize = 14, dispel = true, swipe = true, expiry = true },
+}
+ns.Config:Register("playerauras", { enabled = true, buffs = {}, debuffs = {} })
+
+local function cfg() return ns.Config:Get("playerauras") end
+local function kcfg(kind)
+    local c = cfg()
+    c[kind] = c[kind] or {}
+    for k, v in pairs(KIND_DEFAULTS[kind]) do
+        if c[kind][k] == nil then c[kind][k] = v end
+    end
+    return c[kind]
+end
+M.KindConfig = kcfg
+
+local FILTER = { buffs = "HELPFUL", debuffs = "HARMFUL" }
+local GROUP = "all"
+local holders, containers, buttons = {}, {}, { buffs = {}, debuffs = {} }
+local active = false
+
+local function sortMethod(o)
+    local S = AuraContainerSortMethod
+    if not S then return nil end
+    if o.sort == "name" then return S.Name end
+    if o.sort == "default" then return S.Default end
+    return S.Expiration
+end
+
+local function sortDirection(o)
+    local D = AuraContainerSortDirection
+    return D and (o.reverse and D.Reverse or D.Normal) or nil
+end
+
+local function candidateFilters(o)
+    local f = {}
+    if o.ownOnly then f.isFromPlayerOrPlayerPet = true end
+    -- Any maxDuration hides permanent auras (Blizzard's note); one day keeps every timed aura.
+    if o.hidePermanent then f.maxDuration = 86400 end
+    return next(f) and f or nil
+end
+
+local function lineGap(o)
+    return o.timer and o.timerPos == "below" and math.max(o.rowSpacing, o.timerSize + 4) or o.rowSpacing
+end
+
+local function layoutOptions(o)
+    return { elementSpacing = o.spacing, lineSpacing = lineGap(o), elementWidth = o.size, elementHeight = o.size }
+end
+
+local function ringColor()
+    local b = ns.Config:Get("auralook").border
+    if b == "accent" then return C.gold end
+    if b == "none" then return { 0, 0, 0, 0 } end
+    return C.hairStrong
+end
+
+local function timerInk()
+    local d = ns.Config:Get("auralook").durationColor
+    return (d == "accent" and C.lite) or (d == "white" and C.inkHi) or C.inkSoft
+end
+
+-- The look of one button, from the settings; also used to restyle existing buttons (out of combat).
+local function style(b, kind)
+    local o, p = kcfg(kind), b.bm
+    b:SetSize(o.size, o.size)
+    local crop = ns.Config:Get("auralook").crop
+    if crop then p.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) else p.icon:SetTexCoord(0, 1, 0, 1) end
+    p.plate:SetRing(ringColor())
+
+    p.timer:ClearAllPoints()
+    if o.timerPos == "on" then
+        p.timer:SetPoint("CENTER", b, "CENTER", 0, 0)
+    else
+        p.timer:SetPoint("TOP", b, "BOTTOM", 0, -2)
+    end
+    local ink = timerInk()
+    p.timer:SetFont(Theme.body, o.timerSize, "OUTLINE")
+    p.timer:SetTextColor(ink[1], ink[2], ink[3])
+    if o.timer then b:SetDurationText(p.timer) else b:ClearDurationText() p.timer:SetText("") end
+
+    p.count:ClearAllPoints()
+    local cp = o.countPos
+    local dx = cp:find("RIGHT") and -1 or (cp:find("LEFT") and 2 or 0)
+    local dy = cp:find("BOTTOM") and 2 or (cp:find("TOP") and -1 or 0)
+    p.count:SetPoint(cp, b, cp, dx, dy)
+    p.count:SetFont(Theme.display, o.countSize, "OUTLINE")
+    p.count:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
+
+    if o.swipe then b:SetDurationCooldown(p.cooldown) p.cooldown:Show() else b:ClearDurationCooldown() p.cooldown:Hide() end
+
+    b:ClearDispelTypeTextures()
+    for _, t in ipairs(p.edges) do t:Hide() end
+    if o.dispel and Enum.CustomAuraButtonDispelTypeTextureStyle then
+        for _, t in ipairs(p.edges) do
+            b:AddDispelTypeTexture(t, { style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset })
+        end
+    end
+
+    b:ClearPandemicRegions()
+    b:ClearPandemicActiveAnimations()
+    p.glow:Hide()
+    if o.expiry then
+        b:AddPandemicRegion(p.glow)
+        b:AddPandemicActiveAnimation(p.pulse)
+    end
+end
+
+local function build(b, kind)
+    local p = {}
+    b.bm = p
+    p.plate = Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, inset = -1 })
+    p.icon = b:CreateTexture(nil, "ARTWORK")
+    p.icon:SetPoint("TOPLEFT", 1, -1)
+    p.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    b:SetIcon(p.icon)
+    p.cooldown = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+    p.cooldown:SetAllPoints(p.icon)
+    p.cooldown:SetDrawEdge(false)
+    p.cooldown:SetHideCountdownNumbers(true)
+    p.cooldown:SetReverse(true)
+    p.cooldown:SetSwipeColor(0, 0, 0, 0.6)
+    -- Text sits above the swipe.
+    local top = CreateFrame("Frame", nil, b)
+    top:SetAllPoints(b)
+    top:SetFrameLevel(p.cooldown:GetFrameLevel() + 2)
+    p.timer = top:CreateFontString(nil, "OVERLAY")
+    p.count = top:CreateFontString(nil, "OVERLAY")
+    p.count:SetJustifyH("RIGHT")
+    b:SetApplicationCount(p.count)
+    -- Dispel colour as a 2px frame around the icon (debuffs: magic, curse, poison, disease).
+    p.edges = {}
+    for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 2 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 2 },
+        { "TOPLEFT", "BOTTOMLEFT", 2, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 2, nil } }) do
+        local t = top:CreateTexture(nil, "OVERLAY")
+        t:SetTexture(Theme.bar)
+        t:SetPoint(e[1], b, e[1], 0, 0)
+        t:SetPoint(e[2], b, e[2], 0, 0)
+        if e[3] then t:SetWidth(e[3]) else t:SetHeight(e[4]) end
+        t:Hide()
+        p.edges[#p.edges + 1] = t
+    end
+    -- Expiry: Blizzard's pandemic window (the last part of the duration) shows a gold wash
+    -- that pulses.
+    p.glow = top:CreateTexture(nil, "OVERLAY", nil, -1)
+    p.glow:SetTexture(Theme.bar)
+    p.glow:SetBlendMode("ADD")
+    p.glow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+    p.glow:SetAllPoints(p.icon)
+    p.glow:SetAlpha(0)
+    p.glow:Hide()
+    p.pulse = p.glow:CreateAnimationGroup()
+    p.pulse:SetLooping("BOUNCE")
+    local a = p.pulse:CreateAnimation("Alpha")
+    a:SetFromAlpha(0)
+    a:SetToAlpha(0.35)
+    a:SetDuration(0.6)
+    if kind == "buffs" and type(b.SetCancelAuraButtons) == "function" then b:SetCancelAuraButtons("RightButtonUp") end
+    if type(b.SetTooltipAnchorPoint) == "function" then b:SetTooltipAnchorPoint("ANCHOR_BOTTOMLEFT") end
+    buttons[kind][#buttons[kind] + 1] = b
+    style(b, kind)
+end
+
+local function anchorPoint(o)
+    return (o.growY == "up" and "BOTTOM" or "TOP") .. (o.growX == "left" and "RIGHT" or "LEFT")
+end
+
+local function flow(kind)
+    local c, o = containers[kind], kcfg(kind)
+    local F = AnchorUtil.FlowDirection
+    c:SetFlowLayoutAnchorPoint(anchorPoint(o))
+    c:SetFlowLayoutGrowthDirection(o.growX == "left" and F.Left or F.Right, o.growY == "up" and F.Up or F.Down)
+    c:SetFlowLayoutMaximumLineSize(o.perRow * (o.size + o.spacing) - o.spacing + 0.5)
+    c:ClearAllPoints()
+    local pt = anchorPoint(o)
+    c:SetPoint(pt, holders[kind], pt, 0, 0)
+    local rows = math.max(1, math.ceil(math.min(o.max, o.perRow * 2) / o.perRow))
+    holders[kind]:SetSize(o.perRow * (o.size + o.spacing) - o.spacing, rows * (o.size + lineGap(o)))
+end
+
+local function create(kind)
+    local o = kcfg(kind)
+    local holder = CreateFrame("Frame", "BorometerAuraHolder_" .. kind, UIParent)
+    holders[kind] = holder
+    local default = kind == "buffs" and { "TOPRIGHT", "TOPRIGHT", -240, -16 } or { "TOPRIGHT", "TOPRIGHT", -240, -150 }
+    ns.Mover:Register(holder, "PlayerAuras_" .. kind, default, kind == "buffs" and "Buffs" or "Debuffs")
+    local c = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
+    containers[kind] = c
+    c:SetUnit("player")
+    c:AddAuraGroup(GROUP, FILTER[kind], {
+        initializeFrame = function(b) ns.Debug.Guard("PlayerAuras", build, b, kind) end,
+        sortMethod = sortMethod(o), sortDirection = sortDirection(o),
+        candidateFilters = candidateFilters(o), maxFrameCount = o.max, layout = layoutOptions(o),
+    })
+    if kind == "buffs" and o.enchants and AuraContainerItemEnchantmentSlot and type(c.AddItemEnchantment) == "function" then
+        for _, slot in ipairs({ AuraContainerItemEnchantmentSlot.MainHand, AuraContainerItemEnchantmentSlot.OffHand }) do
+            pcall(c.AddItemEnchantment, c, slot, {
+                initializeFrame = function(b) ns.Debug.Guard("PlayerAuras", build, b, kind) end,
+            })
+        end
+        if type(c.SetItemEnchantmentLayout) == "function" then
+            pcall(c.SetItemEnchantmentLayout, c, layoutOptions(o))
+        end
+    end
+    flow(kind)
+end
+
+-- Settings changed: group options on the container; the look of existing buttons out of combat.
+local function applyKind(kind)
+    local c, o = containers[kind], kcfg(kind)
+    if not c then return end
+    c:SetAuraGroupSortMethod(GROUP, sortMethod(o), sortDirection(o))
+    c:SetAuraGroupCandidateFilters(GROUP, candidateFilters(o))
+    c:SetAuraGroupMaxFrameCount(GROUP, o.max)
+    c:SetAuraGroupLayout(GROUP, layoutOptions(o))
+    if type(c.SetItemEnchantmentLayout) == "function" then pcall(c.SetItemEnchantmentLayout, c, layoutOptions(o)) end
+    flow(kind)
+    for _, b in ipairs(buttons[kind]) do ns.Debug.Guard("PlayerAuras", style, b, kind) end
+end
+
+function M:Apply()
+    if not active then return end
+    ns.Combat:Defer(function()
+        applyKind("buffs")
+        applyKind("debuffs")
+    end)
+end
+
+function M:IsActive() return active end
+
+-- Tests only: forget the built windows so OnEnable builds them again.
+function M._reset()
+    active = false
+    buttons = { buffs = {}, debuffs = {} }
+end
+
+-- Blizzard's buff and debuff frames stay hidden (Edit Mode and the panel code show them again).
+local function hideBlizzard()
+    for _, f in ipairs({ BuffFrame, DebuffFrame }) do
+        if ns.Skin.IsWidget(f) and not f.bmHidden then
+            f.bmHidden = true
+            f:HookScript("OnShow", function(self) if active then self:Hide() end end)
+        end
+        if ns.Skin.IsWidget(f) then f:Hide() end
+    end
+end
+M.HideBlizzard = hideBlizzard
+
+function M:OnEnable()
+    if active or not cfg().enabled then return end
+    ns.Combat:Defer(function()
+        if active then return end
+        local ok, err = pcall(function()
+            create("buffs")
+            create("debuffs")
+        end)
+        if not ok then
+            ns.Debug.Print(ns.L("Eigene Buff-Fenster nicht verfügbar, Blizzards bleiben: %s"):format(tostring(err)))
+            return
+        end
+        active = true
+        hideBlizzard()
+        ns.Events:Register("ADDON_LOADED", M, function(_, _, addon)
+            if addon == "Blizzard_BuffFrame" then hideBlizzard() end
+        end)
+    end)
+end
+
+function M:OnDisable()
+    ns.Debug.Print("PlayerAuras: Ausschalten wirkt nach /reload.")
+end
