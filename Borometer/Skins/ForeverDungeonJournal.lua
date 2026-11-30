@@ -106,11 +106,30 @@ local function inner(f)
     walk(f, 1)
 end
 
-Skin:Register("ForeverDungeonJournal", "ForeverDungeonJournal", function()
-    local f = ForeverDungeonJournalFrame
-    if not Skin.IsWidget(f) then return end
-    Skin.Window(f, { noTitle = true, title = findTitle(f) })
+local function skin(f)
+    local title = findTitle(f)
+    Skin.Window(f, { noTitle = true, title = title })
+    -- "/bm skin add" may have given the window the generic skin first; the title ink then still
+    -- has to be set here.
+    Skin.TitleFont(title)
     inner(f)
     -- Panels are built when the window opens first; each show walks them again (cheap, once per open).
-    f:HookScript("OnShow", function(self) ns.Debug.Guard("Skin:ForeverDungeonJournal", inner, self) end)
+    f:HookScript("OnShow", function(self)
+        ns.Debug.Guard("Skin:ForeverDungeonJournal", inner, self)
+        Skin.TitleFont(findTitle(self))
+    end)
+end
+
+-- The addon builds its window when it is opened first, not when it loads (tested 30.11.2026: the
+-- skin found no window and never ran). A light poll (1 s, a global lookup) waits for it and stops.
+Skin:Register("ForeverDungeonJournal", "ForeverDungeonJournal", function()
+    if Skin.IsWidget(ForeverDungeonJournalFrame) then return skin(ForeverDungeonJournalFrame) end
+    local handle
+    handle = ns.Scheduler:Every(1, function()
+        local f = ForeverDungeonJournalFrame
+        if Skin.IsWidget(f) then
+            ns.Scheduler:Cancel(handle)
+            ns.Debug.Guard("Skin:ForeverDungeonJournal", skin, f)
+        end
+    end, Skin)
 end)
