@@ -56,6 +56,7 @@ ns.SkinLabels = {
 
         GameMenuFrame = { "Spielmenü", "System" },
         HelpTips = { "Hilfeblasen", "System" },
+        CalendarDetails = { "Kalender: Tage und Köpfe", "System" },
         Legacy = { "Vermächtnis (Legacy)", "System" },
         LootHistory = { "Würfe (Loot Rolls)", "Gruppe & Gilde" },
         MailDetails = { "Post: Briefe und Anhänge", "Händler & Post" },

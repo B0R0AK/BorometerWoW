@@ -275,3 +275,8 @@
   - Dungeon- und Raideingänge zeichnet Borometer selbst aus Blizzards Dungeonführer-Daten. Tooltip mit dem Namen. Blizzards eigene Symbole haben Vorrang, falls sie erscheinen.
   - `/bm map` nennt für die offene Karte die Zahl der Eingänge und Nachbargebiete.
 - Weltkarte: Ist Leatrix Maps oder Leatrix Plus geladen, zeichnet Borometer keine eigenen Gebietsschilder und Eingänge. Leatrix zeigt beides aus eigenen, genauen Daten, so erscheint nichts doppelt.
+- Kalender im Borometer-Stil (Skin „Kalender: Tage und Köpfe“):
+  - Pergament-Tage werden dunkle Felder mit Haarlinie. Feiertagsbilder bleiben.
+  - Der heutige Tag hat einen goldenen Ring.
+  - Wochentage und Monat in Borometer-Schrift, Monatspfeile gedämpft und hell unter der Maus, leises „×“, Filter als Borometer-Klappmenü.
+  - Feiertags-, Raid-, Termin- und Erstellen-Fenster bekommen den Fenster-Skin.

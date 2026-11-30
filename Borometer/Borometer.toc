@@ -50,6 +50,7 @@ Skins\Mail.lua
 Skins\Settings.lua
 Skins\LootHistory.lua
 Skins\HelpTips.lua
+Skins\Calendar.lua
 
 Modules\Options\Widgets.lua
 
