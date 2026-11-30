@@ -316,6 +316,44 @@ local function buildWindows()
     return s.finish()
 end
 
+-- Action bars: Borometer's layout of Blizzard's action buttons (Modules/ActionBars).
+local function buildActionBars()
+    local s, f = sheet(CONTENT_W)
+    local UI = ns.UI
+    local AB = ns.ActionBarsModule
+    local selected = 1
+    local function bar() return AB.BarConfig(selected) end
+    local function get(k) return function() return bar()[k] end end
+    local function set(k) return function(v) bar()[k] = v end end
+    local function relayout() AB:Layout(selected) s.refresh() end
+    local startTake = ns.Config:Get("actionbars").takeover
+
+    s.section("Borometer-Aktionsleisten", "Blizzards Knöpfe, Tasten und Seitenwechsel bleiben; Borometer ordnet sie an")
+    local take = s.check("Aktionsleisten von Borometer anordnen", cfgGet("actionbars", "takeover"),
+        cfgSet("actionbars", "takeover"))
+    take.Refresh0 = take.Refresh
+    function take:Refresh() self:Refresh0(ns.Config:Get("actionbars").takeover ~= startTake and L("nach /reload") or nil) end
+    s.row("Leiste", UI.Choice(f, { { 1, "1" }, { 2, "2" }, { 3, "3" }, { 4, "4" }, { 5, "5" }, { 6, "6" }, { 7, "7" },
+        { 8, "8" } }, function() return selected end, function(v) selected = v end, function() s.refresh() end))
+    s.check("Diese Leiste anordnen (aus: Blizzards Platz nach /reload)", get("enabled"), set("enabled"), relayout)
+    s.row("Spalten", UI.Stepper(f, get("columns"), set("columns"), 1, 12, 1, function(v) return ("%d"):format(v) end,
+        relayout))
+    s.row("Knopfgröße", UI.Stepper(f, get("size"), set("size"), 20, 64, 1, function(v) return ("%d\194\160px"):format(v) end,
+        relayout))
+    s.row("Abstand", UI.Stepper(f, get("spacing"), set("spacing"), 0, 16, 1, function(v) return ("%d\194\160px"):format(v) end,
+        relayout))
+    s.row("Deckkraft", UI.Stepper(f, get("alpha"), set("alpha"), 0.1, 1, 0.05, pct, relayout))
+    s.check("Erst bei Maus darüber zeigen", get("fade"), set("fade"), relayout)
+    s.button("Verschieben", 140, function()
+        frame:Hide()
+        if ns.Hub then ns.Hub:ToggleMovers() end
+    end)
+    s.skip(34)
+    s.note("Leiste 1 ist die Hauptleiste mit Seitenwechsel (Gestalten, Fahrzeuge). Leisten 2–8 erscheinen nur, "
+        .. "wenn sie in Blizzards Edit Mode eingeschaltet sind. Anordnen geht außerhalb des Kampfes.")
+    return s.finish()
+end
+
 PAGES = {
     { "general", "Allgemein", "Skalierung, Glutring, Blizzard-Teile, Rahmen", buildGeneral },
     { "look", "Aussehen", "Schrift, Akzentfarbe, Flächen", buildLook },
@@ -324,6 +362,7 @@ PAGES = {
         function() return ns.SkinsPanel and ns.SkinsPanel:Frame() end },
     { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
         function() return ns.MeterOptions and ns.MeterOptions:Frame() end },
+    { "actionbars", "Aktionsleisten", "Ort, Spalten, Größe, Abstand, Ausblenden", buildActionBars },
     { "minimap", "Minimap", "Form, Kopfleiste, Knöpfe", function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end },
     { "unitframes", "Einheitenfenster", "Spieler, Ziel, Ziel des Ziels",
         function() return ns.UnitFrameOptions and ns.UnitFrameOptions:Frame() end },

@@ -1466,6 +1466,27 @@ test("buttons: a highlight set again later (game menu re-init) becomes our wash 
     assert(math.abs(hl.alpha - ns.Theme.color.pickWash[4]) < 1e-6, "Blizzard's glow replaced by the wash")
 end)
 
+test("action bars: Blizzard's buttons anchored to Borometer's holders, sized and faded", function()
+    local AB = ns.ActionBarsModule
+    local main = CreateFrame("Frame", "MainActionBar")
+    local list = {}
+    for n = 1, 12 do
+        local b = CreateFrame("CheckButton", "ActionButton" .. n, main)
+        function b:GetWidth() return 45 end
+        list[n] = b
+    end
+    AB:Layout()
+    local holder = BorometerActionBar1
+    assert(holder and list[1].points[1][2] == holder, "button on Borometer's holder")
+    assert(list[1]:GetParent() == main, "parent stays Blizzard's bar (paging)")
+    local o = AB.BarConfig(1)
+    o.fade = true
+    AB:Layout(1)
+    assert(list[3].alpha == 0, "faded until mouseover")
+    o.fade = false
+    AB:Layout(1)
+end)
+
 test("language: English labels through ns.L and the widgets, German key as fallback", function()
     local g = ns.Config:Get("general")
     g.language = "en"
@@ -1479,7 +1500,7 @@ test("language: English labels through ns.L and the widgets, German key as fallb
 end)
 
 test("settings window: every page opens, embedded dialogs lose their card, look applies", function()
-    for _, key in ipairs({ "general", "look", "skins", "meter", "minimap", "unitframes", "xpbar", "general" }) do
+    for _, key in ipairs({ "general", "look", "actionbars", "skins", "meter", "minimap", "unitframes", "xpbar", "general" }) do
         ns.Settings:Open(key)
         assert(BorometerSettings:IsShown(), key)
     end

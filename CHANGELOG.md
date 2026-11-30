@@ -102,4 +102,5 @@
 - Zauberbuch: die verwischten Streifen hinter den Einträgen sind aus.
 - Minimap im eigenen Borometer-Rahmen (Standard an, abschaltbar, wirkt nach /reload): Blizzards Minimap wird aus dem Edit-Mode-Rahmen genommen; Größe der Karte (120–480 px), Skalierung (50–200 %) und Ort gehören Borometer (verschieben über „Rahmen verschieben“ oder im Edit Mode). Blizzards Minimap-Kasten im Edit Mode bewegt die Karte dann nicht mehr.
 - Minimap-Übernahme: Blizzards leerer Minimap-Rahmen ist ganz ausgeblendet, auch im Edit Mode.
+- Aktionsleisten (neue Seite): Borometer ordnet Blizzards Aktionsknöpfe in eigenen Rahmen an (Ort über „Rahmen verschieben“/Edit Mode, Spalten, Knopfgröße, Abstand, Deckkraft, erst bei Maus darüber); Blizzards Knöpfe, Tastenbelegung und Seitenwechsel bleiben Blizzards, die Leistenkunst der Hauptleiste ist aus. Nur außerhalb des Kampfes.
 

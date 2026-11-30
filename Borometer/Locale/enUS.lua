@@ -402,3 +402,15 @@ T["Größe der Karte"] = "Map size"
 T["Skalierung"] = "Scale"
 T["Erfahrungsbalken, Glutring und Minimap ziehen"] = "Drag the experience bar, Ember ring and minimap"
 
+-- Action bars
+T["Aktionsleisten"] = "Action bars"
+T["Ort, Spalten, Größe, Abstand, Ausblenden"] = "Place, columns, size, spacing, fading"
+T["Borometer-Aktionsleisten"] = "Borometer action bars"
+T["Blizzards Knöpfe, Tasten und Seitenwechsel bleiben; Borometer ordnet sie an"] = "Blizzard's buttons, keys and paging stay; Borometer arranges them"
+T["Aktionsleisten von Borometer anordnen"] = "Let Borometer arrange the action bars"
+T["Leiste"] = "Bar"
+T["Diese Leiste anordnen (aus: Blizzards Platz nach /reload)"] = "Arrange this bar (off: Blizzard's place after /reload)"
+T["Erst bei Maus darüber zeigen"] = "Show only on mouseover"
+T["Leiste 1 ist die Hauptleiste mit Seitenwechsel (Gestalten, Fahrzeuge). Leisten 2–8 erscheinen nur, wenn sie in Blizzards Edit Mode eingeschaltet sind. Anordnen geht außerhalb des Kampfes."] = "Bar 1 is the main bar with paging (forms, vehicles). Bars 2–8 only appear when they are switched on in Blizzard's Edit Mode. Arranging works out of combat."
+for i = 1, 8 do T["Leiste " .. i] = "Bar " .. i end
+

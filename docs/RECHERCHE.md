@@ -192,4 +192,5 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D38 | Charakterfenster: Qualitätsrahmen und Gegenstandsstufe stimmen nach Ausrüstungswechsel; Rufliste (ScrollBox) beim Scrollen gestylt, Balkenfarbe bleibt; keine Fehler im Kampf | Skins |
 | D39 | Zauberbuch: Seiten dunkel, Einträge lesbar nach Blättern und Suche; Zauber per Klick aus dem Buch wirken auch im Kampf (kein ADDON_ACTION_BLOCKED durch den OnUpdate-Callback) | Talents |
 | D40 | Minimap-Übernahme: Karte, Kopfleiste (Zone, Lupe, Uhr, Kalender, Fach, Post-/Handwerksanzeige) im Borometer-Rahmen, Größe/Skalierung/Ort; Questpfeile, Ping, Addon-Tasche, Zoom; Auge (QueueStatusButton) und Sonne an sinnvoller Stelle; Edit Mode ohne Fehler; kein Taint | Minimap |
+| D41 | Aktionsleisten: Knöpfe in Borometers Rahmen, Seitenwechsel (Gestalt, Fahrzeug, Überschreibleiste), Tastenbelegung, Abklingzeiten, Reichweite; Edit-Mode-Größe der Blizzard-Leiste stört die Knopfgröße nicht; kein ADDON_ACTION_BLOCKED im Kampf; Blizzards Leistenkästen im Edit Mode leer | ActionBars |
 
