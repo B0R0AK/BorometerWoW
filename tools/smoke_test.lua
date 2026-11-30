@@ -1528,6 +1528,19 @@ test("aura frames: Blizzard's buff bar in Borometer's holder, placed with the ba
     ns.Config:Get("auraframes").buffScale = 1
 end)
 
+test("window mover: a protected window loaded in combat is made movable after combat", function()
+    local f = CreateFrame("Frame", "ProfessionsFrame")
+    function f:IsProtected() return true end
+    local clamped = 0
+    function f:SetClampedToScreen() clamped = clamped + 1 end
+    S.inCombat = true
+    S.fire("ADDON_LOADED", "Blizzard_Professions")
+    assert(clamped == 0, "nothing touched in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(clamped == 1, "done after combat")
+end)
+
 test("language: English labels through ns.L and the widgets, German key as fallback", function()
     local g = ns.Config:Get("general")
     g.language = "en"

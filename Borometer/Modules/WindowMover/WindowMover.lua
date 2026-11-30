@@ -60,6 +60,13 @@ end
 local function hook(name)
     local frame = _G[name]
     if not frame or hooked[frame] or type(frame.HookScript) ~= "function" then return end
+    -- A window addon can load in combat (spellbook by key, tested 30.11.2026:
+    -- ADDON_ACTION_BLOCKED on PlayerSpellsFrame:SetClampedToScreen). Protected windows are made
+    -- movable after combat.
+    if InCombatLockdown() and frame.IsProtected and frame:IsProtected() then
+        ns.Combat:Defer(hook, name)
+        return
+    end
     hooked[frame] = { name = name, moving = false }
     frame:SetMovable(true)
     frame:SetClampedToScreen(true)
