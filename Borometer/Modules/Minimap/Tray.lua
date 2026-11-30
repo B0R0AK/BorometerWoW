@@ -6,8 +6,10 @@ local _, ns = ...
 -- (LibDBIcon10_*). Blizzard's own minimap buttons stay where they are.
 -- Buttons belong to other addons: we reparent and place them, hide their round border art and
 -- re-place them after their own SetPoint (LibDBIcon re-anchors on refresh or drag). Nothing else in
--- them is changed. Blizzard's right-click ping on the minimap still happens (OnClick pings on any
--- button and cannot be replaced without taint).
+-- them is changed.
+-- Right-click: Blizzard's OnMouseUp pings on any button, so the script is replaced by one that
+-- opens the tray on the right button and passes every other click to Blizzard's handler (as
+-- ElvUI and SexyMap do; Minimap is not protected). Tested 30.11.2026: a mere hook still pinged.
 local Tray = {}
 ns.MinimapTray = Tray
 local Theme = ns.Theme
@@ -65,6 +67,10 @@ function Tray:Add(b)
     buttons[#buttons + 1] = b
     table.sort(buttons, function(a, c) return (a:GetName() or "") < (c:GetName() or "") end)
     b:SetParent(frame)
+    -- LibDBIcon sets MEDIUM strata on its buttons; under the tray (DIALOG) its plate covered them
+    -- (tested 30.11.2026: tray looked empty, buttons gone from the map).
+    b:SetFrameStrata(frame:GetFrameStrata())
+    b:SetFrameLevel(frame:GetFrameLevel() + 5)
     b:SetSize(SIZE, SIZE)
     style(b)
     hooksecurefunc(b, "SetPoint", keep)
@@ -119,8 +125,13 @@ function Tray:Start(anchor)
     empty:SetText("Keine Addon-Knöpfe gefunden.")
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerAddonTray") end
 
-    Minimap:HookScript("OnMouseUp", function(_, button)
-        if button == "RightButton" then Tray:Toggle() end
+    local blizzard = Minimap:GetScript("OnMouseUp")
+    Minimap:SetScript("OnMouseUp", function(self, button, ...)
+        if button == "RightButton" then
+            Tray:Toggle()
+        elseif blizzard then
+            blizzard(self, button, ...)
+        end
     end)
     local lib = LibStub and LibStub("LibDBIcon-1.0", true)
     if lib and type(lib.RegisterCallback) == "function" then

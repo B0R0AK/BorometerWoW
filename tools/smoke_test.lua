@@ -55,6 +55,10 @@ CreateFrame("Minimap", "Minimap")
 MinimapCluster.ZoneTextButton = region()
 function MinimapCluster:UpdateMinimapConfig() Minimap:SetMaskTexture("ui-hud-minimap-frame-generic-mask") end
 function MinimapCluster:SetHeaderUnderneath() MinimapCluster.ZoneTextButton:ClearAllPoints() end
+pinged, pingedRight = 0, 0
+Minimap:SetScript("OnMouseUp", function(_, button)
+    if button == "RightButton" then pingedRight = pingedRight + 1 else pinged = pinged + 1 end
+end)
 MinimapCompassTexture = region()
 CreateFrame("Frame", "MainStatusTrackingBarContainer")
 CreateFrame("Frame", "StatusTrackingBarManager")
@@ -951,16 +955,18 @@ test("minimap: head band holds zone, clock, calendar; tray collects LibDBIcon bu
     icon.border, icon.icon = S.newWidget(), S.newWidget()
     function icon:IsShown() return true end
     function Minimap:GetChildren() return icon end
-    S.fireHooks(Minimap, "OnMouseUp", "RightButton")
+    Minimap.scripts.OnMouseUp(Minimap, "RightButton")
     assert(tray.shown, "right-click opens the tray")
     assert(icon.parent == tray and icon.border.alpha == 0, "button moved into the tray, ring art hidden")
+    assert(icon.strata == tray.strata, "button on the tray's strata, not under its plate")
     icon:SetPoint("CENTER", Minimap, "CENTER", 80, 0)  -- LibDBIcon re-anchors on refresh
     S.fireHooks(icon, "OnShow")
     assert(icon.points[#icon.points][2] == tray, "put back into the grid")
-    S.fireHooks(Minimap, "OnMouseUp", "RightButton")
+    Minimap.scripts.OnMouseUp(Minimap, "RightButton")
     assert(not tray.shown)
-    S.fireHooks(Minimap, "OnMouseUp", "LeftButton")
-    assert(not tray.shown, "left click does nothing")
+    Minimap.scripts.OnMouseUp(Minimap, "LeftButton")
+    assert(not tray.shown, "left click does not open the tray")
+    assert(pinged == 1 and pingedRight == 0, "left click reaches Blizzard (ping), right click does not")
 end)
 
 test("micro menu: plates, pushed state glows, frame art gone", function()

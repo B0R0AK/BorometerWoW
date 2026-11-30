@@ -162,7 +162,7 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D8 | Quest-Tracker: Lesbarkeit über hellem Boden (Wüste, Schnee); Textgröße im Edit Mode ändern, bleibt die Schrift? Ziehen der Questzeilen, Klick auf POI | ObjectiveTracker |
 | D9 | `/bm meter`: jede Einstellung wirkt sofort, auch auf Zeilen, die erst später entstehen; Zurücksetzen | MeterOptions |
 | D10 | Minimap-Kopfleiste: bleiben Zonenname, Uhr, Kalender, Addon-Fach an ihrem Platz nach Edit Mode („Kopf unter der Karte“), Zonenwechsel, `/reload`? Ist die Lupe (Verfolgung) in Forever sichtbar? | Minimap |
-| D11 | Addon-Tasche: welche Addon-Knöpfe kommen mit (nur LibDBIcon)? Ziehen eines Knopfes, Addon blendet Knopf aus/ein. Rechtsklick pingt zusätzlich die Karte (Blizzard) – stört das? | MinimapTray |
+| D11 | Addon-Tasche: welche Addon-Knöpfe kommen mit (nur LibDBIcon)? Ziehen eines Knopfes, Addon blendet Knopf aus/ein. Rechtsklick pingt nicht mehr (Skript der Minimap ersetzt, Linksklick → Blizzard). Prüfen: Linksklick pingt weiter, Mausrad zoomt, kein Taint | MinimapTray |
 | D12 | Weltkarte: Brotkrumen nach Zonenwechsel, Questlog-Knöpfe in allen Zuständen (Details, Liste), Maximieren/Minimieren | WorldMap |
 | D13 | Mikromenü: aktiver Zustand bei offenem Fenster, gesperrte Knöpfe (Housing), Hinweis-Punkt sichtbar; kein Taint beim Öffnen von Fenstern über die Knöpfe im Kampf | MicroMenu |
 | D14 | Edit Mode: Borometer-Leiste oben, Verschieben von XP-Balken und Glutring, Positionen bleiben nach Verlassen; Addon-Fach zeigt Borometer mit Symbol | Hub |

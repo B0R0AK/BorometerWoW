@@ -53,6 +53,8 @@ function widget:SetPoint(...) self.points = self.points or {}; self.points[#self
 function widget:SetSize(w, h) self.w, self.h = w, h end
 function widget:SetScale(s) self.scale = s end
 function widget:GetScale() return self.scale or 1 end
+function widget:SetFrameStrata(st) self.strata = st end
+function widget:GetFrameStrata() return self.strata or "MEDIUM" end
 function widget:GetName() return self.name end
 function widget:GetPoint() local p = self.points and self.points[1]; if p then return unpack(p) end end
 function widget:SetShown(v) self.shown = v and true or false end
