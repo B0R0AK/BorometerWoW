@@ -63,5 +63,5 @@ Eine TOC für Retail (120105) und WoW Forever (16001). Forever ist kein eigener 
 Maßgeblich ist `DESIGN.md` im Repo `B0R0AK/Borometer-Rework` (Stand 28.11.2026), Thema Dunkel. Übertragen auf WoW:
 - Farben, Verläufe und Schriftgrößen stehen als Tokens in `Media/Theme.lua`, nie als Zahl an einer Regel.
 - Flächen sind `Theme:Plate`-Platten aus Texturen am Besitzer (kein Mixin in Blizzard-Frames). Rundung über `SetTextureSliceMargins`, Verlauf über `SetGradient`.
-- Abweichungen, weil WoW es nicht kann oder es nicht passt: Kontur nur auf Anton (WoWs `OUTLINE` ist für Fließtext zu dick), Anton ohne tabellarische Ziffern (die Schrift hat keine), Fenster behalten Blizzards Inhaltslayout (Karte mit Kopfzeile statt Begleit-App-Rahmen), kein Pergament-, TnL- oder Rauchglas-Thema.
+- Abweichungen, weil WoW es nicht kann oder es nicht passt: Kontur nur auf Anton (WoWs `OUTLINE` ist für Fließtext zu dick), Anton ohne tabellarische Ziffern (die Schrift hat keine), Fenster behalten Blizzards Inhaltslayout (Karte mit Kopfzeile statt Begleit-App-Rahmen), kein Pergament-, TnL- oder Rauchglas-Thema, kein Schlagschatten (`--cast`): im Spiel getestet am 30.11.2026, über der hellen Spielwelt wirkt er als dunkler Hof um jedes Fenster.
 

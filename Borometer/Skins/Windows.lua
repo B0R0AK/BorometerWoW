@@ -30,7 +30,6 @@ local WINDOWS = {
     { "AddonList", "Blizzard_AddOnList" },
     { "ChatConfigFrame", "Blizzard_ChatFrame" },
     { "HelpFrame", "Blizzard_HelpFrame" },
-    { "GameMenuFrame", "Blizzard_GameMenu", { noTitle = true } },
     { "SettingsPanel", "Blizzard_Settings_Shared" },
     { "CommunitiesFrame", "Blizzard_Communities" },
     { "CollectionsJournal", "Blizzard_Collections" },
@@ -62,6 +61,27 @@ end
 Skin:Register("WorldMap", "Blizzard_WorldMap", function()
     local border = WorldMapFrame and WorldMapFrame.BorderFrame
     if Skin.IsWidget(border) then Skin.Window(border, { fillAlpha = 0, scan = false }) end
+end)
+
+-- Game menu (MainMenuFrameTemplate): DialogBorder and the metal header plate. Its buttons
+-- (BigRedThreeSliceButtonTemplate: Left/Center/Right) come from a pool that InitButtons refills on
+-- every OnShow, so they are styled from a post-hook; pooled buttons are styled once (Skin.Once).
+Skin:Register("GameMenuFrame", "Blizzard_GameMenu", function()
+    local menu = GameMenuFrame
+    if not Skin.IsWidget(menu) then return end
+    Skin.Window(menu, { noTitle = true, scan = false })
+    local header = menu.Header
+    if Skin.IsWidget(header) then
+        Skin.Hide(header.LeftBG)
+        Skin.Hide(header.RightBG)
+        Skin.Hide(header.CenterBG)
+        Skin.Font(header.Text, "section", ns.Theme.color.text)
+    end
+    local function styleButtons(self)
+        for _, button in ipairs(type(self.buttons) == "table" and self.buttons or {}) do Skin.Button(button) end
+    end
+    if type(menu.InitButtons) == "function" then hooksecurefunc(menu, "InitButtons", styleButtons) end
+    styleButtons(menu)
 end)
 
 -- Dialogs: StaticPopup1..4 share StaticPopupBaseTemplate (BG, Top, Bottom art).

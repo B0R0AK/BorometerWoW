@@ -27,7 +27,7 @@ local function buildBorder()
     border:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 3, -3)
     -- Below the map: only the 3px rim shows, the map draws over the fill.
     border:SetFrameLevel(math.max(0, Minimap:GetFrameLevel() - 1))
-    Theme:Plate(border, { grad = Theme.grad.lift1, ring = C.hairStrong, lit = true, shadow = true })
+    Theme:Plate(border, { grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
 end
 
 local function styleHeader()

@@ -753,4 +753,36 @@ test("design: hot button gets the gold ramp, normal buttons lift-2 with a cool r
     assert(fs.font[1] == ns.Theme.body, "buttons never in Anton")
 end)
 
+test("game menu: pooled buttons styled on every InitButtons, header plate hidden", function()
+    local menu = CreateFrame("Frame", "GameMenuFrame")
+    menu.Border, menu.Header = w(), w()
+    menu.Header.LeftBG, menu.Header.CenterBG, menu.Header.Text = w(), w(), w()
+    menu.buttons = {}
+    local function newButton()
+        local b = w("Button")
+        b.Left, b.Center, b.Right = w(), w(), w()
+        function b:GetFontString() return nil end
+        return b
+    end
+    function menu:InitButtons() self.buttons[#self.buttons + 1] = newButton() end
+    S.loaded.Blizzard_GameMenu = true
+    S.fire("ADDON_LOADED", "Blizzard_GameMenu")
+    assert(menu.Border.alpha == 0 and menu.Header.CenterBG.alpha == 0)
+    assert(menu.Header.Text.font[1] == ns.Theme.display)
+    menu:InitButtons()  -- Blizzard on OnShow
+    assert(menu.buttons[1].Center.alpha == 0, "red slice still visible")
+end)
+
+test("windows: title ink survives Blizzard's SetTitleColor", function()
+    local f = CreateFrame("Frame", "MacroFrame")
+    f.NineSlice = w()
+    f.TitleContainer = w(); f.TitleContainer.TitleText = w()
+    function f:SetTitleColor(c) self.TitleContainer.TitleText:SetTextColor(1, 0.82, 0) end
+    function f.TitleContainer.TitleText:SetTextColor(r, g, b) self.ink = { r, g, b } end
+    S.loaded.Blizzard_MacroUI = true
+    S.fire("ADDON_LOADED", "Blizzard_MacroUI")
+    f:SetTitleColor()
+    assert(f.TitleContainer.TitleText.ink[1] == C.text[1], "title went yellow")
+end)
+
 print(("OK %d tests"):format(passed))

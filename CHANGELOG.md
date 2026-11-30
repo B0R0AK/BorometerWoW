@@ -28,4 +28,5 @@
   - Damage Meter nach der Kompakt-Regel: Füllung 62 % in `comb` gemischt, volle Farbkante links, Namen halbfett, Zahlen in Anton; ohne eigene Farbe Amber.
   - Glutring: große Zahl ist die Rate (Anton, Glutschein), Liste mit Spur unter dem Namen, die nie unter Zahlen läuft.
   - XP-Balken mit Metallglanz und Schein am Balkenende, Minimap als Karte, Skins-Fenster neu gesetzt.
+- Nach dem ersten Spieltest (Forever, 30.11.2026, keine Lua-Fehler): Schlagschatten unter Fenstern, Minimap, XP-Balken, Glutring und Skins-Fenster entfernt; Spielmenü-Knöpfe (aus Blizzards Pool, nach jedem Öffnen) und Kopfplatte des Spielmenüs geskinnt; Fenstertitel bleiben in Textfarbe, auch wenn Blizzard sie beim Tab-Wechsel gelb färbt (Ruf, Fertigkeiten).
 

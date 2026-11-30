@@ -150,7 +150,7 @@ local function build()
     frame:SetFrameStrata("MEDIUM")
     frame:SetClampedToScreen(true)
     Theme:Plate(frame, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong,
-        lit = true, shadow = true })
+        lit = true })
     ns.Mover:Register(frame, "Ring", { "RIGHT", "RIGHT", -60, 0 })
 
     -- Head: the boss in Anton (Heldenschrift of names), the facts line under it.

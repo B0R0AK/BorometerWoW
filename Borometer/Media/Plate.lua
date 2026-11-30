@@ -46,7 +46,10 @@ end
 --   anchor   region to cover (default owner); inset (px, negative = outset)
 --   radius   0 (square) or 5/6/9/11
 --   fill     color table, or grad = { top, bottom }; alpha
---   ring     color table (false = none); lit = true for the gold light edge; shadow = true
+--   ring     color table (false = none); lit = true for the gold light edge
+--   shadow   true for the soft cast shadow. Not used in WoW: tested 30.11.2026 in Forever, over the
+--            bright game world it reads as a dark halo around every window (DESIGN.md's --cast
+--            is made for a dark app window, not for frames over a 3D scene).
 --   layer    draw layer (default BACKGROUND); base sublevel offset (default 0)
 function Theme:Plate(owner, opts)
     opts = opts or {}

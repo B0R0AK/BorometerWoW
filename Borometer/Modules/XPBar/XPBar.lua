@@ -61,7 +61,7 @@ local function build(cfg)
     holder:SetSize(cfg.width, cfg.height)
     holder:SetFrameStrata("LOW")
     -- DESIGN.md: the lane (Bahn) shows where 100 % lies; a well with a hairline, square (a mark).
-    Theme:Plate(holder, { grad = Theme.grad.bar, ring = C.hairStrong, shadow = true })
+    Theme:Plate(holder, { grad = Theme.grad.bar, ring = C.hairStrong })
 
     -- Rested under the XP fill, both above the holder's plate.
     rested = statusBar(holder, C.lite, 0.22, 1)

@@ -121,7 +121,7 @@ local function build()
     panel:Hide()
     -- A dialog is a card (DESIGN.md: 11px, lift-1, light edge, cast shadow).
     Theme:Plate(panel, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong,
-        lit = true, shadow = true })
+        lit = true })
 
     -- Head of the area (Kopfzeile, at least 46): name left in Anton 17, state beside it, actions
     -- right, a hairline under it.

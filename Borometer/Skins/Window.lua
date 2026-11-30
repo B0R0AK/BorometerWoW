@@ -121,7 +121,7 @@ function Skin.Window(frame, opts)
         Theme:Plate(frame, { radius = Theme.radius.surface, fill = C.comb, alpha = 0, ring = C.hairStrong })
     else
         Theme:Plate(frame, { radius = Theme.radius.surface, grad = Theme.grad.lift1, alpha = opts.fillAlpha,
-            ring = C.hairStrong, lit = true, shadow = true })
+            ring = C.hairStrong, lit = true })
     end
     if not opts.noTitle then headLine(frame, opts.titleHeight or 24) end
 
@@ -131,6 +131,11 @@ function Skin.Window(frame, opts)
         or frame.TitleText
         or (type(name) == "string" and _G[name .. "TitleText"])
     Skin.Font(title, "section", C.text)
+    -- PortraitFrameMixin:SetTitleColor re-colors the title on every tab change (Reputation and
+    -- Skills set it yellow); the post-hook puts the ink back.
+    if isWidget(title) and type(frame.SetTitleColor) == "function" then
+        hooksecurefunc(frame, "SetTitleColor", function() Skin.Font(title, "section", C.text) end)
+    end
 
     for _, key in ipairs(CLOSE_KEYS) do Skin.CloseButton(frame[key]) end
     if type(name) == "string" then Skin.CloseButton(_G[name .. "CloseButton"]) end
