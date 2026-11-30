@@ -783,6 +783,28 @@ test("baganator: existing and new regions skinned, art stays hidden", function()
     listeners[1]("garbage")
 end)
 
+test("forever dungeon journal: inner backdrops take Borometer colours and keep them", function()
+    local f = CreateFrame("Frame")
+    local panel = CreateFrame("Frame")
+    function panel:GetWidth() return 400 end
+    function panel:SetBackdropColor(r, g, b, a) self.bd = { r, g, b, a } end
+    function panel:SetBackdropBorderColor(r, g, b, a) self.bb = { r, g, b, a } end
+    local scroll = CreateFrame("Frame")
+    scroll.name = "ForeverDungeonJournalHomeScroll"
+    function scroll:GetWidth() return 400 end
+    function scroll:SetBackdropColor(r, g, b, a) self.bd = { r, g, b, a } end
+    function f:GetChildren() return panel, scroll end
+    ForeverDungeonJournalFrame = f
+    S.loaded.ForeverDungeonJournal = true
+    S.fire("ADDON_LOADED", "ForeverDungeonJournal")
+    local comb = ns.Theme.color.comb
+    assert(panel.bd and panel.bd[1] == comb[1], "panel recoloured")
+    panel:SetBackdropColor(0.3, 0.2, 0.1, 1)  -- the addon sets its brown again
+    assert(panel.bd[1] == comb[1], "colour held")
+    assert(scroll.bd == nil, "dungeon cards untouched")
+    ForeverDungeonJournalFrame = nil
+end)
+
 -- design system (Borometer DESIGN.md) ----------------------------------------------------
 test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local owner, made = S.newWidget(), {}

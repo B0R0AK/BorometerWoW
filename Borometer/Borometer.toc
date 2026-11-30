@@ -42,6 +42,7 @@ Skins\BagBar.lua
 Skins\ActionBars.lua
 Skins\Auras.lua
 Skins\Baganator.lua
+Skins\ForeverDungeonJournal.lua
 
 Modules\Options\Widgets.lua
 

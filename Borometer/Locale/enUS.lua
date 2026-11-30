@@ -318,6 +318,7 @@ T["Makros"] = "Macros"
 T["Uhr & Stoppuhr"] = "Clock & stopwatch"
 T["Blizzard Damage Meter"] = "Blizzard Damage Meter"
 T["Baganator"] = "Baganator"
+T["Forever Dungeon Journal"] = "Forever Dungeon Journal"
 
 -- Diagnostics (/bm minimap debug, /bm tray, /bm settings debug)
 T["Minimap: Form %s, Methode %s, quadratisch %s, Basis %s"] = "Minimap: shape %s, method %s, square %s, base %s"
