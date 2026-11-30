@@ -54,3 +54,4 @@
 - Knöpfe: eigene Schriftobjekte für Ruhe, Hover und gesperrt (das Spiel tauscht sie beim Überfahren selbst; Blizzards weiße Hover-Schrift überdeckte die helle Goldschrift), Hover-Schimmer 18 % Gold.
 - Minimap: Tag-/Nacht-Sonne sitzt in der Ecke des Kartenrahmens (bei 4:3/16:9 vorher außerhalb) und ist abschaltbar; zweite Methode für breite Formen „Größe (Test)“: Minimap selbst niedriger statt Maske, damit Addon-Symbole nicht im abgeschnittenen Streifen liegen.
 - Minimap: Zoom-Knöpfe sitzen in der unteren rechten Ecke des Kartenrahmens (bei breiten Formen vorher im abgeschnittenen Streifen).
+- Freunde: Forevers Freunde-Fenster ist `SocialUIFrame` (Blizzard_SocialUI), jetzt geskinnt. Rote Knöpfe (Left/Center/Right) werden in allen Fenstern erkannt.

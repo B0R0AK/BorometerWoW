@@ -44,7 +44,8 @@ ns.SkinLabels = {
         ProfessionsBookFrame = { "Berufsbuch", "Sammlung & Inhalte" },
         CalendarFrame = { "Kalender", "Sammlung & Inhalte" },
 
-        FriendsFrame = { "Freunde", "Gruppe & Gilde" },
+        FriendsFrame = { "Freunde (alt)", "Gruppe & Gilde" },
+        SocialUIFrame = { "Freunde", "Gruppe & Gilde" },
         PVEFrame = { "Gruppensuche", "Gruppe & Gilde" },
         LFGParentFrame = { "Gruppensuche (Forever)", "Gruppe & Gilde" },
         RaidParentFrame = { "Schlachtzug", "Gruppe & Gilde" },

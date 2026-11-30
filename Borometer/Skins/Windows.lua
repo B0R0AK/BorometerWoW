@@ -10,6 +10,8 @@ local UIPANELS = "Blizzard_UIPanels_Game"
 -- { frame name, owner addon, options for Skin.Window }
 local WINDOWS = {
     { "FriendsFrame", "Blizzard_FriendsFrame" },
+    -- Forever shows friends in SocialUIFrame (Blizzard_SocialUI, tabs on the right side).
+    { "SocialUIFrame", "Blizzard_SocialUI", { hide = { "TopFade", "BottomFade" } } },
     { "PVEFrame", "Blizzard_GroupFinder" },
     { "LFGParentFrame", "Blizzard_GroupFinder_VanillaStyle" },
     { "MerchantFrame", UIPANELS },

@@ -1150,4 +1150,17 @@ test("buttons: own font objects, so the client's hover switch shows lite ink", f
     assert(objs.dis.tc[1] == ns.Theme.color.dim[1])
 end)
 
+test("windows: Forever's friends window and red three-slice buttons", function()
+    local f = CreateFrame("Frame", "SocialUIFrame")
+    f.NineSlice, f.TopFade = w(), w()
+    local red = w("Button")
+    red.Left, red.Center, red.Right = w(), w(), w()
+    function red:GetFontString() return nil end
+    function f:GetChildren() return red end
+    S.loaded.Blizzard_SocialUI = true
+    S.fire("ADDON_LOADED", "Blizzard_SocialUI")
+    assert(f.NineSlice.alpha == 0 and f.TopFade.alpha == 0, "friends window skinned")
+    assert(red.Center.alpha == 0, "red Left/Center/Right button found")
+end)
+
 print(("OK %d tests"):format(passed))

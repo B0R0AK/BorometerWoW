@@ -54,7 +54,9 @@ local function skinControl(child)
         Skin.SideTab(child)
         return true
     end
-    if has(child, "Left") and has(child, "Middle") and has(child, "Right") then
+    -- Left/Middle/Right (UIPanelButtonTemplate) or Left/Center/Right (ThreeSliceButtonTemplate, the
+    -- red buttons; missed before 30.11.2026, e.g. "Add New Friend").
+    if has(child, "Left") and has(child, "Right") and (has(child, "Middle") or has(child, "Center")) then
         if child:IsObjectType("EditBox") then
             Skin.EditBox(child)
             return true
