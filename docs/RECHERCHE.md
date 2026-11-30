@@ -176,4 +176,5 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D22 | Endcaps ganz versteckt, auch im Edit Mode; wieder einschalten über das Menü; kein Taint beim Betreten des Edit Mode | Hub |
 | D23 | Minimap-Methode „Größe (Test)“: wird das Kartenbild bei 16:9 verzerrt oder beschnitten? Liegen Addon-Symbole (HereBeDragons) innerhalb? Spielerpfeil mittig? Bleibt die Größe nach Edit Mode? | Minimap |
 | D24 | Tag-/Nacht-Sonne in der Rahmenecke bei jeder Form und Edit-Mode-Größe | Minimap |
+| D25 | Einheitenfenster: Klassenfarbe bleibt nach Schaden/Heilung (Blizzard färbt bei jedem Update grün), auch im Kampf; Ziel-Spieler in Instanzen (Identität geheim?) bleibt grün ohne Fehler; Porträt/Name/Stufe aus; Borometer-Rahmen: Platte sitzt unter Leben und Mana, Ring ums Porträt; kein `ADDON_ACTION_BLOCKED` | UnitFrames |
 

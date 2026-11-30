@@ -1163,4 +1163,47 @@ test("windows: Forever's friends window and red three-slice buttons", function()
     assert(red.Center.alpha == 0, "red Left/Center/Right button found")
 end)
 
+test("unit frames: class colour on Blizzard's green, secret target keeps green, switches", function()
+    local function bar()
+        local b = S.newWidget()
+        local tex = S.newWidget()
+        function tex:SetDesaturated(v) self.desat = v end
+        function b:GetStatusBarTexture() return tex end
+        function b:SetStatusBarColor(r, g, bl) tex:SetVertexColor(r, g, bl) end
+        b.tex = tex
+        return b
+    end
+    local pf = CreateFrame("Button", "PlayerFrame")
+    pf.PlayerFrameContainer = { PlayerPortrait = S.newWidget(), FrameTexture = S.newWidget() }
+    local main = S.newWidget()
+    main.HealthBarsContainer = S.newWidget()
+    main.HealthBarsContainer.HealthBar = bar()
+    pf.PlayerFrameContent = { PlayerFrameContentMain = main }
+    PlayerName = S.newWidget()
+    local tf = CreateFrame("Button", "TargetFrame")
+    tf.TargetFrameContainer = { Portrait = S.newWidget(), FrameTexture = S.newWidget() }
+    local tmain = S.newWidget()
+    tmain.HealthBarsContainer = S.newWidget()
+    tmain.HealthBarsContainer.HealthBar = bar()
+    tf.TargetFrameContent = { TargetFrameContentMain = tmain }
+    S.class = "WARRIOR"  -- the player's own class is never secret
+    ns.UnitFrames:Apply()
+    local health = main.HealthBarsContainer.HealthBar
+    health:SetStatusBarColor(0, 1, 0)  -- Blizzard's update
+    assert(health.tex.desat == true and health.tex.vcolor[1] == RAID_CLASS_COLORS.WARRIOR.r, "player in class colour")
+    assert(pf.PlayerFrameContainer.FrameTexture.alpha == 0, "Borometer frame: Blizzard art off")
+    local th = tmain.HealthBarsContainer.HealthBar
+    th:SetStatusBarColor(0, 1, 0)
+    assert(th.tex.desat == false and th.tex.vcolor[2] == 1, "secret target identity: Blizzard green stays")
+    local o = ns.Config:Get("unitframes")
+    o.player.portrait, o.player.name = false, false
+    ns.UnitFrames:Apply()
+    assert(pf.PlayerFrameContainer.PlayerPortrait.alpha == 0 and PlayerName.alpha == 0)
+    o.player.classColor = false
+    health:SetStatusBarColor(0, 1, 0)
+    assert(health.tex.desat == false, "class colour off")
+    o.player.portrait, o.player.name, o.player.classColor = true, true, true
+    SlashCmdList.BOROMETER("frames")
+end)
+
 print(("OK %d tests"):format(passed))

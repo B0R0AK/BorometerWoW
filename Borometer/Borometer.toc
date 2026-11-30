@@ -52,6 +52,8 @@ Modules\XPBar\XPBar.lua
 Modules\Minimap\Tray.lua
 Modules\Minimap\Minimap.lua
 Modules\Minimap\Options.lua
+Modules\UnitFrames\UnitFrames.lua
+Modules\UnitFrames\Options.lua
 Modules\Skins\Labels.lua
 Modules\Skins\Skins.lua
 Modules\Options\Hub.lua
