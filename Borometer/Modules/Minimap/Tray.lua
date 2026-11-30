@@ -1,0 +1,131 @@
+local _, ns = ...
+
+-- Tray for addon minimap buttons: right-click on the minimap opens it (Escape or another
+-- right-click closes it). Collected are LibDBIcon buttons (LibDBIcon-1.0, the library almost every
+-- addon uses for its minimap button), found through the library itself and by name
+-- (LibDBIcon10_*). Blizzard's own minimap buttons stay where they are.
+-- Buttons belong to other addons: we reparent and place them, hide their round border art and
+-- re-place them after their own SetPoint (LibDBIcon re-anchors on refresh or drag). Nothing else in
+-- them is changed. Blizzard's right-click ping on the minimap still happens (OnClick pings on any
+-- button and cannot be replaced without taint).
+local Tray = {}
+ns.MinimapTray = Tray
+local Theme = ns.Theme
+local C = Theme.color
+
+local COLS, SIZE, GAP, PAD, HEAD = 5, 30, 6, 12, 40
+local frame, empty, anchorTo
+local buttons, known = {}, {}
+local placing = false
+
+local function layout()
+    placing = true
+    local shown = {}
+    for _, b in ipairs(buttons) do
+        -- Addons can hide their button (LibDBIcon "hide"); only shown ones take a slot.
+        if b:IsShown() then shown[#shown + 1] = b end
+    end
+    for i, b in ipairs(shown) do
+        local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + col * (SIZE + GAP), -HEAD - row * (SIZE + GAP))
+    end
+    placing = false
+    local rows = math.max(1, math.ceil(#shown / COLS))
+    frame:SetSize(PAD * 2 + COLS * SIZE + (COLS - 1) * GAP, HEAD + rows * (SIZE + GAP) - GAP + PAD)
+    empty:SetShown(#shown == 0)
+end
+
+-- After the owner's own SetPoint (LibDBIcon refresh, drag), put the button back into the grid.
+local function keep(b)
+    if placing or not frame then return end
+    ns.Combat:Defer(layout)
+end
+
+-- Square mark like an item slot: LibDBIcon's border ring and round background hidden, icon cropped.
+local function style(b)
+    for _, key in ipairs({ "border", "background" }) do
+        local t = b[key]
+        if type(t) == "table" and t.SetAlpha then t:SetAlpha(0) end
+    end
+    local icon = b.icon
+    if type(icon) == "table" and icon.SetTexCoord then
+        icon:ClearAllPoints()
+        icon:SetPoint("TOPLEFT", 3, -3)
+        icon:SetPoint("BOTTOMRIGHT", -3, 3)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    end
+    Theme:Plate(b, { radius = Theme.radius.control, fill = C.comb, ring = C.hairStrong })
+end
+
+function Tray:Add(b)
+    if not frame or type(b) ~= "table" or known[b] or not b.SetParent then return end
+    if b.IsProtected and b:IsProtected() then return end
+    known[b] = true
+    buttons[#buttons + 1] = b
+    table.sort(buttons, function(a, c) return (a:GetName() or "") < (c:GetName() or "") end)
+    b:SetParent(frame)
+    b:SetSize(SIZE, SIZE)
+    style(b)
+    hooksecurefunc(b, "SetPoint", keep)
+    b:HookScript("OnShow", keep)
+    b:HookScript("OnHide", keep)
+    ns.Combat:Defer(layout)
+end
+
+-- LibDBIcon keeps its buttons in lib.objects (name -> button); other buttons are matched by name.
+function Tray:Scan()
+    if not frame then return end
+    local lib = LibStub and LibStub("LibDBIcon-1.0", true)
+    if lib and type(lib.objects) == "table" then
+        for _, b in pairs(lib.objects) do self:Add(b) end
+    end
+    if Minimap then
+        for i = 1, select("#", Minimap:GetChildren()) do
+            local child = select(i, Minimap:GetChildren())
+            local name = child and child.GetName and child:GetName()
+            if type(name) == "string" and name:find("^LibDBIcon10_") then self:Add(child) end
+        end
+    end
+end
+
+function Tray:Toggle()
+    if not frame then return end
+    if frame:IsShown() then frame:Hide() return end
+    self:Scan()
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPRIGHT", anchorTo, "TOPLEFT", -8, 0)
+    frame:Show()
+end
+
+function Tray:Start(anchor)
+    if frame then return end
+    anchorTo = anchor or Minimap
+    -- Named, so Escape closes it (UISpecialFrames needs a global name).
+    frame = CreateFrame("Frame", "BorometerAddonTray", UIParent)
+    frame:SetFrameStrata("DIALOG")
+    frame:SetClampedToScreen(true)
+    frame:EnableMouse(true)
+    frame:Hide()
+    Theme:Plate(frame, { radius = Theme.radius.popover, grad = Theme.grad.surfTip, ring = C.hairStrong, lit = true })
+    local title = Theme:Display(frame, "headline", C.text)
+    title:SetPoint("TOPLEFT", PAD, -10)
+    title:SetText("Addons")
+    local hint = Theme:Text(frame, nil, C.dim, "hint")
+    hint:SetPoint("LEFT", title, "RIGHT", 8, -1)
+    hint:SetText("Rechtsklick auf die Karte")
+    empty = Theme:Text(frame, nil, C.dimmer, "hint")
+    empty:SetPoint("TOPLEFT", PAD, -HEAD)
+    empty:SetText("Keine Addon-Knöpfe gefunden.")
+    if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerAddonTray") end
+
+    Minimap:HookScript("OnMouseUp", function(_, button)
+        if button == "RightButton" then Tray:Toggle() end
+    end)
+    local lib = LibStub and LibStub("LibDBIcon-1.0", true)
+    if lib and type(lib.RegisterCallback) == "function" then
+        lib.RegisterCallback(Tray, "LibDBIcon_IconCreated", function(_, b) Tray:Add(b) end)
+    end
+    layout()
+    self:Scan()
+end

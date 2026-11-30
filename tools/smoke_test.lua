@@ -54,6 +54,7 @@ CreateFrame("Frame", "MinimapCluster")
 CreateFrame("Minimap", "Minimap")
 MinimapCluster.ZoneTextButton = region()
 function MinimapCluster:UpdateMinimapConfig() Minimap:SetMaskTexture("ui-hud-minimap-frame-generic-mask") end
+function MinimapCluster:SetHeaderUnderneath() MinimapCluster.ZoneTextButton:ClearAllPoints() end
 MinimapCompassTexture = region()
 CreateFrame("Frame", "MainStatusTrackingBarContainer")
 CreateFrame("Frame", "StatusTrackingBarManager")
@@ -886,6 +887,29 @@ test("buttons: hover shows the gold tint and lite ink, leave restores", function
     assert(fs.tc and fs.tc[1] == lite[1], "hover ink is lite")
     S.fireHooks(b, "OnLeave")
     assert(fs.tc[1] == ns.Theme.color.text[1])
+end)
+
+test("minimap: head band holds zone, clock, calendar; tray collects LibDBIcon buttons", function()
+    local zone = MinimapCluster.ZoneTextButton
+    assert(zone.points and #zone.points == 2, "zone anchored left and right in the head band")
+    MinimapCluster:SetHeaderUnderneath(true)
+    local tray = BorometerAddonTray
+    assert(tray and not tray.shown, "tray built, closed")
+    local icon = CreateFrame("Button", "LibDBIcon10_Test")
+    icon.parent = Minimap
+    icon.border, icon.icon = S.newWidget(), S.newWidget()
+    function icon:IsShown() return true end
+    function Minimap:GetChildren() return icon end
+    S.fireHooks(Minimap, "OnMouseUp", "RightButton")
+    assert(tray.shown, "right-click opens the tray")
+    assert(icon.parent == tray and icon.border.alpha == 0, "button moved into the tray, ring art hidden")
+    icon:SetPoint("CENTER", Minimap, "CENTER", 80, 0)  -- LibDBIcon re-anchors on refresh
+    S.fireHooks(icon, "OnShow")
+    assert(icon.points[#icon.points][2] == tray, "put back into the grid")
+    S.fireHooks(Minimap, "OnMouseUp", "RightButton")
+    assert(not tray.shown)
+    S.fireHooks(Minimap, "OnMouseUp", "LeftButton")
+    assert(not tray.shown, "left click does nothing")
 end)
 
 print(("OK %d tests"):format(passed))

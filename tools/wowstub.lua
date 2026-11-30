@@ -33,6 +33,7 @@ function widget:IsObjectType() return false end
 function widget:CreateFontString() local r = S.newWidget(); r.parent = self; return r end
 function widget:CreateTexture() local r = S.newWidget(); r.parent = self; return r end
 function widget:GetParent() return self.parent end
+function widget:SetParent(p) self.parent = p end
 function widget:SetText(t) self.text = t end
 function widget:SetTextColor(r, g, b, a) self.tc = { r, g, b, a } end
 function widget:SetFormattedText(f, ...) self.formatted = { f, ... } end
@@ -73,6 +74,7 @@ function widget:SetStatusBarDesaturated(v) self.desaturated = v end
 function widget:SetStatusBarColor(r, g, b) self.color = { r, g, b } end
 function widget:SetVertexColor(r, g, b) self.vcolor = { r, g, b } end
 function widget:GetParent() return self.parent end
+function widget:SetParent(p) self.parent = p end
 function widget:CreateAnimationGroup()
     local g = S.newWidget()
     g.parent = self
