@@ -72,12 +72,19 @@ local function skinControl(child)
     return false
 end
 
+-- Forbidden frames (TradeFrame holds some, tested 30.11.2026: "Attempt to access forbidden object")
+-- are skipped whole; reading their children fails for addon code.
+local function forbidden(f)
+    return type(f.IsForbidden) == "function" and f:IsForbidden()
+end
+
 function Skin.Scan(frame, depth)
     depth = depth or 0
-    if depth > MAX_DEPTH then return end
-    for i = 1, select("#", frame:GetChildren()) do
-        local child = select(i, frame:GetChildren())
-        if isWidget(child) and not skinControl(child) then Skin.Scan(child, depth + 1) end
+    if depth > MAX_DEPTH or forbidden(frame) then return end
+    local ok, children = pcall(function() return { frame:GetChildren() } end)
+    if not ok then return end
+    for _, child in ipairs(children) do
+        if isWidget(child) and not forbidden(child) and not skinControl(child) then Skin.Scan(child, depth + 1) end
     end
 end
 

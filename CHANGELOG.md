@@ -65,4 +65,6 @@
 - Minimap: der Kasten im Edit Mode liegt jetzt genau auf der sichtbaren Karte (Kopfleiste bis Rand), die Karte lässt sich bis an jeden Bildschirmrand ziehen. Der Versuch mit dem verkleinerten Kartenbehälter ist zurückgenommen.
 - Neues Borometer-Icon (Messbogen in Glut um ein B); der Minimap-Knopf liegt in der Addon-Tasche, solange die Tasche an ist.
 - Minimap: die Methode „Größe“ ist entfernt (das Spiel zeichnet die Karte dann nur teilweise, darunter blieb ein leerer Streifen); breite Formen immer mit Maske.
+- Minimap breit: die ganze quadratische Karte bleibt auf dem Bildschirm (das Spiel schob die Zeichnung sonst nach oben, darunter blieb ein leerer Streifen); die Karte hält dadurch unten etwas Abstand.
+- Fehler behoben: Handelsfenster-Skin las verbotene Rahmen (wird jetzt übersprungen), Auren-Skin rief SetTexCoord auf einem Icon ohne Textur auf.
 

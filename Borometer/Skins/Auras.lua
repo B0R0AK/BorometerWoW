@@ -12,7 +12,8 @@ local C = Theme.color
 local function styleAura(button)
     if not Skin.Once(button) then return end
     local icon = button.Icon
-    if Skin.IsWidget(icon) then
+    -- In 12.x Icon is not always a texture (tested 30.11.2026: SetTexCoord was nil).
+    if Skin.IsWidget(icon) and type(icon.SetTexCoord) == "function" then
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         Theme:Plate(button, { anchor = icon, fill = C.pitch, ring = C.hairStrong, inset = -1 })
     end

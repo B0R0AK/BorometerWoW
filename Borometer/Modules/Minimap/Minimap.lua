@@ -120,6 +120,28 @@ end
 -- (tested 30.11.2026; shrinking the container did not shrink the frame). The Selection frame is
 -- anchored to our card (head band plus rim) instead, and the clamp insets follow it the same way
 -- Blizzard computes them. The cluster's own size and position stay Blizzard's.
+-- Clamp: the Selection box (our card) and the whole square minimap stay on screen. The game keeps
+-- the minimap's drawing on screen: a square partly below the edge was drawn shifted up, the
+-- visible band moved and left an empty stripe in the card (tested 30.11.2026, /bm minimap debug:
+-- minimap bottom at -40). So on wide shapes the card stops a little above the bottom edge.
+-- Edit Mode recomputes its insets from Selection on drag (UpdateClampOffsets); a hook there
+-- puts ours back.
+local function clampInsets()
+    local cluster = MinimapCluster
+    local sel = cluster and cluster.Selection
+    if not Skin.IsWidget(sel) or type(cluster.SetClampRectInsets) ~= "function" then return end
+    local cl, cr, ct, cb = cluster:GetLeft(), cluster:GetRight(), cluster:GetTop(), cluster:GetBottom()
+    local sl, sr, st, sb = sel:GetLeft(), sel:GetRight(), sel:GetTop(), sel:GetBottom()
+    if not (cl and cr and ct and cb and sl and sr and st and sb) then return end
+    local ml, mr, mt, mb = Minimap:GetLeft(), Minimap:GetRight(), Minimap:GetTop(), Minimap:GetBottom()
+    if ml and mr and mt and mb then
+        local k = Minimap:GetEffectiveScale() / cluster:GetEffectiveScale()
+        sl, sr = math.min(sl, ml * k), math.max(sr, mr * k)
+        st, sb = math.max(st, mt * k), math.min(sb, mb * k)
+    end
+    cluster:SetClampRectInsets(sl - cl, sr - cr, st - ct, sb - cb)
+end
+
 local function fitClamp()
     local cluster = MinimapCluster
     local sel = cluster and cluster.Selection
@@ -128,11 +150,7 @@ local function fitClamp()
     sel:ClearAllPoints()
     sel:SetPoint("TOPLEFT", top, "TOPLEFT", 0, 0)
     sel:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", 0, 0)
-    if type(cluster.SetClampRectInsets) ~= "function" then return end
-    local cl, cr, ct, cb = cluster:GetLeft(), cluster:GetRight(), cluster:GetTop(), cluster:GetBottom()
-    local sl, sr, st, sb = sel:GetLeft(), sel:GetRight(), sel:GetTop(), sel:GetBottom()
-    if not (cl and cr and ct and cb and sl and sr and st and sb) then return end
-    cluster:SetClampRectInsets(sl - cl, sr - cr, st - ct, sb - cb)
+    clampInsets()
 end
 M.FitClamp = fitClamp
 
@@ -301,6 +319,9 @@ function M:OnEnable()
     M:Apply()
     if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
         EventRegistry:RegisterCallback("EditMode.Enter", function() ns.Combat:Defer(fitClamp) end, M)
+    end
+    if type(MinimapCluster.UpdateClampOffsets) == "function" then
+        hooksecurefunc(MinimapCluster, "UpdateClampOffsets", clampInsets)
     end
     if MinimapCluster.HookScript then
         MinimapCluster:HookScript("OnSizeChanged", function() ns.Combat:Defer(fitClamp) end)
