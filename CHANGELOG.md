@@ -213,3 +213,9 @@
 - Minimap, mehr Einstellungen:
   - Knöpfe: Die Kopfleiste steht über oder unter der Karte. Gespiegelt stehen Zone und Lupe rechts, Uhr, Addon-Fach und Kalender links. Die Größe der Knöpfe ist einstellbar, das Post- und Handwerkssymbol sitzt in einer wählbaren Ecke der Karte.
   - Kampf und Instanzen: Die Karte bleibt normal, dunkelt ab oder blendet sich aus, getrennt für Kampf und für Dungeons und Raids. Die Deckkraft beim Abdunkeln ist einstellbar.
+- Erfahrungsbalken, mehr Einstellungen:
+  - Der Balken zeigt wahlweise automatisch (Erfahrung, auf Höchststufe Ruf), Erfahrung, beobachteten Ruf oder Ehre.
+  - Optionaler zweiter, dünner Balken für Ruf oder Ehre.
+  - Senkrechte Ausrichtung.
+  - Text im Balken, daneben zur Bildschirmmitte, oben, unten, links oder rechts.
+  - Tooltip mit Erfahrung, Rest bis zur nächsten Stufe, erholter Erfahrung, Erfahrung pro Stunde in dieser Sitzung und der Zeit bis zur Stufe bei diesem Tempo.

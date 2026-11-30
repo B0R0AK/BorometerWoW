@@ -475,3 +475,7 @@ C_EncounterTimeline = {
 -- simulated in the dedicated tests.
 function UnitExists(unit) return unit == "player" or S.unitExists and S.unitExists[unit] or false end
 function AbbreviateLargeNumbers(n) return tostring(n) end
+S.clock = S.clock or 1000
+function GetTime() return S.clock end
+GameTooltip = GameTooltip or S.newWidget()
+for _, m in ipairs({ "SetOwner", "SetText", "AddLine", "AddDoubleLine", "Show", "Hide" }) do GameTooltip[m] = GameTooltip[m] or function() end end

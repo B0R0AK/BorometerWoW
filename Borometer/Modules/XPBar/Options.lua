@@ -40,14 +40,37 @@ local function build()
     y = y - 30
     row("Höhe", UI.Stepper(panel, function() return cfg().height end, function(v) cfg().height = v end,
         6, 30, 2, function(v) return ("%d\194\160px"):format(v) end, apply), y)
+    y = y - 30
+    row("Ausrichtung", choice({ { "horizontal", "Waagerecht" }, { "vertical", "Senkrecht" } }, "orientation"), y)
     y = y - 38
+
+    h = UI.FieldHead(panel, "Anzeige")
+    h:SetPoint("TOPLEFT", PAD, y)
+    y = y - 26
+    row("Balken zeigt", choice({ { "auto", "Automatisch" }, { "xp", "Erfahrung" }, { "rep", "Ruf" }, { "honor", "Ehre" } },
+        "mode"), y)
+    y = y - 30
+    row("Zweiter Balken", choice({ { "none", "Keiner" }, { "rep", "Ruf" }, { "honor", "Ehre" } }, "secondBar"), y)
+    y = y - 30
+    row("Höhe des zweiten", UI.Stepper(panel, function() return cfg().secondHeight end, function(v) cfg().secondHeight = v end,
+        2, 12, 1, function(v) return ("%d\194\160px"):format(v) end, apply), y)
+    y = y - 32
+    local tip = UI.Check(panel, WIDTH - PAD * 2, "Tooltip mit Erfahrung pro Stunde und Zeit bis zur Stufe",
+        function() return cfg().tooltip end, function(v) cfg().tooltip = v end,
+        function() Options:Refresh() end)
+    tip:SetPoint("TOPLEFT", PAD, y)
+    controls[#controls + 1] = tip
+    y = y - 34
 
     h = UI.FieldHead(panel, "Text")
     h:SetPoint("TOPLEFT", PAD, y)
     y = y - 26
     row("Zeigen", choice({ { "always", "Immer" }, { "hover", "Beim Zeigen" }, { "off", "Aus" } }, "text"), y)
     y = y - 32
-    row("Ort", choice({ { "inside", "Im Balken" }, { "outside", "Daneben" } }, "textPos"), y)
+    row("Ort", UI.Dropdown(panel, 200, function()
+        return { { "inside", "Im Balken" }, { "outside", "Daneben (zur Bildschirmmitte)" }, { "above", "Oben" },
+            { "below", "Unten" }, { "left", "Links" }, { "right", "Rechts" } }
+    end, function() return cfg().textPos end, function(v) cfg().textPos = v end, apply), y)
     y = y - 30
     local hint = Theme:Text(panel, nil, C.dimmer, "hint")
     hint:SetPoint("TOPLEFT", PAD + 110, y + 2)

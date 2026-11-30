@@ -571,7 +571,8 @@ test("xpbar: values, rested, max level hides, Blizzard bar faded", function()
     end
     assert(holder and holder.shown, "no xp bar")
     local bars = {}
-    for _, w in ipairs(S.frames) do if w.kind == "StatusBar" and w.parent == holder then bars[#bars + 1] = w end end
+    local second = ns:GetModule("XPBar").second
+    for _, w in ipairs(S.frames) do if w.kind == "StatusBar" and w.parent == holder and w ~= second then bars[#bars + 1] = w end end
     assert(#bars == 2)
     local rested, xp = bars[1], bars[2]
     assert(xp.value == 450 and xp.max == 1000 and rested.value == 650)
@@ -1124,6 +1125,28 @@ test("minimap: head band below, combat fade on the holder", function()
     mm.SituationAlpha()
     assert(box.alpha == 1, "back after combat")
     o.combatMode = "none"
+end)
+
+test("xp bar: vertical, honour mode, second bar, text position, tooltip", function()
+    local X = ns:GetModule("XPBar")
+    local o = ns.Config:Get("xpbar")
+    o.orientation, o.secondBar, o.textPos = "vertical", "rep", "left"
+    C_Reputation = C_Reputation or {}
+    local oldW = C_Reputation.GetWatchedFactionData
+    C_Reputation.GetWatchedFactionData = function()
+        return { name = "Orgrimmar", reaction = 5, currentReactionThreshold = 0, nextReactionThreshold = 6000, currentStanding = 1500 }
+    end
+    X:Apply()
+    assert(X.second.shown and X.second.value == 1500, "second bar shows the watched reputation")
+    UnitHonor, UnitHonorMax, UnitHonorLevel = function() return 300 end, function() return 1000 end, function() return 4 end
+    o.mode = "honor"
+    X:Apply()
+    assert(X.mode == "honor", "honour mode")
+    X.Tooltip(UIParent)
+    o.orientation, o.secondBar, o.textPos, o.mode = "horizontal", "none", "inside", "auto"
+    C_Reputation.GetWatchedFactionData = oldW
+    UnitHonor, UnitHonorMax, UnitHonorLevel = nil, nil, nil
+    X:Apply()
 end)
 
 -- design system (Borometer DESIGN.md) ----------------------------------------------------

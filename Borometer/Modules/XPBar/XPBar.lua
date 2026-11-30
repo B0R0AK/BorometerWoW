@@ -27,6 +27,12 @@ ns.Config:Register("xpbar", {
     numberFormat = "full",  -- full (12,345) | short (12.3k)
     restedBar = true, glow = true,
     plateAlpha = 1, borderColor = "hair",                   -- hair | accent | class
+    -- Added 30.11.2026 (wish: reputation/honour mode, vertical, text position, tooltip):
+    mode = "auto",          -- auto (XP, at max level as atMax says) | xp | rep | honor
+    orientation = "horizontal", -- horizontal | vertical
+    secondBar = "none",     -- none | rep | honor: a thin second bar under (beside) the main bar
+    secondHeight = 5,
+    tooltip = true,         -- details, XP per hour and time to the next level on hover
 })
 
 local INSIDE_MIN = 14  -- below this height the text goes beside the bar
@@ -46,10 +52,27 @@ local function atMax()
     return false
 end
 
+local function vertical() return cfg().orientation == "vertical" end
+
 local function inside()
     local o = cfg()
-    return o.textPos == "inside" and o.height >= INSIDE_MIN
+    return not vertical() and o.textPos == "inside" and o.height >= INSIDE_MIN
 end
+
+-- XP of this session, for XP per hour and the time to the next level (tooltip).
+local session = { start = nil, gained = 0, lastCur = nil, lastMax = nil }
+local function trackXP()
+    local cur, max = UnitXP("player"), UnitXPMax("player")
+    if ns.IsSecret(cur) or ns.IsSecret(max) then return end
+    if not session.start then session.start = GetTime() end
+    if session.lastCur then
+        local d = cur - session.lastCur
+        if d < 0 and session.lastMax then d = session.lastMax - session.lastCur + cur end  -- level up
+        if d > 0 then session.gained = session.gained + d end
+    end
+    session.lastCur, session.lastMax = cur, max
+end
+M._session = session
 
 -- Colour of the fill: top and bottom of a vertical gradient.
 local CLASSIC = { 0.30, 0.52, 0.95 }
@@ -101,13 +124,22 @@ local function update()
         holder:Hide()
         return
     end
-    if atMax() then
+    local mode = cfg().mode or "auto"
+    M.UpdateSecond()
+    if mode == "rep" then
+        if not M.ShowReputation() then holder:Hide() end
+        return
+    elseif mode == "honor" then
+        if not M.ShowHonor() then holder:Hide() end
+        return
+    elseif mode == "auto" and atMax() then
         if cfg().atMax == "rep" and M.ShowReputation and M.ShowReputation() then return end
         holder:Hide()
         return
     end
     holder:Show()
     M.mode = "xp"
+    trackXP()
     local cur, max, exhaust = UnitXP("player"), UnitXPMax("player"), GetXPExhaustion()
     bar:SetMinMaxValues(0, max)
     bar:SetValue(cur)
@@ -127,8 +159,16 @@ local function update()
     rested:SetValue(o.restedBar and restTo or 0)
     local w = o.width - 4
     restMark:SetShown(o.restedBar and exhaust and exhaust > 0 and max > 0 and restTo < max)
-    if max > 0 then restMark:SetPoint("TOP", lane, "TOPLEFT", 2 + w * restTo / max, -2) end
-    if max > 0 then restMark:SetPoint("BOTTOM", lane, "BOTTOMLEFT", 2 + w * restTo / max, 2) end
+    restMark:ClearAllPoints()
+    if max > 0 and vertical() then
+        restMark:SetPoint("LEFT", lane, "BOTTOMLEFT", 2, 2 + w * restTo / max)
+        restMark:SetPoint("RIGHT", lane, "BOTTOMRIGHT", -2, 2 + w * restTo / max)
+        restMark:SetHeight(1)
+    elseif max > 0 then
+        restMark:SetPoint("TOP", lane, "TOPLEFT", 2 + w * restTo / max, -2)
+        restMark:SetPoint("BOTTOM", lane, "BOTTOMLEFT", 2 + w * restTo / max, 2)
+        restMark:SetWidth(1)
+    end
 
     local pct = max > 0 and cur / max * 100 or 0
     local parts = {}
@@ -176,6 +216,55 @@ function M.ShowReputation()
     return true
 end
 
+-- Honour (PvP): level and progress. Not secret.
+function M.ShowHonor()
+    if not UnitHonor then return false end
+    local cur, max, lvl = UnitHonor("player"), UnitHonorMax("player"), UnitHonorLevel and UnitHonorLevel("player")
+    if not cur or not max or ns.IsSecret(cur) or ns.IsSecret(max) or max <= 0 then return false end
+    holder:Show()
+    M.mode = "honor"
+    bar:SetMinMaxValues(0, max)
+    bar:SetValue(math.min(cur, max))
+    rested:SetValue(0)
+    restMark:Hide()
+    local o = cfg()
+    local fmt = o.numberFormat == "short" and Theme.Short or BreakUpLargeNumbers
+    local title = L("Ehre, Stufe %d"):format(lvl or 0)
+    local numbers = ("%s / %s"):format(fmt(cur), fmt(max))
+    local percent = ("%.1f\194\160%%"):format(cur / max * 100)
+    line:SetText(table.concat({ title, numbers, percent }, "  ·  "))
+    left:SetText(title)
+    mid:SetText(o.show.numbers and numbers or "")
+    right:SetText(o.show.percent and percent or "")
+    return true
+end
+
+-- The thin second bar: watched reputation or honour under (vertical: beside) the main bar.
+function M.UpdateSecond()
+    local sb = M.second
+    if not sb then return end
+    local kind = cfg().secondBar
+    local cur, max, col
+    if kind == "rep" then
+        local d = C_Reputation and C_Reputation.GetWatchedFactionData and C_Reputation.GetWatchedFactionData()
+        if d and d.name and d.currentStanding and not ns.IsSecret(d.currentStanding) then
+            local lo, hi = d.currentReactionThreshold or 0, d.nextReactionThreshold or 1
+            max, cur = math.max(1, hi - lo), math.max(0, d.currentStanding - lo)
+            local fc = FACTION_BAR_COLORS and FACTION_BAR_COLORS[d.reaction]
+            col = fc and { fc.r, fc.g, fc.b } or C.pos
+        end
+    elseif kind == "honor" and UnitHonor then
+        cur, max = UnitHonor("player"), UnitHonorMax("player")
+        if ns.IsSecret(cur) or ns.IsSecret(max) or not max or max <= 0 then cur = nil end
+        col = C.neg
+    end
+    if not cur then sb:Hide() return end
+    sb:SetMinMaxValues(0, max)
+    sb:SetValue(math.min(cur, max))
+    sb:SetStatusBarColor(col[1], col[2], col[3], 1)
+    sb:Show()
+end
+
 -- Beside the bar: on the side facing the screen centre (tested 30.11.2026: at the top edge the
 -- text above the bar was cut off).
 local function placeLine()
@@ -183,6 +272,11 @@ local function placeLine()
     local _, y = holder:GetCenter()
     local top = UIParent:GetHeight()
     line:ClearAllPoints()
+    local pos = cfg().textPos
+    if pos == "above" then line:SetPoint("BOTTOM", holder, "TOP", 0, 4) return end
+    if pos == "below" then line:SetPoint("TOP", holder, "BOTTOM", 0, -4) return end
+    if pos == "left" then line:SetPoint("RIGHT", holder, "LEFT", -6, 0) return end
+    if pos == "right" then line:SetPoint("LEFT", holder, "RIGHT", 6, 0) return end
     if y and top and y > top / 2 then
         line:SetPoint("TOP", holder, "BOTTOM", 0, -4)
     else
@@ -216,8 +310,15 @@ local function layoutTicks()
                 ticks[i] = t
             end
             t:ClearAllPoints()
-            t:SetPoint("TOP", lane, "TOPLEFT", 2 + w * i / n, -3)
-            t:SetPoint("BOTTOM", lane, "BOTTOMLEFT", 2 + w * i / n, 3)
+            if vertical() then
+                t:SetPoint("LEFT", lane, "BOTTOMLEFT", 3, 2 + w * i / n)
+                t:SetPoint("RIGHT", lane, "BOTTOMRIGHT", -3, 2 + w * i / n)
+                t:SetHeight(1)
+            else
+                t:SetPoint("TOP", lane, "TOPLEFT", 2 + w * i / n, -3)
+                t:SetPoint("BOTTOM", lane, "BOTTOMLEFT", 2 + w * i / n, 3)
+                t:SetWidth(1)
+            end
             -- Quiet notches: dark on the fill, a hairline on the empty lane.
             t:SetVertexColor(0, 0, 0, 0.35)
             t:Show()
@@ -292,19 +393,84 @@ local function build()
 
     holder:SetClampedToScreen(true)
     holder:EnableMouse(true)
-    holder:SetScript("OnEnter", function() showText(true) end)
-    holder:SetScript("OnLeave", function() showText(false) end)
+    holder:SetScript("OnEnter", function(self)
+        showText(true)
+        if cfg().tooltip then M.Tooltip(self) end
+    end)
+    holder:SetScript("OnLeave", function()
+        showText(false)
+        GameTooltip:Hide()
+    end)
+
+    -- Thin second bar (reputation or honour).
+    local sb = CreateFrame("StatusBar", nil, holder)
+    sb:SetStatusBarTexture(Theme.bar)
+    Theme:Plate(sb, { radius = 0, fill = C.comb, ring = C.hair, inset = -1 })
+    sb:Hide()
+    M.second = sb
 
     ns.Mover:Register(holder, "XPBar", { "BOTTOM", "BOTTOM", 0, 6 }, "Erfahrungsbalken")
     -- After a move (Mover re-applies the point) the side of the line may change.
     hooksecurefunc(holder, "SetPoint", placeLine)
 end
 
+-- Tooltip: the numbers in full, rested XP, XP per hour of this session and the time to the next
+-- level at that pace (only with XP shown).
+function M.Tooltip(owner)
+    GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+    if M.mode == "xp" then
+        local cur, max, rest = UnitXP("player"), UnitXPMax("player"), GetXPExhaustion()
+        if ns.IsSecret(cur) or ns.IsSecret(max) then GameTooltip:Hide() return end
+        GameTooltip:SetText(L("Stufe %d"):format(UnitLevel("player") or 0))
+        GameTooltip:AddDoubleLine(L("Erfahrung"), ("%s / %s"):format(BreakUpLargeNumbers(cur), BreakUpLargeNumbers(max)), 1, 1, 1, 1, 1, 1)
+        GameTooltip:AddDoubleLine(L("Bis zur nächsten Stufe"), BreakUpLargeNumbers(max - cur), 1, 1, 1, 1, 1, 1)
+        if rest and rest > 0 then
+            GameTooltip:AddDoubleLine(L("Erholt"), BreakUpLargeNumbers(rest), 1, 1, 1, 0.5, 0.7, 1)
+        end
+        if session.start and session.gained > 0 then
+            local secs = GetTime() - session.start
+            local perHour = session.gained / math.max(1, secs) * 3600
+            GameTooltip:AddDoubleLine(L("Pro Stunde"), BreakUpLargeNumbers(math.floor(perHour)), 1, 1, 1, 1, 1, 1)
+            local eta = (max - cur) / math.max(1, perHour) * 3600
+            local eText = SecondsToTime and SecondsToTime(eta) or ("%d min"):format(math.floor(eta / 60))
+            GameTooltip:AddDoubleLine(L("Bis zur Stufe (bei diesem Tempo)"), eText, 1, 1, 1, 1, 1, 1)
+        end
+    elseif M.mode == "rep" then
+        local d = C_Reputation and C_Reputation.GetWatchedFactionData and C_Reputation.GetWatchedFactionData()
+        if not d then GameTooltip:Hide() return end
+        GameTooltip:SetText(d.name or "")
+        GameTooltip:AddLine(_G["FACTION_STANDING_LABEL" .. tostring(d.reaction)] or "", 1, 1, 1)
+    elseif M.mode == "honor" then
+        GameTooltip:SetText(L("Ehre, Stufe %d"):format(UnitHonorLevel and UnitHonorLevel("player") or 0))
+    end
+    GameTooltip:Show()
+end
+
 -- Size, colours, ticks and text after a change in the options.
 function M:Apply()
     if not holder then return end
     local o = cfg()
-    holder:SetSize(o.width, o.height)
+    local vert = vertical()
+    if vert then holder:SetSize(o.height, o.width) else holder:SetSize(o.width, o.height) end
+    local orient = vert and "VERTICAL" or "HORIZONTAL"
+    bar:SetOrientation(orient)
+    rested:SetOrientation(orient)
+    local sb = M.second
+    if sb then
+        sb:ClearAllPoints()
+        local h = math.max(2, o.secondHeight or 5)
+        if vert then
+            sb:SetOrientation("VERTICAL")
+            sb:SetPoint("TOPLEFT", holder, "TOPRIGHT", 3, 0)
+            sb:SetPoint("BOTTOMLEFT", holder, "BOTTOMRIGHT", 3, 0)
+            sb:SetWidth(h)
+        else
+            sb:SetOrientation("HORIZONTAL")
+            sb:SetPoint("TOPLEFT", holder, "BOTTOMLEFT", 0, -3)
+            sb:SetPoint("TOPRIGHT", holder, "BOTTOMRIGHT", 0, -3)
+            sb:SetHeight(h)
+        end
+    end
     local font = (o.textSize and o.textSize > 0) and o.textSize or math.max(10, math.min(Theme.fs.base, o.height - 3))
     local face = ns.Look and ns.Look:FontPath(o.textFont) or Theme.bodyBold
     local flags = o.textEdge == "outline" and "OUTLINE" or ""
@@ -334,6 +500,11 @@ function M:Apply()
         M.plate:SetRing(ring)
     end
     paintFill()
+    if vert then
+        sheen:Hide()
+        glow:Hide()
+        spark:Hide()
+    end
     layoutTicks()
     showText(holder:IsMouseOver() and true or false)
     update()
@@ -353,7 +524,8 @@ local function hideBlizzard()
 end
 
 local EVENTS = { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD",
-    "ENABLE_XP_GAIN", "DISABLE_XP_GAIN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_FACTION" }
+    "ENABLE_XP_GAIN", "DISABLE_XP_GAIN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_FACTION",
+    "HONOR_XP_UPDATE", "HONOR_LEVEL_UPDATE" }
 
 function M:OnEnable()
     local o = cfg()
