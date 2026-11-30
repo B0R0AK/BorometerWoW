@@ -978,4 +978,19 @@ test("menu: /bm and the addon compartment open it; end caps fade", function()
     assert(tex.alpha == 1)
 end)
 
+test("xpbar: text below the bar in the upper half of the screen, above it in the lower half", function()
+    local holder
+    for _, f in ipairs(S.frames) do
+        if f.kind == "Frame" and f.w == 520 and f.h == 10 then holder = f end
+    end
+    local text = ns:GetModule("XPBar")._text
+    function UIParent:GetHeight() return 1000 end
+    function holder:GetCenter() return 500, 980 end
+    holder.scripts.OnEnter(holder)
+    assert(text.points[1][1] == "TOP" and text.points[1][3] == "BOTTOM", "text below the bar at the top edge")
+    function holder:GetCenter() return 500, 20 end
+    holder.scripts.OnEnter(holder)
+    assert(text.points[1][1] == "BOTTOM" and text.points[1][3] == "TOP", "text above the bar at the bottom")
+end)
+
 print(("OK %d tests"):format(passed))

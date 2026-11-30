@@ -22,32 +22,38 @@ local function mask()
 end
 
 -- DESIGN.md: something that lies over the world is a card: cool hairline ring, gold light edge.
--- The minimap stays square (a map is content, not a control). With `head`, the card grows a head
--- band above the map that carries the zone name and Blizzard's small buttons (see layoutHead).
+-- The minimap stays square (a map is content, not a control).
+-- The rim lives on the minimap and scales with it (Edit Mode size). The head band is a separate
+-- frame on MinimapCluster: Blizzard does not scale the header items with the map
+-- (scaleMinimapHeader = false), so band and items share one scale. Tested 30.11.2026: a band on the
+-- minimap grew to twice its height at 200 % while the items inside stayed small.
+local head
+
 local function buildBorder()
-    local head = ns.Config:Get("minimap").head and HEAD or 0
     border = CreateFrame("Frame", nil, Minimap)
-    border:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -3, 3 + head)
+    border:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -3, 3)
     border:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 3, -3)
-    -- Below the map: only the rim (and the head band) shows, the map draws over the fill.
+    -- Below the map: only the rim shows, the map draws over the fill.
     border:SetFrameLevel(math.max(0, Minimap:GetFrameLevel() - 1))
-    Theme:Plate(border, { grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
-    if head > 0 then
-        local rule = border:CreateTexture(nil, "BORDER")
-        rule:SetTexture(Theme.bar)
-        local h = C.hair
-        rule:SetVertexColor(h[1], h[2], h[3], h[4])
-        rule:SetHeight(1)
-        rule:SetPoint("BOTTOMLEFT", Minimap, "TOPLEFT", 0, 1)
-        rule:SetPoint("BOTTOMRIGHT", Minimap, "TOPRIGHT", 0, 1)
-    end
+    Theme:Plate(border, { grad = Theme.grad.lift1, ring = C.hairStrong })
     M.border = border
+
+    if not ns.Config:Get("minimap").head or not MinimapCluster then return end
+    head = CreateFrame("Frame", nil, MinimapCluster)
+    head:SetHeight(HEAD)
+    -- Flush on the rim: same width as the card, one pixel overlap so the rings meet.
+    head:SetPoint("BOTTOMLEFT", border, "TOPLEFT", 0, -1)
+    head:SetPoint("BOTTOMRIGHT", border, "TOPRIGHT", 0, -1)
+    -- At the cluster's own level: its regions lie under the header items (children, one higher).
+    head:SetFrameLevel(MinimapCluster:GetFrameLevel())
+    Theme:Plate(head, { grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
+    M.head = head
 end
 
 -- Head band: [tracking] Zone name ........ clock [compartment] [calendar]. These frames are
 -- children of MinimapCluster (an Edit Mode system) but not the system itself; Blizzard re-anchors
--- them in SetHeaderUnderneath, so this runs again after it. Tested 30.11.2026: without it the zone
--- name floated off-centre above the square map.
+-- them in SetHeaderUnderneath, so this runs again after it. The band always sits on top of the
+-- map, also when Edit Mode puts Blizzard's header underneath.
 local function place(frame, ...)
     if not Skin.IsWidget(frame) then return end
     frame:ClearAllPoints()
@@ -55,30 +61,38 @@ local function place(frame, ...)
 end
 
 local function layoutHead()
-    if not border or not ns.Config:Get("minimap").head then return end
+    if not head then return end
     ns.Combat:Defer(function()
         local cluster = MinimapCluster
-        local y = -(3 + HEAD / 2)
         local tracking = cluster and cluster.Tracking
-        place(tracking, "LEFT", border, "TOPLEFT", 6, y)
-        place(GameTimeFrame, "RIGHT", border, "TOPRIGHT", -6, y)
+        place(tracking, "LEFT", head, "LEFT", 6, 0)
+        place(GameTimeFrame, "RIGHT", head, "RIGHT", -6, 0)
         local right = Skin.IsWidget(GameTimeFrame) and GameTimeFrame or nil
-        if Skin.IsWidget(AddonCompartmentFrame) then
-            place(AddonCompartmentFrame, "RIGHT", right or border, right and "LEFT" or "TOPRIGHT", -4, right and 0 or y)
-            right = AddonCompartmentFrame
+        local function after(frame)
+            if not Skin.IsWidget(frame) then return end
+            place(frame, "RIGHT", right or head, right and "LEFT" or "RIGHT", -4, 0)
+            right = frame
         end
-        if Skin.IsWidget(TimeManagerClockButton) then
-            place(TimeManagerClockButton, "RIGHT", right or border, right and "LEFT" or "TOPRIGHT", -4, right and 0 or y)
-            right = TimeManagerClockButton
-        end
+        after(AddonCompartmentFrame)
+        after(TimeManagerClockButton)
         local zone = cluster and cluster.ZoneTextButton
         if Skin.IsWidget(zone) then
             zone:ClearAllPoints()
             local left = Skin.IsWidget(tracking) and tracking:IsShown() and tracking or nil
-            zone:SetPoint("LEFT", left or border, left and "RIGHT" or "TOPLEFT", left and 4 or 8, left and 0 or y)
-            zone:SetPoint("RIGHT", right or border, right and "LEFT" or "TOPRIGHT", -4, right and 0 or y)
+            zone:SetPoint("LEFT", left or head, left and "RIGHT" or "LEFT", 4, 0)
+            zone:SetPoint("RIGHT", right or head, right and "LEFT" or "RIGHT", -4, 0)
+            zone:SetHeight(HEAD - 2)
         end
-        if Skin.IsWidget(MinimapZoneText) then MinimapZoneText:SetJustifyH("LEFT") end
+        -- Blizzard gives the zone text a fixed 110 px; spanned over the button it truncates with
+        -- an ellipsis instead of running under the clock (tested 30.11.2026).
+        if Skin.IsWidget(MinimapZoneText) and Skin.IsWidget(zone) then
+            MinimapZoneText:ClearAllPoints()
+            MinimapZoneText:SetPoint("LEFT", zone, "LEFT", 2, 0)
+            MinimapZoneText:SetPoint("RIGHT", zone, "RIGHT", -2, 0)
+            MinimapZoneText:SetHeight(HEAD - 4)
+            MinimapZoneText:SetWordWrap(false)
+            MinimapZoneText:SetJustifyH("LEFT")
+        end
     end)
 end
 M.LayoutHead = layoutHead

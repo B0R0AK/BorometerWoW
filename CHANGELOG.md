@@ -39,4 +39,6 @@
 - Mikromenü (`Skins/MicroMenu.lua`): Knöpfe als Metallplatten mit Hover, offenes Fenster als aktive Auswahl, Leistenrahmen als Mulde.
 - Borometer-Menü (`/bm`, Blizzards Addon-Fach an der Minimap): Skins, Damage Meter, Glutring, Rahmen verschieben; Schalter „Greifen/Wyvern an der Aktionsleiste“ ausblenden. Eigenes Symbol (`Media/icon.tga`).
 - Blizzards Bearbeitungsmodus: Beim Öffnen werden Erfahrungsbalken und Glutring verschiebbar, oben erscheint eine Borometer-Leiste (Skins, Damage Meter, Positionen zurücksetzen).
+- Minimap-Kopfleiste als eigener Rahmen in Blizzards Kopf-Skalierung: bei 200 % Kartengröße bleibt sie bündig und gleich hoch; Zonenname zwischen Lupe und Uhr begrenzt, zu lang wird mit „…“ gekürzt (vorher lief er unter die Uhr).
+- Erfahrungsbalken: Text unter dem Balken, wenn er in der oberen Bildschirmhälfte liegt (vorher am oberen Rand abgeschnitten); Balken bleibt im Bildschirm.
 

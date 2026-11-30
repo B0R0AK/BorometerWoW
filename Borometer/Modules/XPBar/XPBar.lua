@@ -57,6 +57,20 @@ local function statusBar(parent, color, alpha, level)
     return sb
 end
 
+-- The text goes on the side facing the screen centre: above the bar in the lower half, below it in
+-- the upper half (tested 30.11.2026: dragged to the top edge, the text above was cut off).
+local function placeText()
+    if not text then return end
+    local _, y = holder:GetCenter()
+    local top = UIParent:GetHeight()
+    text:ClearAllPoints()
+    if y and top and y > top / 2 then
+        text:SetPoint("TOP", holder, "BOTTOM", 0, -4)
+    else
+        text:SetPoint("BOTTOM", holder, "TOP", 0, 4)
+    end
+end
+
 local function build(cfg)
     holder = CreateFrame("Frame", nil, UIParent)
     holder:SetSize(cfg.width, cfg.height)
@@ -111,13 +125,20 @@ local function build(cfg)
     end
 
     text = Theme:Text(bar, nil, C.inkSoft, "hint")
-    text:SetPoint("BOTTOM", holder, "TOP", 0, 4)
+    M._text = text  -- for tests
+    placeText()
     text:SetShown(cfg.alwaysText)
+    holder:SetClampedToScreen(true)
     holder:EnableMouse(true)
-    holder:SetScript("OnEnter", function() text:Show() end)
+    holder:SetScript("OnEnter", function()
+        placeText()
+        text:Show()
+    end)
     holder:SetScript("OnLeave", function() text:SetShown(cfg.alwaysText) end)
 
     ns.Mover:Register(holder, "XPBar", { "BOTTOM", "BOTTOM", 0, 6 }, "Erfahrungsbalken")
+    -- After a move (Mover re-applies the point) the side of the text may change.
+    hooksecurefunc(holder, "SetPoint", placeText)
 end
 
 -- Blizzard's own XP/reputation bars. Fading by alpha does not hold: the containers fade back in
