@@ -190,4 +190,5 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D36 | Erfahrungsbalken: Ruf auf Höchststufe (C_Reputation.GetWatchedFactionData in Forever? Name/Stufe/Fortschritt stimmen, Wechsel des beobachteten Rufs aktualisiert); flache und LSM-Textur, Kurzzahlen | XPBar |
 | D37 | Fenster-Skins: Klappmenüs (DropdownButton), Häkchen (CheckButton ≤ 36 px), ItemButton in Händler/Post/Bank/Auktionshaus sehen richtig aus, keine Fehler; dunkles Questfenster: Text hell, Hintergrund weg in Quest-, Gesprächs-, Buch- und Kartendetails; Einstellung je Fenster wirkt | Skins |
 | D38 | Charakterfenster: Qualitätsrahmen und Gegenstandsstufe stimmen nach Ausrüstungswechsel; Rufliste (ScrollBox) beim Scrollen gestylt, Balkenfarbe bleibt; keine Fehler im Kampf | Skins |
+| D39 | Zauberbuch: Seiten dunkel, Einträge lesbar nach Blättern und Suche; Zauber per Klick aus dem Buch wirken auch im Kampf (kein ADDON_ACTION_BLOCKED durch den OnUpdate-Callback) | Talents |
 

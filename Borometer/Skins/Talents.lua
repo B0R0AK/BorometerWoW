@@ -40,6 +40,78 @@ local function styleSpec(spec)
     styleSpecButtons(spec)
 end
 
+-- Spellbook (wish 30.11.2026, screenshot: still parchment): the book art goes, the page is the
+-- Borometer card; entries get light text on dark, headers Anton with a hairline. Entries live in
+-- a paged view and are created and reused on page changes; the view reports every update
+-- (PagedContentFrameBaseMixin.Event.OnUpdate), each visible frame is styled then, once.
+local BOOK_ART = { "TopBar", "BookBGHalved", "BookBGLeft", "BookBGRight", "BookCornerFlipbook", "Bookmark" }
+
+local function styleSpellItem(item)
+    if not Skin.Once(item) then return end
+    Skin.Hide(item.Backplate)
+    local text = item.TextContainer
+    if Skin.IsWidget(text) then
+        if Skin.IsWidget(text.Name) then Skin.Font(text.Name, "body", C.text) end
+        if Skin.IsWidget(text.SubName) then Skin.Font(text.SubName, "hint", C.dim) end
+        if Skin.IsWidget(text.RequiredLevel) then Skin.Font(text.RequiredLevel, "hint", C.lite) end
+    end
+    local button = item.Button
+    if Skin.IsWidget(button) then Skin.Hide(button.BorderShadow) end
+end
+
+local function styleSpellHeader(header)
+    if not Skin.Once(header) then return end
+    Skin.Hide(header.Border)
+    Skin.Hide(header.Backplate)
+    if Skin.IsWidget(header.Text) then
+        Skin.Font(header.Text, "section", C.text)
+        Theme:Hairline(header, header.Text, "bottom", C.hairStrong)
+    end
+end
+
+local function styleSpellFrames(paged)
+    if not Skin.IsWidget(paged) or type(paged.ForEachFrame) ~= "function" then return end
+    paged:ForEachFrame(function(frame)
+        if not Skin.IsWidget(frame) then return end
+        if Skin.IsWidget(frame.TextContainer) and Skin.IsWidget(frame.Button) then
+            styleSpellItem(frame)
+        elseif Skin.IsWidget(frame.Text) then
+            styleSpellHeader(frame)
+        end
+    end)
+end
+
+local function styleSpellBook(book)
+    if not Skin.IsWidget(book) then return end
+    for _, key in ipairs(BOOK_ART) do Skin.Hide(book[key]) end
+    Theme:Plate(book, { fill = C.pitch, alpha = 0.6, ring = C.hair })
+    if Skin.IsWidget(book.CategoryTabSystem) then Skin.TabSystem(book.CategoryTabSystem) end
+    if Skin.IsWidget(book.SearchBox) then Skin.EditBox(book.SearchBox) end
+    if Skin.IsWidget(book.SettingsDropdown) and Skin.Dropdown then Skin.Dropdown(book.SettingsDropdown) end
+    local paged = book.PagedSpellsFrame
+    if Skin.IsWidget(paged) then
+        local paging = paged.PagingControls
+        if Skin.IsWidget(paging) then
+            if Skin.IsWidget(paging.PageText) then Skin.Font(paging.PageText, "label", C.inkSoft) end
+            for _, key in ipairs({ "PrevPageButton", "NextPageButton" }) do
+                local b = paging[key]
+                if Skin.IsWidget(b) then
+                    for _, tex in ipairs({ b:GetNormalTexture(), b:GetPushedTexture(), b:GetDisabledTexture() }) do
+                        Skin.Tint(tex, C.dim, true)
+                    end
+                end
+            end
+        end
+        local event = PagedContentFrameBaseMixin and PagedContentFrameBaseMixin.Event
+            and PagedContentFrameBaseMixin.Event.OnUpdate
+        if event and type(paged.RegisterCallback) == "function" then
+            paged:RegisterCallback(event, function() styleSpellFrames(paged) end, book)
+        end
+        book:HookScript("OnShow", function() styleSpellFrames(paged) end)
+        styleSpellFrames(paged)
+    end
+end
+
 ns.Skin:Register("Talents", "Blizzard_PlayerSpells", function()
     local frame = PlayerSpellsFrame
     if not frame then return end
@@ -47,4 +119,5 @@ ns.Skin:Register("Talents", "Blizzard_PlayerSpells", function()
     if Skin.IsWidget(frame.TabSystem) then Skin.TabSystem(frame.TabSystem) end
     styleTalents(frame.TalentsFrame)
     styleSpec(frame.SpecFrame)
+    styleSpellBook(frame.SpellBookFrame)
 end)

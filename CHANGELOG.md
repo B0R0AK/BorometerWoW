@@ -96,4 +96,5 @@
 - Charakterfenster: Ausrüstungsplätze mit Rahmen in Qualitätsfarbe (ab grün) und Gegenstandsstufe in der Ecke (beides abschaltbar unter Fenster), Werte der Attribute in Akzentfarbe, Rufliste mit dunklen Balken (Blizzards Farbe für den Ruf bleibt) und Anton-Kopfzeilen.
 - Knöpfe: Blizzards gelber Hover-Schimmer kam bei jedem Öffnen des Spielmenüs zurück und flackerte über Borometers Hover; jede neu gesetzte Hover-Grafik bleibt jetzt aus.
 - UI-Skalierung: Knopf „Blizzard-Standard (lädt neu)“ und Anzeige der aktuellen Skalierung und von Blizzards Regler.
+- Zauberbuch: Buchkunst (Pergament, Lesezeichen, Eselsohr) aus, dunkle Borometer-Seite; Einträge mit heller Schrift, Kategorien in Anton mit feiner Linie, Reiter, Suchfeld, Einstellungs-Klappmenü und Blätterknöpfe im Borometer-Stil. Einträge werden bei jedem Blättern erfasst.
 
