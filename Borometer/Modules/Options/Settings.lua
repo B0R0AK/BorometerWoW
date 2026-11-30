@@ -350,6 +350,12 @@ local function buildActionBars()
     s.row("Deckkraft", UI.Stepper(f, get("alpha"), set("alpha"), 0.1, 1, 0.05, pct, relayout))
     s.check("Erst bei Maus darüber zeigen", get("fade"), set("fade"), relayout)
 
+    s.section("Mikromenü", "Ort und Größe: Seite „Blizzard-Rahmen“ oder „Verschieben“")
+    local function micro() if ns.Skin.ApplyMicroMenu then ns.Skin.ApplyMicroMenu() end s.refresh() end
+    s.row("Stil", UI.Choice(f, { { "buttons", "Knöpfe" }, { "icons", "Nur Symbole" } },
+        cfgGet("micromenu", "style"), cfgSet("micromenu", "style"), micro))
+    s.check("Mikromenü erst bei Maus darüber zeigen", cfgGet("micromenu", "fade"), cfgSet("micromenu", "fade"), micro)
+
     s.section("Schrift auf den Knöpfen", "Für alle Leisten")
     local function text() if ns.Skin.ApplyActionText then ns.Skin.ApplyActionText() end s.refresh() end
     local function pt(v) return ("%s pt"):format(v) end

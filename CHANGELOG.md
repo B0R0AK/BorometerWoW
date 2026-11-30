@@ -230,3 +230,8 @@
   - Das Zusatzfenster mit der Aufschlüsselung nach Zaubern ist eine Borometer-Karte mit Verlauf, Lichtkante, Haarlinie und Schatten. Der Scrollbalken ist schlank, „×“ und Ziehgriff sind leise.
   - Klassen- und Zaubersymbole stehen in Borometer-Slots.
   - Helle Zeilenfarben, etwa das Weiß des Priesters, werden abgedunkelt, damit die helle Schrift lesbar bleibt.
+- Mikromenü in Borometer:
+  - Es sitzt in einem eigenen Borometer-Rahmen, verschiebbar über „Verschieben“ und skalierbar unter „Blizzard-Rahmen“. Rechtsklick im Verschiebemodus öffnet die Seite Aktionsleisten.
+  - Neuer Stil „Nur Symbole“: gedämpfte Symbole ohne Knopfflächen, die unter der Maus Farbe bekommen.
+  - Das geöffnete Fenster bekommt einen goldenen Strich unter seinem Knopf.
+  - Wahlweise erst bei Maus darüber sichtbar.

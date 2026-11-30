@@ -18,6 +18,9 @@ local SPECS = {
         pos = { "TOPRIGHT", "TOPRIGHT", -240, -16 }, size = { 280, 44 } },
     { key = "debuffs", skipIf = function() return ns.Config:Get("playerauras").enabled end, frame = "DebuffFrame", label = "Debuffs", addon = "Blizzard_BuffFrame", point = "TOPRIGHT",
         pos = { "TOPRIGHT", "TOPRIGHT", -240, -130 }, size = { 280, 44 } },
+    -- Added 30.11.2026: the micro menu in a Borometer frame.
+    { key = "micromenu", frame = "MicroMenuContainer", label = "Mikromenü", addon = "Blizzard_MicroMenu", point = "BOTTOMRIGHT",
+        pos = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8 }, size = { 300, 40 } },
 }
 M.SPECS = SPECS
 for _, s in ipairs(SPECS) do H:Register(s) end

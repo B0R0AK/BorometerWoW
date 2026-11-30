@@ -1,29 +1,95 @@
 local _, ns = ...
 
 -- Micro menu (Blizzard_MicroMenu, Forever 1.60.1: MicroMenu inside MicroMenuContainer, an Edit
--- Mode system that stays where Blizzard puts it). Each button becomes a forged plate with the
--- hover of Skin.Hover; while its window is open (SetPushed) it is the active choice: surf-on
--- plate with the cool ring. The icon (NormalTexture) and the notification dot stay Blizzard's.
+-- Mode system). Revised 30.11.2026 (wish: micro menu in Borometer with a better skin):
+--   * MicroMenuContainer sits in a Borometer frame (Modules/Holders: key "micromenu"), moved with
+--     "Rahmen verschieben" and scaled on the page "Blizzard-Rahmen";
+--   * style "buttons": each button a forged plate (lift-2, light edge, cool ring);
+--     style "icons": no plates, the icons quiet (smoke) and in full colour under the pointer;
+--   * the open window's button (SetPushed) gets a gold bar under it: the active choice;
+--   * optionally the whole menu shows only while the pointer is over it.
+-- The icon (NormalTexture) and the notification dot stay Blizzard's.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
+
+ns.Config:Register("micromenu", { style = "buttons", fade = false })
+local function cfg() return ns.Config:Get("micromenu") end
+
+local buttons = {}
+local well, poll
+
+local function iconInk(b, hot)
+    local n = b:GetNormalTexture()
+    if not Skin.IsWidget(n) then return end
+    if cfg().style == "icons" and not hot then
+        n:SetDesaturated(true)
+        n:SetVertexColor(C.dim[1], C.dim[2], C.dim[3], 1)
+    else
+        n:SetDesaturated(false)
+        n:SetVertexColor(1, 1, 1, 1)
+    end
+end
+
+local function paint(b)
+    local d = b.bm
+    local icons = cfg().style == "icons"
+    d.plate:SetShown(not icons)
+    iconInk(b, false)
+end
 
 local function styleButton(button)
     if not Skin.Once(button) then return end
     Skin.Hide(button.Background)
     Skin.Hide(button.PushedBackground)
     Skin.Hide(button:GetHighlightTexture())
-    local plate = Theme:Plate(button, { radius = Theme.radius.control, grad = Theme.grad.lift2,
+    local d = {}
+    button.bm = d
+    d.plate = Theme:Plate(button, { radius = Theme.radius.control, grad = Theme.grad.lift2,
         ring = C.ctlEdge, lit = true, inset = 1 })
-    local on = Theme:Plate(button, { radius = Theme.radius.control, grad = Theme.grad.surfOn,
-        ring = C.gold, inset = 1, base = 1 })
-    on:SetShown(false)
-    Skin.Hover(button, plate)
+    -- Active: a gold bar under the button (the open window).
+    d.mark = button:CreateTexture(nil, "OVERLAY")
+    d.mark:SetTexture(Theme.bar)
+    d.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+    d.mark:SetHeight(2)
+    d.mark:SetPoint("BOTTOMLEFT", 4, 1)
+    d.mark:SetPoint("BOTTOMRIGHT", -4, 1)
+    d.mark:Hide()
+    button:HookScript("OnEnter", function(self)
+        self.bm.plate:SetRing(C.gold)
+        iconInk(self, true)
+    end)
+    button:HookScript("OnLeave", function(self)
+        self.bm.plate:SetRing(C.ctlEdge)
+        iconInk(self, false)
+    end)
     if type(button.SetPushed) == "function" then
-        hooksecurefunc(button, "SetPushed", function() on:SetShown(true) end)
+        hooksecurefunc(button, "SetPushed", function(self) self.bm.mark:Show() end)
     end
     if type(button.SetNormal) == "function" then
-        hooksecurefunc(button, "SetNormal", function() on:SetShown(false) end)
+        hooksecurefunc(button, "SetNormal", function(self) self.bm.mark:Hide() iconInk(self, false) end)
+    end
+    buttons[#buttons + 1] = button
+    paint(button)
+end
+
+-- Fading until the pointer is over the menu: alpha on the container's holder (ours) or the menu.
+local function fadeStep()
+    local box = _G.BorometerHolder_micromenu or MicroMenuContainer
+    if not Skin.IsWidget(box) then return end
+    box:SetAlpha((MouseIsOver and MouseIsOver(box)) and 1 or 0)
+end
+
+function Skin.ApplyMicroMenu()
+    for _, b in ipairs(buttons) do paint(b) end
+    if well then well:SetShown(cfg().style ~= "icons") end
+    if cfg().fade and not poll then
+        poll = ns.Scheduler:Every(0.2, fadeStep, Skin)
+    elseif not cfg().fade and poll then
+        ns.Scheduler:Cancel(poll)
+        poll = nil
+        local box = _G.BorometerHolder_micromenu or MicroMenuContainer
+        if Skin.IsWidget(box) then box:SetAlpha(1) end
     end
 end
 
@@ -33,11 +99,12 @@ Skin:Register("MicroMenu", "Blizzard_MicroMenu", function()
     -- The action-bar frame art around the buttons becomes a well.
     Skin.Hide(menu.BorderArt)
     Skin.Hide(menu.BackgroundArt)
-    Theme:Plate(menu, { radius = Theme.radius.nest, fill = C.well, ring = C.hair, inset = -4 })
+    well = Theme:Plate(menu, { radius = Theme.radius.nest, fill = C.well, ring = C.hair, inset = -4 })
     for i = 1, select("#", menu:GetChildren()) do
         local child = select(i, menu:GetChildren())
         if Skin.IsWidget(child) and Skin.IsWidget(child.Background) and Skin.IsWidget(child.PushedBackground) then
             styleButton(child)
         end
     end
+    Skin.ApplyMicroMenu()
 end)
