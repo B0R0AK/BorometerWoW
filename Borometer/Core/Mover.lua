@@ -2,12 +2,42 @@ local _, ns = ...
 local L = ns.L
 
 -- Saved positions and an unlock mode with drag overlays. Positions are stored per profile.
+-- Overhaul 30.11.2026 (wish: frames moved oddly, snapping, right click opens the element's page):
+--   * The element follows the overlay while it is dragged (anchored to it), not only on release.
+--   * Positions are saved as the element's CENTER relative to UIParent's centre, in the element's
+--     own units (offsets of SetPoint are scaled with the frame; scaled frames jumped before).
+--     Entries saved before have no version mark and are applied as before.
+--   * Snapping on release: screen edges, the screen's centre lines and the edges and centres of
+--     the other elements, within SNAP pixels. Shift while releasing: no snapping.
+--   * Right click on an overlay opens the element's settings page.
+--   * Overlays: a dark glass with a hairline, the name in a small head; gold under the pointer.
 local Mover = {}
 ns.Mover = Mover
 
 local registered = {}
 local overlays
 local unlocked = false
+local SNAP = 10
+local MIN_W, MIN_H = 60, 22
+
+ns.Config:Register("moverOptions", { snap = true })
+
+-- Settings page of an element, by its id.
+local PAGES = {
+    { "^Unit_", "ownframes" }, { "^PlayerAuras_", "auras" }, { "^ActionBar", "actionbars" },
+    { "^Minimap$", "minimap" }, { "^XPBar$", "xpbar" }, { "^QuestTracker$", "questtracker" },
+    { "^RaidControl$", "general" }, { "^Ring$", "general" }, { "^Holder_meter$", "meter" }, { "^Holder_", "holders" },
+}
+local function pageOf(id)
+    for _, p in ipairs(PAGES) do if id:find(p[1]) then return p[2] end end
+end
+Mover.PageOf = pageOf
+
+local function relScale(frame)
+    local fs, us = frame:GetEffectiveScale(), UIParent:GetEffectiveScale()
+    if not fs or not us or us == 0 then return 1 end
+    return fs / us
+end
 
 local function apply(entry)
     local pos = ns.Config:Get("movers")[entry.id]
@@ -28,25 +58,128 @@ function Mover:Register(frame, id, default, label)
     ns.Combat:Defer(apply, entry)
 end
 
+-- Rectangle of an overlay in UIParent units.
+local function rect(o)
+    local l, b, w, h = o:GetLeft(), o:GetBottom(), o:GetWidth(), o:GetHeight()
+    if not l then return nil end
+    return { l = l, b = b, r = l + w, t = b + h, w = w, h = h }
+end
+
+-- Best shift (dx, dy) within SNAP towards screen edges, centre lines and other overlays.
+local function snapShift(o)
+    local me = rect(o)
+    if not me then return 0, 0 end
+    local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+    local xs, ys = { 0, sw, sw / 2 }, { 0, sh, sh / 2 }
+    for _, other in pairs(overlays or {}) do
+        if other ~= o and other:IsShown() then
+            local r = rect(other)
+            if r then
+                xs[#xs + 1], xs[#xs + 2], xs[#xs + 3] = r.l, r.r, (r.l + r.r) / 2
+                ys[#ys + 1], ys[#ys + 2], ys[#ys + 3] = r.b, r.t, (r.b + r.t) / 2
+            end
+        end
+    end
+    local function best(edges, targets)
+        local bestD
+        for _, e in ipairs(edges) do
+            for _, t in ipairs(targets) do
+                local d = t - e
+                if math.abs(d) <= SNAP and (not bestD or math.abs(d) < math.abs(bestD)) then bestD = d end
+            end
+        end
+        return bestD or 0
+    end
+    return best({ me.l, me.r, (me.l + me.r) / 2 }, xs), best({ me.b, me.t, (me.b + me.t) / 2 }, ys)
+end
+Mover.SnapShift = snapShift
+
+local function save(entry, o)
+    local cx, cy = o:GetCenter()
+    local ux, uy = UIParent:GetCenter()
+    if not cx or not ux then return end
+    local s = relScale(entry.frame)
+    ns.Config:Get("movers")[entry.id] = { "CENTER", "CENTER", (cx - ux) / s, (cy - uy) / s, 2 }
+end
+
+local function place(o, entry)
+    -- The overlay covers the element, at least a small grab area.
+    local f = entry.frame
+    o:ClearAllPoints()
+    local cx, cy = f:GetCenter()
+    local s = relScale(f)
+    if cx then
+        local w, h = (f:GetWidth() or 0) * s, (f:GetHeight() or 0) * s
+        o:SetSize(math.max(MIN_W, w), math.max(MIN_H, h))
+        o:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx * s, cy * s)
+    else
+        o:SetSize(MIN_W, MIN_H)
+        o:SetPoint("CENTER")
+    end
+end
+
 local function createOverlay(entry)
+    local T, C = ns.Theme, ns.Theme.color
     local o = CreateFrame("Frame", nil, UIParent)
     o:SetFrameStrata("DIALOG")
     o:SetMovable(true)
     o:EnableMouse(true)
     o:RegisterForDrag("LeftButton")
     o:SetClampedToScreen(true)
-    -- An open state is amber (DESIGN.md, Zustandskanten-Regel: amber means "open").
-    ns.Theme:Plate(o, { fill = ns.Theme.color.ember, ring = ns.Theme.color.amber })
-    local label = o:CreateFontString(nil, "OVERLAY")
-    ns.Theme:SetRole(label, "labelBold", ns.Theme.color.lite)
-    label:SetPoint("CENTER")
+    local plate = T:Plate(o, { radius = T.radius.control, fill = C.pitch, alpha = 0.55, ring = C.ctlEdge })
+    local tag = CreateFrame("Frame", nil, o)
+    tag:SetPoint("BOTTOMLEFT", o, "TOPLEFT", 0, 2)
+    local tagPlate = T:Plate(tag, { radius = T.radius.control, fill = C.pitch, alpha = 0.9, ring = C.hair })
+    local label = tag:CreateFontString(nil, "OVERLAY")
+    T:SetRole(label, "labelBold", C.text)
+    label:SetPoint("LEFT", 6, 0)
     label:SetText(L(entry.label))
-    o:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    tag:SetSize(math.max(40, (label:GetStringWidth() or 40) + 12), 18)
+    local function hot(on)
+        plate:SetRing(on and C.gold or C.ctlEdge)
+        tagPlate:SetRing(on and C.gold or C.hair)
+        label:SetTextColor((on and C.lite or C.text)[1], (on and C.lite or C.text)[2], (on and C.lite or C.text)[3])
+    end
+    o:SetScript("OnEnter", function(self)
+        hot(true)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L(entry.label))
+        GameTooltip:AddLine(L("Ziehen: verschieben (Umschalt: ohne Einrasten)"), 1, 1, 1)
+        if pageOf(entry.id) then GameTooltip:AddLine(L("Rechtsklick: Einstellungen"), 1, 1, 1) end
+        GameTooltip:Show()
+    end)
+    o:SetScript("OnLeave", function() hot(false) GameTooltip:Hide() end)
+    o:SetScript("OnDragStart", function(self)
+        GameTooltip:Hide()
+        self:StartMoving()
+        -- The element follows the overlay while dragging.
+        if not (InCombatLockdown() and entry.frame:IsProtected()) then
+            entry.frame:ClearAllPoints()
+            entry.frame:SetPoint("CENTER", self, "CENTER", 0, 0)
+        end
+    end)
     o:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
-        local point, _, relPoint, x, y = self:GetPoint()
-        ns.Config:Get("movers")[entry.id] = { point, relPoint, x, y }
+        if ns.Config:Get("moverOptions").snap and not IsShiftKeyDown() then
+            local dx, dy = snapShift(self)
+            if dx ~= 0 or dy ~= 0 then
+                local cx, cy = self:GetCenter()
+                self:ClearAllPoints()
+                self:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx + dx, cy + dy)
+            end
+        end
+        save(entry, self)
         ns.Combat:Defer(apply, entry)
+    end)
+    o:SetScript("OnMouseUp", function(_, button)
+        if button == "RightButton" then
+            local key = pageOf(entry.id)
+            if key and ns.Settings then
+                if ns.Hub then ns.Hub.returnToSettings = false end
+                Mover:SetUnlocked(false)
+                ns.Settings:Open(key)
+            end
+        end
     end)
     return o
 end
@@ -63,7 +196,7 @@ function Mover:SetUnlocked(state)
         if state then
             o = o or createOverlay(entry)
             overlays[id] = o
-            o:SetAllPoints(entry.frame)
+            place(o, entry)
             o:Show()
         elseif o then
             o:Hide()
@@ -78,6 +211,13 @@ end
 function Mover:ResetAll()
     wipe(ns.Config:Get("movers"))
     for _, entry in pairs(registered) do ns.Combat:Defer(apply, entry) end
+    if unlocked then
+        C_Timer.After(0, function()
+            for id, entry in pairs(registered) do
+                if overlays[id] then place(overlays[id], entry) end
+            end
+        end)
+    end
 end
 
 ns.Events:Register("PLAYER_REGEN_DISABLED", Mover, function()
@@ -87,4 +227,3 @@ end)
 function Mover:IsUnlocked()
     return unlocked
 end
-

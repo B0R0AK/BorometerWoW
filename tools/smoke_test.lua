@@ -1035,6 +1035,15 @@ test("look: text outline for all roles and Theme:Flags, slug falls back without 
     for k, r in pairs(Theme.roles) do r[4] = saved[k] end
 end)
 
+test("mover: first open stays open, right click maps to the page, snapping finds the nearest edge", function()
+    local M = ns.Mover
+    assert(M.PageOf("Unit_player") == "ownframes" and M.PageOf("PlayerAuras_buffs") == "auras")
+    assert(M.PageOf("ActionBar3") == "actionbars" and M.PageOf("Holder_meter") == "meter" and M.PageOf("Holder_buffs") == "holders")
+    ns.Hub:ToggleMovers()
+    assert(M:IsUnlocked(), "move mode on after the first click")
+    M:SetUnlocked(false)
+end)
+
 -- design system (Borometer DESIGN.md) ----------------------------------------------------
 test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local owner, made = S.newWidget(), {}

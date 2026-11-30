@@ -181,7 +181,7 @@ local function buildBar()
     end
     local hint = Theme:Text(bar, nil, C.dim, "hint")
     hint:SetPoint("LEFT", x + 6, 0)
-    hint:SetText(L("Erfahrungsbalken, Glutring und Minimap ziehen"))
+    hint:SetText(L("Ziehen zum Verschieben, Rechtsklick für Einstellungen"))
     bar:SetSize(x + 6 + 220, 40)
     bar:Hide()
 end
@@ -202,7 +202,7 @@ local function buildMoveBar()
     word:SetText("BOROMETER")
     local hint = Theme:Text(moveBar, nil, C.text, "label")
     hint:SetPoint("LEFT", word, "RIGHT", 12, 0)
-    hint:SetText(L("Erfahrungsbalken, Glutring und Minimap ziehen"))
+    hint:SetText(L("Ziehen zum Verschieben, Rechtsklick für Einstellungen"))
     local done = UI.Button(moveBar, "Fertig", 80, function()
         ns.Mover:SetUnlocked(false)
         if Hub.returnToSettings then
@@ -220,12 +220,23 @@ local function buildMoveBar()
         Hub:Show()
     end)
     back:SetPoint("RIGHT", reset, "LEFT", -6, 0)
-    moveBar:SetSize(14 + 80 + 12 + 230 + 80 + 6 + 110 + 6 + 80 + 12, 44)
+    -- Snapping on/off (Shift while dropping skips it once).
+    local snap = UI.Check(moveBar, 120, "Einrasten",
+        function() return ns.Config:Get("moverOptions").snap end,
+        function(v) ns.Config:Get("moverOptions").snap = v end,
+        function() moveBar.snap:Refresh() end)
+    snap:SetPoint("RIGHT", back, "LEFT", -10, 0)
+    moveBar.snap = snap
+    snap:Refresh()
+    moveBar:SetSize(14 + 80 + 12 + 230 + 120 + 10 + 80 + 6 + 110 + 6 + 80 + 12, 44)
+    -- Hidden before the OnHide script exists: the first build (inside SetUnlocked(true)) hid the
+    -- new bar, its OnHide switched the move mode off again, and it took a second click
+    -- (tested 30.11.2026).
+    moveBar:Hide()
     moveBar:SetScript("OnHide", function()
         if ns.Mover:IsUnlocked() and not inEditMode then ns.Mover:SetUnlocked(false) end
     end)
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerMoveBar") end
-    moveBar:Hide()
 end
 
 hooksecurefunc(ns.Mover, "SetUnlocked", function(_, state)

@@ -578,3 +578,7 @@ T["Aussehen, wenn der eigene Tracker aus ist oder Questies Vorrang hat"] = "Look
 T["Für Buffs und Debuffs gemeinsam"] = "For buffs and debuffs together"
 T["Gilt auch für Blizzards Symbole, wenn die eigenen Fenster aus sind"] = "Also applies to Blizzard's icons when the own windows are off"
 T["Spieler, Ziel, Ziel des Ziels, Fokus: fünf Designs, Klassenfarbe, Absorbschild"] = "Player, target, target of target, focus: five designs, class colour, absorb shield"
+T["Einrasten"] = "Snap"
+T["Ziehen zum Verschieben, Rechtsklick für Einstellungen"] = "Drag to move, right click for settings"
+T["Ziehen: verschieben (Umschalt: ohne Einrasten)"] = "Drag: move (Shift: no snapping)"
+T["Rechtsklick: Einstellungen"] = "Right click: settings"

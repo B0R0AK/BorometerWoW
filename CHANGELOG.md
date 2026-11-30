@@ -189,3 +189,9 @@
   - „Blizzard-Rahmen“: Rahmen, die durch Borometers eigene Fenster ersetzt sind, sind so beschriftet.
   - „Buffs und Debuffs“: Was für beide gilt (Rahmenfarbe, Farbe der Zeit, Zuschnitt), steht in einem eigenen Abschnitt und nicht mehr zwischen den Einstellungen je Fenster.
 - Hilfeblasen: Der goldene Pfeil ist kleiner und etwas weicher, vorher wirkte er neben der schlanken Karte wuchtig.
+- Verschiebemodus überarbeitet:
+  - Behoben: Beim ersten Öffnen nach dem Login schaltete sich der Modus sofort wieder ab, man musste ihn zweimal aktivieren.
+  - Elemente wandern beim Ziehen mit und springen nach dem Loslassen nicht mehr. Skalierte Elemente werden jetzt richtig gespeichert.
+  - Einrasten beim Loslassen an Bildschirmrändern, der Bildschirmmitte und den Kanten und Mitten anderer Elemente. Abschaltbar in der Leiste oben, Umschalt beim Loslassen setzt es einmal aus.
+  - Rechtsklick auf ein Element öffnet seine Einstellungsseite.
+  - Neue Markierungen: dunkles Glas mit feinem Rand, der Name in einem kleinen Schild darüber, golden unter der Maus, mit Tooltip.
