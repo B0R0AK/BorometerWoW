@@ -292,19 +292,6 @@ local function buildWindows()
     s.note("Maus über das Fenster halten und /bm skin add eingeben: das Fenster bekommt den Borometer-Skin, "
         .. "auch nach dem Neuladen. /bm skin remove zeigt die Liste, /bm skin remove <Name> nimmt eines heraus.")
 
-    s.section("Quest-Tracker")
-    local function tracker() if Skin.ApplyTracker then Skin.ApplyTracker() end end
-    s.check("Dunkle Glasfläche unter den Abschnitten", cfgGet("tracker", "glass"), cfgSet("tracker", "glass"), tracker)
-    s.row("Deckkraft", UI.Stepper(f, cfgGet("tracker", "glassAlpha"), cfgSet("tracker", "glassAlpha"), 0.1, 0.9, 0.05,
-        pct2, tracker))
-    s.row("Abschnittstitel", UI.Stepper(f, cfgGet("tracker", "headSize"), cfgSet("tracker", "headSize"), 11, 22, 0.5,
-        function(v) return ("%s pt"):format(v) end, tracker))
-    local function auto(v) return v == 0 and L("Automatisch") or ("%s pt"):format(v) end
-    s.row("Questtitel", UI.Stepper(f, cfgGet("tracker", "titleSize"), cfgSet("tracker", "titleSize"), 0, 20, 0.5,
-        auto, tracker))
-    s.row("Ziele", UI.Stepper(f, cfgGet("tracker", "lineSize"), cfgSet("tracker", "lineSize"), 0, 18, 0.5,
-        auto, tracker))
-
     s.section("Darstellung", "Für alle Fenster oder für eines allein")
     s.row("Fenster", UI.Dropdown(f, 240, function()
         local out = { { "*", "Alle Fenster" } }
@@ -407,6 +394,19 @@ local function buildQuestTracker()
     s.section("Fläche")
     s.check("Dunkle Glasfläche", g("glass"), st("glass"), apply)
     s.row("Deckkraft", UI.Stepper(f, g("glassAlpha"), st("glassAlpha"), 0.1, 0.9, 0.05, pct, apply))
+    s.section("Blizzards Tracker", "Aussehen, wenn der eigene Tracker aus ist oder Questies Vorrang hat")
+    local function tracker() if ns.Skin.ApplyTracker then ns.Skin.ApplyTracker() end end
+    s.check("Dunkle Glasfläche unter den Abschnitten", cfgGet("tracker", "glass"), cfgSet("tracker", "glass"), tracker)
+    s.row("Deckkraft", UI.Stepper(f, cfgGet("tracker", "glassAlpha"), cfgSet("tracker", "glassAlpha"), 0.1, 0.9, 0.05,
+        pct, tracker))
+    s.row("Abschnittstitel", UI.Stepper(f, cfgGet("tracker", "headSize"), cfgSet("tracker", "headSize"), 11, 22, 0.5,
+        function(v) return ("%s pt"):format(v) end, tracker))
+    local function auto(v) return v == 0 and L("Automatisch") or ("%s pt"):format(v) end
+    s.row("Questtitel", UI.Stepper(f, cfgGet("tracker", "titleSize"), cfgSet("tracker", "titleSize"), 0, 20, 0.5,
+        auto, tracker))
+    s.row("Ziele", UI.Stepper(f, cfgGet("tracker", "lineSize"), cfgSet("tracker", "lineSize"), 0, 18, 0.5,
+        auto, tracker))
+
     s.button("Verschieben", 140, function()
         if ns.Hub then ns.Hub:ToggleMovers() end
     end)
@@ -424,7 +424,11 @@ local function buildHolders()
     for _, e in ipairs(H:Entries()) do
         local c = H:Config(e.key)
         local start = c.enabled
-        local check = s.check(e.label, function() return H:Config(e.key).enabled end,
+        -- Superseded by Borometer's own frames (own unit frames, own buff windows): said in the label.
+        local spec = e.spec
+        local replaced = spec and spec.skipIf and spec.skipIf()
+        local label = replaced and (L(e.label) .. " " .. L("(ersetzt durch Borometers eigene)")) or e.label
+        local check = s.check(label, function() return H:Config(e.key).enabled end,
             function(v) H:Config(e.key).enabled = v end)
         check.Refresh0 = check.Refresh
         function check:Refresh() self:Refresh0(H:Config(e.key).enabled ~= start and L("nach /reload") or nil) end
@@ -483,8 +487,6 @@ local function buildAuraLook()
     s.check("Restzeit zeigen", kg("timer"), ks("timer"), apply)
     s.row("Restzeit", UI.Choice(f, { { "below", "Unter dem Symbol" }, { "on", "Auf dem Symbol" } }, kg("timerPos"), ks("timerPos"), apply))
     s.row("Größe der Zeit", UI.Stepper(f, kg("timerSize"), ks("timerSize"), 8, 20, 0.5, pt, apply))
-    s.row("Farbe der Zeit", UI.Choice(f, { { "soft", "Hell" }, { "accent", "Akzent" }, { "white", "Weiß" } },
-        g("durationColor"), st("durationColor"), apply))
     s.row("Stapelzahl", UI.Choice(f, { { "BOTTOMRIGHT", "Unten rechts" }, { "TOPRIGHT", "Oben rechts" },
         { "CENTER", "Mitte" } }, kg("countPos"), ks("countPos"), apply))
     s.row("Größe der Stapel", UI.Stepper(f, kg("countSize"), ks("countSize"), 9, 24, 0.5, pt, apply))
@@ -497,11 +499,15 @@ local function buildAuraLook()
     s.check("Dauerhafte ausblenden (ohne Ablaufzeit)", kg("hidePermanent"), ks("hidePermanent"), apply)
 
     s.section("Rand und Ablauf")
-    s.row("Rahmenfarbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
-        g("border"), st("border"), apply))
     s.check("Rand in der Farbe des Typs (Magie, Fluch, Gift, Krankheit)", kg("dispel"), ks("dispel"), apply)
     s.check("Ablauf-Spirale", kg("swipe"), ks("swipe"), apply)
     s.check("Kurz vor Ablauf golden pulsieren", kg("expiry"), ks("expiry"), apply)
+
+    s.section("Für Buffs und Debuffs gemeinsam", "Gilt auch für Blizzards Symbole, wenn die eigenen Fenster aus sind")
+    s.row("Rahmenfarbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
+        g("border"), st("border"), apply))
+    s.row("Farbe der Zeit", UI.Choice(f, { { "soft", "Hell" }, { "accent", "Akzent" }, { "white", "Weiß" } },
+        g("durationColor"), st("durationColor"), apply))
     s.check("Symbole eckig zuschneiden", g("crop"), st("crop"), apply)
     s.note("Rechtsklick auf einen Buff bricht ihn ab. Waffenverzauberungen stehen bei den Buffs. Änderungen am Aussehen "
         .. "wirken außerhalb des Kampfes. Ort: „Verschieben“. Ohne eigene Fenster gelten Rahmen, Zeit und Zuschnitt für Blizzards Symbole, "
@@ -522,7 +528,7 @@ local function buildOwnFrames()
     local start = ns.Config:Get("ownframes").enabled
     local function px(v) return ("%d\194\160px"):format(v) end
 
-    s.section("Borometer-Einheitenfenster", "Spieler, Ziel, Ziel des Ziels, Fokus: flach, Klassenfarbe, Werte im Balken")
+    s.section("Borometer-Einheitenfenster", "Spieler, Ziel, Ziel des Ziels, Fokus: fünf Designs, Klassenfarbe, Absorbschild")
     local on = s.check("Eigene Einheitenfenster (Blizzards aus)", cfgGet("ownframes", "enabled"), cfgSet("ownframes", "enabled"))
     on.Refresh0 = on.Refresh
     function on:Refresh() self:Refresh0(ns.Config:Get("ownframes").enabled ~= start and L("nach /reload") or nil) end
@@ -556,22 +562,25 @@ local function buildOwnFrames()
 end
 
 PAGES = {
-    { "general", "Allgemein", "Skalierung, Glutring, Blizzard-Teile, Rahmen", buildGeneral },
-    { "look", "Aussehen", "Schrift, Akzentfarbe, Flächen", buildLook },
-    { "windows", "Fenster", "Darstellung der Fenster-Skins, dunkles Questfenster", buildWindows },
-    { "skins", "Skins", "Fenster einzeln an- und ausschalten",
-        function() return ns.SkinsPanel and ns.SkinsPanel:Frame() end },
+    { header = "Grundlagen" },
+    { "general", "Allgemein", "Sprache, Skalierung, Glutring, Blizzard ausblenden, Rahmen", buildGeneral },
+    { "look", "Aussehen", "Schrift, Kontur, Akzentfarbe, Flächen (nach dem Neuladen)", buildLook },
+    { header = "Bildschirm" },
+    { "ownframes", "Einheitenfenster", "Borometers Spieler-, Ziel- und Fokusfenster", buildOwnFrames },
+    { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter", buildAuraLook },
+    { "actionbars", "Aktionsleisten", "Ort, Spalten, Größe, Abstand, Schrift", buildActionBars },
+    { "minimap", "Minimap", "Form, Kopfleiste, Knöpfe", function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end },
+    { "questtracker", "Quest-Tracker", "Eigener Tracker und Blizzards Tracker", buildQuestTracker },
+    { "xpbar", "Erfahrungsbalken", "Größe, Text, Farbe", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end },
     { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
         function() return ns.MeterOptions and ns.MeterOptions:Frame() end },
-    { "holders", "Borometer-Rahmen", "Blizzard-Rahmen mit Ort und Skalierung von Borometer", buildHolders },
-    { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter", buildAuraLook },
-    { "questtracker", "Quest-Tracker", "Eigener Tracker: Größe, Schrift, Fläche", buildQuestTracker },
-    { "actionbars", "Aktionsleisten", "Ort, Spalten, Größe, Abstand, Ausblenden", buildActionBars },
-    { "minimap", "Minimap", "Form, Kopfleiste, Knöpfe", function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end },
-    { "ownframes", "Borometer-Einheitenfenster", "Eigene Spieler-, Ziel- und Fokusfenster", buildOwnFrames },
-    { "unitframes", "Einheitenfenster", "Spieler, Ziel, Ziel des Ziels",
+    { "holders", "Blizzard-Rahmen", "Blizzards Rahmen mit Ort und Skalierung von Borometer", buildHolders },
+    { "unitframes", "Blizzard-Einheitenfenster", "Skin für Blizzards Fenster, wenn die eigenen aus sind",
         function() return ns.UnitFrameOptions and ns.UnitFrameOptions:Frame() end },
-    { "xpbar", "Erfahrungsbalken", "Größe, Text, Farbe", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end },
+    { header = "Fenster" },
+    { "windows", "Fenster-Aussehen", "Fläche, Rand, Titel, Kontrast, Quest- und Charakterfenster", buildWindows },
+    { "skins", "Skins an und aus", "Jedes Fenster einzeln an- und ausschalten",
+        function() return ns.SkinsPanel and ns.SkinsPanel:Frame() end },
 }
 
 local function page(key)
@@ -579,7 +588,7 @@ local function page(key)
 end
 
 local function showPage(key)
-    local p = page(key) or PAGES[1]
+    local p = page(key) or PAGES[2]
     current = p[1]
     for k, nav in pairs(navs) do nav:SetActive(k == current) end
     title:SetText(L(p[2]))
@@ -602,7 +611,7 @@ end
 
 local function navButton(parent, label, key)
     local b = CreateFrame("Button", nil, parent)
-    b:SetSize(SIDE - 24, 30)
+    b:SetSize(SIDE - 24, 27)
     local on = Theme:Plate(b, { radius = R.nest, grad = Theme.grad.surfOn, ring = C.ctlEdge })
     local wash = Theme:Plate(b, { radius = R.nest, fill = C.pickWash, ring = false, base = 1 })
     local edge = b:CreateTexture(nil, "ARTWORK")
@@ -674,12 +683,20 @@ local function build()
     local head = Theme:Display(side, "section", C.text)
     head:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -2)
     head:SetText(L("Einstellungen"))
-    local y = -70
+    -- Pages in three groups (overhaul 30.11.2026): basics, what is on the screen, windows.
+    local y = -64
     for _, p in ipairs(PAGES) do
-        local b = navButton(side, p[2], p[1])
-        b:SetPoint("TOPLEFT", 12, y)
-        navs[p[1]] = b
-        y = y - 34
+        if p.header then
+            local h = Theme:Text(side, nil, C.dimmer, "hint")
+            h:SetPoint("TOPLEFT", 18, y - 6)
+            h:SetText(L(p.header):upper())
+            y = y - 22
+        else
+            local b = navButton(side, p[2], p[1])
+            b:SetPoint("TOPLEFT", 12, y)
+            navs[p[1]] = b
+            y = y - 29
+        end
     end
     local reload = UI.Button(side, "Neu laden", SIDE - 24, ReloadUI)
     reload:SetPoint("BOTTOMLEFT", 12, 40)

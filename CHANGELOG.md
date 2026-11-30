@@ -182,3 +182,9 @@
   - Für alle Borometer-Texte zur Wahl: Standard (wie gestaltet), Aus, Kontur, Dick, Slug und Slug dick. Slug ist Blizzards schärferer Schriftrenderer (Flag `SLUG`). Kennt der Client ihn nicht, gilt die einfache Kontur.
   - Wahlweise auch für Blizzards Standardschriften in Fenstern, Tooltips und Chat.
   - Texte mit eigener Kontur-Einstellung (Damage Meter, Einheitenfenster-Seite, XP-Balken) behalten diese.
+- Einstellungen neu geordnet:
+  - Die Seitenleiste hat drei Gruppen: Grundlagen (Allgemein, Aussehen), Bildschirm (Einheitenfenster, Buffs und Debuffs, Aktionsleisten, Minimap, Quest-Tracker, Erfahrungsbalken, Damage Meter, Blizzard-Rahmen, Blizzard-Einheitenfenster) und Fenster (Fenster-Aussehen, Skins an und aus).
+  - Klarere Namen: Die eigenen Fenster heißen „Einheitenfenster“, der Skin für Blizzards Fenster heißt „Blizzard-Einheitenfenster“. Aus „Borometer-Rahmen“ wird „Blizzard-Rahmen“, aus „Fenster“ wird „Fenster-Aussehen“, aus „Skins“ wird „Skins an und aus“.
+  - Alle Quest-Tracker-Einstellungen stehen auf einer Seite. Blizzards Tracker ist dort ein eigener Abschnitt, vorher stand er unter „Fenster“.
+  - „Blizzard-Rahmen“: Rahmen, die durch Borometers eigene Fenster ersetzt sind, sind so beschriftet.
+  - „Buffs und Debuffs“: Was für beide gilt (Rahmenfarbe, Farbe der Zeit, Zuschnitt), steht in einem eigenen Abschnitt und nicht mehr zwischen den Einstellungen je Fenster.
