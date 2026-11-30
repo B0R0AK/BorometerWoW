@@ -174,4 +174,6 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D20 | Aktionsleisten: kein `ADDON_ACTION_BLOCKED`, auch bei /reload im Kampf (Skin wartet bis Kampfende); Icons eckig nach Talentwechsel, Haltungswechsel, Fahrzeug; Cooldown-Spirale, Reichweite (rot), Ausrüstungsrahmen sichtbar | ActionBars |
 | D21 | Buffs/Debuffs: Icons eckig auch bei neuen Auren, Dauer lesbar, Debuff-Farbe sichtbar, Waffenverzauberungen | Auras |
 | D22 | Endcaps ganz versteckt, auch im Edit Mode; wieder einschalten über das Menü; kein Taint beim Betreten des Edit Mode | Hub |
+| D23 | Minimap-Methode „Größe (Test)“: wird das Kartenbild bei 16:9 verzerrt oder beschnitten? Liegen Addon-Symbole (HereBeDragons) innerhalb? Spielerpfeil mittig? Bleibt die Größe nach Edit Mode? | Minimap |
+| D24 | Tag-/Nacht-Sonne in der Rahmenecke bei jeder Form und Edit-Mode-Größe | Minimap |
 

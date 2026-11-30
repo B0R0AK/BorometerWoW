@@ -20,7 +20,7 @@ end
 local SWITCHES = {
     { "zone", "Zonenname" }, { "clock", "Uhr" }, { "calendar", "Kalender" },
     { "tracking", "Lupe (Verfolgung)" }, { "compartment", "Addon-Fach (Zahl)" },
-    { "zoom", "Zoom-Knöpfe (+ / –)" },
+    { "zoom", "Zoom-Knöpfe (+ / –)" }, { "diel", "Tag / Nacht (Sonne, Mond)" },
 }
 
 local function build()
@@ -37,10 +37,19 @@ local function build()
     shape:SetPoint("TOPLEFT", PAD, y)
     controls[#controls + 1] = shape
     y = y - 32
+    local mode = UI.Choice(panel, { { "mask", "Methode: Maske" }, { "size", "Größe (Test)" } },
+        function() return cfg().shapeMode end, function(v) cfg().shapeMode = v end, apply)
+    mode:SetPoint("TOPLEFT", PAD, y)
+    controls[#controls + 1] = mode
+    y = y - 30
     local note = Theme:Text(panel, nil, C.dimmer, "hint")
     note:SetPoint("TOPLEFT", PAD, y + 4)
-    note:SetText("Die Karte wird oben und unten beschnitten, nicht verzerrt. Größe: Edit Mode.")
-    y = y - 22
+    note:SetPoint("RIGHT", panel, "RIGHT", -PAD, 0)
+    note:SetWordWrap(true)
+    note:SetJustifyH("LEFT")
+    note:SetText("Maske: Karte oben und unten beschnitten, Addon-Symbole können im Streifen liegen. "
+        .. "Größe: die Karte selbst wird niedriger; ob das Spiel sie verzerrt, bitte prüfen.")
+    y = y - 40
 
     h = UI.FieldHead(panel, "Kopfleiste")
     h:SetPoint("TOPLEFT", PAD, y)

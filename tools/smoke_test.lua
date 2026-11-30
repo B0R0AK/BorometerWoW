@@ -1081,9 +1081,20 @@ test("minimap options: wide shape crops via mask and hit rect, switches hide and
     assert(math.abs(insets[3] - 200 * (1 - 0.5625) / 2) < 1e-6, "clicks in the cropped stripe do not ping")
     MinimapCluster:UpdateMinimapConfig()
     assert(Minimap.mask == ns.Theme.minimapShape["169"].mask, "mask kept after Blizzard's update")
+    o.shapeMode = "size"
+    local size
+    function Minimap:GetWidth() return 200 end
+    function Minimap:SetSize(w, h) size = { w, h } end
+    ns:GetModule("Minimap"):Apply()
+    assert(size and size[2] == 200 * 0.5625 and Minimap.mask == ns.Theme.bar and insets[3] == 0, "size method")
+    o.shapeMode = "mask"
     o.shape = "square"
     ns:GetModule("Minimap"):Apply()
-    assert(Minimap.mask == ns.Theme.bar and insets[3] == 0)
+    assert(Minimap.mask == ns.Theme.bar and insets[3] == 0 and size[2] == 200, "back to a square")
+    local diel = CreateFrame("Frame")
+    MinimapCluster.DielFrame = diel
+    ns:GetModule("Minimap"):Apply()
+    assert(diel.points[1][2] == ns:GetModule("Minimap").border, "sun in the corner of our rim")
 
     local cal = CreateFrame("Button", "GameTimeFrame")
     o.show.calendar = false

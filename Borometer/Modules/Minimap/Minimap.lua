@@ -12,7 +12,9 @@ local C = Theme.color
 ns.Config:Register("minimap", {
     square = true, head = true, tray = true,
     shape = "square",  -- square | 43 | 169
-    show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true },
+    shapeMode = "mask", -- mask (crop with a mask texture) | size (make the minimap itself lower; test)
+    show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true,
+        diel = true },
 })
 
 local HEAD = 24  -- head band of the map card: tracking, zone, clock, calendar, compartment
@@ -23,8 +25,14 @@ local function shape()
     return Theme.minimapShape[ns.Config:Get("minimap").shape] or Theme.minimapShape.square
 end
 
+local function sizeMode()
+    return ns.Config:Get("minimap").shapeMode == "size"
+end
+
 local function mask()
-    if ns.Config:Get("minimap").square then Minimap:SetMaskTexture(shape().mask) end
+    if ns.Config:Get("minimap").square then
+        Minimap:SetMaskTexture(sizeMode() and Theme.bar or shape().mask)
+    end
     -- The compass ring and its underlay are re-atlased on every config update; alpha survives.
     Skin.Hide(MinimapCompassTexture)
     Skin.Hide(MinimapCompassTextureUnderlay)
@@ -71,15 +79,37 @@ end
 
 -- Crop for wide shapes: the rim, the head band (anchored to the rim) and the click area follow
 -- the visible band; clicks in the cropped stripes do not ping.
+local baseSize  -- the square size Blizzard gave the minimap (198 in Forever)
+
+-- Blizzard's day/night sun (MinimapCluster.DielFrame, Forever only) sits at a fixed offset from
+-- the square's centre and is re-anchored in SetEditModeScale; on wide shapes that is outside the
+-- map (tested 30.11.2026). It goes into the top right corner of our rim instead.
+local function placeDiel()
+    local diel = MinimapCluster and MinimapCluster.DielFrame
+    if not Skin.IsWidget(diel) or not border then return end
+    diel:ClearAllPoints()
+    diel:SetPoint("CENTER", border, "TOPRIGHT", -20, -20)
+end
+
 local function applyShape()
     if not border then return end
     ns.Combat:Defer(function()
-        local crop = (Minimap:GetHeight() or 0) * (1 - shape().keep) / 2
+        baseSize = baseSize or Minimap:GetWidth()
+        local keep = shape().keep
+        local crop = 0
+        if sizeMode() and baseSize then
+            -- Test method: the minimap itself is lower; addon pins follow its real height.
+            Minimap:SetSize(baseSize, baseSize * keep)
+        else
+            if baseSize then Minimap:SetSize(baseSize, baseSize) end
+            crop = (Minimap:GetHeight() or 0) * (1 - keep) / 2
+        end
         border:ClearAllPoints()
         border:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -3, 3 - crop)
         border:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 3, -3 + crop)
         Minimap:SetHitRectInsets(0, 0, crop, crop)
         mask()
+        placeDiel()
     end)
 end
 
@@ -98,6 +128,7 @@ local function elements()
         tracking = cluster and cluster.Tracking,
         compartment = AddonCompartmentFrame,
         zoomIn = Minimap.ZoomIn, zoomOut = Minimap.ZoomOut,
+        diel = cluster and cluster.DielFrame,
     }
 end
 
@@ -212,6 +243,9 @@ function M:OnEnable()
     styleClock()
     if MinimapCluster and MinimapCluster.UpdateMinimapConfig then
         hooksecurefunc(MinimapCluster, "UpdateMinimapConfig", mask)
+    end
+    if MinimapCluster and type(MinimapCluster.SetEditModeScale) == "function" then
+        hooksecurefunc(MinimapCluster, "SetEditModeScale", function() ns.Combat:Defer(placeDiel) end)
     end
     if MinimapCluster and type(MinimapCluster.SetHeaderUnderneath) == "function" then
         hooksecurefunc(MinimapCluster, "SetHeaderUnderneath", layoutHead)
