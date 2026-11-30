@@ -27,13 +27,26 @@ local function skinEntries(window)
 end
 
 -- Spell breakdown that opens beside a session window.
+-- The breakdown (source) window beside the meter (wish 30.11.2026: nicer): a Borometer card
+-- (lift gradient, gold light edge, hairline ring, shadow) hugging the list, a slim scroll bar,
+-- the close button as the quiet glyph. Rows are styled like the meter's.
 local function skinSourceWindow(sw)
     if not sw or done[sw] then return end
     done[sw] = true
     Skin.StripTextures(sw)  -- the only region is the shadowed dropdown background
-    -- The scroll box sits 20/15 px inside the old art (shadow margin); the panel hugs it.
-    local _, bg = DMS.Box(sw, sw.Background, 12, -8, -12, 10, C.comb, DMS.Config().breakdownAlpha or 0.95)
-    breakdowns[sw] = bg
+    local card = CreateFrame("Frame", nil, sw)
+    local anchor = Skin.IsWidget(sw.Background) and sw.Background or sw
+    card:SetPoint("TOPLEFT", anchor, "TOPLEFT", 12, -8)
+    card:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -12, 10)
+    card:SetFrameLevel(math.max(0, sw:GetFrameLevel() - 1))
+    local plate = Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong,
+        lit = true, shadow = true, alpha = DMS.Config().breakdownAlpha or 0.95 })
+    breakdowns[sw] = plate
+    if Skin.IsWidget(sw.ScrollBar) then Skin.ScrollBar(sw.ScrollBar) end
+    if Skin.IsWidget(sw.CloseButton) then Skin.CloseButton(sw.CloseButton) end
+    if Skin.IsWidget(sw.ResizeButton) then
+        for _, r in ipairs({ sw.ResizeButton:GetRegions() }) do DMS.Tint(r, C.dim, true) end
+    end
     skinEntries(sw)
 end
 
@@ -64,9 +77,8 @@ end
 
 function DMS.ApplyAll()
     for win in pairs(windows) do applyWindow(win) end
-    for _, bg in pairs(breakdowns) do
-        local c = C.comb
-        bg:SetColorTexture(c[1], c[2], c[3], DMS.Config().breakdownAlpha or 0.95)
+    for _, plate in pairs(breakdowns) do
+        plate:SetFill(Theme.grad.lift1, DMS.Config().breakdownAlpha or 0.95)
     end
     DMS.ApplyRows()
 end

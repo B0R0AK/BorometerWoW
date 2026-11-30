@@ -226,3 +226,7 @@
 - Zauberleiste: Die verbleibende Zeit erscheint jetzt rechts in der Leiste, mit einer Nachkommastelle (z. B. 1.4). Blizzards Zeitbindung war nicht eingeschaltet, deshalb blieb das Feld leer.
 - Knopf „Edit Mode“ unten in der Seitenleiste der Einstellungen (neben „Neu laden“) und in der Leiste des Verschiebemodus. Er führt Blizzards eigenen Befehl `/editmode` aus. So öffnet Blizzard den Bearbeitungsmodus selbst, ohne Taint. Im Kampf lässt Blizzard ihn nicht zu.
 - Verschiebemodus: Ein angeklicktes Element bleibt golden markiert und lässt sich mit den Pfeiltasten um 1 Bildschirmpixel verschieben, mit Umschalt um 10. Andere Tasten gehen weiter ans Spiel.
+- Damage Meter:
+  - Das Zusatzfenster mit der Aufschlüsselung nach Zaubern ist eine Borometer-Karte mit Verlauf, Lichtkante, Haarlinie und Schatten. Der Scrollbalken ist schlank, „×“ und Ziehgriff sind leise.
+  - Klassen- und Zaubersymbole stehen in Borometer-Slots.
+  - Helle Zeilenfarben, etwa das Weiß des Priesters, werden abgedunkelt, damit die helle Schrift lesbar bleibt.

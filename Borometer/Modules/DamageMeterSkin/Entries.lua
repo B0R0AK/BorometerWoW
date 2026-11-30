@@ -157,6 +157,14 @@ local function paint(entry, color)
     local o = cfg()
     local c = pick(entry, color)
     local m = DMS.Mix(c)
+    -- Light row colours (priest white, rogue yellow) left white text unreadable on the fill
+    -- (tested 30.11.2026). The fill is held below a brightness that keeps light text legible.
+    local lum = 0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3]
+    local cap = 0.55
+    if lum > cap then
+        local k = cap / lum
+        m = { m[1] * k, m[2] * k, m[3] * k }
+    end
     -- The fill: texture (flat, gradient or LibSharedMedia) on Blizzard's own fill texture object,
     -- so its anchors and our sheen lines stay; gradient = lighter top, darker foot.
     local fill = entry.StatusBar:GetStatusBarTexture()
@@ -253,6 +261,14 @@ function DMS.SkinEntry(entry)
     d.sheenBottom:SetPoint("BOTTOMLEFT", fill, "BOTTOMLEFT")
     d.sheenBottom:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
     deco[entry] = d
+
+    -- Class / spell icon as a Borometer slot: cropped, on pitch with a hairline.
+    local iconFrame = ns.Skin.IsWidget(entry.Icon) and entry.Icon or nil
+    local icon = iconFrame and ns.Skin.IsWidget(iconFrame.Icon) and iconFrame.Icon or nil
+    if icon and type(icon.SetTexCoord) == "function" then
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        Theme:Plate(iconFrame, { fill = C.pitch, ring = C.hairStrong, inset = -1 })
+    end
 
     hooksecurefunc(entry, "UpdateStyle", restyle)
     hooksecurefunc(entry, "SetStatusBarColor", recolor)

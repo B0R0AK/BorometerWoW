@@ -1291,6 +1291,15 @@ test("meter options: panel builds, settings apply live to rows, reset restores d
     o.colorMode, o.fill = "amber", 1
     ns.DamageMeterSkin.ApplyAll()
     assert(math.abs(fill.vertex[1] - ns.Theme.color.amber[1]) < 1e-6, "full amber")
+    -- A white class colour (priest) is held down so light text stays readable.
+    o.colorMode = "class"
+    row.isClassColorDesired = true
+    row.statusBarColor = { GetRGB = function() return 1, 1, 1 end }
+    ns.DamageMeterSkin.ApplyAll()
+    local v = fill.vertex
+    assert(0.299 * v[1] + 0.587 * v[2] + 0.114 * v[3] <= 0.551, "white fill darkened")
+    row.statusBarColor, row.isClassColorDesired = nil, nil
+    o.colorMode = "amber"
     o.numberFont, o.valueSize = "body", 18
     ns.DamageMeterSkin.ApplyAll()
     assert(row.StatusBar.Value.font[1] == ns.Theme.bodyBold and row.StatusBar.Value.font[2] == 18)
