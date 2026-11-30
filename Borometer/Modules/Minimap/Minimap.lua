@@ -1,6 +1,7 @@
 local _, ns = ...
 
--- Square minimap in Ember style. Position and size stay with Blizzard's Edit Mode
+-- Minimap in Borometer style: square, 4:3 or 16:9 (wide shapes crop the square map with a mask,
+-- nothing is stretched), a head band, and switches for Blizzard's small buttons (/bm minimap). Position and size stay with Blizzard's Edit Mode
 -- (MinimapCluster is an Edit Mode system; moving it from Lua taints Edit Mode).
 -- Frame names follow Blizzard_Minimap Mainline + Camelot (Forever 1.60.1).
 local M = ns:NewModule("Minimap")
@@ -8,14 +9,22 @@ local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
 
-ns.Config:Register("minimap", { square = true, head = true, tray = true })
+ns.Config:Register("minimap", {
+    square = true, head = true, tray = true,
+    shape = "square",  -- square | 43 | 169
+    show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true },
+})
 
 local HEAD = 24  -- head band of the map card: tracking, zone, clock, calendar, compartment
 
 local border
 
+local function shape()
+    return Theme.minimapShape[ns.Config:Get("minimap").shape] or Theme.minimapShape.square
+end
+
 local function mask()
-    if ns.Config:Get("minimap").square then Minimap:SetMaskTexture(Theme.bar) end
+    if ns.Config:Get("minimap").square then Minimap:SetMaskTexture(shape().mask) end
     -- The compass ring and its underlay are re-atlased on every config update; alpha survives.
     Skin.Hide(MinimapCompassTexture)
     Skin.Hide(MinimapCompassTextureUnderlay)
@@ -60,19 +69,83 @@ local function place(frame, ...)
     frame:SetPoint(...)
 end
 
+-- Crop for wide shapes: the rim, the head band (anchored to the rim) and the click area follow
+-- the visible band; clicks in the cropped stripes do not ping.
+local function applyShape()
+    if not border then return end
+    ns.Combat:Defer(function()
+        local crop = (Minimap:GetHeight() or 0) * (1 - shape().keep) / 2
+        border:ClearAllPoints()
+        border:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -3, 3 - crop)
+        border:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 3, -3 + crop)
+        Minimap:SetHitRectInsets(0, 0, crop, crop)
+        mask()
+    end)
+end
+
+-- Switches for Blizzard's small minimap buttons. A switched-off frame is hidden and hidden again
+-- whenever Blizzard shows it; switched on again, only frames hidden by us are shown (Blizzard
+-- hides some on purpose, e.g. tracking without filters).
+local hiddenByUs = setmetatable({}, { __mode = "k" })
+local hooked = setmetatable({}, { __mode = "k" })
+
+local function elements()
+    local cluster = MinimapCluster
+    return {
+        zone = cluster and cluster.ZoneTextButton,
+        clock = TimeManagerClockButton,
+        calendar = GameTimeFrame,
+        tracking = cluster and cluster.Tracking,
+        compartment = AddonCompartmentFrame,
+        zoomIn = Minimap.ZoomIn, zoomOut = Minimap.ZoomOut,
+    }
+end
+
+local function visible(key)
+    local show = ns.Config:Get("minimap").show
+    if key == "zoomIn" or key == "zoomOut" then key = "zoom" end
+    return show[key] ~= false
+end
+
+local function applyVisibility()
+    ns.Combat:Defer(function()
+        for key, frame in pairs(elements()) do
+            if Skin.IsWidget(frame) then
+                if not hooked[frame] then
+                    hooked[frame] = true
+                    frame:HookScript("OnShow", function(self)
+                        if not visible(key) then
+                            hiddenByUs[self] = true
+                            self:Hide()
+                        end
+                    end)
+                end
+                if not visible(key) then
+                    if frame:IsShown() then hiddenByUs[frame] = true end
+                    frame:Hide()
+                elseif hiddenByUs[frame] then
+                    hiddenByUs[frame] = nil
+                    frame:Show()
+                end
+            end
+        end
+    end)
+end
+
 local function layoutHead()
     if not head then return end
     ns.Combat:Defer(function()
         local cluster = MinimapCluster
         local tracking = cluster and cluster.Tracking
         place(tracking, "LEFT", head, "LEFT", 6, 0)
-        place(GameTimeFrame, "RIGHT", head, "RIGHT", -6, 0)
-        local right = Skin.IsWidget(GameTimeFrame) and GameTimeFrame or nil
+        -- Switched-off items take no place in the row.
+        local right
         local function after(frame)
-            if not Skin.IsWidget(frame) then return end
+            if not Skin.IsWidget(frame) or not frame:IsShown() then return end
             place(frame, "RIGHT", right or head, right and "LEFT" or "RIGHT", -4, 0)
             right = frame
         end
+        after(GameTimeFrame)
         after(AddonCompartmentFrame)
         after(TimeManagerClockButton)
         local zone = cluster and cluster.ZoneTextButton
@@ -96,6 +169,13 @@ local function layoutHead()
     end)
 end
 M.LayoutHead = layoutHead
+
+-- Re-applies shape and switches (options panel).
+function M:Apply()
+    applyShape()
+    applyVisibility()
+    layoutHead()
+end
 
 local function styleHeader()
     local cluster = MinimapCluster
@@ -136,11 +216,11 @@ function M:OnEnable()
     if MinimapCluster and type(MinimapCluster.SetHeaderUnderneath) == "function" then
         hooksecurefunc(MinimapCluster, "SetHeaderUnderneath", layoutHead)
     end
-    layoutHead()
+    M:Apply()
     ns.Events:Register("ADDON_LOADED", self, function(_, _, addon)
         if addon == "Blizzard_TimeManager" then
             styleClock()
-            layoutHead()
+            M:Apply()
         end
         if ns.MinimapTray then ns.MinimapTray:Scan() end
     end)

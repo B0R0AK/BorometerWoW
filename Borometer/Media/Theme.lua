@@ -101,6 +101,12 @@ for _, r in ipairs({ 5, 6, 9, 11 }) do
     Theme.shape[r] = { fill = MEDIA .. "round" .. r .. ".tga", ring = MEDIA .. "ring" .. r .. ".tga", margin = r + 2 }
 end
 Theme.shadow = { file = MEDIA .. "shadow.tga", margin = 24 }
+-- Minimap shapes: mask texture and the share of the height that stays visible.
+Theme.minimapShape = {
+    square = { mask = Theme.bar, keep = 1 },
+    ["43"] = { mask = MEDIA .. "mask43.tga", keep = 0.75 },
+    ["169"] = { mask = MEDIA .. "mask169.tga", keep = 0.5625 },
+}
 
 -- Applies a type role to a FontString: font, size, ink, contour and the dark shadow every text has.
 -- Dark ink on gold gets neither contour nor shadow (it would smear).

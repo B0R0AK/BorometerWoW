@@ -46,4 +46,6 @@
 - Addon-Tasche: Knöpfe sichtbar (lagen unter der Taschenfläche, LibDBIcon setzt MEDIUM-Ebene); Rechtsklick auf die Minimap pingt nicht mehr, alle anderen Klicks gehen an Blizzard weiter.
 - Addon-Tasche: LibDBIcon sperrt Ebene und Stufe seiner Knöpfe; die Sperre wird zum Umsetzen kurz aufgehoben. `/bm tray` listet den Inhalt der Tasche zur Fehlersuche.
 - Addon-Tasche sammelt auch Knöpfe von Addons ohne LibDBIcon (benannte Knöpfe an der Minimap); Blizzards eigene bleiben.
+- Minimap-Einstellungen `/bm minimap` (auch im Menü): Form Quadrat, 4:3 oder 16:9 (Maske beschneidet oben und unten, nichts verzerrt; Rahmen, Kopfleiste und Klickfläche folgen), Zonenname, Uhr, Kalender, Lupe, Addon-Fach und Zoom-Knöpfe einzeln ausblendbar; Kopfleiste und Addon-Tasche abschaltbar (nach /reload).
+- Glutring: 240 Segmente ohne Pixelraster-Einrasten, glattere Kanten.
 

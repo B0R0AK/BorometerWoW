@@ -14,7 +14,7 @@ local C = Theme.color
 ns.Config:Register("ring", { autoShow = false, type = "damage" })
 
 local MAX_SOURCES = 6
-local STEPS = 180                -- segments around the ring (2 degrees each)
+local STEPS = 240                -- segments around the ring (1.5 degrees each)
 local RING = 184
 local ROW_H = 28  -- name, the 3px track under it (DESIGN.md: Regel von der Spur)
 local NUMBERS_W = 108  -- value and share column right of the lane
@@ -75,6 +75,9 @@ local function createRing(parent)
         t:SetSize(SEG_W, THICK)
         t:SetPoint("CENTER", holder, "CENTER", R_MID * math.sin(angle), R_MID * math.cos(angle))
         t:SetRotation(-angle)
+        -- Rotated textures snapped to the pixel grid looked stepped (tested 30.11.2026).
+        if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) end
+        if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
         t:Hide()
         segs[k] = t
     end

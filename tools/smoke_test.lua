@@ -421,12 +421,12 @@ test("ring: opens on demand, segments coloured by share with hairline gaps", fun
     f = BorometerRingFrame
     assert(f and f.shown)
     local segs = ns.Ring._segs()
-    assert(#segs == 180)
+    assert(#segs == 240)
     local shown = 0
     for _, t in ipairs(segs) do if t.shown then shown = shown + 1 end end
-    -- 300/200/100 of 600: 90 + 60 + 30 steps, minus one hairline gap per arc.
-    assert(shown == 177, "steps " .. shown)
-    assert(segs[1].shown and not segs[90].shown and segs[91].shown, "first arc ends with a gap at step 90")
+    -- 300/200/100 of 600: 120 + 80 + 40 steps, minus one hairline gap per arc.
+    assert(shown == 237, "steps " .. shown)
+    assert(segs[1].shown and not segs[120].shown and segs[121].shown, "first arc ends with a gap at step 120")
 end)
 
 test("ring: autoShow opens it after a fight when switched on", function()
@@ -1059,6 +1059,34 @@ test("bag bar: slots as marks, frame art gone; can be hidden and stays hidden", 
     ns.Config:Get("hide").bagBar = false
     ns.Hub:ApplyHidden()
     assert(bar.shown)
+end)
+
+test("minimap options: wide shape crops via mask and hit rect, switches hide and restore", function()
+    function Minimap:GetHeight() return 200 end
+    local insets
+    function Minimap:SetHitRectInsets(l, r, t, b) insets = { l, r, t, b } end
+    SlashCmdList.BOROMETER("minimap")
+    local o = ns.Config:Get("minimap")
+    o.shape = "169"
+    ns:GetModule("Minimap"):Apply()
+    assert(Minimap.mask == ns.Theme.minimapShape["169"].mask, "16:9 mask")
+    assert(math.abs(insets[3] - 200 * (1 - 0.5625) / 2) < 1e-6, "clicks in the cropped stripe do not ping")
+    MinimapCluster:UpdateMinimapConfig()
+    assert(Minimap.mask == ns.Theme.minimapShape["169"].mask, "mask kept after Blizzard's update")
+    o.shape = "square"
+    ns:GetModule("Minimap"):Apply()
+    assert(Minimap.mask == ns.Theme.bar and insets[3] == 0)
+
+    local cal = CreateFrame("Button", "GameTimeFrame")
+    o.show.calendar = false
+    ns:GetModule("Minimap"):Apply()
+    assert(not cal.shown, "calendar hidden")
+    cal:Show(); S.fireHooks(cal, "OnShow")
+    assert(not cal.shown, "Blizzard showed it, hidden again")
+    o.show.calendar = true
+    ns:GetModule("Minimap"):Apply()
+    assert(cal.shown, "shown again when switched on")
+    SlashCmdList.BOROMETER("minimap")
 end)
 
 print(("OK %d tests"):format(passed))

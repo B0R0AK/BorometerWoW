@@ -169,4 +169,6 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D15 | Endcaps: Grafik weg (Alpha) auch nach Größenwechsel und Edit Mode; im Edit Mode bleibt Blizzards Auswahlrahmen klickbar | Hub |
 | D16 | Glutring öffnet nicht mehr von selbst (Migration 2), nur über Menü, `/bm ring` oder den Schalter „nach jedem Kampf“ | Ring |
 | D17 | Taschenleiste: Slots, Schlüsselbund, Anzahl freier Plätze lesbar; ausgeblendet auch nach Edit Mode und /reload; Taschen per B weiter offen | BagBar, Hub |
+| D18 | Minimap 4:3/16:9: Maske schneidet Karte und Blips sauber; Addon-Pins (HereBeDragons) im abgeschnittenen Streifen sichtbar? Klicks dort ohne Ping; Spielerpfeil mittig | Minimap |
+| D19 | Kopf-Schalter: ausgeblendete Teile bleiben aus (Zonenwechsel, Kalender-Einladung, Edit Mode), Lücke in der Kopfleiste schließt sich | Minimap |
 

@@ -96,3 +96,14 @@ icon[..., :3] = icon[..., :3] * (1 - ring_a[..., None]) + col * ring_a[..., None
 icon[..., 3] = bg
 write_rgba("icon.tga", (np.clip(icon, 0, 1) * 255).astype(np.uint8))
 print("wrote icon.tga")
+
+# Minimap masks for wide shapes (Minimap:SetMaskTexture): opaque band in the middle, transparent
+# top and bottom, so the square map is cropped without distortion. 4:3 keeps 75 % of the height,
+# 16:9 keeps 56.25 %. 256x256, 1px anti-aliased edge.
+for name, keep in (("mask43.tga", 0.75), ("mask169.tga", 0.5625)):
+    S2 = 256
+    yy2 = np.mgrid[0:S2, 0:S2][0] + 0.5
+    half = keep * S2 / 2
+    a = np.clip(half - np.abs(yy2 - S2 / 2) + 0.5, 0, 1)
+    write_shape(name, a)
+print("wrote mask43.tga, mask169.tga")

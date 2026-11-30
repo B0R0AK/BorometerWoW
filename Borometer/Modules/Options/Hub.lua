@@ -55,6 +55,7 @@ end
 local ENTRIES = {
     { "Skins", "Fenster einzeln an- und ausschalten", function() ns.SkinsPanel:Toggle() end },
     { "Damage Meter", "Farben, eigene Zeile, Schrift, Kopf", function() ns.MeterOptions:Toggle() end },
+    { "Minimap", "Form (Quadrat, 4:3, 16:9) und Knöpfe", function() ns.MinimapOptions:Toggle() end },
     { "Glutring", "Auswertung des letzten Kampfes", function() ns.Ring:Toggle() end },
     { "Rahmen verschieben", "Erfahrungsbalken und Glutring", function() Hub:ToggleMovers() end },
 }
