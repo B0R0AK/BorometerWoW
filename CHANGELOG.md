@@ -235,3 +235,6 @@
   - Neuer Stil „Nur Symbole“: gedämpfte Symbole ohne Knopfflächen, die unter der Maus Farbe bekommen.
   - Das geöffnete Fenster bekommt einen goldenen Strich unter seinem Knopf.
   - Wahlweise erst bei Maus darüber sichtbar.
+- Weltkarte (Fenster-Aussehen → Weltkarte):
+  - Dungeoneingänge: Borometer schaltet Blizzards eigene Kartensymbole für Dungeon- und Raideingänge ein (Spieleinstellung `showDungeonEntrancesOnMap`).
+  - Angrenzende Gebiete: Ein kleines Schild „› Name“ an der Grenze zeigt, wo ein Nachbargebiet liegt. Ein Klick öffnet es auf der Karte. Berechnet wird das aus Blizzards Gebietsrechtecken auf dem Kontinent. Es zeigt die Richtung, nicht den genauen Weg oder Pass.

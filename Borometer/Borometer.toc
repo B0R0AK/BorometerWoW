@@ -71,6 +71,7 @@ Modules\OwnFrames\OwnFrames.lua
 Modules\OwnFrames\CastBar.lua
 Modules\Auras\PlayerAuras.lua
 Modules\RaidControl\RaidControl.lua
+Modules\WorldMap\MapExtras.lua
 Modules\Holders\Holders.lua
 Modules\XPBar\XPBar.lua
 Modules\XPBar\Options.lua

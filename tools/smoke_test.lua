@@ -1189,6 +1189,24 @@ test("mover: arrow keys nudge the selected element by one pixel, shift by ten", 
     assert(not M.Nudge(1, 0), "nothing selected after closing")
 end)
 
+test("world map: neighbouring zones from the zone rectangles on the continent", function()
+    local MX = ns:GetModule("MapExtras")
+    local old = C_Map
+    C_Map = {
+        GetMapInfo = function(id) return { mapType = 3, parentMapID = 13 } end,
+        GetMapRectOnMap = function(id)
+            if id == 1 then return 0.4, 0.6, 0.4, 0.6 end      -- shown zone
+            if id == 2 then return 0.6, 0.8, 0.45, 0.55 end    -- east neighbour
+            return 0.0, 0.1, 0.0, 0.1                          -- far away
+        end,
+        GetMapChildrenInfo = function() return { { mapID = 1, name = "A" }, { mapID = 2, name = "East" }, { mapID = 3, name = "Far" } } end,
+    }
+    local n = MX.Neighbors(1)
+    C_Map = old
+    assert(#n == 1 and n[1].name == "East", "only the touching zone")
+    assert(n[1].x > 0.9 and math.abs(n[1].y - 0.5) < 0.05, "sign at the east border")
+end)
+
 -- design system (Borometer DESIGN.md) ----------------------------------------------------
 test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local owner, made = S.newWidget(), {}

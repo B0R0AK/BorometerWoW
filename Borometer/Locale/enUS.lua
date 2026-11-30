@@ -676,3 +676,6 @@ T["Ort und Größe: Seite „Blizzard-Rahmen“ oder „Verschieben“"] = "Posi
 T["Stil"] = "Style"
 T["Nur Symbole"] = "Icons only"
 T["Mikromenü erst bei Maus darüber zeigen"] = "Show the micro menu only on mouse over"
+T["Angrenzendes Gebiet; Klick öffnet es auf der Karte"] = "Neighbouring zone; click opens it on the map"
+T["Dungeoneingänge zeigen (Blizzards Kartensymbole)"] = "Show dungeon entrances (Blizzard's map icons)"
+T["Angrenzende Gebiete an der Grenze beschriften (Klick öffnet sie)"] = "Label neighbouring zones at the border (click opens them)"

@@ -281,6 +281,12 @@ local function buildWindows()
     s.note("Nutzt Blizzards Barrierefreiheits-Einstellung „Questtext-Kontrast“; ausgeschaltet kehrt dein alter Wert zurück. "
         .. "Fenster, die schon offen waren, zeigen den Hintergrund nach dem Neuladen richtig.")
 
+    s.section("Weltkarte")
+    local function mapx() local m = ns:GetModule("MapExtras") if m then m:Apply() end end
+    s.check("Dungeoneingänge zeigen (Blizzards Kartensymbole)", cfgGet("worldmap", "dungeons"), cfgSet("worldmap", "dungeons"), mapx)
+    s.check("Angrenzende Gebiete an der Grenze beschriften (Klick öffnet sie)", cfgGet("worldmap", "neighbors"),
+        cfgSet("worldmap", "neighbors"), mapx)
+
     s.section("Charakterfenster")
     local function character() if Skin.ApplyCharacter then Skin.ApplyCharacter() end end
     s.check("Rahmen der Ausrüstung in Qualitätsfarbe", cfgGet("character", "qualityRing"), cfgSet("character", "qualityRing"),
