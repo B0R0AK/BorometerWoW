@@ -8,7 +8,7 @@ ns.MeterOptions = Options
 local Theme = ns.Theme
 local C = Theme.color
 
-local WIDTH, LABEL_W, PAD, ROW = 470, 170, 16, 30
+local WIDTH, LABEL_W, PAD, ROW = 500, 130, 16, 30
 local panel, controls
 
 local function cfg() return ns.Config:Get("meter") end
@@ -26,6 +26,7 @@ local function build()
     local UI = ns.UI
     panel = UI.Dialog("Damage Meter", "Darstellung des Blizzard-Meters", WIDTH, 100)
     controls = {}
+    local widest = WIDTH
     local y = -46 - 12
 
     local function section(title)
@@ -39,6 +40,8 @@ local function build()
         fs:SetText(label)
         control:SetPoint("TOPLEFT", PAD + LABEL_W, y)
         controls[#controls + 1] = control
+        -- Never let a control run past the card (tested 30.11.2026: four choices did).
+        widest = math.max(widest, PAD + LABEL_W + (control:GetWidth() or 0) + PAD)
         y = y - ROW
     end
     local function check(label, key)
@@ -88,14 +91,14 @@ local function build()
     rule:SetPoint("TOPRIGHT", -1, y + 6)
     local foot = Theme:Text(panel, nil, C.dimmer, "hint")
     foot:SetPoint("TOPLEFT", PAD, y)
-    foot:SetWidth(WIDTH - PAD * 2 - 110)
+    foot:SetPoint("RIGHT", panel, "RIGHT", -PAD - 110, 0)
     foot:SetWordWrap(true)
     foot:SetJustifyH("LEFT")
     foot:SetText("Größe, Balkenhöhe, Abstand, Transparenz, Klassenfarbe, Spec-Icon und Textgröße "
         .. "stellt Blizzards Edit Mode ein.")
     local reset = UI.Button(panel, "Zurücksetzen", 100, function() Options:Reset() end)
     reset:SetPoint("TOPRIGHT", -PAD, y + 2)
-    panel:SetHeight(-y + 40)
+    panel:SetSize(widest, -y + 40)
 end
 
 function Options:Refresh()
