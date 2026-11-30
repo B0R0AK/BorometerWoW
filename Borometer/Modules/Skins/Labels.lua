@@ -25,6 +25,8 @@ ns.SkinLabels = {
         ObjectiveTracker = { "Quest-Tracker", "Fenster" },
         MicroMenu = { "Mikromenü", "System" },
         BagBar = { "Taschenleiste", "Charakter" },
+        ActionBars = { "Aktionsleisten", "Charakter" },
+        Auras = { "Buffs und Debuffs", "Charakter" },
 
         MerchantFrame = { "Händler", "Händler & Post" },
         MailFrame = { "Briefkasten", "Händler & Post" },

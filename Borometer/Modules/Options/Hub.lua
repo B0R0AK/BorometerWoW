@@ -13,20 +13,41 @@ local C = Theme.color
 
 local menu, bar
 
--- Blizzard decorations that can be hidden. Only the art is faded (alpha on the texture): the end
--- caps are Edit Mode systems of the (protected) main action bar and re-show themselves through
--- SetShown, which alpha on their texture survives. Edit Mode itself offers "Hidden" for them too.
+-- Blizzard decorations that can be hidden (menu, "Blizzard ausblenden").
 ns.Config:Register("hide", { endCaps = false, bagBar = false })
 
-local function capTextures()
+local function capFrames()
     local caps = MainActionBar and MainActionBar.EndCaps
     if type(caps) ~= "table" then return {} end
     local out = {}
     for _, key in ipairs({ "LeftEndCap", "RightEndCap" }) do
         local cap = caps[key]
-        if type(cap) == "table" and type(cap.Texture) == "table" then out[#out + 1] = cap.Texture end
+        if type(cap) == "table" and cap.Hide then out[#out + 1] = cap end
     end
     return out
+end
+
+-- End caps hidden as a whole, like the bag bar: Blizzard shows them in Edit Mode on purpose
+-- (UpdateVisibility), which left an empty selection box (tested 30.11.2026). They hang on the
+-- protected main bar, so hiding and showing happens only out of combat (ns.Combat:Defer).
+local capHooked = setmetatable({}, { __mode = "k" })
+local function applyCaps(hidden)
+    for _, cap in ipairs(capFrames()) do
+        if not capHooked[cap] then
+            capHooked[cap] = true
+            cap:HookScript("OnShow", function(self)
+                if ns.Config:Get("hide").endCaps then ns.Combat:Defer(self.Hide, self) end
+            end)
+        end
+        if type(cap.Texture) == "table" then cap.Texture:SetAlpha(hidden and 0 or 1) end
+        if hidden then
+            cap:Hide()
+        elseif type(cap.UpdateVisibility) == "function" then
+            cap:UpdateVisibility()  -- Blizzard decides again (fits on screen, Edit Mode setting)
+        else
+            cap:Show()
+        end
+    end
 end
 
 -- The bag bar is hidden as a whole (no art left, no invisible buttons in the way). Blizzard and
@@ -47,7 +68,7 @@ end
 function Hub:ApplyHidden()
     ns.Combat:Defer(function()
         local hide = ns.Config:Get("hide")
-        for _, t in ipairs(capTextures()) do t:SetAlpha(hide.endCaps and 0 or 1) end
+        applyCaps(hide.endCaps)
         applyBagBar(hide.bagBar)
     end)
 end

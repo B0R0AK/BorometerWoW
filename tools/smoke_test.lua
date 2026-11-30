@@ -69,7 +69,10 @@ EventRegistry = { cb = {} }
 function EventRegistry:RegisterCallback(ev, fn) self.cb[ev] = fn end
 function EventRegistry:Trigger(ev) if self.cb[ev] then self.cb[ev]() end end
 CreateFrame("Frame", "MainActionBar")
-MainActionBar.EndCaps = { LeftEndCap = { Texture = S.newWidget() }, RightEndCap = { Texture = S.newWidget() } }
+MainActionBar.EndCaps = { LeftEndCap = CreateFrame("Frame"), RightEndCap = CreateFrame("Frame") }
+MainActionBar.EndCaps.LeftEndCap.Texture = S.newWidget()
+MainActionBar.EndCaps.RightEndCap.Texture = S.newWidget()
+for _, cap in pairs(MainActionBar.EndCaps) do function cap:UpdateVisibility() self:Show() end end
 function NavBar_AddButton() end
 function PanelTemplates_DeselectTab() end
 function SharedTooltip_SetBackdropStyle() end
@@ -1015,12 +1018,17 @@ test("menu: /bm and the addon compartment open it; end caps fade", function()
     SlashCmdList.BOROMETER("help")
     local tex = MainActionBar.EndCaps.LeftEndCap.Texture
     assert(tex.alpha == nil or tex.alpha == 1)
+    local cap = MainActionBar.EndCaps.LeftEndCap
     ns.Config:Get("hide").endCaps = true
     ns.Hub:ApplyHidden()
-    assert(tex.alpha == 0 and MainActionBar.EndCaps.RightEndCap.Texture.alpha == 0)
+    assert(tex.alpha == 0 and not cap.shown, "end cap hidden as a whole")
+    EventRegistry:Trigger("EditMode.Enter")
+    cap:Show(); S.fireHooks(cap, "OnShow")  -- Blizzard's UpdateVisibility in Edit Mode
+    assert(not cap.shown, "no empty selection box in Edit Mode")
+    EventRegistry:Trigger("EditMode.Exit")
     ns.Config:Get("hide").endCaps = false
     ns.Hub:ApplyHidden()
-    assert(tex.alpha == 1)
+    assert(tex.alpha == 1 and cap.shown)
 end)
 
 test("xpbar: text below the bar in the upper half of the screen, above it in the lower half", function()
@@ -1087,6 +1095,30 @@ test("minimap options: wide shape crops via mask and hit rect, switches hide and
     ns:GetModule("Minimap"):Apply()
     assert(cal.shown, "shown again when switched on")
     SlashCmdList.BOROMETER("minimap")
+end)
+
+test("action bars and auras: frame art off, square icons, nothing on secure buttons in combat", function()
+    local b = CreateFrame("CheckButton", "ActionButton1")
+    b.SlotArt, b.SlotBackground, b.icon, b.IconMask = w(), w(), w(), w()
+    local masked = true
+    function b.icon:RemoveMaskTexture() masked = false end
+    function b.icon:SetTexCoord(...) self.coords = { ... } end
+    b.HotKey = w()
+    local aura = w()
+    aura.Icon, aura.Duration, aura.Count = w(), w(), w()
+    function aura.Icon:SetTexCoord(...) self.coords = { ... } end
+    CreateFrame("Frame", "BuffFrame").auraFrames = { aura }
+    S.inCombat = true
+    S.loaded.Blizzard_ActionBar, S.loaded.Blizzard_BuffFrame = true, true
+    S.fire("ADDON_LOADED", "Blizzard_ActionBar")
+    S.fire("ADDON_LOADED", "Blizzard_BuffFrame")
+    assert(b.SlotArt.alpha == nil and masked, "secure buttons untouched in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(b.SlotArt.alpha == 0 and b.SlotBackground.alpha == 0 and not masked)
+    assert(b.icon.coords and b.icon.coords[1] == 0.08)
+    assert(b.HotKey.font and b.HotKey.font[1] == ns.Theme.body)
+    assert(aura.Icon.coords and aura.Count.font[1] == ns.Theme.display)
 end)
 
 print(("OK %d tests"):format(passed))

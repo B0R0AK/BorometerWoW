@@ -48,4 +48,7 @@
 - Addon-Tasche sammelt auch Knöpfe von Addons ohne LibDBIcon (benannte Knöpfe an der Minimap); Blizzards eigene bleiben.
 - Minimap-Einstellungen `/bm minimap` (auch im Menü): Form Quadrat, 4:3 oder 16:9 (Maske beschneidet oben und unten, nichts verzerrt; Rahmen, Kopfleiste und Klickfläche folgen), Zonenname, Uhr, Kalender, Lupe, Addon-Fach und Zoom-Knöpfe einzeln ausblendbar; Kopfleiste und Addon-Tasche abschaltbar (nach /reload).
 - Glutring: 240 Segmente ohne Pixelraster-Einrasten, glattere Kanten.
+- Aktionsleisten (`Skins/ActionBars.lua`): eckige Icons ohne runde Maske und Rahmengrafik, kühle Haarlinie, Gold beim Überfahren, aktive Knöpfe (Haltung, Autoangriff) gold getönt, Tastenkürzel und Zähler in Borometer-Schrift; Rahmen der Hauptleiste weg. Nur Aussehen, nur außerhalb des Kampfes.
+- Buffs und Debuffs (`Skins/Auras.lua`): eckige Icons auf dunkler Marke, Dauer und Stapel in Borometer-Schrift; Debuff-Rahmen mit Blizzards Farbe nach Typ bleibt.
+- Endcaps werden wie die Taschenleiste ganz ausgeblendet, auch im Edit Mode (vorher blieb dort ein leeres Auswahlfeld).
 
