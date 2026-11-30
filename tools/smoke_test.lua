@@ -940,6 +940,48 @@ test("player auras: own windows on Blizzard's aura container, options reach grou
     k.sort, k.ownOnly, k.max, k.growX = "time", false, 40, "left"
 end)
 
+test("skin overhaul: list rows, gold labels, sliders, bars, contrast", function()
+    local Skin = ns.Skin
+    local cbs = {}
+    ScrollUtil = { AddInitializedFrameCallback = function(box, fn, owner, existing) cbs[#cbs + 1] = fn end }
+    local function tex() local t = S.newWidget(); function t:IsObjectType(k) return k == "Texture" end; return t end
+    local box = S.newWidget()
+    box.ScrollTarget = S.newWidget()
+    function box:ForEachFrame() end
+    function box:GetView() end
+    assert(Skin.IsScrollBox(box))
+    Skin.ScrollBoxRows(box)
+    Skin.ScrollBoxRows(box)
+    assert(#cbs == 1, "one callback per list")
+    local row = S.newWidget()
+    row.Background, row.SelectedTexture = tex(), tex()
+    local hl = tex()
+    function row:GetHighlightTexture() return hl end
+    cbs[1](nil, row)
+    assert(row.Background.alpha == 0, "row art off")
+    assert(row.SelectedTexture.vcolor and row.SelectedTexture.vcolor[1] == ns.Theme.color.tint[1], "selection in gold tint")
+    local panel = S.newWidget()
+    local gold = S.newWidget()
+    function gold:IsObjectType(k) return k == "FontString" end
+    function gold:GetTextColor() return 1, 0.82, 0 end
+    function panel:GetRegions() return gold end
+    Skin.InkGold(panel)
+    assert(gold.tc and gold.tc[1] == ns.Theme.color.text[1], "gold label to text ink")
+    local bar = S.newWidget()
+    bar.BarBG = tex()
+    function bar:GetStatusBarColor() return 0.2, 0.6, 0.2 end
+    local col
+    function bar:SetStatusBarColor(r, g, b) col = { r, g, b } end
+    function bar:SetStatusBarTexture(t) self.sbt = t end
+    Skin.StatusBar(bar)
+    assert(bar.BarBG.alpha == 0 and bar.sbt == ns.Theme.bar and col[2] == 0.6, "bar: art off, colour kept")
+    ns.Config:Get("skinLook").contrast = "high"
+    Skin.ApplyAllLooks()
+    ns.Config:Get("skinLook").contrast = "normal"
+    Skin.ApplyAllLooks()
+    ScrollUtil = nil
+end)
+
 -- design system (Borometer DESIGN.md) ----------------------------------------------------
 test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local owner, made = S.newWidget(), {}

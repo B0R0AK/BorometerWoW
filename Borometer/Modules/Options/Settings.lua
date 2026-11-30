@@ -309,6 +309,8 @@ local function buildWindows()
         get("border"), set("border"), applyLook))
     s.row("Titelgröße", UI.Stepper(f, get("titleSize"), set("titleSize"), 12, 24, 0.5,
         function(v) return ("%s pt"):format(v) end, applyLook))
+    s.row("Kontrast", UI.Choice(f, { { "normal", "Normal" }, { "high", "Hoch" } },
+        cfgGet("skinLook", "contrast"), cfgSet("skinLook", "contrast"), applyLook))
     s.button("Wie alle Fenster", 170, function()
         if selected ~= "*" then ns.Config:Get("skinLook").per[selected] = nil end
         applyLook()

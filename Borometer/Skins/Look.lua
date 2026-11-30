@@ -12,7 +12,7 @@ local Theme = ns.Theme
 local C = Theme.color
 
 ns.Config:Register("skinLook", { alpha = 1, border = "hair", titleSize = 17, questDark = true, per = {},
-    prevContrast = nil, questFont = true })
+    prevContrast = nil, questFont = true, contrast = "normal" })
 
 local function cfg() return ns.Config:Get("skinLook") end
 local windows = {}   -- name -> { frame, plate, title, clear }
@@ -55,10 +55,16 @@ function Skin.TitleFont(title, entry)
     if type(title.SetFont) == "function" then title:SetFont(Theme.display, size, "OUTLINE") end
 end
 
+-- Contrast (wish 30.11.2026: darker surfaces, clearer edges): "high" lays the window on pitch
+-- instead of the lift gradient and draws the ring in the stronger control edge.
 function Skin.ApplyWindowLook(e)
     if not e or not e.plate then return end
-    if not e.clear then e.plate:SetFill(Theme.grad.lift1, Skin.LookValue(e.name, "alpha")) end
-    e.plate:SetRing(ringColor(Skin.LookValue(e.name, "border")))
+    local high = cfg().contrast == "high"
+    if not e.clear then
+        e.plate:SetFill(high and C.pitch or Theme.grad.lift1, Skin.LookValue(e.name, "alpha"))
+    end
+    local mode = Skin.LookValue(e.name, "border")
+    e.plate:SetRing((high and mode == "hair") and C.ctlEdge or ringColor(mode))
     if e.title then Skin.TitleFont(e.title, e) end
 end
 

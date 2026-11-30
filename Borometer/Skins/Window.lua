@@ -38,6 +38,21 @@ local function has(obj, key) return isWidget(obj[key]) end
 
 -- Recognises one control by its template keys. Returns true for leaf controls (no descent).
 local function skinControl(child)
+    -- Added for the overhaul (30.11.2026): list rows, sliders, progress bars. The walk stops at
+    -- a ScrollBox: its rows come and go, the row callback styles them (and window skins such as
+    -- reputation style their own rows without a second plate).
+    if Skin.IsScrollBox(child) then
+        Skin.ScrollBoxRows(child)
+        return true
+    end
+    if child:IsObjectType("Slider") then
+        Skin.Slider(child)
+        return true
+    end
+    if child:IsObjectType("StatusBar") and not child.bmOwn then
+        Skin.StatusBar(child)
+        return false
+    end
     -- ScrollBar with arrows, and the MinimalScrollBar (track with a thumb, no arrows).
     if has(child, "Track") and (has(child, "Back") or has(child, "Forward") or has(child.Track, "Thumb")) then
         Skin.ScrollBar(child)
@@ -98,6 +113,7 @@ end
 function Skin.Scan(frame, depth)
     depth = depth or 0
     if depth > MAX_DEPTH or forbidden(frame) then return end
+    Skin.InkGold(frame)
     local ok, children = pcall(function() return { frame:GetChildren() } end)
     if not ok then return end
     for _, child in ipairs(children) do

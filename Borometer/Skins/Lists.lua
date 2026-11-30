@@ -1,0 +1,127 @@
+local _, ns = ...
+
+-- Shared pieces for the overhaul of all window skins (wish 30.11.2026: one look, list rows,
+-- contrast). Used by Skin.Scan (Skins/Window.lua) on every skinned window:
+--   Skin.ScrollBoxRows  rows of Blizzard's ScrollBox lists (friends, reputation, professions,
+--                       group finder, mail, collections …): painted row backgrounds off, a
+--                       hairline between rows, hover as the pick wash, the selected row as the
+--                       gold tint (Glut rule: gold marks the choice). Rows are created and reused
+--                       by Blizzard, so this runs from ScrollUtil's initialized-frame callback.
+--   Skin.InkGold        Blizzard's gold label ink (GameFontNormal, 1/0.82/0) on static labels
+--                       becomes Borometer text ink; gold stays for numbers and the choice.
+--   Skin.Slider         sliders as a well with a smoke thumb.
+--   Skin.StatusBar      progress bars in windows: frame art off, a dark well, the flat bar
+--                       texture; Blizzard's fill colour stays (it carries meaning).
+-- Rows get their own once-table: window-specific skins (reputation, stats) style the same rows.
+local Skin = ns.Skin
+local Theme = ns.Theme
+local C = Theme.color
+local isWidget = Skin.IsWidget
+
+local rows = setmetatable({}, { __mode = "k" })
+local boxes = setmetatable({}, { __mode = "k" })
+
+local ROW_ART = { "Background", "BG", "Bg", "Stripe", "BackgroundTexture", "NormalBackground", "Backdrop" }
+local ROW_SELECTED = { "SelectedTexture", "Selected", "SelectedHighlight", "SelectedOverlay", "SelectionHighlight" }
+
+local function isTexture(r)
+    return isWidget(r) and type(r.IsObjectType) == "function" and r:IsObjectType("Texture")
+end
+
+local function wash(tex, color)
+    tex:SetTexture(Theme.bar)
+    tex:SetVertexColor(color[1], color[2], color[3], 1)
+    tex:SetAlpha(color[4] or 0.18)
+    tex:SetBlendMode("BLEND")
+end
+
+local function rowHighlight(row)
+    if type(row.GetHighlightTexture) ~= "function" then return end
+    local busy = false
+    local function own(self)
+        if busy then return end
+        busy = true
+        local h = self:GetHighlightTexture()
+        if isTexture(h) then wash(h, C.pickWash) end
+        busy = false
+    end
+    for _, method in ipairs({ "SetHighlightAtlas", "SetHighlightTexture" }) do
+        if type(row[method]) == "function" then hooksecurefunc(row, method, own) end
+    end
+    own(row)
+end
+
+function Skin.ListRow(row)
+    if not isWidget(row) or rows[row] then return end
+    rows[row] = true
+    for _, k in ipairs(ROW_ART) do
+        if isTexture(row[k]) then row[k]:SetAlpha(0) end
+    end
+    for _, k in ipairs(ROW_SELECTED) do
+        if isTexture(row[k]) then wash(row[k], C.tint) end
+    end
+    rowHighlight(row)
+    Theme:Hairline(row, row, "bottom", C.hair)
+end
+
+function Skin.ScrollBoxRows(box)
+    if not isWidget(box) or boxes[box] then return end
+    if not (ScrollUtil and ScrollUtil.AddInitializedFrameCallback) then return end
+    boxes[box] = true
+    ScrollUtil.AddInitializedFrameCallback(box, function(_, row)
+        ns.Debug.Guard("Skin:ListRow", Skin.ListRow, row)
+    end, box, true)
+end
+
+function Skin.IsScrollBox(f)
+    return isWidget(f) and isWidget(f.ScrollTarget) and type(f.ForEachFrame) == "function"
+        and type(f.GetView) == "function"
+end
+
+-- Gold label ink to text ink, on the frame's own font strings.
+local function isBlizzardGold(r, g, b)
+    return r and r > 0.95 and g > 0.74 and g < 0.9 and b < 0.15
+end
+
+function Skin.InkGold(frame)
+    if not isWidget(frame) or type(frame.GetRegions) ~= "function" then return end
+    for _, r in ipairs({ frame:GetRegions() }) do
+        if isWidget(r) and type(r.IsObjectType) == "function" and r:IsObjectType("FontString") then
+            local cr, cg, cb = r:GetTextColor()
+            if isBlizzardGold(cr, cg, cb) then r:SetTextColor(C.text[1], C.text[2], C.text[3]) end
+        end
+    end
+end
+
+function Skin.Slider(slider)
+    if not Skin.Once(slider) then return end
+    for _, k in ipairs({ "Left", "Middle", "Right", "Background", "Track" }) do
+        if isTexture(slider[k]) then slider[k]:SetAlpha(0) end
+    end
+    if type(slider.GetBackdrop) == "function" and type(slider.SetBackdrop) == "function" then
+        pcall(slider.SetBackdrop, slider, nil)
+    end
+    Theme:Plate(slider, { radius = Theme.radius.control, fill = C.well, ring = C.hair, inset = 3 })
+    local thumb = type(slider.GetThumbTexture) == "function" and slider:GetThumbTexture()
+    if isTexture(thumb) then
+        thumb:SetTexture(Theme.bar)
+        thumb:SetVertexColor(C.thumb[1], C.thumb[2], C.thumb[3], 1)
+        thumb:SetSize(10, 16)
+    end
+end
+
+local BAR_ART_KEYS = { "Border", "BorderLeft", "BorderRight", "BorderMid", "BorderMiddle", "LeftBorder", "RightBorder",
+    "MiddleBorder", "BarBG", "BG", "Background", "BarFrame", "Frame", "Overlay" }
+
+function Skin.StatusBar(bar)
+    if not Skin.Once(bar) then return end
+    for _, k in ipairs(BAR_ART_KEYS) do
+        if isTexture(bar[k]) then bar[k]:SetAlpha(0) end
+    end
+    Theme:Plate(bar, { radius = Theme.radius.control, fill = C.well, ring = C.hairStrong, inset = -1 })
+    if type(bar.SetStatusBarTexture) == "function" then
+        local r, g, b = bar:GetStatusBarColor()
+        bar:SetStatusBarTexture(Theme.bar)
+        if r then bar:SetStatusBarColor(r, g, b) end
+    end
+end

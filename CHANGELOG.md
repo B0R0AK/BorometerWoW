@@ -143,3 +143,8 @@
   - Glühendes Metall: Karte mit Verlauf, goldener Lichtkante und Schatten, Name in der Titelschrift über dem Balken.
   - Glas: halbtransparent, Name und Leben über dem Balken.
   - Kompakt: knapp gerahmt, Mana als 2-px-Linie.
+- Überarbeitung aller Fenster-Skins:
+  - Listen: Zeilen in Blizzards Listen (Freunde, Ruf, Berufe, Gruppensuche, Post, Sammlungen …) bekommen eine Borometer-Zeile. Blizzards Zeilengrafik ist aus, zwischen den Zeilen liegt eine Haarlinie, Hover ist die helle Wäsche, die gewählte Zeile golden getönt.
+  - Beschriftungen: Blizzards goldene Beschriftungen in Fenstern sind hell. Gold bleibt für Zahlen und die Auswahl.
+  - Regler und Fortschrittsbalken in Fenstern sind dunkle Mulden mit flachem Balken. Blizzards Balkenfarbe bleibt.
+  - Neue Einstellung unter Fenster → Kontrast: „Hoch“ legt die Fenster auf tiefes Schwarz mit kräftigerem Rand.

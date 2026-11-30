@@ -29,6 +29,7 @@ Media\Plate.lua
 Media\Look.lua
 
 Skins\Common.lua
+Skins\Lists.lua
 Skins\Window.lua
 Skins\Look.lua
 Skins\Character.lua
