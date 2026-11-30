@@ -509,33 +509,33 @@ test("skins: talents lazy with Blizzard_PlayerSpells, tabs follow selection", fu
     assert(tab.Text.vcolor == nil)  -- text color goes through SetTextColor, the stub ignores it
 end)
 
-test("uiscale: auto picks pixel perfect, below the CVar range only UIParent", function()
+test("uiscale: Borometer scales UIParent only, Blizzard's slider untouched; Blizzard mode gives it back", function()
+    S.cvars.uiscale, S.cvars.useUiScale = "0.9", "1"
     SlashCmdList.BOROMETER("scale auto")
-    assert(math.abs(UIParent:GetScale() - 768 / 1440) < 1e-6)
-    assert(S.cvars.uiscale == "1", "CVar must stay inside Blizzard's range")
+    assert(math.abs(UIParent:GetScale() - 768 / 1440) < 1e-6, "pixel perfect")
     SlashCmdList.BOROMETER("scale 0.8")
-    assert(S.cvars.useUiScale == "1" and math.abs(tonumber(S.cvars.uiscale) - 0.8) < 1e-6)
     assert(math.abs(UIParent:GetScale() - 0.8) < 1e-6)
+    assert(S.cvars.uiscale == "0.9", "Blizzard's slider never written")
     S.inCombat = true
-    SlashCmdList.BOROMETER("scale 0.9")
+    SlashCmdList.BOROMETER("scale 0.7")
     assert(math.abs(UIParent:GetScale() - 0.8) < 1e-6, "scale changed in combat")
     S.inCombat = false
     S.fire("PLAYER_REGEN_ENABLED")
-    assert(math.abs(UIParent:GetScale() - 0.9) < 1e-6)
+    assert(math.abs(UIParent:GetScale() - 0.7) < 1e-6)
+    UIParent:SetScale(0.9)  -- the client puts the slider's scale back
+    S.fire("UI_SCALE_CHANGED")
+    assert(math.abs(UIParent:GetScale() - 0.7) < 1e-6, "fixed value wins")
+    SlashCmdList.BOROMETER("scale off")
+    assert(math.abs(UIParent:GetScale() - 0.9) < 1e-6, "Blizzard's slider value back at once")
     SlashCmdList.BOROMETER("scale 9")
     assert(ns.Config:Get("uiscale").value == 1.15)
-    -- The client fires UI_SCALE_CHANGED inside SetCVar and keeps its own precision: no loop.
-    local setCVar0, writes = SetCVar, 0
-    function SetCVar(k, v)
-        writes = writes + 1
-        assert(writes < 20, "uiscale loop")
-        S.cvars[k] = (k == "uiscale") and ("%.1f"):format(tonumber(v)) or tostring(v)
-        S.fire("UI_SCALE_CHANGED")
-    end
-    SlashCmdList.BOROMETER("scale 0.83")
-    SlashCmdList.BOROMETER("scale 0.84")
-    SetCVar = setCVar0
-    assert(writes <= 4, "writes " .. writes)
+    SlashCmdList.BOROMETER("scale off")
+    -- Element sizes
+    ns.Config:Get("elementScale").ring = 1.5
+    local ring = CreateFrame("Frame", "BorometerRingFrame")
+    ns.UIScale:ApplyElements()
+    assert(ring:GetScale() == 1.5, "ring size")
+    ns.Config:Get("elementScale").ring = 1
 end)
 
 test("windows: drag saves, panel layout and OnShow restore, combat guard", function()

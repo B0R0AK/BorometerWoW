@@ -80,4 +80,6 @@
 - Einstellungsfenster: lange Seiten scrollen mit dem Mausrad; eingebettete Seiten waren noch am Bildschirmrand festgeklemmt und verschoben sich mit dem Fenster.
 - Englisch: alle Texte über `ns.L` (Quelltext deutsch, `Locale/enUS.lua`), Sprache automatisch nach Client oder fest unter Allgemein → Sprache (wirkt nach dem Neuladen); TOC-Beschreibung englisch mit deutscher Fassung.
 - Addon-Tasche: Hinweis „Rechtsklick auf die Karte“ entfernt.
+- UI-Skalierung neu: Borometer setzt nur noch die Skalierung der Oberfläche und schreibt Blizzards Regler nie; „Blizzard“ gibt den Wert des Reglers sofort zurück, „Fest“ und „Pixelgenau“ gelten gegen den Regler.
+- Größe der Borometer-Fenster (Allgemein): Einstellungen, Glutring, Addon-Tasche je 50–200 %.
 

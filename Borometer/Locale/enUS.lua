@@ -322,3 +322,9 @@ T["Minimap: Form %s, Methode %s, quadratisch %s, Basis %s"] = "Minimap: shape %s
 T["  Rand-Anker oben %s %.1f, Form %s"] = "  rim anchor top %s %.1f, shape %s"
 T["  %s: %s, %s/%d, Alpha %.2f, Eltern %s, Anker %s an %s"] = "  %s: %s, %s/%d, alpha %.2f, parent %s, anchor %s on %s"
 T["  Fenster oben %.0f, Inhalt oben %.0f, Seite oben %s, geklemmt: Fenster %s, Seite %s, Skala %.3f"] = "  window top %.0f, content top %.0f, page top %s, clamped: window %s, page %s, scale %.3f"
+
+-- Sizes
+T["Größe der Borometer-Fenster"] = "Size of Borometer's windows"
+T["Minimap, Damage Meter, Einheitenfenster, Buffs und Leisten: im Edit Mode"] = "Minimap, damage meter, unit frames, buffs and bars: in Edit Mode"
+T["Addon-Tasche"] = "Addon tray"
+

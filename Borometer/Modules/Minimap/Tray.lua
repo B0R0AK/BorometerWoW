@@ -131,6 +131,7 @@ function Tray:Start(anchor)
     anchorTo = anchor or Minimap
     -- Named, so Escape closes it (UISpecialFrames needs a global name).
     frame = CreateFrame("Frame", "BorometerAddonTray", UIParent)
+    frame:SetScale(ns.ElementScale and ns.ElementScale("tray") or 1)
     frame:SetFrameStrata("DIALOG")
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)

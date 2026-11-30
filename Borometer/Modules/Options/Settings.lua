@@ -119,6 +119,13 @@ local function buildGeneral()
             applyScale()
         end))
 
+    s.section("Größe der Borometer-Fenster", "Minimap, Damage Meter, Einheitenfenster, Buffs und Leisten: im Edit Mode")
+    local function sizes() if ns.UIScale then ns.UIScale:ApplyElements() end end
+    for _, e in ipairs({ { "settings", "Einstellungen" }, { "ring", "Glutring" }, { "tray", "Addon-Tasche" } }) do
+        s.row(e[2], UI.Stepper(f, cfgGet("elementScale", e[1]), cfgSet("elementScale", e[1]), 0.5, 2, 0.05, pct,
+            sizes))
+    end
+
     s.section("Glutring", "Auswertung des letzten Kampfes")
     s.check("Nach jedem Kampf zeigen", cfgGet("ring", "autoShow"), cfgSet("ring", "autoShow"))
     s.button("Glutring zeigen", 150, function() if ns.Ring then ns.Ring:Toggle() end end)
@@ -290,6 +297,7 @@ local function build()
     frame = CreateFrame("Frame", "BorometerSettings", UIParent)
     frame:SetSize(W, H)
     frame:SetPoint("CENTER")
+    frame:SetScale(ns.ElementScale and ns.ElementScale("settings") or 1)
     frame:SetFrameStrata("DIALOG")
     -- Not clamped: with a larger UI scale ("Fest", "Blizzard") the scrolled page reaches past the
     -- screen, and clamping held the content still (tested 30.11.2026: scrolling worked only with

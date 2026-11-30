@@ -152,6 +152,7 @@ end
 
 local function build()
     frame = CreateFrame("Frame", "BorometerRingFrame", UIParent)
+    frame:SetScale(ns.ElementScale and ns.ElementScale("ring") or 1)
     frame:SetSize(WIDTH, 92 + RING + 16 + MAX_SOURCES * ROW_H + 12)
     frame:SetFrameStrata("MEDIUM")
     frame:SetClampedToScreen(true)
