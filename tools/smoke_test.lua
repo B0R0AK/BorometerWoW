@@ -1402,6 +1402,18 @@ test("minimap: addon pins outside the wide band are hidden, inside shown again",
     y = 120
     mm.FilterPins()
     assert(pin.alpha == 1, "pin inside the band shown again")
+    -- a pin inside a large foreign container, its owner setting alpha again
+    local inner = CreateFrame("Frame")
+    function inner:GetWidth() return 20 end
+    function inner:GetHeight() return 20 end
+    function inner:IsShown() return true end
+    function inner:GetCenter() return 100, 10 end
+    function big:GetChildren() return inner end
+    mm.FilterPins()
+    assert(inner.alpha == 0, "pin in a container hidden")
+    inner:SetAlpha(1)
+    assert(inner.alpha == 0, "owner's alpha kept at 0")
+    SlashCmdList.BOROMETER("minimap pins")
     o.shape = oldShape
     Minimap.GetChildren = oldGC
     mm:Apply()

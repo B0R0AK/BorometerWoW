@@ -16,7 +16,7 @@ local help = {
     "/bm meter - Darstellung des Damage Meters (Farben, eigene Zeile, Schrift, Kopf)",
     "/bm frames - Spieler-, Ziel- und Ziel-des-Ziels-Fenster",
     "/bm xp - Erfahrungsbalken: Größe, Text, Farbe",
-    "/bm minimap - Form der Minimap und ihre Knöpfe (/bm minimap debug: Maße für die Fehlersuche)",
+    "/bm minimap - Form der Minimap und ihre Knöpfe (/bm minimap debug: Maße für die Fehlersuche, /bm minimap pins: Addon-Markierungen)",
     "/bm tray - Inhalt der Addon-Tasche auflisten (Fehlersuche)",
     "/bm skins - Skins einzeln an/aus (Fenster), /bm skins list - Liste im Chat",
     "/bm skin <name> on|off - einen Skin schalten (wirkt nach /reload)",
@@ -50,6 +50,8 @@ SlashCmdList.BOROMETER = function(msg)
         ns.XPBarOptions:Toggle()
     elseif cmd == "frames" and ns.UnitFrameOptions then
         ns.UnitFrameOptions:Toggle()
+    elseif cmd == "minimap" and a == "pins" then
+        ns:GetModule("Minimap"):ReportPins()
     elseif cmd == "minimap" and a == "debug" then
         ns:GetModule("Minimap"):Report()
     elseif cmd == "minimap" and ns.MinimapOptions then

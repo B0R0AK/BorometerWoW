@@ -196,25 +196,75 @@ local function arrowInset()
 end
 M.ArrowInset = arrowInset
 
--- Addon pins (HereBeDragons: Foreverwisp, quest and gathering addons) are children of the
--- Minimap placed within the whole square; the mask does not cut child frames, so on 4:3 and 16:9
--- they stood out over the card in the cropped stripes (tested 30.11.2026, Foreverwisp). A light
--- poll (0.2 s, only while the map is shown and the shape is wide) sets alpha 0 on small foreign
--- children whose centre lies outside the visible band and gives it back once they are inside.
--- Only alpha is touched, and only on frames this hid; Blizzard's and Borometer's frames are skipped.
+-- Addon pins (HereBeDragons: Foreverwisp, quest and gathering addons) are placed within the whole
+-- square of the Minimap; the mask does not cut frames, so on 4:3 and 16:9 they stood out over the
+-- card in the cropped stripes (tested 30.11.2026, Foreverwisp). A light poll (0.2 s, only while
+-- the map is shown and the shape is wide) sets alpha 0 on pins whose centre lies outside the
+-- visible band and gives it back once they are inside. Pins are: HereBeDragons' own list, small
+-- foreign children of the Minimap, and small children of foreign containers on the Minimap (the
+-- first version only looked at direct children and set alpha once; the pin still showed,
+-- 30.11.2026). A hook keeps alpha 0 when the owner sets it again. Only alpha is touched, and only
+-- on frames this hid; Blizzard's and Borometer's frames are skipped.
 local PIN_MAX = 64
 local pinHidden = setmetatable({}, { __mode = "k" })
+local pinHooked = setmetatable({}, { __mode = "k" })
 local pinPoll
+local pinBusy = false
 
-local function foreign(child)
-    if child == border or child == Minimap.ZoomIn or child == Minimap.ZoomOut then return false end
-    local name = child.GetName and child:GetName()
-    if type(name) == "string" and (name:find("^Minimap") or name:find("^Borometer") or name:find("^LibDBIcon")
-        or name:find("^GameTime") or name:find("^TimeManager") or name:find("^QueueStatus")) then
+local OWN = { "^Minimap", "^Borometer", "^LibDBIcon", "^GameTime", "^TimeManager", "^QueueStatus",
+    "^ExpansionLandingPage", "^AddonCompartment" }
+
+local function foreignFrame(child)
+    if child == border or child == Minimap.ZoomIn or child == Minimap.ZoomOut or child == Minimap.ZoomHitArea then
         return false
     end
-    local w, h = child:GetWidth(), child:GetHeight()
-    return (w or 0) <= PIN_MAX and (h or 0) <= PIN_MAX
+    local name = child.GetName and child:GetName()
+    if type(name) == "string" then
+        for _, pat in ipairs(OWN) do
+            if name:find(pat) then return false end
+        end
+    end
+    return true
+end
+
+local function small(f)
+    return (f:GetWidth() or 0) <= PIN_MAX and (f:GetHeight() or 0) <= PIN_MAX
+end
+
+local function pinCandidates(out)
+    for _, child in ipairs({ Minimap:GetChildren() }) do
+        if foreignFrame(child) then
+            if small(child) then
+                out[child] = true
+            else
+                for _, sub in ipairs({ child:GetChildren() }) do
+                    if small(sub) then out[sub] = true end
+                end
+            end
+        end
+    end
+    local hbd = LibStub and LibStub("HereBeDragons-Pins-2.0", true)
+    if hbd and type(hbd.minimapPins) == "table" then
+        for pin in pairs(hbd.minimapPins) do
+            if type(pin) == "table" and pin.GetCenter then out[pin] = true end
+        end
+    end
+    for pin in pairs(pinHidden) do out[pin] = true end
+    return out
+end
+
+local function keepHidden(self)
+    if pinBusy or not pinHidden[self] then return end
+    pinBusy = true
+    self:SetAlpha(0)
+    pinBusy = false
+end
+
+local function outside(pin, my, ms, band)
+    if not pin:IsShown() then return false end
+    local _, cy = pin:GetCenter()
+    if not cy then return false end
+    return math.abs(cy * pin:GetEffectiveScale() / ms - my) > band
 end
 
 local function filterPins()
@@ -224,27 +274,54 @@ local function filterPins()
     local _, my = Minimap:GetCenter()
     local ms = Minimap:GetEffectiveScale()
     local band = (Minimap:GetHeight() or 0) * keep / 2
-    for _, child in ipairs({ Minimap:GetChildren() }) do
-        if pinHidden[child] or foreign(child) then
-            local out = false
-            if wide and my and child:IsShown() then
-                local _, cy = child:GetCenter()
-                if cy then
-                    local dy = math.abs(cy * child:GetEffectiveScale() / ms - my)
-                    out = dy > band
-                end
+    for pin in pairs(pinCandidates({})) do
+        local out = wide and my and outside(pin, my, ms, band) or false
+        if out then
+            if not pinHooked[pin] and type(pin.SetAlpha) == "function" then
+                pinHooked[pin] = true
+                hooksecurefunc(pin, "SetAlpha", keepHidden)
             end
-            if out and not pinHidden[child] then
-                pinHidden[child] = true
-                child:SetAlpha(0)
-            elseif not out and pinHidden[child] then
-                pinHidden[child] = nil
-                child:SetAlpha(1)
-            end
+            pinHidden[pin] = true
+            pinBusy = true
+            pin:SetAlpha(0)
+            pinBusy = false
+        elseif pinHidden[pin] then
+            pinHidden[pin] = nil
+            pin:SetAlpha(1)
         end
     end
 end
 M.FilterPins = filterPins
+
+-- /bm minimap pins: what the filter sees, for diagnosis in the game.
+function M:ReportPins()
+    local P = ns.Debug.Print
+    local _, my = Minimap:GetCenter()
+    local ms = Minimap:GetEffectiveScale()
+    local band = (Minimap:GetHeight() or 0) * shape().keep / 2
+    local hbd = LibStub and LibStub("HereBeDragons-Pins-2.0", true)
+    P(L("Minimap-Pins: Band %.0f, HereBeDragons %s, Filter %s"):format(band, hbd and "ja" or "nein",
+        pinPoll and "an" or "aus"))
+    local n = 0
+    for pin in pairs(pinCandidates({})) do
+        n = n + 1
+        if n <= 15 then
+            local _, cy = pin:GetCenter()
+            P(("  %s %.0fx%.0f dy %s a%.2f %s"):format(tostring(pin:GetName() or "?"), pin:GetWidth() or 0,
+                pin:GetHeight() or 0, cy and my and ("%.0f"):format(cy * pin:GetEffectiveScale() / ms - my) or "-",
+                pin:GetAlpha() or 0, pinHidden[pin] and "versteckt" or ""))
+        end
+    end
+    P(L("  %d Kandidaten"):format(n))
+    local m = 0
+    for _, child in ipairs({ Minimap:GetChildren() }) do
+        m = m + 1
+        if m <= 25 then
+            P(("  Kind %s %.0fx%.0f"):format(tostring(child:GetName() or "?"), child:GetWidth() or 0,
+                child:GetHeight() or 0))
+        end
+    end
+end
 
 local function pinFilter()
     local wide = ns.Config:Get("minimap").square and shape().keep < 1
