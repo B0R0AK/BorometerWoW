@@ -53,6 +53,13 @@ function T:Start()
         if ns.Skin.IsWidget(cluster.DielFrame) then cluster.DielFrame:SetParent(holder) end
         cluster:SetAlpha(0)
         cluster:EnableMouse(false)
+        -- Hidden as a whole, so Edit Mode shows no empty "Minimap" box (wish 30.11.2026). Edit
+        -- Mode and Blizzard show it again through Show; OnShow hides it out of combat (the
+        -- cluster is not protected, the defer only keeps it calm while fighting).
+        cluster:Hide()
+        cluster:HookScript("OnShow", function(self)
+            if holder then ns.Combat:Defer(self.Hide, self) end
+        end)
     end
     self:Layout()
     ns.Mover:Register(holder, "Minimap", { "TOPRIGHT", "TOPRIGHT", -16, -16 }, "Minimap")

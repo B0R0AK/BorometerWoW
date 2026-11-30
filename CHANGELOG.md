@@ -101,4 +101,5 @@
 - UI-Skalierung „Fest“: höchstens 1.00, und der Wechsel auf „Fest“ beginnt bei der gerade geltenden Größe statt bei einem alten Wert.
 - Zauberbuch: die verwischten Streifen hinter den Einträgen sind aus.
 - Minimap im eigenen Borometer-Rahmen (Standard an, abschaltbar, wirkt nach /reload): Blizzards Minimap wird aus dem Edit-Mode-Rahmen genommen; Größe der Karte (120–480 px), Skalierung (50–200 %) und Ort gehören Borometer (verschieben über „Rahmen verschieben“ oder im Edit Mode). Blizzards Minimap-Kasten im Edit Mode bewegt die Karte dann nicht mehr.
+- Minimap-Übernahme: Blizzards leerer Minimap-Rahmen ist ganz ausgeblendet, auch im Edit Mode.
 
