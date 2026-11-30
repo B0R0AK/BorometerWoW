@@ -34,6 +34,7 @@ function widget:CreateFontString() local r = S.newWidget(); r.parent = self; ret
 function widget:CreateTexture() local r = S.newWidget(); r.parent = self; return r end
 function widget:GetParent() return self.parent end
 function widget:SetText(t) self.text = t end
+function widget:SetTextColor(r, g, b, a) self.tc = { r, g, b, a } end
 function widget:SetFormattedText(f, ...) self.formatted = { f, ... } end
 function widget:SetValue(v) self.value = v end
 function widget:SetMinMaxValues(a, b) self.min, self.max = a, b end

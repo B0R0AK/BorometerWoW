@@ -874,4 +874,18 @@ test("quest tracker: heads lose the bar art, fonts follow Blizzard's text size",
     assert(ObjectiveTrackerLineFont.face[2] == 16.5 and ObjectiveTrackerHeaderFont.face[2] == 18, "Edit Mode size kept")
 end)
 
+test("buttons: hover shows the gold tint and lite ink, leave restores", function()
+    local b = w("Button")
+    local fs = S.newWidget()
+    function b:GetFontString() return fs end
+    function b:IsEnabled() return true end
+    ns.Skin.Button(b)
+    S.fireHooks(b, "OnEnter")
+    local lite = ns.Theme.color.lite
+    assert(fs.font and fs.font[1] == ns.Theme.body)
+    assert(fs.tc and fs.tc[1] == lite[1], "hover ink is lite")
+    S.fireHooks(b, "OnLeave")
+    assert(fs.tc[1] == ns.Theme.color.text[1])
+end)
+
 print(("OK %d tests"):format(passed))

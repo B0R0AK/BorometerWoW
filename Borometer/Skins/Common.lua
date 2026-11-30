@@ -88,15 +88,28 @@ function Skin.Button(button, hot)
         return
     end
     local plate = Theme:Plate(button, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })
-    button:HookScript("OnEnter", function()
+    Skin.Hover(button, plate, fs)
+    if isWidget(fs) then Skin.Font(fs, "label", C.text) end
+end
+
+-- Hover of a button: lift-3, the stronger ring, the gold hover tint (--tint-hover) and lite ink.
+-- DESIGN.md's "one step lighter" alone was invisible over the game world (tested 30.11.2026).
+function Skin.Hover(button, plate, fs)
+    local wash = Theme:Plate(button, { radius = R.control, fill = C.tint, ring = false, base = 1 })
+    wash:SetShown(false)
+    button:HookScript("OnEnter", function(self)
+        if self.IsEnabled and not self:IsEnabled() then return end
         plate:SetFill(Theme.grad.lift3)
         plate:SetRing(C.ctlEdgeHi)
+        wash:SetShown(true)
+        if isWidget(fs) then Theme:SetRole(fs, "label", C.lite) end
     end)
     button:HookScript("OnLeave", function()
         plate:SetFill(Theme.grad.lift2)
         plate:SetRing(C.ctlEdge)
+        wash:SetShown(false)
+        if isWidget(fs) then Theme:SetRole(fs, "label", C.text) end
     end)
-    if isWidget(fs) then Skin.Font(fs, "label", C.text) end
 end
 
 local TAB_ART = { "Left", "Right", "Middle", "LeftActive", "RightActive", "MiddleActive",

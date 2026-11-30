@@ -19,6 +19,9 @@ function UI.Button(parent, text, width, onClick)
     fs:SetPoint("CENTER", 0, 0)
     fs:SetText(text)
     b.hot = false
+    -- Hover as in Skin.Hover: lift-3, stronger ring, gold hover tint, lite ink.
+    local wash = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = false, base = 1 })
+    wash:SetShown(false)
     function b:SetHot(hot)
         self.hot = hot
         plate:SetFill(hot and Theme.grad.hot or Theme.grad.lift2)
@@ -29,11 +32,15 @@ function UI.Button(parent, text, width, onClick)
         if self.hot then return end
         plate:SetFill(Theme.grad.lift3)
         plate:SetRing(C.ctlEdgeHi)
+        wash:SetShown(true)
+        Theme:SetRole(fs, "label", C.lite)
     end)
     b:SetScript("OnLeave", function(self)
+        wash:SetShown(false)
         if self.hot then return end
         plate:SetFill(Theme.grad.lift2)
         plate:SetRing(C.ctlEdge)
+        Theme:SetRole(fs, "label", C.text)
     end)
     b:SetScript("OnClick", onClick)
     return b

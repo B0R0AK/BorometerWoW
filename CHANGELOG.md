@@ -33,4 +33,4 @@
 - Weltkarte: Fläche unter der Karte (vorher schwebten Titel, Navigationsleiste und Questlog frei über der Welt).
 - Damage Meter: Einstellungsfenster `/bm meter` (wirkt sofort): Balkenfarbe (Klasse, Amber, Reihenfarben), Stärke der Füllung, Farbkante, Metallglanz, eigene Zeile hervorheben (Goldkante, Schimmer, beides), Zahlen in Anton oder Textschrift, Schriftgrößen, Kontur, Kopfzeile dunkel oder durchsichtig, Titelgröße, Rahmenlinie. Was Blizzards Edit Mode kann, steht nicht doppelt drin. Gemeinsame Bedienelemente in `Modules/Options/Widgets.lua` (`ns.UI`).
 - Quest-Tracker (`Skins/ObjectiveTracker.lua`): Kopfzeilen in Anton mit Haarlinie statt Metallbalken, Questtitel halbfett und Ziele in der Textschrift mit Schatten; Blizzards Farben und die Textgröße aus dem Edit Mode bleiben.
-
+- Knöpfe: sichtbarer Hover (goldener Hover-Schimmer, hellerer Ring, helle Schrift); nur „eine Stufe heller“ war über der Spielwelt nicht zu sehen.
