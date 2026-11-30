@@ -30,6 +30,9 @@ local function frameDefaults(key)
     return { width = small and 130 or 230, health = small and 18 or 24, power = small and 0 or 6 }
 end
 local defaults = { enabled = true, text = "percent", classColor = true, style = "flat", frames = {},
+    -- Cast bars (wish 30.11.2026), Modules/OwnFrames/CastBar.lua.
+    cast = { player = true, target = true, focus = true, height = 14, icon = true, name = true, time = true,
+        hideBlizzardPlayer = true },
     -- Auras under target and focus (added 30.11.2026).
     auras = { target = true, focus = true, size = 22, perRow = 8, max = 16, onlyMine = false } }
 for _, u in ipairs(UNITS) do defaults.frames[u.key] = frameDefaults(u.key) end
@@ -424,6 +427,7 @@ function M:Apply()
 end
 
 function M:IsActive() return next(frames) ~= nil end
+function M.GetFrame(key) return frames[key] end
 
 function M:OnEnable()
     if next(frames) or not cfg().enabled then return end

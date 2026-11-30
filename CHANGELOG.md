@@ -196,3 +196,8 @@
   - Rechtsklick auf ein Element öffnet seine Einstellungsseite.
   - Neue Markierungen: dunkles Glas mit feinem Rand, der Name in einem kleinen Schild darüber, golden unter der Maus, mit Tooltip.
 - Aktionsleisten: Je Leiste lässt sich unter Aktionsleisten → „Knöpfe“ einstellen, wie viele Knöpfe sie zeigt, 1 bis 12. Überzählige Knöpfe sind ausgeblendet, ihre Tastenbelegung bleibt. Die Spaltenzahl richtet sich höchstens nach der Knopfzahl. Änderungen wirken außerhalb des Kampfes.
+- Eigene Einheitenfenster: Zauberleiste unter Spieler, Ziel und Fokus (Seite Einheitenfenster → Zauberleiste):
+  - Je Fenster an oder aus, Höhe, Zaubersymbol, Zaubername und Restzeit einzeln schaltbar.
+  - Bernsteinfarben, grau mit heller Kante, wenn der Zauber nicht unterbrechbar ist. Kanalisierte Zauber laufen rückwärts.
+  - Auch im Kampf: Die Zauber anderer sind geheim, deshalb treibt die Engine den Balken über Blizzards Zeitobjekte an.
+  - Blizzards eigene Zauberleiste des Spielers lässt sich ausblenden. Die Auren von Ziel und Fokus rücken unter die Zauberleiste.

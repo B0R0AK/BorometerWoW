@@ -547,6 +547,19 @@ local function buildOwnFrames()
     s.check("Am Fokus zeigen", ag("focus"), as("focus"), apply)
     s.row("Symbolgröße", UI.Stepper(f, ag("size"), as("size"), 14, 40, 1, px, apply))
 
+    s.section("Zauberleiste", "Unter dem Fenster; Zauber anderer laufen über Blizzards Zeitobjekte, auch im Kampf")
+    local function cg(k) return function() return ns.Config:Get("ownframes").cast[k] end end
+    local function cs(k) return function(v) ns.Config:Get("ownframes").cast[k] = v end end
+    local function castApply() if ns.CastBarModule then ns.CastBarModule:Apply() end s.refresh() end
+    s.check("Spieler", cg("player"), cs("player"), castApply)
+    s.check("Ziel", cg("target"), cs("target"), castApply)
+    s.check("Fokus", cg("focus"), cs("focus"), castApply)
+    s.row("Höhe", UI.Stepper(f, cg("height"), cs("height"), 8, 30, 1, px, castApply))
+    s.check("Zaubersymbol", cg("icon"), cs("icon"), castApply)
+    s.check("Zaubername", cg("name"), cs("name"), castApply)
+    s.check("Restzeit", cg("time"), cs("time"), castApply)
+    s.check("Blizzards Zauberleiste des Spielers ausblenden", cg("hideBlizzardPlayer"), cs("hideBlizzardPlayer"), castApply)
+
     s.section("Größe je Fenster")
     s.row("Fenster", UI.Choice(f, { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel des Ziels" },
         { "focus", "Fokus" } }, function() return selected end, function(v) selected = v end, function() s.refresh() end))

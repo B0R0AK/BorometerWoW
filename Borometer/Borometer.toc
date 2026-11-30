@@ -67,6 +67,7 @@ Modules\WindowMover\WindowMover.lua
 Modules\ActionBars\ActionBars.lua
 Modules\QuestTracker\QuestTracker.lua
 Modules\OwnFrames\OwnFrames.lua
+Modules\OwnFrames\CastBar.lua
 Modules\Auras\PlayerAuras.lua
 Modules\RaidControl\RaidControl.lua
 Modules\Holders\Holders.lua

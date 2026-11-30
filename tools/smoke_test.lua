@@ -1063,6 +1063,26 @@ test("action bars: button count 1-12, buttons past the count parked, back when r
     assert(bs[5]:GetParent() == home, "back on its bar")
 end)
 
+test("cast bar: secret cast values go straight into engine widgets", function()
+    local CB = ns.CastBarModule
+    local c = BorometerCast_target
+    assert(c, "target cast bar built")
+    local oldExists, oldCast, oldChan, oldDur = UnitExists, UnitCastingInfo, UnitChannelInfo, UnitCastingDuration
+    UnitExists = function() return true end
+    UnitCastingInfo = function() return S.secret("name"), S.secret("text"), S.secret("tex"), 1, 2, false, nil, true end
+    UnitCastingDuration = function() return S.secret("duration") end
+    local timer
+    function c.bar:SetTimerDuration(d) timer = d end
+    CB.Update(c)
+    assert(issecretvalue(timer), "the engine runs the bar from the duration object")
+    assert(c.shown ~= false, "shown while casting")
+    UnitCastingInfo = function() return nil end
+    UnitChannelInfo = function() return nil end
+    CB.Update(c)
+    assert(c.shown == false, "hidden without a cast")
+    UnitExists, UnitCastingInfo, UnitChannelInfo, UnitCastingDuration = oldExists, oldCast, oldChan, oldDur
+end)
+
 -- design system (Borometer DESIGN.md) ----------------------------------------------------
 test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local owner, made = S.newWidget(), {}
