@@ -524,6 +524,18 @@ test("uiscale: auto picks pixel perfect, below the CVar range only UIParent", fu
     assert(math.abs(UIParent:GetScale() - 0.9) < 1e-6)
     SlashCmdList.BOROMETER("scale 9")
     assert(ns.Config:Get("uiscale").value == 1.15)
+    -- The client fires UI_SCALE_CHANGED inside SetCVar and keeps its own precision: no loop.
+    local setCVar0, writes = SetCVar, 0
+    function SetCVar(k, v)
+        writes = writes + 1
+        assert(writes < 20, "uiscale loop")
+        S.cvars[k] = (k == "uiscale") and ("%.1f"):format(tonumber(v)) or tostring(v)
+        S.fire("UI_SCALE_CHANGED")
+    end
+    SlashCmdList.BOROMETER("scale 0.83")
+    SlashCmdList.BOROMETER("scale 0.84")
+    SetCVar = setCVar0
+    assert(writes <= 4, "writes " .. writes)
 end)
 
 test("windows: drag saves, panel layout and OnShow restore, combat guard", function()

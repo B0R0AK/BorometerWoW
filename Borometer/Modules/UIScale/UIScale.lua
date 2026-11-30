@@ -23,18 +23,26 @@ function M:Target()
     if cfg.mode == "fixed" then return cfg.value end
 end
 
+-- Setting the CVar fires UI_SCALE_CHANGED synchronously, which calls us again. Comparing with the
+-- CVar's value was not enough: the client keeps it in its own precision, so the comparison could
+-- fail every time and the loop overflowed the C stack (tested 30.11.2026, stepper in the settings
+-- window). So: a guard while writing, and a value is written only once.
+local applying, written = false, nil
 local function apply()
+    if applying then return end
     local scale = M:Target()
     if not scale then return end
-    scale = math.max(MIN, math.min(MAX, scale))
-    -- Setting a CVar fires UI_SCALE_CHANGED, which calls us again: only write on a change.
+    scale = math.max(MIN, math.min(MAX, scale))  -- not rounded: pixel perfect needs every digit
+    applying = true
     if scale >= CVAR_MIN and scale <= CVAR_MAX then
         if GetCVar("useUiScale") ~= "1" then SetCVar("useUiScale", "1") end
-        if math.abs((tonumber(GetCVar("uiscale")) or 0) - scale) > 0.001 then
+        if written ~= scale and math.abs((tonumber(GetCVar("uiscale")) or 0) - scale) > 0.001 then
+            written = scale
             SetCVar("uiscale", tostring(scale))
         end
     end
     if math.abs(UIParent:GetScale() - scale) > 0.001 then UIParent:SetScale(scale) end
+    applying = false
 end
 
 function M:Apply()
@@ -64,7 +72,7 @@ end
 
 function M:OnEnable()
     -- Blizzard re-applies its own scale on these; ours has to follow.
-    ns.Events:Register("UI_SCALE_CHANGED", self, function() self:Apply() end)
+    ns.Events:Register("UI_SCALE_CHANGED", self, function() if not applying then self:Apply() end end)
     ns.Events:Register("DISPLAY_SIZE_CHANGED", self, function() self:Apply() end)
     self:Apply()
 end

@@ -74,4 +74,5 @@
 - Einstellungsfenster mit Seitenleiste (`/bm`, Addon-Fach, Minimap-Knopf): Allgemein, Aussehen, Skins, Damage Meter, Minimap, Einheitenfenster, Erfahrungsbalken; die bisherigen Dialoge sind Seiten darin, `/bm meter` usw. öffnen die passende Seite.
 - Seite „Allgemein“: UI-Skalierung (Blizzard, pixelgenau, fester Wert), Glutring, Blizzard ausblenden, Rahmen verschieben, Positionen zurücksetzen.
 - Seite „Aussehen“: Schrift für Überschriften/Zahlen und für Text (Client-Schriften und LibSharedMedia), Schriftgröße 80–140 %, Akzentfarbe (Glut, Klasse, Frost, Jade, Amethyst, Karmin), Deckkraft der Flächen, Ecken rund/leicht rund/eckig, Rahmenlinien; wirkt nach dem Neuladen.
+- UI-Skalierung: Endlosschleife behoben (C stack overflow beim Ändern im Einstellungsfenster: das Spiel meldet die Änderung sofort zurück und speichert den Wert in eigener Genauigkeit); jetzt mit Sperre und jeder Wert nur einmal geschrieben.
 
