@@ -10,7 +10,7 @@ local Theme = ns.Theme
 local C = Theme.color
 
 ns.Config:Register("minimap", {
-    square = true, head = true, tray = true,
+    square = true, head = true, tray = true, button = true,
     shape = "square",  -- square | 43 | 169
     shapeMode = "mask", -- mask (crop with a mask texture) | size (make the minimap itself lower; test)
     show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true,

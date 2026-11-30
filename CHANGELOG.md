@@ -56,4 +56,7 @@
 - Minimap: Zoom-Knöpfe sitzen in der unteren rechten Ecke des Kartenrahmens (bei breiten Formen vorher im abgeschnittenen Streifen).
 - Freunde: Forevers Freunde-Fenster ist `SocialUIFrame` (Blizzard_SocialUI), jetzt geskinnt. Rote Knöpfe (Left/Center/Right) werden in allen Fenstern erkannt.
 - Einheitenfenster `/bm frames` (auch im Menü): Spieler, Ziel, Ziel des Ziels einzeln mit Leben in Klassenfarbe (bei geheimer Identität bleibt Blizzards Grün), Porträt, Name, Stufe; Borometer-Rahmen (Blizzards Rahmen und Porträtring aus, Platte unter den Balken, feiner Ring ums Porträt, Borometer-Schrift).
+- Einheitenfenster: Name und Stufe blieben sichtbar (Blizzards Textfarbe hob das Ausblenden auf), jetzt versteckt und gegen Blizzards Show gesichert. Borometer-Rahmen neu: flache Balken (Klassenfarbe, sonst Reaktion; Kraft in Blizzards Kraftfarben), Platte über Namenszeile und Balken, Stufe als kleines Abzeichen mit goldener Zahl, Namenshintergrund des Ziels aus.
+- Alle Borometer-Fenster (außer dem Menü) haben „‹ Zurück“: zum Fenster davor, sonst ins Menü.
+- Eigener Minimap-Knopf: Linksklick Menü, Rechtsklick Addon-Tasche, ziehen verschiebt; an/aus und „Knopf an den Rand“ unter `/bm minimap`.
 

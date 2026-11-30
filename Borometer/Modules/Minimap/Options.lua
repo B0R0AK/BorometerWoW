@@ -85,6 +85,21 @@ local function build()
         controls[#controls + 1] = c
         y = y - 24
     end
+    local knob = UI.Check(panel, WIDTH - PAD * 2, "Borometer-Knopf auf der Karte (ziehen zum Verschieben)",
+        function() return cfg().button ~= false end,
+        function(v) cfg().button = v end,
+        function()
+            Options:Refresh()
+            if ns.MinimapButton then ns.MinimapButton:Apply() end
+        end)
+    knob:SetPoint("TOPLEFT", PAD, y)
+    controls[#controls + 1] = knob
+    y = y - 28
+    local reset = UI.Button(panel, "Knopf an den Rand", 150, function()
+        if ns.MinimapButton then ns.MinimapButton:Reset() end
+    end)
+    reset:SetPoint("TOPLEFT", PAD, y)
+    y = y - 30
     panel:SetHeight(-y + 16)
 end
 

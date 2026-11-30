@@ -149,8 +149,42 @@ function UI.Stepper(parent, get, set, min, max, step, fmt, onChange)
     return row
 end
 
+-- Navigation between Borometer's windows: every window but the menu has "‹ Zurück" in its head.
+-- UI.Go(from, open) hides `from`, opens the next window and remembers `from` as its way back;
+-- a window opened any other way (slash command, Edit Mode bar) goes back to the menu.
+local from
+function UI.Go(origin, open)
+    if origin then origin:Hide() end
+    from = origin
+    open()
+    from = nil
+end
+
+function UI.AddBack(frame, head)
+    local b = CreateFrame("Button", nil, head or frame)
+    local fs = Theme:Text(b, nil, C.dim, "label")
+    fs:SetPoint("CENTER")
+    fs:SetText("‹ Zurück")
+    b:SetSize(math.max(60, math.floor((fs:GetStringWidth() or 50) + 12)), 24)
+    b:SetScript("OnEnter", function() Theme:SetRole(fs, "label", C.gold) end)
+    b:SetScript("OnLeave", function() Theme:SetRole(fs, "label", C.dim) end)
+    b:SetScript("OnClick", function()
+        local prev = frame.prev
+        frame:Hide()
+        if type(prev) == "table" and prev.Show then
+            prev:Show()
+        elseif ns.Hub then
+            ns.Hub:Show()
+        end
+    end)
+    frame:HookScript("OnShow", function(self) self.prev = from end)
+    frame.back = b
+    return b
+end
+
 -- Dialog card with a head (wordmark, Anton title, hint, close glyph). Movable by its head.
-function UI.Dialog(title, hint, width, height)
+-- root = true: the menu itself, without a way back.
+function UI.Dialog(title, hint, width, height, root)
     local f = CreateFrame("Frame", nil, UIParent)
     f:SetFrameStrata("DIALOG")
     f:SetClampedToScreen(true)
@@ -182,6 +216,9 @@ function UI.Dialog(title, hint, width, height)
     local close = UI.Glyph(head, "×", function() f:Hide() end)
     close:SetPoint("RIGHT", head, "RIGHT", -8, 0)
     f.head, f.close = head, close
+    if root ~= true then
+        UI.AddBack(f, head):SetPoint("RIGHT", close, "LEFT", -4, 0)
+    end
     return f
 end
 

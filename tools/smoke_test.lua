@@ -1187,23 +1187,66 @@ test("unit frames: class colour on Blizzard's green, secret target keeps green, 
     tmain.HealthBarsContainer.HealthBar = bar()
     tf.TargetFrameContent = { TargetFrameContentMain = tmain }
     S.class = "WARRIOR"  -- the player's own class is never secret
+    function main.HealthBarsContainer.HealthBar:SetStatusBarTexture(path) self.texPath = path end
+    PlayerName.SetTextColor = function(self) self.textColored = true end
     ns.UnitFrames:Apply()
     local health = main.HealthBarsContainer.HealthBar
+    assert(health.texPath == ns.Theme.bar, "Borometer frame: flat bar")
     health:SetStatusBarColor(0, 1, 0)  -- Blizzard's update
-    assert(health.tex.desat == true and health.tex.vcolor[1] == RAID_CLASS_COLORS.WARRIOR.r, "player in class colour")
+    assert(health.tex.desat == false and health.tex.vcolor[1] == RAID_CLASS_COLORS.WARRIOR.r, "player in class colour")
     assert(pf.PlayerFrameContainer.FrameTexture.alpha == 0, "Borometer frame: Blizzard art off")
     local th = tmain.HealthBarsContainer.HealthBar
     th:SetStatusBarColor(0, 1, 0)
-    assert(th.tex.desat == false and th.tex.vcolor[2] == 1, "secret target identity: Blizzard green stays")
+    assert(th.tex.desat == false, "secret target identity: no class colour")
     local o = ns.Config:Get("unitframes")
     o.player.portrait, o.player.name = false, false
     ns.UnitFrames:Apply()
-    assert(pf.PlayerFrameContainer.PlayerPortrait.alpha == 0 and PlayerName.alpha == 0)
+    assert(pf.PlayerFrameContainer.PlayerPortrait.alpha == 0 and not PlayerName:IsShown(), "name hidden")
+    PlayerName:Show()  -- Blizzard shows it again
+    PlayerName:SetTextColor(1, 1, 1, 1)
+    assert(not PlayerName:IsShown(), "name stays hidden after Blizzard's Show/SetTextColor")
+    o.player.name = true
+    ns.UnitFrames:Apply()
+    assert(PlayerName:IsShown(), "name back")
+    o.style = false
+    o.player.classColor = true
+    ns.UnitFrames:Apply()
+    health:SetStatusBarColor(0, 1, 0)
+    assert(health.tex.desat == true, "without Borometer frame: Blizzard's atlas desaturated and tinted")
     o.player.classColor = false
     health:SetStatusBarColor(0, 1, 0)
     assert(health.tex.desat == false, "class colour off")
-    o.player.portrait, o.player.name, o.player.classColor = true, true, true
+    o.player.portrait, o.player.name, o.player.classColor, o.style = true, true, true, true
     SlashCmdList.BOROMETER("frames")
+end)
+
+test("navigation: back from a window opened from the menu, minimap button", function()
+    ns.Hub:Show()
+    local menu = ns.Hub.menu
+    assert(menu:IsShown())
+    local d = ns.UI.Dialog("Test", nil, 200, 100)
+    ns.UI.Go(menu, function() d:Show() end)
+    assert(not menu:IsShown() and d:IsShown(), "menu hidden on the way in")
+    d.back:GetScript("OnClick")(d.back)
+    assert(menu:IsShown() and not d:IsShown(), "back to the menu")
+    menu:Hide()
+    local other = ns.UI.Dialog("Andere", nil, 200, 100)
+    ns.UI.Go(d, function() other:Show() end)
+    other.back:GetScript("OnClick")(other.back)
+    assert(d:IsShown() and not other:IsShown(), "back to the window before")
+    d:Hide()
+    d:Show()  -- opened directly: back leads to the menu
+    d.back:GetScript("OnClick")(d.back)
+    assert(menu:IsShown(), "direct open: back to the menu")
+    menu:Hide()
+    ns.Config:Get("minimap").button = true
+    ns.MinimapButton:Apply()
+    assert(BorometerMinimapButton and BorometerMinimapButton:IsShown(), "minimap button shown")
+    BorometerMinimapButton:GetScript("OnClick")(BorometerMinimapButton, "LeftButton")
+    ns.Config:Get("minimap").button = false
+    ns.MinimapButton:Apply()
+    assert(not BorometerMinimapButton:IsShown(), "minimap button off")
+    ns.Config:Get("minimap").button = true
 end)
 
 print(("OK %d tests"):format(passed))

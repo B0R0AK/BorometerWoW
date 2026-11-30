@@ -20,8 +20,21 @@ function widget:RegisterUnitEvent(e, ...) self.events[e] = true; self.unitEvents
 function widget:UnregisterEvent(e) self.events[e] = nil end
 function widget:UnregisterAllEvents() self.events = {} end
 function widget:IsEventRegistered(e) return self.events[e] == true end
-function widget:Show() self.shown = true end
-function widget:Hide() self.shown = false end
+-- OnShow/OnHide fire on a change of state, scripts first, then hooks (as in the client).
+local function fire(self, name)
+    if self.scripts[name] then self.scripts[name](self) end
+    for _, h in ipairs(self.hooks) do if h[1] == name then h[2](self) end end
+end
+function widget:Show()
+    local was = self.shown
+    self.shown = true
+    if not was then fire(self, "OnShow") end
+end
+function widget:Hide()
+    local was = self.shown
+    self.shown = false
+    if was then fire(self, "OnHide") end
+end
 function widget:IsVisible() return self.shown end
 function widget:IsShown() return self.shown end
 function widget:SetAttribute(k, v) self.attr[k] = v end

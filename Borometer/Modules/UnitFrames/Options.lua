@@ -52,7 +52,8 @@ local function build()
     note:SetWordWrap(true)
     note:SetJustifyH("LEFT")
     note:SetText("Klassenfarbe nur bei Spielern; ist die Klasse im Kampf geheim, bleibt Blizzards Grün. "
-        .. "Position und Größe: Edit Mode. Änderungen im Kampf wirken nach dem Kampf.")
+        .. "Position und Größe: Edit Mode. Änderungen im Kampf wirken nach dem Kampf. "
+        .. "Rahmen ausschalten: Blizzards Balken kommen nach /reload ganz zurück.")
     panel:SetHeight(-y + 60)
 end
 

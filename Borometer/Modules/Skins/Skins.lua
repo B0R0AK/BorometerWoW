@@ -148,6 +148,7 @@ local function build()
     none:SetPoint("RIGHT", reload, "LEFT", -6, 0)
     local allOn = button(head, "Alle an", 78, function() M:SetAll(true) end)
     allOn:SetPoint("RIGHT", none, "LEFT", -6, 0)
+    ns.UI.AddBack(panel, head):SetPoint("RIGHT", allOn, "LEFT", -8, 0)
 
     rows = {}
     local y = -HEAD - 10

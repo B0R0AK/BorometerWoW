@@ -89,13 +89,11 @@ end
 
 local function build()
     local UI = ns.UI
-    menu = UI.Dialog("Menü", nil, 300, 46 + 12 + #ENTRIES * 44 + 30 + 34 + 34 + 20 + 24)
+    menu = UI.Dialog("Menü", nil, 300, 46 + 12 + #ENTRIES * 44 + 30 + 34 + 34 + 20 + 24, true)
+    Hub.menu = menu
     local y = -46 - 12
     for _, e in ipairs(ENTRIES) do
-        local b = UI.Button(menu, e[1], 268, function()
-            menu:Hide()
-            e[3]()
-        end)
+        local b = UI.Button(menu, e[1], 268, function() UI.Go(menu, e[3]) end)
         b:SetPoint("TOPLEFT", 16, y)
         local hint = Theme:Text(menu, nil, C.dim, "hint")
         hint:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 2, -2)
@@ -142,6 +140,11 @@ end
 function Hub:Toggle()
     if not menu then build() end
     menu:SetShown(not menu:IsShown())
+end
+
+function Hub:Show()
+    if not menu then build() end
+    menu:Show()
 end
 
 -- The bar shown while Blizzard's Edit Mode is open: says that Borometer's frames move now and

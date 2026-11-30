@@ -5,10 +5,12 @@ local _, ns = ...
 -- position, size, visibility of the frame or its scripts; switches apply out of combat.
 --   classColor  health in class colour. Blizzard paints the bar green in UnitFrameHealthBar_Update
 --               (SetStatusBarColor); a post-hook recolours it. Unit identity can be secret in 12.x,
---               so a secret or non-player unit keeps Blizzard's colour.
---   portrait / name / level   shown or not (alpha; the frame keeps its layout).
---   style       Borometer frame: Blizzard's frame art (with the portrait ring) off, a plate under
---               the bars, a fine ring around the portrait, Borometer type.
+--               so a secret or non-player unit keeps Blizzard's colour (Borometer frame: reaction).
+--   portrait / name / level   shown or not. Name and level are hidden with Hide plus hooks:
+--               alpha alone did not hold (tested 30.11.2026: SetTextColor brings the text back).
+--   style       Borometer frame: Blizzard's frame art, portrait ring and name background off; flat
+--               bars on a dark plate that also holds the name row; the level as a small badge with
+--               the number in gold (Glut-Regel: gold on numbers); a fine ring around the portrait.
 local M = ns:NewModule("UnitFrames")
 ns.UnitFrames = M
 local Skin = ns.Skin
@@ -23,6 +25,7 @@ ns.Config:Register("unitframes", {
 })
 
 local function cfg() return ns.Config:Get("unitframes") end
+local function style() return cfg().style end
 
 -- Resolves the parts of one frame; every lookup guarded.
 local function parts(key)
@@ -44,7 +47,8 @@ local function parts(key)
         local bars = main.HealthBarsContainer or {}
         return { unit = "target", frame = f, portrait = box.Portrait, art = box.FrameTexture,
             flash = box.Flash, main = main, healthBox = bars, health = bars.HealthBar, mana = main.ManaBar,
-            name = main.Name, level = main.LevelText, levelBg = main.LevelBackgroundCircle }
+            name = main.Name, level = main.LevelText, levelBg = main.LevelBackgroundCircle,
+            nameBg = main.ReputationColor }
     elseif key == "tot" then
         local f = TargetFrame and TargetFrame.totFrame
         if not Skin.IsWidget(f) then return end
@@ -66,42 +70,124 @@ local function classColor(unit)
     return c and { c.r, c.g, c.b }
 end
 
--- After Blizzard's own SetStatusBarColor: the bar texture is an atlas (green by default), so it is
--- desaturated and tinted. Without a class colour the texture goes back to Blizzard's state.
-local function paintHealth(key)
+-- Borometer frame without class colour: the reaction in the theme's quiet tones.
+local function reactionColor(unit)
+    local r = UnitReaction and UnitReaction(unit, "player")
+    if r == nil or ns.IsSecret(r) then return nil end
+    if r <= 3 then return C.neg elseif r == 4 then return C.amber end
+    return C.pos
+end
+
+-- Mana and other power in Blizzard's power colours (PowerBarColor); unknown or secret: rest grey.
+local function powerColor(unit)
+    local _, token = UnitPowerType(unit)
+    if token == nil or ns.IsSecret(token) then return Theme.seriesRest end
+    local c = PowerBarColor and PowerBarColor[token]
+    if type(c) ~= "table" or not c.r then return Theme.seriesRest end
+    return { c.r, c.g, c.b }
+end
+
+-- Flat bar texture for the Borometer frame. Blizzard re-sets the texture (power type change,
+-- classification), so SetStatusBarTexture is hooked; `busy` stops the hook from answering itself.
+local busy = false
+local function flatten(bar)
+    if busy or not Skin.IsWidget(bar) then return end
+    busy = true
+    bar:SetStatusBarTexture(Theme.bar)
+    busy = false
+end
+
+-- Colours one bar after Blizzard's own SetStatusBarColor (r, g, b are Blizzard's, may be nil).
+local function paint(key, which, r, g, b)
     local p = parts(key)
-    if not p or not Skin.IsWidget(p.health) then return end
-    local tex = p.health:GetStatusBarTexture()
+    if not p then return end
+    local bar = p[which]
+    if not Skin.IsWidget(bar) then return end
+    local tex = bar:GetStatusBarTexture()
     if not Skin.IsWidget(tex) then return end
-    local c = cfg()[key].classColor and classColor(p.unit)
+    local grey = r ~= nil and not ns.IsSecret(r) and r == g and g == b and r < 0.9  -- tapped, offline
+    local c
+    if which == "health" then
+        c = cfg()[key].classColor and classColor(p.unit)
+        if not c and style() then c = grey and C.catNormal or reactionColor(p.unit) end
+    elseif style() then
+        c = grey and C.catNormal or powerColor(p.unit)
+    end
     if c then
-        tex:SetDesaturated(true)
-        tex:SetVertexColor(c[1], c[2], c[3])
+        tex:SetDesaturated(not style())
+        tex:SetVertexColor(c[1], c[2], c[3], 1)
     else
         tex:SetDesaturated(false)
     end
 end
 
-local hooked = {}
-local decorated = {}
+local hooked, decorated = {}, {}
 
-local function hookHealth(key, p)
-    if hooked[key] or not Skin.IsWidget(p.health) then return end
+local function hookBars(key, p)
+    if hooked[key] then return end
     hooked[key] = true
-    hooksecurefunc(p.health, "SetStatusBarColor", function() paintHealth(key) end)
+    for _, which in ipairs({ "health", "mana" }) do
+        local bar = p[which]
+        if Skin.IsWidget(bar) then
+            hooksecurefunc(bar, "SetStatusBarColor", function(_, r, g, b) paint(key, which, r, g, b) end)
+            hooksecurefunc(bar, "SetStatusBarTexture", function(self)
+                if busy or not style() then return end
+                flatten(self)
+                paint(key, which)
+            end)
+            local tex = bar:GetStatusBarTexture()
+            if Skin.IsWidget(tex) and type(tex.SetAtlas) == "function" then
+                hooksecurefunc(tex, "SetAtlas", function()
+                    if style() then flatten(bar) paint(key, which) end
+                end)
+            end
+        end
+    end
 end
 
--- Borometer frame: plate under the bars, ring around the portrait. Built once per frame.
+-- Name and level: hidden with Hide; Blizzard's Show/SetShown/SetAlpha/SetTextColor are answered
+-- by hiding again while the switch is off.
+local concealed = {}
+local function conceal(region, hidden)
+    if not Skin.IsWidget(region) then return end
+    if concealed[region] == nil then
+        local function again(self)
+            if concealed[self] and self:IsShown() then self:Hide() end
+        end
+        for _, method in ipairs({ "Show", "SetShown", "SetAlpha", "SetTextColor" }) do
+            if type(region[method]) == "function" then hooksecurefunc(region, method, again) end
+        end
+    end
+    local was = concealed[region]
+    concealed[region] = hidden and true or false
+    if hidden then
+        region:Hide()
+    elseif was then
+        region:Show()
+    end
+end
+
+-- Borometer frame: plate under name row and bars, level badge, ring around the portrait.
 local function decorate(key, p)
     if decorated[key] then return decorated[key] end
     local d = {}
     if Skin.IsWidget(p.main) and Skin.IsWidget(p.healthBox) then
         local bottom = Skin.IsWidget(p.mana) and p.mana or p.healthBox
-        local plate = Theme:Plate(p.main, { anchor = p.healthBox, fill = C.pitch, alpha = 0.85, ring = C.hairStrong })
+        local top = key == "tot" and 4 or 18  -- the name sits above the bars, except on the small frame
+        local plate = Theme:Plate(p.main, { anchor = p.healthBox, radius = Theme.radius.control,
+            grad = Theme.grad.bar, ring = C.hairStrong })
         plate.fill:ClearAllPoints()
-        plate.fill:SetPoint("TOPLEFT", p.healthBox, "TOPLEFT", -2, 2)
-        plate.fill:SetPoint("BOTTOMRIGHT", bottom, "BOTTOMRIGHT", 2, -2)
+        plate.fill:SetPoint("TOPLEFT", p.healthBox, "TOPLEFT", -4, top)
+        plate.fill:SetPoint("BOTTOMRIGHT", bottom, "BOTTOMRIGHT", 4, -4)
         d.plate = plate
+    end
+    if Skin.IsWidget(p.level) and Skin.IsWidget(p.main) then
+        local badge = CreateFrame("Frame", nil, p.main)
+        badge:SetPoint("TOPLEFT", p.level, "TOPLEFT", -5, 3)
+        badge:SetPoint("BOTTOMRIGHT", p.level, "BOTTOMRIGHT", 5, -3)
+        badge:SetFrameLevel(math.max(0, (p.main:GetFrameLevel() or 1) - 1))
+        Theme:Plate(badge, { radius = Theme.radius.control, grad = Theme.grad.lift2, ring = C.ctlEdge })
+        d.badge = badge
     end
     if Skin.IsWidget(p.portrait) and Skin.IsWidget(p.frame) then
         local ring = p.frame:CreateTexture(nil, "OVERLAY")
@@ -123,27 +209,32 @@ end
 local function applyFrame(key)
     local p = parts(key)
     if not p then return end
-    local o, all = cfg()[key], cfg()
-    hookHealth(key, p)
+    local o, on = cfg()[key], style()
+    hookBars(key, p)
     local d = decorate(key, p)
-    local style = all.style
 
-    alpha(p.art, not style)
-    alpha(p.flash, not style)
-    alpha(p.status, not style)
-    if d.plate then d.plate:SetShown(style) end
+    alpha(p.art, not on)
+    alpha(p.flash, not on)
+    alpha(p.status, not on)
+    alpha(p.nameBg, not on)
+    if d.plate then d.plate:SetShown(on) end
     alpha(p.portrait, o.portrait)
-    if d.ring then d.ring:SetShown(style and o.portrait) end
-    alpha(p.name, o.name)
-    if o.level ~= nil then
-        alpha(p.level, o.level)
-        alpha(p.levelBg, o.level and not style)
-    end
-    if style then
+    if d.ring then d.ring:SetShown(on and o.portrait) end
+    -- Fonts first: SetTextColor would undo an alpha set before it.
+    if on then
         if Skin.IsWidget(p.name) then Skin.Font(p.name, "labelBold", C.text) end
-        if Skin.IsWidget(p.level) then Skin.Font(p.level, "value", C.inkHi) end
+        if Skin.IsWidget(p.level) then Skin.Font(p.level, "headline", C.lite) end
     end
-    paintHealth(key)
+    conceal(p.name, not o.name)
+    if o.level ~= nil then
+        conceal(p.level, not o.level)
+        alpha(p.levelBg, o.level and not on)
+        if d.badge then d.badge:SetShown(on and o.level) end
+    end
+    for _, which in ipairs({ "health", "mana" }) do
+        if on then flatten(p[which]) end
+        paint(key, which)
+    end
 end
 
 function M:Apply()
@@ -154,7 +245,10 @@ end
 
 -- Colours change with the unit: new target, target's target, entering the world.
 local function onUnitChange()
-    for _, key in ipairs(KEYS) do paintHealth(key) end
+    for _, key in ipairs(KEYS) do
+        paint(key, "health")
+        paint(key, "mana")
+    end
 end
 
 local started = false
