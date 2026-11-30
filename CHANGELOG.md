@@ -126,3 +126,4 @@
 - Addon-Tasche: Die Kartensymbole von Questie und anderen Kartenmarkierungen (HereBeDragons) kommen nicht mehr in die Tasche. Questies eigener Minimap-Knopf bleibt dort.
 - Forever Dungeon Journal: Auch Flächen, die das Addon aus Einzelteilen zusammensetzt (die braune Innenfläche), sind jetzt dunkel. Trennlinien vom Typ Line werden ebenfalls zu Haarlinien. Den Titel findet der Skin jetzt auch tiefer im Fenster.
 - Forever Dungeon Journal: Der Skin wartet jetzt auf das Fenster, denn das Addon baut es erst beim ersten Öffnen. Vorher lief der Skin nie.
+- Weltkarte: Die Knöpfe auf der Karte lassen sich wieder anklicken. Der Hook zum Verschieben hing am Rahmen über der ganzen Karte und hat jeden Klick abgefangen. Jetzt hängt er nur an der Titelleiste.

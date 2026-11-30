@@ -1662,6 +1662,14 @@ test("window mover: a protected window loaded in combat is made movable after co
     assert(clamped == 1, "done after combat")
 end)
 
+test("window mover: the world map's border frame takes no mouse script (map buttons stay clickable)", function()
+    local map = WorldMapFrame
+    assert(map and map.BorderFrame, "world map from the skin test")
+    for _, h in ipairs(map.BorderFrame.hooks or {}) do
+        assert(h[1] ~= "OnMouseDown" and h[1] ~= "OnMouseUp", "BorderFrame hooked: it would swallow map clicks")
+    end
+end)
+
 test("own unit frames: secure buttons, values straight into the bars, secret health passes", function()
     local f = BorometerUnit_player
     assert(f and f:GetAttribute("unit") == "player" and f:GetAttribute("*type2") == "togglemenu", "secure unit button")

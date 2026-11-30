@@ -78,10 +78,13 @@ local function hook(name)
     frame:HookScript("OnMouseUp", onMouseUp)
     frame:HookScript("OnHide", onMouseUp)
     frame:HookScript("OnShow", function(self) restore(self, name) end)
-    -- Windows whose head lies on a child frame that takes the mouse (the world map's BorderFrame
-    -- sits above the map): a press there moves the window too.
-    for _, key in ipairs({ "BorderFrame", "TitleContainer" }) do
-        local child = frame[key]
+    -- Windows whose head lies on a child frame (the world map's title sits on BorderFrame, which
+    -- lies over the map): a press on that title bar moves the window too. Only the title bar is
+    -- hooked: a mouse script enables the mouse on its frame, and on the whole BorderFrame that
+    -- swallowed every click on the map (tested 30.11.2026: no map button could be pressed).
+    local heads = { frame.TitleContainer }
+    if ns.Skin.IsWidget(frame.BorderFrame) then heads[#heads + 1] = frame.BorderFrame.TitleContainer end
+    for _, child in ipairs(heads) do
         if ns.Skin.IsWidget(child) and type(child.HookScript) == "function" then
             child:HookScript("OnMouseDown", function(_, button) onMouseDown(frame, button) end)
             child:HookScript("OnMouseUp", function() onMouseUp(frame) end)
