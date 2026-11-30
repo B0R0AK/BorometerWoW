@@ -1121,4 +1121,18 @@ test("action bars and auras: frame art off, square icons, nothing on secure butt
     assert(aura.Icon.coords and aura.Count.font[1] == ns.Theme.display)
 end)
 
+test("buttons: own font objects, so the client's hover switch shows lite ink", function()
+    local b = w("Button")
+    local objs = {}
+    function b:GetFontString() return nil end
+    function b:SetNormalFontObject(f) objs.normal = f end
+    function b:SetHighlightFontObject(f) objs.high = f end
+    function b:SetDisabledFontObject(f) objs.dis = f end
+    ns.Skin.Button(b)
+    local lite = ns.Theme.color.lite
+    assert(objs.high and objs.high.tc[1] == lite[1], "highlight font object is lite")
+    assert(objs.normal.tc[1] == ns.Theme.color.text[1] and objs.normal.font[1] == ns.Theme.body)
+    assert(objs.dis.tc[1] == ns.Theme.color.dim[1])
+end)
+
 print(("OK %d tests"):format(passed))

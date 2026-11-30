@@ -205,6 +205,12 @@ function ReloadUI() S.reloaded = true end
 function debugprofilestop() return os.clock() * 1000 end
 function RegisterUnitWatch(f) f.watched = true end
 SlashCmdList = {}
+function CreateFont(name)
+    local f = S.newWidget()
+    function f:SetTextColor(r, g, b, a) self.tc = { r, g, b, a } end
+    if name then _G[name] = f end
+    return f
+end
 S.cvars = { useUiScale = "0", uiscale = "1" }
 function GetCVar(k) return S.cvars[k] end
 function SetCVar(k, v) S.cvars[k] = tostring(v) end

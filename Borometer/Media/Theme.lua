@@ -34,7 +34,7 @@ Theme.color = {
     hair = rgba(198, 214, 226, 0.101), hairStrong = rgba(198, 214, 226, 0.158),
     -- washes
     well = rgba(0, 0, 0, 0.34), wellDeep = rgba(0, 0, 0, 0.44),
-    tint = rgba(224, 166, 74, 0.12), tintSoft = rgba(224, 166, 74, 0.045),
+    tint = rgba(224, 166, 74, 0.12), tintSoft = rgba(224, 166, 74, 0.045), pickWash = rgba(224, 166, 74, 0.18),
     litEdge = rgba(224, 166, 74, 0.16), ember = rgba(200, 121, 30, 0.16),
     thumb = hex("3c2c15"),
 }
@@ -122,6 +122,28 @@ function Theme:SetRole(fs, role, color, size)
         fs:SetShadowColor(0, 0, 0, 0.9)
         fs:SetShadowOffset(1, -1)
     end
+end
+
+-- Font objects for Blizzard buttons, which switch between their Normal/Highlight/Disabled font
+-- objects on their own (hover included); a FontString colour set by hand is overwritten there.
+-- Cached by role and ink; named, because CreateFont needs a global name.
+local fontObjects = {}
+function Theme:FontObject(role, ink)
+    local key = role .. ":" .. ink
+    if fontObjects[key] then return fontObjects[key] end
+    local f = CreateFont("BorometerFont_" .. role .. "_" .. ink)
+    local r = self.roles[role] or self.roles.label
+    local c = self.color[ink]
+    f:SetFont(r[1], r[2], ink == "inkOnGold" and "" or r[4])
+    f:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+    if ink == "inkOnGold" then
+        f:SetShadowOffset(0, 0)
+    else
+        f:SetShadowColor(0, 0, 0, 0.9)
+        f:SetShadowOffset(1, -1)
+    end
+    fontObjects[key] = f
+    return f
 end
 
 function Theme:Text(parent, size, color, role)

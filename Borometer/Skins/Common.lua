@@ -84,18 +84,30 @@ function Skin.Button(button, hot)
     local fs = button:GetFontString()
     if hot then
         Theme:Plate(button, { radius = R.control, grad = Theme.grad.hot, ring = false, lit = true })
+        Skin.ButtonFonts(button, "labelBold", "inkOnGold", "inkOnGold", "inkOnGold")
         if isWidget(fs) then Skin.Font(fs, "labelBold", C.inkOnGold) end
         return
     end
     local plate = Theme:Plate(button, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })
     Skin.Hover(button, plate, fs)
+    Skin.ButtonFonts(button, "label", "text", "lite", "dim")
     if isWidget(fs) then Skin.Font(fs, "label", C.text) end
 end
 
--- Hover of a button: lift-3, the stronger ring, the gold hover tint (--tint-hover) and lite ink.
+-- The button's own font objects: the client switches between them (hover included), so the hover
+-- ink has to live there. Tested 30.11.2026: the game menu's HighlightFont (white) won over a
+-- colour set by hand, the hover stayed invisible.
+function Skin.ButtonFonts(button, role, normal, highlight, disabled)
+    if type(button.SetNormalFontObject) ~= "function" then return end
+    button:SetNormalFontObject(Theme:FontObject(role, normal))
+    button:SetHighlightFontObject(Theme:FontObject(role, highlight))
+    button:SetDisabledFontObject(Theme:FontObject(role, disabled))
+end
+
+-- Hover of a button: lift-3, the stronger ring and the gold selection wash (--pick-wash, 18 %).
 -- DESIGN.md's "one step lighter" alone was invisible over the game world (tested 30.11.2026).
 function Skin.Hover(button, plate, fs)
-    local wash = Theme:Plate(button, { radius = R.control, fill = C.tint, ring = false, base = 1 })
+    local wash = Theme:Plate(button, { radius = R.control, fill = C.pickWash, ring = false, base = 1 })
     wash:SetShown(false)
     button:HookScript("OnEnter", function(self)
         if self.IsEnabled and not self:IsEnabled() then return end
