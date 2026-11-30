@@ -110,4 +110,7 @@
 - Borometer-Rahmen (neue Seite, ersetzt die Buff-Rahmen): Spieler-, Ziel- und Fokusfenster, Damage Meter, Buffs und Debuffs sitzen in Borometers Rahmen mit eigenem Ort und eigener Skalierung; je Rahmen an/aus. Blizzard rechnet weiter alles, Edit-Mode-Kästen dieser Rahmen sind aus; Einheitenfenster nur außerhalb des Kampfes.
 - Buffs und Debuffs (Seite neu): Rahmenfarbe (fein, Akzent, ohne), Größe und Farbe der Dauer, Größe der Stapelzahl, eckiger Zuschnitt; neue Aurenknöpfe werden nachgestylt.
 - `/bm skin add`: das Fenster unter der Maus bekommt den Borometer-Fenster-Skin, auch Fenster anderer Addons (Dungeon Journal, Auctionator, Chattynator); `/bm skin remove [Name]`.
+- Eigene Borometer-Einheitenfenster (neue Seite): Spieler, Ziel, Ziel des Ziels, Fokus im flachen Stil (Leben in Klassenfarbe/Reaktion, Kraftbalken, Name und Lebenstext im Balken, Stufe in Akzent); Breite und Balkenhöhen je Fenster, Lebenstext Prozent/Zahl/beides/aus; Linksklick Ziel, Rechtsklick Menü; Blizzards Fenster sind dann aus. Geheime Werte gehen unverändert in die Balken.
+- Verschieben: der Knopf öffnet den Verschiebemodus immer (vorher schloss der erste Klick einen noch offenen); „Fertig“ bringt die Einstellungen zurück, wenn man von dort kam.
+- Weltkarte (M) lässt sich am Rand und Titel verschieben (nicht maximiert).
 

@@ -58,6 +58,7 @@ Modules\UIScale\UIScale.lua
 Modules\WindowMover\WindowMover.lua
 Modules\ActionBars\ActionBars.lua
 Modules\QuestTracker\QuestTracker.lua
+Modules\OwnFrames\OwnFrames.lua
 Modules\Holders\Holders.lua
 Modules\XPBar\XPBar.lua
 Modules\XPBar\Options.lua

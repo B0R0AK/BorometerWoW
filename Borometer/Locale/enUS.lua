@@ -466,3 +466,16 @@ T["Skin für %s gespeichert (entfernen: /bm skin remove %s)."] = "Skin for %s sa
 T["%s vergessen, Blizzards bzw. das eigene Aussehen kommt nach /reload zurück."] = "%s forgotten; its own look returns after /reload."
 T["Eigene Fenster: %s"] = "Own windows: %s"
 T["/bm skin add - Fenster unter der Maus bekommt den Borometer-Skin (auch fremde Addons), /bm skin remove <name>"] = "/bm skin add - the window under the mouse gets Borometer's skin (also other addons), /bm skin remove <name>"
+
+-- Own unit frames
+T["Borometer-Einheitenfenster"] = "Borometer unit frames"
+T["Eigene Spieler-, Ziel- und Fokusfenster"] = "Own player, target and focus frames"
+T["Spieler, Ziel, Ziel des Ziels, Fokus: flach, Klassenfarbe, Werte im Balken"] = "Player, target, target of target, focus: flat, class colour, values in the bar"
+T["Eigene Einheitenfenster (Blizzards aus)"] = "Own unit frames (Blizzard's off)"
+T["Leben in Klassenfarbe (sonst Reaktion)"] = "Health in class colour (else reaction)"
+T["Größe je Fenster"] = "Size per frame"
+T["Lebensbalken"] = "Health bar"
+T["Kraftbalken"] = "Power bar"
+T["Fokus"] = "Focus"
+T["Linksklick wählt das Ziel, Rechtsklick öffnet Blizzards Menü. Größe und Ort ändern sich nur außerhalb des Kampfes. Ausgeschaltet kommen Blizzards Fenster nach /reload zurück, mit den Einstellungen der Seite „Einheitenfenster“."] = "Left-click targets, right-click opens Blizzard's menu. Size and place only change out of combat. Switched off, Blizzard's frames return after /reload, with the settings of the \"Unit frames\" page."
+

@@ -469,3 +469,8 @@ C_EncounterTimeline = {
         for _, id in ipairs(ids) do S.tlRemove(id) end
     end,
 }
+
+-- Own unit frames (Modules/OwnFrames): unit queries return plain values here; secrets are
+-- simulated in the dedicated tests.
+function UnitExists(unit) return unit == "player" or S.unitExists and S.unitExists[unit] or false end
+function AbbreviateLargeNumbers(n) return tostring(n) end

@@ -20,6 +20,9 @@ local NAMES = {
     "ProfessionsBookFrame", "ProfessionsFrame", "MacroFrame", "AuctionHouseFrame",
     "ClassTrainerFrame", "TimeManagerFrame", "CalendarFrame", "InspectFrame", "GuildBankFrame",
     "ItemSocketingFrame", "PVPUIFrame", "RaidParentFrame",
+    -- Added 30.11.2026 (wish: move the world map). Dragged by its border and title, the map itself
+    -- keeps its own drag (panning); a maximized map is not moved.
+    "WorldMapFrame",
 }
 
 local hooked = {}
@@ -40,6 +43,7 @@ end
 
 local function onMouseDown(frame, button)
     if button ~= "LeftButton" or not canTouch(frame) then return end
+    if type(frame.IsMaximized) == "function" and frame:IsMaximized() then return end
     local check = MODIFIERS[cfg().modifier]
     if check and not check() then return end
     frame:StartMoving()
@@ -74,6 +78,15 @@ local function hook(name)
     frame:HookScript("OnMouseUp", onMouseUp)
     frame:HookScript("OnHide", onMouseUp)
     frame:HookScript("OnShow", function(self) restore(self, name) end)
+    -- Windows whose head lies on a child frame that takes the mouse (the world map's BorderFrame
+    -- sits above the map): a press there moves the window too.
+    for _, key in ipairs({ "BorderFrame", "TitleContainer" }) do
+        local child = frame[key]
+        if ns.Skin.IsWidget(child) and type(child.HookScript) == "function" then
+            child:HookScript("OnMouseDown", function(_, button) onMouseDown(frame, button) end)
+            child:HookScript("OnMouseUp", function() onMouseUp(frame) end)
+        end
+    end
 end
 
 local function hookAll()

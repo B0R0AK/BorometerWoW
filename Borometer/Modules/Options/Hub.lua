@@ -84,9 +84,14 @@ local ENTRIES = {
     { "Rahmen verschieben", "Erfahrungsbalken und Glutring", function() Hub:ToggleMovers() end },
 }
 
+-- Opens the move mode (never toggles: a stale "open" state made the first click close it, tested
+-- 30.11.2026). Opened from the settings window, "Fertig" brings the settings back.
 function Hub:ToggleMovers()
     if ns.Ring and ns.Ring.Prepare then ns.Ring:Prepare() end
-    ns.Mover:Toggle()
+    Hub.returnToSettings = BorometerSettings ~= nil and BorometerSettings:IsShown()
+    if BorometerSettings then BorometerSettings:Hide() end
+    if ns.Mover:IsUnlocked() then ns.Mover:SetUnlocked(false) end
+    ns.Mover:SetUnlocked(true)
 end
 
 local function build()
@@ -198,12 +203,19 @@ local function buildMoveBar()
     local hint = Theme:Text(moveBar, nil, C.text, "label")
     hint:SetPoint("LEFT", word, "RIGHT", 12, 0)
     hint:SetText(L("Erfahrungsbalken, Glutring und Minimap ziehen"))
-    local done = UI.Button(moveBar, "Fertig", 80, function() ns.Mover:SetUnlocked(false) end)
+    local done = UI.Button(moveBar, "Fertig", 80, function()
+        ns.Mover:SetUnlocked(false)
+        if Hub.returnToSettings then
+            Hub.returnToSettings = false
+            ns.Settings:Open()
+        end
+    end)
     done:SetHot(true)
     done:SetPoint("RIGHT", -12, 0)
     local reset = UI.Button(moveBar, "Zurücksetzen", 110, function() ns.Mover:ResetAll() end)
     reset:SetPoint("RIGHT", done, "LEFT", -6, 0)
     local back = UI.Button(moveBar, "‹ Menü", 80, function()
+        Hub.returnToSettings = false
         ns.Mover:SetUnlocked(false)
         Hub:Show()
     end)

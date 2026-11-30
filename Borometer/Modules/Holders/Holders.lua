@@ -6,11 +6,11 @@ local M = ns:NewModule("Holders")
 local H = ns.Holder
 
 local SPECS = {
-    { key = "player", frame = "PlayerFrame", label = "Spielerfenster", protected = true, point = "TOPLEFT",
+    { key = "player", skipIf = function() return ns.Config:Get("ownframes").enabled end, frame = "PlayerFrame", label = "Spielerfenster", protected = true, point = "TOPLEFT",
         pos = { "TOPLEFT", "TOPLEFT", 260, -40 }, size = { 232, 100 } },
-    { key = "target", frame = "TargetFrame", label = "Zielfenster", protected = true, point = "TOPLEFT",
+    { key = "target", skipIf = function() return ns.Config:Get("ownframes").enabled end, frame = "TargetFrame", label = "Zielfenster", protected = true, point = "TOPLEFT",
         pos = { "TOPLEFT", "TOPLEFT", 520, -40 }, size = { 232, 100 } },
-    { key = "focus", frame = "FocusFrame", label = "Fokusfenster", protected = true, point = "TOPLEFT",
+    { key = "focus", skipIf = function() return ns.Config:Get("ownframes").enabled end, frame = "FocusFrame", label = "Fokusfenster", protected = true, point = "TOPLEFT",
         pos = { "TOPLEFT", "TOPLEFT", 520, -180 }, size = { 232, 100 } },
     { key = "meter", frame = "DamageMeter", label = "Damage Meter", addon = "Blizzard_DamageMeter", point = "TOPLEFT",
         pos = { "BOTTOMRIGHT", "BOTTOMRIGHT", -320, 200 }, size = { 280, 40 } },

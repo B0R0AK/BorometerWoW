@@ -156,7 +156,6 @@ local function buildGeneral()
 
     s.section("Rahmen", "Erfahrungsbalken und Glutring; im Edit Mode lassen sie sich ebenso ziehen")
     s.button("Rahmen verschieben", 170, function()
-        frame:Hide()
         if ns.Hub then ns.Hub:ToggleMovers() end
     end)
     s.button("Positionen zurücksetzen", 190, function() ns.Mover:ResetAll() end, 180)
@@ -349,7 +348,6 @@ local function buildActionBars()
     s.row("Deckkraft", UI.Stepper(f, get("alpha"), set("alpha"), 0.1, 1, 0.05, pct, relayout))
     s.check("Erst bei Maus darüber zeigen", get("fade"), set("fade"), relayout)
     s.button("Verschieben", 140, function()
-        frame:Hide()
         if ns.Hub then ns.Hub:ToggleMovers() end
     end)
     s.skip(34)
@@ -388,7 +386,6 @@ local function buildQuestTracker()
     s.check("Dunkle Glasfläche", g("glass"), st("glass"), apply)
     s.row("Deckkraft", UI.Stepper(f, g("glassAlpha"), st("glassAlpha"), 0.1, 0.9, 0.05, pct, apply))
     s.button("Verschieben", 140, function()
-        frame:Hide()
         if ns.Hub then ns.Hub:ToggleMovers() end
     end)
     s.skip(34)
@@ -413,7 +410,6 @@ local function buildHolders()
             function(v) H:Config(e.key).scale = v end, 0.4, 2.5, 0.05, pct, function() H:Apply(e.key) s.refresh() end))
     end
     s.button("Verschieben", 140, function()
-        frame:Hide()
         if ns.Hub then ns.Hub:ToggleMovers() end
     end)
     s.skip(34)
@@ -443,6 +439,41 @@ local function buildAuraLook()
     return s.finish()
 end
 
+-- Borometer's own unit frames (Modules/OwnFrames).
+local function buildOwnFrames()
+    local s, f = sheet(CONTENT_W)
+    local UI = ns.UI
+    local OF = ns.OwnFramesModule
+    local selected = "player"
+    local function fc() return OF.FrameConfig(selected) end
+    local function apply() OF:Apply() s.refresh() end
+    local start = ns.Config:Get("ownframes").enabled
+    local function px(v) return ("%d\194\160px"):format(v) end
+
+    s.section("Borometer-Einheitenfenster", "Spieler, Ziel, Ziel des Ziels, Fokus: flach, Klassenfarbe, Werte im Balken")
+    local on = s.check("Eigene Einheitenfenster (Blizzards aus)", cfgGet("ownframes", "enabled"), cfgSet("ownframes", "enabled"))
+    on.Refresh0 = on.Refresh
+    function on:Refresh() self:Refresh0(ns.Config:Get("ownframes").enabled ~= start and L("nach /reload") or nil) end
+    s.check("Leben in Klassenfarbe (sonst Reaktion)", cfgGet("ownframes", "classColor"), cfgSet("ownframes", "classColor"), apply)
+    s.row("Lebenstext", UI.Choice(f, { { "percent", "Prozent" }, { "value", "Zahl" }, { "both", "Beides" },
+        { "none", "Aus" } }, cfgGet("ownframes", "text"), cfgSet("ownframes", "text"), apply))
+
+    s.section("Größe je Fenster")
+    s.row("Fenster", UI.Choice(f, { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel des Ziels" },
+        { "focus", "Fokus" } }, function() return selected end, function(v) selected = v end, function() s.refresh() end))
+    s.row("Breite", UI.Stepper(f, function() return fc().width end, function(v) fc().width = v end, 80, 400, 5, px, apply))
+    s.row("Lebensbalken", UI.Stepper(f, function() return fc().health end, function(v) fc().health = v end, 10, 60, 1, px, apply))
+    s.row("Kraftbalken", UI.Stepper(f, function() return fc().power end, function(v) fc().power = v end, 0, 20, 1,
+        function(v) return v == 0 and L("Aus") or px(v) end, apply))
+    s.button("Verschieben", 140, function()
+        if ns.Hub then ns.Hub:ToggleMovers() end
+    end)
+    s.skip(34)
+    s.note("Linksklick wählt das Ziel, Rechtsklick öffnet Blizzards Menü. Größe und Ort ändern sich nur außerhalb "
+        .. "des Kampfes. Ausgeschaltet kommen Blizzards Fenster nach /reload zurück, mit den Einstellungen der Seite „Einheitenfenster“.")
+    return s.finish()
+end
+
 PAGES = {
     { "general", "Allgemein", "Skalierung, Glutring, Blizzard-Teile, Rahmen", buildGeneral },
     { "look", "Aussehen", "Schrift, Akzentfarbe, Flächen", buildLook },
@@ -456,6 +487,7 @@ PAGES = {
     { "questtracker", "Quest-Tracker", "Eigener Tracker: Größe, Schrift, Fläche", buildQuestTracker },
     { "actionbars", "Aktionsleisten", "Ort, Spalten, Größe, Abstand, Ausblenden", buildActionBars },
     { "minimap", "Minimap", "Form, Kopfleiste, Knöpfe", function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end },
+    { "ownframes", "Borometer-Einheitenfenster", "Eigene Spieler-, Ziel- und Fokusfenster", buildOwnFrames },
     { "unitframes", "Einheitenfenster", "Spieler, Ziel, Ziel des Ziels",
         function() return ns.UnitFrameOptions and ns.UnitFrameOptions:Frame() end },
     { "xpbar", "Erfahrungsbalken", "Größe, Text, Farbe", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end },

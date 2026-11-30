@@ -83,6 +83,7 @@ function H:Hold(spec)
         order[#order + 1] = spec.key
     end
     if not H:Config(spec.key, spec.default).enabled then return end
+    if spec.skipIf and spec.skipIf() then return end
     local f = _G[spec.frame]
     if not ns.Skin.IsWidget(f) then return end
     if spec.protected and InCombatLockdown() then

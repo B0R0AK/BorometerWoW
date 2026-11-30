@@ -135,7 +135,6 @@ local function build()
     row("Größe der Karte", UI.Stepper(panel, getter("mapSize"), setter("mapSize"), 120, 480, 10, px, onChange))
     row("Skalierung", UI.Stepper(panel, getter("mapScale"), setter("mapScale"), 0.5, 2, 0.05, pct, onChange))
     local mover = UI.Button(panel, "Verschieben", 120, function()
-        if BorometerSettings then BorometerSettings:Hide() end
         if ns.Hub then ns.Hub:ToggleMovers() end
     end)
     mover:SetPoint("TOPLEFT", PAD + LABEL_W, y)

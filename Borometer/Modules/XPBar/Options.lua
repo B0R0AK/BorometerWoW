@@ -129,7 +129,6 @@ local function build()
     controls[#controls + 1] = combat
     y = y - 30
     local move = UI.Button(panel, "Verschieben", 120, function()
-        if BorometerSettings then BorometerSettings:Hide() end
         if ns.Hub then ns.Hub:ToggleMovers() end
     end)
     move:SetPoint("TOPLEFT", PAD, y)

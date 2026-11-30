@@ -1549,6 +1549,21 @@ test("window mover: a protected window loaded in combat is made movable after co
     assert(clamped == 1, "done after combat")
 end)
 
+test("own unit frames: secure buttons, values straight into the bars, secret health passes", function()
+    local f = BorometerUnit_player
+    assert(f and f:GetAttribute("unit") == "player" and f:GetAttribute("*type2") == "togglemenu", "secure unit button")
+    assert(BorometerUnit_target and BorometerUnit_target.watched, "target shows with its unit")
+    UnitHealth = function() return S.secret("hp") end
+    UnitHealthMax = function() return S.secret("hpmax") end
+    f:GetScript("OnEvent")(f, "UNIT_HEALTH", "player")
+    assert(issecretvalue(f.health.value), "secret health goes into the bar untouched")
+    ns.Config:Get("ownframes").text = "both"
+    ns.OwnFramesModule:Apply()
+    ns.Config:Get("ownframes").text = "percent"
+    ns.Settings:Open("ownframes")
+    BorometerSettings:Hide()
+end)
+
 test("language: English labels through ns.L and the widgets, German key as fallback", function()
     local g = ns.Config:Get("general")
     g.language = "en"
@@ -1562,7 +1577,7 @@ test("language: English labels through ns.L and the widgets, German key as fallb
 end)
 
 test("settings window: every page opens, embedded dialogs lose their card, look applies", function()
-    for _, key in ipairs({ "general", "look", "actionbars", "questtracker", "holders", "auras", "skins", "meter", "minimap", "unitframes", "xpbar", "general" }) do
+    for _, key in ipairs({ "general", "look", "ownframes", "actionbars", "questtracker", "holders", "auras", "skins", "meter", "minimap", "unitframes", "xpbar", "general" }) do
         ns.Settings:Open(key)
         assert(BorometerSettings:IsShown(), key)
     end
