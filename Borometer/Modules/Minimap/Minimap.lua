@@ -235,17 +235,20 @@ local function small(f)
     return (f:GetWidth() or 0) * ratio <= limit and (f:GetHeight() or 0) * ratio <= limit
 end
 
+local function addCandidate(child, out)
+    if not foreignFrame(child) then return end
+    if small(child) then
+        out[child] = true
+    else
+        for _, sub in ipairs({ child:GetChildren() }) do
+            if small(sub) then out[sub] = true end
+        end
+    end
+end
+
 local function pinCandidates(out)
     for _, child in ipairs({ Minimap:GetChildren() }) do
-        if foreignFrame(child) then
-            if small(child) then
-                out[child] = true
-            else
-                for _, sub in ipairs({ child:GetChildren() }) do
-                    if small(sub) then out[sub] = true end
-                end
-            end
-        end
+        pcall(addCandidate, child, out)
     end
     local hbd = LibStub and LibStub("HereBeDragons-Pins-2.0", true)
     if hbd and type(hbd.minimapPins) == "table" then
@@ -312,6 +315,20 @@ local function outside(pin, my, ms, band)
     return math.abs(cy * pin:GetEffectiveScale() / ms - my) > band
 end
 
+local pinErrors, lastPinError = 0, nil
+
+local function checkPin(pin, wide, my, ms, band)
+    local out = wide and my and outside(pin, my, ms, band) or false
+    if out then
+        hidePin(pin)
+    elseif pinHidden[pin] then
+        showPin(pin)
+    end
+end
+
+-- Each pin on its own: one odd frame of another addon must not stop the rest (Questie's icons
+-- stood out again while Foreverwisp's were hidden, 30.11.2026; cause unclear, so the loop no
+-- longer stops at an error, and /bm minimap pins shows the last one).
 local function filterPins()
     if not Minimap:IsVisible() then return end
     local keep = shape().keep
@@ -320,11 +337,10 @@ local function filterPins()
     local ms = Minimap:GetEffectiveScale()
     local band = (Minimap:GetHeight() or 0) * keep / 2
     for pin in pairs(pinCandidates({})) do
-        local out = wide and my and outside(pin, my, ms, band) or false
-        if out then
-            hidePin(pin)
-        elseif pinHidden[pin] then
-            showPin(pin)
+        local ok, err = pcall(checkPin, pin, wide, my, ms, band)
+        if not ok then
+            pinErrors = pinErrors + 1
+            lastPinError = err
         end
     end
 end
@@ -350,6 +366,7 @@ function M:ReportPins()
         end
     end
     P(L("  %d Kandidaten"):format(n))
+    if pinErrors > 0 then P(L("  %d Fehler, zuletzt: %s"):format(pinErrors, tostring(lastPinError))) end
     local m = 0
     for _, child in ipairs({ Minimap:GetChildren() }) do
         m = m + 1

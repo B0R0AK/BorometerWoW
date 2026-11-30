@@ -842,6 +842,40 @@ test("questie: own tracker steps aside, Questie's map icons stay out of the tray
     assert(not ns.MinimapTray.IsPin(btn), "Questie's minimap button stays a button")
 end)
 
+test("legacy system: pages lose their art, pooled cards and categories styled by mixin hooks", function()
+    local f = CreateFrame("Frame", "LegacySystemFrame")
+    local reward = S.newWidget()
+    reward.Background = S.newWidget()
+    local cardEl = S.newWidget()
+    cardEl.RewardCardBG = S.newWidget()
+    reward.LegacyRewardProgressFrame = S.newWidget()
+    function reward.LegacyRewardProgressFrame:GetElements() return { cardEl } end
+    function reward:SetupRewardTrack() end
+    f.RewardTrackPage = reward
+    LegacyChallengeTemplateMixin = { RefreshStateArt = function() end, UpdateBackgroundForHeight = function() end }
+    LegacyChallengeCategoryMixin = { RefreshCardArt = function() end, RefreshTitleColorState = function() end,
+        SetSelected = function(self, v) self.selected = v end }
+    S.loaded.Blizzard_LegacySystem = true
+    S.fire("ADDON_LOADED", "Blizzard_LegacySystem")
+    assert(reward.Background.alpha == 0, "page art off")
+    reward:SetupRewardTrack()
+    assert(cardEl.RewardCardBG.alpha == 0, "reward card art off")
+    local ch = S.newWidget()
+    ch.Background, ch.TitleBar = S.newWidget(), S.newWidget()
+    ch.id = 1
+    function ch:IsSelected() return true end
+    LegacyChallengeTemplateMixin.RefreshStateArt(ch)
+    assert(ch.Background.alpha == 0 and ch.TitleBar.alpha == 0, "challenge card art off")
+    local cat = S.newWidget()
+    cat.ButtonText = S.newWidget()
+    local normal = S.newWidget()
+    function cat:GetNormalTexture() return normal end
+    function cat:GetHighlightTexture() return S.newWidget() end
+    LegacyChallengeCategoryMixin.SetSelected(cat, true)
+    assert(normal.alpha == 0, "category art off")
+    LegacySystemFrame, LegacyChallengeTemplateMixin, LegacyChallengeCategoryMixin = nil, nil, nil
+end)
+
 -- design system (Borometer DESIGN.md) ----------------------------------------------------
 test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local owner, made = S.newWidget(), {}

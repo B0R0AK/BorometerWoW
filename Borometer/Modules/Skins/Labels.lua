@@ -55,6 +55,7 @@ ns.SkinLabels = {
         PetitionFrame = { "Satzung", "Gruppe & Gilde" },
 
         GameMenuFrame = { "Spielmenü", "System" },
+        Legacy = { "Vermächtnis (Legacy)", "System" },
         SettingsPanel = { "Einstellungen", "System" },
         AddonList = { "Addon-Liste", "System" },
         ChatConfigFrame = { "Chat-Einstellungen", "System" },

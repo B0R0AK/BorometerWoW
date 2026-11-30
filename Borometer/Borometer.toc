@@ -44,6 +44,7 @@ Skins\Auras.lua
 Skins\Baganator.lua
 Skins\ForeverDungeonJournal.lua
 Skins\Questie.lua
+Skins\Legacy.lua
 
 Modules\Options\Widgets.lua
 
