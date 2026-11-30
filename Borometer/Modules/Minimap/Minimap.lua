@@ -18,6 +18,7 @@ ns.Config:Register("minimap", {
     wheelZoom = true, autoZoom = 0,   -- seconds until the map zooms out again; 0 = never
     coords = false,
     trayColumns = 5, traySize = 30,
+    takeover = true, mapSize = 220, mapScale = 1,   -- Borometer's own minimap frame (Takeover.lua)
     shape = "square",  -- square | 43 | 169
     shapeMode = "mask", -- only mask; "size" was removed after the test (see sizeMode)
     show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true,
@@ -75,13 +76,14 @@ local function buildBorder()
     M.border = border
 
     if not ns.Config:Get("minimap").head or not MinimapCluster then return end
-    head = CreateFrame("Frame", nil, MinimapCluster)
+    local takeover = ns.MinimapTakeover and ns.MinimapTakeover:Holder()
+    head = CreateFrame("Frame", nil, takeover or MinimapCluster)
     head:SetHeight(HEAD())
     -- Flush on the rim: same width as the card, one pixel overlap so the rings meet.
     head:SetPoint("BOTTOMLEFT", border, "TOPLEFT", 0, -1)
     head:SetPoint("BOTTOMRIGHT", border, "TOPRIGHT", 0, -1)
     -- At the cluster's own level: its regions lie under the header items (children, one higher).
-    head:SetFrameLevel(MinimapCluster:GetFrameLevel())
+    head:SetFrameLevel((takeover or MinimapCluster):GetFrameLevel())
     M.headPlate = Theme:Plate(head, { grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
     M.head = head
 end
@@ -143,6 +145,7 @@ end
 -- Edit Mode recomputes its insets from Selection on drag (UpdateClampOffsets); a hook there
 -- puts ours back.
 local function clampInsets()
+    if ns.MinimapTakeover and ns.MinimapTakeover:Active() then return end
     local cluster = MinimapCluster
     local sel = cluster and cluster.Selection
     if not Skin.IsWidget(sel) or type(cluster.SetClampRectInsets) ~= "function" then return end
@@ -159,6 +162,7 @@ local function clampInsets()
 end
 
 local function fitClamp()
+    if ns.MinimapTakeover and ns.MinimapTakeover:Active() then return end
     local cluster = MinimapCluster
     local sel = cluster and cluster.Selection
     if not Skin.IsWidget(cluster) or not Skin.IsWidget(sel) or not border then return end
@@ -195,6 +199,11 @@ M.ArrowInset = arrowInset
 local function applyShape()
     if not border then return end
     ns.Combat:Defer(function()
+        local T = ns.MinimapTakeover
+        if T and T:Active() then
+            T:Layout(head and head:IsShown() and HEAD() or 0)
+            baseSize = Minimap:GetWidth()
+        end
         baseSize = baseSize or Minimap:GetWidth()
         local keep = shape().keep
         local crop = 0
@@ -452,7 +461,9 @@ local started = false
 function M:OnEnable()
     if started or not Minimap then return end
     started = true
+    if ns.MinimapTakeover then ns.MinimapTakeover:Start() end
     buildBorder()
+    if ns.MinimapTakeover then ns.MinimapTakeover:AdoptHeader(head) end
     mask()
     styleHeader()
     styleClock()
@@ -482,6 +493,7 @@ function M:OnEnable()
     end
     ns.Events:Register("ADDON_LOADED", self, function(_, _, addon)
         if addon == "Blizzard_TimeManager" then
+            if ns.MinimapTakeover then ns.MinimapTakeover:AdoptLate(head) end
             styleClock()
             M:Apply()
         end

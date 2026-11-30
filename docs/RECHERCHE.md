@@ -191,4 +191,5 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D37 | Fenster-Skins: Klappmenüs (DropdownButton), Häkchen (CheckButton ≤ 36 px), ItemButton in Händler/Post/Bank/Auktionshaus sehen richtig aus, keine Fehler; dunkles Questfenster: Text hell, Hintergrund weg in Quest-, Gesprächs-, Buch- und Kartendetails; Einstellung je Fenster wirkt | Skins |
 | D38 | Charakterfenster: Qualitätsrahmen und Gegenstandsstufe stimmen nach Ausrüstungswechsel; Rufliste (ScrollBox) beim Scrollen gestylt, Balkenfarbe bleibt; keine Fehler im Kampf | Skins |
 | D39 | Zauberbuch: Seiten dunkel, Einträge lesbar nach Blättern und Suche; Zauber per Klick aus dem Buch wirken auch im Kampf (kein ADDON_ACTION_BLOCKED durch den OnUpdate-Callback) | Talents |
+| D40 | Minimap-Übernahme: Karte, Kopfleiste (Zone, Lupe, Uhr, Kalender, Fach, Post-/Handwerksanzeige) im Borometer-Rahmen, Größe/Skalierung/Ort; Questpfeile, Ping, Addon-Tasche, Zoom; Auge (QueueStatusButton) und Sonne an sinnvoller Stelle; Edit Mode ohne Fehler; kein Taint | Minimap |
 

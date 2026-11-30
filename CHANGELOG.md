@@ -100,4 +100,5 @@
 - Knöpfe: der Hover kommt jetzt aus der Hover-Grafik des Knopfes selbst (das Spiel zeigt sie von allein); Blizzards Spielmenü setzt seine Maus-Skripte bei jedem Öffnen neu und hatte die Hover-Hooks verworfen, daher das Flackern.
 - UI-Skalierung „Fest“: höchstens 1.00, und der Wechsel auf „Fest“ beginnt bei der gerade geltenden Größe statt bei einem alten Wert.
 - Zauberbuch: die verwischten Streifen hinter den Einträgen sind aus.
+- Minimap im eigenen Borometer-Rahmen (Standard an, abschaltbar, wirkt nach /reload): Blizzards Minimap wird aus dem Edit-Mode-Rahmen genommen; Größe der Karte (120–480 px), Skalierung (50–200 %) und Ort gehören Borometer (verschieben über „Rahmen verschieben“ oder im Edit Mode). Blizzards Minimap-Kasten im Edit Mode bewegt die Karte dann nicht mehr.
 

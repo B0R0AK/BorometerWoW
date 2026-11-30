@@ -58,6 +58,7 @@ Modules\WindowMover\WindowMover.lua
 Modules\XPBar\XPBar.lua
 Modules\XPBar\Options.lua
 Modules\Minimap\Tray.lua
+Modules\Minimap\Takeover.lua
 Modules\Minimap\Minimap.lua
 Modules\Minimap\Options.lua
 Modules\Minimap\Button.lua

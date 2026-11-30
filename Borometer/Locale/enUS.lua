@@ -395,3 +395,10 @@ T["Blizzard-Standard (lädt neu)"] = "Blizzard standard (reloads)"
 T["Jetzt: %.2f · Blizzards Regler: %s"] = "Now: %.2f · Blizzard's slider: %s"
 T["aus (automatisch)"] = "off (automatic)"
 
+-- Minimap takeover
+T["Eigener Rahmen"] = "Own frame"
+T["Minimap in Borometers Rahmen (Größe und Ort unabhängig vom Edit Mode)"] = "Minimap in Borometer's frame (size and place independent of Edit Mode)"
+T["Größe der Karte"] = "Map size"
+T["Skalierung"] = "Scale"
+T["Erfahrungsbalken, Glutring und Minimap ziehen"] = "Drag the experience bar, Ember ring and minimap"
+

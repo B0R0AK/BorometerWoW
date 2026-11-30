@@ -122,6 +122,26 @@ local function build()
         return out
     end
 
+    section("Eigener Rahmen")
+    local startTake = cfg().takeover
+    local take = UI.Check(panel, WIDTH - PAD * 2, "Minimap in Borometers Rahmen (Größe und Ort unabhängig vom Edit Mode)",
+        function() return cfg().takeover end, function(v) cfg().takeover = v end,
+        function() Options:Refresh() end)
+    take.Refresh0 = take.Refresh
+    function take:Refresh() self:Refresh0(cfg().takeover ~= startTake and L("nach /reload") or nil) end
+    take:SetPoint("TOPLEFT", PAD, y)
+    controls[#controls + 1] = take
+    y = y - 26
+    row("Größe der Karte", UI.Stepper(panel, getter("mapSize"), setter("mapSize"), 120, 480, 10, px, onChange))
+    row("Skalierung", UI.Stepper(panel, getter("mapScale"), setter("mapScale"), 0.5, 2, 0.05, pct, onChange))
+    local mover = UI.Button(panel, "Verschieben", 120, function()
+        if BorometerSettings then BorometerSettings:Hide() end
+        if ns.Hub then ns.Hub:ToggleMovers() end
+    end)
+    mover:SetPoint("TOPLEFT", PAD + LABEL_W, y)
+    y = y - 34
+    y = y - 6
+
     section("Aussehen")
     row("Höhe der Kopfleiste", UI.Stepper(panel, getter("headHeight"), setter("headHeight"), 18, 40, 1, px, onChange))
     row("Schrift des Zonennamens", UI.Dropdown(panel, 200, fontChoices, getter("zoneFont"), setter("zoneFont"), onChange,

@@ -1147,8 +1147,14 @@ test("minimap options: wide shape crops via mask and hit rect, switches hide and
     o.shape = "169"
     ns:GetModule("Minimap"):Apply()
     local mm = ns:GetModule("Minimap")
-    assert(sel.points[1][2] == (mm.head or mm.border) and sel.points[2][2] == mm.border, "Edit Mode box on our card")
-    assert(insets[1] == 40 and insets[2] == -20 and insets[3] == -40 and insets[4] == 200, "clamp follows the box")
+    if ns.MinimapTakeover:Active() then
+        -- Own frame: the map lives in Borometer's holder, Edit Mode's box is not touched.
+        assert(Minimap:GetParent() == ns.MinimapTakeover:Holder(), "map in Borometer's frame")
+        assert(MinimapCluster.alpha == 0, "Blizzard's cluster invisible")
+    else
+        assert(sel.points[1][2] == (mm.head or mm.border) and sel.points[2][2] == mm.border, "Edit Mode box on our card")
+        assert(insets[1] == 40 and insets[2] == -20 and insets[3] == -40 and insets[4] == 200, "clamp follows the box")
+    end
     o.shape = "square"
     local diel = CreateFrame("Frame")
     MinimapCluster.DielFrame = diel
