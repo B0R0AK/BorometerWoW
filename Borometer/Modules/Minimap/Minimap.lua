@@ -45,6 +45,12 @@ end
 local function mask()
     if ns.Config:Get("minimap").square then
         Minimap:SetMaskTexture(sizeMode() and Theme.bar or shape().mask)
+        -- The rings the game draws around quest, task and dig-site areas are made for the round
+        -- map and are not cut by the mask; on a square map they stood out over the card
+        -- (tested 30.11.2026). Scalar 0 turns the ring off; the areas themselves stay.
+        for _, method in ipairs({ "SetQuestBlobRingScalar", "SetTaskBlobRingScalar", "SetArchBlobRingScalar" }) do
+            if type(Minimap[method]) == "function" then Minimap[method](Minimap, 0) end
+        end
     end
     -- The compass ring and its underlay are re-atlased on every config update; alpha survives.
     Skin.Hide(MinimapCompassTexture)
