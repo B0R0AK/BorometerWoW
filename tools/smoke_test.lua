@@ -717,13 +717,17 @@ test("bags: item buttons styled on every UpdateItems", function()
     assert(bag.NineSlice.alpha == 0)
 end)
 
-test("tooltips: recolor after Blizzard re-applies the backdrop", function()
+test("tooltips: Blizzard's frame hidden, Borometer card under it, quality colour on the ring", function()
     local tip = w(); tip.NineSlice = w()
-    function tip.NineSlice:SetCenterColor(r, g, b, a) self.center = { r, g, b, a } end
-    function tip.NineSlice:SetBorderColor(r, g, b, a) self.border = { r, g, b, a } end
+    local made = {}
+    function tip:CreateTexture() local t = w(); made[#made + 1] = t; return t end
     SharedTooltip_SetBackdropStyle(tip)
-    assert(tip.NineSlice.center and math.abs(tip.NineSlice.center[1] - 0.071) < 0.002, "surf-tip center (middle of the token gradient)")
-    assert(tip.NineSlice.border and tip.NineSlice.border[1] == ns.Theme.color.ctlEdge[1], "cool ring")
+    assert(tip.NineSlice.alpha == 0, "Blizzard's frame hidden")
+    assert(#made > 0, "card under the tooltip")
+    SharedTooltip_SetBackdropStyle(tip)
+    local n = #made
+    SharedTooltip_SetBackdropStyle(tip)
+    assert(#made == n, "one card per tooltip, not one per show")
 end)
 
 -- skins module + Baganator --------------------------------------------------------------
@@ -1191,22 +1195,31 @@ test("mover: arrow keys nudge the selected element by one pixel, shift by ten", 
     assert(not M.Nudge(1, 0), "nothing selected after closing")
 end)
 
-test("world map: neighbouring zones from the zone rectangles on the continent", function()
+test("world map: neighbouring zones from the real zone shapes, entrances from the journal", function()
     local MX = ns:GetModule("MapExtras")
-    local old = C_Map
+    local old, oldEJ = C_Map, C_EncounterJournal
     C_Map = {
         GetMapInfo = function(id) return { mapType = 3, parentMapID = 13 } end,
         GetMapRectOnMap = function(id)
-            if id == 1 then return 0.4, 0.6, 0.4, 0.6 end      -- shown zone
-            if id == 2 then return 0.6, 0.8, 0.45, 0.55 end    -- east neighbour
-            return 0.0, 0.1, 0.0, 0.1                          -- far away
+            if id == 1 then return 0.4, 0.6, 0.4, 0.6 end
+            return 0.0, 1.0, 0.0, 1.0   -- a huge rectangle: the old method would call it a neighbour
         end,
-        GetMapChildrenInfo = function() return { { mapID = 1, name = "A" }, { mapID = 2, name = "East" }, { mapID = 3, name = "Far" } } end,
+        GetMapInfoAtPosition = function(_, x, y)
+            if x >= 0.4 and x < 0.6 and y >= 0.4 and y < 0.6 then return { mapID = 1, mapType = 3, name = "A" } end
+            if x >= 0.6 and x < 0.8 and y >= 0.45 and y < 0.55 then return { mapID = 2, mapType = 3, name = "East" } end
+            return nil
+        end,
     }
     local n = MX.Neighbors(1)
-    C_Map = old
-    assert(#n == 1 and n[1].name == "East", "only the touching zone")
-    assert(n[1].x > 0.9 and math.abs(n[1].y - 0.5) < 0.05, "sign at the east border")
+    assert(#n == 1 and n[1].name == "East", "only the zone that really borders it")
+    assert(n[1].x > 0.9 and math.abs(n[1].y - 0.5) < 0.1, "sign on the east border")
+    C_EncounterJournal = { GetDungeonEntrancesForMap = function(id)
+        if id == 13 then return { { name = "Uldaman", atlasName = "Dungeon", position = { x = 0.5, y = 0.45 }, journalInstanceID = 7 } } end
+        return {}
+    end }
+    local e = MX.Entrances(1)
+    assert(#e == 1 and math.abs(e[1].x - 0.5) < 1e-6 and math.abs(e[1].y - 0.25) < 1e-6, "continent entrance in zone coordinates")
+    C_Map, C_EncounterJournal = old, oldEJ
 end)
 
 -- design system (Borometer DESIGN.md) ----------------------------------------------------

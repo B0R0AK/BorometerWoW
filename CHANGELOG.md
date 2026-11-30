@@ -269,3 +269,8 @@
   - Felder, Slots, Kartenschilder und Schalter bekommen die helle Kante.
   - Zeichen wie „×“, „‹ Zurück“, „+/–“ sowie Vergrößern und Verkleinern werden von gedämpft zu hell.
   - Gold bleibt der Auswahl, dem aktiven Zustand, Zahlen, dem heißen Knopf und dem Eingabefokus vorbehalten. Im Verschiebemodus ist das angeklickte Element golden, unter der Maus nur hell umrandet.
+- Tooltips im Borometer-Stil: Blizzards Rahmen ist aus, darunter liegt eine Borometer-Karte mit Verlauf, goldener Lichtkante und kühlem Ring. Gegenstände färben den Ring in ihrer Qualitätsfarbe. Kopf- und Textzeilen stehen in Borometer-Schrift, der Lebensbalken in einer Mulde.
+- Weltkarte:
+  - Angrenzende Gebiete werden jetzt an den echten Gebietsgrenzen gefunden statt an groben Rechtecken. Borometer fragt die Karte an vielen Punkten ab, welches Gebiet dort liegt. Das Schild sitzt in der Mitte der gemeinsamen Grenze.
+  - Dungeon- und Raideingänge zeichnet Borometer selbst aus Blizzards Dungeonführer-Daten. Tooltip mit dem Namen. Blizzards eigene Symbole haben Vorrang, falls sie erscheinen.
+  - `/bm map` nennt für die offene Karte die Zahl der Eingänge und Nachbargebiete.

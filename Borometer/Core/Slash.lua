@@ -50,6 +50,9 @@ SlashCmdList.BOROMETER = function(msg)
         ns.XPBarOptions:Toggle()
     elseif cmd == "frames" and ns.UnitFrameOptions then
         ns.UnitFrameOptions:Toggle()
+    elseif cmd == "map" then
+        local m = ns:GetModule("MapExtras")
+        if m then m:Report() end
     elseif cmd == "minimap" and a == "pins" then
         ns:GetModule("Minimap"):ReportPins()
     elseif cmd == "minimap" and a == "debug" then

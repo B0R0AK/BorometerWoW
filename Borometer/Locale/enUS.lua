@@ -679,3 +679,6 @@ T["Mikromenü erst bei Maus darüber zeigen"] = "Show the micro menu only on mou
 T["Angrenzendes Gebiet; Klick öffnet es auf der Karte"] = "Neighbouring zone; click opens it on the map"
 T["Dungeoneingänge zeigen (Blizzards Kartensymbole)"] = "Show dungeon entrances (Blizzard's map icons)"
 T["Angrenzende Gebiete an der Grenze beschriften (Klick öffnet sie)"] = "Label neighbouring zones at the border (click opens them)"
+T["Eingang"] = "Entrance"
+T["Weltkarte: keine Karte offen."] = "World map: no map open."
+T["Weltkarte %d: %d Eingänge, %d angrenzende Gebiete, Blizzards Eingänge %s"] = "World map %d: %d entrances, %d neighbouring zones, Blizzard's entrances %s"

@@ -56,35 +56,133 @@ local function sign(i, canvas)
     return s
 end
 
--- Neighbour zones of `mapID`: zones on the same continent whose rectangle touches its own.
+-- Neighbour zones of `mapID`. First version used the zone rectangles, which are far too coarse
+-- (tested 30.11.2026: Dun Morogh and Duskwood showed up beside the Riverglades). Now the real
+-- zone shapes: a grid over the zone (and a margin around it) asks the continent which zone lies
+-- at each point (C_Map.GetMapInfoAtPosition); where a cell of this zone touches a cell of another
+-- zone, that is a shared border. Per neighbour the border point nearest the middle of its border
+-- carries the sign; neighbours with only a touch (fewer than 3 border cells) are left out.
+-- Computed once per zone (about 2000 lookups), kept for the session.
+local GRID = 44
+local cache = {}
+
+local function zoneAt(parent, x, y)
+    local info = C_Map.GetMapInfoAtPosition(parent, x, y)
+    if info and info.mapType == zoneType() then return info.mapID, info.name end
+end
+
 function M.Neighbors(mapID)
+    if cache[mapID] then return cache[mapID] end
     local info = C_Map.GetMapInfo(mapID)
-    if not info or info.mapType ~= zoneType() or not info.parentMapID then return {} end
+    if not info or info.mapType ~= zoneType() or not info.parentMapID or not C_Map.GetMapInfoAtPosition then return {} end
     local parent = info.parentMapID
     local l, r, t, b = C_Map.GetMapRectOnMap(mapID, parent)
     if not l or r <= l or b <= t then return {} end
-    local out = {}
-    for _, z in ipairs(C_Map.GetMapChildrenInfo(parent, zoneType()) or {}) do
-        if z.mapID ~= mapID then
-            local zl, zr, zt, zb = C_Map.GetMapRectOnMap(z.mapID, parent)
-            if zl and zr > zl then
-                local il, ir = math.max(l, zl) - MARGIN, math.min(r, zr) + MARGIN
-                local it, ib = math.max(t, zt) - MARGIN, math.min(b, zb) + MARGIN
-                if il < ir and it < ib then
-                    -- Where they meet, in the shown zone's own coordinates, kept on the map.
-                    local x = ((il + ir) / 2 - l) / (r - l)
-                    local y = ((it + ib) / 2 - t) / (b - t)
-                    out[#out + 1] = { mapID = z.mapID, name = z.name,
-                        x = math.max(0.04, math.min(0.96, x)), y = math.max(0.04, math.min(0.96, y)) }
-                end
+    local mx, my = (r - l) * 0.12, (b - t) * 0.12
+    local L0, T0, W, H = l - mx, t - my, (r - l) + 2 * mx, (b - t) + 2 * my
+    local grid, names = {}, {}
+    for j = 0, GRID do
+        local row = {}
+        grid[j] = row
+        for i = 0, GRID do
+            local id, name = zoneAt(parent, L0 + W * i / GRID, T0 + H * j / GRID)
+            row[i] = id or 0
+            if id then names[id] = name end
+        end
+    end
+    local borders = {}
+    local function add(other, i, j)
+        if other == 0 or other == mapID then return end
+        local list = borders[other] or {}
+        borders[other] = list
+        list[#list + 1] = { L0 + W * i / GRID, T0 + H * j / GRID }
+    end
+    for j = 0, GRID do
+        for i = 0, GRID do
+            if grid[j][i] == mapID then
+                if i > 0 then add(grid[j][i - 1], i - 0.5, j) end
+                if i < GRID then add(grid[j][i + 1], i + 0.5, j) end
+                if j > 0 then add(grid[j - 1][i], i, j - 0.5) end
+                if j < GRID then add(grid[j + 1][i], i, j + 0.5) end
             end
+        end
+    end
+    local out = {}
+    for other, pts in pairs(borders) do
+        if #pts >= 3 then
+            local cx, cy = 0, 0
+            for _, p in ipairs(pts) do cx, cy = cx + p[1], cy + p[2] end
+            cx, cy = cx / #pts, cy / #pts
+            local best, bd
+            for _, p in ipairs(pts) do
+                local d = (p[1] - cx) ^ 2 + (p[2] - cy) ^ 2
+                if not bd or d < bd then best, bd = p, d end
+            end
+            out[#out + 1] = { mapID = other, name = names[other],
+                x = math.max(0.04, math.min(0.96, (best[1] - l) / (r - l))),
+                y = math.max(0.04, math.min(0.96, (best[2] - t) / (b - t))) }
+        end
+    end
+    cache[mapID] = out
+    return out
+end
+
+-- Dungeon and raid entrances from Blizzard's journal data, drawn by Borometer: Blizzard's own pins
+-- depend on a map filter that the Forever client does not offer in its settings (30.11.2026).
+-- The zone's own list, else the continent's list cut to this zone.
+function M.Entrances(mapID)
+    if not (C_EncounterJournal and C_EncounterJournal.GetDungeonEntrancesForMap) then return {} end
+    local out = {}
+    for _, e in ipairs(C_EncounterJournal.GetDungeonEntrancesForMap(mapID) or {}) do
+        local x, y = e.position and e.position.x, e.position and e.position.y
+        if x then out[#out + 1] = { name = e.name, atlas = e.atlasName, x = x, y = y, id = e.journalInstanceID } end
+    end
+    if #out > 0 then return out end
+    local info = C_Map.GetMapInfo(mapID)
+    local parent = info and info.parentMapID
+    if not parent then return out end
+    local l, r, t, b = C_Map.GetMapRectOnMap(mapID, parent)
+    if not l or r <= l or b <= t then return out end
+    for _, e in ipairs(C_EncounterJournal.GetDungeonEntrancesForMap(parent) or {}) do
+        local x, y = e.position and e.position.x, e.position and e.position.y
+        if x and x >= l and x <= r and y >= t and y <= b then
+            out[#out + 1] = { name = e.name, atlas = e.atlasName, x = (x - l) / (r - l), y = (y - t) / (b - t),
+                id = e.journalInstanceID }
         end
     end
     return out
 end
 
+local marks = {}
+local function mark(i, canvas)
+    local m = marks[i]
+    if not m then
+        m = CreateFrame("Button", nil, canvas)
+        m:SetSize(22, 22)
+        m.icon = m:CreateTexture(nil, "ARTWORK")
+        m.icon:SetAllPoints()
+        m:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(self.name or "")
+            GameTooltip:AddLine(L("Eingang"), 1, 1, 1)
+            GameTooltip:Show()
+        end)
+        m:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        marks[i] = m
+    end
+    if m:GetParent() ~= canvas then m:SetParent(canvas) end
+    return m
+end
+
+local function blizzardEntrancesShown(map)
+    if type(map.EnumeratePinsByTemplate) ~= "function" then return false end
+    for _ in map:EnumeratePinsByTemplate("DungeonEntrancePinTemplate") do return true end
+    return false
+end
+
 local function refresh()
     hideSigns()
+    for _, m in ipairs(marks) do m:Hide() end
     local map = WorldMapFrame
     if not cfg().neighbors or not map or not map:IsShown() then return end
     local canvas = map.GetCanvas and map:GetCanvas()
@@ -105,7 +203,45 @@ local function refresh()
         s:Show()
     end
 end
-M.Refresh = refresh
+
+local function refreshEntrances()
+    local map = WorldMapFrame
+    if not cfg().dungeons or not map or not map:IsShown() or blizzardEntrancesShown(map) then return end
+    local canvas = map.GetCanvas and map:GetCanvas()
+    local mapID = map.GetMapID and map:GetMapID()
+    if not canvas or not mapID then return end
+    local w, h = canvas:GetWidth(), canvas:GetHeight()
+    if not w or w == 0 then return end
+    local scale = (map.GetCanvasScale and map:GetCanvasScale()) or 1
+    for i, e in ipairs(M.Entrances(mapID)) do
+        local m = mark(i, canvas)
+        m.name = e.name
+        if not (e.atlas and pcall(m.icon.SetAtlas, m.icon, e.atlas)) then
+            m.icon:SetAtlas("Dungeon")
+        end
+        m:SetScale(1 / math.max(0.1, scale))
+        m:SetFrameLevel(canvas:GetFrameLevel() + 2001)
+        m:ClearAllPoints()
+        m:SetPoint("CENTER", canvas, "TOPLEFT", e.x * w * scale, -e.y * h * scale)
+        m:Show()
+    end
+end
+
+local refreshSigns = refresh
+refresh = function()
+    refreshSigns()
+    refreshEntrances()
+end
+M.Refresh = function() refresh() end
+
+function M:Report()
+    local P = ns.Debug.Print
+    local map = WorldMapFrame
+    local id = map and map.GetMapID and map:GetMapID()
+    if not id then P(L("Weltkarte: keine Karte offen.")) return end
+    P(L("Weltkarte %d: %d Eingänge, %d angrenzende Gebiete, Blizzards Eingänge %s"):format(id, #M.Entrances(id),
+        #M.Neighbors(id), blizzardEntrancesShown(map) and L("an") or L("aus")))
+end
 
 function M:Apply()
     if cfg().dungeons and C_CVar and C_CVar.SetCVar then
