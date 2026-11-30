@@ -161,3 +161,9 @@
   - Blizzards Lasche am linken Bildschirmrand ist weg. Ein Knopf „Gruppe“ bzw. „Raid“ öffnet die Gruppen-Steuerung (Markierungen, Bereitschaftscheck, Rollen) direkt darunter und schließt sie wieder.
   - Der Knopf erscheint nur in einer Gruppe und lässt sich verschieben.
   - Das Fenster selbst ist gestaltet: Fläche, Haarlinien statt der Trenner, Borometer-Schrift, Knöpfe und Klappmenüs.
+- Post im Detail (Skin „Post: Briefe und Anhänge“):
+  - Posteingang: Pergament aus, Zeilen ohne Rahmen mit Haarlinie, Borometer-Slots, Blätterpfeile gedämpft.
+  - Brief schreiben: Briefpapier und Trennbalken aus, Schreibfeld als dunkle Mulde, Anhänge als Slots, Geldfeld als Borometer-Feld.
+  - Brief lesen: Briefpapier aus, Text in einer Mulde, Anhänge als Slots.
+  - Brief- und Rechnungstext ist hell statt dunkelbraun.
+- Dialoge (z. B. „Sekunden bis zum Beenden“): Die roten Knöpfe sind Borometer-Knöpfe.

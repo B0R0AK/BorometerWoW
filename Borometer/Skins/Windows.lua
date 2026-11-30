@@ -125,6 +125,17 @@ Skin:Register("StaticPopups", "Blizzard_StaticPopup_Game", function()
         local popup = _G["StaticPopup" .. i]
         if Skin.IsWidget(popup) then
             Skin.Window(popup, { noTitle = true, hide = { "BG", "Top", "Bottom" } })
+            -- Its buttons (StaticPopupButtonTemplate: red dialog-box textures, no Left/Middle/Right,
+            -- so the walk did not know them; wish 30.11.2026) become Borometer buttons.
+            local box = popup.ButtonContainer
+            for _, b in ipairs(Skin.IsWidget(box) and type(box.Buttons) == "table" and box.Buttons or {}) do
+                if Skin.IsWidget(b) then Skin.Button(b) end
+            end
+            if Skin.IsWidget(popup.ExtraButton) then Skin.Button(popup.ExtraButton) end
+            for j = 1, 4 do
+                local b = _G["StaticPopup" .. i .. "Button" .. j]
+                if Skin.IsWidget(b) then Skin.Button(b) end
+            end
         end
     end
 end)

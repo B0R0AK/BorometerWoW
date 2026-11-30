@@ -56,6 +56,7 @@ ns.SkinLabels = {
 
         GameMenuFrame = { "Spielmenü", "System" },
         Legacy = { "Vermächtnis (Legacy)", "System" },
+        MailDetails = { "Post: Briefe und Anhänge", "Händler & Post" },
         SettingsPanel = { "Einstellungen", "System" },
         AddonList = { "Addon-Liste", "System" },
         ChatConfigFrame = { "Chat-Einstellungen", "System" },
