@@ -22,14 +22,33 @@ local UNITS = {
     { key = "target", unit = "target", label = "Ziel", pos = { "CENTER", "CENTER", 280, -180 } },
     { key = "tot", unit = "targettarget", label = "Ziel des Ziels", pos = { "CENTER", "CENTER", 470, -180 } },
     { key = "focus", unit = "focus", label = "Fokus", pos = { "CENTER", "CENTER", 280, -80 } },
+    -- More frames (wish 30.11.2026): pet, party 1-4, boss 1-5. Party and boss hang in a column
+    -- under one movable anchor each.
+    { key = "pet", unit = "pet", label = "Begleiter", pos = { "CENTER", "CENTER", -280, -240 }, group = "pet" },
 }
+for i = 1, 4 do
+    UNITS[#UNITS + 1] = { key = "party" .. i, unit = "party" .. i, label = "Gruppe " .. i, group = "party", index = i }
+end
+for i = 1, 5 do
+    UNITS[#UNITS + 1] = { key = "boss" .. i, unit = "boss" .. i, label = "Boss " .. i, group = "boss", index = i }
+end
 M.UNITS = UNITS
+local GROUP_POS = { party = { "LEFT", "LEFT", 40, 80 }, boss = { "RIGHT", "RIGHT", -260, 120 } }
 
 local function frameDefaults(key)
-    local small = key == "tot"
-    return { width = small and 130 or 230, health = small and 18 or 24, power = small and 0 or 6 }
+    local small = key == "tot" or key == "pet"
+    local mid = key:find("^party") or key:find("^boss")
+    -- showName/showHealth/showLevel/showPower: texts per frame (wish 30.11.2026); textSize 0 = auto.
+    return { width = small and 130 or (mid and 180 or 230), health = small and 18 or (mid and 22 or 24),
+        power = (key == "tot") and 0 or (small and 4 or (mid and 5 or 6)),
+        showName = true, showHealth = not small, showLevel = not small and not mid, showPower = false,
+        textSize = 0, layout = "split" }
 end
 local defaults = { enabled = true, text = "percent", classColor = true, style = "flat", frames = {},
+    -- Colours (wish 30.11.2026): health class | reaction | fixed | gradient; fixed colour; lane
+    -- (the empty part) comb | pitch | loss (dark red); power type | accent; bar texture.
+    colorMode = nil, fixedColor = "jade", lane = "comb", powerColor = "type", barTexture = "flat",
+    pet = true, party = true, partyInRaid = false, boss = true, groupGap = 8,
     -- Cast bars (wish 30.11.2026), Modules/OwnFrames/CastBar.lua.
     cast = { player = true, target = true, focus = true, height = 14, icon = true, name = true, time = true,
         hideBlizzardPlayer = true },
@@ -39,7 +58,15 @@ for _, u in ipairs(UNITS) do defaults.frames[u.key] = frameDefaults(u.key) end
 ns.Config:Register("ownframes", defaults)
 
 local function cfg() return ns.Config:Get("ownframes") end
+-- The old switch classColor decides until a colour mode is chosen.
+local function colorMode()
+    local o = cfg()
+    return o.colorMode or (o.classColor and "class" or "reaction")
+end
+M.ColorMode = colorMode
 function M.FrameConfig(key)
+    -- Party 1-4 share one setting, boss 1-5 another.
+    key = key:find("^party") and "party" or (key:find("^boss") and "boss" or key)
     local f = cfg().frames
     f[key] = f[key] or frameDefaults(key)
     for k, v in pairs(frameDefaults(key)) do if f[key][k] == nil then f[key][k] = v end end
@@ -49,8 +76,12 @@ end
 local frames = {}
 local plain = function(v) return v ~= nil and not ns.IsSecret(v) end
 
+local FIXED = { jade = C.pos, gold = C.gold, frost = C.info, crimson = C.neg, smoke = Theme.seriesRest }
+M.FIXED = FIXED
 local function healthColor(unit)
-    if cfg().classColor then
+    local mode = colorMode()
+    if mode == "fixed" then return FIXED[cfg().fixedColor] or C.pos end
+    if mode == "class" then
         local isPlayer = UnitIsPlayer(unit)
         if plain(isPlayer) and isPlayer then
             local _, class = UnitClass(unit)
@@ -115,6 +146,12 @@ local function updateHealth(f)
     if not UnitExists(u) then return end
     f.health:SetMinMaxValues(0, UnitHealthMax(u))
     f.health:SetValue(UnitHealth(u))
+    -- Gradient by health: a colour curve evaluated by the engine (the colour may be secret; it
+    -- goes straight into the bar texture).
+    if colorMode() == "gradient" and M.curve and UnitHealthPercent then
+        local col = UnitHealthPercent(u, true, M.curve)
+        if col and col.GetRGBA then f.health:GetStatusBarTexture():SetVertexColor(col:GetRGBA()) end
+    end
     updateAbsorb(f)
     local mode = cfg().text
     local text = ""
@@ -139,8 +176,11 @@ local function updatePower(f)
     if not UnitExists(u) then return end
     f.power:SetMinMaxValues(0, UnitPowerMax(u))
     f.power:SetValue(UnitPower(u))
-    local c = powerColor(u)
+    local c = cfg().powerColor == "accent" and C.amber or powerColor(u)
     f.power:SetStatusBarColor(c[1], c[2], c[3])
+    if f.powerText and f.powerText:IsShown() then
+        f.powerText:SetText(AbbreviateLargeNumbers and AbbreviateLargeNumbers(UnitPower(u)) or "")
+    end
 end
 
 local updateAuras  -- below, with the aura buttons
@@ -152,6 +192,7 @@ local function updateAll(f)
     if plain(level) and level <= 0 then f.level:SetText("??") else f.level:SetText(level) end
     local c = healthColor(u)
     f.health:SetStatusBarColor(c[1], c[2], c[3])
+    if colorMode() == "gradient" then f.health:GetStatusBarTexture():SetVertexColor(1, 1, 1, 1) end
     if f.portrait and f.portrait:IsShown() and SetPortraitTexture then SetPortraitTexture(f.portrait, u) end
     updateHealth(f)
     updatePower(f)
@@ -204,7 +245,7 @@ local function styleOf() return STYLES[cfg().style] or STYLES.flat end
 -- Layout of one frame from its settings (out of combat: the frame is protected).
 local function layout(f)
     local o, S = M.FrameConfig(f.key), styleOf()
-    local small = f.key == "tot"
+    local small = f.key == "tot" or f.key == "pet"
     local powerH = o.power > 0 and math.min(o.power, S.powerMax or o.power) or 0
     local hasPower = powerH > 0 and f.power ~= nil
     local size = math.max(10, math.min(15, o.health - 8))
@@ -217,7 +258,15 @@ local function layout(f)
     f.metalPlate:SetShown(S.metal and true or false)
     f.plate:SetFill(C.pitch, S.alpha)
     f.plate:SetRing(S.ring == false and { 0, 0, 0, 0 } or (S.ring or C.hairStrong))
-    for _, lane in ipairs(f.lanes) do lane:SetAlpha(S.lane) end
+    -- Lane (the empty part of the bars) and bar texture from the colour settings.
+    local laneC = (cfg().lane == "pitch" and C.pitch) or (cfg().lane == "loss" and { 0.32, 0.08, 0.06 }) or C.comb
+    local tex = ns.Look and ns.Look.BarPath and ns.Look:BarPath(cfg().barTexture) or Theme.bar
+    for _, lane in ipairs(f.lanes) do
+        lane:SetColorTexture(laneC[1], laneC[2], laneC[3], 1)
+        lane:SetAlpha(S.lane)
+    end
+    f.health:SetStatusBarTexture(tex)
+    if f.power then f.power:SetStatusBarTexture(tex) end
 
     f.portrait:SetShown(pw > 0)
     f.portraitPlate:SetShown(pw > 0)
@@ -245,9 +294,13 @@ local function layout(f)
     end
 
     -- Texts: in the bar (flat, portrait, compact), the name above it (metal), all above it (glass).
+    -- Per frame (wish 30.11.2026): name, health, level and power text on/off, own size, and the
+    -- layout: split (name left, health right), reverse (health left, name right), center (name
+    -- centred, health under it in the power bar's place is not used: health beside the level).
     f.name:ClearAllPoints()
     f.level:ClearAllPoints()
     f.hpText:ClearAllPoints()
+    local lay = o.layout or "split"
     if headH > 0 then
         f.name:SetPoint("BOTTOMLEFT", f.health, "TOPLEFT", 1, 3)
         f.level:SetPoint("LEFT", f.name, "RIGHT", 6, 0)
@@ -257,12 +310,27 @@ local function layout(f)
             f.hpText:SetPoint("RIGHT", f.health, "RIGHT", -6, 0)
         end
         f.name:SetPoint("RIGHT", f.health, "RIGHT", -70, 0)
+        f.name:SetJustifyH("LEFT")
+    elseif lay == "center" then
+        f.name:SetPoint("LEFT", f.health, "LEFT", 6, 0)
+        f.name:SetPoint("RIGHT", f.health, "RIGHT", -6, 0)
+        f.name:SetJustifyH("CENTER")
+        f.level:SetPoint("LEFT", f.health, "LEFT", 6, 0)
+        f.hpText:SetPoint("RIGHT", f.health, "RIGHT", -6, 0)
+    elseif lay == "reverse" then
+        f.hpText:SetPoint("LEFT", f.health, "LEFT", 6, 0)
+        f.level:SetPoint("RIGHT", f.health, "RIGHT", -6, 0)
+        f.name:SetPoint("RIGHT", f.level, "LEFT", -6, 0)
+        f.name:SetPoint("LEFT", f.health, "LEFT", 64, 0)
+        f.name:SetJustifyH("RIGHT")
     else
         f.name:SetPoint("LEFT", f.health, "LEFT", 6, 0)
         f.name:SetPoint("RIGHT", f.health, "RIGHT", -64, 0)
+        f.name:SetJustifyH("LEFT")
         f.level:SetPoint("RIGHT", f.health, "RIGHT", -6, 0)
         f.hpText:SetPoint("RIGHT", f.level, "LEFT", -6, 0)
     end
+    if (o.textSize or 0) > 0 then size = o.textSize end
     if S.nameDisplay and not small then
         f.name:SetFont(Theme.display, size + 2, Theme:Flags("OUTLINE"))
     else
@@ -270,8 +338,14 @@ local function layout(f)
     end
     f.hpText:SetFont(Theme.bodyBold, size, Theme:Flags(""))
     f.level:SetFont(Theme.display, size, Theme:Flags("OUTLINE"))
-    f.hpText:SetShown(not small)
-    f.level:SetShown(not small)
+    f.name:SetShown(o.showName ~= false)
+    f.hpText:SetShown(o.showHealth ~= false)
+    f.level:SetShown(o.showLevel ~= false)
+    if f.powerText then
+        local showP = o.showPower and hasPower and powerH >= 8
+        f.powerText:SetShown(showP and true or false)
+        f.powerText:SetFont(Theme.bodyBold, math.max(8, math.min(12, powerH - 1)), Theme:Flags("OUTLINE"))
+    end
 end
 
 local function bar(parent, level)
@@ -284,6 +358,24 @@ local function bar(parent, level)
     parent.lanes = parent.lanes or {}
     parent.lanes[#parent.lanes + 1] = lane
     return b
+end
+
+-- Party and boss frames hang in a column under one movable anchor per group.
+local anchors = {}
+function M.PlaceInGroup(f, u)
+    local a = anchors[u.group]
+    if not a then
+        a = CreateFrame("Frame", "BorometerUnitGroup_" .. u.group, UIParent)
+        a:SetSize(180, 20)
+        anchors[u.group] = a
+        ns.Mover:Register(a, "Unit_" .. u.group, GROUP_POS[u.group], L(u.group == "party" and "Gruppe" or "Boss"))
+    end
+    local o = M.FrameConfig(u.key)
+    a:SetSize(o.width, 20)
+    local gap = cfg().groupGap or 8
+    local h = o.health + (o.power > 0 and (o.power + 1) or 0) + 4
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", a, "TOPLEFT", 0, -(u.index - 1) * (h + gap))
 end
 
 local function build(u)
@@ -334,7 +426,14 @@ local function build(u)
             f.calc = calc
         end
     end
-    if u.key ~= "tot" then f.power = bar(f, 1) end
+    if u.key ~= "tot" then
+        f.power = bar(f, 1)
+        f.powerText = f.power:CreateFontString(nil, "OVERLAY")
+        f.powerText:SetFont(Theme.bodyBold, 9, "OUTLINE")
+        f.powerText:SetPoint("RIGHT", f.power, "RIGHT", -4, 0)
+        f.powerText:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
+        f.powerText:Hide()
+    end
     local text = CreateFrame("Frame", nil, f)
     text:SetAllPoints(f)
     text:SetFrameLevel(f:GetFrameLevel() + 4)
@@ -348,8 +447,19 @@ local function build(u)
         fs:SetShadowOffset(1, -1)
     end
     layout(f)
-    ns.Mover:Register(f, "Unit_" .. u.key, u.pos, L(u.label))
-    if u.unit ~= "player" then RegisterUnitWatch(f) end
+    if u.group == "party" or u.group == "boss" then
+        M.PlaceInGroup(f, u)
+    else
+        ns.Mover:Register(f, "Unit_" .. u.key, u.pos, L(u.label))
+    end
+    if u.group == "party" then
+        -- Party frames: hidden in a raid unless wanted (state driver, secure).
+        local cond = cfg().partyInRaid and ("[@" .. u.unit .. ",exists] show; hide")
+            or ("[group:raid] hide; [@" .. u.unit .. ",exists] show; hide")
+        RegisterStateDriver(f, "visibility", cond)
+    elseif u.unit ~= "player" then
+        RegisterUnitWatch(f)
+    end
     f:RegisterUnitEvent("UNIT_HEALTH", u.unit)
     f:RegisterUnitEvent("UNIT_MAXHEALTH", u.unit)
     f:RegisterUnitEvent("UNIT_ABSORB_AMOUNT_CHANGED", u.unit)
@@ -365,6 +475,7 @@ local function build(u)
         f.auraHolder:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -3)
         f.auraHolder:SetSize(10, 10)
     end
+    if u.unit == "pet" then f:RegisterUnitEvent("UNIT_PET", "player") end
     f:SetScript("OnEvent", function(self, event)
         if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" or event == "UNIT_ABSORB_AMOUNT_CHANGED" then updateHealth(self)
         elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then updatePower(self)
@@ -406,6 +517,10 @@ local function disableBlizzard()
         PlayerFrame:UnregisterAllEvents()
         PlayerFrame:SetParent(hidden)
     end
+    -- Blizzard's party and boss frames, when Borometer shows its own (raid-style party frames
+    -- are Blizzard's raid frames and stay).
+    if cfg().party and ns.Skin.IsWidget(PartyFrame) then PartyFrame:SetParent(hidden) end
+    if cfg().boss and ns.Skin.IsWidget(BossTargetFrameContainer) then BossTargetFrameContainer:SetParent(hidden) end
     for key, name in pairs({ target = "TargetFrame", focus = "FocusFrame" }) do
         local f = _G[name]
         if ns.Skin.IsWidget(f) then
@@ -423,6 +538,9 @@ function M:Apply()
             layout(f)
             updateAll(f)
         end
+        for _, u in ipairs(UNITS) do
+            if (u.group == "party" or u.group == "boss") and frames[u.key] then M.PlaceInGroup(frames[u.key], u) end
+        end
     end)
 end
 
@@ -435,7 +553,19 @@ function M:OnEnable()
         ns.Combat:Defer(function() M:OnEnable() end)
         return
     end
-    for _, u in ipairs(UNITS) do build(u) end
+    for _, u in ipairs(UNITS) do
+        if not u.group or cfg()[u.group] then build(u) end
+    end
+    -- Gradient colour curve for "health by health": red at 0, amber at 50, jade at 100 %.
+    if C_CurveUtil and C_CurveUtil.CreateColorCurve and CreateColor then
+        local ok, curve = pcall(C_CurveUtil.CreateColorCurve)
+        if ok and curve then
+            pcall(curve.AddPoint, curve, 0, CreateColor(C.neg[1], C.neg[2], C.neg[3], 1))
+            pcall(curve.AddPoint, curve, 0.5, CreateColor(C.amber[1], C.amber[2], C.amber[3], 1))
+            pcall(curve.AddPoint, curve, 1, CreateColor(C.pos[1], C.pos[2], C.pos[3], 1))
+            M.curve = curve
+        end
+    end
     disableBlizzard()
     ns.Events:Register("PLAYER_TARGET_CHANGED", self, function()
         if frames.target then updateAll(frames.target) end
@@ -446,6 +576,12 @@ function M:OnEnable()
         if unit == "target" and frames.tot then updateAll(frames.tot) end
     end)
     ns.Events:Register("PLAYER_ENTERING_WORLD", self, function() for _, f in pairs(frames) do updateAll(f) end end)
+    ns.Events:Register("GROUP_ROSTER_UPDATE", self, function()
+        for k, f in pairs(frames) do if k:find("^party") then updateAll(f) end end
+    end)
+    ns.Events:Register("INSTANCE_ENCOUNTER_ENGAGE_UNIT", self, function()
+        for k, f in pairs(frames) do if k:find("^boss") then updateAll(f) end end
+    end)
     -- The target of target has no unit events of its own: a light poll, only while it shows.
     local tot = frames.tot
     if tot then

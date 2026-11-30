@@ -1083,6 +1083,22 @@ test("cast bar: secret cast values go straight into engine widgets", function()
     UnitExists, UnitCastingInfo, UnitChannelInfo, UnitCastingDuration = oldExists, oldCast, oldChan, oldDur
 end)
 
+test("own unit frames: pet, party and boss frames, shared settings, colour modes, texts per frame", function()
+    local OF = ns.OwnFramesModule
+    assert(BorometerUnit_pet and BorometerUnit_party1 and BorometerUnit_boss5, "more frames built")
+    assert(BorometerUnit_party2.stateDriver and BorometerUnit_party2.stateDriver[2]:find("group:raid"), "party hidden in a raid")
+    assert(OF.FrameConfig("party3") == OF.FrameConfig("party"), "party frames share a setting")
+    local o = ns.Config:Get("ownframes")
+    o.colorMode, o.fixedColor = "fixed", "gold"
+    local fp = OF.FrameConfig("player")
+    fp.showLevel, fp.layout = false, "reverse"
+    OF:Apply()
+    assert(BorometerUnit_player.level.shown == false, "level text off")
+    fp.showLevel, fp.layout = true, "split"
+    o.colorMode = nil
+    OF:Apply()
+end)
+
 -- design system (Borometer DESIGN.md) ----------------------------------------------------
 test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local owner, made = S.newWidget(), {}

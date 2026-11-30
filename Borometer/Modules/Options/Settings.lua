@@ -536,7 +536,6 @@ local function buildOwnFrames()
     function on:Refresh() self:Refresh0(ns.Config:Get("ownframes").enabled ~= start and L("nach /reload") or nil) end
     s.row("Design", UI.Choice(f, { { "flat", "Flach" }, { "portrait", "Mit Porträt" }, { "metal", "Glühendes Metall" },
         { "glass", "Glas" }, { "compact", "Kompakt" } }, cfgGet("ownframes", "style"), cfgSet("ownframes", "style"), apply))
-    s.check("Leben in Klassenfarbe (sonst Reaktion)", cfgGet("ownframes", "classColor"), cfgSet("ownframes", "classColor"), apply)
     s.row("Lebenstext", UI.Choice(f, { { "percent", "Prozent" }, { "value", "Zahl" }, { "both", "Beides" },
         { "none", "Aus" } }, cfgGet("ownframes", "text"), cfgSet("ownframes", "text"), apply))
 
@@ -560,13 +559,44 @@ local function buildOwnFrames()
     s.check("Restzeit", cg("time"), cs("time"), castApply)
     s.check("Blizzards Zauberleiste des Spielers ausblenden", cg("hideBlizzardPlayer"), cs("hideBlizzardPlayer"), castApply)
 
-    s.section("Größe je Fenster")
-    s.row("Fenster", UI.Choice(f, { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel des Ziels" },
-        { "focus", "Fokus" } }, function() return selected end, function(v) selected = v end, function() s.refresh() end))
+    s.section("Farben")
+    local function og(k) return cfgGet("ownframes", k) end
+    local function os_(k) return cfgSet("ownframes", k) end
+    s.row("Lebensfarbe", UI.Choice(f, { { "class", "Klasse" }, { "reaction", "Reaktion" }, { "fixed", "Fest" },
+        { "gradient", "Nach Leben" } }, function() return OF.ColorMode() end, os_("colorMode"), apply))
+    s.row("Feste Farbe", UI.Choice(f, { { "jade", "Jade" }, { "gold", "Gold" }, { "frost", "Frost" }, { "crimson", "Karmin" },
+        { "smoke", "Rauch" } }, og("fixedColor"), os_("fixedColor"), apply))
+    s.row("Hintergrund", UI.Choice(f, { { "comb", "Dunkel" }, { "pitch", "Schwarz" }, { "loss", "Verlust (rot)" } },
+        og("lane"), os_("lane"), apply))
+    s.row("Kraftfarbe", UI.Choice(f, { { "type", "Nach Art" }, { "accent", "Akzent" } }, og("powerColor"), os_("powerColor"), apply))
+    s.row("Balkentextur", UI.Dropdown(f, 220, function() return ns.Look:BarChoices() end, og("barTexture"),
+        os_("barTexture"), apply))
+
+    s.section("Je Fenster", "Größe und Texte; die vier Gruppenfenster und die fünf Bossfenster teilen sich eine Einstellung")
+    s.row("Fenster", UI.Choice(f, { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel d. Ziels" },
+        { "focus", "Fokus" }, { "pet", "Begleiter" }, { "party", "Gruppe" }, { "boss", "Boss" } },
+        function() return selected end, function(v) selected = v end, function() s.refresh() end))
     s.row("Breite", UI.Stepper(f, function() return fc().width end, function(v) fc().width = v end, 80, 400, 5, px, apply))
     s.row("Lebensbalken", UI.Stepper(f, function() return fc().health end, function(v) fc().health = v end, 10, 60, 1, px, apply))
     s.row("Kraftbalken", UI.Stepper(f, function() return fc().power end, function(v) fc().power = v end, 0, 20, 1,
         function(v) return v == 0 and L("Aus") or px(v) end, apply))
+    local function fg(k) return function() return fc()[k] end end
+    local function fs_(k) return function(v) fc()[k] = v end end
+    s.check("Name", fg("showName"), fs_("showName"), apply)
+    s.check("Leben als Text", fg("showHealth"), fs_("showHealth"), apply)
+    s.check("Stufe", fg("showLevel"), fs_("showLevel"), apply)
+    s.check("Kraft als Text (ab 8 px Kraftbalken)", fg("showPower"), fs_("showPower"), apply)
+    s.row("Anordnung", UI.Choice(f, { { "split", "Name links" }, { "reverse", "Name rechts" }, { "center", "Mitte" } },
+        fg("layout"), fs_("layout"), apply))
+    s.row("Schriftgröße", UI.Stepper(f, fg("textSize"), fs_("textSize"), 0, 20, 0.5,
+        function(v) return v == 0 and L("Auto") or ("%s pt"):format(v) end, apply))
+
+    s.section("Weitere Fenster", "Ein- und Ausschalten wirkt nach /reload")
+    s.check("Begleiter", og("pet"), os_("pet"))
+    s.check("Gruppe (1–4)", og("party"), os_("party"))
+    s.check("Gruppe auch im Schlachtzug zeigen", og("partyInRaid"), os_("partyInRaid"))
+    s.check("Bossfenster (1–5)", og("boss"), os_("boss"))
+    s.row("Abstand untereinander", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 40, 1, px, apply))
     s.button("Verschieben", 140, function()
         if ns.Hub then ns.Hub:ToggleMovers() end
     end)

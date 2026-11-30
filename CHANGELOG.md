@@ -201,3 +201,7 @@
   - Bernsteinfarben, grau mit heller Kante, wenn der Zauber nicht unterbrechbar ist. Kanalisierte Zauber laufen rückwärts.
   - Auch im Kampf: Die Zauber anderer sind geheim, deshalb treibt die Engine den Balken über Blizzards Zeitobjekte an.
   - Blizzards eigene Zauberleiste des Spielers lässt sich ausblenden. Die Auren von Ziel und Fokus rücken unter die Zauberleiste.
+- Eigene Einheitenfenster, mehr Einstellungen:
+  - Farben: Lebensfarbe nach Klasse, Reaktion, fest (Jade, Gold, Frost, Karmin, Rauch) oder nach Leben (Verlauf rot → bernstein → grün, auch im Kampf), Hintergrund dunkel, schwarz oder rot für verlorenes Leben, Kraftfarbe nach Art oder Akzent, Balkentextur auch aus LibSharedMedia.
+  - Texte je Fenster: Name, Leben, Stufe und Kraft als Text einzeln, Anordnung (Name links, rechts, Mitte) und Schriftgröße.
+  - Neue Fenster: Begleiter, Gruppe 1–4 (im Schlachtzug ausgeblendet, wahlweise sichtbar) und Boss 1–5. Gruppe und Boss stehen untereinander, verschiebbar als Block, mit Abstand. Blizzards Gruppen- und Bossfenster sind dann aus, raidartige Gruppenfenster bleiben Blizzards.
