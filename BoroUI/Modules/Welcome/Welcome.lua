@@ -297,7 +297,13 @@ end
 -- and Questie (its tracker keeps a saved location).
 W.ADDON_PLACES = {
     -- Details: window 1 bottom right above the bars; a second window linked below follows it.
-    Details = function()
+    Details = function(role)
+        -- Two linked windows in the BoroUI skin, showing what the role watches (Skins/Details.lua):
+        -- healer healing above and damage below, tank damage done above and damage taken below,
+        -- damage dealers damage done above and healing below.
+        local shows = { healer = { { 2, 1 }, { 1, 1 } }, tank = { { 1, 1 }, { 1, 3 } }, dps = { { 1, 1 }, { 2, 1 } } }
+        local pick = shows[role] or shows.dps
+        if ns.DetailsSkin and ns.DetailsSkin.CreateLinked then ns.DetailsSkin.CreateLinked(pick[1], pick[2]) end
         local D = rawget(_G, "Details")
         if not (D and type(D.GetInstance) == "function" and type(D.tabela_instancias) == "table") then return end
         local w1, w2 = D:GetInstance(1), D:GetInstance(2)
@@ -357,7 +363,7 @@ local function placeAddons()
     BorometerDB.placeAddons[ns.charKey] = nil
     for addon, fn in pairs(W.ADDON_PLACES) do
         if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(addon) then
-            ns.Debug.Guard("Welcome:" .. addon, fn)
+            ns.Debug.Guard("Welcome:" .. addon, fn, todo)
         end
     end
 end

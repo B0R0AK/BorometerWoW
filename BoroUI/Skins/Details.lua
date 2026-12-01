@@ -350,7 +350,10 @@ end
 -- this skin, grouped by Details' own window snap (instance:MakeInstanceGroup; sides are
 -- {left, bottom, right, top}, each the id of the window on that side). Window 2 is created when
 -- it does not exist (Details:CreateInstance with `true` = the next free id) or switched on.
-function D.CreateLinked()
+-- show1/show2: { attribute, sub attribute } of each window (Details: attribute 1 damage with sub 1
+-- done, 3 taken; attribute 2 healing with sub 1 done); default damage done above, healing below.
+function D.CreateLinked(show1, show2)
+    show1, show2 = show1 or { 1, 1 }, show2 or { 2, 1 }
     if not (ready() and type(Details.GetInstance) == "function") then return false end
     if not (Details.skins and Details.skins[D.NAME]) then D.Install() end
     ns.Combat:Defer(function()
@@ -367,8 +370,8 @@ function D.CreateLinked()
         pcall(take, w1)
         pcall(take, w2)
         -- What each shows: damage done above, healing done below (current segment).
-        if type(w1.SetDisplay) == "function" then pcall(w1.SetDisplay, w1, w1.segmento or 0, 1, 1) end
-        if type(w2.SetDisplay) == "function" then pcall(w2.SetDisplay, w2, w2.segmento or 0, 2, 1) end
+        if type(w1.SetDisplay) == "function" then pcall(w1.SetDisplay, w1, w1.segmento or 0, show1[1], show1[2]) end
+        if type(w2.SetDisplay) == "function" then pcall(w2.SetDisplay, w2, w2.segmento or 0, show2[1], show2[2]) end
         -- Window 1 stays where it is; window 2 goes below it (window 1 on window 2's top side).
         local linked = false
         if type(w2.MakeInstanceGroup) == "function" then
