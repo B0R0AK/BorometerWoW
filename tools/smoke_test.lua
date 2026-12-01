@@ -3179,6 +3179,21 @@ test("Details: BoroUI skin through Details' own skin interface", function()
     fill:SetVertexColor(1, 1, 1, 1)
     local lum = 0.299 * vc[1] + 0.587 * vc[2] + 0.114 * vc[3]
     assert(lum <= 0.551 and vc[1] < 1, "white bar darkened: " .. lum)
+    -- Two linked windows: window 2 created, both skinned, damage and healing, grouped below.
+    local w2, grouped, shown = nil, nil, {}
+    local function window(id)
+        return { meu_id = id, skin = "", barras = {}, IsEnabled = function() return true end,
+            ChangeSkin = function(self, name) self.skin = name end,
+            SetDisplay = function(self, seg, attr) shown[id] = attr end,
+            MakeInstanceGroup = function(self, sides) grouped = sides; return true end }
+    end
+    local w1 = window(1)
+    Details.GetInstance = function(_, id) return id == 1 and w1 or w2 end
+    Details.CreateInstance = function(_, flag) assert(flag == true) w2 = window(2) return w2 end
+    assert(ns.DetailsSkin.CreateLinked())
+    assert(w2 and w1.skin == "BoroUI" and w2.skin == "BoroUI", "both windows skinned")
+    assert(shown[1] == 1 and shown[2] == 2, "damage above, healing below")
+    assert(grouped and grouped[4] == 1, "window 1 on top of window 2")
     -- Windows with another skin keep Details' colours.
     inst.skin = "Minimalistic"
     fill:SetVertexColor(1, 1, 1, 1)

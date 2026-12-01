@@ -193,6 +193,42 @@ function D.ApplyToAll()
     end)
 end
 
+-- Two linked windows (wish 01.12.2026): window 1 damage, window 2 healing below it, both with
+-- this skin, grouped by Details' own window snap (instance:MakeInstanceGroup; sides are
+-- {left, bottom, right, top}, each the id of the window on that side). Window 2 is created when
+-- it does not exist (Details:CreateInstance with `true` = the next free id) or switched on.
+function D.CreateLinked()
+    if not (Details and type(Details.GetInstance) == "function") then return false end
+    if not (Details.skins and Details.skins[D.NAME]) then D.Install() end
+    ns.Combat:Defer(function()
+        local w1 = Details:GetInstance(1)
+        if not w1 then return end
+        if type(w1.IsEnabled) == "function" and not w1:IsEnabled() and w1.EnableInstance then w1:EnableInstance() end
+        local w2 = Details:GetInstance(2)
+        if not w2 and type(Details.CreateInstance) == "function" then w2 = Details:CreateInstance(true) end
+        if type(w2) ~= "table" then
+            ns.Debug.Print(L("Details: zweites Fenster ließ sich nicht anlegen."))
+            return
+        end
+        if type(w2.IsEnabled) == "function" and not w2:IsEnabled() and w2.EnableInstance then w2:EnableInstance() end
+        pcall(take, w1)
+        pcall(take, w2)
+        -- What each shows: damage done above, healing done below (current segment).
+        if type(w1.SetDisplay) == "function" then pcall(w1.SetDisplay, w1, w1.segmento or 0, 1, 1) end
+        if type(w2.SetDisplay) == "function" then pcall(w2.SetDisplay, w2, w2.segmento or 0, 2, 1) end
+        -- Window 1 stays where it is; window 2 goes below it (window 1 on window 2's top side).
+        local linked = false
+        if type(w2.MakeInstanceGroup) == "function" then
+            local ok, res = pcall(w2.MakeInstanceGroup, w2, { false, false, false, w1.meu_id or 1 })
+            linked = ok and res ~= false
+        end
+        ns.Config:Get("detailsskin").version = D.VERSION
+        ns.Debug.Print(linked and L("Details: zwei gekoppelte Fenster (Schaden, darunter Heilung).")
+            or L("Details: zwei Fenster mit BoroUI-Skin; koppeln ließen sie sich nicht, bitte in Details aneinanderziehen."))
+    end)
+    return true
+end
+
 -- Windows that already carry the skin: a newer skin version is taken anew, otherwise the window
 -- is refreshed (fonts registered after Details built its windows come in then).
 local function refreshOwn()

@@ -217,6 +217,15 @@ local function build()
     end)
     details.Refresh = details.Refresh or function() end
     row("Details", details)
+    local linked = UI.Button(panel, "Zwei gekoppelte Details-Fenster", 260, function()
+        if ns.DetailsSkin and Details then
+            ns.DetailsSkin.CreateLinked()
+        else
+            ns.Debug.Print(L("Details ist nicht geladen."))
+        end
+    end)
+    linked.Refresh = linked.Refresh or function() end
+    row("Zwei Fenster", linked)
     y = y - 10
 
     local rule = panel:CreateTexture(nil, "BORDER")
