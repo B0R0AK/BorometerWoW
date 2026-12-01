@@ -3154,6 +3154,17 @@ test("dispel border on every unit frame, edge width, preview sample", function()
     ns.OwnFramesModule.SetPreview(false)
     ns.Config:Get("dispelglow").edge = 2
     DG.Apply()
+    -- The colour lies on the health fill (wish 01.12.2026: the life left stays readable).
+    local DGh = DG._holders.player
+    ns.OwnFramesModule.SetPreview(true)
+    local pf = ns.OwnFramesModule.GetFrame("player")
+    local sample
+    for _, ch in ipairs({ DGh:GetChildren() }) do if ch.wash then sample = ch end end
+    if sample and pf and pf.health then
+        local wp = sample.wash.points and sample.wash.points[1]
+        assert(wp and wp[2] == pf.health:GetStatusBarTexture(), "preview colour on the health fill")
+    end
+    ns.OwnFramesModule.SetPreview(false)
     -- Enemies: own debuffs on them are no dispel (tested 01.12.2026), the container goes invisible.
     local tf = ns.OwnFramesModule.GetFrame("target")
     local savedExists = S.unitExists

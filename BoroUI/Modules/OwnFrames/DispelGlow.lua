@@ -13,7 +13,10 @@ local _, ns = ...
 local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 
-ns.Config:Register("dispelglow", { enabled = true, mode = "mine", wash = 0.22, raid = true, edge = 2 })
+ns.Config:Register("dispelglow", { enabled = true, mode = "mine", wash = 0.22, raid = true, edge = 2,
+    -- Added 01.12.2026 (wish: "nur das Leben einfärben, man sieht nicht, wie viel Leben"): the
+    -- colour lies on the health fill only (health) or on the whole frame (frame, as before).
+    area = "health", healthWash = 0.6 })
 
 local function cfg() return ns.Config:Get("dispelglow") end
 local GROUP = "dispel"
@@ -27,8 +30,12 @@ local holders = {}
 local function filter() return cfg().mode == "mine" and "HARMFUL|RAID" or "HARMFUL" end
 local function candidates() return cfg().mode == "dispellable" and { includeDispelTypes = ALL_TYPES } or nil end
 
+local function washAlpha()
+    if cfg().area == "frame" then return cfg().wash or 0.22 end
+    return cfg().healthWash or 0.6
+end
 local function washColors()
-    local a = cfg().wash or 0.22
+    local a = washAlpha()
     local map = {}
     for name in pairs(ALL_TYPES) do
         local c = DebuffTypeColor and DebuffTypeColor[name]
@@ -41,16 +48,24 @@ end
 local built = setmetatable({}, { __mode = "k" })  -- button -> its edge textures
 local function edgeSize() return math.max(1, math.min(4, cfg().edge or 2)) end
 
-local function build(b, w, h)
+-- The health fill of a frame (BoroUI's f.health, Blizzard's frame.healthBar), or nil.
+local function healthFill(f)
+    local bar = f and (f.health or f.healthBar)
+    if bar and type(bar.GetStatusBarTexture) == "function" then return bar:GetStatusBarTexture() end
+    return nil
+end
+
+local function build(b, w, h, fill)
     b:SetSize(w, h)
     b:EnableMouse(false)
     local S = Enum.CustomAuraButtonDispelTypeTextureStyle
     if not S then return end
     local edges = {}
     built[b] = edges
-    -- The wash: the whole frame, a faint layer of the type's colour.
+    -- The wash: on the health fill (the life left keeps its length, only its colour changes) or
+    -- over the whole frame. Anchored, never measured: the fill's size follows secret values.
     local wash = b:CreateTexture(nil, "OVERLAY", nil, 6)
-    wash:SetAllPoints(b)
+    if cfg().area ~= "frame" and fill then wash:SetAllPoints(fill) else wash:SetAllPoints(b) end
     wash:SetTexture(Theme.bar)
     b:AddDispelTypeTexture(wash, { style = S.PreserveAsset, customDispelColorMap = washColors() })
     -- The frame: 2 px lines on the frame's edge.
@@ -104,7 +119,7 @@ local function create(key, f)
     c:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
     local lay, w, h = layoutOf(f)
     c:AddAuraGroup(GROUP, filter(), {
-        initializeFrame = function(b) ns.Debug.Guard("DispelGlow", build, b, w, h) end,
+        initializeFrame = function(b) ns.Debug.Guard("DispelGlow", build, b, w, h, healthFill(f)) end,
         sortMethod = AuraContainerSortMethod and (AuraContainerSortMethod.UnitFrameDebuff or AuraContainerSortMethod.Expiration),
         candidateFilters = candidates(),
         maxFrameCount = 1,
@@ -150,7 +165,7 @@ local function attach(frame, unit)
         local lay, w, h = layoutOf(frame)
         c:SetUnit(unit)
         c:AddAuraGroup(GROUP, filter(), {
-            initializeFrame = function(b) ns.Debug.Guard("DispelGlow", build, b, w, h) end,
+            initializeFrame = function(b) ns.Debug.Guard("DispelGlow", build, b, w, h, healthFill(frame)) end,
             sortMethod = AuraContainerSortMethod and (AuraContainerSortMethod.UnitFrameDebuff or AuraContainerSortMethod.Expiration),
             candidateFilters = candidates(),
             maxFrameCount = 1,
@@ -262,7 +277,8 @@ function M.Preview(on)
                 s:SetAllPoints(holder)
                 local col = (DebuffTypeColor and DebuffTypeColor.Magic) or { r = 0.2, g = 0.6, b = 1 }
                 s.wash = s:CreateTexture(nil, "OVERLAY", nil, 6)
-                s.wash:SetAllPoints(s)
+                local fill = healthFill(holder:GetParent())
+                if cfg().area ~= "frame" and fill then s.wash:SetAllPoints(fill) else s.wash:SetAllPoints(s) end
                 s.wash:SetColorTexture(col.r, col.g, col.b, 1)
                 s.edges = {}
                 for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", false }, { "BOTTOMLEFT", "BOTTOMRIGHT", false },
@@ -276,7 +292,7 @@ function M.Preview(on)
                 end
                 samples[key] = s
             end
-            s.wash:SetAlpha(cfg().wash or 0.22)
+            s.wash:SetAlpha(washAlpha())
             for _, t in ipairs(s.edges) do
                 if t.vertical then t:SetWidth(edgeSize()) else t:SetHeight(edgeSize()) end
             end

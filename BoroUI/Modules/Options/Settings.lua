@@ -907,9 +907,16 @@ local function buildOwnFrames()
     s.check("Auch Blizzards Schlachtzugsfenster färben", dg("raid"), ds("raid"), dApply)
     s.row("Randstärke", UI.Stepper(f, function() return ns.Config:Get("dispelglow").edge or 2 end, ds("edge"), 1, 4, 1, px,
         dApply))
-    s.row("Schleier", UI.Stepper(f, function() return ns.Config:Get("dispelglow").wash or 0.22 end, ds("wash"), 0, 0.6, 0.02,
+    s.row("Farbe auf", UI.Choice(f, { { "health", "Lebensbalken" }, { "frame", "Ganzes Fenster" } },
+        dg("area"), ds("area"), dApply))
+    -- The strength belongs to the area: on the health fill stronger, over the whole frame faint.
+    local function washKey() return ns.Config:Get("dispelglow").area == "frame" and "wash" or "healthWash" end
+    s.row("Deckkraft der Farbe", UI.Stepper(f, function()
+        local o = ns.Config:Get("dispelglow")
+        return o[washKey()] or (washKey() == "wash" and 0.22 or 0.6)
+    end, function(v) ns.Config:Get("dispelglow")[washKey()] = v end, 0, 1, 0.02,
         function(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end, dApply))
-    s.note("Gilt für alle BoroUI-Einheitenfenster. In der Vorschau zeigen sie eine Magie-Probe; Schilde liegen darüber. Der Schleier wirkt nach /reload.")
+    s.note("Gilt für alle BoroUI-Einheitenfenster und Blizzards Schlachtzugsfenster. Auf dem Lebensbalken färbt sich nur das verbleibende Leben, seine Länge bleibt lesbar. In der Vorschau zeigen die Fenster eine Magie-Probe; Schilde liegen darüber. Fläche und Deckkraft wirken nach /reload.")
 
     s.section("Boss und Ort", "Bossfenster und das Verschieben aller Einheitenfenster")
     s.row("Abstand der Bossfenster", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 60, 1, px, apply, { edit = true }))
