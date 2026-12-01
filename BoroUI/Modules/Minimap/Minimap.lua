@@ -14,7 +14,7 @@ ns.Config:Register("minimap", {
     square = true, head = true, tray = true, button = true,
     -- Added 30.11.2026 (wish: more settings):
     headHeight = 24, zoneFont = "display", zoneSize = 15, zoneColor = "pvp",  -- pvp | text | accent
-    clockSize = 12.5, borderColor = "hair", cardAlpha = 1,                     -- hair | accent | class
+    clockSize = 12.5, clockFont = "body", borderColor = "hair", cardAlpha = 1,                     -- hair | accent | class
     wheelZoom = true, autoZoom = 0,   -- seconds until the map zooms out again; 0 = never
     coords = false,
     trayColumns = 5, traySize = 30,
@@ -847,7 +847,10 @@ styleClock = function()
     if Skin.Once(clock) then Skin.StripTextures(clock) end
     if Skin.IsWidget(TimeManagerClockTicker) then
         Skin.Font(TimeManagerClockTicker, "label", C.inkSoft)
-        TimeManagerClockTicker:SetFont(Theme.body, ns.Config:Get("minimap").clockSize or Theme.fs.sm, Theme:Flags(""))
+        -- Font of the clock (wish 01.12.2026), like the zone name: Anton, the text face or any other.
+        local cf = ns.Config:Get("minimap").clockFont or "body"
+        local face = ns.Look and ns.Look:FontPath(cf) or Theme.body
+        TimeManagerClockTicker:SetFont(face, ns.Config:Get("minimap").clockSize or Theme.fs.sm, Theme:Flags(""))
     end
 end
 

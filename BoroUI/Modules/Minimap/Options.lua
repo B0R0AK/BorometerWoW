@@ -164,6 +164,8 @@ local function build()
     row("Größe des Zonennamens", UI.Stepper(panel, getter("zoneSize"), setter("zoneSize"), 10, 24, 0.5, pt, onChange))
     row("Farbe des Zonennamens", UI.Choice(panel, { { "pvp", "PvP-Farbe" }, { "text", "Hell" }, { "accent", "Akzent" } },
         getter("zoneColor"), setter("zoneColor"), onChange))
+    row("Schrift der Uhr", UI.Dropdown(panel, 200, fontChoices, getter("clockFont"), setter("clockFont"), onChange,
+        function(key) return ns.Look:FontPath(key) end))
     row("Größe der Uhr", UI.Stepper(panel, getter("clockSize"), setter("clockSize"), 9, 20, 0.5, pt, onChange))
     row("Rahmenfarbe", UI.Choice(panel, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
         getter("borderColor"), setter("borderColor"), onChange))
