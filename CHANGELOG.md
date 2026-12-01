@@ -388,3 +388,4 @@
 - Englisch: fehlende Übersetzungen ergänzt (Seitentitel „Allgemein“, Rahmen-Hinweis, Rahmen-Menü, Gruppennamen, /boro-Hilfe); ein neuer Test meldet künftig deutsche Texte ohne englische Fassung.
 - Addon-Tasche bleibt offen, solange die Maus auf ihr oder der Karte ist, und schließt 1,5 s nach dem Verlassen von selbst.
 - Designer: Rechtsklick-Menü schließt bei einem Klick daneben (und mit dem Designer); „+ Element“ sitzt oben rechts in der Vorschau. Buffs und Debuffs: zusätzlich „Nur“ und „Ohne“ mit Zauber-IDs oder Namen (kommagetrennt, alle Ränge). „Nur“ gilt bei Debuffs nur auf Ziel, Fokus und Boss, auf dir und der Gruppe lässt das Spiel es nicht zu.
+- Buffs nach Höchstdauer filtern: „Buffs bis“ unter Einheitenfenster → Auren an der Gruppe und „Bis“ beim Buff-Element im Designer (0 = aus, bis 60 min). Z. B. 60 s: HoTs, Schilde und Schaden-Cooldowns bleiben, auch die von anderen; lange Raid-Buffs wie Mal der Wildnis verschwinden.

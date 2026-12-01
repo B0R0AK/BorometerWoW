@@ -1695,6 +1695,15 @@ test("designer: buffs and debuffs as elements with filter, count and place", fun
     OF:Apply()
     local cb = f.auraEls.buffs.container.groups.buffs.options.candidateFilters
     assert(cb.includeSpellIDs[774] and cb.excludeSpellIDs[17], "buff lists")
+    o.elements.buffs.maxDur = 60
+    OF:Apply()
+    cb = f.auraEls.buffs.container.groups.buffs.options.candidateFilters
+    assert(cb.maxDuration == 60, "longest duration")
+    ns.Config:Get("groupbuffs").maxDur = 90
+    OF.GroupAuras.Apply()
+    local gb = OF.GroupAuras._holders.buffs.party2.container.groups.buffs.options.candidateFilters
+    assert(gb.maxDuration == 90, "party buffs up to 90 s")
+    ns.Config:Get("groupbuffs").maxDur = nil
     o.elements.debuffs.only = { { spell = 6788 } }
     OF:Apply()
     assert(not g.options.candidateFilters or not g.options.candidateFilters.includeSpellIDs, "no only for party debuffs")

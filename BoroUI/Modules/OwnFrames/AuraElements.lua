@@ -70,6 +70,13 @@ local function candidates(key, e, frameKey)
     else
         if m == "own" then c = { isFromPlayerOrPlayerPet = true, maxDuration = 86400 }
         elseif m == "timed" then c = { maxDuration = 86400 } end
+        -- Longest duration shown (wish 01.12.2026: no Mark of the Wild on the group, but damage
+        -- cooldowns and HoTs): any filter, 0 = off. Hides permanent buffs as well.
+        local md = type(e) == "table" and tonumber(e.maxDur) or 0
+        if md and md > 0 then
+            c = c or {}
+            c.maxDuration = md
+        end
     end
     local only = spellSet(type(e) == "table" and e.only)
     local without = spellSet(type(e) == "table" and e.without)

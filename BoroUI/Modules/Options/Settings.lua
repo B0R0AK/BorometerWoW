@@ -831,6 +831,13 @@ local function buildOwnFrames()
     s.check("Nur meine Buffs (HoTs, Schilde)", bg("onlyMine"), bs("onlyMine"), gApply)
     s.row("Buffs je Zeile", UI.Stepper(f, bg("max"), bs("max"), 1, 8, 1, tostring, gApply))
     s.row("Buff-Größe", UI.Stepper(f, bg("size"), bs("size"), 12, 36, 1, px, gApply))
+    -- Longest duration (wish 01.12.2026): e.g. 60 s keeps HoTs and cooldowns, hides raid buffs.
+    s.row("Buffs bis", UI.Stepper(f, function() return ns.Config:Get("groupbuffs").maxDur or 0 end, bs("maxDur"), 0, 3600, 10,
+        function(v)
+            if v <= 0 then return L("Aus") end
+            return v >= 60 and ("%d\194\160min"):format(math.floor(v / 60 + 0.5)) or ("%d\194\160s"):format(v)
+        end, gApply, { edit = true }))
+    s.note("„Buffs bis“ blendet längere Buffs aus, z. B. 60 s: HoTs und Schaden-Cooldowns bleiben, Mal der Wildnis oder Seelenstärke verschwinden. Aus = alle mit Dauer.")
     s.row("Buffs an der Seite", UI.Choice(f, { { "left", "Links" }, { "right", "Rechts" }, { "inside", "Innen" } }, bg("side"), bs("side"), gApply))
 
     -- Frames coloured by a dispellable debuff (Modules/OwnFrames/DispelGlow.lua).

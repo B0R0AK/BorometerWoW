@@ -605,9 +605,21 @@ local function build()
     local grow = UI.Choice(inspector, OF.AURA_GROW or {}, function() return auraGet("grow")() or "right" end,
         auraSet("grow"), redraw)
     grow:SetPoint("TOPLEFT", 0, -168)
-    local timeAura = UI.Check(inspector, 140, "Restzeit", function() return auraGet("time")() and true or false end,
+    local timeAura = UI.Check(inspector, 110, "Restzeit", function() return auraGet("time")() and true or false end,
         auraSet("time"), redraw)
-    timeAura:SetPoint("TOPLEFT", 250, -168)
+    timeAura:SetPoint("TOPLEFT", 230, -168)
+    -- Buffs: longest duration shown (0 = off), e.g. 60 s keeps HoTs and cooldowns, hides raid buffs.
+    local maxLabel = Theme:Text(inspector, nil, C.dim, "label")
+    maxLabel:SetPoint("TOPLEFT", 350, -172)
+    maxLabel:SetText(L("Bis"))
+    local maxDur = UI.Stepper(inspector, function()
+        local e = picked and entry(picked)
+        return e and tonumber(e.maxDur) or 0
+    end, auraSet("maxDur"), 0, 3600, 10, function(v)
+        if v <= 0 then return L("Aus") end
+        return v >= 60 and ("%d\194\160min"):format(math.floor(v / 60 + 0.5)) or ("%d\194\160s"):format(v)
+    end, redraw, { edit = true })
+    maxDur:SetPoint("TOPLEFT", 380, -168)
     -- Spell lists: only these / without these (IDs or names, comma separated, Enter).
     local function listText(list)
         local out = {}
@@ -644,6 +656,7 @@ local function build()
     local withoutLabel, withoutBox = listInput("without", "Ohne", 290)
     local auraParts = { filterLabel, countLabel, count, perLabel, per, grow, timeAura, onlyLabel, onlyBox, withoutLabel,
         withoutBox, onlyBox.hintFs, withoutBox.hintFs }
+    local buffOnly = { maxLabel, maxDur }
 
     -- Content of a free text slot (Texts.lua): what it shows.
     local contentLabel = Theme:Text(inspector, nil, C.dim, "label")
@@ -726,6 +739,8 @@ local function build()
             ch:SetShown(isAura and picked == key)
             if isAura and picked == key then ch:Refresh() end
         end
+        for _, part in ipairs(buffOnly) do part:SetShown(isAura and picked == "buffs") end
+        if isAura and picked == "buffs" then maxDur:Refresh() end
         if isAura then
             count:Refresh() per:Refresh() grow:Refresh() timeAura:Refresh() anyStyle = true
             local e = entry(picked)

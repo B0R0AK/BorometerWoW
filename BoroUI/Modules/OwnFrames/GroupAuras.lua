@@ -39,7 +39,8 @@ local KINDS = {
         -- Own buffs only, and no permanent ones (any maxDuration hides them; one day keeps every
         -- timed aura).
         candidates = function(o)
-            local f = { maxDuration = 86400 }
+            -- Longest duration (maxDur in seconds, 0 = one day): long raid buffs stay out.
+            local f = { maxDuration = (tonumber(o.maxDur) or 0) > 0 and o.maxDur or 86400 }
             if o.onlyMine then f.isFromPlayerOrPlayerPet = true end
             return f
         end },
