@@ -91,27 +91,35 @@ local function skinTab(tab)
     if not isWidget(tab) or tabParts[tab] then return end
     for _, k in ipairs(TAB_ART) do hide(tab[k]) end
     local p = {}
-    p.mark = tab:CreateTexture(nil, "OVERLAY")
+    -- Name and gold line on a frame of their own above the chat (MEDIUM strata, high level, its
+    -- own alpha): on the tab itself they stayed dim after three tries (tested 01.12.2026), under
+    -- whatever Blizzard draws or fades there.
+    p.top = CreateFrame("Frame", nil, tab)
+    p.top:SetAllPoints(tab)
+    p.top:SetFrameStrata("MEDIUM")
+    p.top:SetFrameLevel(math.min(9000, (tab:GetFrameLevel() or 1) + 30))
+    p.top:EnableMouse(false)
+    if p.top.SetIgnoreParentAlpha then p.top:SetIgnoreParentAlpha(true) end
+    p.mark = p.top:CreateTexture(nil, "OVERLAY")
     p.mark:SetTexture(Theme.bar)
     p.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
     p.mark:SetHeight(2)
-    p.mark:SetIgnoreParentAlpha(true)
-    p.label = Theme:Text(tab, nil, C.text, "labelBold")
-    p.label:SetIgnoreParentAlpha(true)
+    p.label = Theme:Text(p.top, nil, C.text, "labelBold")
     p.label:SetWordWrap(false)
     local fs = tab:GetFontString()
     if isWidget(fs) then
+        -- Blizzard's own text, hidden, in the same type: the tab width it measures fits our name
+        -- (with its narrower type the name was cut to "Gene...").
+        Theme:SetRole(fs, "labelBold", C.text)
         p.label:SetPoint("LEFT", fs, "LEFT", 0, 0)
-        p.label:SetPoint("RIGHT", fs, "RIGHT", 0, 0)
-        p.label:SetJustifyH(fs.GetJustifyH and fs:GetJustifyH() or "CENTER")
         fs:SetAlpha(0)
         hooksecurefunc(fs, "SetAlpha", function(self, a) if a and a > 0 then self:SetAlpha(0) end end)
         hooksecurefunc(fs, "SetText", function() syncLabel(tab) end)
     else
         p.label:SetPoint("CENTER")
     end
-    p.mark:SetPoint("BOTTOMLEFT", p.label, "BOTTOMLEFT", 0, -3)
-    p.mark:SetPoint("BOTTOMRIGHT", p.label, "BOTTOMRIGHT", 0, -3)
+    p.mark:SetPoint("TOPLEFT", p.label, "BOTTOMLEFT", 0, -2)
+    p.mark:SetPoint("TOPRIGHT", p.label, "BOTTOMRIGHT", 0, -2)
     tabParts[tab] = p
     if type(tab.SetText) == "function" then hooksecurefunc(tab, "SetText", function() syncLabel(tab) end) end
     tab:HookScript("OnEnter", function(self) p.over = true paintTab(self, p.selected) end)
