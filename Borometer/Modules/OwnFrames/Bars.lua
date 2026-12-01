@@ -9,7 +9,10 @@ local _, ns = ...
 --            exactly that spell (candidate filter includeSpellIDs; Blizzard allows it for helpful
 --            auras on the player and group members), one button sized like the bar; the engine
 --            runs the bar with the aura's duration (SetDurationBar), the name and the remaining
---            time come from it too. Borometer reads no aura data.
+--            time come from it too. Borometer reads no aura data. Up to three per frame; each a
+--            buff or a debuff (wish 01.12.2026). Blizzard matches spell IDs only for buffs on
+--            friendly units and debuffs on hostile ones (never-secret spells excepted); a debuff
+--            bar on the group without a spell takes the player's own first debuff instead.
 -- Both are designer elements with place, width, height and on/off; built and changed out of
 -- combat (the layout runs through ns.Combat:Defer).
 local OF = ns.OwnFramesModule
@@ -19,9 +22,16 @@ local plain = function(v) return v ~= nil and not ns.IsSecret(v) end
 
 OF.BAR_ELEMENTS = {
     { key = "power2", label = "Zweite Kraft" },
-    { key = "buffbar", label = "Buff-Zeitleiste" },
+    { key = "buffbar", label = "Buff-Zeitleiste 1" },
+    { key = "buffbar2", label = "Buff-Zeitleiste 2" },
+    { key = "buffbar3", label = "Buff-Zeitleiste 3" },
 }
+-- Up to three buff timer bars per frame (wish 01.12.2026: "Kann man mehrere Leisten machen?");
+-- the first keeps the key "buffbar" of step 4.
+OF.BUFFBARS = { buffbar = 1, buffbar2 = 2, buffbar3 = 3 }
+local BUFF_KEYS = { "buffbar", "buffbar2", "buffbar3" }
 OF.POWER2_TYPES = { { "mana", "Mana" }, { "class", "Klassenressource" } }
+OF.BUFFBAR_KINDS = { { "buff", "Buff" }, { "debuff", "Debuff" } }
 OF.BUFFBAR_COLORS = { { "frost", "Frost" }, { "jade", "Jade" }, { "crimson", "Rot" }, { "smoke", "Rauch" },
     { "gold", "Gold" } }
 
@@ -36,7 +46,8 @@ local CLASS_POWER = { ROGUE = PT.ComboPoints, DRUID = PT.ComboPoints, PALADIN = 
 -- Default place and size: under the frame, as wide as it.
 function OF.BarDefault(key, w, h)
     if key == "power2" then return 0, -(h + 1), w, 4 end
-    return 0, -(h + 6), w, 12
+    local i = OF.BUFFBARS[key] or 1
+    return 0, -(h + 6 + (i - 1) * 14), w, 12
 end
 
 local function entryOf(o, key)
@@ -169,6 +180,7 @@ OF.buffTestMode = nil
 local function candidates(e)
     local m = OF.buffTestMode
     if m == "all" then return nil end
+    if type(e.spell) ~= "number" then return { isFromPlayerOrPlayerPet = true } end
     local c = { includeSpellIDs = OF.SpellSet(e) }
     if e.mine ~= false then c.isFromPlayerOrPlayerPet = true end
     if m == "spell" then c.isFromPlayerOrPlayerPet = nil end
@@ -177,8 +189,9 @@ local function candidates(e)
 end
 OF.BuffCandidates = candidates
 
-local function buffHolder(f, e)
-    local h = f.buffbar
+local function buffHolder(f, e, key)
+    f.buffbars = f.buffbars or {}
+    local h = f.buffbars[key]
     if h then return h end
     h = CreateFrame("Frame", nil, f)
     h:SetFrameLevel(f:GetFrameLevel() + 3)
@@ -203,12 +216,23 @@ local function buffHolder(f, e)
         local fs = math.max(8, math.min(14, bh - 2))
         btn.bmName:SetFont(Theme.bodyBold, fs, Theme:Flags("OUTLINE"))
         btn.bmTime:SetFont(Theme.display, fs, Theme:Flags("OUTLINE"))
-        btn.bmName:SetShown(en.name ~= false)
+        -- Name and remaining time on or off (wish 01.12.2026). Blizzard owns their shown state
+        -- (secret aspect), so Borometer hides them by alpha; without the name the time sits in
+        -- the middle ("nur die Zahl").
+        local showName, showTime = en.name ~= false, en.time ~= false
+        btn.bmName:SetAlpha(showName and 1 or 0)
+        btn.bmTime:SetAlpha(showTime and 1 or 0)
+        btn.bmTime:ClearAllPoints()
+        if showName then
+            btn.bmTime:SetPoint("RIGHT", btn.bmBar, "RIGHT", -4, 0)
+        else
+            btn.bmTime:SetPoint("CENTER", btn.bmBar, "CENTER", 0, 0)
+        end
     end
     c:SetUnit(f.unit)
     h.unit = f.unit
     local S = AuraContainerSortMethod
-    c:AddAuraGroup("buffbar", "HELPFUL", {
+    c:AddAuraGroup("buffbar", e.kind == "debuff" and "HARMFUL" or "HELPFUL", {
         initializeFrame = function(btn) ns.Debug.Guard("Bars", styleButton, h, btn) end,
         sortMethod = S and (S.Expiration or S.UnitFrameDebuff) or 0,
         candidateFilters = candidates(e),
@@ -218,7 +242,9 @@ local function buffHolder(f, e)
     c:ClearAllPoints()
     c:SetPoint("TOPLEFT", h, "TOPLEFT", 0, 0)
     if c.SetFlowLayoutAnchorPoint then c:SetFlowLayoutAnchorPoint("TOPLEFT") end
-    f.buffbar = h
+    f.buffbars[key] = h
+    h.key = key
+    if key == "buffbar" then f.buffbar = h end
     return h
 end
 
@@ -236,22 +262,26 @@ function OF.LayoutBars(f, o)
             b:Hide()
         end
     end
-    -- Buff timer bar (needs a spell).
-    local eb = entryOf(o, "buffbar")
-    local want = type(eb) == "table" and eb.show and type(eb.spell) == "number"
-    local h = f.buffbar
-    if want then
-        h = buffHolder(f, eb)
-        if not h then return end
-        h.entry = eb
-        local bw, bh = placeBar(f, h, eb, "buffbar", o)
-        local c = h.container
-        pcall(c.SetAuraGroupCandidateFilters, c, "buffbar", candidates(eb))
-        pcall(c.SetAuraGroupLayout, c, "buffbar", { elementSpacing = 0, lineSpacing = 0, elementWidth = bw, elementHeight = bh })
-        for _, btn in ipairs(h.buttons) do ns.Debug.Guard("Bars", h.restyle, btn) end
-        h:Show()
-    elseif h then
-        h:Hide()
+    -- Buff timer bars (each needs a spell).
+    for _, key in ipairs(BUFF_KEYS) do
+        local eb = entryOf(o, key)
+        local want = type(eb) == "table" and eb.show and (type(eb.spell) == "number" or eb.kind == "debuff")
+        local h = f.buffbars and f.buffbars[key]
+        if want then
+            h = buffHolder(f, eb, key)
+            if h then
+                h.entry = eb
+                local bw, bh = placeBar(f, h, eb, key, o)
+                local c = h.container
+                pcall(c.SetAuraGroupFilterString, c, "buffbar", eb.kind == "debuff" and "HARMFUL" or "HELPFUL")
+                pcall(c.SetAuraGroupCandidateFilters, c, "buffbar", candidates(eb))
+                pcall(c.SetAuraGroupLayout, c, "buffbar", { elementSpacing = 0, lineSpacing = 0, elementWidth = bw, elementHeight = bh })
+                for _, btn in ipairs(h.buttons) do ns.Debug.Guard("Bars", h.restyle, btn) end
+                h:Show()
+            end
+        elseif h then
+            h:Hide()
+        end
     end
 end
 
@@ -277,14 +307,16 @@ function OF.UpdateBars(f, kind)
         end
         b:SetShown(show)
     end
-    local h = f.buffbar
-    if h and h:IsShown() and kind ~= "power" then
-        local c = h.container
-        if h.unit ~= f.unit and not InCombatLockdown() then
-            c:SetUnit(f.unit)
-            h.unit = f.unit
+    if kind == "power" or not f.buffbars then return end
+    for _, h in pairs(f.buffbars) do
+        if h:IsShown() then
+            local c = h.container
+            if h.unit ~= f.unit and not InCombatLockdown() then
+                c:SetUnit(f.unit)
+                h.unit = f.unit
+            end
+            pcall(c.UpdateAllAuras, c)
         end
-        pcall(c.UpdateAllAuras, c)
     end
 end
 

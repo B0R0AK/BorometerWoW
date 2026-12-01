@@ -171,11 +171,11 @@ drawBox = function(el)
             b.fill:Show()
             local e = entry(el.key)
             local col = C.info
-            if el.key == "buffbar" and e and e.color and OF.FIXED then col = OF.FIXED[e.color] or col end
+            if OF.BUFFBARS[el.key] and e and e.color and OF.FIXED then col = OF.FIXED[e.color] or col end
             b.fill:SetColorTexture(col[1], col[2], col[3], 0.55)
             b.text:SetFont(Theme.bodyBold, math.max(8, math.min(14, h * scale - 2)), "")
             local label = L(el.label)
-            if el.key == "buffbar" and e and e.spell and OF.SpellLabel then label = OF.SpellLabel(e.spell) end
+            if OF.BUFFBARS[el.key] and e and e.spell and OF.SpellLabel then label = OF.SpellLabel(e.spell) end
             b.text:SetText(label)
         elseif el.icon then
             local px = sizeOf(el.key) * scale
@@ -285,7 +285,7 @@ end
 
 local function build()
     local UI = ns.UI
-    win = UI.Dialog("Designer", "Elemente der Einheitenfenster: ziehen, anklicken, einstellen", W, 590, true)
+    win = UI.Dialog("Designer", "Elemente der Einheitenfenster: ziehen, anklicken, einstellen", W, 630, true)
     -- Above the settings window (both were DIALOG and their layers mixed; tested 01.12.2026).
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetToplevel(true)
@@ -317,7 +317,7 @@ local function build()
     -- Inspector: the picked element.
     inspector = CreateFrame("Frame", nil, win)
     inspector:SetPoint("TOPLEFT", PAD, y)
-    inspector:SetSize(CANVAS_W, 190)
+    inspector:SetSize(CANVAS_W, 230)
     local title = UI.FieldHead(inspector, "Element")
     title:SetPoint("TOPLEFT", 0, 0)
     local none = Theme:Text(inspector, nil, C.dim, "label")
@@ -417,11 +417,11 @@ local function build()
     spell:SetScript("OnEnterPressed", function(self)
         local id = OF.ResolveSpell and OF.ResolveSpell(self:GetText() or "")
         if id then
-            local e = entry("buffbar", true)
+            local e = entry(picked, true)
             e.spell = id
             if e.show == nil then e.show = true end
-            if not e.x then e.x, e.y = placeOf("buffbar") end
-            e.w, e.h = barSize("buffbar")
+            if not e.x then e.x, e.y = placeOf(picked) end
+            e.w, e.h = barSize(picked)
             apply()
             spellHint:SetText("")
         else
@@ -431,22 +431,31 @@ local function build()
         redraw()
         refreshInspector()
     end)
-    local mine = UI.Check(inspector, 140, "Nur meiner", function()
-        local e = entry("buffbar")
-        return not (e and e.mine == false)
-    end, barSet("mine"), redraw)
-    mine:SetPoint("TOPLEFT", 0, -132)
-    local iconCheck = UI.Check(inspector, 120, "Symbol", function()
-        local e = entry("buffbar")
-        return not (e and e.icon == false)
-    end, barSet("icon"), redraw)
-    iconCheck:SetPoint("TOPLEFT", 150, -132)
+    -- Switches of a timer bar; all default on.
+    local function flag(field, label, x, y, w)
+        local c = UI.Check(inspector, w or 110, label, function()
+            local e = picked and entry(picked)
+            return not (e and e[field] == false)
+        end, barSet(field), redraw)
+        c:SetPoint("TOPLEFT", x, y)
+        return c
+    end
+    local mine = flag("mine", "Nur meiner", 0, -132, 120)
+    local iconCheck = flag("icon", "Symbol", 125, -132, 95)
+    local nameCheck = flag("name", "Name", 225, -132, 90)
+    local timeCheck = flag("time", "Restzeit", 320, -132, 110)
+    -- Buff or debuff (wish 01.12.2026: "und Debuffs von mir auf der Party?").
+    local kindChoice = UI.Choice(inspector, OF.BUFFBAR_KINDS or {}, function()
+        local e = picked and entry(picked)
+        return (e and e.kind) or "buff"
+    end, barSet("kind"), redraw)
+    kindChoice:SetPoint("TOPLEFT", 0, -164)
     local colorChoice = UI.Choice(inspector, OF.BUFFBAR_COLORS or {}, function()
-        local e = entry("buffbar")
+        local e = picked and entry(picked)
         return (e and e.color) or "frost"
     end, barSet("color"), redraw)
-    colorChoice:SetPoint("TOPLEFT", 260, -128)
-    local buffParts = { spellLabel, spell, spellHint, mine, iconCheck, colorChoice }
+    colorChoice:SetPoint("TOPLEFT", 170, -164)
+    local buffParts = { spellLabel, spell, spellHint, mine, iconCheck, nameCheck, timeCheck, kindChoice, colorChoice }
 
     -- Content of a free text slot (Texts.lua): what it shows.
     local contentLabel = Theme:Text(inspector, nil, C.dim, "label")
@@ -507,18 +516,16 @@ local function build()
         heightLabel:SetShown(isBar)
         barH:SetShown(isBar)
         if isBar then barW:Refresh() barH:Refresh() end
-        local isP2, isBuff = has and picked == "power2", has and picked == "buffbar"
+        local isP2, isBuff = has and picked == "power2", has and OF.BUFFBARS[picked] ~= nil
         p2Label:SetShown(isP2)
         p2:SetShown(isP2)
         if isP2 then p2:Refresh() anyStyle = true end
         for _, part in ipairs(buffParts) do part:SetShown(isBuff) end
         if isBuff then
-            local e = entry("buffbar")
+            local e = entry(picked)
             if not spell:HasFocus() then spell:SetText(e and e.spell and tostring(e.spell) or "") end
             spellHint:SetText(e and e.spell and OF.SpellLabel and OF.SpellLabel(e.spell) or "")
-            mine:Refresh()
-            iconCheck:Refresh()
-            colorChoice:Refresh()
+            for _, part in ipairs({ mine, iconCheck, nameCheck, timeCheck, kindChoice, colorChoice }) do part:Refresh() end
         end
         local isSlot = has and SLOT_INDEX[picked] ~= nil
         contentLabel:SetShown(isSlot)
@@ -526,7 +533,7 @@ local function build()
         if isSlot then content:Refresh() anyStyle = true end
         styleLabel:SetShown(anyStyle and not isSlot and not isP2)
         note:ClearAllPoints()
-        note:SetPoint("TOPLEFT", 0, isBuff and -166 or (anyStyle and -134 or -98))
+        note:SetPoint("TOPLEFT", 0, isBuff and -200 or (anyStyle and -134 or -98))
     end
 
     win:HookScript("OnShow", function()

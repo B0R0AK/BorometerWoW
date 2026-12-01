@@ -147,7 +147,12 @@ function OF.ReportBuffs(arg)
     for _, u in ipairs(OF.UNITS) do
         local f = OF.GetFrame(u.key)
         if f then
-            for _, part in ipairs({ { "Zeitleiste", f.buffbar }, { "Färbung", f.buffTint } }) do
+            local parts = {}
+            for _, key in ipairs({ "buffbar", "buffbar2", "buffbar3" }) do
+                if f.buffbars and f.buffbars[key] then parts[#parts + 1] = { "Zeitleiste " .. OF.BUFFBARS[key], f.buffbars[key] } end
+            end
+            parts[#parts + 1] = { "Färbung", f.buffTint }
+            for _, part in ipairs(parts) do
                 local h = part[2]
                 if h then
                     any = true
@@ -181,7 +186,9 @@ function OF.ReportBuffs(arg)
         local seen = {}
         for _, u in ipairs(OF.UNITS) do
             local f = OF.GetFrame(u.key)
-            for _, h in ipairs({ f and f.buffbar, f and f.buffTint }) do
+            local list = { f and f.buffTint }
+            for _, h in pairs(f and f.buffbars or {}) do list[#list + 1] = h end
+            for _, h in ipairs(list) do
                 if h and h.entry then
                     for sid in pairs(OF.SpellSet(h.entry)) do
                         if not seen[sid] then
