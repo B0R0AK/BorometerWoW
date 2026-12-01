@@ -709,12 +709,43 @@ local function buildOwnFrames()
         { "smoke", "Rauch" } }, og("fixedColor"), os_("fixedColor"), apply))
     s.row("Hintergrund", UI.Choice(f, { { "comb", "Dunkel" }, { "pitch", "Schwarz" }, { "loss", "Verlust (rot)" } },
         og("lane"), os_("lane"), apply))
+    local function swatch(field, onPick)
+        return UI.ColorSwatch(f, function() return ns.Config:Get("ownframes")[field] end, function(rgb)
+            ns.Config:Get("ownframes")[field] = rgb
+            if onPick then onPick() end
+        end, function() apply() s.refresh() end, function() return ns.Config:Get("ownframes")[field] ~= nil end)
+    end
+    s.row("", swatch("laneRGB", function() ns.Config:Get("ownframes").lane = "custom" end))
     s.row("Kraftfarbe", UI.Choice(f, { { "type", "Nach Art" }, { "accent", "Akzent" } }, og("powerColor"), os_("powerColor"), apply))
     s.row("Balkentextur", UI.Dropdown(f, 220, function() return ns.Look:BarChoices() end, og("barTexture"),
         os_("barTexture"), apply))
+
     s.check("Heilvorhersage: eingehende Heilung (eigene kräftiger) und Heilabsorption", og("healPrediction"),
         os_("healPrediction"), apply)
     s.check("Aggro als farbiger Rand (gelb, orange, rot)", og("threat"), os_("threat"), apply)
+
+    -- Textures and colours of every layer (wish 01.12.2026: "Texturen der Einheitenfenster,
+    -- Schilde, Absorbschilde, Leben, Hintergrund").
+    s.section("Texturen und Schilde", "Leben, Hintergrund, Schild, Heilabsorption und eingehende Heilung")
+    local bars = function() return ns.Look:BarChoices() end
+    s.row("Hintergrundtextur", UI.Dropdown(f, 220, bars, og("laneTexture"), os_("laneTexture"), apply))
+    s.row("Schild", UI.Dropdown(f, 220, bars, og("shieldTexture"), os_("shieldTexture"), apply))
+    s.check("Schild gestreift (wie Blizzards Raidfenster)", og("shieldStripes"), os_("shieldStripes"), apply)
+    s.row("Schild-Deckkraft", UI.Stepper(f, function() return ns.Config:Get("ownframes").shieldAlpha or 0.7 end,
+        os_("shieldAlpha"), 0.2, 1, 0.05, function(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end, apply))
+    s.row("Schildfarbe", swatch("shieldRGB"))
+    s.row("Heilabsorption", UI.Dropdown(f, 220, bars, og("healAbsorbTexture"), os_("healAbsorbTexture"), apply))
+    s.row("Heilabsorption-Farbe", swatch("healAbsorbRGB"))
+    s.row("Eingehende Heilung", UI.Dropdown(f, 220, bars, og("healTexture"), os_("healTexture"), apply))
+    s.row("Heilungsfarbe", swatch("healRGB"))
+    s.button("Farben zurücksetzen", 170, function()
+        local o = ns.Config:Get("ownframes")
+        o.shieldRGB, o.healAbsorbRGB, o.healRGB, o.laneRGB = nil, nil, nil, nil
+        if o.lane == "custom" then o.lane = "comb" end
+        apply()
+        s.refresh()
+    end, 170)
+    s.skip(34)
 
     s.section("Je Fenster", "Größe und Texte; die vier Gruppenfenster und die fünf Bossfenster teilen sich eine Einstellung")
     -- Designer (Modules/OwnFrames/Designer.lua): elements of each frame in an enlarged preview.

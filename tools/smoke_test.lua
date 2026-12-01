@@ -1753,7 +1753,9 @@ test("settings search: finds rows, switches, sections and pages, opens and unfol
     local hits = St:Search("gap")
     assert(#hits > 0, "hits for a row label")
     local found
-    for _, e in ipairs(St:Search("heal prediction")) do if e.key == "ownframes" then found = e end end
+    for _, e in ipairs(St:Search("heal prediction")) do
+        if e.key == "ownframes" and e.text:find("^Heal prediction") then found = e end
+    end
     assert(found and found.obj, "switch on the unit frame page")
     St:GoTo(found)
     assert(ns.Config:Get("settingsopen").open["Farben"] == true, "its section unfolded")
@@ -2877,6 +2879,20 @@ test("bags: empty slots without the bag picture, crop back on an item", function
     assert(b.icon:GetAlpha() == 1, "item icon shows")
     b:SetItemButtonTexture(nil)
     assert(b.icon:GetAlpha() == 0, "empty again")
+end)
+
+test("unit frames: textures and colours of shield, heal absorb, heals and background", function()
+    local OF = ns.OwnFramesModule
+    local o = ns.Config:Get("ownframes")
+    o.shieldRGB, o.healAbsorbRGB, o.shieldStripes, o.lane, o.laneRGB = { 0.1, 0.2, 0.9 }, { 0.8, 0.1, 0.1 }, false, "custom", { 0.2, 0.2, 0.2 }
+    OF:Apply()
+    local f = BorometerUnit_player
+    assert(f.absorb.color[1] == 0.1 and f.healAbsorb.color[1] == 0.8, "own colours")
+    assert(not f.stripes.shown, "stripes off")
+    assert(ns.Look:BarPath("shield"):find("Shield%-Fill"), "Blizzard's shield texture")
+    o.shieldRGB, o.healAbsorbRGB, o.shieldStripes, o.lane, o.laneRGB = nil, nil, nil, "comb", nil
+    OF:Apply()
+    assert(f.stripes.shown, "stripes on by default")
 end)
 
 test("every text shown in English has a translation", function()

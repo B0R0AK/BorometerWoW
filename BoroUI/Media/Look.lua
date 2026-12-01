@@ -115,8 +115,19 @@ function Look:FontPath(key)
 end
 
 -- Bar textures: flat, Borometer's gradient, and LibSharedMedia's status bars when installed.
+-- Blizzard's own textures every client has (12.x, read from the UI code): classic status bar,
+-- raid frame health, and the raid frames' shield and heal absorb fills.
+local BLIZZ_BARS = {
+    blizzard = "Interface\\TargetingFrame\\UI-StatusBar",
+    raid = "Interface\\RaidFrame\\UI-RaidFrame-HealthBar",
+    shield = "Interface\\RaidFrame\\Shield-Fill",
+    absorb = "Interface\\RaidFrame\\Absorb-Fill",
+}
+Look.BLIZZ_BARS = BLIZZ_BARS
+
 function Look:BarChoices()
-    local out = { { "flat", "Flach" }, { "gradient", "Verlauf" } }
+    local out = { { "flat", "Flach" }, { "gradient", "Verlauf" }, { "blizzard", "Blizzard" }, { "raid", "Blizzard Raid" },
+        { "shield", "Blizzard Schild" }, { "absorb", "Blizzard Absorption" } }
     local lsm = LibStub and LibStub("LibSharedMedia-3.0", true)
     if lsm and type(lsm.List) == "function" then
         for _, name in ipairs(lsm:List("statusbar") or {}) do out[#out + 1] = { name, name } end
@@ -126,6 +137,7 @@ end
 
 function Look:BarPath(key)
     if key == "flat" or key == "gradient" or key == nil then return Theme.bar end
+    if BLIZZ_BARS[key] then return BLIZZ_BARS[key] end
     local lsm = LibStub and LibStub("LibSharedMedia-3.0", true)
     return lsm and lsm:Fetch("statusbar", key, true) or Theme.bar
 end

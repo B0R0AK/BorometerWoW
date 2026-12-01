@@ -51,6 +51,10 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     -- Colours (wish 30.11.2026): health class | reaction | fixed | gradient; fixed colour; lane
     -- (the empty part) comb | pitch | loss (dark red); power type | accent; bar texture.
     colorMode = nil, fixedColor = "jade", lane = "comb", powerColor = "type", barTexture = "flat",
+    -- Textures and colours of the layers (wish 01.12.2026): shield, heal absorb, incoming heals,
+    -- background (lane). Texture keys as in Look:BarChoices; colours { r, g, b } or nil = default.
+    shieldTexture = "flat", shieldStripes = true, shieldAlpha = 0.7, healAbsorbTexture = "flat",
+    healTexture = "flat", laneTexture = "flat",
     pet = true, party = true, partyInRaid = false, partySelf = true, partyAlways = false, boss = true, groupGap = 8,
     -- Party as tiles like Blizzard's raid-style party frames (wish 01.12.2026): list | tiles,
     -- tiles side by side (horizontal) or stacked (vertical), how many per line.
@@ -353,14 +357,43 @@ local function layout(f)
     f.plate:SetFill(C.pitch, S.alpha)
     f.plate:SetRing(S.ring == false and { 0, 0, 0, 0 } or (S.ring or C.hairStrong))
     -- Lane (the empty part of the bars) and bar texture from the colour settings.
-    local laneC = (cfg().lane == "pitch" and C.pitch) or (cfg().lane == "loss" and { 0.32, 0.08, 0.06 }) or C.comb
-    local tex = ns.Look and ns.Look.BarPath and ns.Look:BarPath(cfg().barTexture) or Theme.bar
+    local c0 = cfg()
+    local laneC = (c0.lane == "custom" and type(c0.laneRGB) == "table" and c0.laneRGB) or (c0.lane == "pitch" and C.pitch)
+        or (c0.lane == "loss" and { 0.32, 0.08, 0.06 }) or C.comb
+    local function path(key) return ns.Look and ns.Look.BarPath and ns.Look:BarPath(key) or Theme.bar end
+    local tex = path(c0.barTexture)
+    local laneTex = path(c0.laneTexture)
     for _, lane in ipairs(f.lanes) do
-        lane:SetColorTexture(laneC[1], laneC[2], laneC[3], 1)
+        if laneTex == Theme.bar then
+            lane:SetColorTexture(laneC[1], laneC[2], laneC[3], 1)
+        else
+            lane:SetTexture(laneTex)
+            lane:SetVertexColor(laneC[1], laneC[2], laneC[3], 1)
+        end
         lane:SetAlpha(S.lane)
     end
     f.health:SetStatusBarTexture(tex)
     if f.power then f.power:SetStatusBarTexture(tex) end
+    -- Shield, heal absorb and incoming heals: texture and colour (stripes: Blizzard's shield
+    -- overlay, tiled, over the fill).
+    local sc = type(c0.shieldRGB) == "table" and c0.shieldRGB or C.info
+    local sa = c0.shieldAlpha or 0.7
+    for _, b in ipairs({ f.absorb, f.overAbsorb }) do
+        b:SetStatusBarTexture(path(c0.shieldTexture))
+        b:SetStatusBarColor(sc[1], sc[2], sc[3], b == f.absorb and sa or sa * 0.85)
+    end
+    if f.stripes then
+        f.stripes:SetShown(c0.shieldStripes ~= false)
+        f.overStripes:SetShown(c0.shieldStripes ~= false)
+    end
+    local hc = type(c0.healAbsorbRGB) == "table" and c0.healAbsorbRGB or C.danger
+    f.healAbsorb:SetStatusBarTexture(path(c0.healAbsorbTexture))
+    f.healAbsorb:SetStatusBarColor(hc[1], hc[2], hc[3], 0.6)
+    local ic = type(c0.healRGB) == "table" and c0.healRGB or C.pos
+    f.myHeal:SetStatusBarTexture(path(c0.healTexture))
+    f.myHeal:SetStatusBarColor(ic[1], ic[2], ic[3], 0.62)
+    f.otherHeal:SetStatusBarTexture(path(c0.healTexture))
+    f.otherHeal:SetStatusBarColor(ic[1], ic[2], ic[3], 0.34)
 
     f.portrait:SetShown(pw > 0)
     f.portraitPlate:SetShown(pw > 0)
@@ -635,6 +668,17 @@ local function build(u)
     f.overAbsorb:SetStatusBarTexture(Theme.bar)
     f.overAbsorb:SetStatusBarColor(C.info[1], C.info[2], C.info[3], 0.6)
     f.overAbsorb:SetAlpha(0)
+    -- Stripes over the shield (Blizzard's raid frame overlay, tiled both ways).
+    local function stripes(bar)
+        local t = bar:CreateTexture(nil, "ARTWORK", nil, 2)
+        t:SetTexture("Interface\\RaidFrame\\Shield-Overlay", "REPEAT", "REPEAT")
+        if t.SetHorizTile then t:SetHorizTile(true) t:SetVertTile(true) end
+        t:SetAllPoints(bar:GetStatusBarTexture())
+        t:SetAlpha(0.55)
+        return t
+    end
+    f.stripes = stripes(f.absorb)
+    f.overStripes = stripes(f.overAbsorb)
     f.overEdge = f.overAbsorb:CreateTexture(nil, "OVERLAY")
     f.overEdge:SetTexture(Theme.bar)
     f.overEdge:SetVertexColor(0.55, 0.85, 1, 1)
