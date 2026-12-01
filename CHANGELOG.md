@@ -436,3 +436,4 @@
 - Details-Skin: kein Rahmen mehr um das Fenster; die Titelleiste wie im BoroUI-Meter: dunkles Band (pitch) mit Haarlinie darunter, Titel in Anton.
 - Details-Skin: Titelleiste wie die Kopfleiste der Minimap (BoroUIs gewölbte Kartenfläche mit Haarlinie und Lichtkante oben) statt des flachen dunklen Bands.
 - Details-Skin: Details' eigene Rahmengrafik (Kopf- und Fußstücke, Seitenleisten der Skin-Datei) bleibt bei diesem Skin ausgeblendet; sie lag grau-schwarz über BoroUIs braunem Kopfband.
+- Details-Skin, behoben: Das braune Kopfband lag unter Details' Kopf und blieb unsichtbar (dunkelgrau blieb sichtbar). Es sitzt jetzt direkt in Details' Titelleiste, unter dem Titeltext, mit Haarlinie und Lichtkante wie die Kopfleiste der Minimap.

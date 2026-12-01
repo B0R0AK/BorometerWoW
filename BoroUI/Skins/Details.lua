@@ -265,19 +265,18 @@ local function decorateWindow(instance)
         card.plate = Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong,
             lit = true, shadow = "soft", alpha = 0.96 })
         -- Title bar as the minimap's head band (wish 01.12.2026): BoroUI's lifted card surface
-        -- with its hairline ring and the light edge on top.
+        -- with its hairline ring and the light edge on top. Drawn on Details' title bar itself
+        -- (its own texture stays clear), so it lies above the window's art and under the title
+        -- text (tested 01.12.2026: on a frame under the window it did not show).
         if bf.titleBar then
-            local head = CreateFrame("Frame", nil, card)
-            head:SetPoint("TOPLEFT", bf.titleBar, "TOPLEFT", 0, 0)
-            head:SetPoint("BOTTOMRIGHT", bf.titleBar, "BOTTOMRIGHT", 0, 0)
-            head:SetFrameLevel(card:GetFrameLevel())
-            card.headPlate = Theme:Plate(head, { grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
-            card.head = head
+            card.headPlate = Theme:Plate(bf.titleBar, { grad = Theme.grad.lift1, ring = C.hairStrong,
+                lit = true, keepRing = true })
         end
         cards[bf] = card
     end
     D.PaintCard(card)
     card:SetShown(ours(instance))
+    if card.headPlate and card.headPlate.SetShown then card.headPlate:SetShown(ours(instance)) end
     hideArt(instance)
 end
 
