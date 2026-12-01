@@ -178,6 +178,10 @@ ns.Skin:Register("CharacterFrame", nil, function()
     end
     stripHost(frame.LeftPaneHost)
     stripHost(frame.RightPaneHost)
+    -- The arrow beside "Level 44 Priest" that folds the stats pane (Forever's Camelot
+    -- CharacterFrame.xml; frame stack 01.12.2026): Blizzard gold, now a quiet glyph like the zoom
+    -- buttons, bright under the pointer.
+    if Skin.IsWidget(CharacterFrameRightPaneToggleButton) then Skin.Steppers(CharacterFrameRightPaneToggleButton) end
 
     for _, slot in ipairs(SLOTS) do
         local button = _G["Character" .. slot .. "Slot"]
