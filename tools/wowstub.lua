@@ -48,6 +48,7 @@ function widget:CreateTexture() local r = S.newWidget(); r.parent = self; return
 function widget:GetParent() return self.parent end
 function widget:SetParent(p) self.parent = p end
 function widget:SetText(t) self.text = t end
+function widget:GetText() return self.text end
 function widget:SetTextColor(r, g, b, a) self.tc = { r, g, b, a } end
 function widget:SetFormattedText(f, ...) self.formatted = { f, ... } end
 function widget:SetValue(v) self.value = v end

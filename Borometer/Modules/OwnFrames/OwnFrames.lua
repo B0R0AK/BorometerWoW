@@ -313,6 +313,15 @@ local function layout(f)
     local barsH = o.health + (hasPower and (powerH + 1) or 0)
     local pw = (S.portrait and not small) and (barsH + S.pad * 2 + headH) or 0
     f:SetSize(o.width, headH + barsH + S.pad * 2)
+    -- Scale per frame, 50-200 % (wish 01.12.2026). Party and boss rows hang at their group's
+    -- anchor (offsets scale with them); single frames keep their centre on screen.
+    local scale = math.max(0.5, math.min(2, o.scale or 1))
+    -- The first layout (build, saved places already in the scaled units) only sets it.
+    if math.abs((f:GetScale() or 1) - scale) > 0.001 then
+        if not f.scaleSet or (f.def and f.def.group) then f:SetScale(scale)
+        else ns.Mover:SetScaleKeepingCenter(f, "Unit_" .. f.key, scale) end
+    end
+    f.scaleSet = true
 
     f.plate:SetShown(not S.metal)
     f.metalPlate:SetShown(S.metal and true or false)
@@ -491,7 +500,7 @@ function M.PlaceInGroup(f, u)
         ns.Mover:Register(a, "Unit_" .. u.group, GROUP_POS[u.group], L(u.group == "party" and "Gruppe" or "Boss"))
     end
     local o = M.FrameConfig(u.key)
-    a:SetSize(o.width, 20)
+    a:SetSize(o.width * math.max(0.5, math.min(2, o.scale or 1)), 20)
     local gap = cfg().groupGap or 8
     local h = o.health + (o.power > 0 and (o.power + 1) or 0) + 4
     f:ClearAllPoints()

@@ -136,22 +136,55 @@ function UI.Choice(parent, choices, get, set, onChange)
 end
 
 -- Stepper for a number: "–  62 %  +". fmt(v) gives the text.
-function UI.Stepper(parent, get, set, min, max, step, fmt, onChange)
+-- opts.edit (wish 01.12.2026, "die px Zahl direkt eingeben"): the value is an input field; a
+-- click shows the plain number, Enter takes it (clamped to min..max, rounded to step), Escape
+-- or leaving it restores the shown value. opts.toShown / opts.fromShown convert between the
+-- stored value and the typed number (e.g. 1.2 <-> 120 for percent).
+function UI.Stepper(parent, get, set, min, max, step, fmt, onChange, opts)
     local row = CreateFrame("Frame", nil, parent)
-    row:SetSize(120, 24)
-    local value = Theme:Text(row, nil, C.lite, "labelBold")
-    value:SetPoint("CENTER")
-    local function change(d)
-        local v = math.floor((get() + d) / step + 0.5) * step
+    row:SetSize(opts and opts.edit and 132 or 120, 24)
+    local value
+    local function commit(v)
+        v = math.floor(v / step + 0.5) * step
         set(math.min(max, math.max(min, v)))
         row:Refresh()
         if onChange then onChange() end
     end
+    local function change(d) commit(get() + d) end
     local minus = UI.Button(row, "–", 24, function() change(-step) end)
     minus:SetPoint("LEFT")
     local plus = UI.Button(row, "+", 24, function() change(step) end)
     plus:SetPoint("RIGHT")
-    function row:Refresh() value:SetText(fmt(get())) end
+    if opts and opts.edit then
+        local toShown = opts.toShown or function(v) return v end
+        local fromShown = opts.fromShown or function(v) return v end
+        local box = UI.Input(row, 76)
+        box:SetPoint("CENTER")
+        box:SetJustifyH("CENTER")
+        box:SetTextInsets(4, 4, 0, 0)
+        box:SetFont(Theme.bodyBold, Theme.fs.sm, "")
+        box:SetTextColor(C.lite[1], C.lite[2], C.lite[3])
+        box:SetMaxLetters(8)
+        box:HookScript("OnEditFocusGained", function(self)
+            local n = toShown(get())
+            self:SetText(n == math.floor(n) and ("%d"):format(n) or tostring(n))
+            self:HighlightText()
+        end)
+        box:HookScript("OnEditFocusLost", function() row:Refresh() end)
+        box:SetScript("OnEnterPressed", function(self)
+            local n = tonumber((self:GetText() or ""):gsub(",", "."):match("%-?[%d%.]+") or "")
+            if n then commit(fromShown(n)) end
+            self:ClearFocus()
+        end)
+        box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        row.input = box
+        function row:Refresh() if not box:HasFocus() then box:SetText(fmt(get())) end end
+    else
+        value = Theme:Text(row, nil, C.lite, "labelBold")
+        value:SetPoint("CENTER")
+        function row:Refresh() value:SetText(fmt(get())) end
+    end
+    row.Commit = commit  -- tests
     return row
 end
 

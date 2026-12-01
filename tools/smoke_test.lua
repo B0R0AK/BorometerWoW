@@ -1567,6 +1567,39 @@ test("designer step 3: free texts with a chosen content, secret numbers only for
     OF:Apply()
 end)
 
+test("unit frame scale 50-200 %, centre kept; px values typed into the stepper", function()
+    local OF = ns.OwnFramesModule
+    local f = BorometerUnit_player
+    ns.Config:Get("movers").Unit_player = { "CENTER", "CENTER", 30, 60, 2 }
+    OF.FrameConfig("player").scale = 1.5
+    OF:Apply()
+    assert(f:GetScale() == 1.5, "frame scaled")
+    local pos = ns.Config:Get("movers").Unit_player
+    assert(math.abs(pos[3] - 20) < 0.01 and math.abs(pos[4] - 40) < 0.01, "saved offsets follow the scale")
+    OF.FrameConfig("party").scale = 0.5
+    OF:Apply()
+    assert(BorometerUnit_party1:GetScale() == 0.5, "party rows scaled")
+    OF.FrameConfig("party").scale, OF.FrameConfig("player").scale = nil, nil
+    OF:Apply()
+    assert(f:GetScale() == 1, "back to 100 %")
+    ns.Config:Get("movers").Unit_player = nil
+    -- Typed values: percent shown as 120, stored 1.2; clamped to the range.
+    local v = 1
+    local st = ns.UI.Stepper(UIParent, function() return v end, function(x) v = x end, 0.5, 2, 0.05,
+        tostring, nil, { edit = true, toShown = function(x) return x * 100 end, fromShown = function(n) return n / 100 end })
+    st.input:SetText("120")
+    st.input.scripts.OnEnterPressed(st.input)
+    assert(math.abs(v - 1.2) < 0.001, "typed percent taken")
+    st.input:SetText("999")
+    st.input.scripts.OnEnterPressed(st.input)
+    assert(v == 2, "clamped to 200 %")
+    local w = 100
+    local px = ns.UI.Stepper(UIParent, function() return w end, function(x) w = x end, 40, 600, 1, tostring, nil, { edit = true })
+    px.input:SetText("237 px")
+    px.input.scripts.OnEnterPressed(px.input)
+    assert(w == 237, "px typed")
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")

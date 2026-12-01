@@ -714,10 +714,16 @@ local function buildOwnFrames()
     s.row("Fenster", UI.Choice(f, { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel d. Ziels" },
         { "focus", "Fokus" }, { "pet", "Begleiter" }, { "party", "Gruppe" }, { "boss", "Boss" } },
         function() return selected end, function(v) selected = v end, function() s.refresh() end))
-    s.row("Breite", UI.Stepper(f, function() return fc().width end, function(v) fc().width = v end, 80, 400, 5, px, apply))
-    s.row("Lebensbalken", UI.Stepper(f, function() return fc().health end, function(v) fc().health = v end, 10, 60, 1, px, apply))
-    s.row("Kraftbalken", UI.Stepper(f, function() return fc().power end, function(v) fc().power = v end, 0, 20, 1,
-        function(v) return v == 0 and L("Aus") or px(v) end, apply))
+    -- Scale per frame, 50-200 % (wish 01.12.2026); sizes in px, typed in or with - and +.
+    local typed = { edit = true }
+    s.row("Skalierung", UI.Stepper(f, function() return fc().scale or 1 end, function(v) fc().scale = v end, 0.5, 2, 0.05,
+        function(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end, apply,
+        { edit = true, toShown = function(v) return math.floor(v * 100 + 0.5) end, fromShown = function(n) return n / 100 end }))
+    s.row("Breite", UI.Stepper(f, function() return fc().width end, function(v) fc().width = v end, 40, 600, 1, px, apply, typed))
+    s.row("Lebensbalken", UI.Stepper(f, function() return fc().health end, function(v) fc().health = v end, 6, 120, 1, px,
+        apply, typed))
+    s.row("Kraftbalken", UI.Stepper(f, function() return fc().power end, function(v) fc().power = v end, 0, 40, 1,
+        function(v) return v == 0 and L("Aus") or px(v) end, apply, typed))
     local function fg(k) return function() return fc()[k] end end
     local function fs_(k) return function(v) fc()[k] = v end end
     s.check("Name", fg("showName"), fs_("showName"), apply)

@@ -52,6 +52,32 @@ local function apply(entry)
     end
 end
 
+-- New scale for a registered element that keeps its centre on screen (wish 01.12.2026, scale of
+-- the unit frames): SetPoint offsets are in the element's own units, so the saved offsets shrink
+-- or grow by old/new. An element without a saved place gets its current centre saved first.
+-- Out of combat (callers run it through ns.Combat:Defer).
+function Mover:SetScaleKeepingCenter(frame, id, scale)
+    local old = frame:GetScale() or 1
+    if math.abs(old - scale) < 0.001 then return end
+    local entry = registered[id]
+    local movers = ns.Config:Get("movers")
+    local pos = movers[id]
+    if entry and not pos then
+        local cx, cy = frame:GetCenter()
+        local ux, uy = UIParent:GetCenter()
+        if cx and ux then
+            local s = relScale(frame)
+            pos = { "CENTER", "CENTER", (cx * s - ux) / s, (cy * s - uy) / s, 2 }
+            movers[id] = pos
+        end
+    end
+    frame:SetScale(scale)
+    if pos and pos[1] == "CENTER" and pos[2] == "CENTER" then
+        pos[3], pos[4] = pos[3] * old / scale, pos[4] * old / scale
+    end
+    if entry then apply(entry) end
+end
+
 -- default = { point, relPoint, x, y } relative to UIParent; label = name shown on the overlay.
 function Mover:Register(frame, id, default, label)
     local entry = { frame = frame, id = id, label = label or id,
