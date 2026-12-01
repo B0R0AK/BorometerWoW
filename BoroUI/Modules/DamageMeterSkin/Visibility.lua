@@ -39,7 +39,8 @@ local function step()
     local o = cfg()
     local h = holder()
     if not ns.Skin.IsWidget(h) then return end
-    local over = MouseIsOver and MouseIsOver(h)
+    -- The frame's own IsMouseOver: the global MouseIsOver is gone in 12.x (tested 01.12.2026).
+    local over = h:IsMouseOver(6, -6, -6, 6)
     local combat = InCombatLockdown() or (UnitAffectingCombat and UnitAffectingCombat("player"))
     local alpha = 1
     local mode = o.visibility or "always"

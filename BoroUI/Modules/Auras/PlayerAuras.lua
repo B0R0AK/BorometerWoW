@@ -271,7 +271,9 @@ local function flow(kind)
     end
     if o.fade and not h.poll then
         h.poll = ns.Scheduler:Every(0.2, function()
-            h:SetAlpha((MouseIsOver and MouseIsOver(h)) and 1 or 0)
+            -- The frame's own IsMouseOver (the global MouseIsOver is gone in 12.x: the window
+            -- stayed invisible, only tooltips came; tested 01.12.2026); 6 px of slack around it.
+            h:SetAlpha(h:IsMouseOver(6, -6, -6, 6) and 1 or 0)
         end, M)
     elseif not o.fade and h.poll then
         ns.Scheduler:Cancel(h.poll)

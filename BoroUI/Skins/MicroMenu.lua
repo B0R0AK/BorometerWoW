@@ -86,7 +86,8 @@ end
 local function fadeStep()
     local box = _G.BorometerHolder_micromenu or MicroMenuContainer
     if not Skin.IsWidget(box) then return end
-    box:SetAlpha((MouseIsOver and MouseIsOver(box)) and 1 or 0)
+    -- The frame's own IsMouseOver: the global MouseIsOver is gone in 12.x (tested 01.12.2026).
+    box:SetAlpha(box:IsMouseOver(6, -6, -6, 6) and 1 or 0)
 end
 
 function Skin.ApplyMicroMenu()

@@ -166,6 +166,23 @@ function Tray:Start(anchor)
     empty:SetPoint("TOPLEFT", PAD, -HEAD)
     empty:SetText(L("Keine Addon-Knöpfe gefunden."))
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerAddonTray") end
+    -- Closes by itself once the pointer has left it (wish 01.12.2026: "sichtbar, solange die Maus
+    -- drauf ist"): a light check while it is open, a short grace time after leaving; the minimap
+    -- itself counts as "on it", so the way from the map into the tray does not close it.
+    local away, check = 0, nil
+    frame:HookScript("OnShow", function()
+        away = 0
+        if check then return end
+        check = ns.Scheduler:Every(0.25, function()
+            local over = frame:IsMouseOver() or (anchorTo and anchorTo.IsMouseOver and anchorTo:IsMouseOver())
+            if over then away = 0 return end
+            away = away + 0.25
+            if away >= 1.5 then frame:Hide() end
+        end, Tray)
+    end)
+    frame:HookScript("OnHide", function()
+        if check then ns.Scheduler:Cancel(check) check = nil end
+    end)
 
     local blizzard = Minimap:GetScript("OnMouseUp")
     Minimap:SetScript("OnMouseUp", function(self, button, ...)

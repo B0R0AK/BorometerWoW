@@ -46,17 +46,45 @@ local function filterString(key, e)
     return value(e, key, "filter") == "mine" and "HARMFUL|RAID" or "HARMFUL"
 end
 
-local function candidates(key, e)
-    local m = value(e, key, "filter")
-    if key == "debuffs" then
-        if m == "dispellable" then return { includeDispelTypes = ALL_TYPES } end
-        if m == "own" then return { isFromPlayerOrPlayerPet = true } end
-        return nil
+-- Spell lists (wish 01.12.2026: "Buffs kann man nicht filtern"): e.only and e.without hold
+-- { spell = id } entries (their ranks are found like the timer bars'). Blizzard matches spell IDs
+-- for buffs on friendly units and debuffs on hostile ones; "only" on debuffs of a friendly frame
+-- would hide everything, so it is left out there.
+local function spellSet(list)
+    if type(list) ~= "table" or #list == 0 then return nil end
+    local set = {}
+    for _, it in ipairs(list) do
+        if type(it) == "table" and type(it.spell) == "number" then
+            for sid in pairs(OF.SpellSet(it)) do set[sid] = true end
+        end
     end
-    if m == "own" then return { isFromPlayerOrPlayerPet = true, maxDuration = 86400 } end
-    if m == "timed" then return { maxDuration = 86400 } end
-    return nil
+    return next(set) and set or nil
 end
+
+local function candidates(key, e, frameKey)
+    local m = value(e, key, "filter")
+    local c
+    if key == "debuffs" then
+        if m == "dispellable" then c = { includeDispelTypes = ALL_TYPES }
+        elseif m == "own" then c = { isFromPlayerOrPlayerPet = true } end
+    else
+        if m == "own" then c = { isFromPlayerOrPlayerPet = true, maxDuration = 86400 }
+        elseif m == "timed" then c = { maxDuration = 86400 } end
+    end
+    local only = spellSet(type(e) == "table" and e.only)
+    local without = spellSet(type(e) == "table" and e.without)
+    local friendly = OF.FRIENDLY_FRAMES and frameKey and OF.FRIENDLY_FRAMES[frameKey]
+    if only and not (key == "debuffs" and friendly) then
+        c = c or {}
+        c.includeSpellIDs = only
+    end
+    if without then
+        c = c or {}
+        c.excludeSpellIDs = without
+    end
+    return c
+end
+OF.AuraCandidates = candidates  -- tests
 
 local function sortMethod(key)
     local S = AuraContainerSortMethod
@@ -140,7 +168,7 @@ local function holderOf(f, key, e)
     c:AddAuraGroup(key, filterString(key, e), {
         initializeFrame = function(b) ns.Debug.Guard("AuraElements", styleIcon, h, b) end,
         sortMethod = sortMethod(key),
-        candidateFilters = candidates(key, e),
+        candidateFilters = candidates(key, e, f.key),
         maxFrameCount = value(e, key, "max"),
         layout = layoutOf(key, e),
     })
@@ -183,7 +211,7 @@ function OF.LayoutAuraElements(f, o)
                     h.entry = e
                     local c = h.container
                     pcall(c.SetAuraGroupFilterString, c, key, filterString(key, e))
-                    pcall(c.SetAuraGroupCandidateFilters, c, key, candidates(key, e))
+                    pcall(c.SetAuraGroupCandidateFilters, c, key, candidates(key, e, f.key))
                     pcall(c.SetAuraGroupMaxFrameCount, c, key, value(e, key, "max"))
                     pcall(c.SetAuraGroupLayout, c, key, layoutOf(key, e))
                     place(f, h, key, e, o)

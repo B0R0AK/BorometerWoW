@@ -361,7 +361,7 @@ end
 
 local function build()
     local UI = ns.UI
-    win = UI.Dialog("Designer", "Ziehen, anklicken, einstellen; Rechtsklick fügt hinzu oder entfernt", W, 630, true)
+    win = UI.Dialog("Designer", "Ziehen, anklicken, einstellen; Rechtsklick fügt hinzu oder entfernt", W, 680, true)
     -- Above the settings window (both were DIALOG and their layers mixed; tested 01.12.2026).
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetToplevel(true)
@@ -396,15 +396,17 @@ local function build()
     canvas:SetScript("OnMouseUp", function(self, button)
         if button == "RightButton" then D.AddMenu(self) end
     end)
-    local addBtn = UI.Button(win, "+ Element", 110, function(self) D.AddMenu(self) end)
-    addBtn:SetPoint("BOTTOMRIGHT", canvas, "TOPRIGHT", 0, 6)
+    -- Inside the canvas, top right (tested 01.12.2026: above it, it collided with the frame row).
+    local addBtn = UI.Button(canvas, "+ Element", 104, function(self) D.AddMenu(self) end)
+    addBtn:SetPoint("TOPRIGHT", canvas, "TOPRIGHT", -8, -8)
+    addBtn:SetFrameLevel(canvas:GetFrameLevel() + 20)
     D.addButton = addBtn
     y = y - CANVAS_H - 14
 
     -- Inspector: the picked element.
     inspector = CreateFrame("Frame", nil, win)
     inspector:SetPoint("TOPLEFT", PAD, y)
-    inspector:SetSize(CANVAS_W, 230)
+    inspector:SetSize(CANVAS_W, 280)
     local title = UI.FieldHead(inspector, "Element")
     title:SetPoint("TOPLEFT", 0, 0)
     local none = Theme:Text(inspector, nil, C.dim, "label")
@@ -606,7 +608,42 @@ local function build()
     local timeAura = UI.Check(inspector, 140, "Restzeit", function() return auraGet("time")() and true or false end,
         auraSet("time"), redraw)
     timeAura:SetPoint("TOPLEFT", 250, -168)
-    local auraParts = { filterLabel, countLabel, count, perLabel, per, grow, timeAura }
+    -- Spell lists: only these / without these (IDs or names, comma separated, Enter).
+    local function listText(list)
+        local out = {}
+        for _, it in ipairs(type(list) == "table" and list or {}) do
+            local t = OF.SpellLabel and OF.SpellLabel(it.spell) or tostring(it.spell)
+            out[#out + 1] = (t:gsub(" %(%d+%)$", ""))
+        end
+        return table.concat(out, ", ")
+    end
+    local function listInput(field, label, x)
+        local lb = Theme:Text(inspector, nil, C.dim, "label")
+        lb:SetPoint("TOPLEFT", x, -204)
+        lb:SetText(L(label))
+        local box = UI.Input(inspector, 220, "IDs oder Namen, Komma, Enter")
+        box:SetPoint("TOPLEFT", x + 44, -200)
+        box.hintFs = Theme:Text(inspector, nil, C.dimmer, "hint")
+        box.hintFs:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 2, -2)
+        box.field = field
+        box:SetScript("OnEnterPressed", function(self)
+            if not picked then return end
+            local list, bad = {}, nil
+            for part in (self:GetText() or ""):gmatch("[^,]+") do
+                local id = OF.ResolveSpell(part)
+                if id then list[#list + 1] = { spell = id } elseif part:find("%S") then bad = part end
+            end
+            auraSet(field)(#list > 0 and list or nil)
+            self:ClearFocus()
+            refreshInspector()
+            if bad then self.hintFs:SetText(L("Unbekannt: ") .. bad) end
+        end)
+        return lb, box
+    end
+    local onlyLabel, onlyBox = listInput("only", "Nur", 0)
+    local withoutLabel, withoutBox = listInput("without", "Ohne", 290)
+    local auraParts = { filterLabel, countLabel, count, perLabel, per, grow, timeAura, onlyLabel, onlyBox, withoutLabel,
+        withoutBox, onlyBox.hintFs, withoutBox.hintFs }
 
     -- Content of a free text slot (Texts.lua): what it shows.
     local contentLabel = Theme:Text(inspector, nil, C.dim, "label")
@@ -689,14 +726,24 @@ local function build()
             ch:SetShown(isAura and picked == key)
             if isAura and picked == key then ch:Refresh() end
         end
-        if isAura then count:Refresh() per:Refresh() grow:Refresh() timeAura:Refresh() anyStyle = true end
+        if isAura then
+            count:Refresh() per:Refresh() grow:Refresh() timeAura:Refresh() anyStyle = true
+            local e = entry(picked)
+            for _, box in ipairs({ onlyBox, withoutBox }) do
+                if not box:HasFocus() then box:SetText(listText(e and e[box.field])) end
+                box.hintFs:SetText("")
+            end
+            if picked == "debuffs" and (current == "player" or current == "pet" or current == "party") then
+                onlyBox.hintFs:SetText(L("Auf Gruppe und dir lässt das Spiel „Nur“ bei Debuffs nicht zu"))
+            end
+        end
         local isSlot = has and SLOT_INDEX[picked] ~= nil
         contentLabel:SetShown(isSlot)
         content:SetShown(isSlot)
         if isSlot then content:Refresh() anyStyle = true end
         styleLabel:SetShown(anyStyle and not isSlot and not isP2 and not isAura)
         note:ClearAllPoints()
-        note:SetPoint("TOPLEFT", 0, (isBuff or isAura) and -200 or (anyStyle and -134 or -98))
+        note:SetPoint("TOPLEFT", 0, isAura and -244 or (isBuff and -200) or (anyStyle and -134 or -98))
     end
 
     win:HookScript("OnShow", function()
@@ -723,6 +770,14 @@ local function showMenu(anchor, rows)
         Theme:Plate(menu, { radius = Theme.radius.popover, grad = Theme.grad.lift2, ring = C.hairStrong, lit = true })
         menu.rows = {}
         if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerDesignerMenu") end
+        -- A click anywhere else closes it (tested 01.12.2026: it stayed open). The listener only
+        -- exists while the menu shows.
+        menu:SetScript("OnShow", function(self)
+            ns.Events:Register("GLOBAL_MOUSE_DOWN", self, function()
+                if not self:IsMouseOver() then self:Hide() end
+            end)
+        end)
+        menu:SetScript("OnHide", function(self) ns.Events:Unregister("GLOBAL_MOUSE_DOWN", self) end)
     end
     for _, rw in ipairs(menu.rows) do rw:Hide() end
     local y, wMax = -6, 160

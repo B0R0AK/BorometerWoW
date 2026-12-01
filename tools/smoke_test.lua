@@ -86,6 +86,7 @@ ns.Debug.Print = function(...)
     local line = table.concat({ ... }, " ")
     if line:find("Error") then bootErrors[#bootErrors + 1] = line end
 end
+ns.LocaleMisses = {}  -- texts shown without an English translation (checked at the end)
 S.fire("ADDON_LOADED", "BoroUI")
 S.fire("PLAYER_LOGIN")
 ns.Debug.Print = print0
@@ -1689,6 +1690,15 @@ test("designer: buffs and debuffs as elements with filter, count and place", fun
     o.elements.debuffs.filter = "mine"
     OF:Apply()
     assert(g.filter == "HARMFUL|RAID", "dispellable by my class")
+    -- Spell lists: buffs on the party take "only" and "without"; debuffs there no "only".
+    o.elements.buffs = { only = { { spell = 774 } }, without = { { spell = 17 } } }
+    OF:Apply()
+    local cb = f.auraEls.buffs.container.groups.buffs.options.candidateFilters
+    assert(cb.includeSpellIDs[774] and cb.excludeSpellIDs[17], "buff lists")
+    o.elements.debuffs.only = { { spell = 6788 } }
+    OF:Apply()
+    assert(not g.options.candidateFilters or not g.options.candidateFilters.includeSpellIDs, "no only for party debuffs")
+    o.elements.debuffs.only, o.elements.buffs = nil, nil
     -- Target: buffs from the designer replace Blizzard's adopted row.
     local t = OF.FrameConfig("target")
     t.elements = { buffs = { filter = "timed" } }
@@ -2799,6 +2809,29 @@ test("settings window: every page opens, embedded dialogs lose their card, look 
     ns.Theme.look = nil
     ns.Theme.color.gold[1], ns.Theme.color.gold[2], ns.Theme.color.gold[3] = gold0[1], gold0[2], gold0[3]
     o.accent, o.corners = "glut", "round"
+end)
+
+test("every text shown in English has a translation", function()
+    -- Build what the tests did not open yet: all settings pages, the designer, the menus.
+    ns.Settings.BuildIndex()
+    local list = {}
+    for k in pairs(ns.LocaleMisses) do
+        -- German text (umlauts, ß or common German words), not debug lines or names.
+        local debug = k:find("|c") or k:find("nil") or k:find("Knopf") or k:find("Container")
+            or k:find("Zeitleiste %d") or k:find("Färbung:") or k:find("Testmodus") or k:find("Unbekannt ohne")
+            or k:find("Behälter")
+        local german = k:find("\195") or k:find("%f[%a]und%f[%A]") or k:find("%f[%a]der%f[%A]")
+            or k:find("%f[%a]die%f[%A]") or k:find("%f[%a]im%f[%A]") or k:find("%f[%a]mit%f[%A]")
+            or k:find("%f[%a]sie%f[%A]") or k:find("Rahmen") or k:find("Gruppe") or k:find("Andere")
+            or k:find("Sprache") or k:find("Erfahrung") or k:find("Einheit")
+        if german and not debug and #k > 3 then
+            list[#list + 1] = k
+        end
+    end
+    table.sort(list)
+    local out = io.open(os.getenv("MISSES_OUT") or "/dev/null", "w")
+    if out then for _, k in ipairs(list) do out:write(k, "\n") end out:close() end
+    assert(#list == 0, #list .. " German texts without English, first: " .. tostring(list[1]))
 end)
 
 print(("OK %d tests"):format(passed))

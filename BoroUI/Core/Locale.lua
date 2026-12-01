@@ -20,7 +20,11 @@ end
 
 local L = setmetatable({}, {
     __index = function(_, key)
-        if language() == "en" and EN[key] then return EN[key] end
+        if language() == "en" then
+            if EN[key] then return EN[key] end
+            -- Tests (and /boro debug) collect texts without translation here.
+            if ns.LocaleMisses then ns.LocaleMisses[key] = true end
+        end
         return key
     end,
     __call = function(self, key)

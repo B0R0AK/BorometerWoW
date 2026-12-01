@@ -87,6 +87,7 @@ function widget:GetEffectiveScale() return self.effScale or 1 end
 function widget:IsProtected() return self.protected == true end
 function widget:SetAlpha(a) self.alpha = a end
 function widget:GetAlpha() return self.alpha or 1 end
+function widget:IsMouseOver() return self.mouseOver == true end
 function widget:SetFont(font, size, flags) self.font = { font, size, flags } end
 function widget:SetSpriteSheetCell(cell) self.cell = cell end
 function widget:SetCooldown(start, dur) self.cd = { start, dur } end
