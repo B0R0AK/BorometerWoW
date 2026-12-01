@@ -298,3 +298,6 @@
 - Platynator: Das Einstellungsfenster (mit Platynators Look „Blizzard“) wird beim ersten Öffnen ein Borometer-Fenster mit Borometer-Reitern, -Knöpfen, -Reglern und -Klappmenüs. Die Namensplaketten bleiben Platynators Design.
 - ChatSpotlight: Die Nachrichtenkarten sind Borometer-Karten mit Haarlinie statt grauem Rahmen. Text, Kanalfarben, Schrift und Zeitleiste bleiben ChatSpotlights. Das Einstellungsfenster wird ein Borometer-Fenster.
 - Intern: `Skin.Await` wartet ohne Abfrageschleife auf Fenster anderer Addons, die erst beim ersten Öffnen entstehen.
+- Atem-, Erschöpfungs- und Totstellen-Balken im Borometer-Stil: Balken und Beschriftung sind eine Karte mit Haarlinie, der Balken flach in einer dunklen Rinne. Atem ist schildblau, Erschöpfung bernstein, Tod und Totstellen gedämpft. Abschaltbar unter Skins → System.
+- Platynator nachgebessert: Der Skin kam erst mit dem ersten Klick ins Fenster. Platynator baut sein Fenster schon beim Einloggen, und die Suche nach Chatbefehlen hing an einer veralteten Blizzard-Funktion. Borometer schaut jetzt nach dem Einloggen und nach jedem Chatbefehl nach.
+- Reiter: Wo die Borometer-Schrift den Namen abschnitt („Gene…“, „Current ses…“), wird der Reiter so breit wie sein Text.

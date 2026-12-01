@@ -751,6 +751,22 @@ test("platynator and chatspotlight: windows built later are skinned after a clic
     PlatynatorCustomiseDialogblizzard, ChatSpotlightDisplay = nil, nil
 end)
 
+test("mirror timer: breath bar is a Borometer card in shield blue after every setup", function()
+    local box = CreateFrame("Frame", "MirrorTimerContainer")
+    local t = w()
+    t.StatusBar, t.Text, t.TextBorder, t.Border = w("StatusBar"), w(), w(), w()
+    function t:Setup(timer) self.timer = timer; self.StatusBar:SetStatusBarTexture("atlas") end
+    box.mirrorTimers = { t }
+    S.loaded.Blizzard_MirrorTimer = true
+    S.fire("ADDON_LOADED", "Blizzard_MirrorTimer")
+    assert(t.Border.alpha == 0 and t.TextBorder.alpha == 0, "frame art off")
+    local set
+    function t.StatusBar:SetStatusBarColor(r, g, b) set = { r, g, b } end
+    t:Setup("BREATH")
+    assert(set and set[1] == ns.Theme.color.info[1], "breath in shield blue after Setup")
+    MirrorTimerContainer = nil
+end)
+
 test("windows: panel tab selection repaints through PanelTemplates hooks", function()
     local tab = FriendsFrameTab1
     PanelTemplates_DeselectTab(tab)

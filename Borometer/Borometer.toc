@@ -57,6 +57,7 @@ Skins\BugSack.lua
 Skins\Chattynator.lua
 Skins\Platynator.lua
 Skins\ChatSpotlight.lua
+Skins\MirrorTimer.lua
 
 Modules\Options\Widgets.lua
 

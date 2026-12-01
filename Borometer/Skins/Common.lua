@@ -222,6 +222,14 @@ local function paintTab(tab, selected)
     local fs = isWidget(tab.Text) and tab.Text or tab:GetFontString()
     if isWidget(fs) then
         Theme:SetRole(fs, selected and "labelBold" or "label", selected and C.lite or C.dim)
+        -- Borometer's type runs wider than Blizzard's; tabs sized for it cut the name ("Gene…",
+        -- tested 01.12.2026 on Platynator and BugSack). A cut tab grows to its text.
+        if type(fs.IsTruncated) == "function" and fs:IsTruncated() and type(fs.GetUnboundedStringWidth) == "function" then
+            local need = fs:GetUnboundedStringWidth() + 4
+            if (fs:GetWidth() or 0) < need then fs:SetWidth(need) end
+            local pad = 24
+            if (tab:GetWidth() or 0) < need + pad then tab:SetWidth(need + pad) end
+        end
     end
 end
 
@@ -454,8 +462,19 @@ function Skin.Await(name, fn)
         for _, e in ipairs({ "GLOBAL_MOUSE_UP", "MODIFIER_STATE_CHANGED" }) do ns.Events:Register(e, awaiting, later) end
     end
     awaiting[#awaiting + 1] = { name = name, fn = fn }
-    if not sendHooked and type(ChatEdit_SendText) == "function" then
+    -- Slash commands: in 12.x the edit boxes call their own SendText (ChatEdit_SendText is only a
+    -- deprecated alias, a hook on it never ran; tested 01.12.2026). The box hides after sending;
+    -- HookScript on that leaves the box untainted.
+    if not sendHooked then
         sendHooked = true
-        hooksecurefunc("ChatEdit_SendText", function() if #awaiting > 0 then later() end end)
+        for i = 1, NUM_CHAT_WINDOWS or 10 do
+            local box = _G["ChatFrame" .. i .. "EditBox"]
+            if isWidget(box) and type(box.HookScript) == "function" then
+                box:HookScript("OnHide", function() if #awaiting > 0 then later() end end)
+            end
+        end
+        -- Windows some addons build at login (Platynator, tested 01.12.2026: the skin came only
+        -- with the first click into the window).
+        ns.Events:Register("PLAYER_ENTERING_WORLD", lookAll, function() C_Timer.After(1, lookAll) end)
     end
 end
