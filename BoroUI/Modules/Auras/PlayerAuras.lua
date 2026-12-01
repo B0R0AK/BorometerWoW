@@ -161,13 +161,8 @@ local function style(b, kind)
 
     if o.swipe then b:SetDurationCooldown(p.cooldown) p.cooldown:Show() else b:ClearDurationCooldown() p.cooldown:Hide() end
 
-    b:ClearDispelTypeTextures()
-    for _, t in ipairs(p.edges) do t:Hide() end
-    if o.dispel and Enum.CustomAuraButtonDispelTypeTextureStyle then
-        for _, t in ipairs(p.edges) do
-            b:AddDispelTypeTexture(t, { style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset })
-        end
-    end
+    -- Dispel type: BoroUI's edges or Blizzard's borders and icons (Modules/Auras/DispelLook.lua).
+    ns.DispelLook.Apply(b, p.top, p.edges, o.dispel)
 
     b:ClearPandemicRegions()
     b:ClearPandemicActiveAnimations()
@@ -216,17 +211,8 @@ local function build(b, kind)
     durLane:SetAllPoints()
     durLane:SetColorTexture(0, 0, 0, 0.6)
     -- Dispel colour as a 2px frame around the icon (debuffs: magic, curse, poison, disease).
-    p.edges = {}
-    for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 2 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 2 },
-        { "TOPLEFT", "BOTTOMLEFT", 2, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 2, nil } }) do
-        local t = top:CreateTexture(nil, "OVERLAY")
-        t:SetTexture(Theme.bar)
-        t:SetPoint(e[1], b, e[1], 0, 0)
-        t:SetPoint(e[2], b, e[2], 0, 0)
-        if e[3] then t:SetWidth(e[3]) else t:SetHeight(e[4]) end
-        t:Hide()
-        p.edges[#p.edges + 1] = t
-    end
+    p.edges = ns.DispelLook.Edges(top, b)
+    p.top = top
     -- Expiry: Blizzard's pandemic window (the last part of the duration) shows a gold wash
     -- that pulses.
     p.glow = top:CreateTexture(nil, "OVERLAY", nil, -1)

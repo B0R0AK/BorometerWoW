@@ -97,16 +97,9 @@ local function build(b, kind)
         b:SetDurationText(p.timer)
     end
     -- The dispel type (magic, curse, poison, disease) as a 2 px frame: it says who can help.
-    if KINDS[kind].dispel and Enum.CustomAuraButtonDispelTypeTextureStyle then
-        for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 2 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 2 },
-            { "TOPLEFT", "BOTTOMLEFT", 2, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 2, nil } }) do
-            local t = top:CreateTexture(nil, "OVERLAY")
-            t:SetTexture(Theme.bar)
-            t:SetPoint(e[1], b, e[1], 0, 0)
-            t:SetPoint(e[2], b, e[2], 0, 0)
-            if e[3] then t:SetWidth(e[3]) else t:SetHeight(e[4]) end
-            b:AddDispelTypeTexture(t, { style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset })
-        end
+    if KINDS[kind].dispel then
+        -- BoroUI's edges or Blizzard's borders and icons (Modules/Auras/DispelLook.lua).
+        ns.DispelLook.Apply(b, top, ns.DispelLook.Edges(top, b), true)
     end
     if type(b.SetTooltipAnchorPoint) == "function" then b:SetTooltipAnchorPoint("ANCHOR_BOTTOMRIGHT") end
 end

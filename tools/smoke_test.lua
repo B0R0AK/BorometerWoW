@@ -2984,6 +2984,17 @@ test("loot rows: Blizzard's card art off, quality colour on the icon ring, stati
     assert(row.Text.font and row.Text.font[1] == ns.Theme.bodyBold, "name in semibold")
 end)
 
+test("dispel type look: Blizzard's border with icon on the group debuffs", function()
+    local b = ns.OwnFramesModule.GroupAuras._holders.debuffs.party1.container.groups.debuffs.buttons[1]
+    ns.Config:Get("dispellook").style = "bordericon"
+    ns.DispelLook.RefreshAll()
+    local opts = b.displayOptions.dispel
+    assert(opts and opts.style == Enum.CustomAuraButtonDispelTypeTextureStyle.BorderWithIcon, "border with icon")
+    ns.Config:Get("dispellook").style = "edges"
+    ns.DispelLook.RefreshAll()
+    assert(b.displayOptions.dispel.style == Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset, "back to edges")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

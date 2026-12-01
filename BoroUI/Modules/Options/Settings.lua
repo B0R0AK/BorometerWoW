@@ -632,6 +632,9 @@ local function buildAuraLook()
 
     s.section("Rand und Ablauf")
     s.check("Rand in der Farbe des Typs (Magie, Fluch, Gift, Krankheit)", kg("dispel"), ks("dispel"), apply)
+    -- Look of the type (also the group auras and the designer's aura elements).
+    s.row("Debuff-Typ als", UI.Choice(f, ns.DispelLook.STYLES, cfgGet("dispellook", "style"), cfgSet("dispellook", "style"),
+        function() ns.DispelLook.RefreshAll() s.refresh() end))
     s.check("Ablauf-Spirale", kg("swipe"), ks("swipe"), apply)
     s.check("Kurz vor Ablauf golden pulsieren", kg("expiry"), ks("expiry"), apply)
 

@@ -141,16 +141,9 @@ local function styleIcon(h, b)
     time:SetPoint("CENTER", b, "CENTER", 0, 0)
     time:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
     b:SetDurationText(time)
-    if h.key == "debuffs" and Enum.CustomAuraButtonDispelTypeTextureStyle then
-        for _, ed in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 2 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 2 },
-            { "TOPLEFT", "BOTTOMLEFT", 2, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 2, nil } }) do
-            local t = top:CreateTexture(nil, "OVERLAY")
-            t:SetTexture(Theme.bar)
-            t:SetPoint(ed[1], b, ed[1], 0, 0)
-            t:SetPoint(ed[2], b, ed[2], 0, 0)
-            if ed[3] then t:SetWidth(ed[3]) else t:SetHeight(ed[4]) end
-            b:AddDispelTypeTexture(t, { style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset })
-        end
+    if h.key == "debuffs" then
+        -- BoroUI's edges or Blizzard's borders and icons (Modules/Auras/DispelLook.lua).
+        ns.DispelLook.Apply(b, top, ns.DispelLook.Edges(top, b), true)
     end
     if type(b.SetTooltipAnchorPoint) == "function" then b:SetTooltipAnchorPoint("ANCHOR_BOTTOMRIGHT") end
     b.bmIcon, b.bmCount, b.bmTime = icon, count, time

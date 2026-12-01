@@ -78,6 +78,7 @@ Modules\UIScale\UIScale.lua
 Modules\WindowMover\WindowMover.lua
 Modules\ActionBars\ActionBars.lua
 Modules\QuestTracker\QuestTracker.lua
+Modules\Auras\DispelLook.lua
 Modules\OwnFrames\OwnFrames.lua
 Modules\OwnFrames\CastBar.lua
 Modules\OwnFrames\GroupAuras.lua
