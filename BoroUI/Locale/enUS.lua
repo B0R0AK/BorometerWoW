@@ -922,3 +922,4 @@ T["/boro auras [target|focus|party1] - Buffs und Debuffs mit ihrer ID auflisten 
 T["Zauber-IDs"] = "Spell IDs"
 T["Für die Filter von Zeitleisten, Färbung und Auren; /boro auras listet, was auf dir liegt"] = "For the filters of timer bars, colouring and auras; /boro auras lists what is on you"
 T["IDs in Tooltips zeigen (Auren, Zauber, Gegenstände)"] = "Show IDs in tooltips (auras, spells, items)"
+T["Private Auren"] = "Private auras"

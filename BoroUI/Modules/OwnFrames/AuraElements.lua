@@ -28,9 +28,15 @@ local ALL_TYPES = { Magic = true, Curse = true, Poison = true, Disease = true, B
 
 -- Defaults: debuffs under the frame on the left, buffs under them.
 local DEF = { debuffs = { size = 20, max = 6, perRow = 6, filter = "all" },
-    buffs = { size = 16, max = 8, perRow = 8, filter = "own" } }
+    buffs = { size = 16, max = 8, perRow = 8, filter = "own" },
+    -- Private auras (PrivateAuras.lua): in the middle of the frame, like Blizzard's raid frames.
+    private = { size = 24, max = 2, perRow = 2 } }
 function OF.AuraDefault(key, w, h)
     local d = DEF[key]
+    if key == "private" then
+        local bw = d.max * (d.size + 2)
+        return math.floor((w - bw) / 2 + 0.5), -math.floor((h - d.size) / 2 + 0.5), d.size, d.max, d.perRow
+    end
     local y = key == "debuffs" and -(h + 4) or -(h + 4 + DEF.debuffs.size + 4)
     return 0, y, d.size, d.max, d.perRow
 end

@@ -284,6 +284,7 @@ local function updateAll(f)
     if M.UpdateBars then M.UpdateBars(f, "other") end
     if M.UpdateTint then M.UpdateTint(f) end
     if M.UpdateAuraElements then M.UpdateAuraElements(f) end
+    if M.UpdatePrivate then M.UpdatePrivate(f) end
 end
 
 -- Auras under target and focus. In 12.x an addon may not read the target's auras in combat at
@@ -529,6 +530,7 @@ local function layout(f)
     if M.LayoutBars then M.LayoutBars(f, o) end
     if M.LayoutTint then M.LayoutTint(f) end
     if M.LayoutAuraElements then M.LayoutAuraElements(f, o) end
+    if M.LayoutPrivate then M.LayoutPrivate(f, o) end
     if M.LayoutIcons then M.LayoutIcons(f, o) end
 end
 

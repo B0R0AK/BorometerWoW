@@ -45,6 +45,11 @@ for _, a in ipairs(OF.AURA_ELEMENTS or {}) do
     AURA[a.key] = true
     ELEMENTS[#ELEMENTS + 1] = { key = a.key, label = a.label, aura = true }
 end
+-- Private auras (PrivateAuras.lua): places the game fills itself; size, count and place only.
+if OF.LayoutPrivate then
+    AURA.private = true
+    ELEMENTS[#ELEMENTS + 1] = { key = "private", label = "Private Auren", aura = true, private = true }
+end
 local LABELS = {}
 for _, el in ipairs(ELEMENTS) do LABELS[el.key] = el.label end
 
@@ -142,6 +147,7 @@ local function shownOf(key)
     if e and e.show ~= nil then return e.show end
     local ic = iconOf(key)
     if ic then return ic.default(current) end
+    if key == "private" then return OF.PrivateShown(current, settings()) end
     -- An aura element shows as soon as it has an entry (it then replaces the older rows).
     if AURA[key] then return e ~= nil end
     if SLOT_INDEX[key] or BAR[key] then return false end
@@ -154,6 +160,7 @@ end
 -- the base texts always; symbols when they show on this frame or have an entry; free texts,
 -- bars and auras only once added (an entry exists).
 local function present(el)
+    if el.private then return OF.PrivateShown(current, settings()) end
     if el.slot or el.bar or el.aura then return entry(el.key) ~= nil end
     if el.icon then return entry(el.key) ~= nil or shownOf(el.key) end
     return true
@@ -735,6 +742,11 @@ local function build()
         end
         local isAura = has and AURA[picked] == true
         for _, part in ipairs(auraParts) do part:SetShown(isAura) end
+        if isAura and picked == "private" then
+            -- Private auras: only size, count and per line; the game decides what shows.
+            for _, part in ipairs({ filterLabel, grow, timeAura, onlyLabel, onlyBox, withoutLabel, withoutBox,
+                onlyBox.hintFs, withoutBox.hintFs }) do part:SetShown(false) end
+        end
         for key, ch in pairs(auraFilters) do
             ch:SetShown(isAura and picked == key)
             if isAura and picked == key then ch:Refresh() end
@@ -864,7 +876,7 @@ function D.Remove(key)
     local el
     for _, it in ipairs(ELEMENTS) do if it.key == key then el = it end end
     if not el then return end
-    if el.slot or el.bar or el.aura then
+    if (el.slot or el.bar or el.aura) and not el.private then
         settings().elements[key] = nil
     else
         entry(key, true).show = false
@@ -888,8 +900,8 @@ function D.AddMenu(anchor)
     for _, g in ipairs(groups) do
         local list = {}
         for _, el in ipairs(ELEMENTS) do
-            local hidden = (el.slot or el.bar or el.aura) and not present(el)
-                or (not (el.slot or el.bar or el.aura)) and not shownOf(el.key)
+            local optional = el.slot or el.bar or el.aura
+            local hidden = (optional and not present(el)) or (not optional and not shownOf(el.key))
             if g[2](el) and hidden then
                 list[#list + 1] = { text = "   " .. L(el.label), fn = function()
                     if el.slot or el.bar or el.aura then D.Add(el.key) else

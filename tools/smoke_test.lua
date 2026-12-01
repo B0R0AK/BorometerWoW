@@ -2944,6 +2944,31 @@ test("spell IDs: a line in aura and spell tooltips, secret IDs left out; /boro a
     C_UnitAuras.GetAuraDataBySpellName = oldN
 end)
 
+test("private auras: anchors on the player and the group, designer element, removed when off", function()
+    local OF = ns.OwnFramesModule
+    C_UnitAuras = C_UnitAuras or {}
+    local added, removed, n = {}, {}, 0
+    C_UnitAuras.AddPrivateAuraAnchor = function(args) n = n + 1 added[n] = args return n end
+    C_UnitAuras.RemovePrivateAuraAnchor = function(id) removed[#removed + 1] = id end
+    OF:Apply()
+    local p1 = BorometerUnit_party1.privateAuras
+    assert(p1 and p1.shown and #p1.ids == 2, "two places on a group row")
+    assert(BorometerUnit_player.privateAuras and #BorometerUnit_player.privateAuras.ids == 2, "and on the player")
+    assert(not BorometerUnit_target.privateAuras, "not on the target by default")
+    local a1 = added[#added]
+    assert(a1.iconInfo and a1.iconInfo.iconWidth == 24 and a1.parent, "icon size and parent given")
+    local o = OF.FrameConfig("party")
+    o.elements = { private = { show = true, max = 3, size = 30 } }
+    OF:Apply()
+    assert(#p1.ids == 3 and #removed > 0, "rebuilt with three, old anchors removed")
+    o.elements.private.show = false
+    OF:Apply()
+    assert(not p1.shown and #p1.ids == 0, "off: anchors removed")
+    o.elements = nil
+    OF:Apply()
+    C_UnitAuras.AddPrivateAuraAnchor, C_UnitAuras.RemovePrivateAuraAnchor = nil, nil
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
