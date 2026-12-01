@@ -102,14 +102,16 @@ local function skinText(fs)
 end
 
 -- The preview of a Details window inside the options shows Details as it is: left alone.
+-- (Only by name: the options panel itself carries an `instance` field, tested 01.12.2026 - the
+-- first version took that as "preview" and left the whole panel out.)
 local function isPreview(f)
-    if f.instance or f._instance then return true end
     local ok, name = pcall(f.GetName, f)
-    return ok and type(name) == "string" and name:find("Preview", 1, true) ~= nil
+    if not (ok and type(name) == "string") then return false end
+    return name:find("Preview", 1, true) ~= nil or name:find("^DetailsBaseFrame") ~= nil
 end
 
 local function walk(f, depth)
-    if depth > 9 or not isWidget(f) or isPreview(f) then return end
+    if depth > 14 or not isWidget(f) or isPreview(f) then return end
     skinWidget(f)
     local okR, regions = pcall(function() return { f:GetRegions() } end)
     if okR then
@@ -158,6 +160,8 @@ local function attach()
     local container = _G.DetailsPluginContainerWindow
     if not isWidget(container) or done.container == container then return isWidget(container) end
     done.container = container
+    -- Over the game's frames (tested 01.12.2026: unit frames lay over the options window).
+    container:SetFrameStrata("DIALOG")
     container:HookScript("OnShow", function()
         ns.Debug.Guard("Skin:DetailsOptions", skinAll)
         if not poll then
