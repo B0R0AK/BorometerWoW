@@ -24,6 +24,8 @@ local function cfgSet(section, key) return function(v) ns.Config:Get(section)[ke
 local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
 
 -- Layout helper for pages built here: rows top to bottom.
+ns.Config:Register("settingsopen", { open = {} })
+
 local function sheet(width)
     local f = CreateFrame("Frame", nil, body)
     f:SetWidth(width)
@@ -34,17 +36,48 @@ local function sheet(width)
     end)
     local y, controls = -4, {}
     local api = {}
+    -- Fold-out sections (wish 01.12.2026: "Einstellungen-Seiten auch aufklappbar"): every placed
+    -- object is remembered with its line and its section; a click on a section head hides the
+    -- section's objects and moves everything below up by the section's height. Which sections are
+    -- open is kept per profile (by title); the first section of a page is open by default.
+    local items, sections, cur = {}, {}, nil
+    local function track(obj, x, yy)
+        items[#items + 1] = { obj = obj, x = x, y = yy, sec = cur }
+        return obj
+    end
+    local function isOpen(sec)
+        local o = ns.Config:Get("settingsopen").open
+        if o[sec.key] == nil then return sec.index == 1 end
+        return o[sec.key]
+    end
+    local relayout
     function api.section(text, note)
+        if cur then cur.y1 = y end
         if y < -4 then y = y - 10 end
         local h = ns.UI.FieldHead(f, text, note)
-        h:SetPoint("TOPLEFT", 0, y)
+        local sec = { head = h, y0 = y, key = text, index = #sections + 1 }
+        sections[#sections + 1] = sec
+        local arrow = Theme:Text(f, nil, C.dim, "label")
+        sec.arrow = arrow
+        local btn = CreateFrame("Button", nil, f)
+        btn:SetHeight(note and 36 or 22)
+        btn:SetWidth(width)
+        btn:SetScript("OnClick", function()
+            ns.Config:Get("settingsopen").open[sec.key] = not isOpen(sec)
+            relayout()
+        end)
+        btn:SetScript("OnEnter", function() arrow:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3]) end)
+        btn:SetScript("OnLeave", function() arrow:SetTextColor(C.dim[1], C.dim[2], C.dim[3]) end)
+        sec.btn = btn
         y = y - (note and 40 or 26)
+        sec.top = y
+        cur = sec
     end
     function api.row(label, control, height)
         local fs = Theme:Text(f, nil, C.dim, "label")
-        fs:SetPoint("TOPLEFT", 0, y - 5)
         fs:SetText(L(label))
-        control:SetPoint("TOPLEFT", 170, y)
+        track(fs, 0, y - 5)
+        track(control, 170, y)
         if control.Refresh then controls[#controls + 1] = control end
         y = y - (height or 32)
         return control
@@ -54,38 +87,72 @@ local function sheet(width)
             api.refresh()
             if onChange then onChange() end
         end)
-        c:SetPoint("TOPLEFT", 0, y)
+        track(c, 0, y)
         controls[#controls + 1] = c
         y = y - 26
         return c
     end
     function api.button(text, w, onClick, x)
         local b = ns.UI.Button(f, text, w, onClick)
-        b:SetPoint("TOPLEFT", x or 0, y)
-        return b
+        return track(b, x or 0, y)
     end
     function api.skip(dy) y = y - dy end
     -- Any region or frame at the current line, full width.
     function api.custom(obj, height)
-        obj:ClearAllPoints()
-        obj:SetPoint("TOPLEFT", 0, y)
+        track(obj, 0, y)
         y = y - (height or 24)
         return obj
     end
     function api.note(text)
         local fs = Theme:Text(f, nil, C.dimmer, "hint")
-        fs:SetPoint("TOPLEFT", 0, y)
         fs:SetWidth(width)
         fs:SetJustifyH("LEFT")
         fs:SetWordWrap(true)
         fs:SetText(L(text))
+        track(fs, 0, y)
         y = y - math.max(18, (fs:GetStringHeight() or 14) + 6)
         return fs
     end
     function api.refresh() for _, c in ipairs(controls) do c:Refresh() end end
+    relayout = function()
+        -- Shift per section: the summed height of the closed sections above it.
+        local shift, shiftOf = 0, {}
+        for _, sec in ipairs(sections) do
+            shiftOf[sec] = shift
+            local open = isOpen(sec)
+            sec.open = open
+            sec.head:ClearAllPoints()
+            sec.head:SetPoint("TOPLEFT", 16, sec.y0 + shift)
+            sec.arrow:ClearAllPoints()
+            sec.arrow:SetPoint("TOPLEFT", 0, sec.y0 + shift - 1)
+            sec.arrow:SetText(open and "▾" or "▸")
+            sec.btn:ClearAllPoints()
+            sec.btn:SetPoint("TOPLEFT", 0, sec.y0 + shift + 2)
+            if not open then shift = shift + (sec.top - sec.y1) end
+        end
+        for _, it in ipairs(items) do
+            local sec = it.sec
+            local obj = it.obj
+            if sec and not sec.open then
+                if not it.folded then it.wasShown = obj:IsShown() end
+                it.folded = true
+                obj:Hide()
+            else
+                if it.folded then
+                    it.folded = false
+                    if it.wasShown then obj:Show() end
+                end
+                obj:ClearAllPoints()
+                obj:SetPoint("TOPLEFT", it.x, it.y + (sec and shiftOf[sec] or 0))
+            end
+        end
+        f:SetHeight(-y + 20 - shift)
+        if ns.Settings and ns.Settings.Relayout then ns.Settings:Relayout(f) end
+    end
     function api.finish()
-        f:SetHeight(-y + 20)
+        if cur then cur.y1 = y end
         f.Refresh = api.refresh
+        relayout()
         api.refresh()
         return f
     end
