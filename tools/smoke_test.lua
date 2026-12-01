@@ -875,6 +875,19 @@ test("foreverwisp: slate background off, Borometer card under the guide", functi
     ForeverWispFrame, ForeverWispBrowser = nil, nil
 end)
 
+test("skins page: groups fold out, closed groups show only their head with a count", function()
+    local panel = ns.SkinsPanel:Frame()
+    local sec = panel.sections[1]
+    assert(sec and #sec.rows > 0, "sections built")
+    ns.Config:Get("skinspanel").open = {}
+    ns.SkinsPanel:Layout()
+    assert(sec.rows[1].shown == false, "closed: rows hidden")
+    sec.head:GetScript("OnClick")(sec.head)
+    assert(sec.rows[1].shown == true, "open: rows shown")
+    sec.head:GetScript("OnClick")(sec.head)
+    assert(sec.rows[1].shown == false, "closed again")
+end)
+
 test("windows: panel tab selection repaints through PanelTemplates hooks", function()
     local tab = FriendsFrameTab1
     PanelTemplates_DeselectTab(tab)

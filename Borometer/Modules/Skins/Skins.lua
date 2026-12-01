@@ -11,6 +11,7 @@ local C = Theme.color
 local Labels = ns.SkinLabels
 
 local COLUMNS, COL_WIDTH, ROW, PAD, HEAD = 3, 214, 22, 16, 46
+ns.Config:Register("skinspanel", { open = {} })
 local panel, rows, master, hint, reload
 
 -- Button (DESIGN.md, Buttons): lift-2 plate, cool ring, gold light edge; lift-3 under the pointer.
@@ -160,49 +161,85 @@ local function build()
         function(v) ns.Config:Get("modules").Skins = v end, "Skins aktiv (alle)")
     master:SetPoint("TOPLEFT", PAD, y)
 
-    -- Groups flow down COLUMNS fields of roughly equal height, joined by hairlines.
-    local groups = grouped()
-    local total = 0
-    for _, g in ipairs(groups) do total = total + #g.skins + 2 end
-    local perColumn = math.ceil(total / COLUMNS)
-    local top = y - ROW - 12
-    local col, used, maxUsed = 0, 0, 0
-    for _, g in ipairs(groups) do
-        if used > 0 and used + #g.skins + 1 > perColumn and col < COLUMNS - 1 then
-            col, used = col + 1, 0
-        end
-        local x = PAD + col * COL_WIDTH
-        local gh = Theme:Display(panel, "headline", C.text)
-        gh:SetPoint("TOPLEFT", x, top - used * ROW - 2)
-        gh:SetText(L(g.title))
-        used = used + 1
-        for _, s in ipairs(g.skins) do
-            local name = s.name
-            local row = toggle(panel, function() return ns.Skin:IsEnabled(name) end,
-                function(v) ns.Skin:SetEnabled(name, v) end, s.label)
-            row:SetPoint("TOPLEFT", x, top - used * ROW)
-            row.skin = name
+    -- Groups as fold-out sections (wish 01.12.2026: "aufklappbare Bereiche, sonst wird die Liste
+    -- sehr lang"): one head per group with its count of skins switched on, the rows in COLUMNS
+    -- columns below it while open. Which groups are open is kept per profile.
+    panel.sections = {}
+    for _, g in ipairs(grouped()) do
+        local sec = { title = g.title, rows = {} }
+        local headBtn = CreateFrame("Button", nil, panel)
+        headBtn:SetHeight(28)
+        local arrow = Theme:Text(headBtn, nil, C.dim, "label")
+        arrow:SetPoint("LEFT", 2, 0)
+        local name = Theme:Display(headBtn, "headline", C.text)
+        name:SetPoint("LEFT", 20, 0)
+        name:SetText(L(g.title))
+        local stat = Theme:Text(headBtn, nil, C.dim, "hint")
+        stat:SetPoint("LEFT", name, "RIGHT", 10, 0)
+        local wash = headBtn:CreateTexture(nil, "BACKGROUND")
+        wash:SetAllPoints()
+        wash:SetTexture(Theme.bar)
+        wash:SetVertexColor(C.pickWash[1], C.pickWash[2], C.pickWash[3], C.pickWash[4] or 0.18)
+        wash:Hide()
+        headBtn:SetScript("OnEnter", function() wash:Show() arrow:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3]) end)
+        headBtn:SetScript("OnLeave", function() wash:Hide() arrow:SetTextColor(C.dim[1], C.dim[2], C.dim[3]) end)
+        headBtn:SetScript("OnClick", function()
+            local open = ns.Config:Get("skinspanel").open
+            open[g.title] = not open[g.title] or nil
+            M:Layout()
+        end)
+        sec.head, sec.arrow, sec.stat = headBtn, arrow, stat
+        for _, sk in ipairs(g.skins) do
+            local nm = sk.name
+            local row = toggle(panel, function() return ns.Skin:IsEnabled(nm) end,
+                function(v) ns.Skin:SetEnabled(nm, v) end, sk.label)
+            row.skin = nm
             rows[#rows + 1] = row
-            used = used + 1
+            sec.rows[#sec.rows + 1] = row
         end
-        used = used + 1
-        maxUsed = math.max(maxUsed, used)
+        panel.sections[#panel.sections + 1] = sec
     end
-    local fieldTop = top + 6
-    for c = 1, COLUMNS - 1 do
-        local line = panel:CreateTexture(nil, "BORDER")
-        line:SetTexture(Theme.bar)
-        local h = C.hair
-        line:SetVertexColor(h[1], h[2], h[3], h[4])
-        line:SetWidth(1)
-        line:SetPoint("TOPLEFT", PAD + c * COL_WIDTH - 10, fieldTop)
-        line:SetHeight(maxUsed * ROW - 6)
-    end
+    panel.top = y - ROW - 10
 
     hint = Theme:Text(panel, nil, C.dimmer, "hint")
-    hint:SetPoint("BOTTOMLEFT", PAD, 12)
     hint:SetText(L("Skins lassen sich nicht im laufenden Spiel zurücknehmen: Änderungen wirken nach /reload."))
-    panel:SetSize(PAD * 2 + COLUMNS * COL_WIDTH - 10, -top + maxUsed * ROW + 34)
+    panel:SetWidth(PAD * 2 + COLUMNS * COL_WIDTH - 10)
+    M:Layout()
+end
+
+-- Places the section heads and the rows of open sections; the panel takes the height it needs.
+function M:Layout()
+    if not panel then return end
+    local open = ns.Config:Get("skinspanel").open
+    local y = panel.top
+    local width = COLUMNS * COL_WIDTH - 10
+    for _, sec in ipairs(panel.sections) do
+        local isOpen = open[sec.title] and true or false
+        sec.head:ClearAllPoints()
+        sec.head:SetPoint("TOPLEFT", PAD, y)
+        sec.head:SetWidth(width)
+        sec.arrow:SetText(isOpen and "▾" or "▸")
+        local on = 0
+        for _, row in ipairs(sec.rows) do if ns.Skin:IsEnabled(row.skin) then on = on + 1 end end
+        sec.stat:SetText(L("%d von %d an"):format(on, #sec.rows))
+        y = y - 30
+        local perCol = math.ceil(#sec.rows / COLUMNS)
+        for i, row in ipairs(sec.rows) do
+            row:SetShown(isOpen)
+            if isOpen then
+                local c = math.floor((i - 1) / perCol)
+                local r = (i - 1) % perCol
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", PAD + 20 + c * COL_WIDTH, y - r * ROW)
+            end
+        end
+        if isOpen then y = y - perCol * ROW - 8 end
+    end
+    hint:ClearAllPoints()
+    hint:SetPoint("TOPLEFT", PAD, y - 10)
+    panel:SetHeight(-y + 40)
+    if ns.Settings and ns.Settings.Relayout then ns.Settings:Relayout(panel) end
+    if panel:IsShown() then M:Refresh() end
 end
 
 function M:Refresh()
@@ -219,6 +256,11 @@ function M:Refresh()
             or (on and not running and self.startedActive and self.loadedAtOpen[row.skin])
         row:Refresh(pending)
         anyPending = anyPending or pending
+    end
+    for _, sec in ipairs(panel.sections or {}) do
+        local on = 0
+        for _, row in ipairs(sec.rows) do if ns.Skin:IsEnabled(row.skin) then on = on + 1 end end
+        sec.stat:SetText(L("%d von %d an"):format(on, #sec.rows))
     end
     -- "Neu laden" glows only when there is something to reload: the one hot button of the bar.
     reload:SetHot(anyPending and true or false)

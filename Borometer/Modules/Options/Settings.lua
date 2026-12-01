@@ -992,6 +992,14 @@ end
 
 function Settings:IsShown() return frame and frame:IsShown() end
 
+-- A page changed its height (fold-out sections): the scroll body follows, the scroll position
+-- stays where it is.
+function Settings:Relayout(f)
+    if not (body and f and built[current] == f) then return end
+    local h = (f:GetHeight() or 0) - (f.embedded and not f.keepHead and 46 or 0)
+    body:SetHeight(math.max(1, h))
+end
+
 -- /bm settings debug: scroll state of the open page, for diagnosis in the game.
 function Settings:Report()
     local P = ns.Debug.Print
