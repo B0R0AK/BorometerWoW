@@ -1635,6 +1635,7 @@ test("designer step 4: second power bar and buff timer bar", function()
     assert(g.options.maxFrameCount == 1, "one bar")
     local b = g.buttons[1]
     assert(b.display.durationBar and b.display.icon and b.display.durationText, "engine runs bar, icon and time")
+    assert(b.w and b.w > 0 and b.h and b.h > 0, "button sized by Borometer (Blizzard leaves it 0x0)")
     o.elements.buffbar.mine = false
     OF:Apply()
     assert(g.options.candidateFilters.isFromPlayerOrPlayerPet == nil, "anyone's buff")

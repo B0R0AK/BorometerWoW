@@ -190,6 +190,9 @@ local function buffHolder(f, e)
     h.restyle = function(btn)
         local en = h.entry
         local bh = h:GetHeight() or 12
+        -- Blizzard places the buttons but does not size them; without this they stay 0x0 and
+        -- nothing shows (tested 01.12.2026: /bm bars reported 0x0 buttons).
+        btn:SetSize(h:GetWidth() or 100, bh)
         local showIcon = en.icon ~= false
         btn.bmIcon:SetWidth(bh)
         btn.bmIcon:SetShown(showIcon)

@@ -31,6 +31,8 @@ end
 -- Paint the button's two layers for the frame's setting.
 local function paint(h, b)
     local t, f = h.entry, h.frame
+    -- Blizzard does not size the buttons (0x0 without this; see Bars.lua).
+    b:SetSize(f:GetWidth() or 100, f:GetHeight() or 20)
     local col = colorOf(t)
     local fill, wash = b.bmFill, b.bmWash
     fill:ClearAllPoints()
