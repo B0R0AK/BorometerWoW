@@ -1302,6 +1302,7 @@ test("mover: first open stays open, right click maps to the page, snapping finds
     local M = ns.Mover
     assert(M.PageOf("Unit_player") == "ownframes" and M.PageOf("PlayerAuras_buffs") == "auras")
     assert(M.PageOf("ActionBar3") == "actionbars" and M.PageOf("Holder_meter") == "meter" and M.PageOf("Holder_buffs") == "holders")
+    assert(M.PageOf("RaidControl") == "blizzard", "group tab: page of the hidden Blizzard parts")
     ns.Hub:ToggleMovers()
     assert(M:IsUnlocked(), "move mode on after the first click")
     M:SetUnlocked(false)
@@ -3020,7 +3021,8 @@ test("language: English labels through ns.L and the widgets, German key as fallb
 end)
 
 test("settings window: every page opens, embedded dialogs lose their card, look applies", function()
-    for _, key in ipairs({ "general", "look", "ownframes", "actionbars", "questtracker", "holders", "auras", "skins", "meter", "minimap", "unitframes", "xpbar", "general" }) do
+    for _, key in ipairs({ "general", "look", "ownframes", "actionbars", "questtracker", "holders", "auras", "skins", "meter",
+        "minimap", "unitframes", "xpbar", "tools", "chat", "worldmap", "blizzard", "windows", "general" }) do
         ns.Settings:Open(key)
         assert(BorometerSettings:IsShown(), key)
     end
@@ -3280,6 +3282,87 @@ test("Details: BoroUI skin through Details' own skin interface", function()
     fill:SetVertexColor(1, 1, 1, 1)
     assert(vc[1] == 1 and grad == nil, "other skins untouched")
     Details = nil
+end)
+
+test("settings overhaul: groups, moved settings on their new pages, section cards fold", function()
+    local St = ns.Settings
+    local keys, groups = {}, 0
+    for _, p in ipairs(St.PAGES) do
+        if p.header then
+            groups = groups + 1
+        else
+            assert(not keys[p[1]], "unique key " .. p[1])
+            keys[p[1]] = true
+            assert(p.group, "page in a group: " .. p[1])
+        end
+    end
+    assert(groups == 3, "three groups")
+    -- Every right click on a mover leads to a page that exists.
+    for _, id in ipairs({ "Unit_player", "PlayerAuras_buffs", "ActionBar1", "Minimap", "XPBar", "QuestTracker",
+        "RaidControl", "Holder_meter", "Holder_micromenu", "Holder_buffs" }) do
+        assert(keys[ns.Mover.PageOf(id)], "mover page exists: " .. id)
+    end
+    -- Settings that moved are found on their new pages (the search index knows every label).
+    local where = {}
+    for _, e in ipairs(St.BuildIndex()) do if not e.isPage then where[e.text] = where[e.text] or e.key end end
+    local function on(german, key)
+        local t = ns.L(german)
+        assert(where[t] == key, german .. " expected on " .. key .. ", found on " .. tostring(where[t]))
+    end
+    on("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände)", "tools")
+    on("Rahmen verschieben", "tools")
+    on("Ziehen mit", "tools")
+    on("Greifen/Wyvern an der Aktionsleiste", "blizzard")
+    on("Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“", "blizzard")
+    on("Kopfband mit den Reitern", "chat")
+    on("Dungeoneingänge zeigen (Blizzards Kartensymbole)", "worldmap")
+    on("Größe der BoroUI-Fenster", "general")
+    on("Quest- und Gesprächsfenster", "windows")
+    -- The tools page: cards stacked 12 apart, the first open, the others just their head.
+    local open = ns.Config:Get("settingsopen").open
+    for _, k in ipairs({ "Rahmen verschieben", "Blizzard-Fenster ziehen", "Zauber-IDs", "Befehle" }) do open[k] = nil end
+    St:Open("tools")
+    local f = St.Page("tools")
+    local secs = f.sections
+    assert(#secs == 4, "four sections")
+    local a, b = secs[1], secs[2]
+    assert(a.open and a.card.h > a.headH and a.card.line.shown, "first card open, taller than its head")
+    assert(not b.open and b.card.h == b.headH and not b.card.line.shown, "closed card is its head")
+    assert(b.card.points[1][5] == a.card.points[1][5] - a.card.h - 12, "cards 12 apart")
+    local h0 = f.h
+    b.btn.scripts.OnClick()
+    assert(b.open and b.card.h > b.headH and f.h > h0, "unfolds, the page grows")
+    b.btn.scripts.OnClick()
+    assert(not b.open and f.h == h0, "folds again")
+    open["Blizzard-Fenster ziehen"] = nil
+    BorometerSettings:Hide()
+end)
+
+test("fold-out cards on embedded pages: heads move into the band, parts follow, closed cards shrink", function()
+    local UI = ns.UI
+    local page = CreateFrame("Frame")
+    page:SetSize(400, 300)
+    local function at(obj, x, y)
+        obj:SetPoint("TOPLEFT", page, "TOPLEFT", x, y)
+        obj.GetNumPoints = function(o) return #(o.points or {}) end
+        return obj
+    end
+    local h1 = at(UI.FieldHead(page, "Testkopf A"), 16, -58)
+    local c1 = at(CreateFrame("Frame", nil, page), 16, -82)
+    local h2 = at(UI.FieldHead(page, "Testkopf B"), 16, -130)
+    local c2 = at(CreateFrame("Frame", nil, page), 16, -154)
+    page.GetChildren = function() return c1, c2 end
+    page.GetRegions = function() return h1, h2 end
+    UI.Foldify(page)
+    local f1, f2 = page.folds[1], page.folds[2]
+    assert(h1:GetParent() == f1.card.inner, "head in the band")
+    assert(f1.card.points[1][5] == -49 and f1.card.w == ns.Settings.PAGE_W, "card at the head, as wide as the page")
+    assert(c1.shown and c1.points[1][5] == -91, "part 12 under the band: " .. tostring(c1.points[1][5]))
+    assert(not c2.shown and f2.card.h == 30, "second card closed to its head")
+    assert(f2.card.points[1][5] == -49 - f1.card.h - 12, "cards 12 apart")
+    f2.btn.scripts.OnClick()
+    assert(c2.shown and c2.points[1][5] == -195, "opened: part in its card " .. tostring(c2.points[1][5]))
+    ns.Config:Get("settingsopen").open["Testkopf B"] = nil
 end)
 
 test("settings: module page, pages gated by other addons or a module that is off", function()

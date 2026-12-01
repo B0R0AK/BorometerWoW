@@ -58,7 +58,7 @@ local function build()
         y = y - 26
     end
     local function row(label, control)
-        local fs = Theme:Text(panel, nil, C.dim, "label")
+        local fs = Theme:Text(panel, nil, C.inkSoft, "label")  -- field labels in soft ink, as on the settings pages
         fs:SetPoint("TOPLEFT", PAD, y - 5)
         fs:SetText(L(label))
         control:SetPoint("TOPLEFT", PAD + LABEL_W, y)

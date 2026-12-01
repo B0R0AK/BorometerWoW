@@ -4,7 +4,7 @@ local L = ns.L
 -- Borometer's settings window (wish 30.11.2026: one window, categories in a sidebar): left the
 -- wordmark and the pages, right the page with its head and a scrolling body. Pages are built on
 -- first use; the option dialogs of the modules (meter, minimap, unit frames, XP bar, skins) are
--- embedded as pages (UI.Embed), "Allgemein" and "Aussehen" are built here.
+-- embedded as pages (UI.Embed), the other pages are built here as cards (sheet).
 -- /bm, the addon compartment, the minimap button and every /bm <page> open it.
 local Settings = {}
 ns.Settings = Settings
@@ -12,7 +12,7 @@ local Theme = ns.Theme
 local C = Theme.color
 local R = Theme.radius
 
-local W, H, SIDE, HEAD, PAD = 920, 660, 200, 56, 20
+local W, H, SIDE, HEAD, PAD = 920, 680, 200, 66, 20
 local frame, title, hint, scroll, body, current
 local navs, built = {}, {}
 
@@ -23,8 +23,13 @@ local function cfgGet(section, key) return function() return ns.Config:Get(secti
 local function cfgSet(section, key) return function(v) ns.Config:Get(section)[key] = v end end
 local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
 
--- Layout helper for pages built here: rows top to bottom.
+-- Layout helper for pages built here: rows top to bottom, each section a card.
 ns.Config:Register("settingsopen", { open = {} })
+
+-- Section cards (redesign 01.12.2026, wish: "es sieht ziemlich wüst aus"): a section is a quiet
+-- card (UI.SectionCard) with its head in a darker band; the content sits CARD_PX inside it, the
+-- labels in one column, the controls at LABEL_W. Cards are CARD_GAP apart.
+local CARD_PX, CARD_GAP, CARD_TOP, CARD_BOTTOM, LABEL_W = 16, 12, 12, 12, 170
 
 local function sheet(width)
     local f = CreateFrame("Frame", nil, body)
@@ -34,13 +39,15 @@ local function sheet(width)
         local handler = scroll:GetScript("OnMouseWheel")
         if handler then handler(scroll, delta) end
     end)
-    local y, controls = -4, {}
+    local inner = width - CARD_PX * 2   -- usable width inside a card
+    local y, controls = 0, {}
+    local cardTop = -2                  -- top of the next card
     local pending  -- the line of a short switch alone in the left half (api.check)
-    local api = {}
+    local api = { inner = inner, labelW = LABEL_W }
     -- Fold-out sections (wish 01.12.2026: "Einstellungen-Seiten auch aufklappbar"): every placed
     -- object is remembered with its line and its section; a click on a section head hides the
-    -- section's objects and moves everything below up by the section's height. Which sections are
-    -- open is kept per profile (by title); the first section of a page is open by default.
+    -- section's objects, shrinks its card to the head and moves everything below up. Which
+    -- sections are open is kept per profile (by title); the first section of a page is open.
     local items, sections, cur = {}, {}, nil
     f.searchItems = {}  -- labels for the settings search (text, object, section)
     local function track(obj, x, yy)
@@ -55,26 +62,37 @@ local function sheet(width)
     local relayout
     function api.section(text, note)
         pending = nil
-        if cur then cur.y1 = y end
-        if y < -4 then y = y - 10 end
-        local h = ns.UI.FieldHead(f, text, note)
-        local sec = { head = h, y0 = y, key = text, index = #sections + 1 }
+        if cur then
+            cur.y1 = y
+            cardTop = y - CARD_BOTTOM - CARD_GAP
+        end
+        local headH = note and 46 or 30
+        local card = ns.UI.SectionCard(f, headH)
+        local h = ns.UI.FieldHead(card.inner, text, note)
+        h:SetPoint("TOPLEFT", card, "TOPLEFT", CARD_PX + 14, -8)
+        local sec = { card = card, head = h, y0 = cardTop, headH = headH, key = text, index = #sections + 1 }
         f.searchItems[#f.searchItems + 1] = { text = L(text), hint = note and L(note), obj = h, sec = sec }
         sections[#sections + 1] = sec
-        local arrow = ns.UI.Chevron(f, 9)
+        local arrow = ns.UI.Chevron(card.inner, 9)
+        arrow:SetPoint("TOPLEFT", card, "TOPLEFT", CARD_PX, -11)
         sec.arrow = arrow
         local btn = CreateFrame("Button", nil, f)
-        btn:SetHeight(note and 36 or 22)
-        btn:SetWidth(width)
+        btn:SetPoint("TOPLEFT", card.band, "TOPLEFT")
+        btn:SetPoint("BOTTOMRIGHT", card.band, "BOTTOMRIGHT")
         btn:SetScript("OnClick", function()
             ns.Config:Get("settingsopen").open[sec.key] = not isOpen(sec)
             relayout()
         end)
-        btn:SetScript("OnEnter", function() arrow:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3]) end)
-        btn:SetScript("OnLeave", function() arrow:SetTextColor(C.dim[1], C.dim[2], C.dim[3]) end)
+        btn:SetScript("OnEnter", function()
+            arrow:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
+            Theme:SetRole(h, "labelBold", C.inkHi, Theme.fs.md)
+        end)
+        btn:SetScript("OnLeave", function()
+            arrow:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
+            Theme:SetRole(h, "labelBold", C.text, Theme.fs.md)
+        end)
         sec.btn = btn
-        y = y - (note and 40 or 26)
-        sec.top = y
+        y = cardTop - headH - CARD_TOP
         cur = sec
     end
     function api.row(label, control, height)
@@ -84,7 +102,7 @@ local function sheet(width)
         fs:SetText(L(label))
         track(fs, 0, y - 5)
         if label ~= "" then f.searchItems[#f.searchItems + 1] = { text = L(label), obj = fs, sec = cur } end
-        track(control, 170, y)
+        track(control, LABEL_W, y)
         if control.Refresh then controls[#controls + 1] = control end
         y = y - (height or 32)
         return control
@@ -92,11 +110,11 @@ local function sheet(width)
     -- Switches in two columns (wish 01.12.2026: "die Breite nutzen, bei allen Menüs, wenn es
     -- passt"): a short switch that follows a short one takes the right half of its line; long
     -- labels keep the whole width. Any other item ends the pair.
-    local half = math.floor(width / 2)
+    local half = math.floor(inner / 2)
     local function short(label) return #L(label) <= 40 end
     function api.check(label, get, set, onChange)
         local pair = pending ~= nil and short(label)
-        local c = ns.UI.Check(f, short(label) and half - 16 or width, label, get, set, function()
+        local c = ns.UI.Check(f, short(label) and half - 16 or inner, label, get, set, function()
             api.refresh()
             if onChange then onChange() end
         end)
@@ -128,7 +146,7 @@ local function sheet(width)
     function api.note(text)
         pending = nil
         local fs = Theme:Text(f, nil, C.dimmer, "hint")
-        fs:SetWidth(width)
+        fs:SetWidth(inner)
         fs:SetJustifyH("LEFT")
         fs:SetWordWrap(true)
         fs:SetText(L(text))
@@ -138,20 +156,17 @@ local function sheet(width)
     end
     function api.refresh() for _, c in ipairs(controls) do c:Refresh() end end
     relayout = function()
-        -- Shift per section: the summed height of the closed sections above it.
-        local shift, shiftOf = 0, {}
+        -- Shift per section: the summed height of the closed cards above it.
+        local shift, shiftOf, bottom = 0, {}, y
         for _, sec in ipairs(sections) do
             shiftOf[sec] = shift
             local open = isOpen(sec)
             sec.open = open
-            sec.head:ClearAllPoints()
-            sec.head:SetPoint("TOPLEFT", 16, sec.y0 + shift)
-            sec.arrow:ClearAllPoints()
-            sec.arrow:SetPoint("TOPLEFT", 2, sec.y0 + shift - 5)
-            sec.arrow:SetText(open and "▾" or "▸")
-            sec.btn:ClearAllPoints()
-            sec.btn:SetPoint("TOPLEFT", 0, sec.y0 + shift + 2)
-            if not open then shift = shift + (sec.top - sec.y1) end
+            local openH = sec.y0 - (sec.y1 - CARD_BOTTOM)
+            sec.card:Layout(0, sec.y0 + shift, width, open and openH or sec.headH, open)
+            sec.arrow:SetOpen(open)
+            if not open then shift = shift + openH - sec.headH end
+            bottom = sec.y1 - CARD_BOTTOM
         end
         for _, it in ipairs(items) do
             local sec = it.sec
@@ -166,10 +181,10 @@ local function sheet(width)
                     if it.wasShown then obj:Show() end
                 end
                 obj:ClearAllPoints()
-                obj:SetPoint("TOPLEFT", it.x, it.y + (sec and shiftOf[sec] or 0))
+                obj:SetPoint("TOPLEFT", f, "TOPLEFT", it.x + CARD_PX, it.y + (sec and shiftOf[sec] or 0))
             end
         end
-        f:SetHeight(-y + 20 - shift)
+        f:SetHeight(-bottom + 10 - shift)
         if ns.Settings and ns.Settings.Relayout then ns.Settings:Relayout(f) end
     end
     -- Settings search: open the section of an item.
@@ -185,6 +200,7 @@ local function sheet(width)
     function api.finish()
         if cur then cur.y1 = y end
         f.Refresh = api.refresh
+        f.sections = sections  -- tests
         relayout()
         api.refresh()
         return f
@@ -194,7 +210,7 @@ end
 
 local CONTENT_W = W - SIDE - PAD * 2 - 14
 
--- The general page: interface scale, Blizzard parts, frames, commands.
+-- The general page: language, interface scale, size of BoroUI's windows.
 local function buildGeneral()
     local s, f = sheet(CONTENT_W)
     local UI = ns.UI
@@ -257,28 +273,57 @@ local function buildGeneral()
         s.row(e[2], UI.Stepper(f, cfgGet("elementScale", e[1]), cfgSet("elementScale", e[1]), 0.5, 2, 0.05, pct,
             sizes))
     end
+    return s.finish()
+end
 
-    s.section("Zauber-IDs", "Für die Filter von Zeitleisten, Färbung und Auren; /boro auras listet, was auf dir liegt")
-    s.check("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände)", cfgGet("spellids", "tooltips"), cfgSet("spellids", "tooltips"))
-
-    s.section("Blizzard ausblenden")
-    local function hidden() if ns.Hub then ns.Hub:ApplyHidden() end end
-    s.check("Greifen/Wyvern an der Aktionsleiste", cfgGet("hide", "endCaps"), cfgSet("hide", "endCaps"), hidden)
-    s.check("Taschenleiste (Öffnen mit Taste B)", cfgGet("hide", "bagBar"), cfgSet("hide", "bagBar"), hidden)
-    local rcStart = ns.Config:Get("raidcontrol").enabled
-    local rc = s.check("Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“", cfgGet("raidcontrol", "enabled"), cfgSet("raidcontrol", "enabled"))
-    rc.Refresh0 = rc.Refresh
-    function rc:Refresh() self:Refresh0(ns.Config:Get("raidcontrol").enabled ~= rcStart and L("nach /reload") or nil) end
-
-    s.section("Rahmen", "BoroUIs Rahmen; im Edit Mode lassen sie sich ebenso ziehen")
+-- Tools (menu overhaul 01.12.2026: before, all of it sat on "Allgemein"): moving BoroUI's frames,
+-- dragging Blizzard's windows, spell IDs and the commands.
+local function buildTools()
+    local s, f = sheet(CONTENT_W)
+    local UI = ns.UI
+    s.section("Rahmen verschieben", "BoroUIs Rahmen; im Edit Mode lassen sie sich ebenso ziehen")
     s.button("Rahmen verschieben", 170, function()
         if ns.Hub then ns.Hub:ToggleMovers() end
     end)
     s.button("Positionen zurücksetzen", 190, function() ns.Mover:ResetAll() end, 180)
     s.skip(34)
+    s.note("Rechtsklick auf einen Rahmen öffnet seine Einstellungen.")
+
+    -- Blizzard's windows (Modules/WindowMover): the same settings as /boro windows.
+    s.section("Blizzard-Fenster ziehen", "Charakter, Taschen, Weltkarte und andere Fenster mit der Maus verschieben")
+    s.row("Ziehen mit", UI.Choice(f, { { "none", "Maus allein" }, { "shift", "Umschalt" }, { "ctrl", "Strg" },
+        { "alt", "Alt" } }, cfgGet("windows", "modifier"), cfgSet("windows", "modifier"), function() s.refresh() end))
+    s.check("Ort der Fenster merken", cfgGet("windows", "remember"), cfgSet("windows", "remember"))
+    s.button("Gemerkte Orte löschen", 190, function()
+        local m = ns:GetModule("WindowMover")
+        if m and m.Reset then m:Reset() end
+    end)
+    s.skip(34)
+
+    s.section("Zauber-IDs", "Für die Filter von Zeitleisten, Färbung und Auren; /boro auras listet, was auf dir liegt")
+    s.check("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände)", cfgGet("spellids", "tooltips"), cfgSet("spellids", "tooltips"))
 
     s.section("Befehle")
     s.note("/boro öffnet dieses Fenster, /boro help listet alle Befehle, /rl lädt die Oberfläche neu.")
+    s.note("/boro unlock verschiebt BoroUIs Rahmen, /boro skin add gibt dem Fenster unter der Maus den BoroUI-Skin, "
+        .. "/boro module <Name> on|off schaltet ein Modul.")
+    return s.finish()
+end
+
+-- Blizzard parts BoroUI hides or replaces (menu overhaul 01.12.2026: from "Allgemein").
+local function buildBlizzardParts()
+    local s = sheet(CONTENT_W)
+    s.section("Ausblenden", "Teile von Blizzards Oberfläche, die BoroUI verstecken kann")
+    local function hidden() if ns.Hub then ns.Hub:ApplyHidden() end end
+    s.check("Greifen/Wyvern an der Aktionsleiste", cfgGet("hide", "endCaps"), cfgSet("hide", "endCaps"), hidden)
+    s.check("Taschenleiste (Öffnen mit Taste B)", cfgGet("hide", "bagBar"), cfgSet("hide", "bagBar"), hidden)
+
+    s.section("Gruppe und Schlachtzug", "Blizzards Gruppenverwaltung am Bildschirmrand")
+    local rcStart = ns.Config:Get("raidcontrol").enabled
+    local rc = s.check("Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“", cfgGet("raidcontrol", "enabled"), cfgSet("raidcontrol", "enabled"))
+    rc.Refresh0 = rc.Refresh
+    function rc:Refresh() self:Refresh0(ns.Config:Get("raidcontrol").enabled ~= rcStart and L("nach /reload") or nil) end
+    s.note("Der Knopf lässt sich mit „Rahmen verschieben“ an einen anderen Ort ziehen.")
     return s.finish()
 end
 
@@ -385,39 +430,8 @@ local function buildWindows()
     local function applyLook() Skin.ApplyAllLooks() s.refresh() end
     local function pct2(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
 
-    s.section("Quest- und Gesprächsfenster")
-    s.check("Dunkel mit heller Schrift (statt Pergament)", cfgGet("skinLook", "questDark"), cfgSet("skinLook", "questDark"),
-        function() Skin.ApplyQuestDark() end)
-    s.check("BoroUI-Schrift in Questtexten (Ausschalten wirkt nach dem Neuladen)", cfgGet("skinLook", "questFont"),
-        cfgSet("skinLook", "questFont"), function() Skin.ApplyQuestFonts() end)
-    s.note("Nutzt Blizzards Barrierefreiheits-Einstellung „Questtext-Kontrast“; ausgeschaltet kehrt dein alter Wert zurück. "
-        .. "Fenster, die schon offen waren, zeigen den Hintergrund nach dem Neuladen richtig.")
-
-    s.section("Chat", "Blizzards Chatfenster im BoroUI-Look")
-    local function chat() if Skin.ApplyChat then Skin.ApplyChat() end end
-    s.row("Deckkraft", UI.Stepper(f, cfgGet("chatskin", "alpha"), cfgSet("chatskin", "alpha"), 0, 1, 0.05, pct2, chat))
-    s.check("Kopfband mit den Reitern", cfgGet("chatskin", "head"), cfgSet("chatskin", "head"), chat)
-    s.check("BoroUI-Schrift (Ausschalten wirkt nach dem Neuladen)", cfgGet("chatskin", "font"), cfgSet("chatskin", "font"), chat)
-
-    s.section("Weltkarte")
-    local function mapx() local m = ns:GetModule("MapExtras") if m then m:Apply() end end
-    s.check("Dungeoneingänge zeigen (Blizzards Kartensymbole)", cfgGet("worldmap", "dungeons"), cfgSet("worldmap", "dungeons"), mapx)
-    s.check("Angrenzende Gebiete an der Grenze beschriften (Klick öffnet sie)", cfgGet("worldmap", "neighbors"),
-        cfgSet("worldmap", "neighbors"), mapx)
-    s.note("Mit Leatrix Maps oder Leatrix Plus zeichnet BoroUI beides nicht selbst: Leatrix zeigt Eingänge und "
-        .. "Übergänge genauer. Blizzards eigene Eingangssymbole schaltest du auf der Weltkarte im Filtermenü oben rechts.")
-
-    s.section("Charakterfenster")
-    local function character() if Skin.ApplyCharacter then Skin.ApplyCharacter() end end
-    s.check("Rahmen der Ausrüstung in Qualitätsfarbe", cfgGet("character", "qualityRing"), cfgSet("character", "qualityRing"),
-        character)
-    s.check("Gegenstandsstufe auf der Ausrüstung", cfgGet("character", "itemLevel"), cfgSet("character", "itemLevel"),
-        character)
-
-    s.section("Fenster anderer Addons", "Dungeon Journal, Auctionator, Chattynator und andere")
-    s.note("Maus über das Fenster halten und /boro skin add eingeben: das Fenster bekommt den BoroUI-Skin, "
-        .. "auch nach dem Neuladen. /boro skin remove zeigt die Liste, /boro skin remove <Name> nimmt eines heraus.")
-
+    -- Order (menu overhaul 01.12.2026): the look of all windows first, then the windows with
+    -- settings of their own. Chat and world map have their own pages now.
     s.section("Darstellung", "Für alle Fenster oder für eines allein")
     s.row("Fenster", UI.Dropdown(f, 240, function()
         local out = { { "*", "Alle Fenster" } }
@@ -442,6 +456,51 @@ local function buildWindows()
     s.skip(34)
     s.note("Die Liste zeigt die Fenster, die seit dem Laden einmal offen waren. Welche Fenster einen Skin "
         .. "bekommen, steht auf der Seite „Skins“.")
+
+    s.section("Quest- und Gesprächsfenster")
+    s.check("Dunkel mit heller Schrift (statt Pergament)", cfgGet("skinLook", "questDark"), cfgSet("skinLook", "questDark"),
+        function() Skin.ApplyQuestDark() end)
+    s.check("BoroUI-Schrift in Questtexten (Ausschalten wirkt nach dem Neuladen)", cfgGet("skinLook", "questFont"),
+        cfgSet("skinLook", "questFont"), function() Skin.ApplyQuestFonts() end)
+    s.note("Nutzt Blizzards Barrierefreiheits-Einstellung „Questtext-Kontrast“; ausgeschaltet kehrt dein alter Wert zurück. "
+        .. "Fenster, die schon offen waren, zeigen den Hintergrund nach dem Neuladen richtig.")
+
+    s.section("Charakterfenster")
+    local function character() if Skin.ApplyCharacter then Skin.ApplyCharacter() end end
+    s.check("Rahmen der Ausrüstung in Qualitätsfarbe", cfgGet("character", "qualityRing"), cfgSet("character", "qualityRing"),
+        character)
+    s.check("Gegenstandsstufe auf der Ausrüstung", cfgGet("character", "itemLevel"), cfgSet("character", "itemLevel"),
+        character)
+
+    s.section("Fenster anderer Addons", "Dungeon Journal, Auctionator, Chattynator und andere")
+    s.note("Maus über das Fenster halten und /boro skin add eingeben: das Fenster bekommt den BoroUI-Skin, "
+        .. "auch nach dem Neuladen. /boro skin remove zeigt die Liste, /boro skin remove <Name> nimmt eines heraus.")
+    return s.finish()
+end
+
+-- Chat (menu overhaul 01.12.2026: from "Fenster-Aussehen"): Blizzard's chat in BoroUI's look.
+local function buildChat()
+    local s, f = sheet(CONTENT_W)
+    local Skin = ns.Skin
+    local function chat() if Skin.ApplyChat then Skin.ApplyChat() end end
+    s.section("Chatfenster", "Blizzards Chatfenster im BoroUI-Look")
+    s.row("Deckkraft", ns.UI.Stepper(f, cfgGet("chatskin", "alpha"), cfgSet("chatskin", "alpha"), 0, 1, 0.05, pct, chat))
+    s.check("Kopfband mit den Reitern", cfgGet("chatskin", "head"), cfgSet("chatskin", "head"), chat)
+    s.check("BoroUI-Schrift (Ausschalten wirkt nach dem Neuladen)", cfgGet("chatskin", "font"), cfgSet("chatskin", "font"), chat)
+    s.note("Ort: „Rahmen verschieben“ (Chat), Größe: Blizzards Griff unten rechts. Ob der Chat einen Skin bekommt, steht auf der Seite „Skins“.")
+    return s.finish()
+end
+
+-- World map (menu overhaul 01.12.2026: from "Fenster-Aussehen"), Modules/WorldMap/MapExtras.lua.
+local function buildWorldMap()
+    local s = sheet(CONTENT_W)
+    local function mapx() local m = ns:GetModule("MapExtras") if m then m:Apply() end end
+    s.section("Weltkarte", "Zusätze auf Blizzards Weltkarte")
+    s.check("Dungeoneingänge zeigen (Blizzards Kartensymbole)", cfgGet("worldmap", "dungeons"), cfgSet("worldmap", "dungeons"), mapx)
+    s.check("Angrenzende Gebiete an der Grenze beschriften (Klick öffnet sie)", cfgGet("worldmap", "neighbors"),
+        cfgSet("worldmap", "neighbors"), mapx)
+    s.note("Mit Leatrix Maps oder Leatrix Plus zeichnet BoroUI beides nicht selbst: Leatrix zeigt Eingänge und "
+        .. "Übergänge genauer. Blizzards eigene Eingangssymbole schaltest du auf der Weltkarte im Filtermenü oben rechts.")
     return s.finish()
 end
 
@@ -1064,7 +1123,7 @@ local function buildProfiles()
     s.skip(34)
 
     s.section("Export", "Kurz wie im Edit Mode: nur, was vom Standard abweicht. Anklicken, Strg+C")
-    local out = UI.TextArea(f, CONTENT_W - 10, 70)
+    local out = UI.TextArea(f, s.inner, 70)
     local scope = "all"
     s.row("Bereich", UI.Choice(f, Cfg.EXPORT_SCOPES, function() return scope end, function(v) scope = v end))
     s.button("Text erzeugen", 140, function()
@@ -1079,7 +1138,7 @@ local function buildProfiles()
     s.custom(out, 80)
 
     s.section("Import", "Text einfügen (Strg+V). Als neues Profil oder ins aktive: dort ändert sich nur, was der Text enthält")
-    local inp = UI.TextArea(f, CONTENT_W - 10, 70)
+    local inp = UI.TextArea(f, s.inner, 70)
     s.custom(inp, 80)
     local iname = s.row("Name", UI.Input(f, 220, "z. B. Von Freund"))
     s.button("Als neues Profil", 160, function()
@@ -1137,10 +1196,10 @@ local function buildModules()
     for _, name in ipairs(rest) do list[#list + 1] = { name, name, "" } end
 
     local COLS, ROW_H = 2, 30
-    local colW = math.floor(CONTENT_W / COLS)
+    local colW = math.floor(s.inner / COLS)
     local rows = math.ceil(#list / COLS)
     local grid = CreateFrame("Frame", nil, f)
-    grid:SetSize(CONTENT_W, rows * ROW_H)
+    grid:SetSize(s.inner, rows * ROW_H)
     local checks = {}
     for i, m in ipairs(list) do
         local name, label, desc = m[1], m[2], m[3]
@@ -1174,13 +1233,18 @@ local function buildModules()
     return s.finish()
 end
 
+-- Pages in three groups (menu overhaul 01.12.2026, wish: "Funktionen passend sortieren"): the
+-- basics of BoroUI, BoroUI's displays (own frames and the Blizzard displays they dress), windows
+-- and Blizzard's parts. The keys stay what the slash commands, the movers (Core/Mover.lua) and
+-- the module dialogs open.
 PAGES = {
     { header = "Grundlagen" },
-    { "general", "Allgemein", "Sprache, Skalierung, Blizzard ausblenden, Rahmen", buildGeneral },
+    { "general", "Allgemein", "Sprache, Skalierung, Größe der BoroUI-Fenster", buildGeneral },
     { "look", "Aussehen", "Schrift, Kontur, Akzentfarbe, Flächen (nach dem Neuladen)", buildLook },
     { "profiles", "Profile", "Profil je Charakter, kopieren, Import und Export", buildProfiles },
     { "modules", "Module", "Teile von BoroUI an- und ausschalten", buildModules },
-    { header = "BoroUI-Anzeigen" },
+    { "tools", "Werkzeuge", "Rahmen verschieben, Fenster ziehen, Zauber-IDs, Befehle", buildTools },
+    { header = "Anzeigen" },
     { "ownframes", "Einheitenfenster", "BoroUIs Spieler-, Ziel- und Fokusfenster", buildOwnFrames ,
         module = "OwnFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" } },
     { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter", buildAuraLook ,
@@ -1189,24 +1253,37 @@ PAGES = {
         module = "ActionBars", addons = { "Bartender4", "Dominos", "ElvUI" } },
     { "minimap", "Minimap", "Form, Kopfleiste, Knöpfe", function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end ,
         module = "Minimap", addons = { "SexyMap", "BasicMinimap", "ElvUI" } },
+    { "worldmap", "Weltkarte", "Dungeon-Eingänge und Wege in andere Gebiete", buildWorldMap,
+        module = "MapExtras", addons = {} },
     { "questtracker", "Quest-Tracker", "Eigener Tracker und Blizzards Tracker", buildQuestTracker ,
         module = "QuestTracker", addons = { "Questie", "!KalielsTracker", "KalielsTracker" } },
+    { "chat", "Chat", "Blizzards Chatfenster im BoroUI-Look", buildChat, module = "Skins", addons = {} },
     { "xpbar", "Erfahrungsbalken", "Größe, Text, Farbe", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end ,
         module = "XPBar", addons = {} },
     { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
         function() return ns.MeterOptions and ns.MeterOptions:Frame() end ,
         module = "DamageMeterSkin", addons = {} },
-    { header = "Blizzard" },
+    { header = "Fenster und Blizzard" },
+    { "windows", "Fenster-Aussehen", "Fläche, Rand, Titel, Kontrast, Quest- und Charakterfenster", buildWindows ,
+        module = "Skins", addons = {} },
+    { "skins", "Skins", "Jedes Fenster einzeln an- und ausschalten",
+        function() return ns.SkinsPanel and ns.SkinsPanel:Frame() end },
     { "holders", "Blizzard-Rahmen", "Blizzards Rahmen mit Ort und Skalierung von BoroUI", buildHolders ,
         module = "Holders", addons = {} },
     { "unitframes", "Blizzard-Einheitenfenster", "Skin für Blizzards Fenster, wenn die eigenen aus sind",
         function() return ns.UnitFrameOptions and ns.UnitFrameOptions:Frame() end ,
         module = "UnitFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" } },
-    { "windows", "Fenster-Aussehen", "Fläche, Rand, Titel, Kontrast, Quest- und Charakterfenster", buildWindows ,
-        module = "Skins", addons = {} },
-    { "skins", "Skins", "Jedes Fenster einzeln an- und ausschalten",
-        function() return ns.SkinsPanel and ns.SkinsPanel:Frame() end },
+    { "blizzard", "Blizzard ausblenden", "Greifen, Taschenleiste, Gruppen-Lasche", buildBlizzardParts },
 }
+-- The group of each page (for the crumb above the page title).
+do
+    local group
+    for _, p in ipairs(PAGES) do
+        if p.header then group = p.header else p.group = group end
+    end
+end
+Settings.PAGES = PAGES  -- tests
+Settings.PAGE_W = CONTENT_W  -- width of a page; UI.Foldify makes its cards this wide
 
 local function page(key)
     for _, p in ipairs(PAGES) do if p[1] == key then return p end end
@@ -1248,15 +1325,20 @@ local function gateReason(p)
     return nil
 end
 Settings.GateReason = gateReason  -- tests
+function Settings.Page(key) return built[key] end  -- tests
 
 local gate
 local function showGate(p, reason, addon)
     if not gate then
+        -- A card like the sections of a page (redesign 01.12.2026).
         gate = CreateFrame("Frame", nil, body)
         gate:SetSize(CONTENT_W, 200)
+        Theme:Plate(gate, { radius = R.popover, grad = Theme.grad.lift1, ring = C.hairStrong, keepRing = true, lit = true })
+        gate.head = Theme:Text(gate, Theme.fs.md, C.text, "labelBold")
+        gate.head:SetPoint("TOPLEFT", 16, -14)
         gate.text = Theme:Text(gate, nil, C.inkSoft, "body")
-        gate.text:SetPoint("TOPLEFT", 4, -8)
-        gate.text:SetWidth(CONTENT_W - 8)
+        gate.text:SetPoint("TOPLEFT", 16, -40)
+        gate.text:SetWidth(CONTENT_W - 32)
         gate.text:SetJustifyH("LEFT")
         gate.text:SetWordWrap(true)
         gate.a = ns.UI.Button(gate, "", 260, function() if gate.onA then gate.onA() end end)
@@ -1265,10 +1347,12 @@ local function showGate(p, reason, addon)
     end
     local label = L(p[2])
     if reason == "off" then
+        gate.head:SetText(L("Modul aus"))
         gate.text:SetText(L("Das Modul „%s“ ist aus. BoroUI lässt diesen Teil in Ruhe; es gilt Blizzards Standard oder ein anderes Addon."):format(label))
         gate.a:SetText(L("Modul einschalten und neu laden"))
         gate.onA = function() ns.Config:SetModuleEnabled(p.module, true) ns.UI.AskReload() end
     else
+        gate.head:SetText(L("Ein anderes Addon übernimmt"))
         gate.text:SetText(L("%s ist geladen und übernimmt „%s“. BoroUIs Einstellungen dafür sind ausgeblendet; stell es in %s ein. Damit sich nichts doppelt, kannst du BoroUIs Modul ausschalten."):format(addonTitle(addon), label, addonTitle(addon)))
         gate.a:SetText(L("BoroUI-Modul ausschalten und neu laden"))
         gate.onA = function() ns.Config:SetModuleEnabled(p.module, false) ns.UI.AskReload() end
@@ -1277,21 +1361,33 @@ local function showGate(p, reason, addon)
     gate.onB = function() shownAnyway[p[1]] = true Settings:Open(p[1]) end
     local th = math.max(20, gate.text:GetStringHeight() or 20)
     gate.a:ClearAllPoints()
-    gate.a:SetPoint("TOPLEFT", 4, -th - 22)
+    gate.a:SetPoint("TOPLEFT", 16, -40 - th - 16)
     gate.b:ClearAllPoints()
-    gate.b:SetPoint("LEFT", gate.a, "RIGHT", 10, 0)
-    gate:SetPoint("TOPLEFT", 0, 0)
+    gate.b:SetPoint("LEFT", gate.a, "RIGHT", 8, 0)
+    gate:SetHeight(40 + th + 16 + 24 + 16)
+    gate:SetPoint("TOPLEFT", 0, -2)
     gate:Show()
-    body:SetHeight(th + 80)
+    body:SetHeight(th + 120)
     scroll:SetVerticalScroll(0)
 end
 
+-- Sidebar entries of pages that are gated (module off, another addon takes over) in quiet ink.
+local function refreshNav()
+    for _, p in ipairs(PAGES) do
+        local nav = not p.header and navs[p[1]]
+        if nav then nav:SetMuted(gateReason(p) ~= nil) end
+    end
+end
+
+local crumb
 local function showPage(key)
     local p = page(key) or PAGES[2]
     current = p[1]
+    refreshNav()
     for k, nav in pairs(navs) do nav:SetActive(k == current) end
     title:SetText(L(p[2]))
     hint:SetText(L(p[3]))
+    if crumb then crumb:SetText(p.group and L(p.group):upper() or "") end
     for _, f in pairs(built) do f:Hide() end
     local reason, addon = gateReason(p)
     if reason then showGate(p, reason, addon) return end
@@ -1491,34 +1587,77 @@ local function buildSearch(side)
     return box
 end
 
+-- Sidebar entry (redesign 01.12.2026): at rest only its label; under the pointer a gold wash;
+-- the open page on the surf-on plate with a gold edge on the left and lite ink (the selection
+-- carries the gold). Pages that are gated show their label in ash.
+local NAV_H, NAV_STEP = 23, 24
 local function navButton(parent, label, key)
     local b = CreateFrame("Button", nil, parent)
-    b:SetSize(SIDE - 24, 27)
+    b:SetSize(SIDE - 24, NAV_H)
     local on = Theme:Plate(b, { radius = R.nest, grad = Theme.grad.surfOn, ring = C.ctlEdge })
-    local wash = Theme:Plate(b, { radius = R.nest, fill = C.pickWash, ring = false, base = 1 })
+    local wash = Theme:Plate(b, { radius = R.nest, fill = C.tint, ring = false, base = 1 })
     local edge = b:CreateTexture(nil, "ARTWORK")
     edge:SetTexture(Theme.bar)
     edge:SetWidth(2)
-    edge:SetPoint("TOPLEFT", 0, -6)
-    edge:SetPoint("BOTTOMLEFT", 0, 6)
+    edge:SetPoint("TOPLEFT", 0, -5)
+    edge:SetPoint("BOTTOMLEFT", 0, 5)
     local g = C.gold
     edge:SetVertexColor(g[1], g[2], g[3], 1)
     local fs = Theme:Text(b, nil, C.inkSoft, "label")
-    fs:SetPoint("LEFT", 14, 0)
+    fs:SetPoint("LEFT", 12, 0)
+    fs:SetPoint("RIGHT", -6, 0)
+    fs:SetJustifyH("LEFT")
     fs:SetText(L(label))
     wash:SetShown(false)
-    local active = false
+    local active, muted = false, false
+    local function ink()
+        if active then return C.lite end
+        return muted and C.dimmer or C.inkSoft
+    end
     function b:SetActive(state)
         active = state
         on:SetShown(state)
         edge:SetShown(state)
-        Theme:SetRole(fs, state and "labelBold" or "label", state and C.lite or C.inkSoft)
+        Theme:SetRole(fs, state and "labelBold" or "label", ink())
     end
-    b:SetScript("OnEnter", function() if not active then wash:SetShown(true) end end)
-    b:SetScript("OnLeave", function() wash:SetShown(false) end)
+    function b:SetMuted(state)
+        muted = state and true or false
+        Theme:SetRole(fs, active and "labelBold" or "label", ink())
+    end
+    b:SetScript("OnEnter", function()
+        if active then return end
+        wash:SetShown(true)
+        Theme:SetRole(fs, "label", C.inkHi)
+    end)
+    b:SetScript("OnLeave", function()
+        wash:SetShown(false)
+        Theme:SetRole(fs, active and "labelBold" or "label", ink())
+    end)
     b:SetScript("OnClick", function() wash:SetShown(false) showPage(key) end)
     b:SetActive(false)
     return b
+end
+
+-- A part of the window one step darker (redesign 01.12.2026): a clipping frame over the part holds
+-- a plate of the window's full size and radius, so the window's corners stay round and the inner
+-- edges are straight (as the title band in Skins/Window.lua). The light edge runs along the top.
+local function windowStep(alpha, lit)
+    local clip = CreateFrame("Frame", nil, frame)
+    clip:SetClipsChildren(true)
+    clip:SetFrameLevel(frame:GetFrameLevel())
+    local inner = CreateFrame("Frame", nil, clip)
+    inner:SetAllPoints(frame)
+    Theme:Plate(inner, { radius = R.surface, fill = C.pitch, alpha = alpha, ring = false, lit = lit, inset = 1 })
+    return clip
+end
+
+local function pixelLine(owner, horizontal)
+    local t = owner:CreateTexture(nil, "ARTWORK")
+    t:SetTexture(Theme.bar)
+    local c = C.hairStrong
+    t:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
+    Theme:PixelLine(t, horizontal)
+    return t
 end
 
 local function build()
@@ -1554,72 +1693,110 @@ local function build()
         if OF and OF.IsPreview and OF.IsPreview() then OF.SetPreview(false) end
     end)
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerSettings") end
-    Theme:Plate(frame, { radius = R.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
+    Theme:Plate(frame, { radius = R.surface, grad = Theme.grad.lift1, ring = C.hairStrong, keepRing = true })
 
-    -- Sidebar: a darker strip with the wordmark and the pages.
+    -- Steps of the window (redesign 01.12.2026, DESIGN.md: depth through stepped metal, not frames):
+    -- the sidebar darkest, the page head one step lighter, the page body a shallow well under its
+    -- cards, which are the lightest surface.
+    local sideStep = windowStep(0.55, true)
+    sideStep:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    sideStep:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    sideStep:SetWidth(SIDE + 1)
+    local headStep = windowStep(0.38, true)
+    headStep:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDE + 1, 0)
+    headStep:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    headStep:SetHeight(HEAD)
+    local wellStep = windowStep(0.22, false)
+    wellStep:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDE + 1, -HEAD)
+    wellStep:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+
+    -- Everything drawn on the window lies on `over`, above the steps; it takes no mouse, so the
+    -- window still drags by any free spot.
+    local over = CreateFrame("Frame", nil, frame)
+    over:SetAllPoints(frame)
+    over:SetFrameLevel(frame:GetFrameLevel() + 3)
+    local sideLine = pixelLine(over, false)
+    sideLine:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDE, -1)
+    sideLine:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", SIDE, 1)
+    local headLine = pixelLine(over, true)
+    headLine:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDE + 1, -HEAD)
+    headLine:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -HEAD)
+
+    -- Sidebar: the wordmark, the search and the pages in groups.
     local side = CreateFrame("Frame", nil, frame)
     side:SetPoint("TOPLEFT", 1, -1)
     side:SetPoint("BOTTOMLEFT", 1, 1)
-    side:SetWidth(SIDE)
-    Theme:Plate(side, { radius = R.surface, fill = C.pitch, alpha = 0.55, ring = false })
-    Theme:Hairline(frame, side, "right", C.hair)
+    side:SetWidth(SIDE - 1)
+    side:SetFrameLevel(frame:GetFrameLevel() + 3)
     local word = Theme:Display(side, "wordmark", C.dim)
-    word:SetPoint("TOPLEFT", 18, -16)
+    word:SetPoint("TOPLEFT", 17, -15)
     word:SetText("BOROUI")
     local head = Theme:Display(side, "section", C.text)
-    head:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -2)
+    head:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -1)
     head:SetText(L("Einstellungen"))
     local search = buildSearch(side)
-    search:SetPoint("TOPLEFT", 12, -62)
-    -- Pages in groups (overhaul 30.11.2026, again 01.12.2026): basics, BoroUI's own displays,
-    -- Blizzard's parts and windows.
-    local y = -96
+    search:SetPoint("TOPLEFT", 11, -58)
+    -- Group heads in ash capitals with a hairline running to the edge; a little more room above
+    -- every group but the first.
+    local y = -92
+    local first = true
     for _, p in ipairs(PAGES) do
         if p.header then
+            if not first then y = y - 8 end
+            first = false
             local h = Theme:Text(side, nil, C.dimmer, "hint")
-            h:SetPoint("TOPLEFT", 18, y - 6)
+            h:SetPoint("TOPLEFT", 17, y - 4)
             h:SetText(L(p.header):upper())
+            local rule = pixelLine(side, true)
+            rule:SetVertexColor(C.hair[1], C.hair[2], C.hair[3], C.hair[4] or 1)
+            rule:SetPoint("LEFT", h, "RIGHT", 8, 0)
+            rule:SetPoint("RIGHT", side, "RIGHT", -14, 0)
             y = y - 22
         else
             local b = navButton(side, p[2], p[1])
-            b:SetPoint("TOPLEFT", 12, y)
+            b:SetPoint("TOPLEFT", 11, y)
             navs[p[1]] = b
-            y = y - 28
+            y = y - NAV_STEP
         end
     end
-    local half = math.floor((SIDE - 24 - 6) / 2)
-    local reload = UI.Button(side, "Neu laden", half, ReloadUI)
-    reload:SetPoint("BOTTOMLEFT", 12, 40)
-    local edit = UI.EditModeButton(side, half, function() frame:Hide() end)
-    edit:SetPoint("LEFT", reload, "RIGHT", 6, 0)
+    -- Foot: a hairline and the short help.
+    local footLine = pixelLine(side, true)
+    footLine:SetVertexColor(C.hair[1], C.hair[2], C.hair[3], C.hair[4] or 1)
+    footLine:SetPoint("BOTTOMLEFT", side, "BOTTOMLEFT", 14, 34)
+    footLine:SetPoint("BOTTOMRIGHT", side, "BOTTOMRIGHT", -14, 34)
     local foot = Theme:Text(side, nil, C.dimmer, "hint")
-    foot:SetPoint("BOTTOMLEFT", 16, 16)
+    foot:SetPoint("BOTTOMLEFT", 16, 13)
     foot:SetText(L("/boro help · /rl · Build %s"):format(ns.build or "?"))
 
-    -- Page head.
-    title = Theme:Display(frame, "section", C.text)
-    title:SetPoint("TOPLEFT", side, "TOPRIGHT", PAD, -16)
-    hint = Theme:Text(frame, nil, C.dim, "hint")
+    -- Page head: the group as a crumb, the title, the hint; on the right reload, Edit Mode, close.
+    local close = UI.Glyph(over, "×", function() frame:Hide() end)
+    close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -10, -(HEAD - 24) / 2)
+    local edit = UI.EditModeButton(over, 96, function() frame:Hide() end)
+    edit:SetPoint("RIGHT", close, "LEFT", -10, 0)
+    local reload = UI.Button(over, "Neu laden", 96, ReloadUI)
+    reload:SetPoint("RIGHT", edit, "LEFT", -6, 0)
+    crumb = Theme:Text(over, nil, C.dimmer, "hint")
+    crumb:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDE + PAD, -12)
+    title = Theme:Display(over, "section", C.text)
+    title:SetPoint("TOPLEFT", crumb, "BOTTOMLEFT", 0, -2)
+    title:SetPoint("RIGHT", reload, "LEFT", -16, 0)
+    title:SetJustifyH("LEFT")
+    hint = Theme:Text(over, nil, C.dim, "hint")
     hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
-    local close = UI.Glyph(frame, "×", function() frame:Hide() end)
-    close:SetPoint("TOPRIGHT", -10, -12)
-    local line = frame:CreateTexture(nil, "BORDER")
-    line:SetTexture(Theme.bar)
-    line:SetVertexColor(C.hair[1], C.hair[2], C.hair[3], C.hair[4])
-    line:SetHeight(1)
-    line:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, -HEAD)
-    line:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -HEAD)
+    hint:SetPoint("RIGHT", reload, "LEFT", -16, 0)
+    hint:SetJustifyH("LEFT")
 
     -- Scrolling body: mouse wheel, and a thin thumb in smoke on the right.
     scroll = CreateFrame("ScrollFrame", nil, frame)
-    scroll:SetPoint("TOPLEFT", side, "TOPRIGHT", PAD, -HEAD - 14)
+    scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDE + PAD, -HEAD - 14)
     scroll:SetPoint("BOTTOMRIGHT", -PAD - 8, 14)
+    scroll:SetFrameLevel(frame:GetFrameLevel() + 3)
     body = CreateFrame("Frame", nil, scroll)
     body:SetSize(CONTENT_W, 1)
     body:SetClampedToScreen(false)
     scroll:SetScrollChild(body)
     scroll:EnableMouseWheel(true)
-    local thumb = frame:CreateTexture(nil, "ARTWORK")
+    local thumb = over:CreateTexture(nil, "ARTWORK")
     thumb:SetTexture(Theme.bar)
     thumb:SetWidth(3)
     local t = C.thumb

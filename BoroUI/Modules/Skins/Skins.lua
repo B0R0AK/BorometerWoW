@@ -170,19 +170,22 @@ local function build()
     panel.sections = {}
     for _, g in ipairs(grouped()) do
         local sec = { title = g.title, rows = {} }
-        local headBtn = CreateFrame("Button", nil, panel)
+        -- Each group a card like the sections of the other settings pages (redesign 01.12.2026);
+        -- the head is the card's band.
+        sec.card = ns.UI.SectionCard(panel, 30)
+        local headBtn = CreateFrame("Button", nil, sec.card.inner)
         headBtn:SetHeight(28)
         local arrow = ns.UI.Chevron(headBtn, 9)
-        arrow:SetPoint("LEFT", 3, 0)
-        local name = Theme:Display(headBtn, "headline", C.text)
-        name:SetPoint("LEFT", 20, 0)
+        arrow:SetPoint("LEFT", 0, 0)
+        local name = Theme:Text(headBtn, Theme.fs.md, C.text, "labelBold")
+        name:SetPoint("LEFT", 14, 0)
         name:SetText(L(g.title))
         local stat = Theme:Text(headBtn, nil, C.dim, "hint")
         stat:SetPoint("LEFT", name, "RIGHT", 10, 0)
         local wash = headBtn:CreateTexture(nil, "BACKGROUND")
         wash:SetAllPoints()
         wash:SetTexture(Theme.bar)
-        wash:SetVertexColor(C.pickWash[1], C.pickWash[2], C.pickWash[3], C.pickWash[4] or 0.18)
+        wash:SetVertexColor(C.tint[1], C.tint[2], C.tint[3], C.tint[4] or 0.12)
         wash:Hide()
         headBtn:SetScript("OnEnter", function() wash:Show() arrow:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3]) end)
         headBtn:SetScript("OnLeave", function() wash:Hide() arrow:SetTextColor(C.dim[1], C.dim[2], C.dim[3]) end)
@@ -216,16 +219,18 @@ function M:Layout()
     local open = ns.Config:Get("skinspanel").open
     local y = panel.top
     local width = COLUMNS * COL_WIDTH - 10
+    local cardW = math.max(width + PAD * 2, (ns.Settings and ns.Settings.PAGE_W) or 0)
     for _, sec in ipairs(panel.sections) do
         local isOpen = open[sec.title] and true or false
+        local top = y
         sec.head:ClearAllPoints()
-        sec.head:SetPoint("TOPLEFT", PAD, y)
-        sec.head:SetWidth(width)
+        sec.head:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, top - 1)
+        sec.head:SetWidth(cardW - PAD * 2)
         sec.arrow:SetText(isOpen and "▾" or "▸")
         local on = 0
         for _, row in ipairs(sec.rows) do if ns.Skin:IsEnabled(row.skin) then on = on + 1 end end
         sec.stat:SetText(L("%d von %d an"):format(on, #sec.rows))
-        y = y - 30
+        y = top - 30 - 10
         local perCol = math.ceil(#sec.rows / COLUMNS)
         for i, row in ipairs(sec.rows) do
             row:SetShown(isOpen)
@@ -233,10 +238,12 @@ function M:Layout()
                 local c = math.floor((i - 1) / perCol)
                 local r = (i - 1) % perCol
                 row:ClearAllPoints()
-                row:SetPoint("TOPLEFT", PAD + 20 + c * COL_WIDTH, y - r * ROW)
+                row:SetPoint("TOPLEFT", PAD + c * COL_WIDTH, y - r * ROW)
             end
         end
-        if isOpen then y = y - perCol * ROW - 8 end
+        local bottom = isOpen and (y - perCol * ROW - 8) or (top - 30)
+        sec.card:Layout(0, top, cardW, top - bottom, isOpen)
+        y = bottom - 12
     end
     hint:ClearAllPoints()
     hint:SetPoint("TOPLEFT", PAD, y - 10)

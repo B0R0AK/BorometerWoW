@@ -635,12 +635,52 @@ function UI.TextArea(parent, width, height)
 end
 
 
+-- Section card of a settings page (redesign 01.12.2026, wish: "es sieht ziemlich wüst aus"): a
+-- quiet lift-1 card with a hairline ring and its head in a band one step darker, like the cards of
+-- the minimap, chat and quest tracker. The band is a clipping frame of the head's height holding a
+-- plate of the card's size and radius, so its top corners follow the card and its foot is straight
+-- (as the title band in Skins/Window.lua); the light edge sits on the band, a pixel line under it.
+-- The card's own plate lies on `parent`, under the page's labels; band, head text and chevron go on
+-- card.inner, one level up (the band only covers the head). card:Layout(x, y, w, h, open) places
+-- it on the parent; closed, the card is just its head.
+function UI.SectionCard(parent, headH)
+    local card = CreateFrame("Frame", nil, parent)
+    card:SetSize(10, headH)
+    card.plate = Theme:Plate(parent, { anchor = card, radius = R.popover, grad = Theme.grad.lift1,
+        ring = C.hairStrong, keepRing = true })
+    local band = CreateFrame("Frame", nil, parent)
+    band:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+    band:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, 0)
+    band:SetHeight(headH)
+    band:SetClipsChildren(true)
+    local inner = CreateFrame("Frame", nil, band)
+    inner:SetAllPoints(card)
+    Theme:Plate(inner, { radius = R.popover, fill = C.pitch, alpha = 0.42, ring = false, lit = true, inset = 1 })
+    local line = inner:CreateTexture(nil, "ARTWORK")
+    line:SetTexture(Theme.bar)
+    local c = C.hair
+    line:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
+    line:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT", 1, 0)
+    line:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT", -1, 0)
+    Theme:PixelLine(line, true)
+    card.band, card.inner, card.line = band, inner, line
+    function card:Layout(x, y, w, h, open)
+        self:ClearAllPoints()
+        self:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+        self:SetSize(w, h)
+        line:SetShown(open and true or false)
+    end
+    return card
+end
+
 -- Fold-out sections for a finished page (wish 01.12.2026: Minimap, XP bar and damage meter pages
 -- too). Those pages place every part by hand (TOPLEFT on the page at x, y); this reads that back:
 -- the section heads (UI.FieldHead) split the page by their line, every part anchored to the page
 -- belongs to the section above it, and a part anchored to another part goes along with that one.
--- A click on a head hides its section and moves everything below up. Which sections are open is
--- kept per profile (shared with the settings pages); the first one of a page is open.
+-- Each section becomes a card (UI.SectionCard) as on the settings window's own pages: the head
+-- moves into the card's band, the parts keep their place relative to each other. A click on a head
+-- folds its card to the head and moves everything below up. Which sections are open is kept per
+-- profile (shared with the settings pages); the first one of a page is open.
 function UI.Foldify(page)
     if page.folds then return end
     local function topLeft(obj)
@@ -682,7 +722,9 @@ function UI.Foldify(page)
         items[#items + 1] = p
         byObj[p.obj] = p
     end
-    -- Parts hanging on other parts: hidden with them (they follow their anchor's moves).
+    -- Parts hanging on other parts: hidden with them (they follow their anchor's moves). A head's
+    -- own hint stays with the head in the band.
+    for _, h in ipairs(heads) do if h.head.hint then byObj[h.head.hint] = { band = true } end end
     for _ = 1, 3 do
         for _, obj in ipairs(others) do
             if not byObj[obj] and type(obj.GetPoint) == "function" and obj:GetNumPoints() > 0 then
@@ -701,13 +743,20 @@ function UI.Foldify(page)
     end
     local lowest = 0
     for _, it in ipairs(items) do if it.y and it.y < lowest then lowest = it.y end end
-    local fullHeight = page:GetHeight() or 0
     for _, h in ipairs(heads) do
         if not h.y1 then h.y1 = lowest - 30 end
-        local arrow = UI.Chevron(page, 9)
+        h.headH = h.head.hint and 46 or 30
+        local card = UI.SectionCard(page, h.headH)
+        h.card = card
+        -- The head and its hint into the band (it lies over the page's own regions).
+        if type(h.head.SetParent) == "function" then h.head:SetParent(card.inner) end
+        if h.head.hint and type(h.head.hint.SetParent) == "function" then h.head.hint:SetParent(card.inner) end
+        local arrow = UI.Chevron(card.inner, 9)
+        arrow:SetPoint("TOPLEFT", card, "TOPLEFT", h.x, -11)
         h.arrow = arrow
         local btn = CreateFrame("Button", nil, page)
-        btn:SetSize((page:GetWidth() or 400) - h.x * 2, 22)
+        btn:SetPoint("TOPLEFT", card.band, "TOPLEFT")
+        btn:SetPoint("BOTTOMRIGHT", card.band, "BOTTOMRIGHT")
         btn:SetScript("OnEnter", function() arrow:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3]) end)
         btn:SetScript("OnLeave", function() arrow:SetTextColor(C.dim[1], C.dim[2], C.dim[3]) end)
         h.btn = btn
@@ -717,19 +766,25 @@ function UI.Foldify(page)
         if o[h.key] == nil then return h.index == 1 end
         return o[h.key]
     end
+    -- Card geometry: the head sits 8 below the card's top, the first part 12 under the band, the
+    -- card ends 12 under the section's last line (the old gap before the next head); 12 between
+    -- cards. Cards are as wide as the settings page (Settings.PAGE_W), not the old dialog.
+    local GAP = 12
     local function relayout()
-        local shift, shiftOf = 0, {}
+        local width = (ns.Settings and ns.Settings.PAGE_W) or page:GetWidth() or 400
+        local top = heads[1].y + 9
+        local dyOf = {}
         for _, h in ipairs(heads) do
-            shiftOf[h] = shift
             h.open = isOpen(h)
+            -- Parts move by dy: the first part (24 under the old head) lands 12 under the band.
+            local dy = top - h.headH - 12 - (h.y - 24)
+            dyOf[h] = dy
+            local openH = h.y - h.y1 + h.headH - 10
+            h.card:Layout(0, top, width, h.open and openH or h.headH, h.open)
             h.head:ClearAllPoints()
-            h.head:SetPoint("TOPLEFT", page, "TOPLEFT", h.x + 16, h.y + shift)
-            h.arrow:ClearAllPoints()
-            h.arrow:SetPoint("TOPLEFT", page, "TOPLEFT", h.x + 2, h.y + shift - 5)
-            h.arrow:SetText(h.open and "▾" or "▸")
-            h.btn:ClearAllPoints()
-            h.btn:SetPoint("TOPLEFT", page, "TOPLEFT", h.x, h.y + shift + 2)
-            if not h.open then shift = shift + (h.y - 24 - h.y1) end
+            h.head:SetPoint("TOPLEFT", h.card, "TOPLEFT", h.x + 14, -8)
+            h.arrow:SetOpen(h.open)
+            top = top - (h.open and openH or h.headH) - GAP
         end
         for _, it in ipairs(items) do
             local obj, sec = it.obj, it.sec
@@ -744,11 +799,11 @@ function UI.Foldify(page)
                 end
                 if not it.follow then
                     obj:ClearAllPoints()
-                    obj:SetPoint("TOPLEFT", page, "TOPLEFT", it.x, it.y + (sec and shiftOf[sec] or 0))
+                    obj:SetPoint("TOPLEFT", page, "TOPLEFT", it.x, it.y + (sec and dyOf[sec] or 0))
                 end
             end
         end
-        page:SetHeight(math.max(60, fullHeight - shift))
+        page:SetHeight(math.max(60, -(top + GAP) + 10))
         if ns.Settings and ns.Settings.Relayout then ns.Settings:Relayout(page) end
     end
     for _, h in ipairs(heads) do
@@ -761,7 +816,7 @@ function UI.Foldify(page)
     -- Settings search: open the section that holds obj (or one of its parents).
     function page.RevealObj(obj)
         local o = obj
-        for _ = 1, 6 do
+        for _ = 1, 8 do
             if not o then break end
             for _, h in ipairs(heads) do
                 if h.head == o and not h.open then
