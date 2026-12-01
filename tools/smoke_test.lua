@@ -3231,6 +3231,23 @@ test("settings: module page, pages gated by other addons or a module that is off
     ns.Settings:Open("questtracker")
 end)
 
+test("Details options: greys become BoroUI's warm metal, colours stay", function()
+    local DO = ns.DetailsOptionsSkin
+    local r, g, b = DO.Warm(0.1, 0.1, 0.1)
+    assert(r > g and g > b, "warm, not grey")
+    local panel = CreateFrame("Frame", "DetailsPluginContainerWindow")
+    local btn = CreateFrame("Button", nil, panel)
+    local bc
+    function btn:SetBackdropColor(rr, gg, bb, aa) bc = { rr, gg, bb, aa } end
+    function btn:GetBackdropColor() return 0.2, 0.2, 0.2, 1 end
+    panel.GetChildren = function() return btn end
+    DO.SkinAll()
+    assert(bc and bc[1] > bc[3], "button backdrop warmed")
+    btn:SetBackdropColor(0.1, 0.8, 0.1, 1)
+    assert(bc[2] == 0.8, "coloured backdrop kept")
+    DetailsPluginContainerWindow = nil
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

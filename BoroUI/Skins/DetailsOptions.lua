@@ -1,0 +1,150 @@
+local _, ns = ...
+
+-- Details' options window in BoroUI's look (wish 01.12.2026: "Details skinnen", with screenshots of
+-- its options panel). Read from Details' public source (core/plugins.lua, frames/
+-- window_options2.lua, Libs/DF/rounded_panel.lua; nothing copied, "All rights reserved"):
+--   DetailsPluginContainerWindow          the window that holds the options (and plugins)
+--   DetailsPluginContainerWindowMenuFrame the "Tools" bar on its left
+--   DetailsOptionsWindow                  the options panel inside it
+-- The two panels are DetailsFramework rounded panels: their colour comes through frame:SetColor
+-- (Details passes its frame_background_color); a post-hook turns it into BoroUI's card brown.
+-- Buttons, fields and boxes inside are DetailsFramework widgets with backdrops; their colours come
+-- through SetBackdropColor / SetBackdropBorderColor, also on hover. A post-hook maps every grey
+-- Details sets to BoroUI's warm metal of the same brightness (dark grey -> comb2, lighter grey on
+-- hover -> a lifted brown), and borders to BoroUI's hairline. Details keeps its own logic; only
+-- the colours change. The sections are built when they are first opened, so while the window is
+-- open a light walk (once a second, ns.Scheduler) picks up new widgets.
+local Skin = ns.Skin
+local Theme = ns.Theme
+local C = Theme.color
+local isWidget = Skin.IsWidget
+
+ns.DetailsOptionsSkin = {}
+local busy = false
+local HI = { 0.25, 0.175, 0.085 }  -- the lightest warm metal a hover grey maps to
+
+-- Grey (any brightness) -> warm metal of the same weight.
+local function warm(r, g, b)
+    local l = math.min(1, ((r or 0) + (g or 0) + (b or 0)) / 3 / 0.45)
+    local lo = C.comb2
+    return lo[1] + (HI[1] - lo[1]) * l, lo[2] + (HI[2] - lo[2]) * l, lo[3] + (HI[3] - lo[3]) * l
+end
+
+local function onBackdrop(f, r, g, b, a)
+    if busy or type(r) ~= "number" then return end
+    -- Only greys; coloured backdrops (a state, a class) keep their colour.
+    if math.max(r, g, b) - math.min(r, g, b) > 0.12 then return end
+    busy = true
+    local wr, wg, wb = warm(r, g, b)
+    f:SetBackdropColor(wr, wg, wb, a or 1)
+    busy = false
+end
+
+local function onBorder(f, r, g, b, a)
+    if busy or type(r) ~= "number" then return end
+    busy = true
+    local h = C.hairStrong
+    -- Keep Details' own emphasis (a bright border marks a selection): bright stays gold-ish.
+    if (r + g + b) / 3 > 0.7 then
+        f:SetBackdropBorderColor(C.gold[1], C.gold[2], C.gold[3], a or 1)
+    else
+        f:SetBackdropBorderColor(h[1], h[2], h[3], math.min(1, (a or 1)) * (h[4] or 1) * 2)
+    end
+    busy = false
+end
+
+-- The rounded panels: BoroUI's card brown, nearly opaque.
+local function onPanelColor(f)
+    if busy then return end
+    busy = true
+    local c = C.comb2
+    pcall(f.SetColor, f, c[1], c[2], c[3], 0.97)
+    busy = false
+end
+
+local done = setmetatable({}, { __mode = "k" })
+local function skinWidget(f)
+    if done[f] then return end
+    done[f] = true
+    if type(f.SetBackdropColor) == "function" and type(f.GetBackdropColor) == "function" then
+        hooksecurefunc(f, "SetBackdropColor", onBackdrop)
+        local ok, r, g, b, a = pcall(f.GetBackdropColor, f)
+        if ok and type(r) == "number" then onBackdrop(f, r, g, b, a) end
+    end
+    if type(f.SetBackdropBorderColor) == "function" and type(f.GetBackdropBorderColor) == "function" then
+        hooksecurefunc(f, "SetBackdropBorderColor", onBorder)
+        local ok, r, g, b, a = pcall(f.GetBackdropBorderColor, f)
+        if ok and type(r) == "number" then onBorder(f, r, g, b, a) end
+    end
+end
+
+local function walk(f, depth)
+    if depth > 9 or not isWidget(f) then return end
+    skinWidget(f)
+    local ok, kids = pcall(function() return { f:GetChildren() } end)
+    if ok then
+        for _, ch in ipairs(kids) do walk(ch, depth + 1) end
+    end
+end
+
+local panelsHooked = setmetatable({}, { __mode = "k" })
+local function skinPanel(f)
+    if not isWidget(f) or type(f.SetColor) ~= "function" then return end
+    if not panelsHooked[f] then
+        panelsHooked[f] = true
+        hooksecurefunc(f, "SetColor", onPanelColor)
+    end
+    onPanelColor(f)
+end
+
+-- Titles in Anton and BoroUI's text ink (Details' gold is BoroUI's selection colour).
+local function skinTitle(fs, size)
+    fs = type(fs) == "table" and (fs.widget or fs) or nil
+    if not isWidget(fs) or type(fs.SetFont) ~= "function" then return end
+    fs:SetFont(Theme.display, size, "")
+    fs:SetTextColor(C.text[1], C.text[2], C.text[3])
+end
+
+local function skinAll()
+    local container = _G.DetailsPluginContainerWindow
+    if not isWidget(container) then return end
+    skinPanel(_G.DetailsPluginContainerWindowMenuFrame)
+    skinPanel(_G.DetailsOptionsWindow)
+    if _G.DetailsOptionsWindow and _G.DetailsOptionsWindow.frame then skinPanel(_G.DetailsOptionsWindow.frame) end
+    skinTitle(_G.DetailsOptionsWindowTitleLabel, 15)
+    local tools = _G.DetailsPluginContainerWindowMenuFrameToolsHeader
+    if tools and tools.titulo then skinTitle(tools.titulo, 15) end
+    walk(container, 0)
+end
+
+local poll
+local function attach()
+    local container = _G.DetailsPluginContainerWindow
+    if not isWidget(container) or done.container == container then return isWidget(container) end
+    done.container = container
+    container:HookScript("OnShow", function()
+        ns.Debug.Guard("Skin:DetailsOptions", skinAll)
+        if not poll then
+            poll = ns.Scheduler:Every(1, function() ns.Debug.Guard("Skin:DetailsOptions", skinAll) end, container)
+        end
+    end)
+    container:HookScript("OnHide", function()
+        if poll then ns.Scheduler:Cancel(poll) poll = nil end
+    end)
+    if container:IsShown() then skinAll() end
+    return true
+end
+
+ns.DetailsOptionsSkin.Warm, ns.DetailsOptionsSkin.SkinAll = warm, skinAll  -- tests
+
+Skin:Register("DetailsOptions", "Details", function()
+    if attach() then return end
+    -- The container is built during Details' start; the options open through this function.
+    if Details and type(Details.OpenOptionsWindow) == "function" then
+        hooksecurefunc(Details, "OpenOptionsWindow", function()
+            if attach() then ns.Debug.Guard("Skin:DetailsOptions", skinAll) end
+        end)
+    end
+    ns.Events:Register("PLAYER_ENTERING_WORLD", ns.DetailsOptionsSkin, function() attach() end)
+end)
+
