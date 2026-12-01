@@ -101,7 +101,7 @@ function UI.Check(parent, width, label, get, set, onChange)
     box:SetPoint("LEFT", 0, 0)
     -- keepRing: an unchecked box keeps its edge (without it the empty well vanished on the dark
     -- cards, tested 01.12.2026).
-    local off = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, keepRing = true })
+    local off = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.ctlEdge, keepRing = true })
     local on = Theme:Plate(box, { radius = R.control, grad = Theme.grad.hot, ring = false, base = 1 })
     -- Quiet check (design review 01.12.2026: a page of filled gold squares glowed as a pattern):
     -- the box stays a well; checked it gets a fine gold edge and a check in lite ink.
@@ -130,7 +130,7 @@ function UI.Check(parent, width, label, get, set, onChange)
         local state = get() and true or false
         on:SetShown(false)
         check:SetShown(state)
-        off:SetRing(state and C.gold or C.hairStrong, state and 0.75 or nil)
+        off:SetRing(state and C.gold or C.ctlEdge, state and 0.75 or nil)
         t.checked = state
         Theme:SetRole(fs, "label", state and C.text or C.dim)
         note:SetText(L(noteText or ""))
@@ -140,7 +140,7 @@ function UI.Check(parent, width, label, get, set, onChange)
         if onChange then onChange() end
     end)
     t:SetScript("OnEnter", function() off:SetRing(C.ctlEdgeHi) end)
-    t:SetScript("OnLeave", function() off:SetRing(t.checked and C.gold or C.hairStrong, t.checked and 0.75 or nil) end)
+    t:SetScript("OnLeave", function() off:SetRing(t.checked and C.gold or C.ctlEdge, t.checked and 0.75 or nil) end)
     return t
 end
 
