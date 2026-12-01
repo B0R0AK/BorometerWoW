@@ -74,6 +74,7 @@ ns.SkinLabels = {
         Baganator = { "Baganator", "Addons" },
         ForeverDungeonJournal = { "Forever Dungeon Journal", "Addons" },
         Questie = { "Questie", "Addons" },
+        ForeverWisp = { "ForeverWisp", "Addons" },
         LeatrixMaps = { "Leatrix Maps", "Addons" },
         BugSack = { "BugSack", "Addons" },
         Chattynator = { "Chattynator", "Addons" },

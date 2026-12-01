@@ -843,6 +843,19 @@ test("profiles: new, copy, delete, export and import round trip, broken text ref
     C_EncodingUtil = nil
 end)
 
+test("foreverwisp: slate background off, Borometer card under the guide", function()
+    S.loaded.ForeverWisp = true
+    S.fire("ADDON_LOADED", "ForeverWisp")
+    local f = CreateFrame("Frame", "ForeverWispFrame")
+    f.background = w()
+    S.fire("GLOBAL_MOUSE_UP")
+    S.runTimers(true)
+    assert(f.background.alpha == 0, "background hidden")
+    f.background:SetAlpha(0.9)
+    assert(f.background.alpha == 0, "stays hidden when ForeverWisp sets it again")
+    ForeverWispFrame = nil
+end)
+
 test("windows: panel tab selection repaints through PanelTemplates hooks", function()
     local tab = FriendsFrameTab1
     PanelTemplates_DeselectTab(tab)

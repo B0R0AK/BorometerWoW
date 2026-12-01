@@ -46,6 +46,7 @@ Skins\Auras.lua
 Skins\Baganator.lua
 Skins\ForeverDungeonJournal.lua
 Skins\Questie.lua
+Skins\ForeverWisp.lua
 Skins\Legacy.lua
 Skins\Mail.lua
 Skins\Settings.lua
