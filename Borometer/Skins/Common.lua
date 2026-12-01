@@ -80,11 +80,25 @@ function Skin.CloseButton(button)
         button:GetHighlightTexture() }) do
         if isWidget(tex) then tex:SetAlpha(0) end
     end
-    local glyph = Theme:Text(button, Theme.fs.lg, C.dim, "label")
+    -- Larger and away from the corner (wish 01.12.2026: "nicht so klein und nicht so nah am
+    -- Rand"): a 22 pt glyph on a 26 px button, moved 6 px in from its top right anchor. Protected
+    -- buttons are only moved out of combat.
+    local SIZE = 22
+    local glyph = Theme:Text(button, SIZE, C.dim, "label")
     glyph:SetPoint("CENTER", 0, 1)
     glyph:SetText("×")
-    button:HookScript("OnEnter", function() Theme:SetRole(glyph, "label", C.inkHi, Theme.fs.lg) end)
-    button:HookScript("OnLeave", function() Theme:SetRole(glyph, "label", C.dim, Theme.fs.lg) end)
+    button:HookScript("OnEnter", function() Theme:SetRole(glyph, "label", C.inkHi, SIZE) end)
+    button:HookScript("OnLeave", function() Theme:SetRole(glyph, "label", C.dim, SIZE) end)
+    local function inset()
+        local point, rel, relPoint, x, y = button:GetPoint(1)
+        if point ~= "TOPRIGHT" or type(x) ~= "number" or type(y) ~= "number" then return end
+        button:SetSize(26, 26)
+        button:ClearAllPoints()
+        button:SetPoint(point, rel, relPoint, math.min(x, 0) - 6, math.min(y, 0) - 4)
+    end
+    if not (InCombatLockdown() and type(button.IsProtected) == "function" and button:IsProtected()) then
+        pcall(inset)
+    end
 end
 
 -- Maximize and minimize (MaximizeMinimizeButtonFrameTemplate, world map): the same quiet style as
