@@ -13,7 +13,7 @@ local SPECS = {
     { key = "focus", skipIf = function() return ns.Config:Get("ownframes").enabled end, frame = "FocusFrame", label = "Fokusfenster", protected = true, point = "TOPLEFT",
         pos = { "TOPLEFT", "TOPLEFT", 520, -180 }, size = { 232, 100 } },
     { key = "meter", frame = "DamageMeter", label = "Damage Meter", addon = "Blizzard_DamageMeter", point = "TOPLEFT",
-        pos = { "BOTTOMRIGHT", "BOTTOMRIGHT", -320, 200 }, size = { 280, 40 }, keepBox = true, fitSize = true },
+        pos = { "BOTTOMRIGHT", "BOTTOMRIGHT", -320, 200 }, size = { 280, 40 }, keepBox = true, fitSize = true, noHook = true },
     -- Added 01.12.2026 (wish: "Chat kommt auch ins Boroui"): the chat's place in BoroUI's move mode.
     -- ChatFrame1 keeps its parent (dock and docked windows hang on it); its size stays Blizzard's
     -- grip, its Edit Mode box goes. Not with Chattynator, which draws its own chat.

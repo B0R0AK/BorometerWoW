@@ -104,7 +104,10 @@ function H:Hold(spec)
             if w and ht and w > 0 and ht > 0 then h:SetSize(w, ht) end
         end
         fit()
-        f:HookScript("OnSizeChanged", fit)
+        e.fit = fit
+        -- noHook frames get no script of BoroUI either (see below); they are measured again with
+        -- the re-placing instead.
+        if not spec.noHook then f:HookScript("OnSizeChanged", fit) end
     end
     -- posFromFrame: the first default is where the frame stands now, so taking it over moves nothing.
     local pos = spec.pos
@@ -125,7 +128,26 @@ function H:Hold(spec)
     if spec.noParent and type(f.StopMovingOrSizing) == "function" then
         hooksecurefunc(f, "StopMovingOrSizing", function() place(e) end)
     end
-    hooksecurefunc(f, "SetPoint", function() place(e) end)
+    if spec.noHook then
+        -- No hook on the frame's SetPoint: hooksecurefunc writes a new SetPoint into the frame's
+        -- own table, and Blizzard's Edit Mode code calling it then ran tainted. On the damage meter
+        -- that broke Blizzard's rows ("attempt to compare field 'specIconID' (a secret number
+        -- value, while execution tainted by 'BoroUI')", tested 01.12.2026). The frame goes back
+        -- on the holder after Edit Mode has applied a layout or closed, and at login.
+        local function again()
+            ns.Combat:Defer(function()
+                if e.fit then e.fit() end
+                place(e)
+            end)
+        end
+        ns.Events:Register("EDIT_MODE_LAYOUTS_UPDATED", e, again)
+        ns.Events:Register("PLAYER_ENTERING_WORLD", e, again)
+        if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
+            EventRegistry:RegisterCallback("EditMode.Exit", again, e)
+        end
+    else
+        hooksecurefunc(f, "SetPoint", function() place(e) end)
+    end
     -- keepBox: Blizzard's Edit Mode box stays, its settings are needed (the damage meter: bar height,
     -- spacing and more live there, tested 01.12.2026); the place stays BoroUI's.
     if not spec.keepBox then quietSelection(e) end
