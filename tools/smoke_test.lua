@@ -2928,6 +2928,7 @@ test("spell IDs: a line in aura and spell tooltips, secret IDs left out; /boro a
     assert(#got == 1, "one line per show")
     C_UnitAuras.GetAuraDataByAuraInstanceID = oldI
     -- Aura buttons: the forbidden tooltip is bypassed; the name Blizzard writes finds the ID.
+    S.runTimers()  -- the buttons are watched a moment after Blizzard built them
     local b = ns.OwnFramesModule.GroupAuras._holders.buffs.party1.container.groups.buffs.buttons[1]
     local fs = b.display.spellName
     assert(fs, "spell name string handed to the button")

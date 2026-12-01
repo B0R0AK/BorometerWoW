@@ -106,16 +106,20 @@ local function lookup(unit, name)
     end
 end
 
-function M.WatchAuraButton(button, nameFs)
+local function watch(button, nameFs)
     if not button or button.boroWatched then return end
     button.boroWatched = true
     local fs = nameFs
     if not fs then
-        fs = button:CreateFontString(nil, "OVERLAY")
+        local okC, made = pcall(button.CreateFontString, button, nil, "OVERLAY")
+        if not okC then M.watchErr = "CreateFontString: " .. tostring(made) return end
+        fs = made
         fs:SetFont(ns.Theme.body, 10, "")
         fs:SetPoint("CENTER")
         fs:SetAlpha(0)
-        if type(button.SetSpellName) ~= "function" or not pcall(button.SetSpellName, button, fs) then return end
+        if type(button.SetSpellName) ~= "function" then M.watchErr = "SetSpellName fehlt" return end
+        local okS, errS = pcall(button.SetSpellName, button, fs)
+        if not okS then M.watchErr = "SetSpellName: " .. tostring(errS) return end
     end
     local function enter(self)
         if not (ns.Config.ready and cfg().tooltips) or InCombatLockdown() then return end
@@ -132,11 +136,30 @@ function M.WatchAuraButton(button, nameFs)
         M.last = { tip = "Aura-Knopf", kind = filter == "HELPFUL" and "Buff" or "Debuff", id = a.spellId, line = false }
         M.ShowTag(self, ("%s: %d"):format(L(LABELS.UnitAura), a.spellId))
     end
-    local ok = pcall(button.HookScript, button, "OnEnter", function(self) ns.Debug.Guard("SpellIDs", enter, self) end)
+    local ok, err = pcall(button.HookScript, button, "OnEnter", function(self) ns.Debug.Guard("SpellIDs", enter, self) end)
     if ok then
         pcall(button.HookScript, button, "OnLeave", function() if tag then tag:Hide() end end)
+    else
+        M.watchErr = "HookScript: " .. tostring(err)
     end
     M.watched = (M.watched or 0) + (ok and 1 or 0)
+end
+
+-- Buttons are handed over while Blizzard builds them (initializeFrame); the work runs a moment
+-- later, outside Blizzard's build, out of combat (the buttons deny tainted access while auras are
+-- secret).
+local queue = {}
+local function drain()
+    if InCombatLockdown() then C_Timer.After(1, drain) return end
+    local list = queue
+    queue = {}
+    for _, q in ipairs(list) do ns.Debug.Guard("SpellIDs", watch, q[1], q[2]) end
+end
+function M.WatchAuraButton(button, nameFs)
+    if not button or button.boroWatched then return end
+    M.queued = (M.queued or 0) + 1
+    queue[#queue + 1] = { button, nameFs }
+    if #queue == 1 then C_Timer.After(0, drain) end
 end
 
 -- /boro ids: what happened at the last tooltip (diagnosis in the game).
@@ -145,7 +168,8 @@ function M.ReportLast()
     P(("Haken: GameTooltip %s, AuraButtonTooltip %s, Datenprozessor %s"):format(
         GameTooltip and GameTooltip.boroIDs and "ja" or "nein", AuraButtonTooltip and AuraButtonTooltip.boroIDs and "ja" or
         (AuraButtonTooltip and "nein" or "fehlt"), M.installed and "ja" or "nein"))
-    P(("Zuletzt aufgerufen: %s; Aura-Knöpfe beobachtet: %d"):format(tostring(M.seen or "nichts"), M.watched or 0))
+    P(("Zuletzt aufgerufen: %s; Aura-Knöpfe übergeben %d, beobachtet %d%s"):format(tostring(M.seen or "nichts"),
+        M.queued or 0, M.watched or 0, M.watchErr and (", Fehler: " .. M.watchErr) or ""))
     local l = M.last
     if not l then P("Noch kein Tooltip mit ID gesehen. Maus über einen Buff halten, dann /boro ids.") return end
     P(("Letzter Tooltip: %s, %s %s, Zeile %s%s%s"):format(tostring(l.tip), tostring(l.kind), tostring(l.id),
