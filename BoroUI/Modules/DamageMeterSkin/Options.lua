@@ -234,16 +234,22 @@ local function build()
     rule:SetHeight(1)
     rule:SetPoint("TOPLEFT", 1, y + 6)
     rule:SetPoint("TOPRIGHT", -1, y + 6)
+    -- Blizzard's meter only (tested 01.12.2026: read as if it were true for Details too). A fixed
+    -- width inside the visible page, wrapped (it ran past the right edge), the reset under it.
     local foot = Theme:Text(panel, nil, C.dimmer, "hint")
     foot:SetPoint("TOPLEFT", PAD, y)
-    foot:SetPoint("RIGHT", panel, "RIGHT", -PAD - 110, 0)
+    foot:SetWidth(WIDTH - PAD * 2)
     foot:SetWordWrap(true)
     foot:SetJustifyH("LEFT")
-    foot:SetText(L("Größe, Balkenhöhe, Abstand, Zahlen, Transparenz, Klassenfarbe, Spec-Icon und Textgröße "
-        .. "stellt Blizzards Edit Mode ein (Esc → Bearbeitungsmodus → Damage Meter anklicken). BoroUI schreibt "
-        .. "diese Werte bewusst nicht: Blizzards Meter liefe sonst im Kampf mit Addon-Werten und bräche an geheimen Zahlen."))
-    local reset = UI.Button(panel, "Zurücksetzen", 100, function() Options:Reset() end)
-    reset:SetPoint("TOPRIGHT", -PAD, y + 2)
+    foot:SetText(L("Blizzards Meter: Größe, Balkenhöhe, Abstand, Zahlen, Transparenz, Klassenfarbe, Spec-Icon und "
+        .. "Textgröße stellt Blizzards Edit Mode ein (Esc → Bearbeitungsmodus → Damage Meter anklicken). BoroUI "
+        .. "schreibt diese Werte bewusst nicht: Blizzards Meter liefe sonst im Kampf mit Addon-Werten und bräche an "
+        .. "geheimen Zahlen. Details stellt Größe, Zeilen und Inhalt in seinen eigenen Optionen ein (/details); "
+        .. "der BoroUI-Skin setzt nur das Aussehen."))
+    y = y - math.max(28, (foot:GetStringHeight() or 28)) - 10
+    local reset = UI.Button(panel, "Zurücksetzen", 140, function() Options:Reset() end)
+    reset:SetPoint("TOPLEFT", PAD, y)
+    y = y - 30
     panel:SetSize(widest, -y + 40)
     -- Fold-out sections like the other settings pages (wish 01.12.2026).
     ns.UI.Foldify(panel)
