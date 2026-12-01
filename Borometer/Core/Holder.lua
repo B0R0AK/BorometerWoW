@@ -1,7 +1,7 @@
 local _, ns = ...
 
 -- Borometer frames for Blizzard frames (wish 30.11.2026: player, target, damage meter, buffs …
--- "in Borometer"): a Blizzard frame is reparented into a holder of Borometer, which carries the
+-- "in BoroUI"): a Blizzard frame is reparented into a holder of Borometer, which carries the
 -- position (ns.Mover: "Rahmen verschieben", Edit Mode) and the scale. Blizzard keeps running the
 -- frame. Many of these are Edit Mode systems: Edit Mode replaces their SetPoint/ClearAllPoints/
 -- SetScale with its own versions; Borometer calls the original widget methods (SetPointBase,

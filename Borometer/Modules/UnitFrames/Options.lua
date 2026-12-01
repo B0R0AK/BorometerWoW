@@ -23,7 +23,7 @@ local function build()
     panel = UI.Dialog("Einheitenfenster", "Spieler, Ziel, Ziel des Ziels", WIDTH, 100)
     controls = {}
     local y = -46 - 12
-    local style = UI.Check(panel, WIDTH - PAD * 2, "Borometer-Rahmen (Blizzards Rahmen und Porträtring aus)",
+    local style = UI.Check(panel, WIDTH - PAD * 2, "BoroUI-Rahmen (Blizzards Rahmen und Porträtring aus)",
         function() return cfg().style end, function(v) cfg().style = v end,
         function() Options:Refresh() apply() end)
     style:SetPoint("TOPLEFT", PAD, y)
@@ -122,7 +122,7 @@ local function build()
     note2:SetWordWrap(true)
     note2:SetJustifyH("LEFT")
     note2:SetText(L("Die Anzeige des Lebenstexts ist Blizzards Einstellung „Statustext“ und gilt auch für "
-        .. "Gruppenfenster. Textur, Farben, Schriften und Rahmen gelten mit dem Borometer-Rahmen."))
+        .. "Gruppenfenster. Textur, Farben, Schriften und Rahmen gelten mit dem BoroUI-Rahmen."))
     panel:SetHeight(-y + 110)
 end
 

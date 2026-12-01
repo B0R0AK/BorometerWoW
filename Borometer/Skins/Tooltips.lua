@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- Tooltips in the Borometer style (wish 30.11.2026: "auch im Borometer-Stil skinnen"; before only
+-- Tooltips in the Borometer style (wish 30.11.2026: "auch im BoroUI-Stil skinnen"; before only
 -- Blizzard's frame was tinted). Blizzard re-applies the NineSlice layout in
 -- SharedTooltip_SetBackdropStyle on every show; a post-hook hides it and lays a Borometer card
 -- under the tooltip (DESIGN.md, Tooltips: surf-tip gradient, gold light edge, floating cool ring).

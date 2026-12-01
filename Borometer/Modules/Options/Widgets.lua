@@ -244,7 +244,7 @@ function UI.Dialog(title, hint, width, height, root)
     f.headLine = Theme:Hairline(f, head, "bottom", C.hair)
     local word = Theme:Display(head, "wordmark", C.dim)
     word:SetPoint("TOPLEFT", 16, -8)
-    word:SetText("BOROMETER")
+    word:SetText("BOROUI")
     f.head = head
     local t = Theme:Display(head, "section", C.text)
     t:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -1)
@@ -358,6 +358,41 @@ function UI.ColorSwatch(parent, get, set, onChange, active)
     return b
 end
 
+-- A drawn chevron for fold-outs and dropdowns (design revision 01.12.2026: no Unicode glyphs as
+-- icons). Two 1.5 px strokes, rotated; open points down, closed points right. Keeps the calls
+-- of the old glyph text: SetText("▾"/"▸") and SetTextColor for the hover.
+function UI.Chevron(parent, size)
+    size = size or 9
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(size, size)
+    local a, b = f:CreateTexture(nil, "OVERLAY"), f:CreateTexture(nil, "OVERLAY")
+    for _, t in ipairs({ a, b }) do
+        t:SetTexture(Theme.bar)
+        t:SetSize(size * 0.62, 1.5)
+    end
+    local q = math.rad(45)
+    function f:SetOpen(open)
+        a:ClearAllPoints()
+        b:ClearAllPoints()
+        local d = size * 0.2
+        if open then  -- v
+            a:SetPoint("CENTER", -d, 0) a:SetRotation(-q)
+            b:SetPoint("CENTER", d, 0) b:SetRotation(q)
+        else          -- >
+            a:SetPoint("CENTER", 0, d) a:SetRotation(-q)
+            b:SetPoint("CENTER", 0, -d) b:SetRotation(q)
+        end
+    end
+    function f:SetText(glyph) f:SetOpen(glyph == "▾") end
+    function f:SetTextColor(r, g, bl)
+        a:SetVertexColor(r, g, bl, 1)
+        b:SetVertexColor(r, g, bl, 1)
+    end
+    f:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
+    f:SetOpen(false)
+    return f
+end
+
 function UI.Dropdown(parent, width, choices, get, set, onChange, font)
     local b = UI.Button(parent, "", width, nil)
     local fs = b.label
@@ -365,9 +400,9 @@ function UI.Dropdown(parent, width, choices, get, set, onChange, font)
     fs:SetPoint("LEFT", 10, 0)
     fs:SetPoint("RIGHT", -22, 0)
     fs:SetJustifyH("LEFT")
-    local arrow = Theme:Text(b, nil, C.dim, "label")
-    arrow:SetPoint("RIGHT", -8, 0)
-    arrow:SetText("▾")
+    local arrow = UI.Chevron(b, 9)
+    arrow:SetPoint("RIGHT", -9, 0)
+    arrow:SetOpen(true)
     local function list() return type(choices) == "function" and choices() or choices end
     function b:Refresh()
         local v, label = get(), tostring(get())
@@ -430,7 +465,9 @@ end
 
 -- Field head inside a dialog (Anton 15) with an optional hint under it.
 function UI.FieldHead(parent, text, hint)
-    local fs = Theme:Display(parent, "headline", C.text)
+    -- Section heads in Source Sans semibold (design revision 01.12.2026): Anton on every section of
+    -- a dense settings page shouted; it stays for page titles, the word mark and numbers.
+    local fs = Theme:Text(parent, Theme.fs.md, C.text, "labelBold")
     fs:SetText(L(text))
     fs.foldKey = text  -- UI.Foldify finds section heads by this
     if hint then
@@ -464,7 +501,7 @@ function UI.EditModeButton(parent, width, onClick)
         plate:SetRing(C.ctlEdgeHi)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(L("Blizzards Bearbeitungsmodus"))
-        GameTooltip:AddLine(L("Rahmen von Blizzard und Borometer verschieben und einstellen"), 1, 1, 1, true)
+        GameTooltip:AddLine(L("Rahmen von Blizzard und BoroUI verschieben und einstellen"), 1, 1, 1, true)
         GameTooltip:Show()
     end)
     b:HookScript("OnLeave", function()
@@ -598,7 +635,7 @@ function UI.Foldify(page)
     local fullHeight = page:GetHeight() or 0
     for _, h in ipairs(heads) do
         if not h.y1 then h.y1 = lowest - 30 end
-        local arrow = Theme:Text(page, nil, C.dim, "label")
+        local arrow = UI.Chevron(page, 9)
         h.arrow = arrow
         local btn = CreateFrame("Button", nil, page)
         btn:SetSize((page:GetWidth() or 400) - h.x * 2, 22)
@@ -619,7 +656,7 @@ function UI.Foldify(page)
             h.head:ClearAllPoints()
             h.head:SetPoint("TOPLEFT", page, "TOPLEFT", h.x + 16, h.y + shift)
             h.arrow:ClearAllPoints()
-            h.arrow:SetPoint("TOPLEFT", page, "TOPLEFT", h.x, h.y + shift - 1)
+            h.arrow:SetPoint("TOPLEFT", page, "TOPLEFT", h.x + 2, h.y + shift - 5)
             h.arrow:SetText(h.open and "▾" or "▸")
             h.btn:ClearAllPoints()
             h.btn:SetPoint("TOPLEFT", page, "TOPLEFT", h.x, h.y + shift + 2)

@@ -57,7 +57,7 @@ local function sheet(width)
         local h = ns.UI.FieldHead(f, text, note)
         local sec = { head = h, y0 = y, key = text, index = #sections + 1 }
         sections[#sections + 1] = sec
-        local arrow = Theme:Text(f, nil, C.dim, "label")
+        local arrow = ns.UI.Chevron(f, 9)
         sec.arrow = arrow
         local btn = CreateFrame("Button", nil, f)
         btn:SetHeight(note and 36 or 22)
@@ -74,7 +74,8 @@ local function sheet(width)
         cur = sec
     end
     function api.row(label, control, height)
-        local fs = Theme:Text(f, nil, C.dim, "label")
+        -- Field labels in soft ink, not dim (design revision 01.12.2026: easier to scan).
+        local fs = Theme:Text(f, nil, C.inkSoft, "label")
         fs:SetText(L(label))
         track(fs, 0, y - 5)
         track(control, 170, y)
@@ -124,7 +125,7 @@ local function sheet(width)
             sec.head:ClearAllPoints()
             sec.head:SetPoint("TOPLEFT", 16, sec.y0 + shift)
             sec.arrow:ClearAllPoints()
-            sec.arrow:SetPoint("TOPLEFT", 0, sec.y0 + shift - 1)
+            sec.arrow:SetPoint("TOPLEFT", 2, sec.y0 + shift - 5)
             sec.arrow:SetText(open and "▾" or "▸")
             sec.btn:ClearAllPoints()
             sec.btn:SetPoint("TOPLEFT", 0, sec.y0 + shift + 2)
@@ -211,7 +212,7 @@ local function buildGeneral()
             blizz and ("%.2f"):format(blizz) or L("aus (automatisch)")))
     end
 
-    s.section("Größe der Borometer-Fenster", "Minimap, Damage Meter, Einheitenfenster, Buffs und Leisten: im Edit Mode")
+    s.section("Größe der BoroUI-Fenster", "Minimap, Damage Meter, Einheitenfenster, Buffs und Leisten: im Edit Mode")
     local function sizes() if ns.UIScale then ns.UIScale:ApplyElements() end end
     for _, e in ipairs({ { "settings", "Einstellungen" }, { "ring", "Glutring" }, { "tray", "Addon-Tasche" } }) do
         s.row(e[2], UI.Stepper(f, cfgGet("elementScale", e[1]), cfgSet("elementScale", e[1]), 0.5, 2, 0.05, pct,
@@ -280,7 +281,7 @@ local function buildLook()
     s.section("Schrift", "Eigene Schriften anderer Addons erscheinen hier, wenn LibSharedMedia geladen ist")
     local disp = s.row("Überschriften, Zahlen", UI.Dropdown(f, 220, function() return Look:FontChoices() end,
         cfgGet("look", "display"), cfgSet("look", "display"), onChange, fontOf), 30)
-    local pd = preview("display", "Interface\\AddOns\\Borometer\\Media\\Fonts\\Anton.ttf", "BOROMETER  466.8k")
+    local pd = preview("display", "Interface\\AddOns\\Borometer\\Media\\Fonts\\Anton.ttf", "BOROUI  466.8k")
     pd:SetPoint("LEFT", disp, "RIGHT", 14, 0)
     s.skip(4)
     local txt = s.row("Text", UI.Dropdown(f, 220, function() return Look:FontChoices() end,
@@ -305,7 +306,7 @@ local function buildLook()
         cfgGet("look", "corners"), cfgSet("look", "corners"), onChange))
     s.check("Rahmenlinien um Flächen", cfgGet("look", "rings"), cfgSet("look", "rings"), onChange)
 
-    s.section("Kontur der Schrift", "Für alle Borometer-Texte; Slug ist Blizzards schärferer Schriftrenderer")
+    s.section("Kontur der Schrift", "Für alle BoroUI-Texte; Slug ist Blizzards schärferer Schriftrenderer")
     s.row("Kontur", UI.Choice(f, { { "role", "Standard" }, { "none", "Aus" }, { "outline", "Kontur" },
         { "thick", "Dick" }, { "slug", "Slug" }, { "slugthick", "Slug dick" } },
         cfgGet("look", "outline"), cfgSet("look", "outline"), onChange))
@@ -320,7 +321,7 @@ local function buildLook()
         onChange()
     end, 232)
     s.skip(34)
-    pending = s.note("Das Aussehen gilt für alles, was Borometer zeichnet, und wirkt nach dem Neuladen.")
+    pending = s.note("Das Aussehen gilt für alles, was BoroUI zeichnet, und wirkt nach dem Neuladen.")
     pending:SetTextColor(C.lite[1], C.lite[2], C.lite[3])
     return s.finish()
 end
@@ -350,7 +351,7 @@ local function buildWindows()
     s.section("Quest- und Gesprächsfenster")
     s.check("Dunkel mit heller Schrift (statt Pergament)", cfgGet("skinLook", "questDark"), cfgSet("skinLook", "questDark"),
         function() Skin.ApplyQuestDark() end)
-    s.check("Borometer-Schrift in Questtexten (Ausschalten wirkt nach dem Neuladen)", cfgGet("skinLook", "questFont"),
+    s.check("BoroUI-Schrift in Questtexten (Ausschalten wirkt nach dem Neuladen)", cfgGet("skinLook", "questFont"),
         cfgSet("skinLook", "questFont"), function() Skin.ApplyQuestFonts() end)
     s.note("Nutzt Blizzards Barrierefreiheits-Einstellung „Questtext-Kontrast“; ausgeschaltet kehrt dein alter Wert zurück. "
         .. "Fenster, die schon offen waren, zeigen den Hintergrund nach dem Neuladen richtig.")
@@ -360,7 +361,7 @@ local function buildWindows()
     s.check("Dungeoneingänge zeigen (Blizzards Kartensymbole)", cfgGet("worldmap", "dungeons"), cfgSet("worldmap", "dungeons"), mapx)
     s.check("Angrenzende Gebiete an der Grenze beschriften (Klick öffnet sie)", cfgGet("worldmap", "neighbors"),
         cfgSet("worldmap", "neighbors"), mapx)
-    s.note("Mit Leatrix Maps oder Leatrix Plus zeichnet Borometer beides nicht selbst: Leatrix zeigt Eingänge und "
+    s.note("Mit Leatrix Maps oder Leatrix Plus zeichnet BoroUI beides nicht selbst: Leatrix zeigt Eingänge und "
         .. "Übergänge genauer. Blizzards eigene Eingangssymbole schaltest du auf der Weltkarte im Filtermenü oben rechts.")
 
     s.section("Charakterfenster")
@@ -371,7 +372,7 @@ local function buildWindows()
         character)
 
     s.section("Fenster anderer Addons", "Dungeon Journal, Auctionator, Chattynator und andere")
-    s.note("Maus über das Fenster halten und /bm skin add eingeben: das Fenster bekommt den Borometer-Skin, "
+    s.note("Maus über das Fenster halten und /bm skin add eingeben: das Fenster bekommt den BoroUI-Skin, "
         .. "auch nach dem Neuladen. /bm skin remove zeigt die Liste, /bm skin remove <Name> nimmt eines heraus.")
 
     s.section("Darstellung", "Für alle Fenster oder für eines allein")
@@ -413,8 +414,8 @@ local function buildActionBars()
     local function relayout() AB:Layout(selected) s.refresh() end
     local startTake = ns.Config:Get("actionbars").takeover
 
-    s.section("Borometer-Aktionsleisten", "Blizzards Knöpfe, Tasten und Seitenwechsel bleiben; Borometer ordnet sie an")
-    local take = s.check("Aktionsleisten von Borometer anordnen", cfgGet("actionbars", "takeover"),
+    s.section("BoroUI-Aktionsleisten", "Blizzards Knöpfe, Tasten und Seitenwechsel bleiben; BoroUI ordnet sie an")
+    local take = s.check("Aktionsleisten von BoroUI anordnen", cfgGet("actionbars", "takeover"),
         cfgSet("actionbars", "takeover"))
     take.Refresh0 = take.Refresh
     function take:Refresh() self:Refresh0(ns.Config:Get("actionbars").takeover ~= startTake and L("nach /reload") or nil) end
@@ -466,7 +467,7 @@ local function buildQuestTracker()
     local function pt(v) return ("%s pt"):format(v) end
     local function px(v) return ("%d\194\160px"):format(v) end
 
-    s.section("Borometer-Quest-Tracker", "Verfolgte Quests mit Zielen; Klick öffnet die Quest, Rechtsklick nimmt sie heraus")
+    s.section("BoroUI-Quest-Tracker", "Verfolgte Quests mit Zielen; Klick öffnet die Quest, Rechtsklick nimmt sie heraus")
     local on = s.check("Eigenen Quest-Tracker zeigen", g("enabled"), st("enabled"))
     on.Refresh0 = on.Refresh
     function on:Refresh() self:Refresh0(ns.Config:Get("questtracker").enabled ~= start and L("nach /reload") or nil) end
@@ -510,14 +511,14 @@ local function buildHolders()
     local s, f = sheet(CONTENT_W)
     local UI = ns.UI
     local H = ns.Holder
-    s.section("Blizzard-Rahmen in Borometer", "Ort über „Rahmen verschieben“ oder den Edit Mode; Blizzard rechnet weiter alles")
+    s.section("Blizzard-Rahmen in BoroUI", "Ort über „Rahmen verschieben“ oder den Edit Mode; Blizzard rechnet weiter alles")
     for _, e in ipairs(H:Entries()) do
         local c = H:Config(e.key)
         local start = c.enabled
         -- Superseded by Borometer's own frames (own unit frames, own buff windows): said in the label.
         local spec = e.spec
         local replaced = spec and spec.skipIf and spec.skipIf()
-        local label = replaced and (L(e.label) .. " " .. L("(ersetzt durch Borometers eigene)")) or e.label
+        local label = replaced and (L(e.label) .. " " .. L("(ersetzt durch BoroUIs eigene)")) or e.label
         local check = s.check(label, function() return H:Config(e.key).enabled end,
             function(v) H:Config(e.key).enabled = v end)
         check.Refresh0 = check.Refresh
@@ -557,7 +558,7 @@ local function buildAuraLook()
     local function n(v) return ("%d"):format(v) end
     local start = ns.Config:Get("playerauras").enabled
 
-    s.section("Borometer-Buff-Fenster", "Eigene Fenster für Buffs und Debuffs; Blizzard ordnet, filtert und aktualisiert sie auch im Kampf")
+    s.section("BoroUI-Buff-Fenster", "Eigene Fenster für Buffs und Debuffs; Blizzard ordnet, filtert und aktualisiert sie auch im Kampf")
     local on = s.check("Eigene Buff- und Debuff-Fenster (Blizzards aus)", cfgGet("playerauras", "enabled"), cfgSet("playerauras", "enabled"))
     on.Refresh0 = on.Refresh
     function on:Refresh() self:Refresh0(ns.Config:Get("playerauras").enabled ~= start and L("nach /reload") or nil) end
@@ -591,7 +592,7 @@ local function buildAuraLook()
 
     s.section("Schrift und Format")
     local function fontChoices()
-        local out = { { "body", "Text (Borometer)" }, { "display", "Zahlen (Anton)" } }
+        local out = { { "body", "Text (BoroUI)" }, { "display", "Zahlen (Anton)" } }
         for _, c in ipairs(ns.Look:FontChoices()) do if c[1] ~= "borometer" then out[#out + 1] = c end end
         return out
     end
@@ -647,7 +648,7 @@ local function buildOwnFrames()
     local start = ns.Config:Get("ownframes").enabled
     local function px(v) return ("%d\194\160px"):format(v) end
 
-    s.section("Borometer-Einheitenfenster", "Spieler, Ziel, Ziel des Ziels, Fokus: fünf Designs, Klassenfarbe, Absorbschild")
+    s.section("BoroUI-Einheitenfenster", "Spieler, Ziel, Ziel des Ziels, Fokus: fünf Designs, Klassenfarbe, Absorbschild")
     local on = s.check("Eigene Einheitenfenster (Blizzards aus)", cfgGet("ownframes", "enabled"), cfgSet("ownframes", "enabled"))
     on.Refresh0 = on.Refresh
     function on:Refresh() self:Refresh0(ns.Config:Get("ownframes").enabled ~= start and L("nach /reload") or nil) end
@@ -670,7 +671,7 @@ local function buildOwnFrames()
     s.skip(30)
     s.note("Die Vorschau zeigt alle Fenster mit deinen eigenen Werten und ihrem Namen, bis zum Kampf oder bis die Einstellungen zugehen.")
 
-    s.section("Auren am Ziel und Fokus", "Blizzards Aurenanzeige unter Borometers Fenster; Anzahl und Reihen wie bei Blizzard")
+    s.section("Auren am Ziel und Fokus", "Blizzards Aurenanzeige unter BoroUIs Fenster; Anzahl und Reihen wie bei Blizzard")
     local function ag(k) return function() return ns.Config:Get("ownframes").auras[k] end end
     local function as(k) return function(v) ns.Config:Get("ownframes").auras[k] = v end end
     s.check("Am Ziel zeigen", ag("target"), as("target"), apply)
@@ -844,9 +845,9 @@ local function buildProfiles()
     local status = Theme:Text(f, nil, C.lite, "label")
     local REASONS = { name = "Bitte einen Namen angeben (höchstens 40 Zeichen).",
         exists = "Diesen Namen gibt es schon.", used = "Ein anderer Charakter nutzt dieses Profil.",
-        empty = "Kein Text eingefügt.", size = "Der Text ist zu lang.", prefix = "Das ist kein Borometer-Profil (BORO1:…).",
+        empty = "Kein Text eingefügt.", size = "Der Text ist zu lang.", prefix = "Das ist kein BoroUI-Profil (BORO1:…).",
         broken = "Der Text ist beschädigt oder unvollständig.", noencoder = "Dieser Client kann keine Profile kodieren.",
-        encode = "Export fehlgeschlagen." }
+        encode = "Export fehlgeschlagen.", missing = "Dieses Profil gibt es nicht mehr." }
     local function say(key) status:SetText(L(REASONS[key] or key or "")) end
 
     s.section("Profil dieses Charakters", "Jeder Charakter nutzt ein Profil. Wechseln, Kopieren und Importieren laden neu.")
@@ -858,28 +859,47 @@ local function buildProfiles()
         if v ~= Cfg:ProfileName() and Cfg:UseProfile(v) then ReloadUI() end
     end))
 
-    s.section("Neues Profil")
-    local name = s.row("Name", UI.Input(f, 220, "z. B. Heiler"))
-    local function create(asCopy)
-        local n = name:GetText()
-        if not Cfg.ValidProfileName(n) then return say("name") end
-        if Cfg:NewProfile(n, asCopy) then ReloadUI() else say("exists") end
-    end
-    s.button("Leer anlegen", 140, function() create(false) end, 170)
-    s.button("Als Kopie anlegen", 160, function() create(true) end, 320)
-    s.skip(34)
-
-    s.section("Anderes Profil", "Übernehmen ersetzt die Einstellungen dieses Profils; Löschen geht nur, wenn kein Charakter es nutzt")
-    local other
-    s.row("Profil", UI.Dropdown(f, 220, function()
+    -- One place for every action on a profile (wish 01.12.2026: rename, copy): pick a profile,
+    -- type a name where the action needs one.
+    s.section("Profile verwalten", "Profil wählen, dann umbenennen, kopieren, übernehmen oder löschen")
+    local other = Cfg:ProfileName()
+    local pick = s.row("Profil", UI.Dropdown(f, 220, function()
         local out = {}
         for _, n in ipairs(Cfg:ProfileList()) do
-            if n ~= Cfg:ProfileName() then out[#out + 1] = { n, n } end
+            out[#out + 1] = { n, n == Cfg:ProfileName() and (n .. " (" .. L("aktiv") .. ")") or n }
         end
         return out
-    end, function() return other or "–" end, function(v) other = v end))
-    s.button("In dieses übernehmen", 170, function()
-        if other and Cfg:CopyProfile(other) then ReloadUI() end
+    end, function() return other end, function(v) other = v end))
+    local newName = s.row("Neuer Name", UI.Input(f, 220, "z. B. Heiler"))
+    local function typed()
+        local n = newName:GetText()
+        if not Cfg.ValidProfileName(n) then say("name") return nil end
+        return n
+    end
+    s.button("Umbenennen", 130, function()
+        local n = typed()
+        if not (n and other) then return end
+        local ok, why = Cfg:RenameProfile(other, n)
+        if ok then
+            other = n
+            newName:SetText("")
+            s.refresh()
+            say("Umbenannt.")
+        else say(why) end
+    end, 170)
+    s.button("Kopieren als", 130, function()
+        local n = typed()
+        if not (n and other) then return end
+        local ok, why = Cfg:DuplicateProfile(other, n)
+        if ok then
+            newName:SetText("")
+            s.refresh()
+            say("Kopie angelegt.")
+        else say(why) end
+    end, 306)
+    s.skip(34)
+    s.button("In aktives übernehmen", 170, function()
+        if other and other ~= Cfg:ProfileName() and Cfg:CopyProfile(other) then ReloadUI() end
     end, 170)
     local armed = false
     local del
@@ -893,8 +913,20 @@ local function buildProfiles()
         armed = false
         del.label:SetText(L("Löschen"))
         local ok, why = Cfg:DeleteProfile(other)
-        if ok then other = nil s.refresh() say("Gelöscht.") else say(why or "used") end
-    end, 350)
+        if ok then other = Cfg:ProfileName() s.refresh() say("Gelöscht.") else say(why or "used") end
+    end, 346)
+    s.skip(34)
+    s.note("Übernehmen ersetzt die Einstellungen des aktiven Profils. Löschen geht nur bei Profilen, die kein Charakter nutzt.")
+
+    s.section("Neues Profil", "Leer oder als Kopie des aktiven; dieser Charakter wechselt dann dorthin")
+    local name = s.row("Name", UI.Input(f, 220, "z. B. Heiler"))
+    local function create(asCopy)
+        local n = name:GetText()
+        if not Cfg.ValidProfileName(n) then return say("name") end
+        if Cfg:NewProfile(n, asCopy) then ReloadUI() else say("exists") end
+    end
+    s.button("Leer anlegen", 140, function() create(false) end, 170)
+    s.button("Als Kopie anlegen", 160, function() create(true) end, 320)
     s.skip(34)
 
     s.section("Export", "Das aktive Profil als Text zum Teilen: anklicken, Strg+C")
@@ -928,7 +960,7 @@ PAGES = {
     { "look", "Aussehen", "Schrift, Kontur, Akzentfarbe, Flächen (nach dem Neuladen)", buildLook },
     { "profiles", "Profile", "Profil je Charakter, kopieren, Import und Export", buildProfiles },
     { header = "Bildschirm" },
-    { "ownframes", "Einheitenfenster", "Borometers Spieler-, Ziel- und Fokusfenster", buildOwnFrames },
+    { "ownframes", "Einheitenfenster", "BoroUIs Spieler-, Ziel- und Fokusfenster", buildOwnFrames },
     { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter", buildAuraLook },
     { "actionbars", "Aktionsleisten", "Ort, Spalten, Größe, Abstand, Schrift", buildActionBars },
     { "minimap", "Minimap", "Form, Kopfleiste, Knöpfe", function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end },
@@ -936,7 +968,7 @@ PAGES = {
     { "xpbar", "Erfahrungsbalken", "Größe, Text, Farbe", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end },
     { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
         function() return ns.MeterOptions and ns.MeterOptions:Frame() end },
-    { "holders", "Blizzard-Rahmen", "Blizzards Rahmen mit Ort und Skalierung von Borometer", buildHolders },
+    { "holders", "Blizzard-Rahmen", "Blizzards Rahmen mit Ort und Skalierung von BoroUI", buildHolders },
     { "unitframes", "Blizzard-Einheitenfenster", "Skin für Blizzards Fenster, wenn die eigenen aus sind",
         function() return ns.UnitFrameOptions and ns.UnitFrameOptions:Frame() end },
     { header = "Fenster" },
@@ -1045,7 +1077,7 @@ local function build()
     Theme:Hairline(frame, side, "right", C.hair)
     local word = Theme:Display(side, "wordmark", C.dim)
     word:SetPoint("TOPLEFT", 18, -16)
-    word:SetText("BOROMETER")
+    word:SetText("BOROUI")
     local head = Theme:Display(side, "section", C.text)
     head:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -2)
     head:SetText(L("Einstellungen"))

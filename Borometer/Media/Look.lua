@@ -56,7 +56,7 @@ end
 
 -- Fonts that every client has, plus Borometer's own.
 Look.FONTS = {
-    { "borometer", "Borometer" },
+    { "borometer", "BoroUI" },
     { "friz", "Friz Quadrata", "Fonts\\FRIZQT__.TTF" },
     { "arial", "Arial Narrow", "Fonts\\ARIALN.TTF" },
     { "morpheus", "Morpheus", "Fonts\\MORPHEUS.TTF" },

@@ -62,10 +62,10 @@ end
 local function shareFonts()
     local lsm = LibStub and LibStub("LibSharedMedia-3.0", true)
     if not lsm then return end
-    lsm:Register("font", "Borometer Text", Theme.body)
-    lsm:Register("font", "Borometer Text halbfett", Theme.bodyBold)
-    lsm:Register("font", "Borometer Anton", Theme.display)
-    lsm:Register("statusbar", "Borometer flach", Theme.bar)
+    lsm:Register("font", "BoroUI Text", Theme.body)
+    lsm:Register("font", "BoroUI Text halbfett", Theme.bodyBold)
+    lsm:Register("font", "BoroUI Anton", Theme.display)
+    lsm:Register("statusbar", "BoroUI flach", Theme.bar)
 end
 Skin.ShareFonts = shareFonts
 

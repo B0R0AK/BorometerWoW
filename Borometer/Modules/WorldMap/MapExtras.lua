@@ -254,7 +254,7 @@ function M:Report()
     if not id then P(L("Weltkarte: keine Karte offen.")) return end
     P(L("Weltkarte %d: %d Eingänge, %d angrenzende Gebiete, Blizzards Eingänge %s"):format(id, #M.Entrances(id),
         #M.Neighbors(id), blizzardEntrancesShown(map) and L("an") or L("aus")))
-    if leatrix() then P(L("Leatrix ist geladen: Borometer zeichnet keine eigenen Schilder und Eingänge.")) end
+    if leatrix() then P(L("Leatrix ist geladen: BoroUI zeichnet keine eigenen Schilder und Eingänge.")) end
 end
 
 function M:Apply()

@@ -91,7 +91,7 @@ Skin:Register("Baganator", "Baganator", function()
     end
     local current = type(api.GetCurrentSkin) == "function" and api.GetCurrentSkin()
     if current and current ~= "blizzard" then
-        ns.Debug.Print(L("Baganator nutzt den Skin \"%s\". Für das Borometer-Design in Baganator "
+        ns.Debug.Print(L("Baganator nutzt den Skin \"%s\". Für das BoroUI-Design in Baganator "
             .. "unter Theme \"Blizzard\" wählen und neu laden."):format(tostring(current)))
         return
     end

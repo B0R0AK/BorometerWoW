@@ -248,7 +248,7 @@ function M:Refresh()
         b.plate:SetShown(on)
         Theme:SetRole(b.label, on and "labelBold" or "label", on and C.lite or C.dim)
     end
-    title:SetText(snap and (snap.name or "Borometer") or "Borometer")
+    title:SetText(snap and (snap.name or "BoroUI") or "BoroUI")
     if not data then
         for k = 1, STEPS do segs[k]:Hide() end
         for i = 1, MAX_SOURCES do rows[i]:Hide() end

@@ -212,7 +212,7 @@ local function build()
     foot:SetWordWrap(true)
     foot:SetJustifyH("LEFT")
     foot:SetText(L("Größe, Balkenhöhe, Abstand, Zahlen, Transparenz, Klassenfarbe, Spec-Icon und Textgröße "
-        .. "stellt Blizzards Edit Mode ein (Esc → Bearbeitungsmodus → Damage Meter anklicken). Borometer schreibt "
+        .. "stellt Blizzards Edit Mode ein (Esc → Bearbeitungsmodus → Damage Meter anklicken). BoroUI schreibt "
         .. "diese Werte bewusst nicht: Blizzards Meter liefe sonst im Kampf mit Addon-Werten und bräche an geheimen Zahlen."))
     local reset = UI.Button(panel, "Zurücksetzen", 100, function() Options:Reset() end)
     reset:SetPoint("TOPRIGHT", -PAD, y + 2)

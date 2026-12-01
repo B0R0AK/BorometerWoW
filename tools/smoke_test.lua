@@ -839,6 +839,18 @@ test("profiles: new, copy, delete, export and import round trip, broken text ref
     Cfg:UseProfile(start)
     assert(Cfg:DeleteProfile("Freund"), "unused profile deleted")
     assert(Cfg:CopyProfile("Heiler"), "copy into the current one")
+    -- Rename follows every character; duplicate copies without switching.
+    BorometerDB.profileKeys["Other-Realm"] = "Heiler"
+    assert(Cfg:RenameProfile("Heiler", "Heilung"), "renamed")
+    assert(BorometerDB.profiles.Heilung and not BorometerDB.profiles.Heiler, "moved")
+    assert(BorometerDB.profileKeys["Other-Realm"] == "Heilung", "characters follow")
+    assert(not Cfg:RenameProfile("Heilung", start), "name taken")
+    local cur = Cfg:ProfileName()
+    assert(Cfg:DuplicateProfile("Heilung", "Heilung 2") and BorometerDB.profiles["Heilung 2"].meter, "duplicate")
+    assert(Cfg:ProfileName() == cur, "no switch on duplicate")
+    assert(Cfg:RenameProfile(cur, "Hauptprofil") and Cfg:ProfileName() == "Hauptprofil", "active one renamed live")
+    Cfg:RenameProfile("Hauptprofil", cur)
+    BorometerDB.profileKeys["Other-Realm"] = nil
     ns.Settings:Open("profiles")
     C_EncodingUtil = nil
 end)

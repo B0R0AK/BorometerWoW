@@ -64,6 +64,30 @@ function Config:CopyProfile(from)
     return true
 end
 
+-- Renames a profile (wish 01.12.2026); every character using it follows. The table itself moves,
+-- so the active profile keeps working without a reload.
+function Config:RenameProfile(old, new)
+    if not db().profiles[old] then return false, "missing" end
+    if not validName(new) then return false, "name" end
+    if old == new then return true end
+    if db().profiles[new] then return false, "exists" end
+    db().profiles[new] = db().profiles[old]
+    db().profiles[old] = nil
+    for char, used in pairs(db().profileKeys) do
+        if used == old then db().profileKeys[char] = new end
+    end
+    return true
+end
+
+-- A copy of any profile under a new name; nobody switches to it.
+function Config:DuplicateProfile(from, new)
+    if not db().profiles[from] then return false, "missing" end
+    if not validName(new) then return false, "name" end
+    if db().profiles[new] then return false, "exists" end
+    db().profiles[new] = copy(db().profiles[from])
+    return true
+end
+
 -- Deletes a profile no character uses (the current one cannot be deleted).
 function Config:DeleteProfile(name)
     if not db().profiles[name] or name == self:ProfileName() then return false end

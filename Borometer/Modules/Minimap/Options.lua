@@ -73,7 +73,7 @@ local function build()
         controls[#controls + 1] = c
         y = y - 24
     end
-    local knob = UI.Check(panel, WIDTH - PAD * 2, "Borometer-Knopf auf der Karte (ziehen zum Verschieben)",
+    local knob = UI.Check(panel, WIDTH - PAD * 2, "BoroUI-Knopf auf der Karte (ziehen zum Verschieben)",
         function() return cfg().button ~= false end,
         function(v) cfg().button = v end,
         function()
@@ -124,7 +124,7 @@ local function build()
 
     section("Eigener Rahmen")
     local startTake = cfg().takeover
-    local take = UI.Check(panel, WIDTH - PAD * 2, "Minimap in Borometers Rahmen (Größe und Ort unabhängig vom Edit Mode)",
+    local take = UI.Check(panel, WIDTH - PAD * 2, "Minimap in BoroUIs Rahmen (Größe und Ort unabhängig vom Edit Mode)",
         function() return cfg().takeover end, function(v) cfg().takeover = v end,
         function() Options:Refresh() end)
     take.Refresh0 = take.Refresh

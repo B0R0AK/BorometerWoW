@@ -169,7 +169,7 @@ local function buildBar()
     Theme:Plate(bar, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
     local word = Theme:Display(bar, "wordmark", C.dim)
     word:SetPoint("LEFT", 14, 0)
-    word:SetText("BOROMETER")
+    word:SetText("BOROUI")
     local x = 14 + 80
     for _, e in ipairs({ { "Skins", function() ns.SkinsPanel:Toggle() end },
         { "Damage Meter", function() ns.MeterOptions:Toggle() end },
@@ -199,7 +199,7 @@ local function buildMoveBar()
     Theme:Plate(moveBar, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
     local word = Theme:Display(moveBar, "wordmark", C.dim)
     word:SetPoint("LEFT", 14, 0)
-    word:SetText("BOROMETER")
+    word:SetText("BOROUI")
     local hint = Theme:Text(moveBar, nil, C.text, "label")
     hint:SetPoint("LEFT", word, "RIGHT", 12, 0)
     hint:SetText(L("Ziehen zum Verschieben, Rechtsklick für Einstellungen"))
