@@ -21,11 +21,14 @@ local isWidget = Skin.IsWidget
 
 ns.DetailsOptionsSkin = {}
 local busy = false
-local HI = { 0.25, 0.175, 0.085 }  -- the lightest warm metal a hover grey maps to
+-- Details' buttons lay a white tint (alpha 0.5) over a grey tooltip texture, its boxes use dark
+-- greys: the tint scales from BoroUI's comb2 (black) to a warm brass (white), which over the grey
+-- texture reads as BoroUI's lifted brown.
+local HI = { 0.62, 0.45, 0.25 }
 
 -- Grey (any brightness) -> warm metal of the same weight.
 local function warm(r, g, b)
-    local l = math.min(1, ((r or 0) + (g or 0) + (b or 0)) / 3 / 0.45)
+    local l = math.min(1, ((r or 0) + (g or 0) + (b or 0)) / 3)
     local lo = C.comb2
     return lo[1] + (HI[1] - lo[1]) * l, lo[2] + (HI[2] - lo[2]) * l, lo[3] + (HI[3] - lo[3]) * l
 end
@@ -43,22 +46,23 @@ end
 local function onBorder(f, r, g, b, a)
     if busy or type(r) ~= "number" then return end
     busy = true
-    local h = C.hairStrong
-    -- Keep Details' own emphasis (a bright border marks a selection): bright stays gold-ish.
+    -- Keep Details' own emphasis (a bright border marks a selection): bright becomes gold; the
+    -- rest the dark ridge of BoroUI's slots (a light hairline read as a grey frame).
     if (r + g + b) / 3 > 0.7 then
         f:SetBackdropBorderColor(C.gold[1], C.gold[2], C.gold[3], a or 1)
     else
-        f:SetBackdropBorderColor(h[1], h[2], h[3], math.min(1, (a or 1)) * (h[4] or 1) * 2)
+        local d = C.ridge
+        f:SetBackdropBorderColor(d[1], d[2], d[3], a or 1)
     end
     busy = false
 end
 
--- The rounded panels: BoroUI's card brown, nearly opaque.
+-- The rounded panels: BoroUI's card brown, opaque (nothing of the game shows through).
 local function onPanelColor(f)
     if busy then return end
     busy = true
     local c = C.comb2
-    pcall(f.SetColor, f, c[1], c[2], c[3], 0.97)
+    pcall(f.SetColor, f, c[1], c[2], c[3], 1)
     busy = false
 end
 
