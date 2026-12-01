@@ -327,6 +327,8 @@ end
 function UnitReaction() return S.secret("reaction") end
 function UnitPowerType() return S.powerType or 0, S.secret("powertoken") end
 function UnitHealthPercent() return 73.4 end
+function UnitHealthMissing() return S.secret("missing") end
+function UnitPowerPercent() return 42 end
 function AbbreviateNumbers(v) assert(issecretvalue(v) or type(v) == "number"); return "1.2M" end
 function UnitName(unit) if unit == "player" then return "Tester" end return S.secret("name") end
 

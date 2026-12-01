@@ -1544,6 +1544,29 @@ test("designer step 2: symbols on the frames, placed by the designer, samples in
     OF:Apply()
 end)
 
+test("designer step 3: free texts with a chosen content, secret numbers only formatted", function()
+    local OF = ns.OwnFramesModule
+    local f = BorometerUnit_player
+    assert(f.texts and f.texts.text1 and f.texts.text3, "text slots built")
+    assert(not f.texts.text1.shown, "slots stay hidden without an entry")
+    local o = OF.FrameConfig("player")
+    o.elements = { text1 = { show = true, content = "hp_missing", x = 4, y = -20, size = 12 },
+        text2 = { show = true, content = "power_percent" }, text3 = { show = false, content = "class" } }
+    OF:Apply()
+    S.fire("PLAYER_ENTERING_WORLD")
+    local t1, t2 = f.texts.text1, f.texts.text2
+    assert(t1.shown and type(t1.text) == "string" and t1.text:sub(1, 1) == "-", "missing health from a secret value")
+    local p = t1.points and t1.points[1]
+    assert(p and p[4] == 4 and p[5] == -20, "text 1 at its designer place")
+    assert(t2.text == "42\194\160%", "power percent formatted")
+    assert(not f.texts.text3.shown, "switched off")
+    assert(OF.TextSample("hp_both") ~= "Text", "sample for the designer")
+    local _, boxes = OF.Designer._state()
+    assert(boxes.text1, "designer box for text 1")
+    o.elements = nil
+    OF:Apply()
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")

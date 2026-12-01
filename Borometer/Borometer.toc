@@ -82,6 +82,7 @@ Modules\OwnFrames\CastBar.lua
 Modules\OwnFrames\GroupAuras.lua
 Modules\OwnFrames\DispelGlow.lua
 Modules\OwnFrames\Icons.lua
+Modules\OwnFrames\Texts.lua
 Modules\OwnFrames\Designer.lua
 Modules\Auras\PlayerAuras.lua
 Modules\RaidControl\RaidControl.lua

@@ -21,8 +21,11 @@ eigenen Buff. Rangfolge der Färbung: Debuff-Farbe (entfernbar) vor Buff-Farbe v
    Schlachtzugsmarkierung, Bereitschaftscheck, Kampf/Ausruhen. Je Symbol ein Element mit Lage,
    Größe, an/aus; ohne Eintrag Grundlage nach Fensterart (Rolle in der Gruppe, Leiter bei Spieler
    und Gruppe, Markierung überall, Bereitschaft bei Spieler und Gruppe). Ereignisse, keine Abfrage.
-3. **Weitere Texte**: zusätzliche Textelemente mit Inhalt Leben (Zahl, Prozent, Fehlbetrag),
-   Kraft, Name kurz, Klasse.
+3. **Weitere Texte** (01.12.2026, `Modules/OwnFrames/Texts.lua`): drei freie Texte je Fenster
+   (Text 1–3), im Designer mit „Inhalt“: Leben, Leben %, Fehlt, Leben · %, Kraft, Kraft %, Name,
+   Name kurz, Klasse, Stufe Klasse. Zahlen kommen fertig von der Engine (`UnitHealthMissing`,
+   `UnitHealthPercent`/`UnitPowerPercent` mit `CurveConstants.ScaleTo100`) und werden nur
+   formatiert; ein geheimer Name wird nicht gekürzt. Aktualisiert mit den Ereignissen des Fensters.
 4. **Weitere Balken**: zweiter Kraftbalken (Mana in Gestalt), Zeitbalken für einen bestimmten
    Buff (AuraContainer mit `includeSpellIDs`, `isFromPlayerOrPlayerPet`, Dauerbalken der
    Aura-Schaltfläche).
@@ -32,3 +35,5 @@ eigenen Buff. Rangfolge der Färbung: Debuff-Farbe (entfernbar) vor Buff-Farbe v
 
 ## Offen
 - Im Spiel prüfen: Ziehen in der Vorschau, Übernahme in die echten Fenster, Kampfsperre.
+- Im Spiel prüfen (Schritt 3): Fehlt und Kraft % im Kampf (geheime Werte), Kraft % bei Fenstern ohne
+  Kraftbalken, Name kurz bei Umlauten.

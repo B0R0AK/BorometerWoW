@@ -196,12 +196,14 @@ local function updateHealth(f)
         end
     end
     f.hpText:SetText(text)
+    if M.UpdateTexts then M.UpdateTexts(f, "health") end
 end
 
 local function updatePower(f)
-    if not f.power then return end
     local u = f.unit
     if not UnitExists(u) then return end
+    if M.UpdateTexts then M.UpdateTexts(f, "power") end
+    if not f.power then return end
     f.power:SetMinMaxValues(0, UnitPowerMax(u))
     f.power:SetValue(UnitPower(u))
     local c = cfg().powerColor == "accent" and C.amber or powerColor(u)
@@ -254,6 +256,7 @@ local function updateAll(f)
     updateAuras(f)
     updateThreat(f)
     if M.UpdateIcons then M.UpdateIcons(f) end
+    if M.UpdateTexts then M.UpdateTexts(f, "other") end
 end
 
 -- Auras under target and focus. In 12.x an addon may not read the target's auras in combat at
@@ -455,6 +458,7 @@ local function layout(f)
             end
         end
     end
+    if M.LayoutTexts then M.LayoutTexts(f, o) end
     if M.LayoutIcons then M.LayoutIcons(f, o) end
 end
 
@@ -625,6 +629,8 @@ local function build(u)
     end
     -- Symbols (role, leader, raid target, ready check, combat, resting): Icons.lua.
     if M.BuildIcons then M.BuildIcons(f, text) end
+    -- More texts (text1..text3, content chosen in the designer): Texts.lua.
+    if M.BuildTexts then M.BuildTexts(f, text) end
     -- Threat edge: a 2 px ring just outside the frame, its own frame so it sits over the plates.
     local edge = CreateFrame("Frame", nil, f)
     edge:SetAllPoints(f)
