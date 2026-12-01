@@ -503,7 +503,7 @@ local function buildQuestTracker()
     local function pt(v) return ("%s pt"):format(v) end
     local function px(v) return ("%d\194\160px"):format(v) end
 
-    s.section("BoroUI-Quest-Tracker", "Verfolgte Quests mit Zielen; Klick öffnet die Quest, Rechtsklick nimmt sie heraus")
+    s.section("BoroUI-Quest-Tracker", "Klick öffnet die Quest, Umschalt+Klick lässt den Pfeil ihr folgen, Rechtsklick nimmt sie heraus, Klick auf die Stufe klappt sie ein")
     local on = s.check("Eigenen Quest-Tracker zeigen", g("enabled"), st("enabled"))
     on.Refresh0 = on.Refresh
     function on:Refresh() self:Refresh0(ns.Config:Get("questtracker").enabled ~= start and L("nach /reload") or nil) end
@@ -518,9 +518,29 @@ local function buildQuestTracker()
     s.row("Questtitel", UI.Stepper(f, g("titleSize"), st("titleSize"), 9, 18, 0.5, pt, apply))
     s.row("Ziele", UI.Stepper(f, g("lineSize"), st("lineSize"), 9, 16, 0.5, pt, apply))
 
-    s.section("Fläche")
-    s.check("Dunkle Glasfläche", g("glass"), st("glass"), apply)
-    s.row("Deckkraft", UI.Stepper(f, g("glassAlpha"), st("glassAlpha"), 0.1, 0.9, 0.05, pct, apply))
+    s.section("Aussehen")
+    s.row("Hintergrund", UI.Choice(f, { { "card", "BoroUI-Karte" }, { "glass", "Dunkles Glas" }, { "none", "Ohne" } },
+        g("background"), st("background"), apply))
+    s.row("Deckkraft", UI.Stepper(f, g("bgAlpha"), st("bgAlpha"), 0.1, 1, 0.05, pct, apply))
+    s.check("Stufe als Plakette vor dem Titel", g("showLevel"), st("showLevel"), apply)
+    s.check("Fortschrittsbalken unter Zielen mit Zähler", g("progressBars"), st("progressBars"), apply)
+    s.check("Erledigte Ziele ausblenden", g("hideFinished"), st("hideFinished"), apply)
+
+    s.section("Auswahl und Reihenfolge")
+    s.check("Nur Quests der aktuellen Zone", g("onlyZone"), st("onlyZone"), apply)
+    s.row("Sortieren", UI.Choice(f, { { "watch", "Wie verfolgt" }, { "level", "Stufe" }, { "distance", "Nähe" } },
+        g("sort"), st("sort"), apply))
+    s.button("Alle Quests aufklappen", 200, function()
+        wipe(ns.Config:Get("questtracker").folded)
+        ns.Config:Get("questtracker").collapsed = false
+        apply()
+    end)
+    s.skip(34)
+
+    s.section("Im Kampf")
+    s.row("Tracker", UI.Choice(f, { { "show", "Zeigen" }, { "fade", "Abdunkeln" }, { "hide", "Ausblenden" } },
+        g("combat"), st("combat"), apply))
+    s.row("Abgedunkelt", UI.Stepper(f, g("combatAlpha"), st("combatAlpha"), 0.1, 0.9, 0.05, pct, apply))
     s.section("Blizzards Tracker", "Aussehen, wenn der eigene Tracker aus ist oder Questies Vorrang hat")
     local function tracker() if ns.Skin.ApplyTracker then ns.Skin.ApplyTracker() end end
     s.check("Dunkle Glasfläche unter den Abschnitten", cfgGet("tracker", "glass"), cfgSet("tracker", "glass"), tracker)

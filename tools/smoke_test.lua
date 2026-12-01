@@ -2869,6 +2869,35 @@ test("quest tracker: watched quests with objectives, turn-in line, secure item b
     QT:Apply()
 end)
 
+test("quest tracker redesign: fold, zone filter, sort, progress bars, combat fade", function()
+    local QT = ns.QuestTrackerModule
+    local o = ns.Config:Get("questtracker")
+    C_QuestLog.GetInfo = function(i) return { title = "Quest " .. i, level = 10 - i, isOnMap = i == 2 } end
+    C_QuestLog.GetQuestObjectives = function() return { { text = "3/8 Boars", finished = false, numRequired = 8, numFulfilled = 3 } } end
+    QT:Apply()
+    local f = BorometerQuestTracker
+    local h1 = f.h
+    o.folded[101] = true
+    QT:Apply()
+    assert(f.h < h1, "a folded quest is shorter")
+    o.folded[101] = nil
+    o.onlyZone = true
+    QT:Apply()
+    local h2 = f.h
+    assert(h2 < h1, "only the quest on the map")
+    o.onlyZone = false
+    o.sort = "level"
+    QT:Apply()
+    o.sort = "watch"
+    o.combat = "fade"
+    QT._setCombat(true)
+    assert(f:GetAlpha() < 1, "faded in combat")
+    QT._setCombat(false)
+    assert(f:GetAlpha() == 1, "back after combat")
+    o.combat = "show"
+    QT:Apply()
+end)
+
 test("holders: Blizzard frames in Borometer frames (base methods, re-placed, scaled), custom skins", function()
     local bf = BuffFrame or CreateFrame("Frame", "BuffFrame")
     BuffFrame = bf
