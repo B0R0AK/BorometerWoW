@@ -1683,6 +1683,9 @@ test("buff filters take every rank of the spell (Forever: one ID per rank)", fun
     assert(ids[17] and ids[6065] and ids[30001], "all ranks in the filter")
     assert(o.elements.buffbar.spellsOf == 6065, "ranks kept with the entry")
     OF.ReportBuffs()
+    OF.ReportBuffs("all")
+    assert(g.options.candidateFilters == nil, "test mode all: no filter")
+    OF.ReportBuffs("off")
     o.elements = nil
     OF:Apply()
     C_Spell, OF.SCAN_MAX = old, oldMax

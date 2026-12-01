@@ -163,11 +163,19 @@ function OF.SpellSet(e)
     return set
 end
 
+-- Test mode for the game (/bm bars test <all|spell|mine|off>): which part of the filter drops
+-- the aura. all = every helpful aura, spell = only the spell IDs, mine = only the player's own.
+OF.buffTestMode = nil
 local function candidates(e)
+    local m = OF.buffTestMode
+    if m == "all" then return nil end
     local c = { includeSpellIDs = OF.SpellSet(e) }
     if e.mine ~= false then c.isFromPlayerOrPlayerPet = true end
+    if m == "spell" then c.isFromPlayerOrPlayerPet = nil end
+    if m == "mine" then c = { isFromPlayerOrPlayerPet = true } end
     return c
 end
+OF.BuffCandidates = candidates
 
 local function buffHolder(f, e)
     local h = f.buffbar

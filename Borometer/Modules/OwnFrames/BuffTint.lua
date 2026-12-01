@@ -60,11 +60,7 @@ local function build(h, b)
     paint(h, b)
 end
 
-local function candidates(t)
-    local c = { includeSpellIDs = OF.SpellSet(t) }
-    if t.mine ~= false then c.isFromPlayerOrPlayerPet = true end
-    return c
-end
+local function candidates(t) return OF.BuffCandidates(t) end
 
 local function layoutOf(f)
     local w, h = f:GetWidth() or 100, f:GetHeight() or 20
@@ -128,9 +124,23 @@ function OF.UpdateTint(f)
     pcall(c.UpdateAllAuras, c)
 end
 
--- /bm bars: state of the buff bars and buff colours (for testing in the game).
-function OF.ReportBuffs()
+-- /bm bars: state of the buff bars and buff colours (for testing in the game). Every value is
+-- checked with issecretvalue before it is printed as a number.
+local function show(v)
+    if v == nil then return "nil" end
+    if ns.IsSecret(v) then return "geheim" end
+    if type(v) == "number" then return ("%.0f"):format(v) end
+    return tostring(v)
+end
+
+function OF.ReportBuffs(arg)
     local P = ns.Debug.Print
+    if arg == "all" or arg == "spell" or arg == "mine" or arg == "off" then
+        OF.buffTestMode = arg ~= "off" and arg or nil
+        P(("Testmodus: %s"):format(arg == "off" and "aus" or arg))
+        if OF.Apply then OF:Apply() end
+        return
+    end
     local any = false
     for _, u in ipairs(OF.UNITS) do
         local f = OF.GetFrame(u.key)
@@ -142,15 +152,28 @@ function OF.ReportBuffs()
                     local e = h.entry or {}
                     local ids = {}
                     for sid in pairs(OF.SpellSet(e)) do ids[#ids + 1] = tostring(sid) end
-                    local w, hh = h:GetSize()
-                    P(("%s %s: %s, Einheit %s, %dx%d, Knöpfe %d, IDs %s"):format(u.key, part[1],
-                        h:IsShown() and "an" or "aus", tostring(h.unit), w or 0, hh or 0, #(h.buttons or {}),
-                        table.concat(ids, " ")))
+                    P(("%s %s: %s/%s, Einheit %s, %sx%s bei %s,%s, IDs %d (%s...)"):format(u.key, part[1],
+                        h:IsShown() and "an" or "aus", h:IsVisible() and "sichtbar" or "unsichtbar", tostring(h.unit),
+                        show(h:GetWidth()), show(h:GetHeight()), show(h:GetLeft()), show(h:GetTop()), #ids, ids[1] or ""))
+                    local c = h.container
+                    if c then
+                        P(("   Container: %s/%s, %sx%s bei %s,%s, Ebene %s"):format(c:IsShown() and "an" or "aus",
+                            c:IsVisible() and "sichtbar" or "unsichtbar", show(c:GetWidth()), show(c:GetHeight()),
+                            show(c:GetLeft()), show(c:GetTop()), show(c:GetFrameLevel())))
+                    end
+                    for i, b in ipairs(h.buttons or {}) do
+                        local shown = b:IsShown()
+                        if ns.IsSecret(shown) or shown then
+                            P(("   Knopf %d: %s, %sx%s bei %s,%s, Alpha %s"):format(i, show(shown),
+                                show(b:GetWidth()), show(b:GetHeight()), show(b:GetLeft()), show(b:GetTop()), show(b:GetAlpha())))
+                        end
+                    end
                 end
             end
         end
     end
     if not any then P("Keine Buff-Zeitleiste und keine Buff-Färbung eingerichtet.") end
+    if OF.buffTestMode then P(("Testmodus aktiv: %s (/bm bars test off)"):format(OF.buffTestMode)) end
     -- Which of the IDs is on the player now (out of combat the player's own auras are plain).
     if C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID and not InCombatLockdown() then
         local seen = {}
@@ -162,7 +185,10 @@ function OF.ReportBuffs()
                         if not seen[sid] then
                             seen[sid] = true
                             local a = C_UnitAuras.GetPlayerAuraBySpellID(sid)
-                            if a then P(("Auf dir liegt gerade: %s (%d)"):format(OF.SpellLabel(sid), sid)) end
+                            if a then
+                                P(("Auf dir liegt gerade: %s, von dir: %s, hilfreich: %s"):format(OF.SpellLabel(sid),
+                                    show(a.isFromPlayerOrPlayerPet), show(a.isHelpful)))
+                            end
                         end
                     end
                 end
