@@ -696,6 +696,10 @@ local function build()
     resetAll:SetPoint("TOPLEFT", 190, -64)
     local note = Theme:Text(inspector, nil, C.dimmer, "hint")
     note:SetPoint("TOPLEFT", 0, -98)
+    -- Wrapped inside the card (tested 01.12.2026: the English line ran past the window edge).
+    note:SetWidth(CANVAS_W)
+    note:SetJustifyH("LEFT")
+    note:SetWordWrap(true)
     note:SetText(L("Unter „Gruppe“ gilt das Design für alle Gruppenzeilen, unter „Boss“ für alle Bossfenster. Im Kampf lassen sich die Fenster nicht umbauen."))
 
     refreshInspector = function()
