@@ -2935,9 +2935,12 @@ test("spell IDs: a line in aura and spell tooltips, secret IDs left out; /boro a
     fs:SetText("Power Word: Fortitude")
     local oldN = C_UnitAuras.GetAuraDataBySpellName
     C_UnitAuras.GetAuraDataBySpellName = function(_, name, f) if f == "HELPFUL" then return { spellId = 10938 } end end
-    S.fireHooks(b, "OnEnter")
+    local layer = ns.SpellIDs.layers[#ns.SpellIDs.layers]
+    assert(layer, "transparent layer over the aura button")
+    for _, l in ipairs(ns.SpellIDs.layers) do if l.parent == b then layer = l end end
+    layer.scripts.OnEnter(layer)
     assert(ns.SpellIDs.last and ns.SpellIDs.last.id == 10938, "aura ID from the button")
-    S.fireHooks(b, "OnLeave")
+    layer.scripts.OnLeave(layer)
     C_UnitAuras.GetAuraDataBySpellName = oldN
 end)
 

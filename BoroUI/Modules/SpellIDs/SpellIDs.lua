@@ -121,29 +121,48 @@ local function watch(button, nameFs)
         local okS, errS = pcall(button.SetSpellName, button, fs)
         if not okS then M.watchErr = "SetSpellName: " .. tostring(errS) return end
     end
-    local function enter(self)
+    -- Blizzard forbids hooking these buttons (tested 01.12.2026: "cannot replace a forbidden
+    -- script handler", plus a taint notice). Instead a transparent layer of BoroUI's own lies over
+    -- the button: mouse motion only, clicks pass through to the button (right click still cancels
+    -- the aura). Out of combat it shows the aura's tooltip in GameTooltip (with the ID line, see
+    -- hookTooltip above); in combat it lets the mouse through, Blizzard's own tooltip shows.
+    local okL, layer = pcall(CreateFrame, "Frame", nil, button)
+    if not okL or not layer then M.watchErr = "Ebene: " .. tostring(layer) return end
+    layer:SetAllPoints(button)
+    layer:SetFrameLevel(button:GetFrameLevel() + 5)
+    if layer.SetMouseClickEnabled then layer:SetMouseClickEnabled(false) end
+    if layer.SetMouseMotionEnabled then layer:SetMouseMotionEnabled(not InCombatLockdown()) end
+    layer:SetScript("OnEnter", function(self)
         if not (ns.Config.ready and cfg().tooltips) or InCombatLockdown() then return end
         local okT, name = pcall(fs.GetText, fs)
-        if not okT or not plain(name) or type(name) ~= "string" or name == "" then
-            M.last = { tip = "Aura-Knopf", kind = "UnitAura", id = "?", line = false, err = "Name geheim oder leer" }
-            return
+        if not okT or not plain(name) or type(name) ~= "string" or name == "" then return end
+        local unit = unitOf(button)
+        local a, filter = lookup(unit, name)
+        if not a then return end
+        M.last = { tip = "Aura-Ebene", kind = filter == "HELPFUL" and "Buff" or "Debuff", id = a.spellId, line = true }
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        if plain(a.auraInstanceID) and GameTooltip.SetUnitAuraByAuraInstanceID then
+            GameTooltip:SetUnitAuraByAuraInstanceID(unit, a.auraInstanceID, filter)
+        else
+            GameTooltip:SetText(name)
         end
-        local a, filter = lookup(unitOf(self), name)
-        if not a then
-            M.last = { tip = "Aura-Knopf", kind = "UnitAura", id = "?", line = false, err = "nicht gefunden: " .. name }
-            return
-        end
-        M.last = { tip = "Aura-Knopf", kind = filter == "HELPFUL" and "Buff" or "Debuff", id = a.spellId, line = false }
-        M.ShowTag(self, ("%s: %d"):format(L(LABELS.UnitAura), a.spellId))
-    end
-    local ok, err = pcall(button.HookScript, button, "OnEnter", function(self) ns.Debug.Guard("SpellIDs", enter, self) end)
-    if ok then
-        pcall(button.HookScript, button, "OnLeave", function() if tag then tag:Hide() end end)
-    else
-        M.watchErr = "HookScript: " .. tostring(err)
-    end
-    M.watched = (M.watched or 0) + (ok and 1 or 0)
+        addID(GameTooltip, a.spellId, "UnitAura")
+        GameTooltip:Show()
+    end)
+    layer:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    M.layers[#M.layers + 1] = layer
+    M.watched = (M.watched or 0) + 1
 end
+
+-- The layers let the mouse through in combat (Blizzard's tooltip then) and take it after.
+M.layers = {}
+local function setLayers(on)
+    for _, l in ipairs(M.layers) do
+        if l.SetMouseMotionEnabled then pcall(l.SetMouseMotionEnabled, l, on) end
+    end
+end
+ns.Events:Register("PLAYER_REGEN_DISABLED", M.layers, function() setLayers(false) end)
+ns.Events:Register("PLAYER_REGEN_ENABLED", M.layers, function() setLayers(true) end)
 
 -- Buttons are handed over while Blizzard builds them (initializeFrame); the work runs a moment
 -- later, outside Blizzard's build, out of combat (the buttons deny tainted access while auras are
