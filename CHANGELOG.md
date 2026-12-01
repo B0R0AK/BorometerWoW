@@ -407,3 +407,6 @@
 - Beute-Fenster neu: ruhiger Titel, jede Zeile eine flache Fläche statt Blizzards Item-Karte, das Symbol mit einem Ring in der Qualitätsfarbe, der Name halbfett in Qualitätsfarbe, leichter Schleier unter der Maus.
 - Debuff-Typ mit Blizzards Grafiken: Unter Buffs und Debuffs „Debuff-Typ als“: BoroUI-Rand (wie bisher), Blizzard-Rahmen (farbiger Rahmen je Typ), Rahmen mit Symbol (Tropfen, Totenkopf, Wirbel … in der Ecke) oder nur Symbol. Gilt für die Buff-Fenster, die Gruppen-Auren und die Aura-Elemente im Designer; Blizzard wählt die Grafik je Typ selbst, auch im Kampf.
 - Atemleiste (und andere Spiegel-Zeitleisten): Der Schatten ist jetzt eng und leicht statt eines dunklen Kastens um die Leiste.
+- Schatten: auch beim Design „Glühendes Metall“ der Einheitenfenster und bei der Damage-Meter-Aufschlüsselung eng und leicht statt eines dunklen Kastens.
+- Dispel-Umrandung an allen Fenstern: BoroUIs Spieler, Begleiter, Gruppe, Ziel, Fokus, Ziel des Ziels und Boss, dazu wie bisher Blizzards Raid- und Gruppenfenster. Neu unter Einheitenfenster → Debuff-Färbung: Randstärke (1–4 px) und Schleier (Deckkraft). Die Vorschau zeigt an jedem Fenster eine Magie-Probe.
+- Behoben: Ein Magie-Debuff konnte das Schild verdecken. Schilde, Heilabsorption und Heilvorhersage liegen jetzt deutlich über allen Färbungen.

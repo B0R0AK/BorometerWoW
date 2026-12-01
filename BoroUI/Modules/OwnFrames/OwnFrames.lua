@@ -285,6 +285,7 @@ local function updateAll(f)
     if M.UpdateTint then M.UpdateTint(f) end
     if M.UpdateAuraElements then M.UpdateAuraElements(f) end
     if M.UpdatePrivate then M.UpdatePrivate(f) end
+    if M.DispelGlow and M.DispelGlow.Refresh then M.DispelGlow.Refresh(f) end
 end
 
 -- Auras under target and focus. In 12.x an addon may not read the target's auras in combat at
@@ -623,7 +624,7 @@ local function build(u)
     f.plate = Theme:Plate(f, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.9, ring = C.hairStrong })
     -- Glowing metal (DESIGN.md card): lift-1 gradient, gold light edge, cast shadow.
     f.metalPlate = Theme:Plate(f, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong,
-        lit = true, shadow = true })
+        lit = true, shadow = "soft" })
     f.portrait = f:CreateTexture(nil, "ARTWORK")
     f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
     f.portraitPlate = Theme:Plate(f, { anchor = f.portrait, inset = -1, fill = C.comb, ring = C.hairStrong })
@@ -633,8 +634,10 @@ local function build(u)
     clip:SetClipsChildren(true)
     -- Levels (wish 01.12.2026: health, shields and heal absorbs always visible, also under a buff
     -- or debuff colour): health +1, buff colour +2 (its buttons +4), dispel colour +3 (+5),
-    -- shields and heal prediction from +6, texts +9, threat edge +10, auras +11.
-    clip:SetFrameLevel(f:GetFrameLevel() + 6)
+    -- shields and heal prediction from +20 (well above the colour layers, whose aura buttons the
+    -- container may raise; tested 01.12.2026: a magic colour hid a shield), texts +24, threat edge
+    -- +25, auras +26.
+    clip:SetFrameLevel(f:GetFrameLevel() + 20)
     f.absorb = CreateFrame("StatusBar", nil, clip)
     f.absorb:SetStatusBarTexture(Theme.bar)
     -- Shield blue (C.info) at 70 %: white vanished on the priest's white class colour (tested
@@ -708,7 +711,7 @@ local function build(u)
     end
     local text = CreateFrame("Frame", nil, f)
     text:SetAllPoints(f)
-    text:SetFrameLevel(f:GetFrameLevel() + 9)
+    text:SetFrameLevel(f:GetFrameLevel() + 24)
     f.name = Theme:Text(text, nil, C.text, "labelBold")
     f.name:SetJustifyH("LEFT")
     f.name:SetWordWrap(false)
@@ -727,7 +730,7 @@ local function build(u)
     -- Threat edge: a 2 px ring just outside the frame, its own frame so it sits over the plates.
     local edge = CreateFrame("Frame", nil, f)
     edge:SetAllPoints(f)
-    edge:SetFrameLevel(f:GetFrameLevel() + 10)
+    edge:SetFrameLevel(f:GetFrameLevel() + 25)
     edge.plates = {
         Theme:Plate(edge, { radius = Theme.radius.control, fill = C.comb, alpha = 0, ring = C.neg, keepRing = true, inset = -1 }),
         Theme:Plate(edge, { radius = Theme.radius.control, fill = C.comb, alpha = 0, ring = C.neg, keepRing = true, inset = -2 }),
@@ -886,6 +889,13 @@ function M.SetPreview(on)
                 f:Hide()
                 visibilityDriver(f, u)
                 updateAll(f)
+                -- Containers follow the token back even when the unit is absent now (updateAll
+                -- stops early then): buff bars, colour, aura elements, private auras, dispel.
+                for _, fn in ipairs({ M.UpdateTint, M.UpdateAuraElements, M.UpdatePrivate,
+                    M.DispelGlow and M.DispelGlow.Refresh }) do
+                    if fn then ns.Debug.Guard("OwnFrames", fn, f) end
+                end
+                if M.UpdateBars then ns.Debug.Guard("OwnFrames", M.UpdateBars, f, "other") end
             end
         end
     end
@@ -895,6 +905,7 @@ function M.SetPreview(on)
     else
         ns.Events:Unregister("PLAYER_REGEN_DISABLED", M)
     end
+    if M.DispelGlow and M.DispelGlow.Preview then M.DispelGlow.Preview(preview) end
     if M.onPreview then M.onPreview(preview) end
     return true
 end

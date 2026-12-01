@@ -13,11 +13,14 @@ local _, ns = ...
 local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 
-ns.Config:Register("dispelglow", { enabled = true, mode = "mine", wash = 0.22, raid = true })
+ns.Config:Register("dispelglow", { enabled = true, mode = "mine", wash = 0.22, raid = true, edge = 2 })
 
 local function cfg() return ns.Config:Get("dispelglow") end
 local GROUP = "dispel"
-local KEYS = { player = true, pet = true, partyself = true, party1 = true, party2 = true, party3 = true, party4 = true }
+-- Every BoroUI unit frame (wish 01.12.2026: "Einheitenfenster sollen auch die dispellbare
+-- Umrandung bekommen"): player, pet and group, and target, focus, target of target and bosses.
+local KEYS = { player = true, pet = true, partyself = true, party1 = true, party2 = true, party3 = true, party4 = true,
+    target = true, focus = true, tot = true, boss1 = true, boss2 = true, boss3 = true, boss4 = true, boss5 = true }
 local ALL_TYPES = { Magic = true, Curse = true, Poison = true, Disease = true, Bleed = true }
 local holders = {}
 
@@ -35,11 +38,16 @@ local function washColors()
     return map
 end
 
+local built = setmetatable({}, { __mode = "k" })  -- button -> its edge textures
+local function edgeSize() return math.max(1, math.min(4, cfg().edge or 2)) end
+
 local function build(b, w, h)
     b:SetSize(w, h)
     b:EnableMouse(false)
     local S = Enum.CustomAuraButtonDispelTypeTextureStyle
     if not S then return end
+    local edges = {}
+    built[b] = edges
     -- The wash: the whole frame, a faint layer of the type's colour.
     local wash = b:CreateTexture(nil, "OVERLAY", nil, 6)
     wash:SetAllPoints(b)
@@ -52,8 +60,26 @@ local function build(b, w, h)
         t:SetTexture(Theme.bar)
         t:SetPoint(e[1], b, e[1], 0, 0)
         t:SetPoint(e[2], b, e[2], 0, 0)
-        if e[3] then t:SetWidth(e[3]) else t:SetHeight(e[4]) end
+        if e[3] then t:SetWidth(edgeSize()) else t:SetHeight(edgeSize()) end
+        t.vertical = e[3] ~= nil
+        edges[#edges + 1] = t
         b:AddDispelTypeTexture(t, { style = S.PreserveAsset })
+    end
+end
+
+-- Size of the frame and thickness of the edge follow the settings (Blizzard places the button
+-- but does not size it).
+local function resize(holder, w, h)
+    local c = holder.container
+    if not c then return end
+    for b, edges in pairs(built) do
+        local ok, parent = pcall(b.GetParent, b)
+        if ok and parent == c then
+            b:SetSize(w, h)
+            for _, t in ipairs(edges) do
+                if t.vertical then t:SetWidth(edgeSize()) else t:SetHeight(edgeSize()) end
+            end
+        end
     end
 end
 
@@ -67,6 +93,7 @@ local function create(key, f)
     local holder = CreateFrame("Frame", nil, f)
     holder:SetAllPoints(f)
     holder:SetFrameLevel(f:GetFrameLevel() + 3)  -- over the buff colour, under shields and texts
+    holder.unit = f:GetAttribute("unit") or f.unit
     local ok, c = pcall(CreateFrame, "AuraContainer", nil, holder, "CustomAuraContainerTemplate")
     if not ok or not c then return end
     holder.container = c
@@ -178,7 +205,9 @@ function M.Apply()
             if f then
                 pcall(c.SetAuraGroupFilterString, c, GROUP, filter())
                 pcall(c.SetAuraGroupCandidateFilters, c, GROUP, candidates())
-                pcall(c.SetAuraGroupLayout, c, GROUP, (layoutOf(f)))
+                local lay, w, h = layoutOf(f)
+                pcall(c.SetAuraGroupLayout, c, GROUP, lay)
+                resize(holder, w, h)
             end
             holder:SetShown(cfg().enabled and true or false)
         end
@@ -186,9 +215,63 @@ function M.Apply()
             local c = holder.container
             pcall(c.SetAuraGroupFilterString, c, GROUP, filter())
             pcall(c.SetAuraGroupCandidateFilters, c, GROUP, candidates())
+            -- Blizzard's raid and party frames: the same edge width as BoroUI's.
+            local lay, w, h = layoutOf(frame)
+            pcall(c.SetAuraGroupLayout, c, GROUP, lay)
+            resize(holder, w, h)
             holder:SetShown((cfg().enabled and cfg().raid ~= false and frame.unit ~= nil) and true or false)
         end
     end)
+end
+
+-- A frame's unit token now means another unit (target, focus, target of target; preview): the
+-- container looks again (Blizzard's note: UpdateAllAuras is for "target changes").
+function M.Refresh(f)
+    local holder = f and holders[f.key]
+    if not holder or not holder.container then return end
+    local c = holder.container
+    if holder.unit ~= f.unit and not InCombatLockdown() then
+        pcall(c.SetUnit, c, f.unit)
+        holder.unit = f.unit
+    end
+    pcall(c.UpdateAllAuras, c)
+end
+
+-- Preview (wish 01.12.2026: see the dispel colour while setting up, and that shields stay on top):
+-- a sample in the magic colour on every frame, at the level of the real one.
+local samples = {}
+function M.Preview(on)
+    for key, holder in pairs(holders) do
+        local s = samples[key]
+        if on and cfg().enabled then
+            if not s then
+                s = CreateFrame("Frame", nil, holder)
+                s:SetAllPoints(holder)
+                local col = (DebuffTypeColor and DebuffTypeColor.Magic) or { r = 0.2, g = 0.6, b = 1 }
+                s.wash = s:CreateTexture(nil, "OVERLAY", nil, 6)
+                s.wash:SetAllPoints(s)
+                s.wash:SetColorTexture(col.r, col.g, col.b, 1)
+                s.edges = {}
+                for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", false }, { "BOTTOMLEFT", "BOTTOMRIGHT", false },
+                    { "TOPLEFT", "BOTTOMLEFT", true }, { "TOPRIGHT", "BOTTOMRIGHT", true } }) do
+                    local t = s:CreateTexture(nil, "OVERLAY", nil, 7)
+                    t:SetColorTexture(col.r, col.g, col.b, 1)
+                    t:SetPoint(e[1], s, e[1], 0, 0)
+                    t:SetPoint(e[2], s, e[2], 0, 0)
+                    t.vertical = e[3]
+                    s.edges[#s.edges + 1] = t
+                end
+                samples[key] = s
+            end
+            s.wash:SetAlpha(cfg().wash or 0.22)
+            for _, t in ipairs(s.edges) do
+                if t.vertical then t:SetWidth(edgeSize()) else t:SetHeight(edgeSize()) end
+            end
+            s:Show()
+        elseif s then
+            s:Hide()
+        end
+    end
 end
 
 M._holders = holders  -- tests

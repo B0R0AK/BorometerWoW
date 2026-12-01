@@ -123,7 +123,7 @@ local function place(kind, key)
         local pt = kind == "debuffs" and "BOTTOMLEFT" or "TOPRIGHT"
         local dx, dy = kind == "debuffs" and 3 or -3, kind == "debuffs" and 3 or -3
         h:SetPoint(pt, f, pt, dx, dy)
-        h:SetFrameLevel(f:GetFrameLevel() + 11)
+        h:SetFrameLevel(f:GetFrameLevel() + 26)
         c:SetFlowLayoutAnchorPoint(pt)
         c:SetFlowLayoutGrowthDirection(kind == "debuffs" and F.Right or F.Left, kind == "debuffs" and F.Up or F.Down)
         c:SetFlowLayoutMaximumLineSize(o.max * (o.size + o.spacing) + 0.5)

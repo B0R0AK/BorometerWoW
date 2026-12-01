@@ -887,6 +887,11 @@ local function buildOwnFrames()
     s.row("Färben bei", UI.Choice(f, { { "mine", "Nur meine Klasse" }, { "dispellable", "Alle entfernbaren" } },
         dg("mode"), ds("mode"), dApply))
     s.check("Auch Blizzards Schlachtzugsfenster färben", dg("raid"), ds("raid"), dApply)
+    s.row("Randstärke", UI.Stepper(f, function() return ns.Config:Get("dispelglow").edge or 2 end, ds("edge"), 1, 4, 1, px,
+        dApply))
+    s.row("Schleier", UI.Stepper(f, function() return ns.Config:Get("dispelglow").wash or 0.22 end, ds("wash"), 0, 0.6, 0.02,
+        function(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end, dApply))
+    s.note("Gilt für alle BoroUI-Einheitenfenster. In der Vorschau zeigen sie eine Magie-Probe; Schilde liegen darüber. Der Schleier wirkt nach /reload.")
 
     s.section("Boss und Ort", "Bossfenster und das Verschieben aller Einheitenfenster")
     s.row("Abstand der Bossfenster", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 60, 1, px, apply, { edit = true }))

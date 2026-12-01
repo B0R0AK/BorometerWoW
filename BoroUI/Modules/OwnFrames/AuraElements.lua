@@ -156,7 +156,7 @@ local function holderOf(f, key, e)
     local h = f.auraEls[key]
     if h then return h end
     h = CreateFrame("Frame", nil, f)
-    h:SetFrameLevel(f:GetFrameLevel() + 11)
+    h:SetFrameLevel(f:GetFrameLevel() + 26)
     h.key, h.entry, h.buttons = key, e, {}
     local ok, c = pcall(CreateFrame, "AuraContainer", nil, h, "CustomAuraContainerTemplate")
     if not ok or not c then return nil end

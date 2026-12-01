@@ -34,7 +34,7 @@ local function build(f, o)
     local h = f.privateAuras
     if not h then
         h = CreateFrame("Frame", nil, f)
-        h:SetFrameLevel(f:GetFrameLevel() + 12)
+        h:SetFrameLevel(f:GetFrameLevel() + 27)
         h.slots, h.ids = {}, {}
         f.privateAuras = h
     end

@@ -40,7 +40,7 @@ local function skinSourceWindow(sw)
     card:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -12, 10)
     card:SetFrameLevel(math.max(0, sw:GetFrameLevel() - 1))
     local plate = Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong,
-        lit = true, shadow = true, alpha = DMS.Config().breakdownAlpha or 0.95 })
+        lit = true, shadow = "soft", alpha = DMS.Config().breakdownAlpha or 0.95 })
     breakdowns[sw] = plate
     DMS.ApplyBreakdown(plate)
     if Skin.IsWidget(sw.ScrollBar) then Skin.ScrollBar(sw.ScrollBar) end

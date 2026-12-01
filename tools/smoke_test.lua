@@ -2995,6 +2995,17 @@ test("dispel type look: Blizzard's border with icon on the group debuffs", funct
     assert(b.displayOptions.dispel.style == Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset, "back to edges")
 end)
 
+test("dispel border on every unit frame, edge width, preview sample", function()
+    local DG = ns.OwnFramesModule.DispelGlow
+    assert(DG._holders.target and DG._holders.focus and DG._holders.boss1, "target, focus and bosses too")
+    ns.Config:Get("dispelglow").edge = 4
+    DG.Apply()
+    ns.OwnFramesModule.SetPreview(true)
+    ns.OwnFramesModule.SetPreview(false)
+    ns.Config:Get("dispelglow").edge = 2
+    DG.Apply()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
