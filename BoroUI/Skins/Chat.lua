@@ -149,8 +149,19 @@ local function placeCard(cf)
         if cf.buttonSide == "right" then right = right + side + 2 else left = left - side - 2 end
     end
     local head = cfg().head ~= false
+    -- Docked windows: the card reaches up to the tab row, wherever it is. Above the combat log
+    -- Blizzard puts its filter bar ("My actions" / "What happened to me?") between the tabs and the
+    -- messages; with a fixed head the band covered that bar and the tabs stood above the card
+    -- (tested 01.12.2026). The band then holds both.
+    local top = HEAD + 4
+    local dock = rawget(_G, "GENERAL_CHAT_DOCK")
+    if head and cf.isDocked and isWidget(dock) then
+        local dt, ct = dock:GetTop(), cf:GetTop()
+        if dt and ct and dt > ct then top = math.max(top, math.floor(dt - ct + 3.5)) end
+    end
     k.card:ClearAllPoints()
-    k.card:SetPoint("TOPLEFT", cf, "TOPLEFT", left, head and (HEAD + 4) or 4)
+    k.card:SetPoint("TOPLEFT", cf, "TOPLEFT", left, head and top or 4)
+    k.head:SetHeight(top - 2)
     k.card:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", right, -6)
     k.head:SetShown(head)
     k.headLine:SetShown(head)
@@ -158,7 +169,7 @@ local function placeCard(cf)
     k.split:ClearAllPoints()
     if side > 0 then
         local x = cf.buttonSide == "right" and 4 or -4
-        k.split:SetPoint("TOP", k.card, "TOP", 0, -(head and HEAD or 0) - 4)
+        k.split:SetPoint("TOP", k.card, "TOP", 0, -(head and (top - 2) or 0) - 2)
         k.split:SetPoint("BOTTOM", k.card, "BOTTOM", 0, 4)
         k.split:SetPoint("LEFT", cf, cf.buttonSide == "right" and "RIGHT" or "LEFT", x, 0)
         k.split:Show()
@@ -260,9 +271,21 @@ Skin:Register("Chat", nil, function()
     if type(FCF_SetChatWindowFontSize) == "function" then
         hooksecurefunc("FCF_SetChatWindowFontSize", function() ns.Debug.Guard("Skin:Chat", Skin.ApplyChat) end)
     end
+    -- Tabs re-laid (docking, a new window): the cards follow the tab row.
+    if type(FCFDock_UpdateTabs) == "function" then
+        hooksecurefunc("FCFDock_UpdateTabs", function() ns.Debug.Guard("Skin:Chat", Skin.ApplyChat) end)
+    end
     if type(FCF_UpdateButtonSide) == "function" then
         hooksecurefunc("FCF_UpdateButtonSide", function(cf) ns.Debug.Guard("Skin:Chat", placeCard, cf) end)
     end
+end)
+
+-- The combat log's filter bar (Blizzard_CombatLog, loaded on demand): its black backing goes, it
+-- sits in the head band now.
+Skin:Register("ChatCombatLog", "Blizzard_CombatLog", function()
+    if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Chattynator") then return end
+    hide(rawget(_G, "CombatLogQuickButtonFrame_CustomTexture"))
+    Skin.ApplyChat()
 end)
 
 Skin.ChatFrame = skinFrame  -- tests
