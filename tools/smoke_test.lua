@@ -729,6 +729,28 @@ test("chattynator: window, tabs, buttons and input get Borometer plates", functi
     ChattynatorHyperlinkHandler, ChatFrame1EditBox = nil, nil
 end)
 
+test("platynator and chatspotlight: windows built later are skinned after a click, cards too", function()
+    S.loaded.Platynator, S.loaded.ChatSpotlight = true, true
+    S.fire("ADDON_LOADED", "Platynator")
+    S.fire("ADDON_LOADED", "ChatSpotlight")
+    local dialog = CreateFrame("Frame", "PlatynatorCustomiseDialogblizzard")
+    dialog.NineSlice = w()
+    local display = CreateFrame("Frame", "ChatSpotlightDisplay")
+    local c = w()
+    c.rim = w()
+    c.rim.NineSlice = w()
+    c.Center = w()
+    function display:GetNumChildren() return 1 end
+    function display:GetChildren() return c end
+    S.fire("GLOBAL_MOUSE_UP")
+    S.runTimers(true)
+    assert(dialog.NineSlice.alpha == 0, "platynator dialog skinned after the click that opened it")
+    assert(c.rim.NineSlice.alpha == 0 and c.Center.alpha == 0, "chatspotlight card border and background off")
+    c.Center:SetAlpha(0.78)
+    assert(c.Center.alpha == 0, "stays off when chatspotlight sets its background")
+    PlatynatorCustomiseDialogblizzard, ChatSpotlightDisplay = nil, nil
+end)
+
 test("windows: panel tab selection repaints through PanelTemplates hooks", function()
     local tab = FriendsFrameTab1
     PanelTemplates_DeselectTab(tab)

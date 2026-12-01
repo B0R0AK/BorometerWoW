@@ -76,6 +76,8 @@ ns.SkinLabels = {
         LeatrixMaps = { "Leatrix Maps", "Addons" },
         BugSack = { "BugSack", "Addons" },
         Chattynator = { "Chattynator", "Addons" },
+        Platynator = { "Platynator", "Addons" },
+        ChatSpotlight = { "ChatSpotlight", "Addons" },
     },
 }
 

@@ -55,6 +55,8 @@ Skins\Communities.lua
 Skins\LeatrixMaps.lua
 Skins\BugSack.lua
 Skins\Chattynator.lua
+Skins\Platynator.lua
+Skins\ChatSpotlight.lua
 
 Modules\Options\Widgets.lua
 

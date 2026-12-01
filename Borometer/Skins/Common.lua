@@ -429,3 +429,33 @@ function Skin.NavBar(bar)
     end
 end
 
+
+-- Windows of other addons that are built on first open (Platynator, ChatSpotlight; the same way
+-- as the Forever Dungeon Journal): no poll; after mouse clicks, key bindings and sent slash
+-- commands the global is looked up (cheap), fn runs once when it exists, then the waiting ends.
+local awaiting = {}
+local sendHooked = false
+local function lookAll()
+    for i = #awaiting, 1, -1 do
+        local w = awaiting[i]
+        local f = _G[w.name]
+        if isWidget(f) then
+            table.remove(awaiting, i)
+            ns.Debug.Guard("Skin:" .. w.name, w.fn, f)
+        end
+    end
+    if #awaiting == 0 then ns.Events:UnregisterAll(awaiting) end
+end
+local function later() C_Timer.After(0, lookAll) end
+
+function Skin.Await(name, fn)
+    if isWidget(_G[name]) then return ns.Debug.Guard("Skin:" .. name, fn, _G[name]) end
+    if #awaiting == 0 then
+        for _, e in ipairs({ "GLOBAL_MOUSE_UP", "MODIFIER_STATE_CHANGED" }) do ns.Events:Register(e, awaiting, later) end
+    end
+    awaiting[#awaiting + 1] = { name = name, fn = fn }
+    if not sendHooked and type(ChatEdit_SendText) == "function" then
+        sendHooked = true
+        hooksecurefunc("ChatEdit_SendText", function() if #awaiting > 0 then later() end end)
+    end
+end
