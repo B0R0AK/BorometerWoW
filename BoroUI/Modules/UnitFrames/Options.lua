@@ -23,6 +23,11 @@ local function build()
     panel = UI.Dialog("Einheitenfenster", "Spieler, Ziel, Ziel des Ziels", WIDTH, 100)
     controls = {}
     local y = -46 - 12
+    -- One section head over the frame switches (cards, 01.12.2026: UI.Foldify splits the page by its
+    -- section heads; the three frame names in one line are plain column titles, not heads).
+    local first = UI.FieldHead(panel, "Rahmen je Fenster")
+    first:SetPoint("TOPLEFT", PAD, y)
+    y = y - 26
     local style = UI.Check(panel, WIDTH - PAD * 2, "BoroUI-Rahmen (Blizzards Rahmen und Porträtring aus)",
         function() return cfg().style end, function(v) cfg().style = v end,
         function() Options:Refresh() apply() end)
@@ -32,7 +37,8 @@ local function build()
     local top = y
     for i, f in ipairs(FRAMES) do
         local x, fy = PAD + (i - 1) * COL, top
-        local h = UI.FieldHead(panel, f[2])
+        local h = Theme:Text(panel, nil, C.text, "labelBold")
+        h:SetText(L(f[2]))
         h:SetPoint("TOPLEFT", x, fy)
         fy = fy - 24
         for _, sw in ipairs(SWITCHES) do
@@ -110,7 +116,7 @@ local function build()
 
     local note = Theme:Text(panel, nil, C.dimmer, "hint")
     note:SetPoint("TOPLEFT", PAD, y - 8)
-    note:SetPoint("RIGHT", panel, "RIGHT", -PAD, 0)
+    note:SetWidth(WIDTH - PAD * 2)
     note:SetWordWrap(true)
     note:SetJustifyH("LEFT")
     note:SetText(L("Klassenfarbe nur bei Spielern; ist die Klasse im Kampf geheim, bleibt Blizzards Grün. "
@@ -118,12 +124,14 @@ local function build()
         .. "Rahmen ausschalten: Blizzards Balken kommen nach /reload ganz zurück."))
     local note2 = Theme:Text(panel, nil, C.dimmer, "hint")
     note2:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 0, -6)
-    note2:SetPoint("RIGHT", panel, "RIGHT", -PAD, 0)
+    note2:SetWidth(WIDTH - PAD * 2)
     note2:SetWordWrap(true)
     note2:SetJustifyH("LEFT")
     note2:SetText(L("Die Anzeige des Lebenstexts ist Blizzards Einstellung „Statustext“ und gilt auch für "
         .. "Gruppenfenster. Textur, Farben, Schriften und Rahmen gelten mit dem BoroUI-Rahmen."))
     panel:SetHeight(-y + 110)
+    -- Sections as cards, like the other pages.
+    UI.Foldify(panel)
 end
 
 function Options:Refresh()
