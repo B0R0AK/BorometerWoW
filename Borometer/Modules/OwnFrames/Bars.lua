@@ -1,0 +1,249 @@
+local _, ns = ...
+
+-- More bars on the unit frames, designer step 4 (docs/vorhaben/2026-12-01-einheitenfenster-designer.md):
+--   power2   a second power bar: mana (e.g. a druid in cat or bear form, a shadow priest) or the
+--            class resource (combo points, holy power, soul shards, chi, arcane charges, essence,
+--            runes). Values may be secret: they go straight into the status bar. The bar hides
+--            when it would repeat the main power bar (only decided on a plain power type).
+--   buffbar  a timer bar for one chosen buff: a Blizzard AuraContainer of the frame's unit with
+--            exactly that spell (candidate filter includeSpellIDs; Blizzard allows it for helpful
+--            auras on the player and group members), one button sized like the bar; the engine
+--            runs the bar with the aura's duration (SetDurationBar), the name and the remaining
+--            time come from it too. Borometer reads no aura data.
+-- Both are designer elements with place, width, height and on/off; built and changed out of
+-- combat (the layout runs through ns.Combat:Defer).
+local OF = ns.OwnFramesModule
+local Theme = ns.Theme
+local C = Theme.color
+local plain = function(v) return v ~= nil and not ns.IsSecret(v) end
+
+OF.BAR_ELEMENTS = {
+    { key = "power2", label = "Zweite Kraft" },
+    { key = "buffbar", label = "Buff-Zeitleiste" },
+}
+OF.POWER2_TYPES = { { "mana", "Mana" }, { "class", "Klassenressource" } }
+OF.BUFFBAR_COLORS = { { "frost", "Frost" }, { "jade", "Jade" }, { "crimson", "Rot" }, { "smoke", "Rauch" },
+    { "gold", "Gold" } }
+
+local PT = Enum and Enum.PowerType or {}
+local TOKEN = { [PT.Mana or 0] = "MANA", [PT.ComboPoints or 4] = "COMBO_POINTS", [PT.Runes or 5] = "RUNES",
+    [PT.SoulShards or 7] = "SOUL_SHARDS", [PT.HolyPower or 9] = "HOLY_POWER", [PT.Chi or 12] = "CHI",
+    [PT.ArcaneCharges or 16] = "ARCANE_CHARGES", [PT.Essence or 19] = "ESSENCE" }
+local CLASS_POWER = { ROGUE = PT.ComboPoints, DRUID = PT.ComboPoints, PALADIN = PT.HolyPower,
+    WARLOCK = PT.SoulShards, MONK = PT.Chi, MAGE = PT.ArcaneCharges, EVOKER = PT.Essence,
+    DEATHKNIGHT = PT.Runes }
+
+-- Default place and size: under the frame, as wide as it.
+function OF.BarDefault(key, w, h)
+    if key == "power2" then return 0, -(h + 1), w, 4 end
+    return 0, -(h + 6), w, 12
+end
+
+local function entryOf(o, key)
+    local els = type(o.elements) == "table" and o.elements or nil
+    return els and els[key]
+end
+
+local function placeBar(f, region, e, key, o)
+    local w, h = f:GetWidth() or o.width, f:GetHeight() or o.health
+    local x, y, bw, bh = OF.BarDefault(key, w, h)
+    if e.x then x, y = e.x, e.y end
+    region:ClearAllPoints()
+    region:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)
+    region:SetSize(e.w or bw, e.h or bh)
+    return e.w or bw, e.h or bh
+end
+
+-- Power type of the second bar for a unit, or nil.
+local function power2Type(u, e)
+    if e.ptype == "class" then
+        local _, file = UnitClass(u)
+        return plain(file) and CLASS_POWER[file] or nil
+    end
+    return PT.Mana or 0
+end
+
+local function lane(parent)
+    local t = parent:CreateTexture(nil, "BACKGROUND")
+    t:SetAllPoints(parent)
+    t:SetColorTexture(C.comb[1], C.comb[2], C.comb[3], 1)
+    return t
+end
+
+function OF.BuildBars(f)
+    local b = CreateFrame("StatusBar", nil, f)
+    b:SetFrameLevel(f:GetFrameLevel() + 3)
+    b:SetStatusBarTexture(Theme.bar)
+    b.lane = lane(b)
+    b.plate = Theme:Plate(b, { radius = 0, fill = C.pitch, alpha = 0, ring = C.hairStrong, inset = -1 })
+    b:Hide()
+    f.power2 = b
+end
+
+-- Buff timer bar: holder, container and the button look.
+local function styleButton(holder, btn)
+    if btn.bmBar then return end
+    local e = holder.entry
+    btn.bmLane = lane(btn)
+    local icon = btn:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT")
+    icon:SetPoint("BOTTOMLEFT")
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    btn:SetIcon(icon)
+    local bar = CreateFrame("StatusBar", nil, btn)
+    bar:SetPoint("TOPRIGHT")
+    bar:SetPoint("BOTTOMRIGHT")
+    bar:SetStatusBarTexture(Theme.bar)
+    local direction = Enum.StatusBarTimerDirection and Enum.StatusBarTimerDirection.RemainingTime
+    btn:SetDurationBar(bar, direction and { direction = direction } or nil)
+    -- Fonts first: Blizzard writes into the strings at once.
+    local name = bar:CreateFontString(nil, "OVERLAY")
+    name:SetFont(Theme.bodyBold, 10, Theme:Flags("OUTLINE"))
+    name:SetPoint("LEFT", bar, "LEFT", 4, 0)
+    name:SetPoint("RIGHT", bar, "RIGHT", -30, 0)
+    name:SetJustifyH("LEFT")
+    name:SetWordWrap(false)
+    name:SetTextColor(C.text[1], C.text[2], C.text[3])
+    if type(btn.SetSpellName) == "function" then btn:SetSpellName(name) end
+    local time = bar:CreateFontString(nil, "OVERLAY")
+    time:SetFont(Theme.display, 10, Theme:Flags("OUTLINE"))
+    time:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
+    time:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
+    btn:SetDurationText(time)
+    btn.bmBar, btn.bmIcon, btn.bmName, btn.bmTime = bar, icon, name, time
+    holder.buttons[#holder.buttons + 1] = btn
+    if e then holder.restyle(btn) end
+end
+
+local function candidates(e)
+    local c = { includeSpellIDs = { [e.spell] = true } }
+    if e.mine ~= false then c.isFromPlayerOrPlayerPet = true end
+    return c
+end
+
+local function buffHolder(f, e)
+    local h = f.buffbar
+    if h then return h end
+    h = CreateFrame("Frame", nil, f)
+    h:SetFrameLevel(f:GetFrameLevel() + 3)
+    h.buttons = {}
+    h.entry = e
+    local ok, c = pcall(CreateFrame, "AuraContainer", nil, h, "CustomAuraContainerTemplate")
+    if not ok or not c then return nil end
+    h.container = c
+    h.restyle = function(btn)
+        local en = h.entry
+        local bh = h:GetHeight() or 12
+        local showIcon = en.icon ~= false
+        btn.bmIcon:SetWidth(bh)
+        btn.bmIcon:SetShown(showIcon)
+        btn.bmBar:SetPoint("TOPLEFT", btn, "TOPLEFT", showIcon and (bh + 1) or 0, 0)
+        btn.bmBar:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", showIcon and (bh + 1) or 0, 0)
+        local col = (OF.FIXED and OF.FIXED[en.color or "frost"]) or C.info
+        btn.bmBar:SetStatusBarColor(col[1], col[2], col[3])
+        local fs = math.max(8, math.min(14, bh - 2))
+        btn.bmName:SetFont(Theme.bodyBold, fs, Theme:Flags("OUTLINE"))
+        btn.bmTime:SetFont(Theme.display, fs, Theme:Flags("OUTLINE"))
+        btn.bmName:SetShown(en.name ~= false)
+    end
+    c:SetUnit(f.unit)
+    h.unit = f.unit
+    local S = AuraContainerSortMethod
+    c:AddAuraGroup("buffbar", "HELPFUL", {
+        initializeFrame = function(btn) ns.Debug.Guard("Bars", styleButton, h, btn) end,
+        sortMethod = S and (S.Expiration or S.UnitFrameDebuff) or 0,
+        candidateFilters = candidates(e),
+        maxFrameCount = 1,
+        layout = { elementSpacing = 0, lineSpacing = 0, elementWidth = 100, elementHeight = 12 },
+    })
+    c:ClearAllPoints()
+    c:SetPoint("TOPLEFT", h, "TOPLEFT", 0, 0)
+    if c.SetFlowLayoutAnchorPoint then c:SetFlowLayoutAnchorPoint("TOPLEFT") end
+    f.buffbar = h
+    return h
+end
+
+function OF.LayoutBars(f, o)
+    -- Second power bar.
+    local b, e = f.power2, entryOf(o, "power2")
+    if b then
+        if type(e) == "table" and e.show then
+            placeBar(f, b, e, "power2", o)
+            local tex = ns.Look and ns.Look.BarPath and ns.Look:BarPath(ns.Config:Get("ownframes").barTexture) or Theme.bar
+            b:SetStatusBarTexture(tex)
+            b.wanted = true
+        else
+            b.wanted = false
+            b:Hide()
+        end
+    end
+    -- Buff timer bar (needs a spell).
+    local eb = entryOf(o, "buffbar")
+    local want = type(eb) == "table" and eb.show and type(eb.spell) == "number"
+    local h = f.buffbar
+    if want then
+        h = buffHolder(f, eb)
+        if not h then return end
+        h.entry = eb
+        local bw, bh = placeBar(f, h, eb, "buffbar", o)
+        local c = h.container
+        pcall(c.SetAuraGroupCandidateFilters, c, "buffbar", candidates(eb))
+        pcall(c.SetAuraGroupLayout, c, "buffbar", { elementSpacing = 0, lineSpacing = 0, elementWidth = bw, elementHeight = bh })
+        for _, btn in ipairs(h.buttons) do ns.Debug.Guard("Bars", h.restyle, btn) end
+        h:Show()
+    elseif h then
+        h:Hide()
+    end
+end
+
+-- Values of the second power bar (power events and full updates); the buff bar follows a new
+-- unit on the token (target, focus) by a full refresh of its container.
+function OF.UpdateBars(f, kind)
+    local b = f.power2
+    if b and b.wanted then
+        local o = OF.FrameConfig(f.key)
+        local e = entryOf(o, "power2")
+        local u = f.unit
+        local pt = e and power2Type(u, e)
+        local main = UnitPowerType(u)
+        local max = pt and UnitPowerMax(u, pt)
+        -- Hidden when it would repeat the main bar or the unit has none of it (plain values only).
+        local show = pt ~= nil and not (plain(main) and main == pt) and not (plain(max) and max <= 0)
+        if show then
+            b:SetMinMaxValues(0, max)
+            b:SetValue(UnitPower(u, pt))
+            local tok = TOKEN[pt]
+            local c = (tok and PowerBarColor and PowerBarColor[tok]) or nil
+            if c and c.r then b:SetStatusBarColor(c.r, c.g, c.b) else b:SetStatusBarColor(C.info[1], C.info[2], C.info[3]) end
+        end
+        b:SetShown(show)
+    end
+    local h = f.buffbar
+    if h and h:IsShown() and kind ~= "power" then
+        local c = h.container
+        if h.unit ~= f.unit and not InCombatLockdown() then
+            c:SetUnit(f.unit)
+            h.unit = f.unit
+        end
+        pcall(c.UpdateAllAuras, c)
+    end
+end
+
+-- Spell of the buff bar from what was typed: a spell ID, or a name the client knows.
+function OF.ResolveSpell(text)
+    if type(text) ~= "string" then return nil end
+    text = text:gsub("^%s+", ""):gsub("%s+$", "")
+    local id = tonumber(text)
+    if id then return math.floor(id) end
+    if text == "" then return nil end
+    local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(text)
+    if type(info) == "table" and plain(info.spellID) then return info.spellID end
+    return nil
+end
+
+function OF.SpellLabel(id)
+    if type(id) ~= "number" then return "" end
+    local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(id)
+    if type(info) == "table" and plain(info.name) then return ("%s (%d)"):format(info.name, id) end
+    return tostring(id)
+end

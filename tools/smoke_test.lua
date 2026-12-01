@@ -1615,6 +1615,36 @@ test("party: own gap, rows follow the real frame height, power bar not capped", 
     OF:Apply()
 end)
 
+test("designer step 4: second power bar and buff timer bar", function()
+    local OF = ns.OwnFramesModule
+    local f = BorometerUnit_player
+    assert(f.power2 and not f.power2.shown, "second power bar built, hidden without an entry")
+    local o = OF.FrameConfig("player")
+    o.elements = { power2 = { show = true, ptype = "mana" }, buffbar = { show = true, spell = 774, color = "jade" } }
+    S.powerType = 0
+    OF:Apply()
+    assert(not f.power2.shown, "mana as main power: no second mana bar")
+    S.powerType = 3
+    OF:Apply()
+    assert(f.power2.shown, "energy as main power: mana bar shows")
+    local h = f.buffbar
+    assert(h and h.shown and h.container, "buff bar holder with a container")
+    local g = h.container.groups.buffbar
+    assert(g.options.candidateFilters.includeSpellIDs[774], "only the chosen spell")
+    assert(g.options.candidateFilters.isFromPlayerOrPlayerPet, "only mine by default")
+    assert(g.options.maxFrameCount == 1, "one bar")
+    local b = g.buttons[1]
+    assert(b.display.durationBar and b.display.icon and b.display.durationText, "engine runs bar, icon and time")
+    o.elements.buffbar.mine = false
+    OF:Apply()
+    assert(g.options.candidateFilters.isFromPlayerOrPlayerPet == nil, "anyone's buff")
+    assert(OF.ResolveSpell(" 774 ") == 774, "spell id typed")
+    S.powerType = nil
+    o.elements = nil
+    OF:Apply()
+    assert(not h.shown and not f.power2.shown, "both gone without an entry")
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")

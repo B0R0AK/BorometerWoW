@@ -26,9 +26,13 @@ eigenen Buff. Rangfolge der Färbung: Debuff-Farbe (entfernbar) vor Buff-Farbe v
    Name kurz, Klasse, Stufe Klasse. Zahlen kommen fertig von der Engine (`UnitHealthMissing`,
    `UnitHealthPercent`/`UnitPowerPercent` mit `CurveConstants.ScaleTo100`) und werden nur
    formatiert; ein geheimer Name wird nicht gekürzt. Aktualisiert mit den Ereignissen des Fensters.
-4. **Weitere Balken**: zweiter Kraftbalken (Mana in Gestalt), Zeitbalken für einen bestimmten
-   Buff (AuraContainer mit `includeSpellIDs`, `isFromPlayerOrPlayerPet`, Dauerbalken der
-   Aura-Schaltfläche).
+4. **Weitere Balken** (01.12.2026, `Modules/OwnFrames/Bars.lua`): „Zweite Kraft“ (Mana oder
+   Klassenressource; ausgeblendet, wenn sie den Hauptbalken wiederholt) und „Buff-Zeitleiste“
+   (AuraContainer der Einheit mit `includeSpellIDs` = der gewählte Zauber, wahlweise
+   `isFromPlayerOrPlayerPet`, eine Schaltfläche in Balkengröße; Balken über `SetDurationBar`
+   mit `RemainingTime`, Name über `SetSpellName`, Restzeit über `SetDurationText`). Im Designer
+   mit Breite und Höhe; Zauber als ID oder Name. Blizzard erlaubt den Zauberfilter nur für
+   hilfreiche Auren auf Spieler und Gruppe (`CanApplyIdentityCandidateFilters`).
 5. **Färben durch einen Buff**: AuraContainer mit dem Buff; die Schaltfläche in Fenstergröße
    trägt einen Schleier in der gewählten Farbe. Ebene unter der Debuff-Färbung
    (DispelGlow), über dem Lebensbalken: Debuff > Buff > Klasse ergibt sich aus den Ebenen.
@@ -37,3 +41,5 @@ eigenen Buff. Rangfolge der Färbung: Debuff-Farbe (entfernbar) vor Buff-Farbe v
 - Im Spiel prüfen: Ziehen in der Vorschau, Übernahme in die echten Fenster, Kampfsperre.
 - Im Spiel prüfen (Schritt 3): Fehlt und Kraft % im Kampf (geheime Werte), Kraft % bei Fenstern ohne
   Kraftbalken, Name kurz bei Umlauten.
+- Im Spiel prüfen (Schritt 4): Buff-Zeitleiste läuft ab (Richtung), auf Ziel und Fokus nach
+  Zielwechsel, im Kampf; zweite Kraft beim Druiden in Gestalt, Klassenressourcen.

@@ -203,6 +203,7 @@ local function updatePower(f)
     local u = f.unit
     if not UnitExists(u) then return end
     if M.UpdateTexts then M.UpdateTexts(f, "power") end
+    if M.UpdateBars then M.UpdateBars(f, "power") end
     if not f.power then return end
     f.power:SetMinMaxValues(0, UnitPowerMax(u))
     f.power:SetValue(UnitPower(u))
@@ -257,6 +258,7 @@ local function updateAll(f)
     updateThreat(f)
     if M.UpdateIcons then M.UpdateIcons(f) end
     if M.UpdateTexts then M.UpdateTexts(f, "other") end
+    if M.UpdateBars then M.UpdateBars(f, "other") end
 end
 
 -- Auras under target and focus. In 12.x an addon may not read the target's auras in combat at
@@ -469,6 +471,7 @@ local function layout(f)
         end
     end
     if M.LayoutTexts then M.LayoutTexts(f, o) end
+    if M.LayoutBars then M.LayoutBars(f, o) end
     if M.LayoutIcons then M.LayoutIcons(f, o) end
 end
 
@@ -646,6 +649,8 @@ local function build(u)
     if M.BuildIcons then M.BuildIcons(f, text) end
     -- More texts (text1..text3, content chosen in the designer): Texts.lua.
     if M.BuildTexts then M.BuildTexts(f, text) end
+    -- More bars (second power, buff timer): Bars.lua.
+    if M.BuildBars then M.BuildBars(f) end
     -- Threat edge: a 2 px ring just outside the frame, its own frame so it sits over the plates.
     local edge = CreateFrame("Frame", nil, f)
     edge:SetAllPoints(f)

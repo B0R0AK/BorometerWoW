@@ -141,6 +141,8 @@ end
 auraButton.SetIcon = adopt("icon")
 auraButton.SetDurationCooldown = adopt("cooldown")
 auraButton.SetDurationText = adopt("durationText")
+auraButton.SetDurationBar = adopt("durationBar")
+auraButton.SetSpellName = adopt("spellName")
 auraButton.SetApplicationCount = adopt("count")
 auraButton.AddDispelTypeTexture = adopt("dispel")
 function auraButton:SetSize(w, h) self.w, self.h = w, h end
@@ -157,6 +159,8 @@ local container = {}
 function container:SetUnit(u) self.unit = u end
 function container:SetEnabled(e) self.enabled = e end
 function container:UpdateAllAuras() self.fullUpdates = self.fullUpdates + 1 end
+function container:SetAuraGroupCandidateFilters(key, f) self.groups[key].options.candidateFilters = f end
+function container:SetAuraGroupLayout(key, l) self.groups[key].options.layout = l end
 function container:SetFlowLayoutAnchorPoint(p) self.flowAnchor = p end
 function container:SetFlowLayoutGrowthDirection(h, v) self.growth = { h, v } end
 function container:SetFlowLayoutMaximumLineSize(n) self.maxLine = n end
