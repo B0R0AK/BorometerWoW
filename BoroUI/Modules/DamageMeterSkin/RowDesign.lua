@@ -27,7 +27,7 @@ end
 local function plainStr(v) return type(v) == "string" and not ns.IsSecret(v) end
 
 -- Icon sets ----------------------------------------------------------------------------------------
-DMS.ICON_SETS = { { "spec", "Spezialisierung" }, { "class", "Klasse" }, { "circle", "Klasse rund" },
+DMS.ICON_SETS = { { "spec", "Spezialisierung (Blizzard)" }, { "class", "Klasse" }, { "circle", "Klasse rund" },
     { "classic", "Klasse klassisch" }, { "color", "Klasse farbig" } }
 local atlasOk = {}
 local function hasAtlas(a)
@@ -72,12 +72,37 @@ local function restoreIcon(entry, tex)
     tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 end
 
+-- The player's own spec icon, where the client has specs and one is chosen.
+local function playerSpecIcon()
+    if type(GetSpecialization) ~= "function" or type(GetSpecializationInfo) ~= "function" then return nil end
+    local ok, i = pcall(GetSpecialization)
+    if not ok or type(i) ~= "number" or i < 1 then return nil end
+    local ok2, _, _, _, icon = pcall(GetSpecializationInfo, i)
+    if ok2 and (type(icon) == "number" or type(icon) == "string") then return icon end
+    return nil
+end
+DMS.PlayerSpecIcon = playerSpecIcon
+
 function DMS.ApplyIdentity(entry, force)
     local r = cfg().row
     local tex = ns.Skin.IsWidget(entry.Icon) and ns.Skin.IsWidget(entry.Icon.Icon) and entry.Icon.Icon or nil
     if tex then
         local set, class = r.iconSet or "spec", entry.classFilename
-        if set ~= "spec" and plainStr(class) and class ~= "" then
+        -- "spec" on the own row: Blizzard falls back to the class icon when the meter knows no
+        -- spec (specIconID 0; seen 01.12.2026 in Forever); the player's own spec fills in.
+        local own = set == "spec" and plainStr(entry.iconAtlasElement)
+            and not ns.IsSecret(entry.isLocalPlayer) and entry.isLocalPlayer == true
+            and playerSpecIcon()
+        if own then
+            local s = state[entry]
+            if force or not s or s[1] ~= "own" .. own or s[2] ~= entry.iconAtlasElement then
+                tex:SetTexture(own)
+                tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+                s = s or {}
+                s[1], s[2], s[3] = "own" .. own, entry.iconAtlasElement, entry.iconTexture
+                state[entry] = s
+            end
+        elseif set ~= "spec" and plainStr(class) and class ~= "" then
             local a, t = entry.iconAtlasElement, entry.iconTexture
             local s = state[entry]
             local secret = ns.IsSecret(a) or ns.IsSecret(t)
@@ -257,10 +282,20 @@ local function paintSampleIcon()
         sampleIcon:SetTexture(t or "Interface\\Icons\\Spell_Shadow_ShadowWordPain")
         return
     end
+    -- The player's own class and spec, as the own row would show them.
     local set = cfg().row.iconSet or "spec"
-    if set == "spec" or not DMS.SetClassIcon(sampleIcon, set, "PRIEST") then
-        sampleIcon:SetTexture("Interface\\Icons\\Spell_Holy_PowerWordShield")
-        sampleIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local _, class = UnitClass("player")
+    class = plainStr(class) and class or "PRIEST"
+    if set == "spec" then
+        local icon = playerSpecIcon()
+        if icon then
+            sampleIcon:SetTexture(icon)
+            sampleIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        else
+            sampleIcon:SetAtlas("classicon-" .. class)
+        end
+    elseif not DMS.SetClassIcon(sampleIcon, set, class) then
+        sampleIcon:SetAtlas("classicon-" .. class)
     end
 end
 

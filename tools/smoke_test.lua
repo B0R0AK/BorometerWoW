@@ -2556,6 +2556,17 @@ test("dmskin: row designer for the breakdown, icon sets and first names", functi
     m.row.iconSet = "spec"
     DMS.ApplyRows()
     assert(entry.Icon.Icon.file == 135940, "Blizzard's icon back")
+    -- Own row without a spec in the meter: the player's spec icon fills in.
+    entry.iconTexture, entry.iconAtlasElement, entry.isLocalPlayer = nil, "classicon-PRIEST", true
+    local gs, gi = GetSpecialization, GetSpecializationInfo
+    GetSpecialization = function() return 1 end
+    GetSpecializationInfo = function() return 256, "Discipline", "", 135940 end
+    DMS.ApplyRows()
+    assert(entry.Icon.Icon.file == 135940, "own spec icon")
+    GetSpecialization, GetSpecializationInfo = gs, gi
+    entry.isLocalPlayer, entry.iconAtlasElement = S.secret("me"), nil
+    DMS.ApplyRows()
+    entry.isLocalPlayer = nil
     -- First name: plain names shortened inside Blizzard's text, secret names untouched.
     m.row.nameMode = "first"
     entry.sourceName = "Boro-Nathrezim"
