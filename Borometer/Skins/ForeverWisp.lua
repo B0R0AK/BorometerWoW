@@ -52,6 +52,8 @@ local function mapColor(r, g, b)
         if lum > 0.42 then return C.amber, 1 end
         return C.deep, 0.75
     end
+    -- Light neutral: an edge or line (card frames); it stays visible as warm smoke.
+    if lum > 0.45 then return C.dim, 1 end
     local t = math.max(0, math.min(1, (lum - 0.04) / 0.22))
     local a, z = C.comb, C.raise
     return { a[1] + (z[1] - a[1]) * t, a[2] + (z[2] - a[2]) * t, a[3] + (z[3] - a[3]) * t }, 1
@@ -79,29 +81,18 @@ end
 
 -- ForeverWisp colours its widgets while building them, also before the browser shows (tested
 -- 01.12.2026: buttons turned only on hover), and colour textures cannot be read back. So one
--- post-hook on the texture type, set when ForeverWisp loads: it leaves at once unless the texture
--- is the bg, track or thumb of its parent (three table lookups), and only then follows the parent
--- chain to the browser (at most 12 steps).
+-- post-hook on the texture type, set when ForeverWisp loads: it leaves at once while there is no
+-- browser, else follows the parent chain to the browser (at most 12 steps).
 local KEYS = { "bg", "track", "thumb" }
 local globalHook = false
 local function inBrowser(tex)
     local browserFrame = ForeverWispBrowser
     if not browserFrame then return false end
+    -- Every flat colour texture inside the browser (frame stacks 01.12.2026: card edges, tab
+    -- line, search fields, progress bars had no fixed key). Pictures (icons, talents) are set
+    -- with SetTexture and never come through here.
     local parent = tex:GetParent()
     if not parent then return false end
-    local isKey = false
-    for _, k in ipairs(KEYS) do if parent[k] == tex then isKey = true break end end
-    -- Also: the surfaces of a search box (unnamed textures on an EditBox) and of a progress bar
-    -- whose "track" is a frame holding lane and fill (frame stacks 01.12.2026).
-    if not isKey then
-        if type(parent.IsObjectType) == "function" and parent:IsObjectType("EditBox") then
-            isKey = true
-        else
-            local gp = parent:GetParent()
-            isKey = gp ~= nil and gp.track == parent
-        end
-    end
-    if not isKey then return false end
     local f = parent
     for _ = 1, 12 do
         if f == browserFrame then return true end
