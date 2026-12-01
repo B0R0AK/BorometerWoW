@@ -655,7 +655,9 @@ function UI.SectionCard(parent, headH)
     band:SetClipsChildren(true)
     local inner = CreateFrame("Frame", nil, band)
     inner:SetAllPoints(card)
-    Theme:Plate(inner, { radius = R.popover, fill = C.pitch, alpha = 0.42, ring = false, lit = true, inset = 1 })
+    -- No light edge in the band: under the card's ring it read as a second, shorter top line
+    -- (tested 01.12.2026).
+    Theme:Plate(inner, { radius = R.popover, fill = C.pitch, alpha = 0.42, ring = false, inset = 1 })
     local line = inner:CreateTexture(nil, "ARTWORK")
     line:SetTexture(Theme.bar)
     local c = C.hair

@@ -217,16 +217,18 @@ local function buildGeneral()
     s.section("Sprache", "Wirkt nach dem Neuladen")
     local startLang = ns.Config:Get("general").language
     local langNote
-    s.row("Sprache", UI.Choice(f, { { "auto", "Automatisch" }, { "de", "Deutsch" }, { "en", "English" } },
+    local langChoice = s.row("Sprache", UI.Choice(f, { { "auto", "Automatisch" }, { "de", "Deutsch" }, { "en", "English" } },
         cfgGet("general", "language"), cfgSet("general", "language"), function()
             s.refresh()
             if langNote then langNote:SetShown(ns.Config:Get("general").language ~= startLang) end
         end))
-    local reloadLang = s.button("Neu laden", 120, ReloadUI, 170)
+    -- The reload button sits beside the choice, so the card has no empty row for it (tested
+    -- 01.12.2026: a gap under the language while the button was hidden).
+    local reloadLang = ns.UI.Button(langChoice, "Neu laden", 120, ReloadUI)
     reloadLang:SetHot(true)
+    reloadLang:SetPoint("LEFT", langChoice, "RIGHT", 12, 0)
     langNote = reloadLang
     langNote:SetShown(false)
-    s.skip(34)
 
     -- One scale (wish 01.12.2026: "einfach eine allgemeine Skalierungsoption", not three modes):
     -- the value is set straight on the interface, also below Blizzard's 0.64; "Blizzard" in the
@@ -1125,7 +1127,8 @@ local function buildProfiles()
     s.section("Export", "Kurz wie im Edit Mode: nur, was vom Standard abweicht. Anklicken, Strg+C")
     local out = UI.TextArea(f, s.inner, 70)
     local scope = "all"
-    s.row("Bereich", UI.Choice(f, Cfg.EXPORT_SCOPES, function() return scope end, function(v) scope = v end))
+    -- A dropdown: five scopes side by side ran past the card (tested 01.12.2026).
+    s.row("Bereich", UI.Dropdown(f, 220, Cfg.EXPORT_SCOPES, function() return scope end, function(v) scope = v end))
     s.button("Text erzeugen", 140, function()
         local ok, str, why = pcall(Cfg.ExportProfile, Cfg, scope)
         if not ok then return say(L("Export fehlgeschlagen: ") .. tostring(str)) end
