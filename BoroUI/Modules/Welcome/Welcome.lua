@@ -5,7 +5,8 @@ local L = ns.L
 -- (wish 01.12.2026). A base profile is a shared profile ("Heiler", "Schaden", "Tank") made once
 -- from BoroUI's defaults plus a few role settings; every character that picks the role uses the
 -- same profile (changes there apply to all of them). Settings not named here stay defaults, so a
--- preset is small and follows new defaults. The welcome shows once per character; it can be
+-- preset is small and follows new defaults. Since 01.12.2026 a preset also places BoroUI's frames
+-- for the role (movers), and the first reload after the choice places skinned addons (Details). The welcome shows once per character; it can be
 -- opened again with /boro welcome or from the profile page.
 local W = {}
 ns.Welcome = W
@@ -23,11 +24,22 @@ W.PRESETS = {
             "Deine HoTs auf der Gruppe" },
         data = {
             ownframes = { partyStyle = "tiles", partyDir = "horizontal", partyPerRow = 5, partyAlways = true,
-                healPrediction = true, threat = true, text = "percent",
-                frames = { party = { width = 120, health = 44, power = 4, showName = true, showHealth = true } } },
-            dispelglow = { enabled = true, mode = "mine", area = "health", raid = true },
+                healPrediction = true, threat = true, text = "percent", groupGap = 4,
+                cast = { player = true, target = true, focus = false, height = 14 },
+                frames = { party = { width = 124, health = 46, power = 4, showName = true, showHealth = true },
+                    player = { width = 220, health = 24 }, target = { width = 220, health = 24 } } },
+            dispelglow = { enabled = true, mode = "mine", area = "health", raid = true, healthWash = 0.65 },
             groupdebuffs = { enabled = true, size = 18, max = 3, mode = "mine" },
             groupbuffs = { enabled = true, size = 16, max = 5, onlyMine = true },
+            -- The group in the middle above the bars, player and target out to the sides.
+            movers = {
+                Unit_party = { "CENTER", "CENTER", -320, -150, 2 },
+                Unit_player = { "CENTER", "CENTER", -420, -300, 2 },
+                Unit_target = { "CENTER", "CENTER", 420, -300, 2 },
+                Unit_tot = { "CENTER", "CENTER", 600, -300, 2 },
+                Unit_focus = { "CENTER", "CENTER", 420, -200, 2 },
+                Unit_pet = { "CENTER", "CENTER", -420, -350, 2 },
+            },
         },
     },
     dps = {
@@ -39,11 +51,22 @@ W.PRESETS = {
             "Schlanke Gruppenliste" },
         data = {
             ownframes = { partyStyle = "list", threat = true,
-                auras = { target = true, focus = true, size = 24, perRow = 8, max = 16, onlyMine = true },
-                cast = { player = true, target = true, focus = true, height = 16 },
-                frames = { target = { width = 260, health = 30 }, focus = { width = 200 } } },
+                auras = { target = true, focus = true, size = 26, perRow = 8, max = 16, onlyMine = true },
+                cast = { player = true, target = true, focus = true, height = 18 },
+                frames = { player = { width = 230, health = 26 }, target = { width = 270, health = 32 },
+                    focus = { width = 200, health = 22 }, party = { width = 160, health = 20 } } },
             dispelglow = { enabled = true, mode = "mine", area = "health" },
+            groupdebuffs = { enabled = true, size = 16, max = 2, mode = "dispellable" },
             groupbuffs = { enabled = false },
+            -- Player and target close to the middle, focus above the target, the group on the left.
+            movers = {
+                Unit_player = { "CENTER", "CENTER", -260, -200, 2 },
+                Unit_target = { "CENTER", "CENTER", 270, -200, 2 },
+                Unit_tot = { "CENTER", "CENTER", 470, -200, 2 },
+                Unit_focus = { "CENTER", "CENTER", 270, -90, 2 },
+                Unit_pet = { "CENTER", "CENTER", -260, -250, 2 },
+                Unit_party = { "LEFT", "LEFT", 30, 60, 2 },
+            },
         },
     },
     tank = {
@@ -54,11 +77,24 @@ W.PRESETS = {
         points = { "Bedrohung an allen Fenstern", "Große Spieler- und Zielfenster", "Alle Debuffs am Ziel",
             "Bossfenster für mehrere Gegner" },
         data = {
-            ownframes = { partyStyle = "list", threat = true, boss = true, healPrediction = true,
-                auras = { target = true, focus = true, size = 22, perRow = 8, max = 20, onlyMine = false },
-                frames = { player = { width = 250, health = 30 }, target = { width = 250, health = 30 } } },
+            ownframes = { partyStyle = "list", threat = true, boss = true, healPrediction = true, groupGap = 6,
+                auras = { target = true, focus = true, size = 24, perRow = 10, max = 20, onlyMine = false },
+                cast = { player = true, target = true, focus = true, height = 16 },
+                frames = { player = { width = 250, health = 32 }, target = { width = 250, health = 32 },
+                    boss = { width = 190, health = 24 }, party = { width = 160, health = 20 } } },
             dispelglow = { enabled = true, mode = "mine", area = "health" },
+            groupdebuffs = { enabled = true, size = 16, max = 3, mode = "all" },
             groupbuffs = { enabled = false },
+            -- Player and target big in the middle, bosses right of the target, the group on the left.
+            movers = {
+                Unit_player = { "CENTER", "CENTER", -280, -170, 2 },
+                Unit_target = { "CENTER", "CENTER", 280, -170, 2 },
+                Unit_tot = { "CENTER", "CENTER", 480, -170, 2 },
+                Unit_focus = { "CENTER", "CENTER", 280, -60, 2 },
+                Unit_pet = { "CENTER", "CENTER", -280, -225, 2 },
+                Unit_boss = { "RIGHT", "RIGHT", -300, 140, 2 },
+                Unit_party = { "LEFT", "LEFT", 30, 60, 2 },
+            },
         },
     },
 }
@@ -239,6 +275,8 @@ function W.Choose(role)
     end
     if not W.UseRole(role) then return end
     seen()[ns.charKey] = true
+    BorometerDB.placeAddons = BorometerDB.placeAddons or {}
+    BorometerDB.placeAddons[ns.charKey] = role
     if win then win:Hide() end
     ns.UI.AskReload(L("Das Profil „%s“ ist gewählt. Damit es wirkt, muss die Oberfläche neu geladen werden."):format(W.ProfileName(role)))
 end
@@ -251,10 +289,46 @@ function W.Open()
     win:Raise()
 end
 
+-- Other addons BoroUI skins get a fitting place once, after the reload that follows the choice
+-- of a base profile (the choice leaves a note; nothing moves otherwise). Only where the addon has
+-- a way to keep the place: Details (its windows save their position through its own function).
+W.ADDON_PLACES = {
+    -- Details: window 1 bottom right above the bars; a second window linked below follows it.
+    Details = function()
+        local D = rawget(_G, "Details")
+        if not (D and type(D.GetInstance) == "function" and type(D.tabela_instancias) == "table") then return end
+        local w1, w2 = D:GetInstance(1), D:GetInstance(2)
+        if not (w1 and w1.baseframe) then return end
+        local below = 0
+        if w2 and w2.baseframe and type(w2.IsEnabled) == "function" and w2:IsEnabled() then
+            below = (w2.baseframe:GetHeight() or 0) + 26
+        end
+        w1.baseframe:ClearAllPoints()
+        w1.baseframe:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -24, 210 + below)
+        if type(w1.SaveMainWindowPosition) == "function" then pcall(w1.SaveMainWindowPosition, w1) end
+        if below > 0 and type(w2.SaveMainWindowPosition) == "function" then pcall(w2.SaveMainWindowPosition, w2) end
+    end,
+}
+
+local function placeAddons()
+    local todo = BorometerDB.placeAddons and BorometerDB.placeAddons[ns.charKey]
+    if not todo then return end
+    BorometerDB.placeAddons[ns.charKey] = nil
+    for addon, fn in pairs(W.ADDON_PLACES) do
+        if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(addon) then
+            ns.Debug.Guard("Welcome:" .. addon, fn)
+        end
+    end
+end
+W.PlaceAddons = placeAddons
+
 -- First start of BoroUI on this character: the welcome, a moment after the world is in.
 local owner = {}
 ns.Events:Register("PLAYER_ENTERING_WORLD", owner, function()
     ns.Events:Unregister("PLAYER_ENTERING_WORLD", owner)
+    if BorometerDB and C_Timer and C_Timer.After then
+        C_Timer.After(5, function() if not InCombatLockdown() then ns.Debug.Guard("Welcome", placeAddons) end end)
+    end
     if not BorometerDB or seen()[ns.charKey] then return end
     if C_Timer and C_Timer.After then
         C_Timer.After(3, function()

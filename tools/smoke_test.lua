@@ -3353,6 +3353,18 @@ test("base profiles and the welcome screen", function()
     BorometerDB.profiles[name].ownframes.partyStyle = "list"
     W.UseRole("healer")
     assert(BorometerDB.profiles[name].ownframes.partyStyle == "list", "an existing base profile is kept")
+    assert(BorometerDB.profiles[name].movers and BorometerDB.profiles[name].movers.Unit_party, "role layout in the preset")
+    -- After the choice, the next login places Details once.
+    local saved1, placed = nil, false
+    local bf = CreateFrame("Frame")
+    Details = { tabela_instancias = {}, GetInstance = function(_, id) if id == 1 then return { baseframe = bf,
+        SaveMainWindowPosition = function() saved1 = true end } end end }
+    S.loaded = { Details = true }
+    BorometerDB.placeAddons = { [ns.charKey] = "healer" }
+    W.PlaceAddons()
+    assert(saved1 and bf.points and bf.points[1][1] == "BOTTOMRIGHT", "Details placed and saved")
+    assert(not BorometerDB.placeAddons[ns.charKey], "only once")
+    Details, S.loaded = nil, nil
     -- Choosing asks for the reload (a window with "Jetzt neu laden"), it does not reload by itself.
     S.reloaded = false
     W.Choose("tank")
