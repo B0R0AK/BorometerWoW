@@ -185,7 +185,7 @@ function OF.ReportBuffs(arg)
         end
     end
     if not any then P("Keine Buff-Zeitleiste und keine Buff-Färbung eingerichtet.") end
-    if OF.buffTestMode then P(("Testmodus aktiv: %s (/bm bars test off)"):format(OF.buffTestMode)) end
+    if OF.buffTestMode then P(("Testmodus aktiv: %s (/boro bars test off)"):format(OF.buffTestMode)) end
     -- Which of the IDs is on the player now (out of combat the player's own auras are plain).
     if C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID and not InCombatLockdown() then
         local seen = {}

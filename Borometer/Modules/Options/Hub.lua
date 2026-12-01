@@ -141,7 +141,7 @@ local function build()
     bags:Refresh()
     local help = Theme:Text(menu, nil, C.dimmer, "hint")
     help:SetPoint("BOTTOMLEFT", 16, 12)
-    help:SetText(L("Alle Befehle: /bm help"))
+    help:SetText(L("Alle Befehle: /boro help"))
 end
 
 -- The menu became the settings window (Settings.lua, wish 30.11.2026); /bm, the compartment and

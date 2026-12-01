@@ -255,7 +255,7 @@ local function buildGeneral()
     s.skip(34)
 
     s.section("Befehle")
-    s.note("/bm öffnet dieses Fenster, /bm help listet alle Befehle, /rl lädt die Oberfläche neu.")
+    s.note("/boro öffnet dieses Fenster, /boro help listet alle Befehle, /rl lädt die Oberfläche neu.")
     return s.finish()
 end
 
@@ -386,8 +386,8 @@ local function buildWindows()
         character)
 
     s.section("Fenster anderer Addons", "Dungeon Journal, Auctionator, Chattynator und andere")
-    s.note("Maus über das Fenster halten und /bm skin add eingeben: das Fenster bekommt den BoroUI-Skin, "
-        .. "auch nach dem Neuladen. /bm skin remove zeigt die Liste, /bm skin remove <Name> nimmt eines heraus.")
+    s.note("Maus über das Fenster halten und /boro skin add eingeben: das Fenster bekommt den BoroUI-Skin, "
+        .. "auch nach dem Neuladen. /boro skin remove zeigt die Liste, /boro skin remove <Name> nimmt eines heraus.")
 
     s.section("Darstellung", "Für alle Fenster oder für eines allein")
     s.row("Fenster", UI.Dropdown(f, 240, function()
@@ -796,12 +796,17 @@ local function buildOwnFrames()
         function() apply() s.refresh() end, function() return tint().color == "custom" end))
     s.row("Färbt", UI.Choice(f, OF.TINT_MODES or {}, tg("mode"), ts("mode"), apply))
 
-    s.section("Weitere Fenster", "Ein- und Ausschalten wirkt nach /reload")
+    -- Order (menu revision 01.12.2026): which frames exist, how the group is laid out, its auras,
+    -- the dispel colour, then bosses. Before, all of it sat under "Weitere Fenster".
+    s.section("Fenster an und aus", "Ein- und Ausschalten wirkt nach /reload")
     s.check("Begleiter", og("pet"), os_("pet"))
     s.check("Gruppe (ich und 1–4)", og("party"), os_("party"))
     s.check("Mich in der Gruppe zeigen", og("partySelf"), os_("partySelf"))
     s.check("Gruppenfenster immer zeigen, auch allein (mit mir)", og("partyAlways"), os_("partyAlways"))
-    -- Party as tiles like Blizzard's raid-style party frames.
+    s.check("Gruppe auch im Schlachtzug zeigen", og("partyInRaid"), os_("partyInRaid"))
+    s.check("Bossfenster (1–5)", og("boss"), os_("boss"))
+
+    s.section("Gruppe", "Liste oder Kacheln wie Blizzards Raidfenster")
     s.row("Gruppe als", UI.Choice(f, { { "list", "Liste" }, { "tiles", "Kacheln" } }, og("partyStyle"), os_("partyStyle"), apply))
     s.row("Kacheln", UI.Choice(f, { { "horizontal", "Nebeneinander" }, { "vertical", "Untereinander" } },
         og("partyDir"), os_("partyDir"), apply))
@@ -809,16 +814,10 @@ local function buildOwnFrames()
     s.row("Abstand", UI.Stepper(f, function() local o = ns.Config:Get("ownframes") return o.partyGap or o.groupGap or 8 end,
         os_("partyGap"), 0, 60, 1, px, apply, { edit = true }))
     s.button("Wie Blizzards Raidfenster", 200, function() OF.ApplyTilePreset() s.refresh() end)
-    s.skip(32)
-    -- Frames coloured by a dispellable debuff (Modules/OwnFrames/DispelGlow.lua).
-    local function dg(k) return cfgGet("dispelglow", k) end
-    local function ds(k) return cfgSet("dispelglow", k) end
-    local function dApply() if OF.DispelGlow then OF.DispelGlow.Apply() end s.refresh() end
-    s.check("Fenster färben sich nach entfernbarem Debuff", dg("enabled"), ds("enabled"), dApply)
-    s.row("Färben bei", UI.Choice(f, { { "mine", "Nur meine Klasse" }, { "dispellable", "Alle entfernbaren" } },
-        dg("mode"), ds("mode"), dApply))
-    s.check("Auch Blizzards Schlachtzugsfenster färben", dg("raid"), ds("raid"), dApply)
-    -- Debuffs beside the party rows (Modules/OwnFrames/GroupAuras.lua).
+    s.skip(34)
+
+    -- Debuffs and buffs beside the party rows (Modules/OwnFrames/GroupAuras.lua).
+    s.section("Auren an der Gruppe", "Neben jeder Gruppenzeile; im Designer lassen sie sich frei setzen und filtern")
     local function gg(k) return cfgGet("groupdebuffs", k) end
     local function gs(k) return cfgSet("groupdebuffs", k) end
     local function gApply() if OF.GroupAuras then OF.GroupAuras.Apply() end s.refresh() end
@@ -838,8 +837,18 @@ local function buildOwnFrames()
     s.row("Buffs je Zeile", UI.Stepper(f, bg("max"), bs("max"), 1, 8, 1, tostring, gApply))
     s.row("Buff-Größe", UI.Stepper(f, bg("size"), bs("size"), 12, 36, 1, px, gApply))
     s.row("Buffs an der Seite", UI.Choice(f, { { "left", "Links" }, { "right", "Rechts" }, { "inside", "Innen" } }, bg("side"), bs("side"), gApply))
-    s.check("Gruppe auch im Schlachtzug zeigen", og("partyInRaid"), os_("partyInRaid"))
-    s.check("Bossfenster (1–5)", og("boss"), os_("boss"))
+
+    -- Frames coloured by a dispellable debuff (Modules/OwnFrames/DispelGlow.lua).
+    s.section("Debuff-Färbung", "Fenster nehmen die Farbe eines entfernbaren Debuffs an; sie liegt über der Buff-Färbung")
+    local function dg(k) return cfgGet("dispelglow", k) end
+    local function ds(k) return cfgSet("dispelglow", k) end
+    local function dApply() if OF.DispelGlow then OF.DispelGlow.Apply() end s.refresh() end
+    s.check("Fenster färben sich nach entfernbarem Debuff", dg("enabled"), ds("enabled"), dApply)
+    s.row("Färben bei", UI.Choice(f, { { "mine", "Nur meine Klasse" }, { "dispellable", "Alle entfernbaren" } },
+        dg("mode"), ds("mode"), dApply))
+    s.check("Auch Blizzards Schlachtzugsfenster färben", dg("raid"), ds("raid"), dApply)
+
+    s.section("Boss und Ort", "Bossfenster und das Verschieben aller Einheitenfenster")
     s.row("Abstand der Bossfenster", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 60, 1, px, apply, { edit = true }))
     s.button("Verschieben", 140, function()
         if ns.Hub then ns.Hub:ToggleMovers() end
@@ -1313,7 +1322,7 @@ local function build()
     edit:SetPoint("LEFT", reload, "RIGHT", 6, 0)
     local foot = Theme:Text(side, nil, C.dimmer, "hint")
     foot:SetPoint("BOTTOMLEFT", 16, 16)
-    foot:SetText(L("/bm help · /rl · Build %s"):format(ns.build or "?"))
+    foot:SetText(L("/boro help · /rl · Build %s"):format(ns.build or "?"))
 
     -- Page head.
     title = Theme:Display(frame, "section", C.text)

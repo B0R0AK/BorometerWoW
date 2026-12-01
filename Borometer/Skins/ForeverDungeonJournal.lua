@@ -109,7 +109,7 @@ end
 local function skin(f)
     local title = findTitle(f)
     Skin.Window(f, { noTitle = true, title = title })
-    -- "/bm skin add" may have given the window the generic skin first; the title ink then still
+    -- "/boro skin add" may have given the window the generic skin first; the title ink then still
     -- has to be set here.
     Skin.TitleFont(title)
     inner(f)

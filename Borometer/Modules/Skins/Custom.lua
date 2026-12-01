@@ -2,10 +2,10 @@ local _, ns = ...
 local L = ns.L
 
 -- Skins for windows of other addons (wish 30.11.2026: Dungeon Journal, Auctionator, Chattynator).
--- Their code is not at hand here, so the player picks the window: "/bm skin add" with the mouse
+-- Their code is not at hand here, so the player picks the window: "/boro skin add" with the mouse
 -- over it gives the top-level window under the pointer the generic window skin (Skin.Window) and
 -- remembers its name; it is skinned again on every login as soon as it exists.
--- "/bm skin remove <name>" forgets it (Blizzard's look returns after /reload).
+-- "/boro skin remove <name>" forgets it (Blizzard's look returns after /reload).
 local Skin = ns.Skin
 
 ns.Config:Register("customSkins", { names = {} })
@@ -41,12 +41,12 @@ function Skin.AddCustom()
     local f = windowUnderMouse()
     local name = f and f:GetName()
     if not name or name:find("^Borometer") then
-        ns.Debug.Print(L("Kein benanntes Fenster unter der Maus. Maus über das Fenster halten und /bm skin add eingeben."))
+        ns.Debug.Print(L("Kein benanntes Fenster unter der Maus. Maus über das Fenster halten und /boro skin add eingeben."))
         return
     end
     cfg().names[name] = true
     apply(name)
-    ns.Debug.Print(L("Skin für %s gespeichert (entfernen: /bm skin remove %s)."):format(name, name))
+    ns.Debug.Print(L("Skin für %s gespeichert (entfernen: /boro skin remove %s)."):format(name, name))
 end
 
 function Skin.RemoveCustom(name)

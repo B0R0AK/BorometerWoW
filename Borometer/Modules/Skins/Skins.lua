@@ -300,7 +300,7 @@ end
 -- `/bm skin <name> on|off`
 function M:Set(name, state)
     if not ns.Skin:SetEnabled(name, state) then
-        ns.Debug.Print(L("Unbekannter Skin: %s (Liste: /bm skins list)"):format(tostring(name)))
+        ns.Debug.Print(L("Unbekannter Skin: %s (Liste: /boro skins list)"):format(tostring(name)))
         return
     end
     ns.Debug.Print(L("Skin %s %s, wirkt nach /reload."):format(name, state and L("an") or L("aus")))

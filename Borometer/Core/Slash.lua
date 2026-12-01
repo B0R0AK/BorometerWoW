@@ -1,7 +1,11 @@
 local _, ns = ...
 
-SLASH_BOROMETER1 = "/borometer"
+-- /boro is the command since the rename to BoroUI (01.12.2026); /bm and /borometer stay as
+-- aliases so old macros keep working.
+SLASH_BOROMETER1 = "/boro"
 SLASH_BOROMETER2 = "/bm"
+SLASH_BOROMETER3 = "/borometer"
+SLASH_BOROMETER4 = "/boroui"
 
 -- /rl reloads the interface (wish 30.11.2026), like /reload. Another addon that also claims /rl
 -- may win; then /reload still works.
@@ -9,25 +13,25 @@ SLASH_BOROMETERRELOAD1 = "/rl"
 SlashCmdList.BOROMETERRELOAD = function() ReloadUI() end
 
 local help = {
-    "/bm ring [demo] - Auswertung (Glutring) zeigen, demo = Testdaten",
-    "/bm unlock - eigene Frames (XP-Balken, Auswertung) verschieben an/aus",
-    "/bm scale <0.4-1.15|auto|off> - UI-Skalierung, auto = pixelgenau",
-    "/bm - BoroUI-Menü, /bm help - diese Liste, /rl - Oberfläche neu laden",
-    "/bm meter - Darstellung des Damage Meters (Farben, eigene Zeile, Schrift, Kopf)",
-    "/bm frames - Spieler-, Ziel- und Ziel-des-Ziels-Fenster",
-    "/bm xp - Erfahrungsbalken: Größe, Text, Farbe",
-    "/bm minimap - Form der Minimap und ihre Knöpfe (/bm minimap debug: Maße für die Fehlersuche, /bm minimap pins: Addon-Markierungen)",
-    "/bm tray - Inhalt der Addon-Tasche auflisten (Fehlersuche)",
-    "/bm bars - Buff-Zeitleisten und Buff-Färbung prüfen; /bm bars test all|spell|mine|off - Filter testweise lockern",
-    "/bm skins - Skins einzeln an/aus (Fenster), /bm skins list - Liste im Chat",
-    "/bm skin <name> on|off - einen Skin schalten (wirkt nach /reload)",
-    "/bm skin add - Fenster unter der Maus bekommt den BoroUI-Skin (auch fremde Addons), /bm skin remove <name>",
-    "/bm windows reset - gemerkte Fensterpositionen löschen",
-    "/bm windows mod <none|shift|ctrl|alt> - Taste zum Ziehen von Fenstern",
-    "/bm module <name> on|off - Modul schalten",
-    "/bm modules - Module auflisten",
-    "/bm resetpos - Positionen zurücksetzen",
-    "/bm reset - Profil zurücksetzen (lädt neu)",
+    "/boro ring [demo] - Auswertung (Glutring) zeigen, demo = Testdaten",
+    "/boro unlock - eigene Frames (XP-Balken, Auswertung) verschieben an/aus",
+    "/boro scale <0.4-1.15|auto|off> - UI-Skalierung, auto = pixelgenau",
+    "/boro - BoroUI-Menü, /boro help - diese Liste, /rl - Oberfläche neu laden",
+    "/boro meter - Darstellung des Damage Meters (Farben, eigene Zeile, Schrift, Kopf)",
+    "/boro frames - Spieler-, Ziel- und Ziel-des-Ziels-Fenster",
+    "/boro xp - Erfahrungsbalken: Größe, Text, Farbe",
+    "/boro minimap - Form der Minimap und ihre Knöpfe (/boro minimap debug: Maße für die Fehlersuche, /boro minimap pins: Addon-Markierungen)",
+    "/boro tray - Inhalt der Addon-Tasche auflisten (Fehlersuche)",
+    "/boro bars - Buff-Zeitleisten und Buff-Färbung prüfen; /boro bars test all|spell|mine|off - Filter testweise lockern",
+    "/boro skins - Skins einzeln an/aus (Fenster), /boro skins list - Liste im Chat",
+    "/boro skin <name> on|off - einen Skin schalten (wirkt nach /reload)",
+    "/boro skin add - Fenster unter der Maus bekommt den BoroUI-Skin (auch fremde Addons), /boro skin remove <name>",
+    "/boro windows reset - gemerkte Fensterpositionen löschen",
+    "/boro windows mod <none|shift|ctrl|alt> - Taste zum Ziehen von Fenstern",
+    "/boro module <name> on|off - Modul schalten",
+    "/boro modules - Module auflisten",
+    "/boro resetpos - Positionen zurücksetzen",
+    "/boro reset - Profil zurücksetzen (lädt neu)",
 }
 
 SlashCmdList.BOROMETER = function(msg)
