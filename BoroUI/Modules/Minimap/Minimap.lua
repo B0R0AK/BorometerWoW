@@ -137,6 +137,42 @@ end
 
 -- Zoom buttons: Blizzard anchors them to the square's bottom right; on wide shapes that is in the
 -- cropped stripe (tested 30.11.2026). They go into the bottom right corner of our rim.
+-- Zygor's minimap icon (it stays out of the tray: Zygor measures it, Tray.lua). Zygor puts it on
+-- the round map's edge; on BoroUI's square or wide map that is outside or in the cropped stripe
+-- (tested 01.12.2026: "ich weiss nicht wo der Minimap-Button hin ist"). It goes into the bottom
+-- left corner of our rim and is held there when Zygor places it again (its drag around the map).
+local zygorBusy = false
+local function placeZygor()
+    local icon = rawget(_G, "ZygorGuidesViewerMapIcon")
+    if not Skin.IsWidget(icon) or not border then return end
+    local function put()
+        if zygorBusy then return end
+        zygorBusy = true
+        icon:ClearAllPoints()
+        icon:SetPoint("BOTTOMLEFT", border, "BOTTOMLEFT", 6, 6)
+        zygorBusy = false
+    end
+    if not M.zygorHooked then
+        M.zygorHooked = true
+        hooksecurefunc(icon, "SetPoint", put)
+    end
+    icon:SetFrameLevel(Minimap:GetFrameLevel() + 6)
+    put()
+end
+M.PlaceZygor = placeZygor
+-- Zygor builds its icon during its own (threaded) start, after ours: placed again once the world
+-- is in and a few seconds later.
+local zygorOwner = {}
+ns.Events:Register("PLAYER_ENTERING_WORLD", zygorOwner, function()
+    if not (C_AddOns and C_AddOns.IsAddOnLoaded and (C_AddOns.IsAddOnLoaded("ZygorGuidesViewerForever")
+        or C_AddOns.IsAddOnLoaded("ZygorGuidesViewer"))) then return end
+    for _, t in ipairs({ 1, 5, 15 }) do
+        if C_Timer and C_Timer.After then
+            C_Timer.After(t, function() ns.Combat:Defer(ns.Debug.Guard, "Minimap:Zygor", placeZygor) end)
+        end
+    end
+end)
+
 local function placeZoom()
     if not border then return end
     local zin, zout = Minimap.ZoomIn, Minimap.ZoomOut
@@ -441,6 +477,7 @@ local function applyShape()
         mask()
         placeDiel()
         placeZoom()
+        placeZygor()
         arrowInset()
         pinFilter()
         fitClamp()
