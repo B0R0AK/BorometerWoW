@@ -227,21 +227,32 @@ local function buildGeneral()
             end
             o.mode = v
         end, function() s.refresh() applyScale() end))
-    s.row("Fester Wert", UI.Stepper(f, cfgGet("uiscale", "value"), cfgSet("uiscale", "value"), 0.4, 1, 0.01,
+    -- Pixel perfect times a factor: on large screens x1 is tiny; x1.5 and x2 keep lines sharp.
+    s.row("Pixelgenau mal", UI.Choice(f, { { 1, "×1" }, { 1.25, "×1,25" }, { 1.5, "×1,5" }, { 2, "×2" } },
+        cfgGet("uiscale", "factor"), function(v)
+            local o = ns.Config:Get("uiscale")
+            o.factor, o.mode = v, "auto"
+        end, function() s.refresh() applyScale() end))
+    s.row("Fester Wert", UI.Stepper(f, cfgGet("uiscale", "value"), cfgSet("uiscale", "value"), 0.3, 1, 0.01,
         function(v) return ("%.2f"):format(v) end, function()
             ns.Config:Get("uiscale").mode = "fixed"
             s.refresh()
             applyScale()
-        end))
+        end, { edit = true }))
     s.button("Blizzard-Standard (lädt neu)", 220, function() if ns.UIScale then ns.UIScale:ResetToBlizzard() end end, 170)
     s.skip(34)
     local now = s.note("")
+    local info = s.note("")
+    s.note("BoroUI setzt die Skalierung direkt auf die ganze Oberfläche, ohne Blizzards Regler zu ändern, und "
+        .. "auch unter Blizzards Grenze von 0,64. Nach Blizzards eigenen Änderungen und außerhalb des Kampfes "
+        .. "wird sie wieder gesetzt. Pixelgenau heißt: eine Einheit ist ein Bildschirmpixel, Linien sind scharf.")
     local refresh1 = s.refresh
     function s.refresh()
         refresh1()
         local blizz = GetCVar("useUiScale") == "1" and tonumber(GetCVar("uiscale")) or nil
         now:SetText(L("Jetzt: %.2f · Blizzards Regler: %s"):format(UIParent:GetScale(),
             blizz and ("%.2f"):format(blizz) or L("aus (automatisch)")))
+        if ns.UIScale and ns.UIScale.Info then info:SetText(ns.UIScale:Info()) end
     end
 
     s.section("Größe der BoroUI-Fenster", "Minimap, Damage Meter, Einheitenfenster, Buffs und Leisten: im Edit Mode")

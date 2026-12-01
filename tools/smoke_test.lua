@@ -452,6 +452,17 @@ test("uiscale: Borometer scales UIParent only, Blizzard's slider untouched; Bliz
     assert(math.abs(UIParent:GetScale() - 0.7) < 1e-6, "fixed value wins")
     SlashCmdList.BOROMETER("scale off")
     assert(math.abs(UIParent:GetScale() - 0.9) < 1e-6, "Blizzard's slider value back at once")
+    -- Pixel perfect times a factor; 4K pixel perfect (0.356) below Blizzard's and the old limit.
+    ns.Config:Get("uiscale").factor = 1.5
+    SlashCmdList.BOROMETER("scale auto")
+    assert(math.abs(UIParent:GetScale() - 768 / 1440 * 1.5) < 1e-6, "pixel perfect x1.5")
+    ns.Config:Get("uiscale").factor = 1
+    local h0 = S.screenHeight
+    S.screenHeight = 2160
+    SlashCmdList.BOROMETER("scale auto")
+    assert(math.abs(UIParent:GetScale() - 768 / 2160) < 1e-6, "4K pixel perfect")
+    S.screenHeight = h0
+    assert(ns.UIScale:Info():find("2560"), "info line")
     SlashCmdList.BOROMETER("scale 9")
     assert(ns.Config:Get("uiscale").value == 1)
     SlashCmdList.BOROMETER("scale off")

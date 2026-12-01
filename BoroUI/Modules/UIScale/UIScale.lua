@@ -7,9 +7,16 @@ local L = ns.L
 local M = ns:NewModule("UIScale")
 ns.UIScale = M
 
-local MIN, MAX = 0.4, 1  -- above 1 the UI outgrows the screen (Edit Mode's Save out of reach)
+-- Below Blizzard's 0.64: pixel perfect on 4K is 768/2160 = 0.356. Above 1 the UI outgrows the
+-- screen (Edit Mode's Save out of reach).
+local MIN, MAX = 0.3, 1
 
-ns.Config:Register("uiscale", { mode = "off", value = 0.71 })  -- mode: off | auto | fixed
+-- mode: off (Blizzard's slider) | auto (pixel perfect times `factor`) | fixed (`value`).
+-- Pixel perfect: one interface unit is one screen pixel (768 / screen height). On large screens
+-- that is tiny; `factor` makes it bigger by whole or half steps (x1.5: every unit 1.5 pixels,
+-- x2: exactly two), so lines stay as sharp as the factor allows (redesign 01.12.2026, after the
+-- question how ElvUI scales; written here from the idea, nothing taken over).
+ns.Config:Register("uiscale", { mode = "off", value = 0.71, factor = 1 })
 
 -- Sizes of Borometer's own windows (wish 30.11.2026: single elements bigger or smaller). Blizzard's
 -- elements (minimap, meter, unit frames, buffs, bars, quest tracker) are sized in Edit Mode.
@@ -35,9 +42,14 @@ local function pixelPerfect()
     return 768 / height
 end
 
+M.PixelPerfect = pixelPerfect
+
 function M:Target()
     local cfg = ns.Config:Get("uiscale")
-    if cfg.mode == "auto" then return pixelPerfect() end
+    if cfg.mode == "auto" then
+        local pp = pixelPerfect()
+        return pp and pp * math.max(1, math.min(3, cfg.factor or 1))
+    end
     if cfg.mode == "fixed" then return cfg.value end
 end
 
@@ -81,6 +93,16 @@ function M:Set(arg)
         return
     end
     self:Apply()
+end
+
+-- A line for the settings page: screen, pixel perfect value, scale in use, interface size.
+function M:Info()
+    local w, h = GetPhysicalScreenSize()
+    local pp = pixelPerfect()
+    local sc = UIParent:GetScale()
+    local uw, uh = UIParent:GetWidth(), UIParent:GetHeight()
+    return L("Bildschirm %d × %d · pixelgenau %.3f · jetzt %.3f · Oberfläche %d × %d Einheiten"):format(
+        w or 0, h or 0, pp or 0, sc or 0, math.floor((uw or 0) + 0.5), math.floor((uh or 0) + 0.5))
 end
 
 -- Back to Blizzard's setting at once: UIParent takes the scale of Blizzard's slider again.
