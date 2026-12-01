@@ -376,7 +376,40 @@ end
 
 local pinErrors, lastPinError = 0, nil
 
+-- Zygor's waypoint arrow at the map's edge (ZGVMarker…Mini, anchored CENTER on Minimap with an
+-- offset on the round map's radius; tested 01.12.2026: on the wide map it stood above the band).
+-- It points somewhere, so it is not hidden but pulled towards the centre along its direction
+-- until it sits inside the visible band, each time Zygor places it.
+local zgvBusy, zgvHooked = false, setmetatable({}, { __mode = "k" })
+local function clampZygorMarker(self, point, rel, relPoint, x, y)
+    if zgvBusy or point ~= "CENTER" or rel ~= Minimap or type(x) ~= "number" or type(y) ~= "number" then return end
+    local o = ns.Config:Get("minimap")
+    local keep = shape().keep
+    if not o.square or keep >= 1 then return end
+    local band = (Minimap:GetHeight() or 0) * keep / 2 - 8
+    if band <= 0 or math.abs(y) <= band then return end
+    local k = band / math.abs(y)
+    zgvBusy = true
+    self:ClearAllPoints()
+    self:SetPoint("CENTER", Minimap, "CENTER", x * k, y * k)
+    zgvBusy = false
+end
+local function isZygorMarker(pin)
+    local ok, name = pcall(pin.GetName, pin)
+    return ok and type(name) == "string" and name:find("^ZGVMarker") ~= nil
+end
+
 local function checkPin(pin, wide, my, ms, band)
+    if isZygorMarker(pin) then
+        if not zgvHooked[pin] then
+            zgvHooked[pin] = true
+            hooksecurefunc(pin, "SetPoint", clampZygorMarker)
+            local p, rel, rp, x, y = pin:GetPoint(1)
+            clampZygorMarker(pin, p, rel, rp, x, y)
+        end
+        if pinHidden[pin] then showPin(pin) end
+        return
+    end
     local out = wide and my and outside(pin, my, ms, band) or false
     if out then
         hidePin(pin)
