@@ -73,7 +73,10 @@ local function applyWindow(win)
     local w = windows[win]
     if not w then return end
     local o = DMS.Config()
-    local card = o.chrome ~= "flat"
+    local card = o.chrome == "card"
+    -- "bare" (01.12.2026, from a picture of a meter with free rows): no card behind the rows, the
+    -- head a band of its own; the rows stand on the world.
+    local bare = o.chrome == "bare"
     local p = C.pitch
     -- On the card the head is a light band over it (like the minimap's head), flat a dark one.
     local headA = o.header == "clear" and 0 or (card and math.min(0.5, o.headerAlpha or 0.5) or (o.headerAlpha or 0.96))
@@ -85,7 +88,7 @@ local function applyWindow(win)
     Theme:SetRole(w.title, "headline", C.text, o.titleSize)
     if o.titleFont == "body" then w.title:SetFont(Theme.bodyBold, o.titleSize, Theme:Flags("")) end
     if w.border then
-        w.border:SetShown(o.border or card)
+        w.border:SetShown(not bare and (o.border or card))
         local ring = o.borderColor == "accent" and C.gold or C.hairStrong
         w.borderPlate:SetRing(ring, (o.border == false) and 0 or nil)
         -- The card: gradient at the alpha Blizzard gives its background (Edit Mode transparency).
@@ -97,12 +100,14 @@ local function applyWindow(win)
         if w.borderPlate.lit then w.borderPlate.lit:SetShown(card and w.borderPlate.fill:IsShown()) end
     end
     if w.pill then w.pill:SetShown(o.sessionPill ~= false) end
-    for _, plate in ipairs(w.controls or {}) do plate:SetShown(card) end
+    for _, plate in ipairs(w.controls or {}) do plate:SetShown(card or bare) end
+    if w.headPlate then w.headPlate:SetShown(bare and o.header ~= "clear") end
+    if bare then w.headFill:SetVertexColor(p[1], p[2], p[3], 0) end
     if w.background then
         local bg = o.windowBg == "pitch" and C.pitch or C.comb
         -- Blizzard drives this texture's alpha from Edit Mode transparency; only the colour is
         -- ours. On the card the texture is clear and the card shows that alpha instead.
-        w.background:SetColorTexture(bg[1], bg[2], bg[3], card and 0 or 1)
+        w.background:SetColorTexture(bg[1], bg[2], bg[3], (card or bare) and 0 or 1)
     end
 end
 
@@ -136,11 +141,16 @@ local function skinTitleBar(win)
     fill:SetTexture(Theme.bar)
     fill:SetAllPoints(header)
     local hair = Theme:Hairline(win, header, "bottom", C.hairStrong)
+    -- Style "bare": the head as a card band of its own.
+    local headPlate = Theme:Plate(win, { anchor = header, radius = Theme.radius.popover, grad = Theme.grad.lift1,
+        ring = C.hairStrong, keepRing = true, lit = true, layer = "BORDER" })
+    headPlate:SetShown(false)
 
     local typeDropdown, sessionDropdown = win.DamageMeterTypeDropdown, win.SessionDropdown
     DMS.Font(win.SessionTimer, "hint", C.dim)
     windows[win] = windows[win] or {}
     windows[win].headFill, windows[win].hair, windows[win].title = fill, hair, typeDropdown.TypeName
+    windows[win].headPlate = headPlate
     DMS.Font(sessionDropdown.SessionName, "label", C.inkSoft)
     DMS.Tint(typeDropdown.Arrow, C.dim, true)
 

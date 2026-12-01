@@ -84,6 +84,9 @@ function widget:SetShown(v) self.shown = v and true or false end
 function widget:GetNumChildren() return 0 end
 function widget:GetChildren() end
 function widget:SetMaskTexture(t) self.mask = t end
+function widget:CreateMaskTexture() local r = S.newWidget(); r.parent = self; return r end
+function widget:AddMaskTexture(m) self.masks = self.masks or {}; self.masks[m] = true end
+function widget:RemoveMaskTexture(m) if self.masks then self.masks[m] = nil end end
 function widget:SetColorTexture(r, g, b, a) self.color = { r, g, b, a } end
 function widget:StartMoving() self.moving = true end
 function widget:StopMovingOrSizing() self.moving = false end

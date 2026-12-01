@@ -69,7 +69,7 @@ ns.Config:Register("meter", {
     -- Added 01.12.2026 (wish: more ways to make the meter nicer):
     lightCap = 0.55,       -- brightness limit of the fill (light class colours); 1 = off
     laneColor = "comb",    -- comb | pitch | row (the row colour, faint)
-    iconStyle = "frame",   -- frame (slot with hairline) | plain | hide
+    iconStyle = "frame",   -- frame (slot with hairline) | round (circle with a metal ring) | plain | hide
     headLine = "hair",     -- line under the head: hair | accent | none
     -- Breakdown (spell rows beside the meter), added 01.12.2026; nil = like the meter.
     bdBg = "card",         -- card (metal lift) | comb | pitch
@@ -245,6 +245,7 @@ local function paint(entry, color)
         local style = o.iconStyle or "frame"
         d.iconFrame:SetAlpha(style == "hide" and 0 or 1)
         if d.iconPlate then d.iconPlate:SetShown(style == "frame") end
+        DMS.RoundIcon(d, style == "round")
     end
 
     local me = isSelf(entry) and o.self ~= "off"
@@ -368,6 +369,7 @@ function DMS.SkinEntry(entry)
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         d.iconPlate = Theme:Plate(iconFrame, { fill = C.pitch, ring = C.hairStrong, inset = -1 })
         d.iconFrame = iconFrame
+        d.icon = icon
     end
 
     hooksecurefunc(entry, "UpdateStyle", restyle)
@@ -381,6 +383,40 @@ function DMS.SkinEntry(entry)
     local color = entry.statusBarColor
     lastColor[entry] = color
     paint(entry, color)
+end
+
+-- Round icon (wish 01.12.2026, a picture of a round-icon meter): the icon cut to a circle by a
+-- mask, on a metal ring (two circles behind it: a light rim and a dark gap). Made on first use.
+local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+function DMS.RoundIcon(d, on)
+    local frame, icon = d.iconFrame, d.icon
+    if not (frame and icon) then return end
+    if on and not d.round and type(frame.CreateMaskTexture) == "function" then
+        local r = {}
+        r.mask = frame:CreateMaskTexture()
+        r.mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        r.mask:SetAllPoints(icon)
+        r.rim = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+        r.rim:SetTexture(CIRCLE)
+        r.rim:SetPoint("TOPLEFT", icon, "TOPLEFT", -3, 3)
+        r.rim:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 3, -3)
+        r.gap = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
+        r.gap:SetTexture(CIRCLE)
+        r.gap:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
+        r.gap:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+        d.round = r
+    end
+    local r = d.round
+    if not r then return end
+    if on ~= r.on then
+        r.on = on
+        if on then icon:AddMaskTexture(r.mask) else icon:RemoveMaskTexture(r.mask) end
+    end
+    local rim, gap = C.ctlEdgeHi, C.pitch
+    r.rim:SetVertexColor(rim[1], rim[2], rim[3], 1)
+    r.gap:SetVertexColor(gap[1], gap[2], gap[3], 1)
+    r.rim:SetShown(on)
+    r.gap:SetShown(on)
 end
 
 -- Re-applies the settings to every skinned row (options panel).

@@ -3468,6 +3468,38 @@ test("row designer: list, align, snap, hide texts, undo and redo", function()
     win:Hide()
 end)
 
+test("meter template Streifen: round icons, texts over a slim bar, window without card", function()
+    local DMS = ns.DamageMeterSkin
+    local m = ns.Config:Get("meter")
+    local keep = {}
+    for _, k in ipairs({ "iconStyle", "chrome", "edge", "sheen", "laneColor", "laneAlpha", "textEdge" }) do keep[k] = m[k] end
+    local entry = dmWin.rows[1]
+    entry.Icon = S.newWidget()
+    entry.Icon.Icon = tex()
+    entry:SetSize(220, 30)
+    DMS._hooked[entry] = nil
+    DMS.SkinEntry(entry)
+    DMS.RowDesigner.Preset("strip")
+    assert(m.row.on and m.row.bar.mode == "bottom" and m.iconStyle == "round" and m.chrome == "bare", "template set")
+    local d = DMS._deco[entry]
+    assert(d.round and d.round.on and entry.Icon.Icon.masks[d.round.mask], "icon cut round")
+    local np = entry.StatusBar.Name.points[1]
+    assert(np[1] == "TOPLEFT" and np[4] == 1 + 30 + 6, "name clear of the icon: " .. tostring(np[4]))
+    local regs = DMS.WindowRegions(dmWin)
+    assert(regs.headPlate.fill:IsShown() ~= false, "head band")
+    m.iconStyle = "frame"
+    DMS.ApplyRows()
+    assert(not entry.Icon.Icon.masks[d.round.mask], "square again")
+    for k, v in pairs(keep) do m[k] = v end
+    local def = ns.Config:Defaults("meter").row
+    for k, val in pairs(def) do
+        if type(val) == "table" then m.row[k] = {} for kk, vv in pairs(val) do m.row[k][kk] = vv end else m.row[k] = val end
+    end
+    entry.Icon = nil
+    DMS.ApplyRows()
+    DMS.ApplyAll()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

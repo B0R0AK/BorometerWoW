@@ -157,6 +157,21 @@ DMS.RealRow = { row = {}, spellRow = {} }  -- last seen height, width and text s
 
 local designed = setmetatable({}, { __mode = "k" })
 
+-- A text with `fromBar` measures its x offset from the bar's edges instead of the row's: beside an
+-- icon it keeps clear of it whatever the row height (the icon's automatic size follows it).
+function DMS.BarInsetX(r, e, h)
+    if not (e and e.fromBar) then return 0 end
+    if r.icon.show == false then return 0 end
+    local s = (r.icon.size or 0) > 0 and r.icon.size or h
+    local inset = s + (r.bar.gap or 2)
+    local left, right = 0, 0
+    if r.icon.side == "right" then right = inset else left = inset end
+    local p = e.point or "LEFT"
+    if p:find("LEFT$") then return left end
+    if p:find("RIGHT$") then return -right end
+    return (left - right) / 2
+end
+
 function DMS.ApplyRowDesign(entry)
     local r = layoutOf(entry)
     if not (r and r.on) then
@@ -231,7 +246,8 @@ function DMS.ApplyRowDesign(entry)
     if bar.Name then bar.Name:SetAlpha(n and n.show == false and 0 or 1) end
     if bar.Value and v then
         bar.Value:ClearAllPoints()
-        bar.Value:SetPoint(v.point, entry, v.point, v.x or 0, v.y or 0)
+        local iconShown = iconFrame and iconFrame:IsShown()
+        bar.Value:SetPoint(v.point, entry, v.point, (v.x or 0) + (iconShown and DMS.BarInsetX(r, v, h) or 0), v.y or 0)
         bar.Value:SetJustifyH(justifyOf(v.point))
     end
     local fs = bar.Name
@@ -240,7 +256,8 @@ function DMS.ApplyRowDesign(entry)
         fs:SetWidth(0)
         fs:SetWordWrap(false)
         fs:SetJustifyH(justifyOf(n.point))
-        fs:SetPoint(n.point, entry, n.point, n.x or 0, n.y or 0)
+        local iconShown = iconFrame and iconFrame:IsShown()
+        fs:SetPoint(n.point, entry, n.point, (n.x or 0) + (iconShown and DMS.BarInsetX(r, n, h) or 0), n.y or 0)
         local nh, vert = justifyOf(n.point), vertOf(n.point)
         local sameLine = v and bar.Value and vertOf(v.point) == vert
         local dy = (n.y or 0) - ((sameLine and v.y) or 0)
@@ -346,8 +363,19 @@ local function sampleName()
     return cfg().row.nameMode == "first" and "1. Boro" or "1. Boro-Nathrezim"
 end
 
+local sampleMask
 local function paintSampleIcon()
     sampleIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local round = view == "row" and cfg().iconStyle == "round"
+    if round and not sampleMask and sampleIcon:GetParent().CreateMaskTexture then
+        sampleMask = sampleIcon:GetParent():CreateMaskTexture()
+        sampleMask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        sampleMask:SetAllPoints(sampleIcon)
+    end
+    if sampleMask and round ~= sampleIcon.boroRound then
+        sampleIcon.boroRound = round
+        if round then sampleIcon:AddMaskTexture(sampleMask) else sampleIcon:RemoveMaskTexture(sampleMask) end
+    end
     if view == "spellRow" then
         local t = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(SAMPLE_SPELL)
         sampleIcon:SetTexture(t or "Interface\\Icons\\Spell_Shadow_ShadowWordPain")
@@ -380,7 +408,8 @@ end
 -- Where a text of the sample sits (scaled), from its point and offset.
 local function placeText(b, e)
     b:ClearAllPoints()
-    b:SetPoint(e.point, sample, e.point, (e.x or 0) * SCALE, (e.y or 0) * SCALE)
+    local dx = DMS.BarInsetX(row(), e, SAMPLE_H)
+    b:SetPoint(e.point, sample, e.point, ((e.x or 0) + dx) * SCALE, (e.y or 0) * SCALE)
 end
 
 -- Grid lines over the work area, aligned to the sample's top left corner.
@@ -556,7 +585,7 @@ local function dropText(key, b)
     local by = vert == "TOP" and bt or (vert == "BOTTOM" and bbm or cy)
     local e = row()[key]
     e.point = point
-    e.x = snap(math.floor((bx - ax) / SCALE + 0.5))
+    e.x = snap(math.floor((bx - ax) / SCALE + 0.5) - DMS.BarInsetX(row(), e, SAMPLE_H))
     e.y = snap(math.floor((by - ay) / SCALE + 0.5))
 end
 
@@ -605,6 +634,27 @@ function D.Redo()
     restore(nxt)
     history.last = copy(nxt)
     apply(true)
+    if refresh then refresh() end
+end
+
+-- Template "Streifen" (wish 01.12.2026, after a picture of a meter with round icons): round icon
+-- with a metal ring, name and value on one line over a slim bar, the window without a card, only
+-- its head as a band. Row height stays Edit Mode's ("Balkenhöhe" about 30 suits it).
+function D.Preset(which)
+    if which ~= "strip" then return end
+    local o = cfg()
+    view = "row"
+    o.row = o.row or {}
+    local r = o.row
+    r.on = true
+    r.icon = { show = true, side = "left", size = 0 }
+    r.bar = { mode = "bottom", h = 8, gap = 6 }
+    r.name = { point = "TOPLEFT", x = 1, y = -1, fromBar = true }
+    r.value = { point = "TOPRIGHT", x = -1, y = -1, fromBar = true }
+    o.iconStyle, o.chrome, o.edge, o.sheen = "round", "bare", false, true
+    o.laneColor, o.laneAlpha, o.textEdge = "pitch", 0.85, "shadow"
+    apply()
+    if DMS.ApplyAll then DMS.ApplyAll() end
     if refresh then refresh() end
 end
 
@@ -761,6 +811,8 @@ local function build()
     redoBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -58)
     undoBtn = UI.Button(win, "Rückgängig", 104, function() D.Undo() end)
     undoBtn:SetPoint("RIGHT", redoBtn, "LEFT", -6, 0)
+    local strip = UI.Button(win, "Vorlage „Streifen“", 150, function() D.Preset("strip") end)
+    strip:SetPoint("RIGHT", undoBtn, "LEFT", -12, 0)
 
     buildList(UI)
     canvas = CreateFrame("Frame", nil, win)

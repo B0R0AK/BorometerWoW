@@ -106,7 +106,8 @@ local function build()
         row("Bahn", UI.Stepper(panel, getter("laneAlpha"), setter("laneAlpha"), 0, 1, 0.05, pct, onChange))
         row("Bahnfarbe", UI.Choice(panel, { { "comb", "Warm" }, { "pitch", "Schwarz" }, { "row", "Zeilenfarbe" } },
             getter("laneColor"), setter("laneColor"), onChange))
-        row("Symbole", UI.Choice(panel, { { "frame", "Mit Rahmen" }, { "plain", "Ohne Rahmen" }, { "hide", "Aus" } },
+        row("Symbole", UI.Choice(panel, { { "frame", "Mit Rahmen" }, { "round", "Rund" }, { "plain", "Ohne Rahmen" },
+            { "hide", "Aus" } },
             getter("iconStyle"), setter("iconStyle"), onChange))
         row("Farbkante", UI.Stepper(panel, getter("edgeWidth"), setter("edgeWidth"), 1, 8, 1,
             function(v) return ("%d\194\160px"):format(v) end, onChange))
@@ -118,6 +119,12 @@ local function build()
         local designer = UI.Button(panel, "Zeilen-Designer öffnen", 200, function() DMS.RowDesigner.Open() end)
         designer.Refresh = designer.Refresh or function() end
         row("Anordnung", designer)
+        local strip = UI.Button(panel, "Vorlage „Streifen“", 200, function()
+            DMS.RowDesigner.Preset("strip")
+            Options:Refresh()
+        end)
+        strip.Refresh = strip.Refresh or function() end
+        row("Vorlage", strip)
         y = y - 8
 
         section("Eigene Zeile")
@@ -165,7 +172,7 @@ local function build()
         y = y - 8
 
         section("Fenster")
-        row("Stil", UI.Choice(panel, { { "card", "BoroUI-Karte" }, { "flat", "Flach" } },
+        row("Stil", UI.Choice(panel, { { "card", "BoroUI-Karte" }, { "bare", "Nur Kopf" }, { "flat", "Flach" } },
             getter("chrome"), setter("chrome"), onChange))
         row("Hintergrund", UI.Choice(panel, { { "comb", "Warm" }, { "pitch", "Schwarz" } },
             getter("windowBg"), setter("windowBg"), onChange))
