@@ -44,7 +44,36 @@ local HANDLERS = {
     SideTabButton = function(tab) Skin.SideTab(tab) end,
     TrimScrollBar = function(bar) Skin.ScrollBar(bar) end,
     InsetFrame = function(inset) Skin.Inset(inset) end,
-    -- CheckBox, Slider, Dropdown, CornerWidget, Divider: Baganator's own look stays.
+    -- Category view (wish 01.12.2026, screenshot: gold section heads and labels, thick silver
+    -- dividers). Read from Baganator's CategoryViews (Components.lua, BagLayout.lua) and
+    -- ItemViewCommon/Layouts.lua: labels and section heads are buttons with a normal font object
+    -- (GameFontNormal, gold), the section head has an arrow atlas; the divider is a texture with
+    -- the "activities-divider" atlas. Gold stays for numbers and the choice (Glut rule).
+    CategoryLabel = function(button)
+        if type(button.SetNormalFontObject) == "function" then
+            button:SetNormalFontObject(ns.Theme:FontObject("labelBold", "dim"))
+        end
+    end,
+    CategorySectionHeader = function(button)
+        if type(button.SetNormalFontObject) == "function" then
+            button:SetNormalFontObject(ns.Theme:FontObject("headline", "text"))
+        end
+        if Skin.IsWidget(button.arrow) then Skin.Tint(button.arrow, ns.Theme.color.dim, true) end
+    end,
+    Divider = function(tex)
+        local h = ns.Theme.color.hairStrong
+        tex:SetTexture(ns.Theme.bar)
+        tex:SetTexCoord(0, 1, 0, 1)
+        tex:SetVertexColor(h[1], h[2], h[3], h[4] or 1)
+        tex:ClearAllPoints()
+        tex:SetPoint("TOPLEFT", 0, -1)
+        tex:SetPoint("TOPRIGHT", 0, -1)
+        tex:SetHeight(1)
+    end,
+    Dropdown = function(dd) Skin.Dropdown(dd) end,
+    CheckBox = function(cb) Skin.CheckButton(cb) end,
+    Slider = function(slider) if Skin.Slider then Skin.Slider(slider) end end,
+    -- CornerWidget: item level and other corner texts keep Baganator's quality colours.
 }
 
 local function onRegion(details)

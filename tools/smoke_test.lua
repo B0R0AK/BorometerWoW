@@ -891,7 +891,15 @@ test("baganator: existing and new regions skinned, art stays hidden", function()
     assert(view.NineSlice.alpha == 0 and view.Bg.alpha == 0)
     view.Bg:SetAlpha(0.7)  -- Baganator's transparency setting
     assert(view.Bg.alpha == 0, "Baganator restored its background")
-    listeners[1]({ regionType = "Divider", region = S.newWidget() })  -- unknown types are ignored
+    local divider = S.newWidget()
+    listeners[1]({ regionType = "Divider", region = divider })
+    assert(divider.texture == ns.Theme.bar, "divider is a hairline")
+    local head = S.newWidget()
+    head.arrow = S.newWidget()
+    function head:SetNormalFontObject(f) self.fontObject = f end
+    listeners[1]({ regionType = "CategorySectionHeader", region = head })
+    assert(head.fontObject, "section head in Borometer type")
+    listeners[1]({ regionType = "Unknown", region = S.newWidget() })  -- unknown types are ignored
     listeners[1]("garbage")
 end)
 

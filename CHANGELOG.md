@@ -292,3 +292,4 @@
   - Knöpfe (Suche, Kopieren, Einstellungen, nach unten): Kacheln mit gedämpften Symbolen, unter der Maus hell.
   - Eingabe: ein dunkles Feld mit goldenem Rand beim Tippen.
 - BugSack: Die Sitzungszeile bekam ihre Schrift nicht (Fehler beim Setzen der Schriftfarben), dadurch blieb auch die Lücke vor „Today“. Behoben.
+- Baganator nachgebessert (Kategorie-Ansicht): Abschnittsköpfe stehen in Borometer-Schrift statt in Gold, ihre Pfeile sind gedämpft. Die Namen der Kategorien sind gedämpft. Die dicken silbernen Trenner werden Haarlinien. Kästchen, Klappmenüs und Schieberegler in Baganators Einstellungen sind im Borometer-Stil. Die Itemstufen in den Ecken behalten ihre Qualitätsfarbe.
