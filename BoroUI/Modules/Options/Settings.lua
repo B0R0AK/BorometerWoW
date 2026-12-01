@@ -386,6 +386,12 @@ local function buildWindows()
     s.note("Nutzt Blizzards Barrierefreiheits-Einstellung „Questtext-Kontrast“; ausgeschaltet kehrt dein alter Wert zurück. "
         .. "Fenster, die schon offen waren, zeigen den Hintergrund nach dem Neuladen richtig.")
 
+    s.section("Chat", "Blizzards Chatfenster im BoroUI-Look")
+    local function chat() if Skin.ApplyChat then Skin.ApplyChat() end end
+    s.row("Deckkraft", UI.Stepper(f, cfgGet("chatskin", "alpha"), cfgSet("chatskin", "alpha"), 0, 1, 0.05, pct2, chat))
+    s.check("Kopfband mit den Reitern", cfgGet("chatskin", "head"), cfgSet("chatskin", "head"), chat)
+    s.check("BoroUI-Schrift (Ausschalten wirkt nach dem Neuladen)", cfgGet("chatskin", "font"), cfgSet("chatskin", "font"), chat)
+
     s.section("Weltkarte")
     local function mapx() local m = ns:GetModule("MapExtras") if m then m:Apply() end end
     s.check("Dungeoneingänge zeigen (Blizzards Kartensymbole)", cfgGet("worldmap", "dungeons"), cfgSet("worldmap", "dungeons"), mapx)

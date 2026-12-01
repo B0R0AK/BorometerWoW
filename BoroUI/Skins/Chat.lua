@@ -1,14 +1,19 @@
 local _, ns = ...
 
--- Blizzard's standard chat (wish 01.12.2026: "Skinnen von Blizzards Standard-Chat"). Read from
--- Blizzard's FloatingChatFrame.xml/.lua (12.x):
+-- Blizzard's standard chat (wish 01.12.2026: "Skinnen von Blizzards Standard-Chat"; redesigned the
+-- same day: "sieht halbfertig aus"). Read from Blizzard's FloatingChatFrame.xml/.lua (12.x):
 --   window      ChatFrameN with the textures in CHAT_FRAME_TEXTURES (Background, the eight edge
 --               pieces, the button frame's background and edges). Blizzard fades them in on
---               mouse-over by SetAlpha (FCF_FadeInChatFrame); a post-hook keeps them at 0 and
---               hands the alpha to BoroUI's plate behind the window, so the fade stays.
+--               mouse-over by SetAlpha (FCF_FadeInChatFrame); a post-hook keeps them at 0.
 --   tabs        ChatFrameNTab: Left/Middle/Right, ActiveLeft/Middle/Right (selected, shown by
 --               FCFTab_UpdateColors), HighlightLeft/Middle/Right; the "new message" glow stays.
+--   buttons     ChatFrameNButtonFrame (cf.buttonFrame, 29 wide, beside the chat on cf.buttonSide)
+--               with the minimize button; ChatFrame1's holds ChatFrameMenuButton,
+--               ChatFrameChannelButton, the voice buttons and QuickJoinToastButton.
 --   input       ChatFrameNEditBox: named Left/Right/Mid and FocusLeft/Right/Mid pieces.
+-- The look: one card that stays (its own alpha, not Blizzard's faint fade), a head band in it
+-- carrying the tabs (like the minimap's head), the button column inside the card behind a
+-- hairline, square control plates behind the buttons, BoroUI's text type in the messages.
 -- Whisper windows that open later (FCF_OpenTemporaryWindow) are skinned when they appear.
 -- With Chattynator loaded this skin stays out (Chattynator draws the chat; Chattynator.lua).
 local Skin = ns.Skin
@@ -16,6 +21,11 @@ local Theme = ns.Theme
 local C = Theme.color
 local R = Theme.radius
 local isWidget = Skin.IsWidget
+
+ns.Config:Register("chatskin", { alpha = 0.82, font = true, head = true })
+local function cfg() return ns.Config:Get("chatskin") end
+
+local HEAD = 26   -- height of the head band above the messages (the tabs sit in it)
 
 local TEXTURES = { "Background", "TopLeftTexture", "BottomLeftTexture", "TopRightTexture", "BottomRightTexture",
     "LeftTexture", "RightTexture", "BottomTexture", "TopTexture", "ButtonFrameBackground",
@@ -25,27 +35,20 @@ local TEXTURES = { "Background", "TopLeftTexture", "BottomLeftTexture", "TopRigh
 local TAB_ART = { "Left", "Middle", "Right", "ActiveLeft", "ActiveMiddle", "ActiveRight",
     "HighlightLeft", "HighlightMiddle", "HighlightRight" }
 local EDIT_ART = { "Left", "Right", "Mid", "FocusLeft", "FocusRight", "FocusMid" }
+local BUTTONS = { "QuickJoinToastButton", "ChatFrameChannelButton", "ChatFrameToggleVoiceDeafenButton",
+    "ChatFrameToggleVoiceMuteButton", "ChatFrameMenuButton" }
 
--- Art kept at alpha 0; with `mirror` the alpha Blizzard wanted goes to a BoroUI frame instead.
+-- Art kept at alpha 0 (Blizzard fades it in on mouse-over).
 local busy = false
-local mirrors = setmetatable({}, { __mode = "k" })
 local function keepHidden(region, alpha)
     if busy or alpha == 0 then return end
     busy = true
     region:SetAlpha(0)
     busy = false
-    local m = mirrors[region]
-    -- Blizzard's chat alpha is low (DEFAULT_CHATFRAME_ALPHA, 0.25 by default); the plate shows it
-    -- stronger so the card reads, up to fully on.
-    if m then m:SetAlpha(math.min(1, (alpha or 0) * 3)) end
 end
 local hooked = setmetatable({}, { __mode = "k" })
-local function hide(region, mirror)
+local function hide(region)
     if not isWidget(region) then return end
-    if mirror then
-        mirrors[region] = mirror
-        mirror:SetAlpha(math.min(1, (region:GetAlpha() or 0) * 3))
-    end
     region:SetAlpha(0)
     if not hooked[region] then
         hooked[region] = true
@@ -53,35 +56,46 @@ local function hide(region, mirror)
     end
 end
 
--- Tabs -------------------------------------------------------------------------------------------
-local tabPlates = setmetatable({}, { __mode = "k" })
+-- Tabs: text in the head band, no plate; the selected one bright with a short gold line under it
+-- (selection carries gold, Glut rule), the others quiet, brighter under the pointer.
+local tabParts = setmetatable({}, { __mode = "k" })
 local function paintTab(tab, selected)
-    local p = tabPlates[tab]
+    local p = tabParts[tab]
     if not p then return end
     if selected == nil then selected = isWidget(tab.ActiveMiddle) and tab.ActiveMiddle:IsShown() end
-    p.on:SetShown(selected and true or false)
-    p.mark:SetShown(selected and true or false)
+    p.selected = selected and true or false
+    p.mark:SetShown(p.selected)
     local fs = tab:GetFontString()
-    if isWidget(fs) then Theme:SetRole(fs, selected and "labelBold" or "label", selected and C.lite or C.dim) end
+    if isWidget(fs) then
+        Theme:SetRole(fs, p.selected and "labelBold" or "label", (p.selected or p.over) and C.lite or C.dim)
+    end
 end
 
 local function skinTab(tab)
-    if not isWidget(tab) or tabPlates[tab] then return end
+    if not isWidget(tab) or tabParts[tab] then return end
     for _, k in ipairs(TAB_ART) do hide(tab[k]) end
     local p = {}
-    p.on = Theme:Plate(tab, { radius = R.nest, grad = Theme.grad.surfOn, ring = C.ctlEdge, inset = 3 })
-    -- A short gold line under the selected tab (selection carries gold, Glut rule).
     p.mark = tab:CreateTexture(nil, "OVERLAY")
     p.mark:SetTexture(Theme.bar)
     p.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
     p.mark:SetHeight(2)
-    p.mark:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 8, 3)
-    p.mark:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -8, 3)
-    tabPlates[tab] = p
+    p.mark:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 10, 1)
+    p.mark:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -10, 1)
+    tabParts[tab] = p
+    tab:HookScript("OnEnter", function(self) p.over = true paintTab(self, p.selected) end)
+    tab:HookScript("OnLeave", function(self) p.over = false paintTab(self, p.selected) end)
     paintTab(tab)
 end
 
--- Input --------------------------------------------------------------------------------------------
+-- Buttons: a square control plate behind each, the icon stays Blizzard's.
+local function skinButton(b)
+    if not isWidget(b) or not Skin.Once(b) then return end
+    local w = b:GetWidth() or 0
+    local inset = w > 30 and math.floor((w - 24) / 2) or 1
+    Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, inset = inset, layer = "BACKGROUND", base = -6 })
+end
+
+-- Input ----------------------------------------------------------------------------------------
 local function skinEdit(box, name)
     if not isWidget(box) or not Skin.Once(box) then return end
     for _, k in ipairs(EDIT_ART) do hide(_G[name .. k]) end
@@ -91,22 +105,101 @@ local function skinEdit(box, name)
     if isWidget(box.header) then Theme:SetRole(box.header, "labelBold", C.lite) end
 end
 
--- Window -------------------------------------------------------------------------------------------
-local done = setmetatable({}, { __mode = "k" })
+-- Window -----------------------------------------------------------------------------------------
+local cards = setmetatable({}, { __mode = "k" })
+
+-- Card edges: around the messages, up over the tab row, and over the button column on its side.
+local function placeCard(cf)
+    local k = cards[cf]
+    if not k then return end
+    local bf = cf.buttonFrame
+    local side = (isWidget(bf) and bf:IsShown() and bf:GetWidth() or 0)
+    local left, right = -6, 6
+    if side > 0 then
+        if cf.buttonSide == "right" then right = right + side + 2 else left = left - side - 2 end
+    end
+    local head = cfg().head ~= false
+    k.card:ClearAllPoints()
+    k.card:SetPoint("TOPLEFT", cf, "TOPLEFT", left, head and (HEAD + 4) or 4)
+    k.card:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", right, -6)
+    k.head:SetShown(head)
+    k.headLine:SetShown(head)
+    -- A hairline between the button column and the messages.
+    k.split:ClearAllPoints()
+    if side > 0 then
+        local x = cf.buttonSide == "right" and 4 or -4
+        k.split:SetPoint("TOP", k.card, "TOP", 0, -(head and HEAD or 0) - 4)
+        k.split:SetPoint("BOTTOM", k.card, "BOTTOM", 0, 4)
+        k.split:SetPoint("LEFT", cf, cf.buttonSide == "right" and "RIGHT" or "LEFT", x, 0)
+        k.split:Show()
+    else
+        k.split:Hide()
+    end
+end
+
+local function paintCard(cf)
+    local k = cards[cf]
+    if not k then return end
+    k.card:SetAlpha(cfg().alpha or 0.82)
+    if cfg().font ~= false and cf.GetFont then
+        local _, size = cf:GetFont()
+        if size and size > 0 then
+            cf:SetFont(Theme.body, size, "")
+            cf:SetShadowColor(0, 0, 0, 0.9)
+            cf:SetShadowOffset(1, -1)
+        end
+    end
+end
+
 local function skinFrame(cf)
-    if not isWidget(cf) or done[cf] then return end
+    if not isWidget(cf) or cards[cf] then return end
     local name = cf:GetName()
     if type(name) ~= "string" then return end
-    done[cf] = true
-    -- The card behind the messages: a frame of its own, so its alpha can follow Blizzard's fade.
-    local card = CreateFrame("Frame", nil, cf)
-    card:SetPoint("TOPLEFT", cf, "TOPLEFT", -6, 4)
-    card:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", 6, -6)
-    card:SetFrameLevel(math.max(0, cf:GetFrameLevel() - 1))
-    Theme:Plate(card, { radius = R.popover, fill = C.pitch, alpha = 0.85, ring = C.hair, keepRing = true })
-    for i, k in ipairs(TEXTURES) do hide(_G[name .. k], i == 1 and card or nil) end
+    local k = {}
+    cards[cf] = k
+    -- The card: a frame of its own under the messages, so its alpha is BoroUI's.
+    k.card = CreateFrame("Frame", nil, cf)
+    k.card:SetFrameLevel(math.max(0, cf:GetFrameLevel() - 1))
+    Theme:Plate(k.card, { radius = R.popover, grad = Theme.grad.lift1, ring = C.hairStrong, keepRing = true, lit = true })
+    -- The head band carrying the tabs, like the minimap's head.
+    k.head = k.card:CreateTexture(nil, "BORDER")
+    k.head:SetTexture(Theme.bar)
+    local h = C.pitch
+    k.head:SetVertexColor(h[1], h[2], h[3], 0.55)
+    k.head:SetPoint("TOPLEFT", k.card, "TOPLEFT", 2, -2)
+    k.head:SetPoint("TOPRIGHT", k.card, "TOPRIGHT", -2, -2)
+    k.head:SetHeight(HEAD + 2)
+    k.headLine = k.card:CreateTexture(nil, "ARTWORK")
+    k.headLine:SetTexture(Theme.bar)
+    local hs = C.hairStrong
+    k.headLine:SetVertexColor(hs[1], hs[2], hs[3], hs[4] or 1)
+    k.headLine:SetHeight(1)
+    k.headLine:SetPoint("TOPLEFT", k.head, "BOTTOMLEFT", 0, 0)
+    k.headLine:SetPoint("TOPRIGHT", k.head, "BOTTOMRIGHT", 0, 0)
+    k.split = k.card:CreateTexture(nil, "ARTWORK")
+    k.split:SetTexture(Theme.bar)
+    k.split:SetVertexColor(hs[1], hs[2], hs[3], hs[4] or 1)
+    k.split:SetWidth(1)
+    for _, t in ipairs(TEXTURES) do hide(_G[name .. t]) end
+    local bf = cf.buttonFrame
+    if isWidget(bf) then
+        bf:HookScript("OnShow", function() placeCard(cf) end)
+        bf:HookScript("OnHide", function() placeCard(cf) end)
+        -- Blizzard fades the column to 0.2 when the pointer leaves; inside the card it stays readable.
+        hooksecurefunc(bf, "SetAlpha", function(self, a)
+            if a and a < 0.6 and not self.boroBusy then
+                self.boroBusy = true
+                self:SetAlpha(0.6)
+                self.boroBusy = false
+            end
+        end)
+        bf:SetAlpha(bf:GetAlpha() or 1)
+        skinButton(bf.minimizeButton)
+    end
     skinTab(_G[name .. "Tab"])
     skinEdit(_G[name .. "EditBox"], name .. "EditBox")
+    placeCard(cf)
+    paintCard(cf)
 end
 
 local function skinAll()
@@ -114,6 +207,12 @@ local function skinAll()
     if type(CHAT_FRAMES) == "table" then
         for _, n in ipairs(CHAT_FRAMES) do skinFrame(_G[n]) end
     end
+    for _, n in ipairs(BUTTONS) do skinButton(rawget(_G, n)) end
+end
+
+-- Settings page (Settings.lua): alpha, font and head band again on every window.
+function Skin.ApplyChat()
+    for cf in pairs(cards) do placeCard(cf) paintCard(cf) end
 end
 
 Skin:Register("Chat", nil, function()
@@ -122,6 +221,13 @@ Skin:Register("Chat", nil, function()
     if type(FCFTab_UpdateColors) == "function" then hooksecurefunc("FCFTab_UpdateColors", paintTab) end
     if type(FCF_OpenTemporaryWindow) == "function" then
         hooksecurefunc("FCF_OpenTemporaryWindow", function() ns.Debug.Guard("Skin:Chat", skinAll) end)
+    end
+    -- The font size menu sets Blizzard's font again; the type follows.
+    if type(FCF_SetChatWindowFontSize) == "function" then
+        hooksecurefunc("FCF_SetChatWindowFontSize", function() ns.Debug.Guard("Skin:Chat", Skin.ApplyChat) end)
+    end
+    if type(FCF_UpdateButtonSide) == "function" then
+        hooksecurefunc("FCF_UpdateButtonSide", function(cf) ns.Debug.Guard("Skin:Chat", placeCard, cf) end)
     end
 end)
 
