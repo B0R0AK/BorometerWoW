@@ -253,6 +253,7 @@ local function updateAll(f)
     updatePower(f)
     updateAuras(f)
     updateThreat(f)
+    if M.UpdateIcons then M.UpdateIcons(f) end
 end
 
 -- Auras under target and focus. In 12.x an addon may not read the target's auras in combat at
@@ -454,8 +455,10 @@ local function layout(f)
             end
         end
     end
+    if M.LayoutIcons then M.LayoutIcons(f, o) end
 end
 
+-- (Symbols are placed by Icons.lua after the texts.)
 -- The text elements of a frame the designer knows (key -> font string).
 function M.TextElements(f)
     return { name = f.name, health = f.hpText, level = f.level, power = f.powerText }
@@ -620,6 +623,8 @@ local function build(u)
         fs:SetShadowColor(0, 0, 0, 1)
         fs:SetShadowOffset(1, -1)
     end
+    -- Symbols (role, leader, raid target, ready check, combat, resting): Icons.lua.
+    if M.BuildIcons then M.BuildIcons(f, text) end
     -- Threat edge: a 2 px ring just outside the frame, its own frame so it sits over the plates.
     local edge = CreateFrame("Frame", nil, f)
     edge:SetAllPoints(f)

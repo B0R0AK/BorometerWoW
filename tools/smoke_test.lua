@@ -1521,6 +1521,23 @@ test("designer: preview opens, an element entry moves the real frame's text", fu
     win:Hide()
 end)
 
+test("designer step 2: symbols on the frames, placed by the designer, samples in preview", function()
+    local OF = ns.OwnFramesModule
+    local f = BorometerUnit_party2
+    assert(f.icons and f.icons.role and f.icons.raidtarget, "symbols built")
+    OF.SetPreview(true)
+    assert(f.icons.role.shown, "party role symbol shows in preview")
+    assert(not BorometerUnit_player.icons.role.shown, "no role symbol on the player by default")
+    local o = OF.FrameConfig("party")
+    o.elements = { role = { x = 5, y = -4, size = 20, show = true } }
+    OF:Apply()
+    local p = f.icons.role.points and f.icons.role.points[1]
+    assert(p and p[4] == 5 and p[5] == -4, "role symbol at its designer place")
+    o.elements = nil
+    OF.SetPreview(false)
+    OF:Apply()
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")

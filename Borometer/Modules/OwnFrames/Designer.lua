@@ -20,6 +20,15 @@ local ELEMENTS = {
     { key = "level", label = "Stufe", sample = "60" },
     { key = "power", label = "Kraft-Text", sample = "100" },
 }
+-- Symbols (step 2, Icons.lua): one element each, drawn as a square sample.
+local ICON_SAMPLE = { role = "roleicon-tiny-healer", leader = "UI-HUD-UnitFrame-Player-Group-LeaderIcon",
+    raidtarget = "raid", ready = "ready", combat = "UI-HUD-UnitFrame-Player-CombatIcon",
+    resting = "UI-HUD-UnitFrame-Player-Rest-Flipbook" }
+for _, ic in ipairs(OF.ICONS or {}) do
+    ELEMENTS[#ELEMENTS + 1] = { key = ic.key, label = ic.label, icon = ic }
+end
+local LABELS = {}
+for _, el in ipairs(ELEMENTS) do LABELS[el.key] = el.label end
 
 local D = {}
 OF.Designer = D
@@ -44,9 +53,19 @@ end
 local function apply() OF:Apply() end
 
 -- Where an element sits now: its own entry, else measured on the real frame, else a default.
+local function iconOf(key)
+    for _, ic in ipairs(OF.ICONS or {}) do if ic.key == key then return ic end end
+end
+
+local function frameHeight(o)
+    return o.health + ((o.power or 0) > 0 and (o.power + 1) or 0) + 4
+end
+
 local function placeOf(key)
     local e = entry(key)
     if e and e.x then return e.x, e.y end
+    local ic = iconOf(key)
+    if ic then return OF.IconDefault(ic, settings().width, frameHeight(settings())) end
     -- Measured on the real frame only when all four edges are known (a hidden text has none;
     -- tested 01.12.2026: a missing top broke the whole preview after the first element).
     local f = realFrame(current)
@@ -61,13 +80,18 @@ local function placeOf(key)
             return math.floor(sl - fl + 0.5), math.floor(st - ft + 0.5)
         end
     end
-    local defaults = { name = { 6, -6 }, health = { 80, -6 }, level = { 120, -6 }, power = { 6, -20 } }
+    -- Defaults inside the frame, also for narrow tiles (tested 01.12.2026: texts lay outside).
+    local w = settings().width
+    local defaults = { name = { 6, -6 }, health = { math.max(6, w - 50), -6 }, level = { math.max(6, w - 22), -6 },
+        power = { 6, -(settings().health - 4) } }
     return defaults[key][1], defaults[key][2]
 end
 
 local function sizeOf(key)
     local e = entry(key)
     if e and e.size then return e.size end
+    local ic = iconOf(key)
+    if ic then return ic.size end
     local f = realFrame(current)
     local fs = f and OF.TextElements(f)[key]
     if fs then
@@ -80,6 +104,8 @@ end
 local function shownOf(key)
     local e = entry(key)
     if e and e.show ~= nil then return e.show end
+    local ic = iconOf(key)
+    if ic then return ic.default(current) end
     local o = settings()
     local map = { name = "showName", health = "showHealth", level = "showLevel", power = "showPower" }
     return o[map[key]] ~= false
@@ -113,8 +139,14 @@ drawBox = function(el)
         local x, y = placeOf(el.key)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", preview, "TOPLEFT", x * scale, y * scale)
-        b.text:SetFont(Theme.bodyBold, sizeOf(el.key) * scale, "")
-        b:SetSize(math.max(20, (b.text:GetStringWidth() or 30) + 6), sizeOf(el.key) * scale + 6)
+        if el.icon then
+            local px = sizeOf(el.key) * scale
+            b:SetSize(px + 4, px + 4)
+            b.tex:SetSize(px, px)
+        else
+            b.text:SetFont(Theme.bodyBold, sizeOf(el.key) * scale, "")
+            b:SetSize(math.max(20, (b.text:GetStringWidth() or 30) + 6), sizeOf(el.key) * scale + 6)
+        end
         b:SetAlpha(shownOf(el.key) and 1 or 0.35)
         b.plate:SetRing(picked == el.key and C.gold or C.ctlEdge)
     end
@@ -135,8 +167,22 @@ local function box(el)
     b.text = b:CreateFontString(nil, "OVERLAY")
     b.text:SetFont(Theme.bodyBold, 12, "")
     b.text:SetPoint("CENTER")
-    b.text:SetText(el.sample)
+    b.text:SetText(el.sample or "")
     b.text:SetTextColor(C.text[1], C.text[2], C.text[3])
+    if el.icon then
+        b.tex = b:CreateTexture(nil, "OVERLAY")
+        b.tex:SetPoint("CENTER")
+        local a = ICON_SAMPLE[el.key]
+        if a == "raid" then
+            b.tex:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+            if SetRaidTargetIconTexture then SetRaidTargetIconTexture(b.tex, 8) end
+        elseif a == "ready" then
+            b.tex:SetTexture(READY_CHECK_READY_TEXTURE)
+        else
+            b.tex:SetAtlas(a)
+            if el.key == "resting" then b.tex:SetTexCoord(0, 0.1666, 0, 0.1666) end
+        end
+    end
     b:SetScript("OnMouseDown", function(self)
         -- Drag first, then mark the pick (a redraw must not keep the drag from starting).
         self:StartMoving()
@@ -214,7 +260,7 @@ local function build()
         e.size = v
         if not e.x then e.x, e.y = placeOf(picked) end
         apply()
-    end, 8, 30, 1, function(v) return ("%d\194\160pt"):format(v) end, function() drawPreview() end)
+    end, 8, 40, 1, function(v) return ("%d\194\160px"):format(v) end, function() drawPreview() end)
     size:SetPoint("TOPLEFT", 270, -28)
     local reset = UI.Button(inspector, "Element zurücksetzen", 180, function()
         if picked then settings().elements[picked] = nil apply() drawPreview() refreshInspector() end
@@ -238,8 +284,7 @@ local function build()
         sizeLabel:SetShown(has)
         size:SetShown(has)
         reset:SetShown(has)
-        title:SetText(has and L(({ name = "Name", health = "Lebenstext", level = "Stufe", power = "Kraft-Text" })[picked])
-            or L("Element"))
+        title:SetText(has and L(LABELS[picked] or picked) or L("Element"))
         if has then
             show:Refresh()
             size:Refresh()

@@ -17,8 +17,10 @@ eigenen Buff. Rangfolge der Färbung: Debuff-Farbe (entfernbar) vor Buff-Farbe v
 ## Schritte
 1. **Grundlage** (01.12.2026): Element-Modell, Designer-Fenster mit vergrößerter Vorschau;
    Elemente Name, Lebenstext, Stufe, Kraft-Text: ziehen, auswählen, an/aus, Größe, zurücksetzen.
-2. **Symbole**: Rolle, Gruppenleiter, Schlachtzugsmarkierung, Bereitschaftscheck,
-   Kampf/Ausruhen. Je Symbol ein Element mit Lage, Größe, an/aus.
+2. **Symbole** (01.12.2026, `Modules/OwnFrames/Icons.lua`): Rolle, Gruppenleiter,
+   Schlachtzugsmarkierung, Bereitschaftscheck, Kampf/Ausruhen. Je Symbol ein Element mit Lage,
+   Größe, an/aus; ohne Eintrag Grundlage nach Fensterart (Rolle in der Gruppe, Leiter bei Spieler
+   und Gruppe, Markierung überall, Bereitschaft bei Spieler und Gruppe). Ereignisse, keine Abfrage.
 3. **Weitere Texte**: zusätzliche Textelemente mit Inhalt Leben (Zahl, Prozent, Fehlbetrag),
    Kraft, Name kurz, Klasse.
 4. **Weitere Balken**: zweiter Kraftbalken (Mana in Gestalt), Zeitbalken für einen bestimmten
