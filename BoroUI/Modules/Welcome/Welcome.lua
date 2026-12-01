@@ -18,6 +18,9 @@ W.PRESETS = {
         name = "Heiler",
         title = "Heiler",
         text = "Gruppe als Kacheln mit großer Lebensanzeige, eingehende Heilung und Schilde, Debuffs zum Entfernen deutlich markiert, deine HoTs auf den Gruppenfenstern.",
+        role = "HEALER",
+        points = { "Gruppe als große Kacheln", "Eingehende Heilung und Schilde", "Entfernbare Debuffs gefärbt",
+            "Deine HoTs auf der Gruppe" },
         data = {
             ownframes = { partyStyle = "tiles", partyDir = "horizontal", partyPerRow = 5, partyAlways = true,
                 healPrediction = true, threat = true, text = "percent",
@@ -31,6 +34,9 @@ W.PRESETS = {
         name = "Schaden",
         title = "Schaden",
         text = "Großes Zielfenster mit deinen Debuffs und seiner Zauberleiste, schlanke Gruppenliste, Fokus für Unterbrechungen.",
+        role = "DAMAGER",
+        points = { "Großes Zielfenster", "Deine Debuffs am Ziel", "Zauberleisten für Ziel und Fokus",
+            "Schlanke Gruppenliste" },
         data = {
             ownframes = { partyStyle = "list", threat = true,
                 auras = { target = true, focus = true, size = 24, perRow = 8, max = 16, onlyMine = true },
@@ -44,6 +50,9 @@ W.PRESETS = {
         name = "Tank",
         title = "Tank",
         text = "Bedrohung an allen Fenstern, großes Spieler- und Zielfenster, alle Debuffs am Ziel sichtbar, Bossfenster für mehrere Gegner.",
+        role = "TANK",
+        points = { "Bedrohung an allen Fenstern", "Große Spieler- und Zielfenster", "Alle Debuffs am Ziel",
+            "Bossfenster für mehrere Gegner" },
         data = {
             ownframes = { partyStyle = "list", threat = true, boss = true, healPrediction = true,
                 auras = { target = true, focus = true, size = 22, perRow = 8, max = 20, onlyMine = false },
@@ -101,58 +110,110 @@ local function seen()
     return BorometerDB.welcomed
 end
 
+-- The role symbol: Blizzard's role atlas where the client has it, else the old role sheet.
+local ROLE_ATLAS = { HEALER = "UI-LFG-RoleIcon-Healer", TANK = "UI-LFG-RoleIcon-Tank", DAMAGER = "UI-LFG-RoleIcon-DPS" }
+local function roleIcon(tex, role)
+    local atlas = ROLE_ATLAS[role]
+    local ok = atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
+    if ok then
+        tex:SetAtlas(atlas)
+    else
+        tex:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-ROLES")
+        if type(GetTexCoordsForRole) == "function" then tex:SetTexCoord(GetTexCoordsForRole(role)) end
+    end
+end
+
 local win
+local CARD_W, CARD_H = 236, 300
 local function build()
     local UI = ns.UI
-    win = UI.Dialog("Willkommen bei BoroUI", "Wähle ein Basisprofil für diesen Charakter", 760, 430, true)
+    win = UI.Dialog("Willkommen bei BoroUI", nil, 800, 500, true)
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetToplevel(true)
-    local intro = Theme:Text(win, nil, C.inkSoft, "body")
-    intro:SetPoint("TOPLEFT", 24, -64)
-    intro:SetWidth(712)
-    intro:SetJustifyH("LEFT")
+    -- Head line in Anton, a short line under it.
+    local big = Theme:Display(win, "section", C.text)
+    big:SetPoint("TOP", 0, -64)
+    big:SetText(L("Welche Rolle spielst du?"))
+    local intro = Theme:Text(win, nil, C.dim, "label")
+    intro:SetPoint("TOP", big, "BOTTOM", 0, -8)
+    intro:SetWidth(640)
+    intro:SetJustifyH("CENTER")
     intro:SetWordWrap(true)
     intro:SetText(L("BoroUI richtet Einheitenfenster, Gruppe und Auren passend zu deiner Rolle ein. Alles lässt sich danach unter /boro ändern. Ein Basisprofil teilen alle Charaktere mit derselben Rolle."))
     win.cards = {}
     local suggested = W.SuggestedRole()
+    local gap = 22
+    local x0 = (800 - (3 * CARD_W + 2 * gap)) / 2
     for i, role in ipairs(W.ORDER) do
         local p = W.PRESETS[role]
         local card = CreateFrame("Button", nil, win)
-        card:SetSize(228, 236)
-        card:SetPoint("TOPLEFT", 24 + (i - 1) * 242, -110)
-        card.plate = Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift2, ring = C.ctlEdge,
-            lit = true, keepRing = true })
+        card:SetSize(CARD_W, CARD_H)
+        card:SetPoint("TOPLEFT", x0 + (i - 1) * (CARD_W + gap), -128)
+        local hot = role == suggested
+        card.plate = Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift2,
+            ring = hot and C.gold or C.ctlEdge, lit = true, keepRing = true })
+        -- The role symbol in a round well with a ring.
+        local well = CreateFrame("Frame", nil, card)
+        well:SetSize(76, 76)
+        well:SetPoint("TOP", 0, -22)
+        well.plate = Theme:Plate(well, { radius = 38, fill = C.wellDeep, ring = hot and C.gold or C.hairStrong,
+            keepRing = true })
+        local icon = well:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(56, 56)
+        icon:SetPoint("CENTER")
+        roleIcon(icon, p.role)
         local title = Theme:Display(card, "section", C.text)
-        title:SetPoint("TOPLEFT", 16, -16)
+        title:SetPoint("TOP", well, "BOTTOM", 0, -12)
         title:SetText(L(p.title))
-        if role == suggested then
-            local tip = Theme:Text(card, nil, C.gold, "hint")
-            tip:SetPoint("TOPRIGHT", -14, -20)
-            tip:SetText(L("passt zu deiner Spezialisierung"))
-            card.plate:SetRing(C.gold)
+        if hot then
+            local pill = CreateFrame("Frame", nil, card)
+            pill:SetPoint("TOP", card, "TOP", 0, 10)
+            Theme:Plate(pill, { radius = 9, fill = C.gold, ring = false })
+            local fs = Theme:Text(pill, nil, C.inkOnGold, "hint")
+            fs:SetPoint("CENTER")
+            fs:SetText(L("Deine Spezialisierung"))
+            pill:SetSize((fs:GetStringWidth() or 100) + 20, 18)
         end
-        local body = Theme:Text(card, nil, C.dim, "label")
-        body:SetPoint("TOPLEFT", 16, -50)
-        body:SetWidth(196)
-        body:SetJustifyH("LEFT")
-        body:SetWordWrap(true)
-        body:SetText(L(p.text))
-        local pick = UI.Button(card, "Dieses Profil", 196, function() W.Choose(role) end)
-        pick:SetPoint("BOTTOMLEFT", 16, 16)
+        -- What the profile does, as short points.
+        local y = -152
+        for _, pt in ipairs(p.points or {}) do
+            local dot = card:CreateTexture(nil, "ARTWORK")
+            dot:SetTexture(Theme.bar)
+            dot:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 1)
+            dot:SetSize(5, 5)
+            dot:SetPoint("TOPLEFT", 22, y - 6)
+            local fs = Theme:Text(card, nil, C.inkSoft, "label")
+            fs:SetPoint("TOPLEFT", 34, y)
+            fs:SetWidth(CARD_W - 50)
+            fs:SetJustifyH("LEFT")
+            fs:SetWordWrap(true)
+            fs:SetText(L(pt))
+            y = y - math.max(18, (fs:GetStringHeight() or 14) + 6)
+        end
+        local pick = UI.Button(card, L("Als %s starten"):format(L(p.title)), CARD_W - 32, function() W.Choose(role) end)
+        pick:SetPoint("BOTTOM", 0, 16)
         card:SetScript("OnClick", function() W.Choose(role) end)
-        card:SetScript("OnEnter", function(self) self.plate:SetFill(Theme.grad.lift3) end)
-        card:SetScript("OnLeave", function(self) self.plate:SetFill(Theme.grad.lift2) end)
+        card:SetScript("OnEnter", function(self)
+            self.plate:SetFill(Theme.grad.lift3)
+            self.plate:SetRing(C.gold)
+            well.plate:SetRing(C.gold)
+        end)
+        card:SetScript("OnLeave", function(self)
+            self.plate:SetFill(Theme.grad.lift2)
+            self.plate:SetRing(hot and C.gold or C.ctlEdge)
+            well.plate:SetRing(hot and C.gold or C.hairStrong)
+        end)
         win.cards[role] = card
     end
     local keep = UI.Button(win, "Aktuelles Profil behalten", 220, function()
         seen()[ns.charKey] = true
         win:Hide()
     end)
-    keep:SetPoint("BOTTOMLEFT", 24, 22)
+    keep:SetPoint("BOTTOMLEFT", 24, 20)
     local later = UI.Button(win, "Später fragen", 150, function() win:Hide() end)
     later:SetPoint("LEFT", keep, "RIGHT", 10, 0)
     local note = Theme:Text(win, nil, C.dimmer, "hint")
-    note:SetPoint("LEFT", later, "RIGHT", 14, 0)
+    note:SetPoint("BOTTOMRIGHT", -24, 26)
     note:SetText(L("Die Wahl wirkt nach einem Neuladen der Oberfläche."))
 end
 
