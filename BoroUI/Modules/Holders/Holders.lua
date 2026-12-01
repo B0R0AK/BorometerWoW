@@ -13,7 +13,13 @@ local SPECS = {
     { key = "focus", skipIf = function() return ns.Config:Get("ownframes").enabled end, frame = "FocusFrame", label = "Fokusfenster", protected = true, point = "TOPLEFT",
         pos = { "TOPLEFT", "TOPLEFT", 520, -180 }, size = { 232, 100 } },
     { key = "meter", frame = "DamageMeter", label = "Damage Meter", addon = "Blizzard_DamageMeter", point = "TOPLEFT",
-        pos = { "BOTTOMRIGHT", "BOTTOMRIGHT", -320, 200 }, size = { 280, 40 } },
+        pos = { "BOTTOMRIGHT", "BOTTOMRIGHT", -320, 200 }, size = { 280, 40 }, keepBox = true },
+    -- Added 01.12.2026 (wish: "Chat kommt auch ins Boroui"): the chat's place in BoroUI's move mode.
+    -- ChatFrame1 keeps its parent (dock and docked windows hang on it); its size stays Blizzard's
+    -- grip, its Edit Mode box goes. Not with Chattynator, which draws its own chat.
+    { key = "chat", frame = "ChatFrame1", label = "Chat", point = "BOTTOMLEFT", noParent = true, fitSize = true,
+        posFromFrame = true, pos = { "BOTTOMLEFT", "BOTTOMLEFT", 32, 95 }, size = { 430, 120 },
+        skipIf = function() return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Chattynator") end },
     { key = "buffs", skipIf = function() return ns.Config:Get("playerauras").enabled end, frame = "BuffFrame", label = "Buffs", addon = "Blizzard_BuffFrame", point = "TOPRIGHT",
         pos = { "TOPRIGHT", "TOPRIGHT", -240, -16 }, size = { 280, 44 } },
     { key = "debuffs", skipIf = function() return ns.Config:Get("playerauras").enabled end, frame = "DebuffFrame", label = "Debuffs", addon = "Blizzard_BuffFrame", point = "TOPRIGHT",

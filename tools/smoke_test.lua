@@ -3541,6 +3541,24 @@ test("zone map: Blizzard's border off, hairline ring, tab as a head plate", func
     BattlefieldMapFrame, BattlefieldMapTab = nil, nil
 end)
 
+test("holder: chat stays in its parent, meter keeps Blizzard's Edit Mode box", function()
+    local H = ns.Holder
+    local chat = CreateFrame("Frame", "HolderChatTest", UIParent)
+    chat.Selection = CreateFrame("Frame", nil, chat)
+    chat:SetSize(400, 120)
+    local h = H:Hold({ key = "chattest", frame = "HolderChatTest", label = "Chat", point = "BOTTOMLEFT", noParent = true,
+        fitSize = true, pos = { "BOTTOMLEFT", "BOTTOMLEFT", 32, 95 } })
+    assert(h and chat:GetParent() == UIParent, "chat keeps its parent")
+    assert(chat.Selection:GetAlpha() == 0, "chat's Edit Mode box quiet")
+    assert(h.w == 400, "holder as wide as the chat")
+    local meter = CreateFrame("Frame", "HolderMeterTest", UIParent)
+    meter.Selection = CreateFrame("Frame", nil, meter)
+    H:Hold({ key = "metertest", frame = "HolderMeterTest", label = "M", point = "TOPLEFT", keepBox = true,
+        pos = { "CENTER", "CENTER", 0, 0 } })
+    assert(meter.Selection:GetAlpha() == 1, "meter's Edit Mode box stays")
+    assert(meter:GetParent() ~= UIParent, "meter in its holder")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

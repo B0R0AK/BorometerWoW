@@ -95,10 +95,39 @@ function H:Hold(spec)
     h:SetSize(spec.size and spec.size[1] or 200, spec.size and spec.size[2] or 60)
     h:SetFrameStrata(f:GetFrameStrata() or "LOW")
     e.holder = h
-    ns.Mover:Register(h, "Holder_" .. spec.key, spec.pos, spec.label)
-    f:SetParent(h)
+    -- fitSize: the holder (the drag handle in the move mode) has the frame's size (the chat,
+    -- whose size Blizzard's resize grip changes).
+    if spec.fitSize then
+        local function fit()
+            local w, ht = f:GetWidth(), f:GetHeight()
+            if w and ht and w > 0 and ht > 0 then h:SetSize(w, ht) end
+        end
+        fit()
+        f:HookScript("OnSizeChanged", fit)
+    end
+    -- posFromFrame: the first default is where the frame stands now, so taking it over moves nothing.
+    local pos = spec.pos
+    if spec.posFromFrame then
+        local l, b = f:GetLeft(), f:GetBottom()
+        local fs, us = f:GetEffectiveScale(), UIParent:GetEffectiveScale()
+        if l and b and fs and us and us > 0 then
+            local k = fs / us
+            pos = { "BOTTOMLEFT", "BOTTOMLEFT", math.floor(l * k + 0.5), math.floor(b * k + 0.5) }
+        end
+    end
+    ns.Mover:Register(h, "Holder_" .. spec.key, pos, spec.label)
+    -- noParent: the frame stays where it is in Blizzard's tree (the chat: its dock and the other
+    -- windows hang on ChatFrame1); only its place follows the holder.
+    if not spec.noParent then f:SetParent(h) end
+    -- Blizzard lets the chat be dragged by its tab (StartMoving): afterwards it goes back on the
+    -- holder; the place is changed in BoroUI's move mode (/boro unlock).
+    if spec.noParent and type(f.StopMovingOrSizing) == "function" then
+        hooksecurefunc(f, "StopMovingOrSizing", function() place(e) end)
+    end
     hooksecurefunc(f, "SetPoint", function() place(e) end)
-    quietSelection(e)
+    -- keepBox: Blizzard's Edit Mode box stays, its settings are needed (the damage meter: bar height,
+    -- spacing and more live there, tested 01.12.2026); the place stays BoroUI's.
+    if not spec.keepBox then quietSelection(e) end
     H:Apply(spec.key)
     return h
 end
