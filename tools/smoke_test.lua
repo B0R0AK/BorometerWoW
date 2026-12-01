@@ -1958,6 +1958,12 @@ test("game menu: pooled buttons styled on every InitButtons, header plate hidden
     S.loaded.Blizzard_GameMenu = true
     S.fire("ADDON_LOADED", "Blizzard_GameMenu")
     assert(menu.Border.alpha == 0 and menu.Header.CenterBG.alpha == 0)
+    local bb = ns.Hub.gameMenuButton
+    assert(bb and bb.parent == menu, "BoroUI button at the game menu")
+    menu.shown = true
+    bb.scripts.OnClick(bb)
+    assert(BorometerSettings:IsShown(), "opens BoroUI's settings")
+    BorometerSettings:Hide()
     assert(menu.Header.Text.font[1] == ns.Theme.display)
     menu:InitButtons()  -- Blizzard on OnShow
     assert(menu.buttons[1].Center.alpha == 0, "red slice still visible")

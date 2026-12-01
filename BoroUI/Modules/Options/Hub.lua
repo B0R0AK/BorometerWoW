@@ -316,12 +316,34 @@ local function onExitEditMode()
     if ns.Mover:IsUnlocked() then ns.Mover:SetUnlocked(false) end
 end
 
+-- A BoroUI button at Blizzard's game menu (Escape; wish 01.12.2026). Blizzard's own menu buttons
+-- come from a pool that InitButtons refills; adding one there from an addon would taint pooled
+-- buttons that later become Logout or Exit. So the button is BoroUI's own, under the menu card.
+local function gameMenuButton()
+    local menu = GameMenuFrame
+    if not ns.Skin.IsWidget(menu) or Hub.gameMenuButton then return end
+    local b = ns.UI.Button(menu, "BoroUI", 200, function()
+        if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_MAINMENU_OPTION) end
+        if HideUIPanel then HideUIPanel(menu) else menu:Hide() end
+        ns.Settings:Open()
+    end)
+    b:SetHeight(28)
+    b:SetPoint("TOP", menu, "BOTTOM", 0, -6)
+    Hub.gameMenuButton = b
+end
+
 ns.Events:Register("PLAYER_LOGIN", Hub, function()
     Hub:ApplyHidden()
+    gameMenuButton()
     if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
         EventRegistry:RegisterCallback("EditMode.Enter", onEnterEditMode, Hub)
         EventRegistry:RegisterCallback("EditMode.Exit", onExitEditMode, Hub)
     end
+end)
+
+-- The game menu can load after login on some clients.
+ns.Events:Register("ADDON_LOADED", gameMenuButton, function(_, _, name)
+    if name == "Blizzard_GameMenu" then gameMenuButton() end
 end)
 
 -- Blizzard's addon compartment calls this global by name (TOC: AddonCompartmentFunc). It is one
