@@ -650,12 +650,18 @@ test("communities: list art, side tabs and the member card are styled", function
     d.NoteBackground = w()
     d.NoteBackground.NineSlice = w()
     f.GuildMemberDetailFrame = d
+    local members = w()
+    members.InsetFrame = w()
+    f.MemberList = members
     S.loaded.Blizzard_Communities = true
     S.fire("ADDON_LOADED", "Blizzard_Communities")
     assert(f.PortraitOverlay.alpha == 0, "portrait")
     assert(l.Bg.alpha == 0 and l.TopFiligree.alpha == 0, "list art")
     assert(checked.texture == ns.Theme.bar, "checked tab is a wash")
     assert(d.Border.alpha == 0 and d.NoteBackground.NineSlice.alpha == 0, "member card")
+    -- The member list inset lies over the members: it keeps no fill of its own.
+    local p = ns.Skin.insetPlates[members.InsetFrame]
+    assert(p, "inset plate kept")
 end)
 
 test("windows: panel tab selection repaints through PanelTemplates hooks", function()

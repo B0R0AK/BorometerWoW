@@ -309,12 +309,15 @@ function Skin.ScrollBar(bar)
     end
 end
 
--- InsetFrameTemplate as a field: NineSlice border off, comb with a hairline.
+-- InsetFrameTemplate as a field: NineSlice border off, comb with a hairline. The plate is kept by
+-- inset: where an inset lies over its content (Communities member list), a skin moves the fill.
+Skin.insetPlates = setmetatable({}, { __mode = "k" })
+
 function Skin.Inset(inset)
     if not Skin.Once(inset) then return end
     if isWidget(inset.NineSlice) then inset.NineSlice:SetAlpha(0) end
     Skin.Hide(inset.Bg)
-    Skin.Field(inset)
+    Skin.insetPlates[inset] = Skin.Field(inset)
 end
 
 -- Edit boxes (InputBoxTemplate / SearchBoxTemplate) as a well with a hairline; the focus ring is
@@ -323,6 +326,7 @@ function Skin.EditBox(box)
     if not Skin.Once(box) then return end
     Skin.Hide(box.Left)
     Skin.Hide(box.Middle)
+    Skin.Hide(box.Mid)  -- chat input art (CommunitiesChatEditBoxTemplate)
     Skin.Hide(box.Right)
     -- keepRing: the gold focus ring must show also with "rings off" (review 30.11.2026).
     local plate = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2, keepRing = true })

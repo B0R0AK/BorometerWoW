@@ -51,6 +51,8 @@ local function rightTab(tab)
     if isTexture(tab.Icon) then tab.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 end
 
+local filled = setmetatable({}, { __mode = "k" })
+
 local TABS = { "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab" }
 local FINDER_TABS = { "ClubFinderSearchTab", "ClubFinderPendingTab" }
 
@@ -114,11 +116,29 @@ Skin:Register("CommunitiesDetails", "Blizzard_Communities", function()
     if isWidget(f.ChatEditBox) then Skin.EditBox(f.ChatEditBox) end
     Skin.Button(f.InviteButton)
     Skin.Button(f.GuildLogButton)
-    for _, key in ipairs({ "Chat", "MemberList", "GuildMemberListDropdown" }) do
+    -- The insets of chat and member list are frames over their content (MemberList.InsetFrame:
+    -- useParentLevel false): a fill on the inset covered the members (tested 01.12.2026, the
+    -- column stayed empty). The fill goes onto the part itself, under all its children; the
+    -- inset keeps only the hairline.
+    for _, key in ipairs({ "Chat", "MemberList" }) do
         local part = f[key]
         if isWidget(part) then
-            if isWidget(part.InsetFrame) then Skin.Inset(part.InsetFrame) end
+            local inset = part.InsetFrame
+            if isWidget(inset) then
+                Skin.Inset(inset)
+                local p = Skin.insetPlates[inset]
+                if p then p:SetFill(C.comb, 0) end
+                if not filled[part] then
+                    filled[part] = true
+                    Theme:Plate(part, { anchor = inset, fill = C.comb, ring = false })
+                end
+            end
             if isWidget(part.ScrollBar) then Skin.ScrollBar(part.ScrollBar) end
+            Skin.Hide(part.Background)
+            if isWidget(part.ColumnDisplay) then
+                for _, k in ipairs({ "InsetBorderTopLeft", "InsetBorderTopRight", "InsetBorderBottomLeft",
+                    "InsetBorderTop", "InsetBorderLeft" }) do Skin.Hide(part.ColumnDisplay[k]) end
+            end
         end
     end
     detail(f.GuildMemberDetailFrame)
