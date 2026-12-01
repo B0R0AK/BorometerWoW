@@ -280,3 +280,6 @@
   - Der heutige Tag hat einen goldenen Ring.
   - Wochentage und Monat in Borometer-Schrift, Monatspfeile gedämpft und hell unter der Maus, leises „×“, Filter als Borometer-Klappmenü.
   - Feiertags-, Raid-, Termin- und Erstellen-Fenster bekommen den Fenster-Skin.
+- Kalender nachgebessert: Der gewählte Tag war ganz golden, jetzt hat er eine leichte goldene Tönung. Der goldene Ring von heute hat die Größe eines Tages, vorher umfasste er anderthalb Tage. Der Wochentag des gewählten Tages ist golden getönt statt als Knopf gemalt.
+- Gilde & Communities: Die Liste der Communities ist ein dunkles Feld ohne blaue Kunst und grünen Schimmer, die Auswahl ist golden getönt. Das runde Porträt ist weg. Die Seitenreiter (Chat, Mitglieder, Gildeninfo) sind Borometer-Kacheln mit goldener Marke, der Vergrößern-Knopf, die Auswahlfelder, die Eingabe und die Knöpfe sind im Borometer-Stil. Die Karte eines Mitglieds ist eine Borometer-Karte statt des goldenen Dialograhmens. Notizen sind Felder.
+- Leatrix Maps: Das Optionsfenster (`LeaMapsGlobalPanel`) und weitere Fenster von Leatrix Maps bekommen den Fenster-Skin. Mit Leatrix' einfachem Kartenrahmen beginnt Borometers Karte an der Navigationsleiste, der leere dunkle Streifen darüber ist weg.

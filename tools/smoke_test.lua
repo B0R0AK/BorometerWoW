@@ -634,6 +634,30 @@ test("windows: templated window, tabs, controls by template keys", function()
     assert(bar.Track.Begin.alpha == 0, "scroll bar not found")
 end)
 
+test("communities: list art, side tabs and the member card are styled", function()
+    local f = CreateFrame("Frame", "CommunitiesFrame")
+    f.PortraitOverlay = w()
+    local l = w()
+    l.Bg, l.TopFiligree = w(), w()
+    f.CommunitiesList = l
+    local tab = w("CheckButton")
+    local checked = w()
+    function tab:GetCheckedTexture() return checked end
+    function tab:GetChecked() return true end
+    f.ChatTab = tab
+    local d = w()
+    d.Border, d.CloseButton = w(), w("Button")
+    d.NoteBackground = w()
+    d.NoteBackground.NineSlice = w()
+    f.GuildMemberDetailFrame = d
+    S.loaded.Blizzard_Communities = true
+    S.fire("ADDON_LOADED", "Blizzard_Communities")
+    assert(f.PortraitOverlay.alpha == 0, "portrait")
+    assert(l.Bg.alpha == 0 and l.TopFiligree.alpha == 0, "list art")
+    assert(checked.texture == ns.Theme.bar, "checked tab is a wash")
+    assert(d.Border.alpha == 0 and d.NoteBackground.NineSlice.alpha == 0, "member card")
+end)
+
 test("windows: panel tab selection repaints through PanelTemplates hooks", function()
     local tab = FriendsFrameTab1
     PanelTemplates_DeselectTab(tab)
@@ -644,9 +668,21 @@ test("windows: template-less window strips own art, world map gets no fill", fun
     local cal = CreateFrame("Frame", "CalendarFrame")
     local stripped = false
     function cal:GetNumRegions() stripped = true; return 0 end
+    local day = CreateFrame("Button", "CalendarDayButton1")
+    local hl = w()
+    function day:GetHighlightTexture() return hl end
+    function day:GetSize() return 91, 91 end
+    local today = CreateFrame("Frame", "CalendarTodayFrame")
+    function today:SetSize(a, b) self.size = { a, b } end
     S.loaded.Blizzard_Calendar = true
     S.fire("ADDON_LOADED", "Blizzard_Calendar")
     assert(stripped)
+    -- The chosen day: Blizzard sets its highlight to alpha 1; it stays a wash (was all gold).
+    hl:SetAlpha(1)
+    local chosen = hl.alpha
+    hl:SetAlpha(0.5)
+    assert(chosen < 0.5 and hl.alpha < chosen, "day highlight maps to the washes")
+    assert(today.size and today.size[1] == 91, "today ring has the size of a day")
 
     local map = CreateFrame("Frame", "WorldMapFrame")
     local mapTex = {}

@@ -51,6 +51,8 @@ Skins\Settings.lua
 Skins\LootHistory.lua
 Skins\HelpTips.lua
 Skins\Calendar.lua
+Skins\Communities.lua
+Skins\LeatrixMaps.lua
 
 Modules\Options\Widgets.lua
 

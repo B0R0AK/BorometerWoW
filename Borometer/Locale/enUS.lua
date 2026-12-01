@@ -685,3 +685,5 @@ T["Weltkarte %d: %d Eingänge, %d angrenzende Gebiete, Blizzards Eingänge %s"] 
 T["Leatrix ist geladen: Borometer zeichnet keine eigenen Schilder und Eingänge."] = "Leatrix is loaded: Borometer draws no signs or entrances of its own."
 T["Mit Leatrix Maps oder Leatrix Plus zeichnet Borometer beides nicht selbst: Leatrix zeigt Eingänge und Übergänge genauer. Blizzards eigene Eingangssymbole schaltest du auf der Weltkarte im Filtermenü oben rechts."] = "With Leatrix Maps or Leatrix Plus Borometer draws neither itself: Leatrix shows entrances and crossings more precisely. Blizzard's own entrance icons are switched in the world map's filter menu, top right."
 T["Kalender: Tage und Köpfe"] = "Calendar: days and heads"
+T["Gilde & Communities: Liste, Reiter, Mitglied"] = "Guild & Communities: list, tabs, member"
+T["Leatrix Maps"] = "Leatrix Maps"

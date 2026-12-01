@@ -22,7 +22,7 @@ local rows = setmetatable({}, { __mode = "k" })
 local boxes = setmetatable({}, { __mode = "k" })
 
 local ROW_ART = { "Background", "BG", "Bg", "Stripe", "BackgroundTexture", "NormalBackground", "Backdrop" }
-local ROW_SELECTED = { "SelectedTexture", "Selected", "SelectedHighlight", "SelectedOverlay", "SelectionHighlight" }
+local ROW_SELECTED = { "SelectedTexture", "Selected", "SelectedHighlight", "SelectedOverlay", "SelectionHighlight", "Selection" }
 
 local function isTexture(r)
     return isWidget(r) and type(r.IsObjectType) == "function" and r:IsObjectType("Texture")

@@ -57,6 +57,7 @@ ns.SkinLabels = {
         GameMenuFrame = { "Spielmenü", "System" },
         HelpTips = { "Hilfeblasen", "System" },
         CalendarDetails = { "Kalender: Tage und Köpfe", "System" },
+        CommunitiesDetails = { "Gilde & Communities: Liste, Reiter, Mitglied", "System" },
         Legacy = { "Vermächtnis (Legacy)", "System" },
         LootHistory = { "Würfe (Loot Rolls)", "Gruppe & Gilde" },
         MailDetails = { "Post: Briefe und Anhänge", "Händler & Post" },
@@ -72,6 +73,7 @@ ns.SkinLabels = {
         Baganator = { "Baganator", "Addons" },
         ForeverDungeonJournal = { "Forever Dungeon Journal", "Addons" },
         Questie = { "Questie", "Addons" },
+        LeatrixMaps = { "Leatrix Maps", "Addons" },
     },
 }
 

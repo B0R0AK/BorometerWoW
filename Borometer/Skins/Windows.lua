@@ -74,7 +74,7 @@ end
 Skin:Register("WorldMap", "Blizzard_WorldMap", function()
     local map = WorldMapFrame
     if not Skin.IsWidget(map) then return end
-    ns.Theme:Plate(map, { radius = ns.Theme.radius.surface, grad = ns.Theme.grad.lift1, ring = false, lit = true })
+    Skin.MapPlate = ns.Theme:Plate(map, { radius = ns.Theme.radius.surface, grad = ns.Theme.grad.lift1, ring = false, lit = true })
     local border = map.BorderFrame
     if Skin.IsWidget(border) then
         Skin.Window(border, { fillAlpha = 0, scan = false })
