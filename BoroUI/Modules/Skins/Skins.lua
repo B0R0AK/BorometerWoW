@@ -60,37 +60,18 @@ end
 -- One switch (DESIGN.md, Weeklies: the check is a gold square with dark ink; open is a well with
 -- a hairline). A dim "nach /reload" stands beside it when the saved state differs from what runs.
 local function toggle(parent, getState, setState, label)
-    local t = CreateFrame("Button", nil, parent)
-    t:SetSize(COL_WIDTH - 12, ROW)
-    local holder = CreateFrame("Frame", nil, t)
-    holder:SetSize(14, 14)
-    holder:SetPoint("LEFT", 0, 0)
-    local off = Theme:Plate(holder, { radius = Theme.radius.control, fill = C.wellDeep, ring = C.hairStrong })
-    local on = Theme:Plate(holder, { radius = Theme.radius.control, grad = Theme.grad.hot, ring = false, base = 1 })
-    -- Quiet check (design review 01.12.2026), like UI.Check: a well, gold edge and lite check.
-    local check = Theme:Text(holder, Theme.fs.sm, C.lite, "labelBold")
-    check:SetPoint("CENTER", 0, 0)
-    check:SetText("✓")
-    local fs = Theme:Text(t, nil, C.text, "label")
-    fs:SetPoint("LEFT", holder, "RIGHT", 8, 0)
-    fs:SetText(L(label))
-    local note = Theme:Text(t, nil, C.dimmer, "hint")
-    note:SetPoint("LEFT", fs, "RIGHT", 6, 0)
-    function t:Refresh(pending)
-        local state = getState() and true or false
-        on:SetShown(false)
-        check:SetShown(state)
-        off:SetRing(state and C.gold or C.hairStrong, state and 0.75 or nil)
-        t.checked = state
-        Theme:SetRole(fs, "label", state and C.text or C.dim)
-        note:SetText(pending and L("nach /reload") or "")
+    -- The settings window's own switch (UI.Check): the same box, edge and check mark everywhere
+    -- (tested 01.12.2026: this page drew its check as a font glyph that stood off the box).
+    local t = ns.UI.Check(parent, COL_WIDTH - 12, label, getState, setState, function() M:Refresh() end)
+    -- Long names stay in their column instead of running into the next one.
+    for _, r in ipairs({ t:GetRegions() }) do
+        if r.GetText and r:GetText() == L(label) and r.SetWidth then
+            r:SetWidth(COL_WIDTH - 40)
+            r:SetWordWrap(false)
+        end
     end
-    t:SetScript("OnClick", function()
-        setState(not getState())
-        M:Refresh()
-    end)
-    t:SetScript("OnEnter", function() off:SetRing(C.ctlEdgeHi) end)
-    t:SetScript("OnLeave", function() off:SetRing(t.checked and C.gold or C.hairStrong, t.checked and 0.75 or nil) end)
+    local refresh = t.Refresh
+    function t:Refresh(pending) refresh(self, pending and "nach /reload" or nil) end
     return t
 end
 
