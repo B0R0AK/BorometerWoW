@@ -38,13 +38,16 @@ local function build()
     controls = {}
     local widest = WIDTH
     local y = -46 - 12
+    local pending  -- line of a short switch alone in the left half
 
     local function section(title)
+        pending = nil
         local h = UI.FieldHead(panel, title)
         h:SetPoint("TOPLEFT", PAD, y)
         y = y - 24
     end
     local function row(label, control)
+        pending = nil
         local fs = Theme:Text(panel, nil, C.dim, "label")
         fs:SetPoint("TOPLEFT", PAD, y - 5)
         fs:SetText(L(label))
@@ -54,14 +57,23 @@ local function build()
         widest = math.max(widest, PAD + LABEL_W + (control:GetWidth() or 0) + PAD)
         y = y - ROW
     end
+    -- Short switches in pairs (wish 01.12.2026: use the width, as on the other pages).
     local function check(label, key)
-        local c = UI.Check(panel, WIDTH - PAD * 2, label, getter(key), setter(key), function()
+        local short = #L(label) <= 30
+        local half = math.floor((WIDTH - PAD * 2) / 2)
+        local c = UI.Check(panel, short and half - 8 or WIDTH - PAD * 2, label, getter(key), setter(key), function()
             Options:Refresh()
             apply()
         end)
-        c:SetPoint("TOPLEFT", PAD, y)
+        if pending and short then
+            c:SetPoint("TOPLEFT", PAD + half, pending)
+            pending = nil
+        else
+            c:SetPoint("TOPLEFT", PAD, y)
+            pending = short and y or nil
+            y = y - 24
+        end
         controls[#controls + 1] = c
-        y = y - 24
     end
     local function onChange() apply() end
 

@@ -29,6 +29,7 @@ local function build()
     panel = UI.Dialog("Minimap", "Form und Knöpfe", WIDTH, 100)
     controls = {}
     local y = -46 - 12
+    local pending  -- line of a short switch alone in the left half
 
     local h = UI.FieldHead(panel, "Form")
     h:SetPoint("TOPLEFT", PAD, y)
@@ -95,11 +96,13 @@ local function build()
     local function setter(k) return function(v) cfg()[k] = v end end
     local function onChange() Options:Refresh() apply() end
     local function section(text)
+        pending = nil
         local hd = UI.FieldHead(panel, text)
         hd:SetPoint("TOPLEFT", PAD, y)
         y = y - 26
     end
     local function row(label, control)
+        pending = nil
         local fs = Theme:Text(panel, nil, C.dim, "label")
         fs:SetPoint("TOPLEFT", PAD, y - 5)
         fs:SetText(L(label))
@@ -107,11 +110,21 @@ local function build()
         controls[#controls + 1] = control
         y = y - 30
     end
+    -- Short switches in pairs (wish 01.12.2026: use the width, as on the other pages).
     local function check(label, get, set, onChg)
-        local c = UI.Check(panel, WIDTH - PAD * 2, label, get, set, function() Options:Refresh() if onChg then onChg() else apply() end end)
-        c:SetPoint("TOPLEFT", PAD, y)
+        local short = #L(label) <= 30
+        local half = math.floor((WIDTH - PAD * 2) / 2)
+        local c = UI.Check(panel, short and half - 8 or WIDTH - PAD * 2, label, get, set,
+            function() Options:Refresh() if onChg then onChg() else apply() end end)
+        if pending and short then
+            c:SetPoint("TOPLEFT", PAD + half, pending)
+            pending = nil
+        else
+            c:SetPoint("TOPLEFT", PAD, y)
+            pending = short and y or nil
+            y = y - 24
+        end
         controls[#controls + 1] = c
-        y = y - 24
     end
     local function px(v) return ("%d\194\160px"):format(v) end
     local function pt(v) return ("%s pt"):format((v % 1 == 0) and ("%d"):format(v) or ("%.1f"):format(v)) end
