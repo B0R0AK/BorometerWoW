@@ -2845,6 +2845,40 @@ test("settings window: every page opens, embedded dialogs lose their card, look 
     o.accent, o.corners = "glut", "round"
 end)
 
+test("chat: Blizzard's chat window, tab and input in BoroUI's look; fade goes to the card", function()
+    local cf = CreateFrame("ScrollingMessageFrame", "ChatFrame7")
+    local bg = cf:CreateTexture("ChatFrame7Background")
+    local edge = cf:CreateTexture("ChatFrame7TopLeftTexture")
+    local tab = CreateFrame("Button", "ChatFrame7Tab")
+    for _, k in ipairs({ "Left", "Middle", "Right", "ActiveLeft", "ActiveMiddle", "ActiveRight" }) do tab[k] = tab:CreateTexture() end
+    local fs = tab:CreateFontString()
+    function tab:GetFontString() return fs end
+    local box = CreateFrame("EditBox", "ChatFrame7EditBox")
+    local left = box:CreateTexture("ChatFrame7EditBoxLeft")
+    ChatFrame7Background, ChatFrame7TopLeftTexture, ChatFrame7EditBoxLeft = bg, edge, left  -- named globals
+    ns.Skin.ChatFrame(cf)
+    assert(bg:GetAlpha() == 0 and edge:GetAlpha() == 0 and left:GetAlpha() == 0, "Blizzard art hidden")
+    bg:SetAlpha(0.25)  -- Blizzard fades the chat in
+    assert(bg:GetAlpha() == 0, "stays hidden")
+    assert(tab.Left:GetAlpha() == 0, "tab art hidden")
+end)
+
+test("bags: empty slots without the bag picture, crop back on an item", function()
+    local b = CreateFrame("ItemButton", "BagTestButton")
+    b.icon = b:CreateTexture()
+    function b:HasItem() return false end
+    function b:SetItemButtonTexture() end
+    local bag = CreateFrame("Frame")
+    function bag:EnumerateValidItems() local done = false return function() if done then return end done = true return 1, b end end
+    function bag:UpdateItems() end
+    ns.Skin.BagForTest(bag)
+    assert(b.icon:GetAlpha() == 0, "empty slot: no picture")
+    b:SetItemButtonTexture("item")
+    assert(b.icon:GetAlpha() == 1, "item icon shows")
+    b:SetItemButtonTexture(nil)
+    assert(b.icon:GetAlpha() == 0, "empty again")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

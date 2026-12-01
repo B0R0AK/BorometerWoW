@@ -57,6 +57,7 @@ Skins\Communities.lua
 Skins\LeatrixMaps.lua
 Skins\BugSack.lua
 Skins\Chattynator.lua
+Skins\Chat.lua
 Skins\Platynator.lua
 Skins\ChatSpotlight.lua
 Skins\MirrorTimer.lua
