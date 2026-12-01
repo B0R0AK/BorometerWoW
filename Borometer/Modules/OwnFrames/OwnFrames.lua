@@ -432,6 +432,33 @@ local function layout(f)
         f.powerText:SetShown(showP and true or false)
         f.powerText:SetFont(Theme.bodyBold, math.max(8, math.min(12, powerH - 1)), Theme:Flags("OUTLINE"))
     end
+    -- Designer (docs/vorhaben/2026-12-01-einheitenfenster-designer.md): an element with its own
+    -- entry sits at x, y from the frame's top left, in its own size, shown or not; the layout
+    -- above stays for elements without an entry.
+    local els = o.elements
+    if type(els) == "table" then
+        for key, fs in pairs(M.TextElements(f)) do
+            local e = els[key]
+            if type(e) == "table" then
+                fs:ClearAllPoints()
+                fs:SetPoint("TOPLEFT", f, "TOPLEFT", e.x or 0, e.y or 0)
+                if e.size then
+                    local font, _, flags = fs:GetFont()
+                    if font then fs:SetFont(font, e.size, flags) end
+                end
+                if key == "name" then
+                    fs:SetWidth(e.w or math.max(20, o.width - 12))
+                    fs:SetJustifyH(e.justify or "LEFT")
+                end
+                if e.show ~= nil then fs:SetShown(e.show and true or false) end
+            end
+        end
+    end
+end
+
+-- The text elements of a frame the designer knows (key -> font string).
+function M.TextElements(f)
+    return { name = f.name, health = f.hpText, level = f.level, power = f.powerText }
 end
 
 local function bar(parent, level)

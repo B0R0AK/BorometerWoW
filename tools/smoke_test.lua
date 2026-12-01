@@ -1498,6 +1498,22 @@ test("party tiles: preset like Blizzard's raid frames, tiles side by side, auras
     OF:Apply()
 end)
 
+test("designer: preview opens, an element entry moves the real frame's text", function()
+    local OF = ns.OwnFramesModule
+    OF.Designer.Open()
+    local win, boxes = OF.Designer._state()
+    assert(win and boxes.name and boxes.health, "designer with element boxes")
+    local o = OF.FrameConfig("player")
+    o.elements = { name = { x = 10, y = -3, size = 14, show = true } }
+    OF:Apply()
+    local fs = BorometerUnit_player.name
+    local p = fs.points and fs.points[1]
+    assert(p and p[1] == "TOPLEFT" and p[4] == 10 and p[5] == -3, "name at its own place")
+    o.elements = nil
+    OF:Apply()
+    win:Hide()
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")

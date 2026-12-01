@@ -1,0 +1,254 @@
+local _, ns = ...
+local L = ns.L
+
+-- Designer for the unit frames, step 1 (docs/vorhaben/2026-12-01-einheitenfenster-designer.md):
+-- a window with an enlarged preview of one frame; its text elements (name, health, level, power)
+-- can be dragged, picked, switched on and off and sized. The result is stored as the frame's
+-- elements (ownframes.frames[<frame>].elements) and applied to the real frames at once, out of
+-- combat. The real frames show in preview mode while the designer is open.
+-- Own work for Borometer; no other addon's code or look is used.
+local OF = ns.OwnFramesModule
+local Theme = ns.Theme
+local C = Theme.color
+
+local W, CANVAS_W, CANVAS_H, PAD = 640, 600, 220, 20
+local FRAMES = { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel des Ziels" }, { "focus", "Fokus" },
+    { "pet", "Begleiter" }, { "party", "Gruppe" }, { "boss", "Boss" } }
+local ELEMENTS = {
+    { key = "name", label = "Name", sample = "Name" },
+    { key = "health", label = "Lebenstext", sample = "100\194\160%" },
+    { key = "level", label = "Stufe", sample = "60" },
+    { key = "power", label = "Kraft-Text", sample = "100" },
+}
+
+local D = {}
+OF.Designer = D
+local win, canvas, preview, boxes, inspector
+local current, picked = "player", nil
+
+-- The real frame for a setting key (party and boss: the first one).
+local function realFrame(key)
+    if key == "party" then return OF.GetFrame("party1") or OF.GetFrame("partyself") end
+    if key == "boss" then return OF.GetFrame("boss1") end
+    return OF.GetFrame(key)
+end
+
+local function settings() return OF.FrameConfig(current) end
+local function entry(key, make)
+    local o = settings()
+    o.elements = o.elements or {}
+    if make and not o.elements[key] then o.elements[key] = {} end
+    return o.elements[key]
+end
+
+local function apply() OF:Apply() end
+
+-- Where an element sits now: its own entry, else measured on the real frame, else a default.
+local function placeOf(key)
+    local e = entry(key)
+    if e and e.x then return e.x, e.y end
+    local f = realFrame(current)
+    local fs = f and OF.TextElements(f)[key]
+    if fs and f:GetLeft() and fs:GetLeft() then
+        return math.floor(fs:GetLeft() - f:GetLeft() + 0.5), math.floor(fs:GetTop() - f:GetTop() + 0.5)
+    end
+    local defaults = { name = { 6, -6 }, health = { 80, -6 }, level = { 120, -6 }, power = { 6, -20 } }
+    return defaults[key][1], defaults[key][2]
+end
+
+local function sizeOf(key)
+    local e = entry(key)
+    if e and e.size then return e.size end
+    local f = realFrame(current)
+    local fs = f and OF.TextElements(f)[key]
+    if fs then
+        local _, size = fs:GetFont()
+        if size then return math.floor(size + 0.5) end
+    end
+    return 12
+end
+
+local function shownOf(key)
+    local e = entry(key)
+    if e and e.show ~= nil then return e.show end
+    local o = settings()
+    local map = { name = "showName", health = "showHealth", level = "showLevel", power = "showPower" }
+    return o[map[key]] ~= false
+end
+
+local scale = 2
+local refreshInspector
+
+-- The enlarged frame: plate, health bar and power bar in their proportions.
+local function drawPreview()
+    local o = settings()
+    local powerH = (o.power or 0) > 0 and o.power or 0
+    local h = o.health + (powerH > 0 and powerH + 1 or 0) + 4
+    scale = math.max(1, math.min(3, (CANVAS_W - 40) / o.width, (CANVAS_H - 40) / h))
+    preview:SetSize(o.width * scale, h * scale)
+    preview.health:ClearAllPoints()
+    preview.health:SetPoint("TOPLEFT", 2 * scale, -2 * scale)
+    preview.health:SetSize((o.width - 4) * scale, o.health * scale)
+    preview.power:SetShown(powerH > 0)
+    preview.power:ClearAllPoints()
+    preview.power:SetPoint("TOPLEFT", preview.health, "BOTTOMLEFT", 0, -scale)
+    preview.power:SetSize((o.width - 4) * scale, math.max(1, powerH) * scale)
+    for _, el in ipairs(ELEMENTS) do
+        local b = boxes[el.key]
+        local x, y = placeOf(el.key)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", preview, "TOPLEFT", x * scale, y * scale)
+        b.text:SetFont(Theme.bodyBold, sizeOf(el.key) * scale, "")
+        b:SetSize(math.max(20, (b.text:GetStringWidth() or 30) + 6), sizeOf(el.key) * scale + 6)
+        b:SetAlpha(shownOf(el.key) and 1 or 0.35)
+        b.plate:SetRing(picked == el.key and C.gold or C.ctlEdge)
+    end
+end
+
+local function pick(key)
+    picked = key
+    drawPreview()
+    refreshInspector()
+end
+
+local function box(el)
+    local b = CreateFrame("Button", nil, preview)
+    b:SetMovable(true)
+    b:SetClampedToScreen(true)
+    b:RegisterForClicks("LeftButtonUp")
+    b.plate = Theme:Plate(b, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.55, ring = C.ctlEdge, keepRing = true })
+    b.text = b:CreateFontString(nil, "OVERLAY")
+    b.text:SetFont(Theme.bodyBold, 12, "")
+    b.text:SetPoint("CENTER")
+    b.text:SetText(el.sample)
+    b.text:SetTextColor(C.text[1], C.text[2], C.text[3])
+    b:SetScript("OnMouseDown", function(self)
+        pick(el.key)
+        self:StartMoving()
+    end)
+    b:SetScript("OnMouseUp", function(self)
+        self:StopMovingOrSizing()
+        local pl, pt = preview:GetLeft(), preview:GetTop()
+        local bl, bt = self:GetLeft(), self:GetTop()
+        if pl and bl then
+            local e = entry(el.key, true)
+            e.x = math.floor((bl - pl) / scale + 0.5)
+            e.y = math.floor((bt - pt) / scale + 0.5)
+            if e.show == nil then e.show = shownOf(el.key) end
+            if not e.size then e.size = sizeOf(el.key) end
+            apply()
+        end
+        drawPreview()
+        refreshInspector()
+    end)
+    b:SetScript("OnEnter", function(self) if picked ~= el.key then self.plate:SetRing(C.ctlEdgeHi) end end)
+    b:SetScript("OnLeave", function(self) if picked ~= el.key then self.plate:SetRing(C.ctlEdge) end end)
+    return b
+end
+
+local function build()
+    local UI = ns.UI
+    win = UI.Dialog("Designer", "Elemente der Einheitenfenster: ziehen, anklicken, einstellen", W, 520, true)
+    win:SetFrameStrata("DIALOG")
+    local y = -58
+    local which = UI.Choice(win, FRAMES, function() return current end, function(v)
+        current = v
+        picked = nil
+    end, function() drawPreview() refreshInspector() end)
+    which:SetPoint("TOPLEFT", PAD, y)
+    y = y - 40
+
+    canvas = CreateFrame("Frame", nil, win)
+    canvas:SetPoint("TOPLEFT", PAD, y)
+    canvas:SetSize(CANVAS_W, CANVAS_H)
+    Theme:Plate(canvas, { radius = Theme.radius.nest, fill = C.wellDeep, ring = C.hair, keepRing = true })
+    preview = CreateFrame("Frame", nil, canvas)
+    preview:SetPoint("CENTER")
+    Theme:Plate(preview, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.9 })
+    preview.health = preview:CreateTexture(nil, "ARTWORK")
+    preview.health:SetTexture(Theme.bar)
+    preview.health:SetVertexColor(C.pos[1] * 0.7, C.pos[2] * 0.7, C.pos[3] * 0.7, 1)
+    preview.power = preview:CreateTexture(nil, "ARTWORK")
+    preview.power:SetTexture(Theme.bar)
+    preview.power:SetVertexColor(0.27, 0.5, 0.92, 1)
+    boxes = {}
+    for _, el in ipairs(ELEMENTS) do boxes[el.key] = box(el) end
+    y = y - CANVAS_H - 14
+
+    -- Inspector: the picked element.
+    inspector = CreateFrame("Frame", nil, win)
+    inspector:SetPoint("TOPLEFT", PAD, y)
+    inspector:SetSize(CANVAS_W, 120)
+    local title = UI.FieldHead(inspector, "Element")
+    title:SetPoint("TOPLEFT", 0, 0)
+    local none = Theme:Text(inspector, nil, C.dim, "label")
+    none:SetPoint("TOPLEFT", 0, -28)
+    none:SetText(L("Element in der Vorschau anklicken oder ziehen."))
+    local show = UI.Check(inspector, 200, "Zeigen", function() return picked and shownOf(picked) end, function(v)
+        if picked then entry(picked, true).show = v apply() end
+    end, function() drawPreview() refreshInspector() end)
+    show:SetPoint("TOPLEFT", 0, -28)
+    local sizeLabel = Theme:Text(inspector, nil, C.dim, "label")
+    sizeLabel:SetPoint("TOPLEFT", 220, -32)
+    sizeLabel:SetText(L("Größe"))
+    local size = UI.Stepper(inspector, function() return picked and sizeOf(picked) or 12 end, function(v)
+        if not picked then return end
+        local e = entry(picked, true)
+        e.size = v
+        if not e.x then e.x, e.y = placeOf(picked) end
+        apply()
+    end, 8, 30, 1, function(v) return ("%d\194\160pt"):format(v) end, function() drawPreview() end)
+    size:SetPoint("TOPLEFT", 270, -28)
+    local reset = UI.Button(inspector, "Element zurücksetzen", 180, function()
+        if picked then settings().elements[picked] = nil apply() drawPreview() refreshInspector() end
+    end)
+    reset:SetPoint("TOPLEFT", 0, -64)
+    local resetAll = UI.Button(inspector, "Alle Elemente zurücksetzen", 210, function()
+        settings().elements = nil
+        apply()
+        drawPreview()
+        refreshInspector()
+    end)
+    resetAll:SetPoint("TOPLEFT", 190, -64)
+    local note = Theme:Text(inspector, nil, C.dimmer, "hint")
+    note:SetPoint("TOPLEFT", 0, -98)
+    note:SetText(L("Gruppe und Boss teilen sich eine Einstellung. Änderungen nur außerhalb des Kampfes."))
+
+    refreshInspector = function()
+        local has = picked ~= nil
+        none:SetShown(not has)
+        show:SetShown(has)
+        sizeLabel:SetShown(has)
+        size:SetShown(has)
+        reset:SetShown(has)
+        title:SetText(has and L(({ name = "Name", health = "Lebenstext", level = "Stufe", power = "Kraft-Text" })[picked])
+            or L("Element"))
+        if has then
+            show:Refresh()
+            size:Refresh()
+        end
+    end
+
+    win:HookScript("OnShow", function()
+        if OF.SetPreview and not InCombatLockdown() then OF.SetPreview(true) end
+        drawPreview()
+        refreshInspector()
+        which:Refresh()
+    end)
+    win:HookScript("OnHide", function()
+        if OF.IsPreview and OF.IsPreview() then OF.SetPreview(false) end
+    end)
+end
+
+function D.Open()
+    if InCombatLockdown() then
+        ns.Debug.Print(L("Der Designer geht nur außerhalb des Kampfes."))
+        return
+    end
+    if not win then build() end
+    win:ClearAllPoints()
+    win:SetPoint("CENTER")
+    win:Show()
+end
+
+function D._state() return win, boxes, function(k) picked = k end end  -- tests
