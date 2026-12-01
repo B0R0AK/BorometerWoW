@@ -150,6 +150,31 @@ local function shownOf(key)
     return o[map[key]] ~= false
 end
 
+-- Which elements show in the preview (wish 01.12.2026: less clutter, "Rechtsklick > Hinzufügen"):
+-- the base texts always; symbols when they show on this frame or have an entry; free texts,
+-- bars and auras only once added (an entry exists).
+local function present(el)
+    if el.slot or el.bar or el.aura then return entry(el.key) ~= nil end
+    if el.icon then return entry(el.key) ~= nil or shownOf(el.key) end
+    return true
+end
+
+-- Rough size of an element in frame units (for fitting the preview).
+local function extent(el)
+    local e = entry(el.key)
+    if el.aura then
+        local sz, per, max = OF.AuraValue(e, el.key, "size"), OF.AuraValue(e, el.key, "perRow"), OF.AuraValue(e, el.key, "max")
+        return per * (sz + 2), math.max(1, math.ceil(max / math.max(1, per))) * (sz + 2)
+    elseif el.bar then
+        return barSize(el.key)
+    elseif el.icon then
+        local sz = sizeOf(el.key)
+        return sz, sz
+    end
+    local sz = sizeOf(el.key)
+    return sz * 3, sz
+end
+
 local scale = 2
 local refreshInspector
 local drawBox
@@ -159,8 +184,24 @@ local function drawPreview()
     local o = settings()
     local powerH = (o.power or 0) > 0 and o.power or 0
     local h = o.health + (powerH > 0 and powerH + 1 or 0) + 4
-    scale = math.max(1, math.min(3, (CANVAS_W - 40) / o.width, (CANVAS_H - 40) / h))
+    -- Fit the frame and every shown element into the canvas (elements may sit outside the frame).
+    local left, top, right, bottom = 0, 0, o.width, -h
+    for _, el in ipairs(ELEMENTS) do
+        if present(el) then
+            local ok, x, y = pcall(placeOf, el.key)
+            if ok and x then
+                local w, eh = extent(el)
+                left, right = math.min(left, x), math.max(right, x + w)
+                top, bottom = math.max(top, y), math.min(bottom, y - eh)
+            end
+        end
+    end
+    local bw, bh = right - left, top - bottom
+    scale = math.max(0.6, math.min(3, (CANVAS_W - 30) / bw, (CANVAS_H - 24) / bh))
     preview:SetSize(o.width * scale, h * scale)
+    preview:ClearAllPoints()
+    preview:SetPoint("TOPLEFT", canvas, "TOPLEFT", (CANVAS_W - bw * scale) / 2 - left * scale,
+        -((CANVAS_H - bh * scale) / 2) - top * scale)
     preview.health:ClearAllPoints()
     preview.health:SetPoint("TOPLEFT", 2 * scale, -2 * scale)
     preview.health:SetSize((o.width - 4) * scale, o.health * scale)
@@ -168,7 +209,11 @@ local function drawPreview()
     preview.power:ClearAllPoints()
     preview.power:SetPoint("TOPLEFT", preview.health, "BOTTOMLEFT", 0, -scale)
     preview.power:SetSize((o.width - 4) * scale, math.max(1, powerH) * scale)
-    for _, el in ipairs(ELEMENTS) do ns.Debug.Guard("Designer", drawBox, el) end
+    for _, el in ipairs(ELEMENTS) do
+        local on = present(el)
+        boxes[el.key]:SetShown(on)
+        if on then ns.Debug.Guard("Designer", drawBox, el) end
+    end
 end
 
 -- One element box (guarded per element: one bad element must not hide the others).
@@ -251,7 +296,7 @@ local function box(el)
     local b = CreateFrame("Button", nil, preview)
     b:SetMovable(true)
     b:SetClampedToScreen(true)
-    b:RegisterForClicks("LeftButtonUp")
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b.plate = Theme:Plate(b, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.55, ring = C.ctlEdge, keepRing = true })
     b.text = b:CreateFontString(nil, "OVERLAY")
     b.text:SetFont(Theme.bodyBold, 12, "")
@@ -278,13 +323,21 @@ local function box(el)
             if el.key == "resting" then b.tex:SetTexCoord(0, 0.1666, 0, 0.1666) end
         end
     end
-    b:SetScript("OnMouseDown", function(self)
+    b:SetScript("OnMouseDown", function(self, button)
+        if button == "RightButton" then return end
         -- Drag first, then mark the pick (a redraw must not keep the drag from starting).
         self:StartMoving()
         picked = el.key
         ns.Debug.Guard("Designer", refreshInspector)
     end)
-    b:SetScript("OnMouseUp", function(self)
+    b:SetScript("OnMouseUp", function(self, button)
+        if button == "RightButton" then
+            picked = el.key
+            ns.Debug.Guard("Designer", drawPreview)
+            ns.Debug.Guard("Designer", refreshInspector)
+            D.ElementMenu(el, self)
+            return
+        end
         self:StopMovingOrSizing()
         local pl, pt = preview:GetLeft(), preview:GetTop()
         local bl, bt = self:GetLeft(), self:GetTop()
@@ -308,7 +361,7 @@ end
 
 local function build()
     local UI = ns.UI
-    win = UI.Dialog("Designer", "Elemente der Einheitenfenster: ziehen, anklicken, einstellen", W, 630, true)
+    win = UI.Dialog("Designer", "Ziehen, anklicken, einstellen; Rechtsklick fügt hinzu oder entfernt", W, 630, true)
     -- Above the settings window (both were DIALOG and their layers mixed; tested 01.12.2026).
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetToplevel(true)
@@ -335,6 +388,17 @@ local function build()
     preview.power:SetVertexColor(0.27, 0.5, 0.92, 1)
     boxes = {}
     for _, el in ipairs(ELEMENTS) do boxes[el.key] = box(el) end
+    -- Nothing may spill over the inspector below (tested 01.12.2026: bars lay over it).
+    canvas:SetClipsChildren(true)
+    -- Right click on the empty canvas: "Hinzufügen"; the button does the same for mouse users
+    -- who do not think of right clicks.
+    canvas:EnableMouse(true)
+    canvas:SetScript("OnMouseUp", function(self, button)
+        if button == "RightButton" then D.AddMenu(self) end
+    end)
+    local addBtn = UI.Button(win, "+ Element", 110, function(self) D.AddMenu(self) end)
+    addBtn:SetPoint("BOTTOMRIGHT", canvas, "TOPRIGHT", 0, 6)
+    D.addButton = addBtn
     y = y - CANVAS_H - 14
 
     -- Inspector: the picked element.
@@ -642,8 +706,157 @@ local function build()
         which:Refresh()
     end)
     win:HookScript("OnHide", function()
+        if menu then menu:Hide() end
         if OF.IsPreview and OF.IsPreview() then OF.SetPreview(false) end
     end)
+end
+
+-- A small menu in BoroUI's look (Blizzard's context menu differs between the clients): rows of
+-- actions, dimmed group titles. Closes on a choice, on Escape and when the designer closes.
+local menu
+local function showMenu(anchor, rows)
+    if not menu then
+        menu = CreateFrame("Frame", "BorometerDesignerMenu", UIParent)
+        menu:SetFrameStrata("TOOLTIP")
+        menu:SetClampedToScreen(true)
+        menu:EnableMouse(true)
+        Theme:Plate(menu, { radius = Theme.radius.popover, grad = Theme.grad.lift2, ring = C.hairStrong, lit = true })
+        menu.rows = {}
+        if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerDesignerMenu") end
+    end
+    for _, rw in ipairs(menu.rows) do rw:Hide() end
+    local y, wMax = -6, 160
+    for i, item in ipairs(rows) do
+        local rw = menu.rows[i]
+        if not rw then
+            rw = CreateFrame("Button", nil, menu)
+            rw:SetHeight(22)
+            rw.wash = Theme:Plate(rw, { radius = Theme.radius.control, fill = C.pickWash, ring = false })
+            rw.wash:SetShown(false)
+            rw.fs = Theme:Text(rw, nil, C.text, "label")
+            rw.fs:SetPoint("LEFT", 10, 0)
+            rw:SetScript("OnEnter", function(self) if self.fn then self.wash:SetShown(true) end end)
+            rw:SetScript("OnLeave", function(self) self.wash:SetShown(false) end)
+            rw:SetScript("OnClick", function(self)
+                if not self.fn then return end
+                menu:Hide()
+                ns.Debug.Guard("Designer", self.fn)
+            end)
+            menu.rows[i] = rw
+        end
+        rw.fn = item.fn
+        rw.fs:SetText(L(item.text))
+        if item.fn then
+            Theme:SetRole(rw.fs, "label", C.text)
+        else
+            Theme:SetRole(rw.fs, "hint", C.dimmer)
+        end
+        rw:ClearAllPoints()
+        rw:SetPoint("TOPLEFT", 6, y)
+        rw:SetPoint("RIGHT", menu, "RIGHT", -6, 0)
+        rw:Show()
+        wMax = math.max(wMax, (rw.fs:GetStringWidth() or 100) + 34)
+        y = y - (item.fn and 22 or 20)
+    end
+    menu:SetSize(wMax, -y + 6)
+    menu:ClearAllPoints()
+    local cx, cy
+    if GetCursorPosition then cx, cy = GetCursorPosition() end
+    local sc = UIParent:GetEffectiveScale()
+    if cx and sc and sc > 0 then
+        menu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", cx / sc + 4, cy / sc - 4)
+    else
+        menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -4)
+    end
+    menu:Show()
+    menu:Raise()
+end
+D._menu = function() return menu end  -- tests
+
+-- Adds an element to the frame: an entry at its default place, shown.
+function D.Add(key)
+    local x, y = placeOf(key)
+    local e = entry(key, true)
+    e.show = true
+    e.x, e.y = e.x or x, e.y or y
+    if SLOT_INDEX[key] then
+        e.content = e.content or "hp_value"
+        e.size = e.size or 11
+    elseif BAR[key] then
+        e.w, e.h = barSize(key)
+    end
+    apply()
+    pick(key)
+end
+
+-- Removes an element: added ones go away, the built-in texts and symbols are switched off.
+function D.Remove(key)
+    local el
+    for _, it in ipairs(ELEMENTS) do if it.key == key then el = it end end
+    if not el then return end
+    if el.slot or el.bar or el.aura then
+        settings().elements[key] = nil
+    else
+        entry(key, true).show = false
+    end
+    apply()
+    picked = nil
+    drawPreview()
+    refreshInspector()
+end
+
+function D.AddMenu(anchor)
+    local groups = {
+        { "Texte", function(el) return el.slot end },
+        { "Balken", function(el) return el.bar end },
+        { "Buffs und Debuffs", function(el) return el.aura end },
+        { "Symbole", function(el) return el.icon end },
+        { "Texte des Fensters", function(el) return not (el.slot or el.bar or el.aura or el.icon) end },
+    }
+    local rows = { { text = "Hinzufügen" } }
+    local any = false
+    for _, g in ipairs(groups) do
+        local list = {}
+        for _, el in ipairs(ELEMENTS) do
+            local hidden = (el.slot or el.bar or el.aura) and not present(el)
+                or (not (el.slot or el.bar or el.aura)) and not shownOf(el.key)
+            if g[2](el) and hidden then
+                list[#list + 1] = { text = "   " .. L(el.label), fn = function()
+                    if el.slot or el.bar or el.aura then D.Add(el.key) else
+                        entry(el.key, true).show = true
+                        local x, y = placeOf(el.key)
+                        local e = entry(el.key)
+                        e.x, e.y = e.x or x, e.y or y
+                        apply()
+                        pick(el.key)
+                    end
+                end }
+            end
+        end
+        if #list > 0 then
+            any = true
+            rows[#rows + 1] = { text = g[1] }
+            for _, it in ipairs(list) do rows[#rows + 1] = it end
+        end
+    end
+    if not any then rows[#rows + 1] = { text = "Alles ist schon da." } end
+    showMenu(anchor, rows)
+end
+
+function D.ElementMenu(el, anchor)
+    local added = el.slot or el.bar or el.aura
+    showMenu(anchor, {
+        { text = L(el.label) },
+        { text = added and "Entfernen" or "Ausblenden", fn = function() D.Remove(el.key) end },
+        { text = "Zurücksetzen", fn = function()
+            settings().elements[el.key] = nil
+            apply()
+            if added then picked = nil end
+            drawPreview()
+            refreshInspector()
+        end },
+        { text = "Hinzufügen …", fn = function() D.AddMenu(anchor) end },
+    })
 end
 
 function D.Open()

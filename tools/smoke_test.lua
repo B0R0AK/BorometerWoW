@@ -1803,6 +1803,27 @@ test("settings search: finds rows, switches, sections and pages, opens and unfol
     ns.Config:Get("settingsopen").open["Farben"] = nil
 end)
 
+test("designer: added elements only, right click adds and removes", function()
+    local OF = ns.OwnFramesModule
+    local D = OF.Designer
+    OF.FrameConfig("player").elements = nil
+    D.Open()
+    local win, boxes, setPick = D._state()
+    assert(boxes.name.shown and not boxes.text1.shown and not boxes.buffbar.shown, "only what the frame has")
+    D.AddMenu(win)
+    assert(D._menu() and D._menu().shown, "add menu")
+    D.Add("text1")
+    assert(boxes.text1.shown and OF.FrameConfig("player").elements.text1.content == "hp_value", "text added")
+    D.Remove("text1")
+    assert(not boxes.text1.shown and not OF.FrameConfig("player").elements.text1, "removed")
+    D.Remove("level")
+    assert(OF.FrameConfig("player").elements.level.show == false, "built-in text hidden")
+    D.ElementMenu({ key = "name", label = "Name" }, win)
+    OF.FrameConfig("player").elements = nil
+    OF:Apply()
+    win:Hide()
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")
