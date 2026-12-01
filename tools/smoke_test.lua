@@ -3153,6 +3153,23 @@ test("dispel border on every unit frame, edge width, preview sample", function()
     S.unitExists = savedExists
 end)
 
+test("Details: BoroUI skin through Details' own skin interface", function()
+    local installed, changed = {}, {}
+    local inst = { ChangeSkin = function(self, name) changed[#changed + 1] = name end, IsEnabled = function() return true end }
+    Details = {
+        skins = {},
+        InstallSkin = function(self, name, t) installed[name] = t; self.skins[name] = t; return true end,
+        ListInstances = function() return ipairs({ inst }) end,
+    }
+    assert(ns.DetailsSkin.Install(), "installed")
+    local t = installed.BoroUI
+    assert(t and t.file and t.no_cache and t.instance_cprops.row_info.texture == "BoroUI Flach", "skin data")
+    assert(t.instance_cprops.titlebar_shown and t.instance_cprops.fullborder_shown, "title bar and hairline")
+    ns.DetailsSkin.ApplyToAll()
+    assert(changed[1] == "BoroUI", "every window takes the skin")
+    Details = nil
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

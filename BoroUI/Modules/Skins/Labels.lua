@@ -81,6 +81,7 @@ ns.SkinLabels = {
         LeatrixMaps = { "Leatrix Maps", "Addons" },
         BugSack = { "BugSack", "Addons" },
         Chattynator = { "Chattynator", "Addons" },
+        Details = { "Details! (BoroUI-Skin)", "Addons" },
         Platynator = { "Platynator", "Addons" },
         Coolinator = { "Coolinator", "Addons" },
         ChattynatorDialog = { "Chattynator: Einstellungen", "Addons" },

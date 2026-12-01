@@ -204,6 +204,19 @@ local function build()
     row("Abstand", UI.Stepper(panel, function() return cfg().linkGap or 0 end,
         function(v) cfg().linkGap = v end, 0, 12, 1, function(v) return ("%d\194\160px"):format(v) end,
         function() if ns.MeterLink then ns.MeterLink:Apply() end end))
+    y = y - 8
+
+    -- Details! (Skins/Details.lua): the BoroUI skin in Details' own skin list, or for all windows.
+    section("Details")
+    local details = UI.Button(panel, "BoroUI-Skin auf alle Details-Fenster", 260, function()
+        if ns.DetailsSkin and Details then
+            ns.DetailsSkin.ApplyToAll()
+        else
+            ns.Debug.Print(L("Details ist nicht geladen."))
+        end
+    end)
+    details.Refresh = details.Refresh or function() end
+    row("Details", details)
     y = y - 10
 
     local rule = panel:CreateTexture(nil, "BORDER")
