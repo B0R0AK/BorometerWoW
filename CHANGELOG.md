@@ -494,3 +494,4 @@
 - Mikromenü: Standardplatz jetzt über Blizzards Taschenleiste unten rechts statt in der Ecke (die Taschenleiste lag darüber). Die Basisprofile setzen es dort hin; die Details-Fenster rücken darüber.
 - Neu: BoroUI übernimmt die Taschenleiste (Blizzards BagsBar) wie das Mikromenü: eigener Rahmen unten rechts in der Ecke unter dem Mikromenü, verschiebbar mit /boro unlock, Größe auf der Seite „Blizzard-Rahmen“; der blaue Kasten im Bearbeitungsmodus ist ausgeblendet. Die Basisprofile setzen sie dorthin.
 - Bearbeitungsmodus: Auch die Kästen der Endkappen von Leiste 1 („End Cap (Left/Right)“) sind ausgeblendet, solange BoroUI die Leiste anordnet; ihre Greifen-Grafik war schon aus.
+- Gruppen-Steuerung: Der Titel „Party“/„Raid“ liegt nicht mehr unter dem Auswahlfeld des Gruppenleiters, er wird ausgeblendet, solange das Feld sichtbar ist.

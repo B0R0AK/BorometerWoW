@@ -64,6 +64,15 @@ local function dividers()
     end
 end
 
+-- For leaders Blizzard shows a mode dropdown on top of the "Party"/"Raid" title; its painted
+-- background hid the title, the skinned dropdown does not. Title off while the dropdown shows.
+local function titleUnderDropdown()
+    local d = manager().displayFrame
+    if not Skin.IsWidget(d) or not Skin.IsWidget(d.label) then return end
+    local dd = d.ModeControlDropdown
+    d.label:SetAlpha(Skin.IsWidget(dd) and dd:IsShown() and 0 or 1)
+end
+
 local function skinManager()
     local m = manager()
     if not Skin.IsWidget(m) or not Skin.Once(m) then return end
@@ -78,9 +87,11 @@ local function skinManager()
     if type(CompactRaidFrameManager_UpdateOptionsFlowContainer) == "function" then
         hooksecurefunc("CompactRaidFrameManager_UpdateOptionsFlowContainer", function()
             ns.Debug.Guard("RaidControl", dividers)
+            ns.Debug.Guard("RaidControl", titleUnderDropdown)
         end)
     end
     dividers()
+    titleUnderDropdown()
 end
 
 local function build()
