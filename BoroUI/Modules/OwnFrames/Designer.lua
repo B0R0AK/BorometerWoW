@@ -1166,11 +1166,11 @@ local function drawGrid()
         if vertical then
             t:SetPoint("TOPLEFT", canvas, "TOPLEFT", at, 0)
             t:SetPoint("BOTTOMLEFT", canvas, "BOTTOMLEFT", at, 0)
-            t:SetWidth(1)
+            Theme:PixelLine(t, false)  -- one screen pixel at any scale
         else
             t:SetPoint("TOPLEFT", canvas, "TOPLEFT", 0, -at)
             t:SetPoint("TOPRIGHT", canvas, "TOPRIGHT", 0, -at)
-            t:SetHeight(1)
+            Theme:PixelLine(t, true)
         end
         t:Show()
     end

@@ -273,7 +273,7 @@ local function build()
     local rule = panel:CreateTexture(nil, "BORDER")
     rule:SetTexture(Theme.bar)
     rule:SetVertexColor(C.hair[1], C.hair[2], C.hair[3], C.hair[4])
-    rule:SetHeight(1)
+    Theme:PixelLine(rule, true)
     rule:SetPoint("TOPLEFT", 1, y + 6)
     rule:SetPoint("TOPRIGHT", -1, y + 6)
     -- Blizzard's meter only (tested 01.12.2026: read as if it were true for Details too). A fixed
