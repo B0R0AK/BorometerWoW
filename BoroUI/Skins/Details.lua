@@ -231,20 +231,30 @@ local function decorateWindow(instance)
         card:SetFrameLevel(math.max(0, bf:GetFrameLevel() - 1))
         card.plate = Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong,
             lit = true, shadow = "soft", alpha = 0.96 })
-        if bf.titleBar then Theme:Hairline(card, bf.titleBar, "bottom", C.hairStrong) end
+        -- Title bar as in BoroUI's meter skin: a pitch band with a hairline under it.
+        if bf.titleBar then
+            card.head = card:CreateTexture(nil, "BACKGROUND", nil, 2)
+            card.head:SetTexture(Theme.bar)
+            card.head:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], 0.96)
+            card.head:SetPoint("TOPLEFT", bf.titleBar, "TOPLEFT", 0, 0)
+            card.head:SetPoint("BOTTOMRIGHT", bf.titleBar, "BOTTOMRIGHT", 0, 0)
+            Theme:Hairline(card, bf.titleBar, "bottom", C.hairStrong)
+        end
         cards[bf] = card
     end
     D.PaintCard(card)
     card:SetShown(ours(instance))
 end
 
--- The card's ground (wish 01.12.2026: "Hintergrund durchsichtig"): 0 = only the ring and the
--- line under the title; the lit edge and the shadow go with the ground.
+-- The card's ground (wish 01.12.2026: "Hintergrund durchsichtig"): 0 = only the title band and
+-- the line under it; the lit edge and the shadow go with the ground. No ring.
 function D.PaintCard(card)
     local p = card.plate
     if not p then return end
     local a = ns.Config:Get("detailsskin").bgAlpha or 0
     p:SetFill(Theme.grad.lift1, a)
+    -- No ring around the window (wish 01.12.2026: "Rand entfernen").
+    p:SetRing(C.hairStrong, 0)
     if p.lit then p.lit:SetShown(a >= 0.3) end
     if p.shadow then p.shadow:SetShown(a >= 0.3) end
 end
