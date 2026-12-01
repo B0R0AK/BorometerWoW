@@ -59,7 +59,7 @@ Theme.grad = {
 
 -- Fonts: Anton for numbers, headings and the word mark; Source Sans 3 (as "Boro Sans", see
 -- Media/Fonts/README.md) for all other text. Never Anton on running text or buttons.
-local FONTS = "Interface\\AddOns\\Borometer\\Media\\Fonts\\"
+local FONTS = "Interface\\AddOns\\BoroUI\\Media\\Fonts\\"
 Theme.display = FONTS .. "Anton.ttf"
 Theme.body = FONTS .. "BoroSans-Regular.ttf"
 Theme.bodyBold = FONTS .. "BoroSans-SemiBold.ttf"
@@ -91,12 +91,12 @@ Theme.roles = {
 
 Theme.bar = "Interface\\Buttons\\WHITE8X8"
 Theme.edge = "Interface\\Buttons\\WHITE8X8"
-Theme.ring = "Interface\\AddOns\\Borometer\\Media\\ring.tga"
-Theme.glow = "Interface\\AddOns\\Borometer\\Media\\glow.tga"
+Theme.ring = "Interface\\AddOns\\BoroUI\\Media\\ring.tga"
+Theme.glow = "Interface\\AddOns\\BoroUI\\Media\\glow.tga"
 Theme.pad = 2
 
 -- Corner radii (DESIGN.md, Shapes) and their nine-slice textures (tools/gen-media.py).
-local MEDIA = "Interface\\AddOns\\Borometer\\Media\\"
+local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
 Theme.radius = { mark = 0, control = 5, nest = 6, popover = 9, surface = 11 }
 Theme.shape = {}
 for _, r in ipairs({ 5, 6, 9, 11 }) do

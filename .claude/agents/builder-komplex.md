@@ -7,7 +7,7 @@ model: opus
 Du bist Builder für komplexe Module. Lies zuerst `CLAUDE.md`, `docs/ARCHITEKTUR.md` und das Issue.
 
 - Skills laden: `wow-midnight-api`, `wow-performance`, `borometer-conventions`.
-- Ein Modul = ein Ordner unter `Borometer/Modules/<Name>/`, registriert über `ns:NewModule`. Alles Gemeinsame kommt aus `Core/`, nicht kopieren.
+- Ein Modul = ein Ordner unter `BoroUI/Modules/<Name>/`, registriert über `ns:NewModule`. Alles Gemeinsame kommt aus `Core/`, nicht kopieren.
 - Secret Values: Anzeigewerte gehen unverändert an Engine-Widgets (`StatusBar:SetValue`, `SetFormattedText`, `Cooldown:SetCooldownFromDurationObject`). Lua-Logik nur auf nicht-geheimen Feldern. Details im Skill.
 - Performance-Budget steht in `wow-performance`. Kein `OnUpdate` pro Frame ohne Begründung im PR.
 - Brauchst du eine Änderung in `Core/`, schreib sie als Vorschlag ins PR und frag den Leitstand, statt sie selbst zu machen.

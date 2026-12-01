@@ -4,11 +4,11 @@ dofile(root .. "/tools/wowstub.lua")
 local S = STUB
 
 local ns = {}
-for line in io.lines(root .. "/Borometer/Borometer.toc") do
+for line in io.lines(root .. "/BoroUI/BoroUI.toc") do
     if line:match("%.lua%s*$") then
-        local path = root .. "/Borometer/" .. line:gsub("\\", "/"):gsub("%s+$", "")
+        local path = root .. "/BoroUI/" .. line:gsub("\\", "/"):gsub("%s+$", "")
         local chunk = assert(loadfile(path))
-        chunk("Borometer", ns)
+        chunk("BoroUI", ns)
     end
 end
 
@@ -86,7 +86,7 @@ ns.Debug.Print = function(...)
     local line = table.concat({ ... }, " ")
     if line:find("Error") then bootErrors[#bootErrors + 1] = line end
 end
-S.fire("ADDON_LOADED", "Borometer")
+S.fire("ADDON_LOADED", "BoroUI")
 S.fire("PLAYER_LOGIN")
 ns.Debug.Print = print0
 test("config creates the profile", function()

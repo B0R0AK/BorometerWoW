@@ -2,7 +2,7 @@
 
 ```
 Borometer/                das Addon (wird gezippt)
-  Borometer.toc
+  BoroUI.toc
   Core/                   Infrastruktur, kritisch (Fable)
     Init.lua              Namespace, Modul-System, ns.IsSecret
     Debug.lua             Guard (Fehlergrenze, einmal melden), Profile

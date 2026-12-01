@@ -290,12 +290,12 @@ local function buildLook()
     s.section("Schrift", "Eigene Schriften anderer Addons erscheinen hier, wenn LibSharedMedia geladen ist")
     local disp = s.row("Überschriften, Zahlen", UI.Dropdown(f, 220, function() return Look:FontChoices() end,
         cfgGet("look", "display"), cfgSet("look", "display"), onChange, fontOf), 30)
-    local pd = preview("display", "Interface\\AddOns\\Borometer\\Media\\Fonts\\Anton.ttf", "BOROUI  466.8k")
+    local pd = preview("display", "Interface\\AddOns\\BoroUI\\Media\\Fonts\\Anton.ttf", "BOROUI  466.8k")
     pd:SetPoint("LEFT", disp, "RIGHT", 14, 0)
     s.skip(4)
     local txt = s.row("Text", UI.Dropdown(f, 220, function() return Look:FontChoices() end,
         cfgGet("look", "body"), cfgSet("look", "body"), onChange, fontOf), 30)
-    local pb = preview("body", "Interface\\AddOns\\Borometer\\Media\\Fonts\\BoroSans-Regular.ttf",
+    local pb = preview("body", "Interface\\AddOns\\BoroUI\\Media\\Fonts\\BoroSans-Regular.ttf",
         "Schaden, Heilung, Valley of Trials")
     pb:SetPoint("LEFT", txt, "RIGHT", 14, 0)
     s.skip(4)

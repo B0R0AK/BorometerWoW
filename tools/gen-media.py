@@ -6,7 +6,7 @@ import struct
 import numpy as np
 
 SIZE = 256
-out = pathlib.Path(__file__).resolve().parent.parent / "Borometer" / "Media"
+out = pathlib.Path(__file__).resolve().parent.parent / "BoroUI" / "Media"
 
 y, x = np.mgrid[0:SIZE, 0:SIZE]
 r = np.hypot(x - (SIZE - 1) / 2, y - (SIZE - 1) / 2) / (SIZE / 2)  # 1.0 = texture edge

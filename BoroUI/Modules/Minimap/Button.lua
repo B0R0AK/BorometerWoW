@@ -8,7 +8,7 @@ local L = ns.L
 local Button = {}
 ns.MinimapButton = Button
 local SIZE = 28
-local ICON = "Interface\\AddOns\\Borometer\\Media\\icon"
+local ICON = "Interface\\AddOns\\BoroUI\\Media\\icon"
 local button
 
 local function cfg() return ns.Config:Get("minimap") end

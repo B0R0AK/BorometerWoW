@@ -1,8 +1,8 @@
 # Borometer (WoW)
 
-Addon für WoW Retail (Midnight, Interface 120105 = Patch 12.1.5) und WoW Forever (Interface 16001, derselbe 12.x-Client mit Spieltyp `camelot`), in Lua. Name des Addons: **Borometer**, Repo: **BorometerWoW**. Das Repo trug früher den Namen BoroFrame (ein größeres UI, das aufgegeben wurde).
-Aufgabe: (1) Blizzards eingebautes Damage Meter im Borometer-Design skinnen, (2) eigene Zusatzanzeigen auf Basis von `C_DamageMeter`, vor allem eine Auswertung nach dem Kampf (Ring, Anteile, Fähigkeiten) wie im Borometer für Throne and Liberty, (3) schlanke UI im selben Design: Skalierung, Fenster verschieben, Charakter- und Talentfenster, XP-Balken, Minimap.
-Design: Borometers `DESIGN.md` („Glühendes Metall“, Repo `B0R0AK/Borometer-Rework`), übertragen in `Borometer/Media/Theme.lua` (Tokens, Schriftrollen) und `Media/Plate.lua` (Flächen). Abweichungen stehen in `docs/ARCHITEKTUR.md`, Abschnitt Design.
+Addon für WoW Retail (Midnight, Interface 120105 = Patch 12.1.5) und WoW Forever (Interface 16001, derselbe 12.x-Client mit Spieltyp `camelot`), in Lua. Name des Addons: **BoroUI** (bis 01.12.2026 Borometer; Ordner `BoroUI/`, Befehl `/boro`, gespeicherte Variable weiter `BorometerDB`), Repo: **BorometerWoW**. Das Repo trug früher den Namen BoroFrame (ein größeres UI, das aufgegeben wurde).
+Aufgabe: (1) Blizzards eingebautes Damage Meter im Borometer-Design skinnen, (2) eigene Zusatzanzeigen auf Basis von `C_DamageMeter` (der Glutring als Auswertung nach dem Kampf wurde am 01.12.2026 entfernt, er doppelte Blizzards Meter), (3) schlanke UI im selben Design: Skalierung, Fenster verschieben, Charakter- und Talentfenster, XP-Balken, Minimap.
+Design: Borometers `DESIGN.md` („Glühendes Metall“, Repo `B0R0AK/Borometer-Rework`), übertragen in `BoroUI/Media/Theme.lua` (Tokens, Schriftrollen) und `Media/Plate.lua` (Flächen). Abweichungen stehen in `docs/ARCHITEKTUR.md`, Abschnitt Design.
 
 ## Zuerst lesen
 - `docs/ARCHITEKTUR.md` Aufbau und Datenmodell
@@ -13,7 +13,7 @@ Design: Borometers `DESIGN.md` („Glühendes Metall“, Repo `B0R0AK/Borometer-
 ## Befehle
 - `bash tools/check.sh` Syntax, TOC-Abgleich, Headless-Smoke-Test (Lua 5.1, simulierte Secret Values). Vor jedem PR. Exit-Code prüfen.
 - `bash tools/fetch-refs.sh` Blizzards UI-Code, BigWigs und Community-Referenzen nach `.refs/`.
-- Im Spiel: `/bm` (oder `/borometer`) Hilfe, `/console scriptErrors 1`.
+- Im Spiel: `/boro` (auch `/boroui`, alt `/bm`, `/borometer`) Menü, `/boro help` Hilfe, `/console scriptErrors 1`.
 - Secrets außerhalb des Kampfes erzwingen (Tests im Spiel): `/console addonCombatRestrictionsForced 1`, ebenso `addonEncounterRestrictionsForced`, `addonChallengeModeRestrictionsForced`, `addonPvPMatchRestrictionsForced`, `addonMapRestrictionsForced`, `addonChatRestrictionsForced`. Nicht dauerhaft.
 
 ## Harte Regeln

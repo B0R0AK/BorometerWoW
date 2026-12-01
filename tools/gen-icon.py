@@ -3,7 +3,7 @@ around an Anton B, on a warm dark plate. 64x64 TGA. Needs Pillow."""
 import math, struct, pathlib, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 S=256
-out=pathlib.Path(__file__).resolve().parent.parent/"Borometer"/"Media"
+out=pathlib.Path(__file__).resolve().parent.parent/"BoroUI"/"Media"
 img=Image.new("RGBA",(S,S),(0,0,0,0))
 # dark rounded square (warm pitch -> comb)
 bg=Image.new("RGBA",(S,S),(0,0,0,0))

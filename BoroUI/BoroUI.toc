@@ -6,7 +6,7 @@
 ## Version: 0.1.0
 ## SavedVariables: BorometerDB
 ## AddonCompartmentFunc: Borometer_OnAddonCompartmentClick
-## IconTexture: Interface\AddOns\Borometer\Media\icon
+## IconTexture: Interface\AddOns\BoroUI\Media\icon
 ## X-Website: https://github.com/B0R0AK/BorometerWoW
 
 Core\Build.lua
