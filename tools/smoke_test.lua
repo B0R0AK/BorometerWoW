@@ -3353,6 +3353,16 @@ test("base profiles and the welcome screen", function()
     BorometerDB.profiles[name].ownframes.partyStyle = "list"
     W.UseRole("healer")
     assert(BorometerDB.profiles[name].ownframes.partyStyle == "list", "an existing base profile is kept")
+    -- Choosing asks for the reload (a window with "Jetzt neu laden"), it does not reload by itself.
+    S.reloaded = false
+    W.Choose("tank")
+    assert(not S.reloaded, "no reload without the click")
+    local ask = ns.UI.AskReload()
+    assert(ask:IsShown(), "reload window shown")
+    ask.go:GetScript("OnClick")(ask.go)
+    assert(S.reloaded, "reload on the click")
+    ask:Hide()
+    BorometerDB.profiles[W.ProfileName("tank")] = nil
     ns.Config:UseProfile(saved)
     BorometerDB.profiles[name] = nil
     W.Open()

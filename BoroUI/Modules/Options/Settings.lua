@@ -949,7 +949,7 @@ local function buildProfiles()
         for _, n in ipairs(Cfg:ProfileList()) do out[#out + 1] = { n, n } end
         return out
     end, function() return Cfg:ProfileName() end, function(v)
-        if v ~= Cfg:ProfileName() and Cfg:UseProfile(v) then ReloadUI() end
+        if v ~= Cfg:ProfileName() and Cfg:UseProfile(v) then UI.AskReload("Das Profil ist gewechselt. Damit es wirkt, muss die Oberfläche neu geladen werden.") end
     end))
 
     -- Base profiles (Modules/Welcome/Welcome.lua): healer, damage, tank, shared by role.
@@ -1000,7 +1000,7 @@ local function buildProfiles()
     end, 306)
     s.skip(34)
     s.button("In aktives übernehmen", 170, function()
-        if other and other ~= Cfg:ProfileName() and Cfg:CopyProfile(other) then ReloadUI() end
+        if other and other ~= Cfg:ProfileName() and Cfg:CopyProfile(other) then UI.AskReload("Das Profil ist gewechselt. Damit es wirkt, muss die Oberfläche neu geladen werden.") end
     end, 170)
     local armed = false
     local del
@@ -1024,7 +1024,7 @@ local function buildProfiles()
     local function create(asCopy)
         local n = name:GetText()
         if not Cfg.ValidProfileName(n) then return say("name") end
-        if Cfg:NewProfile(n, asCopy) then ReloadUI() else say("exists") end
+        if Cfg:NewProfile(n, asCopy) then UI.AskReload("Das Profil ist gewechselt. Damit es wirkt, muss die Oberfläche neu geladen werden.") else say("exists") end
     end
     s.button("Leer anlegen", 140, function() create(false) end, 170)
     s.button("Als Kopie anlegen", 160, function() create(true) end, 320)
@@ -1051,11 +1051,11 @@ local function buildProfiles()
     local iname = s.row("Name", UI.Input(f, 220, "z. B. Von Freund"))
     s.button("Als neues Profil", 160, function()
         local ok, why = Cfg:ImportProfile(inp.box:GetText(), iname:GetText())
-        if ok then ReloadUI() else say(why) end
+        if ok then UI.AskReload("Das Profil ist gewechselt. Damit es wirkt, muss die Oberfläche neu geladen werden.") else say(why) end
     end, 170)
     s.button("In aktives übernehmen", 180, function()
         local ok, why = Cfg:MergeIntoCurrent(inp.box:GetText())
-        if ok then ReloadUI() else say(why) end
+        if ok then UI.AskReload("Das Profil ist gewechselt. Damit es wirkt, muss die Oberfläche neu geladen werden.") else say(why) end
     end, 336)
     s.skip(34)
     s.custom(status, 20)
@@ -1234,11 +1234,11 @@ local function showGate(p, reason, addon)
     if reason == "off" then
         gate.text:SetText(L("Das Modul „%s“ ist aus. BoroUI lässt diesen Teil in Ruhe; es gilt Blizzards Standard oder ein anderes Addon."):format(label))
         gate.a:SetText(L("Modul einschalten und neu laden"))
-        gate.onA = function() ns.Config:SetModuleEnabled(p.module, true) ReloadUI() end
+        gate.onA = function() ns.Config:SetModuleEnabled(p.module, true) ns.UI.AskReload() end
     else
         gate.text:SetText(L("%s ist geladen und übernimmt „%s“. BoroUIs Einstellungen dafür sind ausgeblendet; stell es in %s ein. Damit sich nichts doppelt, kannst du BoroUIs Modul ausschalten."):format(addonTitle(addon), label, addonTitle(addon)))
         gate.a:SetText(L("BoroUI-Modul ausschalten und neu laden"))
-        gate.onA = function() ns.Config:SetModuleEnabled(p.module, false) ReloadUI() end
+        gate.onA = function() ns.Config:SetModuleEnabled(p.module, false) ns.UI.AskReload() end
     end
     gate.b:SetText(L("Trotzdem anzeigen"))
     gate.onB = function() shownAnyway[p[1]] = true Settings:Open(p[1]) end

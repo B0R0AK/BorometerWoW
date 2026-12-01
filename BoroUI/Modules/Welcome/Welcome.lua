@@ -240,7 +240,7 @@ function W.Choose(role)
     if not W.UseRole(role) then return end
     seen()[ns.charKey] = true
     if win then win:Hide() end
-    ReloadUI()
+    ns.UI.AskReload(L("Das Profil „%s“ ist gewählt. Damit es wirkt, muss die Oberfläche neu geladen werden."):format(W.ProfileName(role)))
 end
 
 function W.Open()

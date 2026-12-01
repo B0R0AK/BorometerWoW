@@ -49,6 +49,35 @@ function UI.Button(parent, text, width, onClick)
     return b
 end
 
+-- Ask for a reload (wish 01.12.2026: after picking a profile "ein Fenster, das man bestätigen
+-- oder abbrechen kann"). The change is saved already; "Jetzt neu laden" reloads at once (a click,
+-- so it is a hardware event), "Später" leaves it for the next reload or login.
+local askWin
+function UI.AskReload(message)
+    if not askWin then
+        askWin = UI.Dialog("Neu laden", nil, 420, 170, true)
+        askWin:SetFrameStrata("FULLSCREEN_DIALOG")
+        askWin:SetToplevel(true)
+        askWin.text = Theme:Text(askWin, nil, C.inkSoft, "label")
+        askWin.text:SetPoint("TOPLEFT", 20, -62)
+        askWin.text:SetWidth(380)
+        askWin.text:SetJustifyH("LEFT")
+        askWin.text:SetWordWrap(true)
+        local go = UI.Button(askWin, "Jetzt neu laden", 170, function() ReloadUI() end)
+        go:SetHot(true)
+        go:SetPoint("BOTTOMRIGHT", -20, 18)
+        local later = UI.Button(askWin, "Später", 110, function() askWin:Hide() end)
+        later:SetPoint("RIGHT", go, "LEFT", -8, 0)
+        askWin.go = go
+    end
+    askWin.text:SetText(L(message or "Damit die Änderung wirkt, muss die Oberfläche neu geladen werden."))
+    askWin:ClearAllPoints()
+    askWin:SetPoint("CENTER")
+    askWin:Show()
+    askWin:Raise()
+    return askWin
+end
+
 -- Quiet glyph button (close): smoke, bright under the pointer.
 function UI.Glyph(parent, text, onClick)
     local b = CreateFrame("Button", nil, parent)
