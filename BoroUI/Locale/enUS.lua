@@ -1062,3 +1062,4 @@ T["Das Profil ist gewechselt. Damit es wirkt, muss die Oberfläche neu geladen w
 T["Das Profil „%s“ ist gewählt. Damit es wirkt, muss die Oberfläche neu geladen werden."] = "The profile “%s” is chosen. The interface must be reloaded for it to take effect."
 T["Haltungsleiste"] = "Stance bar"
 T["Haltung"] = "Stance"
+T["Fenster 1 unten rechts über dem Mikromenü"] = "Window 1 bottom right above the micro menu"

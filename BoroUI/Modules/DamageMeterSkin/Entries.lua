@@ -48,6 +48,7 @@ ns.Config:Register("meter", {
     border = true,         -- hairline ring around the window
     link = {},             -- [2], [3]: below | above | right | left | nil (Link.lua)
     linkGap = 0,
+    corner = false,        -- window 1 bottom right above the micro menu (DamageMeterSkin.lua)
     -- Added 30.11.2026 (wish: more settings for every element):
     barTexture = "flat",   -- flat | gradient | a LibSharedMedia status bar
     laneAlpha = 1,         -- the lane (track) under the fill

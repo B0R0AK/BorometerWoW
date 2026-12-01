@@ -60,16 +60,19 @@ W.PRESETS = {
             dispelglow = { enabled = true, mode = "mine", area = "health" },
             groupdebuffs = { enabled = true, size = 16, max = 2, mode = "dispellable" },
             groupbuffs = { enabled = false },
-            -- Player and target close to the middle, focus above the target, the group above the chat.
+            meter = { corner = true },  -- Blizzard's meter above the micro menu (without Details)
+            -- Layout wish 01.12.2026 (same for tank and damage): player and target left and right of
+            -- the middle just below the character, the group left above them, micro menu and bags in
+            -- the bottom right corner with Details above.
             movers = {
-                Unit_player = { "CENTER", "CENTER", -260, -200, 2 },
-                Unit_target = { "CENTER", "CENTER", 270, -200, 2 },
-                Unit_tot = { "CENTER", "CENTER", 470, -200, 2 },
-                Unit_focus = { "CENTER", "CENTER", 270, -90, 2 },
-                Unit_pet = { "CENTER", "CENTER", -260, -250, 2 },
+                Unit_player = { "CENTER", "CENTER", -259, -147, 2 },
+                Unit_target = { "CENTER", "CENTER", 279, -147, 2 },
+                Unit_tot = { "CENTER", "CENTER", 490, -147, 2 },
+                Unit_focus = { "CENTER", "CENTER", 279, -60, 2 },
+                Unit_pet = { "CENTER", "CENTER", -259, -195, 2 },
                 Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56, 2 },  -- above the bag bar
                 Holder_bagbar = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8, 2 },
-                Unit_party = { "BOTTOMLEFT", "BOTTOMLEFT", 24, 236, 2 },  -- above the chat
+                Unit_party = { "TOPRIGHT", "CENTER", -360, 240, 2 },  -- left above the player
             },
         },
     },
@@ -89,17 +92,18 @@ W.PRESETS = {
             dispelglow = { enabled = true, mode = "mine", area = "health" },
             groupdebuffs = { enabled = true, size = 16, max = 3, mode = "all" },
             groupbuffs = { enabled = false },
-            -- Player and target big in the middle, bosses right of the target, the group above the chat.
+            meter = { corner = true },
+            -- Layout as damage (wish 01.12.2026), bosses right of the target.
             movers = {
-                Unit_player = { "CENTER", "CENTER", -280, -170, 2 },
-                Unit_target = { "CENTER", "CENTER", 280, -170, 2 },
-                Unit_tot = { "CENTER", "CENTER", 480, -170, 2 },
-                Unit_focus = { "CENTER", "CENTER", 280, -60, 2 },
-                Unit_pet = { "CENTER", "CENTER", -280, -225, 2 },
+                Unit_player = { "CENTER", "CENTER", -269, -147, 2 },
+                Unit_target = { "CENTER", "CENTER", 269, -147, 2 },
+                Unit_tot = { "CENTER", "CENTER", 480, -147, 2 },
+                Unit_focus = { "CENTER", "CENTER", 269, -55, 2 },
+                Unit_pet = { "CENTER", "CENTER", -269, -200, 2 },
                 Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56, 2 },  -- above the bag bar
                 Holder_bagbar = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8, 2 },
                 Unit_boss = { "RIGHT", "RIGHT", -300, 140, 2 },
-                Unit_party = { "BOTTOMLEFT", "BOTTOMLEFT", 24, 236, 2 },  -- above the chat
+                Unit_party = { "TOPRIGHT", "CENTER", -360, 240, 2 },  -- left above the player
             },
         },
     },
@@ -126,7 +130,19 @@ function W.UseRole(role)
     if not p then return false end
     local name = W.ProfileName(role)
     local db = BorometerDB
-    if not db.profiles[name] then db.profiles[name] = copy(p.data) end
+    if not db.profiles[name] then
+        db.profiles[name] = copy(p.data)
+    elseif p.data.movers then
+        -- Choosing the base profile again puts its frames back on the role's places (other
+        -- settings stay as the player changed them).
+        local prof = db.profiles[name]
+        prof.movers = type(prof.movers) == "table" and prof.movers or {}
+        for key, pos in pairs(p.data.movers) do prof.movers[key] = copy(pos) end
+        if p.data.meter and p.data.meter.corner ~= nil then
+            prof.meter = type(prof.meter) == "table" and prof.meter or {}
+            prof.meter.corner = p.data.meter.corner
+        end
+    end
     return ns.Config:UseProfile(name)
 end
 

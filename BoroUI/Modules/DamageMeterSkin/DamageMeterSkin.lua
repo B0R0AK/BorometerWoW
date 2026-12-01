@@ -93,7 +93,22 @@ local function applyWindow(win)
     end
 end
 
+-- Window 1 in the bottom right corner above the micro menu (wish 01.12.2026, base profiles for
+-- tank and damage): Edit Mode owns window 1's place, so with this switch on BoroUI puts it back
+-- whenever the window is set up again (login, Edit Mode layout). Its size stays Edit Mode's.
+local function placeCorner()
+    local w = _G.DamageMeterSessionWindow1
+    if not (DMS.Config().corner and Skin.IsWidget(w)) then return end
+    ns.Combat:Defer(function()
+        w:ClearAllPoints()
+        w:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -8, 104)
+        if ns.MeterLink then ns.MeterLink:Apply() end
+    end)
+end
+DMS.PlaceCorner = placeCorner
+
 function DMS.ApplyAll()
+    placeCorner()
     for win in pairs(windows) do applyWindow(win) end
     for _, plate in pairs(breakdowns) do DMS.ApplyBreakdown(plate) end
     DMS.ApplyRows()

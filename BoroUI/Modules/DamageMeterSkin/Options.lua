@@ -214,6 +214,7 @@ local function build()
         y = y - ROW - 8
 
         section("Fenster koppeln")
+        check("Fenster 1 unten rechts über dem Mikromenü", "corner")
         local SIDE = { { "free", "Frei" }, { "below", "Darunter" }, { "above", "Darüber" }, { "right", "Rechts" },
             { "left", "Links" } }
         for i = 2, 3 do

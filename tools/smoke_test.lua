@@ -3394,6 +3394,24 @@ test("base profiles and the welcome screen", function()
     W.Open()
 end)
 
+test("choosing a base profile again puts its frames back on the role's places", function()
+    local W = ns.Welcome
+    local saved = ns.Config:ProfileName()
+    local name = W.ProfileName("dps")
+    BorometerDB.profiles[name] = nil
+    W.UseRole("dps")
+    local prof = BorometerDB.profiles[name]
+    assert(prof.meter and prof.meter.corner == true, "damage meter in the corner")
+    prof.movers.Unit_player = { "CENTER", "CENTER", 1, 1, 2 }
+    prof.meter.corner = false
+    prof.meter.fill = 0.3
+    W.UseRole("dps")
+    assert(prof.movers.Unit_player[3] == -259, "player back on its place")
+    assert(prof.meter.corner == true and prof.meter.fill == 0.3, "corner again, other settings kept")
+    ns.Config:UseProfile(saved)
+    BorometerDB.profiles[name] = nil
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
