@@ -1500,6 +1500,13 @@ end)
 
 test("designer: preview opens, an element entry moves the real frame's text", function()
     local OF = ns.OwnFramesModule
+    -- The health text's edge is secret in combat: the designer must not compute with it.
+    local fsH = BorometerUnit_player.hpText
+    fsH.shown = true
+    function fsH:GetLeft() return S.secret("left") end
+    function BorometerUnit_player:GetLeft() return 100 end
+    function BorometerUnit_player:GetTop() return 500 end
+    function fsH:GetTop() return 490 end
     OF.Designer.Open()
     local win, boxes = OF.Designer._state()
     assert(win and boxes.name and boxes.health, "designer with element boxes")

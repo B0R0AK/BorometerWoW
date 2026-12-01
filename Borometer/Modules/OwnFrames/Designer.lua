@@ -53,7 +53,11 @@ local function placeOf(key)
     local fs = f and OF.TextElements(f)[key]
     if fs and fs:IsShown() then
         local fl, ft, sl, st = f:GetLeft(), f:GetTop(), fs:GetLeft(), fs:GetTop()
-        if type(fl) == "number" and type(ft) == "number" and type(sl) == "number" and type(st) == "number" then
+        -- A text's edges can be secret (its width follows a secret value, e.g. the health text
+        -- anchored on its right; tested 01.12.2026): type() says "number" for those too, so
+        -- issecretvalue decides.
+        local function plain(v) return type(v) == "number" and not (ns.IsSecret and ns.IsSecret(v)) end
+        if plain(fl) and plain(ft) and plain(sl) and plain(st) then
             return math.floor(sl - fl + 0.5), math.floor(st - ft + 0.5)
         end
     end
