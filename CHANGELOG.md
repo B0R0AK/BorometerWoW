@@ -460,3 +460,4 @@
 - Minimap: Zygors Minimap-Knopf sitzt jetzt unten links in BoroUIs Kartenrahmen. Zygor setzt ihn an den Rand der runden Karte; auf der eckigen oder breiten Karte lag er außerhalb oder im abgeschnittenen Streifen. Verschiebt Zygor ihn, kommt er dorthin zurück.
 - Zygor-Skin: erfasst jetzt alle Zygor-Fenster (oberste Fenster, deren Name mit „Zygor“ beginnt: Gold-Guide, Zygors Aktionsleiste, Popups), auch bei jedem Öffnen; Farbflächen ohne Datei (SetColorTexture) werden ebenfalls warm.
 - Zygor-Skin: neue Zygor-Fenster (etwa der Gold-Guide, den Zygor erst beim Öffnen baut) werden alle 5 Sekunden gesucht und dann warm getönt; bekannte bei jedem Öffnen.
+- Zygor-Skin: auch die zweite Rahmenschicht des Guide-Fensters (Border.Back) ist ausgeblendet; ihre Kantenstücke standen als dunkle Quadrate links und rechts.

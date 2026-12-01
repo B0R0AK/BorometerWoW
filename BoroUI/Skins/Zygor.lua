@@ -59,6 +59,9 @@ local function skinViewer()
     local v = _G.ZygorGuidesViewerFrame
     if not isWidget(v) then return false end
     card(v.Border, { radius = R.popover, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true, keepRing = true })
+    -- A second piece layer behind the window (Border.Back; tested 01.12.2026: its edge pieces
+    -- showed as dark squares left and right of the middle).
+    if v.Border and isWidget(v.Border.Back) then for _, k in ipairs(PIECES) do hide(v.Border.Back[k]) end end
     local tb = v.Border and v.Border.TitleBar
     if isWidget(tb) and not plated[tb] then
         -- A hairline under the title bar, as under BoroUI's window heads.
