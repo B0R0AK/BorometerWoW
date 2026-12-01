@@ -229,12 +229,27 @@ local function decorateWindow(instance)
         card:SetPoint("TOPLEFT", top, "TOPLEFT", -1, 1)
         card:SetPoint("BOTTOMRIGHT", bf, "BOTTOMRIGHT", 1, -1)
         card:SetFrameLevel(math.max(0, bf:GetFrameLevel() - 1))
-        Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong,
+        card.plate = Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong,
             lit = true, shadow = "soft", alpha = 0.96 })
         if bf.titleBar then Theme:Hairline(card, bf.titleBar, "bottom", C.hairStrong) end
         cards[bf] = card
     end
+    D.PaintCard(card)
     card:SetShown(ours(instance))
+end
+
+-- The card's ground (wish 01.12.2026: "Hintergrund durchsichtig"): 0 = only the ring and the
+-- line under the title; the lit edge and the shadow go with the ground.
+function D.PaintCard(card)
+    local p = card.plate
+    if not p then return end
+    local a = ns.Config:Get("detailsskin").bgAlpha or 0
+    p:SetFill(Theme.grad.lift1, a)
+    if p.lit then p.lit:SetShown(a >= 0.3) end
+    if p.shadow then p.shadow:SetShown(a >= 0.3) end
+end
+function D.ApplyLook()
+    for _, card in pairs(cards) do D.PaintCard(card) end
 end
 
 local function hookRows(instance)
@@ -336,7 +351,7 @@ local function refreshOwn()
 end
 D.RefreshOwn = refreshOwn
 
-ns.Config:Register("detailsskin", { version = 0 })
+ns.Config:Register("detailsskin", { version = 0, bgAlpha = 0 })
 
 ns.Skin:Register("Details", "Details", function()
     D.Install()

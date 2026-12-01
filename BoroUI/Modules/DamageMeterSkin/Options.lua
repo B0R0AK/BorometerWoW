@@ -239,6 +239,10 @@ local function build()
     end)
     linked.Refresh = linked.Refresh or function() end
     row("Zwei Fenster", linked)
+    row("Hintergrund", UI.Stepper(panel, function() return ns.Config:Get("detailsskin").bgAlpha or 0 end,
+        function(v) ns.Config:Get("detailsskin").bgAlpha = v end, 0, 1, 0.05,
+        function(v) return v == 0 and L("Durchsichtig") or pct(v) end,
+        function() if ns.DetailsSkin then ns.DetailsSkin.ApplyLook() end end))
     y = y - 10
 
     local rule = panel:CreateTexture(nil, "BORDER")
