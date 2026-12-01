@@ -27,6 +27,7 @@ local function cfg() return ns.Config:Get("chatskin") end
 
 local HEAD = 26   -- height of the head band above the messages (the tabs sit in it)
 local placeSocial, socialBusy  -- below (social button), used by skinAll
+local fullAlpha  -- below
 
 local TEXTURES = { "Background", "TopLeftTexture", "BottomLeftTexture", "TopRightTexture", "BottomRightTexture",
     "LeftTexture", "RightTexture", "BottomTexture", "TopTexture", "ButtonFrameBackground",
@@ -126,6 +127,41 @@ local function skinTab(tab)
     tab:HookScript("OnLeave", function(self) p.over = false paintTab(self, p.selected) end)
     syncLabel(tab)
     paintTab(tab)
+end
+
+-- Parts Blizzard fades with the chat (alpha down to 0.2 without the pointer) stay fully drawn.
+local alphaHooked = setmetatable({}, { __mode = "k" })
+local alphaBusy = false
+fullAlpha = function(f)
+    if not isWidget(f) or alphaHooked[f] then return end
+    alphaHooked[f] = true
+    hooksecurefunc(f, "SetAlpha", function(self, a)
+        if alphaBusy or not a or a >= 1 then return end
+        alphaBusy = true
+        self:SetAlpha(1)
+        alphaBusy = false
+    end)
+    f:SetAlpha(1)
+end
+
+-- The chat menu button (ChatFrameMenuButton): Blizzard's yellow bubble art is one picture with
+-- its frame; it goes, a small menu glyph (three lines) in BoroUI's ink stands on the plate.
+local function menuGlyph(b)
+    for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }) do
+        local t = type(b[get]) == "function" and b[get](b)
+        if isWidget(t) then hide(t) end
+    end
+    for _, r in ipairs({ b:GetRegions() }) do
+        if isWidget(r) and r.GetObjectType and r:GetObjectType() == "Texture" then hide(r) end
+    end
+    local c = C.text
+    for i = -1, 1 do
+        local line = b:CreateTexture(nil, "OVERLAY")
+        line:SetTexture(Theme.bar)
+        line:SetVertexColor(c[1], c[2], c[3], 1)
+        line:SetSize(12, 2)
+        line:SetPoint("CENTER", b, "CENTER", 0, i * 4)
+    end
 end
 
 -- Buttons: a square control plate behind each, the icon stays Blizzard's.
@@ -253,18 +289,31 @@ local function skinFrame(cf)
         bf:HookScript("OnShow", function() placeCard(cf) end)
         bf:HookScript("OnHide", function() placeCard(cf) end)
         -- Blizzard fades the column to 0.2 when the pointer leaves; inside the card it stays readable.
-        hooksecurefunc(bf, "SetAlpha", function(self, a)
-            if a and a < 1 and not self.boroBusy then
-                self.boroBusy = true
-                self:SetAlpha(1)
-                self.boroBusy = false
-            end
-        end)
-        bf:SetAlpha(bf:GetAlpha() or 1)
+        fullAlpha(bf)
         skinButton(bf.minimizeButton)
     end
     skinTab(_G[name .. "Tab"])
     skinEdit(_G[name .. "EditBox"], name .. "EditBox")
+    -- The scroll bar on the right and the jump-to-bottom arrow: Blizzard's minimal bar was dark
+    -- on the card and faded with the chat (tested 01.12.2026). BoroUI's bar, a lighter thumb,
+    -- always drawn.
+    local sb = cf.ScrollBar
+    if isWidget(sb) then
+        Skin.ScrollBar(sb)
+        local thumb = isWidget(sb.Track) and sb.Track.Thumb
+        if isWidget(thumb) then
+            Theme:Plate(thumb, { radius = R.control, fill = C.ctlEdgeHi, alpha = 0.85, ring = false, inset = 1, layer = "BORDER" })
+        end
+        fullAlpha(sb)
+    end
+    local bottom = cf.ScrollToBottomButton
+    if isWidget(bottom) then
+        for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
+            local t = type(bottom[get]) == "function" and bottom[get](bottom)
+            if isWidget(t) then Skin.Tint(t, C.text, true) end
+        end
+        fullAlpha(bottom)
+    end
     placeCard(cf)
     paintCard(cf)
 end
@@ -274,7 +323,9 @@ local function skinAll()
     if type(CHAT_FRAMES) == "table" then
         for _, n in ipairs(CHAT_FRAMES) do skinFrame(_G[n]) end
     end
-    for _, n in ipairs(BUTTONS) do skinButton(rawget(_G, n)) end
+    local menu = rawget(_G, "ChatFrameMenuButton")
+    if isWidget(menu) and not alphaHooked[menu] then menuGlyph(menu) end
+    for _, n in ipairs(BUTTONS) do skinButton(rawget(_G, n)) fullAlpha(rawget(_G, n)) end
     local q = rawget(_G, "QuickJoinToastButton")
     if isWidget(q) and not hooked[q] then
         hooked[q] = true
