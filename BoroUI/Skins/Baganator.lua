@@ -22,7 +22,9 @@ local function stayHidden(region, alpha)
 end
 
 local function skinFrame(frame)
-    Skin.Window(frame, { scan = false })
+    -- Title stays where Baganator puts it (tested 01.12.2026: moved to the left edge it lay under
+    -- the character, warband and guild tabs, "Bags" read "gs").
+    Skin.Window(frame, { scan = false, titleLeft = false })
     for _, key in ipairs(FRAME_ART) do
         local region = frame[key]
         if Skin.IsWidget(region) and Skin.Once(region) then
