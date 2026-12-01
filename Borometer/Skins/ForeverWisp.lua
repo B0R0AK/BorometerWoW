@@ -44,8 +44,14 @@ end
 local mapping = false
 local function mapColor(r, g, b)
     local hi, lo = math.max(r, g, b), math.min(r, g, b)
-    if hi - lo > 0.12 then return C.deep, 0.75 end  -- accent: selection, hover
     local lum = 0.299 * r + 0.587 * g + 0.114 * b
+    if hi - lo > 0.12 then
+        -- A bright accent is ForeverWisp's main button ("Show current step"), with dark ink on
+        -- it: it becomes Borometer's hot button, amber (dark bronze left the ink unreadable,
+        -- tested 01.12.2026). A darker accent (selection, hover) becomes bronze.
+        if lum > 0.42 then return C.amber, 1 end
+        return C.deep, 0.75
+    end
     local t = math.max(0, math.min(1, (lum - 0.04) / 0.22))
     local a, z = C.comb, C.raise
     return { a[1] + (z[1] - a[1]) * t, a[2] + (z[2] - a[2]) * t, a[3] + (z[3] - a[3]) * t }, 1
