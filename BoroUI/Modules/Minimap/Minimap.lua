@@ -369,7 +369,11 @@ local function hidePin(pin)
     end
     pinHidden[pin] = true
     pinBusy = true
-    if pin:IsShown() then
+    -- Hide() only for pins whose place is known from their anchor (CENTER on the minimap): their
+    -- position stays readable while hidden. Others are measured on screen and only go to alpha 0,
+    -- or they could never come back.
+    local okP, p, rel = pcall(pin.GetPoint, pin, 1)
+    if pin:IsShown() and okP and p == "CENTER" and rel == Minimap then
         pinOff[pin] = true
         pin:Hide()
     end
@@ -447,9 +451,12 @@ local function outside(pin, my, ms, band)
         -- an envelope at 123 of a band of 115 stood above the head band).
         return math.abs(oy * pinScale(pin)) + halfHeight(pin) > band
     end
-    if not my then return false end
+    -- A pin BoroUI hid has no screen position: without one it stays out (tested 01.12.2026: it
+    -- came back each tick and went out again, the envelope flickered). It comes back when its
+    -- anchor says inside, or after its owner moves it (the position is measured again then).
+    if not my then return pinOff[pin] and true or false end
     local _, cy = pin:GetCenter()
-    if not cy then return false end
+    if not cy then return pinOff[pin] and true or false end
     return math.abs(cy * pin:GetEffectiveScale() / ms - my) + halfHeight(pin) > band
 end
 
