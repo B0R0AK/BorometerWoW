@@ -58,14 +58,14 @@ W.PRESETS = {
             dispelglow = { enabled = true, mode = "mine", area = "health" },
             groupdebuffs = { enabled = true, size = 16, max = 2, mode = "dispellable" },
             groupbuffs = { enabled = false },
-            -- Player and target close to the middle, focus above the target, the group on the left.
+            -- Player and target close to the middle, focus above the target, the group above the chat.
             movers = {
                 Unit_player = { "CENTER", "CENTER", -260, -200, 2 },
                 Unit_target = { "CENTER", "CENTER", 270, -200, 2 },
                 Unit_tot = { "CENTER", "CENTER", 470, -200, 2 },
                 Unit_focus = { "CENTER", "CENTER", 270, -90, 2 },
                 Unit_pet = { "CENTER", "CENTER", -260, -250, 2 },
-                Unit_party = { "LEFT", "LEFT", 30, 60, 2 },
+                Unit_party = { "BOTTOMLEFT", "BOTTOMLEFT", 24, 236, 2 },  -- above the chat
             },
         },
     },
@@ -85,7 +85,7 @@ W.PRESETS = {
             dispelglow = { enabled = true, mode = "mine", area = "health" },
             groupdebuffs = { enabled = true, size = 16, max = 3, mode = "all" },
             groupbuffs = { enabled = false },
-            -- Player and target big in the middle, bosses right of the target, the group on the left.
+            -- Player and target big in the middle, bosses right of the target, the group above the chat.
             movers = {
                 Unit_player = { "CENTER", "CENTER", -280, -170, 2 },
                 Unit_target = { "CENTER", "CENTER", 280, -170, 2 },
@@ -93,7 +93,7 @@ W.PRESETS = {
                 Unit_focus = { "CENTER", "CENTER", 280, -60, 2 },
                 Unit_pet = { "CENTER", "CENTER", -280, -225, 2 },
                 Unit_boss = { "RIGHT", "RIGHT", -300, 140, 2 },
-                Unit_party = { "LEFT", "LEFT", 30, 60, 2 },
+                Unit_party = { "BOTTOMLEFT", "BOTTOMLEFT", 24, 236, 2 },  -- above the chat
             },
         },
     },
@@ -313,7 +313,9 @@ W.ADDON_PLACES = {
             below = (w2.baseframe:GetHeight() or 0) + 26
         end
         w1.baseframe:ClearAllPoints()
-        w1.baseframe:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -24, 210 + below)
+        -- Low on the right, just above the bag bar (tested 01.12.2026: higher up the empty window
+        -- out of combat left a gap in the middle of the screen's right side).
+        w1.baseframe:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -24, 70 + below)
         if type(w1.SaveMainWindowPosition) == "function" then pcall(w1.SaveMainWindowPosition, w1) end
         if below > 0 and type(w2.SaveMainWindowPosition) == "function" then pcall(w2.SaveMainWindowPosition, w2) end
     end,
