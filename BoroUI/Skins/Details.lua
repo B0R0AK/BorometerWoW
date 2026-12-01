@@ -231,14 +231,15 @@ local function decorateWindow(instance)
         card:SetFrameLevel(math.max(0, bf:GetFrameLevel() - 1))
         card.plate = Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong,
             lit = true, shadow = "soft", alpha = 0.96 })
-        -- Title bar as in BoroUI's meter skin: a pitch band with a hairline under it.
+        -- Title bar as the minimap's head band (wish 01.12.2026): BoroUI's lifted card surface
+        -- with its hairline ring and the light edge on top.
         if bf.titleBar then
-            card.head = card:CreateTexture(nil, "BACKGROUND", nil, 2)
-            card.head:SetTexture(Theme.bar)
-            card.head:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], 0.96)
-            card.head:SetPoint("TOPLEFT", bf.titleBar, "TOPLEFT", 0, 0)
-            card.head:SetPoint("BOTTOMRIGHT", bf.titleBar, "BOTTOMRIGHT", 0, 0)
-            Theme:Hairline(card, bf.titleBar, "bottom", C.hairStrong)
+            local head = CreateFrame("Frame", nil, card)
+            head:SetPoint("TOPLEFT", bf.titleBar, "TOPLEFT", 0, 0)
+            head:SetPoint("BOTTOMRIGHT", bf.titleBar, "BOTTOMRIGHT", 0, 0)
+            head:SetFrameLevel(card:GetFrameLevel())
+            card.headPlate = Theme:Plate(head, { grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
+            card.head = head
         end
         cards[bf] = card
     end
@@ -246,8 +247,8 @@ local function decorateWindow(instance)
     card:SetShown(ours(instance))
 end
 
--- The card's ground (wish 01.12.2026: "Hintergrund durchsichtig"): 0 = only the title band and
--- the line under it; the lit edge and the shadow go with the ground. No ring.
+-- The card's ground (wish 01.12.2026: "Hintergrund durchsichtig"): 0 = only the title band; the
+-- lit edge and the shadow go with the ground. No ring around the window.
 function D.PaintCard(card)
     local p = card.plate
     if not p then return end
