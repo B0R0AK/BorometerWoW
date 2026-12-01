@@ -69,6 +69,7 @@ Skins\Chat.lua
 Skins\Platynator.lua
 Skins\ChatSpotlight.lua
 Skins\MirrorTimer.lua
+Skins\ZoneMap.lua
 
 Modules\Options\Widgets.lua
 

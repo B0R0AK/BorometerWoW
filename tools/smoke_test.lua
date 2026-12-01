@@ -3525,6 +3525,20 @@ test("meter in the corner goes back onto Blizzard's frame in Edit Mode", functio
     EditModeManagerFrame.IsEditModeActive = prevActive
 end)
 
+test("zone map: Blizzard's border off, hairline ring, tab as a head plate", function()
+    local f = CreateFrame("Frame", "BattlefieldMapFrame")
+    f.BorderFrame = CreateFrame("Frame", nil, f)
+    for _, k in ipairs({ "TopLeft", "Top", "Right" }) do f.BorderFrame[k] = f.BorderFrame:CreateTexture() end
+    f.BorderFrame.CloseButton = CreateFrame("Button", nil, f.BorderFrame)
+    local tab = CreateFrame("Button", "BattlefieldMapTab")
+    tab.Left, tab.Middle, tab.Right = tab:CreateTexture(), tab:CreateTexture(), tab:CreateTexture()
+    tab.Text = tab:CreateFontString()
+    ns.Skin.ZoneMapForTest()
+    assert(f.BorderFrame.TopLeft:GetAlpha() == 0 and f.BorderFrame.Right:GetAlpha() == 0, "border off")
+    assert(tab.Middle:GetAlpha() == 0, "tab art off")
+    BattlefieldMapFrame, BattlefieldMapTab = nil, nil
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
