@@ -85,6 +85,7 @@ Modules\OwnFrames\Texts.lua
 Modules\OwnFrames\Bars.lua
 Modules\OwnFrames\BuffTint.lua
 Modules\OwnFrames\AuraElements.lua
+Modules\SpellIDs\SpellIDs.lua
 Modules\OwnFrames\Designer.lua
 Modules\Auras\PlayerAuras.lua
 Modules\RaidControl\RaidControl.lua

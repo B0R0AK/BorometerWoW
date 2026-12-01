@@ -22,6 +22,7 @@ local help = {
     "/boro minimap - Form der Minimap und ihre Knöpfe (/boro minimap debug: Maße für die Fehlersuche, /boro minimap pins: Addon-Markierungen)",
     "/boro tray - Inhalt der Addon-Tasche auflisten (Fehlersuche)",
     "/boro bars - Buff-Zeitleisten und Buff-Färbung prüfen; /boro bars test all|spell|mine|off - Filter testweise lockern",
+    "/boro auras [target|focus|party1] - Buffs und Debuffs mit ihrer ID auflisten (außerhalb des Kampfes)",
     "/boro skins - Skins einzeln an/aus (Fenster), /boro skins list - Liste im Chat",
     "/boro skin <name> on|off - einen Skin schalten (wirkt nach /reload)",
     "/boro skin add - Fenster unter der Maus bekommt den BoroUI-Skin (auch fremde Addons), /boro skin remove <name>",
@@ -52,6 +53,8 @@ SlashCmdList.BOROMETER = function(msg)
         ns.XPBarOptions:Toggle()
     elseif cmd == "frames" and ns.UnitFrameOptions then
         ns.UnitFrameOptions:Toggle()
+    elseif cmd == "auras" and ns.SpellIDs then
+        ns.SpellIDs.Report(a)
     elseif cmd == "bars" and ns.OwnFramesModule and ns.OwnFramesModule.ReportBuffs then
         ns.OwnFramesModule.ReportBuffs(a == "test" and b or nil)
     elseif cmd == "map" then

@@ -233,6 +233,9 @@ local function buildGeneral()
             sizes))
     end
 
+    s.section("Zauber-IDs", "Für die Filter von Zeitleisten, Färbung und Auren; /boro auras listet, was auf dir liegt")
+    s.check("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände)", cfgGet("spellids", "tooltips"), cfgSet("spellids", "tooltips"))
+
     s.section("Blizzard ausblenden")
     local function hidden() if ns.Hub then ns.Hub:ApplyHidden() end end
     s.check("Greifen/Wyvern an der Aktionsleiste", cfgGet("hide", "endCaps"), cfgSet("hide", "endCaps"), hidden)

@@ -2901,6 +2901,22 @@ test("unit frames: textures and colours of shield, heal absorb, heals and backgr
     assert(f.stripes.shown, "stripes on by default")
 end)
 
+test("spell IDs: a line in aura and spell tooltips, secret IDs left out; /boro auras", function()
+    local lines = {}
+    local tip = { AddLine = function(_, text) lines[#lines + 1] = text end, IsShown = function() return false end }
+    ns.SpellIDs._addLine(tip, { id = 774 }, "UnitAura")
+    assert(lines[1] and lines[1]:find("774"), "aura id line")
+    ns.SpellIDs._addLine(tip, { id = S.secret("id") }, "UnitAura")
+    assert(#lines == 1, "secret id left out")
+    C_UnitAuras = C_UnitAuras or {}
+    local old = C_UnitAuras.GetAuraDataByIndex
+    C_UnitAuras.GetAuraDataByIndex = function(_, i, f)
+        if i == 1 and f == "HELPFUL" then return { name = "Renew", spellId = 139, duration = 15, isFromPlayerOrPlayerPet = true } end
+    end
+    SlashCmdList.BOROMETER("auras")
+    C_UnitAuras.GetAuraDataByIndex = old
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
