@@ -3155,7 +3155,15 @@ end)
 
 test("Details: BoroUI skin through Details' own skin interface", function()
     local installed, changed = {}, {}
-    local inst = { ChangeSkin = function(self, name) changed[#changed + 1] = name end, IsEnabled = function() return true end }
+    local fill = S.newWidget()
+    local vc
+    function fill:SetVertexColor(r, g, b, a) vc = { r, g, b, a } end
+    function fill:GetVertexColor() return 1, 1, 1, 1 end
+    local inst = { skin = "BoroUI", barras = { { textura = fill } }, IsEnabled = function() return true end,
+        ChangeSkin = function(self, name)
+            if self.skin ~= name then changed[#changed + 1] = name end  -- Details copies only on a switch
+            self.skin = name
+        end }
     Details = {
         skins = {},
         InstallSkin = function(self, name, t) installed[name] = t; self.skins[name] = t; return true end,
@@ -3166,7 +3174,15 @@ test("Details: BoroUI skin through Details' own skin interface", function()
     assert(t and t.file and t.no_cache and t.instance_cprops.row_info.texture == "BoroUI Flach", "skin data")
     assert(t.instance_cprops.titlebar_shown and t.instance_cprops.fullborder_shown, "title bar and hairline")
     ns.DetailsSkin.ApplyToAll()
-    assert(changed[1] == "BoroUI", "every window takes the skin")
+    assert(changed[1] == "BoroUI", "every window takes the skin anew, also when it already had it")
+    -- The priest's white is mixed into comb and held below the brightness cap.
+    fill:SetVertexColor(1, 1, 1, 1)
+    local lum = 0.299 * vc[1] + 0.587 * vc[2] + 0.114 * vc[3]
+    assert(lum <= 0.551 and vc[1] < 1, "white bar darkened: " .. lum)
+    -- Windows with another skin keep Details' colours.
+    inst.skin = "Minimalistic"
+    fill:SetVertexColor(1, 1, 1, 1)
+    assert(vc[1] == 1, "other skins untouched")
     Details = nil
 end)
 
