@@ -139,6 +139,8 @@ end
 -- resized any more (Blizzard sizes the window through its frame). The window stays on the frame.
 local function placeCorner()
     if not DMS.Config().corner or editing() then return end
+    -- Only while BoroUI holds the meter (Blizzard-Rahmen); otherwise its place is Edit Mode's.
+    if not (ns.Holder and ns.Holder:IsHeld("meter")) then return end
     local h = rawget(_G, "BorometerHolder_meter")
     if not Skin.IsWidget(h) then return end
     ns.Combat:Defer(function()

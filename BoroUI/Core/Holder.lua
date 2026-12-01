@@ -168,7 +168,9 @@ function H:Register(spec)
     if not _G["BorometerHolder_" .. spec.key] then
         local h = CreateFrame("Frame", "BorometerHolder_" .. spec.key, UIParent)
         h:SetSize(spec.size and spec.size[1] or 200, spec.size and spec.size[2] or 60)
-        h:SetPoint("CENTER")
+        -- Where the frame's default place is: a frame Edit Mode still anchors to it stays sensible.
+        local p = spec.pos
+        if p then h:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else h:SetPoint("CENTER") end
         entries[spec.key].early = h
     end
 end

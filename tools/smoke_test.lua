@@ -3631,9 +3631,18 @@ test("meter in the corner: BoroUI's meter frame goes there, the window stays on 
     local m = ns.Config:Get("meter")
     local h = rawget(_G, "BorometerHolder_meter") or CreateFrame("Frame", "BorometerHolder_meter")
     m.corner = true
+    local held = ns.Holder.IsHeld
+    ns.Holder.IsHeld = function(_, key) return key == "meter" end
     ns.DamageMeterSkin.PlaceCorner()
     local p = h.points[#h.points]
     assert(p[1] == "BOTTOMRIGHT" and p[2] == UIParent and p[5] == 104, "holder in the corner")
+    -- Not held (the default since 01.12.2026): the place stays Edit Mode's.
+    ns.Holder.IsHeld = function() return false end
+    local n = #h.points
+    h:ClearAllPoints()
+    ns.DamageMeterSkin.PlaceCorner()
+    assert(#h.points == 0, "not moved when BoroUI does not hold the meter")
+    ns.Holder.IsHeld = held
     m.corner = false
 end)
 

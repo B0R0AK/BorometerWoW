@@ -13,7 +13,7 @@ local SPECS = {
     { key = "focus", skipIf = function() return ns.Config:Get("ownframes").enabled end, frame = "FocusFrame", label = "Fokusfenster", protected = true, point = "TOPLEFT",
         pos = { "TOPLEFT", "TOPLEFT", 520, -180 }, size = { 232, 100 } },
     { key = "meter", frame = "DamageMeter", label = "Damage Meter", addon = "Blizzard_DamageMeter", point = "TOPLEFT",
-        pos = { "BOTTOMRIGHT", "BOTTOMRIGHT", -320, 200 }, size = { 280, 40 }, keepBox = true, fitSize = true, noHook = true },
+        pos = { "BOTTOMRIGHT", "BOTTOMRIGHT", -320, 200 }, size = { 280, 40 }, keepBox = true, fitSize = true, noHook = true, default = false },
     -- Added 01.12.2026 (wish: "Chat kommt auch ins Boroui"): the chat's place in BoroUI's move mode.
     -- ChatFrame1 keeps its parent (dock and docked windows hang on it); its size stays Blizzard's
     -- grip, its Edit Mode box goes. Not with Chattynator, which draws its own chat.
@@ -45,6 +45,16 @@ local function holdAll()
 end
 
 function M:OnEnable()
+    -- The damage meter leaves BoroUI's frame (01.12.2026): held, Blizzard's meter code ran tainted
+    -- ("attempt to compare field 'specIconID' (a secret number value, while execution tainted by
+    -- 'BoroUI')" in Edit Mode and in its row list) even without hooks on the meter. Its place is
+    -- Edit Mode's again; switched on once more under Blizzard-Rahmen it is held as before. Done
+    -- once per profile.
+    local all = ns.Config:Get("holders")
+    if not all.meterReleased then
+        all.meterReleased = true
+        if type(all.meter) == "table" then all.meter.enabled = false end
+    end
     ns.Events:Register("PLAYER_ENTERING_WORLD", self, function()
         holdAll()
         H:Apply()
