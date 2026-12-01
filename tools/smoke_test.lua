@@ -1229,6 +1229,21 @@ test("own unit frames: pet, party and boss frames, shared settings, colour modes
     OF:Apply()
 end)
 
+test("own unit frames: preview shows every frame with player values, ends with combat", function()
+    local OF = ns.OwnFramesModule
+    UnregisterUnitWatch = function(f) f.watched = false end
+    UnregisterStateDriver = function(f) f.stateDriver = nil end
+    local boss = BorometerUnit_boss3
+    assert(OF.SetPreview(true), "preview starts out of combat")
+    assert(boss.shown and boss.unit == "player" and not boss.watched, "boss frame shows with player values")
+    assert(BorometerUnit_party1.stateDriver == nil, "party driver lifted")
+    assert(BorometerUnit_target.name.text, "target frame named")
+    S.fire("PLAYER_REGEN_DISABLED")
+    assert(not OF.IsPreview(), "combat ends the preview")
+    assert(boss.unit == "boss3" and boss.watched and boss.shown == false, "boss frame back on its unit watch")
+    assert(BorometerUnit_party1.stateDriver, "party driver back")
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")

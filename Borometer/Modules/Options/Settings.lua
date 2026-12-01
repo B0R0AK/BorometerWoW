@@ -581,6 +581,20 @@ local function buildOwnFrames()
         { "glass", "Glas" }, { "compact", "Kompakt" } }, cfgGet("ownframes", "style"), cfgSet("ownframes", "style"), apply))
     s.row("Lebenstext", UI.Choice(f, { { "percent", "Prozent" }, { "value", "Zahl" }, { "both", "Beides" },
         { "none", "Aus" } }, cfgGet("ownframes", "text"), cfgSet("ownframes", "text"), apply))
+    -- Preview: all frames show with the player's values, so they can be set up without a target
+    -- (wish 01.12.2026). Ends with combat and when the settings close.
+    local previewButton
+    local function previewText() return OF.IsPreview and OF.IsPreview() and "Vorschau aus" or "Vorschau zeigen" end
+    previewButton = s.button(previewText(), 160, function()
+        if OF.SetPreview then OF.SetPreview(not OF.IsPreview()) end
+    end)
+    OF.onPreview = function(on)
+        previewButton.label:SetText(L(previewText()))
+        previewButton:SetHot(on)
+    end
+    s.button("Verschieben", 140, function() if ns.Hub then ns.Hub:ToggleMovers() end end, 170)
+    s.skip(30)
+    s.note("Die Vorschau zeigt alle Fenster mit deinen eigenen Werten und ihrem Namen, bis zum Kampf oder bis die Einstellungen zugehen.")
 
     s.section("Auren am Ziel und Fokus", "Blizzards Aurenanzeige unter Borometers Fenster; Anzahl und Reihen wie bei Blizzard")
     local function ag(k) return function() return ns.Config:Get("ownframes").auras[k] end end
@@ -667,7 +681,7 @@ PAGES = {
         function() return ns.UnitFrameOptions and ns.UnitFrameOptions:Frame() end },
     { header = "Fenster" },
     { "windows", "Fenster-Aussehen", "Fläche, Rand, Titel, Kontrast, Quest- und Charakterfenster", buildWindows },
-    { "skins", "Skins an und aus", "Jedes Fenster einzeln an- und ausschalten",
+    { "skins", "Skins", "Jedes Fenster einzeln an- und ausschalten",
         function() return ns.SkinsPanel and ns.SkinsPanel:Frame() end },
 }
 
@@ -755,6 +769,10 @@ local function build()
         end
     end)
     frame:Hide()
+    frame:SetScript("OnHide", function()
+        local OF = ns.OwnFramesModule
+        if OF and OF.IsPreview and OF.IsPreview() then OF.SetPreview(false) end
+    end)
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerSettings") end
     Theme:Plate(frame, { radius = R.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
 

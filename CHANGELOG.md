@@ -293,3 +293,5 @@
   - Eingabe: ein dunkles Feld mit goldenem Rand beim Tippen.
 - BugSack: Die Sitzungszeile bekam ihre Schrift nicht (Fehler beim Setzen der Schriftfarben), dadurch blieb auch die Lücke vor „Today“. Behoben.
 - Baganator nachgebessert (Kategorie-Ansicht): Abschnittsköpfe stehen in Borometer-Schrift statt in Gold, ihre Pfeile sind gedämpft. Die Namen der Kategorien sind gedämpft. Die dicken silbernen Trenner werden Haarlinien. Kästchen, Klappmenüs und Schieberegler in Baganators Einstellungen sind im Borometer-Stil. Die Itemstufen in den Ecken behalten ihre Qualitätsfarbe.
+- Einheitenfenster: Vorschau. Der Knopf „Vorschau zeigen“ auf der Seite Einheitenfenster zeigt alle Fenster (Ziel, Ziel des Ziels, Fokus, Begleiter, Gruppe, Boss) mit den eigenen Werten und ihrem Namen, damit man ohne Ziel oder Gruppe einstellen kann. Sie endet mit dem Kampf, beim Schließen der Einstellungen oder mit „Vorschau aus“. Daneben steht „Verschieben“.
+- Einstellungen: Die Seite heißt jetzt „Skins“ statt „Skins an und aus“.

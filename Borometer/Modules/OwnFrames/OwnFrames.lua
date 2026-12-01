@@ -380,7 +380,7 @@ end
 
 local function build(u)
     local f = CreateFrame("Button", "BorometerUnit_" .. u.key, UIParent, "SecureUnitButtonTemplate")
-    f.key, f.unit = u.key, u.unit
+    f.key, f.unit, f.def = u.key, u.unit, u
     f:SetAttribute("unit", u.unit)
     f:SetAttribute("*type1", "target")
     f:SetAttribute("*type2", "togglemenu")
@@ -542,6 +542,60 @@ function M:Apply()
             if (u.group == "party" or u.group == "boss") and frames[u.key] then M.PlaceInGroup(frames[u.key], u) end
         end
     end)
+end
+
+-- Preview (wish 01.12.2026: "einen Preview ermöglichen, damit man schon basteln kann"): every
+-- built frame shows, with the player's values and its own label as name, so size, layout and
+-- texts can be set without a target, focus, group or boss. Only out of combat: the frames are
+-- secure, showing them means lifting the unit watch (target, focus, pet, boss) or the state driver
+-- (party). The click attribute keeps the real unit. Ends on combat start (PLAYER_REGEN_DISABLED
+-- still allows it), when the settings close, or with the button.
+local preview = false
+local function visibilityDriver(f, u)
+    if u.group == "party" then
+        local cond = cfg().partyInRaid and ("[@" .. u.unit .. ",exists] show; hide")
+            or ("[group:raid] hide; [@" .. u.unit .. ",exists] show; hide")
+        RegisterStateDriver(f, "visibility", cond)
+    elseif u.unit ~= "player" then
+        RegisterUnitWatch(f)
+    end
+end
+
+function M.IsPreview() return preview end
+
+function M.SetPreview(on)
+    on = on and true or false
+    if on == preview then return true end
+    if InCombatLockdown() then
+        ns.Debug.Print(L("Vorschau der Einheitenfenster geht nur außerhalb des Kampfes."))
+        return false
+    end
+    preview = on
+    for _, f in pairs(frames) do
+        local u = f.def
+        if u and u.unit ~= "player" then
+            if on then
+                if u.group == "party" then UnregisterStateDriver(f, "visibility") else UnregisterUnitWatch(f) end
+                f.unit = "player"
+                f:Show()
+                updateAll(f)
+                f.name:SetText(L(u.label))
+            else
+                f.unit = u.unit
+                f:Hide()
+                visibilityDriver(f, u)
+                updateAll(f)
+            end
+        end
+    end
+    -- Boss and party anchors hang under movers; their frames follow by themselves.
+    if on then
+        ns.Events:Register("PLAYER_REGEN_DISABLED", M, function() M.SetPreview(false) end)
+    else
+        ns.Events:Unregister("PLAYER_REGEN_DISABLED", M)
+    end
+    if M.onPreview then M.onPreview(preview) end
+    return true
 end
 
 function M:IsActive() return next(frames) ~= nil end
