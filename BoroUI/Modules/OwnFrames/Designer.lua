@@ -60,6 +60,7 @@ for _, el in ipairs(ELEMENTS) do LABELS[el.key] = el.label end
 
 local D = {}
 OF.Designer = D
+local menu  -- the right-click menu (declared here: the designer's OnHide closes it)
 local win, canvas, preview, boxes, inspector
 local current, picked = "player", nil
 
@@ -856,11 +857,12 @@ end
 
 -- A small menu in BoroUI's look (Blizzard's context menu differs between the clients): rows of
 -- actions, dimmed group titles. Closes on a choice, on Escape and when the designer closes.
-local menu
+local catcher
 local function showMenu(anchor, rows)
     if not menu then
         menu = CreateFrame("Frame", "BorometerDesignerMenu", UIParent)
         menu:SetFrameStrata("TOOLTIP")
+        menu:SetFrameLevel(50)
         menu:SetClampedToScreen(true)
         menu:EnableMouse(true)
         Theme:Plate(menu, { radius = Theme.radius.popover, grad = Theme.grad.lift2, ring = C.hairStrong, lit = true })
@@ -868,12 +870,20 @@ local function showMenu(anchor, rows)
         if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerDesignerMenu") end
         -- A click anywhere else closes it (tested 01.12.2026: it stayed open). The listener only
         -- exists while the menu shows.
+        -- A click anywhere else closes it: a full-screen, invisible catcher right under the menu
+        -- (tested 01.12.2026: the global mouse event did not close it reliably). It takes that
+        -- click, as menus do.
+        catcher = CreateFrame("Button", nil, UIParent)
+        catcher:SetAllPoints(UIParent)
+        catcher:SetFrameStrata("TOOLTIP")
+        catcher:RegisterForClicks("AnyUp")
+        catcher:SetScript("OnClick", function() menu:Hide() end)
+        catcher:Hide()
         menu:SetScript("OnShow", function(self)
-            ns.Events:Register("GLOBAL_MOUSE_DOWN", self, function()
-                if not self:IsMouseOver() then self:Hide() end
-            end)
+            catcher:SetFrameLevel(math.max(0, self:GetFrameLevel() - 1))
+            catcher:Show()
         end)
-        menu:SetScript("OnHide", function(self) ns.Events:Unregister("GLOBAL_MOUSE_DOWN", self) end)
+        menu:SetScript("OnHide", function() catcher:Hide() end)
     end
     for _, rw in ipairs(menu.rows) do rw:Hide() end
     local y, wMax = -6, 160
