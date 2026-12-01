@@ -1669,6 +1669,25 @@ test("designer step 5: a chosen buff colours the frame, under the dispel colour"
     OF:Apply()
 end)
 
+test("buff filters take every rank of the spell (Forever: one ID per rank)", function()
+    local OF = ns.OwnFramesModule
+    local old, oldMax = C_Spell, OF.SCAN_MAX
+    C_Spell = { GetSpellName = function(id) if id == 17 or id == 6065 or id == 30001 then return "Schild" end end }
+    OF.SCAN_MAX = 40000
+    local o = OF.FrameConfig("player")
+    o.elements = { buffbar = { show = true, spell = 6065 } }
+    OF:Apply()
+    for _ = 1, 10 do S.runTimers() end
+    local g = BorometerUnit_player.buffbar.container.groups.buffbar
+    local ids = g.options.candidateFilters.includeSpellIDs
+    assert(ids[17] and ids[6065] and ids[30001], "all ranks in the filter")
+    assert(o.elements.buffbar.spellsOf == 6065, "ranks kept with the entry")
+    OF.ReportBuffs()
+    o.elements = nil
+    OF:Apply()
+    C_Spell, OF.SCAN_MAX = old, oldMax
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")

@@ -115,8 +115,56 @@ local function styleButton(holder, btn)
     if e then holder.restyle(btn) end
 end
 
+-- All ranks of a spell (tested 01.12.2026 on Forever: every rank of a spell has its own ID, and
+-- the aura carries the ID of the rank cast; a filter on one ID missed the others). Found by name,
+-- scanned once in the background out of combat (chunks per frame, no poll), then kept in the
+-- entry as e.spells. Until then the typed ID alone counts.
+local SCAN_STEP = 20000
+OF.SCAN_MAX = 1400000  -- highest spell ID scanned (tests lower it)
+local scans = {}  -- spell id -> list of entries waiting
+local function nameOf(id)
+    local n = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
+    if n == nil and GetSpellInfo then n = GetSpellInfo(id) end
+    return (type(n) == "string" and not ns.IsSecret(n)) and n or nil
+end
+
+function OF.ScanRanks(e)
+    local id = e.spell
+    if type(id) ~= "number" then return end
+    if type(e.spells) == "table" and e.spellsOf == id then return end
+    if scans[id] then table.insert(scans[id], e) return end
+    local name = nameOf(id)
+    if not name then return end
+    scans[id] = { e }
+    local found, i = { id }, 1
+    local function step()
+        if InCombatLockdown() then ns.Scheduler:After(1, step) return end
+        local last = math.min(OF.SCAN_MAX, i + SCAN_STEP - 1)
+        for sid = i, last do
+            if sid ~= id and nameOf(sid) == name then found[#found + 1] = sid end
+        end
+        i = last + 1
+        if i <= OF.SCAN_MAX then ns.Scheduler:After(0, step) return end
+        for _, w in ipairs(scans[id]) do w.spells, w.spellsOf = found, id end
+        scans[id] = nil
+        if OF.Apply then OF:Apply() end
+    end
+    ns.Scheduler:After(0, step)
+end
+
+-- Map of spell IDs a filter takes: all known ranks, else the typed ID (and start the scan).
+function OF.SpellSet(e)
+    local set = { [e.spell] = true }
+    if type(e.spells) == "table" and e.spellsOf == e.spell then
+        for _, sid in ipairs(e.spells) do set[sid] = true end
+    else
+        OF.ScanRanks(e)
+    end
+    return set
+end
+
 local function candidates(e)
-    local c = { includeSpellIDs = { [e.spell] = true } }
+    local c = { includeSpellIDs = OF.SpellSet(e) }
     if e.mine ~= false then c.isFromPlayerOrPlayerPet = true end
     return c
 end

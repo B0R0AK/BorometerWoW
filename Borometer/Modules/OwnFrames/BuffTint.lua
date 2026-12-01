@@ -61,7 +61,7 @@ local function build(h, b)
 end
 
 local function candidates(t)
-    local c = { includeSpellIDs = { [t.spell] = true } }
+    local c = { includeSpellIDs = OF.SpellSet(t) }
     if t.mine ~= false then c.isFromPlayerOrPlayerPet = true end
     return c
 end
@@ -126,4 +126,47 @@ function OF.UpdateTint(f)
         h.unit = f.unit
     end
     pcall(c.UpdateAllAuras, c)
+end
+
+-- /bm bars: state of the buff bars and buff colours (for testing in the game).
+function OF.ReportBuffs()
+    local P = ns.Debug.Print
+    local any = false
+    for _, u in ipairs(OF.UNITS) do
+        local f = OF.GetFrame(u.key)
+        if f then
+            for _, part in ipairs({ { "Zeitleiste", f.buffbar }, { "Färbung", f.buffTint } }) do
+                local h = part[2]
+                if h then
+                    any = true
+                    local e = h.entry or {}
+                    local ids = {}
+                    for sid in pairs(OF.SpellSet(e)) do ids[#ids + 1] = tostring(sid) end
+                    local w, hh = h:GetSize()
+                    P(("%s %s: %s, Einheit %s, %dx%d, Knöpfe %d, IDs %s"):format(u.key, part[1],
+                        h:IsShown() and "an" or "aus", tostring(h.unit), w or 0, hh or 0, #(h.buttons or {}),
+                        table.concat(ids, " ")))
+                end
+            end
+        end
+    end
+    if not any then P("Keine Buff-Zeitleiste und keine Buff-Färbung eingerichtet.") end
+    -- Which of the IDs is on the player now (out of combat the player's own auras are plain).
+    if C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID and not InCombatLockdown() then
+        local seen = {}
+        for _, u in ipairs(OF.UNITS) do
+            local f = OF.GetFrame(u.key)
+            for _, h in ipairs({ f and f.buffbar, f and f.buffTint }) do
+                if h and h.entry then
+                    for sid in pairs(OF.SpellSet(h.entry)) do
+                        if not seen[sid] then
+                            seen[sid] = true
+                            local a = C_UnitAuras.GetPlayerAuraBySpellID(sid)
+                            if a then P(("Auf dir liegt gerade: %s (%d)"):format(OF.SpellLabel(sid), sid)) end
+                        end
+                    end
+                end
+            end
+        end
+    end
 end

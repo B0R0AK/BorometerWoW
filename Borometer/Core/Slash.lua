@@ -18,6 +18,7 @@ local help = {
     "/bm xp - Erfahrungsbalken: Größe, Text, Farbe",
     "/bm minimap - Form der Minimap und ihre Knöpfe (/bm minimap debug: Maße für die Fehlersuche, /bm minimap pins: Addon-Markierungen)",
     "/bm tray - Inhalt der Addon-Tasche auflisten (Fehlersuche)",
+    "/bm bars - Buff-Zeitleisten und Buff-Färbung prüfen (Fehlersuche)",
     "/bm skins - Skins einzeln an/aus (Fenster), /bm skins list - Liste im Chat",
     "/bm skin <name> on|off - einen Skin schalten (wirkt nach /reload)",
     "/bm skin add - Fenster unter der Maus bekommt den Borometer-Skin (auch fremde Addons), /bm skin remove <name>",
@@ -50,6 +51,8 @@ SlashCmdList.BOROMETER = function(msg)
         ns.XPBarOptions:Toggle()
     elseif cmd == "frames" and ns.UnitFrameOptions then
         ns.UnitFrameOptions:Toggle()
+    elseif cmd == "bars" and ns.OwnFramesModule and ns.OwnFramesModule.ReportBuffs then
+        ns.OwnFramesModule.ReportBuffs()
     elseif cmd == "map" then
         local m = ns:GetModule("MapExtras")
         if m then m:Report() end
