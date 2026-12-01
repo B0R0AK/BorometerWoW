@@ -13,7 +13,9 @@ local C = Theme.color
 
 local function rgba(c, a) return { c[1], c[2], c[3], a or 1 } end
 
-local RXP_TEXTURES = "Interface/AddOns/RXPGuides/Textures/"  -- logo, cog, banner, arrow stay RestedXP's
+-- Banner, logo, cog, check, arrow and borders from RestedXP's own dark set (Textures/DarkMode/,
+-- neutral grey; tested 01.12.2026: the default set left a blue banner and logo on the BoroUI theme).
+local RXP_TEXTURES = "Interface/AddOns/RXPGuides/Textures/DarkMode/"
 
 _G.RXPGuides_Themes = _G.RXPGuides_Themes or {}
 table.insert(_G.RXPGuides_Themes, {
