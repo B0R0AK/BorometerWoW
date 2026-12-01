@@ -4,8 +4,8 @@ local _, ns = ...
 -- ausblenden, die BoroUI übernimmt"). Those parts are hidden or moved by BoroUI; their boxes
 -- stood empty or in odd places and moving them did nothing. A box goes invisible and without mouse
 -- while its condition holds (checked whenever Edit Mode shows it again, so switching a module off
--- brings it back after a reload). Action bars (ActionBars.lua) and held frames (Core/Holder.lua)
--- quiet their boxes themselves.
+-- brings it back after a reload). Action bars and the stance bar (ActionBars.lua) and held frames
+-- (Core/Holder.lua) quiet their boxes themselves.
 local Cfg = ns.Config
 
 local function modOn(name) return Cfg:IsModuleEnabled(name) end

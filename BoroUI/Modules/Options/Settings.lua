@@ -450,7 +450,7 @@ local function buildActionBars()
     take.Refresh0 = take.Refresh
     function take:Refresh() self:Refresh0(ns.Config:Get("actionbars").takeover ~= startTake and L("nach /reload") or nil) end
     s.row("Leiste", UI.Choice(f, { { 1, "1" }, { 2, "2" }, { 3, "3" }, { 4, "4" }, { 5, "5" }, { 6, "6" }, { 7, "7" },
-        { 8, "8" } }, function() return selected end, function(v) selected = v end, function() s.refresh() end))
+        { 8, "8" }, { 9, "Haltung" } }, function() return selected end, function(v) selected = v end, function() s.refresh() end))
     s.check("Diese Leiste anordnen (aus: Blizzards Platz nach /reload)", get("enabled"), set("enabled"), relayout)
     s.row("Knöpfe", UI.Stepper(f, get("count"), set("count"), 1, 12, 1, function(v) return ("%d"):format(v) end,
         relayout))

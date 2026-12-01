@@ -22,16 +22,23 @@ local BARS = {
     { key = 6, frame = "MultiBar5", prefix = "MultiBar5Button", label = "Leiste 6" },
     { key = 7, frame = "MultiBar6", prefix = "MultiBar6Button", label = "Leiste 7" },
     { key = 8, frame = "MultiBar7", prefix = "MultiBar7Button", label = "Leiste 8" },
+    -- The stance bar (wish 01.12.2026): Blizzard's stance buttons, laid out like the others.
+    -- Blizzard shows only as many as the class has forms and hides the bar without forms; the
+    -- buttons stay its children, so that keeps working.
+    { key = 9, frame = "StanceBar", prefix = "StanceButton", label = "Haltungsleiste", stance = true },
 }
 M.BARS = BARS
 
 local DEFAULT_POS = {
     { "BOTTOM", "BOTTOM", 0, 40 }, { "BOTTOM", "BOTTOM", 0, 84 }, { "BOTTOM", "BOTTOM", 0, 128 },
     { "RIGHT", "RIGHT", -8, 0 }, { "RIGHT", "RIGHT", -52, 0 }, { "BOTTOM", "BOTTOM", 0, 172 },
-    { "BOTTOM", "BOTTOM", 0, 216 }, { "BOTTOM", "BOTTOM", 0, 260 },
+    { "BOTTOM", "BOTTOM", 0, 216 }, { "BOTTOM", "BOTTOM", 0, 260 }, { "BOTTOM", "BOTTOM", -170, 304 },
 }
 
 local function barDefaults(i)
+    if BARS[i] and BARS[i].stance then
+        return { enabled = true, count = 10, columns = 10, size = 30, spacing = 4, alpha = 1, fade = false }
+    end
     local vertical = i == 4 or i == 5
     return { enabled = true, count = 12, columns = vertical and 1 or 12, size = 38, spacing = 4, alpha = 1, fade = false }
 end
@@ -201,6 +208,8 @@ function M:OnEnable()
         EventRegistry:RegisterCallback("EditMode.Exit", function() M:Layout() end, M)
     end
     ns.Events:Register("PLAYER_ENTERING_WORLD", self, function() M:Layout() end)
+    -- New forms (learned, talent change) make Blizzard place its stance buttons again.
+    ns.Events:Register("UPDATE_SHAPESHIFT_FORMS", self, function() M:Layout(9) end)
     self:Layout()
 end
 
