@@ -331,6 +331,7 @@ end
 -- (30.11.2026); textures at 0 stay invisible under such an animation, and an animation on a
 -- texture stays invisible under the frame at 0. Old texture alphas come back with the pin.
 local regionAlpha = setmetatable({}, { __mode = "k" })
+local ignoredAlpha = setmetatable({}, { __mode = "k" })  -- textures that ignored their pin's alpha
 
 local function keepHidden(self)
     if pinBusy or not (pinHidden[self] or regionAlpha[self]) then return end
@@ -357,6 +358,13 @@ local function hidePin(pin)
                 end
             end
             r:SetAlpha(0)
+            -- A texture that ignores its frame's alpha stays visible under a frame at 0 (Questie's
+            -- pins; tested 01.12.2026: QuestieFrame922 was "hidden" at alpha 0 and still drawn).
+            if type(r.SetIgnoreParentAlpha) == "function" and type(r.IsIgnoringParentAlpha) == "function"
+                and r:IsIgnoringParentAlpha() then
+                ignoredAlpha[r] = true
+                r:SetIgnoreParentAlpha(false)
+            end
         end
     end
     pinBusy = false
@@ -370,6 +378,10 @@ local function showPin(pin)
         if a ~= nil then
             regionAlpha[r] = nil
             r:SetAlpha(a)
+        end
+        if ignoredAlpha[r] then
+            ignoredAlpha[r] = nil
+            r:SetIgnoreParentAlpha(true)
         end
     end
 end
