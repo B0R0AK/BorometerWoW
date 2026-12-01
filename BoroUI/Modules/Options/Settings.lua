@@ -991,9 +991,10 @@ local function buildProfiles()
     local scope = "all"
     s.row("Bereich", UI.Choice(f, Cfg.EXPORT_SCOPES, function() return scope end, function(v) scope = v end))
     s.button("Text erzeugen", 140, function()
-        local str, why = Cfg:ExportProfile(scope)
+        local ok, str, why = pcall(Cfg.ExportProfile, Cfg, scope)
+        if not ok then return say(L("Export fehlgeschlagen: ") .. tostring(str)) end
         if not str then return say(why) end
-        out.box:SetText(str)
+        out:SetText(str)
         out.box:SetFocus()
         say(L("Text erzeugt (%d Zeichen)."):format(#str))
     end)

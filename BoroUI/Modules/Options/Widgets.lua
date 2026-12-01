@@ -572,6 +572,14 @@ function UI.TextArea(parent, width, height)
     holder:SetScript("OnMouseDown", function() box:SetFocus() end)
     holder:EnableMouse(true)
     holder.box = box
+    -- New text from the top (tested 01.12.2026: after a long export the area stayed scrolled
+    -- down, a short text then lay above the view and the field looked empty).
+    function holder:SetText(text)
+        box:SetText(text or "")
+        box:SetCursorPosition(0)
+        scroll:SetVerticalScroll(0)
+        if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
+    end
     return holder
 end
 
