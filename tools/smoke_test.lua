@@ -3159,7 +3159,12 @@ test("Details: BoroUI skin through Details' own skin interface", function()
     local vc
     function fill:SetVertexColor(r, g, b, a) vc = { r, g, b, a } end
     function fill:GetVertexColor() return 1, 1, 1, 1 end
-    local inst = { skin = "BoroUI", barras = { { textura = fill } }, IsEnabled = function() return true end,
+    local grad
+    function fill:SetGradient(dir, c1, c2) grad = { dir, c1, c2 } end
+    local bf = CreateFrame("Frame")
+    bf.titleBar = CreateFrame("Frame")
+    local inst = { skin = "BoroUI", baseframe = bf, barras = { { textura = fill, statusbar = CreateFrame("StatusBar"),
+        lineText2 = CreateFrame("Frame"):CreateFontString() } }, IsEnabled = function() return true end,
         ChangeSkin = function(self, name)
             if self.skin ~= name then changed[#changed + 1] = name end  -- Details copies only on a switch
             self.skin = name
@@ -3172,13 +3177,14 @@ test("Details: BoroUI skin through Details' own skin interface", function()
     assert(ns.DetailsSkin.Install(), "installed")
     local t = installed.BoroUI
     assert(t and t.file and t.no_cache and t.instance_cprops.row_info.texture == "BoroUI Flach", "skin data")
-    assert(t.instance_cprops.titlebar_shown and t.instance_cprops.fullborder_shown, "title bar and hairline")
+    assert(t.instance_cprops.titlebar_shown and t.instance_cprops.bg_alpha == 0, "title bar; BoroUI's card instead of Details' ground")
     ns.DetailsSkin.ApplyToAll()
     assert(changed[1] == "BoroUI", "every window takes the skin anew, also when it already had it")
-    -- The priest's white is mixed into comb and held below the brightness cap.
+    -- The priest's white is mixed into comb as a metal gradient below the brightness cap.
     fill:SetVertexColor(1, 1, 1, 1)
-    local lum = 0.299 * vc[1] + 0.587 * vc[2] + 0.114 * vc[3]
-    assert(lum <= 0.551 and vc[1] < 1, "white bar darkened: " .. lum)
+    assert(grad and grad[1] == "VERTICAL", "metal gradient on the fill")
+    local function lumOf(c) local r, g, b = c.r or c[1], c.g or c[2], c.b or c[3] return 0.299 * r + 0.587 * g + 0.114 * b end
+    assert(lumOf(grad[2]) < 0.55, "white bar darkened")
     -- Two linked windows: window 2 created, both skinned, damage and healing, grouped below.
     local w2, grouped, shown = nil, nil, {}
     local function window(id)
@@ -3196,8 +3202,9 @@ test("Details: BoroUI skin through Details' own skin interface", function()
     assert(grouped and grouped[4] == 1, "window 1 on top of window 2")
     -- Windows with another skin keep Details' colours.
     inst.skin = "Minimalistic"
+    grad = nil
     fill:SetVertexColor(1, 1, 1, 1)
-    assert(vc[1] == 1, "other skins untouched")
+    assert(vc[1] == 1 and grad == nil, "other skins untouched")
     Details = nil
 end)
 

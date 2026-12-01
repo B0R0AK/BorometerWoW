@@ -7,9 +7,11 @@ local L = ns.L
 -- skin textures) and the window settings it overwrites (`instance_cprops`; the keys are those of
 -- Details.instance_defaults, classes/include_instance.lua). Read from Details' public source,
 -- nothing copied (its code is "All rights reserved"). Details no longer calls a skin's callback,
--- so the look comes from these settings, plus one thing settings cannot do: the class colour of a
--- row mixed into comb (a post-hook on the row's fill colour, only in windows with this skin).
---   window   comb ground, a pitch title bar with Anton, a hairline around (fullborder)
+-- so the look comes from these settings plus what settings cannot do, only in windows with this
+-- skin: the card behind the window, the class colour of a row mixed into comb as a metal gradient
+-- (a post-hook on the row's fill colour), a colour edge and sheen lines per row, numbers in Anton.
+--   window   BoroUI's card behind it (lifted surface, ring, soft shadow), Anton title over a
+--            hairline
 --   rows     flat bars in class colours under a comb layer (light colours stay readable), on a
 --            comb lane, BoroUI's text face, no outline
 --   chrome   no side bars, no status bar, dimmed menu icons
@@ -23,7 +25,7 @@ local C = Theme.color
 local D = {}
 ns.DetailsSkin = D
 D.NAME = "BoroUI"
-D.VERSION = 2  -- raised with every change of the skin data: windows with the skin take it anew
+D.VERSION = 3  -- raised with every change of the skin data: windows with the skin take it anew
 local FONT_TEXT, FONT_HEAD, BAR = "BoroUI Text", "BoroUI Anton", "BoroUI Flach"
 -- Details' own flat window art (the frame pieces of its "ElvUI Frame Style").
 local FRAME_FILE = [[Interface\AddOns\Details\images\skins\elvui.blp]]
@@ -65,7 +67,8 @@ local function skinTable()
         instance_cprops = {
             color = { 1, 1, 1, 1 },
             -- Ground: comb2, the warm content surface of BoroUI's cards (pure comb read as black).
-            bg_r = C.comb2[1], bg_g = C.comb2[2], bg_b = C.comb2[3], bg_alpha = 0.94,
+            -- Details' own ground off: BoroUI's card lies behind the window (decorate below).
+            bg_r = C.comb2[1], bg_g = C.comb2[2], bg_b = C.comb2[3], bg_alpha = 0,
             backdrop_texture = "Details Ground",
             show_sidebars = false,
             show_statusbar = false,
@@ -77,18 +80,18 @@ local function skinTable()
             menu_anchor = { 16, 1, side = 2 },
             menu_anchor_down = { 16, -2 },
             color_buttons = rgba(C.dim),
-            -- Title bar: pitch with the window's name in Anton.
+            -- Title bar: on the card, a hairline under it; the window's name in Anton.
             titlebar_shown = true,
-            titlebar_height = 20,
+            titlebar_height = 22,
             titlebar_texture = BAR,
-            titlebar_texture_color = rgba(pitch, 0.96),
+            titlebar_texture_color = rgba(pitch, 0),
             attribute_text = {
                 enabled = true, side = 1, anchor = { 2, 3 }, shadow = false,
-                text_face = FONT_HEAD, text_size = 13, text_color = rgba(C.text),
+                text_face = FONT_HEAD, text_size = 14, text_color = rgba(C.text),
                 show_timer = true, show_timer_always = true,
             },
-            -- A hairline around the window, as on every BoroUI card.
-            fullborder_shown = true,
+            -- The card brings its own ring.
+            fullborder_shown = false,
             fullborder_color = rgba(C.hairStrong),
             fullborder_size = 1,
             rowareaborder_shown = false,
@@ -111,7 +114,7 @@ local function skinTable()
                 -- (The mix itself is done per row below; Details' overlay stays off.)
                 overlay_texture = BAR,
                 overlay_color = { 0, 0, 0, 0 },
-                space = { left = 1, right = -2, between = 1 },
+                space = { left = 4, right = -6, between = 2 },
                 start_after_icon = true,
                 use_spec_icons = true,
                 no_icon = false,
@@ -136,10 +139,19 @@ local hookedRows = setmetatable({}, { __mode = "k" })
 local busy = false
 local function ours(instance) return type(instance) == "table" and instance.skin == D.NAME end
 
+local rowDeco = setmetatable({}, { __mode = "k" })  -- fill texture -> our regions of its row
+
 local function mix(tex, r, g, b, a)
     if busy or type(r) ~= "number" then return end
     local inst = hookedRows[tex]
-    if not ours(inst) then return end
+    local d = rowDeco[tex]
+    local mine = ours(inst)
+    if d then
+        d.edge:SetShown(mine)
+        d.sheenTop:SetShown(mine)
+        d.sheenBottom:SetShown(mine)
+    end
+    if not mine then return end
     local share, base = 0.62, C.comb
     local m1, m2, m3 = r * share + base[1] * (1 - share), g * share + base[2] * (1 - share), b * share + base[3] * (1 - share)
     local lum = 0.299 * m1 + 0.587 * m2 + 0.114 * m3
@@ -148,21 +160,97 @@ local function mix(tex, r, g, b, a)
         m1, m2, m3 = m1 * k, m2 * k, m3 * k
     end
     busy = true
-    tex:SetVertexColor(m1, m2, m3, a or 1)
+    if d and tex.SetGradient and CreateColor then
+        -- Metal: darker foot, lighter top (BoroUI's "gradient" fill).
+        tex:SetVertexColor(1, 1, 1, 1)
+        d.c1 = d.c1 or CreateColor(0, 0, 0, 1)
+        d.c2 = d.c2 or CreateColor(0, 0, 0, 1)
+        d.c1:SetRGBA(m1 * 0.72, m2 * 0.72, m3 * 0.72, a or 1)
+        d.c2:SetRGBA(math.min(1, m1 * 1.18), math.min(1, m2 * 1.18), math.min(1, m3 * 1.18), a or 1)
+        tex:SetGradient("VERTICAL", d.c1, d.c2)
+    else
+        tex:SetVertexColor(m1, m2, m3, a or 1)
+    end
     busy = false
+    -- The edge on the left keeps the full row colour.
+    if d and d.edge then d.edge:SetVertexColor(r, g, b, 1) end
+end
+
+-- Regions BoroUI adds to a row: a colour edge on the left and the metal sheen on the fill.
+local function decorateRow(row)
+    local tex, bar = row.textura, row.statusbar
+    if rowDeco[tex] or not (bar and bar.CreateTexture) then return end
+    local d = {}
+    d.edge = bar:CreateTexture(nil, "OVERLAY", nil, 2)
+    d.edge:SetTexture(Theme.bar)
+    d.edge:SetWidth(3)
+    d.edge:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
+    d.edge:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, 0)
+    d.sheenTop = bar:CreateTexture(nil, "OVERLAY", nil, 1)
+    d.sheenTop:SetTexture(Theme.bar)
+    d.sheenTop:SetVertexColor(1, 1, 1, 0.35)
+    d.sheenTop:SetHeight(1)
+    d.sheenTop:SetPoint("TOPLEFT", tex, "TOPLEFT")
+    d.sheenTop:SetPoint("TOPRIGHT", tex, "TOPRIGHT")
+    d.sheenBottom = bar:CreateTexture(nil, "OVERLAY", nil, 1)
+    d.sheenBottom:SetTexture(Theme.bar)
+    d.sheenBottom:SetVertexColor(0, 0, 0, 0.45)
+    d.sheenBottom:SetHeight(1)
+    d.sheenBottom:SetPoint("BOTTOMLEFT", tex, "BOTTOMLEFT")
+    d.sheenBottom:SetPoint("BOTTOMRIGHT", tex, "BOTTOMRIGHT")
+    rowDeco[tex] = d
+end
+
+-- Numbers in Anton, a little larger, in the high ink (as in BoroUI's meter); Details sets the
+-- row fonts again on every row refresh, this runs after it.
+local function rowFonts(row, instance)
+    local size = (instance.row_info and instance.row_info.font_size or 11.5) + 1.5
+    for i = 2, 4 do
+        local fs = row["lineText" .. i]
+        if fs and fs.SetFont then
+            fs:SetFont(Theme.display, size, "")
+            fs:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
+            fs:SetShadowColor(0, 0, 0, 0.8)
+            fs:SetShadowOffset(1, -1)
+        end
+    end
+end
+
+-- The card: BoroUI's lifted surface with its ring and soft shadow behind the whole window, a
+-- hairline under the title. A frame of its own under the window, shown only with this skin.
+local cards = setmetatable({}, { __mode = "k" })
+local function decorateWindow(instance)
+    local bf = instance.baseframe
+    if not (bf and bf.CreateTexture) then return end
+    local card = cards[bf]
+    if not card then
+        card = CreateFrame("Frame", nil, bf)
+        local top = bf.titleBar or bf
+        card:SetPoint("TOPLEFT", top, "TOPLEFT", -1, 1)
+        card:SetPoint("BOTTOMRIGHT", bf, "BOTTOMRIGHT", 1, -1)
+        card:SetFrameLevel(math.max(0, bf:GetFrameLevel() - 1))
+        Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong,
+            lit = true, shadow = "soft", alpha = 0.96 })
+        if bf.titleBar then Theme:Hairline(card, bf.titleBar, "bottom", C.hairStrong) end
+        cards[bf] = card
+    end
+    card:SetShown(ours(instance))
 end
 
 local function hookRows(instance)
+    if type(instance) ~= "table" then return end
+    if cards[instance.baseframe or false] or ours(instance) then decorateWindow(instance) end
     if not ours(instance) or type(instance.barras) ~= "table" then return end
     for _, row in ipairs(instance.barras) do
         local tex = type(row) == "table" and row.textura
-        if tex and type(tex.SetVertexColor) == "function" and not hookedRows[tex] then
+        if tex and type(tex.SetVertexColor) == "function" then
+            decorateRow(row)
+            rowFonts(row, instance)
+            local first = not hookedRows[tex]
             hookedRows[tex] = instance
-            hooksecurefunc(tex, "SetVertexColor", mix)
+            if first then hooksecurefunc(tex, "SetVertexColor", mix) end
             local ok, r, g, b, a = pcall(tex.GetVertexColor, tex)
-            if ok then mix(tex, r, g, b, a) end
-        elseif tex and hookedRows[tex] then
-            hookedRows[tex] = instance
+            if ok and first then mix(tex, r, g, b, a) end
         end
     end
 end
