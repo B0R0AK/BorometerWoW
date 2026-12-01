@@ -19,7 +19,15 @@ function Debug.Guard(label, fn, ...)
         local key = label .. tostring(err)
         if not seen[key] then
             seen[key] = true
-            Debug.Print("|cffe0644fError|r in " .. label .. ": " .. tostring(err))
+            -- With BugGrabber (BugSack) installed the error goes to it, like any other addon's
+            -- error (wish 01.12.2026: "Errors im Chat, aber nicht in BugGrabber"); without it,
+            -- one line in the chat as before. The boundary stays: the rest keeps running.
+            local handler = rawget(_G, "BugGrabber") and type(geterrorhandler) == "function" and geterrorhandler()
+            if handler then
+                pcall(handler, "BoroUI [" .. label .. "]: " .. tostring(err))
+            else
+                Debug.Print("|cffe0644fError|r in " .. label .. ": " .. tostring(err))
+            end
         end
     end
     return ok

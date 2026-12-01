@@ -137,6 +137,12 @@ end
 -- A post-hook on the fill's SetVertexColor, once per row, for windows that carry this skin.
 local hookedRows = setmetatable({}, { __mode = "k" })
 local busy = false
+-- Details' window list exists only once Details has started (tested 01.12.2026: ListInstances
+-- failed on a nil list right after loading).
+local function ready()
+    return Details and type(Details.ListInstances) == "function" and type(Details.tabela_instancias) == "table"
+end
+
 local hideArt
 local function ours(instance) return type(instance) == "table" and instance.skin == D.NAME end
 
@@ -325,7 +331,7 @@ end
 
 -- Every open Details window takes the skin (out of combat; Details resets the window's look).
 function D.ApplyToAll()
-    if not (Details and type(Details.ListInstances) == "function") then return 0 end
+    if not ready() then return 0 end
     if not (Details.skins and Details.skins[D.NAME]) then D.Install() end
     ns.Combat:Defer(function()
         local n = 0
@@ -345,7 +351,7 @@ end
 -- {left, bottom, right, top}, each the id of the window on that side). Window 2 is created when
 -- it does not exist (Details:CreateInstance with `true` = the next free id) or switched on.
 function D.CreateLinked()
-    if not (Details and type(Details.GetInstance) == "function") then return false end
+    if not (ready() and type(Details.GetInstance) == "function") then return false end
     if not (Details.skins and Details.skins[D.NAME]) then D.Install() end
     ns.Combat:Defer(function()
         local w1 = Details:GetInstance(1)
@@ -379,7 +385,7 @@ end
 -- Windows that already carry the skin: a newer skin version is taken anew, otherwise the window
 -- is refreshed (fonts registered after Details built its windows come in then).
 local function refreshOwn()
-    if not (Details and type(Details.ListInstances) == "function") then return end
+    if not ready() then return end
     local newer = (ns.Config:Get("detailsskin").version or 0) < D.VERSION
     local any = false
     for _, instance in Details:ListInstances() do

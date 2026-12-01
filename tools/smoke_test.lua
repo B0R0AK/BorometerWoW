@@ -3195,7 +3195,7 @@ test("Details: BoroUI skin through Details' own skin interface", function()
             self.skin = name
         end }
     Details = {
-        skins = {},
+        skins = {}, tabela_instancias = {},
         InstallSkin = function(self, name, t) installed[name] = t; self.skins[name] = t; return true end,
         ListInstances = function() return ipairs({ inst }) end,
     }
@@ -3271,6 +3271,16 @@ test("Details options: greys become BoroUI's warm metal, colours stay", function
     btn:SetBackdropColor(0.1, 0.8, 0.1, 1)
     assert(bc[2] == 0.8, "coloured backdrop kept")
     DetailsPluginContainerWindow = nil
+end)
+
+test("errors go to BugGrabber when it is there, else one chat line", function()
+    local got
+    local savedGEH = geterrorhandler
+    BugGrabber = {}
+    geterrorhandler = function() return function(msg) got = msg end end
+    ns.Debug.Guard("Test:BugGrabber", function() error("boom") end)
+    assert(got and got:find("BoroUI %[Test:BugGrabber%]") and got:find("boom"), "handed to BugGrabber")
+    BugGrabber, geterrorhandler = nil, savedGEH
 end)
 
 test("every text shown in English has a translation", function()
