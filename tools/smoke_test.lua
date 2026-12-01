@@ -1645,6 +1645,30 @@ test("designer step 4: second power bar and buff timer bar", function()
     assert(not h.shown and not f.power2.shown, "both gone without an entry")
 end)
 
+test("designer step 5: a chosen buff colours the frame, under the dispel colour", function()
+    local OF = ns.OwnFramesModule
+    local f = BorometerUnit_party1
+    assert(not f.buffTint, "nothing built without a setting")
+    local o = OF.FrameConfig("party")
+    o.bufftint = { enabled = true, spell = 774, color = "jade", mode = "fill" }
+    OF:Apply()
+    local h = f.buffTint
+    assert(h and h.shown, "tint holder")
+    assert(h:GetFrameLevel() == f:GetFrameLevel() + 3, "below texts (+4) and dispel colour (+5)")
+    local g = h.container.groups.bufftint
+    assert(g.options.candidateFilters.includeSpellIDs[774] and g.options.maxFrameCount == 1, "only that buff")
+    local b = g.buttons[1]
+    assert(b.bmFill.shown and not b.bmWash.shown, "health fill coloured")
+    o.bufftint.mode = "wash"
+    OF:Apply()
+    assert(b.bmWash.shown and not b.bmFill.shown, "wash instead")
+    o.bufftint.enabled = false
+    OF:Apply()
+    assert(not h.shown, "off")
+    o.bufftint = nil
+    OF:Apply()
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")

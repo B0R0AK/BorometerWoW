@@ -734,6 +734,40 @@ local function buildOwnFrames()
         fg("layout"), fs_("layout"), apply))
     s.row("Schriftgröße", UI.Stepper(f, fg("textSize"), fs_("textSize"), 0, 20, 0.5,
         function(v) return v == 0 and L("Auto") or ("%s pt"):format(v) end, apply))
+    -- Colour by a buff (Modules/OwnFrames/BuffTint.lua): the frame takes a colour while the chosen
+    -- buff is on the unit; a dispellable debuff's colour lies above it.
+    local function tint()
+        local o = fc()
+        o.bufftint = o.bufftint or { enabled = false, mine = true, color = "gold", mode = "fill", alpha = 0.3 }
+        return o.bufftint
+    end
+    local function tg(k) return function() return tint()[k] end end
+    local function ts(k) return function(v) tint()[k] = v end end
+    s.check("Färben durch einen Buff (Entfernbares färbt darüber)", tg("enabled"), ts("enabled"), apply)
+    local spellBox = UI.Input(f, 220, "Zauber-ID oder Name, Enter")
+    local spellNote = Theme:Text(spellBox, nil, C.dimmer, "hint")
+    spellNote:SetPoint("LEFT", spellBox, "RIGHT", 10, 0)
+    function spellBox:Refresh()
+        local id = tint().spell
+        if not self:HasFocus() then self:SetText(id and tostring(id) or "") end
+        spellNote:SetText(id and OF.SpellLabel and OF.SpellLabel(id) or "")
+    end
+    spellBox:SetScript("OnEnterPressed", function(self)
+        local id = OF.ResolveSpell and OF.ResolveSpell(self:GetText() or "")
+        if id then
+            tint().spell = id
+            tint().enabled = true
+            apply()
+            s.refresh()
+        else
+            spellNote:SetText(L("Unbekannt: ID eingeben"))
+        end
+        self:ClearFocus()
+    end)
+    s.row("Buff", spellBox)
+    s.check("Nur meiner", function() return tint().mine ~= false end, ts("mine"), apply)
+    s.row("Farbe", UI.Choice(f, OF.BUFFBAR_COLORS or {}, tg("color"), ts("color"), apply))
+    s.row("Färbt", UI.Choice(f, OF.TINT_MODES or {}, tg("mode"), ts("mode"), apply))
 
     s.section("Weitere Fenster", "Ein- und Ausschalten wirkt nach /reload")
     s.check("Begleiter", og("pet"), os_("pet"))

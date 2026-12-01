@@ -39,7 +39,8 @@ function widget:IsVisible() return self.shown end
 function widget:IsShown() return self.shown end
 function widget:SetAttribute(k, v) self.attr[k] = v end
 function widget:GetAttribute(k) return self.attr[k] end
-function widget:GetFrameLevel() return 1 end
+function widget:GetFrameLevel() return self._frameLevel or 1 end
+function widget:SetFrameLevel(l) self._frameLevel = l end
 function widget:GetNumRegions() return 0 end
 function widget:GetRegions() end
 function widget:IsObjectType() return false end

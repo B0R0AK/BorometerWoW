@@ -33,9 +33,12 @@ eigenen Buff. Rangfolge der Färbung: Debuff-Farbe (entfernbar) vor Buff-Farbe v
    mit `RemainingTime`, Name über `SetSpellName`, Restzeit über `SetDurationText`). Im Designer
    mit Breite und Höhe; Zauber als ID oder Name. Blizzard erlaubt den Zauberfilter nur für
    hilfreiche Auren auf Spieler und Gruppe (`CanApplyIdentityCandidateFilters`).
-5. **Färben durch einen Buff**: AuraContainer mit dem Buff; die Schaltfläche in Fenstergröße
-   trägt einen Schleier in der gewählten Farbe. Ebene unter der Debuff-Färbung
-   (DispelGlow), über dem Lebensbalken: Debuff > Buff > Klasse ergibt sich aus den Ebenen.
+5. **Färben durch einen Buff** (01.12.2026, `Modules/OwnFrames/BuffTint.lua`, Einstellung unter
+   „Je Fenster“): AuraContainer der Einheit mit dem gewählten Zauber (`includeSpellIDs`, wahlweise
+   nur eigener), eine Schaltfläche in Fenstergröße, die nur besteht, solange der Buff liegt. Sie
+   färbt entweder die Füllung des Lebensbalkens (Textur an der Füllungstextur verankert) oder legt
+   einen Schleier über das Fenster. Ebenen: Lebensbalken < Buff-Farbe (+3) < Texte (+4) <
+   Debuff-Färbung (DispelGlow, +5); Debuff > Buff > Klasse ergibt sich daraus.
 
 ## Offen
 - Im Spiel prüfen: Ziehen in der Vorschau, Übernahme in die echten Fenster, Kampfsperre.
@@ -43,3 +46,5 @@ eigenen Buff. Rangfolge der Färbung: Debuff-Farbe (entfernbar) vor Buff-Farbe v
   Kraftbalken, Name kurz bei Umlauten.
 - Im Spiel prüfen (Schritt 4): Buff-Zeitleiste läuft ab (Richtung), auf Ziel und Fokus nach
   Zielwechsel, im Kampf; zweite Kraft beim Druiden in Gestalt, Klassenressourcen.
+- Im Spiel prüfen (Schritt 5): Färbung „Lebensbalken“ folgt der Füllung (Anker an der
+  Füllungstextur erlaubt?), Debuff-Farbe liegt sichtbar darüber, Gruppe und Fokus.
