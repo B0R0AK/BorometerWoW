@@ -324,3 +324,9 @@
 - Einheitenfenster: Das Ende der Lebensfüllung trägt eine feine helle Kante (der „Schein am Balkenende“ aus DESIGN.md).
 - Coolinator und Chattynator: Ihre Einstellungsfenster (mit dem Look „Blizzard“) werden Borometer-Fenster, wie bei Platynator; alle drei stammen vom selben Autor und teilen den Aufbau.
 - Gruppenfenster mit fünf Spielern: du oben, darunter die vier anderen. Dein Fenster erscheint nur in einer Gruppe, im Schlachtzug nur mit „Gruppe auch im Schlachtzug zeigen“. Abschaltbar mit „Mich in der Gruppe zeigen“ (nach /reload). Die Vorschau zeigt es mit.
+- Profile (Einstellungen → Grundlagen → Profile):
+  - Jeder Charakter nutzt ein Profil. Wechseln, neu anlegen (leer oder als Kopie des aktiven), ein anderes Profil ins aktive übernehmen, ein Profil löschen, das kein Charakter nutzt. „Löschen“ fragt mit einem zweiten Klick nach.
+  - Export: Das aktive Profil wird ein Text (`BORO1:…`), anklicken, Strg+C.
+  - Import: Text einfügen, Namen wählen, „Importieren und neu laden“. Geprüft wird vorher: nur Borometer-Text, nur bekannte Abschnitte, nur einfache Werte, Größenbegrenzung; ausgeführt wird nichts.
+  - Wechsel, Übernehmen und Import laden das Interface neu, weil die Module ihre Einstellungen beim Start lesen.
+  - Technisch: `Core/Profiles.lua`, Text über Blizzards `C_EncodingUtil` (CBOR, Deflate, Base64), keine fremde Bibliothek.

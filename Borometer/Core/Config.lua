@@ -99,6 +99,7 @@ ns.Events:Register("PLAYER_LOGIN", Config, function()
     ns:StartModules()
 end)
 
--- Exposed for tests only.
+-- Exposed for tests only (and Profiles.lua: the known sections).
+Config._defaults = function() return defaults end
 Config._init = init
 Config._fill = fill

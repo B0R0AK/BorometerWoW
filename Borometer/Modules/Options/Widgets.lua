@@ -391,3 +391,55 @@ function UI.EditModeButton(parent, width, onClick)
     if onClick then b:HookScript("OnClick", function() onClick() end) end
     return b
 end
+
+-- One-line input (profile names): a well, gold edge while typing, Enter and Escape let go.
+function UI.Input(parent, width, placeholder)
+    local box = CreateFrame("EditBox", nil, parent)
+    box:SetSize(width, 24)
+    box:SetAutoFocus(false)
+    box:SetMaxLetters(40)
+    box:SetTextInsets(8, 8, 0, 0)
+    box:SetFont(Theme.body, Theme.fs.sm, "")
+    box:SetTextColor(C.text[1], C.text[2], C.text[3])
+    local plate = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, keepRing = true })
+    local hint = Theme:Text(box, nil, C.dimmer, "hint")
+    hint:SetPoint("LEFT", 8, 0)
+    hint:SetText(L(placeholder or ""))
+    local function hintShown() hint:SetShown(box:GetText() == "" and not box:HasFocus()) end
+    box:SetScript("OnEditFocusGained", function() plate:SetRing(C.gold) hintShown() end)
+    box:SetScript("OnEditFocusLost", function() plate:SetRing(C.hairStrong) hintShown() end)
+    box:SetScript("OnTextChanged", hintShown)
+    box:SetScript("OnEnterPressed", box.ClearFocus)
+    box:SetScript("OnEscapePressed", box.ClearFocus)
+    return box
+end
+
+-- Text area for export strings: a scrolling multi-line edit box in a well. Clicking selects all,
+-- so Ctrl+C copies the whole string.
+function UI.TextArea(parent, width, height)
+    local holder = CreateFrame("Frame", nil, parent)
+    holder:SetSize(width, height)
+    Theme:Plate(holder, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, keepRing = true })
+    local scroll = CreateFrame("ScrollFrame", nil, holder)
+    scroll:SetPoint("TOPLEFT", 8, -6)
+    scroll:SetPoint("BOTTOMRIGHT", -8, 6)
+    scroll:EnableMouseWheel(true)
+    local box = CreateFrame("EditBox", nil, scroll)
+    box:SetMultiLine(true)
+    box:SetAutoFocus(false)
+    box:SetWidth(width - 16)
+    box:SetFont(Theme.body, Theme.fs.xs, "")
+    box:SetTextColor(C.inkSoft[1], C.inkSoft[2], C.inkSoft[3])
+    box:SetMaxLetters(0)
+    box:SetScript("OnEscapePressed", box.ClearFocus)
+    box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    scroll:SetScrollChild(box)
+    scroll:SetScript("OnMouseWheel", function(self, delta)
+        local max = math.max(0, box:GetHeight() - self:GetHeight())
+        self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - delta * 20)))
+    end)
+    holder:SetScript("OnMouseDown", function() box:SetFocus() end)
+    holder:EnableMouse(true)
+    holder.box = box
+    return holder
+end

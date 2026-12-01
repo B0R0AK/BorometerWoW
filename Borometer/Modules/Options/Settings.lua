@@ -65,6 +65,13 @@ local function sheet(width)
         return b
     end
     function api.skip(dy) y = y - dy end
+    -- Any region or frame at the current line, full width.
+    function api.custom(obj, height)
+        obj:ClearAllPoints()
+        obj:SetPoint("TOPLEFT", 0, y)
+        y = y - (height or 24)
+        return obj
+    end
     function api.note(text)
         local fs = Theme:Text(f, nil, C.dimmer, "hint")
         fs:SetPoint("TOPLEFT", 0, y)
@@ -666,10 +673,98 @@ local function buildOwnFrames()
     return s.finish()
 end
 
+-- Profiles (wish 01.12.2026): which profile this character uses, new, copy, delete, export and
+-- import. Changes that swap the settings reload the interface (the modules read them at start).
+local function buildProfiles()
+    local s, f = sheet(CONTENT_W)
+    local UI = ns.UI
+    local Cfg = ns.Config
+    local status = Theme:Text(f, nil, C.lite, "label")
+    local REASONS = { name = "Bitte einen Namen angeben (höchstens 40 Zeichen).",
+        exists = "Diesen Namen gibt es schon.", used = "Ein anderer Charakter nutzt dieses Profil.",
+        empty = "Kein Text eingefügt.", size = "Der Text ist zu lang.", prefix = "Das ist kein Borometer-Profil (BORO1:…).",
+        broken = "Der Text ist beschädigt oder unvollständig.", noencoder = "Dieser Client kann keine Profile kodieren.",
+        encode = "Export fehlgeschlagen." }
+    local function say(key) status:SetText(L(REASONS[key] or key or "")) end
+
+    s.section("Profil dieses Charakters", "Jeder Charakter nutzt ein Profil. Wechseln, Kopieren und Importieren laden neu.")
+    s.row("Aktives Profil", UI.Dropdown(f, 220, function()
+        local out = {}
+        for _, n in ipairs(Cfg:ProfileList()) do out[#out + 1] = { n, n } end
+        return out
+    end, function() return Cfg:ProfileName() end, function(v)
+        if v ~= Cfg:ProfileName() and Cfg:UseProfile(v) then ReloadUI() end
+    end))
+
+    s.section("Neues Profil")
+    local name = s.row("Name", UI.Input(f, 220, "z. B. Heiler"))
+    local function create(asCopy)
+        local n = name:GetText()
+        if not Cfg.ValidProfileName(n) then return say("name") end
+        if Cfg:NewProfile(n, asCopy) then ReloadUI() else say("exists") end
+    end
+    s.button("Leer anlegen", 140, function() create(false) end, 170)
+    s.button("Als Kopie anlegen", 160, function() create(true) end, 320)
+    s.skip(34)
+
+    s.section("Anderes Profil", "Übernehmen ersetzt die Einstellungen dieses Profils; Löschen geht nur, wenn kein Charakter es nutzt")
+    local other
+    s.row("Profil", UI.Dropdown(f, 220, function()
+        local out = {}
+        for _, n in ipairs(Cfg:ProfileList()) do
+            if n ~= Cfg:ProfileName() then out[#out + 1] = { n, n } end
+        end
+        return out
+    end, function() return other or "–" end, function(v) other = v end))
+    s.button("In dieses übernehmen", 170, function()
+        if other and Cfg:CopyProfile(other) then ReloadUI() end
+    end, 170)
+    local armed = false
+    local del
+    del = s.button("Löschen", 120, function()
+        if not other then return end
+        if not armed then
+            armed = true
+            del.label:SetText(L("Wirklich löschen?"))
+            return
+        end
+        armed = false
+        del.label:SetText(L("Löschen"))
+        local ok, why = Cfg:DeleteProfile(other)
+        if ok then other = nil s.refresh() say("Gelöscht.") else say(why or "used") end
+    end, 350)
+    s.skip(34)
+
+    s.section("Export", "Das aktive Profil als Text zum Teilen: anklicken, Strg+C")
+    local out = UI.TextArea(f, CONTENT_W - 10, 70)
+    s.button("Text erzeugen", 140, function()
+        local str, why = Cfg:ExportProfile()
+        if not str then return say(why) end
+        out.box:SetText(str)
+        out.box:SetFocus()
+        say("Text erzeugt.")
+    end)
+    s.skip(32)
+    s.custom(out, 80)
+
+    s.section("Import", "Text einfügen (Strg+V), Namen wählen; das Profil wird angelegt oder ersetzt und aktiviert")
+    local inp = UI.TextArea(f, CONTENT_W - 10, 70)
+    s.custom(inp, 80)
+    local iname = s.row("Name", UI.Input(f, 220, "z. B. Von Freund"))
+    s.button("Importieren und neu laden", 220, function()
+        local ok, why = Cfg:ImportProfile(inp.box:GetText(), iname:GetText())
+        if ok then ReloadUI() else say(why) end
+    end, 170)
+    s.skip(34)
+    s.custom(status, 20)
+    return s.finish()
+end
+
 PAGES = {
     { header = "Grundlagen" },
     { "general", "Allgemein", "Sprache, Skalierung, Glutring, Blizzard ausblenden, Rahmen", buildGeneral },
     { "look", "Aussehen", "Schrift, Kontur, Akzentfarbe, Flächen (nach dem Neuladen)", buildLook },
+    { "profiles", "Profile", "Profil je Charakter, kopieren, Import und Export", buildProfiles },
     { header = "Bildschirm" },
     { "ownframes", "Einheitenfenster", "Borometers Spieler-, Ziel- und Fokusfenster", buildOwnFrames },
     { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter", buildAuraLook },

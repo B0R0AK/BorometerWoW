@@ -814,6 +814,35 @@ test("design: small plates draw no ring at rest, a meaningful colour shows it, w
     assert(kept.ring[1].shown ~= false, "keepRing keeps it")
 end)
 
+test("profiles: new, copy, delete, export and import round trip, broken text refused", function()
+    local Cfg = ns.Config
+    local store, n = {}, 0
+    C_EncodingUtil = {
+        SerializeCBOR = function(v) n = n + 1; store["k" .. n] = v; return "k" .. n end,
+        DeserializeCBOR = function(k) return store[k] end,
+        CompressString = function(x) return x end, DecompressString = function(x) return x end,
+        EncodeBase64 = function(x) return x end, DecodeBase64 = function(x) return x end,
+    }
+    local start = Cfg:ProfileName()
+    assert(Cfg:NewProfile("Heiler", true), "copy made")
+    assert(Cfg:ProfileName() == "Heiler" and BorometerDB.profiles.Heiler.meter, "copy holds the settings")
+    assert(not Cfg:NewProfile("Heiler"), "name taken")
+    assert(not Cfg:DeleteProfile("Heiler"), "current profile cannot go")
+    local text = Cfg:ExportProfile()
+    assert(text and text:sub(1, 6) == "BORO1:", "export string")
+    store[text:sub(7)].profile.evil = { x = 1 }  -- unknown section in a foreign string
+    assert(Cfg:ImportProfile(text, "Freund"), "import works")
+    assert(BorometerDB.profiles.Freund.meter and not BorometerDB.profiles.Freund.evil, "known sections only")
+    assert(not Cfg:ImportProfile("hello", "X"), "foreign text refused")
+    assert(not Cfg:ImportProfile("BORO1:nothing", "X"), "broken text refused")
+    assert(not Cfg:ImportProfile(text, ""), "name needed")
+    Cfg:UseProfile(start)
+    assert(Cfg:DeleteProfile("Freund"), "unused profile deleted")
+    assert(Cfg:CopyProfile("Heiler"), "copy into the current one")
+    ns.Settings:Open("profiles")
+    C_EncodingUtil = nil
+end)
+
 test("windows: panel tab selection repaints through PanelTemplates hooks", function()
     local tab = FriendsFrameTab1
     PanelTemplates_DeselectTab(tab)

@@ -17,6 +17,7 @@ Core\Scheduler.lua
 Core\Pool.lua
 Core\Combat.lua
 Core\Config.lua
+Core\Profiles.lua
 Core\Locale.lua
 Locale\enUS.lua
 Core\Mover.lua
