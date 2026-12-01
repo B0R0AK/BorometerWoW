@@ -426,6 +426,15 @@ local function pinScale(pin)
     return a / b
 end
 
+-- Half a pin's height in minimap units: a pin counts as outside as soon as its edge leaves the
+-- band (tested 01.12.2026: a 40 px edge marker with its centre just inside drew its envelope in
+-- the head band).
+local function halfHeight(pin)
+    local ok, h = pcall(pin.GetHeight, pin)
+    if not ok or type(h) ~= "number" then return 0 end
+    return h / 2 * pinScale(pin)
+end
+
 local function outside(pin, my, ms, band)
     if not pin:IsShown() and not pinOff[pin] then return false end
     -- Pins placed by HereBeDragons (Questie, Zygor, TomTom) hang CENTER on the minimap with an
@@ -436,12 +445,12 @@ local function outside(pin, my, ms, band)
     if okP and p == "CENTER" and rel == Minimap and rp == "CENTER" and type(oy) == "number" then
         -- The offset counts in the pin's own scale (Questie scales its icons; tested 01.12.2026:
         -- an envelope at 123 of a band of 115 stood above the head band).
-        return math.abs(oy * pinScale(pin)) > band
+        return math.abs(oy * pinScale(pin)) + halfHeight(pin) > band
     end
     if not my then return false end
     local _, cy = pin:GetCenter()
     if not cy then return false end
-    return math.abs(cy * pin:GetEffectiveScale() / ms - my) > band
+    return math.abs(cy * pin:GetEffectiveScale() / ms - my) + halfHeight(pin) > band
 end
 
 local pinErrors, lastPinError = 0, nil
