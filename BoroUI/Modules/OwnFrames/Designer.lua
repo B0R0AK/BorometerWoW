@@ -369,6 +369,7 @@ end
 local function build()
     local UI = ns.UI
     win = UI.Dialog("Designer", "Ziehen, anklicken, einstellen; Rechtsklick fügt hinzu oder entfernt", W, 680, true)
+    UI.ArrowKeys(win, function(dx, dy) return D.Nudge(dx, dy) end)
     -- Above the settings window (both were DIALOG and their layers mixed; tested 01.12.2026).
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetToplevel(true)
@@ -418,7 +419,7 @@ local function build()
     title:SetPoint("TOPLEFT", 0, 0)
     local none = Theme:Text(inspector, nil, C.dim, "label")
     none:SetPoint("TOPLEFT", 0, -28)
-    none:SetText(L("Element in der Vorschau anklicken oder ziehen."))
+    none:SetText(L("Element in der Vorschau anklicken oder ziehen; Pfeiltasten verschieben es um 1 px, mit Umschalt um 10 px."))
     local show = UI.Check(inspector, 200, "Zeigen", function() return picked and shownOf(picked) end, function(v)
         if not picked then return end
         local e = entry(picked, true)
@@ -955,6 +956,23 @@ function D.Open()
     win:SetPoint("CENTER")
     win:Show()
     win:Raise()
+end
+
+-- Arrow keys: the picked element 1 px (Shift: 10 px) in frame units.
+function D.Nudge(dx, dy)
+    if not picked or not win or not win:IsShown() then return false end
+    local e = entry(picked, true)
+    if not e then return false end
+    if not e.x then e.x, e.y = placeOf(picked) end
+    e.x, e.y = e.x + dx, e.y + dy
+    if e.show == nil then e.show = shownOf(picked) end
+    if BAR[picked] then
+        if not e.w then e.w, e.h = barSize(picked) end
+    elseif not e.size then e.size = sizeOf(picked) end
+    apply()
+    ns.Debug.Guard("Designer", drawPreview)
+    ns.Debug.Guard("Designer", refreshInspector)
+    return true
 end
 
 function D._state() return win, boxes, function(k) picked = k end end  -- tests

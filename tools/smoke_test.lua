@@ -1469,6 +1469,17 @@ test("designer: preview opens, an element entry moves the real frame's text", fu
     local fs = BorometerUnit_player.name
     local p = fs.points and fs.points[1]
     assert(p and p[1] == "TOPLEFT" and p[4] == 10 and p[5] == -3, "name at its own place")
+    -- Arrow keys: 1 px, with Shift 10 px; other keys and no pick pass on.
+    local _, _, setPicked = OF.Designer._state()
+    setPicked("name")
+    local key = win:GetScript("OnKeyDown")
+    key(win, "RIGHT")
+    S.shift = true
+    key(win, "DOWN")
+    S.shift = false
+    assert(o.elements.name.x == 11 and o.elements.name.y == -13, "nudged: " .. o.elements.name.x .. "," .. o.elements.name.y)
+    setPicked(nil)
+    assert(OF.Designer.Nudge(1, 0) == false, "nothing picked: key goes on")
     o.elements = nil
     OF:Apply()
     win:Hide()
@@ -2514,6 +2525,11 @@ test("dmskin: row designer places icon, bar, name and value; off hands back to B
     DMS.RowDesigner.Open()
     local win, boxes = DMS.RowDesigner._state()
     assert(win and boxes.name and boxes.value and boxes.bar and boxes.icon)
+    local _, _, pickRow = DMS.RowDesigner._state()
+    pickRow("value")
+    win:GetScript("OnKeyDown")(win, "LEFT")
+    assert(m.row.value.x == -31, "value nudged 1 px")
+    pickRow(nil)
     local styled = 0
     entry.UpdateStyle = function() styled = styled + 1 end
     m.row.on = false

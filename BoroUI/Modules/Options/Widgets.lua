@@ -405,6 +405,25 @@ function UI.Chevron(parent, size)
     return f
 end
 
+-- Arrow keys on a dialog (wish 01.12.2026: move the picked element of a designer by 1 px, with
+-- Shift by 10). `nudge(dx, dy)` returns true when it used the key; every other key (and arrows
+-- without a pick) goes on to the game. In combat the propagation cannot change: keys then pass.
+local ARROW_KEYS = { UP = { 0, 1 }, DOWN = { 0, -1 }, LEFT = { -1, 0 }, RIGHT = { 1, 0 } }
+function UI.ArrowKeys(frame, nudge)
+    frame:EnableKeyboard(true)
+    if not InCombatLockdown() then frame:SetPropagateKeyboardInput(true) end
+    frame:SetScript("OnKeyDown", function(self, key)
+        if InCombatLockdown() then return end
+        local a = ARROW_KEYS[key]
+        local used = false
+        if a then
+            local n = IsShiftKeyDown() and 10 or 1
+            used = nudge(a[1] * n, a[2] * n) and true or false
+        end
+        self:SetPropagateKeyboardInput(not used)
+    end)
+end
+
 function UI.Dropdown(parent, width, choices, get, set, onChange, font)
     local b = UI.Button(parent, "", width, nil)
     local fs = b.label

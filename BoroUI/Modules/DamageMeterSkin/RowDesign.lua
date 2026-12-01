@@ -445,7 +445,7 @@ local function build()
     hint:SetPoint("TOPLEFT", 0, -62)
     hint:SetWidth(600)
     hint:SetJustifyH("LEFT")
-    hint:SetText(L("Name und Wert ziehen; Symbol oder Balken anklicken."))
+    hint:SetText(L("Name und Wert ziehen (Pfeiltasten: 1 px, mit Umschalt 10 px); Symbol oder Balken anklicken."))
     local function rowSet(path, field)
         return function(v)
             row()[path][field] = v
@@ -541,6 +541,19 @@ local function build()
         barH:SetShown(picked == "bar" and row().bar.mode ~= "full")
     end
     win:HookScript("OnShow", function() drawSample() refresh() end)
+    ns.UI.ArrowKeys(win, D.Nudge)
+end
+
+-- Arrow keys: a picked name or value 1 px (Shift: 10 px).
+function D.Nudge(dx, dy)
+    if not (picked == "name" or picked == "value") or not win or not win:IsShown() then return false end
+    local e = row()[picked]
+    e.x, e.y = (e.x or 0) + dx, (e.y or 0) + dy
+    touch()
+    apply()
+    drawSample()
+    refresh()
+    return true
 end
 
 function D.Open()
