@@ -3502,6 +3502,29 @@ test("meter template Streifen: round icons, texts over a slim bar, window withou
     DMS.ApplyAll()
 end)
 
+test("meter in the corner goes back onto Blizzard's frame in Edit Mode", function()
+    local m = ns.Config:Get("meter")
+    local owner = DamageMeter
+    local win = _G.DamageMeterSessionWindow1
+    local active = false
+    EditModeManagerFrame = EditModeManagerFrame or CreateFrame("Frame")
+    local prevActive = EditModeManagerFrame.IsEditModeActive
+    EditModeManagerFrame.IsEditModeActive = function() return active end
+    m.corner = true
+    ns.DamageMeterSkin.PlaceCorner()
+    assert(win.points[1][2] == UIParent, "corner")
+    active = true
+    EventRegistry:Trigger("EditMode.Enter")
+    assert(win.points[1][2] == owner and win.points[1][1] == "TOPLEFT", "on Blizzard's frame while editing")
+    ns.DamageMeterSkin.PlaceCorner()
+    assert(win.points[1][2] == owner, "not moved while editing")
+    active = false
+    EventRegistry:Trigger("EditMode.Exit")
+    assert(win.points[1][2] == UIParent, "corner again after Edit Mode")
+    m.corner = false
+    EditModeManagerFrame.IsEditModeActive = prevActive
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

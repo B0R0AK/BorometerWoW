@@ -114,9 +114,29 @@ end
 -- Window 1 in the bottom right corner above the micro menu (wish 01.12.2026, base profiles for
 -- tank and damage): Edit Mode owns window 1's place, so with this switch on BoroUI puts it back
 -- whenever the window is set up again (login, Edit Mode layout). Its size stays Edit Mode's.
+-- In Edit Mode the window goes back onto Blizzard's meter frame (DamageMeter): Edit Mode's box and
+-- settings belong to that frame, and with the window in the corner the box stood elsewhere and the
+-- meter's settings (bar height and more) could not be reached (tested 01.12.2026). Leaving Edit
+-- Mode puts it in the corner again.
+local function editing()
+    local e = rawget(_G, "EditModeManagerFrame")
+    return e and type(e.IsEditModeActive) == "function" and e:IsEditModeActive()
+end
+
+local function placeBlizzard()
+    local w, owner = _G.DamageMeterSessionWindow1, rawget(_G, "DamageMeter")
+    if not (Skin.IsWidget(w) and Skin.IsWidget(owner)) then return end
+    ns.Combat:Defer(function()
+        w:ClearAllPoints()
+        w:SetPoint("TOPLEFT", owner, "TOPLEFT")
+        w:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT")
+        if ns.MeterLink then ns.MeterLink:Apply() end
+    end)
+end
+
 local function placeCorner()
     local w = _G.DamageMeterSessionWindow1
-    if not (DMS.Config().corner and Skin.IsWidget(w)) then return end
+    if not (DMS.Config().corner and Skin.IsWidget(w)) or editing() then return end
     ns.Combat:Defer(function()
         w:ClearAllPoints()
         w:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -8, 104)
@@ -124,6 +144,7 @@ local function placeCorner()
     end)
 end
 DMS.PlaceCorner = placeCorner
+DMS.PlaceBlizzard = placeBlizzard
 
 function DMS.ApplyAll()
     placeCorner()
@@ -249,6 +270,14 @@ local function apply()
         if C_Timer and C_Timer.After then C_Timer.After(1, again) end
     end)
     ns.Events:Register("EDIT_MODE_LAYOUTS_UPDATED", DMS, again)
+    if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
+        EventRegistry:RegisterCallback("EditMode.Enter", function()
+            if DMS.Config().corner then ns.Debug.Guard("DamageMeterSkin", placeBlizzard) end
+        end, DMS)
+        EventRegistry:RegisterCallback("EditMode.Exit", function()
+            ns.Debug.Guard("DamageMeterSkin", placeCorner)
+        end, DMS)
+    end
 end
 
 local registered = false
