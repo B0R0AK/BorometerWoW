@@ -49,6 +49,8 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     -- (the empty part) comb | pitch | loss (dark red); power type | accent; bar texture.
     colorMode = nil, fixedColor = "jade", lane = "comb", powerColor = "type", barTexture = "flat",
     pet = true, party = true, partyInRaid = false, boss = true, groupGap = 8,
+    -- Heal prediction (wish 01.12.2026): incoming heals (own and others') and heal absorbs.
+    healPrediction = true,
     -- Cast bars (wish 30.11.2026), Modules/OwnFrames/CastBar.lua.
     cast = { player = true, target = true, focus = true, height = 14, icon = true, name = true, time = true,
         hideBlizzardPlayer = true },
@@ -118,26 +120,42 @@ end
 --               of the bar over the health, and a bright edge marks it. Shown with
 --               SetAlphaFromBoolean, the only way to use a secret flag.
 -- Without the calculator (older client): the shield behind the fill, cut at the bar's edge.
-local function updateAbsorb(f)
+-- Heal prediction and absorbs (wish 01.12.2026, "Heal Prediction"), one call of Blizzard's
+-- calculator per event. All amounts may be secret: they go straight into status bars, which
+-- chain on their fill textures - health fill -> own incoming heals -> others' incoming heals ->
+-- shield. The calculator clamps heals to the missing health and, with prediction on, the shield
+-- to what is still missing after the heals, so the chain ends at the bar's edge. A heal absorb
+-- (healing that will be eaten) is drawn from the end of the health fill backwards.
+local function updatePrediction(f)
     local a = f.absorb
     if not a then return end
     local u = f.unit
     local max = UnitHealthMax(u)
-    local total = UnitGetTotalAbsorbs and UnitGetTotalAbsorbs(u)
-    a:SetMinMaxValues(0, max)
     local calc = f.calc
     if calc and UnitGetDetailedHealPrediction then
-        UnitGetDetailedHealPrediction(u, nil, calc)
+        UnitGetDetailedHealPrediction(u, "player", calc)
+        if f.predict then
+            local _, mine, others = calc:GetIncomingHeals()
+            f.myHeal:SetMinMaxValues(0, max)
+            f.myHeal:SetValue(mine or 0)
+            f.otherHeal:SetMinMaxValues(0, max)
+            f.otherHeal:SetValue(others or 0)
+            local eaten = calc:GetHealAbsorbs()
+            f.healAbsorb:SetMinMaxValues(0, max)
+            f.healAbsorb:SetValue(eaten or 0)
+        end
         local amount, clamped = calc:GetDamageAbsorbs()
+        a:SetMinMaxValues(0, max)
         a:SetValue(amount or 0)
         f.overAbsorb:SetMinMaxValues(0, max)
-        f.overAbsorb:SetValue(total or 0)
+        f.overAbsorb:SetValue(UnitGetTotalAbsorbs and UnitGetTotalAbsorbs(u) or 0)
         if clamped ~= nil then
             f.overAbsorb:SetAlphaFromBoolean(clamped, 1, 0)
             f.overEdge:SetAlphaFromBoolean(clamped, 1, 0)
         end
     else
-        a:SetValue(total or 0)
+        a:SetMinMaxValues(0, max)
+        a:SetValue(UnitGetTotalAbsorbs and UnitGetTotalAbsorbs(u) or 0)
     end
 end
 
@@ -152,7 +170,7 @@ local function updateHealth(f)
         local col = UnitHealthPercent(u, true, M.curve)
         if col and col.GetRGBA then f.health:GetStatusBarTexture():SetVertexColor(col:GetRGBA()) end
     end
-    updateAbsorb(f)
+    updatePrediction(f)
     local mode = cfg().text
     local text = ""
     if mode ~= "none" then
@@ -285,6 +303,29 @@ local function layout(f)
     local barW = math.max(1, o.width - S.pad * 2 - (pw > 0 and (pw - S.pad + 2) or 0))
     f.absorb:SetWidth(barW)
     f.absorb:SetHeight(o.health)
+    f.predict = cfg().healPrediction ~= false and f.calc ~= nil
+    for _, b in ipairs({ f.myHeal, f.otherHeal, f.healAbsorb }) do
+        b:SetSize(barW, o.health)
+        b:SetShown(f.predict)
+    end
+    f.absorb:ClearAllPoints()
+    if f.predict then
+        f.absorb:SetPoint("TOPLEFT", f.otherHeal:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
+    else
+        f.absorb:SetPoint("TOPLEFT", f.health:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
+    end
+    if f.calc then
+        local E = Enum.UnitDamageAbsorbClampMode
+        if E and type(f.calc.SetDamageAbsorbClampMode) == "function" then
+            -- With heals in the chain the shield may only fill what the heals leave missing.
+            pcall(f.calc.SetDamageAbsorbClampMode, f.calc,
+                f.predict and E.MissingHealth or (E.MissingHealthWithoutIncomingHeals or E.MissingHealth))
+        end
+        local H = Enum.UnitIncomingHealClampMode
+        if H and type(f.calc.SetIncomingHealClampMode) == "function" then
+            pcall(f.calc.SetIncomingHealClampMode, f.calc, H.MissingHealth)
+        end
+    end
     if f.power then
         f.power:SetShown(hasPower)
         f.power:ClearAllPoints()
@@ -402,7 +443,30 @@ local function build(u)
     -- Shield blue (C.info) at 70 %: white vanished on the priest's white class colour (tested
     -- 30.11.2026), the earlier blue strip at the bottom edge read as the mana bar.
     f.absorb:SetStatusBarColor(C.info[1], C.info[2], C.info[3], 0.7)
-    f.absorb:SetPoint("TOPLEFT", f.health:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
+    -- Incoming heals before the shield (anchors set in layout: the chain depends on the setting).
+    local function predictBar(color, alpha)
+        local b = CreateFrame("StatusBar", nil, clip)
+        b:SetStatusBarTexture(Theme.bar)
+        b:SetStatusBarColor(color[1], color[2], color[3], alpha)
+        return b
+    end
+    f.myHeal = predictBar(C.pos, 0.62)
+    f.otherHeal = predictBar(C.pos, 0.34)
+    f.myHeal:SetPoint("TOPLEFT", f.health:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
+    f.otherHeal:SetPoint("TOPLEFT", f.myHeal:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
+    -- Heal absorb: from the end of the health fill to the left, over the health.
+    f.healAbsorb = predictBar(C.danger, 0.6)
+    f.healAbsorb:SetReverseFill(true)
+    f.healAbsorb:SetPoint("TOPRIGHT", f.health:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
+    f.healAbsorb:SetFrameLevel(clip:GetFrameLevel() + 2)
+    -- The end of the health fill catches the light (DESIGN.md: "der Schein am Balkenende"):
+    -- a 1 px lite edge on the fill's right side.
+    f.spark = clip:CreateTexture(nil, "OVERLAY")
+    f.spark:SetTexture(Theme.bar)
+    f.spark:SetVertexColor(C.lite[1], C.lite[2], C.lite[3], 0.55)
+    f.spark:SetWidth(1)
+    f.spark:SetPoint("TOPRIGHT", f.health:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
+    f.spark:SetPoint("BOTTOMRIGHT", f.health:GetStatusBarTexture(), "BOTTOMRIGHT", 0, 0)
     f.overAbsorb = CreateFrame("StatusBar", nil, clip)
     f.overAbsorb:SetAllPoints(f.health)
     f.overAbsorb:SetReverseFill(true)
@@ -463,6 +527,8 @@ local function build(u)
     f:RegisterUnitEvent("UNIT_HEALTH", u.unit)
     f:RegisterUnitEvent("UNIT_MAXHEALTH", u.unit)
     f:RegisterUnitEvent("UNIT_ABSORB_AMOUNT_CHANGED", u.unit)
+    f:RegisterUnitEvent("UNIT_HEAL_PREDICTION", u.unit)
+    f:RegisterUnitEvent("UNIT_HEAL_ABSORB_AMOUNT_CHANGED", u.unit)
     f:RegisterUnitEvent("UNIT_POWER_UPDATE", u.unit)
     f:RegisterUnitEvent("UNIT_MAXPOWER", u.unit)
     f:RegisterUnitEvent("UNIT_DISPLAYPOWER", u.unit)
@@ -477,7 +543,11 @@ local function build(u)
     end
     if u.unit == "pet" then f:RegisterUnitEvent("UNIT_PET", "player") end
     f:SetScript("OnEvent", function(self, event)
-        if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" or event == "UNIT_ABSORB_AMOUNT_CHANGED" then updateHealth(self)
+        if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then updateHealth(self)
+        -- Prediction events only touch the prediction bars (they come often in groups).
+        elseif event == "UNIT_HEAL_PREDICTION" or event == "UNIT_ABSORB_AMOUNT_CHANGED"
+            or event == "UNIT_HEAL_ABSORB_AMOUNT_CHANGED" then
+            if UnitExists(self.unit) then updatePrediction(self) end
         elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then updatePower(self)
         else updateAll(self) end
     end)

@@ -2310,7 +2310,17 @@ test("own unit frames: secure buttons, values straight into the bars, secret hea
     assert(issecretvalue(f.absorb.value), "clamped shield behind the fill")
     assert(issecretvalue(f.overAbsorb.value) and f.overAbsorb.alphaBool and f.overAbsorb.alphaBool[1] == true,
         "overflow drawn in the bar while clamped")
+    -- Heal prediction: own and others' heals and the heal absorb go into their bars as they come.
+    f.calc.GetIncomingHeals = function() return S.secret("all"), S.secret("mine"), S.secret("others"), false end
+    f.calc.GetHealAbsorbs = function() return S.secret("eaten"), false end
+    ns.OwnFramesModule:Apply()
+    assert(f.predict, "prediction on with the calculator")
+    assert(f.absorb.points[1][2] == f.otherHeal:GetStatusBarTexture(), "shield follows the incoming heals")
+    f:GetScript("OnEvent")(f, "UNIT_HEAL_PREDICTION", "player")
+    assert(issecretvalue(f.myHeal.value) and issecretvalue(f.otherHeal.value), "secret heals go into the bars")
+    assert(issecretvalue(f.healAbsorb.value), "secret heal absorb into its bar")
     f.calc, CreateUnitHealPredictionCalculator, UnitGetDetailedHealPrediction = nil, nil, nil
+    ns.OwnFramesModule:Apply()
     assert(f.absorb.points and f.absorb.points[1][2] == f.health:GetStatusBarTexture(), "shield starts at the end of the health fill")
     ns.Config:Get("ownframes").text = "both"
     ns.OwnFramesModule:Apply()
