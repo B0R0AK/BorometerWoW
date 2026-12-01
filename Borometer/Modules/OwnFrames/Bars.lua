@@ -177,10 +177,17 @@ end
 -- Test mode for the game (/bm bars test <all|spell|mine|off>): which part of the filter drops
 -- the aura. all = every helpful aura, spell = only the spell IDs, mine = only the player's own.
 OF.buffTestMode = nil
-local function candidates(e)
+-- Frames of friendly units: Blizzard rejects a spell filter on debuffs there (tested 01.12.2026,
+-- Weakened Soul on the party: nothing assigned), so a debuff bar on them takes the player's own
+-- debuff instead; on target, focus and boss the spell counts.
+local FRIENDLY = { player = true, pet = true, partyself = true, party1 = true, party2 = true, party3 = true, party4 = true }
+OF.FRIENDLY_FRAMES = FRIENDLY
+local function candidates(e, frameKey)
     local m = OF.buffTestMode
     if m == "all" then return nil end
-    if type(e.spell) ~= "number" then return { isFromPlayerOrPlayerPet = true } end
+    if type(e.spell) ~= "number" or (e.kind == "debuff" and frameKey and FRIENDLY[frameKey]) then
+        return { isFromPlayerOrPlayerPet = true }
+    end
     local c = { includeSpellIDs = OF.SpellSet(e) }
     if e.mine ~= false then c.isFromPlayerOrPlayerPet = true end
     if m == "spell" then c.isFromPlayerOrPlayerPet = nil end
@@ -235,7 +242,7 @@ local function buffHolder(f, e, key)
     c:AddAuraGroup("buffbar", e.kind == "debuff" and "HARMFUL" or "HELPFUL", {
         initializeFrame = function(btn) ns.Debug.Guard("Bars", styleButton, h, btn) end,
         sortMethod = S and (S.Expiration or S.UnitFrameDebuff) or 0,
-        candidateFilters = candidates(e),
+        candidateFilters = candidates(e, f.key),
         maxFrameCount = 1,
         layout = { elementSpacing = 0, lineSpacing = 0, elementWidth = 100, elementHeight = 12 },
     })
@@ -274,7 +281,7 @@ function OF.LayoutBars(f, o)
                 local bw, bh = placeBar(f, h, eb, key, o)
                 local c = h.container
                 pcall(c.SetAuraGroupFilterString, c, "buffbar", eb.kind == "debuff" and "HARMFUL" or "HELPFUL")
-                pcall(c.SetAuraGroupCandidateFilters, c, "buffbar", candidates(eb))
+                pcall(c.SetAuraGroupCandidateFilters, c, "buffbar", candidates(eb, f.key))
                 pcall(c.SetAuraGroupLayout, c, "buffbar", { elementSpacing = 0, lineSpacing = 0, elementWidth = bw, elementHeight = bh })
                 for _, btn in ipairs(h.buttons) do ns.Debug.Guard("Bars", h.restyle, btn) end
                 h:Show()

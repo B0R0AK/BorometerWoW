@@ -415,8 +415,15 @@ local function build()
     local spellHint = Theme:Text(inspector, nil, C.dimmer, "hint")
     spellHint:SetPoint("LEFT", spell, "RIGHT", 10, 0)
     spell:SetScript("OnEnterPressed", function(self)
-        local id = OF.ResolveSpell and OF.ResolveSpell(self:GetText() or "")
-        if id then
+        local text = self:GetText() or ""
+        local id = OF.ResolveSpell and OF.ResolveSpell(text)
+        if not id and not text:find("%S") and picked then
+            -- Empty: no spell (a debuff bar then shows the player's own debuff).
+            local e = entry(picked, true)
+            e.spell, e.spells, e.spellsOf = nil, nil, nil
+            apply()
+            spellHint:SetText("")
+        elseif id then
             local e = entry(picked, true)
             e.spell = id
             if e.show == nil then e.show = true end
@@ -524,7 +531,12 @@ local function build()
         if isBuff then
             local e = entry(picked)
             if not spell:HasFocus() then spell:SetText(e and e.spell and tostring(e.spell) or "") end
-            spellHint:SetText(e and e.spell and OF.SpellLabel and OF.SpellLabel(e.spell) or "")
+            local hint = e and e.spell and OF.SpellLabel and OF.SpellLabel(e.spell) or ""
+            -- Debuffs on friendly frames: the game does not allow the spell filter there.
+            if e and e.kind == "debuff" and (current == "player" or current == "pet" or current == "party") then
+                hint = L("Gruppe: zeigt deinen eigenen Debuff")
+            end
+            spellHint:SetText(hint)
             for _, part in ipairs({ mine, iconCheck, nameCheck, timeCheck, kindChoice, colorChoice }) do part:Refresh() end
         end
         local isSlot = has and SLOT_INDEX[picked] ~= nil

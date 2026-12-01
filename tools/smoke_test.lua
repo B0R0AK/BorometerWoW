@@ -1698,7 +1698,7 @@ test("timer bars: three per frame, name and time switchable, debuff kind", funct
     local o = OF.FrameConfig("player")
     o.elements = { buffbar = { show = true, spell = 17, name = false },
         buffbar2 = { show = true, spell = 774, time = false },
-        buffbar3 = { show = true, kind = "debuff" } }
+        buffbar3 = { show = true, kind = "debuff", spell = 6788 } }
     OF:Apply()
     assert(f.buffbars.buffbar and f.buffbars.buffbar2 and f.buffbars.buffbar3, "three bars")
     local b1 = f.buffbars.buffbar.buttons[1]
@@ -1706,7 +1706,7 @@ test("timer bars: three per frame, name and time switchable, debuff kind", funct
     local b2 = f.buffbars.buffbar2.buttons[1]
     assert(b2.bmTime:GetAlpha() == 0, "time off")
     local g3 = f.buffbars.buffbar3.container.groups.buffbar
-    assert(g3.filter == "HARMFUL" and g3.options.candidateFilters.isFromPlayerOrPlayerPet, "own debuff without a spell")
+    assert(g3.filter == "HARMFUL" and g3.options.candidateFilters.isFromPlayerOrPlayerPet and not g3.options.candidateFilters.includeSpellIDs, "friendly frame: own debuff, no spell filter")
     local p1 = f.buffbars.buffbar.points and f.buffbars.buffbar.points[1]
     local p3 = f.buffbars.buffbar3.points and f.buffbars.buffbar3.points[1]
     assert(p1 and p3 and p3[5] < p1[5], "stacked below each other")
