@@ -2969,6 +2969,21 @@ test("private auras: anchors on the player and the group, designer element, remo
     C_UnitAuras.AddPrivateAuraAnchor, C_UnitAuras.RemovePrivateAuraAnchor = nil, nil
 end)
 
+test("loot rows: Blizzard's card art off, quality colour on the icon ring, statistics rows styled", function()
+    local row = CreateFrame("Frame")
+    for _, k in ipairs({ "NameFrame", "BorderFrame", "QualityStripe", "HighlightNameFrame", "PushedNameFrame" }) do
+        row[k] = row:CreateTexture()
+    end
+    function row.NameFrame:GetVertexColor() return 1, 1, 1 end
+    row.Item = CreateFrame("ItemButton")
+    row.Item.icon = row.Item:CreateTexture()
+    row.Text = row:CreateFontString()
+    ns.Skin.LootRowForTest(row)
+    assert(row.NameFrame:GetAlpha() == 0 and row.BorderFrame:GetAlpha() == 0, "card art hidden")
+    row.NameFrame:SetVertexColor(0.1, 0.4, 1)  -- Blizzard colours the row by quality
+    assert(row.Text.font and row.Text.font[1] == ns.Theme.bodyBold, "name in semibold")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

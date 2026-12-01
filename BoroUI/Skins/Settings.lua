@@ -46,13 +46,21 @@ end
 -- Steppers and dropdowns inside a settings row (called per fill by Skins/Lists.lua).
 function Skin.SettingsRowControls(frame, depth)
     depth = depth or 0
-    if depth > 3 or not isWidget(frame) then return end
+    if depth > 5 or not isWidget(frame) then return end
     for i = 1, frame:GetNumChildren() do
         local child = select(i, frame:GetChildren())
         if isWidget(child) then
             -- DropdownButton is an intrinsic and reports itself as a Button (tested 01.12.2026).
             if child:IsObjectType("DropdownButton") or type(child.SetupMenu) == "function" then
                 Skin.Dropdown(child)
+            end
+            -- Check boxes and plain buttons ("Reset tutorials") of a row (tested 01.12.2026: they
+            -- kept Blizzard's look).
+            if child:IsObjectType("CheckButton") and Skin.CheckButton then
+                Skin.CheckButton(child)
+            elseif child:IsObjectType("Button") and type(child.SetupMenu) ~= "function"
+                and (isWidget(child.Left) or isWidget(child.Middle)) and isWidget(child.Right) then
+                Skin.Button(child)
             end
             -- Stepper arrows beside a dropdown: quiet glyphs, bright under the pointer.
             if isWidget(child.IncrementButton) or isWidget(child.DecrementButton) then

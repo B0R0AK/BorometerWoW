@@ -7,6 +7,9 @@ ns.SkinLabels = {
         "System", "Addons", "Weitere" },
     skins = {
         CharacterFrame = { "Charakterfenster", "Charakter" },
+        Statistics = { "Statistik", "Charakter" },
+        Loot = { "Beute-Zeilen", "Fenster" },
+        Chat = { "Chat (Blizzard)", "System" },
         Talents = { "Talente & Zauberbuch", "Charakter" },
         InspectFrame = { "Inspizieren", "Charakter" },
         DressUpFrame = { "Anprobe", "Charakter" },
