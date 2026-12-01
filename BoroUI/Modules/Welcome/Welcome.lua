@@ -291,7 +291,8 @@ end
 
 -- Other addons BoroUI skins get a fitting place once, after the reload that follows the choice
 -- of a base profile (the choice leaves a note; nothing moves otherwise). Only where the addon has
--- a way to keep the place: Details (its windows save their position through its own function).
+-- a way to keep the place: Details (its windows save their position through its own function)
+-- and Questie (its tracker keeps a saved location).
 W.ADDON_PLACES = {
     -- Details: window 1 bottom right above the bars; a second window linked below follows it.
     Details = function()
@@ -307,6 +308,21 @@ W.ADDON_PLACES = {
         w1.baseframe:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -24, 210 + below)
         if type(w1.SaveMainWindowPosition) == "function" then pcall(w1.SaveMainWindowPosition, w1) end
         if below > 0 and type(w2.SaveMainWindowPosition) == "function" then pcall(w2.SaveMainWindowPosition, w2) end
+    end,
+    -- Questie's tracker: right, under the minimap, growing down. Questie keeps its place in
+    -- Questie.db.profile.TrackerLocation ({ point, "UIParent", relPoint, x, y }, read at its start;
+    -- Modules/Tracker/TrackerBaseFrame.lua); the frame is Questie_BaseFrame.
+    Questie = function()
+        local Q = rawget(_G, "Questie")
+        local profile = Q and Q.db and Q.db.profile
+        if type(profile) ~= "table" then return end
+        local loc = { "TOPRIGHT", "UIParent", "TOPRIGHT", -24, -330 }
+        profile.TrackerLocation = loc
+        local f = rawget(_G, "Questie_BaseFrame")
+        if f and f.SetPoint then
+            f:ClearAllPoints()
+            f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", loc[4], loc[5])
+        end
     end,
 }
 
