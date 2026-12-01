@@ -382,7 +382,20 @@ function Skin.Dropdown(dd)
     if isWidget(dd.Background) then dd.Background:SetAlpha(0) end
     Theme:Plate(dd, { radius = Theme.radius.control, fill = C.well, ring = C.hairStrong })
     if isWidget(dd.Arrow) then Skin.Tint(dd.Arrow, C.dim, true) end
-    if isWidget(dd.Text) then Skin.Font(dd.Text, "label", C.inkSoft) end
+    if isWidget(dd.Text) then
+        Skin.Font(dd.Text, "label", C.inkSoft)
+        -- WowStyle2 sets the text gold again on every state (NORMAL_FONT_COLOR); the choice reads
+        -- in soft ink, a disabled one stays dim.
+        local busy = false
+        hooksecurefunc(dd.Text, "SetTextColor", function(self, r, g, b)
+            if busy then return end
+            busy = true
+            local enabled = type(dd.IsEnabled) ~= "function" or dd:IsEnabled()
+            local c = enabled and C.inkSoft or C.dim
+            self:SetTextColor(c[1], c[2], c[3])
+            busy = false
+        end)
+    end
 end
 
 -- Check button (UICheckButtonTemplate and the minimal ones): the box a well with a hairline, the

@@ -22,7 +22,7 @@ local keys              -- keyboard catcher while the move mode is open
 local SNAP = 10
 local MIN_W, MIN_H = 60, 22
 
-ns.Config:Register("moverOptions", { snap = true })
+ns.Config:Register("moverOptions", { snap = true, grid = false, gridSize = 16 })
 
 -- Settings page of an element, by its id.
 local PAGES = {
@@ -82,6 +82,14 @@ local function snapShift(o)
             end
         end
     end
+    -- With the grid on, its lines are snap targets too.
+    local opt = ns.Config:Get("moverOptions")
+    if opt.grid then
+        local step = opt.gridSize or 16
+        local cx, cy = sw / 2, sh / 2
+        for _, e in ipairs({ me.l, me.r, (me.l + me.r) / 2 }) do xs[#xs + 1] = cx + math.floor((e - cx) / step + 0.5) * step end
+        for _, e in ipairs({ me.b, me.t, (me.b + me.t) / 2 }) do ys[#ys + 1] = cy + math.floor((e - cy) / step + 0.5) * step end
+    end
     local function best(edges, targets)
         local bestD
         for _, e in ipairs(edges) do
@@ -129,11 +137,89 @@ local function pixel()
 end
 Mover.Pixel = pixel
 
+local function changed() if Mover.onChange then Mover.onChange() end end
+
 function Mover.Select(o)
     local old = selected
     selected = o
     if old and old ~= o and old.hot then old.hot(false) end
     if o and o.hot then o.hot(true) end
+    changed()
+end
+
+-- The selected element for the designer line: label, centre offset from the screen centre in
+-- UIParent units (rounded to tenths), size.
+function Mover.Selected()
+    local o = selected
+    if not o or not o:IsShown() then return nil end
+    local cx, cy = o:GetCenter()
+    local ux, uy = UIParent:GetCenter()
+    if not cx or not ux then return nil end
+    local function r(v) return math.floor(v * 10 + 0.5) / 10 end
+    return L(o.entry.label), r(cx - ux), r(cy - uy), r(o:GetWidth() or 0), r(o:GetHeight() or 0)
+end
+
+-- Typed position (designer): centre of the selected element at x, y from the screen centre.
+function Mover.MoveSelectedTo(x, y)
+    local o = selected
+    if not o or type(x) ~= "number" or type(y) ~= "number" then return false end
+    o:ClearAllPoints()
+    o:SetPoint("CENTER", UIParent, "CENTER", x, y)
+    save(o.entry, o)
+    ns.Combat:Defer(apply, o.entry)
+    changed()
+    return true
+end
+
+-- Grid (designer): lines every gridSize UIParent units from the screen centre, the centre lines
+-- in gold. Built on demand, only while the move mode is open.
+local grid
+function Mover.UpdateGrid()
+    local opt = ns.Config:Get("moverOptions")
+    local show = unlocked and opt.grid
+    if not show then if grid then grid:Hide() end return end
+    local step = math.max(4, opt.gridSize or 16)
+    if not grid then
+        grid = CreateFrame("Frame", nil, UIParent)
+        grid:SetAllPoints(UIParent)
+        grid:SetFrameStrata("BACKGROUND")
+        grid.lines = {}
+    end
+    for _, t in ipairs(grid.lines) do t:Hide() end
+    local C = ns.Theme.color
+    local n = 0
+    local function line(vertical, offset, center)
+        n = n + 1
+        local t = grid.lines[n]
+        if not t then
+            t = grid:CreateTexture(nil, "BACKGROUND")
+            t:SetTexture(ns.Theme.bar)
+            grid.lines[n] = t
+        end
+        local c = center and C.gold or C.hairStrong
+        t:SetVertexColor(c[1], c[2], c[3], center and 0.6 or 0.35)
+        t:ClearAllPoints()
+        if vertical then
+            t:SetWidth(1)
+            t:SetPoint("TOP", grid, "TOP", offset, 0)
+            t:SetPoint("BOTTOM", grid, "BOTTOM", offset, 0)
+        else
+            t:SetHeight(1)
+            t:SetPoint("LEFT", grid, "LEFT", 0, offset)
+            t:SetPoint("RIGHT", grid, "RIGHT", 0, offset)
+        end
+        t:Show()
+    end
+    local w, h = UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080
+    for i = 0, math.floor(w / 2 / step) do
+        line(true, i * step, i == 0)
+        if i > 0 then line(true, -i * step) end
+    end
+    for i = 0, math.floor(h / 2 / step) do
+        line(false, i * step, i == 0)
+        if i > 0 then line(false, -i * step) end
+    end
+    grid:Show()
 end
 
 -- Arrow keys move the selected element by one pixel, Shift by ten (wish 30.11.2026).
@@ -148,6 +234,7 @@ function Mover.Nudge(dx, dy)
     o:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx + dx * p, cy + dy * p)
     save(entry, o)
     ns.Combat:Defer(apply, entry)
+    changed()
     return true
 end
 
@@ -228,6 +315,7 @@ local function createOverlay(entry)
         end
         save(entry, self)
         ns.Combat:Defer(apply, entry)
+        changed()
     end)
     o:SetScript("OnMouseUp", function(self, button)
         if button == "LeftButton" then Mover.Select(self) end
@@ -256,6 +344,8 @@ function Mover:SetUnlocked(state)
         k:Hide()
         selected = nil
     end
+    Mover.UpdateGrid()
+    changed()
     for id, entry in pairs(registered) do
         local o = overlays[id]
         if state then

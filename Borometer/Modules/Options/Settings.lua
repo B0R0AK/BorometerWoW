@@ -729,12 +729,24 @@ local function buildOwnFrames()
     s.check("Begleiter", og("pet"), os_("pet"))
     s.check("Gruppe (ich und 1–4)", og("party"), os_("party"))
     s.check("Mich in der Gruppe zeigen", og("partySelf"), os_("partySelf"))
+    s.check("Gruppenfenster immer zeigen, auch allein (mit mir)", og("partyAlways"), os_("partyAlways"))
+    -- Frames coloured by a dispellable debuff (Modules/OwnFrames/DispelGlow.lua).
+    local function dg(k) return cfgGet("dispelglow", k) end
+    local function ds(k) return cfgSet("dispelglow", k) end
+    local function dApply() if OF.DispelGlow then OF.DispelGlow.Apply() end s.refresh() end
+    s.check("Fenster färben sich nach entfernbarem Debuff", dg("enabled"), ds("enabled"), dApply)
+    s.row("Färben bei", UI.Choice(f, { { "mine", "Nur meine Klasse" }, { "dispellable", "Alle entfernbaren" } },
+        dg("mode"), ds("mode"), dApply))
     -- Debuffs beside the party rows (Modules/OwnFrames/GroupAuras.lua).
     local function gg(k) return cfgGet("groupdebuffs", k) end
     local function gs(k) return cfgSet("groupdebuffs", k) end
     local function gApply() if OF.GroupAuras then OF.GroupAuras.Apply() end s.refresh() end
     s.check("Debuffs an der Gruppe zeigen", gg("enabled"), gs("enabled"), gApply)
-    s.check("Nur Debuffs, die ich entfernen kann", gg("onlyDispel"), gs("onlyDispel"), gApply)
+    s.row("Welche Debuffs", UI.Choice(f, { { "all", "Alle" }, { "dispellable", "Alle entfernbaren" },
+        { "mine", "Nur meine Klasse" } }, function()
+            local o = ns.Config:Get("groupdebuffs")
+            return o.mode or (o.onlyDispel and "mine" or "all")
+        end, gs("mode"), gApply))
     s.row("Debuffs je Zeile", UI.Stepper(f, gg("max"), gs("max"), 1, 8, 1, tostring, gApply))
     s.row("Debuff-Größe", UI.Stepper(f, gg("size"), gs("size"), 12, 36, 1, px, gApply))
     s.row("Debuffs an der Seite", UI.Choice(f, { { "right", "Rechts" }, { "left", "Links" } }, gg("side"), gs("side"), gApply))

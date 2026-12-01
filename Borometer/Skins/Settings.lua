@@ -50,16 +50,13 @@ function Skin.SettingsRowControls(frame, depth)
     for i = 1, frame:GetNumChildren() do
         local child = select(i, frame:GetChildren())
         if isWidget(child) then
-            if child:IsObjectType("DropdownButton") then
+            -- DropdownButton is an intrinsic and reports itself as a Button (tested 01.12.2026).
+            if child:IsObjectType("DropdownButton") or type(child.SetupMenu) == "function" then
                 Skin.Dropdown(child)
             end
-            for _, key in ipairs({ "DecrementButton", "IncrementButton" }) do
-                local b = child[key]
-                if isWidget(b) then
-                    for _, t in ipairs({ b:GetNormalTexture(), b:GetPushedTexture(), b:GetDisabledTexture() }) do
-                        if isWidget(t) then Skin.Tint(t, C.dim, true) end
-                    end
-                end
+            -- Stepper arrows beside a dropdown: quiet glyphs, bright under the pointer.
+            if isWidget(child.IncrementButton) or isWidget(child.DecrementButton) then
+                Skin.Steppers(child.DecrementButton, child.IncrementButton)
             end
             Skin.SettingsRowControls(child, depth + 1)
         end
@@ -67,6 +64,8 @@ function Skin.SettingsRowControls(frame, depth)
 end
 
 Skin:Register("SettingsDetails", "Blizzard_Settings_Shared", function()
+    -- The settings' own tooltip (blue backdrop): a Borometer card like GameTooltip.
+    if isWidget(SettingsTooltip) and Skin.StyleTooltip then Skin.StyleTooltip(SettingsTooltip) end
     local panel = SettingsPanel
     if not isWidget(panel) then return end
     for _, r in ipairs({ panel:GetRegions() }) do

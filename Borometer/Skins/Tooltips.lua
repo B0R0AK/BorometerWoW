@@ -34,6 +34,7 @@ local function style(tooltip)
         hooksecurefunc(nine, "SetBorderColor", function(_, r, g, b) ring(tooltip, r, g, b) end)
     end
 end
+Skin.StyleTooltip = style  -- other tooltips (SettingsTooltip, Skins/Settings.lua)
 
 local FONTS = { GameTooltipHeaderText = "bodyBold", GameTooltipText = "body", GameTooltipTextSmall = "body" }
 local function fonts()

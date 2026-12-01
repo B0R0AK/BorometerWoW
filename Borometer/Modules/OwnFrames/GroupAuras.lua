@@ -20,9 +20,20 @@ ns.Config:Register("groupbuffs", { enabled = true, size = 16, max = 5, spacing =
     side = "left", timer = false })
 
 local KINDS = {
+    -- Which debuffs (wish 01.12.2026): all | dispellable (any dispel type) | mine (what the
+    -- player can dispel). The old switch onlyDispel decides until a mode is chosen.
     debuffs = { section = "groupdebuffs", dispel = true,
-        filter = function(o) return o.onlyDispel and "HARMFUL|RAID" or "HARMFUL" end,
-        candidates = function() return nil end },
+        filter = function(o)
+            local mode = o.mode or (o.onlyDispel and "mine" or "all")
+            return mode == "mine" and "HARMFUL|RAID" or "HARMFUL"
+        end,
+        candidates = function(o)
+            local mode = o.mode or (o.onlyDispel and "mine" or "all")
+            if mode == "dispellable" then
+                return { includeDispelTypes = { Magic = true, Curse = true, Poison = true, Disease = true, Bleed = true } }
+            end
+            return nil
+        end },
     buffs = { section = "groupbuffs", dispel = false,
         filter = function() return "HELPFUL" end,
         -- Own buffs only, and no permanent ones (any maxDuration hides them; one day keeps every

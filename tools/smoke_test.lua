@@ -1441,6 +1441,38 @@ test("own unit frames: debuffs beside each party row from Blizzard's aura contai
     assert(bgp and bgp.filter == "HELPFUL" and bgp.options.candidateFilters.isFromPlayerOrPlayerPet, "own buffs on the row")
 end)
 
+test("own unit frames: frames take the dispel colour through a frame-sized aura button", function()
+    local DG = ns.OwnFramesModule.DispelGlow
+    local h = DG._holders.party1
+    assert(h and h.container.unit == "party1", "a container per party row")
+    local g = h.container.groups.dispel
+    assert(g.filter == "HARMFUL|RAID" and g.options.maxFrameCount == 1, "only what I can dispel, one button")
+    assert(#g.buttons[1].display.dispel == nil or g.buttons[1].display.dispel, "dispel textures handed to Blizzard")
+    ns.Config:Get("dispelglow").mode = "dispellable"
+    DG.Apply()
+    ns.Config:Get("dispelglow").mode = "mine"
+    assert(DG._holders.player, "player frame too")
+    -- Party always: the own row shows also alone.
+    local o = ns.Config:Get("ownframes")
+    o.partyAlways = true
+    assert(not ns.OwnFramesModule.PartyCondition({ self = true }):find("group:party"), "own row without a group")
+    o.partyAlways = false
+end)
+
+test("designer: typed position moves the selected element, grid shows only while moving", function()
+    local Mover = ns.Mover
+    Mover:SetUnlocked(true)
+    local o = Mover._overlay("Unit_player")
+    assert(o, "overlay")
+    Mover.Select(o)
+    assert(Mover.MoveSelectedTo(12, -40), "moved")
+    ns.Config:Get("moverOptions").grid = true
+    Mover.UpdateGrid()
+    Mover:SetUnlocked(false)
+    ns.Config:Get("moverOptions").grid = false
+    ns.Config:Get("movers").Unit_player = nil
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")

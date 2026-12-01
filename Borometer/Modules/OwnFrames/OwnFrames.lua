@@ -51,7 +51,7 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     -- Colours (wish 30.11.2026): health class | reaction | fixed | gradient; fixed colour; lane
     -- (the empty part) comb | pitch | loss (dark red); power type | accent; bar texture.
     colorMode = nil, fixedColor = "jade", lane = "comb", powerColor = "type", barTexture = "flat",
-    pet = true, party = true, partyInRaid = false, partySelf = true, boss = true, groupGap = 8,
+    pet = true, party = true, partyInRaid = false, partySelf = true, partyAlways = false, boss = true, groupGap = 8,
     -- Heal prediction (wish 01.12.2026): incoming heals (own and others') and heal absorbs.
     healPrediction = true,
     -- Threat (wish 01.12.2026, "Aggro auf Einheitenfenster sehen"): a coloured edge in Blizzard's
@@ -82,6 +82,7 @@ function M.FrameConfig(key)
 end
 
 local frames = {}
+local preview = false  -- preview mode (M.SetPreview, below)
 local plain = function(v) return v ~= nil and not ns.IsSecret(v) end
 
 local FIXED = { jade = C.pos, gold = C.gold, frost = C.info, crimson = C.neg, smoke = Theme.seriesRest }
@@ -458,6 +459,8 @@ end
 function M.PartyCondition(u)
     local raid = cfg().partyInRaid
     if u.self then
+        -- "Immer zeigen" (wish 01.12.2026): the own row also alone, out of any group.
+        if cfg().partyAlways then return raid and "show" or "[group:raid] hide; show" end
         return raid and "[group] show; hide" or "[group:raid] hide; [group:party] show; hide"
     end
     return raid and ("[@" .. u.unit .. ",exists] show; hide")
@@ -664,6 +667,15 @@ function M:Apply()
         for _, u in ipairs(UNITS) do
             if (u.group == "party" or u.group == "boss") and frames[u.key] then M.PlaceInGroup(frames[u.key], u) end
         end
+        -- Party visibility (own row always, in a raid too) without a reload; not in preview.
+        if not preview then
+            for _, u in ipairs(UNITS) do
+                local f = frames[u.key]
+                if f and u.group == "party" then RegisterStateDriver(f, "visibility", M.PartyCondition(u)) end
+            end
+        end
+        -- Sizes may have changed: the dispel glow follows the frame size.
+        if M.DispelGlow then M.DispelGlow.Apply() end
     end)
 end
 
@@ -673,7 +685,6 @@ end
 -- secure, showing them means lifting the unit watch (target, focus, pet, boss) or the state driver
 -- (party). The click attribute keeps the real unit. Ends on combat start (PLAYER_REGEN_DISABLED
 -- still allows it), when the settings close, or with the button.
-local preview = false
 local function visibilityDriver(f, u)
     if u.group == "party" then
         RegisterStateDriver(f, "visibility", M.PartyCondition(u))
@@ -743,6 +754,7 @@ function M:OnEnable()
     end
     disableBlizzard()
     if M.GroupAuras then M.GroupAuras.Build() end
+    if M.DispelGlow then M.DispelGlow.Build() end
     ns.Events:Register("PLAYER_TARGET_CHANGED", self, function()
         if frames.target then updateAll(frames.target) end
         if frames.tot then updateAll(frames.tot) end

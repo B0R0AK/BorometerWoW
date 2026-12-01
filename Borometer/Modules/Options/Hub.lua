@@ -231,6 +231,66 @@ local function buildMoveBar()
     edit:SetPoint("RIGHT", snap, "LEFT", -8, 0)
     moveBar.snap = snap
     snap:Refresh()
+
+    -- Designer line under the bar (wish 01.12.2026: "Designersystem, womit man pixelgenau Dinge
+    -- verschieben kann"): the selected element with its centre as X and Y from the screen centre
+    -- (type a number, Enter), its size, and the grid with its spacing.
+    local design = CreateFrame("Frame", nil, moveBar)
+    design:SetPoint("TOP", moveBar, "BOTTOM", 0, -6)
+    design:SetSize(620, 36)
+    Theme:Plate(design, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong })
+    local which = Theme:Text(design, nil, C.dim, "label")
+    which:SetPoint("LEFT", 12, 0)
+    which:SetWidth(150)
+    which:SetJustifyH("LEFT")
+    which:SetWordWrap(false)
+    local xl = Theme:Text(design, nil, C.dim, "label")
+    xl:SetPoint("LEFT", which, "RIGHT", 6, 0)
+    xl:SetText("X")
+    local xi = UI.Input(design, 64)
+    xi:SetPoint("LEFT", xl, "RIGHT", 6, 0)
+    local yl = Theme:Text(design, nil, C.dim, "label")
+    yl:SetPoint("LEFT", xi, "RIGHT", 10, 0)
+    yl:SetText("Y")
+    local yi = UI.Input(design, 64)
+    yi:SetPoint("LEFT", yl, "RIGHT", 6, 0)
+    local size = Theme:Text(design, nil, C.dimmer, "hint")
+    size:SetPoint("LEFT", yi, "RIGHT", 10, 0)
+    local function commit()
+        local x, y = tonumber(xi:GetText()), tonumber(yi:GetText())
+        if x and y then ns.Mover.MoveSelectedTo(x, y) end
+        xi:ClearFocus()
+        yi:ClearFocus()
+    end
+    xi:SetScript("OnEnterPressed", commit)
+    yi:SetScript("OnEnterPressed", commit)
+    local gridCheck = UI.Check(design, 90, "Raster",
+        function() return ns.Config:Get("moverOptions").grid end,
+        function(v) ns.Config:Get("moverOptions").grid = v end,
+        function() moveBar.grid:Refresh() ns.Mover.UpdateGrid() end)
+    gridCheck:SetPoint("RIGHT", design, "RIGHT", -136, 0)
+    local step = UI.Stepper(design, function() return ns.Config:Get("moverOptions").gridSize or 16 end,
+        function(v) ns.Config:Get("moverOptions").gridSize = v end, 4, 64, 4,
+        function(v) return ("%d\194\160px"):format(v) end, function() ns.Mover.UpdateGrid() end)
+    step:SetPoint("RIGHT", design, "RIGHT", -10, 0)
+    moveBar.grid = gridCheck
+    gridCheck:Refresh()
+    step:Refresh()
+    ns.Mover.onChange = function()
+        local label, x, y, w, h = ns.Mover.Selected()
+        if not label then
+            which:SetText(L("Element anklicken"))
+            if not xi:HasFocus() then xi:SetText("") end
+            if not yi:HasFocus() then yi:SetText("") end
+            size:SetText("")
+            return
+        end
+        which:SetText(label)
+        if not xi:HasFocus() then xi:SetText(tostring(x)) end
+        if not yi:HasFocus() then yi:SetText(tostring(y)) end
+        size:SetText(("%d × %d"):format(w, h))
+    end
+    ns.Mover.onChange()
     moveBar:SetSize(14 + 80 + 12 + 230 + 100 + 8 + 120 + 10 + 80 + 6 + 110 + 6 + 80 + 12, 44)
     -- Hidden before the OnHide script exists: the first build (inside SetUnlocked(true)) hid the
     -- new bar, its OnHide switched the move mode off again, and it took a second click
