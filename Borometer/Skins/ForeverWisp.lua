@@ -59,7 +59,7 @@ end
 
 local recolored = setmetatable({}, { __mode = "k" })
 local function recolorTex(tex)
-    if not Skin.IsWidget(tex) or recolored[tex] or type(tex.SetColorTexture) ~= "function" then return end
+    if not Skin.IsWidget(tex) or recolored[tex] or type(tex.SetColorTexture) ~= "function" then return false end
     recolored[tex] = true
     local function own(self, r, g, b, a)
         if mapping or type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then return end
@@ -74,6 +74,7 @@ local function recolorTex(tex)
         local r, g, b, a = tex:GetVertexColor()
         if type(r) == "number" and not (r == 1 and g == 1 and b == 1) then own(tex, r, g, b, a) end
     end
+    return true
 end
 
 -- ForeverWisp colours its widgets while building them, also before the browser shows (tested
@@ -127,9 +128,20 @@ recolor = recolorTex
 
 local function walk(frame, depth)
     if depth > 10 then return end
+    local fresh = false
     for _, k in ipairs(KEYS) do
         local t = frame[k]
-        if Skin.IsWidget(t) and type(t.IsObjectType) == "function" and t:IsObjectType("Texture") then recolorTex(t) end
+        if Skin.IsWidget(t) and type(t.IsObjectType) == "function" and t:IsObjectType("Texture") and recolorTex(t) then
+            fresh = true
+        end
+    end
+    -- A surface coloured before it hung in the browser (tested 01.12.2026: rows turned only on
+    -- mouse over): ForeverWisp's own leave handler paints it again, through the hook now. Not
+    -- for a widget under the pointer (its hover state stays).
+    if fresh and type(frame.GetScript) == "function" then
+        local leave = frame:GetScript("OnLeave")
+        local over = type(frame.IsMouseOver) == "function" and frame:IsMouseOver()
+        if leave and not over then pcall(leave, frame) end
     end
     for i = 1, frame:GetNumChildren() do
         local child = select(i, frame:GetChildren())
