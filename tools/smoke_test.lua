@@ -1303,6 +1303,9 @@ test("own unit frames: pet, party and boss frames, shared settings, colour modes
     assert(BorometerUnit_pet and BorometerUnit_party1 and BorometerUnit_boss5, "more frames built")
     assert(BorometerUnit_party2.stateDriver and BorometerUnit_party2.stateDriver[2]:find("group:raid"), "party hidden in a raid")
     assert(OF.FrameConfig("party3") == OF.FrameConfig("party"), "party frames share a setting")
+    local me = BorometerUnit_partyself
+    assert(me and me:GetAttribute("unit") == "player", "the player heads the party column")
+    assert(me.stateDriver and me.stateDriver[2]:find("group:party"), "own row only in a group")
     local o = ns.Config:Get("ownframes")
     o.colorMode, o.fixedColor = "fixed", "gold"
     local fp = OF.FrameConfig("player")

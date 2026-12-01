@@ -26,8 +26,11 @@ local UNITS = {
     -- under one movable anchor each.
     { key = "pet", unit = "pet", label = "Begleiter", pos = { "CENTER", "CENTER", -280, -240 }, group = "pet" },
 }
+-- The party column holds five (wish 01.12.2026: "ich und 4 weitere"): the player first, then
+-- party1-4. The player's row shows only while in a group.
+UNITS[#UNITS + 1] = { key = "partyself", unit = "player", label = "Gruppe: ich", group = "party", index = 1, self = true }
 for i = 1, 4 do
-    UNITS[#UNITS + 1] = { key = "party" .. i, unit = "party" .. i, label = "Gruppe " .. i, group = "party", index = i }
+    UNITS[#UNITS + 1] = { key = "party" .. i, unit = "party" .. i, label = "Gruppe " .. i, group = "party", index = i + 1 }
 end
 for i = 1, 5 do
     UNITS[#UNITS + 1] = { key = "boss" .. i, unit = "boss" .. i, label = "Boss " .. i, group = "boss", index = i }
@@ -48,7 +51,7 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     -- Colours (wish 30.11.2026): health class | reaction | fixed | gradient; fixed colour; lane
     -- (the empty part) comb | pitch | loss (dark red); power type | accent; bar texture.
     colorMode = nil, fixedColor = "jade", lane = "comb", powerColor = "type", barTexture = "flat",
-    pet = true, party = true, partyInRaid = false, boss = true, groupGap = 8,
+    pet = true, party = true, partyInRaid = false, partySelf = true, boss = true, groupGap = 8,
     -- Heal prediction (wish 01.12.2026): incoming heals (own and others') and heal absorbs.
     healPrediction = true,
     -- Cast bars (wish 30.11.2026), Modules/OwnFrames/CastBar.lua.
@@ -419,6 +422,17 @@ function M.PlaceInGroup(f, u)
     f:SetPoint("TOPLEFT", a, "TOPLEFT", 0, -(u.index - 1) * (h + gap))
 end
 
+-- Macro condition of a party row: a member shows while it exists, the player's own row while in
+-- a group; in a raid only when "party in a raid too" is on.
+function M.PartyCondition(u)
+    local raid = cfg().partyInRaid
+    if u.self then
+        return raid and "[group] show; hide" or "[group:raid] hide; [group:party] show; hide"
+    end
+    return raid and ("[@" .. u.unit .. ",exists] show; hide")
+        or ("[group:raid] hide; [@" .. u.unit .. ",exists] show; hide")
+end
+
 local function build(u)
     local f = CreateFrame("Button", "BorometerUnit_" .. u.key, UIParent, "SecureUnitButtonTemplate")
     f.key, f.unit, f.def = u.key, u.unit, u
@@ -518,9 +532,7 @@ local function build(u)
     end
     if u.group == "party" then
         -- Party frames: hidden in a raid unless wanted (state driver, secure).
-        local cond = cfg().partyInRaid and ("[@" .. u.unit .. ",exists] show; hide")
-            or ("[group:raid] hide; [@" .. u.unit .. ",exists] show; hide")
-        RegisterStateDriver(f, "visibility", cond)
+        RegisterStateDriver(f, "visibility", M.PartyCondition(u))
     elseif u.unit ~= "player" then
         RegisterUnitWatch(f)
     end
@@ -623,9 +635,7 @@ end
 local preview = false
 local function visibilityDriver(f, u)
     if u.group == "party" then
-        local cond = cfg().partyInRaid and ("[@" .. u.unit .. ",exists] show; hide")
-            or ("[group:raid] hide; [@" .. u.unit .. ",exists] show; hide")
-        RegisterStateDriver(f, "visibility", cond)
+        RegisterStateDriver(f, "visibility", M.PartyCondition(u))
     elseif u.unit ~= "player" then
         RegisterUnitWatch(f)
     end
@@ -643,7 +653,7 @@ function M.SetPreview(on)
     preview = on
     for _, f in pairs(frames) do
         local u = f.def
-        if u and u.unit ~= "player" then
+        if u and (u.unit ~= "player" or u.group) then
             if on then
                 if u.group == "party" then UnregisterStateDriver(f, "visibility") else UnregisterUnitWatch(f) end
                 f.unit = "player"
@@ -678,7 +688,7 @@ function M:OnEnable()
         return
     end
     for _, u in ipairs(UNITS) do
-        if not u.group or cfg()[u.group] then build(u) end
+        if (not u.group or cfg()[u.group]) and not (u.self and cfg().partySelf == false) then build(u) end
     end
     -- Gradient colour curve for "health by health": red at 0, amber at 50, jade at 100 %.
     if C_CurveUtil and C_CurveUtil.CreateColorCurve and CreateColor then
