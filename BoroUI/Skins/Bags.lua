@@ -27,6 +27,8 @@ local function onTexture(button, texture)
 end
 
 local function styleItem(button)
+    -- The iterator can hand out an empty place (tested 01.12.2026: "index local 'button'").
+    if not Skin.IsWidget(button) then return end
     local plate = Skin.ItemSlot(button)
     if plate then plate:SetFill(C.well, 0.9) end
     if not emptyHooked[button] and type(button.SetItemButtonTexture) == "function" then

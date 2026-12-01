@@ -33,10 +33,66 @@ local function addID(tooltip, id, kind)
     if shownID[tooltip] == id then return end
     shownID[tooltip] = id
     local c = ns.Theme.color.dim
-    pcall(function()
-        tooltip:AddLine(("%s: %d"):format(L(LABELS[kind]), id), c[1], c[2], c[3])
+    local text = ("%s: %d"):format(L(LABELS[kind]), id)
+    local ok, err = pcall(function()
+        tooltip:AddLine(text, c[1], c[2], c[3])
         if tooltip.Show and tooltip:IsShown() then tooltip:Show() end  -- resize to the new line
     end)
+    local name = type(tooltip.GetName) == "function" and tooltip:GetName() or "?"
+    M.last = { tip = name, kind = kind, id = id, line = ok, err = not ok and tostring(err) or nil }
+    if not ok then M.ShowTag(tooltip, text) end
+end
+
+-- Fallback when a tooltip refuses new lines (the aura buttons' tooltip carries forbidden
+-- aspects): a small tag of BoroUI's own just under the tooltip, hidden with it.
+local tag
+function M.ShowTag(tooltip, text)
+    if not tag then
+        tag = CreateFrame("Frame", nil, UIParent)
+        tag:SetFrameStrata("TOOLTIP")
+        tag:SetSize(120, 20)
+        tag.plate = ns.Theme:Plate(tag, { radius = ns.Theme.radius.control, fill = ns.Theme.color.pitch, alpha = 0.92,
+            ring = ns.Theme.color.hairStrong })
+        tag.text = ns.Theme:Text(tag, nil, ns.Theme.color.dim, "hint")
+        tag.text:SetPoint("LEFT", 8, 0)
+        tag:Hide()
+    end
+    tag.text:SetText(text)
+    tag:SetWidth((tag.text:GetStringWidth() or 100) + 16)
+    tag:ClearAllPoints()
+    local anchored = pcall(tag.SetPoint, tag, "TOPLEFT", tooltip, "BOTTOMLEFT", 0, -2)
+    if not anchored then
+        -- Its rectangle may be readable even when anchoring to it is not.
+        local okR, l, b = pcall(function() return tooltip:GetLeft(), tooltip:GetBottom() end)
+        if okR and plain(l) and plain(b) then
+            local s = (tooltip.GetEffectiveScale and tooltip:GetEffectiveScale() or 1) / UIParent:GetEffectiveScale()
+            tag:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l * s, b * s - 2)
+        else
+            local x, y = GetCursorPosition()
+            local sc = UIParent:GetEffectiveScale()
+            tag:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / sc + 16, y / sc - 24)
+        end
+    end
+    M.last.tag = anchored and "angehängt" or "frei"
+    tag:Show()
+    if not tag.watch then
+        -- Hide with the tooltip.
+        tag.watch = true
+        pcall(tooltip.HookScript, tooltip, "OnHide", function() tag:Hide() end)
+    end
+end
+
+-- /boro ids: what happened at the last tooltip (diagnosis in the game).
+function M.ReportLast()
+    local P = ns.Debug.Print
+    P(("Haken: GameTooltip %s, AuraButtonTooltip %s, Datenprozessor %s"):format(
+        GameTooltip and GameTooltip.boroIDs and "ja" or "nein", AuraButtonTooltip and AuraButtonTooltip.boroIDs and "ja" or
+        (AuraButtonTooltip and "nein" or "fehlt"), M.installed and "ja" or "nein"))
+    P(("Zuletzt aufgerufen: %s"):format(tostring(M.seen or "nichts")))
+    local l = M.last
+    if not l then P("Noch kein Tooltip mit ID gesehen. Maus über einen Buff halten, dann /boro ids.") return end
+    P(("Letzter Tooltip: %s, %s %s, Zeile %s%s%s"):format(tostring(l.tip), tostring(l.kind), tostring(l.id),
+        l.line and "ja" or "nein", l.err and (" (" .. l.err .. ")") or "", l.tag and (", Marke " .. l.tag) or ""))
 end
 
 local function addLine(tooltip, data, kind)
@@ -65,7 +121,9 @@ local function hookTooltip(tip)
     if type(tip) ~= "table" or tip.boroIDs then return end
     tip.boroIDs = true
     local function on(method, fn)
-        if type(tip[method]) == "function" then hooksecurefunc(tip, method, fn) end
+        if type(tip[method]) == "function" then
+            pcall(hooksecurefunc, tip, method, function(...) M.seen = method ns.Debug.Guard("SpellIDs", fn, ...) end)
+        end
     end
     local function byInstance(self, unit, instance)
         local a = auraByInstance(unit, instance)
