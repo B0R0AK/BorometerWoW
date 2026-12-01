@@ -70,10 +70,20 @@ local function build()
     section("Balken")
     row("Farbe", UI.Choice(panel, { { "class", "Klasse" }, { "amber", "Akzent" }, { "series", "Reihenfarben" } },
         getter("colorMode"), setter("colorMode"), onChange))
-    row("Textur", UI.Dropdown(panel, 200, function() return ns.Look:BarChoices() end,
-        getter("barTexture"), setter("barTexture"), onChange))
+    local function barChoices()
+        local out = ns.Look:BarChoices()
+        table.insert(out, 3, { "fade", "Auslaufend" })
+        return out
+    end
+    row("Textur", UI.Dropdown(panel, 200, barChoices, getter("barTexture"), setter("barTexture"), onChange))
     row("Füllung", UI.Stepper(panel, getter("fill"), setter("fill"), 0.3, 1, 0.05, pct, onChange))
+    row("Helle Farben dämpfen", UI.Stepper(panel, getter("lightCap"), setter("lightCap"), 0.4, 1, 0.05,
+        function(v) return v >= 1 and L("Aus") or pct(v) end, onChange))
     row("Bahn", UI.Stepper(panel, getter("laneAlpha"), setter("laneAlpha"), 0, 1, 0.05, pct, onChange))
+    row("Bahnfarbe", UI.Choice(panel, { { "comb", "Warm" }, { "pitch", "Schwarz" }, { "row", "Zeilenfarbe" } },
+        getter("laneColor"), setter("laneColor"), onChange))
+    row("Symbole", UI.Choice(panel, { { "frame", "Mit Rahmen" }, { "plain", "Ohne Rahmen" }, { "hide", "Aus" } },
+        getter("iconStyle"), setter("iconStyle"), onChange))
     row("Farbkante", UI.Stepper(panel, getter("edgeWidth"), setter("edgeWidth"), 1, 8, 1,
         function(v) return ("%d\194\160px"):format(v) end, onChange))
     check("Farbkante links zeigen", "edge")
@@ -110,6 +120,8 @@ local function build()
     row("Titelschrift", UI.Choice(panel, { { "display", "Anton" }, { "body", "Textschrift" } },
         getter("titleFont"), setter("titleFont"), onChange))
     row("Titelgröße", UI.Stepper(panel, getter("titleSize"), setter("titleSize"), 11, 21, 0.5, pt, onChange))
+    row("Linie unter dem Kopf", UI.Choice(panel, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
+        getter("headLine"), setter("headLine"), onChange))
     check("Feld um die Sitzung (Aktuell, Gesamt)", "sessionPill")
     local function vis() if ns.MeterVisibility then ns.MeterVisibility:Apply() end Options:Refresh() end
     row("Kopfzeile", UI.Choice(panel, { { "always", "Immer" }, { "hover", "Bei Maus darüber" } },

@@ -52,6 +52,11 @@ ns.Config:Register("meter", {
     breakdownAlpha = 0.95,
     -- Added 30.11.2026 (Visibility.lua): always | combat | group | fade; dimmed alpha; head always | hover.
     visibility = "always", fadeAlpha = 0.35, headMode = "always",
+    -- Added 01.12.2026 (wish: more ways to make the meter nicer):
+    lightCap = 0.55,       -- brightness limit of the fill (light class colours); 1 = off
+    laneColor = "comb",    -- comb | pitch | row (the row colour, faint)
+    iconStyle = "frame",   -- frame (slot with hairline) | plain | hide
+    headLine = "hair",     -- line under the head: hair | accent | none
 })
 
 local function cfg() return ns.Config:Get("meter") end
@@ -95,11 +100,12 @@ local function restyle(entry)
     local bar = entry.StatusBar
     local track = bar.Background
     -- The lane (Bahn): comb, opaque by default, so the row reads as one plate with its fill on it.
-    local p = C.comb
+    local p = cfg().laneColor == "pitch" and C.pitch or C.comb
     track:SetColorTexture(p[1], p[2], p[3], cfg().laneAlpha or 1)
     track:ClearAllPoints()
     track:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
     track:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
+    if cfg().laneColor == "row" and DMS.PaintLane then DMS.PaintLane(entry) end
 end
 
 -- Post-hook of SetStatusBarColor. `color` is one of Blizzard's color tables, picked from
@@ -160,8 +166,8 @@ local function paint(entry, color)
     -- Light row colours (priest white, rogue yellow) left white text unreadable on the fill
     -- (tested 30.11.2026). The fill is held below a brightness that keeps light text legible.
     local lum = 0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3]
-    local cap = 0.55
-    if lum > cap then
+    local cap = o.lightCap or 0.55
+    if cap < 1 and lum > cap then
         local k = cap / lum
         m = { m[1] * k, m[2] * k, m[3] * k }
     end
@@ -173,7 +179,11 @@ local function paint(entry, color)
         fill:SetTexture(tex)
         d.tex = tex
     end
-    if o.barTexture == "gradient" then
+    if o.barTexture == "fade" then
+        -- Runs out to the right: full colour at the start, a trace at the far end.
+        fill:SetVertexColor(1, 1, 1, 1)
+        fill:SetGradient("HORIZONTAL", CreateColor(m[1], m[2], m[3], 1), CreateColor(m[1], m[2], m[3], 0.2))
+    elseif o.barTexture == "gradient" then
         fill:SetVertexColor(1, 1, 1, 1)
         fill:SetGradient("VERTICAL", CreateColor(m[1] * 0.72, m[2] * 0.72, m[3] * 0.72, 1),
             CreateColor(math.min(1, m[1] * 1.18), math.min(1, m[2] * 1.18), math.min(1, m[3] * 1.18), 1))
@@ -181,6 +191,15 @@ local function paint(entry, color)
         fill:SetVertexColor(m[1], m[2], m[3])  -- sets every vertex: also undoes a gradient
     end
     d.edge:SetWidth(o.edgeWidth or 3)
+    if o.laneColor == "row" then
+        local lane = DMS.Mix(c, 0.22)
+        entry.StatusBar.Background:SetColorTexture(lane[1], lane[2], lane[3], o.laneAlpha or 1)
+    end
+    if d.iconFrame then
+        local style = o.iconStyle or "frame"
+        d.iconFrame:SetAlpha(style == "hide" and 0 or 1)
+        if d.iconPlate then d.iconPlate:SetShown(style == "frame") end
+    end
 
     local me = isSelf(entry) and o.self ~= "off"
     local goldEdge = me and (o.self == "edge" or o.self == "both")
@@ -221,6 +240,13 @@ local function recolor(entry, color)
     if lastColor[entry] == color then return end
     lastColor[entry] = color
     paint(entry, color)
+end
+
+-- Lane in the row colour after Blizzard re-set the track (UpdateStyle).
+function DMS.PaintLane(entry)
+    if not deco[entry] then return end
+    local lane = DMS.Mix(pick(entry, entry.statusBarColor), 0.22)
+    entry.StatusBar.Background:SetColorTexture(lane[1], lane[2], lane[3], cfg().laneAlpha or 1)
 end
 
 -- After every Init (pooled rows change their source) the own-row state may have changed.
@@ -267,7 +293,8 @@ function DMS.SkinEntry(entry)
     local icon = iconFrame and ns.Skin.IsWidget(iconFrame.Icon) and iconFrame.Icon or nil
     if icon and type(icon.SetTexCoord) == "function" then
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        Theme:Plate(iconFrame, { fill = C.pitch, ring = C.hairStrong, inset = -1 })
+        d.iconPlate = Theme:Plate(iconFrame, { fill = C.pitch, ring = C.hairStrong, inset = -1 })
+        d.iconFrame = iconFrame
     end
 
     hooksecurefunc(entry, "UpdateStyle", restyle)

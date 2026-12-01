@@ -60,7 +60,10 @@ local function applyWindow(win)
     local o = DMS.Config()
     local p = C.pitch
     w.headFill:SetVertexColor(p[1], p[2], p[3], o.header == "clear" and 0 or (o.headerAlpha or 0.96))
-    w.hair:SetShown(o.header ~= "clear")
+    local line = o.headLine or "hair"
+    w.hair:SetShown(o.header ~= "clear" and line ~= "none")
+    local lc = line == "accent" and C.gold or C.hairStrong
+    w.hair:SetVertexColor(lc[1], lc[2], lc[3], lc[4] or 1)
     Theme:SetRole(w.title, "headline", C.text, o.titleSize)
     if o.titleFont == "body" then w.title:SetFont(Theme.bodyBold, o.titleSize, Theme:Flags("")) end
     if w.border then

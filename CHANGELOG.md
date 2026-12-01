@@ -303,3 +303,9 @@
 - Reiter: Wo die Borometer-Schrift den Namen abschnitt („Gene…“, „Current ses…“), wird der Reiter so breit wie sein Text.
 - Fenster-Skins allgemein: Auswahlfelder des Menüsystems werden jetzt auch in Addon-Fenstern erkannt (sie melden sich als gewöhnliche Knöpfe, deshalb blieben ihre gelben Pfeile). Regler mit Pfeilen bekommen gedämpfte Pfeile, unter der Maus hell, und einen hellen Knauf. Blizzard setzt den bronzenen Knauf immer neu, er wird deshalb eingefärbt statt ersetzt. Vergrößern-Knöpfe innerhalb von Fenstern sind im Borometer-Stil (Platynators Designer).
 - Flugmeister: Die Karte fehlte, nur Punkte und Linien waren zu sehen. Blizzard zeichnet die Flugkarte in die Hintergrundtextur des Fensters (InsetBg), und die hatte der Fenster-Skin wie bei allen Fenstern ausgeblendet. Beim Flugmeister bleibt sie jetzt (neue Fensteroption `keep`).
+- Damage Meter, mehr Gestaltung (`/bm meter`):
+  - Textur „Auslaufend“: Die Füllung beginnt in voller Farbe und läuft nach rechts aus.
+  - „Helle Farben dämpfen“: Grenze für helle Klassenfarben (Priester weiß, Schurke gelb) von 40 % bis Aus. Bisher fest 55 %, deshalb wirkten Priesterzeilen grau.
+  - Bahnfarbe: warm, schwarz oder schwach in der Zeilenfarbe.
+  - Symbole: mit Rahmen, ohne Rahmen oder aus.
+  - Linie unter dem Kopf: fein, in Akzentfarbe oder ohne.

@@ -1532,8 +1532,17 @@ test("meter options: panel builds, settings apply live to rows, reset restores d
     assert(math.abs(fill.vertex[1] - ns.Theme.series[2][1]) < 1e-6, "rank 2 series color")
     row.index = S.secret("index")
     ns.DamageMeterSkin.ApplyAll()  -- a secret index must not be compared or indexed
+    -- New 01.12.2026: brightness limit off keeps white white; fading fill; row-coloured lane; icons.
+    o.colorMode, o.fill, o.lightCap = "class", 1, 1
+    row.isClassColorDesired = true
+    row.statusBarColor = { GetRGB = function() return 1, 1, 1 end }
+    o.barTexture, o.laneColor, o.iconStyle = "fade", "row", "hide"
+    ns.DamageMeterSkin.ApplyAll()
+    row.statusBarColor, row.isClassColorDesired = nil, nil
+    o.barTexture, o.laneColor, o.iconStyle = "flat", "comb", "frame"
+    ns.DamageMeterSkin.ApplyAll()
     ns.MeterOptions:Reset()
-    assert(o.colorMode == "class" and o.fill == 0.62 and o.valueSize == 14)
+    assert(o.colorMode == "class" and o.fill == 0.62 and o.valueSize == 14 and o.lightCap == 0.55)
     SlashCmdList.BOROMETER("meter")
 end)
 
