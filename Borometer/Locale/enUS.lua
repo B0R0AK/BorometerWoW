@@ -760,3 +760,4 @@ T["Fenster färben sich nach entfernbarem Debuff"] = "Frames take the colour of 
 T["Färben bei"] = "Colour for"
 T["Raster"] = "Grid"
 T["Element anklicken"] = "Click an element"
+T["Auch Blizzards Schlachtzugsfenster färben"] = "Also colour Blizzard's raid frames"

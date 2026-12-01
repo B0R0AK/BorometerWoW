@@ -1452,6 +1452,18 @@ test("own unit frames: frames take the dispel colour through a frame-sized aura 
     DG.Apply()
     ns.Config:Get("dispelglow").mode = "mine"
     assert(DG._holders.player, "player frame too")
+    -- Blizzard's raid member frames get the same button and follow their unit.
+    local raidFrame = CreateFrame("Button", "CompactRaidFrame3")
+    function raidFrame:GetName() return "CompactRaidFrame3" end
+    CompactUnitFrame_SetUnit(raidFrame, "raid3")
+    local rh = DG._compact[raidFrame]
+    assert(rh and rh.container.unit == "raid3", "raid member frame coloured")
+    CompactUnitFrame_SetUnit(raidFrame, "raid7")
+    assert(rh.container.unit == "raid7", "follows the unit")
+    local plate = CreateFrame("Button", "NamePlate1UnitFrame")
+    function plate:GetName() return "NamePlate1UnitFrame" end
+    CompactUnitFrame_SetUnit(plate, "nameplate1")
+    assert(not DG._compact[plate], "nameplates left alone")
     -- Party always: the own row shows also alone.
     local o = ns.Config:Get("ownframes")
     o.partyAlways = true

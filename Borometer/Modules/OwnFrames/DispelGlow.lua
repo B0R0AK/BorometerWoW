@@ -13,7 +13,7 @@ local _, ns = ...
 local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 
-ns.Config:Register("dispelglow", { enabled = true, mode = "mine", wash = 0.22 })
+ns.Config:Register("dispelglow", { enabled = true, mode = "mine", wash = 0.22, raid = true })
 
 local function cfg() return ns.Config:Get("dispelglow") end
 local GROUP = "dispel"
@@ -86,6 +86,71 @@ local function create(key, f)
     holder:SetShown(cfg().enabled and true or false)
 end
 
+-- Blizzard's raid and party frames (CompactUnitFrame; wish 01.12.2026: "Raidframes auch mit
+-- Debuff-Farben"): the same frame-sized button on each member frame. Blizzard moves units between
+-- its frames itself; a post-hook on CompactUnitFrame_SetUnit hands the new unit to our container.
+-- Only member frames by name (nameplates use the same code and are left alone). Our holder is a
+-- child of Blizzard's frame; Blizzard's code and attributes are not touched.
+local compact = setmetatable({}, { __mode = "k" })
+local MEMBER = { "^CompactRaidFrame%d", "^CompactRaidGroup%dMember%d", "^CompactPartyFrameMember%d" }
+
+local function isMember(frame)
+    local name = type(frame.GetName) == "function" and frame:GetName()
+    if type(name) ~= "string" then return false end
+    for _, p in ipairs(MEMBER) do if name:find(p) then return true end end
+    return false
+end
+
+local function attach(frame, unit)
+    local holder = compact[frame]
+    if not holder then
+        holder = CreateFrame("Frame", nil, frame)
+        holder:SetAllPoints(frame)
+        holder:SetFrameLevel(frame:GetFrameLevel() + 5)
+        local ok, c = pcall(CreateFrame, "AuraContainer", nil, holder, "CustomAuraContainerTemplate")
+        if not ok or not c then return end
+        holder.container = c
+        compact[frame] = holder
+        c:SetFlowLayoutAnchorPoint("TOPLEFT")
+        c:ClearAllPoints()
+        c:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+        local lay, w, h = layoutOf(frame)
+        c:SetUnit(unit)
+        c:AddAuraGroup(GROUP, filter(), {
+            initializeFrame = function(b) ns.Debug.Guard("DispelGlow", build, b, w, h) end,
+            sortMethod = AuraContainerSortMethod and (AuraContainerSortMethod.UnitFrameDebuff or AuraContainerSortMethod.Expiration),
+            candidateFilters = candidates(),
+            maxFrameCount = 1,
+            layout = lay,
+        })
+        -- Raid frame sizes come from the Edit Mode: the button follows, out of combat.
+        frame:HookScript("OnSizeChanged", function(self)
+            ns.Combat:Defer(function()
+                local hd = compact[self]
+                if hd then pcall(hd.container.SetAuraGroupLayout, hd.container, GROUP, (layoutOf(self))) end
+            end)
+        end)
+    else
+        pcall(holder.container.SetUnit, holder.container, unit)
+    end
+    holder:SetShown((cfg().enabled and cfg().raid ~= false and unit ~= nil) and true or false)
+end
+
+local hooked = false
+local function hookCompact()
+    if hooked or type(CompactUnitFrame_SetUnit) ~= "function" then return end
+    hooked = true
+    hooksecurefunc("CompactUnitFrame_SetUnit", function(frame, unit)
+        if cfg().raid == false or not isMember(frame) then return end
+        if type(unit) ~= "string" then
+            local hd = compact[frame]
+            if hd then hd:Hide() end
+            return
+        end
+        ns.Debug.Guard("DispelGlow", attach, frame, unit)
+    end)
+end
+
 local M = {}
 OF.DispelGlow = M
 
@@ -94,6 +159,7 @@ function M.Build()
         local f = OF.GetFrame(key)
         if f then ns.Debug.Guard("DispelGlow", create, key, f) end
     end
+    hookCompact()
 end
 
 -- Settings or frame sizes changed (out of combat).
@@ -108,7 +174,14 @@ function M.Apply()
             end
             holder:SetShown(cfg().enabled and true or false)
         end
+        for frame, holder in pairs(compact) do
+            local c = holder.container
+            pcall(c.SetAuraGroupFilterString, c, GROUP, filter())
+            pcall(c.SetAuraGroupCandidateFilters, c, GROUP, candidates())
+            holder:SetShown((cfg().enabled and cfg().raid ~= false and frame.unit ~= nil) and true or false)
+        end
     end)
 end
 
 M._holders = holders  -- tests
+M._compact = compact

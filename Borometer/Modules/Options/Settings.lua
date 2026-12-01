@@ -737,6 +737,7 @@ local function buildOwnFrames()
     s.check("Fenster färben sich nach entfernbarem Debuff", dg("enabled"), ds("enabled"), dApply)
     s.row("Färben bei", UI.Choice(f, { { "mine", "Nur meine Klasse" }, { "dispellable", "Alle entfernbaren" } },
         dg("mode"), ds("mode"), dApply))
+    s.check("Auch Blizzards Schlachtzugsfenster färben", dg("raid"), ds("raid"), dApply)
     -- Debuffs beside the party rows (Modules/OwnFrames/GroupAuras.lua).
     local function gg(k) return cfgGet("groupdebuffs", k) end
     local function gs(k) return cfgSet("groupdebuffs", k) end
