@@ -35,6 +35,7 @@ local function sheet(width)
         if handler then handler(scroll, delta) end
     end)
     local y, controls = -4, {}
+    local pending  -- the line of a short switch alone in the left half (api.check)
     local api = {}
     -- Fold-out sections (wish 01.12.2026: "Einstellungen-Seiten auch aufklappbar"): every placed
     -- object is remembered with its line and its section; a click on a section head hides the
@@ -53,6 +54,7 @@ local function sheet(width)
     end
     local relayout
     function api.section(text, note)
+        pending = nil
         if cur then cur.y1 = y end
         if y < -4 then y = y - 10 end
         local h = ns.UI.FieldHead(f, text, note)
@@ -76,6 +78,7 @@ local function sheet(width)
         cur = sec
     end
     function api.row(label, control, height)
+        pending = nil
         -- Field labels in soft ink, not dim (design revision 01.12.2026: easier to scan).
         local fs = Theme:Text(f, nil, C.inkSoft, "label")
         fs:SetText(L(label))
@@ -86,29 +89,44 @@ local function sheet(width)
         y = y - (height or 32)
         return control
     end
+    -- Switches in two columns (wish 01.12.2026: "die Breite nutzen, bei allen Menüs, wenn es
+    -- passt"): a short switch that follows a short one takes the right half of its line; long
+    -- labels keep the whole width. Any other item ends the pair.
+    local half = math.floor(width / 2)
+    local function short(label) return #L(label) <= 40 end
     function api.check(label, get, set, onChange)
-        local c = ns.UI.Check(f, width, label, get, set, function()
+        local pair = pending ~= nil and short(label)
+        local c = ns.UI.Check(f, short(label) and half - 16 or width, label, get, set, function()
             api.refresh()
             if onChange then onChange() end
         end)
-        track(c, 0, y)
+        if pair then
+            track(c, half, pending)
+            pending = nil
+        else
+            track(c, 0, y)
+            pending = short(label) and y or nil
+            y = y - 26
+        end
         f.searchItems[#f.searchItems + 1] = { text = L(label), obj = c, sec = cur }
         controls[#controls + 1] = c
-        y = y - 26
         return c
     end
     function api.button(text, w, onClick, x)
+        pending = nil
         local b = ns.UI.Button(f, text, w, onClick)
         return track(b, x or 0, y)
     end
-    function api.skip(dy) y = y - dy end
+    function api.skip(dy) pending = nil y = y - dy end
     -- Any region or frame at the current line, full width.
     function api.custom(obj, height)
+        pending = nil
         track(obj, 0, y)
         y = y - (height or 24)
         return obj
     end
     function api.note(text)
+        pending = nil
         local fs = Theme:Text(f, nil, C.dimmer, "hint")
         fs:SetWidth(width)
         fs:SetJustifyH("LEFT")

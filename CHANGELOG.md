@@ -444,3 +444,4 @@
 - Minimap: Zonenname wahlweise „Mittig“ in der Kopfleiste (so breit, wie die Knöpfe links und rechts Platz lassen) oder wie bisher neben den Knöpfen.
 - Minimap: „Symbole auf der Karte“ (60–200 %, eigener Rahmen): Die Karte wird um den Faktor skaliert und um denselben Faktor kleiner gezogen, sie bleibt gleich groß, Quest-, Orts- und Spielersymbole werden größer oder kleiner. Der Rand bleibt 3 px.
 - Seite „Module“: zwei Spalten statt einer langen Liste; die Beschreibung jedes Moduls erscheint als Tooltip bei Mausberührung (und bleibt über die Suche findbar). Fehlende englische Beschreibung ergänzt.
+- Einstellungen: Auf den Seiten, die BoroUI selbst aufbaut (Allgemein, Aussehen, Einheitenfenster, Buffs, Aktionsleisten, Quest-Tracker, Blizzard-Rahmen, Fenster-Aussehen), stehen aufeinanderfolgende kurze Schalter jetzt zu zweit nebeneinander; Schalter mit langem Text behalten die ganze Breite.
