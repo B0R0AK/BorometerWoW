@@ -63,4 +63,22 @@ Skin:Register("Statistics", "Blizzard_Statistics", function()
         ScrollUtil.AddInitializedFrameCallback(box, function(_, row) ns.Debug.Guard("Skin:Statistics", styleRow, row) end, f, false)
     end
     if isWidget(f.ScrollBar) and Skin.ScrollBar then Skin.ScrollBar(f.ScrollBar) end
+    -- The whole width (wish 01.12.2026: "den Platz ausnutzen"): Blizzard lays the list into the
+    -- left pane only; the right pane (the stats column, opened and closed with the arrow) stays
+    -- empty on this tab. While it is open the list reaches over it; closed, the left pane again.
+    local cf = CharacterFrame
+    local left, right = cf and cf.LeftPaneHost, cf and cf.RightPaneHost
+    if isWidget(left) then
+        local function fit()
+            local wide = isWidget(right) and right:IsShown()
+            box:ClearAllPoints()
+            box:SetPoint("TOPLEFT", left, "TOPLEFT", 10, -40)
+            box:SetPoint("BOTTOMRIGHT", wide and right or left, "BOTTOMRIGHT", -25, 15)
+        end
+        fit()
+        f:HookScript("OnShow", fit)
+        if type(cf.RefreshRightPane) == "function" then
+            hooksecurefunc(cf, "RefreshRightPane", function() ns.Debug.Guard("Skin:Statistics", fit) end)
+        end
+    end
 end)
