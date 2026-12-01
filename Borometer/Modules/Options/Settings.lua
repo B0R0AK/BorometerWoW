@@ -12,7 +12,7 @@ local Theme = ns.Theme
 local C = Theme.color
 local R = Theme.radius
 
-local W, H, SIDE, HEAD, PAD = 920, 640, 200, 56, 20
+local W, H, SIDE, HEAD, PAD = 920, 660, 200, 56, 20
 local frame, title, hint, scroll, body, current
 local navs, built = {}, {}
 
@@ -41,6 +41,7 @@ local function sheet(width)
     -- section's objects and moves everything below up by the section's height. Which sections are
     -- open is kept per profile (by title); the first section of a page is open by default.
     local items, sections, cur = {}, {}, nil
+    f.searchItems = {}  -- labels for the settings search (text, object, section)
     local function track(obj, x, yy)
         items[#items + 1] = { obj = obj, x = x, y = yy, sec = cur }
         return obj
@@ -56,6 +57,7 @@ local function sheet(width)
         if y < -4 then y = y - 10 end
         local h = ns.UI.FieldHead(f, text, note)
         local sec = { head = h, y0 = y, key = text, index = #sections + 1 }
+        f.searchItems[#f.searchItems + 1] = { text = L(text), hint = note and L(note), obj = h, sec = sec }
         sections[#sections + 1] = sec
         local arrow = ns.UI.Chevron(f, 9)
         sec.arrow = arrow
@@ -78,6 +80,7 @@ local function sheet(width)
         local fs = Theme:Text(f, nil, C.inkSoft, "label")
         fs:SetText(L(label))
         track(fs, 0, y - 5)
+        if label ~= "" then f.searchItems[#f.searchItems + 1] = { text = L(label), obj = fs, sec = cur } end
         track(control, 170, y)
         if control.Refresh then controls[#controls + 1] = control end
         y = y - (height or 32)
@@ -89,6 +92,7 @@ local function sheet(width)
             if onChange then onChange() end
         end)
         track(c, 0, y)
+        f.searchItems[#f.searchItems + 1] = { text = L(label), obj = c, sec = cur }
         controls[#controls + 1] = c
         y = y - 26
         return c
@@ -149,6 +153,16 @@ local function sheet(width)
         end
         f:SetHeight(-y + 20 - shift)
         if ns.Settings and ns.Settings.Relayout then ns.Settings:Relayout(f) end
+    end
+    -- Settings search: open the section of an item.
+    function f.RevealObj(obj)
+        for _, it in ipairs(f.searchItems) do
+            if it.obj == obj and it.sec and not isOpen(it.sec) then
+                ns.Config:Get("settingsopen").open[it.sec.key] = true
+                relayout()
+                return
+            end
+        end
     end
     function api.finish()
         if cur then cur.y1 = y end
@@ -959,7 +973,7 @@ PAGES = {
     { "general", "Allgemein", "Sprache, Skalierung, Glutring, Blizzard ausblenden, Rahmen", buildGeneral },
     { "look", "Aussehen", "Schrift, Kontur, Akzentfarbe, Flächen (nach dem Neuladen)", buildLook },
     { "profiles", "Profile", "Profil je Charakter, kopieren, Import und Export", buildProfiles },
-    { header = "Bildschirm" },
+    { header = "BoroUI-Anzeigen" },
     { "ownframes", "Einheitenfenster", "BoroUIs Spieler-, Ziel- und Fokusfenster", buildOwnFrames },
     { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter", buildAuraLook },
     { "actionbars", "Aktionsleisten", "Ort, Spalten, Größe, Abstand, Schrift", buildActionBars },
@@ -968,10 +982,10 @@ PAGES = {
     { "xpbar", "Erfahrungsbalken", "Größe, Text, Farbe", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end },
     { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
         function() return ns.MeterOptions and ns.MeterOptions:Frame() end },
+    { header = "Blizzard" },
     { "holders", "Blizzard-Rahmen", "Blizzards Rahmen mit Ort und Skalierung von BoroUI", buildHolders },
     { "unitframes", "Blizzard-Einheitenfenster", "Skin für Blizzards Fenster, wenn die eigenen aus sind",
         function() return ns.UnitFrameOptions and ns.UnitFrameOptions:Frame() end },
-    { header = "Fenster" },
     { "windows", "Fenster-Aussehen", "Fläche, Rand, Titel, Kontrast, Quest- und Charakterfenster", buildWindows },
     { "skins", "Skins", "Jedes Fenster einzeln an- und ausschalten",
         function() return ns.SkinsPanel and ns.SkinsPanel:Frame() end },
@@ -981,6 +995,18 @@ local function page(key)
     for _, p in ipairs(PAGES) do if p[1] == key then return p end end
 end
 
+-- Builds a page on first use (hidden until shown).
+local function ensurePage(p)
+    local f = built[p[1]]
+    if f then return f end
+    f = p[4]()
+    if not f then return nil end
+    if f:GetParent() ~= body then ns.UI.Embed(f, body) else f:SetPoint("TOPLEFT", 0, 0) end
+    built[p[1]] = f
+    f:Hide()
+    return f
+end
+
 local function showPage(key)
     local p = page(key) or PAGES[2]
     current = p[1]
@@ -988,19 +1014,200 @@ local function showPage(key)
     title:SetText(L(p[2]))
     hint:SetText(L(p[3]))
     for _, f in pairs(built) do f:Hide() end
-    local f = built[p[1]]
-    if not f then
-        f = p[4]()
-        if not f then return end
-        if f:GetParent() ~= body then ns.UI.Embed(f, body) else f:SetPoint("TOPLEFT", 0, 0) end
-        built[p[1]] = f
-    end
+    local f = ensurePage(p)
+    if not f then return end
     f:Show()
     if f.Refresh then f:Refresh() end
     if f.embedded and f.OnPage then f:OnPage() end
     local h = (f:GetHeight() or 0) - (f.embedded and not f.keepHead and 46 or 0)
     body:SetHeight(math.max(1, h))
     scroll:SetVerticalScroll(0)
+end
+
+-- Search (wish 01.12.2026: "ein kleines Suchfenster, um Einstellungen zu finden"). The index is
+-- built once, on the first search: every page is built (hidden) and its labels collected - the
+-- sheet pages list theirs (rows, switches, section heads), the module pages give their section
+-- heads and switches (searchText). A hit opens the page, unfolds the section, scrolls to the item
+-- and lights it up briefly. Nothing runs while the field is empty.
+local index
+local function collect(obj, out, depth)
+    if depth > 7 or not obj then return end
+    if obj.searchText then out[#out + 1] = { text = obj.searchText, hint = obj.searchHint, obj = obj } end
+    if type(obj.GetRegions) == "function" then
+        for _, rg in ipairs({ obj:GetRegions() }) do
+            if rg.searchText then out[#out + 1] = { text = rg.searchText, hint = rg.searchHint, obj = rg } end
+        end
+    end
+    if type(obj.GetChildren) == "function" then
+        for _, ch in ipairs({ obj:GetChildren() }) do collect(ch, out, depth + 1) end
+    end
+end
+
+local function buildIndex()
+    index = {}
+    for _, p in ipairs(PAGES) do
+        if not p.header then
+            index[#index + 1] = { key = p[1], page = L(p[2]), text = L(p[2]), hint = L(p[3]), isPage = true }
+            local ok, f = pcall(ensurePage, p)
+            if ok and f then
+                local list = f.searchItems
+                if not list then
+                    list = {}
+                    collect(f, list, 0)
+                end
+                local seen = {}
+                for _, it in ipairs(list) do
+                    local t = type(it.text) == "string" and it.text or nil
+                    if t and #t > 1 and not seen[t] then
+                        seen[t] = true
+                        index[#index + 1] = { key = p[1], page = L(p[2]), text = t, hint = it.hint, obj = it.obj }
+                    end
+                end
+            end
+        end
+    end
+    return index
+end
+Settings.BuildIndex = buildIndex  -- tests
+
+-- Hits for a query: whole words first, then starts of words, then anywhere; pages before items.
+function Settings:Search(query)
+    query = (query or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    if #query < 2 then return {} end
+    if not index then buildIndex() end
+    local hits = {}
+    for _, e in ipairs(index) do
+        local t = e.text:lower()
+        local pos = t:find(query, 1, true)
+        local inHint = not pos and e.hint and e.hint:lower():find(query, 1, true)
+        if pos or inHint then
+            local score = pos and (pos == 1 and 0 or (t:sub(pos - 1, pos - 1):match("[%s%-/(„]") and 1 or 2)) or 3
+            if e.isPage then score = score - 0.5 end
+            hits[#hits + 1] = { entry = e, score = score }
+        end
+    end
+    table.sort(hits, function(a, b)
+        if a.score ~= b.score then return a.score < b.score end
+        return a.entry.text < b.entry.text
+    end)
+    local out = {}
+    for i = 1, math.min(9, #hits) do out[i] = hits[i].entry end
+    return out
+end
+
+local flash
+local function lightUp(obj)
+    if not flash then
+        flash = CreateFrame("Frame", nil, body)
+        flash.plate = Theme:Plate(flash, { radius = R.nest, fill = C.pickWash, ring = C.gold })
+        local ag = flash:CreateAnimationGroup()
+        local a = ag:CreateAnimation("Alpha")
+        a:SetFromAlpha(1)
+        a:SetToAlpha(0)
+        a:SetDuration(0.9)
+        a:SetStartDelay(1.1)
+        ag:SetScript("OnFinished", function() flash:Hide() end)
+        flash.anim = ag
+    end
+    flash:ClearAllPoints()
+    flash:SetPoint("TOPLEFT", body, "TOPLEFT", -6, 0)
+    flash:SetPoint("RIGHT", body, "RIGHT", 4, 0)
+    flash:SetPoint("TOP", obj, "TOP", 0, 5)
+    flash:SetPoint("BOTTOM", obj, "BOTTOM", 0, -5)
+    flash:SetFrameLevel(body:GetFrameLevel() + 1)
+    flash:SetAlpha(1)
+    flash:Show()
+    flash.anim:Stop()
+    flash.anim:Play()
+end
+
+-- Opens a hit: page, section, scroll position, light.
+function Settings:GoTo(e)
+    if not e then return end
+    self:Open(e.key)
+    local f = built[e.key]
+    if not (f and e.obj) then return end
+    if f.RevealObj then f.RevealObj(e.obj) end
+    local bt, ot = body:GetTop(), e.obj:GetTop()
+    if bt and ot then
+        if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
+        local range = scroll:GetVerticalScrollRange() or 0
+        scroll:SetVerticalScroll(math.max(0, math.min(range, bt - ot - 40)))
+        local handler = scroll:GetScript("OnScrollRangeChanged")
+        if handler then handler(scroll) end
+    end
+    lightUp(e.obj)
+end
+
+local function buildSearch(side)
+    local UI = ns.UI
+    local box = UI.Input(side, SIDE - 24, "Einstellung suchen")
+    local results = CreateFrame("Frame", nil, frame)
+    results:SetWidth(380)
+    results:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -4)
+    results:SetFrameLevel(frame:GetFrameLevel() + 30)
+    Theme:Plate(results, { radius = R.popover, grad = Theme.grad.lift2, ring = C.hairStrong, lit = true })
+    results:Hide()
+    local rows = {}
+    local none = Theme:Text(results, nil, C.dim, "label")
+    none:SetPoint("TOPLEFT", 12, -10)
+    none:SetText(L("Nichts gefunden"))
+    local hits = {}
+    local function row(i)
+        if rows[i] then return rows[i] end
+        local b = CreateFrame("Button", nil, results)
+        b:SetSize(364, 36)
+        b:SetPoint("TOPLEFT", 8, -6 - (i - 1) * 37)
+        local wash = Theme:Plate(b, { radius = R.nest, fill = C.pickWash, ring = false })
+        wash:SetShown(false)
+        b.t = Theme:Text(b, nil, C.text, "labelBold")
+        b.t:SetPoint("TOPLEFT", 8, -4)
+        b.t:SetWidth(348)
+        b.t:SetJustifyH("LEFT")
+        b.p = Theme:Text(b, nil, C.dim, "hint")
+        b.p:SetPoint("TOPLEFT", b.t, "BOTTOMLEFT", 0, -2)
+        b.p:SetWidth(348)
+        b.p:SetJustifyH("LEFT")
+        b:SetScript("OnEnter", function() wash:SetShown(true) end)
+        b:SetScript("OnLeave", function() wash:SetShown(false) end)
+        b:SetScript("OnClick", function()
+            box:ClearFocus()
+            results:Hide()
+            Settings:GoTo(b.entry)
+        end)
+        rows[i] = b
+        return b
+    end
+    local function show()
+        hits = Settings:Search(box:GetText())
+        local q = box:GetText() or ""
+        if #q:gsub("%s", "") < 2 then results:Hide() return end
+        for i, e in ipairs(hits) do
+            local b = row(i)
+            b.entry = e
+            b.t:SetText(e.text)
+            b.p:SetText(e.isPage and L("Seite") or e.page)
+            b:Show()
+        end
+        for i = #hits + 1, #rows do rows[i]:Hide() end
+        none:SetShown(#hits == 0)
+        results:SetHeight(math.max(36, #hits * 37 + 12))
+        results:Show()
+    end
+    box:HookScript("OnTextChanged", show)
+    box:SetScript("OnEnterPressed", function(self)
+        self:ClearFocus()
+        results:Hide()
+        if hits[1] then Settings:GoTo(hits[1]) end
+    end)
+    box:SetScript("OnEscapePressed", function(self)
+        self:SetText("")
+        self:ClearFocus()
+        results:Hide()
+    end)
+    frame:HookScript("OnHide", function() results:Hide() end)
+    Settings.searchBox, Settings.searchResults = box, results
+    return box
 end
 
 local function navButton(parent, label, key)
@@ -1081,8 +1288,11 @@ local function build()
     local head = Theme:Display(side, "section", C.text)
     head:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -2)
     head:SetText(L("Einstellungen"))
-    -- Pages in three groups (overhaul 30.11.2026): basics, what is on the screen, windows.
-    local y = -64
+    local search = buildSearch(side)
+    search:SetPoint("TOPLEFT", 12, -62)
+    -- Pages in groups (overhaul 30.11.2026, again 01.12.2026): basics, BoroUI's own displays,
+    -- Blizzard's parts and windows.
+    local y = -96
     for _, p in ipairs(PAGES) do
         if p.header then
             local h = Theme:Text(side, nil, C.dimmer, "hint")
@@ -1093,7 +1303,7 @@ local function build()
             local b = navButton(side, p[2], p[1])
             b:SetPoint("TOPLEFT", 12, y)
             navs[p[1]] = b
-            y = y - 29
+            y = y - 28
         end
     end
     local half = math.floor((SIDE - 24 - 6) / 2)

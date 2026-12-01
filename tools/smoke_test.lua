@@ -1782,6 +1782,27 @@ test("designer: buffs and debuffs as elements with filter, count and place", fun
     assert(gd.shown, "GroupAuras back")
 end)
 
+test("settings search: finds rows, switches, sections and pages, opens and unfolds", function()
+    local St = ns.Settings
+    St:Open("general")
+    assert(#St.BuildIndex() > 100, "index over all pages")
+    -- The test client runs in English.
+    local hits = St:Search("gap")
+    assert(#hits > 0, "hits for a row label")
+    local found
+    for _, e in ipairs(St:Search("heal prediction")) do if e.key == "ownframes" then found = e end end
+    assert(found and found.obj, "switch on the unit frame page")
+    St:GoTo(found)
+    assert(ns.Config:Get("settingsopen").open["Farben"] == true, "its section unfolded")
+    local page
+    for _, e in ipairs(St:Search("profiles")) do if e.isPage then page = e end end
+    assert(page and page.key == "profiles", "page found")
+    assert(#St:Search("x") == 0, "one letter: nothing")
+    St.searchBox:SetText("minimap")
+    St.searchBox.scripts.OnEnterPressed(St.searchBox)
+    ns.Config:Get("settingsopen").open["Farben"] = nil
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")

@@ -74,12 +74,21 @@ function UI.Check(parent, width, label, get, set, onChange)
     local on = Theme:Plate(box, { radius = R.control, grad = Theme.grad.hot, ring = false, base = 1 })
     -- Quiet check (design review 01.12.2026: a page of filled gold squares glowed as a pattern):
     -- the box stays a well; checked it gets a fine gold edge and a check in lite ink.
-    local check = Theme:Text(box, Theme.fs.sm, C.lite, "labelBold")
-    check:SetPoint("CENTER", 0, 0)
-    check:SetText("✓")
+    -- The check mark is drawn (two strokes), not a font glyph (design revision 01.12.2026).
+    local check = CreateFrame("Frame", nil, box)
+    check:SetAllPoints(box)
+    for _, st in ipairs({ { 4.2, -2.4, -0.6, -48 }, { 8, 1.4, 0.6, 52 } }) do
+        local tx = check:CreateTexture(nil, "OVERLAY")
+        tx:SetTexture(Theme.bar)
+        tx:SetSize(st[1], 1.8)
+        tx:SetPoint("CENTER", st[2], st[3])
+        tx:SetRotation(math.rad(st[4]))
+        tx:SetVertexColor(C.lite[1], C.lite[2], C.lite[3], 1)
+    end
     local fs = Theme:Text(t, nil, C.text, "label")
     fs:SetPoint("LEFT", box, "RIGHT", 8, 0)
     fs:SetText(L(label))
+    t.searchText = L(label)  -- the settings search finds it
     local note = Theme:Text(t, nil, C.dimmer, "hint")
     note:SetPoint("LEFT", fs, "RIGHT", 6, 0)
     function t:Refresh(noteText)
@@ -470,6 +479,7 @@ function UI.FieldHead(parent, text, hint)
     local fs = Theme:Text(parent, Theme.fs.md, C.text, "labelBold")
     fs:SetText(L(text))
     fs.foldKey = text  -- UI.Foldify finds section heads by this
+    fs.searchText, fs.searchHint = L(text), hint and L(hint) or nil  -- the settings search
     if hint then
         local h = Theme:Text(parent, nil, C.dim, "hint")
         h:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -2)
@@ -689,5 +699,28 @@ function UI.Foldify(page)
         end)
     end
     page.folds = heads
+    -- Settings search: open the section that holds obj (or one of its parents).
+    function page.RevealObj(obj)
+        local o = obj
+        for _ = 1, 6 do
+            if not o then break end
+            for _, h in ipairs(heads) do
+                if h.head == o and not h.open then
+                    ns.Config:Get("settingsopen").open[h.key] = true
+                    relayout()
+                    return
+                end
+            end
+            local it = byObj[o]
+            if it and it.sec then
+                if not it.sec.open then
+                    ns.Config:Get("settingsopen").open[it.sec.key] = true
+                    relayout()
+                end
+                return
+            end
+            o = type(o.GetParent) == "function" and o:GetParent() or nil
+        end
+    end
     relayout()
 end
