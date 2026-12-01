@@ -2627,6 +2627,16 @@ test("dmskin: new settings (texture, lane, edge, fonts, inks, head, window) appl
     o.headerAlpha, o.titleFont, o.sessionPill, o.windowBg, o.borderColor = 0.96, "display", true, "comb", "hair"
     ns.DamageMeterSkin.ApplyAll()
     assert(bar.Name.font[1] == ns.Theme.bodyBold)
+    -- A clear head is set again when the world loads (tested 01.12.2026: dark after a reload).
+    local regs = ns.DamageMeterSkin.WindowRegions(dmWin)
+    o.header = "clear"
+    local headA
+    regs.headFill.SetVertexColor = function(_, _, _, _, a) headA = a end
+    S.fire("PLAYER_ENTERING_WORLD")
+    assert(headA == 0, "clear head after the world loads: " .. tostring(headA))
+    regs.headFill.SetVertexColor = nil
+    o.header = "dark"
+    ns.DamageMeterSkin.ApplyAll()
 end)
 
 test("skin font: a frame where a font string was expected is skipped", function()

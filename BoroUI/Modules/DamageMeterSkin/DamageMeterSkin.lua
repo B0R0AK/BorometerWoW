@@ -162,9 +162,22 @@ local function apply()
     if DamageMeter then
         -- Secondary windows are created later, from the settings menu.
         hooksecurefunc(DamageMeter, "SetupSessionWindow", function(_, _, windowData)
-            skinSessionWindow(windowData and windowData.sessionWindow)
+            local win = windowData and windowData.sessionWindow
+            skinSessionWindow(win)
+            -- Edit Mode sets the windows up again when its layout loads; the head follows.
+            if win and windows[win] then applyWindow(win) end
         end)
     end
+    -- After a reload the head came back dark although "clear" was set (tested 01.12.2026) and
+    -- only a change in the settings made it clear: something in the login sequence re-sets the
+    -- window after the skin. The window settings are applied again once the world and the Edit
+    -- Mode layout are in, and a moment later.
+    local function again() ns.Debug.Guard("DamageMeterSkin", DMS.ApplyAll) end
+    ns.Events:Register("PLAYER_ENTERING_WORLD", DMS, function()
+        again()
+        if C_Timer and C_Timer.After then C_Timer.After(1, again) end
+    end)
+    ns.Events:Register("EDIT_MODE_LAYOUTS_UPDATED", DMS, again)
 end
 
 local registered = false
