@@ -415,3 +415,4 @@
 - Zeilen-Designer: Reiter „Meter“ und „Aufschlüsselung“. Die Zauberzeilen der Aufschlüsselung bekommen ein eigenes Layout (Symbol, Balken, Name, Wert, Schriftgrößen), unabhängig von den Meter-Zeilen.
 - Zeilen-Designer, Symbol: Symbolsatz für die Meter-Zeilen: Spezialisierung (Blizzard), Klasse, Klasse rund, Klasse klassisch, Klasse farbig. Die Klasse liest BoroUI aus `classFilename`, das nie geheim ist; Zeilen ohne Klasse (Kreaturen) behalten Blizzards Symbol.
 - Zeilen-Designer, Name: „Nur Vorname“ zeigt „Boro“ statt „Boro-Nathrezim“ (Server und Nachname fallen weg, Platzzahl und Markierungen bleiben). Im Kampf sind die Namen geheim, dann bleibt der volle Name stehen.
+- Behoben: Eigene Debuffs auf Gegnern (etwa Schattenwort: Schmerz auf dem Ziel) zeigten die Dispel-Umrandung. Die Umrandung erscheint jetzt nur an Einheiten, die man nicht angreifen kann; wird eine Einheit feindlich (oder wieder freundlich), folgt sie.

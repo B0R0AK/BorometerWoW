@@ -234,7 +234,20 @@ function M.Refresh(f)
         pcall(c.SetUnit, c, f.unit)
         holder.unit = f.unit
     end
+    -- Only friends (tested 01.12.2026: the player's own Shadow Word: Pain on an enemy target
+    -- showed as a dispellable debuff). Enemies' debuffs are nothing the player dispels; the
+    -- container stays and only goes invisible, so it is back when the unit turns friendly.
+    c:SetAlpha(M.Friendly(f.unit) and 1 or 0)
     pcall(c.UpdateAllAuras, c)
+end
+
+-- A unit whose debuffs the player could dispel: not attackable. Unknown or secret answers count
+-- as friendly (the frame then behaves as before).
+function M.Friendly(unit)
+    if not unit or type(UnitCanAttack) ~= "function" or not UnitExists or not UnitExists(unit) then return true end
+    local ok, attack = pcall(UnitCanAttack, "player", unit)
+    if not ok or attack == nil or (ns.IsSecret and ns.IsSecret(attack)) then return true end
+    return not attack
 end
 
 -- Preview (wish 01.12.2026: see the dispel colour while setting up, and that shields stay on top):

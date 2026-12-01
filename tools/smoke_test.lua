@@ -3099,6 +3099,17 @@ test("dispel border on every unit frame, edge width, preview sample", function()
     ns.OwnFramesModule.SetPreview(false)
     ns.Config:Get("dispelglow").edge = 2
     DG.Apply()
+    -- Enemies: own debuffs on them are no dispel (tested 01.12.2026), the container goes invisible.
+    local tf = ns.OwnFramesModule.GetFrame("target")
+    local savedExists = S.unitExists
+    S.unitExists = { target = true }
+    S.canAttack = true
+    DG.Refresh(tf)
+    assert(DG._holders.target.container:GetAlpha() == 0, "hostile target: no dispel border")
+    S.canAttack = false
+    DG.Refresh(tf)
+    assert(DG._holders.target.container:GetAlpha() == 1, "friendly target: border back")
+    S.unitExists = savedExists
 end)
 
 test("every text shown in English has a translation", function()
