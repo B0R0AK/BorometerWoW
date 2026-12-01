@@ -58,7 +58,14 @@ Skin:Register("ChatSpotlight", "ChatSpotlight", function()
     local function watch(display)
         cardsOf(display)
         -- The card is built in ChatSpotlight's own handler of the same event; look one frame later.
-        local function later() C_Timer.After(0, function() cardsOf(display) end) end
+        -- One pass per frame however many messages arrive (no closure or timer per message).
+        local pending = false
+        local function pass() pending = false cardsOf(display) end
+        local function later()
+            if pending then return end
+            pending = true
+            C_Timer.After(0, pass)
+        end
         for _, e in ipairs(CHAT_EVENTS) do ns.Events:Register(e, owner, later) end
         -- "Send test" in the options builds cards without a chat event.
         ns.Events:Register("GLOBAL_MOUSE_UP", owner, later)

@@ -200,14 +200,22 @@ local function paint(entry, color)
         fill:SetTexture(tex)
         d.tex = tex
     end
+    if o.barTexture == "fade" or o.barTexture == "gradient" then
+        -- Colour objects kept per row (no new objects per paint).
+        d.c1 = d.c1 or CreateColor(0, 0, 0, 1)
+        d.c2 = d.c2 or CreateColor(0, 0, 0, 1)
+    end
     if o.barTexture == "fade" then
         -- Runs out to the right: full colour at the start, a trace at the far end.
         fill:SetVertexColor(1, 1, 1, 1)
-        fill:SetGradient("HORIZONTAL", CreateColor(m[1], m[2], m[3], 1), CreateColor(m[1], m[2], m[3], 0.2))
+        d.c1:SetRGBA(m[1], m[2], m[3], 1)
+        d.c2:SetRGBA(m[1], m[2], m[3], 0.2)
+        fill:SetGradient("HORIZONTAL", d.c1, d.c2)
     elseif o.barTexture == "gradient" then
         fill:SetVertexColor(1, 1, 1, 1)
-        fill:SetGradient("VERTICAL", CreateColor(m[1] * 0.72, m[2] * 0.72, m[3] * 0.72, 1),
-            CreateColor(math.min(1, m[1] * 1.18), math.min(1, m[2] * 1.18), math.min(1, m[3] * 1.18), 1))
+        d.c1:SetRGBA(m[1] * 0.72, m[2] * 0.72, m[3] * 0.72, 1)
+        d.c2:SetRGBA(math.min(1, m[1] * 1.18), math.min(1, m[2] * 1.18), math.min(1, m[3] * 1.18), 1)
+        fill:SetGradient("VERTICAL", d.c1, d.c2)
     else
         fill:SetVertexColor(m[1], m[2], m[3])  -- sets every vertex: also undoes a gradient
     end
@@ -271,8 +279,23 @@ function DMS.PaintLane(entry)
 end
 
 -- After every Init (pooled rows change their source) the own-row state may have changed.
+-- Blizzard calls Init for every visible row on each session update (several times a second in
+-- combat). Repainting is only needed when what paint reads has changed: the row colour, "is it
+-- me", the place (series colours) or the settings (performance review 01.12.2026).
+local sig = setmetatable({}, { __mode = "k" })
+local generation = 0
+function DMS.SettingsChanged() generation = generation + 1 end
 local function reinit(entry)
-    paint(entry, entry.statusBarColor)
+    local col = entry.statusBarColor
+    local idx = entry.index
+    if (col ~= nil and ns.IsSecret(col)) or (idx ~= nil and ns.IsSecret(idx)) then paint(entry, col) return end
+    local me = isSelf(entry)
+    local s = sig[entry]
+    if s and s[1] == col and s[2] == me and s[3] == idx and s[4] == generation then return end
+    s = s or {}
+    s[1], s[2], s[3], s[4] = col, me, idx, generation
+    sig[entry] = s
+    paint(entry, col)
 end
 
 -- Breakdown rows (DamageMeterSpellEntryMixin.Init) come through here.
@@ -341,6 +364,7 @@ end
 
 -- Re-applies the settings to every skinned row (options panel).
 function DMS.ApplyRows()
+    DMS.SettingsChanged()
     for entry in pairs(hooked) do
         restyle(entry)
         paint(entry, entry.statusBarColor)

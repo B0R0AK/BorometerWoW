@@ -42,7 +42,7 @@ local function cfg() return ns.Config:Get("unitframes") end
 local function style() return cfg().style end
 
 -- Resolves the parts of one frame; every lookup guarded.
-local function parts(key)
+local function resolveParts(key)
     if key == "player" then
         local f = PlayerFrame
         if not Skin.IsWidget(f) then return end
@@ -86,6 +86,32 @@ end
 
 local KEYS = { "player", "target", "tot" }
 
+-- Parts are resolved once and kept (performance review 01.12.2026: paint ran on every colour
+-- hook and target change and built six tables each time); Apply and entering the world resolve
+-- them again.
+local partsCache = {}
+local function parts(key)
+    local p = partsCache[key]
+    if p == nil then
+        p = resolveParts(key) or false
+        partsCache[key] = p
+    end
+    return p or nil
+end
+local function forgetParts() wipe(partsCache) end
+
+-- Colour tables per class and power token, made once (no table per paint).
+local classCache, powerCache = {}, {}
+local function classTable(class)
+    local t = classCache[class]
+    if t == nil then
+        local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        t = c and { c.r, c.g, c.b } or false
+        classCache[class] = t
+    end
+    return t or nil
+end
+
 local function classColor(unit)
     if unit ~= "player" then
         local isPlayer = UnitIsPlayer(unit)
@@ -93,8 +119,7 @@ local function classColor(unit)
     end
     local _, class = UnitClass(unit)
     if not class or ns.IsSecret(class) then return nil end
-    local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-    return c and { c.r, c.g, c.b }
+    return classTable(class)
 end
 
 -- Borometer frame without class colour: the reaction in the theme's quiet tones.
@@ -116,9 +141,13 @@ local function powerColor(unit)
     local _, token = UnitPowerType(unit)
     if token == nil or ns.IsSecret(token) then return Theme.seriesRest end
     if POWER[token] and cfg().powerColor ~= "blizzard" then return POWER[token] end
-    local c = PowerBarColor and PowerBarColor[token]
-    if type(c) ~= "table" or not c.r then return Theme.seriesRest end
-    return { c.r, c.g, c.b }
+    local t = powerCache[token]
+    if t == nil then
+        local c = PowerBarColor and PowerBarColor[token]
+        t = (type(c) == "table" and c.r) and { c.r, c.g, c.b } or false
+        powerCache[token] = t
+    end
+    return t or Theme.seriesRest
 end
 
 -- Flat bar texture for the Borometer frame. Blizzard re-sets the texture (power type change,
@@ -132,6 +161,7 @@ local function flatten(bar)
 end
 
 -- Colours one bar after Blizzard's own SetStatusBarColor (r, g, b are Blizzard's, may be nil).
+local gradLo, gradHi  -- reused colour objects for the gradient texture
 local function paint(key, which, r, g, b)
     local p = parts(key)
     if not p then return end
@@ -158,8 +188,11 @@ local function paint(key, which, r, g, b)
         tex:SetDesaturated(not style())
         if style() and o.barTexture == "gradient" then
             tex:SetVertexColor(1, 1, 1, 1)
-            tex:SetGradient("VERTICAL", CreateColor(c[1] * 0.7, c[2] * 0.7, c[3] * 0.7, 1),
-                CreateColor(math.min(1, c[1] * 1.15), math.min(1, c[2] * 1.15), math.min(1, c[3] * 1.15), 1))
+            gradLo = gradLo or CreateColor(0, 0, 0, 1)
+            gradHi = gradHi or CreateColor(0, 0, 0, 1)
+            gradLo:SetRGBA(c[1] * 0.7, c[2] * 0.7, c[3] * 0.7, 1)
+            gradHi:SetRGBA(math.min(1, c[1] * 1.15), math.min(1, c[2] * 1.15), math.min(1, c[3] * 1.15), 1)
+            tex:SetGradient("VERTICAL", gradLo, gradHi)
         else
             tex:SetVertexColor(c[1], c[2], c[3], 1)
         end
@@ -346,24 +379,26 @@ end
 
 function M:Apply()
     ns.Combat:Defer(function()
+        forgetParts()
         applyTextSetting()
         for _, key in ipairs(KEYS) do applyFrame(key) end
     end)
 end
 
 -- Colours change with the unit: new target, target's target, entering the world.
-local function onUnitChange()
-    for _, key in ipairs(KEYS) do
-        paint(key, "health")
-        paint(key, "mana")
-        -- Name in class colour follows the unit (a setter on Blizzard's font string, fine in combat).
-        local p = parts(key)
-        if p and style() and cfg().nameColor == "class" and Skin.IsWidget(p.name)
-            and type(p.name.SetTextColor) == "function" then
-            local c = classColor(p.unit) or C.text
-            p.name:SetTextColor(c[1], c[2], c[3], 1)
-        end
+local function repaint(key)
+    paint(key, "health")
+    paint(key, "mana")
+    local p = parts(key)
+    if p and style() and cfg().nameColor == "class" and Skin.IsWidget(p.name)
+        and type(p.name.SetTextColor) == "function" then
+        local c = classColor(p.unit) or C.text
+        p.name:SetTextColor(c[1], c[2], c[3], 1)
     end
+end
+
+local function onUnitChange()
+    for _, key in ipairs(KEYS) do repaint(key) end
 end
 
 local started = false
@@ -372,7 +407,11 @@ function M:OnEnable()
     started = true
     ns.Events:Register("PLAYER_ENTERING_WORLD", self, function() M:Apply() end)
     ns.Events:Register("PLAYER_TARGET_CHANGED", self, onUnitChange)
-    ns.Events:Register("UNIT_TARGET", self, onUnitChange)
+    -- UNIT_TARGET fires for every unit's target change (raid, nameplates): only the target's own
+    -- change touches a frame here, the target of target (performance review 01.12.2026).
+    ns.Events:Register("UNIT_TARGET", self, function(_, _, unit)
+        if unit == "target" then repaint("tot") end
+    end)
     self:Apply()
 end
 

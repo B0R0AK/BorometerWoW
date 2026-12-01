@@ -349,6 +349,7 @@ end
 -- Each pin on its own: one odd frame of another addon must not stop the rest (Questie's icons
 -- stood out again while Foreverwisp's were hidden, 30.11.2026; cause unclear, so the loop no
 -- longer stops at an error, and /bm minimap pins shows the last one).
+local scratch = {}  -- reused candidate set (no table per tick)
 local function filterPins()
     if not Minimap:IsVisible() then return end
     local keep = shape().keep
@@ -356,7 +357,8 @@ local function filterPins()
     local _, my = Minimap:GetCenter()
     local ms = Minimap:GetEffectiveScale()
     local band = (Minimap:GetHeight() or 0) * keep / 2
-    for pin in pairs(pinCandidates({})) do
+    wipe(scratch)
+    for pin in pairs(pinCandidates(scratch)) do
         local ok, err = pcall(checkPin, pin, wide, my, ms, band)
         if not ok then
             pinErrors = pinErrors + 1
@@ -400,7 +402,8 @@ end
 local function pinFilter()
     local wide = ns.Config:Get("minimap").square and shape().keep < 1
     if wide and not pinPoll then
-        pinPoll = ns.Scheduler:Every(0.2, filterPins, M)
+        -- Twice a second is enough for pins moving out of the visible band (was 0.2 s; review 01.12.2026).
+        pinPoll = ns.Scheduler:Every(0.5, filterPins, M)
     elseif not wide and pinPoll then
         ns.Scheduler:Cancel(pinPoll)
         pinPoll = nil

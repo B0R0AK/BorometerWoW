@@ -85,6 +85,11 @@ end
 -- browser, else follows the parent chain to the browser (at most 12 steps).
 local KEYS = { "bg", "track", "thumb" }
 local globalHook = false
+-- The global hook below sees every SetColorTexture of the whole UI. It does work only while the
+-- browser is open (performance review 01.12.2026); textures coloured while it is closed are
+-- caught by the walk on OnShow. Textures found outside the browser are remembered (weak).
+local browserOpen = false
+local outside = setmetatable({}, { __mode = "k" })
 local function inBrowser(tex)
     local browserFrame = ForeverWispBrowser
     if not browserFrame then return false end
@@ -110,7 +115,8 @@ local function hookTextureType()
     if type(index) ~= "table" or type(index.SetColorTexture) ~= "function" then return end
     globalHook = true
     hooksecurefunc(index, "SetColorTexture", function(tex, r, g, b, a)
-        if mapping or recolored[tex] or not inBrowser(tex) then return end
+        if not browserOpen or mapping or recolored[tex] or outside[tex] then return end
+        if not inBrowser(tex) then outside[tex] = true return end
         recolor(tex)
         tex:SetColorTexture(r, g, b, a)  -- runs through the texture's own hook now
     end)
@@ -148,8 +154,10 @@ local function browser(f)
     if Skin.RegisterWindow then Skin.RegisterWindow("ForeverWisp Browser", f, plate) end
     local function look() ns.Debug.Guard("Skin:ForeverWisp", walk, f, 0) end
     ns.Debug.Guard("Skin:ForeverWisp", hookTextureType)
+    browserOpen = f:IsShown() and true or false
     look()
-    f:HookScript("OnShow", look)
+    f:HookScript("OnShow", function() browserOpen = true look() end)
+    f:HookScript("OnHide", function() browserOpen = false end)
     -- Pages are built on first open: look again after clicks while the browser shows.
     ns.Events:Register("GLOBAL_MOUSE_UP", recolored, function()
         if f:IsShown() then C_Timer.After(0, look) end

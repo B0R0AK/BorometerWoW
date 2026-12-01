@@ -73,8 +73,8 @@ local FORMAT = {
 
 -- Slot settings of a frame: designer entry (show, content, place, size).
 local function slot(o, key)
-    local els = type(o.elements) == "table" and o.elements or {}
-    return els[key]
+    local els = o.elements
+    return type(els) == "table" and els[key] or nil
 end
 
 function OF.BuildTexts(f, parent)

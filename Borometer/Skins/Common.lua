@@ -481,7 +481,14 @@ local function lookAll()
     end
     if #awaiting == 0 then ns.Events:UnregisterAll(awaiting) end
 end
-local function later() C_Timer.After(0, lookAll) end
+-- One look per frame however many clicks and key changes arrive (review 01.12.2026).
+local lookPending = false
+local function lookOnce() lookPending = false lookAll() end
+local function later()
+    if lookPending then return end
+    lookPending = true
+    C_Timer.After(0, lookOnce)
+end
 
 function Skin.Await(name, fn)
     if isWidget(_G[name]) then return ns.Debug.Guard("Skin:" .. name, fn, _G[name]) end

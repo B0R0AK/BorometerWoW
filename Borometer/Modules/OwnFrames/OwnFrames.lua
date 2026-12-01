@@ -75,14 +75,30 @@ local function colorMode()
     return o.colorMode or (o.classColor and "class" or "reaction")
 end
 M.ColorMode = colorMode
+-- Party 1-4 share one setting, boss 1-5 another. The key, the defaults and the merge are done once
+-- per setting table (performance review 01.12.2026: this ran on every health and power event and
+-- built a defaults table each time); Apply merges again (a setting cleared to nil gets its default).
+local NORM, DEFAULTS = {}, {}
+local merged = setmetatable({}, { __mode = "k" })
 function M.FrameConfig(key)
-    -- Party 1-4 share one setting, boss 1-5 another.
-    key = key:find("^party") and "party" or (key:find("^boss") and "boss" or key)
+    local k = NORM[key]
+    if not k then
+        k = key:find("^party") and "party" or (key:find("^boss") and "boss" or key)
+        NORM[key] = k
+    end
     local f = cfg().frames
-    f[key] = f[key] or frameDefaults(key)
-    for k, v in pairs(frameDefaults(key)) do if f[key][k] == nil then f[key][k] = v end end
-    return f[key]
+    local t = f[k]
+    if t and merged[t] then return t end
+    DEFAULTS[k] = DEFAULTS[k] or frameDefaults(k)
+    if not t then
+        t = {}
+        f[k] = t
+    end
+    for dk, v in pairs(DEFAULTS[k]) do if t[dk] == nil then t[dk] = v end end
+    merged[t] = true
+    return t
 end
+local function remerge() wipe(merged) end
 
 local frames = {}
 local preview = false  -- preview mode (M.SetPreview, below)
@@ -228,10 +244,13 @@ end
 local function updateThreat(f)
     local edge = f.threatEdge
     if not edge then return end
-    if cfg().threat == false or not UnitExists(f.unit) then edge:Hide() return end
+    if cfg().threat == false or not UnitExists(f.unit) then f.threatLast = nil edge:Hide() return end
     local who, mob = threatUnits(f)
     local status = who and UnitThreatSituation and UnitThreatSituation(who, mob)
-    if not plain(status) or status <= 0 then edge:Hide() return end
+    if not plain(status) or status <= 0 then f.threatLast = nil edge:Hide() return end
+    -- Paint only on a change (the pass runs up to ten times a second in combat).
+    if f.threatLast == status and edge:IsShown() then return end
+    f.threatLast = status
     local r, g, b = 1, 0, 0
     if GetThreatStatusColor then r, g, b = GetThreatStatusColor(status) end
     local c = f.threatColor
@@ -757,6 +776,7 @@ end
 M._disableBlizzard = disableBlizzard  -- for tests
 
 function M:Apply()
+    remerge()
     ns.Combat:Defer(function()
         for _, f in pairs(frames) do
             layout(f)
@@ -864,12 +884,19 @@ function M:OnEnable()
         if unit == "target" and frames.tot then updateAll(frames.tot) end
     end)
     ns.Events:Register("PLAYER_ENTERING_WORLD", self, function() for _, f in pairs(frames) do updateAll(f) end end)
-    ns.Events:Register("GROUP_ROSTER_UPDATE", self, function()
-        for k, f in pairs(frames) do if k:find("^party") then updateAll(f) end end
-    end)
-    ns.Events:Register("INSTANCE_ENCOUNTER_ENGAGE_UNIT", self, function()
-        for k, f in pairs(frames) do if k:find("^boss") then updateAll(f) end end
-    end)
+    -- Roster and boss changes come in bursts: one pass per burst (performance review 01.12.2026).
+    local pendingGroup = {}
+    local function groupPass(prefix)
+        pendingGroup[prefix] = nil
+        for k, f in pairs(frames) do if k:find(prefix) then updateAll(f) end end
+    end
+    local function queueGroup(prefix)
+        if pendingGroup[prefix] then return end
+        pendingGroup[prefix] = true
+        C_Timer.After(0.1, function() groupPass(prefix) end)
+    end
+    ns.Events:Register("GROUP_ROSTER_UPDATE", self, function() queueGroup("^party") end)
+    ns.Events:Register("INSTANCE_ENCOUNTER_ENGAGE_UNIT", self, function() queueGroup("^boss") end)
     -- Threat changes come often in combat (every mob, every update): gathered into one pass per
     -- 0.1 s over the shown frames.
     local pending = false
@@ -885,11 +912,26 @@ function M:OnEnable()
     ns.Events:Register("UNIT_THREAT_SITUATION_UPDATE", self, queueThreat)
     ns.Events:Register("UNIT_THREAT_LIST_UPDATE", self, queueThreat)
     ns.Events:Register("PLAYER_REGEN_ENABLED", self, queueThreat)
-    -- The target of target has no unit events of its own: a light poll, only while it shows.
+    -- The target of target has no unit events of its own: a light poll, only while it shows. Each
+    -- tick only health and power; the full update (name, portrait, auras) when the unit changes:
+    -- a plain GUID compared, a secret one every fourth tick (performance review 01.12.2026).
+    local function totTick(f)
+        local g = UnitGUID and UnitGUID(f.unit)
+        local changed
+        if g ~= nil and not ns.IsSecret(g) then
+            changed = g ~= f.lastGUID
+            f.lastGUID = g
+        else
+            f.tick = (f.tick or 0) + 1
+            changed = f.tick % 4 == 0
+            f.lastGUID = nil
+        end
+        if changed then updateAll(f) else updateHealth(f) updatePower(f) end
+    end
     local tot = frames.tot
     if tot then
         tot:HookScript("OnShow", function(self)
-            if not self.poll then self.poll = ns.Scheduler:Every(0.25, function() updateAll(self) end, M) end
+            if not self.poll then self.poll = ns.Scheduler:Every(0.25, function() totTick(self) end, M) end
         end)
         tot:HookScript("OnHide", function(self)
             if self.poll then ns.Scheduler:Cancel(self.poll) self.poll = nil end

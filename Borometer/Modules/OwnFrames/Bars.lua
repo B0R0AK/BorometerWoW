@@ -137,35 +137,80 @@ end
 -- entry as e.spells. Until then the typed ID alone counts.
 local SCAN_STEP = 20000
 OF.SCAN_MAX = 1400000  -- highest spell ID scanned (tests lower it)
-local scans = {}  -- spell id -> list of entries waiting
+-- One shared scan for every spell waiting (performance review 01.12.2026): each step looks at the
+-- IDs once and matches them against all waiting names; a step stops after about 3 ms
+-- (debugprofilestop) or SCAN_STEP IDs. Results are kept account-wide per client build
+-- (BorometerDB.rankCache), so a spell is scanned once, not on every login.
+local waiting = {}   -- name -> { id = first id, found = { ids }, entries = { e, ... } }
+local scanning, scanPos = false, 1
 local function nameOf(id)
     local n = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
     if n == nil and GetSpellInfo then n = GetSpellInfo(id) end
     return (type(n) == "string" and not ns.IsSecret(n)) and n or nil
 end
 
+local function rankCache()
+    local db = BorometerDB
+    if type(db) ~= "table" then return nil end
+    local build = select(4, GetBuildInfo and GetBuildInfo() or 0) or 0
+    if type(db.rankCache) ~= "table" or db.rankCache.build ~= build then db.rankCache = { build = build, ids = {} } end
+    return db.rankCache.ids
+end
+
+local function finishScan()
+    local cache = rankCache()
+    for _, w in pairs(waiting) do
+        if cache then cache[w.id] = w.found end
+        for _, e in ipairs(w.entries) do e.spells, e.spellsOf = w.found, e.spell end
+    end
+    wipe(waiting)
+    scanning = false
+    if OF.Apply then OF:Apply() end
+end
+
+local function scanStep()
+    if InCombatLockdown() then ns.Scheduler:After(1, scanStep) return end
+    local clock = debugprofilestop
+    local t0 = clock and clock()
+    local last = math.min(OF.SCAN_MAX, scanPos + SCAN_STEP - 1)
+    local sid = scanPos
+    while sid <= last do
+        local n = nameOf(sid)
+        local w = n and waiting[n]
+        if w and sid ~= w.id then w.found[#w.found + 1] = sid end
+        sid = sid + 1
+        if clock and sid % 500 == 0 and clock() - t0 > 3 then break end
+    end
+    scanPos = sid
+    if scanPos <= OF.SCAN_MAX then ns.Scheduler:After(0, scanStep) return end
+    finishScan()
+end
+
 function OF.ScanRanks(e)
     local id = e.spell
     if type(id) ~= "number" then return end
     if type(e.spells) == "table" and e.spellsOf == id then return end
-    if scans[id] then table.insert(scans[id], e) return end
+    local cache = rankCache()
+    if cache and cache[id] then
+        e.spells, e.spellsOf = cache[id], id
+        return
+    end
     local name = nameOf(id)
     if not name then return end
-    scans[id] = { e }
-    local found, i = { id }, 1
-    local function step()
-        if InCombatLockdown() then ns.Scheduler:After(1, step) return end
-        local last = math.min(OF.SCAN_MAX, i + SCAN_STEP - 1)
-        for sid = i, last do
-            if sid ~= id and nameOf(sid) == name then found[#found + 1] = sid end
-        end
-        i = last + 1
-        if i <= OF.SCAN_MAX then ns.Scheduler:After(0, step) return end
-        for _, w in ipairs(scans[id]) do w.spells, w.spellsOf = found, id end
-        scans[id] = nil
-        if OF.Apply then OF:Apply() end
+    local w = waiting[name]
+    if w then
+        for _, x in ipairs(w.entries) do if x == e then return end end
+        w.entries[#w.entries + 1] = e
+    else
+        waiting[name] = { id = id, found = { id }, entries = { e } }
     end
-    ns.Scheduler:After(0, step)
+    -- A name added while a scan runs: start over so it sees every ID (rare: typing a second
+    -- spell within the two seconds of a scan).
+    scanPos = 1
+    if not scanning then
+        scanning = true
+        ns.Scheduler:After(0, scanStep)
+    end
 end
 
 -- Map of spell IDs a filter takes: all known ranks, else the typed ID (and start the scan).

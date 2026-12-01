@@ -304,7 +304,12 @@ Enum = { StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 },
     SecondsFormatterInterval = { Seconds = 0, Minutes = 1, Hours = 2, Days = 3 },
     PowerType = { Mana = 0, Energy = 3, ComboPoints = 4, Runes = 5, SoulShards = 7, HolyPower = 9, Chi = 12,
         ArcaneCharges = 16, Essence = 19 } }
-function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a } end
+function CreateColor(r, g, b, a)
+    local c = { r = r, g = g, b = b, a = a }
+    function c:SetRGBA(r2, g2, b2, a2) self.r, self.g, self.b, self.a = r2, g2, b2, a2 end
+    function c:GetRGBA() return self.r, self.g, self.b, self.a end
+    return c
+end
 FAILED, INTERRUPTED = "Failed", "Interrupted"
 AuraContainerSortMethod = { Default = 0, BigDefensive = 1, UnitFrameDebuff = 2, ImportantOnly = 3, Expiration = 4 }
 AnchorUtil = { FlowDirection = { Left = -1, Right = 1, Up = 1, Down = -1 } }

@@ -272,4 +272,5 @@ for _, e in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED", "PARTY_LEAD
     ns.Events:Register(e, owner, queue)
 end
 -- The ready check marks stay a few seconds after it ends, like Blizzard's.
-ns.Events:Register("READY_CHECK_FINISHED", owner, function() C_Timer.After(6, queue) end)
+-- Own owner: a second handler under the same owner replaced the first (review 01.12.2026).
+ns.Events:Register("READY_CHECK_FINISHED", {}, function() C_Timer.After(6, queue) end)

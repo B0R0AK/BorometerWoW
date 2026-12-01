@@ -94,11 +94,17 @@ end
 local compact = setmetatable({}, { __mode = "k" })
 local MEMBER = { "^CompactRaidFrame%d", "^CompactRaidGroup%dMember%d", "^CompactPartyFrameMember%d" }
 
+local memberCache = setmetatable({}, { __mode = "k" })  -- frame -> bool (names do not change)
 local function isMember(frame)
+    local known = memberCache[frame]
+    if known ~= nil then return known end
+    local ok = false
     local name = type(frame.GetName) == "function" and frame:GetName()
-    if type(name) ~= "string" then return false end
-    for _, p in ipairs(MEMBER) do if name:find(p) then return true end end
-    return false
+    if type(name) == "string" then
+        for _, p in ipairs(MEMBER) do if name:find(p) then ok = true break end end
+    end
+    memberCache[frame] = ok
+    return ok
 end
 
 local function attach(frame, unit)
@@ -130,9 +136,11 @@ local function attach(frame, unit)
                 if hd then pcall(hd.container.SetAuraGroupLayout, hd.container, GROUP, (layoutOf(self))) end
             end)
         end)
-    else
+    elseif holder.unit ~= unit then
+        -- Only on a real change (Blizzard calls SetUnit for the same unit too).
         pcall(holder.container.SetUnit, holder.container, unit)
     end
+    holder.unit = unit
     holder:SetShown((cfg().enabled and cfg().raid ~= false and unit ~= nil) and true or false)
 end
 
