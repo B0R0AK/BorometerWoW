@@ -75,7 +75,7 @@ local function paintTab(tab, selected)
     if isWidget(fs) then
         -- One role for all states: the width Blizzard measured for the tab stays right (a bolder
         -- selected tab cut its name to "Gene...", tested 01.12.2026).
-        Theme:SetRole(fs, "labelBold", (p.selected or p.over) and C.lite or C.dim)
+        Theme:SetRole(fs, "labelBold", (p.selected or p.over) and C.lite or C.text)
     end
 end
 
@@ -90,6 +90,16 @@ local function skinTab(tab)
     p.mark:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 10, 1)
     p.mark:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -10, 1)
     tabParts[tab] = p
+    -- Blizzard fades the tabs to 0.2-0.4 when the pointer is away; in the head band that left
+    -- them almost invisible (tested 01.12.2026). They stay fully drawn, the text colour carries
+    -- selected / quiet.
+    hooksecurefunc(tab, "SetAlpha", function(self, a)
+        if p.busy or (a or 1) >= 1 then return end
+        p.busy = true
+        self:SetAlpha(1)
+        p.busy = false
+    end)
+    tab:SetAlpha(1)
     tab:HookScript("OnEnter", function(self) p.over = true paintTab(self, p.selected) end)
     tab:HookScript("OnLeave", function(self) p.over = false paintTab(self, p.selected) end)
     paintTab(tab)

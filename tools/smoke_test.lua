@@ -3024,6 +3024,8 @@ test("chat: Blizzard's chat window, tab and input in BoroUI's look; fade goes to
     bg:SetAlpha(0.25)  -- Blizzard fades the chat in
     assert(bg:GetAlpha() == 0, "stays hidden")
     assert(tab.Left:GetAlpha() == 0, "tab art hidden")
+    tab:SetAlpha(0.2)  -- Blizzard fades the tab when the pointer leaves
+    assert(tab:GetAlpha() == 1, "tab stays readable in the head band")
 end)
 
 test("bags: empty slots without the bag picture, crop back on an item", function()
