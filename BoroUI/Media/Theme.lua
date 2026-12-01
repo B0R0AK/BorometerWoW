@@ -108,6 +108,9 @@ Theme.minimapShape = {
     square = { mask = Theme.bar, keep = 1 },
     ["43"] = { mask = MEDIA .. "mask43.tga", keep = 0.75 },
     ["169"] = { mask = MEDIA .. "mask169.tga", keep = 0.5625 },
+    -- Added 01.12.2026 (wish: better ultrawide maps): 2:1 and 21:9.
+    ["21"] = { mask = MEDIA .. "mask21.tga", keep = 0.5 },
+    ["219"] = { mask = MEDIA .. "mask219.tga", keep = 110 / 256 },
 }
 
 -- Applies a type role to a FontString: font, size, ink, contour and the dark shadow every text has.

@@ -3575,6 +3575,37 @@ test("holder: chat stays in its parent, meter keeps Blizzard's Edit Mode box", f
     assert(meter:GetParent() ~= UIParent, "meter in its holder")
 end)
 
+test("minimap redesign: 2:1 and 21:9 shapes, accent line, zone name fits, map scale", function()
+    local o = ns.Config:Get("minimap")
+    local mm = ns:GetModule("Minimap")
+    o.shape = "219"
+    mm:Apply()
+    assert(Minimap.mask == ns.Theme.minimapShape["219"].mask, "21:9 mask")
+    o.shape = "21"
+    mm:Apply()
+    assert(Minimap.mask == ns.Theme.minimapShape["21"].mask, "2:1 mask")
+    o.shape = "square"
+    o.accentLine = "gold"
+    mm:Apply()
+    o.accentLine = "none"
+    mm:Apply()
+    o.accentLine = "gold"
+    local created = not MinimapZoneText
+    MinimapZoneText = MinimapZoneText or CreateFrame("Frame"):CreateFontString()
+    do
+        local gw = MinimapZoneText.GetStringWidth
+        MinimapZoneText.GetWidth = function() return 100 end
+        MinimapZoneText.GetStringWidth = function(self) return (self.font and self.font[2] or 15) * 10 end
+        local gu = MinimapZoneText.GetUnboundedStringWidth
+        MinimapZoneText.GetUnboundedStringWidth = MinimapZoneText.GetStringWidth
+        ns:GetModule("Minimap").FitZone()
+        assert(MinimapZoneText.font[2] <= 10, "zone name shrinks to fit: " .. tostring(MinimapZoneText.font[2]))
+        MinimapZoneText.GetStringWidth, MinimapZoneText.GetWidth, MinimapZoneText.GetUnboundedStringWidth = gw, nil, gu
+    end
+    if created then MinimapZoneText = nil end
+    mm:Apply()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

@@ -34,6 +34,12 @@ ns.Config:Register("minimap", {
     -- Added 01.12.2026 (wish: zone name in the middle, map icons bigger or smaller):
     zoneAlign = "side",     -- side (beside the tracking button) | center (middle of the head band)
     iconScale = 1,          -- size of the icons on the map (own frame only; Takeover.lua)
+    -- Added 01.12.2026 (redesign: header, accents, more settings):
+    headStyle = "band",     -- band (metal band) | dark (pitch) | glass (see-through)
+    headButtons = "plates", -- plates (BoroUI control plates behind tracking, calendar, compartment) | plain
+    accentLine = "gold",    -- none | gold | class | zone (PvP colour of the zone): a line between band and map
+    zoneFit = true,         -- the zone name shrinks to fit instead of ending in "..."
+    mapZoom = 0,            -- the map's scale: Blizzard's zoom step 0 (widest) to 5, also after auto zoom-out
 })
 
 -- Head band of the map card (tracking, zone, clock, calendar, compartment); height from settings.
@@ -768,6 +774,7 @@ local function layoutHead()
                 MinimapZoneText:SetPoint("RIGHT", zone, "RIGHT", -2, 0)
                 MinimapZoneText:SetJustifyH(ns.Config:Get("minimap").headMirror and "RIGHT" or "LEFT")
             end
+            M.FitZone()
         end
     end)
 end
@@ -839,6 +846,7 @@ styleHeader = function()
         end
     end
     if cluster and Skin.IsWidget(cluster.Tracking) then Skin.Hide(cluster.Tracking.Background) end
+    M.FitZone()
 end
 
 styleClock = function()
@@ -870,7 +878,95 @@ styleCard = function()
             plate:SetRing(ring)
         end
     end
+    -- Head band style (redesign 01.12.2026): metal band, dark, or see-through glass.
+    if M.headPlate then
+        local hs = o.headStyle or "band"
+        if hs == "dark" then M.headPlate:SetFill(C.pitch, o.cardAlpha or 1)
+        elseif hs == "glass" then M.headPlate:SetFill(C.pitch, 0.35 * (o.cardAlpha or 1)) end
+        if M.headPlate.lit then M.headPlate.lit:SetShown(hs == "band") end
+    end
     if head then head:SetHeight(HEAD()) end
+    M.PaintAccent()
+    M.PaintButtons()
+end
+
+-- Accent line between head band and map (redesign 01.12.2026): gold, class colour or the zone's
+-- PvP colour (the colour Blizzard gives the zone name: friendly, contested, hostile, sanctuary).
+local accent
+function M.PaintAccent()
+    if not head then return end
+    local o = ns.Config:Get("minimap")
+    if not accent then
+        accent = head:CreateTexture(nil, "OVERLAY")
+        accent:SetTexture(Theme.bar)
+        accent:SetHeight(2)
+    end
+    accent:ClearAllPoints()
+    local edge = o.headPos == "bottom" and "TOP" or "BOTTOM"
+    accent:SetPoint(edge .. "LEFT", head, edge .. "LEFT", 1, 0)
+    accent:SetPoint(edge .. "RIGHT", head, edge .. "RIGHT", -1, 0)
+    local mode = o.accentLine or "gold"
+    local c
+    if mode == "gold" then c = C.gold
+    elseif mode == "class" then
+        local _, class = UnitClass("player")
+        local cc = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        if cc then c = { cc.r, cc.g, cc.b } end
+    elseif mode == "zone" and type(GetZonePVPInfo) == "function" then
+        local kind = GetZonePVPInfo()
+        local map = { sanctuary = { 0.41, 0.8, 0.94 }, arena = { 1, 0.1, 0.1 }, hostile = { 1, 0.1, 0.1 },
+            friendly = { 0.1, 1, 0.1 }, contested = { 1, 0.7, 0 }, combat = { 1, 0.1, 0.1 } }
+        c = map[kind or ""] or C.lite
+    end
+    accent:SetShown(c ~= nil)
+    if c then accent:SetVertexColor(c[1], c[2], c[3], 0.9) end
+end
+
+-- Head band buttons on BoroUI's control plates (tracking, calendar, compartment).
+local buttonPlates = {}
+function M.PaintButtons()
+    local on = ns.Config:Get("minimap").headButtons ~= "plain"
+    local cluster = MinimapCluster
+    for _, b in ipairs({ cluster and cluster.Tracking, GameTimeFrame, AddonCompartmentFrame }) do
+        if Skin.IsWidget(b) then
+            local p = buttonPlates[b]
+            if not p and on then
+                local w = b:GetWidth() or 20
+                p = Theme:Plate(b, { radius = Theme.radius.control, grad = Theme.grad.lift2, ring = C.ctlEdge,
+                    inset = w > 24 and math.floor((w - 22) / 2) or -1, layer = "BACKGROUND" })
+                b:HookScript("OnEnter", function() if p.on then p:SetFill(Theme.grad.lift3) p:SetRing(C.ctlEdgeHi) end end)
+                b:HookScript("OnLeave", function() if p.on then p:SetFill(Theme.grad.lift2) p:SetRing(C.ctlEdge) end end)
+                buttonPlates[b] = p
+            end
+            if p then
+                p.on = on
+                p:SetShown(on)
+            end
+        end
+    end
+end
+
+-- The zone name fits the space (redesign 01.12.2026: "Valley of Ho..."): it shrinks down to 9 pt
+-- before Blizzard would end it with "...".
+function M.FitZone()
+    local o = ns.Config:Get("minimap")
+    local t = MinimapZoneText
+    if not (o.zoneFit ~= false and Skin.IsWidget(t)) then return end
+    local face = ns.Look and ns.Look:FontPath(o.zoneFont) or Theme.display
+    local size = o.zoneSize or Theme.fs.md
+    local w = t:GetWidth() or 0
+    if w <= 0 then return end
+    local function width()
+        if t.GetUnboundedStringWidth then return t:GetUnboundedStringWidth() or 0 end
+        return t:GetStringWidth() or 0
+    end
+    t:SetFont(face, size, Theme:Flags("OUTLINE"))
+    local sw = width()
+    while sw > w and size > 9 do
+        size = size - 0.5
+        t:SetFont(face, size, Theme:Flags("OUTLINE"))
+        sw = width()
+    end
 end
 
 -- Mouse wheel zoom is Blizzard's (MinimapMixin:OnMouseWheel); the switch only turns the wheel off.
@@ -879,10 +975,11 @@ local zoomGen = 0  -- only the last zoom change's timer acts
 local function onZoom()
     local sec = ns.Config:Get("minimap").autoZoom or 0
     zoomGen = zoomGen + 1
-    if sec <= 0 or (Minimap:GetZoom() or 0) == 0 then return end
+    local base = ns.Config:Get("minimap").mapZoom or 0
+    if sec <= 0 or (Minimap:GetZoom() or 0) == base then return end
     local gen = zoomGen
     ns.Scheduler:After(sec, function()
-        if gen == zoomGen and (Minimap:GetZoom() or 0) > 0 then Minimap:SetZoom(0) end
+        if gen == zoomGen and (Minimap:GetZoom() or 0) ~= base then Minimap:SetZoom(base) end
     end)
 end
 
@@ -956,6 +1053,19 @@ function M:OnEnable()
     end
     M:Apply()
     ns.Events:Register("MINIMAP_UPDATE_ZOOM", M, onZoom)
+    -- The zone name fits again and the zone accent follows whenever Blizzard writes the name.
+    if Skin.IsWidget(MinimapZoneText) then
+        hooksecurefunc(MinimapZoneText, "SetText", function()
+            ns.Debug.Guard("Minimap", M.FitZone)
+            ns.Debug.Guard("Minimap", M.PaintAccent)
+        end)
+    end
+    -- The map's scale (zoom step) once the world is in.
+    local zoomOwner = {}
+    ns.Events:Register("PLAYER_ENTERING_WORLD", zoomOwner, function()
+        local z = ns.Config:Get("minimap").mapZoom or 0
+        if z > 0 and Minimap.SetZoom then Minimap:SetZoom(math.min(z, (Minimap.GetZoomLevels and Minimap:GetZoomLevels() or 6) - 1)) end
+    end)
     for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
         ns.Events:Register(e, M, function() C_Timer.After(0, situationAlpha) end)
     end

@@ -34,7 +34,8 @@ local function build()
     local h = UI.FieldHead(panel, "Form")
     h:SetPoint("TOPLEFT", PAD, y)
     y = y - 24
-    local shape = UI.Choice(panel, { { "square", "Quadrat" }, { "43", "Rechteck 4:3" }, { "169", "Breit 16:9" } },
+    local shape = UI.Choice(panel, { { "square", "Quadrat" }, { "43", "4:3" }, { "169", "16:9" }, { "21", "2:1" },
+        { "219", "21:9" } },
         function() return cfg().shape end, function(v) cfg().shape = v end, apply)
     shape:SetPoint("TOPLEFT", PAD, y)
     controls[#controls + 1] = shape
@@ -148,6 +149,10 @@ local function build()
     row("Größe der Karte", UI.Stepper(panel, getter("mapSize"), setter("mapSize"), 120, 480, 10, px, onChange))
     row("Skalierung", UI.Stepper(panel, getter("mapScale"), setter("mapScale"), 0.5, 2, 0.05, pct, onChange))
     row("Symbole auf der Karte", UI.Stepper(panel, getter("iconScale"), setter("iconScale"), 0.6, 2, 0.05, pct, onChange))
+    row("Maßstab der Karte", UI.Stepper(panel, getter("mapZoom"), setter("mapZoom"), 0, 5, 1,
+        function(v) return v == 0 and L("Weit") or ("%s %d"):format(L("Zoom"), v) end, function()
+            if Minimap.SetZoom then Minimap:SetZoom(ns.Config:Get("minimap").mapZoom or 0) end
+        end))
     local mover = UI.Button(panel, "Verschieben", 120, function()
         if ns.Hub then ns.Hub:ToggleMovers() end
     end)
@@ -157,6 +162,13 @@ local function build()
 
     section("Aussehen")
     row("Höhe der Kopfleiste", UI.Stepper(panel, getter("headHeight"), setter("headHeight"), 18, 40, 1, px, onChange))
+    row("Kopfleiste", UI.Choice(panel, { { "band", "Metall" }, { "dark", "Dunkel" }, { "glass", "Glas" } },
+        getter("headStyle"), setter("headStyle"), onChange))
+    row("Akzentlinie", UI.Choice(panel, { { "none", "Aus" }, { "gold", "Gold" }, { "class", "Klasse" }, { "zone", "Zonenfarbe" } },
+        getter("accentLine"), setter("accentLine"), onChange))
+    row("Knöpfe im Kopf", UI.Choice(panel, { { "plates", "Auf Flächen" }, { "plain", "Schlicht" } },
+        getter("headButtons"), setter("headButtons"), onChange))
+    check("Zonenname verkleinern, statt ihn abzuschneiden", getter("zoneFit"), setter("zoneFit"))
     row("Schrift des Zonennamens", UI.Dropdown(panel, 200, fontChoices, getter("zoneFont"), setter("zoneFont"), onChange,
         function(k) return ns.Look:FontPath(k) end))
     row("Zonenname", UI.Choice(panel, { { "side", "Neben den Knöpfen" }, { "center", "Mittig" } },
