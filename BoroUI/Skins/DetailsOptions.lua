@@ -78,9 +78,45 @@ local function skinWidget(f)
     end
 end
 
+-- Labels: Details writes many in its yellow (227, 186, 4), BoroUI keeps gold for selection and
+-- numbers (Glut rule): yellows become the text ink, also when Details sets them again. The face
+-- becomes BoroUI's text face at Details' size.
+local function isYellow(r, g, b) return type(r) == "number" and r > 0.75 and g > 0.55 and b < 0.35 end
+local function onTextColor(fs, r, g, b, a)
+    if busy or not isYellow(r, g, b) then return end
+    busy = true
+    fs:SetTextColor(C.text[1], C.text[2], C.text[3], a or 1)
+    busy = false
+end
+local texts = setmetatable({}, { __mode = "k" })
+local function skinText(fs)
+    if texts[fs] then return end
+    texts[fs] = true
+    local ok, face, size, flags = pcall(fs.GetFont, fs)
+    if ok and face and size and face ~= Theme.display then
+        pcall(fs.SetFont, fs, Theme.body, size, flags or "")
+    end
+    hooksecurefunc(fs, "SetTextColor", onTextColor)
+    local ok2, r, g, b, a = pcall(fs.GetTextColor, fs)
+    if ok2 then onTextColor(fs, r, g, b, a) end
+end
+
+-- The preview of a Details window inside the options shows Details as it is: left alone.
+local function isPreview(f)
+    if f.instance or f._instance then return true end
+    local ok, name = pcall(f.GetName, f)
+    return ok and type(name) == "string" and name:find("Preview", 1, true) ~= nil
+end
+
 local function walk(f, depth)
-    if depth > 9 or not isWidget(f) then return end
+    if depth > 9 or not isWidget(f) or isPreview(f) then return end
     skinWidget(f)
+    local okR, regions = pcall(function() return { f:GetRegions() } end)
+    if okR then
+        for _, rg in ipairs(regions) do
+            if type(rg) == "table" and rg.IsObjectType and rg:IsObjectType("FontString") then skinText(rg) end
+        end
+    end
     local ok, kids = pcall(function() return { f:GetChildren() } end)
     if ok then
         for _, ch in ipairs(kids) do walk(ch, depth + 1) end
