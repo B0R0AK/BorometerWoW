@@ -167,6 +167,16 @@ end
 -- Buttons: a square control plate behind each, the icon stays Blizzard's.
 local function skinButton(b)
     if not isWidget(b) or not Skin.Once(b) then return end
+    -- The social button is a picture with its own dark frame; a plate behind it only darkened the
+    -- look (tested 01.12.2026). It keeps Blizzard's picture, at full brightness.
+    if b == rawget(_G, "QuickJoinToastButton") then
+        local t = b.FriendsButton
+        if isWidget(t) then
+            t:SetDesaturated(false)
+            t:SetVertexColor(1, 1, 1, 1)
+        end
+        return
+    end
     -- Channel and voice buttons carry the icon apart from the button art (chatframe-button-up,
     -- -down, -highlight): the art goes, BoroUI's plate takes its place, the icon stays.
     if isWidget(b.Icon) then
@@ -203,7 +213,7 @@ local function placeCard(cf)
     if not k then return end
     local bf = cf.buttonFrame
     local side = (isWidget(bf) and bf:IsShown() and bf:GetWidth() or 0)
-    local left, right = -6, 6
+    local left, right = -6, 10  -- the scroll bar and its arrows sit inside the card on the right
     if side > 0 then
         if cf.buttonSide == "right" then right = right + side + 2 else left = left - side - 2 end
     end
@@ -294,6 +304,23 @@ local function skinFrame(cf)
     end
     skinTab(_G[name .. "Tab"])
     skinEdit(_G[name .. "EditBox"], name .. "EditBox")
+    -- The input under the card, as wide as it (Blizzard's sat a little left and ran past the
+    -- card on the right, tested 01.12.2026). Blizzard places it again (chat style, focus): a
+    -- post-hook puts it back.
+    local box = _G[name .. "EditBox"]
+    if isWidget(box) then
+        local busy = false
+        local function placeBox()
+            if busy or not k.card then return end
+            busy = true
+            box:ClearAllPoints()
+            box:SetPoint("TOPLEFT", k.card, "BOTTOMLEFT", 0, -4)
+            box:SetPoint("TOPRIGHT", k.card, "BOTTOMRIGHT", 0, -4)
+            busy = false
+        end
+        hooksecurefunc(box, "SetPoint", function() if not busy then placeBox() end end)
+        placeBox()
+    end
     -- The scroll bar on the right and the jump-to-bottom arrow: Blizzard's minimal bar was dark
     -- on the card and faded with the chat (tested 01.12.2026). BoroUI's bar, a lighter thumb,
     -- always drawn.

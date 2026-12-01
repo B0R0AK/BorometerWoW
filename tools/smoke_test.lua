@@ -3504,27 +3504,14 @@ test("meter template Streifen: round icons, texts over a slim bar, window withou
     DMS.ApplyAll()
 end)
 
-test("meter in the corner goes back onto Blizzard's frame in Edit Mode", function()
+test("meter in the corner: BoroUI's meter frame goes there, the window stays on Blizzard's", function()
     local m = ns.Config:Get("meter")
-    local owner = DamageMeter
-    local win = _G.DamageMeterSessionWindow1
-    local active = false
-    EditModeManagerFrame = EditModeManagerFrame or CreateFrame("Frame")
-    local prevActive = EditModeManagerFrame.IsEditModeActive
-    EditModeManagerFrame.IsEditModeActive = function() return active end
+    local h = rawget(_G, "BorometerHolder_meter") or CreateFrame("Frame", "BorometerHolder_meter")
     m.corner = true
     ns.DamageMeterSkin.PlaceCorner()
-    assert(win.points[1][2] == UIParent, "corner")
-    active = true
-    EventRegistry:Trigger("EditMode.Enter")
-    assert(win.points[1][2] == owner and win.points[1][1] == "TOPLEFT", "on Blizzard's frame while editing")
-    ns.DamageMeterSkin.PlaceCorner()
-    assert(win.points[1][2] == owner, "not moved while editing")
-    active = false
-    EventRegistry:Trigger("EditMode.Exit")
-    assert(win.points[1][2] == UIParent, "corner again after Edit Mode")
+    local p = h.points[#h.points]
+    assert(p[1] == "BOTTOMRIGHT" and p[2] == UIParent and p[5] == 104, "holder in the corner")
     m.corner = false
-    EditModeManagerFrame.IsEditModeActive = prevActive
 end)
 
 test("zone map: Blizzard's border off, hairline ring, tab as a head plate", function()

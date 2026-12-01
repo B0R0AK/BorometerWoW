@@ -134,13 +134,16 @@ local function placeBlizzard()
     end)
 end
 
+-- Since 01.12.2026 (second fix) the corner moves BoroUI's meter frame (Holders.lua: Holder_meter,
+-- as large as Blizzard's meter), not the window: a window pulled off its frame could not be
+-- resized any more (Blizzard sizes the window through its frame). The window stays on the frame.
 local function placeCorner()
-    local w = _G.DamageMeterSessionWindow1
-    if not (DMS.Config().corner and Skin.IsWidget(w)) or editing() then return end
+    if not DMS.Config().corner or editing() then return end
+    local h = rawget(_G, "BorometerHolder_meter")
+    if not Skin.IsWidget(h) then return end
     ns.Combat:Defer(function()
-        w:ClearAllPoints()
-        w:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -8, 104)
-        if ns.MeterLink then ns.MeterLink:Apply() end
+        h:ClearAllPoints()
+        h:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -8, 104)
     end)
 end
 DMS.PlaceCorner = placeCorner
