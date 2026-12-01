@@ -386,6 +386,14 @@ local function showPin(pin)
     end
 end
 
+-- A pin's own scale against the minimap's (offsets in SetPoint count in the pin's units).
+local function pinScale(pin)
+    local ok, a = pcall(pin.GetEffectiveScale, pin)
+    local b = Minimap:GetEffectiveScale()
+    if not ok or type(a) ~= "number" or not b or b == 0 then return 1 end
+    return a / b
+end
+
 local function outside(pin, my, ms, band)
     if not pin:IsShown() then return false end
     -- Pins placed by HereBeDragons (Questie, Zygor, TomTom) hang CENTER on the minimap with an
@@ -394,7 +402,9 @@ local function outside(pin, my, ms, band)
     -- one stood over the head band).
     local okP, p, rel, rp, _, oy = pcall(pin.GetPoint, pin, 1)
     if okP and p == "CENTER" and rel == Minimap and rp == "CENTER" and type(oy) == "number" then
-        return math.abs(oy) > band
+        -- The offset counts in the pin's own scale (Questie scales its icons; tested 01.12.2026:
+        -- an envelope at 123 of a band of 115 stood above the head band).
+        return math.abs(oy * pinScale(pin)) > band
     end
     if not my then return false end
     local _, cy = pin:GetCenter()
@@ -415,8 +425,9 @@ local function clampZygorMarker(self, point, rel, relPoint, x, y)
     local keep = shape().keep
     if not o.square or keep >= 1 then return end
     local band = (Minimap:GetHeight() or 0) * keep / 2 - 8
-    if band <= 0 or math.abs(y) <= band then return end
-    local k = band / math.abs(y)
+    local ys = math.abs(y * pinScale(self))
+    if band <= 0 or ys <= band then return end
+    local k = band / ys
     zgvBusy = true
     self:ClearAllPoints()
     self:SetPoint("CENTER", Minimap, "CENTER", x * k, y * k)
@@ -509,7 +520,7 @@ function M:ReportPins()
         if pin:IsVisible() then
             local _, cy = pin:GetCenter()
             local okP, pp, prel, prp, ox, oy = pcall(pin.GetPoint, pin, 1)
-            local d = (okP and pp == "CENTER" and prel == Minimap and type(oy) == "number") and oy
+            local d = (okP and pp == "CENTER" and prel == Minimap and type(oy) == "number") and oy * pinScale(pin)
                 or (cy and my and (cy * pin:GetEffectiveScale() / ms - my)) or nil
             shown[#shown + 1] = { pin = pin, d = d, anchor = okP and ("%s>%s:%s %s,%s"):format(tostring(pp),
                 nameOf(prel), tostring(prp), type(ox) == "number" and ("%.0f"):format(ox) or "?",
