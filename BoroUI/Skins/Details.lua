@@ -9,7 +9,8 @@ local L = ns.L
 -- nothing copied (its code is "All rights reserved"). Details no longer calls a skin's callback,
 -- so BoroUI touches none of its frames: the look comes only from these settings.
 --   window   comb ground, a pitch title bar with Anton, a hairline around (fullborder)
---   rows     flat bars in class colours on a comb lane, BoroUI's text face, no outline
+--   rows     flat bars in class colours under a comb layer (light colours stay readable), on a
+--            comb lane, BoroUI's text face, no outline
 --   chrome   no side bars, no status bar, dimmed menu icons
 -- Fonts and the flat bar go into LibSharedMedia (Details fetches them by name from there).
 -- The skin is chosen in Details' own options ("BoroUI") or for all windows at once in BoroUI's
@@ -68,6 +69,10 @@ local function skinTable()
             hide_icon = true,
             desaturated_menu = true,
             menu_icons_alpha = 0.75,
+            -- Menu icons on the right, the title alone on the left (tested 01.12.2026: on the
+            -- left they lay over the title).
+            menu_anchor = { 16, 1, side = 2 },
+            menu_anchor_down = { 16, -2 },
             color_buttons = rgba(C.dim),
             -- Title bar: pitch with the window's name in Anton.
             titlebar_shown = true,
@@ -100,7 +105,10 @@ local function skinTable()
                 texture_background = BAR,
                 texture_background_class_color = false,
                 fixed_texture_background_color = rgba(comb, 0.9),
-                overlay_color = { 0, 0, 0, 0 },
+                -- The class colour mixed into comb, as in BoroUI's meter: a comb layer over the
+                -- whole row (tested 01.12.2026: the priest's white bar left the white text unread).
+                overlay_texture = BAR,
+                overlay_color = rgba(comb, 0.45),
                 space = { left = 1, right = -2, between = 1 },
                 start_after_icon = true,
                 use_spec_icons = true,
