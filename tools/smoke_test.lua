@@ -3208,6 +3208,29 @@ test("Details: BoroUI skin through Details' own skin interface", function()
     Details = nil
 end)
 
+test("settings: module page, pages gated by other addons or a module that is off", function()
+    local St = ns.Settings
+    local qt = { "questtracker", "Quest-Tracker", "", nil, module = "QuestTracker", addons = { "Questie", "!KalielsTracker" } }
+    assert(St.GateReason(qt) == nil, "nothing loaded: the page shows")
+    local savedLoaded = S.loaded
+    S.loaded = { ["!KalielsTracker"] = true }
+    local why, who = St.GateReason(qt)
+    assert(why == "addon" and who == "!KalielsTracker", "another tracker takes over")
+    -- Questie only gates while its own tracker is on.
+    S.loaded = { Questie = true }
+    Questie = { db = { profile = { trackerEnabled = false } } }
+    assert(St.GateReason(qt) == nil, "Questie without its tracker: page shows")
+    Questie.db.profile.trackerEnabled = true
+    assert(St.GateReason(qt) == "addon", "Questie's tracker on: page gated")
+    Questie, S.loaded = nil, savedLoaded
+    ns.Config:SetModuleEnabled("QuestTracker", false)
+    assert(St.GateReason(qt) == "off", "module off")
+    ns.Config:SetModuleEnabled("QuestTracker", true)
+    -- The module page builds with a switch per module.
+    ns.Settings:Open("modules")
+    ns.Settings:Open("questtracker")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

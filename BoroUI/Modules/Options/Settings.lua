@@ -1029,25 +1029,89 @@ local function buildProfiles()
     return s.finish()
 end
 
+-- Modules (wish 01.12.2026: "einzelne Module ausschalten, damit man andere Addons oder Blizzards
+-- Standardfenster nutzen kann"). A module that is off does not start at the next login: what it
+-- would replace stays Blizzard's (or another addon's). The switch is the profile's module list
+-- (Config:SetModuleEnabled, also /boro module <name> on|off).
+local MODULES = {
+    { "OwnFrames", "Einheitenfenster (BoroUI)", "Spieler, Ziel, Fokus, Gruppe, Boss; aus: Blizzards Fenster" },
+    { "CastBar", "Zauberleisten", "An BoroUIs Einheitenfenstern" },
+    { "UnitFrames", "Skin für Blizzards Einheitenfenster", "Wenn BoroUIs eigene Fenster aus sind" },
+    { "PlayerAuras", "Buffs und Debuffs", "Eigene Buff-Fenster; aus: Blizzards Buff-Leiste" },
+    { "ActionBars", "Aktionsleisten", "Aus: Blizzards Leisten (oder Bartender, Dominos)" },
+    { "Minimap", "Minimap", "Form, Kopfleiste, Knöpfe" },
+    { "MapExtras", "Weltkarte", "Dungeon-Eingänge und Wege in andere Gebiete" },
+    { "QuestTracker", "Quest-Tracker", "Aus: Blizzards Tracker (oder Questie, Kaliel's Tracker)" },
+    { "XPBar", "Erfahrungsbalken", "Eigener Balken für Erfahrung, Ruf und Ehre" },
+    { "DamageMeterSkin", "Damage-Meter-Skin", "Blizzards Meter im BoroUI-Design" },
+    { "MeterVisibility", "Damage Meter: Sichtbarkeit", "Ein- und Ausblenden, Kopf bei Mausberührung" },
+    { "Holders", "Blizzard-Rahmen", "Ort und Skalierung für Blizzards Fenster" },
+    { "RaidControl", "Raid-Steuerung", "Blizzards Gruppenverwaltung als ein Knopf" },
+    { "WindowMover", "Fenster verschieben", "Blizzards Fenster ziehen und ihren Ort merken" },
+    { "UIScale", "UI-Skalierung", "Skalierung unter Blizzards Grenze" },
+    { "Skins", "Skins", "Alle Fenster-Skins, auch Chat, Taschen und Details" },
+}
+Settings.MODULES = MODULES
+
+local startedOn = {}
+local function buildModules()
+    local s, f = sheet(CONTENT_W)
+    local Cfg = ns.Config
+    s.section("Module", "Aus = BoroUI lässt diesen Teil in Ruhe; es gilt Blizzards Standard oder ein anderes Addon")
+    local known = {}
+    local function add(name, label, desc)
+        known[name] = true
+        if startedOn[name] == nil then startedOn[name] = Cfg:IsModuleEnabled(name) end
+        local c = s.check(label, function() return Cfg:IsModuleEnabled(name) end,
+            function(v) Cfg:SetModuleEnabled(name, v) end)
+        c.Refresh0 = c.Refresh
+        function c:Refresh() self:Refresh0(Cfg:IsModuleEnabled(name) ~= startedOn[name] and L("nach /reload") or nil) end
+        s.note(desc)
+    end
+    for _, m in ipairs(MODULES) do
+        if ns.modules[m[1]] then add(m[1], m[2], m[3]) end
+    end
+    -- Modules added later and not yet in the list.
+    local rest = {}
+    for name in pairs(ns.modules) do if not known[name] and name ~= "Dummy" then rest[#rest + 1] = name end end
+    table.sort(rest)
+    for _, name in ipairs(rest) do add(name, name, "") end
+    s.skip(8)
+    s.button("Neu laden", 140, ReloadUI)
+    s.skip(34)
+    return s.finish()
+end
+
 PAGES = {
     { header = "Grundlagen" },
     { "general", "Allgemein", "Sprache, Skalierung, Blizzard ausblenden, Rahmen", buildGeneral },
     { "look", "Aussehen", "Schrift, Kontur, Akzentfarbe, Flächen (nach dem Neuladen)", buildLook },
     { "profiles", "Profile", "Profil je Charakter, kopieren, Import und Export", buildProfiles },
+    { "modules", "Module", "Teile von BoroUI an- und ausschalten", buildModules },
     { header = "BoroUI-Anzeigen" },
-    { "ownframes", "Einheitenfenster", "BoroUIs Spieler-, Ziel- und Fokusfenster", buildOwnFrames },
-    { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter", buildAuraLook },
-    { "actionbars", "Aktionsleisten", "Ort, Spalten, Größe, Abstand, Schrift", buildActionBars },
-    { "minimap", "Minimap", "Form, Kopfleiste, Knöpfe", function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end },
-    { "questtracker", "Quest-Tracker", "Eigener Tracker und Blizzards Tracker", buildQuestTracker },
-    { "xpbar", "Erfahrungsbalken", "Größe, Text, Farbe", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end },
+    { "ownframes", "Einheitenfenster", "BoroUIs Spieler-, Ziel- und Fokusfenster", buildOwnFrames ,
+        module = "OwnFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" } },
+    { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter", buildAuraLook ,
+        module = "PlayerAuras", addons = { "ElvUI" } },
+    { "actionbars", "Aktionsleisten", "Ort, Spalten, Größe, Abstand, Schrift", buildActionBars ,
+        module = "ActionBars", addons = { "Bartender4", "Dominos", "ElvUI" } },
+    { "minimap", "Minimap", "Form, Kopfleiste, Knöpfe", function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end ,
+        module = "Minimap", addons = { "SexyMap", "BasicMinimap", "ElvUI" } },
+    { "questtracker", "Quest-Tracker", "Eigener Tracker und Blizzards Tracker", buildQuestTracker ,
+        module = "QuestTracker", addons = { "Questie", "!KalielsTracker", "KalielsTracker" } },
+    { "xpbar", "Erfahrungsbalken", "Größe, Text, Farbe", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end ,
+        module = "XPBar", addons = {} },
     { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
-        function() return ns.MeterOptions and ns.MeterOptions:Frame() end },
+        function() return ns.MeterOptions and ns.MeterOptions:Frame() end ,
+        module = "DamageMeterSkin", addons = {} },
     { header = "Blizzard" },
-    { "holders", "Blizzard-Rahmen", "Blizzards Rahmen mit Ort und Skalierung von BoroUI", buildHolders },
+    { "holders", "Blizzard-Rahmen", "Blizzards Rahmen mit Ort und Skalierung von BoroUI", buildHolders ,
+        module = "Holders", addons = {} },
     { "unitframes", "Blizzard-Einheitenfenster", "Skin für Blizzards Fenster, wenn die eigenen aus sind",
-        function() return ns.UnitFrameOptions and ns.UnitFrameOptions:Frame() end },
-    { "windows", "Fenster-Aussehen", "Fläche, Rand, Titel, Kontrast, Quest- und Charakterfenster", buildWindows },
+        function() return ns.UnitFrameOptions and ns.UnitFrameOptions:Frame() end ,
+        module = "UnitFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" } },
+    { "windows", "Fenster-Aussehen", "Fläche, Rand, Titel, Kontrast, Quest- und Charakterfenster", buildWindows ,
+        module = "Skins", addons = {} },
     { "skins", "Skins", "Jedes Fenster einzeln an- und ausschalten",
         function() return ns.SkinsPanel and ns.SkinsPanel:Frame() end },
 }
@@ -1068,6 +1132,68 @@ local function ensurePage(p)
     return f
 end
 
+-- Gate (wish 01.12.2026: "Settings ausblenden, wenn Questie oder andere Addons die Aufgabe
+-- übernehmen", and for modules that are off): instead of the page a short card says why, with
+-- the way out ("Trotzdem anzeigen" for this session, switch the module on or off).
+local shownAnyway = {}
+local function addonTitle(name)
+    local t = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(name, "Title")
+    t = type(t) == "string" and t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") or name
+    return t
+end
+local function gateReason(p)
+    if shownAnyway[p[1]] then return nil end
+    if p.module and ns.modules[p.module] and not ns.Config:IsModuleEnabled(p.module) then
+        return "off"
+    end
+    for _, a in ipairs(p.addons or {}) do
+        if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(a) then
+            -- Questie only takes over while its own tracker is on.
+            local qt = ns.QuestTrackerModule
+            if not (a == "Questie" and qt and qt.QuestieOwns and not qt.QuestieOwns()) then return "addon", a end
+        end
+    end
+    return nil
+end
+Settings.GateReason = gateReason  -- tests
+
+local gate
+local function showGate(p, reason, addon)
+    if not gate then
+        gate = CreateFrame("Frame", nil, body)
+        gate:SetSize(CONTENT_W, 200)
+        gate.text = Theme:Text(gate, nil, C.inkSoft, "body")
+        gate.text:SetPoint("TOPLEFT", 4, -8)
+        gate.text:SetWidth(CONTENT_W - 8)
+        gate.text:SetJustifyH("LEFT")
+        gate.text:SetWordWrap(true)
+        gate.a = ns.UI.Button(gate, "", 260, function() if gate.onA then gate.onA() end end)
+        gate.b = ns.UI.Button(gate, "", 200, function() if gate.onB then gate.onB() end end)
+        built.__gate = gate
+    end
+    local label = L(p[2])
+    if reason == "off" then
+        gate.text:SetText(L("Das Modul „%s“ ist aus. BoroUI lässt diesen Teil in Ruhe; es gilt Blizzards Standard oder ein anderes Addon."):format(label))
+        gate.a:SetText(L("Modul einschalten und neu laden"))
+        gate.onA = function() ns.Config:SetModuleEnabled(p.module, true) ReloadUI() end
+    else
+        gate.text:SetText(L("%s ist geladen und übernimmt „%s“. BoroUIs Einstellungen dafür sind ausgeblendet; stell es in %s ein. Damit sich nichts doppelt, kannst du BoroUIs Modul ausschalten."):format(addonTitle(addon), label, addonTitle(addon)))
+        gate.a:SetText(L("BoroUI-Modul ausschalten und neu laden"))
+        gate.onA = function() ns.Config:SetModuleEnabled(p.module, false) ReloadUI() end
+    end
+    gate.b:SetText(L("Trotzdem anzeigen"))
+    gate.onB = function() shownAnyway[p[1]] = true Settings:Open(p[1]) end
+    local th = math.max(20, gate.text:GetStringHeight() or 20)
+    gate.a:ClearAllPoints()
+    gate.a:SetPoint("TOPLEFT", 4, -th - 22)
+    gate.b:ClearAllPoints()
+    gate.b:SetPoint("LEFT", gate.a, "RIGHT", 10, 0)
+    gate:SetPoint("TOPLEFT", 0, 0)
+    gate:Show()
+    body:SetHeight(th + 80)
+    scroll:SetVerticalScroll(0)
+end
+
 local function showPage(key)
     local p = page(key) or PAGES[2]
     current = p[1]
@@ -1075,6 +1201,8 @@ local function showPage(key)
     title:SetText(L(p[2]))
     hint:SetText(L(p[3]))
     for _, f in pairs(built) do f:Hide() end
+    local reason, addon = gateReason(p)
+    if reason then showGate(p, reason, addon) return end
     local f = ensurePage(p)
     if not f then return end
     f:Show()
