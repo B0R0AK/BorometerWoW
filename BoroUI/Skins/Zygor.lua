@@ -50,6 +50,15 @@ local function card(f, opts)
     for _, k in ipairs(PIECES) do hide(f[k]) end
     if isWidget(f.NineSlice) then for _, k in ipairs(PIECES) do hide(f.NineSlice[k]) end end
     if not plated[f] then
+        -- Every texture the frame had before BoroUI's card (named pieces and unnamed ones; tested
+        -- 01.12.2026: two unnamed squares stayed dark left and right) goes; the card replaces them.
+        -- Its children (logo, buttons, texts) are untouched.
+        local ok, regions = pcall(function() return { f:GetRegions() } end)
+        if ok then
+            for _, rg in ipairs(regions) do
+                if type(rg) == "table" and rg.IsObjectType and rg:IsObjectType("Texture") then hide(rg) end
+            end
+        end
         plated[f] = Theme:Plate(f, opts)
     end
     return plated[f]
@@ -61,7 +70,14 @@ local function skinViewer()
     card(v.Border, { radius = R.popover, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true, keepRing = true })
     -- A second piece layer behind the window (Border.Back; tested 01.12.2026: its edge pieces
     -- showed as dark squares left and right of the middle).
-    if v.Border and isWidget(v.Border.Back) then for _, k in ipairs(PIECES) do hide(v.Border.Back[k]) end end
+    if v.Border and isWidget(v.Border.Back) then
+        local ok, regions = pcall(function() return { v.Border.Back:GetRegions() } end)
+        if ok then
+            for _, rg in ipairs(regions) do
+                if type(rg) == "table" and rg.IsObjectType and rg:IsObjectType("Texture") then hide(rg) end
+            end
+        end
+    end
     local tb = v.Border and v.Border.TitleBar
     if isWidget(tb) and not plated[tb] then
         -- A hairline under the title bar, as under BoroUI's window heads.

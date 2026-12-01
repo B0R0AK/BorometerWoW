@@ -462,3 +462,4 @@
 - Zygor-Skin: neue Zygor-Fenster (etwa der Gold-Guide, den Zygor erst beim Öffnen baut) werden alle 5 Sekunden gesucht und dann warm getönt; bekannte bei jedem Öffnen.
 - Zygor-Skin: auch die zweite Rahmenschicht des Guide-Fensters (Border.Back) ist ausgeblendet; ihre Kantenstücke standen als dunkle Quadrate links und rechts.
 - Minimap: Zygors Wegpunkt-Pfeil am Kartenrand (ZGVMarker…) wird auf der breiten Karte nicht mehr außerhalb des sichtbaren Bands gezeichnet und auch nicht versteckt, sondern entlang seiner Richtung bis an den Rand des Bands zur Mitte gezogen, jedes Mal, wenn Zygor ihn setzt.
+- Zygor-Skin: Hinter BoroUIs Karte verschwinden alle Texturen des Fensterrahmens und seiner zweiten Schicht, auch die namenlosen (die dunklen Quadrate links und rechts).
