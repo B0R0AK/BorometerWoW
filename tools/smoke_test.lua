@@ -853,7 +853,26 @@ test("foreverwisp: slate background off, Borometer card under the guide", functi
     assert(f.background.alpha == 0, "background hidden")
     f.background:SetAlpha(0.9)
     assert(f.background.alpha == 0, "stays hidden when ForeverWisp sets it again")
-    ForeverWispFrame = nil
+    -- The browser: a selected slate button turns bronze, a plain one metal.
+    local br = CreateFrame("Frame", "ForeverWispBrowser")
+    br:Show()
+    local btn = CreateFrame("Button")
+    btn.parent = br
+    local bg = w()
+    bg.parent = btn
+    function bg:IsObjectType(t) return t == "Texture" end
+    function bg:SetColorTexture(r, g, b, a) self.ct = { r, g, b, a } end
+    btn.bg = bg
+    function btn:GetNumChildren() return 0 end
+    function br:GetNumChildren() return 1 end
+    function br:GetChildren() return btn end
+    S.fire("GLOBAL_MOUSE_UP")
+    S.runTimers(true)
+    bg:SetColorTexture(0.1, 0.55, 0.5, 1)  -- ForeverWisp's teal accent
+    assert(bg.ct[1] == ns.Theme.color.deep[1], "accent becomes bronze")
+    bg:SetColorTexture(0.12, 0.14, 0.14, 1)  -- slate
+    assert(bg.ct[1] < 0.2 and bg.ct[1] > bg.ct[3], "slate becomes warm metal")
+    ForeverWispFrame, ForeverWispBrowser = nil, nil
 end)
 
 test("windows: panel tab selection repaints through PanelTemplates hooks", function()

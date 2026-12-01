@@ -35,13 +35,105 @@ local function headButtons(f)
     end
 end
 
+-- ForeverWisp's widgets (Theme.lua, BrowserWidgets.lua; frame stacks 01.12.2026) carry their
+-- surface in a texture "bg" (tabs, list entries, buttons, fields), the scroll bar in "track" and
+-- "thumb", and set its colour again on hover and selection. A post-hook maps that colour into
+-- Borometer's metal: neutral slate becomes a step between comb and raise by its brightness,
+-- the saturated accent (selection, hover) becomes bronze. Selection stays visible, only the hue
+-- changes. Hooked once per texture; the walk runs when the browser shows and after clicks in it.
+local mapping = false
+local function mapColor(r, g, b)
+    local hi, lo = math.max(r, g, b), math.min(r, g, b)
+    if hi - lo > 0.12 then return C.deep, 0.75 end  -- accent: selection, hover
+    local lum = 0.299 * r + 0.587 * g + 0.114 * b
+    local t = math.max(0, math.min(1, (lum - 0.04) / 0.22))
+    local a, z = C.comb, C.raise
+    return { a[1] + (z[1] - a[1]) * t, a[2] + (z[2] - a[2]) * t, a[3] + (z[3] - a[3]) * t }, 1
+end
+
+local recolored = setmetatable({}, { __mode = "k" })
+local function recolorTex(tex)
+    if not Skin.IsWidget(tex) or recolored[tex] or type(tex.SetColorTexture) ~= "function" then return end
+    recolored[tex] = true
+    local function own(self, r, g, b, a)
+        if mapping or type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then return end
+        if ns.IsSecret and (ns.IsSecret(r) or ns.IsSecret(g) or ns.IsSecret(b)) then return end
+        mapping = true
+        local c, k = mapColor(r, g, b)
+        self:SetColorTexture(c[1], c[2], c[3], (type(a) == "number" and a or 1) * k)
+        mapping = false
+    end
+    hooksecurefunc(tex, "SetColorTexture", own)
+    if type(tex.GetVertexColor) == "function" then
+        local r, g, b, a = tex:GetVertexColor()
+        if type(r) == "number" and not (r == 1 and g == 1 and b == 1) then own(tex, r, g, b, a) end
+    end
+end
+
+-- Pages are built when they open, and their surfaces coloured right then, before a walk could
+-- hook them (colour textures cannot be read back). So one post-hook on the texture type: it
+-- leaves at once unless the browser is visible, then only takes textures that are a bg, track or
+-- thumb of a widget inside the browser (parent chain, at most 12 steps).
+local KEYS = { "bg", "track", "thumb" }
+local globalHook = false
+local function inBrowser(tex)
+    local browserFrame = ForeverWispBrowser
+    if not (browserFrame and browserFrame:IsVisible()) then return false end
+    local parent = tex:GetParent()
+    if not parent then return false end
+    local isKey = false
+    for _, k in ipairs(KEYS) do if parent[k] == tex then isKey = true break end end
+    if not isKey then return false end
+    local f = parent
+    for _ = 1, 12 do
+        if f == browserFrame then return true end
+        f = f:GetParent()
+        if not f then return false end
+    end
+    return false
+end
+local recolor
+local function hookTextureType()
+    if globalHook then return end
+    local probe = UIParent:CreateTexture()
+    local meta = getmetatable(probe)
+    local index = meta and meta.__index
+    if type(index) ~= "table" or type(index.SetColorTexture) ~= "function" then return end
+    globalHook = true
+    hooksecurefunc(index, "SetColorTexture", function(tex, r, g, b, a)
+        if mapping or recolored[tex] or not inBrowser(tex) then return end
+        recolor(tex)
+        tex:SetColorTexture(r, g, b, a)  -- runs through the texture's own hook now
+    end)
+end
+recolor = recolorTex
+
+local function walk(frame, depth)
+    if depth > 10 then return end
+    for _, k in ipairs(KEYS) do
+        local t = frame[k]
+        if Skin.IsWidget(t) and type(t.IsObjectType) == "function" and t:IsObjectType("Texture") then recolorTex(t) end
+    end
+    for i = 1, frame:GetNumChildren() do
+        local child = select(i, frame:GetChildren())
+        if Skin.IsWidget(child) then walk(child, depth + 1) end
+    end
+end
+
 -- The guide browser (ForeverWispBrowser, a window of its own): its own surface textures off, a
--- Borometer card under it. Its inner buttons keep ForeverWisp's look (their surface also shows
--- the selection).
+-- Borometer card under it, its widgets in Borometer's metal (above).
 local function browser(f)
     Skin.StripTextures(f)
     local plate = Theme:Plate(f, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
     if Skin.RegisterWindow then Skin.RegisterWindow("ForeverWisp Browser", f, plate) end
+    local function look() ns.Debug.Guard("Skin:ForeverWisp", walk, f, 0) end
+    ns.Debug.Guard("Skin:ForeverWisp", hookTextureType)
+    look()
+    f:HookScript("OnShow", look)
+    -- Pages are built on first open: look again after clicks while the browser shows.
+    ns.Events:Register("GLOBAL_MOUSE_UP", recolored, function()
+        if f:IsShown() then C_Timer.After(0, look) end
+    end)
 end
 
 local function skin(f)
