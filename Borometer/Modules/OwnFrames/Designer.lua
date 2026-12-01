@@ -143,6 +143,30 @@ drawBox = function(el)
             local px = sizeOf(el.key) * scale
             b:SetSize(px + 4, px + 4)
             b.tex:SetSize(px, px)
+            -- The sample in the chosen style (Icons.lua looks).
+            local styles = OF.ICON_STYLES and OF.ICON_STYLES[el.key]
+            if styles and OF.IconLook then
+                local e = entry(el.key)
+                local style = (e and e.style) or styles[1][1]
+                local sample = ({ role = "HEALER", ready = "ready" })[el.key]
+                local look = OF.IconLook(el.key, style, sample)
+                b.tex:SetTexCoord(0, 1, 0, 1)
+                b.tex:SetVertexColor(1, 1, 1, 1)
+                if look and look.letter then
+                    b.tex:Hide()
+                    b.text:SetFont(Theme.display, px, "OUTLINE")
+                    b.text:SetText(look.letter)
+                    local c = look.color or C.lite
+                    b.text:SetTextColor(c[1], c[2], c[3])
+                    b.text:Show()
+                elseif look then
+                    b.text:Hide()
+                    b.tex:Show()
+                    if look.atlas then b.tex:SetAtlas(look.atlas) else b.tex:SetTexture(look.file) end
+                    if look.coords then b.tex:SetTexCoord(unpack(look.coords)) end
+                    if look.tint then b.tex:SetVertexColor(look.tint[1], look.tint[2], look.tint[3], 1) end
+                end
+            end
         else
             b.text:SetFont(Theme.bodyBold, sizeOf(el.key) * scale, "")
             b:SetSize(math.max(20, (b.text:GetStringWidth() or 30) + 6), sizeOf(el.key) * scale + 6)
@@ -177,7 +201,7 @@ local function box(el)
             b.tex:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
             if SetRaidTargetIconTexture then SetRaidTargetIconTexture(b.tex, 8) end
         elseif a == "ready" then
-            b.tex:SetTexture(READY_CHECK_READY_TEXTURE)
+            b.tex:SetAtlas("UI-LFG-ReadyMark")
         else
             b.tex:SetAtlas(a)
             if el.key == "resting" then b.tex:SetTexCoord(0, 0.1666, 0, 0.1666) end
@@ -264,6 +288,25 @@ local function build()
         apply()
     end, 8, 40, 1, function(v) return ("%d\194\160px"):format(v) end, function() drawPreview() end)
     size:SetPoint("TOPLEFT", 270, -28)
+    -- Style of a symbol (role, leader, combat, resting, ready): one choice per symbol kind.
+    local styleLabel = Theme:Text(inspector, nil, C.dim, "label")
+    styleLabel:SetPoint("TOPLEFT", 0, -100)
+    styleLabel:SetText(L("Stil"))
+    local styleChoices = {}
+    for key, list in pairs(OF.ICON_STYLES or {}) do
+        local ch = UI.Choice(inspector, list, function()
+            local e = entry(key)
+            return (e and e.style) or list[1][1]
+        end, function(v)
+            local e = entry(key, true)
+            e.style = v
+            if not e.x then e.x, e.y = placeOf(key) end
+            apply()
+        end, function() ns.Debug.Guard("Designer", drawPreview) end)
+        ch:SetPoint("TOPLEFT", 60, -96)
+        ch:Hide()
+        styleChoices[key] = ch
+    end
     local reset = UI.Button(inspector, "Element zurücksetzen", 180, function()
         if picked then settings().elements[picked] = nil apply() drawPreview() refreshInspector() end
     end)
@@ -291,6 +334,15 @@ local function build()
             show:Refresh()
             size:Refresh()
         end
+        local anyStyle = false
+        for key, ch in pairs(styleChoices) do
+            local on = picked == key
+            ch:SetShown(on)
+            if on then ch:Refresh() anyStyle = true end
+        end
+        styleLabel:SetShown(anyStyle)
+        note:ClearAllPoints()
+        note:SetPoint("TOPLEFT", 0, anyStyle and -134 or -98)
     end
 
     win:HookScript("OnShow", function()

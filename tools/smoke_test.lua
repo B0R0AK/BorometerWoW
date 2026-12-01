@@ -1533,6 +1533,12 @@ test("designer step 2: symbols on the frames, placed by the designer, samples in
     OF:Apply()
     local p = f.icons.role.points and f.icons.role.points[1]
     assert(p and p[4] == 5 and p[5] == -4, "role symbol at its designer place")
+    o.elements.role.style = "letter"
+    OF:Apply()
+    assert(f.iconLetters.role.shown and f.iconLetters.role.text == "H", "letter style: H for the healer sample")
+    o.elements.ready = { show = true, style = "raid" }
+    OF:Apply()
+    assert(f.icons.ready.shown, "ready check sample shows")
     o.elements = nil
     OF.SetPreview(false)
     OF:Apply()

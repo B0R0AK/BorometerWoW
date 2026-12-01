@@ -27,14 +27,65 @@ OF.ICONS = ICONS
 
 local ROLE_ATLAS = { TANK = "roleicon-tiny-tank", HEALER = "roleicon-tiny-healer", DAMAGER = "roleicon-tiny-dps" }
 
+-- Styles per symbol (wish 01.12.2026: more variants). Each style draws a texture (atlas, or file
+-- with tex coords) or a letter in Borometer type. An atlas the client does not know falls back to
+-- the first style.
+local ROLE_LFG = { TANK = "UI-LFG-RoleIcon-Tank", HEALER = "UI-LFG-RoleIcon-Healer", DAMAGER = "UI-LFG-RoleIcon-DPS" }
+local ROLE_LETTER = { TANK = "T", HEALER = "H", DAMAGER = "D" }
+local STATE_FILE = "Interface\\CharacterFrame\\UI-StateIcon"
+OF.ICON_STYLES = {
+    role = { { "tiny", "Rund" }, { "lfg", "Groß" }, { "letter", "Buchstabe" } },
+    leader = { { "hud", "Krone" }, { "classic", "Klassisch" }, { "letter", "Buchstabe" } },
+    combat = { { "hud", "Schwerter" }, { "classic", "Klassisch" }, { "ember", "Glutpunkt" } },
+    resting = { { "hud", "Modern" }, { "classic", "Klassisch" }, { "letter", "Buchstabe" } },
+    ready = { { "mark", "Mit Schatten" }, { "raid", "Klein" }, { "letter", "Zeichen" } },
+}
+local function styleOf(f, key)
+    local o = OF.FrameConfig(f.key)
+    local e = type(o.elements) == "table" and o.elements[key]
+    return type(e) == "table" and e.style or OF.ICON_STYLES[key] and OF.ICON_STYLES[key][1][1]
+end
+OF.IconStyle = styleOf
+
+-- Draws one look on texture t / letter fs: { atlas = } | { file =, coords = } | { letter = }.
+local function draw(t, fs, look, color)
+    t:SetTexCoord(0, 1, 0, 1)
+    t:SetVertexColor(1, 1, 1, 1)
+    fs:Hide()
+    if look.letter then
+        t:Hide()
+        fs:SetText(look.letter)
+        local c = look.color or color or ns.Theme.color.lite
+        fs:SetTextColor(c[1], c[2], c[3])
+        fs:Show()
+        return "letter"
+    end
+    if look.atlas then
+        -- Known to this client? (C_Texture.GetAtlasInfo; without it, trust the name.)
+        if C_Texture and C_Texture.GetAtlasInfo and not C_Texture.GetAtlasInfo(look.atlas) then return false end
+        t:SetAtlas(look.atlas)
+    else
+        t:SetTexture(look.file)
+        if look.coords then t:SetTexCoord(unpack(look.coords)) end
+    end
+    if look.tint then t:SetVertexColor(look.tint[1], look.tint[2], look.tint[3], 1) end
+    return true
+end
+
 -- Creates the symbol textures of a frame (called from OwnFrames' build).
 function OF.BuildIcons(f, parent)
-    f.icons = {}
+    f.icons, f.iconLetters = {}, {}
     for _, ic in ipairs(ICONS) do
         local t = parent:CreateTexture(nil, "OVERLAY", nil, 7)
         t:SetSize(ic.size, ic.size)
         t:Hide()
         f.icons[ic.key] = t
+        -- Letter style: Anton on the symbol's place.
+        local fs = parent:CreateFontString(nil, "OVERLAY")
+        fs:SetFont(ns.Theme.display, ic.size, "OUTLINE")
+        fs:SetPoint("CENTER", t, "CENTER", 0, 0)
+        fs:Hide()
+        f.iconLetters[ic.key] = fs
     end
 end
 
@@ -63,6 +114,8 @@ function OF.LayoutIcons(f, o)
         t:ClearAllPoints()
         t:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)
         t:SetSize(size, size)
+        local fs = f.iconLetters and f.iconLetters[ic.key]
+        if fs then fs:SetFont(ns.Theme.display, math.max(8, size), "OUTLINE") end
     end
 end
 
@@ -75,58 +128,89 @@ local function wanted(f, ic)
 end
 OF.IconWanted = wanted
 
-local function setRole(t, u)
-    local role = UnitGroupRolesAssigned and UnitGroupRolesAssigned(u)
-    if plain(role) and ROLE_ATLAS[role] then
-        t:SetAtlas(ROLE_ATLAS[role])
-        return true
+-- The look of a symbol by its style; value = the game state that decides (role token ...).
+local function lookOf(key, style, value)
+    if key == "role" then
+        if style == "lfg" then return { atlas = ROLE_LFG[value] }
+        elseif style == "letter" then return { letter = ROLE_LETTER[value] } end
+        return { atlas = ROLE_ATLAS[value] }
+    elseif key == "leader" then
+        if style == "classic" then return { file = "Interface\\GroupFrame\\UI-Group-LeaderIcon" }
+        elseif style == "letter" then return { letter = "L" } end
+        return { atlas = "UI-HUD-UnitFrame-Player-Group-LeaderIcon" }
+    elseif key == "combat" then
+        if style == "classic" then return { file = STATE_FILE, coords = { 0.5, 1, 0, 0.49 } }
+        elseif style == "ember" then
+            local c = ns.Theme.color.neg
+            return { file = ns.Theme.ring, tint = c }
+        end
+        return { atlas = "UI-HUD-UnitFrame-Player-CombatIcon" }
+    elseif key == "ready" then
+        -- 12.x: the ready check marks are atlases (Blizzard_FrameXML ReadyCheck.lua).
+        local marks = { ready = "UI-LFG-ReadyMark", notready = "UI-LFG-DeclineMark", waiting = "UI-LFG-PendingMark" }
+        if style == "letter" then
+            local C = ns.Theme.color
+            local letters = { ready = { "✓", C.pos }, notready = { "✗", C.neg }, waiting = { "?", C.dim } }
+            local l = letters[value] or letters.waiting
+            return { letter = l[1], color = l[2] }
+        end
+        local a = marks[value] or marks.waiting
+        return { atlas = style == "raid" and (a .. "-Raid") or a }
+    elseif key == "resting" then
+        if style == "classic" then return { file = STATE_FILE, coords = { 0, 0.5, 0, 0.421875 } }
+        elseif style == "letter" then return { letter = "Zz" } end
+        return { atlas = "UI-HUD-UnitFrame-Player-Rest-Flipbook", coords = { 0, 0.1666, 0, 0.1666 } }
     end
 end
+OF.IconLook = lookOf
 
-local function setLeader(t, u)
-    local lead = UnitIsGroupLeader and UnitIsGroupLeader(u)
-    if plain(lead) and lead then
-        t:SetAtlas("UI-HUD-UnitFrame-Player-Group-LeaderIcon")
-        return true
+local function show(f, key, value)
+    local t, fs = f.icons[key], f.iconLetters[key]
+    local look = lookOf(key, styleOf(f, key), value)
+    if not look then return false end
+    local res = draw(t, fs, look)
+    if res == false then
+        -- Unknown atlas in this client: the first style.
+        res = draw(t, fs, lookOf(key, OF.ICON_STYLES[key][1][1], value))
     end
+    if look.coords and look.atlas then t:SetTexCoord(unpack(look.coords)) end
+    return res
+end
+
+local function setRole(t, u, f)
+    local role = UnitGroupRolesAssigned and UnitGroupRolesAssigned(u)
+    if plain(role) and ROLE_ATLAS[role] then return show(f, "role", role) end
+end
+
+local function setLeader(t, u, f)
+    local lead = UnitIsGroupLeader and UnitIsGroupLeader(u)
+    if plain(lead) and lead then return show(f, "leader") end
 end
 
 local function setRaidTarget(t, u)
     local i = GetRaidTargetIndex and GetRaidTargetIndex(u)
     if plain(i) and i and SetRaidTargetIconTexture then
+        t:SetTexCoord(0, 1, 0, 1)
         t:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
         SetRaidTargetIconTexture(t, i)
         return true
     end
 end
 
-local READY = { ready = "READY_CHECK_READY_TEXTURE", notready = "READY_CHECK_NOT_READY_TEXTURE",
-    waiting = "READY_CHECK_WAITING_TEXTURE" }
-local function setReady(t, u)
+local function setReady(t, u, f)
     local status = GetReadyCheckStatus and GetReadyCheckStatus(u)
-    local path = plain(status) and READY[status] and _G[READY[status]]
-    if path then
-        t:SetTexture(path)
-        return true
-    end
+    if plain(status) and status then return show(f, "ready", status) end
 end
 
-local function setCombat(t, u)
+local function setCombat(t, u, f)
     local c = UnitAffectingCombat and UnitAffectingCombat(u)
-    if plain(c) and c then
-        t:SetAtlas("UI-HUD-UnitFrame-Player-CombatIcon")
-        return true
-    end
+    if plain(c) and c then return show(f, "combat") end
 end
 
-local function setResting(t, u)
+local function setResting(t, u, f)
     if u ~= "player" or not IsResting then return end
     local r = IsResting()
-    if plain(r) and r then
-        t:SetAtlas("UI-HUD-UnitFrame-Player-Rest-Flipbook")
-        t:SetTexCoord(0, 0.1666, 0, 0.1666)
-        return true
-    end
+    if plain(r) and r then return show(f, "resting") end
 end
 
 local SETTERS = { role = setRole, leader = setLeader, raidtarget = setRaidTarget, ready = setReady,
@@ -137,26 +221,30 @@ function OF.UpdateIcons(f)
     if not f.icons then return end
     local u = f.unit
     local exists = UnitExists(u)
+    local preview = OF.IsPreview and OF.IsPreview()
     for _, ic in ipairs(ICONS) do
-        local t = f.icons[ic.key]
-        local on = false
+        local t, fs = f.icons[ic.key], f.iconLetters[ic.key]
+        local res = false
         if exists and wanted(f, ic) then
-            local ok, res = pcall(SETTERS[ic.key], t, u)
-            on = ok and res and true or false
+            local ok, r = pcall(SETTERS[ic.key], t, u, f)
+            res = ok and r or false
         end
-        -- Designer preview: wanted symbols show as samples.
-        if not on and OF.IsPreview and OF.IsPreview() and wanted(f, ic) then
-            on = true
-            if ic.key == "role" then t:SetAtlas(ROLE_ATLAS.HEALER)
-            elseif ic.key == "raidtarget" then
-                t:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
-                if SetRaidTargetIconTexture then SetRaidTargetIconTexture(t, 8) end
-            elseif ic.key == "ready" then t:SetTexture(READY_CHECK_READY_TEXTURE)
-            elseif ic.key == "leader" then t:SetAtlas("UI-HUD-UnitFrame-Player-Group-LeaderIcon")
-            elseif ic.key == "combat" then t:SetAtlas("UI-HUD-UnitFrame-Player-CombatIcon")
-            else t:SetAtlas("UI-HUD-UnitFrame-Player-Rest-Flipbook") t:SetTexCoord(0, 0.1666, 0, 0.1666) end
+        -- Designer preview: wanted symbols show as samples in their style.
+        if not res and preview and wanted(f, ic) then
+            local sample = { role = "HEALER" }
+            if ic.key == "raidtarget" then res = setRaidTarget(t, "player") or (function()
+                    t:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+                    if SetRaidTargetIconTexture then SetRaidTargetIconTexture(t, 8) end
+                    return true
+                end)()
+            elseif ic.key == "ready" then
+                res = show(f, "ready", "ready")
+            else
+                res = show(f, ic.key, sample[ic.key])
+            end
         end
-        t:SetShown(on)
+        t:SetShown(res == true)
+        fs:SetShown(res == "letter")
     end
 end
 
