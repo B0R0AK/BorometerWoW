@@ -1063,3 +1063,4 @@ T["Das Profil „%s“ ist gewählt. Damit es wirkt, muss die Oberfläche neu ge
 T["Haltungsleiste"] = "Stance bar"
 T["Haltung"] = "Stance"
 T["Fenster 1 unten rechts über dem Mikromenü"] = "Window 1 bottom right above the micro menu"
+T["Offline"] = "Offline"

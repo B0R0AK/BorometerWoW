@@ -3356,8 +3356,10 @@ test("base profiles and the welcome screen", function()
     assert(BorometerDB.profiles[name].ownframes.partyStyle == "tiles", "preset data in the profile")
     assert(ns.Config:ProfileName() == name, "character points at it")
     BorometerDB.profiles[name].ownframes.partyStyle = "list"
+    BorometerDB.profiles[name].ownframes.style = "test"
     W.UseRole("healer")
-    assert(BorometerDB.profiles[name].ownframes.partyStyle == "list", "an existing base profile is kept")
+    assert(BorometerDB.profiles[name].ownframes.partyStyle == "tiles", "choosing again sets the role's settings")
+    assert(BorometerDB.profiles[name].ownframes.style == "test", "other settings of the profile are kept")
     assert(BorometerDB.profiles[name].movers and BorometerDB.profiles[name].movers.Unit_party, "role layout in the preset")
     -- After the choice, the next login places Details once.
     local saved1, placed = nil, false
@@ -3392,6 +3394,22 @@ test("base profiles and the welcome screen", function()
     ns.Config:UseProfile(saved)
     BorometerDB.profiles[name] = nil
     W.Open()
+end)
+
+test("offline group member: grey, Offline, faded", function()
+    local OF = ns.OwnFramesModule or ns.OwnFrames
+    local f = OF and OF.GetFrame and OF.GetFrame("party1")
+    if not (f and OF.UpdateState) then return end
+    local before = S.unitExists
+    S.unitExists = { party1 = true }
+    S.online = false
+    OF.UpdateState(f)
+    assert(f:GetAlpha() < 1, "faded while offline")
+    assert(f.hpText:GetText() == ns.L("Offline"), "Offline instead of health")
+    S.online = nil
+    OF.UpdateState(f)
+    assert(f:GetAlpha() == 1, "back when online")
+    S.unitExists = before
 end)
 
 test("choosing a base profile again puts its frames back on the role's places", function()

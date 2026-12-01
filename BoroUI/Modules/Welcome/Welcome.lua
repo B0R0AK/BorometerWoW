@@ -13,6 +13,11 @@ ns.Welcome = W
 local Theme = ns.Theme
 local C = Theme.color
 
+-- The group for tank and damage (layout wish 01.12.2026): tiles stacked from the top, name in
+-- the middle, buffs inside at the top right, debuffs in a row right of the tile.
+local PARTY_STACK = { width = 170, health = 42, power = 4, layout = "tile", showName = true, showHealth = true,
+    showLevel = false }
+
 -- Role settings, merged into an empty profile (sections as in Config:Register).
 W.PRESETS = {
     healer = {
@@ -41,6 +46,7 @@ W.PRESETS = {
                 Unit_pet = { "CENTER", "CENTER", -420, -350, 2 },
                 Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56, 2 },  -- above the bag bar
                 Holder_bagbar = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8, 2 },
+                ActionBar9 = { "BOTTOMLEFT", "BOTTOM", -250, 172, 2 },  -- stance bar on the bars
             },
         },
     },
@@ -52,14 +58,14 @@ W.PRESETS = {
         points = { "Großes Zielfenster", "Deine Debuffs am Ziel", "Zauberleisten für Ziel und Fokus",
             "Schlanke Gruppenliste" },
         data = {
-            ownframes = { partyStyle = "list", threat = true,
+            ownframes = { partyStyle = "tiles", partyDir = "vertical", partyPerRow = 5, partyGap = 4, threat = true,
                 auras = { target = true, focus = true, size = 26, perRow = 8, max = 16, onlyMine = true },
                 cast = { player = true, target = true, focus = true, height = 18 },
                 frames = { player = { width = 230, health = 26 }, target = { width = 270, health = 32 },
-                    focus = { width = 200, health = 22 }, party = { width = 160, health = 20 } } },
+                    focus = { width = 200, health = 22 }, party = PARTY_STACK } },
             dispelglow = { enabled = true, mode = "mine", area = "health" },
-            groupdebuffs = { enabled = true, size = 16, max = 2, mode = "dispellable" },
-            groupbuffs = { enabled = false },
+            groupdebuffs = { enabled = true, size = 22, max = 4, side = "right", mode = "dispellable" },
+            groupbuffs = { enabled = true, size = 14, max = 5, side = "inside", onlyMine = false },
             meter = { corner = true },  -- Blizzard's meter above the micro menu (without Details)
             -- Layout wish 01.12.2026 (same for tank and damage): player and target left and right of
             -- the middle just below the character, the group left above them, micro menu and bags in
@@ -72,6 +78,7 @@ W.PRESETS = {
                 Unit_pet = { "CENTER", "CENTER", -259, -195, 2 },
                 Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56, 2 },  -- above the bag bar
                 Holder_bagbar = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8, 2 },
+                ActionBar9 = { "BOTTOMLEFT", "BOTTOM", -250, 172, 2 },  -- stance bar on the bars
                 Unit_party = { "TOPRIGHT", "CENTER", -360, 240, 2 },  -- left above the player
             },
         },
@@ -84,14 +91,15 @@ W.PRESETS = {
         points = { "Bedrohung an allen Fenstern", "Große Spieler- und Zielfenster", "Alle Debuffs am Ziel",
             "Bossfenster für mehrere Gegner" },
         data = {
-            ownframes = { partyStyle = "list", threat = true, boss = true, healPrediction = true, groupGap = 6,
+            ownframes = { partyStyle = "tiles", partyDir = "vertical", partyPerRow = 5, partyGap = 4, threat = true,
+                boss = true, healPrediction = true, groupGap = 6,
                 auras = { target = true, focus = true, size = 24, perRow = 10, max = 20, onlyMine = false },
                 cast = { player = true, target = true, focus = true, height = 16 },
                 frames = { player = { width = 250, health = 32 }, target = { width = 250, health = 32 },
-                    boss = { width = 190, health = 24 }, party = { width = 160, health = 20 } } },
+                    boss = { width = 190, health = 24 }, party = PARTY_STACK } },
             dispelglow = { enabled = true, mode = "mine", area = "health" },
-            groupdebuffs = { enabled = true, size = 16, max = 3, mode = "all" },
-            groupbuffs = { enabled = false },
+            groupdebuffs = { enabled = true, size = 22, max = 4, side = "right", mode = "all" },
+            groupbuffs = { enabled = true, size = 14, max = 5, side = "inside", onlyMine = false },
             meter = { corner = true },
             -- Layout as damage (wish 01.12.2026), bosses right of the target.
             movers = {
@@ -102,6 +110,7 @@ W.PRESETS = {
                 Unit_pet = { "CENTER", "CENTER", -269, -200, 2 },
                 Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56, 2 },  -- above the bag bar
                 Holder_bagbar = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8, 2 },
+                ActionBar9 = { "BOTTOMLEFT", "BOTTOM", -250, 172, 2 },  -- stance bar on the bars
                 Unit_boss = { "RIGHT", "RIGHT", -300, 140, 2 },
                 Unit_party = { "TOPRIGHT", "CENTER", -360, 240, 2 },  -- left above the player
             },
@@ -115,6 +124,32 @@ local function copy(t)
     local out = {}
     for k, v in pairs(t) do out[k] = copy(v) end
     return out
+end
+
+-- Preset values over a profile, table by table; a place (list of a mover) is replaced whole.
+local function merge(into, from)
+    for k, v in pairs(from) do
+        if type(v) == "table" and v[1] == nil and type(into[k]) == "table" then
+            merge(into[k], v)
+        else
+            into[k] = copy(v)
+        end
+    end
+end
+
+-- The quest tracker right under BoroUI's minimap, as wide as it (wish 01.12.2026: the tracker
+-- stood a little beside the map). Read from the minimap frame as it is now; nil without it.
+function W.TrackerPlace()
+    local h = rawget(_G, "BorometerMinimapHolder")
+    if not (h and h.GetHeight and ns.MinimapTakeover and ns.MinimapTakeover:Active()) then return nil end
+    local top, right = h:GetTop(), h:GetRight()
+    local ut, ur = UIParent:GetTop(), UIParent:GetRight()
+    local hh, hw = h:GetHeight(), h:GetWidth()
+    if not (top and right and ut and ur and hh and hw and hh > 0) then return nil end
+    local s = (h:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+    local x = math.floor(right * s - ur + 0.5)
+    local y = math.floor((top - hh) * s - ut - 8 + 0.5)
+    return { pos = { "TOPRIGHT", "TOPRIGHT", x, y, 2 }, width = math.floor(hw * s + 0.5) }
 end
 
 -- The profile name of a role (translated: the profile is the player's, in their language).
@@ -132,16 +167,18 @@ function W.UseRole(role)
     local db = BorometerDB
     if not db.profiles[name] then
         db.profiles[name] = copy(p.data)
-    elseif p.data.movers then
-        -- Choosing the base profile again puts its frames back on the role's places (other
-        -- settings stay as the player changed them).
-        local prof = db.profiles[name]
-        prof.movers = type(prof.movers) == "table" and prof.movers or {}
-        for key, pos in pairs(p.data.movers) do prof.movers[key] = copy(pos) end
-        if p.data.meter and p.data.meter.corner ~= nil then
-            prof.meter = type(prof.meter) == "table" and prof.meter or {}
-            prof.meter.corner = p.data.meter.corner
-        end
+    else
+        -- Choosing the base profile again sets the role's settings and places again; settings
+        -- the preset does not name stay as the player changed them.
+        merge(db.profiles[name], p.data)
+    end
+    local prof = db.profiles[name]
+    prof.movers = type(prof.movers) == "table" and prof.movers or {}
+    local tracker = W.TrackerPlace()
+    if tracker then
+        prof.movers.QuestTracker = tracker.pos
+        prof.questtracker = type(prof.questtracker) == "table" and prof.questtracker or {}
+        prof.questtracker.width = tracker.width
     end
     return ns.Config:UseProfile(name)
 end
@@ -290,6 +327,14 @@ local function build()
     paint()
 end
 
+-- Blizzard's damage meter on with a base profile (wish 01.12.2026), unless Details is there: then
+-- Details' windows take that place. The meter follows its CVar (Blizzard_DamageMeter).
+function W.MeterOn()
+    local details = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Details")
+    if details or not (C_CVar and C_CVar.SetCVar) then return end
+    pcall(C_CVar.SetCVar, "damageMeterEnabled", "1")
+end
+
 function W.Choose(role)
     if InCombatLockdown() then
         ns.Debug.Print(L("Im Kampf geht das nicht; nach dem Kampf noch einmal."))
@@ -301,6 +346,7 @@ function W.Choose(role)
     BorometerDB.placeAddons = BorometerDB.placeAddons or {}
     BorometerDB.placeAddons[ns.charKey] = role
     W.PlaceAddons()
+    W.MeterOn()
     if win then win:Hide() end
     ns.UI.AskReload(L("Das Profil „%s“ ist gewählt. Damit es wirkt, muss die Oberfläche neu geladen werden."):format(W.ProfileName(role)))
 end

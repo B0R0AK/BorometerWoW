@@ -32,7 +32,9 @@ M.BARS = BARS
 local DEFAULT_POS = {
     { "BOTTOM", "BOTTOM", 0, 40 }, { "BOTTOM", "BOTTOM", 0, 84 }, { "BOTTOM", "BOTTOM", 0, 128 },
     { "RIGHT", "RIGHT", -8, 0 }, { "RIGHT", "RIGHT", -52, 0 }, { "BOTTOM", "BOTTOM", 0, 172 },
-    { "BOTTOM", "BOTTOM", 0, 216 }, { "BOTTOM", "BOTTOM", 0, 260 }, { "BOTTOM", "BOTTOM", -170, 304 },
+    { "BOTTOM", "BOTTOM", 0, 216 }, { "BOTTOM", "BOTTOM", 0, 260 },
+    -- Stance bar: on top of bar 3, left edge with the bars (left free in the picture, 01.12.2026).
+    { "BOTTOMLEFT", "BOTTOM", -250, 172 },
 }
 
 local function barDefaults(i)

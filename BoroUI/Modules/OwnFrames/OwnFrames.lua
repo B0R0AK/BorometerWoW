@@ -215,6 +215,7 @@ local function updateHealth(f)
             text = string.format("%s · %.0f\194\160%%", value, pct)
         end
     end
+    if f.offline then text = L("Offline") end
     f.hpText:SetText(text)
     if M.UpdateTexts then M.UpdateTexts(f, "health") end
 end
@@ -264,6 +265,39 @@ local function updateThreat(f)
 end
 M.UpdateThreat = updateThreat
 
+-- Range and connection (wish 01.12.2026: a far away or offline group member looked like one
+-- standing beside you). Out of range the frame fades to half, offline it is grey with "Offline"
+-- instead of the health. Range is known for group members only (UnitInRange); the target or
+-- focus is checked when it is one. A secret answer goes to the engine (SetAlphaFromBoolean),
+-- never compared.
+local FAR_ALPHA = 0.45
+local function inGroup(u)
+    local a, b = UnitInParty and UnitInParty(u), UnitInRaid and UnitInRaid(u)
+    if (a ~= nil and ns.IsSecret(a)) or (b ~= nil and ns.IsSecret(b)) then return false end
+    return (a and true) or (b ~= nil and true) or false
+end
+local function updateState(f)
+    local u = f.unit
+    if f.key == "player" or not UnitExists(u) then f:SetAlpha(1) return end
+    local online = UnitIsConnected(u)
+    f.offline = plain(online) and not online
+    if f.offline then
+        f:SetAlpha(FAR_ALPHA)
+        local g = Theme.seriesRest
+        f.health:SetStatusBarColor(g[1], g[2], g[3])
+        f.hpText:SetText(L("Offline"))
+        return
+    end
+    if not (UnitInRange and (f.key:find("^party") or inGroup(u))) then f:SetAlpha(1) return end
+    local inRange, checked = UnitInRange(u)
+    if ns.IsSecret(inRange) or ns.IsSecret(checked) then
+        if f.SetAlphaFromBoolean then f:SetAlphaFromBoolean(inRange, 1, FAR_ALPHA) else f:SetAlpha(1) end
+        return
+    end
+    f:SetAlpha((checked and not inRange) and FAR_ALPHA or 1)
+end
+M.UpdateState = updateState
+
 local updateAuras  -- below, with the aura buttons
 local function updateAll(f)
     local u = f.unit
@@ -286,6 +320,7 @@ local function updateAll(f)
     if M.UpdateAuraElements then M.UpdateAuraElements(f) end
     if M.UpdatePrivate then M.UpdatePrivate(f) end
     if M.DispelGlow and M.DispelGlow.Refresh then M.DispelGlow.Refresh(f) end
+    updateState(f)
 end
 
 -- Auras under target and focus. In 12.x an addon may not read the target's auras in combat at
@@ -761,6 +796,8 @@ local function build(u)
     f:RegisterUnitEvent("UNIT_LEVEL", u.unit)
     f:RegisterUnitEvent("UNIT_FACTION", u.unit)
     f:RegisterUnitEvent("UNIT_PORTRAIT_UPDATE", u.unit)
+    f:RegisterUnitEvent("UNIT_CONNECTION", u.unit)
+    f:RegisterUnitEvent("UNIT_IN_RANGE_UPDATE", u.unit)
     if u.key == "target" or u.key == "focus" then
         f.auraHolder = CreateFrame("Frame", nil, f)
         f.auraHolder:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -3)
@@ -774,6 +811,7 @@ local function build(u)
             or event == "UNIT_HEAL_ABSORB_AMOUNT_CHANGED" then
             if UnitExists(self.unit) then updatePrediction(self) end
         elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then updatePower(self)
+        elseif event == "UNIT_IN_RANGE_UPDATE" then updateState(self)
         else updateAll(self) end
     end)
     f:HookScript("OnShow", updateAll)
@@ -992,7 +1030,7 @@ function M:OnEnable()
             changed = f.tick % 4 == 0
             f.lastGUID = nil
         end
-        if changed then updateAll(f) else updateHealth(f) updatePower(f) end
+        if changed then updateAll(f) else updateHealth(f) updatePower(f) updateState(f) end
     end
     local tot = frames.tot
     if tot then
