@@ -353,3 +353,4 @@
 - Gruppenfenster: „Gruppenfenster immer zeigen, auch allein (mit mir)“. Die Sichtbarkeit wird beim Ändern neu gesetzt, ohne /reload.
 - Verschiebemodus als Designer: Unter der Leiste steht das gewählte Element mit X und Y (Mitte, gemessen von der Bildschirmmitte) zum Eintippen (Enter übernimmt) und seiner Größe. Dazu ein abschaltbares Raster (4–64 px, Mittellinien in Gold), an dessen Linien beim Ablegen eingerastet wird. Pfeiltasten (1 px, Umschalt 10 px) wie bisher.
 - Blizzards Einstellungen: Auswahlfelder mit Pfeilen sind im Borometer-Stil (gedämpfte Pfeile, unter der Maus hell; die Schrift bleibt leise Tinte statt Gold). Der Tooltip der Einstellungen ist eine Borometer-Karte.
+- Design-Review (DESIGN.md, Glut-Regel): Häkchen in Borometers Einstellungen und auf der Skins-Seite sind keine gefüllten Goldquadrate mehr, sondern eine dunkle Mulde mit feiner Goldkante und einem Häkchen in Hellglut. Eine Liste angehakter Schalter glüht so nicht mehr als Fläche.

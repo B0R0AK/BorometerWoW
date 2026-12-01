@@ -67,7 +67,8 @@ local function toggle(parent, getState, setState, label)
     holder:SetPoint("LEFT", 0, 0)
     local off = Theme:Plate(holder, { radius = Theme.radius.control, fill = C.wellDeep, ring = C.hairStrong })
     local on = Theme:Plate(holder, { radius = Theme.radius.control, grad = Theme.grad.hot, ring = false, base = 1 })
-    local check = Theme:Text(holder, Theme.fs.sm, C.inkOnGold, "labelBold")
+    -- Quiet check (design review 01.12.2026), like UI.Check: a well, gold edge and lite check.
+    local check = Theme:Text(holder, Theme.fs.sm, C.lite, "labelBold")
     check:SetPoint("CENTER", 0, 0)
     check:SetText("✓")
     local fs = Theme:Text(t, nil, C.text, "label")
@@ -77,8 +78,10 @@ local function toggle(parent, getState, setState, label)
     note:SetPoint("LEFT", fs, "RIGHT", 6, 0)
     function t:Refresh(pending)
         local state = getState() and true or false
-        on:SetShown(state)
+        on:SetShown(false)
         check:SetShown(state)
+        off:SetRing(state and C.gold or C.hairStrong, state and 0.75 or nil)
+        t.checked = state
         Theme:SetRole(fs, "label", state and C.text or C.dim)
         note:SetText(pending and L("nach /reload") or "")
     end
@@ -87,7 +90,7 @@ local function toggle(parent, getState, setState, label)
         M:Refresh()
     end)
     t:SetScript("OnEnter", function() off:SetRing(C.ctlEdgeHi) end)
-    t:SetScript("OnLeave", function() off:SetRing(C.hairStrong) end)
+    t:SetScript("OnLeave", function() off:SetRing(t.checked and C.gold or C.hairStrong, t.checked and 0.75 or nil) end)
     return t
 end
 

@@ -71,7 +71,9 @@ function UI.Check(parent, width, label, get, set, onChange)
     box:SetPoint("LEFT", 0, 0)
     local off = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong })
     local on = Theme:Plate(box, { radius = R.control, grad = Theme.grad.hot, ring = false, base = 1 })
-    local check = Theme:Text(box, Theme.fs.sm, C.inkOnGold, "labelBold")
+    -- Quiet check (design review 01.12.2026: a page of filled gold squares glowed as a pattern):
+    -- the box stays a well; checked it gets a fine gold edge and a check in lite ink.
+    local check = Theme:Text(box, Theme.fs.sm, C.lite, "labelBold")
     check:SetPoint("CENTER", 0, 0)
     check:SetText("✓")
     local fs = Theme:Text(t, nil, C.text, "label")
@@ -81,8 +83,10 @@ function UI.Check(parent, width, label, get, set, onChange)
     note:SetPoint("LEFT", fs, "RIGHT", 6, 0)
     function t:Refresh(noteText)
         local state = get() and true or false
-        on:SetShown(state)
+        on:SetShown(false)
         check:SetShown(state)
+        off:SetRing(state and C.gold or C.hairStrong, state and 0.75 or nil)
+        t.checked = state
         Theme:SetRole(fs, "label", state and C.text or C.dim)
         note:SetText(L(noteText or ""))
     end
@@ -91,7 +95,7 @@ function UI.Check(parent, width, label, get, set, onChange)
         if onChange then onChange() end
     end)
     t:SetScript("OnEnter", function() off:SetRing(C.ctlEdgeHi) end)
-    t:SetScript("OnLeave", function() off:SetRing(C.hairStrong) end)
+    t:SetScript("OnLeave", function() off:SetRing(t.checked and C.gold or C.hairStrong, t.checked and 0.75 or nil) end)
     return t
 end
 
