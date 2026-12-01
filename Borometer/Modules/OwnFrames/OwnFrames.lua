@@ -742,6 +742,7 @@ function M:OnEnable()
         end
     end
     disableBlizzard()
+    if M.GroupAuras then M.GroupAuras.Build() end
     ns.Events:Register("PLAYER_TARGET_CHANGED", self, function()
         if frames.target then updateAll(frames.target) end
         if frames.tot then updateAll(frames.tot) end

@@ -662,6 +662,15 @@ local function buildOwnFrames()
     s.check("Begleiter", og("pet"), os_("pet"))
     s.check("Gruppe (ich und 1–4)", og("party"), os_("party"))
     s.check("Mich in der Gruppe zeigen", og("partySelf"), os_("partySelf"))
+    -- Debuffs beside the party rows (Modules/OwnFrames/GroupAuras.lua).
+    local function gg(k) return cfgGet("groupdebuffs", k) end
+    local function gs(k) return cfgSet("groupdebuffs", k) end
+    local function gApply() if OF.GroupAuras then OF.GroupAuras.Apply() end s.refresh() end
+    s.check("Debuffs an der Gruppe zeigen", gg("enabled"), gs("enabled"), gApply)
+    s.check("Nur Debuffs, die ich entfernen kann", gg("onlyDispel"), gs("onlyDispel"), gApply)
+    s.row("Debuffs je Zeile", UI.Stepper(f, gg("max"), gs("max"), 1, 8, 1, tostring, gApply))
+    s.row("Debuff-Größe", UI.Stepper(f, gg("size"), gs("size"), 12, 36, 1, px, gApply))
+    s.row("Debuffs an der Seite", UI.Choice(f, { { "right", "Rechts" }, { "left", "Links" } }, gg("side"), gs("side"), gApply))
     s.check("Gruppe auch im Schlachtzug zeigen", og("partyInRaid"), os_("partyInRaid"))
     s.check("Bossfenster (1–5)", og("boss"), os_("boss"))
     s.row("Abstand untereinander", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 40, 1, px, apply))

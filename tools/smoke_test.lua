@@ -1381,6 +1381,18 @@ test("own unit frames: threat edge in Blizzard's colours, off without threat, se
     S.threat = nil
 end)
 
+test("own unit frames: debuffs beside each party row from Blizzard's aura container", function()
+    local GA = ns.OwnFramesModule.GroupAuras
+    local h = GA._holders.party2
+    assert(h and h.container.unit == "party2", "one container per party row, on its unit")
+    local g = h.container.groups.debuffs
+    assert(g and g.filter == "HARMFUL", "harmful auras")
+    local b = g.buttons[1]
+    assert(b.display.icon and b.display.cooldown and b.display.count, "icon, swipe and stacks handed to Blizzard")
+    S.assignSecretAura(b)  -- secret aura data: Borometer never touches it
+    assert(GA._holders.partyself and GA._holders.partyself.container.unit == "player", "own row too")
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")

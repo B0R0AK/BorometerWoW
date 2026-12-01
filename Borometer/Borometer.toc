@@ -78,6 +78,7 @@ Modules\ActionBars\ActionBars.lua
 Modules\QuestTracker\QuestTracker.lua
 Modules\OwnFrames\OwnFrames.lua
 Modules\OwnFrames\CastBar.lua
+Modules\OwnFrames\GroupAuras.lua
 Modules\Auras\PlayerAuras.lua
 Modules\RaidControl\RaidControl.lua
 Modules\WorldMap\MapExtras.lua
