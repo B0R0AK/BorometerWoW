@@ -162,7 +162,7 @@ local function skinTitleBar(win)
             local inset = wdt > 26 and math.floor((wdt - 22) / 2) or 0
             local target = b == typeDropdown and (Skin.IsWidget(typeDropdown.Arrow) and typeDropdown.Arrow) or b
             local plate = Theme:Plate(b, { anchor = target, radius = Theme.radius.control, grad = Theme.grad.lift2,
-                ring = C.ctlEdge, inset = b == typeDropdown and -2 or inset, layer = "BACKGROUND", base = -6 })
+                ring = C.ctlEdge, inset = b == typeDropdown and -2 or inset, layer = "BACKGROUND" })
             table.insert(windows[win].controls, plate)
             if b.HookScript then
                 b:HookScript("OnEnter", function() plate:SetFill(Theme.grad.lift3) plate:SetRing(C.ctlEdgeHi) end)

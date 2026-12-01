@@ -92,7 +92,7 @@ local function skinButton(b)
     if not isWidget(b) or not Skin.Once(b) then return end
     local w = b:GetWidth() or 0
     local inset = w > 30 and math.floor((w - 24) / 2) or 1
-    Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, inset = inset, layer = "BACKGROUND", base = -6 })
+    Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, inset = inset, layer = "BACKGROUND" })
 end
 
 -- Input ----------------------------------------------------------------------------------------

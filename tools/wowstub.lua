@@ -45,7 +45,11 @@ function widget:GetNumRegions() return 0 end
 function widget:GetRegions() end
 function widget:IsObjectType() return false end
 function widget:CreateFontString() local r = S.newWidget(); r.parent = self; return r end
-function widget:CreateTexture() local r = S.newWidget(); r.parent = self; return r end
+function widget:CreateTexture(_, _, _, sub)
+    -- The engine allows sublevels -8..7 only (an error in the game, 01.12.2026).
+    if sub ~= nil and (sub < -8 or sub > 7) then error("CreateTexture(): Sublevel must be between -8 and 7", 2) end
+    local r = S.newWidget(); r.parent = self; return r
+end
 function widget:GetParent() return self.parent end
 function widget:SetParent(p) self.parent = p end
 function widget:SetText(t) self.text = t end
