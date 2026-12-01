@@ -1600,6 +1600,21 @@ test("unit frame scale 50-200 %, centre kept; px values typed into the stepper",
     assert(w == 237, "px typed")
 end)
 
+test("party: own gap, rows follow the real frame height, power bar not capped", function()
+    local OF = ns.OwnFramesModule
+    local c = ns.Config:Get("ownframes")
+    c.style, c.partyGap = "compact", 20
+    OF.FrameConfig("party").power = 12
+    OF:Apply()
+    local f = BorometerUnit_party1
+    assert(f.power:GetHeight() == 12, "compact keeps the set power height")
+    local p = f.points and f.points[1]
+    assert(p and p[5] == -(f:GetHeight() + 20), "row below the own row by its height and the party gap")
+    c.style, c.partyGap = "flat", nil
+    OF.FrameConfig("party").power = nil
+    OF:Apply()
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")

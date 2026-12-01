@@ -291,13 +291,14 @@ end
 -- One setting for all four frames; each design is a set of numbers and switches read by layout.
 --   pad: inner margin; head: a head line above the bar (name, level; glass also health);
 --   portrait: unit portrait left of the bars; metal: the forged plate with light edge and shadow;
---   alpha: plate opacity; lane: opacity of the empty bar; powerMax: cap for the power bar height.
+--   alpha: plate opacity; lane: opacity of the empty bar; powerMax: cap for the power bar height
+--   (compact had 2 px; removed 01.12.2026: the power bar setting must take effect in every design).
 local STYLES = {
     flat = { pad = 2, alpha = 0.9, lane = 1 },
     portrait = { pad = 3, alpha = 0.9, lane = 1, portrait = true },
     metal = { pad = 5, alpha = 1, lane = 1, head = true, metal = true, nameDisplay = true },
     glass = { pad = 2, alpha = 0.35, lane = 0.35, head = true, hpInHead = true, ring = C.hair },
-    compact = { pad = 1, alpha = 0.9, lane = 1, powerMax = 2, ring = false },
+    compact = { pad = 1, alpha = 0.9, lane = 1, ring = false },
 }
 M.STYLES = STYLES
 local function styleOf() return STYLES[cfg().style] or STYLES.flat end
@@ -501,8 +502,13 @@ function M.PlaceInGroup(f, u)
     end
     local o = M.FrameConfig(u.key)
     a:SetSize(o.width * math.max(0.5, math.min(2, o.scale or 1)), 20)
-    local gap = cfg().groupGap or 8
-    local h = o.health + (o.power > 0 and (o.power + 1) or 0) + 4
+    -- Gap: the party has its own (wish 01.12.2026), the bosses keep groupGap.
+    local gap = (u.group == "party" and cfg().partyGap) or cfg().groupGap or 8
+    -- The real size from layout (design paddings, head line, capped bars), not recomputed: a
+    -- recomputed height left gaps when the bars differed (tested 01.12.2026).
+    local w, h = f:GetWidth(), f:GetHeight()
+    if not w or w <= 0 then w = o.width end
+    if not h or h <= 0 then h = o.health + (o.power > 0 and (o.power + 1) or 0) + 4 end
     f:ClearAllPoints()
     if u.group == "party" and cfg().partyStyle == "tiles" then
         -- Tiles in lines of partyPerRow, side by side or stacked.
@@ -511,7 +517,7 @@ function M.PlaceInGroup(f, u)
         local along, across = i % per, math.floor(i / per)
         local col, row = along, across
         if cfg().partyDir == "vertical" then col, row = across, along end
-        f:SetPoint("TOPLEFT", a, "TOPLEFT", col * (o.width + gap), -row * (h + gap))
+        f:SetPoint("TOPLEFT", a, "TOPLEFT", col * (w + gap), -row * (h + gap))
         return
     end
     f:SetPoint("TOPLEFT", a, "TOPLEFT", 0, -(u.index - 1) * (h + gap))

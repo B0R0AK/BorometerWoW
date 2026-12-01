@@ -65,6 +65,10 @@ function widget:SetHideCountdownNumbers(h) self.hideNumbers = h end
 function widget:ClearAllPoints() self.points = {} end
 function widget:SetPoint(...) self.points = self.points or {}; self.points[#self.points + 1] = { ... } end
 function widget:SetSize(w, h) self.w, self.h = w, h end
+function widget:SetWidth(w) self.w = w end
+function widget:SetHeight(h) self.h = h end
+function widget:GetWidth() return self.w end
+function widget:GetHeight() return self.h end
 function widget:SetScale(s) self.scale = s end
 function widget:GetScale() return self.scale or 1 end
 function widget:SetFrameStrata(st) self.strata = st end

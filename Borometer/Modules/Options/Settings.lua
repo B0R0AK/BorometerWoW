@@ -745,6 +745,8 @@ local function buildOwnFrames()
     s.row("Kacheln", UI.Choice(f, { { "horizontal", "Nebeneinander" }, { "vertical", "Untereinander" } },
         og("partyDir"), os_("partyDir"), apply))
     s.row("Je Reihe", UI.Stepper(f, og("partyPerRow"), os_("partyPerRow"), 1, 5, 1, tostring, apply))
+    s.row("Abstand", UI.Stepper(f, function() local o = ns.Config:Get("ownframes") return o.partyGap or o.groupGap or 8 end,
+        os_("partyGap"), 0, 60, 1, px, apply, { edit = true }))
     s.button("Wie Blizzards Raidfenster", 200, function() OF.ApplyTilePreset() s.refresh() end)
     s.skip(32)
     -- Frames coloured by a dispellable debuff (Modules/OwnFrames/DispelGlow.lua).
@@ -777,7 +779,7 @@ local function buildOwnFrames()
     s.row("Buffs an der Seite", UI.Choice(f, { { "left", "Links" }, { "right", "Rechts" }, { "inside", "Innen" } }, bg("side"), bs("side"), gApply))
     s.check("Gruppe auch im Schlachtzug zeigen", og("partyInRaid"), os_("partyInRaid"))
     s.check("Bossfenster (1–5)", og("boss"), os_("boss"))
-    s.row("Abstand untereinander", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 40, 1, px, apply))
+    s.row("Abstand der Bossfenster", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 60, 1, px, apply, { edit = true }))
     s.button("Verschieben", 140, function()
         if ns.Hub then ns.Hub:ToggleMovers() end
     end)
