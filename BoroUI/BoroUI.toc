@@ -61,6 +61,7 @@ Skins\BugSack.lua
 Skins\Chattynator.lua
 Skins\Details.lua
 Skins\DetailsOptions.lua
+Skins\Durability.lua
 Skins\Chat.lua
 Skins\Platynator.lua
 Skins\ChatSpotlight.lua

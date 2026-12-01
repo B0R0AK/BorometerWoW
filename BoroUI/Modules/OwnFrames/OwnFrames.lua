@@ -815,7 +815,13 @@ local function disableBlizzard()
     -- Blizzard's party and boss frames, when Borometer shows its own (raid-style party frames
     -- are Blizzard's raid frames and stay).
     if cfg().party and ns.Skin.IsWidget(PartyFrame) then PartyFrame:SetParent(hidden) end
-    if cfg().boss and ns.Skin.IsWidget(BossTargetFrameContainer) then BossTargetFrameContainer:SetParent(hidden) end
+    if cfg().boss and ns.Skin.IsWidget(BossTargetFrameContainer) then
+        BossTargetFrameContainer:SetParent(hidden)
+        -- It is a right-managed frame: Blizzard's layout puts it back into its container, and
+        -- Edit Mode then showed Blizzard's boss frames again (tested 01.12.2026). Kept invisible,
+        -- also its Edit Mode box; BoroUI's boss frames move with /boro unlock.
+        invisible(BossTargetFrameContainer)
+    end
     for key, name in pairs({ target = "TargetFrame", focus = "FocusFrame" }) do
         local f = _G[name]
         if ns.Skin.IsWidget(f) then
