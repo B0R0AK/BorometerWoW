@@ -1366,6 +1366,21 @@ test("own unit frames: preview shows every frame with player values, ends with c
     assert(BorometerUnit_party1.stateDriver, "party driver back")
 end)
 
+test("own unit frames: threat edge in Blizzard's colours, off without threat, secret status never compared", function()
+    local OF = ns.OwnFramesModule
+    local f = BorometerUnit_player
+    S.threat = 3
+    OF.UpdateThreat(f)
+    assert(f.threatEdge.shown, "edge shows with aggro")
+    S.threat = 0
+    OF.UpdateThreat(f)
+    assert(f.threatEdge.shown == false, "no threat, no edge")
+    S.threat = S.secret("threat")
+    OF.UpdateThreat(f)  -- must not compare the secret
+    assert(f.threatEdge.shown == false, "secret status: edge stays off")
+    S.threat = nil
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")

@@ -637,6 +637,7 @@ local function buildOwnFrames()
         os_("barTexture"), apply))
     s.check("Heilvorhersage: eingehende Heilung (eigene kräftiger) und Heilabsorption", og("healPrediction"),
         os_("healPrediction"), apply)
+    s.check("Aggro als farbiger Rand (gelb, orange, rot)", og("threat"), os_("threat"), apply)
 
     s.section("Je Fenster", "Größe und Texte; die vier Gruppenfenster und die fünf Bossfenster teilen sich eine Einstellung")
     s.row("Fenster", UI.Choice(f, { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel d. Ziels" },

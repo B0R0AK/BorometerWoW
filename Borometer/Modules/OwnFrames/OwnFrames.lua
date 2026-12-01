@@ -54,6 +54,9 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     pet = true, party = true, partyInRaid = false, partySelf = true, boss = true, groupGap = 8,
     -- Heal prediction (wish 01.12.2026): incoming heals (own and others') and heal absorbs.
     healPrediction = true,
+    -- Threat (wish 01.12.2026, "Aggro auf Einheitenfenster sehen"): a coloured edge in Blizzard's
+    -- threat colours (yellow, orange, red).
+    threat = true,
     -- Cast bars (wish 30.11.2026), Modules/OwnFrames/CastBar.lua.
     cast = { player = true, target = true, focus = true, height = 14, icon = true, name = true, time = true,
         hideBlizzardPlayer = true },
@@ -204,6 +207,33 @@ local function updatePower(f)
     end
 end
 
+-- Threat edge. Whose threat: the player's on hostile target, focus, boss and target of target;
+-- the unit's own on the player, pet and party rows. Blizzard: queries with one unit token, or
+-- the player against a target, are generally not secret (SecretPredicates); a secret status is
+-- never compared, the edge then stays off.
+local function threatUnits(f)
+    local u, key = f.unit, f.key
+    if key == "player" or key == "pet" or key:find("^party") then return u, nil end
+    local hostile = UnitCanAttack("player", u)
+    if plain(hostile) and hostile then return "player", u end
+end
+
+local function updateThreat(f)
+    local edge = f.threatEdge
+    if not edge then return end
+    if cfg().threat == false or not UnitExists(f.unit) then edge:Hide() return end
+    local who, mob = threatUnits(f)
+    local status = who and UnitThreatSituation and UnitThreatSituation(who, mob)
+    if not plain(status) or status <= 0 then edge:Hide() return end
+    local r, g, b = 1, 0, 0
+    if GetThreatStatusColor then r, g, b = GetThreatStatusColor(status) end
+    local c = f.threatColor
+    c[1], c[2], c[3], c[4] = r, g, b, 1
+    for _, p in ipairs(edge.plates) do p:SetRing(c) end
+    edge:Show()
+end
+M.UpdateThreat = updateThreat
+
 local updateAuras  -- below, with the aura buttons
 local function updateAll(f)
     local u = f.unit
@@ -218,6 +248,7 @@ local function updateAll(f)
     updateHealth(f)
     updatePower(f)
     updateAuras(f)
+    updateThreat(f)
 end
 
 -- Auras under target and focus. In 12.x an addon may not read the target's auras in combat at
@@ -524,6 +555,16 @@ local function build(u)
         fs:SetShadowColor(0, 0, 0, 1)
         fs:SetShadowOffset(1, -1)
     end
+    -- Threat edge: a 2 px ring just outside the frame, its own frame so it sits over the plates.
+    local edge = CreateFrame("Frame", nil, f)
+    edge:SetAllPoints(f)
+    edge:SetFrameLevel(f:GetFrameLevel() + 6)
+    edge.plates = {
+        Theme:Plate(edge, { radius = Theme.radius.control, fill = C.comb, alpha = 0, ring = C.neg, keepRing = true, inset = -1 }),
+        Theme:Plate(edge, { radius = Theme.radius.control, fill = C.comb, alpha = 0, ring = C.neg, keepRing = true, inset = -2 }),
+    }
+    edge:Hide()
+    f.threatEdge, f.threatColor = edge, { 1, 0, 0, 1 }
     layout(f)
     if u.group == "party" or u.group == "boss" then
         M.PlaceInGroup(f, u)
@@ -716,6 +757,21 @@ function M:OnEnable()
     ns.Events:Register("INSTANCE_ENCOUNTER_ENGAGE_UNIT", self, function()
         for k, f in pairs(frames) do if k:find("^boss") then updateAll(f) end end
     end)
+    -- Threat changes come often in combat (every mob, every update): gathered into one pass per
+    -- 0.1 s over the shown frames.
+    local pending = false
+    local function threatPass()
+        pending = false
+        for _, f in pairs(frames) do if f:IsShown() then updateThreat(f) end end
+    end
+    local function queueThreat()
+        if pending then return end
+        pending = true
+        C_Timer.After(0.1, threatPass)
+    end
+    ns.Events:Register("UNIT_THREAT_SITUATION_UPDATE", self, queueThreat)
+    ns.Events:Register("UNIT_THREAT_LIST_UPDATE", self, queueThreat)
+    ns.Events:Register("PLAYER_REGEN_ENABLED", self, queueThreat)
     -- The target of target has no unit events of its own: a light poll, only while it shows.
     local tot = frames.tot
     if tot then

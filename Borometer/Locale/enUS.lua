@@ -737,3 +737,4 @@ T["Das ist kein Borometer-Profil (BORO1:…)."] = "This is not a Borometer profi
 T["Der Text ist beschädigt oder unvollständig."] = "The text is damaged or incomplete."
 T["Dieser Client kann keine Profile kodieren."] = "This client cannot encode profiles."
 T["Export fehlgeschlagen."] = "Export failed."
+T["Aggro als farbiger Rand (gelb, orange, rot)"] = "Threat as a coloured edge (yellow, orange, red)"

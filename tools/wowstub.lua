@@ -238,6 +238,9 @@ function UnitXP() return S.xp.cur end
 function UnitXPMax() return S.xp.max end
 function GetXPExhaustion() return S.xp.rested end
 function UnitLevel() return S.xp.level end
+function UnitCanAttack() return S.canAttack or false end
+function UnitThreatSituation(who, mob) return S.threat end
+function GetThreatStatusColor(s) return 1, 0.5 / s, 0 end
 function IsXPUserDisabled() return false end
 GameRulesUtil = { IsPlayerAtEffectiveMaxLevel = function() return S.xp.capped end }
 function BreakUpLargeNumbers(n) return tostring(n) end
