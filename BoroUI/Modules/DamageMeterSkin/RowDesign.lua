@@ -153,6 +153,8 @@ local function vertOf(point)
     return ""
 end
 
+DMS.RealRow = { row = {}, spellRow = {} }  -- last seen height, width and text scale per kind
+
 local designed = setmetatable({}, { __mode = "k" })
 
 function DMS.ApplyRowDesign(entry)
@@ -171,6 +173,16 @@ function DMS.ApplyRowDesign(entry)
     if not bar then return end
     local h = entry:GetHeight() or 20
     if h < 4 then h = 20 end  -- not laid out yet; SetBarHeight brings the real one
+    -- The real row for the designer's sample (tested 01.12.2026: the breakdown's rows are lower
+    -- than the sample, Blizzard's text scale comes on top, and the row clips what sticks out).
+    local kind = (DMS.IsSpellRow and DMS.IsSpellRow(entry)) and "spellRow" or "row"
+    local real = DMS.RealRow[kind]
+    local w = entry:GetWidth()
+    local okScale, ts = false, nil
+    if bar.Name and type(bar.Name.GetTextScale) == "function" then okScale, ts = pcall(bar.Name.GetTextScale, bar.Name) end
+    real.h = h
+    if type(w) == "number" and w > 40 then real.w = w end
+    if okScale and type(ts) == "number" and not ns.IsSecret(ts) and ts > 0 then real.scale = ts end
     -- Icon.
     local iconFrame = ns.Skin.IsWidget(entry.Icon) and entry.Icon or nil
     local iconOn = iconFrame and iconFrame:IsShown() and r.icon.show ~= false
@@ -248,6 +260,13 @@ DMS.RowDesigner = D
 local win, canvas, sample, boxes, inspector, refresh, sampleIcon
 local picked
 local SAMPLE_W, SAMPLE_H, SCALE = 260, 24, 2
+-- The sample in the real row's size (2x), within the canvas.
+local function realDims()
+    local real = DMS.RealRow[view] or {}
+    local h = math.max(10, math.min(40, real.h or 24))
+    local w = math.max(150, math.min(290, real.w or 260))
+    return w, h, real.scale or 1
+end
 local SAMPLE_SPELL = 589  -- Shadow Word: Pain
 
 local function apply()
@@ -307,6 +326,7 @@ end
 
 local function drawSample()
     local r = row()
+    SAMPLE_W, SAMPLE_H = realDims()
     local H, W = SAMPLE_H * SCALE, SAMPLE_W * SCALE
     sample:SetSize(W, H)
     local iconOn = r.icon.show ~= false
@@ -338,8 +358,10 @@ local function drawSample()
     placeText(boxes.name, r.name)
     placeText(boxes.value, r.value)
     boxes.name.text:SetText(sampleName())
-    boxes.name.text:SetFont(Theme.bodyBold, sizeOf("name") * SCALE, "")
-    boxes.value.text:SetFont(Theme.display, sizeOf("value") * SCALE, "")
+    -- Blizzard's text scale (Edit Mode text size) lies on top of the font size.
+    local _, _, ts = realDims()
+    boxes.name.text:SetFont(Theme.bodyBold, sizeOf("name") * ts * SCALE, "")
+    boxes.value.text:SetFont(Theme.display, sizeOf("value") * ts * SCALE, "")
     for _, k in ipairs({ "name", "value" }) do
         local b = boxes[k]
         b:SetSize((b.text:GetStringWidth() or 60) + 8, (b.text:GetStringHeight() or 20) + 4)
@@ -406,7 +428,7 @@ local function build()
     fill:SetTexture(Theme.bar)
     fill:SetPoint("TOPLEFT")
     fill:SetPoint("BOTTOMLEFT")
-    fill:SetPoint("RIGHT", boxes.bar, "LEFT", SAMPLE_W * SCALE * 0.6, 0)
+    fill:SetPoint("RIGHT", boxes.bar, "CENTER", 0, 0)
     fill:SetVertexColor(0.75, 0.55, 0.95, 0.8)
     boxes.icon = box("icon", sample)
     sampleIcon = boxes.icon:CreateTexture(nil, "ARTWORK")
@@ -520,7 +542,7 @@ local function build()
     note:SetWidth(600)
     note:SetJustifyH("LEFT")
     note:SetWordWrap(true)
-    note:SetText(L("Zeilenhöhe, Fenstergröße und Anzahl der Zeilen bleiben in Blizzards Edit Mode. Texte und Werte schreibt Blizzard."))
+    note:SetText(L("Die Probe hat die Höhe der echten Zeile; was über die Zeile hinausragt, schneidet Blizzard ab. Zeilenhöhe, Fenstergröße und Anzahl der Zeilen bleiben in Blizzards Edit Mode. Texte und Werte schreibt Blizzard."))
 
     local groups = { icon = { iconShow, iconSide, iconSize, setLabel, iconSet }, bar = { barMode, barH, barGap },
         name = { textSize, first }, value = { textSize } }

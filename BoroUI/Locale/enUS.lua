@@ -954,3 +954,4 @@ T["Nur Vorname (ohne Server und Nachnamen; im Kampf voller Name)"] = "First name
 T["Spezialisierung (Blizzard)"] = "Specialisation (Blizzard)"
 T["Element in der Vorschau anklicken oder ziehen; Pfeiltasten verschieben es um 1 px, mit Umschalt um 10 px."] = "Click or drag an element in the preview; arrow keys move it by 1 px, with Shift by 10 px."
 T["Name und Wert ziehen (Pfeiltasten: 1 px, mit Umschalt 10 px); Symbol oder Balken anklicken."] = "Drag name and value (arrow keys: 1 px, with Shift 10 px); click the icon or the bar."
+T["Die Probe hat die Höhe der echten Zeile; was über die Zeile hinausragt, schneidet Blizzard ab. Zeilenhöhe, Fenstergröße und Anzahl der Zeilen bleiben in Blizzards Edit Mode. Texte und Werte schreibt Blizzard."] = "The sample has the real row's height; whatever sticks out of the row is cut off by Blizzard. Row height, window size and row count stay in Blizzard's Edit Mode. Blizzard writes the texts and values."
