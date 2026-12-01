@@ -39,6 +39,7 @@ W.PRESETS = {
                 Unit_tot = { "CENTER", "CENTER", 600, -300, 2 },
                 Unit_focus = { "CENTER", "CENTER", 420, -200, 2 },
                 Unit_pet = { "CENTER", "CENTER", -420, -350, 2 },
+                Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56, 2 },  -- above the bag bar
             },
         },
     },
@@ -65,6 +66,7 @@ W.PRESETS = {
                 Unit_tot = { "CENTER", "CENTER", 470, -200, 2 },
                 Unit_focus = { "CENTER", "CENTER", 270, -90, 2 },
                 Unit_pet = { "CENTER", "CENTER", -260, -250, 2 },
+                Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56, 2 },  -- above the bag bar
                 Unit_party = { "BOTTOMLEFT", "BOTTOMLEFT", 24, 236, 2 },  -- above the chat
             },
         },
@@ -92,6 +94,7 @@ W.PRESETS = {
                 Unit_tot = { "CENTER", "CENTER", 480, -170, 2 },
                 Unit_focus = { "CENTER", "CENTER", 280, -60, 2 },
                 Unit_pet = { "CENTER", "CENTER", -280, -225, 2 },
+                Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56, 2 },  -- above the bag bar
                 Unit_boss = { "RIGHT", "RIGHT", -300, 140, 2 },
                 Unit_party = { "BOTTOMLEFT", "BOTTOMLEFT", 24, 236, 2 },  -- above the chat
             },
@@ -313,9 +316,9 @@ W.ADDON_PLACES = {
             below = (w2.baseframe:GetHeight() or 0) + 26
         end
         w1.baseframe:ClearAllPoints()
-        -- Low on the right, just above the bag bar (tested 01.12.2026: higher up the empty window
+        -- Low on the right, above the bag bar and the micro menu (tested 01.12.2026: higher up the empty window
         -- out of combat left a gap in the middle of the screen's right side).
-        w1.baseframe:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -24, 70 + below)
+        w1.baseframe:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -24, 112 + below)
         if type(w1.SaveMainWindowPosition) == "function" then pcall(w1.SaveMainWindowPosition, w1) end
         if below > 0 and type(w2.SaveMainWindowPosition) == "function" then pcall(w2.SaveMainWindowPosition, w2) end
     end,

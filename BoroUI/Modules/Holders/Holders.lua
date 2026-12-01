@@ -20,7 +20,9 @@ local SPECS = {
         pos = { "TOPRIGHT", "TOPRIGHT", -240, -130 }, size = { 280, 44 } },
     -- Added 30.11.2026: the micro menu in a Borometer frame.
     { key = "micromenu", frame = "MicroMenuContainer", label = "Mikromenü", addon = "Blizzard_MicroMenu", point = "BOTTOMRIGHT",
-        pos = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8 }, size = { 300, 40 } },
+        -- Above Blizzard's bag bar, which sits in the bottom right corner (tested 01.12.2026: on
+        -- the corner itself the bag bar lay over it).
+        pos = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56 }, size = { 300, 40 } },
 }
 M.SPECS = SPECS
 for _, s in ipairs(SPECS) do H:Register(s) end
