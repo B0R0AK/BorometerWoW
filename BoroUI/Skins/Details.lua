@@ -137,6 +137,7 @@ end
 -- A post-hook on the fill's SetVertexColor, once per row, for windows that carry this skin.
 local hookedRows = setmetatable({}, { __mode = "k" })
 local busy = false
+local hideArt
 local function ours(instance) return type(instance) == "table" and instance.skin == D.NAME end
 
 local rowDeco = setmetatable({}, { __mode = "k" })  -- fill texture -> our regions of its row
@@ -218,6 +219,38 @@ end
 
 -- The card: BoroUI's lifted surface with its ring and soft shadow behind the whole window, a
 -- hairline under the title. A frame of its own under the window, shown only with this skin.
+-- Details' own frame art of the skin file (head and foot pieces, side bars; instance:GetTextures,
+-- the first nine): grey-black pieces that lay over BoroUI's brown head band (tested 01.12.2026).
+-- Kept at alpha 0 while the window has this skin; Details fades them by SetAlpha, a post-hook
+-- holds them down.
+local artOf = setmetatable({}, { __mode = "k" })  -- texture -> instance
+local holding = false
+local function holdArt(tex, a)
+    if holding or a == 0 then return end
+    if not ours(artOf[tex]) then return end
+    holding = true
+    tex:SetAlpha(0)
+    holding = false
+end
+function hideArt(instance)
+    if type(instance.GetTextures) ~= "function" then return end
+    local ok, list = pcall(instance.GetTextures, instance)
+    if not ok or type(list) ~= "table" then return end
+    for i = 1, 9 do
+        local t = list[i]
+        if type(t) == "table" and t.SetAlpha and t.IsObjectType and t:IsObjectType("Texture") then
+            local first = artOf[t] == nil
+            artOf[t] = instance
+            if first then hooksecurefunc(t, "SetAlpha", holdArt) end
+            if ours(instance) then
+                holding = true
+                t:SetAlpha(0)
+                holding = false
+            end
+        end
+    end
+end
+
 local cards = setmetatable({}, { __mode = "k" })
 local function decorateWindow(instance)
     local bf = instance.baseframe
@@ -245,6 +278,7 @@ local function decorateWindow(instance)
     end
     D.PaintCard(card)
     card:SetShown(ours(instance))
+    hideArt(instance)
 end
 
 -- The card's ground (wish 01.12.2026: "Hintergrund durchsichtig"): 0 = only the title band; the

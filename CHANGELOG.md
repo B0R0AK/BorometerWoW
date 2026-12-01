@@ -435,3 +435,4 @@
 - Details-Skin: Hintergrund durchsichtig (Standard); unter Damage Meter → Details lässt sich die Deckkraft der BoroUI-Karte einstellen (ab 30 % mit Lichtkante und Schatten). Rahmenlinie und Linie unter dem Titel bleiben.
 - Details-Skin: kein Rahmen mehr um das Fenster; die Titelleiste wie im BoroUI-Meter: dunkles Band (pitch) mit Haarlinie darunter, Titel in Anton.
 - Details-Skin: Titelleiste wie die Kopfleiste der Minimap (BoroUIs gewölbte Kartenfläche mit Haarlinie und Lichtkante oben) statt des flachen dunklen Bands.
+- Details-Skin: Details' eigene Rahmengrafik (Kopf- und Fußstücke, Seitenleisten der Skin-Datei) bleibt bei diesem Skin ausgeblendet; sie lag grau-schwarz über BoroUIs braunem Kopfband.
