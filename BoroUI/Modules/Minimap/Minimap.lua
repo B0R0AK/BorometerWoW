@@ -484,19 +484,33 @@ function M:ReportPins()
     local hbd = LibStub and LibStub("HereBeDragons-Pins-2.0", true)
     P(L("Minimap-Pins: Band %.0f, HereBeDragons %s, Filter %s"):format(band, hbd and "ja" or "nein",
         pinPoll and "an" or "aus"))
-    local n = 0
+    -- Only pins that show, the farthest from the centre first, with what they hang on (tested
+    -- 01.12.2026: the first 15 of hundreds were unused pool frames and said nothing).
+    local n, shown = 0, {}
+    local function nameOf(f)
+        if f == nil then return "nil" end
+        local ok, nm = pcall(f.GetName, f)
+        return (ok and nm) or "?"
+    end
     for pin in pairs(pinCandidates({})) do
         n = n + 1
-        if n <= 15 then
+        if pin:IsVisible() then
             local _, cy = pin:GetCenter()
-            local okP, pp, prel, _, _, oy = pcall(pin.GetPoint, pin, 1)
-            local dy = (okP and pp == "CENTER" and prel == Minimap and type(oy) == "number") and ("%.0f"):format(oy)
-                or (cy and my and ("%.0f"):format(cy * pin:GetEffectiveScale() / ms - my)) or "-"
-            P(("  %s %.0fx%.0f dy %s a%.2f %s"):format(tostring(pin:GetName() or "?"), pin:GetWidth() or 0,
-                pin:GetHeight() or 0, dy,
-                pin:GetAlpha() or 0, (pinHidden[pin] and "versteckt" or "") .. (zgvHooked[pin] and " zygor" or "")))
+            local okP, pp, prel, prp, ox, oy = pcall(pin.GetPoint, pin, 1)
+            local d = (okP and pp == "CENTER" and prel == Minimap and type(oy) == "number") and oy
+                or (cy and my and (cy * pin:GetEffectiveScale() / ms - my)) or nil
+            shown[#shown + 1] = { pin = pin, d = d, anchor = okP and ("%s>%s:%s %s,%s"):format(tostring(pp),
+                nameOf(prel), tostring(prp), type(ox) == "number" and ("%.0f"):format(ox) or "?",
+                type(oy) == "number" and ("%.0f"):format(oy) or "?") or "-" }
         end
     end
+    table.sort(shown, function(x, y) return math.abs(x.d or 0) > math.abs(y.d or 0) end)
+    for i = 1, math.min(12, #shown) do
+        local e = shown[i]
+        P(("  %s dy %s [%s] a%.2f %s"):format(nameOf(e.pin), e.d and ("%.0f"):format(e.d) or "-", e.anchor,
+            e.pin:GetAlpha() or 0, (pinHidden[e.pin] and "versteckt" or "") .. (zgvHooked[e.pin] and " zygor" or "")))
+    end
+    P(L("  %d sichtbar"):format(#shown))
     P(L("  %d Kandidaten"):format(n))
     if pinErrors > 0 then P(L("  %d Fehler, zuletzt: %s"):format(pinErrors, tostring(lastPinError))) end
     local m = 0
