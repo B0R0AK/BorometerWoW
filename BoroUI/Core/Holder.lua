@@ -92,7 +92,7 @@ function H:Hold(spec)
         return
     end
     e.frame = f
-    local h = CreateFrame("Frame", "BorometerHolder_" .. spec.key, UIParent)
+    local h = e.early or CreateFrame("Frame", "BorometerHolder_" .. spec.key, UIParent)
     h:SetSize(spec.size and spec.size[1] or 200, spec.size and spec.size[2] or 60)
     h:SetFrameStrata(f:GetFrameStrata() or "LOW")
     e.holder = h
@@ -139,6 +139,16 @@ function H:Register(spec)
     entries[spec.key] = { key = spec.key, label = spec.label, protected = spec.protected, point = spec.point,
         spec = spec }
     order[#order + 1] = spec.key
+    -- The holder frame exists from the start (named, empty, hidden placement): Edit Mode can have
+    -- saved a frame's place relative to it (the damage meter keeps its Edit Mode box) and applies
+    -- its layout before the frame's addon loads; without the name it warned "Couldn't find region
+    -- named 'BorometerHolder_meter'" (tested 01.12.2026).
+    if not _G["BorometerHolder_" .. spec.key] then
+        local h = CreateFrame("Frame", "BorometerHolder_" .. spec.key, UIParent)
+        h:SetSize(spec.size and spec.size[1] or 200, spec.size and spec.size[2] or 60)
+        h:SetPoint("CENTER")
+        entries[spec.key].early = h
+    end
 end
 
 function H:Entries()

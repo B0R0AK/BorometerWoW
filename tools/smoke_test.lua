@@ -3713,6 +3713,12 @@ test("pixel lines: one screen pixel thick at any scale, again after a scale chan
     line.GetEffectiveScale = es
 end)
 
+test("holder frames exist by name before their addon loads (Edit Mode may anchor to them)", function()
+    ns.Holder:Register({ key = "earlytest", frame = "NotLoadedYet", label = "x", pos = { "CENTER", "CENTER", 0, 0 } })
+    assert(_G.BorometerHolder_earlytest, "named holder exists early")
+    assert(_G.BorometerHolder_meter, "meter holder exists")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
