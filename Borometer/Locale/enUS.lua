@@ -20,7 +20,7 @@ T["Addons"] = "Addons"
 
 -- Slash help
 T["/boro ring [demo] - Auswertung (Glutring) zeigen, demo = Testdaten"] = "/boro ring [demo] - show the fight review (Ember ring), demo = test data"
-T["/boro unlock - eigene Frames (XP-Balken, Auswertung) verschieben an/aus"] = "/boro unlock - move BoroUI's frames (XP bar, review) on/off"
+T["/boro unlock - eigene Frames (XP-Balken, Minimap, Einheitenfenster) verschieben an/aus"] = "/boro unlock - move BoroUI's frames (XP bar, minimap, unit frames) on/off"
 T["/boro scale <0.4-1.15|auto|off> - UI-Skalierung, auto = pixelgenau"] = "/boro scale <0.4-1.15|auto|off> - UI scale, auto = pixel perfect"
 T["/boro - BoroUI-Menü, /boro help - diese Liste, /rl - Oberfläche neu laden"] = "/boro - BoroUI settings, /boro help - this list, /rl - reload the interface"
 T["/boro meter - Darstellung des Damage Meters (Farben, eigene Zeile, Schrift, Kopf)"] = "/boro meter - damage meter look (colours, own row, fonts, header)"

@@ -382,66 +382,6 @@ test("dmskin: secondary windows and spell rows created later", function()
     assert(DMS._hooked[spell] and hookCount[spell] == 3)
 end)
 
--- data + ring -------------------------------------------------------------------
-local sessions, now = {}, 1000
-function GetTime() return now end
-function time() return now end
-Enum.DamageMeterType = { DamageDone = 0, HealingDone = 1 }
-Enum.DamageMeterSessionType = { Overall = 0, Current = 1, Expired = 2 }
-local available = { { sessionID = 3, name = "Boss" }, { sessionID = 7, name = "Trash" } }
-C_DamageMeter = {
-    IsDamageMeterAvailable = function() return true end,
-    GetAvailableCombatSessions = function() return available end,
-    GetCombatSessionFromID = function(id, meterType) return sessions[id] and sessions[id][meterType] end,
-    GetCombatSessionFromType = function() return nil end,
-}
-local function src(name, class, amount, secretName)
-    return { name = secretName and S.secret("name", "string") or name, classFilename = class, totalAmount = amount,
-        amountPerSecond = amount / 10, isLocalPlayer = name == "B" }
-end
-local function endCombat()
-    S.inCombat = false
-    S.fire("PLAYER_REGEN_ENABLED")
-    S.runTimers()
-end
-
-test("data: finished fight is copied, sorted, newest session wins", function()
-    sessions[7] = { [0] = { totalAmount = 600, durationSeconds = 10, combatSources = {
-        src("A", "MAGE", 100), src("B", "ROGUE", 300), src("C", "MAGE", 200, true) } } }
-    endCombat()
-    local snap = ns.Data:Latest()
-    assert(snap and snap.name == "Trash", "no snapshot")
-    local d = snap.types.damage
-    assert(d.total == 600 and #d.sources == 3 and d.sources[1].amount == 300 and d.sources[1].isPlayer)
-    assert(d.sources[2].name == nil and d.sources[2].class == "MAGE")
-    assert(snap.types.healing == nil)
-end)
-
-test("ring: opens on demand, segments coloured by share with hairline gaps", function()
-    local f = BorometerRingFrame
-    assert(not (f and f.shown), "ring must not open by itself after a fight")
-    ns.Ring:Show()
-    f = BorometerRingFrame
-    assert(f and f.shown)
-    local segs = ns.Ring._segs()
-    assert(#segs == 240)
-    local shown = 0
-    for _, t in ipairs(segs) do if t.shown then shown = shown + 1 end end
-    -- 300/200/100 of 600: 120 + 80 + 40 steps, minus one hairline gap per arc.
-    assert(shown == 237, "steps " .. shown)
-    assert(segs[1].shown and not segs[120].shown and segs[121].shown, "first arc ends with a gap at step 120")
-end)
-
-test("ring: autoShow opens it after a fight when switched on", function()
-    BorometerRingFrame:Hide()
-    ns.Config:Get("ring").autoShow = true
-    S.inCombat = false
-    S.fire("PLAYER_REGEN_ENABLED")
-    S.runTimers()
-    assert(BorometerRingFrame.shown)
-    ns.Config:Get("ring").autoShow = false
-end)
-
 test("config: migration 2 clears the old ring autoShow", function()
     local db = { profiles = { Old = { ring = { autoShow = true, type = "damage" } } }, version = 1 }
     BorometerDB, saved = db, BorometerDB
@@ -449,27 +389,6 @@ test("config: migration 2 clears the old ring autoShow", function()
     assert(db.version == 2 and db.profiles.Old.ring.autoShow == nil, "old autoShow kept")
     BorometerDB = saved
     ns.Config._init()
-end)
-
-test("data: secret session is skipped without error", function()
-    sessions[7][0] = { totalAmount = S.secret("total"), durationSeconds = 10, combatSources = {} }
-    local before = #S.timers
-    S.inCombat = false
-    S.fire("PLAYER_REGEN_ENABLED")
-    S.runTimers(); S.runTimers(); S.runTimers()  -- first try plus both retries
-    assert(ns.Data:Latest().types.damage.total == 600, "kept previous snapshot")
-end)
-
-test("data: no capture in combat, demo snapshot renders both tabs", function()
-    S.inCombat = true
-    assert(ns.Data:Capture() == false)
-    S.inCombat = false
-    ns.Ring:Toggle(true)
-    assert(ns.Data:Latest().demo)
-    ns.Config:Get("ring").type = "healing"
-    ns.Ring:Refresh()
-    ns.Config:Get("ring").type = "damage"
-    ns.Ring:Refresh()
 end)
 
 -- forever UI ----------------------------------------------------------------------
@@ -531,11 +450,11 @@ test("uiscale: Borometer scales UIParent only, Blizzard's slider untouched; Bliz
     assert(ns.Config:Get("uiscale").value == 1)
     SlashCmdList.BOROMETER("scale off")
     -- Element sizes
-    ns.Config:Get("elementScale").ring = 1.5
-    local ring = CreateFrame("Frame", "BorometerRingFrame")
+    ns.Config:Get("elementScale").tray = 1.5
+    local tray = BorometerAddonTray or CreateFrame("Frame", "BorometerAddonTray")
     ns.UIScale:ApplyElements()
-    assert(ring:GetScale() == 1.5, "ring size")
-    ns.Config:Get("elementScale").ring = 1
+    assert(tray:GetScale() == 1.5, "tray size")
+    ns.Config:Get("elementScale").tray = 1
 end)
 
 test("windows: drag saves, panel layout and OnShow restore, combat guard", function()
@@ -2207,7 +2126,6 @@ test("edit mode: Borometer frames unlock with Blizzard's Edit Mode, lock on exit
     assert(EventRegistry.cb["EditMode.Enter"], "listens to EditMode.Enter")
     EventRegistry:Trigger("EditMode.Enter")
     assert(ns.Mover:IsUnlocked(), "movers open in Edit Mode")
-    assert(BorometerRingFrame, "ring prepared so it can be placed before the first fight")
     EventRegistry:Trigger("EditMode.Exit")
     assert(not ns.Mover:IsUnlocked())
 end)

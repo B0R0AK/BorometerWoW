@@ -176,7 +176,7 @@ end
 
 local CONTENT_W = W - SIDE - PAD * 2 - 14
 
--- The general page: interface scale, Glutring, Blizzard parts, frames, commands.
+-- The general page: interface scale, Blizzard parts, frames, commands.
 local function buildGeneral()
     local s, f = sheet(CONTENT_W)
     local UI = ns.UI
@@ -228,15 +228,10 @@ local function buildGeneral()
 
     s.section("Größe der BoroUI-Fenster", "Minimap, Damage Meter, Einheitenfenster, Buffs und Leisten: im Edit Mode")
     local function sizes() if ns.UIScale then ns.UIScale:ApplyElements() end end
-    for _, e in ipairs({ { "settings", "Einstellungen" }, { "ring", "Glutring" }, { "tray", "Addon-Tasche" } }) do
+    for _, e in ipairs({ { "settings", "Einstellungen" }, { "tray", "Addon-Tasche" } }) do
         s.row(e[2], UI.Stepper(f, cfgGet("elementScale", e[1]), cfgSet("elementScale", e[1]), 0.5, 2, 0.05, pct,
             sizes))
     end
-
-    s.section("Glutring", "Auswertung des letzten Kampfes")
-    s.check("Nach jedem Kampf zeigen", cfgGet("ring", "autoShow"), cfgSet("ring", "autoShow"))
-    s.button("Glutring zeigen", 150, function() if ns.Ring then ns.Ring:Toggle() end end)
-    s.skip(34)
 
     s.section("Blizzard ausblenden")
     local function hidden() if ns.Hub then ns.Hub:ApplyHidden() end end
@@ -247,7 +242,7 @@ local function buildGeneral()
     rc.Refresh0 = rc.Refresh
     function rc:Refresh() self:Refresh0(ns.Config:Get("raidcontrol").enabled ~= rcStart and L("nach /reload") or nil) end
 
-    s.section("Rahmen", "Erfahrungsbalken und Glutring; im Edit Mode lassen sie sich ebenso ziehen")
+    s.section("Rahmen", "BoroUIs Rahmen; im Edit Mode lassen sie sich ebenso ziehen")
     s.button("Rahmen verschieben", 170, function()
         if ns.Hub then ns.Hub:ToggleMovers() end
     end)
@@ -979,7 +974,7 @@ end
 
 PAGES = {
     { header = "Grundlagen" },
-    { "general", "Allgemein", "Sprache, Skalierung, Glutring, Blizzard ausblenden, Rahmen", buildGeneral },
+    { "general", "Allgemein", "Sprache, Skalierung, Blizzard ausblenden, Rahmen", buildGeneral },
     { "look", "Aussehen", "Schrift, Kontur, Akzentfarbe, Flächen (nach dem Neuladen)", buildLook },
     { "profiles", "Profile", "Profil je Charakter, kopieren, Import und Export", buildProfiles },
     { header = "BoroUI-Anzeigen" },

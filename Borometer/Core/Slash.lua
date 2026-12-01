@@ -13,8 +13,7 @@ SLASH_BOROMETERRELOAD1 = "/rl"
 SlashCmdList.BOROMETERRELOAD = function() ReloadUI() end
 
 local help = {
-    "/boro ring [demo] - Auswertung (Glutring) zeigen, demo = Testdaten",
-    "/boro unlock - eigene Frames (XP-Balken, Auswertung) verschieben an/aus",
+    "/boro unlock - eigene Frames (XP-Balken, Minimap, Einheitenfenster) verschieben an/aus",
     "/boro scale <0.4-1.15|auto|off> - UI-Skalierung, auto = pixelgenau",
     "/boro - BoroUI-Menü, /boro help - diese Liste, /rl - Oberfläche neu laden",
     "/boro meter - Darstellung des Damage Meters (Farben, eigene Zeile, Schrift, Kopf)",
@@ -41,8 +40,6 @@ SlashCmdList.BOROMETER = function(msg)
         ns.Hub:Toggle()
     elseif cmd == "unlock" then
         ns.Mover:Toggle()
-    elseif cmd == "ring" and ns.Ring then
-        ns.Ring:Toggle(a == "demo")
     elseif cmd == "skin" and a == "add" then
         ns.Skin.AddCustom()
     elseif cmd == "skin" and a == "remove" then

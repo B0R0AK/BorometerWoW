@@ -3,7 +3,7 @@ local L = ns.L
 
 -- UI scale on UIParent (Blizzard's slider stops at 0.65; pixel perfect on 1440p and 4K is lower).
 -- UIParent:SetScale moves protected children, hence only out of combat (ns.Combat:Defer).
--- Also the size of Borometer's own windows (settings, Ember ring, addon tray): ns.ElementScale.
+-- Also the size of BoroUI's own windows (settings, addon tray): ns.ElementScale.
 local M = ns:NewModule("UIScale")
 ns.UIScale = M
 
@@ -13,8 +13,8 @@ ns.Config:Register("uiscale", { mode = "off", value = 0.71 })  -- mode: off | au
 
 -- Sizes of Borometer's own windows (wish 30.11.2026: single elements bigger or smaller). Blizzard's
 -- elements (minimap, meter, unit frames, buffs, bars, quest tracker) are sized in Edit Mode.
-ns.Config:Register("elementScale", { settings = 1, ring = 1, tray = 1 })
-local ELEMENTS = { settings = "BorometerSettings", ring = "BorometerRingFrame", tray = "BorometerAddonTray" }
+ns.Config:Register("elementScale", { settings = 1, tray = 1 })
+local ELEMENTS = { settings = "BorometerSettings", tray = "BorometerAddonTray" }
 
 function ns.ElementScale(key)
     local v = ns.Config.ready and ns.Config:Get("elementScale")[key] or 1

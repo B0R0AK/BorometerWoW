@@ -80,14 +80,12 @@ local ENTRIES = {
     { "Minimap", "Form (Quadrat, 4:3, 16:9) und Knöpfe", function() ns.MinimapOptions:Toggle() end },
     { "Erfahrungsbalken", "Größe, Text, Farbe, Teilstriche", function() ns.XPBarOptions:Toggle() end },
     { "Einheitenfenster", "Klassenfarbe, Porträt, Name, Stufe", function() ns.UnitFrameOptions:Toggle() end },
-    { "Glutring", "Auswertung des letzten Kampfes", function() ns.Ring:Toggle() end },
-    { "Rahmen verschieben", "Erfahrungsbalken und Glutring", function() Hub:ToggleMovers() end },
+    { "Rahmen verschieben", "Erfahrungsbalken, Minimap, Einheitenfenster", function() Hub:ToggleMovers() end },
 }
 
 -- Opens the move mode (never toggles: a stale "open" state made the first click close it, tested
 -- 30.11.2026). Opened from the settings window, "Fertig" brings the settings back.
 function Hub:ToggleMovers()
-    if ns.Ring and ns.Ring.Prepare then ns.Ring:Prepare() end
     Hub.returnToSettings = BorometerSettings ~= nil and BorometerSettings:IsShown()
     if BorometerSettings then BorometerSettings:Hide() end
     if ns.Mover:IsUnlocked() then ns.Mover:SetUnlocked(false) end
@@ -107,14 +105,6 @@ local function build()
         hint:SetText(L(e[2]))
         y = y - 44
     end
-    local auto = UI.Check(menu, 268, "Glutring nach jedem Kampf zeigen",
-        function() return ns.Config:Get("ring").autoShow end,
-        function(v) ns.Config:Get("ring").autoShow = v end,
-        function() menu.auto:Refresh() end)
-    auto:SetPoint("TOPLEFT", 16, y + 6)
-    menu.auto = auto
-    auto:Refresh()
-    y = y - 26
     local head = UI.FieldHead(menu, "Blizzard ausblenden")
     head:SetPoint("TOPLEFT", 16, y)
     y = y - 24
@@ -317,7 +307,6 @@ local function onEnterEditMode()
     if moveBar then moveBar:Hide() end
     if not bar then buildBar() end
     bar:Show()
-    if ns.Ring and ns.Ring.Prepare then ns.Ring:Prepare() end
     ns.Mover:SetUnlocked(true)
 end
 
