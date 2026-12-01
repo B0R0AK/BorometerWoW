@@ -3728,6 +3728,42 @@ test("holder frames exist by name before their addon loads (Edit Mode may anchor
     assert(_G.BorometerHolder_meter, "meter holder exists")
 end)
 
+test("edit mode companions: quick settings beside an element, Blizzard's grid and snap, revert", function()
+    local Mover = ns.Mover
+    Mover:SetUnlocked(true)
+    local o = Mover._overlay("QuestTracker")
+    assert(o, "quest tracker overlay")
+    o:GetScript("OnMouseUp")(o, "RightButton")
+    assert(ns.QuickSettings.IsOpen(), "quick settings open on right click")
+    local rows = ns.QuickSettings.RowsFor("QuestTracker")
+    assert(#rows >= 2, "quest tracker rows")
+    assert(#ns.QuickSettings.RowsFor("ActionBar1") == 5, "action bar rows")
+    assert(#ns.QuickSettings.RowsFor("Unit_player") == 4, "unit frame rows")
+    -- Blizzard's Edit Mode: its grid spacing and snap switch decide.
+    EditModeManagerFrame = EditModeManagerFrame or CreateFrame("Frame")
+    local e = EditModeManagerFrame
+    local act, snap = e.IsEditModeActive, e.IsSnapEnabled
+    e.IsEditModeActive = function() return true end
+    e.IsSnapEnabled = function() return false end
+    e.Grid = CreateFrame("Frame")
+    e.Grid.gridSpacing = 40
+    assert(Mover.GridStep() == 40, "Blizzard's grid spacing")
+    assert(Mover.SnapOn() == false, "Blizzard's snap switch")
+    e.Grid:Hide()
+    assert(Mover.GridStep() == nil, "no grid while Blizzard's is hidden")
+    -- Revert: back to the places at the start.
+    local movers = ns.Config:Get("movers")
+    local before = movers.QuestTracker
+    Mover:TakeSnapshot()
+    movers.QuestTracker = { "CENTER", "CENTER", 11, 22, 2 }
+    Mover:RevertToSnapshot()
+    assert(movers.QuestTracker == nil or movers.QuestTracker[3] ~= 11, "reverted")
+    e.IsEditModeActive, e.IsSnapEnabled, e.Grid = act, snap, nil
+    Mover:SetUnlocked(false)
+    assert(not ns.QuickSettings.IsOpen(), "closed with the move mode")
+    movers.QuestTracker = before
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

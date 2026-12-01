@@ -93,6 +93,33 @@ local function rect(o)
     return { l = l, b = b, r = l + w, t = b + h, w = w, h = h }
 end
 
+-- Blizzard's Edit Mode (wish 01.12.2026: BoroUI's elements as companions in it): while it is open,
+-- its own grid and its "Snap to Elements" decide for BoroUI's elements too. Only read, never set
+-- (reading Blizzard's values does not taint them).
+local function editMode()
+    local e = rawget(_G, "EditModeManagerFrame")
+    if not (e and type(e.IsEditModeActive) == "function" and e:IsEditModeActive()) then return nil end
+    return e
+end
+local function gridStep()
+    local e = editMode()
+    if e then
+        local g = e.Grid
+        if g and g.IsShown and g:IsShown() and type(g.gridSpacing) == "number" and g.gridSpacing > 0 then
+            return g.gridSpacing
+        end
+        return nil
+    end
+    local opt = ns.Config:Get("moverOptions")
+    return opt.grid and (opt.gridSize or 16) or nil
+end
+local function snapOn()
+    local e = editMode()
+    if e and type(e.IsSnapEnabled) == "function" then return e:IsSnapEnabled() and true or false end
+    return ns.Config:Get("moverOptions").snap
+end
+Mover.GridStep, Mover.SnapOn = gridStep, snapOn
+
 -- Best shift (dx, dy) within SNAP towards screen edges, centre lines and other overlays.
 local function snapShift(o)
     local me = rect(o)
@@ -108,10 +135,9 @@ local function snapShift(o)
             end
         end
     end
-    -- With the grid on, its lines are snap targets too.
-    local opt = ns.Config:Get("moverOptions")
-    if opt.grid then
-        local step = opt.gridSize or 16
+    -- With the grid on (BoroUI's, or Blizzard's in Edit Mode), its lines are snap targets too.
+    local step = gridStep()
+    if step then
         local cx, cy = sw / 2, sh / 2
         for _, e in ipairs({ me.l, me.r, (me.l + me.r) / 2 }) do xs[#xs + 1] = cx + math.floor((e - cx) / step + 0.5) * step end
         for _, e in ipairs({ me.b, me.t, (me.b + me.t) / 2 }) do ys[#ys + 1] = cy + math.floor((e - cy) / step + 0.5) * step end
@@ -202,7 +228,7 @@ end
 local grid
 function Mover.UpdateGrid()
     local opt = ns.Config:Get("moverOptions")
-    local show = unlocked and opt.grid
+    local show = unlocked and opt.grid and not editMode()  -- Blizzard draws its own in Edit Mode
     if not show then if grid then grid:Hide() end return end
     local step = math.max(4, opt.gridSize or 16)
     if not grid then
@@ -314,7 +340,7 @@ local function createOverlay(entry)
         GameTooltip:SetText(L(entry.label))
         GameTooltip:AddLine(L("Ziehen: verschieben (Umschalt: ohne Einrasten)"), 1, 1, 1)
         GameTooltip:AddLine(L("Anklicken, dann Pfeiltasten: 1 Pixel (Umschalt: 10)"), 1, 1, 1)
-        if pageOf(entry.id) then GameTooltip:AddLine(L("Rechtsklick: Einstellungen"), 1, 1, 1) end
+        GameTooltip:AddLine(L("Rechtsklick: Einstellungen"), 1, 1, 1)
         GameTooltip:Show()
     end)
     o:SetScript("OnLeave", function() hot(false) GameTooltip:Hide() end)
@@ -331,7 +357,7 @@ local function createOverlay(entry)
     end)
     o:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
-        if ns.Config:Get("moverOptions").snap and not IsShiftKeyDown() then
+        if snapOn() and not IsShiftKeyDown() then
             local dx, dy = snapShift(self)
             if dx ~= 0 or dy ~= 0 then
                 local cx, cy = self:GetCenter()
@@ -346,11 +372,18 @@ local function createOverlay(entry)
     o:SetScript("OnMouseUp", function(self, button)
         if button == "LeftButton" then Mover.Select(self) end
         if button == "RightButton" then
-            local key = pageOf(entry.id)
-            if key and ns.Settings then
-                if ns.Hub then ns.Hub.returnToSettings = false end
-                Mover:SetUnlocked(false)
-                ns.Settings:Open(key)
+            Mover.Select(self)
+            -- A small window with the element's values beside it (QuickSettings.lua); the whole
+            -- settings page is one click further ("Alle Einstellungen").
+            if ns.QuickSettings then
+                ns.QuickSettings.Open(self)
+            else
+                local key = pageOf(entry.id)
+                if key and ns.Settings then
+                    if ns.Hub then ns.Hub.returnToSettings = false end
+                    Mover:SetUnlocked(false)
+                    ns.Settings:Open(key)
+                end
             end
         end
     end)
@@ -369,6 +402,7 @@ function Mover:SetUnlocked(state)
     if state then k:Show() else
         k:Hide()
         selected = nil
+        if ns.QuickSettings then ns.QuickSettings.Close() end
     end
     Mover.UpdateGrid()
     changed()
@@ -403,6 +437,57 @@ end
 
 ns.Events:Register("PLAYER_REGEN_DISABLED", Mover, function()
     if unlocked then Mover:SetUnlocked(false) end
+end)
+
+-- One element back to its default place.
+function Mover:ResetOne(id)
+    local entry = registered[id]
+    if not entry then return end
+    ns.Config:Get("movers")[id] = nil
+    ns.Combat:Defer(apply, entry)
+    if unlocked and overlays and overlays[id] then
+        C_Timer.After(0, function() place(overlays[id], entry) end)
+    end
+    changed()
+end
+
+-- Blizzard's "Revert All Changes" (and leaving without saving, which reverts) also puts BoroUI's
+-- elements back where they stood when Edit Mode opened. BoroUI saves every move at once; the
+-- snapshot is the "saved" state of this Edit Mode visit.
+local snapshot
+local function copy(t)
+    if type(t) ~= "table" then return t end
+    local out = {}
+    for k, v in pairs(t) do out[k] = copy(v) end
+    return out
+end
+function Mover:TakeSnapshot() snapshot = copy(ns.Config:Get("movers")) end
+function Mover:RevertToSnapshot()
+    if not snapshot then return end
+    local movers = ns.Config:Get("movers")
+    wipe(movers)
+    for k, v in pairs(copy(snapshot)) do movers[k] = v end
+    for id, entry in pairs(registered) do
+        ns.Combat:Defer(apply, entry)
+        if unlocked and overlays and overlays[id] then
+            C_Timer.After(0, function() place(overlays[id], entry) end)
+        end
+    end
+    changed()
+end
+local edit = {}
+ns.Events:Register("PLAYER_LOGIN", edit, function()
+    if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
+        EventRegistry:RegisterCallback("EditMode.Enter", function() Mover:TakeSnapshot() end, edit)
+    end
+    local e = rawget(_G, "EditModeManagerFrame")
+    if e and type(e.RevertAllChanges) == "function" then
+        hooksecurefunc(e, "RevertAllChanges", function() Mover:RevertToSnapshot() end)
+    end
+    -- Blizzard's Save keeps the state: the next revert goes back to here.
+    if e and type(e.SaveLayouts) == "function" then
+        hooksecurefunc(e, "SaveLayouts", function() Mover:TakeSnapshot() end)
+    end
 end)
 
 function Mover._overlay(id) return overlays and overlays[id] end  -- tests

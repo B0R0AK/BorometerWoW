@@ -1,0 +1,240 @@
+local _, ns = ...
+local L = ns.L
+
+-- Quick settings beside an element in the move mode (wish 01.12.2026: BoroUI's elements as
+-- companions of Blizzard's Edit Mode; a right click opens a small window with the element's most
+-- important values right next to it, like Blizzard's own, instead of the whole settings window).
+-- Each element kind lists a few values; every window has "Alle Einstellungen" (the element's page)
+-- and "Position zurücksetzen". Changes apply at once.
+local Q = {}
+ns.QuickSettings = Q
+local Theme = ns.Theme
+local C = Theme.color
+
+local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+local function px(v) return ("%d\194\160px"):format(v) end
+
+local function stepper(label, get, set, min, max, step, fmt, apply)
+    return { kind = "stepper", label = label, get = get, set = set, min = min, max = max, step = step, fmt = fmt or px,
+        apply = apply }
+end
+local function choice(label, choices, get, set, apply)
+    return { kind = "choice", label = label, choices = choices, get = get, set = set, apply = apply }
+end
+
+-- Rows per element id (pattern -> function(id, captures) -> title, rows).
+local KINDS = {
+    { "^Unit_(.+)$", function(_, key)
+        local OF = ns.OwnFramesModule
+        if not (OF and OF.FrameConfig) then return end
+        local o = OF.FrameConfig(key)
+        local function g(k) return function() return o[k] end end
+        local function s(k) return function(v) o[k] = v end end
+        local function apply() OF:Apply() end
+        return {
+            stepper("Breite", g("width"), s("width"), 60, 400, 2, px, apply),
+            stepper("Lebensbalken", g("health"), s("health"), 8, 80, 1, px, apply),
+            stepper("Energiebalken", g("power"), s("power"), 0, 30, 1, px, apply),
+            stepper("Skalierung", function() return o.scale or 1 end, s("scale"), 0.5, 2, 0.05, pct, apply),
+        }
+    end },
+    { "^ActionBar(%d+)$", function(_, i)
+        local AB = ns:GetModule("ActionBars")
+        i = tonumber(i)
+        if not (AB and AB.BarConfig and i) then return end
+        local o = AB.BarConfig(i)
+        local function g(k) return function() return o[k] end end
+        local function s(k) return function(v) o[k] = v end end
+        local function apply() AB:Layout(i) end
+        return {
+            stepper("Knöpfe", g("count"), s("count"), 1, 12, 1, function(v) return ("%d"):format(v) end, apply),
+            stepper("Spalten", g("columns"), s("columns"), 1, 12, 1, function(v) return ("%d"):format(v) end, apply),
+            stepper("Knopfgröße", g("size"), s("size"), 20, 64, 1, px, apply),
+            stepper("Abstand", g("spacing"), s("spacing"), 0, 16, 1, px, apply),
+            stepper("Deckkraft", g("alpha"), s("alpha"), 0, 1, 0.05, pct, apply),
+        }
+    end },
+    { "^Minimap$", function()
+        local o = ns.Config:Get("minimap")
+        local function g(k) return function() return o[k] end end
+        local function s(k) return function(v) o[k] = v end end
+        local function apply()
+            local mm = ns:GetModule("Minimap")
+            if ns.MinimapTakeover and ns.MinimapTakeover.Layout then ns.MinimapTakeover:Layout() end
+            if mm then mm:Apply() end
+        end
+        return {
+            choice("Form", { { "square", "Quadrat" }, { "43", "4:3" }, { "169", "16:9" }, { "219", "21:9" } },
+                g("shape"), s("shape"), apply),
+            stepper("Größe der Karte", g("mapSize"), s("mapSize"), 120, 480, 10, px, apply),
+            stepper("Symbole auf der Karte", g("iconScale"), s("iconScale"), 0.6, 2, 0.05, pct, apply),
+            stepper("Skalierung", g("mapScale"), s("mapScale"), 0.5, 2, 0.05, pct, apply),
+        }
+    end },
+    { "^QuestTracker$", function()
+        local o = ns.Config:Get("questtracker")
+        local function g(k) return function() return o[k] end end
+        local function s(k) return function(v) o[k] = v end end
+        local function apply() if ns.QuestTrackerModule then ns.QuestTrackerModule:Apply() end end
+        return {
+            stepper("Breite", g("width"), s("width"), 180, 420, 10, px, apply),
+            stepper("Höchste Höhe", g("maxHeight"), s("maxHeight"), 200, 1000, 20, px, apply),
+            stepper("Deckkraft", g("bgAlpha"), s("bgAlpha"), 0.1, 1, 0.05, pct, apply),
+        }
+    end },
+    { "^XPBar$", function()
+        local o = ns.Config:Get("xpbar")
+        local function g(k) return function() return o[k] end end
+        local function s(k) return function(v) o[k] = v end end
+        local function apply() if ns.XPBar then ns.XPBar:Apply() end end
+        return {
+            stepper("Breite", g("width"), s("width"), 100, 1600, 10, px, apply),
+            stepper("Höhe", g("height"), s("height"), 4, 40, 1, px, apply),
+        }
+    end },
+    { "^PlayerAuras_(.+)$", function(_, kind)
+        local all = ns.Config:Get("playerauras")
+        local o = all[kind]
+        if type(o) ~= "table" then return end
+        local function g(k) return function() return o[k] end end
+        local function s(k) return function(v) o[k] = v end end
+        local function apply() if ns.PlayerAurasModule then ns.PlayerAurasModule:Apply() end end
+        return {
+            stepper("Symbolgröße", g("size"), s("size"), 16, 64, 1, px, apply),
+            stepper("Pro Reihe", g("perRow"), s("perRow"), 1, 20, 1, function(v) return ("%d"):format(v) end, apply),
+            stepper("Abstand", g("spacing"), s("spacing"), 0, 16, 1, px, apply),
+        }
+    end },
+    { "^Holder_(.+)$", function(_, key)
+        local H = ns.Holder
+        if not H then return end
+        local o = H:Config(key)
+        return {
+            stepper("Skalierung", function() return o.scale or 1 end, function(v) o.scale = v end, 0.4, 2.5, 0.05, pct,
+                function() H:Apply(key) end),
+        }
+    end },
+}
+
+function Q.RowsFor(id)
+    for _, k in ipairs(KINDS) do
+        local cap = { id:match(k[1]) }
+        if #cap > 0 or id:match(k[1]) then
+            local ok, rows = pcall(k[2], id, cap[1])
+            if ok then return rows or {} end
+            return {}
+        end
+    end
+    return {}
+end
+
+local win, body, title, built = nil, nil, nil, {}
+local current
+
+local function close()
+    if win then win:Hide() end
+    current = nil
+end
+Q.Close = close
+
+local function build()
+    local UI = ns.UI
+    win = CreateFrame("Frame", "BorometerQuickSettings", UIParent)
+    win:SetFrameStrata("FULLSCREEN_DIALOG")
+    win:SetClampedToScreen(true)
+    win:EnableMouse(true)
+    win:SetSize(300, 100)
+    Theme:Plate(win, { radius = Theme.radius.popover, grad = Theme.grad.surfTip, ring = C.hairStrong, keepRing = true,
+        lit = true })
+    title = Theme:Text(win, nil, C.text, "labelBold")
+    title:SetPoint("TOPLEFT", 14, -12)
+    local x = CreateFrame("Button", nil, win)
+    x:SetSize(20, 20)
+    x:SetPoint("TOPRIGHT", -8, -8)
+    local glyph = Theme:Text(x, nil, C.dim, "label")
+    glyph:SetPoint("CENTER")
+    glyph:SetText("×")
+    x:SetScript("OnClick", close)
+    x:SetScript("OnEnter", function() glyph:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3]) end)
+    x:SetScript("OnLeave", function() glyph:SetTextColor(C.dim[1], C.dim[2], C.dim[3]) end)
+    local line = win:CreateTexture(nil, "ARTWORK")
+    line:SetTexture(Theme.bar)
+    line:SetVertexColor(C.hairStrong[1], C.hairStrong[2], C.hairStrong[3], C.hairStrong[4] or 1)
+    line:SetPoint("TOPLEFT", 10, -34)
+    line:SetPoint("TOPRIGHT", -10, -34)
+    Theme:PixelLine(line, true)
+    body = CreateFrame("Frame", nil, win)
+    body:SetPoint("TOPLEFT", 0, -40)
+    body:SetPoint("BOTTOMRIGHT", 0, 0)
+    win.all = UI.Button(win, "Alle Einstellungen …", 136, function()
+        local id = current and current.id
+        close()
+        if id and ns.Mover.PageOf then
+            local key = ns.Mover.PageOf(id)
+            if key and ns.Settings then ns.Settings:Open(key) end
+        end
+    end)
+    win.reset = UI.Button(win, "Position zurücksetzen", 136, function()
+        if current then ns.Mover:ResetOne(current.id) end
+    end)
+    win:Hide()
+end
+
+-- Opens the quick window for an overlay's element, beside it (right, or left near the edge).
+function Q.Open(o)
+    if not o or not o.entry then return end
+    if not win then build() end
+    local UI = ns.UI
+    current = o.entry
+    for _, c in ipairs(built) do c:Hide() end
+    wipe(built)
+    title:SetText(L(o.entry.label))
+    local y = -6
+    for _, r in ipairs(Q.RowsFor(o.entry.id)) do
+        local label = Theme:Text(body, nil, C.inkSoft, "label")
+        label:SetPoint("TOPLEFT", 14, y - 6)
+        label:SetText(L(r.label))
+        built[#built + 1] = label
+        local control
+        if r.kind == "stepper" then
+            control = UI.Stepper(body, r.get, r.set, r.min, r.max, r.step, r.fmt, r.apply, { edit = true })
+        else
+            control = UI.Choice(body, r.choices, r.get, r.set, r.apply)
+        end
+        control:SetPoint("TOPLEFT", 130, y)
+        if control.Refresh then control:Refresh() end
+        built[#built + 1] = control
+        y = y - 32
+    end
+    if #built == 0 then
+        local note = Theme:Text(body, nil, C.dim, "hint")
+        note:SetPoint("TOPLEFT", 14, y - 4)
+        note:SetText(L("Ziehen zum Verschieben, Pfeiltasten für einzelne Pixel."))
+        built[#built + 1] = note
+        y = y - 24
+    end
+    win.all:ClearAllPoints()
+    win.all:SetPoint("TOPLEFT", body, "TOPLEFT", 14, y - 8)
+    win.reset:ClearAllPoints()
+    win.reset:SetPoint("LEFT", win.all, "RIGHT", 8, 0)
+    win.all:SetShown(ns.Mover.PageOf and ns.Mover.PageOf(o.entry.id) ~= nil)
+    win:SetHeight(40 - y + 8 + 26 + 14)
+    -- Width: wide enough for the widest control row.
+    local w = 300
+    for _, c in ipairs(built) do
+        if c.GetRight and c.GetWidth and c:GetObjectType() ~= "FontString" then w = math.max(w, 130 + (c:GetWidth() or 0) + 14) end
+    end
+    win:SetWidth(w)
+    win:ClearAllPoints()
+    local right = o:GetRight()
+    local sw = UIParent:GetWidth() or 1920
+    if right and right + w + 12 < sw then
+        win:SetPoint("TOPLEFT", o, "TOPRIGHT", 8, 0)
+    else
+        win:SetPoint("TOPRIGHT", o, "TOPLEFT", -8, 0)
+    end
+    win:Show()
+    win:Raise()
+end
+
+function Q.IsOpen() return win and win:IsShown() end

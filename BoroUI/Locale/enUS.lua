@@ -1142,3 +1142,7 @@ T["Ort: „Rahmen verschieben“ (Chat), Größe: Blizzards Griff unten rechts. 
 T["Zusätze auf Blizzards Weltkarte"] = "Extras on Blizzard's world map"
 T["Modul aus"] = "Module off"
 T["Ein anderes Addon übernimmt"] = "Another addon takes over"
+T["Energiebalken"] = "Power bar"
+T["Alle Einstellungen …"] = "All settings …"
+T["Position zurücksetzen"] = "Reset position"
+T["Ziehen zum Verschieben, Pfeiltasten für einzelne Pixel."] = "Drag to move, arrow keys for single pixels."
