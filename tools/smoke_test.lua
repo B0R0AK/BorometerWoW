@@ -3313,6 +3313,35 @@ test("Zygor: the nine pieces of its windows are hidden, BoroUI's card in their p
     ZygorGuidesViewerFrame = nil
 end)
 
+test("designer redesign: list, align, snap, undo and redo", function()
+    local OF = ns.OwnFramesModule
+    local D = OF.Designer
+    D.Open()
+    local win, boxes, setPicked = D._state()
+    assert(win and D.RefreshList and D.Align and D.Undo and D.Redo, "tools built")
+    local o = OF.FrameConfig("player")
+    o.elements = nil
+    setPicked("name")
+    function boxes.name:GetWidth() return 40 end
+    function boxes.name:GetHeight() return 20 end
+    D.Align("left")
+    assert(o.elements.name.x == 0, "aligned left")
+    D.Align("top")
+    assert(o.elements.name.y == 0, "aligned top")
+    D.Nudge(5, 0)
+    assert(o.elements.name.x == 5, "nudged")
+    D.Undo()
+    assert(o.elements.name.x == 0, "undo: back to 0, got " .. tostring(o.elements.name.x))
+    D.Redo()
+    assert(o.elements.name.x == 5, "redo: 5 again")
+    -- Dropped near the frame's left edge: snaps to it.
+    local x, y = D.Snap("name", 2, -1, boxes.name)
+    assert(x == 0 and y == 0, "snapped to the edges: " .. x .. "," .. y)
+    o.elements = nil
+    OF:Apply()
+    win:Hide()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

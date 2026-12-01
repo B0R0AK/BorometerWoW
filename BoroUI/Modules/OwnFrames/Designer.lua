@@ -11,7 +11,12 @@ local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 local C = Theme.color
 
-local W, CANVAS_W, CANVAS_H, PAD = 640, 600, 220, 20
+-- Redesign 01.12.2026 (wish: "wesentlich interaktiver und besser aussehen"): an element list on
+-- the left (pick, show and hide), a wider work area with a grid and snapping, a position bar with
+-- X/Y and align buttons, undo and redo (also Ctrl+Z / Ctrl+Y).
+local W, LIST_W, CANVAS_W, CANVAS_H, PAD = 900, 190, 658, 250, 20
+local GRID = 4          -- frame units between grid lines
+local SNAP = 3          -- frame units within which a dropped element snaps to an edge or the centre
 local FRAMES = { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel des Ziels" }, { "focus", "Fokus" },
     { "pet", "Begleiter" }, { "party", "Gruppe" }, { "boss", "Boss" } }
 local ELEMENTS = {
@@ -73,7 +78,33 @@ local function entry(key, make)
     return o.elements[key]
 end
 
-local function apply() OF:Apply() end
+-- Undo and redo: a copy of the frame's elements after every change; apply() pushes the state
+-- before it. Kept per frame key while the designer is open.
+local function copy(t)
+    if type(t) ~= "table" then return t end
+    local out = {}
+    for k, v in pairs(t) do out[k] = copy(v) end
+    return out
+end
+local history = { undo = {}, redo = {}, last = nil, key = nil }
+local function resetHistory()
+    history.undo, history.redo = {}, {}
+    history.key = current
+    history.last = copy(settings().elements)
+end
+local afterChange  -- set in build: refresh of list, bars and buttons
+
+local function apply(fromHistory)
+    if not fromHistory then
+        if history.key ~= current then resetHistory() end
+        history.undo[#history.undo + 1] = history.last
+        if #history.undo > 40 then table.remove(history.undo, 1) end
+        history.redo = {}
+        history.last = copy(settings().elements)
+    end
+    OF:Apply()
+    if afterChange then ns.Debug.Guard("Designer", afterChange) end
+end
 
 -- Where an element sits now: its own entry, else measured on the real frame, else a default.
 local function iconOf(key)
@@ -221,6 +252,7 @@ local function drawPreview()
         boxes[el.key]:SetShown(on)
         if on then ns.Debug.Guard("Designer", drawBox, el) end
     end
+    if D.afterDraw then ns.Debug.Guard("Designer", D.afterDraw) end
 end
 
 -- One element box (guarded per element: one bad element must not hide the others).
@@ -352,6 +384,7 @@ local function box(el)
             local e = entry(el.key, true)
             e.x = math.floor((bl - pl) / scale + 0.5)
             e.y = math.floor((bt - pt) / scale + 0.5)
+            if D.Snap then e.x, e.y = D.Snap(el.key, e.x, e.y, self) end
             if e.show == nil then e.show = shownOf(el.key) end
             if BAR[el.key] then
                 e.w, e.h = barSize(el.key)
@@ -361,15 +394,39 @@ local function box(el)
         ns.Debug.Guard("Designer", drawPreview)
         ns.Debug.Guard("Designer", refreshInspector)
     end)
-    b:SetScript("OnEnter", function(self) if picked ~= el.key then self.plate:SetRing(C.ctlEdgeHi) end end)
-    b:SetScript("OnLeave", function(self) if picked ~= el.key then self.plate:SetRing(C.ctlEdge) end end)
+    b:SetScript("OnEnter", function(self)
+        if picked ~= el.key then self.plate:SetRing(C.ctlEdgeHi) end
+        if D.HoverRow then D.HoverRow(el.key, true) end
+    end)
+    b:SetScript("OnLeave", function(self)
+        if picked ~= el.key then self.plate:SetRing(C.ctlEdge) end
+        if D.HoverRow then D.HoverRow(el.key, false) end
+    end)
     return b
 end
 
 local function build()
     local UI = ns.UI
-    win = UI.Dialog("Designer", "Ziehen, anklicken, einstellen; Rechtsklick fügt hinzu oder entfernt", W, 680, true)
+    win = UI.Dialog("Designer", "Ziehen, anklicken, einstellen; Rechtsklick fügt hinzu oder entfernt", W, 760, true)
     UI.ArrowKeys(win, function(dx, dy) return D.Nudge(dx, dy) end)
+    -- Ctrl+Z / Ctrl+Y undo and redo, Delete removes the picked element.
+    local arrows = win:GetScript("OnKeyDown")
+    win:SetScript("OnKeyDown", function(self, key)
+        if not InCombatLockdown() then
+            local ctrl = IsControlKeyDown and IsControlKeyDown()
+            if ctrl and (key == "Z" or key == "Y") then
+                if key == "Z" then D.Undo() else D.Redo() end
+                self:SetPropagateKeyboardInput(false)
+                return
+            end
+            if key == "DELETE" and picked then
+                D.Remove(picked)
+                self:SetPropagateKeyboardInput(false)
+                return
+            end
+        end
+        if arrows then arrows(self, key) end
+    end)
     -- Above the settings window (both were DIALOG and their layers mixed; tested 01.12.2026).
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetToplevel(true)
@@ -377,12 +434,15 @@ local function build()
     local which = UI.Choice(win, FRAMES, function() return current end, function(v)
         current = v
         picked = nil
+        resetHistory()
     end, function() drawPreview() refreshInspector() end)
     which:SetPoint("TOPLEFT", PAD, y)
+    local topY = y
     y = y - 40
+    local X0 = PAD + LIST_W + 12  -- left edge of the work area
 
     canvas = CreateFrame("Frame", nil, win)
-    canvas:SetPoint("TOPLEFT", PAD, y)
+    canvas:SetPoint("TOPLEFT", X0, y)
     canvas:SetSize(CANVAS_W, CANVAS_H)
     Theme:Plate(canvas, { radius = Theme.radius.nest, fill = C.wellDeep, ring = C.hair, keepRing = true })
     preview = CreateFrame("Frame", nil, canvas)
@@ -409,11 +469,14 @@ local function build()
     addBtn:SetPoint("TOPRIGHT", canvas, "TOPRIGHT", -8, -8)
     addBtn:SetFrameLevel(canvas:GetFrameLevel() + 20)
     D.addButton = addBtn
-    y = y - CANVAS_H - 14
+    local listTop = y
+    y = y - CANVAS_H - 8
+    D.BuildTools(UI, X0, topY, y, listTop)
+    y = y - 44
 
     -- Inspector: the picked element.
     inspector = CreateFrame("Frame", nil, win)
-    inspector:SetPoint("TOPLEFT", PAD, y)
+    inspector:SetPoint("TOPLEFT", X0, y)
     inspector:SetSize(CANVAS_W, 280)
     local title = UI.FieldHead(inspector, "Element")
     title:SetPoint("TOPLEFT", 0, 0)
@@ -779,6 +842,7 @@ local function build()
     end
 
     win:HookScript("OnShow", function()
+        resetHistory()
         if OF.SetPreview and not InCombatLockdown() then OF.SetPreview(true) end
         ns.Debug.Guard("Designer", drawPreview)
         ns.Debug.Guard("Designer", refreshInspector)
@@ -944,6 +1008,328 @@ function D.ElementMenu(el, anchor)
         end },
         { text = "Hinzufügen …", fn = function() D.AddMenu(anchor) end },
     })
+end
+
+-- Element list, tool bar and position bar (redesign 01.12.2026) -----------------------------------
+local gridOn, snapOn = true, true
+local listRows, hoverKey = {}, nil
+local posBar, posX, posY, undoBtn, redoBtn, tag, gridLines = nil, nil, nil, nil, nil, nil, {}
+
+local function isOptional(el) return el.slot or el.bar or el.aura end
+
+-- Elements the list shows: everything on the frame, plus the built-in texts and symbols that can
+-- be switched on (added kinds come through "+ Hinzufügen").
+local function listed()
+    local out = {}
+    for _, el in ipairs(ELEMENTS) do
+        if present(el) or not isOptional(el) then out[#out + 1] = el end
+    end
+    return out
+end
+
+local function toggleShown(el)
+    if isOptional(el) then
+        if present(el) then D.Remove(el.key) else D.Add(el.key) end
+        return
+    end
+    local e = entry(el.key, true)
+    local on = not shownOf(el.key)
+    e.show = on
+    if on and not e.x then e.x, e.y = placeOf(el.key) end
+    apply()
+    drawPreview()
+    refreshInspector()
+end
+
+local function refreshList()
+    local els = listed()
+    for i, row in ipairs(listRows) do
+        local el = els[i]
+        row:SetShown(el ~= nil)
+        if el then
+            row.el = el
+            local on = present(el) and shownOf(el.key)
+            row.fs:SetText(L(el.label))
+            local sel = picked == el.key
+            Theme:SetRole(row.fs, sel and "labelBold" or "label", sel and C.lite or (on and C.text or C.dimmer))
+            row.sel:SetShown(sel)
+            row.hover:SetShown(not sel and hoverKey == el.key)
+            row.dotOn:SetShown(on)
+        end
+    end
+end
+D.RefreshList = refreshList
+
+function D.HoverRow(key, on)
+    hoverKey = on and key or nil
+    refreshList()
+end
+
+-- Where a dropped element lands: within SNAP of the frame's edges or centre it snaps there; with
+-- the grid on, elsewhere to the grid.
+function D.Snap(key, x, y, b)
+    if not snapOn then return x, y end
+    local o = settings()
+    local fw, fh = o.width, frameHeight(o)
+    local w, h = (b:GetWidth() or 0) / scale, (b:GetHeight() or 0) / scale
+    local function near(v, list)
+        for _, c in ipairs(list) do if math.abs(v - c) <= SNAP then return math.floor(c + 0.5), true end end
+        return v, false
+    end
+    local sx, hitX = near(x, { 0, (fw - w) / 2, fw - w })
+    local sy, hitY = near(y, { 0, -(fh - h) / 2, -(fh - h) })
+    if not hitX and gridOn then sx = math.floor(x / GRID + 0.5) * GRID end
+    if not hitY and gridOn then sy = math.floor(y / GRID + 0.5) * GRID end
+    return sx, sy
+end
+
+-- Align the picked element on the frame: left, centre, right; top, middle, bottom.
+function D.Align(where)
+    if not picked or not boxes[picked] then return end
+    local o = settings()
+    local fw, fh = o.width, frameHeight(o)
+    local b = boxes[picked]
+    local w, h = (b:GetWidth() or 0) / scale, (b:GetHeight() or 0) / scale
+    local e = entry(picked, true)
+    if not e.x then e.x, e.y = placeOf(picked) end
+    if where == "left" then e.x = 0
+    elseif where == "hcenter" then e.x = math.floor((fw - w) / 2 + 0.5)
+    elseif where == "right" then e.x = math.floor(fw - w + 0.5)
+    elseif where == "top" then e.y = 0
+    elseif where == "vcenter" then e.y = -math.floor((fh - h) / 2 + 0.5)
+    elseif where == "bottom" then e.y = -math.floor(fh - h + 0.5) end
+    if e.show == nil then e.show = shownOf(picked) end
+    if BAR[picked] then
+        if not e.w then e.w, e.h = barSize(picked) end
+    elseif not e.size then e.size = sizeOf(picked) end
+    apply()
+    drawPreview()
+    refreshInspector()
+end
+
+function D.Undo()
+    local prev = table.remove(history.undo)
+    if prev == nil and #history.undo == 0 and history.last == nil then return end
+    if prev == nil then return end
+    history.redo[#history.redo + 1] = copy(settings().elements)
+    settings().elements = copy(prev)
+    history.last = copy(prev)
+    apply(true)
+    drawPreview()
+    refreshInspector()
+end
+
+function D.Redo()
+    local nxt = table.remove(history.redo)
+    if nxt == nil then return end
+    history.undo[#history.undo + 1] = copy(settings().elements)
+    settings().elements = copy(nxt)
+    history.last = copy(nxt)
+    apply(true)
+    drawPreview()
+    refreshInspector()
+end
+
+-- Grid lines over the work area and a tag with name and place over the picked element.
+local function drawGrid()
+    for _, t in ipairs(gridLines) do t:Hide() end
+    if not gridOn or not preview then return end
+    local step = GRID
+    while step * scale < 8 do step = step * 2 end
+    local px = step * scale
+    local cl, ct = preview:GetLeft(), preview:GetTop()
+    local kl, kt = canvas:GetLeft(), canvas:GetTop()
+    if not (cl and kl) then return end
+    local ox, oy = (cl - kl) % px, (kt - ct) % px
+    local n = 0
+    local function line(vertical, at)
+        n = n + 1
+        local t = gridLines[n]
+        if not t then
+            t = canvas:CreateTexture(nil, "BORDER")
+            t:SetTexture(Theme.bar)
+            gridLines[n] = t
+        end
+        local c = C.hair
+        t:SetVertexColor(c[1], c[2], c[3], 0.45)
+        t:ClearAllPoints()
+        if vertical then
+            t:SetPoint("TOPLEFT", canvas, "TOPLEFT", at, 0)
+            t:SetPoint("BOTTOMLEFT", canvas, "BOTTOMLEFT", at, 0)
+            t:SetWidth(1)
+        else
+            t:SetPoint("TOPLEFT", canvas, "TOPLEFT", 0, -at)
+            t:SetPoint("TOPRIGHT", canvas, "TOPRIGHT", 0, -at)
+            t:SetHeight(1)
+        end
+        t:Show()
+    end
+    local x = ox
+    while x < CANVAS_W and n < 200 do line(true, x) x = x + px end
+    local y = oy
+    while y < CANVAS_H and n < 300 do line(false, y) y = y + px end
+end
+
+D.afterDraw = function()
+    drawGrid()
+    if tag then
+        local b = picked and boxes[picked]
+        if b and b:IsShown() then
+            local x, y = placeOf(picked)
+            tag.fs:SetText(("%s  ·  %d, %d"):format(L(LABELS[picked] or picked), x or 0, y or 0))
+            tag:SetSize((tag.fs:GetStringWidth() or 60) + 14, 18)
+            tag:ClearAllPoints()
+            tag:SetPoint("BOTTOMLEFT", b, "TOPLEFT", 0, 3)
+            tag:Show()
+        else
+            tag:Hide()
+        end
+    end
+    refreshList()
+    if posBar then
+        local has = picked ~= nil
+        for _, part in ipairs(posBar.parts) do part:SetShown(has) end
+        posBar.hint:SetShown(not has)
+        if has then posX:Refresh() posY:Refresh() end
+    end
+    if undoBtn then
+        undoBtn:SetAlpha(#history.undo > 0 and 1 or 0.4)
+        redoBtn:SetAlpha(#history.redo > 0 and 1 or 0.4)
+    end
+end
+afterChange = function() D.afterDraw() end
+
+function D.BuildTools(UI, X0, topY, barY, listTop)
+    -- Tool bar, top right: undo and redo.
+    redoBtn = UI.Button(win, "Wiederholen", 104, function() D.Redo() end)
+    redoBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, topY)
+    undoBtn = UI.Button(win, "Rückgängig", 104, function() D.Undo() end)
+    undoBtn:SetPoint("RIGHT", redoBtn, "LEFT", -6, 0)
+
+    -- The element list on the left.
+    local list = CreateFrame("Frame", nil, win)
+    list:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, listTop)
+    list:SetSize(LIST_W, CANVAS_H + 8 + 44 + 280)
+    Theme:Plate(list, { radius = Theme.radius.nest, fill = C.wellDeep, ring = C.hair, keepRing = true })
+    local head = UI.FieldHead(list, "Elemente")
+    head:SetPoint("TOPLEFT", 10, -8)
+    local add = UI.Button(list, "+ Hinzufügen", LIST_W - 20, function(self) D.AddMenu(self) end)
+    add:SetPoint("TOPLEFT", 10, -32)
+    if D.addButton then D.addButton:Hide() end
+    for i = 1, 26 do
+        local row = CreateFrame("Button", nil, list)
+        row:SetHeight(20)
+        row:SetPoint("TOPLEFT", 6, -64 - (i - 1) * 20)
+        row:SetPoint("RIGHT", list, "RIGHT", -6, 0)
+        row.sel = Theme:Plate(row, { radius = Theme.radius.control, fill = C.pickWash, ring = C.gold })
+        row.hover = Theme:Plate(row, { radius = Theme.radius.control, fill = C.pickWash, ring = false })
+        row.hover:SetShown(false)
+        -- The dot: shown (filled gold) or hidden (an empty ring); a click on it switches.
+        local dot = CreateFrame("Button", nil, row)
+        dot:SetSize(14, 14)
+        dot:SetPoint("LEFT", 4, 0)
+        Theme:Plate(dot, { radius = 7, fill = C.wellDeep, ring = C.hairStrong, keepRing = true })
+        row.dotOn = dot:CreateTexture(nil, "OVERLAY")
+        row.dotOn:SetTexture(Theme.bar)
+        row.dotOn:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+        row.dotOn:SetSize(6, 6)
+        row.dotOn:SetPoint("CENTER")
+        dot:SetScript("OnClick", function() if row.el then toggleShown(row.el) end end)
+        dot:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(L("Zeigen oder ausblenden"))
+            GameTooltip:Show()
+        end)
+        dot:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        row.fs = Theme:Text(row, nil, C.text, "label")
+        row.fs:SetPoint("LEFT", dot, "RIGHT", 8, 0)
+        row.fs:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+        row.fs:SetJustifyH("LEFT")
+        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        row:SetScript("OnClick", function(self, button)
+            if not self.el then return end
+            if not present(self.el) then toggleShown(self.el) end
+            pick(self.el.key)
+            if button == "RightButton" then D.ElementMenu(self.el, self) end
+        end)
+        row:SetScript("OnEnter", function(self)
+            if not self.el then return end
+            hoverKey = self.el.key
+            local b = boxes[self.el.key]
+            if b and picked ~= self.el.key then b.plate:SetRing(C.ctlEdgeHi) end
+            refreshList()
+        end)
+        row:SetScript("OnLeave", function(self)
+            if not self.el then return end
+            hoverKey = nil
+            local b = boxes[self.el.key]
+            if b and picked ~= self.el.key then b.plate:SetRing(C.ctlEdge) end
+            refreshList()
+        end)
+        listRows[i] = row
+    end
+    local grid = UI.Check(list, LIST_W - 20, "Raster", function() return gridOn end, function(v) gridOn = v end,
+        function() drawGrid() end)
+    grid:SetPoint("BOTTOMLEFT", 10, 34)
+    local snap = UI.Check(list, LIST_W - 20, "Einrasten", function() return snapOn end, function(v) snapOn = v end)
+    snap:SetPoint("BOTTOMLEFT", 10, 10)
+    grid:Refresh()
+    snap:Refresh()
+
+    -- Tag over the picked element.
+    tag = CreateFrame("Frame", nil, canvas)
+    tag:SetFrameLevel(canvas:GetFrameLevel() + 30)
+    Theme:Plate(tag, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.92, ring = C.gold })
+    tag.fs = Theme:Text(tag, nil, C.lite, "hint")
+    tag.fs:SetPoint("CENTER")
+    tag:Hide()
+
+    -- Position bar under the work area: X, Y and the align buttons.
+    posBar = CreateFrame("Frame", nil, win)
+    posBar:SetPoint("TOPLEFT", win, "TOPLEFT", X0, barY)
+    posBar:SetSize(CANVAS_W, 36)
+    Theme:Plate(posBar, { radius = Theme.radius.nest, fill = C.wellDeep, ring = C.hair, keepRing = true })
+    posBar.parts = {}
+    local function part(p) posBar.parts[#posBar.parts + 1] = p return p end
+    posBar.hint = Theme:Text(posBar, nil, C.dim, "hint")
+    posBar.hint:SetPoint("LEFT", 12, 0)
+    posBar.hint:SetText(L("Ein Element in der Liste oder der Vorschau wählen; dann hier genau setzen und ausrichten."))
+    local function setPos(axis)
+        return function(v)
+            if not picked then return end
+            local e = entry(picked, true)
+            if not e.x then e.x, e.y = placeOf(picked) end
+            e[axis] = v
+            if e.show == nil then e.show = shownOf(picked) end
+            if BAR[picked] then
+                if not e.w then e.w, e.h = barSize(picked) end
+            elseif not e.size then e.size = sizeOf(picked) end
+            apply()
+        end
+    end
+    local xl = part(Theme:Text(posBar, nil, C.dim, "label"))
+    xl:SetPoint("LEFT", 12, 0)
+    xl:SetText("X")
+    posX = part(UI.Stepper(posBar, function() return picked and (placeOf(picked)) or 0 end, setPos("x"), -300, 500, 1,
+        function(v) return ("%d"):format(v) end, function() drawPreview() end, { edit = true }))
+    posX:SetPoint("LEFT", xl, "RIGHT", 6, 0)
+    local yl = part(Theme:Text(posBar, nil, C.dim, "label"))
+    yl:SetPoint("LEFT", posX, "RIGHT", 12, 0)
+    yl:SetText("Y")
+    posY = part(UI.Stepper(posBar, function()
+        if not picked then return 0 end
+        local _, y = placeOf(picked)
+        return y or 0
+    end, setPos("y"), -300, 300, 1, function(v) return ("%d"):format(v) end, function() drawPreview() end, { edit = true }))
+    posY:SetPoint("LEFT", yl, "RIGHT", 6, 0)
+    local prev = posY
+    for _, a in ipairs({ { "left", "Links" }, { "hcenter", "Mitte" }, { "right", "Rechts" }, { "top", "Oben" },
+        { "vcenter", "Mitte" }, { "bottom", "Unten" } }) do
+        local b = part(UI.Button(posBar, a[2], 52, function() D.Align(a[1]) end))
+        b:SetPoint("LEFT", prev, "RIGHT", prev == posY and 14 or 4, 0)
+        b.searchText = nil
+        prev = b
+    end
 end
 
 function D.Open()
