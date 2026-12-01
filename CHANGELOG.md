@@ -474,3 +474,4 @@
 - Minimap, behoben: Ausgeblendete Kartensymbole flackerten im Halbsekunden-Takt (ein ganz ausgeblendetes Symbol hatte keine messbare Lage und galt im nächsten Durchlauf als innen). Ganz ausgeblendet werden nur noch Symbole, deren Lage aus der Verankerung bekannt ist (Questie, Zygor, TomTom); alle anderen nur durchsichtig.
 - Debuff-Typ: Der Rahmen liegt jetzt außen um das Symbol statt auf seinem Rand, bei Blizzards Rahmen (mit und ohne Typsymbol) wie bei BoroUIs 2-px-Rand.
 - Minimap: „Schrift der Uhr“ (Aussehen) wählbar wie beim Zonennamen: Anton, Textschrift, Client- und LibSharedMedia-Schriften.
+- ForeverWisp: Auch im Guide-Fenster werden ForeverWisps Flächen in BoroUIs Metall umgefärbt (Party-Karte, Knöpfe, Linien; Türkis wird Bronze, der Hauptknopf Bernstein), wie bisher im Guide-Browser. Neu gebaute Schritte werden erfasst, solange das Fenster offen ist.

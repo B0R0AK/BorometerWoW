@@ -83,16 +83,19 @@ end
 -- 01.12.2026: buttons turned only on hover), and colour textures cannot be read back. So one
 -- post-hook on the texture type, set when ForeverWisp loads: it leaves at once while there is no
 -- browser, else follows the parent chain to the browser (at most 12 steps).
-local KEYS = { "bg", "track", "thumb" }
+local KEYS = { "bg", "track", "thumb", "cardBg" }
 local globalHook = false
 -- The global hook below sees every SetColorTexture of the whole UI. It does work only while the
 -- browser is open (performance review 01.12.2026); textures coloured while it is closed are
 -- caught by the walk on OnShow. Textures found outside the browser are remembered (weak).
 local browserOpen = false
+local guideShown = false
 local outside = setmetatable({}, { __mode = "k" })
+-- The browser and the guide window (wish 01.12.2026: the guide's party card, buttons and line
+-- were still ForeverWisp's teal; frame stack: ForeverWispFrame.route.partyCard.cardBg).
 local function inBrowser(tex)
-    local browserFrame = ForeverWispBrowser
-    if not browserFrame then return false end
+    local browserFrame, guide = ForeverWispBrowser, ForeverWispFrame
+    if not browserFrame and not guide then return false end
     -- Every flat colour texture inside the browser (frame stacks 01.12.2026: card edges, tab
     -- line, search fields, progress bars had no fixed key). Pictures (icons, talents) are set
     -- with SetTexture and never come through here.
@@ -100,7 +103,7 @@ local function inBrowser(tex)
     if not parent then return false end
     local f = parent
     for _ = 1, 12 do
-        if f == browserFrame then return true end
+        if f == browserFrame or f == guide then return true end
         f = f:GetParent()
         if not f then return false end
     end
@@ -115,7 +118,7 @@ local function hookTextureType()
     if type(index) ~= "table" or type(index.SetColorTexture) ~= "function" then return end
     globalHook = true
     hooksecurefunc(index, "SetColorTexture", function(tex, r, g, b, a)
-        if not browserOpen or mapping or recolored[tex] or outside[tex] then return end
+        if not (browserOpen or guideShown) or mapping or recolored[tex] or outside[tex] then return end
         if not inBrowser(tex) then outside[tex] = true return end
         recolor(tex)
         tex:SetColorTexture(r, g, b, a)  -- runs through the texture's own hook now
@@ -166,6 +169,18 @@ end
 
 local function skin(f)
     headButtons(f)
+    -- Its cards and buttons in BoroUI's metal like the browser's; ForeverWisp builds them per
+    -- step, so the global hook stays active while the guide shows and a walk runs on each show
+    -- and after clicks in it.
+    ns.Debug.Guard("Skin:ForeverWisp", hookTextureType)
+    local function look() ns.Debug.Guard("Skin:ForeverWisp", walk, f, 0) end
+    guideShown = f:IsShown() and true or false
+    look()
+    f:HookScript("OnShow", function() guideShown = true look() end)
+    f:HookScript("OnHide", function() guideShown = false end)
+    ns.Events:Register("GLOBAL_MOUSE_UP", f, function()
+        if f:IsShown() then C_Timer.After(0, look) end
+    end)
     local bg = f.background
     if Skin.IsWidget(bg) and type(bg.SetAlpha) == "function" then
         bg:SetAlpha(0)
