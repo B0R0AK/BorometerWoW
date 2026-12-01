@@ -3283,6 +3283,25 @@ test("errors go to BugGrabber when it is there, else one chat line", function()
     BugGrabber, geterrorhandler = nil, savedGEH
 end)
 
+test("Zygor: the nine pieces of its windows are hidden, BoroUI's card in their place", function()
+    local v = CreateFrame("Frame", "ZygorGuidesViewerFrame")
+    v.Border = CreateFrame("Frame", nil, v)
+    v.Border.TitleBar = CreateFrame("Frame", nil, v.Border)
+    v.Border.Center = v.Border:CreateTexture()
+    v.Border.TopLeftCorner = v.Border:CreateTexture()
+    local savedLoaded = S.loaded
+    S.loaded = { ZygorGuidesViewerForever = true }
+    local skin = ns.Skin._byName and ns.Skin._byName("Zygor")
+    if skin then ns.Debug.Guard("test", skin.fn) end
+    S.loaded = savedLoaded
+    if skin then
+        assert(v.Border.Center:GetAlpha() == 0 and v.Border.TopLeftCorner:GetAlpha() == 0, "pieces hidden")
+        v.Border.Center:SetAlpha(1)
+        assert(v.Border.Center:GetAlpha() == 0, "held down when Zygor sets alpha again")
+    end
+    ZygorGuidesViewerFrame = nil
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

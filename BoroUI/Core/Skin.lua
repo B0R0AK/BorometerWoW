@@ -86,3 +86,5 @@ function Skin:IsApplied(name)
     return applied[name] == true
 end
 
+
+Skin._byName = function(name) return byName[name] end  -- tests
