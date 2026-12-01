@@ -22,7 +22,12 @@ local function COLS() return math.max(2, math.min(10, ns.Config:Get("minimap").t
 local function SIZE() return math.max(20, math.min(44, ns.Config:Get("minimap").traySize or 30)) end
 -- Named Blizzard children of Minimap/MinimapBackdrop (Forever 1.60.1) and Borometer's own.
 local BLIZZARD = { HybridMinimap = true, MinimapBackdrop = true, ExpansionLandingPageMinimapButton = true,
-    BorometerAddonTray = true }
+    BorometerAddonTray = true,
+    -- Buttons other addons measure and anchor to, so they stay on the map: Zygor places its
+    -- notifications next to its map icon (NotificationCenter.lua: ZygorGuidesViewerMapIcon:GetLeft());
+    -- in the closed tray the button had no position and Zygor's start failed ("attempt to compare
+    -- number with nil", tested 01.12.2026).
+    ZygorGuidesViewerMapIcon = true }
 local frame, empty, anchorTo
 local buttons, known = {}, {}
 local placing = false
