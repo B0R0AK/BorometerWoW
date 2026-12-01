@@ -8,7 +8,8 @@ local _, ns = ...
 -- plain values only (strings, numbers, booleans, tables), a size limit, nothing is executed.
 local Config = ns.Config
 
-local PREFIX = "BORO1:"
+local PREFIX = "BORO1:"    -- old: the whole profile
+local PREFIX2 = "BORO2:"   -- since 01.12.2026: only what differs from the defaults (like Edit Mode)
 local MAX_LEN = 200000
 local MAX_DEPTH = 8
 
@@ -105,13 +106,90 @@ local function encoder()
     return E
 end
 
-function Config:ExportProfile()
+-- Short export (wish 01.12.2026: "so wie beim Blizzard Edit Mode, nicht so ein langer Code"):
+-- only values that differ from the registered defaults, numbers rounded to two places, no view
+-- state (open sections). A scope narrows it to one area. On import the defaults fill the rest.
+local VIEW_STATE = { settingsopen = true, skinspanel = true }
+local SCOPES = {
+    unitframes = { sections = { ownframes = true, groupbuffs = true, groupdebuffs = true, dispelglow = true,
+        unitframes = true }, movers = "^Unit_" },
+    meter = { sections = { meter = true }, movers = "^Holder_meter" },
+    look = { sections = { look = true, skinLook = true, skins = true, customSkins = true, windows = true,
+        character = true, micromenu = true } },
+    positions = { sections = { moverOptions = true, holders = true, elementScale = true }, movers = "" },
+}
+Config.EXPORT_SCOPES = { { "all", "Alles" }, { "unitframes", "Einheitenfenster" }, { "meter", "Damage Meter" },
+    { "look", "Aussehen und Skins" }, { "positions", "Positionen" } }
+
+local function round(x)
+    if type(x) == "number" and x ~= math.floor(x) then return math.floor(x * 100 + 0.5) / 100 end
+    return x
+end
+
+local function rounded(v, depth)
+    if type(v) ~= "table" then return round(v) end
+    if (depth or 0) > MAX_DEPTH then return nil end
+    local out = {}
+    for k, x in pairs(v) do
+        local tk = type(k)
+        if tk == "string" or tk == "number" then out[k] = rounded(x, (depth or 0) + 1) end
+    end
+    return out
+end
+
+-- What differs from the defaults (nil when nothing does).
+local function diff(v, d, depth)
+    if type(v) ~= "table" then
+        if round(v) == round(d) then return nil end
+        return round(v)
+    end
+    if type(d) ~= "table" then return rounded(v, depth) end
+    if (depth or 0) > MAX_DEPTH then return nil end
+    local out
+    for k, x in pairs(v) do
+        local tk = type(k)
+        if tk == "string" or tk == "number" then
+            local dx = diff(x, d[k], (depth or 0) + 1)
+            if dx ~= nil then
+                out = out or {}
+                out[k] = dx
+            end
+        end
+    end
+    return out
+end
+Config._diff = diff  -- tests
+
+function Config:ExportProfile(scope)
     local E = encoder()
     if not E then return nil, "noencoder" end
-    local data = { v = 1, profile = copy(db().profiles[self:ProfileName()]) }
+    local src = db().profiles[self:ProfileName()] or {}
+    local sc = SCOPES[scope or "all"]
+    local defs = Config._defaults()
+    local p = {}
+    for section, v in pairs(src) do
+        if type(section) == "string" and not VIEW_STATE[section] and type(v) == "table" then
+            if section == "movers" then
+                local pattern = sc and sc.movers
+                if not sc or pattern then
+                    local m
+                    for id, pos in pairs(v) do
+                        if type(id) == "string" and (not pattern or id:find(pattern)) then
+                            m = m or {}
+                            m[id] = rounded(pos)
+                        end
+                    end
+                    p.movers = m
+                end
+            elseif not sc or sc.sections[section] then
+                p[section] = diff(v, defs[section] or {})
+            end
+        end
+    end
+    local data = { v = 2, s = scope ~= "all" and scope or nil, p = p }
     local ok, out = pcall(function() return E.EncodeBase64(E.CompressString(E.SerializeCBOR(data))) end)
     if not ok or type(out) ~= "string" then return nil, "encode" end
-    return PREFIX .. out
+    return PREFIX2 .. out
 end
 
 -- Keeps only known sections (registered defaults, modules, movers) with plain values.
@@ -131,14 +209,34 @@ function Config:DecodeProfile(text)
     text = text:gsub("%s", "")
     if #text == 0 then return nil, "empty" end
     if #text > MAX_LEN then return nil, "size" end
-    if text:sub(1, #PREFIX) ~= PREFIX then return nil, "prefix" end
+    local head = text:sub(1, #PREFIX)
+    if head ~= PREFIX and head ~= PREFIX2 then return nil, "prefix" end
     local E = encoder()
     if not E then return nil, "noencoder" end
     local ok, data = pcall(function()
         return E.DeserializeCBOR(E.DecompressString(E.DecodeBase64(text:sub(#PREFIX + 1))))
     end)
-    if not ok or type(data) ~= "table" or type(data.profile) ~= "table" then return nil, "broken" end
-    return clean(data.profile)
+    if not ok or type(data) ~= "table" then return nil, "broken" end
+    local p = (head == PREFIX2) and data.p or data.profile
+    if type(p) ~= "table" then return nil, "broken" end
+    return clean(p), data.s
+end
+
+-- Deep merge: the values of src win, everything else in dst stays.
+local function merge(dst, src)
+    for k, v in pairs(src) do
+        if type(v) == "table" and type(dst[k]) == "table" then merge(dst[k], v) else dst[k] = copy(v) end
+    end
+end
+
+-- Takes an export into the active profile: only what the text holds changes (a short export of
+-- the unit frames leaves everything else as it is). Takes effect after a reload.
+function Config:MergeIntoCurrent(text)
+    local p, why = self:DecodeProfile(text)
+    if not p then return false, why end
+    local cur = db().profiles[self:ProfileName()]
+    merge(cur, p)
+    return true
 end
 
 -- Imports into a new profile (or replaces the named one) and points this character at it.

@@ -748,13 +748,34 @@ test("profiles: new, copy, delete, export and import round trip, broken text ref
     assert(Cfg:ProfileName() == "Heiler" and BorometerDB.profiles.Heiler.meter, "copy holds the settings")
     assert(not Cfg:NewProfile("Heiler"), "name taken")
     assert(not Cfg:DeleteProfile("Heiler"), "current profile cannot go")
+    BorometerDB.profiles.Heiler.meter.testValue = 5.123
     local text = Cfg:ExportProfile()
-    assert(text and text:sub(1, 6) == "BORO1:", "export string")
-    store[text:sub(7)].profile.evil = { x = 1 }  -- unknown section in a foreign string
+    assert(text and text:sub(1, 6) == "BORO2:", "export string")
+    local data = store[text:sub(7)]
+    assert(data.p.meter.testValue == 5.12, "changed value, rounded")
+    for k, v in pairs(data.p.meter) do
+        local d = Cfg:Defaults("meter")[k]
+        assert(type(v) == "table" or v ~= d, "default value left out: " .. tostring(k))
+    end
+    data.p.evil = { x = 1 }  -- unknown section in a foreign string
     assert(Cfg:ImportProfile(text, "Freund"), "import works")
-    assert(BorometerDB.profiles.Freund.meter and not BorometerDB.profiles.Freund.evil, "known sections only")
+    assert(BorometerDB.profiles.Freund.meter.testValue == 5.12 and not BorometerDB.profiles.Freund.evil, "known sections only")
+    -- Old long strings still import.
+    store.old = { v = 1, profile = { meter = { testValue = 7 } } }
+    assert(Cfg:ImportProfile("BORO1:old", "Alt") and BorometerDB.profiles.Alt.meter.testValue == 7, "BORO1 still works")
+    -- Scope: only the unit frames; merge into the active profile changes only that part.
+    Cfg:UseProfile("Heiler")  -- the imports switched this character
+    BorometerDB.profiles.Heiler.ownframes.testValue = 3
+    local part = Cfg:ExportProfile("unitframes")
+    local pd = store[part:sub(7)]
+    assert(pd.p.ownframes and pd.p.ownframes.testValue == 3 and not pd.p.meter, "unit frames only")
+    BorometerDB.profiles.Heiler.ownframes.testValue = 1
+    assert(Cfg:MergeIntoCurrent(part) and BorometerDB.profiles.Heiler.ownframes.testValue == 3, "merged")
+    assert(BorometerDB.profiles.Heiler.meter.testValue == 5.123, "rest untouched")
+    BorometerDB.profiles.Heiler.meter.testValue, BorometerDB.profiles.Heiler.ownframes.testValue = nil, nil
+    BorometerDB.profiles.Alt = nil
     assert(not Cfg:ImportProfile("hello", "X"), "foreign text refused")
-    assert(not Cfg:ImportProfile("BORO1:nothing", "X"), "broken text refused")
+    assert(not Cfg:ImportProfile("BORO2:nothing", "X"), "broken text refused")
     assert(not Cfg:ImportProfile(text, ""), "name needed")
     Cfg:UseProfile(start)
     assert(Cfg:DeleteProfile("Freund"), "unused profile deleted")
