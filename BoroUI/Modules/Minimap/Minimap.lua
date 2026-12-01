@@ -340,13 +340,39 @@ local function keepHidden(self)
     pinBusy = false
 end
 
+-- Pins that BoroUI hid with Hide() (not only alpha): Questie draws some icons in a way alpha does
+-- not reach (tested 01.12.2026: QuestieFrame922 at alpha 0 with its texture at 0 still showed an
+-- envelope over the head band). While hidden, a Show from the owner is undone; a Hide from the
+-- owner means the owner wants it gone, so it is not shown again by BoroUI.
+local pinOff = setmetatable({}, { __mode = "k" })
+local visHooked = setmetatable({}, { __mode = "k" })
+local function keepOff(self)
+    if pinBusy or not pinHidden[self] then return end
+    pinBusy = true
+    self:Hide()
+    pinBusy = false
+end
+local function ownerHid(self)
+    if pinBusy then return end
+    pinOff[self] = nil
+end
+
 local function hidePin(pin)
     if not pinHooked[pin] and type(pin.SetAlpha) == "function" then
         pinHooked[pin] = true
         hooksecurefunc(pin, "SetAlpha", keepHidden)
     end
+    if not visHooked[pin] and type(pin.Show) == "function" and type(pin.Hide) == "function" then
+        visHooked[pin] = true
+        hooksecurefunc(pin, "Show", keepOff)
+        hooksecurefunc(pin, "Hide", ownerHid)
+    end
     pinHidden[pin] = true
     pinBusy = true
+    if pin:IsShown() then
+        pinOff[pin] = true
+        pin:Hide()
+    end
     pin:SetAlpha(0)
     for _, r in ipairs({ pin:GetRegions() }) do
         if type(r.SetAlpha) == "function" and type(r.GetAlpha) == "function" then
@@ -373,6 +399,12 @@ end
 local function showPin(pin)
     pinHidden[pin] = nil
     pin:SetAlpha(1)
+    if pinOff[pin] then
+        pinOff[pin] = nil
+        pinBusy = true
+        pin:Show()
+        pinBusy = false
+    end
     for _, r in ipairs({ pin:GetRegions() }) do
         local a = regionAlpha[r]
         if a ~= nil then
@@ -395,7 +427,7 @@ local function pinScale(pin)
 end
 
 local function outside(pin, my, ms, band)
-    if not pin:IsShown() then return false end
+    if not pin:IsShown() and not pinOff[pin] then return false end
     -- Pins placed by HereBeDragons (Questie, Zygor, TomTom) hang CENTER on the minimap with an
     -- offset in its units: the offset says where they are, also when GetCenter gives nothing
     -- (tested 01.12.2026: /boro minimap pins showed "dy -" for every Questie pin, none was hidden,
@@ -517,7 +549,7 @@ function M:ReportPins()
     end
     for pin in pairs(pinCandidates({})) do
         n = n + 1
-        if pin:IsVisible() then
+        if pin:IsVisible() or pinOff[pin] then
             local _, cy = pin:GetCenter()
             local okP, pp, prel, prp, ox, oy = pcall(pin.GetPoint, pin, 1)
             local d = (okP and pp == "CENTER" and prel == Minimap and type(oy) == "number") and oy * pinScale(pin)
