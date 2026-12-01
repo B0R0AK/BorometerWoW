@@ -42,12 +42,27 @@ local function skinSourceWindow(sw)
     local plate = Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong,
         lit = true, shadow = true, alpha = DMS.Config().breakdownAlpha or 0.95 })
     breakdowns[sw] = plate
+    DMS.ApplyBreakdown(plate)
     if Skin.IsWidget(sw.ScrollBar) then Skin.ScrollBar(sw.ScrollBar) end
     if Skin.IsWidget(sw.CloseButton) then Skin.CloseButton(sw.CloseButton) end
     if Skin.IsWidget(sw.ResizeButton) then
         for _, r in ipairs({ sw.ResizeButton:GetRegions() }) do DMS.Tint(r, C.dim, true) end
     end
     skinEntries(sw)
+end
+
+-- Breakdown card after the settings: surface, border, shadow, opacity.
+function DMS.ApplyBreakdown(plate)
+    local o = DMS.Config()
+    local a = o.breakdownAlpha or 0.95
+    local bg = o.bdBg or "card"
+    if bg == "card" then plate:SetFill(Theme.grad.lift1, a)
+    else plate:SetFill(bg == "pitch" and C.pitch or C.comb, a) end
+    if plate.lit then plate.lit:SetShown(bg == "card") end
+    local border = o.bdBorder or "hair"
+    if border == "none" then plate:SetRing(C.hairStrong, 0)
+    else plate:SetRing(border == "accent" and C.gold or C.hairStrong) end
+    if plate.shadow then plate.shadow:SetShown(o.bdShadow ~= false) end
 end
 
 local windows = setmetatable({}, { __mode = "k" })  -- session window -> our regions
@@ -80,9 +95,7 @@ end
 
 function DMS.ApplyAll()
     for win in pairs(windows) do applyWindow(win) end
-    for _, plate in pairs(breakdowns) do
-        plate:SetFill(Theme.grad.lift1, DMS.Config().breakdownAlpha or 0.95)
-    end
+    for _, plate in pairs(breakdowns) do DMS.ApplyBreakdown(plate) end
     DMS.ApplyRows()
 end
 
@@ -143,7 +156,7 @@ local function apply()
     -- Spell rows are created only once a breakdown opens, always after this hook is in place.
     -- Hooking the mixin reaches every future row through the template's mixin copy.
     if DamageMeterSpellEntryMixin then
-        hooksecurefunc(DamageMeterSpellEntryMixin, "Init", DMS.SkinEntry)
+        hooksecurefunc(DamageMeterSpellEntryMixin, "Init", DMS.SkinSpellEntry)
     end
     for i = 1, MAX_WINDOWS do skinSessionWindow(_G["DamageMeterSessionWindow" .. i]) end
     if DamageMeter then

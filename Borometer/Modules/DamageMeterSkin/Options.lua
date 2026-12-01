@@ -140,9 +140,48 @@ local function build()
     check("Rahmenlinie ums Fenster", "border")
     row("Rahmenfarbe", UI.Choice(panel, { { "hair", "Fein" }, { "accent", "Akzent" } },
         getter("borderColor"), setter("borderColor"), onChange))
-    row("Aufschlüsselung", UI.Stepper(panel, getter("breakdownAlpha"), setter("breakdownAlpha"), 0.3, 1, 0.05, pct,
-        onChange))
     y = y - 8
+
+    -- The breakdown beside the meter (wish 01.12.2026): its own card and rows; "Wie Meter"
+    -- (stored as nil) follows the meter's settings above.
+    section("Aufschlüsselung")
+    local function opt(key, meterKey)
+        return function() local v = cfg()[key] if v == nil then return meterKey and cfg()[meterKey] or "meter" end return v end,
+            function(v) cfg()[key] = (v ~= "meter") and v or nil end
+    end
+    row("Fläche", UI.Choice(panel, { { "card", "Metall" }, { "comb", "Warm" }, { "pitch", "Schwarz" } },
+        getter("bdBg"), setter("bdBg"), onChange))
+    row("Deckkraft", UI.Stepper(panel, getter("breakdownAlpha"), setter("breakdownAlpha"), 0.3, 1, 0.05, pct,
+        onChange))
+    row("Rand", UI.Choice(panel, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
+        getter("bdBorder"), setter("bdBorder"), onChange))
+    check("Schatten", "bdShadow")
+    local g, st = opt("bdColorMode")
+    row("Balkenfarbe", UI.Choice(panel, { { "meter", "Wie Meter" }, { "class", "Klasse" }, { "amber", "Akzent" },
+        { "series", "Reihenfarben" } }, g, st, onChange))
+    local function bdBars()
+        local out = { { "meter", "Wie Meter" } }
+        for _, c in ipairs(ns.Look:BarChoices()) do out[#out + 1] = c end
+        table.insert(out, 4, { "fade", "Auslaufend" })
+        return out
+    end
+    g, st = opt("bdBarTexture")
+    row("Textur", UI.Dropdown(panel, 200, bdBars, g, st, onChange))
+    g, st = opt("bdIconStyle")
+    row("Symbole", UI.Choice(panel, { { "meter", "Wie Meter" }, { "frame", "Mit Rahmen" }, { "plain", "Ohne Rahmen" },
+        { "hide", "Aus" } }, g, st, onChange))
+    g, st = opt("bdNameSize", "nameSize")
+    row("Namen", UI.Stepper(panel, g, st, 9, 20, 0.5, pt, onChange))
+    g, st = opt("bdValueSize", "valueSize")
+    row("Zahlen", UI.Stepper(panel, g, st, 9, 24, 1, pt, onChange))
+    local same = UI.Button(panel, "Wie das Meter", 140, function()
+        local o = cfg()
+        o.bdColorMode, o.bdBarTexture, o.bdIconStyle, o.bdNameSize, o.bdValueSize = nil, nil, nil, nil, nil
+        Options:Refresh()
+        apply()
+    end)
+    same:SetPoint("TOPLEFT", PAD + LABEL_W, y)
+    y = y - ROW - 8
 
     section("Fenster koppeln")
     local SIDE = { { "free", "Frei" }, { "below", "Darunter" }, { "above", "Darüber" }, { "right", "Rechts" },

@@ -57,10 +57,31 @@ ns.Config:Register("meter", {
     laneColor = "comb",    -- comb | pitch | row (the row colour, faint)
     iconStyle = "frame",   -- frame (slot with hairline) | plain | hide
     headLine = "hair",     -- line under the head: hair | accent | none
+    -- Breakdown (spell rows beside the meter), added 01.12.2026; nil = like the meter.
+    bdBg = "card",         -- card (metal lift) | comb | pitch
+    bdBorder = "hair",     -- hair | accent | none
+    bdShadow = true,
+    bdColorMode = nil,     -- nil (like the meter) | class | amber | series
+    bdNameSize = nil, bdValueSize = nil,
+    bdIconStyle = nil,     -- nil | frame | plain | hide
+    bdBarTexture = nil,    -- nil | flat | gradient | fade | LibSharedMedia
 })
 
 local function cfg() return ns.Config:Get("meter") end
 DMS.Config = cfg
+
+-- Spell rows of the breakdown read their own settings where set, the meter's otherwise. One
+-- view table, no allocation per paint.
+local spellRows = setmetatable({}, { __mode = "k" })
+local BD_KEYS = { colorMode = "bdColorMode", nameSize = "bdNameSize", valueSize = "bdValueSize",
+    iconStyle = "bdIconStyle", barTexture = "bdBarTexture" }
+local bdView = setmetatable({}, { __index = function(_, k)
+    local o = cfg()
+    local own = BD_KEYS[k]
+    if own and o[own] ~= nil then return o[own] end
+    return o[k]
+end })
+local function settingsOf(entry) return spellRows[entry] and bdView or cfg() end
 
 -- A row's fill is its color mixed into comb (opaque).
 function DMS.Mix(c, share)
@@ -116,7 +137,7 @@ local function plain(v) return v ~= nil and not ns.IsSecret(v) end
 
 local function pick(entry, color)
     if color == DAMAGE_METER_STATUS_BAR_ENEMY_COLOR then return C.neg end
-    local mode = cfg().colorMode
+    local mode = settingsOf(entry).colorMode
     if mode == "series" then
         local i = entry.index
         if plain(i) and type(i) == "number" and i >= 1 then
@@ -160,7 +181,7 @@ end
 local function paint(entry, color)
     local d = deco[entry]
     if not d then return end
-    local o = cfg()
+    local o = settingsOf(entry)
     local c = pick(entry, color)
     local m = DMS.Mix(c)
     -- Light row colours (priest white, rogue yellow) left white text unreadable on the fill
@@ -252,6 +273,16 @@ end
 -- After every Init (pooled rows change their source) the own-row state may have changed.
 local function reinit(entry)
     paint(entry, entry.statusBarColor)
+end
+
+-- Breakdown rows (DamageMeterSpellEntryMixin.Init) come through here.
+function DMS.SkinSpellEntry(entry)
+    if not entry then return end
+    if not spellRows[entry] then
+        spellRows[entry] = true
+        if hooked[entry] then paint(entry, entry.statusBarColor) end
+    end
+    DMS.SkinEntry(entry)
 end
 
 function DMS.SkinEntry(entry)

@@ -309,3 +309,7 @@
   - Bahnfarbe: warm, schwarz oder schwach in der Zeilenfarbe.
   - Symbole: mit Rahmen, ohne Rahmen oder aus.
   - Linie unter dem Kopf: fein, in Akzentfarbe oder ohne.
+- Damage Meter, Aufschlüsselung (`/bm meter`, eigener Abschnitt):
+  - Fläche: Metall (wie bisher), warm oder schwarz. Dazu Deckkraft, Rand (fein, Akzent, ohne) und Schatten an oder aus.
+  - Zeilen mit eigenen Einstellungen oder „Wie Meter“: Balkenfarbe (Klasse, Akzent, Reihenfarben), Textur (auch „Auslaufend“), Symbole, Schriftgröße für Namen und Zahlen.
+  - „Wie das Meter“ setzt die Zeilen wieder auf die Einstellungen des Meters.

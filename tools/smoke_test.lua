@@ -1541,6 +1541,20 @@ test("meter options: panel builds, settings apply live to rows, reset restores d
     row.statusBarColor, row.isClassColorDesired = nil, nil
     o.barTexture, o.laneColor, o.iconStyle = "flat", "comb", "frame"
     ns.DamageMeterSkin.ApplyAll()
+    -- Breakdown rows read their own settings, meter rows keep theirs.
+    local spell = newEntry()
+    ns.DamageMeterSkin.SkinSpellEntry(spell)
+    o.colorMode, o.bdColorMode, o.fill = "amber", "series", 1
+    spell.index = 1
+    ns.DamageMeterSkin.ApplyAll()
+    local sf = spell.StatusBar:GetStatusBarTexture()
+    assert(math.abs(sf.vertex[1] - ns.Theme.series[1][1]) < 1e-6, "breakdown in series colours")
+    assert(math.abs(fill.vertex[1] - ns.Theme.color.amber[1]) < 1e-6, "meter row stays amber")
+    o.bdNameSize = 16
+    ns.DamageMeterSkin.ApplyAll()
+    assert(spell.StatusBar.Name.font[2] == 16 and row.StatusBar.Name.font[2] ~= 16, "breakdown name size of its own")
+    o.bdBg, o.bdBorder, o.bdShadow = "pitch", "none", false
+    ns.DamageMeterSkin.ApplyAll()
     ns.MeterOptions:Reset()
     assert(o.colorMode == "class" and o.fill == 0.62 and o.valueSize == 14 and o.lightCap == 0.55)
     SlashCmdList.BOROMETER("meter")
