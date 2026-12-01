@@ -316,9 +316,8 @@ local function build()
     go = UI.Button(win, "", 200, function() if chosen then W.Choose(chosen) end end)
     go:SetHot(true)
     go:SetPoint("BOTTOMRIGHT", -28, 22)
-    local note = Theme:Text(win, nil, C.dimmer, "hint")
-    note:SetPoint("BOTTOMRIGHT", go, "TOPRIGHT", 0, 8)
-    note:SetText(L("Die Wahl wirkt nach einem Neuladen der Oberfläche."))
+    -- No note about the reload here (it lay under the cards, tested 01.12.2026): the reload window
+    -- after the choice says it.
     win:HookScript("OnShow", function()
         chosen = W.SuggestedRole()
         paint()
