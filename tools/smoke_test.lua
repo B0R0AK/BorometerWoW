@@ -65,9 +65,14 @@ CreateFrame("Frame", "StatusTrackingBarManager")
 StatusTrackingBarManager:RegisterEvent("UPDATE_FACTION")
 function ShowUIPanel(f) f.shown = true end
 function PanelTemplates_SelectTab() end
-EventRegistry = { cb = {} }
-function EventRegistry:RegisterCallback(ev, fn) self.cb[ev] = fn end
-function EventRegistry:Trigger(ev) if self.cb[ev] then self.cb[ev]() end end
+-- Several callbacks per event, as in the game (EditBoxes.lua and the movers both listen).
+EventRegistry = { cb = {}, all = {} }
+function EventRegistry:RegisterCallback(ev, fn)
+    self.cb[ev] = self.cb[ev] or fn
+    self.all[ev] = self.all[ev] or {}
+    table.insert(self.all[ev], fn)
+end
+function EventRegistry:Trigger(ev) for _, fn in ipairs(self.all[ev] or {}) do fn() end end
 CreateFrame("Frame", "MainActionBar")
 MainActionBar.EndCaps = { LeftEndCap = CreateFrame("Frame"), RightEndCap = CreateFrame("Frame") }
 MainActionBar.EndCaps.LeftEndCap.Texture = S.newWidget()
