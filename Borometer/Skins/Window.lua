@@ -59,8 +59,24 @@ local function skinControl(child)
         return true
     end
     -- Added 30.11.2026: dropdowns of the menu system, check buttons, item buttons.
-    if child:IsObjectType("DropdownButton") and (has(child, "Arrow") or has(child, "Background")) then
+    -- DropdownButton is an intrinsic: the client reports it as a Button, IsObjectType("DropdownButton")
+    -- missed every dropdown of the menu system in addon windows (tested 01.12.2026, Platynator).
+    -- Recognised by its parts and the menu mixin instead.
+    if (child:IsObjectType("DropdownButton") or type(child.SetupMenu) == "function")
+        and (has(child, "Arrow") or has(child, "Background")) then
         Skin.Dropdown(child)
+        return true
+    end
+    -- Slider with steppers (MinimalSliderWithSteppersTemplate): arrow buttons Back and Forward.
+    if has(child, "Slider") and has(child, "Back") and has(child, "Forward") then
+        Skin.Slider(child.Slider)
+        Skin.Steppers(child.Back, child.Forward)
+        return true
+    end
+    -- Maximize and minimize pair (MaximizeMinimizeButtonFrameTemplate) inside other frames.
+    if has(child, "MaximizeButton") and has(child, "MinimizeButton") then
+        Skin.SizeButton(child.MaximizeButton, "max")
+        Skin.SizeButton(child.MinimizeButton, "min")
         return true
     end
     if child:IsObjectType("CheckButton") and not has(child, "Left") then

@@ -735,6 +735,14 @@ test("platynator and chatspotlight: windows built later are skinned after a clic
     S.fire("ADDON_LOADED", "ChatSpotlight")
     local dialog = CreateFrame("Frame", "PlatynatorCustomiseDialogblizzard")
     dialog.NineSlice = w()
+    local dropdown = w("Button")
+    dropdown.Background, dropdown.Arrow = w(), w()
+    function dropdown:SetupMenu() end
+    local maxmin = w()
+    maxmin.MaximizeButton, maxmin.MinimizeButton = w("Button"), w("Button")
+    local oldSize = ns.Skin.SizeButton
+    ns.Skin.SizeButton = function(b) b.sized = true end
+    function dialog:GetChildren() return dropdown, maxmin end
     local display = CreateFrame("Frame", "ChatSpotlightDisplay")
     local c = w()
     c.rim = w()
@@ -745,9 +753,12 @@ test("platynator and chatspotlight: windows built later are skinned after a clic
     S.fire("GLOBAL_MOUSE_UP")
     S.runTimers(true)
     assert(dialog.NineSlice.alpha == 0, "platynator dialog skinned after the click that opened it")
+    assert(dropdown.Background.alpha == 0, "menu dropdown found although it reports itself as a Button")
+    assert(maxmin.MaximizeButton.sized, "maximize button inside the dialog styled")
     assert(c.rim.NineSlice.alpha == 0 and c.Center.alpha == 0, "chatspotlight card border and background off")
     c.Center:SetAlpha(0.78)
     assert(c.Center.alpha == 0, "stays off when chatspotlight sets its background")
+    ns.Skin.SizeButton = oldSize
     PlatynatorCustomiseDialogblizzard, ChatSpotlightDisplay = nil, nil
 end)
 

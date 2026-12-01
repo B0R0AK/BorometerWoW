@@ -154,9 +154,40 @@ function Skin.Slider(slider)
     Theme:Plate(slider, { radius = Theme.radius.control, fill = C.well, ring = C.hairStrong, inset = 3 })
     local thumb = type(slider.GetThumbTexture) == "function" and slider:GetThumbTexture()
     if isTexture(thumb) then
-        thumb:SetTexture(Theme.bar)
-        thumb:SetVertexColor(C.thumb[1], C.thumb[2], C.thumb[3], 1)
-        thumb:SetSize(10, 16)
+        -- Atlas thumbs (MinimalSliderTemplate: the bronze diamond) are set again by Blizzard on
+        -- enable and disable; a tint survives that, a new texture did not (tested 01.12.2026).
+        local atlas = type(thumb.GetAtlas) == "function" and thumb:GetAtlas()
+        if atlas then
+            Skin.Tint(thumb, C.text, true)  -- the dark thumb colour vanished on the dark track
+        else
+            thumb:SetTexture(Theme.bar)
+            thumb:SetVertexColor(C.thumb[1], C.thumb[2], C.thumb[3], 1)
+            thumb:SetSize(10, 16)
+        end
+    end
+end
+
+-- Stepper arrows beside a slider: dim glyphs, bright under the pointer (the hover rule).
+function Skin.Steppers(...)
+    for i = 1, select("#", ...) do
+        local b = select(i, ...)
+        if isWidget(b) and Skin.Once(b) then
+            for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
+                local t = type(b[get]) == "function" and b[get](b)
+                if isTexture(t) then Skin.Tint(t, C.dim, true) end
+            end
+            for _, r in ipairs({ b:GetRegions() }) do
+                if isTexture(r) then Skin.Tint(r, C.dim, true) end
+            end
+            local h = type(b.GetHighlightTexture) == "function" and b:GetHighlightTexture()
+            if isTexture(h) then h:SetAlpha(0) end
+            b:HookScript("OnEnter", function(self)
+                for _, r in ipairs({ self:GetRegions() }) do if isTexture(r) then Skin.Tint(r, C.inkHi, true) end end
+            end)
+            b:HookScript("OnLeave", function(self)
+                for _, r in ipairs({ self:GetRegions() }) do if isTexture(r) then Skin.Tint(r, C.dim, true) end end
+            end)
+        end
     end
 end
 
