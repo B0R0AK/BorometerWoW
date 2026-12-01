@@ -743,18 +743,28 @@ local function buildOwnFrames()
     end
     local function tg(k) return function() return tint()[k] end end
     local function ts(k) return function(v) tint()[k] = v end end
-    s.check("Färben durch einen Buff (Entfernbares färbt darüber)", tg("enabled"), ts("enabled"), apply)
+    s.check("Färben durch einen Buff oder eigenen Debuff (Entfernbares färbt darüber)", tg("enabled"), ts("enabled"), apply)
+    s.row("Art", UI.Choice(f, OF.BUFFBAR_KINDS or {}, function() return tint().kind or "buff" end, ts("kind"), apply))
     local spellBox = UI.Input(f, 220, "Zauber-ID oder Name, Enter")
     local spellNote = Theme:Text(spellBox, nil, C.dimmer, "hint")
     spellNote:SetPoint("LEFT", spellBox, "RIGHT", 10, 0)
     function spellBox:Refresh()
         local id = tint().spell
         if not self:HasFocus() then self:SetText(id and tostring(id) or "") end
-        spellNote:SetText(id and OF.SpellLabel and OF.SpellLabel(id) or "")
+        local note = id and OF.SpellLabel and OF.SpellLabel(id) or ""
+        if tint().kind == "debuff" and (selected == "player" or selected == "pet" or selected == "party") then
+            note = L("Gruppe: zeigt deinen eigenen Debuff")
+        end
+        spellNote:SetText(note)
     end
     spellBox:SetScript("OnEnterPressed", function(self)
-        local id = OF.ResolveSpell and OF.ResolveSpell(self:GetText() or "")
-        if id then
+        local text = self:GetText() or ""
+        local id = OF.ResolveSpell and OF.ResolveSpell(text)
+        if not id and not text:find("%S") then
+            tint().spell, tint().spells, tint().spellsOf = nil, nil, nil
+            apply()
+            s.refresh()
+        elseif id then
             tint().spell = id
             tint().enabled = true
             apply()

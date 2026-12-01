@@ -62,7 +62,11 @@ local function build(h, b)
     paint(h, b)
 end
 
-local function candidates(t) return OF.BuffCandidates(t) end
+-- Buff or debuff (wish 01.12.2026: "Buff-Färbung auch für Debuffs von mir"). As with the timer
+-- bars, a debuff on a friendly frame is matched as "the player's own" (the game rejects the spell
+-- filter there); on target, focus and boss the spell counts.
+local function candidates(t, key) return OF.BuffCandidates(t, key) end
+local function filterOf(t) return t.kind == "debuff" and "HARMFUL" or "HELPFUL" end
 
 local function layoutOf(f)
     local w, h = f:GetWidth() or 100, f:GetHeight() or 20
@@ -84,10 +88,10 @@ local function holderOf(f, t)
     c:ClearAllPoints()
     c:SetPoint("TOPLEFT", h, "TOPLEFT", 0, 0)
     local S = AuraContainerSortMethod
-    c:AddAuraGroup(GROUP, "HELPFUL", {
+    c:AddAuraGroup(GROUP, filterOf(t), {
         initializeFrame = function(b) ns.Debug.Guard("BuffTint", build, h, b) end,
         sortMethod = S and (S.Expiration or S.UnitFrameDebuff) or 0,
-        candidateFilters = candidates(t),
+        candidateFilters = candidates(t, f.key),
         maxFrameCount = 1,
         layout = layoutOf(f),
     })
@@ -98,7 +102,7 @@ end
 -- From the frame layout (out of combat).
 function OF.LayoutTint(f)
     local t = cfgOf(f)
-    local want = t and t.enabled and type(t.spell) == "number"
+    local want = t and t.enabled and (type(t.spell) == "number" or t.kind == "debuff")
     local h = f.buffTint
     if not want then
         if h then h:Hide() end
@@ -108,7 +112,8 @@ function OF.LayoutTint(f)
     if not h then return end
     h.entry = t
     local c = h.container
-    pcall(c.SetAuraGroupCandidateFilters, c, GROUP, candidates(t))
+    pcall(c.SetAuraGroupFilterString, c, GROUP, filterOf(t))
+    pcall(c.SetAuraGroupCandidateFilters, c, GROUP, candidates(t, f.key))
     pcall(c.SetAuraGroupLayout, c, GROUP, layoutOf(f))
     for _, b in ipairs(h.buttons) do ns.Debug.Guard("BuffTint", paint, h, b) end
     h:Show()

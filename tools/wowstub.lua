@@ -163,6 +163,7 @@ function container:SetEnabled(e) self.enabled = e end
 function container:UpdateAllAuras() self.fullUpdates = self.fullUpdates + 1 end
 function container:SetAuraGroupCandidateFilters(key, f) self.groups[key].options.candidateFilters = f end
 function container:SetAuraGroupLayout(key, l) self.groups[key].options.layout = l end
+function container:SetAuraGroupFilterString(key, f) self.groups[key].filter = f end
 function container:SetFlowLayoutAnchorPoint(p) self.flowAnchor = p end
 function container:SetFlowLayoutGrowthDirection(h, v) self.growth = { h, v } end
 function container:SetFlowLayoutMaximumLineSize(n) self.maxLine = n end

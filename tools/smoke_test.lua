@@ -1663,6 +1663,11 @@ test("designer step 5: a chosen buff colours the frame, under the dispel colour"
     o.bufftint.mode = "wash"
     OF:Apply()
     assert(b.bmWash.shown and not b.bmFill.shown, "wash instead")
+    o.bufftint.kind = "debuff"
+    OF:Apply()
+    assert(g.filter == "HARMFUL", "debuff filter")
+    assert(g.options.candidateFilters.isFromPlayerOrPlayerPet and not g.options.candidateFilters.includeSpellIDs,
+        "own debuff on the party, no spell filter")
     o.bufftint.enabled = false
     OF:Apply()
     assert(not h.shown, "off")
