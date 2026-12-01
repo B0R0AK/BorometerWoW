@@ -275,8 +275,10 @@ function W.Choose(role)
     end
     if not W.UseRole(role) then return end
     seen()[ns.charKey] = true
+    -- Other addons now, in this session: they save their settings at the reload that follows.
     BorometerDB.placeAddons = BorometerDB.placeAddons or {}
     BorometerDB.placeAddons[ns.charKey] = role
+    W.PlaceAddons()
     if win then win:Hide() end
     ns.UI.AskReload(L("Das Profil „%s“ ist gewählt. Damit es wirkt, muss die Oberfläche neu geladen werden."):format(W.ProfileName(role)))
 end
@@ -289,8 +291,8 @@ function W.Open()
     win:Raise()
 end
 
--- Other addons BoroUI skins get a fitting place once, after the reload that follows the choice
--- of a base profile (the choice leaves a note; nothing moves otherwise). Only where the addon has
+-- Other addons BoroUI skins get a fitting place (and Questie fitting settings) once, when a base
+-- profile is chosen; they save it at the reload that follows. Nothing moves otherwise. Only where the addon has
 -- a way to keep the place: Details (its windows save their position through its own function)
 -- and Questie (its tracker keeps a saved location).
 W.ADDON_PLACES = {
@@ -318,6 +320,29 @@ W.ADDON_PLACES = {
         if type(profile) ~= "table" then return end
         local loc = { "TOPRIGHT", "UIParent", "TOPRIGHT", -24, -330 }
         profile.TrackerLocation = loc
+        profile.trackerSetpoint = "TOPRIGHT"
+        -- Settings that fit BoroUI (keys from Questie's QuestieOptionsDefaults.lua): a quiet
+        -- tracker without backdrop in BoroUI's type, only quests of the current zone, finished
+        -- ones folded; smaller map icons and none floating on the minimap's edge (on BoroUI's wide
+        -- map the edge lies in the cropped stripe).
+        local lsm = LibStub and LibStub("LibSharedMedia-3.0", true)
+        if lsm then
+            lsm:Register("font", "BoroUI Text", Theme.bodyBold)
+            lsm:Register("font", "BoroUI Anton", Theme.display)
+        end
+        for k, v in pairs({
+            trackerBackdropEnabled = false, trackerBorderEnabled = false,
+            trackerShowOnlyCurrentZoneQuests = true, collapseCompletedQuests = true,
+            hideCompletedQuestObjectives = true,
+            trackerFontSizeHeader = 13, trackerFontSizeZone = 12, trackerFontSizeQuest = 12,
+            trackerFontSizeObjective = 11, trackerFontOutline = "",
+            globalMiniMapScale = 0.6, globalMiniMapTownsfolkScale = 0.6, floatIconsOnMinimapEdge = false,
+            hideUntrackedQuestsMapIcons = true,
+        }) do profile[k] = v end
+        if lsm then
+            profile.trackerFontHeader, profile.trackerFontZone = "BoroUI Anton", "BoroUI Anton"
+            profile.trackerFontQuest, profile.trackerFontObjective = "BoroUI Text", "BoroUI Text"
+        end
         local f = rawget(_G, "Questie_BaseFrame")
         if f and f.SetPoint then
             f:ClearAllPoints()
@@ -342,9 +367,6 @@ W.PlaceAddons = placeAddons
 local owner = {}
 ns.Events:Register("PLAYER_ENTERING_WORLD", owner, function()
     ns.Events:Unregister("PLAYER_ENTERING_WORLD", owner)
-    if BorometerDB and C_Timer and C_Timer.After then
-        C_Timer.After(5, function() if not InCombatLockdown() then ns.Debug.Guard("Welcome", placeAddons) end end)
-    end
     if not BorometerDB or seen()[ns.charKey] then return end
     if C_Timer and C_Timer.After then
         C_Timer.After(3, function()

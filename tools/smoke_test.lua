@@ -3364,6 +3364,15 @@ test("base profiles and the welcome screen", function()
     W.PlaceAddons()
     assert(saved1 and bf.points and bf.points[1][1] == "BOTTOMRIGHT", "Details placed and saved")
     assert(not BorometerDB.placeAddons[ns.charKey], "only once")
+    -- Questie: place and fitting settings, in its own profile.
+    Questie = { db = { profile = {} } }
+    S.loaded = { Questie = true }
+    BorometerDB.placeAddons = { [ns.charKey] = "dps" }
+    W.PlaceAddons()
+    local qp = Questie.db.profile
+    assert(qp.TrackerLocation and qp.TrackerLocation[1] == "TOPRIGHT", "tracker placed")
+    assert(qp.trackerShowOnlyCurrentZoneQuests == true and qp.floatIconsOnMinimapEdge == false, "settings set")
+    Questie = nil
     Details, S.loaded = nil, nil
     -- Choosing asks for the reload (a window with "Jetzt neu laden"), it does not reload by itself.
     S.reloaded = false
