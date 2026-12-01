@@ -1608,7 +1608,7 @@ test("designer step 5: a chosen buff colours the frame, under the dispel colour"
     OF:Apply()
     local h = f.buffTint
     assert(h and h.shown, "tint holder")
-    assert(h:GetFrameLevel() == f:GetFrameLevel() + 3, "below texts (+4) and dispel colour (+5)")
+    assert(h:GetFrameLevel() == f:GetFrameLevel() + 2, "below the dispel colour (+3) and the shields (+6)")
     local g = h.container.groups.bufftint
     assert(g.options.candidateFilters.includeSpellIDs[774] and g.options.maxFrameCount == 1, "only that buff")
     local b = g.buttons[1]
@@ -1618,6 +1618,10 @@ test("designer step 5: a chosen buff colours the frame, under the dispel colour"
     assert(b.bmWash.shown and not b.bmFill.shown, "wash instead")
     o.bufftint.kind = "debuff"
     OF:Apply()
+    assert(not h.shown, "debuff on the party without the switch: no colour")
+    o.bufftint.anyOwn = true
+    OF:Apply()
+    assert(h.shown, "any debuff of mine colours")
     assert(g.filter == "HARMFUL", "debuff filter")
     assert(g.options.candidateFilters.isFromPlayerOrPlayerPet and not g.options.candidateFilters.includeSpellIDs,
         "own debuff on the party, no spell filter")

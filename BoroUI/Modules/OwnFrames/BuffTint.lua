@@ -77,7 +77,7 @@ local function holderOf(f, t)
     if f.buffTint then return f.buffTint end
     local h = CreateFrame("Frame", nil, f)
     h:SetAllPoints(f)
-    h:SetFrameLevel(f:GetFrameLevel() + 3)
+    h:SetFrameLevel(f:GetFrameLevel() + 2)  -- under the dispel colour and the shields (OwnFrames.lua)
     h.buttons, h.entry, h.frame = {}, t, f
     local ok, c = pcall(CreateFrame, "AuraContainer", nil, h, "CustomAuraContainerTemplate")
     if not ok or not c then return nil end
@@ -102,7 +102,19 @@ end
 -- From the frame layout (out of combat).
 function OF.LayoutTint(f)
     local t = cfgOf(f)
-    local want = t and t.enabled and (type(t.spell) == "number" or t.kind == "debuff")
+    -- What colours: a buff needs its spell. A debuff on the player, pet and group can only be "any
+    -- debuff of mine" (the game refuses the spell filter there), so that needs its own switch
+    -- (tested 01.12.2026: without a spell the frame coloured anyway, which surprised); on target,
+    -- focus and boss the spell counts, or the same switch.
+    local friendly = OF.FRIENDLY_FRAMES and OF.FRIENDLY_FRAMES[f.key]
+    local want
+    if t and t.enabled then
+        if t.kind == "debuff" then
+            want = t.anyOwn or (not friendly and type(t.spell) == "number")
+        else
+            want = type(t.spell) == "number"
+        end
+    end
     local h = f.buffTint
     if not want then
         if h then h:Hide() end

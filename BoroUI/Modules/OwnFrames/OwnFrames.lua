@@ -596,7 +596,10 @@ local function build(u)
     local clip = CreateFrame("Frame", nil, f.health)
     clip:SetAllPoints(f.health)
     clip:SetClipsChildren(true)
-    clip:SetFrameLevel(f.health:GetFrameLevel() + 1)
+    -- Levels (wish 01.12.2026: health, shields and heal absorbs always visible, also under a buff
+    -- or debuff colour): health +1, buff colour +2 (its buttons +4), dispel colour +3 (+5),
+    -- shields and heal prediction from +6, texts +9, threat edge +10, auras +11.
+    clip:SetFrameLevel(f:GetFrameLevel() + 6)
     f.absorb = CreateFrame("StatusBar", nil, clip)
     f.absorb:SetStatusBarTexture(Theme.bar)
     -- Shield blue (C.info) at 70 %: white vanished on the priest's white class colour (tested
@@ -659,7 +662,7 @@ local function build(u)
     end
     local text = CreateFrame("Frame", nil, f)
     text:SetAllPoints(f)
-    text:SetFrameLevel(f:GetFrameLevel() + 4)
+    text:SetFrameLevel(f:GetFrameLevel() + 9)
     f.name = Theme:Text(text, nil, C.text, "labelBold")
     f.name:SetJustifyH("LEFT")
     f.name:SetWordWrap(false)
@@ -678,7 +681,7 @@ local function build(u)
     -- Threat edge: a 2 px ring just outside the frame, its own frame so it sits over the plates.
     local edge = CreateFrame("Frame", nil, f)
     edge:SetAllPoints(f)
-    edge:SetFrameLevel(f:GetFrameLevel() + 6)
+    edge:SetFrameLevel(f:GetFrameLevel() + 10)
     edge.plates = {
         Theme:Plate(edge, { radius = Theme.radius.control, fill = C.comb, alpha = 0, ring = C.neg, keepRing = true, inset = -1 }),
         Theme:Plate(edge, { radius = Theme.radius.control, fill = C.comb, alpha = 0, ring = C.neg, keepRing = true, inset = -2 }),

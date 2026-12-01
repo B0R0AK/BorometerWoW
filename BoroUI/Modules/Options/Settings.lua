@@ -763,7 +763,7 @@ local function buildOwnFrames()
         if not self:HasFocus() then self:SetText(id and tostring(id) or "") end
         local note = id and OF.SpellLabel and OF.SpellLabel(id) or ""
         if tint().kind == "debuff" and (selected == "player" or selected == "pet" or selected == "party") then
-            note = L("Gruppe: zeigt deinen eigenen Debuff")
+            note = L("Hier zählt kein Zauber, nur „jeder eigene Debuff“")
         end
         spellNote:SetText(note)
     end
@@ -786,6 +786,7 @@ local function buildOwnFrames()
     end)
     s.row("Buff", spellBox)
     s.check("Nur meiner", function() return tint().mine ~= false end, ts("mine"), apply)
+    s.check("Bei Debuff: jeder eigene Debuff (auf dir und der Gruppe der einzige Weg)", tg("anyOwn"), ts("anyOwn"), apply)
     s.row("Farbe", UI.Choice(f, OF.BUFFBAR_COLORS or {}, tg("color"), ts("color"), apply))
     s.row("", UI.ColorSwatch(f, function() return tint().rgb end, function(rgb) tint().rgb, tint().color = rgb, "custom" end,
         function() apply() s.refresh() end, function() return tint().color == "custom" end))

@@ -66,7 +66,7 @@ local function create(key, f)
     if holders[key] then return end
     local holder = CreateFrame("Frame", nil, f)
     holder:SetAllPoints(f)
-    holder:SetFrameLevel(f:GetFrameLevel() + 5)
+    holder:SetFrameLevel(f:GetFrameLevel() + 3)  -- over the buff colour, under shields and texts
     local ok, c = pcall(CreateFrame, "AuraContainer", nil, holder, "CustomAuraContainerTemplate")
     if not ok or not c then return end
     holder.container = c
