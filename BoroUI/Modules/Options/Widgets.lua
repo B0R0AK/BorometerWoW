@@ -311,7 +311,10 @@ local popup
 local function popupFrame()
     if popup then return popup end
     popup = CreateFrame("Frame", "BorometerDropdownList", UIParent)
-    popup:SetFrameStrata("FULLSCREEN_DIALOG")
+    -- Above every dialog, also the designers (FULLSCREEN_DIALOG, toplevel; tested 01.12.2026: the
+    -- list of the row designer opened behind it and could not be picked).
+    popup:SetFrameStrata("TOOLTIP")
+    popup:SetToplevel(true)
     popup:SetClampedToScreen(true)
     popup:EnableMouse(true)
     popup:EnableMouseWheel(true)

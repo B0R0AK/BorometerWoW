@@ -416,3 +416,5 @@
 - Zeilen-Designer, Symbol: Symbolsatz für die Meter-Zeilen: Spezialisierung (Blizzard), Klasse, Klasse rund, Klasse klassisch, Klasse farbig. Die Klasse liest BoroUI aus `classFilename`, das nie geheim ist; Zeilen ohne Klasse (Kreaturen) behalten Blizzards Symbol.
 - Zeilen-Designer, Name: „Nur Vorname“ zeigt „Boro“ statt „Boro-Nathrezim“ (Server und Nachname fallen weg, Platzzahl und Markierungen bleiben). Im Kampf sind die Namen geheim, dann bleibt der volle Name stehen.
 - Behoben: Eigene Debuffs auf Gegnern (etwa Schattenwort: Schmerz auf dem Ziel) zeigten die Dispel-Umrandung. Die Umrandung erscheint jetzt nur an Einheiten, die man nicht angreifen kann; wird eine Einheit feindlich (oder wieder freundlich), folgt sie.
+- Behoben: Mit eigenem Zeilenlayout zeigte das Meter nur „1. …“ als Namen. Der Name hatte eine feste Breite aus der Zeilenbreite, die beim ersten Aufbau noch fast 0 war. Jetzt reicht er bis zum Wert (gleiche Zeile, Gegenseite) oder bis zum Zeilenrand.
+- Behoben: Aufklapplisten (etwa „Symbolsatz“ im Zeilen-Designer) öffneten sich hinter den Designer-Fenstern und ließen sich nicht wählen. Sie liegen jetzt über allen Fenstern.

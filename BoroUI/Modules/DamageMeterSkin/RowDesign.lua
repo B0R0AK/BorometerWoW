@@ -123,6 +123,11 @@ local function justifyOf(point)
     return "CENTER"
 end
 
+local function vertOf(point)
+    if point:find("TOP") then return "TOP" elseif point:find("BOTTOM") then return "BOTTOM" end
+    return ""
+end
+
 local designed = setmetatable({}, { __mode = "k" })
 
 function DMS.ApplyRowDesign(entry)
@@ -140,7 +145,7 @@ function DMS.ApplyRowDesign(entry)
     local bar = entry.StatusBar
     if not bar then return end
     local h = entry:GetHeight() or 20
-    local w = entry:GetWidth() or 200
+    if h < 4 then h = 20 end  -- not laid out yet; SetBarHeight brings the real one
     -- Icon.
     local iconFrame = ns.Skin.IsWidget(entry.Icon) and entry.Icon or nil
     local iconOn = iconFrame and iconFrame:IsShown() and r.icon.show ~= false
@@ -176,17 +181,37 @@ function DMS.ApplyRowDesign(entry)
         bar:SetPoint("TOP", entry, "TOP", 0, -1)
         bar:SetPoint("BOTTOM", entry, "BOTTOM", 0, 1)
     end
-    -- Texts.
-    for _, key in ipairs({ "name", "value" }) do
-        local fs = key == "name" and bar.Name or bar.Value
-        local e = r[key]
-        if fs and e then
-            fs:ClearAllPoints()
-            fs:SetPoint(e.point, entry, e.point, e.x or 0, e.y or 0)
-            fs:SetJustifyH(justifyOf(e.point))
-            if key == "name" then
-                fs:SetWidth(math.max(40, w * 0.6))
-                fs:SetWordWrap(false)
+    -- Texts. The value at its point; the name between its point and the far side: the value's
+    -- edge when both share a line on opposite sides (as in Blizzard's layout), else the row's
+    -- edge. Never a fixed width (tested 01.12.2026: the row was not laid out yet, its width came
+    -- back near 0 and the name shrank to "1. ...").
+    local n, v = r.name, r.value
+    if bar.Value and v then
+        bar.Value:ClearAllPoints()
+        bar.Value:SetPoint(v.point, entry, v.point, v.x or 0, v.y or 0)
+        bar.Value:SetJustifyH(justifyOf(v.point))
+    end
+    local fs = bar.Name
+    if fs and n then
+        fs:ClearAllPoints()
+        fs:SetWidth(0)
+        fs:SetWordWrap(false)
+        fs:SetJustifyH(justifyOf(n.point))
+        fs:SetPoint(n.point, entry, n.point, n.x or 0, n.y or 0)
+        local nh, vert = justifyOf(n.point), vertOf(n.point)
+        local sameLine = v and bar.Value and vertOf(v.point) == vert
+        local dy = (n.y or 0) - ((sameLine and v.y) or 0)
+        if nh == "LEFT" then
+            if sameLine and justifyOf(v.point) == "RIGHT" then
+                fs:SetPoint(vert .. "RIGHT", bar.Value, vert .. "LEFT", -4, dy)
+            else
+                fs:SetPoint(vert .. "RIGHT", entry, vert .. "RIGHT", -4, n.y or 0)
+            end
+        elseif nh == "RIGHT" then
+            if sameLine and justifyOf(v.point) == "LEFT" then
+                fs:SetPoint(vert .. "LEFT", bar.Value, vert .. "RIGHT", 4, dy)
+            else
+                fs:SetPoint(vert .. "LEFT", entry, vert .. "LEFT", 4, n.y or 0)
             end
         end
     end

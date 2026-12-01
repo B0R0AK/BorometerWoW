@@ -2501,6 +2501,8 @@ test("dmskin: row designer places icon, bar, name and value; off hands back to B
     DMS.ApplyRows()
     local v = entry.StatusBar.Value.points[1]
     assert(v[1] == "TOPRIGHT" and v[2] == entry and v[4] == -30 and v[5] == -2, "value placed")
+    local np = entry.StatusBar.Name.points
+    assert(np[1][1] == "LEFT" and np[2][1] == "RIGHT" and np[2][2] == entry, "name spans to the row edge, no fixed width")
     assert(entry.Icon.points[1][1] == "RIGHT", "icon on the right")
     local bp = {}
     for _, p in ipairs(entry.StatusBar.points) do bp[p[1]] = p end
