@@ -759,7 +759,15 @@ test("platynator and chatspotlight: windows built later are skinned after a clic
     c.Center:SetAlpha(0.78)
     assert(c.Center.alpha == 0, "stays off when chatspotlight sets its background")
     ns.Skin.SizeButton = oldSize
-    PlatynatorCustomiseDialogblizzard, ChatSpotlightDisplay = nil, nil
+    -- Coolinator: the same dialog under its own name.
+    S.loaded.Coolinator = true
+    S.fire("ADDON_LOADED", "Coolinator")
+    local cool = CreateFrame("Frame", "CoolinatorCustomiseDialogblizzard")
+    cool.NineSlice = w()
+    S.fire("GLOBAL_MOUSE_UP")
+    S.runTimers(true)
+    assert(cool.NineSlice.alpha == 0, "coolinator dialog skinned")
+    PlatynatorCustomiseDialogblizzard, ChatSpotlightDisplay, CoolinatorCustomiseDialogblizzard = nil, nil, nil
 end)
 
 test("mirror timer: breath bar is a Borometer card in shield blue after every setup", function()

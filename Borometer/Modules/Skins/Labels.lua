@@ -78,6 +78,8 @@ ns.SkinLabels = {
         BugSack = { "BugSack", "Addons" },
         Chattynator = { "Chattynator", "Addons" },
         Platynator = { "Platynator", "Addons" },
+        Coolinator = { "Coolinator", "Addons" },
+        ChattynatorDialog = { "Chattynator: Einstellungen", "Addons" },
         ChatSpotlight = { "ChatSpotlight", "Addons" },
     },
 }

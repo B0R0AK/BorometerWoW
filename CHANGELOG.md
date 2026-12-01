@@ -322,3 +322,4 @@
   - Zoom- und Dreh-Knöpfe am Charaktermodell gedämpft statt gold, unter der Maus hell.
 - Einheitenfenster: Heilvorhersage. Eingehende Heilung steht hinter dem Lebensbalken, die eigene kräftig, die anderer heller. Danach kommt der Schild, und alles endet am Rand des Balkens. Heilabsorption (Heilung, die verschluckt wird) liegt dunkelrot vom Ende des Lebens nach links. Alles läuft über Blizzards Vorhersage-Rechner, auch mit geheimen Werten im Kampf: ein Aufruf je Ereignis, Vorhersage-Ereignisse aktualisieren nur die Vorhersage. Abschaltbar unter Einheitenfenster → Farben.
 - Einheitenfenster: Das Ende der Lebensfüllung trägt eine feine helle Kante (der „Schein am Balkenende“ aus DESIGN.md).
+- Coolinator und Chattynator: Ihre Einstellungsfenster (mit dem Look „Blizzard“) werden Borometer-Fenster, wie bei Platynator; alle drei stammen vom selben Autor und teilen den Aufbau.
