@@ -53,6 +53,7 @@ Skins\HelpTips.lua
 Skins\Calendar.lua
 Skins\Communities.lua
 Skins\LeatrixMaps.lua
+Skins\BugSack.lua
 
 Modules\Options\Widgets.lua
 

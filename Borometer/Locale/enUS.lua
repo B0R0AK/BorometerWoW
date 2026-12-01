@@ -687,3 +687,4 @@ T["Mit Leatrix Maps oder Leatrix Plus zeichnet Borometer beides nicht selbst: Le
 T["Kalender: Tage und Köpfe"] = "Calendar: days and heads"
 T["Gilde & Communities: Liste, Reiter, Mitglied"] = "Guild & Communities: list, tabs, member"
 T["Leatrix Maps"] = "Leatrix Maps"
+T["BugSack"] = "BugSack"

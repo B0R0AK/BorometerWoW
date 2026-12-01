@@ -664,6 +664,21 @@ test("communities: list art, side tabs and the member card are styled", function
     assert(p, "inset plate kept")
 end)
 
+test("bugsack: window is skinned on the first open", function()
+    local opened = false
+    BugSack = { OpenSack = function() opened = true end }
+    S.loaded.BugSack = true
+    S.fire("ADDON_LOADED", "BugSack")
+    local f = CreateFrame("Frame", "BugSackFrame")
+    f.NineSlice = w()
+    local text = CreateFrame("EditBox", "BugSackScrollText")
+    text.parent = w()
+    BugSack:OpenSack()
+    assert(opened, "BugSack's own OpenSack runs")
+    assert(f.NineSlice.alpha == 0, "border off after the first open")
+    BugSack, BugSackFrame, BugSackScrollText = nil, nil, nil
+end)
+
 test("windows: panel tab selection repaints through PanelTemplates hooks", function()
     local tab = FriendsFrameTab1
     PanelTemplates_DeselectTab(tab)
