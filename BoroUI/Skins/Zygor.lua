@@ -99,7 +99,8 @@ local function flat(t)
     if not ok then return false end
     -- WHITE8X8 (130871) or a generated solid texture (negative file id in /fstack, -9331: the
     -- Center pieces of Zygor's columns and lists).
-    return file == 130871 or (type(file) == "number" and file < 0)
+    -- nil: a colour texture (SetColorTexture) that /fstack showed without a file.
+    return file == nil or file == 130871 or (type(file) == "number" and file < 0)
         or (type(file) == "string" and file:upper():find("WHITE8X8", 1, true) ~= nil)
 end
 local tinted = setmetatable({}, { __mode = "k" })
@@ -140,10 +141,34 @@ local function skinDropDowns()
     end
 end
 
+-- Every other Zygor window (gold guide, action bar, popups; names from /fstack 01.12.2026:
+-- ZygorGoldguide, ZygorGuidesViewer_ActionBar …): top-level frames whose name starts with Zygor,
+-- warmed when found and each time they show (their pages are built when shown).
+local watched = setmetatable({}, { __mode = "k" })
+local function skinOthers()
+    local ok, kids = pcall(function() return { UIParent:GetChildren() } end)
+    if not ok then return end
+    for _, f in ipairs(kids) do
+        local okN, name = pcall(f.GetName, f)
+        if okN and type(name) == "string" and name:find("^Zygor") and name ~= "ZygorGuidesViewerFrame" then
+            warmTree(f, 0)
+            if not watched[f] and f.HookScript then
+                watched[f] = true
+                f:HookScript("OnShow", function(self)
+                    if C_Timer and C_Timer.After then
+                        C_Timer.After(0.3, function() ns.Debug.Guard("Skin:Zygor", warmTree, self, 0) end)
+                    end
+                end)
+            end
+        end
+    end
+end
+
 local function skinAll()
     skinViewer()
     skinMenu()
     skinDropDowns()
+    skinOthers()
 end
 
 local function attach()

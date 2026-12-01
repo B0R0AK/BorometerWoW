@@ -458,3 +458,4 @@
 - RestedXP-Theme „BoroUI“: Banner, Logo, Zahnrad, Haken, Pfeil und Ränder aus RestedXPs dunklem, neutralem Satz statt des blauen Standardsatzes.
 - Behoben: Zygors Start brach ab („NotificationCenter.lua:434: attempt to compare number with nil“). BoroUIs Addon-Tasche hatte Zygors Minimap-Knopf eingesammelt; in der geschlossenen Tasche hat er keine Position, Zygor misst ihn aber, um seine Benachrichtigungen daneben zu setzen. Zygors Knopf bleibt jetzt an der Minimap.
 - Minimap: Zygors Minimap-Knopf sitzt jetzt unten links in BoroUIs Kartenrahmen. Zygor setzt ihn an den Rand der runden Karte; auf der eckigen oder breiten Karte lag er außerhalb oder im abgeschnittenen Streifen. Verschiebt Zygor ihn, kommt er dorthin zurück.
+- Zygor-Skin: erfasst jetzt alle Zygor-Fenster (oberste Fenster, deren Name mit „Zygor“ beginnt: Gold-Guide, Zygors Aktionsleiste, Popups), auch bei jedem Öffnen; Farbflächen ohne Datei (SetColorTexture) werden ebenfalls warm.
