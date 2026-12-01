@@ -31,6 +31,7 @@ local WINDOWS = {
     { "LootFrame", UIPANELS, { titleRole = "labelBold" } },
     { "AddonList", "Blizzard_AddOnList" },
     { "ChatConfigFrame", "Blizzard_ChatFrame" },
+    { "ChannelFrame", "Blizzard_Channels" },  -- "Chat Channels", from the chat's channel button
     { "HelpFrame", "Blizzard_HelpFrame" },
     { "SettingsPanel", "Blizzard_Settings_Shared" },
     { "CommunitiesFrame", "Blizzard_Communities" },

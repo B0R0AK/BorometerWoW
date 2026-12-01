@@ -53,6 +53,12 @@ local function hide(region)
     if not hooked[region] then
         hooked[region] = true
         hooksecurefunc(region, "SetAlpha", keepHidden)
+        -- Also hidden: the button column's background stood as a coloured strip beside the card
+        -- (tested 01.12.2026); a Show from Blizzard is undone.
+        if region.Hide and region.Show then
+            region:Hide()
+            hooksecurefunc(region, "Show", function(self) self:Hide() end)
+        end
     end
 end
 
@@ -67,7 +73,9 @@ local function paintTab(tab, selected)
     p.mark:SetShown(p.selected)
     local fs = tab:GetFontString()
     if isWidget(fs) then
-        Theme:SetRole(fs, p.selected and "labelBold" or "label", (p.selected or p.over) and C.lite or C.dim)
+        -- One role for all states: the width Blizzard measured for the tab stays right (a bolder
+        -- selected tab cut its name to "Gene...", tested 01.12.2026).
+        Theme:SetRole(fs, "labelBold", (p.selected or p.over) and C.lite or C.dim)
     end
 end
 
@@ -90,9 +98,21 @@ end
 -- Buttons: a square control plate behind each, the icon stays Blizzard's.
 local function skinButton(b)
     if not isWidget(b) or not Skin.Once(b) then return end
+    -- Channel and voice buttons carry the icon apart from the button art (chatframe-button-up,
+    -- -down, -highlight): the art goes, BoroUI's plate takes its place, the icon stays.
+    if isWidget(b.Icon) then
+        for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }) do
+            local t = type(b[get]) == "function" and b[get](b)
+            if isWidget(t) then hide(t) end
+        end
+        local c = C.text
+        b.Icon:SetVertexColor(c[1], c[2], c[3], 1)
+    end
     local w = b:GetWidth() or 0
     local inset = w > 30 and math.floor((w - 24) / 2) or 1
-    Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, inset = inset, layer = "BACKGROUND" })
+    local plate = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, inset = inset, layer = "BACKGROUND" })
+    b:HookScript("OnEnter", function() plate:SetFill(Theme.grad.lift3) plate:SetRing(C.ctlEdgeHi) end)
+    b:HookScript("OnLeave", function() plate:SetFill(Theme.grad.lift2) plate:SetRing(C.ctlEdge) end)
 end
 
 -- Input ----------------------------------------------------------------------------------------
@@ -208,6 +228,10 @@ local function skinAll()
         for _, n in ipairs(CHAT_FRAMES) do skinFrame(_G[n]) end
     end
     for _, n in ipairs(BUTTONS) do skinButton(rawget(_G, n)) end
+    -- Tabs measured again with BoroUI's type.
+    if GENERAL_CHAT_DOCK and type(FCFDock_UpdateTabs) == "function" and not InCombatLockdown() then
+        pcall(FCFDock_UpdateTabs, GENERAL_CHAT_DOCK, true)
+    end
 end
 
 -- Settings page (Settings.lua): alpha, font and head band again on every window.
