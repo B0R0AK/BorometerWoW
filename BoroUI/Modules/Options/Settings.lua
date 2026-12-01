@@ -1811,7 +1811,14 @@ local function build()
         thumb:SetShown(range > 1)
         if range <= 1 then return end
         local hgt = math.max(30, view * view / (view + range))
-        local pos = (scroll:GetVerticalScroll() or 0) / range * (view - hgt)
+        -- A page that got shorter (a card folded) leaves the scroll past its end: back into the
+        -- range, so the thumb stays inside the window (tested 01.12.2026: it ran past the bottom).
+        local cur = scroll:GetVerticalScroll() or 0
+        if cur > range then
+            cur = range
+            scroll:SetVerticalScroll(cur)
+        end
+        local pos = cur / range * (view - hgt)
         thumb:ClearAllPoints()
         thumb:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 10, -pos)
         thumb:SetHeight(hgt)
