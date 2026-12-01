@@ -210,6 +210,7 @@ function Skin.Window(frame, opts)
         or (type(name) == "string" and _G[name .. "TitleText"])
     local entry = Skin.RegisterWindow and Skin.RegisterWindow(Skin.current or name, frame, plate,
         isWidget(title) and title or nil, opts.fillAlpha == 0)
+    if entry and opts.titleRole then entry.titleRole = opts.titleRole end
     local function titleInk() Skin.TitleFont(title, entry) end
     titleInk()
     -- The title stands left in its band, like Borometer's title bar (DESIGN.md: titlebar

@@ -77,7 +77,9 @@ Skin:Register("WorldMap", "Blizzard_WorldMap", function()
     Skin.MapPlate = ns.Theme:Plate(map, { radius = ns.Theme.radius.surface, grad = ns.Theme.grad.lift1, ring = false, lit = true })
     local border = map.BorderFrame
     if Skin.IsWidget(border) then
-        Skin.Window(border, { fillAlpha = 0, scan = false })
+        -- Title in the text face: addons write coordinates into it ("Cursor: … | Player: …";
+        -- wish 01.12.2026), which in Anton at 17 pt read as a shout.
+        Skin.Window(border, { fillAlpha = 0, scan = false, titleRole = "labelBold" })
         local maxmin = border.MaxMinButtonFrame
         if Skin.IsWidget(maxmin) then
             Skin.SizeButton(maxmin.MaximizeButton, "max")

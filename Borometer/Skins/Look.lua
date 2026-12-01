@@ -50,6 +50,12 @@ end
 
 function Skin.TitleFont(title, entry)
     if not Skin.IsWidget(title) then return end
+    -- A window whose title carries running text (the world map: coordinates from Leatrix or
+    -- others) keeps the text face (opts.titleRole in Skin.Window).
+    if entry and entry.titleRole then
+        Theme:SetRole(title, entry.titleRole, C.inkSoft)
+        return
+    end
     local size = entry and Skin.LookValue(entry.name, "titleSize") or 17
     Skin.Font(title, "section", C.text)
     if type(title.SetFont) == "function" then title:SetFont(Theme.display, size, Theme:Flags("")) end
