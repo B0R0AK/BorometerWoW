@@ -226,7 +226,7 @@ local function build()
         y = y - ROW - 8
 
         section("Fenster koppeln")
-        check("Fenster 1 unten rechts über dem Mikromenü", "corner")
+        check("Fenster 1 unten rechts über dem Mikromenü (nur mit BoroUIs Rahmen: Blizzard-Rahmen → Damage Meter)", "corner")
         local SIDE = { { "free", "Frei" }, { "below", "Darunter" }, { "above", "Darüber" }, { "right", "Rechts" },
             { "left", "Links" } }
         for i = 2, 3 do

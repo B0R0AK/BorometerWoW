@@ -541,3 +541,4 @@
 - Einstellungen: Nicht angehakte Kästchen haben wieder einen sichtbaren Rand (sie verschwanden fast auf den dunklen Karten); die Haken werden nicht mehr am Pixelraster ausgerichtet (manchmal stand daneben ein Strich); Einheitenfenster → „Fenster“ ist eine Auswahlliste (sieben Knöpfe ragten über die Karte).
 - Einstellungen: Der Schieber rechts lief nach dem Zuklappen einer Karte über das Fenster hinaus; die Seite rollt jetzt zurück in ihren Bereich.
 - Einstellungen: Der Rand nicht angehakter Kästchen ist deutlich heller (Kontrollkante statt Haarlinie), damit sie auf den dunklen Karten sichtbar sind; Aktionsleisten → „Leiste“ ist eine Auswahlliste (neun Knöpfe ragten über die Karte).
+- Schadensmeter-Einstellungen: Der Schalter „Fenster 1 unten rechts über dem Mikromenü“ sagt jetzt, dass er nur mit BoroUIs Meter-Rahmen wirkt (Blizzard-Rahmen → Damage Meter).
