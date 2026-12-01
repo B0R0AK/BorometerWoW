@@ -463,3 +463,4 @@
 - Zygor-Skin: auch die zweite Rahmenschicht des Guide-Fensters (Border.Back) ist ausgeblendet; ihre Kantenstücke standen als dunkle Quadrate links und rechts.
 - Minimap: Zygors Wegpunkt-Pfeil am Kartenrand (ZGVMarker…) wird auf der breiten Karte nicht mehr außerhalb des sichtbaren Bands gezeichnet und auch nicht versteckt, sondern entlang seiner Richtung bis an den Rand des Bands zur Mitte gezogen, jedes Mal, wenn Zygor ihn setzt.
 - Zygor-Skin: Hinter BoroUIs Karte verschwinden alle Texturen des Fensterrahmens und seiner zweiten Schicht, auch die namenlosen (die dunklen Quadrate links und rechts).
+- Minimap: Zygors Wegpunkt-Markierungen werden unabhängig von ihrer Größe vom Pin-Filter erfasst (mit Pfeil waren sie größer als ein Pin und fielen durch, der Pfeil blieb über der Karte); /boro minimap pins zeigt erfasste Zygor-Markierungen mit „zygor“.

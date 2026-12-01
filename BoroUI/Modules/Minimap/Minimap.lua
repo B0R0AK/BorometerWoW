@@ -296,6 +296,13 @@ end
 
 local function addCandidate(child, out)
     if not foreignFrame(child) then return end
+    -- Zygor's waypoint markers count whatever their size (their arrow can make them larger than
+    -- a pin; they are clamped into the band, not hidden; checkPin).
+    local okN, cname = pcall(child.GetName, child)
+    if okN and type(cname) == "string" and cname:find("^ZGVMarker") then
+        out[child] = true
+        return
+    end
     if small(child) then
         out[child] = true
     else
@@ -456,7 +463,7 @@ function M:ReportPins()
             local _, cy = pin:GetCenter()
             P(("  %s %.0fx%.0f dy %s a%.2f %s"):format(tostring(pin:GetName() or "?"), pin:GetWidth() or 0,
                 pin:GetHeight() or 0, cy and my and ("%.0f"):format(cy * pin:GetEffectiveScale() / ms - my) or "-",
-                pin:GetAlpha() or 0, pinHidden[pin] and "versteckt" or ""))
+                pin:GetAlpha() or 0, (pinHidden[pin] and "versteckt" or "") .. (zgvHooked[pin] and " zygor" or "")))
         end
     end
     P(L("  %d Kandidaten"):format(n))
