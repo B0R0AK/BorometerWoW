@@ -77,8 +77,10 @@ Theme.roles = {
     hero = { Theme.display, Theme.fs.hero, "lite", "OUTLINE" },
     number = { Theme.display, Theme.fs.x3, "lite", "OUTLINE" },
     verdict = { Theme.display, Theme.fs.xl, "lite", "OUTLINE" },
-    section = { Theme.display, Theme.fs.lg, "text", "OUTLINE" },   -- head of a window / area
-    headline = { Theme.display, Theme.fs.md, "text", "OUTLINE" },  -- field heads, numbers in lists
+    -- Heads without outline (design revision 01.12.2026): Anton with OUTLINE in WoW turned
+    -- blotchy; heads lie on a plate, the soft shadow of SetRole carries them.
+    section = { Theme.display, Theme.fs.lg, "text", "" },   -- head of a window / area
+    headline = { Theme.display, Theme.fs.md, "text", "" },  -- field heads, numbers in lists
     value = { Theme.display, 14, "inkHi", "OUTLINE" },             -- DPS in a meter row
     body = { Theme.body, Theme.fs.base, "text", "" },
     label = { Theme.body, Theme.fs.sm, "text", "" },

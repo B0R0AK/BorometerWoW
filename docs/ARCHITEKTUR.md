@@ -65,6 +65,14 @@ Maßgeblich ist `DESIGN.md` im Repo `B0R0AK/Borometer-Rework` (Stand 28.11.2026)
 - Flächen sind `Theme:Plate`-Platten aus Texturen am Besitzer (kein Mixin in Blizzard-Frames). Rundung über `SetTextureSliceMargins`, Verlauf über `SetGradient`.
 - Abweichungen, weil WoW es nicht kann oder es nicht passt: Kontur nur auf Anton (WoWs `OUTLINE` ist für Fließtext zu dick), Anton ohne tabellarische Ziffern (die Schrift hat keine), Fenster behalten Blizzards Inhaltslayout (Karte mit Kopfzeile statt Begleit-App-Rahmen), kein Pergament-, TnL- oder Rauchglas-Thema, kein Schlagschatten (`--cast`): im Spiel getestet am 30.11.2026, über der hellen Spielwelt wirkt er als dunkler Hof um jedes Fenster; Hover der Knöpfe stärker als im Design (dazu `--tint-hover` und helle Schrift), weil „eine Stufe heller“ im Spiel nicht zu sehen war.
 
+### Design-Revision (01.12.2026)
+Kritik nach DESIGN.md: Das Spiel-UI wirkte wie eine Vorlage (Rahmen um jedes Feld, zentrierte Titel mit dicker Kontur, Gold auf der Bedienung, Linien unter jeder Zeile). Umgesetzt, systemisch:
+- **Leise Ringe:** Kleine Platten (Radius unter 9: Felder, Knöpfe, Plätze, Mulden) zeichnen in Ruhe keinen Ring. `Plate:SetRing` zeigt ihn nur bei einer Farbe mit Bedeutung (Qualität, Debuff-Typ, Fokus-Gold, Hover-Kante `ctlEdgeHi`). Fenster, Karten und Schwebendes behalten ihre Kante; `keepRing` behält jeden Ring.
+- **Titelleiste:** eine Pech-Stufe oben im Fenster (Platte in voller Fenstergröße, auf die Höhe der Leiste beschnitten), der Titel links (14 px) ohne Kontur.
+- **Köpfe:** Rollen `section` und `headline` ohne Kontur; Feldköpfe links.
+- **Zahlen:** Werte in heller Tinte (`inkHi`), Gold nur auf der einen Zahl, der Auswahl und dem heißen Knopf.
+- **Listen:** keine Linie unter jeder Zeile; die Zeilen trennt der Hover-Schimmer.
+
 ### Aussehen und Einstellungsfenster (30.11.2026)
 - `Media/Look.lua` liest den Abschnitt `look` und ändert beim Login, vor dem Start der Module, die Tokens in `ns.Theme` an Ort und Stelle (Schriftpfade und -größen der Rollen, Akzentrampe aus Gold, `Theme.look` für Deckkraft, Ecken, Rahmenlinien). `Theme:Plate` liest `Theme.look`. Änderungen brauchen ein Neuladen.
 - `Modules/Options/Settings.lua` ist das eine Einstellungsfenster. Die Dialoge der Module bleiben eigene Bausteine (`UI.Dialog`) und werden als Seiten eingebettet (`UI.Embed`, `Options:Frame()`); ihr `Toggle` öffnet die Seite.

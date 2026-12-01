@@ -313,3 +313,10 @@
   - Fläche: Metall (wie bisher), warm oder schwarz. Dazu Deckkraft, Rand (fein, Akzent, ohne) und Schatten an oder aus.
   - Zeilen mit eigenen Einstellungen oder „Wie Meter“: Balkenfarbe (Klasse, Akzent, Reihenfarben), Textur (auch „Auslaufend“), Symbole, Schriftgröße für Namen und Zahlen.
   - „Wie das Meter“ setzt die Zeilen wieder auf die Einstellungen des Meters.
+- Design-Revision nach Borometers DESIGN.md („Glühendes Metall“), damit das UI nicht mehr nach Vorlage aussieht:
+  - Keine Rahmen mehr um Felder, Knöpfe und Plätze. Die Tiefe kommt aus gestuften Flächen. Ein Ring erscheint nur, wenn er etwas sagt: Gegenstandsqualität, Debuff-Typ, Fokus beim Tippen, Maus darüber. Fenster behalten ihre feine Kante.
+  - Titelleiste wie in Borometer: eine dunkle Pech-Stufe oben im Fenster, der Titel links ohne dicke Kontur.
+  - Überschriften (Anton) ohne Kontur, Feldköpfe links (Charakterwerte: General, Primary Attributes …).
+  - Werte in heller Tinte statt Goldgelb. Gold bleibt für die eine Zahl, die Auswahl und den heißen Knopf.
+  - Listen ohne Linie unter jeder Zeile.
+  - Zoom- und Dreh-Knöpfe am Charaktermodell gedämpft statt gold, unter der Maus hell.

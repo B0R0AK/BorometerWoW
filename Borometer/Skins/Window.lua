@@ -25,12 +25,26 @@ local MAX_DEPTH = 4
 -- Head of a window (DESIGN.md, Kopfzeile eines Bereichs): the title in Anton 17 on the card's
 -- lighter top, separated from the content by a hairline. No colored strip, no amber line: gold
 -- belongs to numbers and the active choice.
+-- The title band (design revision 01.12.2026, DESIGN.md titlebar: pitch, the darkest step):
+-- a clipping frame of the band's height holds a plate of the window's full size and radius, so
+-- the top corners follow the window and the foot is straight. It sits at the window's own frame
+-- level, under the title container and buttons.
 local function headLine(frame, height)
     local spacer = frame:CreateTexture(nil, "BACKGROUND", nil, -4)
     spacer:SetPoint("TOPLEFT", 1, -1)
     spacer:SetPoint("TOPRIGHT", -1, -1)
     spacer:SetHeight(height)
     spacer:SetAlpha(0)
+    local band = CreateFrame("Frame", nil, frame)
+    band:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    band:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    band:SetHeight(height + 1)
+    band:SetClipsChildren(true)
+    band:SetFrameLevel(frame:GetFrameLevel())
+    local inner = CreateFrame("Frame", nil, band)
+    inner:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    inner:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    Theme:Plate(inner, { radius = Theme.radius.surface, fill = C.pitch, alpha = 0.62, ring = false, keepRing = true })
     Theme:Hairline(frame, spacer, "bottom", C.hairStrong)
 end
 
@@ -198,6 +212,14 @@ function Skin.Window(frame, opts)
         isWidget(title) and title or nil, opts.fillAlpha == 0)
     local function titleInk() Skin.TitleFont(title, entry) end
     titleInk()
+    -- The title stands left in its band, like Borometer's title bar (DESIGN.md: titlebar
+    -- "0 8px 0 14px"); centred titles read as a template (design revision 01.12.2026).
+    if isWidget(title) and opts.titleLeft ~= false and not opts.noTitle and type(title.ClearAllPoints) == "function" then
+        local h = opts.titleHeight or 24
+        title:ClearAllPoints()
+        title:SetPoint("LEFT", frame, "TOPLEFT", 14, -h / 2 - 1)
+        if type(title.SetJustifyH) == "function" then title:SetJustifyH("LEFT") end
+    end
     -- PortraitFrameMixin:SetTitleColor re-colors the title on every tab change (Reputation and
     -- Skills set it yellow); the post-hook puts the ink back.
     if isWidget(title) and type(frame.SetTitleColor) == "function" then

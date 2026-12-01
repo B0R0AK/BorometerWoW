@@ -82,12 +82,19 @@ end
 local function styleStatRow(frame)
     if not Skin.Once(frame) then return end
     Skin.Hide(frame.Background)
-    if Skin.IsWidget(frame.Title) then Skin.Font(frame.Title, "headline", C.text) end
+    if Skin.IsWidget(frame.Title) then
+        -- Field head: left, like Borometer's field heads (was centred).
+        Skin.Font(frame.Title, "headline", C.text)
+        frame.Title:ClearAllPoints()
+        frame.Title:SetPoint("LEFT", frame, "LEFT", 6, 0)
+        frame.Title:SetJustifyH("LEFT")
+    end
     if Skin.IsWidget(frame.Label) then
         Skin.Font(frame.Label, "label", C.dim)
     end
-    -- The value is a number: accent ink (DESIGN.md Glut-Regel).
-    if Skin.IsWidget(frame.Value) then Skin.Font(frame.Value, "labelBold", C.lite) end
+    -- Values in the bright ink, like the numbers of Borometer's tables; gold stays for the one
+    -- number that counts (Glut-Regel), not every stat.
+    if Skin.IsWidget(frame.Value) then Skin.Font(frame.Value, "labelBold", C.inkHi) end
 end
 
 -- Reputation list rows (ScrollBox elements): names in Borometer type, the bar a dark well with
@@ -133,6 +140,11 @@ local function styleStatsPane()
         if Skin.IsWidget(cat) then
             Skin.Hide(cat.Background)
             Skin.Font(cat.Title, "headline", C.text)
+            if Skin.IsWidget(cat.Title) then
+                cat.Title:ClearAllPoints()
+                cat.Title:SetPoint("LEFT", cat, "LEFT", 6, 0)
+                cat.Title:SetJustifyH("LEFT")
+            end
         end
     end
     if Skin.IsWidget(pane.ItemLevelFrame) then Skin.Hide(pane.ItemLevelFrame.Background) end
@@ -147,6 +159,11 @@ local function styleModel()
     end
     Skin.Hide(scene.BackgroundOverlay)
     Theme:Plate(scene, { fill = C.pitch, alpha = 0.9, ring = C.hair })
+    -- Zoom, rotate and reset: quiet glyphs, bright under the pointer (no gold on controls).
+    local cf = scene.ControlFrame
+    if Skin.IsWidget(cf) then
+        Skin.Steppers(cf.zoomInButton, cf.zoomOutButton, cf.rotateLeftButton, cf.rotateRightButton, cf.resetButton)
+    end
 end
 
 ns.Skin:Register("CharacterFrame", nil, function()

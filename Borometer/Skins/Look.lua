@@ -52,7 +52,7 @@ function Skin.TitleFont(title, entry)
     if not Skin.IsWidget(title) then return end
     local size = entry and Skin.LookValue(entry.name, "titleSize") or 17
     Skin.Font(title, "section", C.text)
-    if type(title.SetFont) == "function" then title:SetFont(Theme.display, size, Theme:Flags("OUTLINE")) end
+    if type(title.SetFont) == "function" then title:SetFont(Theme.display, size, Theme:Flags("")) end
 end
 
 -- Contrast (wish 30.11.2026: darker surfaces, clearer edges): "high" lays the window on pitch

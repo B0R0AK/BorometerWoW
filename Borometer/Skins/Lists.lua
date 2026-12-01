@@ -60,8 +60,9 @@ function Skin.ListRow(row)
     for _, k in ipairs(ROW_SELECTED) do
         if isTexture(row[k]) then wash(row[k], C.tint) end
     end
+    -- No line under every row (design revision 01.12.2026: ruled lists read as a template);
+    -- rows are told apart by the hover wash and the rhythm of the type.
     rowHighlight(row)
-    Theme:Hairline(row, row, "bottom", C.hair)
 end
 
 -- Per initialization: Blizzard sets the label ink again each time a row is filled (settings

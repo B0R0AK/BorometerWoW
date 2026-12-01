@@ -789,6 +789,23 @@ test("flight master: the map texture (InsetBg) stays visible", function()
     assert(g.InsetBg.alpha == 0, "other windows still lose it")
 end)
 
+test("design: small plates draw no ring at rest, a meaningful colour shows it, windows keep theirs", function()
+    local T, C = ns.Theme, ns.Theme.color
+    local field = T:Plate(CreateFrame("Frame"), { radius = T.radius.control, fill = C.comb, ring = C.hair })
+    field:SetRing(C.hairStrong)
+    assert(field.ring[1].shown == false, "quiet at rest")
+    field:SetRing(C.gold)
+    assert(field.ring[1].shown == true, "focus or quality colour shows the ring")
+    field:SetRing(C.ctlEdgeHi)
+    assert(field.ring[1].shown == true, "hover edge shows")
+    field:SetRing(C.ctlEdge)
+    assert(field.ring[1].shown == false, "back to rest")
+    local card = T:Plate(CreateFrame("Frame"), { radius = T.radius.surface, fill = C.comb, ring = C.hairStrong })
+    assert(card.ring[1].shown ~= false, "window edge stays")
+    local kept = T:Plate(CreateFrame("Frame"), { radius = 0, fill = C.comb, ring = C.hair, keepRing = true })
+    assert(kept.ring[1].shown ~= false, "keepRing keeps it")
+end)
+
 test("windows: panel tab selection repaints through PanelTemplates hooks", function()
     local tab = FriendsFrameTab1
     PanelTemplates_DeselectTab(tab)

@@ -58,12 +58,18 @@ function Theme:Plate(owner, opts)
     -- Global look (Media/Look.lua): corners round | soft (all 5) | square, rings on/off.
     local look = self.look
     local radius = opts.radius or 0
+    -- Quiet rings (design revision 01.12.2026, DESIGN.md: "Tiefe durch gestufte Metallflächen und
+    -- Haarfugen, nicht durch Rahmen"): small plates (fields, controls, slots, wells; radius under
+    -- the popover's 9) draw no ring at rest. Their ring shows only when it says something: a
+    -- colour other than the neutral hairlines (quality, debuff type, focus gold) or the hover edge.
+    -- Windows, cards and popovers keep their edge; keepRing keeps any ring.
+    local quiet = radius < (self.radius and self.radius.popover or 9) and not opts.keepRing
     if look and look.corners == "square" then radius = 0
     elseif look and look.corners == "soft" and radius > 5 then radius = 5 end
     local ringOpt = opts.ring
     if look and not look.rings and not opts.keepRing then ringOpt = false end
     local shape = self.shape[radius]
-    local p = setmetatable({ owner = owner }, Plate)
+    local p = setmetatable({ owner = owner, quiet = quiet, ringOn = true }, Plate)
 
     if opts.shadow then
         local s = owner:CreateTexture(nil, layer, nil, SUB.shadow + base)
@@ -133,8 +139,19 @@ function Plate:SetFill(fill, alpha)
     end
 end
 
+local NEUTRAL
 function Plate:SetRing(color, alpha)
     if not self.ring then return end
+    if self.quiet then
+        local C = Theme.color
+        NEUTRAL = NEUTRAL or { [C.hair] = true, [C.hairStrong] = true, [C.ctlEdge] = true }
+        local on = not NEUTRAL[color]
+        if on ~= self.ringOn then
+            self.ringOn = on
+            local shown = on and (self.fill == nil or self.fill:IsShown())
+            for _, t in ipairs(self.ring) do t:SetShown(shown) end
+        end
+    end
     for _, t in ipairs(self.ring) do t:SetVertexColor(color[1], color[2], color[3], alpha or color[4] or 1) end
 end
 
@@ -145,7 +162,10 @@ function Plate:SetShown(shown)
         if t then t:SetShown(shown) end
     end
     local ring = self.ring
-    if ring then for i = 1, #ring do ring[i]:SetShown(shown) end end
+    if ring then
+        local on = shown and self.ringOn
+        for i = 1, #ring do ring[i]:SetShown(on) end
+    end
 end
 
 -- A hairline (DESIGN.md: "Haarfuge"), horizontal under `anchor` or vertical beside it.
