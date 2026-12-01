@@ -212,7 +212,9 @@ end
 local function build()
     local UI = ns.UI
     win = UI.Dialog("Designer", "Elemente der Einheitenfenster: ziehen, anklicken, einstellen", W, 520, true)
-    win:SetFrameStrata("DIALOG")
+    -- Above the settings window (both were DIALOG and their layers mixed; tested 01.12.2026).
+    win:SetFrameStrata("FULLSCREEN_DIALOG")
+    win:SetToplevel(true)
     local y = -58
     local which = UI.Choice(win, FRAMES, function() return current end, function(v)
         current = v
@@ -311,6 +313,7 @@ function D.Open()
     win:ClearAllPoints()
     win:SetPoint("CENTER")
     win:Show()
+    win:Raise()
 end
 
 function D._state() return win, boxes, function(k) picked = k end end  -- tests
