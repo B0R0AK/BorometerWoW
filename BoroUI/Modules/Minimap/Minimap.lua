@@ -660,7 +660,10 @@ local function layoutHead()
         if Skin.IsWidget(ind) then
             local c = o.indicatorPos or "TOPLEFT"
             ind:ClearAllPoints()
-            ind:SetPoint(c, Minimap, c, c:find("LEFT") and 4 or -4, c:find("TOP") and -4 or 4)
+            -- The corner of the visible card (border), not of the square map: on the wide map the
+            -- square's top corner lies in the head band (tested 01.12.2026: the mail icon sat next
+            -- to the zone name).
+            ind:SetPoint(c, border or Minimap, c, c:find("LEFT") and 6 or -6, c:find("TOP") and -6 or 6)
             ind:SetFrameLevel(Minimap:GetFrameLevel() + 5)
         end
         -- Blizzard gives the zone text a fixed 110 px; spanned over the button it truncates with
