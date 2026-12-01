@@ -72,12 +72,19 @@ local function paintTab(tab, selected)
     if selected == nil then selected = isWidget(tab.ActiveMiddle) and tab.ActiveMiddle:IsShown() end
     p.selected = selected and true or false
     p.mark:SetShown(p.selected)
+    local c = (p.selected or p.over) and C.lite or C.text
+    p.label:SetTextColor(c[1], c[2], c[3], 1)
+end
+
+-- The name: BoroUI's own label on the tab, the same text as Blizzard's (also a secret name: it is
+-- handed on, never read), ignoring the tab's alpha. Blizzard fades tabs, the dock and the font
+-- string in several ways; its names stayed dim in the head band after two tries (tested
+-- 01.12.2026), so its font string goes and ours stays fully drawn.
+local function syncLabel(tab)
+    local p = tabParts[tab]
+    if not p then return end
     local fs = tab:GetFontString()
-    if isWidget(fs) then
-        -- One role for all states: the width Blizzard measured for the tab stays right (a bolder
-        -- selected tab cut its name to "Gene...", tested 01.12.2026).
-        Theme:SetRole(fs, "labelBold", (p.selected or p.over) and C.lite or C.text)
-    end
+    if isWidget(fs) then p.label:SetText(fs:GetText()) end
 end
 
 local function skinTab(tab)
@@ -88,21 +95,28 @@ local function skinTab(tab)
     p.mark:SetTexture(Theme.bar)
     p.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
     p.mark:SetHeight(2)
-    p.mark:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 10, 1)
-    p.mark:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -10, 1)
+    p.mark:SetIgnoreParentAlpha(true)
+    p.label = Theme:Text(tab, nil, C.text, "labelBold")
+    p.label:SetIgnoreParentAlpha(true)
+    p.label:SetWordWrap(false)
+    local fs = tab:GetFontString()
+    if isWidget(fs) then
+        p.label:SetPoint("LEFT", fs, "LEFT", 0, 0)
+        p.label:SetPoint("RIGHT", fs, "RIGHT", 0, 0)
+        p.label:SetJustifyH(fs.GetJustifyH and fs:GetJustifyH() or "CENTER")
+        fs:SetAlpha(0)
+        hooksecurefunc(fs, "SetAlpha", function(self, a) if a and a > 0 then self:SetAlpha(0) end end)
+        hooksecurefunc(fs, "SetText", function() syncLabel(tab) end)
+    else
+        p.label:SetPoint("CENTER")
+    end
+    p.mark:SetPoint("BOTTOMLEFT", p.label, "BOTTOMLEFT", 0, -3)
+    p.mark:SetPoint("BOTTOMRIGHT", p.label, "BOTTOMRIGHT", 0, -3)
     tabParts[tab] = p
-    -- Blizzard fades the tabs to 0.2-0.4 when the pointer is away; in the head band that left
-    -- them almost invisible (tested 01.12.2026). They stay fully drawn, the text colour carries
-    -- selected / quiet.
-    hooksecurefunc(tab, "SetAlpha", function(self, a)
-        if p.busy or (a or 1) >= 1 then return end
-        p.busy = true
-        self:SetAlpha(1)
-        p.busy = false
-    end)
-    tab:SetAlpha(1)
+    if type(tab.SetText) == "function" then hooksecurefunc(tab, "SetText", function() syncLabel(tab) end) end
     tab:HookScript("OnEnter", function(self) p.over = true paintTab(self, p.selected) end)
     tab:HookScript("OnLeave", function(self) p.over = false paintTab(self, p.selected) end)
+    syncLabel(tab)
     paintTab(tab)
 end
 
@@ -204,6 +218,7 @@ local function skinFrame(cf)
     -- Below everything of the chat: on the window's level the band lay over the tabs (they sit on
     -- the dock, a lower level) and dimmed their names (tested 01.12.2026).
     k.card:SetFrameStrata("BACKGROUND")
+    k.card:SetFrameLevel(0)  -- the dock and its tabs can sit on BACKGROUND too: below them
     Theme:Plate(k.card, { radius = R.popover, grad = Theme.grad.lift1, ring = C.hairStrong, keepRing = true, lit = true })
     -- The head band carrying the tabs, like the minimap's head.
     k.head = k.card:CreateTexture(nil, "BORDER")
@@ -231,9 +246,9 @@ local function skinFrame(cf)
         bf:HookScript("OnHide", function() placeCard(cf) end)
         -- Blizzard fades the column to 0.2 when the pointer leaves; inside the card it stays readable.
         hooksecurefunc(bf, "SetAlpha", function(self, a)
-            if a and a < 0.6 and not self.boroBusy then
+            if a and a < 1 and not self.boroBusy then
                 self.boroBusy = true
-                self:SetAlpha(0.6)
+                self:SetAlpha(1)
                 self.boroBusy = false
             end
         end)
@@ -272,6 +287,7 @@ placeSocial = function()
     if not (isWidget(q) and isWidget(bf)) or socialBusy then return end
     socialBusy = true
     q:SetScale(0.85)
+    q:SetAlpha(1)
     q:ClearAllPoints()
     q:SetPoint("TOP", bf, "TOP", 0, -2)
     if isWidget(ch) then
@@ -316,3 +332,4 @@ Skin:Register("ChatCombatLog", "Blizzard_CombatLog", function()
 end)
 
 Skin.ChatFrame = skinFrame  -- tests
+Skin.ChatTabLabel = function(tab) return tabParts[tab] and tabParts[tab].label end  -- tests

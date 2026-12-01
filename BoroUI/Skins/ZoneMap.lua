@@ -6,7 +6,8 @@ local _, ns = ...
 --                                     CloseButton, on HIGH strata over the map
 --   BattlefieldMapTab                 the drag tab above it, chat tab art Left/Middle/Right, Text
 -- The map stays Blizzard's (its opacity too, from the tab's options). The border pieces go, a
--- hairline frame lies around the map, the tab becomes a small BoroUI head plate.
+-- hairline frame lies around the map, the tab becomes a small BoroUI head plate. Drag the tab to
+-- move the map (Blizzard shows the tab when the pointer is over the map).
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -41,9 +42,23 @@ local function skinTab(tab)
     tab:HookScript("OnLeave", function() plate:SetRing(C.hairStrong) end)
 end
 
+-- Movable (wish 01.12.2026): Blizzard moves the map by its tab only when "Lock" in the tab's
+-- right-click menu is off, and it is on by default. BoroUI unlocks it once per profile; locking it
+-- again in that menu stays the player's choice.
+ns.Config:Register("zonemap", { unlocked = false })
+local function unlockOnce()
+    local o = ns.Config:Get("zonemap")
+    local opts = rawget(_G, "BattlefieldMapOptions")
+    if o.unlocked or type(opts) ~= "table" then return end
+    opts.locked = false
+    o.unlocked = true
+end
+
 Skin:Register("ZoneMap", "Blizzard_BattlefieldMap", function()
     skinMap(rawget(_G, "BattlefieldMapFrame"))
     skinTab(rawget(_G, "BattlefieldMapTab"))
+    unlockOnce()
 end)
+Skin.ZoneMapUnlock = unlockOnce
 
 Skin.ZoneMapForTest = function() skinMap(rawget(_G, "BattlefieldMapFrame")) skinTab(rawget(_G, "BattlefieldMapTab")) end

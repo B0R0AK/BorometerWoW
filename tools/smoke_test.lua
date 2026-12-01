@@ -3024,8 +3024,10 @@ test("chat: Blizzard's chat window, tab and input in BoroUI's look; fade goes to
     bg:SetAlpha(0.25)  -- Blizzard fades the chat in
     assert(bg:GetAlpha() == 0, "stays hidden")
     assert(tab.Left:GetAlpha() == 0, "tab art hidden")
-    tab:SetAlpha(0.2)  -- Blizzard fades the tab when the pointer leaves
-    assert(tab:GetAlpha() == 1, "tab stays readable in the head band")
+    fs:SetText("General")
+    assert(fs:GetAlpha() == 0, "Blizzard's tab text hidden")
+    local label = ns.Skin.ChatTabLabel(tab)
+    assert(label and label:GetText() == "General", "BoroUI's own tab label carries the name")
 end)
 
 test("bags: empty slots without the bag picture, crop back on an item", function()
