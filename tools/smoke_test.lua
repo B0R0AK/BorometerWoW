@@ -2915,6 +2915,18 @@ test("spell IDs: a line in aura and spell tooltips, secret IDs left out; /boro a
     end
     SlashCmdList.BOROMETER("auras")
     C_UnitAuras.GetAuraDataByIndex = old
+    -- The aura buttons' own tooltip (Classic family): hooked methods add the line.
+    local got = {}
+    local tip2 = { AddLine = function(_, text) got[#got + 1] = text end, IsShown = function() return false end,
+        SetUnitAuraByAuraInstanceID = function() end }
+    local oldI = C_UnitAuras.GetAuraDataByAuraInstanceID
+    C_UnitAuras.GetAuraDataByAuraInstanceID = function() return { spellId = 21562 } end
+    ns.SpellIDs.HookTooltip(tip2)
+    tip2:SetUnitAuraByAuraInstanceID("player", 5)
+    assert(got[1] and got[1]:find("21562"), "aura button tooltip gets the id")
+    tip2:SetUnitAuraByAuraInstanceID("player", 5)
+    assert(#got == 1, "one line per show")
+    C_UnitAuras.GetAuraDataByAuraInstanceID = oldI
 end)
 
 test("every text shown in English has a translation", function()
