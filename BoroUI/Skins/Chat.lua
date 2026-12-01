@@ -26,6 +26,7 @@ ns.Config:Register("chatskin", { alpha = 0.82, font = true, head = true })
 local function cfg() return ns.Config:Get("chatskin") end
 
 local HEAD = 26   -- height of the head band above the messages (the tabs sit in it)
+local placeSocial, socialBusy  -- below (social button), used by skinAll
 
 local TEXTURES = { "Background", "TopLeftTexture", "BottomLeftTexture", "TopRightTexture", "BottomRightTexture",
     "LeftTexture", "RightTexture", "BottomTexture", "TopTexture", "ButtonFrameBackground",
@@ -200,7 +201,9 @@ local function skinFrame(cf)
     cards[cf] = k
     -- The card: a frame of its own under the messages, so its alpha is BoroUI's.
     k.card = CreateFrame("Frame", nil, cf)
-    k.card:SetFrameLevel(math.max(0, cf:GetFrameLevel() - 1))
+    -- Below everything of the chat: on the window's level the band lay over the tabs (they sit on
+    -- the dock, a lower level) and dimmed their names (tested 01.12.2026).
+    k.card:SetFrameStrata("BACKGROUND")
     Theme:Plate(k.card, { radius = R.popover, grad = Theme.grad.lift1, ring = C.hairStrong, keepRing = true, lit = true })
     -- The head band carrying the tabs, like the minimap's head.
     k.head = k.card:CreateTexture(nil, "BORDER")
@@ -249,11 +252,35 @@ local function skinAll()
         for _, n in ipairs(CHAT_FRAMES) do skinFrame(_G[n]) end
     end
     for _, n in ipairs(BUTTONS) do skinButton(rawget(_G, n)) end
+    local q = rawget(_G, "QuickJoinToastButton")
+    if isWidget(q) and not hooked[q] then
+        hooked[q] = true
+        hooksecurefunc(q, "SetPoint", function() if not socialBusy then ns.Combat:Defer(placeSocial) end end)
+    end
+    ns.Combat:Defer(placeSocial)
     -- Tabs measured again with BoroUI's type.
     if GENERAL_CHAT_DOCK and type(FCFDock_UpdateTabs) == "function" and not InCombatLockdown() then
         pcall(FCFDock_UpdateTabs, GENERAL_CHAT_DOCK, true)
     end
 end
+
+-- The social button (QuickJoinToastButton, parent UIParent, placed beside the chat by Blizzard)
+-- goes to the top of the button column, the channel button under it (wish 01.12.2026). Blizzard
+-- places it again in some cases; a post-hook on SetPoint puts it back.
+placeSocial = function()
+    local q, bf, ch = rawget(_G, "QuickJoinToastButton"), rawget(_G, "ChatFrame1ButtonFrame"), rawget(_G, "ChatFrameChannelButton")
+    if not (isWidget(q) and isWidget(bf)) or socialBusy then return end
+    socialBusy = true
+    q:SetScale(0.85)
+    q:ClearAllPoints()
+    q:SetPoint("TOP", bf, "TOP", 0, -2)
+    if isWidget(ch) then
+        ch:ClearAllPoints()
+        ch:SetPoint("TOP", q, "BOTTOM", 0, -4)
+    end
+    socialBusy = false
+end
+Skin.PlaceChatSocial = placeSocial
 
 -- Settings page (Settings.lua): alpha, font and head band again on every window.
 function Skin.ApplyChat()
