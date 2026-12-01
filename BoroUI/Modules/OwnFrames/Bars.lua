@@ -121,6 +121,7 @@ local function styleButton(holder, btn)
     name:SetWordWrap(false)
     name:SetTextColor(C.text[1], C.text[2], C.text[3])
     if type(btn.SetSpellName) == "function" then btn:SetSpellName(name) end
+    if ns.SpellIDs then ns.SpellIDs.WatchAuraButton(btn, name) end  -- aura ID on hover
     local time = bar:CreateFontString(nil, "OVERLAY")
     time:SetFont(Theme.display, 10, Theme:Flags("OUTLINE"))
     time:SetPoint("RIGHT", bar, "RIGHT", -4, 0)

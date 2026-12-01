@@ -2927,6 +2927,17 @@ test("spell IDs: a line in aura and spell tooltips, secret IDs left out; /boro a
     tip2:SetUnitAuraByAuraInstanceID("player", 5)
     assert(#got == 1, "one line per show")
     C_UnitAuras.GetAuraDataByAuraInstanceID = oldI
+    -- Aura buttons: the forbidden tooltip is bypassed; the name Blizzard writes finds the ID.
+    local b = ns.OwnFramesModule.GroupAuras._holders.buffs.party1.container.groups.buffs.buttons[1]
+    local fs = b.display.spellName
+    assert(fs, "spell name string handed to the button")
+    fs:SetText("Power Word: Fortitude")
+    local oldN = C_UnitAuras.GetAuraDataBySpellName
+    C_UnitAuras.GetAuraDataBySpellName = function(_, name, f) if f == "HELPFUL" then return { spellId = 10938 } end end
+    S.fireHooks(b, "OnEnter")
+    assert(ns.SpellIDs.last and ns.SpellIDs.last.id == 10938, "aura ID from the button")
+    S.fireHooks(b, "OnLeave")
+    C_UnitAuras.GetAuraDataBySpellName = oldN
 end)
 
 test("every text shown in English has a translation", function()

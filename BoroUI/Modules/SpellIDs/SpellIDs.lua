@@ -43,9 +43,9 @@ local function addID(tooltip, id, kind)
     if not ok then M.ShowTag(tooltip, text) end
 end
 
+local tag
 -- Fallback when a tooltip refuses new lines (the aura buttons' tooltip carries forbidden
 -- aspects): a small tag of BoroUI's own just under the tooltip, hidden with it.
-local tag
 function M.ShowTag(tooltip, text)
     if not tag then
         tag = CreateFrame("Frame", nil, UIParent)
@@ -60,7 +60,7 @@ function M.ShowTag(tooltip, text)
     tag.text:SetText(text)
     tag:SetWidth((tag.text:GetStringWidth() or 100) + 16)
     tag:ClearAllPoints()
-    local anchored = pcall(tag.SetPoint, tag, "TOPLEFT", tooltip, "BOTTOMLEFT", 0, -2)
+    local anchored = pcall(tag.SetPoint, tag, "TOPLEFT", tooltip, "BOTTOMLEFT", 0, -4)
     if not anchored then
         -- Its rectangle may be readable even when anchoring to it is not.
         local okR, l, b = pcall(function() return tooltip:GetLeft(), tooltip:GetBottom() end)
@@ -75,11 +75,68 @@ function M.ShowTag(tooltip, text)
     end
     M.last.tag = anchored and "angehängt" or "frei"
     tag:Show()
-    if not tag.watch then
-        -- Hide with the tooltip.
-        tag.watch = true
+    if not tag.watched then tag.watched = {} end
+    if not tag.watched[tooltip] then
+        -- Hide with the tooltip (or the button).
+        tag.watched[tooltip] = true
         pcall(tooltip.HookScript, tooltip, "OnHide", function() tag:Hide() end)
     end
+end
+
+-- Aura buttons of Blizzard's aura containers (BoroUI's buff bars, group auras, aura elements):
+-- their tooltip (AuraButtonTooltip) is forbidden and hidden from addons (tested 01.12.2026), so
+-- the ID comes from the button instead. Blizzard writes the aura's name into a spell name string
+-- of the button (SetSpellName; an invisible one where the look has none); on hover, out of
+-- combat, the name finds the aura on the container's unit and its ID shows as the tag beside the
+-- tooltip. A secret name (in combat) shows nothing.
+local function unitOf(button)
+    local ok, u = pcall(function()
+        local c = button:GetParent()
+        return c and c.GetUnit and c:GetUnit()
+    end)
+    return ok and plain(u) and u or "player"
+end
+
+local function lookup(unit, name)
+    local get = C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName
+    if not get then return nil end
+    for _, filter in ipairs({ "HELPFUL", "HARMFUL" }) do
+        local ok, a = pcall(get, unit, name, filter)
+        if ok and type(a) == "table" and plain(a.spellId) then return a, filter end
+    end
+end
+
+function M.WatchAuraButton(button, nameFs)
+    if not button or button.boroWatched then return end
+    button.boroWatched = true
+    local fs = nameFs
+    if not fs then
+        fs = button:CreateFontString(nil, "OVERLAY")
+        fs:SetFont(ns.Theme.body, 10, "")
+        fs:SetPoint("CENTER")
+        fs:SetAlpha(0)
+        if type(button.SetSpellName) ~= "function" or not pcall(button.SetSpellName, button, fs) then return end
+    end
+    local function enter(self)
+        if not (ns.Config.ready and cfg().tooltips) or InCombatLockdown() then return end
+        local okT, name = pcall(fs.GetText, fs)
+        if not okT or not plain(name) or type(name) ~= "string" or name == "" then
+            M.last = { tip = "Aura-Knopf", kind = "UnitAura", id = "?", line = false, err = "Name geheim oder leer" }
+            return
+        end
+        local a, filter = lookup(unitOf(self), name)
+        if not a then
+            M.last = { tip = "Aura-Knopf", kind = "UnitAura", id = "?", line = false, err = "nicht gefunden: " .. name }
+            return
+        end
+        M.last = { tip = "Aura-Knopf", kind = filter == "HELPFUL" and "Buff" or "Debuff", id = a.spellId, line = false }
+        M.ShowTag(self, ("%s: %d"):format(L(LABELS.UnitAura), a.spellId))
+    end
+    local ok = pcall(button.HookScript, button, "OnEnter", function(self) ns.Debug.Guard("SpellIDs", enter, self) end)
+    if ok then
+        pcall(button.HookScript, button, "OnLeave", function() if tag then tag:Hide() end end)
+    end
+    M.watched = (M.watched or 0) + (ok and 1 or 0)
 end
 
 -- /boro ids: what happened at the last tooltip (diagnosis in the game).
@@ -88,7 +145,7 @@ function M.ReportLast()
     P(("Haken: GameTooltip %s, AuraButtonTooltip %s, Datenprozessor %s"):format(
         GameTooltip and GameTooltip.boroIDs and "ja" or "nein", AuraButtonTooltip and AuraButtonTooltip.boroIDs and "ja" or
         (AuraButtonTooltip and "nein" or "fehlt"), M.installed and "ja" or "nein"))
-    P(("Zuletzt aufgerufen: %s"):format(tostring(M.seen or "nichts")))
+    P(("Zuletzt aufgerufen: %s; Aura-Knöpfe beobachtet: %d"):format(tostring(M.seen or "nichts"), M.watched or 0))
     local l = M.last
     if not l then P("Noch kein Tooltip mit ID gesehen. Maus über einen Buff halten, dann /boro ids.") return end
     P(("Letzter Tooltip: %s, %s %s, Zeile %s%s%s"):format(tostring(l.tip), tostring(l.kind), tostring(l.id),
