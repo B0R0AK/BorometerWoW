@@ -26,8 +26,13 @@ function DL.Edges(top, b)
         { "TOPLEFT", "BOTTOMLEFT", 2, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 2, nil } }) do
         local t = top:CreateTexture(nil, "OVERLAY")
         t:SetTexture(ns.Theme.bar)
-        t:SetPoint(e[1], b, e[1], 0, 0)
-        t:SetPoint(e[2], b, e[2], 0, 0)
+        -- Outside the icon (the 2 px line around it, not over its edge).
+        local ox = e[1]:find("LEFT") and -2 or 2
+        local oy = e[1]:find("TOP") and 2 or -2
+        local ox2 = e[2]:find("LEFT") and -2 or 2
+        local oy2 = e[2]:find("TOP") and 2 or -2
+        t:SetPoint(e[1], b, e[1], ox, oy)
+        t:SetPoint(e[2], b, e[2], ox2, oy2)
         if e[3] then t:SetWidth(e[3]) else t:SetHeight(e[4]) end
         t:Hide()
         list[#list + 1] = t
@@ -47,9 +52,14 @@ local function apply(b, rec)
     if style == "border" or style == "bordericon" then
         if not rec.border then
             rec.border = rec.top:CreateTexture(nil, "OVERLAY", nil, 1)
-            rec.border:SetPoint("TOPLEFT", b, "TOPLEFT", -1, 1)
-            rec.border:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 1, -1)
         end
+        -- Around the icon, not on it (tested 01.12.2026: the frame lay inside the icon). Blizzard's
+        -- border art draws its line a little inside its own edge, so it reaches out by about a
+        -- tenth of the icon.
+        local o = math.max(2, math.floor((b:GetWidth() or 24) * 0.12 + 0.5))
+        rec.border:ClearAllPoints()
+        rec.border:SetPoint("TOPLEFT", b, "TOPLEFT", -o, o)
+        rec.border:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", o, -o)
         pcall(b.AddDispelTypeTexture, b, rec.border, { style = style == "border" and S.Border or S.BorderWithIcon })
     elseif style == "icon" then
         if not rec.icon then
