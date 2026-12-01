@@ -43,9 +43,36 @@ local function skinBackdrop(f)
     return true
 end
 
+-- Expand buttons in front of the quests (linePool.expandQuest1..250, Questie's
+-- Modules/Tracker/LinePool/ExpandQuestButton.lua): Blizzard's red minus and plus become quiet
+-- glyphs (desaturated, dim); Questie's own ADD highlight still brightens them under the pointer.
+-- Tint and desaturation survive Questie's SetTexture on every mode change. The focus buttons
+-- keep their art: it tells the focus state.
+local POOL = 250
+local function quietButtons()
+    for i = 1, POOL do
+        local b = _G["linePool.expandQuest" .. i]
+        if not Skin.IsWidget(b) then break end
+        if Skin.IsWidget(b.texture) then Skin.Tint(b.texture, C.dim, true) end
+    end
+end
+
+-- Borometer's typefaces in LibSharedMedia, so they can be picked in Questie's tracker settings
+-- (and in every other addon that uses the shared list). Borometer does not write Questie's settings.
+local function shareFonts()
+    local lsm = LibStub and LibStub("LibSharedMedia-3.0", true)
+    if not lsm then return end
+    lsm:Register("font", "Borometer Text", Theme.body)
+    lsm:Register("font", "Borometer Text halbfett", Theme.bodyBold)
+    lsm:Register("font", "Borometer Anton", Theme.display)
+    lsm:Register("statusbar", "Borometer flach", Theme.bar)
+end
+Skin.ShareFonts = shareFonts
+
 local function skinTracker()
     local base = Questie_BaseFrame
     if not skinBackdrop(base) then return false end
+    quietButtons()
     local sizer = base.sizer
     if Skin.IsWidget(sizer) then
         for _, r in ipairs({ sizer:GetRegions() }) do Skin.Tint(r, C.dim, true) end
@@ -55,6 +82,7 @@ local function skinTracker()
 end
 
 Skin:Register("Questie", "Questie", function()
+    shareFonts()
     if skinTracker() then return end
     local tries = 0
     local handle

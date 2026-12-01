@@ -1047,10 +1047,15 @@ test("questie: tracker backdrop in Borometer colour, Questie's alpha kept", func
     function base:SetBackdropBorderColor(r, g, b, a) self.bb = { r, g, b, a } end
     function base:GetBackdropColor() return 0, 0, 0, 0.5 end
     function base:GetBackdropBorderColor() return 1, 1, 1, 0 end
+    local expand = CreateFrame("Button")
+    expand.texture = w()
+    _G["linePool.expandQuest1"] = expand
     S.loaded.Questie = true
     S.fire("ADDON_LOADED", "Questie")  -- tracker not built yet: waits
     Questie_BaseFrame = base
     S.update(1.1)
+    assert(expand.texture.vcolor and expand.texture.vcolor[1] == ns.Theme.color.dim[1], "red minus becomes a quiet glyph")
+    _G["linePool.expandQuest1"] = nil
     local comb = ns.Theme.color.comb
     assert(base.bd and base.bd[1] == comb[1] and base.bd[4] == 0.5, "colour swapped, alpha kept")
     base:SetBackdropColor(0, 0, 0, 0.2)  -- Questie fades

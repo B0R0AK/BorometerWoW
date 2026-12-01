@@ -330,3 +330,4 @@
   - Import: Text einfügen, Namen wählen, „Importieren und neu laden“. Geprüft wird vorher: nur Borometer-Text, nur bekannte Abschnitte, nur einfache Werte, Größenbegrenzung; ausgeführt wird nichts.
   - Wechsel, Übernehmen und Import laden das Interface neu, weil die Module ihre Einstellungen beim Start lesen.
   - Technisch: `Core/Profiles.lua`, Text über Blizzards `C_EncodingUtil` (CBOR, Deflate, Base64), keine fremde Bibliothek.
+- Questie nachgebessert: Die roten Minus- und Plus-Knöpfe vor den Quests sind gedämpfte Zeichen, unter der Maus hell. Die Fokus-Knöpfe behalten ihr Bild, es zeigt den Fokus. Borometers Schriften („Borometer Text“, „Borometer Text halbfett“, „Borometer Anton“) und der flache Balken stehen jetzt in der gemeinsamen Schriftliste (LibSharedMedia) und lassen sich in Questies Tracker-Einstellungen wählen. Borometer schreibt nicht in Questies Einstellungen.
