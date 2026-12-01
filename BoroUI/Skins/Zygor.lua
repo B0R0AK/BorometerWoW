@@ -6,7 +6,9 @@ local _, ns = ...
 --   ZygorGuidesViewerFrame.Border        the guide window: corner, edge and centre pieces
 --                                         (TopLeftCorner, TopEdge … Center), TitleBar with the
 --                                         logo, menu and close buttons above it
---   ZygorGuidesViewer_GuideMenu          the guide menu: the same pieces, and a Header (Center)
+--   ZygorGuidesViewer_GuideMenu          the guide menu: columns (MenuColumn, CenterColumn), lists
+--                                         (ZGV_GuideScrollTable rows) and cards, all grey solid
+--                                         textures: they keep their shapes and turn warm
 --   DropDownForkList<n>MenuBackdrop      Zygor's drop-down lists (its own copy of the menus)
 -- The pieces are kept at alpha 0 (Zygor sets alpha again when it changes its skin or fades the
 -- window; a post-hook holds them down) and BoroUI's card lies in their place. Logo, buttons,
@@ -40,12 +42,13 @@ local function hide(t)
 end
 
 local plated = setmetatable({}, { __mode = "k" })
+local warmTree  -- defined further down (grey surfaces to warm metal)
 -- A frame drawn from the nine pieces: pieces hidden, BoroUI's plate on the frame itself (its
 -- regions lie under the frame's children: logo, buttons and texts stay on top).
 local function card(f, opts)
     if not isWidget(f) then return end
     for _, k in ipairs(PIECES) do hide(f[k]) end
-    if f.NineSlice then for _, k in ipairs(PIECES) do hide(f.NineSlice[k]) end end
+    if isWidget(f.NineSlice) then for _, k in ipairs(PIECES) do hide(f.NineSlice[k]) end end
     if not plated[f] then
         plated[f] = Theme:Plate(f, opts)
     end
@@ -61,16 +64,71 @@ local function skinViewer()
         -- A hairline under the title bar, as under BoroUI's window heads.
         plated[tb] = Theme:Hairline(v.Border, tb, "bottom", C.hairStrong)
     end
+    warmTree(v, 0)
     return true
+end
+
+-- Zygor's surfaces are flat textures (Interface\Buttons\WHITE8X8, file 130871) tinted grey,
+-- without names (tested 01.12.2026: they lay over BoroUI's card). Every grey one becomes BoroUI's
+-- warm metal of the same brightness, also when Zygor tints it again; coloured ones (the orange
+-- line under the active tab, highlights) and icons stay.
+local HI = { 0.62, 0.45, 0.25 }
+local function warm(r, g, b)
+    local l = math.min(1, (r + g + b) / 3)
+    local lo = C.comb2
+    return lo[1] + (HI[1] - lo[1]) * l, lo[2] + (HI[2] - lo[2]) * l, lo[3] + (HI[3] - lo[3]) * l
+end
+local function grey(r, g, b) return type(r) == "number" and math.max(r, g, b) - math.min(r, g, b) <= 0.06 end
+local tinting = false
+local function onTint(t, r, g, b, a)
+    if tinting or not grey(r, g, b) then return end
+    tinting = true
+    local wr, wg, wb = warm(r, g, b)
+    t:SetVertexColor(wr, wg, wb, a or 1)
+    tinting = false
+end
+local function onColor(t, r, g, b, a)
+    if tinting or not grey(r, g, b) then return end
+    tinting = true
+    local wr, wg, wb = warm(r, g, b)
+    t:SetColorTexture(wr, wg, wb, a or 1)
+    tinting = false
+end
+local function flat(t)
+    local ok, file = pcall(t.GetTexture, t)
+    if not ok then return false end
+    -- WHITE8X8 (130871) or a generated solid texture (negative file id in /fstack, -9331: the
+    -- Center pieces of Zygor's columns and lists).
+    return file == 130871 or (type(file) == "number" and file < 0)
+        or (type(file) == "string" and file:upper():find("WHITE8X8", 1, true) ~= nil)
+end
+local tinted = setmetatable({}, { __mode = "k" })
+local function warmTexture(t)
+    if tinted[t] then return end
+    if not flat(t) then return end
+    tinted[t] = true
+    hooksecurefunc(t, "SetVertexColor", onTint)
+    hooksecurefunc(t, "SetColorTexture", onColor)
+    local ok, r, g, b, a = pcall(t.GetVertexColor, t)
+    if ok then onTint(t, r, g, b, a) end
+end
+function warmTree(f, depth)
+    if depth > 7 or not isWidget(f) then return end
+    local ok, regions = pcall(function() return { f:GetRegions() } end)
+    if ok then
+        for _, rg in ipairs(regions) do
+            if type(rg) == "table" and rg.IsObjectType and rg:IsObjectType("Texture") then warmTexture(rg) end
+        end
+    end
+    local ok2, kids = pcall(function() return { f:GetChildren() } end)
+    if ok2 then for _, ch in ipairs(kids) do warmTree(ch, depth + 1) end end
 end
 
 local function skinMenu()
     local m = _G.ZygorGuidesViewer_GuideMenu
     if not isWidget(m) then return end
-    card(m, { radius = R.popover, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true, keepRing = true })
-    if isWidget(m.Header) then
-        card(m.Header, { radius = 0, grad = Theme.grad.bar, ring = false })
-    end
+    -- Zygor's own shapes stay (columns, lists, cards); only their grey becomes warm metal.
+    warmTree(m, 0)
 end
 
 local function skinDropDowns()
@@ -104,6 +162,21 @@ local function attach()
         if isWidget(b) and b.HookScript then b:HookScript("OnClick", afterClick) end
     end
     v:HookScript("OnMouseUp", afterClick)
+    -- The guide menu builds its pages when a tab is opened: while it is open, a light pass once a
+    -- second picks up new surfaces (ns.Scheduler, no per-frame work).
+    local poll
+    local function watchMenu()
+        local m = _G.ZygorGuidesViewer_GuideMenu
+        if not isWidget(m) or m.bmWatched then return end
+        m.bmWatched = true
+        m:HookScript("OnShow", function()
+            if not poll then poll = ns.Scheduler:Every(1, function() ns.Debug.Guard("Skin:Zygor", skinMenu) end, m) end
+        end)
+        m:HookScript("OnHide", function() if poll then ns.Scheduler:Cancel(poll) poll = nil end end)
+        if m:IsShown() and not poll then poll = ns.Scheduler:Every(1, function() ns.Debug.Guard("Skin:Zygor", skinMenu) end, m) end
+    end
+    local skinAll0 = skinAll
+    skinAll = function() skinAll0() watchMenu() end
     for i = 1, 4 do
         local list = _G["DropDownForkList" .. i]
         if isWidget(list) then list:HookScript("OnShow", function() ns.Debug.Guard("Skin:Zygor", skinDropDowns) end) end

@@ -3289,6 +3289,14 @@ test("Zygor: the nine pieces of its windows are hidden, BoroUI's card in their p
     v.Border.TitleBar = CreateFrame("Frame", nil, v.Border)
     v.Border.Center = v.Border:CreateTexture()
     v.Border.TopLeftCorner = v.Border:CreateTexture()
+    local bg = v.Border:CreateTexture()
+    local vc
+    function bg:GetTexture() return -9331 end
+    function bg:IsObjectType(t) return t == "Texture" end
+    function bg:GetVertexColor() return 0.23, 0.23, 0.23, 1 end
+    function bg:SetVertexColor(r, g, b, a) vc = { r, g, b, a } end
+    v.Border.GetRegions = function() return v.Border.Center, v.Border.TopLeftCorner, bg end
+    v.GetChildren = function() return v.Border end
     local savedLoaded = S.loaded
     S.loaded = { ZygorGuidesViewerForever = true }
     local skin = ns.Skin._byName and ns.Skin._byName("Zygor")
@@ -3298,6 +3306,9 @@ test("Zygor: the nine pieces of its windows are hidden, BoroUI's card in their p
         assert(v.Border.Center:GetAlpha() == 0 and v.Border.TopLeftCorner:GetAlpha() == 0, "pieces hidden")
         v.Border.Center:SetAlpha(1)
         assert(v.Border.Center:GetAlpha() == 0, "held down when Zygor sets alpha again")
+        assert(vc and vc[1] > vc[3], "grey surface warmed")
+        bg:SetVertexColor(0.9, 0.4, 0.1, 1)
+        assert(vc[1] == 0.9, "coloured surface kept")
     end
     ZygorGuidesViewerFrame = nil
 end)
