@@ -115,3 +115,4 @@ Modules\Skins\Labels.lua
 Modules\Skins\Skins.lua
 Modules\Options\Settings.lua
 Modules\Options\Hub.lua
+Modules\Welcome\Welcome.lua

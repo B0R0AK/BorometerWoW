@@ -53,6 +53,8 @@ SlashCmdList.BOROMETER = function(msg)
         ns.XPBarOptions:Toggle()
     elseif cmd == "frames" and ns.UnitFrameOptions then
         ns.UnitFrameOptions:Toggle()
+    elseif cmd == "welcome" and ns.Welcome then
+        ns.Welcome.Open()
     elseif cmd == "ids" and ns.SpellIDs then
         ns.SpellIDs.ReportLast()
     elseif cmd == "auras" and ns.SpellIDs then

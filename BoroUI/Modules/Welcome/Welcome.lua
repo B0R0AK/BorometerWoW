@@ -1,0 +1,188 @@
+local _, ns = ...
+local L = ns.L
+
+-- Base profiles for healer, damage and tank, and a welcome screen on a character's first start
+-- (wish 01.12.2026). A base profile is a shared profile ("Heiler", "Schaden", "Tank") made once
+-- from BoroUI's defaults plus a few role settings; every character that picks the role uses the
+-- same profile (changes there apply to all of them). Settings not named here stay defaults, so a
+-- preset is small and follows new defaults. The welcome shows once per character; it can be
+-- opened again with /boro welcome or from the profile page.
+local W = {}
+ns.Welcome = W
+local Theme = ns.Theme
+local C = Theme.color
+
+-- Role settings, merged into an empty profile (sections as in Config:Register).
+W.PRESETS = {
+    healer = {
+        name = "Heiler",
+        title = "Heiler",
+        text = "Gruppe als Kacheln mit großer Lebensanzeige, eingehende Heilung und Schilde, Debuffs zum Entfernen deutlich markiert, deine HoTs auf den Gruppenfenstern.",
+        data = {
+            ownframes = { partyStyle = "tiles", partyDir = "horizontal", partyPerRow = 5, partyAlways = true,
+                healPrediction = true, threat = true, text = "percent",
+                frames = { party = { width = 120, health = 44, power = 4, showName = true, showHealth = true } } },
+            dispelglow = { enabled = true, mode = "mine", area = "health", raid = true },
+            groupdebuffs = { enabled = true, size = 18, max = 3, mode = "mine" },
+            groupbuffs = { enabled = true, size = 16, max = 5, onlyMine = true },
+        },
+    },
+    dps = {
+        name = "Schaden",
+        title = "Schaden",
+        text = "Großes Zielfenster mit deinen Debuffs und seiner Zauberleiste, schlanke Gruppenliste, Fokus für Unterbrechungen.",
+        data = {
+            ownframes = { partyStyle = "list", threat = true,
+                auras = { target = true, focus = true, size = 24, perRow = 8, max = 16, onlyMine = true },
+                cast = { player = true, target = true, focus = true, height = 16 },
+                frames = { target = { width = 260, health = 30 }, focus = { width = 200 } } },
+            dispelglow = { enabled = true, mode = "mine", area = "health" },
+            groupbuffs = { enabled = false },
+        },
+    },
+    tank = {
+        name = "Tank",
+        title = "Tank",
+        text = "Bedrohung an allen Fenstern, großes Spieler- und Zielfenster, alle Debuffs am Ziel sichtbar, Bossfenster für mehrere Gegner.",
+        data = {
+            ownframes = { partyStyle = "list", threat = true, boss = true, healPrediction = true,
+                auras = { target = true, focus = true, size = 22, perRow = 8, max = 20, onlyMine = false },
+                frames = { player = { width = 250, health = 30 }, target = { width = 250, health = 30 } } },
+            dispelglow = { enabled = true, mode = "mine", area = "health" },
+            groupbuffs = { enabled = false },
+        },
+    },
+}
+W.ORDER = { "healer", "dps", "tank" }
+
+local function copy(t)
+    if type(t) ~= "table" then return t end
+    local out = {}
+    for k, v in pairs(t) do out[k] = copy(v) end
+    return out
+end
+
+-- The profile name of a role (translated: the profile is the player's, in their language).
+function W.ProfileName(role)
+    local p = W.PRESETS[role]
+    return p and L(p.name) or nil
+end
+
+-- This character uses the role's base profile; made from the preset when it does not exist yet.
+-- Takes effect after a reload (the profile is read at login).
+function W.UseRole(role)
+    local p = W.PRESETS[role]
+    if not p then return false end
+    local name = W.ProfileName(role)
+    local db = BorometerDB
+    if not db.profiles[name] then db.profiles[name] = copy(p.data) end
+    return ns.Config:UseProfile(name)
+end
+
+-- The role of the character's current specialisation, if the client knows one.
+function W.SuggestedRole()
+    local role
+    if type(GetSpecialization) == "function" and type(GetSpecializationRole) == "function" then
+        local ok, i = pcall(GetSpecialization)
+        if ok and type(i) == "number" and i > 0 then
+            local ok2, r = pcall(GetSpecializationRole, i)
+            if ok2 then role = r end
+        end
+    end
+    if not role and type(UnitGroupRolesAssigned) == "function" then
+        local ok, r = pcall(UnitGroupRolesAssigned, "player")
+        if ok then role = r end
+    end
+    return ({ HEALER = "healer", DAMAGER = "dps", TANK = "tank" })[role or ""]
+end
+
+local function seen()
+    BorometerDB.welcomed = BorometerDB.welcomed or {}
+    return BorometerDB.welcomed
+end
+
+local win
+local function build()
+    local UI = ns.UI
+    win = UI.Dialog("Willkommen bei BoroUI", "Wähle ein Basisprofil für diesen Charakter", 760, 430, true)
+    win:SetFrameStrata("FULLSCREEN_DIALOG")
+    win:SetToplevel(true)
+    local intro = Theme:Text(win, nil, C.inkSoft, "body")
+    intro:SetPoint("TOPLEFT", 24, -64)
+    intro:SetWidth(712)
+    intro:SetJustifyH("LEFT")
+    intro:SetWordWrap(true)
+    intro:SetText(L("BoroUI richtet Einheitenfenster, Gruppe und Auren passend zu deiner Rolle ein. Alles lässt sich danach unter /boro ändern. Ein Basisprofil teilen alle Charaktere mit derselben Rolle."))
+    win.cards = {}
+    local suggested = W.SuggestedRole()
+    for i, role in ipairs(W.ORDER) do
+        local p = W.PRESETS[role]
+        local card = CreateFrame("Button", nil, win)
+        card:SetSize(228, 236)
+        card:SetPoint("TOPLEFT", 24 + (i - 1) * 242, -110)
+        card.plate = Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift2, ring = C.ctlEdge,
+            lit = true, keepRing = true })
+        local title = Theme:Display(card, "section", C.text)
+        title:SetPoint("TOPLEFT", 16, -16)
+        title:SetText(L(p.title))
+        if role == suggested then
+            local tip = Theme:Text(card, nil, C.gold, "hint")
+            tip:SetPoint("TOPRIGHT", -14, -20)
+            tip:SetText(L("passt zu deiner Spezialisierung"))
+            card.plate:SetRing(C.gold)
+        end
+        local body = Theme:Text(card, nil, C.dim, "label")
+        body:SetPoint("TOPLEFT", 16, -50)
+        body:SetWidth(196)
+        body:SetJustifyH("LEFT")
+        body:SetWordWrap(true)
+        body:SetText(L(p.text))
+        local pick = UI.Button(card, "Dieses Profil", 196, function() W.Choose(role) end)
+        pick:SetPoint("BOTTOMLEFT", 16, 16)
+        card:SetScript("OnClick", function() W.Choose(role) end)
+        card:SetScript("OnEnter", function(self) self.plate:SetFill(Theme.grad.lift3) end)
+        card:SetScript("OnLeave", function(self) self.plate:SetFill(Theme.grad.lift2) end)
+        win.cards[role] = card
+    end
+    local keep = UI.Button(win, "Aktuelles Profil behalten", 220, function()
+        seen()[ns.charKey] = true
+        win:Hide()
+    end)
+    keep:SetPoint("BOTTOMLEFT", 24, 22)
+    local later = UI.Button(win, "Später fragen", 150, function() win:Hide() end)
+    later:SetPoint("LEFT", keep, "RIGHT", 10, 0)
+    local note = Theme:Text(win, nil, C.dimmer, "hint")
+    note:SetPoint("LEFT", later, "RIGHT", 14, 0)
+    note:SetText(L("Die Wahl wirkt nach einem Neuladen der Oberfläche."))
+end
+
+function W.Choose(role)
+    if InCombatLockdown() then
+        ns.Debug.Print(L("Im Kampf geht das nicht; nach dem Kampf noch einmal."))
+        return
+    end
+    if not W.UseRole(role) then return end
+    seen()[ns.charKey] = true
+    if win then win:Hide() end
+    ReloadUI()
+end
+
+function W.Open()
+    if not win then build() end
+    win:ClearAllPoints()
+    win:SetPoint("CENTER")
+    win:Show()
+    win:Raise()
+end
+
+-- First start of BoroUI on this character: the welcome, a moment after the world is in.
+local owner = {}
+ns.Events:Register("PLAYER_ENTERING_WORLD", owner, function()
+    ns.Events:Unregister("PLAYER_ENTERING_WORLD", owner)
+    if not BorometerDB or seen()[ns.charKey] then return end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(3, function()
+            if not InCombatLockdown() then ns.Debug.Guard("Welcome", W.Open) end
+        end)
+    end
+end)

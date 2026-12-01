@@ -3342,6 +3342,22 @@ test("designer redesign: list, align, snap, undo and redo", function()
     win:Hide()
 end)
 
+test("base profiles and the welcome screen", function()
+    local W = ns.Welcome
+    assert(W and W.PRESETS.healer and W.PRESETS.dps and W.PRESETS.tank, "three presets")
+    local saved = ns.Config:ProfileName()
+    assert(W.UseRole("healer"), "healer profile used")
+    local name = W.ProfileName("healer")
+    assert(BorometerDB.profiles[name].ownframes.partyStyle == "tiles", "preset data in the profile")
+    assert(ns.Config:ProfileName() == name, "character points at it")
+    BorometerDB.profiles[name].ownframes.partyStyle = "list"
+    W.UseRole("healer")
+    assert(BorometerDB.profiles[name].ownframes.partyStyle == "list", "an existing base profile is kept")
+    ns.Config:UseProfile(saved)
+    BorometerDB.profiles[name] = nil
+    W.Open()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

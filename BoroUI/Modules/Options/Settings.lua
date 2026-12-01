@@ -952,6 +952,14 @@ local function buildProfiles()
         if v ~= Cfg:ProfileName() and Cfg:UseProfile(v) then ReloadUI() end
     end))
 
+    -- Base profiles (Modules/Welcome/Welcome.lua): healer, damage, tank, shared by role.
+    s.section("Basisprofile", "Fertige Profile je Rolle; alle Charaktere mit derselben Rolle teilen sie")
+    s.button("Heiler", 120, function() if ns.Welcome then ns.Welcome.Choose("healer") end end, 0)
+    s.button("Schaden", 120, function() if ns.Welcome then ns.Welcome.Choose("dps") end end, 128)
+    s.button("Tank", 120, function() if ns.Welcome then ns.Welcome.Choose("tank") end end, 256)
+    s.button("Willkommen zeigen", 170, function() if ns.Welcome then ns.Welcome.Open() end end, 384)
+    s.skip(34)
+
     -- One place for every action on a profile (wish 01.12.2026: rename, copy): pick a profile,
     -- type a name where the action needs one.
     s.section("Profile verwalten", "Profil wählen, dann umbenennen, kopieren, übernehmen oder löschen")
