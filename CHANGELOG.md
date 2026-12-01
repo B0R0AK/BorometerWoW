@@ -443,3 +443,4 @@
 - Details-Einstellungen: Knöpfe deutlich wärmer (Details legt eine weiße Tönung über eine graue Grafik; die Tönung wird jetzt zu warmem Messing, über der Grafik BoroUIs Braun), Ränder im dunklen Grat statt heller Haarlinie, Fensterfläche deckend.
 - Minimap: Zonenname wahlweise „Mittig“ in der Kopfleiste (so breit, wie die Knöpfe links und rechts Platz lassen) oder wie bisher neben den Knöpfen.
 - Minimap: „Symbole auf der Karte“ (60–200 %, eigener Rahmen): Die Karte wird um den Faktor skaliert und um denselben Faktor kleiner gezogen, sie bleibt gleich groß, Quest-, Orts- und Spielersymbole werden größer oder kleiner. Der Rand bleibt 3 px.
+- Seite „Module“: zwei Spalten statt einer langen Liste; die Beschreibung jedes Moduls erscheint als Tooltip bei Mausberührung (und bleibt über die Suche findbar). Fehlende englische Beschreibung ergänzt.

@@ -1058,25 +1058,51 @@ local function buildModules()
     local s, f = sheet(CONTENT_W)
     local Cfg = ns.Config
     s.section("Module", "Aus = BoroUI lässt diesen Teil in Ruhe; es gilt Blizzards Standard oder ein anderes Addon")
+    -- Two columns, the description as a tooltip (wish 01.12.2026: "Warum eine lange Liste? Die
+    -- Breite nutzen, den kleinen Text bei Mouseover anzeigen").
+    local list = {}
     local known = {}
-    local function add(name, label, desc)
-        known[name] = true
-        if startedOn[name] == nil then startedOn[name] = Cfg:IsModuleEnabled(name) end
-        local c = s.check(label, function() return Cfg:IsModuleEnabled(name) end,
-            function(v) Cfg:SetModuleEnabled(name, v) end)
-        c.Refresh0 = c.Refresh
-        function c:Refresh() self:Refresh0(Cfg:IsModuleEnabled(name) ~= startedOn[name] and L("nach /reload") or nil) end
-        s.note(desc)
-    end
     for _, m in ipairs(MODULES) do
-        if ns.modules[m[1]] then add(m[1], m[2], m[3]) end
+        if ns.modules[m[1]] then list[#list + 1] = m; known[m[1]] = true end
     end
-    -- Modules added later and not yet in the list.
     local rest = {}
     for name in pairs(ns.modules) do if not known[name] and name ~= "Dummy" then rest[#rest + 1] = name end end
     table.sort(rest)
-    for _, name in ipairs(rest) do add(name, name, "") end
-    s.skip(8)
+    for _, name in ipairs(rest) do list[#list + 1] = { name, name, "" } end
+
+    local COLS, ROW_H = 2, 30
+    local colW = math.floor(CONTENT_W / COLS)
+    local rows = math.ceil(#list / COLS)
+    local grid = CreateFrame("Frame", nil, f)
+    grid:SetSize(CONTENT_W, rows * ROW_H)
+    local checks = {}
+    for i, m in ipairs(list) do
+        local name, label, desc = m[1], m[2], m[3]
+        if startedOn[name] == nil then startedOn[name] = Cfg:IsModuleEnabled(name) end
+        local c
+        c = ns.UI.Check(grid, colW - 16, label, function() return Cfg:IsModuleEnabled(name) end,
+            function(v) Cfg:SetModuleEnabled(name, v) end, function() c:Refresh() end)
+        c.Refresh0 = c.Refresh
+        function c:Refresh() self:Refresh0(Cfg:IsModuleEnabled(name) ~= startedOn[name] and L("nach /reload") or nil) end
+        local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
+        c:SetPoint("TOPLEFT", col * colW, -row * ROW_H)
+        if desc ~= "" then
+            c:HookScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(L(label), 1, 1, 1)
+                GameTooltip:AddLine(L(desc), nil, nil, nil, true)
+                GameTooltip:Show()
+            end)
+            c:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        end
+        f.searchItems[#f.searchItems + 1] = { text = L(label), hint = desc ~= "" and L(desc) or nil, obj = c }
+        c:Refresh()
+        checks[#checks + 1] = c
+    end
+    function grid:Refresh() for _, c in ipairs(checks) do c:Refresh() end end
+    s.custom(grid, rows * ROW_H + 6)
+    s.note("Mit der Maus über einen Eintrag zeigt, was er tut. Änderungen wirken nach dem Neuladen.")
+    s.skip(6)
     s.button("Neu laden", 140, ReloadUI)
     s.skip(34)
     return s.finish()
