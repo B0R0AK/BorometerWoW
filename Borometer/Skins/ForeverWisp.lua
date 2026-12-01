@@ -90,6 +90,16 @@ local function inBrowser(tex)
     if not parent then return false end
     local isKey = false
     for _, k in ipairs(KEYS) do if parent[k] == tex then isKey = true break end end
+    -- Also: the surfaces of a search box (unnamed textures on an EditBox) and of a progress bar
+    -- whose "track" is a frame holding lane and fill (frame stacks 01.12.2026).
+    if not isKey then
+        if type(parent.IsObjectType) == "function" and parent:IsObjectType("EditBox") then
+            isKey = true
+        else
+            local gp = parent:GetParent()
+            isKey = gp ~= nil and gp.track == parent
+        end
+    end
     if not isKey then return false end
     local f = parent
     for _ = 1, 12 do
