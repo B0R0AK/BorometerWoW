@@ -47,10 +47,15 @@ local function apply() OF:Apply() end
 local function placeOf(key)
     local e = entry(key)
     if e and e.x then return e.x, e.y end
+    -- Measured on the real frame only when all four edges are known (a hidden text has none;
+    -- tested 01.12.2026: a missing top broke the whole preview after the first element).
     local f = realFrame(current)
     local fs = f and OF.TextElements(f)[key]
-    if fs and f:GetLeft() and fs:GetLeft() then
-        return math.floor(fs:GetLeft() - f:GetLeft() + 0.5), math.floor(fs:GetTop() - f:GetTop() + 0.5)
+    if fs and fs:IsShown() then
+        local fl, ft, sl, st = f:GetLeft(), f:GetTop(), fs:GetLeft(), fs:GetTop()
+        if type(fl) == "number" and type(ft) == "number" and type(sl) == "number" and type(st) == "number" then
+            return math.floor(sl - fl + 0.5), math.floor(st - ft + 0.5)
+        end
     end
     local defaults = { name = { 6, -6 }, health = { 80, -6 }, level = { 120, -6 }, power = { 6, -20 } }
     return defaults[key][1], defaults[key][2]
@@ -78,6 +83,7 @@ end
 
 local scale = 2
 local refreshInspector
+local drawBox
 
 -- The enlarged frame: plate, health bar and power bar in their proportions.
 local function drawPreview()
@@ -93,7 +99,12 @@ local function drawPreview()
     preview.power:ClearAllPoints()
     preview.power:SetPoint("TOPLEFT", preview.health, "BOTTOMLEFT", 0, -scale)
     preview.power:SetSize((o.width - 4) * scale, math.max(1, powerH) * scale)
-    for _, el in ipairs(ELEMENTS) do
+    for _, el in ipairs(ELEMENTS) do ns.Debug.Guard("Designer", drawBox, el) end
+end
+
+-- One element box (guarded per element: one bad element must not hide the others).
+drawBox = function(el)
+    do
         local b = boxes[el.key]
         local x, y = placeOf(el.key)
         b:ClearAllPoints()
@@ -123,8 +134,10 @@ local function box(el)
     b.text:SetText(el.sample)
     b.text:SetTextColor(C.text[1], C.text[2], C.text[3])
     b:SetScript("OnMouseDown", function(self)
-        pick(el.key)
+        -- Drag first, then mark the pick (a redraw must not keep the drag from starting).
         self:StartMoving()
+        picked = el.key
+        ns.Debug.Guard("Designer", refreshInspector)
     end)
     b:SetScript("OnMouseUp", function(self)
         self:StopMovingOrSizing()
@@ -138,8 +151,8 @@ local function box(el)
             if not e.size then e.size = sizeOf(el.key) end
             apply()
         end
-        drawPreview()
-        refreshInspector()
+        ns.Debug.Guard("Designer", drawPreview)
+        ns.Debug.Guard("Designer", refreshInspector)
     end)
     b:SetScript("OnEnter", function(self) if picked ~= el.key then self.plate:SetRing(C.ctlEdgeHi) end end)
     b:SetScript("OnLeave", function(self) if picked ~= el.key then self.plate:SetRing(C.ctlEdge) end end)
@@ -231,8 +244,8 @@ local function build()
 
     win:HookScript("OnShow", function()
         if OF.SetPreview and not InCombatLockdown() then OF.SetPreview(true) end
-        drawPreview()
-        refreshInspector()
+        ns.Debug.Guard("Designer", drawPreview)
+        ns.Debug.Guard("Designer", refreshInspector)
         which:Refresh()
     end)
     win:HookScript("OnHide", function()
