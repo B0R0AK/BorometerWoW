@@ -3617,6 +3617,19 @@ test("minimap redesign: 2:1 and 21:9 shapes, accent line, zone name fits, map sc
     mm:Apply()
 end)
 
+test("pixel lines: one screen pixel thick at any scale, again after a scale change", function()
+    local f = CreateFrame("Frame", nil, UIParent)
+    local line = ns.Theme:Hairline(f, f, "bottom", ns.Theme.color.hair)
+    local _, h = GetPhysicalScreenSize()
+    local want = 768 / h / line:GetEffectiveScale()
+    assert(math.abs((line.h or 0) - want) < 1e-6, "one pixel: " .. tostring(line.h) .. " vs " .. want)
+    local es = line.GetEffectiveScale
+    line.GetEffectiveScale = function() return 0.5 end
+    ns.Theme:RefreshPixelLines()
+    assert(math.abs(line.h - 768 / h / 0.5) < 1e-6, "follows the scale")
+    line.GetEffectiveScale = es
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

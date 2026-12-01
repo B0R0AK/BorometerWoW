@@ -286,13 +286,13 @@ local function skinFrame(cf)
     k.headLine:SetTexture(Theme.bar)
     local hs = C.hairStrong
     k.headLine:SetVertexColor(hs[1], hs[2], hs[3], hs[4] or 1)
-    k.headLine:SetHeight(1)
+    Theme:PixelLine(k.headLine, true)
     k.headLine:SetPoint("TOPLEFT", k.head, "BOTTOMLEFT", 0, 0)
     k.headLine:SetPoint("TOPRIGHT", k.head, "BOTTOMRIGHT", 0, 0)
     k.split = k.card:CreateTexture(nil, "ARTWORK")
     k.split:SetTexture(Theme.bar)
     k.split:SetVertexColor(hs[1], hs[2], hs[3], hs[4] or 1)
-    k.split:SetWidth(1)
+    Theme:PixelLine(k.split, false)
     for _, t in ipairs(TEXTURES) do hide(_G[name .. t]) end
     local bf = cf.buttonFrame
     if isWidget(bf) then

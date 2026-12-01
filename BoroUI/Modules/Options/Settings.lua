@@ -212,47 +212,43 @@ local function buildGeneral()
     langNote:SetShown(false)
     s.skip(34)
 
-    s.section("Oberfläche", "Skalierung der ganzen Benutzeroberfläche; „Blizzard“ überlässt sie Blizzards Regler")
+    -- One scale (wish 01.12.2026: "einfach eine allgemeine Skalierungsoption", not three modes):
+    -- the value is set straight on the interface, also below Blizzard's 0.64; "Blizzard" in the
+    -- button gives the scale back to Blizzard's slider.
+    s.section("Oberfläche", "Skalierung der ganzen Benutzeroberfläche")
     local function applyScale()
         if not ns.UIScale then return end
         if ns.Config:Get("uiscale").mode == "off" then ns.UIScale:Release() else ns.UIScale:Apply() end
     end
-    s.row("UI-Skalierung", UI.Choice(f, { { "off", "Blizzard" }, { "auto", "Pixelgenau" }, { "fixed", "Fest" } },
-        cfgGet("uiscale", "mode"), function(v)
-            local o = ns.Config:Get("uiscale")
-            -- Switching to "Fest" starts from the scale in use now, not from an old saved value
-            -- (tested 30.11.2026: a saved 1.10 made everything huge, Edit Mode's Save out of reach).
-            if v == "fixed" and o.mode ~= "fixed" then
-                o.value = math.floor(math.min(1, UIParent:GetScale()) * 100 + 0.5) / 100
-            end
-            o.mode = v
-        end, function() s.refresh() applyScale() end))
-    -- Pixel perfect times a factor: on large screens x1 is tiny; x1.5 and x2 keep lines sharp.
-    s.row("Pixelgenau mal", UI.Choice(f, { { 1, "×1" }, { 1.25, "×1,25" }, { 1.5, "×1,5" }, { 2, "×2" } },
-        cfgGet("uiscale", "factor"), function(v)
-            local o = ns.Config:Get("uiscale")
-            o.factor, o.mode = v, "auto"
-        end, function() s.refresh() applyScale() end))
-    s.row("Fester Wert", UI.Stepper(f, cfgGet("uiscale", "value"), cfgSet("uiscale", "value"), 0.3, 1, 0.01,
-        function(v) return ("%.2f"):format(v) end, function()
-            ns.Config:Get("uiscale").mode = "fixed"
-            s.refresh()
-            applyScale()
-        end, { edit = true }))
-    s.button("Blizzard-Standard (lädt neu)", 220, function() if ns.UIScale then ns.UIScale:ResetToBlizzard() end end, 170)
+    s.row("Skalierung", UI.Stepper(f, function()
+        local o = ns.Config:Get("uiscale")
+        if o.mode == "fixed" then return o.value end
+        return math.floor(UIParent:GetScale() * 100 + 0.5) / 100
+    end, function(v)
+        local o = ns.Config:Get("uiscale")
+        o.value, o.mode = v, "fixed"
+    end, 0.3, 1, 0.01, function(v) return ("%.2f"):format(v) end, function()
+        s.refresh()
+        applyScale()
+    end, { edit = true }))
+    s.button("Blizzards Regler verwenden", 220, function()
+        ns.Config:Get("uiscale").mode = "off"
+        applyScale()
+        s.refresh()
+    end, 170)
     s.skip(34)
     local now = s.note("")
     local info = s.note("")
-    s.note("BoroUI setzt die Skalierung direkt auf die ganze Oberfläche, ohne Blizzards Regler zu ändern, und "
-        .. "auch unter Blizzards Grenze von 0,64. Nach Blizzards eigenen Änderungen und außerhalb des Kampfes "
-        .. "wird sie wieder gesetzt. Pixelgenau heißt: eine Einheit ist ein Bildschirmpixel, Linien sind scharf.")
     local refresh1 = s.refresh
     function s.refresh()
         refresh1()
         local blizz = GetCVar("useUiScale") == "1" and tonumber(GetCVar("uiscale")) or nil
-        now:SetText(L("Jetzt: %.2f · Blizzards Regler: %s"):format(UIParent:GetScale(),
-            blizz and ("%.2f"):format(blizz) or L("aus (automatisch)")))
-        if ns.UIScale and ns.UIScale.Info then info:SetText(ns.UIScale:Info()) end
+        local mode = ns.Config:Get("uiscale").mode
+        now:SetText(mode == "off" and L("Jetzt bestimmt Blizzards Regler: %s"):format(blizz and ("%.2f"):format(blizz)
+            or L("aus (automatisch)")) or L("Jetzt bestimmt BoroUI: %.2f"):format(UIParent:GetScale()))
+        local pp = ns.UIScale and ns.UIScale.PixelPerfect and ns.UIScale.PixelPerfect()
+        info:SetText(pp and L("Linien sind immer ein Bildschirmpixel breit. Pixelgenau auf deinem Bildschirm: %.2f, doppelt: %.2f")
+            :format(pp, pp * 2) or "")
     end
 
     s.section("Größe der BoroUI-Fenster", "Minimap, Damage Meter, Einheitenfenster, Buffs und Leisten: im Edit Mode")

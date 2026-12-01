@@ -70,6 +70,7 @@ function H:Apply(key)
             end
         end
     end
+    if ns.Theme.RefreshPixelLines then ns.Theme:RefreshPixelLines() end
 end
 
 -- spec: key, frame (name), label, pos (Mover default), point (anchor of frame and holder),

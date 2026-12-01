@@ -34,6 +34,7 @@ function M:ApplyElements()
         local f = _G[name]
         if f and f.SetScale then f:SetScale(ns.ElementScale(key)) end
     end
+    ns.Theme:RefreshPixelLines()
 end
 
 local function pixelPerfect()
@@ -63,11 +64,12 @@ local applying = false
 local function apply()
     if applying then return end
     local scale = M:Target()
-    if not scale then return end
+    if not scale then ns.Theme:RefreshPixelLines() return end
     scale = math.max(MIN, math.min(MAX, scale))  -- not rounded: pixel perfect needs every digit
     applying = true
     if math.abs(UIParent:GetScale() - scale) > 0.0001 then UIParent:SetScale(scale) end
     applying = false
+    ns.Theme:RefreshPixelLines()
 end
 
 function M:Apply()
@@ -114,6 +116,7 @@ function M:Release()
         else
             UIParent:SetScale(1)
         end
+        ns.Theme:RefreshPixelLines()
     end)
 end
 
@@ -133,8 +136,13 @@ function M:OnEnable()
         -- the settings hands the scale back.
         self:Apply()
     end)
-    ns.Events:Register("DISPLAY_SIZE_CHANGED", self, function() self:Apply() end)
-    ns.Events:Register("PLAYER_ENTERING_WORLD", self, function() self:Apply() end)
+    ns.Events:Register("DISPLAY_SIZE_CHANGED", self, function() self:Apply() ns.Theme:RefreshPixelLines() end)
+    -- Pixel lines once everything has its final parent and scale (holders, element sizes).
+    ns.Events:Register("PLAYER_ENTERING_WORLD", self, function()
+        self:Apply()
+        ns.Theme:RefreshPixelLines()
+        if C_Timer and C_Timer.After then C_Timer.After(2, function() ns.Theme:RefreshPixelLines() end) end
+    end)
     self:Apply()
 end
 

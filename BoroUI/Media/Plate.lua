@@ -25,6 +25,33 @@ local function gradient(tex, top, bottom, alpha)
 end
 
 -- Square corners: the ring as four 1px lines.
+-- Pixel-exact lines (wish 01.12.2026, "Linien auch pixelgenau"): a 1 px line is one screen pixel
+-- thick at every interface scale, not one interface unit (at 0.65 on 1600 lines that is 1.35
+-- pixels and reads soft). Each line remembers its direction; Theme:RefreshPixelLines sets them all
+-- again when the scale changes (UIScale, Blizzard's slider, a holder's own scale).
+local pixelLines = setmetatable({}, { __mode = "k" })
+local function pixelSize(region)
+    local _, h = GetPhysicalScreenSize()
+    local scale = region.GetEffectiveScale and region:GetEffectiveScale()
+    if not h or h <= 0 or not scale or scale <= 0 then return 1 end
+    return 768 / h / scale
+end
+Theme.PixelSize = pixelSize
+
+function Theme:PixelLine(t, horizontal)
+    pixelLines[t] = horizontal and "h" or "v"
+    local px = pixelSize(t)
+    if horizontal then t:SetHeight(px) else t:SetWidth(px) end
+    return t
+end
+
+function Theme:RefreshPixelLines()
+    for t, dir in pairs(pixelLines) do
+        local px = pixelSize(t)
+        if dir == "h" then t:SetHeight(px) else t:SetWidth(px) end
+    end
+end
+
 local function lineRing(owner, anchor, layer, sublevel)
     local lines = {}
     local function line(p1, p2, horizontal)
@@ -32,7 +59,7 @@ local function lineRing(owner, anchor, layer, sublevel)
         t:SetTexture(Theme.bar)
         t:SetPoint(p1, anchor, p1)
         t:SetPoint(p2, anchor, p2)
-        if horizontal then t:SetHeight(1) else t:SetWidth(1) end
+        Theme:PixelLine(t, horizontal)
         lines[#lines + 1] = t
     end
     line("TOPLEFT", "TOPRIGHT", true)
@@ -115,7 +142,7 @@ function Theme:Plate(owner, opts)
         local r = shape and (radius - 1) or 0
         lit:SetPoint("TOPLEFT", fill, "TOPLEFT", r + 1, -1)
         lit:SetPoint("TOPRIGHT", fill, "TOPRIGHT", -r - 1, -1)
-        lit:SetHeight(1)
+        self:PixelLine(lit, true)
         p.lit = lit
     end
     return p
@@ -183,11 +210,11 @@ function Theme:Hairline(owner, anchor, where, color)
     local c = color or self.color.hair
     t:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
     if where == "right" then
-        t:SetWidth(1)
+        self:PixelLine(t, false)
         t:SetPoint("TOPLEFT", anchor, "TOPRIGHT")
         t:SetPoint("BOTTOMLEFT", anchor, "BOTTOMRIGHT")
     else
-        t:SetHeight(1)
+        self:PixelLine(t, true)
         t:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT")
         t:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT")
     end
