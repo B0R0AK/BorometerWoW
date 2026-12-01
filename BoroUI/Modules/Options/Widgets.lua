@@ -99,7 +99,9 @@ function UI.Check(parent, width, label, get, set, onChange)
     local box = CreateFrame("Frame", nil, t)
     box:SetSize(14, 14)
     box:SetPoint("LEFT", 0, 0)
-    local off = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong })
+    -- keepRing: an unchecked box keeps its edge (without it the empty well vanished on the dark
+    -- cards, tested 01.12.2026).
+    local off = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, keepRing = true })
     local on = Theme:Plate(box, { radius = R.control, grad = Theme.grad.hot, ring = false, base = 1 })
     -- Quiet check (design review 01.12.2026: a page of filled gold squares glowed as a pattern):
     -- the box stays a well; checked it gets a fine gold edge and a check in lite ink.
@@ -112,6 +114,10 @@ function UI.Check(parent, width, label, get, set, onChange)
         tx:SetSize(st[1], 1.8)
         tx:SetPoint("CENTER", st[2], st[3])
         tx:SetRotation(math.rad(st[4]))
+        -- Rotated strokes are not snapped to the pixel grid (snapped, a stroke sometimes stood as
+        -- a stray bar beside the box, tested 01.12.2026).
+        if tx.SetSnapToPixelGrid then tx:SetSnapToPixelGrid(false) end
+        if tx.SetTexelSnappingBias then tx:SetTexelSnappingBias(0) end
         tx:SetVertexColor(C.lite[1], C.lite[2], C.lite[3], 1)
     end
     local fs = Theme:Text(t, nil, C.text, "label")

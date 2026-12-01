@@ -870,7 +870,8 @@ local function buildOwnFrames()
     local designerBtn = s.button("Designer öffnen", 160, function() if OF.Designer then OF.Designer.Open() end end)
     designerBtn:SetHot(false)
     s.skip(32)
-    s.row("Fenster", UI.Choice(f, { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel d. Ziels" },
+    -- A dropdown: seven windows side by side ran past the card (tested 01.12.2026).
+    s.row("Fenster", UI.Dropdown(f, 220, { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel d. Ziels" },
         { "focus", "Fokus" }, { "pet", "Begleiter" }, { "party", "Gruppe" }, { "boss", "Boss" } },
         function() return selected end, function(v) selected = v end, function() s.refresh() end))
     -- Scale per frame, 50-200 % (wish 01.12.2026); sizes in px, typed in or with - and +.
