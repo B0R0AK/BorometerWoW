@@ -429,8 +429,27 @@ end
 -- stood out again while Foreverwisp's were hidden, 30.11.2026; cause unclear, so the loop no
 -- longer stops at an error, and /bm minimap pins shows the last one).
 local scratch = {}  -- reused candidate set (no table per tick)
+-- Zygor's markers by name (ZGVMarker<n>Mini, ZGVMarker<n>MiniFar): the near ones do not hang on
+-- the minimap itself (tested 01.12.2026, /boro minimap pins listed only the …MiniFar ones), so
+-- they are looked up directly; each is hooked once (clamped into the band when placed).
+local function hookZygorMarkers()
+    if not rawget(_G, "ZGVMarker1MiniFar") and not rawget(_G, "ZGVMarker1Mini") then return end
+    for i = 1, 30 do
+        for _, suffix in ipairs({ "Mini", "MiniFar" }) do
+            local m = rawget(_G, "ZGVMarker" .. i .. suffix)
+            if m and not zgvHooked[m] and type(m.SetPoint) == "function" then
+                zgvHooked[m] = true
+                hooksecurefunc(m, "SetPoint", clampZygorMarker)
+                local ok, p, rel, rp, x, y = pcall(m.GetPoint, m, 1)
+                if ok then clampZygorMarker(m, p, rel, rp, x, y) end
+            end
+        end
+    end
+end
+
 local function filterPins()
     if not Minimap:IsVisible() then return end
+    pcall(hookZygorMarkers)
     local keep = shape().keep
     local wide = ns.Config:Get("minimap").square and keep < 1
     local _, my = Minimap:GetCenter()
