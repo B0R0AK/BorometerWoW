@@ -10,13 +10,113 @@ local L = ns.L
 --   name   anchor point of the row and offset (dragged in the designer)
 --   value  the same
 -- Only places and sizes: the texts and values stay Blizzard's (secret in combat), and row height,
--- window size and row count stay in Edit Mode. Main rows only; the breakdown keeps its layout.
+-- window size and row count stay in Edit Mode. The breakdown's spell rows have a layout of their
+-- own (`spellRow`). Main rows can also take another icon set (class icons instead of the spec
+-- icon; `classFilename` is never secret) and show the first name only (out of combat: the name is
+-- secret in combat and then stays as Blizzard wrote it).
 local DMS = ns.DamageMeterSkin
 local Theme = ns.Theme
 local C = Theme.color
 
 local function cfg() return ns.Config:Get("meter") end
-local function row() return cfg().row end
+local view = "row"  -- the layout the designer edits: row | spellRow
+local function row() return cfg()[view] end
+local function layoutOf(entry)
+    return (DMS.IsSpellRow and DMS.IsSpellRow(entry)) and cfg().spellRow or cfg().row
+end
+local function plainStr(v) return type(v) == "string" and not ns.IsSecret(v) end
+
+-- Icon sets ----------------------------------------------------------------------------------------
+DMS.ICON_SETS = { { "spec", "Spezialisierung" }, { "class", "Klasse" }, { "circle", "Klasse rund" },
+    { "classic", "Klasse klassisch" }, { "color", "Klasse farbig" } }
+local atlasOk = {}
+local function hasAtlas(a)
+    if atlasOk[a] == nil then
+        atlasOk[a] = not (C_Texture and C_Texture.GetAtlasInfo) or C_Texture.GetAtlasInfo(a) ~= nil
+    end
+    return atlasOk[a]
+end
+
+-- Puts the class icon of `set` on a texture; false when the set has none for this class.
+function DMS.SetClassIcon(tex, set, class)
+    if set == "class" or (set == "color" and not hasAtlas("groupfinder-icon-class-color-" .. class:lower())) then
+        tex:SetAtlas("classicon-" .. class)
+        return true
+    elseif set == "color" then
+        tex:SetAtlas("groupfinder-icon-class-color-" .. class:lower())
+        return true
+    elseif set == "circle" or set == "classic" then
+        local c = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]
+        if not c then return false end
+        tex:SetTexture(set == "circle" and "Interface\\TargetingFrame\\UI-Classes-Circles"
+            or "Interface\\WorldStateFrame\\Icons-Classes")
+        local i = set == "classic" and 0.015 or 0
+        tex:SetTexCoord(c[1] + i, c[2] - i, c[3] + i, c[4] - i)
+        return true
+    end
+    return false
+end
+
+-- Blizzard re-sets a row's icon only when its own pick changes (UpdateIcon keeps iconTexture /
+-- iconAtlasElement); ours stays on top until then. `state` remembers what lay under ours.
+local state = setmetatable({}, { __mode = "k" })
+local named = setmetatable({}, { __mode = "k" })
+
+local function restoreIcon(entry, tex)
+    local a, t = entry.iconAtlasElement, entry.iconTexture
+    if plainStr(a) then
+        tex:SetAtlas(a)
+    elseif t ~= nil then
+        tex:SetTexture(t)
+    end
+    tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+end
+
+function DMS.ApplyIdentity(entry, force)
+    local r = cfg().row
+    local tex = ns.Skin.IsWidget(entry.Icon) and ns.Skin.IsWidget(entry.Icon.Icon) and entry.Icon.Icon or nil
+    if tex then
+        local set, class = r.iconSet or "spec", entry.classFilename
+        if set ~= "spec" and plainStr(class) and class ~= "" then
+            local a, t = entry.iconAtlasElement, entry.iconTexture
+            local s = state[entry]
+            local secret = ns.IsSecret(a) or ns.IsSecret(t)
+            if force or secret or not s or s[1] ~= set .. class or s[2] ~= a or s[3] ~= t then
+                if DMS.SetClassIcon(tex, set, class) then
+                    s = s or {}
+                    s[1], s[2], s[3] = set .. class, (not secret) and a or nil, (not secret) and t or nil
+                    state[entry] = s
+                end
+            end
+        elseif state[entry] then
+            state[entry] = nil
+            restoreIcon(entry, tex)
+        end
+    end
+    -- First name: "Name-Realm" or "First Last" -> the first part, inside Blizzard's own text
+    -- (place number and markers stay). Only on plain names (out of combat).
+    local fs = entry.StatusBar and entry.StatusBar.Name
+    if not fs then return end
+    if r.nameMode == "first" then
+        local src = entry.sourceName
+        if not plainStr(src) then return end
+        local short = src:match("^[^%s%-]+")
+        if not short or short == src then return end
+        -- Blizzard's own text, built again (never read back from the font string); pcall: its
+        -- checks compare fields that are secret in combat.
+        if type(entry.GetNameText) ~= "function" then return end
+        local ok, text = pcall(entry.GetNameText, entry)
+        if not (ok and plainStr(text)) then return end
+        local i, j = text:find(src, 1, true)
+        if i then
+            fs:SetText(text:sub(1, i - 1) .. short .. text:sub(j + 1))
+            named[entry] = true
+        end
+    elseif force and named[entry] then
+        named[entry] = nil
+        if type(entry.UpdateName) == "function" then pcall(entry.UpdateName, entry) end
+    end
+end
 
 local function justifyOf(point)
     if point:find("LEFT") then return "LEFT" elseif point:find("RIGHT") then return "RIGHT" end
@@ -26,7 +126,7 @@ end
 local designed = setmetatable({}, { __mode = "k" })
 
 function DMS.ApplyRowDesign(entry)
-    local r = row()
+    local r = layoutOf(entry)
     if not (r and r.on) then
         -- Switched off: hand the row back to Blizzard's own layout once.
         if designed[entry] then
@@ -95,9 +195,10 @@ end
 -- Designer -----------------------------------------------------------------------------------------
 local D = {}
 DMS.RowDesigner = D
-local win, canvas, sample, boxes, inspector, refresh
+local win, canvas, sample, boxes, inspector, refresh, sampleIcon
 local picked
 local SAMPLE_W, SAMPLE_H, SCALE = 260, 24, 2
+local SAMPLE_SPELL = 589  -- Shadow Word: Pain
 
 local function apply()
     if DMS.ApplyRows then DMS.ApplyRows() end
@@ -105,6 +206,37 @@ end
 
 local function touch()
     row().on = true
+end
+
+-- Font sizes: the meter's, or the breakdown's own where set.
+local function sizeKey(key)
+    if view == "spellRow" then return key == "name" and "bdNameSize" or "bdValueSize" end
+    return key == "name" and "nameSize" or "valueSize"
+end
+local function sizeOf(key)
+    return cfg()[sizeKey(key)] or cfg()[key == "name" and "nameSize" or "valueSize"] or 12
+end
+
+local function sampleName()
+    if view == "spellRow" then
+        local n = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(SAMPLE_SPELL)
+        return plainStr(n) and n or L("Zauber")
+    end
+    return cfg().row.nameMode == "first" and "1. Boro" or "1. Boro-Nathrezim"
+end
+
+local function paintSampleIcon()
+    sampleIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    if view == "spellRow" then
+        local t = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(SAMPLE_SPELL)
+        sampleIcon:SetTexture(t or "Interface\\Icons\\Spell_Shadow_ShadowWordPain")
+        return
+    end
+    local set = cfg().row.iconSet or "spec"
+    if set == "spec" or not DMS.SetClassIcon(sampleIcon, set, "PRIEST") then
+        sampleIcon:SetTexture("Interface\\Icons\\Spell_Holy_PowerWordShield")
+        sampleIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    end
 end
 
 -- Where a text of the sample sits (scaled), from its point and offset.
@@ -125,6 +257,7 @@ local function drawSample()
     local side = r.icon.side == "right" and "RIGHT" or "LEFT"
     ib:SetPoint(side, sample, side, 0, 0)
     ib:SetAlpha(iconOn and 1 or 0.35)
+    paintSampleIcon()
     -- Bar.
     local bb = boxes.bar
     bb:ClearAllPoints()
@@ -144,8 +277,9 @@ local function drawSample()
     end
     placeText(boxes.name, r.name)
     placeText(boxes.value, r.value)
-    boxes.name.text:SetFont(Theme.bodyBold, (cfg().nameSize or 12.5) * SCALE, "")
-    boxes.value.text:SetFont(Theme.display, (cfg().valueSize or 14) * SCALE, "")
+    boxes.name.text:SetText(sampleName())
+    boxes.name.text:SetFont(Theme.bodyBold, sizeOf("name") * SCALE, "")
+    boxes.value.text:SetFont(Theme.display, sizeOf("value") * SCALE, "")
     for _, k in ipairs({ "name", "value" }) do
         local b = boxes[k]
         b:SetSize((b.text:GetStringWidth() or 60) + 8, (b.text:GetStringHeight() or 20) + 4)
@@ -186,11 +320,19 @@ end
 
 local function build()
     local UI = ns.UI
-    win = UI.Dialog("Zeilen-Designer", "Damage Meter: Symbol, Balken, Name und Wert einer Zeile anordnen", 640, 470, true)
+    win = UI.Dialog("Zeilen-Designer", "Damage Meter: Symbol, Balken, Name und Wert einer Zeile anordnen", 640, 520, true)
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetToplevel(true)
+    -- Which rows: the meter's or the breakdown's.
+    local which = UI.Choice(win, { { "row", "Meter" }, { "spellRow", "Aufschlüsselung" } }, function() return view end,
+        function(v) view = v end, function()
+            picked = nil
+            drawSample()
+            refresh()
+        end)
+    which:SetPoint("TOPLEFT", 20, -58)
     canvas = CreateFrame("Frame", nil, win)
-    canvas:SetPoint("TOPLEFT", 20, -60)
+    canvas:SetPoint("TOPLEFT", 20, -96)
     canvas:SetSize(600, 120)
     canvas:SetClipsChildren(true)
     Theme:Plate(canvas, { radius = Theme.radius.nest, fill = C.wellDeep, ring = C.hair, keepRing = true })
@@ -198,7 +340,7 @@ local function build()
     sample:SetPoint("CENTER")
     Theme:Plate(sample, { radius = 0, fill = C.comb, ring = false })
     boxes = {}
-    -- Bar: a fill at 70 % in the class colour sample.
+    -- Bar: a fill at 60 % in a class colour sample.
     boxes.bar = box("bar", sample)
     local fill = boxes.bar:CreateTexture(nil, "ARTWORK")
     fill:SetTexture(Theme.bar)
@@ -207,10 +349,8 @@ local function build()
     fill:SetPoint("RIGHT", boxes.bar, "LEFT", SAMPLE_W * SCALE * 0.6, 0)
     fill:SetVertexColor(0.75, 0.55, 0.95, 0.8)
     boxes.icon = box("icon", sample)
-    local it = boxes.icon:CreateTexture(nil, "ARTWORK")
-    it:SetAllPoints()
-    it:SetTexture("Interface\\Icons\\Spell_Holy_PowerWordShield")
-    it:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    sampleIcon = boxes.icon:CreateTexture(nil, "ARTWORK")
+    sampleIcon:SetAllPoints()
     for _, k in ipairs({ "name", "value" }) do
         local b = box(k, sample)
         b:SetMovable(true)
@@ -234,9 +374,9 @@ local function build()
     end
 
     inspector = CreateFrame("Frame", nil, win)
-    inspector:SetPoint("TOPLEFT", 20, -196)
-    inspector:SetSize(600, 220)
-    local on = UI.Check(inspector, 400, "Eigenes Zeilenlayout (aus: Blizzards Anordnung)", function() return row().on end,
+    inspector:SetPoint("TOPLEFT", 20, -232)
+    inspector:SetSize(600, 260)
+    local on = UI.Check(inspector, 440, "Eigenes Zeilenlayout (aus: Blizzards Anordnung)", function() return row().on end,
         function(v) row().on = v end, function() apply() refresh() end)
     on:SetPoint("TOPLEFT", 0, 0)
     local title = UI.FieldHead(inspector, "Element")
@@ -264,6 +404,16 @@ local function build()
     iconSide:SetPoint("TOPLEFT", 150, -60)
     local iconSize = UI.Stepper(inspector, rowGet("icon", "size"), rowSet("icon", "size"), 0, 48, 1, px, nil, { edit = true })
     iconSize:SetPoint("TOPLEFT", 340, -60)
+    -- Icon set (meter rows only; the breakdown shows spell icons).
+    local setLabel = Theme:Text(inspector, nil, C.dim, "label")
+    setLabel:SetPoint("TOPLEFT", 0, -103)
+    setLabel:SetText(L("Symbolsatz"))
+    local iconSet = UI.Dropdown(inspector, 200, DMS.ICON_SETS, function() return cfg().row.iconSet or "spec" end,
+        function(v) cfg().row.iconSet = v end, function()
+            apply()
+            drawSample()
+        end)
+    iconSet:SetPoint("TOPLEFT", 150, -96)
     -- Bar.
     local barMode = UI.Choice(inspector, { { "full", "Volle Höhe" }, { "bottom", "Streifen unten" }, { "top", "Streifen oben" } },
         rowGet("bar", "mode"), rowSet("bar", "mode"), function() refresh() end)
@@ -274,16 +424,23 @@ local function build()
     local barGap = UI.Stepper(inspector, rowGet("bar", "gap"), rowSet("bar", "gap"), 0, 12, 1,
         function(v) return ("%d\194\160px %s"):format(v, L("Abstand")) end, nil, { edit = true })
     barGap:SetPoint("TOPLEFT", 150, -96)
-    -- Texts: size (the meter's own font sizes).
-    local function sizeFor(key) return key == "name" and "nameSize" or "valueSize" end
-    local textSize = UI.Stepper(inspector, function() return cfg()[sizeFor(picked)] or 12 end, function(v)
-        cfg()[sizeFor(picked)] = v
+    -- Texts: size (the meter's own font sizes, or the breakdown's).
+    local textSize = UI.Stepper(inspector, function() return sizeOf(picked) end, function(v)
+        cfg()[sizeKey(picked)] = v
         apply()
         drawSample()
     end, 8, 24, 0.5, function(v) return ("%s\194\160pt"):format(v) end)
     textSize:SetPoint("TOPLEFT", 0, -62)
+    -- First name only (meter rows).
+    local first = UI.Check(inspector, 440, "Nur Vorname (ohne Server und Nachnamen; im Kampf voller Name)",
+        function() return cfg().row.nameMode == "first" end,
+        function(v) cfg().row.nameMode = v and "first" or "full" end, function()
+            apply()
+            drawSample()
+        end)
+    first:SetPoint("TOPLEFT", 0, -96)
     local reset = UI.Button(inspector, "Zeile zurücksetzen", 170, function()
-        local d = ns.Config:Defaults("meter").row
+        local d = ns.Config:Defaults("meter")[view]
         local r = row()
         for k, v in pairs(d) do
             if type(v) == "table" then
@@ -305,17 +462,21 @@ local function build()
     note:SetWordWrap(true)
     note:SetText(L("Zeilenhöhe, Fenstergröße und Anzahl der Zeilen bleiben in Blizzards Edit Mode. Texte und Werte schreibt Blizzard."))
 
-    local groups = { icon = { iconShow, iconSide, iconSize }, bar = { barMode, barH, barGap }, name = { textSize },
-        value = { textSize } }
+    local groups = { icon = { iconShow, iconSide, iconSize, setLabel, iconSet }, bar = { barMode, barH, barGap },
+        name = { textSize, first }, value = { textSize } }
+    local mainOnly = { [setLabel] = true, [iconSet] = true, [first] = true }
     refresh = function()
+        which:Refresh()
         on:Refresh()
         for _, list in pairs(groups) do for _, c in ipairs(list) do c:Hide() end end
         hint:SetShown(picked == nil)
         local labels = { icon = "Symbol", bar = "Balken", name = "Name", value = "Wert" }
         title:SetText(L(picked and labels[picked] or "Element"))
         for _, c in ipairs(groups[picked] or {}) do
-            c:Show()
-            if c.Refresh then c:Refresh() end
+            if not (mainOnly[c] and view ~= "row") then
+                c:Show()
+                if c.Refresh then c:Refresh() end
+            end
         end
         barH:SetShown(picked == "bar" and row().bar.mode ~= "full")
     end
@@ -330,4 +491,10 @@ function D.Open()
     win:Raise()
 end
 
-function D._state() return win, boxes, function(k) picked = k end, dropText end  -- tests
+function D._state()  -- tests
+    return win, boxes, function(k) picked = k end, dropText, function(v)
+        view = v
+        drawSample()
+        refresh()
+    end, sampleIcon
+end

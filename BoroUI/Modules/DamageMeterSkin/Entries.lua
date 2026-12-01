@@ -36,7 +36,12 @@ ns.Config:Register("meter", {
     nameSize = 12.5, valueSize = 14, outline = true,
     -- Row designer (RowDesign.lua): off = Blizzard's row layout; on = BoroUI places icon, bar,
     -- name and value. Points are anchor points of the row, offsets in px.
+    -- iconSet: spec (Blizzard) | class | circle | classic | color; nameMode: full | first.
     row = { on = false, icon = { show = true, side = "left", size = 0 }, bar = { mode = "full", h = 4, gap = 2 },
+        name = { point = "LEFT", x = 4, y = 0 }, value = { point = "RIGHT", x = -4, y = 0 },
+        iconSet = "spec", nameMode = "full" },
+    -- The same for the breakdown's spell rows (added 01.12.2026).
+    spellRow = { on = false, icon = { show = true, side = "left", size = 0 }, bar = { mode = "full", h = 4, gap = 2 },
         name = { point = "LEFT", x = 4, y = 0 }, value = { point = "RIGHT", x = -4, y = 0 } },
     header = "dark",       -- dark | clear
     titleSize = 15,
@@ -86,6 +91,7 @@ local bdView = setmetatable({}, { __index = function(_, k)
     return o[k]
 end })
 local function settingsOf(entry) return spellRows[entry] and bdView or cfg() end
+function DMS.IsSpellRow(entry) return spellRows[entry] == true end
 
 -- A row's fill is its color mixed into comb (opaque).
 function DMS.Mix(c, share)
@@ -131,8 +137,8 @@ local function restyle(entry)
     track:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
     track:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
     if cfg().laneColor == "row" and DMS.PaintLane then DMS.PaintLane(entry) end
-    -- BoroUI's own row layout over Blizzard's (RowDesign.lua), main rows only.
-    if DMS.ApplyRowDesign and not spellRows[entry] then DMS.ApplyRowDesign(entry) end
+    -- BoroUI's own row layout over Blizzard's (RowDesign.lua); the breakdown has its own.
+    if DMS.ApplyRowDesign then DMS.ApplyRowDesign(entry) end
 end
 
 -- Post-hook of SetStatusBarColor. `color` is one of Blizzard's color tables, picked from
@@ -292,6 +298,8 @@ local sig = setmetatable({}, { __mode = "k" })
 local generation = 0
 function DMS.SettingsChanged() generation = generation + 1 end
 local function reinit(entry)
+    -- Icon set and short name (RowDesign.lua): Init re-sets both on every call.
+    if DMS.ApplyIdentity and not spellRows[entry] then DMS.ApplyIdentity(entry) end
     local col = entry.statusBarColor
     local idx = entry.index
     if (col ~= nil and ns.IsSecret(col)) or (idx ~= nil and ns.IsSecret(idx)) then paint(entry, col) return end
@@ -375,6 +383,7 @@ function DMS.ApplyRows()
     DMS.SettingsChanged()
     for entry in pairs(hooked) do
         restyle(entry)
+        if DMS.ApplyIdentity and not spellRows[entry] then DMS.ApplyIdentity(entry, true) end
         paint(entry, entry.statusBarColor)
     end
 end

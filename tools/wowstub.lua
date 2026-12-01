@@ -291,6 +291,7 @@ C_AddOns = { GetAddOnMetadata = function() return "0.0.0" end, IsAddOnLoaded = f
 
 -- Unit API: every combat value is secret, like in an instance fight.
 RAID_CLASS_COLORS = { WARRIOR = { r = .78, g = .61, b = .43 } }
+CLASS_ICON_TCOORDS = { PRIEST = { 0.49609375, 0.7421875, 0.25, 0.5 } }
 FACTION_BAR_COLORS = { [4] = { r = 1, g = 1, b = 0 } }
 PowerBarColor = { MANA = { r = 0, g = 0, b = 1 } }
 CurveConstants = { ScaleTo100 = {} }

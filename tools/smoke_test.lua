@@ -2527,6 +2527,61 @@ test("dmskin: row designer places icon, bar, name and value; off hands back to B
     win:Hide()
 end)
 
+test("dmskin: row designer for the breakdown, icon sets and first names", function()
+    local DMS = ns.DamageMeterSkin
+    local m = ns.Config:Get("meter")
+    -- Breakdown rows follow spellRow, main rows stay with Blizzard's layout.
+    local spell = newEntry(DamageMeterSpellEntryMixin)
+    spell:Init(secretSource())
+    assert(DMS.IsSpellRow(spell))
+    spell:SetSize(200, 18)
+    m.spellRow.on = true
+    m.spellRow.value.point, m.spellRow.value.x = "TOPRIGHT", -12
+    DMS.ApplyRows()
+    local v = spell.StatusBar.Value.points[1]
+    assert(v[1] == "TOPRIGHT" and v[4] == -12, "spell row placed by spellRow")
+    -- Icon set: class icon over the spec icon, Blizzard's back when switched off.
+    local entry = dmWin.rows[1]
+    entry.Icon = S.newWidget()
+    entry.Icon.Icon = tex()
+    entry.classFilename, entry.iconTexture = "PRIEST", 135940
+    m.row.iconSet = "class"
+    DMS.ApplyRows()
+    assert(entry.Icon.Icon.atlas == "classicon-PRIEST", "class icon: " .. tostring(entry.Icon.Icon.atlas))
+    m.row.iconSet = "circle"
+    DMS.ApplyRows()
+    assert(entry.Icon.Icon.file == "Interface\\TargetingFrame\\UI-Classes-Circles", "circle icons: " .. tostring(entry.Icon.Icon.file))
+    m.row.iconSet = "spec"
+    DMS.ApplyRows()
+    assert(entry.Icon.Icon.file == 135940, "Blizzard's icon back")
+    -- First name: plain names shortened inside Blizzard's text, secret names untouched.
+    m.row.nameMode = "first"
+    entry.sourceName = "Boro-Nathrezim"
+    entry.GetNameText = function(self) return "1. " .. self.sourceName end
+    DMS.ApplyIdentity(entry)
+    assert(rawget(entry.StatusBar.Name, "text") == "1. Boro", "first name: " .. tostring(rawget(entry.StatusBar.Name, "text")))
+    entry.sourceName = S.secret("name")
+    entry.StatusBar.Name:SetText(entry.sourceName)
+    DMS.ApplyIdentity(entry)
+    assert(issecretvalue(rawget(entry.StatusBar.Name, "text")), "secret name left alone")
+    -- Designer: both views draw.
+    DMS.RowDesigner.Open()
+    local win, _, _, _, setView = DMS.RowDesigner._state()
+    setView("spellRow")
+    setView("row")
+    win:Hide()
+    local d = ns.Config:Defaults("meter")
+    for _, key in ipairs({ "row", "spellRow" }) do
+        local t = {}
+        for k, val in pairs(d[key]) do
+            if type(val) == "table" then t[k] = {} for kk, vv in pairs(val) do t[k][kk] = vv end else t[k] = val end
+        end
+        m[key] = t
+    end
+    entry.Icon, entry.classFilename, entry.iconTexture, entry.sourceName, entry.GetNameText = nil, nil, nil, nil, nil
+    DMS.ApplyRows()
+end)
+
 test("dmskin: new settings (texture, lane, edge, fonts, inks, head, window) apply live", function()
     local o, row = ns.Config:Get("meter"), dmWin.rows[1]
     o.barTexture, o.laneAlpha, o.edgeWidth = "gradient", 0.5, 5
