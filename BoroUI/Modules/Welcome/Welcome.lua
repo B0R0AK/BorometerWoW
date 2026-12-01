@@ -124,97 +124,112 @@ local function roleIcon(tex, role)
 end
 
 local win
-local CARD_W, CARD_H = 236, 300
+local CARD_W, CARD_H, GAP = 208, 236, 16
+-- Redesign 01.12.2026 (wish: "sieht clunky aus"): no button per card and no boxes in boxes. Three
+-- quiet tiles (hairline, no fill) with the role symbol, name and two short lines; a click picks a
+-- tile (gold edge, lifted), the one hot button at the bottom takes it. The role of the current
+-- specialisation is picked when the screen opens.
 local function build()
     local UI = ns.UI
-    win = UI.Dialog("Willkommen bei BoroUI", nil, 800, 500, true)
+    win = UI.Dialog("Willkommen", "Wähle dein Basisprofil", 3 * CARD_W + 2 * GAP + 56, 404, true)
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetToplevel(true)
-    -- Head line in Anton, a short line under it.
-    local big = Theme:Display(win, "section", C.text)
-    big:SetPoint("TOP", 0, -64)
-    big:SetText(L("Welche Rolle spielst du?"))
+    local W0 = 3 * CARD_W + 2 * GAP + 56
     local intro = Theme:Text(win, nil, C.dim, "label")
-    intro:SetPoint("TOP", big, "BOTTOM", 0, -8)
-    intro:SetWidth(640)
-    intro:SetJustifyH("CENTER")
+    intro:SetPoint("TOPLEFT", 28, -62)
+    intro:SetWidth(W0 - 56)
+    intro:SetJustifyH("LEFT")
     intro:SetWordWrap(true)
     intro:SetText(L("BoroUI richtet Einheitenfenster, Gruppe und Auren passend zu deiner Rolle ein. Alles lässt sich danach unter /boro ändern. Ein Basisprofil teilen alle Charaktere mit derselben Rolle."))
+
     win.cards = {}
-    local suggested = W.SuggestedRole()
-    local gap = 22
-    local x0 = (800 - (3 * CARD_W + 2 * gap)) / 2
+    local chosen
+    local go
+    local function paint()
+        for role, card in pairs(win.cards) do
+            local on, over = role == chosen, card.over
+            card.plate:SetFill(Theme.grad.lift3, (on or over) and 1 or 0)
+            card.plate:SetRing(on and C.gold or (over and C.ctlEdgeHi or C.hair))
+            card.glow:SetShown(on)
+            Theme:SetRole(card.title, "section", on and C.lite or C.text)
+        end
+        if go then
+            go:SetShown(chosen ~= nil)
+            if chosen then go.label:SetText(L("Als %s starten"):format(L(W.PRESETS[chosen].title))) end
+        end
+    end
     for i, role in ipairs(W.ORDER) do
         local p = W.PRESETS[role]
         local card = CreateFrame("Button", nil, win)
         card:SetSize(CARD_W, CARD_H)
-        card:SetPoint("TOPLEFT", x0 + (i - 1) * (CARD_W + gap), -128)
-        local hot = role == suggested
-        card.plate = Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift2,
-            ring = hot and C.gold or C.ctlEdge, lit = true, keepRing = true })
-        -- The role symbol in a round well with a ring.
-        local well = CreateFrame("Frame", nil, card)
-        well:SetSize(76, 76)
-        well:SetPoint("TOP", 0, -22)
-        well.plate = Theme:Plate(well, { radius = 38, fill = C.wellDeep, ring = hot and C.gold or C.hairStrong,
+        card:SetPoint("TOPLEFT", 28 + (i - 1) * (CARD_W + GAP), -112)
+        card.plate = Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift3, ring = C.hair,
             keepRing = true })
-        local icon = well:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(56, 56)
-        icon:SetPoint("CENTER")
+        -- A soft gold light behind the symbol of the picked tile.
+        card.glow = card:CreateTexture(nil, "BORDER")
+        card.glow:SetTexture(Theme.bar)
+        card.glow:SetPoint("TOPLEFT", 1, -1)
+        card.glow:SetPoint("TOPRIGHT", -1, -1)
+        card.glow:SetHeight(110)
+        if CreateColor and card.glow.SetGradient then
+            card.glow:SetGradient("VERTICAL", CreateColor(C.gold[1], C.gold[2], C.gold[3], 0),
+                CreateColor(C.gold[1], C.gold[2], C.gold[3], 0.14))
+        end
+        local icon = card:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(64, 64)
+        icon:SetPoint("TOP", 0, -24)
         roleIcon(icon, p.role)
-        local title = Theme:Display(card, "section", C.text)
-        title:SetPoint("TOP", well, "BOTTOM", 0, -12)
-        title:SetText(L(p.title))
-        if hot then
-            local pill = CreateFrame("Frame", nil, card)
-            pill:SetPoint("TOP", card, "TOP", 0, 10)
-            Theme:Plate(pill, { radius = 9, fill = C.gold, ring = false })
-            local fs = Theme:Text(pill, nil, C.inkOnGold, "hint")
-            fs:SetPoint("CENTER")
-            fs:SetText(L("Deine Spezialisierung"))
-            pill:SetSize((fs:GetStringWidth() or 100) + 20, 18)
-        end
-        -- What the profile does, as short points.
-        local y = -152
-        for _, pt in ipairs(p.points or {}) do
-            local dot = card:CreateTexture(nil, "ARTWORK")
-            dot:SetTexture(Theme.bar)
-            dot:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 1)
-            dot:SetSize(5, 5)
-            dot:SetPoint("TOPLEFT", 22, y - 6)
-            local fs = Theme:Text(card, nil, C.inkSoft, "label")
-            fs:SetPoint("TOPLEFT", 34, y)
-            fs:SetWidth(CARD_W - 50)
-            fs:SetJustifyH("LEFT")
-            fs:SetWordWrap(true)
+        card.title = Theme:Display(card, "section", C.text)
+        card.title:SetPoint("TOP", icon, "BOTTOM", 0, -12)
+        card.title:SetText(L(p.title))
+        local rule = card:CreateTexture(nil, "ARTWORK")
+        rule:SetTexture(Theme.bar)
+        rule:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 0.8)
+        rule:SetSize(28, 2)
+        rule:SetPoint("TOP", card.title, "BOTTOM", 0, -8)
+        local y = -2
+        local prev = rule
+        for n, pt in ipairs(p.points or {}) do
+            if n > 3 then break end
+            local fs = Theme:Text(card, nil, C.dim, "hint")
+            fs:SetPoint("TOP", prev, "BOTTOM", 0, n == 1 and -10 or -4)
+            fs:SetWidth(CARD_W - 28)
+            fs:SetJustifyH("CENTER")
             fs:SetText(L(pt))
-            y = y - math.max(18, (fs:GetStringHeight() or 14) + 6)
+            prev = fs
         end
-        local pick = UI.Button(card, L("Als %s starten"):format(L(p.title)), CARD_W - 32, function() W.Choose(role) end)
-        pick:SetPoint("BOTTOM", 0, 16)
-        card:SetScript("OnClick", function() W.Choose(role) end)
-        card:SetScript("OnEnter", function(self)
-            self.plate:SetFill(Theme.grad.lift3)
-            self.plate:SetRing(C.gold)
-            well.plate:SetRing(C.gold)
-        end)
-        card:SetScript("OnLeave", function(self)
-            self.plate:SetFill(Theme.grad.lift2)
-            self.plate:SetRing(hot and C.gold or C.ctlEdge)
-            well.plate:SetRing(hot and C.gold or C.hairStrong)
-        end)
+        if role == W.SuggestedRole() then
+            local tag = Theme:Text(card, nil, C.gold, "hint")
+            tag:SetPoint("TOPRIGHT", -10, -10)
+            tag:SetText(L("Deine Spezialisierung"))
+        end
+        card:SetScript("OnClick", function() chosen = role paint() end)
+        card:SetScript("OnDoubleClick", function() W.Choose(role) end)
+        card:SetScript("OnEnter", function(self) self.over = true paint() end)
+        card:SetScript("OnLeave", function(self) self.over = false paint() end)
         win.cards[role] = card
     end
-    local keep = UI.Button(win, "Aktuelles Profil behalten", 220, function()
+
+    -- Bottom: quiet choices left, the one hot button right.
+    local keep = UI.Button(win, "Aktuelles Profil behalten", 200, function()
         seen()[ns.charKey] = true
         win:Hide()
     end)
-    keep:SetPoint("BOTTOMLEFT", 24, 20)
-    local later = UI.Button(win, "Später fragen", 150, function() win:Hide() end)
-    later:SetPoint("LEFT", keep, "RIGHT", 10, 0)
+    keep:SetPoint("BOTTOMLEFT", 28, 22)
+    local later = UI.Button(win, "Später", 100, function() win:Hide() end)
+    later:SetPoint("LEFT", keep, "RIGHT", 8, 0)
+    go = UI.Button(win, "", 200, function() if chosen then W.Choose(chosen) end end)
+    go:SetHot(true)
+    go:SetPoint("BOTTOMRIGHT", -28, 22)
     local note = Theme:Text(win, nil, C.dimmer, "hint")
-    note:SetPoint("BOTTOMRIGHT", -24, 26)
+    note:SetPoint("BOTTOMRIGHT", go, "TOPRIGHT", 0, 8)
     note:SetText(L("Die Wahl wirkt nach einem Neuladen der Oberfläche."))
+    win:HookScript("OnShow", function()
+        chosen = W.SuggestedRole()
+        paint()
+    end)
+    chosen = W.SuggestedRole()
+    paint()
 end
 
 function W.Choose(role)
