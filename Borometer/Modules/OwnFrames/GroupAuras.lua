@@ -109,6 +109,12 @@ local function build(b, kind)
     if type(b.SetTooltipAnchorPoint) == "function" then b:SetTooltipAnchorPoint("ANCHOR_BOTTOMRIGHT") end
 end
 
+-- The designer has its own aura element of this kind on the party (AuraElements.lua).
+local function taken(kind, key)
+    local els = OF.FrameConfig(key).elements
+    return type(els) == "table" and type(els[kind]) == "table"
+end
+
 local function place(kind, key)
     local h, f = holders[kind][key], OF.GetFrame(key)
     if not (h and f) then return end
@@ -128,7 +134,7 @@ local function place(kind, key)
         c:SetFlowLayoutMaximumLineSize(o.max * (o.size + o.spacing) + 0.5)
         c:ClearAllPoints()
         c:SetPoint(pt, h, pt, 0, 0)
-        h:SetShown(o.enabled and true or false)
+        h:SetShown((o.enabled and not taken(kind, key)) and true or false)
         return
     end
     local left = o.side == "left"
@@ -149,7 +155,7 @@ local function place(kind, key)
     c:SetFlowLayoutMaximumLineSize(o.max * (o.size + o.spacing) + 0.5)
     c:ClearAllPoints()
     c:SetPoint(pt, h, pt, 0, 0)
-    h:SetShown(o.enabled and true or false)
+    h:SetShown((o.enabled and not taken(kind, key)) and true or false)
 end
 
 local function create(kind, key, unit)

@@ -260,6 +260,7 @@ local function updateAll(f)
     if M.UpdateTexts then M.UpdateTexts(f, "other") end
     if M.UpdateBars then M.UpdateBars(f, "other") end
     if M.UpdateTint then M.UpdateTint(f) end
+    if M.UpdateAuraElements then M.UpdateAuraElements(f) end
 end
 
 -- Auras under target and focus. In 12.x an addon may not read the target's auras in combat at
@@ -286,7 +287,8 @@ end
 updateAuras = function(f)
     if not f.auraHolder then return end
     local o = cfg().auras
-    f.auraHolder:SetShown(o[f.key] and true or false)
+    -- Designer aura elements (AuraElements.lua) take over from Blizzard's adopted row.
+    f.auraHolder:SetShown((o[f.key] and not f.auraTakenOver) and true or false)
     f.auraHolder:SetScale(math.max(0.5, math.min(2, (o.size or AURA_BASE) / AURA_BASE)))
 end
 
@@ -474,6 +476,7 @@ local function layout(f)
     if M.LayoutTexts then M.LayoutTexts(f, o) end
     if M.LayoutBars then M.LayoutBars(f, o) end
     if M.LayoutTint then M.LayoutTint(f) end
+    if M.LayoutAuraElements then M.LayoutAuraElements(f, o) end
     if M.LayoutIcons then M.LayoutIcons(f, o) end
 end
 
@@ -771,6 +774,8 @@ function M:Apply()
         end
         -- Sizes may have changed: the dispel glow follows the frame size.
         if M.DispelGlow then M.DispelGlow.Apply() end
+        -- Party auras step aside where the designer has its own aura element.
+        if M.GroupAuras then M.GroupAuras.Apply() end
     end)
 end
 

@@ -39,6 +39,12 @@ for _, b in ipairs(OF.BAR_ELEMENTS or {}) do
     BAR[b.key] = true
     ELEMENTS[#ELEMENTS + 1] = { key = b.key, label = b.label, bar = true }
 end
+-- Buffs and debuffs (AuraElements.lua): a block of icons with filter, count and growth.
+local AURA = {}
+for _, a in ipairs(OF.AURA_ELEMENTS or {}) do
+    AURA[a.key] = true
+    ELEMENTS[#ELEMENTS + 1] = { key = a.key, label = a.label, aura = true }
+end
 local LABELS = {}
 for _, el in ipairs(ELEMENTS) do LABELS[el.key] = el.label end
 
@@ -83,6 +89,10 @@ local function placeOf(key)
         local x, y = OF.BarDefault(key, settings().width, frameHeight(settings()))
         return x, y
     end
+    if AURA[key] then
+        local x, y = OF.AuraDefault(key, settings().width, frameHeight(settings()))
+        return x, y
+    end
     -- Measured on the real frame only when all four edges are known (a hidden text has none;
     -- tested 01.12.2026: a missing top broke the whole preview after the first element).
     local f = realFrame(current)
@@ -110,6 +120,7 @@ local function sizeOf(key)
     local ic = iconOf(key)
     if ic then return ic.size end
     if SLOT_INDEX[key] then return 11 end
+    if AURA[key] then return OF.AuraValue(e, key, "size") end
     local f = realFrame(current)
     local fs = f and OF.TextElements(f)[key]
     if fs then
@@ -131,6 +142,8 @@ local function shownOf(key)
     if e and e.show ~= nil then return e.show end
     local ic = iconOf(key)
     if ic then return ic.default(current) end
+    -- An aura element shows as soon as it has an entry (it then replaces the older rows).
+    if AURA[key] then return e ~= nil end
     if SLOT_INDEX[key] or BAR[key] then return false end
     local o = settings()
     local map = { name = "showName", health = "showHealth", level = "showLevel", power = "showPower" }
@@ -165,7 +178,17 @@ drawBox = function(el)
         local x, y = placeOf(el.key)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", preview, "TOPLEFT", x * scale, y * scale)
-        if el.bar then
+        if el.aura then
+            local e = entry(el.key)
+            local sz, per, max = OF.AuraValue(e, el.key, "size"), OF.AuraValue(e, el.key, "perRow"), OF.AuraValue(e, el.key, "max")
+            local rows = math.max(1, math.ceil(max / math.max(1, per)))
+            b:SetSize(math.max(12, per * (sz + 2) * scale), math.max(12, rows * (sz + 2) * scale))
+            b.fill:Show()
+            local col = el.key == "debuffs" and C.neg or C.info
+            b.fill:SetColorTexture(col[1], col[2], col[3], 0.35)
+            b.text:SetFont(Theme.bodyBold, math.max(9, math.min(14, sz * scale * 0.6)), "")
+            b.text:SetText(("%s · %d"):format(L(el.label), max))
+        elseif el.bar then
             local w, h = barSize(el.key)
             b:SetSize(math.max(6, w * scale), math.max(6, h * scale))
             b.fill:Show()
@@ -235,7 +258,7 @@ local function box(el)
     b.text:SetPoint("CENTER")
     b.text:SetText(el.sample or "")
     b.text:SetTextColor(C.text[1], C.text[2], C.text[3])
-    if el.bar then
+    if el.bar or el.aura then
         b.fill = b:CreateTexture(nil, "ARTWORK")
         b.fill:SetPoint("TOPLEFT", 2, -2)
         b.fill:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -479,6 +502,48 @@ local function build()
     swatch:SetPoint("TOPLEFT", 470, -164)
     local buffParts = { spellLabel, spell, spellHint, mine, iconCheck, nameCheck, timeCheck, kindChoice, colorChoice, swatch }
 
+    -- Buffs and debuffs: filter, count, per row, growth, time.
+    local function auraSet(field)
+        return function(v)
+            if not picked then return end
+            local e = entry(picked, true)
+            if not e.x then e.x, e.y = placeOf(picked) end
+            if e.show == nil then e.show = true end
+            e[field] = v
+            apply()
+        end
+    end
+    local function auraGet(field) return function() return picked and AURA[picked] and OF.AuraValue(entry(picked), picked, field) end end
+    local filterLabel = Theme:Text(inspector, nil, C.dim, "label")
+    filterLabel:SetPoint("TOPLEFT", 0, -100)
+    filterLabel:SetText(L("Filter"))
+    local auraFilters = {}
+    for key, list in pairs(OF.AURA_FILTERS or {}) do
+        local ch = UI.Choice(inspector, list, function() return OF.AuraValue(entry(key), key, "filter") end,
+            auraSet("filter"), redraw)
+        ch:SetPoint("TOPLEFT", 60, -96)
+        auraFilters[key] = ch
+    end
+    local countLabel = Theme:Text(inspector, nil, C.dim, "label")
+    countLabel:SetPoint("TOPLEFT", 0, -136)
+    countLabel:SetText(L("Anzahl"))
+    local count = UI.Stepper(inspector, function() return auraGet("max")() or 6 end, auraSet("max"), 1, 40, 1,
+        function(v) return ("%d"):format(v) end, redraw, { edit = true })
+    count:SetPoint("TOPLEFT", 60, -132)
+    local perLabel = Theme:Text(inspector, nil, C.dim, "label")
+    perLabel:SetPoint("TOPLEFT", 210, -136)
+    perLabel:SetText(L("Je Reihe"))
+    local per = UI.Stepper(inspector, function() return auraGet("perRow")() or 6 end, auraSet("perRow"), 1, 20, 1,
+        function(v) return ("%d"):format(v) end, redraw, { edit = true })
+    per:SetPoint("TOPLEFT", 280, -132)
+    local grow = UI.Choice(inspector, OF.AURA_GROW or {}, function() return auraGet("grow")() or "right" end,
+        auraSet("grow"), redraw)
+    grow:SetPoint("TOPLEFT", 0, -168)
+    local timeAura = UI.Check(inspector, 140, "Restzeit", function() return auraGet("time")() and true or false end,
+        auraSet("time"), redraw)
+    timeAura:SetPoint("TOPLEFT", 250, -168)
+    local auraParts = { filterLabel, countLabel, count, perLabel, per, grow, timeAura }
+
     -- Content of a free text slot (Texts.lua): what it shows.
     local contentLabel = Theme:Text(inspector, nil, C.dim, "label")
     contentLabel:SetPoint("TOPLEFT", 0, -100)
@@ -554,13 +619,20 @@ local function build()
             spellHint:SetText(hint)
             for _, part in ipairs({ mine, iconCheck, nameCheck, timeCheck, kindChoice, colorChoice, swatch }) do part:Refresh() end
         end
+        local isAura = has and AURA[picked] == true
+        for _, part in ipairs(auraParts) do part:SetShown(isAura) end
+        for key, ch in pairs(auraFilters) do
+            ch:SetShown(isAura and picked == key)
+            if isAura and picked == key then ch:Refresh() end
+        end
+        if isAura then count:Refresh() per:Refresh() grow:Refresh() timeAura:Refresh() anyStyle = true end
         local isSlot = has and SLOT_INDEX[picked] ~= nil
         contentLabel:SetShown(isSlot)
         content:SetShown(isSlot)
         if isSlot then content:Refresh() anyStyle = true end
-        styleLabel:SetShown(anyStyle and not isSlot and not isP2)
+        styleLabel:SetShown(anyStyle and not isSlot and not isP2 and not isAura)
         note:ClearAllPoints()
-        note:SetPoint("TOPLEFT", 0, isBuff and -200 or (anyStyle and -134 or -98))
+        note:SetPoint("TOPLEFT", 0, (isBuff or isAura) and -200 or (anyStyle and -134 or -98))
     end
 
     win:HookScript("OnShow", function()

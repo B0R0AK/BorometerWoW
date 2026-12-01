@@ -40,6 +40,11 @@ eigenen Buff. Rangfolge der Färbung: Debuff-Farbe (entfernbar) vor Buff-Farbe v
    einen Schleier über das Fenster. Ebenen: Lebensbalken < Buff-Farbe (+3) < Texte (+4) <
    Debuff-Färbung (DispelGlow, +5); Debuff > Buff > Klasse ergibt sich daraus.
 
+6. **Auren als Elemente** (01.12.2026, `Modules/OwnFrames/AuraElements.lua`): Buffs und Debuffs je
+   Fenster als AuraContainer der Einheit mit Filter (Filterzeichenkette und Kandidatenfilter),
+   Anzahl, je Reihe, Wachsrichtung, Restzeit. Mit Eintrag ersetzt das Element GroupAuras (Gruppe)
+   bzw. Blizzards übernommene Aurenreihe (Ziel, Fokus).
+
 ## Offen
 - Im Spiel prüfen: Ziehen in der Vorschau, Übernahme in die echten Fenster, Kampfsperre.
 - Im Spiel prüfen (Schritt 3): Fehlt und Kraft % im Kampf (geheime Werte), Kraft % bei Fenstern ohne

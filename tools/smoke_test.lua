@@ -1738,6 +1738,38 @@ test("free colour: swatch sets a custom colour on a timer bar", function()
     ColorPickerFrame = nil
 end)
 
+test("designer: buffs and debuffs as elements with filter, count and place", function()
+    local OF = ns.OwnFramesModule
+    local f = BorometerUnit_party1
+    local gd = OF.GroupAuras._holders.debuffs.party1
+    assert(gd and gd.shown, "party debuffs of GroupAuras by default")
+    local o = OF.FrameConfig("party")
+    o.elements = { debuffs = { x = 2, y = -40, filter = "own", max = 3, perRow = 3, size = 18 } }
+    OF:Apply()
+    local h = f.auraEls and f.auraEls.debuffs
+    assert(h and h.shown, "designer debuffs shown")
+    assert(not gd.shown, "GroupAuras steps aside")
+    local g = h.container.groups.debuffs
+    assert(g.options.candidateFilters.isFromPlayerOrPlayerPet, "own debuffs")
+    assert(g.options.maxFrameCount == 3, "count")
+    assert(h.buttons[1].w == 18, "icon size set by Borometer")
+    local p = h.points and h.points[1]
+    assert(p and p[4] == 2 and p[5] == -40, "at its place")
+    o.elements.debuffs.filter = "mine"
+    OF:Apply()
+    assert(g.filter == "HARMFUL|RAID", "dispellable by my class")
+    -- Target: buffs from the designer replace Blizzard's adopted row.
+    local t = OF.FrameConfig("target")
+    t.elements = { buffs = { filter = "timed" } }
+    OF:Apply()
+    local tb = BorometerUnit_target.auraEls.buffs
+    assert(tb.shown and tb.container.groups.buffs.options.candidateFilters.maxDuration, "target buffs, timed")
+    if BorometerUnit_target.auraHolder then assert(not BorometerUnit_target.auraHolder.shown, "old row hidden") end
+    t.elements, o.elements = nil, nil
+    OF:Apply()
+    assert(gd.shown, "GroupAuras back")
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")
