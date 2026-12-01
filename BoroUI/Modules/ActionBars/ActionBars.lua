@@ -204,6 +204,24 @@ function M:OnEnable()
     end
     hideArt()
     for i = 1, #BARS do hideSelection(i) end
+    -- The end caps of bar 1 (Forever: MainActionBar.EndCaps.LeftEndCap / RightEndCap, Edit Mode
+    -- systems of their own): their art is hidden (hideArt); their boxes go too (wish 01.12.2026).
+    local caps = ns.Skin.IsWidget(MainActionBar) and MainActionBar.EndCaps
+    for _, key in ipairs({ "LeftEndCap", "RightEndCap" }) do
+        local cap = caps and caps[key]
+        local sel = ns.Skin.IsWidget(cap) and cap.Selection
+        if ns.Skin.IsWidget(sel) then
+            local function quiet(self)
+                if not M.BarConfig(1).enabled then return end
+                self:SetAlpha(0)
+                if self.EnableMouse and not InCombatLockdown() then self:EnableMouse(false) end
+            end
+            for _, method in ipairs({ "Show", "ShowHighlighted", "ShowSelected" }) do
+                if type(sel[method]) == "function" then hooksecurefunc(sel, method, quiet) end
+            end
+            quiet(sel)
+        end
+    end
     if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
         EventRegistry:RegisterCallback("EditMode.Exit", function() M:Layout() end, M)
     end
