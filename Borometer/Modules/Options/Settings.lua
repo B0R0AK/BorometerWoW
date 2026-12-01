@@ -671,6 +671,13 @@ local function buildOwnFrames()
     s.row("Debuffs je Zeile", UI.Stepper(f, gg("max"), gs("max"), 1, 8, 1, tostring, gApply))
     s.row("Debuff-Größe", UI.Stepper(f, gg("size"), gs("size"), 12, 36, 1, px, gApply))
     s.row("Debuffs an der Seite", UI.Choice(f, { { "right", "Rechts" }, { "left", "Links" } }, gg("side"), gs("side"), gApply))
+    local function bg(k) return cfgGet("groupbuffs", k) end
+    local function bs(k) return cfgSet("groupbuffs", k) end
+    s.check("Buffs an der Gruppe zeigen", bg("enabled"), bs("enabled"), gApply)
+    s.check("Nur meine Buffs (HoTs, Schilde)", bg("onlyMine"), bs("onlyMine"), gApply)
+    s.row("Buffs je Zeile", UI.Stepper(f, bg("max"), bs("max"), 1, 8, 1, tostring, gApply))
+    s.row("Buff-Größe", UI.Stepper(f, bg("size"), bs("size"), 12, 36, 1, px, gApply))
+    s.row("Buffs an der Seite", UI.Choice(f, { { "left", "Links" }, { "right", "Rechts" } }, bg("side"), bs("side"), gApply))
     s.check("Gruppe auch im Schlachtzug zeigen", og("partyInRaid"), os_("partyInRaid"))
     s.check("Bossfenster (1–5)", og("boss"), os_("boss"))
     s.row("Abstand untereinander", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 40, 1, px, apply))

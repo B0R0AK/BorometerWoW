@@ -1,30 +1,56 @@
 local _, ns = ...
 local L = ns.L
 
--- Debuffs on the party rows (wish 01.12.2026: "Debuffs auf Gruppenfenster anzeigen"). One
--- Blizzard AuraContainer per row (CustomAuraContainerTemplate, like Modules/Auras/PlayerAuras.lua):
--- Blizzard finds, filters, sorts and updates the debuffs of that unit in its own code, also in
--- combat when aura data is secret; Borometer only builds each icon's look. Nothing reads aura
--- data, nothing is anchored to the container (it carries forbidden layout aspects); it hangs in a
--- holder beside the row. Settings that change the group (count, filter) wait for the end of
--- combat (ns.Combat:Defer). Only debuffs, optionally only the ones the player can dispel.
+-- Debuffs and buffs on the party rows (wishes 01.12.2026: "Debuffs auf Gruppenfenster anzeigen",
+-- "Buffs auf Gruppenfenster anzeigen"). One Blizzard AuraContainer per row and kind
+-- (CustomAuraContainerTemplate, like Modules/Auras/PlayerAuras.lua): Blizzard finds, filters,
+-- sorts and updates the auras of that unit in its own code, also in combat when aura data is
+-- secret; Borometer only builds each icon's look. Nothing reads aura data, nothing is anchored to
+-- a container (it carries forbidden layout aspects); each hangs in a holder beside the row.
+-- Settings that change a group wait for the end of combat (ns.Combat:Defer).
+--   debuffs  all, or only the ones the player can dispel ("HARMFUL|RAID"); dispel type as frame
+--   buffs    by default only the player's own (heals over time, shields), without permanent ones
 local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 local C = Theme.color
 
 ns.Config:Register("groupdebuffs", { enabled = true, size = 20, max = 4, spacing = 2, onlyDispel = false,
     side = "right", timer = false })
+ns.Config:Register("groupbuffs", { enabled = true, size = 16, max = 5, spacing = 2, onlyMine = true,
+    side = "left", timer = false })
 
-local function cfg() return ns.Config:Get("groupdebuffs") end
-local GROUP = "debuffs"
-local holders = {}   -- frame key -> holder
+local KINDS = {
+    debuffs = { section = "groupdebuffs", dispel = true,
+        filter = function(o) return o.onlyDispel and "HARMFUL|RAID" or "HARMFUL" end,
+        candidates = function() return nil end },
+    buffs = { section = "groupbuffs", dispel = false,
+        filter = function() return "HELPFUL" end,
+        -- Own buffs only, and no permanent ones (any maxDuration hides them; one day keeps every
+        -- timed aura).
+        candidates = function(o)
+            local f = { maxDuration = 86400 }
+            if o.onlyMine then f.isFromPlayerOrPlayerPet = true end
+            return f
+        end },
+}
+
+local function cfg(kind) return ns.Config:Get(KINDS[kind].section) end
+local holders = { debuffs = {}, buffs = {} }   -- kind -> frame key -> holder
 local styled = setmetatable({}, { __mode = "k" })
 
-local function filter() return cfg().onlyDispel and "HARMFUL|RAID" or "HARMFUL" end
+local function sortMethod(kind)
+    local S = AuraContainerSortMethod
+    if not S then return nil end
+    return kind == "debuffs" and (S.UnitFrameDebuff or S.Expiration) or S.Expiration
+end
 
-local function build(b)
+local function layout(o)
+    return { elementSpacing = o.spacing, lineSpacing = o.spacing, elementWidth = o.size, elementHeight = o.size }
+end
+
+local function build(b, kind)
     if styled[b] then return end
-    local o = cfg()
+    local o = cfg(kind)
     local p = {}
     styled[b] = p
     b:SetSize(o.size, o.size)
@@ -58,7 +84,7 @@ local function build(b)
         b:SetDurationText(p.timer)
     end
     -- The dispel type (magic, curse, poison, disease) as a 2 px frame: it says who can help.
-    if Enum.CustomAuraButtonDispelTypeTextureStyle then
+    if KINDS[kind].dispel and Enum.CustomAuraButtonDispelTypeTextureStyle then
         for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 2 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 2 },
             { "TOPLEFT", "BOTTOMLEFT", 2, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 2, nil } }) do
             local t = top:CreateTexture(nil, "OVERLAY")
@@ -72,19 +98,25 @@ local function build(b)
     if type(b.SetTooltipAnchorPoint) == "function" then b:SetTooltipAnchorPoint("ANCHOR_BOTTOMRIGHT") end
 end
 
-local function place(key)
-    local h, f = holders[key], OF.GetFrame(key)
+local function place(kind, key)
+    local h, f = holders[kind][key], OF.GetFrame(key)
     if not (h and f) then return end
-    local o = cfg()
+    local o = cfg(kind)
     local c = h.container
     local F = AnchorUtil.FlowDirection
     h:ClearAllPoints()
     h:SetSize(o.max * (o.size + o.spacing), o.size)
     local left = o.side == "left"
+    -- When both kinds share a side, the buffs sit after the debuffs.
+    local after = 4
+    local d = cfg("debuffs")
+    if kind == "buffs" and d.enabled and d.side == o.side then
+        after = after + d.max * (d.size + d.spacing) + 4
+    end
     if left then
-        h:SetPoint("RIGHT", f, "LEFT", -4, 0)
+        h:SetPoint("RIGHT", f, "LEFT", -after, 0)
     else
-        h:SetPoint("LEFT", f, "RIGHT", 4, 0)
+        h:SetPoint("LEFT", f, "RIGHT", after, 0)
     end
     local pt = left and "RIGHT" or "LEFT"
     c:SetFlowLayoutAnchorPoint(pt)
@@ -92,27 +124,28 @@ local function place(key)
     c:SetFlowLayoutMaximumLineSize(o.max * (o.size + o.spacing) + 0.5)
     c:ClearAllPoints()
     c:SetPoint(pt, h, pt, 0, 0)
-    h:SetShown(o.enabled)
+    h:SetShown(o.enabled and true or false)
 end
 
-local function create(key, unit)
-    if holders[key] then return end
+local function create(kind, key, unit)
+    if holders[kind][key] then return end
     local f = OF.GetFrame(key)
     if not f then return end
-    local o = cfg()
+    local o = cfg(kind)
     local h = CreateFrame("Frame", nil, f)
     local ok, c = pcall(CreateFrame, "AuraContainer", nil, h, "CustomAuraContainerTemplate")
     if not ok or not c then return end
     h.container = c
-    holders[key] = h
+    holders[kind][key] = h
     c:SetUnit(unit)
-    c:AddAuraGroup(GROUP, filter(), {
-        initializeFrame = function(b) ns.Debug.Guard("GroupAuras", build, b) end,
-        sortMethod = AuraContainerSortMethod and (AuraContainerSortMethod.UnitFrameDebuff or AuraContainerSortMethod.Expiration),
+    c:AddAuraGroup(kind, KINDS[kind].filter(o), {
+        initializeFrame = function(b) ns.Debug.Guard("GroupAuras", build, b, kind) end,
+        sortMethod = sortMethod(kind),
+        candidateFilters = KINDS[kind].candidates(o),
         maxFrameCount = o.max,
-        layout = { elementSpacing = o.spacing, lineSpacing = o.spacing, elementWidth = o.size, elementHeight = o.size },
+        layout = layout(o),
     })
-    place(key)
+    place(kind, key)
 end
 
 local M = {}
@@ -121,25 +154,28 @@ OF.GroupAuras = M
 -- Built with the party rows (OwnFrames:OnEnable, out of combat).
 function M.Build()
     for _, u in ipairs(OF.UNITS) do
-        if u.group == "party" then ns.Debug.Guard("GroupAuras", create, u.key, u.unit) end
+        if u.group == "party" then
+            for kind in pairs(KINDS) do ns.Debug.Guard("GroupAuras", create, kind, u.key, u.unit) end
+        end
     end
 end
 
--- Settings changed: Blizzard's setters for filter, count and layout; place and size follow.
--- Out of combat (the container's group options are not changed while auras are secret).
+-- Settings changed: Blizzard's setters for filter, candidates, count and layout; place and size
+-- follow. Out of combat (group options are not changed while auras are secret).
 function M.Apply()
     ns.Combat:Defer(function()
-        local o = cfg()
-        for key, h in pairs(holders) do
-            local c = h.container
-            pcall(c.SetAuraGroupFilterString, c, GROUP, filter())
-            pcall(c.SetAuraGroupMaxFrameCount, c, GROUP, o.max)
-            pcall(c.SetAuraGroupLayout, c, GROUP,
-                { elementSpacing = o.spacing, lineSpacing = o.spacing, elementWidth = o.size, elementHeight = o.size })
-            place(key)
+        for kind, list in pairs(holders) do
+            local o = cfg(kind)
+            for key, h in pairs(list) do
+                local c = h.container
+                pcall(c.SetAuraGroupFilterString, c, kind, KINDS[kind].filter(o))
+                pcall(c.SetAuraGroupCandidateFilters, c, kind, KINDS[kind].candidates(o))
+                pcall(c.SetAuraGroupMaxFrameCount, c, kind, o.max)
+                pcall(c.SetAuraGroupLayout, c, kind, layout(o))
+                place(kind, key)
+            end
         end
     end)
 end
 
 M._holders = holders  -- tests
-M.Label = L("Debuffs an der Gruppe")
