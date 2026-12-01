@@ -90,6 +90,12 @@ local function build()
     check("Metallglanz auf der Füllung", "sheen")
     y = y - 8
 
+    section("Zeilen-Layout")
+    local designer = UI.Button(panel, "Zeilen-Designer öffnen", 200, function() DMS.RowDesigner.Open() end)
+    designer.Refresh = designer.Refresh or function() end
+    row("Anordnung", designer)
+    y = y - 8
+
     section("Eigene Zeile")
     row("Hervorheben", UI.Choice(panel, { { "off", "Aus" }, { "edge", "Goldkante" }, { "wash", "Schimmer" },
         { "both", "Beides" } }, getter("self"), setter("self"), onChange))

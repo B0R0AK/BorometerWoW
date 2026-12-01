@@ -336,12 +336,12 @@ end)
 test("dmskin: pooled rows are hooked once, secrets pass untouched", function()
     local row = dmWin.rows[1]
     for _ = 1, 3 do dmWin:InitEntry(row, secretSource()) end
-    -- UpdateStyle, SetStatusBarColor, Init: three hooks, once, however often the row is reused.
-    assert(hookCount[row] == 3, "hooks " .. tostring(hookCount[row]))
+    -- UpdateStyle, SetBarHeight, SetStatusBarColor, Init: four hooks, once, however often the row is reused.
+    assert(hookCount[row] == 4, "hooks " .. tostring(hookCount[row]))
     local pooled = newEntry()  -- acquired later from the pool
     dmWin:InitEntry(pooled, secretSource())
     dmWin:InitEntry(pooled, secretSource())
-    assert(hookCount[pooled] == 3)
+    assert(hookCount[pooled] == 4)
     assert(issecretvalue(pooled.StatusBar.value) and issecretvalue(pooled.StatusBar.max))
     assert(issecretvalue(pooled.StatusBar.Name.text))
 end)
@@ -380,7 +380,7 @@ test("dmskin: secondary windows and spell rows created later", function()
     assert(hookCount[win2] == 2)  -- skin + link, once each
     local spell = newEntry(DamageMeterSpellEntryMixin)
     spell:Init(secretSource())
-    assert(DMS._hooked[spell] and hookCount[spell] == 3)
+    assert(DMS._hooked[spell] and hookCount[spell] == 4)
 end)
 
 test("config: migration 2 clears the old ring autoShow", function()
@@ -2485,6 +2485,46 @@ test("meter windows: window 2 linked below window 1 follows, drag puts it back; 
     assert(BorometerMoveBar and BorometerMoveBar:IsShown(), "move bar shows")
     BorometerMoveBar:Hide()
     assert(not ns.Mover:IsUnlocked(), "closing the bar locks again")
+end)
+
+test("dmskin: row designer places icon, bar, name and value; off hands back to Blizzard", function()
+    local DMS = ns.DamageMeterSkin
+    local m = ns.Config:Get("meter")
+    local entry = dmWin.rows[1]
+    entry.Icon = S.newWidget()
+    entry.Icon.Icon = tex()
+    entry:SetSize(220, 20)
+    m.row.on = true
+    m.row.icon.side, m.row.icon.size = "right", 0
+    m.row.bar.mode, m.row.bar.h = "bottom", 3
+    m.row.value.point, m.row.value.x, m.row.value.y = "TOPRIGHT", -30, -2
+    DMS.ApplyRows()
+    local v = entry.StatusBar.Value.points[1]
+    assert(v[1] == "TOPRIGHT" and v[2] == entry and v[4] == -30 and v[5] == -2, "value placed")
+    assert(entry.Icon.points[1][1] == "RIGHT", "icon on the right")
+    local bp = {}
+    for _, p in ipairs(entry.StatusBar.points) do bp[p[1]] = p end
+    assert(bp.RIGHT[2] == entry.Icon and bp.BOTTOM and not bp.TOP, "bar is a strip beside the icon")
+    m.row.icon.show = false
+    DMS.ApplyRows()
+    assert(entry.Icon:GetAlpha() == 0, "hidden icon")
+    -- Designer: opens, a dropped name lands on the nearest anchor.
+    DMS.RowDesigner.Open()
+    local win, boxes = DMS.RowDesigner._state()
+    assert(win and boxes.name and boxes.value and boxes.bar and boxes.icon)
+    local styled = 0
+    entry.UpdateStyle = function() styled = styled + 1 end
+    m.row.on = false
+    DMS.ApplyRows()
+    assert(styled == 1 and entry.Icon:GetAlpha() == 1, "off: Blizzard lays the row out again")
+    DMS.ApplyRows()
+    assert(styled == 1, "only once")
+    local d = ns.Config:Defaults("meter").row
+    for k, val in pairs(d) do
+        if type(val) == "table" then m.row[k] = {} for kk, vv in pairs(val) do m.row[k][kk] = vv end else m.row[k] = val end
+    end
+    entry.Icon = nil
+    win:Hide()
 end)
 
 test("dmskin: new settings (texture, lane, edge, fonts, inks, head, window) apply live", function()

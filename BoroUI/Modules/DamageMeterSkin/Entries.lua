@@ -34,6 +34,10 @@ ns.Config:Register("meter", {
     self = "edge",         -- own row: off | edge (gold edge, lite name) | wash (gold wash) | both
     numberFont = "display", -- display (Anton) | body
     nameSize = 12.5, valueSize = 14, outline = true,
+    -- Row designer (RowDesign.lua): off = Blizzard's row layout; on = BoroUI places icon, bar,
+    -- name and value. Points are anchor points of the row, offsets in px.
+    row = { on = false, icon = { show = true, side = "left", size = 0 }, bar = { mode = "full", h = 4, gap = 2 },
+        name = { point = "LEFT", x = 4, y = 0 }, value = { point = "RIGHT", x = -4, y = 0 } },
     header = "dark",       -- dark | clear
     titleSize = 15,
     border = true,         -- hairline ring around the window
@@ -127,6 +131,8 @@ local function restyle(entry)
     track:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
     track:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
     if cfg().laneColor == "row" and DMS.PaintLane then DMS.PaintLane(entry) end
+    -- BoroUI's own row layout over Blizzard's (RowDesign.lua), main rows only.
+    if DMS.ApplyRowDesign and not spellRows[entry] then DMS.ApplyRowDesign(entry) end
 end
 
 -- Post-hook of SetStatusBarColor. `color` is one of Blizzard's color tables, picked from
@@ -352,6 +358,8 @@ function DMS.SkinEntry(entry)
     end
 
     hooksecurefunc(entry, "UpdateStyle", restyle)
+    -- The row height comes from Edit Mode; an automatic icon size follows it.
+    if type(entry.SetBarHeight) == "function" then hooksecurefunc(entry, "SetBarHeight", restyle) end
     hooksecurefunc(entry, "SetStatusBarColor", recolor)
     if type(entry.Init) == "function" then hooksecurefunc(entry, "Init", reinit) end
 
