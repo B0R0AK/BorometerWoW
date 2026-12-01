@@ -679,6 +679,56 @@ test("bugsack: window is skinned on the first open", function()
     BugSack, BugSackFrame, BugSackScrollText = nil, nil, nil
 end)
 
+test("chattynator: window, tabs, buttons and input get Borometer plates", function()
+    local holder = CreateFrame("Frame", "ChattynatorHyperlinkHandler")
+    local frame = w()
+    frame.ScrollingMessagesWrapper = w()
+    frame.background = w()
+    local tab = w("Button")
+    tab.Left, tab.Middle, tab.Right = w(), w(), w()
+    local fs = S.newWidget()
+    function tab:GetFontString() return fs end
+    function tab:SetSelected(state) self.selected = state end
+    local active = { tab }
+    local pool = { Acquire = function() end }
+    function pool:EnumerateActive()
+        local i = 0
+        return function() i = i + 1; return active[i] end
+    end
+    frame.TabsBar = w()
+    frame.TabsBar.tabsPool = pool
+    local button = w("Button")
+    button.Icon = w()
+    local normal = w()
+    function button:GetNormalTexture() return normal end
+    frame.ButtonsBar = w()
+    function frame.ButtonsBar:GetNumChildren() return 1 end
+    function frame.ButtonsBar:GetChildren() return button end
+    function holder:GetNumChildren() return 1 end
+    function holder:GetChildren() return frame end
+    local edit = CreateFrame("EditBox", "ChatFrame1EditBox")
+    function edit:GetName() return "ChatFrame1EditBox" end
+    local left = CreateFrame("Frame", "ChatFrame1EditBoxLeft")
+    S.loaded.Chattynator = true
+    S.fire("ADDON_LOADED", "Chattynator")
+    assert(frame.background.alpha == 0, "chattynator background hidden")
+    frame.background:SetAlpha(0.8)
+    assert(frame.background.alpha == 0, "stays hidden when chattynator sets alpha")
+    assert(tab.Left.alpha == 0 and tab.Middle.alpha == 0, "tab art hidden")
+    tab:SetSelected(true)
+    assert(fs.tc and fs.tc[1] == ns.Theme.color.inkHi[1], "selected tab text bright")
+    assert(normal.alpha == 0, "button art hidden")
+    assert(left.alpha == 0, "input border hidden")
+    -- A tab acquired later is styled through the pool hook.
+    local later = w("Button")
+    later.Middle = w()
+    function later:GetFontString() return S.newWidget() end
+    active[2] = later
+    pool:Acquire()
+    assert(later.Middle.alpha == 0, "new tab styled")
+    ChattynatorHyperlinkHandler, ChatFrame1EditBox = nil, nil
+end)
+
 test("windows: panel tab selection repaints through PanelTemplates hooks", function()
     local tab = FriendsFrameTab1
     PanelTemplates_DeselectTab(tab)

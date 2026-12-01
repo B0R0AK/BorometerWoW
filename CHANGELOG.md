@@ -286,3 +286,9 @@
 - Gilde & Communities: Die Mitgliederliste war leer. Der Rahmen über der Liste bekam eine deckende Fläche und verdeckte die Namen. Die Fläche liegt jetzt unter der Liste. Die Chat-Eingabe hat keine weißen Blizzard-Linien mehr.
 - BugSack im Borometer-Stil: Das Fehlerfenster wird beim ersten Öffnen eine Borometer-Karte ohne Taschenrahmen und Porträt. Reiter, Knöpfe (Vor, Zurück, Senden, Leeren), Bildlauf und die Optionsseite sind im Borometer-Stil, der Fehlertext liegt in einem dunklen Feld. Gebaut nach BugSacks öffentlichem Quelltext.
 - BugSack nachgebessert: Die Knöpfe sind schlanker (28 statt 40 px) und haben Abstand zueinander und zum Textfeld. „Today“ und die Suche stehen am linken Rand, die Lücke für das verborgene Porträt ist weg.
+- Chattynator im Borometer-Stil. Chattynator hat keine öffentliche Skin-Schnittstelle, Borometer legt sich deshalb über Chattynators eigenen Skin:
+  - Chatfenster: Chattynators Hintergrund weicht einer Borometer-Fläche mit Haarlinie. Jedes Chatfenster lässt sich unter Fenster → Aussehen in Deckkraft und Rand einstellen.
+  - Reiter: Borometer-Kacheln, der aktive mit heller Schrift und goldener Unterlinie. Das Blinken bei neuen Nachrichten bleibt.
+  - Knöpfe (Suche, Kopieren, Einstellungen, nach unten): Kacheln mit gedämpften Symbolen, unter der Maus hell.
+  - Eingabe: ein dunkles Feld mit goldenem Rand beim Tippen.
+- BugSack: Die Sitzungszeile bekam ihre Schrift nicht (Fehler beim Setzen der Schriftfarben), dadurch blieb auch die Lücke vor „Today“. Behoben.

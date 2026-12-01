@@ -28,7 +28,7 @@ local function heads(window)
     for i = 1, title:GetNumChildren() do
         local child = select(i, title:GetChildren())
         if isWidget(child) and child:IsObjectType("Button") then
-            Skin.ButtonFonts(child, "labelBold", C.text, C.inkHi, C.dim)
+            Skin.ButtonFonts(child, "labelBold", "text", "inkHi", "dim")
             shift(child)
         end
     end
