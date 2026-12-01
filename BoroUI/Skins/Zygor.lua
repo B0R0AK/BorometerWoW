@@ -145,12 +145,13 @@ end
 -- ZygorGoldguide, ZygorGuidesViewer_ActionBar …): top-level frames whose name starts with Zygor,
 -- warmed when found and each time they show (their pages are built when shown).
 local watched = setmetatable({}, { __mode = "k" })
-local function skinOthers()
+local function skinOthers(onlyNew)
     local ok, kids = pcall(function() return { UIParent:GetChildren() } end)
     if not ok then return end
     for _, f in ipairs(kids) do
         local okN, name = pcall(f.GetName, f)
-        if okN and type(name) == "string" and name:find("^Zygor") and name ~= "ZygorGuidesViewerFrame" then
+        if okN and type(name) == "string" and name:find("^Zygor") and name ~= "ZygorGuidesViewerFrame"
+            and not (onlyNew and watched[f]) then
             warmTree(f, 0)
             if not watched[f] and f.HookScript then
                 watched[f] = true
@@ -214,6 +215,9 @@ Skin:Register("Zygor", nil, function()
     local loaded = C_AddOns and C_AddOns.IsAddOnLoaded
     if not (loaded and (loaded("ZygorGuidesViewerForever") or loaded("ZygorGuidesViewer"))) then return end
     attach()
+    -- Zygor builds windows like the gold guide only when they are first opened: a light look for
+    -- new Zygor windows every 5 s (names only; known ones re-warm on their OnShow).
+    ns.Scheduler:Every(5, function() ns.Debug.Guard("Skin:Zygor", skinOthers, true) end, ns.Skin)
     -- The guide menu may be built later: one more pass after the world is in.
     if C_Timer and C_Timer.After then
         C_Timer.After(3, function() ns.Debug.Guard("Skin:Zygor", skinAll) end)
