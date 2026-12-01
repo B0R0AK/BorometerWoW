@@ -193,6 +193,8 @@ local function build()
     row("Knopfgröße", UI.Stepper(panel, getter("traySize"), setter("traySize"), 20, 44, 2, px, onChange))
     y = y - 6
     panel:SetHeight(-y + 16)
+    -- Fold-out sections like the other settings pages (wish 01.12.2026).
+    ns.UI.Foldify(panel)
 end
 
 function Options:Refresh()

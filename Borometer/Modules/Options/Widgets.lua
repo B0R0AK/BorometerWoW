@@ -349,6 +349,7 @@ end
 function UI.FieldHead(parent, text, hint)
     local fs = Theme:Display(parent, "headline", C.text)
     fs:SetText(L(text))
+    fs.foldKey = text  -- UI.Foldify finds section heads by this
     if hint then
         local h = Theme:Text(parent, nil, C.dim, "hint")
         h:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -2)
@@ -442,4 +443,131 @@ function UI.TextArea(parent, width, height)
     holder:EnableMouse(true)
     holder.box = box
     return holder
+end
+
+
+-- Fold-out sections for a finished page (wish 01.12.2026: Minimap, XP bar and damage meter pages
+-- too). Those pages place every part by hand (TOPLEFT on the page at x, y); this reads that back:
+-- the section heads (UI.FieldHead) split the page by their line, every part anchored to the page
+-- belongs to the section above it, and a part anchored to another part goes along with that one.
+-- A click on a head hides its section and moves everything below up. Which sections are open is
+-- kept per profile (shared with the settings pages); the first one of a page is open.
+function UI.Foldify(page)
+    if page.folds then return end
+    local function topLeft(obj)
+        if type(obj.GetNumPoints) ~= "function" or obj:GetNumPoints() < 1 then return nil end
+        local point, rel, relPoint, x, y = obj:GetPoint(1)
+        if point ~= "TOPLEFT" or (rel ~= nil and rel ~= page) or (relPoint and relPoint ~= "TOPLEFT") then return nil end
+        if type(x) ~= "number" or type(y) ~= "number" then return nil end
+        return x, y
+    end
+    local parts = {}
+    for _, obj in ipairs({ page:GetChildren() }) do parts[#parts + 1] = obj end
+    for _, obj in ipairs({ page:GetRegions() }) do parts[#parts + 1] = obj end
+    local heads, placed, others = {}, {}, {}
+    for _, obj in ipairs(parts) do
+        local x, y = topLeft(obj)
+        if obj.foldKey and y then
+            heads[#heads + 1] = { head = obj, key = obj.foldKey, x = x, y = y }
+        elseif y then
+            placed[#placed + 1] = { obj = obj, x = x, y = y }
+        else
+            others[#others + 1] = obj
+        end
+    end
+    if #heads == 0 then return end
+    table.sort(heads, function(a, b) return a.y > b.y end)
+    for i, h in ipairs(heads) do
+        h.index = i
+        h.y1 = heads[i + 1] and heads[i + 1].y or nil
+    end
+    local function sectionOf(y)
+        local found
+        for _, h in ipairs(heads) do if y <= h.y then found = h end end
+        return found
+    end
+    local items = {}
+    local byObj = {}
+    for _, p in ipairs(placed) do
+        p.sec = sectionOf(p.y)
+        items[#items + 1] = p
+        byObj[p.obj] = p
+    end
+    -- Parts hanging on other parts: hidden with them (they follow their anchor's moves).
+    for _ = 1, 3 do
+        for _, obj in ipairs(others) do
+            if not byObj[obj] and type(obj.GetPoint) == "function" and obj:GetNumPoints() > 0 then
+                local _, rel = obj:GetPoint(1)
+                local owner = rel and byObj[rel]
+                if not owner then
+                    for _, h in ipairs(heads) do if rel == h.head then owner = { sec = h } end end
+                end
+                if owner and owner.sec then
+                    local d = { obj = obj, sec = owner.sec, follow = true }
+                    items[#items + 1] = d
+                    byObj[obj] = d
+                end
+            end
+        end
+    end
+    local lowest = 0
+    for _, it in ipairs(items) do if it.y and it.y < lowest then lowest = it.y end end
+    local fullHeight = page:GetHeight() or 0
+    for _, h in ipairs(heads) do
+        if not h.y1 then h.y1 = lowest - 30 end
+        local arrow = Theme:Text(page, nil, C.dim, "label")
+        h.arrow = arrow
+        local btn = CreateFrame("Button", nil, page)
+        btn:SetSize((page:GetWidth() or 400) - h.x * 2, 22)
+        btn:SetScript("OnEnter", function() arrow:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3]) end)
+        btn:SetScript("OnLeave", function() arrow:SetTextColor(C.dim[1], C.dim[2], C.dim[3]) end)
+        h.btn = btn
+    end
+    local function isOpen(h)
+        local o = ns.Config:Get("settingsopen").open
+        if o[h.key] == nil then return h.index == 1 end
+        return o[h.key]
+    end
+    local function relayout()
+        local shift, shiftOf = 0, {}
+        for _, h in ipairs(heads) do
+            shiftOf[h] = shift
+            h.open = isOpen(h)
+            h.head:ClearAllPoints()
+            h.head:SetPoint("TOPLEFT", page, "TOPLEFT", h.x + 16, h.y + shift)
+            h.arrow:ClearAllPoints()
+            h.arrow:SetPoint("TOPLEFT", page, "TOPLEFT", h.x, h.y + shift - 1)
+            h.arrow:SetText(h.open and "▾" or "▸")
+            h.btn:ClearAllPoints()
+            h.btn:SetPoint("TOPLEFT", page, "TOPLEFT", h.x, h.y + shift + 2)
+            if not h.open then shift = shift + (h.y - 24 - h.y1) end
+        end
+        for _, it in ipairs(items) do
+            local obj, sec = it.obj, it.sec
+            if sec and not sec.open then
+                if not it.folded then it.wasShown = obj:IsShown() end
+                it.folded = true
+                obj:Hide()
+            else
+                if it.folded then
+                    it.folded = false
+                    if it.wasShown then obj:Show() end
+                end
+                if not it.follow then
+                    obj:ClearAllPoints()
+                    obj:SetPoint("TOPLEFT", page, "TOPLEFT", it.x, it.y + (sec and shiftOf[sec] or 0))
+                end
+            end
+        end
+        page:SetHeight(math.max(60, fullHeight - shift))
+        if ns.Settings and ns.Settings.Relayout then ns.Settings:Relayout(page) end
+    end
+    for _, h in ipairs(heads) do
+        h.btn:SetScript("OnClick", function()
+            ns.Config:Get("settingsopen").open[h.key] = not isOpen(h)
+            relayout()
+        end)
+    end
+    page.folds = heads
+    relayout()
 end

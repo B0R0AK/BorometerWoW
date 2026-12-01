@@ -160,6 +160,8 @@ local function build()
     note:SetText(L("oder im Edit Mode ziehen"))
     y = y - 30
     panel:SetHeight(-y + 16)
+    -- Fold-out sections like the other settings pages (wish 01.12.2026).
+    ns.UI.Foldify(panel)
 end
 
 function Options:Refresh()

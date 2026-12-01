@@ -217,6 +217,8 @@ local function build()
     local reset = UI.Button(panel, "Zurücksetzen", 100, function() Options:Reset() end)
     reset:SetPoint("TOPRIGHT", -PAD, y + 2)
     panel:SetSize(widest, -y + 40)
+    -- Fold-out sections like the other settings pages (wish 01.12.2026).
+    ns.UI.Foldify(panel)
 end
 
 function Options:Refresh()
