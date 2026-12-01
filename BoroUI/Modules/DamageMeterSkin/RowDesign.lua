@@ -164,6 +164,9 @@ function DMS.ApplyRowDesign(entry)
         if designed[entry] then
             designed[entry] = nil
             if ns.Skin.IsWidget(entry.Icon) then entry.Icon:SetAlpha(1) end
+            local sb = entry.StatusBar
+            if sb and sb.Name then sb.Name:SetAlpha(1) end
+            if sb and sb.Value then sb.Value:SetAlpha(1) end
             if type(entry.UpdateStyle) == "function" then entry:UpdateStyle() end
         end
         return
@@ -223,6 +226,9 @@ function DMS.ApplyRowDesign(entry)
     -- edge. Never a fixed width (tested 01.12.2026: the row was not laid out yet, its width came
     -- back near 0 and the name shrank to "1. ...").
     local n, v = r.name, r.value
+    -- Name and value can be hidden (the designer's dots); the text stays Blizzard's.
+    if bar.Value then bar.Value:SetAlpha(v and v.show == false and 0 or 1) end
+    if bar.Name then bar.Name:SetAlpha(n and n.show == false and 0 or 1) end
     if bar.Value and v then
         bar.Value:ClearAllPoints()
         bar.Value:SetPoint(v.point, entry, v.point, v.x or 0, v.y or 0)
@@ -255,22 +261,72 @@ function DMS.ApplyRowDesign(entry)
 end
 
 -- Designer -----------------------------------------------------------------------------------------
+-- Redesigned 01.12.2026 like the unit frame designer (wish: "Blizzarddmg meter Designer
+-- aktualisieren wie der Designer vom Einheitenfenster"): the element list on the left (a dot shows
+-- or hides), a wide work area with grid and snapping, a tag over the picked element, a position bar
+-- (X, Y, align), undo and redo (also Ctrl+Z / Ctrl+Y), the element's settings below.
 local D = {}
 DMS.RowDesigner = D
 local win, canvas, sample, boxes, inspector, refresh, sampleIcon
 local picked
 local SAMPLE_W, SAMPLE_H, SCALE = 260, 24, 2
+local W, PAD, LIST_W = 900, 20, 190
+local X0 = PAD + LIST_W + 12
+local CANVAS_W, CANVAS_H = W - X0 - PAD, 150
+local GRID, SNAP = 2, 3   -- row px between grid lines; px within which a text snaps to its anchor
+local gridOn, snapOn = true, true
+local listRows, gridLines, tag, posBar, posX, posY, undoBtn, redoBtn = {}, {}, nil, nil, nil, nil, nil, nil
+local ELEMENTS = { { key = "icon", label = "Symbol" }, { key = "bar", label = "Balken" },
+    { key = "name", label = "Name" }, { key = "value", label = "Wert" } }
+local LABELS = { icon = "Symbol", bar = "Balken", name = "Name", value = "Wert" }
+
 -- The sample in the real row's size (2x), within the canvas.
 local function realDims()
     local real = DMS.RealRow[view] or {}
     local h = math.max(10, math.min(40, real.h or 24))
-    local w = math.max(150, math.min(290, real.w or 260))
+    local w = math.max(150, math.min(320, real.w or 260))
     return w, h, real.scale or 1
 end
 local SAMPLE_SPELL = 589  -- Shadow Word: Pain
 
-local function apply()
+-- History: copies of the edited layout (and its two text sizes), per view.
+local function copy(t)
+    if type(t) ~= "table" then return t end
+    local out = {}
+    for k, v in pairs(t) do out[k] = copy(v) end
+    return out
+end
+local function sizeKey(key)
+    if view == "spellRow" then return key == "name" and "bdNameSize" or "bdValueSize" end
+    return key == "name" and "nameSize" or "valueSize"
+end
+local function snapshot()
+    return { row = copy(row()), name = cfg()[sizeKey("name")], value = cfg()[sizeKey("value")] }
+end
+local function restore(s)
+    cfg()[view] = copy(s.row)
+    cfg()[sizeKey("name")], cfg()[sizeKey("value")] = s.name, s.value
+end
+local history = { undo = {}, redo = {}, last = nil, view = nil }
+local function resetHistory()
+    history.undo, history.redo = {}, {}
+    history.view = view
+    history.last = snapshot()
+end
+
+local drawSample  -- below
+
+-- Every change goes through here: into the history, onto the meter, into the sample.
+local function apply(fromHistory)
+    if not fromHistory then
+        if history.view ~= view or not history.last then resetHistory() end
+        history.undo[#history.undo + 1] = history.last
+        if #history.undo > 40 then table.remove(history.undo, 1) end
+        history.redo = {}
+        history.last = snapshot()
+    end
     if DMS.ApplyRows then DMS.ApplyRows() end
+    if drawSample and win and win:IsShown() then drawSample() end
 end
 
 local function touch()
@@ -278,10 +334,6 @@ local function touch()
 end
 
 -- Font sizes: the meter's, or the breakdown's own where set.
-local function sizeKey(key)
-    if view == "spellRow" then return key == "name" and "bdNameSize" or "bdValueSize" end
-    return key == "name" and "nameSize" or "valueSize"
-end
 local function sizeOf(key)
     return cfg()[sizeKey(key)] or cfg()[key == "name" and "nameSize" or "valueSize"] or 12
 end
@@ -318,17 +370,115 @@ local function paintSampleIcon()
     end
 end
 
+local function shownOf(key)
+    local r = row()
+    if key == "icon" then return r.icon.show ~= false end
+    if key == "name" or key == "value" then return r[key].show ~= false end
+    return true
+end
+
 -- Where a text of the sample sits (scaled), from its point and offset.
 local function placeText(b, e)
     b:ClearAllPoints()
     b:SetPoint(e.point, sample, e.point, (e.x or 0) * SCALE, (e.y or 0) * SCALE)
 end
 
-local function drawSample()
+-- Grid lines over the work area, aligned to the sample's top left corner.
+local function drawGrid()
+    for _, t in ipairs(gridLines) do t:Hide() end
+    if not gridOn or not sample then return end
+    local step = GRID
+    while step * SCALE < 8 do step = step * 2 end
+    local px = step * SCALE
+    local cl, ct = sample:GetLeft(), sample:GetTop()
+    local kl, kt = canvas:GetLeft(), canvas:GetTop()
+    if not (cl and kl) then return end
+    local ox, oy = (cl - kl) % px, (kt - ct) % px
+    local n = 0
+    local function line(vertical, at)
+        n = n + 1
+        local t = gridLines[n]
+        if not t then
+            t = canvas:CreateTexture(nil, "BORDER")
+            t:SetTexture(Theme.bar)
+            gridLines[n] = t
+        end
+        local c = C.hair
+        t:SetVertexColor(c[1], c[2], c[3], 0.45)
+        t:ClearAllPoints()
+        if vertical then
+            t:SetPoint("TOPLEFT", canvas, "TOPLEFT", at, 0)
+            t:SetPoint("BOTTOMLEFT", canvas, "BOTTOMLEFT", at, 0)
+            t:SetWidth(1)
+        else
+            t:SetPoint("TOPLEFT", canvas, "TOPLEFT", 0, -at)
+            t:SetPoint("TOPRIGHT", canvas, "TOPRIGHT", 0, -at)
+            t:SetHeight(1)
+        end
+        t:Show()
+    end
+    local x = ox
+    while x < CANVAS_W and n < 200 do line(true, x) x = x + px end
+    local y = oy
+    while y < CANVAS_H and n < 300 do line(false, y) y = y + px end
+end
+
+local function refreshList()
+    for i, r in ipairs(listRows) do
+        local el = ELEMENTS[i]
+        r:SetShown(el ~= nil)
+        if el then
+            r.el = el
+            local on = shownOf(el.key)
+            r.fs:SetText(L(el.label))
+            local sel = picked == el.key
+            Theme:SetRole(r.fs, sel and "labelBold" or "label", sel and C.lite or (on and C.text or C.dimmer))
+            r.sel:SetShown(sel)
+            r.dotOn:SetShown(on)
+            r.dot:SetShown(el.key ~= "bar")  -- the bar is always there
+        end
+    end
+end
+
+local function afterDraw()
+    drawGrid()
+    if tag then
+        local b = picked and boxes[picked]
+        if b and b:IsShown() then
+            local text = L(LABELS[picked])
+            if picked == "name" or picked == "value" then
+                local e = row()[picked]
+                text = ("%s  ·  %d, %d"):format(text, e.x or 0, e.y or 0)
+            end
+            tag.fs:SetText(text)
+            tag:SetSize((tag.fs:GetStringWidth() or 60) + 14, 18)
+            tag:ClearAllPoints()
+            tag:SetPoint("BOTTOMLEFT", b, "TOPLEFT", 0, 3)
+            tag:Show()
+        else
+            tag:Hide()
+        end
+    end
+    refreshList()
+    if posBar then
+        local has = picked == "name" or picked == "value"
+        for _, part in ipairs(posBar.parts) do part:SetShown(has) end
+        posBar.hint:SetShown(not has)
+        posBar.hint:SetText(L(picked and "Symbol und Balken liegen am Rand der Zeile; ihre Größe steht unten."
+            or "Ein Element in der Liste oder der Vorschau wählen; Name und Wert dann hier genau setzen und ausrichten."))
+        if has then posX:Refresh() posY:Refresh() end
+    end
+    if undoBtn then
+        undoBtn:SetAlpha(#history.undo > 0 and 1 or 0.4)
+        redoBtn:SetAlpha(#history.redo > 0 and 1 or 0.4)
+    end
+end
+
+drawSample = function()
     local r = row()
     SAMPLE_W, SAMPLE_H = realDims()
-    local H, W = SAMPLE_H * SCALE, SAMPLE_W * SCALE
-    sample:SetSize(W, H)
+    local H, Wd = SAMPLE_H * SCALE, SAMPLE_W * SCALE
+    sample:SetSize(Wd, H)
     local iconOn = r.icon.show ~= false
     local s = ((r.icon.size or 0) > 0 and r.icon.size or SAMPLE_H) * SCALE
     local ib = boxes.icon
@@ -336,7 +486,7 @@ local function drawSample()
     ib:ClearAllPoints()
     local side = r.icon.side == "right" and "RIGHT" or "LEFT"
     ib:SetPoint(side, sample, side, 0, 0)
-    ib:SetAlpha(iconOn and 1 or 0.35)
+    ib:SetAlpha(iconOn and 1 or 0.3)
     paintSampleIcon()
     -- Bar.
     local bb = boxes.bar
@@ -365,11 +515,29 @@ local function drawSample()
     for _, k in ipairs({ "name", "value" }) do
         local b = boxes[k]
         b:SetSize((b.text:GetStringWidth() or 60) + 8, (b.text:GetStringHeight() or 20) + 4)
+        b:SetAlpha(shownOf(k) and 1 or 0.3)
     end
     for k, b in pairs(boxes) do
-        if b.plate then b.plate:SetRing(picked == k and C.gold or C.ctlEdge) end
+        if b.plate then b.plate:SetRing(picked == k and C.gold or (b.over and C.ctlEdgeHi or C.ctlEdge)) end
     end
+    afterDraw()
 end
+
+local function pick(key)
+    picked = key
+    drawSample()
+    if refresh then refresh() end
+end
+
+-- A text offset after snapping: within SNAP of its anchor it sits on it; with the grid on, on the
+-- grid.
+local function snap(v)
+    if not snapOn then return v end
+    if math.abs(v) <= SNAP then return 0 end
+    if gridOn then return math.floor(v / GRID + 0.5) * GRID end
+    return v
+end
+D.Snap = snap
 
 -- Dropped text: the nearest anchor of the row (thirds) and the offset from it, unscaled.
 local function dropText(key, b)
@@ -377,8 +545,8 @@ local function dropText(key, b)
     local bl, br, bt, bbm = b:GetLeft(), b:GetRight(), b:GetTop(), b:GetBottom()
     if not (sl and bl) then return end
     local cx, cy = (bl + br) / 2, (bt + bbm) / 2
-    local W, H = sr - sl, st - sb
-    local horiz = (cx < sl + W / 3) and "LEFT" or ((cx > sr - W / 3) and "RIGHT" or "")
+    local Wd, H = sr - sl, st - sb
+    local horiz = (cx < sl + Wd / 3) and "LEFT" or ((cx > sr - Wd / 3) and "RIGHT" or "")
     local vert = (cy > st - H / 3) and "TOP" or ((cy < sb + H / 3) and "BOTTOM" or "")
     local point = (vert .. horiz)
     if point == "" then point = "CENTER" end
@@ -388,34 +556,216 @@ local function dropText(key, b)
     local by = vert == "TOP" and bt or (vert == "BOTTOM" and bbm or cy)
     local e = row()[key]
     e.point = point
-    e.x = math.floor((bx - ax) / SCALE + 0.5)
-    e.y = math.floor((by - ay) / SCALE + 0.5)
+    e.x = snap(math.floor((bx - ax) / SCALE + 0.5))
+    e.y = snap(math.floor((by - ay) / SCALE + 0.5))
 end
+
+-- Split an anchor point into its vertical and horizontal part ("TOPLEFT" -> "TOP", "LEFT").
+local function parts(point)
+    local v = point:match("^TOP") or point:match("^BOTTOM") or ""
+    local h = point:match("LEFT$") or point:match("RIGHT$") or ""
+    return v, h
+end
+
+-- Align the picked text in the row: left, centre, right; top, middle, bottom. The anchor point
+-- moves there; the offset becomes a small inset from the edge (4 px at the sides, 0 elsewhere).
+function D.Align(where)
+    if not (picked == "name" or picked == "value") then return end
+    local e = row()[picked]
+    local v, h = parts(e.point or "LEFT")
+    if where == "left" then h, e.x = "LEFT", 4
+    elseif where == "hcenter" then h, e.x = "", 0
+    elseif where == "right" then h, e.x = "RIGHT", -4
+    elseif where == "top" then v, e.y = "TOP", 0
+    elseif where == "vcenter" then v, e.y = "", 0
+    elseif where == "bottom" then v, e.y = "BOTTOM", 0 end
+    local p = v .. h
+    e.point = p == "" and "CENTER" or p
+    touch()
+    apply()
+    if refresh then refresh() end
+end
+
+function D.Undo()
+    if history.view ~= view then resetHistory() return end
+    local prev = table.remove(history.undo)
+    if prev == nil then return end
+    history.redo[#history.redo + 1] = snapshot()
+    restore(prev)
+    history.last = copy(prev)
+    apply(true)
+    if refresh then refresh() end
+end
+
+function D.Redo()
+    if history.view ~= view then return end
+    local nxt = table.remove(history.redo)
+    if nxt == nil then return end
+    history.undo[#history.undo + 1] = snapshot()
+    restore(nxt)
+    history.last = copy(nxt)
+    apply(true)
+    if refresh then refresh() end
+end
+
+local function toggleShown(key)
+    local r = row()
+    if key == "icon" then r.icon.show = not (r.icon.show ~= false)
+    elseif key == "name" or key == "value" then r[key].show = not (r[key].show ~= false)
+    else return end
+    touch()
+    apply()
+    if refresh then refresh() end
+end
+D.ToggleShown = toggleShown
 
 local function box(key, parent)
     local b = CreateFrame("Button", nil, parent)
     b:RegisterForClicks("LeftButtonUp")
     b.plate = Theme:Plate(b, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.35, ring = C.ctlEdge, keepRing = true })
-    b:SetScript("OnClick", function() picked = key drawSample() refresh() end)
+    b:SetScript("OnClick", function() pick(key) end)
+    b:SetScript("OnEnter", function() b.over = true if picked ~= key then b.plate:SetRing(C.ctlEdgeHi) end end)
+    b:SetScript("OnLeave", function() b.over = false if picked ~= key then b.plate:SetRing(C.ctlEdge) end end)
     return b
+end
+
+local function buildList(UI)
+    local list = CreateFrame("Frame", nil, win)
+    list:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -96)
+    list:SetSize(LIST_W, 470)
+    Theme:Plate(list, { radius = Theme.radius.nest, fill = C.wellDeep, ring = C.hair, keepRing = true })
+    local head = UI.FieldHead(list, "Elemente")
+    head:SetPoint("TOPLEFT", 10, -8)
+    for i = 1, #ELEMENTS do
+        local r = CreateFrame("Button", nil, list)
+        r:SetHeight(22)
+        r:SetPoint("TOPLEFT", 6, -34 - (i - 1) * 24)
+        r:SetPoint("RIGHT", list, "RIGHT", -6, 0)
+        r.sel = Theme:Plate(r, { radius = Theme.radius.control, fill = C.pickWash, ring = C.gold })
+        -- The dot: shown (filled gold) or hidden (an empty ring); a click on it switches.
+        local dot = CreateFrame("Button", nil, r)
+        dot:SetSize(14, 14)
+        dot:SetPoint("LEFT", 4, 0)
+        Theme:Plate(dot, { radius = 7, fill = C.wellDeep, ring = C.hairStrong, keepRing = true })
+        r.dotOn = dot:CreateTexture(nil, "OVERLAY")
+        r.dotOn:SetTexture(Theme.bar)
+        r.dotOn:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+        r.dotOn:SetSize(6, 6)
+        r.dotOn:SetPoint("CENTER")
+        r.dot = dot
+        dot:SetScript("OnClick", function() if r.el then toggleShown(r.el.key) end end)
+        dot:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(L("Zeigen oder ausblenden"))
+            GameTooltip:Show()
+        end)
+        dot:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        r.fs = Theme:Text(r, nil, C.text, "label")
+        r.fs:SetPoint("LEFT", dot, "RIGHT", 8, 0)
+        r.fs:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+        r.fs:SetJustifyH("LEFT")
+        r:SetScript("OnClick", function(self) if self.el then pick(self.el.key) end end)
+        r:SetScript("OnEnter", function(self)
+            local b = self.el and boxes[self.el.key]
+            if b and picked ~= self.el.key then b.plate:SetRing(C.ctlEdgeHi) end
+        end)
+        r:SetScript("OnLeave", function(self)
+            local b = self.el and boxes[self.el.key]
+            if b and picked ~= self.el.key then b.plate:SetRing(C.ctlEdge) end
+        end)
+        listRows[i] = r
+    end
+    local grid = UI.Check(list, LIST_W - 20, "Raster", function() return gridOn end, function(v) gridOn = v end,
+        function() drawGrid() end)
+    grid:SetPoint("BOTTOMLEFT", 10, 34)
+    local snapC = UI.Check(list, LIST_W - 20, "Einrasten", function() return snapOn end, function(v) snapOn = v end)
+    snapC:SetPoint("BOTTOMLEFT", 10, 10)
+    grid:Refresh()
+    snapC:Refresh()
+end
+
+local function buildPosBar(UI)
+    posBar = CreateFrame("Frame", nil, win)
+    posBar:SetPoint("TOPLEFT", win, "TOPLEFT", X0, -96 - CANVAS_H - 8)
+    posBar:SetSize(CANVAS_W, 36)
+    Theme:Plate(posBar, { radius = Theme.radius.nest, fill = C.wellDeep, ring = C.hair, keepRing = true })
+    posBar.parts = {}
+    local function part(p) posBar.parts[#posBar.parts + 1] = p return p end
+    posBar.hint = Theme:Text(posBar, nil, C.dim, "hint")
+    posBar.hint:SetPoint("LEFT", 12, 0)
+    posBar.hint:SetPoint("RIGHT", -12, 0)
+    posBar.hint:SetJustifyH("LEFT")
+    local function setPos(axis)
+        return function(v)
+            if not (picked == "name" or picked == "value") then return end
+            row()[picked][axis] = v
+            touch()
+            apply()
+        end
+    end
+    local function getPos(axis)
+        return function() return (picked == "name" or picked == "value") and (row()[picked][axis] or 0) or 0 end
+    end
+    local xl = part(Theme:Text(posBar, nil, C.dim, "label"))
+    xl:SetPoint("LEFT", 12, 0)
+    xl:SetText("X")
+    posX = part(UI.Stepper(posBar, getPos("x"), setPos("x"), -200, 200, 1, function(v) return ("%d"):format(v) end,
+        nil, { edit = true }))
+    posX:SetPoint("LEFT", xl, "RIGHT", 6, 0)
+    local yl = part(Theme:Text(posBar, nil, C.dim, "label"))
+    yl:SetPoint("LEFT", posX, "RIGHT", 12, 0)
+    yl:SetText("Y")
+    posY = part(UI.Stepper(posBar, getPos("y"), setPos("y"), -40, 40, 1, function(v) return ("%d"):format(v) end,
+        nil, { edit = true }))
+    posY:SetPoint("LEFT", yl, "RIGHT", 6, 0)
+    local prev = posY
+    for _, a in ipairs({ { "left", "Links" }, { "hcenter", "Mitte" }, { "right", "Rechts" }, { "top", "Oben" },
+        { "vcenter", "Mitte" }, { "bottom", "Unten" } }) do
+        local b = part(UI.Button(posBar, a[2], 52, function() D.Align(a[1]) end))
+        b:SetPoint("LEFT", prev, "RIGHT", prev == posY and 14 or 4, 0)
+        b.searchText = nil
+        prev = b
+    end
 end
 
 local function build()
     local UI = ns.UI
-    win = UI.Dialog("Zeilen-Designer", "Damage Meter: Symbol, Balken, Name und Wert einer Zeile anordnen", 640, 520, true)
+    win = UI.Dialog("Zeilen-Designer", "Damage Meter: Symbol, Balken, Name und Wert einer Zeile anordnen", W, 600, true)
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetToplevel(true)
+    UI.ArrowKeys(win, function(dx, dy) return D.Nudge(dx, dy) end)
+    -- Ctrl+Z / Ctrl+Y undo and redo.
+    local arrows = win:GetScript("OnKeyDown")
+    win:SetScript("OnKeyDown", function(self, key)
+        if not InCombatLockdown() then
+            local ctrl = IsControlKeyDown and IsControlKeyDown()
+            if ctrl and (key == "Z" or key == "Y") then
+                if key == "Z" then D.Undo() else D.Redo() end
+                self:SetPropagateKeyboardInput(false)
+                return
+            end
+        end
+        if arrows then arrows(self, key) end
+    end)
     -- Which rows: the meter's or the breakdown's.
     local which = UI.Choice(win, { { "row", "Meter" }, { "spellRow", "Aufschlüsselung" } }, function() return view end,
         function(v) view = v end, function()
             picked = nil
+            resetHistory()
             drawSample()
             refresh()
         end)
-    which:SetPoint("TOPLEFT", 20, -58)
+    which:SetPoint("TOPLEFT", PAD, -58)
+    -- Undo and redo, top right.
+    redoBtn = UI.Button(win, "Wiederholen", 104, function() D.Redo() end)
+    redoBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -58)
+    undoBtn = UI.Button(win, "Rückgängig", 104, function() D.Undo() end)
+    undoBtn:SetPoint("RIGHT", redoBtn, "LEFT", -6, 0)
+
+    buildList(UI)
     canvas = CreateFrame("Frame", nil, win)
-    canvas:SetPoint("TOPLEFT", 20, -96)
-    canvas:SetSize(600, 120)
+    canvas:SetPoint("TOPLEFT", X0, -96)
+    canvas:SetSize(CANVAS_W, CANVAS_H)
     canvas:SetClipsChildren(true)
     Theme:Plate(canvas, { radius = Theme.radius.nest, fill = C.wellDeep, ring = C.hair, keepRing = true })
     sample = CreateFrame("Frame", nil, canvas)
@@ -429,7 +779,8 @@ local function build()
     fill:SetPoint("TOPLEFT")
     fill:SetPoint("BOTTOMLEFT")
     fill:SetPoint("RIGHT", boxes.bar, "CENTER", 0, 0)
-    fill:SetVertexColor(0.75, 0.55, 0.95, 0.8)
+    local mixed = DMS.Mix and DMS.Mix({ 0.75, 0.55, 0.95 }) or { 0.6, 0.45, 0.7 }
+    fill:SetVertexColor(mixed[1], mixed[2], mixed[3], 1)
     boxes.icon = box("icon", sample)
     sampleIcon = boxes.icon:CreateTexture(nil, "ARTWORK")
     sampleIcon:SetAllPoints()
@@ -443,21 +794,29 @@ local function build()
         b.text:SetTextColor(C.text[1], C.text[2], C.text[3])
         b.text:SetFont(Theme.bodyBold, 24, "")
         b.text:SetText(k == "name" and L("Name") or "12.3K (1.2K)")
-        b:SetScript("OnMouseDown", function(self) self:StartMoving() picked = k refresh() end)
+        b:SetScript("OnMouseDown", function(self) self:StartMoving() picked = k if refresh then refresh() end end)
         b:SetScript("OnMouseUp", function(self)
             self:StopMovingOrSizing()
             dropText(k, self)
             touch()
             apply()
-            drawSample()
             refresh()
         end)
         boxes[k] = b
     end
+    -- Tag over the picked element.
+    tag = CreateFrame("Frame", nil, canvas)
+    tag:SetFrameLevel(canvas:GetFrameLevel() + 30)
+    Theme:Plate(tag, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.92, ring = C.gold })
+    tag.fs = Theme:Text(tag, nil, C.lite, "hint")
+    tag.fs:SetPoint("CENTER")
+    tag:Hide()
+    buildPosBar(UI)
 
+    -- The picked element's settings under the position bar.
     inspector = CreateFrame("Frame", nil, win)
-    inspector:SetPoint("TOPLEFT", 20, -232)
-    inspector:SetSize(600, 260)
+    inspector:SetPoint("TOPLEFT", X0, -96 - CANVAS_H - 56)
+    inspector:SetSize(CANVAS_W, 260)
     local on = UI.Check(inspector, 440, "Eigenes Zeilenlayout (aus: Blizzards Anordnung)", function() return row().on end,
         function(v) row().on = v end, function() apply() refresh() end)
     on:SetPoint("TOPLEFT", 0, 0)
@@ -465,7 +824,7 @@ local function build()
     title:SetPoint("TOPLEFT", 0, -34)
     local hint = Theme:Text(inspector, nil, C.dim, "label")
     hint:SetPoint("TOPLEFT", 0, -62)
-    hint:SetWidth(600)
+    hint:SetWidth(CANVAS_W)
     hint:SetJustifyH("LEFT")
     hint:SetText(L("Name und Wert ziehen (Pfeiltasten: 1 px, mit Umschalt 10 px); Symbol oder Balken anklicken."))
     local function rowSet(path, field)
@@ -473,29 +832,22 @@ local function build()
             row()[path][field] = v
             touch()
             apply()
-            drawSample()
         end
     end
     local function rowGet(path, field) return function() return row()[path][field] end end
     local px = function(v) return v == 0 and L("Auto") or ("%d\194\160px"):format(v) end
     -- Icon.
-    local iconShow = UI.Check(inspector, 140, "Zeigen", function() return row().icon.show ~= false end, rowSet("icon", "show"),
-        function() refresh() end)
-    iconShow:SetPoint("TOPLEFT", 0, -62)
     local iconSide = UI.Choice(inspector, { { "left", "Links" }, { "right", "Rechts" } }, rowGet("icon", "side"), rowSet("icon", "side"))
-    iconSide:SetPoint("TOPLEFT", 150, -60)
+    iconSide:SetPoint("TOPLEFT", 0, -60)
     local iconSize = UI.Stepper(inspector, rowGet("icon", "size"), rowSet("icon", "size"), 0, 48, 1, px, nil, { edit = true })
-    iconSize:SetPoint("TOPLEFT", 340, -60)
+    iconSize:SetPoint("TOPLEFT", 190, -60)
     -- Icon set (meter rows only; the breakdown shows spell icons).
     local setLabel = Theme:Text(inspector, nil, C.dim, "label")
     setLabel:SetPoint("TOPLEFT", 0, -103)
     setLabel:SetText(L("Symbolsatz"))
     local iconSet = UI.Dropdown(inspector, 200, DMS.ICON_SETS, function() return cfg().row.iconSet or "spec" end,
-        function(v) cfg().row.iconSet = v end, function()
-            apply()
-            drawSample()
-        end)
-    iconSet:SetPoint("TOPLEFT", 150, -96)
+        function(v) cfg().row.iconSet = v end, function() apply() end)
+    iconSet:SetPoint("TOPLEFT", 120, -96)
     -- Bar.
     local barMode = UI.Choice(inspector, { { "full", "Volle Höhe" }, { "bottom", "Streifen unten" }, { "top", "Streifen oben" } },
         rowGet("bar", "mode"), rowSet("bar", "mode"), function() refresh() end)
@@ -510,41 +862,29 @@ local function build()
     local textSize = UI.Stepper(inspector, function() return sizeOf(picked) end, function(v)
         cfg()[sizeKey(picked)] = v
         apply()
-        drawSample()
     end, 8, 24, 0.5, function(v) return ("%s\194\160pt"):format(v) end)
     textSize:SetPoint("TOPLEFT", 0, -62)
     -- First name only (meter rows).
     local first = UI.Check(inspector, 440, "Nur Vorname (ohne Server und Nachnamen; im Kampf voller Name)",
         function() return cfg().row.nameMode == "first" end,
-        function(v) cfg().row.nameMode = v and "first" or "full" end, function()
-            apply()
-            drawSample()
-        end)
+        function(v) cfg().row.nameMode = v and "first" or "full" end, function() apply() end)
     first:SetPoint("TOPLEFT", 0, -96)
     local reset = UI.Button(inspector, "Zeile zurücksetzen", 170, function()
         local d = ns.Config:Defaults("meter")[view]
         local r = row()
-        for k, v in pairs(d) do
-            if type(v) == "table" then
-                r[k] = {}
-                for kk, vv in pairs(v) do r[k][kk] = vv end
-            else
-                r[k] = v
-            end
-        end
+        for k, v in pairs(d) do r[k] = copy(v) end
         apply()
-        drawSample()
         refresh()
     end)
     reset:SetPoint("TOPLEFT", 0, -150)
     local note = Theme:Text(inspector, nil, C.dimmer, "hint")
     note:SetPoint("TOPLEFT", 0, -184)
-    note:SetWidth(600)
+    note:SetWidth(CANVAS_W)
     note:SetJustifyH("LEFT")
     note:SetWordWrap(true)
     note:SetText(L("Die Probe hat die Höhe der echten Zeile; was über die Zeile hinausragt, schneidet Blizzard ab. Zeilenhöhe, Fenstergröße und Anzahl der Zeilen bleiben in Blizzards Edit Mode. Texte und Werte schreibt Blizzard."))
 
-    local groups = { icon = { iconShow, iconSide, iconSize, setLabel, iconSet }, bar = { barMode, barH, barGap },
+    local groups = { icon = { iconSide, iconSize, setLabel, iconSet }, bar = { barMode, barH, barGap },
         name = { textSize, first }, value = { textSize } }
     local mainOnly = { [setLabel] = true, [iconSet] = true, [first] = true }
     refresh = function()
@@ -552,8 +892,7 @@ local function build()
         on:Refresh()
         for _, list in pairs(groups) do for _, c in ipairs(list) do c:Hide() end end
         hint:SetShown(picked == nil)
-        local labels = { icon = "Symbol", bar = "Balken", name = "Name", value = "Wert" }
-        title:SetText(L(picked and labels[picked] or "Element"))
+        title:SetText(L(picked and LABELS[picked] or "Element"))
         for _, c in ipairs(groups[picked] or {}) do
             if not (mainOnly[c] and view ~= "row") then
                 c:Show()
@@ -561,9 +900,13 @@ local function build()
             end
         end
         barH:SetShown(picked == "bar" and row().bar.mode ~= "full")
+        afterDraw()
     end
-    win:HookScript("OnShow", function() drawSample() refresh() end)
-    ns.UI.ArrowKeys(win, D.Nudge)
+    win:HookScript("OnShow", function()
+        resetHistory()
+        drawSample()
+        refresh()
+    end)
 end
 
 -- Arrow keys: a picked name or value 1 px (Shift: 10 px).
@@ -573,7 +916,6 @@ function D.Nudge(dx, dy)
     e.x, e.y = (e.x or 0) + dx, (e.y or 0) + dy
     touch()
     apply()
-    drawSample()
     refresh()
     return true
 end
@@ -589,6 +931,7 @@ end
 function D._state()  -- tests
     return win, boxes, function(k) picked = k end, dropText, function(v)
         view = v
+        resetHistory()
         drawSample()
         refresh()
     end, sampleIcon

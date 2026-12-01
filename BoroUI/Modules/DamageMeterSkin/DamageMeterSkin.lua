@@ -73,8 +73,11 @@ local function applyWindow(win)
     local w = windows[win]
     if not w then return end
     local o = DMS.Config()
+    local card = o.chrome ~= "flat"
     local p = C.pitch
-    w.headFill:SetVertexColor(p[1], p[2], p[3], o.header == "clear" and 0 or (o.headerAlpha or 0.96))
+    -- On the card the head is a light band over it (like the minimap's head), flat a dark one.
+    local headA = o.header == "clear" and 0 or (card and math.min(0.5, o.headerAlpha or 0.5) or (o.headerAlpha or 0.96))
+    w.headFill:SetVertexColor(p[1], p[2], p[3], headA)
     local line = o.headLine or "hair"
     w.hair:SetShown(o.header ~= "clear" and line ~= "none")
     local lc = line == "accent" and C.gold or C.hairStrong
@@ -82,14 +85,24 @@ local function applyWindow(win)
     Theme:SetRole(w.title, "headline", C.text, o.titleSize)
     if o.titleFont == "body" then w.title:SetFont(Theme.bodyBold, o.titleSize, Theme:Flags("")) end
     if w.border then
-        w.border:SetShown(o.border)
-        w.borderPlate:SetRing(o.borderColor == "accent" and C.gold or C.hairStrong)
+        w.border:SetShown(o.border or card)
+        local ring = o.borderColor == "accent" and C.gold or C.hairStrong
+        w.borderPlate:SetRing(ring, (o.border == false) and 0 or nil)
+        -- The card: gradient at the alpha Blizzard gives its background (Edit Mode transparency).
+        if card then
+            w.borderPlate:SetFill(Theme.grad.lift1, w.bgAlpha or 1)
+        else
+            w.borderPlate:SetFill(C.comb, 0)
+        end
+        if w.borderPlate.lit then w.borderPlate.lit:SetShown(card and w.borderPlate.fill:IsShown()) end
     end
     if w.pill then w.pill:SetShown(o.sessionPill ~= false) end
+    for _, plate in ipairs(w.controls or {}) do plate:SetShown(card) end
     if w.background then
         local bg = o.windowBg == "pitch" and C.pitch or C.comb
-        -- Blizzard drives this texture's alpha from Edit Mode transparency; only the colour is ours.
-        w.background:SetColorTexture(bg[1], bg[2], bg[3], 1)
+        -- Blizzard drives this texture's alpha from Edit Mode transparency; only the colour is
+        -- ours. On the card the texture is clear and the card shows that alpha instead.
+        w.background:SetColorTexture(bg[1], bg[2], bg[3], card and 0 or 1)
     end
 end
 
@@ -119,7 +132,7 @@ local function skinTitleBar(win)
     -- DESIGN.md, Titelleiste: pitch with a hairline under it; the meter type is the field head
     -- (Anton 15), the session a pill in a well (like the fight choice in Borometer).
     local header = win.Header
-    local fill = win:CreateTexture(nil, "BACKGROUND", nil, 1)
+    local fill = win:CreateTexture(nil, "BORDER", nil, -2)  -- over the card (BACKGROUND)
     fill:SetTexture(Theme.bar)
     fill:SetAllPoints(header)
     local hair = Theme:Hairline(win, header, "bottom", C.hairStrong)
@@ -141,6 +154,22 @@ local function skinTitleBar(win)
     local minimize = win.MinimizeButton
     DMS.Tint(minimize:GetNormalTexture(), C.dim, true)
     DMS.Tint(minimize:GetPushedTexture(), C.amber, true)
+    -- Card style: the head buttons on small control plates (square, BoroUI's controls).
+    windows[win].controls = {}
+    for _, b in ipairs({ typeDropdown, win.SettingsDropdown, minimize }) do
+        if Skin.IsWidget(b) then
+            local wdt = b:GetWidth() or 0
+            local inset = wdt > 26 and math.floor((wdt - 22) / 2) or 0
+            local target = b == typeDropdown and (Skin.IsWidget(typeDropdown.Arrow) and typeDropdown.Arrow) or b
+            local plate = Theme:Plate(b, { anchor = target, radius = Theme.radius.control, grad = Theme.grad.lift2,
+                ring = C.ctlEdge, inset = b == typeDropdown and -2 or inset, layer = "BACKGROUND", base = -6 })
+            table.insert(windows[win].controls, plate)
+            if b.HookScript then
+                b:HookScript("OnEnter", function() plate:SetFill(Theme.grad.lift3) plate:SetRing(C.ctlEdgeHi) end)
+                b:HookScript("OnLeave", function() plate:SetFill(Theme.grad.lift2) plate:SetRing(C.ctlEdge) end)
+            end
+        end
+    end
 end
 
 local function skinSessionWindow(win)
@@ -153,11 +182,27 @@ local function skinSessionWindow(win)
     windows[win].background = container.Background
     DMS.Font(container.NotActive, "hint", C.dim)
 
-    -- Ring only, as an own frame under the container so it hides with the minimized window.
-    local edge = CreateFrame("Frame", nil, container)
-    edge:SetAllPoints(win)
-    windows[win].borderPlate = Theme:Plate(edge, { fill = C.comb, alpha = 0, ring = C.hairStrong, keepRing = true })
-    windows[win].border = edge
+    -- Card (style "card") or ring only (style "flat"), drawn on the window under the head band;
+    -- hidden with the minimized window (the container hides, the head stays).
+    local plate = Theme:Plate(win, { fill = C.comb, alpha = 0, ring = C.hairStrong, keepRing = true,
+        radius = Theme.radius.popover, lit = true })
+    windows[win].borderPlate = plate
+    local wanted = true
+    local function showCard() plate:SetShown(wanted and container:IsShown()) end
+    windows[win].border = { SetShown = function(_, on) wanted = on and true or false showCard() end }
+    container:HookScript("OnShow", showCard)
+    container:HookScript("OnHide", showCard)
+    -- The card follows the alpha Blizzard gives its background (Edit Mode transparency).
+    local bg = container.Background
+    if Skin.IsWidget(bg) then
+        windows[win].bgAlpha = bg:GetAlpha() or 1
+        hooksecurefunc(bg, "SetAlpha", function(_, a)
+            local w = windows[win]
+            if not w or type(a) ~= "number" or ns.IsSecret(a) then return end
+            w.bgAlpha = a
+            if DMS.Config().chrome ~= "flat" then w.borderPlate:SetFill(Theme.grad.lift1, a) end
+        end)
+    end
     applyWindow(win)
 
     -- InitEntry runs for every acquired, reused and local-player row, on every refresh.

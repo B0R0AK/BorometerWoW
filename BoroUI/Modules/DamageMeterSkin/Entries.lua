@@ -57,7 +57,11 @@ ns.Config:Register("meter", {
     valueFont = nil, valueColor = "white",       -- valueFont nil: numberFont decides; white | gold | row
     textEdge = nil,        -- outline | thick | shadow | none (nil: from the old `outline` switch)
     headerAlpha = 0.96, titleFont = "display", sessionPill = true,
-    windowBg = "comb",     -- comb | pitch
+    windowBg = "comb",     -- comb | pitch (style "flat")
+    -- Window style (redesign 01.12.2026: "passt so nicht ins BoroUI"): card = a BoroUI card with
+    -- gradient, light edge and soft shadow, the head a light band, the head buttons on control
+    -- plates; flat = the earlier flat colour.
+    chrome = "card",
     borderColor = "hair",  -- hair | accent
     breakdownAlpha = 0.95,
     -- Added 30.11.2026 (Visibility.lua): always | combat | group | fade; dimmed alpha; head always | hover.

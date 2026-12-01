@@ -3430,6 +3430,44 @@ test("choosing a base profile again puts its frames back on the role's places", 
     BorometerDB.profiles[name] = nil
 end)
 
+test("row designer: list, align, snap, hide texts, undo and redo", function()
+    local DMS = ns.DamageMeterSkin
+    local D = DMS.RowDesigner
+    local m = ns.Config:Get("meter")
+    D.Open()
+    local win, boxes, setPicked, _, setView = D._state()
+    setView("row")
+    assert(D.Align and D.Undo and D.Redo and D.ToggleShown, "tools built")
+    local x0 = m.row.value.x
+    setPicked("value")
+    D.Align("hcenter")
+    assert(m.row.value.point == "CENTER" and m.row.value.x == 0, "value centred: " .. tostring(m.row.value.point))
+    D.Align("top")
+    assert(m.row.value.point == "TOP", "value on top")
+    D.Undo()
+    assert(m.row.value.point == "CENTER", "undo: centred again")
+    D.Undo()
+    assert(m.row.value.point == "RIGHT" and m.row.value.x == x0, "undo: back where it was")
+    D.Redo()
+    assert(m.row.value.point == "CENTER", "redo")
+    assert(D.Snap(2) == 0 and D.Snap(7) == 8, "snap to the anchor and the grid")
+    D.ToggleShown("name")
+    assert(m.row.name.show == false, "name hidden")
+    local entry = dmWin.rows[1]
+    DMS.ApplyRows()
+    assert(entry.StatusBar.Name:GetAlpha() == 0, "hidden on the meter")
+    D.ToggleShown("name")
+    DMS.ApplyRows()
+    assert(entry.StatusBar.Name:GetAlpha() == 1, "back")
+    local d = ns.Config:Defaults("meter").row
+    for k, val in pairs(d) do
+        if type(val) == "table" then m.row[k] = {} for kk, vv in pairs(val) do m.row[k][kk] = vv end else m.row[k] = val end
+    end
+    DMS.ApplyRows()
+    setPicked(nil)
+    win:Hide()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

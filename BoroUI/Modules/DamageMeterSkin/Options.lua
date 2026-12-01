@@ -165,6 +165,8 @@ local function build()
         y = y - 8
 
         section("Fenster")
+        row("Stil", UI.Choice(panel, { { "card", "BoroUI-Karte" }, { "flat", "Flach" } },
+            getter("chrome"), setter("chrome"), onChange))
         row("Hintergrund", UI.Choice(panel, { { "comb", "Warm" }, { "pitch", "Schwarz" } },
             getter("windowBg"), setter("windowBg"), onChange))
         check("Rahmenlinie ums Fenster", "border")
