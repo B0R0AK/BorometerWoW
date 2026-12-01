@@ -2558,6 +2558,7 @@ test("dmskin: row designer for the breakdown, icon sets and first names", functi
     DMS.ApplyRows()
     local v = spell.StatusBar.Value.points[1]
     assert(v[1] == "TOPRIGHT" and v[4] == -12, "spell row placed by spellRow")
+    DMS.ApplyRowDesign(spell)
     assert(DMS.RealRow.spellRow.h == 18 and DMS.RealRow.spellRow.w == 200, "real breakdown row size for the sample")
     -- Icon set: class icon over the spec icon, Blizzard's back when switched off.
     local entry = dmWin.rows[1]
