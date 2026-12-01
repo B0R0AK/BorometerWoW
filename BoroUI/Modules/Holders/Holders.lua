@@ -23,6 +23,11 @@ local SPECS = {
         -- Above Blizzard's bag bar, which sits in the bottom right corner (tested 01.12.2026: on
         -- the corner itself the bag bar lay over it).
         pos = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56 }, size = { 300, 40 } },
+    -- Added 01.12.2026 (wish: "Taschenleiste auch durch BoroUI übernehmen"): Blizzard's bag bar in a
+    -- BoroUI frame, in the corner under the micro menu; moved with /boro unlock, its Edit Mode box
+    -- goes (Core/Holder.lua).
+    { key = "bagbar", frame = "BagsBar", label = "Taschenleiste", addon = "Blizzard_MainMenuBarBagButtons",
+        point = "BOTTOMRIGHT", pos = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8 }, size = { 240, 44 } },
 }
 M.SPECS = SPECS
 for _, s in ipairs(SPECS) do H:Register(s) end

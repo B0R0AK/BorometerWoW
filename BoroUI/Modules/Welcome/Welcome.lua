@@ -40,6 +40,7 @@ W.PRESETS = {
                 Unit_focus = { "CENTER", "CENTER", 420, -200, 2 },
                 Unit_pet = { "CENTER", "CENTER", -420, -350, 2 },
                 Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56, 2 },  -- above the bag bar
+                Holder_bagbar = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8, 2 },
             },
         },
     },
@@ -67,6 +68,7 @@ W.PRESETS = {
                 Unit_focus = { "CENTER", "CENTER", 270, -90, 2 },
                 Unit_pet = { "CENTER", "CENTER", -260, -250, 2 },
                 Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56, 2 },  -- above the bag bar
+                Holder_bagbar = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8, 2 },
                 Unit_party = { "BOTTOMLEFT", "BOTTOMLEFT", 24, 236, 2 },  -- above the chat
             },
         },
@@ -95,6 +97,7 @@ W.PRESETS = {
                 Unit_focus = { "CENTER", "CENTER", 280, -60, 2 },
                 Unit_pet = { "CENTER", "CENTER", -280, -225, 2 },
                 Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56, 2 },  -- above the bag bar
+                Holder_bagbar = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8, 2 },
                 Unit_boss = { "RIGHT", "RIGHT", -300, 140, 2 },
                 Unit_party = { "BOTTOMLEFT", "BOTTOMLEFT", 24, 236, 2 },  -- above the chat
             },
