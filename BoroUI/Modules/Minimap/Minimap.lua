@@ -376,6 +376,15 @@ end
 
 local function outside(pin, my, ms, band)
     if not pin:IsShown() then return false end
+    -- Pins placed by HereBeDragons (Questie, Zygor, TomTom) hang CENTER on the minimap with an
+    -- offset in its units: the offset says where they are, also when GetCenter gives nothing
+    -- (tested 01.12.2026: /boro minimap pins showed "dy -" for every Questie pin, none was hidden,
+    -- one stood over the head band).
+    local okP, p, rel, rp, _, oy = pcall(pin.GetPoint, pin, 1)
+    if okP and p == "CENTER" and rel == Minimap and rp == "CENTER" and type(oy) == "number" then
+        return math.abs(oy) > band
+    end
+    if not my then return false end
     local _, cy = pin:GetCenter()
     if not cy then return false end
     return math.abs(cy * pin:GetEffectiveScale() / ms - my) > band
@@ -417,7 +426,7 @@ local function checkPin(pin, wide, my, ms, band)
         if pinHidden[pin] then showPin(pin) end
         return
     end
-    local out = wide and my and outside(pin, my, ms, band) or false
+    local out = wide and outside(pin, my, ms, band) or false
     if out then
         hidePin(pin)
     elseif pinHidden[pin] then
@@ -480,8 +489,11 @@ function M:ReportPins()
         n = n + 1
         if n <= 15 then
             local _, cy = pin:GetCenter()
+            local okP, pp, prel, _, _, oy = pcall(pin.GetPoint, pin, 1)
+            local dy = (okP and pp == "CENTER" and prel == Minimap and type(oy) == "number") and ("%.0f"):format(oy)
+                or (cy and my and ("%.0f"):format(cy * pin:GetEffectiveScale() / ms - my)) or "-"
             P(("  %s %.0fx%.0f dy %s a%.2f %s"):format(tostring(pin:GetName() or "?"), pin:GetWidth() or 0,
-                pin:GetHeight() or 0, cy and my and ("%.0f"):format(cy * pin:GetEffectiveScale() / ms - my) or "-",
+                pin:GetHeight() or 0, dy,
                 pin:GetAlpha() or 0, (pinHidden[pin] and "versteckt" or "") .. (zgvHooked[pin] and " zygor" or "")))
         end
     end
