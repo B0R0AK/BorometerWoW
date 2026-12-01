@@ -720,7 +720,7 @@ local function buildOwnFrames()
     s.check("Leben als Text", fg("showHealth"), fs_("showHealth"), apply)
     s.check("Stufe", fg("showLevel"), fs_("showLevel"), apply)
     s.check("Kraft als Text (ab 8 px Kraftbalken)", fg("showPower"), fs_("showPower"), apply)
-    s.row("Anordnung", UI.Choice(f, { { "split", "Name links" }, { "reverse", "Name rechts" }, { "center", "Mitte" } },
+    s.row("Anordnung", UI.Choice(f, { { "split", "Name links" }, { "reverse", "Name rechts" }, { "center", "Mitte" }, { "tile", "Kachel" } },
         fg("layout"), fs_("layout"), apply))
     s.row("Schriftgröße", UI.Stepper(f, fg("textSize"), fs_("textSize"), 0, 20, 0.5,
         function(v) return v == 0 and L("Auto") or ("%s pt"):format(v) end, apply))
@@ -730,6 +730,13 @@ local function buildOwnFrames()
     s.check("Gruppe (ich und 1–4)", og("party"), os_("party"))
     s.check("Mich in der Gruppe zeigen", og("partySelf"), os_("partySelf"))
     s.check("Gruppenfenster immer zeigen, auch allein (mit mir)", og("partyAlways"), os_("partyAlways"))
+    -- Party as tiles like Blizzard's raid-style party frames.
+    s.row("Gruppe als", UI.Choice(f, { { "list", "Liste" }, { "tiles", "Kacheln" } }, og("partyStyle"), os_("partyStyle"), apply))
+    s.row("Kacheln", UI.Choice(f, { { "horizontal", "Nebeneinander" }, { "vertical", "Untereinander" } },
+        og("partyDir"), os_("partyDir"), apply))
+    s.row("Je Reihe", UI.Stepper(f, og("partyPerRow"), os_("partyPerRow"), 1, 5, 1, tostring, apply))
+    s.button("Wie Blizzards Raidfenster", 200, function() OF.ApplyTilePreset() s.refresh() end)
+    s.skip(32)
     -- Frames coloured by a dispellable debuff (Modules/OwnFrames/DispelGlow.lua).
     local function dg(k) return cfgGet("dispelglow", k) end
     local function ds(k) return cfgSet("dispelglow", k) end
@@ -750,14 +757,14 @@ local function buildOwnFrames()
         end, gs("mode"), gApply))
     s.row("Debuffs je Zeile", UI.Stepper(f, gg("max"), gs("max"), 1, 8, 1, tostring, gApply))
     s.row("Debuff-Größe", UI.Stepper(f, gg("size"), gs("size"), 12, 36, 1, px, gApply))
-    s.row("Debuffs an der Seite", UI.Choice(f, { { "right", "Rechts" }, { "left", "Links" } }, gg("side"), gs("side"), gApply))
+    s.row("Debuffs an der Seite", UI.Choice(f, { { "right", "Rechts" }, { "left", "Links" }, { "inside", "Innen" } }, gg("side"), gs("side"), gApply))
     local function bg(k) return cfgGet("groupbuffs", k) end
     local function bs(k) return cfgSet("groupbuffs", k) end
     s.check("Buffs an der Gruppe zeigen", bg("enabled"), bs("enabled"), gApply)
     s.check("Nur meine Buffs (HoTs, Schilde)", bg("onlyMine"), bs("onlyMine"), gApply)
     s.row("Buffs je Zeile", UI.Stepper(f, bg("max"), bs("max"), 1, 8, 1, tostring, gApply))
     s.row("Buff-Größe", UI.Stepper(f, bg("size"), bs("size"), 12, 36, 1, px, gApply))
-    s.row("Buffs an der Seite", UI.Choice(f, { { "left", "Links" }, { "right", "Rechts" } }, bg("side"), bs("side"), gApply))
+    s.row("Buffs an der Seite", UI.Choice(f, { { "left", "Links" }, { "right", "Rechts" }, { "inside", "Innen" } }, bg("side"), bs("side"), gApply))
     s.check("Gruppe auch im Schlachtzug zeigen", og("partyInRaid"), os_("partyInRaid"))
     s.check("Bossfenster (1–5)", og("boss"), os_("boss"))
     s.row("Abstand untereinander", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 40, 1, px, apply))

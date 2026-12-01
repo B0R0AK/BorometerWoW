@@ -52,6 +52,9 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     -- (the empty part) comb | pitch | loss (dark red); power type | accent; bar texture.
     colorMode = nil, fixedColor = "jade", lane = "comb", powerColor = "type", barTexture = "flat",
     pet = true, party = true, partyInRaid = false, partySelf = true, partyAlways = false, boss = true, groupGap = 8,
+    -- Party as tiles like Blizzard's raid-style party frames (wish 01.12.2026): list | tiles,
+    -- tiles side by side (horizontal) or stacked (vertical), how many per line.
+    partyStyle = "list", partyDir = "horizontal", partyPerRow = 5,
     -- Heal prediction (wish 01.12.2026): incoming heals (own and others') and heal absorbs.
     healPrediction = true,
     -- Threat (wish 01.12.2026, "Aggro auf Einheitenfenster sehen"): a coloured edge in Blizzard's
@@ -387,6 +390,13 @@ local function layout(f)
         end
         f.name:SetPoint("RIGHT", f.health, "RIGHT", -70, 0)
         f.name:SetJustifyH("LEFT")
+    elseif lay == "tile" then
+        -- Tile (raid style): name centred near the top, health centred near the bottom.
+        f.name:SetPoint("TOPLEFT", f.health, "TOPLEFT", 4, -4)
+        f.name:SetPoint("TOPRIGHT", f.health, "TOPRIGHT", -4, -4)
+        f.name:SetJustifyH("CENTER")
+        f.hpText:SetPoint("BOTTOM", f.health, "BOTTOM", 0, 4)
+        f.level:SetPoint("TOPLEFT", f.health, "TOPLEFT", 2, -2)
     elseif lay == "center" then
         f.name:SetPoint("LEFT", f.health, "LEFT", 6, 0)
         f.name:SetPoint("RIGHT", f.health, "RIGHT", -6, 0)
@@ -451,7 +461,32 @@ function M.PlaceInGroup(f, u)
     local gap = cfg().groupGap or 8
     local h = o.health + (o.power > 0 and (o.power + 1) or 0) + 4
     f:ClearAllPoints()
+    if u.group == "party" and cfg().partyStyle == "tiles" then
+        -- Tiles in lines of partyPerRow, side by side or stacked.
+        local per = math.max(1, cfg().partyPerRow or 5)
+        local i = u.index - 1
+        local along, across = i % per, math.floor(i / per)
+        local col, row = along, across
+        if cfg().partyDir == "vertical" then col, row = across, along end
+        f:SetPoint("TOPLEFT", a, "TOPLEFT", col * (o.width + gap), -row * (h + gap))
+        return
+    end
     f:SetPoint("TOPLEFT", a, "TOPLEFT", 0, -(u.index - 1) * (h + gap))
+end
+
+-- Preset "Kacheln wie Blizzards Raidfenster": square-ish tiles, name centred on top, health
+-- under it, debuffs inside at the bottom left, own buffs inside at the top right.
+function M.ApplyTilePreset()
+    local c = cfg()
+    c.partyStyle = "tiles"
+    local p = M.FrameConfig("party")
+    p.width, p.health, p.power = 92, 46, 4
+    p.layout, p.showName, p.showHealth, p.showLevel, p.textSize = "tile", true, true, false, 0
+    local d, b = ns.Config:Get("groupdebuffs"), ns.Config:Get("groupbuffs")
+    d.side, d.size, d.max = "inside", 16, 3
+    b.side, b.size, b.max = "inside", 14, 3
+    M:Apply()
+    if M.GroupAuras then M.GroupAuras.Apply() end
 end
 
 -- Macro condition of a party row: a member shows while it exists, the player's own row while in

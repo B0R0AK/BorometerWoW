@@ -117,6 +117,20 @@ local function place(kind, key)
     local F = AnchorUtil.FlowDirection
     h:ClearAllPoints()
     h:SetSize(o.max * (o.size + o.spacing), o.size)
+    if o.side == "inside" then
+        -- Inside the tile: debuffs at the bottom left, buffs at the top right.
+        local pt = kind == "debuffs" and "BOTTOMLEFT" or "TOPRIGHT"
+        local dx, dy = kind == "debuffs" and 3 or -3, kind == "debuffs" and 3 or -3
+        h:SetPoint(pt, f, pt, dx, dy)
+        h:SetFrameLevel(f:GetFrameLevel() + 7)
+        c:SetFlowLayoutAnchorPoint(pt)
+        c:SetFlowLayoutGrowthDirection(kind == "debuffs" and F.Right or F.Left, kind == "debuffs" and F.Up or F.Down)
+        c:SetFlowLayoutMaximumLineSize(o.max * (o.size + o.spacing) + 0.5)
+        c:ClearAllPoints()
+        c:SetPoint(pt, h, pt, 0, 0)
+        h:SetShown(o.enabled and true or false)
+        return
+    end
     local left = o.side == "left"
     -- When both kinds share a side, the buffs sit after the debuffs.
     local after = 4

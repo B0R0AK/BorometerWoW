@@ -1485,6 +1485,19 @@ test("designer: typed position moves the selected element, grid shows only while
     ns.Config:Get("movers").Unit_player = nil
 end)
 
+test("party tiles: preset like Blizzard's raid frames, tiles side by side, auras inside", function()
+    local OF = ns.OwnFramesModule
+    OF.ApplyTilePreset()
+    assert(ns.Config:Get("ownframes").partyStyle == "tiles" and OF.FrameConfig("party").layout == "tile")
+    local f2 = BorometerUnit_party1  -- index 2 (after the own row)
+    local p = f2.points and f2.points[1]
+    assert(p and p[4] > 0 and p[5] == 0, "second tile beside the first")
+    ns.Config:Get("ownframes").partyStyle = "list"
+    OF.FrameConfig("party").layout = "split"
+    ns.Config:Get("groupdebuffs").side, ns.Config:Get("groupbuffs").side = "right", "left"
+    OF:Apply()
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")
