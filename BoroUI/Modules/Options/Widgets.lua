@@ -108,7 +108,19 @@ function UI.Check(parent, width, label, get, set, onChange)
     -- The check mark is drawn (two strokes), not a font glyph (design revision 01.12.2026).
     local check = CreateFrame("Frame", nil, box)
     check:SetAllPoints(box)
-    for _, st in ipairs({ { 4.2, -2.4, -0.6, -48 }, { 8, 1.4, 0.6, 52 } }) do
+    -- Blizzard's check mark picture where the client has it: the two rotated strokes still left a
+    -- stray bar beside some boxes, depending on where the box fell on the pixel grid (tested
+    -- 01.12.2026). Tinted to lite ink; the strokes stay as the fallback.
+    local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("common-icon-checkmark")
+    if atlas then
+        local tx = check:CreateTexture(nil, "OVERLAY")
+        tx:SetAtlas("common-icon-checkmark")
+        tx:SetSize(12, 12)
+        tx:SetPoint("CENTER", 0, 0)
+        tx:SetDesaturated(true)
+        tx:SetVertexColor(C.lite[1], C.lite[2], C.lite[3], 1)
+    end
+    for _, st in ipairs(atlas and {} or { { 4.2, -2.4, -0.6, -48 }, { 8, 1.4, 0.6, 52 } }) do
         local tx = check:CreateTexture(nil, "OVERLAY")
         tx:SetTexture(Theme.bar)
         tx:SetSize(st[1], 1.8)

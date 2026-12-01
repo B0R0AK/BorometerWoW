@@ -542,3 +542,4 @@
 - Einstellungen: Der Schieber rechts lief nach dem Zuklappen einer Karte über das Fenster hinaus; die Seite rollt jetzt zurück in ihren Bereich.
 - Einstellungen: Der Rand nicht angehakter Kästchen ist deutlich heller (Kontrollkante statt Haarlinie), damit sie auf den dunklen Karten sichtbar sind; Aktionsleisten → „Leiste“ ist eine Auswahlliste (neun Knöpfe ragten über die Karte).
 - Schadensmeter-Einstellungen: Der Schalter „Fenster 1 unten rechts über dem Mikromenü“ sagt jetzt, dass er nur mit BoroUIs Meter-Rahmen wirkt (Blizzard-Rahmen → Damage Meter).
+- Einstellungen: Haken in Kästchen sind jetzt Blizzards Häkchen-Grafik in heller Schrift (die zwei gedrehten Striche ließen je nach Lage einen Strich neben dem Kästchen stehen); die alte Trennlinie in der Details-Karte der Meter-Seite ist weg.
