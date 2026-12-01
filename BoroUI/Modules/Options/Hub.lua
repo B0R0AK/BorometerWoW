@@ -316,9 +316,11 @@ local function onExitEditMode()
     if ns.Mover:IsUnlocked() then ns.Mover:SetUnlocked(false) end
 end
 
--- A BoroUI button at Blizzard's game menu (Escape; wish 01.12.2026). Blizzard's own menu buttons
+-- A BoroUI button in Blizzard's game menu (Escape; wish 01.12.2026). Blizzard's own menu buttons
 -- come from a pool that InitButtons refills; adding one there from an addon would taint pooled
--- buttons that later become Logout or Exit. So the button is BoroUI's own, under the menu card.
+-- buttons that later become Logout or Exit. So the button is BoroUI's own: the menu (a vertical
+-- layout frame) is made taller after each of its layouts, and the button sits in that room at the
+-- bottom of the card (tested 01.12.2026: below the card it looked stuck on).
 local function gameMenuButton()
     local menu = GameMenuFrame
     if not ns.Skin.IsWidget(menu) or Hub.gameMenuButton then return end
@@ -327,9 +329,22 @@ local function gameMenuButton()
         if HideUIPanel then HideUIPanel(menu) else menu:Hide() end
         ns.Settings:Open()
     end)
-    b:SetHeight(28)
-    b:SetPoint("TOP", menu, "BOTTOM", 0, -6)
     Hub.gameMenuButton = b
+    local ROOM = 14
+    local function fit()
+        -- Size like Blizzard's buttons (first one of the pool), room below the last one.
+        local first = type(menu.buttons) == "table" and menu.buttons[1]
+        local w = first and first.GetWidth and first:GetWidth() or 200
+        local h = first and first.GetHeight and first:GetHeight() or 28
+        if w and w > 20 then b:SetWidth(w) end
+        if h and h > 10 then b:SetHeight(h) end
+        b:ClearAllPoints()
+        b:SetPoint("BOTTOM", menu, "BOTTOM", 0, (menu.bottomPadding or 34) - 4)
+        local height = menu:GetHeight() or 0
+        if height > 0 then menu:SetHeight(height + (b:GetHeight() or 28) + ROOM) end
+    end
+    if type(menu.Layout) == "function" then hooksecurefunc(menu, "Layout", fit) end
+    fit()
 end
 
 ns.Events:Register("PLAYER_LOGIN", Hub, function()
