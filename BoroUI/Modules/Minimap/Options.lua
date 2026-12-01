@@ -134,6 +134,7 @@ local function build()
     y = y - 26
     row("Größe der Karte", UI.Stepper(panel, getter("mapSize"), setter("mapSize"), 120, 480, 10, px, onChange))
     row("Skalierung", UI.Stepper(panel, getter("mapScale"), setter("mapScale"), 0.5, 2, 0.05, pct, onChange))
+    row("Symbole auf der Karte", UI.Stepper(panel, getter("iconScale"), setter("iconScale"), 0.6, 2, 0.05, pct, onChange))
     local mover = UI.Button(panel, "Verschieben", 120, function()
         if ns.Hub then ns.Hub:ToggleMovers() end
     end)
@@ -145,6 +146,8 @@ local function build()
     row("Höhe der Kopfleiste", UI.Stepper(panel, getter("headHeight"), setter("headHeight"), 18, 40, 1, px, onChange))
     row("Schrift des Zonennamens", UI.Dropdown(panel, 200, fontChoices, getter("zoneFont"), setter("zoneFont"), onChange,
         function(k) return ns.Look:FontPath(k) end))
+    row("Zonenname", UI.Choice(panel, { { "side", "Neben den Knöpfen" }, { "center", "Mittig" } },
+        getter("zoneAlign"), setter("zoneAlign"), onChange))
     row("Größe des Zonennamens", UI.Stepper(panel, getter("zoneSize"), setter("zoneSize"), 10, 24, 0.5, pt, onChange))
     row("Farbe des Zonennamens", UI.Choice(panel, { { "pvp", "PvP-Farbe" }, { "text", "Hell" }, { "accent", "Akzent" } },
         getter("zoneColor"), setter("zoneColor"), onChange))

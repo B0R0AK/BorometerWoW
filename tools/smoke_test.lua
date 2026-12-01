@@ -2313,6 +2313,20 @@ test("minimap options: wide shape crops via mask and hit rect, switches hide and
         -- Own frame: the map lives in Borometer's holder, Edit Mode's box is not touched.
         assert(Minimap:GetParent() == ns.MinimapTakeover:Holder(), "map in Borometer's frame")
         assert(MinimapCluster.alpha == 0, "Blizzard's cluster invisible")
+        -- Icons on the map: scaled map, size divided by the same factor (same pixels).
+        o.iconScale = 1.5
+        ns.MinimapTakeover:Layout(0)
+        assert(Minimap:GetScale() == 1.5 and math.abs(size[1] * 1.5 - (o.mapSize or 220)) < 0.01,
+            "map icons 150 %, map the same size")
+        o.iconScale = 1
+        ns.MinimapTakeover:Layout(0)
+        -- Zone name in the middle of the head band.
+        o.zoneAlign = "center"
+        mm:Apply()
+        local zp = MinimapZoneText and MinimapZoneText.points and MinimapZoneText.points[1]
+        assert(not zp or zp[1] == "CENTER", "zone name centred")
+        o.zoneAlign = "side"
+        mm:Apply()
     else
         assert(sel.points[1][2] == (mm.head or mm.border) and sel.points[2][2] == mm.border, "Edit Mode box on our card")
         assert(insets[1] == 40 and insets[2] == -20 and insets[3] == -40 and insets[4] == 200, "clamp follows the box")

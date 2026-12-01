@@ -998,3 +998,7 @@ T["%s ist geladen und übernimmt „%s“. BoroUIs Einstellungen dafür sind aus
 T["BoroUI-Modul ausschalten und neu laden"] = "Switch BoroUI's module off and reload"
 T["Trotzdem anzeigen"] = "Show anyway"
 T["Details!: Einstellungen"] = "Details!: options"
+T["Symbole auf der Karte"] = "Icons on the map"
+T["Zonenname"] = "Zone name"
+T["Neben den Knöpfen"] = "Beside the buttons"
+T["Mittig"] = "Centred"

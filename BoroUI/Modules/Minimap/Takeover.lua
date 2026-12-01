@@ -27,12 +27,18 @@ function T:Layout(head)
     local keep = (ns.Theme.minimapShape[o.shape] or ns.Theme.minimapShape.square).keep
     if not o.square then keep = 1 end
     head = head or 0
-    Minimap:SetSize(size, size)
+    -- Icons on the map (wish 01.12.2026: "Icons auf der Minimap größer/kleiner"): the game draws
+    -- the map's icons at a fixed size in the minimap's own units while the map fills the frame.
+    -- A minimap scaled by k and sized 1/k covers the same pixels with the same map, its icons
+    -- k times as big.
+    local k = math.max(0.6, math.min(2, o.iconScale or 1))
+    Minimap:SetScale(k)
+    Minimap:SetSize(size / k, size / k)
     holder:SetSize(size + 6, size * keep + 6 + head)
     Minimap:ClearAllPoints()
     -- The head band takes its height above the map, or below it (headPos "bottom").
     local below = o.headPos == "bottom"
-    Minimap:SetPoint("CENTER", holder, "CENTER", 0, below and head / 2 or -head / 2)
+    Minimap:SetPoint("CENTER", holder, "CENTER", 0, (below and head / 2 or -head / 2) / k)
     holder:SetScale(math.max(0.5, math.min(2, o.mapScale or 1)))
     -- Keep the whole square on screen: the game draws a minimap that reaches past the screen edge
     -- shifted, which left an empty stripe (tested 30.11.2026). Insets widen the clamp rect.

@@ -31,6 +31,9 @@ ns.Config:Register("minimap", {
     combatMode = "none",    -- none | fade | hide (in combat)
     combatAlpha = 0.3,
     instanceMode = "none",  -- none | fade | hide (in dungeons and raids)
+    -- Added 01.12.2026 (wish: zone name in the middle, map icons bigger or smaller):
+    zoneAlign = "side",     -- side (beside the tracking button) | center (middle of the head band)
+    iconScale = 1,          -- size of the icons on the map (own frame only; Takeover.lua)
 })
 
 -- Head band of the map card (tracking, zone, clock, calendar, compartment); height from settings.
@@ -430,8 +433,10 @@ local function applyShape()
             crop = (Minimap:GetHeight() or 0) * (1 - keep) / 2
         end
         border:ClearAllPoints()
-        border:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -3, 3 - crop)
-        border:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 3, -3 + crop)
+        -- The rim stays 3 px also when the map is scaled for its icons (iconScale).
+        local e = 3 / math.max(0.1, Minimap:GetScale() or 1)
+        border:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -e, e - crop)
+        border:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", e, -e + crop)
         Minimap:SetHitRectInsets(0, 0, crop, crop)
         mask()
         placeDiel()
@@ -540,11 +545,33 @@ local function layoutHead()
         -- an ellipsis instead of running under the clock (tested 30.11.2026).
         if Skin.IsWidget(MinimapZoneText) and Skin.IsWidget(zone) then
             MinimapZoneText:ClearAllPoints()
-            MinimapZoneText:SetPoint("LEFT", zone, "LEFT", 2, 0)
-            MinimapZoneText:SetPoint("RIGHT", zone, "RIGHT", -2, 0)
             MinimapZoneText:SetHeight(HEAD() - 4)
             MinimapZoneText:SetWordWrap(false)
-            MinimapZoneText:SetJustifyH(ns.Config:Get("minimap").headMirror and "RIGHT" or "LEFT")
+            if ns.Config:Get("minimap").zoneAlign == "center" and head then
+                -- In the middle of the whole band (wish 01.12.2026), as wide as the band leaves
+                -- free between the buttons on both sides, so it never runs under the clock.
+                local w = head:GetWidth() or 0
+                local reserve = 0
+                for _, f in ipairs({ tracking, right }) do
+                    if Skin.IsWidget(f) and f:IsShown() then
+                        local fl, fr, hl, hr = f:GetLeft(), f:GetRight(), head:GetLeft(), head:GetRight()
+                        if fl and fr and hl and hr then
+                            -- The buttons have their own scale (headItemScale).
+                            local k = f:GetEffectiveScale() / head:GetEffectiveScale()
+                            fl, fr = fl * k, fr * k
+                            reserve = math.max(reserve, fr - hl, hr - fl)
+                        end
+                    end
+                end
+                if reserve <= 0 or reserve > w / 2 then reserve = 80 end
+                MinimapZoneText:SetPoint("CENTER", head, "CENTER", 0, 0)
+                MinimapZoneText:SetWidth(math.max(60, w - 2 * (reserve + 4)))
+                MinimapZoneText:SetJustifyH("CENTER")
+            else
+                MinimapZoneText:SetPoint("LEFT", zone, "LEFT", 2, 0)
+                MinimapZoneText:SetPoint("RIGHT", zone, "RIGHT", -2, 0)
+                MinimapZoneText:SetJustifyH(ns.Config:Get("minimap").headMirror and "RIGHT" or "LEFT")
+            end
         end
     end)
 end
