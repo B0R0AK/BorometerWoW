@@ -113,6 +113,7 @@ local function build()
             function(v) return ("%d\194\160px"):format(v) end, onChange))
         check("Farbkante links zeigen", "edge")
         check("Metallglanz auf der Füllung", "sheen")
+        check("Runde Balken", "barRound")
         y = y - 8
 
         section("Zeilen-Layout")
@@ -174,6 +175,8 @@ local function build()
         section("Fenster")
         row("Stil", UI.Choice(panel, { { "card", "BoroUI-Karte" }, { "bare", "Nur Kopf" }, { "flat", "Flach" } },
             getter("chrome"), setter("chrome"), onChange))
+        row("Deckkraft", UI.Stepper(panel, getter("cardAlpha"), setter("cardAlpha"), 0, 1, 0.05,
+            function(v) return v <= 0 and L("Durchsichtig") or pct(v) end, onChange))
         row("Hintergrund", UI.Choice(panel, { { "comb", "Warm" }, { "pitch", "Schwarz" } },
             getter("windowBg"), setter("windowBg"), onChange))
         check("Rahmenlinie ums Fenster", "border")

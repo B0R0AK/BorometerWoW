@@ -1074,3 +1074,4 @@ T["Symbol und Balken liegen am Rand der Zeile; ihre Größe steht unten."] = "Ic
 T["Nur Kopf"] = "Head only"
 T["Vorlage „Streifen“"] = "Template “Strip”"
 T["Vorlage"] = "Template"
+T["Runde Balken"] = "Round bars"

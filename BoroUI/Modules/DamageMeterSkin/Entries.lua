@@ -48,7 +48,9 @@ ns.Config:Register("meter", {
     border = true,         -- hairline ring around the window
     link = {},             -- [2], [3]: below | above | right | left | nil (Link.lua)
     linkGap = 0,
-    corner = false,        -- window 1 bottom right above the micro menu (DamageMeterSkin.lua)
+    corner = false,
+    barRound = false,      -- rounded bar ends (fill and lane), wish 01.12.2026
+    cardAlpha = 1,         -- the window's background on top of Edit Mode's transparency        -- window 1 bottom right above the micro menu (DamageMeterSkin.lua)
     -- Added 30.11.2026 (wish: more settings for every element):
     barTexture = "flat",   -- flat | gradient | a LibSharedMedia status bar
     laneAlpha = 1,         -- the lane (track) under the fill
@@ -137,7 +139,18 @@ local function restyle(entry)
     local track = bar.Background
     -- The lane (Bahn): comb, opaque by default, so the row reads as one plate with its fill on it.
     local p = cfg().laneColor == "pitch" and C.pitch or C.comb
-    track:SetColorTexture(p[1], p[2], p[3], cfg().laneAlpha or 1)
+    local round = cfg().barRound and Theme.shape[5]
+    if round then
+        -- Rounded lane: the same round shape, tinted.
+        track:SetTexture(round.fill)
+        track:SetTextureSliceMargins(round.margin, round.margin, round.margin, round.margin)
+        track:SetTextureSliceMode(Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched or 0)
+        track:SetVertexColor(p[1], p[2], p[3], cfg().laneAlpha or 1)
+    else
+        track:SetTextureSliceMargins(0, 0, 0, 0)
+        track:SetVertexColor(1, 1, 1, 1)
+        track:SetColorTexture(p[1], p[2], p[3], cfg().laneAlpha or 1)
+    end
     track:ClearAllPoints()
     track:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
     track:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
@@ -213,10 +226,23 @@ local function paint(entry, color)
     -- so its anchors and our sheen lines stay; gradient = lighter top, darker foot.
     local fill = entry.StatusBar:GetStatusBarTexture()
     local tex = ns.Look and ns.Look:BarPath(o.barTexture) or Theme.bar
+    -- Rounded ends: the fill takes BoroUI's round shape as a nine-slice (the ends keep their curve
+    -- whatever the length; the colour and gradient go on top as before).
+    local round = o.barRound and Theme.shape[5]
+    if round then tex = round.fill end
     if d.tex ~= tex then
         fill:SetTexture(tex)
+        if round then
+            fill:SetTextureSliceMargins(round.margin, round.margin, round.margin, round.margin)
+            fill:SetTextureSliceMode(Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched or 0)
+        elseif d.round5 then
+            fill:SetTextureSliceMargins(0, 0, 0, 0)
+        end
+        d.round5 = round and true or nil
         d.tex = tex
     end
+    d.sheenTop:SetShown(o.sheen and not round)
+    d.sheenBottom:SetShown(o.sheen and not round)
     if o.barTexture == "fade" or o.barTexture == "gradient" then
         -- Colour objects kept per row (no new objects per paint).
         d.c1 = d.c1 or CreateColor(0, 0, 0, 1)
@@ -239,7 +265,11 @@ local function paint(entry, color)
     d.edge:SetWidth(o.edgeWidth or 3)
     if o.laneColor == "row" then
         local lane = DMS.Mix(c, 0.22)
-        entry.StatusBar.Background:SetColorTexture(lane[1], lane[2], lane[3], o.laneAlpha or 1)
+        if o.barRound then
+            entry.StatusBar.Background:SetVertexColor(lane[1], lane[2], lane[3], o.laneAlpha or 1)
+        else
+            entry.StatusBar.Background:SetColorTexture(lane[1], lane[2], lane[3], o.laneAlpha or 1)
+        end
     end
     if d.iconFrame then
         local style = o.iconStyle or "frame"
@@ -254,8 +284,8 @@ local function paint(entry, color)
     d.edge:SetVertexColor(edgeColor[1], edgeColor[2], edgeColor[3], 1)
     d.edge:SetShown(o.edge or goldEdge)
     d.wash:SetShown(me and (o.self == "wash" or o.self == "both"))
-    d.sheenTop:SetShown(o.sheen)
-    d.sheenBottom:SetShown(o.sheen)
+    d.sheenTop:SetShown(o.sheen and not o.barRound)
+    d.sheenBottom:SetShown(o.sheen and not o.barRound)
 
     -- Fonts: names in the text face (semibold) by default, values in Anton or in the text face;
     -- each with its own face and ink. Ink "row" is the row colour lifted towards white.

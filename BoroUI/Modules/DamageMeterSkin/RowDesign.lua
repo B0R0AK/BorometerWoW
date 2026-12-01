@@ -648,11 +648,11 @@ function D.Preset(which)
     local r = o.row
     r.on = true
     r.icon = { show = true, side = "left", size = 0 }
-    r.bar = { mode = "bottom", h = 8, gap = 6 }
+    r.bar = { mode = "bottom", h = 10, gap = 6 }
     r.name = { point = "TOPLEFT", x = 1, y = -1, fromBar = true }
     r.value = { point = "TOPRIGHT", x = -1, y = -1, fromBar = true }
     o.iconStyle, o.chrome, o.edge, o.sheen = "round", "bare", false, true
-    o.laneColor, o.laneAlpha, o.textEdge = "pitch", 0.85, "shadow"
+    o.laneColor, o.laneAlpha, o.textEdge, o.barRound = "pitch", 0.85, "shadow", true
     apply()
     if DMS.ApplyAll then DMS.ApplyAll() end
     if refresh then refresh() end

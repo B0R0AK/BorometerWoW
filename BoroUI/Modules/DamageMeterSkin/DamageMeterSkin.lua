@@ -93,7 +93,7 @@ local function applyWindow(win)
         w.borderPlate:SetRing(ring, (o.border == false) and 0 or nil)
         -- The card: gradient at the alpha Blizzard gives its background (Edit Mode transparency).
         if card then
-            w.borderPlate:SetFill(Theme.grad.lift1, w.bgAlpha or 1)
+            w.borderPlate:SetFill(Theme.grad.lift1, (w.bgAlpha or 1) * (o.cardAlpha or 1))
         else
             w.borderPlate:SetFill(C.comb, 0)
         end
@@ -107,7 +107,7 @@ local function applyWindow(win)
         local bg = o.windowBg == "pitch" and C.pitch or C.comb
         -- Blizzard drives this texture's alpha from Edit Mode transparency; only the colour is
         -- ours. On the card the texture is clear and the card shows that alpha instead.
-        w.background:SetColorTexture(bg[1], bg[2], bg[3], (card or bare) and 0 or 1)
+        w.background:SetColorTexture(bg[1], bg[2], bg[3], (card or bare) and 0 or (o.cardAlpha or 1))
     end
 end
 
@@ -210,7 +210,8 @@ local function skinSessionWindow(win)
             local w = windows[win]
             if not w or type(a) ~= "number" or ns.IsSecret(a) then return end
             w.bgAlpha = a
-            if DMS.Config().chrome ~= "flat" then w.borderPlate:SetFill(Theme.grad.lift1, a) end
+            local o = DMS.Config()
+            if o.chrome == "card" then w.borderPlate:SetFill(Theme.grad.lift1, a * (o.cardAlpha or 1)) end
         end)
     end
     applyWindow(win)
