@@ -27,7 +27,7 @@ local WINDOWS = {
     { "TabardFrame", UIPANELS },
     { "GuildRegistrarFrame", UIPANELS },
     { "PetitionFrame", UIPANELS },
-    { "TaxiFrame", UIPANELS },
+    { "TaxiFrame", UIPANELS, { keep = { "InsetBg" } } },  -- InsetBg is the flight map itself
     { "LootFrame", UIPANELS },
     { "AddonList", "Blizzard_AddOnList" },
     { "ChatConfigFrame", "Blizzard_ChatFrame" },

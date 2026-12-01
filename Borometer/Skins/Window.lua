@@ -174,6 +174,11 @@ function Skin.Window(frame, opts)
     for _, key in ipairs(opts.hide or {}) do Skin.Hide(frame[key]) end
     -- Template-less windows (Calendar, Achievements, Chat config) carry their art as own regions.
     if opts.strip or not templated then Skin.StripTextures(frame) end
+    -- Art that carries content stays (opts.keep): the flight map is drawn into TaxiFrame.InsetBg
+    -- (SetTaxiMap), which the art list hid (tested 01.12.2026: an empty flight map).
+    for _, key in ipairs(opts.keep or {}) do
+        if has(frame, key) then frame[key]:SetAlpha(1) end
+    end
 
     local plate
     if opts.fillAlpha == 0 then

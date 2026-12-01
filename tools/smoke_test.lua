@@ -778,6 +778,17 @@ test("mirror timer: breath bar is a Borometer card in shield blue after every se
     MirrorTimerContainer = nil
 end)
 
+test("flight master: the map texture (InsetBg) stays visible", function()
+    local f = CreateFrame("Frame")
+    f.InsetBg = w()
+    ns.Skin.Window(f, { keep = { "InsetBg" } })
+    assert(f.InsetBg.alpha == 1, "kept art shows")
+    local g = CreateFrame("Frame")
+    g.InsetBg = w()
+    ns.Skin.Window(g, {})
+    assert(g.InsetBg.alpha == 0, "other windows still lose it")
+end)
+
 test("windows: panel tab selection repaints through PanelTemplates hooks", function()
     local tab = FriendsFrameTab1
     PanelTemplates_DeselectTab(tab)
