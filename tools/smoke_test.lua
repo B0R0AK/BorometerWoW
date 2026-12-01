@@ -1719,6 +1719,25 @@ test("timer bars: three per frame, name and time switchable, debuff kind", funct
     OF:Apply()
 end)
 
+test("free colour: swatch sets a custom colour on a timer bar", function()
+    local OF = ns.OwnFramesModule
+    local got
+    ColorPickerFrame = { SetupColorPickerAndShow = function(_, info) got = info end, GetColorRGB = function() return 0.1, 0.2, 0.3 end,
+        GetPreviousValues = function() return 1, 1, 1 end, SetFrameStrata = function() end, SetToplevel = function() end,
+        Raise = function() end }
+    local o = OF.FrameConfig("player")
+    o.elements = { buffbar = { show = true, spell = 17 } }
+    local sw = ns.UI.ColorSwatch(UIParent, function() return o.elements.buffbar.rgb end, function(rgb)
+        o.elements.buffbar.rgb, o.elements.buffbar.color = rgb, "custom" end, function() OF:Apply() end)
+    sw.scripts.OnClick(sw)
+    got.swatchFunc()
+    local c = OF.EntryColor(o.elements.buffbar, "frost")
+    assert(c[1] == 0.1 and c[3] == 0.3, "custom colour used")
+    o.elements = nil
+    OF:Apply()
+    ColorPickerFrame = nil
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")

@@ -777,6 +777,8 @@ local function buildOwnFrames()
     s.row("Buff", spellBox)
     s.check("Nur meiner", function() return tint().mine ~= false end, ts("mine"), apply)
     s.row("Farbe", UI.Choice(f, OF.BUFFBAR_COLORS or {}, tg("color"), ts("color"), apply))
+    s.row("", UI.ColorSwatch(f, function() return tint().rgb end, function(rgb) tint().rgb, tint().color = rgb, "custom" end,
+        function() apply() s.refresh() end, function() return tint().color == "custom" end))
     s.row("Färbt", UI.Choice(f, OF.TINT_MODES or {}, tg("mode"), ts("mode"), apply))
 
     s.section("Weitere Fenster", "Ein- und Ausschalten wirkt nach /reload")

@@ -20,6 +20,7 @@ function UI.Button(parent, text, width, onClick)
     fs:SetPoint("CENTER", 0, 0)
     fs:SetText(L(text))
     b.label = fs
+    b.plate = plate
     b.hot = false
     -- Hover as in Skin.Hover: lift-3, stronger ring, gold hover tint, lite ink.
     local wash = Theme:Plate(b, { radius = R.control, fill = C.pickWash, ring = false, base = 1 })
@@ -310,6 +311,51 @@ local function popupFrame()
     popup:Hide()
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerDropdownList") end
     return popup
+end
+
+-- Free colour (wish 01.12.2026: "Farbe frei wählen"): a swatch button that opens Blizzard's
+-- colour picker. get() returns { r, g, b } or nil; set(rgb) stores it; live while dragging,
+-- Cancel restores the colour before. The swatch rings gold while the free colour is in use
+-- (active() says so).
+function UI.ColorSwatch(parent, get, set, onChange, active)
+    local b = UI.Button(parent, "Eigene Farbe", 130, nil)
+    b.label:ClearAllPoints()
+    b.label:SetPoint("LEFT", 30, 0)
+    local sw = b:CreateTexture(nil, "OVERLAY")
+    sw:SetSize(14, 14)
+    sw:SetPoint("LEFT", 9, 0)
+    local function current() return get() or { 1, 1, 1 } end
+    function b:Refresh()
+        local c = current()
+        sw:SetColorTexture(c[1], c[2], c[3], 1)
+        if b.plate and b.plate.SetRing then
+            b.plate:SetRing((active and active()) and C.gold or C.ctlEdge)
+        end
+    end
+    local function take(r, g, bl)
+        set({ r, g, bl })
+        b:Refresh()
+        if onChange then onChange() end
+    end
+    b:SetScript("OnClick", function()
+        local P = ColorPickerFrame
+        if not (P and P.SetupColorPickerAndShow) then return end
+        local c = current()
+        P:SetupColorPickerAndShow({
+            r = c[1], g = c[2], b = c[3], hasOpacity = false,
+            swatchFunc = function() take(P:GetColorRGB()) end,
+            cancelFunc = function()
+                local r, g, bl = P:GetPreviousValues()
+                if r then take(r, g, bl) end
+            end,
+        })
+        -- Above Borometer's dialogs (the designer sits on FULLSCREEN_DIALOG).
+        P:SetFrameStrata("FULLSCREEN_DIALOG")
+        P:SetToplevel(true)
+        P:Raise()
+    end)
+    b:Refresh()
+    return b
 end
 
 function UI.Dropdown(parent, width, choices, get, set, onChange, font)

@@ -31,6 +31,11 @@ OF.BAR_ELEMENTS = {
 OF.BUFFBARS = { buffbar = 1, buffbar2 = 2, buffbar3 = 3 }
 local BUFF_KEYS = { "buffbar", "buffbar2", "buffbar3" }
 OF.POWER2_TYPES = { { "mana", "Mana" }, { "class", "Klassenressource" } }
+-- Colour of a timer bar or tint: a named one, or the free colour ("custom", e.rgb).
+function OF.EntryColor(e, default)
+    if type(e) == "table" and e.color == "custom" and type(e.rgb) == "table" then return e.rgb end
+    return (OF.FIXED and OF.FIXED[(type(e) == "table" and e.color) or default]) or C.info
+end
 OF.BUFFBAR_KINDS = { { "buff", "Buff" }, { "debuff", "Debuff" } }
 OF.BUFFBAR_COLORS = { { "frost", "Frost" }, { "jade", "Jade" }, { "crimson", "Rot" }, { "smoke", "Rauch" },
     { "gold", "Gold" } }
@@ -218,7 +223,7 @@ local function buffHolder(f, e, key)
         btn.bmIcon:SetShown(showIcon)
         btn.bmBar:SetPoint("TOPLEFT", btn, "TOPLEFT", showIcon and (bh + 1) or 0, 0)
         btn.bmBar:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", showIcon and (bh + 1) or 0, 0)
-        local col = (OF.FIXED and OF.FIXED[en.color or "frost"]) or C.info
+        local col = OF.EntryColor(en, "frost")
         btn.bmBar:SetStatusBarColor(col[1], col[2], col[3])
         local fs = math.max(8, math.min(14, bh - 2))
         btn.bmName:SetFont(Theme.bodyBold, fs, Theme:Flags("OUTLINE"))

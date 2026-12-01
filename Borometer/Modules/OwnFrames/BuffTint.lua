@@ -25,7 +25,7 @@ local function cfgOf(f)
 end
 
 local function colorOf(t)
-    return (OF.FIXED and OF.FIXED[t.color or "gold"]) or C.gold
+    return OF.EntryColor(t, "gold")
 end
 
 -- Paint the button's two layers for the frame's setting.

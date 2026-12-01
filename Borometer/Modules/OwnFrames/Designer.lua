@@ -171,7 +171,7 @@ drawBox = function(el)
             b.fill:Show()
             local e = entry(el.key)
             local col = C.info
-            if OF.BUFFBARS[el.key] and e and e.color and OF.FIXED then col = OF.FIXED[e.color] or col end
+            if OF.BUFFBARS[el.key] and e and e.color and OF.EntryColor then col = OF.EntryColor(e, "frost") end
             b.fill:SetColorTexture(col[1], col[2], col[3], 0.55)
             b.text:SetFont(Theme.bodyBold, math.max(8, math.min(14, h * scale - 2)), "")
             local label = L(el.label)
@@ -462,7 +462,22 @@ local function build()
         return (e and e.color) or "frost"
     end, barSet("color"), redraw)
     colorChoice:SetPoint("TOPLEFT", 170, -164)
-    local buffParts = { spellLabel, spell, spellHint, mine, iconCheck, nameCheck, timeCheck, kindChoice, colorChoice }
+    local swatch = UI.ColorSwatch(inspector, function()
+        local e = picked and entry(picked)
+        return e and e.rgb
+    end, function(rgb)
+        if not picked then return end
+        local e = entry(picked, true)
+        if not e.x then e.x, e.y = placeOf(picked) end
+        e.w, e.h = barSize(picked)
+        e.rgb, e.color = rgb, "custom"
+        apply()
+    end, function() redraw() colorChoice:Refresh() end, function()
+        local e = picked and entry(picked)
+        return e and e.color == "custom"
+    end)
+    swatch:SetPoint("TOPLEFT", 470, -164)
+    local buffParts = { spellLabel, spell, spellHint, mine, iconCheck, nameCheck, timeCheck, kindChoice, colorChoice, swatch }
 
     -- Content of a free text slot (Texts.lua): what it shows.
     local contentLabel = Theme:Text(inspector, nil, C.dim, "label")
@@ -537,7 +552,7 @@ local function build()
                 hint = L("Gruppe: zeigt deinen eigenen Debuff")
             end
             spellHint:SetText(hint)
-            for _, part in ipairs({ mine, iconCheck, nameCheck, timeCheck, kindChoice, colorChoice }) do part:Refresh() end
+            for _, part in ipairs({ mine, iconCheck, nameCheck, timeCheck, kindChoice, colorChoice, swatch }) do part:Refresh() end
         end
         local isSlot = has and SLOT_INDEX[picked] ~= nil
         contentLabel:SetShown(isSlot)
