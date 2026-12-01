@@ -32,7 +32,7 @@ local function skin(timer)
     local bar = timer.StatusBar
     -- The card spans bar and label (TextBorder covers both), the bar sits in a dark well.
     Theme:Plate(timer, { anchor = isWidget(timer.TextBorder) and timer.TextBorder or bar, inset = -4,
-        radius = Theme.radius.control, fill = C.comb, alpha = 0.92, ring = C.hairStrong, shadow = true })
+        radius = Theme.radius.control, fill = C.comb, alpha = 0.92, ring = C.hairStrong, shadow = "soft" })
     if isWidget(bar) then Theme:Plate(timer, { anchor = bar, fill = C.wellDeep, ring = false, base = 4 }) end
     Skin.Font(timer.Text, "labelBold", C.text)
     if type(timer.Setup) == "function" then hooksecurefunc(timer, "Setup", paint) end

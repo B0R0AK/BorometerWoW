@@ -74,9 +74,17 @@ function Theme:Plate(owner, opts)
     if opts.shadow then
         local s = owner:CreateTexture(nil, layer, nil, SUB.shadow + base)
         sliced(s, self.shadow.file, self.shadow.margin)
-        s:SetVertexColor(0, 0, 0, 0.75)
-        s:SetPoint("TOPLEFT", anchor, "TOPLEFT", inset - 14, -inset + 6)
-        s:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -inset + 14, inset - 18)
+        if opts.shadow == "soft" then
+            -- A close, light shadow for small bars over the bright world (tested 01.12.2026: the
+            -- full shadow read as a dark box around the breath bar).
+            s:SetVertexColor(0, 0, 0, 0.4)
+            s:SetPoint("TOPLEFT", anchor, "TOPLEFT", inset - 5, -inset + 2)
+            s:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -inset + 5, inset - 6)
+        else
+            s:SetVertexColor(0, 0, 0, 0.75)
+            s:SetPoint("TOPLEFT", anchor, "TOPLEFT", inset - 14, -inset + 6)
+            s:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -inset + 14, inset - 18)
+        end
         p.shadow = s
     end
 

@@ -406,3 +406,4 @@
 - Blizzards Einstellungen: Häkchen und normale Knöpfe in den Zeilen (z. B. „Tutorials zurücksetzen“) jetzt im BoroUI-Stil; Pfeile auch in tiefer verschachtelten Zeilen.
 - Beute-Fenster neu: ruhiger Titel, jede Zeile eine flache Fläche statt Blizzards Item-Karte, das Symbol mit einem Ring in der Qualitätsfarbe, der Name halbfett in Qualitätsfarbe, leichter Schleier unter der Maus.
 - Debuff-Typ mit Blizzards Grafiken: Unter Buffs und Debuffs „Debuff-Typ als“: BoroUI-Rand (wie bisher), Blizzard-Rahmen (farbiger Rahmen je Typ), Rahmen mit Symbol (Tropfen, Totenkopf, Wirbel … in der Ecke) oder nur Symbol. Gilt für die Buff-Fenster, die Gruppen-Auren und die Aura-Elemente im Designer; Blizzard wählt die Grafik je Typ selbst, auch im Kampf.
+- Atemleiste (und andere Spiegel-Zeitleisten): Der Schatten ist jetzt eng und leicht statt eines dunklen Kastens um die Leiste.
