@@ -70,15 +70,16 @@ local function recolorTex(tex)
     end
 end
 
--- Pages are built when they open, and their surfaces coloured right then, before a walk could
--- hook them (colour textures cannot be read back). So one post-hook on the texture type: it
--- leaves at once unless the browser is visible, then only takes textures that are a bg, track or
--- thumb of a widget inside the browser (parent chain, at most 12 steps).
+-- ForeverWisp colours its widgets while building them, also before the browser shows (tested
+-- 01.12.2026: buttons turned only on hover), and colour textures cannot be read back. So one
+-- post-hook on the texture type, set when ForeverWisp loads: it leaves at once unless the texture
+-- is the bg, track or thumb of its parent (three table lookups), and only then follows the parent
+-- chain to the browser (at most 12 steps).
 local KEYS = { "bg", "track", "thumb" }
 local globalHook = false
 local function inBrowser(tex)
     local browserFrame = ForeverWispBrowser
-    if not (browserFrame and browserFrame:IsVisible()) then return false end
+    if not browserFrame then return false end
     local parent = tex:GetParent()
     if not parent then return false end
     local isKey = false
@@ -148,6 +149,7 @@ local function skin(f)
 end
 
 Skin:Register("ForeverWisp", "ForeverWisp", function()
+    ns.Debug.Guard("Skin:ForeverWisp", hookTextureType)
     Skin.Await("ForeverWispFrame", skin)
     Skin.Await("ForeverWispBrowser", browser)
 end)
