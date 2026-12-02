@@ -6,7 +6,7 @@ local _, ns = ...
 local Config = {}
 ns.Config = Config
 
-local DB_VERSION = 2
+local DB_VERSION = 3
 local defaults = {}
 local db, profile
 
@@ -28,6 +28,18 @@ local migrations = {
     [2] = function(db)
         for _, p in pairs(db.profiles or {}) do
             if type(p.ring) == "table" then p.ring.autoShow = nil end
+        end
+    end,
+    -- 3 (02.12.2026): one aura system for BoroUI's unit frames. The group aura sections
+    -- (groupdebuffs, groupbuffs) become the aura elements of the party setting and of every raid
+    -- tier, in every stored profile. Additive: the old sections stay as they are. The conversion
+    -- is the unit frame module's (Modules/OwnFrames/GroupAuras.lua); it also runs when a setting
+    -- is first used, for profiles that arrive later (import, base profiles).
+    [3] = function(db)
+        local OF = ns.OwnFramesModule
+        if not (OF and OF.MigrateGroupAuras) then return end
+        for _, p in pairs(db.profiles or {}) do
+            if type(p) == "table" then ns.Debug.Guard("Config", OF.MigrateGroupAuras, p) end
         end
     end,
 }

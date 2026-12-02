@@ -7,7 +7,8 @@ local _, ns = ...
 -- left here is the way over:
 --   the old sections stay registered (their values are read once, never written again);
 --   once per profile and frame setting (party, every raid tier) they become the elements
---   debuffs and buffs (marker groupAuras, like bossAuras: a removed element stays removed);
+--   debuffs and buffs (Config migration 3 and, for settings made later, FrameConfig; marker
+--   groupAuras, like bossAuras: a removed element stays removed);
 --   the same conversion gives the defaults of a new tier, a reset and the base profiles.
 local OF = ns.OwnFramesModule
 
@@ -62,14 +63,32 @@ end
 -- The defaults of a group or raid setting (a new entry from the card, a reset in the designer).
 function OF.GroupAuraDefault(kind, raid) return M.FromOld(kind, OLD[kind], raid) end
 
--- From FrameConfig, once per profile and setting table. An element the designer already had
--- stays: it was the one shown (the old rows stepped aside for it).
-function OF.SeedGroupAuras(t, raid)
+-- Once per profile and setting table (marker groupAuras). From the migration below for every
+-- stored profile, and from FrameConfig when a setting is first used (a new raid tier, an imported
+-- profile). An element the designer already had stays: it was the one shown (the old rows stepped
+-- aside for it). old: the profile's sections; by default those of the profile in use.
+function OF.SeedGroupAuras(t, raid, old)
     if t.groupAuras then return end
     t.groupAuras = true
     if type(t.elements) ~= "table" then t.elements = {} end
     for kind, section in pairs(SECTION) do
-        if t.elements[kind] == nil then t.elements[kind] = M.FromOld(kind, ns.Config:Get(section), raid) end
+        if t.elements[kind] == nil then
+            local o
+            if old then o = old[section] else o = ns.Config:Get(section) end
+            t.elements[kind] = M.FromOld(kind, o, raid)
+        end
+    end
+end
+
+-- Config migration 3 (Core/Config.lua): the party setting and every raid tier of one stored
+-- profile. Settings that do not exist yet are converted when they are first used.
+function OF.MigrateGroupAuras(p)
+    local frames = type(p.ownframes) == "table" and p.ownframes.frames
+    if type(frames) ~= "table" then return end
+    for k, t in pairs(frames) do
+        if type(k) == "string" and type(t) == "table" and (k == "party" or k:find("^raid")) then
+            OF.SeedGroupAuras(t, k ~= "party", p)
+        end
     end
 end
 

@@ -431,7 +431,48 @@ test("config: migration 2 clears the old ring autoShow", function()
     local db = { profiles = { Old = { ring = { autoShow = true, type = "damage" } } }, version = 1 }
     BorometerDB, saved = db, BorometerDB
     ns.Config._init()
-    assert(db.version == 2 and db.profiles.Old.ring.autoShow == nil, "old autoShow kept")
+    assert(db.version == 3 and db.profiles.Old.ring.autoShow == nil, "old autoShow kept")
+    BorometerDB = saved
+    ns.Config._init()
+end)
+
+test("config: migration 3 turns the group aura settings of every profile into aura elements", function()
+    local db = { version = 2, profiles = {
+        Healer = { groupdebuffs = { enabled = true, max = 3, rows = 2, size = 18, side = "above", mode = "mine" },
+            groupbuffs = { enabled = false, max = 6, onlyMine = false, maxDur = 60, side = "inside" },
+            ownframes = { frames = { party = { width = 90 }, raid20 = { width = 60 }, player = { width = 200 },
+                raid40 = { elements = { debuffs = { x = 1, y = 2 } } } } } },
+        -- No own values: the registered defaults count. No frame settings yet: converted at first use.
+        Plain = { ownframes = { frames = { party = {} } } },
+        Fresh = {},
+    } }
+    local saved = BorometerDB
+    BorometerDB = db
+    ns.Config._init()
+    assert(db.version == 3, "version 3")
+    local f = db.profiles.Healer.ownframes.frames
+    local d, b = f.party.elements.debuffs, f.party.elements.buffs
+    assert(f.party.groupAuras and d.show and d.perRow == 3 and d.max == 6 and d.size == 18 and d.filter == "mine", "debuffs")
+    assert(d.side == "above" and d.growY == "up", "above the frame")
+    assert(b.show == false and b.perRow == 6 and b.filter == "timed" and b.maxDur == 60 and b.side == "inside", "buffs, off stays off")
+    assert(f.raid20.elements.debuffs.side == "inside" and f.raid20.elements.debuffs.max == 3, "raid tier: inside, one row")
+    assert(f.raid40.elements.debuffs.x == 1 and f.raid40.elements.buffs.side == "inside", "a designer element is kept")
+    assert(f.player.elements == nil and f.player.groupAuras == nil, "other frames untouched")
+    assert(db.profiles.Healer.groupdebuffs.max == 3 and db.profiles.Healer.groupbuffs.maxDur == 60, "old sections untouched")
+    local pd = db.profiles.Plain.ownframes.frames.party.elements
+    assert(pd.debuffs.perRow == 4 and pd.debuffs.side == "right" and pd.buffs.filter == "own" and pd.buffs.side == "left",
+        "defaults for a profile without own values")
+    assert(db.profiles.Fresh.ownframes == nil or db.profiles.Fresh.ownframes.frames == nil
+        or db.profiles.Fresh.ownframes.frames.party == nil, "nothing made up for a profile without frame settings")
+    -- Idempotent: the same data at version 2 again changes nothing.
+    local before = ns.Copy(f)
+    db.version = 2
+    ns.Config._init()
+    assert(f.party.elements.debuffs == d and d.max == before.party.elements.debuffs.max and d.side == "above", "once")
+    d.max = 9
+    db.version = 2
+    ns.Config._init()
+    assert(d.max == 9, "a second run does not overwrite")
     BorometerDB = saved
     ns.Config._init()
 end)
