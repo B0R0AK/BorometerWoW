@@ -25,6 +25,21 @@ local function cfg() return ns.Config:Get("ownframes") end
 local holder, container, hidden
 local busy = false
 
+-- Free place (wish 02.12.2026: "Klassenressource frei platzierbar", e.g. between player and
+-- target): an anchor of its own in the move mode (page "ownframes" through the Unit_ prefix),
+-- registered the first time it is used; the holder hangs in it instead of at the player frame.
+local MOVER_ID = "Unit_classpower"
+local anchor
+local function anchorFor(w)
+    if not anchor then
+        anchor = CreateFrame("Frame", "BorometerClassPowerAnchor", UIParent)
+        anchor:SetSize(w, 24)
+        ns.Mover:Register(anchor, MOVER_ID, { "CENTER", "CENTER", 0, -150 }, "Klassenressourcen")
+    end
+    return anchor
+end
+M.MOVER_ID = MOVER_ID
+
 local function petOut()
     local pet = PetFrame
     if not ns.Skin.IsWidget(pet) or not container then return end
@@ -41,15 +56,31 @@ local function place()
     holder:SetShown((o.classPower ~= false and f ~= nil) and true or false)
     if not f then return end
     local above = o.classPowerPos == "above"
-    local CB = ns.CastBarModule
-    local cast = CB and CB.BelowFrame and CB.BelowFrame("player")
+    local free = o.classPowerPos == "free"
+    local w = math.max(40, OF.Geometry and OF.Geometry("player").w or OF.FrameConfig("player").width or 200)
     holder:ClearAllPoints()
-    if above then
-        holder:SetPoint("BOTTOM", f, "TOP", 0, 4)
+    if free then
+        local a = anchorFor(w)
+        a:SetSize(w, 24)
+        a:Show()
+        ns.Mover:SetActive(MOVER_ID, true)
+        if holder:GetParent() ~= a then holder:SetParent(a) end
+        holder:SetPoint("TOP", a, "TOP", 0, 0)
     else
-        holder:SetPoint("TOP", cast or f, "BOTTOM", 0, -4)
+        if anchor then
+            anchor:Hide()
+            ns.Mover:SetActive(MOVER_ID, false)
+        end
+        if holder:GetParent() ~= f then holder:SetParent(f) end
+        local CB = ns.CastBarModule
+        local cast = CB and CB.BelowFrame and CB.BelowFrame("player")
+        if above then
+            holder:SetPoint("BOTTOM", f, "TOP", 0, 4)
+        else
+            holder:SetPoint("TOP", cast or f, "BOTTOM", 0, -4)
+        end
     end
-    holder:SetSize(math.max(40, OF.Geometry and OF.Geometry("player").w or OF.FrameConfig("player").width or 200), 4)
+    holder:SetSize(w, 4)
     busy = true
     container:ClearAllPoints()
     if above then
@@ -88,4 +119,4 @@ function M.Apply()
     ns.Combat:Defer(place)
 end
 
-M._state = function() return holder, container end  -- tests
+M._state = function() return holder, container, anchor end  -- tests

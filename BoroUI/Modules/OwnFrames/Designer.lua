@@ -177,7 +177,8 @@ local function placeOf(key)
         return x, y
     end
     if AURA[key] then
-        local x, y = OF.AuraDefault(key, frameWidth(), frameHeight(settings()))
+        -- Beside the frame on a side (boss debuffs, BossAuras.lua), else the default place.
+        local x, y = OF.AuraPlace(key, e, frameWidth(), frameHeight(settings()))
         return x, y
     end
     -- Measured on the real frame only when all four edges are known (a hidden text has none;
@@ -605,7 +606,8 @@ local function build()
         if not picked then return end
         local e = entry(picked, true)
         e.size = v
-        if not e.x then e.x, e.y = placeOf(picked) end
+        -- A block beside the frame on a side stays anchored there (BossAuras.lua).
+        if not e.x and not e.side then e.x, e.y = placeOf(picked) end
         apply()
     end, 8, 40, 1, function(v) return ("%d\194\160px"):format(v) end, function() drawPreview() end)
     size:SetPoint("TOPLEFT", 270, -28)
@@ -742,7 +744,7 @@ local function build()
         return function(v)
             if not picked then return end
             local e = entry(picked, true)
-            if not e.x then e.x, e.y = placeOf(picked) end
+            if not e.x and not e.side then e.x, e.y = placeOf(picked) end
             if e.show == nil then e.show = true end
             e[field] = v
             apply()
@@ -771,8 +773,30 @@ local function build()
     local per = UI.Stepper(inspector, function() return auraGet("perRow")() or 6 end, auraSet("perRow"), 1, 20, 1,
         function(v) return ("%d"):format(v) end, redraw, { edit = true })
     per:SetPoint("TOPLEFT", 280, -132)
-    local grow = UI.Choice(inspector, OF.AURA_GROW or {}, function() return auraGet("grow")() or "right" end,
-        auraSet("grow"), redraw)
+    -- Rows (wish 02.12.2026, a grid of debuffs): sets the count to rows x per row.
+    local rowsLabel = Theme:Text(inspector, nil, C.dim, "label")
+    rowsLabel:SetPoint("TOPLEFT", 425, -136)
+    rowsLabel:SetText(L("Reihen"))
+    local rowsStep = UI.Stepper(inspector, function()
+        return picked and AURA[picked] and OF.AuraRows(entry(picked), picked) or 1
+    end, function(v)
+        if not picked then return end
+        auraSet("max")(v * (auraGet("perRow")() or 6))
+    end, 1, 10, 1, function(v) return ("%d"):format(v) end, redraw, { edit = true })
+    rowsStep:SetPoint("TOPLEFT", 480, -132)
+    -- Growth: sideways and, with several rows, down or up (one choice).
+    local grow = UI.Dropdown(inspector, 200, OF.AURA_GROW_GRID or OF.AURA_GROW or {}, function()
+        local e = picked and entry(picked)
+        local x = auraGet("grow")() or "right"
+        return (e and e.growY == "up") and (x .. "_up") or x
+    end, function(v)
+        if not picked then return end
+        local e = entry(picked, true)
+        if not e.x and not e.side then e.x, e.y = placeOf(picked) end
+        if e.show == nil then e.show = true end
+        e.grow, e.growY = (v:gsub("_up$", "")), v:find("_up$") and "up" or nil
+        apply()
+    end, redraw)
     grow:SetPoint("TOPLEFT", 0, -168)
     local timeAura = UI.Check(inspector, 110, "Restzeit", function() return auraGet("time")() and true or false end,
         auraSet("time"), redraw)
@@ -823,7 +847,7 @@ local function build()
     end
     local onlyLabel, onlyBox = listInput("only", "Nur", 0)
     local withoutLabel, withoutBox = listInput("without", "Ohne", 290)
-    local auraParts = { filterLabel, countLabel, count, perLabel, per, grow, timeAura, onlyLabel, onlyBox, withoutLabel,
+    local auraParts = { filterLabel, countLabel, count, perLabel, per, rowsLabel, rowsStep, grow, timeAura, onlyLabel, onlyBox, withoutLabel,
         withoutBox, onlyBox.hintFs, withoutBox.hintFs }
     local buffOnly = { maxLabel, maxDur }
 
@@ -918,7 +942,7 @@ local function build()
         for _, part in ipairs(buffOnly) do part:SetShown(isAura and picked == "buffs") end
         if isAura and picked == "buffs" then maxDur:Refresh() end
         if isAura then
-            count:Refresh() per:Refresh() grow:Refresh() timeAura:Refresh() anyStyle = true
+            count:Refresh() per:Refresh() rowsStep:Refresh() grow:Refresh() timeAura:Refresh() anyStyle = true
             local e = entry(picked)
             for _, box in ipairs({ onlyBox, withoutBox }) do
                 if not box:HasFocus() then box:SetText(listText(e and e[box.field])) end

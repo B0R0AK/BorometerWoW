@@ -144,6 +144,8 @@ function M.FrameConfig(key)
         if t.width == 130 then t.width = 170 end
         t.wide170 = true
     end
+    -- Once: the bosses get their debuffs beside the frame (BossAuras.lua, wish 02.12.2026).
+    if k == "boss" and M.SeedBossAuras then M.SeedBossAuras(t) end
     merged[t] = true
     return t
 end
@@ -794,6 +796,8 @@ function M.PlaceInGroup(f, u)
     if not h or h <= 0 then h = o.health + (o.power > 0 and (o.power + 1) or 0) + 4 end
     -- Room for a cast bar at a boss frame (CastBar.lua, 02.12.2026).
     if M.GroupExtra then h = h + (M.GroupExtra(u) or 0) end
+    -- Room for a row of auras above each party frame (GroupAuras.lua, side "above").
+    local above = (u.group == "party" and M.GroupAuras and M.GroupAuras.RoomAbove) and M.GroupAuras.RoomAbove(u.key) or 0
     f:ClearAllPoints()
     if u.group == "party" and cfg().partyStyle == "tiles" then
         -- Tiles in lines of partyPerRow, side by side or stacked.
@@ -802,10 +806,10 @@ function M.PlaceInGroup(f, u)
         local along, across = i % per, math.floor(i / per)
         local col, row = along, across
         if cfg().partyDir == "vertical" then col, row = across, along end
-        f:SetPoint("TOPLEFT", a, "TOPLEFT", col * (w + gap), -row * (h + gap))
+        f:SetPoint("TOPLEFT", a, "TOPLEFT", col * (w + gap), -row * (h + gap + above) - above)
         return
     end
-    f:SetPoint("TOPLEFT", a, "TOPLEFT", 0, -(u.index - 1) * (h + gap))
+    f:SetPoint("TOPLEFT", a, "TOPLEFT", 0, -(u.index - 1) * (h + gap + above) - above)
 end
 
 -- Preset "Kacheln wie Blizzards Raidfenster": square-ish tiles, name centred on top, health

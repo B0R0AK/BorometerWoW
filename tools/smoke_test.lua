@@ -4196,6 +4196,112 @@ test("unit frames phase A: Blizzard's class resources and totems move under Boro
     PlayerFrame, PetFrame, RuneFrame, PlayerBottomManagedFrameContainer = oldPlayer, oldPet, nil, nil
 end)
 
+test("class resources: free place of their own in the move mode, back at the frame", function()
+    local OF = ns.OwnFramesModule
+    local CP = OF.ClassPower
+    local o = ns.Config:Get("ownframes")
+    local holder = CP._state()
+    assert(holder, "adopted in the test before")
+    o.classPowerPos = "free"
+    CP.Apply()
+    local _, _, anchor = CP._state()
+    assert(anchor and holder:GetParent() == anchor, "holder hangs in its own anchor")
+    assert(holder.points[1][1] == "TOP" and holder.points[1][2] == anchor, "at the anchor's top")
+    assert(anchor:IsShown() and anchor:GetParent() == UIParent, "anchor on UIParent")
+    assert(ns.Mover.PageOf(CP.MOVER_ID) == "ownframes", "right click leads to the unit frame page")
+    local rows = ns.QuickSettings.RowsFor(CP.MOVER_ID)
+    assert(rows[1] and rows[1].kind == "choice" and rows[1].get() == "free", "quick settings: placement")
+    -- Blizzard re-anchors the container: it stays in the free holder.
+    PlayerBottomManagedFrameContainer = select(2, CP._state())
+    rows[1].set("below")
+    rows[1].apply()
+    assert(holder:GetParent() == BorometerUnit_player and not anchor:IsShown(), "back under the player frame")
+    assert(holder.points[1][1] == "TOP" and holder.points[1][3] == "BOTTOM", "below the frame")
+    PlayerBottomManagedFrameContainer = nil
+end)
+
+test("boss auras: own debuffs in rows left of each boss, side, rows and growth, designer place wins", function()
+    local OF = ns.OwnFramesModule
+    local f = BorometerUnit_boss1
+    OF:Apply()
+    local o = OF.FrameConfig("boss")
+    assert(o.bossAuras and type(o.elements.debuffs) == "table", "given once by default")
+    local h = f.auraEls and f.auraEls.debuffs
+    assert(h and h.shown and h.container.unit == "boss1", "a container on the boss unit")
+    local g = h.container.groups.debuffs
+    assert(g.filter == "HARMFUL" and g.options.candidateFilters.isFromPlayerOrPlayerPet, "own debuffs")
+    assert(g.options.maxFrameCount == 12 and h.buttons[1].w == 14, "two rows of six at 14 px")
+    S.assignSecretAura(h.buttons[1])  -- secret aura data goes to Blizzard's widgets only
+    local p = h.points[1]
+    assert(p[4] == -(4 + 6 * 16), "left of the frame, block width from the icons")
+    assert(h.container.flowAnchor == "TOPRIGHT" and h.container.growth[1] == -1, "fills away from the frame")
+    assert(OF.GetFrame("boss3").auraEls.debuffs.shown, "every boss frame")
+    -- Right side, upwards, three rows.
+    OF.SetBossAuraSide("right")
+    local e = OF.BossAuraEntry()
+    e.growY, e.max = "up", 18
+    OF:Apply()
+    p = h.points[1]
+    assert(p[4] == f:GetWidth() + 4, "right of the frame")
+    assert(h.container.flowAnchor == "BOTTOMLEFT" and h.container.growth[2] == 1, "rows grow up")
+    assert(g.options.maxFrameCount == 18 and OF.AuraRows(e, "debuffs") == 3, "three rows")
+    -- A place from the designer wins until a side is chosen again.
+    e.x, e.y = 5, -50
+    OF:Apply()
+    assert(h.points[1][4] == 5 and h.points[1][5] == -50, "designer place")
+    OF.SetBossAuraSide("left")
+    OF:Apply()
+    assert(h.points[1][4] < 0 and e.x == nil, "side again")
+    e.show = false
+    OF:Apply()
+    assert(not h.shown, "switched off")
+    -- Removed in the designer: the switch on the card brings the defaults back.
+    o.elements.debuffs = nil
+    OF:Apply()
+    assert(not h.shown and OF.BossAuraEntry() == nil, "gone, not seeded again")
+    OF.BossAuraEntry(true)
+    OF:Apply()
+    assert(h.shown and g.options.maxFrameCount == 12, "back with the defaults")
+end)
+
+test("aura grids: party debuffs in rows up, buffs in a row above the tile with room in the column", function()
+    local OF = ns.OwnFramesModule
+    local GA = OF.GroupAuras
+    local d, b = ns.Config:Get("groupdebuffs"), ns.Config:Get("groupbuffs")
+    d.rows, d.grow, d.side = 2, "up", "left"
+    GA.Apply()
+    local hd = GA._holders.debuffs.party1
+    local c = hd.container
+    assert(c.groups.debuffs.options.maxFrameCount == d.max * 2, "icons per row times rows")
+    assert(c.flowAnchor == "BOTTOMRIGHT" and c.growth[1] == -1 and c.growth[2] == 1, "grows left and up")
+    assert(hd.points[1][1] == "BOTTOMRIGHT" and hd.points[1][3] == "BOTTOMLEFT", "from the frame's bottom edge")
+    assert(hd.h == 2 * (d.size + d.spacing) - d.spacing, "two rows high")
+    -- Buffs above the frame: a row over each party frame, the column moves apart for it.
+    b.side = "above"
+    GA.Apply()
+    local hb = GA._holders.buffs.party1
+    local pt = hb.points[1]
+    assert(pt[1] == "BOTTOMLEFT" and pt[2] == BorometerUnit_party1 and pt[3] == "TOPLEFT" and pt[5] == 2, "above the frame")
+    assert(hb.container.flowAnchor == "BOTTOMLEFT" and hb.container.growth[2] == 1, "rows grow upwards")
+    local room = GA.RoomAbove("party1")
+    assert(room == b.size + 2, "room for one row")
+    assert(BorometerUnit_partyself.points[1][5] == -room, "first frame under its row")
+    local f2 = BorometerUnit_party1
+    local step = f2:GetHeight() + (ns.Config:Get("ownframes").partyGap or ns.Config:Get("ownframes").groupGap or 8) + room
+    assert(math.abs(f2.points[1][5] + step + room) < 0.01, "second frame a row further down")
+    -- Designer element on the target: several rows, growing up from the block's bottom.
+    local t = OF.FrameConfig("target")
+    t.elements = { debuffs = { x = 0, y = -40, max = 12, perRow = 6, grow = "left", growY = "up" } }
+    OF:Apply()
+    local th = BorometerUnit_target.auraEls.debuffs
+    assert(th.container.flowAnchor == "BOTTOMRIGHT" and th.container.growth[2] == 1, "target grid grows up")
+    assert(th.h == 2 * 22, "two rows")
+    t.elements = nil
+    d.rows, d.grow, d.side, b.side = 1, "down", "right", "left"
+    OF:Apply()
+    assert(BorometerUnit_partyself.points[1][5] == 0, "no room without a row above")
+end)
+
 test("choosing a base profile again puts its frames back on the role's places", function()
     local W = ns.Welcome
     local saved = ns.Config:ProfileName()

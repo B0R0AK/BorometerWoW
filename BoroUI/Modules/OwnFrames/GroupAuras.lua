@@ -14,10 +14,13 @@ local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 local C = Theme.color
 
+-- max is the icons per row; rows and grow (down | up) make a grid of several rows (wish
+-- 02.12.2026). Side "above": a row over the frame or tile (template picture of the healer), the
+-- party column makes room for it (OwnFrames.lua, PlaceInGroup).
 ns.Config:Register("groupdebuffs", { enabled = true, size = 20, max = 4, spacing = 2, onlyDispel = false,
-    side = "right", timer = false })
+    side = "right", timer = false, rows = 1, grow = "down" })
 ns.Config:Register("groupbuffs", { enabled = true, size = 16, max = 5, spacing = 2, onlyMine = true,
-    side = "left", timer = false })
+    side = "left", timer = false, rows = 1, grow = "down" })
 
 local KINDS = {
     -- Which debuffs (wish 01.12.2026): all | dispellable (any dispel type) | mine (what the
@@ -136,6 +139,10 @@ local function taken(kind, key)
     return type(els) == "table" and type(els[kind]) == "table"
 end
 
+local function rowsOf(o) return math.max(1, math.floor(tonumber(o.rows) or 1)) end
+-- Height of a kind's block: its rows of icons.
+local function blockH(o) return rowsOf(o) * (o.size + o.spacing) - o.spacing end
+
 local function place(kind, key)
     local h, f = holders[kind][key], OF.GetFrame(key)
     if not (h and f) then return end
@@ -143,9 +150,10 @@ local function place(kind, key)
     local c = h.container
     local F = AnchorUtil.FlowDirection
     h:ClearAllPoints()
-    h:SetSize(o.max * (o.size + o.spacing), o.size)
+    local raid = OF.IsRaidMember(key)
+    h:SetSize(o.max * (o.size + o.spacing), raid and o.size or blockH(o))
     -- Raid tiles stand side by side: their auras always sit inside the tile.
-    if o.side == "inside" or OF.IsRaidMember(key) then
+    if o.side == "inside" or raid then
         -- Inside the tile: debuffs at the bottom left, buffs at the top right.
         local pt = kind == "debuffs" and "BOTTOMLEFT" or "TOPRIGHT"
         local dx, dy = kind == "debuffs" and 3 or -3, kind == "debuffs" and 3 or -3
@@ -159,6 +167,23 @@ local function place(kind, key)
         h:SetShown((o.enabled and not taken(kind, key)) and true or false)
         return
     end
+    -- Above the frame: the rows grow upwards from its top edge; the buffs over the debuffs when
+    -- both sit there.
+    if o.side == "above" then
+        local lift = 2
+        local d = cfg("debuffs")
+        if kind == "buffs" and d.enabled and d.side == "above" and not taken("debuffs", key) then
+            lift = lift + blockH(d) + 2
+        end
+        h:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, lift)
+        c:SetFlowLayoutAnchorPoint("BOTTOMLEFT")
+        c:SetFlowLayoutGrowthDirection(F.Right, F.Up)
+        c:SetFlowLayoutMaximumLineSize(o.max * (o.size + o.spacing) + 0.5)
+        c:ClearAllPoints()
+        c:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", 0, 0)
+        h:SetShown((o.enabled and not taken(kind, key)) and true or false)
+        return
+    end
     local left = o.side == "left"
     -- When both kinds share a side, the buffs sit after the debuffs.
     local after = 4
@@ -166,22 +191,34 @@ local function place(kind, key)
     if kind == "buffs" and d.enabled and d.side == o.side then
         after = after + d.max * (d.size + d.spacing) + 4
     end
-    if left then
-        h:SetPoint("RIGHT", f, "LEFT", -after, 0)
+    -- One row centred beside the frame (as before); several rows from its top edge down, or from
+    -- its bottom edge up.
+    local pt
+    if rowsOf(o) > 1 then
+        local up = o.grow == "up"
+        local v = up and "BOTTOM" or "TOP"
+        pt = v .. (left and "RIGHT" or "LEFT")
+        h:SetPoint(pt, f, v .. (left and "LEFT" or "RIGHT"), left and -after or after, 0)
+        c:SetFlowLayoutAnchorPoint(pt)
+        c:SetFlowLayoutGrowthDirection(left and F.Left or F.Right, up and F.Up or F.Down)
     else
-        h:SetPoint("LEFT", f, "RIGHT", after, 0)
+        if left then
+            h:SetPoint("RIGHT", f, "LEFT", -after, 0)
+        else
+            h:SetPoint("LEFT", f, "RIGHT", after, 0)
+        end
+        pt = left and "RIGHT" or "LEFT"
+        c:SetFlowLayoutAnchorPoint(pt)
+        c:SetFlowLayoutGrowthDirection(left and F.Left or F.Right, F.Down)
     end
-    local pt = left and "RIGHT" or "LEFT"
-    c:SetFlowLayoutAnchorPoint(pt)
-    c:SetFlowLayoutGrowthDirection(left and F.Left or F.Right, F.Down)
     c:SetFlowLayoutMaximumLineSize(o.max * (o.size + o.spacing) + 0.5)
     c:ClearAllPoints()
     c:SetPoint(pt, h, pt, 0, 0)
     h:SetShown((o.enabled and not taken(kind, key)) and true or false)
 end
 
--- A raid tile holds three icons of a kind at most.
-local function maxCount(o, key) return OF.IsRaidMember(key) and math.min(o.max, 3) or o.max end
+-- A raid tile holds three icons of a kind at most; elsewhere icons per row times rows.
+local function maxCount(o, key) return OF.IsRaidMember(key) and math.min(o.max, 3) or o.max * rowsOf(o) end
 
 local function create(kind, key, unit)
     if holders[kind][key] then return end
@@ -207,6 +244,16 @@ end
 
 local M = {}
 OF.GroupAuras = M
+
+-- Room a party row needs above it for auras on the side "above" (OwnFrames.lua, PlaceInGroup).
+function M.RoomAbove(key)
+    local room = 0
+    for kind in pairs(KINDS) do
+        local o = cfg(kind)
+        if o.enabled and o.side == "above" and not taken(kind, key) then room = room + blockH(o) + 2 end
+    end
+    return room
+end
 
 -- Built with the party rows (OwnFrames:OnEnable, out of combat).
 function M.Build()
@@ -248,6 +295,11 @@ function M.Apply()
                 place(kind, key)
             end
             for _, b in ipairs(buttons[kind]) do ns.Debug.Guard("GroupAuras", restyle, b, kind) end
+        end
+        -- Rows above the party frames: the column makes room (or gives it back).
+        for _, u in ipairs(OF.UNITS) do
+            local f = u.group == "party" and OF.GetFrame(u.key)
+            if f then OF.PlaceInGroup(f, u) end
         end
     end)
 end

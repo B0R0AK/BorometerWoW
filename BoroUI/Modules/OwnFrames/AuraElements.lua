@@ -24,6 +24,10 @@ OF.AURA_FILTERS = {
     buffs = { { "all", "Alle" }, { "own", "Von mir" }, { "timed", "Mit Dauer" } },
 }
 OF.AURA_GROW = { { "right", "Nach rechts" }, { "left", "Nach links" } }
+-- A grid of several rows (wish 02.12.2026): the horizontal direction (grow) and the vertical one
+-- (growY, "down" by default) as one choice of the designer.
+OF.AURA_GROW_GRID = { { "right", "Nach rechts, unten" }, { "left", "Nach links, unten" },
+    { "right_up", "Nach rechts, oben" }, { "left_up", "Nach links, oben" } }
 local ALL_TYPES = { Magic = true, Curse = true, Poison = true, Disease = true, Bleed = true }
 
 -- Defaults: debuffs under the frame on the left, buffs under them.
@@ -46,6 +50,29 @@ local function value(e, key, field)
     return DEF[key][field]
 end
 OF.AuraValue = value
+
+-- Rows of an element: as many as its count needs at its icons per row.
+local function rowsOf(e, key)
+    return math.max(1, math.ceil(value(e, key, "max") / math.max(1, value(e, key, "perRow"))))
+end
+OF.AuraRows = rowsOf
+
+-- Where an element sits (frame units from the frame's top left): its own x, y (designer), else
+-- beside the frame on a side (e.side = "left" | "right", the boss debuffs; centred on the frame's
+-- height, so it stays beside the frame when width, height or icons change), else the default.
+function OF.AuraPlace(key, e, w, h)
+    if type(e) == "table" and e.x then return e.x, e.y or 0 end
+    local side = type(e) == "table" and e.side
+    if side == "left" or side == "right" then
+        local sz, per, sp = value(e, key, "size"), value(e, key, "perRow"), value(e, key, "spacing") or 2
+        local gap = tonumber(e.gap) or 4
+        local blockW, blockH = per * (sz + sp), rowsOf(e, key) * (sz + sp) - sp
+        local y = -math.floor((h - blockH) / 2 + 0.5)
+        if side == "left" then return -(gap + blockW), y end
+        return w + gap, y
+    end
+    return OF.AuraDefault(key, w, h)
+end
 
 local function filterString(key, e)
     if key == "buffs" then return "HELPFUL" end
@@ -199,18 +226,21 @@ end
 
 local function place(f, h, key, e, o)
     local w, hh = f:GetWidth() or o.width, f:GetHeight() or o.health
-    local x, y = OF.AuraDefault(key, w, hh)
-    if e.x then x, y = e.x, e.y end
+    local x, y = OF.AuraPlace(key, e, w, hh)
     local sz, per, sp = value(e, key, "size"), value(e, key, "perRow"), value(e, key, "spacing") or 2
     local left = value(e, key, "grow") == "left"
-    local rows = math.max(1, math.ceil(value(e, key, "max") / math.max(1, per)))
+    -- Several rows (wish 02.12.2026): they fill downwards, or upwards from the block's bottom.
+    local up = type(e) == "table" and e.growY == "up"
+    local rows = rowsOf(e, key)
     h:ClearAllPoints()
     h:SetSize(per * (sz + sp), rows * (sz + sp))
     h:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)
     local c, F = h.container, AnchorUtil and AnchorUtil.FlowDirection
-    local pt = left and "TOPRIGHT" or "TOPLEFT"
+    local pt = (up and "BOTTOM" or "TOP") .. (left and "RIGHT" or "LEFT")
     if c.SetFlowLayoutAnchorPoint then c:SetFlowLayoutAnchorPoint(pt) end
-    if F and c.SetFlowLayoutGrowthDirection then c:SetFlowLayoutGrowthDirection(left and F.Left or F.Right, F.Down) end
+    if F and c.SetFlowLayoutGrowthDirection then
+        c:SetFlowLayoutGrowthDirection(left and F.Left or F.Right, up and F.Up or F.Down)
+    end
     if c.SetFlowLayoutMaximumLineSize then c:SetFlowLayoutMaximumLineSize(per * (sz + sp) + 0.5) end
     c:ClearAllPoints()
     c:SetPoint(pt, h, pt, 0, 0)

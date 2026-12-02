@@ -90,3 +90,9 @@ Kritik nach DESIGN.md: Das Spiel-UI wirkte wie eine Vorlage (Rahmen um jedes Fel
 - Stufen („Raidprofile“): `ownframes.raid.tiers = { { id, max } … }` (Standard 20/30/40, bis zu sieben), je Stufe eine eigene Einstellung `ownframes.frames[<id>]` (Größe, Design, Texte, Elemente, Anordnung `orient/perLine/gap/groupGap/sort`). Die Raid-Kinder lesen über `FrameConfig` immer die Stufe in Gebrauch. Gewählt nach `GetNumGroupMembers()` bei `GROUP_ROSTER_UPDATE`; Umschalten, Attribute, Größen und Orte nur außerhalb des Kampfes (`ns.Combat:Defer`).
 - `RaidLayout.lua`: Block-Geometrie, Header-Attribute, Plätze im Verschiebemodus (`Unit_<Stufe>` oder gemeinsam `Unit_raid`), Vorschau. `RaidOptions.lua`: Karten „Raid“ und „Raid-Stufen“.
 - Datenmodell nur additiv (neue Schlüssel `ownframes.raid`, `ownframes.frames.raid*`), keine Migration.
+
+### Auren-Raster, Boss-Auren, freie Klassenressource (02.12.2026)
+- Boss-Auren sind kein eigener Container: `Modules/OwnFrames/BossAuras.lua` legt einmal je Profil das Debuff-Element des Designers für `ownframes.frames.boss` an (`elements.debuffs` mit `side = "left"`, Merker `bossAuras`). `OF.AuraPlace` setzt ein Element mit `side` neben das Fenster (vertikal mittig); eigene `x`, `y` aus dem Designer gehen vor. Die Karte „Auren an den Bossen“ bearbeitet denselben Eintrag.
+- Raster: Designer-Elemente kennen `growY` (`down` | `up`), die Reihen ergeben sich aus `max` und `perRow`. `groupdebuffs`/`groupbuffs` haben `rows` und `grow`; `max` zählt die Symbole einer Reihe. Seite `above` hängt die Reihe über das Gruppenfenster, `PlaceInGroup` lässt dafür Platz (`GroupAuras.RoomAbove`).
+- Klassenressource „frei“ (`ownframes.classPowerPos = "free"`): der Halter hängt in einem eigenen Anker `Unit_classpower` (Verschiebemodus, Seite `ownframes` über das Präfix `Unit_`, auch in Profilkopien); sonst am Spielerfenster wie bisher.
+

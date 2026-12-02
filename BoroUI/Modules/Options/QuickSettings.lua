@@ -63,6 +63,16 @@ local KINDS = {
             stepper("Abstand der Raidgruppen", g("groupGap"), s("groupGap"), 0, 80, 1, px, apply),
         }
     end },
+    -- Class resources on their own place (Modules/OwnFrames/ClassPower.lua, 02.12.2026).
+    { "^Unit_classpower$", function()
+        local o = ns.Config:Get("ownframes")
+        local OF = ns.OwnFramesModule
+        return {
+            choice("Lage", { { "below", "Unter dem Spielerfenster" }, { "above", "Über dem Spielerfenster" },
+                { "free", "Frei" } }, function() return o.classPowerPos end, function(v) o.classPowerPos = v end,
+                function() if OF and OF.ClassPower then OF.ClassPower.Apply() end end),
+        }
+    end },
     { "^Unit_(.+)$", function(_, key)
         local OF = ns.OwnFramesModule
         if not (OF and OF.FrameConfig) then return end

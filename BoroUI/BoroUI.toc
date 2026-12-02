@@ -100,6 +100,7 @@ Modules\OwnFrames\Texts.lua
 Modules\OwnFrames\Bars.lua
 Modules\OwnFrames\BuffTint.lua
 Modules\OwnFrames\AuraElements.lua
+Modules\OwnFrames\BossAuras.lua
 Modules\OwnFrames\PrivateAuras.lua
 Modules\OwnFrames\Status.lua
 Modules\OwnFrames\ClassPower.lua

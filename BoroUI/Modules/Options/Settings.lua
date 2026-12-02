@@ -826,8 +826,10 @@ local function buildOwnFrames()
     s.section("Klassenressourcen", "Blizzards Leisten (Combopunkte, Runen, Heilige Kraft, Totems …) am Spielerfenster")
     local function cpApply() if OF.ClassPower then OF.ClassPower.Apply() end s.refresh() end
     s.check("Klassenressourcen und Totems zeigen", og0("classPower"), os0("classPower"), cpApply)
-    s.row("Ort", UI.Choice(f, { { "below", "Unter dem Spielerfenster" }, { "above", "Über dem Spielerfenster" } },
-        og0("classPowerPos"), os0("classPowerPos"), cpApply))
+    -- "Frei": a place of its own in the move mode (ClassPower.lua, 02.12.2026).
+    s.row("Ort", UI.Choice(f, { { "below", "Unter dem Spielerfenster" }, { "above", "Über dem Spielerfenster" },
+        { "free", "Frei" } }, og0("classPowerPos"), os0("classPowerPos"), cpApply))
+    s.note("„Frei“: die Leisten bekommen im Verschiebemodus einen eigenen Platz, z. B. zwischen Spieler- und Zielfenster.")
 
     -- Cast bars: places, designer and colours (Modules/OwnFrames/CastOptions.lua, 02.12.2026).
     if ns.CastLayout and ns.CastLayout.BuildOptions then ns.CastLayout.BuildOptions(s, f) end
@@ -1011,13 +1013,18 @@ local function buildOwnFrames()
             return o.mode or (o.onlyDispel and "mine" or "all")
         end, gs("mode"), gApply))
     s.row("Debuffs je Zeile", UI.Stepper(f, gg("max"), gs("max"), 1, 8, 1, tostring, gApply))
+    -- A grid of several rows (wish 02.12.2026); "Oben" over the frame or tile.
+    s.row("Debuff-Reihen", UI.Stepper(f, gg("rows"), gs("rows"), 1, 4, 1, tostring, gApply))
     s.row("Debuff-Größe", UI.Stepper(f, gg("size"), gs("size"), 12, 36, 1, px, gApply))
-    s.row("Debuffs an der Seite", UI.Choice(f, { { "right", "Rechts" }, { "left", "Links" }, { "inside", "Innen" } }, gg("side"), gs("side"), gApply))
+    s.row("Debuffs an der Seite", UI.Choice(f, { { "right", "Rechts" }, { "left", "Links" }, { "inside", "Innen" },
+        { "above", "Oben" } }, gg("side"), gs("side"), gApply))
+    s.row("Debuff-Reihen wachsen", UI.Choice(f, { { "down", "Nach unten" }, { "up", "Nach oben" } }, gg("grow"), gs("grow"), gApply))
     local function bg(k) return cfgGet("groupbuffs", k) end
     local function bs(k) return cfgSet("groupbuffs", k) end
     s.check("Buffs an der Gruppe zeigen", bg("enabled"), bs("enabled"), gApply)
     s.check("Nur meine Buffs (HoTs, Schilde)", bg("onlyMine"), bs("onlyMine"), gApply)
     s.row("Buffs je Zeile", UI.Stepper(f, bg("max"), bs("max"), 1, 8, 1, tostring, gApply))
+    s.row("Buff-Reihen", UI.Stepper(f, bg("rows"), bs("rows"), 1, 4, 1, tostring, gApply))
     s.row("Buff-Größe", UI.Stepper(f, bg("size"), bs("size"), 12, 36, 1, px, gApply))
     -- Longest duration (wish 01.12.2026): e.g. 60 s keeps HoTs and cooldowns, hides raid buffs.
     s.row("Buffs bis", UI.Stepper(f, function() return ns.Config:Get("groupbuffs").maxDur or 0 end, bs("maxDur"), 0, 3600, 10,
@@ -1026,7 +1033,10 @@ local function buildOwnFrames()
             return v >= 60 and ("%d\194\160min"):format(math.floor(v / 60 + 0.5)) or ("%d\194\160s"):format(v)
         end, gApply, { edit = true }))
     s.note("„Buffs bis“ blendet längere Buffs aus, z. B. 60 s: HoTs und Schaden-Cooldowns bleiben, Mal der Wildnis oder Seelenstärke verschwinden. Aus = alle mit Dauer.")
-    s.row("Buffs an der Seite", UI.Choice(f, { { "left", "Links" }, { "right", "Rechts" }, { "inside", "Innen" } }, bg("side"), bs("side"), gApply))
+    s.row("Buffs an der Seite", UI.Choice(f, { { "left", "Links" }, { "right", "Rechts" }, { "inside", "Innen" },
+        { "above", "Oben" } }, bg("side"), bs("side"), gApply))
+    s.row("Buff-Reihen wachsen", UI.Choice(f, { { "down", "Nach unten" }, { "up", "Nach oben" } }, bg("grow"), bs("grow"), gApply))
+    s.note("„Oben“ setzt die Reihe über das Gruppenfenster oder die Kachel; die Gruppe rückt dafür auseinander. Mehrere Reihen wachsen neben dem Fenster nach unten oder oben, über dem Fenster immer nach oben. In Raidkacheln bleiben die Auren innen in einer Reihe.")
 
     -- Frames coloured by a dispellable debuff (Modules/OwnFrames/DispelGlow.lua).
     s.section("Debuff-Färbung", "Fenster nehmen die Farbe eines entfernbaren Debuffs an; sie liegt über der Buff-Färbung")
@@ -1049,6 +1059,9 @@ local function buildOwnFrames()
     end, function(v) ns.Config:Get("dispelglow")[washKey()] = v end, 0, 1, 0.02,
         function(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end, dApply))
     s.note("Gilt für alle BoroUI-Einheitenfenster und Blizzards Schlachtzugsfenster. Auf dem Lebensbalken färbt sich nur das verbleibende Leben, seine Länge bleibt lesbar. In der Vorschau zeigen die Fenster eine Magie-Probe; Schilde liegen darüber. Fläche und Deckkraft wirken nach /reload.")
+
+    -- Debuffs beside the boss frames (Modules/OwnFrames/BossAuras.lua, 02.12.2026).
+    if OF.BuildBossAuraOptions then OF.BuildBossAuraOptions(s, f) end
 
     s.section("Boss und Ort", "Bossfenster und das Verschieben aller Einheitenfenster")
     s.row("Abstand der Bossfenster", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 60, 1, px, apply, { edit = true }))
