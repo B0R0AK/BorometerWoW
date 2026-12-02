@@ -71,6 +71,21 @@ local function applyRound(f, g, on)
                 lane:SetVertexColor(laneC[1], laneC[2], laneC[3], 1)
                 slice(lane, shape.margin)
             end
+            -- A fine rounded edge around each bar (wish 02.12.2026: "um die Texturen einen Rand,
+            -- damit es sauberer aussieht"), one pixel outside the lane.
+            r.edges = r.edges or {}
+            local e = r.edges[b]
+            if not e then
+                e = b:CreateTexture(nil, "OVERLAY", nil, 6)
+                e:SetTexture(shape.ring)
+                slice(e, shape.margin)
+                e:SetPoint("TOPLEFT", b, "TOPLEFT", -1, 1)
+                e:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 1, -1)
+                r.edges[b] = e
+            end
+            local ec = C.ctlEdge
+            e:SetVertexColor(ec[1], ec[2], ec[3], ec[4] or 1)
+            e:Show()
         end
         r.on = true
     elseif r and r.on then
@@ -81,6 +96,7 @@ local function applyRound(f, g, on)
         for _, b in ipairs(roundBars(f)) do
             slice(b:GetStatusBarTexture(), 0)
             slice(b.lane, 0)
+            if r.edges and r.edges[b] then r.edges[b]:Hide() end
         end
         r.on = false
     end
