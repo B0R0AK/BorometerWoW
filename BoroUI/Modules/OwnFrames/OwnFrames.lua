@@ -59,6 +59,8 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     -- Colours (wish 30.11.2026): health class | reaction | fixed | gradient; fixed colour; lane
     -- (the empty part) comb | pitch | loss (dark red); power type | accent; bar texture.
     colorMode = nil, fixedColor = "jade", lane = "comb", powerColor = "type", barTexture = "flat",
+    -- Name colour (wish 02.12.2026, healer template): text | class (players in their class colour).
+    nameColor = "text",
     -- Textures and colours of the layers (wish 01.12.2026): shield, heal absorb, incoming heals,
     -- background (lane). Texture keys as in Look:BarChoices; colours { r, g, b } or nil = default.
     shieldTexture = "flat", shieldStripes = true, shieldAlpha = 0.7, healAbsorbTexture = "flat",
@@ -155,7 +157,8 @@ local frames = {}
 local preview = false  -- preview mode (M.SetPreview, below)
 local plain = ns.IsPlain
 
-local FIXED = { jade = C.pos, gold = C.gold, frost = C.info, crimson = C.neg, smoke = Theme.seriesRest }
+-- "dark": dark tiles with the missing health in the lane's colour (healer template, 02.12.2026).
+local FIXED = { jade = C.pos, gold = C.gold, frost = C.info, crimson = C.neg, smoke = Theme.seriesRest, dark = C.ridge }
 M.FIXED = FIXED
 local function healthColor(unit)
     local mode = colorMode()
@@ -254,7 +257,9 @@ local function updateHealth(f)
         if col and col.GetRGBA then f.health:GetStatusBarTexture():SetVertexColor(col:GetRGBA()) end
     end
     updatePrediction(f)
-    local mode = cfg().text
+    -- A frame's own health text (frames[<key>].text, e.g. values on the raid tiles and percent on
+    -- the player) before the one for all.
+    local mode = M.FrameConfig(f.key).text or cfg().text
     local text = ""
     if mode ~= "none" then
         local pct = CurveConstants and CurveConstants.ScaleTo100 and UnitHealthPercent
@@ -381,11 +386,29 @@ local function updateState(f)
 end
 M.UpdateState = updateState
 
+-- Name in class colour (setting nameColor "class"): players only, never in Blizzard's design (its
+-- own name colour, StyleBlizzard.lua); otherwise the text colour (also after switching back).
+-- Class is checked with issecretvalue first.
+local function paintName(f, u)
+    if M.StyleFor and M.StyleFor(f.key).blizzard then return end
+    local isPlayer = cfg().nameColor == "class" and UnitIsPlayer(u)
+    if plain(isPlayer) and isPlayer then
+        local _, class = UnitClass(u)
+        local cc = plain(class) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        if cc then
+            f.name:SetTextColor(cc.r, cc.g, cc.b)
+            return
+        end
+    end
+    f.name:SetTextColor(C.text[1], C.text[2], C.text[3])
+end
+
 local updateAuras  -- below, with the aura buttons
 local function updateAll(f)
     local u = f.unit
     if not UnitExists(u) then return end
     f.name:SetText(UnitName(u))
+    paintName(f, u)
     local level = UnitLevel(u)
     if plain(level) and level <= 0 then f.level:SetText("??") else f.level:SetText(level) end
     local c = healthColor(u)
@@ -704,7 +727,13 @@ local function layout(f)
         f.name:SetPoint("RIGHT", f.health, "RIGHT", -64, 0)
         f.name:SetJustifyH("LEFT")
         f.level:SetPoint("RIGHT", f.health, "RIGHT", -6, 0)
-        f.hpText:SetPoint("RIGHT", f.level, "LEFT", -6, 0)
+        -- Without the level the health text takes its place at the edge (02.12.2026: the hidden
+        -- level still held its width, a big health text stood off the edge).
+        if o.showLevel ~= false then
+            f.hpText:SetPoint("RIGHT", f.level, "LEFT", -6, 0)
+        else
+            f.hpText:SetPoint("RIGHT", f.health, "RIGHT", -6, 0)
+        end
     end
     if (o.textSize or 0) > 0 then size = o.textSize end
     if S.nameDisplay and not small then

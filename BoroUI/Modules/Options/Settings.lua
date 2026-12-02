@@ -840,7 +840,7 @@ local function buildOwnFrames()
     s.row("Lebensfarbe", UI.Choice(f, { { "class", "Klasse" }, { "reaction", "Reaktion" }, { "fixed", "Fest" },
         { "gradient", "Nach Leben" } }, function() return OF.ColorMode() end, os_("colorMode"), apply))
     s.row("Feste Farbe", UI.Choice(f, { { "jade", "Jade" }, { "gold", "Gold" }, { "frost", "Frost" }, { "crimson", "Karmin" },
-        { "smoke", "Rauch" } }, og("fixedColor"), os_("fixedColor"), apply))
+        { "smoke", "Rauch" }, { "dark", "Dunkel" } }, og("fixedColor"), os_("fixedColor"), apply))
     s.row("Hintergrund", UI.Choice(f, { { "comb", "Dunkel" }, { "pitch", "Schwarz" }, { "loss", "Verlust (rot)" } },
         og("lane"), os_("lane"), apply))
     local function swatch(field, onPick)
@@ -851,6 +851,7 @@ local function buildOwnFrames()
     end
     s.row("", swatch("laneRGB", function() ns.Config:Get("ownframes").lane = "custom" end))
     s.row("Kraftfarbe", UI.Choice(f, { { "type", "Nach Art" }, { "accent", "Akzent" } }, og("powerColor"), os_("powerColor"), apply))
+    s.row("Namensfarbe", UI.Choice(f, { { "text", "Hell" }, { "class", "Klasse" } }, og("nameColor"), os_("nameColor"), apply))
     s.row("Balkentextur", UI.Dropdown(f, 220, function() return ns.Look:BarChoices() end, og("barTexture"),
         os_("barTexture"), apply))
 
@@ -926,6 +927,10 @@ local function buildOwnFrames()
     s.check("Leben als Text", fg("showHealth"), fs_("showHealth"), apply)
     s.check("Stufe", fg("showLevel"), fs_("showLevel"), apply)
     s.check("Kraft als Text (ab 8 px Kraftbalken)", fg("showPower"), fs_("showPower"), apply)
+    -- The window's own health text, or the one for all (frames[<key>].text, 02.12.2026).
+    s.row("Lebenstext", UI.Choice(f, { { "all", "Wie alle" }, { "percent", "Prozent" }, { "value", "Zahl" },
+        { "both", "Beides" }, { "none", "Aus" } }, function() return fc().text or "all" end,
+        function(v) fc().text = v ~= "all" and v or nil end, apply))
     s.row("Anordnung", UI.Choice(f, { { "split", "Name links" }, { "reverse", "Name rechts" }, { "center", "Mitte" }, { "tile", "Kachel" } },
         fg("layout"), fs_("layout"), apply))
     s.row("Schriftgröße", UI.Stepper(f, fg("textSize"), fs_("textSize"), 0, 20, 0.5,

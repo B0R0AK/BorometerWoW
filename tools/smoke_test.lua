@@ -1598,6 +1598,66 @@ test("own unit frames: pet, party and boss frames, shared settings, colour modes
     OF:Apply()
 end)
 
+-- Healer template (02.12.2026): names in class colour, dark fill, a health text per frame, the
+-- health text at the edge when the level is off.
+test("own unit frames: class-coloured names, dark fill, health text per frame", function()
+    local OF = ns.OwnFramesModule
+    local o = ns.Config:Get("ownframes")
+    local f, t = BorometerUnit_player, BorometerUnit_target
+    local oldIsPlayer, oldClass, oldAbbr = UnitIsPlayer, UnitClass, AbbreviateLargeNumbers
+    local oldExists = S.unitExists
+    S.unitExists = { target = true }
+    UnitIsPlayer = function() return true end
+    UnitClass = function() return "Warrior", "WARRIOR" end
+    o.nameColor = "class"
+    OF.UpdateAll(t)
+    local cc = RAID_CLASS_COLORS.WARRIOR
+    assert(t.name.tc[1] == cc.r and t.name.tc[3] == cc.b, "player name in class colour")
+    -- Secret class or secret player flag: never compared, the text colour stays.
+    UnitClass = function() return "Warrior", S.secret("class") end
+    OF.UpdateAll(t)
+    assert(t.name.tc[1] == C.text[1], "secret class: text colour")
+    UnitIsPlayer = function() return S.secret("isplayer") end
+    UnitClass = function() return "Warrior", "WARRIOR" end
+    OF.UpdateAll(t)
+    assert(t.name.tc[1] == C.text[1], "secret player flag: text colour")
+    UnitIsPlayer = function() return true end
+    o.nameColor = "text"
+    OF.UpdateAll(t)
+    assert(t.name.tc[1] == C.text[1], "back to the text colour")
+    o.colorMode, o.fixedColor = "fixed", "dark"
+    OF.UpdateAll(f)
+    assert(OF.FIXED.dark == C.ridge, "dark fill from the theme")
+    o.colorMode, o.fixedColor = nil, "jade"
+    -- Health text: the frame's own before the one for all.
+    AbbreviateLargeNumbers = function(v) assert(issecretvalue(v) or type(v) == "number") return "676K" end
+    o.text = "percent"
+    local fp, ft = OF.FrameConfig("player"), OF.FrameConfig("target")
+    fp.text = "value"
+    OF.UpdateAll(f)
+    OF.UpdateAll(t)
+    assert(f.hpText.text == "676K", "player: its own value text")
+    assert(t.hpText.text == "73\194\160%", "target: percent for all")
+    ft.text = "none"
+    OF.UpdateAll(t)
+    assert(t.hpText.text == "", "target: its own text off")
+    fp.text, ft.text = nil, nil
+    OF.UpdateAll(f)
+    assert(f.hpText.text == "73\194\160%", "player back to the one for all")
+    -- Without the level the health text sits at the bar's edge, not beside the hidden level.
+    fp.showLevel = false
+    OF:Apply()
+    local p = f.hpText.points[#f.hpText.points]
+    assert(p[2] == f.health and p[4] == -6, "health text at the edge")
+    fp.showLevel = true
+    OF:Apply()
+    p = f.hpText.points[#f.hpText.points]
+    assert(p[2] == f.level, "beside the level again")
+    UnitIsPlayer, UnitClass, AbbreviateLargeNumbers = oldIsPlayer, oldClass, oldAbbr
+    OF.UpdateAll(f)
+    S.unitExists = oldExists
+end)
+
 test("own unit frames: preview shows every frame with player values, ends with combat", function()
     local OF = ns.OwnFramesModule
     UnregisterUnitWatch = function(f) f.watched = false end
