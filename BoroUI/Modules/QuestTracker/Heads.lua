@@ -46,6 +46,8 @@ function R.Head(i, parent, sec, o, width, folded)
     end
     local d = R.Density(o)
     h.key = sec.key
+    R.Font(h.text, Theme.bodyBold, Theme.fs.micro, o.titleFont, o.titleEdge)
+    R.Font(h.note, Theme.bodyBold, Theme.fs.micro, o.titleFont, o.titleEdge)
     h:SetSize(width, Theme.fs.micro + d.head)
     h.text:SetText(tostring(sec.head):upper())
     local note = sec.note
@@ -75,7 +77,7 @@ function R.Note(i, parent, text, o, width)
     end
     local d = R.Density(o)
     local h = o.lineSize + d.line
-    n.text:SetFont(Theme.body, o.lineSize, Theme:Flags(""))
+    R.Font(n.text, Theme.body, o.lineSize, o.lineFont, o.lineEdge)
     n.text:SetText(text)
     n:SetSize(width, h)
     n:Show()
@@ -116,7 +118,7 @@ function R.Popup(i, parent, p, o, width)
     local h = Theme.fs.micro + o.titleSize + 14
     b.questID, b.offer = p.id, p.offer
     b.top:SetText(p.offer and L("Quest entdeckt – klicken zum Ansehen") or L("Quest fertig – klicken zum Abgeben"))
-    b.title:SetFont(Theme.bodyBold, o.titleSize, Theme:Flags(""))
+    R.Font(b.title, Theme.bodyBold, o.titleSize, o.titleFont, o.titleEdge)
     b.title:SetText(p.title)
     b:SetSize(width - 2 * R.PAD, h)
     b:Show()

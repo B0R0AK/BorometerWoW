@@ -70,6 +70,24 @@ function P.Build()
     s.row("Überschrift", UI.Stepper(f, g("headSize"), st("headSize"), 11, 22, 0.5, pt, apply))
     s.row("Questtitel", UI.Stepper(f, g("titleSize"), st("titleSize"), 9, 18, 0.5, pt, apply))
     s.row("Ziele", UI.Stepper(f, g("lineSize"), st("lineSize"), 9, 16, 0.5, pt, apply))
+    -- Font and outline: the shared pickers of the designers (DesignKit.lua); "Wie alle" is stored
+    -- as "all" (the text's own face, the outline from Aussehen).
+    local K = ns.DesignKit
+    local function textGet(fontKey, edgeKey)
+        return function(field)
+            local v = ns.Config:Get("questtracker")[field == "font" and fontKey or edgeKey]
+            return v ~= "all" and v or nil
+        end
+    end
+    local function textSet(fontKey, edgeKey)
+        return function(field, v) ns.Config:Get("questtracker")[field == "font" and fontKey or edgeKey] = v or "all" end
+    end
+    s.section("Schrift der Titel", "Questtitel und Abschnittsköpfe; die Überschrift „Quests“ bleibt in Anton")
+    s.row("Schrift", K.FontPicker(f, 220, textGet("titleFont", "titleEdge"), textSet("titleFont", "titleEdge"), apply))
+    s.row("Kontur", K.OutlinePicker(f, 220, textGet("titleFont", "titleEdge"), textSet("titleFont", "titleEdge"), apply))
+    s.section("Schrift der Ziele", "Ziele, Zähler, Restzeit und Entfernung")
+    s.row("Schrift", K.FontPicker(f, 220, textGet("lineFont", "lineEdge"), textSet("lineFont", "lineEdge"), apply))
+    s.row("Kontur", K.OutlinePicker(f, 220, textGet("lineFont", "lineEdge"), textSet("lineFont", "lineEdge"), apply))
     s.section("Fläche", "Die Karte hinter den Quests")
     s.row("Hintergrund", UI.Choice(f, { { "card", "BoroUI-Karte" }, { "glass", "Dunkles Glas" }, { "none", "Ohne" } },
         g("background"), st("background"), apply))

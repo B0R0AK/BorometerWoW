@@ -53,6 +53,10 @@ ns.Config:Register("questtracker", {
     showDistance = false,    -- distance to the quest, quiet at the right of the title
     autoUntrackDone = false, -- a finished quest leaves the watch list (once per quest)
     collapseInstance = false, collapsePvp = false, collapseBoss = false,  -- fold the tracker there by itself
+    -- Font and outline (wish 02.12.2026): keys of Look:TextFontChoices and Look.OUTLINE_LIST, "all" =
+    -- "Wie alle" (the text's own face, the look's outline). title*: quest titles and section heads,
+    -- line*: objectives, counters and notes. The head "Quests" stays in Anton.
+    titleFont = "all", titleEdge = "all", lineFont = "all", lineEdge = "all",
 })
 
 local function cfg() return ns.Config:Get("questtracker") end
@@ -305,7 +309,7 @@ local function build()
         layout()
     end)
     frame, content = ui.frame, ui.content
-    M.toggle = ui.toggle  -- tests
+    M.toggle, M.ui = ui.toggle, ui  -- tests
     ns.Mover:Register(frame, "QuestTracker", { "TOPRIGHT", "TOPRIGHT", -40, -260 }, "Quest-Tracker")
     -- The tracker's height changes with its quests: its place is kept by the top edge.
     ns.Mover:KeepTop("QuestTracker")

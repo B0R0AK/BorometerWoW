@@ -33,6 +33,14 @@ R.DENSITY = {
 }
 function R.Density(o) return R.DENSITY[o.density] or R.DENSITY.airy end
 
+-- Font and outline of a text (settings "Schrift" and "Kontur", 02.12.2026): fontKey a key of
+-- Look:TextFontChoices, edgeKey a key of Look.OUTLINE_LIST; nil or "all" ("Wie alle") leaves the
+-- text's own face `base` and the look's outline. One way for all texts: Theme:ApplyOutline.
+function R.Font(fs, base, size, fontKey, edgeKey)
+    local file = fontKey and fontKey ~= "all" and ns.Look:FontPath(fontKey) or base
+    Theme:ApplyOutline(fs, file, size, edgeKey ~= "all" and edgeKey or nil, "")
+end
+
 R.rows, R.heads = {}, {}
 R.NONE = {}  -- the quests of a folded section
 
@@ -152,7 +160,7 @@ local function line(markText, markInk, text, textInk, bold, count, countInk, hav
     local l = objective(r, P.n)
     local y = P.y
     local top = y - math.floor(d.line / 2)
-    l.mark:SetFont(Theme.body, lSize, Theme:Flags(""))
+    R.Font(l.mark, Theme.body, lSize, nil, P.edge)  -- the marks stay in BoroUI's face (✓ and • are in it)
     l.mark:SetTextColor(markInk[1], markInk[2], markInk[3])
     l.mark:SetText(markText)
     l.mark:ClearAllPoints()
@@ -160,7 +168,7 @@ local function line(markText, markInk, text, textInk, bold, count, countInk, hav
     l.mark:Show()
     local tx = ox + R.MARK
     local tw = w - tx - pad - (count and R.COUNT or 0)
-    l.text:SetFont(bold and Theme.bodyBold or Theme.body, lSize, Theme:Flags(""))
+    R.Font(l.text, bold and Theme.bodyBold or Theme.body, lSize, P.font, P.edge)
     l.text:SetTextColor(textInk[1], textInk[2], textInk[3])
     l.text:SetWordWrap(wrap)
     l.text:SetMaxLines(wrap and 0 or 1)
@@ -170,7 +178,7 @@ local function line(markText, markInk, text, textInk, bold, count, countInk, hav
     l.text:SetText(text)
     l.text:Show()
     if count then
-        l.count:SetFont(Theme.display, lSize, Theme:Flags(""))
+        R.Font(l.count, Theme.display, lSize, P.font, P.edge)
         l.count:SetTextColor(countInk[1], countInk[2], countInk[3])
         l.count:ClearAllPoints()
         l.count:SetPoint("TOPRIGHT", r, "TOPRIGHT", -pad, top)
@@ -254,7 +262,7 @@ function R.Quest(r, q, o, ctx)
     local right = pad + itemW + (folded and 14 or 0)
     local note = q.note
     if note then
-        r.note:SetFont(Theme.body, o.lineSize, Theme:Flags(""))
+        R.Font(r.note, Theme.body, o.lineSize, o.lineFont, o.lineEdge)
         r.note:ClearAllPoints()
         r.note:SetPoint("TOPRIGHT", r, "TOPRIGHT", -right, y - math.floor((tLine - o.lineSize) / 2))
         r.note:SetText(note)
@@ -264,7 +272,7 @@ function R.Quest(r, q, o, ctx)
         r.note:Hide()
     end
     local t = r.title
-    t:SetFont(Theme.bodyBold, tSize, Theme:Flags(""))
+    R.Font(t, Theme.bodyBold, tSize, o.titleFont, o.titleEdge)
     local ink = selected and C.gold or (folded and C.inkSoft) or C.text
     t:SetTextColor(ink[1], ink[2], ink[3])
     t:SetWordWrap(wrap)
@@ -274,7 +282,7 @@ function R.Quest(r, q, o, ctx)
     t:SetWidth(w - x - right)
     t:SetText(info.title or "")
     if folded then
-        r.fold:SetFont(Theme.bodyBold, tSize, Theme:Flags(""))
+        R.Font(r.fold, Theme.bodyBold, tSize, nil, o.titleEdge)
         r.fold:ClearAllPoints()
         r.fold:SetPoint("TOPRIGHT", r, "TOPRIGHT", -(pad + itemW + (note and R.COUNT or 0)), y - math.floor(d.title / 2))
         r.fold:Show()
@@ -288,6 +296,7 @@ function R.Quest(r, q, o, ctx)
     -- Objectives, indented under the title (not when folded).
     if not folded then
         P.r, P.d, P.w, P.lSize, P.wrap, P.selected = r, d, w, o.lineSize, wrap, selected
+        P.font, P.edge = o.lineFont, o.lineEdge
         P.ox, P.n, P.y = showPill and x or (x + 12), 0, y
         if ctx.ready then
             -- An auto-complete quest is handed in with a click on the row (Clicks.lua).

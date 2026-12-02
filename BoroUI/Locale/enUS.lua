@@ -1715,3 +1715,7 @@ T["In Instanzen (Dungeon, Schlachtzug, Szenario)"] = "In instances (dungeon, rai
 T["In Arena und Schlachtfeld"] = "In arena and battleground"
 T["Im Bosskampf"] = "In a boss fight"
 T["Eingeklappte Quests, Abschnitte und den ganzen Tracker wieder öffnen"] = "Open folded quests, sections and the whole tracker again"
+T["Schrift der Titel"] = "Font of the titles"
+T["Questtitel und Abschnittsköpfe; die Überschrift „Quests“ bleibt in Anton"] = "Quest titles and section heads; the heading \"Quests\" stays in Anton"
+T["Schrift der Ziele"] = "Font of the objectives"
+T["Ziele, Zähler, Restzeit und Entfernung"] = "Objectives, counters, time left and distance"

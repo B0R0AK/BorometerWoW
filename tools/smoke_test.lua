@@ -4656,6 +4656,65 @@ test("quest tracker: folds by itself in instances, PvP and boss fights; the fold
     QT:Apply()
 end)
 
+test("quest tracker: font and outline for titles and for objectives, 'Wie alle' follows the look", function()
+    local QT, R, Theme, Look = ns.QuestTrackerModule, ns.QuestTrackerRows, ns.Theme, ns.Look
+    local o = ns.Config:Get("questtracker")
+    questStubs()
+    S.resetQuests()
+    C_QuestLog.GetQuestObjectives = function() return { { text = "3/8 Boars", finished = false, numRequired = 8, numFulfilled = 3 } } end
+    local sections = QT.Sections
+    QT.Sections = function(list) return { { head = "Durotar", quests = list } } end
+    assert(o.titleFont == "all" and o.titleEdge == "all" and o.lineFont == "all" and o.lineEdge == "all", "'Wie alle' by default")
+    QT:Apply()
+    local r1, h = R.rows[1], R.heads[1]
+    local obj = r1.objs[1]
+    assert(r1.title.font[1] == Theme.bodyBold and r1.title.font[3] == Theme:Flags(""), "title: own face, the look's outline")
+    assert(obj.text.font[1] == Theme.body and obj.count.font[1] == Theme.display, "objective and counter: own faces")
+    -- "Wie alle" follows the look's outline.
+    local oldOutline = Theme.outline
+    Theme.outline = "THICKOUTLINE"
+    QT:Apply()
+    assert(r1.title.font[3] == "THICKOUTLINE" and obj.text.font[3] == "THICKOUTLINE" and h.text.font[3] == "THICKOUTLINE",
+        "'Wie alle' takes the look's outline")
+    Theme.outline = oldOutline
+    -- Chosen font and outline arrive at the title and the section head ...
+    local key
+    for _, c in ipairs(Look:TextFontChoices()) do
+        if c[1] ~= "body" and c[1] ~= "display" and Look:FontPath(c[1]) ~= Theme.bodyBold then key = c[1] break end
+    end
+    assert(key, "a client font to choose")
+    o.titleFont, o.titleEdge = "display", "thick"
+    QT:Apply()
+    assert(r1.title.font[1] == Theme.display and r1.title.font[3] == "THICKOUTLINE", "title in the chosen font and outline")
+    assert(h.text.font[1] == Theme.display and h.text.font[3] == "THICKOUTLINE", "section head follows the titles")
+    assert(obj.text.font[1] == Theme.body and obj.text.font[3] == Theme:Flags(""), "objectives untouched by the title's choice")
+    -- ... and at the objective, its counter and the note.
+    o.lineFont, o.lineEdge = key, "shadowthick"
+    o.showDistance = true
+    C_QuestLog.GetDistanceSqToQuest = function() return 400 end
+    QT:Apply()
+    local path = Look:FontPath(key)
+    assert(obj.text.font[1] == path and obj.count.font[1] == path and r1.note.font[1] == path, "objective, counter and note in the chosen font")
+    assert(obj.text.font[3] == "" and obj.text.shadow[1] == 2, "thick shadow, no outline")
+    assert(obj.mark.font[1] == Theme.body and obj.mark.shadow[1] == 2, "the mark keeps BoroUI's face, takes the outline")
+    assert(r1.title.font[1] == Theme.display, "title keeps its own choice")
+    -- The head "Quests" stays in Anton.
+    assert(QT.ui.head.font[1] == Theme.display, "head band in Anton")
+    -- Back to "Wie alle".
+    o.titleFont, o.titleEdge, o.lineFont, o.lineEdge, o.showDistance = "all", "all", "all", "all", false
+    C_QuestLog.GetDistanceSqToQuest = nil
+    QT:Apply()
+    assert(r1.title.font[1] == Theme.bodyBold and r1.title.font[3] == Theme:Flags("") and obj.text.font[1] == Theme.body
+        and obj.count.font[1] == Theme.display, "'Wie alle' again")
+    -- The page: the shared pickers in the look area.
+    pageCheck("questtracker", ns.QuestTrackerPage, "look", { "Font of the titles", "Font of the objectives" })
+    BorometerSettings:Hide()
+    QT.Sections = sections
+    questStubs()
+    QT:Apply()
+    S.runTimers()
+end)
+
 test("holders: Blizzard frames in Borometer frames (base methods, re-placed, scaled), custom skins", function()
     local bf = BuffFrame or CreateFrame("Frame", "BuffFrame")
     BuffFrame = bf
