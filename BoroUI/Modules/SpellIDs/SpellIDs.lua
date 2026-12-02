@@ -152,6 +152,9 @@ function M.ReportLast()
     local P = ns.Debug.Print
     P(("Datenprozessor %s; Aura-Knöpfe übergeben %d, beobachtet %d%s"):format(M.installed and "ja" or "nein",
         M.queued or 0, M.watched or 0, M.watchErr and (", Fehler: " .. M.watchErr) or ""))
+    -- Handlers of the tooltip contents fail silently; the last failure shows here.
+    local err = M.lastError or (ns.Tips and ns.Tips.lastError)
+    if err then P("Letzter stiller Fehler an einem Tooltip: " .. tostring(err)) end
     local l = M.last
     if not l then P("Noch kein Tooltip mit ID gesehen. Maus über einen Buff halten, dann /boro ids.") return end
     P(("Letzte ID: %s %s%s"):format(tostring(l.kind), tostring(l.id), l.layer and " (Aura-Ebene)" or ""))
