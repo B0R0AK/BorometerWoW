@@ -22,10 +22,29 @@ function Skin.Once(obj)
     return true
 end
 
+-- The values of one call (frame:GetRegions(), frame:GetChildren()) in a reused table; returns how
+-- many. `select(i, frame:GetRegions())` in a loop asks the client for the whole list once per
+-- region (quadratic; review 02.12.2026). Eight values per step, so the list is asked for once.
+local function collect(t, n, a, b, c, d, e, f, g, h, ...)
+    t[n + 1], t[n + 2], t[n + 3], t[n + 4], t[n + 5], t[n + 6], t[n + 7], t[n + 8] = a, b, c, d, e, f, g, h
+    local rest = select("#", ...)
+    if rest > 0 then return collect(t, n + 8, ...) end
+    return n + 8
+end
+function Skin.Collect(t, ...)
+    local count = select("#", ...)
+    local filled = count > 0 and collect(t, 0, ...) or 0
+    for i = filled + 1, t.n or 0 do t[i] = nil end  -- what a longer list left behind
+    t.n = count
+    return count
+end
+
 -- Hides all texture regions of a frame.
+local stripScratch = {}
 function Skin.StripTextures(frame)
-    for i = 1, frame:GetNumRegions() do
-        local region = select(i, frame:GetRegions())
+    local n = Skin.Collect(stripScratch, frame:GetRegions())
+    for i = 1, n do
+        local region = stripScratch[i]
         if region and region:IsObjectType("Texture") then region:SetAlpha(0) end
     end
 end

@@ -98,17 +98,24 @@ end
 -- a texture hidden once stays hidden). Runs on every show of the quest and gossip windows; a full
 -- walk of one window at most every 3 seconds, without closures or new tables (review 30.11.2026).
 local lastWalk = setmetatable({}, { __mode = "k" })
+-- Regions and children are asked for once per frame, into reused tables (Skin.Collect): one for
+-- the regions, one per depth for the children (the walk goes down while it reads them).
+local regionScratch, childScratch = {}, {}
 local function walk(frame, depth)
     if depth > 6 or not Skin.IsWidget(frame) then return end
     if type(frame.IsForbidden) == "function" and frame:IsForbidden() then return end
-    for i = 1, frame:GetNumRegions() do
-        local r = select(i, frame:GetRegions())
+    local n = Skin.Collect(regionScratch, frame:GetRegions())
+    for i = 1, n do
+        local r = regionScratch[i]
         if Skin.IsWidget(r) and not hiddenBg[r] and r.IsObjectType and r:IsObjectType("Texture") and isQuestBg(r) then
             r:SetAlpha(0)
             hiddenBg[r] = true
         end
     end
-    for i = 1, frame:GetNumChildren() do walk(select(i, frame:GetChildren()), depth + 1) end
+    childScratch[depth] = childScratch[depth] or {}
+    local kids = childScratch[depth]
+    local count = Skin.Collect(kids, frame:GetChildren())
+    for i = 1, count do walk(kids[i], depth + 1) end
 end
 
 function Skin.HideQuestBackgrounds(frame)

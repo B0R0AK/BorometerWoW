@@ -15169,6 +15169,53 @@ test("tooltip contents: settings on the page Tooltips, found by the search", fun
 end)
 end
 
+-- Regions and children of a frame are asked for once (Skin.Collect; review 02.12.2026: select(i,
+-- frame:GetRegions()) in a loop asked the client for the whole list once per region).
+test("skins: StripTextures and the quest background walk ask a frame for its regions once", function()
+    local Skin = ns.Skin
+    local t = {}
+    assert(Skin.Collect(t) == 0 and t[1] == nil, "empty list")
+    local list = {}
+    for i = 1, 19 do list[i] = "r" .. i end
+    assert(Skin.Collect(t, unpack(list)) == 19 and t[1] == "r1" and t[19] == "r19" and t[20] == nil, "19 values in order")
+    assert(Skin.Collect(t, "a", "b") == 2 and t[2] == "b" and t[3] == nil and t[19] == nil, "a shorter list leaves nothing behind")
+    local function tex(atlas)
+        local r = S.newWidget()
+        function r:IsObjectType(kind) return kind == "Texture" end
+        r.atlas = atlas
+        return r
+    end
+    local calls = 0
+    local function frame(regions, children)
+        local f = CreateFrame("Frame")
+        function f:GetNumRegions() return #regions end
+        function f:GetRegions() calls = calls + 1 return unpack(regions) end
+        function f:GetNumChildren() return #(children or {}) end
+        function f:GetChildren() return unpack(children or {}) end
+        return f
+    end
+    local regions = {}
+    for i = 1, 11 do regions[i] = tex("art" .. i) end
+    local f = frame(regions)
+    Skin.StripTextures(f)
+    assert(calls == 1, "StripTextures: one GetRegions for 11 regions, got " .. calls)
+    for i = 1, 11 do assert(regions[i].alpha == 0, "region " .. i .. " hidden") end
+    -- The walk: a window with two children and a grandchild, quest backgrounds at every depth.
+    local deep = { tex("QuestBG-Parchment"), tex("other") }
+    local mid = { tex("x"), tex("QuestDetailsBackgrounds-1") }
+    local top = { tex("QuestBG-Dark"), tex("y"), tex("z") }
+    local grand = frame(deep)
+    local win = frame(top, { frame(mid, { grand }), frame({ tex("QuestBG-2") }) })
+    calls = 0
+    local was = ns.Config:Get("skinLook").questDark
+    ns.Config:Get("skinLook").questDark = true
+    Skin.HideQuestBackgrounds(win)
+    ns.Config:Get("skinLook").questDark = was
+    assert(calls == 4, "one GetRegions per frame, got " .. calls)
+    assert(top[1].alpha == 0 and mid[2].alpha == 0 and deep[1].alpha == 0, "backgrounds hidden at every depth")
+    assert(top[2].alpha == nil and deep[2].alpha == nil and mid[1].alpha == nil, "other art stays")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
