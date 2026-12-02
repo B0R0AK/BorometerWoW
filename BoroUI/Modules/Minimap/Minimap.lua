@@ -492,7 +492,10 @@ local function layoutHead()
         -- an ellipsis instead of running under the clock (tested 30.11.2026).
         if Skin.IsWidget(MinimapZoneText) and Skin.IsWidget(zone) then
             MinimapZoneText:ClearAllPoints()
-            MinimapZoneText:SetHeight(HEAD() - 4)
+            -- With the sub zone as a second line (Zone.lua) the name moves up and makes room.
+            local Zone = ns.MinimapZone
+            local dy = Zone.Offset()
+            MinimapZoneText:SetHeight(dy > 0 and (o.zoneSize or 15) + 2 or HEAD() - 4)
             MinimapZoneText:SetWordWrap(false)
             if o.zoneAlign == "center" then
                 -- In the middle of the whole band (wish 01.12.2026), as wide as the band leaves
@@ -510,15 +513,17 @@ local function layoutHead()
                     end
                 end
                 if reserve <= 0 or reserve > w / 2 then reserve = 80 end
-                MinimapZoneText:SetPoint("CENTER", head, "CENTER", 0, 0)
+                MinimapZoneText:SetPoint("CENTER", head, "CENTER", 0, dy)
                 MinimapZoneText:SetWidth(math.max(60, w - 2 * (reserve + 4)))
                 MinimapZoneText:SetJustifyH("CENTER")
+                Zone.Layout("CENTER")
             else
                 -- Room for the state edge (Look.PaintAccent) at the name's leading side.
                 local edge = MLook.AccentColor() and 8 or 2
-                MinimapZoneText:SetPoint("LEFT", zone, "LEFT", mirror and 2 or edge, 0)
-                MinimapZoneText:SetPoint("RIGHT", zone, "RIGHT", mirror and -edge or -2, 0)
+                MinimapZoneText:SetPoint("LEFT", zone, "LEFT", mirror and 2 or edge, dy)
+                MinimapZoneText:SetPoint("RIGHT", zone, "RIGHT", mirror and -edge or -2, dy)
                 MinimapZoneText:SetJustifyH(mirror and "RIGHT" or "LEFT")
+                Zone.Layout(mirror and "RIGHT" or "LEFT")
             end
             M.FitZone()
         end
@@ -585,6 +590,10 @@ styleHeader = function()
         end
     end
     if cluster and Skin.IsWidget(cluster.Tracking) then Skin.Hide(cluster.Tracking.Background) end
+    -- Zone or instance name and the sub zone (Zone.lua); its hook also keeps the fit and the
+    -- state edge after each text Blizzard writes.
+    ns.MinimapZone.Hook()
+    ns.MinimapZone.Apply()
     M.FitZone()
 end
 
@@ -743,13 +752,6 @@ function M:OnEnable()
     end
     M:Apply()
     ns.Events:Register("MINIMAP_UPDATE_ZOOM", M, onZoom)
-    -- The zone name fits again and the zone accent follows whenever Blizzard writes the name.
-    if Skin.IsWidget(MinimapZoneText) then
-        hooksecurefunc(MinimapZoneText, "SetText", function()
-            ns.Debug.Guard("Minimap", M.FitZone)
-            ns.Debug.Guard("Minimap", M.PaintAccent)
-        end)
-    end
     -- The map's scale (zoom step) once the world is in.
     local zoomOwner = {}
     ns.Events:Register("PLAYER_ENTERING_WORLD", zoomOwner, function()

@@ -1574,6 +1574,7 @@ test("cast bars: state colours through the engine, interrupted and done flash, l
         if u == "player" then return "Frostbolt", "Frostbolt", 1, 1000, 3000, false, "A", false end
         return old(u)
     end
+    local oldNet = GetNetStats   -- the stub's own (minimap latency field)
     GetNetStats = function() return 0, 0, 40, 100 end
     CB.Update(pcb)
     assert(pcb.latency.shown and pcb.latency.w > 0, "latency from plain times: " .. tostring(pcb.latency.w))
@@ -1581,7 +1582,7 @@ test("cast bars: state colours through the engine, interrupted and done flash, l
     assert(pcb.state == "live", "another attempt failed, the bar runs on")
     CB.OnEvent(pcb, "UNIT_SPELLCAST_INTERRUPTED", "A")
     assert(pcb.state == "failed", "its own cast interrupted")
-    UnitCastingInfo, GetNetStats = old, nil
+    UnitCastingInfo, GetNetStats = old, oldNet
     S.casts.player = { kind = "cast" }
     CB.Update(pcb)
     assert(not pcb.latency.shown, "secret times: no latency")
@@ -11077,6 +11078,299 @@ test("minimap gaps: page area for the info fields, place per field and order", f
     local order = F.Order()
     assert(order[1] == "difficulty" and #order == #F.KEYS, "order cleaned")
     ns.Config:Get("minimap").fieldOrder = {}
+    BorometerSettings:Hide()
+end)
+
+-- Minimap, comfort (part 2) -----------------------------------------------------------------------
+test("minimap comfort a: info fields in head and foot, events and one slow tick, no OnUpdate", function()
+    local o, mm, F, V = ns.Config:Get("minimap"), ns:GetModule("Minimap"), ns.MinimapFields, ns.MinimapVisibility
+    local C, NB = ns.Theme.color, "\194\160"
+    local ev = ns.Events._frame
+    for _, key in ipairs({ "difficulty", "coords", "fps", "latency", "gold", "bags", "durability", "reset", "calendar",
+        "friends", "guild", "spec" }) do
+        assert(F.DEFS[key], "field registered: " .. key)
+        assert(key == "difficulty" or F.Place(key) == "off", key .. " is off by default")
+    end
+    mm:Apply()
+    ns.Events:Flush()
+    assert(F.Ticking() == nil, "no tick while no ticking field is placed")
+    assert(not ev:IsEventRegistered("CALENDAR_UPDATE_PENDING_INVITES") and not ev:IsEventRegistered("PLAYER_LOOT_SPEC_UPDATED"),
+        "no events for fields that are off")
+    local function text(key) local b = F.buttons[key] return b and b:IsShown() and b.text.text or nil end
+    -- Frame rate and latency in the foot bar: one shared tick of 1.5 s.
+    F.SetPlace("fps", "foot")
+    F.SetPlace("latency", "foot")
+    mm:Apply()
+    assert(text("fps") == "61" .. NB .. "fps" and text("latency") == "37" .. NB .. "ms", "fps and world latency: "
+        .. tostring(text("fps")) .. " / " .. tostring(text("latency")) .. " / " .. tostring(F.buttons.fps and F.buttons.fps.text.text))
+    assert(F.Ticking() == 1.5 and mm.foot:IsShown(), "slow tick, foot bar shown")
+    S.info.fps, S.info.world = 30.2, 44
+    F.Tick()
+    assert(text("fps") == "30" .. NB .. "fps" and text("latency") == "44" .. NB .. "ms", "tick redraws")
+    -- A hidden map is not updated.
+    V.userHidden = true
+    V.Apply()
+    S.info.fps = 99
+    F.Tick()
+    assert(F.buttons.fps.text.text == "30" .. NB .. "fps", "no updates while the map is hidden")
+    V.userHidden = false
+    V.Apply()
+    -- Latency: a click cycles world, home, both; the tooltip names both.
+    local b = F.buttons.latency
+    b.scripts.OnClick(b, "LeftButton")
+    assert(o.latencyKind == "home" and text("latency") == "21" .. NB .. "ms", "home latency")
+    b.scripts.OnClick(b, "LeftButton")
+    assert(o.latencyKind == "both" and text("latency") == "21/44" .. NB .. "ms", "both")
+    b.scripts.OnClick(b, "LeftButton")
+    assert(o.latencyKind == "world", "and world again")
+    local lines = {}
+    GameTooltip.AddDoubleLine = function(_, l, r) lines[#lines + 1] = l .. "=" .. r end
+    b.scripts.OnEnter(b)
+    b.scripts.OnLeave(b)
+    GameTooltip.AddDoubleLine = nil
+    assert(lines[1] == "Home=21" .. NB .. "ms" and lines[2] == "World=44" .. NB .. "ms", "tooltip: " .. table.concat(lines, "|"))
+    -- Order in the row: left to right as the list says.
+    assert(F.buttons.fps.points[1][4] < F.buttons.latency.points[1][4], "fps before latency")
+    F.Move("latency", -1)
+    mm:Apply()
+    assert(F.buttons.latency.points[1][4] < F.buttons.fps.points[1][4], "order follows the list")
+    o.fieldOrder = {}
+    -- Fields by event: gold, bags, durability, invitations, friends, guild.
+    for _, key in ipairs({ "gold", "bags", "durability", "calendar", "friends", "guild", "reset", "spec" }) do F.SetPlace(key, "foot") end
+    mm:Apply()
+    assert(text("gold") == "123" .. NB .. "g", "gold: " .. tostring(text("gold")))
+    S.info.money = 4200
+    S.fire("PLAYER_MONEY")
+    assert(text("gold") == "123" .. NB .. "g", "an event only marks the field")
+    S.runTimers()
+    assert(text("gold") == "42" .. NB .. "s", "one timer redraws: " .. tostring(text("gold")))
+    assert(text("bags") == "Bags 16", "free slots of the ordinary bags: " .. tostring(text("bags")))
+    S.info.free = { [0] = 0, 0, 0, 0, 0, 7 }
+    F.Update("bags")
+    assert(text("bags") == "Bags 0" and F.buttons.bags.text.tc[1] == C.neg[1], "full bags in the warning colour")
+    assert(text("durability") == "Dur. 50" .. NB .. "%" and F.buttons.durability.text.tc[1] == C.inkSoft[1], "lowest durability")
+    S.info.dur[5] = { 10, 100 }
+    S.fire("UPDATE_INVENTORY_DURABILITY")
+    S.runTimers()
+    assert(text("durability") == "Dur. 10" .. NB .. "%" and F.buttons.durability.text.tc[1] == C.neg[1], "low durability warns")
+    assert(text("calendar") == nil, "no invitations: the field takes no room")
+    S.info.invites = 2
+    S.fire("CALENDAR_UPDATE_PENDING_INVITES")
+    S.runTimers()
+    assert(text("calendar") == "Invites 2", "invitations show")
+    assert(text("friends") == "Friends 5" and text("guild") == "Guild 7", "friends and guild online")
+    S.info.inGuild = false
+    F.Update("guild")
+    assert(text("guild") == nil, "no guild: no field")
+    -- Reset: the daily one, a click shows the weekly one; drawn every 30 s.
+    assert(text("reset") == "Day 5h 12m", "daily reset: " .. tostring(text("reset")))
+    local r = F.buttons.reset
+    r.scripts.OnClick(r, "LeftButton")
+    assert(o.resetKind == "weekly" and text("reset") == "Week 2d 4h", "weekly reset")
+    S.info.weekly = 3600 + 7 * 60
+    F.Tick()
+    assert(text("reset") == "Week 2d 4h", "not every tick")
+    local n = 1
+    while text("reset") == "Week 2d 4h" and n < 40 do F.Tick() n = n + 1 end
+    assert(text("reset") == "Week 1h 7m" and n <= 20, "within 30 s (20 ticks of 1.5 s), took " .. n)
+    o.resetKind = "daily"
+    -- Specialization with the loot specialization; the menu changes both, not in combat.
+    assert(text("spec") == "Arcane", "active specialization")
+    S.info.loot = 63
+    S.fire("PLAYER_LOOT_SPEC_UPDATED")
+    S.runTimers()
+    assert(text("spec") == "Arcane (Fire)", "loot specialization beside it")
+    local sp = F.buttons.spec
+    S.menu = nil
+    S.inCombat = true
+    sp.scripts.OnClick(sp, "LeftButton")
+    assert(S.menu == nil, "no menu in combat")
+    S.inCombat = false
+    sp.scripts.OnClick(sp, "LeftButton")
+    assert(S.menu and S.menu.owner == sp, "Blizzard's context menu on the field")
+    assert(S.menuPick("Frost") and S.info.calls[#S.info.calls] == "spec3", "specialization changed through C_SpecializationInfo")
+    assert(S.menuPick("Loot: Frost") and S.info.loot == 64, "loot specialization set")
+    assert(S.menuPick("Same as the active one") and S.info.loot == 0, "loot follows the active one again")
+    S.spec, S.info.calls = nil, {}
+    -- Coordinates: the quick tick only while they are placed.
+    F.SetPlace("coords", "head")
+    mm:Apply()
+    assert(F.Ticking() == 0.25 and text("coords") == "50.0  25.0", "coordinates four times a second")
+    assert(F.buttons.coords:GetParent() == F.headBox and F.headBox:IsShown(), "in the head band")
+    assert(S.cvars.minimapShowPlayerCoords ~= "1", "Blizzard's coordinate line stays off")
+    local oldPos = C_Map.GetPlayerMapPosition
+    C_Map.GetPlayerMapPosition = function() return nil end
+    F.Tick()
+    assert(text("coords") == nil, "no position (instance): empty")
+    C_Map.GetPlayerMapPosition = oldPos
+    F.SetPlace("coords", "off")
+    mm:Apply()
+    assert(F.Ticking() == 1.5, "back to the slow tick")
+    -- A value that is not plain hides its field; nothing is computed with it.
+    local oldMoney = GetMoney
+    GetMoney = function() return S.secret("money") end
+    F.Update("gold")
+    assert(text("gold") == nil, "secret money: hidden, no error")
+    GetMoney = oldMoney
+    -- Too many fields for the bar: the row is scaled down, never past the card.
+    local oldW = mm.foot.GetWidth
+    mm.foot.GetWidth = function() return 120 end
+    F.Layout()
+    assert(F.footBox.scale < 1 and F.footBox.scale >= 0.6, "row scaled to fit: " .. tostring(F.footBox.scale))
+    mm.foot.GetWidth = oldW
+    -- No field frame has an OnUpdate; clicks that open a panel do nothing in combat.
+    for key, btn in pairs(F.buttons) do assert(btn.scripts.OnUpdate == nil, key .. ": no OnUpdate") end
+    local bags = 0
+    ToggleAllBags = function() bags = bags + 1 end
+    F.buttons.gold.scripts.OnClick(F.buttons.gold, "LeftButton")
+    S.inCombat = true
+    F.buttons.bags.scripts.OnClick(F.buttons.bags, "LeftButton")
+    S.inCombat = false
+    assert(bags == 1, "bags opened once, not in combat")
+    ToggleAllBags = nil
+    -- All off again: no tick, no events, no foot bar.
+    for _, key in ipairs(F.KEYS) do if key ~= "difficulty" then F.SetPlace(key, "off") end end
+    S.info.invites, S.info.inGuild, S.info.money, S.info.fps, S.info.world = 0, true, 1234567, 61.4, 37
+    S.info.free, S.info.dur[5], S.info.weekly = { [0] = 10, 4, 0, 0, 2, 7 }, { 90, 100 }, 2 * 86400 + 4 * 3600
+    mm:Apply()
+    ns.Events:Flush()
+    assert(F.Ticking() == nil and not mm.foot:IsShown() and not F.headBox:IsShown(), "all off: quiet")
+    assert(not ev:IsEventRegistered("CALENDAR_UPDATE_PENDING_INVITES"), "events gone")
+    -- The page finds the fields.
+    local hit
+    for _, e in ipairs(ns.Settings.BuildIndex()) do
+        if e.key == "minimap" and e.text == "Frames per second" then hit = e end
+    end
+    assert(hit and hit.page:find("Info fields"), "search finds a field on the page")
+end)
+
+test("minimap comfort b: zone or instance name with the sub zone as a quiet second line", function()
+    local o, mm, Z, ML = ns.Config:Get("minimap"), ns:GetModule("Minimap"), ns.MinimapZone, ns.MinimapLook
+    local created = not MinimapZoneText
+    MinimapZoneText = MinimapZoneText or CreateFrame("Frame"):CreateFontString()
+    local t = MinimapZoneText
+    t:SetText("Razor Hill")   -- Blizzard: GetMinimapZoneText()
+    mm:Apply()
+    assert(t.text == "Razor Hill" and not Z.lineOn, "off: Blizzard's text untouched")
+    o.zoneSub = "line"
+    mm:Apply()
+    assert(t.text == "Durotar", "the band shows the zone")
+    assert(Z.line and Z.line:IsShown() and Z.line.text == "Razor Hill", "the sub zone as a second line")
+    assert(Z.line.tc[1] == ns.Theme.color.dim[1] and Z.line.font[1] == ns.Theme.body, "quiet ink, body font")
+    assert(ML.HeadHeight() >= 34 and mm.head.h >= 34, "the band makes room")
+    assert(t.points[1][5] == 6 and Z.line.points[1][2] == t, "name moved up, line under it")
+    t:SetText("Razor Hill")   -- Blizzard writes again on a zone change
+    assert(t.text == "Durotar", "our name after Blizzard's SetText")
+    S.info.sub = ""
+    t:SetText("Durotar")
+    assert(not Z.line:IsShown() and t.points[1][5] == 0, "no sub zone: one line, centred again")
+    S.info.sub = "Razor Hill"
+    -- In an instance: its name, the minimap's zone text under it.
+    S.instance = { name = "Ragefire Chasm", kind = "party", diffID = 1, diffName = "Normal", max = 5, size = 5 }
+    t:SetText("Razor Hill")
+    assert(t.text == "Ragefire Chasm" and Z.line.text == "Razor Hill", "instance name on top")
+    S.instance = nil
+    -- Tooltip only: the zone in the band, no second line (Blizzard's tooltip lists both).
+    o.zoneSub = "tip"
+    mm:Apply()
+    assert(t.text == "Durotar" and not Z.line:IsShown() and ML.HeadHeight() == math.max(18, math.min(40, o.headHeight)),
+        "tooltip mode: one line, normal height")
+    -- A zone name that is not plain is never compared or replaced.
+    local oldZ = GetZoneText
+    GetZoneText = function() return S.secret("zone", "string") end
+    t:SetText("Somewhere")
+    assert(t.text == "Somewhere", "secret zone: Blizzard's text stays")
+    GetZoneText = oldZ
+    t:SetText("Razor Hill")
+    assert(t.text == "Durotar", "plain again: the zone")
+    o.zoneSub = "off"
+    mm:Apply()
+    assert(t.text == "Razor Hill", "off again: what Blizzard shows")
+    if created then MinimapZoneText = nil end
+end)
+
+test("minimap comfort c: show under the pointer, key binding, slash toggle", function()
+    local o, mm, V = ns.Config:Get("minimap"), ns:GetModule("Minimap"), ns.MinimapVisibility
+    local box = ns.MinimapTakeover:Holder() or MinimapCluster
+    -- The whole map under the pointer: invisible but with its mouse, a light check brings it back.
+    o.hover = "all"
+    V.Apply()
+    assert(box.alpha == 0 and Minimap:IsMouseEnabled() and V.Watching(), "invisible, mouse kept, pointer watched")
+    mm.card.mouseOver = true
+    V.Check()
+    assert(box.alpha == 1, "pointer on the card: shown")
+    mm.card.mouseOver = false
+    V.Check()
+    assert(box.alpha == 0, "pointer away: gone")
+    -- Only the bars.
+    o.hover = "bars"
+    V.Apply()
+    assert(box.alpha == 1 and mm.head.alpha == 0, "bars hidden, map stays")
+    mm.card.mouseOver = true
+    V.Check()
+    assert(mm.head.alpha == 1, "bars under the pointer")
+    -- Dimmed for a situation, full under the pointer.
+    o.combatMode, o.combatAlpha = "fade", 0.4
+    S.inCombat = true
+    V.Apply()
+    assert(box.alpha == 1, "pointer lifts the dimming")
+    mm.card.mouseOver = false
+    V.Check()
+    assert(box.alpha == 0.4, "dimmed without the pointer")
+    S.inCombat = false
+    o.combatMode, o.combatAlpha, o.hover = "none", 0.3, "off"
+    V.Apply()
+    assert(box.alpha == 1 and mm.head.alpha == 1 and not V.Watching(), "off: always visible, no check")
+    -- Key binding and slash command toggle the map with its mouse.
+    assert(BINDING_HEADER_BOROUI == "BoroUI" and BINDING_NAME_BOROUI_MINIMAP_TOGGLE == "Toggle minimap", "binding texts")
+    local xml = io.open(root .. "/BoroUI/Bindings.xml"):read("*a")
+    assert(xml:find('name="BOROUI_MINIMAP_TOGGLE"', 1, true) and xml:find("BoroUI_ToggleMinimap()", 1, true), "Bindings.xml calls the toggle")
+    BoroUI_ToggleMinimap()
+    assert(box.alpha == 0 and not Minimap:IsMouseEnabled() and V.userHidden, "key: map away")
+    S.inCombat = true
+    BoroUI_ToggleMinimap()
+    S.inCombat = false
+    assert(box.alpha == 1 and Minimap:IsMouseEnabled(), "key works in combat: map back")
+    SlashCmdList.BOROMETER("minimap toggle")
+    assert(V.userHidden and box.alpha == 0, "/boro minimap toggle")
+    SlashCmdList.BOROMETER("minimap toggle")
+    assert(not V.userHidden and box.alpha == 1)
+end)
+
+test("minimap comfort d and e: middle click of choice without a ping, icon size on the page", function()
+    local o, mm = ns.Config:Get("minimap"), ns:GetModule("Minimap")
+    local click = Minimap.scripts.OnMouseUp
+    local opened = {}
+    local oldT = MinimapCluster.Tracking
+    MinimapCluster.Tracking = CreateFrame("Frame")
+    MinimapCluster.Tracking.Button = CreateFrame("Button")
+    MinimapCluster.Tracking.Button.OpenMenu = function() opened[#opened + 1] = "tracking" end
+    ToggleCalendar = function() opened[#opened + 1] = "calendar" end
+    ToggleWorldMap = function() opened[#opened + 1] = "map" end
+    local p0, r0 = pinged, pingedRight
+    for _, what in ipairs({ "tracking", "calendar", "map" }) do
+        o.middleClick = what
+        click(Minimap, "MiddleButton")
+        assert(opened[#opened] == what, "middle click opens " .. what)
+    end
+    o.middleClick = "none"
+    click(Minimap, "MiddleButton")
+    assert(#opened == 3 and pinged == p0, "nothing: no action and no ping")
+    o.middleClick = "ping"
+    click(Minimap, "MiddleButton")
+    assert(pinged == p0 + 1, "ping: Blizzard's handler")
+    click(Minimap, "LeftButton")
+    assert(pinged == p0 + 2, "left click stays Blizzard's")
+    click(Minimap, "RightButton")
+    assert(pingedRight == r0 and BorometerAddonTray:IsShown(), "right click stays the addon tray")
+    BorometerAddonTray:Hide()
+    ToggleCalendar, ToggleWorldMap = nil, nil
+    MinimapCluster.Tracking = oldT
+    -- The icon size is a setting of its own on the page, with the note about Edit Mode.
+    local hit = hitOn("minimap", "Size of the map icons")
+    assert(hit and hit.page:find("Shape"), "icon size with the shape")
+    assert(hitOn("minimap", "Middle click") and hitOn("minimap", "Sub zone") and hitOn("minimap", "Show")
+        and hitOn("minimap", "In battlegrounds and arenas"), "new settings are found by the search")
     BorometerSettings:Hide()
 end)
 

@@ -7,8 +7,8 @@ local L = ns.L
 -- map, only where a field allows it). The fields themselves are data (FieldData.lua and
 -- Difficulty.lua register them); this file owns frames, layout and updates.
 -- Updates: by event where the game has one (registered only while the field is placed), else one
--- shared slow tick of ns.Scheduler (1.5 s; "slow" fields every 20th run), only while such a field
--- is placed and the map shows. No OnUpdate. Events only mark a field; one short timer redraws.
+-- shared slow tick of ns.Scheduler (1.5 s; "slow" fields every 30 s), only while such a field is
+-- placed and the map shows. No OnUpdate. Events only mark a field; one short timer redraws.
 -- Quiet ink (inkSoft, body font); a field may ask for Anton (display) where a number counts.
 local F = {}
 ns.MinimapFields = F
@@ -292,22 +292,26 @@ function F.Update(key)
     if draw(key) then relayout() end
 end
 
-local ticker, ticks = nil, 0
+-- One ticker: every 1.5 s, or every 0.25 s while a "quick" field (coordinates) is placed. "fast"
+-- fields are drawn every 1.5 s, "slow" ones every 30 s.
+local ticker, step, fastAcc, slowAcc = nil, 1.5, 0, 0
 local function tick()
     if not Minimap:IsVisible() or (ns.MinimapVisibility and ns.MinimapVisibility.hidden) then return end
-    ticks = ticks + 1
-    local slow = ticks % 20 == 0
+    fastAcc, slowAcc = fastAcc + step, slowAcc + step
+    local fast, slow = fastAcc >= 1.5, slowAcc >= 30
+    if fast then fastAcc = 0 end
+    if slow then slowAcc = 0 end
     local again = false
     for key, b in pairs(buttons) do
         local t = b.def.tick
-        if (t == "fast" or (t == "slow" and slow)) and F.Place(key) ~= "off" then
+        if (t == "quick" or (t == "fast" and fast) or (t == "slow" and slow)) and F.Place(key) ~= "off" then
             if draw(key) then again = true end
         end
     end
     if again then relayout() end
 end
 F.Tick = tick
-function F.Ticking() return ticker ~= nil end
+function F.Ticking() return ticker and step or nil end
 
 -- Places every field by its setting: frames, events and the tick only for fields that show.
 function F.Apply()
@@ -320,7 +324,7 @@ function F.Apply()
         F.headBox = headBox
         M.AddHeadItem("fields", function() return headBox end, false)
     end
-    local wantTick = false
+    local wantStep
     for _, key in ipairs(F.KEYS) do
         local def = F.DEFS[key]
         local on = F.Place(key) ~= "off"
@@ -333,8 +337,9 @@ function F.Apply()
                 for _, e in ipairs(def.events or {}) do
                     ns.Events:Register(e, def, function() F.Mark(key) end)
                 end
+                if def.start then def.start(def) end
             end
-            if def.tick then wantTick = true end
+            if def.tick == "quick" then wantStep = 0.25 elseif def.tick then wantStep = wantStep or 1.5 end
             draw(key)
         else
             if def.listening then
@@ -349,30 +354,13 @@ function F.Apply()
             end
         end
     end
-    if wantTick and not ticker then
-        ticker = ns.Scheduler:Every(1.5, tick, F)
-    elseif not wantTick and ticker then
+    if ticker and wantStep ~= step then
         ns.Scheduler:Cancel(ticker)
         ticker = nil
     end
-    F.Layout()
-end
-
--- Helpers for the fields' data ----------------------------------------------------------------
--- A panel of Blizzard's opened from a field: not in combat (a blocked action would be the
--- addon's), and only when the client has the function.
-function F.Open(name, ...)
-    local fn = rawget(_G, name)
-    if type(fn) ~= "function" then return false end
-    if InCombatLockdown() then
-        ns.Debug.Print("Im Kampf nicht möglich.")
-        return false
+    if wantStep and not ticker then
+        step, fastAcc, slowAcc = wantStep, 0, 0
+        ticker = ns.Scheduler:Every(step, tick, F)
     end
-    fn(...)
-    return true
-end
--- A plain number from an API call, or nil.
-function F.Num(v)
-    if ns.IsPlain(v) and type(v) == "number" then return v end
-    return nil
+    F.Layout()
 end

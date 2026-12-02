@@ -116,11 +116,13 @@ local function build()
     s.section("Form", "Breite Formen zeigen oben und unten weniger von der Karte")
     s.row("Form", UI.Choice(f, { { "square", "Quadrat" }, { "43", "4:3" }, { "169", "16:9" }, { "21", "2:1" },
         { "219", "21:9" } }, getter("shape"), setter("shape"), apply))
+    -- Minimap:SetIconScale (Extras.lua); works with and without the own frame.
+    s.row("Größe der Kartensymbole", UI.Stepper(f, getter("iconScale"), setter("iconScale"), 0.5, 2, 0.05, pct, apply))
+    s.note("Bei 100\194\160% gilt Blizzards Wert aus dem Edit Mode (Minimap, Symbolgröße); jeder andere Wert ist BoroUIs und wird nach dem Edit Mode wieder gesetzt.")
     s.section("Eigener Rahmen", "Größe und Ort unabhängig von Blizzards Edit Mode")
     reloadCheck(s, "takeover", "Minimap in BoroUIs Rahmen")
     s.row("Größe", UI.Stepper(f, getter("mapSize"), setter("mapSize"), 120, 480, 10, px, apply))
     s.row("Skalierung", UI.Stepper(f, getter("mapScale"), setter("mapScale"), 0.5, 2, 0.05, pct, apply))
-    s.row("Symbole auf der Karte", UI.Stepper(f, getter("iconScale"), setter("iconScale"), 0.6, 2, 0.05, pct, apply))
     s.note("Ohne eigenen Rahmen bestimmt Blizzards Edit Mode Größe und Ort der Karte.")
     -- The card (redesign 02.12.2026, Look.lua): map and head band on one surface, or the band alone.
     s.section("Fläche und Rand", "Karte und Kopfleiste als eine Fläche, wie Quest-Tracker und Chat")
@@ -155,6 +157,9 @@ local function build()
     s.row("Größe", UI.Stepper(f, getter("zoneSize"), setter("zoneSize"), 10, 24, 0.5, pt, apply))
     s.row("Farbe", UI.Choice(f, { { "text", "Hell" }, { "tint", "Leicht getönt" }, { "pvp", "PvP-Farbe" },
         { "accent", "Akzent" } }, getter("zoneColor"), setter("zoneColor"), apply))
+    s.row("Unterzone", UI.Choice(f, { { "off", "Wie Blizzard" }, { "line", "Zweite Zeile" }, { "tip", "Nur im Tooltip" } },
+        getter("zoneSub"), setter("zoneSub"), apply))
+    s.note("Zweite Zeile und Tooltip zeigen oben das Gebiet, in Instanzen deren Namen; die zweite Zeile braucht eine Kopfleiste von mindestens 34\194\160px.")
     s.section("Uhr")
     local mm = ns:GetModule("Minimap")
     showCheck(s, "clock", "Uhr zeigen")
@@ -209,6 +214,10 @@ local function build()
     s.section("Reihenfolge", "Von links nach rechts, in Kopf- und Fußleiste")
     Options.order = s.custom(orderList(f, apply), #F.KEYS * 28 + 4)
     s.section("Einzelne Felder")
+    s.row("Latenz", UI.Choice(f, { { "world", "Welt" }, { "home", "Heim" }, { "both", "Beide" } },
+        getter("latencyKind"), setter("latencyKind"), apply))
+    s.row("Reset", UI.Choice(f, { { "daily", "Täglich" }, { "weekly", "Wöchentlich" } },
+        getter("resetKind"), setter("resetKind"), apply))
     s.row("Marke der Schwierigkeit", UI.Choice(f, { { "TOPLEFT", "Oben links" }, { "TOP", "Oben Mitte" },
         { "TOPRIGHT", "Oben rechts" }, { "BOTTOMLEFT", "Unten links" }, { "BOTTOMRIGHT", "Unten rechts" } },
         getter("difficultyPos"), setter("difficultyPos"), apply))
@@ -224,6 +233,9 @@ local function build()
         function(v) return v == 0 and L("Aus") or ("%d\194\160s"):format(v) end, apply))
     s.check("Zoomen mit dem Mausrad", getter("wheelZoom"), setter("wheelZoom"), apply)
     s.check("Koordinaten unten auf der Karte", getter("coords"), setter("coords"), apply)
+    s.section("Klicks auf die Karte", "Rechtsklick öffnet die Addon-Tasche; der Mittelklick ist frei wählbar")
+    s.row("Mittelklick", UI.Choice(f, { { "ping", "Ping" }, { "tracking", "Verfolgung" }, { "calendar", "Kalender" },
+        { "map", "Weltkarte" }, { "none", "Nichts" } }, getter("middleClick"), setter("middleClick"), apply))
     s.section("Kampf und Instanzen", "Die Karte abdunkeln oder ausblenden; ausgeblendet nimmt sie auch keine Klicks an")
     local function situ() if mm.SituationAlpha then mm.SituationAlpha() end end
     local MODES = { { "none", "Normal" }, { "fade", "Abdunkeln" }, { "hide", "Ausblenden" } }
@@ -232,6 +244,10 @@ local function build()
     s.row("In Schlachtfeldern und Arenen", UI.Choice(f, MODES, getter("pvpMode"), setter("pvpMode"), situ))
     s.row("In Szenarien und Tiefen", UI.Choice(f, MODES, getter("scenarioMode"), setter("scenarioMode"), situ))
     s.row("Abgedunkelt", UI.Stepper(f, getter("combatAlpha"), setter("combatAlpha"), 0.1, 0.9, 0.05, pct, situ))
+    s.section("Unter der Maus", "Die Karte oder nur ihre Leisten erst zeigen, wenn der Mauszeiger darauf steht")
+    s.row("Einblenden", UI.Choice(f, { { "off", "Immer sichtbar" }, { "all", "Ganze Karte" }, { "bars", "Nur Leisten" } },
+        getter("hover"), setter("hover"), situ))
+    s.note("Tastenbelegung „Minimap ein/aus“: im Spielmenü unter Optionen, Tastaturbelegung, Addons (BoroUI), oder /boro minimap toggle.")
     -- Another minimap addon (SexyMap, BasicMinimap, ElvUI's minimap): BoroUI's module stands back
     -- unless this is on (the gate's "Trotzdem anzeigen" sets it).
     s.section("Andere Minimap-Addons", "Ist SexyMap, BasicMinimap oder ElvUIs Minimap geladen, lässt BoroUI die Karte in Ruhe")

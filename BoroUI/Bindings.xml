@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="BOROUI_MINIMAP_TOGGLE" header="BOROUI" category="ADDONS">
+		BoroUI_ToggleMinimap()
+	</Binding>
+</Bindings>

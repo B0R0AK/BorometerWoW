@@ -195,6 +195,7 @@ end
 
 function V.Start()
     local M = mod()
+    V.BindingNames()  -- the language is known now
     -- At PLAYER_REGEN_DISABLED protected frames can still be changed: act at once.
     ns.Events:Register("PLAYER_REGEN_DISABLED", V, function() V.Apply(true) end)
     for _, e in ipairs({ "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
@@ -203,3 +204,14 @@ function V.Start()
     M.SituationAlpha = V.Apply
     V.Apply()
 end
+
+-- Key binding (BoroUI/Bindings.xml; the client loads that file by itself, it is not in the TOC).
+-- A binding needs a global function and the two global names of its texts: the second documented
+-- exception to "no globals" (with GetMinimapShape). It only toggles BoroUI's own state; nothing
+-- protected is called, so the key works in combat too.
+function BoroUI_ToggleMinimap() ns.Debug.Guard("Minimap:Toggle", V.Toggle) end
+BINDING_HEADER_BOROUI = "BoroUI"
+function V.BindingNames()
+    BINDING_NAME_BOROUI_MINIMAP_TOGGLE = ns.L("Minimap ein/aus")
+end
+V.BindingNames()

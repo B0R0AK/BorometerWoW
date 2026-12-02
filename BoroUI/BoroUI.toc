@@ -163,6 +163,9 @@ Modules\Minimap\Visibility.lua
 Modules\Minimap\Extras.lua
 Modules\Minimap\Fields.lua
 Modules\Minimap\Difficulty.lua
+Modules\Minimap\FieldData.lua
+Modules\Minimap\FieldSpec.lua
+Modules\Minimap\Zone.lua
 Modules\Minimap\Minimap.lua
 Modules\Minimap\Options.lua
 Modules\Minimap\Button.lua

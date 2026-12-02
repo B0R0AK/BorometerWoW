@@ -855,3 +855,41 @@ function GetDifficultyInfo(id)
     return i.diffName, i.kind, i.heroic or false, i.challenge or false, i.showHeroic or false, i.showMythic or false,
         nil, i.lfr or false, 1, i.max
 end
+
+-- Minimap info fields (02.12.2026): plain client values, driven by S.info.
+S.info = { fps = 61.4, home = 21, world = 37, money = 1234567, free = { [0] = 10, 4, 0, 0, 2, 7 }, slots = 16,
+    dur = { [1] = { 50, 100 }, [5] = { 90, 100 } }, daily = 5 * 3600 + 12 * 60, weekly = 2 * 86400 + 4 * 3600,
+    invites = 0, friends = 2, bnet = 3, inGuild = true, guild = { 40, 7 }, loot = 0,
+    specs = { { 62, "Arcane" }, { 63, "Fire" }, { 64, "Frost" } }, map = 1, pos = { 0.5, 0.25 },
+    zone = "Durotar", sub = "Razor Hill", calls = {} }
+function GetFramerate() return S.info.fps end
+function GetNetStats() return 1, 2, S.info.home, S.info.world end
+function GetMoney() return S.info.money end
+C_Container = C_Container or {}
+C_Container.GetContainerNumFreeSlots = function(bag) return S.info.free[bag] or 0, bag == 5 and 1024 or 0 end
+C_Container.GetContainerNumSlots = function() return S.info.slots end
+function GetInventoryItemDurability(slot) local d = S.info.dur[slot] if d then return d[1], d[2] end end
+C_DateAndTime = C_DateAndTime or {}
+C_DateAndTime.GetSecondsUntilDailyReset = function() return S.info.daily end
+C_DateAndTime.GetSecondsUntilWeeklyReset = function() return S.info.weekly end
+C_Calendar = C_Calendar or {}
+C_Calendar.GetNumPendingInvites = function() return S.info.invites end
+C_FriendList = C_FriendList or {}
+C_FriendList.GetNumOnlineFriends = function() return S.info.friends end
+function BNGetNumFriends() return 10, S.info.bnet end
+function IsInGuild() return S.info.inGuild end
+function GetNumGuildMembers() return S.info.guild[1], S.info.guild[2] end
+function GetNumSpecializations() return #S.info.specs end
+C_SpecializationInfo.GetSpecializationInfo = function(i) local s = S.info.specs[i] if s then return s[1], s[2] end end
+C_SpecializationInfo.SetSpecialization = function(i) S.info.calls[#S.info.calls + 1] = "spec" .. i S.spec = i return true end
+function GetLootSpecialization() return S.info.loot end
+function SetLootSpecialization(id) S.info.calls[#S.info.calls + 1] = "loot" .. id S.info.loot = id end
+C_Map = C_Map or {}
+C_Map.GetBestMapForUnit = C_Map.GetBestMapForUnit or function() return S.info.map end
+C_Map.GetPlayerMapPosition = C_Map.GetPlayerMapPosition or function()
+    local p = S.info.pos
+    return p and { GetXY = function() return p[1], p[2] end } or nil
+end
+function GetZoneText() return S.info.zone end
+function GetSubZoneText() return S.info.sub end
+function GetMinimapZoneText() return S.info.sub ~= "" and S.info.sub or S.info.zone end

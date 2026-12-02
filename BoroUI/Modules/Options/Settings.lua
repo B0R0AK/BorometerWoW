@@ -375,7 +375,7 @@ PAGES = {
         areaOf = function(id) return ns.MeterOptions and ns.MeterOptions.AreaOf(id) end },
     { header = "Karte und Welt", icon = "compass" },
     -- Minimap (redesign 02.12.2026): Minimap/Options.lua on the sheet with head and areas.
-    { "minimap", "Minimap", "Form und Größe, Kopfleiste, Knöpfe, Zoom",
+    { "minimap", "Minimap", "Form und Größe, Kopfleiste, Knöpfe, Infofelder, Zoom und Sichtbarkeit",
         function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end,
         module = "Minimap", addons = { "SexyMap", "BasicMinimap", "ElvUI" },
         -- The module itself stands back for these (Minimap.lua, OtherAddon): the gate asks it,

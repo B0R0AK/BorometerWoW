@@ -20,7 +20,7 @@ local help = {
     "/boro meterlayout - Blizzards Meter-Einstellungen im aktiven Edit-Mode-Layout auflisten (Fehlersuche)",
     "/boro frames - Spieler-, Ziel- und Ziel-des-Ziels-Fenster",
     "/boro xp - Erfahrungsbalken: Größe, Text, Farbe",
-    "/boro minimap - Form der Minimap und ihre Knöpfe (/boro minimap debug: Maße für die Fehlersuche, /boro minimap pins: Addon-Markierungen)",
+    "/boro minimap - Form der Minimap und ihre Knöpfe (/boro minimap toggle: Karte ein/aus, /boro minimap debug: Maße für die Fehlersuche, /boro minimap pins: Addon-Markierungen)",
     "/boro tray - Inhalt der Addon-Tasche auflisten (Fehlersuche)",
     "/boro bars - Buff-Zeitleisten und Buff-Färbung prüfen; /boro bars test all|spell|mine|off - Filter testweise lockern",
     "/boro auras [target|focus|party1] - Buffs und Debuffs mit ihrer ID auflisten (außerhalb des Kampfes)",
@@ -79,6 +79,8 @@ SlashCmdList.BOROMETER = function(msg)
         if m then m:Report() end
     elseif cmd == "minimap" and a == "pins" then
         ns:GetModule("Minimap"):ReportPins()
+    elseif cmd == "minimap" and a == "toggle" and ns.MinimapVisibility then
+        ns.MinimapVisibility.Toggle()
     elseif cmd == "minimap" and a == "debug" then
         ns:GetModule("Minimap"):Report()
     elseif cmd == "minimap" and ns.MinimapOptions then
