@@ -653,3 +653,40 @@ function S.editModeSelect(index)
     S.editMode.active = index
     S.fire("EDIT_MODE_LAYOUTS_UPDATED", C_EditMode.GetLayouts(), false)
 end
+
+-- Quest tracker (02.12.2026): what Blizzard's tracker modules read, driven by S.q. scenario and
+-- challenge: C_Scenario.IsInScenario and C_ChallengeMode; tasks and taskInfo: GetTasksTable and
+-- GetTaskInfo ({ inArea, n, name, world, time, percent } per quest id); worldWatch: watched world
+-- quests; popups: { questID, "COMPLETE" | "OFFER" } like GetAutoQuestPopUp; opened: what
+-- ShowQuestComplete and ShowQuestOffer were asked to open.
+S.q = { scenario = false, challenge = nil, tasks = {}, taskInfo = {}, worldWatch = {}, popups = {}, opened = {} }
+function S.resetQuests()
+    local q = S.q
+    q.scenario, q.challenge = false, nil
+    q.tasks, q.taskInfo, q.worldWatch, q.popups, q.opened = {}, {}, {}, {}, {}
+end
+C_Scenario = { IsInScenario = function() return S.q.scenario end }
+C_ChallengeMode = {
+    IsChallengeModeActive = function() return S.q.challenge ~= nil end,
+    GetActiveChallengeMapID = function() return S.q.challenge end,
+}
+function GetTasksTable() return S.q.tasks end
+function GetTaskInfo(id)
+    local t = S.q.taskInfo[id]
+    if t then return t.inArea, t.inArea, t.n, t.name, false end
+end
+C_TaskQuest = {
+    GetQuestTimeLeftSeconds = function(id) local t = S.q.taskInfo[id] return t and t.time end,
+    GetQuestInfoByQuestID = function(id) local t = S.q.taskInfo[id] return t and t.name end,
+    IsActive = function(id) return S.q.taskInfo[id] ~= nil end,
+}
+function GetQuestProgressBarPercent(id) local t = S.q.taskInfo[id] return t and t.percent end
+function GetNumAutoQuestPopUps() return #S.q.popups end
+function GetAutoQuestPopUp(i) local p = S.q.popups[i] if p then return p[1], p[2] end end
+function RemoveAutoQuestPopUp(id)
+    for i, p in ipairs(S.q.popups) do
+        if p[1] == id then table.remove(S.q.popups, i) return end
+    end
+end
+function ShowQuestComplete(id) S.q.opened[#S.q.opened + 1] = { "complete", id } end
+function ShowQuestOffer(id) S.q.opened[#S.q.opened + 1] = { "offer", id } end

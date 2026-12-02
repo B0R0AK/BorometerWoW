@@ -4,9 +4,10 @@ local L = ns.L
 -- Borometer's own quest tracker (wish 30.11.2026: own tracker, Blizzard's hidden). It lists the
 -- watched quests (C_QuestLog watch list, Data.lua). Quest items get secure buttons (Items.lua):
 -- created and placed out of combat only; while one shows in combat the rows keep their places
--- (frozenLayout), text updates go on. Blizzard's tracker (quests, achievements, scenarios, world quests) is
--- hidden while this one is on; switch it off to get Blizzard's back (after /reload). Quest data is
--- not secret.
+-- (frozenLayout), text updates go on. Blizzard's tracker is hidden while this one is on, except in
+-- scenarios (Mode.lua); switch this one off to get Blizzard's back (after /reload). Since
+-- 02.12.2026 world quests and bonus objectives have their own sections (Tasks.lua) and auto quests
+-- their pop-up hints (Data.Popups). Quest data is not secret.
 --
 -- Redesign 01.12.2026 (wish: "sieht nicht gut aus", plus ways to personalise it): a BoroUI card
 -- with a head band (title, count, fold button) like the minimap and the chat. Redesign 02.12.2026
@@ -42,6 +43,10 @@ ns.Config:Register("questtracker", {
     -- Added 02.12.2026 (redesign of the rows):
     density = "airy",        -- airy | compact: line heights and the gap between quests
     wrap = true,             -- long titles and objectives wrap; false: shortened, in full in the tooltip
+    -- Added 02.12.2026 (gaps to Blizzard's tracker):
+    keepBlizzardInScenario = true,  -- scenario, delve, Mythic+: Blizzard's tracker shows, BoroUI's steps aside
+    showWorld = true,        -- section "Weltquests" (in the area and watched ones)
+    showBonus = true,        -- section "Bonusziele" (task quests of the area)
 })
 
 local function cfg() return ns.Config:Get("questtracker") end
@@ -52,7 +57,7 @@ local PAD = 10    -- inner side padding
 local frame, content, card, cardPlate, band, bandLine, head, countText, glyph
 local pendingLayout = false
 local inCombat = false
-local Rows, Data, Items = ns.QuestTrackerRows, ns.QuestTrackerData, ns.QuestTrackerItems
+local Rows, Data, Items, Mode = ns.QuestTrackerRows, ns.QuestTrackerData, ns.QuestTrackerItems, ns.QuestTrackerMode
 
 local function superTracked()
     return C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID() or nil
@@ -91,13 +96,31 @@ local function combatAlpha()
     return o.combatAlpha or 0.35
 end
 
--- Sections: today one without a head (no grouping yet). A later grouping (zone, kind) returns
--- several, each { head = "text", quests = {...} }; the layout draws the heads.
-local SINGLE, ONE = {}, {}
+-- Sections, each { head = "text" or nil, quests = {...} }: the watched quests without a head, then
+-- "Weltquests" and "Bonusziele" (Tasks.lua) when there are any. The layout draws the heads.
+local SECTIONS, QUESTS, WORLD, BONUS = {}, {}, {}, {}
 function M.Sections(list)
-    SINGLE.head, SINGLE.quests = nil, list
-    ONE[1] = SINGLE
-    return ONE
+    local o = cfg()
+    local world, bonus = Data.Tasks(o)
+    local n = 0
+    if #list > 0 then
+        n = n + 1
+        QUESTS.head, QUESTS.quests = nil, list
+        SECTIONS[n] = QUESTS
+    end
+    if #world > 0 then
+        n = n + 1
+        WORLD.head, WORLD.quests = L("Weltquests"), world
+        SECTIONS[n] = WORLD
+    end
+    if #bonus > 0 then
+        n = n + 1
+        BONUS.head, BONUS.quests = L("Bonusziele"), bonus
+        SECTIONS[n] = BONUS
+    end
+    for i = n + 1, #SECTIONS do SECTIONS[i] = nil end
+    M.timed = #world > 0
+    return SECTIONS
 end
 
 -- The quest item beside the title (Items.lua): a secure button, placed out of combat only.
@@ -110,7 +133,8 @@ local ctx = {}
 
 -- Paints quest q into row r; returns the row's height.
 local function paint(r, q, o, hasItem)
-    ctx.ready = C_QuestLog.ReadyForTurnIn and C_QuestLog.ReadyForTurnIn(q.id) or false
+    ctx.auto = Data.AutoComplete(q)
+    ctx.ready = ctx.auto or (q.kind == "quest" and C_QuestLog.ReadyForTurnIn and C_QuestLog.ReadyForTurnIn(q.id)) or false
     ctx.item = hasItem
     ctx.objectives = (not ctx.ready and not o.folded[q.id]) and C_QuestLog.GetQuestObjectives(q.id) or nil
     return Rows.Quest(r, q, o, ctx)
@@ -139,8 +163,10 @@ local function layout()
     if not frame then return end
     local o = cfg()
     local combat = InCombatLockdown()
-    if questieOwns() then
+    -- Questie's tracker or (in a scenario) Blizzard's shows instead: BoroUI's steps aside.
+    if questieOwns() or Mode.yielded then
         if frame:IsShown() then ns.Combat:Defer(frame.Hide, frame) end
+        Mode.TimeTick(false)
         return
     end
     local width = o.width
@@ -157,7 +183,10 @@ local function layout()
     Rows.HideAll()
 
     local list = Data.Quests(o)
-    countText:SetText(("%d"):format(#list))
+    local sections = M.Sections(list)
+    local total = 0
+    for _, sec in ipairs(sections) do total = total + #sec.quests end
+    countText:SetText(("%d"):format(total))
     glyph:SetText(o.collapsed and "+" or "–")
     paintCard()
 
@@ -165,8 +194,16 @@ local function layout()
     local y = -(HEAD + math.floor(d.questGap / 2) + 2)
     local nr, nh, ni, more = 0, 0, 0, 0
     local maxH = o.maxHeight
+    local popups = Data.Popups()
     if not o.collapsed then
-        for _, sec in ipairs(M.Sections(list)) do
+        -- Pop-up hints first: "Quest fertig – klicken zum Abgeben", offered quests.
+        for i, p in ipairs(popups) do
+            local b, bh = Rows.Popup(i, content, p, o, width)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", content, "TOPLEFT", Rows.PAD, y)
+            y = y - bh - d.questGap
+        end
+        for _, sec in ipairs(sections) do
             if sec.head and -y < maxH then
                 nh = nh + 1
                 local h, hh = Rows.Head(nh, content, sec.head, o, width)
@@ -207,12 +244,13 @@ local function layout()
     local height = math.max(HEAD, -y + 2)
     frame:SetHeight(o.collapsed and HEAD or height)
     content:SetHeight(height)
-    frame:SetShown(#list > 0 or Data.watchCount > 0)
+    frame:SetShown(total > 0 or Data.watchCount > 0 or #popups > 0)
     frame:SetAlpha(combatAlpha())
     pendingLayout = combat
+    Mode.TimeTick(M.timed and frame:IsShown() and not o.collapsed, M.Request)
     -- A place saved by the centre becomes the same place by the top edge (Mover:PinTop), once the
     -- tracker has its real height: from then on it grows and shrinks downward.
-    if not combat and #list > 0 then ns.Mover:PinTop("QuestTracker") end
+    if not combat and total > 0 then ns.Mover:PinTop("QuestTracker") end
 end
 M.Layout = layout
 
@@ -226,6 +264,8 @@ local function requestLayout()
     end)
 end
 
+M.Request = requestLayout
+
 function M:Apply()
     if not frame then return end
     Theme:SetRole(head, "headline", C.text, cfg().headSize)
@@ -233,21 +273,23 @@ function M:Apply()
     layout()
 end
 
--- Blizzard's tracker: hidden (also its Edit Mode box); OnShow hides it again out of combat
--- (it holds secure item buttons, so not while fighting).
+-- Blizzard's tracker: hidden (also its Edit Mode box), except where it is wanted (Mode.lua: in
+-- scenarios). OnShow hides it again out of combat (it holds secure item buttons, so not while
+-- fighting).
 local function hideBlizzard()
     local t = ObjectiveTrackerFrame
     if not t or not cfg().hideBlizzard then return end
-    ns.Combat:Defer(t.Hide, t)
     if not M.blizzHooked then
         M.blizzHooked = true
         t:HookScript("OnShow", function(self)
-            if cfg().enabled and cfg().hideBlizzard then ns.Combat:Defer(self.Hide, self) end
+            if cfg().enabled and cfg().hideBlizzard and not Mode.Wanted() then ns.Combat:Defer(self.Hide, self) end
         end)
     end
+    Mode.Sync()
 end
 
 local function build()
+    Rows.onChange = requestLayout
     Rows.onFold = function(id)
         local f = cfg().folded
         f[id] = not f[id] or nil
@@ -349,6 +391,14 @@ function M:OnEnable()
     end)
     ns.Events:Register("PLAYER_REGEN_DISABLED", self, function() setCombat(true) end)
     ns.Events:Register("BAG_UPDATE_COOLDOWN", self, Items.Cooldowns)
+    -- Auto-complete quests: the hint row (Data.Popups); gone with the quest.
+    ns.Events:Register("QUEST_AUTOCOMPLETE", self, function(_, _, id)
+        Data.AddPopup(id)
+        requestLayout()
+    end)
+    ns.Events:Register("QUEST_REMOVED", Data, function(_, _, id) Data.ForgetPopup(id) end)
+    ns.Events:Register("QUEST_TURNED_IN", Data, function(_, _, id) Data.ForgetPopup(id) end)
+    Mode.Enable(layout)
     ns.Events:Register("ADDON_LOADED", self, function(_, _, addon)
         if addon == "Blizzard_ObjectiveTracker" then hideBlizzard() end
     end)

@@ -4131,6 +4131,219 @@ test("quest tracker: the top edge stays when the tracker folds or its height cha
     S.runTimers()
 end)
 
+-- Quest tracker, gaps to Blizzard's tracker (Teil 1) --------------------------------------------
+test("quest tracker: Blizzard's tracker keeps scenarios, delves and Mythic+ (switch out of combat only)", function()
+    local QT, Mode = ns.QuestTrackerModule, ns.QuestTrackerMode
+    local o = ns.Config:Get("questtracker")
+    local f, t = BorometerQuestTracker, ObjectiveTrackerFrame
+    assert(t, "Blizzard's tracker frame in the test client")
+    questStubs()
+    S.resetQuests()
+    S.fire("PLAYER_ENTERING_WORLD")
+    S.runTimers()
+    assert(not Mode.yielded and not t:IsShown() and f:IsShown(), "open world: BoroUI's tracker, Blizzard's hidden")
+    -- Blizzard shows its tracker by itself: hidden again.
+    t:Show()
+    S.fireHooks(t, "OnShow")
+    assert(not t:IsShown(), "OnShow hook hides it outside a scenario")
+    -- Entering a scenario.
+    S.q.scenario = true
+    S.fire("SCENARIO_UPDATE")
+    assert(Mode.yielded and t:IsShown() and not f:IsShown(), "scenario: Blizzard's tracker shows, BoroUI's steps aside")
+    S.fireHooks(t, "OnShow")
+    assert(t:IsShown(), "the OnShow hook leaves it alone in a scenario")
+    QT:Apply()
+    assert(not f:IsShown(), "a layout does not bring BoroUI's tracker back")
+    -- Leaving in combat: the switch waits for the end of the fight.
+    S.q.scenario = false
+    S.inCombat = true
+    S.fire("SCENARIO_COMPLETED")
+    assert(Mode.yielded and t:IsShown(), "no switch in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(not Mode.yielded and not t:IsShown() and f:IsShown(), "switched after the fight")
+    -- Mythic+ counts too; the setting switches the rule off.
+    S.q.challenge = 2441
+    S.fire("CHALLENGE_MODE_START")
+    assert(Mode.yielded and t:IsShown() and not f:IsShown(), "Mythic+: Blizzard's tracker")
+    o.keepBlizzardInScenario = false
+    Mode.Sync()
+    assert(not Mode.yielded and not t:IsShown() and f:IsShown(), "setting off: BoroUI's tracker everywhere")
+    o.keepBlizzardInScenario = true
+    S.resetQuests()
+    S.fire("CHALLENGE_MODE_RESET")
+    assert(not Mode.yielded and f:IsShown())
+    -- A secret answer of the client is no "yes".
+    local old = C_Scenario.IsInScenario
+    C_Scenario.IsInScenario = function() return S.secret("inScenario", "boolean") end
+    assert(Mode.InScenario() == false, "secret value is not compared")
+    C_Scenario.IsInScenario = old
+end)
+
+test("quest tracker: auto-complete quests are handed in with a click, pop-up hints for finished and offered quests", function()
+    local QT, R = ns.QuestTrackerModule, ns.QuestTrackerRows
+    local C = ns.Theme.color
+    local f = BorometerQuestTracker
+    questStubs()
+    S.resetQuests()
+    C_QuestLog.GetInfo = function(i) return { title = "Quest " .. i, level = 7, isAutoComplete = i == 1 } end
+    local complete = false
+    C_QuestLog.IsComplete = function(id) return complete and id == 101 end
+    C_QuestLog.GetTitleForQuestID = function(id) return "Quest " .. (id - 100) end
+    local opened
+    QuestMapFrame_OpenToQuestDetails = function(id) opened = id end
+    QT:Apply()
+    local r1 = R.rows[1]
+    assert(not r1.auto and not r1.edge.shown, "not finished: a normal row")
+    r1.scripts.OnClick(r1, "LeftButton")
+    assert(opened == 101 and #S.q.opened == 0, "not finished: the click opens the quest")
+    -- Finished: the row says so and the click hands it in.
+    complete = true
+    S.fire("QUEST_AUTOCOMPLETE", 101)
+    S.runTimers()
+    assert(r1.auto and r1.edge.shown and r1.objs[1].text.text == ns.L("Fertig – klicken zum Abgeben"), "ready line of an auto quest")
+    local p = R.popups[1]
+    assert(p and p:IsShown() and p.questID == 101 and not p.offer, "hint row for the finished quest")
+    assert(p.top.text == ns.L("Quest fertig – klicken zum Abgeben") and p.title.text == "Quest 1", "hint text")
+    assert(p.points[1][5] > r1.points[1][5], "hints stand above the quests")
+    assert(p.edge.vcolor[1] == C.amber[1], "amber edge: an open action")
+    r1.scripts.OnClick(r1, "LeftButton")
+    assert(#S.q.opened == 1 and S.q.opened[1][1] == "complete" and S.q.opened[1][2] == 101, "ShowQuestComplete")
+    S.runTimers()
+    QT:Apply()
+    assert(not p:IsShown(), "hint gone after the click")
+    -- A normal quest that is ready is not handed in from the tracker.
+    C_QuestLog.ReadyForTurnIn = function(id) return id == 102 end
+    QT:Apply()
+    local r2 = R.rows[2]
+    assert(not r2.auto and r2.objs[1].text.text == ns.L("Bereit – beim Questgeber abgeben"))
+    opened = nil
+    r2.scripts.OnClick(r2, "LeftButton")
+    assert(opened == 102 and #S.q.opened == 1, "ready at the quest giver: the click opens the quest")
+    -- The client's own list: an offered quest and a finished one.
+    complete = false
+    S.q.popups = { { 205, "OFFER" }, { 102, "COMPLETE" } }
+    QT:Apply()
+    local a, b = R.popups[1], R.popups[2]
+    assert(a:IsShown() and a.offer and a.top.text == ns.L("Quest entdeckt – klicken zum Ansehen"), "offered quest")
+    assert(b:IsShown() and not b.offer and b.questID == 102)
+    a.scripts.OnClick(a)
+    assert(S.q.opened[2][1] == "offer" and S.q.opened[2][2] == 205 and #S.q.popups == 1, "offer opened, hint removed")
+    b.scripts.OnClick(b)
+    assert(S.q.opened[3][1] == "complete" and S.q.opened[3][2] == 102 and #S.q.popups == 0)
+    S.runTimers()
+    QT:Apply()
+    assert(not a:IsShown() and not b:IsShown(), "no hints left")
+    -- A hint alone keeps the tracker on the screen; a quest that left the log drops its hint.
+    C_QuestLog.GetNumQuestWatches = function() return 0 end
+    S.q.popups = { { 205, "OFFER" } }
+    QT:Apply()
+    assert(f:IsShown() and R.popups[1]:IsShown(), "tracker shows for a hint alone")
+    S.resetQuests()
+    S.fire("QUEST_AUTOCOMPLETE", 101)
+    C_QuestLog.GetLogIndexForQuestID = function() return nil end
+    S.runTimers()
+    QT:Apply()
+    assert(not R.popups[1]:IsShown(), "no hint for a quest that is gone")
+    C_QuestLog.IsComplete, QuestMapFrame_OpenToQuestDetails = nil, nil
+    questStubs()
+    QT:Apply()
+end)
+
+test("quest tracker: sections for world quests (time left) and bonus objectives (percent as a track)", function()
+    local QT, R, Mode, D = ns.QuestTrackerModule, ns.QuestTrackerRows, ns.QuestTrackerMode, ns.QuestTrackerData
+    local o = ns.Config:Get("questtracker")
+    local f = BorometerQuestTracker
+    questStubs()
+    S.resetQuests()
+    C_QuestLog.GetTitleForQuestID = function(id) return "Title " .. id end
+    C_QuestLog.IsWorldQuest = function(id) local t = S.q.taskInfo[id] return t and t.world or false end
+    C_QuestLog.GetQuestWatchType = function(id) if id == 101 or id == 102 then return 0 end end
+    C_QuestLog.GetNumWorldQuestWatches = function() return #S.q.worldWatch end
+    C_QuestLog.GetQuestIDForWorldQuestWatchIndex = function(i) return S.q.worldWatch[i] end
+    C_QuestLog.GetLogIndexForQuestID = function(id) if id < 200 then return id - 100 end end
+    C_QuestLog.GetQuestObjectives = function(id)
+        if id == 300 then return { { text = "", type = "progressbar", finished = false, numFulfilled = 0, numRequired = 100 } } end
+        return { { text = "0/5 Peons", finished = false, numFulfilled = 0, numRequired = 5 } }
+    end
+    QT:Apply()
+    assert(not R.heads[1] or not R.heads[1]:IsShown(), "quests alone: no section head")
+    assert(not Mode.Ticking(), "no tick without a world quest")
+    -- A bonus objective in the area, a world quest in the area, a watched world quest elsewhere,
+    -- and a task that is already watched as a quest (not twice).
+    S.q.tasks = { 300, 400, 101 }
+    S.q.taskInfo[300] = { inArea = true, n = 1, name = "Clear the camp", percent = 42.4 }
+    S.q.taskInfo[400] = { inArea = true, n = 1, name = "Pet battle", world = true, time = 2 * 3600 + 5 }
+    S.q.taskInfo[410] = { inArea = false, n = 1, name = "Far away", world = true, time = 35 * 60 }
+    S.q.taskInfo[101] = { inArea = true, n = 1, name = "Quest 1" }
+    S.q.worldWatch = { 410, 400 }
+    S.fire("QUEST_ACCEPTED", 300)
+    S.runTimers()
+    local kinds, ids = {}, {}
+    for _, r in ipairs(R.rows) do
+        if r:IsShown() then kinds[#kinds + 1] = r.kind ids[#ids + 1] = r.questID end
+    end
+    assert(table.concat(ids, ",") == "101,102,400,410,300", "quests, world quests (area first), bonus: " .. table.concat(ids, ","))
+    assert(table.concat(kinds, ",") == "quest,quest,world,world,bonus")
+    local h1, h2 = R.heads[1], R.heads[2]
+    assert(h1:IsShown() and h1.text.text == ns.L("Weltquests"):upper(), "head of the world quests")
+    assert(h2:IsShown() and h2.text.text == ns.L("Bonusziele"):upper(), "head of the bonus objectives")
+    assert(h1.points[1][5] < R.rows[2].points[1][5] and h1.points[1][5] > R.rows[3].points[1][5], "head between the sections")
+    local w1, w2, b = R.rows[3], R.rows[4], R.rows[5]
+    assert(w1.title.text == "Pet battle" and w1.note:IsShown() and w1.note.text == ns.L("%d Std"):format(2), "time left in hours")
+    assert(w2.note.text == ns.L("%d Min"):format(35), "time left in minutes")
+    assert(not w1.pill:IsShown(), "no level plate on a task")
+    assert(w1.title.w == R.rows[5].title.w - R.COUNT, "the title leaves room for the note")
+    assert(not R.rows[1].note:IsShown(), "quests carry no note")
+    -- Bonus objective: the percent is the counter and the track.
+    local obj = b.objs[1]
+    assert(b.title.text == "Clear the camp" and obj.count.text == "42\194\160%", "percent as the counter: " .. tostring(obj.count.text))
+    assert(obj.text.text == ns.L("Fortschritt") and obj.lane.shown, "progress line with a track")
+    assert(math.abs(obj.spur.w - obj.lane.w * 0.42) < 0.01, "track filled to the percent")
+    assert(tonumber(BorometerQuestTracker and f.h) > 0)
+    -- The count in the head band counts everything shown.
+    local count = 0
+    for _, r in ipairs(R.rows) do if r:IsShown() then count = count + 1 end end
+    assert(count == 5)
+    -- Time left: one slow tick while a world quest shows, none without.
+    assert(Mode.Ticking(), "a slow tick for the time left")
+    S.q.taskInfo[400].time = 50 * 60
+    S.update(31)
+    S.runTimers()
+    assert(w1.note.text == ns.L("%d Min"):format(50), "the tick refreshes the time left")
+    -- Clicks: the arrow follows a task; right click untracks a watched world quest.
+    local tracked, removed
+    C_SuperTrack = { SetSuperTrackedQuestID = function(id) tracked = id end, GetSuperTrackedQuestID = function() return nil end }
+    C_QuestLog.RemoveWorldQuestWatch = function(id) removed = id end
+    b.scripts.OnClick(b, "LeftButton")
+    assert(tracked == 300, "click on a bonus objective: the arrow follows it")
+    w2.scripts.OnClick(w2, "RightButton")
+    assert(removed == 410, "right click untracks the world quest")
+    -- Leaving the area: the sections go with QUEST_REMOVED / QUEST_LOG_UPDATE.
+    S.q.tasks, S.q.worldWatch = {}, {}
+    S.fire("QUEST_REMOVED", 300)
+    S.runTimers()
+    assert(not h1:IsShown() and not h2:IsShown() and not b:IsShown(), "sections gone with their tasks")
+    assert(not Mode.Ticking(), "tick stopped")
+    -- Settings.
+    S.q.tasks, S.q.worldWatch = { 300, 400 }, { 410 }
+    o.showWorld = false
+    QT:Apply()
+    assert(h1.text.text == ns.L("Bonusziele"):upper() and not h2:IsShown() and not Mode.Ticking(), "world quests off")
+    o.showWorld, o.showBonus = true, false
+    QT:Apply()
+    assert(h1.text.text == ns.L("Weltquests"):upper() and not h2:IsShown(), "bonus objectives off")
+    o.showBonus = true
+    assert(D.TimeText(3 * 86400) == ns.L("%d T"):format(3) and D.TimeText(0) == nil and D.TimeText(S.secret("t", "number")) == nil)
+    S.resetQuests()
+    C_SuperTrack = nil
+    C_QuestLog.IsWorldQuest, C_QuestLog.GetQuestWatchType, C_QuestLog.RemoveWorldQuestWatch = nil, nil, nil
+    C_QuestLog.GetNumWorldQuestWatches, C_QuestLog.GetQuestIDForWorldQuestWatchIndex = nil, nil
+    questStubs()
+    QT:Apply()
+    assert(not Mode.Ticking())
+end)
+
 test("holders: Blizzard frames in Borometer frames (base methods, re-placed, scaled), custom skins", function()
     local bf = BuffFrame or CreateFrame("Frame", "BuffFrame")
     BuffFrame = bf

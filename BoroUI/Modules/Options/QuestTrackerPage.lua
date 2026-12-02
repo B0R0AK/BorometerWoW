@@ -80,6 +80,9 @@ function P.Build()
     s.check("Stufe in Schwierigkeitsfarbe", g("difficultyColor"), st("difficultyColor"), apply)
     s.check("Fortschrittsspur unter Zielen mit Zähler", g("progressBars"), st("progressBars"), apply)
     s.check("Erledigte Ziele ausblenden", g("hideFinished"), st("hideFinished"), apply)
+    s.section("Abschnitte", "Was außer den verfolgten Quests im Tracker steht")
+    s.check("Weltquests (im Gebiet und verfolgte), mit Restzeit", g("showWorld"), st("showWorld"), apply)
+    s.check("Bonusziele des Gebiets, in dem man steht", g("showBonus"), st("showBonus"), apply)
     s.section("Auswahl und Reihenfolge")
     s.check("Nur Quests der aktuellen Zone", g("onlyZone"), st("onlyZone"), apply)
     s.row("Sortieren nach", UI.Choice(f, { { "watch", "Wie verfolgt" }, { "level", "Stufe" }, { "distance", "Nähe" } },
@@ -96,8 +99,16 @@ function P.Build()
     s.row("Abgedunkelt", UI.Stepper(f, g("combatAlpha"), st("combatAlpha"), 0.1, 0.9, 0.05, pct, apply))
     s.section("Andere Tracker", "Blizzards Tracker und Questie neben dem eigenen")
     s.check("Blizzards Tracker ausblenden (Einschalten nach /reload)", g("hideBlizzard"), st("hideBlizzard"))
+    s.check("Blizzards Tracker in Szenarien behalten (Szenario, Tiefe, Dungeon mit Zielen, Mythisch+)",
+        g("keepBlizzardInScenario"), st("keepBlizzardInScenario"), function()
+            if ns.QuestTrackerMode and QT and QT:IsActive() then ns.QuestTrackerMode.Sync() end
+            apply()
+        end)
     s.check("Questies Tracker hat Vorrang (wenn er in Questie an ist)", g("yieldToQuestie"), st("yieldToQuestie"), apply)
-    s.note("Erfolge, Szenarien und Weltquests zeigt nur Blizzards Tracker; wer sie braucht, lässt ihn eingeschaltet.")
+    s.note("BoroUI zeigt Quests, Weltquests, Bonusziele und die Hinweise auf fertige oder entdeckte Auto-Quests. "
+        .. "Szenarien, Tiefen und Mythisch+ zeigt Blizzards Tracker, solange die Einstellung darüber an ist. "
+        .. "Mit ausgeblendetem Blizzard-Tracker fehlen: verfolgte Erfolge, Berufsrezepte, Sammlungen und "
+        .. "Aktivitäten des Reiseprotokolls.")
 
     -- Blizzards Tracker: its look when it shows (own tracker off, Questie first, or not hidden).
     s.area("blizzard", "Blizzards Tracker")

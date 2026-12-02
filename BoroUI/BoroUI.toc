@@ -95,9 +95,12 @@ Modules\UIScale\UIScale.lua
 Modules\WindowMover\WindowMover.lua
 Modules\ActionBars\ActionBars.lua
 Modules\QuestTracker\Data.lua
+Modules\QuestTracker\Tasks.lua
+Modules\QuestTracker\Mode.lua
 Modules\QuestTracker\Items.lua
 Modules\QuestTracker\Rows.lua
 Modules\QuestTracker\Heads.lua
+Modules\QuestTracker\Clicks.lua
 Modules\QuestTracker\QuestTracker.lua
 Modules\Auras\DispelLook.lua
 Modules\OwnFrames\OwnFrames.lua

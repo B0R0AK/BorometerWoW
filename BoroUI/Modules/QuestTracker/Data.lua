@@ -92,3 +92,59 @@ function D.Quests(o)
     end
     return list
 end
+
+-- Percent of a quest's progress bar objective (0..100), nil when the client has none.
+function D.Percent(id)
+    if type(GetQuestProgressBarPercent) ~= "function" then return nil end
+    local p = plainNumber(GetQuestProgressBarPercent(id))
+    return p and math.max(0, math.min(100, math.floor(p + 0.5))) or nil
+end
+
+-- An auto-complete quest that is done: handed in from the tracker (ShowQuestComplete), as
+-- Blizzard's QuestObjectiveTracker does on a click.
+function D.AutoComplete(q)
+    if q.kind ~= "quest" or q.info.isAutoComplete ~= true then return false end
+    return C_QuestLog.IsComplete ~= nil and C_QuestLog.IsComplete(q.id) == true
+end
+
+-- Auto quest pop-ups ("Quest fertig – klicken zum Abgeben", offered quests). Two sources: the
+-- client's list (GetNumAutoQuestPopUps, filled by Blizzard's tracker and quest frame) and
+-- QUEST_AUTOCOMPLETE seen here, in case Blizzard's hidden tracker did not add it.
+local own, popups, np = {}, {}, 0
+
+local function addPopup(id, kind)
+    if not ns.IsPlain(id) or type(id) ~= "number" then return end
+    for i = 1, np do
+        if popups[i].id == id then return end
+    end
+    local title = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(id)
+    if type(title) ~= "string" or title == "" then return end
+    np = np + 1
+    local p = popups[np]
+    if not p then
+        p = {}
+        popups[np] = p
+    end
+    p.id, p.offer, p.title = id, kind == "OFFER", title
+end
+
+function D.AddPopup(id) if type(id) == "number" then own[id] = "COMPLETE" end end
+function D.ForgetPopup(id) if id ~= nil then own[id] = nil end end
+-- After a click on the pop-up: out of both lists.
+function D.DropPopup(id)
+    own[id] = nil
+    if type(RemoveAutoQuestPopUp) == "function" then RemoveAutoQuestPopUp(id) end
+end
+
+function D.Popups()
+    np = 0
+    if not C_QuestLog then return popups end
+    local count = type(GetNumAutoQuestPopUps) == "function" and plainNumber(GetNumAutoQuestPopUps()) or 0
+    for i = 1, count do addPopup(GetAutoQuestPopUp(i)) end
+    for id in pairs(own) do
+        -- A finished quest that left the log needs no hint any more.
+        if C_QuestLog.GetLogIndexForQuestID(id) then addPopup(id, "COMPLETE") else own[id] = nil end
+    end
+    for i = np + 1, #popups do popups[i] = nil end
+    return popups
+end

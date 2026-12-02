@@ -35,20 +35,6 @@ function R.Density(o) return R.DENSITY[o.density] or R.DENSITY.airy end
 
 R.rows, R.heads = {}, {}
 
-local function questClick(self, button)
-    local id = self.questID
-    if not id then return end
-    if button == "RightButton" then
-        if C_QuestLog.RemoveQuestWatch then C_QuestLog.RemoveQuestWatch(id) end
-    elseif IsShiftKeyDown() and C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
-        C_SuperTrack.SetSuperTrackedQuestID(id)
-    elseif type(QuestMapFrame_OpenToQuestDetails) == "function" then
-        QuestMapFrame_OpenToQuestDetails(id)
-    elseif type(ToggleQuestLog) == "function" then
-        ToggleQuestLog()
-    end
-end
-
 -- Rest look of a row: the selected quest keeps a soft wash, the others none.
 local function rest(r)
     if r.selected then
@@ -60,38 +46,14 @@ local function rest(r)
     end
 end
 
-local function enter(self)
-    local c = C.tint
-    self.wash:SetVertexColor(c[1], c[2], c[3], c[4])
-    self.wash:Show()
-    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:SetText(self.title:GetText() or "", 1, 1, 1, 1, true)
-    -- Shortened lines (setting "Lange Zeilen: kürzen") show in full here.
-    if self.trimmed and self.questID and C_QuestLog.GetQuestObjectives then
-        local ink = C.inkSoft
-        for _, obj in ipairs(C_QuestLog.GetQuestObjectives(self.questID) or {}) do
-            if type(obj.text) == "string" and obj.text ~= "" then
-                GameTooltip:AddLine(obj.text, ink[1], ink[2], ink[3], true)
-            end
-        end
-    end
-    GameTooltip:AddLine(L("Klick: Quest öffnen · Umschalt+Klick: Pfeil folgt ihr · Rechtsklick: nicht mehr verfolgen"),
-        0.8, 0.8, 0.8, true)
-    GameTooltip:AddLine(L("Klick auf die Stufe: einklappen"), 0.8, 0.8, 0.8, true)
-    GameTooltip:Show()
-end
-
-local function leave(self)
-    rest(self)
-    GameTooltip:Hide()
-end
+R.Rest = rest
 
 function R.Row(i, parent)
     local r = R.rows[i]
     if not r then
         r = CreateFrame("Button", nil, parent)
         r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        r:SetScript("OnClick", questClick)
+        r:SetScript("OnClick", R.onClick)  -- clicks and tooltip: Clicks.lua
         r.wash = r:CreateTexture(nil, "BACKGROUND")
         r.wash:SetTexture(Theme.bar)
         r.wash:SetAllPoints()
@@ -120,9 +82,12 @@ function R.Row(i, parent)
         r.fold = Theme:Text(r, nil, C.dimmer, "labelBold")
         r.fold:SetText("+")
         r.fold:SetJustifyH("RIGHT")
+        -- A quiet note right of the title (time left of a world quest, distance).
+        r.note = Theme:Text(r, nil, C.dim, "label")
+        r.note:SetJustifyH("RIGHT")
         r.objs = {}
-        r:SetScript("OnEnter", enter)
-        r:SetScript("OnLeave", leave)
+        r:SetScript("OnEnter", R.onEnter)
+        r:SetScript("OnLeave", R.onLeave)
         R.rows[i] = r
     end
     r:Show()
@@ -236,7 +201,8 @@ local function line(markText, markInk, text, textInk, bold, count, countInk, hav
 end
 
 -- Paints quest `q` into row `r`. ctx: width (of the row), tracked (super-tracked quest id),
--- ready (turn-in), item (an item button stands beside the title), objectives (list from the API).
+-- ready (turn-in), auto (handed in with a click), item (an item button stands beside the title),
+-- objectives (list from the API). q.note: a quiet text right of the title.
 -- Returns the height of the row.
 function R.Quest(r, q, o, ctx)
     local d = R.Density(o)
@@ -246,7 +212,7 @@ function R.Quest(r, q, o, ctx)
     local selected = ctx.tracked == id
     local folded = o.folded[id]
     r.questID, r.selected, r.trimmed = id, selected, not wrap
-    r.kind, r.hasItem = q.kind or "quest", ctx.item or false
+    r.kind, r.hasItem, r.auto = q.kind or "quest", ctx.item or false, ctx.auto or false
     for _, l in ipairs(r.objs) do hideObjective(l) end
 
     -- State edge: gold for the selection, amber for "ready to turn in".
@@ -283,7 +249,19 @@ function R.Quest(r, q, o, ctx)
     else
         r.pill:Hide()
     end
-    local right = pad + (ctx.item and (R.ITEM + 6) or 0) + (folded and 14 or 0)
+    local itemW = ctx.item and (R.ITEM + 6) or 0
+    local right = pad + itemW + (folded and 14 or 0)
+    local note = q.note
+    if note then
+        r.note:SetFont(Theme.body, o.lineSize, Theme:Flags(""))
+        r.note:ClearAllPoints()
+        r.note:SetPoint("TOPRIGHT", r, "TOPRIGHT", -right, y - math.floor((tLine - o.lineSize) / 2))
+        r.note:SetText(note)
+        r.note:Show()
+        right = right + R.COUNT
+    else
+        r.note:Hide()
+    end
     local t = r.title
     t:SetFont(Theme.bodyBold, tSize, Theme:Flags(""))
     local ink = selected and C.gold or (folded and C.inkSoft) or C.text
@@ -297,7 +275,7 @@ function R.Quest(r, q, o, ctx)
     if folded then
         r.fold:SetFont(Theme.bodyBold, tSize, Theme:Flags(""))
         r.fold:ClearAllPoints()
-        r.fold:SetPoint("TOPRIGHT", r, "TOPRIGHT", -(pad + (ctx.item and (R.ITEM + 6) or 0)), y - math.floor(d.title / 2))
+        r.fold:SetPoint("TOPRIGHT", r, "TOPRIGHT", -(pad + itemW + (note and R.COUNT or 0)), y - math.floor(d.title / 2))
         r.fold:Show()
     else
         r.fold:Hide()
@@ -311,11 +289,23 @@ function R.Quest(r, q, o, ctx)
         P.r, P.d, P.w, P.lSize, P.wrap, P.selected = r, d, w, o.lineSize, wrap, selected
         P.ox, P.n, P.y = showPill and x or (x + 12), 0, y
         if ctx.ready then
-            line("✓", C.lite, L("Bereit – beim Questgeber abgeben"), C.lite, true)
+            -- An auto-complete quest is handed in with a click on the row (Clicks.lua).
+            line("✓", C.lite, ctx.auto and L("Fertig – klicken zum Abgeben") or L("Bereit – beim Questgeber abgeben"),
+                C.lite, true)
         else
             for _, obj in ipairs(ctx.objectives or EMPTY) do
                 local text = obj.text
-                if type(text) == "string" and text ~= "" and not (o.hideFinished and obj.finished) then
+                if obj.type == "progressbar" and not obj.finished then
+                    -- A progress bar objective (bonus objectives, world quests): its percent as the
+                    -- counter and the track.
+                    local pct = ns.QuestTrackerData.Percent(id)
+                    if pct then
+                        local label = type(text) == "string" and text ~= "" and text or L("Fortschritt")
+                        local bar = o.progressBars ~= false
+                        line("•", C.dimmer, label, C.inkSoft, false, ("%d\194\160%%"):format(pct),
+                            selected and C.gold or C.text, bar and pct or nil, bar and 100 or nil)
+                    end
+                elseif type(text) == "string" and text ~= "" and not (o.hideFinished and obj.finished) then
                     local label, count = splitCount(text)
                     local have, need = num(obj.numFulfilled), num(obj.numRequired)
                     if obj.finished then

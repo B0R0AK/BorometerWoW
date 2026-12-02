@@ -2,7 +2,9 @@ local _, ns = ...
 
 -- Lines of BoroUI's quest tracker that are no quest: section heads (ash capitals with a hairline,
 -- like the group heads of the former menu) and quiet notes ("+3 weitere" when the highest height
--- is reached). Pooled like the quest rows (Rows.lua), hidden together by R.HideAll.
+-- is reached) and the pop-up hints of auto quests. Pooled like the quest rows (Rows.lua), hidden
+-- together by R.HideAll.
+local L = ns.L
 local R = ns.QuestTrackerRows
 local Theme = ns.Theme
 local C = Theme.color
@@ -49,8 +51,50 @@ function R.Note(i, parent, text, o, width)
     return n, h
 end
 
+-- A pop-up hint above the quests: "Quest fertig – klicken zum Abgeben" for an auto-complete
+-- quest, "Quest entdeckt" for an offered one. A small plate with the amber edge of an open action
+-- (like "ready to turn in"); the click is in Clicks.lua.
+R.popups = {}
+local function popupEnter(self) self.plate:SetFill(Theme.grad.lift3) end
+local function popupLeave(self) self.plate:SetFill(Theme.grad.lift2) end
+
+function R.Popup(i, parent, p, o, width)
+    local b = R.popups[i]
+    if not b then
+        b = CreateFrame("Button", nil, parent)
+        b.plate = Theme:Plate(b, { radius = Theme.radius.control, grad = Theme.grad.lift2, ring = C.hairStrong,
+            keepRing = true })
+        b.edge = b:CreateTexture(nil, "ARTWORK")
+        b.edge:SetTexture(Theme.bar)
+        b.edge:SetWidth(3)
+        b.edge:SetPoint("TOPLEFT", 1, -3)
+        b.edge:SetPoint("BOTTOMLEFT", 1, 3)
+        local c = C.amber
+        b.edge:SetVertexColor(c[1], c[2], c[3], 1)
+        b.top = Theme:Text(b, Theme.fs.micro, C.lite, "labelBold")
+        b.top:SetPoint("TOPLEFT", 10, -5)
+        b.title = Theme:Text(b, nil, C.text, "labelBold")
+        b.title:SetJustifyH("LEFT")
+        b.title:SetPoint("TOPLEFT", b.top, "BOTTOMLEFT", 0, -2)
+        b.title:SetPoint("RIGHT", b, "RIGHT", -8, 0)
+        b:SetScript("OnClick", R.onPopupClick)
+        b:SetScript("OnEnter", popupEnter)
+        b:SetScript("OnLeave", popupLeave)
+        R.popups[i] = b
+    end
+    local h = Theme.fs.micro + o.titleSize + 14
+    b.questID, b.offer = p.id, p.offer
+    b.top:SetText(p.offer and L("Quest entdeckt – klicken zum Ansehen") or L("Quest fertig – klicken zum Abgeben"))
+    b.title:SetFont(Theme.bodyBold, o.titleSize, Theme:Flags(""))
+    b.title:SetText(p.title)
+    b:SetSize(width - 2 * R.PAD, h)
+    b:Show()
+    return b, h
+end
+
 function R.HideAll()
     for _, r in ipairs(R.rows) do r:Hide() end
     for _, h in ipairs(R.heads) do h:Hide() end
     for _, n in ipairs(R.notes) do n:Hide() end
+    for _, b in ipairs(R.popups) do b:Hide() end
 end
