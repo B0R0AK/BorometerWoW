@@ -10,6 +10,7 @@ local CL = ns.CastLayout
 local Theme = ns.Theme
 local C = Theme.color
 
+local K = ns.DesignKit    -- shared pieces of the designers (Options/DesignKit.lua)
 local groups, posParts, allControls = {}, {}, {}
 local posBar, posX, posY, title, hint, widthNote, fontNote
 local function px(v) return ("%d\194\160px"):format(v) end
@@ -22,10 +23,8 @@ local function set(field) return function(v) local e = el() if e then e[field] =
 local function change() D.Change() end
 
 -- The same lists as in the unit frame designer (Look.lua); "Wie alle" stores nothing.
-local function fontChoices() return ns.Look:TextFontChoices(true) end
-local function outlineChoices() return ns.Look:OutlineChoices(true) end
-local function getAll(field) return function() local e = el() return e and e[field] or "all" end end
-local function setAll(field) return function(v) local e = el() if e then e[field] = v ~= "all" and v or nil end end end
+local function textGet(field) local e = el() return e and e[field] end
+local function textSet(field, v) local e = el() if e then e[field] = v end end
 
 local function add(group, control, x, y, label)
     local holder = groups[group]
@@ -42,36 +41,11 @@ local function add(group, control, x, y, label)
     return control
 end
 
-local function buildPosBar(win, UI)
-    posBar = CreateFrame("Frame", nil, win)
-    posBar:SetPoint("TOPLEFT", win, "TOPLEFT", D.X0, -96 - D.CANVAS_H - 8)
-    posBar:SetSize(D.CANVAS_W, 36)
-    Theme:Plate(posBar, { radius = Theme.radius.nest, fill = C.wellDeep, ring = C.hair, keepRing = true })
-    local function part(p) posParts[#posParts + 1] = p return p end
-    posBar.hint = Theme:Text(posBar, nil, C.dim, "hint")
-    posBar.hint:SetPoint("LEFT", 12, 0)
-    posBar.hint:SetPoint("RIGHT", -12, 0)
-    posBar.hint:SetJustifyH("LEFT")
-    local function n(v) return ("%d"):format(v) end
-    local xl = part(Theme:Text(posBar, nil, C.dim, "label"))
-    xl:SetPoint("LEFT", 12, 0)
-    xl:SetText("X")
-    posX = part(UI.Stepper(posBar, get("x"), set("x"), -300, 300, 1, n, change, { edit = true }))
-    posX:SetPoint("LEFT", xl, "RIGHT", 6, 0)
-    local yl = part(Theme:Text(posBar, nil, C.dim, "label"))
-    yl:SetPoint("LEFT", posX, "RIGHT", 12, 0)
-    yl:SetText("Y")
-    posY = part(UI.Stepper(posBar, get("y"), set("y"), -100, 100, 1, n, change, { edit = true }))
-    posY:SetPoint("LEFT", yl, "RIGHT", 6, 0)
-    local prev = posY
-    posBar.align = {}
-    for _, a in ipairs({ { "left", "Links" }, { "hcenter", "Mitte" }, { "right", "Rechts" }, { "top", "Oben" },
-        { "vcenter", "Mitte" }, { "bottom", "Unten" } }) do
-        local b = part(UI.Button(posBar, a[2], 52, function() D.Align(a[1]) end))
-        b:SetPoint("LEFT", prev, "RIGHT", prev == posY and 14 or 4, 0)
-        posBar.align[#posBar.align + 1] = b
-        prev = b
-    end
+local function buildPosBar(win)
+    posBar = K.PosBar(win, D.X0, -96 - D.CANVAS_H - 8, D.CANVAS_W, { getX = get("x"), setX = set("x"),
+        getY = get("y"), setY = set("y"), xMin = -300, xMax = 300, yMin = -100, yMax = 100, onChange = change,
+        hintRight = true, align = function(where) D.Align(where) end })
+    posParts, posX, posY = posBar.parts, posBar.posX, posBar.posY
 end
 
 -- Element list on the left: a dot shows or hides, a click picks.
@@ -83,41 +57,20 @@ function I.BuildList(win, UI, PAD, LIST_W)
     local head = UI.FieldHead(list, "Elemente")
     head:SetPoint("TOPLEFT", 10, -8)
     for i, el in ipairs(D.ELEMENTS) do
-        local r = CreateFrame("Button", nil, list)
-        r:SetHeight(22)
+        local r = K.ListRow(list, { height = 22, onDot = function() D.ToggleShown(el.key) end })
         r:SetPoint("TOPLEFT", 6, -34 - (i - 1) * 24)
         r:SetPoint("RIGHT", list, "RIGHT", -6, 0)
-        r.sel = Theme:Plate(r, { radius = Theme.radius.control, fill = C.pickWash, ring = C.gold })
-        local dot = CreateFrame("Button", nil, r)
-        dot:SetSize(14, 14)
-        dot:SetPoint("LEFT", 4, 0)
-        Theme:Plate(dot, { radius = 7, fill = C.wellDeep, ring = C.hairStrong, keepRing = true })
-        r.dotOn = dot:CreateTexture(nil, "OVERLAY")
-        r.dotOn:SetTexture(Theme.bar)
-        r.dotOn:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
-        r.dotOn:SetSize(6, 6)
-        r.dotOn:SetPoint("CENTER")
-        r.dot = dot
-        dot:SetScript("OnClick", function() D.ToggleShown(el.key) end)
-        r.fs = Theme:Text(r, nil, C.text, "label")
-        r.fs:SetPoint("LEFT", dot, "RIGHT", 8, 0)
-        r.fs:SetPoint("RIGHT", r, "RIGHT", -4, 0)
-        r.fs:SetJustifyH("LEFT")
         r.fs:SetWordWrap(false)
         r.fs:SetText(L(el.label))
         r:SetScript("OnClick", function() D.Pick(el.key) end)
         D.listRows[i] = r
     end
-    local grid = UI.Check(list, LIST_W - 20, "Raster", function() return D.Grid() end, function(v) D.Grid(v) end)
-    grid:SetPoint("BOTTOMLEFT", 10, 34)
-    local snapC = UI.Check(list, LIST_W - 20, "Einrasten", function() return D.Snapping() end, function(v) D.Snapping(v) end)
-    snapC:SetPoint("BOTTOMLEFT", 10, 10)
-    grid:Refresh()
-    snapC:Refresh()
+    K.GridChecks(list, LIST_W - 20, function() return D.Grid() end, function(v) D.Grid(v) end,
+        function() return D.Snapping() end, function(v) D.Snapping(v) end)
 end
 
 function I.Build(win, UI)
-    buildPosBar(win, UI)
+    buildPosBar(win)
     local panel = CreateFrame("Frame", nil, win)
     panel:SetPoint("TOPLEFT", D.X0, -96 - D.CANVAS_H - 56)
     panel:SetSize(D.CANVAS_W, 280)
@@ -150,10 +103,9 @@ function I.Build(win, UI)
     add("icon", UI.Stepper(panel, get("gap"), set("gap"), 0, 40, 1, px, change, { edit = true }), 0, -98, "Abstand")
     -- Texts.
     for _, k in ipairs({ "name", "time" }) do
-        add(k, UI.Dropdown(panel, 220, fontChoices, getAll("font"), setAll("font"), change,
-            function(key) return key ~= "all" and ns.Look:FontPath(key) or nil end), 0, -30, "Schrift")
+        add(k, K.FontPicker(panel, 220, textGet, textSet, change), 0, -30, "Schrift")
         add(k, UI.Stepper(panel, get("size"), set("size"), 0, 30, 1, pt, change), 0, -64, "Schriftgröße")
-        add(k, UI.Dropdown(panel, 220, outlineChoices, getAll("outline"), setAll("outline"), change), 0, -98, "Kontur")
+        add(k, K.OutlinePicker(panel, 220, textGet, textSet, change), 0, -98, "Kontur")
     end
     -- Spark.
     add("spark", UI.Stepper(panel, get("w"), set("w"), 1, 12, 1, px, change), 0, -30, "Breite")

@@ -5853,6 +5853,64 @@ test("designer: copy the layout between any frames, elements or all, asks first,
     OF:Apply()
 end)
 
+test("design kit: undo with merged steps and a limit, batched apply, snap, align, two-click question", function()
+    local K = ns.DesignKit
+    local state = { x = 0 }
+    local h = K.History(function() return ns.Copy(state) end, function(st) state = ns.Copy(st) end)
+    h:Reset("a")
+    state.x = 1 h:Record()
+    state.x = 2 h:Record("nudge")
+    state.x = 3 h:Record("nudge")
+    state.x = 4 h:Record("nudge")
+    assert(#h.undo == 2, "three nudges are one step: " .. #h.undo)
+    assert(h:Undo() and state.x == 1, "undo the nudges at once")
+    assert(h:Undo() and state.x == 0, "undo the first change")
+    assert(not h:Undo(), "nothing more to undo")
+    assert(h:Redo() and state.x == 1 and h:Redo() and state.x == 4, "redo both")
+    state.x = 5 h:Record("nudge")
+    assert(#h.undo == 3 and #h.redo == 0, "after an undo a nudge is a step of its own, redo cleared")
+    local lim = K.History(function() return ns.Copy(state) end, function(st) state = ns.Copy(st) end, nil, 3)
+    lim:Reset()
+    for i = 1, 6 do state.x = i lim:Record() end
+    assert(#lim.undo == 3, "at most the limit")
+    -- Batched apply: once per engine frame, flush at once.
+    local n = 0
+    local b = K.Batch(function() n = n + 1 end)
+    b.Queue() b.Queue() b.Queue()
+    assert(n == 0, "nothing before the next frame")
+    S.runTimers(true)
+    assert(n == 1, "one run for three marks")
+    b.Queue() b.Flush() b.Flush()
+    assert(n == 2, "flush runs a pending pass once")
+    -- Snapping and aligning.
+    assert(K.SnapOffset(2, true, true, 3, 2) == 0 and K.SnapOffset(7, true, true, 3, 2) == 8
+        and K.SnapOffset(7, false, true, 3, 2) == 7 and K.SnapOffset(7, true, false, 3, 2) == 7, "snap offsets")
+    local x, hit = K.SnapNear(98.6, { 0, 50, 100 }, 3)
+    assert(x == 100 and hit, "snap to the nearest edge")
+    local e = { point = "TOPLEFT", x = 9, y = -3 }
+    K.AlignPoint(e, "right")
+    assert(e.point == "TOPRIGHT" and e.x == -4, "align right keeps the top")
+    K.AlignPoint(e, "vcenter")
+    assert(e.point == "RIGHT" and e.y == 0, "middle")
+    local e2 = {}
+    K.AlignPoint(e2, "top", "LEFT")
+    assert(e2.point == "TOPLEFT", "default point of the designer")
+    -- Two clicks: arm, then run; leaving calls it off.
+    local btn = ns.UI.Button(UIParent, "Los", 100)
+    local ran = 0
+    local ask = K.Confirm(btn, "Los")
+    assert(not ask.Click(), "an unarmed click runs nothing")
+    ask.Arm("Wirklich?", function() ran = ran + 1 end)
+    assert(btn.armed and btn.label.text == "Wirklich?", "asks")
+    S.fireHooks(btn, "OnLeave")
+    assert(not btn.armed and not ask.Click() and ran == 0, "leaving calls it off")
+    ask.Arm("Wirklich?", function() ran = ran + 1 end)
+    assert(ask.Click() and ran == 1 and not btn.armed, "second click runs it once")
+    -- The three designers use the kit's history (one model each).
+    local CD, RD = ns.CastDesigner, ns.DamageMeterSkin.RowDesigner
+    assert(CD.Undo and RD.Undo and ns.OwnFramesModule.Designer.Undo, "designers built on the kit")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

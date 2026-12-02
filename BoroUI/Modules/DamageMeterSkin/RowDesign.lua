@@ -293,7 +293,8 @@ local X0 = PAD + LIST_W + 12
 local CANVAS_W, CANVAS_H = W - X0 - PAD, 150
 local GRID, SNAP = 2, 3   -- row px between grid lines; px within which a text snaps to its anchor
 local gridOn, snapOn = true, true
-local listRows, gridLines, tag, posBar, posX, posY, undoBtn, redoBtn = {}, {}, nil, nil, nil, nil, nil, nil
+local K = ns.DesignKit    -- shared pieces of the designers (Options/DesignKit.lua)
+local listRows, grid, tag, posBar, posX, posY, undoBtn, redoBtn = {}, nil, nil, nil, nil, nil, nil, nil
 local ELEMENTS = { { key = "icon", label = "Symbol" }, { key = "bar", label = "Balken" },
     { key = "name", label = "Name" }, { key = "value", label = "Wert" } }
 local LABELS = { icon = "Symbol", bar = "Balken", name = "Name", value = "Wert" }
@@ -320,23 +321,16 @@ local function restore(s)
     cfg()[view] = copy(s.row)
     cfg()[sizeKey("name")], cfg()[sizeKey("value")] = s.name, s.value
 end
-local history = { undo = {}, redo = {}, last = nil, view = nil }
-local function resetHistory()
-    history.undo, history.redo = {}, {}
-    history.view = view
-    history.last = snapshot()
-end
+local history = K.History(snapshot, restore)
+local function resetHistory() history:Reset(view) end
 
 local drawSample  -- below
 
 -- Every change goes through here: into the history, onto the meter, into the sample.
 local function apply(fromHistory)
     if not fromHistory then
-        if history.view ~= view or not history.last then resetHistory() end
-        history.undo[#history.undo + 1] = history.last
-        if #history.undo > 40 then table.remove(history.undo, 1) end
-        history.redo = {}
-        history.last = snapshot()
+        if history.key ~= view or not history.last then resetHistory() end
+        history:Record()
     end
     if DMS.ApplyRows then DMS.ApplyRows() end
     if drawSample and win and win:IsShown() then drawSample() end
@@ -410,42 +404,8 @@ end
 
 -- Grid lines over the work area, aligned to the sample's top left corner.
 local function drawGrid()
-    for _, t in ipairs(gridLines) do t:Hide() end
-    if not gridOn or not sample then return end
-    local step = GRID
-    while step * SCALE < 8 do step = step * 2 end
-    local px = step * SCALE
-    local cl, ct = sample:GetLeft(), sample:GetTop()
-    local kl, kt = canvas:GetLeft(), canvas:GetTop()
-    if not (cl and kl) then return end
-    local ox, oy = (cl - kl) % px, (kt - ct) % px
-    local n = 0
-    local function line(vertical, at)
-        n = n + 1
-        local t = gridLines[n]
-        if not t then
-            t = canvas:CreateTexture(nil, "BORDER")
-            t:SetTexture(Theme.bar)
-            gridLines[n] = t
-        end
-        local c = C.hair
-        t:SetVertexColor(c[1], c[2], c[3], 0.45)
-        t:ClearAllPoints()
-        if vertical then
-            t:SetPoint("TOPLEFT", canvas, "TOPLEFT", at, 0)
-            t:SetPoint("BOTTOMLEFT", canvas, "BOTTOMLEFT", at, 0)
-            Theme:PixelLine(t, false)  -- one screen pixel at any scale
-        else
-            t:SetPoint("TOPLEFT", canvas, "TOPLEFT", 0, -at)
-            t:SetPoint("TOPRIGHT", canvas, "TOPRIGHT", 0, -at)
-            Theme:PixelLine(t, true)
-        end
-        t:Show()
-    end
-    local x = ox
-    while x < CANVAS_W and n < 200 do line(true, x) x = x + px end
-    local y = oy
-    while y < CANVAS_H and n < 300 do line(false, y) y = y + px end
+    if not (grid and sample) then return end
+    grid:Draw(gridOn, sample:GetLeft(), sample:GetTop(), K.GridPx(GRID, SCALE))
 end
 
 local function refreshList()
@@ -559,12 +519,7 @@ end
 
 -- A text offset after snapping: within SNAP of its anchor it sits on it; with the grid on, on the
 -- grid.
-local function snap(v)
-    if not snapOn then return v end
-    if math.abs(v) <= SNAP then return 0 end
-    if gridOn then return math.floor(v / GRID + 0.5) * GRID end
-    return v
-end
+local function snap(v) return K.SnapOffset(v, snapOn, gridOn, SNAP, GRID) end
 D.Snap = snap
 
 -- Dropped text: the nearest anchor of the row (thirds) and the offset from it, unscaled.
@@ -588,50 +543,26 @@ local function dropText(key, b)
     e.y = snap(math.floor((by - ay) / SCALE + 0.5))
 end
 
--- Split an anchor point into its vertical and horizontal part ("TOPLEFT" -> "TOP", "LEFT").
-local function parts(point)
-    local v = point:match("^TOP") or point:match("^BOTTOM") or ""
-    local h = point:match("LEFT$") or point:match("RIGHT$") or ""
-    return v, h
-end
-
 -- Align the picked text in the row: left, centre, right; top, middle, bottom. The anchor point
 -- moves there; the offset becomes a small inset from the edge (4 px at the sides, 0 elsewhere).
 function D.Align(where)
     if not (picked == "name" or picked == "value") then return end
-    local e = row()[picked]
-    local v, h = parts(e.point or "LEFT")
-    if where == "left" then h, e.x = "LEFT", 4
-    elseif where == "hcenter" then h, e.x = "", 0
-    elseif where == "right" then h, e.x = "RIGHT", -4
-    elseif where == "top" then v, e.y = "TOP", 0
-    elseif where == "vcenter" then v, e.y = "", 0
-    elseif where == "bottom" then v, e.y = "BOTTOM", 0 end
-    local p = v .. h
-    e.point = p == "" and "CENTER" or p
+    K.AlignPoint(row()[picked], where, "LEFT")
     touch()
     apply()
     if refresh then refresh() end
 end
 
 function D.Undo()
-    if history.view ~= view then resetHistory() return end
-    local prev = table.remove(history.undo)
-    if prev == nil then return end
-    history.redo[#history.redo + 1] = snapshot()
-    restore(prev)
-    history.last = copy(prev)
+    if history.key ~= view then resetHistory() return end
+    if not history:Undo() then return end
     apply(true)
     if refresh then refresh() end
 end
 
 function D.Redo()
-    if history.view ~= view then return end
-    local nxt = table.remove(history.redo)
-    if nxt == nil then return end
-    history.undo[#history.undo + 1] = snapshot()
-    restore(nxt)
-    history.last = copy(nxt)
+    if history.key ~= view then return end
+    if not history:Redo() then return end
     apply(true)
     if refresh then refresh() end
 end
@@ -686,33 +617,9 @@ local function buildList(UI)
     local head = UI.FieldHead(list, "Elemente")
     head:SetPoint("TOPLEFT", 10, -8)
     for i = 1, #ELEMENTS do
-        local r = CreateFrame("Button", nil, list)
-        r:SetHeight(22)
+        local r = K.ListRow(list, { height = 22, tip = true, onDot = function(rw) if rw.el then toggleShown(rw.el.key) end end })
         r:SetPoint("TOPLEFT", 6, -34 - (i - 1) * 24)
         r:SetPoint("RIGHT", list, "RIGHT", -6, 0)
-        r.sel = Theme:Plate(r, { radius = Theme.radius.control, fill = C.pickWash, ring = C.gold })
-        -- The dot: shown (filled gold) or hidden (an empty ring); a click on it switches.
-        local dot = CreateFrame("Button", nil, r)
-        dot:SetSize(14, 14)
-        dot:SetPoint("LEFT", 4, 0)
-        Theme:Plate(dot, { radius = 7, fill = C.wellDeep, ring = C.hairStrong, keepRing = true })
-        r.dotOn = dot:CreateTexture(nil, "OVERLAY")
-        r.dotOn:SetTexture(Theme.bar)
-        r.dotOn:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
-        r.dotOn:SetSize(6, 6)
-        r.dotOn:SetPoint("CENTER")
-        r.dot = dot
-        dot:SetScript("OnClick", function() if r.el then toggleShown(r.el.key) end end)
-        dot:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(L("Zeigen oder ausblenden"))
-            GameTooltip:Show()
-        end)
-        dot:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        r.fs = Theme:Text(r, nil, C.text, "label")
-        r.fs:SetPoint("LEFT", dot, "RIGHT", 8, 0)
-        r.fs:SetPoint("RIGHT", r, "RIGHT", -4, 0)
-        r.fs:SetJustifyH("LEFT")
         r:SetScript("OnClick", function(self) if self.el then pick(self.el.key) end end)
         r:SetScript("OnEnter", function(self)
             local b = self.el and boxes[self.el.key]
@@ -724,26 +631,11 @@ local function buildList(UI)
         end)
         listRows[i] = r
     end
-    local grid = UI.Check(list, LIST_W - 20, "Raster", function() return gridOn end, function(v) gridOn = v end,
-        function() drawGrid() end)
-    grid:SetPoint("BOTTOMLEFT", 10, 34)
-    local snapC = UI.Check(list, LIST_W - 20, "Einrasten", function() return snapOn end, function(v) snapOn = v end)
-    snapC:SetPoint("BOTTOMLEFT", 10, 10)
-    grid:Refresh()
-    snapC:Refresh()
+    K.GridChecks(list, LIST_W - 20, function() return gridOn end, function(v) gridOn = v end,
+        function() return snapOn end, function(v) snapOn = v end, function() drawGrid() end)
 end
 
-local function buildPosBar(UI)
-    posBar = CreateFrame("Frame", nil, win)
-    posBar:SetPoint("TOPLEFT", win, "TOPLEFT", X0, -96 - CANVAS_H - 8)
-    posBar:SetSize(CANVAS_W, 36)
-    Theme:Plate(posBar, { radius = Theme.radius.nest, fill = C.wellDeep, ring = C.hair, keepRing = true })
-    posBar.parts = {}
-    local function part(p) posBar.parts[#posBar.parts + 1] = p return p end
-    posBar.hint = Theme:Text(posBar, nil, C.dim, "hint")
-    posBar.hint:SetPoint("LEFT", 12, 0)
-    posBar.hint:SetPoint("RIGHT", -12, 0)
-    posBar.hint:SetJustifyH("LEFT")
+local function buildPosBar()
     local function setPos(axis)
         return function(v)
             if not (picked == "name" or picked == "value") then return end
@@ -755,26 +647,10 @@ local function buildPosBar(UI)
     local function getPos(axis)
         return function() return (picked == "name" or picked == "value") and (row()[picked][axis] or 0) or 0 end
     end
-    local xl = part(Theme:Text(posBar, nil, C.dim, "label"))
-    xl:SetPoint("LEFT", 12, 0)
-    xl:SetText("X")
-    posX = part(UI.Stepper(posBar, getPos("x"), setPos("x"), -200, 200, 1, function(v) return ("%d"):format(v) end,
-        nil, { edit = true }))
-    posX:SetPoint("LEFT", xl, "RIGHT", 6, 0)
-    local yl = part(Theme:Text(posBar, nil, C.dim, "label"))
-    yl:SetPoint("LEFT", posX, "RIGHT", 12, 0)
-    yl:SetText("Y")
-    posY = part(UI.Stepper(posBar, getPos("y"), setPos("y"), -40, 40, 1, function(v) return ("%d"):format(v) end,
-        nil, { edit = true }))
-    posY:SetPoint("LEFT", yl, "RIGHT", 6, 0)
-    local prev = posY
-    for _, a in ipairs({ { "left", "Links" }, { "hcenter", "Mitte" }, { "right", "Rechts" }, { "top", "Oben" },
-        { "vcenter", "Mitte" }, { "bottom", "Unten" } }) do
-        local b = part(UI.Button(posBar, a[2], 52, function() D.Align(a[1]) end))
-        b:SetPoint("LEFT", prev, "RIGHT", prev == posY and 14 or 4, 0)
-        b.searchText = nil
-        prev = b
-    end
+    posBar = K.PosBar(win, X0, -96 - CANVAS_H - 8, CANVAS_W, { getX = getPos("x"), setX = setPos("x"),
+        getY = getPos("y"), setY = setPos("y"), xMin = -200, xMax = 200, yMin = -40, yMax = 40, hintRight = true,
+        align = function(where) D.Align(where) end })
+    posX, posY = posBar.posX, posBar.posY
 end
 
 local function build()
@@ -782,20 +658,9 @@ local function build()
     win = UI.Dialog("Zeilen-Designer", "Damage Meter: Symbol, Balken, Name und Wert einer Zeile anordnen", W, 600, true)
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetToplevel(true)
-    UI.ArrowKeys(win, function(dx, dy) return D.Nudge(dx, dy) end)
-    -- Ctrl+Z / Ctrl+Y undo and redo.
-    local arrows = win:GetScript("OnKeyDown")
-    win:SetScript("OnKeyDown", function(self, key)
-        if not InCombatLockdown() then
-            local ctrl = IsControlKeyDown and IsControlKeyDown()
-            if ctrl and (key == "Z" or key == "Y") then
-                if key == "Z" then D.Undo() else D.Redo() end
-                self:SetPropagateKeyboardInput(false)
-                return
-            end
-        end
-        if arrows then arrows(self, key) end
-    end)
+    -- Arrow keys, Ctrl+Z / Ctrl+Y undo and redo.
+    K.Keys(win, { nudge = function(dx, dy) return D.Nudge(dx, dy) end, undo = function() D.Undo() end,
+        redo = function() D.Redo() end })
     -- Which rows: the meter's or the breakdown's.
     local which = UI.Choice(win, { { "row", "Meter" }, { "spellRow", "Aufschlüsselung" } }, function() return view end,
         function(v) view = v end, function()
@@ -819,6 +684,7 @@ local function build()
     canvas:SetSize(CANVAS_W, CANVAS_H)
     canvas:SetClipsChildren(true)
     Theme:Plate(canvas, { radius = Theme.radius.nest, fill = C.wellDeep, ring = C.hair, keepRing = true })
+    grid = K.Grid(canvas, CANVAS_W, CANVAS_H)
     sample = CreateFrame("Frame", nil, canvas)
     sample:SetPoint("CENTER")
     Theme:Plate(sample, { radius = 0, fill = C.comb, ring = false })
@@ -862,7 +728,7 @@ local function build()
     tag.fs = Theme:Text(tag, nil, C.lite, "hint")
     tag.fs:SetPoint("CENTER")
     tag:Hide()
-    buildPosBar(UI)
+    buildPosBar()
 
     -- The picked element's settings under the position bar.
     inspector = CreateFrame("Frame", nil, win)
@@ -917,22 +783,19 @@ local function build()
     textSize:SetPoint("TOPLEFT", 0, -62)
     -- Font and outline of the text (wish 02.12.2026); "Wie alle" follows the meter's settings
     -- (Schrift, Rand der Schrift) and stores nothing.
-    local fontPick = UI.Dropdown(inspector, 200, function() return ns.Look:TextFontChoices(true) end, function()
+    local function textGet(field)
         local e = (picked == "name" or picked == "value") and row()[picked]
-        return e and e.font or "all"
-    end, function(v)
-        if picked == "name" or picked == "value" then row()[picked].font = v ~= "all" and v or nil end
-    end, function() apply() end, function(k) return k ~= "all" and ns.Look:FontPath(k) or nil end)
+        return e and e[field]
+    end
+    local function textSet(field, v)
+        if picked == "name" or picked == "value" then row()[picked][field] = v end
+    end
+    local fontPick = K.FontPicker(inspector, 200, textGet, textSet, function() apply() end)
     fontPick:SetPoint("TOPLEFT", 60, -96)
     local fontLabel = Theme:Text(inspector, nil, C.dim, "label")
     fontLabel:SetPoint("TOPLEFT", 0, -100)
     fontLabel:SetText(L("Schrift"))
-    local outlinePick = UI.Dropdown(inspector, 200, function() return ns.Look:OutlineChoices(true) end, function()
-        local e = (picked == "name" or picked == "value") and row()[picked]
-        return e and e.outline or "all"
-    end, function(v)
-        if picked == "name" or picked == "value" then row()[picked].outline = v ~= "all" and v or nil end
-    end, function() apply() end)
+    local outlinePick = K.OutlinePicker(inspector, 200, textGet, textSet, function() apply() end)
     outlinePick:SetPoint("TOPLEFT", 345, -96)
     local outlineLabel = Theme:Text(inspector, nil, C.dim, "label")
     outlineLabel:SetPoint("TOPLEFT", 285, -100)

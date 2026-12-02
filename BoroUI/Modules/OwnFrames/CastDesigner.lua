@@ -19,8 +19,9 @@ local CANVAS_W, CANVAS_H = W - X0 - PAD, 170
 D.CANVAS_W, D.X0, D.PAD, D.CANVAS_H = CANVAS_W, X0, PAD, CANVAS_H
 local GRID, SNAP = 2, 3
 local gridOn, snapOn = true, true
-local win, canvas, sample, over, tag, undoBtn, redoBtn
-local boxes, listRows, gridLines = {}, {}, {}
+local K = ns.DesignKit    -- shared pieces of the designers (Options/DesignKit.lua)
+local win, canvas, sample, over, tag, undoBtn, redoBtn, grid
+local boxes, listRows = {}, {}
 local picked, leaf, probe = nil, "player", "cast"
 local scale = 2
 D.ELEMENTS = { { key = "bar", label = "Balken" }, { key = "icon", label = "Zaubersymbol" },
@@ -39,13 +40,9 @@ function D.Picked() return picked end
 function D.Probe() return probe end
 
 -- History: copies of the edited layout, per layout key.
-local history = { undo = {}, redo = {}, last = nil, key = nil }
-local function resetHistory()
-    history.undo, history.redo = {}, {}
-    history.key = CL.LayoutKey(leaf)
-    history.last = CL.Copy(lay())
-end
 local function restore(s) CL.Config().layouts[CL.LayoutKey(leaf)] = CL.Copy(s) end
+local history = K.History(function() return CL.Copy(lay()) end, restore, CL.Copy)
+local function resetHistory() history:Reset(CL.LayoutKey(leaf)) end
 
 local draw  -- below
 
@@ -53,10 +50,7 @@ local draw  -- below
 local function apply(fromHistory)
     if not fromHistory then
         if history.key ~= CL.LayoutKey(leaf) or not history.last then resetHistory() end
-        history.undo[#history.undo + 1] = history.last
-        if #history.undo > 40 then table.remove(history.undo, 1) end
-        history.redo = {}
-        history.last = CL.Copy(lay())
+        history:Record()
     end
     if ns.CastBarModule then ns.CastBarModule:Apply() end
     if draw and win and win:IsShown() then draw() end
@@ -65,21 +59,13 @@ D.Change = apply
 
 function D.Undo()
     if history.key ~= CL.LayoutKey(leaf) then resetHistory() return end
-    local prev = table.remove(history.undo)
-    if prev == nil then return end
-    history.redo[#history.redo + 1] = CL.Copy(lay())
-    restore(prev)
-    history.last = CL.Copy(prev)
+    if not history:Undo() then return end
     apply(true)
 end
 
 function D.Redo()
     if history.key ~= CL.LayoutKey(leaf) then return end
-    local nxt = table.remove(history.redo)
-    if nxt == nil then return end
-    history.undo[#history.undo + 1] = CL.Copy(lay())
-    restore(nxt)
-    history.last = CL.Copy(nxt)
+    if not history:Redo() then return end
     apply(true)
 end
 
@@ -114,12 +100,7 @@ function D.ToggleShown(key)
 end
 
 -- Offsets after snapping: within SNAP of the anchor on it; with the grid on, on the grid.
-local function snap(v)
-    if not snapOn then return v end
-    if math.abs(v) <= SNAP then return 0 end
-    if gridOn then return math.floor(v / GRID + 0.5) * GRID end
-    return v
-end
+local function snap(v) return K.SnapOffset(v, snapOn, gridOn, SNAP, GRID) end
 D.Snap = snap
 
 local function rect(r)
@@ -174,18 +155,7 @@ end
 -- Align the picked text or shield on its reference: left, centre, right; top, middle, bottom.
 function D.Align(where)
     if not (picked and MOVABLE[picked] and picked ~= "icon") then return end
-    local e = lay()[picked]
-    local p = e.point or "CENTER"
-    local v = p:match("^TOP") or p:match("^BOTTOM") or ""
-    local h = p:match("LEFT$") or p:match("RIGHT$") or ""
-    if where == "left" then h, e.x = "LEFT", 4
-    elseif where == "hcenter" then h, e.x = "", 0
-    elseif where == "right" then h, e.x = "RIGHT", -4
-    elseif where == "top" then v, e.y = "TOP", 0
-    elseif where == "vcenter" then v, e.y = "", 0
-    elseif where == "bottom" then v, e.y = "BOTTOM", 0 end
-    p = v .. h
-    e.point = p == "" and "CENTER" or p
+    K.AlignPoint(lay()[picked], where)
     apply()
 end
 
@@ -225,40 +195,12 @@ local function paintSample(l, w)
     for _, k in ipairs({ "icon", "name", "time" }) do s[k]:SetShown(true) s[k]:SetAlpha(shownOf(k) and 1 or 0.3) end
 end
 
+-- Grid lines aligned to the sample's top left corner (the sample is scaled: its own coordinates
+-- times the scale are screen px).
 local function drawGrid()
-    for _, t in ipairs(gridLines) do t:Hide() end
-    if not gridOn or not sample then return end
-    local step = GRID
-    while step * scale < 8 do step = step * 2 end
-    local px = step * scale
-    local sl, st, kl, kt = sample:GetLeft(), sample:GetTop(), canvas:GetLeft(), canvas:GetTop()
-    if not (sl and kl) then return end
-    local ox, oy = (sl * scale - kl) % px, (kt - st * scale) % px
-    local n = 0
-    local function line(vertical, at)
-        n = n + 1
-        local t = gridLines[n]
-        if not t then
-            t = canvas:CreateTexture(nil, "BORDER")
-            t:SetTexture(Theme.bar)
-            gridLines[n] = t
-        end
-        t:SetVertexColor(C.hair[1], C.hair[2], C.hair[3], 0.45)
-        t:ClearAllPoints()
-        if vertical then
-            t:SetPoint("TOPLEFT", canvas, "TOPLEFT", at, 0)
-            t:SetPoint("BOTTOMLEFT", canvas, "BOTTOMLEFT", at, 0)
-        else
-            t:SetPoint("TOPLEFT", canvas, "TOPLEFT", 0, -at)
-            t:SetPoint("TOPRIGHT", canvas, "TOPRIGHT", 0, -at)
-        end
-        Theme:PixelLine(t, not vertical)
-        t:Show()
-    end
-    local x = ox
-    while x < CANVAS_W and n < 200 do line(true, x) x = x + px end
-    local y = oy
-    while y < CANVAS_H and n < 300 do line(false, y) y = y + px end
+    if not (grid and sample) then return end
+    local sl, st = sample:GetLeft(), sample:GetTop()
+    grid:Draw(gridOn, sl and sl * scale, st and st * scale, K.GridPx(GRID, scale))
 end
 
 local REGION = { bar = "bar", icon = "icon", name = "name", time = "time", spark = "spark", shield = "shield",
@@ -348,16 +290,9 @@ local function build()
     win = UI.Dialog("Zauberleisten-Designer", "Symbol, Name, Restzeit, Funke und Schild anordnen", W, 620, true)
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetToplevel(true)
-    UI.ArrowKeys(win, function(dx, dy) return D.Nudge(dx, dy) end)
-    local arrows = win:GetScript("OnKeyDown")
-    win:SetScript("OnKeyDown", function(self, key)
-        if not InCombatLockdown() and IsControlKeyDown and IsControlKeyDown() and (key == "Z" or key == "Y") then
-            if key == "Z" then D.Undo() else D.Redo() end
-            self:SetPropagateKeyboardInput(false)
-            return
-        end
-        if arrows then arrows(self, key) end
-    end)
+    -- Arrow keys, Ctrl+Z / Ctrl+Y undo and redo.
+    K.Keys(win, { nudge = function(dx, dy) return D.Nudge(dx, dy) end, undo = function() D.Undo() end,
+        redo = function() D.Redo() end })
     local choices = {}
     for _, k in ipairs(CL.KEYS) do choices[#choices + 1] = { k, CL.LABELS[k] } end
     local which = UI.Choice(win, choices, function() return leaf end, D.SetLeaf)
@@ -377,6 +312,7 @@ local function build()
     canvas:SetSize(CANVAS_W, CANVAS_H)
     canvas:SetClipsChildren(true)
     Theme:Plate(canvas, { radius = Theme.radius.nest, fill = C.wellDeep, ring = C.hair, keepRing = true })
+    grid = K.Grid(canvas, CANVAS_W, CANVAS_H)
     sample = CreateFrame("Frame", nil, canvas)
     sample:SetPoint("CENTER")
     CL.BuildParts(sample)
