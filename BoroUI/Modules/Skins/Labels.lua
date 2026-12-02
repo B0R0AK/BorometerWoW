@@ -105,6 +105,7 @@ ns.SkinLabels = {
         Coolinator = { "Coolinator", "Addons", "Das Einstellungsfenster von Coolinator" },
         ChattynatorDialog = { "Chattynator: Einstellungen", "Addons", "Das Einstellungsfenster von Chattynator" },
         ChatSpotlight = { "ChatSpotlight", "Addons", "Fenster und Karten von ChatSpotlight" },
+        WaypointUI = { "Waypoint UI", "Addons", "Schild, Schriften und Einstellungen von Waypoint UI" },
     },
 }
 

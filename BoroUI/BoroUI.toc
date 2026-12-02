@@ -104,6 +104,7 @@ Skins\ProfessionsCrafting.lua
 Skins\Auctionator.lua
 Skins\Chattynator.lua
 Skins\Platynator.lua
+Skins\WaypointUI.lua
 Skins\Statistics.lua
 Skins\CooldownManager.lua
 Skins\CooldownSettings.lua

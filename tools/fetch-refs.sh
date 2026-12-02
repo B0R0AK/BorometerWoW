@@ -8,6 +8,7 @@ clone Amadeus- WoWAddonDevGuide   # 12a_Secret_Safe_APIs.md, 13_Cooldown_Viewer_
 clone Gethe wow-ui-source         # Blizzards eigener UI-Code und API-Doku
 clone BigWigsMods BigWigs         # Timeline-Anbindung: Plugins/Timeline.lua, Plugins/BarStyles.lua
 clone TheMouseNest Baganator-Example-Skin   # offizielles Beispiel zur Skin-Schnittstelle von Baganator (regionType, tags)
+clone Adaptvx Waypoint-UI          # Waypoint UI (AdaptiveX): Rahmennamen und Aufbau für Skins/WaypointUI.lua
 # Baganator, Auctionator, Chattynator, Platynator (plusmouse): die offiziellen Repos sind auf GitHub
 # nicht öffentlich erreichbar (Stand 02.12.2026). Gelesen wird ihr Aufbau aus den unveränderten
 # Kopien im UI-Paket MiliUI (nur diese Ordner, nichts daraus wird übernommen).

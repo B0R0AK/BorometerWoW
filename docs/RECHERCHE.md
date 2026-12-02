@@ -734,6 +734,24 @@ Annahmen, offen / im Spiel prüfen:
 19. ChatSpotlight: Einstellungsfenster nach dem ersten Öffnen eingefärbt (Karte, Titel, Schließen, Häkchen, Regler, Knöpfe, Auswahlfelder); Bedienteile, die der Durchlauf nicht erkennt, melden.
 20. ChatSpotlight im Kampf und in Instanzen (geheime Chat-Inhalte): kein Fehler aus `Skins/ChatSpotlight.lua`.
 
+## Waypoint UI (02.12.2026): belegt und im Spiel prüfen
+**Belegt** (Quelltext `Adaptvx/Waypoint-UI` 1.7.6, nur Aufbau gelesen)
+- TOC `WaypointUI_Camelot.toc`: Interface 16001, Ordner `WaypointUI`, `SavedVariables: WaypointDB_Global, WaypointDB_Global_Persistent`, je Charakter `WaypointDB_Local, WaypointDB_Local_Persistent`.
+- Globale Rahmen: `WUIFrame`, `WUIWaypointFrame`, `WUIPinpointFrame`, `WUINavigatorFrame`, `WUISettingFrame`; Schriftobjekte `WUIFooterFont` (8 pt) und `WUIPinpointFont` (10 pt) sind nicht global (`_G[name] = nil`).
+- Schriften setzt Waypoint UI bei `PLAYER_LOGIN` und bei Änderung seiner Schrifteinstellungen auf die Schriftobjekte; jeder Text setzt bei `UI_SCALE_CHANGED` sein Schriftobjekt neu.
+- Farben: `Waypoint.UpdateColor` bei jedem Kontextwechsel (`SetTint` auf Symbol, Texte, Schildtextur, Chevrons, Pfeil, Lichtsäule über `SetVertexColor`/`SetTextColor`); Standardfarben je Questart blassgelb, grau, hellblau, lila, nie türkis.
+- In Forever halbiert Waypoint UI die Weltskalierung des Wegpunkts (`IS_FOREVER and 0.5`).
+
+**Offen / im Spiel prüfen** (Annahmen)
+1. Waypoint UI lädt in Forever ohne Fehler; BoroUIs Schalter „Waypoint UI“ steht unter Addons.
+2. Schild beim Näherkommen: BoroUI-Karte (dunkles Metall, Haarlinie, Lichtkante) statt Waypoint UIs Platte, passt in Größe und Rundung zum Text, zeigt und versteckt sich mit dem Schild, auch bei der Hover-Abblendung des Addons.
+3. Schildtext in Boro Sans in der Farbe der Questart, nicht abgeschnitten; nach `/reload` und nach Ändern der UI-Skalierung bleibt BoroUIs Schrift (Waypoint UI passt die Textbreite erst beim nächsten Textwechsel an).
+4. Fußzeile des Wegpunkts: Entfernung in Anton mit BoroUIs Kontur, Name und Ankunftszeit in Boro Sans; Waypoint UIs Kontur-Einstellung bleibt wirksam.
+5. Wählt man in Waypoint UIs Einstellungen eine andere Schrift, gilt nach dem Schließen wieder BoroUIs (gewollt, solange der Schalter an ist).
+6. Einstellungen (Esc → Optionen → AddOns → Waypoint UI): Behälter und Zeilen-Hover warm statt grau, Seitenreiter golden, gewählter Reiter hebt sich weiter ab; Farbfelder zeigen die gewählte Farbe.
+7. In Instanzen und im Kampf kein Lua-Fehler (geheime Entfernungen werden nicht gelesen).
+8. Frame Stacks bei Abweichung: Schild (`/fstack` über dem Schild), Fußzeile des Wegpunkts, Einstellungsseite.
+
 ## Raid-Steuerung (02.12.2026): belegt und im Spiel prüfen
 
 **Belegt aus Quelltext** (Forever 1.60.1, `Blizzard_CompactRaidFrames/Mainline`)
