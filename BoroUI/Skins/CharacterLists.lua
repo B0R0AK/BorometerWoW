@@ -39,15 +39,16 @@ function CS.Rows(box, fn)
 end
 
 -- BoroUI's type on a text whose colour Blizzard chose (standing, quality, "lost" red): the colour
--- stays, only Blizzard's gold label ink becomes text ink.
-local function face(fs, role, gold)
+-- stays; only Blizzard's two label inks (gold and plain white) become text ink.
+local function face(fs, role)
     if not isWidget(fs) or type(fs.SetFont) ~= "function" then return end
     local r, g, b = fs:GetTextColor()
-    Theme:SetRole(fs, role, gold or C.text)
-    if ns.IsPlain(r) and ns.IsPlain(g) and ns.IsPlain(b) and type(r) == "number" and type(g) == "number"
-        and type(b) == "number" and not (r > 0.95 and g > 0.74 and g < 0.9 and b < 0.15) then
-        fs:SetTextColor(r, g, b)
-    end
+    Theme:SetRole(fs, role, C.text)
+    if not (ns.IsPlain(r) and ns.IsPlain(g) and ns.IsPlain(b)) then return end
+    if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then return end
+    local gold = r > 0.95 and g > 0.74 and g < 0.9 and b < 0.15
+    local white = r > 0.98 and g > 0.98 and b > 0.98
+    if not gold and not white then fs:SetTextColor(r, g, b) end
 end
 CS.Face = face
 

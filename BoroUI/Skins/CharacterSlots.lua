@@ -84,6 +84,7 @@ end
 -- Item level of the player's own slot (the item as it is worn) or of an inspected unit's slot
 -- (from the link; nil while the client has not loaded the item yet).
 local function itemLevel(unit, id)
+    if id < 1 then return nil end  -- the ammo slot (0) has no item level
     if unit == "player" then
         if not (GetInventoryItemID("player", id) and ItemLocation and C_Item and C_Item.GetCurrentItemLevel) then return nil end
         local loc = ItemLocation:CreateFromEquipmentSlot(id)
