@@ -353,6 +353,8 @@ end
 local function hideBlizzard()
     hideOne(CompactRaidFrameContainer)
     if R.TakesParty() then hideOne(CompactPartyFrame) end
+    -- Their groups and members too (BlizzardOff.lua).
+    if OF.BlizzardOff then OF.BlizzardOff.Sweep() end
 end
 function R.HideBlizzard(hidden, invisible)
     if not R.IsActive() then return end

@@ -10350,6 +10350,103 @@ test("Apply: raid headers and private aura anchors only on a real change", funct
     raidRoster(0)
 end)
 
+test("Blizzard's replaced frames: members without events, target, focus and the raid manager untouched", function()
+    local OF = ns.OwnFramesModule
+    local BO = OF.BlizzardOff
+    local function frame(name, parent, events)
+        local f = CreateFrame("Frame", name, parent)
+        for _, e in ipairs(events or { "UNIT_HEALTH", "UNIT_AURA", "GROUP_ROSTER_UPDATE" }) do f:RegisterEvent(e) end
+        return f
+    end
+    local function tree(root, kids) withChildren(root, kids) return root end
+    local function silent(f) return next(f.events) == nil end
+    local old = { PlayerFrame = PlayerFrame, PetFrame = PetFrame, PartyFrame = PartyFrame, TargetFrame = TargetFrame,
+        FocusFrame = FocusFrame, BossTargetFrameContainer = BossTargetFrameContainer,
+        CompactRaidFrameContainer = CompactRaidFrameContainer, CompactRaidFrameManager = CompactRaidFrameManager,
+        PlayerBottomManagedFrameContainer = PlayerBottomManagedFrameContainer }
+    -- Player: health and mana bar; the class resources (their own container) keep their events.
+    PlayerFrame = frame(nil, UIParent, {})
+    local hp, mana = frame(nil, PlayerFrame), frame(nil, PlayerFrame, { "UNIT_POWER_UPDATE" })
+    local hpChild = frame(nil, hp, { "UNIT_HEAL_PREDICTION" })
+    tree(hp, { hpChild })
+    PlayerFrame.PlayerFrameContent = { PlayerFrameContentMain = { HealthBarsContainer = { HealthBar = hp },
+        ManaBarArea = { ManaBar = mana } } }
+    PlayerBottomManagedFrameContainer = frame(nil, PlayerFrame, { "UNIT_POWER_FREQUENT" })
+    local runes = frame(nil, PlayerBottomManagedFrameContainer, { "RUNE_POWER_UPDATE" })
+    tree(PlayerFrame, { hp, mana, PlayerBottomManagedFrameContainer })
+    PetFrame = frame("PetFrame", UIParent, { "UNIT_PET", "UNIT_AURA" })
+    -- Party: the frame, its members, their bars and pet frames.
+    PartyFrame = frame("PartyFrame", UIParent, { "GROUP_ROSTER_UPDATE" })
+    local member = frame(nil, PartyFrame, { "UNIT_FLAGS", "UNIT_FACTION", "UNIT_CONNECTION", "UNIT_AURA" })
+    local memberBar, memberPet = frame(nil, member), frame(nil, member, { "UNIT_PET" })
+    tree(member, { memberBar, memberPet })
+    tree(PartyFrame, { member })
+    -- Boss.
+    BossTargetFrameContainer = frame("BossTargetFrameContainer", UIParent, { "INSTANCE_ENCOUNTER_ENGAGE_UNIT" })
+    local boss1 = frame("Boss1TargetFrame", BossTargetFrameContainer)
+    local bossBar = frame(nil, boss1)
+    tree(boss1, { bossBar })
+    tree(BossTargetFrameContainer, { boss1 })
+    -- Raid: container, a group with a member, a flat member; the manager stands beside it.
+    CompactRaidFrameContainer = frame("CompactRaidFrameContainer", UIParent)
+    local group = frame("CompactRaidGroup1", CompactRaidFrameContainer, { "GROUP_ROSTER_UPDATE" })
+    local gm = frame("CompactRaidGroup1Member1", group)
+    local flat = frame("CompactRaidFrame1", CompactRaidFrameContainer)
+    tree(group, { gm })
+    tree(CompactRaidFrameContainer, { group, flat })
+    CompactRaidFrameManager = frame("CompactRaidFrameManager", UIParent, { "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "UPDATE_ACTIVE_BATTLEFIELD" })
+    local managerButton = frame(nil, CompactRaidFrameManager, { "READY_CHECK" })
+    tree(CompactRaidFrameManager, { managerButton })
+    -- Target and focus stay alive: their aura containers are adopted.
+    TargetFrame = frame("TargetFrame", UIParent, { "UNIT_AURA", "PLAYER_TARGET_CHANGED" })
+    local targetBar = frame(nil, TargetFrame, { "UNIT_HEALTH" })
+    tree(TargetFrame, { targetBar })
+    FocusFrame = frame("FocusFrame", UIParent, { "UNIT_AURA", "PLAYER_FOCUS_CHANGED" })
+
+    -- In combat nothing happens; the sweep waits for the end of the fight.
+    S.inCombat = true
+    OF._disableBlizzard()
+    assert(not silent(member) and not silent(hp) and not silent(gm), "in combat: nothing taken away")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(silent(hp) and silent(hpChild) and silent(mana), "player: health and mana bar without events")
+    assert(not silent(PlayerBottomManagedFrameContainer) and not silent(runes), "class resources keep theirs")
+    assert(silent(PetFrame), "Blizzard's pet frame, BoroUI shows its own")
+    assert(silent(PartyFrame) and silent(member) and silent(memberBar) and silent(memberPet), "party frame and members")
+    assert(silent(BossTargetFrameContainer) and silent(boss1) and silent(bossBar), "boss frames")
+    assert(silent(CompactRaidFrameContainer) and silent(group) and silent(gm) and silent(flat), "raid container, groups, members")
+    -- Left alone.
+    assert(CompactRaidFrameManager.events.GROUP_ROSTER_UPDATE and CompactRaidFrameManager.events.PLAYER_ENTERING_WORLD
+        and managerButton.events.READY_CHECK, "the raid manager and its buttons keep their events")
+    assert(CompactRaidFrameManager.parent == UIParent and CompactRaidFrameManager.alpha ~= 0, "the raid manager stays where it is")
+    assert(TargetFrame.events.UNIT_AURA and targetBar.events.UNIT_HEALTH and FocusFrame.events.UNIT_AURA,
+        "target and focus keep everything the adopted aura containers may need")
+    assert(not BO._quiet[CompactRaidFrameManager] and not BO._quiet[TargetFrame], "never marked")
+    -- Blizzard gives a member a unit again (and registers its events): the existing post-hook on
+    -- CompactUnitFrame_SetUnit takes them away again, and no dispel colour is attached there.
+    for _, e in ipairs({ "UNIT_HEALTH", "UNIT_AURA" }) do gm:RegisterEvent(e) flat:RegisterEvent(e) end
+    group:RegisterEvent("GROUP_ROSTER_UPDATE")
+    CompactUnitFrame_SetUnit(gm, "raid2")
+    assert(silent(gm) and silent(group), "member and its group quiet again")
+    assert(not OF.DispelGlow._compact[gm], "no dispel colour on a replaced member")
+    -- In combat: after the fight, all waiting ones in one go.
+    S.inCombat = true
+    CompactUnitFrame_SetUnit(flat, "raid3")
+    assert(not silent(flat), "in combat: waits")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(silent(flat), "after the fight: quiet")
+    -- A nameplate (same Blizzard code) is not a member: untouched.
+    local plate = frame("NamePlate1UnitFrame", UIParent, { "UNIT_HEALTH" })
+    CompactUnitFrame_SetUnit(plate, "nameplate1")
+    assert(plate.events.UNIT_HEALTH, "nameplates untouched")
+    -- Nothing is registered again by BoroUI: after a /reload Blizzard's frames set themselves up.
+    for k, v in pairs(old) do _G[k] = v end
+    for _, k in ipairs({ "PartyFrame", "BossTargetFrameContainer", "PetFrame", "PlayerBottomManagedFrameContainer" }) do
+        if old[k] == nil then _G[k] = nil end
+    end
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

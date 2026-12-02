@@ -246,7 +246,20 @@ local function hookCompact()
     if hooked or type(CompactUnitFrame_SetUnit) ~= "function" then return end
     hooked = true
     hooksecurefunc("CompactUnitFrame_SetUnit", function(frame, unit)
-        if cfg().raid == false or not isMember(frame) then return end
+        if not isMember(frame) then return end
+        -- A member of Blizzard's raid frames BoroUI replaced (hidden): no colour there, and the
+        -- events Blizzard just registered for it go off again (BlizzardOff.lua).
+        local BO = OF.BlizzardOff
+        if BO and BO.Replaced(frame) then
+            BO.Quiet(frame)
+            local hd = compact[frame]
+            if hd then
+                hd:Hide()
+                if hd.container and hd.container.SetEnabled and not InCombatLockdown() then pcall(hd.container.SetEnabled, hd.container, false) end
+            end
+            return
+        end
+        if cfg().raid == false then return end
         if type(unit) ~= "string" then
             local hd = compact[frame]
             if hd then hd:Hide() end

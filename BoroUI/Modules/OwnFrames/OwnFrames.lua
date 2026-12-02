@@ -1255,6 +1255,8 @@ local function disableBlizzard()
             if frames[key] then adoptAuras(frames[key], f) end
         end
     end
+    -- The hidden frames' events off (BlizzardOff.lua): they would keep working unseen.
+    if M.BlizzardOff then M.BlizzardOff.Sweep() end
 end
 
 M._disableBlizzard = disableBlizzard  -- for tests
