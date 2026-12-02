@@ -30,7 +30,7 @@ local _, ns = ...
 -- Painted one frame after mouse presses and, while the window is open, four times a second when
 -- something changed (a tab still being built, another tab by search, a refresh without a click).
 -- Closed, nothing runs. Left to Questie: the colour swatches, menus of the dropdowns, tooltips,
--- the same pages inside Blizzard's settings panel, the Journey window, map pins.
+-- the same pages inside Blizzard's settings panel, map pins. The Journey window: QuestieJourney.lua.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius

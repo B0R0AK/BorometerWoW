@@ -1695,6 +1695,268 @@ function S.questieOptionsStubs()
     return t
 end
 
+-- Stand-ins for an AceGUI window (AceGUI-3.0: AceGUI-3.0.lua and widgets/*.lua, reduced to what a
+-- skin can reach): widget tables with type, frame and children, regions with the getters of the
+-- client, and a pool like AceGUI's (Release takes a widget out of its parent, resets nothing of
+-- its look and hands the same widget to whoever creates one of that type next).
+function S.aceStubs()
+    local FRIZ = "Fonts\\FRIZQT__.TTF"
+    local counts = { writes = 0, scripts = 0, hooks = 0, lib = 0 }
+    local guarded = setmetatable({}, { __mode = "k" })
+    local function watch(real)
+        local p = setmetatable({}, {
+            __index = function(_, k)
+                local v = real[k]
+                if type(v) ~= "function" then return v end
+                return function(self, ...)
+                    if k == "SetScript" or k == "HookScript" then counts.scripts = counts.scripts + 1 end
+                    return v(self == nil and nil or real, ...)
+                end
+            end,
+            __newindex = function() counts.writes = counts.writes + 1 end,
+        })
+        guarded[p] = true
+        return p
+    end
+    local t = { counts = counts, guarded = guarded, FRIZ = FRIZ }
+    local fontNames = { "GameFontNormal", "GameFontNormalSmall", "GameFontHighlightSmall", "GameFontHighlight" }
+    t.oldFonts, t.fonts = {}, {}
+    for i, name in ipairs(fontNames) do
+        t.oldFonts[name] = rawget(_G, name)
+        local f = CreateFont(name)
+        f.tc = i <= 2 and { 1, 0.82, 0, 1 } or { 1, 1, 1, 1 }
+        t.fonts[name] = f
+    end
+    function t.restoreFonts() for _, name in ipairs(fontNames) do _G[name] = t.oldFonts[name] end end
+    -- Everything of AceGUI's whose look a skin can change, to compare before and after.
+    local all = {}
+    local function reg(o) all[#all + 1] = o return o end
+    local function tex()
+        local x = w("Texture")
+        x.alpha, x.vc, x.desat = 1, { 1, 1, 1, 1 }, false
+        function x:SetVertexColor(r, g, b, a) self.vc = { r, g, b, a or 1 } end
+        function x:GetVertexColor() return unpack(self.vc) end
+        function x:SetDesaturated(v) self.desat = v and true or false end
+        function x:IsDesaturated() return self.desat end
+        return reg(x)
+    end
+    local function text(font)
+        local fs = w("FontString")
+        fs.fontObject, fs.font, fs.tc = font, { FRIZ, 12, "" }, { unpack(font.tc) }
+        function fs:GetFontObject() return self.fontObject end
+        function fs:GetTextColor() return unpack(self.tc) end
+        -- As in the client: a font object brings its face and its colour.
+        function fs:SetFontObject(o) self.fontObject, self.font, self.tc = o, { FRIZ, 12, "" }, { unpack(o.tc) } end
+        function fs:SetFont(face, size, flags) self.fontObject, self.font = nil, { face, size, flags } end
+        return reg(fs)
+    end
+    local function frame(kind, regions, kids, backdrop)
+        local f = w(kind or "Frame")
+        f.alpha = 1
+        function f:GetRegions() return unpack(regions or {}) end
+        function f:GetChildren() return unpack(kids or {}) end
+        if backdrop then
+            f.bd, f.bb = { 0.1, 0.1, 0.1, 0.5 }, { 0.4, 0.4, 0.4, 1 }
+            function f:SetBackdropColor(r, g, b, a) self.bd = { r, g, b, a } end
+            function f:SetBackdropBorderColor(r, g, b, a) self.bb = { r, g, b, a } end
+            function f:GetBackdropColor() return unpack(self.bd) end
+            function f:GetBackdropBorderColor() return unpack(self.bb) end
+        end
+        return reg(f)
+    end
+    local function button(normal, highlight, disabled, extra)
+        local b = frame("Button")
+        b.Left, b.Middle, b.Right = tex(), tex(), tex()
+        for _, key in ipairs(extra or {}) do b[key] = tex() end
+        b.fo = { Normal = normal, Highlight = highlight, Disabled = disabled }
+        for slot in pairs(b.fo) do
+            b["Set" .. slot .. "FontObject"] = function(self, o) self.fo[slot] = o end
+            b["Get" .. slot .. "FontObject"] = function(self) return self.fo[slot] end
+        end
+        return b
+    end
+    local function panelButton() return button(t.fonts.GameFontNormal, t.fonts.GameFontHighlight, t.fonts.GameFontHighlight) end
+    local function scrollBar()
+        local bar = frame("Slider")
+        bar.thumb = tex()
+        function bar:GetThumbTexture() return self.thumb end
+        for _, key in ipairs({ "ScrollUpButton", "ScrollDownButton" }) do
+            local b = frame("Button")
+            b.n = tex()
+            function b:GetNormalTexture() return self.n end
+            function b:GetPushedTexture() end
+            function b:GetDisabledTexture() end
+            bar[key] = b
+        end
+        return bar
+    end
+    function t.snapshot()
+        local out = {}
+        for i, o in ipairs(all) do
+            local s = { tostring(o.alpha) }
+            for _, key in ipairs({ "vc", "tc", "font", "bd", "bb" }) do
+                local v = o[key]
+                s[#s + 1] = v and table.concat({ tostring(v[1]), tostring(v[2]), tostring(v[3]), tostring(v[4]) }, ",") or "-"
+            end
+            s[#s + 1] = tostring(o.desat) .. tostring(o.fontObject)
+            if o.fo then s[#s + 1] = tostring(o.fo.Normal) .. tostring(o.fo.Highlight) .. tostring(o.fo.Disabled) end
+            out[i] = table.concat(s, "|")
+        end
+        return out
+    end
+    function t.differs(a, b)
+        local n = 0
+        for i = 1, math.max(#a, #b) do if a[i] ~= b[i] then n = n + 1 end end
+        return n
+    end
+
+    -- The pool: one list per type.
+    local pool, make = {}, {}
+    function make.Heading()
+        local o = { frame = frame("Frame") }
+        o.label, o.left, o.right = text(t.fonts.GameFontNormal), tex(), tex()
+        return o
+    end
+    function make.Button()
+        local b = panelButton()
+        return { frame = watch(b), real = b }
+    end
+    function make.Label()
+        local o = { frame = frame("Frame") }
+        o.label = text(t.fonts.GameFontHighlightSmall)
+        return o
+    end
+    function make.InlineGroup()
+        local o = { frame = frame("Frame"), titletext = text(t.fonts.GameFontNormal) }
+        o.realBorder = frame("Frame", nil, nil, true)
+        o.content = frame("Frame")
+        o.content.parent = watch(o.realBorder)
+        return o
+    end
+    function make.ScrollFrame()
+        local o = { frame = frame("Frame"), content = frame("Frame") }
+        o.realBar = scrollBar()
+        o.scrollbar = watch(o.realBar)
+        return o
+    end
+    function make.TreeGroup()
+        local o = { frame = frame("Frame"), content = frame("Frame"), buttons = {} }
+        o.realTree, o.realBorder, o.realBar = frame("Frame", nil, nil, true), frame("Frame", nil, nil, true), scrollBar()
+        o.treeframe, o.border, o.scrollbar = watch(o.realTree), watch(o.realBorder), watch(o.realBar)
+        for i = 1, 2 do
+            o.buttons[i] = button(i == 1 and t.fonts.GameFontNormal or t.fonts.GameFontHighlightSmall, t.fonts.GameFontHighlight, t.fonts.GameFontHighlight)
+        end
+        return o
+    end
+    function make.EditBox()
+        local o = { frame = frame("Frame"), label = text(t.fonts.GameFontNormalSmall) }
+        o.realBox = frame("EditBox")
+        o.realBox.Left, o.realBox.Middle, o.realBox.Right = tex(), tex(), tex()
+        o.editbox = watch(o.realBox)
+        o.realOk = panelButton()
+        o.button = watch(o.realOk)
+        return o
+    end
+    function make.TabGroup()
+        local o = { frame = frame("Frame"), titletext = text(t.fonts.GameFontNormal), content = frame("Frame"), tabs = {}, realTabs = {} }
+        o.realBorder = frame("Frame", nil, nil, true)
+        o.border = watch(o.realBorder)
+        for i = 1, 4 do
+            local tab = button(t.fonts.GameFontNormalSmall, t.fonts.GameFontHighlightSmall, t.fonts.GameFontHighlightSmall,
+                { "LeftDisabled", "MiddleDisabled", "RightDisabled" })
+            tab.selected = i == 1
+            o.realTabs[i], o.tabs[i] = tab, watch(tab)
+        end
+        return o
+    end
+    function make.Frame()
+        local o = { titletext = text(t.fonts.GameFontNormal), statustext = text(t.fonts.GameFontNormal), content = frame("Frame") }
+        o.art = { tex(), tex(), tex(), tex(), tex() }  -- backdrop pieces and the three of the title box
+        o.titlebg = o.art[3]
+        o.realStatus = frame("Button", nil, nil, true)
+        o.status = watch(o.realStatus)
+        o.statustext.parent = o.status
+        o.realClose = panelButton()
+        o.grip = { tex(), tex() }
+        o.sizer_se = frame("Frame", o.grip)
+        o.close = watch(o.realClose)
+        o.realFrame = frame("Frame", o.art, { o.close, o.status, o.sizer_se, o.content })
+        o.realFrame._frameLevel, o.realFrame.shown = 100, false
+        o.frame = watch(o.realFrame)
+        return o
+    end
+    function t.create(kind)
+        local list = pool[kind]
+        local real = list and table.remove(list)
+        if not real then
+            real = make[kind]()
+            real.type, real.children = kind, {}
+            real.proxy = watch(real)
+            if kind == "Frame" then real.realStatus.obj, real.realClose.obj = real.proxy, real.proxy end
+        end
+        return real
+    end
+    function t.add(parent, kind)
+        local c = t.create(kind)
+        parent.children[#parent.children + 1] = c.proxy
+        c.owner = parent
+        return c
+    end
+    -- AceGUI:Release, and ReleaseChildren of a container.
+    function t.release(real)
+        t.releaseChildren(real)
+        local kids = real.owner and real.owner.children
+        for i = #(kids or {}), 1, -1 do if kids[i] == real.proxy then table.remove(kids, i) end end
+        real.owner = nil
+        pool[real.type] = pool[real.type] or {}
+        table.insert(pool[real.type], real)
+    end
+    t.reals = setmetatable({}, { __mode = "k" })
+    function t.releaseChildren(real)
+        for i = #real.children, 1, -1 do
+            local child = t.reals[real.children[i]]
+            if child then t.release(child) else table.remove(real.children, i) end
+        end
+    end
+    local create = t.create
+    function t.create(kind)
+        local real = create(kind)
+        t.reals[real.proxy] = real
+        return real
+    end
+
+    -- The Journey window as Questie builds it: the frame, the tab group, the options button.
+    t.win = t.create("Frame")
+    t.tabGroup = t.add(t.win, "TabGroup")
+    t.options = t.add(t.win, "Button")
+    -- Tab 1 (the history): a heading, a tree with a scrolling list of lines, a button.
+    function t.tab1()
+        local c = {}
+        c.head = t.add(t.tabGroup, "Heading")
+        c.tree = t.add(t.tabGroup, "TreeGroup")
+        c.scroll = t.add(c.tree, "ScrollFrame")
+        c.line = t.add(c.scroll, "Label")
+        c.add = t.add(c.scroll, "Button")
+        return c
+    end
+    -- Tab 4 (the search): a box with the search field, a heading, the same button type.
+    function t.tab4()
+        local c = {}
+        c.box = t.add(t.tabGroup, "InlineGroup")
+        c.edit = t.add(c.box, "EditBox")
+        c.head = t.add(t.tabGroup, "Heading")
+        c.go = t.add(t.tabGroup, "Button")
+        return c
+    end
+    function t.selectTab(n)
+        for i, tab in ipairs(t.tabGroup.realTabs) do
+            tab.selected = i == n
+            if i == n then tab.fo.Disabled = t.fonts.GameFontHighlightSmall end
+        end
+    end
+    return t
+end
+
 test("questie options: without Questie nothing runs; switched off it stays off", function()
     local QO = ns.QuestieOptionsSkin
     local reg = ns.Skin._byName("QuestieOptions")
@@ -1713,21 +1975,45 @@ test("questie options: without Questie nothing runs; switched off it stays off",
     S.update(0.3)
     assert(QO.State().win == nil and ns.CharacterSkin.Card(t.win) == nil, "no window adopted")
     assert(t.nine.alpha == nil and t.rowsA.check.titleFrame.tc[2] == 0.82, "nothing painted")
+    -- The same for the Journey window: its own switch, and Questie's global without the skin running.
+    local QJ = ns.QuestieJourneySkin
+    local jreg = ns.Skin._byName("QuestieJourney")
+    assert(jreg and jreg.addon == "Questie" and ns.Skin:IsEnabled("QuestieJourney") and not ns.Skin:IsApplied("QuestieJourney")
+        and not QJ.IsOn(), "Journey: own switch, on by default, waits for the addon")
+    local jLabel, jGroup = ns.SkinLabels:Get("QuestieJourney")
+    assert(jLabel == "Questie: Journey" and jGroup == "Addons")
+    local j = S.aceStubs()
+    j.tab1()
+    j.win.realFrame.shown = true
+    local jBefore = j.snapshot()
+    QuestieJourneyFrame = j.win.proxy
+    QJ.Paint()
+    QJ.Tick()
+    S.fire("GLOBAL_MOUSE_UP")
+    S.runTimers(true)
+    S.update(0.3)
+    assert(QJ.State().win == nil and j.differs(jBefore, j.snapshot()) == 0, "Journey: nothing adopted, nothing painted")
     -- Switched off: Questie loading does not run the skin (the tracker's skin is held back here
     -- too, it has its own test below).
     ns.Skin:SetEnabled("QuestieOptions", false)
+    ns.Skin:SetEnabled("QuestieJourney", false)
     ns.Skin:SetEnabled("Questie", false)
     S.loaded.Questie = true
     S.fire("ADDON_LOADED", "Questie")
     S.fire("GLOBAL_MOUSE_UP")
     S.runTimers(true)
+    assert(not ns.Skin:IsApplied("QuestieJourney") and not QJ.IsOn() and QJ.State().win == nil, "Journey off: not run")
+    assert(j.differs(jBefore, j.snapshot()) == 0, "Journey off: nothing painted")
     assert(not ns.Skin:IsApplied("QuestieOptions") and not QO.IsOn() and QO.State().win == nil, "off: not run")
     assert(t.nine.alpha == nil and t.rowsA.check.titleFrame.tc[2] == 0.82, "off: nothing painted")
     ns.Skin:SetEnabled("QuestieOptions", true)
+    ns.Skin:SetEnabled("QuestieJourney", true)
     ns.Skin:SetEnabled("Questie", true)
     S.loaded.Questie = nil
-    QuestieStandaloneSettings = nil
+    QuestieStandaloneSettings, QuestieJourneyFrame = nil, nil
+    j.restoreFonts()
     assert(t.counts.writes == 0 and t.counts.scripts == 0, "Questie's frames untouched")
+    assert(j.counts.writes == 0 and j.counts.scripts == 0, "AceGUI's widgets and frames untouched")
 end)
 
 test("questie: tracker backdrop in Borometer colour, Questie's alpha kept", function()
@@ -21118,6 +21404,147 @@ test("questie options: window, rail and rows in BoroUI's picture without hooks; 
     assert(counts.writes == 0, counts.writes .. " fields written into Questie's frames and the window template's parts")
     assert(counts.scripts == 0, counts.scripts .. " scripts set or hooked on Questie's frames")
     assert(counts.hooks == 0, counts.hooks .. " hooksecurefunc on Questie's frames")
+end)
+
+test("questie journey: the AceGUI widgets of this one window in BoroUI's picture, taken back on release and on close; AceGUI itself untouched", function()
+    local QJ, A, T, CS = ns.QuestieJourneySkin, ns.AceWidgets, ns.Theme, ns.CharacterSkin
+    local C = T.color
+    local t = S.aceStubs()
+    local counts, F = t.counts, t.fonts
+    local hsf, savedStub = hooksecurefunc, rawget(_G, "LibStub")
+    hooksecurefunc = function(obj, k, fn)
+        if t.guarded[obj] then counts.hooks = counts.hooks + 1 return end
+        return hsf(obj, k, fn)
+    end
+    -- AceGUI lives behind LibStub: nobody asks for it.
+    LibStub = function() counts.lib = counts.lib + 1 end
+    local function same(x, y) return x and x[1] == y[1] and x[2] == y[2] and x[3] == y[3] end
+    local function click()
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+    end
+    local function plateShown(frame, key)
+        local p = A.PlateOf(frame, key)
+        return p and p.fill and p.fill.shown
+    end
+    local text, lite, dim, dimmer = T:FontObject("label", "text"), T:FontObject("label", "lite"), T:FontObject("label", "dim"), T:FontObject("label", "dimmer")
+    local ok, err = pcall(function()
+        assert(ns.Skin:IsApplied("QuestieJourney") and QJ.IsOn(), "the skin runs when Questie loads")
+        assert(QJ.State().win == nil, "Questie's global does not exist yet: nothing done")
+        local win, tg = t.win, t.tabGroup
+        -- Every widget of the test exists before the first look at AceGUI's own picture: built
+        -- once and released into the pool, as after an earlier visit of the search tab.
+        t.tab4()
+        t.add(tg, "Heading")
+        t.add(tg, "Heading")
+        t.releaseChildren(tg)
+        local c1 = t.tab1()
+        local before = t.snapshot()
+        -- Questie has built the window (hidden): found through Questie's own global.
+        QuestieJourneyFrame = win.proxy
+        click()
+        local st = QJ.State()
+        assert(st.win and st.win.root == win.proxy, "window found through QuestieJourneyFrame")
+        S.update(0.3)
+        assert(t.differs(before, t.snapshot()) == 0 and not A.IsDressed(win.proxy) and A.CardOf(win.frame) == nil, "hidden: nothing painted")
+        local probe = CS.ProbeOf(win.frame)
+        assert(probe and probe.parent == win.frame, "BoroUI's own child frame reports show and hide")
+        local function show()
+            win.realFrame.shown = true
+            probe.scripts.OnShow(probe)
+            S.runTimers(true)
+        end
+        local function hide()
+            win.realFrame.shown = false
+            probe.scripts.OnHide(probe)
+        end
+        show()
+        -- The window: BoroUI's card under it, the dialog border and the title box gone.
+        local card = A.CardOf(win.frame)
+        assert(card and card.plate and card.frame.parent == win.frame and card.frame.shown, "BoroUI's card is its own frame in the window")
+        assert(card.frame._frameLevel == 99, "the card lies one level under the window")
+        for i, art in ipairs(win.art) do assert(art.alpha == 0, "frame art " .. i .. " gone") end
+        assert(win.titletext.font[1] == T.display and same(win.titletext.tc, C.text), "title in Anton and text ink")
+        assert(win.realStatus.bd[4] == 0 and win.realStatus.bb[4] == 0 and same(win.statustext.tc, C.dim), "status line quiet")
+        assert(win.realClose.Left.alpha == 0 and win.realClose.fo.Normal == text and plateShown(win.close, "rest"), "close button a quiet BoroUI button")
+        assert(win.grip[1].vc[1] == C.dim[1], "the grip in smoke")
+        -- The tabs: a lit plate on the chosen one only, no gold on the others.
+        assert(tg.realBorder.bd[4] == 0 and plateShown(tg.border, "well"), "the tab group's box is a well")
+        assert(plateShown(tg.tabs[1], "on") and not plateShown(tg.tabs[2], "on"), "plate on the chosen tab only")
+        assert(tg.realTabs[1].Left.alpha == 0 and tg.realTabs[1].LeftDisabled.alpha == 0, "tab art gone")
+        assert(tg.realTabs[1].fo.Disabled == T:FontObject("labelBold", "lite"), "the chosen tab (AceGUI disables it): bright")
+        assert(tg.realTabs[2].fo.Normal == dim and tg.realTabs[2].fo.Highlight == text, "the others quiet, text ink under the pointer")
+        -- What Questie put into the tab.
+        assert(c1.head.label.font[1] == T.display and same(c1.head.label.tc, C.text), "heading in Anton, text ink, not gold")
+        assert(c1.head.left.vc[1] == C.hairStrong[1] and c1.head.left.desat == true, "its lines are hairlines")
+        assert(c1.tree.realTree.bd[4] == 0 and c1.tree.realBorder.bd[4] == 0 and plateShown(c1.tree.treeframe, "well"), "tree and its page: wells")
+        assert(c1.tree.realBar.thumb.vc[1] == C.dim[1] and c1.scroll.realBar.ScrollUpButton.n.vc[1] == C.dim[1], "scroll bars in smoke")
+        assert(c1.tree.buttons[1].fo.Normal == text and c1.tree.buttons[2].fo.Normal == F.GameFontHighlightSmall, "gold tree rows in text ink, white ones left")
+        assert(c1.line.label.fontObject == F.GameFontHighlightSmall and c1.line.label.font[1] == t.FRIZ and c1.line.label.tc[1] == 1,
+            "a line of the history keeps Questie's font and colours")
+        assert(c1.add.real.Left.alpha == 0 and c1.add.real.fo.Normal == text and c1.add.real.fo.Highlight == lite and plateShown(c1.add.frame, "rest"),
+            "a red button becomes a quiet BoroUI button")
+        assert(t.options.real.Middle.alpha == 0 and plateShown(t.options.frame, "rest"), "the button in the window's head too")
+        -- Another tab: Questie releases what the tab held and builds the next from the pool.
+        t.releaseChildren(tg)
+        t.selectTab(4)
+        local c4 = t.tab4()
+        assert(c4.head == c1.head and c4.go == c1.add, "the pool hands the same heading and button out again")
+        click()
+        assert(plateShown(tg.tabs[4], "on") and not plateShown(tg.tabs[1], "on"), "the plate follows the choice")
+        assert(tg.realTabs[4].fo.Disabled == T:FontObject("labelBold", "lite") and tg.realTabs[1].fo.Disabled == dimmer)
+        assert(c4.box.realBorder.bd[4] == 0 and plateShown(c4.box.content.parent, "well") and c4.box.titletext.font[1] == T.bodyBold, "group box a well, title not gold")
+        assert(same(c4.box.titletext.tc, C.text))
+        assert(c4.edit.realBox.Left.alpha == 0 and plateShown(c4.edit.editbox, "field") and same(c4.edit.label.tc, C.inkSoft), "search field a BoroUI field")
+        assert(c4.edit.realOk.Left.alpha == 0, "its OK button too")
+        assert(c4.head.label.font[1] == T.display and c4.go.real.Left.alpha == 0, "what came back from the pool is still dressed")
+        -- What left the window is as AceGUI made it: pooled widgets carry nothing to another addon.
+        assert(not A.IsDressed(c1.tree.proxy) and not A.IsDressed(c1.scroll.proxy), "released widgets are let go")
+        assert(c1.tree.realTree.bd[4] == 0.5 and c1.tree.realBorder.bb[1] == 0.4, "backdrop colours back")
+        assert(c1.tree.realBar.thumb.vc[1] == 1 and c1.tree.realBar.thumb.desat == false, "scroll knob back")
+        assert(c1.tree.buttons[1].fo.Normal == F.GameFontNormal, "tree rows back")
+        assert(plateShown(c1.tree.treeframe, "well") == false and plateShown(c1.tree.border, "well") == false, "BoroUI's plates on them hidden")
+        -- Released while the window stays open, taken by another addon's window.
+        t.release(c4.go)
+        local theirs = t.create("Button")
+        assert(theirs == c4.go, "another addon gets the button from the pool")
+        click()
+        assert(theirs.real.Left.alpha == 1 and theirs.real.fo.Normal == F.GameFontNormal and theirs.real.fo.Highlight == F.GameFontHighlight
+            and plateShown(theirs.frame, "rest") == false, "and it is AceGUI's red button again")
+        -- Built without a click (a tab spread over several frames, a search sent with Enter).
+        local late = t.add(tg, "Heading")
+        S.update(0.3)
+        assert(late.label.font[1] == T.display, "found by the pass that runs while the window is open")
+        -- Closing takes everything back, the window itself included.
+        hide()
+        assert(t.differs(before, t.snapshot()) == 0, t.differs(before, t.snapshot()) .. " regions differ from AceGUI's own look after closing")
+        assert(not A.IsDressed(win.proxy) and not A.IsDressed(tg.proxy) and card.frame.shown == false, "nothing dressed, the card hidden")
+        assert(plateShown(tg.tabs[4], "on") == false and plateShown(win.close, "rest") == false and plateShown(c4.edit.editbox, "field") == false, "plates hidden")
+        -- Closed: nothing runs.
+        local closedLate = t.add(tg, "Heading")
+        click()
+        S.update(0.3)
+        assert(t.differs(before, t.snapshot()) == 0 and closedLate.label.fontObject == F.GameFontNormal, "closed: no pass")
+        -- Open again: the same card and plates, shown again.
+        show()
+        assert(A.CardOf(win.frame) == card and card.frame.shown and win.art[1].alpha == 0 and plateShown(tg.tabs[4], "on"), "painted again on the next open")
+        assert(closedLate.label.font[1] == T.display)
+        -- The global no longer holds this window: everything is taken back.
+        QuestieJourneyFrame = nil
+        click()
+        assert(t.differs(before, t.snapshot()) == 0 and not A.IsDressed(win.proxy), "not Questie's window any more: taken back")
+        QuestieJourneyFrame = win.proxy
+        hide()
+        S.update(0.3)
+    end)
+    hooksecurefunc, LibStub = hsf, savedStub
+    QuestieJourneyFrame = nil
+    t.restoreFonts()
+    if not ok then error(err, 0) end
+    assert(counts.writes == 0, counts.writes .. " fields written into AceGUI's widget tables and frames")
+    assert(counts.scripts == 0, counts.scripts .. " scripts set or hooked on AceGUI's frames")
+    assert(counts.hooks == 0, counts.hooks .. " hooksecurefunc on AceGUI's widgets and frames")
+    assert(counts.lib == 0, "AceGUI was asked for through LibStub " .. counts.lib .. " times")
 end)
 
 test("every text shown in English has a translation", function()

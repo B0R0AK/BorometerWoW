@@ -123,6 +123,8 @@ Skins\SwingLayout.lua
 Skins\SwingTimer.lua
 Skins\BetterTimeline.lua
 Skins\QuestieOptions.lua
+Skins\AceWidgets.lua
+Skins\QuestieJourney.lua
 
 Modules\Options\Widgets.lua
 Modules\Options\Tiles.lua

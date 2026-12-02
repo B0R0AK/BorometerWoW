@@ -94,6 +94,7 @@ ns.SkinLabels = {
         ForeverDungeonJournal = { "Dungeon Journal (Forever)", "Addons", "Das Dungeonjournal für WoW Forever" },
         Questie = { "Questie", "Addons", "Fenster und Tracker von Questie" },
         QuestieOptions = { "Questie: Einstellungen", "Addons", "Das Einstellungsfenster von Questie" },
+        QuestieJourney = { "Questie: Journey", "Addons", "Das Journey-Fenster von Questie" },
         ForeverWisp = { "ForeverWisp", "Addons", "Leitfaden-Fenster und Browser als BoroUI-Karte, Titel in Anton" },
         ForeverWispArrow = { "ForeverWisp: Pfeil", "Addons", "Entfernung und Ziel unter dem Navigationspfeil" },
         LeatrixMaps = { "Leatrix Maps", "Addons", "Die Zusätze von Leatrix auf der Karte" },
