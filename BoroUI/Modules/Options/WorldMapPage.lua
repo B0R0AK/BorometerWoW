@@ -168,8 +168,8 @@ function P.Build()
         .. "auf der Karte ist). Mit Leatrix Maps bleibt die Größe dessen Sache.")
 
     s.section("Fenster der Karte")
-    s.note("Platte, Titelband, Navigationsleiste, Knöpfe an der Karte und das Questlog daneben gehören zum Skin "
-        .. "„Weltkarte“. Ein- und Ausschalten wirkt nach /reload.")
+    s.note("Platte, Titelband, Navigationsleiste und Knöpfe an der Karte gehören zum Skin „Weltkarte“, das Questlog "
+        .. "daneben zum Skin „Questlog“. Ein- und Ausschalten wirkt nach /reload.")
     s.action("Zu „Fenster und Skins“", 200, "Dort steht der Schalter des Skins „Weltkarte“ und das Aussehen aller Fenster",
         function() ns.Settings:Open("windows") end)
 

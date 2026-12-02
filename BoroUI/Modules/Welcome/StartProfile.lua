@@ -470,6 +470,7 @@ ns.StartProfile.data = {
             ProfessionsBookFrame = true,
             ProfessionsFrame = true,
             QuestFrame = true,
+            QuestLog = true,
             QuestLogPopupDetailFrame = true,
             Questie = true,
             RaidParentFrame = true,

@@ -86,6 +86,7 @@ Skins\CharacterDoll.lua
 Skins\CharacterExtras.lua
 Skins\Inspect.lua
 Skins\Panels.lua
+Skins\QuestLogDetails.lua
 Skins\Merchant.lua
 Skins\Trainer.lua
 Skins\Loot.lua

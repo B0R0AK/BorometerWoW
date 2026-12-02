@@ -12595,6 +12595,212 @@ test("world map quest log: pool rows in the tracker's language, colours stay Bli
     end)
 end)
 
+-- Quest log redesign (Skins/WorldMapQuestLog.lua, Skins/QuestLogDetails.lua, 02.12.2026) -----------
+test("quest log: its own skin, wash under the pointer, tick and count in gold, secret texts are passed over", function()
+    withWorldMap(function(fx)
+        local QL, T = ns.QuestLogSkin, ns.Theme
+        assert(ns.Skin:IsApplied("QuestLog") and QL.IsOn(), "the skin ran with Blizzard_WorldMap")
+        assert(ns.SkinLabels.skins.QuestLog[1] == "Questlog", "its own switch on the page Fenster und Skins")
+        local title, objective, head = bzQuestRows()
+        local square, made = bzTex(), {}
+        bzW(title.Checkbox).GetRegions = function() return square, title.Checkbox.CheckMark end
+        local tw = bzW(title)
+        local create = tw.CreateTexture
+        tw.CreateTexture = function(self, name, layer, ...)
+            local t = create(self, name, layer, ...)
+            t.layer = layer
+            made[#made + 1] = t
+            return t
+        end
+        bzW(objective.Text).text = "4/12 Wölfe getötet"
+        fx.rows = { head, title, objective }
+        EventRegistry:Trigger("WorldMapOnShow")
+        -- Hover: Blizzard's own OnEnter shows the row's glow; it becomes the wash, no region is added.
+        assert(bzW(title.HighlightTexture).texture == T.bar and #made == 0, "hover wash from Blizzard's own glow")
+        -- Glut rule: the tick of a tracked quest and the count of an objective are the gold.
+        assert(bzW(title.Checkbox.CheckMark).vcolor[1] == T.color.gold[1], "tick in gold")
+        assert(bzW(square).vcolor[1] == T.color.dim[1], "the box in smoke")
+        assert(bzW(objective.Text).text == "|cffe0a64a4/12|r Wölfe getötet", "count in gold: " .. tostring(bzW(objective.Text).text))
+        assert(bzW(objective.Text).tc == nil, "the line's colour stays Blizzard's (it lights up with its quest)")
+        assert(bzW(objective.Dash).tc[1] == T.color.dimmer[1], "dash in ash")
+        -- Painting again changes nothing (the text carries its code already).
+        S.fire("QUEST_LOG_UPDATE")
+        S.runTimers(true)
+        assert(#made == 0 and bzW(objective.Text).text == "|cffe0a64a4/12|r Wölfe getötet", "painted once")
+        assert(QL.Gild("Wölfe getötet: 4/12") == "Wölfe getötet: |cffe0a64a4/12|r", "count at the end")
+        assert(QL.Gild("Sprich mit Anduin") == nil and QL.Gild("|cffff00001/2|r Eber") == nil, "no count, or coloured already")
+        -- A secret text is neither compared nor searched: the paint passes it over.
+        local _, o2 = bzQuestRows()
+        local secret = S.secret("objective", "string")
+        bzW(o2.Text).text = secret
+        fx.rows = { head, title, objective, o2 }
+        QL.Paint()
+        assert(bzW(o2.Text).text == secret and QL.Gild(secret) == nil, "secret text untouched")
+        assert(bzW(o2.Text).font[1] == T.body, "its face is set all the same")
+        assert(fx.contentRegions == 0 and childrenOf(fx.contents) == 0, "nothing added to the layout frame")
+        bzClean("after the quest rows")
+    end)
+end)
+
+local function questInfoFixture()
+    local fx = { names = {} }
+    local function fs(text, font)
+        local f = bz("FontString")
+        bzW(f).text = text
+        if font then bzW(f).font = { font, 12, "" } end
+        return f
+    end
+    local function small() return bzButton("Button", { Icon = bzTex(), NameFrame = bzTex(), Name = bz("FontString"), IconBorder = bzTex() }) end
+    fx.title, fx.desc, fx.objHead = fs("Wolfsjagd"), fs("Beschreibung"), fs("Questziele")
+    fx.open = fs("Wölfe getötet: 4/12", ns.Theme.body)
+    fx.done = fs("Kiste geöffnet: 1/1 (Abgeschlossen)", ns.Theme.body)
+    fx.doneOther = fs("Kiste geöffnet: 1/1 (Abgeschlossen)", "Fonts\\FRIZQT__.TTF")
+    fx.secret = fs(S.secret("objective", "string"), ns.Theme.body)
+    fx.item, fx.xp, fx.money = small(), small(), small()
+    fx.large = small()
+    fx.largeXP = bz("Frame", { ReceiveText = bz("FontString"), ValueText = bz("FontString") })
+    fx.largeHead = fs("Belohnungen")
+    fx.names.QuestInfoTitleHeader, fx.names.QuestInfoDescriptionHeader, fx.names.QuestInfoObjectivesHeader = fx.title, fx.desc, fx.objHead
+    fx.names.QuestInfoObjectivesFrame = bz("Frame", { Objectives = { fx.open, fx.done, fx.doneOther, fx.secret } })
+    fx.names.MapQuestInfoRewardsFrame = bz("Frame", { RewardButtons = { fx.item }, XPFrame = fx.xp, MoneyFrame = fx.money,
+        Header = bz("Frame") })
+    fx.names.QuestInfoRewardsFrame = bz("Frame", { RewardButtons = { fx.large }, XPFrame = fx.largeXP, Header = fx.largeHead })
+    fx.names.COMPLETE = "Abgeschlossen"
+    return fx
+end
+local function withQuestInfo(fn)
+    local fx, old = questInfoFixture(), {}
+    for k, v in pairs(fx.names) do old[k] = rawget(_G, k) _G[k] = v end
+    local look = ns.Config:Get("skinLook")
+    local wasDark = look.questDark
+    local ok, err = pcall(fn, fx, look)
+    look.questDark = wasDark
+    for k in pairs(fx.names) do _G[k] = old[k] end
+    if not ok then error(err, 0) end
+end
+
+test("quest log page: heads in ash, finished objectives dimmed with a check, rewards as quiet boxes, amounts in gold", function()
+    withQuestInfo(function(q, look)
+        withWorldMap(function(fx)
+            local QL, T = ns.QuestLogSkin, ns.Theme
+            local C = T.color
+            look.questDark = true
+            QL.Paint()
+            assert(bzW(q.title).tc[1] == C.text[1], "title in bright ink")
+            assert(bzW(q.desc).tc[1] == C.dimmer[1] and bzW(q.objHead).tc[1] == C.dimmer[1], "section heads in ash")
+            assert(bzW(q.largeHead).tc[1] == C.dimmer[1] and bzW(fx.rewards.Label).tc[1] == C.dimmer[1], "rewards head in ash")
+            assert(bzW(fx.rewards.Label).font[1] == T.display, "in the display face")
+            -- Objectives: the count of an open one is the gold; a finished one is dimmed with a check.
+            assert(bzW(q.open).text == "Wölfe getötet: |cffe0a64a4/12|r" and bzW(q.open).tc == nil, "open objective")
+            assert(bzW(q.done).text == "✓ Kiste geöffnet: 1/1" and bzW(q.done).tc[1] == C.dimmer[1], "finished: " .. bzW(q.done).text)
+            assert(bzW(q.doneOther).text == "Kiste geöffnet: 1/1 (Abgeschlossen)" and bzW(q.doneOther).tc[1] == C.dimmer[1],
+                "no check in a face that may lack the glyph")
+            assert(issecretvalue(bzW(q.secret).text) and bzW(q.secret).tc == nil, "a secret objective is passed over")
+            -- Rewards: Blizzard's name plate goes, one box for all; the quality edge stays Blizzard's.
+            for _, b in ipairs({ q.item, q.xp, q.money, q.large }) do
+                assert(bzW(b.NameFrame).alpha == 0 and bzW(b.IconBorder).alpha == nil and bzW(b.IconBorder).vcolor == nil, "reward box")
+            end
+            assert(bzW(q.item.Name).tc == nil, "an item's name keeps Blizzard's colour")
+            assert(bzW(q.xp.Name).tc[1] == C.gold[1] and bzW(q.money.Name).tc[1] == C.gold[1], "amounts in gold")
+            assert(bzW(q.largeXP.ValueText).tc[1] == C.gold[1] and bzW(q.largeXP.ReceiveText).tc == nil, "experience line")
+            bzClean("after the quest page")
+        end)
+    end)
+    -- On Blizzard's parchment (dark quest text off) its own dark inks stay.
+    withQuestInfo(function(q, look)
+        withWorldMap(function()
+            look.questDark = false
+            ns.QuestLogSkin.Paint()
+            assert(bzW(q.title).tc == nil and bzW(q.desc).tc == nil and bzW(q.done).tc == nil, "no ink on parchment")
+            assert(bzW(q.open).text == "Wölfe getötet: 4/12", "texts untouched on parchment")
+            assert(bzW(q.xp.NameFrame).alpha == 0, "the boxes are the same")
+        end)
+    end)
+end)
+
+test("quest log: popup window and the log without the world map skin paint on their own signals, no hook", function()
+    withQuestInfo(function(q, look)
+        local QL, CS, WM, T = ns.QuestLogSkin, ns.CharacterSkin, ns.WorldMapSkin, ns.Theme
+        look.questDark = true
+        local book, bg = bzTex(), bzTex()
+        local closeB = bzButton("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" })
+        local win = bz("Frame", { NineSlice = bz("Frame"), Bg = bg, TitleText = bz("FontString"), CloseButton = closeB,
+            ScrollFrame = bz("ScrollFrame", { ScrollBar = bz("Frame", { Track = bz("Frame", { Thumb = bz("Frame") }) }) }),
+            ShowMapButton = bzButton("Button", { Texture = bzTex(), Text = bz("FontString"), Highlight = bzTex() }),
+            AbandonButton = bzPanelButton(), TrackButton = bzPanelButton(), ShareButton = bzPanelButton() })
+        bzW(win).GetRegions = function() return book, bg end
+        bzW(closeB).points = { { "TOPRIGHT", win, "TOPRIGHT", 0, 0 } }
+        bzW(win).shown = false  -- the skin runs while the window is closed
+        local old = rawget(_G, "QuestLogPopupDetailFrame")
+        _G.QuestLogPopupDetailFrame = win
+        local paints, paint = 0, QL.PaintPopup
+        QL.PaintPopup = function() paints = paints + 1 paint() end
+        ns.Skin._byName("QuestLogPopupDetailFrame").fn()
+        local card = CS.Card(win)
+        assert(card and card.frame.parent == win and card.plate.fill, "BoroUI's card under the window")
+        assert(bzW(win.TitleText).font[1] == T.display, "title in Anton")
+        assert(bzW(book).alpha == 0 and bzW(bg).alpha == 0, "book art gone, parchment gone with the dark quest text")
+        for _, k in ipairs({ "AbandonButton", "TrackButton", "ShareButton" }) do
+            assert(bzW(win[k].Left).alpha == 0 and win[k]:GetNormalTexture() == nil, k .. ": quiet, not the hot button")
+        end
+        assert(bzW(win.ShowMapButton.Texture).alpha == 0 and bzW(win.ShowMapButton.Text).font[1] == T.body, "show map")
+        assert(bzW(q.desc).tc[1] == T.color.dimmer[1] and bzW(q.largeXP.ValueText).tc[1] == T.color.gold[1], "the same text block")
+        -- Signals: BoroUI's own probe tells show and hide; quest events only while the window is up.
+        local probe, n = CS.ProbeOf(win), paints
+        S.fire("QUEST_LOG_UPDATE")
+        S.runTimers(true)
+        assert(paints == n, "closed: nothing listens")
+        probe.scripts.OnShow()
+        S.runTimers(true)
+        n = paints
+        S.fire("QUEST_LOG_UPDATE")
+        assert(paints == n, "not inside the event")
+        S.runTimers(true)
+        assert(paints == n + 1, "one frame later")
+        probe.scripts.OnHide()
+        S.fire("QUEST_LOG_UPDATE")
+        S.runTimers(true)
+        assert(paints == n + 1, "closed again")
+        -- Without the dark quest text the parchment stays under Blizzard's dark inks.
+        look.questDark = false
+        paint()
+        assert(bzW(bg).alpha == 1, "parchment back")
+        bzClean("after the popup window")
+        QL.PaintPopup = paint
+        _G.QuestLogPopupDetailFrame = old
+        -- The log with the world map skin switched off: its own plate and its own watcher.
+        withWorldMap(function(fx)
+            local wasOn = WM.on
+            WM.on = false
+            local logPaints, logPaint = 0, QL.Paint
+            QL.Paint = function() logPaints = logPaints + 1 logPaint() end
+            bzW(fx.quests).shown = false
+            ns.Skin._byName("QuestLog").fn()
+            bzW(fx.quests).shown = true
+            local plate = QL.Ground(fx.quests)
+            assert(plate and plate.parent == fx.quests, "BoroUI's plate under the log")
+            local p = CS.ProbeOf(fx.quests)
+            assert(p and logPaints == 1, "painted once, probe attached")
+            p.scripts.OnShow()
+            S.runTimers(true)
+            local m = logPaints
+            S.fire("QUEST_LOG_UPDATE")
+            EventRegistry:Trigger("QuestLog.SetDisplayMode")
+            S.fire("GLOBAL_MOUSE_UP", "LeftButton")
+            S.runTimers(true)
+            assert(logPaints == m + 1, "one paint a frame later, got " .. (logPaints - m))
+            p.scripts.OnHide()
+            S.fire("QUEST_LOG_UPDATE")
+            S.runTimers(true)
+            assert(logPaints == m + 1, "hidden: nothing listens")
+            assert(childrenOf(fx.contents) == 0 and fx.contentRegions == 0, "nothing in the layout frame")
+            bzClean("after the log on its own")
+            QL.Paint = logPaint
+            WM.on = wasOn
+        end)
+    end)
+end)
+
 test("map extras: signs on BoroUI's overlay, kept in place by anchors, a click asks the client, style and size", function()
     withWorldMap(function(fx)
         local MX, T = ns:GetModule("MapExtras"), ns.Theme
