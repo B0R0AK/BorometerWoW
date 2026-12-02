@@ -727,6 +727,27 @@ test("bugsack: window is skinned on the first open", function()
     BugSack, BugSackFrame, BugSackScrollText = nil, nil, nil
 end)
 
+test("chatspotlight: without the addon nothing is registered, painted or raised", function()
+    local SP = ns.ChatSpotlightSkin
+    assert(not S.loaded.ChatSpotlight and not ns.Skin:IsApplied("ChatSpotlight") and not SP.IsOn(), "skin waits for the addon")
+    assert(rawget(_G, "ChatSpotlightDisplay") == nil)
+    local timers = #S.timers
+    SP.Paint()
+    SP.Refresh()
+    S.fire("CHAT_MSG_GUILD", S.secret("text", "string"), S.secret("sender", "string"))
+    S.fire("CHAT_MSG_SAY", "hello", "Someone")
+    assert(#S.timers == timers, "no pass is scheduled for chat messages without the addon")
+    -- The display alone (another addon's frame of that name) changes nothing either.
+    local display = CreateFrame("Frame", "ChatSpotlightDisplay")
+    local c = w()
+    c.Center = w()
+    function display:GetChildren() return c end
+    S.fire("CHAT_MSG_SAY", "hello", "Someone")
+    S.runTimers(true)
+    assert(c.Center.alpha == nil and SP.Card(c) == nil, "not skinned while the skin is not on")
+    ChatSpotlightDisplay = nil
+end)
+
 test("platynator and chatspotlight: windows built later are skinned after a click, cards too", function()
     S.loaded.Platynator, S.loaded.ChatSpotlight = true, true
     S.fire("ADDON_LOADED", "Platynator")
@@ -755,8 +776,11 @@ test("platynator and chatspotlight: windows built later are skinned after a clic
     assert(dropdown.Background.alpha == 0, "menu dropdown found although it reports itself as a Button")
     assert(maxArt.vcolor and maxArt.vcolor[1] == ns.Theme.color.dim[1], "maximize button inside the dialog styled (smoke, no hook)")
     assert(c.rim.NineSlice.alpha == 0 and c.Center.alpha == 0, "chatspotlight card border and background off")
+    -- Replaced 02.12.2026: this checked that a hook on Center:SetAlpha pulled the alpha back at
+    -- once. The skin is hookless now; the stricter test "chatspotlight: cards hookless ..." below
+    -- shows the background empty (no texture) whatever alpha ChatSpotlight sets, and 0 hooks.
     c.Center:SetAlpha(0.78)
-    assert(c.Center.alpha == 0, "stays off when chatspotlight sets its background")
+    assert(c.Center.texture == nil, "the background is emptied, its alpha no longer matters")
     -- Coolinator: the same dialog under its own name.
     S.loaded.Coolinator = true
     S.fire("ADDON_LOADED", "Coolinator")
@@ -17652,6 +17676,118 @@ do
         clean("action bars in combat")
     end)
 end
+
+-- ChatSpotlight (redesign 02.12.2026): the cards and the options window without hooks. ChatSpotlight's
+-- frames are stand-ins that count what the old skin did (hooksecurefunc on SetAlpha) and what no
+-- skin may do: fields in the addon's tables, scripts. Chat events carry secret payloads; the skin
+-- must not read them.
+test("chatspotlight: cards hookless in BoroUI's picture, repainted after chat events, secrets never read", function()
+    local SP = ns.ChatSpotlightSkin
+    assert(SP.IsOn(), "the skin ran when the addon loaded (test above)")
+    local counts = { writes = 0, scripts = 0, hooks = 0 }
+    local guarded = setmetatable({}, { __mode = "k" })
+    local function watch(real)
+        local p = setmetatable({}, {
+            __index = function(_, k)
+                local v = real[k]
+                if type(v) ~= "function" then return v end
+                return function(self, ...)
+                    if k == "SetScript" or k == "HookScript" then counts.scripts = counts.scripts + 1 end
+                    return v(self == nil and nil or real, ...)
+                end
+            end,
+            __newindex = function() counts.writes = counts.writes + 1 end,
+        })
+        guarded[p] = true
+        return p
+    end
+    local hsf = hooksecurefunc
+    hooksecurefunc = function(t, k, fn)
+        if guarded[t] then counts.hooks = counts.hooks + 1 return end
+        return hsf(t, k, fn)
+    end
+    local function newCard()
+        local real = S.newWidget()
+        local center, slice, piece, name = w("Texture"), S.newWidget(), w("Texture"), w("FontString")
+        center.texture, center.alpha = "Interface\\Buttons\\WHITE8X8", 0.78
+        piece.texture = "nineslice"
+        function slice:GetRegions() return piece end
+        name.font = { "Fonts\\FRIZQT__.TTF", 13, "OUTLINE" }
+        name.tc = { 0.25, 1, 0.25 }   -- the channel's colour
+        local rim = S.newWidget()
+        rim.NineSlice = watch(slice)
+        real.Center, real.rim, real.name, real.flair = watch(center), watch(rim), watch(name), w("Texture")
+        real.text = w("FontString")
+        real.text.text = S.secret("message", "string")
+        return watch(real), { center = center, slice = slice, piece = piece, name = name, text = real.text }
+    end
+    local display = CreateFrame("Frame", "ChatSpotlightDisplay")
+    local list = {}
+    function display:GetChildren() return unpack(list) end
+    local c1, r1 = newCard()
+    list[1] = c1
+    local o = ns.Config:Get("chatskin")
+    local alpha0 = o.alpha
+    local ok, err = pcall(function()
+        -- A message arrives: the payload is secret; the card is looked over one frame later.
+        S.fire("CHAT_MSG_WHISPER", S.secret("text", "string"), S.secret("sender", "string"))
+        S.runTimers(true)
+        local c = SP.Card(c1)
+        assert(c and c.plate and c.plate.fill, "card got BoroUI's plate")
+        assert(r1.center.texture == nil and r1.center.alpha == 0, "ChatSpotlight's background emptied")
+        assert(r1.piece.texture == nil and r1.slice.alpha == 0, "its border emptied")
+        assert(r1.name.font[1] == ns.Theme.bodyBold and r1.name.font[2] == 13 and r1.name.font[3] == "OUTLINE",
+            "sender in BoroUI's face, its own size and flags")
+        assert(r1.name.tc[1] == 0.25, "the channel's colour stays")
+        assert(issecretvalue(r1.text.text), "the message is untouched")
+        -- ChatSpotlight uses the card again and builds a second one with a delay.
+        r1.center.texture, r1.center.alpha = "Interface\\Buttons\\WHITE8X8", 0.78
+        S.fire("CHAT_MSG_GUILD", S.secret("text", "string"), S.secret("sender", "string"))
+        S.runTimers(true)
+        assert(r1.center.texture == nil, "emptied again after the next message")
+        local c2, r2 = newCard()
+        list[2] = c2
+        S.runTimers()   -- the later pass
+        assert(SP.Card(c2) and r2.center.texture == nil, "a card built late is found by the second pass")
+        -- "Send test" in the options: a mouse release, no chat event.
+        local c3, r3 = newCard()
+        list[3] = c3
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(SP.Card(c3) and r3.center.alpha == 0, "test card after a click")
+        -- The chat page's opacity.
+        o.alpha = 0.5
+        SP.Refresh()
+        assert(SP.Card(c1).alpha == 0.5, "opacity of the chat page")
+        -- Children that are no message cards are left alone; so is a forbidden one.
+        local other, forbidden = S.newWidget(), S.newWidget()
+        forbidden.Center = w("Texture")
+        function forbidden:IsForbidden() return true end
+        list[4], list[5] = other, forbidden
+        SP.Paint()
+        assert(SP.Card(other) == nil and SP.Card(forbidden) == nil and forbidden.Center.alpha == nil)
+        -- The options window: BoroUI's window, its controls by structure.
+        local win = CreateFrame("Frame", "ChatSpotlightSettingsBlizzard")
+        win.NineSlice, win.Bg, win.Inset = w(), w(), S.newWidget()
+        win.TitleContainer = S.newWidget()
+        win.TitleContainer.TitleText = w("FontString")
+        local check = w("CheckButton")
+        local checked = w("Texture")
+        function check:GetCheckedTexture() return checked end
+        function win:GetChildren() return check end
+        SP.Window(win)
+        assert(ns.PlatynatorSkin.Watcher(win), "options window adopted like Platynator's")
+        assert(win.NineSlice.alpha == 0, "window border off")
+        assert(checked.vcolor and checked.vcolor[1] == ns.Theme.color.gold[1], "a check box inside painted by structure")
+    end)
+    hooksecurefunc = hsf
+    o.alpha = alpha0
+    ChatSpotlightDisplay, ChatSpotlightSettingsBlizzard = nil, nil
+    if not ok then error(err, 0) end
+    assert(counts.writes == 0, counts.writes .. " fields written into ChatSpotlight's frames")
+    assert(counts.scripts == 0, counts.scripts .. " scripts set or hooked on ChatSpotlight's frames")
+    assert(counts.hooks == 0, counts.hooks .. " hooksecurefunc on ChatSpotlight's frames")
+end)
 
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.

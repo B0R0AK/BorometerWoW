@@ -53,6 +53,8 @@ local function adopt(win, label)
     w.Attach(win)
 end
 function PL.Watcher(win) return watchers[win] end  -- tests
+-- Other skins of windows built the same way (Skins/ChatSpotlight.lua).
+PL.Adopt = adopt
 
 for _, spec in ipairs(SPECS) do
     local key, addon, names = spec[1], spec[2], spec[3]

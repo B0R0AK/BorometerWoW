@@ -42,6 +42,8 @@ function P.Build()
         if Skin.ApplyChat then Skin.ApplyChat() end
         -- Chattynator's windows take surface, opacity and input style from this page too.
         if ns.ChattynatorSkin then ns.ChattynatorSkin.Refresh() end
+        -- ChatSpotlight's cards take the opacity.
+        if ns.ChatSpotlightSkin then ns.ChatSpotlightSkin.Refresh() end
         if s then s.refresh() end
     end
     s, f = Head.Sheet({
