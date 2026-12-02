@@ -66,6 +66,8 @@ Skins\LeatrixMaps.lua
 Skins\BugSack.lua
 Skins\Details.lua
 Skins\DetailsOptions.lua
+Skins\DetailsProfileData.lua
+Skins\DetailsProfile.lua
 Skins\Durability.lua
 Skins\RestedXP.lua
 Skins\Zygor.lua

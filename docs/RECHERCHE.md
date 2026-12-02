@@ -1012,3 +1012,15 @@ Im Spiel prüfen:
 9. Neuere ForeverWisp-Fassung: lehnt der Import mit „Incomplete export“ oder „Unknown or repeated appearance field“ ab, hat sich die Liste der Einstellungen geändert (`FT.FIELDS` nachziehen).
 10. Pfeil-Skin weiter in Ordnung (Abschnitt oben); mit dem BoroUI-Thema nimmt der Pfeil die Akzentfarbe.
 
+
+## Details!: Profil-Vorlage „BoroUI“ (02.12.2026): im Spiel prüfen
+
+Belegt in `.refs/Details`: `functions/profiles.lua` (`CreateProfile` gibt bei vorhandenem Namen `false`, `SetProfileCProp` kopiert Tabellen, `ApplyProfile(name, noSave)` speichert ohne `noSave` erst das aktive Profil und baut die Fenster aus `profile.instances`, Plätze aus `__pos` bei `profile_save_pos`), `core/gears.lua` (Export „D!ProfileV2-“ = Base64, Deflate, CBOR über `C_EncodingUtil`).
+
+1. Knopf auf WoW Forever: zweimal klicken, Profil „BoroUI“ erscheint in Details (Optionen › Profile), Details schaltet um, kein Lua-Fehler; das bisherige Profil ist unverändert wählbar.
+2. Zwei Fenster mit BoroUI-Skin, untereinander gekoppelt und gesperrt, unten rechts; passen die Plätze bei anderer Auflösung oder UI-Skalierung (sonst Plätze aus der Vorlage nehmen)?
+3. Zweites Fenster: zeigt es, was es soll (die Vorlage hat keinen Inhalt je Fenster; Details nimmt den gespeicherten des Charakters)?
+4. Zahlen (Kurzform, DPS-Abkürzung), Aktualisierung 0,51 s und Segmente wie im Profil des Spielers.
+5. Zweiter Klick bei vorhandenem „BoroUI“ (auch wenn es aktiv ist): Frage „überschreiben?“, danach die Vorlage, keine alten Fenster.
+6. Im Kampf geklickt: nur die Chatzeile.
+7. Neuere Details-Fassung: fehlt eine der vier Funktionen (`GetProfile`, `CreateProfile`, `SetProfileCProp`, `ApplyProfile`), meldet der Knopf „nicht geladen“ statt eines Fehlers.

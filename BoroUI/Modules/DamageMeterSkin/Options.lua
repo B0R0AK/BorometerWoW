@@ -117,6 +117,22 @@ local function buildDetails(s, f)
         run(function() ns.DetailsSkin.ApplyToAll() end))
     s.action("Zwei gekoppelte Details-Fenster", 280, "Legt ein zweites Fenster an und hängt es an das erste",
         run(function() ns.DetailsSkin.CreateLinked() end))
+    -- The profile template (Skins/DetailsProfile.lua): two clicks, the second says what happens.
+    local prof
+    prof = s.action("Details-Profil „BoroUI“ anlegen", 280,
+        "Zweimal klicken: legt in Details das Profil „BoroUI“ an (zwei Fenster mit dem Skin) und schaltet darauf um",
+        run(function()
+            local P = ns.DetailsProfile
+            if prof.confirm.Click() then return end
+            if P.Exists() then
+                prof.confirm.Arm(L("„BoroUI“ überschreiben?"), function() P.Create(true) end,
+                    L("Details hat schon ein Profil „BoroUI“: der zweite Klick füllt es neu mit der Vorlage und schaltet darauf um."))
+            else
+                prof.confirm.Arm(L("Anlegen und umschalten?"), function() P.Create(false) end,
+                    L("Details schaltet auf das neue Profil um; dein jetziges Profil bleibt gespeichert (Details, Optionen, Profile)."))
+            end
+        end))
+    prof.confirm = ns.DesignKit.Confirm(prof, "Details-Profil „BoroUI“ anlegen", 6, prof.hintText)
     s.row("Hintergrund", UI.Stepper(f, function() return ns.Config:Get("detailsskin").ground or 0.92 end,
         function(v) if ns.DetailsSkin then ns.DetailsSkin.SetGround(v) else ns.Config:Get("detailsskin").ground = v end end,
         0, 1, 0.05, function(v) return v == 0 and L("Durchsichtig") or pct(v) end))

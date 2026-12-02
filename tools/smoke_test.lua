@@ -2950,7 +2950,8 @@ test("Damage Meter: page on the sheet, head with the row designer as the hot til
     -- Reset asks first: the first click arms, the second resets.
     local reset
     for _, it in ipairs(f.items) do
-        if it.obj.confirm then reset = it.obj end
+        -- By its label: the Details area has a two-click button too (the profile template).
+        if it.obj.confirm and it.obj.label:GetText() == ns.L("Alle Meter-Einstellungen zurücksetzen") then reset = it.obj end
     end
     o.fill = 0.9
     reset.scripts.OnClick(reset)
@@ -7245,6 +7246,155 @@ test("Details: two linked windows with the skin", function()
     assert(shown[1] == 1 and shown[2] == 2, "damage above, healing below")
     assert(grouped and grouped[4] == 1, "window 1 on top of window 2")
     Details = nil
+end)
+
+-- Details profile template (Skins/DetailsProfile.lua, 02.12.2026): the data hold settings only, the
+-- button creates the profile through Details' profile API on its second click, never in combat, and
+-- never overwrites an existing "BoroUI" without asking.
+test("Details profile: the template holds settings only, no personal data", function()
+    local data = ns.DetailsProfileData
+    for k in pairs(data) do assert(k == "profile" or k == "instances", "only profile and windows: " .. tostring(k)) end
+    assert(#data.instances == 2, "two windows")
+    local FORBIDDEN = { playerData = true, globaData = true, __char_profiles = true, report_to_who = true,
+        report_where = true, data_broker_text = true, chat_tab_embed = true, tab_name = true, run_code = true,
+        segmento = true, sessionId = true, tempId = true, StatusBarSaved = true }
+    -- Every string is a path, BoroUI's media name or one of Details' tokens; a name of a character,
+    -- realm or guild matches none of these shapes.
+    local OK = { [""] = true, LOW = true, BOTTOMRIGHT = true, Fade = true, all = true, icon = true, statusbar = true,
+        left = true, right = true, top = true, middle = true, ["in"] = true, out = true, auto = true,
+        ["Friz Quadrata TT"] = true, ["("] = true, [","] = true, ["{name}"] = true }
+    local function okString(s)
+        return OK[s] or s:find("^Interface\\") or s:find("^Spells\\") or s:find("^World\\")
+            or s == "BoroUI" or s:find("^BoroUI [%aä]+$") or s:find("^{data%d}[%s%p%w]*$")
+    end
+    local strings = 0
+    local function walk(t, path, depth)
+        assert(depth < 8, "shallow data")
+        for k, v in pairs(t) do
+            assert(type(k) == "number" or not FORBIDDEN[k], "forbidden key " .. path .. "." .. tostring(k))
+            if type(v) == "table" then walk(v, path .. "." .. tostring(k), depth + 1)
+            elseif type(v) == "string" then
+                strings = strings + 1
+                assert(okString(v), "string not allowed in the template at " .. path .. "." .. tostring(k))
+            else
+                assert(type(v) == "number" or type(v) == "boolean", "only plain values")
+            end
+        end
+    end
+    walk(data, "data", 0)
+    assert(strings > 10, "strings were checked")
+    for _, w in ipairs(data.instances) do
+        assert(w.skin == "BoroUI" and w.segmento == nil and w.sessionId == nil, "settings, no runtime state")
+    end
+    assert(data.profile.numerical_system == 1 and data.profile.segments_amount == 25, "number format and segments")
+end)
+
+local function profileStubs()
+    local st = { profiles = {}, applied = {}, current = "Char-Realm", writes = 0, reads = {} }
+    local OK = { GetProfile = true, CreateProfile = true, SetProfileCProp = true, GetCurrentProfileName = true,
+        ApplyProfile = true, default_profile = true, InstallSkin = true }
+    local m = {
+        default_profile = { numerical_system = 2, skin = "Minimalistic", instances = {} },
+        InstallSkin = function(_, name) st.installed = name return true end,
+        GetProfile = function(_, name, create) assert(create == false, "never creates by asking") return st.profiles[name] or false end,
+        CreateProfile = function(_, name)
+            if st.profiles[name] then return false end
+            st.profiles[name] = { numerical_system = 2, instances = {} }
+            return st.profiles[name]
+        end,
+        SetProfileCProp = function(_, name, key, value)
+            assert(not S.inCombat, "never in combat")
+            st.profiles[name][key] = type(value) == "table" and ns.Copy(value) or value
+        end,
+        GetCurrentProfileName = function() return st.current end,
+        ApplyProfile = function(_, name, noSave)
+            assert(not S.inCombat, "never in combat")
+            st.applied[#st.applied + 1] = { name = name, noSave = noSave, installed = st.installed }
+            st.current = name
+            return true
+        end,
+    }
+    st.det = setmetatable({}, { __index = function(_, k)
+        if not OK[k] then st.reads[#st.reads + 1] = "Details." .. tostring(k) end
+        return m[k]
+    end, __newindex = function(_, k) st.writes = st.writes + 1 st.reads[#st.reads + 1] = "write Details." .. tostring(k) end })
+    return st
+end
+
+local function profileButton()
+    local f = ns.MeterOptions:Frame()
+    for _, it in ipairs(f.items) do
+        if it.obj.confirm and it.obj.label:GetText() == ns.L("Details-Profil „BoroUI“ anlegen") then return it.obj end
+    end
+end
+
+test("Details profile: created on the second click, through Details' profile API, then switched to", function()
+    local P = ns.DetailsProfile
+    local st = profileStubs()
+    local savedStub, lines = rawget(_G, "LibStub"), {}
+    LibStub = function(name) if name == "LibSharedMedia-3.0" then return { Register = function() end } end end
+    Details = st.det
+    local print0 = ns.Debug.Print
+    ns.Debug.Print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
+    assert(P.Available() and not P.Exists(), "Details there, no profile yet")
+    local b = profileButton()
+    assert(b, "button on the Details area of the meter page")
+    assert(b.hintText and b.hintText:GetText():find("switches"), "the hint says it switches")
+    b.scripts.OnClick(b)
+    assert(b.armed and next(st.profiles) == nil and #st.applied == 0, "first click only asks")
+    -- In combat: nothing, and the player hears why.
+    S.inCombat = true
+    b.scripts.OnClick(b)
+    assert(next(st.profiles) == nil and #st.applied == 0, "nothing in combat")
+    assert(lines[#lines]:find("combat"), "says why")
+    S.inCombat = false
+    b.scripts.OnClick(b)
+    assert(b.armed, "asks again")
+    b.scripts.OnClick(b)
+    local prof = st.profiles.BoroUI
+    assert(prof and prof.numerical_system == 1 and prof.update_speed, "profile created with the template's settings")
+    assert(#prof.instances == 2, "two windows")
+    local w1 = prof.instances[1]
+    local cp = ns.DetailsSkin.SkinTable().instance_cprops
+    assert(w1.skin == "BoroUI" and w1.row_info.height == cp.row_info.height and w1.titlebar_height == cp.titlebar_height,
+        "today's skin wins over the template")
+    assert(w1.bg_alpha == ns.Config:Get("detailsskin").ground, "the ground setting of BoroUI")
+    assert(w1.row_info.texts[1].font.face == ns.Theme.bodyBold, "row texts of the skin")
+    assert(w1.row_info.percent_type ~= nil and w1.__pos and w1.__pos.normal and w1.__snap, "the rest of the template stays (place, links)")
+    assert(st.applied[1].name == "BoroUI" and st.applied[1].noSave == false, "switched; Details saves the old profile first")
+    assert(st.applied[1].installed == "BoroUI", "the skin was in Details' list before the switch")
+    assert(lines[#lines]:find("created"), "a chat line")
+    assert(st.writes == 0 and #st.reads == 0, "public profile API only: " .. table.concat(st.reads, ", "))
+    -- Not again silently: an existing "BoroUI" stays when not confirmed.
+    prof.marker = true
+    assert(P.Create(false) == "exists" and st.profiles.BoroUI.marker and #st.applied == 1, "existing profile stays")
+    b.scripts.OnClick(b)
+    assert(b.armed and b.label:GetText() == ns.L("„BoroUI“ überschreiben?"), "asks to overwrite")
+    assert(#st.applied == 1, "the first click changes nothing")
+    st.profiles.BoroUI.numerical_system = 3
+    b.scripts.OnClick(b)
+    assert(st.profiles.BoroUI.numerical_system == 1 and #st.applied == 2, "filled anew after the second click")
+    assert(st.applied[2].noSave == true, "active profile: no save over the template")
+    ns.Debug.Print = print0
+    Details, LibStub = nil, savedStub
+end)
+
+test("Details profile: without Details nothing fails and nothing happens", function()
+    local P = ns.DetailsProfile
+    local lines = {}
+    local print0 = ns.Debug.Print
+    ns.Debug.Print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
+    Details = nil
+    assert(not P.Available() and not P.Exists(), "no Details")
+    assert(P.Create(true) == "missing", "nothing to do")
+    local b = profileButton()
+    b.scripts.OnClick(b)
+    assert(not b.armed and lines[#lines]:find("not loaded"), "the button says Details is missing")
+    -- An old Details without the profile API counts as missing too.
+    Details = { GetProfile = function() return false end }
+    assert(not P.Available() and P.Create(false) == "missing", "old Details")
+    Details = nil
+    ns.Debug.Print = print0
 end)
 
 test("settings overhaul: groups, moved settings on their new pages, section cards fold", function()
