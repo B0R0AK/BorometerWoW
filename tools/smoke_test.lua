@@ -21994,6 +21994,328 @@ test("queue eye skin: the hover box on BoroUI's tooltip plate; texts keep face a
     end)
 end)
 
+-- Blizzard's HUD pieces in BoroUI's look (02.12.2026): equipment durability, totems, personal
+-- resource display, the placeholders of the timer bars, tooltip-like frames ---------------------------
+test("durability skin: BoroUI's card with a block figure and the lowest durability; Blizzard's pieces lose their picture only; off untouched; hidden nothing listens; nothing written, no hook", function()
+    local D, T = ns.DurabilitySkin, ns.Theme
+    local skin = ns.Skin._byName("Durability")
+    assert(skin and skin.addon == "Blizzard_DurabilityFrame" and ns.Skin:IsEnabled("Durability")
+        and not ns.Skin:IsApplied("Durability"), "the switch stays, lazy with Blizzard's addon")
+    local label, group = ns.SkinLabels:Get("Durability")
+    assert(label == "Haltbarkeit der Ausrüstung" and group == "System")
+    local frame = bz("Frame")
+    bzW(frame).shown = false
+    local pieces, alerts = {}, {}
+    local globals = { DurabilityFrame = frame, GetInventoryAlertStatus = function(i) return alerts[i] or 0 end }
+    local FILE = "Interface\\Durability\\UI-Durability-Icons"
+    for _, name in ipairs({ "Head", "Shoulders", "Chest", "Waist", "Legs", "Feet", "Wrists", "Hands", "Weapon", "Shield",
+        "OffWeapon", "Ranged" }) do
+        pieces[name] = bzTex()
+        bzW(pieces[name]).texture = FILE
+        globals["Durability" .. name] = pieces[name]
+    end
+    local durWas = S.info.dur
+    S.info.dur = { [1] = { 50, 100 }, [5] = { 90, 100 } }
+    withGlobals(globals, function()
+        -- Switched off: Blizzard's addon loads, nothing is touched.
+        ns.Skin:SetEnabled("Durability", false)
+        S.loaded.Blizzard_DurabilityFrame = true
+        S.fire("ADDON_LOADED", "Blizzard_DurabilityFrame")
+        assert(not ns.Skin:IsApplied("Durability") and D.Parts() == nil and bzW(pieces.Head).texture == FILE, "off: untouched")
+        ns.Skin:SetEnabled("Durability", true)
+        S.fire("ADDON_LOADED", "Blizzard_DurabilityFrame")
+        local card, blocks, pct, plate = D.Parts()
+        assert(ns.Skin:IsApplied("Durability") and card and card.parent == frame and plate.owner == card,
+            "the card is BoroUI's own frame in the durability frame")
+        for name, t in pairs(pieces) do
+            local w = bzW(t)
+            assert(w.texture == nil and w.alpha == nil and w.vcolor == nil and w.shown ~= false and w.points == nil,
+                name .. ": only the picture goes; colour, shown state and place stay Blizzard's")
+        end
+        local fw = bzW(frame)
+        assert(fw.points == nil and fw.w == nil and fw.h == nil and fw.scale == nil and fw.alpha == nil, "frame: no size, place, scale")
+        for _, slot in ipairs(D.SLOTS) do assert(#blocks[slot] >= 1 and blocks[slot][1].texture == T.bar, slot .. " has its blocks") end
+        -- Hidden: nothing listens, nothing is painted.
+        alerts[3] = 1
+        S.fire("UPDATE_INVENTORY_ALERTS")
+        S.runTimers(true)
+        assert(blocks.Chest[1].vcolor == nil and pct.text == nil, "hidden: nothing runs")
+        -- Blizzard shows the frame: BoroUI's own child reports it.
+        fw.shown = true
+        card.scripts.OnShow(card)
+        S.runTimers(true)
+        local dim, amber, danger, gold = T.color.dim, T.color.amber, T.color.danger, T.color.gold
+        assert(blocks.Head[1].vcolor[1] == dim[1] and blocks.Chest[1].vcolor[1] == amber[1], "at rest in smoke, damaged in amber")
+        assert(pct.text == "50\194\160%" and pct.font[1] == T.display and pct.tc[1] == gold[1], "lowest durability, Anton, gold: " .. tostring(pct.text))
+        -- A weapon breaks, the head wears down: one frame after Blizzard's own handler.
+        alerts[9] = 2
+        S.info.dur[1] = { 20, 100 }
+        S.fire("UPDATE_INVENTORY_ALERTS")
+        assert(blocks.Weapon[1].vcolor[1] == dim[1], "nothing in the same frame")
+        S.runTimers(true)
+        assert(blocks.Weapon[1].vcolor[1] == danger[1] and blocks.Legs[2].vcolor[1] == dim[1] and pct.text == "20\194\160%", "broken in red, the number follows")
+        -- A status that is not plain counts as fine; no comparison with it.
+        alerts[1] = S.secret("status", "number")
+        S.fire("UPDATE_INVENTORY_ALERTS")
+        S.runTimers(true)
+        assert(blocks.Head[1].vcolor[1] == dim[1], "secret status: fine")
+        -- Hidden again: nothing listens.
+        fw.shown = false
+        card.scripts.OnHide(card)
+        alerts[6] = 2
+        S.fire("UPDATE_INVENTORY_ALERTS")
+        S.fire("UPDATE_INVENTORY_DURABILITY")
+        S.runTimers(true)
+        assert(blocks.Feet[1].vcolor[1] == dim[1], "hidden: no event reaches the card")
+        assert(bzW(pieces.Chest).vcolor == nil and fw.points == nil, "to the end: Blizzard's pieces and frame as they were")
+        bzClean("durability skin")
+    end)
+    S.info.dur = durWas
+    S.loaded.Blizzard_DurabilityFrame = nil
+end)
+
+test("totems skin: the totem bar's buttons as action button tiles (out of combat), placed totems as square tiles; TotemFrame gets no child; nothing written, no script, no hook", function()
+    local TS, AS, T = ns.TotemSkin, ns.ActionButtonSkin, ns.Theme
+    local skin = ns.Skin._byName("Totems")
+    assert(skin and skin.addon == nil and ns.Skin:IsEnabled("Totems") and not TS.on, "a switch of its own; without the frames nothing runs")
+    local label, group = ns.SkinLabels:Get("Totems")
+    assert(label == "Totems" and group == "Charakter" and ns.StartProfile.data.skins.enabled.Totems == true, "listed, on in the start profile")
+    local globals, adds = {}, 0
+    local function counted(p)
+        for _, m in ipairs({ "CreateTexture", "CreateFontString", "Layout", "SetPoint", "SetSize", "SetScale", "SetShown" }) do
+            bzW(p)[m] = function() adds = adds + 1 end
+        end
+        return p
+    end
+    local function actionButton(name, id, overlay)
+        local keys = { icon = bzTex(), IconMask = bzTex(), SlotArt = bzTex(), SlotBackground = bzTex(), HotKey = bz("FontString"),
+            Count = bz("FontString"), Name = bz("FontString"), cooldown = bz("Cooldown") }
+        if overlay then keys.overlayTex = bzTex() end
+        local b = bzButton("CheckButton", keys, { "Normal", "Pushed", "Highlight", "Checked" })
+        local w = bzW(b)
+        function w:GetName() return name end
+        function w:GetID() return id end
+        S.protect(w)
+        globals[name] = b
+        return b
+    end
+    local barFrame = counted(bz("Frame"))
+    globals.MultiCastActionBarFrame = barFrame
+    local action, slots = {}, {}
+    for i = 1, 12 do action[i] = actionButton("MultiCastActionButton" .. i, i, true) end
+    for i = 1, 4 do
+        slots[i] = bzButton("CheckButton", { background = bzTex(), overlayTex = bzTex() }, { "Highlight" })
+        globals["MultiCastSlotButton" .. i] = slots[i]
+    end
+    local summon = actionButton("MultiCastSummonSpellButton", 1)
+    local recall = actionButton("MultiCastRecallSpellButton", 1)
+    globals.MultiCastSummonSpellButtonHighlight, globals.MultiCastRecallSpellButtonHighlight = bzTex(), bzTex()
+    -- Placed totems: TotemButtonTemplate from TotemFrame's pool.
+    local children = {}
+    local totemFrame = counted(bz("Frame"))
+    bzW(totemFrame).GetChildren = function() return unpack(children) end
+    globals.TotemFrame = totemFrame
+    local function totem()
+        local t = { tex = bzTex(), mask = bz("MaskTexture"), cd = bz("Cooldown"), border = bzTex(), time = bz("FontString") }
+        bzW(t.tex).masks = { [t.mask] = true }
+        bzW(t.cd).SetSwipeTexture = function(self, file) self.swipeFile = file end
+        t.icon = bz("Frame", { Texture = t.tex, TextureMask = t.mask, Cooldown = t.cd })
+        t.button = bzButton("Button", { Icon = t.icon, Border = t.border, Duration = t.time })
+        return t
+    end
+    -- Without the skin running, the events paint nothing.
+    S.fire("PLAYER_TOTEM_UPDATE")
+    S.runTimers(true)
+    local framesBefore = #S.frames
+    withGlobals(globals, function()
+        skin.fn()
+        assert(TS.on and TS.bar, "skin runs, the totem bar is there")
+        -- The totem bar.
+        local b1 = action[1]
+        assert(AS.Parts(b1) and AS.Parts(action[12]) and AS.Parts(summon) and AS.Parts(recall), "all buttons are action button tiles")
+        assert(bzW(b1.overlayTex).alpha == 0 and bzW(b1.SlotArt).alpha == 0 and bzW(b1:GetNormalTexture()).alpha == 0, "element frame and slot art invisible")
+        assert(bzW(b1.icon).texCoord[1] == 0.08 and bzW(b1:GetPushedTexture()).texture == T.bar, "symbol cropped, pressed is a wash")
+        assert(bzW(b1.HotKey).font ~= nil, "texts from the action bar settings")
+        assert(bzW(globals.MultiCastSummonSpellButtonHighlight).alpha == 0 and bzW(globals.MultiCastRecallSpellButtonHighlight).alpha == 0,
+            "frame art of the two spell buttons invisible")
+        local s1 = TS.PartsOf(slots[1])
+        assert(s1 and s1.plate.owner == slots[1] and bzW(slots[1].overlayTex).alpha == 0, "empty slot: BoroUI's well, frame invisible")
+        local rune = bzW(slots[1].background)
+        assert(rune.alpha == nil and rune.vcolor == nil and rune.texCoord == nil, "the element's rune stays Blizzard's")
+        assert(bzW(slots[1]:GetHighlightTexture()).texture == T.bar, "pointer as a wash")
+        -- A totem is placed: one frame after Blizzard's handler.
+        local t1 = totem()
+        children[1] = t1.button
+        S.fire("PLAYER_TOTEM_UPDATE")
+        assert(TS.PartsOf(t1.button) == nil, "nothing in the same frame")
+        S.runTimers(true)
+        local p1 = TS.PartsOf(t1.button)
+        assert(p1 and p1.back.parent == t1.button and p1.plate.owner == p1.back, "the tile is BoroUI's own frame in the button")
+        assert(p1.back.points[1][2] == t1.icon and p1.back.points[1][4] == -2, "around the symbol")
+        assert(bzW(t1.border).alpha == 0 and bzW(t1.tex).masks[t1.mask] == nil and bzW(t1.tex).texCoord[1] == 0.08, "round frame and mask off, symbol cropped")
+        assert(bzW(t1.cd).swipeFile == T.bar and bzW(t1.cd).alpha == nil, "the swipe covers the square and stays")
+        local time = bzW(t1.time)
+        assert(time.font[1] == T.display and time.font[2] == 11 and time.tc == nil and time.vcolor == nil and time.points == nil,
+            "time left in Anton; colour and place stay Blizzard's")
+        local bw = bzW(t1.button)
+        assert(bw.points == nil and bw.w == nil and bw.alpha == nil, "button: no size, place, alpha")
+        -- In combat: a new totem is dressed (a plain button), the protected bar waits, once.
+        S.inCombat = true
+        local t2 = totem()
+        children[2] = t2.button
+        bzW(b1.overlayTex).alpha = nil
+        local queued = ns.Combat:Pending()
+        S.fire("PLAYER_TOTEM_UPDATE")
+        S.fire("UPDATE_MULTI_CAST_ACTIONBAR")
+        S.runTimers(true)
+        S.fire("UPDATE_MULTI_CAST_ACTIONBAR")
+        S.runTimers(true)
+        assert(TS.PartsOf(t2.button) and bzW(t2.border).alpha == 0, "placed in combat: dressed at once")
+        assert(bzW(b1.overlayTex).alpha == nil and ns.Combat:Pending() == queued + 1, "the bar's buttons wait for the end of combat, one pass")
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+        assert(bzW(b1.overlayTex).alpha == 0 and ns.Combat:Pending() == 0, "after combat")
+        -- A forbidden button is never asked anything else.
+        local locked = bz("Button", { Icon = t1.icon })
+        bzW(locked).IsForbidden = function() return true end
+        children[3] = locked
+        S.fire("PLAYER_TOTEM_UPDATE")
+        S.runTimers(true)
+        assert(TS.PartsOf(locked) == nil, "forbidden: left alone")
+        assert(adds == 0, "TotemFrame (layout frame) and the bar (Edit Mode system): no region, no method, " .. adds)
+        for i = framesBefore + 1, #S.frames do
+            local p = S.frames[i].parent
+            assert(p ~= totemFrame and p ~= barFrame and p ~= bzW(totemFrame) and p ~= bzW(barFrame), "no child for TotemFrame or the bar")
+        end
+        bzClean("totems skin")
+    end)
+end)
+
+test("personal resource skin: BoroUI's lane under each bar, flat fill for health and power, texts in Anton; off untouched; no value read, nothing written, no hook", function()
+    local PR, T = ns.PersonalResourceSkin, ns.Theme
+    local skin = ns.Skin._byName("PersonalResource")
+    assert(skin and skin.addon == "Blizzard_PersonalResourceDisplay" and ns.Skin:IsEnabled("PersonalResource")
+        and not ns.Skin:IsApplied("PersonalResource"), "a switch of its own, lazy with Blizzard's addon")
+    local label, group = ns.SkinLabels:Get("PersonalResource")
+    assert(label == "Persönliche Ressourcenanzeige" and group == "System" and ns.StartProfile.data.skins.enabled.PersonalResource == true)
+    local reads = 0
+    local function read() reads = reads + 1 error("read of a value", 2) end
+    local function bar()
+        local e = { bg = bzTex(), other = bzTex(), texts = {} }
+        bzW(e.bg).atlas = "UI-HUD-CoolDownManager-Bar-BG"
+        for _, key in ipairs({ "TextString", "LeftText", "RightText" }) do
+            e.texts[key] = bz("FontString")
+            bzW(e.texts[key]).GetText = read
+        end
+        e.bar = bz("StatusBar", { TextString = e.texts.TextString, LeftText = e.texts.LeftText, RightText = e.texts.RightText })
+        local w = bzW(e.bar)
+        w.barTexture, w.value = "UI-HUD-CoolDownManager-Bar", S.secret("value", "number")
+        w.GetValue, w.GetMinMaxValues, w.GetWidth, w.GetStatusBarColor = read, read, read, read
+        function w:GetRegions() return e.bg, e.texts.TextString, e.texts.RightText, e.texts.LeftText, e.other end
+        return e
+    end
+    local health, power, alt = bar(), bar(), bar()
+    local box = bz("Frame", { healthBar = health.bar, TempMaxHealthLoss = bz("StatusBar") })
+    local class = bz("Frame")
+    local frame = bz("Frame", { HealthBarsContainer = box, PowerBar = power.bar, AlternatePowerBar = alt.bar, ClassFrameContainer = class })
+    withGlobals({ PersonalResourceDisplayFrame = frame }, function()
+        ns.Skin:SetEnabled("PersonalResource", false)
+        S.loaded.Blizzard_PersonalResourceDisplay = true
+        S.fire("ADDON_LOADED", "Blizzard_PersonalResourceDisplay")
+        assert(not ns.Skin:IsApplied("PersonalResource") and not PR.on and bzW(health.bg).alpha == nil
+            and bzW(health.bar).barTexture == "UI-HUD-CoolDownManager-Bar", "off: untouched")
+        ns.Skin:SetEnabled("PersonalResource", true)
+        S.fire("ADDON_LOADED", "Blizzard_PersonalResourceDisplay")
+        assert(ns.Skin:IsApplied("PersonalResource") and PR.on, "skin runs")
+        for name, e in pairs({ health = health, power = power, alt = alt }) do
+            assert(bzW(e.bg).alpha == 0 and bzW(e.other).alpha == nil, name .. ": Blizzard's background invisible, its other art stays")
+            for key, fs in pairs(e.texts) do
+                local w = bzW(fs)
+                assert(w.font[1] == T.display and w.font[2] == 11 and w.tc[1] == T.color.text[1] and w.points == nil and w.text == nil,
+                    name .. "." .. key .. ": Anton; place and text stay Blizzard's")
+            end
+            local w = bzW(e.bar)
+            assert(w.color == nil and w.points == nil and w.w == nil and w.h == nil and w.alpha == nil and w.min == nil,
+                name .. ": colour, size, place, range stay Blizzard's")
+            assert(PR.LaneOf(e.bar), name .. " has its lane")
+        end
+        assert(bzW(health.bar).barTexture == T.bar and bzW(power.bar).barTexture == T.bar, "health and power: the theme's flat fill")
+        assert(bzW(alt.bar).barTexture == "UI-HUD-CoolDownManager-Bar", "alternate power: Blizzard's fill (its class mixin sets it again)")
+        assert(PR.LaneOf(health.bar).plate.owner == box and PR.LaneOf(power.bar).plate.owner == power.bar, "health: the lane spans the container")
+        assert(bzW(class).alpha == nil and bzW(frame).alpha == nil and bzW(frame).points == nil and bzW(frame).scale == nil,
+            "class resource and the frame itself untouched")
+        -- A second run changes nothing; nothing reads a value; no event of the bars reaches BoroUI.
+        skin.fn()
+        S.fire("UNIT_HEALTH", "player")
+        S.fire("UNIT_POWER_FREQUENT", "player", "MANA")
+        S.runTimers(true)
+        assert(reads == 0, reads .. " values or texts read")
+        bzClean("personal resource skin")
+    end)
+    S.loaded.Blizzard_PersonalResourceDisplay = nil
+end)
+
+test("mirror timer skin in Edit Mode: the three placeholders show a sample per kind instead of an empty track; a real timer takes over and gives back", function()
+    local MT, T = ns.MirrorTimerSkin, ns.Theme
+    local fx = S.mirrorTimers(npcMk)
+    local function kind(i, k) bzBack[fx.timers[i].frame].store.timer = k end
+    withGlobals(fx.globals, function()
+        -- Edit Mode: Blizzard shows all three frames without a timer.
+        for i = 1, 3 do bzW(fx.timers[i].frame).shown = true end
+        MT.Paint()
+        local comb = T.color.comb
+        local want = { { "Atem", "info", 0.7 }, { "Erschöpfung", "amber", 0.45 }, { "Totstellen", "dim", 0.85 } }
+        for i = 1, 3 do
+            local t, s = fx.timers[i], MT.LaneOf(fx.timers[i].frame)
+            local c = T.color[want[i][2]]
+            assert(s and s.name.text == ns.L(want[i][1]) and s.name.points[1][1] == "CENTER" and s.time.text == "", "placeholder " .. i .. ": the kind's name, no time")
+            assert(s.bar.min == 0 and s.bar.max == 1 and s.bar.value == want[i][3], "partly filled")
+            assert(math.abs(s.bar.color[1] - (c[1] + (comb[1] - c[1]) * 0.3)) < 1e-9 and s.glow.shown ~= false, "in the kind's muted tone")
+            local theirs = bzW(t.bar)
+            assert(theirs.alpha == 0 and theirs.barTexture == nil and theirs.value == 0, "Blizzard's bar only invisible")
+        end
+        MT.Tick()
+        assert(MT.LaneOf(fx.timers[1].frame).bar.value == 0.7, "the sample does not follow Blizzard's empty bar")
+        -- A real timer on the first frame, then its end while Edit Mode is still open.
+        kind(1, "BREATH")
+        fx.start(1, "BREATH", "Breath", 30, 60)
+        MT.Paint()
+        local s = MT.LaneOf(fx.timers[1].frame)
+        assert(s.bar.max == 60 and s.bar.value == 30 and s.name.text == "Breath" and s.time.text == "30\194\160s", "a real timer takes over")
+        kind(1, nil)
+        MT.Paint()
+        assert(s.bar.max == 1 and s.bar.value == 0.7 and s.time.text == "" and s.name.points[1][1] == "CENTER", "and gives back to the sample")
+        assert(fx.adds == 0, "container untouched")
+        bzClean("mirror timer skin, Edit Mode")
+    end)
+end)
+
+test("tooltip skin: tooltip-like frames of TooltipBackdropTemplate and the remaining named tooltips are styled at once; forbidden ones never", function()
+    local TS = ns.TooltipSkin
+    local named = {}
+    for _, name in ipairs(TS.NAMED) do named[name] = true end
+    for _, name in ipairs({ "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefShoppingTooltip1",
+        "ItemRefShoppingTooltip2", "BuffFrameTooltip", "LootHistoryExtraTooltip", "FriendsTooltip", "PartyMemberBuffTooltip",
+        "LFGBrowseSearchEntryTooltip" }) do
+        assert(named[name], name .. " is styled when the skin starts")
+    end
+    assert(not named.NamePlateTooltip and not named.AuraButtonTooltip and not named.PrivateAurasTooltip and not named.QueueStatusFrame,
+        "the tooltips left out by identity stay out")
+    -- FriendsTooltip: a plain frame with a NineSlice (no status bar, no compare header).
+    local nine = bz("Frame")
+    local tip = bz("Frame", { NineSlice = nine })
+    assert(TS.Style(tip) and TS._plates[tip] and TS._plates[tip].owner == tip and bzW(nine).alpha == 0, "plate under it, Blizzard's frame invisible")
+    assert(bzW(tip).points == nil and bzW(tip).scale == nil and bzW(tip).alpha == nil, "no place, scale or alpha")
+    TS.Apply()
+    assert(TS.lastError == nil, tostring(TS.lastError))
+    local lockedNine = bz("Frame")
+    local locked = bz("Frame", { NineSlice = lockedNine })
+    bzW(locked).IsForbidden = function() return true end
+    TS.Style(locked)
+    assert(TS._plates[locked] == nil and bzW(lockedNine).alpha == nil, "forbidden: untouched")
+    bzClean("tooltip-like frames")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

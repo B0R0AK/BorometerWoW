@@ -911,7 +911,7 @@ Quelle: `Jods-GH/AbilityTimeline`, Tag v1.0.3 (Commit 523055e vom 02.12.2026), i
 3. `paused` kommt als Zahl (0/größer 0) – bei Pause verschwindet die Zeit.
 4. `StatusBar:GetValue()` und `GetMinMaxValues()` auf Blizzards Balken liefern Klartext (auch im Kampf); wäre der Wert geheim, läuft die Füllung weiter, die Zeit fehlt.
 5. Erschöpfung (Bernstein) und Totstellen (neutral): Ton und Name; zwei Timer gleichzeitig stehen untereinander ohne Lücke oder Überlappung.
-6. Edit Mode: Der Kasten „Timer-Leisten“ zeigt die Spur (leer, ohne Namen) und lässt sich wie vorher verschieben und skalieren; kein Taint-Fehler beim Speichern eines Layouts.
+6. Edit Mode: Der Kasten „Timer-Leisten“ zeigt je Platzhalter ein Muster mit Namen (seit dem Abschnitt „HUD-Teile“ unten; vorher leer) und lässt sich wie vorher verschieben und skalieren; kein Taint-Fehler beim Speichern eines Layouts.
 7. Alpha 0 auf Blizzards `StatusBar` bleibt über `Setup` hinweg (Blizzard setzt dort nur Textur, Bereich und Wert).
 
 ## Handelsfenster, Rückfrage-Dialoge, Dungeon Journal (Forever) (02.12.2026): belegt und im Spiel prüfen
@@ -1166,3 +1166,44 @@ Quelle: `.refs/wow-ui-forever/Interface/AddOns` (Forever), `.refs/wow-ui-source`
 12. `/boro perf` in der Warteschlange: der Abgleich zehnmal je Sekunde fällt nicht auf.
 13. Retail (12.1.5): Auge am Mikromenü mit Kachel, gleiche Zustände; nicht geprüft.
 
+## HUD-Teile: Haltbarkeit, Totems, persönliche Ressourcenanzeige, Timer-Muster, Tooltip-Lücken (02.12.2026): belegt und im Spiel prüfen
+
+**Belegt im Forever-Quelltext** (`.refs/wow-ui-forever/Interface/AddOns`; Retail `.refs/wow-ui-source` gegengeprüft)
+- Die Spieltyp-Familie „mainline“ schließt Camelot ein; TOCs schließen Forever mit `[ExcludeLoadGameType camelot]` aus. `Blizzard_UnitFrame/Mainline/TotemFrame.lua/.xml` lädt also auch in Forever.
+- `Blizzard_DurabilityFrame/DurabilityFrame.xml`: `DurabilityFrame` (`EditModeDurabilityFrameSystemTemplate, RightManagedFrameTemplate`, 60×75), zwölf globale Texturen `Durability<Head|Shoulders|Chest|Wrists|Hands|Waist|Legs|Feet|Weapon|Shield|OffWeapon|Ranged>` (xml:148-231). `DurabilityFrame.lua:1-12`: `INVENTORY_ALERT_STATUS_SLOTS` (Kopf, Schultern, Brust, Taille, Beine, Füße, Handgelenke, Hände, Waffe, Schild, Fernkampf); `SetAlerts` (lua:51-124) ruft auf den Texturen nur `SetVertexColor(r, g, b, a)`, `Show`/`Hide`, einen `SetPoint` am Kopf und `SetWidth` am Rahmen, nie `SetTexture`. Ereignisse `UPDATE_INVENTORY_ALERTS`, `PLAYER_ENTERING_WORLD`. In Retail dieselbe Datei.
+- `Blizzard_ActionBar/Shared/MultiCastActionBarFrame.xml:101`: `MultiCastActionBarFrame` (`EditModeTotemActionBarSystemTemplate`), geladen für `camelot, wrath, cata` (toc 53-55). Knöpfe `MultiCastActionButton1..12` (`MultiCastActionButtonTemplate`, `overlayTex`), `MultiCastSlotButton1..4` (`background`, `overlayTex`), `MultiCastSummonSpellButton`, `MultiCastRecallSpellButton` (Rahmengrafik `$parentHighlight`), Flyout. Ereignisse u. a. `UPDATE_MULTI_CAST_ACTIONBAR`, `PLAYER_ENTERING_WORLD` (lua:213-229).
+- `TotemFrame.xml`: `HorizontalLayoutFrame, PlayerBottomManagedFrameTemplate`, kein Edit-Mode-System; Pool `CreateFramePool("BUTTON", self, "TotemButtonTemplate")` (lua:10). Knopf: `Border` (Atlas), `Icon.Texture`, `Icon.TextureMask` (Kreis), `Icon.Cooldown`, `Duration`; Rechtsklick → `DestroyTotem` (lua:61-68). `AuraButtonMixin.UpdateDuration` (BuffFrame.lua:1425) setzt Text und Vertexfarbe der Restzeit bei jedem Update, keine Schrift.
+- `Blizzard_PersonalResourceDisplay/Blizzard_PersonalResourceDisplay.xml`: Vorlage `PersonalResourceStatusBar` (TextStatusBar; namenlose Hintergrund-Textur mit Atlas `UI-HUD-CoolDownManager-Bar-BG`, xml:13; `TextString`, `LeftText`, `RightText`); `PersonalResourceDisplayFrame` (`EditModePersonalResourceDisplaySystemTemplate`, xml:40) mit `HealthBarsContainer.healthBar`, `PowerBar`, `AlternatePowerBar`, `ClassFrameContainer`. Die Lua-Dateien (gemeinsam und `Camelot/`) setzen Statusbar-Textur, Alpha und Schrift von Lebens- und Ressourcenbalken nicht neu; die alternative Ressource bekommt ihren Atlas vom Klassen-Mixin (`UpdateArt`). `Blizzard_TextStatusBar` setzt keine Schrift.
+- `Blizzard_MirrorTimer/Mainline/MirrorTimer.lua:106-117`: `SetIsInEditMode` zeigt dieselben drei `MirrorTimerTemplate`-Rahmen; `ShouldShow` (lua:191) lässt sie ohne `timer` sichtbar.
+- `SharedTooltipTemplates.xml:111`: `TooltipBackdropTemplate` (NineSlice), nicht über `SharedTooltip_SetBackdropStyle` gestaltet; benutzt von `FriendsTooltip` (Camelot/FriendsFrame.xml:829), `PartyMemberBuffTooltip` (PartyFrame.xml:42), `LFGBrowseSearchEntryTooltip`, `QueueStatusFrame`. Eingeschobene Balken: `TooltipStatusBarTemplate`/`TooltipProgressBarTemplate` (GameTooltip.xml:145/172) aus Pools je Tooltip (GameTooltip.lua:521-570).
+
+### Offen / im Spiel prüfen
+Annahmen über Blizzards API, die der Quelltext nicht entscheidet, und das Bild selbst. Alles mit `/console scriptErrors 1`, zusätzlich `/console taintLog 1`.
+
+Haltbarkeit
+1. Annahme: `Texture:SetTexture(nil)` leert die Textur dauerhaft (kein weißes Rechteck; Blizzards spätere `SetVertexColor` und `Show` bringen nichts zurück). Ausrüstung beschädigen: Es erscheint BoroUIs Karte mit Blockfigur, beschädigte Teile Bernstein, kaputte rot, darunter die niedrigste Haltbarkeit in Gold. Keine Reste von Blizzards Figur.
+2. Annahme: `GetInventoryAlertStatus(index)` liefert 0/1/2 im Klartext, auch im Kampf; `UPDATE_INVENTORY_DURABILITY` feuert in Forever. Die Zahl sinkt beim Sterben und springt nach dem Reparieren zurück; der Rahmen verschwindet wie bei Blizzard.
+3. Die Blockfigur passt in Blizzards 60×75. Blizzard ändert die Breite des Rahmens je nach Waffe und Schild (`SetWidth`): Die Karte folgt, sitzt die Figur weiter mittig?
+4. Edit Mode: Kasten der Haltbarkeit verschieben, skalieren, Layout speichern: kein „Aktion blockiert“, kein Eintrag für BoroUI im Taint-Log.
+
+Totems (Schamane, Forever)
+5. Totemleiste: zwölf Knöpfe und Rufen/Zurückrufen sehen aus wie BoroUIs Aktionsknöpfe; kein farbiger Elementrahmen; ein leerer Platz zeigt Blizzards Rune auf dunkler Mulde. Annahme: Blizzards Updates der Knöpfe setzen an `overlayTex` nur den Bildausschnitt, die Alpha bleibt 0. Kommt der Rahmen nach einem Seitenwechsel zurück?
+6. Im Kampf Totems stellen, Seite wechseln, Flyout öffnen, Totem per Flyout tauschen: kein „Aktion blockiert“. Nach dem Kampf stimmt das Bild.
+7. Gestellte Totems unter dem Spielerfenster: eckige Kachel, beschnittenes Symbol, eckiger Swipe, Restzeit in Anton (Blizzards Gelb/Weiß bleibt). Annahmen: `RemoveMaskTexture` und `SetSwipeTexture` bleiben über das Zurückgeben in den Pool hinweg bestehen; `Icon.Cooldown` zeichnet ohne Maske einen eckigen Swipe. Rechtsklick auf ein Totem zerstört es weiter ohne Fehler, auch im Kampf.
+8. Edit Mode: „Totemleiste“ verschieben und speichern ohne Taint. Retail (Klassen mit Totems oder Begleitern im `TotemFrame`): nur die gestellten Totems, keine Fehler ohne `MultiCastActionBarFrame`.
+9. Mit BoroUIs Spielerfenster: Blizzards `TotemFrame` hängt an Blizzards Spielerfenster. Ist es dann überhaupt sichtbar? Wenn nein, bleibt sichtbar nur die Totemleiste.
+
+Persönliche Ressourcenanzeige
+10. Einschalten (Edit Mode „Persönliche Ressourcenanzeige“): Leben und Ressource als flache Balken auf dunkler Bahn mit feiner Linie, Zahlen in Anton. Farben bleiben Blizzards (Klassenfarbe an/aus im Edit Mode wirkt weiter).
+11. Annahme: `SetStatusBarTexture(Theme.bar)` bleibt bestehen (kein späterer Atlas von Blizzard), und Heilvorhersage, Absorb und Kostenvorschau (an der Füll-Textur verankert) sitzen weiter richtig. Im Kampf Schaden nehmen und Zauber wirken.
+12. Temporär gesenktes Maximum (`TempMaxHealthLoss`): Die Bahn bleibt über die ganze Breite, der Verlust-Balken ist sichtbar.
+13. Alternative Ressource (Klassen mit zweitem Balken): Bahn und Schrift passen, die Füllung ist Blizzards. Klassenressource (Combopunkte, Runen) unverändert und nicht verdeckt.
+14. Edit Mode: Breite, Höhen, Abstand, Deckkraft, „Lebensbalken verstecken“ ändern: Die Bahnen folgen; speichern ohne Taint.
+
+Timer-Leisten
+15. Edit Mode öffnen: Im Kasten „Timer-Leisten“ stehen drei gefüllte Muster („Atem“, „Erschöpfung“, „Totstellen“) in ihren Tönen, ohne Zeit. Annahme: Im Edit Mode ist das Feld `timer` der Platzhalter-Rahmen `nil`. Tauchen bei offenem Edit Mode: Der echte Timer ersetzt das Muster.
+16. Edit Mode schließen: Keine Muster bleiben stehen.
+
+Tooltips
+17. Freundesliste (Maus über einen Freund), Buffs eines Gruppenmitglieds (Blizzards Gruppenfenster), Eintrag der Gruppensuche, Tooltip am Buff-Rahmen, Zusatz-Tooltip im Beuteverlauf: BoroUIs Platte statt Blizzards Rahmen, Schrift lesbar, kein doppelter Rand.
+18. Nicht gebaut: Eingeschobene Status- und Fortschrittsbalken in Tooltips (Weltquest-Fortschritt, Ruf) behalten Blizzards Aussehen.
