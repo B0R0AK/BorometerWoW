@@ -3351,22 +3351,6 @@ test("minimap: head band holds zone, clock, calendar; tray collects LibDBIcon bu
     assert(pinged == 1 and pingedRight == 0, "left click reaches Blizzard (ping), right click does not")
 end)
 
-test("micro menu: plates, pushed state glows, frame art gone", function()
-    local menu = CreateFrame("Frame", "MicroMenu")
-    menu.BorderArt, menu.BackgroundArt = w(), w()
-    local b = w("Button")
-    b.Background, b.PushedBackground = w(), w()
-    function b:SetPushed() end
-    function b:SetNormal() end
-    function b:GetHighlightTexture() return nil end
-    function menu:GetChildren() return b end
-    S.loaded.Blizzard_MicroMenu = true
-    S.fire("ADDON_LOADED", "Blizzard_MicroMenu")
-    assert(menu.BorderArt.alpha == 0 and b.Background.alpha == 0 and b.PushedBackground.alpha == 0)
-    b:SetPushed()
-    b:SetNormal()
-end)
-
 test("edit mode: Borometer frames unlock with Blizzard's Edit Mode, lock on exit", function()
     assert(EventRegistry.cb["EditMode.Enter"], "listens to EditMode.Enter")
     EventRegistry:Trigger("EditMode.Enter")
@@ -16601,6 +16585,78 @@ test("auctionator skin: waits for the auction house; tabs like Blizzard's, panel
         AuctionHouseFrame = oldWin
         bzClean("auctionator skin")
     end)
+end)
+
+test("micro menu skin: tiles in a common bar, states from Blizzard's own textures; no field, no hook, no script", function()
+    local MM, T = ns.MicroMenuSkin, ns.Theme
+    local skin = ns.Skin._byName("MicroMenu")
+    assert(skin and skin.addon == "Blizzard_MicroMenu" and ns.Skin:IsEnabled("MicroMenu"), "registered, on by default")
+    local oldMenu = rawget(_G, "MicroMenu")
+    MicroMenu = nil
+    skin.fn()
+    assert(not MM.Strip(), "without Blizzard's menu nothing happens")
+    local function microButton(extra)
+        local keys = { Background = bzTex(), PushedBackground = bzTex(), FlashBorder = bzTex(),
+            NotificationOverlay = bz("Frame") }
+        for k, v in pairs(extra or {}) do keys[k] = v end
+        local b = bzButton("Button", keys, { "Normal", "Pushed", "Disabled", "Highlight" })
+        bzW(b).protected = true
+        return b
+    end
+    local talents = microButton({ FlashContent = bzTex() })
+    local main = microButton({ MainMenuBarPerformanceBar = bzTex() })
+    local forbidden = microButton()
+    bzW(forbidden).IsForbidden = function() return true end
+    local other = bz("Frame")  -- a child that is no micro button
+    local menu = bz("Frame", { BorderArt = bzTex(), BackgroundArt = bzTex() })
+    bzW(menu).GetChildren = function() return talents, main, forbidden, other end
+    bzW(menu)._frameLevel = 51
+    MicroMenu = menu
+    local cfg = ns.Config:Get("micromenu")
+    local was = cfg.style
+    cfg.style = "buttons"
+    skin.fn()
+    assert(bzW(menu.BorderArt).alpha == 0 and bzW(menu.BackgroundArt).alpha == 0, "action bar art around the menu invisible")
+    local strip, plate = MM.Strip()
+    assert(strip and strip.parent == menu and strip.shown ~= false and plate.owner == strip, "the common bar is BoroUI's own frame")
+    for _, b in ipairs({ talents, main }) do
+        assert(bzW(b.Background).alpha == 0 and bzW(b.PushedBackground).alpha == 0, "button backgrounds invisible")
+        local n, p, d, h = bzW(b:GetNormalTexture()), bzW(b:GetPushedTexture()), bzW(b:GetDisabledTexture()), bzW(b:GetHighlightTexture())
+        assert(n.vcolor[1] == T.color.inkSoft[1] and n.alpha == nil, "rest: Blizzard's symbol in soft ink")
+        assert(p.vcolor[1] == T.color.gold[1] and p.vcolor[3] == T.color.gold[3], "pressed and open: gold")
+        assert(d.vcolor[1] == T.color.dimmer[1], "disabled: ash")
+        assert(h.vcolor == nil and h.alpha == nil and h.texture == nil, "the pointer is Blizzard's own highlight, untouched")
+        assert(MM.Tile(b) and MM.Tile(b).owner == b and MM.Tile(b).fill.shown ~= false, "a tile on the button")
+        assert(bzW(b.FlashBorder).alpha == nil and bzW(b.FlashBorder).vcolor == nil and bzW(b.NotificationOverlay).alpha == nil, "alerts untouched")
+        assert(bzW(b).points == nil and bzW(b).w == nil and bzW(b).scale == nil, "a protected button is never anchored, sized or scaled")
+    end
+    assert(bzW(talents.FlashContent).vcolor == nil and bzW(main.MainMenuBarPerformanceBar).vcolor == nil, "flash and performance bar untouched")
+    assert(not MM.Tile(forbidden) and bzW(forbidden.Background).alpha == nil and not MM.Tile(other), "forbidden and foreign children passed over")
+    -- Styles.
+    cfg.style = "bar"
+    ns.Skin.ApplyMicroMenu()
+    assert(not MM.Tile(talents).fill.shown and strip.shown, "bar: the common bar without tiles")
+    cfg.style = "icons"
+    ns.Skin.ApplyMicroMenu()
+    assert(not MM.Tile(talents).fill.shown and not strip.shown, "icons: neither")
+    cfg.style = "buttons"
+    ns.Skin.ApplyMicroMenu()
+    assert(MM.Tile(talents).fill.shown and strip.shown, "tiles in the bar")
+    cfg.style = was
+    MicroMenu = oldMenu
+    bzClean("micro menu skin")
+end)
+
+test("micro menu skin: the skin itself waits for the end of combat", function()
+    local ran = false
+    ns.Skin:Register("MicroProbe", "Blizzard_MicroProbe", function() ran = true end)
+    S.inCombat = true
+    S.loaded.Blizzard_MicroProbe = true
+    S.fire("ADDON_LOADED", "Blizzard_MicroProbe")
+    assert(not ran, "no skin work on protected frames in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(ran, "run after combat")
 end)
 
 test("every text shown in English has a translation", function()
