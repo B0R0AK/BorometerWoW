@@ -2169,7 +2169,7 @@ T["Im Verschiebemodus oder im Edit Mode ziehen; ein Klick öffnet die Einstellun
 T["Alle Plätze zurücksetzen"] = "Reset all places"
 T["Jeder BoroUI-Rahmen geht an seinen Standardplatz"] = "Every BoroUI frame goes to its default place"
 T["Wirklich alle Plätze?"] = "Really all places?"
-T["Noch einmal klicken: alle gemerkten Plätze dieses Profils gehen verloren."] = "Click again: all remembered places of this profile are lost."
+T["Noch einmal klicken: die Plätze aller BoroUI-Rahmen gehen verloren (im Profil bzw. Layout, das gerade gilt)."] = "Click again: the places of all BoroUI frames are lost (in the profile or layout in use)."
 T["Blizzards Edit Mode"] = "Blizzard's Edit Mode"
 T["Blizzards Fenster zum Anordnen; BoroUI hängt sein Feld darunter"] = "Blizzard's window for arranging; BoroUI hangs its panel below"
 T["Unter Blizzards Leiste steht im Edit Mode BoroUIs Feld: Griffe je Gruppe ein- und ausblenden, Plätze je Layout, Plätze zurücksetzen."] = "Under Blizzard's bar in Edit Mode stands BoroUI's panel: show and hide handles per group, places per layout, reset places."

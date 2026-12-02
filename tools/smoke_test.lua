@@ -9783,7 +9783,7 @@ test("Werkzeuge: tiles for the two ways to arrange, resets ask first, the comman
     local b = P.resetPlaces
     b.scripts.OnClick(b)
     assert(b.armed and resets == 0, "first click asks")
-    assert(b.hintText.text == L("Noch einmal klicken: alle gemerkten Plätze dieses Profils gehen verloren."), "says what goes")
+    assert(b.hintText.text == L("Noch einmal klicken: die Plätze aller BoroUI-Rahmen gehen verloren (im Profil bzw. Layout, das gerade gilt)."), "says what goes")
     b.scripts.OnClick(b)
     assert(resets == 1 and not b.armed, "second click resets")
     assert(b.hintText.text == L("Jeder BoroUI-Rahmen geht an seinen Standardplatz"), "hint back")

@@ -111,7 +111,7 @@ local function moveArea(s, f)
     s.note("Je Edit-Mode-Layout: BoroUI merkt die Plätze für jedes Layout von Blizzards Edit Mode einzeln "
         .. "und wechselt sie mit dem Layout. Beim Umschalten geht nichts verloren, beide Stände bleiben gespeichert.")
     P.resetPlaces = guarded(s, "Alle Plätze zurücksetzen", 200, "Jeder BoroUI-Rahmen geht an seinen Standardplatz",
-        "Wirklich alle Plätze?", "Noch einmal klicken: alle gemerkten Plätze dieses Profils gehen verloren.",
+        "Wirklich alle Plätze?", "Noch einmal klicken: die Plätze aller BoroUI-Rahmen gehen verloren (im Profil bzw. Layout, das gerade gilt).",
         function() ns.Mover:ResetAll() end)
 
     -- The Edit Mode skin's switch lives here (redesign 02.12.2026): the skin list leads here.
