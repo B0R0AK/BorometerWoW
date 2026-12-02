@@ -559,3 +559,4 @@
 - Verschiebemodus: Eine Zauberleiste, die wieder an ihrem Fenster hängt, zeigt keinen leeren Kasten „Zauberleiste …“ mehr (ihr gemerkter Platz bleibt für später); Rechtsklick auf eine eigenständige Zauberleiste führt zur Einheitenfenster-Seite.
 - Neu: Kontur der Schrift „Slug mit Schatten“ (Aussehen → Kontur der Schrift): Blizzards scharfer Slug-Renderer ohne Kontur, nur mit dem dunklen Schatten, den jeder BoroUI-Text hat. Die Auswahl der Kontur ist jetzt eine Liste. Kennt der Client Slug nicht, bleibt die Schrift ohne Kontur.
 - Einheitenfenster, Design „Rund“: Lebens- und Kraftbalken haben jetzt einen feinen runden Rand um die Füllung, damit sie sauber abgesetzt sind.
+- Einheitenfenster: Ziel des Ziels und Begleiter sind standardmäßig 170 statt 130 breit, damit Namen nicht abgeschnitten werden; wer die alte Standardbreite hatte, bekommt die neue einmal automatisch.

@@ -42,7 +42,8 @@ local function frameDefaults(key)
     local small = key == "tot" or key == "pet"
     local mid = key:find("^party") or key:find("^boss")
     -- showName/showHealth/showLevel/showPower: texts per frame (wish 30.11.2026); textSize 0 = auto.
-    return { width = small and 130 or (mid and 180 or 230), health = small and 18 or (mid and 22 or 24),
+    -- Small frames 170 wide (02.12.2026: at 130 the round design cut names to "Na...").
+    return { width = small and 170 or (mid and 180 or 230), health = small and 18 or (mid and 22 or 24),
         power = (key == "tot") and 0 or (small and 4 or (mid and 5 or 6)),
         showName = true, showHealth = not small, showLevel = not small and not mid, showPower = false,
         textSize = 0, layout = "split" }
@@ -116,6 +117,11 @@ function M.FrameConfig(key)
         f[k] = t
     end
     for dk, v in pairs(DEFAULTS[k]) do if t[dk] == nil then t[dk] = v end end
+    -- Once: small frames still on the old default width (130) take the new one.
+    if (k == "tot" or k == "pet") and not t.wide170 then
+        if t.width == 130 then t.width = 170 end
+        t.wide170 = true
+    end
     merged[t] = true
     return t
 end
