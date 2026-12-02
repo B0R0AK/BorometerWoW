@@ -6296,7 +6296,8 @@ end)
 
 test("spell IDs: a line in aura and spell tooltips, secret IDs left out; /boro auras", function()
     local lines = {}
-    local tip = { AddLine = function(_, text) lines[#lines + 1] = text end, IsShown = function() return false end }
+    local tip = CreateFrame("GameTooltip")
+    tip.AddLine = function(_, text) lines[#lines + 1] = text end
     ns.SpellIDs._addLine(tip, { id = 774 }, "UnitAura")
     assert(lines[1] and lines[1]:find("774"), "aura id line")
     ns.SpellIDs._addLine(tip, { id = S.secret("id") }, "UnitAura")
@@ -6308,18 +6309,64 @@ test("spell IDs: a line in aura and spell tooltips, secret IDs left out; /boro a
     end
     SlashCmdList.BOROMETER("auras")
     C_UnitAuras.GetAuraDataByIndex = old
-    -- The aura buttons' own tooltip (Classic family): hooked methods add the line.
+    -- Everything comes through Blizzard's data processor (review 02.12.2026): one post call per
+    -- type, no method of a tooltip hooked, no script, no field in the tooltip's table.
+    local T = Enum.TooltipDataType
+    local kinds = {}
+    for _, c in ipairs(S.tip.post) do kinds[c[1]] = true end
+    assert(kinds[T.UnitAura] and kinds[T.Spell] and kinds[T.Item] and kinds[T.Unit], "post calls for aura, spell, item, unit")
     local got = {}
-    local tip2 = { AddLine = function(_, text) got[#got + 1] = text end, IsShown = function() return false end,
-        SetUnitAuraByAuraInstanceID = function() end }
-    local oldI = C_UnitAuras.GetAuraDataByAuraInstanceID
-    C_UnitAuras.GetAuraDataByAuraInstanceID = function() return { spellId = 21562 } end
-    ns.SpellIDs.HookTooltip(tip2)
-    tip2:SetUnitAuraByAuraInstanceID("player", 5)
-    assert(got[1] and got[1]:find("21562"), "aura button tooltip gets the id")
-    tip2:SetUnitAuraByAuraInstanceID("player", 5)
-    assert(#got == 1, "one line per show")
-    C_UnitAuras.GetAuraDataByAuraInstanceID = oldI
+    local tip2 = CreateFrame("GameTooltip")
+    tip2.AddLine = function(_, text) got[#got + 1] = text end
+    local before = {}
+    for k, v in pairs(tip2) do before[k] = v end
+    S.tipData(tip2, { plainType = T.UnitAura, type = T.UnitAura, id = 21562 })
+    assert(#got == 1 and got[1]:find("21562"), "aura tooltip gets its id from the data")
+    S.tipData(tip2, { plainType = T.Spell, type = T.Spell, id = 133 })
+    assert(got[2] == ns.L("Zauber-ID") .. ": 133", "spell id")
+    -- NPC id from a plain GUID; players and a secret GUID give nothing.
+    S.tipData(tip2, { plainType = T.Unit, type = T.Unit, guid = "Creature-0-4460-2552-9140-219014-00004E2B6F" })
+    assert(got[3] == ns.L("NPC-ID") .. ": 219014", "npc id from the GUID: " .. tostring(got[3]))
+    S.tipData(tip2, { plainType = T.Unit, type = T.Unit, guid = "Player-1084-0A1B2C3D" })
+    S.tipData(tip2, { plainType = T.Unit, type = T.Unit, guid = S.secret("guid", "string") })
+    S.tipData(tip2, { plainType = T.Item, type = T.Item, id = S.secret("item") })
+    assert(#got == 3 and ns.SpellIDs.lastError == nil, "secret or player: no line, no error: " .. tostring(ns.SpellIDs.lastError))
+    for k, v in pairs(tip2) do assert(before[k] == v, "field written or method hooked on the tooltip: " .. tostring(k)) end
+    assert(#tip2.hooks == 0 and next(tip2.scripts) == nil, "no script hooked or set on the tooltip")
+    assert(rawget(GameTooltip, "boroIDs") == nil and #GameTooltip.hooks == 0, "GameTooltip: no field, no HookScript")
+    -- A forbidden tooltip and the aura buttons' own tooltip are never touched.
+    local locked = setmetatable({}, { __index = function(_, k)
+        if k == "IsForbidden" then return function() return true end end
+        error("forbidden tooltip touched: " .. tostring(k), 2)
+    end })
+    S.tipData(locked, { plainType = T.Spell, type = T.Spell, id = 5 })
+    local oldAura = rawget(_G, "AuraButtonTooltip")
+    AuraButtonTooltip = CreateFrame("GameTooltip")
+    AuraButtonTooltip.AddLine = function() error("AuraButtonTooltip touched") end
+    S.tipData(AuraButtonTooltip, { plainType = T.UnitAura, type = T.UnitAura, id = 5 })
+    AuraButtonTooltip = oldAura
+    assert(ns.SpellIDs.lastError == nil, tostring(ns.SpellIDs.lastError))
+    -- Off: nothing.
+    ns.Config:Get("spellids").tooltips = false
+    S.tipData(tip2, { plainType = T.Spell, type = T.Spell, id = 133 })
+    ns.Config:Get("spellids").tooltips = true
+    assert(#got == 3, "switch off: no line")
+    -- Aura buttons handed over in combat wait for the end of the fight: no timer runs meanwhile.
+    S.runTimers()
+    local timers = #S.timers
+    S.inCombat = true
+    local fake = CreateFrame("Button")
+    ns.SpellIDs.WatchAuraButton(fake)
+    ns.SpellIDs.WatchAuraButton(CreateFrame("Button"))
+    assert(#S.timers == timers, "no timer while in combat")
+    local layers = #ns.SpellIDs.layers
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(#ns.SpellIDs.layers == layers + 2, "watched after the fight")
+    assert(rawget(fake, "boroWatched") == nil, "no field in Blizzard's button")
+    ns.SpellIDs.WatchAuraButton(fake)
+    S.runTimers()
+    assert(#ns.SpellIDs.layers == layers + 2, "a button is watched once")
     -- Aura buttons: the forbidden tooltip is bypassed; the name Blizzard writes finds the ID.
     S.runTimers()  -- the buttons are watched a moment after Blizzard built them
     local b = BorometerUnit_party1.auraEls.buffs.container.groups.buffs.buttons[1]
