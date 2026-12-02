@@ -212,6 +212,20 @@ end
 
 local win, body, title, built = nil, nil, nil, {}
 local current
+-- After every change made here the element may have another size: its handle in the move mode
+-- follows (reported 02.12.2026: "alle Elemente, die ich größer gemacht habe" stood beside their
+-- handle). Many modules apply a frame later (out of combat, bundled), so the handle is placed
+-- again at once, a moment later and once more.
+local function follow(apply)
+    return function(...)
+        if apply then apply(...) end
+        local id = type(current) == "table" and current.id or current
+        if not (id and ns.Mover and ns.Mover.Resized) then return end
+        ns.Mover:Resized(id, 0, 0)
+        C_Timer.After(0.1, function() ns.Mover:Resized(id, 0, 0) end)
+        C_Timer.After(0.4, function() ns.Mover:Resized(id, 0, 0) end)
+    end
+end
 local anchor            -- the overlay the window stands beside
 local placedAs          -- last anchoring, so following an element sets points only on a change
 local GAP = 8
@@ -330,9 +344,9 @@ function Q.Open(o)
             label:SetText("")
             control = UI.Button(body, r.label, 200, r.onClick)
         elseif r.kind == "stepper" then
-            control = UI.Stepper(body, r.get, r.set, r.min, r.max, r.step, r.fmt, r.apply, { edit = true })
+            control = UI.Stepper(body, r.get, r.set, r.min, r.max, r.step, r.fmt, follow(r.apply), { edit = true })
         else
-            control = UI.Choice(body, r.choices, r.get, r.set, r.apply)
+            control = UI.Choice(body, r.choices, r.get, r.set, follow(r.apply))
         end
         control:SetPoint("TOPLEFT", r.kind == "button" and 14 or 130, y)
         if control.Refresh then control:Refresh() end

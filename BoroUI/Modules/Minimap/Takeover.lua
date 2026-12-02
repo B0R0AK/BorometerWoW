@@ -32,7 +32,17 @@ function T:Layout(head, foot)
     -- k and sized 1/k for that; the map keeps scale 1 now (an old profile's scale is undone here).
     local k = 1
     Minimap:SetScale(k)
+    local oldW = Minimap:GetWidth()
     Minimap:SetSize(size, size)
+    -- The engine keeps drawing the map in its old size until the zoom changes (a dark band stood
+    -- in the enlarged map, reported 02.12.2026): one step away and back.
+    if type(oldW) == "number" and math.abs(oldW - size) > 0.5 and Minimap.GetZoom and Minimap.SetZoom then
+        local z = Minimap:GetZoom()
+        if type(z) == "number" then
+            Minimap:SetZoom(z > 0 and z - 1 or z + 1)
+            Minimap:SetZoom(z)
+        end
+    end
     -- The card: the map, the rim on both sides (MinimapLook.Rim) and the head band with its seam.
     local rim = ns.MinimapLook and ns.MinimapLook.Rim() or 3
     holder:SetSize(size + 2 * rim, size * keep + 2 * rim + head + foot)
