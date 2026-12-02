@@ -96,13 +96,30 @@ local TAB_ART = { "Left", "Right", "Middle", "LeftActive", "RightActive", "Middl
 
 -- One tab. `metrics`: name of the Blizzard font object whose face and size the text keeps.
 -- The font objects are set on every paint: Blizzard's SetTabSelected puts its own back.
-function PS.Tab(tab, metrics)
+-- `shape` (optional): { top, bottom, side } px taken off the tab's box for the plate, and
+-- rest = true for a quiet plate under the tabs that are not chosen. For tabs whose text Blizzard
+-- sets off the middle (the dual spec switch: 4 px down, a tab hanging on the border below it):
+-- the plate sits around the text, and every tab reads as a box (tested 02.12.2026: the chosen
+-- plate stood above its text, the other tab was loose text beside it).
+function PS.Tab(tab, metrics, shape)
     if not isWidget(tab) or not CS.Free(tab) then return end
     local t = tabs[tab]
     if not t then
         for _, key in ipairs(TAB_ART) do Skin.Hide(tab[key]) end
         if CS.IsTexture(tab.MiddleHighlight) then Parts.Wash(tab.MiddleHighlight, 3) end
-        t = { on = Theme:Plate(tab, { radius = R.nest, grad = Theme.grad.surfOn, ring = C.ctlEdge, inset = 2 }) }
+        local anchor
+        if shape then
+            anchor = CreateFrame("Frame", nil, tab)
+            anchor:SetPoint("TOPLEFT", tab, "TOPLEFT", shape.side or 0, -(shape.top or 0))
+            anchor:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -(shape.side or 0), shape.bottom or 0)
+        end
+        t = {}
+        if shape and shape.rest then
+            t.off = Theme:Plate(tab, { radius = R.nest, grad = Theme.grad.lift1, ring = C.hair, inset = 2,
+                anchor = anchor })
+        end
+        t.on = Theme:Plate(tab, { radius = R.nest, grad = Theme.grad.surfOn, ring = C.ctlEdge, inset = 2,
+            anchor = anchor })
         tabs[tab] = t
     end
     local active = tab.LeftActive
@@ -113,6 +130,7 @@ function PS.Tab(tab, metrics)
         chosen = type(tab.IsEnabled) == "function" and tab:IsEnabled() == false
     end
     t.on:SetShown(chosen)
+    if t.off then t.off:SetShown(not chosen) end
     t.chosen = chosen
     t.locked = not chosen and type(tab.IsEnabled) == "function" and tab:IsEnabled() == false
     if type(tab.SetNormalFontObject) ~= "function" then return end
@@ -133,9 +151,9 @@ function PS.Tab(tab, metrics)
 end
 function PS.TabState(tab) return tabs[tab] end  -- tests
 
-function PS.Tabs(list, metrics)
+function PS.Tabs(list, metrics, shape)
     if type(list) ~= "table" then return end
-    for _, tab in ipairs(list) do PS.Tab(tab, metrics) end
+    for _, tab in ipairs(list) do PS.Tab(tab, metrics, shape) end
 end
 
 -- A square symbol button (repair, sell junk; reset and undo in the talent window): Blizzard's slot

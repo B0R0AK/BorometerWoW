@@ -32,6 +32,9 @@ local PS = ns.PanelSkin
 local TL = {}
 ns.TalentsSkin = TL
 TL.DUAL_SPEC_FONT = "GameFontNormal"
+-- Blizzard sets the text of these tabs 4 px under the middle (ClassTalentsFrameTabMixin:
+-- GetTextYOffset): the plate goes down with it, and the spec that is not chosen gets a quiet box.
+TL.DUAL_SPEC_SHAPE = { top = 8, bottom = 0, side = 1, rest = true }
 
 local done = setmetatable({}, { __mode = "k" })
 local TALENT_ART = { "Background", "BackgroundBorder", "DividerHorizontalLeft",
@@ -80,7 +83,7 @@ local function talents(t)
         Parts.Ink(spec.ActiveLabel, "labelBold", C.lite)
         CS.Button(spec.ActivateButton)
     end
-    if isWidget(t.TabSystem) then PS.Tabs(t.TabSystem.tabs, TL.DUAL_SPEC_FONT) end
+    if isWidget(t.TabSystem) then PS.Tabs(t.TabSystem.tabs, TL.DUAL_SPEC_FONT, TL.DUAL_SPEC_SHAPE) end
     if type(t.treeHeaders) == "table" then
         for _, h in ipairs(t.treeHeaders) do treeHead(h) end
     end

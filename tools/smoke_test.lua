@@ -15736,6 +15736,12 @@ test("talent skin (Camelot): card, tree heads, bars; the dual spec switch keeps 
         a.ClassBackground:SetAtlas("talents-background-warrior-fury")
         assert(bzW(a.ClassBackground).alpha == 0.3, "still quiet after Blizzard's SetAtlas")
         -- The dual spec switch.
+        do  -- both tabs are boxes: the chosen one lit, the other quiet (shown the other way round)
+            local a1, a2 = PS.TabState(fx.primary), PS.TabState(fx.secondary)
+            assert(a1.off and a2.off, "a quiet plate for the spec that is not chosen")
+            assert(a1.on.fill:IsShown() ~= a1.off.fill:IsShown() and a2.on.fill:IsShown() ~= a2.off.fill:IsShown(),
+                "one of the two plates per tab")
+        end
         local p, s2 = bzW(fx.primary), bzW(fx.secondary)
         local lite, dim, dimmer = PS.FontCopy("GameFontNormal", "lite"), PS.FontCopy("GameFontNormal", "dim"), PS.FontCopy("GameFontNormal", "dimmer")
         assert(lite.copied == GameFontNormal and lite.tc[1] == T.color.lite[1], "ink on a copy of Blizzard's font: its face and size")

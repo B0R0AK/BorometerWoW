@@ -759,3 +759,5 @@
 - Unter der Haube: Minimap (Übernahme), Blizzards Quest-Tracker, Buff- und Debuff-Rahmen und Taschenleiste werden mit der ursprünglichen `Hide`-Funktion versteckt statt mit der Edit-Mode-Variante. Noch nicht im Spiel geprüft.
 
 - Halter: Ein geschützter Blizzard-Rahmen (etwa Mikromenü oder Taschenleiste) wird im Kampf nicht mehr neu gesetzt, auch wenn Blizzards Edit Mode ihn im Kampf platziert; BoroUI holt das nach Kampfende nach (Fehler „tried to call the protected function clear()“). Noch nicht im Spiel geprüft.
+
+- Talentfenster: Die Reiter „Primary“ und „Secondary“ sind jetzt zwei Kästen um ihren Text (der gewählte hell, der andere leise); vorher stand die Platte des gewählten über dem Text und der andere war loser Text daneben. Noch nicht im Spiel geprüft.
