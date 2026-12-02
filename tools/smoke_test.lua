@@ -976,6 +976,7 @@ test("windows: template-less window strips own art, world map gets no fill", fun
     local map = CreateFrame("Frame", "WorldMapFrame")
     local mapTex = {}
     function map:CreateTexture() local t = w(); mapTex[#mapTex + 1] = t; return t end
+    function map:EnumeratePinsByTemplate() return function() end end   -- Blizzard hands out an iterator
     local border = w()
     border.NineSlice = w()
     local made = {}
@@ -995,21 +996,27 @@ test("windows: template-less window strips own art, world map gets no fill", fun
     abandon.Left, abandon.Middle, abandon.Right = w(), w(), w()
     function abandon:GetFontString() return nil end
     local qlog = CreateFrame("Frame", "QuestMapFrame")
-    function qlog:GetChildren() return abandon end
+    qlog.DetailsFrame = w()
+    qlog.DetailsFrame.AbandonButton = abandon
     S.loaded.Blizzard_WorldMap = true
     S.fire("ADDON_LOADED", "Blizzard_WorldMap")
     assert(nav.home.fs.font and nav.home.fs.font[1] == ns.Theme.body, "home crumb styled")
+    -- Crumbs come later (NavBar_AddButton). No hook follows them (02.12.2026, taint): the skin
+    -- paints on the map's own signals.
     local later = crumb()
     nav.navList[1] = later
     NavBar_AddButton(nav, { name = "Durotar" })
+    EventRegistry:Trigger("WorldMapOnShow")
     assert(later.fs.font and later.fs.font[1] == ns.Theme.body, "crumb added later styled")
+    EventRegistry:Trigger("WorldMapOnHide")
+    S.runTimers(true)   -- what the map's listeners deferred by a frame
     assert(abandon.Middle.alpha == 0, "quest log button skinned")
     assert(border.NineSlice.alpha == 0)
-    assert(#mapTex > 0, "no background under the map window")
-    for _, t in ipairs(made) do
-        local c = t.color
-        assert(not (c and c[1] == ns.Theme.color.comb[1] and c[4] and c[4] > 0), "fill over the map")
-    end
+    -- The window's background is BoroUI's own frame under the map; neither the map nor the border
+    -- frame over it gets a region (so no fill can lie over the map).
+    local card = ns.WorldMapSkin.Card(map)
+    assert(card and card.frame.parent == map and card.plate.fill, "no background under the map window")
+    assert(#mapTex == 0 and #made == 0, "regions drawn into Blizzard's map frames")
 end)
 
 test("skins: a window addon loaded in combat is skinned after combat", function()
@@ -11783,6 +11790,289 @@ test("minimap paket 3, 5: zone map docked under or beside the card, never loaded
     C_AddOns.LoadAddOn = oldLoad
     BattlefieldMapFrame, BattlefieldMapTab = nil, nil
     assert(hitOn("minimap", "Dock the zone map at the minimap"), "setting found")
+end)
+
+-- World map skin (Skins/WorldMap.lua, Skins/WorldMapQuestLog.lua, 02.12.2026) ------------------------
+-- The map is the classic taint spot. Stand-ins as for Edit Mode: every write into one of
+-- Blizzard's tables, every HookScript and every SetScript is counted.
+local function bzArt(p, art)
+    local w = bzW(p)
+    function w:GetNumRegions() return #art end
+    function w:GetRegions() return unpack(art) end
+    return p
+end
+local function bzCrumb()
+    local art = { bzTex(), bzTex(), bzTex() }
+    local c = bzButton("Button", { arrowUp = art[1], arrowDown = art[2], selected = art[3],
+        MenuArrowButton = bz("Button", { Art = bzTex() }) }, { "Normal", "Pushed", "Highlight" })
+    bzArt(c, art)
+    local w, fs = bzW(c), bz("FontString")
+    function w:GetFontString() return fs end
+    function w:SetNormalFontObject(o) self.normalFont = o end
+    function w:SetDisabledFontObject(o) self.disabledFont = o end
+    return c, art, fs
+end
+local function bzQuestRows()
+    local title = bz("Button", { Checkbox = bz("Frame", { CheckMark = bzTex() }), Text = bz("FontString"),
+        TagText = bz("FontString"), HighlightTexture = bzTex() })
+    local objective = bz("Frame", { Dash = bz("FontString"), Text = bz("FontString") })
+    local head = bzButton("Button", { CollapseButton = bzButton("Button", { Icon = bzTex() }, { "Highlight" }) },
+        { "Normal", "Highlight" })
+    bzW(head).SetNormalFontObject = function(self, o) self.normalFont = o end
+    return title, objective, head
+end
+local function worldMapFixture()
+    local fx = {}
+    local closeB = bzButton("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" })
+    local sizeTex = { "Normal", "Pushed", "Disabled", "Highlight" }
+    fx.border = bz("Frame", {
+        NineSlice = bz("Frame"), PortraitContainer = bz("Frame"), Bg = bzTex(), TopTileStreaks = bzTex(),
+        InsetBorderTop = bzTex(), TitleContainer = bz("Frame", { TitleText = bz("FontString") }),
+        CloseButton = closeB,
+        MaximizeMinimizeFrame = bz("Frame", { MaximizeButton = bzButton("Button", nil, sizeTex),
+            MinimizeButton = bzButton("Button", nil, sizeTex) }),
+        Tutorial = bzButton("Button", { I = bzTex(), Ring = bzTex() }),
+    })
+    bzW(closeB).points = { { "TOPRIGHT", fx.border, "TOPRIGHT", 0, 0 } }
+    fx.home, fx.homeArt, fx.homeText = bzCrumb()
+    fx.zone = bzCrumb()
+    fx.crumbs = { fx.home, fx.zone }
+    fx.navArt = { bzTex(), bzTex() }
+    fx.nav = bzArt(bz("Frame", { overlay = bz("Frame"), overflow = bzButton("Button", nil, { "Normal" }),
+        home = fx.home, navList = fx.crumbs }), fx.navArt)
+    fx.scroll = bz("ScrollFrame")
+    fx.canvas = bz("Frame")
+    bzW(fx.canvas).w, bzW(fx.canvas).h = 1000, 600
+    fx.track = bzButton("Button", { Icon = bzTex() }, { "Highlight" })
+    fx.pin = bzButton("Button", { Icon = bzTex(), Border = bzTex(), Background = bzTex(), ActiveTexture = bzTex() },
+        { "Highlight" })
+    fx.floor = bzButton("Button", { Background = bzTex(), Arrow = bzTex(), Text = bz("FontString") })
+    fx.side = bz("Frame", { OpenButton = bzButton("Button", nil, { "Normal", "Pushed", "Highlight" }),
+        CloseButton = bzButton("Button", nil, { "Normal", "Pushed", "Highlight" }) })
+    fx.map = bz("Frame", { BorderFrame = fx.border, NavBar = fx.nav, ScrollContainer = fx.scroll,
+        WorldMapTrackingOptionsButton = fx.track, WorldMapTrackingPinButton = fx.pin, SidePanelToggle = fx.side,
+        overlayFrames = { fx.floor, fx.track, fx.pin, fx.nav, fx.side } })
+    local mw = bzW(fx.map)
+    mw._frameLevel = 12
+    fx.setMapID = 0
+    function mw:GetCanvas() return fx.canvas end
+    function mw:GetMapID() return 1 end
+    function mw:SetMapID() fx.setMapID = fx.setMapID + 1 end
+    function mw:EnumeratePinsByTemplate() return function() end end
+    -- The quest log beside the map (Forever: no tabs).
+    fx.rows = {}
+    fx.contents = bz("Frame")
+    local cw = bzW(fx.contents)
+    cw.GetChildren = function() return unpack(fx.rows) end
+    fx.contentRegions = 0
+    cw.CreateTexture = function() fx.contentRegions = fx.contentRegions + 1 return S.newWidget() end
+    cw.CreateFontString = cw.CreateTexture
+    fx.list = bz("ScrollFrame", { Background = bzTex(), Edge = bzTex(),
+        BorderFrame = bz("Frame", { Border = bzTex(), TopDetail = bzTex(), Shadow = bzTex() }),
+        SearchBox = bz("EditBox", { Left = bzTex(), Middle = bzTex(), Right = bzTex(), searchIcon = bzTex() }),
+        SettingsDropdown = bzButton("Button", { Icon = bzTex() }),
+        ScrollBar = bz("Frame", { Track = bz("Frame", { Thumb = bz("Frame") }) }),
+        Contents = fx.contents, EmptyText = bz("FontString") })
+    fx.rewards = bz("Frame", { Top = bzTex(), Bottom = bzTex(), Background = bzTex(), Label = bz("FontString") })
+    fx.details = bz("Frame", { BorderFrame = bz("Frame", { Border = bzTex(), TopDetail = bzTex() }),
+        BackFrame = bz("Frame", { BackButton = bzPanelButton() }),
+        AbandonButton = bzPanelButton(), ShareButton = bzPanelButton(), TrackButton = bzPanelButton(),
+        RewardsFrameContainer = bz("Frame", { RewardsFrame = fx.rewards }) })
+    fx.quests = bz("Frame", { QuestsFrame = bz("Frame", { ScrollFrame = fx.list, DetailsFrame = fx.details }),
+        DetailsFrame = fx.details })
+    return fx
+end
+local mapFx
+local function withWorldMap(fn, noLog)
+    mapFx = mapFx or worldMapFixture()
+    local names = { WorldMapFrame = mapFx.map, QuestMapFrame = not noLog and mapFx.quests or nil }
+    local old = { WorldMapFrame = rawget(_G, "WorldMapFrame"), QuestMapFrame = rawget(_G, "QuestMapFrame") }
+    for _, k in ipairs({ "WorldMapFrame", "QuestMapFrame" }) do _G[k] = names[k] end
+    local ok, err = pcall(fn, mapFx)
+    EventRegistry:Trigger("WorldMapOnHide")
+    S.runTimers(true)
+    for _, k in ipairs({ "WorldMapFrame", "QuestMapFrame" }) do _G[k] = old[k] end
+    if not ok then error(err, 0) end
+end
+-- No frame of BoroUI may hang in a layout frame of Blizzard's.
+local function childrenOf(p)
+    local n = 0
+    for _, f in ipairs(S.frames) do if f.parent == p then n = n + 1 end end
+    return n
+end
+
+test("world map skin: BoroUI's card under the map, quiet window buttons, nothing written into Blizzard's tables", function()
+    withWorldMap(function(fx)
+        local WM, T = ns.WorldMapSkin, ns.Theme
+        local map, b = fx.map, fx.border
+        assert(ns.Skin:IsApplied("WorldMap") and WM.IsOn(), "the skin ran with Blizzard_WorldMap")
+        assert(ns.SkinLabels.skins.WorldMap[1] == "Weltkarte", "entry on the page Fenster und Skins")
+        -- Protected parts are left alone in combat (the map opens there too).
+        S.inCombat = true
+        bzW(fx.track).protected = true
+        WM.Paint()
+        assert(bzW(fx.track.Icon).alpha == nil, "a protected button is not touched in combat")
+        S.inCombat = false
+        bzW(fx.track).protected = nil
+        WM.Paint()
+
+        local c = WM.Card(map)
+        assert(c and c.frame.parent == map, "the card is BoroUI's own frame under the map")
+        assert(c.frame._frameLevel == 12 and c.band._frameLevel == 12, "at the map's own level, under its children")
+        assert(c.plate.fill and c.plate.lit and c.plate.ring, "plate with ring and light edge")
+        assert(c.band.h == 25 and c.band.shown, "title band like the other windows")
+        -- The map's edge: BoroUI's frame around the scroll container, one pixel outside.
+        assert(c.edge and c.edge.points[1][2] == fx.scroll and c.edge.points[1][4] == -1 and c.edge.points[1][5] == 1,
+            "hairline one pixel outside the map")
+        assert(childrenOf(fx.scroll) == 0 and childrenOf(b) == 0, "nothing hangs in the scroll container or the border frame")
+        -- Blizzard's frame, portrait and corners are invisible.
+        assert(bzW(b.NineSlice).alpha == 0 and bzW(b.PortraitContainer).alpha == 0, "frame and portrait")
+        assert(bzW(b.Bg).alpha == 0 and bzW(b.TopTileStreaks).alpha == 0 and bzW(b.InsetBorderTop).alpha == 0)
+        local title = bzW(b.TitleContainer.TitleText)
+        assert(title.font[1] == T.display, "title in Anton")
+        assert(title.points[1][1] == "LEFT" and title.points[1][2] == b and title.points[1][4] == 14, "title left in its band")
+        -- Close, maximize, minimize: Blizzard's red buttons go.
+        local close = b.CloseButton
+        assert(bzW(close:GetNormalTexture()).alpha == 0 and bzW(close:GetPushedTexture()).alpha == 0, "close")
+        assert(bzW(close).points[1][4] == -6 and bzW(close).points[1][5] == -4, "close away from the corner")
+        local mm = b.MaximizeMinimizeFrame
+        assert(bzW(mm.MaximizeButton:GetNormalTexture()).alpha == 0 and bzW(mm.MinimizeButton:GetNormalTexture()).alpha == 0)
+        assert(bzW(mm.MaximizeButton:GetHighlightTexture()).texture == T.bar, "hover is the button's own highlight texture")
+        -- The tutorial "i": quiet, small, beside the window buttons.
+        assert(bzW(b.Tutorial.Ring).alpha == 0 and bzW(b.Tutorial.I).vcolor[1] == T.color.dim[1], "quiet i")
+        assert(bzW(b.Tutorial).scale == 0.5 and bzW(b.Tutorial).points[1][2] == mm, "small, beside maximize")
+        bzClean("after the world map skin")
+    end)
+end)
+
+test("world map skin: navigation and map buttons as quiet plates, gold only for the choice", function()
+    withWorldMap(function(fx)
+        local WM, T = ns.WorldMapSkin, ns.Theme
+        WM.Paint()
+        for _, t in ipairs(fx.navArt) do assert(bzW(t).alpha == 0, "the bar's own art is gone") end
+        for _, t in ipairs(fx.homeArt) do assert(bzW(t).alpha == 0, "arrows and selection art of a crumb") end
+        assert(bzW(fx.home:GetNormalTexture()).alpha == 0, "crumb button art")
+        assert(bzW(fx.homeText).font[1] == T.body, "crumb in the text face")
+        -- Glut rule: the shown map (Blizzard disables the last crumb) reads gold, by the button's
+        -- own font object; at rest soft ink.
+        assert(bzW(fx.zone).disabledFont == T:FontObject("label", "gold"), "the choice is gold")
+        assert(bzW(fx.zone).normalFont == T:FontObject("label", "inkSoft"), "rest is quiet")
+        assert(bzW(fx.home.MenuArrowButton.Art).vcolor[1] == T.color.dim[1], "zone dropdown arrow in smoke")
+        -- Buttons on the map.
+        assert(bzW(fx.track.Icon).alpha == 0, "filter: Blizzard's button art is gone")
+        assert(bzW(fx.track:GetHighlightTexture()).texture == T.bar, "hover wash")
+        assert(bzW(fx.pin.Border).alpha == 0 and bzW(fx.pin.Background).alpha == 0, "pin: ring and disc gone")
+        assert(bzW(fx.pin.Icon).alpha == nil, "the pin symbol stays (it tells the state)")
+        assert(bzW(fx.pin.ActiveTexture).vcolor[1] == T.color.gold[1], "placing a pin is the one gold")
+        assert(bzW(fx.floor.Background).alpha == 0 and bzW(fx.floor.Text).font[1] == T.body, "floor dropdown")
+        assert(bzW(fx.side.OpenButton:GetNormalTexture()).alpha == 0 and bzW(fx.side.CloseButton:GetNormalTexture()).alpha == 0,
+            "quest log toggle")
+        bzClean("after navigation and buttons")
+    end)
+end)
+
+test("world map skin: small and large view, with and without the quest log, paints on its own signals", function()
+    withWorldMap(function(fx)
+        local WM, T = ns.WorldMapSkin, ns.Theme
+        local map, c = fx.map, nil
+        local paints, paint = 0, WM.Paint
+        WM.Paint = function() paints = paints + 1 paint() end
+        EventRegistry:Trigger("WorldMapOnShow")
+        assert(paints == 1, "opening paints")
+        S.runTimers(true)
+        assert(paints == 2, "and once more a frame later, after Blizzard's own OnShow work")
+        c = WM.Card(map)
+        -- Large view: Blizzard switches the border, raises the map and builds crumbs again.
+        bzW(map)._frameLevel = 40
+        local crumb, art, text = bzCrumb()
+        fx.crumbs[#fx.crumbs + 1] = crumb
+        EventRegistry:Trigger("WorldMapMaximized")
+        assert(paints == 2, "not inside Blizzard's call")
+        S.runTimers(true)
+        assert(paints == 3 and c.frame._frameLevel == 40 and c.edge._frameLevel == 40, "the card follows the map's level")
+        assert(bzW(art[1]).alpha == 0 and bzW(text).font[1] == T.body, "a crumb built later is styled")
+        -- A click (a crumb, a quest, a head): one paint per frame however many buttons.
+        S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+        S.fire("GLOBAL_MOUSE_UP", "LeftButton")
+        assert(paints == 3, "not inside the click")
+        S.runTimers(true)
+        assert(paints == 4, "one paint per frame, got " .. paints)
+        -- Small view again.
+        bzW(map)._frameLevel = 12
+        EventRegistry:Trigger("WorldMapMinimized")
+        S.runTimers(true)
+        assert(c.frame._frameLevel == 12 and c.band.shown, "small view")
+        -- An addon took the title bar away (Leatrix "simple map frame"): the card starts at the
+        -- navigation bar and has no band.
+        bzW(fx.border.TitleContainer).shown = false
+        EventRegistry:Trigger("MapCanvas.MapSet")
+        S.runTimers(true)
+        local top
+        for _, p in ipairs(c.frame.points) do if p[1] == "TOP" then top = p end end
+        assert(top and top[2] == fx.nav and not c.band.shown, "card from the navigation bar down")
+        bzW(fx.border.TitleContainer).shown = true
+        EventRegistry:Trigger("MapCanvas.MapSet")
+        S.runTimers(true)
+        assert(c.band.shown and #c.frame.points == 0, "back on the whole window")
+        bzClean("after the views")
+        -- Closed: no listener stays behind, another map canvas (flight map) paints nothing.
+        EventRegistry:Trigger("WorldMapOnHide")
+        local n = paints
+        S.fire("GLOBAL_MOUSE_UP", "LeftButton")
+        S.fire("QUEST_LOG_UPDATE")
+        EventRegistry:Trigger("MapCanvas.MapSet")
+        S.runTimers(true)
+        assert(paints == n, "no painting while the map is closed")
+        WM.Paint = paint
+    end)
+    -- Without the quest log (a game rule can switch the panel off): the window alone.
+    withWorldMap(function(fx)
+        ns.WorldMapSkin.Paint()
+        bzClean("without the quest log")
+    end, true)
+end)
+
+test("world map quest log: pool rows in the tracker's language, colours stay Blizzard's, no child in the layout frame", function()
+    withWorldMap(function(fx)
+        local WM, T = ns.WorldMapSkin, ns.Theme
+        local look = ns.Config:Get("skinLook")
+        local wasDark = look.questDark
+        look.questDark = true
+        local title, objective, head = bzQuestRows()
+        fx.rows = { head, title, objective }
+        EventRegistry:Trigger("WorldMapOnShow")
+        -- Section head: its bar goes, the name in ash by the button's own font object.
+        assert(bzW(head:GetNormalTexture()).alpha == 0, "head: Blizzard's bar is gone")
+        assert(bzW(head).normalFont == T:FontObject("labelBold", "dimmer"), "head in ash")
+        assert(bzW(head.CollapseButton.Icon).vcolor[1] == T.color.dim[1], "collapse mark in smoke")
+        -- Title and objective: BoroUI's type, Blizzard's colour (difficulty; it sets it on every hover).
+        local tt, ot = bzW(title.Text), bzW(objective.Text)
+        assert(tt.font[1] == T.bodyBold and tt.tc == nil, "title semibold, colour untouched")
+        assert(ot.font[1] == T.body and ot.tc == nil, "objective in the text face, colour untouched")
+        assert(bzW(title.Checkbox.CheckMark).alpha == nil, "the track box stays Blizzard's")
+        -- Blizzard builds the list again (QUEST_LOG_UPDATE): new rows from the pools are styled.
+        local t2, o2, h2 = bzQuestRows()
+        fx.rows = { head, title, objective, h2, t2, o2 }
+        S.fire("QUEST_LOG_UPDATE")
+        assert(bzW(t2.Text).font[1] == T.bodyBold and bzW(h2:GetNormalTexture()).alpha == 0, "rows built later")
+        -- The frame around the list and its controls.
+        assert(bzW(fx.list.Background).alpha == 0 and bzW(fx.list.BorderFrame.Border).alpha == 0, "list frame art")
+        assert(bzW(fx.list.SearchBox.Left).alpha == 0 and bzW(fx.list.SearchBox).font[1] == T.body, "search box")
+        assert(bzW(fx.list.SettingsDropdown.Icon).vcolor[1] == T.color.dim[1], "settings gear in smoke")
+        -- Details: frame art, buttons, reward strip.
+        local d = fx.details
+        assert(bzW(d.BorderFrame.Border).alpha == 0, "details frame art")
+        for _, k in ipairs({ "AbandonButton", "ShareButton", "TrackButton" }) do
+            assert(bzW(d[k].Left).alpha == 0 and bzW(d[k]:GetHighlightTexture()).texture == T.bar, k)
+            assert(d[k]:GetNormalTexture() == nil, k .. " is no hot button (no gold)")
+        end
+        assert(bzW(d.BackFrame.BackButton.Left).alpha == 0, "back button")
+        assert(bzW(fx.rewards.Background).alpha == 0 and bzW(fx.rewards.Label).font[1] == T.display, "reward strip")
+        -- The list's Contents is a layout frame that measures its children and regions.
+        assert(fx.contentRegions == 0 and childrenOf(fx.contents) == 0, "nothing added to the layout frame")
+        bzClean("after the quest log")
+        look.questDark = wasDark
+    end)
 end)
 
 test("every text shown in English has a translation", function()

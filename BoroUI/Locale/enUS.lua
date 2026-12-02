@@ -733,6 +733,8 @@ T["Weltkarte öffnen"] = "Open world map"
 T["Die Zusätze gleich auf der Karte ansehen"] = "See the additions on the map right away"
 T["Auf der Karte"] = "On the map"
 T["Was BoroUI auf Blizzards Weltkarte zeichnet"] = "What BoroUI draws on Blizzard's world map"
+-- World map redesign (02.12.2026): the skin's entry.
+T["Fenster, Navigation, Knöpfe und Questlog der Weltkarte (M)"] = "Window, navigation, buttons and quest log of the world map (M)"
 T["Das Fenster der Karte verschieben: Seite „Werkzeuge“, Karte „Blizzard-Fenster ziehen“."] = "To move the map's window: page \"Tools\", card \"Drag Blizzard windows\"."
 T["Kalender: Tage und Köpfe"] = "Calendar: days and heads"
 T["Gilde & Communities: Liste, Reiter, Mitglied"] = "Guild & Communities: list, tabs, member"

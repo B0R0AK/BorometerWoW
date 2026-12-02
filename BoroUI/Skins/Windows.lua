@@ -68,38 +68,7 @@ for _, entry in ipairs(WINDOWS) do
     end)
 end
 
--- World map: the border frame (PortraitFrameTemplateMinimizable) lies over the map at HIGH strata,
--- so it only gets ring and head line, no fill. Its Bg was the window's background, so the card goes
--- on WorldMapFrame itself: regions on the frame draw under its children (map canvas, quest log,
--- navigation bar). Tested 30.11.2026: without it title, nav bar and quest log floated over the world.
-Skin:Register("WorldMap", "Blizzard_WorldMap", function()
-    local map = WorldMapFrame
-    if not Skin.IsWidget(map) then return end
-    Skin.MapPlate = ns.Theme:Plate(map, { radius = ns.Theme.radius.surface, grad = ns.Theme.grad.lift1, ring = false, lit = true })
-    local border = map.BorderFrame
-    if Skin.IsWidget(border) then
-        -- Title in the text face: addons write coordinates into it ("Cursor: … | Player: …";
-        -- wish 01.12.2026), which in Anton at 17 pt read as a shout.
-        Skin.Window(border, { fillAlpha = 0, scan = false, titleRole = "labelBold" })
-        local maxmin = border.MaxMinButtonFrame
-        if Skin.IsWidget(maxmin) then
-            Skin.SizeButton(maxmin.MaximizeButton, "max")
-            Skin.SizeButton(maxmin.MinimizeButton, "min")
-        end
-    end
-    if Skin.IsWidget(map.NavBar) then Skin.NavBar(map.NavBar) end
-    -- Quest details beside the map carry the quest background too (QuestMapFrame.DetailsFrame).
-    if Skin.HideQuestBackgrounds and Skin.IsWidget(QuestMapFrame) then
-        Skin.HideQuestBackgrounds(QuestMapFrame)
-        QuestMapFrame:HookScript("OnShow", function(self) Skin.HideQuestBackgrounds(self) end)
-        if Skin.IsWidget(QuestMapFrame.DetailsFrame) then
-            QuestMapFrame.DetailsFrame:HookScript("OnShow", function(self) Skin.HideQuestBackgrounds(self) end)
-        end
-    end
-    -- The quest log beside the map: its buttons (Back, Abandon, Share, Track), scroll bar and
-    -- search box. Only this frame is walked, never the map canvas with its pins.
-    if Skin.IsWidget(QuestMapFrame) then Skin.Scan(QuestMapFrame) end
-end)
+-- The world map has its own skin without hooks: Skins/WorldMap.lua.
 
 -- Game menu (MainMenuFrameTemplate): DialogBorder and the metal header plate. Its buttons
 -- (BigRedThreeSliceButtonTemplate: Left/Center/Right) come from a pool that InitButtons refills on

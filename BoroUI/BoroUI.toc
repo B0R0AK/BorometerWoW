@@ -78,6 +78,8 @@ Skins\ChatSpotlight.lua
 Skins\MirrorTimer.lua
 Skins\ZoneMap.lua
 Skins\EditMode.lua
+Skins\WorldMap.lua
+Skins\WorldMapQuestLog.lua
 
 Modules\Options\Widgets.lua
 Modules\Options\Tiles.lua

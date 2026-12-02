@@ -254,6 +254,11 @@ local function account(a)
     end
 end
 
+-- The hookless helpers, for other skins under the same hard limit (the world map,
+-- Skins/WorldMap.lua). Inks registered through them are painted by either skin's PaintInks.
+EM.Parts = { Ink = ink, PaintInks = paintInks, Wash = wash, Button = button, Close = close,
+    Dropdown = dropdown, EditBox = editBox, ScrollBar = scrollBar, Children = children }
+
 local function manager(m)
     card(m, 40)
     ink(m.Title, "section", C.text)
