@@ -16531,6 +16531,78 @@ test("auction house skin: paints on show, on results and after clicks; wells fol
     end)
 end)
 
+test("auctionator skin: waits for the auction house; tabs like Blizzard's, panels walked by structure; nothing written, no hook", function()
+    local AT, AP, T, PS = ns.AuctionatorSkin, ns.AuctionParts, ns.Theme, ns.PanelSkin
+    local skin = ns.Skin._byName("Auctionator")
+    assert(skin and skin.addon == "Auctionator" and ns.Skin:IsEnabled("Auctionator"), "registered for the addon, on by default")
+    assert(not AT.IsOn() and not AT.Probe(), "without Auctionator nothing happens")
+    local fx = S.auctionator(npcMk)
+    withGlobals(fx.globals, function(callbacks)
+        -- Auctionator loads at login, Blizzard's auction house on demand.
+        local oldWin = rawget(_G, "AuctionHouseFrame")
+        AuctionHouseFrame = nil
+        skin.fn()
+        assert(AT.IsOn() and not AT.Probe(), "no window yet: the skin waits")
+        -- A plain frame: other modules (window mover) meet the window at this event too.
+        local win = CreateFrame("Frame")
+        win.shown = false
+        AuctionHouseFrame = win
+        S.fire("ADDON_LOADED", "Blizzard_Other")
+        assert(not AT.Probe())
+        S.fire("ADDON_LOADED", "Blizzard_AuctionHouseUI")
+        local probe = AT.Probe()
+        assert(probe and probe.parent == win, "BoroUI's own child in the window reports show and hide")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(PS.TabState(fx.tabs[1]) == nil, "closed: nothing painted, nothing listens")
+        win.shown = true
+        probe.scripts.OnShow(probe)
+        S.runTimers(true)
+        -- Tabs at the foot: the same paint as Blizzard's three.
+        assert(PS.TabState(fx.tabs[1]).chosen and not PS.TabState(fx.tabs[4]).chosen, "the chosen tab")
+        assert(bzW(fx.tabs[2].Left).alpha == 0 and bzW(fx.tabs[2]).normalFont == T:FontObject("label", "dim"), "tab art off, inks as font objects")
+        -- Shopping: controls recognised by what they are made of.
+        assert(bzW(fx.search.Left).alpha == 0 and bzW(fx.search).font[1] == T.body, "search field")
+        assert(bzW(fx.searchButton.Left).alpha == 0 and fx.searchButton:GetNormalTexture() == nil, "a quiet button")
+        assert(bzW(fx.check:GetCheckedTexture()).vcolor[1] == T.color.gold[1], "check in gold")
+        assert(bzW(fx.dropdown.Background).alpha == 0, "dropdown")
+        assert(bzW(fx.goldLabel).tc[1] == T.color.text[1], "gold label ink becomes text ink")
+        assert(bzW(fx.inset.Bg).alpha == 0 and bzW(fx.inset.NineSlice).alpha == 0, "inset art invisible")
+        assert(bzW(fx.headArt).alpha == 0 and bzW(fx.head.Arrow).alpha == nil and bzW(fx.head.Arrow).vcolor[1] == T.color.dim[1], "column head")
+        assert(bzW(fx.row:GetNormalTexture()).alpha == 0 and bzW(fx.row.SelectedHighlight).texture == T.bar, "result row")
+        assert(#callbacks[fx.resultsBox] == 1 and #callbacks[fx.listsBox] == 1, "rows through the ScrollBoxes' callback registry")
+        assert(bzW(fx.listRow.Bg).alpha == 0 and bzW(fx.listRow.Selected).texture == T.bar and bzW(fx.listRow.Text).font[1] == T.body,
+            "a row of the shopping lists column")
+        assert(bzW(fx.listsBar.Backplate).alpha == 0, "scroll bar")
+        assert(PS.TabState(fx.miniTab1).chosen and not PS.TabState(fx.miniTab2).chosen, "the small tabs over the lists")
+        assert(bzW(fx.forbidden.Bg).alpha == nil, "a forbidden frame is passed over")
+        -- Selling is hidden: not walked until Blizzard shows it.
+        assert(bzW(fx.post.Left).alpha == nil, "a hidden panel is not walked")
+        fx.kit.select(fx.tabs[1], false)
+        fx.kit.select(fx.tabs[2], true)
+        bzW(fx.shopping).shown = false
+        bzW(fx.selling).shown = true
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(PS.TabState(fx.tabs[2]).chosen and not PS.TabState(fx.tabs[1]).chosen, "the choice follows after the click")
+        assert(fx.post:GetNormalTexture() ~= nil and bzW(fx.post:GetDisabledTexture()).alpha == 0, "Post is the one hot button")
+        assert(fx.skip:GetNormalTexture() == nil and bzW(fx.skip.Left).alpha == 0, "Skip is a quiet button")
+        assert(bzW(fx.square.EmptySlot).alpha == 0 and bzW(fx.square.Icon).texCoord[1] == 0.08, "item square of the bag view")
+        assert(bzW(fx.square.IconBorder).alpha == nil and bzW(fx.square.IconBorder).vcolor == nil, "its quality border stays")
+        -- Closed again: nothing listens.
+        win.shown = false
+        probe.scripts.OnHide(probe)
+        local paints, paint = 0, AT.Paint
+        AT.Paint = function() paints = paints + 1 end
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        AT.Paint = paint
+        assert(paints == 0, "closed: nothing listens")
+        AuctionHouseFrame = oldWin
+        bzClean("auctionator skin")
+    end)
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

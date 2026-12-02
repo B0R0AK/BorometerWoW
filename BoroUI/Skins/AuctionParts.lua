@@ -91,6 +91,10 @@ function AP.Row(row)
         local h = row.HighlightTexture or (type(row.GetHighlightTexture) == "function" and row:GetHighlightTexture())
         glow(h, C.pickWash, true)
         glow(row.SelectedHighlight, C.tint, true)
+        -- Rows Auctionator builds itself (shopping lists, recent searches): Bg, Highlight, Selected.
+        if CS.IsTexture(row.Bg) then row.Bg:SetAlpha(0) end
+        glow(row.Highlight, C.pickWash, true)
+        glow(row.Selected, C.tint, true)
     end
     local own = row.Text
     if isWidget(own) and type(own.SetFont) == "function" then own:SetFont(Theme.body, Theme.fs.sm, Theme:Flags("")) end

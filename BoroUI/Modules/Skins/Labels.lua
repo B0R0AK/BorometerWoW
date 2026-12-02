@@ -88,6 +88,7 @@ ns.SkinLabels = {
 
         DamageMeter = { "Blizzard Damage Meter", "Addons", "Blizzards Meter (Seite „Damage Meter“)" },
         Baganator = { "Baganator", "Addons", "Die Taschen von Baganator" },
+        Auctionator = { "Auctionator", "Addons", "Die Reiter von Auctionator im Auktionshaus" },
         ForeverDungeonJournal = { "Forever Dungeon Journal", "Addons", "Das Dungeonjournal für WoW Forever" },
         Questie = { "Questie", "Addons", "Fenster und Tracker von Questie" },
         ForeverWisp = { "ForeverWisp", "Addons", "Das Fenster des Wegführers" },

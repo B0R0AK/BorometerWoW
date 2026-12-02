@@ -1599,6 +1599,59 @@ function S.auctionHouse(mk)
     return fx
 end
 
+-- Auctionator (third-party) inside Blizzard's auction house: tab buttons from Blizzard's template
+-- and two panels built from the controls its tabs use.
+function S.auctionator(mk)
+    local k = npcKit(mk)
+    local fx = { kit = k, globals = k.globals }
+    local function children(f, list)
+        mk.w(f).GetChildren = function() return unpack(list) end
+        return f
+    end
+    local function kind(p, name)
+        mk.w(p).IsObjectType = function(_, q) return q == name end
+        return p
+    end
+    fx.tabs = {}
+    for i, name in ipairs({ "Shopping", "Selling", "Cancelling", "Auctionator" }) do
+        fx.tabs[i] = k.g("AuctionatorTabs_" .. name, k.tab(i == 1, name))
+    end
+    -- Shopping: search field, buttons, results listing, an inset, the lists column.
+    fx.search = kind(mk.frame("EditBox", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex() }), "EditBox")
+    fx.searchButton = k.panelButton("Search")
+    fx.row = mk.button("Button", { HighlightTexture = mk.tex(), SelectedHighlight = mk.tex() }, { "Normal" })
+    fx.head = mk.button("Button", { Arrow = mk.tex() })
+    fx.headArt = mk.tex()
+    mk.art(fx.head, { fx.headArt, fx.head.Arrow })
+    fx.resultsBox = k.scrollBox({ fx.row })
+    fx.listing = mk.frame("Frame", { HeaderContainer = children(mk.frame("Frame"), { fx.head }),
+        ScrollArea = mk.frame("Frame", { ScrollBox = fx.resultsBox, ScrollBar = k.scrollBar() }),
+        ResultsText = k.text("Nothing", 1, 0.82, 0) })
+    fx.inset = mk.frame("Frame", { Bg = mk.tex(), NineSlice = mk.frame("Frame") })
+    fx.listRow = mk.button("Button", { Bg = kind(mk.tex(), "Texture"), Highlight = kind(mk.tex(), "Texture"),
+        Selected = kind(mk.tex(), "Texture"), Text = k.text("My list") })
+    fx.listsBox = k.scrollBox({ fx.listRow })
+    fx.listsBar = k.scrollBar()
+    fx.lists = children(mk.frame("Frame", { ScrollBox = fx.listsBox, ScrollBar = fx.listsBar }), { fx.listsBox, fx.listsBar })
+    fx.miniTab1, fx.miniTab2 = k.tab(true, "Lists"), k.tab(false, "Recents")
+    fx.check = kind(mk.button("CheckButton", nil, { "Normal", "Pushed", "Highlight", "Checked" }), "CheckButton")
+    fx.dropdown = k.dropdown()
+    fx.forbidden = mk.frame("Frame", { NineSlice = mk.frame("Frame"), Bg = mk.tex() })
+    mk.w(fx.forbidden).IsForbidden = function() return true end
+    fx.goldLabel = k.text("Search", 1, 0.82, 0)
+    fx.options = mk.art(children(mk.frame("Frame"), { fx.search, fx.searchButton, fx.check, fx.dropdown }), { fx.goldLabel })
+    fx.shopping = k.g("AuctionatorShoppingFrame", children(mk.frame("Frame"),
+        { fx.options, fx.listing, fx.inset, fx.lists, fx.miniTab1, fx.miniTab2, fx.forbidden }))
+    mk.w(fx.shopping).shown = true
+    -- Selling: an item square of the bag view, the post button.
+    fx.square = mk.button("Button", { Icon = kind(mk.tex(), "Texture"), EmptySlot = mk.tex(), IconBorder = mk.tex(), Text = k.text("20") })
+    fx.post, fx.skip = k.panelButton("Post"), k.panelButton("Skip")
+    fx.sale = children(mk.frame("Frame", { PostButton = fx.post, SkipButton = fx.skip }), { fx.post, fx.skip })
+    fx.selling = k.g("AuctionatorSellingFrame", children(mk.frame("Frame"), { fx.sale, fx.square }))
+    mk.w(fx.selling).shown = false
+    return fx
+end
+
 -- Baganator (third-party): its public skin interface and one region of every kind it reports.
 function S.baganator(mk, current)
     local k = npcKit(mk)
