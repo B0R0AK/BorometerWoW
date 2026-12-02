@@ -3,8 +3,8 @@ local L = ns.L
 
 -- Borometer's settings window (wish 30.11.2026: one window, categories in a sidebar): left the
 -- wordmark and the pages, right the page with its head and a scrolling body. Pages are built on
--- first use; the option dialogs of the modules (meter, minimap, unit frames, XP bar, skins) are
--- embedded as pages (UI.Embed), the other pages are built here as cards (sheet).
+-- first use; most pages are sheets with a head (Options/PageHead.lua) in files of their own, the
+-- small ones are built here; a dialog that is not a sheet is embedded as a page (UI.Embed).
 -- /bm, the addon compartment, the minimap button and every /bm <page> open it.
 local Settings = {}
 ns.Settings = Settings
