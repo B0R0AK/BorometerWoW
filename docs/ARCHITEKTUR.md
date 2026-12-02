@@ -96,3 +96,7 @@ Kritik nach DESIGN.md: Das Spiel-UI wirkte wie eine Vorlage (Rahmen um jedes Fel
 - Raster: Designer-Elemente kennen `growY` (`down` | `up`), die Reihen ergeben sich aus `max` und `perRow`. `groupdebuffs`/`groupbuffs` haben `rows` und `grow`; `max` zählt die Symbole einer Reihe. Seite `above` hängt die Reihe über das Gruppenfenster, `PlaceInGroup` lässt dafür Platz (`GroupAuras.RoomAbove`).
 - Klassenressource „frei“ (`ownframes.classPowerPos = "free"`): der Halter hängt in einem eigenen Anker `Unit_classpower` (Verschiebemodus, Seite `ownframes` über das Präfix `Unit_`, auch in Profilkopien); sonst am Spielerfenster wie bisher.
 
+
+### Basisprofile nach Vorlagenbildern (02.12.2026)
+- `Modules/Welcome/Welcome.lua`: Plätze je Rolle in `W.ROLE_PLACES` (Schaden und Tank teilen `W.PLACES`, Heiler `W.HEALER_PLACES`), `W.Places(role, w, h)` rechnet sie beim Wählen aus der Größe von UIParent (`fy` = Anteil der Höhe). Raid-Stufen (`raid.tiers`, `frames.raid20/30/40`) und ihre Plätze `Unit_raid20/30/40`, `Unit_raid` gehören zum Preset.
+- Neue Einstellungen der Einheitenfenster: `ownframes.nameColor` (`text` | `class`, nur Spieler, Klasse erst nach `ns.IsPlain`), feste Farbe `dark` (`C.ridge`), `frames[<key>].text` als eigener Lebenstext je Fenster vor `ownframes.text`.
