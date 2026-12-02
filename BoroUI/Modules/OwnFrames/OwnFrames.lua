@@ -72,6 +72,9 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     -- Threat (wish 01.12.2026, "Aggro auf Einheitenfenster sehen"): a coloured edge in Blizzard's
     -- threat colours (yellow, orange, red).
     threat = true,
+    -- Threat edge on target, focus, target of target and boss (the player's threat on the enemy).
+    -- Off by default (wish 02.12.2026: "Beim Zielfenster muss keine Aggro-Umrandung sein").
+    threatEnemy = false,
     -- Phase A (wishes 02.12.2026, Status.lua and ClassPower.lua): tooltip on mouse over (also in
     -- combat), "Tot"/"Geist" instead of health, symbols for resurrection, summon and phase, a light
     -- edge on the current target and a hover edge (party, boss), Blizzard's class resources and
@@ -303,10 +306,21 @@ end
 local function updateThreat(f)
     local edge = f.threatEdge
     if not edge then return end
-    if cfg().threat == false or not UnitExists(f.unit) then f.threatLast = nil edge:Hide() return end
     local who, mob = threatUnits(f)
+    local off = cfg().threat == false or not UnitExists(f.unit) or (mob and not cfg().threatEnemy)
+    if off then
+        if f.threatLast and M.RoundThreat then M.RoundThreat(f, nil) end
+        f.threatLast = nil
+        edge:Hide()
+        return
+    end
     local status = who and UnitThreatSituation and UnitThreatSituation(who, mob)
-    if not plain(status) or status <= 0 then f.threatLast = nil edge:Hide() return end
+    if not plain(status) or status <= 0 then
+        if f.threatLast and M.RoundThreat then M.RoundThreat(f, nil) end
+        f.threatLast = nil
+        edge:Hide()
+        return
+    end
     -- Paint only on a change (the pass runs up to ten times a second in combat).
     if f.threatLast == status and edge:IsShown() then return end
     f.threatLast = status
@@ -317,6 +331,9 @@ local function updateThreat(f)
     for _, p in ipairs(edge.plates) do p:SetRing(c) end
     -- Blizzard's design shows Blizzard's glow atlas instead of the rings (Styles.lua).
     if edge.flash then edge.flash:SetVertexColor(r, g, b, 1) end
+    -- Round design: the colour goes onto the portrait ring and the bar edges, not a square box
+    -- around the whole frame (tested 02.12.2026: the box did not fit the round frame).
+    if M.RoundThreat and M.RoundThreat(f, c) then edge:Hide() return end
     edge:Show()
 end
 M.UpdateThreat = updateThreat

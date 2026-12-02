@@ -1628,6 +1628,25 @@ test("own unit frames: threat edge in Blizzard's colours, off without threat, se
     S.threat = nil
 end)
 
+test("own unit frames: no threat edge on the target unless switched on (wish 02.12.2026)", function()
+    local OF = ns.OwnFramesModule
+    local c = ns.Config:Get("ownframes")
+    local t = BorometerUnit_target
+    local old, oldUnit = S.canAttack, t.unit
+    S.canAttack, S.threat = true, 3
+    S.unitExists = S.unitExists or {}
+    S.unitExists.target = true
+    OF.UpdateThreat(t)
+    assert(t.threatEdge.shown ~= true, "enemy target: no edge by default")
+    c.threatEnemy = true
+    OF.UpdateThreat(t)
+    assert(t.threatEdge.shown, "switched on: edge on the target")
+    c.threatEnemy = false
+    OF.UpdateThreat(t)
+    assert(t.threatEdge.shown == false, "switched off again")
+    S.canAttack, S.threat, S.unitExists.target = old, nil, nil
+end)
+
 test("own unit frames: debuffs beside each party row from Blizzard's aura container", function()
     local GA = ns.OwnFramesModule.GroupAuras
     local h = GA._holders.debuffs.party2
@@ -3870,6 +3889,16 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     assert(f.health.barTexture == shape.fill and f.health:GetStatusBarTexture().slice[1] == shape.margin, "round fill")
     assert(f.health.lane.texture == shape.fill and f.health.lane.slice[1] == shape.margin, "round lane")
     assert(f.plate.fill.shown == false and f.spark.shown == false, "no plate, no straight light edge")
+    -- Threat: the ring and the bar edges take the colour, no square box (tested 02.12.2026).
+    S.threat = 3
+    OF.UpdateThreat(f)
+    assert(f.threatEdge.shown == false, "round: no square threat box")
+    assert(r.rim.vcolor and r.rim.vcolor[1] == f.threatColor[1] and r.rim.vcolor[2] == f.threatColor[2], "ring in threat colour")
+    S.threat = 0
+    OF.UpdateThreat(f)
+    local hi = ns.Theme.color.ctlEdgeHi
+    assert(r.rim.vcolor[1] == hi[1] and r.rim.vcolor[2] == hi[2], "ring back to metal")
+    S.threat = nil
     local gt = OF.Geometry("target")
     assert(gt.mirror and gt.portraitX > gt.barX, "target: portrait on the right, like Blizzard's")
     assert(OF.Geometry("tot").portrait > 0, "small frames round too")

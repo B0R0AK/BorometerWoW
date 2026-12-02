@@ -102,6 +102,18 @@ local function applyRound(f, g, on)
     end
 end
 
+-- Threat in the round design: the portrait rim and the bar edges take the threat colour (nil:
+-- back to their own). Returns true when the frame is round (the square edge then stays hidden).
+function OF.RoundThreat(f, c)
+    local r = f.roundParts
+    if not (r and r.on) then return false end
+    local rim = c or C.ctlEdgeHi
+    r.rim:SetVertexColor(rim[1], rim[2], rim[3], 1)
+    local ec = c or C.ctlEdge
+    for _, e in pairs(r.edges or {}) do e:SetVertexColor(ec[1], ec[2], ec[3], c and 1 or (ec[4] or 1)) end
+    return true
+end
+
 -- After OwnFrames' layout: dress the frame for its design, undo the other one.
 function OF.LayoutStyle(f, o, g, S)
     local round = (S.round and g.round) and true or false

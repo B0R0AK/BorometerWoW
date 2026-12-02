@@ -738,6 +738,7 @@ T["Der Text ist beschädigt oder unvollständig."] = "The text is damaged or inc
 T["Dieser Client kann keine Profile kodieren."] = "This client cannot encode profiles."
 T["Export fehlgeschlagen."] = "Export failed."
 T["Aggro als farbiger Rand (gelb, orange, rot)"] = "Threat as a coloured edge (yellow, orange, red)"
+T["Aggro auch an Ziel, Fokus und Boss zeigen"] = "Show threat on target, focus and boss too"
 T["Debuffs an der Gruppe"] = "Debuffs on the party"
 T["Debuffs an der Gruppe zeigen"] = "Show debuffs on the party"
 T["Nur Debuffs, die ich entfernen kann"] = "Only debuffs I can dispel"

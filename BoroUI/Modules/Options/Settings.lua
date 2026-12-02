@@ -855,6 +855,7 @@ local function buildOwnFrames()
     s.check("Heilvorhersage: eingehende Heilung (eigene kräftiger) und Heilabsorption", og("healPrediction"),
         os_("healPrediction"), apply)
     s.check("Aggro als farbiger Rand (gelb, orange, rot)", og("threat"), os_("threat"), apply)
+    s.check("Aggro auch an Ziel, Fokus und Boss zeigen", og("threatEnemy"), os_("threatEnemy"), apply)
 
     -- Textures and colours of every layer (wish 01.12.2026: "Texturen der Einheitenfenster,
     -- Schilde, Absorbschilde, Leben, Hintergrund").
