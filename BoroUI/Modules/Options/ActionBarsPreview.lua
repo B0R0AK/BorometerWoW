@@ -24,9 +24,11 @@ local function sample(parent, spec)
     b.icon = b:CreateTexture(nil, "BACKGROUND")
     b.icon:SetAllPoints(b)
     if spec.icon then b.icon:SetTexture(spec.icon) else b.icon:Hide() end
-    b.HotKey = b:CreateFontString(nil, "OVERLAY")
-    b.Count = b:CreateFontString(nil, "OVERLAY")
-    b.Name = b:CreateFontString(nil, "OVERLAY")
+    -- With a font object from the start: SetText on a font string without a font is an error in the
+    -- client (the page stayed empty, tested 02.12.2026); Skins/ActionText.lua sets BoroUI's faces after.
+    b.HotKey = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.Count = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.Name = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     b.Count:SetText(spec.count or "")
     b.Name:SetText(spec.name and L(spec.name) or "")
     b.spec = spec

@@ -49,7 +49,13 @@ function widget:SetFrameLevel(l) self._frameLevel = l end
 function widget:GetNumRegions() return 0 end
 function widget:GetRegions() end
 function widget:IsObjectType() return false end
-function widget:CreateFontString() local r = S.newWidget(); r.parent = self; return r end
+-- A font string of the real client has no font until a template, SetFont or SetFontObject gives one;
+-- SetText without one is an error ("Font not set"; an empty settings page, tested 02.12.2026).
+function widget:CreateFontString(_, _, template)
+    local r = S.newWidget(); r.parent = self
+    r.bareFontString = template == nil
+    return r
+end
 function widget:CreateTexture(_, _, _, sub)
     -- The engine allows sublevels -8..7 only (an error in the game, 01.12.2026).
     if sub ~= nil and (sub < -8 or sub > 7) then error("CreateTexture(): Sublevel must be between -8 and 7", 2) end
@@ -58,6 +64,9 @@ end
 function widget:GetParent() return self.parent end
 function widget:SetParent(p) self.parent = p end
 function widget:SetText(t)
+    if self.bareFontString and not self.font and not self.fontObject then
+        error("FontString:SetText(): Font not set", 2)
+    end
     -- EditBox:SetText is AllowedWhenUntainted: a secret from addon code raises in the client.
     if self.kind == "EditBox" and issecretvalue and issecretvalue(t) then error("EditBox:SetText with a secret value", 2) end
     self.text = t

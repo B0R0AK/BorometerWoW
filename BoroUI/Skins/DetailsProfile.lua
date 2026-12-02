@@ -39,23 +39,25 @@ function P.Exists()
     return ok and type(prof) == "table"
 end
 
--- The template's windows with today's skin over them: what the skin sets (instance_cprops of
--- Skins/Details.lua) wins, merged the way Details merges a skin into a window (frames/window_main.lua
--- ChangeSkin: tables of the second level key by key, deeper tables whole). So the profile matches the
--- skin of this BoroUI version, also its "Hintergrund" setting, and keeps the rest of the template
--- (place, row texts, toolbar, automation).
+-- The template's windows: the owner's own look as exported (row height 30, no symbols, clear
+-- ground). The skin's values (instance_cprops of Skins/Details.lua) only fill keys the template does
+-- not carry, two levels deep like Details' own merge (frames/window_main.lua ChangeSkin).
 function P.Windows()
     local data = ns.DetailsProfileData
     local skin = ns.DetailsSkin and ns.DetailsSkin.SkinTable and ns.DetailsSkin.SkinTable()
     local cprops = skin and skin.instance_cprops or {}
     local out = {}
     for i, w in ipairs(data.instances) do
+        -- The skin's values only fill what the template leaves open: the template is the owner's
+        -- own look (row height 30, no symbols, clear ground; his word 02.12.2026) and wins.
         local win = copy(w)
         for k, v in pairs(cprops) do
             if type(v) == "table" then
                 if type(win[k]) ~= "table" then win[k] = {} end
-                for k2, v2 in pairs(v) do win[k][k2] = copy(v2) end
-            else
+                for k2, v2 in pairs(v) do
+                    if win[k][k2] == nil then win[k][k2] = copy(v2) end
+                end
+            elseif win[k] == nil then
                 win[k] = v
             end
         end

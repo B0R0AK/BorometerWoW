@@ -7356,10 +7356,14 @@ test("Details profile: created on the second click, through Details' profile API
     assert(#prof.instances == 2, "two windows")
     local w1 = prof.instances[1]
     local cp = ns.DetailsSkin.SkinTable().instance_cprops
-    assert(w1.skin == "BoroUI" and w1.row_info.height == cp.row_info.height and w1.titlebar_height == cp.titlebar_height,
-        "today's skin wins over the template")
-    assert(w1.bg_alpha == ns.Config:Get("detailsskin").ground, "the ground setting of BoroUI")
-    assert(w1.row_info.texts[1].font.face == ns.Theme.bodyBold, "row texts of the skin")
+    -- The owner's word (02.12.2026): his values hold, the skin only fills what the template leaves open.
+    assert(w1.skin == "BoroUI" and w1.row_info.height == 30 and w1.row_info.no_icon == true and w1.titlebar_height == 20,
+        "the template wins over the skin: row height 30, no symbols")
+    assert(w1.bg_alpha == 0 and w1.row_info.font_size == 12, "clear ground, the template's type size")
+    assert(cp.row_info.height ~= 30, "the skin's own value differs (so the line above proves the order)")
+    for k, v in pairs(cp) do
+        if type(v) ~= "table" then assert(w1[k] ~= nil, "the skin fills what the template leaves open: " .. k) end
+    end
     assert(w1.row_info.percent_type ~= nil and w1.__pos and w1.__pos.normal and w1.__snap, "the rest of the template stays (place, links)")
     assert(st.applied[1].name == "BoroUI" and st.applied[1].noSave == false, "switched; Details saves the old profile first")
     assert(st.applied[1].installed == "BoroUI", "the skin was in Details' list before the switch")
