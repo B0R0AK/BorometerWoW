@@ -963,8 +963,11 @@ PAGES = {
         module = "DamageMeterSkin", addons = {},
         areaOf = function(id) return ns.MeterOptions and ns.MeterOptions.AreaOf(id) end },
     { header = "Karte und Welt", icon = "compass" },
-    { "minimap", "Minimap", "Form, Kopfleiste, Knöpfe", function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end ,
-        module = "Minimap", addons = { "SexyMap", "BasicMinimap", "ElvUI" } },
+    -- Minimap (redesign 02.12.2026): Minimap/Options.lua on the sheet with head and areas.
+    { "minimap", "Minimap", "Form und Größe, Kopfleiste, Knöpfe, Zoom",
+        function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end,
+        module = "Minimap", addons = { "SexyMap", "BasicMinimap", "ElvUI" },
+        areaOf = function(id) return ns.MinimapOptions and ns.MinimapOptions.AreaOf(id) end },
     { "worldmap", "Weltkarte", "Dungeon-Eingänge und Wege in andere Gebiete", buildWorldMap,
         module = "MapExtras", addons = {} },
     { "questtracker", "Quest-Tracker", "Eigener Tracker und Blizzards Tracker", buildQuestTracker ,

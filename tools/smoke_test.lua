@@ -2472,6 +2472,61 @@ test("Damage Meter: page on the sheet, head with the row designer as the hot til
     BorometerSettings:Hide()
 end)
 
+-- No choice or dropdown of a sheet page runs past its card.
+local function insideCards(f, key)
+    for _, it in ipairs(f.items) do
+        local o = it.obj
+        if (o.isChoice or o.label) and it.x and o.GetWidth then
+            assert(it.x + o:GetWidth() <= f.inner, key .. ": control past the card (" .. it.x .. " + " .. o:GetWidth() .. ")")
+        end
+    end
+end
+-- The settings search: the entry of its index for an English label on a page (Search shows the
+-- best nine; a common word like "Per line" has more).
+local function hitOn(key, text)
+    for _, e in ipairs(ns.Settings.BuildIndex()) do
+        if e.key == key and not e.isPage and e.text == text then return e end
+    end
+end
+
+test("Minimap: page on the sheet, head with switch and tiles, areas by part of the map", function()
+    local St, P = ns.Settings, ns.MinimapOptions
+    local f = pageCheck("minimap", P, "head", { "Place and style", "Zone name", "Clock" })
+    assert(not f.embedded, "built on the sheet, not embedded")
+    assert(f.tiles.move.title.text == "Move minimap" and f.tiles.tray and not f.tiles.move.hot and not f.tiles.tray.hot,
+        "move and tray tiles, none hot")
+    insideCards(f, "minimap")
+    local o = ns.Config:Get("minimap")
+    -- Short labels: "Größe" in the card of the zone name, the own frame and the tray.
+    f.SetArea("shape")
+    local size0 = o.mapSize
+    assert(press(control(f, "shape", "Size"), "+"), "map size stepper")
+    assert(o.mapSize == size0 + 10, "map size changed")
+    o.mapSize = size0
+    -- A switch of Blizzard's head items.
+    local hit = hitOn("minimap", "Show zone name")
+    assert(hit and hit.page:find("Header"), "hit names its area: " .. tostring(hit and hit.page))
+    St:GoTo(hit)
+    assert(f.area == "head" and hit.obj:IsShown(), "search opened the header area")
+    hit.obj.scripts.OnClick(hit.obj)
+    assert(o.show.zone == false, "zone name off")
+    hit.obj.scripts.OnClick(hit.obj)
+    assert(o.show.zone ~= false, "zone name on again")
+    -- The tray's columns use the same word as the other pages.
+    hit = hitOn("minimap", "Per line")
+    assert(hit, "tray columns found")
+    St:GoTo(hit)
+    assert(f.area == "buttons", "search opened the buttons area")
+    hit = hitOn("minimap", "Dimmed")
+    St:GoTo(hit)
+    assert(f.area == "zoom", "search opened zoom and visibility")
+    -- Right click "Alle Einstellungen" on the map's mover.
+    assert(St.AreaOf("minimap", "Minimap") == "shape")
+    St:Open("minimap", St.AreaOf("minimap", "Minimap"))
+    assert(f.area == "shape", "opened on shape and size")
+    BorometerSettings:Hide()
+end)
+
 test("settings widgets: buttons keep their ring on cards, no choice runs past its card", function()
     local UI = ns.UI
     local b = UI.Button(UIParent, "Zurücksetzen", 100)
