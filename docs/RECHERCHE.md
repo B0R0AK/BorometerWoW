@@ -404,6 +404,26 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | W13 | Skin aus (Seite „Fenster und Skins“, /reload): Blizzards Karte unverändert; Schilder weiter in ihrem Stil | Schalter |
 | W14 | Fenster ziehen (`WindowMover`): Karte an der Titelleiste ziehbar wie bisher; das Modul setzt weiter `HookScript` auf die Karte. Zeigt `taint.log` hier etwas, die Karte aus dessen Liste nehmen | Werkzeuge → Blizzard-Fenster ziehen |
 
+## Weltkarte Paket 1: Scheiben, Koordinaten, Wegpunkt, Größe, Notizen (02.12.2026): belegt und im Spiel prüfen
+
+**Belegt im Forever-Quelltext (1.60.1)**
+- Koordinaten: Blizzards eigenes Feld (`WorldMapCoordsPanelMixin`, CVars `worldMapShowPlayerCoords`, `worldMapShowCursorCoords`, `coordsByTenths`, höchstens eine Nachkommastelle). `MapCanvasScrollControllerMixin:NormalizeUIPosition` ist die Formel, die BoroUI am eigenen Rahmen nachrechnet.
+- Wegpunkt: `C_Map.CanSetUserWaypointOnMap`, `SetUserWaypoint`, `ClearUserWaypoint`, `HasUserWaypoint` (`MapDocumentation.lua`), `UiMapPoint.CreateFromCoordinates`, `C_SuperTrack.SetSuperTrackedUserWaypoint`; Blizzards Aufrufer `WaypointLocationDataProvider.lua`. `Enum.GameRule.WorldMapTrackingPinDisabled` nimmt Blizzards Pin-Knopf weg. `ChatFrameUtil.ImportAllListsToHash` läuft vor jedem Befehl; `hash_SlashCmdList` hält einen Eintrag bis `/reload`.
+- Größe: `UIParentPanelManager.lua` teilt die Versätze eines Panels durch `frame:GetScale()`; `WorldMapFrame` hat kein `checkFit`; `UpdateMaximizedSize` rechnet in den Einheiten der Karte. `WorldMapMaximized`/`WorldMapMinimized` feuern am Anfang von `Maximize`/`Minimize`.
+- Durchsicht: `PlayerMovementFrameFader` setzt `frame:SetAlpha(...)` in jedem Bild, sobald der Spieler sich bewegt; die 0,5 steht fest in Blizzards Aufruf; CVar `mapFade`.
+
+| # | Frage | Wie prüfen |
+|---|---|---|
+| WP1 | Erstes Öffnen einer neuen Zone ohne Ruckler; die Schilder der Nachbargebiete erscheinen kurz danach, beim zweiten Öffnen sofort; Karte während der Suche schließen oder die Zone wechseln: kein Fehler, keine falschen Schilder | mehrere Zonen, `/boro map` |
+| WP2 | Angedockte Zonenkarte: Blizzards Optionen (Sperren, Deckkraft) bleiben nach `/reload`, wie im Spiel gesetzt | Zonenkarte, Rechtsklick-Menü |
+| WP3 | Koordinatenzeile: Spieler stimmt mit Blizzards Feld überein; Mauszeiger stimmt in kleiner und großer Karte, bei jedem Zoom und bei skalierter kleiner Karte; in Instanzen „–“ ohne Fehler; außerhalb der Karte kein Mauswert; kein Takt bei geschlossener Karte (`/boro perf`) | Karte, zoomen, Instanz |
+| WP4 | `/boro way 45.2 61.8`, mit Komma, mit Gebietsname (auch mehrdeutig) und Karten-ID; der Pin erscheint, der Pfeil führt hin, `clear` entfernt ihn; in Instanzen und auf Karten ohne Wegpunkt die passende Meldung. Gilt in Forever die Spielregel `WorldMapTrackingPinDisabled`? Dann meldet BoroUI das und setzt nichts | Chat |
+| WP5 | `/way`: frei → BoroUIs Befehl; mit TomTom oder einem anderen Addon, das `/way` hat → dessen Befehl bleibt; Schalter aus → nach `/reload` weg | mit und ohne zweites Addon |
+| WP6 | Größe der kleinen Karte 60–140 %: Karte sitzt richtig im Panel-Layout, Mauszeiger und Klicks auf Pins treffen; Maximieren → 100 %, passt auf den Schirm; Minimieren → wieder skaliert; im Kampf geändert: wirkt nach dem Kampf; **Taint:** danach Karte im Kampf öffnen, kein „Aktion blockiert“ (`SetScale` aus Addon-Code an einem Panel) | Regler, M im Kampf, `taint.log` |
+| WP7 | „Durchsichtig beim Laufen“: Schalter folgt Blizzards Einstellung und umgekehrt | Seite, Blizzards Optionen |
+| WP8 | Notizen: Knopf, Befehl und Alt+Klick setzen an der richtigen Stelle; Symbol bleibt beim Zoomen am Ort; Menü (Wegpunkt, Umbenennen, Löschen mit Rückfrage) und Esc; Alt+Klick löst an Blizzards Karte nichts Unerwünschtes aus (Kartenwechsel durch den Linksklick?); Notizen auf einem zweiten Charakter und nach Profilwechsel vorhanden | Karte, zweiter Charakter |
+| WP9 | Liste auf der Seite „Weltkarte“: Zeigen öffnet die richtige Karte (nicht im Kampf), Löschen entfernt Zeile und Symbol | Seite |
+
 ## Charakterfenster: Skin ohne Haken, Haltbarkeit, Set-Leiste, Betrachten (02.12.2026): belegt und im Spiel prüfen
 
 **Belegt im Forever-Quelltext (1.60.1, Build 71139)**
