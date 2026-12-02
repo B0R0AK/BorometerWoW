@@ -513,7 +513,7 @@ end
 local function hideBlizzard()
     local manager = StatusTrackingBarManager
     if not manager then return end
-    manager:UnregisterAllEvents()
+    ns.QuietEvents(manager)
     manager:Hide()
     manager:HookScript("OnShow", manager.Hide)
 end

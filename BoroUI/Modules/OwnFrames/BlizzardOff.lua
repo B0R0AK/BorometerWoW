@@ -41,8 +41,8 @@ local function quietOne(f)
     if not isWidget(f) or keep(f) then return false end
     if type(f.IsForbidden) == "function" and f:IsForbidden() then return false end
     if type(f.UnregisterAllEvents) ~= "function" then return false end
-    f:UnregisterAllEvents()
-    quiet[f] = true
+    -- A frame that forbids it keeps its events; its children are still tried.
+    if ns.QuietEvents(f) then quiet[f] = true end
     return true
 end
 

@@ -346,7 +346,7 @@ local off, hiddenParent, makeInvisible = {}, nil, nil
 local function hideOne(f)
     if not ns.Skin.IsWidget(f) or off[f] then return end
     off[f] = true
-    f:UnregisterAllEvents()
+    ns.QuietEvents(f)
     f:SetParent(hiddenParent)
     makeInvisible(f)
 end

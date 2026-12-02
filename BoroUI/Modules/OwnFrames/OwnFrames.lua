@@ -1227,7 +1227,7 @@ local function disableBlizzard()
     hidden = hidden or CreateFrame("Frame", nil, UIParent)
     hidden:Hide()
     if ns.Skin.IsWidget(PlayerFrame) then
-        PlayerFrame:UnregisterAllEvents()
+        ns.QuietEvents(PlayerFrame)
         PlayerFrame:SetParent(hidden)
         -- Blizzard's class resources and totems come back under BoroUI's player frame (ClassPower.lua).
         if M.ClassPower and frames.player then M.ClassPower.Adopt(frames.player, hidden) end

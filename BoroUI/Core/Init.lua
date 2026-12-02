@@ -7,6 +7,14 @@ ns.version = C_AddOns and C_AddOns.GetAddOnMetadata(ADDON, "Version") or "dev"
 ns.IsSecret = issecretvalue or function() return false end
 -- A usable plain value: not secret and not nil. The secret test comes first, a secret must never
 -- be compared, not even with nil (02.12.2026: five modules had their own copy the other way round).
+-- Takes a Blizzard frame's events away, where the client allows it. Some frames forbid that to
+-- addons ("Function call not permitted due to forbidden aspect 'EventRegistrations'", reported
+-- 02.12.2026: it stopped the whole start of the unit frames); those simply keep their events.
+function ns.QuietEvents(f)
+    if type(f) ~= "table" or type(f.UnregisterAllEvents) ~= "function" then return false end
+    return (pcall(f.UnregisterAllEvents, f)) and true or false
+end
+
 function ns.IsPlain(v) return not ns.IsSecret(v) and v ~= nil end
 
 -- A deep copy of plain settings (tables of tables, numbers, strings, booleans). Keys are kept as
