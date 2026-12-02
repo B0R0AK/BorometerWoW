@@ -1697,6 +1697,25 @@ test("own unit frames: threat edge in Blizzard's colours, off without threat, se
     S.threat = nil
 end)
 
+test("own unit frames: a frame's own health colour before the one for all (wish 02.12.2026)", function()
+    local OF = ns.OwnFramesModule
+    local c = ns.Config:Get("ownframes")
+    local oldMode, oldFixed = c.colorMode, c.fixedColor
+    c.colorMode, c.fixedColor = "fixed", "jade"
+    local fc = OF.FrameConfig("player")
+    assert(OF.FrameColorMode("player") == "fixed", "as all")
+    fc.colorMode, fc.fixedColor = "fixed", "gold"
+    OF.UpdateAll(BorometerUnit_player)
+    local col = BorometerUnit_player.health.color
+    local gold = ns.Theme.color.gold
+    assert(col and col[1] == gold[1] and col[2] == gold[2], "the player's own fixed colour")
+    fc.colorMode, fc.fixedColor = "class", nil
+    assert(OF.FrameColorMode("player") == "class" and OF.FrameColorMode("target") == "fixed", "only this frame")
+    fc.colorMode = nil
+    c.colorMode, c.fixedColor = oldMode, oldFixed
+    OF.UpdateAll(BorometerUnit_player)
+end)
+
 test("own unit frames: no threat edge on the target unless switched on (wish 02.12.2026)", function()
     local OF = ns.OwnFramesModule
     local c = ns.Config:Get("ownframes")

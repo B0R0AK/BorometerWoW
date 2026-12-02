@@ -62,6 +62,15 @@ function B.FrameBlock(s, f, key)
     s.row("Lebenstext", UI.Choice(f, { { "all", "Wie alle" }, { "percent", "Prozent" }, { "value", "Zahl" },
         { "both", "Beides" }, { "none", "Aus" } }, function() return fc().text or "all" end,
         function(v) fc().text = v ~= "all" and v or nil end, apply))
+    -- The window's own health colour, or the one for all (frames[<key>].colorMode, 02.12.2026).
+    s.row("Lebensfarbe", UI.Dropdown(f, 220, function()
+        return { { "all", L("Wie alle") }, { "class", L("Klasse") }, { "reaction", L("Reaktion") }, { "fixed", L("Fest") },
+            { "gradient", L("Nach Leben") } }
+    end, function() return fc().colorMode or "all" end, function(v) fc().colorMode = v ~= "all" and v or nil end, apply))
+    s.row("Feste Farbe", UI.Dropdown(f, 220, function()
+        return { { "all", L("Wie alle") }, { "jade", L("Jade") }, { "gold", L("Gold") }, { "frost", L("Frost") },
+            { "crimson", L("Karmin") }, { "smoke", L("Rauch") }, { "dark", L("Dunkel") } }
+    end, function() return fc().fixedColor or "all" end, function(v) fc().fixedColor = v ~= "all" and v or nil end, apply))
     s.row("Anordnung", UI.Choice(f, { { "split", "Name links" }, { "reverse", "Name rechts" }, { "center", "Mitte" },
         { "tile", "Kachel" } }, fg("layout"), fs_("layout"), apply))
     s.row("Schriftgröße", UI.Stepper(f, fg("textSize"), fs_("textSize"), 0, 20, 0.5,

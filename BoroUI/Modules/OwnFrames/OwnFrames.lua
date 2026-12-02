@@ -162,9 +162,19 @@ local plain = ns.IsPlain
 local FIXED = { jade = C.pos, gold = C.gold, frost = C.info, crimson = C.neg, smoke = Theme.seriesRest, dark = C.ridge }
 M.FIXED = FIXED
 local CLASS_RGB = {}
-local function healthColor(unit)
-    local mode = colorMode()
-    if mode == "fixed" then return FIXED[cfg().fixedColor] or C.pos end
+-- A frame's own health colour (frames[<key>].colorMode / .fixedColor, wish 02.12.2026: "eigene
+-- Lebensfarbe je Fenster") before the one for all.
+local function frameMode(key)
+    local o = key and M.FrameConfig(key)
+    return (o and o.colorMode) or colorMode()
+end
+M.FrameColorMode = frameMode
+local function healthColor(unit, key)
+    local mode = frameMode(key)
+    if mode == "fixed" then
+        local o = key and M.FrameConfig(key)
+        return FIXED[(o and o.fixedColor) or cfg().fixedColor] or C.pos
+    end
     if mode == "class" then
         local isPlayer = UnitIsPlayer(unit)
         if plain(isPlayer) and isPlayer then
@@ -267,7 +277,7 @@ local function updateHealth(f)
     f.health:SetValue(UnitHealth(u))
     -- Gradient by health: a colour curve evaluated by the engine (the colour may be secret; it
     -- goes straight into the bar texture).
-    if colorMode() == "gradient" and M.curve and UnitHealthPercent then
+    if frameMode(f.key) == "gradient" and M.curve and UnitHealthPercent then
         local col = UnitHealthPercent(u, true, M.curve)
         if col and col.GetRGBA then f.health:GetStatusBarTexture():SetVertexColor(col:GetRGBA()) end
     end
@@ -432,11 +442,11 @@ local function updateAll(f)
     paintName(f, u)
     local level = UnitLevel(u)
     if plain(level) and level <= 0 then f.level:SetText("??") else f.level:SetText(level) end
-    local c = healthColor(u)
+    local c = healthColor(u, f.key)
     -- Blizzard's design: its green fill stays untinted in the fixed colour mode (Styles.lua).
     if M.HealthTint then c = M.HealthTint(f, c) end
     f.health:SetStatusBarColor(c[1], c[2], c[3])
-    if colorMode() == "gradient" then f.health:GetStatusBarTexture():SetVertexColor(1, 1, 1, 1) end
+    if frameMode(f.key) == "gradient" then f.health:GetStatusBarTexture():SetVertexColor(1, 1, 1, 1) end
     if f.portrait and f.portrait:IsShown() and SetPortraitTexture then SetPortraitTexture(f.portrait, u) end
     readOffline(f)
     updateHealth(f)
