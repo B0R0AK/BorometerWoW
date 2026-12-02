@@ -2132,3 +2132,115 @@ function S.foreverCrafting(mk, k, fx)
     for _, f in ipairs({ page, c.list, c.form }) do mk.w(f).shown = true end
     return page
 end
+
+-- The spellbook of WoW Forever (Blizzard_PlayerSpells/SpellBook with Camelot/SpellBook): the tab
+-- SpellBookFrame of PlayerSpellsFrame; the specialization tab is Camelot's empty stub.
+function S.foreverSpellBook(mk)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, kit = k, layoutAdds = 0, calls = 0 }
+    local function layout(f)  -- a layout frame: every region or method call from outside is counted
+        for _, m in ipairs({ "CreateTexture", "CreateFontString", "CreateMaskTexture" }) do
+            mk.w(f)[m] = function() fx.layoutAdds = fx.layoutAdds + 1 return S.newWidget() end
+        end
+        return f
+    end
+    -- SpellBookItemTemplate
+    function fx.spell(name, sub)
+        local text = layout(mk.frame("Frame", { Name = k.text(name, 0.2, 0.1, 0), SubName = k.text(sub or "", 0.2, 0.1, 0),
+            RequiredLevel = k.text("", 0.2, 0.1, 0) }))
+        local b = mk.button("Button", { Icon = mk.tex(), Border = mk.tex(), BorderShadow = mk.tex(), IconHighlight = mk.tex(),
+            IconMask = mk.tex(), Arrow = mk.tex(), TrainableBackplate = mk.tex(), TrainableShadow = mk.tex(),
+            LevelLinkLock = mk.tex(), ActionBarHighlight = mk.tex(), GlyphIcon = mk.tex(), BorderSheen = mk.tex() })
+        local f = mk.frame("Frame", { Backplate = mk.tex(), TextContainer = text, Button = b, Name = text.Name, SubName = text.SubName })
+        mk.w(f.Backplate).alpha = 0.25
+        return f
+    end
+    -- SpellBookHeaderTemplate
+    function fx.header(name)
+        return mk.frame("Frame", { Text = k.text(name, 0.2, 0.1, 0), Border = mk.tex(), Backplate = mk.tex() })
+    end
+    fx.head, fx.spell1, fx.spell2, fx.passive = fx.header("Fire"), fx.spell("Fireball", "Rank 3"), fx.spell("Pyroblast"),
+        fx.spell("Ignite", "Passive")
+    fx.page1, fx.page2 = { fx.head, fx.spell1, fx.spell2 }, { fx.passive }
+    local function view(list)
+        local v = layout(mk.frame("Frame"))
+        mk.w(v).GetChildren = function() return unpack(list) end
+        mk.w(v).GetNumChildren = function() return #list end
+        return v
+    end
+    fx.view1, fx.view2 = view(fx.page1), view(fx.page2)
+    fx.pageText = k.text("Page 1 / 2", 0.2, 0.1, 0)
+    fx.prev, fx.next = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" }),
+        mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" })
+    fx.paging = layout(mk.frame("Frame", { PageText = fx.pageText, PrevPageButton = fx.prev, NextPageButton = fx.next }))
+    local function counted() fx.calls = fx.calls + 1 end
+    fx.paged = mk.frame("Frame", { View1 = fx.view1, View2 = fx.view2, ViewFrames = { fx.view1, fx.view2 },
+        PagingControls = fx.paging, RegisterCallback = counted, ForEachFrame = counted, GetFrames = counted })
+    fx.bookArt = {}
+    for _, key in ipairs({ "TopBar", "BookBGHalved", "BookBGLeft", "BookBGRight", "BookCornerFlipbook", "Bookmark" }) do
+        fx.bookArt[key] = mk.tex()
+    end
+    fx.tab1, fx.tab2 = k.tab(true), k.tab(false)
+    fx.search = mk.frame("EditBox", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex() })
+    fx.settings = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" })
+    fx.help = mk.button("Button", { I = mk.tex(), Ring = mk.tex() })
+    local keys = { CategoryTabSystem = mk.frame("Frame", { tabs = { fx.tab1, fx.tab2 } }), SearchBox = fx.search,
+        SettingsDropdown = fx.settings, HelpPlateButton = fx.help, PagedSpellsFrame = fx.paged,
+        SearchPreviewContainer = mk.frame("Frame", { Bg = mk.tex() }),
+        AssistedCombatRotationSpellFrame = mk.frame("Frame", { Border = mk.tex() }) }
+    for key, v in pairs(fx.bookArt) do keys[key] = v end
+    fx.book = mk.frame("Frame", keys)
+    mk.w(fx.book).shown = false
+    fx.spec = layout(mk.frame("Frame"))  -- ClassSpecFrameTemplate: "Stub for Camelot"
+    fx.win, fx.art = k.window({ SpellBookFrame = fx.book, SpecFrame = fx.spec, TalentsFrame = mk.frame("Frame"),
+        TabSystem = mk.frame("Frame", { tabs = { k.tab(false, "Talents"), k.tab(true, "Spellbook") } }) })
+    k.g("PlayerSpellsFrame", fx.win)
+    fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
+    return fx
+end
+
+-- Blizzard_MirrorTimer/Mainline: MirrorTimerContainer (an Edit Mode system and VerticalLayoutFrame)
+-- with three MirrorTimerTemplate frames. `fx.start(i, kind, label, value, max)` does what
+-- MirrorTimerMixin:Setup does to the widgets.
+function S.mirrorTimers(mk)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, kit = k, timers = {}, adds = 0, info = {} }
+    local function timer()
+        local bar = mk.frame("StatusBar")
+        local bw = mk.w(bar)
+        bw.min, bw.max, bw.value = 0, 1, 0
+        function bw:GetValue() return self.value end
+        function bw:GetMinMaxValues() return self.min, self.max end
+        local t = { bar = bar, text = k.text(""), textBorder = mk.tex(), border = mk.tex(), bg = mk.tex() }
+        t.frame = mk.frame("Frame", { StatusBar = bar, Text = t.text, TextBorder = t.textBorder, Border = t.border })
+        mk.w(t.frame).GetRegions = function() return t.textBorder, t.bg, t.text, t.border end
+        mk.w(t.frame).shown = false
+        return t
+    end
+    local list = {}
+    for i = 1, 3 do
+        fx.timers[i] = timer()
+        list[i] = fx.timers[i].frame
+    end
+    fx.box = mk.frame("Frame", { mirrorTimers = list })
+    for _, m in ipairs({ "CreateTexture", "CreateFontString", "Layout", "SetPoint", "SetScale" }) do
+        mk.w(fx.box)[m] = function() fx.adds = fx.adds + 1 end
+    end
+    k.g("MirrorTimerContainer", fx.box)
+    k.g("GetMirrorTimerInfo", function(i)
+        local e = fx.info[i]
+        if not e then return "UNKNOWN", 0, 0, 0, 0, "" end
+        return e.kind, e.value, e.max, e.scale, e.paused, e.label
+    end)
+    function fx.start(i, kind, label, value, max, scale)
+        local t = fx.timers[i]
+        fx.kinds = fx.kinds or {}
+        fx.kinds[t.frame] = kind
+        fx.info[i] = { kind = kind, value = value * 1000, max = max * 1000, scale = scale or -1, paused = 0, label = label }
+        local bw = mk.w(t.bar)
+        bw.barTexture, bw.min, bw.max, bw.value = "ui-castingbar-filling-applyingcrafting", 0, max, value
+        mk.w(t.text).text = label
+        mk.w(t.frame).shown = true
+    end
+    return fx
+end

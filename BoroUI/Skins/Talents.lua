@@ -19,8 +19,8 @@ local _, ns = ...
 --     spec, a lock on a locked one; ClassTalentsFrameTabMixin:GetTabText) and are sized for
 --     Blizzard's font. They keep its face and size, only the ink is BoroUI's (before 02.12.2026
 --     they were treated like ordinary tabs: another face, the text grown or cut).
--- Kept with their hooks, unchanged: the specialization tab's pool of Activate buttons and the
--- spellbook (paged view, entry backplates Blizzard re-sets on every update); see below.
+-- Kept with its hooks, unchanged: Retail's specialization tab (a pool of Activate buttons); WoW
+-- Forever only has an empty stub there, which is not touched. The spellbook: Skins/SpellBook.lua.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -125,94 +125,6 @@ local function styleSpec(spec)
     styleSpecButtons(spec)
 end
 
--- Spellbook (wish 30.11.2026, screenshot: still parchment): the book art goes, the page is the
--- Borometer card; entries get light text on dark, headers Anton with a hairline. Entries live in
--- a paged view and are created and reused on page changes; the view reports every update
--- (PagedContentFrameBaseMixin.Event.OnUpdate), each visible frame is styled then, once.
-local BOOK_ART = { "TopBar", "BookBGHalved", "BookBGLeft", "BookBGRight", "BookCornerFlipbook", "Bookmark" }
-
--- Blizzard sets the entry's backplate alpha on every update (tested 30.11.2026: the smudged
--- streaks stayed), so its texture is emptied instead, also after a new atlas.
-local function emptyTexture(tex)
-    if not Skin.IsWidget(tex) then return end
-    tex:SetTexture(nil)
-    if type(tex.SetAtlas) == "function" then
-        local busy = false
-        hooksecurefunc(tex, "SetAtlas", function(self)
-            if busy then return end
-            busy = true
-            self:SetTexture(nil)
-            busy = false
-        end)
-    end
-end
-
-local function styleSpellItem(item)
-    if not Skin.Once(item) then return end
-    emptyTexture(item.Backplate)
-    local text = item.TextContainer
-    if Skin.IsWidget(text) then
-        if Skin.IsWidget(text.Name) then Skin.Font(text.Name, "body", C.text) end
-        if Skin.IsWidget(text.SubName) then Skin.Font(text.SubName, "hint", C.dim) end
-        if Skin.IsWidget(text.RequiredLevel) then Skin.Font(text.RequiredLevel, "hint", C.lite) end
-    end
-    local button = item.Button
-    if Skin.IsWidget(button) then Skin.Hide(button.BorderShadow) end
-end
-
-local function styleSpellHeader(header)
-    if not Skin.Once(header) then return end
-    Skin.Hide(header.Border)
-    emptyTexture(header.Backplate)
-    if Skin.IsWidget(header.Text) then
-        Skin.Font(header.Text, "section", C.text)
-        Theme:Hairline(header, header.Text, "bottom", C.hairStrong)
-    end
-end
-
-local function styleSpellFrames(paged)
-    if not Skin.IsWidget(paged) or type(paged.ForEachFrame) ~= "function" then return end
-    paged:ForEachFrame(function(frame)
-        if not Skin.IsWidget(frame) then return end
-        if Skin.IsWidget(frame.TextContainer) and Skin.IsWidget(frame.Button) then
-            styleSpellItem(frame)
-        elseif Skin.IsWidget(frame.Text) then
-            styleSpellHeader(frame)
-        end
-    end)
-end
-
-local function styleSpellBook(book)
-    if not Skin.IsWidget(book) then return end
-    for _, key in ipairs(BOOK_ART) do Skin.Hide(book[key]) end
-    Theme:Plate(book, { fill = C.pitch, alpha = 0.6, ring = C.hair })
-    if Skin.IsWidget(book.CategoryTabSystem) then Skin.TabSystem(book.CategoryTabSystem) end
-    if Skin.IsWidget(book.SearchBox) then Skin.EditBox(book.SearchBox) end
-    if Skin.IsWidget(book.SettingsDropdown) and Skin.Dropdown then Skin.Dropdown(book.SettingsDropdown) end
-    local paged = book.PagedSpellsFrame
-    if Skin.IsWidget(paged) then
-        local paging = paged.PagingControls
-        if Skin.IsWidget(paging) then
-            if Skin.IsWidget(paging.PageText) then Skin.Font(paging.PageText, "label", C.inkSoft) end
-            for _, key in ipairs({ "PrevPageButton", "NextPageButton" }) do
-                local b = paging[key]
-                if Skin.IsWidget(b) then
-                    for _, tex in ipairs({ b:GetNormalTexture(), b:GetPushedTexture(), b:GetDisabledTexture() }) do
-                        Skin.Tint(tex, C.dim, true)
-                    end
-                end
-            end
-        end
-        local event = PagedContentFrameBaseMixin and PagedContentFrameBaseMixin.Event
-            and PagedContentFrameBaseMixin.Event.OnUpdate
-        if event and type(paged.RegisterCallback) == "function" then
-            paged:RegisterCallback(event, function() styleSpellFrames(paged) end, book)
-        end
-        book:HookScript("OnShow", function() styleSpellFrames(paged) end)
-        styleSpellFrames(paged)
-    end
-end
-
 ns.Skin:Register("Talents", "Blizzard_PlayerSpells", function()
     local frame = rawget(_G, "PlayerSpellsFrame")
     if not isWidget(frame) then return end
@@ -221,10 +133,13 @@ ns.Skin:Register("Talents", "Blizzard_PlayerSpells", function()
     TL.watch.Attach(frame)
     -- The tab changes inside the open window: the talent tab reports its own show.
     CS.Probe(frame.TalentsFrame, TL.watch.Later)
-    -- Specialization and spellbook as before: the generic walk for their controls (with its
-    -- hooks), then their own parts. The talent tab is left out of the walk.
-    if isWidget(frame.SpecFrame) then Skin.Scan(frame.SpecFrame) end
-    if isWidget(frame.SpellBookFrame) then Skin.Scan(frame.SpellBookFrame) end
-    styleSpec(frame.SpecFrame)
-    styleSpellBook(frame.SpellBookFrame)
+    -- Retail's specialization tab as before: the generic walk for its controls (with its hooks),
+    -- then its own parts. WoW Forever has a stub there (Camelot/ClassSpecializations: an empty
+    -- layout frame, never shown): nothing is hooked. The talent tab is left out of the walk; the
+    -- spellbook is Skins/SpellBook.lua.
+    local spec = frame.SpecFrame
+    if isWidget(spec) and isWidget(spec.SpecContentFramePool) then
+        Skin.Scan(spec)
+        styleSpec(spec)
+    end
 end)

@@ -2723,3 +2723,5 @@ T["Das Berufefenster: Übersicht der Berufe und Seitenreiter"] = "The profession
 T["Berufsbuch (Retail)"] = "Professions book (Retail)"
 T["Berufe: Herstellen"] = "Professions: crafting"
 T["Rezeptliste, Rezept und Herstellen im Berufefenster (braucht den Skin Berufe)"] = "Recipe list, recipe and crafting in the profession window (needs the skin Professions)"
+T["Das Talentfenster: Karte, Talente und Spezialisierung"] = "The talent window: card, talents and specialisation"
+T["Das Zauberbuch im Talentfenster"] = "The spellbook in the talent window"

@@ -95,6 +95,7 @@ Skins\Gossip.lua
 Skins\Talents.lua
 Skins\Baganator.lua
 Skins\AuctionParts.lua
+Skins\SpellBook.lua
 Skins\AuctionHouse.lua
 Skins\Walk.lua
 Skins\ProfessionParts.lua
