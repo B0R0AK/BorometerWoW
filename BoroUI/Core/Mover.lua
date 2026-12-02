@@ -28,7 +28,7 @@ ns.Config:Register("moverOptions", { snap = true, grid = false, gridSize = 16 })
 local PAGES = {
     { "^Unit_", "ownframes" }, { "^PlayerAuras_", "auras" }, { "^ActionBar", "actionbars" },
     { "^Minimap$", "minimap" }, { "^XPBar$", "xpbar" }, { "^QuestTracker$", "questtracker" },
-    { "^CastBar_", "ownframes" }, { "^RaidControl$", "blizzard" }, { "^Holder_meter$", "meter" }, { "^Holder_micromenu$", "actionbars" }, { "^Holder_", "holders" },
+    { "^CastBar_", "ownframes" }, { "^RaidControl$", "blizzard" }, { "^Holder_meter$", "meter" }, { "^Holder_micromenu$", "actionbars" }, { "^Holder_chat$", "chat" }, { "^Holder_", "holders" },
 }
 local function pageOf(id)
     for _, p in ipairs(PAGES) do if id:find(p[1]) then return p[2] end end
