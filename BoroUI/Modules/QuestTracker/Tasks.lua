@@ -53,6 +53,7 @@ function D.RefreshTask(q)
         or (C_QuestLog.IsOnQuest ~= nil and C_QuestLog.IsOnQuest(q.id) == true)
     return active and fill(q) or false
 end
+D.RefreshKind.world, D.RefreshKind.bonus = D.RefreshTask, D.RefreshTask
 
 local function add(into, n, id, kind, taskName)
     if seen[id] then return n end
@@ -102,5 +103,6 @@ function D.Tasks(o)
     end
     trim(world, nw)
     trim(bonus, nb)
+    D.poolUsed = slot  -- the sections after these take their entries behind them
     return world, bonus
 end

@@ -58,6 +58,8 @@ ns.Config:Register("questtracker", {
     -- line*: objectives, counters and notes. The head "Quests" stays in Anton.
     titleFont = "all", titleEdge = "all", lineFont = "all", lineEdge = "all",
     wheelScroll = true,      -- the mouse wheel scrolls a list longer than the highest height (Scroll.lua)
+    -- Added 02.12.2026 ("Paket 3"): sections without quests (Extras.lua and its files).
+    showAchievements = true, showRecipes = true, showCollections = true, showActivities = true,
 })
 
 local function cfg() return ns.Config:Get("questtracker") end
@@ -110,7 +112,11 @@ local function paint(r, q, o, hasItem)
     ctx.auto = Data.AutoComplete(q)
     ctx.ready = ctx.auto or (q.kind == "quest" and C_QuestLog.ReadyForTurnIn and C_QuestLog.ReadyForTurnIn(q.id)) or false
     ctx.item = hasItem
-    ctx.objectives = (not ctx.ready and not o.folded[q.id]) and C_QuestLog.GetQuestObjectives(q.id) or nil
+    if q.extra then
+        ctx.objectives = q.objectives
+    else
+        ctx.objectives = (not ctx.ready and not o.folded[q.id]) and C_QuestLog.GetQuestObjectives(q.id) or nil
+    end
     return Rows.Quest(r, q, o, ctx)
 end
 
@@ -351,6 +357,7 @@ function M:OnEnable()
     end)
     ns.Events:Register("PLAYER_REGEN_DISABLED", self, function() setCombat(true) end)
     ns.Events:Register("BAG_UPDATE_COOLDOWN", self, Items.Cooldowns)
+    for _, e in ipairs(ns.QuestTrackerExtras.EVENTS) do ns.Events:Register(e, self, requestLayout) end
     -- Auto-complete quests: the hint row (Data.Popups); gone with the quest.
     ns.Events:Register("QUEST_AUTOCOMPLETE", self, function(_, _, id)
         Data.AddPopup(id)

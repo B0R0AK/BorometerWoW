@@ -147,8 +147,9 @@ local function num(v) return type(v) == "number" and ns.IsPlain(v) and v or nil 
 -- Height of a text after SetText: one line at the given size when the client says nothing.
 local function textHeight(fs, size, wrap)
     if not wrap then return size end
+    -- A text the client keeps secret (scenario criteria in a run) has a secret height.
     local h = fs:GetStringHeight()
-    return math.max(size, type(h) == "number" and h or size)
+    return math.max(size, type(h) == "number" and ns.IsPlain(h) and h or size)
 end
 
 local P = { n = 0, y = 0 }
@@ -159,6 +160,7 @@ local function line(markText, markInk, text, textInk, bold, count, countInk, hav
     local r, d, w, pad, lSize, wrap, ox = P.r, P.d, P.w, R.PAD, P.lSize, P.wrap, P.ox
     P.n = P.n + 1
     local l = objective(r, P.n)
+    l.oi = P.oi  -- the objective's index in the list (Glow.lua finds the line of an objective)
     local y = P.y
     local top = y - math.floor(d.line / 2)
     R.Font(l.mark, Theme.body, lSize, nil, P.edge)  -- the marks stay in BoroUI's face (✓ and • are in it)
@@ -219,17 +221,21 @@ end
 
 -- Paints quest `q` into row `r`. ctx: width (of the row), tracked (super-tracked quest id),
 -- ready (turn-in), auto (handed in with a click), item (an item button stands beside the title),
--- objectives (list from the API). q.note: a quiet text right of the title.
+-- objectives (list from the API). q.note: a quiet text right of the title. q.extra: an entry that
+-- is no quest (achievement, recipe, scenario ...): no fold by the plate, no selection by the arrow;
+-- its objectives may carry their counter (obj.count) and percent (obj.percent) themselves.
 -- Returns the height of the row.
 function R.Quest(r, q, o, ctx)
     local d = R.Density(o)
     local id, info = q.id, q.info
     local w = ctx.width
     local wrap = o.wrap ~= false
-    local selected = ctx.tracked == id
-    local folded = o.folded[id]
+    local extra = q.extra
+    local selected = not extra and ctx.tracked == id
+    local folded = not extra and o.folded[id]
     r.questID, r.selected, r.trimmed = id, selected, not wrap
     r.kind, r.hasItem, r.auto = q.kind or "quest", ctx.item or false, ctx.auto or false
+    r.sub, r.objList = q.sub, extra and q.objectives or nil
     for _, l in ipairs(r.objs) do hideObjective(l) end
 
     -- State edge: gold for the selection, amber for "ready to turn in".
@@ -311,20 +317,27 @@ function R.Quest(r, q, o, ctx)
             line("✓", C.lite, ctx.auto and L("Fertig – klicken zum Abgeben") or L("Bereit – beim Questgeber abgeben"),
                 C.lite, true)
         else
-            for _, obj in ipairs(ctx.objectives or EMPTY) do
+            for oi, obj in ipairs(ctx.objectives or EMPTY) do
                 local text = obj.text
+                P.oi = oi
                 if obj.type == "progressbar" and not obj.finished then
                     -- A progress bar objective (bonus objectives, world quests): its percent as the
                     -- counter and the track.
-                    local pct = ns.QuestTrackerData.Percent(id)
-                    if pct then
+                    local pct = obj.percent
+                    if pct == nil and not extra then pct = ns.QuestTrackerData.Percent(id) end
+                    if pct == nil and obj.count then
+                        -- A percent the client keeps secret: as it is in the counter, no track.
+                        line("•", C.dimmer, type(text) == "string" and text ~= "" and text or L("Fortschritt"), C.inkSoft,
+                            false, obj.count, selected and C.gold or C.text)
+                    elseif pct then
                         local label = type(text) == "string" and text ~= "" and text or L("Fortschritt")
                         local bar = o.progressBars ~= false
                         line("•", C.dimmer, label, C.inkSoft, false, ("%d\194\160%%"):format(pct),
                             selected and C.gold or C.text, bar and pct or nil, bar and 100 or nil)
                     end
                 elseif type(text) == "string" and text ~= "" and not (o.hideFinished and obj.finished) then
-                    local label, count = splitCount(text)
+                    local label, count = text, obj.count
+                    if not count then label, count = splitCount(text) end
                     local have, need = num(obj.numFulfilled), num(obj.numRequired)
                     if obj.finished then
                         line("✓", C.dimmer, label, C.dimmer, false, count, C.dimmer)

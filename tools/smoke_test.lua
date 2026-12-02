@@ -4901,6 +4901,98 @@ test("quest tracker: the wheel scrolls by items, clamps at both ends, keeps the 
     S.runTimers()
 end)
 
+-- Quest tracker, "Paket 3" -------------------------------------------------------------------------
+local function visibleRows(kind)
+    local out = {}
+    for _, r in ipairs(ns.QuestTrackerRows.rows) do
+        if r:IsShown() and (not kind or r.kind == kind) then out[#out + 1] = r end
+    end
+    return out
+end
+local function headTexts()
+    local t = {}
+    for _, h in ipairs(ns.QuestTrackerRows.heads) do if h:IsShown() then t[#t + 1] = h.text.text end end
+    return table.concat(t, "|")
+end
+
+test("quest tracker: section 'Erfolge' with the open criteria of tracked achievements, click and menu", function()
+    local QT, R = ns.QuestTrackerModule, ns.QuestTrackerRows
+    local o = ns.Config:Get("questtracker")
+    questStubs()
+    S.resetQuests()
+    local A = Enum.ContentTrackingType.Achievement
+    S.q.ach[500] = { name = "Explorer", desc = "Explore everything", criteria = {
+        { text = "Durotar", done = true },
+        { text = "Barrens", have = 3, need = 8 },
+        { text = "Fish", have = 40, need = 100, flags = 1, qstring = "40 / 100" },
+        { text = "", kind = 8, asset = 501 },
+        { text = "C1" }, { text = "C2" }, { text = "C3" }, { text = "C4" },
+    } }
+    S.q.ach[501] = { name = "Meta Child", desc = "x" }
+    S.q.ach[502] = { name = "Kill 5", desc = "Kill five boars" }
+    S.q.ach[503] = { name = "Done", desc = "y", earned = true }
+    S.q.tracked[A] = { 500, 502, 503 }
+    S.fire("TRACKED_ACHIEVEMENT_LIST_CHANGED")
+    S.runTimers()
+    local rows = visibleRows("achievement")
+    assert(#rows == 2 and rows[1].questID == 500 and rows[2].questID == 502, "tracked achievements, earned left out")
+    assert(headTexts():find(ns.L("Erfolge"):upper(), 1, true), "section head: " .. headTexts())
+    local a = rows[1]
+    assert(a.title.text == "Explorer" and not a.pill:IsShown(), "title, no level plate")
+    local texts = {}
+    for _, l in ipairs(a.objs) do if l.text.shown then texts[#texts + 1] = l.text.text .. "=" .. tostring(l.count.shown and l.count.text or "") end end
+    local joined = table.concat(texts, "|")
+    assert(joined == "Barrens=3/8|Explore everything=40/100|Meta Child=|C1=|C2=|" .. ns.L("+%d weitere"):format(2) .. "=",
+        "open criteria (finished left out, five at most, meta by name, progress bar with the client's text): " .. joined)
+    assert(a.objs[1].lane.shown and math.abs(a.objs[1].spur.w - a.objs[1].lane.w * 3 / 8) < 0.01, "track as for quests")
+    assert(rows[2].objs[1].text.text == "Kill five boars", "without criteria: the description")
+    -- Not selected in gold even when a quest of the same id is followed; no fold by the plate.
+    C_SuperTrack = { GetSuperTrackedQuestID = function() return 500 end }
+    o.folded[500] = true
+    QT:Apply()
+    a = visibleRows("achievement")[1]
+    assert(not a.selected and not a.edge.shown and a.objs[1].text.shown, "an achievement is not the followed quest, not folded")
+    o.folded[500], C_SuperTrack = nil, nil
+    -- Click: the achievement window; Shift+click with chat: the link.
+    a.scripts.OnClick(a, "LeftButton")
+    assert(S.q.opened[#S.q.opened][1] == "achievement" and S.q.opened[#S.q.opened][2] == 500, "click shows the achievement")
+    local inserted
+    ChatFrameUtil = { GetActiveWindow = function() return {} end, InsertLink = function(l) inserted = l end }
+    S.shift = true
+    a.scripts.OnClick(a, "LeftButton")
+    assert(inserted == "|Hachievement:500|h[A]|h", "Shift+click links it")
+    S.shift, ChatFrameUtil = false, nil
+    -- Menu: show and untrack.
+    a.scripts.OnClick(a, "RightButton")
+    assert(S.menu.title == "Explorer" and S.menuPick(ns.L("Erfolg zeigen")), "menu shows it")
+    assert(S.menuPick(ns.L("Nicht mehr verfolgen")) and S.q.stopped[1][1] == A and S.q.stopped[1][2] == 500
+        and S.q.stopped[1][3] == Enum.ContentTrackingStopType.Manual, "menu untracks it")
+    assert(not S.menuPick(ns.L("Pfeil folgt dieser Quest")), "no quest entries in its menu")
+    a.scripts.OnEnter(a)
+    a.scripts.OnLeave(a)
+    -- Setting off, and a client without the API: no section.
+    o.showAchievements = false
+    QT:Apply()
+    assert(#visibleRows("achievement") == 0 and not headTexts():find(ns.L("Erfolge"):upper(), 1, true), "setting off")
+    o.showAchievements = true
+    local CT = C_ContentTracking
+    C_ContentTracking = nil
+    QT:Apply()
+    assert(#visibleRows("achievement") == 0, "no API: no section, no error")
+    C_ContentTracking = CT
+    -- Frozen layout refresh: the entry reads itself again.
+    local q = ns.QuestTrackerData.Entry(0, 502, "achievement")
+    assert(ns.QuestTrackerData.Refresh(q) and q.info.title == "Kill 5", "refresh of an achievement entry")
+    S.q.ach[502].earned = true
+    assert(not ns.QuestTrackerData.Refresh(q), "earned: gone")
+    pageCheck("questtracker", ns.QuestTrackerPage, "quests", { "Sections" })
+    assert(hitOn("questtracker", ns.L("Erfolge (verfolgte, mit offenen Kriterien)")), "the check is on the page")
+    BorometerSettings:Hide()
+    S.resetQuests()
+    questStubs()
+    QT:Apply()
+end)
+
 test("holders: Blizzard frames in Borometer frames (base methods, re-placed, scaled), custom skins", function()
     local bf = BuffFrame or CreateFrame("Frame", "BuffFrame")
     BuffFrame = bf

@@ -9,6 +9,10 @@ local R = ns.QuestTrackerRows
 local Data = ns.QuestTrackerData
 local C = ns.Theme.color
 
+-- Kinds of entries that are no quest (achievement, recipe, collection, activity, scenario): their
+-- files register { click = fn(row, button), menu = fn(root, row) or nil, hint = text } here.
+R.kinds = R.kinds or {}
+
 local function isTask(self) return self.kind == "world" or self.kind == "bonus" end
 
 local function superTrack(id)
@@ -55,8 +59,14 @@ function R.Menu(self)
     if not (type(MU) == "table" and type(MU.CreateContextMenu) == "function") then return false end
     local id, kind = self.questID, self.kind
     local row = self
+    local k = R.kinds[kind]
+    if k and not k.menu then return false end
     MU.CreateContextMenu(self, function(_, root)
         root:CreateTitle(row.title:GetText() or "")
+        if k then
+            k.menu(root, row)
+            return
+        end
         local followed = C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID() == id
         if followed then
             root:CreateButton(L("Pfeil lösen"), function() superTrack(0) end)
@@ -103,8 +113,11 @@ end
 function R.onClick(self, button)
     local id = self.questID
     if not id then return end
+    local k = R.kinds[self.kind]
     if button == "RightButton" then
         R.Menu(self)
+    elseif k then
+        if k.click then k.click(self, button) end
     elseif IsShiftKeyDown() then
         if not chatLink(id) then superTrack(id) end
     elseif isTask(self) then
@@ -125,15 +138,20 @@ function R.onEnter(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetText(self.title:GetText() or "", 1, 1, 1, 1, true)
     -- Shortened lines (setting "Lange Zeilen: kürzen") show in full here.
-    if self.trimmed and self.questID and C_QuestLog.GetQuestObjectives then
+    local k = R.kinds[self.kind]
+    local list = k and self.objList or (not k and self.trimmed and self.questID and C_QuestLog.GetQuestObjectives
+        and C_QuestLog.GetQuestObjectives(self.questID))
+    if self.trimmed and list then
         local ink = C.inkSoft
-        for _, obj in ipairs(C_QuestLog.GetQuestObjectives(self.questID) or {}) do
-            if type(obj.text) == "string" and obj.text ~= "" then
+        for _, obj in ipairs(list) do
+            if type(obj.text) == "string" and ns.IsPlain(obj.text) and obj.text ~= "" then
                 GameTooltip:AddLine(obj.text, ink[1], ink[2], ink[3], true)
             end
         end
     end
-    if isTask(self) then
+    if k then
+        if k.hint then GameTooltip:AddLine(L(k.hint), 0.8, 0.8, 0.8, true) end
+    elseif isTask(self) then
         GameTooltip:AddLine(L("Klick: Pfeil folgt dem Ziel · Rechtsklick: Menü"), 0.8, 0.8, 0.8, true)
     else
         GameTooltip:AddLine(self.auto and L("Klick: Quest abgeben · Umschalt+Klick: Pfeil folgt ihr · Rechtsklick: Menü")

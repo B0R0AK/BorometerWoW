@@ -1728,3 +1728,8 @@ T["Wenn die Quests nicht in die höchste Höhe passen"] = "When the quests do no
 T["Mit dem Mausrad scrollen"] = "Scroll with the mouse wheel"
 T["Eine schmale Spur am rechten Rand zeigt, dass es weitergeht. Ohne Scrollen endet die Liste an der höchsten Höhe. Im Kampf mit sichtbarem Questgegenstand steht die Liste still."] = "A narrow thumb at the right edge shows that there is more. Without scrolling the list ends at the highest height. In combat with a quest item showing the list stands still."
 
+-- Quest tracker, "Paket 3" (02.12.2026): sections without quests
+T["Erfolge"] = "Achievements"
+T["Erfolg zeigen"] = "Show achievement"
+T["Erfolge (verfolgte, mit offenen Kriterien)"] = "Achievements (tracked ones, with open criteria)"
+T["Klick: Erfolg zeigen · Umschalt+Klick bei offener Chat-Eingabe: Link · Rechtsklick: Menü"] = "Click: show the achievement · Shift+click with an open chat input: link · Right click: menu"

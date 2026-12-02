@@ -2,7 +2,8 @@ local _, ns = ...
 local L = ns.L
 
 -- Sections of BoroUI's quest tracker: how the watched quests are grouped (setting "Gruppieren"),
--- then "Weltquests" and "Bonusziele" (Tasks.lua). Each section is { key, head, note, quests }:
+-- then "Weltquests" and "Bonusziele" (Tasks.lua), then the sections without quests (Extras.lua:
+-- Erfolge, Rezepte, Sammlungen, Reisendenlog). Each section is { key, head, note, quests }:
 -- key names it for the folded state (questtracker.sectionFolded), head is the text of its head
 -- (nil: no head), note a quiet text at the head's right ("Kapitel 2/5").
 --   none      the quests in one section without a head
@@ -24,7 +25,7 @@ local function section(key, head, note)
         s = { quests = {} }
         pool[used] = s
     end
-    s.key, s.head, s.note, s.n = key, head, note, 0
+    s.key, s.head, s.note, s.n, s.top = key, head, note, 0, nil
     byKey[key] = s
     sections[#sections + 1] = s
     return s
@@ -99,6 +100,17 @@ function D.Sections(o, list)
     if #bonus > 0 then
         local s = section("bonus", L("Bonusziele"))
         for _, q in ipairs(bonus) do push(s, q) end
+    end
+    local X = ns.QuestTrackerExtras
+    if X then
+        X.Begin()
+        for _, x in ipairs(D.EXTRAS) do
+            local entries = o[x.setting] ~= false and x.list(o) or nil
+            if entries and #entries > 0 then
+                local s = section(x.key, L(x.head))
+                for _, q in ipairs(entries) do push(s, q) end
+            end
+        end
     end
     for _, s in ipairs(sections) do
         for i = s.n + 1, #s.quests do s.quests[i] = nil end

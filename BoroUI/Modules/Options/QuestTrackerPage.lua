@@ -104,6 +104,7 @@ function P.Build()
     s.section("Abschnitte", "Was außer den verfolgten Quests im Tracker steht")
     s.check("Weltquests (im Gebiet und verfolgte), mit Restzeit", g("showWorld"), st("showWorld"), apply)
     s.check("Bonusziele des Gebiets, in dem man steht", g("showBonus"), st("showBonus"), apply)
+    s.check("Erfolge (verfolgte, mit offenen Kriterien)", g("showAchievements"), st("showAchievements"), apply)
     s.row("Gruppieren", UI.Choice(f, { { "none", "Keine" }, { "campaign", "Kampagne zuerst" }, { "zone", "Nach Gebiet" } },
         g("group"), st("group"), apply))
     s.note("„Kampagne zuerst“ zeigt je Kampagne einen Abschnitt mit „Kapitel x/y“. Ein Klick auf einen "

@@ -669,6 +669,9 @@ function S.resetQuests()
     local q = S.q
     q.scenario, q.challenge = false, nil
     q.tasks, q.taskInfo, q.worldWatch, q.popups, q.opened = {}, {}, {}, {}, {}
+    -- "Paket 3": tracked content by C_ContentTracking type, achievements by id, what was stopped.
+    q.tracked, q.ach, q.stopped = {}, {}, {}
+    if S.resetExtras then S.resetExtras() end
 end
 C_Scenario = { IsInScenario = function() return S.q.scenario end }
 C_ChallengeMode = {
@@ -714,3 +717,33 @@ function S.menuPick(text)
     end
     return false
 end
+
+-- Quest tracker, "Paket 3" (02.12.2026): achievements and content tracking, driven by S.q.
+-- tracked[type] = { ids } per Enum.ContentTrackingType; ach[id] = { name, desc, earned,
+-- criteria = { { text, kind, done, have, need, flags, asset, qstring } } }; stopped: StopTracking
+-- calls { type, id, stopType }.
+S.q.tracked, S.q.ach, S.q.stopped = {}, {}, {}
+Enum.ContentTrackingType = { Appearance = 0, Mount = 1, Achievement = 2, Decor = 3 }
+Enum.ContentTrackingStopType = { Invalidated = 0, Collected = 1, Manual = 2 }
+Enum.ContentTrackingTargetType = { JournalEncounter = 0, Vendor = 1, Achievement = 2, Profession = 3, Quest = 4 }
+C_ContentTracking = {
+    GetTrackedIDs = function(t) return S.q.tracked[t] or {} end,
+    StopTracking = function(t, id, stop)
+        S.q.stopped[#S.q.stopped + 1] = { t, id, stop }
+        local list = S.q.tracked[t] or {}
+        for i, v in ipairs(list) do if v == id then table.remove(list, i) break end end
+    end,
+}
+function GetAchievementInfo(id)
+    local a = S.q.ach[id]
+    if a then return id, a.name, 10, a.earned or false, 1, 1, 2026, a.desc, 0, 136243, "", false, a.earned or false end
+end
+function GetAchievementNumCriteria(id) local a = S.q.ach[id] return a and a.criteria and #a.criteria or 0 end
+function GetAchievementCriteriaInfo(id, i)
+    local c = S.q.ach[id].criteria[i]
+    return c.text, c.kind or 0, c.done or false, c.have or 0, c.need or 0, "", c.flags or 0, c.asset or 0,
+        c.qstring or "", i, true, 0, 0
+end
+function GetAchievementLink(id) return "|Hachievement:" .. id .. "|h[A]|h" end
+function ShowAchievementFrameForAchievement(id) S.q.opened[#S.q.opened + 1] = { "achievement", id } end
+

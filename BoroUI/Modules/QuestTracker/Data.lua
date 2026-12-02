@@ -45,9 +45,16 @@ function D.DistText(dist)
     return ns.L("%s m"):format(n)
 end
 
+-- Refreshers of the entries that are no quest of the log, by kind (world, bonus: Tasks.lua;
+-- achievement, recipe, ...: the files of their sections).
+D.RefreshKind = {}
+
 -- Reads a quest's log info again into its entry; false when the quest left the log.
 function D.Refresh(q)
-    if q.kind ~= "quest" then return D.RefreshTask and D.RefreshTask(q) or false end
+    if q.kind ~= "quest" then
+        local fn = D.RefreshKind[q.kind]
+        return fn and fn(q) or false
+    end
     local index = C_QuestLog.GetLogIndexForQuestID(q.id)
     local info = index and C_QuestLog.GetInfo(index)
     if not info then return false end
@@ -73,6 +80,7 @@ function D.Entry(i, id, kind)
         pool[i] = q
     end
     q.id, q.kind, q.dist, q.note, q.percent, q.auto = id, kind, nil, nil, nil, nil
+    q.extra, q.objectives, q.sub = nil, nil, nil
     return q
 end
 
