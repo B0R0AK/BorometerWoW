@@ -103,6 +103,9 @@ Modules\OwnFrames\AuraElements.lua
 Modules\OwnFrames\PrivateAuras.lua
 Modules\OwnFrames\Status.lua
 Modules\OwnFrames\ClassPower.lua
+Modules\OwnFrames\Raid.lua
+Modules\OwnFrames\RaidLayout.lua
+Modules\OwnFrames\RaidOptions.lua
 Modules\SpellIDs\SpellIDs.lua
 Modules\OwnFrames\Designer.lua
 Modules\OwnFrames\CastDesigner.lua

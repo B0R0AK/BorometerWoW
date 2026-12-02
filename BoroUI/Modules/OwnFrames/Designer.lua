@@ -57,6 +57,19 @@ if OF.LayoutPrivate then
 end
 local LABELS = {}
 for _, el in ipairs(ELEMENTS) do LABELS[el.key] = el.label end
+-- The frames to choose from: the fixed ones and the raid tiers (Raid.lua, 02.12.2026; their
+-- number and limits can change, so the list is made when asked for).
+local function isTier(key) return OF.Raid ~= nil and OF.Raid.IsTier(key) end
+local function frameChoices()
+    local out = {}
+    for i, fr in ipairs(FRAMES) do out[i] = fr end
+    if OF.Raid and OF.Raid.IsActive() then
+        for _, c in ipairs(OF.Raid.Choices()) do out[#out + 1] = c end
+    end
+    return out
+end
+-- Frames of friendly units (the game restricts aura filters there).
+local function friendlyKey(key) return key == "player" or key == "pet" or OF.IsGroupKey(key) end
 
 local D = {}
 OF.Designer = D
@@ -68,6 +81,8 @@ local current, picked = "player", nil
 local function realFrame(key)
     if key == "party" then return OF.GetFrame("party1") or OF.GetFrame("partyself") end
     if key == "boss" then return OF.GetFrame("boss1") end
+    -- A raid tier: the first raid member, while that tier is the one in use (the preview makes it so).
+    if isTier(key) then return OF.Raid.Active() == key and OF.Raid.Children(1)[1] or nil end
     return OF.GetFrame(key)
 end
 
@@ -92,17 +107,35 @@ end
 -- A state is always a table: an empty state (no elements yet, or after "reset all") is {}
 -- (02.12.2026: copy(nil) put nil into the list, which stored nothing, and the first change could
 -- not be undone).
+-- A raid tier's state also carries the rest of its setting (FRAME: size, design, arrangement),
+-- so that taking over another tier's layout can be undone.
+local FRAME = "__frame"
 local function snapshot()
     local els = settings().elements
-    return type(els) == "table" and copy(els) or {}
+    local state = type(els) == "table" and copy(els) or {}
+    if isTier(current) then
+        local fr = OF.Raid.State(current)
+        fr.elements = nil
+        state[FRAME] = fr
+    end
+    return state
+end
+local function restore(state)
+    local els = copy(state)
+    local fr = els[FRAME]
+    els[FRAME] = nil
+    if fr and isTier(current) then OF.Raid.SetState(current, fr) end
+    settings().elements = els
 end
 local history = { undo = {}, redo = {}, last = nil, key = nil }
 local function resetHistory()
     history.undo, history.redo = {}, {}
+    history.created = nil
     history.key = current
     history.last = snapshot()
 end
 local afterChange  -- set in build: refresh of list, bars and buttons
+local selectFrame  -- set in build: shows another frame (raid tiers)
 
 local function apply(fromHistory)
     if not fromHistory then
@@ -470,12 +503,33 @@ local function build()
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetToplevel(true)
     local y = -58
-    local which = UI.Choice(win, FRAMES, function() return current end, function(v)
+    -- A dropdown since 02.12.2026: with the raid tiers the buttons side by side ran past the window.
+    local which, copyBtn, newBtn
+    local function shown()
+        if isTier(current) then OF.Raid.PreviewTier(current) end
+        copyBtn:SetShown(isTier(current))
+        newBtn:SetShown(isTier(current))
+        drawPreview()
+        refreshInspector()
+    end
+    which = UI.Dropdown(win, 220, frameChoices, function() return current end, function(v)
         current = v
         picked = nil
         resetHistory()
-    end, function() drawPreview() refreshInspector() end)
+    end, shown)
     which:SetPoint("TOPLEFT", PAD, y)
+    copyBtn = UI.Button(win, "Kopieren von …", 150, function(self) D.CopyMenu(self) end)
+    copyBtn:SetPoint("LEFT", which, "RIGHT", 8, 0)
+    newBtn = UI.Button(win, "Neue Stufe als Kopie", 180, function() D.NewTierCopy() end)
+    newBtn:SetPoint("LEFT", copyBtn, "RIGHT", 8, 0)
+    selectFrame = function(key)
+        current = key
+        picked = nil
+        resetHistory()
+        which:Refresh()
+        shown()
+    end
+    D.SelectFrame = selectFrame
     local topY = y
     y = y - 40
     local X0 = PAD + LIST_W + 12  -- left edge of the work area
@@ -844,7 +898,7 @@ local function build()
             if not spell:HasFocus() then spell:SetText(e and e.spell and tostring(e.spell) or "") end
             local hint = e and e.spell and OF.SpellLabel and OF.SpellLabel(e.spell) or ""
             -- Debuffs on friendly frames: the game does not allow the spell filter there.
-            if e and e.kind == "debuff" and (current == "player" or current == "pet" or current == "party") then
+            if e and e.kind == "debuff" and friendlyKey(current) then
                 hint = L("Gruppe: zeigt deinen eigenen Debuff")
             end
             spellHint:SetText(hint)
@@ -870,7 +924,7 @@ local function build()
                 if not box:HasFocus() then box:SetText(listText(e and e[box.field])) end
                 box.hintFs:SetText("")
             end
-            if picked == "debuffs" and (current == "player" or current == "pet" or current == "party") then
+            if picked == "debuffs" and friendlyKey(current) then
                 onlyBox.hintFs:SetText(L("Auf Gruppe und dir lässt das Spiel „Nur“ bei Debuffs nicht zu"))
             elseif picked ~= "private" and (current == "target" or current == "focus" or current == "tot" or current == "boss") then
                 -- Decided at run time by the unit's side (AuraElements.lua, 02.12.2026).
@@ -890,9 +944,10 @@ local function build()
     win:HookScript("OnShow", function()
         resetHistory()
         if OF.SetPreview and not InCombatLockdown() then OF.SetPreview(true) end
-        ns.Debug.Guard("Designer", drawPreview)
-        ns.Debug.Guard("Designer", refreshInspector)
+        -- A raid tier that is gone meanwhile (removed in the settings).
+        if current:find("^raid") and not isTier(current) then current = "player" end
         which:Refresh()
+        ns.Debug.Guard("Designer", shown)
     end)
     win:HookScript("OnHide", function()
         if menu then menu:Hide() end
@@ -978,6 +1033,7 @@ local function showMenu(anchor, rows)
     menu:Raise()
 end
 D._menu = function() return menu end  -- tests
+D.ShowMenu = showMenu
 
 -- Adds an element to the frame: an entry at its default place, shown.
 function D.Add(key)
@@ -1170,11 +1226,53 @@ function D.ResetAll()
     refreshInspector()
 end
 
+-- Raid tiers (wish 02.12.2026): take over the whole layout of another tier (elements, sizes,
+-- arrangement), or make a new tier as a copy of the one shown. Both can be undone.
+function D.CopyFrom(id)
+    if not (isTier(current) and isTier(id)) or id == current then return false end
+    if history.key ~= current then resetHistory() end
+    OF.Raid.CopyTier(id, current)
+    picked = nil
+    apply()
+    drawPreview()
+    refreshInspector()
+    return true
+end
+function D.NewTierCopy()
+    if not isTier(current) then return nil end
+    local from = current
+    local id = OF.Raid.AddTier(from)
+    if not id then
+        ns.Debug.Print(L("Mehr als sieben Raid-Stufen gehen nicht."))
+        return nil
+    end
+    selectFrame(id)
+    history.created = { id = id, from = from }
+    if afterChange then ns.Debug.Guard("Designer", afterChange) end
+    return id
+end
+function D.CopyMenu(anchor)
+    local rows = { { text = "Layout übernehmen von" } }
+    for _, c in ipairs(OF.Raid.Choices()) do
+        if c[1] ~= current then rows[#rows + 1] = { text = c[2], fn = function() D.CopyFrom(c[1]) end } end
+    end
+    D.ShowMenu(anchor, rows)
+end
+function D.Current() return current end
+
 function D.Undo()
+    -- A tier just made as a copy, nothing changed since: undo takes it away again.
+    local made = history.created
+    if #history.undo == 0 and made and made.id == current then
+        OF.Raid.RemoveTier(made.id)
+        selectFrame(made.from)
+        OF:Apply()
+        return
+    end
     local prev = table.remove(history.undo)
     if prev == nil then return end
     history.redo[#history.redo + 1] = snapshot()
-    settings().elements = copy(prev)
+    restore(prev)
     history.last = copy(prev)
     apply(true)
     drawPreview()
@@ -1185,7 +1283,7 @@ function D.Redo()
     local nxt = table.remove(history.redo)
     if nxt == nil then return end
     history.undo[#history.undo + 1] = snapshot()
-    settings().elements = copy(nxt)
+    restore(nxt)
     history.last = copy(nxt)
     apply(true)
     drawPreview()
@@ -1394,10 +1492,15 @@ function D.BuildTools(UI, X0, topY, barY, listTop)
     end
 end
 
-function D.Open()
+-- key: the frame to show (a raid tier from the raid card), else the one shown last.
+function D.Open(key)
     if InCombatLockdown() then
         ns.Debug.Print(L("Der Designer geht nur außerhalb des Kampfes."))
         return
+    end
+    if type(key) == "string" and (isTier(key) or OF.GetFrame(key)) then
+        if key ~= current then picked = nil end
+        current = key
     end
     if not win then build() end
     win:ClearAllPoints()
@@ -1423,4 +1526,5 @@ function D.Nudge(dx, dy)
     return true
 end
 
+D.Frames = frameChoices
 function D._state() return win, boxes, function(k) picked = k end end  -- tests

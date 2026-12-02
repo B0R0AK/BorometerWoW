@@ -39,6 +39,13 @@ M.UNITS = UNITS
 local GROUP_POS = { party = { "LEFT", "LEFT", 40, 80 }, boss = { "RIGHT", "RIGHT", -260, 120 } }
 
 local function frameDefaults(key)
+    -- Raid tiers (Raid.lua, 02.12.2026): tiles, with the arrangement of the groups per tier.
+    if key:find("^raid") then
+        -- The health text stays on: it also says "Tot", "Geist" and "Offline".
+        return { width = 84, health = 40, power = 4, showName = true, showHealth = true, showLevel = false,
+            showPower = false, textSize = 0, layout = "tile", orient = "columns", perLine = 8, gap = 3, groupGap = 8,
+            sort = "index" }
+    end
     local small = key == "tot" or key == "pet"
     local mid = key:find("^party") or key:find("^boss")
     -- showName/showHealth/showLevel/showPower: texts per frame (wish 30.11.2026); textSize 0 = auto.
@@ -86,7 +93,12 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
         } },
     -- Auras under target and focus (added 30.11.2026). Count, rows and filter are Blizzard's
     -- (its adopted container); perRow, max and onlyMine had no effect and were removed 02.12.2026.
-    auras = { target = true, focus = true, size = 22 } }
+    auras = { target = true, focus = true, size = 22 },
+    -- BoroUI's raid frames (wish 02.12.2026, Raid.lua): a secure header per raid group, layouts
+    -- per raid size (tiers, made on first use: raid.tiers = { { id =, max = } ... }, each with its
+    -- own frames[<id>] setting), a place per tier or one for all.
+    raid = { enabled = true, inParty = false, samePlace = false, previewCount = 0,
+        groups = { true, true, true, true, true, true, true, true } } }
 for _, u in ipairs(UNITS) do defaults.frames[u.key] = frameDefaults(u.key) end
 ns.Config:Register("ownframes", defaults)
 
@@ -102,8 +114,15 @@ M.ColorMode = colorMode
 -- built a defaults table each time); Apply merges again (a setting cleared to nil gets its default).
 local NORM, DEFAULTS = {}, {}
 local merged = setmetatable({}, { __mode = "k" })
+-- Raid members (children of the raid headers) all read the setting of the raid tier in use.
+local MEMBER, raidTier = {}, "raid20"
+function M.SetRaidTier(id) raidTier = id end
+function M.RaidTier() return raidTier end
+function M.IsRaidMember(key) return MEMBER[key] == true end
+-- Party rows, raid members and raid tiers: frames of group members.
+function M.IsGroupKey(key) return key:find("^party") ~= nil or key:find("^raid") ~= nil end
 function M.FrameConfig(key)
-    local k = NORM[key]
+    local k = MEMBER[key] and raidTier or NORM[key]
     if not k then
         k = key:find("^party") and "party" or (key:find("^boss") and "boss" or key)
         NORM[key] = k
@@ -276,7 +295,7 @@ end
 -- never compared, the edge then stays off.
 local function threatUnits(f)
     local u, key = f.unit, f.key
-    if key == "player" or key == "pet" or key:find("^party") then return u, nil end
+    if key == "player" or key == "pet" or M.IsGroupKey(key) then return u, nil end
     local hostile = UnitCanAttack("player", u)
     if plain(hostile) and hostile then return "player", u end
 end
@@ -333,7 +352,7 @@ local function updateState(f)
         f.hpText:SetText(L("Offline"))
         return
     end
-    if not (UnitInRange and (f.key:find("^party") or inGroup(u))) then f:SetAlpha(1) return end
+    if not (UnitInRange and (M.IsGroupKey(f.key) or inGroup(u))) then f:SetAlpha(1) return end
     local inRange, checked = UnitInRange(u)
     if ns.IsSecret(inRange) or ns.IsSecret(checked) then
         if f.SetAlphaFromBoolean then f:SetAlphaFromBoolean(inRange, 1, FAR_ALPHA) else f:SetAlpha(1) end
@@ -368,6 +387,8 @@ local function updateAll(f)
     if M.UpdateAuraElements then M.UpdateAuraElements(f) end
     if M.UpdatePrivate then M.UpdatePrivate(f) end
     if M.DispelGlow and M.DispelGlow.Refresh then M.DispelGlow.Refresh(f) end
+    -- Raid members: the aura rows follow the unit the header gave the frame.
+    if f.managed and M.GroupAuras then M.GroupAuras.Refresh(f) end
     if M.UpdateStatus then M.UpdateStatus(f) end
     -- Blizzard's design: frame art by classification (elite, rare, boss).
     if M.UpdateStyle then M.UpdateStyle(f) end
@@ -442,6 +463,12 @@ local function styleOf() return STYLES[cfg().style] or STYLES.flat end
 -- portrait place, and Blizzard has no tile art).
 local function styleFor(key)
     local S = styleOf()
+    if key and key:find("^raid") then
+        -- A raid tier may have its own design; tiles have no place for round or Blizzard art.
+        S = STYLES[M.FrameConfig(key).style or false] or S
+        if S.round or S.blizzard then return STYLES.flat end
+        return S
+    end
     if (S.round or S.blizzard) and key and key:find("^party") and cfg().partyStyle == "tiles" then return STYLES.flat end
     return S
 end
@@ -511,6 +538,9 @@ local function layout(f)
     local size = g.size
     local headH = g.head
     local pw = g.portrait
+    -- Raid members (f.managed): size and scale belong to the secure header (Raid.lua sets them out
+    -- of combat and in the header's initialConfigFunction), never to this layout.
+    if not f.managed then
     f:SetSize(g.w, g.h)
     -- Scale per frame, 50-200 % (wish 01.12.2026). Party and boss rows hang at their group's
     -- anchor (offsets scale with them); single frames keep their centre on screen.
@@ -521,6 +551,7 @@ local function layout(f)
         else ns.Mover:SetScaleKeepingCenter(f, "Unit_" .. f.key, scale) end
     end
     f.scaleSet = true
+    end
 
     f.plate:SetShown(not S.metal)
     f.metalPlate:SetShown(S.metal and true or false)
@@ -778,6 +809,8 @@ end
 -- Macro condition of a party row: a member shows while it exists, the player's own row while in
 -- a group; in a raid only when "party in a raid too" is on.
 function M.PartyCondition(u)
+    -- BoroUI's raid frames instead of the party frames (Raid.lua, "in der Gruppe").
+    if M.Raid and M.Raid.TakesParty() then return "hide" end
     local raid = cfg().partyInRaid
     if u.self then
         -- "Immer zeigen" (wish 01.12.2026): the own row also alone, out of any group.
@@ -788,13 +821,11 @@ function M.PartyCondition(u)
         or ("[group:raid] hide; [@" .. u.unit .. ",exists] show; hide")
 end
 
-local function build(u)
-    local f = CreateFrame("Button", "BorometerUnit_" .. u.key, UIParent, "SecureUnitButtonTemplate")
+-- Everything a unit button shows (bars, texts, symbols, edges). Shared by the frames built here
+-- and the raid members the secure headers create (Raid.lua, M.Adopt): nothing in here is
+-- protected, so it also runs on a child the header makes in combat.
+local function decorate(f, u)
     f.key, f.unit, f.def = u.key, u.unit, u
-    f:SetAttribute("unit", u.unit)
-    f:SetAttribute("*type1", "target")
-    f:SetAttribute("*type2", "togglemenu")
-    f:RegisterForClicks("AnyUp")
     f.plate = Theme:Plate(f, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.9, ring = C.hairStrong })
     -- Glowing metal (DESIGN.md card): lift-1 gradient, gold light edge, cast shadow.
     f.metalPlate = Theme:Plate(f, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong,
@@ -913,6 +944,60 @@ local function build(u)
     }
     edge:Hide()
     f.threatEdge, f.threatColor = edge, { 1, 0, 0, 1 }
+end
+
+-- Unit events of a frame, filtered to its unit; a raid member's unit changes (WatchUnit again).
+local UNIT_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_PREDICTION",
+    "UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_NAME_UPDATE",
+    "UNIT_LEVEL", "UNIT_FACTION", "UNIT_PORTRAIT_UPDATE", "UNIT_CONNECTION", "UNIT_IN_RANGE_UPDATE", "UNIT_FLAGS",
+    "UNIT_PHASE" }
+local function watchUnit(f, unit)
+    for _, e in ipairs(UNIT_EVENTS) do
+        if unit then f:RegisterUnitEvent(e, unit) else f:UnregisterEvent(e) end
+    end
+end
+M.WatchUnit = watchUnit
+
+local function onEvent(self, event)
+    if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then updateHealth(self)
+    -- Prediction events only touch the prediction bars (they come often in groups).
+    elseif event == "UNIT_HEAL_PREDICTION" or event == "UNIT_ABSORB_AMOUNT_CHANGED"
+        or event == "UNIT_HEAL_ABSORB_AMOUNT_CHANGED" then
+        if UnitExists(self.unit) then updatePrediction(self) end
+    elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then updatePower(self)
+    elseif event == "UNIT_IN_RANGE_UPDATE" then updateState(self)
+    -- Combat flag and the like (02.12.2026: the combat symbol waited for the next full update).
+    elseif event == "UNIT_FLAGS" or event == "UNIT_PHASE" then
+        if M.UpdateIcons then M.UpdateIcons(self) end
+        if M.UpdateStatus then M.UpdateStatus(self) end
+        -- Released as a ghost: the health text says so.
+        if event == "UNIT_FLAGS" then updateHealth(self) end
+    else updateAll(self) end
+end
+
+-- A raid member: a child of a secure group header (Raid.lua) gets the same building blocks. The
+-- header owns its size, place, visibility and the unit attribute; u.unit is the unit now.
+function M.Adopt(f, u)
+    f.managed = true
+    MEMBER[u.key] = true
+    if M.FRIENDLY_FRAMES then M.FRIENDLY_FRAMES[u.key] = true end
+    decorate(f, u)
+    layout(f)
+    f:SetScript("OnEvent", onEvent)
+    f:HookScript("OnShow", updateAll)
+    frames[u.key] = f
+    return f
+end
+M.UpdateAll = function(f) updateAll(f) end
+function M.Frames() return frames end
+
+local function build(u)
+    local f = CreateFrame("Button", "BorometerUnit_" .. u.key, UIParent, "SecureUnitButtonTemplate")
+    f:SetAttribute("unit", u.unit)
+    f:SetAttribute("*type1", "target")
+    f:SetAttribute("*type2", "togglemenu")
+    f:RegisterForClicks("AnyUp")
+    decorate(f, u)
     layout(f)
     if u.group == "party" or u.group == "boss" then
         M.PlaceInGroup(f, u)
@@ -925,44 +1010,14 @@ local function build(u)
     elseif u.unit ~= "player" then
         RegisterUnitWatch(f)
     end
-    f:RegisterUnitEvent("UNIT_HEALTH", u.unit)
-    f:RegisterUnitEvent("UNIT_MAXHEALTH", u.unit)
-    f:RegisterUnitEvent("UNIT_ABSORB_AMOUNT_CHANGED", u.unit)
-    f:RegisterUnitEvent("UNIT_HEAL_PREDICTION", u.unit)
-    f:RegisterUnitEvent("UNIT_HEAL_ABSORB_AMOUNT_CHANGED", u.unit)
-    f:RegisterUnitEvent("UNIT_POWER_UPDATE", u.unit)
-    f:RegisterUnitEvent("UNIT_MAXPOWER", u.unit)
-    f:RegisterUnitEvent("UNIT_DISPLAYPOWER", u.unit)
-    f:RegisterUnitEvent("UNIT_NAME_UPDATE", u.unit)
-    f:RegisterUnitEvent("UNIT_LEVEL", u.unit)
-    f:RegisterUnitEvent("UNIT_FACTION", u.unit)
-    f:RegisterUnitEvent("UNIT_PORTRAIT_UPDATE", u.unit)
-    f:RegisterUnitEvent("UNIT_CONNECTION", u.unit)
-    f:RegisterUnitEvent("UNIT_IN_RANGE_UPDATE", u.unit)
-    f:RegisterUnitEvent("UNIT_FLAGS", u.unit)
-    f:RegisterUnitEvent("UNIT_PHASE", u.unit)
+    watchUnit(f, u.unit)
     if u.key == "target" or u.key == "focus" then
         f.auraHolder = CreateFrame("Frame", nil, f)
         f.auraHolder:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -3)
         f.auraHolder:SetSize(10, 10)
     end
     if u.unit == "pet" then f:RegisterUnitEvent("UNIT_PET", "player") end
-    f:SetScript("OnEvent", function(self, event)
-        if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then updateHealth(self)
-        -- Prediction events only touch the prediction bars (they come often in groups).
-        elseif event == "UNIT_HEAL_PREDICTION" or event == "UNIT_ABSORB_AMOUNT_CHANGED"
-            or event == "UNIT_HEAL_ABSORB_AMOUNT_CHANGED" then
-            if UnitExists(self.unit) then updatePrediction(self) end
-        elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then updatePower(self)
-        elseif event == "UNIT_IN_RANGE_UPDATE" then updateState(self)
-        -- Combat flag and the like (02.12.2026: the combat symbol waited for the next full update).
-        elseif event == "UNIT_FLAGS" or event == "UNIT_PHASE" then
-            if M.UpdateIcons then M.UpdateIcons(self) end
-            if M.UpdateStatus then M.UpdateStatus(self) end
-            -- Released as a ghost: the health text says so.
-            if event == "UNIT_FLAGS" then updateHealth(self) end
-        else updateAll(self) end
-    end)
+    f:SetScript("OnEvent", onEvent)
     f:HookScript("OnShow", updateAll)
     frames[u.key] = f
     return f
@@ -1015,6 +1070,8 @@ local function disableBlizzard()
         -- also its Edit Mode box; BoroUI's boss frames move with /boro unlock.
         invisible(BossTargetFrameContainer)
     end
+    -- Blizzard's raid frames, when BoroUI shows its own (Raid.lua); the manager stays (RaidControl).
+    if M.Raid then M.Raid.HideBlizzard(hidden, invisible) end
     for key, name in pairs({ target = "TargetFrame", focus = "FocusFrame" }) do
         local f = _G[name]
         if ns.Skin.IsWidget(f) then
@@ -1029,6 +1086,8 @@ M._disableBlizzard = disableBlizzard  -- for tests
 function M:Apply()
     remerge()
     ns.Combat:Defer(function()
+        -- Raid headers first: they size their members, the layouts below read those sizes.
+        if M.Raid then M.Raid.Layout() end
         for _, f in pairs(frames) do
             layout(f)
             updateAll(f)
@@ -1077,7 +1136,7 @@ function M.SetPreview(on)
     preview = on
     for _, f in pairs(frames) do
         local u = f.def
-        if u and (u.unit ~= "player" or u.group) then
+        if u and u.group ~= "raid" and (u.unit ~= "player" or u.group) then
             if on then
                 if u.group == "party" then UnregisterStateDriver(f, "visibility") else UnregisterUnitWatch(f) end
                 f.unit = "player"
@@ -1099,6 +1158,8 @@ function M.SetPreview(on)
             end
         end
     end
+    -- Raid members belong to their headers: sample tiles for the tier in use (Raid.lua).
+    if M.Raid then M.Raid.SetPreview(on) end
     -- Boss and party anchors hang under movers; their frames follow by themselves.
     if on then
         ns.Events:Register("PLAYER_REGEN_DISABLED", M, function() M.SetPreview(false) end)
@@ -1132,9 +1193,11 @@ function M:OnEnable()
             M.curve = curve
         end
     end
-    disableBlizzard()
     if M.GroupAuras then M.GroupAuras.Build() end
     if M.DispelGlow then M.DispelGlow.Build() end
+    -- Raid headers and their members (Raid.lua), after the aura modules they attach to.
+    if M.Raid then ns.Debug.Guard("OwnFrames", M.Raid.Enable) end
+    disableBlizzard()
     ns.Events:Register("PLAYER_TARGET_CHANGED", self, function()
         if frames.target then updateAll(frames.target) end
         if frames.tot then updateAll(frames.tot) end
@@ -1155,7 +1218,8 @@ function M:OnEnable()
         pendingGroup[prefix] = true
         C_Timer.After(0.1, function() groupPass(prefix) end)
     end
-    ns.Events:Register("GROUP_ROSTER_UPDATE", self, function() queueGroup("^party") end)
+    -- Raid members too: a token can stay while the player behind it changes.
+    ns.Events:Register("GROUP_ROSTER_UPDATE", self, function() queueGroup("^party") queueGroup("^raid") end)
     ns.Events:Register("INSTANCE_ENCOUNTER_ENGAGE_UNIT", self, function() queueGroup("^boss") end)
     -- Threat changes come often in combat (every mob, every update): gathered into one pass per
     -- 0.1 s over the shown frames.

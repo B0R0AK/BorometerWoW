@@ -885,9 +885,19 @@ local function buildOwnFrames()
     designerBtn:SetHot(false)
     s.skip(32)
     -- A dropdown: seven windows side by side ran past the card (tested 01.12.2026).
-    s.row("Fenster", UI.Dropdown(f, 220, { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel d. Ziels" },
-        { "focus", "Fokus" }, { "pet", "Begleiter" }, { "party", "Gruppe" }, { "boss", "Boss" } },
-        function() return selected end, function(v) selected = v end, function() s.refresh() end))
+    -- With the raid tiers (Raid.lua, 02.12.2026): their number and limits can change.
+    local function windows()
+        local list = { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel d. Ziels" },
+            { "focus", "Fokus" }, { "pet", "Begleiter" }, { "party", "Gruppe" }, { "boss", "Boss" } }
+        if OF.Raid and OF.Raid.IsActive() then
+            for _, c in ipairs(OF.Raid.Choices()) do list[#list + 1] = c end
+        end
+        return list
+    end
+    s.row("Fenster", UI.Dropdown(f, 220, windows, function()
+        if selected:find("^raid") and not OF.Raid.IsTier(selected) then selected = "player" end
+        return selected
+    end, function(v) selected = v end, function() s.refresh() end))
     -- Scale per frame, 50-200 % (wish 01.12.2026); sizes in px, typed in or with - and +.
     local typed = { edit = true }
     s.row("Skalierung", UI.Stepper(f, function() return fc().scale or 1 end, function(v) fc().scale = v end, 0.5, 2, 0.05,
@@ -935,7 +945,7 @@ local function buildOwnFrames()
         local id = tint().spell
         if not self:HasFocus() then self:SetText(id and tostring(id) or "") end
         local note = id and OF.SpellLabel and OF.SpellLabel(id) or ""
-        if tint().kind == "debuff" and (selected == "player" or selected == "pet" or selected == "party") then
+        if tint().kind == "debuff" and (selected == "player" or selected == "pet" or OF.IsGroupKey(selected)) then
             note = L("Hier zählt kein Zauber, nur „jeder eigene Debuff“")
         end
         spellNote:SetText(note)
@@ -984,6 +994,9 @@ local function buildOwnFrames()
         os_("partyGap"), 0, 60, 1, px, apply, { edit = true }))
     s.button("Wie Blizzards Raidfenster", 200, function() OF.ApplyTilePreset() s.refresh() end)
     s.skip(34)
+
+    -- BoroUI's raid frames and their tiers (Modules/OwnFrames/RaidOptions.lua, 02.12.2026).
+    if OF.Raid and OF.Raid.BuildOptions then OF.Raid.BuildOptions(s, f) end
 
     -- Debuffs and buffs beside the party rows (Modules/OwnFrames/GroupAuras.lua).
     s.section("Auren an der Gruppe", "Neben jeder Gruppenzeile; im Designer lassen sie sich frei setzen und filtern")

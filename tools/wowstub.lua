@@ -37,7 +37,12 @@ function widget:Hide()
 end
 function widget:IsVisible() return self.shown end
 function widget:IsShown() return self.shown end
-function widget:SetAttribute(k, v) self.attr[k] = v end
+-- OnAttributeChanged fires on every SetAttribute, script first, then hooks (as in the client).
+function widget:SetAttribute(k, v)
+    self.attr[k] = v
+    if self.scripts.OnAttributeChanged then self.scripts.OnAttributeChanged(self, k, v) end
+    for _, h in ipairs(self.hooks) do if h[1] == "OnAttributeChanged" then h[2](self, k, v) end end
+end
 function widget:GetAttribute(k) return self.attr[k] end
 function widget:GetFrameLevel() return self._frameLevel or 1 end
 function widget:SetFrameLevel(l) self._frameLevel = l end
@@ -128,7 +133,79 @@ function CreateFrame(kind, name, parent, template)
     S.frames[#S.frames + 1] = f
     if name then _G[name] = f end
     if kind == "AuraContainer" then S.initAuraContainer(f) end
+    if template == "SecureGroupHeaderTemplate" then S.initGroupHeader(f) end
     return f
+end
+
+-- Secure group header (Blizzard's SecureGroupHeaders.lua), reduced to what the raid frames need
+-- (02.12.2026): children made from the template name, the unit attribute per child from S.roster
+-- ({ unit =, group = } per raid member; empty = no raid), groupFilter, startingIndex, shown and
+-- hidden children. Header and children are protected: an addon call that the client blocks in
+-- combat raises here; the header's own (secure) work goes through the plain widget methods.
+S.roster = {}
+function GetNumGroupMembers() return #S.roster end
+local GUARDED = { "SetAttribute", "SetSize", "SetWidth", "SetHeight", "SetPoint", "ClearAllPoints", "Show", "Hide",
+    "SetShown", "SetScale", "SetParent" }
+local function protect(f)
+    f.protected = true
+    for _, m in ipairs(GUARDED) do
+        f[m] = function(self, ...)
+            if S.inCombat then error("ADDON_ACTION_BLOCKED: " .. m .. " on a protected frame in combat", 2) end
+            return widget[m](self, ...)
+        end
+    end
+end
+function S.headerUpdate(h)
+    local units, filter = {}, h.attr.groupFilter
+    if #S.roster > 0 and h.attr.showRaid then
+        for _, m in ipairs(S.roster) do
+            if not filter or ("," .. filter .. ","):find("," .. m.group .. ",", 1, true) then units[#units + 1] = m.unit end
+        end
+    end
+    local start = h.attr.startingIndex or 1
+    for i = 1, math.max(1, #units - (start - 1)) do
+        if not h.attr["child" .. i] then
+            local c = CreateFrame(h.attr.templateType or "Button", h.name and (h.name .. "UnitButton" .. i), h, h.attr.template)
+            protect(c)
+            h[i] = c
+            h.attr["child" .. i] = c
+            -- The restricted snippet is not run; a CallMethod in it reaches the header's method.
+            local code = h.attr.initialConfigFunction
+            local method = type(code) == "string" and code:match('CallMethod%("([%w_]+)"')
+            if method and h[method] then h[method](h, c.name) end
+        end
+    end
+    local n = 0
+    for i = start, #units do
+        n = n + 1
+        local c = h.attr["child" .. n]
+        widget.SetAttribute(c, "unit", units[i])
+        widget.Show(c)
+    end
+    n = n + 1
+    while h.attr["child" .. n] do
+        local c = h.attr["child" .. n]
+        widget.Hide(c)
+        widget.ClearAllPoints(c)
+        widget.SetAttribute(c, "unit", nil)
+        n = n + 1
+    end
+    h.updates = (h.updates or 0) + 1
+end
+function S.initGroupHeader(h)
+    protect(h)
+    h:RegisterEvent("GROUP_ROSTER_UPDATE")
+    h:SetScript("OnEvent", function(self) if self.shown then S.headerUpdate(self) end end)
+    local set, show = h.SetAttribute, h.Show
+    function h:SetAttribute(k, v)
+        set(self, k, v)
+        if self.shown then S.headerUpdate(self) end
+    end
+    function h:Show()
+        local was = self.shown
+        show(self)
+        if not was then S.headerUpdate(self) end
+    end
 end
 
 function S.isDescendant(obj, owner)

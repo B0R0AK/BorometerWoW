@@ -85,3 +85,8 @@ Kritik nach DESIGN.md: Das Spiel-UI wirkte wie eine Vorlage (Rahmen um jedes Fel
 - Die Widgets (`Options/Widgets.lua`) und `ns.Debug.Print` übersetzen selbst; formatierte Texte übersetzen ihr Muster vor `format` (`L("Stufe %d"):format(n)`).
 - Sprache: `general.language` = auto | de | en, auto nach `GetLocale()`. Gilt nach dem Neuladen.
 
+### Raidfenster (02.12.2026)
+- `Modules/OwnFrames/Raid.lua`: ein `SecureGroupHeaderTemplate` je Raidgruppe (1–8, `groupFilter`), Kinder aus `SecureUnitButtonTemplate`. Blizzards sicherer Code erzeugt, zeigt und ordnet die Kinder und setzt ihr Attribut `unit`, auch im Kampf. Alle 40 Kinder entstehen beim Anmelden außerhalb des Kampfes. `OwnFrames.Adopt` bestückt ein Kind mit denselben Bausteinen wie die Gruppenfenster (`decorate`, `layout`, `watchUnit`, `onEvent` sind dafür aus `build` herausgelöst); Größe, Ort und Sichtbarkeit gehören dem Header.
+- Stufen („Raidprofile“): `ownframes.raid.tiers = { { id, max } … }` (Standard 20/30/40, bis zu sieben), je Stufe eine eigene Einstellung `ownframes.frames[<id>]` (Größe, Design, Texte, Elemente, Anordnung `orient/perLine/gap/groupGap/sort`). Die Raid-Kinder lesen über `FrameConfig` immer die Stufe in Gebrauch. Gewählt nach `GetNumGroupMembers()` bei `GROUP_ROSTER_UPDATE`; Umschalten, Attribute, Größen und Orte nur außerhalb des Kampfes (`ns.Combat:Defer`).
+- `RaidLayout.lua`: Block-Geometrie, Header-Attribute, Plätze im Verschiebemodus (`Unit_<Stufe>` oder gemeinsam `Unit_raid`), Vorschau. `RaidOptions.lua`: Karten „Raid“ und „Raid-Stufen“.
+- Datenmodell nur additiv (neue Schlüssel `ownframes.raid`, `ownframes.frames.raid*`), keine Migration.

@@ -86,6 +86,16 @@ function Mover:Register(frame, id, default, label)
     ns.Combat:Defer(apply, entry)
 end
 
+-- A new name for a registered element (raid tiers: their limits can change, 02.12.2026). The
+-- overlay shows it the next time it is made; an existing overlay's text follows at once.
+function Mover:SetLabel(id, label)
+    local entry = registered[id]
+    if not entry then return end
+    entry.label = label
+    local o = overlays and overlays[id]
+    if o and o.tagLabel then o.tagLabel:SetText(L(label)) end
+end
+
 -- Rectangle of an overlay in UIParent units.
 local function rect(o)
     local l, b, w, h = o:GetLeft(), o:GetBottom(), o:GetWidth(), o:GetHeight()
@@ -324,6 +334,7 @@ local function createOverlay(entry)
     T:SetRole(label, "labelBold", C.text)
     label:SetPoint("LEFT", 6, 0)
     label:SetText(L(entry.label))
+    o.tagLabel = label
     tag:SetSize(math.max(40, (label:GetStringWidth() or 40) + 12), 18)
     -- Hover: the bright control edge; the selected element (arrow keys) in gold (Glut rule).
     local function hot(on)
@@ -429,7 +440,14 @@ function Mover:SetActive(id, on)
     entry.inactive = not on or nil
     local o = overlays and overlays[id]
     if o and not on then o:Hide() end
-    if o and on and unlocked then place(o, entry) o:Show() end
+    -- Switched on while the move mode is open: it may not have an overlay yet (02.12.2026, the
+    -- shared raid place).
+    if on and unlocked then
+        o = o or createOverlay(entry)
+        overlays[id] = o
+        place(o, entry)
+        o:Show()
+    end
 end
 
 function Mover:Toggle()

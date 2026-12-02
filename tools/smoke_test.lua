@@ -4465,6 +4465,291 @@ test("edit mode companions: quick settings beside an element, Blizzard's grid an
     movers.QuestTracker = before
 end)
 
+-- Raid frames (Modules/OwnFrames/Raid.lua, RaidLayout.lua; 02.12.2026) ---------------------------
+local function raidRoster(n, perGroup)
+    local list, exists = {}, {}
+    for i = 1, n do
+        list[i] = { unit = "raid" .. i, group = math.floor((i - 1) / (perGroup or 5)) + 1 }
+        exists["raid" .. i] = true
+    end
+    S.roster, S.unitExists = list, exists
+    S.fire("GROUP_ROSTER_UPDATE")
+end
+local function raidShown(g)
+    local n = 0
+    for _, c in ipairs(ns.OwnFramesModule.Raid.Children(g)) do if c.shown then n = n + 1 end end
+    return n
+end
+
+test("raid frames: a secure header per raid group, five members each with the party's building blocks", function()
+    local OF = ns.OwnFramesModule
+    local R = OF.Raid
+    assert(R.IsActive(), "raid frames built with the unit frames")
+    for g = 1, 8 do
+        local h = R.Header(g)
+        assert(h and h.template == "SecureGroupHeaderTemplate", "header " .. g)
+        assert(h:GetAttribute("groupFilter") == tostring(g) and h:GetAttribute("showRaid") == true, "one raid group per header")
+        assert(h:GetAttribute("template") == "SecureUnitButtonTemplate", "children from the secure unit button")
+        assert(h:GetAttribute("initialConfigFunction"):find("SetWidth"), "the header sizes a child it makes in combat")
+        assert(#R.Children(g) == 5, "all five members made at login, out of combat")
+        assert(h:GetAttribute("startingIndex") == 1, "starting index back at one")
+    end
+    local c = BorometerRaidGroup1UnitButton1
+    assert(c and c.managed and OF.IsRaidMember(c.key) and OF.GetFrame(c.key) == c, "member adopted as a unit frame")
+    assert(c.health and c.power and c.name and c.hpText and c.absorb and c.myHeal, "bars, texts, shield, heal prediction")
+    assert(c.icons and c.icons.role and c.statusIcon and c.targetRing and c.hoverRing and c.threatEdge, "symbols and edges")
+    assert(c:GetAttribute("*type1") == "target" and c:GetAttribute("*type2") == "togglemenu", "click attributes")
+    local GA, DG = OF.GroupAuras, OF.DispelGlow
+    assert(GA._holders.debuffs[c.key] and GA._holders.buffs[c.key], "group auras on the member")
+    assert(GA._holders.debuffs[c.key].points[1][1] == "BOTTOMLEFT", "raid auras sit inside the tile")
+    assert(GA._holders.debuffs[c.key].container.groups.debuffs.options.maxFrameCount <= 3, "three icons at most")
+    assert(DG._holders[c.key], "dispel colour on the member")
+    assert(c.privateAuras, "private aura places on the member")
+    assert(OF.FrameConfig(c.key) == OF.FrameConfig(R.Active()), "members read the setting of the tier in use")
+    assert(OF.FrameConfig("raid20").layout == "tile", "tiers are tiles")
+    assert(raidShown(1) == 0, "no raid: no member shows")
+end)
+
+test("raid frames: the header sets the unit, events and values follow; in combat without protected calls", function()
+    local OF = ns.OwnFramesModule
+    local R = OF.Raid
+    raidRoster(7)
+    local c1, c2 = R.Children(1)[1], R.Children(2)[2]
+    assert(c1.shown and c1.unit == "raid1" and c2.unit == "raid7", "units from the header's attribute")
+    assert(raidShown(1) == 5 and raidShown(2) == 2 and raidShown(3) == 0, "members show with their units")
+    assert(c1.unitEvents.UNIT_HEALTH[1] == "raid1" and c1.events.UNIT_HEALTH, "unit events on the new unit")
+    assert(issecretvalue(c1.health.value), "health went straight into the bar")
+    local h = OF.GroupAuras._holders.debuffs[c1.key]
+    assert(h.unit == "raid1" and h.container.unit == "raid1", "aura container bound to the unit")
+    assert(OF.DispelGlow._holders[c1.key].container.unit == "raid1", "dispel colour bound to the unit")
+    -- A roster change in combat: the header (secure) hands out other units; the stub raises on
+    -- every protected call an addon makes on a header or member.
+    S.inCombat = true
+    c1.health.value = nil
+    local list = S.roster
+    list[1], list[6] = list[6], list[1]
+    list[1].group, list[6].group = 1, 2
+    S.fire("GROUP_ROSTER_UPDATE")
+    assert(c1.unit == "raid6" and c1.unitEvents.UNIT_HEALTH[1] == "raid6", "unit and events moved in combat")
+    assert(issecretvalue(c1.health.value), "values of the new unit at once")
+    assert(h.unit == "raid1" and h.alpha == 0, "stale auras hidden, the container waits for the end of combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(h.unit == "raid6" and h.container.unit == "raid6" and h.alpha == 1, "container follows after combat")
+    -- A member leaves: the last frame of the group loses its unit and its events.
+    raidRoster(6)
+    assert(c2.unit == "none" and c2.shown == false and not c2.events.UNIT_HEALTH, "no unit, no events")
+    raidRoster(0)
+end)
+
+test("raid tiers: chosen by the number of players, switched after combat, limits and list editable", function()
+    local OF = ns.OwnFramesModule
+    local R = OF.Raid
+    assert(#R.Tiers() == 3 and R.TierFor(1).id == "raid20" and R.TierFor(20).id == "raid20", "up to 20")
+    assert(R.TierFor(21).id == "raid30" and R.TierFor(30).id == "raid30" and R.TierFor(31).id == "raid40", "21-30, 31-40")
+    assert(R.TierFor(99).id == "raid40", "above the last limit: the largest tier")
+    assert(R.Label("raid20") == "Raid 1\226\128\14720" and R.Label("raid30") == "Raid 21\226\128\14730", R.Label("raid30"))
+    assert(OF.FrameConfig("raid20") ~= OF.FrameConfig("raid30"), "a setting of its own per tier")
+    assert(R.Active() == "raid20", "small raid: first tier")
+    local c = R.Children(1)[1]
+    local w20 = c.w
+    raidRoster(25)
+    assert(R.Active() == "raid30" and OF.RaidTier() == "raid30", "25 players: second tier")
+    local w30, h30 = R.TileSize("raid30")
+    assert(c.w == w30 and c.h == h30 and w30 ~= w20, "members take the tier's tile size")
+    assert(R.Header(1):GetAttribute("initialConfigFunction"):find("SetWidth%(" .. w30 .. "%)"), "size for children made later")
+    -- In combat the roster grows past the limit: nothing changes until the fight ends.
+    S.inCombat = true
+    local init = R.Header(1):GetAttribute("initialConfigFunction")
+    raidRoster(35)
+    assert(R.Active() == "raid30" and c.w == w30, "tier kept in combat")
+    assert(R.Header(1):GetAttribute("initialConfigFunction") == init, "no header attribute set in combat")
+    assert(raidShown(7) == 5, "the header still shows the new members (secure)")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(R.Active() == "raid40" and c.w == (R.TileSize("raid40")), "switched after combat")
+    raidRoster(0)
+    assert(R.Active() == "raid20", "back to the first tier")
+    -- The list: a new tier takes the first free step, limits stay unique and ordered, seven at most.
+    local id = R.AddTier()
+    assert(id == "raid10" and R.Tiers()[1].id == id and R.TierFor(8).id == id, "new tier up to 10")
+    assert(R.Label("raid20") == "Raid 11\226\128\14720", "labels follow the limits")
+    assert(R.SetMax(id, 20) == false, "a limit in use is refused")
+    assert(R.SetMax(id, 15) and R.TierFor(12).id == id and R.TierFor(16).id == "raid20", "limit moved to 15")
+    assert(R.SetMax(id, 25) and R.Tiers()[2].id == id, "list stays ordered")
+    for _ = 1, 3 do assert(R.AddTier(), "up to seven tiers") end
+    assert(#R.Tiers() == 7 and R.AddTier() == nil, "no eighth tier")
+    for i = #R.Tiers(), 1, -1 do
+        local t = R.Tiers()[i]
+        if not (t.id == "raid20" or t.id == "raid30" or t.id == "raid40") then assert(R.RemoveTier(t.id)) end
+    end
+    assert(#R.Tiers() == 3 and R.Active() == "raid20", "defaults again")
+end)
+
+test("raid layout: groups on and off, arrangement and sorting as header attributes, only out of combat", function()
+    local OF = ns.OwnFramesModule
+    local R = OF.Raid
+    local c, o = ns.Config:Get("ownframes").raid, OF.FrameConfig("raid20")
+    raidRoster(20)
+    local h1, h3 = R.Header(1), R.Header(3)
+    assert(h1:GetAttribute("point") == "TOP" and h1:GetAttribute("yOffset") == -o.gap, "columns: members downwards")
+    assert(h1:GetAttribute("sortMethod") == "INDEX" and h1:GetAttribute("groupBy") == nil, "sorted by raid position")
+    local b = R.Block("raid20")
+    assert(b.pos[3][1] == 2 * (b.gw + o.groupGap) and b.pos[3][2] == 0, "groups side by side")
+    assert(h3.points[1][2] == R.Anchor() and h3.points[1][4] == b.pos[3][1], "header at its place in the block")
+    assert(h3.shown and raidShown(3) == 5, "group 3 shows")
+    -- Group 3 off, groups under each other, three per column, sorted by role.
+    c.groups[3] = false
+    o.orient, o.perLine, o.sort = "rows", 3, "role"
+    OF:Apply()
+    b = R.Block("raid20")
+    assert(h3.shown == false and b.pos[3] == nil and #b.shown == 7, "group 3 hidden")
+    assert(h1:GetAttribute("point") == "LEFT" and h1:GetAttribute("xOffset") == o.gap and h1:GetAttribute("yOffset") == 0, "rows")
+    assert(h1:GetAttribute("groupBy") == "ASSIGNEDROLE" and h1:GetAttribute("sortMethod") == "NAME", "by role")
+    assert(b.pos[2][1] == 0 and b.pos[2][2] == -(b.gh + o.groupGap), "second group under the first")
+    assert(b.pos[5][1] == b.gw + o.groupGap and b.pos[5][2] == 0, "fourth shown group starts the next column")
+    assert(b.bw == 3 * (b.gw + o.groupGap) - o.groupGap, "block width for three columns")
+    -- In combat a changed setting waits (ns.Combat:Defer); a protected call would raise here.
+    S.inCombat = true
+    c.groups[3] = true
+    o.orient, o.perLine, o.sort = "columns", 8, "name"
+    OF:Apply()
+    assert(h1:GetAttribute("point") == "LEFT" and h3.shown == false, "untouched in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(h1:GetAttribute("point") == "TOP" and h1:GetAttribute("sortMethod") == "NAME" and h3.shown, "applied after combat")
+    o.sort = "index"
+    -- In a party instead of the party frames: the headers show the party, the party rows hide.
+    assert(h1:GetAttribute("showParty") == false, "raid only by default")
+    c.inParty = true
+    OF:Apply()
+    assert(h1:GetAttribute("showParty") == true and BorometerUnit_party1.stateDriver[2] == "hide", "party frames step aside")
+    c.inParty = false
+    OF:Apply()
+    assert(BorometerUnit_party1.stateDriver[2] ~= "hide", "party frames back")
+    raidRoster(0)
+end)
+
+test("raid: Blizzard's raid frames hidden, the manager of the raid control untouched", function()
+    local OF = ns.OwnFramesModule
+    CompactRaidFrameContainer = CreateFrame("Frame", "CompactRaidFrameContainer", UIParent)
+    CompactRaidFrameContainer:RegisterEvent("GROUP_ROSTER_UPDATE")
+    CompactRaidFrameManager = CompactRaidFrameManager or CreateFrame("Frame", "CompactRaidFrameManager", UIParent)
+    local mParent, mAlpha = CompactRaidFrameManager.parent, CompactRaidFrameManager.alpha
+    OF._disableBlizzard()
+    local c = CompactRaidFrameContainer
+    assert(c.parent ~= UIParent and c.parent.shown == false, "container under the hidden parent")
+    assert(c.alpha == 0 and next(c.events) == nil, "invisible, events off")
+    c:SetAlpha(1)
+    assert(c.alpha == 0, "alpha stays 0 when Blizzard sets it")
+    assert(CompactRaidFrameManager.parent == mParent and CompactRaidFrameManager.alpha == mAlpha, "manager untouched")
+    assert(ns.RaidControlModule ~= nil, "raid control still there")
+end)
+
+test("raid: a place per tier or one for all, quick settings, mover label", function()
+    local OF = ns.OwnFramesModule
+    local R, Mover = OF.Raid, ns.Mover
+    local c = ns.Config:Get("ownframes").raid
+    assert(BorometerUnitGroup_raid20 and BorometerUnitGroup_raid30 and BorometerUnitGroup_raid40 and BorometerUnitGroup_raid,
+        "an anchor per tier and a shared one")
+    assert(Mover.PageOf("Unit_raid30") == "ownframes")
+    Mover:SetUnlocked(true)
+    assert(Mover._overlay("Unit_raid20") and Mover._overlay("Unit_raid20").shown and Mover._overlay("Unit_raid40").shown,
+        "every tier has its own place in the move mode")
+    assert(not (Mover._overlay("Unit_raid") and Mover._overlay("Unit_raid").shown), "shared place not offered")
+    assert(R.Anchor() == BorometerUnitGroup_raid20 and R.Header(1).parent == BorometerUnitGroup_raid20, "headers at the tier's place")
+    c.samePlace = true
+    OF:Apply()
+    assert(Mover._overlay("Unit_raid").shown and Mover._overlay("Unit_raid20").shown == false, "one place for all")
+    assert(R.Anchor() == BorometerUnitGroup_raid and R.Header(1).parent == BorometerUnitGroup_raid, "headers at the shared place")
+    Mover:SetLabel("Unit_raid", "Raid (alle)")
+    assert(Mover._overlay("Unit_raid").tagLabel.text == "Raid (alle)", "Mover:SetLabel renames the overlay")
+    Mover:SetLabel("Unit_raid", "Raid")
+    Mover:SetLabel("Unit_none", "x")  -- unknown id: ignored
+    c.samePlace = false
+    OF:Apply()
+    Mover:SetUnlocked(false)
+    local b = R.Block("raid20")
+    assert(BorometerUnitGroup_raid20.w == b.bw and BorometerUnitGroup_raid20.h == b.bh, "anchor as large as the block")
+    local rows = ns.QuickSettings.RowsFor("Unit_raid30")
+    assert(#rows == 5 and rows[1].label == "Kachelbreite" and rows[2].label == "Kachelhöhe", "quick settings of the tier")
+    rows[1].set(77)
+    assert(OF.FrameConfig("raid30").width == 77 and OF.FrameConfig("raid20").width ~= 77, "the tier of that place")
+    OF.FrameConfig("raid30").width = 80
+    assert(ns.QuickSettings.RowsFor("Unit_raid")[3].get() == OF.FrameConfig("raid20").perLine, "shared place: the tier in use")
+end)
+
+test("raid preview: sample tiles per tier, as many as the tier holds, real state back afterwards", function()
+    local OF = ns.OwnFramesModule
+    local R = OF.Raid
+    local function samples()
+        local n = 0
+        for g = 1, 8 do
+            for _, c in ipairs(R.Children(g)) do if c.shown and c.unit == "player" then n = n + 1 end end
+        end
+        return n
+    end
+    assert(OF.SetPreview(true) and R.IsPreview(), "preview on")
+    assert(R.Active() == "raid20" and samples() == 20, "20 tiles for the tier up to 20: " .. samples())
+    local c = R.Children(2)[3]
+    assert(c.points[1][1] == "TOPLEFT" and c.points[1][2] == R.Header(2), "tiles placed in their group")
+    assert(c.name.text == "Raid 8", "a running name")
+    R.PreviewTier("raid40")
+    assert(R.Active() == "raid40" and samples() == 40, "the chosen tier with 40 tiles")
+    assert(c.w == (R.TileSize("raid40")), "in the tier's size")
+    ns.Config:Get("ownframes").raid.previewCount = 10
+    OF:Apply()
+    assert(samples() == 10, "the number of sample tiles can be set")
+    ns.Config:Get("ownframes").raid.previewCount = 0
+    -- No preview in combat; combat start ends it.
+    S.fire("PLAYER_REGEN_DISABLED")
+    assert(not R.IsPreview() and samples() == 0 and R.Active() == "raid20", "back to the roster's tier")
+    assert(c.unit == "none" and c.shown == false, "members empty again")
+    assert(R.Header(1):IsEventRegistered("GROUP_ROSTER_UPDATE"), "headers listen to the roster again")
+    raidRoster(3)
+    assert(R.Children(1)[3].unit == "raid3", "real units after the preview")
+    raidRoster(0)
+end)
+
+test("designer: raid tiers as frames, copy another tier's layout, new tier as a copy, undo", function()
+    local OF = ns.OwnFramesModule
+    local R, D = OF.Raid, OF.Designer
+    local labels = {}
+    for _, c in ipairs(D.Frames()) do labels[c[1]] = c[2] end
+    assert(labels.raid20 == "Raid 1\226\128\14720" and labels.raid30 and labels.raid40 and labels.party, "raid tiers listed")
+    D.Open("raid30")
+    local win = D._state()
+    assert(win.shown and D.Current() == "raid30", "designer on the tier")
+    assert(R.IsPreview() and R.Active() == "raid30", "the designed tier shows as preview")
+    local a, b = OF.FrameConfig("raid20"), OF.FrameConfig("raid30")
+    a.elements = { name = { x = 4, y = -6, size = 11, show = true } }
+    a.width, a.orient, a.perLine = 101, "rows", 2
+    local oldW, oldOrient = b.width, b.orient
+    assert(D.CopyFrom("raid20"), "layout taken over")
+    assert(OF.FrameConfig("raid30") == b, "the tier keeps its own table")
+    assert(b.width == 101 and b.orient == "rows" and b.perLine == 2, "sizes and arrangement copied")
+    assert(b.elements.name.x == 4 and b.elements ~= a.elements, "elements copied, not shared")
+    assert(R.Children(1)[1].w == 101, "members follow at once")
+    D.Undo()
+    assert(b.width == oldW and b.orient == oldOrient and (b.elements == nil or b.elements.name == nil), "undo restores the tier")
+    D.Redo()
+    assert(b.width == 101 and b.elements.name.size == 11, "redo")
+    D.Undo()
+    assert(D.CopyFrom("raid30") == false, "not from itself")
+    -- A new tier as a copy of the one shown; undo takes it away again.
+    D.SelectFrame("raid20")
+    local id = D.NewTierCopy()
+    assert(id and R.IsTier(id) and D.Current() == id and #R.Tiers() == 4, "new tier, shown at once")
+    local n = OF.FrameConfig(id)
+    assert(n ~= a and n.width == 101 and n.elements.name.y == -6, "with the layout of its source")
+    D.Undo()
+    assert(not R.IsTier(id) and D.Current() == "raid20" and #R.Tiers() == 3, "undo removes the new tier")
+    a.elements, a.width, a.orient, a.perLine = nil, 92, "columns", 8
+    OF:Apply()
+    win:Hide()
+    assert(not R.IsPreview(), "preview ends with the designer")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

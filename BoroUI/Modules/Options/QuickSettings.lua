@@ -43,6 +43,26 @@ end
 
 -- Rows per element id (pattern -> function(id, captures) -> title, rows).
 local KINDS = {
+    -- Raid blocks (Modules/OwnFrames/Raid.lua, 02.12.2026): the tier of this place, or the tier in
+    -- use for the shared place.
+    { "^Unit_(raid.*)$", function(_, key)
+        local OF = ns.OwnFramesModule
+        local R = OF and OF.Raid
+        if not (R and R.IsActive()) then return end
+        local id = R.IsTier(key) and key or R.Active()
+        local o = OF.FrameConfig(id)
+        local function g(k) return function() return o[k] end end
+        local function s(k) return function(v) o[k] = v end end
+        local function apply() OF:Apply() end
+        local function num(v) return ("%d"):format(v) end
+        return {
+            stepper("Kachelbreite", g("width"), s("width"), 30, 300, 1, px, apply),
+            stepper("Kachelhöhe", g("health"), s("health"), 12, 120, 1, px, apply),
+            stepper("Gruppen je Reihe", g("perLine"), s("perLine"), 1, R.GROUPS, 1, num, apply),
+            stepper("Abstand der Kacheln", g("gap"), s("gap"), 0, 30, 1, px, apply),
+            stepper("Abstand der Raidgruppen", g("groupGap"), s("groupGap"), 0, 80, 1, px, apply),
+        }
+    end },
     { "^Unit_(.+)$", function(_, key)
         local OF = ns.OwnFramesModule
         if not (OF and OF.FrameConfig) then return end

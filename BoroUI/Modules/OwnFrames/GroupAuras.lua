@@ -144,7 +144,8 @@ local function place(kind, key)
     local F = AnchorUtil.FlowDirection
     h:ClearAllPoints()
     h:SetSize(o.max * (o.size + o.spacing), o.size)
-    if o.side == "inside" then
+    -- Raid tiles stand side by side: their auras always sit inside the tile.
+    if o.side == "inside" or OF.IsRaidMember(key) then
         -- Inside the tile: debuffs at the bottom left, buffs at the top right.
         local pt = kind == "debuffs" and "BOTTOMLEFT" or "TOPRIGHT"
         local dx, dy = kind == "debuffs" and 3 or -3, kind == "debuffs" and 3 or -3
@@ -179,6 +180,9 @@ local function place(kind, key)
     h:SetShown((o.enabled and not taken(kind, key)) and true or false)
 end
 
+-- A raid tile holds three icons of a kind at most.
+local function maxCount(o, key) return OF.IsRaidMember(key) and math.min(o.max, 3) or o.max end
+
 local function create(kind, key, unit)
     if holders[kind][key] then return end
     local f = OF.GetFrame(key)
@@ -189,12 +193,13 @@ local function create(kind, key, unit)
     if not ok or not c then return end
     h.container = c
     holders[kind][key] = h
+    h.unit = unit
     c:SetUnit(unit)
     c:AddAuraGroup(kind, KINDS[kind].filter(o), {
         initializeFrame = function(b) ns.Debug.Guard("GroupAuras", build, b, kind) end,
         sortMethod = sortMethod(kind),
         candidateFilters = KINDS[kind].candidates(o),
-        maxFrameCount = o.max,
+        maxFrameCount = maxCount(o, key),
         layout = layout(o),
     })
     place(kind, key)
@@ -212,6 +217,22 @@ function M.Build()
     end
 end
 
+-- Raid members (Raid.lua): the same two containers on a child of a raid header, and its unit
+-- followed out of combat (a token changed in combat waits; Raid.lua hides the stale icons).
+function M.Attach(f)
+    for kind in pairs(KINDS) do ns.Debug.Guard("GroupAuras", create, kind, f.key, f.unit) end
+end
+function M.Refresh(f)
+    if InCombatLockdown() then return end
+    for kind in pairs(KINDS) do
+        local h = holders[kind][f.key]
+        if h and h.unit ~= f.unit then
+            pcall(h.container.SetUnit, h.container, f.unit)
+            h.unit = f.unit
+        end
+    end
+end
+
 -- Settings changed: Blizzard's setters for filter, candidates, count and layout; place and size
 -- follow. Out of combat (group options are not changed while auras are secret).
 function M.Apply()
@@ -222,7 +243,7 @@ function M.Apply()
                 local c = h.container
                 pcall(c.SetAuraGroupFilterString, c, kind, KINDS[kind].filter(o))
                 pcall(c.SetAuraGroupCandidateFilters, c, kind, KINDS[kind].candidates(o))
-                pcall(c.SetAuraGroupMaxFrameCount, c, kind, o.max)
+                pcall(c.SetAuraGroupMaxFrameCount, c, kind, maxCount(o, key))
                 pcall(c.SetAuraGroupLayout, c, kind, layout(o))
                 place(kind, key)
             end

@@ -18,7 +18,7 @@ local C = Theme.color
 local plain = ns.IsPlain
 
 local function cfg() return ns.Config:Get("ownframes") end
-local function isGroup(key) return key:find("^party") ~= nil end
+local function isGroup(key) return OF.IsGroupKey(key) end
 local function isBoss(key) return key:find("^boss") ~= nil end
 local function wantsIcon(key) return isGroup(key) or key == "target" or key == "focus" end
 
@@ -156,16 +156,14 @@ end
 -- Events: resurrection and summon come for any unit; one pass over the frames of that unit.
 local owner = {}
 local function forUnit(_, _, unit)
-    for _, u in ipairs(OF.UNITS) do
-        local f = OF.GetFrame(u.key)
-        if f and f.unit == unit and f:IsShown() then updateIcon(f) end
+    for _, f in pairs(OF.Frames()) do
+        if f.unit == unit and f:IsShown() then updateIcon(f) end
     end
 end
 ns.Events:Register("INCOMING_RESURRECT_CHANGED", owner, forUnit)
 ns.Events:Register("INCOMING_SUMMON_CHANGED", owner, forUnit)
 ns.Events:Register("PLAYER_TARGET_CHANGED", owner, function()
-    for _, u in ipairs(OF.UNITS) do
-        local f = OF.GetFrame(u.key)
-        if f and f.targetRing then updateTargetRing(f) end
+    for _, f in pairs(OF.Frames()) do
+        if f.targetRing then updateTargetRing(f) end
     end
 end)

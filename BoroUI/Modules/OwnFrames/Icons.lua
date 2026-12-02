@@ -11,13 +11,13 @@ local plain = ns.IsPlain
 
 local ICONS = {
     { key = "role", label = "Rolle", size = 12, x = 2, y = -2,
-        default = function(k) return k:find("^party") ~= nil end },
+        default = function(k) return OF.IsGroupKey(k) end },
     { key = "leader", label = "Gruppenleiter", size = 12, x = 14, y = 7,
-        default = function(k) return k == "player" or k:find("^party") ~= nil end },
+        default = function(k) return k == "player" or OF.IsGroupKey(k) end },
     { key = "raidtarget", label = "Markierung", size = 16, center = true, y = 9,
         default = function() return true end },
     { key = "ready", label = "Bereitschaft", size = 18, middle = true,
-        default = function(k) return k == "player" or k:find("^party") ~= nil end },
+        default = function(k) return k == "player" or OF.IsGroupKey(k) end },
     { key = "combat", label = "Im Kampf", size = 14, right = true, y = -2,
         default = function() return false end },
     { key = "resting", label = "Ausruhen", size = 14, right = true, y = -2,
@@ -253,9 +253,8 @@ end
 local pending = false
 local function pass()
     pending = false
-    for _, u in ipairs(OF.UNITS) do
-        local f = OF.GetFrame(u.key)
-        if f and f:IsShown() then OF.UpdateIcons(f) end
+    for _, f in pairs(OF.Frames()) do
+        if f:IsShown() then OF.UpdateIcons(f) end
     end
 end
 local function queue()

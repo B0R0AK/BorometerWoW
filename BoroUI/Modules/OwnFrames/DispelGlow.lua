@@ -243,6 +243,9 @@ function M.Build()
     hookCompact()
 end
 
+-- A raid member (Raid.lua): the same frame-sized button; M.Refresh follows its unit.
+function M.Attach(f) ns.Debug.Guard("DispelGlow", create, f.key, f) end
+
 -- Settings or frame sizes changed (out of combat).
 function M.Apply()
     ns.Combat:Defer(function()

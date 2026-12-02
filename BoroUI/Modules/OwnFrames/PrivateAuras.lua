@@ -20,7 +20,7 @@ end
 function OF.PrivateShown(key, o)
     local e = entryOf(o)
     if type(e) == "table" then return e.show ~= false end
-    return DEFAULT_ON[key] or (key:find("^party") ~= nil)
+    return DEFAULT_ON[key] or OF.IsGroupKey(key)
 end
 
 local function clear(h)
