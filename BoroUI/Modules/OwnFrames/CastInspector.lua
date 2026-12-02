@@ -21,11 +21,11 @@ local function get(field) return function() local e = el() return e and e[field]
 local function set(field) return function(v) local e = el() if e then e[field] = v end end end
 local function change() D.Change() end
 
-local function fontChoices()
-    local out = { { "body", "Textschrift" }, { "display", "Überschrift (Anton)" } }
-    for _, f in ipairs(ns.Look:FontChoices()) do if f[1] ~= "borometer" then out[#out + 1] = f end end
-    return out
-end
+-- The same lists as in the unit frame designer (Look.lua); "Wie alle" stores nothing.
+local function fontChoices() return ns.Look:TextFontChoices(true) end
+local function outlineChoices() return ns.Look:OutlineChoices(true) end
+local function getAll(field) return function() local e = el() return e and e[field] or "all" end end
+local function setAll(field) return function(v) local e = el() if e then e[field] = v ~= "all" and v or nil end end end
 
 local function add(group, control, x, y, label)
     local holder = groups[group]
@@ -150,9 +150,10 @@ function I.Build(win, UI)
     add("icon", UI.Stepper(panel, get("gap"), set("gap"), 0, 40, 1, px, change, { edit = true }), 0, -98, "Abstand")
     -- Texts.
     for _, k in ipairs({ "name", "time" }) do
-        add(k, UI.Dropdown(panel, 220, fontChoices, function() local e = el() return e and e.font end, set("font"), change,
-            function(key) return ns.Look:FontPath(key) end), 0, -30, "Schrift")
+        add(k, UI.Dropdown(panel, 220, fontChoices, getAll("font"), setAll("font"), change,
+            function(key) return key ~= "all" and ns.Look:FontPath(key) or nil end), 0, -30, "Schrift")
         add(k, UI.Stepper(panel, get("size"), set("size"), 0, 30, 1, pt, change), 0, -64, "Schriftgröße")
+        add(k, UI.Dropdown(panel, 220, outlineChoices, getAll("outline"), setAll("outline"), change), 0, -98, "Kontur")
     end
     -- Spark.
     add("spark", UI.Stepper(panel, get("w"), set("w"), 1, 12, 1, px, change), 0, -30, "Breite")

@@ -294,20 +294,28 @@ local function paint(entry, color)
     local flags = (edgeMode == "outline" and "OUTLINE") or (edgeMode == "thick" and "THICKOUTLINE") or ""
     local lifted = { c[1] + (1 - c[1]) * 0.35, c[2] + (1 - c[2]) * 0.35, c[3] + (1 - c[3]) * 0.35 }
     local nameInk = goldEdge and C.lite or (o.nameColor == "row" and lifted) or C.text
+    -- Font and outline per text from the row designer (RowDesign.lua, wish 02.12.2026): only
+    -- SetFont and the shadow on Blizzard's font strings, never their text or values.
+    local lay = DMS.LayoutOf and DMS.LayoutOf(entry)
+    local ne, ve = lay and lay.name, lay and lay.value
     Theme:SetRole(bar.Name, "labelBold", nameInk, o.nameSize)
-    bar.Name:SetFont(face(o.nameFont, Theme.bodyBold), o.nameSize, flags)
+    local nameFile = face((ne and ne.font) or o.nameFont, Theme.bodyBold)
     local valueInk = (o.valueColor == "gold" and C.gold) or (o.valueColor == "row" and lifted) or C.inkHi
     Theme:SetRole(bar.Value, "value", valueInk, o.valueSize)
-    local valueFace = o.valueFont or (o.numberFont == "body" and "body" or "display")
-    bar.Value:SetFont(face(valueFace, Theme.display), o.valueSize, flags)
-    for _, fs in ipairs({ bar.Name, bar.Value }) do
-        if edgeMode == "shadow" then
-            fs:SetShadowColor(0, 0, 0, 1)
-            fs:SetShadowOffset(1, -1)
-        elseif edgeMode ~= "none" then
-            fs:SetShadowOffset(0, 0)
+    local valueFace = (ve and ve.font) or o.valueFont or (o.numberFont == "body" and "body" or "display")
+    local valueFile = face(valueFace, Theme.display)
+    for _, t in ipairs({ { bar.Name, nameFile, o.nameSize, ne }, { bar.Value, valueFile, o.valueSize, ve } }) do
+        local fs, e = t[1], t[4]
+        if e and e.outline then
+            Theme:ApplyOutline(fs, t[2], t[3], e.outline)
         else
-            fs:SetShadowOffset(0, 0)
+            fs:SetFont(t[2], t[3], flags)
+            if edgeMode == "shadow" then
+                fs:SetShadowColor(0, 0, 0, 1)
+                fs:SetShadowOffset(1, -1)
+            else
+                fs:SetShadowOffset(0, 0)
+            end
         end
     end
 end

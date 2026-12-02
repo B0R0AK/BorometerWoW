@@ -17,19 +17,56 @@ ns.Config:Register("look", {
     alpha = 1,              -- opacity of surfaces (0.4 .. 1)
     corners = "round",      -- round | soft | square
     rings = true,           -- hairline rings around surfaces
-    outline = "role",       -- text outline: role (Borometer's design) | none | outline | thick | slug | slugthick | slugshadow
+    outline = "role",       -- text outline: role (Borometer's design) | a key of Look.OUTLINE_LIST
     outlineBlizzard = false, -- the same outline on Blizzard's standard fonts
 })
 
--- Outline flags (wish 30.11.2026: outlines for all texts, also "slug" outlines). SLUG renders the
--- font with the Slug library (Warcraft Wiki, API FontInstance:SetFont, comma-separated flags);
--- an older client that does not know it falls back to the plain outline.
-Look.OUTLINES = {
-    none = "", outline = "OUTLINE", thick = "THICKOUTLINE", slug = "OUTLINE, SLUG", slugthick = "THICKOUTLINE, SLUG",
-    -- Slug without an outline, only the dark drop shadow every BoroUI text has (wish 02.12.2026:
-    -- "Slug mit Shadow").
-    slugshadow = "SLUG",
+-- Outlines (wish 30.11.2026: outlines for all texts, also "slug" outlines; 02.12.2026: per text in
+-- the designers, "Schatten schmal, Schatten dick, Slug, Slug mit Schatten und weitere Konturen").
+-- One list for the look's setting and every text of the designers: key, label, font flags (Warcraft
+-- Wiki, TBFFlags: OUTLINE, THICKOUTLINE, MONOCHROME, SLUG, comma separated) and the drop shadow
+-- (Theme:ApplyShadow: 0 none, 1 thin, 2 thick). SLUG renders the font with the Slug library; a
+-- client that does not know it falls back to the same flags without it (Look:SetFlags).
+Look.OUTLINE_LIST = {
+    { "none", "Keine", "", 0 },
+    { "shadow", "Schatten schmal", "", 1 },
+    { "shadowthick", "Schatten dick", "", 2 },
+    { "outline", "Kontur dünn", "OUTLINE", 0 },
+    { "thick", "Kontur dick", "THICKOUTLINE", 0 },
+    { "outlineshadow", "Kontur dünn mit Schatten", "OUTLINE", 1 },
+    { "thickshadow", "Kontur dick mit Schatten", "THICKOUTLINE", 1 },
+    { "slug", "Slug", "OUTLINE, SLUG", 0 },
+    { "slugthick", "Slug dick", "THICKOUTLINE, SLUG", 0 },
+    -- Slug without an outline, only the dark drop shadow (wish 02.12.2026: "Slug mit Shadow").
+    { "slugshadow", "Slug mit Schatten", "SLUG", 1 },
+    -- Without antialiasing: sharp pixel edges, best at small sizes and with the outline.
+    { "mono", "Monochrom", "MONOCHROME", 1 },
+    { "monooutline", "Monochrom mit Kontur", "OUTLINE, MONOCHROME", 0 },
 }
+local OUTLINE = {}
+Look.OUTLINES = {}  -- key -> flags (older callers)
+for _, e in ipairs(Look.OUTLINE_LIST) do
+    OUTLINE[e[1]] = { flags = e[3], shadow = e[4] }
+    Look.OUTLINES[e[1]] = e[3]
+end
+-- Stored values from before the list: "none" (Aus) kept the shadow every text has, "outline" and
+-- "thick" too. They become the entries that look the same (once per profile, marker outlineV).
+local LEGACY = { none = "shadow", outline = "outlineshadow", thick = "thickshadow" }
+function Look.MigrateOutline(o)
+    if o.outlineV == 2 then return end
+    if LEGACY[o.outline] then o.outline = LEGACY[o.outline] end
+    o.outlineV = 2
+end
+
+function Look.OutlineSpec(key) return key and OUTLINE[key] or nil end
+
+-- Choices for an outline picker; withAll puts "Wie alle" (nil: the look's setting) first.
+function Look:OutlineChoices(withAll)
+    local out = {}
+    if withAll then out[1] = { "all", "Wie alle" } end
+    for _, e in ipairs(self.OUTLINE_LIST) do out[#out + 1] = { e[1], e[2] } end
+    return out
+end
 
 -- Blizzard's standard font objects for "also Blizzard's fonts".
 local BLIZZARD_FONTS = { "GameFontNormal", "GameFontHighlight", "GameFontDisable", "GameFontNormalSmall",
@@ -161,6 +198,40 @@ function Look:FontChoices()
     return out
 end
 
+-- Choices for the font of one text in the designers: "Wie alle" (the text's own font from the
+-- look), BoroUI's two faces, the client's fonts and LibSharedMedia's.
+function Look:TextFontChoices(withAll)
+    local out = {}
+    if withAll then out[1] = { "all", "Wie alle" } end
+    out[#out + 1] = { "body", "BoroUI Text" }
+    out[#out + 1] = { "display", "BoroUI Zahlen (Anton)" }
+    for _, f in ipairs(self:FontChoices()) do if f[1] ~= "borometer" then out[#out + 1] = f end end
+    return out
+end
+
+-- Texts whose outline was set per text: "Wie alle" puts their shadow back (weak keys; no field is
+-- written into a font string, also Blizzard's own in the meter).
+local touched = setmetatable({}, { __mode = "k" })
+
+-- Font, size and outline of one text. key: an entry of OUTLINE_LIST, or nil ("Wie alle"): the
+-- look's setting over the text's own flags (baseFlags) and shadow (baseShadow; nil leaves the
+-- shadow as it is, unless a per-text outline changed it before).
+function Theme:ApplyOutline(fs, file, size, key, baseFlags, baseShadow)
+    local spec = Look.OutlineSpec(key)
+    if spec then
+        Look:SetFlags(fs, file, size, spec.flags)
+        self:ApplyShadow(fs, spec.shadow)
+        touched[fs] = true
+        return
+    end
+    Look:SetFlags(fs, file, size, self:Flags(baseFlags or ""))
+    local level = self.outlineShadow or baseShadow
+    if level == nil and touched[fs] then level = 1 end
+    if level ~= nil then self:ApplyShadow(fs, level) end
+    touched[fs] = nil
+end
+function Look.Touched(fs) return touched[fs] == true end
+
 local function setColor(target, c, a)
     target[1], target[2], target[3] = c[1], c[2], c[3]
     if a then target[4] = a end
@@ -188,9 +259,13 @@ function Look:Apply()
         r[2] = r[2] * scale
     end
 
-    -- Outline: every role takes the chosen flags; direct SetFont calls ask Theme:Flags.
-    local flags = Look.OUTLINES[o.outline]
+    -- Outline: every role takes the chosen flags; direct SetFont calls ask Theme:Flags. The
+    -- shadow of the entry goes to every text through Theme:SetRole / ApplyOutline.
+    Look.MigrateOutline(o)
+    local spec = OUTLINE[o.outline]
+    local flags = spec and spec.flags
     Theme.outline = flags
+    Theme.outlineShadow = spec and spec.shadow
     if flags then
         for _, r in pairs(Theme.roles) do r[4] = flags end
         if o.outlineBlizzard then blizzardOutline(flags) end

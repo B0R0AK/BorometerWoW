@@ -57,6 +57,9 @@ if OF.LayoutPrivate then
 end
 local LABELS = {}
 for _, el in ipairs(ELEMENTS) do LABELS[el.key] = el.label end
+-- Elements that are texts (font and outline in the inspector).
+local TEXT_EL = { name = true, health = true, level = true, power = true }
+for key in pairs(SLOT_INDEX) do TEXT_EL[key] = true end
 -- The frames to choose from: the fixed ones and the raid tiers (Raid.lua, 02.12.2026; their
 -- number and limits can change, so the list is made when asked for).
 local function isTier(key) return OF.Raid ~= nil and OF.Raid.IsTier(key) end
@@ -405,7 +408,15 @@ drawBox = function(el)
                 local e = entry(el.key)
                 b.text:SetText(e and e.content and OF.TextSample(e.content) or L(el.label))
             end
-            b.text:SetFont(Theme.bodyBold, sizeOf(el.key) * scale, "")
+            -- The chosen font and outline in the sample (Wie alle: BoroUI's text face, plain).
+            local e = entry(el.key)
+            local file = e and e.font and ns.Look:FontPath(e.font) or Theme.bodyBold
+            if e and e.outline then
+                Theme:ApplyOutline(b.text, file, sizeOf(el.key) * scale, e.outline)
+            else
+                b.text:SetFont(file, sizeOf(el.key) * scale, "")
+                if ns.Look.Touched(b.text) then Theme:ApplyOutline(b.text, file, sizeOf(el.key) * scale, nil, "", 0) end
+            end
             b:SetSize(math.max(20, (b.text:GetStringWidth() or 30) + 6), sizeOf(el.key) * scale + 6)
         end
         b:SetAlpha(shownOf(el.key) and 1 or 0.35)
@@ -884,6 +895,34 @@ local function build()
         apply()
     end, function() ns.Debug.Guard("Designer", drawPreview) ns.Debug.Guard("Designer", refreshInspector) end)
     content:SetPoint("TOPLEFT", 60, -96)
+    -- Font and outline of a text (wish 02.12.2026); "Wie alle" stores nothing.
+    local function textSet(field)
+        return function(v)
+            if not picked then return end
+            local e = entry(picked, true)
+            e[field] = v ~= "all" and v or nil
+            if e.show == nil then e.show = shownOf(picked) end
+            if not e.x then e.x, e.y = placeOf(picked) end
+            if not e.size then e.size = sizeOf(picked) end
+            apply()
+        end
+    end
+    local function textGet(field)
+        return function()
+            local e = picked and entry(picked)
+            return e and e[field] or "all"
+        end
+    end
+    local fontLabel = Theme:Text(inspector, nil, C.dim, "label")
+    fontLabel:SetText(L("Schriftart"))
+    local fontPick = UI.Dropdown(inspector, 200, function() return ns.Look:TextFontChoices(true) end, textGet("font"),
+        textSet("font"), redraw, function(k) return k ~= "all" and ns.Look:FontPath(k) or nil end)
+    local outlineLabel = Theme:Text(inspector, nil, C.dim, "label")
+    outlineLabel:SetText(L("Kontur"))
+    local outlinePick = UI.Dropdown(inspector, 200, function() return ns.Look:OutlineChoices(true) end,
+        textGet("outline"), textSet("outline"), redraw)
+    local textParts = { fontLabel, fontPick, outlineLabel, outlinePick }
+    D._textStyle = { font = fontPick, outline = outlinePick }  -- tests
     local reset = UI.Button(inspector, "Element zurücksetzen", 180, function()
         if picked then D.ResetElement(picked) end
     end)
@@ -995,8 +1034,22 @@ local function build()
         content:SetShown(isSlot)
         if isSlot then content:Refresh() anyStyle = true end
         styleLabel:SetShown(anyStyle and not isSlot and not isP2 and not isAura)
+        -- Texts: font and outline, under the content of a free text.
+        local isText = has and TEXT_EL[picked] == true
+        local ty = isSlot and -132 or -96
+        fontLabel:ClearAllPoints()
+        fontLabel:SetPoint("TOPLEFT", 0, ty - 4)
+        fontPick:ClearAllPoints()
+        fontPick:SetPoint("TOPLEFT", 70, ty)
+        outlineLabel:ClearAllPoints()
+        outlineLabel:SetPoint("TOPLEFT", 290, ty - 4)
+        outlinePick:ClearAllPoints()
+        outlinePick:SetPoint("TOPLEFT", 345, ty)
+        for _, part in ipairs(textParts) do part:SetShown(isText) end
+        if isText then fontPick:Refresh() outlinePick:Refresh() end
         note:ClearAllPoints()
-        note:SetPoint("TOPLEFT", 0, isAura and -244 or (isBuff and -200) or (anyStyle and -134 or -98))
+        note:SetPoint("TOPLEFT", 0, isAura and -244 or (isBuff and -200) or (isText and (ty - 38))
+            or (anyStyle and -134 or -98))
     end
 
     win:HookScript("OnShow", function()

@@ -81,10 +81,29 @@ function OF.BuildTexts(f, parent)
     f.texts = {}
     for _, key in ipairs(SLOTS) do
         local fs = Theme:Text(parent, nil, C.text, "labelBold")
-        fs:SetShadowColor(0, 0, 0, 1)
-        fs:SetShadowOffset(1, -1)
+        Theme:ApplyShadow(fs, Theme.outlineShadow or 1)
         fs:Hide()
         f.texts[key] = fs
+    end
+end
+
+-- Font and outline per text (wish 02.12.2026: "für die Texte die Schriftart und Konturen
+-- auswählen"): an element entry's font (a key of Look:TextFontChoices) and outline (a key of
+-- Look.OUTLINE_LIST) over the font the layout gave the text; without them ("Wie alle") the text
+-- keeps the layout's font, flags and shadow, so the design "Blizzard" keeps Blizzard's fonts.
+function OF.StyleText(fs, e)
+    local has = type(e) == "table" and (e.size or e.font or e.outline)
+    if not has and not ns.Look.Touched(fs) then return end
+    local file, size, flags = fs:GetFont()
+    if not file then return end
+    size = (type(e) == "table" and e.size) or size
+    if type(e) == "table" and e.font then file = ns.Look:FontPath(e.font) end
+    if type(e) == "table" and e.outline then
+        Theme:ApplyOutline(fs, file, size, e.outline)
+    else
+        -- The layout's flags stay; only a shadow a per-text outline changed goes back.
+        fs:SetFont(file, size, flags or "")
+        if ns.Look.Touched(fs) then Theme:ApplyOutline(fs, file, size, nil, flags or "", 1) end
     end
 end
 
@@ -102,7 +121,9 @@ function OF.LayoutTexts(f, o)
         if type(e) == "table" and e.x then x, y = e.x, e.y end
         fs:ClearAllPoints()
         fs:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)
-        fs:SetFont(Theme.bodyBold, type(e) == "table" and e.size or 11, Theme:Flags(""))
+        local t = type(e) == "table" and e or nil
+        local file = t and t.font and ns.Look:FontPath(t.font) or Theme.bodyBold
+        Theme:ApplyOutline(fs, file, t and t.size or 11, t and t.outline, "", 1)
         fs:SetShown(type(e) == "table" and e.show == true and e.content ~= nil)
     end
 end

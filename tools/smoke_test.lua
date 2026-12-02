@@ -1374,7 +1374,7 @@ test("look: text outline for all roles and Theme:Flags, slug falls back without 
     Look:SetFlags(fo, "x", 12, "OUTLINE, SLUG")
     assert(calls[2] == "OUTLINE", "fallback to the plain outline")
     o.outline = "role"
-    Theme.outline = nil
+    Theme.outline, Theme.outlineShadow = nil, nil
     for k, r in pairs(Theme.roles) do r[4] = saved[k] end
 end)
 
@@ -5675,6 +5675,117 @@ test("designer: raid tiers as frames, copy another tier's layout, new tier as a 
     OF:Apply()
     win:Hide()
     assert(not R.IsPreview(), "preview ends with the designer")
+end)
+
+test("outlines: one list for the look and every text, shadows, slug falls back, old values migrate", function()
+    local Theme, Look = ns.Theme, ns.Look
+    local seen = {}
+    for _, e in ipairs(Look.OUTLINE_LIST) do
+        seen[e[1]] = true
+        local fs = S.newWidget()
+        local calls = {}
+        -- A client without SLUG: the flag raises, the same flags without it follow.
+        function fs:SetFont(file, size, flags)
+            calls[#calls + 1] = flags
+            if flags:find("SLUG") then error("unknown flag") end
+            self.font = { file, size, flags }
+        end
+        Theme:ApplyOutline(fs, "f.ttf", 12, e[1])
+        local want = e[3]:gsub(",?%s*SLUG", ""):gsub("^%s*,%s*", "")
+        assert(fs.font and fs.font[3] == want, e[1] .. ": flags " .. tostring(fs.font and fs.font[3]))
+        if e[3]:find("SLUG") then assert(calls[1] == e[3] and #calls == 2, e[1] .. ": slug tried first") end
+        local sh = fs.shadow
+        if e[4] == 0 then assert(sh[1] == 0 and sh[2] == 0, e[1] .. ": no shadow")
+        elseif e[4] == 1 then assert(sh[1] == 1 and sh[2] == -1, e[1] .. ": thin shadow")
+        else assert(sh[1] == 2 and sh[2] == -2 and fs.shadowColor[4] == 1, e[1] .. ": thick shadow") end
+    end
+    for _, k in ipairs({ "none", "shadow", "shadowthick", "outline", "thick", "outlineshadow", "slug", "slugshadow", "mono" }) do
+        assert(seen[k], "outline " .. k .. " in the list")
+    end
+    -- "Wie alle": the look's flags over the text's own, shadow back to the base after a choice.
+    local fs = S.newWidget()
+    Theme:ApplyOutline(fs, "f.ttf", 12, "shadowthick")
+    Theme:ApplyOutline(fs, "f.ttf", 12, nil, "OUTLINE", 1)
+    assert(fs.font[3] == "OUTLINE" and fs.shadow[1] == 1, "Wie alle: own flags, thin shadow again")
+    Theme.outline, Theme.outlineShadow = "THICKOUTLINE", 2
+    Theme:ApplyOutline(fs, "f.ttf", 12, nil, "", 1)
+    assert(fs.font[3] == "THICKOUTLINE" and fs.shadow[1] == 2, "Wie alle follows the look")
+    Theme.outline, Theme.outlineShadow = nil, nil
+    -- Stored values of the old list keep their look.
+    local o = { outline = "none" }
+    Look.MigrateOutline(o)
+    assert(o.outline == "shadow" and o.outlineV == 2, "old 'Aus' kept the shadow")
+    o = { outline = "outline" }
+    Look.MigrateOutline(o)
+    assert(o.outline == "outlineshadow", "old outline kept its shadow")
+    o = { outline = "none", outlineV = 2 }
+    Look.MigrateOutline(o)
+    assert(o.outline == "none", "migrated once only")
+    o = { outline = "slugshadow" }
+    Look.MigrateOutline(o)
+    assert(o.outline == "slugshadow", "slug with shadow stays")
+    -- Picker lists: "Wie alle" first.
+    assert(Look:OutlineChoices(true)[1][1] == "all" and Look:TextFontChoices(true)[1][1] == "all", "Wie alle first")
+end)
+
+test("texts: font and outline per text on the unit frames, cast bars and meter rows; Wie alle follows", function()
+    local OF, Theme, Look = ns.OwnFramesModule, ns.Theme, ns.Look
+    local f = BorometerUnit_player
+    local o = OF.FrameConfig("player")
+    o.elements = { name = { font = "friz", outline = "shadowthick" }, text1 = { show = true, content = "name",
+        x = 2, y = -2, size = 13, font = "display", outline = "slugshadow" } }
+    OF:Apply()
+    assert(f.name.font[1] == "Fonts\\FRIZQT__.TTF" and f.name.font[3] == "" and f.name.shadow[1] == 2,
+        "name: own font, thick shadow")
+    assert(f.texts.text1.font[1] == Theme.display and f.texts.text1.font[3] == "SLUG" and f.texts.text1.font[2] == 13,
+        "free text: Anton with slug")
+    -- Back to "Wie alle": the layout's font and the global setting, the shadow as before.
+    o.elements.name.font, o.elements.name.outline = nil, nil
+    Theme.outline = "OUTLINE"
+    OF:Apply()
+    assert(f.name.font[1] ~= "Fonts\\FRIZQT__.TTF" and f.name.font[3] == "OUTLINE" and f.name.shadow[1] == 1,
+        "Wie alle follows the look: " .. tostring(f.name.font[3]))
+    Theme.outline = nil
+    -- Through the designer: the pickers write the entry.
+    local D = OF.Designer
+    D.Open("player")
+    local win, _, setPicked = D._state()
+    setPicked("level")
+    D.redraw()
+    local ts = D._textStyle
+    assert(ts.font.shown and ts.outline.shown, "pickers shown for a text")
+    ts.font:GetScript("OnClick")(ts.font)
+    local items = Look:TextFontChoices(true)
+    assert(items[1][1] == "all", "Wie alle first in the designer")
+    setPicked("role")
+    D.redraw()
+    assert(not ts.font.shown, "no font picker on a symbol")
+    win:Hide()
+    o.elements = nil
+    OF:Apply()
+    -- Cast bars: outline per text, "Wie alle" keeps the old flags.
+    local CL = ns.CastLayout
+    local lay = CL.Layout("player")
+    local c = CL.BuildParts(CreateFrame("Frame"))
+    CL.Apply(c, lay, 200, true)
+    assert(c.time.font[3] == "OUTLINE" and c.name.font[3] == "", "Wie alle: old flags")
+    lay.name.outline, lay.time.font = "thick", nil
+    CL.Apply(c, lay, 200, true)
+    assert(c.name.font[3] == "THICKOUTLINE" and c.name.shadow[1] == 0 and c.time.font[1] == Theme.display,
+        "cast name: thick outline; time: its own Anton")
+    lay.name.outline, lay.time.font = nil, "display"
+    -- Meter rows: only SetFont and the shadow on Blizzard's font strings.
+    local DMS = ns.DamageMeterSkin
+    local m = ns.Config:Get("meter")
+    local entry = dmWin.rows[1]
+    m.row.name.font, m.row.name.outline = "arial", "outlineshadow"
+    DMS.ApplyRows()
+    local nfs = entry.StatusBar.Name
+    -- (The meter's font strings here record file and size only; GetText would raise: never read.)
+    assert(nfs.font[1] == "Fonts\\ARIALN.TTF" and nfs.shadow[1] == 1, "meter name font and shadow")
+    m.row.name.font, m.row.name.outline = nil, nil
+    DMS.ApplyRows()
+    assert(nfs.font[1] ~= "Fonts\\ARIALN.TTF", "meter name back to the meter's font")
 end)
 
 test("every text shown in English has a translation", function()

@@ -1410,3 +1410,16 @@ T["Jede Stufe hat ihre eigenen Auren. Ausgeschaltete Auren kosten nichts: BoroUI
 T["„Buffs bis“ blendet längere Buffs aus, z. B. 60 s: HoTs und Schaden-Cooldowns bleiben, Mal der Wildnis oder Seelenstärke verschwinden. Aus = keine Grenze."] = "\"Buffs up to\" hides longer buffs, e.g. 60 s: HoTs and damage cooldowns stay, Mark of the Wild or Fortitude go. Off = no limit."
 T["„Oben“ setzt den Block über das Gruppenfenster oder die Kachel; die Gruppe rückt dafür auseinander. „Innen“ füllt aus der Ecke, die „Wachsen nach“ vorgibt. Im Designer (Fenster „Gruppe“) lässt sich jeder Block frei ziehen und nach Zaubern filtern; „Seite“ setzt ihn wieder ans Fenster."] = "\"Above\" puts the block over the group frame or tile; the group moves apart for it. \"Inside\" fills from the corner \"Grow to the\" names. In the designer (frame \"Group\") every block can be dragged freely and filtered by spell; \"Side\" puts it back at the frame."
 T["Blizzard zeigt die Auren der Bosse auch im Kampf, BoroUI gibt nur Form und Ort vor. Im Designer (Fenster „Boss“) lässt sich der Block frei ziehen und filtern; „Seite“ setzt ihn wieder neben das Fenster."] = "Blizzard shows the bosses' auras in combat too, BoroUI only gives shape and place. In the designer (frame \"Boss\") the block can be dragged freely and filtered; \"Side\" puts it back beside the frame."
+
+-- Font and outline per text (designers, 02.12.2026)
+T["Schatten schmal"] = "Thin shadow"
+T["Schatten dick"] = "Thick shadow"
+T["Kontur dünn"] = "Thin outline"
+T["Kontur dick"] = "Thick outline"
+T["Kontur dünn mit Schatten"] = "Thin outline with shadow"
+T["Kontur dick mit Schatten"] = "Thick outline with shadow"
+T["Monochrom"] = "Monochrome"
+T["Monochrom mit Kontur"] = "Monochrome with outline"
+T["BoroUI Text"] = "BoroUI text"
+T["BoroUI Zahlen (Anton)"] = "BoroUI numbers (Anton)"
+T["Schriftart"] = "Font"

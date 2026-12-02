@@ -24,6 +24,7 @@ local function row() return cfg()[view] end
 local function layoutOf(entry)
     return (DMS.IsSpellRow and DMS.IsSpellRow(entry)) and cfg().spellRow or cfg().row
 end
+DMS.LayoutOf = layoutOf
 local function plainStr(v) return type(v) == "string" and not ns.IsSecret(v) end
 
 -- Icon sets ----------------------------------------------------------------------------------------
@@ -534,8 +535,11 @@ drawSample = function()
     boxes.name.text:SetText(sampleName())
     -- Blizzard's text scale (Edit Mode text size) lies on top of the font size.
     local _, _, ts = realDims()
-    boxes.name.text:SetFont(Theme.bodyBold, sizeOf("name") * ts * SCALE, "")
-    boxes.value.text:SetFont(Theme.display, sizeOf("value") * ts * SCALE, "")
+    for _, k in ipairs({ "name", "value" }) do
+        local e = r[k]
+        local file = e.font and ns.Look:FontPath(e.font) or (k == "name" and Theme.bodyBold or Theme.display)
+        Theme:ApplyOutline(boxes[k].text, file, sizeOf(k) * ts * SCALE, e.outline, "", 0)
+    end
     for _, k in ipairs({ "name", "value" }) do
         local b = boxes[k]
         b:SetSize((b.text:GetStringWidth() or 60) + 8, (b.text:GetStringHeight() or 20) + 4)
@@ -911,11 +915,34 @@ local function build()
         apply()
     end, 8, 24, 0.5, function(v) return ("%s\194\160pt"):format(v) end)
     textSize:SetPoint("TOPLEFT", 0, -62)
+    -- Font and outline of the text (wish 02.12.2026); "Wie alle" follows the meter's settings
+    -- (Schrift, Rand der Schrift) and stores nothing.
+    local fontPick = UI.Dropdown(inspector, 200, function() return ns.Look:TextFontChoices(true) end, function()
+        local e = (picked == "name" or picked == "value") and row()[picked]
+        return e and e.font or "all"
+    end, function(v)
+        if picked == "name" or picked == "value" then row()[picked].font = v ~= "all" and v or nil end
+    end, function() apply() end, function(k) return k ~= "all" and ns.Look:FontPath(k) or nil end)
+    fontPick:SetPoint("TOPLEFT", 60, -96)
+    local fontLabel = Theme:Text(inspector, nil, C.dim, "label")
+    fontLabel:SetPoint("TOPLEFT", 0, -100)
+    fontLabel:SetText(L("Schrift"))
+    local outlinePick = UI.Dropdown(inspector, 200, function() return ns.Look:OutlineChoices(true) end, function()
+        local e = (picked == "name" or picked == "value") and row()[picked]
+        return e and e.outline or "all"
+    end, function(v)
+        if picked == "name" or picked == "value" then row()[picked].outline = v ~= "all" and v or nil end
+    end, function() apply() end)
+    outlinePick:SetPoint("TOPLEFT", 345, -96)
+    local outlineLabel = Theme:Text(inspector, nil, C.dim, "label")
+    outlineLabel:SetPoint("TOPLEFT", 285, -100)
+    outlineLabel:SetText(L("Kontur"))
+    D._textStyle = { font = fontPick, outline = outlinePick }  -- tests
     -- First name only (meter rows).
     local first = UI.Check(inspector, 440, "Nur Vorname (ohne Server und Nachnamen; im Kampf voller Name)",
         function() return cfg().row.nameMode == "first" end,
         function(v) cfg().row.nameMode = v and "first" or "full" end, function() apply() end)
-    first:SetPoint("TOPLEFT", 0, -96)
+    first:SetPoint("TOPLEFT", 0, -124)
     local reset = UI.Button(inspector, "Zeile zurücksetzen", 170, function()
         local d = ns.Config:Defaults("meter")[view]
         local r = row()
@@ -932,7 +959,8 @@ local function build()
     note:SetText(L("Die Probe hat die Höhe der echten Zeile; was über die Zeile hinausragt, schneidet Blizzard ab. Zeilenhöhe, Fenstergröße und Anzahl der Zeilen bleiben in Blizzards Edit Mode. Texte und Werte schreibt Blizzard."))
 
     local groups = { icon = { iconSide, iconSize, setLabel, iconSet }, bar = { barMode, barH, barGap },
-        name = { textSize, first }, value = { textSize } }
+        name = { textSize, fontLabel, fontPick, outlineLabel, outlinePick, first },
+        value = { textSize, fontLabel, fontPick, outlineLabel, outlinePick } }
     local mainOnly = { [setLabel] = true, [iconSet] = true, [first] = true }
     refresh = function()
         which:Refresh()

@@ -101,6 +101,9 @@ function widget:SetAlpha(a) self.alpha = a end
 function widget:GetAlpha() return self.alpha or 1 end
 function widget:IsMouseOver() return self.mouseOver == true end
 function widget:SetFont(font, size, flags) self.font = { font, size, flags } end
+function widget:GetFont() local f = rawget(self, "font") if f then return f[1], f[2], f[3] end end
+function widget:SetShadowOffset(x, y) self.shadow = { x, y } end
+function widget:SetShadowColor(r, g, b, a) self.shadowColor = { r, g, b, a } end
 function widget:SetSpriteSheetCell(cell) self.cell = cell end
 function widget:SetCooldown(start, dur) self.cd = { start, dur } end
 function widget:SetSwipeColor(r, g, b, a) self.swipe = { r, g, b, a } end

@@ -125,6 +125,20 @@ function Theme:Flags(default)
     return self.outline or default or ""
 end
 
+-- Drop shadow of a text: 0 none, 1 thin (1 px), 2 thick (2 px, full black). The look's outline
+-- setting (Media/Look.lua, Theme.outlineShadow) may set the level for every text.
+function Theme:ApplyShadow(fs, level, alpha)
+    if level == 0 then
+        fs:SetShadowOffset(0, 0)
+    elseif level == 2 then
+        fs:SetShadowColor(0, 0, 0, 1)
+        fs:SetShadowOffset(2, -2)
+    else
+        fs:SetShadowColor(0, 0, 0, alpha or 1)
+        fs:SetShadowOffset(1, -1)
+    end
+end
+
 function Theme:SetRole(fs, role, color, size)
     local r = self.roles[role] or self.roles.label
     local onGold = color == self.color.inkOnGold
@@ -134,8 +148,7 @@ function Theme:SetRole(fs, role, color, size)
     if onGold then
         fs:SetShadowOffset(0, 0)
     else
-        fs:SetShadowColor(0, 0, 0, 0.9)
-        fs:SetShadowOffset(1, -1)
+        self:ApplyShadow(fs, self.outlineShadow or 1, 0.9)
     end
 end
 
@@ -154,8 +167,7 @@ function Theme:FontObject(role, ink)
     if ink == "inkOnGold" then
         f:SetShadowOffset(0, 0)
     else
-        f:SetShadowColor(0, 0, 0, 0.9)
-        f:SetShadowOffset(1, -1)
+        self:ApplyShadow(f, self.outlineShadow or 1, 0.9)
     end
     fontObjects[key] = f
     return f

@@ -173,11 +173,15 @@ end
 local function textSize(e, h) return (e.size or 0) > 0 and e.size or math.max(9, math.min(14, h - 3)) end
 CL.TextSize = textSize
 
-local function setFont(fs, e, h, flags)
-    local path = ns.Look and ns.Look.FontPath and ns.Look:FontPath(e.font or "body") or Theme.bodyBold
-    if e.font == "display" then path = Theme.display end
-    local ok = pcall(fs.SetFont, fs, path, textSize(e, h), Theme:Flags(flags))
-    if not ok then fs:SetFont(Theme.bodyBold, textSize(e, h), Theme:Flags(flags)) end
+-- e.font nil ("Wie alle"): the text's own face, Anton for the time, the text face for the name.
+-- e.outline: a key of Look.OUTLINE_LIST, nil = the look's setting over the text's own flags and
+-- shadow (name: thin shadow, time: outline without shadow).
+local function setFont(fs, e, h, flags, defaultFont, baseShadow)
+    local key = e.font or defaultFont or "body"
+    local path = ns.Look and ns.Look.FontPath and ns.Look:FontPath(key) or Theme.bodyBold
+    if key == "display" then path = Theme.display end
+    local ok = pcall(Theme.ApplyOutline, Theme, fs, path, textSize(e, h), e.outline, flags, baseShadow)
+    if not ok then Theme:ApplyOutline(fs, Theme.bodyBold, textSize(e, h), e.outline, flags, baseShadow) end
 end
 
 -- Lays out the parts for width w (real px of the whole bar, icon included). Only plain numbers
@@ -207,7 +211,7 @@ function CL.Apply(c, lay, w, isPlayer)
     -- Texts on the bar.
     for _, k in ipairs({ "name", "time" }) do
         local e, fs = lay[k], c[k]
-        setFont(fs, e, h, k == "time" and "OUTLINE" or "")
+        setFont(fs, e, h, k == "time" and "OUTLINE" or "", k == "time" and "display" or "body", k == "time" and 0 or 1)
         fs:ClearAllPoints()
         local p = e.point or "LEFT"
         fs:SetPoint(p, c.bar, p, e.x or 0, e.y or 0)

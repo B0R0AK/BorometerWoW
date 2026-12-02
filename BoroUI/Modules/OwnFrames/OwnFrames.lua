@@ -800,10 +800,9 @@ local function layout(f)
             if type(e) == "table" then
                 fs:ClearAllPoints()
                 fs:SetPoint("TOPLEFT", f, "TOPLEFT", e.x or 0, e.y or 0)
-                if e.size then
-                    local font, _, flags = fs:GetFont()
-                    if font then fs:SetFont(font, e.size, flags) end
-                end
+                -- Size, font and outline of the text (Texts.lua, OF.StyleText; "Wie alle" keeps the
+                -- layout's font, also Blizzard's in that design).
+                if M.StyleText then M.StyleText(fs, e) end
                 if key == "name" then
                     fs:SetWidth(e.w or math.max(20, g.w - 12))
                     fs:SetJustifyH(e.justify or "LEFT")
@@ -1012,8 +1011,7 @@ local function decorate(f, u)
     f.level = Theme:Text(text, nil, C.lite, "value")
     f.hpText = Theme:Text(text, nil, C.inkHi, "labelBold")
     for _, fs in ipairs({ f.name, f.level, f.hpText }) do
-        fs:SetShadowColor(0, 0, 0, 1)
-        fs:SetShadowOffset(1, -1)
+        Theme:ApplyShadow(fs, Theme.outlineShadow or 1)
     end
     -- Symbols (role, leader, raid target, ready check, combat, resting): Icons.lua.
     if M.BuildIcons then M.BuildIcons(f, text) end
