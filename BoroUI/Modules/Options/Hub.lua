@@ -12,7 +12,7 @@ ns.Hub = Hub
 local Theme = ns.Theme
 local C = Theme.color
 
-local menu, bar
+local menu
 
 -- Blizzard decorations that can be hidden (menu, "Blizzard ausblenden").
 ns.Config:Register("hide", { endCaps = false, bagBar = false })
@@ -149,7 +149,8 @@ function Hub:ShowMenu()
     menu:Show()
 end
 
--- Switch "places per Edit Mode layout" for both bars (Core/MoverLayouts.lua); the sentence that
+-- Switch "places per Edit Mode layout" for the move bar and the Edit Mode panel (EditDock.lua;
+-- Core/MoverLayouts.lua); the sentence that
 -- explains it is on the settings page (Grundlagen, Werkzeuge) and in the tooltip.
 local layoutChecks = {}
 local function layoutCheck(parent)
@@ -170,38 +171,7 @@ local function layoutCheck(parent)
     c:Refresh()
     return c
 end
-
--- The bar shown while Blizzard's Edit Mode is open: says that Borometer's frames move now and
--- opens the menus without leaving Edit Mode.
-local function buildBar()
-    local UI = ns.UI
-    bar = CreateFrame("Frame", nil, UIParent)
-    bar:SetFrameStrata("DIALOG")
-    bar:SetPoint("TOP", 0, -12)
-    Theme:Plate(bar, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
-    local word = Theme:Display(bar, "wordmark", C.dim)
-    word:SetPoint("LEFT", 14, 0)
-    word:SetText("BOROUI")
-    local x = 14 + 80
-    for _, e in ipairs({ { "Skins", function() ns.SkinsPanel:Toggle() end },
-        { "Damage Meter", function() ns.MeterOptions:Toggle() end },
-        { "Positionen zurücksetzen", function() ns.Mover:ResetAll() end } }) do
-        local width = e[1]:len() * 7 + 26
-        local b = UI.Button(bar, e[1], width, e[2])
-        b:SetPoint("LEFT", x, 0)
-        x = x + width + 6
-    end
-    local perLayout = layoutCheck(bar)
-    perLayout:SetPoint("LEFT", x + 4, 0)
-    x = x + 4 + 150
-    local hint = Theme:Text(bar, nil, C.dim, "hint")
-    hint:SetPoint("LEFT", x + 6, 0)
-    hint:SetText(L("Ziehen verschiebt, Klick öffnet die Einstellungen"))
-    bar:SetSize(x + 6 + 250, 40)
-    bar.perLayout = perLayout
-    bar:SetScript("OnShow", function() perLayout:Refresh() end)
-    bar:Hide()
-end
+Hub.LayoutCheck = layoutCheck
 
 -- Bar while Borometer's own frames are unlocked outside Edit Mode ("Rahmen verschieben"): says what
 -- to do and is the way out (tested 30.11.2026: there was none but /bm unlock). Escape closes it too.
@@ -229,7 +199,13 @@ local function buildMoveBar()
     end)
     done:SetHot(true)
     done:SetPoint("RIGHT", -12, 0)
-    local reset = UI.Button(moveBar, "Zurücksetzen", 110, function() ns.Mover:ResetAll() end)
+    -- Two clicks (DesignKit.Confirm): one slip of the pointer put every element back.
+    local reset
+    reset = UI.Button(moveBar, "Zurücksetzen", 110, function()
+        if reset.confirm.Click() then return end
+        reset.confirm.Arm(L("Wirklich?"), function() ns.Mover:ResetAll() end)
+    end)
+    reset.confirm = ns.DesignKit.Confirm(reset, "Zurücksetzen")
     reset:SetPoint("RIGHT", done, "LEFT", -6, 0)
     local back = UI.Button(moveBar, "‹ Menü", 80, function()
         Hub.returnToSettings = false
@@ -336,15 +312,17 @@ end)
 local function onEnterEditMode()
     inEditMode = true
     if moveBar then moveBar:Hide() end
-    if not bar then buildBar() end
-    bar:Show()
+    -- BoroUI's panel hangs under Blizzard's window; its group switches count from here on.
+    ns.MoverGroups.SetFilter(true)
+    ns.EditDock:Show()
     ns.Mover:SetUnlocked(true)
 end
 
 local function onExitEditMode()
     inEditMode = false
-    if bar then bar:Hide() end
+    ns.EditDock:Hide()
     if ns.Mover:IsUnlocked() then ns.Mover:SetUnlocked(false) end
+    ns.MoverGroups.SetFilter(false)
 end
 
 -- A BoroUI button in Blizzard's game menu (Escape; wish 01.12.2026). Blizzard's own menu buttons

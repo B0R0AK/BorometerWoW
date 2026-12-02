@@ -1613,3 +1613,11 @@ T["Klick auf einen Rahmen wählt ihn aus und öffnet seine Einstellungen daneben
 T["Ziehen verschiebt, Klick öffnet die Einstellungen"] = "Drag to move, click for settings"
 T["Klick: auswählen, Einstellungen daneben"] = "Click: select, settings beside it"
 T["Pfeiltasten: 1 Pixel (Umschalt: 10), Esc: Auswahl aufheben"] = "Arrow keys: 1 pixel (Shift: 10), Esc: clear the selection"
+
+-- Edit Mode panel under Blizzard's window, groups of handles (02.12.2026)
+T["Griffe zeigen"] = "Show handles"
+T["Karte und Tracker"] = "Map and tracker"
+T["Sonstiges"] = "Other"
+T["BoroUI-Einstellungen öffnen"] = "Open BoroUI settings"
+T["Plätze zurücksetzen"] = "Reset places"
+T["Wirklich?"] = "Really?"

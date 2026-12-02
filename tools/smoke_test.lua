@@ -6940,6 +6940,99 @@ test("edit mode skin: paints again on its own signals, without a hook", function
     end)
 end)
 
+test("edit mode panel: docks under Blizzard's window in Edit Mode and lets go afterwards", function()
+    local Dock = ns.EditDock
+    -- Without Blizzard's window (a client without it): at the top of the screen, as the old bar.
+    local stand = rawget(_G, "EditModeManagerFrame")  -- other tests leave a plain stand-in
+    EditModeManagerFrame = nil
+    EventRegistry:Trigger("EditMode.Enter")
+    local dock = Dock.Frame()
+    assert(dock and dock.shown and not dock.docked, "panel shows")
+    assert(dock.points[1][1] == "TOP" and dock.points[1][2] == UIParent, "loose at the top")
+    EventRegistry:Trigger("EditMode.Exit")
+    assert(not dock.shown)
+    EditModeManagerFrame = stand
+    withEditMode(function(fx)
+        local m = fx.manager
+        bzW(m).shown = true
+        EventRegistry:Trigger("EditMode.Enter")
+        assert(dock.shown and dock.docked, "docked in Edit Mode")
+        local a, b = dock.points[1], dock.points[2]
+        assert(#dock.points == 2 and a[1] == "TOPLEFT" and a[2] == m and a[3] == "BOTTOMLEFT"
+            and b[1] == "TOPRIGHT" and b[2] == m and b[3] == "BOTTOMRIGHT",
+            "both top corners on the window's bottom corners: same width, moves and grows with it")
+        assert(a[5] == b[5] and a[5] <= 0, "directly under the window")
+        assert(dock.scripts.OnUpdate == nil, "follows through anchors, not by polling")
+        assert(dock.strata == "DIALOG" and dock.parent == UIParent, "a frame of BoroUI beside the window")
+        assert(ns.Mover:IsUnlocked() and not (BorometerMoveBar and BorometerMoveBar.shown), "the move bar stays away in Edit Mode")
+        assert(dock.perLayout and dock.open and dock.reset, "places per layout, settings, reset")
+        bzClean("after docking")
+        EventRegistry:Trigger("EditMode.Exit")
+        assert(not dock.shown and not dock.docked and #dock.points == 0, "no anchor to Blizzard's window stays behind")
+        assert(not ns.Mover:IsUnlocked())
+        bzW(m).shown = false
+    end)
+    -- "Rahmen verschieben" without Edit Mode: the bar as before, no panel.
+    ns.Hub:ToggleMovers()
+    assert(BorometerMoveBar.shown and not dock.shown, "plain move mode keeps its bar")
+    ns.Mover:SetUnlocked(false)
+end)
+
+test("edit mode panel: group switches hide handles for real and the profile remembers", function()
+    local Mover, G = ns.Mover, ns.MoverGroups
+    assert(G.Of("Unit_player") == "unit" and G.Of("Unit_classpower") == "unit" and G.Of("CastBar_target") == "cast"
+        and G.Of("ActionBar3") == "bars" and G.Of("PlayerAuras_buffs") == "auras" and G.Of("Minimap") == "map"
+        and G.Of("QuestTracker") == "map" and G.Of("Holder_chat") == "holders" and G.Of("XPBar") == "other"
+        and G.Of("RaidControl") == "other", "groups by mover id")
+    local hidden = ns.Config:Get("moverOptions").hidden
+    assert(type(hidden) == "table" and next(hidden) == nil, "all groups show by default")
+    EventRegistry:Trigger("EditMode.Enter")
+    local dock = ns.EditDock.Frame()
+    local unit, xp = Mover._overlay("Unit_player"), Mover._overlay("XPBar")
+    assert(unit and unit.shown and xp and xp.shown, "handles show")
+    local frame = unit.entry.frame
+    local frameShown, framePoints = frame.shown, frame.points
+    Mover.Select(unit)
+    dock.group_unit.scripts.OnClick(dock.group_unit)
+    assert(not unit.shown and xp.shown, "unit frame handles are gone, the rest stays")
+    assert(Mover.SelectedOverlay() == nil, "a hidden handle is not the selection")
+    assert(frame.shown == frameShown and frame.points == framePoints, "the element itself is untouched")
+    -- Config:Get returns the section of the profile in use.
+    assert(hidden.unit == true and ns.Config:Get("moverOptions").hidden == hidden, "kept in the profile")
+    assert(dock.group_unit.checked == false and dock.group_other.checked == true, "the boxes show it")
+    -- No snap target: MoverSnap only looks at shown handles.
+    for id, o in pairs(Mover.Overlays()) do
+        if G.Of(id) == "unit" then assert(not o:IsShown(), id .. " still shows") end
+    end
+    -- Remembered over the next visit.
+    EventRegistry:Trigger("EditMode.Exit")
+    EventRegistry:Trigger("EditMode.Enter")
+    assert(not unit.shown and xp.shown and dock.group_unit.checked == false, "remembered")
+    -- Outside Edit Mode the switches are not on screen: every handle shows.
+    EventRegistry:Trigger("EditMode.Exit")
+    Mover:SetUnlocked(true)
+    assert(unit.shown, "plain move mode shows every handle")
+    Mover:SetUnlocked(false)
+    -- None and All.
+    EventRegistry:Trigger("EditMode.Enter")
+    dock.none.scripts.OnClick(dock.none)
+    for id, o in pairs(Mover.Overlays()) do assert(not o:IsShown(), id .. " shows after 'Keine'") end
+    assert(dock.group_other.checked == false)
+    dock.all.scripts.OnClick(dock.all)
+    assert(unit.shown and xp.shown and next(hidden) == nil and dock.group_unit.checked == true, "'Alle' brings them back")
+    -- Reset asks once more.
+    local movers = ns.Config:Get("movers")
+    local before = movers.XPBar
+    movers.XPBar = { "CENTER", "CENTER", 12, 34, 2 }
+    dock.reset.scripts.OnClick(dock.reset)
+    assert(movers.XPBar and dock.reset.armed, "first click only asks")
+    dock.reset.scripts.OnClick(dock.reset)
+    assert(movers.XPBar == nil and not dock.reset.armed, "second click resets")
+    movers.XPBar = before
+    EventRegistry:Trigger("EditMode.Exit")
+    ns.Mover:Reapply()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

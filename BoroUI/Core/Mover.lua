@@ -25,7 +25,8 @@ local selected          -- overlay picked last (click or drag): the arrow keys m
 local keys              -- keyboard catcher while the move mode is open
 local MIN_W, MIN_H = 60, 22
 
-ns.Config:Register("moverOptions", { snap = true, grid = false, gridSize = 16 })
+-- hidden: groups of handles switched off in Edit Mode (Core/MoverGroups.lua), per profile.
+ns.Config:Register("moverOptions", { snap = true, grid = false, gridSize = 16, hidden = {} })
 
 -- Settings page of an element, by its id.
 local PAGES = {
@@ -81,10 +82,15 @@ function Mover:SetScaleKeepingCenter(frame, id, scale)
     if entry then apply(entry) end
 end
 
+-- SetActive for an element that is not registered yet (a module that knows early that another
+-- one's element is not in use) is kept until it registers.
+Mover.pendingInactive = {}
+
 -- default = { point, relPoint, x, y } relative to UIParent; label = name shown on the overlay.
 function Mover:Register(frame, id, default, label)
     local entry = { frame = frame, id = id, label = label or id,
         default = { default[1], UIParent, default[2], default[3], default[4] } }
+    entry.inactive = Mover.pendingInactive[id]
     registered[id] = entry
     ns.Combat:Defer(apply, entry)
 end
@@ -391,37 +397,50 @@ function Mover:SetUnlocked(state)
     end
     Mover.UpdateGrid()
     changed()
-    for id, entry in pairs(registered) do
-        local o = overlays[id]
-        if state and entry.inactive then
-            if o then o:Hide() end
-        elseif state then
-            o = o or createOverlay(entry)
-            overlays[id] = o
-            place(o, entry)
-            o:Show()
-        elseif o then
-            o:Hide()
-        end
+    Mover.RefreshHandles(true)
+end
+
+-- Which elements get a handle: not the ones out of use (SetActive), not the ones whose group is
+-- switched off in Edit Mode (Mover.Hides, Core/MoverGroups.lua) and not the ones of a module that
+-- was switched off in this session (Mover.Unused). A hidden handle is a hidden frame: no mouse,
+-- no snap target (MoverSnap skips hidden handles), never the selection. The element itself is
+-- not touched.
+local function wanted(entry)
+    if entry.inactive then return false end
+    if Mover.Hides and Mover.Hides(entry.id) then return false end
+    if Mover.Unused and Mover.Unused(entry.id) then return false end
+    return true
+end
+local function refreshOne(id, entry, all)
+    local o = overlays[id]
+    if unlocked and wanted(entry) then
+        local fresh = not o or not o:IsShown()
+        o = o or createOverlay(entry)
+        overlays[id] = o
+        if all or fresh then place(o, entry) end
+        o:Show()
+    elseif o then
+        if selected == o then Mover.Select(nil) end
+        o:Hide()
     end
+end
+-- all: every shown handle is placed on its element again (entering the move mode).
+function Mover.RefreshHandles(all)
+    if not overlays then return end
+    for id, entry in pairs(registered) do refreshOne(id, entry, all) end
 end
 
 -- An element that is not in use right now (a cast bar hanging on its frame again) gets no
 -- overlay in the move mode; its saved place stays for when it is used again (02.12.2026).
+-- Switched on while the move mode is open, its handle appears (the shared raid place).
 function Mover:SetActive(id, on)
     local entry = registered[id]
-    if not entry then return end
-    entry.inactive = not on or nil
-    local o = overlays and overlays[id]
-    if o and not on then o:Hide() end
-    -- Switched on while the move mode is open: it may not have an overlay yet (02.12.2026, the
-    -- shared raid place).
-    if on and unlocked then
-        o = o or createOverlay(entry)
-        overlays[id] = o
-        place(o, entry)
-        o:Show()
+    if not entry then
+        Mover.pendingInactive[id] = not on or nil
+        return
     end
+    entry.inactive = not on or nil
+    if overlays then refreshOne(id, entry, on) end
 end
 
 function Mover:Toggle()
