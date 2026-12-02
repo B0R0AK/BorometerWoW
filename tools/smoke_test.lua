@@ -2596,6 +2596,20 @@ test("Quest-Tracker: head with switch and tiles, areas for look, quests, behavio
     BorometerSettings:Hide()
 end)
 
+test("Chat: small page with the chat skin's switch, the move tile and two cards", function()
+    local f = smallPage("chat", { "Chat window", "Font" })
+    local enabled = ns.Config:Get("skins").enabled
+    local was = enabled.Chat
+    f.switch.scripts.OnClick(f.switch)
+    assert(enabled.Chat == not (was ~= false), "switch writes the skin's entry")
+    f.switch.scripts.OnClick(f.switch)
+    assert((enabled.Chat ~= false) == (was ~= false), "back again")
+    enabled.Chat = was
+    local hit = hitOn("chat", ns.L("Kopfband mit den Reitern"))
+    assert(hit and hit.obj:IsShown(), "search finds the head band")
+    BorometerSettings:Hide()
+end)
+
 test("settings widgets: buttons keep their ring on cards, no choice runs past its card", function()
     local UI = ns.UI
     local b = UI.Button(UIParent, "Zurücksetzen", 100)

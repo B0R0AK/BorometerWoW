@@ -592,19 +592,6 @@ local function buildWindows()
     return s.finish()
 end
 
--- Chat (menu overhaul 01.12.2026: from "Fenster-Aussehen"): Blizzard's chat in BoroUI's look.
-local function buildChat()
-    local s, f = sheet(CONTENT_W)
-    local Skin = ns.Skin
-    local function chat() if Skin.ApplyChat then Skin.ApplyChat() end end
-    s.section("Chatfenster", "Blizzards Chatfenster im BoroUI-Look")
-    s.row("Deckkraft", ns.UI.Stepper(f, cfgGet("chatskin", "alpha"), cfgSet("chatskin", "alpha"), 0, 1, 0.05, pct, chat))
-    s.check("Kopfband mit den Reitern", cfgGet("chatskin", "head"), cfgSet("chatskin", "head"), chat)
-    s.check("BoroUI-Schrift (Ausschalten wirkt nach dem Neuladen)", cfgGet("chatskin", "font"), cfgSet("chatskin", "font"), chat)
-    s.note("Ort: „Rahmen verschieben“ (Chat), Größe: Blizzards Griff unten rechts. Ob der Chat einen Skin bekommt, steht auf der Seite „Skins“.")
-    return s.finish()
-end
-
 -- Blizzard frames in Borometer frames (Core/Holder.lua): one row per frame.
 local function buildHolders()
     local s, f = sheet(CONTENT_W)
@@ -892,7 +879,9 @@ PAGES = {
         function() return ns.QuestTrackerPage and ns.QuestTrackerPage.Build() end,
         module = "QuestTracker", addons = { "Questie", "!KalielsTracker", "KalielsTracker" },
         areaOf = function(id) return ns.QuestTrackerPage and ns.QuestTrackerPage.AreaOf(id) end },
-    { "chat", "Chat", "Blizzards Chatfenster im BoroUI-Look", buildChat, module = "Skins", addons = {} },
+    -- Chat (redesign 02.12.2026): Options/ChatPage.lua; its switch is the skin "Chat".
+    { "chat", "Chat", "Blizzards Chatfenster im BoroUI-Look", function() return ns.ChatPage and ns.ChatPage.Build() end,
+        module = "Skins", addons = {} },
     { "xpbar", "Erfahrungsbalken", "Größe, Text, Farbe", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end ,
         module = "XPBar", addons = {} },
     { header = "Fenster und Blizzard", icon = "window" },

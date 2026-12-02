@@ -1574,3 +1574,11 @@ T["Den Tracker abdunkeln oder ausblenden"] = "Dim or hide the tracker"
 T["Andere Tracker"] = "Other trackers"
 T["Blizzards Tracker und Questie neben dem eigenen"] = "Blizzard's tracker and Questie beside the own one"
 T["„Automatisch“ folgt der Textgröße aus Blizzards Edit Mode."] = "\"Automatic\" follows the text size from Blizzard's Edit Mode."
+
+-- Chat page (redesign 02.12.2026)
+T["Chat im BoroUI-Look"] = "Chat in BoroUI's look"
+T["Blizzards Chatfenster, Reiter und Eingabe in BoroUIs Karte. Ein- und Ausschalten wirkt nach /reload."] = "Blizzard's chat window, tabs and input in BoroUI's card. Turning it on or off works after /reload."
+T["Chat verschieben"] = "Move chat"
+T["Den Chat an seinen Platz ziehen; die Größe bleibt Blizzards Griff unten rechts"] = "Drag the chat to its place; the size stays Blizzard's grip at the bottom right"
+T["Karte und Kopfband aller Chatfenster"] = "Card and header band of all chat windows"
+T["Schriftgröße: Blizzards Menü am Reiter des Chats. Mit Chattynator bleibt der Chat dessen eigener; „Chat verschieben“ gilt nur, solange „Blizzard-Rahmen → Chat“ an ist."] = "Font size: Blizzard's menu on the chat's tab. With Chattynator the chat stays its own; \"Move chat\" works only while \"Blizzard frames → Chat\" is on."
