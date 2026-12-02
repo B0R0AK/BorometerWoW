@@ -624,3 +624,4 @@
 - Quest-Tracker, „Automatisch einklappen“ in Instanzen, in Arena und Schlachtfeld und im Bosskampf; der Knopf im Kopf öffnet ihn trotzdem. Noch nicht im Spiel geprüft.
 - Quest-Tracker, Schrift und Kontur einstellbar, getrennt für Titel (mit Abschnittsköpfen) und Ziele (mit Zählern); „Wie alle“ folgt Aussehen. Noch nicht im Spiel geprüft.
 - Quest-Tracker, Fläche „Nur Kopf“: nur das Kopfband hat einen Hintergrund, die Quests stehen frei über der Spielwelt. Noch nicht im Spiel geprüft.
+- Behoben: BoroUIs Quest-Tracker war in der offenen Welt verschwunden. Die neue Regel „Blizzards Tracker in Szenarien behalten“ hielt die offene Welt für ein Szenario; sie gilt jetzt nur noch in Instanzen und Tiefen und nur bei einer echten Mythisch-Plus-Karte. Noch nicht im Spiel geprüft.

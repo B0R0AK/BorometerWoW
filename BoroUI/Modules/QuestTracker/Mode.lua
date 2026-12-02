@@ -19,10 +19,20 @@ Mode.yielded = false   -- applied state: Blizzard's tracker shows, BoroUI's is h
 local function yes(v) return ns.IsPlain(v) and v == true end
 
 function Mode.InScenario()
+    -- Only inside an instance or a delve: the open world has scenario-like events too (and the
+    -- camelot client may report one where there is none); there BoroUI's tracker stays.
+    local inside = type(IsInInstance) == "function" and IsInInstance()
+    local delve = C_PartyInfo and C_PartyInfo.IsDelveInProgress and yes(C_PartyInfo.IsDelveInProgress())
+    if not yes(inside) and not delve then return false end
     if C_Scenario and C_Scenario.IsInScenario and yes(C_Scenario.IsInScenario()) then return true end
     if C_ChallengeMode then
         if C_ChallengeMode.IsChallengeModeActive and yes(C_ChallengeMode.IsChallengeModeActive()) then return true end
-        if C_ChallengeMode.GetActiveChallengeMapID and C_ChallengeMode.GetActiveChallengeMapID() ~= nil then return true end
+        -- A map ID, not just "something": outside a run the client may answer 0 instead of nil
+        -- (reported 02.12.2026: BoroUI's tracker was gone in the open world).
+        if C_ChallengeMode.GetActiveChallengeMapID then
+            local id = C_ChallengeMode.GetActiveChallengeMapID()
+            if ns.IsPlain(id) and type(id) == "number" and id > 0 then return true end
+        end
     end
     if C_PartyInfo and C_PartyInfo.IsDelveInProgress and yes(C_PartyInfo.IsDelveInProgress()) then return true end
     return false

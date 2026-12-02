@@ -4146,8 +4146,15 @@ test("quest tracker: Blizzard's tracker keeps scenarios, delves and Mythic+ (swi
     t:Show()
     S.fireHooks(t, "OnShow")
     assert(not t:IsShown(), "OnShow hook hides it outside a scenario")
-    -- Entering a scenario.
-    S.q.scenario = true
+    -- A scenario-like event in the open world (or a client that reports one, or challenge map
+    -- 0): BoroUI's tracker stays (reported 02.12.2026: the tracker was gone in the open world).
+    local oldInst = IsInInstance
+    S.q.scenario, S.q.challenge = true, 0
+    S.fire("SCENARIO_UPDATE")
+    assert(not Mode.yielded and f:IsShown(), "open world: no switch")
+    S.q.challenge = nil
+    -- Entering a scenario (inside an instance).
+    IsInInstance = function() return true, "scenario" end
     S.fire("SCENARIO_UPDATE")
     assert(Mode.yielded and t:IsShown() and not f:IsShown(), "scenario: Blizzard's tracker shows, BoroUI's steps aside")
     S.fireHooks(t, "OnShow")
@@ -4178,6 +4185,7 @@ test("quest tracker: Blizzard's tracker keeps scenarios, delves and Mythic+ (swi
     C_Scenario.IsInScenario = function() return S.secret("inScenario", "boolean") end
     assert(Mode.InScenario() == false, "secret value is not compared")
     C_Scenario.IsInScenario = old
+    IsInInstance = oldInst
 end)
 
 test("quest tracker: auto-complete quests are handed in with a click, pop-up hints for finished and offered quests", function()
