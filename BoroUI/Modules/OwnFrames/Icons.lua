@@ -262,7 +262,6 @@ local function queue()
     pending = true
     C_Timer.After(0, pass)
 end
-OF.QueueIcons = queue
 
 local owner = {}
 for _, e in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED", "PARTY_LEADER_CHANGED", "RAID_TARGET_UPDATE",

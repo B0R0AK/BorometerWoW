@@ -582,17 +582,12 @@ local function build()
     for _, el in ipairs(ELEMENTS) do boxes[el.key] = box(el) end
     -- Nothing may spill over the inspector below (tested 01.12.2026: bars lay over it).
     canvas:SetClipsChildren(true)
-    -- Right click on the empty canvas: "Hinzufügen"; the button does the same for mouse users
-    -- who do not think of right clicks.
+    -- Right click on the empty canvas: "Hinzufügen"; for mouse users who do not think of right
+    -- clicks, the list's "+ Hinzufügen" button does the same (BuildTools).
     canvas:EnableMouse(true)
     canvas:SetScript("OnMouseUp", function(self, button)
         if button == "RightButton" then D.AddMenu(self) end
     end)
-    -- Inside the canvas, top right (tested 01.12.2026: above it, it collided with the frame row).
-    local addBtn = UI.Button(canvas, "+ Element", 104, function(self) D.AddMenu(self) end)
-    addBtn:SetPoint("TOPRIGHT", canvas, "TOPRIGHT", -8, -8)
-    addBtn:SetFrameLevel(canvas:GetFrameLevel() + 20)
-    D.addButton = addBtn
     local listTop = y
     y = y - CANVAS_H - 8
     D.BuildTools(UI, X0, topY, y, listTop)
@@ -1468,7 +1463,6 @@ function D.BuildTools(UI, X0, topY, barY, listTop)
     head:SetPoint("TOPLEFT", 10, -8)
     local add = UI.Button(list, "+ Hinzufügen", LIST_W - 20, function(self) D.AddMenu(self) end)
     add:SetPoint("TOPLEFT", 10, -32)
-    if D.addButton then D.addButton:Hide() end
     for i = 1, 26 do
         local row = CreateFrame("Button", nil, list)
         row:SetHeight(20)

@@ -866,7 +866,6 @@ T["Fenster nehmen die Farbe eines entfernbaren Debuffs an; sie liegt über der B
 T["Boss und Ort"] = "Bosses and position"
 T["Bossfenster und das Verschieben aller Einheitenfenster"] = "Boss frames and moving all unit frames"
 T["Ziehen, anklicken, einstellen; Rechtsklick fügt hinzu oder entfernt"] = "Drag, click, adjust; right click adds or removes"
-T["+ Element"] = "+ Element"
 T["Hinzufügen"] = "Add"
 T["Texte"] = "Texts"
 T["Texte des Fensters"] = "Frame texts"

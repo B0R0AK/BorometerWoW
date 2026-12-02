@@ -104,7 +104,6 @@ local function friendlyNow(frameKey, unit)
     end
     return (OF.FRIENDLY_FRAMES and frameKey and OF.FRIENDLY_FRAMES[frameKey]) and true or false
 end
-OF.AuraFriendly = friendlyNow
 
 local function candidates(key, e, frameKey, unit)
     local m = value(e, key, "filter")
