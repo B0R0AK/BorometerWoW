@@ -35,7 +35,7 @@ local help = {
     "/boro ids - was beim letzten Tooltip geschah (Zauber-IDs, Fehlersuche)",
     "/boro copy [Zeilen] - die letzten Zeilen des Chatfensters als markierbaren Text (Strg+A, Strg+C); Vorgabe 200, 50 bis 1000",
     "/boro map - Zusätze der Weltkarte prüfen (Fehlersuche)",
-    "/boro note <Text> - Notiz auf der Weltkarte an deinem Standort (Liste: Seite „Weltkarte“)",
+    "/boro note <Text> - Notiz auf der Weltkarte an deinem Standort; /boro note dungeon|raid|pass <Name> - eigener Punkt; /boro note export - alle als Textzeilen",
     "/boro way x y - Wegpunkt im Gebiet, in dem du stehst; /boro way <Gebiet oder Karten-ID> x y; /boro way clear entfernt ihn",
     "/boro perf - Leistung messen: /boro perf start, stop (zeigt den Bericht), reset, combat (misst jeden Kampf); ohne Zusatz der Bericht",
     "/boro welcome - das Willkommen-Fenster mit den Basisprofilen",
