@@ -10,6 +10,47 @@ local Theme = ns.Theme
 local C = Theme.color
 local R = Theme.radius
 
+-- Secure buttons inside BoroUI's windows (the Edit Mode button and tiles that run a slash command):
+-- a frame with a protected child is itself protected in combat, and BoroUI could no longer hide or
+-- show its own settings window ("AddOn 'BoroUI' tried to call the protected function
+-- 'BorometerSettings:Hide()'", reported 02.12.2026). So they leave the window for the length of
+-- the fight: at PLAYER_REGEN_DISABLED (the lockdown starts after it) each one moves to a hidden
+-- holder, afterwards it returns to its parent and its anchors. A window first built in combat
+-- gets a plain button instead (the command then does not run; the click still closes the window).
+local secureKids, limbo = {}, nil
+function UI.SecureTemplate()
+    if InCombatLockdown and InCombatLockdown() then return nil end
+    return "SecureActionButtonTemplate"
+end
+function UI.SecureGuard(b)
+    if not limbo then
+        limbo = CreateFrame("Frame", nil, UIParent)
+        limbo:Hide()
+        ns.Events:Register("PLAYER_REGEN_DISABLED", secureKids, function()
+            for kid in pairs(secureKids) do
+                local st = { parent = kid:GetParent(), points = {}, shown = kid:IsShown() }
+                for i = 1, kid:GetNumPoints() do st.points[i] = { kid:GetPoint(i) } end
+                kid.secureHome = st
+                kid:SetParent(limbo)
+                kid:ClearAllPoints()
+            end
+        end)
+        ns.Events:Register("PLAYER_REGEN_ENABLED", secureKids, function()
+            for kid in pairs(secureKids) do
+                local st = kid.secureHome
+                if st then
+                    kid.secureHome = nil
+                    kid:SetParent(st.parent)
+                    kid:ClearAllPoints()
+                    for _, pt in ipairs(st.points) do kid:SetPoint(pt[1], pt[2], pt[3], pt[4], pt[5]) end
+                    kid:SetShown(st.shown)
+                end
+            end
+        end)
+    end
+    secureKids[b] = true
+end
+
 -- Button: lift-2 plate, cool ring, gold light edge; lift-3 under the pointer. SetHot(true) turns it
 -- into the hot button (gold ramp, dark ink).
 -- keepRing (redesign of the unit frame page, 02.12.2026): since the cards are lift-2 as well, a
@@ -587,14 +628,15 @@ end
 -- would taint the Edit Mode). Set up once, out of combat; in combat Blizzard refuses by itself.
 -- onClick runs after the click (e.g. to close Borometer's window).
 function UI.EditModeButton(parent, width, onClick)
-    local b = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
+    local secure = UI.SecureTemplate()
+    local b = CreateFrame("Button", nil, parent, secure)
     b:SetSize(width, 26)
-    -- Attributes of a secure button only out of combat (the window may be built in combat).
-    ns.Combat:Defer(function()
+    if secure then
         b:SetAttribute("type", "macro")
         b:SetAttribute("macrotext", (_G.SLASH_EDITMODE1 or "/editmode"))
         b:RegisterForClicks("AnyUp", "AnyDown")
-    end)
+        UI.SecureGuard(b)
+    end
     local plate = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true,
         lit = true })
     local fs = Theme:Text(b, nil, C.text, "label")

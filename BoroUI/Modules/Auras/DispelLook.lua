@@ -40,6 +40,14 @@ function DL.Edges(top, b)
     return list
 end
 
+-- Width of an aura button: secret while Blizzard's aura code runs in combat (reported 02.12.2026:
+-- "attempt to perform arithmetic on a secret number value"); then the last plain width is used.
+local function widthOf(b, rec, default)
+    local w = b:GetWidth()
+    if ns.IsPlain(w) and w and w > 0 then rec.w = w end
+    return rec.w or default
+end
+
 local function apply(b, rec)
     local S = Enum and Enum.CustomAuraButtonDispelTypeTextureStyle
     if not S or type(b.AddDispelTypeTexture) ~= "function" then return end
@@ -56,7 +64,7 @@ local function apply(b, rec)
         -- Around the icon, not on it (tested 01.12.2026: the frame lay inside the icon). Blizzard's
         -- border art draws its line a little inside its own edge, so it reaches out by about a
         -- tenth of the icon.
-        local o = math.max(2, math.floor((b:GetWidth() or 24) * 0.12 + 0.5))
+        local o = math.max(2, math.floor(widthOf(b, rec, 24) * 0.12 + 0.5))
         rec.border:ClearAllPoints()
         rec.border:SetPoint("TOPLEFT", b, "TOPLEFT", -o, o)
         rec.border:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", o, -o)
@@ -66,7 +74,7 @@ local function apply(b, rec)
             rec.icon = rec.top:CreateTexture(nil, "OVERLAY", nil, 2)
             rec.icon:SetPoint("TOPRIGHT", b, "TOPRIGHT", 3, 3)
         end
-        local w = b:GetWidth() or 20
+        local w = widthOf(b, rec, 20)
         rec.icon:SetSize(math.max(9, w * 0.45), math.max(9, w * 0.45))
         pcall(b.AddDispelTypeTexture, b, rec.icon, { style = S.Icon })
     else

@@ -23,14 +23,15 @@ end
 -- code opens it, nothing of it runs from addon code); onClick then runs after the click.
 function UI.ActionTile(parent, width, height, title, text, onClick, opts)
     opts = opts or {}
-    local b = CreateFrame("Button", nil, parent, opts.macro and "SecureActionButtonTemplate" or nil)
+    -- Secure only when built out of combat, and guarded (UI.SecureGuard): see Widgets.lua.
+    local secure = opts.macro and UI.SecureTemplate() or nil
+    local b = CreateFrame("Button", nil, parent, secure)
     b:SetSize(width, height)
-    if opts.macro then
-        ns.Combat:Defer(function()
-            b:SetAttribute("type", "macro")
-            b:SetAttribute("macrotext", opts.macro)
-            b:RegisterForClicks("AnyUp", "AnyDown")
-        end)
+    if secure then
+        b:SetAttribute("type", "macro")
+        b:SetAttribute("macrotext", opts.macro)
+        b:RegisterForClicks("AnyUp", "AnyDown")
+        UI.SecureGuard(b)
     end
     local plate = Theme:Plate(b, { radius = R.popover, grad = opts.hot and Theme.grad.hot or Theme.grad.lift2,
         ring = C.ctlEdge, keepRing = true, lit = true })
