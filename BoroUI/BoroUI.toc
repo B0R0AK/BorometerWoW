@@ -89,6 +89,7 @@ Skins\CharacterExtras.lua
 Skins\Inspect.lua
 Skins\Panels.lua
 Skins\Merchant.lua
+Skins\Trainer.lua
 Skins\Statistics.lua
 Skins\CooldownManager.lua
 Skins\CooldownSettings.lua

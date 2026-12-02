@@ -15351,6 +15351,90 @@ test("merchant skin: paints on show, on the window's events and after clicks; cl
     end)
 end)
 
+local trainerFx
+test("trainer skin: card, quiet rows with the name measured in BoroUI's face, ash heads, hot Train button; nothing written, no hook", function()
+    local TS, T = ns.TrainerSkin, ns.Theme
+    local skin = ns.Skin._byName("ClassTrainerFrame")
+    assert(skin and skin.addon == "Blizzard_TrainerUI" and ns.Skin:IsEnabled("ClassTrainerFrame"), "registered, lazy with Blizzard_TrainerUI")
+    assert(not TS.IsOn(), "without Blizzard's window the skin stays out")
+    trainerFx = S.foreverTrainer(npcMk)
+    local fx = trainerFx
+    withGlobals(fx.globals, function(callbacks)
+        skin.fn()
+        assert(TS.IsOn(), "skin runs")
+        assertCard(fx, "trainer")
+        assert(bzW(fx.moneyBg).alpha == 0 and bzW(fx.listBg).alpha == 0, "money border and stone background invisible")
+        assert(bzW(fx.bottomInset.NineSlice).alpha == 0 and bzW(fx.bottomInset.Bg).alpha == 0, "bottom inset quiet")
+        -- A service row.
+        local r = fx.skill1
+        assert(TS.RowKind(r) == true, "service row known")
+        assert(bzW(r:GetNormalTexture()).alpha == 0, "no line or plate per row: Blizzard's row art invisible")
+        assert(bzW(r:GetHighlightTexture()).texture == T.bar and bzW(r:GetHighlightTexture()).alpha == T.color.pickWash[4], "hover wash")
+        local sel = bzW(r.selectedTex)
+        assert(sel.texture == T.bar and sel.vcolor[1] == T.color.tint[1] and sel.alpha == T.color.tint[4], "choice as the gold tint, shown by Blizzard")
+        assert(sel.shown == true, "BoroUI never shows or hides the selection")
+        assert(math.abs(bzW(r.icon).texCoord[1] - 0.08) < 1e-9, "symbol cropped")
+        assert(bzW(r.name).font[1] == T.body and bzW(r.name).tc[1] == T.color.text[1], "name in text ink (was Blizzard's gold)")
+        assert(bzW(r.subText).font[1] == T.body and bzW(r.subText).tc[1] == T.color.dim[1], "requirement in smoke")
+        assert(bzW(r.alternateCost).font[1] == T.body and bzW(r.alternateCost).tc == nil, "alternate cost: BoroUI's face, Blizzard's colour")
+        assert(bzW(r.money).alpha == nil and bzW(r.money).points == nil and bzW(r.disabledBG).alpha == nil and bzW(r.lock).alpha == nil,
+            "price, lock and the unavailable shade are Blizzard's")
+        -- UpdateNameWidth: measured once more with BoroUI's font, never again by BoroUI.
+        assert(#bzW(r).measured == 1 and bzW(r).measured[1] == T.body, "name width measured again with BoroUI's face")
+        TS.Paint()
+        assert(#bzW(r).measured == 1, "only the first time")
+        assert(TS.RowKind(fx.step) == true and bzW(fx.step.name).font[1] == T.body, "the skill step row too")
+        -- A category head.
+        local h = fx.head
+        assert(TS.RowKind(h) == "head" and bzW(h.LeftPiece).alpha == 0 and bzW(h.CenterPiece).alpha == 0, "head art invisible")
+        assert(bzW(h.Label).font[1] == T.body and bzW(h.Label).tc[1] == T.color.dimmer[1], "head in ash")
+        assert(bzW(h.CollapseIcon).vcolor[1] == T.color.dim[1], "fold sign in smoke")
+        -- Controls.
+        assert(bzW(fx.train.Left).alpha == 0 and fx.train:GetNormalTexture() ~= nil, "Train: the hot button (gold as its enabled state)")
+        assert(bzW(fx.train:GetDisabledTexture()).alpha == 0, "gold only while Blizzard has it enabled")
+        assert(bzW(fx.filter.Background).alpha == 0 and bzW(fx.scrollBar.Backplate).alpha == 0, "filter and scroll bar")
+        for key, t in pairs(fx.barArt) do assert(bzW(t).alpha == 0, "rank bar " .. key .. " invisible") end
+        assert(bzW(fx.bar).barTexture == T.bar and bzW(fx.rank).font[1] == T.body, "rank bar flat, its number in BoroUI's type")
+        -- A row Blizzard fills while scrolling: through the ScrollBox's own callback.
+        assert(callbacks[fx.box] and #callbacks[fx.box] == 1, "one callback at the ScrollBox")
+        local late = fx.skill("Blizzard")
+        callbacks[fx.box][1](nil, late)
+        assert(TS.RowKind(late) == true and bzW(late.name).font[1] == T.body, "new row styled")
+        TS.Paint()
+        assert(#callbacks[fx.box] == 1, "never registered twice")
+        bzClean("trainer skin")
+    end)
+end)
+
+test("trainer skin: Blizzard's fills and clicks repaint a frame later; closed, nothing listens", function()
+    local TS, T = ns.TrainerSkin, ns.Theme
+    local fx = trainerFx
+    withGlobals(fx.globals, function()
+        local paints, paint = 0, TS.Paint
+        TS.Paint = function() paints = paints + 1 paint() end
+        S.fire("TRAINER_UPDATE")
+        S.runTimers(true)
+        assert(paints == 0, "closed: no paint")
+        npcShow(fx.win, true)
+        S.runTimers(true)
+        assert(paints == 2, "on show and a frame later")
+        -- Blizzard fills the tree again: the head's font object is its own again.
+        bzW(fx.head.Label).font = { "GameFontNormal_NoShadow", 12 }
+        S.fire("TRAINER_UPDATE")
+        S.fire("TRAINER_SERVICE_INFO_NAME_UPDATE")
+        S.runTimers(true)
+        assert(paints == 3, "two events, one paint")
+        assert(bzW(fx.head.Label).font[1] == T.body, "head back in BoroUI's type")
+        npcShow(fx.win, false)
+        S.fire("TRAINER_UPDATE")
+        S.fire("GLOBAL_MOUSE_DOWN")
+        S.runTimers(true)
+        assert(paints == 3, "closed again")
+        TS.Paint = paint
+        bzClean("trainer skin signals")
+    end)
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

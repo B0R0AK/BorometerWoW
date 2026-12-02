@@ -1525,3 +1525,50 @@ function S.foreverMerchant(mk)
     fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
     return fx
 end
+
+function S.foreverTrainer(mk)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, kit = k, rows = {} }
+    -- ClassTrainerSkillButtonTemplate; UpdateNameWidth is Camelot's (it measures with the font the
+    -- name has at that moment; recorded here).
+    function fx.skill(name)
+        local w
+        local keys = { icon = mk.tex(), name = k.text(name or "Frostbolt", 1, 0.82, 0), subText = k.text("Requires Level 4"),
+            nameSubText = k.text("(Rank 2)"), alternateCost = k.text(""), selectedTex = mk.tex(), lock = mk.tex(),
+            disabledBG = mk.tex(), money = mk.frame("Frame") }
+        keys.UpdateNameWidth = function(self)
+            local f = mk.w(self.name).font
+            w.measured[#w.measured + 1] = f and f[1] or "blizzard"
+        end
+        local row = mk.button("Button", keys, { "Normal", "Highlight" })
+        w = mk.w(row)
+        w.measured = {}
+        return row
+    end
+    function fx.category(name)
+        return mk.button("Button", { Label = k.text(name or "Fire"), LeftPiece = mk.tex(), RightPiece = mk.tex(),
+            CenterPiece = mk.tex(), CollapseIcon = mk.tex(), CollapseIconAlphaAdd = mk.tex() })
+    end
+    fx.head, fx.skill1, fx.skill2 = fx.category(), fx.skill("Frostbolt"), fx.skill("Fireball")
+    fx.rows[1], fx.rows[2], fx.rows[3] = fx.head, fx.skill1, fx.skill2
+    fx.box, fx.scrollBar = k.scrollBox(fx.rows), k.scrollBar()
+    fx.train, fx.trainText = k.panelButton("Train")
+    fx.step = fx.skill("Step")
+    fx.bottomInset = mk.frame("Frame", { NineSlice = mk.frame("Frame"), Bg = mk.tex() })
+    fx.filter = k.dropdown()
+    fx.moneyBg, fx.listBg = mk.tex(), mk.tex()
+    fx.barArt = {}
+    for _, key in ipairs({ "Left", "Right", "Middle", "Background" }) do
+        fx.barArt[key] = k.g("ClassTrainerStatusBar" .. key, mk.tex())
+    end
+    fx.rank = k.text("150/300")
+    fx.bar = k.g("ClassTrainerStatusBar", mk.frame("StatusBar", { rankText = fx.rank }))
+    fx.money = mk.frame("Frame")
+    fx.win, fx.art = k.window({ FilterDropdown = fx.filter, ScrollBox = fx.box, ScrollBar = fx.scrollBar,
+        TrainButton = fx.train, bottomInset = fx.bottomInset, skillStepButton = fx.step, money = fx.money,
+        BG = fx.listBg }, { fx.moneyBg, fx.listBg })
+    k.g("ClassTrainerFrame", fx.win)
+    k.g("ClassTrainerTrainButton", fx.train)
+    fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
+    return fx
+end

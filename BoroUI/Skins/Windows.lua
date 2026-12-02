@@ -42,7 +42,7 @@ local WINDOWS = {
     { "ProfessionsFrame", "Blizzard_Professions" },
     { "MacroFrame", "Blizzard_MacroUI" },
     { "AuctionHouseFrame", "Blizzard_AuctionHouseUI" },
-    { "ClassTrainerFrame", "Blizzard_TrainerUI" },
+    -- ClassTrainerFrame has its own skin without hooks: Skins/Trainer.lua.
     { "TimeManagerFrame", "Blizzard_TimeManager" },
     { "CalendarFrame", "Blizzard_Calendar" },
     -- InspectFrame has its own skin in the character window's look: Skins/Inspect.lua.
