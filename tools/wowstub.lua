@@ -1878,6 +1878,76 @@ function S.foreverTrade(mk)
     return fx
 end
 
+-- One of the four reused dialogs (GameDialog.xml, StaticPopupTemplate): a ResizeLayoutFrame.
+-- `fx.made` counts regions an addon creates on the dialog itself or on its layout children
+-- ButtonContainer and ItemFrame (Blizzard's Layout would measure them).
+-- fx.show(info) does what Blizzard's Init does per show: SubText's font object, the close
+-- button's atlases, the item name's colour, buttons shown and enabled.
+function S.foreverPopup(mk, index)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, kit = k, buttons = {}, made = 0 }
+    local function layoutFrame(f)
+        local w = mk.w(f)
+        local tex, fs = w.CreateTexture, w.CreateFontString
+        function w:CreateTexture(...) fx.made = fx.made + 1 return tex(self, ...) end
+        function w:CreateFontString(...) fx.made = fx.made + 1 return fs(self, ...) end
+        return f
+    end
+    local function button()
+        local b = mk.button("Button", { Flash = mk.tex(), Text = k.text("Accept") }, { "Normal", "Pushed", "Disabled", "Highlight" })
+        local w = mk.w(b)
+        function w:SetNormalFontObject(o) self.normalFont = o end
+        function w:SetDisabledFontObject(o) self.disabledFont = o end
+        return b
+    end
+    for i = 1, 4 do fx.buttons[i] = button() end
+    fx.extra = button()
+    fx.container = layoutFrame(mk.frame("Frame", { Buttons = fx.buttons, Button1 = fx.buttons[1], Button2 = fx.buttons[2],
+        Button3 = fx.buttons[3], Button4 = fx.buttons[4] }))
+    fx.top, fx.bottom = mk.tex(), mk.tex()
+    fx.bg = mk.frame("Frame", { Top = fx.top, Bottom = fx.bottom })
+    fx.text, fx.confirm, fx.sub = k.text("Are you sure you want to accept this trade?"), k.text(""), k.text("")
+    mk.w(fx.text).font = { "Fonts\\FRIZQT__.TTF", 12, "" }
+    fx.instructions = k.text("")
+    fx.editNine = mk.frame("Frame")
+    fx.edit = mk.frame("EditBox", { NineSlice = fx.editNine, Instructions = fx.instructions })
+    fx.coins = {}
+    for _, key in ipairs({ "gold", "silver", "copper" }) do
+        fx.coins[key] = mk.frame("EditBox", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex() })
+    end
+    fx.moneyInput = mk.frame("Frame", { gold = fx.coins.gold, silver = fx.coins.silver, copper = fx.coins.copper })
+    fx.money = mk.frame("Frame")
+    fx.itemName, fx.itemNameFrame = k.text("Hearthstone", 1, 1, 1), mk.tex()
+    fx.itemButton = mk.button("ItemButton", { icon = mk.tex(), IconBorder = mk.tex(), Count = k.text("") }, { "Normal" })
+    fx.item = layoutFrame(mk.frame("Frame", { Text = fx.itemName, NameFrame = fx.itemNameFrame, Item = fx.itemButton }))
+    fx.close = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" })
+    fx.dropdown = k.dropdown()
+    fx.alert, fx.separator = mk.tex(), mk.tex()
+    fx.cover, fx.spinner = mk.frame("Frame"), mk.frame("Frame")
+    fx.dialog = layoutFrame(mk.frame("Frame", { BG = fx.bg, Text = fx.text, ConfirmText = fx.confirm, SubText = fx.sub,
+        ButtonContainer = fx.container, ExtraButton = fx.extra, EditBox = fx.edit, MoneyFrame = fx.money,
+        MoneyInputFrame = fx.moneyInput, ItemFrame = fx.item, CloseButton = fx.close, Dropdown = fx.dropdown,
+        AlertIcon = fx.alert, Separator = fx.separator, CoverFrame = fx.cover, Spinner = fx.spinner }))
+    for _, f in ipairs({ fx.dialog, fx.bg }) do mk.w(f).shown = false end
+    k.g("StaticPopup" .. (index or 1), fx.dialog)
+    function fx.show(info)
+        info = info or {}
+        local sub = mk.w(fx.sub)
+        sub.font = { "Fonts\\FRIZQT__.TTF", info.subSize or 10, "" }  -- SetFontObject
+        sub.tc = { 1, 0.82, 0, 1 }
+        fx.close:SetNormalTexture("RedButton-Exit")
+        fx.close:SetPushedTexture("RedButton-exit-pressed")
+        mk.w(fx.itemName).tc = { 0.64, 0.21, 0.93, 1 }
+        for i, b in ipairs(fx.buttons) do
+            mk.w(b).shown = i <= (info.buttons or 2)
+            mk.w(b).enabled = not (i == 1 and info.delay)
+        end
+        mk.w(fx.dialog).shown, mk.w(fx.bg).shown = true, true
+    end
+    function fx.hide() mk.w(fx.dialog).shown, mk.w(fx.bg).shown = false, false end
+    return fx
+end
+
 function S.foreverTrainer(mk)
     local k = npcKit(mk)
     local fx = { globals = k.globals, kit = k, rows = {} }

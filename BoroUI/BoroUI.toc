@@ -87,6 +87,7 @@ Skins\Inspect.lua
 Skins\Panels.lua
 Skins\Merchant.lua
 Skins\Trade.lua
+Skins\Popups.lua
 Skins\Trainer.lua
 Skins\Loot.lua
 Skins\LootRoll.lua

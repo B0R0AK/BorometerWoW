@@ -15722,6 +15722,104 @@ test("trade skin: the accept state stays visible as a green veil that follows Bl
     end)
 end)
 
+-- Blizzard's confirmation dialogs (Skins/Popups.lua, 02.12.2026) ------------------------------------
+local popupFx
+local function popupChildren(fx)
+    local n = 0
+    for _, f in ipairs(S.frames) do
+        if f.parent == fx.dialog or f.parent == fx.container or f.parent == fx.item then n = n + 1 end
+    end
+    return n
+end
+test("popup skin: opaque plate on Blizzard's BG, first button hot and the others quiet; the layout frames get no region and no child, nothing written, no hook", function()
+    local PP, T, CS = ns.PopupSkin, ns.Theme, ns.CharacterSkin
+    local skin = ns.Skin._byName("StaticPopups")
+    assert(skin and skin.addon == "Blizzard_StaticPopup_Game" and ns.Skin:IsEnabled("StaticPopups"), "registered, on by default")
+    assert(not PP.IsOn(), "without Blizzard's dialogs the skin stays out")
+    popupFx = S.foreverPopup(npcMk, 1)
+    local fx = popupFx
+    withGlobals(fx.globals, function()
+        local children = popupChildren(fx)
+        skin.fn()
+        assert(PP.IsOn(), "skin runs")
+        local plate = PP.Plate(fx.dialog)
+        assert(plate and plate.owner == bzW(fx.bg) or plate.owner == fx.bg, "the plate is made of regions of Blizzard's BG")
+        assert(plate.fill.parent == bzW(fx.bg) and plate.lit and plate.ring[1].shown ~= false, "light edge and ring")
+        local c = plate.fill.gradient[3]
+        assert(c.r == T.grad.surfTip[1][1] and c.a == 1, "opaque: the world does not show through")
+        assert(bzW(fx.top).alpha == 0 and bzW(fx.bottom).alpha == 0, "metal frame and see-through black invisible")
+        assert(fx.made == 0 and popupChildren(fx) == children, "no region and no child on the dialog, ButtonContainer or ItemFrame")
+        assert(CS.ProbeOf(fx.bg) and CS.ProbeOf(fx.bg).parent == fx.bg and not CS.ProbeOf(fx.dialog), "the signal is BoroUI's child of BG")
+        -- Text.
+        assert(bzW(fx.text).font[1] == T.body and bzW(fx.text).font[2] == 12 and bzW(fx.text).tc[1] == T.color.text[1],
+            "text in BoroUI's face at Blizzard's size")
+        -- Buttons.
+        local b1, b2 = fx.buttons[1], fx.buttons[2]
+        assert(bzW(b1:GetNormalTexture()).alpha == 1 and bzW(b1:GetNormalTexture()).texture ~= nil, "button 1: gold as its normal texture")
+        assert(bzW(b1:GetPushedTexture()).alpha == 0 and bzW(b1:GetDisabledTexture()).alpha == 0, "button 1: red art off, no gold while disabled")
+        assert(bzW(b1).normalFont == T:FontObject("labelBold", "inkOnGold"), "button 1: dark ink on gold")
+        assert(bzW(b2:GetNormalTexture()).alpha == 0 and bzW(b2:GetPushedTexture()).alpha == 0, "button 2: red art off")
+        assert(bzW(b2).normalFont == T:FontObject("label", "text") and bzW(b2:GetHighlightTexture()).texture == T.bar, "button 2: quiet, hover wash")
+        assert(bzW(fx.extra:GetNormalTexture()).alpha == 0 and bzW(fx.extra).normalFont == T:FontObject("label", "text"), "extra button quiet")
+        assert(bzW(b1.Flash).alpha == nil, "Blizzard's pulse stays")
+        -- The other parts.
+        assert(bzW(fx.editNine).alpha == 0 and bzW(fx.edit).font[1] == T.body, "edit box as a BoroUI field")
+        assert(bzW(fx.coins.gold.Left).alpha == 0 and bzW(fx.coins.copper).font[1] == T.body, "money input as BoroUI fields")
+        assert(bzW(fx.itemNameFrame).alpha == 0 and ns.Skin.slotPlates[fx.itemButton] and bzW(fx.itemButton.IconBorder).alpha == nil,
+            "item place: name box off, dark square, quality border stays")
+        assert(bzW(fx.close:GetNormalTexture()).alpha == 0, "close without the red art")
+        assert(bzW(fx.dropdown.Background).alpha == 0, "dropdown")
+        assert(bzW(fx.alert).alpha == nil and bzW(fx.alert).vcolor == nil and bzW(fx.money).alpha == nil, "alert icon and money display untouched")
+        assert(bzW(fx.cover).alpha == nil and bzW(fx.spinner).alpha == nil, "cover and spinner untouched")
+        bzClean("popup skin")
+    end)
+end)
+
+test("popup skin: a reused dialog stays right - what Blizzard sets per show is painted again when it shows, nothing is built twice", function()
+    local PP, T, CS = ns.PopupSkin, ns.Theme, ns.CharacterSkin
+    local fx = popupFx
+    withGlobals(fx.globals, function()
+        local probe = CS.ProbeOf(fx.bg)
+        local regions = 0
+        local tex = bzW(fx.bg).CreateTexture
+        bzW(fx.bg).CreateTexture = function(...) regions = regions + 1 return tex(...) end
+        local plate = PP.Plate(fx.dialog)
+        local function show(info)
+            fx.show(info)
+            probe.scripts.OnShow(probe)  -- inside Blizzard's Show, before its Resize
+        end
+        -- First dialog: two buttons, a sub text.
+        show({ buttons = 2, subSize = 10 })
+        assert(bzW(fx.sub).font[1] == T.body and bzW(fx.sub).font[2] == 10 and bzW(fx.sub).tc[1] == T.color.dim[1],
+            "sub text in BoroUI's face at once (Blizzard measures after its Show)")
+        assert(bzW(fx.itemName).font[1] == T.bodyBold and bzW(fx.itemName).tc[1] == 0.64, "item name: BoroUI's face, Blizzard's quality colour")
+        S.runTimers(true)
+        fx.hide()
+        -- Second dialog in the same frame: one button with a delay, a larger sub text.
+        show({ buttons = 1, subSize = 12, delay = true })
+        assert(bzW(fx.sub).font[1] == T.body and bzW(fx.sub).font[2] == 12, "the next dialog's sub text again, at its size")
+        assert(bzW(fx.close:GetNormalTexture()).alpha == 0 and bzW(fx.close:GetPushedTexture()).alpha == 0,
+            "Blizzard's close atlases stay invisible")
+        assert(PP.Plate(fx.dialog) == plate and regions == 0, "one plate per frame, no region added per show")
+        local b1 = fx.buttons[1]
+        assert(bzW(b1:GetNormalTexture()).alpha == 1 and bzW(b1:GetDisabledTexture()).alpha == 0 and bzW(b1).enabled == false,
+            "button 1 is still the hot one; disabled by Blizzard's delay it shows no gold")
+        assert(bzW(fx.buttons[2]:GetNormalTexture()).alpha == 0, "button 2 still quiet")
+        assert(fx.made == 0, "still no region on the layout frames")
+        S.runTimers(true)
+        fx.hide()
+        -- Hidden: the timer of the last show finds nothing to paint; no event is listened to.
+        local paints, paint = 0, PP.Paint
+        PP.Paint = function(...) paints = paints + 1 return paint(...) end
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == 0, "hidden: nothing paints")
+        PP.Paint = paint
+        bzW(fx.bg).CreateTexture = tex
+        bzClean("popup skin reuse")
+    end)
+end)
+
 local trainerFx
 test("trainer skin: card, quiet rows with the name measured in BoroUI's face, ash heads, hot Train button; nothing written, no hook", function()
     local TS, T = ns.TrainerSkin, ns.Theme
