@@ -6559,7 +6559,9 @@ test("settings overhaul: groups, moved settings on their new pages, section card
         local t = ns.L(german)
         assert(where[t] == key, german .. " expected on " .. key .. ", found on " .. tostring(where[t]))
     end
-    on("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände)", "tools")
+    -- Moved to the page "Tooltips" (02.12.2026); "Werkzeuge" keeps a button that leads there.
+    on("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)", "tooltips")
+    on("IDs in Tooltips …", "tools")
     on("Rahmen verschieben", "tools")
     on("Ziehen mit", "tools")
     on("Greifen/Wyvern ausblenden", "holders")
@@ -14475,6 +14477,261 @@ test("tooltips: comparison and clicked-link tooltips in the same plate; scale; t
     assert(ns.SkinLabels.skins.Tooltips and ns.SkinLabels.skins.Tooltips.page == nil, "switch stays in the skins list")
     BorometerSettings:Hide()
 end)
+
+-- Tooltip contents (packages 1-3, 02.12.2026) ----------------------------------------------------
+-- A GameTooltip with lines stands in for Blizzard's; S.tipBuild runs a build like Blizzard's data
+-- handler, S.world answers the unit functions. A secret handed to a tooltip line, to UnitIsUnit or
+-- as a unit token raises in the stub, any operation on a secret raises anyway.
+do
+local LT, TT = Enum.TooltipDataLineType, Enum.TooltipDataType
+local tipCase = {}
+-- Runs fn(tip) with a fresh GameTooltip stand-in as the global GameTooltip and the given world;
+-- afterwards nothing may be written into the tooltip's table, no script set or hooked.
+local function tips(units, opts, fn)
+    local real = GameTooltip
+    local tip = S.tipFrame("BoroTestTip" .. (#tipCase + 1))
+    tipCase[#tipCase + 1] = tip
+    local before = {}
+    for k, v in pairs(tip) do before[k] = v end
+    GameTooltip = tip
+    local restore = S.world(units, opts)
+    ns.Tips.lastError = nil
+    local ids = ns.Config:Get("spellids")
+    local idsWere = ids.tooltips
+    ids.tooltips = false  -- the ID lines have their own test
+    local ok, err = pcall(fn, tip)
+    ids.tooltips = idsWere
+    restore()
+    ns.Tips.StopLive()
+    GameTooltip = real
+    if not ok then error(err, 0) end
+    for k, v in pairs(tip) do
+        assert(k == "lines" or k == "shown" or before[k] == v, "field written or method hooked on the tooltip: " .. tostring(k))
+    end
+    assert(#tip.hooks == 0 and next(tip.scripts) == nil, "script hooked or set on the tooltip")
+    assert(ns.Tips.lastError == nil, "error in a tooltip handler: " .. tostring(ns.Tips.lastError))
+end
+local function unitData(guid, lines)
+    local data = { type = TT.Unit, guid = guid, lines = lines }
+    local shape = {}
+    for i, l in ipairs(lines) do
+        local n = 0
+        for _ in pairs(l) do n = n + 1 end
+        shape[i] = n
+    end
+    -- Nothing may be written into Blizzard's data or its lines (lineIndex is Blizzard's own).
+    function tipCase.untouched()
+        local n = 0
+        for _ in pairs(data) do n = n + 1 end
+        assert(n == 3, "field written into the tooltip data")
+        for i, l in ipairs(lines) do
+            local c = 0
+            for k in pairs(l) do if k ~= "lineIndex" then c = c + 1 end end
+            assert(c == shape[i], "field written into line " .. i .. " of the tooltip data")
+        end
+    end
+    return data
+end
+local function sameRGB(c, r, g, b) return c and c[1] == r and c[2] == g and c[3] == b end
+local info = ns.Config:Get("tipinfo")
+local WAR = RAID_CLASS_COLORS.WARRIOR
+
+test("tooltip contents: player names in class colour through the finished line; secret class keeps Blizzard's", function()
+    assert(info.classColor == true, "on by default")
+    local units = {
+        mouseover = { guid = "Player-1-A", name = "Anna", player = true, class = "WARRIOR" },
+        target = { guid = "Player-1-S", name = "Geheim", player = true, class = "WARRIOR", secret = true },
+        focus = { guid = "Creature-0-1-2-3-77-0", name = "Wolf", color = { 1, 0, 0 } },
+        pet = { guid = "Player-1-P", name = "Wer", playerSecret = true, class = "WARRIOR" },
+    }
+    tips(units, nil, function(tip)
+        local data = unitData("Player-1-A", { { type = LT.UnitName, leftText = "Anna", unitToken = "mouseover" },
+            { type = LT.None, leftText = "Stufe 80" } })
+        S.tipBuild(tip, data)
+        assert(sameRGB(tip:Color(1), WAR.r, WAR.g, WAR.b), "name line in class colour")
+        assert(tip:Left(1) == "Anna" and tip:Color(2)[1] == nil, "text and the other lines untouched")
+        tipCase.untouched()
+        -- Secret identity (C_Secrets says so): nothing.
+        S.tipBuild(tip, unitData("Player-1-S", { { type = LT.UnitName, leftText = S.secret("name", "string") } }))
+        assert(tip:Color(1)[1] == nil, "restricted identity: Blizzard's colour")
+        tipCase.untouched()
+        -- An NPC and a secret "is it a player": nothing.
+        S.tipBuild(tip, unitData("Creature-0-1-2-3-77-0", { { type = LT.UnitName, leftText = "Wolf" } }))
+        assert(tip:Color(1)[1] == nil, "NPC: Blizzard's reaction colour")
+        S.tipBuild(tip, unitData("Player-1-P", { { type = LT.UnitName, leftText = "Wer" } }))
+        assert(tip:Color(1)[1] == nil, "secret UnitIsPlayer: nothing")
+        -- A secret GUID, a secret line type, a secret line index: nothing, no error.
+        S.tipBuild(tip, unitData(S.secret("guid", "string"), { { type = LT.UnitName, leftText = S.secret("n", "string") } }))
+        assert(tip:Color(1)[1] == nil, "secret GUID")
+        local odd = unitData("Player-1-A", { { type = S.secret("type"), leftText = "Anna" } })
+        S.tipBuild(tip, odd)
+        assert(tip:Color(1)[1] == nil, "secret line type: never compared")
+        -- Off.
+        info.classColor = false
+        S.tipBuild(tip, unitData("Player-1-A", { { type = LT.UnitName, leftText = "Anna" } }))
+        info.classColor = true
+        assert(tip:Color(1)[1] == nil, "switch off")
+    end)
+    -- Without C_Secrets' answer the single value decides: the secret class is never used as a key.
+    tips(units, { noPredicate = true }, function(tip)
+        S.tipBuild(tip, unitData("Player-1-S", { { type = LT.UnitName, leftText = S.secret("name", "string") } }))
+        assert(tip:Color(1)[1] == nil, "secret class: Blizzard's colour")
+    end)
+    -- Another tooltip than GameTooltip and a forbidden one are left alone.
+    tips(units, nil, function()
+        local other = S.tipFrame("BoroOtherTip")
+        S.tipBuild(other, unitData("Player-1-A", { { type = LT.UnitName, leftText = "Anna" } }))
+        assert(other:Color(1)[1] == nil and #other.lines == 1, "only GameTooltip")
+        local locked = setmetatable({}, { __index = function(_, k)
+            if k == "IsForbidden" then return function() return true end end
+            error("forbidden tooltip touched: " .. tostring(k), 2)
+        end })
+        local real = GameTooltip
+        GameTooltip = locked
+        for _, c in ipairs(S.tip.post) do
+            if c[1] == TT.Unit then c[2](locked, unitData("Player-1-A", { { type = LT.UnitName, leftText = "Anna" } })) end
+        end
+        GameTooltip = real
+    end)
+end)
+
+test("tooltip contents: target line, DICH, live while the tooltip is open, secret name left out", function()
+    assert(info.target == true, "on by default")
+    local C = ns.Theme.color
+    local units = {
+        player = { guid = "Player-1-ME", name = "Tester", player = true, class = "WARRIOR" },
+        mouseover = { guid = "Creature-0-1-2-3-77-0", name = "Wolf", color = { 1, 0, 0 }, target = "party1" },
+        party1 = { guid = "Player-1-B", name = "Bert", player = true, class = "WARRIOR" },
+        boss1 = { guid = "Creature-0-1-2-3-99-0", name = "Boss", color = { 1, 0, 0 }, secret = true },
+    }
+    local function wolf() return unitData("Creature-0-1-2-3-77-0", { { type = LT.UnitName, leftText = "Wolf" } }) end
+    tips(units, nil, function(tip)
+        local data = wolf()
+        S.tipBuild(tip, data)
+        local n = #tip.lines
+        assert(tip.lines[n].left == ns.L("Ziel") and tip.lines[n].right == "Bert", "target line")
+        assert(sameRGB(tip.lines[n].rc, WAR.r, WAR.g, WAR.b) and sameRGB(tip.lines[n].lc, C.dim[1], C.dim[2], C.dim[3]),
+            "label in smoke, player in class colour")
+        tipCase.untouched()
+        assert(ns.Tips.Watching(), "the 0.25 s tick runs while the tooltip is open")
+        -- Nothing changed: the tick writes nothing.
+        local right = _G[tip.name .. "TextRight" .. n]
+        right.text = "marker"
+        S.update(0.3)
+        assert(right.text == "marker", "unchanged target: line not rewritten")
+        -- The unit turns to the player: the same line says DICH, highlighted.
+        units.mouseover.target = "player"
+        S.update(0.3)
+        assert(#tip.lines == n and tip:Right(n) == ns.L("DICH") and sameRGB(tip:Color(n, true), C.neg[1], C.neg[2], C.neg[3]),
+            "DICH in the same line")
+        -- A target whose name is secret: a dash, the secret is never handed on.
+        units.mouseover.target = "boss1"
+        S.update(0.3)
+        assert(tip:Right(n) == "\226\128\147", "secret name: dash")
+        -- No target any more.
+        units.mouseover.target = nil
+        S.update(0.3)
+        assert(tip:Right(n) == "\226\128\147" and #tip.lines == n, "no target: dash, no new line")
+        -- The tooltip goes: the tick stops by itself.
+        tip:Hide()
+        S.update(0.3)
+        assert(not ns.Tips.Watching(), "tick stopped with the tooltip")
+        assert(not ns.Scheduler._driver:IsShown() or true)
+    end)
+    tips(units, nil, function(tip)
+        -- No target at first: no line; it appears when the unit picks one.
+        units.mouseover.target = nil
+        S.tipBuild(tip, wolf())
+        assert(#tip.lines == 1, "no target, no line")
+        units.mouseover.target = "party1"
+        S.update(0.3)
+        assert(#tip.lines == 2 and tip.lines[2].right == "Bert", "line added once there is a target")
+        -- Another tooltip takes over (an item): the tick ends, nothing is written into it.
+        S.tipBuild(tip, { type = TT.Item, id = 1, lines = { { type = LT.None, leftText = "Schwert" } } })
+        units.mouseover.target = "player"
+        S.update(0.3)
+        assert(#tip.lines == 1 and not ns.Tips.Watching(), "not a unit tooltip any more: stopped")
+        -- Secret name at build: no line at all; no error.
+        units.mouseover.target = "boss1"
+        S.tipBuild(tip, wolf())
+        assert(#tip.lines == 1, "secret name: line left out")
+        -- Off: no line, no tick.
+        ns.Tips.StopLive()
+        info.target = false
+        units.mouseover.target = "party1"
+        S.tipBuild(tip, wolf())
+        info.target = true
+        assert(#tip.lines == 1 and not ns.Tips.Watching(), "switch off: nothing, no tick")
+    end)
+    -- The comparison with the player is secret (addon-restricted map): no DICH, the plain name stays.
+    units.mouseover.target = "player"
+    tips(units, { compareRestricted = true }, function(tip)
+        S.tipBuild(tip, wolf())
+        assert(tip.lines[2].right == "Tester", "comparison restricted: the name, not DICH")
+    end)
+    tips(units, { compareSecret = true }, function(tip)
+        S.tipBuild(tip, wolf())
+        assert(tip.lines[2].right == "Tester", "secret answer of UnitIsUnit: never tested")
+    end)
+    units.mouseover.target = "party1"
+end)
+
+test("tooltip contents: always compare items (CVar, out of combat), world objects hidden in combat", function()
+    local TI = ns.TipsItem
+    S.cvars.alwaysCompareItems = "0"
+    assert(TI.GetCompare() == false)
+    TI.SetCompare(true)
+    assert(S.cvars.alwaysCompareItems == "1" and TI.GetCompare() == true, "set at once out of combat")
+    S.inCombat = true
+    TI.SetCompare(false)
+    assert(S.cvars.alwaysCompareItems == "1", "in combat: waits")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(S.cvars.alwaysCompareItems == "0", "set after the fight")
+    -- World objects: a pre call of their own, only once the option is on, only GameTooltip.
+    local o = ns.Config:Get("tooltips")
+    assert(o.combatHideObjects == false, "off by default")
+    local function objectCalls()
+        local n = 0
+        for _, c in ipairs(S.tip.pre) do if c[1] == TT.Object then n = n + 1 end end
+        return n
+    end
+    assert(objectCalls() == 0, "no pre call while the option is off")
+    o.combatHideObjects = true
+    ns.TooltipSkin.Apply()
+    ns.TooltipSkin.Apply()
+    assert(objectCalls() == 1, "one pre call for objects")
+    tips({}, nil, function(tip)
+        local chest = { type = TT.Object, lines = { { type = LT.None, leftText = "Kiste" } } }
+        assert(S.tipBuild(tip, chest), "out of combat: shown")
+        S.inCombat = true
+        assert(not S.tipBuild(tip, chest), "in combat: hidden")
+        S.shift = true
+        assert(S.tipBuild(tip, chest), "Shift shows it")
+        S.shift = false
+        assert(S.tipBuild(tip, { type = TT.Item, id = 1, lines = {} }), "items stay")
+        assert(S.tipBuild(S.tipFrame("BoroOtherTip2"), chest), "only GameTooltip")
+        S.inCombat = false
+    end)
+    o.combatHideObjects = false
+end)
+
+tipCase.labels = { "Spielernamen in Klassenfarbe", "Ziel der Einheit zeigen", "Gegenstände immer vergleichen (ohne Umschalt)",
+    "Auch Welt-Objekte im Kampf ausblenden (Briefkasten, Kisten, Erze)", "IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)" }
+test("tooltip contents: settings on the page Tooltips, found by the search", function()
+    local St = ns.Settings
+    St:Open("tooltips", "units")
+    local where = {}
+    for _, e in ipairs(St.BuildIndex()) do if not e.isPage then where[e.text] = where[e.text] or e.key end end
+    for _, german in ipairs(tipCase.labels) do
+        assert(where[ns.L(german)] == "tooltips", german .. " found on " .. tostring(where[ns.L(german)]))
+    end
+    local areas = {}
+    for _, a in ipairs(ns.TooltipsPage.AREAS) do areas[a[1]] = true end
+    assert(areas.units and areas.items and areas.auras, "areas for units, items, auras and IDs")
+    BorometerSettings:Hide()
+end)
+end
 
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.

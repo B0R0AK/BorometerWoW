@@ -1242,3 +1242,160 @@ do
     end
     tooltip("ItemRefTooltip").CloseButton = close
 end
+
+-- Tooltip contents (Modules/Tooltips, Modules/SpellIDs): line types, line pre calls and a build
+-- like TooltipDataHandlerMixin:InternalProcessInfo (tooltip pre calls, per line the line pre calls
+-- and Blizzard's AddLine with lineIndex, then the post calls, then Show).
+Enum.TooltipDataType.Object = 4
+Enum.TooltipDataLineType = { None = 0, UnitName = 2, UnitLevel = 47, UnitType = 48, AuraCaster = 51 }
+S.tip.linePre, S.tip.info = {}, setmetatable({}, { __mode = "k" })
+TooltipDataProcessor.AddLinePreCall = function(kind, fn) S.tip.linePre[#S.tip.linePre + 1] = { kind, fn } end
+-- A GameTooltip with lines: Blizzard's side (S.tip.building) may add secret text; a secret handed
+-- in by anything else raises, as BoroUI must never pass one on.
+function S.tipFrame(name)
+    local t = CreateFrame("GameTooltip", name)
+    t.lines = {}
+    local function guard(...)
+        if S.tip.building then return end
+        for i = 1, select("#", ...) do
+            if issecretvalue((select(i, ...))) then error("secret value handed to a tooltip line", 3) end
+        end
+    end
+    local function font(side, i)
+        local key = name .. "Text" .. side .. i
+        local fs = rawget(_G, key)
+        if not fs then
+            fs = S.newWidget()
+            _G[key] = fs
+        end
+        return fs
+    end
+    function t:AddLine(text, r, g, b, wrap)
+        guard(text, r, g, b)
+        local i = #self.lines + 1
+        self.lines[i] = { left = text, lc = { r, g, b }, wrap = wrap }
+        local fs = font("Left", i)
+        fs.text, fs.tc = text, { r, g, b }
+        font("Right", i).text = nil
+    end
+    function t:AddDoubleLine(left, right, lr, lg, lb, rr, rg, rb)
+        guard(left, right, lr, lg, lb, rr, rg, rb)
+        local i = #self.lines + 1
+        self.lines[i] = { left = left, right = right, lc = { lr, lg, lb }, rc = { rr, rg, rb } }
+        local l, r = font("Left", i), font("Right", i)
+        l.text, l.tc, r.text, r.tc = left, { lr, lg, lb }, right, { rr, rg, rb }
+    end
+    function t:NumLines() return #self.lines end
+    function t:ClearLines() self.lines = {} end
+    function t:GetPrimaryTooltipData() local i = S.tip.info[self] return i and i.tooltipData end
+    function t:GetProcessingTooltipInfo() return S.tip.info[self] end
+    function t:IsTooltipType(kind) local d = self:GetPrimaryTooltipData() return d ~= nil and d.type == kind end
+    -- The text a line shows now (after BoroUI's SetText on its font string).
+    function t:Left(i) local fs = rawget(_G, name .. "TextLeft" .. i) return fs and fs.text end
+    function t:Right(i) local fs = rawget(_G, name .. "TextRight" .. i) return fs and fs.text end
+    function t:Color(i, right) local fs = rawget(_G, name .. "Text" .. (right and "Right" or "Left") .. i) return fs and fs.tc end
+    return t
+end
+function S.tipBuild(tooltip, data, info)
+    info = info or {}
+    info.tooltipData = data
+    local kind = data.type
+    for _, c in ipairs(S.tip.pre) do
+        if (c[1] == "ALL" or rawequal(c[1], kind)) and c[2](tooltip, data) then return false end
+    end
+    S.tip.info[tooltip] = info
+    tooltip:ClearLines()
+    for _, line in ipairs(data.lines or {}) do
+        local consumed = false
+        for _, c in ipairs(S.tip.linePre) do
+            if rawequal(c[1], line.type) and c[2](tooltip, line) then consumed = true break end
+        end
+        if not consumed then
+            S.tip.building = true
+            if line.rightText then tooltip:AddDoubleLine(line.leftText, line.rightText) else tooltip:AddLine(line.leftText) end
+            S.tip.building = false
+            line.lineIndex = tooltip:NumLines()
+        end
+    end
+    for _, c in ipairs(S.tip.post) do
+        if c[1] == "ALL" or rawequal(c[1], kind) then c[2](tooltip, data) end
+    end
+    tooltip:Show()
+    return true
+end
+
+-- A small world of units for the tooltip tests: S.world(units) swaps the unit functions for ones
+-- that answer from the table (a unit with secret = true answers every identity question with a
+-- secret) and returns the function that puts the old ones back.
+-- unit = { guid, name, realm, player, class, color = { r, g, b }, target = "token", secret,
+--          guild, rank, pvpName, faction }
+function S.world(units, opts)
+    opts = opts or {}
+    local saved, names = {}, { "UnitTokenFromGUID", "UnitIsPlayer", "UnitClassBase", "UnitSelectionColor", "UnitExists",
+        "UnitName", "UnitIsUnit", "UnitPVPName", "GetGuildInfo", "UnitFactionGroup", "C_Secrets" }
+    for _, n in ipairs(names) do saved[n] = rawget(_G, n) end
+    local function unit(token)
+        if issecretvalue(token) then error("secret unit token as an argument", 3) end
+        local u = units[token]
+        if u then return u end
+        local base = type(token) == "string" and token:match("^(.-)target$")
+        local owner = base and unit(base)
+        return owner and owner.target and units[owner.target] or nil
+    end
+    local function ident(token, value, kind)
+        local u = unit(token)
+        if not u then return nil end
+        if u.secret then return S.secret("identity", kind or "string") end
+        return value(u)
+    end
+    function UnitTokenFromGUID(guid)
+        if issecretvalue(guid) then error("secret GUID as an argument", 2) end
+        for token, u in pairs(units) do if u.guid == guid then return token end end
+    end
+    function UnitExists(token) return unit(token) ~= nil end
+    function UnitIsPlayer(token)
+        local u = unit(token)
+        if u and u.playerSecret then return S.secret("isplayer", "boolean") end
+        return u ~= nil and u.player == true
+    end
+    function UnitClassBase(token) return ident(token, function(u) return u.class end) end
+    function UnitSelectionColor(token)
+        local u = unit(token)
+        local c = u and u.color or { 1, 1, 0 }
+        return c[1], c[2], c[3], 1
+    end
+    function UnitName(token)
+        local u = unit(token)
+        if not u then return nil end
+        if u.secret then return S.secret("name", "string"), S.secret("realm", "string") end
+        return u.name, u.realm
+    end
+    function UnitPVPName(token) return ident(token, function(u) return u.pvpName or u.name end) end
+    function GetGuildInfo(token)
+        local u = unit(token)
+        if not u then return nil end
+        if u.secret then return S.secret("guild", "string"), S.secret("rank", "string") end
+        return u.guild, u.rank
+    end
+    function UnitFactionGroup(token)
+        local u = unit(token)
+        if not u or not u.faction then return nil end
+        return u.faction, u.faction
+    end
+    function UnitIsUnit(a, b)
+        if issecretvalue(a) or issecretvalue(b) then error("UnitIsUnit with a secret token", 2) end
+        if opts.compareSecret then return S.secret("same", "boolean") end
+        local ua, ub = unit(a), unit(b)
+        return ua ~= nil and ua == ub
+    end
+    C_Secrets = {
+        ShouldUnitIdentityBeSecret = function(token)
+            if opts.noPredicate then return false end
+            local u = unit(token)
+            return u ~= nil and u.secret == true
+        end,
+        ShouldUnitComparisonBeSecret = function() return opts.compareRestricted == true end,
+        ShouldAurasBeSecret = function() return opts.aurasSecret == true end,
+    }
+    return function() for _, n in ipairs(names) do _G[n] = saved[n] end end
+end

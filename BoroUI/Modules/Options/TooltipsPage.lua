@@ -3,11 +3,14 @@ local _, ns = ...
 -- The page "Tooltips" (key "tooltips", group "Fenster und Blizzard"; redesign 02.12.2026, wish:
 -- "die Tooltips redesignen"): how Blizzard's tooltips look (Skins/Tooltips.lua) and where they
 -- show (Skins/TooltipPlace.lua). The head carries the switch of the skin "Tooltips" (the same one
--- as in the list on "Fenster und Skins") and the tile into the move mode.
+-- as in the list on "Fenster und Skins") and the tile into the move mode. The areas "Einheiten",
+-- "Gegenstände" and "Auren und IDs" hold what BoroUI adds to tooltips (Modules/Tooltips/,
+-- Modules/SpellIDs/); they work with the skin on or off.
 local P = {}
 ns.TooltipsPage = P
 
-P.AREAS = { { "look", "Aussehen" }, { "place", "Platz" } }
+P.AREAS = { { "look", "Aussehen" }, { "place", "Platz" }, { "units", "Einheiten" }, { "items", "Gegenstände" },
+    { "auras", "Auren und IDs" } }
 P.area = "look"
 
 -- Mover ids to areas (right click "Alle Einstellungen" in the move mode).
@@ -17,8 +20,42 @@ end
 
 local function cfgGet(key) return function() return ns.Config:Get("tooltips")[key] end end
 local function cfgSet(key) return function(v) ns.Config:Get("tooltips")[key] = v end end
+local function infoGet(key) return function() return ns.Config:Get("tipinfo")[key] end end
+local function infoSet(key) return function(v) ns.Config:Get("tipinfo")[key] = v end end
 local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
 local function skinOn() return ns.Config:Get("skins").enabled.Tooltips ~= false end
+
+-- What BoroUI adds to tooltips. A change works with the next tooltip.
+local function tips() if ns.Tips then ns.Tips.Apply() end end
+
+function P.Units(s)
+    s.area("units", "Einheiten")
+    s.section("Name", "Die oberste Zeile im Tooltip eines Spielers")
+    s.check("Spielernamen in Klassenfarbe", infoGet("classColor"), infoSet("classColor"), tips)
+    s.section("Ziel", "Wen die Einheit gerade anvisiert")
+    s.check("Ziel der Einheit zeigen", infoGet("target"), infoSet("target"), tips)
+    s.note("Eine Zeile „Ziel: Name“ in Klassen- oder Reaktionsfarbe; zielt die Einheit auf dich, steht dort „DICH“. "
+        .. "Solange der Tooltip offen ist, fragt BoroUI viermal je Sekunde nach. Gibt das Spiel einen Namen nicht frei "
+        .. "(in Instanzen, im Kampf), fehlt die Zeile.")
+end
+
+function P.Items(s)
+    s.area("items", "Gegenstände")
+    s.section("Vergleich", "Blizzards Vergleich mit dem, was du trägst")
+    s.check("Gegenstände immer vergleichen (ohne Umschalt)", function() return ns.TipsItem.GetCompare() end,
+        function(v) ns.TipsItem.SetCompare(v) end)
+    s.note("Das ist Blizzards eigene Einstellung (alwaysCompareItems), sie gilt für alle Charaktere. Im Kampf "
+        .. "geändert, wirkt sie nach dem Kampf.")
+end
+
+function P.Auras(s)
+    s.area("auras", "Auren und IDs")
+    s.section("IDs", "Für die Filter von Zeitleisten, Färbung und Auren")
+    s.check("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)", function() return ns.Config:Get("spellids").tooltips end,
+        function(v) ns.Config:Get("spellids").tooltips = v end)
+    s.note("Eine leise Zeile unter dem Tooltip. „/boro auras“ listet Buffs und Debuffs auf dir mit ihrer ID "
+        .. "(Seite „Werkzeuge“).")
+end
 
 function P.Build()
     local UI, Head, K = ns.UI, ns.PageHead, ns.DesignKit
@@ -76,8 +113,14 @@ function P.Build()
         .. "ihrem Knopf hängen (Taschen, Menüs, Minimap), bleiben dort.")
     s.section("Im Kampf", "Weniger Tooltips, wenn es eng wird")
     s.check("Tooltips von Einheiten im Kampf ausblenden (Umschalt zeigt sie)", cfgGet("combatHide"), cfgSet("combatHide"), apply)
-    s.note("Gilt nur für Einheiten (Welt, Einheitenfenster). Zauber und Gegenstände bleiben: ihr Tooltip lässt sich "
-        .. "nicht sauber von dem im Zauberbuch oder in der Tasche unterscheiden.")
+    s.check("Auch Welt-Objekte im Kampf ausblenden (Briefkasten, Kisten, Erze)", cfgGet("combatHideObjects"),
+        cfgSet("combatHideObjects"), apply)
+    s.note("Gilt für Einheiten (Welt, Einheitenfenster) und auf Wunsch für Objekte in der Welt. Zauber und Gegenstände "
+        .. "bleiben: ihr Tooltip lässt sich nicht sauber von dem im Zauberbuch oder in der Tasche unterscheiden.")
+
+    P.Units(s, f)
+    P.Items(s, f)
+    P.Auras(s, f)
 
     return Head.Finish(s, f, P.area)
 end

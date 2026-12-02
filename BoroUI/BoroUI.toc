@@ -158,6 +158,10 @@ Modules\OwnFrames\RaidOptions.lua
 Modules\OwnFrames\BlizzardOff.lua
 Modules\OwnFrames\FrameCopy.lua
 Modules\SpellIDs\SpellIDs.lua
+Modules\Tooltips\Core.lua
+Modules\Tooltips\UnitLines.lua
+Modules\Tooltips\UnitTarget.lua
+Modules\Tooltips\Item.lua
 Modules\OwnFrames\Designer.lua
 Modules\OwnFrames\CastDesigner.lua
 Modules\OwnFrames\CastInspector.lua

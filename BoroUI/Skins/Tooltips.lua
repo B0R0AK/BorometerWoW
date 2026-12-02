@@ -29,7 +29,7 @@ ns.TooltipSkin = T
 -- bar: track (a fine trace inside the plate) | below (under the tooltip, where Blizzard has it) | off
 -- anchor: blizzard | mouse | fixed (Skins/TooltipPlace.lua); outline: a key of Look.OUTLINE_LIST or "all"
 ns.Config:Register("tooltips", { edge = "quiet", alpha = 0.97, scale = 1, font = true, size = 12, outline = "all",
-    bar = "track", anchor = "blizzard", mouseGap = 12, combatHide = false })
+    bar = "track", anchor = "blizzard", mouseGap = 12, combatHide = false, combatHideObjects = false })
 local function cfg() return ns.Config:Get("tooltips") end
 T.Config = cfg
 

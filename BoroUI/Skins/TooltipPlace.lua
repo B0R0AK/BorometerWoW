@@ -15,7 +15,10 @@ local _, ns = ...
 --           OnUpdate. Blizzard uses the same anchor for world objects (SetWorldCursor).
 -- Hiding unit tooltips in combat uses the data processor's pre call for the type Unit, which may
 -- end the processing (TooltipDataHandler.lua, CAN_TERMINATE): the tooltip is then never shown.
--- Other tooltips (actions, items) cannot be told apart from their uses outside combat and stay.
+-- World objects (mailbox, chest, ore: the data type Object, which Blizzard itself treats like a
+-- unit for the health bar, TooltipDataRules.HealthBar) can be hidden the same way, with a switch
+-- of their own. Other tooltips (actions, items) cannot be told apart from their uses outside
+-- combat and stay.
 local T = ns.TooltipSkin
 local cfg = T.Config
 
@@ -55,19 +58,28 @@ function P.HideUnit(tooltip)
     if cfg().combatHide and InCombatLockdown() and not IsShiftKeyDown() then return true end
 end
 
+function P.HideObject(tooltip)
+    if tooltip ~= rawget(_G, "GameTooltip") then return end
+    if cfg().combatHideObjects and InCombatLockdown() and not IsShiftKeyDown() then return true end
+end
+
 -- The handle in the move mode exists only while the fixed place is chosen. The pre call is
 -- registered the first time the option is on (it cannot be taken back; with it Blizzard routes
 -- every data tooltip through its callback delegate once more, so it is not there for nothing).
-local preCall = false
+local preCall = {}
+local function preCallFor(kind, option, fn)
+    if preCall[kind] or not cfg()[option] then return end
+    local D, types = rawget(_G, "TooltipDataProcessor"), Enum and Enum.TooltipDataType
+    if D and D.AddTooltipPreCall and types and types[kind] then
+        preCall[kind] = true
+        D.AddTooltipPreCall(types[kind], fn)
+    end
+end
 function T.ApplyPlace()
     if not anchor then return end
     ns.Mover:SetActive("Tooltip", cfg().anchor == "fixed")
-    if preCall or not cfg().combatHide then return end
-    local D, types = rawget(_G, "TooltipDataProcessor"), Enum and Enum.TooltipDataType
-    if D and D.AddTooltipPreCall and types and types.Unit then
-        preCall = true
-        D.AddTooltipPreCall(types.Unit, P.HideUnit)
-    end
+    preCallFor("Unit", "combatHide", P.HideUnit)
+    preCallFor("Object", "combatHideObjects", P.HideObject)
 end
 
 function T.InstallPlace()
