@@ -135,102 +135,10 @@ local function sign(i, parent)
     return s
 end
 
--- Neighbour zones of `mapID`. First version used the zone rectangles, which are far too coarse
--- (tested 30.11.2026: Dun Morogh and Duskwood showed up beside the Riverglades). Now the real
--- zone shapes: a grid over the zone (and a margin around it) asks the continent which zone lies
--- at each point (C_Map.GetMapInfoAtPosition); where a cell of this zone touches a cell of another
--- zone, that is a shared border. Per neighbour the border point nearest the middle of its border
--- carries the sign; neighbours with only a touch (fewer than 3 border cells) are left out.
--- Computed once per zone (about 2000 lookups), kept for the session.
-local GRID = 44
-local cache = {}
-
-local function zoneAt(parent, x, y)
-    local info = C_Map.GetMapInfoAtPosition(parent, x, y)
-    if info and info.mapType == zoneType() then return info.mapID, info.name end
-end
-
-function M.Neighbors(mapID)
-    if cache[mapID] then return cache[mapID] end
-    local info = C_Map.GetMapInfo(mapID)
-    if not info or info.mapType ~= zoneType() or not info.parentMapID or not C_Map.GetMapInfoAtPosition then return {} end
-    local parent = info.parentMapID
-    local l, r, t, b = C_Map.GetMapRectOnMap(mapID, parent)
-    if not l or r <= l or b <= t then return {} end
-    local mx, my = (r - l) * 0.12, (b - t) * 0.12
-    local L0, T0, W, H = l - mx, t - my, (r - l) + 2 * mx, (b - t) + 2 * my
-    local grid, names = {}, {}
-    for j = 0, GRID do
-        local row = {}
-        grid[j] = row
-        for i = 0, GRID do
-            local id, name = zoneAt(parent, L0 + W * i / GRID, T0 + H * j / GRID)
-            row[i] = id or 0
-            if id then names[id] = name end
-        end
-    end
-    local borders = {}
-    local function add(other, i, j)
-        if other == 0 or other == mapID then return end
-        local list = borders[other] or {}
-        borders[other] = list
-        list[#list + 1] = { L0 + W * i / GRID, T0 + H * j / GRID }
-    end
-    for j = 0, GRID do
-        for i = 0, GRID do
-            if grid[j][i] == mapID then
-                if i > 0 then add(grid[j][i - 1], i - 0.5, j) end
-                if i < GRID then add(grid[j][i + 1], i + 0.5, j) end
-                if j > 0 then add(grid[j - 1][i], i, j - 0.5) end
-                if j < GRID then add(grid[j + 1][i], i, j + 0.5) end
-            end
-        end
-    end
-    local out = {}
-    for other, pts in pairs(borders) do
-        if #pts >= 3 then
-            local cx, cy = 0, 0
-            for _, p in ipairs(pts) do cx, cy = cx + p[1], cy + p[2] end
-            cx, cy = cx / #pts, cy / #pts
-            local best, bd
-            for _, p in ipairs(pts) do
-                local d = (p[1] - cx) ^ 2 + (p[2] - cy) ^ 2
-                if not bd or d < bd then best, bd = p, d end
-            end
-            out[#out + 1] = { mapID = other, name = names[other],
-                x = math.max(0.04, math.min(0.96, (best[1] - l) / (r - l))),
-                y = math.max(0.04, math.min(0.96, (best[2] - t) / (b - t))) }
-        end
-    end
-    cache[mapID] = out
-    return out
-end
-
--- Dungeon and raid entrances from Blizzard's journal data, drawn by Borometer: Blizzard's own pins
--- depend on a map filter that the Forever client does not offer in its settings (30.11.2026).
--- The zone's own list, else the continent's list cut to this zone.
-function M.Entrances(mapID)
-    if not (C_EncounterJournal and C_EncounterJournal.GetDungeonEntrancesForMap) then return {} end
-    local out = {}
-    for _, e in ipairs(C_EncounterJournal.GetDungeonEntrancesForMap(mapID) or {}) do
-        local x, y = e.position and e.position.x, e.position and e.position.y
-        if x then out[#out + 1] = { name = e.name, atlas = e.atlasName, x = x, y = y, id = e.journalInstanceID } end
-    end
-    if #out > 0 then return out end
-    local info = C_Map.GetMapInfo(mapID)
-    local parent = info and info.parentMapID
-    if not parent then return out end
-    local l, r, t, b = C_Map.GetMapRectOnMap(mapID, parent)
-    if not l or r <= l or b <= t then return out end
-    for _, e in ipairs(C_EncounterJournal.GetDungeonEntrancesForMap(parent) or {}) do
-        local x, y = e.position and e.position.x, e.position and e.position.y
-        if x and x >= l and x <= r and y >= t and y <= b then
-            out[#out + 1] = { name = e.name, atlas = e.atlasName, x = (x - l) / (r - l), y = (y - t) / (b - t),
-                id = e.journalInstanceID }
-        end
-    end
-    return out
-end
+-- Neighbour zones and entrances per map: Modules/WorldMap/MapData.lua (kept per mapID, the
+-- neighbour grid asked in slices over several frames).
+local Data = ns.MapData
+M.Neighbors, M.Entrances = Data.Neighbors, Data.Entrances
 
 local marks = {}
 local function mark(i, parent)
@@ -290,15 +198,15 @@ local function place(f, o, i, x, y, w, h, level)
     f:Show()
 end
 
-local function refreshSigns()
+local function drawSigns(list, mapID0)
     hideSigns()
     if leatrix() or not cfg().neighbors then return end
     local map, canvas, mapID, w, h = shownMap()
-    if not map then return end
+    if not map or mapID ~= mapID0 then return end
     local o = layer(map, canvas)
     local level = canvas:GetFrameLevel() + 2000
     o.clip:SetFrameLevel(level)
-    for i, n in ipairs(M.Neighbors(mapID)) do
+    for i, n in ipairs(list) do
         local s = sign(i, o.clip)
         s.mapID, s.name = n.mapID, n.name
         s.text:SetText("› " .. (n.name or ""))
@@ -306,6 +214,21 @@ local function refreshSigns()
         s:SetSize((s.text:GetStringWidth() or 40) + 14, SIGN_H)
         place(s, o, i, n.x, n.y, w, h, level)
     end
+end
+
+-- The zone still wanted: the map is open and shows it (a closed map stops the slices).
+local function stillShown(mapID)
+    local map, _, shown = shownMap()
+    return map ~= nil and shown == mapID and cfg().neighbors and not leatrix()
+end
+
+local function refreshSigns()
+    hideSigns()
+    if leatrix() or not cfg().neighbors then return end
+    local map, _, mapID = shownMap()
+    if not map then return end
+    -- A known zone draws at once; a new one after its slices (signs appear a few frames later).
+    Data.NeighborsAsync(mapID, drawSigns, stillShown)
 end
 
 local ENTRANCE_ANCHORS = 100   -- anchors of entrances start here, after those of the signs

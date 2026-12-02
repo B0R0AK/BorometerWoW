@@ -12996,6 +12996,96 @@ test("cooldowns page: looks, own label and Blizzard's swing timer rows", functio
     CT.layoutsDone()
 end)
 
+-- Weltkarte und Chat-Kopieren, Paket 1 und 2 (02.12.2026) ---------------------------------------
+-- A map the fixture shows instead of zone 1 (whose data earlier tests left in the cache).
+local function withZone(fx, mapID, fn)
+    local mw = bzW(fx.map)
+    local oldID = mw.GetMapID
+    function mw:GetMapID() return mapID end
+    local ok, err = pcall(fn)
+    mw.GetMapID = oldID
+    ns.MapData.Forget(mapID)
+    if not ok then error(err, 0) end
+end
+
+test("map data: neighbours asked in slices over several frames and kept per map, entrances read once", function()
+    withWorldMap(function(fx)
+        local MX, D = ns:GetModule("MapExtras"), ns.MapData
+        local o = ns.Config:Get("worldmap")
+        local oldMap, oldEJ = C_Map, C_EncounterJournal
+        local lookups, journal = 0, 0
+        C_Map = {
+            GetMapInfo = function() return { mapType = 3, parentMapID = 13 } end,
+            GetMapRectOnMap = function(id) if id == 77 then return 0.4, 0.6, 0.4, 0.6 end return 0, 1, 0, 1 end,
+            GetMapInfoAtPosition = function(_, x, y)
+                lookups = lookups + 1
+                if x >= 0.4 and x < 0.6 and y >= 0.4 and y < 0.6 then return { mapID = 77, mapType = 3, name = "A" } end
+                if x >= 0.6 and x < 0.8 and y >= 0.45 and y < 0.55 then return { mapID = 2, mapType = 3, name = "East" } end
+            end,
+        }
+        C_EncounterJournal = { GetDungeonEntrancesForMap = function(id)
+            journal = journal + 1
+            if id == 77 then return { { name = "Gnomeregan", atlasName = "Dungeon", position = { x = 0.3, y = 0.3 } } } end
+            return {}
+        end }
+        o.neighbors, o.dungeons = true, true
+        withZone(fx, 77, function()
+            local row = D.GRID + 1
+            MX.Refresh()
+            local signs, marks = MX.Signs()
+            assert(lookups == 0 and D.Pending() == 77, "nothing asked in the frame the map opens")
+            assert(not signs[1].shown, "no sign before the zone is known")
+            assert(marks[1].shown and marks[1].name == "Gnomeregan" and journal == 1, "entrances at once, one journal call")
+            S.runTimers(true)
+            assert(lookups == D.ROWS_PER_SLICE * row, "one slice per frame, got " .. lookups)
+            assert(lookups < row * row / 4, "a slice is a small part of the grid")
+            local frames = 1
+            while D.Pending() and frames < 40 do S.runTimers(true) frames = frames + 1 end
+            assert(not D.Pending() and frames > 5, "spread over several frames: " .. frames)
+            assert(lookups == row * row, "the whole grid once")
+            assert(signs[1].shown and signs[1].name == "East", "sign drawn after the last slice")
+            -- Every later refresh and opening reads what is kept.
+            MX.Refresh()
+            EventRegistry:Trigger("WorldMapOnShow")
+            S.runTimers(true)
+            assert(lookups == row * row and journal == 1, "no lookup and no journal call again")
+            assert(signs[1].shown and marks[1].shown, "drawn at once from the cache")
+            -- A closed map stops a running job without another lookup.
+            D.Forget(77)
+            lookups = 0
+            MX.Refresh()
+            S.runTimers(true)
+            local n = lookups
+            assert(n == D.ROWS_PER_SLICE * row and D.Pending() == 77, "job running")
+            bzW(fx.map).shown = false
+            S.runTimers(true)
+            bzW(fx.map).shown = true
+            assert(lookups == n and not D.Pending(), "stopped with the map closed")
+            S.runTimers(true)
+            assert(lookups == n, "no slice left behind")
+        end)
+        bzClean("after the sliced neighbours")
+        C_Map, C_EncounterJournal = oldMap, oldEJ
+    end)
+end)
+
+test("zone map: Blizzard's saved options are never written (no unlock in BattlefieldMapOptions)", function()
+    local writes = 0
+    local old = rawget(_G, "BattlefieldMapOptions")
+    BattlefieldMapOptions = setmetatable({}, { __index = { locked = true, opacity = 0.7 },
+        __newindex = function() writes = writes + 1 end })
+    CreateFrame("Frame", "BattlefieldMapFrame")
+    CreateFrame("Button", "BattlefieldMapTab")
+    ns.Skin.ZoneMapForTest()
+    assert(writes == 0 and BattlefieldMapOptions.locked == true, "the lock stays Blizzard's")
+    assert(ns.Skin.ZoneMapUnlock == nil, "no unlock helper left")
+    -- Before Blizzard set the table (first login) nothing breaks either.
+    BattlefieldMapOptions = nil
+    ns.Skin.ZoneMapForTest()
+    assert(rawget(_G, "BattlefieldMapOptions") == nil, "not created by BoroUI")
+    BattlefieldMapOptions, BattlefieldMapFrame, BattlefieldMapTab = old, nil, nil
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

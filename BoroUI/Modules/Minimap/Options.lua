@@ -131,6 +131,7 @@ local function build()
         { "beside", "Neben der Karte" } }, function() return cfg().zoneDock or "off" end, setter("zoneDock"),
         function() if ns.MinimapZoneDock then ns.MinimapZoneDock.Apply() end end))
     s.note("Die Zonenkarte öffnet Blizzard mit der Taste „Zonenkarte“ (Tastaturbelegung, Oberfläche); BoroUI hängt sie dann an und setzt sie beim Abschalten an ihren alten Platz zurück. Im Kampf wartet die Änderung bis nach dem Kampf.")
+    s.note("Frei verschieben: Rechtsklick auf den Reiter über der Zonenkarte, „Zonenkarte sperren“ abwählen, dann am Reiter ziehen. BoroUI ändert Blizzards Sperre nicht selbst.")
     -- The card (redesign 02.12.2026, Look.lua): map and head band on one surface, or the band alone.
     s.section("Fläche und Rand", "Karte und Kopfleiste als eine Fläche, wie Quest-Tracker und Chat")
     s.row("Fläche", UI.Choice(f, { { "card", "Karte" }, { "head", "Nur Kopf" }, { "glass", "Glas" },

@@ -161,6 +161,7 @@ Modules\OwnFrames\CastInspector.lua
 Modules\OwnFrames\CastOptions.lua
 Modules\Auras\PlayerAuras.lua
 Modules\RaidControl\RaidControl.lua
+Modules\WorldMap\MapData.lua
 Modules\WorldMap\MapExtras.lua
 Modules\Holders\Holders.lua
 Modules\XPBar\XPBar.lua

@@ -43,22 +43,16 @@ local function skinTab(tab)
 end
 
 -- Movable (wish 01.12.2026): Blizzard moves the map by its tab only when "Lock" in the tab's
--- right-click menu is off, and it is on by default. BoroUI unlocks it once per profile; locking it
--- again in that menu stays the player's choice.
-ns.Config:Register("zonemap", { unlocked = false })
-local function unlockOnce()
-    local o = ns.Config:Get("zonemap")
-    local opts = rawget(_G, "BattlefieldMapOptions")
-    if o.unlocked or type(opts) ~= "table" then return end
-    opts.locked = false
-    o.unlocked = true
-end
-
-Skin:Register("ZoneMap", "Blizzard_BattlefieldMap", function()
+-- right-click menu is off, and it is on by default. BoroUI used to clear the lock once by writing
+-- into BattlefieldMapOptions; that is gone (review 02.12.2026). The table is Blizzard's saved
+-- variable (per character): on a first login it does not exist yet when this skin runs (Blizzard
+-- sets it in its own ADDON_LOADED handler), and once it does it is Blizzard's own default table
+-- (`BattlefieldMapOptions = defaultOptions`), which an addon must not write into. The lock stays
+-- the player's choice in Blizzard's menu; the minimap page says where it is.
+local function apply()
     skinMap(rawget(_G, "BattlefieldMapFrame"))
     skinTab(rawget(_G, "BattlefieldMapTab"))
-    unlockOnce()
-end)
-Skin.ZoneMapUnlock = unlockOnce
+end
+Skin:Register("ZoneMap", "Blizzard_BattlefieldMap", apply)
 
-Skin.ZoneMapForTest = function() skinMap(rawget(_G, "BattlefieldMapFrame")) skinTab(rawget(_G, "BattlefieldMapTab")) end
+Skin.ZoneMapForTest = apply
