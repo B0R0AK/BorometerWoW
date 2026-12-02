@@ -1,179 +1,127 @@
 local _, ns = ...
-local L = ns.L
 
--- /bm xp: size, text, colour and ticks of the experience bar. Applies live.
+-- The page "Erfahrungsbalken" (key "xpbar", /boro xp; redesign 02.12.2026 like the pages of
+-- "Boroframes", wishes: "dass jeder Button klar ist, was er macht" and "warum muss ich in mehreren
+-- Bereichen klicken"): a page of the settings window on its sheet (Settings.Sheet) instead of an
+-- embedded dialog. A head with the module's switch and the move tile, then areas by the thing
+-- edited: Balken (size, look, second bar), Text (what, where, font, colours), Modi (what the bar
+-- shows, at max level, in combat, tooltip). Everything applies live.
 local Options = {}
 ns.XPBarOptions = Options
-local Theme = ns.Theme
-local C = Theme.color
 
-local WIDTH, PAD = 460, 16
-local panel, controls
+Options.AREAS = { { "bar", "Balken" }, { "text", "Text" }, { "modes", "Modi" } }
+Options.area = "bar"
+local page
 
 local function cfg() return ns.Config:Get("xpbar") end
 local function apply() if ns.XPBar then ns.XPBar:Apply() end end
+local function getter(k) return function() return cfg()[k] end end
+local function setter(k) return function(v) cfg()[k] = v end end
+local function px(v) return ("%d\194\160px"):format(v) end
+local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
 
-local function row(label, control, y)
-    local fs = Theme:Text(panel, nil, C.text, "label")
-    fs:SetPoint("TOPLEFT", PAD, y - 4)
-    fs:SetText(L(label))
-    control:SetPoint("TOPLEFT", PAD + 110, y)
-    controls[#controls + 1] = control
-end
-
-local function choice(choices, key)
-    return ns.UI.Choice(panel, choices, function() return cfg()[key] end,
-        function(v) cfg()[key] = v end, apply)
+-- Mover ids to areas (right click "Alle Einstellungen" in the move mode).
+function Options.AreaOf(id)
+    if id == "XPBar" then return "bar" end
 end
 
 local function build()
     local UI = ns.UI
-    panel = UI.Dialog("Erfahrungsbalken", "Größe, Text, Farbe", WIDTH, 100)
-    controls = {}
-    local y = -46 - 12
+    local Head = ns.PageHead
+    local L = ns.L
+    local s, f = Head.Sheet({
+        page = "xpbar", areas = Options.AREAS,
+        get = function() return Options.area end, set = function(k) Options.area = k end,
+        switch = { label = "Erfahrungsbalken von BoroUI",
+            get = function() return ns.Config:IsModuleEnabled("XPBar") end,
+            set = function(v) ns.Config:SetModuleEnabled("XPBar", v) end,
+            hint = "Ein Balken für Erfahrung, Ruf und Ehre; Blizzards Balken ist dann aus. Ein- und Ausschalten wirkt nach /reload." },
+        tiles = {
+            { "move", "Balken verschieben", "Den Balken an seinen Platz ziehen; im Edit Mode geht es ebenso",
+                function() if ns.Hub then ns.Hub:ToggleMovers() end end },
+        },
+    })
 
-    local h = UI.FieldHead(panel, "Größe")
-    h:SetPoint("TOPLEFT", PAD, y)
-    y = y - 26
-    row("Breite", UI.Stepper(panel, function() return cfg().width end, function(v) cfg().width = v end,
-        200, 1600, 20, function(v) return ("%d\194\160px"):format(v) end, apply), y)
-    y = y - 30
-    row("Höhe", UI.Stepper(panel, function() return cfg().height end, function(v) cfg().height = v end,
-        6, 30, 2, function(v) return ("%d\194\160px"):format(v) end, apply), y)
-    y = y - 30
-    row("Ausrichtung", choice({ { "horizontal", "Waagerecht" }, { "vertical", "Senkrecht" } }, "orientation"), y)
-    y = y - 38
-
-    h = UI.FieldHead(panel, "Anzeige")
-    h:SetPoint("TOPLEFT", PAD, y)
-    y = y - 26
-    row("Balken zeigt", choice({ { "auto", "Automatisch" }, { "xp", "Erfahrung" }, { "rep", "Ruf" }, { "honor", "Ehre" } },
-        "mode"), y)
-    y = y - 30
-    row("Zweiter Balken", choice({ { "none", "Keiner" }, { "rep", "Ruf" }, { "honor", "Ehre" } }, "secondBar"), y)
-    y = y - 30
-    row("Höhe des zweiten", UI.Stepper(panel, function() return cfg().secondHeight end, function(v) cfg().secondHeight = v end,
-        2, 12, 1, function(v) return ("%d\194\160px"):format(v) end, apply), y)
-    y = y - 32
-    local tip = UI.Check(panel, WIDTH - PAD * 2, "Tooltip mit Erfahrung pro Stunde und Zeit bis zur Stufe",
-        function() return cfg().tooltip end, function(v) cfg().tooltip = v end,
-        function() Options:Refresh() end)
-    tip:SetPoint("TOPLEFT", PAD, y)
-    controls[#controls + 1] = tip
-    y = y - 34
-
-    h = UI.FieldHead(panel, "Text")
-    h:SetPoint("TOPLEFT", PAD, y)
-    y = y - 26
-    row("Zeigen", choice({ { "always", "Immer" }, { "hover", "Beim Zeigen" }, { "off", "Aus" } }, "text"), y)
-    y = y - 32
-    row("Ort", UI.Dropdown(panel, 200, function()
-        return { { "inside", "Im Balken" }, { "outside", "Daneben (zur Bildschirmmitte)" }, { "above", "Oben" },
-            { "below", "Unten" }, { "left", "Links" }, { "right", "Rechts" } }
-    end, function() return cfg().textPos end, function(v) cfg().textPos = v end, apply), y)
-    y = y - 30
-    local hint = Theme:Text(panel, nil, C.dimmer, "hint")
-    hint:SetPoint("TOPLEFT", PAD + 110, y + 2)
-    hint:SetText(L("Im Balken ab 14\194\160px Höhe, sonst daneben."))
-    y = y - 20
-    local x = PAD
-    for _, sw in ipairs({ { "level", "Stufe" }, { "numbers", "Zahlen" }, { "percent", "Prozent" }, { "rested", "Erholt" } }) do
-        local key = sw[1]
-        local c = UI.Check(panel, 100, sw[2], function() return cfg().show[key] end,
-            function(v) cfg().show[key] = v end, function() Options:Refresh() apply() end)
-        c:SetPoint("TOPLEFT", x, y)
-        controls[#controls + 1] = c
-        x = x + 104
-    end
-    y = y - 34
-
-    h = UI.FieldHead(panel, "Aussehen")
-    h:SetPoint("TOPLEFT", PAD, y)
-    y = y - 26
-    row("Farbe", choice({ { "glut", "Glut" }, { "class", "Klasse" }, { "classic", "Klassisch" } }, "color"), y)
-    y = y - 32
-    row("Teilstriche", choice({ { 0, "Keine" }, { 10, "10" }, { 20, "20" } }, "ticks"), y)
-    y = y - 32
-    row("Textur", UI.Dropdown(panel, 200, function()
+    -- Balken: size, look and the thin second bar.
+    s.area("bar", "Balken")
+    s.section("Größe")
+    s.row("Breite", UI.Stepper(f, getter("width"), setter("width"), 200, 1600, 20, px, apply))
+    s.row("Höhe", UI.Stepper(f, getter("height"), setter("height"), 6, 30, 2, px, apply))
+    s.row("Ausrichtung", UI.Choice(f, { { "horizontal", "Waagerecht" }, { "vertical", "Senkrecht" } },
+        getter("orientation"), setter("orientation"), apply))
+    s.section("Aussehen", "Füllung, Fläche und Rahmen des Balkens")
+    s.row("Farbe", UI.Choice(f, { { "glut", "Glut" }, { "class", "Klasse" }, { "classic", "Klassisch" } },
+        getter("color"), setter("color"), apply))
+    s.row("Textur", UI.Dropdown(f, 220, function()
         local out = { { "metal", "Metall" } }
         for _, c in ipairs(ns.Look:BarChoices()) do if c[1] ~= "gradient" then out[#out + 1] = c end end
         return out
-    end, function() return cfg().texture end, function(v) cfg().texture = v end, apply), y)
-    y = y - 32
-    local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
-    row("Deckkraft", UI.Stepper(panel, function() return cfg().plateAlpha end, function(v) cfg().plateAlpha = v end,
-        0.2, 1, 0.05, pct, apply), y)
-    y = y - 32
-    row("Rahmenfarbe", choice({ { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } }, "borderColor"), y)
-    y = y - 32
-    local function flag(label, key)
-        local c = UI.Check(panel, WIDTH - PAD * 2, label, function() return cfg()[key] end,
-            function(v) cfg()[key] = v end, function() Options:Refresh() apply() end)
-        c:SetPoint("TOPLEFT", PAD, y)
-        controls[#controls + 1] = c
-        y = y - 26
+    end, getter("texture"), setter("texture"), apply))
+    s.row("Teilstriche", UI.Choice(f, { { 0, "Keine" }, { 10, "10" }, { 20, "20" } }, getter("ticks"), setter("ticks"), apply))
+    s.check("Erholte Erfahrung im Balken zeigen", getter("restedBar"), setter("restedBar"), apply)
+    s.check("Glühen am Ende der Füllung", getter("glow"), setter("glow"), apply)
+    s.sub("Fläche und Rahmen")
+    s.row("Deckkraft", UI.Stepper(f, getter("plateAlpha"), setter("plateAlpha"), 0.2, 1, 0.05, pct, apply))
+    s.row("Rahmenfarbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
+        getter("borderColor"), setter("borderColor"), apply))
+    s.section("Zweiter Balken", "Ein schmaler Balken unter (senkrecht: neben) dem ersten")
+    s.row("Zeigt", UI.Choice(f, { { "none", "Keiner" }, { "rep", "Ruf" }, { "honor", "Ehre" } },
+        getter("secondBar"), setter("secondBar"), apply))
+    s.row("Höhe", UI.Stepper(f, getter("secondHeight"), setter("secondHeight"), 2, 12, 1, px, apply))
+
+    -- Text: when and where, the parts, the type, the colours.
+    s.area("text", "Text")
+    s.section("Anzeige", "Wann und wo der Text steht")
+    s.row("Zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Bei Maus darüber" }, { "off", "Aus" } },
+        getter("text"), setter("text"), apply))
+    s.row("Ort", UI.Dropdown(f, 220, { { "inside", "Im Balken" }, { "outside", "Daneben (zur Bildschirmmitte)" },
+        { "above", "Oben" }, { "below", "Unten" }, { "left", "Links" }, { "right", "Rechts" } },
+        getter("textPos"), setter("textPos"), apply))
+    s.note("Im Balken ab 14\194\160px Höhe, sonst daneben.")
+    s.sub("Teile")
+    for _, sw in ipairs({ { "level", "Stufe" }, { "numbers", "Zahlen" }, { "percent", "Prozent" }, { "rested", "Erholt" } }) do
+        local key = sw[1]
+        s.check(sw[2], function() return cfg().show[key] end, function(v) cfg().show[key] = v end, apply)
     end
-    flag("Erholte Erfahrung im Balken zeigen", "restedBar")
-    flag("Glühen am Ende der Füllung", "glow")
-    y = y - 8
+    -- Font and outline from the lists of the designers (Look:TextFontChoices, Look.OUTLINE_LIST).
+    s.section("Schrift")
+    s.row("Schrift", UI.Dropdown(f, 220, function() return ns.Look:TextFontChoices() end, getter("textFont"),
+        setter("textFont"), apply, function(k) return ns.Look:FontPath(k) end))
+    s.row("Größe", UI.Stepper(f, getter("textSize"), setter("textSize"), 0, 20, 0.5,
+        function(v) return v == 0 and L("Automatisch") or ("%s pt"):format(v) end, apply))
+    s.row("Kontur", UI.Dropdown(f, 240, function() return ns.Look:OutlineChoices() end,
+        function() return cfg().textEdge or "shadow" end, setter("textEdge"), apply))
+    s.section("Farben und Zahlen")
+    s.row("Stufe", UI.Choice(f, { { "text", "Hell" }, { "accent", "Akzent" } }, getter("levelColor"),
+        setter("levelColor"), apply))
+    s.row("Prozent", UI.Choice(f, { { "accent", "Akzent" }, { "text", "Hell" } }, getter("percentColor"),
+        setter("percentColor"), apply))
+    s.row("Zahlen", UI.Choice(f, { { "full", "12.345" }, { "short", "12.3k" } }, getter("numberFormat"),
+        setter("numberFormat"), apply))
 
-    h = UI.FieldHead(panel, "Schrift")
-    h:SetPoint("TOPLEFT", PAD, y)
-    y = y - 26
-    row("Schrift", UI.Dropdown(panel, 200, function()
-        local out = { { "body", "Textschrift" }, { "display", "Überschrift (Anton)" } }
-        for _, f in ipairs(ns.Look:FontChoices()) do if f[1] ~= "borometer" then out[#out + 1] = f end end
-        return out
-    end, function() return cfg().textFont end, function(v) cfg().textFont = v end, apply,
-        function(k) return ns.Look:FontPath(k) end), y)
-    y = y - 32
-    row("Größe", UI.Stepper(panel, function() return cfg().textSize end, function(v) cfg().textSize = v end,
-        0, 20, 0.5, function(v) return v == 0 and L("Automatisch") or ("%s pt"):format(v) end, apply), y)
-    y = y - 32
-    row("Rand der Schrift", choice({ { "shadow", "Schatten" }, { "outline", "Kontur" }, { "none", "Ohne" } },
-        "textEdge"), y)
-    y = y - 32
-    row("Stufe", choice({ { "text", "Hell" }, { "accent", "Akzent" } }, "levelColor"), y)
-    y = y - 32
-    row("Prozent", choice({ { "accent", "Akzent" }, { "text", "Hell" } }, "percentColor"), y)
-    y = y - 32
-    row("Zahlen", choice({ { "full", "12.345" }, { "short", "12.3k" } }, "numberFormat"), y)
-    y = y - 34
+    -- Modi: what the bar shows and when.
+    s.area("modes", "Modi")
+    s.section("Inhalt", "Was der Balken zeigt")
+    s.row("Balken zeigt", UI.Choice(f, { { "auto", "Automatisch" }, { "xp", "Erfahrung" }, { "rep", "Ruf" },
+        { "honor", "Ehre" } }, getter("mode"), setter("mode"), apply))
+    s.row("Auf Höchststufe", UI.Choice(f, { { "rep", "Beobachteten Ruf" }, { "hide", "Nichts" } },
+        getter("atMax"), setter("atMax"), apply))
+    s.note("„Automatisch“ zeigt Erfahrung und auf Höchststufe, was darunter gewählt ist.")
+    s.section("Verhalten")
+    s.check("Im Kampf ausblenden", getter("hideInCombat"), setter("hideInCombat"), apply)
+    s.check("Tooltip mit Erfahrung pro Stunde und Zeit bis zur Stufe", getter("tooltip"), setter("tooltip"), apply)
 
-    h = UI.FieldHead(panel, "Höchststufe")
-    h:SetPoint("TOPLEFT", PAD, y)
-    y = y - 26
-    row("Dann zeigen", choice({ { "rep", "Beobachteten Ruf" }, { "hide", "Nichts" } }, "atMax"), y)
-    y = y - 34
-    local combat = UI.Check(panel, WIDTH - PAD * 2, "Im Kampf ausblenden",
-        function() return cfg().hideInCombat end, function(v) cfg().hideInCombat = v end,
-        function() Options:Refresh() apply() end)
-    combat:SetPoint("TOPLEFT", PAD, y)
-    controls[#controls + 1] = combat
-    y = y - 30
-    local move = UI.Button(panel, "Verschieben", 120, function()
-        if ns.Hub then ns.Hub:ToggleMovers() end
-    end)
-    move:SetPoint("TOPLEFT", PAD, y)
-    local note = Theme:Text(panel, nil, C.dimmer, "hint")
-    note:SetPoint("LEFT", move, "RIGHT", 10, 0)
-    note:SetText(L("oder im Edit Mode ziehen"))
-    y = y - 30
-    panel:SetHeight(-y + 16)
-    -- Fold-out sections like the other settings pages (wish 01.12.2026).
-    ns.UI.Foldify(panel)
+    return Head.Finish(s, f, Options.area)
 end
 
 function Options:Refresh()
-    if not panel then return end
-    for _, c in ipairs(controls) do c:Refresh() end
+    if page and page.Refresh then page.Refresh() end
 end
 
 -- As a page of the settings window (Settings.lua).
 function Options:Frame()
-    if not panel then build() end
-    panel.OnPage = function() Options:Refresh() end
-    return panel
+    if not page then page = build() end
+    return page
 end
 
 function Options:Toggle()

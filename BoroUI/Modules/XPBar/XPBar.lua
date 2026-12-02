@@ -22,7 +22,7 @@ ns.Config:Register("xpbar", {
     -- Added 30.11.2026 (wish: more settings):
     atMax = "rep",        -- at max level: rep (the watched reputation) | hide
     texture = "metal",    -- metal (gradient with sheen) | flat | a LibSharedMedia status bar
-    textFont = "body", textSize = 0, textEdge = "shadow",   -- size 0 = from the bar height; outline | shadow | none
+    textFont = "body", textSize = 0, textEdge = "shadow",   -- size 0 = from the bar height; textEdge: a key of Look.OUTLINE_LIST
     levelColor = "text", percentColor = "accent",           -- text | accent
     numberFormat = "full",  -- full (12,345) | short (12.3k)
     restedBar = true, glow = true,
@@ -473,20 +473,15 @@ function M:Apply()
     end
     local font = (o.textSize and o.textSize > 0) and o.textSize or math.max(10, math.min(Theme.fs.base, o.height - 3))
     local face = ns.Look and ns.Look:FontPath(o.textFont) or Theme.bodyBold
-    local flags = o.textEdge == "outline" and "OUTLINE" or ""
     local levelInk = o.levelColor == "accent" and C.lite or C.text
     local pctInk = o.percentColor == "text" and C.text or C.lite
     Theme:SetRole(left, "labelBold", levelInk, font)
     Theme:SetRole(mid, "label", C.text, font)
     Theme:SetRole(right, "labelBold", pctInk, font)
+    -- Outline from the one list of the designers (Look.OUTLINE_LIST, 02.12.2026); the old values
+    -- shadow, outline and none are keys of that list and look as before.
     for _, fs in ipairs({ left, mid, right, line }) do
-        fs:SetFont(face, fs == line and math.max(9, font - 1) or font, flags)
-        if o.textEdge == "shadow" then
-            fs:SetShadowColor(0, 0, 0, 1)
-            fs:SetShadowOffset(1, -1)
-        else
-            fs:SetShadowOffset(0, 0)
-        end
+        Theme:ApplyOutline(fs, face, fs == line and math.max(9, font - 1) or font, o.textEdge or "shadow")
     end
     if M.plate then
         M.plate:SetFill(Theme.grad.bar, o.plateAlpha or 1)

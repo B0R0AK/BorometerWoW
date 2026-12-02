@@ -2610,6 +2610,47 @@ test("Chat: small page with the chat skin's switch, the move tile and two cards"
     BorometerSettings:Hide()
 end)
 
+test("Erfahrungsbalken: page on the sheet, areas bar, text and modes, outline from the shared list", function()
+    local St, P = ns.Settings, ns.XPBarOptions
+    St:Open("xpbar")
+    local f = St.Page("xpbar")
+    assert(f.switch and f.switchHint and f.tiles.move and not f.tiles.move.hot, "switch and move tile")
+    assert(not f.embedded, "built on the sheet, not embedded")
+    assert(#f.chips.chips == #P.AREAS, "a chip per area")
+    for _, c in ipairs(f.chips.chips) do if c.key == "text" then c.scripts.OnClick(c) end end
+    assert(f.area == "text" and P.area == "text", "chip opens the text")
+    local seen = {}
+    for _, sec in ipairs(f.sections) do
+        if sec.area == "text" and sec.head then seen[sec.head.text] = sec.visible end
+        if sec.area ~= "text" then assert(not sec.visible, "other areas hidden") end
+    end
+    assert(seen["Display"] ~= nil and seen["Font"] and seen["Colours and numbers"], "text area cards")
+    insideCards(f, "xpbar")
+    -- Outline: a key of Look.OUTLINE_LIST reaches the bar's texts (slug), the old ones look as before.
+    local o = ns.Config:Get("xpbar")
+    local outline = control(f, "text", "Outline")
+    assert(outline and outline.label, "outline dropdown")
+    local text = ns:GetModule("XPBar")._text
+    local flags
+    local setFont = text.SetFont
+    function text:SetFont(file, size, fl) flags = fl return setFont(self, file, size, fl) end
+    o.textEdge = "slug"
+    ns.XPBar:Apply()
+    assert(flags and flags:find("SLUG"), "slug on the bar's text: " .. tostring(flags))
+    o.textEdge = "shadow"
+    ns.XPBar:Apply()
+    assert(flags == "" and text.shadow and text.shadow[1] == 1, "shadow as before")
+    text.SetFont = setFont
+    -- Search and mover open the right area.
+    local hit = hitOn("xpbar", "Hide in combat")
+    St:GoTo(hit)
+    assert(f.area == "modes" and hit.obj:IsShown(), "search opened the modes")
+    assert(St.AreaOf("xpbar", "XPBar") == "bar")
+    St:Open("xpbar", "bar")
+    assert(f.area == "bar", "mover opens the bar")
+    BorometerSettings:Hide()
+end)
+
 test("settings widgets: buttons keep their ring on cards, no choice runs past its card", function()
     local UI = ns.UI
     local b = UI.Button(UIParent, "Zurücksetzen", 100)
