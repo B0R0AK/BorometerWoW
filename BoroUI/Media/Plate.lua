@@ -32,6 +32,10 @@ end
 local pixelLines = setmetatable({}, { __mode = "k" })
 local function pixelSize(region)
     local _, h = GetPhysicalScreenSize()
+    -- A forbidden region (a plate on a frame Blizzard has locked away from addons, e.g. a tooltip
+    -- or name plate in an instance) must not be asked anything (reported 02.12.2026: "Attempt to
+    -- access forbidden object" from RefreshPixelLines when Edit Mode closed).
+    if region.IsForbidden and region:IsForbidden() then return 1 end
     local scale = region.GetEffectiveScale and region:GetEffectiveScale()
     if not h or h <= 0 or not scale or scale <= 0 then return 1 end
     return 768 / h / scale
@@ -39,6 +43,7 @@ end
 Theme.PixelSize = pixelSize
 
 function Theme:PixelLine(t, horizontal)
+    if t.IsForbidden and t:IsForbidden() then return t end
     pixelLines[t] = horizontal and "h" or "v"
     local px = pixelSize(t)
     if horizontal then t:SetHeight(px) else t:SetWidth(px) end
@@ -47,8 +52,12 @@ end
 
 function Theme:RefreshPixelLines()
     for t, dir in pairs(pixelLines) do
-        local px = pixelSize(t)
-        if dir == "h" then t:SetHeight(px) else t:SetWidth(px) end
+        if t.IsForbidden and t:IsForbidden() then
+            pixelLines[t] = nil  -- never again (clearing a field during pairs is allowed)
+        else
+            local px = pixelSize(t)
+            if dir == "h" then t:SetHeight(px) else t:SetWidth(px) end
+        end
     end
 end
 
