@@ -90,6 +90,7 @@ Skins\Mail.lua
 Skins\MailSend.lua
 Skins\MailOpen.lua
 Skins\Bank.lua
+Skins\GuildBank.lua
 Skins\Trade.lua
 Skins\Popups.lua
 Skins\Trainer.lua

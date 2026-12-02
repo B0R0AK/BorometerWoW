@@ -46,7 +46,7 @@ local WINDOWS = {
     { "TimeManagerFrame", "Blizzard_TimeManager" },
     { "CalendarFrame", "Blizzard_Calendar" },
     -- InspectFrame has its own skin in the character window's look: Skins/Inspect.lua.
-    { "GuildBankFrame", "Blizzard_GuildBankUI" },
+    -- GuildBankFrame has its own skin without hooks: Skins/GuildBank.lua.
     { "ItemSocketingFrame", "Blizzard_ItemSocketingUI" },
     { "RaidParentFrame", "Blizzard_RaidFrame" },
 }

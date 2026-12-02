@@ -2101,6 +2101,135 @@ function S.foreverBank(mk)
     return fx
 end
 
+-- The guild bank (Blizzard_GuildBankUI/Mainline/Blizzard_GuildBankUI.xml, the file WoW Forever
+-- loads): GuildBankFrame as a BasicFrameTemplate (frame art as textures of the window, an empty
+-- TitleText), the emblem, seven columns of 14 item buttons, eight bank tabs (a frame with tab art
+-- and a check button), four panel tabs, title and limit on gold bands, the money row, the purchase
+-- page, the log (ScrollingMessageFrame), the info text, the search box and the popup for name and
+-- symbol (IconSelectorPopupFrameTemplate).
+function S.foreverGuildBank(mk)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, kit = k, slots = {}, columns = {}, bankTabs = {}, tabs = {}, asked = 0 }
+    local function font(name, r, g, b)
+        local f = CreateFont(name)
+        _G[name] = nil
+        f.name, f.tc = name, { r, g, b, 1 }
+        function f:GetTextColor() return self.tc[1], self.tc[2], self.tc[3], self.tc[4] end
+        return k.g(name, f)
+    end
+    fx.white, fx.red = font("NumberFontNormalRight", 1, 1, 1), font("NumberFontNormalRightRed", 1, 0.1, 0.1)
+    local function moneyDisplay()
+        local keys = {}
+        for _, key in ipairs({ "GoldButton", "SilverButton", "CopperButton" }) do
+            local b = mk.button("Button")
+            local w = mk.w(b)
+            w.normalFont = fx.white
+            function w:GetNormalFontObject() return self.normalFont end
+            function w:SetNormalFontObject(o) self.normalFont = o end
+            keys[key] = b
+        end
+        return mk.frame("Frame", keys)
+    end
+    -- Columns and item buttons. Every look at a button is counted (fx.asked): IsForbidden is the
+    -- first thing a skin asks.
+    for c = 1, 7 do
+        local buttons = {}
+        for i = 1, 14 do
+            local b = mk.button("ItemButton", { icon = mk.tex(), IconBorder = mk.tex(), searchOverlay = mk.tex(),
+                ItemContextOverlay = mk.tex(), Count = k.text("20") }, { "Normal", "Pushed", "Highlight" })
+            mk.w(b).IsForbidden = function() fx.asked = fx.asked + 1 return false end
+            buttons[i] = b
+            fx.slots[#fx.slots + 1] = b
+        end
+        local bg = mk.tex()
+        fx.columns[c] = mk.art(mk.frame("Frame", { Background = bg, Buttons = buttons }), { bg })
+    end
+    -- The bank's tabs: 1 chosen, 2 plain, 3 not viewable (disabled, grey symbol), 4 the tab to buy.
+    for i = 1, 8 do
+        local art = mk.tex()
+        local b = mk.button("CheckButton", { IconTexture = mk.tex(), Count = k.text(""), SearchOverlay = mk.tex() },
+            { "Normal", "Pushed", "Highlight", "Checked" })
+        local w = mk.w(b)
+        w.checked = i == 1
+        function w:GetChecked() return self.checked end
+        function w:SetDesaturation(v) self.desaturation = v end
+        local t = mk.art(mk.frame("Frame", { Button = b }), { art })
+        mk.w(t).shown = i <= 4
+        fx.bankTabs[i] = { frame = t, button = b, art = art }
+        k.g("GuildBankTab" .. i, t)
+    end
+    mk.w(fx.bankTabs[3].button).enabled = false
+    mk.w(fx.bankTabs[3].button.IconTexture).desaturation = 1
+    for i, text in ipairs({ "Guild Bank", "Log", "Money Log", "Info" }) do
+        fx.tabs[i] = k.g("GuildBankFrameTab" .. i, k.tab(i == 1, text))
+    end
+    -- Money row.
+    fx.moneyEdge = { mk.tex(), mk.tex(), mk.tex() }
+    fx.moneyLimit, fx.moneyUnlimited = k.text("Available:", 1, 0.82, 0), k.text("Unlimited", 1, 1, 1)
+    fx.moneyBG = mk.frame("Frame", { LimitLabel = fx.moneyLimit, UnlimitedLabel = fx.moneyUnlimited })
+    mk.art(fx.moneyBG, { fx.moneyEdge[1], fx.moneyEdge[2], fx.moneyEdge[3], fx.moneyLimit, fx.moneyUnlimited })
+    fx.bankMoney, fx.withdrawMoney = moneyDisplay(), moneyDisplay()
+    fx.deposit, fx.withdraw = k.panelButton("Deposit"), k.panelButton("Withdraw")
+    -- Purchase page.
+    fx.cost, fx.buy = k.g("GuildBankFrameTabCostMoneyFrame", moneyDisplay()), k.panelButton("Purchase")
+    fx.costLabel = k.g("GuildBankFrameTabCost", k.text("Cost:", 1, 0.82, 0))
+    fx.buyText, fx.bought = k.text("Do you wish to purchase a tab?", 1, 1, 1), k.text("2/8 tabs", 1, 1, 1)
+    fx.buyInfo = mk.frame("Frame", { TabText = fx.buyText, PurchasedText = fx.bought, PurchaseButton = fx.buy })
+    mk.w(fx.buyInfo).shown = false
+    -- Log and info.
+    fx.messages, fx.logBar = mk.frame("ScrollingMessageFrame"), k.scrollBar()
+    fx.log = mk.frame("Frame", { MessageFrame = fx.messages, ScrollBar = fx.logBar })
+    fx.save, fx.infoBar = k.g("GuildBankInfoSaveButton", k.panelButton("Save Changes")), k.scrollBar()
+    fx.infoBox = k.g("GuildBankTabInfoEditBox", mk.frame("EditBox"))
+    fx.info = k.g("GuildBankInfo", mk.frame("Frame", { SaveButton = fx.save,
+        ScrollFrame = mk.frame("ScrollFrame", { ScrollBar = fx.infoBar, EditBox = fx.infoBox }) }))
+    -- The window.
+    fx.art = {}
+    for _, key in ipairs({ "Bg", "TitleBg", "TopTileStreaks", "TopLeftCorner", "TopRightCorner", "TopBorder", "BotLeftCorner",
+        "BotRightCorner", "BottomBorder", "LeftBorder", "RightBorder", "TabTitleBG", "TabTitleBGLeft", "TabTitleBGRight",
+        "TabLimitBG", "TabLimitBGLeft", "TabLimitBGRight", "Portrait", "RedMarbleBG", "BlackBG" }) do fx.art[key] = mk.tex() end
+    fx.outer = mk.tex()  -- one of the named frame pieces ($parentTopLeftOuter ...)
+    fx.title, fx.close = k.text(""), mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" })
+    mk.w(fx.close).points = { { "TOPRIGHT", nil, "TOPRIGHT", 1, 0 } }
+    fx.tabTitle, fx.limit = k.text("Tab 1  |cff20ff20(Full Access)|r", 1, 0.82, 0), k.text("Remaining: |cffffffff3 Stacks|r", 1, 0.82, 0)
+    fx.error = k.text("No tabs", 1, 0.82, 0)
+    fx.emblem = mk.frame("Frame", { Left = mk.tex(), Right = mk.tex() })
+    local keys = { TitleText = fx.title, CloseButton = fx.close, Emblem = fx.emblem, Columns = fx.columns, BankTabs = {},
+        TabTitle = fx.tabTitle, LimitLabel = fx.limit, ErrorMessage = fx.error, MoneyFrameBG = fx.moneyBG,
+        MoneyFrame = fx.bankMoney, WithdrawMoneyFrame = fx.withdrawMoney, DepositButton = fx.deposit,
+        WithdrawButton = fx.withdraw, BuyInfo = fx.buyInfo, Log = fx.log, Info = fx.info }
+    local regions = { fx.outer, fx.title, fx.tabTitle, fx.limit, fx.error }
+    for key, tex in pairs(fx.art) do keys[key] = tex regions[#regions + 1] = tex end
+    for i, col in ipairs(fx.columns) do keys["Column" .. i] = col end
+    for i, t in ipairs(fx.bankTabs) do keys.BankTabs[i] = t.frame end
+    fx.win = mk.art(mk.frame("Frame", keys), regions)
+    mk.w(fx.win).shown = false
+    k.g("GuildBankFrame", fx.win)
+    fx.search = k.g("GuildItemSearchBox", mk.frame("EditBox", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex(),
+        searchIcon = mk.tex(), Instructions = k.text("Search", 0.5, 0.5, 0.5) }))
+    -- The popup: hidden until a right click on a tab.
+    local p = { bg = mk.tex(), border = { mk.tex(), mk.tex() }, nameArt = { mk.tex(), mk.tex(), mk.tex() }, slotArt = mk.tex() }
+    p.head, p.choose = k.text("Enter a name", 1, 1, 1), k.text("Choose an icon", 1, 1, 1)
+    p.name = mk.art(mk.frame("EditBox"), p.nameArt)
+    p.okay, p.cancel, p.dropdown = k.panelButton("Okay"), k.panelButton("Cancel"), k.dropdown()
+    p.iconHead, p.iconText = k.text("Current icon", 1, 0.82, 0), k.text("Click to pick", 1, 1, 1)
+    p.layout = mk.frame("Frame", { SelectedIconHeader = p.iconHead, SelectedIconDescription = p.iconText })
+    p.selected = mk.button("Button", { Icon = mk.tex(), Highlight = mk.tex() }, { "Pushed" })
+    mk.art(p.selected, { p.slotArt, p.selected.Icon, p.selected.Highlight })
+    mk.w(p.selected).GetHighlightTexture = function() return p.selected.Highlight end
+    p.box = mk.frame("Frame", { EditBoxHeaderText = p.head, IconSelectionText = p.choose, IconSelectorEditBox = p.name,
+        OkayButton = p.okay, CancelButton = p.cancel, IconTypeDropdown = p.dropdown,
+        SelectedIconArea = mk.frame("Frame", { SelectedIconButton = p.selected, SelectedIconText = p.layout }),
+        IconDragArea = mk.frame("Frame") })
+    mk.art(p.box, { p.border[1], p.border[2], p.head, p.choose })
+    p.bar, p.list = k.scrollBar(), mk.frame("Frame")
+    p.frame = mk.frame("Frame", { BG = p.bg, BorderBox = p.box, IconSelector = mk.frame("Frame", { ScrollBar = p.bar, ScrollBox = p.list }) })
+    mk.w(p.frame).shown = false
+    fx.popup = p
+    k.g("GuildBankPopupFrame", p.frame)
+    return fx
+end
+
 -- An object the client forbids (TradePlayerInputMoneyFrame): only IsForbidden answers, every
 -- other access raises as in the game.
 function S.forbiddenObject()

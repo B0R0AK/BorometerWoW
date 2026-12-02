@@ -175,8 +175,9 @@ end
 function CS.Card(win) return cards[win] end   -- tests
 
 -- One tab of the rail (LargeSideTabButtonTemplate): a quiet plate, the chosen one with the gold
--- tint and a gold mark. The choice is read from Blizzard's SelectedTexture on every paint.
-function CS.SideTab(tab)
+-- tint and a gold mark. The choice is read from Blizzard's SelectedTexture on every paint, or
+-- handed in as `chosen` for a tab that shows it another way (the guild bank's check buttons).
+function CS.SideTab(tab, chosen)
     if not isWidget(tab) then return end
     local t = tabs[tab]
     if not t then
@@ -193,8 +194,10 @@ function CS.SideTab(tab)
         t.mark:SetPoint("LEFT", tab, "LEFT", 1, 0)
         tabs[tab] = t
     end
-    local sel = tab.SelectedTexture
-    local chosen = isWidget(sel) and sel:IsShown() and true or false
+    if chosen == nil then
+        local sel = tab.SelectedTexture
+        chosen = isWidget(sel) and sel:IsShown() and true or false
+    end
     t.on:SetShown(chosen)
     t.mark:SetShown(chosen)
     t.chosen = chosen
