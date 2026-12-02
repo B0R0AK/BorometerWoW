@@ -2389,6 +2389,42 @@ test("Buffs und Debuffs: head with switch and tiles, an area per window, search 
     BorometerSettings:Hide()
 end)
 
+test("Aktionsleisten: head with switch and tiles, areas for the bars, a bar picked by tiles or mover", function()
+    local St, P = ns.Settings, ns.ActionBarsPage
+    local AB = ns.ActionBarsModule
+    local f = pageCheck("actionbars", P, "bars", { "Bar" })
+    assert(f.tiles.move and f.tiles.editmode, "move and Edit Mode tiles")
+    assert(f.tiles.editmode.template == "SecureActionButtonTemplate" and f.tiles.editmode.macro, "Edit Mode by its own command")
+    assert(f.tiles.editmode.title.text == "Open Edit Mode")
+    -- Pick bar 3 by its tile: the rows below follow it.
+    local tiles
+    for _, it in ipairs(f.items) do if it.obj.tiles then tiles = it.obj end end
+    for _, t in ipairs(tiles.tiles) do
+        assert(t.points[1][4] + t:GetWidth() <= f.inner, "bar tile inside the card")
+        if t.value == 3 then t.scripts.OnClick(t) end
+    end
+    assert(P.bar == 3, "bar 3 picked")
+    local size0, other = AB.BarConfig(3).size, AB.BarConfig(1).size
+    assert(press(control(f, "bars", "Size"), "+"), "size stepper")
+    assert(AB.BarConfig(3).size == size0 + 1 and AB.BarConfig(1).size == other, "size of bar 3 only")
+    AB.BarConfig(3).size = size0
+    -- Movers: a bar opens "Leisten" with that bar, the stance bar and the micro menu their own areas.
+    assert(St.AreaOf("actionbars", "ActionBar5") == "bars" and P.bar == 5, "bar 5 chosen")
+    assert(St.AreaOf("actionbars", "ActionBar9") == "stance" and St.AreaOf("actionbars", "Holder_micromenu") == "micro")
+    St:Open("actionbars", "stance")
+    assert(f.area == "stance", "opened on the stance bar")
+    -- Search: "only on mouse over" stands in bars, stance bar and micro menu.
+    local fades = 0
+    for _, e in ipairs(St:Search(ns.L("Erst bei Maus darüber zeigen"))) do if e.key == "actionbars" then fades = fades + 1 end end
+    assert(fades == 3, "one hit per area: " .. fades)
+    local hit
+    for _, e in ipairs(St:Search(ns.L("Makronamen zeigen"))) do if e.key == "actionbars" then hit = e end end
+    St:GoTo(hit)
+    assert(f.area == "general" and hit.obj:IsShown(), "search opened Allgemein")
+    P.bar = 1
+    BorometerSettings:Hide()
+end)
+
 test("settings widgets: buttons keep their ring on cards, no choice runs past its card", function()
     local UI = ns.UI
     local b = UI.Button(UIParent, "Zurücksetzen", 100)

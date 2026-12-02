@@ -118,8 +118,9 @@ local KINDS = {
         local function apply() AB:Layout(i) end
         return {
             stepper("Knöpfe", g("count"), s("count"), 1, 12, 1, function(v) return ("%d"):format(v) end, apply),
-            stepper("Spalten", g("columns"), s("columns"), 1, 12, 1, function(v) return ("%d"):format(v) end, apply),
-            stepper("Knopfgröße", g("size"), s("size"), 20, 64, 1, px, apply),
+            -- The same words as the page "Aktionsleisten" (02.12.2026).
+            stepper("Je Reihe", g("columns"), s("columns"), 1, 12, 1, function(v) return ("%d"):format(v) end, apply),
+            stepper("Größe", g("size"), s("size"), 20, 64, 1, px, apply),
             stepper("Abstand", g("spacing"), s("spacing"), 0, 16, 1, px, apply),
             stepper("Deckkraft", g("alpha"), s("alpha"), 0, 1, 0.05, pct, apply),
         }

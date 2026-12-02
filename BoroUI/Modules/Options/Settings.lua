@@ -618,61 +618,6 @@ local function buildWorldMap()
     return s.finish()
 end
 
--- Action bars: Borometer's layout of Blizzard's action buttons (Modules/ActionBars).
-local function buildActionBars()
-    local s, f = sheet(CONTENT_W)
-    local UI = ns.UI
-    local AB = ns.ActionBarsModule
-    local selected = 1
-    local function bar() return AB.BarConfig(selected) end
-    local function get(k) return function() return bar()[k] end end
-    local function set(k) return function(v) bar()[k] = v end end
-    local function relayout() AB:Layout(selected) s.refresh() end
-    local startTake = ns.Config:Get("actionbars").takeover
-
-    s.section("BoroUI-Aktionsleisten", "Blizzards Knöpfe, Tasten und Seitenwechsel bleiben; BoroUI ordnet sie an")
-    local take = s.check("Aktionsleisten von BoroUI anordnen", cfgGet("actionbars", "takeover"),
-        cfgSet("actionbars", "takeover"))
-    take.Refresh0 = take.Refresh
-    function take:Refresh() self:Refresh0(ns.Config:Get("actionbars").takeover ~= startTake and L("nach /reload") or nil) end
-    -- A dropdown: nine bars side by side ran past the card (tested 01.12.2026).
-    s.row("Leiste", UI.Dropdown(f, 220, { { 1, "Leiste 1" }, { 2, "Leiste 2" }, { 3, "Leiste 3" }, { 4, "Leiste 4" },
-        { 5, "Leiste 5" }, { 6, "Leiste 6" }, { 7, "Leiste 7" }, { 8, "Leiste 8" }, { 9, "Haltungsleiste" } },
-        function() return selected end, function(v) selected = v end, function() s.refresh() end))
-    s.check("Diese Leiste anordnen (aus: Blizzards Platz nach /reload)", get("enabled"), set("enabled"), relayout)
-    s.row("Knöpfe", UI.Stepper(f, get("count"), set("count"), 1, 12, 1, function(v) return ("%d"):format(v) end,
-        relayout))
-    s.row("Spalten", UI.Stepper(f, get("columns"), set("columns"), 1, 12, 1, function(v) return ("%d"):format(v) end,
-        relayout))
-    s.row("Knopfgröße", UI.Stepper(f, get("size"), set("size"), 20, 64, 1, function(v) return ("%d\194\160px"):format(v) end,
-        relayout))
-    s.row("Abstand", UI.Stepper(f, get("spacing"), set("spacing"), 0, 16, 1, function(v) return ("%d\194\160px"):format(v) end,
-        relayout))
-    s.row("Deckkraft", UI.Stepper(f, get("alpha"), set("alpha"), 0.1, 1, 0.05, pct, relayout))
-    s.check("Erst bei Maus darüber zeigen", get("fade"), set("fade"), relayout)
-
-    s.section("Mikromenü", "Ort und Größe: Seite „Blizzard-Rahmen“ oder „Verschieben“")
-    local function micro() if ns.Skin.ApplyMicroMenu then ns.Skin.ApplyMicroMenu() end s.refresh() end
-    s.row("Stil", UI.Choice(f, { { "buttons", "Knöpfe" }, { "icons", "Nur Symbole" } },
-        cfgGet("micromenu", "style"), cfgSet("micromenu", "style"), micro))
-    s.check("Mikromenü erst bei Maus darüber zeigen", cfgGet("micromenu", "fade"), cfgSet("micromenu", "fade"), micro)
-
-    s.section("Schrift auf den Knöpfen", "Für alle Leisten")
-    local function text() if ns.Skin.ApplyActionText then ns.Skin.ApplyActionText() end s.refresh() end
-    local function pt(v) return ("%s pt"):format(v) end
-    s.check("Tastenbelegung zeigen", cfgGet("actionbars", "showHotkey"), cfgSet("actionbars", "showHotkey"), text)
-    s.row("Tastenbelegung", UI.Stepper(f, cfgGet("actionbars", "hotkeySize"), cfgSet("actionbars", "hotkeySize"), 8, 20, 0.5, pt, text))
-    s.row("Anzahl", UI.Stepper(f, cfgGet("actionbars", "countSize"), cfgSet("actionbars", "countSize"), 9, 22, 0.5, pt, text))
-    s.check("Makronamen zeigen", cfgGet("actionbars", "showMacroName"), cfgSet("actionbars", "showMacroName"), text)
-    s.button("Verschieben", 140, function()
-        if ns.Hub then ns.Hub:ToggleMovers() end
-    end)
-    s.skip(34)
-    s.note("Leiste 1 ist die Hauptleiste mit Seitenwechsel (Gestalten, Fahrzeuge). Leisten 2–8 erscheinen nur, "
-        .. "wenn sie in Blizzards Edit Mode eingeschaltet sind. Anordnen geht außerhalb des Kampfes.")
-    return s.finish()
-end
-
 -- Borometer's own quest tracker (Modules/QuestTracker).
 local function buildQuestTracker()
     local s, f = sheet(CONTENT_W)
@@ -1008,8 +953,11 @@ PAGES = {
     { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter",
         function() return ns.AurasPage and ns.AurasPage.Build() end,
         module = "PlayerAuras", addons = { "ElvUI" }, areaOf = function(id) return ns.AurasPage and ns.AurasPage.AreaOf(id) end },
-    { "actionbars", "Aktionsleisten", "Ort, Spalten, Größe, Abstand, Schrift", buildActionBars ,
-        module = "ActionBars", addons = { "Bartender4", "Dominos", "ElvUI" } },
+    -- Action bars (redesign 02.12.2026): Options/ActionBarsPage.lua.
+    { "actionbars", "Aktionsleisten", "Ort, Knöpfe je Reihe, Größe, Abstand, Schrift",
+        function() return ns.ActionBarsPage and ns.ActionBarsPage.Build() end,
+        module = "ActionBars", addons = { "Bartender4", "Dominos", "ElvUI" },
+        areaOf = function(id) return ns.ActionBarsPage and ns.ActionBarsPage.AreaOf(id) end },
     { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
         function() return ns.MeterOptions and ns.MeterOptions:Frame() end ,
         module = "DamageMeterSkin", addons = {} },
