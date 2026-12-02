@@ -17,9 +17,13 @@ end
 local function rgba(r, g, b, a) return { r / 255, g / 255, b / 255, a } end
 
 Theme.color = {
-    -- surfaces, darkest first: pitch (title/status bars), comb (fields, rails), comb2 (content), raise
-    pitch = hex("060402"), comb = hex("0f0a05"), comb2 = hex("171008"), raise = hex("211708"),
-    ridge = hex("2e2110"), ridgeSoft = hex("1e1509"),
+    -- surfaces, darkest first: pitch (title/status bars), comb (fields, rails), comb2 (content), raise.
+    -- Lifted for the game (design revision 02.12.2026, wish: "diesen Metall Ton und Braun Ton von
+    -- Borometer"): DESIGN.md's values (060402, 0f0a05, 171008, 211708, 2e2110, 1e1509) are made for
+    -- an app window on a dark desktop; over the bright game world they read as plain black. Same
+    -- hue (warm brown, about 30 degrees), same order of the steps, each about one step lighter.
+    pitch = hex("0c0804"), comb = hex("17100a"), comb2 = hex("20170c"), raise = hex("2c1f0f"),
+    ridge = hex("3d2c16"), ridgeSoft = hex("291d0f"),
     -- ink: text, ink-soft, dim (smoke), dimmer (ash, carries the 11 pt type)
     text = hex("f4ece1"), inkSoft = hex("d9cdbb"), dim = hex("b3a189"), dimmer = hex("a08d74"),
     inkHi = hex("ffffff"), inkOnGold = hex("180d02"),
@@ -35,8 +39,8 @@ Theme.color = {
     -- washes
     well = rgba(0, 0, 0, 0.34), wellDeep = rgba(0, 0, 0, 0.44),
     tint = rgba(224, 166, 74, 0.12), tintSoft = rgba(224, 166, 74, 0.045), pickWash = rgba(224, 166, 74, 0.18),
-    litEdge = rgba(224, 166, 74, 0.16), ember = rgba(200, 121, 30, 0.16),
-    thumb = hex("3c2c15"),
+    litEdge = rgba(224, 166, 74, 0.26), ember = rgba(200, 121, 30, 0.16),
+    thumb = hex("4f3a1c"),
 }
 
 -- Twelve series colors for abilities (rank 1 is sky blue: gold is never a series color).
@@ -48,13 +52,14 @@ Theme.seriesRest = hex("bcb6b1")
 
 -- Vertical gradients as { top, bottom } (CSS linear-gradient(180deg, top, bottom)).
 Theme.grad = {
-    lift1 = { hex("140d06"), hex("0d0804") },     -- cards
-    lift2 = { hex("1c1309"), hex("120c06") },     -- buttons at rest
-    lift3 = { hex("241809"), hex("180f07") },     -- buttons under the pointer
-    surfOn = { hex("2a1c0c"), hex("1d1308") },    -- active toggle
-    surfTip = { hex("1a1108"), hex("0a0603") },   -- tooltips, menus
+    -- Lifted with the surfaces (02.12.2026, see Theme.color): bronze plates, lighter on top.
+    lift1 = { hex("21170c"), hex("18110a") },     -- cards
+    lift2 = { hex("2b1e0f"), hex("1d140b") },     -- buttons at rest
+    lift3 = { hex("382811"), hex("261a0d") },     -- buttons under the pointer
+    surfOn = { hex("3d2a12"), hex("2a1c0c") },    -- active toggle
+    surfTip = { hex("241a0d"), hex("120c06") },   -- tooltips, menus
     hot = { hex("efc078"), hex("b36d1e") },       -- the hot button: lite -> amber -> hot foot
-    bar = { hex("150e07"), hex("0c0804") },       -- bars, strips
+    bar = { hex("20160b"), hex("140d07") },       -- bars, strips
 }
 
 -- Fonts: Anton for numbers, headings and the word mark; Source Sans 3 (as "Boro Sans", see

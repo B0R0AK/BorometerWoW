@@ -3609,7 +3609,14 @@ test("settings overhaul: groups, moved settings on their new pages, section card
             assert(p.group, "page in a group: " .. p[1])
         end
     end
-    assert(groups == 3, "three groups")
+    assert(groups == 4, "four groups")
+    -- Design revision 02.12.2026: a rail of symbols, the group's pages as a row of switches.
+    St:Open("minimap")
+    assert(#St.GROUPS == 4 and St.rails["Karte und Welt"] and St.rails["Kampf"], "one rail button per group")
+    assert(St.rails["Karte und Welt"].icon.texture:find("nav%-compass"), "the group's symbol")
+    assert(St.surface, "content on its own surface")
+    St:Open("meter")
+    BorometerSettings:Hide()
     -- Every right click on a mover leads to a page that exists.
     for _, id in ipairs({ "Unit_player", "PlayerAuras_buffs", "ActionBar1", "Minimap", "XPBar", "QuestTracker",
         "RaidControl", "Holder_meter", "Holder_micromenu", "Holder_buffs" }) do

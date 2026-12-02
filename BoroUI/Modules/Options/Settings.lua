@@ -12,7 +12,12 @@ local Theme = ns.Theme
 local C = Theme.color
 local R = Theme.radius
 
-local W, H, SIDE, HEAD, PAD = 920, 680, 200, 66, 20
+-- The window's frame follows Borometer's app (design revision 02.12.2026, wish: "mir siehts sehr
+-- aus wie ElvUI"): a title bar and a status bar on pitch, a rail of symbols on the left (one per
+-- group), and the content as one rounded surface with some air to the window's edge. The pages of
+-- a group are a row of switches in the surface's head.
+local W, H, PAD = 786, 700, 20
+local RAIL, TITLE, STATUS, GAP, HEAD = 58, 38, 26, 8, 98
 local frame, title, hint, scroll, body, current
 local navs, built = {}, {}
 
@@ -208,7 +213,7 @@ local function sheet(width)
     return api, f
 end
 
-local CONTENT_W = W - SIDE - PAD * 2 - 14
+local CONTENT_W = W - RAIL - GAP - PAD * 2 - 14
 
 -- The general page: language, interface scale, size of BoroUI's windows.
 local function buildGeneral()
@@ -1297,19 +1302,23 @@ end
 -- and Blizzard's parts. The keys stay what the slash commands, the movers (Core/Mover.lua) and
 -- the module dialogs open.
 PAGES = {
-    { header = "Grundlagen" },
+    { header = "Grundlagen", icon = "gear" },
     { "general", "Allgemein", "Sprache, Skalierung, Größe der BoroUI-Fenster", buildGeneral },
     { "look", "Aussehen", "Schrift, Kontur, Akzentfarbe, Flächen (nach dem Neuladen)", buildLook },
     { "profiles", "Profile", "Profil je Charakter, kopieren, Import und Export", buildProfiles },
     { "modules", "Module", "Teile von BoroUI an- und ausschalten", buildModules },
     { "tools", "Werkzeuge", "Rahmen verschieben, Fenster ziehen, Zauber-IDs, Befehle", buildTools },
-    { header = "Anzeigen" },
+    { header = "Kampf", icon = "bars" },
     { "ownframes", "Einheitenfenster", "BoroUIs Spieler-, Ziel- und Fokusfenster", buildOwnFrames ,
         module = "OwnFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" } },
     { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter", buildAuraLook ,
         module = "PlayerAuras", addons = { "ElvUI" } },
     { "actionbars", "Aktionsleisten", "Ort, Spalten, Größe, Abstand, Schrift", buildActionBars ,
         module = "ActionBars", addons = { "Bartender4", "Dominos", "ElvUI" } },
+    { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
+        function() return ns.MeterOptions and ns.MeterOptions:Frame() end ,
+        module = "DamageMeterSkin", addons = {} },
+    { header = "Karte und Welt", icon = "compass" },
     { "minimap", "Minimap", "Form, Kopfleiste, Knöpfe", function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end ,
         module = "Minimap", addons = { "SexyMap", "BasicMinimap", "ElvUI" } },
     { "worldmap", "Weltkarte", "Dungeon-Eingänge und Wege in andere Gebiete", buildWorldMap,
@@ -1319,10 +1328,7 @@ PAGES = {
     { "chat", "Chat", "Blizzards Chatfenster im BoroUI-Look", buildChat, module = "Skins", addons = {} },
     { "xpbar", "Erfahrungsbalken", "Größe, Text, Farbe", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end ,
         module = "XPBar", addons = {} },
-    { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
-        function() return ns.MeterOptions and ns.MeterOptions:Frame() end ,
-        module = "DamageMeterSkin", addons = {} },
-    { header = "Fenster und Blizzard" },
+    { header = "Fenster und Blizzard", icon = "window" },
     { "windows", "Fenster-Aussehen", "Fläche, Rand, Titel, Kontrast, Quest- und Charakterfenster", buildWindows ,
         module = "Skins", addons = {} },
     { "skins", "Skins", "Jedes Fenster einzeln an- und ausschalten",
@@ -1334,13 +1340,21 @@ PAGES = {
         module = "UnitFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" } },
     { "blizzard", "Blizzard ausblenden", "Greifen, Taschenleiste, Gruppen-Lasche", buildBlizzardParts },
 }
--- The group of each page (for the crumb above the page title).
+-- The group of each page (the rail's symbol and the title above the page switches).
+local GROUPS = {}
 do
     local group
     for _, p in ipairs(PAGES) do
-        if p.header then group = p.header else p.group = group end
+        if p.header then
+            group = { name = p.header, icon = p.icon, pages = {} }
+            GROUPS[#GROUPS + 1] = group
+        else
+            p.group = group.name
+            group.pages[#group.pages + 1] = p
+        end
     end
 end
+Settings.GROUPS = GROUPS  -- tests
 Settings.PAGES = PAGES  -- tests
 Settings.PAGE_W = CONTENT_W  -- width of a page; UI.Foldify makes its cards this wide
 
@@ -1392,7 +1406,7 @@ local function showGate(p, reason, addon)
         -- A card like the sections of a page (redesign 01.12.2026).
         gate = CreateFrame("Frame", nil, body)
         gate:SetSize(CONTENT_W, 200)
-        Theme:Plate(gate, { radius = R.popover, grad = Theme.grad.lift1, ring = C.hairStrong, keepRing = true, lit = true })
+        Theme:Plate(gate, { radius = R.popover, grad = Theme.grad.lift2, ring = C.hair, keepRing = true, lit = true })
         gate.head = Theme:Text(gate, Theme.fs.md, C.text, "labelBold")
         gate.head:SetPoint("TOPLEFT", 16, -14)
         gate.text = Theme:Text(gate, nil, C.inkSoft, "body")
@@ -1438,15 +1452,15 @@ local function refreshNav()
     end
 end
 
-local crumb
+local showGroup  -- below, with the rail
 local function showPage(key)
     local p = page(key) or PAGES[2]
     current = p[1]
     refreshNav()
     for k, nav in pairs(navs) do nav:SetActive(k == current) end
-    title:SetText(L(p[2]))
+    if showGroup then showGroup(p.group, p[1]) end
+    title:SetText(L(p.group or ""))
     hint:SetText(L(p[3]))
-    if crumb then crumb:SetText(p.group and L(p.group):upper() or "") end
     for _, f in pairs(built) do f:Hide() end
     local reason, addon = gateReason(p)
     if reason then showGate(p, reason, addon) return end
@@ -1577,7 +1591,7 @@ end
 
 local function buildSearch(side)
     local UI = ns.UI
-    local box = UI.Input(side, SIDE - 24, "Einstellung suchen")
+    local box = UI.Input(side, 240, "Einstellung suchen")
     local results = CreateFrame("Frame", nil, frame)
     results:SetWidth(380)
     results:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -4)
@@ -1646,37 +1660,34 @@ local function buildSearch(side)
     return box
 end
 
--- Sidebar entry (redesign 01.12.2026): at rest only its label; under the pointer a gold wash;
--- the open page on the surf-on plate with a gold edge on the left and lite ink (the selection
--- carries the gold). Pages that are gated show their label in ash.
-local NAV_H, NAV_STEP = 23, 24
+-- Page switch (design revision 02.12.2026): the pages of a group stand as a row of switches on a
+-- well in the surface's head (DESIGN.md, Umschalter): at rest only the label in smoke; under the
+-- pointer a gold wash; the open page on the surf-on plate with lite ink (the selection carries
+-- the gold). Pages that are gated show their label in ash.
+local NAV_H = 26
 local function navButton(parent, label, key)
     local b = CreateFrame("Button", nil, parent)
-    b:SetSize(SIDE - 24, NAV_H)
-    local on = Theme:Plate(b, { radius = R.nest, grad = Theme.grad.surfOn, ring = C.ctlEdge })
-    local wash = Theme:Plate(b, { radius = R.nest, fill = C.tint, ring = false, base = 1 })
-    local edge = b:CreateTexture(nil, "ARTWORK")
-    edge:SetTexture(Theme.bar)
-    edge:SetWidth(2)
-    edge:SetPoint("TOPLEFT", 0, -5)
-    edge:SetPoint("BOTTOMLEFT", 0, 5)
-    local g = C.gold
-    edge:SetVertexColor(g[1], g[2], g[3], 1)
-    local fs = Theme:Text(b, nil, C.inkSoft, "label")
-    fs:SetPoint("LEFT", 12, 0)
-    fs:SetPoint("RIGHT", -6, 0)
-    fs:SetJustifyH("LEFT")
+    b:SetSize(80, NAV_H)
+    local on = Theme:Plate(b, { radius = R.control, grad = Theme.grad.surfOn, ring = C.ctlEdge, keepRing = true, lit = true })
+    local wash = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = false, base = 1 })
+    local fs = Theme:Text(b, nil, C.dim, "label")
+    fs:SetPoint("CENTER", 0, 0)
     fs:SetText(L(label))
+    -- As wide as its label (the bold one, so the row stands still when the choice changes).
+    Theme:SetRole(fs, "labelBold", C.dim)
+    local tw = fs.GetStringWidth and fs:GetStringWidth() or 0
+    if not tw or tw < 8 then tw = #L(label) * 7 end
+    b.natural = math.floor(tw + 0.5) + 22
+    b:SetWidth(b.natural)
     wash:SetShown(false)
     local active, muted = false, false
     local function ink()
         if active then return C.lite end
-        return muted and C.dimmer or C.inkSoft
+        return muted and C.dimmer or C.dim
     end
     function b:SetActive(state)
         active = state
         on:SetShown(state)
-        edge:SetShown(state)
         Theme:SetRole(fs, state and "labelBold" or "label", ink())
     end
     function b:SetMuted(state)
@@ -1697,17 +1708,53 @@ local function navButton(parent, label, key)
     return b
 end
 
--- A part of the window one step darker (redesign 01.12.2026): a clipping frame over the part holds
--- a plate of the window's full size and radius, so the window's corners stay round and the inner
--- edges are straight (as the title band in Skins/Window.lua). The light edge runs along the top.
-local function windowStep(alpha, lit)
-    local clip = CreateFrame("Frame", nil, frame)
-    clip:SetClipsChildren(true)
-    clip:SetFrameLevel(frame:GetFrameLevel())
-    local inner = CreateFrame("Frame", nil, clip)
-    inner:SetAllPoints(frame)
-    Theme:Plate(inner, { radius = R.surface, fill = C.pitch, alpha = alpha, ring = false, lit = lit, inset = 1 })
-    return clip
+-- Rail button (DESIGN.md, Symbolleiste): 42 x 42, the group's symbol in smoke; under the pointer a
+-- wash and the name as a bubble beside it; the open group on a tint with its symbol in lite ink
+-- and the 3 x 16 edge in gold at the window's left edge.
+local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
+local function railButton(parent, group, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(42, 42)
+    local on = Theme:Plate(b, { radius = R.popover, fill = C.tint, ring = false })
+    local wash = Theme:Plate(b, { radius = R.popover, fill = C.tintSoft, ring = false, base = 1 })
+    wash:SetShown(false)
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture(MEDIA .. "nav-" .. group.icon .. ".tga")
+    icon:SetSize(22, 22)
+    icon:SetPoint("CENTER")
+    local edge = b:CreateTexture(nil, "ARTWORK")
+    edge:SetTexture(Theme.bar)
+    edge:SetSize(3, 16)
+    edge:SetPoint("RIGHT", b, "LEFT", -5, 0)
+    edge:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+    local tip = CreateFrame("Frame", nil, b)
+    tip:SetFrameLevel(b:GetFrameLevel() + 40)
+    tip:SetPoint("LEFT", b, "RIGHT", 10, 0)
+    Theme:Plate(tip, { radius = R.popover, grad = Theme.grad.surfTip, ring = C.hairStrong, keepRing = true, lit = true })
+    local tfs = Theme:Text(tip, nil, C.text, "label")
+    tfs:SetPoint("CENTER")
+    tfs:SetText(L(group.name))
+    local tw = tfs.GetStringWidth and tfs:GetStringWidth() or 0
+    if not tw or tw < 8 then tw = #L(group.name) * 7 end
+    tip:SetSize(tw + 22, 26)
+    tip:Hide()
+    local active = false
+    local function paint(hover)
+        local c = active and C.lite or (hover and C.inkHi or C.dim)
+        icon:SetVertexColor(c[1], c[2], c[3], 1)
+    end
+    function b:SetActive(state)
+        active = state
+        on:SetShown(state)
+        edge:SetShown(state)
+        paint(false)
+    end
+    b:SetScript("OnEnter", function() wash:SetShown(not active) tip:Show() paint(true) end)
+    b:SetScript("OnLeave", function() wash:SetShown(false) tip:Hide() paint(false) end)
+    b:SetScript("OnClick", function() wash:SetShown(false) tip:Hide() onClick() end)
+    b.icon, b.tip = icon, tip
+    b:SetActive(false)
+    return b
 end
 
 local function pixelLine(owner, horizontal)
@@ -1752,103 +1799,112 @@ local function build()
         if OF and OF.IsPreview and OF.IsPreview() then OF.SetPreview(false) end
     end)
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerSettings") end
-    Theme:Plate(frame, { radius = R.surface, grad = Theme.grad.lift1, ring = C.hairStrong, keepRing = true })
+    -- The ground is pitch (title bar, rail and status bar lie on it, the darkest step).
+    Theme:Plate(frame, { radius = R.surface, fill = C.pitch, ring = C.hairStrong, keepRing = true, lit = true })
 
-    -- Steps of the window (redesign 01.12.2026, DESIGN.md: depth through stepped metal, not frames):
-    -- the sidebar darkest, the page head one step lighter, the page body a shallow well under its
-    -- cards, which are the lightest surface.
-    local sideStep = windowStep(0.55, true)
-    sideStep:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    sideStep:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
-    sideStep:SetWidth(SIDE + 1)
-    local headStep = windowStep(0.38, true)
-    headStep:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDE + 1, 0)
-    headStep:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-    headStep:SetHeight(HEAD)
-    local wellStep = windowStep(0.22, false)
-    wellStep:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDE + 1, -HEAD)
-    wellStep:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    -- The content: one rounded surface with some air to the window's edge, a step lighter than
+    -- the ground, with the light edge on top.
+    local surface = CreateFrame("Frame", nil, frame)
+    surface:SetPoint("TOPLEFT", frame, "TOPLEFT", RAIL, -TITLE)
+    surface:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -GAP, STATUS)
+    surface:SetFrameLevel(frame:GetFrameLevel() + 1)
+    Theme:Plate(surface, { radius = R.surface, grad = Theme.grad.lift1, ring = C.hair, keepRing = true, lit = true })
+    Settings.surface = surface
 
-    -- Everything drawn on the window lies on `over`, above the steps; it takes no mouse, so the
+    -- Everything drawn on the window lies on `over`, above the surface; it takes no mouse, so the
     -- window still drags by any free spot.
     local over = CreateFrame("Frame", nil, frame)
     over:SetAllPoints(frame)
     over:SetFrameLevel(frame:GetFrameLevel() + 3)
-    local sideLine = pixelLine(over, false)
-    sideLine:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDE, -1)
-    sideLine:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", SIDE, 1)
     local headLine = pixelLine(over, true)
-    headLine:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDE + 1, -HEAD)
-    headLine:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -HEAD)
+    headLine:SetVertexColor(C.hair[1], C.hair[2], C.hair[3], C.hair[4] or 1)
+    headLine:SetPoint("TOPLEFT", surface, "TOPLEFT", 1, -HEAD)
+    headLine:SetPoint("TOPRIGHT", surface, "TOPRIGHT", -1, -HEAD)
 
-    -- Sidebar: the wordmark, the search and the pages in groups.
+    -- Title bar: the word mark, the search in the middle, on the right reload, Edit Mode, close.
     local side = CreateFrame("Frame", nil, frame)
-    side:SetPoint("TOPLEFT", 1, -1)
-    side:SetPoint("BOTTOMLEFT", 1, 1)
-    side:SetWidth(SIDE - 1)
+    side:SetAllPoints(frame)
     side:SetFrameLevel(frame:GetFrameLevel() + 3)
     local word = Theme:Display(side, "wordmark", C.dim)
-    word:SetPoint("TOPLEFT", 17, -15)
+    word:SetPoint("LEFT", frame, "TOPLEFT", 16, -TITLE / 2)
     word:SetText("BOROUI")
-    local head = Theme:Display(side, "section", C.text)
-    head:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -1)
-    head:SetText(L("Einstellungen"))
     local search = buildSearch(side)
-    search:SetPoint("TOPLEFT", 11, -58)
-    -- Group heads in ash capitals with a hairline running to the edge; a little more room above
-    -- every group but the first.
-    local y = -92
-    local first = true
-    for _, p in ipairs(PAGES) do
-        if p.header then
-            if not first then y = y - 8 end
-            first = false
-            local h = Theme:Text(side, nil, C.dimmer, "hint")
-            h:SetPoint("TOPLEFT", 17, y - 4)
-            h:SetText(L(p.header):upper())
-            local rule = pixelLine(side, true)
-            rule:SetVertexColor(C.hair[1], C.hair[2], C.hair[3], C.hair[4] or 1)
-            rule:SetPoint("LEFT", h, "RIGHT", 8, 0)
-            rule:SetPoint("RIGHT", side, "RIGHT", -14, 0)
-            y = y - 22
-        else
-            local b = navButton(side, p[2], p[1])
-            b:SetPoint("TOPLEFT", 11, y)
+    search:SetPoint("TOP", frame, "TOP", -40, -(TITLE - 24) / 2)
+    local close = UI.Glyph(over, "×", function() frame:Hide() end)
+    close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -(TITLE - 24) / 2)
+    local edit = UI.EditModeButton(over, 96, function() frame:Hide() end)
+    edit:SetPoint("RIGHT", close, "LEFT", -8, 0)
+    local reload = UI.Button(over, "Neu laden", 88, ReloadUI)
+    reload:SetPoint("RIGHT", edit, "LEFT", -6, 0)
+
+    -- Status bar: the profile and the short help on the left, the build on the right.
+    local foot = Theme:Text(side, nil, C.dimmer, "hint")
+    foot:SetPoint("LEFT", frame, "BOTTOMLEFT", 16, STATUS / 2 + 1)
+    foot:SetText(L("/boro help · /rl"))
+    local buildText = Theme:Text(side, nil, C.dimmer, "hint")
+    buildText:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -GAP - 6, STATUS / 2 + 1)
+    buildText:SetText(L("Build %s"):format(ns.build or "?"))
+
+    -- Surface head: the group as the title, its pages as a row of switches on a well, and the
+    -- open page's hint under them.
+    title = Theme:Display(over, "section", C.text)
+    title:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -13)
+    local well = CreateFrame("Frame", nil, surface)
+    well:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD - 3, -39)
+    well:SetSize(100, NAV_H + 4)
+    well:SetFrameLevel(frame:GetFrameLevel() + 3)
+    Theme:Plate(well, { radius = R.nest, fill = C.well, ring = C.hair, keepRing = true })
+    hint = Theme:Text(over, nil, C.dim, "hint")
+    hint:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -77)
+    hint:SetPoint("RIGHT", surface, "RIGHT", -PAD, 0)
+    hint:SetJustifyH("LEFT")
+    for _, g in ipairs(GROUPS) do
+        for _, p in ipairs(g.pages) do
+            local b = navButton(well, p[2], p[1])
+            b:Hide()
             navs[p[1]] = b
-            y = y - NAV_STEP
         end
     end
-    -- Foot: a hairline and the short help.
-    local footLine = pixelLine(side, true)
-    footLine:SetVertexColor(C.hair[1], C.hair[2], C.hair[3], C.hair[4] or 1)
-    footLine:SetPoint("BOTTOMLEFT", side, "BOTTOMLEFT", 14, 34)
-    footLine:SetPoint("BOTTOMRIGHT", side, "BOTTOMRIGHT", -14, 34)
-    local foot = Theme:Text(side, nil, C.dimmer, "hint")
-    foot:SetPoint("BOTTOMLEFT", 16, 13)
-    foot:SetText(L("/boro help · /rl · Build %s"):format(ns.build or "?"))
 
-    -- Page head: the group as a crumb, the title, the hint; on the right reload, Edit Mode, close.
-    local close = UI.Glyph(over, "×", function() frame:Hide() end)
-    close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -10, -(HEAD - 24) / 2)
-    local edit = UI.EditModeButton(over, 96, function() frame:Hide() end)
-    edit:SetPoint("RIGHT", close, "LEFT", -10, 0)
-    local reload = UI.Button(over, "Neu laden", 96, ReloadUI)
-    reload:SetPoint("RIGHT", edit, "LEFT", -6, 0)
-    crumb = Theme:Text(over, nil, C.dimmer, "hint")
-    crumb:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDE + PAD, -12)
-    title = Theme:Display(over, "section", C.text)
-    title:SetPoint("TOPLEFT", crumb, "BOTTOMLEFT", 0, -2)
-    title:SetPoint("RIGHT", reload, "LEFT", -16, 0)
-    title:SetJustifyH("LEFT")
-    hint = Theme:Text(over, nil, C.dim, "hint")
-    hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
-    hint:SetPoint("RIGHT", reload, "LEFT", -16, 0)
-    hint:SetJustifyH("LEFT")
+    -- Rail: one symbol per group; a click opens the page last seen in that group.
+    local rails, lastIn = {}, {}
+    for i, g in ipairs(GROUPS) do
+        local b = railButton(side, g, function() showPage(lastIn[g.name] or g.pages[1][1]) end)
+        b:SetPoint("TOPLEFT", frame, "TOPLEFT", (RAIL - 42) / 2, -TITLE - 4 - (i - 1) * 48)
+        rails[g.name] = b
+    end
+    Settings.rails = rails  -- tests
+    local shownGroup
+    showGroup = function(name, key)
+        lastIn[name] = key
+        if shownGroup == name then return end
+        shownGroup = name
+        local avail = W - RAIL - GAP - PAD * 2 + 6
+        for _, g in ipairs(GROUPS) do
+            rails[g.name]:SetActive(g.name == name)
+            local total = 0
+            for _, p in ipairs(g.pages) do total = total + navs[p[1]].natural end
+            -- A row wider than the surface: every switch gives up the same share.
+            local squeeze = total + 4 > avail and (total + 4 - avail) / #g.pages or 0
+            local x = 2
+            for _, p in ipairs(g.pages) do
+                local b = navs[p[1]]
+                b:SetShown(g.name == name)
+                if g.name == name then
+                    b:SetWidth(b.natural - squeeze)
+                    b:ClearAllPoints()
+                    b:SetPoint("LEFT", well, "LEFT", x, 0)
+                    x = x + b.natural - squeeze
+                end
+            end
+            if g.name == name then well:SetWidth(x + 2) end
+        end
+    end
 
     -- Scrolling body: mouse wheel, and a thin thumb in smoke on the right.
     scroll = CreateFrame("ScrollFrame", nil, frame)
-    scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDE + PAD, -HEAD - 14)
-    scroll:SetPoint("BOTTOMRIGHT", -PAD - 8, 14)
+    scroll:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -HEAD - 12)
+    scroll:SetPoint("BOTTOMRIGHT", surface, "BOTTOMRIGHT", -PAD - 6, 10)
     scroll:SetFrameLevel(frame:GetFrameLevel() + 3)
     body = CreateFrame("Frame", nil, scroll)
     body:SetSize(CONTENT_W, 1)

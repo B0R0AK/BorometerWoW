@@ -664,8 +664,9 @@ end
 function UI.SectionCard(parent, headH)
     local card = CreateFrame("Frame", nil, parent)
     card:SetSize(10, headH)
-    card.plate = Theme:Plate(parent, { anchor = card, radius = R.popover, grad = Theme.grad.lift1,
-        ring = C.hairStrong, keepRing = true })
+    -- One step lighter than the surface they lie on (design revision 02.12.2026), a quiet hairline.
+    card.plate = Theme:Plate(parent, { anchor = card, radius = R.popover, grad = Theme.grad.lift2,
+        ring = C.hair, keepRing = true })
     local band = CreateFrame("Frame", nil, parent)
     band:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
     band:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, 0)
@@ -675,7 +676,7 @@ function UI.SectionCard(parent, headH)
     inner:SetAllPoints(card)
     -- No light edge in the band: under the card's ring it read as a second, shorter top line
     -- (tested 01.12.2026).
-    Theme:Plate(inner, { radius = R.popover, fill = C.pitch, alpha = 0.42, ring = false, inset = 1 })
+    Theme:Plate(inner, { radius = R.popover, fill = C.pitch, alpha = 0.22, ring = false, inset = 1 })
     local line = inner:CreateTexture(nil, "ARTWORK")
     line:SetTexture(Theme.bar)
     local c = C.hair
