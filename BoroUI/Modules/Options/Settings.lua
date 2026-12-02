@@ -777,12 +777,13 @@ local function buildOwnFrames()
     local start = ns.Config:Get("ownframes").enabled
     local function px(v) return ("%d\194\160px"):format(v) end
 
-    s.section("BoroUI-Einheitenfenster", "Spieler, Ziel, Ziel des Ziels, Fokus: fünf Designs, Klassenfarbe, Absorbschild")
+    s.section("BoroUI-Einheitenfenster", "Spieler, Ziel, Ziel des Ziels, Fokus: sieben Designs, Klassenfarbe, Absorbschild")
     local on = s.check("Eigene Einheitenfenster (Blizzards aus)", cfgGet("ownframes", "enabled"), cfgSet("ownframes", "enabled"))
     on.Refresh0 = on.Refresh
     function on:Refresh() self:Refresh0(ns.Config:Get("ownframes").enabled ~= start and L("nach /reload") or nil) end
     s.row("Design", UI.Choice(f, { { "flat", "Flach" }, { "portrait", "Mit Porträt" }, { "metal", "Glühendes Metall" },
-        { "glass", "Glas" }, { "compact", "Kompakt" } }, cfgGet("ownframes", "style"), cfgSet("ownframes", "style"), apply))
+        { "glass", "Glas" }, { "compact", "Kompakt" }, { "round", "Rund" }, { "blizzard", "Blizzard" } },
+        cfgGet("ownframes", "style"), cfgSet("ownframes", "style"), apply))
     s.row("Lebenstext", UI.Choice(f, { { "percent", "Prozent" }, { "value", "Zahl" }, { "both", "Beides" },
         { "none", "Aus" } }, cfgGet("ownframes", "text"), cfgSet("ownframes", "text"), apply))
     -- Preview: all frames show with the player's values, so they can be set up without a target
@@ -910,6 +911,15 @@ local function buildOwnFrames()
         apply, typed))
     s.row("Kraftbalken", UI.Stepper(f, function() return fc().power end, function(v) fc().power = v end, 0, 40, 1,
         function(v) return v == 0 and L("Aus") or px(v) end, apply, typed))
+    -- Design "Blizzard" (Styles.lua, 02.12.2026): fixed sizes; the note says so while it is chosen.
+    local fixedNote = s.note("")
+    s.skip(16)
+    local refreshFixed = s.refresh
+    function s.refresh()
+        refreshFixed()
+        local note = OF.FixedSizeNote and OF.FixedSizeNote()
+        fixedNote:SetText(note and L(note) or "")
+    end
     local function fg(k) return function() return fc()[k] end end
     local function fs_(k) return function(v) fc()[k] = v end end
     s.check("Name", fg("showName"), fs_("showName"), apply)

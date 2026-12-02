@@ -48,7 +48,7 @@ local function place()
     else
         holder:SetPoint("TOP", cast or f, "BOTTOM", 0, -4)
     end
-    holder:SetSize(math.max(40, OF.FrameConfig("player").width or 200), 4)
+    holder:SetSize(math.max(40, OF.Geometry and OF.Geometry("player").w or OF.FrameConfig("player").width or 200), 4)
     busy = true
     container:ClearAllPoints()
     if above then

@@ -1182,3 +1182,5 @@ T["Blizzards Leisten (Combopunkte, Runen, Heilige Kraft, Totems …) am Spielerf
 T["Klassenressourcen und Totems zeigen"] = "Show class resources and totems"
 T["Unter dem Spielerfenster"] = "Below the player frame"
 T["Über dem Spielerfenster"] = "Above the player frame"
+T["Spieler, Ziel, Ziel des Ziels, Fokus: sieben Designs, Klassenfarbe, Absorbschild"] = "Player, target, target of target, focus: seven designs, class colour, absorb shield"
+T["Design Blizzard: feste Größe wie Blizzards Fenster; Breite, Lebens- und Kraftbalken wirken hier nicht, die Skalierung schon."] = "Design Blizzard: fixed size like Blizzard's frames; width, health and power bar do not apply here, the scale does."

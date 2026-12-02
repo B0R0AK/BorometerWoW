@@ -89,6 +89,8 @@ Modules\ActionBars\ActionBars.lua
 Modules\QuestTracker\QuestTracker.lua
 Modules\Auras\DispelLook.lua
 Modules\OwnFrames\OwnFrames.lua
+Modules\OwnFrames\Styles.lua
+Modules\OwnFrames\StyleBlizzard.lua
 Modules\OwnFrames\CastBar.lua
 Modules\OwnFrames\GroupAuras.lua
 Modules\OwnFrames\DispelGlow.lua

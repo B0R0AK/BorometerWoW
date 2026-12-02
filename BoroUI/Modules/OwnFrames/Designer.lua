@@ -126,19 +126,25 @@ local function frameHeight(o)
     if OF.Geometry then return OF.Geometry(current, o).h end
     return o.health + ((o.power or 0) > 0 and (o.power + 1) or 0) + 4
 end
+-- The real frame's width: the setting, or Blizzard's fixed width in the design "Blizzard".
+local function frameWidth(o)
+    o = o or settings()
+    if OF.Geometry then return OF.Geometry(current, o).w end
+    return o.width
+end
 
 local function placeOf(key)
     local e = entry(key)
     if e and e.x then return e.x, e.y end
     local ic = iconOf(key)
-    if ic then return OF.IconDefault(ic, settings().width, frameHeight(settings())) end
-    if SLOT_INDEX[key] then return OF.TextDefault(SLOT_INDEX[key], settings().width, frameHeight(settings())) end
+    if ic then return OF.IconDefault(ic, frameWidth(), frameHeight(settings())) end
+    if SLOT_INDEX[key] then return OF.TextDefault(SLOT_INDEX[key], frameWidth(), frameHeight(settings())) end
     if BAR[key] then
-        local x, y = OF.BarDefault(key, settings().width, frameHeight(settings()))
+        local x, y = OF.BarDefault(key, frameWidth(), frameHeight(settings()))
         return x, y
     end
     if AURA[key] then
-        local x, y = OF.AuraDefault(key, settings().width, frameHeight(settings()))
+        local x, y = OF.AuraDefault(key, frameWidth(), frameHeight(settings()))
         return x, y
     end
     -- Measured on the real frame only when all four edges are known (a hidden text has none;
@@ -156,7 +162,7 @@ local function placeOf(key)
         end
     end
     -- Defaults inside the frame, also for narrow tiles (tested 01.12.2026: texts lay outside).
-    local w = settings().width
+    local w = frameWidth()
     local defaults = { name = { 6, -6 }, health = { math.max(6, w - 50), -6 }, level = { math.max(6, w - 22), -6 },
         power = { 6, -(settings().health - 4) } }
     return defaults[key][1], defaults[key][2]
@@ -181,7 +187,7 @@ end
 -- Width and height of a bar element.
 local function barSize(key)
     local e = entry(key)
-    local _, _, w, h = OF.BarDefault(key, settings().width, frameHeight(settings()))
+    local _, _, w, h = OF.BarDefault(key, frameWidth(), frameHeight(settings()))
     return (e and e.w) or w, (e and e.h) or h
 end
 
@@ -237,7 +243,8 @@ local function drawPreview()
     local powerH = g.power
     local h = g.h
     -- Fit the frame and every shown element into the canvas (elements may sit outside the frame).
-    local left, top, right, bottom = 0, 0, o.width, -h
+    local fw = g.w
+    local left, top, right, bottom = 0, 0, fw, -h
     for _, el in ipairs(ELEMENTS) do
         if present(el) then
             local ok, x, y = pcall(placeOf, el.key)
@@ -250,26 +257,29 @@ local function drawPreview()
     end
     local bw, bh = right - left, top - bottom
     scale = math.max(0.6, math.min(3, (CANVAS_W - 30) / bw, (CANVAS_H - 24) / bh))
-    preview:SetSize(o.width * scale, h * scale)
+    preview:SetSize(fw * scale, h * scale)
     preview:ClearAllPoints()
     preview:SetPoint("TOPLEFT", canvas, "TOPLEFT", (CANVAS_W - bw * scale) / 2 - left * scale,
         -((CANVAS_H - bh * scale) / 2) - top * scale)
     preview.health:ClearAllPoints()
     preview.health:SetPoint("TOPLEFT", g.barX * scale, g.barY * scale)
-    preview.health:SetSize(g.barW * scale, o.health * scale)
+    preview.health:SetSize(g.barW * scale, g.health * scale)
     preview.power:SetShown(powerH > 0)
     preview.power:ClearAllPoints()
-    preview.power:SetPoint("TOPLEFT", preview.health, "BOTTOMLEFT", 0, -scale)
-    preview.power:SetSize(g.barW * scale, math.max(1, powerH) * scale)
+    preview.power:SetPoint("TOPLEFT", g.powerX * scale, g.powerY * scale)
+    preview.power:SetSize(g.powerW * scale, math.max(1, powerH) * scale)
     if preview.portrait then
         preview.portrait:SetShown(g.portrait > 0)
         if g.portrait > 0 then
-            local side = math.max(1, g.portrait - g.pad * 2 - 2)
+            local side = math.max(1, g.portraitSize)
             preview.portrait:ClearAllPoints()
-            preview.portrait:SetPoint("TOPLEFT", (g.pad + 1) * scale, -(g.pad + 1) * scale)
+            preview.portrait:SetPoint("TOPLEFT", g.portraitX * scale, g.portraitY * scale)
             preview.portrait:SetSize(side * scale, side * scale)
         end
     end
+    -- Round and Blizzard designs (Styles.lua): a round portrait, Blizzard's art and a note that
+    -- this design has a fixed size.
+    if OF.StylePreview then ns.Debug.Guard("Designer", OF.StylePreview, preview, g, scale) end
     for _, el in ipairs(ELEMENTS) do
         local on = present(el)
         boxes[el.key]:SetShown(on)
@@ -476,7 +486,7 @@ local function build()
     Theme:Plate(canvas, { radius = Theme.radius.nest, fill = C.wellDeep, ring = C.hair, keepRing = true })
     preview = CreateFrame("Frame", nil, canvas)
     preview:SetPoint("CENTER")
-    Theme:Plate(preview, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.9 })
+    preview.plate = Theme:Plate(preview, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.9 })
     preview.health = preview:CreateTexture(nil, "ARTWORK")
     preview.health:SetTexture(Theme.bar)
     preview.health:SetVertexColor(C.pos[1] * 0.7, C.pos[2] * 0.7, C.pos[3] * 0.7, 1)
@@ -1115,7 +1125,7 @@ end
 function D.Snap(key, x, y, b)
     if not snapOn then return x, y end
     local o = settings()
-    local fw, fh = o.width, frameHeight(o)
+    local fw, fh = frameWidth(o), frameHeight(o)
     local w, h = (b:GetWidth() or 0) / scale, (b:GetHeight() or 0) / scale
     local function near(v, list)
         for _, c in ipairs(list) do if math.abs(v - c) <= SNAP then return math.floor(c + 0.5), true end end
@@ -1132,7 +1142,7 @@ end
 function D.Align(where)
     if not picked or not boxes[picked] then return end
     local o = settings()
-    local fw, fh = o.width, frameHeight(o)
+    local fw, fh = frameWidth(o), frameHeight(o)
     local b = boxes[picked]
     local w, h = (b:GetWidth() or 0) / scale, (b:GetHeight() or 0) / scale
     local e = entry(picked, true)

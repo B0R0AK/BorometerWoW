@@ -3620,6 +3620,120 @@ test("unit frames phase A: geometry of designs shared with the designer, aura ro
     assert(cont.parent == holder.auraHolder, "under BoroUI's frame")
 end)
 
+test("unit frames phase B: designs round and Blizzard, switched there and back without a reload", function()
+    local OF = ns.OwnFramesModule
+    local c = ns.Config:Get("ownframes")
+    local style = c.style
+    local f, t, boss = BorometerUnit_player, BorometerUnit_target, BorometerUnit_boss1
+    local shape = ns.Theme.shape[5]
+    -- Round: a circle portrait larger than the bars, a metal ring, round ends on fill and lane.
+    c.style = "round"
+    OF:Apply()
+    local g = OF.Geometry("player")
+    assert(g.round and g.portrait > 0 and g.portraitSize > g.health, "round portrait larger than the bars")
+    assert(f.h == g.h and f.portrait.shown, "frame height from the geometry, portrait shown")
+    local r = f.roundParts
+    assert(r and f.portrait.masks and f.portrait.masks[r.mask], "circle mask on the portrait")
+    assert(r.rim.shown and r.gap.shown, "metal ring")
+    assert(f.health.barTexture == shape.fill and f.health:GetStatusBarTexture().slice[1] == shape.margin, "round fill")
+    assert(f.health.lane.texture == shape.fill and f.health.lane.slice[1] == shape.margin, "round lane")
+    assert(f.plate.fill.shown == false and f.spark.shown == false, "no plate, no straight light edge")
+    local gt = OF.Geometry("target")
+    assert(gt.mirror and gt.portraitX > gt.barX, "target: portrait on the right, like Blizzard's")
+    assert(OF.Geometry("tot").portrait > 0, "small frames round too")
+    -- Party tiles keep the flat look.
+    c.partyStyle = "tiles"
+    assert(not OF.Geometry("party1").round, "tiles stay flat")
+    c.partyStyle = "list"
+    assert(OF.Geometry("party1").round, "the party list is round")
+
+    -- Blizzard: fixed geometry, Blizzard's art, bar atlases and masks.
+    c.style = "blizzard"
+    local fp = OF.FrameConfig("player")
+    local w0 = fp.width
+    fp.width = 400
+    OF:Apply()
+    g = OF.Geometry("player")
+    assert(g.fixed and g.w == 232 and g.h == 100, "Blizzard's player size")
+    assert(f.w == 232 and f.h == 100, "width setting ignored: " .. tostring(f.w))
+    fp.width = w0
+    local z = f.bz
+    assert(z and z.on and z.art.shown and z.art.atlas == "UI-HUD-UnitFrame-Player-PortraitOn", "player frame art")
+    assert(z.healthMask.atlas == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Mask", "health mask atlas")
+    assert(f.health:GetStatusBarTexture().masks[z.healthMask] and f.health.lane.masks[z.healthMask], "health fill and lane masked")
+    assert(f.absorb:GetStatusBarTexture().masks[z.healthMask], "shield masked too")
+    assert(f.power:GetStatusBarTexture().masks[z.powerMask], "power masked")
+    assert(z.powerMask.atlas == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana-Mask", "mana mask atlas")
+    assert(f.portrait.masks[z.portraitMask] and z.portraitMask.atlas == "UI-HUD-UnitFrame-Player-Portrait-Mask", "portrait mask")
+    assert(not f.portrait.masks[r.mask] and not r.rim.shown, "round dressing undone")
+    assert(f.health:GetStatusBarTexture().slice[1] == 0, "round slices undone")
+    assert(f.health.barTexture == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Status", "white status fill, tinted")
+    assert(f.name.fontObject == GameFontNormalSmall, "Blizzard's font")
+    -- Power: a secret type keeps mana; a plain one takes Blizzard's atlas for it.
+    assert(f.power.barTexture == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana", "secret power type: mana atlas")
+    local oldType, oldRage = UnitPowerType, PowerBarColor.RAGE
+    UnitPowerType = function() return 1, "RAGE" end
+    PowerBarColor.RAGE = { r = 1, g = 0, b = 0, atlasElementName = "Rage" }
+    OF.PowerLook(f, "player")
+    assert(f.power.barTexture == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Rage" and f.power.color[1] == 1
+        and f.power.color[2] == 1, "rage atlas, untinted")
+    UnitPowerType, PowerBarColor.RAGE = oldType, oldRage
+    -- Fixed colour mode: Blizzard's green fill, white tint.
+    c.colorMode = "fixed"
+    OF:Apply()
+    assert(f.health.barTexture == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health" and f.health.color[2] == 1, "green fill")
+    c.colorMode = nil
+    OF:Apply()
+    -- Target: its own art, circle mask, classification (the stub says elite) puts the gold dragon on.
+    local tz = t.bz
+    assert(tz.art.atlas == "UI-HUD-UnitFrame-Target-PortraitOn" and tz.portraitMask.atlas == "CircleMask", "target art")
+    OF.UpdateStyle(t)
+    assert(tz.boss.shown and tz.boss.atlas == "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold", "elite: gold frame")
+    local oldClass = UnitClassification
+    UnitClassification = function() return S.secret("class") end
+    OF.UpdateStyle(t)  -- must not compare the secret
+    assert(not tz.boss.shown and tz.art.atlas == "UI-HUD-UnitFrame-Target-PortraitOn", "secret: plain frame")
+    UnitClassification = function() return "rare" end
+    OF.UpdateStyle(t)
+    assert(tz.art.atlas == "UI-HUD-UnitFrame-Target-Rare-PortraitOn" and tz.star.shown, "rare frame and star")
+    UnitClassification = oldClass
+    -- Boss: cut to its visible part, no portrait; target of target: Blizzard's small frame.
+    assert(boss.w == 150 and boss.h == 60 and boss.portrait.shown == false, "boss without portrait")
+    assert(boss.bz.art.atlas == "UI-HUD-UnitFrame-Target-Boss-Small-PortraitOff", "boss art")
+    assert(BorometerUnit_tot.w == 120 and BorometerUnit_tot.bz.art.atlas == "UI-HUD-UnitFrame-TargetofTarget-PortraitOn", "tot art")
+    assert(BorometerUnit_party1.bz.art.atlas == "UI-HUD-UnitFrame-Party-PortraitOn", "party art")
+    -- Threat: Blizzard's glow atlas instead of the rings.
+    S.threat = 3
+    OF.UpdateThreat(f)
+    assert(f.threatEdge.shown and z.flash.shown and z.flash.atlas == "UI-HUD-UnitFrame-Player-PortraitOn-InCombat", "threat glow")
+    S.threat = nil
+    OF.UpdateThreat(f)
+    -- Preview and designer preview draw without errors; the note on the fixed size shows.
+    assert(OF.SetPreview(true), "preview in Blizzard's design")
+    assert(boss.shown and boss.bz.on, "boss shows in the preview")
+    OF.SetPreview(false)
+    local canvas = CreateFrame("Frame")
+    local pv = CreateFrame("Frame", nil, canvas)
+    pv.portrait = pv:CreateTexture()
+    OF.StylePreview(pv, OF.Geometry("player"), 2)
+    assert(pv.art.shown and pv.art.atlas == "UI-HUD-UnitFrame-Player-PortraitOn", "designer: Blizzard's art")
+    assert(pv.note.shown and (pv.note.text:find("feste Größe") or pv.note.text:find("fixed size")), "designer: fixed size note")
+    OF.Designer.Open()
+    local win = OF.Designer._state()
+    win:Hide()
+
+    -- Back to flat: everything of both designs undone.
+    c.style = style
+    OF:Apply()
+    assert(not z.on and not z.art.shown and not z.flash.shown, "Blizzard's art gone")
+    assert(not f.health:GetStatusBarTexture().masks[z.healthMask] and not f.portrait.masks[z.portraitMask], "masks removed")
+    assert(f.plate.fill.shown ~= false and f.spark.shown, "plate and light edge back")
+    assert(f.w == OF.FrameConfig("player").width, "width setting again")
+    assert(f.name.tc[1] == ns.Theme.color.text[1], "BoroUI's name colour back")
+    OF.StylePreview(pv, OF.Geometry("player"), 2)
+    assert(not pv.art.shown and not pv.note.shown, "designer note gone")
+end)
+
 test("unit frames phase A: offline clears on reconnect, group aura size live, timer bar without spell", function()
     local OF = ns.OwnFramesModule
     local f = OF.GetFrame("party1")

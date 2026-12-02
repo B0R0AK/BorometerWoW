@@ -98,7 +98,7 @@ function OF.LayoutTexts(f, o)
     local h = f:GetHeight() or o.health
     for i, key in ipairs(SLOTS) do
         local fs, e = f.texts[key], slot(o, key)
-        local x, y = OF.TextDefault(i, o.width, h)
+        local x, y = OF.TextDefault(i, f:GetWidth() or o.width, h)
         if type(e) == "table" and e.x then x, y = e.x, e.y end
         fs:ClearAllPoints()
         fs:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)

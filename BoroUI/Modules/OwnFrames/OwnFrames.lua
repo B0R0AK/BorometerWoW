@@ -244,8 +244,11 @@ local function updatePower(f)
     if not f.power then return end
     f.power:SetMinMaxValues(0, UnitPowerMax(u))
     f.power:SetValue(UnitPower(u))
-    local c = cfg().powerColor == "accent" and C.amber or powerColor(u)
-    f.power:SetStatusBarColor(c[1], c[2], c[3])
+    -- Blizzard's design: Blizzard's bar atlas per power type, untinted (Styles.lua).
+    if not (M.PowerLook and M.PowerLook(f, u)) then
+        local c = cfg().powerColor == "accent" and C.amber or powerColor(u)
+        f.power:SetStatusBarColor(c[1], c[2], c[3])
+    end
     if f.powerText and f.powerText:IsShown() then
         f.powerText:SetText(AbbreviateLargeNumbers and AbbreviateLargeNumbers(UnitPower(u)) or "")
     end
@@ -277,6 +280,8 @@ local function updateThreat(f)
     local c = f.threatColor
     c[1], c[2], c[3], c[4] = r, g, b, 1
     for _, p in ipairs(edge.plates) do p:SetRing(c) end
+    -- Blizzard's design shows Blizzard's glow atlas instead of the rings (Styles.lua).
+    if edge.flash then edge.flash:SetVertexColor(r, g, b, 1) end
     edge:Show()
 end
 M.UpdateThreat = updateThreat
@@ -330,6 +335,8 @@ local function updateAll(f)
     local level = UnitLevel(u)
     if plain(level) and level <= 0 then f.level:SetText("??") else f.level:SetText(level) end
     local c = healthColor(u)
+    -- Blizzard's design: its green fill stays untinted in the fixed colour mode (Styles.lua).
+    if M.HealthTint then c = M.HealthTint(f, c) end
     f.health:SetStatusBarColor(c[1], c[2], c[3])
     if colorMode() == "gradient" then f.health:GetStatusBarTexture():SetVertexColor(1, 1, 1, 1) end
     if f.portrait and f.portrait:IsShown() and SetPortraitTexture then SetPortraitTexture(f.portrait, u) end
@@ -346,6 +353,8 @@ local function updateAll(f)
     if M.UpdatePrivate then M.UpdatePrivate(f) end
     if M.DispelGlow and M.DispelGlow.Refresh then M.DispelGlow.Refresh(f) end
     if M.UpdateStatus then M.UpdateStatus(f) end
+    -- Blizzard's design: frame art by classification (elite, rare, boss).
+    if M.UpdateStyle then M.UpdateStyle(f) end
     updateState(f)
 end
 
@@ -405,32 +414,80 @@ local STYLES = {
     metal = { pad = 5, alpha = 1, lane = 1, head = true, metal = true, nameDisplay = true },
     glass = { pad = 2, alpha = 0.35, lane = 0.35, head = true, hpInHead = true, ring = C.hair },
     compact = { pad = 1, alpha = 0.9, lane = 1, ring = false },
+    -- Phase B (wish 02.12.2026: "Runde Frames? Blizzard Skin?"), drawn by Styles.lua:
+    --   round: a round portrait in a metal ring beside bars with round ends, no plate;
+    --   blizzard: Blizzard's frame art, bar atlases and masks in Blizzard's fixed geometry.
+    round = { pad = 0, alpha = 0, lane = 1, ring = false, round = true },
+    blizzard = { pad = 0, alpha = 0, lane = 1, ring = false, blizzard = true },
 }
 M.STYLES = STYLES
 local function styleOf() return STYLES[cfg().style] or STYLES.flat end
+-- The design of one frame: party tiles keep the flat look in round and Blizzard (a tile has no
+-- portrait place, and Blizzard has no tile art).
+local function styleFor(key)
+    local S = styleOf()
+    if (S.round or S.blizzard) and key and key:find("^party") and cfg().partyStyle == "tiles" then return STYLES.flat end
+    return S
+end
+M.StyleFor = styleFor
 
 -- Geometry of a frame from its settings and the design: one place for the real frames and the
 -- designer's preview (02.12.2026: the preview had no inner margin, head line or portrait).
 -- key: a frame key, also "party" and "boss" of the designer.
+-- Fields: w, h (frame), barX/barY/barW and health (health bar), powerX/powerY/powerW and power
+-- (power bar, 0 = none), portrait (its column width, 0 = none) with portraitX/Y/Size, pad, head,
+-- size (text), small; fixed = true when the design ignores width and heights (Blizzard).
 function M.Geometry(key, o)
     o = o or M.FrameConfig(key)
-    local S = styleOf()
+    local S = styleFor(key)
+    if S.blizzard and M.BlizzardGeometry then
+        local g = M.BlizzardGeometry(key, o)
+        if g then return g end
+    end
     local small = key == "tot" or key == "pet"
     local powerH = o.power > 0 and math.min(o.power, S.powerMax or o.power) or 0
     local hasPower = powerH > 0 and key ~= "tot"
     local size = math.max(10, math.min(15, o.health - 8))
+    if S.round then
+        -- Round: the portrait is a circle somewhat larger than the bars (they sit centred beside
+        -- it), in a 3 px metal ring; target and focus carry it on the right, like Blizzard's.
+        local sep = 2
+        local barsH = o.health + (hasPower and (powerH + sep) or 0)
+        local ring = 3
+        local d = barsH + (small and 6 or 12)
+        local outer = d + ring * 2
+        local mirror = key == "target" or key == "focus"
+        local gap = 5
+        local barW = math.max(1, o.width - outer - gap)
+        local barX = mirror and 0 or (outer + gap)
+        local barY = -math.floor((outer - barsH) / 2 + 0.5)
+        return { w = o.width, h = outer, pad = 0, head = 0, portrait = outer, power = hasPower and powerH or 0,
+            health = o.health, size = size, small = small, barX = barX, barY = barY, barW = barW,
+            powerX = barX, powerY = barY - o.health - sep, powerW = barW, round = true, mirror = mirror,
+            portraitX = mirror and (o.width - outer + ring) or ring, portraitY = -ring, portraitSize = d }
+    end
     local headH = (S.head and not small) and (size + 8) or 0
     local barsH = o.health + (hasPower and (powerH + 1) or 0)
     local pw = (S.portrait and not small) and (barsH + S.pad * 2 + headH) or 0
     local shift = pw > 0 and (pw - S.pad + 2) or 0
+    local barX, barY, barW = S.pad + shift, -S.pad - headH, math.max(1, o.width - S.pad * 2 - shift)
     return { w = o.width, h = headH + barsH + S.pad * 2, pad = S.pad, head = headH, portrait = pw,
         power = hasPower and powerH or 0, health = o.health, size = size, small = small,
-        barX = S.pad + shift, barY = -S.pad - headH, barW = math.max(1, o.width - S.pad * 2 - shift) }
+        barX = barX, barY = barY, barW = barW, powerX = barX, powerY = barY - o.health - 1, powerW = barW,
+        portraitX = S.pad + 1, portraitY = -S.pad - 1, portraitSize = math.max(1, pw - S.pad * 2 - 2) }
+end
+
+-- Colour of the lane (the empty part of the bars), also for the round design's lanes.
+local LOSS = { 0.32, 0.08, 0.06 }
+function M.LaneColor()
+    local c0 = cfg()
+    return (c0.lane == "custom" and type(c0.laneRGB) == "table" and c0.laneRGB) or (c0.lane == "pitch" and C.pitch)
+        or (c0.lane == "loss" and LOSS) or C.comb
 end
 
 -- Layout of one frame from its settings (out of combat: the frame is protected).
 local function layout(f)
-    local o, S = M.FrameConfig(f.key), styleOf()
+    local o, S = M.FrameConfig(f.key), styleFor(f.key)
     local g = M.Geometry(f.key, o)
     local small = g.small
     local powerH = g.power
@@ -438,7 +495,7 @@ local function layout(f)
     local size = g.size
     local headH = g.head
     local pw = g.portrait
-    f:SetSize(o.width, g.h)
+    f:SetSize(g.w, g.h)
     -- Scale per frame, 50-200 % (wish 01.12.2026). Party and boss rows hang at their group's
     -- anchor (offsets scale with them); single frames keep their centre on screen.
     local scale = math.max(0.5, math.min(2, o.scale or 1))
@@ -455,8 +512,7 @@ local function layout(f)
     f.plate:SetRing(S.ring == false and { 0, 0, 0, 0 } or (S.ring or C.hairStrong))
     -- Lane (the empty part of the bars) and bar texture from the colour settings.
     local c0 = cfg()
-    local laneC = (c0.lane == "custom" and type(c0.laneRGB) == "table" and c0.laneRGB) or (c0.lane == "pitch" and C.pitch)
-        or (c0.lane == "loss" and { 0.32, 0.08, 0.06 }) or C.comb
+    local laneC = M.LaneColor()
     local function path(key) return ns.Look and ns.Look.BarPath and ns.Look:BarPath(key) or Theme.bar end
     local tex = path(c0.barTexture)
     local laneTex = path(c0.laneTexture)
@@ -496,22 +552,23 @@ local function layout(f)
     f.portraitPlate:SetShown(pw > 0)
     if pw > 0 then
         f.portrait:ClearAllPoints()
-        f.portrait:SetPoint("TOPLEFT", S.pad + 1, -S.pad - 1)
-        f.portrait:SetSize(pw - S.pad * 2 - 2, pw - S.pad * 2 - 2)
+        f.portrait:SetPoint("TOPLEFT", g.portraitX, g.portraitY)
+        f.portrait:SetSize(g.portraitSize, g.portraitSize)
     end
 
+    -- Health and power from the shared geometry (all designs; Blizzard's has fixed numbers).
+    local healthH = g.health
     f.health:ClearAllPoints()
-    f.health:SetPoint("TOPLEFT", S.pad + (pw > 0 and (pw - S.pad + 2) or 0), -S.pad - headH)
-    f.health:SetPoint("TOPRIGHT", -S.pad, -S.pad - headH)
-    f.health:SetHeight(o.health)
+    f.health:SetPoint("TOPLEFT", g.barX, g.barY)
+    f.health:SetSize(g.barW, healthH)
     -- The absorb bar spans the health bar's width (fixed numbers: the bar holds secret values,
     -- its size is not read back).
     local barW = g.barW
     f.absorb:SetWidth(barW)
-    f.absorb:SetHeight(o.health)
+    f.absorb:SetHeight(healthH)
     f.predict = cfg().healPrediction ~= false and f.calc ~= nil
     for _, b in ipairs({ f.myHeal, f.otherHeal, f.healAbsorb }) do
-        b:SetSize(barW, o.health)
+        b:SetSize(barW, healthH)
         b:SetShown(f.predict)
     end
     f.absorb:ClearAllPoints()
@@ -535,9 +592,8 @@ local function layout(f)
     if f.power then
         f.power:SetShown(hasPower)
         f.power:ClearAllPoints()
-        f.power:SetPoint("TOPLEFT", f.health, "BOTTOMLEFT", 0, -1)
-        f.power:SetPoint("TOPRIGHT", f.health, "BOTTOMRIGHT", 0, -1)
-        f.power:SetHeight(math.max(1, powerH))
+        f.power:SetPoint("TOPLEFT", g.powerX, g.powerY)
+        f.power:SetSize(g.powerW, math.max(1, powerH))
     end
 
     -- Texts: in the bar (flat, portrait, compact), the name above it (metal), all above it (glass).
@@ -600,6 +656,9 @@ local function layout(f)
         f.powerText:SetShown(showP and true or false)
         f.powerText:SetFont(Theme.bodyBold, math.max(8, math.min(12, powerH - 1)), Theme:Flags("OUTLINE"))
     end
+    -- Round and Blizzard designs (Styles.lua): plates, portrait masks, bar shapes, Blizzard's art
+    -- and fonts; also undoes them after a switch. Before the designer's entries, which win.
+    if M.LayoutStyle then M.LayoutStyle(f, o, g, S) end
     -- Designer (docs/vorhaben/2026-12-01-einheitenfenster-designer.md): an element with its own
     -- entry sits at x, y from the frame's top left, in its own size, shown or not; the layout
     -- above stays for elements without an entry.
@@ -615,7 +674,7 @@ local function layout(f)
                     if font then fs:SetFont(font, e.size, flags) end
                 end
                 if key == "name" then
-                    fs:SetWidth(e.w or math.max(20, o.width - 12))
+                    fs:SetWidth(e.w or math.max(20, g.w - 12))
                     fs:SetJustifyH(e.justify or "LEFT")
                 end
                 if e.show ~= nil then fs:SetShown(e.show and true or false) end
@@ -646,6 +705,7 @@ local function bar(parent, level)
     lane:SetColorTexture(C.comb[1], C.comb[2], C.comb[3], 1)
     parent.lanes = parent.lanes or {}
     parent.lanes[#parent.lanes + 1] = lane
+    b.lane = lane
     return b
 end
 
@@ -660,13 +720,13 @@ function M.PlaceInGroup(f, u)
         ns.Mover:Register(a, "Unit_" .. u.group, GROUP_POS[u.group], L(u.group == "party" and "Gruppe" or "Boss"))
     end
     local o = M.FrameConfig(u.key)
-    a:SetSize(o.width * math.max(0.5, math.min(2, o.scale or 1)), 20)
+    a:SetSize(M.Geometry(u.key, o).w * math.max(0.5, math.min(2, o.scale or 1)), 20)
     -- Gap: the party has its own (wish 01.12.2026), the bosses keep groupGap.
     local gap = (u.group == "party" and cfg().partyGap) or cfg().groupGap or 8
     -- The real size from layout (design paddings, head line, capped bars), not recomputed: a
     -- recomputed height left gaps when the bars differed (tested 01.12.2026).
     local w, h = f:GetWidth(), f:GetHeight()
-    if not w or w <= 0 then w = o.width end
+    if not w or w <= 0 then w = M.Geometry(u.key, o).w end
     if not h or h <= 0 then h = o.health + (o.power > 0 and (o.power + 1) or 0) + 4 end
     f:ClearAllPoints()
     if u.group == "party" and cfg().partyStyle == "tiles" then
