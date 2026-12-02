@@ -922,3 +922,28 @@ Dungeon Journal (Forever):
 - Schmale Laufleiste: Daumen 6 breit, Pfeile leise; läuft das Rollen wie vorher?
 - Liegt BoroUIs Karte unter dem Inhalt (Ebene des Fensters minus 1) und greift die Fenster-Einstellung (Deckkraft, Titelschrift) für den Eintrag „ForeverDungeonJournal“?
 - Gibt es in Forever doch ein Abenteuerführer-Fenster von Blizzard (`EncounterJournal`)? Nach der TOC nein; falls doch, ist es ungeskinnt.
+
+## Details!: Skin über die Skin-Schnittstelle (02.12.2026): belegt und im Spiel prüfen
+
+Belegt aus der öffentlichen Quelle von Details (`.refs/Details`, Commit vom 26.11.2026 „Hide options not available in Forever/retail“):
+
+- `Details:InstallSkin(name, skin)` braucht `skin.file`; mit `no_cache = true` ist es auch vor `Details.IsLoaded()` erlaubt. Fenster, die auf einen noch fehlenden Skin warten, nehmen ihn beim Installieren (`waitingForSkins`).
+- `instance:ChangeSkin(name)` kopiert `instance_cprops` nur beim Wechsel (`self.skin ~= name`), ohne die Schlüssel aus `instance_skin_ignored_values` (Skalierung, Strata, Sichtbarkeit im Kampf …); Tabellen werden in der zweiten Ebene zusammengeführt. Danach setzt es `file` auf alle Rahmenteile und ruft die Setter (Balken, Titel, Rahmen, Hintergrund, Menü).
+- `row_info.texts[1..4]` (Name, drei Wertspalten) tragen je `font.face` (Name aus LibSharedMedia oder Dateipfad), `font.size`, `font.outline`, `color.fixed`, `shadow`; fehlende Teile füllt Details aus seinen Vorgaben (`RowTexts.Migrate`).
+- Mit Klassenfarbe setzt Details die Füllung mit Alpha 1 (`row_info.alpha` wirkt dann nicht); das Overlay (`overlayTexture`) liegt über der ganzen Statusleiste, die Texte eine Ebene darüber.
+- `Details_Camelot.toc`: `Interface: 16001`, dieselben Dateien wie die Retail-TOC.
+
+### Offen / im Spiel prüfen
+
+- Erscheint „BoroUI“ in Details' Skin-Auswahl (Optionen → Fenster → Skin)? Nimmt ein Fenster ihn dort ohne BoroUIs Knopf, ohne Lua-Fehler?
+- Ist von Details' Rahmenkunst nichts mehr zu sehen (Kopf, Seiten, Fuß, Laufleiste)? Erscheinen beim Zeigen die Größengriffe, der Trennknopf gruppierter Fenster und der Streck-Griff als leise Zeichen an der richtigen Stelle (Atlas-Stellen aus Details' Koordinaten, halbe Auflösung)?
+- Titelleiste: Pech mit warmer Oberkante, Titel in Anton links, Symbolknöpfe rechts in Asche und beim Zeigen heller; überlappt der Titel die Knöpfe bei schmalen Fenstern?
+- Zeilen: liest sich die Füllung wie im Blizzard-Meter-Skin (gedämpft, nicht grell)? Bleibt weißer Text auf Priester-Weiß und Schurken-Gelb lesbar (kein Helligkeitsdeckel im Skin)? Spec-Symbol mit runden Ecken, nichts vom Rand des Symbols zu sehen?
+- Namen halbfett in Tinte, Zahlen in Anton weiß, kein Gold; sitzen die drei Wertspalten mit Anton ohne Überlappung (Details misst die Breite selbst)?
+- Im Kampf (`/console addonCombatRestrictionsForced 1`): Zeilen laufen, Werte erscheinen (Details' geheime Texte `lineText11..14` bekommen dieselben Schriften), kein Fehler von BoroUI.
+- Zwei Fenster untereinander (Schaden, erlittener Schaden): bündig, gleiche Titelleisten, die Haarlinien dazwischen nicht zu dick?
+- Knopf „BoroUI-Skin auf alle Details-Fenster anwenden“: wirkt auf beide Fenster; im Kampf geklickt erst nach dem Kampf (Chatzeile); ein zweiter Klick stellt das Aussehen wieder auf den Skin zurück (Wechsel über „Minimalistic“ ohne sichtbares Flackern?).
+- Stepper „Hintergrund“: ändert die Deckkraft der Fenster mit dem Skin sofort, die übrigen nicht.
+- Update von der alten Fassung: Fenster mit dem alten BoroUI-Skin tragen nach dem ersten Einloggen die neue Fassung (Chatzeile „in neuer Fassung … übernommen“), nur einmal; Fenster mit anderen Skins bleiben, wie sie sind.
+- Details' Einstellungsfenster: wird es nach dem Entfernen des Hakens auf `OpenOptionsWindow` beim ersten Öffnen noch eingekleidet (Container nach `PLAYER_ENTERING_WORLD` gefunden)?
+- Ältere Details-Fassungen ohne `row_info.texts`: dann gelten Schrift und Farbe aus `font_face`/`fixed_text_color` für alle Texte (Zahlen nicht in Anton). Welche Fassung läuft beim Nutzer?
