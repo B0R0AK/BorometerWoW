@@ -63,6 +63,7 @@ local function pageButton(b)
         if isWidget(r) and type(r.SetFont) == "function" then Parts.Ink(r, "label", C.dim, b) end
     end
 end
+MS.PageButton = pageButton  -- the mailbox has the same arrows (Skins/Mail.lua)
 
 function MS.Paint()
     local win = global("MerchantFrame")

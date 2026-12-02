@@ -197,3 +197,22 @@ function PS.Head(owner, fs)
     Skin.Font(fs, "hint", C.dimmer)
     if isWidget(owner) and PS.Once(fs) then Theme:Hairline(owner, owner, "bottom", C.hairStrong) end
 end
+
+-- The amount of a money frame in gold (a number). Blizzard switches the font object of the three
+-- coin buttons between white and red (SetMoneyFrameColor: red = more than the player has); only
+-- the white one is replaced, by a copy with the same face and size, so widths stay.
+local COINS = { "GoldButton", "SilverButton", "CopperButton" }
+function PS.GoldNumber(frame)
+    if not isWidget(frame) or (type(frame.IsForbidden) == "function" and frame:IsForbidden()) then return end
+    for _, key in ipairs(COINS) do
+        local b = frame[key]
+        local font = isWidget(b) and type(b.GetNormalFontObject) == "function" and b:GetNormalFontObject()
+        local name = isWidget(font) and type(font.GetName) == "function" and font:GetName()
+        if type(name) == "string" and not name:find("^BoroUIFontCopy_") and type(font.GetTextColor) == "function" then
+            local r, g, bl = font:GetTextColor()
+            if r and not (issecretvalue and issecretvalue(r)) and r > 0.95 and g > 0.95 and bl > 0.95 then
+                b:SetNormalFontObject(fontCopy(name, "gold"))
+            end
+        end
+    end
+end

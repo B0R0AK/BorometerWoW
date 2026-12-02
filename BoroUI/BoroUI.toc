@@ -56,7 +56,6 @@ Skins\ForeverDungeonJournal.lua
 Skins\Questie.lua
 Skins\ForeverWisp.lua
 Skins\Legacy.lua
-Skins\Mail.lua
 Skins\Settings.lua
 Skins\LootHistory.lua
 Skins\HelpTips.lua
@@ -88,6 +87,10 @@ Skins\Inspect.lua
 Skins\Panels.lua
 Skins\QuestLogDetails.lua
 Skins\Merchant.lua
+Skins\Mail.lua
+Skins\MailSend.lua
+Skins\MailOpen.lua
+Skins\Bank.lua
 Skins\Trainer.lua
 Skins\Loot.lua
 Skins\LootRoll.lua

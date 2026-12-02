@@ -20,7 +20,7 @@ ns.SkinLabels = {
         InspectFrame = { "Inspizieren", "Charakter", "Ausrüstung anderer Spieler ansehen" },
         DressUpFrame = { "Anprobe", "Charakter", "Gegenstände anprobieren (Strg+Klick)" },
         Bags = { "Taschen", "Charakter", "Rucksack und Taschen" },
-        BankFrame = { "Bank", "Charakter", "Bankfächer und Taschen der Bank" },
+        BankFrame = { "Bank", "Charakter", "Blizzards Bankfenster: Plätze, Taschenplätze, Seitenreiter, Kaufen" },
 
         GossipFrame = { "Gespräche (Gossip)", "Fenster", "Gespräche mit NPCs" },
         QuestFrame = { "Quests", "Fenster", "Quests annehmen und abgeben" },
@@ -41,8 +41,8 @@ ns.SkinLabels = {
         Auras = { "Buffs und Debuffs", "Charakter", "Blizzards Buff-Symbole oben rechts" },
 
         MerchantFrame = { "Händler", "Händler & Post", "Kaufen und Verkaufen" },
-        MailFrame = { "Briefkasten", "Händler & Post", "Posteingang und Brief senden" },
-        OpenMailFrame = { "Brief lesen", "Händler & Post", "Ein geöffneter Brief" },
+        MailFrame = { "Briefkasten", "Händler & Post", "Posteingang und Post senden: Zeilen, Felder, Anhänge" },
+        OpenMailFrame = { "Brief lesen", "Händler & Post", "Ein geöffneter Brief mit Anhängen und Rechnung" },
         TradeFrame = { "Handel", "Händler & Post", "Handel mit einem Spieler" },
         AuctionHouseFrame = { "Auktionshaus", "Händler & Post", "Kaufen, Verkaufen, Gebote" },
         ClassTrainerFrame = { "Lehrer", "Händler & Post", "Fähigkeiten beim Lehrer lernen" },
@@ -80,7 +80,6 @@ ns.SkinLabels = {
         Legacy = { "Vermächtnis (Legacy)", "System", "Das Vermächtnis-System in WoW Forever" },
         LootHistory = { "Würfe (Loot Rolls)", "Gruppe & Gilde", "Liste der Würfe um Beute" },
         LootRoll = { "Würfelrahmen", "Gruppe & Gilde", "Bedarf, Gier oder Passen: die Rahmen beim Würfeln um Beute" },
-        MailDetails = { "Post: Briefe und Anhänge", "Händler & Post", "Briefliste und Anhänge in der Post" },
         SettingsPanel = { "Einstellungen", "System", "Blizzards Einstellungsfenster" },
         SettingsDetails = { "Einstellungen: Liste, Reiter, Regler", "System", "Liste, Reiter und Regler darin" },
         AddonList = { "Addon-Liste", "System", "Die Liste der Addons" },

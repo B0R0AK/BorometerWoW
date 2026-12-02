@@ -15826,6 +15826,399 @@ test("merchant skin: paints on show, on the window's events and after clicks; cl
     end)
 end)
 
+-- The mailbox (Skins/Mail.lua, MailSend.lua, MailOpen.lua; 02.12.2026) ------------------------------
+local mailFx
+test("mail skin: registered for Blizzard_MailFrame, the generic window skin is gone, without the windows nothing happens", function()
+    local ML, MO = ns.MailSkin, ns.MailOpenSkin
+    local a, b = ns.Skin._byName("MailFrame"), ns.Skin._byName("OpenMailFrame")
+    assert(a and a.addon == "Blizzard_MailFrame" and ns.Skin:IsEnabled("MailFrame"), "mailbox registered, on by default")
+    assert(b and b.addon == "Blizzard_MailFrame" and ns.Skin:IsEnabled("OpenMailFrame"), "opened letter registered, its own switch")
+    assert(ns.Skin._byName("MailDetails") == nil, "the old detail skin with its OnShow hooks is gone")
+    local label, group = ns.SkinLabels:Get("MailFrame")
+    assert(label == "Briefkasten" and group == "Händler & Post", "the switch keeps its name and group")
+    assert(not ML.IsOn() and not MO.IsOn(), "without Blizzard's windows the skins stay out")
+    ML.Paint()
+    MO.Paint()
+    ML.watch.Refresh()
+    MO.watch.Refresh()
+    S.fire("MAIL_INBOX_UPDATE")
+    S.runTimers(true)
+end)
+
+test("mail skin: card, tabs, inbox rows without border art, read and unread kept apart, the open letter tinted; nothing written, no hook", function()
+    local ML, T, PS = ns.MailSkin, ns.Theme, ns.PanelSkin
+    local C = T.color
+    mailFx = S.foreverMail(npcMk)
+    local fx = mailFx
+    bzW(fx.send.attachments[16].button).IsForbidden = function() return true end
+    withGlobals(fx.globals, function()
+        ns.Skin._byName("MailFrame").fn()
+        assert(ML.IsOn(), "skin runs")
+        assertCard(fx, "mail")
+        assert(bzW(fx.portrait).alpha == 0 and bzW(fx.barBorder).alpha == 0 and bzW(fx.inboxBg).alpha == 0,
+            "portrait, button bar and the inbox parchment invisible")
+        local t1, t2 = PS.TabState(fx.tab1), PS.TabState(fx.tab2)
+        assert(t1.chosen and t1.on.fill.shown and not t2.chosen and not t2.on.fill.shown, "gold plate on the chosen tab only")
+        assert(bzW(fx.tab1).normalFont == T:FontObject("labelBold", "lite") and bzW(fx.tab2).normalFont == T:FontObject("label", "dim"), "tab inks")
+        for i, r in ipairs(fx.rows) do
+            for _, art in ipairs(r.art) do assert(bzW(art).alpha == 0, "row " .. i .. ": border art and line invisible") end
+            assert(bzW(r.slot).alpha == 0, "row " .. i .. ": slot art invisible")
+            local box = ML.SlotOf(r.button)
+            assert(box and box.owner == r.button and box.flat.r == C.pitch[1], "row " .. i .. ": symbol in a dark box on the button")
+            local icon = bzW(r.button.Icon)
+            assert(icon.alpha == nil and icon.texCoord[1] == 0.08, "row " .. i .. ": symbol stays, cropped")
+            assert(icon.desat == (i > 2), "row " .. i .. ": Blizzard's desaturation is read, never written")
+            assert(bzW(r.button.IconBorder).alpha == nil and bzW(r.button.IconBorder).vcolor == nil, "row " .. i .. ": quality border is Blizzard's")
+            assert(bzW(r.codBg).alpha == nil and bzW(r.cod).font == nil, "row " .. i .. ": the C.O.D. mark stays as it is")
+            assert(bzW(r.button:GetHighlightTexture()).texture == T.bar and bzW(r.button:GetCheckedTexture()).vcolor[1] == C.gold[1],
+                "row " .. i .. ": hover wash, checked in gold")
+            assert(bzW(r.frame).points == nil and bzW(r.button).points == nil, "row " .. i .. ": never anchored by BoroUI")
+            local sender, subject = bzW(r.sender), bzW(r.subject)
+            if i <= 2 then
+                assert(sender.font[1] == T.bodyBold and sender.tc[1] == C.text[1] and sender.tc[3] == C.text[3], "unread: sender bright and bold, no gold")
+                assert(subject.tc[1] == C.inkSoft[1], "unread: subject soft")
+            else
+                assert(sender.font[1] == T.body and sender.tc[1] == C.dim[1], "read: sender in smoke, regular")
+                assert(subject.tc[1] == C.dimmer[1], "read: subject in ash")
+            end
+            assert(subject.font[2] >= 11 and sender.font[2] >= 11, "nothing below 11")
+            local st = ML.RowState(r.frame)
+            assert(st.read == (i > 2) and not st.open and not st.pick.fill.shown, "row " .. i .. ": state follows Blizzard, no tint")
+            local expire = bzW(r.expireText)
+            assert(expire.font[1] == T.body and expire.font[2] >= 11 and expire.tc == nil and expire.text == "|cff20ff203 d|r",
+                "time left: BoroUI's face, Blizzard's colour codes")
+        end
+        -- Blizzard opens the second letter (it checks the button) and marks it read.
+        bzW(fx.rows[2].button).checked = true
+        bzW(fx.rows[2].button.Icon).desat = true
+        ML.Paint()
+        local st = ML.RowState(fx.rows[2].frame)
+        assert(st.open and st.read and st.pick.fill.shown and st.pick.owner == fx.rows[2].frame, "the open letter: gold tint on its row")
+        assert(bzW(fx.rows[2].sender).tc[1] == C.lite[1], "and its sender in the ink of the choice")
+        assert(not ML.RowState(fx.rows[1].frame).pick.fill.shown, "one row at most")
+        bzW(fx.rows[2].button).checked = false
+        ML.Paint()
+        assert(not st.pick.fill.shown and bzW(fx.rows[2].sender).tc[1] == C.dim[1], "closed again: a read letter")
+        -- Page arrows, "open all" (quiet), the warning line.
+        assert(bzW(fx.prev:GetNormalTexture()).vcolor[1] == C.dim[1] and bzW(fx.prevWord).font[1] == T.body, "page arrow in smoke, its word in BoroUI's type")
+        assert(bzW(fx.openAll.Left).alpha == 0 and fx.openAll:GetNormalTexture() == nil, "open all: a quiet button, no gold in the inbox")
+        assert(bzW(fx.tooMuch).tc[1] == C.text[1], "too much mail: text ink")
+        bzClean("mail skin inbox")
+    end)
+end)
+
+test("mail skin: send mail with fields, well, attachment boxes, quiet radios, postage in gold (red stays), Send as the one hot button", function()
+    local ML, T, PS, CS = ns.MailSkin, ns.Theme, ns.PanelSkin, ns.CharacterSkin
+    local C = T.color
+    local fx = mailFx
+    local sm = fx.send
+    withGlobals(fx.globals, function()
+        bzW(sm.frame).shown = true
+        ML.Paint()
+        for _, bar in ipairs(sm.bars) do assert(bzW(bar).alpha == 0, "trainer bars invisible") end
+        assert(bzW(sm.errorCoin).alpha == nil and bzW(sm.errorText).tc[1] == 1 and bzW(sm.errorText).font == nil, "the red error line is Blizzard's")
+        -- Fields.
+        for _, piece in ipairs(sm.namePieces) do assert(bzW(piece).alpha == 0, "border pieces of the field invisible") end
+        local field = ML.FieldOf(sm.name)
+        assert(field and field.owner == sm.name and field.flat.a == C.wellDeep[4], "recipient: a BoroUI field on the box")
+        assert(bzW(sm.name).font[1] == T.body and bzW(sm.name).tc[1] == C.text[1], "typed text in BoroUI's type")
+        assert(bzW(sm.nameLabel).tc[1] == C.dim[1] and bzW(sm.nameLabel).font[1] == T.body, "label beside it in smoke, no gold")
+        assert(ML.FieldOf(sm.subject) and bzW(sm.name).points == nil, "subject field; boxes never anchored")
+        -- The letter: a well on BoroUI's card, stationery off, light ink.
+        local well = ML.WellOf(sm.scroll)
+        assert(well and well.owner == CS.Card(fx.win).frame and well.fill.shown, "well: a plate on BoroUI's card, not a region of the scroll frame")
+        assert(bzW(sm.paperLeft).alpha == 0 and bzW(sm.paperRight).alpha == 0, "stationery invisible")
+        assert(bzW(sm.body).tc[1] == C.text[1] and bzW(sm.body).font == nil, "letter: light ink, Blizzard's face")
+        assert(bzW(sm.scroll.ScrollBar.Backplate).alpha == 0 and bzW(sm.scroll).points == nil, "scroll bar; the text area keeps Blizzard's size")
+        -- Attachments.
+        for i = 1, 15 do
+            local a = sm.attachments[i]
+            local box = ML.SlotOf(a.button)
+            assert(bzW(a.bg).alpha == 0 and box and box.owner == a.button, "attachment " .. i .. ": slot art off, box on the button")
+            assert(bzW(a.button.IconBorder).alpha == nil and bzW(a.button).points == nil, "attachment " .. i .. ": quality border and place are Blizzard's")
+        end
+        assert(ML.SlotOf(sm.attachments[16].button) == nil and bzW(sm.attachments[16].bg).alpha == nil, "a forbidden button is left alone")
+        sm.attachments[1].button:SetNormalTexture("Interface\\Icons\\INV_Misc_Bag_08")  -- Blizzard attaches an item
+        ML.Paint()
+        local symbol = bzW(sm.attachments[1].button:GetNormalTexture())
+        assert(symbol.alpha == nil and symbol.texCoord[1] == 0.08 and symbol.texture == "Interface\\Icons\\INV_Misc_Bag_08", "the attached symbol stays, cropped")
+        -- Money: radios, fields, postage.
+        assert(bzW(sm.sendMoney:GetNormalTexture()).vcolor[1] == C.dim[1] and bzW(sm.sendMoney:GetCheckedTexture()).vcolor[1] == C.gold[1],
+            "radio: ring in smoke, the choice in gold")
+        assert(bzW(sm.sendMoneyText).tc[1] == C.text[1] and bzW(sm.codText).tc[1] == 0.5, "radio text: gold becomes ink, Blizzard's grey (not available) stays")
+        bzW(sm.codText).tc = { 1, 0.82, 0, 1 }  -- an item is attached: Blizzard enables C.O.D.
+        ML.Paint()
+        assert(bzW(sm.codText).tc[1] == C.text[1], "C.O.D. available: text ink")
+        assert(bzW(sm.moneyText).tc[1] == C.dim[1], "amount label in smoke")
+        for _, key in ipairs({ "gold", "silver", "copper" }) do
+            local m = sm[key]
+            assert(bzW(m.left).alpha == 0 and bzW(m.middle).alpha == 0 and bzW(m.coin).alpha == nil and ML.FieldOf(m.box), key .. ": field, coin stays")
+        end
+        local copy = PS.FontCopy("NumberFontNormalRight", "gold")
+        assert(bzW(sm.costLabel).tc[1] == C.dim[1], "postage label in smoke")
+        assert(bzW(sm.cost.GoldButton).normalFont == copy and copy.copied == fx.white and copy.tc[1] == C.gold[1],
+            "postage: the number in gold, Blizzard's face and size")
+        bzW(sm.cost.GoldButton).normalFont = fx.red  -- more than the player has
+        ML.Paint()
+        assert(bzW(sm.cost.GoldButton).normalFont == fx.red and bzW(sm.cost.SilverButton).normalFont == copy, "Blizzard's red warning stays")
+        assert(bzW(sm.own.GoldButton).normalFont == fx.white and bzW(sm.own).alpha == nil, "the player's money line is untouched")
+        for name, q in pairs(sm.quiet) do assert(bzW(q.edge).alpha == 0 and bzW(q.frame.NineSlice).alpha == 0, name .. " quiet") end
+        -- Buttons.
+        assert(bzW(sm.cancel.Left).alpha == 0 and sm.cancel:GetNormalTexture() == nil, "Cancel: quiet")
+        assert(bzW(sm.sendButton.Left).alpha == 0 and sm.sendButton:GetNormalTexture() ~= nil, "Send: the one hot button")
+        assert(bzW(sm.sendButton:GetDisabledTexture()).alpha == 0, "gold only while Blizzard has it enabled")
+        local hot = 0
+        for _, b in ipairs({ fx.openAll, sm.cancel, sm.sendButton }) do if b:GetNormalTexture() then hot = hot + 1 end end
+        assert(hot == 1, "exactly one hot button in the mailbox")
+        -- "Dunkel mit heller Schrift" off: Blizzard's stationery under its own ink.
+        local look = ns.Config:Get("skinLook")
+        look.questDark = false
+        ML.Paint()
+        assert(not well.fill.shown and bzW(sm.paperLeft).alpha == 1 and bzW(sm.body).tc[1] == 0.18, "paper: stationery back, Blizzard's ink, no well")
+        look.questDark = true
+        ML.Paint()
+        assert(well.fill.shown and bzW(sm.paperLeft).alpha == 0 and bzW(sm.body).tc[1] == C.text[1], "dark again")
+        bzW(sm.frame).shown = false
+        bzClean("mail skin send")
+    end)
+end)
+
+test("mail skin: the opened letter as its own card, text on a well, attachments as boxes, invoice readable, quiet buttons", function()
+    local ML, MO, T, CS = ns.MailSkin, ns.MailOpenSkin, ns.Theme, ns.CharacterSkin
+    local C = T.color
+    local fx = mailFx
+    local om = fx.open
+    withGlobals(fx.globals, function()
+        ns.Skin._byName("OpenMailFrame").fn()
+        assert(MO.IsOn(), "skin runs")
+        assertCard({ win = om.win, art = om.art, title = om.title, close = om.close }, "open mail")
+        assert(bzW(om.portrait).alpha == 0 and bzW(om.bar).alpha == 0, "portrait and the trainer bar invisible")
+        local well = ML.WellOf(om.scroll)
+        assert(well and well.owner == CS.Card(om.win).frame and well.fill.shown, "well on BoroUI's card")
+        assert(bzW(om.paperLeft).alpha == 0 and bzW(om.paperRight).alpha == 0, "stationery invisible")
+        local html = bzW(om.body).htmlColor
+        assert(html[1] == "P" and html[2] == C.text[1] and html[4] == C.text[3], "letter: paragraphs in light ink")
+        for name, fs in pairs(om.invoice) do assert(bzW(fs).tc[1] == C.text[1] and bzW(fs).font == nil, name .. ": light ink, Blizzard's face") end
+        for name, sign in pairs(om.signs) do assert(bzW(sign).tc[1] == C.inkSoft[1], name .. ": its sign readable") end
+        local rule = MO.RuleOf(om.line)
+        assert(bzW(om.line).alpha == 0 and rule and rule.parent == bzW(om.invoiceFrame) and rule.shown, "sum line: BoroUI's rule in place of the dark stroke")
+        assert(bzW(om.opening).tc[1] == C.text[1] and bzW(om.paidText).tc[1] == C.text[1] and bzW(om.paidSign).tc[1] == C.inkSoft[1],
+            "crafting order note readable")
+        -- Head.
+        assert(bzW(om.senderLabel).tc[1] == C.dim[1] and bzW(om.senderName).tc[1] == C.text[1] and bzW(om.senderName).font[1] == T.bodyBold,
+            "from: label in smoke, the name bright")
+        assert(bzW(om.subject).tc[1] == C.inkSoft[1], "subject without gold")
+        assert(bzW(om.hint).font[1] == T.body and bzW(om.hint).font[2] >= 11 and bzW(om.hint).tc[1] == 0.5, "attachment hint: Blizzard's colour")
+        -- Boxes.
+        local all = { om.letter, om.moneyButton }
+        for _, b in ipairs(om.attachments) do all[#all + 1] = b end
+        assert(#all == 18, "letter, money and sixteen attachments")
+        for _, b in ipairs(all) do
+            assert(ns.Skin.slotPlates[b] and bzW(b:GetNormalTexture()).alpha == 0, "slot art off, box on the button")
+            assert(bzW(b.IconBorder).alpha == nil and bzW(b.icon).vcolor == nil and bzW(b).points == nil,
+                "quality border, the red of an unpayable C.O.D. and the place are Blizzard's")
+        end
+        -- Buttons: all quiet.
+        for _, b in ipairs({ om.spam, om.cancel, om.delete, om.reply }) do
+            assert(bzW(b.Left).alpha == 0 and b:GetNormalTexture() == nil, "a quiet button, no gold")
+        end
+        -- Paper.
+        local look = ns.Config:Get("skinLook")
+        look.questDark = false
+        MO.Paint()
+        assert(not well.fill.shown and bzW(om.paperLeft).alpha == 1 and bzW(om.body).htmlColor[2] == 0.18, "paper: stationery and Blizzard's ink")
+        assert(bzW(om.invoice.OpenMailInvoiceDeposit).tc[1] == 0.18 and bzW(om.line).alpha == 1 and not rule.shown, "invoice in Blizzard's ink, its stroke back")
+        look.questDark = true
+        MO.Paint()
+        assert(well.fill.shown and bzW(om.body).htmlColor[2] == C.text[1] and rule.shown, "dark again")
+        bzClean("mail skin open")
+    end)
+end)
+
+test("mail skin: paints on show, on mail events and after clicks, one frame later; closed, nothing listens", function()
+    local ML, MO, PS = ns.MailSkin, ns.MailOpenSkin, ns.PanelSkin
+    local fx = mailFx
+    withGlobals(fx.globals, function()
+        local paints, opens, paint, paintOpen = 0, 0, ML.Paint, MO.Paint
+        ML.Paint = function() paints = paints + 1 paint() end
+        MO.Paint = function() opens = opens + 1 paintOpen() end
+        S.fire("MAIL_INBOX_UPDATE")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == 0 and opens == 0, "closed: no paint")
+        npcShow(fx.win, true)
+        assert(paints == 1 and opens == 0, "mailbox painted on show; the letter's card has its own signals")
+        S.runTimers(true)
+        assert(paints == 2, "and once more a frame later")
+        -- Blizzard switches to "send mail": its tab art changes, a click and the send info follow.
+        fx.kit.select(fx.tab1, false)
+        fx.kit.select(fx.tab2, true)
+        S.fire("GLOBAL_MOUSE_DOWN")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.fire("MAIL_SEND_INFO_UPDATE")
+        S.fire("PLAYER_MONEY")
+        assert(paints == 2, "nothing in the same frame")
+        S.runTimers(true)
+        assert(paints == 3, "four signals, one paint")
+        assert(PS.TabState(fx.tab2).chosen and not PS.TabState(fx.tab1).chosen, "the choice follows Blizzard's art")
+        -- A letter opens.
+        npcShow(fx.open.win, true)
+        S.runTimers(true)
+        assert(opens == 2, "letter: on show and a frame later")
+        S.fire("MAIL_INBOX_UPDATE")
+        S.fire("CLOSE_INBOX_ITEM")
+        S.runTimers(true)
+        assert(opens == 3 and paints == 4, "the inbox update paints both, once each")
+        npcShow(fx.open.win, false)
+        S.fire("MAIL_INBOX_UPDATE")
+        S.runTimers(true)
+        assert(opens == 3 and paints == 5, "letter closed: only the mailbox listens")
+        npcShow(fx.win, false)
+        S.fire("MAIL_INBOX_UPDATE")
+        S.fire("MAIL_SEND_SUCCESS")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == 5 and opens == 3, "closed again: nothing listens")
+        ML.Paint, MO.Paint = paint, paintOpen
+        fx.kit.select(fx.tab2, false)
+        fx.kit.select(fx.tab1, true)
+        bzClean("mail skin signals")
+    end)
+end)
+
+-- The bank (Skins/Bank.lua; 02.12.2026) -------------------------------------------------------------
+local bankFx
+test("bank skin: registered, the generic window skin is gone; card, item places and bag slots as boxes, side tabs, prompts, one hot button; nothing written, no hook", function()
+    local BK, T, PS, CS = ns.BankSkin, ns.Theme, ns.PanelSkin, ns.CharacterSkin
+    local C = T.color
+    local skin = ns.Skin._byName("BankFrame")
+    assert(skin and skin.addon == "Blizzard_UIPanels_Game" and ns.Skin:IsEnabled("BankFrame"), "registered, on by default")
+    assert(not BK.IsOn(), "without Blizzard's window the skin stays out")
+    BK.Paint()
+    BK.watch.Refresh()
+    bankFx = S.foreverBank(npcMk)
+    local fx = bankFx
+    withGlobals(fx.globals, function()
+        skin.fn()
+        assert(BK.IsOn(), "skin runs")
+        assertCard({ win = fx.win, art = fx.art, title = fx.title, close = fx.close }, "bank")
+        assert(bzW(fx.background).alpha == 0 and bzW(fx.divider).alpha == 0, "stone background and divider invisible")
+        assert(bzW(fx.panel.NineSlice).alpha == 0 and bzW(fx.panel.EdgeShadows).alpha == 0, "panel frame and edge shadows invisible")
+        -- Item places and bag slots.
+        local function box(b, where)
+            assert(ns.Skin.slotPlates[b] and ns.Skin.slotPlates[b].owner == b, where .. ": a dark box on the button")
+            assert(bzW(b.Background).alpha == 0 and bzW(b:GetNormalTexture()).alpha == 0, where .. ": Blizzard's slot art invisible")
+            assert(bzW(b.icon).alpha == nil and bzW(b.icon).texCoord[1] == 0.08, where .. ": icon stays, cropped")
+            assert(bzW(b.IconBorder).alpha == nil and bzW(b.IconBorder).vcolor == nil, where .. ": quality border is Blizzard's")
+            assert(bzW(b.Cooldown).alpha == nil and bzW(b).points == nil, where .. ": cooldown untouched, never anchored")
+        end
+        for i, b in ipairs(fx.items) do
+            box(b, "item " .. i)
+            assert(bzW(b.IconQuestTexture).alpha == nil and bzW(b.BagIndicator).alpha == nil and bzW(b.searchOverlay).alpha == nil
+                and bzW(b.Count).font == nil, "item " .. i .. ": quest mark, bag glow, search dimming and count are Blizzard's")
+        end
+        assert(ns.Skin.slotPlates[fx.forbidden] == nil and bzW(fx.forbidden.Background).alpha == nil, "a forbidden button is left alone")
+        for i, b in ipairs(fx.bags) do
+            box(b, "bag slot " .. i)
+            assert(bzW(b.DisabledOverlay).alpha == nil and bzW(b.HighlightTexture).alpha == nil, "bag slot " .. i .. ": lock and glow are Blizzard's")
+        end
+        -- Forever's side tabs: a rail, gold on the chosen one only.
+        for i, tab in ipairs(fx.pages) do
+            local st = CS.TabState(tab)
+            assert(st and st.chosen == (i == 1) and st.on.fill.shown == (i == 1) and st.mark.shown == (i == 1), "side tab " .. i .. ": gold on the choice only")
+            assert(bzW(tab.Background).alpha == 0 and bzW(tab.Icon).alpha == nil and bzW(tab).points == nil, "side tab " .. i .. ": art off, symbol stays")
+        end
+        -- Head: search, sort, the bag row.
+        assert(bzW(fx.search.Left).alpha == 0 and bzW(fx.search).font[1] == T.body and bzW(fx.search.searchIcon).vcolor[1] == C.dim[1], "search box as a field")
+        assert(bzW(fx.sort:GetNormalTexture()).vcolor[1] == C.dim[1] and bzW(fx.sort:GetHighlightTexture()).texture == T.bar, "sort button in smoke")
+        assert(bzW(fx.bagText).tc[1] == C.dim[1] and bzW(fx.bagCostLabel).tc[1] == C.dim[1], "labels of the bag row in smoke, no gold")
+        local copy = PS.FontCopy("NumberFontNormalRight", "gold")
+        assert(bzW(fx.bagCost.GoldButton).normalFont == copy, "price of the next bag slot: the number in gold")
+        assert(bzW(fx.bagBuy.Left).alpha == 0 and fx.bagBuy:GetNormalTexture() == nil, "its purchase button is always in view: quiet")
+        -- Money row of the account bank.
+        assert(bzW(fx.moneyEdge).alpha == 0 and bzW(fx.accountMoney.GoldButton).normalFont == fx.white and bzW(fx.accountMoney).alpha == nil,
+            "money row: gold edge off, the money line untouched")
+        assert(fx.withdraw:GetNormalTexture() == nil and fx.deposit:GetNormalTexture() == nil and bzW(fx.withdraw.Left).alpha == 0, "withdraw and deposit quiet")
+        -- Prompts.
+        local p = fx.purchase
+        for _, art in ipairs(p.art) do assert(bzW(art).alpha == 0, "purchase prompt: guild bank art invisible") end
+        assert(BK.PromptOf(p.frame).owner == p.frame and bzW(p.frame.Title).font[1] == T.display and bzW(p.frame.PromptText).tc[1] == C.inkSoft[1],
+            "purchase prompt: a well, title in Anton, the sentence readable")
+        assert(bzW(p.cost.GoldButton).normalFont == copy and bzW(p.costLabel).tc[1] == C.dim[1], "price as a gold number")
+        assert(p.buy:GetNormalTexture() ~= nil and bzW(p.buy:GetDisabledTexture()).alpha == 0, "purchase: the hot button, gold only while enabled")
+        assert(BK.PromptOf(fx.lock.frame) and bzW(fx.lock.frame.Title).font[1] == T.display and bzW(fx.lock.frame.PromptText).tc[1] == C.inkSoft[1],
+            "lock prompt readable")
+        local hot = 0
+        for _, b in ipairs({ fx.bagBuy, fx.withdraw, fx.deposit, fx.depositAll, p.buy }) do if b:GetNormalTexture() then hot = hot + 1 end end
+        assert(hot == 1, "exactly one hot button, on the purchase page")
+        -- Blizzard's red (cannot pay) stays.
+        bzW(p.cost.GoldButton).normalFont = fx.red
+        BK.Paint()
+        assert(bzW(p.cost.GoldButton).normalFont == fx.red, "a price the player cannot pay stays red")
+        -- Retail's parts in the same window.
+        assert(PS.TabState(fx.tab1).chosen and not PS.TabState(fx.tab2).chosen and bzW(fx.tab1.Left).alpha == 0, "tab system: gold on the chosen tab")
+        assert(bzW(fx.headText).font[1] == T.display, "head of a tab")
+        assert(fx.depositAll:GetNormalTexture() == nil and bzW(fx.reagents:GetNormalTexture()).alpha == 0 and bzW(fx.reagents.Text).tc[1] == C.text[1],
+            "deposit row: quiet button, BoroUI check box")
+        for i, tab in ipairs(fx.symbolTabs) do
+            assert(bzW(tab.Border).alpha == 0 and bzW(tab.SelectedTexture).vcolor[1] == C.gold[1] and bzW(tab.SearchOverlay).alpha == nil,
+                "symbol tab " .. i .. ": art off, Blizzard's selection as gold tint, search dimming stays")
+        end
+        assert(bzW(fx.panel.TabSettingsMenu).alpha == nil, "the tab settings menu is not touched")
+        bzClean("bank skin")
+    end)
+end)
+
+test("bank skin: paints on show, on bank events and after clicks; pooled buttons that come later get their box; closed, nothing listens", function()
+    local BK, CS = ns.BankSkin, ns.CharacterSkin
+    local fx = bankFx
+    withGlobals(fx.globals, function()
+        local paints, paint = 0, BK.Paint
+        BK.Paint = function() paints = paints + 1 paint() end
+        S.fire("BAG_UPDATE_DELAYED")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == 0, "closed: no paint")
+        npcShow(fx.win, true)
+        S.runTimers(true)
+        assert(paints == 2, "painted on show and a frame later")
+        -- Blizzard buys a bag slot: its pool makes new item buttons, the second page tab is chosen.
+        local new = fx.item()
+        fx.panelKids[#fx.panelKids + 1] = new
+        bzW(fx.pages[1].SelectedTexture).shown = false
+        bzW(fx.pages[2].SelectedTexture).shown = true
+        S.fire("BANK_TABS_CHANGED")
+        S.fire("PLAYERBANKSLOTS_CHANGED")
+        S.fire("GLOBAL_MOUSE_UP")
+        assert(paints == 2 and ns.Skin.slotPlates[new] == nil, "nothing in the same frame")
+        S.runTimers(true)
+        assert(paints == 3, "three signals, one paint")
+        assert(ns.Skin.slotPlates[new] and bzW(new.Background).alpha == 0, "the new item place got its box")
+        assert(CS.TabState(fx.pages[2]).chosen and not CS.TabState(fx.pages[1]).chosen, "the side tab follows Blizzard's selection")
+        -- In combat a protected child is left alone.
+        local guarded = fx.item()
+        bzW(guarded).protected = true
+        fx.panelKids[#fx.panelKids + 1] = guarded
+        S.inCombat = true
+        BK.Paint()
+        assert(ns.Skin.slotPlates[guarded] == nil, "combat: a protected button is not touched")
+        S.inCombat = false
+        BK.Paint()
+        assert(ns.Skin.slotPlates[guarded], "after combat it gets its box")
+        npcShow(fx.win, false)
+        local before = paints
+        S.fire("BAG_UPDATE_DELAYED")
+        S.fire("PLAYER_MONEY")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == before, "closed again: nothing listens")
+        BK.Paint = paint
+        bzW(fx.pages[2].SelectedTexture).shown = false
+        bzW(fx.pages[1].SelectedTexture).shown = true
+        bzClean("bank skin signals")
+    end)
+end)
+
 local trainerFx
 test("trainer skin: card, quiet rows with the name measured in BoroUI's face, ash heads, hot Train button; nothing written, no hook", function()
     local TS, T = ns.TrainerSkin, ns.Theme
