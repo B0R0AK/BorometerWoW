@@ -18,7 +18,7 @@ local _, ns = ...
 local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 local C = Theme.color
-local plain = function(v) return v ~= nil and not ns.IsSecret(v) end
+local plain = ns.IsPlain
 
 OF.BAR_ELEMENTS = {
     { key = "power2", label = "Zweite Kraft" },
@@ -215,7 +215,10 @@ function OF.ScanRanks(e)
 end
 
 -- Map of spell IDs a filter takes: all known ranks, else the typed ID (and start the scan).
+-- A filter without a spell (a debuff bar or tint on the group takes the player's own first debuff)
+-- gives an empty set: nil as a table key crashed /boro bars (fixed 02.12.2026).
 function OF.SpellSet(e)
+    if type(e) ~= "table" or e.spell == nil then return {} end
     local set = { [e.spell] = true }
     if type(e.spells) == "table" and e.spellsOf == e.spell then
         for _, sid in ipairs(e.spells) do set[sid] = true end

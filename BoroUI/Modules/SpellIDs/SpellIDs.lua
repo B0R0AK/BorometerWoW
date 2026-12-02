@@ -13,7 +13,7 @@ local M = {}
 ns.SpellIDs = M
 ns.Config:Register("spellids", { tooltips = true })
 
-local plain = function(v) return v ~= nil and not ns.IsSecret(v) end
+local plain = ns.IsPlain
 local function cfg() return ns.Config:Get("spellids") end
 
 local LABELS = { UnitAura = "Aura-ID", Spell = "Zauber-ID", Item = "Gegenstand-ID", Macro = "Zauber-ID" }

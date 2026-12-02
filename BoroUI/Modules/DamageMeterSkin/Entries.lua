@@ -163,7 +163,7 @@ end
 -- non-secret fields (classFilename, sourceDisplayType). In "class" mode Blizzard's class colors
 -- stay when the player turned them on in Edit Mode; a row without its own color is amber
 -- (DESIGN.md: "Balkenfüllung ohne eigene Farbe"). Enemies keep the signal red in every mode.
-local function plain(v) return v ~= nil and not ns.IsSecret(v) end
+local plain = ns.IsPlain
 
 local function pick(entry, color)
     if color == DAMAGE_METER_STATUS_BAR_ENEMY_COLOR then return C.neg end

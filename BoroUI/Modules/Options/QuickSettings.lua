@@ -32,9 +32,10 @@ local KINDS = {
         local function s(k) return function(v) o[k] = v end end
         local function apply() OF:Apply() end
         return {
-            stepper("Breite", g("width"), s("width"), 60, 400, 2, px, apply),
-            stepper("Lebensbalken", g("health"), s("health"), 8, 80, 1, px, apply),
-            stepper("Energiebalken", g("power"), s("power"), 0, 30, 1, px, apply),
+            -- Same limits as the unit frame page (Settings.lua, buildOwnFrames; aligned 02.12.2026).
+            stepper("Breite", g("width"), s("width"), 40, 600, 1, px, apply),
+            stepper("Lebensbalken", g("health"), s("health"), 6, 120, 1, px, apply),
+            stepper("Kraftbalken", g("power"), s("power"), 0, 40, 1, px, apply),
             stepper("Skalierung", function() return o.scale or 1 end, s("scale"), 0.5, 2, 0.05, pct, apply),
         }
     end },

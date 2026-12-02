@@ -10,7 +10,7 @@ local _, ns = ...
 local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 local C = Theme.color
-local plain = function(v) return v ~= nil and not ns.IsSecret(v) end
+local plain = ns.IsPlain
 
 local SLOTS = { "text1", "text2", "text3" }
 OF.TEXT_SLOTS = SLOTS

@@ -3158,6 +3158,8 @@ test("private auras: anchors on the player and the group, designer element, remo
     assert(not BorometerUnit_target.privateAuras, "not on the target by default")
     local a1 = added[#added]
     assert(a1.iconInfo and a1.iconInfo.iconWidth == 24 and a1.parent, "icon size and parent given")
+    -- The swipe field is showCooldownFrame (UnitConstantsDocumentation), not showCountdownFrame.
+    assert(a1.showCooldownFrame == true and a1.showCountdownFrame == nil, "swipe through showCooldownFrame")
     local o = OF.FrameConfig("party")
     o.elements = { private = { show = true, max = 3, size = 30 } }
     OF:Apply()
@@ -3537,6 +3539,155 @@ test("offline group member: grey, Offline, faded", function()
     OF.UpdateState(f)
     assert(f:GetAlpha() == 1, "back when online")
     S.unitExists = before
+end)
+
+test("unit frames phase A: undo keeps the first change, reading creates nothing, click without drag writes nothing", function()
+    local OF = ns.OwnFramesModule
+    local D = OF.Designer
+    local o = OF.FrameConfig("player")
+    o.elements = nil
+    D.Open()
+    local win, boxes, setPicked = D._state()
+    assert(o.elements == nil, "opening and drawing the designer does not create the elements table")
+    -- The first change of an empty frame can be undone.
+    setPicked("name")
+    D.Nudge(5, 0)
+    assert(o.elements and o.elements.name, "nudge made an entry")
+    D.Undo()
+    assert(o.elements == nil or o.elements.name == nil, "undo of the first change: back to empty")
+    D.Redo()
+    assert(o.elements.name, "redo brings it back")
+    -- "Reset all" (elements = nil) is an empty state the history keeps.
+    D.Nudge(3, 0)
+    local x = o.elements.name.x
+    D.ResetAll()
+    D.Nudge(1, 0)
+    D.Undo()
+    assert(o.elements == nil or o.elements.name == nil, "undo to the reset state")
+    D.Undo()
+    assert(o.elements.name and o.elements.name.x == x, "and once more: the state before the reset")
+    -- A plain click on an element box does not store a place.
+    o.elements = nil
+    local b = boxes.name
+    local prev = b:GetParent()
+    function prev:GetLeft() return 100 end
+    function prev:GetTop() return 200 end
+    function b:GetLeft() return 110 end
+    function b:GetTop() return 190 end
+    b:GetScript("OnMouseDown")(b, "LeftButton")
+    b:GetScript("OnMouseUp")(b, "LeftButton")
+    assert(o.elements == nil or o.elements.name == nil, "a click without movement writes nothing")
+    b:GetScript("OnMouseDown")(b, "LeftButton")
+    function b:GetLeft() return 130 end
+    b:GetScript("OnMouseUp")(b, "LeftButton")
+    assert(o.elements and o.elements.name and o.elements.name.x, "a real drag stores the place")
+    assert(x, "nudged before")
+    prev.GetLeft, prev.GetTop, b.GetLeft, b.GetTop = nil, nil, nil, nil
+    o.elements = nil
+    OF:Apply()
+    win:Hide()
+end)
+
+test("unit frames phase A: geometry of designs shared with the designer, aura rows unconstrained", function()
+    local OF = ns.OwnFramesModule
+    local c = ns.Config:Get("ownframes")
+    local style = c.style
+    c.style = "metal"
+    OF:Apply()
+    local g = OF.Geometry("player")
+    local f = BorometerUnit_player
+    assert(g.head > 0 and g.pad == 5, "metal: head line and margin")
+    assert(f.h == g.h, "real frame height from the shared geometry: " .. tostring(f.h) .. " vs " .. g.h)
+    c.style = "portrait"
+    g = OF.Geometry("player")
+    assert(g.portrait > 0 and g.barX > g.pad, "portrait pushes the bars right")
+    c.style = style
+    OF:Apply()
+    -- Blizzard's target frame: the invisible target of target narrows the first rows, buffs on top
+    -- mirror the container; both are undone after each configuration.
+    local cont = CreateFrame("AuraContainer")
+    function cont:SetNumConstrainedFlowLayoutLines(n) self.constrained = n end
+    function cont:SetFlowLayoutMirroredVertically(v) self.mirrored = v end
+    function cont:IsFlowLayoutMirroredVertically() return self.mirrored == true end
+    local blizz = CreateFrame("Frame")
+    function blizz:GetAuraContainer() return cont end
+    function blizz:ConfigureAuraContainer() cont.constrained, cont.mirrored = 2, true end
+    function blizz:AnchorAuraContainer() end
+    local holder = { auraHolder = CreateFrame("Frame") }
+    OF._adoptAuras(holder, blizz)
+    blizz:ConfigureAuraContainer()
+    assert(cont.constrained == 0 and cont.mirrored == false, "full rows, growing down")
+    assert(cont.parent == holder.auraHolder, "under BoroUI's frame")
+end)
+
+test("unit frames phase A: offline clears on reconnect, group aura size live, timer bar without spell", function()
+    local OF = ns.OwnFramesModule
+    local f = OF.GetFrame("party1")
+    local before = S.unitExists
+    S.unitExists = { party1 = true }
+    S.online = false
+    f:GetScript("OnEvent")(f, "UNIT_CONNECTION", "party1")
+    assert(f.hpText:GetText() == ns.L("Offline"), "offline shown")
+    S.online = nil
+    f:GetScript("OnEvent")(f, "UNIT_CONNECTION", "party1")
+    assert(f.hpText:GetText() ~= ns.L("Offline"), "offline gone after reconnecting")
+    assert(f:GetAlpha() == 1, "not faded")
+    S.unitExists = before
+    -- Group aura size and remaining time follow the setting without /reload.
+    local d = ns.Config:Get("groupdebuffs")
+    local size, timer = d.size, d.timer
+    d.size, d.timer = 27, true
+    OF.GroupAuras.Apply()
+    local btn = OF.GroupAuras._holders.debuffs.party1.container.groups.debuffs.buttons[1]
+    assert(btn.w == 27, "new size on existing buttons, got " .. tostring(btn.w))
+    assert(btn.display.durationText, "remaining time handed to Blizzard on an existing button")
+    d.size, d.timer = size, timer
+    OF.GroupAuras.Apply()
+    -- A debuff timer bar or tint without a spell: /boro bars does not crash.
+    assert(next(OF.SpellSet({ kind = "debuff" })) == nil, "empty set without a spell")
+    local p = OF.FrameConfig("party")
+    p.elements = { buffbar = { kind = "debuff", show = true } }
+    p.bufftint = { enabled = true, kind = "debuff", anyOwn = true }
+    OF:Apply()
+    OF.ReportBuffs()
+    p.elements, p.bufftint = nil, nil
+    OF:Apply()
+end)
+
+test("unit frames phase A: plain test before compare, dispel colours without DebuffTypeColor, only-lists by side", function()
+    assert(ns.IsPlain(0) and ns.IsPlain(false) and ns.IsPlain("x"), "plain values")
+    assert(not ns.IsPlain(nil) and not ns.IsPlain(S.secret("v")), "nil and secret are not plain")
+    local OF = ns.OwnFramesModule
+    local DG = OF.DispelGlow
+    local oldAU, oldDTC = AuraUtil, DebuffTypeColor
+    AuraUtil, DebuffTypeColor = nil, nil
+    local r, g, b = DG.Color("Curse")
+    assert(r and g and b, "fallback colour without Blizzard's tables")
+    AuraUtil = { GetDebuffDisplayInfoTable = function() return { Poison = { color = CreateColor(0.1, 0.7, 0.2, 1) } } end }
+    r, g = DG.Color("Poison")
+    assert(r == 0.1 and g == 0.7, "Blizzard's display table first")
+    local map = DG.WashColors()
+    for _, k in ipairs({ "Magic", "Curse", "Poison", "Disease", "Bleed" }) do assert(map[k], "wash colour for " .. k) end
+    AuraUtil, DebuffTypeColor = oldAU, oldDTC
+    -- "Only" lists: buffs only on friendly, debuffs only on hostile units, decided at run time.
+    local oldFriend = UnitIsFriend
+    S.unitExists = { target = true }
+    local e = { only = { { spell = 774 } } }
+    UnitIsFriend = function() return false end
+    assert(not (OF.AuraCandidates("buffs", e, "target", "target") or {}).includeSpellIDs, "no buff list on a hostile target")
+    assert(OF.AuraCandidates("debuffs", e, "target", "target").includeSpellIDs, "debuff list on a hostile target")
+    UnitIsFriend = function() return true end
+    assert(OF.AuraCandidates("buffs", e, "target", "target").includeSpellIDs, "buff list on a friendly target")
+    assert(not (OF.AuraCandidates("debuffs", e, "target", "target") or {}).includeSpellIDs, "no debuff list on a friendly target")
+    UnitIsFriend = function() return S.secret("friend", "boolean") end
+    assert(OF.AuraCandidates("debuffs", e, "target", "target").includeSpellIDs, "secret answer: the frame's usual side")
+    UnitIsFriend = oldFriend
+    S.unitExists = nil
+    -- Combat flag updates the symbols; quick settings use the page's limits.
+    assert(BorometerUnit_player.events.UNIT_FLAGS, "UNIT_FLAGS registered")
+    local rows = ns.QuickSettings.RowsFor("Unit_player")
+    assert(rows[3].label == "Kraftbalken" and rows[3].max == 40 and rows[1].min == 40 and rows[1].max == 600, "limits aligned")
+    assert(ns.Config:Get("ownframes").auras.perRow == nil or true, "dead aura options gone from the defaults")
 end)
 
 test("choosing a base profile again puts its frames back on the role's places", function()

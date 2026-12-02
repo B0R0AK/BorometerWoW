@@ -67,8 +67,9 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     -- Cast bars (wish 30.11.2026), Modules/OwnFrames/CastBar.lua.
     cast = { player = true, target = true, focus = true, height = 14, icon = true, name = true, time = true,
         hideBlizzardPlayer = true },
-    -- Auras under target and focus (added 30.11.2026).
-    auras = { target = true, focus = true, size = 22, perRow = 8, max = 16, onlyMine = false } }
+    -- Auras under target and focus (added 30.11.2026). Count, rows and filter are Blizzard's
+    -- (its adopted container); perRow, max and onlyMine had no effect and were removed 02.12.2026.
+    auras = { target = true, focus = true, size = 22 } }
 for _, u in ipairs(UNITS) do defaults.frames[u.key] = frameDefaults(u.key) end
 ns.Config:Register("ownframes", defaults)
 
@@ -106,7 +107,7 @@ local function remerge() wipe(merged) end
 
 local frames = {}
 local preview = false  -- preview mode (M.SetPreview, below)
-local plain = function(v) return v ~= nil and not ns.IsSecret(v) end
+local plain = ns.IsPlain
 
 local FIXED = { jade = C.pos, gold = C.gold, frost = C.info, crimson = C.neg, smoke = Theme.seriesRest }
 M.FIXED = FIXED
@@ -135,8 +136,14 @@ local function powerColor(unit)
     local _, token = UnitPowerType(unit)
     if plain(token) then
         if POWER[token] then return POWER[token] end
+        -- Other power types: Blizzard's colour, kept once per type (02.12.2026: a new table on
+        -- every power event).
         local c = PowerBarColor and PowerBarColor[token]
-        if c and c.r then return { c.r, c.g, c.b } end
+        if c and c.r then
+            local t = { c.r, c.g, c.b }
+            POWER[token] = t
+            return t
+        end
     end
     return Theme.seriesRest
 end
@@ -179,7 +186,7 @@ local function updatePrediction(f)
         a:SetValue(amount or 0)
         f.overAbsorb:SetMinMaxValues(0, max)
         f.overAbsorb:SetValue(UnitGetTotalAbsorbs and UnitGetTotalAbsorbs(u) or 0)
-        if clamped ~= nil then
+        if ns.IsSecret(clamped) or clamped ~= nil then
             f.overAbsorb:SetAlphaFromBoolean(clamped, 1, 0)
             f.overEdge:SetAlphaFromBoolean(clamped, 1, 0)
         end
@@ -273,14 +280,22 @@ M.UpdateThreat = updateThreat
 local FAR_ALPHA = 0.45
 local function inGroup(u)
     local a, b = UnitInParty and UnitInParty(u), UnitInRaid and UnitInRaid(u)
-    if (a ~= nil and ns.IsSecret(a)) or (b ~= nil and ns.IsSecret(b)) then return false end
+    if ns.IsSecret(a) or ns.IsSecret(b) then return false end
     return (a and true) or (b ~= nil and true) or false
+end
+-- Connection state first (02.12.2026: "Offline" stayed after reconnecting, the health text was
+-- written with the old flag before updateState ran).
+local function readOffline(f)
+    local u = f.unit
+    if f.key == "player" or not UnitExists(u) then f.offline = false return false end
+    local online = UnitIsConnected(u)
+    f.offline = (plain(online) and not online) and true or false
+    return f.offline
 end
 local function updateState(f)
     local u = f.unit
-    if f.key == "player" or not UnitExists(u) then f:SetAlpha(1) return end
-    local online = UnitIsConnected(u)
-    f.offline = plain(online) and not online
+    if f.key == "player" or not UnitExists(u) then f.offline = false f:SetAlpha(1) return end
+    readOffline(f)
     if f.offline then
         f:SetAlpha(FAR_ALPHA)
         local g = Theme.seriesRest
@@ -309,6 +324,7 @@ local function updateAll(f)
     f.health:SetStatusBarColor(c[1], c[2], c[3])
     if colorMode() == "gradient" then f.health:GetStatusBarTexture():SetVertexColor(1, 1, 1, 1) end
     if f.portrait and f.portrait:IsShown() and SetPortraitTexture then SetPortraitTexture(f.portrait, u) end
+    readOffline(f)
     updateHealth(f)
     updatePower(f)
     updateAuras(f)
@@ -341,8 +357,23 @@ local function adoptAuras(f, blizz)
         c:SetPoint("TOPLEFT", f.auraHolder, "TOPLEFT", 0, 0)
     end
     if type(blizz.AnchorAuraContainer) == "function" then hooksecurefunc(blizz, "AnchorAuraContainer", place) end
+    -- Blizzard's own configuration (02.12.2026): its invisible target of target frame still
+    -- counts as shown and narrows the first rows to 101 px (TargetFrame.lua, TOT_AURA_ROW_WIDTH),
+    -- and "buffs on top" mirrors the container upwards. Both make no sense under BoroUI's frame:
+    -- after each ConfigureAuraContainer the rows get the full width and grow down. Only the
+    -- container's own layout setters, with plain numbers; nothing of Blizzard's frame is changed.
+    local function unconstrain()
+        if type(c.SetNumConstrainedFlowLayoutLines) == "function" then pcall(c.SetNumConstrainedFlowLayoutLines, c, 0) end
+        if type(c.IsFlowLayoutMirroredVertically) == "function" and type(c.SetFlowLayoutMirroredVertically) == "function" then
+            local ok, mirrored = pcall(c.IsFlowLayoutMirroredVertically, c)
+            if ok and ns.IsPlain(mirrored) and mirrored == true then pcall(c.SetFlowLayoutMirroredVertically, c, false) end
+        end
+    end
+    if type(blizz.ConfigureAuraContainer) == "function" then hooksecurefunc(blizz, "ConfigureAuraContainer", unconstrain) end
+    unconstrain()
     place()
 end
+M._adoptAuras = adoptAuras  -- tests
 
 updateAuras = function(f)
     if not f.auraHolder then return end
@@ -368,17 +399,36 @@ local STYLES = {
 M.STYLES = STYLES
 local function styleOf() return STYLES[cfg().style] or STYLES.flat end
 
--- Layout of one frame from its settings (out of combat: the frame is protected).
-local function layout(f)
-    local o, S = M.FrameConfig(f.key), styleOf()
-    local small = f.key == "tot" or f.key == "pet"
+-- Geometry of a frame from its settings and the design: one place for the real frames and the
+-- designer's preview (02.12.2026: the preview had no inner margin, head line or portrait).
+-- key: a frame key, also "party" and "boss" of the designer.
+function M.Geometry(key, o)
+    o = o or M.FrameConfig(key)
+    local S = styleOf()
+    local small = key == "tot" or key == "pet"
     local powerH = o.power > 0 and math.min(o.power, S.powerMax or o.power) or 0
-    local hasPower = powerH > 0 and f.power ~= nil
+    local hasPower = powerH > 0 and key ~= "tot"
     local size = math.max(10, math.min(15, o.health - 8))
     local headH = (S.head and not small) and (size + 8) or 0
     local barsH = o.health + (hasPower and (powerH + 1) or 0)
     local pw = (S.portrait and not small) and (barsH + S.pad * 2 + headH) or 0
-    f:SetSize(o.width, headH + barsH + S.pad * 2)
+    local shift = pw > 0 and (pw - S.pad + 2) or 0
+    return { w = o.width, h = headH + barsH + S.pad * 2, pad = S.pad, head = headH, portrait = pw,
+        power = hasPower and powerH or 0, health = o.health, size = size, small = small,
+        barX = S.pad + shift, barY = -S.pad - headH, barW = math.max(1, o.width - S.pad * 2 - shift) }
+end
+
+-- Layout of one frame from its settings (out of combat: the frame is protected).
+local function layout(f)
+    local o, S = M.FrameConfig(f.key), styleOf()
+    local g = M.Geometry(f.key, o)
+    local small = g.small
+    local powerH = g.power
+    local hasPower = powerH > 0 and f.power ~= nil
+    local size = g.size
+    local headH = g.head
+    local pw = g.portrait
+    f:SetSize(o.width, g.h)
     -- Scale per frame, 50-200 % (wish 01.12.2026). Party and boss rows hang at their group's
     -- anchor (offsets scale with them); single frames keep their centre on screen.
     local scale = math.max(0.5, math.min(2, o.scale or 1))
@@ -446,7 +496,7 @@ local function layout(f)
     f.health:SetHeight(o.health)
     -- The absorb bar spans the health bar's width (fixed numbers: the bar holds secret values,
     -- its size is not read back).
-    local barW = math.max(1, o.width - S.pad * 2 - (pw > 0 and (pw - S.pad + 2) or 0))
+    local barW = g.barW
     f.absorb:SetWidth(barW)
     f.absorb:SetHeight(o.health)
     f.predict = cfg().healPrediction ~= false and f.calc ~= nil
@@ -798,6 +848,7 @@ local function build(u)
     f:RegisterUnitEvent("UNIT_PORTRAIT_UPDATE", u.unit)
     f:RegisterUnitEvent("UNIT_CONNECTION", u.unit)
     f:RegisterUnitEvent("UNIT_IN_RANGE_UPDATE", u.unit)
+    f:RegisterUnitEvent("UNIT_FLAGS", u.unit)
     if u.key == "target" or u.key == "focus" then
         f.auraHolder = CreateFrame("Frame", nil, f)
         f.auraHolder:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -3)
@@ -812,6 +863,10 @@ local function build(u)
             if UnitExists(self.unit) then updatePrediction(self) end
         elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then updatePower(self)
         elseif event == "UNIT_IN_RANGE_UPDATE" then updateState(self)
+        -- Combat flag and the like (02.12.2026: the combat symbol waited for the next full update).
+        elseif event == "UNIT_FLAGS" then
+            if M.UpdateIcons then M.UpdateIcons(self) end
+            if M.UpdateStatus then M.UpdateStatus(self) end
         else updateAll(self) end
     end)
     f:HookScript("OnShow", updateAll)
@@ -852,7 +907,11 @@ local function disableBlizzard()
     end
     -- Blizzard's party and boss frames, when Borometer shows its own (raid-style party frames
     -- are Blizzard's raid frames and stay).
-    if cfg().party and ns.Skin.IsWidget(PartyFrame) then PartyFrame:SetParent(hidden) end
+    if cfg().party and ns.Skin.IsWidget(PartyFrame) then
+        PartyFrame:SetParent(hidden)
+        -- Like the boss frames: Edit Mode puts it back into its container (02.12.2026).
+        invisible(PartyFrame)
+    end
     if cfg().boss and ns.Skin.IsWidget(BossTargetFrameContainer) then
         BossTargetFrameContainer:SetParent(hidden)
         -- It is a right-managed frame: Blizzard's layout puts it back into its container, and
@@ -1022,7 +1081,7 @@ function M:OnEnable()
     local function totTick(f)
         local g = UnitGUID and UnitGUID(f.unit)
         local changed
-        if g ~= nil and not ns.IsSecret(g) then
+        if plain(g) then
             changed = g ~= f.lastGUID
             f.lastGUID = g
         else

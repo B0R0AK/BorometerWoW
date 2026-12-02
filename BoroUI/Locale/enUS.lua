@@ -1142,7 +1142,6 @@ T["Ort: „Rahmen verschieben“ (Chat), Größe: Blizzards Griff unten rechts. 
 T["Zusätze auf Blizzards Weltkarte"] = "Extras on Blizzard's world map"
 T["Modul aus"] = "Module off"
 T["Ein anderes Addon übernimmt"] = "Another addon takes over"
-T["Energiebalken"] = "Power bar"
 T["Alle Einstellungen …"] = "All settings …"
 T["Position zurücksetzen"] = "Reset position"
 T["Ziehen zum Verschieben, Pfeiltasten für einzelne Pixel."] = "Drag to move, arrow keys for single pixels."
@@ -1158,3 +1157,13 @@ T["Fenster 1 unten rechts über dem Mikromenü (nur mit BoroUIs Rahmen: Blizzard
 T["Beute-Zeilen"] = "Loot rows"
 T["Statistik"] = "Statistics"
 T["Rahmen je Fenster"] = "Frames"
+
+-- Unit frames phase A (02.12.2026)
+T["Boss 1"] = "Boss 1"
+T["Boss 2"] = "Boss 2"
+T["Boss 3"] = "Boss 3"
+T["Boss 4"] = "Boss 4"
+T["Boss 5"] = "Boss 5"
+T["OwnFrames: Ausschalten wirkt nach /reload."] = "OwnFrames: turning it off takes effect after /reload."
+T["„Nur“ wirkt bei Buffs nur auf freundlichen Einheiten"] = "“Only” works for buffs on friendly units only"
+T["„Nur“ wirkt bei Debuffs nur auf feindlichen Einheiten"] = "“Only” works for debuffs on hostile units only"

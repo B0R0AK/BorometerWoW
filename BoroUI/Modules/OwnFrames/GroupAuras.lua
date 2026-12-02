@@ -60,11 +60,35 @@ local function layout(o)
     return { elementSpacing = o.spacing, lineSpacing = o.spacing, elementWidth = o.size, elementHeight = o.size }
 end
 
+-- Size, fonts and the remaining time of one button from the settings. Runs when the button is
+-- built and again on every Apply (02.12.2026: a changed size only took effect after /reload,
+-- the button was styled once and kept its first size).
+local buttons = { debuffs = {}, buffs = {} }
+local function restyle(b, kind)
+    local p = styled[b]
+    if not p then return end
+    local o = cfg(kind)
+    b:SetSize(o.size, o.size)
+    p.count:SetFont(Theme.display, math.max(9, math.floor(o.size * 0.55)), Theme:Flags("OUTLINE"))
+    if o.timer and not p.timer then
+        p.timer = p.top:CreateFontString(nil, "OVERLAY")
+        p.timer:SetPoint("CENTER", b, "CENTER", 0, 0)
+        p.timer:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
+        p.timer:SetFont(Theme.body, math.max(8, math.floor(o.size * 0.45)), Theme:Flags("OUTLINE"))
+        if type(b.SetDurationText) == "function" then b:SetDurationText(p.timer) end
+    end
+    if p.timer then
+        p.timer:SetFont(Theme.body, math.max(8, math.floor(o.size * 0.45)), Theme:Flags("OUTLINE"))
+        p.timer:SetAlpha(o.timer and 1 or 0)
+    end
+end
+
 local function build(b, kind)
     if styled[b] then return end
     local o = cfg(kind)
     local p = {}
     styled[b] = p
+    buttons[kind][#buttons[kind] + 1] = b
     b:SetSize(o.size, o.size)
     p.plate = Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, inset = -1 })
     p.icon = b:CreateTexture(nil, "ARTWORK")
@@ -83,6 +107,7 @@ local function build(b, kind)
     local top = CreateFrame("Frame", nil, b)
     top:SetAllPoints(b)
     top:SetFrameLevel(p.cooldown:GetFrameLevel() + 2)
+    p.top = top
     -- Fonts before Blizzard gets the strings (it writes into them at once).
     p.count = top:CreateFontString(nil, "OVERLAY")
     p.count:SetFont(Theme.display, math.max(9, math.floor(o.size * 0.55)), Theme:Flags("OUTLINE"))
@@ -102,6 +127,7 @@ local function build(b, kind)
         ns.DispelLook.Apply(b, top, ns.DispelLook.Edges(top, b), true)
     end
     if type(b.SetTooltipAnchorPoint) == "function" then b:SetTooltipAnchorPoint("ANCHOR_BOTTOMRIGHT") end
+    restyle(b, kind)
 end
 
 -- The designer has its own aura element of this kind on the party (AuraElements.lua).
@@ -200,8 +226,11 @@ function M.Apply()
                 pcall(c.SetAuraGroupLayout, c, kind, layout(o))
                 place(kind, key)
             end
+            for _, b in ipairs(buttons[kind]) do ns.Debug.Guard("GroupAuras", restyle, b, kind) end
         end
     end)
 end
 
 M._holders = holders  -- tests
+M._buttons = buttons  -- tests
+M._build = build      -- tests

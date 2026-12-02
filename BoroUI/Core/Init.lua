@@ -5,6 +5,9 @@ ns.version = C_AddOns and C_AddOns.GetAddOnMetadata(ADDON, "Version") or "dev"
 
 -- Secret values exist from 12.0. The fallback keeps Core testable outside the client.
 ns.IsSecret = issecretvalue or function() return false end
+-- A usable plain value: not secret and not nil. The secret test comes first, a secret must never
+-- be compared, not even with nil (02.12.2026: five modules had their own copy the other way round).
+function ns.IsPlain(v) return not ns.IsSecret(v) and v ~= nil end
 
 local modules, order = {}, {}
 ns.modules = modules

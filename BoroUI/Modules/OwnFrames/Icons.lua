@@ -7,7 +7,7 @@ local _, ns = ...
 -- plain APIs; a value that is secret (none of these are known to be) hides the symbol.
 -- Updates on the game's events, no poll.
 local OF = ns.OwnFramesModule
-local plain = function(v) return v ~= nil and not ns.IsSecret(v) end
+local plain = ns.IsPlain
 
 local ICONS = {
     { key = "role", label = "Rolle", size = 12, x = 2, y = -2,

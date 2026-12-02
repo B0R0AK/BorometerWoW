@@ -72,10 +72,12 @@ local function realFrame(key)
 end
 
 local function settings() return OF.FrameConfig(current) end
+-- Reading does not create the elements table (02.12.2026: a mere look made o.elements = {}).
 local function entry(key, make)
     local o = settings()
-    o.elements = o.elements or {}
-    if make and not o.elements[key] then o.elements[key] = {} end
+    if not make then return type(o.elements) == "table" and o.elements[key] or nil end
+    if type(o.elements) ~= "table" then o.elements = {} end
+    if not o.elements[key] then o.elements[key] = {} end
     return o.elements[key]
 end
 
@@ -87,21 +89,28 @@ local function copy(t)
     for k, v in pairs(t) do out[k] = copy(v) end
     return out
 end
+-- A state is always a table: an empty state (no elements yet, or after "reset all") is {}
+-- (02.12.2026: copy(nil) put nil into the list, which stored nothing, and the first change could
+-- not be undone).
+local function snapshot()
+    local els = settings().elements
+    return type(els) == "table" and copy(els) or {}
+end
 local history = { undo = {}, redo = {}, last = nil, key = nil }
 local function resetHistory()
     history.undo, history.redo = {}, {}
     history.key = current
-    history.last = copy(settings().elements)
+    history.last = snapshot()
 end
 local afterChange  -- set in build: refresh of list, bars and buttons
 
 local function apply(fromHistory)
     if not fromHistory then
         if history.key ~= current then resetHistory() end
-        history.undo[#history.undo + 1] = history.last
+        history.undo[#history.undo + 1] = history.last or {}
         if #history.undo > 40 then table.remove(history.undo, 1) end
         history.redo = {}
-        history.last = copy(settings().elements)
+        history.last = snapshot()
     end
     OF:Apply()
     if afterChange then ns.Debug.Guard("Designer", afterChange) end
@@ -112,7 +121,9 @@ local function iconOf(key)
     for _, ic in ipairs(OF.ICONS or {}) do if ic.key == key then return ic end end
 end
 
+-- The real frame's height (design margins, head line), shared with OwnFrames' layout.
 local function frameHeight(o)
+    if OF.Geometry then return OF.Geometry(current, o).h end
     return o.health + ((o.power or 0) > 0 and (o.power + 1) or 0) + 4
 end
 
@@ -139,7 +150,7 @@ local function placeOf(key)
         -- A text's edges can be secret (its width follows a secret value, e.g. the health text
         -- anchored on its right; tested 01.12.2026): type() says "number" for those too, so
         -- issecretvalue decides.
-        local function plain(v) return type(v) == "number" and not (ns.IsSecret and ns.IsSecret(v)) end
+        local function plain(v) return not ns.IsSecret(v) and type(v) == "number" end
         if plain(fl) and plain(ft) and plain(sl) and plain(st) then
             return math.floor(sl - fl + 0.5), math.floor(st - ft + 0.5)
         end
@@ -221,8 +232,10 @@ local drawBox
 -- The enlarged frame: plate, health bar and power bar in their proportions.
 local function drawPreview()
     local o = settings()
-    local powerH = (o.power or 0) > 0 and o.power or 0
-    local h = o.health + (powerH > 0 and powerH + 1 or 0) + 4
+    -- The same geometry as the real frame: inner margin, head line (metal, glass), portrait.
+    local g = OF.Geometry(current, o)
+    local powerH = g.power
+    local h = g.h
     -- Fit the frame and every shown element into the canvas (elements may sit outside the frame).
     local left, top, right, bottom = 0, 0, o.width, -h
     for _, el in ipairs(ELEMENTS) do
@@ -242,12 +255,21 @@ local function drawPreview()
     preview:SetPoint("TOPLEFT", canvas, "TOPLEFT", (CANVAS_W - bw * scale) / 2 - left * scale,
         -((CANVAS_H - bh * scale) / 2) - top * scale)
     preview.health:ClearAllPoints()
-    preview.health:SetPoint("TOPLEFT", 2 * scale, -2 * scale)
-    preview.health:SetSize((o.width - 4) * scale, o.health * scale)
+    preview.health:SetPoint("TOPLEFT", g.barX * scale, g.barY * scale)
+    preview.health:SetSize(g.barW * scale, o.health * scale)
     preview.power:SetShown(powerH > 0)
     preview.power:ClearAllPoints()
     preview.power:SetPoint("TOPLEFT", preview.health, "BOTTOMLEFT", 0, -scale)
-    preview.power:SetSize((o.width - 4) * scale, math.max(1, powerH) * scale)
+    preview.power:SetSize(g.barW * scale, math.max(1, powerH) * scale)
+    if preview.portrait then
+        preview.portrait:SetShown(g.portrait > 0)
+        if g.portrait > 0 then
+            local side = math.max(1, g.portrait - g.pad * 2 - 2)
+            preview.portrait:ClearAllPoints()
+            preview.portrait:SetPoint("TOPLEFT", (g.pad + 1) * scale, -(g.pad + 1) * scale)
+            preview.portrait:SetSize(side * scale, side * scale)
+        end
+    end
     for _, el in ipairs(ELEMENTS) do
         local on = present(el)
         boxes[el.key]:SetShown(on)
@@ -366,6 +388,9 @@ local function box(el)
     b:SetScript("OnMouseDown", function(self, button)
         if button == "RightButton" then return end
         -- Drag first, then mark the pick (a redraw must not keep the drag from starting).
+        -- Where the drag starts: a click without movement writes nothing (02.12.2026: a plain
+        -- click stored the position and snapped it to the grid).
+        self.downX, self.downY = self:GetLeft(), self:GetTop()
         self:StartMoving()
         picked = el.key
         ns.Debug.Guard("Designer", refreshInspector)
@@ -381,7 +406,10 @@ local function box(el)
         self:StopMovingOrSizing()
         local pl, pt = preview:GetLeft(), preview:GetTop()
         local bl, bt = self:GetLeft(), self:GetTop()
-        if pl and bl then
+        local dx, dy = self.downX, self.downY
+        self.downX, self.downY = nil, nil
+        local moved = not (dx and bl and math.abs(bl - dx) < 0.5 and math.abs(bt - dy) < 0.5)
+        if pl and bl and moved then
             local e = entry(el.key, true)
             e.x = math.floor((bl - pl) / scale + 0.5)
             e.y = math.floor((bt - pt) / scale + 0.5)
@@ -455,6 +483,11 @@ local function build()
     preview.power = preview:CreateTexture(nil, "ARTWORK")
     preview.power:SetTexture(Theme.bar)
     preview.power:SetVertexColor(0.27, 0.5, 0.92, 1)
+    -- Portrait place of the design "Porträt" (a plain square, the real frame shows the unit).
+    preview.portrait = preview:CreateTexture(nil, "ARTWORK")
+    preview.portrait:SetTexture(Theme.bar)
+    preview.portrait:SetVertexColor(C.comb[1], C.comb[2], C.comb[3], 1)
+    preview.portrait:Hide()
     boxes = {}
     for _, el in ipairs(ELEMENTS) do boxes[el.key] = box(el) end
     -- Nothing may spill over the inspector below (tested 01.12.2026: bars lay over it).
@@ -749,15 +782,13 @@ local function build()
     end, function() ns.Debug.Guard("Designer", drawPreview) ns.Debug.Guard("Designer", refreshInspector) end)
     content:SetPoint("TOPLEFT", 60, -96)
     local reset = UI.Button(inspector, "Element zurücksetzen", 180, function()
-        if picked then settings().elements[picked] = nil apply() drawPreview() refreshInspector() end
+        if picked and type(settings().elements) == "table" then
+            settings().elements[picked] = nil
+            apply() drawPreview() refreshInspector()
+        end
     end)
     reset:SetPoint("TOPLEFT", 0, -64)
-    local resetAll = UI.Button(inspector, "Alle Elemente zurücksetzen", 210, function()
-        settings().elements = nil
-        apply()
-        drawPreview()
-        refreshInspector()
-    end)
+    local resetAll = UI.Button(inspector, "Alle Elemente zurücksetzen", 210, function() D.ResetAll() end)
     resetAll:SetPoint("TOPLEFT", 190, -64)
     local note = Theme:Text(inspector, nil, C.dimmer, "hint")
     note:SetPoint("TOPLEFT", 0, -98)
@@ -831,6 +862,10 @@ local function build()
             end
             if picked == "debuffs" and (current == "player" or current == "pet" or current == "party") then
                 onlyBox.hintFs:SetText(L("Auf Gruppe und dir lässt das Spiel „Nur“ bei Debuffs nicht zu"))
+            elseif picked ~= "private" and (current == "target" or current == "focus" or current == "tot" or current == "boss") then
+                -- Decided at run time by the unit's side (AuraElements.lua, 02.12.2026).
+                onlyBox.hintFs:SetText(L(picked == "buffs" and "„Nur“ wirkt bei Buffs nur auf freundlichen Einheiten"
+                    or "„Nur“ wirkt bei Debuffs nur auf feindlichen Einheiten"))
             end
         end
         local isSlot = has and SLOT_INDEX[picked] ~= nil
@@ -956,7 +991,7 @@ function D.Remove(key)
     for _, it in ipairs(ELEMENTS) do if it.key == key then el = it end end
     if not el then return end
     if (el.slot or el.bar or el.aura) and not el.private then
-        settings().elements[key] = nil
+        if type(settings().elements) == "table" then settings().elements[key] = nil end
     else
         entry(key, true).show = false
     end
@@ -1010,7 +1045,7 @@ function D.ElementMenu(el, anchor)
         { text = L(el.label) },
         { text = added and "Entfernen" or "Ausblenden", fn = function() D.Remove(el.key) end },
         { text = "Zurücksetzen", fn = function()
-            settings().elements[el.key] = nil
+            if type(settings().elements) == "table" then settings().elements[el.key] = nil end
             apply()
             if added then picked = nil end
             drawPreview()
@@ -1117,11 +1152,18 @@ function D.Align(where)
     refreshInspector()
 end
 
+-- All elements of the frame back to the layout's own places (the empty state stays undoable).
+function D.ResetAll()
+    settings().elements = nil
+    apply()
+    drawPreview()
+    refreshInspector()
+end
+
 function D.Undo()
     local prev = table.remove(history.undo)
-    if prev == nil and #history.undo == 0 and history.last == nil then return end
     if prev == nil then return end
-    history.redo[#history.redo + 1] = copy(settings().elements)
+    history.redo[#history.redo + 1] = snapshot()
     settings().elements = copy(prev)
     history.last = copy(prev)
     apply(true)
@@ -1132,7 +1174,7 @@ end
 function D.Redo()
     local nxt = table.remove(history.redo)
     if nxt == nil then return end
-    history.undo[#history.undo + 1] = copy(settings().elements)
+    history.undo[#history.undo + 1] = snapshot()
     settings().elements = copy(nxt)
     history.last = copy(nxt)
     apply(true)

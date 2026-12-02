@@ -62,7 +62,7 @@ local function build(f, o)
         s:Show()
         local ok, id = pcall(C_UnitAuras.AddPrivateAuraAnchor, {
             unitToken = f.unit, auraIndex = i, parent = s,
-            showCountdownFrame = true, showCountdownNumbers = false,
+            showCooldownFrame = true, showCountdownNumbers = false,
             iconInfo = { iconWidth = size, iconHeight = size,
                 iconAnchor = { point = "CENTER", relativeTo = s, relativePoint = "CENTER", offsetX = 0, offsetY = 0 } },
         })

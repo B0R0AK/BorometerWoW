@@ -67,7 +67,19 @@ local function spellSet(list)
     return next(set) and set or nil
 end
 
-local function candidates(key, e, frameKey)
+-- Is the frame's unit friendly now? Decided at run time (02.12.2026: a fixed list of frames hid
+-- every buff on a hostile target and every debuff on a friendly one). UnitIsFriend against the
+-- player is plain as a rule; a secret or missing answer falls back to the frame's usual side.
+local function friendlyNow(frameKey, unit)
+    if unit and UnitIsFriend and UnitExists and UnitExists(unit) then
+        local fr = UnitIsFriend("player", unit)
+        if ns.IsPlain(fr) then return fr and true or false end
+    end
+    return (OF.FRIENDLY_FRAMES and frameKey and OF.FRIENDLY_FRAMES[frameKey]) and true or false
+end
+OF.AuraFriendly = friendlyNow
+
+local function candidates(key, e, frameKey, unit)
     local m = value(e, key, "filter")
     local c
     if key == "debuffs" then
@@ -86,8 +98,10 @@ local function candidates(key, e, frameKey)
     end
     local only = spellSet(type(e) == "table" and e.only)
     local without = spellSet(type(e) == "table" and e.without)
-    local friendly = OF.FRIENDLY_FRAMES and frameKey and OF.FRIENDLY_FRAMES[frameKey]
-    if only and not (key == "debuffs" and friendly) then
+    -- Blizzard matches spell IDs only for buffs on friendly and debuffs on hostile units; elsewhere
+    -- "only" would hide everything, so it is left out there.
+    local friendly = friendlyNow(frameKey, unit)
+    if only and ((key == "buffs" and friendly) or (key == "debuffs" and not friendly)) then
         c = c or {}
         c.includeSpellIDs = only
     end
@@ -175,7 +189,7 @@ local function holderOf(f, key, e)
     c:AddAuraGroup(key, filterString(key, e), {
         initializeFrame = function(b) ns.Debug.Guard("AuraElements", styleIcon, h, b) end,
         sortMethod = sortMethod(key),
-        candidateFilters = candidates(key, e, f.key),
+        candidateFilters = candidates(key, e, f.key, f.unit),
         maxFrameCount = value(e, key, "max"),
         layout = layoutOf(key, e),
     })
@@ -218,7 +232,8 @@ function OF.LayoutAuraElements(f, o)
                     h.entry = e
                     local c = h.container
                     pcall(c.SetAuraGroupFilterString, c, key, filterString(key, e))
-                    pcall(c.SetAuraGroupCandidateFilters, c, key, candidates(key, e, f.key))
+                    h.friendly = friendlyNow(f.key, f.unit)
+                    pcall(c.SetAuraGroupCandidateFilters, c, key, candidates(key, e, f.key, f.unit))
                     pcall(c.SetAuraGroupMaxFrameCount, c, key, value(e, key, "max"))
                     pcall(c.SetAuraGroupLayout, c, key, layoutOf(key, e))
                     place(f, h, key, e, o)
@@ -246,6 +261,13 @@ function OF.UpdateAuraElements(f)
             if h.unit ~= f.unit and not InCombatLockdown() then
                 c:SetUnit(f.unit)
                 h.unit = f.unit
+            end
+            -- A new unit on the same token (target, focus) may be the other side: the spell list
+            -- follows, only when it changes.
+            local fr = friendlyNow(f.key, f.unit)
+            if fr ~= h.friendly and type(h.entry) == "table" and (h.entry.only ~= nil) then
+                h.friendly = fr
+                pcall(c.SetAuraGroupCandidateFilters, c, h.key, candidates(h.key, h.entry, f.key, f.unit))
             end
             pcall(c.UpdateAllAuras, c)
         end

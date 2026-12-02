@@ -146,8 +146,8 @@ end
 -- /bm bars: state of the buff bars and buff colours (for testing in the game). Every value is
 -- checked with issecretvalue before it is printed as a number.
 local function show(v)
-    if v == nil then return "nil" end
     if ns.IsSecret(v) then return "geheim" end
+    if v == nil then return "nil" end
     if type(v) == "number" then return ("%.0f"):format(v) end
     return tostring(v)
 end
