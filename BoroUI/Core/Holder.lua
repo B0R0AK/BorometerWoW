@@ -26,10 +26,24 @@ function H:Config(key, default)
     return c
 end
 
+-- A frame can be protected without being listed as such (the micro menu, the bag bar, action bar
+-- parts): in combat its points may not be changed ("tried to call the protected function
+-- 'clear()'", login in combat, tested 02.12.2026). The frame itself is asked.
+local function locked(e)
+    if not InCombatLockdown() then return false end
+    if e.protected then return true end
+    local f = e.frame
+    if f and type(f.IsProtected) == "function" then
+        local ok, prot = pcall(f.IsProtected, f)
+        return not ok or prot and true or false
+    end
+    return false
+end
+
 local function place(e)
     local f, h = e.frame, e.holder
     if not f or not h or e.placing then return end
-    if e.protected and InCombatLockdown() then
+    if locked(e) then
         if not e.waiting then
             e.waiting = true
             ns.Combat:Defer(function() e.waiting = false place(e) end)
@@ -62,7 +76,7 @@ function H:Apply(key)
         local e = entries[k]
         if (not key or key == k) and e.holder then
             local s = math.max(0.4, math.min(2.5, H:Config(k).scale or 1))
-            if e.protected and InCombatLockdown() then
+            if locked(e) then
                 ns.Combat:Defer(function() H:Apply(k) end)
             else
                 e.holder:SetScale(s)

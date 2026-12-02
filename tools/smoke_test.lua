@@ -199,6 +199,27 @@ test("pool reuses objects", function()
 end)
 
 -- combat ----------------------------------------------------------------------
+test("holder: a protected frame not listed as such is not re-placed in combat", function()
+    local f = CreateFrame("Frame", "BoroTestProtectedBar", UIParent)
+    f:SetSize(100, 20)
+    local clears, base = 0, nil
+    function f:SetPointBase(...) base = { ... } end
+    function f:ClearAllPointsBase() clears = clears + 1 end
+    local h = ns.Holder:Hold({ key = "testprot", frame = "BoroTestProtectedBar", label = "Test",
+        pos = { "CENTER", "CENTER", 0, 0 } })
+    assert(h and base and base[2] == h, "held and placed")
+    clears, base = 0, nil
+    f.protected, S.inCombat = true, true
+    local pending = ns.Combat:Pending()
+    f:SetPoint("CENTER", UIParent, "CENTER", 5, 5)   -- Blizzard places it (Edit Mode at login)
+    assert(clears == 0 and not base, "no ClearAllPoints or SetPoint on a protected frame in combat")
+    assert(ns.Combat:Pending() == pending + 1, "the placing waits for the end of combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(clears == 1 and base and base[2] == h, "placed on the holder afterwards")
+    f.protected = false
+end)
+
 test("combat defer queues and flushes", function()
     local out = {}
     S.inCombat = true
