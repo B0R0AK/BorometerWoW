@@ -574,24 +574,35 @@ W.ADDON_PLACES = {
         local loc = { "TOPRIGHT", "UIParent", "TOPRIGHT", -24, -330 }
         profile.TrackerLocation = loc
         profile.trackerSetpoint = "TOPRIGHT"
-        -- Settings that fit BoroUI (keys from Questie's QuestieOptionsDefaults.lua): a quiet
-        -- tracker without backdrop in BoroUI's type, only quests of the current zone, finished
-        -- ones folded; smaller map icons and none floating on the minimap's edge (on BoroUI's wide
-        -- map the edge lies in the cropped stripe).
+        -- BoroUI's standard settings for Questie (the owner's own Questie profile, 02.12.2026; keys
+        -- from Questie's QuestieOptionsDefaults.lua). Questie's own tracker is off: quests show in
+        -- the game's tracker, which BoroUI skins. Should it be switched on, it comes in BoroUI's
+        -- type, without header, with a faint backdrop that fades, only quests of the current zone
+        -- and finished ones folded. Smaller map icons, none floating on the minimap's edge (on
+        -- BoroUI's wide map the edge lies in the cropped stripe), no chat notes from Questie.
         local lsm = LibStub and LibStub("LibSharedMedia-3.0", true)
         if lsm then
             lsm:Register("font", "BoroUI Text", Theme.bodyBold)
             lsm:Register("font", "BoroUI Anton", Theme.display)
         end
         for k, v in pairs({
+            trackerEnabled = false, alwaysShowTracker = true, trackerHeaderEnabled = false,
+            trackerWidthRatio = 0.32, sizerHidden = true, minimizeTrackerInInstances = false,
             trackerBackdropEnabled = false, trackerBorderEnabled = false,
+            currentBackdropEnabled = true, currentBorderEnabled = true,
+            trackerBackdropFader = true, currentBackdropFader = true,
             trackerShowOnlyCurrentZoneQuests = true, collapseCompletedQuests = true,
             hideCompletedQuestObjectives = true,
             trackerFontSizeHeader = 13, trackerFontSizeZone = 12, trackerFontSizeQuest = 12,
             trackerFontSizeObjective = 11, trackerFontOutline = "",
             globalMiniMapScale = 0.6, globalMiniMapTownsfolkScale = 0.6, floatIconsOnMinimapEdge = false,
-            hideUntrackedQuestsMapIcons = true,
+            hideUntrackedQuestsMapIcons = true, questieShutUp = true,
         }) do profile[k] = v end
+        -- Tables of Questie's keep their other fields (the backdrop's colour, the minimap button).
+        if type(profile.trackerBackdropColor) ~= "table" then profile.trackerBackdropColor = { r = 0, g = 0, b = 0 } end
+        profile.trackerBackdropColor.a = 0.22
+        if type(profile.minimap) ~= "table" then profile.minimap = {} end
+        profile.minimap.minimapPos = 186.6
         if lsm then
             profile.trackerFontHeader, profile.trackerFontZone = "BoroUI Anton", "BoroUI Anton"
             profile.trackerFontQuest, profile.trackerFontObjective = "BoroUI Text", "BoroUI Text"
