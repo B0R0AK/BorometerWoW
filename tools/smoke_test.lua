@@ -748,6 +748,18 @@ test("chatspotlight: without the addon nothing is registered, painted or raised"
     ChatSpotlightDisplay = nil
 end)
 
+test("waypoint ui: without the addon nothing is registered or painted", function()
+    local WP = ns.WaypointUISkin
+    assert(not S.loaded.WaypointUI and not ns.Skin:IsApplied("WaypointUI") and not WP.IsOn(), "skin waits for the addon")
+    assert(ns.Skin._byName("WaypointUI").addon == "WaypointUI" and ns.Skin:IsEnabled("WaypointUI"), "own switch, on by default")
+    WP.Paint()
+    WP.Options()
+    assert(WP.Card() == nil, "no sign, no card")
+    -- The addon is there but its frames are not (another version): the skin stays off.
+    ns.Skin._byName("WaypointUI").fn()
+    assert(not WP.IsOn() and WP.Watcher() == nil, "no frames, nothing done")
+end)
+
 test("platynator and chatspotlight: windows built later are skinned after a click, cards too", function()
     S.loaded.Platynator, S.loaded.ChatSpotlight = true, true
     S.fire("ADDON_LOADED", "Platynator")
@@ -18404,6 +18416,142 @@ test("chatspotlight: cards hookless in BoroUI's picture, repainted after chat ev
     assert(counts.writes == 0, counts.writes .. " fields written into ChatSpotlight's frames")
     assert(counts.scripts == 0, counts.scripts .. " scripts set or hooked on ChatSpotlight's frames")
     assert(counts.hooks == 0, counts.hooks .. " hooksecurefunc on ChatSpotlight's frames")
+end)
+
+-- Waypoint UI (02.12.2026): stand-ins after its 1.7.6 structure (Code/Waypoint/Waypoint_UI.lua,
+-- packages/ui-kit: a text keeps its font string in __Text, a background its texture in
+-- Background.__Texture). They count what no skin may do to the addon's frames: fields, scripts, hooks.
+test("waypoint ui: sign as BoroUI card, BoroUI faces, options tinted; hookless, secrets never read", function()
+    local WP, T = ns.WaypointUISkin, ns.Theme
+    local FRIZ = "Fonts\\FRIZQT__.TTF"
+    local counts = { writes = 0, scripts = 0, hooks = 0 }
+    local guarded = setmetatable({}, { __mode = "k" })
+    local function watch(real)
+        local p = setmetatable({}, {
+            __index = function(_, k)
+                local v = real[k]
+                if type(v) ~= "function" then return v end
+                return function(self, ...)
+                    if k == "SetScript" or k == "HookScript" then counts.scripts = counts.scripts + 1 end
+                    return v(self == nil and nil or real, ...)
+                end
+            end,
+            __newindex = function() counts.writes = counts.writes + 1 end,
+        })
+        guarded[p] = true
+        return p
+    end
+    local hsf = hooksecurefunc
+    hooksecurefunc = function(t, k, fn)
+        if guarded[t] then counts.hooks = counts.hooks + 1 return end
+        return hsf(t, k, fn)
+    end
+    local function text(font, value)
+        local fs = w("FontString")
+        fs.font, fs.text, fs.tc = font, value, { 0.78, 0.78, 0.78 }
+        local el = S.newWidget()
+        el.__Text = watch(fs)
+        return watch(el), fs
+    end
+    local function tex()
+        local t = w("Texture")
+        function t:SetDesaturated(v) self.desat = v end
+        return t
+    end
+    -- A UI-kit frame with a background: the frame, its texture frame, the texture. `extra` are
+    -- the members of Waypoint UI's mixin on the owning widget.
+    local function backed(extra)
+        local t = tex()
+        local tf = S.newWidget()
+        tf.__Texture = watch(t)
+        local bg = S.newWidget()
+        bg.Background = watch(tf)
+        local f = S.newWidget()
+        f.Background = watch(bg)
+        for k, v in pairs(extra or {}) do f[k] = v end
+        return watch(f), t, watch(bg), watch(tf)
+    end
+    -- The marker's footer: name, distance (secret in an instance), arrival time.
+    local info, rInfo = text({ FRIZ, 8, "" }, "Raptor Thieves")
+    local dist, rDist = text({ FRIZ, 8, "OUTLINE" }, S.secret("620 yd", "string"))
+    local eta, rEta = text({ FRIZ, S.secret("size", "number"), "" }, "1m 4s")
+    local foot = S.newWidget()
+    foot.InfoText, foot.DistanceText, foot.ArrivalTimeText = info, dist, eta
+    local way = S.newWidget()
+    way.Footer = watch(foot)
+    -- The sign: Foreground.Background (the plate's frame), its texture frame, the objectives.
+    local holderReal = S.newWidget()
+    local plateTex, plateFrameReal = tex(), S.newWidget()
+    plateFrameReal.__Texture = watch(plateTex)
+    holderReal.Background = watch(plateFrameReal)
+    local content, rContent = text({ FRIZ, 10, "" }, "Sunscale Screechers")
+    local fg = S.newWidget()
+    fg.Background, fg.BackgroundTexture, fg.Content = watch(holderReal), holderReal.Background, content
+    local pin = S.newWidget()
+    pin.Foreground = watch(fg)
+    local navArrow = tex()
+    local nav = S.newWidget()
+    nav.Arrow, nav.ArrowTexture = watch(S.newWidget()), watch(navArrow)
+    -- The options: a container, a row, a side tab and a colour swatch.
+    local container, cTex = backed({ SetSubcontainer = function() end, Content = watch(S.newWidget()) })
+    local row, rowTex = backed({ HitRect = watch(S.newWidget()), Action = watch(S.newWidget()) })
+    local tab, tabTex = backed({ SetSelected = function() end, Text = watch(S.newWidget()) })
+    local swatch = tex()
+    local swatchFrame = S.newWidget()
+    swatchFrame.Fill = watch(swatch)
+    local winReal = S.newWidget()
+    local kids = { container, row, tab, watch(swatchFrame) }
+    function winReal:GetChildren() return unpack(kids) end
+    winReal.shown = false
+    local win = watch(winReal)
+    local ok, err = pcall(function()
+        withGlobals({ WUIWaypointFrame = watch(way), WUIPinpointFrame = watch(pin), WUINavigatorFrame = watch(nav),
+            WUISettingFrame = win }, function()
+            S.loaded.WaypointUI = true
+            S.fire("ADDON_LOADED", "WaypointUI")
+            assert(WP.IsOn() and ns.Skin:IsApplied("WaypointUI"), "skin ran when the addon loaded")
+            local card = WP.Card()
+            assert(card and card.fill and card.fill.parent == holderReal, "sign: BoroUI's plate on Waypoint UI's plate frame")
+            assert(plateTex.alpha == 0, "Waypoint UI's plate texture invisible")
+            assert(WP.Card() == card, "one plate however often it paints")
+            assert(rInfo.font[1] == T.body and rInfo.font[2] == 8, "name in Boro Sans, Waypoint UI's size")
+            assert(rDist.font[1] == T.display and rDist.font[2] == 8, "distance in Anton")
+            assert(rContent.font[1] == T.body and rContent.font[2] == 10, "sign text in Boro Sans")
+            assert(rEta.font[1] == FRIZ, "a secret size is left alone")
+            assert(issecretvalue(rDist.text) and rInfo.tc[1] == 0.78, "texts and Waypoint UI's colours untouched")
+            assert(navArrow.vcolor == nil and navArrow.alpha == nil, "the navigator arrow keeps Waypoint UI's colour")
+            -- Its texts take their font object back on a UI scale change; BoroUI's face one frame later.
+            rDist.font = { FRIZ, 9, "" }
+            S.fire("UI_SCALE_CHANGED")
+            S.runTimers(true)
+            assert(rDist.font[1] == T.display and rDist.font[2] == 9, "Anton again one frame later")
+            -- The options window, built on its first show.
+            local wt = WP.Watcher()
+            assert(wt, "options window found")
+            assert(cTex.vcolor == nil, "closed: not painted")
+            local probe = ns.CharacterSkin.ProbeOf(win)
+            assert(probe, "BoroUI's own child frame reports show and hide")
+            winReal.shown = true
+            probe.scripts.OnShow(probe)
+            S.runTimers(true)
+            assert(cTex.desat and cTex.vcolor[1] == T.color.dim[1], "container art in warm smoke")
+            assert(rowTex.desat and rowTex.vcolor[1] == T.color.dim[1], "row art in warm smoke")
+            assert(tabTex.desat and tabTex.vcolor[1] == T.color.gold[1], "side tab art in gold (selection)")
+            assert(swatch.vcolor == nil and swatch.desat == nil, "a colour swatch keeps the chosen colour")
+            -- Closing the options: BoroUI's faces again (its font settings may have changed).
+            rInfo.font = { FRIZ, 8, "" }
+            winReal.shown = false
+            probe.scripts.OnHide(probe)
+            S.runTimers(true)
+            assert(rInfo.font[1] == T.body, "faces again after the options close")
+        end)
+    end)
+    hooksecurefunc = hsf
+    S.loaded.WaypointUI = nil
+    if not ok then error(err, 0) end
+    assert(counts.writes == 0, counts.writes .. " fields written into Waypoint UI's frames")
+    assert(counts.scripts == 0, counts.scripts .. " scripts set or hooked on Waypoint UI's frames")
+    assert(counts.hooks == 0, counts.hooks .. " hooksecurefunc on Waypoint UI's frames")
 end)
 
 test("every text shown in English has a translation", function()
