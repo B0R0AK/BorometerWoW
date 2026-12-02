@@ -13397,6 +13397,168 @@ test("map window: the small map scaled, back to 1 the moment it maximizes, set a
     assert(S.cvars.mapFade == "0", "after combat")
 end)
 
+test("map notes: set, renamed, deleted and kept for the account; symbols from a pool on BoroUI's overlay", function()
+    local N, U, W = ns.MapNotes, ns.MapNotesUI, ns.Waypoint
+    local oldNotes = BorometerDB.mapNotes
+    BorometerDB.mapNotes = nil
+    local st = waypointStubs()
+    local ok, err = pcall(function()
+        withWorldMap(function(fx)
+            local MX, o = ns:GetModule("MapExtras"), ns.Config:Get("worldmap")
+            assert(o.notes == true and o.noteAltClick == true, "defaults")
+            local pos = { 0.5, 0.25 }
+            C_Map.GetPlayerMapPosition = function() return pos and { GetXY = function() return pos[1], pos[2] end } or nil end
+            st.here, st.allowed[1] = 1, true
+            -- /boro note at the player's place: kept in the saved variable, beside the profiles.
+            local lines = capturePrint(function() SlashCmdList.BOROMETER("note Vendor with the red hat") end)
+            local list = BorometerDB.mapNotes[1]
+            assert(list and #list == 1 and list[1].text == "Vendor with the red hat", "note kept for the account")
+            assert(near4(list[1].x, 0.5) and near4(list[1].y, 0.25) and #lines == 1, "at the player's place, said in the chat")
+            for _, profile in pairs(BorometerDB.profiles) do assert(profile.mapNotes == nil, "not in a profile") end
+            -- No place (instance): said, nothing set.
+            pos = nil
+            lines = capturePrint(function() SlashCmdList.BOROMETER("note Nowhere") end)
+            assert(#BorometerDB.mapNotes[1] == 1 and #lines == 1, "no place, no note")
+            pos = { 0.5, 0.25 }
+            -- On the map: a symbol on BoroUI's overlay, on its anchor inside the mirror.
+            MX.Refresh()
+            local layer = MX.Layer(fx.canvas)
+            local note = list[1]
+            local b = N.Button(note)
+            assert(b and b.shown and b.parent == layer.clip, "symbol on the overlay, not a pin")
+            local a = b.points[1][2]
+            assert(a.parent == layer.mirror and math.abs(a.points[1][4] - 500) < 1e-6 and b.points[1][4] == 0, "kept in place by its anchor")
+            assert(N.Listening() and N.Adder(fx.canvas).shown, "listens for Alt+click, button shown, while the map is open")
+            -- A pool: refreshing makes no new frames.
+            local frames = #S.frames
+            MX.Refresh()
+            MX.Refresh()
+            assert(#S.frames == frames and N.Button(note) == b, "symbols reused")
+            -- Tooltip carries the text.
+            local tip
+            local oldSet = GameTooltip.SetText
+            GameTooltip.SetText = function(_, t) tip = t end
+            b.scripts.OnEnter(b)
+            b.scripts.OnLeave(b)
+            GameTooltip.SetText = oldSet
+            assert(tip == "Vendor with the red hat", "tooltip text")
+            -- Click: the menu. Waypoint here.
+            b.scripts.OnClick(b)
+            local menu = U.Frames()
+            assert(menu.shown and menu.note == note, "menu at the symbol")
+            capturePrint(function() menu.way.scripts.OnClick(menu.way) end)
+            assert(#st.set == 1 and st.set[1].uiMapID == 1 and near4(st.set[1].x, 0.5) and not menu.shown, "waypoint at the note")
+            -- Rename: the prompt, Enter keeps it; control characters and pipes are taken out.
+            b.scripts.OnClick(b)
+            menu.rename.scripts.OnClick(menu.rename)
+            local _, prompt = U.Frames()
+            assert(prompt.shown and prompt.box:GetText() == "Vendor with the red hat" and not menu.shown, "prompt with the old text")
+            prompt.box:SetText("Cave |cffff0000entrance|r")
+            prompt.box.scripts.OnEnterPressed(prompt.box)
+            assert(note.text == "Cave  cffff0000entrance r" and not prompt.shown, "renamed, no markup kept: " .. note.text)
+            assert(BorometerDB.mapNotes[1][1].text == note.text, "saved")
+            -- Escape leaves the text.
+            U.Prompt(N.Button(note), note)
+            prompt.box:SetText("other")
+            prompt.box.scripts.OnEscapePressed(prompt.box)
+            assert(note.text == "Cave  cffff0000entrance r", "Escape keeps the old text")
+            -- Delete asks back: the first click changes the button, the second deletes.
+            b = N.Button(note)
+            b.scripts.OnClick(b)
+            menu.delete.scripts.OnClick(menu.delete)
+            assert(#BorometerDB.mapNotes[1] == 1 and menu.shown and menu.delete.label.text == ns.L("Wirklich löschen?"), "asks back")
+            menu.delete.scripts.OnClick(menu.delete)
+            assert(BorometerDB.mapNotes[1] == nil and not menu.shown and not b.shown, "deleted, symbol gone")
+            -- The button at the map: a note where the player stands, with the prompt; not on this map: none.
+            local add = N.Adder(fx.canvas)
+            add.scripts.OnClick(add)
+            assert(#BorometerDB.mapNotes[1] == 1 and prompt.shown and prompt.note == BorometerDB.mapNotes[1][1], "note here, name asked")
+            prompt.box:SetText("Camp")
+            prompt.box.scripts.OnEnterPressed(prompt.box)
+            assert(BorometerDB.mapNotes[1][1].text == "Camp", "named")
+            pos = nil
+            lines = capturePrint(function() add.scripts.OnClick(add) end)
+            assert(#BorometerDB.mapNotes[1] == 1 and #lines == 1, "player not on this map: said, no note")
+            pos = { 0.5, 0.25 }
+            -- Alt+click at the pointer (GLOBAL_MOUSE_DOWN, pointer over the map).
+            local mirror = layer.mirror
+            mirror.w, mirror.h, mirror.effScale = 1000, 600, 1
+            function mirror:GetLeft() return 0 end
+            function mirror:GetTop() return 600 end
+            layer.clip.mouseOver = true
+            S.cursor = { 200, 450 }
+            local oldFoci = rawget(_G, "GetMouseFoci")
+            GetMouseFoci = function() return { fx.scroll } end   -- the pointer is on the map itself
+            S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+            assert(#BorometerDB.mapNotes[1] == 1, "a plain click sets nothing")
+            S.alt = true
+            S.fire("GLOBAL_MOUSE_DOWN", "RightButton")
+            assert(#BorometerDB.mapNotes[1] == 1, "not with the right button")
+            S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+            local second = BorometerDB.mapNotes[1][2]
+            assert(second and near4(second.x, 0.2) and near4(second.y, 0.25) and N.Button(second).shown, "Alt+click: note at the pointer")
+            prompt.box.scripts.OnEscapePressed(prompt.box)
+            -- A click on a pin or a button (mouse focus is not the map) sets nothing.
+            GetMouseFoci = function() return { CreateFrame("Button") } end
+            S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+            assert(#BorometerDB.mapNotes[1] == 2, "not on a pin")
+            GetMouseFoci = function() return { fx.scroll } end
+            o.noteAltClick = false
+            S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+            assert(#BorometerDB.mapNotes[1] == 2, "Alt+click switched off")
+            o.noteAltClick = true
+            -- Closed map: no listener, menus closed.
+            b = N.Button(second)
+            b.scripts.OnClick(b)
+            EventRegistry:Trigger("WorldMapOnHide")
+            assert(not N.Listening() and not menu.shown, "closed with the map")
+            S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+            assert(#BorometerDB.mapNotes[1] == 2, "nothing while the map is closed")
+            GetMouseFoci = oldFoci
+            S.alt = false
+            layer.clip.mouseOver = nil
+            S.cursor = { 0, 0 }
+            -- Notes off: symbols and button hidden.
+            MX.Refresh()
+            assert(N.Button(second).shown, "shown again")
+            local sym = N.Button(second)
+            o.notes = false
+            MX:Apply()
+            assert(not sym.shown and not add.shown and not N.Listening(), "off: nothing on the map")
+            o.notes = true
+            MX:Apply()
+            assert(childrenOf(fx.canvas) == 1 and childrenOf(fx.scroll) == 0, "nothing new in Blizzard's canvas")
+            bzClean("after the map notes")
+        end)
+        -- The list on the page: all notes, show (asks the client for the zone), delete with a second click.
+        assert(hitOn("worldmap", "Show own notes on the map") and hitOn("worldmap", "Alt+click on the map sets a note"), "switches on the page")
+        local P = ns.WorldMapPage
+        N.Add(20, 0.1, 0.9, "Mine")
+        local rows = P.notes.rows
+        local shown = 0
+        for _, r in ipairs(rows) do if r.shown then shown = shown + 1 end end
+        assert(shown == 3 and P.notes:DynHeight() == 3 * 26, "three rows, the list grows with the notes: " .. shown)
+        local row
+        for _, r in ipairs(rows) do if r.shown and r.entry.note.text == "Mine" then row = r end end
+        assert(row and row.text.text:find("Westfall", 1, true) and row.text.text:find("10.0, 90.0", 1, true), "zone, place, text")
+        local asked
+        C_Map.OpenWorldMap = function(id) asked = id end
+        row.show.scripts.OnClick(row.show)
+        assert(asked == 20, "show opens the zone through the client")
+        row.delete.scripts.OnClick(row.delete)
+        assert(BorometerDB.mapNotes[20] and row.delete.label.text == ns.L("Wirklich löschen?"), "asks back")
+        row.delete.scripts.OnClick(row.delete)
+        assert(BorometerDB.mapNotes[20] == nil and P.notes:DynHeight() == 2 * 26, "deleted from the list")
+        -- Bad input never lands in the saved variable.
+        assert(N.Add(1, 2, 0.5, "x") == nil and N.Add("1", 0.5, 0.5, "x") == nil and #BorometerDB.mapNotes[1] == 2, "checked")
+        assert(#N.Add(1, 0.3, 0.3, ("a"):rep(200)).text == N.MAX_TEXT, "text cut")
+    end)
+    st.restore()
+    BorometerDB.mapNotes = oldNotes
+    if ns.WorldMapPage.onNotes then ns.WorldMapPage.onNotes() end
+    if not ok then error(err, 0) end
+end)
+
 test("mover: a resized element keeps its corner, the saved centre moves by half the growth (02.12.2026)", function()
     local movers = ns.Config:Get("movers")
     local old = movers.PlayerAuras_debuffs

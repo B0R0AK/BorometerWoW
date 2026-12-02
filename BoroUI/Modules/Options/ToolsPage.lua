@@ -44,6 +44,7 @@ P.COMMANDS = {
     { "/boro minimap debug|pins", "Maße der Minimap, Addon-Markierungen" },
     { "/boro tray", "Inhalt der Addon-Tasche" },
     { "/boro way [Gebiet] x y", "Wegpunkt setzen; /boro way clear entfernt ihn" },
+    { "/boro note <Text>", "Notiz auf der Weltkarte an deinem Standort" },
     { "/boro map", "Zusätze der Weltkarte prüfen" },
     { "/boro perf [start|stop|reset|combat]", "Leistung messen; ohne Zusatz der Bericht" },
     { "/boro welcome", "Das Willkommen-Fenster mit den Basisprofilen" },

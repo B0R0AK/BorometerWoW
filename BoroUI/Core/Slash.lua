@@ -33,6 +33,7 @@ local help = {
     "/boro layouts - Plätze je Edit-Mode-Layout auflisten (Fehlersuche)",
     "/boro ids - was beim letzten Tooltip geschah (Zauber-IDs, Fehlersuche)",
     "/boro map - Zusätze der Weltkarte prüfen (Fehlersuche)",
+    "/boro note <Text> - Notiz auf der Weltkarte an deinem Standort (Liste: Seite „Weltkarte“)",
     "/boro way x y - Wegpunkt im Gebiet, in dem du stehst; /boro way <Gebiet oder Karten-ID> x y; /boro way clear entfernt ihn",
     "/boro perf - Leistung messen: /boro perf start, stop (zeigt den Bericht), reset, combat (misst jeden Kampf); ohne Zusatz der Bericht",
     "/boro welcome - das Willkommen-Fenster mit den Basisprofilen",
@@ -86,6 +87,8 @@ SlashCmdList.BOROMETER = function(msg)
         ns.OwnFramesModule.ReportBuffs(a == "test" and b or nil)
     elseif cmd == "way" and ns.Waypoint then
         ns.Waypoint.Command(rest)
+    elseif cmd == "note" and ns.MapNotes then
+        ns.MapNotes.Command(rest)
     elseif cmd == "map" then
         local m = ns:GetModule("MapExtras")
         if m then m:Report() end

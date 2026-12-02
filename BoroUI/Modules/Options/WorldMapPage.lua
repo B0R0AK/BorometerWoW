@@ -10,6 +10,70 @@ ns.WorldMapPage = P
 local function cfgGet(key) return function() return ns.Config:Get("worldmap")[key] end end
 local function cfgSet(key) return function(v) ns.Config:Get("worldmap")[key] = v end end
 
+-- The list of all map notes (Modules/WorldMap/Notes.lua): one line per note with its zone, place
+-- and text, "Zeigen" opens that zone on the map, "Löschen" asks back with a second click. The list
+-- grows and shrinks with the notes (DynHeight; the card follows on the page's relayout).
+local ROW = 26
+local function notesList(s, f)
+    local UI, N, Theme = ns.UI, ns.MapNotes, ns.Theme
+    local C = Theme.color
+    local box = CreateFrame("Frame", nil, f)
+    box:SetSize(s.inner, ROW)
+    local rows, count = {}, 0
+    local empty = Theme:Text(box, nil, C.dimmer, "hint")
+    empty:SetPoint("TOPLEFT", 0, -6)
+    empty:SetText(ns.L("Noch keine Notizen. „Notiz hier“ an der Karte, /boro note <Text> oder Alt+Klick auf die Karte setzt eine."))
+    local function row(i)
+        local r = rows[i]
+        if r then return r end
+        r = CreateFrame("Frame", nil, box)
+        r:SetSize(s.inner, ROW)
+        r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
+        r.text = Theme:Text(r, nil, C.inkSoft, "label")
+        r.text:SetPoint("LEFT", 0, 0)
+        r.text:SetWidth(s.inner - 200)
+        r.text:SetJustifyH("LEFT")
+        r.text:SetWordWrap(false)
+        r.delete = UI.Button(r, "Löschen", 110, function()
+            if not r.sure then
+                r.sure = true
+                r.delete.label:SetText(ns.L("Wirklich löschen?"))
+                return
+            end
+            N.Remove(r.entry.mapID, r.entry.note)
+        end)
+        r.delete:SetPoint("RIGHT", 0, 0)
+        r.show = UI.Button(r, "Zeigen", 76, function()
+            if ns:GetModule("MapExtras").OpenZone(r.entry.mapID) then ns.PageHead.CloseSettings() end
+        end)
+        r.show:SetPoint("RIGHT", r.delete, "LEFT", -6, 0)
+        rows[i] = r
+        return r
+    end
+    function box:Refresh()
+        local all = N.All()
+        count = #all
+        for i, e in ipairs(all) do
+            local r = row(i)
+            r.entry, r.sure = e, false
+            r.delete.label:SetText(ns.L("Löschen"))
+            r.text:SetText(("%s · %.1f, %.1f · %s"):format(e.name, e.note.x * 100, e.note.y * 100, e.note.text))
+            r:Show()
+        end
+        for i = count + 1, #rows do rows[i]:Hide() end
+        empty:SetShown(count == 0)
+        self:SetHeight(self:DynHeight())
+    end
+    function box:DynHeight() return math.max(1, count) * ROW end
+    box.rows = rows
+    P.onNotes = function()
+        box:Refresh()
+        if f.Relayout then f.Relayout() end
+    end
+    return box
+end
+if ns.MapNotes then ns.MapNotes.OnChange(function() if P.onNotes then P.onNotes() end end) end
+
 function P.Build()
     local Head = ns.PageHead
     local s, f = Head.Sheet({
@@ -62,6 +126,16 @@ function P.Build()
             or "/way ist aus; Ausschalten wirkt ganz erst nach /reload."))
     end
     s.watch(wayNote)
+
+    -- Own notes (Modules/WorldMap/Notes.lua), kept for the whole account.
+    s.section("Notizen", "Eigene Markierungen auf der Karte, für alle Charaktere")
+    s.check("Eigene Notizen auf der Karte zeigen", cfgGet("notes"), cfgSet("notes"), mapx)
+    s.check("Alt+Klick auf die Karte setzt eine Notiz", cfgGet("noteAltClick"), cfgSet("noteAltClick"), mapx)
+    s.note("Setzen: Knopf „Notiz hier“ unten an der Karte oder /boro note <Text> (an deinem Standort), Alt+Klick "
+        .. "(an der Maus). Ein Klick auf eine Notiz öffnet ihr Menü: Wegpunkt hierher, Umbenennen, Löschen. "
+        .. "Notizen gelten für das ganze Konto, nicht je Profil.")
+    P.notes = notesList(s, f)
+    s.custom(P.notes, ROW)
 
     s.section("Aussehen der Schilder und Symbole", "Gilt für BoroUIs Schilder der Nachbargebiete und die Eingangssymbole")
     s.row("Schilder der Nachbargebiete", UI.Choice(f, { { "plate", "Dunkle Platte" }, { "text", "Nur Schrift" } },
