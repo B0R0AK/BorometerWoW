@@ -124,6 +124,8 @@ function widget:CreateAnimationGroup()
 end
 function widget:CreateAnimation() return S.newWidget() end
 function widget:EnableMouseWheel(v) self.wheel = v and true or false end
+function widget:EnableMouse(v) self._mouse = v and true or false end
+function widget:IsMouseEnabled() return self._mouse ~= false end
 function widget:IsMouseWheelEnabled() return self.wheel == true end
 -- Measured text (nil like an unloaded font unless a test sets S.stringWidth / S.stringHeight).
 function widget:GetStringWidth() if S.stringWidth then return S.stringWidth(self) end end

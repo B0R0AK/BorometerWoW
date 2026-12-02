@@ -68,6 +68,8 @@ Skins\DetailsOptions.lua
 Skins\Durability.lua
 Skins\RestedXP.lua
 Skins\Zygor.lua
+Skins\ChatParts.lua
+Skins\ChatCard.lua
 Skins\Chat.lua
 Skins\Platynator.lua
 Skins\ChatSpotlight.lua
