@@ -12,10 +12,14 @@ local R = Theme.radius
 
 -- Button: lift-2 plate, cool ring, gold light edge; lift-3 under the pointer. SetHot(true) turns it
 -- into the hot button (gold ramp, dark ink).
+-- keepRing (redesign of the unit frame page, 02.12.2026): since the cards are lift-2 as well, a
+-- quiet button without its ring showed only its light edge ("Vorschau zeigen", "Verschieben" had
+-- no visible face). DESIGN.md gives the button its 1-px ring in cool grey (ctl-edge) anyway.
 function UI.Button(parent, text, width, onClick)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width, 24)
-    local plate = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })
+    local plate = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true,
+        lit = true })
     local fs = Theme:Text(b, nil, C.text, "label")
     fs:SetPoint("CENTER", 0, 0)
     fs:SetText(L(text))
@@ -158,9 +162,13 @@ end
 
 -- Toggle row (DESIGN.md, Umschalter): choices on a well; the active one is the surf-on plate with
 -- lite ink. choices = { { value, "Label" }, ... }.
+-- The well keeps its hairline (keepRing): on a lift-2 card the quiet well read as a smudge.
+-- row:FitTo(maxW): a row wider than its room (seven designs ran past the card, 02.12.2026) is drawn
+-- as a dropdown with the same choices instead; the row stays the object the page holds.
 function UI.Choice(parent, choices, get, set, onChange)
     local row = CreateFrame("Frame", nil, parent)
-    Theme:Plate(row, { radius = R.nest, fill = C.well, ring = C.hair })
+    row.well = Theme:Plate(row, { radius = R.nest, fill = C.well, ring = C.hair, keepRing = true })
+    row.isChoice = true
     local x, items = 2, {}
     for _, c in ipairs(choices) do
         local b = CreateFrame("Button", nil, row)
@@ -181,13 +189,29 @@ function UI.Choice(parent, choices, get, set, onChange)
         x = x + w + 2
     end
     row:SetSize(x + 2, 26)
+    row.natural = x + 2
     function row:Refresh()
+        if row.dropdown then row.dropdown:Refresh() return end
         local v = get()
         for _, b in ipairs(items) do
             local active = b.value == v
             b.plate:SetShown(active)
             Theme:SetRole(b.fs, active and "labelBold" or "label", active and C.lite or C.dim)
         end
+    end
+    function row:FitTo(maxW)
+        if row.dropdown or not maxW or row.natural <= maxW then return false end
+        local w = math.max(120, math.min(240, maxW))
+        local dd = UI.Dropdown(row, w, choices, get, set, function()
+            if onChange then onChange() end
+        end)
+        dd:SetPoint("LEFT", 0, 0)
+        row.dropdown = dd
+        row.well:SetShown(false)
+        for _, b in ipairs(items) do b:Hide() end
+        row:SetSize(w, 26)
+        dd:Refresh()
+        return true
     end
     return row
 end
@@ -571,7 +595,8 @@ function UI.EditModeButton(parent, width, onClick)
         b:SetAttribute("macrotext", (_G.SLASH_EDITMODE1 or "/editmode"))
         b:RegisterForClicks("AnyUp", "AnyDown")
     end)
-    local plate = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })
+    local plate = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true,
+        lit = true })
     local fs = Theme:Text(b, nil, C.text, "label")
     fs:SetPoint("CENTER")
     fs:SetText(L("Edit Mode"))
@@ -685,6 +710,13 @@ function UI.SectionCard(parent, headH)
     line:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT", -1, 0)
     Theme:PixelLine(line, true)
     card.band, card.inner, card.line = band, inner, line
+    -- The plate lies on the parent, the band beside the card: both go with it (areas of a page).
+    function card:SetVisible(v)
+        v = v and true or false
+        self:SetShown(v)
+        band:SetShown(v)
+        self.plate:SetShown(v)
+    end
     function card:Layout(x, y, w, h, open)
         self:ClearAllPoints()
         self:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
@@ -791,6 +823,13 @@ function UI.Foldify(page)
     -- card ends 12 under the section's last line (the old gap before the next head); 12 between
     -- cards. Cards are as wide as the settings page (Settings.PAGE_W), not the old dialog.
     local GAP = 12
+    -- No choice row past the card's edge (02.12.2026): a row wider than its room becomes a dropdown.
+    do
+        local width = (ns.Settings and ns.Settings.PAGE_W) or page:GetWidth() or 400
+        for _, it in ipairs(items) do
+            if it.obj.isChoice and it.obj.FitTo and it.x then it.obj:FitTo(width - it.x - 16) end
+        end
+    end
     local function relayout()
         local width = (ns.Settings and ns.Settings.PAGE_W) or page:GetWidth() or 400
         local top = heads[1].y + 9

@@ -1,8 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Card "Zauberleisten" of the unit frame page (Settings.lua, buildOwnFrames; tidied 02.12.2026):
--- which bars show, the designer, the place of each bar, the state colours.
+-- Cast bar cards of the unit frame page "Boro Frames" (Options/OwnFramesPage.lua): which bars show,
+-- the designer, the place of each bar, the state colours.
 local CL = ns.CastLayout
 
 local function apply(s)
@@ -23,39 +23,48 @@ function CL.SetPlaceChoice(key, v)
 end
 CL.PLACE_CHOICES = { { "below", "Unter dem Fenster" }, { "above", "Über dem Fenster" }, { "free", "Eigenständig" } }
 
-function CL.BuildOptions(s, f)
+-- Since the redesign of the page by window (02.12.2026, wish: "warum muss ich in mehreren Bereichen
+-- klicken um Party Frames zu bearbeiten"): each window's area has its own card for its bar
+-- (CL.BuildBarCard, `key` a bar key or a function giving one), the shared things (all like the
+-- player's, the designer for all, the state colours) stand in the area "Zauberleisten"
+-- (CL.BuildSharedOptions).
+function CL.BuildBarCard(s, f, key, opts)
+    opts = opts or {}
     local UI = ns.UI
-    local selected = "player"
+    local function k() return type(key) == "function" and key() or key end
     local function cast() return CL.Config() end
-    local function cg(k) return function() return cast()[k] end end
-    local function cs(k) return function(v) cast()[k] = v end end
     local function px(v) return ("%d\194\160px"):format(v) end
     local function ap() apply(s) end
-    s.section("Zauberleiste", "Am Fenster oder eigenständig; Zauber anderer laufen über Blizzards Zeitobjekte, auch im Kampf")
-    s.check("Spieler", cg("player"), cs("player"), ap)
-    s.check("Ziel", cg("target"), cs("target"), ap)
-    s.check("Fokus", cg("focus"), cs("focus"), ap)
-    s.check("Begleiter", cg("pet"), cs("pet"), ap)
-    s.check("Boss (1–5)", cg("boss"), cs("boss"), ap)
-    s.check("Alle Zauberleisten wie die des Spielers", function() return cast().shared ~= false end, cs("shared"), ap)
-    s.check("Blizzards Zauberleiste des Spielers ausblenden", cg("hideBlizzardPlayer"), cs("hideBlizzardPlayer"), ap)
-    local designer = s.button("Designer öffnen", 160, function() if ns.CastDesigner then ns.CastDesigner.Open(selected) end end)
-    designer:SetHot(false)
-    s.skip(32)
-    s.note("Höhe, Zaubersymbol, Name, Restzeit, Funke, Schild und Latenz setzt der Designer, für alle Leisten gemeinsam oder je Leiste.")
-    local choices = {}
-    for _, k in ipairs(CL.KEYS) do choices[#choices + 1] = { k, CL.LABELS[k] } end
-    s.row("Leiste", UI.Dropdown(f, 220, choices, function() return selected end, function(v) selected = v end,
-        function() s.refresh() end))
-    s.row("Lage", UI.Choice(f, CL.PLACE_CHOICES, function() return CL.PlaceChoice(selected) end,
-        function(v) CL.SetPlaceChoice(selected, v) end, ap))
-    s.row("Abstand zum Fenster", UI.Stepper(f, function() return CL.Place(selected).gap end,
-        function(v) CL.Place(selected).gap = v end, -20, 60, 1, px, ap, { edit = true }))
-    s.row("Breite (eigenständig)", UI.Stepper(f, function() return CL.Place(selected).width end,
-        function(v) CL.Place(selected).width = v end, 40, 800, 1, px, ap, { edit = true }))
-    s.button("Verschieben", 140, function() if ns.Hub then ns.Hub:ToggleMovers() end end)
-    s.skip(32)
-    s.note("Eigenständige Leisten haben einen eigenen Platz im Verschiebemodus (Rechtsklick: Breite, Höhe, Lage). Das Umstellen wirkt sofort, im Kampf erst danach.")
+    s.section(opts.title or "Zauberleiste", opts.note or "Am Fenster oder eigenständig mit eigenem Platz")
+    if opts.choose then s.row(opts.choose[1], opts.choose[2]) end
+    s.check("Zauberleiste zeigen", function() return cast()[k()] end, function(v) cast()[k()] = v end, ap)
+    if k() == "player" and not opts.choose then
+        s.check("Blizzards Zauberleiste ausblenden", function() return cast().hideBlizzardPlayer end,
+            function(v) cast().hideBlizzardPlayer = v end, ap)
+    end
+    s.row("Lage", UI.Choice(f, CL.PLACE_CHOICES, function() return CL.PlaceChoice(k()) end,
+        function(v) CL.SetPlaceChoice(k(), v) end, ap))
+    s.row("Abstand zum Fenster", UI.Stepper(f, function() return CL.Place(k()).gap end,
+        function(v) CL.Place(k()).gap = v end, -20, 60, 1, px, ap, { edit = true }))
+    s.row("Breite, wenn eigenständig", UI.Stepper(f, function() return CL.Place(k()).width end,
+        function(v) CL.Place(k()).width = v end, 40, 800, 1, px, ap, { edit = true }))
+    s.action("Zauberleiste gestalten", 190, "Höhe, Symbol, Name, Restzeit, Funke und Latenz im Zauberleisten-Designer",
+        function() if ns.CastDesigner then ns.CastDesigner.Open(k()) end end)
+    s.note("Eigenständig: die Leiste bekommt einen eigenen Platz im Verschiebemodus (Rechtsklick: Breite, Höhe, Lage). Umstellen wirkt sofort, im Kampf erst danach.")
+end
+
+function CL.BuildSharedOptions(s, f)
+    local UI = ns.UI
+    local function cast() return CL.Config() end
+    local function cs(k) return function(v) cast()[k] = v end end
+    local function ap() apply(s) end
+    s.section("Für alle Zauberleisten", "Zauber anderer laufen über Blizzards Zeitobjekte, auch im Kampf")
+    s.check("Alle Zauberleisten sehen aus wie die des Spielers", function() return cast().shared ~= false end, cs("shared"), ap)
+    s.check("Kurz aufleuchten, wenn ein Zauber gelingt", function() return cast().flash ~= false end, cs("flash"), ap)
+    s.action("Zauberleisten gestalten", 190, "Öffnet den Zauberleisten-Designer mit der Leiste des Spielers",
+        function() if ns.CastDesigner then ns.CastDesigner.Open("player") end end)
+    s.sub("Zauberleiste je Fenster")
+    s.note("Zeigen, Lage und Abstand stehen im Bereich des Fensters: Spieler, Ziel und Fokus, Begleiter, Boss.")
 
     s.section("Farben der Zauberleisten", "Je Zustand; nur das Spiel kennt im Kampf den Zustand, die Farbe setzt es selbst")
     local function color(state)
@@ -64,10 +73,8 @@ function CL.BuildOptions(s, f)
         end, ap, function() return cast().colors[state] ~= nil end)
     end
     for _, st in ipairs(CL.STATES) do s.row(st[2], color(st[1])) end
-    s.check("Kurz aufleuchten, wenn ein Zauber gelingt", function() return cast().flash ~= false end, cs("flash"), ap)
-    s.button("Farben zurücksetzen", 170, function()
+    s.action("Farben der Zauberleisten zurücksetzen", 260, nil, function()
         wipe(cast().colors)
         ap()
     end)
-    s.skip(34)
 end

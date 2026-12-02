@@ -241,7 +241,8 @@ local function build()
         close()
         if id then
             local key = pageOf(id)
-            if key and ns.Settings then ns.Settings:Open(key) end
+            local area = key == "ownframes" and ns.OwnFramesPage and ns.OwnFramesPage.AreaOf(id) or nil
+            if key and ns.Settings then ns.Settings:Open(key, area) end
         end
     end)
     win.reset = UI.Button(win, "Position zurücksetzen", 136, function()

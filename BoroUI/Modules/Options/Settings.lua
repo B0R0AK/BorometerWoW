@@ -36,7 +36,13 @@ ns.Config:Register("settingsopen", { open = {} })
 -- labels in one column, the controls at LABEL_W. Cards are CARD_GAP apart.
 local CARD_PX, CARD_GAP, CARD_TOP, CARD_BOTTOM, LABEL_W = 16, 12, 12, 12, 170
 
-local function sheet(width)
+-- Areas (redesign of the unit frame page "Boro Frames", 02.12.2026, wish: "warum muss ich in
+-- mehreren Bereichen klicken um Party Frames zu bearbeiten"): api.area(key, label) starts an area;
+-- only the cards of the open area show (f.SetArea, f.area). Sections keep their open state per area
+-- (key "<area>/<title>"), the first card of each area is open. api.bare() starts a section without
+-- a card (a lead line at the top of an area). opts.top leaves room for a page head above the cards.
+local function sheet(width, opts)
+    opts = opts or {}
     local f = CreateFrame("Frame", nil, body)
     f:SetWidth(width)
     f:EnableMouseWheel(true)
@@ -45,8 +51,9 @@ local function sheet(width)
         if handler then handler(scroll, delta) end
     end)
     local inner = width - CARD_PX * 2   -- usable width inside a card
-    local y, controls = 0, {}
-    local cardTop = -2                  -- top of the next card
+    local top0 = -2 - (opts.top or 0)
+    local y, controls = top0, {}
+    local cardTop = top0                -- top of the next card
     local pending  -- the line of a short switch alone in the left half (api.check)
     local api = { inner = inner, labelW = LABEL_W }
     -- Fold-out sections (wish 01.12.2026: "Einstellungen-Seiten auch aufklappbar"): every placed
@@ -54,29 +61,61 @@ local function sheet(width)
     -- section's objects, shrinks its card to the head and moves everything below up. Which
     -- sections are open is kept per profile (by title); the first section of a page is open.
     local items, sections, cur = {}, {}, nil
+    local curArea, curAreaLabel, areaFirst = nil, nil, {}
+    f.area = opts.area
+    f.areas = {}
     f.searchItems = {}  -- labels for the settings search (text, object, section)
     local function track(obj, x, yy)
         items[#items + 1] = { obj = obj, x = x, y = yy, sec = cur }
         return obj
     end
     local function isOpen(sec)
+        if sec.bare then return true end
         local o = ns.Config:Get("settingsopen").open
-        if o[sec.key] == nil then return sec.index == 1 end
+        if o[sec.key] == nil then return sec.first end
         return o[sec.key]
     end
+    local function search(text, obj, hint)
+        f.searchItems[#f.searchItems + 1] = { text = text, hint = hint, obj = obj, sec = cur,
+            areaLabel = cur and cur.areaLabel }
+    end
+    api.search = function(text, obj, hint) search(L(text), obj, hint and L(hint)) end
     local relayout
-    function api.section(text, note)
+    local function close()
         pending = nil
         if cur then
             cur.y1 = y
-            cardTop = y - CARD_BOTTOM - CARD_GAP
+            cardTop = y - (cur.bare and 0 or CARD_BOTTOM) - CARD_GAP
         end
+    end
+    function api.area(key, label)
+        close()
+        curArea, curAreaLabel = key, label and L(label) or nil
+        f.areas[#f.areas + 1] = { key = key, label = label }
+        if f.area == nil then f.area = key end
+        cur = nil
+    end
+    function api.bare()
+        close()
+        local sec = { bare = true, y0 = cardTop, headH = 0, index = #sections + 1, area = curArea,
+            areaLabel = curAreaLabel }
+        sections[#sections + 1] = sec
+        y = cardTop
+        cur = sec
+        return sec
+    end
+    function api.section(text, note)
+        close()
         local headH = note and 46 or 30
         local card = ns.UI.SectionCard(f, headH)
         local h = ns.UI.FieldHead(card.inner, text, note)
         h:SetPoint("TOPLEFT", card, "TOPLEFT", CARD_PX + 14, -8)
-        local sec = { card = card, head = h, y0 = cardTop, headH = headH, key = text, index = #sections + 1 }
-        f.searchItems[#f.searchItems + 1] = { text = L(text), hint = note and L(note), obj = h, sec = sec }
+        local first = not areaFirst[curArea or false]
+        areaFirst[curArea or false] = true
+        local sec = { card = card, head = h, y0 = cardTop, headH = headH, index = #sections + 1,
+            key = curArea and (curArea .. "/" .. text) or text, first = first, area = curArea, areaLabel = curAreaLabel }
+        cur = sec
+        search(L(text), h, note and L(note))
         sections[#sections + 1] = sec
         local arrow = ns.UI.Chevron(card.inner, 9)
         arrow:SetPoint("TOPLEFT", card, "TOPLEFT", CARD_PX, -11)
@@ -98,7 +137,17 @@ local function sheet(width)
         end)
         sec.btn = btn
         y = cardTop - headH - CARD_TOP
-        cur = sec
+    end
+    -- A subhead inside a card (related settings together, 02.12.2026): smoke ink, a little air above.
+    function api.sub(text)
+        pending = nil
+        if cur and y < cur.y0 - cur.headH - CARD_TOP then y = y - 6 end
+        local fs = Theme:Text(f, nil, C.dim, "labelBold")
+        fs:SetText(L(text))
+        track(fs, 0, y - 2)
+        search(L(text), fs)
+        y = y - 24
+        return fs
     end
     function api.row(label, control, height)
         pending = nil
@@ -106,7 +155,9 @@ local function sheet(width)
         local fs = Theme:Text(f, nil, C.inkSoft, "label")
         fs:SetText(L(label))
         track(fs, 0, y - 5)
-        if label ~= "" then f.searchItems[#f.searchItems + 1] = { text = L(label), obj = fs, sec = cur } end
+        if label ~= "" then search(L(label), fs) end
+        -- A choice wider than its room is drawn as a dropdown (UI.Choice FitTo).
+        if control.FitTo then control:FitTo(inner - LABEL_W) end
         track(control, LABEL_W, y)
         if control.Refresh then controls[#controls + 1] = control end
         y = y - (height or 32)
@@ -131,27 +182,46 @@ local function sheet(width)
             pending = short(label) and y or nil
             y = y - 26
         end
-        f.searchItems[#f.searchItems + 1] = { text = L(label), obj = c, sec = cur }
+        search(L(label), c)
         controls[#controls + 1] = c
         return c
     end
     function api.button(text, w, onClick, x)
         pending = nil
         local b = ns.UI.Button(f, text, w, onClick)
+        search(L(text), b)
         return track(b, x or 0, y)
+    end
+    -- A button with a short hint beside it (wish 02.12.2026: every button says what it does).
+    function api.action(text, w, hintText, onClick)
+        local b = api.button(text, w, onClick)
+        if hintText then
+            local h = Theme:Text(f, nil, C.dimmer, "hint")
+            h:SetPoint("LEFT", b, "RIGHT", 12, 0)
+            h:SetPoint("RIGHT", f, "LEFT", width - CARD_PX, 0)
+            h:SetJustifyH("LEFT")
+            h:SetWordWrap(true)
+            h:SetText(L(hintText))
+            b.hintText = h
+            items[#items + 1] = { obj = h, sec = cur, follow = true }
+        end
+        y = y - 34
+        return b
     end
     function api.skip(dy) pending = nil y = y - dy end
     -- Any region or frame at the current line, full width.
-    function api.custom(obj, height)
+    function api.custom(obj, height, x)
         pending = nil
-        track(obj, 0, y)
+        if obj.FitTo then obj:FitTo(inner - (x or 0)) end
+        track(obj, x or 0, y)
+        if obj.Refresh then controls[#controls + 1] = obj end
         y = y - (height or 24)
         return obj
     end
     function api.note(text)
         pending = nil
         local fs = Theme:Text(f, nil, C.dimmer, "hint")
-        fs:SetWidth(inner)
+        fs:SetWidth(cur and cur.bare and width or inner)
         fs:SetJustifyH("LEFT")
         fs:SetWordWrap(true)
         fs:SetText(L(text))
@@ -160,23 +230,34 @@ local function sheet(width)
         return fs
     end
     function api.refresh() for _, c in ipairs(controls) do c:Refresh() end end
+    -- Anything with a Refresh (a note that follows a setting) takes part in api.refresh.
+    function api.watch(obj) controls[#controls + 1] = obj return obj end
     relayout = function()
-        -- Shift per section: the summed height of the closed cards above it.
-        local shift, shiftOf, bottom = 0, {}, y
+        local top, shiftOf = top0, {}
         for _, sec in ipairs(sections) do
-            shiftOf[sec] = shift
+            local visible = sec.area == nil or sec.area == f.area
+            sec.visible = visible
             local open = isOpen(sec)
             sec.open = open
-            local openH = sec.y0 - (sec.y1 - CARD_BOTTOM)
-            sec.card:Layout(0, sec.y0 + shift, width, open and openH or sec.headH, open)
-            sec.arrow:SetOpen(open)
-            if not open then shift = shift + openH - sec.headH end
-            bottom = sec.y1 - CARD_BOTTOM
+            if sec.card then
+                sec.card:SetVisible(visible)
+                sec.btn:SetShown(visible)
+            end
+            if visible then
+                local fullH = sec.y0 - (sec.y1 - (sec.bare and 0 or CARD_BOTTOM))
+                local h = open and fullH or sec.headH
+                if sec.card then
+                    sec.card:Layout(0, top, width, h, open)
+                    sec.arrow:SetOpen(open)
+                end
+                shiftOf[sec] = top - sec.y0
+                top = top - h - CARD_GAP
+            end
         end
         for _, it in ipairs(items) do
             local sec = it.sec
             local obj = it.obj
-            if sec and not sec.open then
+            if sec and not (sec.visible and sec.open) then
                 if not it.folded then it.wasShown = obj:IsShown() end
                 it.folded = true
                 obj:Hide()
@@ -185,33 +266,55 @@ local function sheet(width)
                     it.folded = false
                     if it.wasShown then obj:Show() end
                 end
-                obj:ClearAllPoints()
-                obj:SetPoint("TOPLEFT", f, "TOPLEFT", it.x + CARD_PX, it.y + (sec and shiftOf[sec] or 0))
+                if not it.follow then
+                    obj:ClearAllPoints()
+                    local x = it.x + ((sec and sec.bare) and 0 or CARD_PX)
+                    obj:SetPoint("TOPLEFT", f, "TOPLEFT", x, it.y + (sec and shiftOf[sec] or 0))
+                end
             end
         end
-        f:SetHeight(-bottom + 10 - shift)
+        f:SetHeight(-(top + CARD_GAP) + 10)
         if ns.Settings and ns.Settings.Relayout then ns.Settings:Relayout(f) end
     end
-    -- Settings search: open the section of an item.
+    -- Shows one area (the chips of the page call this; f.onArea tells the page).
+    function f.SetArea(key)
+        if f.area == key then return end
+        f.area = key
+        if f.onArea then f.onArea(key) end
+        relayout()
+    end
+    -- Settings search: show the area of an item and open its section.
     function f.RevealObj(obj)
-        for _, it in ipairs(f.searchItems) do
-            if it.obj == obj and it.sec and not isOpen(it.sec) then
-                ns.Config:Get("settingsopen").open[it.sec.key] = true
-                relayout()
-                return
-            end
+        local sec
+        for _, it in ipairs(f.searchItems) do if it.obj == obj then sec = it.sec break end end
+        if not sec then
+            for _, it in ipairs(items) do if it.obj == obj then sec = it.sec break end end
         end
+        if not sec then return end
+        local change = false
+        if sec.area and sec.area ~= f.area then
+            f.area = sec.area
+            if f.onArea then f.onArea(sec.area) end
+            change = true
+        end
+        if not isOpen(sec) then
+            ns.Config:Get("settingsopen").open[sec.key] = true
+            change = true
+        end
+        if change then relayout() end
     end
     function api.finish()
-        if cur then cur.y1 = y end
+        close()
         f.Refresh = api.refresh
-        f.sections = sections  -- tests
+        f.sections, f.items, f.inner, f.cardPX = sections, items, inner, CARD_PX  -- tests
+        f.Relayout = relayout
         relayout()
         api.refresh()
         return f
     end
     return api, f
 end
+Settings.Sheet = sheet
 
 local CONTENT_W = W - RAIL - GAP - PAD * 2 - 14
 
@@ -773,317 +876,6 @@ local function buildAuraLook()
     return s.finish()
 end
 
--- Borometer's own unit frames (Modules/OwnFrames).
-local function buildOwnFrames()
-    local s, f = sheet(CONTENT_W)
-    local UI = ns.UI
-    local OF = ns.OwnFramesModule
-    local selected = "player"
-    local function fc() return OF.FrameConfig(selected) end
-    local function apply() OF:Apply() s.refresh() end
-    local start = ns.Config:Get("ownframes").enabled
-    local function px(v) return ("%d\194\160px"):format(v) end
-
-    s.section("BoroUI-Einheitenfenster", "Spieler, Ziel, Ziel des Ziels, Fokus: sieben Designs, Klassenfarbe, Absorbschild")
-    local on = s.check("Eigene Einheitenfenster (Blizzards aus)", cfgGet("ownframes", "enabled"), cfgSet("ownframes", "enabled"))
-    on.Refresh0 = on.Refresh
-    function on:Refresh() self:Refresh0(ns.Config:Get("ownframes").enabled ~= start and L("nach /reload") or nil) end
-    s.row("Design", UI.Choice(f, { { "flat", "Flach" }, { "portrait", "Mit Porträt" }, { "metal", "Glühendes Metall" },
-        { "glass", "Glas" }, { "compact", "Kompakt" }, { "round", "Rund" }, { "blizzard", "Blizzard" } },
-        cfgGet("ownframes", "style"), cfgSet("ownframes", "style"), apply))
-    s.row("Lebenstext", UI.Choice(f, { { "percent", "Prozent" }, { "value", "Zahl" }, { "both", "Beides" },
-        { "none", "Aus" } }, cfgGet("ownframes", "text"), cfgSet("ownframes", "text"), apply))
-    -- Preview: all frames show with the player's values, so they can be set up without a target
-    -- (wish 01.12.2026). Ends with combat and when the settings close.
-    local previewButton
-    local function previewText() return OF.IsPreview and OF.IsPreview() and "Vorschau aus" or "Vorschau zeigen" end
-    previewButton = s.button(previewText(), 160, function()
-        if OF.SetPreview then OF.SetPreview(not OF.IsPreview()) end
-    end)
-    OF.onPreview = function(on)
-        previewButton.label:SetText(L(previewText()))
-        previewButton:SetHot(on)
-    end
-    s.button("Verschieben", 140, function() if ns.Hub then ns.Hub:ToggleMovers() end end, 170)
-    s.skip(30)
-    s.note("Die Vorschau zeigt alle Fenster mit deinen eigenen Werten und ihrem Namen, bis zum Kampf oder bis die Einstellungen zugehen.")
-
-    s.section("Auren am Ziel und Fokus", "Blizzards Aurenanzeige unter BoroUIs Fenster; Anzahl und Reihen wie bei Blizzard")
-    local function ag(k) return function() return ns.Config:Get("ownframes").auras[k] end end
-    local function as(k) return function(v) ns.Config:Get("ownframes").auras[k] = v end end
-    s.check("Am Ziel zeigen", ag("target"), as("target"), apply)
-    s.check("Am Fokus zeigen", ag("focus"), as("focus"), apply)
-    s.row("Symbolgröße", UI.Stepper(f, ag("size"), as("size"), 14, 40, 1, px, apply))
-
-    -- Phase A (02.12.2026): tooltip, state of the unit, target and hover edges (Status.lua).
-    s.section("Tooltip und Zustand", "Tooltip beim Überfahren, Tot und Geist, Wiederbelebung, Beschwörung, Phase, Ziel-Rahmen")
-    local function og0(k) return cfgGet("ownframes", k) end
-    local function os0(k) return cfgSet("ownframes", k) end
-    s.check("Tooltip beim Überfahren", og0("tooltip"), os0("tooltip"), apply)
-    s.check("Tooltip im Kampf", og0("tooltipCombat"), os0("tooltipCombat"), apply)
-    s.check("„Tot“ und „Geist“ statt Leben", og0("statusText"), os0("statusText"), apply)
-    s.check("Symbole für Wiederbelebung, Beschwörung und andere Phase (Gruppe, Ziel, Fokus)", og0("statusIcons"),
-        os0("statusIcons"), apply)
-    s.check("Aktuelles Ziel in Gruppe und Boss hell umranden", og0("targetBorder"), os0("targetBorder"), apply)
-    s.check("Gruppe und Boss beim Überfahren hervorheben", og0("hover"), os0("hover"), apply)
-
-    -- Blizzard's class resources and totems under BoroUI's player frame (ClassPower.lua).
-    s.section("Klassenressourcen", "Blizzards Leisten (Combopunkte, Runen, Heilige Kraft, Totems …) am Spielerfenster")
-    local function cpApply() if OF.ClassPower then OF.ClassPower.Apply() end s.refresh() end
-    s.check("Klassenressourcen und Totems zeigen", og0("classPower"), os0("classPower"), cpApply)
-    -- "Frei": a place of its own in the move mode (ClassPower.lua, 02.12.2026).
-    s.row("Ort", UI.Choice(f, { { "below", "Unter dem Spielerfenster" }, { "above", "Über dem Spielerfenster" },
-        { "free", "Frei" } }, og0("classPowerPos"), os0("classPowerPos"), cpApply))
-    s.note("„Frei“: die Leisten bekommen im Verschiebemodus einen eigenen Platz, z. B. zwischen Spieler- und Zielfenster.")
-
-    -- Cast bars: places, designer and colours (Modules/OwnFrames/CastOptions.lua, 02.12.2026).
-    if ns.CastLayout and ns.CastLayout.BuildOptions then ns.CastLayout.BuildOptions(s, f) end
-
-    s.section("Farben")
-    local function og(k) return cfgGet("ownframes", k) end
-    local function os_(k) return cfgSet("ownframes", k) end
-    s.row("Lebensfarbe", UI.Choice(f, { { "class", "Klasse" }, { "reaction", "Reaktion" }, { "fixed", "Fest" },
-        { "gradient", "Nach Leben" } }, function() return OF.ColorMode() end, os_("colorMode"), apply))
-    s.row("Feste Farbe", UI.Choice(f, { { "jade", "Jade" }, { "gold", "Gold" }, { "frost", "Frost" }, { "crimson", "Karmin" },
-        { "smoke", "Rauch" }, { "dark", "Dunkel" } }, og("fixedColor"), os_("fixedColor"), apply))
-    s.row("Hintergrund", UI.Choice(f, { { "comb", "Dunkel" }, { "pitch", "Schwarz" }, { "loss", "Verlust (rot)" } },
-        og("lane"), os_("lane"), apply))
-    local function swatch(field, onPick)
-        return UI.ColorSwatch(f, function() return ns.Config:Get("ownframes")[field] end, function(rgb)
-            ns.Config:Get("ownframes")[field] = rgb
-            if onPick then onPick() end
-        end, function() apply() s.refresh() end, function() return ns.Config:Get("ownframes")[field] ~= nil end)
-    end
-    s.row("", swatch("laneRGB", function() ns.Config:Get("ownframes").lane = "custom" end))
-    s.row("Kraftfarbe", UI.Choice(f, { { "type", "Nach Art" }, { "accent", "Akzent" } }, og("powerColor"), os_("powerColor"), apply))
-    s.row("Namensfarbe", UI.Choice(f, { { "text", "Hell" }, { "class", "Klasse" } }, og("nameColor"), os_("nameColor"), apply))
-    s.row("Balkentextur", UI.Dropdown(f, 220, function() return ns.Look:BarChoices() end, og("barTexture"),
-        os_("barTexture"), apply))
-
-    s.check("Heilvorhersage: eingehende Heilung (eigene kräftiger) und Heilabsorption", og("healPrediction"),
-        os_("healPrediction"), apply)
-    s.check("Aggro als farbiger Rand (gelb, orange, rot)", og("threat"), os_("threat"), apply)
-    s.check("Aggro auch an Ziel, Fokus und Boss zeigen", og("threatEnemy"), os_("threatEnemy"), apply)
-
-    -- Textures and colours of every layer (wish 01.12.2026: "Texturen der Einheitenfenster,
-    -- Schilde, Absorbschilde, Leben, Hintergrund").
-    s.section("Texturen und Schilde", "Leben, Hintergrund, Schild, Heilabsorption und eingehende Heilung")
-    local bars = function() return ns.Look:BarChoices() end
-    s.row("Hintergrundtextur", UI.Dropdown(f, 220, bars, og("laneTexture"), os_("laneTexture"), apply))
-    s.row("Schild", UI.Dropdown(f, 220, bars, og("shieldTexture"), os_("shieldTexture"), apply))
-    s.check("Schild gestreift (wie Blizzards Raidfenster)", og("shieldStripes"), os_("shieldStripes"), apply)
-    s.row("Schild-Deckkraft", UI.Stepper(f, function() return ns.Config:Get("ownframes").shieldAlpha or 0.7 end,
-        os_("shieldAlpha"), 0.2, 1, 0.05, function(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end, apply))
-    s.row("Schildfarbe", swatch("shieldRGB"))
-    s.row("Heilabsorption", UI.Dropdown(f, 220, bars, og("healAbsorbTexture"), os_("healAbsorbTexture"), apply))
-    s.row("Heilabsorption-Farbe", swatch("healAbsorbRGB"))
-    s.row("Eingehende Heilung", UI.Dropdown(f, 220, bars, og("healTexture"), os_("healTexture"), apply))
-    s.row("Heilungsfarbe", swatch("healRGB"))
-    s.button("Farben zurücksetzen", 170, function()
-        local o = ns.Config:Get("ownframes")
-        o.shieldRGB, o.healAbsorbRGB, o.healRGB, o.laneRGB = nil, nil, nil, nil
-        if o.lane == "custom" then o.lane = "comb" end
-        apply()
-        s.refresh()
-    end, 170)
-    s.skip(34)
-
-    s.section("Je Fenster", "Größe und Texte; die vier Gruppenfenster und die fünf Bossfenster teilen sich eine Einstellung")
-    -- Designer (Modules/OwnFrames/Designer.lua): elements of each frame in an enlarged preview.
-    local designerBtn = s.button("Designer öffnen", 160, function() if OF.Designer then OF.Designer.Open() end end)
-    designerBtn:SetHot(false)
-    s.skip(32)
-    -- A dropdown: seven windows side by side ran past the card (tested 01.12.2026).
-    -- With the raid tiers (Raid.lua, 02.12.2026): their number and limits can change.
-    local function windows()
-        local list = { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel d. Ziels" },
-            { "focus", "Fokus" }, { "pet", "Begleiter" }, { "party", "Gruppe" }, { "boss", "Boss" } }
-        if OF.Raid and OF.Raid.IsActive() then
-            for _, c in ipairs(OF.Raid.Choices()) do list[#list + 1] = c end
-        end
-        return list
-    end
-    s.row("Fenster", UI.Dropdown(f, 220, windows, function()
-        if selected:find("^raid") and not OF.Raid.IsTier(selected) then selected = "player" end
-        return selected
-    end, function(v) selected = v end, function() s.refresh() end))
-    -- Scale per frame, 50-200 % (wish 01.12.2026); sizes in px, typed in or with - and +.
-    local typed = { edit = true }
-    s.row("Skalierung", UI.Stepper(f, function() return fc().scale or 1 end, function(v) fc().scale = v end, 0.5, 2, 0.05,
-        function(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end, apply,
-        { edit = true, toShown = function(v) return math.floor(v * 100 + 0.5) end, fromShown = function(n) return n / 100 end }))
-    s.row("Breite", UI.Stepper(f, function() return fc().width end, function(v) fc().width = v end, 40, 600, 1, px, apply, typed))
-    s.row("Lebensbalken", UI.Stepper(f, function() return fc().health end, function(v) fc().health = v end, 6, 120, 1, px,
-        apply, typed))
-    s.row("Kraftbalken", UI.Stepper(f, function() return fc().power end, function(v) fc().power = v end, 0, 40, 1,
-        function(v) return v == 0 and L("Aus") or px(v) end, apply, typed))
-    -- Design "Blizzard" (Styles.lua, 02.12.2026): fixed sizes; the note says so while it is chosen.
-    local fixedNote = s.note("")
-    s.skip(16)
-    local refreshFixed = s.refresh
-    function s.refresh()
-        refreshFixed()
-        local note = OF.FixedSizeNote and OF.FixedSizeNote()
-        fixedNote:SetText(note and L(note) or "")
-    end
-    local function fg(k) return function() return fc()[k] end end
-    local function fs_(k) return function(v) fc()[k] = v end end
-    s.check("Name", fg("showName"), fs_("showName"), apply)
-    s.check("Leben als Text", fg("showHealth"), fs_("showHealth"), apply)
-    s.check("Stufe", fg("showLevel"), fs_("showLevel"), apply)
-    s.check("Kraft als Text (ab 8 px Kraftbalken)", fg("showPower"), fs_("showPower"), apply)
-    -- The window's own health text, or the one for all (frames[<key>].text, 02.12.2026).
-    s.row("Lebenstext", UI.Choice(f, { { "all", "Wie alle" }, { "percent", "Prozent" }, { "value", "Zahl" },
-        { "both", "Beides" }, { "none", "Aus" } }, function() return fc().text or "all" end,
-        function(v) fc().text = v ~= "all" and v or nil end, apply))
-    s.row("Anordnung", UI.Choice(f, { { "split", "Name links" }, { "reverse", "Name rechts" }, { "center", "Mitte" }, { "tile", "Kachel" } },
-        fg("layout"), fs_("layout"), apply))
-    s.row("Schriftgröße", UI.Stepper(f, fg("textSize"), fs_("textSize"), 0, 20, 0.5,
-        function(v) return v == 0 and L("Auto") or ("%s pt"):format(v) end, apply))
-    -- Colour by a buff (Modules/OwnFrames/BuffTint.lua): the frame takes a colour while the chosen
-    -- buff is on the unit; a dispellable debuff's colour lies above it.
-    local function tint()
-        local o = fc()
-        o.bufftint = o.bufftint or { enabled = false, mine = true, color = "gold", mode = "fill", alpha = 0.3 }
-        return o.bufftint
-    end
-    local function tg(k) return function() return tint()[k] end end
-    local function ts(k) return function(v) tint()[k] = v end end
-    s.check("Färben durch einen Buff oder eigenen Debuff (Entfernbares färbt darüber)", tg("enabled"), ts("enabled"), apply)
-    s.row("Art", UI.Choice(f, OF.BUFFBAR_KINDS or {}, function() return tint().kind or "buff" end, ts("kind"), apply))
-    local spellBox = UI.Input(f, 220, "Zauber-ID oder Name, Enter")
-    local spellNote = Theme:Text(spellBox, nil, C.dimmer, "hint")
-    spellNote:SetPoint("LEFT", spellBox, "RIGHT", 10, 0)
-    function spellBox:Refresh()
-        local id = tint().spell
-        if not self:HasFocus() then self:SetText(id and tostring(id) or "") end
-        local note = id and OF.SpellLabel and OF.SpellLabel(id) or ""
-        if tint().kind == "debuff" and (selected == "player" or selected == "pet" or OF.IsGroupKey(selected)) then
-            note = L("Hier zählt kein Zauber, nur „jeder eigene Debuff“")
-        end
-        spellNote:SetText(note)
-    end
-    spellBox:SetScript("OnEnterPressed", function(self)
-        local text = self:GetText() or ""
-        local id = OF.ResolveSpell and OF.ResolveSpell(text)
-        if not id and not text:find("%S") then
-            tint().spell, tint().spells, tint().spellsOf = nil, nil, nil
-            apply()
-            s.refresh()
-        elseif id then
-            tint().spell = id
-            tint().enabled = true
-            apply()
-            s.refresh()
-        else
-            spellNote:SetText(L("Unbekannt: ID eingeben"))
-        end
-        self:ClearFocus()
-    end)
-    s.row("Buff", spellBox)
-    s.check("Nur meiner", function() return tint().mine ~= false end, ts("mine"), apply)
-    s.check("Bei Debuff: jeder eigene Debuff (auf dir und der Gruppe der einzige Weg)", tg("anyOwn"), ts("anyOwn"), apply)
-    s.row("Farbe", UI.Choice(f, OF.BUFFBAR_COLORS or {}, tg("color"), ts("color"), apply))
-    s.row("", UI.ColorSwatch(f, function() return tint().rgb end, function(rgb) tint().rgb, tint().color = rgb, "custom" end,
-        function() apply() s.refresh() end, function() return tint().color == "custom" end))
-    s.row("Färbt", UI.Choice(f, OF.TINT_MODES or {}, tg("mode"), ts("mode"), apply))
-
-    -- Order (menu revision 01.12.2026): which frames exist, how the group is laid out, its auras,
-    -- the dispel colour, then bosses. Before, all of it sat under "Weitere Fenster".
-    s.section("Fenster an und aus", "Ein- und Ausschalten wirkt nach /reload")
-    s.check("Begleiter", og("pet"), os_("pet"))
-    s.check("Gruppe (ich und 1–4)", og("party"), os_("party"))
-    s.check("Mich in der Gruppe zeigen", og("partySelf"), os_("partySelf"))
-    s.check("Gruppenfenster immer zeigen, auch allein (mit mir)", og("partyAlways"), os_("partyAlways"))
-    s.check("Gruppe auch im Schlachtzug zeigen", og("partyInRaid"), os_("partyInRaid"))
-    s.check("Bossfenster (1–5)", og("boss"), os_("boss"))
-
-    s.section("Gruppe", "Liste oder Kacheln wie Blizzards Raidfenster")
-    s.row("Gruppe als", UI.Choice(f, { { "list", "Liste" }, { "tiles", "Kacheln" } }, og("partyStyle"), os_("partyStyle"), apply))
-    s.row("Kacheln", UI.Choice(f, { { "horizontal", "Nebeneinander" }, { "vertical", "Untereinander" } },
-        og("partyDir"), os_("partyDir"), apply))
-    s.row("Je Reihe", UI.Stepper(f, og("partyPerRow"), os_("partyPerRow"), 1, 5, 1, tostring, apply))
-    s.row("Abstand", UI.Stepper(f, function() local o = ns.Config:Get("ownframes") return o.partyGap or o.groupGap or 8 end,
-        os_("partyGap"), 0, 60, 1, px, apply, { edit = true }))
-    s.button("Wie Blizzards Raidfenster", 200, function() OF.ApplyTilePreset() s.refresh() end)
-    s.skip(34)
-
-    -- BoroUI's raid frames and their tiers (Modules/OwnFrames/RaidOptions.lua, 02.12.2026).
-    if OF.Raid and OF.Raid.BuildOptions then OF.Raid.BuildOptions(s, f) end
-
-    -- Debuffs and buffs beside the party rows (Modules/OwnFrames/GroupAuras.lua).
-    s.section("Auren an der Gruppe", "Neben jeder Gruppenzeile; im Designer lassen sie sich frei setzen und filtern")
-    local function gg(k) return cfgGet("groupdebuffs", k) end
-    local function gs(k) return cfgSet("groupdebuffs", k) end
-    local function gApply() if OF.GroupAuras then OF.GroupAuras.Apply() end s.refresh() end
-    s.check("Debuffs an der Gruppe zeigen", gg("enabled"), gs("enabled"), gApply)
-    s.row("Welche Debuffs", UI.Choice(f, { { "all", "Alle" }, { "dispellable", "Alle entfernbaren" },
-        { "mine", "Nur meine Klasse" } }, function()
-            local o = ns.Config:Get("groupdebuffs")
-            return o.mode or (o.onlyDispel and "mine" or "all")
-        end, gs("mode"), gApply))
-    s.row("Debuffs je Zeile", UI.Stepper(f, gg("max"), gs("max"), 1, 8, 1, tostring, gApply))
-    -- A grid of several rows (wish 02.12.2026); "Oben" over the frame or tile.
-    s.row("Debuff-Reihen", UI.Stepper(f, gg("rows"), gs("rows"), 1, 4, 1, tostring, gApply))
-    s.row("Debuff-Größe", UI.Stepper(f, gg("size"), gs("size"), 12, 36, 1, px, gApply))
-    s.row("Debuffs an der Seite", UI.Choice(f, { { "right", "Rechts" }, { "left", "Links" }, { "inside", "Innen" },
-        { "above", "Oben" } }, gg("side"), gs("side"), gApply))
-    s.row("Debuff-Reihen wachsen", UI.Choice(f, { { "down", "Nach unten" }, { "up", "Nach oben" } }, gg("grow"), gs("grow"), gApply))
-    local function bg(k) return cfgGet("groupbuffs", k) end
-    local function bs(k) return cfgSet("groupbuffs", k) end
-    s.check("Buffs an der Gruppe zeigen", bg("enabled"), bs("enabled"), gApply)
-    s.check("Nur meine Buffs (HoTs, Schilde)", bg("onlyMine"), bs("onlyMine"), gApply)
-    s.row("Buffs je Zeile", UI.Stepper(f, bg("max"), bs("max"), 1, 8, 1, tostring, gApply))
-    s.row("Buff-Reihen", UI.Stepper(f, bg("rows"), bs("rows"), 1, 4, 1, tostring, gApply))
-    s.row("Buff-Größe", UI.Stepper(f, bg("size"), bs("size"), 12, 36, 1, px, gApply))
-    -- Longest duration (wish 01.12.2026): e.g. 60 s keeps HoTs and cooldowns, hides raid buffs.
-    s.row("Buffs bis", UI.Stepper(f, function() return ns.Config:Get("groupbuffs").maxDur or 0 end, bs("maxDur"), 0, 3600, 10,
-        function(v)
-            if v <= 0 then return L("Aus") end
-            return v >= 60 and ("%d\194\160min"):format(math.floor(v / 60 + 0.5)) or ("%d\194\160s"):format(v)
-        end, gApply, { edit = true }))
-    s.note("„Buffs bis“ blendet längere Buffs aus, z. B. 60 s: HoTs und Schaden-Cooldowns bleiben, Mal der Wildnis oder Seelenstärke verschwinden. Aus = alle mit Dauer.")
-    s.row("Buffs an der Seite", UI.Choice(f, { { "left", "Links" }, { "right", "Rechts" }, { "inside", "Innen" },
-        { "above", "Oben" } }, bg("side"), bs("side"), gApply))
-    s.row("Buff-Reihen wachsen", UI.Choice(f, { { "down", "Nach unten" }, { "up", "Nach oben" } }, bg("grow"), bs("grow"), gApply))
-    s.note("„Oben“ setzt die Reihe über das Gruppenfenster oder die Kachel; die Gruppe rückt dafür auseinander. Mehrere Reihen wachsen neben dem Fenster nach unten oder oben, über dem Fenster immer nach oben. In Raidkacheln bleiben die Auren innen in einer Reihe.")
-
-    -- Frames coloured by a dispellable debuff (Modules/OwnFrames/DispelGlow.lua).
-    s.section("Debuff-Färbung", "Fenster nehmen die Farbe eines entfernbaren Debuffs an; sie liegt über der Buff-Färbung")
-    local function dg(k) return cfgGet("dispelglow", k) end
-    local function ds(k) return cfgSet("dispelglow", k) end
-    local function dApply() if OF.DispelGlow then OF.DispelGlow.Apply() end s.refresh() end
-    s.check("Fenster färben sich nach entfernbarem Debuff", dg("enabled"), ds("enabled"), dApply)
-    s.row("Färben bei", UI.Choice(f, { { "mine", "Nur meine Klasse" }, { "dispellable", "Alle entfernbaren" } },
-        dg("mode"), ds("mode"), dApply))
-    s.check("Auch Blizzards Schlachtzugsfenster färben", dg("raid"), ds("raid"), dApply)
-    s.row("Randstärke", UI.Stepper(f, function() return ns.Config:Get("dispelglow").edge or 2 end, ds("edge"), 1, 4, 1, px,
-        dApply))
-    s.row("Farbe auf", UI.Choice(f, { { "health", "Lebensbalken" }, { "frame", "Ganzes Fenster" } },
-        dg("area"), ds("area"), dApply))
-    -- The strength belongs to the area: on the health fill stronger, over the whole frame faint.
-    local function washKey() return ns.Config:Get("dispelglow").area == "frame" and "wash" or "healthWash" end
-    s.row("Deckkraft der Farbe", UI.Stepper(f, function()
-        local o = ns.Config:Get("dispelglow")
-        return o[washKey()] or (washKey() == "wash" and 0.22 or 0.6)
-    end, function(v) ns.Config:Get("dispelglow")[washKey()] = v end, 0, 1, 0.02,
-        function(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end, dApply))
-    s.note("Gilt für alle BoroUI-Einheitenfenster und Blizzards Schlachtzugsfenster. Auf dem Lebensbalken färbt sich nur das verbleibende Leben, seine Länge bleibt lesbar. In der Vorschau zeigen die Fenster eine Magie-Probe; Schilde liegen darüber. Fläche und Deckkraft wirken nach /reload.")
-
-    -- Debuffs beside the boss frames (Modules/OwnFrames/BossAuras.lua, 02.12.2026).
-    if OF.BuildBossAuraOptions then OF.BuildBossAuraOptions(s, f) end
-
-    s.section("Boss und Ort", "Bossfenster und das Verschieben aller Einheitenfenster")
-    s.row("Abstand der Bossfenster", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 60, 1, px, apply, { edit = true }))
-    s.button("Verschieben", 140, function()
-        if ns.Hub then ns.Hub:ToggleMovers() end
-    end)
-    s.skip(34)
-    s.note("Linksklick wählt das Ziel, Rechtsklick öffnet Blizzards Menü. Größe und Ort ändern sich nur außerhalb "
-        .. "des Kampfes. Ausgeschaltet kommen Blizzards Fenster nach /reload zurück, mit den Einstellungen der Seite „Einheitenfenster“.")
-    return s.finish()
-end
-
 -- Profiles (wish 01.12.2026): which profile this character uses, new, copy, delete, export and
 -- import. Changes that swap the settings reload the interface (the modules read them at start).
 local function buildProfiles()
@@ -1309,7 +1101,9 @@ PAGES = {
     { "modules", "Module", "Teile von BoroUI an- und ausschalten", buildModules },
     { "tools", "Werkzeuge", "Rahmen verschieben, Fenster ziehen, Zauber-IDs, Befehle", buildTools },
     { header = "Kampf", icon = "bars" },
-    { "ownframes", "Einheitenfenster", "BoroUIs Spieler-, Ziel- und Fokusfenster", buildOwnFrames ,
+    -- "Boro Frames" (wish 02.12.2026, the same name in both languages): Options/OwnFramesPage.lua.
+    { "ownframes", "Boro Frames", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Gruppe, Raid, Boss",
+        function() return ns.OwnFramesPage and ns.OwnFramesPage.Build() end,
         module = "OwnFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" } },
     { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter", buildAuraLook ,
         module = "PlayerAuras", addons = { "ElvUI" } },
@@ -1505,12 +1299,16 @@ local function buildIndex()
                     list = {}
                     collect(f, list, 0)
                 end
+                -- The same label in two areas of a page (each window's "Breite") is two hits; the
+                -- area stands beside the page name.
                 local seen = {}
                 for _, it in ipairs(list) do
                     local t = type(it.text) == "string" and it.text or nil
-                    if t and #t > 1 and not seen[t] then
-                        seen[t] = true
-                        index[#index + 1] = { key = p[1], page = L(p[2]), text = t, hint = it.hint, obj = it.obj }
+                    local where = it.areaLabel and (L(p[2]) .. " · " .. it.areaLabel) or L(p[2])
+                    local id = t and (t .. "\0" .. where .. "\0" .. (it.sec and it.sec.key or ""))
+                    if t and #t > 1 and not seen[id] then
+                        seen[id] = true
+                        index[#index + 1] = { key = p[1], page = where, text = t, hint = it.hint, obj = it.obj }
                     end
                 end
             end
@@ -1943,10 +1741,16 @@ local function build()
     thumb:Hide()
 end
 
-function Settings:Open(key)
+-- area: an area of the page to show (pages with areas, e.g. "Boro Frames").
+function Settings:Open(key, area)
     if not frame then build() end
     frame:Show()
     showPage(key or current or "general")
+    local f = area and built[current]
+    if f and f.SetArea then
+        f.SetArea(area)
+        scroll:SetVerticalScroll(0)
+    end
 end
 
 function Settings:Toggle(key)

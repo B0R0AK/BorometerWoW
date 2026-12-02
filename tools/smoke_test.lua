@@ -2096,15 +2096,130 @@ test("settings search: finds rows, switches, sections and pages, opens and unfol
         if e.key == "ownframes" and e.text:find("^Heal prediction") then found = e end
     end
     assert(found and found.obj, "switch on the unit frame page")
+    local page0 = St.Page("ownframes")
+    if page0 then page0.SetArea("boss") end
     St:GoTo(found)
-    assert(ns.Config:Get("settingsopen").open["Farben"] == true, "its section unfolded")
+    assert(St.Page("ownframes").area == "general", "its area shown")
+    assert(ns.Config:Get("settingsopen").open["general/Schilde und Heilung"] == true, "its section unfolded")
     local page
     for _, e in ipairs(St:Search("profiles")) do if e.isPage then page = e end end
     assert(page and page.key == "profiles", "page found")
     assert(#St:Search("x") == 0, "one letter: nothing")
     St.searchBox:SetText("minimap")
     St.searchBox.scripts.OnEnterPressed(St.searchBox)
-    ns.Config:Get("settingsopen").open["Farben"] = nil
+    ns.Config:Get("settingsopen").open["general/Schilde und Heilung"] = nil
+end)
+
+test("Boro Frames: head with action tiles, areas by window, chips, search opens the area", function()
+    local St, OF = ns.Settings, ns.OwnFramesModule
+    local P = ns.OwnFramesPage
+    local entry
+    for _, p in ipairs(St.PAGES) do if p[1] == "ownframes" then entry = p end end
+    assert(entry and entry[2] == "Boro Frames" and ns.L(entry[2]) == "Boro Frames", "tab named Boro Frames in both languages")
+    St:Open("ownframes")
+    local f = St.Page("ownframes")
+    -- Head: three tiles, the designer is the one hot button, the preview shows its state.
+    assert(f.tiles.designer.hot and not f.tiles.preview.hot and not f.tiles.move.hot, "one hot tile")
+    assert(f.tiles.designer.title.text == "Designer" and f.tiles.move.title.text == "Move windows")
+    OF.SetPreview(true)
+    assert(f.tiles.preview.state.text == "On", "preview on: " .. tostring(f.tiles.preview.state.text))
+    OF.SetPreview(false)
+    assert(f.tiles.preview.state.text == "Off", "preview off")
+    -- Areas by window: one chip each, only the chosen area's cards show.
+    assert(#f.chips.chips == #P.AREAS and #f.areas == #P.AREAS, "a chip per area")
+    for _, c in ipairs(f.chips.chips) do
+        if c.key == "party" then c.scripts.OnClick(c) end
+    end
+    assert(f.area == "party" and P.area == "party", "chip opens the group")
+    local titles = {}
+    for _, sec in ipairs(f.sections) do
+        if sec.area == "party" then
+            assert(sec.visible and (sec.bare or sec.card.shown), "group card shown")
+            if sec.head then titles[sec.head.text] = true end
+        else
+            assert(not sec.visible and (sec.bare or not sec.card.shown), "other areas hidden: " .. tostring(sec.key))
+        end
+    end
+    -- Everything of the group in one area.
+    for _, t in ipairs({ "Group frames", "Size and texts", "Auras on the group", "Colour by debuffs", "Colour by a buff" }) do
+        assert(titles[t], "group area holds " .. t)
+    end
+    -- Every window area but general, raid and cast bars has its own size card and designer.
+    for _, a in ipairs({ "player", "target", "pet", "party", "boss" }) do
+        local size, lead = false, false
+        for _, sec in ipairs(f.sections) do
+            if sec.area == a and sec.key == a .. "/Größe und Texte" then size = true end
+            if sec.area == a and sec.bare then lead = true end
+        end
+        assert(size and lead, a .. ": size card and designer line")
+        assert(P.AreaFrame(a) ~= nil, a .. ": designer frame")
+    end
+    -- The designer opens with the area's window, also the shared party setting.
+    P.OpenDesigner("party")
+    assert(OF.Designer.Current() == "party", "designer on the group")
+    P.OpenDesigner("player")
+    assert(OF.Designer.Current() == "player", "designer on the player")
+    local win = OF.Designer._state()
+    if win then win:Hide() end
+    -- Search: a hit in another area shows that area and unfolds its card.
+    f.SetArea("general")
+    local hit
+    for _, e in ipairs(St:Search("set up tiles")) do if e.key == "ownframes" then hit = e end end
+    assert(hit and hit.page:find("Group"), "hit names its area: " .. tostring(hit and hit.page))
+    St:GoTo(hit)
+    assert(f.area == "party" and hit.obj.shown, "search opened the group area")
+    hit = nil
+    for _, e in ipairs(St:Search("show pet frame")) do if e.key == "ownframes" then hit = e end end
+    St:GoTo(hit)
+    assert(f.area == "pet", "pet area")
+    -- The same label in two areas: one hit each.
+    local widths = 0
+    for _, e in ipairs(St:Search("width")) do if e.key == "ownframes" and e.text == "Width" then widths = widths + 1 end end
+    assert(widths >= 2, "width found in several areas")
+    -- Opening the page for a mover: its area.
+    St:Open("ownframes", "boss")
+    assert(f.area == "boss", "opened on the boss area")
+    assert(P.AreaOf("Unit_party") == "party" and P.AreaOf("CastBar_focus") == "target" and P.AreaOf("Unit_raid30") == "raid")
+    f.SetArea("general")
+    BorometerSettings:Hide()
+end)
+
+test("settings widgets: buttons keep their ring on cards, no choice runs past its card", function()
+    local UI = ns.UI
+    local b = UI.Button(UIParent, "Zurücksetzen", 100)
+    assert(not b.plate.quiet and b.plate.ring[1].shown ~= false, "button ring at rest")
+    -- A choice wider than its room becomes a dropdown.
+    local many = {}
+    for i = 1, 12 do many[i] = { i, "Wahl " .. i } end
+    local v = 1
+    local c = UI.Choice(UIParent, many, function() return v end, function(x) v = x end)
+    assert(c:FitTo(300) and c.dropdown and c:GetWidth() <= 300, "drawn as a dropdown")
+    c:Refresh()
+    assert(c.dropdown.label.text == "Wahl 1", "dropdown shows the choice")
+    -- Every sheet page: no choice wider than the card.
+    ns.Settings.BuildIndex()
+    for _, p in ipairs(ns.Settings.PAGES) do
+        local f = not p.header and ns.Settings.Page(p[1])
+        if f and f.items then
+            for _, it in ipairs(f.items) do
+                local o = it.obj
+                if o.isChoice then
+                    assert(it.x + o:GetWidth() <= f.inner, p[1] .. ": choice past the card (" .. it.x .. " + "
+                        .. o:GetWidth() .. " > " .. f.inner .. ")")
+                end
+            end
+        end
+    end
+    -- The design tiles of Boro Frames stay inside the card.
+    local f = ns.Settings.Page("ownframes")
+    for _, it in ipairs(f.items) do
+        if it.obj.tiles then
+            for _, t in ipairs(it.obj.tiles) do
+                local pt = t.points[1]
+                assert(pt[4] + t:GetWidth() <= f.inner, "design tile inside the card")
+            end
+        end
+    end
 end)
 
 test("designer: added elements only, right click adds and removes", function()
