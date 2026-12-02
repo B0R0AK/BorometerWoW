@@ -391,8 +391,10 @@ local function buildLook()
     s.check("Rahmenlinien um Flächen", cfgGet("look", "rings"), cfgSet("look", "rings"), onChange)
 
     s.section("Kontur der Schrift", "Für alle BoroUI-Texte; Slug ist Blizzards schärferer Schriftrenderer")
-    s.row("Kontur", UI.Choice(f, { { "role", "Standard" }, { "none", "Aus" }, { "outline", "Kontur" },
-        { "thick", "Dick" }, { "slug", "Slug" }, { "slugthick", "Slug dick" } },
+    -- A dropdown: seven choices side by side would run past the card.
+    s.row("Kontur", UI.Dropdown(f, 240, { { "role", "Standard" }, { "none", "Aus" }, { "outline", "Kontur" },
+        { "thick", "Dick" }, { "slug", "Slug" }, { "slugthick", "Slug dick" },
+        { "slugshadow", "Slug mit Schatten" } },
         cfgGet("look", "outline"), cfgSet("look", "outline"), onChange))
     s.check("Auch Blizzards Schriften (Fenster, Tooltips, Chat)", cfgGet("look", "outlineBlizzard"),
         cfgSet("look", "outlineBlizzard"), onChange)

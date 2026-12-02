@@ -17,7 +17,7 @@ ns.Config:Register("look", {
     alpha = 1,              -- opacity of surfaces (0.4 .. 1)
     corners = "round",      -- round | soft | square
     rings = true,           -- hairline rings around surfaces
-    outline = "role",       -- text outline: role (Borometer's design) | none | outline | thick | slug | slugthick
+    outline = "role",       -- text outline: role (Borometer's design) | none | outline | thick | slug | slugthick | slugshadow
     outlineBlizzard = false, -- the same outline on Blizzard's standard fonts
 })
 
@@ -26,6 +26,9 @@ ns.Config:Register("look", {
 -- an older client that does not know it falls back to the plain outline.
 Look.OUTLINES = {
     none = "", outline = "OUTLINE", thick = "THICKOUTLINE", slug = "OUTLINE, SLUG", slugthick = "THICKOUTLINE, SLUG",
+    -- Slug without an outline, only the dark drop shadow every BoroUI text has (wish 02.12.2026:
+    -- "Slug mit Shadow").
+    slugshadow = "SLUG",
 }
 
 -- Blizzard's standard font objects for "also Blizzard's fonts".
@@ -40,7 +43,8 @@ local BLIZZARD_FONTS = { "GameFontNormal", "GameFontHighlight", "GameFontDisable
 function Look:SetFlags(obj, file, size, flags)
     local ok = pcall(obj.SetFont, obj, file, size, flags)
     if not ok and flags:find("SLUG") then
-        pcall(obj.SetFont, obj, file, size, (flags:gsub(",%s*SLUG", "")))
+        local plain = flags:gsub(",?%s*SLUG", ""):gsub("^%s*,%s*", "")
+        pcall(obj.SetFont, obj, file, size, plain)
     end
 end
 
