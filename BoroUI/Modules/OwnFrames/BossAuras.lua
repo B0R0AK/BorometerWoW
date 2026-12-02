@@ -62,7 +62,7 @@ function OF.BuildBossAuraOptions(s, f)
         local e = OF.BossAuraEntry()
         return e ~= nil and e.show ~= false
     end, set("show"), apply)
-    s.row("Welche Debuffs", UI.Choice(f, { { "own", "Von mir" }, { "all", "Alle" } }, get("filter"), set("filter"), apply))
+    s.row("Welche", UI.Choice(f, { { "own", "Von mir" }, { "all", "Alle" } }, get("filter"), set("filter"), apply))
     s.row("Symbolgröße", UI.Stepper(f, get("size"), set("size"), 10, 40, 1, px, apply))
     -- Icons per row and rows; the count is both together.
     s.row("Je Reihe", UI.Stepper(f, get("perRow"), function(v)
