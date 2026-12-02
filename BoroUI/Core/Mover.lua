@@ -482,8 +482,8 @@ function Mover:ResetOne(id)
     changed()
 end
 
--- Blizzard's "Revert All Changes" (and leaving without saving, which reverts) also puts BoroUI's
--- elements back where they stood when Edit Mode opened. BoroUI saves every move at once; the
+-- Blizzard's button "Revert All Changes" also puts BoroUI's elements back where they stood when
+-- Edit Mode opened (or was last saved). Leaving Edit Mode keeps them. BoroUI saves every move at once; the
 -- snapshot is the "saved" state of this Edit Mode visit.
 local snapshot
 local function copy(t)
@@ -512,8 +512,13 @@ ns.Events:Register("PLAYER_LOGIN", edit, function()
         EventRegistry:RegisterCallback("EditMode.Enter", function() Mover:TakeSnapshot() end, edit)
     end
     local e = rawget(_G, "EditModeManagerFrame")
-    if e and type(e.RevertAllChanges) == "function" then
-        hooksecurefunc(e, "RevertAllChanges", function() Mover:RevertToSnapshot() end)
+    -- Only the button "Revert All Changes" itself reverts BoroUI's places. Not the method
+    -- RevertAllChanges: Blizzard calls it on every exit of Edit Mode (OnEditModeExit), also after
+    -- saving, and a move of a BoroUI element is no unsaved change for Blizzard - so every place
+    -- sprang back when Edit Mode closed (reported 02.12.2026).
+    local btn = e and e.RevertAllChangesButton
+    if type(btn) == "table" and type(btn.HookScript) == "function" then
+        btn:HookScript("OnClick", function() Mover:RevertToSnapshot() end)
     end
     -- Blizzard's Save keeps the state: the next revert goes back to here.
     if e and type(e.SaveLayouts) == "function" then
