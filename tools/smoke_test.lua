@@ -16426,6 +16426,111 @@ test("baganator: tabs repaint after clicks while a window is open; frames wait f
     end)
 end)
 
+local auctionFx
+test("auction house skin: card, tabs, categories, search, tables, sell view with the hot button; nothing written, no hook", function()
+    local AH, AP, T, PS, CS = ns.AuctionHouseSkin, ns.AuctionParts, ns.Theme, ns.PanelSkin, ns.CharacterSkin
+    local skin = ns.Skin._byName("AuctionHouseFrame")
+    assert(skin and skin.addon == "Blizzard_AuctionHouseUI" and ns.Skin:IsEnabled("AuctionHouseFrame"), "registered, on by default")
+    skin.fn()
+    assert(not AH.IsOn(), "without Blizzard's window the skin stays out")
+    auctionFx = S.auctionHouse(npcMk)
+    local fx = auctionFx
+    withGlobals(fx.globals, function(callbacks)
+        skin.fn()
+        assert(AH.IsOn(), "skin runs")
+        assertCard(fx, "auction house")
+        local card = CS.Card(fx.win).frame
+        -- Tabs at the foot and the sub tabs of "Auctions".
+        assert(PS.TabState(fx.tab1).chosen and not PS.TabState(fx.tab2).chosen and not PS.TabState(fx.tab3).chosen, "plate on the chosen tab")
+        assert(PS.TabState(fx.subTab1).chosen and not PS.TabState(fx.subTab2).chosen, "sub tabs of the auctions view")
+        assert(bzW(fx.tab2.Left).alpha == 0 and bzW(fx.tab2).normalFont == T:FontObject("label", "dim"), "tab art off, inks as font objects")
+        -- Categories: art off, tints by vertex colour (Blizzard sets the atlases again), ink per paint.
+        local cat = bzW(fx.category)
+        assert(bzW(fx.category.NormalTexture).alpha == 0 and bzW(fx.category.SelectedTexture).vcolor, "category: art off, choice tinted")
+        assert(bzW(fx.category.SelectedTexture).texture == nil, "Blizzard's atlas on the choice is kept (it is set again on every fill)")
+        assert(cat.normalFont == T:FontObject("label", "inkSoft"), "category in soft ink")
+        bzW(fx.category.SelectedTexture).shown = true
+        AH.Paint()
+        assert(cat.normalFont == T:FontObject("labelBold", "lite"), "the chosen category in bright ink")
+        assert(callbacks[fx.categoryBox] and #callbacks[fx.categoryBox] == 1, "categories through the ScrollBox's callback registry, once")
+        local well = AP.WellOf(fx.categories)
+        assert(well and well.owner == card and well.fill.shown, "the well is a plate on BoroUI's card")
+        assert(bzW(fx.categories.Background).alpha == 0 and bzW(fx.categories.NineSlice).alpha == 0, "category art invisible")
+        -- Search bar.
+        assert(bzW(fx.searchBox.Left).alpha == 0 and bzW(fx.searchBox).font[1] == T.body, "search field")
+        assert(bzW(fx.searchButton.Left).alpha == 0 and bzW(fx.favorites.Icon).alpha == nil, "search button; the favourites symbol stays")
+        assert(bzW(fx.filter.Background).alpha == 0, "filter dropdown")
+        -- A table: heads in ash, rows without stripes, shimmer and gold tint, names keep their colour.
+        local l = fx.browse
+        assert(bzW(l.frame.Background).alpha == 0 and bzW(l.head.Left).alpha == 0, "list art and head art invisible")
+        assert(bzW(l.head).normalFont == T:FontObject("hint", "dimmer") and bzW(l.head.Arrow).vcolor[1] == T.color.dim[1], "head in ash")
+        assert(bzW(l.row:GetNormalTexture()).alpha == 0, "no row stripes")
+        assert(bzW(l.row.HighlightTexture).texture == T.bar and bzW(l.row.SelectedHighlight).texture == T.bar, "shimmer and choice are BoroUI's")
+        local text = bzW(l.cell.Text)
+        assert(text.font[1] == T.body and text.tc[1] == 0.64, "cell text in BoroUI's face, the quality colour stays")
+        assert(bzW(l.money.MoneyDisplay).alpha == nil and bzW(l.cell.IconBorder).alpha == nil, "money display and quality border untouched")
+        assert(#callbacks[l.box] == 1, "rows through the callback registry")
+        local fresh, freshCell = fx.row()
+        callbacks[l.box][1](nil, fresh)
+        assert(bzW(fresh:GetNormalTexture()).alpha == 0 and bzW(freshCell.Text).font[1] == T.body, "a row that comes while scrolling")
+        assert(bzW(l.frame.ResultsText).tc[1] == T.color.dim[1], "result text in ash")
+        -- Buy views.
+        assert(fx.buyout:GetNormalTexture() ~= nil, "item view: Buyout is the hot button")
+        assert(fx.bid:GetNormalTexture() == nil and bzW(fx.bid.Left).alpha == 0, "Bid is a quiet button")
+        assert(bzW(fx.bidGold.Left).alpha == 0 and bzW(fx.buyQuantity.Left).alpha == 0, "bid and quantity fields")
+        assert(fx.buyButton:GetNormalTexture() ~= nil, "commodity view: Buy is the hot button")
+        -- Sell view: a layout frame gets no region and no child; its well lies on the card.
+        assert(bzW(fx.sellArt[1]).alpha == 0 and bzW(fx.sellArt[3]).alpha == 0 and bzW(fx.sell.Background).alpha == 0, "sell art invisible")
+        assert(bzW(fx.sellLabel).font[1] == T.body and bzW(fx.sellLabel).tc[1] == T.color.dimmer[1], "panel head in ash")
+        assert(fx.post:GetNormalTexture() ~= nil and bzW(fx.post:GetDisabledTexture()).alpha == 0,
+            "Create Auction is the hot button, gold only while enabled")
+        assert(fx.max:GetNormalTexture() == nil, "Max is a quiet button")
+        assert(bzW(fx.priceGold.Left).alpha == 0 and bzW(fx.quantity.Left).alpha == 0 and bzW(fx.duration.Background).alpha == 0, "price, quantity, duration")
+        assert(bzW(fx.sell.PriceInput.Label).tc[1] == T.color.dim[1], "labels in ash")
+        assert(bzW(fx.check:GetCheckedTexture()).vcolor[1] == T.color.gold[1], "check in gold")
+        local sellWell = AP.WellOf(fx.sell)
+        assert(sellWell.owner == card and not sellWell.fill.shown, "sell well on the card, hidden with the panel")
+        -- Summary rows of the auctions view, buy dialog, money line.
+        assert(bzW(fx.summaryRow.SelectedHighlight).texture == T.bar and bzW(fx.summaryRow.Text).font[1] == T.body, "summary row")
+        assert(bzW(fx.dialogArt[1]).alpha == 0 and fx.buyNow:GetNormalTexture() ~= nil, "buy dialog")
+        assert(bzW(fx.moneyEdge).alpha == 0 and bzW(fx.money).alpha == nil and bzW(fx.money).points == nil, "money line quiet, money frame untouched")
+        bzClean("auction house skin")
+    end)
+end)
+
+test("auction house skin: paints on show, on results and after clicks; wells follow their panels; closed, nothing listens", function()
+    local AH, AP, PS = ns.AuctionHouseSkin, ns.AuctionParts, ns.PanelSkin
+    local fx = auctionFx
+    withGlobals(fx.globals, function()
+        local paints, paint = 0, AH.Paint
+        AH.Paint = function() paints = paints + 1 paint() end
+        S.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == 0, "closed: no paint")
+        npcShow(fx.win, true)
+        S.runTimers(true)
+        assert(paints == 2, "on show and a frame later")
+        -- The player clicks "Sell": Blizzard changes its tab art and shows the sell panel.
+        fx.kit.select(fx.tab1, false)
+        fx.kit.select(fx.tab2, true)
+        bzW(fx.sell).shown = true
+        S.fire("GLOBAL_MOUSE_DOWN")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.fire("ITEM_SEARCH_RESULTS_UPDATED")
+        S.runTimers(true)
+        assert(paints == 3, "three signals, one paint")
+        assert(PS.TabState(fx.tab2).chosen and not PS.TabState(fx.tab1).chosen, "the choice follows Blizzard's art")
+        assert(AP.WellOf(fx.sell).fill.shown, "the sell well shows with its panel")
+        npcShow(fx.win, false)
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == 3, "closed again: nothing listens")
+        AH.Paint = paint
+        bzClean("auction house skin, signals")
+    end)
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

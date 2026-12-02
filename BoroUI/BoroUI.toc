@@ -92,6 +92,8 @@ Skins\LootRoll.lua
 Skins\Gossip.lua
 Skins\Talents.lua
 Skins\Baganator.lua
+Skins\AuctionParts.lua
+Skins\AuctionHouse.lua
 Skins\Statistics.lua
 Skins\CooldownManager.lua
 Skins\CooldownSettings.lua
