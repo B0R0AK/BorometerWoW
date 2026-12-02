@@ -1900,7 +1900,7 @@ T["Eine Quest aus dem Questlog"] = "One quest from the quest log"
 T["Bücher, Briefe und Tafeln lesen"] = "Reading books, letters and plaques"
 T["Rahmen der Weltkarte (M)"] = "Frame of the world map (M)"
 T["Flugkarte beim Flugmeister"] = "Flight map at the flight master"
-T["Das Beutefenster selbst"] = "The loot window itself"
+T["Das Beutefenster: Karte, Titel, Schließen"] = "The loot window: card, title, close"
 T["Rückfragen wie „Wirklich löschen?“"] = "Questions like \"Really delete?\""
 T["Alle Tooltips"] = "All tooltips"
 T["Blizzards Tracker (Seite „Quest-Tracker“)"] = "Blizzard's tracker (page \"Quest tracker\")"
@@ -2600,3 +2600,7 @@ T["Zeigen, wer aus der Gruppe die Einheit im Ziel hat"] = "Show who in the group
 T["Beides wird einmal beim Aufbau des Tooltips ermittelt. Das Reittier steht nur da, wenn das Spiel die Auren freigibt (nicht im Kampf); „Im Ziel von“ fehlt in Instanzen, wo das Spiel den Vergleich sperrt. Mehr als zehn Namen werden als „+N“ gezählt."] = "Both are worked out once when the tooltip is built. The mount only shows when the game releases the auras (not in combat); “Targeted by” is missing in instances, where the game locks the comparison. More than ten names are counted as “+N”."
 T["Reittier"] = "Mount"
 T["Im Ziel von"] = "Targeted by"
+
+-- Merchant, trainer, loot, gossip (02.12.2026)
+T["Würfelrahmen"] = "Roll frames"
+T["Bedarf, Gier oder Passen: die Rahmen beim Würfeln um Beute"] = "Need, greed or pass: the frames when rolling for loot"

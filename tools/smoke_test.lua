@@ -15492,6 +15492,69 @@ test("loot skin: window card and rows through one way only; quality on the icon 
     end)
 end)
 
+test("loot roll skin: card under Blizzard's timer, quality ring, timer as a fine trace, roll buttons keep their art and clicks; no hook", function()
+    local RS, T = ns.LootRollSkin, ns.Theme
+    local skin = ns.Skin._byName("LootRoll")
+    local label, group = ns.SkinLabels:Get("LootRoll")
+    assert(skin and skin.addon == "Blizzard_UIPanels_Game" and label == "Würfelrahmen" and group == "Gruppe & Gilde", "own switch")
+    assert(not RS.IsOn(), "without the roll frames the skin stays out")
+    local fx = S.foreverLootRoll(npcMk)
+    withGlobals(fx.globals, function()
+        skin.fn()
+        assert(RS.IsOn(), "skin runs")
+        local f, f2 = fx.frames[1], fx.frames[2]
+        assert(RS.State(f) == nil, "a hidden roll frame is not touched")
+        -- A roll starts: Blizzard fills and shows the frame.
+        npcShow(f, true)
+        local p = RS.State(f)
+        assert(p and p.card.parent == f and p.card._frameLevel == 10, "card: BoroUI's own frame, two levels under the roll frame (timer: one)")
+        assert(bzW(f.Background).alpha == 0 and bzW(f.Border).alpha == 0 and bzW(f.IconFrame.Border).alpha == 0, "toast art invisible")
+        assert(p.slot and p.slot.owner == f.IconFrame and p.slot.ring[1].vcolor[1] == 0.64, "symbol in a box, ring in the quality colour")
+        assert(math.abs(bzW(f.IconFrame.Icon).texCoord[1] - 0.08) < 1e-9, "symbol cropped")
+        assert(bzW(f.Name).font[1] == T.bodyBold and bzW(f.Name).vcolor == nil, "name semibold; its quality colour stays Blizzard's")
+        local timer = bzW(f.Timer)
+        assert(timer.barTexture == T.bar and timer.color[1] == T.color.amber[1] and timer.h == 3, "timer: a fine amber trace")
+        assert(timer.value == nil and timer.min == nil, "its values are Blizzard's")
+        for _, key in ipairs({ "NeedButton", "GreedButton", "TransmogButton", "PassButton" }) do
+            local b = f.LootButtonContainer[key]
+            assert(p.boxes[key] and p.boxes[key].owner == b, key .. ": a quiet box")
+            assert(bzW(b:GetNormalTexture()).alpha == nil and bzW(b:GetNormalTexture()).vcolor == nil and bzW(b).alpha == nil,
+                key .. ": Blizzard's symbol and state untouched")
+        end
+        assert(RS.State(f2) == nil, "the other frames wait for their roll")
+        -- Blizzard reuses the frame for the next item (START_LOOT_ROLL), a frame later it is painted.
+        bzW(f.Border).vcolor = { 0, 0.44, 0.87 }
+        bzW(f)._frameLevel = 20
+        S.fire("START_LOOT_ROLL", 7, 60000)
+        S.runTimers(true)
+        assert(p.slot.ring[1].vcolor[2] == 0.44 and p.card._frameLevel == 18, "ring and level follow")
+        -- A second roll; the first one ends: still listening. The last one ends: nothing listens.
+        npcShow(f2, true)
+        assert(RS.State(f2), "second roll frame painted on its show")
+        npcShow(f, false)
+        local paints, paint = 0, RS.Paint
+        RS.Paint = function() paints = paints + 1 end
+        S.fire("CANCEL_LOOT_ROLL", 7)
+        S.runTimers(true)
+        assert(paints == 1, "one roll frame still open: painted")
+        npcShow(f2, false)
+        S.fire("START_LOOT_ROLL", 8, 60000)
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        RS.Paint = paint
+        assert(paints == 1, "all closed: nothing listens")
+        -- In combat a protected frame is left alone.
+        local f3 = fx.frames[3]
+        bzW(f3).protected = true
+        S.inCombat = true
+        npcShow(f3, true)
+        assert(RS.State(f3) == nil, "protected in combat: untouched")
+        S.inCombat = false
+        npcShow(f3, false)
+        bzClean("loot roll skin")
+    end)
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

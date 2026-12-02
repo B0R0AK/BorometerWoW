@@ -90,6 +90,7 @@ Skins\Panels.lua
 Skins\Merchant.lua
 Skins\Trainer.lua
 Skins\Loot.lua
+Skins\LootRoll.lua
 Skins\Statistics.lua
 Skins\CooldownManager.lua
 Skins\CooldownSettings.lua

@@ -1607,3 +1607,27 @@ function S.foreverLoot(mk)
     k.g("LootFrame", fx.win)
     return fx
 end
+
+function S.foreverLootRoll(mk)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, kit = k, frames = {} }
+    for i = 1, 4 do
+        local buttons = {}
+        for _, key in ipairs({ "NeedButton", "GreedButton", "TransmogButton", "PassButton" }) do
+            buttons[key] = mk.button("Button", nil, { "Normal", "Pushed", "Highlight" })
+        end
+        local border = mk.tex()
+        local bw = mk.w(border)
+        bw.vcolor = { 0.64, 0.21, 0.93 }
+        function bw:GetVertexColor() return self.vcolor[1], self.vcolor[2], self.vcolor[3] end
+        local f = mk.frame("Frame", { Background = mk.tex(), Border = border, Name = k.text("Item"),
+            IconFrame = mk.button("Button", { Icon = mk.tex(), Border = mk.tex(), Count = k.text("2") }),
+            Timer = mk.frame("StatusBar", { Background = mk.tex(), Bar = mk.tex() }),
+            LootButtonContainer = mk.frame("Frame", buttons) })
+        local w = mk.w(f)
+        w.shown, w._frameLevel = false, 12
+        mk.w(f.Timer).h = 8
+        fx.frames[i] = k.g("GroupLootFrame" .. i, f)
+    end
+    return fx
+end
