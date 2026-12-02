@@ -886,8 +886,9 @@ PAGES = {
         module = "QuestTracker", addons = { "Questie", "!KalielsTracker", "KalielsTracker" },
         areaOf = function(id) return ns.QuestTrackerPage and ns.QuestTrackerPage.AreaOf(id) end },
     -- Chat (redesign 02.12.2026): Options/ChatPage.lua; its switch is the skin "Chat".
-    { "chat", "Chat", "Blizzards Chatfenster im BoroUI-Look", function() return ns.ChatPage and ns.ChatPage.Build() end,
-        module = "Skins", addons = {} },
+    { "chat", "Chat", "Fläche, Schrift, Teile ein- und ausblenden, Eingabe",
+        function() return ns.ChatPage and ns.ChatPage.Build() end, module = "Skins", addons = {},
+        areaOf = function(id) return ns.ChatPage and ns.ChatPage.AreaOf(id) end },
     -- Experience bar (redesign 02.12.2026): XPBar/Options.lua on the sheet with head and areas.
     { "xpbar", "Erfahrungsbalken", "Balken, Text, Modi", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end,
         module = "XPBar", addons = {}, areaOf = function(id) return ns.XPBarOptions and ns.XPBarOptions.AreaOf(id) end },

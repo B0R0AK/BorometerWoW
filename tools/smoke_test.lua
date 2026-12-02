@@ -2597,8 +2597,18 @@ test("Quest-Tracker: head with switch and tiles, areas for look, quests, behavio
     BorometerSettings:Hide()
 end)
 
-test("Chat: small page with the chat skin's switch, the move tile and two cards", function()
-    local f = smallPage("chat", { "Chat window", "Font" })
+-- A choice row of a page: the option with value `v` clicked (also when the row is a dropdown).
+local function choose(row, v)
+    for _, ch in ipairs(S.frames) do
+        if ch.parent == row and ch.value == v and ch.scripts.OnClick then ch.scripts.OnClick(ch) return true end
+    end
+end
+
+test("Chat: head with the skin's switch and the move tile, areas look, parts, input and behaviour", function()
+    local St, P = ns.Settings, ns.ChatPage
+    local f = pageCheck("chat", P, "parts", { "Tabs and buttons", "Scrolling" })
+    insideCards(f, "chat")
+    assert(f.tiles.move and not f.tiles.move.hot, "move tile, not hot")
     local enabled = ns.Config:Get("skins").enabled
     local was = enabled.Chat
     f.switch.scripts.OnClick(f.switch)
@@ -2606,8 +2616,41 @@ test("Chat: small page with the chat skin's switch, the move tile and two cards"
     f.switch.scripts.OnClick(f.switch)
     assert((enabled.Chat ~= false) == (was ~= false), "back again")
     enabled.Chat = was
+    -- Every part has its row with always / on hover / never; a choice writes the setting.
+    local o = ns.Config:Get("chatskin")
+    for _, label in ipairs({ "Tabs", "Social (Quick Join)", "Voice chat and channels", "Text to speech", "Chat menu",
+        "Minimize (undocked windows)", "Scroll arrows", "\"To the end\" button", "Scroll thumb",
+        "Size grip (undocked windows)" }) do
+        assert(control(f, "parts", label), "row for " .. label)
+    end
+    local menu = o.parts.menu
+    assert(choose(control(f, "parts", "Chat menu"), "never") and o.parts.menu == "never", "menu off")
+    assert(choose(control(f, "parts", "Chat menu"), "hover") and o.parts.menu == "hover", "menu on hover")
+    o.parts.menu = menu
+    -- The surface and the input by their rows.
+    f.SetArea("look")
+    local surface = o.surface
+    assert(choose(control(f, "look", "Background"), "head") and o.surface == "head", "surface head only")
+    o.surface = surface
+    f.SetArea("input")
+    local style = o.input
+    assert(choose(control(f, "input", "Style"), "line") and o.input == "line", "input as a line")
+    o.input = style
+    -- Blizzard's switches are its CVars, flipped out of combat.
+    f.SetArea("behavior")
+    local cc = S.cvars.chatClassColorOverride
+    assert(choose(control(f, "behavior", "Names in class colour"), "0") and S.cvars.chatClassColorOverride == "0",
+        "class colour CVar")
+    S.cvars.chatClassColorOverride = cc
+    -- The search opens the area of a hit; the mover of the chat opens the look.
     local hit = hitOn("chat", ns.L("Kopfband mit den Reitern"))
-    assert(hit and hit.obj:IsShown(), "search finds the head band")
+    assert(hit and hit.page:find("Appearance"), "hit names its area: " .. tostring(hit and hit.page))
+    St:GoTo(hit)
+    assert(f.area == "look" and hit.obj:IsShown(), "search finds the head band in the look")
+    hit = hitOn("chat", "Timestamps")
+    St:GoTo(hit)
+    assert(f.area == "behavior" and hit.obj:IsShown(), "search opened the behaviour area")
+    assert(St.AreaOf("chat", "Holder_chat") == "look", "mover opens the look")
     BorometerSettings:Hide()
 end)
 
@@ -5549,6 +5592,228 @@ test("chat: Blizzard's chat window, tab and input in BoroUI's look; fade goes to
     assert(fs:GetAlpha() == 0, "Blizzard's tab text hidden")
     local label = ns.Skin.ChatTabLabel(tab)
     assert(label and label:GetText() == "General", "BoroUI's own tab label carries the name")
+end)
+
+-- Blizzard's chat behind stand-ins (redesign 02.12.2026): every field BoroUI would write into one
+-- of its tables is counted; hooks on widget methods are allowed (and installed), AddMessage never.
+local chatWrites, chatHooks = {}, {}
+local function chatProxy(kind, name, parent)
+    local w = CreateFrame(kind, nil, parent)
+    w.name = name
+    local p, store = {}, {}
+    setmetatable(p, {
+        __index = function(_, k)
+            if store[k] ~= nil then return store[k] end
+            local v = w[k]
+            if type(v) ~= "function" then return v end
+            return function(self, ...) return v(self == p and w or self, ...) end
+        end,
+        __newindex = function(_, k, v)
+            if type(k) == "string" and k:match("^%u") and type(v) == "function" then
+                chatHooks[#chatHooks + 1] = k
+                store[k] = v
+            else
+                chatWrites[#chatWrites + 1] = tostring(k)
+            end
+        end,
+    })
+    if name then _G[name] = p end
+    return p, w
+end
+
+test("chat: surfaces, parts always / on hover / never, type and input; no field written, no message hook", function()
+    local Parts, Card = ns.ChatParts, ns.ChatCard
+    local o = ns.Config:Get("chatskin")
+    local keep = ns.Copy(o)
+    wipe(chatWrites)
+    wipe(chatHooks)
+    local first = #S.frames + 1  -- frames made by the chat skin from here on
+    local filters = 0
+    ChatFrame_AddMessageEventFilter = function() filters = filters + 1 end
+    -- Blizzard's fade (FCF_OnUpdate calls these with the pointer on the chat).
+    FCF_FadeInChatFrame, FCF_FadeOutChatFrame = function() end, function() end
+    FCF_FadeInScrollbar, FCF_FadeOutScrollbar = function() end, function() end
+    Parts.Hook()
+    local cf, cfw = chatProxy("ScrollingMessageFrame", "ChatFrame8")
+    cfw.font = { "Fonts\\ARIALN.TTF", 13, "" }  -- Blizzard's size of the window
+    local fading, visible
+    rawset(cf, "SetFading", function(_, v) fading = v end)
+    rawset(cf, "SetTimeVisible", function(_, v) visible = v end)
+    local bf = chatProxy("Frame", nil, cfw)
+    bf:SetWidth(29)
+    rawset(bf, "minimizeButton", (chatProxy("Button", nil, bf)))
+    rawset(cf, "buttonFrame", bf)
+    rawset(cf, "buttonSide", "left")
+    local sb = chatProxy("EventFrame", nil, cfw)
+    rawset(sb, "Back", (chatProxy("Button", nil, sb)))
+    rawset(sb, "Forward", (chatProxy("Button", nil, sb)))
+    local track = chatProxy("Frame", nil, sb)
+    rawset(track, "Thumb", (chatProxy("Button", nil, track)))
+    rawset(sb, "Track", track)
+    rawset(cf, "ScrollBar", sb)
+    rawset(cf, "ScrollToBottomButton", (chatProxy("Button", nil, cfw)))
+    rawset(cf, "ResizeButton", (chatProxy("Button", nil, cfw)))
+    local tab = chatProxy("Button", "ChatFrame8Tab")
+    local fs = tab:CreateFontString()
+    rawset(tab, "GetFontString", function() return fs end)
+    local box, boxw = chatProxy("EditBox", "ChatFrame8EditBox", cfw)
+    local header = CreateFrame("Frame", "ChatFrame8EditBoxHeader")
+    for _, n in ipairs({ "ChatFrameMenuButton", "ChatFrameChannelButton", "QuickJoinToastButton", "TextToSpeechButton",
+        "TextToSpeechButtonFrame" }) do chatProxy("Button", n) end
+    o.surface, o.surfaceShow, o.alpha, o.font = "card", "always", 0.7, true
+    for _, k in ipairs(Parts.KEYS) do o.parts[k] = "always" end
+    ns.Skin.ChatAll()
+    ns.Skin.ChatFrame(cf)
+    local k = Card.cards[cf]
+    assert(k, "window skinned")
+
+    -- Surfaces: card, head only, gradient, none; the opacity is the card's alpha.
+    local function surface(v)
+        o.surface = v
+        ns.Skin.ApplyChat()
+        return k.plate.fill.shown, k.headOnly.shown, k.fadeLow.shown and k.fadeHigh.shown, k.veilTex.shown
+    end
+    local plate, head, fade, veil = surface("card")
+    assert(plate and not head and not fade and veil and k.head.shown, "card with its band and the soft top edge")
+    assert(k.card:GetAlpha() == 0.7, "opacity on the card")
+    plate, head, fade, veil = surface("head")
+    assert(not plate and head and not fade and veil, "head only")
+    plate, head, fade, veil = surface("fade")
+    assert(not plate and not head and fade and not veil, "gradient")
+    plate, head, fade, veil = surface("none")
+    assert(not plate and not head and not fade and not veil, "none")
+    o.surface = "card"
+
+    -- Each part off: invisible and without a mouse area; on again: shown, mouse back.
+    local label = ns.Skin.ChatTabLabel(tab)
+    local parts = {
+        tabs = { label.parent, tab }, minimize = { bf.minimizeButton }, arrows = { sb.Back, sb.Forward },
+        thumb = { track, track.Thumb }, bottom = { cf.ScrollToBottomButton }, resize = { cf.ResizeButton },
+        menu = { ChatFrameMenuButton }, channel = { ChatFrameChannelButton }, social = { QuickJoinToastButton },
+        tts = { TextToSpeechButtonFrame, TextToSpeechButton },
+    }
+    for key, list in pairs(parts) do
+        o.parts[key] = "never"
+        ns.Skin.ApplyChat()
+        local shown = list[1]
+        assert(shown:GetAlpha() == 0, key .. ": invisible")
+        for i = (key == "tabs" or key == "tts") and 2 or 1, #list do
+            assert(list[i]:IsMouseEnabled() == false, key .. ": no mouse area")
+        end
+        o.parts[key] = "always"
+        ns.Skin.ApplyChat()
+        assert(shown:GetAlpha() == 1, key .. ": shown again")
+        for i = (key == "tabs" or key == "tts") and 2 or 1, #list do
+            assert(list[i]:IsMouseEnabled() ~= false, key .. ": mouse back")
+        end
+    end
+    -- Blizzard fades the jump-to-bottom button itself: off stays off.
+    o.parts.bottom = "never"
+    ns.Skin.ApplyChat()
+    cf.ScrollToBottomButton:SetAlpha(0.65)
+    assert(cf.ScrollToBottomButton:GetAlpha() == 0, "Blizzard's fade cannot bring it back")
+    -- Tabs off: the tab itself (its glow) goes too; on again its alpha is Blizzard's.
+    o.parts.tabs = "never"
+    ns.Skin.ApplyChat()
+    tab:SetAlpha(1)
+    assert(tab:GetAlpha() == 0, "tab stays off")
+    o.parts.tabs = "always"
+    ns.Skin.ApplyChat()
+    tab:SetAlpha(0.4)
+    assert(tab:GetAlpha() == 0.4, "Blizzard's tab alpha again")
+    -- Nothing shows in the column: the card leaves it out.
+    assert(k.splitOn, "column inside the card")
+    o.parts.minimize = "never"
+    ns.Skin.ApplyChat()
+    assert(not k.splitOn, "empty column left out")
+    o.parts.minimize = "always"
+
+    -- On hover: asleep at 0; Blizzard's fade-in wakes the window, a soft fade to 1, and back.
+    o.parts.thumb, o.parts.bottom = "hover", "hover"
+    ns.Skin.ApplyChat()
+    assert(track:GetAlpha() == 0, "asleep: thumb hidden")
+    assert(track:IsMouseEnabled() ~= false, "on hover keeps the mouse")
+    FCF_FadeInChatFrame(cf)
+    local fd = Parts._fade(track)
+    assert(Parts._wanted(track) == 1 and fd and fd.group:IsPlaying(), "awake: the thumb fades in")
+    fd.group.scripts.OnFinished(fd.group)
+    assert(track:GetAlpha() == 1, "faded in")
+    FCF_FadeOutChatFrame(cf)
+    assert(Parts._wanted(track) == 0 and fd.group:IsPlaying(), "asleep again: fades out")
+    fd.group.scripts.OnFinished(fd.group)
+    assert(track:GetAlpha() == 0, "faded out")
+    -- Scrolled up, Blizzard shows the scroll bar: the jump-to-bottom button comes, the thumb not.
+    FCF_FadeInScrollbar(cf)
+    assert(Parts._wanted(cf.ScrollToBottomButton) == 1 and Parts._wanted(track) == 0, "to the end while scrolled up")
+    FCF_FadeOutScrollbar(cf)
+    -- Typing keeps the window awake.
+    S.fireHooks(boxw, "OnEditFocusGained")
+    assert(Parts._wanted(track) == 1, "typing wakes the chat")
+    S.fireHooks(boxw, "OnEditFocusLost")
+    assert(Parts._wanted(track) == 0, "and lets it rest")
+    -- The surface on hover.
+    o.surfaceShow = "hover"
+    ns.Skin.ApplyChat()
+    assert(k.skin:GetAlpha() == 0, "surface rests hidden")
+    o.surfaceShow = "always"
+    ns.Skin.ApplyChat()
+    assert(k.skin:GetAlpha() == 1, "surface always")
+
+    -- Type: "Wie alle" = BoroUI's text face at Blizzard's size; a face, an outline and a size of its own.
+    o.face, o.edge, o.size = "all", "thick", 0
+    ns.Skin.ApplyChat()
+    assert(cfw.font[1] == ns.Theme.body and cfw.font[2] == 13 and cfw.font[3] == "THICKOUTLINE",
+        "outline and Blizzard's size reach the window: " .. tostring(cfw.font[3]))
+    o.face, o.edge, o.size = "display", "shadowthick", 16
+    ns.Skin.ApplyChat()
+    assert(cfw.font[1] == ns.Theme.display and cfw.font[2] == 16 and cfw.shadow[1] == 2, "own face, size and shadow")
+    -- Text fading: a widget setting of the window, Blizzard's again on "blizz".
+    o.fadeText = "never"
+    ns.Skin.ApplyChat()
+    assert(fading == false, "messages stay")
+    o.fadeText = "30"
+    ns.Skin.ApplyChat()
+    assert(fading == true and visible == 30, "fade after 30 s")
+    o.fadeText = "blizz"
+    ns.Skin.ApplyChat()
+    assert(visible == 120, "Blizzard's 120 s again")
+
+    -- Input: plate, line or none; under or over the chat (also after Blizzard places it); channel head.
+    local e = Card.edits[box]
+    o.input = "line"
+    ns.Skin.ApplyChat()
+    assert(e.line.shown and not e.plate.fill.shown, "a line only")
+    o.input = "none"
+    ns.Skin.ApplyChat()
+    assert(not e.line.shown and not e.plate.fill.shown, "no edge")
+    o.inputPos = "above"
+    ns.Skin.ApplyChat()
+    box:SetPoint("TOPLEFT", cf, "BOTTOMLEFT", -5, -2)  -- Blizzard places it again
+    assert(boxw.points[1][1] == "BOTTOMLEFT" and boxw.points[1][2] == k.card, "over the chat")
+    o.inputPos = "below"
+    ns.Skin.ApplyChat()
+    assert(boxw.points[1][1] == "TOPLEFT" and boxw.points[1][2] == k.card, "under the chat")
+    o.inputHeader = false
+    ns.Skin.ApplyChat()
+    assert(header:GetAlpha() == 0, "channel head hidden")
+    o.inputHeader = true
+    ns.Skin.ApplyChat()
+    assert(header:GetAlpha() == 1, "channel head shown")
+
+    -- Only the look: no field in Blizzard's tables, no hook on messages, no message events, no filters.
+    assert(#chatWrites == 0, "fields written into Blizzard's chat: " .. table.concat(chatWrites, ", "))
+    for _, h in ipairs(chatHooks) do assert(h ~= "AddMessage", "hook on AddMessage") end
+    for i = first, #S.frames do
+        for ev in pairs(S.frames[i].events) do
+            assert(not tostring(ev):match("^CHAT_MSG"), "message event " .. tostring(ev))
+        end
+    end
+    assert(filters == 0, "message filter")
+    for key, v in pairs(keep) do o[key] = v end
+    ns.Skin.ApplyChat()
+    for _, n in ipairs({ "ChatFrame8", "ChatFrame8Tab", "ChatFrame8EditBox", "ChatFrame8EditBoxHeader", "ChatFrameMenuButton",
+        "ChatFrameChannelButton", "QuickJoinToastButton", "TextToSpeechButton", "TextToSpeechButtonFrame",
+        "ChatFrame_AddMessageEventFilter" }) do _G[n] = nil end
 end)
 
 test("bags: empty slots without the bag picture, crop back on an item", function()
