@@ -16288,8 +16288,27 @@ test("skins: StripTextures and the quest background walk ask a frame for its reg
     local was = ns.Config:Get("skinLook").questDark
     ns.Config:Get("skinLook").questDark = true
     Skin.HideQuestBackgrounds(win)
-    ns.Config:Get("skinLook").questDark = was
     assert(calls == 4, "one GetRegions per frame, got " .. calls)
+    -- Blizzard sets the atlas after the first paint: the next frame's walk still finds it; after
+    -- half a second the window rests.
+    local late = tex("QuestBG-Late")
+    top[#top + 1] = late
+    Skin.HideQuestBackgrounds(win)
+    assert(late.alpha == nil and calls == 4, "the same frame walks once")
+    local clock = S.clock
+    S.clock = clock + 0.02
+    Skin.HideQuestBackgrounds(win)
+    assert(late.alpha == 0, "a background set after the first paint is hidden one frame later")
+    local n, later = calls, tex("QuestBG-Later")
+    top[#top + 1] = later
+    S.clock = clock + 1
+    Skin.HideQuestBackgrounds(win)
+    assert(calls == n and later.alpha == nil, "resting between half a second and three")
+    S.clock = clock + 3.1
+    Skin.HideQuestBackgrounds(win)
+    assert(later.alpha == 0, "walks again after three seconds")
+    S.clock = clock
+    ns.Config:Get("skinLook").questDark = was
     assert(top[1].alpha == 0 and mid[2].alpha == 0 and deep[1].alpha == 0, "backgrounds hidden at every depth")
     assert(top[2].alpha == nil and deep[2].alpha == nil and mid[1].alpha == nil, "other art stays")
 end)

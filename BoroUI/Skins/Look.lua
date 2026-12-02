@@ -96,8 +96,9 @@ end
 
 -- Walks a window and hides the quest background atlases (alpha survives Blizzard's SetAtlas, so
 -- a texture hidden once stays hidden). Runs on every show of the quest and gossip windows; a full
--- walk of one window at most every 3 seconds, without closures or new tables (review 30.11.2026).
+-- walk of one window only in the first half second of every 3 seconds, without closures or new tables (review 30.11.2026).
 local lastWalk = setmetatable({}, { __mode = "k" })
+local burst = setmetatable({}, { __mode = "k" })  -- window -> time of the first walk of a show
 -- Regions and children are asked for once per frame, into reused tables (Skin.Collect): one for
 -- the regions, one per depth for the children (the walk goes down while it reads them).
 local regionScratch, childScratch = {}, {}
@@ -120,8 +121,14 @@ end
 
 function Skin.HideQuestBackgrounds(frame)
     if not Skin.IsWidget(frame) or not cfg().questDark then return end
+    -- Blizzard sets the background atlas after the first paint of a show (the gossip window stayed
+    -- grey until the next click, tested 02.12.2026): for half a second after the first walk every
+    -- later frame walks again, then the window rests until 3 seconds have passed.
     local now = GetTime and GetTime() or 0
-    if lastWalk[frame] and now - lastWalk[frame] < 3 then return end
+    local last, first = lastWalk[frame], burst[frame]
+    if last == now then return end
+    if first and now - first >= 0.5 and now - first < 3 then return end
+    if not first or now - first >= 3 then burst[frame] = now end
     lastWalk[frame] = now
     walk(frame, 0)
 end
