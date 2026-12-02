@@ -5262,6 +5262,70 @@ test("quest tracker: own scenario block and Mythic+ panel (rule, timer with limi
     QT:Apply()
 end)
 
+test("quest tracker: an objective that made progress glows once (animation, no OnUpdate), setting off", function()
+    local QT, R = ns.QuestTrackerModule, ns.QuestTrackerRows
+    local o = ns.Config:Get("questtracker")
+    questStubs()
+    S.resetQuests()
+    local have = { 1, 0 }
+    C_QuestLog.GetQuestObjectives = function(id)
+        return { { text = "Boars: " .. have[1] .. "/8", finished = false, numFulfilled = have[1], numRequired = 8 },
+            { text = "Wolves", finished = false, numFulfilled = have[2], numRequired = 4 } }
+    end
+    -- Earlier tests painted these quests: start afresh (as for quests that left the log).
+    S.fire("QUEST_REMOVED", 101)
+    S.fire("QUEST_REMOVED", 102)
+    for _, r in ipairs(R.rows) do for _, l in ipairs(r.objs) do if l.glow then l.glow.ag.playing = false end end end
+    S.fire("QUEST_WATCH_UPDATE", 101)
+    QT:Apply()
+    local r1 = R.rows[1]
+    local function playing(l) return l.glow ~= nil and l.glow.ag.playing == true end
+    assert(not playing(r1.objs[1]) and not playing(r1.objs[2]), "first paint: no glow")
+    QT:Apply()
+    assert(not playing(r1.objs[1]), "same counts: no glow")
+    have[1] = 2
+    S.fire("QUEST_LOG_UPDATE")
+    S.runTimers()
+    local l1, l2 = r1.objs[1], r1.objs[2]
+    assert(playing(l1) and not playing(l2), "only the line that made progress glows")
+    assert(l1.glow.tex.vcolor[1] == ns.Theme.color.gold[1] and l1.glow.tex.points[1][2] == l1.text, "gold wash behind the line")
+    assert(l1.glow.tex.scripts.OnUpdate == nil and l1.glow.ag.scripts.OnFinished, "engine animation, hidden when finished")
+    l1.glow.ag.scripts.OnFinished(l1.glow.ag)
+    assert(not l1.glow.tex.shown, "hidden after the animation")
+    local made = l1.glow
+    l1.glow.ag.playing = false
+    have[1] = 3
+    QT:Apply()
+    assert(l1.glow == made and playing(l1), "the line's glow is reused")
+    -- A count that went down (quest reset) or a secret one does not glow.
+    l1.glow.ag.playing = false
+    have[1] = 1
+    QT:Apply()
+    assert(not playing(l1), "down: no glow")
+    have[2] = S.secret("n")
+    QT:Apply()
+    assert(not playing(l2), "secret: no glow, no error")
+    have[2] = 0
+    -- Setting off: no glow, the counts are still followed.
+    o.flashProgress = false
+    have[1] = 5
+    QT:Apply()
+    assert(not playing(l1), "setting off")
+    o.flashProgress = true
+    QT:Apply()
+    assert(not playing(l1), "no stale glow when switched on again")
+    -- A quest that left the log starts afresh.
+    S.fire("QUEST_REMOVED", 101)
+    have[1] = 7
+    QT:Apply()
+    assert(not playing(l1), "a new quest of the same id only remembers")
+    pageCheck("questtracker", ns.QuestTrackerPage, "quests", { "Per quest" })
+    assert(hitOn("questtracker", ns.L("Aufleuchten, wenn ein Ziel Fortschritt macht")))
+    BorometerSettings:Hide()
+    questStubs()
+    QT:Apply()
+end)
+
 test("holders: Blizzard frames in Borometer frames (base methods, re-placed, scaled), custom skins", function()
     local bf = BuffFrame or CreateFrame("Frame", "BuffFrame")
     BuffFrame = bf

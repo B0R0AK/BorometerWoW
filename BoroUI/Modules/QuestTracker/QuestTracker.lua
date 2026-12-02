@@ -58,6 +58,7 @@ ns.Config:Register("questtracker", {
     -- line*: objectives, counters and notes. The head "Quests" stays in Anton.
     titleFont = "all", titleEdge = "all", lineFont = "all", lineEdge = "all",
     wheelScroll = true,      -- the mouse wheel scrolls a list longer than the highest height (Scroll.lua)
+    flashProgress = true,    -- an objective that made progress glows once (Glow.lua)
     ownScenario = false,     -- own block for scenario, delve, Mythic+ (Scenario.lua, Keystone.lua)
     -- Added 02.12.2026 ("Paket 3"): sections without quests (Extras.lua and its files).
     showAchievements = true, showRecipes = true, showCollections = true, showActivities = true,
@@ -118,7 +119,10 @@ local function paint(r, q, o, hasItem)
     else
         ctx.objectives = (not ctx.ready and not o.folded[q.id]) and C_QuestLog.GetQuestObjectives(q.id) or nil
     end
-    return Rows.Quest(r, q, o, ctx)
+    local h = Rows.Quest(r, q, o, ctx)
+    -- "Aufleuchten bei Fortschritt" (Glow.lua): quests, world quests and bonus objectives.
+    if ctx.objectives and not q.extra then ns.QuestTrackerGlow.Check(r, q.id, ctx.objectives, o.flashProgress ~= false) end
+    return h
 end
 
 -- Layout -------------------------------------------------------------------------------------------

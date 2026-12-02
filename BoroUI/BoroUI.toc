@@ -109,6 +109,7 @@ Modules\QuestTracker\Collections.lua
 Modules\QuestTracker\Activities.lua
 Modules\QuestTracker\Scenario.lua
 Modules\QuestTracker\Keystone.lua
+Modules\QuestTracker\Glow.lua
 Modules\QuestTracker\Card.lua
 Modules\QuestTracker\Scroll.lua
 Modules\QuestTracker\QuestTracker.lua
