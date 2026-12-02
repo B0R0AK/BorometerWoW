@@ -418,6 +418,12 @@ local function buildTools()
     s.button("Positionen zurücksetzen", 190, function() ns.Mover:ResetAll() end, 180)
     s.skip(34)
     s.note("Klick auf einen Rahmen wählt ihn aus und öffnet seine Einstellungen daneben.")
+    -- The Edit Mode skin's switch lives here (redesign 02.12.2026): the skin list leads here.
+    local emStart = ns.Skin:IsEnabled("EditMode")
+    local em = s.check("Blizzards Edit Mode im BoroUI-Look", function() return ns.Skin:IsEnabled("EditMode") end,
+        function(v) ns.Skin:SetEnabled("EditMode", v) end)
+    em.Refresh0 = em.Refresh
+    function em:Refresh() self:Refresh0(ns.Skin:IsEnabled("EditMode") ~= emStart and L("nach /reload") or nil) end
     -- Places per BoroUI profile or per Edit Mode layout (Core/MoverLayouts.lua).
     s.row("Plätze merken", UI.Choice(f, { { "profile", "Je BoroUI-Profil" }, { "layout", "Je Edit-Mode-Layout" } },
         function() return ns.MoverLayouts.Mode() end, function(v) ns.MoverLayouts:SetMode(v) end,
@@ -846,8 +852,6 @@ PAGES = {
     -- Windows (redesign 02.12.2026): Options/WindowsPage.lua.
     { "windows", "Fenster und Skins", "Blizzards Fenster und die anderer Addons im BoroUI-Look",
         function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", addons = {} },
-    { "skins", "Skins", "Jedes Fenster einzeln an- und ausschalten",
-        function() return ns.SkinsPanel and ns.SkinsPanel:Frame() end },
     { "holders", "Blizzard-Rahmen", "Blizzards Rahmen mit Ort und Skalierung von BoroUI", buildHolders ,
         module = "Holders", addons = {} },
     { "unitframes", "Blizzard-Einheitenfenster", "Skin für Blizzards Fenster, wenn die eigenen aus sind",
@@ -873,7 +877,22 @@ Settings.GROUPS = GROUPS  -- tests
 Settings.PAGES = PAGES  -- tests
 Settings.PAGE_W = CONTENT_W  -- width of a page; UI.Foldify makes its cards this wide
 
+-- Keys of pages that became an area of another page (redesign of "Fenster und Blizzard",
+-- 02.12.2026): slash commands, the movers and old macros open the new page on that area.
+local ALIASES = {
+    skins = { "windows", "blizzard" },     -- the skin switches: "Fenster und Skins" → Blizzards Fenster
+    blizzard = { "holders", "bars" },      -- hidden Blizzard parts: "Blizzard-Rahmen" → Leisten und Menüs
+}
+Settings.ALIASES = ALIASES
+local function resolve(key)
+    local a = key and ALIASES[key]
+    if a then return a[1], a[2] end
+    return key, nil
+end
+Settings.Resolve = resolve
+
 local function page(key)
+    key = resolve(key)
     for _, p in ipairs(PAGES) do if p[1] == key then return p end end
 end
 
@@ -881,7 +900,8 @@ end
 -- areas name it in their entry (areaOf).
 function Settings.AreaOf(key, id)
     local p = page(key)
-    return p and p.areaOf and type(id) == "string" and p.areaOf(id) or nil
+    local area = p and p.areaOf and type(id) == "string" and p.areaOf(id) or nil
+    return area or select(2, resolve(key))
 end
 
 -- Builds a page on first use (hidden until shown).
@@ -920,7 +940,7 @@ local function gateReason(p)
     return nil
 end
 Settings.GateReason = gateReason  -- tests
-function Settings.Page(key) return built[key] end  -- tests
+function Settings.Page(key) return built[(resolve(key))] end  -- tests
 
 local gate
 local function showGate(p, reason, addon)
@@ -1473,6 +1493,9 @@ end
 
 -- area: an area of the page to show (pages with areas, e.g. "Boro Frames").
 function Settings:Open(key, area)
+    local alias
+    key, alias = resolve(key)
+    area = area or alias
     if not frame then build() end
     frame:Show()
     showPage(key or current or "general")
@@ -1484,7 +1507,7 @@ function Settings:Open(key, area)
 end
 
 function Settings:Toggle(key)
-    if frame and frame:IsShown() and (key == nil or key == current) then
+    if frame and frame:IsShown() and (key == nil or resolve(key) == current) then
         frame:Hide()
         return
     end

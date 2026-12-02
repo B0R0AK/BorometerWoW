@@ -925,16 +925,26 @@ test("foreverwisp: slate background off, Borometer card under the guide", functi
 end)
 
 test("skins page: groups fold out, closed groups show only their head with a count", function()
-    local panel = ns.SkinsPanel:Frame()
-    local sec = panel.sections[1]
-    assert(sec and #sec.rows > 0, "sections built")
-    ns.Config:Get("skinspanel").open = {}
-    ns.SkinsPanel:Layout()
-    assert(sec.rows[1].shown == false, "closed: rows hidden")
-    sec.head:GetScript("OnClick")(sec.head)
-    assert(sec.rows[1].shown == true, "open: rows shown")
-    sec.head:GetScript("OnClick")(sec.head)
-    assert(sec.rows[1].shown == false, "closed again")
+    -- Since 02.12.2026 the area "Blizzards Fenster" of the page "Fenster und Skins"; "skins" opens it.
+    ns.Settings:Open("skins")
+    local f, P = ns.Settings.Page("skins"), ns.WindowsPage
+    assert(f == ns.Settings.Page("windows") and f.area == "blizzard", "old key opens the skin list")
+    local g = P.groups[1]
+    assert(g and #g.grid.cells > 0 and g.bar, "groups built")
+    local sec
+    for _, x in ipairs(f.sections) do if x.head and x.head.text == ns.L(g.title) then sec = x end end
+    local open = ns.Config:Get("settingsopen").open
+    open[sec.key] = false
+    f.Relayout()
+    assert(not g.grid.cells[1]:IsShown() or not g.grid:IsShown(), "closed: rows hidden")
+    sec.btn.scripts.OnClick()
+    assert(g.grid:IsShown() and g.grid.cells[1]:IsShown(), "open: rows shown")
+    g.bar:Refresh()
+    assert(g.bar.count.text:find("of"), "count of the group: " .. tostring(g.bar.count.text))
+    sec.btn.scripts.OnClick()
+    assert(not g.grid:IsShown(), "closed again")
+    open[sec.key] = nil
+    BorometerSettings:Hide()
 end)
 
 test("windows: panel tab selection repaints through PanelTemplates hooks", function()
@@ -2707,6 +2717,74 @@ test("Fenster und Skins: head with the skins' switch and a tile, look of all win
     press(all.Opacity, "–")
     assert(math.abs(o.alpha - (a0 - 0.05)) < 1e-6, "opacity of all windows")
     o.alpha = a0
+    BorometerSettings:Hide()
+end)
+
+test("Fenster und Skins: skin lists by group with filter, all on/off after a question, links for chat and Edit Mode", function()
+    local St, P = ns.Settings, ns.WindowsPage
+    local f = pageCheck("windows", P, "blizzard", { "Character", "System" })
+    insideCards(f, "windows")
+    -- Every skin a label and a sentence; chat and Edit Mode lead to their pages instead of a switch.
+    local links = {}
+    for _, g in ipairs(P.groups) do
+        for _, cell in ipairs(g.grid.cells) do
+            assert(cell.sentence.text ~= "", "sentence for " .. cell.skin.name)
+            if cell.skin.page then links[cell.skin.name] = cell end
+        end
+    end
+    assert(links.Chat and links.EditMode, "chat and Edit Mode as links")
+    assert(not links.Chat.obj.skin and links.Chat.obj.label.text == "Open page", "a button, not a switch")
+    links.Chat.obj.scripts.OnClick(links.Chat.obj)
+    assert(ns.Settings.Page("chat"):IsShown(), "the chat page opens")
+    St:Open("skins")
+    assert(St.Page("windows"):IsShown() and f.area == "blizzard", "old key: the skin list")
+    -- The filter keeps the matching skins; the card shrinks; another area shows the whole list again.
+    local system
+    for _, g in ipairs(P.groups) do if g.title == "System" then system = g end end
+    local h0 = system.grid:DynHeight()
+    P.filterBox:SetText("macro")
+    for _, h in ipairs(P.filterBox.hooks) do if h[1] == "OnTextChanged" then h[2](P.filterBox) end end
+    assert(system.grid.matches == 1 and system.grid:DynHeight() < h0, "one skin left in System: " .. tostring(system.grid.matches) .. " " .. tostring(P.filter))
+    local shownTabs = 0
+    for _, cell in ipairs(system.grid.cells) do if cell:IsShown() then shownTabs = shownTabs + 1 end end
+    assert(shownTabs == 1, "only the match shows")
+    f.SetArea("look")
+    assert(P.filter == "" and system.grid:DynHeight() == h0, "filter cleared")
+    f.SetArea("blizzard")
+    -- All off and all on: the first click asks, the second does it.
+    local names = {}
+    for _, cell in ipairs(system.grid.cells) do if not cell.skin.page then names[#names + 1] = cell.skin.name end end
+    local off = system.bar.off
+    off.scripts.OnClick(off)
+    assert(off.armed and ns.Skin:IsEnabled(names[1]), "asks first, nothing changed")
+    off.scripts.OnClick(off)
+    for _, n in ipairs(names) do assert(not ns.Skin:IsEnabled(n), "off: " .. n) end
+    assert(ns.Skin:IsEnabled("EditMode") and ns.Skin:IsEnabled("Chat"), "links untouched")
+    f:Refresh()
+    assert(P.reload.hot, "reload glows while something waits")
+    system.bar.on.scripts.OnClick(system.bar.on)
+    system.bar.on.scripts.OnClick(system.bar.on)
+    for _, n in ipairs(names) do assert(ns.Skin:IsEnabled(n), "on: " .. n) end
+    -- The search finds a skin by its sentence's words and opens its area.
+    f.SetArea("look")
+    local hit = hitOn("windows", "Macros")
+    assert(hit and hit.page:find("Blizzard's windows"), "hit names its area: " .. tostring(hit and hit.page))
+    St:GoTo(hit)
+    assert(f.area == "blizzard" and hit.obj:IsShown(), "search opened the skin list")
+    -- Other addons: their group and the windows added by hand, each with "Forget".
+    local custom = ns.Config:Get("customSkins").names
+    custom.SomeAddonFrame = true
+    St:Open("windows", "addons")
+    f:Refresh()
+    local hand = hitOn("windows", "Windows of your own")
+    assert(hand and f.area == "addons", "own windows in the addons area")
+    local row
+    for _, it in ipairs(f.items) do if it.obj.rows then row = it.obj.rows[1] end end
+    assert(row and row.name.text == "SomeAddonFrame", "listed")
+    row.forget.scripts.OnClick(row.forget)
+    assert(custom.SomeAddonFrame == nil and not row:IsShown(), "forgotten")
+    -- The Edit Mode skin is switched on the tools page.
+    assert(hitOn("tools", "Blizzard's Edit Mode in BoroUI's look"), "Edit Mode skin on the tools page")
     BorometerSettings:Hide()
 end)
 
