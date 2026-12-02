@@ -2840,6 +2840,57 @@ test("Blizzard-Rahmen: head with the module's switch, a card per frame by area, 
     BorometerSettings:Hide()
 end)
 
+test("Blizzard-Einheitenfenster: head names the own frames, a card per frame with its place, look with the shared pickers", function()
+    local St, P = ns.Settings, ns.UnitFrameOptions
+    local f = pageCheck("unitframes", P, "look", { "Bars", "Health text", "Names", "Plate and edge" })
+    insideCards(f, "unitframes")
+    -- Own unit frames on (the default): the head says the page waits and leads to them.
+    assert(f.ownOn == P.OwnOn(), "built with the own frames' state")
+    if f.ownOn then
+        assert(f.switchHint.text:find("right now"), "hint says the own frames are on: " .. f.switchHint.text)
+        f.tiles.own.scripts.OnClick(f.tiles.own)
+        assert(St.Page("ownframes"):IsShown(), "tile opens BoroUI's unit frames")
+        St:Open("unitframes", "look")
+    end
+    -- Health text outline: the shared list; the frames take it through ApplyOutline.
+    local o = ns.Config:Get("unitframes")
+    local edge = control(f, "look", "Outline")
+    assert(edge and edge.label, "outline picker")
+    local had = false
+    for _, c in ipairs(ns.Look:OutlineChoices(true)) do if c[1] == "slug" then had = true end end
+    assert(had, "the shared list")
+    local e0 = o.textEdge
+    o.textEdge = "slug"
+    ns.UnitFrames:Apply()
+    o.textEdge = e0
+    ns.UnitFrames:Apply()
+    -- A card per frame; player, target and focus with place and scale.
+    f.SetArea("frames")
+    local seen = {}
+    for _, sec in ipairs(f.sections) do if sec.head and sec.area == "frames" then seen[sec.head.text] = true end end
+    for _, t in ipairs({ "All windows", "Player", "Target", "Target of target", "Focus" }) do assert(seen[t], "card " .. t) end
+    local place = hitOn("unitframes", "Place the player frame with BoroUI")
+    local replaced = false
+    for _, it in ipairs(f.items) do
+        if it.obj.text == "BoroUI's own unit frames replace this frame; place and size are set there." then replaced = true end
+    end
+    assert(place or replaced, "player frame: its place, or why it rests")
+    -- Right click "Alle Einstellungen" on the player's holder: this page, the frames.
+    assert(ns.QuickSettings.PageOf("Holder_player") == "unitframes" and St.AreaOf("unitframes", "Holder_player") == "frames")
+    -- The module's switch is in the head: switched off, the page stays (no gate).
+    local was = ns.Config:IsModuleEnabled("UnitFrames")
+    ns.Config:SetModuleEnabled("UnitFrames", false)
+    assert(St.GateReason(St.PAGES[(function() for i, p in ipairs(St.PAGES) do if p[1] == "unitframes" then return i end end end)()]) == nil,
+        "no gate while the module is off")
+    ns.Config:SetModuleEnabled("UnitFrames", was)
+    -- The search opens the area of a hit.
+    local hit = hitOn("unitframes", ns.L("Stufe als Abzeichen"))
+    f.SetArea("frames")
+    St:GoTo(hit)
+    assert(f.area == "look" and hit.obj:IsShown(), "search opened the look")
+    BorometerSettings:Hide()
+end)
+
 test("Erfahrungsbalken: page on the sheet, areas bar, text and modes, outline from the shared list", function()
     local St, P = ns.Settings, ns.XPBarOptions
     St:Open("xpbar")

@@ -24,7 +24,7 @@ ns.Config:Register("unitframes", {
     tot = { classColor = true, portrait = true, name = true },
     -- Added 30.11.2026 (wish: more settings):
     text = "blizzard",     -- health/power text: blizzard (Blizzard's setting) | numeric | percent | both | none
-    textFont = "body", textSize = 10, textEdge = "outline",   -- outline | shadow | none
+    textFont = "body", textSize = 10, textEdge = "outline",   -- a key of Look.OUTLINE_LIST, or "all"
     nameFont = "body", nameSize = 12.5,
     nameColor = "text",    -- text | class | accent
     barTexture = "flat",   -- flat | gradient | a LibSharedMedia status bar (Borometer frame)
@@ -326,7 +326,6 @@ local function applyFrame(key)
     -- Fonts first: SetTextColor would undo an alpha set before it.
     local all = cfg()
     local function faceOf(k, fallback) return ns.Look and ns.Look:FontPath(k) or fallback end
-    local function edgeOf(mode) return mode == "outline" and "OUTLINE" or "" end
     if on then
         if Skin.IsWidget(p.name) and type(p.name.SetFont) == "function" then
             local ink = C.text
@@ -337,15 +336,12 @@ local function applyFrame(key)
         end
         if Skin.IsWidget(p.level) then Skin.Font(p.level, "headline", C.lite) end
         -- Health and power texts: Blizzard fills them (secret values in combat); only setters here.
+        -- The outline is a key of Look.OUTLINE_LIST ("outline", "shadow" and "none" from before are
+        -- keys of it too); "all" ("Wie alle") takes the look's outline.
         for _, fs in pairs(p.texts or {}) do
             if Skin.IsWidget(fs) and type(fs.SetFont) == "function" then
-                fs:SetFont(faceOf(all.textFont, Theme.bodyBold), all.textSize, edgeOf(all.textEdge))
-                if all.textEdge == "shadow" then
-                    fs:SetShadowColor(0, 0, 0, 1)
-                    fs:SetShadowOffset(1, -1)
-                else
-                    fs:SetShadowOffset(0, 0)
-                end
+                Theme:ApplyOutline(fs, faceOf(all.textFont, Theme.bodyBold), all.textSize,
+                    all.textEdge ~= "all" and all.textEdge or nil, "", 1)
             end
         end
     end

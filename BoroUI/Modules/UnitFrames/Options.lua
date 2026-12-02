@@ -1,149 +1,150 @@
 local _, ns = ...
 local L = ns.L
 
--- /bm frames: player, target and target-of-target frames. Applies live, out of combat.
+-- The page "Blizzard-Einheitenfenster" (key "unitframes", /boro frames; redesign 02.12.2026 like
+-- the pages of "Boroframes", wishes: "dass jeder Button klar ist, was er macht" and "warum muss
+-- ich in mehreren Bereichen klicken um Party Frames zu bearbeiten"): Blizzard's player, target,
+-- target-of-target and focus frames in BoroUI's look (UnitFrames.lua) and placed by BoroUI
+-- (Core/Holder.lua, before on the page "Blizzard-Rahmen"). It only counts while BoroUI's own unit
+-- frames are off: the head says so and leads to them. Areas by the thing: Fenster (one card per
+-- frame: what it shows, its place and scale), Aussehen (bars, health text, names, frame).
 local Options = {}
 ns.UnitFrameOptions = Options
-local Theme = ns.Theme
-local C = Theme.color
 
-local WIDTH, PAD, COL = 520, 16, 166
-local panel, controls
+Options.AREAS = { { "frames", "Fenster" }, { "look", "Aussehen" } }
+Options.area = "frames"
+
+-- Mover ids to areas (right click "Alle Einstellungen" in the move mode).
+function Options.AreaOf(id)
+    if id == "Holder_player" or id == "Holder_target" or id == "Holder_focus" then return "frames" end
+end
 
 local function cfg() return ns.Config:Get("unitframes") end
 local function apply() if ns.UnitFrames then ns.UnitFrames:Apply() end end
+local function pt(v) return ("%s pt"):format((v % 1 == 0) and ("%d"):format(v) or ("%.1f"):format(v)) end
+local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
 
-local FRAMES = { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel des Ziels" } }
+-- BoroUI's own unit frames run (then Blizzard's frames are off and this page waits).
+function Options.OwnOn()
+    return ns.Config:IsModuleEnabled("OwnFrames") and ns.Config:Get("ownframes").enabled and true or false
+end
+
 local SWITCHES = { { "classColor", "Leben in Klassenfarbe" }, { "portrait", "Porträt" }, { "name", "Name" },
     { "level", "Stufe" }, { "text", "Lebenstext" } }
-local LABEL_W, ROW = 150, 30
+-- Per frame: the card, its skin key (nil: no switches) and its holder.
+local FRAMES = {
+    { "Spieler", "Dein eigenes Fenster", skin = "player", holder = "player",
+        hold = "Spielerfenster von BoroUI platzieren", move = "Spielerfenster verschieben" },
+    { "Ziel", "Das Fenster deines Ziels", skin = "target", holder = "target",
+        hold = "Zielfenster von BoroUI platzieren", move = "Zielfenster verschieben" },
+    { "Ziel des Ziels", "Das kleine Fenster neben dem Ziel", skin = "tot" },
+    { "Fokus", "Das Fenster deines Fokus", holder = "focus",
+        hold = "Fokusfenster von BoroUI platzieren", move = "Fokusfenster verschieben" },
+}
 
-local function build()
-    local UI = ns.UI
-    panel = UI.Dialog("Einheitenfenster", "Spieler, Ziel, Ziel des Ziels", WIDTH, 100)
-    controls = {}
-    local y = -46 - 12
-    -- One section head over the frame switches (cards, 01.12.2026: UI.Foldify splits the page by its
-    -- section heads; the three frame names in one line are plain column titles, not heads).
-    local first = UI.FieldHead(panel, "Rahmen je Fenster")
-    first:SetPoint("TOPLEFT", PAD, y)
-    y = y - 26
-    local style = UI.Check(panel, WIDTH - PAD * 2, "BoroUI-Rahmen (Blizzards Rahmen und Porträtring aus)",
-        function() return cfg().style end, function(v) cfg().style = v end,
-        function() Options:Refresh() apply() end)
-    style:SetPoint("TOPLEFT", PAD, y)
-    controls[#controls + 1] = style
-    y = y - 34
-    local top = y
-    for i, f in ipairs(FRAMES) do
-        local x, fy = PAD + (i - 1) * COL, top
-        local h = Theme:Text(panel, nil, C.text, "labelBold")
-        h:SetText(L(f[2]))
-        h:SetPoint("TOPLEFT", x, fy)
-        fy = fy - 24
-        for _, sw in ipairs(SWITCHES) do
-            local key, opt = f[1], sw[1]
-            if cfg()[key][opt] ~= nil then
-                local c = UI.Check(panel, COL - 8, sw[2],
-                    function() return cfg()[key][opt] end, function(v) cfg()[key][opt] = v end,
-                    function() Options:Refresh() apply() end)
-                c:SetPoint("TOPLEFT", x, fy)
-                controls[#controls + 1] = c
-                fy = fy - 24
+function Options.Build()
+    local UI, K = ns.UI, ns.DesignKit
+    local Head = ns.PageHead
+    local s, f
+    local function onChange() apply() if s then s.refresh() end end
+    local own = Options.OwnOn()
+    local tiles = {
+        { "move", "Fenster verschieben", "Spieler, Ziel und Fokus an ihren Platz ziehen",
+            function() if ns.Hub then ns.Hub:ToggleMovers() end end },
+        { "editmode", "Edit Mode öffnen", "Rahmengröße und was Blizzard sonst an den Fenstern einstellt",
+            function() Head.CloseSettings() end, macro = _G.SLASH_EDITMODE1 or "/editmode" },
+    }
+    if own then
+        table.insert(tiles, 1, { "own", "BoroUIs Unitframes öffnen", "Die eigenen Fenster sind an; dort stellst du sie ein",
+            function() ns.Settings:Open("ownframes") end })
+    end
+    s, f = Head.Sheet({
+        page = "unitframes", areas = Options.AREAS,
+        get = function() return Options.area end, set = function(k) Options.area = k end,
+        switch = { label = "Blizzards Einheitenfenster im BoroUI-Look",
+            get = function() return ns.Config:IsModuleEnabled("UnitFrames") end,
+            set = function(v) ns.Config:SetModuleEnabled("UnitFrames", v) end,
+            hint = own and "Gilt nur ohne BoroUIs eigene Unitframes – die sind gerade an, Blizzards Fenster also aus."
+                or "Gilt, solange BoroUIs eigene Unitframes aus sind. Ein- und Ausschalten wirkt nach /reload." },
+        tiles = tiles,
+    })
+    f.ownOn = own  -- tests
+
+    -- Fenster: a card per frame with what it shows and where it stands.
+    s.area("frames", "Fenster")
+    s.section("Alle Fenster", "Rahmen und Porträtring von Blizzard oder von BoroUI")
+    s.check("BoroUI-Rahmen (Blizzards Rahmen und Porträtring aus)", function() return cfg().style end,
+        function(v) cfg().style = v end, onChange)
+    s.note("Aus: Blizzards Balken und Rahmen kommen nach /reload ganz zurück. Änderungen im Kampf wirken nach dem Kampf.")
+    for _, fr in ipairs(FRAMES) do
+        s.section(fr[1], fr[2])
+        if fr.skin then
+            s.sub("Zeigen")
+            for _, sw in ipairs(SWITCHES) do
+                local key, opt = fr.skin, sw[1]
+                if cfg()[key][opt] ~= nil then
+                    s.check(sw[2], function() return cfg()[key][opt] end, function(v) cfg()[key][opt] = v end, onChange)
+                end
             end
         end
-        y = math.min(y, fy)
+        if fr.holder then
+            s.sub("Platz und Größe")
+            ns.BlizzardPage.HolderRows(s, f, fr.holder, { hold = fr.hold, move = fr.move,
+                replaced = "BoroUIs eigene Unitframes ersetzen dieses Fenster; Platz und Größe stehen dort." })
+        end
     end
-    y = y - 10
+
+    -- Aussehen: bars, health text, names and the frame (with the BoroUI frame).
+    s.area("look", "Aussehen")
     local function getter(k) return function() return cfg()[k] end end
     local function setter(k) return function(v) cfg()[k] = v end end
-    local function onChange() Options:Refresh() apply() end
-    local function section(text)
-        local h = UI.FieldHead(panel, text)
-        h:SetPoint("TOPLEFT", PAD, y)
-        y = y - 26
+    -- Font and outline: the shared pickers of the designers (DesignKit.lua); "Wie alle" is stored
+    -- as "all" (BoroUI's text face, the outline from "Aussehen").
+    local function textGet(fontKey, edgeKey)
+        return function(field)
+            local v = cfg()[field == "font" and fontKey or edgeKey]
+            return v ~= "all" and v or nil
+        end
     end
-    local function row(label, control)
-        local fs = Theme:Text(panel, nil, C.inkSoft, "label")  -- field labels in soft ink, as on the settings pages
-        fs:SetPoint("TOPLEFT", PAD, y - 5)
-        fs:SetText(L(label))
-        control:SetPoint("TOPLEFT", PAD + LABEL_W, y)
-        controls[#controls + 1] = control
-        y = y - ROW
+    local function textSet(fontKey, edgeKey)
+        return function(field, v) cfg()[field == "font" and fontKey or edgeKey] = v or "all" end
     end
-    local function pt(v) return ("%s pt"):format((v % 1 == 0) and ("%d"):format(v) or ("%.1f"):format(v)) end
-    local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
-    local function fontChoices()
-        local out = { { "body", "Textschrift" }, { "display", "Überschrift (Anton)" } }
-        for _, f in ipairs(ns.Look:FontChoices()) do if f[1] ~= "borometer" then out[#out + 1] = f end end
-        return out
-    end
-    local function fontPreview(k) return ns.Look:FontPath(k) end
-
-    section("Balken")
-    row("Textur", UI.Dropdown(panel, 200, function() return ns.Look:BarChoices() end,
+    s.section("Balken", "Textur und Farben von Leben und Kraft")
+    s.row("Textur", UI.Dropdown(f, 220, function() return ns.Look:BarChoices() end,
         getter("barTexture"), setter("barTexture"), onChange))
-    row("Gegner und NPCs", UI.Choice(panel, { { "reaction", "Reaktion" }, { "accent", "Akzent" },
+    s.row("Gegner und NPCs", UI.Choice(f, { { "reaction", "Reaktion" }, { "accent", "Akzent" },
         { "blizzard", "Blizzard" } }, getter("npcColor"), setter("npcColor"), onChange))
-    row("Kraft (Mana, Wut …)", UI.Choice(panel, { { "borometer", "Ruhig" }, { "blizzard", "Blizzard" } },
+    s.row("Kraft (Mana, Wut …)", UI.Choice(f, { { "borometer", "Ruhig" }, { "blizzard", "Blizzard" } },
         getter("powerColor"), setter("powerColor"), onChange))
-    y = y - 6
+    s.note("Klassenfarbe nur bei Spielern; ist die Klasse im Kampf geheim, bleibt Blizzards Grün.")
 
-    section("Lebenstext")
-    row("Anzeige", UI.Choice(panel, { { "blizzard", "Blizzard" }, { "numeric", "Zahl" }, { "percent", "Prozent" },
+    s.section("Lebenstext", "Zahl oder Prozent auf den Balken")
+    s.row("Anzeige", UI.Choice(f, { { "blizzard", "Blizzard" }, { "numeric", "Zahl" }, { "percent", "Prozent" },
         { "both", "Beides" }, { "none", "Aus" } }, getter("text"), setter("text"), onChange))
-    row("Schrift", UI.Dropdown(panel, 200, fontChoices, getter("textFont"), setter("textFont"), onChange, fontPreview))
-    row("Größe", UI.Stepper(panel, getter("textSize"), setter("textSize"), 8, 16, 0.5, pt, onChange))
-    row("Rand der Schrift", UI.Choice(panel, { { "outline", "Kontur" }, { "shadow", "Schatten" }, { "none", "Ohne" } },
-        getter("textEdge"), setter("textEdge"), onChange))
-    y = y - 6
+    s.row("Schrift", K.FontPicker(f, 220, textGet("textFont", "textEdge"), textSet("textFont", "textEdge"), onChange))
+    s.row("Kontur", K.OutlinePicker(f, 220, textGet("textFont", "textEdge"), textSet("textFont", "textEdge"), onChange))
+    s.row("Größe", UI.Stepper(f, getter("textSize"), setter("textSize"), 8, 16, 0.5, pt, onChange))
+    s.note("Die Anzeige ist Blizzards Einstellung „Statustext“ und gilt auch für Gruppenfenster.")
 
-    section("Namen")
-    row("Schrift", UI.Dropdown(panel, 200, fontChoices, getter("nameFont"), setter("nameFont"), onChange, fontPreview))
-    row("Größe", UI.Stepper(panel, getter("nameSize"), setter("nameSize"), 9, 18, 0.5, pt, onChange))
-    row("Farbe", UI.Choice(panel, { { "text", "Hell" }, { "class", "Klasse" }, { "accent", "Akzent" } },
+    s.section("Namen", "Schrift und Farbe der Namen")
+    s.row("Schrift", K.FontPicker(f, 220, textGet("nameFont", "nameEdge"), textSet("nameFont", "nameEdge"), onChange))
+    s.row("Größe", UI.Stepper(f, getter("nameSize"), setter("nameSize"), 9, 18, 0.5, pt, onChange))
+    s.row("Farbe", UI.Choice(f, { { "text", "Hell" }, { "class", "Klasse" }, { "accent", "Akzent" } },
         getter("nameColor"), setter("nameColor"), onChange))
-    y = y - 6
 
-    section("Rahmen")
-    row("Deckkraft", UI.Stepper(panel, getter("plateAlpha"), setter("plateAlpha"), 0.2, 1, 0.05, pct, onChange))
-    row("Rahmenfarbe", UI.Choice(panel, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
+    s.section("Platte und Rand", "Die Platte hinter den Balken (mit dem BoroUI-Rahmen)")
+    s.row("Deckkraft", UI.Stepper(f, getter("plateAlpha"), setter("plateAlpha"), 0.2, 1, 0.05, pct, onChange))
+    s.row("Rahmenfarbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
         getter("borderColor"), setter("borderColor"), onChange))
-    local badge = UI.Check(panel, WIDTH - PAD * 2, "Stufe als Abzeichen", getter("badge"), setter("badge"), onChange)
-    badge:SetPoint("TOPLEFT", PAD, y)
-    controls[#controls + 1] = badge
-    y = y - 30
+    s.check("Stufe als Abzeichen", getter("badge"), setter("badge"), onChange)
+    s.note("Textur, Farben, Schriften und Rahmen gelten mit dem BoroUI-Rahmen.")
 
-    local note = Theme:Text(panel, nil, C.dimmer, "hint")
-    note:SetPoint("TOPLEFT", PAD, y - 8)
-    note:SetWidth(WIDTH - PAD * 2)
-    note:SetWordWrap(true)
-    note:SetJustifyH("LEFT")
-    note:SetText(L("Klassenfarbe nur bei Spielern; ist die Klasse im Kampf geheim, bleibt Blizzards Grün. "
-        .. "Position und Größe: Edit Mode. Änderungen im Kampf wirken nach dem Kampf. "
-        .. "Rahmen ausschalten: Blizzards Balken kommen nach /reload ganz zurück."))
-    local note2 = Theme:Text(panel, nil, C.dimmer, "hint")
-    note2:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 0, -6)
-    note2:SetWidth(WIDTH - PAD * 2)
-    note2:SetWordWrap(true)
-    note2:SetJustifyH("LEFT")
-    note2:SetText(L("Die Anzeige des Lebenstexts ist Blizzards Einstellung „Statustext“ und gilt auch für "
-        .. "Gruppenfenster. Textur, Farben, Schriften und Rahmen gelten mit dem BoroUI-Rahmen."))
-    panel:SetHeight(-y + 110)
-    -- Sections as cards, like the other pages.
-    UI.Foldify(panel)
+    return Head.Finish(s, f, Options.area)
 end
 
 function Options:Refresh()
-    if not panel then return end
-    for _, c in ipairs(controls) do c:Refresh() end
-end
-
--- As a page of the settings window (Settings.lua).
-function Options:Frame()
-    if not panel then build() end
-    panel.OnPage = function() Options:Refresh() end
-    return panel
+    local page = ns.Settings and ns.Settings.Page and ns.Settings.Page("unitframes")
+    if page and page.Refresh then page:Refresh() end
 end
 
 function Options:Toggle()

@@ -810,9 +810,12 @@ PAGES = {
     { "holders", "Blizzard-Rahmen", "Blizzards Rahmen platzieren, skalieren oder ausblenden",
         function() return ns.BlizzardPage and ns.BlizzardPage.Build() end,
         areaOf = function(id) return ns.BlizzardPage and ns.BlizzardPage.AreaOf(id) end },
-    { "unitframes", "Blizzard-Einheitenfenster", "Skin für Blizzards Fenster, wenn die eigenen aus sind",
-        function() return ns.UnitFrameOptions and ns.UnitFrameOptions:Frame() end ,
-        module = "UnitFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" } },
+    -- Blizzard's unit frames (redesign 02.12.2026): UnitFrames/Options.lua, with their holders. The
+    -- module's switch is in the head (headSwitch: no gate when it is off, the holders work anyway).
+    { "unitframes", "Blizzard-Einheitenfenster", "Spieler, Ziel und Fokus von Blizzard, wenn BoroUIs eigene aus sind",
+        function() return ns.UnitFrameOptions and ns.UnitFrameOptions.Build() end,
+        module = "UnitFrames", headSwitch = true, addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
+        areaOf = function(id) return ns.UnitFrameOptions and ns.UnitFrameOptions.AreaOf(id) end },
 }
 -- The group of each page (the rail's symbol and the title above the page switches).
 local GROUPS = {}
@@ -882,7 +885,7 @@ local function addonTitle(name)
 end
 local function gateReason(p)
     if shownAnyway[p[1]] then return nil end
-    if p.module and ns.modules[p.module] and not ns.Config:IsModuleEnabled(p.module) then
+    if p.module and not p.headSwitch and ns.modules[p.module] and not ns.Config:IsModuleEnabled(p.module) then
         return "off"
     end
     for _, a in ipairs(p.addons or {}) do
