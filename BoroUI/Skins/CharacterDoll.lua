@@ -205,6 +205,20 @@ CS.painters[#CS.painters + 1] = function(win)
     -- "Level 44 Priest": quiet running text; Blizzard writes the class in its colour, nothing else.
     Skin.Font(rawget(_G, "CharacterLevelText"), "label", C.inkSoft)
     Skin.Font(rawget(_G, "PetCharacterLevelText"), "label", C.inkSoft)
+    -- A little lower: under BoroUI's title band the line sat right at the band's edge and read
+    -- as slipped upwards (reported 02.12.2026). Blizzard places the text again in its own level
+    -- update; this runs with every paint of the skin, so it comes back down.
+    local host = rawget(_G, "PaperDollFrame")
+    host = isWidget(host) and host.TopBackgroundStripHost
+    if isWidget(host) then
+        for _, name in ipairs({ "CharacterLevelText", "PetCharacterLevelText" }) do
+            local fs = rawget(_G, name)
+            if isWidget(fs) and not (fs.IsProtected and fs:IsProtected()) then
+                fs:ClearAllPoints()
+                fs:SetPoint("CENTER", host, "CENTER", 0, CS.HEAD_DROP)
+            end
+        end
+    end
     statsPane(rawget(_G, "CharacterStatsPane"))
     statsScroll(rawget(_G, "CharacterStatsPaneScrollBox"))
     statsScroll(rawget(_G, "CharacterStatsPanePetScrollBox"))

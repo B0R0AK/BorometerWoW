@@ -696,3 +696,4 @@
 - Unter der Haube: BoroUI setzt an Cooldown Manager und Swingtimer keine Haken und Skripte, schreibt nichts in ihre Tabellen und liest keine Abklingzeiten; Ort und Größe bleiben Blizzards. Die Meter-Einstellungen und die des Swingtimers teilen sich jetzt einen Baustein. Noch nicht im Spiel geprüft.
 
 - Behoben: Fehlermeldung bei jedem Login („AddOn BoroUI tried to call the protected function reg()“). Die Anzeige „wer hat gepingt“ hat sich über eine Funktion angemeldet, die Addons nicht aufrufen dürfen; sie wird nicht mehr benutzt, und angemeldet wird nur noch, wenn die Einstellung an ist. Noch nicht im Spiel geprüft.
+- Charakterfenster: Die Zeile unter dem Titelband (Gegenstandsstufe, „Stufe … Klasse“, Haltbarkeit) sitzt 5 px tiefer; sie wirkte hochgerutscht. Noch nicht im Spiel geprüft.

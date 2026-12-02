@@ -47,7 +47,10 @@ local function percent(p) return ("%d\194\160%%"):format(math.floor(p * 100 + 0.
 
 local function buildHead(parent, strip)
     local h = CreateFrame("Frame", nil, parent)
-    h:SetAllPoints(strip)
+    -- Dropped with Blizzard's level line (CharacterDoll.lua): the row read as slipped upwards.
+    local drop = (ns.CharacterSkin and ns.CharacterSkin.HEAD_DROP) or -7
+    h:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, drop + 2)
+    h:SetPoint("BOTTOMRIGHT", strip, "BOTTOMRIGHT", 0, drop + 2)
     h.level = Theme:Text(h, Theme.fs.xl, C.gold, "section")
     h.level:SetPoint("LEFT", h, "LEFT", 24, -1)
     h.levelLabel = Theme:Text(h, nil, C.dimmer, "hint")

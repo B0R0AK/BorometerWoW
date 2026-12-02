@@ -30,6 +30,7 @@ local Parts = ns.EditModeSkin.Parts
 
 local CS = {}
 ns.CharacterSkin = CS
+CS.HEAD_DROP = -7  -- level line and BoroUI's head row, from the centre of the strip under the title band
 
 local BAND = 24
 local cards = setmetatable({}, { __mode = "k" })   -- Blizzard's window -> { frame, plate, band, parts, entry }
