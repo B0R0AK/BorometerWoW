@@ -2039,3 +2039,18 @@ T["Die Skalierung kommt wieder aus Blizzards Optionen (Grafik)"] = "The scale co
 T["Minimap, Damage Meter, Einheitenfenster, Buffs und Leisten: auf ihren Seiten oder im Edit Mode"] = "Minimap, damage meter, unit frames, buffs and bars: on their pages or in Edit Mode"
 T["Einstellungsfenster"] = "Settings window"
 T["Die Addon-Tasche sammelt die Minimap-Knöpfe anderer Addons (Rechtsklick auf die Minimap)."] = "The addon tray gathers other addons' minimap buttons (right click on the minimap)."
+
+-- Grundlagen: Aussehen (redesign 02.12.2026)
+T["So sieht BoroUI mit diesen Werten aus. Die ganze Oberfläche folgt nach dem Neuladen."] = "This is BoroUI with these values. The whole interface follows after a reload."
+T["Standard wiederherstellen"] = "Restore defaults"
+T["Wirklich alles auf Standard?"] = "Really all to defaults?"
+T["Schriften, Kontur, Akzentfarbe und Flächen gehen auf BoroUIs Vorgabe zurück."] = "Fonts, outline, accent colour and surfaces go back to BoroUI's defaults."
+T["Änderungen warten auf /reload."] = "Changes wait for /reload."
+T["Alles wirkt schon."] = "Everything is in effect."
+T["Überschriften und Zahlen"] = "Headings and numbers"
+T["Wie im Design"] = "As designed"
+T["„Wie im Design“: Zahlen mit Kontur, Überschriften und Text mit schmalem Schatten. Über heller Welt hilft eine Kontur oder ein dicker Schatten."] = "\"As designed\": numbers with an outline, headings and text with a thin shadow. Over a bright world an outline or a thick shadow helps."
+T["„Klasse“ nimmt die Farbe deiner Klasse, auf jedem Charakter seine."] = "\"Class\" takes the colour of your class, on each character its own."
+T["Karten, Fenster und Knöpfe von BoroUI"] = "BoroUI's cards, windows and buttons"
+T["Schaden, Heilung und Questziele"] = "Damage, healing and quest objectives"
+T["Knopf"] = "Button"

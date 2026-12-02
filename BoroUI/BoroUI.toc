@@ -163,6 +163,8 @@ Modules\Skins\Skins.lua
 Modules\Options\Settings.lua
 Modules\Options\PageHead.lua
 Modules\Options\GeneralPage.lua
+Modules\Options\LookPreview.lua
+Modules\Options\LookPage.lua
 Modules\Options\AurasPage.lua
 Modules\Options\ActionBarsPage.lua
 Modules\Options\WorldMapPage.lua

@@ -384,91 +384,6 @@ local function buildTools()
     return s.finish()
 end
 
--- The look page: fonts, size, accent, surfaces. Takes effect after a reload.
-local function buildLook()
-    local s, f = sheet(CONTENT_W)
-    local UI, Look = ns.UI, ns.Look
-    local o = ns.Config:Get("look")
-    local start = {}
-    for k, v in pairs(o) do start[k] = v end
-    local function changed()
-        for k, v in pairs(o) do if start[k] ~= v then return true end end
-        return false
-    end
-    local pending
-
-    local function fontOf(key)
-        if key == "borometer" then return nil end
-        for _, ft in ipairs(Look.FONTS) do if ft[1] == key then return ft[3] end end
-        local lsm = LibStub and LibStub("LibSharedMedia-3.0", true)
-        return lsm and lsm:Fetch("font", key, true)
-    end
-    local function preview(key, fallback, text)
-        local fs = Theme:Text(f, nil, C.inkSoft, "label")
-        function fs:Refresh()
-            local path = fontOf(o[key]) or fallback
-            self:SetFont(path, 15, Theme:Flags(""))
-            self:SetText(L(text))
-        end
-        return fs
-    end
-    local function onChange()
-        s.refresh()
-        pending:SetShown(changed())
-    end
-
-    s.section("Schrift", "Eigene Schriften anderer Addons erscheinen hier, wenn LibSharedMedia geladen ist")
-    local disp = s.row("Überschriften, Zahlen", UI.Dropdown(f, 220, function() return Look:FontChoices() end,
-        cfgGet("look", "display"), cfgSet("look", "display"), onChange, fontOf), 30)
-    local pd = preview("display", "Interface\\AddOns\\BoroUI\\Media\\Fonts\\Anton.ttf", "BOROUI  466.8k")
-    pd:SetPoint("LEFT", disp, "RIGHT", 14, 0)
-    s.skip(4)
-    local txt = s.row("Text", UI.Dropdown(f, 220, function() return Look:FontChoices() end,
-        cfgGet("look", "body"), cfgSet("look", "body"), onChange, fontOf), 30)
-    local pb = preview("body", "Interface\\AddOns\\BoroUI\\Media\\Fonts\\BoroSans-Regular.ttf",
-        "Schaden, Heilung, Valley of Trials")
-    pb:SetPoint("LEFT", txt, "RIGHT", 14, 0)
-    s.skip(4)
-    s.row("Schriftgröße", UI.Stepper(f, cfgGet("look", "scale"), cfgSet("look", "scale"), 0.8, 1.4, 0.05, pct, onChange))
-    -- Previews take part in Refresh.
-    local refresh0 = s.refresh
-    function s.refresh() refresh0() pd:Refresh() pb:Refresh() end
-
-    s.section("Akzentfarbe", "Gold auf Zahlen, Auswahl und dem heißen Knopf")
-    local choices = {}
-    for _, a in ipairs(Look.ACCENTS) do choices[#choices + 1] = { a[1], a[2] } end
-    s.row("Farbe", UI.Choice(f, choices, cfgGet("look", "accent"), cfgSet("look", "accent"), onChange))
-
-    s.section("Flächen und Rahmen")
-    s.row("Deckkraft", UI.Stepper(f, cfgGet("look", "alpha"), cfgSet("look", "alpha"), 0.4, 1, 0.05, pct, onChange))
-    s.row("Ecken", UI.Choice(f, { { "round", "Rund" }, { "soft", "Leicht rund" }, { "square", "Eckig" } },
-        cfgGet("look", "corners"), cfgSet("look", "corners"), onChange))
-    s.check("Rahmenlinien um Flächen", cfgGet("look", "rings"), cfgSet("look", "rings"), onChange)
-
-    s.section("Kontur der Schrift", "Für alle BoroUI-Texte; Slug ist Blizzards schärferer Schriftrenderer")
-    -- A dropdown: seven choices side by side would run past the card.
-    -- The same list as the texts in the designers (Look.OUTLINE_LIST), "Standard" first.
-    s.row("Kontur", UI.Dropdown(f, 240, function()
-        local out = { { "role", "Standard" } }
-        for _, c in ipairs(Look:OutlineChoices()) do out[#out + 1] = c end
-        return out
-    end, cfgGet("look", "outline"), cfgSet("look", "outline"), onChange))
-    s.check("Auch Blizzards Schriften (Fenster, Tooltips, Chat)", cfgGet("look", "outlineBlizzard"),
-        cfgSet("look", "outlineBlizzard"), onChange)
-    s.skip(10)
-
-    local apply = s.button("Übernehmen und neu laden", 220, ReloadUI)
-    apply:SetHot(true)
-    s.button("Zurücksetzen", 130, function()
-        for k, v in pairs(ns.Config:Defaults("look")) do o[k] = v end
-        onChange()
-    end, 232)
-    s.skip(34)
-    pending = s.note("Das Aussehen gilt für alles, was BoroUI zeichnet, und wirkt nach dem Neuladen.")
-    pending:SetTextColor(C.lite[1], C.lite[2], C.lite[3])
-    return s.finish()
-end
-
 -- Profiles (wish 01.12.2026): which profile this character uses, new, copy, delete, export and
 -- import. Changes that swap the settings reload the interface (the modules read them at start).
 local function buildProfiles()
@@ -691,7 +606,9 @@ PAGES = {
     -- General (redesign 02.12.2026): Options/GeneralPage.lua.
     { "general", "Allgemein", "Sprache, Skalierung, Größe der BoroUI-Fenster",
         function() return ns.GeneralPage and ns.GeneralPage.Build() end },
-    { "look", "Aussehen", "Schrift, Kontur, Akzentfarbe, Flächen (nach dem Neuladen)", buildLook },
+    -- Look (redesign 02.12.2026): Options/LookPage.lua with its sample (LookPreview.lua).
+    { "look", "Aussehen", "Schrift, Kontur, Akzentfarbe, Flächen (nach dem Neuladen)",
+        function() return ns.LookPage and ns.LookPage.Build() end },
     { "profiles", "Profile", "Profil je Charakter, kopieren, Import und Export", buildProfiles },
     { "modules", "Module", "Teile von BoroUI an- und ausschalten", buildModules },
     { "tools", "Werkzeuge", "Rahmen verschieben, Fenster ziehen, Zauber-IDs, Befehle", buildTools },

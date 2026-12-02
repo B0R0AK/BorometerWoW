@@ -138,6 +138,22 @@ local function ramp(key)
     end
 end
 
+-- Theme's own values from before Look:Apply (the preview on the settings page "Aussehen" shows
+-- every choice, also after another accent, font or size was applied at login): the Glut ramp,
+-- the two faces, the type scale and the outline of each role.
+local BASE = { ramp = {}, fs = {}, roleFlags = {}, display = Theme.display, body = Theme.body, bodyBold = Theme.bodyBold }
+for i, k in ipairs({ "lite", "gold", "amber", "deep", "hotFoot" }) do
+    local c = Theme.color[k]
+    BASE.ramp[i] = { c[1], c[2], c[3] }
+end
+for k, v in pairs(Theme.fs) do BASE.fs[k] = v end
+for k, r in pairs(Theme.roles) do BASE.roleFlags[k] = r[4] end
+Look.BASE = BASE
+
+-- The five colours of an accent (lite, gold, amber, deep, hot foot); Glut and an unknown class
+-- give Theme's own ramp.
+function Look.AccentRamp(key) return ramp(key) or BASE.ramp end
+
 -- Font path for a choice: Borometer's own (nil), a client font, or one from LibSharedMedia.
 local function fontPath(key)
     if key == nil or key == "borometer" then return nil end
@@ -149,6 +165,11 @@ local function fontPath(key)
 end
 
 -- Public: font path for a key of the pickers ("display"/"body" = the look's own faces).
+-- The file of a face choice of the look ("borometer": BoroUI's own face of that kind).
+function Look.FaceFile(key, kind)
+    return fontPath(key) or (kind == "display" and BASE.display or BASE.body)
+end
+
 function Look:FontPath(key)
     if key == "display" then return Theme.display end
     if key == "body" or key == "borometer" or key == nil then return Theme.bodyBold end
@@ -288,6 +309,9 @@ function Look:Apply()
         corners = o.corners or "round",
         rings = o.rings ~= false,
     }
+    -- What is in use now: the settings page compares with it ("waits for /reload").
+    Look.inUse = {}
+    for k, v in pairs(o) do Look.inUse[k] = v end
 end
 
 -- For tests: apply again after changing the settings.

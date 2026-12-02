@@ -9569,6 +9569,57 @@ test("Allgemein: cards by the thing set, reload only after a change of language,
     BorometerSettings:Hide()
 end)
 
+test("Aussehen: sample follows the chosen values, reload glows only while something waits, reset asks first", function()
+    local St, P, L, Look = ns.Settings, ns.LookPage, ns.L, ns.Look
+    local o = ns.Config:Get("look")
+    local saved = {}
+    for k, v in pairs(o) do saved[k] = v end
+    local look0 = ns.Theme.look
+    Look:_Reset()
+    Look:Apply()
+    St:Open("look")
+    local f = St.Page("look")
+    assert(not f.switch and not f.chips, "no module switch, no areas")
+    local heads = shownHeads(f)
+    for _, t in ipairs({ "Schrift", "Kontur der Schrift", "Akzentfarbe", "Flächen und Rahmen" }) do
+        assert(heads[L(t)], "card " .. t)
+    end
+    insideCards(f, "look")
+    -- Nothing changed: no hot button on the page.
+    f:Refresh()
+    assert(not P.reload.hot and P.state.text == L("Alles wirkt schon."), "nothing waits")
+    local pv = P.preview
+    assert(pv.shown == "round" and pv.variants.round:IsShown() and not pv.variants.square:IsShown(), "round corners")
+    -- The sample follows accent, corners, outline and font size.
+    assert(choose(control(f, nil, L("Farbe")), "frost"), "accent picked")
+    local frost = Look.AccentRamp("frost")
+    assert(math.abs(pv.number.tc[1] - frost[2][1]) < 1e-6, "number in the accent's gold")
+    assert(P.reload.hot and P.state.text == L("Änderungen warten auf /reload."), "reload glows while the change waits")
+    assert(choose(control(f, nil, L("Ecken")), "square"), "corners picked")
+    assert(pv.shown == "square" and pv.variants.square:IsShown() and not pv.variants.round:IsShown(), "square sample")
+    o.outline = "slug"
+    f:Refresh()
+    assert(pv.title.flags == "OUTLINE, SLUG" and pv.text.flags == "OUTLINE, SLUG", "outline on every text of the sample")
+    o.outline = "role"
+    f:Refresh()
+    assert(pv.number.flags == "OUTLINE" and pv.text.flags == "", "design: contour on the number only")
+    -- Back to the defaults: asks first, says what goes.
+    local b = P.reset
+    b.scripts.OnClick(b)
+    assert(b.armed and o.accent == "frost", "first click only asks")
+    assert(P.state.text == L("Schriften, Kontur, Akzentfarbe und Flächen gehen auf BoroUIs Vorgabe zurück."), "the question says what goes back")
+    b.scripts.OnClick(b)
+    assert(not b.armed and o.accent == ns.Config:Defaults("look").accent and o.corners == "round", "second click resets")
+    -- The search finds the reset button and a row.
+    assert(hitOn("look", L("Standard wiederherstellen")), "search finds the reset")
+    assert(hitOn("look", L("Überschriften und Zahlen")), "search finds a font row")
+    for k in pairs(o) do o[k] = saved[k] end
+    for k, v in pairs(saved) do o[k] = v end
+    Look:_Reset()
+    ns.Theme.look = look0
+    BorometerSettings:Hide()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

@@ -10,17 +10,27 @@ ns.DesignKit = K
 -- Two-click question on a button (code review 02.12.2026: "Alle Elemente zurücksetzen" asks
 -- first). Arm turns the label into the question; the next click within `seconds` runs the action,
 -- leaving the button or waiting calls it off. Click returns true when it ran an armed action.
-function K.Confirm(btn, label, seconds)
+-- noteFs (optional, settings pages "Grundlagen" 02.12.2026: say what gets lost): while armed it
+-- shows the `warning` given to Arm, afterwards its own text again.
+function K.Confirm(btn, label, seconds, noteFs)
     local c = { token = 0 }
     function c.Disarm()
         c.token = c.token + 1
         btn.armed, c.action = false, nil
         btn.label:SetText(L(label))
+        if noteFs and c.saved ~= nil then
+            noteFs:SetText(c.saved)
+            c.saved = nil
+        end
     end
-    function c.Arm(question, action)
+    function c.Arm(question, action, warning)
         c.Disarm()
         btn.armed, c.action = true, action
         btn.label:SetText(question)
+        if noteFs and warning then
+            c.saved = noteFs:GetText() or ""
+            noteFs:SetText(warning)
+        end
         local token = c.token
         C_Timer.After(seconds or 4, function() if c.token == token and btn.armed then c.Disarm() end end)
     end
