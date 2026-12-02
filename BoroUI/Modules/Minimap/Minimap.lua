@@ -1,9 +1,11 @@
 local _, ns = ...
 local L = ns.L
 
--- Minimap in Borometer style: square, 4:3 or 16:9 (wide shapes crop the square map with a mask,
--- nothing is stretched), a head band, and switches for Blizzard's small buttons (/bm minimap). Position and size stay with Blizzard's Edit Mode
--- (MinimapCluster is an Edit Mode system; moving it from Lua taints Edit Mode).
+-- Minimap in Borometer style: square or wide (wide shapes crop the square map with a mask,
+-- nothing is stretched), a head band, and switches for Blizzard's small buttons (/boro minimap).
+-- Without the own frame (Takeover.lua) position and size stay with Blizzard's Edit Mode
+-- (MinimapCluster is an Edit Mode system; moving it from Lua taints Edit Mode). This file owns the
+-- frames and the layout; Look.lua paints the card and its texts, Slots.lua the buttons.
 -- Frame names follow Blizzard_Minimap Mainline + Camelot (Forever 1.60.1).
 local M = ns:NewModule("Minimap")
 local Skin = ns.Skin

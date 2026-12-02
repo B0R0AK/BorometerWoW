@@ -293,3 +293,17 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 - Klassenressourcen, Totems, `PlayerFrame` selbst (dessen Ereignisse sind schon seit 30.11.2026 aus).
 - Quest-Tracker: baut bei jedem gebündelten `QUEST_LOG_UPDATE` (0,1 s) die ganze Liste neu. Ob das im Kampf ins Gewicht fällt, zeigt `/boro perf` („Tracker-Layout“); ein Umbau auf „nur bei geänderten Daten“ wäre ein eigenes Vorhaben.
 
+## Minimap als eine Karte (02.12.2026): im Spiel prüfen
+| # | Frage | Wie prüfen |
+|---|---|---|
+| M1 | Liegen Karte, Pech-Band und Kästen unter der Karte und unter den Knöpfen (Ebenen: Kopfband = Halter bzw. Cluster, Karte zwei darüber), mit und ohne eigenen Rahmen? | Beide Einstellungen von „Minimap in BoroUIs Rahmen“ nach /reload ansehen |
+| M2 | Passt die eckige Karte in die runden Ecken (Rand 3) bei 100 %, 150 % und kleiner Oberflächenskalierung, auch mit „Symbole auf der Karte“ ≠ 100 %? Bei Rand 2 und 1 eckig ohne Überstand? | Rand 0–6 durchschalten, Ecken aus der Nähe ansehen |
+| M3 | Alle Formen (Quadrat, 4:3, 16:9, 2:1, 21:9): die dunkle Haarlinie sitzt genau am sichtbaren Streifen, das Kopfband endet ein Pixel darüber, kein Streifen Welt zwischen Band und Karte | Formen durchschalten, Kopfleiste oben und unten |
+| M4 | Blizzards Knöpfe in den Kästen: Lupe (Retail: Rahmen mit Dropdown-Knopf darin), Kalender, Addon-Fach mittig und gleich groß, Klick und Tooltip gehen; Hover-Ring erscheint auch über dem Dropdown-Knopf der Lupe | Retail und Forever, Maus über jeden Knopf |
+| M5 | Zoom-Platte: erscheint und verschwindet mit Blizzards Zoom-Knöpfen (Retail unter der Maus), sitzt in Kastengröße unten rechts | Maus über die Karte |
+| M6 | Post-Plättchen: kommt mit neuer Post und Handwerksaufträgen, geht beim Lesen; liegt unter dem Symbol | Post schicken lassen, Briefkasten leeren |
+| M7 | Zustandskante „Gebietsart“: Farbe wechselt beim Zonenwechsel (freundlich, umkämpft, feindlich, Zuflucht), in Instanzen Asche; Zonenname bleibt hell bzw. leicht getönt, auch nachdem Blizzard ihn neu färbt | Zonen wechseln, Instanz betreten |
+| M8 | Lesbarkeit über heller Welt (Fläche Glas und Ohne): Kontur auf Anton und dicker Schatten genügen; „Kontur der Texte“ aus der Liste wirkt auf Name, Uhr, Koordinaten | Wüste/Schnee bei Tag |
+| M9 | Addon-Tasche: öffnet bündig neben der Karte (zur Bildschirmmitte hin), Oberkanten und Kopfbänder auf einer Linie bei gleicher Skalierung; Hover der Kästen; schließt weiter von selbst | Rechtsklick auf die Karte, Karte links und rechts am Bildschirm |
+| M10 | Migration: ein altes Profil zeigt den Zonennamen hell und die Zustandskante statt der Goldlinie; ein alter Kopfstil „Glas“ ist die Fläche „Glas“ | Profil von vor dem Umbau laden |
+| M11 | Kampf-Abdunkeln/Ausblenden und Edit-Mode-Kasten (ohne eigenen Rahmen) umfassen die ganze Karte samt Kopfband | Kampf, Edit Mode |
