@@ -15924,6 +15924,88 @@ test("junk: Blizzard's own function and button are preferred; BoroUI's button on
     assert(hitOn("windows", "“Sell junk” button in the merchant window"), "and the button's switch")
 end)
 
+test("repair: off, own gold, guild bank first; limits and funds checked, cost into the chat, never without a repairing merchant", function()
+    local Rp, N = ns.Repair, ns.Npc
+    local cfg = N.Cfg()
+    assert(cfg.repair == "off", "off by default")
+    local names = { "CanMerchantRepair", "GetRepairAllCost", "RepairAllItems", "CanGuildBankRepair", "GetGuildBankWithdrawMoney",
+        "GetGuildBankMoney", "IsInGuild", "GetMoney", "print" }
+    local old = {}
+    for _, n in ipairs(names) do old[n] = rawget(_G, n) end
+    local w = { merchant = true, cost = 12345, can = true, guildOk = true, limit = 50000, bank = 900000, inGuild = true, money = 20000 }
+    local repairs, said = {}, {}
+    CanMerchantRepair = function() return w.merchant end
+    GetRepairAllCost = function() return w.cost, w.can end
+    RepairAllItems = function(guild) repairs[#repairs + 1] = guild and "guild" or "own" end
+    CanGuildBankRepair = function() return w.guildOk end
+    GetGuildBankWithdrawMoney = function() return w.limit end
+    GetGuildBankMoney = function() return w.bank end
+    IsInGuild = function() return w.inGuild end
+    GetMoney = function() return w.money end
+    print = function(_, text) said[#said + 1] = tostring(text) end
+    local ok, err = pcall(function()
+        local function open()
+            repairs, said = {}, {}
+            S.fire("MERCHANT_SHOW")
+            S.fire("MERCHANT_CLOSED")
+            return repairs[1], said[1]
+        end
+        -- Off.
+        cfg.repair = "off"
+        local how, line = open()
+        assert(how == nil and line == nil, "off: nothing")
+        -- Own gold.
+        cfg.repair = "own"
+        how, line = open()
+        assert(how == "own" and #repairs == 1 and line == "Repaired: 1\194\160g 23\194\160s 45\194\160c", "own gold, cost in chat: " .. tostring(line))
+        w.money = 100
+        how, line = open()
+        assert(how == nil and line == "Not enough gold to repair: 1\194\160g 23\194\160s 45\194\160c needed", "too poor: said, not tried")
+        w.money = 20000
+        w.merchant = false
+        assert(open() == nil, "a merchant who does not repair")
+        w.merchant = true
+        w.cost = 0
+        assert(open() == nil and #said == 0, "nothing damaged: silent")
+        w.cost, w.can = 12345, false
+        assert(open() == nil, "cannot repair")
+        w.can = true
+        w.cost = S.secret("cost", "number")
+        assert(open() == nil and #said == 0, "a secret cost is never compared")
+        w.cost = 12345
+        -- Guild bank first.
+        cfg.repair = "guild"
+        how, line = open()
+        assert(how == "guild" and #repairs == 1 and line == "Repaired from the guild bank: 1\194\160g 23\194\160s 45\194\160c", "guild pays: " .. tostring(line))
+        w.limit = 5000
+        how, line = open()
+        assert(how == "own" and line == "Repaired: 1\194\160g 23\194\160s 45\194\160c", "withdraw limit below the cost: own gold")
+        w.limit = -1
+        assert(open() == "guild", "guild master (no limit): the bank's money counts")
+        w.bank = 100
+        assert(open() == "own", "the bank is empty: own gold")
+        w.bank, w.limit = 900000, 50000
+        w.guildOk = false
+        assert(open() == "own", "the guild does not allow repairs: own gold")
+        w.guildOk, w.inGuild = true, false
+        assert(open() == "own", "not in a guild: own gold")
+        w.inGuild = true
+        w.limit = S.secret("limit", "number")
+        assert(open() == "own", "a secret limit is never compared: own gold")
+        w.limit = 50000
+        w.money = 1
+        w.bank = 100
+        how, line = open()
+        assert(how == nil and line:find("Not enough gold"), "neither covers it: said, nothing tried")
+    end)
+    cfg.repair = "off"
+    for _, n in ipairs(names) do _G[n] = old[n] end
+    if not ok then error(err, 0) end
+    -- BoroUI adds no repair button of its own: Blizzard's three are the skinned ones.
+    assert(rawget(_G, "BoroUIRepairButton") == nil, "no own repair button")
+    assert(hitOn("windows", "Repair automatically"), "search finds the setting")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

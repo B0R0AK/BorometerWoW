@@ -18,6 +18,9 @@ local function merchant(s, f)
     s.note("Verkauft werden nur graue Gegenstände mit Verkaufswert, nie etwas Höherwertiges. Zeigt das Spiel "
         .. "selbst einen Knopf dafür, bekommt der das BoroUI-Aussehen und BoroUI setzt keinen zweiten dazu. "
         .. "Zurückkaufen geht wie immer über Blizzards Reiter „Rückkauf“ (die letzten zwölf Gegenstände).")
+    s.row("Automatisch reparieren", ns.UI.Choice(f, ns.Repair.MODES, get("repair"), set("repair")))
+    s.note("Repariert beim Öffnen eines Händlers, der reparieren kann, und nennt die Kosten im Chat. „Gildenbank "
+        .. "zuerst“ nimmt das Gold der Gilde, wenn sie es erlaubt und es für alles reicht, sonst dein eigenes.")
 end
 
 function O.Build(s, f)
