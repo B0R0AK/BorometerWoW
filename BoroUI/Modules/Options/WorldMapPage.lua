@@ -35,6 +35,20 @@ function P.Build()
         cfgSet("neighbors"), mapx)
     s.check("Namen unter den Dungeoneingängen zeigen", cfgGet("entranceNames"), cfgSet("entranceNames"), mapx)
 
+    -- Paket 1 (02.12.2026): coordinates (Modules/WorldMap/Coords.lua).
+    s.section("Koordinaten", "Wo du stehst und worauf die Maus zeigt, als leise Zeile unten an der Karte")
+    s.check("Koordinaten von Spieler und Maus an der Karte zeigen", cfgGet("coords"), cfgSet("coords"), mapx)
+    s.row("Nachkommastellen", UI.Choice(f, { { 0, "0" }, { 1, "1" }, { 2, "2" } }, cfgGet("coordDecimals"),
+        cfgSet("coordDecimals"), mapx))
+    s.check("Blizzards eigene Koordinaten an der Karte zeigen (Einstellung des Spiels)",
+        function() return GetCVar("worldMapShowPlayerCoords") == "1" end,
+        function(v)
+            ns.Combat:Defer(SetCVar, "worldMapShowPlayerCoords", v and "1" or "0")
+            ns.Combat:Defer(SetCVar, "worldMapShowCursorCoords", v and "1" or "0")
+        end)
+    s.note("In Instanzen und auf Karten, auf denen du nicht stehst, zeigt die Zeile für den Spieler einen Strich. "
+        .. "Blizzards eigene Anzeige kennt höchstens eine Nachkommastelle; beide zugleich zeigen dasselbe doppelt.")
+
     s.section("Aussehen der Schilder und Symbole", "Gilt für BoroUIs Schilder der Nachbargebiete und die Eingangssymbole")
     s.row("Schilder der Nachbargebiete", UI.Choice(f, { { "plate", "Dunkle Platte" }, { "text", "Nur Schrift" } },
         cfgGet("signStyle"), cfgSet("signStyle"), mapx))

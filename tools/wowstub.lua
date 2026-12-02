@@ -378,7 +378,9 @@ S.screenHeight = 1440
 function GetPhysicalScreenSize() return 2560, S.screenHeight end
 function IsShiftKeyDown() return S.shift == true end
 function IsControlKeyDown() return false end
-function IsAltKeyDown() return false end
+function IsAltKeyDown() return S.alt == true end
+S.cursor = { 0, 0 }
+function GetCursorPosition() return S.cursor[1], S.cursor[2] end
 S.xp = { cur = 450, max = 1000, rested = 200, level = 12, capped = false }
 function UnitXP() return S.xp.cur end
 function UnitXPMax() return S.xp.max end

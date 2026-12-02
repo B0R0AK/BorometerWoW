@@ -33,6 +33,11 @@ ns.Config:Register("worldmap", {
     pinScale = 1,            -- size of signs and entrance symbols (0.7 - 1.6)
     entranceNames = true,    -- the name under an entrance symbol
     textEdge = "all",        -- outline of the texts on the map: a key of Look.OUTLINE_LIST or "all"
+    -- Paket 1 (02.12.2026), all additive:
+    coords = true, coordDecimals = 1,   -- Coords.lua: the line with player and pointer, 0 | 1 | 2 decimals
+    wayShort = true,                    -- Waypoint.lua: the short command /way, when no other addon has it
+    smallScale = 1,                     -- MapWindow.lua: size of the small map (0.6 - 1.4)
+    notes = true, noteAltClick = true,  -- Notes.lua: own notes, Alt+click on the map sets one
 })
 local function cfg() return ns.Config:Get("worldmap") end
 
@@ -255,9 +260,25 @@ local function refreshEntrances()
     end
 end
 
+-- Further parts of the module, each in its own file (coordinates, the window's size, notes): a
+-- part may bring Enable() (once, with the module), Apply() (a setting changed) and Refresh() (the
+-- map was shown, changed or resized). They share the overlay and the anchors of this file.
+M.parts = {}
+function M.AddPart(p)
+    M.parts[#M.parts + 1] = p
+    return p
+end
+local function each(method)
+    for _, p in ipairs(M.parts) do
+        if p[method] then ns.Debug.Guard("MapExtras", p[method]) end
+    end
+end
+M.LayerFor, M.ShownMap, M.AnchorAt, M.Place, M.Ink = layer, shownMap, anchorAt, place, ink
+
 local function refresh()
     refreshSigns()
     refreshEntrances()
+    each("Refresh")
 end
 M.Refresh = function() refresh() end
 M.Signs = function() return signs, marks end   -- tests
@@ -276,6 +297,7 @@ function M:Apply()
     if cfg().dungeons and C_CVar and C_CVar.SetCVar then
         pcall(C_CVar.SetCVar, "showDungeonEntrancesOnMap", "1")
     end
+    each("Apply")
     refresh()
 end
 
@@ -291,4 +313,5 @@ function M:OnEnable()
     if cfg().dungeons and C_CVar and C_CVar.SetCVar then
         pcall(C_CVar.SetCVar, "showDungeonEntrancesOnMap", "1")
     end
+    each("Enable")
 end

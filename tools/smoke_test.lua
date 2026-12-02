@@ -13086,6 +13086,83 @@ test("zone map: Blizzard's saved options are never written (no unlock in Battlef
     BattlefieldMapOptions, BattlefieldMapFrame, BattlefieldMapTab = old, nil, nil
 end)
 
+test("map coordinates: player and pointer on BoroUI's overlay, refreshed only while the map is open", function()
+    withWorldMap(function(fx)
+        local MX = ns:GetModule("MapExtras")
+        local Co, o = MX.Coords, ns.Config:Get("worldmap")
+        assert(o.coords == true and o.coordDecimals == 1, "defaults: on, one decimal")
+        local oldPos, pos = C_Map.GetPlayerMapPosition, { 0.452, 0.618 }
+        local asked
+        C_Map.GetPlayerMapPosition = function(mapID, unit)
+            asked = { mapID, unit }
+            return pos and { GetXY = function() return pos[1], pos[2] end } or nil
+        end
+        MX.Refresh()
+        local layer = MX.Layer(fx.canvas)
+        local bar = Co.Bar(fx.canvas)
+        assert(bar and bar.shown and bar.parent == layer.clip, "the line hangs on BoroUI's overlay")
+        assert(bar:IsMouseEnabled() == false, "takes no mouse from the map")
+        assert(Co.Running() and asked[1] == 1 and asked[2] == "player", "runs while the map is open")
+        local dash = "\226\128\147"
+        local function want(player, mouse)
+            return ns.L("Spieler") .. " " .. player .. "   " .. ns.L("Maus") .. " " .. mouse
+        end
+        assert(bar.text.text == want("45.2, 61.8", dash), "player, pointer not on the map: " .. tostring(bar.text.text))
+        -- The pointer: from BoroUI's mirror on the canvas (left, top, size, effective scale).
+        local mirror = layer.mirror
+        mirror.w, mirror.h, mirror.effScale = 1000, 600, 0.5
+        function mirror:GetLeft() return 100 end
+        function mirror:GetTop() return 700 end
+        layer.clip.mouseOver = true
+        S.cursor = { 300, 200 }
+        S.update(0.11)
+        assert(bar.text.text == want("45.2, 61.8", "50.0, 50.0"), "pointer in map coordinates: " .. bar.text.text)
+        S.cursor = { 10, 200 }   -- left of the canvas
+        S.update(0.11)
+        assert(bar.text.text == want("45.2, 61.8", dash), "outside the canvas")
+        -- Decimals 0 and 2; no position (instance) and a secret position give the dash.
+        S.cursor = { 300, 200 }
+        o.coordDecimals = 0
+        MX:Apply()
+        assert(bar.text.text == want("45, 62", "50, 50"), "no decimals: " .. bar.text.text)
+        o.coordDecimals = 2
+        MX:Apply()
+        assert(bar.text.text == want("45.20, 61.80", "50.00, 50.00"), "two decimals")
+        o.coordDecimals = 1
+        pos = nil
+        S.update(0.11)
+        assert(bar.text.text == want(dash, "50.0, 50.0"), "no player position: dash")
+        pos = { S.secret("x"), S.secret("y") }
+        S.update(0.11)
+        assert(bar.text.text == want(dash, "50.0, 50.0"), "secret position: dash, no error")
+        -- Closed: nothing is scheduled any more.
+        pos = { 0.1, 0.2 }
+        EventRegistry:Trigger("WorldMapOnHide")
+        assert(not Co.Running(), "stopped with the map")
+        local before = bar.text.text
+        S.update(0.5)
+        assert(bar.text.text == before, "no refresh while closed")
+        bzW(fx.map).shown = false
+        MX.Refresh()
+        assert(not Co.Running(), "a closed map starts nothing")
+        bzW(fx.map).shown = true
+        -- Switched off on the page.
+        MX.Refresh()
+        assert(Co.Running(), "open again")
+        o.coords = false
+        MX:Apply()
+        assert(not Co.Running() and not bar.shown, "off: hidden, nothing scheduled")
+        o.coords = true
+        layer.clip.mouseOver = nil
+        S.cursor = { 0, 0 }
+        C_Map.GetPlayerMapPosition = oldPos
+        assert(childrenOf(fx.canvas) == 1 and childrenOf(fx.scroll) == 0, "nothing new in Blizzard's canvas")
+        bzClean("after the coordinates")
+    end)
+    assert(hitOn("worldmap", "Show coordinates of player and pointer at the map") and hitOn("worldmap", "Decimals")
+        and hitOn("worldmap", "Show Blizzard's own coordinates at the map (game setting)"), "settings on the page")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
