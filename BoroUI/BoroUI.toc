@@ -40,7 +40,6 @@ Skins\Common.lua
 Skins\Lists.lua
 Skins\Window.lua
 Skins\Look.lua
-Skins\Loot.lua
 Skins\Talents.lua
 Skins\Windows.lua
 Skins\Tooltips.lua
@@ -90,6 +89,7 @@ Skins\Inspect.lua
 Skins\Panels.lua
 Skins\Merchant.lua
 Skins\Trainer.lua
+Skins\Loot.lua
 Skins\Statistics.lua
 Skins\CooldownManager.lua
 Skins\CooldownSettings.lua

@@ -1572,3 +1572,38 @@ function S.foreverTrainer(mk)
     fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
     return fx
 end
+
+function S.foreverLoot(mk)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, kit = k, rows = {} }
+    -- LootFrameItemElementTemplate; Blizzard colours NameFrame and Text per quality (SetVertexColor).
+    function fx.item(r, g, b, money)
+        local keys = { NameFrame = mk.tex(), BorderFrame = mk.tex(), HighlightNameFrame = mk.tex(), PushedNameFrame = mk.tex(),
+            IconQuestTexture = mk.tex(), Text = k.text("Item"),
+            Item = mk.button("ItemButton", { icon = mk.tex(), IconBorder = mk.tex(), Count = k.text("3") }, { "Normal" }) }
+        if not money then keys.QualityStripe, keys.QualityText = mk.tex(), k.text("Rare") end
+        local row = mk.frame("Frame", keys)
+        local nf = mk.w(keys.NameFrame)
+        nf.vcolor = { r, g, b }
+        function nf:GetVertexColor() return self.vcolor[1], self.vcolor[2], self.vcolor[3] end
+        mk.w(keys.HighlightNameFrame).shown = false
+        return row
+    end
+    fx.rare, fx.common, fx.money = fx.item(0, 0.44, 0.87), fx.item(1, 1, 1), fx.item(1, 1, 1, true)
+    fx.empty = mk.frame("Frame")  -- LootFrameBaseElementTemplate
+    fx.rows[1], fx.rows[2], fx.rows[3], fx.rows[4] = fx.rare, fx.common, fx.money, fx.empty
+    fx.box, fx.scrollBar = k.scrollBox(fx.rows), k.scrollBar()
+    fx.shadows = { mk.tex(), mk.tex() }
+    local bw = mk.w(fx.box)
+    function bw:GetUpperShadowTexture() return fx.shadows[1] end
+    function bw:GetLowerShadowTexture() return fx.shadows[2] end
+    fx.close = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" })
+    fx.title = k.text("Items")
+    fx.art = { NineSlice = mk.frame("Frame"), Bg = mk.frame("Frame") }
+    fx.win = mk.frame("Frame", { NineSlice = fx.art.NineSlice, Bg = fx.art.Bg, ScrollBox = fx.box, ScrollBar = fx.scrollBar,
+        TitleContainer = mk.frame("Frame", { TitleText = fx.title }), ClosePanelButton = fx.close })
+    local w = mk.w(fx.win)
+    w.shown, w.h = false, 290
+    k.g("LootFrame", fx.win)
+    return fx
+end

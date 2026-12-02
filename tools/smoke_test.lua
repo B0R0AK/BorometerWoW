@@ -6411,21 +6411,6 @@ test("private auras: anchors on the player and the group, designer element, remo
     C_UnitAuras.AddPrivateAuraAnchor, C_UnitAuras.RemovePrivateAuraAnchor = nil, nil
 end)
 
-test("loot rows: Blizzard's card art off, quality colour on the icon ring, statistics rows styled", function()
-    local row = CreateFrame("Frame")
-    for _, k in ipairs({ "NameFrame", "BorderFrame", "QualityStripe", "HighlightNameFrame", "PushedNameFrame" }) do
-        row[k] = row:CreateTexture()
-    end
-    function row.NameFrame:GetVertexColor() return 1, 1, 1 end
-    row.Item = CreateFrame("ItemButton")
-    row.Item.icon = row.Item:CreateTexture()
-    row.Text = row:CreateFontString()
-    ns.Skin.LootRowForTest(row)
-    assert(row.NameFrame:GetAlpha() == 0 and row.BorderFrame:GetAlpha() == 0, "card art hidden")
-    row.NameFrame:SetVertexColor(0.1, 0.4, 1)  -- Blizzard colours the row by quality
-    assert(row.Text.font and row.Text.font[1] == ns.Theme.bodyBold, "name in semibold")
-end)
-
 test("dispel type look: Blizzard's border with icon on the group debuffs", function()
     local b = BorometerUnit_party1.auraEls.debuffs.container.groups.debuffs.buttons[1]
     ns.Config:Get("dispellook").style = "bordericon"
@@ -15432,6 +15417,78 @@ test("trainer skin: Blizzard's fills and clicks repaint a frame later; closed, n
         assert(paints == 3, "closed again")
         TS.Paint = paint
         bzClean("trainer skin signals")
+    end)
+end)
+
+local lootFx
+test("loot skin: window card and rows through one way only; quality on the icon ring, Blizzard's hover as the wash; nothing written, no hook", function()
+    local LS, T = ns.LootSkin, ns.Theme
+    local winSkin, rowSkin = ns.Skin._byName("LootFrame"), ns.Skin._byName("Loot")
+    assert(winSkin and rowSkin and winSkin.addon == "Blizzard_UIPanels_Game", "window and rows stay two switches")
+    assert(not LS.IsOn(), "without Blizzard's window the skin stays out")
+    lootFx = S.foreverLoot(npcMk)
+    local fx = lootFx
+    withGlobals(fx.globals, function(callbacks)
+        local scans, scan, boxRows = 0, ns.Skin.Scan, ns.Skin.ScrollBoxRows
+        ns.Skin.Scan = function(...) scans = scans + 1 return scan(...) end
+        ns.Skin.ScrollBoxRows = function(...) scans = scans + 1 return boxRows(...) end
+        winSkin.fn()
+        rowSkin.fn()
+        ns.Skin.Scan, ns.Skin.ScrollBoxRows = scan, boxRows
+        assert(LS.IsOn() and LS.window and LS.rows, "both parts run")
+        -- One way to the rows: no generic walk, one callback at the ScrollBox.
+        assert(scans == 0, "the generic window walk and its row skin no longer touch the loot window")
+        assert(callbacks[fx.box] and #callbacks[fx.box] == 1, "exactly one callback at the loot ScrollBox, got "
+            .. tostring(callbacks[fx.box] and #callbacks[fx.box]))
+        -- Window.
+        local o = ns.CharacterSkin.Card(fx.win)
+        assert(o and o.frame.parent == fx.win and o.band, "card with a title band")
+        assert(bzW(fx.art.NineSlice).alpha == 0 and bzW(fx.art.Bg).alpha == 0, "Blizzard's frame and background invisible")
+        assert(bzW(fx.title).font[1] == T.display, "title in Anton")
+        assert(bzW(fx.close:GetNormalTexture()).alpha == 0 and bzW(fx.scrollBar.Backplate).alpha == 0, "close and scroll bar")
+        assert(bzW(fx.shadows[1]).alpha == 0 and bzW(fx.shadows[2]).alpha == 0, "the list's shadows invisible")
+        assert(bzW(fx.win).h == 290 and bzW(fx.win).points == nil, "height and place stay Blizzard's")
+        -- Rows.
+        local r = fx.rare
+        local p = LS.RowState(r)
+        for _, key in ipairs({ "NameFrame", "BorderFrame", "QualityStripe", "PushedNameFrame" }) do
+            assert(bzW(r[key]).alpha == 0, key .. " invisible")
+        end
+        local hl = bzW(r.HighlightNameFrame)
+        assert(hl.texture == T.bar and hl.alpha == T.color.pickWash[4] and hl.shown == false, "Blizzard's hover texture is the wash; shown by Blizzard only")
+        assert(p.slot and p.slot.ring[1].vcolor[2] == 0.44 and p.quality, "quality colour on the icon ring")
+        assert(bzW(r.Item.IconBorder).alpha == 0 and math.abs(bzW(r.Item.icon).texCoord[1] - 0.08) < 1e-9, "symbol in a box, cropped")
+        assert(bzW(r.Text).font[1] == T.bodyBold and bzW(r.Text).tc[1] == 1 and bzW(r.Text).vcolor == nil, "name semibold; its quality colour is Blizzard's vertex colour")
+        assert(bzW(r.QualityText).font[1] == T.body and bzW(r.Item.Count).font == nil, "quality word quiet; the count is Blizzard's")
+        assert(not LS.RowState(fx.common).quality, "common white: the quiet ring")
+        assert(LS.RowState(fx.money) and LS.RowState(fx.empty) == nil, "money rows too; the empty element is left alone")
+        assert(bzW(r).points == nil and bzW(r).h == nil, "row size and place untouched (46 per row is Blizzard's sum)")
+        -- Blizzard reuses the row for another item: LOOT_SLOT_CHANGED, painted a frame later.
+        npcShow(fx.win, true)
+        S.runTimers(true)
+        bzW(r.NameFrame).vcolor = { 0.64, 0.21, 0.93 }
+        S.fire("LOOT_SLOT_CHANGED", 1)
+        S.runTimers(true)
+        assert(p.slot.ring[1].vcolor[1] == 0.64, "ring follows the new quality")
+        -- A row filled while scrolling.
+        local late = fx.item(1, 0.5, 0)
+        callbacks[fx.box][1](nil, late)
+        assert(LS.RowState(late) and LS.RowState(late).quality, "new row through the ScrollBox's callback")
+        -- A secret colour is never compared.
+        bzW(late.NameFrame).vcolor = { S.secret("r", "number"), S.secret("g", "number"), S.secret("b", "number") }
+        fx.rows[#fx.rows + 1] = late
+        LS.Paint()
+        assert(not LS.RowState(late).quality, "secret colour: the quiet ring, no comparison")
+        -- Closed: nothing listens.
+        npcShow(fx.win, false)
+        local paints, paint = 0, LS.Paint
+        LS.Paint = function() paints = paints + 1 end
+        S.fire("LOOT_SLOT_CLEARED", 1)
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        LS.Paint = paint
+        assert(paints == 0, "closed: no paint")
+        bzClean("loot skin")
     end)
 end)
 
