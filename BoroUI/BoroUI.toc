@@ -164,6 +164,7 @@ Modules\RaidControl\RaidControl.lua
 Modules\WorldMap\MapData.lua
 Modules\WorldMap\MapExtras.lua
 Modules\WorldMap\Coords.lua
+Modules\WorldMap\Waypoint.lua
 Modules\Holders\Holders.lua
 Modules\XPBar\XPBar.lua
 Modules\XPBar\Options.lua

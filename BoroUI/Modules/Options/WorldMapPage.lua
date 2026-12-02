@@ -49,6 +49,20 @@ function P.Build()
     s.note("In Instanzen und auf Karten, auf denen du nicht stehst, zeigt die Zeile für den Spieler einen Strich. "
         .. "Blizzards eigene Anzeige kennt höchstens eine Nachkommastelle; beide zugleich zeigen dasselbe doppelt.")
 
+    -- Waypoints by command (Modules/WorldMap/Waypoint.lua).
+    s.section("Wegpunkte", "Blizzards Kartenmarkierung per Befehl setzen")
+    s.note("/boro way 45.2 61.8 setzt die Markierung im Gebiet, in dem du stehst. /boro way Elwynn 45 61 oder "
+        .. "/boro way 1429 45 61 nimmt ein Gebiet nach Name oder Karten-ID. /boro way clear entfernt sie.")
+    s.check("Kurzer Befehl /way (nur solange kein anderes Addon ihn hat)", cfgGet("wayShort"), cfgSet("wayShort"), mapx)
+    local wayNote = s.note("")
+    function wayNote:Refresh()
+        local state = ns.Waypoint and ns.Waypoint.ShortState() or "off"
+        self:SetText(ns.L(state == "on" and "/way gehört gerade BoroUI."
+            or state == "taken" and "/way gehört einem anderen Addon; BoroUI lässt ihn dort. /boro way geht immer."
+            or "/way ist aus; Ausschalten wirkt ganz erst nach /reload."))
+    end
+    s.watch(wayNote)
+
     s.section("Aussehen der Schilder und Symbole", "Gilt für BoroUIs Schilder der Nachbargebiete und die Eingangssymbole")
     s.row("Schilder der Nachbargebiete", UI.Choice(f, { { "plate", "Dunkle Platte" }, { "text", "Nur Schrift" } },
         cfgGet("signStyle"), cfgSet("signStyle"), mapx))

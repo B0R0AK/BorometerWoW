@@ -13163,6 +13163,153 @@ test("map coordinates: player and pointer on BoroUI's overlay, refreshed only wh
         and hitOn("worldmap", "Show Blizzard's own coordinates at the map (game setting)"), "settings on the page")
 end)
 
+-- Blizzard's waypoint API as the commands and the notes use it; restored by the caller.
+local function waypointStubs()
+    local W = ns.Waypoint
+    local old = { C_Map = C_Map, UiMapPoint = rawget(_G, "UiMapPoint"), C_SuperTrack = rawget(_G, "C_SuperTrack"),
+        C_GameRules = rawget(_G, "C_GameRules"), rule = Enum.GameRule }
+    local st = { set = {}, cleared = 0, tracked = nil, allowed = { [10] = true, [20] = true, [21] = true }, rule = false }
+    local maps = {
+        [1] = { mapID = 1, name = "Cosmic", mapType = 0 }, [5] = { mapID = 5, name = "Eastern Kingdoms", mapType = 2, parentMapID = 1 },
+        [10] = { mapID = 10, name = "Elwynn Forest", mapType = 3, parentMapID = 5 },
+        [20] = { mapID = 20, name = "Westfall", mapType = 3, parentMapID = 5 },
+        [21] = { mapID = 21, name = "Western Plaguelands", mapType = 3, parentMapID = 5 },
+        [30] = { mapID = 30, name = "The Deadmines", mapType = 4, parentMapID = 20 },
+    }
+    C_Map = {
+        GetBestMapForUnit = function() return st.here end,
+        GetMapInfo = function(id) return maps[id] end,
+        GetMapChildrenInfo = function(root, _, all)
+            assert(root == 1 and all == true, "all maps under the top of the player's world")
+            return { maps[5], maps[10], maps[20], maps[21], maps[30] }
+        end,
+        CanSetUserWaypointOnMap = function(id) return st.allowed[id] == true end,
+        SetUserWaypoint = function(point) st.set[#st.set + 1] = point return true end,
+        ClearUserWaypoint = function() st.cleared = st.cleared + 1 st.has = false end,
+        HasUserWaypoint = function() return st.has == true end,
+        GetPlayerMapPosition = old.C_Map.GetPlayerMapPosition,
+    }
+    UiMapPoint = { CreateFromCoordinates = function(id, x, y) return { uiMapID = id, x = x, y = y } end }
+    C_SuperTrack = { SetSuperTrackedUserWaypoint = function(v) st.tracked = v end }
+    Enum.GameRule = { WorldMapTrackingPinDisabled = 77 }
+    C_GameRules = { IsGameRuleActive = function(r) return r == 77 and st.rule end }
+    st.here = 10
+    W.ForgetNames()
+    function st.restore()
+        C_Map, UiMapPoint, C_SuperTrack, C_GameRules, Enum.GameRule = old.C_Map, old.UiMapPoint, old.C_SuperTrack,
+            old.C_GameRules, old.rule
+        W.ForgetNames()
+    end
+    return st
+end
+local function near4(a, b) return type(a) == "number" and math.abs(a - b) < 1e-9 end
+
+test("/boro way: here, by zone name or map ID, clear; every refusal is said in the chat", function()
+    local W = ns.Waypoint
+    local st = waypointStubs()
+    local ok, err = pcall(function()
+        local state
+        local function run(msg)
+            return capturePrint(function() state = W.Command(msg) end)
+        end
+        -- Where the player stands; dots, German commas and a comma between the numbers.
+        local lines = run("45.2 61.8")
+        assert(state == "ok" and st.set[1].uiMapID == 10 and near4(st.set[1].x, 0.452) and near4(st.set[1].y, 0.618), "here")
+        assert(st.tracked == true, "super tracked, so the arrow shows")
+        assert(#lines == 1 and lines[1]:find("Elwynn Forest", 1, true) and lines[1]:find("45.2, 61.8", 1, true), "said: " .. lines[1])
+        run("45,2 61,8")
+        assert(near4(st.set[2].x, 0.452) and near4(st.set[2].y, 0.618), "German decimal comma")
+        run("45, 61")
+        assert(near4(st.set[3].x, 0.45) and near4(st.set[3].y, 0.61), "comma between the numbers")
+        -- By name: exact, part of a name, a name with spaces; by map ID.
+        run("Westfall 30 40")
+        assert(state == "ok" and st.set[4].uiMapID == 20 and near4(st.set[4].x, 0.3), "exact name")
+        run("elwynn 50 50")
+        assert(st.set[5].uiMapID == 10, "part of a name, any case")
+        run("Western Plaguelands 10 20")
+        assert(st.set[6].uiMapID == 21 and near4(st.set[6].y, 0.2), "name with a space")
+        run("20 12.5 99")
+        assert(st.set[7].uiMapID == 20 and near4(st.set[7].x, 0.125), "map ID")
+        run("#21 1 2")
+        assert(st.set[8].uiMapID == 21, "map ID with #")
+        local n = #st.set
+        -- Refusals: several zones fit, unknown zone, not on this map, game rule, no map here, usage.
+        lines = run("west 10 10")
+        assert(state == "several" and lines[1]:find("Westfall", 1, true) and lines[1]:find("Western Plaguelands", 1, true), "several fit")
+        lines = run("Atlantis 10 10")
+        assert(state == "unknown" and lines[1]:find("Atlantis", 1, true), "unknown zone")
+        lines = run("The Deadmines 10 10")
+        assert(state == "nomap" and lines[1]:find("The Deadmines", 1, true), "the client allows no pin on this map")
+        st.rule = true
+        lines = run("45 61")
+        assert(state == "rule" and #lines == 1, "game rule forbids map pins")
+        st.rule = false
+        st.here = nil
+        lines = run("45 61")
+        assert(state == "nowhere" and #lines == 1, "no map where the player stands")
+        st.here = 10
+        for _, bad in ipairs({ "", "45", "abc def", "145 20", "Westfall x y" }) do
+            lines = run(bad)
+            assert(state == "usage" and #lines == 1 and lines[1]:find("/boro way", 1, true), "usage for '" .. bad .. "'")
+        end
+        assert(#st.set == n, "no refusal set a waypoint")
+        -- Clear.
+        lines = run("clear")
+        assert(state == "none" and st.cleared == 0, "nothing to clear")
+        st.has = true
+        run("clear")
+        assert(state == "ok" and st.cleared == 1 and st.tracked == false, "cleared")
+        -- Through /boro.
+        capturePrint(function() SlashCmdList.BOROMETER("way Elwynn Forest 7 8") end)
+        assert(st.set[#st.set].uiMapID == 10 and near4(st.set[#st.set].x, 0.07), "/boro way keeps the name's spaces")
+        -- A client without map pins.
+        C_Map.SetUserWaypoint = nil
+        lines = run("45 61")
+        assert(state == "api" and #lines == 1, "no API: said, no error")
+    end)
+    st.restore()
+    if not ok then error(err, 0) end
+    local help = capturePrint(function() SlashCmdList.BOROMETER("help") end)
+    local inHelp, inList = false, false
+    for _, l in ipairs(help) do if l:find("/boro way", 1, true) then inHelp = true end end
+    for _, c2 in ipairs(ns.ToolsPage.COMMANDS) do if c2[1]:find("/boro way", 1, true) then inList = true end end
+    assert(inHelp and inList, "in /boro help and in the command list of the tools page")
+end)
+
+test("/way: taken only while free, another addon's command stays, the switch turns it off", function()
+    local W, o = ns.Waypoint, ns.Config:Get("worldmap")
+    local st = waypointStubs()
+    local ok, err = pcall(function()
+        assert(o.wayShort == true, "default on")
+        -- Another addon has /way: BoroUI leaves it.
+        SLASH_BOROUIWAY1, SlashCmdList.BOROUIWAY = nil, nil
+        SLASH_OTHERADDON_WAY2 = "/WAY"
+        W.ForgetShort()
+        local state = W.ClaimShort()
+        if state == "on" then error("claimed although another addon has /way") end
+        assert(state == "taken" and SlashCmdList.BOROUIWAY == nil and rawget(_G, "SLASH_BOROUIWAY1") == nil, "left alone")
+        SLASH_OTHERADDON_WAY2 = nil
+        -- Free, but switched off.
+        W.ForgetShort()
+        o.wayShort = false
+        assert(W.ClaimShort() == "off" and SlashCmdList.BOROUIWAY == nil, "off: not registered")
+        -- Free and on.
+        o.wayShort = true
+        assert(W.ClaimShort() == "on" and SLASH_BOROUIWAY1 == "/way", "registered")
+        capturePrint(function() SlashCmdList.BOROUIWAY("12 34") end)
+        assert(#st.set == 1 and st.set[1].uiMapID == 10 and near4(st.set[1].x, 0.12), "/way sets the waypoint")
+        -- Switched off later: the command only says so (the client keeps it until /reload).
+        o.wayShort = false
+        local lines = capturePrint(function() SlashCmdList.BOROUIWAY("12 34") end)
+        assert(#st.set == 1 and #lines == 1 and W.ShortState() == "off", "off: no waypoint, one hint")
+        o.wayShort = true
+    end)
+    SLASH_OTHERADDON_WAY2 = nil
+    st.restore()
+    if not ok then error(err, 0) end
+    assert(hitOn("worldmap", "Short command /way (only while no other addon has it)"), "switch on the page")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

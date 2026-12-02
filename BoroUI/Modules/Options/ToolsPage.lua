@@ -43,6 +43,7 @@ P.COMMANDS = {
     { "/boro meterlayout", "Blizzards Meter-Werte im aktiven Layout" },
     { "/boro minimap debug|pins", "Maße der Minimap, Addon-Markierungen" },
     { "/boro tray", "Inhalt der Addon-Tasche" },
+    { "/boro way [Gebiet] x y", "Wegpunkt setzen; /boro way clear entfernt ihn" },
     { "/boro map", "Zusätze der Weltkarte prüfen" },
     { "/boro perf [start|stop|reset|combat]", "Leistung messen; ohne Zusatz der Bericht" },
     { "/boro welcome", "Das Willkommen-Fenster mit den Basisprofilen" },
