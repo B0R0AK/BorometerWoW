@@ -19,37 +19,35 @@ local function cfg() return ns.Config:Get("minimap") end
 function T:Active() return holder ~= nil end
 function T:Holder() return holder end
 
--- The visible card: width of the map, height of the kept band plus the head band.
-function T:Layout(head)
+-- The visible card: width of the map, height of the kept band plus the head band (`head`: its
+-- height with the seam) and the foot bar of the info fields on the other side (`foot`).
+function T:Layout(head, foot)
     if not holder then return end
     local o = cfg()
     local size = math.max(120, math.min(480, o.mapSize or 220))
     local keep = (ns.Theme.minimapShape[o.shape] or ns.Theme.minimapShape.square).keep
     if not o.square then keep = 1 end
-    head = head or 0
-    -- Icons on the map (wish 01.12.2026: "Icons auf der Minimap größer/kleiner"): the game draws
-    -- the map's icons at a fixed size in the minimap's own units while the map fills the frame.
-    -- A minimap scaled by k and sized 1/k covers the same pixels with the same map, its icons
-    -- k times as big.
-    local k = math.max(0.6, math.min(2, o.iconScale or 1))
+    head, foot = head or 0, foot or 0
+    -- Icons on the map: Minimap:SetIconScale (Extras.lua). Until 02.12.2026 the map was scaled by
+    -- k and sized 1/k for that; the map keeps scale 1 now (an old profile's scale is undone here).
+    local k = 1
     Minimap:SetScale(k)
-    Minimap:SetSize(size / k, size / k)
+    Minimap:SetSize(size, size)
     -- The card: the map, the rim on both sides (MinimapLook.Rim) and the head band with its seam.
     local rim = ns.MinimapLook and ns.MinimapLook.Rim() or 3
-    holder:SetSize(size + 2 * rim, size * keep + 2 * rim + head)
+    holder:SetSize(size + 2 * rim, size * keep + 2 * rim + head + foot)
     Minimap:ClearAllPoints()
-    -- The head band takes its height above the map, or below it (headPos "bottom").
+    -- The head band takes its height above the map, or below it (headPos "bottom"); the foot bar
+    -- the other side.
     local below = o.headPos == "bottom"
-    Minimap:SetPoint("CENTER", holder, "CENTER", 0, (below and head / 2 or -head / 2) / k)
+    local top, bottom = head, foot
+    if below then top, bottom = foot, head end
+    Minimap:SetPoint("CENTER", holder, "CENTER", 0, (bottom - top) / 2 / k)
     holder:SetScale(math.max(0.5, math.min(2, o.mapScale or 1)))
     -- Keep the whole square on screen: the game draws a minimap that reaches past the screen edge
     -- shifted, which left an empty stripe (tested 30.11.2026). Insets widen the clamp rect.
     local extra = size * (1 - keep) / 2
-    if below then
-        holder:SetClampRectInsets(0, 0, extra, -math.max(0, extra - head))
-    else
-        holder:SetClampRectInsets(0, 0, math.max(0, extra - head), -extra)
-    end
+    holder:SetClampRectInsets(0, 0, math.max(0, extra - top), -math.max(0, extra - bottom))
 end
 
 -- Reparents the map and the header items once. Returns the holder or nil (takeover off).

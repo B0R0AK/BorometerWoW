@@ -20,13 +20,23 @@ Look.SLOT = 20
 Look.PAD = 4      -- from the band's ends to the first button
 Look.GAP = 3      -- between buttons
 
--- Colours of the zone kinds (GetZonePVPInfo), the colours Blizzard gives the zone name.
+-- Colours of the zone kinds (C_PvP.GetZonePVPInfo) from the theme's tokens, where Blizzard uses
+-- fixed light blue, red, green and orange for the zone name (Minimap_Update).
 Look.PVP = {
-    sanctuary = { 0.41, 0.8, 0.94 }, arena = { 1, 0.1, 0.1 }, hostile = { 1, 0.1, 0.1 },
-    friendly = { 0.1, 1, 0.1 }, contested = { 1, 0.7, 0 }, combat = { 1, 0.1, 0.1 },
+    sanctuary = C.info, arena = C.neg, hostile = C.neg, combat = C.neg,
+    friendly = C.pos, contested = C.amber,
 }
 
 local function cfg() return ns.Config:Get("minimap") end
+
+-- Height of the head band (and of the foot bar and the tray's band). A second line under the
+-- zone name (zoneSub "line") needs room: at least 34 px then.
+function Look.HeadHeight()
+    local o = cfg()
+    local h = math.max(18, math.min(40, o.headHeight or 24))
+    if o.zoneSub == "line" then h = math.max(h, 34) end
+    return h
+end
 
 -- Rim between card edge and map, 0 to 6 px.
 function Look.Rim()
@@ -53,10 +63,20 @@ end
 function Look.ItemScale() return math.max(0.6, math.min(1.6, cfg().headItemScale or 1)) end
 function Look.SlotSize() return math.floor(Look.SLOT * Look.ItemScale() + 0.5) end
 
+-- The zone's kind ("sanctuary", "friendly", "contested", "hostile", "arena", "combat") or nil.
+-- 12.x has only C_PvP.GetZonePVPInfo (Blizzard_Minimap, Minimap_Update); the global of older
+-- clients is the fallback. The value is compared and used as a key, so only a plain one counts.
+function Look.ZoneKind()
+    local get = (C_PvP and C_PvP.GetZonePVPInfo) or rawget(_G, "GetZonePVPInfo")
+    if type(get) ~= "function" then return nil end
+    local kind = get()
+    if not ns.IsPlain(kind) or type(kind) ~= "string" then return nil end
+    return kind
+end
+
 -- The zone's kind as a colour, or nil (no PvP info, e.g. in an instance).
 function Look.ZoneColor()
-    if type(GetZonePVPInfo) ~= "function" then return nil end
-    local kind = GetZonePVPInfo()
+    local kind = Look.ZoneKind()
     return kind and Look.PVP[kind] or nil
 end
 
@@ -124,16 +144,22 @@ function Look.Anchor(M)
     if not M.card then return end
     local rim = Look.Rim()
     M.card:ClearAllPoints()
-    if M.head and M.head:IsShown() then
-        if cfg().headPos == "bottom" then
-            M.card:SetPoint("TOPLEFT", M.border, "TOPLEFT", 0, 0)
-            M.card:SetPoint("BOTTOMRIGHT", M.head, "BOTTOMRIGHT", rim, -rim)
-        else
-            M.card:SetPoint("TOPLEFT", M.head, "TOPLEFT", -rim, rim)
-            M.card:SetPoint("BOTTOMRIGHT", M.border, "BOTTOMRIGHT", 0, 0)
-        end
+    -- The card spans the rim and whatever band lies above and below it: the head band and, on
+    -- the other side, the foot bar of the info fields (Fields.lua) while it shows.
+    local below = cfg().headPos == "bottom"
+    local hd = M.head and M.head:IsShown() and M.head or nil
+    local ft = M.foot and M.foot:IsShown() and M.foot or nil
+    local top, bottom = hd, ft
+    if below then top, bottom = ft, hd end
+    if top then
+        M.card:SetPoint("TOPLEFT", top, "TOPLEFT", -rim, rim)
     else
-        M.card:SetAllPoints(M.border)
+        M.card:SetPoint("TOPLEFT", M.border, "TOPLEFT", 0, 0)
+    end
+    if bottom then
+        M.card:SetPoint("BOTTOMRIGHT", bottom, "BOTTOMRIGHT", rim, -rim)
+    else
+        M.card:SetPoint("BOTTOMRIGHT", M.border, "BOTTOMRIGHT", 0, 0)
     end
     -- The rim is in the map's parent's units; the edge hangs on the rim (map units).
     local k = math.max(0.1, (Minimap and Minimap.GetScale and Minimap:GetScale()) or 1)
@@ -178,6 +204,13 @@ function Look.Paint(M)
         local on = wantCard and hs ~= "flat"
         M.step:SetShown(on)
         if on then M.step:SetFill(C.pitch, (hs == "dark" and 0.85 or 0.45) * alpha) end
+    end
+    -- The foot bar gets the same step as the head band.
+    if M.footStep then
+        local hs = o.headStyle or "band"
+        local on = wantCard and hs ~= "flat"
+        M.footStep:SetShown(on)
+        if on then M.footStep:SetFill(C.pitch, (hs == "dark" and 0.85 or 0.45) * alpha) end
     end
     -- The map's edge: always the dark hairline; the fill only where a surface lies under it.
     if M.mapEdge then M.mapEdge.fill:SetAlpha(surf == "none" and 0 or 1) end

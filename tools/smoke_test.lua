@@ -3512,13 +3512,19 @@ test("minimap options: wide shape crops via mask and hit rect, switches hide and
         -- Own frame: the map lives in Borometer's holder, Edit Mode's box is not touched.
         assert(Minimap:GetParent() == ns.MinimapTakeover:Holder(), "map in Borometer's frame")
         assert(MinimapCluster.alpha == 0, "Blizzard's cluster invisible")
-        -- Icons on the map: scaled map, size divided by the same factor (same pixels).
+        -- Icons on the map: Minimap:SetIconScale since 02.12.2026 (before: a scaled map with a
+        -- divided size); the map keeps its scale and its size.
+        local iconK
+        function Minimap:SetIconScale(k) iconK = k end
         o.iconScale = 1.5
         ns.MinimapTakeover:Layout(0)
-        assert(Minimap:GetScale() == 1.5 and math.abs(size[1] * 1.5 - (o.mapSize or 220)) < 0.01,
-            "map icons 150 %, map the same size")
+        ns.MinimapExtras.IconScale()
+        assert(iconK == 1.5 and Minimap:GetScale() == 1 and size[1] == (o.mapSize or 220),
+            "map icons 150 % through SetIconScale, map the same size and scale")
         o.iconScale = 1
         ns.MinimapTakeover:Layout(0)
+        ns.MinimapExtras.IconScale()
+        assert(iconK == 1, "back to 100 %: set once")
         -- Zone name in the middle of the head band.
         o.zoneAlign = "center"
         mm:Apply()
@@ -7697,11 +7703,17 @@ test("minimap card: buttons in equal boxes with hover, zone edge, mail badge, tr
         assert(Minimap.ZoomOut.scale == size / 17, "zoom as big as the boxes")
     end
     -- The state edge at the zone name, coloured by the kind of zone.
-    local oldPvp = GetZonePVPInfo
-    GetZonePVPInfo = function() return "friendly" end
+    -- 12.x: C_PvP.GetZonePVPInfo (the global is gone); colours are the theme's tokens.
+    local oldPvp, oldGlobal = C_PvP, GetZonePVPInfo
+    GetZonePVPInfo = nil
+    C_PvP = { GetZonePVPInfo = function() return "friendly" end }
+    local pos = ns.Theme.color.pos
+    assert(ML.PVP.friendly == pos and ML.PVP.hostile == ns.Theme.color.neg and ML.PVP.sanctuary == ns.Theme.color.info
+        and ML.PVP.contested == ns.Theme.color.amber, "zone kinds use the theme's tokens")
     o.accentLine = "zone"
     mm:Apply()
-    assert(mm.accent.shown ~= false and mm.accent.vcolor[2] == 1, "zone edge in the zone's colour")
+    assert(mm.accent.shown ~= false and mm.accent.vcolor[1] == pos[1] and mm.accent.vcolor[2] == pos[2],
+        "zone edge in the zone's colour")
     assert(mm.accent.points[1][2] == MinimapCluster.ZoneTextButton and mm.accent.w == 2, "edge at the name's side")
     o.zoneAlign = "center"
     mm:Apply()
@@ -7715,10 +7727,19 @@ test("minimap card: buttons in equal boxes with hover, zone edge, mail badge, tr
     MinimapZoneText = MinimapZoneText or CreateFrame("Frame"):CreateFontString()
     mm:Apply()
     local tc, ink = MinimapZoneText.tc, ns.Theme.color.text
-    assert(tc and tc[2] > ink[2] and tc[1] < ink[1], "tinted toward the zone's colour")
+    assert(tc and tc[1] < ink[1] and tc[1] > pos[1] and tc[3] < ink[3] and tc[3] > pos[3],
+        "tinted toward the zone's colour")
     o.zoneColor = "text"
     mm:Apply()
-    GetZonePVPInfo = oldPvp
+    -- No info (an instance) or a secret value: ash, never compared. An older client's global works.
+    C_PvP.GetZonePVPInfo = function() return nil end
+    assert(ML.ZoneColor() == nil and ML.AccentColor() == ns.Theme.color.dim, "no zone kind: ash")
+    C_PvP.GetZonePVPInfo = function() return S.secret("pvp", "string") end
+    assert(ML.ZoneColor() == nil, "secret zone kind is not used as a key")
+    C_PvP = nil
+    GetZonePVPInfo = function() return "hostile" end
+    assert(ML.ZoneColor() == ns.Theme.color.neg, "fallback: the global of older clients")
+    C_PvP, GetZonePVPInfo = oldPvp, oldGlobal
     -- Mail: a quiet badge while Blizzard shows the symbol.
     local ind = CreateFrame("Frame", nil, MinimapCluster)
     ind.MailFrame = CreateFrame("Frame", nil, ind)
@@ -10639,6 +10660,282 @@ test("Blizzard's replaced frames: members without events, target, focus and the 
     for _, k in ipairs({ "PartyFrame", "BossTargetFrameContainer", "PetFrame", "PlayerBottomManagedFrameContainer" }) do
         if old[k] == nil then _G[k] = nil end
     end
+end)
+
+-- Minimap, code review 02.12.2026 (part 0) -------------------------------------------------------
+test("minimap review 2: the module stands back for another minimap addon, gate and choice", function()
+    local mm, St, o = ns:GetModule("Minimap"), ns.Settings, ns.Config:Get("minimap")
+    local page = St.PageEntry("minimap")
+    S.loaded = S.loaded or {}
+    assert(mm.OtherAddon() == nil and St.GateReason(page) == nil, "alone: no gate")
+    S.loaded.SexyMap = true
+    assert(mm.OtherAddon() == "SexyMap", "SexyMap takes the map")
+    local reason, addon = St.GateReason(page)
+    assert(reason == "addon" and addon == "SexyMap" and St.TakenBy(page) == "SexyMap", "the gate asks the module")
+    -- A start while the other addon is loaded touches nothing: no mask, no frames, Apply is idle.
+    local masks, made, oldMask = 0, #S.frames, Minimap.SetMaskTexture
+    function Minimap:SetMaskTexture(...) masks = masks + 1 return oldMask(self, ...) end
+    mm.started = false
+    mm:OnEnable()
+    assert(mm.yielded == "SexyMap" and not mm.started, "stood back")
+    mm:Apply()
+    ns.MinimapVisibility.Apply()
+    ns.MinimapVisibility.Toggle()
+    assert(masks == 0 and #S.frames == made and not ns.MinimapVisibility.userHidden, "nothing masked, built or hidden")
+    -- "Trotzdem anzeigen": remembered and the module starts.
+    local started, oldEnable = false, mm.OnEnable
+    mm.OnEnable = function() started = true end
+    page.anyway()
+    mm.OnEnable = oldEnable
+    assert(o.beside == true and started, "the choice is kept and starts the module")
+    assert(mm.OtherAddon() == nil and mm.OtherAddon(true) == "SexyMap" and St.GateReason(page) == nil, "no gate after the choice")
+    o.beside = false
+    S.loaded.SexyMap = nil
+    -- ElvUI counts only while its own minimap is on.
+    S.loaded.ElvUI = true
+    local oldElv = rawget(_G, "ElvUI")
+    ElvUI = { { private = { general = { minimap = { enable = false } } } } }
+    assert(mm.OtherAddon() == nil, "ElvUI with its minimap off does not take over")
+    ElvUI[1].private.general.minimap.enable = true
+    assert(mm.OtherAddon() == "ElvUI", "ElvUI's minimap takes over")
+    ElvUI = oldElv
+    S.loaded.ElvUI = nil
+    Minimap.SetMaskTexture = oldMask
+    mm.started, mm.yielded = true, nil
+end)
+
+test("minimap review 4 and 6: protected pins, filter only for cropped shapes and a visible map", function()
+    local o, mm, Pins = ns.Config:Get("minimap"), ns:GetModule("Minimap"), ns.MinimapPins
+    local oldShape, oldGC, oldVis = o.shape, Minimap.GetChildren, Minimap.IsVisible
+    function Minimap:GetHeight() return 200 end
+    function Minimap:GetWidth() return 200 end
+    function Minimap:GetCenter() return 100, 100 end
+    local visible, walks = true, 0
+    function Minimap:IsVisible() return visible end
+    local function pin(protected)
+        local p = CreateFrame("Button")
+        p.protected = protected
+        function p:GetWidth() return 16 end
+        function p:GetHeight() return 16 end
+        p.points = { { "CENTER", Minimap, "CENTER", 0, 95 } }  -- HereBeDragons style, outside a 16:9 band
+        return p
+    end
+    local free, secure = pin(false), pin(true)
+    function Minimap:GetChildren() walks = walks + 1 return free, secure end
+    o.shape = "square"
+    mm:Apply()
+    assert(not Pins.Polling(), "square map: no poll")
+    o.shape = "169"
+    mm:Apply()
+    assert(Pins.Polling(), "cropped shape: the poll runs")
+    -- In combat a protected pin is not touched at all; the free one is hidden as before.
+    S.inCombat = true
+    Pins.Filter()
+    assert(free.alpha == 0 and free.shown == false, "free pin hidden")
+    assert(secure.alpha == nil and secure.shown == true, "protected pin untouched in combat")
+    -- Out of combat it becomes invisible, but is never hidden: its owner's Show in combat would
+    -- make a hook call Hide on a protected frame.
+    S.inCombat = false
+    Pins.Filter()
+    assert(secure.alpha == 0 and secure.shown == true, "protected pin: alpha only")
+    S.inCombat = true
+    secure:Show()
+    free:Show()
+    assert(secure.shown == true and free.shown == false, "Show in combat: only the free pin is hidden again")
+    S.inCombat = false
+    -- A hidden map is not walked.
+    visible, walks = false, 0
+    Pins.Filter()
+    assert(walks == 0, "map not visible: nothing walked")
+    visible = true
+    o.shape = oldShape
+    mm:Apply()
+    assert(free.alpha == 1 and free.shown == true and secure.alpha == 1, "square again: pins back")
+    Minimap.GetChildren, Minimap.IsVisible = oldGC, oldVis
+end)
+
+test("minimap review 5: hidden means no mouse; battlegrounds, arenas, scenarios and delves", function()
+    local o, mm, V = ns.Config:Get("minimap"), ns:GetModule("Minimap"), ns.MinimapVisibility
+    local box = ns.MinimapTakeover:Holder() or MinimapCluster
+    local oldGC = Minimap.GetChildren
+    local kid, secure = CreateFrame("Button", nil, Minimap), CreateFrame("Button", nil, Minimap)
+    secure.protected = true
+    function Minimap:GetChildren() return kid, secure end
+    o.combatMode = "hide"
+    -- At PLAYER_REGEN_DISABLED the lock is not on yet: the map goes at once, with its mouse.
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_DISABLED")
+    assert(box.alpha == 0 and V.hidden, "hidden for the fight")
+    assert(not Minimap:IsMouseEnabled() and not kid:IsMouseEnabled() and not Minimap:IsMouseWheelEnabled(),
+        "no clicks, no pings, no wheel while hidden")
+    assert(not secure:IsMouseEnabled(), "before the lock a protected child goes too")
+    S.inCombat = true
+    S.fire("PLAYER_REGEN_ENABLED")   -- still locked while the event runs in this stub
+    S.inCombat = false
+    S.runTimers(true)
+    S.fire("PLAYER_REGEN_ENABLED")
+    S.runTimers(true)
+    assert(box.alpha == 1 and Minimap:IsMouseEnabled() and kid:IsMouseEnabled() and secure:IsMouseEnabled(),
+        "after the fight: visible, mouse back")
+    assert(Minimap:IsMouseWheelEnabled() == (o.wheelZoom ~= false), "wheel as the setting says")
+    -- In combat a protected child is skipped (the game would block the call).
+    S.inCombat = true
+    V.Apply()
+    assert(box.alpha == 0 and not kid:IsMouseEnabled() and secure:IsMouseEnabled(), "protected child skipped in combat")
+    S.inCombat = false
+    V.Apply()
+    o.combatMode = "none"
+    -- Kinds of instances, each with its own setting.
+    o.instanceMode, o.pvpMode, o.scenarioMode, o.combatAlpha = "none", "hide", "fade", 0.4
+    for kind, want in pairs({ party = 1, raid = 1, pvp = 0, arena = 0, scenario = 0.4 }) do
+        S.instance = { kind = kind }
+        V.Apply()
+        assert(box.alpha == want, kind .. ": alpha " .. tostring(box.alpha))
+        assert(Minimap:IsMouseEnabled() == (want ~= 0), kind .. ": mouse")
+    end
+    -- A secret kind is not compared.
+    local oldIn = IsInInstance
+    IsInInstance = function() return true, S.secret("kind", "string") end
+    V.Apply()
+    assert(box.alpha == 1, "secret instance kind: left alone")
+    IsInInstance = oldIn
+    S.instance = nil
+    o.pvpMode, o.scenarioMode, o.combatAlpha = "none", "none", 0.3
+    V.Apply()
+    assert(box.alpha == 1 and not V.MouseOff(), "outside: normal")
+    Minimap.GetChildren = oldGC
+end)
+
+test("minimap review 7 to 10: icon size after Edit Mode, hybrid mask, clock, one line of coordinates", function()
+    local o, mm, X = ns.Config:Get("minimap"), ns:GetModule("Minimap"), ns.MinimapExtras
+    -- 7: Edit Mode writes its own icon size when it applies a layout; BoroUI's comes back after it.
+    local iconK
+    function Minimap:SetIconScale(k) iconK = k end
+    o.iconScale = 1.3
+    mm:Apply()
+    assert(iconK == 1.3, "icon size set")
+    iconK = 1   -- Edit Mode (MinimapCluster:SetIconScale)
+    S.fire("EDIT_MODE_LAYOUTS_UPDATED")
+    S.runTimers(true)
+    assert(iconK == 1.3, "set again after Edit Mode applied its layout")
+    o.iconScale = 1
+    mm:Apply()
+    assert(iconK == 1, "100 %: set once")
+    iconK = 0.8   -- Edit Mode's own value
+    mm:Apply()
+    assert(iconK == 0.8, "at 100 % Edit Mode's value is not overwritten")
+    Minimap.SetIconScale = nil
+    -- 8: the hybrid map's round mask gets the texture of BoroUI's shape when its addon loads.
+    local oldH = rawget(_G, "HybridMinimap")
+    HybridMinimap = CreateFrame("Frame", nil, Minimap)
+    HybridMinimap.CircleMask = CreateFrame("Frame"):CreateTexture()
+    HybridMinimap.MapCanvas = {}
+    S.fire("ADDON_LOADED", "Blizzard_HybridMinimap")
+    assert(HybridMinimap.CircleMask.texture == ns.Theme.minimapShape[o.shape].mask, "hybrid map masked like the map")
+    assert(next(HybridMinimap.MapCanvas) == nil, "nothing written into Blizzard's canvas")
+    local shape0 = o.shape
+    o.shape = "43"
+    mm:Apply()
+    assert(HybridMinimap.CircleMask.texture == ns.Theme.minimapShape["43"].mask, "mask follows the shape")
+    o.shape = shape0
+    mm:Apply()
+    HybridMinimap = oldH
+    -- 9: the time manager's own toggles keep its copy, check boxes and CVar together.
+    local copy, toggles = false, 0
+    S.cvars.timeMgrUseMilitaryTime = "0"
+    TimeManager_ToggleTimeFormat = function()
+        toggles = toggles + 1
+        copy = not copy
+        S.cvars.timeMgrUseMilitaryTime = copy and "1" or "0"
+    end
+    mm:SetClock("military", true)
+    assert(toggles == 1 and copy and mm:GetClock("military"), "through the time manager's toggle")
+    mm:SetClock("military", true)
+    assert(toggles == 1, "already set: no toggle")
+    mm:SetClock("military", false)
+    assert(toggles == 2 and not copy and not mm:GetClock("military"), "and back")
+    TimeManager_ToggleTimeFormat = nil
+    mm:SetClock("local", true)   -- time manager not loaded: the CVar, its frame reads it on load
+    assert(S.cvars.timeMgrUseLocalTime == "1" and mm:GetClock("local"))
+    mm:SetClock("local", false)
+    -- 10: BoroUI's coordinates on = Blizzard's line off; switching BoroUI's off changes nothing.
+    S.cvars.minimapShowPlayerCoords = "1"
+    o.coords = true
+    mm:Apply()
+    assert(S.cvars.minimapShowPlayerCoords == "0", "Blizzard's coordinates off while BoroUI's show")
+    o.coords = false
+    mm:Apply()
+    assert(S.cvars.minimapShowPlayerCoords == "0", "not switched back")
+    S.cvars.minimapShowPlayerCoords = "1"   -- the player's own choice
+    mm:Apply()
+    assert(S.cvars.minimapShowPlayerCoords == "1", "BoroUI's coordinates off: Blizzard's setting is left alone")
+    S.cvars.minimapShowPlayerCoords = nil
+end)
+
+test("minimap review 3, 11 and 12: Blizzard's header, expansion and event buttons, one tray layout", function()
+    local o, mm, X, ML = ns.Config:Get("minimap"), ns:GetModule("Minimap"), ns.MinimapExtras, ns.MinimapLook
+    -- 11: both buttons in a corner of the card, side by side, kept there.
+    local oldL, oldB = rawget(_G, "ExpansionLandingPageMinimapButton"), rawget(_G, "MinimapBackdrop")
+    MinimapBackdrop = CreateFrame("Frame", "MinimapBackdrop", Minimap)
+    local land = CreateFrame("Button", "ExpansionLandingPageMinimapButton", MinimapBackdrop)
+    land:SetSize(53, 53)
+    local clicked = 0
+    land:SetScript("OnClick", function() clicked = clicked + 1 end)
+    local event = CreateFrame("Button", nil, MinimapBackdrop)
+    event:SetSize(42, 42)
+    MinimapBackdrop.ExternalEventURLButton = event
+    o.extraPos = "BOTTOMLEFT"
+    mm:Apply()
+    local size, inset = ML.SlotSize() + 10, ML.Rim() + 4
+    local lp, ep = land.points[1], event.points[1]
+    assert(lp[1] == "BOTTOMLEFT" and lp[2] == mm.border and math.abs(land.scale - size / 53) < 0.001, "expansion button in the corner")
+    assert(ep[2] == mm.border and math.abs(ep[4] * event.scale - (inset + size + 3)) < 0.01, "event button beside it")
+    land:ClearAllPoints()
+    land:SetPoint("TOPLEFT", MinimapBackdrop, "TOPLEFT", -3, -150)   -- Blizzard anchors it again
+    assert(land.points[1][2] == mm.border, "held in the corner")
+    o.extraPos = "TOPRIGHT"
+    mm:Apply()
+    assert(land.points[1][1] == "TOPRIGHT" and land.points[1][4] < 0 and land.points[1][5] < 0, "corner follows the setting")
+    land.scripts.OnClick(land)
+    assert(clicked == 1 and land:GetParent() == MinimapBackdrop, "still Blizzard's button: its click and parent")
+    o.show.landing = false
+    mm:Apply()
+    assert(not land:IsShown() and event:IsShown(), "switch hides the expansion button only")
+    land:Show()
+    assert(not land:IsShown(), "and keeps it hidden")
+    o.show.landing = true
+    o.extraPos = "BOTTOMLEFT"
+    mm:Apply()
+    assert(land:IsShown(), "back")
+    ExpansionLandingPageMinimapButton, MinimapBackdrop = oldL, oldB
+    -- 3: without the own frame Blizzard's header plate and banner step back for BoroUI's.
+    local T = ns.MinimapTakeover
+    local oldActive = T.Active
+    T.Active = function() return false end
+    MinimapCluster.BorderTop, MinimapCluster.InstanceDifficulty = CreateFrame("Frame"), CreateFrame("Frame")
+    X.BlizzardHeader()
+    assert(MinimapCluster.BorderTop.alpha == 0, "Blizzard's header plate hidden under BoroUI's band")
+    assert(MinimapCluster.InstanceDifficulty.alpha == 0 and not MinimapCluster.InstanceDifficulty:IsMouseEnabled(),
+        "Blizzard's banner off while BoroUI's difficulty field is on")
+    ns.MinimapFields.SetPlace("difficulty", "off")
+    X.BlizzardHeader()
+    assert(MinimapCluster.InstanceDifficulty.alpha == 1, "field off: Blizzard's banner again")
+    ns.MinimapFields.SetPlace("difficulty", "badge")
+    T.Active = oldActive
+    MinimapCluster.BorderTop, MinimapCluster.InstanceDifficulty = nil, nil
+    -- 12: in combat any number of foreign SetPoints queues one layout.
+    local icon = CreateFrame("Button", "LibDBIcon10_Review")
+    icon.parent = Minimap
+    ns.MinimapTray:Add(icon)
+    S.inCombat = true
+    local before = ns.Combat:Pending()
+    for i = 1, 6 do icon:SetPoint("CENTER", Minimap, "CENTER", 80, i) end
+    assert(ns.Combat:Pending() == before + 1, "one queued layout, got " .. (ns.Combat:Pending() - before))
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(icon.points[1][2] == BorometerAddonTray, "laid out after the fight")
+    icon:SetPoint("CENTER", Minimap, "CENTER", 80, 0)
+    assert(icon.points[1][2] == BorometerAddonTray and ns.Combat:Pending() == 0, "out of combat: at once")
 end)
 
 test("every text shown in English has a translation", function()

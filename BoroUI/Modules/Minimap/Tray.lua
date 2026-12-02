@@ -9,8 +9,9 @@ local L = ns.L
 -- re-place them after their own SetPoint (LibDBIcon re-anchors on refresh or drag). Nothing else in
 -- them is changed.
 -- Right-click: Blizzard's OnMouseUp pings on any button, so the script is replaced by one that
--- opens the tray on the right button and passes every other click to Blizzard's handler (as
--- ElvUI and SexyMap do; Minimap is not protected). Tested 30.11.2026: a mere hook still pinged.
+-- opens the tray on the right button and passes every other click to Blizzard's handler (Minimap
+-- is not protected; tested 30.11.2026: a mere hook still pinged). The one replaced script lives in
+-- Extras.lua (HookClicks), together with the middle click.
 local Tray = {}
 ns.MinimapTray = Tray
 local Theme = ns.Theme
@@ -22,7 +23,7 @@ local GAP, RIM, SIDE = 4, 3, 8
 -- Columns and button size from the minimap settings (trayColumns, traySize).
 local function COLS() return math.max(2, math.min(10, ns.Config:Get("minimap").trayColumns or 5)) end
 local function SIZE() return math.max(20, math.min(44, ns.Config:Get("minimap").traySize or 30)) end
-local function HEAD() return math.max(18, math.min(40, ns.Config:Get("minimap").headHeight or 24)) end
+local function HEAD() return ns.MinimapLook.HeadHeight() end
 -- Top of the grid: rim, band, seam and a little air.
 local function TOP() return RIM + HEAD() + 1 + 7 end
 -- Named Blizzard children of Minimap/MinimapBackdrop (Forever 1.60.1) and Borometer's own.
@@ -64,10 +65,30 @@ local function layout()
     empty:SetShown(#shown == 0)
 end
 
+-- One layout, however many asked for it: in combat every foreign SetPoint (LibDBIcon refreshes,
+-- drags) used to queue its own layout in Combat:Defer (code review 02.12.2026); now the first
+-- one queues and the rest wait for it.
+local queued = false
+local function runLayout()
+    queued = false
+    if frame then layout() end
+end
+local function requestLayout()
+    if queued or not frame then return end
+    if InCombatLockdown() then
+        queued = true
+        ns.Combat:Defer(runLayout)
+    else
+        layout()
+    end
+end
+Tray.RequestLayout = requestLayout
+function Tray:Ready() return frame ~= nil end
+
 -- After the owner's own SetPoint (LibDBIcon refresh, drag), put the button back into the grid.
 local function keep(b)
     if placing or not frame then return end
-    ns.Combat:Defer(layout)
+    requestLayout()
 end
 
 -- Square mark like an item slot: LibDBIcon's border ring and round background hidden, icon cropped.
@@ -132,7 +153,7 @@ function Tray:Add(b)
     hooksecurefunc(b, "SetPoint", keep)
     b:HookScript("OnShow", keep)
     b:HookScript("OnHide", keep)
-    ns.Combat:Defer(layout)
+    requestLayout()
 end
 
 -- LibDBIcon keeps its buttons in lib.objects (name -> button); other buttons are matched by name.
@@ -163,7 +184,7 @@ end
 
 -- After a change of columns or size in the settings.
 function Tray:Relayout()
-    if frame then ns.Combat:Defer(layout) end
+    requestLayout()
 end
 
 function Tray:Toggle()
@@ -230,14 +251,7 @@ function Tray:Start(anchor)
         if check then ns.Scheduler:Cancel(check) check = nil end
     end)
 
-    local blizzard = Minimap:GetScript("OnMouseUp")
-    Minimap:SetScript("OnMouseUp", function(self, button, ...)
-        if button == "RightButton" then
-            Tray:Toggle()
-        elseif blizzard then
-            blizzard(self, button, ...)
-        end
-    end)
+    if ns.MinimapExtras then ns.MinimapExtras.HookClicks() end
     local lib = LibStub and LibStub("LibDBIcon-1.0", true)
     if lib and type(lib.RegisterCallback) == "function" then
         lib.RegisterCallback(Tray, "LibDBIcon_IconCreated", function(_, b) Tray:Add(b) end)

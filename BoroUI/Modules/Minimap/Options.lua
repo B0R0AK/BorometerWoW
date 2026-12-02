@@ -21,6 +21,7 @@ local function apply()
     local m = ns:GetModule("Minimap")
     if m and m.Apply and m:IsEnabled() then m:Apply() end
 end
+Options.Apply = apply
 
 local function getter(k) return function() return cfg()[k] end end
 local function setter(k) return function(v) cfg()[k] = v end end
@@ -47,6 +48,9 @@ local function reloadCheck(s, key, label)
     function c:Refresh() self:Refresh0(cfg()[key] ~= start and ns.L("nach /reload") or nil) end
     return c
 end
+
+local CORNERS = { { "TOPLEFT", "Oben links" }, { "TOPRIGHT", "Oben rechts" }, { "BOTTOMLEFT", "Unten links" },
+    { "BOTTOMRIGHT", "Unten rechts" } }
 
 local function build()
     local UI = ns.UI
@@ -133,9 +137,13 @@ local function build()
         getter("headButtons"), setter("headButtons"), apply))
     s.row("Größe", UI.Stepper(f, getter("headItemScale"), setter("headItemScale"), 0.6, 1.6, 0.05, pct, apply))
     s.section("Post und Handwerk", "Das Symbol für neue Post und Handwerksaufträge")
-    s.row("Ecke", UI.Choice(f, { { "TOPLEFT", "Oben links" }, { "TOPRIGHT", "Oben rechts" },
-        { "BOTTOMLEFT", "Unten links" }, { "BOTTOMRIGHT", "Unten rechts" } }, getter("indicatorPos"),
-        setter("indicatorPos"), apply))
+    s.row("Ecke", UI.Choice(f, CORNERS, getter("indicatorPos"), setter("indicatorPos"), apply))
+    -- Blizzard's expansion button (both clients) and event button (Forever): where the client
+    -- has neither, the card has only its corner setting.
+    s.section("Erweiterung und Ereignis", "Blizzards Knöpfe für die Erweiterungsübersicht und laufende Ereignisse")
+    showCheck(s, "landing", "Erweiterungsknopf zeigen")
+    showCheck(s, "event", "Ereignisknopf zeigen")
+    s.row("Ecke", UI.Choice(f, CORNERS, getter("extraPos"), setter("extraPos"), apply))
     s.section("BoroUI-Knopf", "Öffnet die Einstellungen; ziehen verschiebt ihn am Rand der Karte")
     s.check("BoroUI-Knopf auf der Karte", function() return cfg().button ~= false end,
         function(v) cfg().button = v end, function() if ns.MinimapButton then ns.MinimapButton:Apply() end end)
@@ -158,12 +166,18 @@ local function build()
         function(v) return v == 0 and L("Aus") or ("%d\194\160s"):format(v) end, apply))
     s.check("Zoomen mit dem Mausrad", getter("wheelZoom"), setter("wheelZoom"), apply)
     s.check("Koordinaten unten auf der Karte", getter("coords"), setter("coords"), apply)
-    s.section("Kampf und Instanzen", "Die Karte abdunkeln oder ausblenden")
+    s.section("Kampf und Instanzen", "Die Karte abdunkeln oder ausblenden; ausgeblendet nimmt sie auch keine Klicks an")
     local function situ() if mm.SituationAlpha then mm.SituationAlpha() end end
     local MODES = { { "none", "Normal" }, { "fade", "Abdunkeln" }, { "hide", "Ausblenden" } }
     s.row("Im Kampf", UI.Choice(f, MODES, getter("combatMode"), setter("combatMode"), situ))
     s.row("In Dungeons und Raids", UI.Choice(f, MODES, getter("instanceMode"), setter("instanceMode"), situ))
+    s.row("In Schlachtfeldern und Arenen", UI.Choice(f, MODES, getter("pvpMode"), setter("pvpMode"), situ))
+    s.row("In Szenarien und Tiefen", UI.Choice(f, MODES, getter("scenarioMode"), setter("scenarioMode"), situ))
     s.row("Abgedunkelt", UI.Stepper(f, getter("combatAlpha"), setter("combatAlpha"), 0.1, 0.9, 0.05, pct, situ))
+    -- Another minimap addon (SexyMap, BasicMinimap, ElvUI's minimap): BoroUI's module stands back
+    -- unless this is on (the gate's "Trotzdem anzeigen" sets it).
+    s.section("Andere Minimap-Addons", "Ist SexyMap, BasicMinimap oder ElvUIs Minimap geladen, lässt BoroUI die Karte in Ruhe")
+    reloadCheck(s, "beside", "Trotzdem BoroUIs Minimap verwenden")
 
     return Head.Finish(s, f, Options.area)
 end

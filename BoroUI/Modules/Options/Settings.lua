@@ -378,6 +378,10 @@ PAGES = {
     { "minimap", "Minimap", "Form und Größe, Kopfleiste, Knöpfe, Zoom",
         function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end,
         module = "Minimap", addons = { "SexyMap", "BasicMinimap", "ElvUI" },
+        -- The module itself stands back for these (Minimap.lua, OtherAddon): the gate asks it,
+        -- and "Trotzdem anzeigen" is remembered and starts the module.
+        takenBy = function() local m = ns:GetModule("Minimap") return m and m.OtherAddon and m.OtherAddon() end,
+        anyway = function() local m = ns:GetModule("Minimap") if m and m.ShowBeside then m.ShowBeside() end end,
         areaOf = function(id) return ns.MinimapOptions and ns.MinimapOptions.AreaOf(id) end },
     -- World map (redesign 02.12.2026): Options/WorldMapPage.lua.
     { "worldmap", "Weltkarte", "Dungeon-Eingänge und Wege in andere Gebiete",
@@ -480,6 +484,7 @@ end
 Settings.AddonTitle = addonTitle
 -- The addon that takes over a page (its entry's `addons`), or nil; the page "Module" names it too.
 function Settings.TakenBy(p)
+    if p.takenBy then return p.takenBy() or nil end
     for _, a in ipairs(p.addons or {}) do
         if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(a) then
             -- Questie only takes over while its own tracker is on.
@@ -531,7 +536,12 @@ local function showGate(p, reason, addon)
         gate.onA = function() ns.Config:SetModuleEnabled(p.module, false) ns.UI.AskReload() end
     end
     gate.b:SetText(L("Trotzdem anzeigen"))
-    gate.onB = function() shownAnyway[p[1]] = true Settings:Open(p[1]) end
+    gate.onB = function()
+        shownAnyway[p[1]] = true
+        -- A module that stood back for the other addon takes its part up again.
+        if reason == "addon" and p.anyway then p.anyway() end
+        Settings:Open(p[1])
+    end
     local th = math.max(20, gate.text:GetStringHeight() or 20)
     gate.a:ClearAllPoints()
     gate.a:SetPoint("TOPLEFT", 16, -40 - th - 16)

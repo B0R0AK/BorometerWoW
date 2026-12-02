@@ -836,3 +836,22 @@ function GetWorldElapsedTime(id)
     return 0, 0, 0
 end
 
+
+-- Instances (minimap: difficulty field, visibility by kind of instance). S.instance = nil outside,
+-- else { name, kind, diffID, diffName, max, size, heroic, challenge, showHeroic, showMythic, lfr }.
+function IsInInstance()
+    local i = S.instance
+    if i then return true, i.kind end
+    return false, "none"
+end
+function GetInstanceInfo()
+    local i = S.instance
+    if not i then return "Azeroth", "none", 0, "", 0, 0, false, 0, 0 end
+    return i.name, i.kind, i.diffID, i.diffName, i.max, 0, false, 1, i.size
+end
+function GetDifficultyInfo(id)
+    local i = S.instance
+    if not i or i.diffID ~= id then return nil end
+    return i.diffName, i.kind, i.heroic or false, i.challenge or false, i.showHeroic or false, i.showMythic or false,
+        nil, i.lfr or false, 1, i.max
+end

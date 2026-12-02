@@ -27,7 +27,7 @@ ns.Config:Register("minimap", {
     shape = "square",  -- square | 43 | 169 | 21 | 219
     shapeMode = "mask", -- only mask; "size" was removed after the test (see sizeMode)
     show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true,
-        diel = true },
+        diel = true, landing = true, event = true },
     -- Added 30.11.2026 (wish: place the buttons, hide in combat):
     headPos = "top",        -- top | bottom (the head band above or below the map)
     headMirror = false,     -- tracking and zone right, clock, compartment, calendar left
@@ -49,10 +49,25 @@ ns.Config:Register("minimap", {
     surface = "card",       -- card | head (the band as its own plate) | glass | none
     rim = 3,                -- px between card edge and map; the corners follow it (Look.Radius)
     textEdge = "all",       -- outline of zone name, clock, coordinates: a key of Look.OUTLINE_LIST or "all"
+    -- Added 02.12.2026 (code review, gaps against Blizzard's minimap, comfort):
+    beside = false,         -- stay active although another minimap addon is loaded ("Trotzdem anzeigen")
+    pvpMode = "none",       -- none | fade | hide in battlegrounds and arenas
+    scenarioMode = "none",  -- none | fade | hide in scenarios and delves
+    hover = "off",          -- off | all (the map shows under the pointer) | bars (only head and foot)
+    middleClick = "ping",   -- ping (Blizzard) | tracking | calendar | map | none
+    extraPos = "BOTTOMLEFT", -- corner of the expansion and event buttons
+    zoneSub = "off",        -- sub zone: off | line (second, quiet line) | tip (in the tooltip)
+    -- Info fields (Fields.lua): place per field (off | head | foot; the difficulty also "badge")
+    -- and their order; a field without an entry has its own default.
+    fieldPos = { difficulty = "badge" },
+    fieldOrder = {},
+    difficultyPos = "TOP",  -- place of the difficulty badge on the map (a corner or TOP)
+    latencyKind = "world",  -- world | home | both
+    resetKind = "daily",    -- daily | weekly
 })
 
 -- Head band of the map card (tracking, zone, clock, calendar, compartment); height from settings.
-local function HEAD() return math.max(18, math.min(40, ns.Config:Get("minimap").headHeight or 24)) end
+local function HEAD() return ns.MinimapLook.HeadHeight() end
 
 local border
 -- Defined further down, used by M:Apply.
@@ -96,15 +111,23 @@ local MLook = ns.MinimapLook
 -- The head band above or below the map (setting headPos).
 function M.AnchorHead()
     if not border then return end
-    if not head then MLook.Anchor(M) return end
     local rim = MLook.Rim()
-    head:ClearAllPoints()
-    if ns.Config:Get("minimap").headPos == "bottom" then
-        head:SetPoint("TOPLEFT", border, "BOTTOMLEFT", rim, rim - 1)
-        head:SetPoint("TOPRIGHT", border, "BOTTOMRIGHT", -rim, rim - 1)
-    else
-        head:SetPoint("BOTTOMLEFT", border, "TOPLEFT", rim, -rim + 1)
-        head:SetPoint("BOTTOMRIGHT", border, "TOPRIGHT", -rim, -rim + 1)
+    local below = ns.Config:Get("minimap").headPos == "bottom"
+    -- A band under the map (true) or above it; the foot bar takes the side the head leaves.
+    local function put(f, under)
+        f:ClearAllPoints()
+        if under then
+            f:SetPoint("TOPLEFT", border, "BOTTOMLEFT", rim, rim - 1)
+            f:SetPoint("TOPRIGHT", border, "BOTTOMRIGHT", -rim, rim - 1)
+        else
+            f:SetPoint("BOTTOMLEFT", border, "TOPLEFT", rim, -rim + 1)
+            f:SetPoint("BOTTOMRIGHT", border, "TOPRIGHT", -rim, -rim + 1)
+        end
+    end
+    if head then put(head, below) end
+    if M.foot then
+        M.foot:SetHeight(HEAD())
+        put(M.foot, not below)
     end
     MLook.Anchor(M)
 end
@@ -128,8 +151,24 @@ local function buildBorder()
     end
     MLook.Build(M)
     M.AnchorHead()
-    if not head then MLook.Anchor(M) end
 end
+
+-- The foot bar of the info fields (Fields.lua), on the side of the map the head band leaves
+-- free. Built when a field first wants it; hidden while no field stands in it.
+function M.EnsureFoot()
+    if M.foot or not border then return M.foot end
+    local takeover = ns.MinimapTakeover and ns.MinimapTakeover:Holder()
+    local parent = takeover or MinimapCluster or UIParent
+    local foot = CreateFrame("Frame", nil, parent)
+    foot:SetHeight(HEAD())
+    foot:SetFrameLevel(parent:GetFrameLevel())
+    foot:Hide()
+    M.foot = foot
+    M.footStep = Theme:Plate(foot, { fill = C.pitch, alpha = 0.45, ring = false, base = 3 })
+    return foot
+end
+-- Height the bands take above or below the map (with their one-pixel seam).
+local function bandExtra(f) return f and f:IsShown() and HEAD() + 1 or 0 end
 
 -- Head band: [tracking] Zone name ........ clock [compartment] [calendar]. These frames are
 -- children of MinimapCluster (an Edit Mode system) but not the system itself; Blizzard re-anchors
@@ -282,364 +321,18 @@ local function arrowInset()
 end
 M.ArrowInset = arrowInset
 
--- Addon pins (HereBeDragons: Foreverwisp, quest and gathering addons) are placed within the whole
--- square of the Minimap; the mask does not cut frames, so on 4:3 and 16:9 they stood out over the
--- card in the cropped stripes (tested 30.11.2026, Foreverwisp). A light poll (0.2 s, only while
--- the map is shown and the shape is wide) sets alpha 0 on pins whose centre lies outside the
--- visible band and gives it back once they are inside. Pins are: HereBeDragons' own list, small
--- foreign children of the Minimap, and small children of foreign containers on the Minimap (the
--- first version only looked at direct children and set alpha once; the pin still showed,
--- 30.11.2026). A hook keeps alpha 0 when the owner sets it again. Only alpha is touched, and only
--- on frames this hid; Blizzard's and Borometer's frames are skipped.
-local PIN_MAX = 64
-local pinHidden = setmetatable({}, { __mode = "k" })
-local pinHooked = setmetatable({}, { __mode = "k" })
-local pinPoll
-local pinBusy = false
-
-local OWN = { "^Minimap", "^Borometer", "^LibDBIcon", "^GameTime", "^TimeManager", "^QueueStatus",
-    "^ExpansionLandingPage", "^AddonCompartment" }
-
-local function foreignFrame(child)
-    if child == border or child == Minimap.ZoomIn or child == Minimap.ZoomOut or child == Minimap.ZoomHitArea then
-        return false
-    end
-    local name = child.GetName and child:GetName()
-    if type(name) == "string" then
-        for _, pat in ipairs(OWN) do
-            if name:find(pat) then return false end
-        end
-    end
-    return true
-end
-
--- Pins are small against the map (a fixed 64 missed pins on a large, scaled map); compared in
--- screen units, so a pin with its own scale counts right.
-local function small(f)
-    local ratio = (f:GetEffectiveScale() or 1) / (Minimap:GetEffectiveScale() or 1)
-    local limit = math.max(PIN_MAX, (Minimap:GetWidth() or 0) * 0.3)
-    return (f:GetWidth() or 0) * ratio <= limit and (f:GetHeight() or 0) * ratio <= limit
-end
-
-local function addCandidate(child, out)
-    if not foreignFrame(child) then return end
-    -- Zygor's waypoint markers count whatever their size (their arrow can make them larger than
-    -- a pin; they are clamped into the band, not hidden; checkPin).
-    local okN, cname = pcall(child.GetName, child)
-    if okN and type(cname) == "string" and cname:find("^ZGVMarker") then
-        out[child] = true
-        return
-    end
-    if small(child) then
-        out[child] = true
-    else
-        for _, sub in ipairs({ child:GetChildren() }) do
-            if small(sub) then out[sub] = true end
-        end
-    end
-end
-
-local function pinCandidates(out)
-    for _, child in ipairs({ Minimap:GetChildren() }) do
-        pcall(addCandidate, child, out)
-    end
-    local hbd = LibStub and LibStub("HereBeDragons-Pins-2.0", true)
-    if hbd and type(hbd.minimapPins) == "table" then
-        for pin in pairs(hbd.minimapPins) do
-            if type(pin) == "table" and pin.GetCenter then out[pin] = true end
-        end
-    end
-    for pin in pairs(pinHidden) do out[pin] = true end
-    return out
-end
-
--- A pin and its own textures go to alpha 0: an alpha animation on the pin (Foreverwisp's edge
--- marker pulses) overrides the frame's alpha without SetAlpha, so the hook alone did not hold it
--- (30.11.2026); textures at 0 stay invisible under such an animation, and an animation on a
--- texture stays invisible under the frame at 0. Old texture alphas come back with the pin.
-local regionAlpha = setmetatable({}, { __mode = "k" })
-local ignoredAlpha = setmetatable({}, { __mode = "k" })  -- textures that ignored their pin's alpha
-
-local function keepHidden(self)
-    if pinBusy or not (pinHidden[self] or regionAlpha[self]) then return end
-    pinBusy = true
-    self:SetAlpha(0)
-    pinBusy = false
-end
-
--- Pins that BoroUI hid with Hide() (not only alpha): Questie draws some icons in a way alpha does
--- not reach (tested 01.12.2026: QuestieFrame922 at alpha 0 with its texture at 0 still showed an
--- envelope over the head band). While hidden, a Show from the owner is undone; a Hide from the
--- owner means the owner wants it gone, so it is not shown again by BoroUI.
-local pinOff = setmetatable({}, { __mode = "k" })
-local visHooked = setmetatable({}, { __mode = "k" })
-local function keepOff(self)
-    if pinBusy or not pinHidden[self] then return end
-    pinBusy = true
-    self:Hide()
-    pinBusy = false
-end
-local function ownerHid(self)
-    if pinBusy then return end
-    pinOff[self] = nil
-end
-
-local function hidePin(pin)
-    if not pinHooked[pin] and type(pin.SetAlpha) == "function" then
-        pinHooked[pin] = true
-        hooksecurefunc(pin, "SetAlpha", keepHidden)
-    end
-    if not visHooked[pin] and type(pin.Show) == "function" and type(pin.Hide) == "function" then
-        visHooked[pin] = true
-        hooksecurefunc(pin, "Show", keepOff)
-        hooksecurefunc(pin, "Hide", ownerHid)
-    end
-    pinHidden[pin] = true
-    pinBusy = true
-    -- Hide() only for pins whose place is known from their anchor (CENTER on the minimap): their
-    -- position stays readable while hidden. Others are measured on screen and only go to alpha 0,
-    -- or they could never come back.
-    local okP, p, rel = pcall(pin.GetPoint, pin, 1)
-    if pin:IsShown() and okP and p == "CENTER" and rel == Minimap then
-        pinOff[pin] = true
-        pin:Hide()
-    end
-    pin:SetAlpha(0)
-    for _, r in ipairs({ pin:GetRegions() }) do
-        if type(r.SetAlpha) == "function" and type(r.GetAlpha) == "function" then
-            if regionAlpha[r] == nil then
-                regionAlpha[r] = r:GetAlpha() or 1
-                if not pinHooked[r] then
-                    pinHooked[r] = true
-                    hooksecurefunc(r, "SetAlpha", keepHidden)
-                end
-            end
-            r:SetAlpha(0)
-            -- A texture that ignores its frame's alpha stays visible under a frame at 0 (Questie's
-            -- pins; tested 01.12.2026: QuestieFrame922 was "hidden" at alpha 0 and still drawn).
-            if type(r.SetIgnoreParentAlpha) == "function" and type(r.IsIgnoringParentAlpha) == "function"
-                and r:IsIgnoringParentAlpha() then
-                ignoredAlpha[r] = true
-                r:SetIgnoreParentAlpha(false)
-            end
-        end
-    end
-    pinBusy = false
-end
-
-local function showPin(pin)
-    pinHidden[pin] = nil
-    pin:SetAlpha(1)
-    if pinOff[pin] then
-        pinOff[pin] = nil
-        pinBusy = true
-        pin:Show()
-        pinBusy = false
-    end
-    for _, r in ipairs({ pin:GetRegions() }) do
-        local a = regionAlpha[r]
-        if a ~= nil then
-            regionAlpha[r] = nil
-            r:SetAlpha(a)
-        end
-        if ignoredAlpha[r] then
-            ignoredAlpha[r] = nil
-            r:SetIgnoreParentAlpha(true)
-        end
-    end
-end
-
--- A pin's own scale against the minimap's (offsets in SetPoint count in the pin's units).
-local function pinScale(pin)
-    local ok, a = pcall(pin.GetEffectiveScale, pin)
-    local b = Minimap:GetEffectiveScale()
-    if not ok or type(a) ~= "number" or not b or b == 0 then return 1 end
-    return a / b
-end
-
--- Half a pin's height in minimap units: a pin counts as outside as soon as its edge leaves the
--- band (tested 01.12.2026: a 40 px edge marker with its centre just inside drew its envelope in
--- the head band).
-local function halfHeight(pin)
-    local ok, h = pcall(pin.GetHeight, pin)
-    if not ok or type(h) ~= "number" then return 0 end
-    return h / 2 * pinScale(pin)
-end
-
-local function outside(pin, my, ms, band)
-    if not pin:IsShown() and not pinOff[pin] then return false end
-    -- Pins placed by HereBeDragons (Questie, Zygor, TomTom) hang CENTER on the minimap with an
-    -- offset in its units: the offset says where they are, also when GetCenter gives nothing
-    -- (tested 01.12.2026: /boro minimap pins showed "dy -" for every Questie pin, none was hidden,
-    -- one stood over the head band).
-    local okP, p, rel, rp, _, oy = pcall(pin.GetPoint, pin, 1)
-    if okP and p == "CENTER" and rel == Minimap and rp == "CENTER" and type(oy) == "number" then
-        -- The offset counts in the pin's own scale (Questie scales its icons; tested 01.12.2026:
-        -- an envelope at 123 of a band of 115 stood above the head band).
-        return math.abs(oy * pinScale(pin)) + halfHeight(pin) > band
-    end
-    -- A pin BoroUI hid has no screen position: without one it stays out (tested 01.12.2026: it
-    -- came back each tick and went out again, the envelope flickered). It comes back when its
-    -- anchor says inside, or after its owner moves it (the position is measured again then).
-    if not my then return pinOff[pin] and true or false end
-    local _, cy = pin:GetCenter()
-    if not cy then return pinOff[pin] and true or false end
-    return math.abs(cy * pin:GetEffectiveScale() / ms - my) + halfHeight(pin) > band
-end
-
-local pinErrors, lastPinError = 0, nil
-
--- Zygor's waypoint arrow at the map's edge (ZGVMarker…Mini, anchored CENTER on Minimap with an
--- offset on the round map's radius; tested 01.12.2026: on the wide map it stood above the band).
--- It points somewhere, so it is not hidden but pulled towards the centre along its direction
--- until it sits inside the visible band, each time Zygor places it.
-local zgvBusy, zgvHooked = false, setmetatable({}, { __mode = "k" })
-local function clampZygorMarker(self, point, rel, relPoint, x, y)
-    if zgvBusy or point ~= "CENTER" or rel ~= Minimap or type(x) ~= "number" or type(y) ~= "number" then return end
-    local o = ns.Config:Get("minimap")
-    local keep = shape().keep
-    if not o.square or keep >= 1 then return end
-    local band = (Minimap:GetHeight() or 0) * keep / 2 - 8
-    local ys = math.abs(y * pinScale(self))
-    if band <= 0 or ys <= band then return end
-    local k = band / ys
-    zgvBusy = true
-    self:ClearAllPoints()
-    self:SetPoint("CENTER", Minimap, "CENTER", x * k, y * k)
-    zgvBusy = false
-end
-local function isZygorMarker(pin)
-    local ok, name = pcall(pin.GetName, pin)
-    return ok and type(name) == "string" and name:find("^ZGVMarker") ~= nil
-end
-
-local function checkPin(pin, wide, my, ms, band)
-    if isZygorMarker(pin) then
-        if not zgvHooked[pin] then
-            zgvHooked[pin] = true
-            hooksecurefunc(pin, "SetPoint", clampZygorMarker)
-            local p, rel, rp, x, y = pin:GetPoint(1)
-            clampZygorMarker(pin, p, rel, rp, x, y)
-        end
-        if pinHidden[pin] then showPin(pin) end
-        return
-    end
-    local out = wide and outside(pin, my, ms, band) or false
-    if out then
-        hidePin(pin)
-    elseif pinHidden[pin] then
-        showPin(pin)
-    end
-end
-
--- Each pin on its own: one odd frame of another addon must not stop the rest (Questie's icons
--- stood out again while Foreverwisp's were hidden, 30.11.2026; cause unclear, so the loop no
--- longer stops at an error, and /bm minimap pins shows the last one).
-local scratch = {}  -- reused candidate set (no table per tick)
--- Zygor's markers by name (ZGVMarker<n>Mini, ZGVMarker<n>MiniFar): the near ones do not hang on
--- the minimap itself (tested 01.12.2026, /boro minimap pins listed only the …MiniFar ones), so
--- they are looked up directly; each is hooked once (clamped into the band when placed).
-local function hookZygorMarkers()
-    if not rawget(_G, "ZGVMarker1MiniFar") and not rawget(_G, "ZGVMarker1Mini") then return end
-    for i = 1, 30 do
-        for _, suffix in ipairs({ "Mini", "MiniFar" }) do
-            local m = rawget(_G, "ZGVMarker" .. i .. suffix)
-            if m and not zgvHooked[m] and type(m.SetPoint) == "function" then
-                zgvHooked[m] = true
-                hooksecurefunc(m, "SetPoint", clampZygorMarker)
-                local ok, p, rel, rp, x, y = pcall(m.GetPoint, m, 1)
-                if ok then clampZygorMarker(m, p, rel, rp, x, y) end
-            end
-        end
-    end
-end
-
-local function filterPins()
-    if not Minimap:IsVisible() then return end
-    pcall(hookZygorMarkers)
-    local keep = shape().keep
-    local wide = ns.Config:Get("minimap").square and keep < 1
-    local _, my = Minimap:GetCenter()
-    local ms = Minimap:GetEffectiveScale()
-    local band = (Minimap:GetHeight() or 0) * keep / 2
-    wipe(scratch)
-    for pin in pairs(pinCandidates(scratch)) do
-        local ok, err = pcall(checkPin, pin, wide, my, ms, band)
-        if not ok then
-            pinErrors = pinErrors + 1
-            lastPinError = err
-        end
-    end
-end
-M.FilterPins = filterPins
-
--- /bm minimap pins: what the filter sees, for diagnosis in the game.
-function M:ReportPins()
-    local P = ns.Debug.Print
-    local _, my = Minimap:GetCenter()
-    local ms = Minimap:GetEffectiveScale()
-    local band = (Minimap:GetHeight() or 0) * shape().keep / 2
-    local hbd = LibStub and LibStub("HereBeDragons-Pins-2.0", true)
-    P(L("Minimap-Pins: Band %.0f, HereBeDragons %s, Filter %s"):format(band, hbd and "ja" or "nein",
-        pinPoll and "an" or "aus"))
-    -- Only pins that show, the farthest from the centre first, with what they hang on (tested
-    -- 01.12.2026: the first 15 of hundreds were unused pool frames and said nothing).
-    local n, shown = 0, {}
-    local function nameOf(f)
-        if f == nil then return "nil" end
-        local ok, nm = pcall(f.GetName, f)
-        return (ok and nm) or "?"
-    end
-    for pin in pairs(pinCandidates({})) do
-        n = n + 1
-        if pin:IsVisible() or pinOff[pin] then
-            local _, cy = pin:GetCenter()
-            local okP, pp, prel, prp, ox, oy = pcall(pin.GetPoint, pin, 1)
-            local d = (okP and pp == "CENTER" and prel == Minimap and type(oy) == "number") and oy * pinScale(pin)
-                or (cy and my and (cy * pin:GetEffectiveScale() / ms - my)) or nil
-            shown[#shown + 1] = { pin = pin, d = d, anchor = okP and ("%s>%s:%s %s,%s"):format(tostring(pp),
-                nameOf(prel), tostring(prp), type(ox) == "number" and ("%.0f"):format(ox) or "?",
-                type(oy) == "number" and ("%.0f"):format(oy) or "?") or "-" }
-        end
-    end
-    table.sort(shown, function(x, y) return math.abs(x.d or 0) > math.abs(y.d or 0) end)
-    for i = 1, math.min(12, #shown) do
-        local e = shown[i]
-        P(("  %s dy %s [%s] a%.2f %s"):format(nameOf(e.pin), e.d and ("%.0f"):format(e.d) or "-", e.anchor,
-            e.pin:GetAlpha() or 0, (pinHidden[e.pin] and "versteckt" or "") .. (zgvHooked[e.pin] and " zygor" or "")))
-    end
-    P(L("  %d sichtbar"):format(#shown))
-    P(L("  %d Kandidaten"):format(n))
-    if pinErrors > 0 then P(L("  %d Fehler, zuletzt: %s"):format(pinErrors, tostring(lastPinError))) end
-    local m = 0
-    for _, child in ipairs({ Minimap:GetChildren() }) do
-        m = m + 1
-        if m <= 25 then
-            P(("  Kind %s %.0fx%.0f"):format(tostring(child:GetName() or "?"), child:GetWidth() or 0,
-                child:GetHeight() or 0))
-        end
-    end
-end
-
-local function pinFilter()
-    local wide = ns.Config:Get("minimap").square and shape().keep < 1
-    if wide and not pinPoll then
-        -- Twice a second is enough for pins moving out of the visible band (was 0.2 s; review 01.12.2026).
-        pinPoll = ns.Scheduler:Every(0.5, filterPins, M)
-    elseif not wide and pinPoll then
-        ns.Scheduler:Cancel(pinPoll)
-        pinPoll = nil
-        filterPins()
-    end
-end
+-- Addon pins outside the visible band of a wide map: Pins.lua (ns.MinimapPins).
+local Pins = ns.MinimapPins
+M.FilterPins = Pins.Filter
+function M:ReportPins() Pins.Report() end
 
 local function applyShape()
     if not border then return end
     ns.Combat:Defer(function()
         local T = ns.MinimapTakeover
         if T and T:Active() then
-            -- The band and its one-pixel seam above (or below) the map.
-            T:Layout(head and head:IsShown() and HEAD() + 1 or 0)
+            -- The bands and their one-pixel seams above and below the map.
+            T:Layout(bandExtra(head), bandExtra(M.foot))
             baseSize = Minimap:GetWidth()
         end
         baseSize = baseSize or Minimap:GetWidth()
@@ -663,8 +356,12 @@ local function applyShape()
         placeDiel()
         placeZoom()
         placeZygor()
+        local X = ns.MinimapExtras
+        X.IconScale()
+        X.Hybrid()
+        X.PlaceButtons()
         arrowInset()
-        pinFilter()
+        Pins.Apply()
         fitClamp()
         if C_Timer then C_Timer.After(0, function() ns.Combat:Defer(fitClamp) end) end
     end)
@@ -686,6 +383,9 @@ local function elements()
         compartment = AddonCompartmentFrame,
         zoomIn = Minimap.ZoomIn, zoomOut = Minimap.ZoomOut,
         diel = cluster and cluster.DielFrame,
+        -- Expansion button (both clients) and event button (Forever): Extras.lua places them.
+        landing = rawget(_G, "ExpansionLandingPageMinimapButton"),
+        event = Skin.IsWidget(rawget(_G, "MinimapBackdrop")) and MinimapBackdrop.ExternalEventURLButton or nil,
     }
 end
 
@@ -827,26 +527,17 @@ local function layoutHead()
 end
 M.LayoutHead = layoutHead
 
--- Combat and instances (wish 30.11.2026): the map fades or hides. Alpha on the holder (or the
--- cluster), which is not protected; clicks stay possible.
-local function situationAlpha()
-    local o = ns.Config:Get("minimap")
-    local alpha = 1
-    local function mode(m)
-        if m == "hide" then alpha = 0 elseif m == "fade" then alpha = math.min(alpha, o.combatAlpha or 0.3) end
-    end
-    if InCombatLockdown() or (UnitAffectingCombat and UnitAffectingCombat("player")) then mode(o.combatMode) end
-    local inInstance, kind = false, nil
-    if IsInInstance then inInstance, kind = IsInInstance() end
-    if inInstance and (kind == "party" or kind == "raid") then mode(o.instanceMode) end
-    local box = (ns.MinimapTakeover and ns.MinimapTakeover:Holder()) or MinimapCluster
-    if box and box.SetAlpha then box:SetAlpha(alpha) end
-end
-M.SituationAlpha = situationAlpha
+-- Combat, instances and the pointer (fade, hide, show under the pointer): Visibility.lua.
+function M.SituationAlpha() ns.MinimapVisibility.Apply() end
 
 -- Re-applies shape and switches (options panel).
 function M:Apply()
+    -- Not started: the module is off or stands back for another minimap addon (OnEnable).
+    if not M.started then return end
     MLook.Migrate(ns.Config:Get("minimap"))
+    local X, F, V = ns.MinimapExtras, ns.MinimapFields, ns.MinimapVisibility
+    -- The fields first: they decide whether the foot bar shows, and the shape's layout needs that.
+    if F then F.Apply() end
     applyShape()
     applyVisibility()
     layoutHead()
@@ -854,7 +545,11 @@ function M:Apply()
     styleHeader()
     styleClock()
     applyCoords()
-    Minimap:EnableMouseWheel(ns.Config:Get("minimap").wheelZoom ~= false)
+    X.CoordsCVar()
+    X.BlizzardHeader()
+    X.HookClicks()
+    if not V.hidden then Minimap:EnableMouseWheel(ns.Config:Get("minimap").wheelZoom ~= false) end
+    V.Apply()
     if ns.MinimapTray and ns.MinimapTray.Relayout then ns.MinimapTray:Relayout() end
     if ns.MinimapButton and ns.MinimapButton.Resize then ns.MinimapButton:Resize() end
 end
@@ -956,11 +651,25 @@ local function updateCoords()
         coordsText:SetText("")
     end
 end
+-- The same position as a text for the info field "coords" (Fields.lua), or nil.
+function M.CoordText()
+    local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local pos = map and not ns.IsSecret(map) and C_Map.GetPlayerMapPosition(map, "player")
+    if not (pos and pos.GetXY) then return nil end
+    local x, y = pos:GetXY()
+    if not (ns.IsPlain(x) and ns.IsPlain(y)) or not (x > 0 or y > 0) then return nil end
+    return ("%.1f  %.1f"):format(x * 100, y * 100)
+end
 
 applyCoords = function()
     local on = ns.Config:Get("minimap").coords
     if on and not coordsText and border then
-        coordsText = Theme:Text(border, nil, C.inkSoft, "labelBold")
+        -- On a frame above the map: the rim itself lies one level under it, a text on the rim
+        -- would be covered by the map (found in the code review 02.12.2026).
+        local over = CreateFrame("Frame", nil, Minimap)
+        over:SetFrameLevel(Minimap:GetFrameLevel() + 3)
+        over:SetAllPoints(border)
+        coordsText = Theme:Text(over, nil, C.inkSoft, "labelBold")
         coordsText:SetDrawLayer("OVERLAY", 7)
         coordsText:SetPoint("BOTTOM", border, "BOTTOM", 0, 8)
     end
@@ -980,23 +689,41 @@ applyCoords = function()
     end
 end
 
--- Clock: Blizzard's own settings (CVars of the time manager), so its tooltip and calendar agree.
-function M:SetClock(key, value)
-    local cvar = key == "military" and "timeMgrUseMilitaryTime" or "timeMgrUseLocalTime"
-    SetCVar(cvar, value and "1" or "0")
-    if TimeManagerClockButton_Update then TimeManagerClockButton_Update() end
-end
+-- Clock: Blizzard's own settings through the time manager's toggles (Extras.lua), so its check
+-- boxes, tooltip and calendar agree.
+function M:SetClock(key, value) ns.MinimapExtras.SetClock(key, value) end
+function M:GetClock(key) return ns.MinimapExtras.GetClock(key) end
 
-function M:GetClock(key)
-    local cvar = key == "military" and "timeMgrUseMilitaryTime" or "timeMgrUseLocalTime"
-    return GetCVar(cvar) == "1"
+-- Other minimap addons (code review 02.12.2026): the settings page was hidden behind a gate, but
+-- the module ran on: it masked the map, took it out of the cluster and replaced OnMouseUp under
+-- the other addon. Now the module does not start at all while such an addon is loaded, unless the
+-- player chose "Trotzdem anzeigen" (setting "beside"). ElvUI counts only while its own minimap is
+-- on (its private setting; read, never written).
+M.OTHERS = { "SexyMap", "BasicMinimap", "ElvUI" }
+local function elvMinimap()
+    local E = rawget(_G, "ElvUI")
+    local ok, on = pcall(function() return E[1].private.general.minimap.enable end)
+    return not ok or on ~= false
 end
-
-local started = false
+function M.OtherAddon(ignoreChoice)
+    if not ignoreChoice and ns.Config:Get("minimap").beside then return nil end
+    if not (C_AddOns and C_AddOns.IsAddOnLoaded) then return nil end
+    for _, a in ipairs(M.OTHERS) do
+        if C_AddOns.IsAddOnLoaded(a) and (a ~= "ElvUI" or elvMinimap()) then return a end
+    end
+    return nil
+end
+-- "Trotzdem anzeigen" on the settings page: remembered, and the module starts now.
+function M.ShowBeside()
+    ns.Config:Get("minimap").beside = true
+    if M:IsEnabled() and not M.started then ns.Combat:Defer(M.OnEnable, M) end
+end
 
 function M:OnEnable()
-    if started or not Minimap then return end
-    started = true
+    if M.started or not Minimap then return end
+    M.yielded = M.OtherAddon()
+    if M.yielded then return end
+    M.started = true
     MLook.Migrate(ns.Config:Get("minimap"))
     if ns.MinimapTakeover then ns.MinimapTakeover:Start() end
     buildBorder()
@@ -1028,9 +755,8 @@ function M:OnEnable()
         local z = ns.Config:Get("minimap").mapZoom or 0
         if z > 0 and Minimap.SetZoom then Minimap:SetZoom(math.min(z, (Minimap.GetZoomLevels and Minimap:GetZoomLevels() or 6) - 1)) end
     end)
-    for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
-        ns.Events:Register(e, M, function() C_Timer.After(0, situationAlpha) end)
-    end
+    ns.MinimapVisibility.Start()
+    ns.MinimapExtras.Start()
     if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
         EventRegistry:RegisterCallback("EditMode.Enter", function() ns.Combat:Defer(fitClamp) end, M)
     end
@@ -1049,6 +775,8 @@ function M:OnEnable()
             if ns.MinimapTakeover then ns.MinimapTakeover:AdoptLate(head) end
             styleClock()
             M:Apply()
+        elseif addon == "Blizzard_HybridMinimap" then
+            ns.MinimapExtras.Hybrid()
         end
         if ns.MinimapTray then ns.MinimapTray:Scan() end
     end)
