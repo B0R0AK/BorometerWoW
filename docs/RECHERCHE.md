@@ -448,6 +448,26 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | WP8 | Notizen: Knopf, Befehl und Alt+Klick setzen an der richtigen Stelle; Symbol bleibt beim Zoomen am Ort; Menü (Wegpunkt, Umbenennen, Löschen mit Rückfrage) und Esc; Alt+Klick löst an Blizzards Karte nichts Unerwünschtes aus (Kartenwechsel durch den Linksklick?); Notizen auf einem zweiten Charakter und nach Profilwechsel vorhanden | Karte, zweiter Charakter |
 | WP9 | Liste auf der Seite „Weltkarte“: Zeigen öffnet die richtige Karte (nicht im Kampf), Löschen entfernt Zeile und Symbol | Seite |
 
+## Questlog: eigener Skin, Liste und Questseite (02.12.2026): belegt und im Spiel prüfen
+Belegt im Forever-Quelltext (1.60.1):
+- `Blizzard_UIPanels_Game.toc`: `QuestLogFrame.lua/.xml` nur `[AllowLoadGameType vanilla, tbc, wrath]` bzw. `cata, mists`; `[Family]\QuestMapFrame.lua/.xml` für `mainline` (Camelot gehört zur Familie), `[Game]\QuestMapFrameOverrides.lua` und `QuestMapFrameUtils.lua` für `camelot`. Das Questlog in Forever ist also `QuestMapFrame` an der Weltkarte.
+- `QuestLogQuests_AddQuestButton`: Ziele kommen aus `objectiveFramePool` (Kinder von `Contents`), nur nicht erledigte (`text and not finished`); bei erledigter Quest eine Zeile mit dem Abschlusstext. Blizzard liest den Text der Zeile nicht zurück, nur `GetStringHeight` direkt nach dem eigenen `SetText`.
+- `QuestMapLogTitleButton_OnEnter` zeigt `self.HighlightTexture`, `OnLeave` verbirgt sie und setzt Titel- und Zielfarbe neu.
+- `QuestInfo_Display` setzt die Farben von Titel, Köpfen und Texten bei jeder Anzeige neu; `QuestInfo_ShowObjectives` hängt an erledigte Ziele `" ("..COMPLETE..")"`.
+- `SmallItemButtonTemplate` (134 × 30): `Icon`, `NameFrame`, `Name`, `Count`; `MapQuestInfoRewardsFrame.XPFrame/MoneyFrame` sind solche Knöpfe, der Betrag steht in `Name`.
+
+Annahmen, offen / im Spiel prüfen:
+1. `SetText` mit Farbcode auf Blizzards Zielzeile aus Addon-Code löst keinen Taint an der Karte aus (Karte im Kampf öffnen, Quest anklicken, Verfolgen umschalten, Pin setzen: keine Meldung „Aktion blockiert“, `/console taintLog 1`).
+2. Zählung in Gold: „4/12 …“ und „…: 4/12“ in der Liste und auf der Questseite; nach `QUEST_LOG_UPDATE` (Mob töten bei offener Karte) ohne sichtbares Flackern wieder gold; Höhe der Zeilen unverändert.
+3. Schimmer der Questzeile unter der Maus sichtbar und nicht zu breit (liegt jetzt über der ganzen Zeile, 2 px eingerückt); hervorgehobene Quest (Klick auf einen Pin) gleich.
+4. Verfolgen-Kästchen: Quadrat grau, Haken gold; Hover des Kästchens noch erkennbar.
+5. Questseite mit „Dunkler Questtext“: Köpfe in Asche lesbar, Titel hell; erledigtes Ziel zeigt „✓ …“ ohne „(Abgeschlossen)“; ohne „BoroUI-Schrift in Questtexten“ bleibt „(Abgeschlossen)“ stehen, nur gedämpft.
+6. Belohnungen: Kasten deckt Symbol und Namen (Knopfgröße 134 × 30 an der Karte), Qualitätsrand sichtbar, EP und Geld gold; Münzsymbole im Geldbetrag unverändert. Dieselben Kästen im Questdialog (Annehmen/Abgeben) sehen dort stimmig aus.
+7. Ohne „Dunkler Questtext“: Pergament und Blizzards dunkle Schrift unverändert, nur die Belohnungskästen dunkel.
+8. Popup-Fenster (`QuestLogPopupDetailFrame`; wann Forever es öffnet, ist nicht belegt): Karte, Titel, Schließen, drei Knöpfe, „Karte zeigen“; kein Rest der Buch-Grafik.
+9. Skin „Weltkarte“ aus, „Questlog“ an (nach /reload): Platte unter dem Questlog, Zeilen folgen Klicks und Questereignissen. Skin „Questlog“ aus: Blizzards Questlog unverändert in der BoroUI-Karte.
+10. Kampagnen- und Story-Kopf: in Forever vermutlich nie sichtbar; falls doch, Aussehen melden.
+
 ## Chat kopieren (02.12.2026): belegt und im Spiel prüfen
 
 **Belegt im Forever-Quelltext (1.60.1); gleich in Retail 12.1.5**
