@@ -17594,7 +17594,12 @@ test("journal skin: nothing happens without the addon; the window built on its f
         -- Scroll bar, close, grip, search.
         assert(bzW(fx.trackArt).alpha == 0 and bzW(fx.thumb).texture == T.bar and bzW(fx.thumb).w == 6 and bzW(fx.thumb).alpha == nil,
             "narrow scroll bar with a flat thumb")
-        assert(bzW(fx.up:GetNormalTexture()).vcolor[1] == T.color.dim[1], "quiet arrows")
+        -- 02.12.2026: the tinted arrow buttons still read as Blizzard's old art; their art is off.
+        for _, b in ipairs({ fx.up, fx.down }) do
+            assert(bzW(b:GetNormalTexture()).alpha == 0 and bzW(b:GetPushedTexture()).alpha == 0 and bzW(b:GetDisabledTexture()).alpha == 0
+                and bzW(b:GetHighlightTexture()).alpha == 0 and bzW(b).shown ~= false and bzW(b).points == nil,
+                "no arrow art; the buttons stay where they are")
+        end
         assert(bzW(fx.close:GetNormalTexture()).alpha == 0, "close without the red art")
         assert(bzW(fx.grip:GetNormalTexture()).vcolor[1] == T.color.dim[1] and bzW(fx.grip:GetNormalTexture()).alpha == nil, "the grip stays, in smoke")
         assert(bzW(fx.search.Center).alpha == 0 and bzW(fx.search).font[1] == T.body, "search as a BoroUI field")
@@ -17657,6 +17662,114 @@ test("journal skin: the choice follows the addon's colours, cards built later ar
         end, "journal skin")
         bzW(fx.win).mouseOver = false
         bzClean("journal skin signals")
+    end)
+end)
+
+test("journal skin: quest view built after a click: no paper and no dungeon drawing under the panels, the detail a well, light inks, quiet heads, gold on the XP value only; the addon's refresh is followed", function()
+    local FJ, T = ns.ForeverJournalSkin, ns.Theme
+    local fx = journalFx
+    local C = T.color
+    local function is(t, c) local tc = bzW(t).tc return tc ~= nil and tc[1] == c[1] and tc[2] == c[2] and tc[3] == c[3] end
+    withGlobals(fx.globals, function()
+        npcShow(fx.win, true)
+        S.runTimers()
+        local function click()
+            S.fire("GLOBAL_MOUSE_DOWN")
+            S.fire("GLOBAL_MOUSE_UP")
+            S.runTimers(true)
+        end
+        -- The player clicks "Quests"; this copy of the addon builds the page then.
+        local q = fx.questView()
+        assert(FJ.State(q.inset) == nil and bzW(q.parchment).alpha == 1, "built, not painted yet")
+        bzW(fx.win).mouseOver = true
+        click()
+        local function paperGone(where)
+            for key, t in pairs({ content = q.contentPaper, drawing = q.dungeonArt, veil = q.veil, left = q.leftPaper,
+                right = q.rightPaper, parchment = q.parchment }) do
+                assert(bzW(t).alpha == 0, where .. ": art under the page invisible (" .. key .. ")")
+            end
+            for i, e in ipairs(q.edges) do assert(bzW(e).alpha == 0, where .. ": edge line " .. i .. " of the detail invisible") end
+        end
+        paperGone("after the click")
+        assert(bzW(fx.band).alpha == nil and bzW(q.check).alpha == nil and bzW(q.xpBadge).alpha == nil and bzW(q.hordeIcon).alpha == nil,
+            "the head band, marks and symbols are the addon's")
+        assert(bzW(q.sep).vcolor[1] == C.hairStrong[1] and bzW(q.sep).alpha == nil, "the 1 px separator is a hairline")
+        -- The detail: a well over the whole field (the addon has it opaque, like its menus).
+        local s = FJ.State(q.inset)
+        assert(s and s.paper and not s.opaque and s.plate.owner == q.inset, "detail: a well on the addon's frame, not a menu")
+        assert(s.plate.flat and s.plate.flat.r == C.well[1] and s.plate.flat.a < 1, "detail: the well's fill")
+        journalPieces(fx, q.inset, "detail")
+        for _, f in ipairs({ q.content, q.left, q.right }) do
+            assert(FJ.State(f).paper and not FJ.State(f).opaque, "panels with paper are wells")
+            journalPieces(fx, f, "quest panel")
+        end
+        assert(FJ.State(fx.menu).opaque and not FJ.State(fx.menu).paper, "a menu stays a menu")
+        -- Inks.
+        assert(bzW(q.title).font[1] == T.display and is(q.title, C.text), "title in Anton, light")
+        assert(is(q.body, C.text) and bzW(q.body).font[1] == T.body, "text light, in BoroUI's face")
+        assert(is(q.meta, C.dim), "the second line in smoke")
+        assert(is(q.objective, C.text), "a head: quiet text ink")
+        assert(bzW(q.rewardHead).text == "Choose one reward" and is(q.rewardHead, C.text), "the reward head lost its gold colour code")
+        assert(is(q.listTitle, C.text), "list head: text ink")
+        assert(is(q.xpText, C.gold) and is(q.xpLabel, C.text), "gold on the XP value, not on its label")
+        assert(bzW(q.itemName).tc[1] == 0.12 and bzW(q.itemName).tc[2] == 1, "item name keeps its quality colour")
+        -- Boxes and the choice.
+        local item, xp = FJ.State(q.item), FJ.State(q.xp)
+        assert(item and not item.on and item.plate.ring[1].vcolor[1] == C.ctlEdge[1], "reward: a quiet dark box")
+        journalPieces(fx, q.item, "reward")
+        assert(xp and xp.panel and not xp.opaque, "XP: a well")
+        local share = FJ.State(q.share)
+        assert(share and not share.on and share.plate.ring[1].vcolor[1] == C.ctlEdge[1] and is(q.shareText, C.text), "Share is quiet: green is no choice")
+        assert(FJ.State(q.horde).on and not FJ.State(q.allianceBtn).on and FJ.State(q.row).on and not FJ.State(q.row2).on,
+            "gold on the chosen faction and the chosen quest only")
+        assert(bzW(q.thumb).texture == T.bar and bzW(q.up:GetNormalTexture()).alpha == 0 and bzW(q.down:GetNormalTexture()).alpha == 0,
+            "the detail's scroll bar: flat thumb, no arrow art")
+        -- The addon refreshes without a click (quest data arrived): its alphas and inks come back,
+        -- and a head and a reward are built. The pending paint 0.4 s after the click catches it.
+        q.more()
+        q.refresh()
+        assert(bzW(q.parchment).alpha == 1 and not is(q.body, C.text), "the addon's refresh brought its look back")
+        S.runTimers()
+        paperGone("0.4 s after the click")
+        assert(is(q.body, C.text) and is(q.also, C.text) and is(q.meta, C.dim), "inks light again; the head built late too")
+        assert(bzW(q.rewardHead).text == "Choose one reward", "colour code off again")
+        assert(FJ.State(q.item2) and bzW(q.item2Name).tc[1] == 1 and bzW(q.item2Name).tc[3] == 1, "the later reward is a box, its white name the addon's")
+        assert(FJ.State(q.inset) == s, "one plate per frame")
+        -- Its events while the pointer is elsewhere: painted too, once, 0.4 s later.
+        bzW(fx.win).mouseOver = false
+        S.runTimers()
+        q.refresh()
+        local paints, paint = 0, FJ.Paint
+        FJ.Paint = function(...) paints = paints + 1 return paint(...) end
+        S.fire("QUEST_LOG_UPDATE")
+        S.fire("GET_ITEM_INFO_RECEIVED")
+        S.fire("GET_ITEM_INFO_RECEIVED")
+        S.runTimers(true)
+        assert(paints == 0 and bzW(q.parchment).alpha == 1, "an event paints nothing at once")
+        S.runTimers()
+        assert(paints == 1, "three events: one paint")
+        paperGone("after the addon's events")
+        assert(is(q.body, C.text), "inks after the events")
+        S.runTimers()
+        assert(paints == 1, "no paint follows a paint by itself")
+        FJ.Paint = paint
+        -- The 1.8.3 names, for art without a layer: read from the window, nothing written.
+        local named, edge = bzTex(), bzTex()
+        bzW(named).alpha, bzW(edge).alpha = 1, 1
+        local win = bz("Frame", { questParchment = named, questInsetEdges = { edge } })
+        ns.ForeverJournalPaper.Named(win)
+        assert(bzW(named).alpha == 0 and bzW(edge).alpha == 0, "paper and edges by name")
+        for _, f in ipairs({ q.content, q.left, q.right, q.inset, q.scroll, q.detail, q.share, q.item, q.xp, q.up }) do
+            assert(bzW(f).points == nil and bzW(f).shown ~= false, "nothing of the quest view is moved or hidden")
+        end
+        -- Closed: the events are not listened to.
+        npcShow(fx.win, false)
+        q.refresh()
+        S.fire("QUEST_LOG_UPDATE")
+        S.runTimers()
+        assert(bzW(q.parchment).alpha == 1, "closed: nothing listens")
+        table.remove(fx.children)
+        bzClean("journal skin quest view")
     end)
 end)
 
