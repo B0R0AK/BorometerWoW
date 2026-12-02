@@ -2788,6 +2788,58 @@ test("Fenster und Skins: skin lists by group with filter, all on/off after a que
     BorometerSettings:Hide()
 end)
 
+test("Blizzard-Rahmen: head with the module's switch, a card per frame by area, hidden parts, the risky meter", function()
+    local St, P = ns.Settings, ns.BlizzardPage
+    local f = pageCheck("holders", P, "chatmeter", { "Chat", "Damage meter (risky)" })
+    insideCards(f, "holders")
+    assert(not f.tiles.move.hot and f.tiles.editmode.macro, "move tile, Edit Mode as a secure tile")
+    -- The meter: off by default, its card says why it is risky.
+    local rows, sec = cardRows(f, "Damage meter (risky)")
+    local said = false
+    for _, it in ipairs(f.items) do
+        if it.sec == sec and it.obj.text and it.obj.text:find("secret number value") then said = true end
+    end
+    assert(said, "the risk is explained")
+    local meter = hitOn("holders", "Place the damage meter with BoroUI (risky)")
+    assert(meter and not ns.Holder:Config("meter").enabled, "meter not placed by default")
+    meter.obj.scripts.OnClick(meter.obj)
+    assert(ns.Holder:Config("meter").enabled, "switch writes the holder's setting")
+    meter.obj.scripts.OnClick(meter.obj)
+    assert(not ns.Holder:Config("meter").enabled, "off again")
+    -- The old page "Blizzard ausblenden": its key opens the bars, the switches hide at once.
+    St:Open("blizzard")
+    assert(St.Page("blizzard") == f and f.area == "bars", "old key opens Bars and menus")
+    local hide = ns.Config:Get("hide")
+    local caps = hitOn("holders", "Hide the gryphons/wyverns")
+    local was = hide.endCaps
+    caps.obj.scripts.OnClick(caps.obj)
+    assert(hide.endCaps == not was, "end caps switch")
+    caps.obj.scripts.OnClick(caps.obj)
+    assert(hide.endCaps == was, "and back, at once")
+    -- Scale of a held frame, and its move button opens the move mode.
+    local bag = cardRows(f, "Bag bar")
+    local s0 = ns.Holder:Config("bagbar").scale
+    press(bag.Scale, "+")
+    assert(math.abs(ns.Holder:Config("bagbar").scale - (s0 + 0.05)) < 1e-6, "scale of the bag bar")
+    ns.Holder:Config("bagbar").scale = s0
+    local move = hitOn("holders", "Move the bag bar")
+    assert(move and move.obj.hintText, "move button with its hint")
+    move.obj.scripts.OnClick(move.obj)
+    assert(ns.Mover:IsUnlocked(), "move mode open")
+    ns.Mover:SetUnlocked(false)
+    -- Right click "Alle Einstellungen": the area of the frame.
+    assert(ns.QuickSettings.PageOf("RaidControl") == "holders" and St.AreaOf("holders", "RaidControl") == "bars")
+    assert(ns.QuickSettings.PageOf("Holder_buffs") == "holders" and St.AreaOf("holders", "Holder_buffs") == "buffs")
+    St:Open("holders", "buffs")
+    assert(f.area == "buffs", "buffs area")
+    -- The search opens the area of a hit.
+    f.SetArea("chatmeter")
+    local hit = hitOn("holders", "Hide the bag bar")
+    St:GoTo(hit)
+    assert(f.area == "bars" and hit.obj:IsShown(), "search opened the bars")
+    BorometerSettings:Hide()
+end)
+
 test("Erfahrungsbalken: page on the sheet, areas bar, text and modes, outline from the shared list", function()
     local St, P = ns.Settings, ns.XPBarOptions
     St:Open("xpbar")
@@ -6184,10 +6236,12 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     assert(St.surface, "content on its own surface")
     St:Open("meter")
     BorometerSettings:Hide()
-    -- Every right click on a mover leads to a page that exists.
+    -- Every right click on a mover leads to a page that exists ("Alle Einstellungen": QuickSettings;
+    -- the move mode's own list may name an old key, which is an alias of a page).
     for _, id in ipairs({ "Unit_player", "PlayerAuras_buffs", "ActionBar1", "Minimap", "XPBar", "QuestTracker",
-        "RaidControl", "Holder_meter", "Holder_micromenu", "Holder_buffs" }) do
-        assert(keys[ns.Mover.PageOf(id)], "mover page exists: " .. id)
+        "RaidControl", "Holder_meter", "Holder_micromenu", "Holder_buffs", "Holder_player", "Holder_bagbar" }) do
+        assert(keys[ns.QuickSettings.PageOf(id)], "mover page exists: " .. id)
+        assert(keys[(St.Resolve(ns.Mover.PageOf(id)))], "move mode's page exists: " .. id)
     end
     -- Settings that moved are found on their new pages (the search index knows every label).
     local where = {}
@@ -6199,8 +6253,8 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     on("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände)", "tools")
     on("Rahmen verschieben", "tools")
     on("Ziehen mit", "tools")
-    on("Greifen/Wyvern an der Aktionsleiste", "blizzard")
-    on("Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“", "blizzard")
+    on("Greifen/Wyvern ausblenden", "holders")
+    on("Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“", "holders")
     on("Kopfband mit den Reitern", "chat")
     on("Dungeoneingänge zeigen (Blizzards Kartensymbole)", "worldmap")
     on("Größe der BoroUI-Fenster", "general")

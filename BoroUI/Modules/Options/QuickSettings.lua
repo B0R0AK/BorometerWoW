@@ -27,7 +27,14 @@ local function button(label, onClick) return { kind = "button", label = label, o
 
 -- Settings page of an element: the move mode's own list, and the cast bars (CastBar_*, 02.12.2026)
 -- on the unit frame page.
+-- Pages that moved in the redesign of "Fenster und Blizzard" (02.12.2026) are named here before
+-- the move mode's list (Core/Mover.lua still says "blizzard" and "holders"; the old keys stay
+-- aliases): the unit frames' holders are on "Blizzard-Einheitenfenster", the group tab on
+-- "Blizzard-Rahmen".
+local MOVED = { Holder_player = "unitframes", Holder_target = "unitframes", Holder_focus = "unitframes",
+    RaidControl = "holders" }
 local function pageOf(id)
+    if MOVED[id] then return MOVED[id] end
     local key = ns.Mover.PageOf and ns.Mover.PageOf(id)
     if key then return key end
     if id:find("^CastBar_") then return "ownframes" end

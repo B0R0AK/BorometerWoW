@@ -452,23 +452,6 @@ local function buildTools()
     return s.finish()
 end
 
--- Blizzard parts BoroUI hides or replaces (menu overhaul 01.12.2026: from "Allgemein").
-local function buildBlizzardParts()
-    local s = sheet(CONTENT_W)
-    s.section("Ausblenden", "Teile von Blizzards Oberfläche, die BoroUI verstecken kann")
-    local function hidden() if ns.Hub then ns.Hub:ApplyHidden() end end
-    s.check("Greifen/Wyvern an der Aktionsleiste", cfgGet("hide", "endCaps"), cfgSet("hide", "endCaps"), hidden)
-    s.check("Taschenleiste (Öffnen mit Taste B)", cfgGet("hide", "bagBar"), cfgSet("hide", "bagBar"), hidden)
-
-    s.section("Gruppe und Schlachtzug", "Blizzards Gruppenverwaltung am Bildschirmrand")
-    local rcStart = ns.Config:Get("raidcontrol").enabled
-    local rc = s.check("Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“", cfgGet("raidcontrol", "enabled"), cfgSet("raidcontrol", "enabled"))
-    rc.Refresh0 = rc.Refresh
-    function rc:Refresh() self:Refresh0(ns.Config:Get("raidcontrol").enabled ~= rcStart and L("nach /reload") or nil) end
-    s.note("Der Knopf lässt sich mit „Rahmen verschieben“ an einen anderen Ort ziehen.")
-    return s.finish()
-end
-
 -- The look page: fonts, size, accent, surfaces. Takes effect after a reload.
 local function buildLook()
     local s, f = sheet(CONTENT_W)
@@ -551,36 +534,6 @@ local function buildLook()
     s.skip(34)
     pending = s.note("Das Aussehen gilt für alles, was BoroUI zeichnet, und wirkt nach dem Neuladen.")
     pending:SetTextColor(C.lite[1], C.lite[2], C.lite[3])
-    return s.finish()
-end
-
--- Blizzard frames in Borometer frames (Core/Holder.lua): one row per frame.
-local function buildHolders()
-    local s, f = sheet(CONTENT_W)
-    local UI = ns.UI
-    local H = ns.Holder
-    s.section("Blizzard-Rahmen in BoroUI", "Ort über „Rahmen verschieben“ oder den Edit Mode; Blizzard rechnet weiter alles")
-    for _, e in ipairs(H:Entries()) do
-        local c = H:Config(e.key)
-        local start = c.enabled
-        -- Superseded by Borometer's own frames (own unit frames, own buff windows): said in the label.
-        local spec = e.spec
-        local replaced = spec and spec.skipIf and spec.skipIf()
-        local label = replaced and (L(e.label) .. " " .. L("(ersetzt durch BoroUIs eigene)")) or e.label
-        local check = s.check(label, function() return H:Config(e.key).enabled end,
-            function(v) H:Config(e.key).enabled = v end)
-        check.Refresh0 = check.Refresh
-        function check:Refresh() self:Refresh0(H:Config(e.key).enabled ~= start and L("nach /reload") or nil) end
-        s.row("   " .. L("Skalierung"), UI.Stepper(f, function() return H:Config(e.key).scale end,
-            function(v) H:Config(e.key).scale = v end, 0.4, 2.5, 0.05, pct, function() H:Apply(e.key) s.refresh() end))
-    end
-    s.button("Verschieben", 140, function()
-        if ns.Hub then ns.Hub:ToggleMovers() end
-    end)
-    s.skip(34)
-    s.note("Größe und Inhalt der Rahmen selbst (Symbolgröße der Buffs, Breite des Meters, Rahmengröße der "
-        .. "Einheitenfenster) bleiben Einstellungen von Blizzards Edit Mode. Einheitenfenster werden nur außerhalb "
-        .. "des Kampfes verschoben.")
     return s.finish()
 end
 
@@ -852,12 +805,14 @@ PAGES = {
     -- Windows (redesign 02.12.2026): Options/WindowsPage.lua.
     { "windows", "Fenster und Skins", "Blizzards Fenster und die anderer Addons im BoroUI-Look",
         function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", addons = {} },
-    { "holders", "Blizzard-Rahmen", "Blizzards Rahmen mit Ort und Skalierung von BoroUI", buildHolders ,
-        module = "Holders", addons = {} },
+    -- Blizzard's frames and the parts BoroUI hides (redesign 02.12.2026, with "Blizzard
+    -- ausblenden"): Options/BlizzardPage.lua. No module gate: the hidden parts work without it.
+    { "holders", "Blizzard-Rahmen", "Blizzards Rahmen platzieren, skalieren oder ausblenden",
+        function() return ns.BlizzardPage and ns.BlizzardPage.Build() end,
+        areaOf = function(id) return ns.BlizzardPage and ns.BlizzardPage.AreaOf(id) end },
     { "unitframes", "Blizzard-Einheitenfenster", "Skin für Blizzards Fenster, wenn die eigenen aus sind",
         function() return ns.UnitFrameOptions and ns.UnitFrameOptions:Frame() end ,
         module = "UnitFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" } },
-    { "blizzard", "Blizzard ausblenden", "Greifen, Taschenleiste, Gruppen-Lasche", buildBlizzardParts },
 }
 -- The group of each page (the rail's symbol and the title above the page switches).
 local GROUPS = {}
