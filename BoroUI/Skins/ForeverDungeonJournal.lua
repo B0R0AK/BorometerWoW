@@ -8,7 +8,7 @@ local _, ns = ...
 -- route buttons are UIPanelButtons whose chosen one is disabled; lists are plain scroll frames.
 -- It has no skin interface.
 -- So the window is walked by structure, and the versions the player runs may name things
--- differently (the walk knows no names beyond the window and three optional keys):
+-- differently (the walk knows no names beyond the window and a few optional keys):
 --   * a backdrop is made invisible through the alpha of its pieces (Blizzard's backdrop code
 --     sets textures and vertex colours, never the alpha, so this holds without a hook) and a
 --     BoroUI plate lies on the same frame;
@@ -17,7 +17,9 @@ local _, ns = ...
 --     the light edge; the addon's blue "edit" border stays readable as the ring's colour.
 -- Hookless: no field, no hooksecurefunc, no HookScript, no SetScript on the addon's frames;
 -- forbidden frames are passed over. Painted when the window shows and one frame after mouse
--- presses over it (pages and rows are built on demand); closed, nothing listens.
+-- presses over it (pages and rows are built on demand), once more 0.4 s later and after the
+-- quest and item events the addon refreshes on (it sets its inks and art again then); closed,
+-- nothing listens. The art under the pages and the inks: Skins/ForeverDungeonJournalPaper.lua.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -25,6 +27,7 @@ local isWidget = Skin.IsWidget
 local Parts = ns.EditModeSkin.Parts
 local CS = ns.CharacterSkin
 local PS = ns.PanelSkin
+local P = ns.ForeverJournalPaper
 
 local FJ = {}
 ns.ForeverJournalSkin = FJ
@@ -39,7 +42,9 @@ local state = setmetatable({}, { __mode = "k" })   -- frame -> { plate, on, ... 
 local seen = setmetatable({}, { __mode = "k" })
 local mine = setmetatable({}, { __mode = "k" })    -- BoroUI's own frames and textures in the window
 local cards = setmetatable({}, { __mode = "k" })   -- window -> { frame, plate, entry }
-local force = 0
+local EVENTS = { "QUEST_LOG_UPDATE", "GET_ITEM_INFO_RECEIVED" }
+local owner = ns.Perf.Tag({}, "Skins")
+local force, settling, last = 0, false, false
 
 local function usable(f)
     return isWidget(f) and not (type(f.IsForbidden) == "function" and f:IsForbidden())
@@ -52,7 +57,9 @@ local function once(obj)
 end
 local function own(plate)
     for _, t in ipairs(plate.ring or {}) do mine[t] = true end
-    if plate.lit then mine[plate.lit] = true end
+    for _, key in ipairs({ "lit", "fill", "shadow" }) do
+        if plate[key] then mine[plate[key]] = true end
+    end
     return plate
 end
 local EMPTY = {}
@@ -77,19 +84,20 @@ local function warm(r, g, b) return r >= 0.9 and g >= 0.7 and g <= 0.9 and b <= 
 -- The addon's own state of a backdrop frame: `on` when its border is bright or its fill is lifted
 -- (1.8.3: rest borders stay under 0.9, chosen ones are the title colour; rest fills under 0.2,
 -- chosen ones from 0.23). `ring`: the colour to show, gold for the addon's golds, else its own.
-local function chosen(f)
+local function chosen(f, win)
+    if f == win.questShareButton then return false end
     local r, g, b = f:GetBackdropBorderColor()
     if plain(r, g, b) and math.max(r, g, b) >= 0.9 then
         return true, (warm(r, g, b) or (r >= 0.85 and g >= 0.7)) and C.gold or { r, g, b, 1 }
     end
     local fr, fg, fb = f:GetBackdropColor()
-    if plain(fr, fg, fb) and math.max(fr, fg, fb) >= 0.21 then return true, C.gold end
+    if plain(fr, fg, fb) and math.max(fr, fg, fb) >= 0.21 and not P.Green(fr, fg, fb) then return true, C.gold end
     return false
 end
 
 -- Texts: BoroUI's faces at the addon's sizes, only over Blizzard's Latin faces (the addon sets
--- other faces for other scripts). Label gold becomes text ink; numbers keep or get the gold.
-local function texts(f, tile)
+-- other faces for other scripts). The inks: P.Ink.
+local function texts(f, tile, button)
     for _, r in ipairs(list(f, "GetRegions")) do
         if usable(r) and is(r, "FontString") and not mine[r] then
             local text = type(r.GetText) == "function" and r:GetText() or nil
@@ -106,15 +114,7 @@ local function texts(f, tile)
                     end
                 end
             end
-            local cr, cg, cb = r:GetTextColor()
-            if plain(cr, cg, cb) then
-                local digits = type(text) == "string" and text:find("%d") ~= nil
-                if tile and digits then
-                    r:SetTextColor(C.gold[1], C.gold[2], C.gold[3], 1)
-                elseif warm(cr, cg, cb) and not digits then
-                    r:SetTextColor(C.text[1], C.text[2], C.text[3], 1)
-                end
-            end
+            P.Ink(r, text, tile, button)
         end
     end
 end
@@ -142,7 +142,7 @@ local function wash(b, tex, inset)
 end
 
 -- A button with a backdrop: one plate whose fill and ring follow the addon's choice.
-local function backdropButton(f)
+local function backdropButton(f, win)
     local s = state[f]
     if not s then
         s = { plate = own(Theme:Plate(f, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })) }
@@ -150,7 +150,7 @@ local function backdropButton(f)
         wash(f, nil, 1)
     end
     quiet(f)
-    local on, ring = chosen(f)
+    local on, ring = chosen(f, win)
     if on ~= s.on or ring ~= s.ring then
         s.on, s.ring = on, ring
         s.plate:SetFill(on and Theme.grad.surfOn or Theme.grad.lift2)
@@ -178,14 +178,15 @@ local function tile(f)
     end
 end
 
--- A panel, an inset or a menu: the addon's own opacity tells a menu (opaque) from a well.
-local function panel(f)
+-- A panel, an inset or a menu: the addon's own opacity tells a menu (opaque) from a well; a
+-- frame that carried paper (the quest detail, opaque in the addon) is a well.
+local function panel(f, paper)
     if not state[f] then
         local _, _, _, a = f:GetBackdropColor()
-        local opaque = ns.IsPlain(a) and a >= 0.97
+        local opaque = not paper and ns.IsPlain(a) and a >= 0.97
         local opts = opaque and { radius = R.popover, grad = Theme.grad.surfTip, alpha = 1, ring = C.hairStrong, keepRing = true }
             or { radius = R.nest, fill = C.well, ring = C.hair }
-        state[f] = { panel = true, opaque = opaque, plate = own(Theme:Plate(f, opts)) }
+        state[f] = { panel = true, opaque = opaque, paper = paper, plate = own(Theme:Plate(f, opts)) }
     end
     quiet(f)
 end
@@ -205,7 +206,7 @@ local function templateButton(f, tab)
     s.plate:SetShown(s.on)
 end
 
--- A classic scroll bar (UIPanelScrollBarTemplate): a narrow well, a bronze thumb, quiet arrows.
+-- A classic scroll bar (UIPanelScrollBarTemplate): a narrow well, a bronze thumb, no arrow art.
 local function slider(f)
     if isWidget(f.Track) then return Parts.ScrollBar(f) end
     if not once(f) then return end
@@ -217,8 +218,8 @@ local function slider(f)
         thumb:SetVertexColor(C.thumb[1], C.thumb[2], C.thumb[3], 1)
         thumb:SetWidth(6)
     end
-    CS.Glyph(f.ScrollUpButton)
-    CS.Glyph(f.ScrollDownButton)
+    P.Arrow(f.ScrollUpButton)
+    P.Arrow(f.ScrollDownButton)
 end
 
 local function atlasOf(b)
@@ -274,21 +275,23 @@ local function walk(f, win, depth, inTile)
     if is(f, "Button") then
         if isWidget(f.Left) and isWidget(f.Right) then
             templateButton(f, isTab(f, win))
-            texts(f, false)
+            texts(f, false, true)
             return
         elseif CS.IsTexture(f.art) and hasBackdrop(f) then
             tile(f)
             tileHere = true
         elseif hasBackdrop(f) then
-            backdropButton(f)
+            backdropButton(f, win)
         else
             plainButton(f, win)
         end
-    elseif hasBackdrop(f) and f ~= win then
-        panel(f)
+        texts(f, inTile or tileHere, true)
+    else
+        local paper = P.Quiet(f, mine)
+        if hasBackdrop(f) and f ~= win then panel(f, paper) end
+        texts(f, inTile, false)
+        lines(f)
     end
-    texts(f, inTile or tileHere)
-    if not is(f, "Button") then lines(f) end
     for _, child in ipairs(list(f, "GetChildren")) do walk(child, win, depth + 1, inTile or tileHere) end
 end
 
@@ -321,6 +324,20 @@ local function card(win)
 end
 function FJ.Card(win) return cards[win] end  -- tests
 
+-- The addon refreshes a quest's page again when its data arrives: one more paint 0.4 s later.
+local function settle()
+    settling = false
+    if not FJ.watch.open then return end
+    force, last = math.max(force, 1), true
+    FJ.watch.Refresh()
+    last = false
+end
+local function later()
+    if settling or not FJ.watch.open then return end
+    settling = true
+    C_Timer.After(0.4, settle)
+end
+
 function FJ.Paint(win)
     win = win or rawget(_G, WINDOW)
     if not usable(win) then return end
@@ -331,27 +348,32 @@ function FJ.Paint(win)
         return
     end
     card(win)
+    P.Named(win)
     walk(win, win, 0, false)
     Parts.PaintInks()
+    if not last then later() end
 end
 
 FJ.watch = PS.Watcher("ForeverDungeonJournal", function() FJ.Paint() end)
 function FJ.IsOn() return FJ.on == true end
+local function open()
+    force = 2
+    FJ.watch.Open()
+    for _, e in ipairs(EVENTS) do ns.Events:Register(e, owner, later) end
+end
+local function close()
+    FJ.watch.Close()
+    ns.Events:UnregisterAll(owner)
+end
 
 local function adopt(win)
     if FJ.on or not usable(win) then return end
     FJ.on = true
     -- BoroUI's own child tells when the addon shows and hides its window; the show paints twice
     -- (now and a frame later), whatever the pointer is over.
-    local probe = CS.Probe(win, function()
-        force = 2
-        FJ.watch.Open()
-    end, FJ.watch.Close)
+    local probe = CS.Probe(win, open, close)
     if probe then mine[probe] = true end
-    if type(win.IsShown) == "function" and win:IsShown() then
-        force = 2
-        FJ.watch.Open()
-    end
+    if type(win.IsShown) == "function" and win:IsShown() then open() end
 end
 
 -- Without the addon the skin never runs. The window is built on its first open (minimap button,

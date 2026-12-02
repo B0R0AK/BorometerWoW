@@ -114,6 +114,7 @@ Skins\Auctionator.lua
 Skins\Chattynator.lua
 Skins\Platynator.lua
 Skins\WaypointUI.lua
+Skins\ForeverDungeonJournalPaper.lua
 Skins\ForeverDungeonJournal.lua
 Skins\Statistics.lua
 Skins\CooldownManager.lua

@@ -2494,6 +2494,94 @@ function S.foreverJournal(mk)
     for _, b in ipairs({ fx.close, fx.grip }) do mk.w(b).parent = fx.win end
     mk.w(fx.win).shown = false
     k.g("ForeverDungeonJournalFrame", fx.win)
+    -- A dungeon page in the quest view (1.8.3: UI/MainFrame.lua, UI/QuestsTab.lua). Under every
+    -- panel lies the QuestBG file on BACKGROUND with a negative sublevel, under the content panel
+    -- also the dungeon's drawing and a colour veil; the quest detail is an opaque inset with the
+    -- parchment at alpha 1, four 3 px edge lines and dark inks. `fx.questView()` builds it into
+    -- the window (as a copy of the addon that builds pages on demand would).
+    local function art(sub, alpha, w, h, layer)
+        local t = sized(mk.tex(), w or 400, h or 300)
+        local b = mk.w(t)
+        b.alpha = alpha
+        function b:GetDrawLayer() return layer or "BACKGROUND", sub end
+        return t
+    end
+    function fx.questView()
+        local q = { ink = { 0.10, 0.065, 0.025 } }
+        local border = { 0.47, 0.34, 0.16, 1 }
+        -- Left: head, faction buttons (the chosen one by fill and border), two quest rows.
+        q.leftPaper = art(-2, 0.13, 338, 400)
+        q.listTitle = label("Quests", 1, 0.82, 0, 16)
+        q.hordeIcon = mk.tex()
+        q.horde = backdrop("Button", { icon = q.hordeIcon }, { 0.36, 0.22, 0.08, 0.95 }, { 1, 0.82, 0.27, 1 }, nil, 50, 38)
+        mk.art(q.horde, { q.hordeIcon })
+        q.allianceBtn = backdrop("Button", { icon = mk.tex() }, { 0.14, 0.09, 0.045, 0.92 }, border, nil, 50, 38)
+        q.rowName, q.row2Name = label("An Ancient Grudge", 1, 0.82, 0.27, 13), label("Relics of the Thanes", 0.72, 0.66, 0.56, 13)
+        q.row = backdrop("Button", nil, { 0.36, 0.22, 0.08, 0.95 }, border, nil, 296, 52)
+        mk.art(q.row, { q.rowName })
+        q.row2 = backdrop("Button", nil, { 0.14, 0.09, 0.045, 0.92 }, border, nil, 296, 52)
+        mk.art(q.row2, { q.row2Name })
+        q.left = kids(backdrop("Frame", nil, { 0.11, 0.08, 0.05, 0.94 }, border, nil, 344, 400),
+            { q.horde, q.allianceBtn, q.row, q.row2 })
+        mk.art(q.left, { q.leftPaper, q.listTitle })
+        -- Right: the detail inset with its parchment, edges, head and the scrolling text.
+        q.rightPaper = art(-2, 0.10, 420, 400)
+        q.parchment = art(-3, 1, 400, 380)
+        q.edges = { art(7, 1, 392, 3, "OVERLAY"), art(7, 1, 392, 3, "OVERLAY"), art(7, 1, 3, 380, "OVERLAY"), art(7, 1, 3, 380, "OVERLAY") }
+        q.sep = art(0, nil, 372, 1, "ARTWORK")
+        q.check = art(0, nil, 24, 24, "OVERLAY")
+        q.title = label("An Ancient Grudge", 1, 0.78, 0.16, 18)
+        q.meta = label("Dungeon quest", 0.25, 0.16, 0.08, 11)
+        q.shareText = label("Share", 1, 0.82, 0.27, 10)
+        q.share = backdrop("Button", { text = q.shareText }, { 0.10, 0.34, 0.16, 0.98 }, { 0.48, 0.40, 0.27, 1 }, { "Highlight" }, 76, 24)
+        mk.art(q.share, { q.shareText })
+        q.body = label("Put the spirit of Faldrim Anvilmar to rest.", q.ink[1], q.ink[2], q.ink[3], 13)
+        q.objective = label("Objective", 1, 1, 1, 13)
+        q.rewardHead = label("|cffffd36bChoose one reward|r", 0.82, 0.52, 0.10, 18)
+        q.itemName = label("Thane's Signet", 0.12, 1, 0, 10)
+        q.item = backdrop("Button", { name = q.itemName, icon = mk.tex() }, { 0.17, 0.11, 0.06, 0.94 }, border, nil, 230, 46)
+        mk.art(q.item, { q.itemName })
+        q.xpBadge = art(0, nil, 22, 20, "ARTWORK")
+        q.xpLabel, q.xpText = label("XP", 1, 0.93, 0.50, 10), label("1,250 XP", 1, 1, 1, 12)
+        q.xp = backdrop("Frame", { badge = q.xpBadge, text = q.xpText }, { 0.26, 0.17, 0.42, 0.95 }, { 0.45, 0.32, 0.62, 1 }, nil, 116, 28)
+        mk.art(q.xp, { q.xpBadge, q.xpLabel, q.xpText })
+        q.texts, q.rows = { q.body, q.objective, q.rewardHead }, { q.item, q.xp }
+        q.detail = kids(kind(mk.frame("Frame"), "Frame", 380, 600), q.rows)
+        mk.art(q.detail, q.texts)
+        q.thumb, q.up, q.down = mk.tex(), mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" }),
+            mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" })
+        q.slider = kind(mk.frame("Slider", { ScrollUpButton = q.up, ScrollDownButton = q.down, ThumbTexture = q.thumb }), "Slider", 16, 300)
+        mk.art(q.slider, { q.thumb })
+        q.scroll = kids(kind(mk.frame("ScrollFrame"), "ScrollFrame", 384, 300), { q.slider, q.detail })
+        q.inset = kids(backdrop("Frame", nil, { 0.70, 0.58, 0.39, 1 }, { 0.36, 0.23, 0.09, 1 }, nil, 408, 384), { q.share, q.scroll })
+        mk.art(q.inset, { q.parchment, q.edges[1], q.edges[2], q.edges[3], q.edges[4], q.sep, q.check, q.title, q.meta })
+        q.right = kids(backdrop("Frame", nil, { 0.11, 0.08, 0.05, 0.94 }, border, nil, 430, 400), { q.inset })
+        mk.art(q.right, { q.rightPaper })
+        -- The content panel under both, with its own paper, the dungeon's drawing and the veil.
+        q.contentPaper, q.dungeonArt, q.veil = art(-2, 0.18, 808, 474), art(-4, 0.16, 814, 480), art(-7, 0.04, 814, 480)
+        q.content = kids(backdrop("Frame", nil, { 0.17, 0.12, 0.07, 0.96 }, border, nil, 814, 480), { q.left, q.right })
+        mk.art(q.content, { q.veil, q.dungeonArt, q.contentPaper })
+        -- What the addon does on every refresh (ApplyTheme, RefreshQuestDetail): alphas and inks again.
+        function q.refresh()
+            mk.w(q.contentPaper).alpha, mk.w(q.dungeonArt).alpha, mk.w(q.leftPaper).alpha = 0.18, 0.16, 0.13
+            mk.w(q.rightPaper).alpha, mk.w(q.parchment).alpha = 0.10, 1
+            for _, t in ipairs({ q.body, q.also }) do mk.w(t).tc = { q.ink[1], q.ink[2], q.ink[3], 1 } end
+            mk.w(q.meta).tc = { 0.25, 0.16, 0.08, 1 }
+            mk.w(q.rewardHead).text = "|cffffd36bChoose one reward|r"
+        end
+        -- Built when a quest with more rewards is chosen: a head in GameFontBlack, one more item.
+        function q.more()
+            q.also = label("You will also receive:", 0, 0, 0, 12)
+            q.texts[#q.texts + 1] = q.also
+            q.item2Name = label("Worn Dwarven Coin", 1, 1, 1, 10)
+            q.item2 = backdrop("Button", { name = q.item2Name }, { 0.17, 0.11, 0.06, 0.94 }, border, nil, 230, 46)
+            mk.art(q.item2, { q.item2Name })
+            q.rows[#q.rows + 1] = q.item2
+        end
+        fx.children[#fx.children + 1] = q.content
+        fx.quest = q
+        return q
+    end
     return fx
 end
 

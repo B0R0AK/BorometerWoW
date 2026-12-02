@@ -952,9 +952,24 @@ Dungeon Journal (Forever):
 - Seitenwechsel über Tastatur, Mausrad oder Slash-Befehl bei offenem Fenster werden erst beim nächsten Klick über dem Fenster nachgemalt. Reicht das, oder braucht es ein weiteres Signal?
 - Schriften: Getauscht wird nur über Blizzards lateinischen Schriften und nur bei Text ohne kyrillische oder asiatische Zeichen. Bleibt Text in anderen Sprachen lesbar und unverändert?
 - Erkennt der Skin Schließen-Knopf (Atlas mit „redbutton“) und Größengriff (kleiner Knopf ohne Text direkt im Fenster)? Funktionieren Ziehen und Größe ändern weiter?
-- Schmale Laufleiste: Daumen 6 breit, Pfeile leise; läuft das Rollen wie vorher?
+- Schmale Laufleiste: Daumen 6 breit, Pfeilknöpfe ohne Grafik (seit 02.12.2026); läuft das Rollen wie vorher?
 - Liegt BoroUIs Karte unter dem Inhalt (Ebene des Fensters minus 1) und greift die Fenster-Einstellung (Deckkraft, Titelschrift) für den Eintrag „ForeverDungeonJournal“?
 - Gibt es in Forever doch ein Abenteuerführer-Fenster von Blizzard (`EncounterJournal`)? Nach der TOC nein; falls doch, ist es ungeskinnt.
+
+Dungeon Journal (Forever), Quest-Ansicht und Hintergründe (02.12.2026, nach Bild und zwei Frame Stacks des Nutzers):
+- Belegt aus 1.8.3: `UI/Utilities.lua:34-44` (`AddClassicParchment`: `QuestBG`, BACKGROUND -2, Texturkoordinaten 0 bis 1), `UI/MainFrame.lua:2486-2491` (Pergament des Quest-Details, BACKGROUND -3, Alpha 1), `:1602-1622` (Zeichnung des Dungeons, Schleier), `:477-489` und `:519-551` (`ApplyTheme` setzt Alpha und dunkle Tinten bei jedem Aufruf neu), `:2493-2522` (vier Randlinien, OVERLAY, 3 px), `UI/QuestsTab.lua:1686-1689` und `:2070-2075` (Textbreite = Breite des Rollfelds minus 4), `:2482-2490` und `:1912-1916` (Belohnungskopf mit Farbcode `|cffffd36b`), `:2562` (Kopf „You will also receive:“ in `GameFontBlack`, erst bei Bedarf gebaut).
+- Die Fassung des Nutzers ist eine andere als die gelesene: Der Frame Stack nennt `Core/Journal.lua:16635` und `:17112` (in 1.8.3 hat die Datei 896 Zeilen) und die Inhaltsfläche bei 18/-110 (1.8.3: 18/-90). Der Aufbau passt (Detailfeld 8/-8 und -14/8 in der rechten Fläche, Backdrop auf jeder Ebene). Annahme: Auch dort liegen Pergament und Zeichnung auf BACKGROUND mit negativer Unterebene oder sind mindestens 64 × 64 groß. Im Spiel prüfen: Sind in „Quests“, in der Questketten-Ansicht (nur Knopf „Quests“), in „Map“ und „Bosses“ alle Teilrechtecke und die Zeichnung weg? Wenn nicht: Frame Stack mit Ebene der Textur schicken.
+- Annahme: `Region:GetDrawLayer()` liefert Ebene und Unterebene auch für Texturen fremder Addons; `GetSize()` liefert bei Texturen, die nur über Anker bemessen sind, die berechnete Größe.
+- Annahme: Die Texturen mit negativer Datei-ID im Frame Stack (-2191, -2185) sind die Pergament- bzw. Kunsttexturen und nehmen `SetAlpha(0)` an.
+- Ein Bild lang kann das Pergament nach einem Klick aufblitzen (das Addon setzt Alpha 1, BoroUI malt einen Frame später). Stört das?
+- Kommt nach dem Wählen einer Quest die dunkle Tinte zurück (Questdaten treffen spät ein)? Gemalt wird 0,4 s nach jedem Malen und nach `QUEST_LOG_UPDATE`/`GET_ITEM_INFO_RECEIVED`. Reicht das?
+- Lesbarkeit im Quest-Detail: Titel, „Objective“, „Starts at“, „Turn in“, „Choose one reward“, „You will also receive:“, Fließtext, Warntext (rot), abgeschlossene Quests (grau), Klassenfarbe; bricht der Text über die ganze Breite um?
+- Der Belohnungskopf verliert seinen Farbcode über `SetText` auf dem Schriftzug des Addons. Vergleicht das Addon den Text irgendwo (gelesen: nur auf „leer“)? Bleibt der Kopf in anderen Sprachen richtig?
+- XP-Kasten: Der Wert steht in Gold, das violette Feld mit „XP“ bleibt die Farbe des Addons. Passt das, oder soll das Feld ruhig werden?
+- „Share“: ruhig in allen drei Zuständen (teilbar grün, nicht teilbar grau, unter der Maus)? Tooltip und Klick wie vorher?
+- Laufleisten ohne Pfeilgrafik: Rollen per Mausrad und Daumen wie vorher; fehlen die Pfeile?
+- Annahme zu „Map“ und „Bosses“: dieselben Pergament-Teilrechtecke unter Kopf, linker und rechter Fläche und dieselbe Zeichnung unter dem Inhalt (gleiche Funktion, gleiche Fläche); Kartenbilder und Markierungen liegen auf ARTWORK/OVERLAY und bleiben. Weiße Namen (Bossname) werden Text-Tinte.
+- Der „RPG-Modus“ des Addons (`Systems/RPGMode.lua`, eigene Papierseiten auf BACKGROUND) ist nicht gelesen worden; sein Papier würde nach derselben Regel unsichtbar. Nutzt der Spieler ihn?
 
 ## Details!: Skin über die Skin-Schnittstelle (02.12.2026): belegt und im Spiel prüfen
 
