@@ -1103,42 +1103,6 @@ test("skins: a switched-off skin does not run, master switch stops all", functio
     assert(not ran.master, "ran with master switch off")
 end)
 
-local function baganator(current)
-    local listeners, frames = {}, {}
-    Baganator = { API = { Skins = {
-        GetCurrentSkin = function() return current end,
-        GetAllFrames = function() return frames end,
-        RegisterListener = function(fn) listeners[#listeners + 1] = fn end,
-    } } }
-    return listeners, frames
-end
-
-test("baganator: existing and new regions skinned, art stays hidden", function()
-    local listeners, frames = baganator("blizzard")
-    local early = S.newWidget(); early.Left, early.Middle, early.Right = S.newWidget(), S.newWidget(), S.newWidget()
-    function early:GetFontString() end
-    frames[1] = { regionType = "Button", region = early }
-    S.loaded.Baganator = true
-    S.fire("ADDON_LOADED", "Baganator")
-    assert(early.Left.alpha == 0, "region created before the hook not skinned")
-    assert(#listeners == 1)
-    local view = S.newWidget(); view.NineSlice, view.Bg = S.newWidget(), S.newWidget()
-    listeners[1]({ regionType = "ButtonFrame", region = view })
-    assert(view.NineSlice.alpha == 0 and view.Bg.alpha == 0)
-    view.Bg:SetAlpha(0.7)  -- Baganator's transparency setting
-    assert(view.Bg.alpha == 0, "Baganator restored its background")
-    local divider = S.newWidget()
-    listeners[1]({ regionType = "Divider", region = divider })
-    assert(divider.texture == ns.Theme.bar, "divider is a hairline")
-    local head = S.newWidget()
-    head.arrow = S.newWidget()
-    function head:SetNormalFontObject(f) self.fontObject = f end
-    listeners[1]({ regionType = "CategorySectionHeader", region = head })
-    assert(head.fontObject, "section head in Borometer type")
-    listeners[1]({ regionType = "Unknown", region = S.newWidget() })  -- unknown types are ignored
-    listeners[1]("garbage")
-end)
-
 test("forever dungeon journal: inner backdrops take Borometer colours and keep them", function()
     local f = CreateFrame("Frame")
     local panel = CreateFrame("Frame")
@@ -16348,6 +16312,118 @@ test("train all: button with the total, a question first, one service per answer
     cfg.trainAll = true
     if not ok then error(err, 0) end
     assert(hitOn("windows", "“Learn all” button with the total cost at class trainers"), "search finds the setting")
+end)
+
+-- Third-party and auction skins, redesigned 02.12.2026 (Skins/Baganator.lua, AuctionHouse.lua,
+-- Auctionator.lua, MicroMenu.lua): hookless, on the recording stand-ins (bz) -------------------------
+test("baganator: without the addon and under a foreign theme nothing happens", function()
+    local skin = ns.Skin._byName("Baganator")
+    assert(skin and skin.addon == "Baganator" and ns.Skin:IsEnabled("Baganator"), "registered, on by default")
+    local old = rawget(_G, "Baganator")
+    Baganator = nil
+    skin.fn()
+    assert(not ns.BaganatorSkin.IsOn(), "no Baganator: the skin stays out")
+    local fx = S.baganator(npcMk, "dark")
+    Baganator = fx.api
+    skin.fn()
+    assert(not ns.BaganatorSkin.IsOn() and #fx.listeners == 0, "another Baganator theme: no listener")
+    Baganator = old
+end)
+
+test("baganator: regions through the skin interface; card, boxes, tabs, heads; nothing written, no hook", function()
+    local BG, T, PS, CS = ns.BaganatorSkin, ns.Theme, ns.PanelSkin, ns.CharacterSkin
+    local skin = ns.Skin._byName("Baganator")
+    local fx = S.baganator(npcMk, "blizzard")
+    fx.frames[1] = { regionType = "Button", region = fx.early }
+    local old = rawget(_G, "Baganator")
+    withGlobals({}, function()
+        Baganator = fx.api
+        skin.fn()
+        assert(BG.IsOn() and #fx.listeners == 1, "registered through Baganator.API.Skins.RegisterListener")
+        assert(bzW(fx.early.Left).alpha == 0, "a region created before BoroUI listened (GetAllFrames)")
+        -- The window: card, art emptied (Baganator sets its alpha again on every settings change).
+        fx.report("ButtonFrame", fx.win, { "backpack" })
+        local o = CS.Card(fx.win)
+        assert(o and o.frame.parent == fx.win and o.plate, "card: BoroUI's own frame under the window")
+        for _, r in ipairs({ fx.art.Bg, fx.art.TopTileStreaks, fx.art.TitleBg, fx.nine[1], fx.nine[2] }) do
+            assert(bzW(r).texture == nil and bzW(r).alpha == 0, "window art emptied")
+        end
+        fx.art.Bg:SetAlpha(0.7)  -- Baganator's transparency setting
+        assert(bzW(fx.art.Bg).texture == nil, "an emptied texture stays invisible whatever its alpha")
+        local title = bzW(fx.title)
+        assert(title.font[1] == T.display and title.points == nil, "title in Anton, where Baganator put it")
+        assert(bzW(fx.close:GetNormalTexture()).alpha == 0, "close without the red art")
+        -- Item place: one box, empty-slot art off, quality border and clicks untouched.
+        fx.report("ItemButton", fx.item)
+        assert(ns.Skin.slotPlates[fx.item] and bzW(fx.item.SlotBackground).alpha == 0, "item place as a box")
+        assert(bzW(fx.item.IconBorder).alpha == nil and bzW(fx.item.IconBorder).vcolor == nil, "quality border stays Blizzard's")
+        assert(bzW(fx.item).points == nil and bzW(fx.item).w == nil, "a protected item button is never anchored or sized")
+        -- Symbol button, search field, scroll bar, dropdown.
+        fx.report("IconButton", fx.iconButton, { "sort" })
+        assert(bzW(fx.iconButton.Left).alpha == 0 and bzW(fx.iconArt).vcolor[1] == T.color.inkSoft[1], "symbol button: quiet, symbol in soft ink")
+        fx.report("SearchBox", fx.search)
+        assert(bzW(fx.search.Left).alpha == 0 and bzW(fx.search).font[1] == T.body, "search field")
+        fx.report("TrimScrollBar", fx.bar)
+        assert(bzW(fx.bar.Backplate).alpha == 0, "scroll bar")
+        fx.report("Dropdown", fx.dropdown)
+        assert(bzW(fx.dropdown.Background).alpha == 0, "dropdown")
+        -- Tabs follow Blizzard's own art; side tabs their SelectedTexture.
+        fx.report("TabButton", fx.tab1)
+        fx.report("TabButton", fx.tab2)
+        fx.report("SideTabButton", fx.side)
+        assert(PS.TabState(fx.tab1).chosen and not PS.TabState(fx.tab2).chosen, "the chosen tab")
+        assert(not CS.TabState(fx.side).chosen and bzW(fx.side.Background).alpha == 0, "side tab")
+        -- Category view: heads in ash, hairline, corner text keeps its colour.
+        fx.report("CategoryLabel", fx.label)
+        fx.report("CategorySectionHeader", fx.head)
+        fx.report("Divider", fx.divider)
+        assert(bzW(fx.label).normalFont == T:FontObject("hint", "dim"), "category name in ash")
+        assert(bzW(fx.head).normalFont == T:FontObject("labelBold", "inkSoft") and bzW(fx.head.arrow).vcolor[1] == T.color.dim[1], "section head")
+        assert(bzW(fx.divider).texture == T.bar and bzW(fx.divider).h == 1, "divider is a hairline")
+        fx.report("CornerWidget", fx.corner, { "item_level" })
+        local corner = bzW(fx.corner)
+        assert(corner.font[1] == T.bodyBold and corner.font[2] == 12 and corner.tc[1] == 0.64, "corner text: BoroUI's face, Baganator's size and colour")
+        fx.report("Dialog", fx.dialog)
+        assert(bzW(fx.dialogBg).alpha == 0 and bzW(fx.dialog.text).font[1] == T.body, "dialog")
+        -- Forbidden regions, unknown kinds and garbage are passed over.
+        fx.report("ItemButton", fx.forbidden)
+        assert(not ns.Skin.slotPlates[fx.forbidden] and bzW(fx.forbidden.SlotBackground).alpha == nil, "forbidden region untouched")
+        fx.report("Unknown", bz("Frame"))
+        fx.listeners[1]("garbage")
+        fx.listeners[1]({ regionType = "Button" })
+        bzClean("baganator skin")
+    end)
+    Baganator = old
+end)
+
+test("baganator: tabs repaint after clicks while a window is open; frames wait for the end of combat", function()
+    local BG, PS, CS = ns.BaganatorSkin, ns.PanelSkin, ns.CharacterSkin
+    local fx = S.baganator(npcMk, "blizzard")
+    withGlobals({}, function()
+        BG.OnRegion({ regionType = "ButtonFrame", region = fx.win, tags = { "bank" } })
+        BG.OnRegion({ regionType = "TabButton", region = fx.tab1 })
+        BG.OnRegion({ regionType = "TabButton", region = fx.tab2 })
+        fx.kit.select(fx.tab1, false)
+        fx.kit.select(fx.tab2, true)
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(PS.TabState(fx.tab1).chosen, "closed: nothing listens")
+        npcShow(fx.win, true)
+        S.runTimers(true)
+        assert(PS.TabState(fx.tab2).chosen and not PS.TabState(fx.tab1).chosen, "open: the choice follows Blizzard's art")
+        npcShow(fx.win, false)
+        -- In combat: regions of an item button are styled, windows wait.
+        local late = S.baganator(npcMk, "blizzard")
+        S.inCombat = true
+        BG.OnRegion({ regionType = "ButtonFrame", region = late.win })
+        BG.OnRegion({ regionType = "ItemButton", region = late.item })
+        assert(not CS.Card(late.win), "no card in combat")
+        assert(ns.Skin.slotPlates[late.item], "item place styled at once (regions only)")
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+        assert(CS.Card(late.win), "card after combat")
+        bzClean("baganator skin, combat")
+    end)
 end)
 
 test("every text shown in English has a translation", function()

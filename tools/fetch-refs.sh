@@ -7,4 +7,12 @@ clone() { [ -d ".refs/$2" ] && git -C ".refs/$2" pull -q || git clone -q --depth
 clone Amadeus- WoWAddonDevGuide   # 12a_Secret_Safe_APIs.md, 13_Cooldown_Viewer_Guide.md, 01_API_Reference.md
 clone Gethe wow-ui-source         # Blizzards eigener UI-Code und API-Doku
 clone BigWigsMods BigWigs         # Timeline-Anbindung: Plugins/Timeline.lua, Plugins/BarStyles.lua
+clone TheMouseNest Baganator-Example-Skin   # offizielles Beispiel zur Skin-Schnittstelle von Baganator (regionType, tags)
+# Baganator, Auctionator, Chattynator, Platynator (plusmouse): die offiziellen Repos sind auf GitHub
+# nicht öffentlich erreichbar (Stand 02.12.2026). Gelesen wird ihr Aufbau aus den unveränderten
+# Kopien im UI-Paket MiliUI (nur diese Ordner, nichts daraus wird übernommen).
+if [ ! -d .refs/MiliUI ]; then
+  git clone -q --depth 1 --filter=blob:none --sparse https://github.com/MiliUIPackage/MiliUI .refs/MiliUI
+fi
+git -C .refs/MiliUI sparse-checkout set AddOns/Baganator AddOns/Auctionator AddOns/Chattynator AddOns/Platynator
 echo "refs in .refs/"

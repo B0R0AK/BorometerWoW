@@ -1476,6 +1476,56 @@ local function npcKit(mk)
 end
 S.npcKit = npcKit
 
+-- Baganator (third-party): its public skin interface and one region of every kind it reports.
+function S.baganator(mk, current)
+    local k = npcKit(mk)
+    local fx = { kit = k, listeners = {}, frames = {} }
+    fx.api = { API = { Skins = {
+        GetCurrentSkin = function() return current end,
+        GetAllFrames = function() return fx.frames end,
+        RegisterListener = function(fn) fx.listeners[#fx.listeners + 1] = fn end,
+    } } }
+    function fx.report(kind, region, tags)
+        for _, fn in ipairs(fx.listeners) do fn({ regionType = kind, region = region, tags = tags }) end
+    end
+    -- ButtonFrameTemplate with Baganator's symbol buttons in the head.
+    fx.nine = { mk.tex(), mk.tex() }
+    fx.win, fx.art = k.window()
+    mk.art(fx.win.NineSlice, fx.nine)
+    for _, r in ipairs({ fx.art.Bg, fx.art.TopTileStreaks, fx.art.TitleBg, fx.nine[1], fx.nine[2] }) do mk.w(r).texture = "art" end
+    fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
+    -- An item place: Blizzard's protected container button with Baganator's empty-slot art.
+    fx.item = mk.button("ItemButton", { icon = mk.tex(), IconBorder = mk.tex(), SlotBackground = mk.tex() }, { "Normal" })
+    mk.w(fx.item).protected = true
+    fx.early = k.panelButton("Deposit")
+    fx.icon = k.panelButton("")
+    mk.w(fx.icon).Icon = nil
+    fx.iconArt = mk.tex()
+    fx.iconButton = mk.button("Button", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex(), Icon = fx.iconArt }, { "Highlight" })
+    fx.search = mk.frame("EditBox", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex(), searchIcon = mk.tex() })
+    fx.tab1, fx.tab2 = k.tab(true, "Character"), k.tab(false, "Warband")
+    fx.side = mk.button("Button", { Background = mk.tex(), SelectedTexture = mk.tex(), Icon = mk.tex() }, { "Highlight" })
+    mk.w(fx.side.SelectedTexture).shown = false
+    fx.bar = k.scrollBar()
+    fx.divider = mk.tex()
+    fx.label = mk.button("Button")
+    fx.head = mk.button("Button", { arrow = mk.tex() })
+    for _, b in ipairs({ fx.label, fx.head }) do
+        local w = mk.w(b)
+        function w:SetNormalFontObject(o) self.normalFont = o end
+        function w:SetHighlightFontObject(o) self.highlightFont = o end
+    end
+    fx.corner = k.text("489", 0.64, 0.21, 0.93)
+    mk.w(fx.corner).font = { "Fonts\\ARIALN.TTF", 12, "OUTLINE" }
+    fx.dropdown = k.dropdown()
+    fx.dialog = mk.frame("Frame", { NineSlice = mk.frame("Frame"), text = k.text("Sure?") })
+    fx.dialogBg = mk.tex()
+    mk.art(fx.dialog, { fx.dialogBg, fx.dialog.text })
+    fx.forbidden = mk.button("ItemButton", { icon = mk.tex(), SlotBackground = mk.tex() })
+    mk.w(fx.forbidden).IsForbidden = function() return true end
+    return fx
+end
+
 function S.foreverMerchant(mk)
     local k = npcKit(mk)
     local fx = { globals = k.globals, items = {}, kit = k }

@@ -49,7 +49,6 @@ Skins\MicroMenu.lua
 Skins\BagBar.lua
 Skins\ActionBars.lua
 Skins\Auras.lua
-Skins\Baganator.lua
 Skins\ForeverDungeonJournal.lua
 Skins\Questie.lua
 Skins\ForeverWisp.lua
@@ -92,6 +91,7 @@ Skins\Loot.lua
 Skins\LootRoll.lua
 Skins\Gossip.lua
 Skins\Talents.lua
+Skins\Baganator.lua
 Skins\Statistics.lua
 Skins\CooldownManager.lua
 Skins\CooldownSettings.lua
