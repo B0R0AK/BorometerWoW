@@ -717,8 +717,9 @@ test("platynator and chatspotlight: windows built later are skinned after a clic
     function dropdown:SetupMenu() end
     local maxmin = w()
     maxmin.MaximizeButton, maxmin.MinimizeButton = w("Button"), w("Button")
-    local oldSize = ns.Skin.SizeButton
-    ns.Skin.SizeButton = function(b) b.sized = true end
+    local maxArt = w()
+    function maxArt:IsObjectType(kind) return kind == "Texture" end
+    function maxmin.MaximizeButton:GetNormalTexture() return maxArt end
     function dialog:GetChildren() return dropdown, maxmin end
     local display = CreateFrame("Frame", "ChatSpotlightDisplay")
     local c = w()
@@ -731,11 +732,10 @@ test("platynator and chatspotlight: windows built later are skinned after a clic
     S.runTimers(true)
     assert(dialog.NineSlice.alpha == 0, "platynator dialog skinned after the click that opened it")
     assert(dropdown.Background.alpha == 0, "menu dropdown found although it reports itself as a Button")
-    assert(maxmin.MaximizeButton.sized, "maximize button inside the dialog styled")
+    assert(maxArt.vcolor and maxArt.vcolor[1] == ns.Theme.color.dim[1], "maximize button inside the dialog styled (smoke, no hook)")
     assert(c.rim.NineSlice.alpha == 0 and c.Center.alpha == 0, "chatspotlight card border and background off")
     c.Center:SetAlpha(0.78)
     assert(c.Center.alpha == 0, "stays off when chatspotlight sets its background")
-    ns.Skin.SizeButton = oldSize
     -- Coolinator: the same dialog under its own name.
     S.loaded.Coolinator = true
     S.fire("ADDON_LOADED", "Coolinator")
@@ -16668,6 +16668,59 @@ test("chattynator skin: surfaces and input from the chat page, tabs, buttons, gr
     o.surface, o.alpha, o.input, o.head = was[1], was[2], was[3], was[4]
     Chattynator = old
     bzClean("chattynator skin")
+end)
+
+test("platynator, coolinator, chattynator: settings windows as BoroUI windows by structure; no hook on them; no nameplate touched", function()
+    local PL, T, PS, CS = ns.PlatynatorSkin, ns.Theme, ns.PanelSkin, ns.CharacterSkin
+    for _, key in ipairs({ "Platynator", "Coolinator", "ChattynatorDialog" }) do
+        local skin = ns.Skin._byName(key)
+        assert(skin and ns.Skin:IsEnabled(key), key .. " registered, on by default")
+    end
+    assert(ns.Skin._byName("Platynator").addon == "Platynator" and ns.Skin._byName("ChattynatorDialog").addon == "Chattynator")
+    local k = S.npcKit(npcMk)
+    local function children(f, list)
+        bzW(f).GetChildren = function() return unpack(list) end
+        return f
+    end
+    local tab1, tab2 = k.tab(true, "General"), k.tab(false, "Designer")
+    local button = k.panelButton("Export")
+    local check = bzButton("CheckButton", nil, { "Normal", "Pushed", "Highlight", "Checked" })
+    bzW(check).IsObjectType = function(_, q) return q == "CheckButton" end
+    local dropdown = k.dropdown()
+    local slider = bz("Frame", { Slider = bz("Slider", { Left = bzTex(), Middle = bzTex(), Right = bzTex() }),
+        Back = bzButton("Button", nil, { "Normal" }), Forward = bzButton("Button", nil, { "Normal" }) })
+    local inset = bz("Frame", { NineSlice = bz("Frame"), Bg = bzTex() })
+    local page = children(bz("Frame"), { button, check, dropdown, slider, inset })
+    local win, art = k.window()
+    children(win, { tab1, tab2, page })
+    local plate = bz("Frame")  -- stands for a nameplate: never reached
+    withGlobals({ PlatynatorCustomiseDialogblizzard = win, NamePlate1 = plate }, function()
+        ns.Skin._byName("Platynator").fn()
+        local o = CS.Card(win)
+        assert(o and o.frame.parent == win, "card: BoroUI's own frame under the window")
+        for key, r in pairs(art) do assert(bzW(r).alpha == 0, key .. " invisible") end
+        assert(bzW(win.TitleContainer.TitleText).font[1] == T.display, "title in Anton")
+        assert(PS.TabState(tab1).chosen and not PS.TabState(tab2).chosen, "top tabs")
+        assert(bzW(button.Left).alpha == 0 and bzW(check:GetCheckedTexture()).vcolor[1] == T.color.gold[1], "button and check")
+        assert(bzW(dropdown.Background).alpha == 0 and bzW(slider.Slider.Left).alpha == 0, "dropdown and slider")
+        assert(bzW(slider.Back:GetNormalTexture()).vcolor[1] == T.color.dim[1], "stepper in smoke")
+        assert(bzW(inset.Bg).alpha == 0 and bzW(inset.NineSlice).alpha == 0, "inset art invisible")
+        -- Open: a later tab is built on its first show and painted after the click.
+        local late = k.panelButton("Import")
+        children(page, { button, check, dropdown, slider, inset, late })
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(bzW(late.Left).alpha == nil, "closed: nothing listens")
+        npcShow(win, true)
+        k.select(tab1, false)
+        k.select(tab2, true)
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(bzW(late.Left).alpha == 0 and PS.TabState(tab2).chosen, "open: new controls and the choice follow the click")
+        npcShow(win, false)
+        assert(bzW(plate).alpha == nil and bzW(plate).points == nil and #bzBack[plate].writes == 0, "nameplates are not touched")
+        bzClean("platynator settings window")
+    end)
 end)
 
 test("every text shown in English has a translation", function()

@@ -69,7 +69,6 @@ Skins\Zygor.lua
 Skins\ChatParts.lua
 Skins\ChatCard.lua
 Skins\Chat.lua
-Skins\Platynator.lua
 Skins\ChatSpotlight.lua
 Skins\ChatCopy.lua
 Skins\MirrorTimer.lua
@@ -93,8 +92,10 @@ Skins\Talents.lua
 Skins\Baganator.lua
 Skins\AuctionParts.lua
 Skins\AuctionHouse.lua
+Skins\Walk.lua
 Skins\Auctionator.lua
 Skins\Chattynator.lua
+Skins\Platynator.lua
 Skins\Statistics.lua
 Skins\CooldownManager.lua
 Skins\CooldownSettings.lua
