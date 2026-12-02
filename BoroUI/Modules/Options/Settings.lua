@@ -209,11 +209,14 @@ local function sheet(width, opts)
         return b
     end
     function api.skip(dy) pending = nil y = y - dy end
-    -- Any region or frame at the current line, full width.
+    -- Any region or frame at the current line, full width. An object with DynHeight() (a list
+    -- that filters its rows) may change its height later: its card and the rows below follow on
+    -- the next relayout (f.Relayout); `height` is the room it was built with.
     function api.custom(obj, height, x)
         pending = nil
         if obj.FitTo then obj:FitTo(inner - (x or 0)) end
         track(obj, x or 0, y)
+        if obj.DynHeight then items[#items].dynH = height or 24 end
         if obj.Refresh then controls[#controls + 1] = obj end
         y = y - (height or 24)
         return obj
@@ -234,6 +237,23 @@ local function sheet(width, opts)
     function api.watch(obj) controls[#controls + 1] = obj return obj end
     relayout = function()
         local top, shiftOf = top0, {}
+        -- Lists that changed their height: how much each section grows, and per item how far the
+        -- lists above it in its section push it down.
+        local growOf, dyns = {}, {}
+        for _, it in ipairs(items) do
+            if it.dynH and it.sec then
+                local d = (it.obj:DynHeight() or it.dynH) - it.dynH
+                growOf[it.sec] = (growOf[it.sec] or 0) + d
+                dyns[#dyns + 1] = { it = it, d = d }
+            end
+        end
+        local function pushed(it)
+            local p = 0
+            for _, dy in ipairs(dyns) do
+                if dy.it ~= it and dy.it.sec == it.sec and dy.it.y > it.y then p = p + dy.d end
+            end
+            return p
+        end
         for _, sec in ipairs(sections) do
             local visible = sec.area == nil or sec.area == f.area
             sec.visible = visible
@@ -244,7 +264,7 @@ local function sheet(width, opts)
                 sec.btn:SetShown(visible)
             end
             if visible then
-                local fullH = sec.y0 - (sec.y1 - (sec.bare and 0 or CARD_BOTTOM))
+                local fullH = sec.y0 - (sec.y1 - (sec.bare and 0 or CARD_BOTTOM)) + (growOf[sec] or 0)
                 local h = open and fullH or sec.headH
                 if sec.card then
                     sec.card:Layout(0, top, width, h, open)
@@ -269,7 +289,7 @@ local function sheet(width, opts)
                 if not it.follow then
                     obj:ClearAllPoints()
                     local x = it.x + ((sec and sec.bare) and 0 or CARD_PX)
-                    obj:SetPoint("TOPLEFT", f, "TOPLEFT", x, it.y + (sec and shiftOf[sec] or 0))
+                    obj:SetPoint("TOPLEFT", f, "TOPLEFT", x, it.y + (sec and shiftOf[sec] or 0) - (#dyns > 0 and pushed(it) or 0))
                 end
             end
         end
@@ -525,76 +545,6 @@ local function buildLook()
     s.skip(34)
     pending = s.note("Das Aussehen gilt für alles, was BoroUI zeichnet, und wirkt nach dem Neuladen.")
     pending:SetTextColor(C.lite[1], C.lite[2], C.lite[3])
-    return s.finish()
-end
-
--- The windows page: look of all skinned windows, one window on its own, dark quest text.
-local function buildWindows()
-    local s, f = sheet(CONTENT_W)
-    local UI = ns.UI
-    local Skin = ns.Skin
-    local selected = "*"   -- "*" = all windows
-    local function target()
-        local o = ns.Config:Get("skinLook")
-        if selected == "*" then return o end
-        o.per[selected] = o.per[selected] or {}
-        return o.per[selected]
-    end
-    local function get(key)
-        return function()
-            if selected == "*" then return ns.Config:Get("skinLook")[key] end
-            return Skin.LookValue(selected, key)
-        end
-    end
-    local function set(key) return function(v) target()[key] = v end end
-    local function applyLook() Skin.ApplyAllLooks() s.refresh() end
-    local function pct2(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
-
-    -- Order (menu overhaul 01.12.2026): the look of all windows first, then the windows with
-    -- settings of their own. Chat and world map have their own pages now.
-    s.section("Darstellung", "Für alle Fenster oder für eines allein")
-    s.row("Fenster", UI.Dropdown(f, 240, function()
-        local out = { { "*", "Alle Fenster" } }
-        for _, n in ipairs(Skin.WindowNames()) do
-            local label = ns.SkinLabels and ns.SkinLabels:Get(n) or n
-            out[#out + 1] = { n, label }
-        end
-        if #out == 1 then out[2] = { "-", "(noch kein Fenster geöffnet)" } end
-        return out
-    end, function() return selected end, function(v) if v ~= "-" then selected = v end end, function() s.refresh() end))
-    s.row("Deckkraft", UI.Stepper(f, get("alpha"), set("alpha"), 0.3, 1, 0.05, pct2, applyLook))
-    s.row("Rahmenfarbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
-        get("border"), set("border"), applyLook))
-    s.row("Titelgröße", UI.Stepper(f, get("titleSize"), set("titleSize"), 12, 24, 0.5,
-        function(v) return ("%s pt"):format(v) end, applyLook))
-    s.row("Kontrast", UI.Choice(f, { { "normal", "Normal" }, { "high", "Hoch" } },
-        cfgGet("skinLook", "contrast"), cfgSet("skinLook", "contrast"), applyLook))
-    s.button("Wie alle Fenster", 170, function()
-        if selected ~= "*" then ns.Config:Get("skinLook").per[selected] = nil end
-        applyLook()
-    end)
-    s.skip(34)
-    s.note("Die Liste zeigt die Fenster, die seit dem Laden einmal offen waren. Welche Fenster einen Skin "
-        .. "bekommen, steht auf der Seite „Skins“.")
-
-    s.section("Quest- und Gesprächsfenster")
-    s.check("Dunkel mit heller Schrift (statt Pergament)", cfgGet("skinLook", "questDark"), cfgSet("skinLook", "questDark"),
-        function() Skin.ApplyQuestDark() end)
-    s.check("BoroUI-Schrift in Questtexten (Ausschalten wirkt nach dem Neuladen)", cfgGet("skinLook", "questFont"),
-        cfgSet("skinLook", "questFont"), function() Skin.ApplyQuestFonts() end)
-    s.note("Nutzt Blizzards Barrierefreiheits-Einstellung „Questtext-Kontrast“; ausgeschaltet kehrt dein alter Wert zurück. "
-        .. "Fenster, die schon offen waren, zeigen den Hintergrund nach dem Neuladen richtig.")
-
-    s.section("Charakterfenster")
-    local function character() if Skin.ApplyCharacter then Skin.ApplyCharacter() end end
-    s.check("Rahmen der Ausrüstung in Qualitätsfarbe", cfgGet("character", "qualityRing"), cfgSet("character", "qualityRing"),
-        character)
-    s.check("Gegenstandsstufe auf der Ausrüstung", cfgGet("character", "itemLevel"), cfgSet("character", "itemLevel"),
-        character)
-
-    s.section("Fenster anderer Addons", "Dungeon Journal, Auctionator, Chattynator und andere")
-    s.note("Maus über das Fenster halten und /boro skin add eingeben: das Fenster bekommt den BoroUI-Skin, "
-        .. "auch nach dem Neuladen. /boro skin remove zeigt die Liste, /boro skin remove <Name> nimmt eines heraus.")
     return s.finish()
 end
 
@@ -893,8 +843,9 @@ PAGES = {
     { "xpbar", "Erfahrungsbalken", "Balken, Text, Modi", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end,
         module = "XPBar", addons = {}, areaOf = function(id) return ns.XPBarOptions and ns.XPBarOptions.AreaOf(id) end },
     { header = "Fenster und Blizzard", icon = "window" },
-    { "windows", "Fenster-Aussehen", "Fläche, Rand, Titel, Kontrast, Quest- und Charakterfenster", buildWindows ,
-        module = "Skins", addons = {} },
+    -- Windows (redesign 02.12.2026): Options/WindowsPage.lua.
+    { "windows", "Fenster und Skins", "Blizzards Fenster und die anderer Addons im BoroUI-Look",
+        function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", addons = {} },
     { "skins", "Skins", "Jedes Fenster einzeln an- und ausschalten",
         function() return ns.SkinsPanel and ns.SkinsPanel:Frame() end },
     { "holders", "Blizzard-Rahmen", "Blizzards Rahmen mit Ort und Skalierung von BoroUI", buildHolders ,

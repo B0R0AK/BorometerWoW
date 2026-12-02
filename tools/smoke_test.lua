@@ -2654,6 +2654,62 @@ test("Chat: head with the skin's switch and the move tile, areas look, parts, in
     BorometerSettings:Hide()
 end)
 
+-- The rows of one card of a sheet page (by its head text): label -> control.
+local function cardRows(f, head)
+    local out, sec = {}, nil
+    for _, it in ipairs(f.items) do
+        if it.sec and it.sec.head and it.sec.head.text == head then sec = it.sec break end
+    end
+    for i, it in ipairs(f.items) do
+        if it.sec == sec and it.obj.text and f.items[i + 1] and f.items[i + 1].sec == sec then
+            out[it.obj.text] = out[it.obj.text] or f.items[i + 1].obj
+        end
+    end
+    return out, sec
+end
+
+test("Fenster und Skins: head with the skins' switch and a tile, look of all windows and of one", function()
+    local St, P = ns.Settings, ns.WindowsPage
+    St:Open("windows")
+    local f = St.Page("windows")
+    assert(f.switch and f.switchHint, "main switch with its hint")
+    assert(f.tiles.open and not f.tiles.open.hot, "tile that opens a window, not hot")
+    local opened
+    local toggle = rawget(_G, "ToggleCharacter")
+    ToggleCharacter = function(tab) opened = tab end
+    f.tiles.open.scripts.OnClick(f.tiles.open)
+    assert(opened == "PaperDollFrame" and not BorometerSettings:IsShown(), "tile closes the settings and opens the window")
+    ToggleCharacter = toggle
+    St:Open("windows", "look")
+    insideCards(f, "windows")
+    local seen = {}
+    for _, sec in ipairs(f.sections) do if sec.head and sec.area == "look" then seen[sec.head.text] = true end end
+    for _, t in ipairs({ "All windows", "One window on its own", "Quest and gossip windows", "Character window" }) do
+        assert(seen[t], "card " .. t)
+    end
+    -- One window on its own: a change gives it values of its own, "Clear own values" takes them away.
+    local plate = { SetFill = function() end, SetRing = function() end }
+    ns.Skin.RegisterWindow("WindowsPageTest", CreateFrame("Frame"), plate)
+    P.window = "WindowsPageTest"
+    local o = ns.Config:Get("skinLook")
+    local rows = cardRows(f, "One window on its own")
+    assert(rows.Opacity and rows["Border colour"] and rows["Title size"], "rows of the one window")
+    press(rows.Opacity, "–")
+    assert(o.per.WindowsPageTest and math.abs(o.per.WindowsPageTest.alpha - (o.alpha - 0.05)) < 1e-6, "own opacity, the others unchanged")
+    local clear
+    for _, it in ipairs(f.items) do if it.obj.label and it.obj.label.text == "Clear own values" then clear = it.obj end end
+    assert(clear and clear.hintText, "button with its hint")
+    clear.scripts.OnClick(clear)
+    assert(o.per.WindowsPageTest == nil, "follows all windows again")
+    -- All windows: the shared value.
+    local all = cardRows(f, "All windows")
+    local a0 = o.alpha
+    press(all.Opacity, "–")
+    assert(math.abs(o.alpha - (a0 - 0.05)) < 1e-6, "opacity of all windows")
+    o.alpha = a0
+    BorometerSettings:Hide()
+end)
+
 test("Erfahrungsbalken: page on the sheet, areas bar, text and modes, outline from the shared list", function()
     local St, P = ns.Settings, ns.XPBarOptions
     St:Open("xpbar")
