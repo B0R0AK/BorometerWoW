@@ -6,7 +6,8 @@ local L = ns.L
 -- klicken"): BoroUI's own tracker (Modules/QuestTracker) and the look of Blizzard's tracker
 -- (Skins/ObjectiveTracker.lua). A head with the tracker's switch and two tiles (move, unfold all),
 -- then areas by the thing edited: Aussehen (size, fonts, surface), Quests (what a quest shows,
--- which quests and their order), Verhalten (combat, Blizzard's tracker and Questie), Blizzards
+-- sections and grouping, which quests and their order, tracking), Verhalten (combat, folding by
+-- itself, Blizzard's tracker and Questie), Blizzards
 -- Tracker (its look when it shows). Only the chosen area shows; the choice lasts for the session.
 -- Rows redesign 02.12.2026: density and long lines (wrap or shorten) under Aussehen; the title stays
 -- in bright ink, so the difficulty colour moved to the level plate.
@@ -44,9 +45,10 @@ function P.Build()
         tiles = {
             { "move", "Tracker verschieben", "Den Tracker an seinen Platz ziehen",
                 function() if ns.Hub then ns.Hub:ToggleMovers() end end },
-            { "unfold", "Alle Quests aufklappen", "Eingeklappte Quests und den ganzen Tracker wieder öffnen",
+            { "unfold", "Alle Quests aufklappen", "Eingeklappte Quests, Abschnitte und den ganzen Tracker wieder öffnen",
                 function()
                     wipe(ns.Config:Get("questtracker").folded)
+                    wipe(ns.Config:Get("questtracker").sectionFolded)
                     ns.Config:Get("questtracker").collapsed = false
                     apply()
                 end },
@@ -83,13 +85,25 @@ function P.Build()
     s.section("Abschnitte", "Was außer den verfolgten Quests im Tracker steht")
     s.check("Weltquests (im Gebiet und verfolgte), mit Restzeit", g("showWorld"), st("showWorld"), apply)
     s.check("Bonusziele des Gebiets, in dem man steht", g("showBonus"), st("showBonus"), apply)
+    s.row("Gruppieren", UI.Choice(f, { { "none", "Keine" }, { "campaign", "Kampagne zuerst" }, { "zone", "Nach Gebiet" } },
+        g("group"), st("group"), apply))
+    s.note("„Kampagne zuerst“ zeigt je Kampagne einen Abschnitt mit „Kapitel x/y“. Ein Klick auf einen "
+        .. "Abschnittskopf klappt den Abschnitt ein.")
     s.section("Auswahl und Reihenfolge")
     s.check("Nur Quests der aktuellen Zone", g("onlyZone"), st("onlyZone"), apply)
     s.row("Sortieren nach", UI.Choice(f, { { "watch", "Wie verfolgt" }, { "level", "Stufe" }, { "distance", "Nähe" } },
         g("sort"), st("sort"), apply))
+    s.check("Entfernung rechts am Titel zeigen", g("showDistance"), st("showDistance"), apply)
+    s.section("Verfolgen", "Welche Quests von selbst in den Tracker kommen und ihn verlassen")
+    -- The game's own setting (CVar autoQuestWatch): Blizzard's tracker frame adds an accepted quest
+    -- to the watch list even while it is hidden, so BoroUI adds nothing of its own.
+    s.check("Neue Quests automatisch verfolgen (Einstellung des Spiels)",
+        function() return GetCVar("autoQuestWatch") == "1" end,
+        function(v) SetCVar("autoQuestWatch", v and "1" or "0") end)
+    s.check("Fertige Quests aus dem Tracker nehmen", g("autoUntrackDone"), st("autoUntrackDone"), apply)
     s.section("Bedienung")
-    s.note("Klick öffnet die Quest, Umschalt+Klick lässt den Pfeil ihr folgen, Rechtsklick nimmt sie heraus, "
-        .. "Klick auf die Stufe klappt sie ein.")
+    s.note("Klick öffnet die Quest, Umschalt+Klick lässt den Pfeil ihr folgen (bei offener Chat-Eingabe: "
+        .. "Quest-Link in den Chat), Rechtsklick öffnet ein Menü, Klick auf die Stufe klappt die Quest ein.")
 
     -- Verhalten: in combat, and who shows quests besides BoroUI.
     s.area("behavior", "Verhalten")
@@ -97,6 +111,11 @@ function P.Build()
     s.row("Zeigen", UI.Choice(f, { { "show", "Normal" }, { "fade", "Abdunkeln" }, { "hide", "Ausblenden" } },
         g("combat"), st("combat"), apply))
     s.row("Abgedunkelt", UI.Stepper(f, g("combatAlpha"), st("combatAlpha"), 0.1, 0.9, 0.05, pct, apply))
+    s.section("Automatisch einklappen", "Der Tracker klappt dort von selbst ein; der Knopf im Kopf öffnet ihn trotzdem")
+    local function auto() if ns.QuestTrackerMode and QT and QT:IsActive() then ns.QuestTrackerMode.UpdateAuto() end apply() end
+    s.check("In Instanzen (Dungeon, Schlachtzug, Szenario)", g("collapseInstance"), st("collapseInstance"), auto)
+    s.check("In Arena und Schlachtfeld", g("collapsePvp"), st("collapsePvp"), auto)
+    s.check("Im Bosskampf", g("collapseBoss"), st("collapseBoss"), auto)
     s.section("Andere Tracker", "Blizzards Tracker und Questie neben dem eigenen")
     s.check("Blizzards Tracker ausblenden (Einschalten nach /reload)", g("hideBlizzard"), st("hideBlizzard"))
     s.check("Blizzards Tracker in Szenarien behalten (Szenario, Tiefe, Dungeon mit Zielen, Mythisch+)",

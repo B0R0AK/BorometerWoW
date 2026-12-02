@@ -34,6 +34,7 @@ R.DENSITY = {
 function R.Density(o) return R.DENSITY[o.density] or R.DENSITY.airy end
 
 R.rows, R.heads = {}, {}
+R.NONE = {}  -- the quests of a folded section
 
 -- Rest look of a row: the selected quest keeps a soft wash, the others none.
 local function rest(r)
@@ -322,4 +323,12 @@ function R.Quest(r, q, o, ctx)
         P.r = nil
     end
     return -y + d.top
+end
+
+-- A new text for the note of a row that is already laid out (distance while walking). True when
+-- the row needs a layout: the note came or went, so the title's width changes.
+function R.SetNote(r, text)
+    if (text ~= nil) ~= r.note:IsShown() then return true end
+    if text then r.note:SetText(text) end
+    return false
 end

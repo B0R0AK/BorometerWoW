@@ -3,7 +3,8 @@ local L = ns.L
 
 -- Clicks and tooltip of the quest rows and the pop-up hints of BoroUI's quest tracker (the rows
 -- are drawn by Rows.lua and Heads.lua). Left: open the quest (an auto-complete quest that is done
--- is handed in, like in Blizzard's tracker), Shift+left: the arrow follows it, right: untrack.
+-- is handed in, like in Blizzard's tracker), Shift+left: the arrow follows it, or the quest's link
+-- goes into an open chat input, right: a menu.
 local R = ns.QuestTrackerRows
 local Data = ns.QuestTrackerData
 local C = ns.Theme.color
@@ -14,30 +15,106 @@ local function superTrack(id)
     if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then C_SuperTrack.SetSuperTrackedQuestID(id) end
 end
 
-local function untrack(self)
-    local id = self.questID
+local function canUntrack(self)
     if self.kind == "world" then
-        if C_QuestLog.RemoveWorldQuestWatch then C_QuestLog.RemoveWorldQuestWatch(id) end
-    elseif self.kind == "quest" then
-        if C_QuestLog.RemoveQuestWatch then C_QuestLog.RemoveQuestWatch(id) end
+        return C_QuestLog.RemoveWorldQuestWatch ~= nil and C_QuestLog.GetQuestWatchType ~= nil
+            and C_QuestLog.GetQuestWatchType(self.questID) ~= nil
     end
+    if self.kind ~= "quest" or not C_QuestLog.RemoveQuestWatch then return false end
+    -- Blizzard's QuestUtil.CanRemoveQuestWatch: not in the new player experience.
+    return not (C_PlayerInfo and C_PlayerInfo.IsPlayerNPERestricted and C_PlayerInfo.IsPlayerNPERestricted() == true)
+end
+
+local function untrack(self)
+    if not canUntrack(self) then return end
+    if self.kind == "world" then
+        C_QuestLog.RemoveWorldQuestWatch(self.questID)
+    else
+        C_QuestLog.RemoveQuestWatch(self.questID)
+    end
+end
+
+local function openMap(id)
+    if type(QuestMapFrame_OpenToQuestDetails) == "function" then
+        QuestMapFrame_OpenToQuestDetails(id)
+    elseif type(ToggleQuestLog) == "function" then
+        ToggleQuestLog()
+    end
+end
+
+local function canShare(id)
+    return C_QuestLog.IsPushableQuest ~= nil and C_QuestLog.IsPushableQuest(id) == true
+        and type(IsInGroup) == "function" and IsInGroup() == true
+end
+
+-- The right-click menu (Blizzard's menu system, MenuUtil.CreateContextMenu, in Retail and Forever).
+-- No "Abbrechen": abandoning runs through Blizzard's confirmation dialog (StaticPopup), and a dialog
+-- opened from addon code is tainted; the quest log (one entry above) has the button.
+function R.Menu(self)
+    local MU = rawget(_G, "MenuUtil")
+    if not (type(MU) == "table" and type(MU.CreateContextMenu) == "function") then return false end
+    local id, kind = self.questID, self.kind
+    local row = self
+    MU.CreateContextMenu(self, function(_, root)
+        root:CreateTitle(row.title:GetText() or "")
+        local followed = C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID() == id
+        if followed then
+            root:CreateButton(L("Pfeil lösen"), function() superTrack(0) end)
+        else
+            root:CreateButton(L("Pfeil folgt dieser Quest"), function() superTrack(id) end)
+        end
+        if kind == "quest" then
+            local QU = rawget(_G, "QuestUtil")
+            if type(QU) == "table" and type(QU.OpenQuestDetails) == "function" then
+                root:CreateButton(L("Im Questlog zeigen"), function() QU.OpenQuestDetails(id) end)
+            end
+            root:CreateButton(L("Auf der Karte zeigen"), function() openMap(id) end)
+            if canShare(id) then
+                root:CreateButton(L("Teilen"), function()
+                    if type(QU) == "table" and type(QU.ShareQuest) == "function" then
+                        QU.ShareQuest(id)
+                    elseif type(QuestLogPushQuest) == "function" then
+                        QuestLogPushQuest(C_QuestLog.GetLogIndexForQuestID(id))
+                    end
+                end)
+            end
+        end
+        if canUntrack(row) then
+            root:CreateButton(L("Nicht mehr verfolgen"), function() untrack(row) end)
+        end
+    end)
+    return true
+end
+
+-- Shift+click with an open chat input: the quest's link goes into it (ChatFrameUtil, as Blizzard's
+-- tracker does); without one Shift+click stays "the arrow follows the quest".
+local function chatLink(id)
+    local CU = rawget(_G, "ChatFrameUtil")
+    if not (type(CU) == "table" and type(CU.GetActiveWindow) == "function" and type(CU.InsertLink) == "function") then
+        return false
+    end
+    if not CU.GetActiveWindow() or type(GetQuestLink) ~= "function" then return false end
+    local link = GetQuestLink(id)
+    if type(link) ~= "string" then return false end
+    CU.InsertLink(link)
+    return true
 end
 
 function R.onClick(self, button)
     local id = self.questID
     if not id then return end
     if button == "RightButton" then
-        untrack(self)
-    elseif IsShiftKeyDown() or isTask(self) then
+        R.Menu(self)
+    elseif IsShiftKeyDown() then
+        if not chatLink(id) then superTrack(id) end
+    elseif isTask(self) then
         -- World quests and bonus objectives have no page in the quest log: the arrow follows them.
         superTrack(id)
     elseif self.auto and type(ShowQuestComplete) == "function" then
         Data.DropPopup(id)
         ShowQuestComplete(id)
-    elseif type(QuestMapFrame_OpenToQuestDetails) == "function" then
-        QuestMapFrame_OpenToQuestDetails(id)
-    elseif type(ToggleQuestLog) == "function" then
-        ToggleQuestLog()
+    else
+        openMap(id)
     end
 end
 
@@ -57,12 +134,11 @@ function R.onEnter(self)
         end
     end
     if isTask(self) then
-        GameTooltip:AddLine(self.kind == "world" and L("Klick: Pfeil folgt ihr · Rechtsklick: nicht mehr verfolgen")
-            or L("Klick: Pfeil folgt dem Ziel"), 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(L("Klick: Pfeil folgt dem Ziel · Rechtsklick: Menü"), 0.8, 0.8, 0.8, true)
     else
-        GameTooltip:AddLine(self.auto and L("Klick: Quest abgeben · Umschalt+Klick: Pfeil folgt ihr · Rechtsklick: nicht mehr verfolgen")
-            or L("Klick: Quest öffnen · Umschalt+Klick: Pfeil folgt ihr · Rechtsklick: nicht mehr verfolgen"),
-            0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(self.auto and L("Klick: Quest abgeben · Umschalt+Klick: Pfeil folgt ihr · Rechtsklick: Menü")
+            or L("Klick: Quest öffnen · Umschalt+Klick: Pfeil folgt ihr · Rechtsklick: Menü"), 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(L("Umschalt+Klick bei offener Chat-Eingabe: Quest-Link in den Chat"), 0.8, 0.8, 0.8, true)
         GameTooltip:AddLine(L("Klick auf die Stufe: einklappen"), 0.8, 0.8, 0.8, true)
     end
     GameTooltip:Show()

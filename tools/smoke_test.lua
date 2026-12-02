@@ -4317,8 +4317,12 @@ test("quest tracker: sections for world quests (time left) and bonus objectives 
     C_QuestLog.RemoveWorldQuestWatch = function(id) removed = id end
     b.scripts.OnClick(b, "LeftButton")
     assert(tracked == 300, "click on a bonus objective: the arrow follows it")
+    C_QuestLog.GetQuestWatchType = function(id) if id == 101 or id == 102 or id == 410 then return 0 end end
     w2.scripts.OnClick(w2, "RightButton")
-    assert(removed == 410, "right click untracks the world quest")
+    assert(removed == nil and S.menu.owner == w2, "right click opens a menu, it untracks nothing by itself")
+    assert(S.menuPick(ns.L("Nicht mehr verfolgen")) and removed == 410, "the menu untracks the watched world quest")
+    b.scripts.OnClick(b, "RightButton")
+    assert(not S.menuPick(ns.L("Nicht mehr verfolgen")), "a bonus objective cannot be untracked")
     -- Leaving the area: the sections go with QUEST_REMOVED / QUEST_LOG_UPDATE.
     S.q.tasks, S.q.worldWatch = {}, {}
     S.fire("QUEST_REMOVED", 300)
@@ -4342,6 +4346,314 @@ test("quest tracker: sections for world quests (time left) and bonus objectives 
     questStubs()
     QT:Apply()
     assert(not Mode.Ticking())
+end)
+
+-- Quest tracker, comfort (Teil 2) -----------------------------------------------------------------
+test("quest tracker: right click opens a menu (no instant untrack, no abandon), Shift+click links into an open chat input", function()
+    local QT, R = ns.QuestTrackerModule, ns.QuestTrackerRows
+    questStubs()
+    S.resetQuests()
+    local removed, tracked, opened, shared, details
+    C_QuestLog.RemoveQuestWatch = function(id) removed = id end
+    C_SuperTrack = { SetSuperTrackedQuestID = function(id) tracked = id end, GetSuperTrackedQuestID = function() return tracked end }
+    QuestMapFrame_OpenToQuestDetails = function(id) opened = id end
+    QT:Apply()
+    local r1 = R.rows[1]
+    local function texts()
+        local t = {}
+        for _, e in ipairs(S.menu.entries) do t[#t + 1] = e.text end
+        return table.concat(t, "|")
+    end
+    r1.scripts.OnClick(r1, "RightButton")
+    assert(removed == nil, "right click no longer untracks at once")
+    assert(S.menu.owner == r1 and S.menu.title == "Quest 1", "menu at the row, titled with the quest")
+    assert(texts() == table.concat({ ns.L("Pfeil folgt dieser Quest"), ns.L("Auf der Karte zeigen"), ns.L("Nicht mehr verfolgen") }, "|"),
+        "entries without a group and without Blizzard's quest utilities: " .. texts())
+    assert(S.menuPick(ns.L("Auf der Karte zeigen")) and opened == 101, "map entry")
+    assert(S.menuPick(ns.L("Pfeil folgt dieser Quest")) and tracked == 101, "arrow entry")
+    assert(S.menuPick(ns.L("Nicht mehr verfolgen")) and removed == 101, "untrack entry")
+    -- In a group with a shareable quest, with Blizzard's QuestUtil: log entry and share.
+    C_QuestLog.IsPushableQuest = function(id) return id == 101 end
+    IsInGroup = function() return true end
+    QuestUtil = { OpenQuestDetails = function(id) details = id end, ShareQuest = function(id) shared = id end }
+    r1.scripts.OnClick(r1, "RightButton")
+    assert(S.menu.entries[1].text == ns.L("Pfeil lösen"), "the followed quest offers to release the arrow")
+    assert(S.menuPick(ns.L("Pfeil lösen")) and tracked == 0)
+    assert(S.menuPick(ns.L("Im Questlog zeigen")) and details == 101, "quest log entry")
+    assert(S.menuPick(ns.L("Teilen")) and shared == 101, "share entry")
+    for _, e in ipairs(S.menu.entries) do
+        assert(not e.text:lower():find("abandon") and not e.text:find("Abbrechen"), "no abandon entry (tainted dialog)")
+    end
+    local r2 = R.rows[2]
+    r2.scripts.OnClick(r2, "RightButton")
+    assert(not S.menuPick(ns.L("Teilen")), "a quest that cannot be shared has no share entry")
+    -- New player experience: no untracking (Blizzard's QuestUtil.CanRemoveQuestWatch).
+    C_PlayerInfo = { IsPlayerNPERestricted = function() return true end }
+    r1.scripts.OnClick(r1, "RightButton")
+    assert(not S.menuPick(ns.L("Nicht mehr verfolgen")), "no untrack entry in the new player experience")
+    C_PlayerInfo = nil
+    -- Shift+click: the arrow, or the quest's link when a chat input is open.
+    local active, inserted
+    ChatFrameUtil = { GetActiveWindow = function() return active end, InsertLink = function(l) inserted = l end }
+    GetQuestLink = function(id) return "|Hquest:" .. id .. "|h[Quest]|h" end
+    S.shift = true
+    tracked = nil
+    r1.scripts.OnClick(r1, "LeftButton")
+    assert(tracked == 101 and inserted == nil, "no chat input: the arrow follows the quest")
+    active, tracked = {}, nil
+    r1.scripts.OnClick(r1, "LeftButton")
+    assert(inserted == "|Hquest:101|h[Quest]|h" and tracked == nil, "open chat input: the link goes into it")
+    S.shift = false
+    ChatFrameUtil, GetQuestLink, QuestUtil, IsInGroup, C_SuperTrack, QuestMapFrame_OpenToQuestDetails = nil, nil, nil, nil, nil, nil
+    C_QuestLog.IsPushableQuest, C_QuestLog.RemoveQuestWatch = nil, nil
+    QT:Apply()
+end)
+
+test("quest tracker: sort 'Nähe' follows while walking (slow tick, layout only on a new order), distance at the title", function()
+    local QT, R, Mode, D = ns.QuestTrackerModule, ns.QuestTrackerRows, ns.QuestTrackerMode, ns.QuestTrackerData
+    local o = ns.Config:Get("questtracker")
+    questStubs()
+    S.resetQuests()
+    C_QuestLog.GetNumQuestWatches = function() return 3 end
+    local dist = { [101] = 300, [102] = 120, [103] = 50 }
+    C_QuestLog.GetDistanceSqToQuest = function(id) local v = dist[id] return v and v * v, true end
+    local oldRange = IN_GAME_NAVIGATION_RANGE
+    IN_GAME_NAVIGATION_RANGE = "%s yd"
+    QT:Apply()
+    S.runTimers()
+    assert(not Mode.DistTicking(), "no tick without the sort order or the distance text")
+    local function order()
+        local t = {}
+        for _, r in ipairs(R.rows) do if r:IsShown() then t[#t + 1] = r.questID end end
+        return table.concat(t, ",")
+    end
+    local function pending()
+        local c = 0
+        for _, t in ipairs(S.timers) do if not t.cancelled then c = c + 1 end end
+        return c
+    end
+    o.sort = "distance"
+    QT:Apply()
+    assert(order() == "103,102,101", "nearest first: " .. order())
+    assert(Mode.DistTicking(), "tick while the sort order is on")
+    assert(not R.rows[1].note:IsShown(), "no distance text unless asked")
+    -- Walking without a new order: no layout.
+    dist[103] = 60
+    local base = pending()
+    S.update(2.1)
+    assert(pending() == base, "same order: no layout")
+    -- Walking past a quest: one layout, new order.
+    dist[101] = 10
+    S.update(2.1)
+    assert(pending() == base + 1, "new order: one layout asked")
+    S.runTimers()
+    assert(order() == "101,103,102", "resorted: " .. order())
+    -- The distance at the title, in the client's wording; refreshed in place.
+    o.showDistance = true
+    QT:Apply()
+    local r1 = R.rows[1]
+    assert(r1.note:IsShown() and r1.note.text == "10 yd", "distance right of the title: " .. tostring(r1.note.text))
+    dist[101] = 24.6
+    base = pending()
+    S.update(2.1)
+    assert(r1.note.text == "25 yd" and pending() == base, "text follows without a layout")
+    assert(D.DistText(1234) == "1.2k yd", "long distances shortened")
+    -- A distance the client does not hand out (or keeps secret): no text, sorted last.
+    C_QuestLog.GetDistanceSqToQuest = function(id)
+        if id == 101 then return S.secret("distSq", "number") end
+        return dist[id] * dist[id]
+    end
+    QT:Apply()
+    assert(order() == "103,102,101" and not R.rows[3].note:IsShown(), "unknown distance: last, without a text")
+    -- Folded or switched off: the tick stops.
+    o.collapsed = true
+    QT:Apply()
+    assert(not Mode.DistTicking(), "no tick while folded")
+    o.collapsed = false
+    o.sort, o.showDistance = "watch", false
+    QT:Apply()
+    assert(not Mode.DistTicking(), "tick stopped with the settings")
+    IN_GAME_NAVIGATION_RANGE = oldRange
+    assert(D.DistText(80) == ns.L("%s m"):format("80"), "without the client's wording: BoroUI's own")
+    C_QuestLog.GetDistanceSqToQuest = nil
+    questStubs()
+    QT:Apply()
+    S.runTimers()
+end)
+
+test("quest tracker: finished quests leave the tracker once, new quests are tracked by the game's own setting", function()
+    local QT = ns.QuestTrackerModule
+    local o = ns.Config:Get("questtracker")
+    questStubs()
+    S.resetQuests()
+    local removed, added = {}, false
+    C_QuestLog.GetInfo = function(i) return { title = "Quest " .. i, level = 7, isAutoComplete = i == 1 } end
+    C_QuestLog.IsComplete = function() return true end
+    C_QuestLog.RemoveQuestWatch = function(id) removed[#removed + 1] = id end
+    C_QuestLog.AddQuestWatch = function() added = true end
+    S.fire("QUEST_LOG_UPDATE")
+    S.runTimers()
+    assert(#removed == 0, "off by default")
+    o.autoUntrackDone = true
+    S.fire("QUEST_LOG_UPDATE")
+    S.runTimers()
+    assert(#removed == 1 and removed[1] == 102, "the finished quest leaves; the auto-complete quest stays for its click")
+    S.fire("QUEST_LOG_UPDATE")
+    S.runTimers()
+    assert(#removed == 1, "once per quest: tracked again by hand it stays")
+    S.fire("QUEST_REMOVED", 102)
+    S.fire("QUEST_LOG_UPDATE")
+    S.runTimers()
+    assert(#removed == 2, "a quest accepted again counts anew")
+    C_PlayerInfo = { IsPlayerNPERestricted = function() return true end }
+    S.fire("QUEST_REMOVED", 102)
+    S.fire("QUEST_LOG_UPDATE")
+    S.runTimers()
+    assert(#removed == 2, "not in the new player experience")
+    C_PlayerInfo = nil
+    o.autoUntrackDone = false
+    -- Auto tracking is the game's CVar (Blizzard's tracker frame adds the watch, also hidden):
+    -- BoroUI adds no watch of its own, the page sets the CVar.
+    S.fire("QUEST_ACCEPTED", 103)
+    S.runTimers()
+    assert(not added, "BoroUI adds no quest watch itself")
+    pageCheck("questtracker", ns.QuestTrackerPage, "quests", { "Tracking" })
+    local hit = hitOn("questtracker", ns.L("Neue Quests automatisch verfolgen (Einstellung des Spiels)"))
+    SetCVar("autoQuestWatch", "0")
+    hit.obj.scripts.OnClick(hit.obj)
+    assert(GetCVar("autoQuestWatch") == "1", "the check sets the game's setting")
+    hit.obj.scripts.OnClick(hit.obj)
+    assert(GetCVar("autoQuestWatch") == "0")
+    BorometerSettings:Hide()
+    C_QuestLog.IsComplete, C_QuestLog.RemoveQuestWatch, C_QuestLog.AddQuestWatch = nil, nil, nil
+    questStubs()
+    QT:Apply()
+end)
+
+test("quest tracker: grouping by campaign (chapter in the head) and by zone, sections fold on their own", function()
+    local QT, R = ns.QuestTrackerModule, ns.QuestTrackerRows
+    local o = ns.Config:Get("questtracker")
+    local f = BorometerQuestTracker
+    questStubs()
+    S.resetQuests()
+    C_QuestLog.GetNumQuestWatches = function() return 3 end
+    C_QuestLog.GetInfo = function(i)
+        if i == 50 then return { title = "Durotar", isHeader = true } end
+        if i == 60 then return { title = "Orgrimmar", isHeader = true } end
+        return { title = "Quest " .. i, level = 7, campaignID = i == 2 and 7 or nil }
+    end
+    C_QuestLog.GetHeaderIndexForQuest = function(id) return id == 102 and 60 or 50 end
+    C_CampaignInfo = {
+        GetCampaignInfo = function(id) return { name = "The War Within" } end,
+        GetChapterIDs = function() return { 11, 12, 13 } end,
+        GetCurrentChapterID = function() return 12 end,
+    }
+    local function order()
+        local t = {}
+        for _, r in ipairs(R.rows) do if r:IsShown() then t[#t + 1] = r.questID end end
+        return table.concat(t, ",")
+    end
+    QT:Apply()
+    assert(order() == "101,102,103" and (not R.heads[1] or not R.heads[1]:IsShown()), "no grouping by default")
+    o.group = "campaign"
+    QT:Apply()
+    local h1, h2 = R.heads[1], R.heads[2]
+    assert(order() == "102,101,103", "campaign first: " .. order())
+    assert(h1:IsShown() and h1.text.text == "THE WAR WITHIN" and h1.key == "campaign:7", "campaign head")
+    assert(h1.note:IsShown() and h1.note.text == ns.L("Kapitel %d/%d"):format(2, 3), "chapter in the head: " .. tostring(h1.note.text))
+    assert(h1.line.points[2][2] == h1.note, "hairline ends at the note")
+    assert(h2:IsShown() and h2.text.text == ns.L("Weitere Quests"):upper() and not h2.note:IsShown(), "the other quests under their own head")
+    -- A section folds with a click on its head; the state is kept in the profile.
+    local full = f.h
+    h1.scripts.OnClick(h1)
+    assert(o.sectionFolded["campaign:7"] == true and order() == "101,103", "campaign folded")
+    assert(h1.note.text:find("+1", 1, true), "a folded head counts its quests: " .. h1.note.text)
+    assert(f.h < full, "shorter")
+    h2.scripts.OnClick(h2)
+    assert(order() == "" and h2.note.text == "+2" and f:IsShown(), "both folded: only heads")
+    h1.scripts.OnClick(h1)
+    h2.scripts.OnClick(h2)
+    assert(next(o.sectionFolded) == nil and order() == "102,101,103", "unfolded again")
+    -- Without a campaign quest: no head at all.
+    C_QuestLog.GetInfo = function(i) return { title = "Quest " .. i, level = 7 } end
+    QT:Apply()
+    assert(not h1:IsShown() and order() == "101,102,103", "no campaign: one list without a head")
+    -- By zone: the headers of the quest log.
+    C_QuestLog.GetInfo = function(i)
+        if i == 50 then return { title = "Durotar", isHeader = true } end
+        if i == 60 then return { title = "Orgrimmar", isHeader = true } end
+        return { title = "Quest " .. i, level = 7 }
+    end
+    o.group = "zone"
+    QT:Apply()
+    assert(h1.text.text == "DUROTAR" and h2.text.text == "ORGRIMMAR" and order() == "101,103,102", "by zone: " .. order())
+    -- The page's tile opens folded sections too.
+    o.sectionFolded["zone:Durotar"] = true
+    local page = pageCheck("questtracker", ns.QuestTrackerPage, "quests", { "Sections" })
+    page.tiles.unfold.scripts.OnClick(page.tiles.unfold)
+    assert(next(o.sectionFolded) == nil, "tile unfolds the sections")
+    BorometerSettings:Hide()
+    o.group = "none"
+    C_CampaignInfo, C_QuestLog.GetHeaderIndexForQuest = nil, nil
+    questStubs()
+    QT:Apply()
+end)
+
+test("quest tracker: folds by itself in instances, PvP and boss fights; the fold button still opens it", function()
+    local QT, R, Mode, I = ns.QuestTrackerModule, ns.QuestTrackerRows, ns.QuestTrackerMode, ns.QuestTrackerItems
+    local o = ns.Config:Get("questtracker")
+    local f = BorometerQuestTracker
+    questStubs()
+    S.resetQuests()
+    local oldInstance = IsInInstance
+    local inside, kind = false, "none"
+    IsInInstance = function() return inside, kind end
+    QT:Apply()
+    assert(f.h > 28)
+    inside, kind = true, "party"
+    S.fire("PLAYER_ENTERING_WORLD")
+    S.runTimers()
+    assert(f.h > 28 and not Mode.auto, "settings off: nothing folds")
+    o.collapseInstance = true
+    Mode.UpdateAuto()
+    assert(Mode.auto and f.h == 28 and o.collapsed == false, "dungeon: folded, the player's own setting untouched")
+    QT.toggle.scripts.OnClick(QT.toggle)
+    assert(f.h > 28 and o.collapsed == false, "the fold button opens it for this visit")
+    QT.toggle.scripts.OnClick(QT.toggle)
+    assert(f.h == 28, "and folds it again")
+    inside, kind = true, "arena"
+    S.fire("ZONE_CHANGED_NEW_AREA")
+    S.runTimers()
+    assert(not Mode.auto and f.h > 28, "arena without its setting: open")
+    o.collapsePvp = true
+    Mode.UpdateAuto()
+    assert(Mode.auto and f.h == 28, "arena with its setting: folded")
+    inside, kind = false, "none"
+    S.fire("PLAYER_ENTERING_WORLD")
+    S.runTimers()
+    assert(not Mode.auto and f.h > 28, "open world: open again")
+    -- Boss fight.
+    o.collapseBoss = true
+    S.fire("ENCOUNTER_START", 1)
+    assert(Mode.auto and f.h == 28, "boss fight: folded")
+    S.fire("ENCOUNTER_END", 1)
+    assert(not Mode.auto and f.h > 28, "after the boss: open")
+    -- With a quest item button on the screen in combat the fold waits (rules of the buttons).
+    local b = I.list[1]
+    assert(b:IsShown())
+    S.fire("PLAYER_REGEN_DISABLED")
+    S.inCombat = true
+    S.fire("ENCOUNTER_START", 1)
+    assert(Mode.auto and R.rows[1]:IsShown() and b:IsShown(), "button visible in combat: rows stay")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(f.h == 28 and not b:IsShown(), "folded after the fight, button hidden with it")
+    S.fire("ENCOUNTER_END", 1)
+    assert(f.h > 28 and b:IsShown())
+    o.collapseInstance, o.collapsePvp, o.collapseBoss = false, false, false
+    IsInInstance = oldInstance
+    Mode.UpdateAuto()
+    QT:Apply()
 end)
 
 test("holders: Blizzard frames in Borometer frames (base methods, re-placed, scaled), custom skins", function()

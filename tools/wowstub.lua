@@ -690,3 +690,22 @@ function RemoveAutoQuestPopUp(id)
 end
 function ShowQuestComplete(id) S.q.opened[#S.q.opened + 1] = { "complete", id } end
 function ShowQuestOffer(id) S.q.opened[#S.q.opened + 1] = { "offer", id } end
+
+-- Blizzard's menu system, reduced to a context menu: the generator fills a root description; the
+-- last menu is S.menu ({ title, entries = { { text, fn } } }), S.menuPick(text) clicks an entry.
+MenuUtil = {
+    CreateContextMenu = function(owner, generator)
+        local root = { owner = owner, entries = {} }
+        function root:CreateTitle(t) self.title = t end
+        function root:CreateButton(text, fn) self.entries[#self.entries + 1] = { text = text, fn = fn } end
+        generator(owner, root)
+        S.menu = root
+        return root
+    end,
+}
+function S.menuPick(text)
+    for _, e in ipairs(S.menu and S.menu.entries or {}) do
+        if e.text == text then e.fn() return true end
+    end
+    return false
+end

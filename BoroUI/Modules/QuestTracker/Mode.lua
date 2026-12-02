@@ -1,6 +1,7 @@
 local _, ns = ...
 
--- Who shows what, and when, around BoroUI's quest tracker.
+-- Who shows what, and when, around BoroUI's quest tracker: Blizzard's tracker in scenarios,
+-- folding by itself, and the two slow ticks (time left, distances).
 --
 -- Scenarios (setting "Blizzards Tracker in Szenarien behalten", on by default): BoroUI's tracker
 -- has no scenario block (stages, timers, Mythic+ affixes, delve tiers live in Blizzard's
@@ -49,12 +50,60 @@ function Mode.Sync()
     ns.Combat:Defer(apply)
 end
 
+-- Folding by itself (settings "Automatisch einklappen in"): in an instance, in arena and
+-- battleground, in a boss fight. Only the tracker's own frames fold; a manual click on the fold
+-- button wins until the place changes. Not saved: questtracker.collapsed stays the player's own.
+Mode.auto, Mode.override, Mode.boss = false, false, false
+
+local function context()
+    local o = cfg()
+    if o.collapseBoss and Mode.boss then return true end
+    if type(IsInInstance) ~= "function" then return false end
+    local inside, kind = IsInInstance()
+    if not yes(inside) then return false end
+    if kind == "pvp" or kind == "arena" then return o.collapsePvp == true end
+    return o.collapseInstance == true
+end
+
+function Mode.UpdateAuto()
+    local want = context()
+    if want == Mode.auto then return end
+    Mode.auto, Mode.override = want, false
+    if Mode.onChange then Mode.onChange() end
+end
+
+function Mode.Collapsed(o)
+    if Mode.auto then return not Mode.override end
+    return o.collapsed and true or false
+end
+
+function Mode.Toggle(o)
+    if Mode.auto then
+        Mode.override = not Mode.override
+    else
+        o.collapsed = not o.collapsed
+    end
+end
+
+local function place()
+    Mode.Sync()
+    Mode.UpdateAuto()
+end
+
 local EVENTS = { "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "SCENARIO_UPDATE", "SCENARIO_COMPLETED",
     "CHALLENGE_MODE_START", "CHALLENGE_MODE_COMPLETED", "CHALLENGE_MODE_RESET" }
 
 function Mode.Enable(onChange)
     Mode.onChange = onChange
-    for _, e in ipairs(EVENTS) do ns.Events:Register(e, Mode, Mode.Sync) end
+    for _, e in ipairs(EVENTS) do ns.Events:Register(e, Mode, place) end
+    ns.Events:Register("ENCOUNTER_START", Mode, function()
+        Mode.boss = true
+        Mode.UpdateAuto()
+    end)
+    ns.Events:Register("ENCOUNTER_END", Mode, function()
+        Mode.boss = false
+        Mode.UpdateAuto()
+    end)
 end
 
 -- Time left of world quests: a slow tick while one shows (nothing else in the tracker polls).
@@ -68,3 +117,15 @@ function Mode.TimeTick(on, fn)
     end
 end
 function Mode.Ticking() return tick ~= nil end
+
+-- Distances while walking (sort order "Nähe", "Entfernung zeigen"): every two seconds.
+local distTick
+function Mode.DistTick(on, fn)
+    if on and not distTick then
+        distTick = ns.Scheduler:Every(2, fn, Mode)
+    elseif not on and distTick then
+        ns.Scheduler:Cancel(distTick)
+        distTick = nil
+    end
+end
+function Mode.DistTicking() return distTick ~= nil end

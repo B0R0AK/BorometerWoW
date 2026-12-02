@@ -13,10 +13,10 @@ local L = ns.L
 -- with a head band (title, count, fold button) like the minimap and the chat. Redesign 02.12.2026
 -- (wish "Quest Tracker redesign"): clear rank order and air; the rows themselves are drawn by
 -- Rows.lua (title in bright ink, objectives indented, counter on the right, a track under the
--- objective, state edge for selection and "ready to turn in"). Clicks: left opens the quest,
--- Shift+left lets the arrow follow it, right untracks, a click on the level plate folds the quest.
--- Settings: density, long lines (wrap or shorten), background, level plate, progress tracks,
--- finished objectives, only the current zone, sort order, behaviour in combat.
+-- objective, state edge for selection and "ready to turn in"). Clicks and the right-click menu:
+-- Clicks.lua. Files: Card.lua (frame and surface), Data.lua, Tasks.lua and Sections.lua (what is
+-- shown), Rows.lua and Heads.lua (how), Items.lua (secure item buttons), Mode.lua (scenarios,
+-- folding by itself, slow ticks). This file holds the settings, the layout and the events.
 local M = ns:NewModule("QuestTracker")
 ns.QuestTrackerModule = M
 local Theme = ns.Theme
@@ -47,17 +47,23 @@ ns.Config:Register("questtracker", {
     keepBlizzardInScenario = true,  -- scenario, delve, Mythic+: Blizzard's tracker shows, BoroUI's steps aside
     showWorld = true,        -- section "Weltquests" (in the area and watched ones)
     showBonus = true,        -- section "Bonusziele" (task quests of the area)
+    -- Added 02.12.2026 (comfort):
+    group = "none",          -- none | campaign (campaigns first, with their chapter) | zone (quest log headers)
+    sectionFolded = {},      -- [section key] = true: only the section's head
+    showDistance = false,    -- distance to the quest, quiet at the right of the title
+    autoUntrackDone = false, -- a finished quest leaves the watch list (once per quest)
+    collapseInstance = false, collapsePvp = false, collapseBoss = false,  -- fold the tracker there by itself
 })
 
 local function cfg() return ns.Config:Get("questtracker") end
 
-local HEAD = 28   -- height of the head band
-local PAD = 10    -- inner side padding
+local Rows, Data, Items, Mode, Card = ns.QuestTrackerRows, ns.QuestTrackerData, ns.QuestTrackerItems,
+    ns.QuestTrackerMode, ns.QuestTrackerCard
+local HEAD = Card.HEAD
 
-local frame, content, card, cardPlate, band, bandLine, head, countText, glyph
+local ui, frame, content
 local pendingLayout = false
 local inCombat = false
-local Rows, Data, Items, Mode = ns.QuestTrackerRows, ns.QuestTrackerData, ns.QuestTrackerItems, ns.QuestTrackerMode
 
 local function superTracked()
     return C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID() or nil
@@ -74,21 +80,6 @@ local function questieOwns()
 end
 M.QuestieOwns = questieOwns
 
--- Look ---------------------------------------------------------------------------------------------
-local function paintCard()
-    local o = cfg()
-    local bg = o.background or "card"
-    card:SetShown(bg ~= "none")
-    if bg == "glass" then
-        cardPlate:SetFill(C.pitch, o.bgAlpha or 0.85)
-        if cardPlate.lit then cardPlate.lit:Hide() end
-    else
-        cardPlate:SetFill(Theme.grad.lift1, o.bgAlpha or 0.85)
-        if cardPlate.lit then cardPlate.lit:Show() end
-    end
-    band:SetShown(bg ~= "none")
-end
-
 local function combatAlpha()
     local o = cfg()
     if not inCombat or o.combat == "show" then return 1 end
@@ -96,32 +87,9 @@ local function combatAlpha()
     return o.combatAlpha or 0.35
 end
 
--- Sections, each { head = "text" or nil, quests = {...} }: the watched quests without a head, then
--- "Weltquests" and "Bonusziele" (Tasks.lua) when there are any. The layout draws the heads.
-local SECTIONS, QUESTS, WORLD, BONUS = {}, {}, {}, {}
-function M.Sections(list)
-    local o = cfg()
-    local world, bonus = Data.Tasks(o)
-    local n = 0
-    if #list > 0 then
-        n = n + 1
-        QUESTS.head, QUESTS.quests = nil, list
-        SECTIONS[n] = QUESTS
-    end
-    if #world > 0 then
-        n = n + 1
-        WORLD.head, WORLD.quests = L("Weltquests"), world
-        SECTIONS[n] = WORLD
-    end
-    if #bonus > 0 then
-        n = n + 1
-        BONUS.head, BONUS.quests = L("Bonusziele"), bonus
-        SECTIONS[n] = BONUS
-    end
-    for i = n + 1, #SECTIONS do SECTIONS[i] = nil end
-    M.timed = #world > 0
-    return SECTIONS
-end
+-- Sections, each { key, head, note, quests } (Sections.lua). Tests and later groupings may
+-- replace this.
+function M.Sections(list) return Data.Sections(cfg(), list) end
 
 -- The quest item beside the title (Items.lua): a secure button, placed out of combat only.
 local function itemOf(q, combat)
@@ -150,6 +118,7 @@ local function frozenLayout(o)
         if r:IsShown() and r.questID then
             local q = Data.Entry(0, r.questID, r.kind)
             if Data.Refresh(q) then
+                if o.showDistance and q.kind == "quest" then q.note = Data.DistText(Data.Distance(q.id)) end
                 r:SetClipsChildren(true)
                 paint(r, q, o, r.hasItem)
             else
@@ -159,6 +128,8 @@ local function frozenLayout(o)
     end
 end
 
+local requestLayout
+
 local function layout()
     if not frame then return end
     local o = cfg()
@@ -167,6 +138,7 @@ local function layout()
     if questieOwns() or Mode.yielded then
         if frame:IsShown() then ns.Combat:Defer(frame.Hide, frame) end
         Mode.TimeTick(false)
+        Mode.DistTick(false)
         return
     end
     local width = o.width
@@ -182,20 +154,21 @@ local function layout()
     content:SetWidth(width)
     Rows.HideAll()
 
+    local collapsed = Mode.Collapsed(o)
     local list = Data.Quests(o)
     local sections = M.Sections(list)
     local total = 0
     for _, sec in ipairs(sections) do total = total + #sec.quests end
-    countText:SetText(("%d"):format(total))
-    glyph:SetText(o.collapsed and "+" or "–")
-    paintCard()
+    ui.count:SetText(("%d"):format(total))
+    ui.glyph:SetText(collapsed and "+" or "–")
+    Card.Paint(ui, o)
 
     local d = Rows.Density(o)
     local y = -(HEAD + math.floor(d.questGap / 2) + 2)
     local nr, nh, ni, more = 0, 0, 0, 0
     local maxH = o.maxHeight
     local popups = Data.Popups()
-    if not o.collapsed then
+    if not collapsed then
         -- Pop-up hints first: "Quest fertig – klicken zum Abgeben", offered quests.
         for i, p in ipairs(popups) do
             local b, bh = Rows.Popup(i, content, p, o, width)
@@ -203,21 +176,23 @@ local function layout()
             b:SetPoint("TOPLEFT", content, "TOPLEFT", Rows.PAD, y)
             y = y - bh - d.questGap
         end
-        for _, sec in ipairs(sections) do
+        for si, sec in ipairs(sections) do
+            local folded = sec.key and o.sectionFolded[sec.key] or false
             if sec.head and -y < maxH then
                 nh = nh + 1
-                local h, hh = Rows.Head(nh, content, sec.head, o, width)
+                local h, hh = Rows.Head(nh, content, sec, o, width, folded)
                 h:ClearAllPoints()
                 h:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
                 y = y - hh
             end
-            for _, q in ipairs(sec.quests) do
+            for _, q in ipairs(folded and Rows.NONE or sec.quests) do
                 if -y >= maxH then
                     more = more + 1   -- the highest height is reached: counted, not drawn
                 else
                     nr = nr + 1
                     local r = Rows.Row(nr, content)
                     r:SetClipsChildren(false)
+                    r.sec = si
                     local link, icon = itemOf(q, combat)
                     local h = paint(r, q, o, link ~= nil)
                     r:ClearAllPoints()
@@ -242,12 +217,14 @@ local function layout()
     end
     if not combat then Items.HideFrom(ni + 1) end
     local height = math.max(HEAD, -y + 2)
-    frame:SetHeight(o.collapsed and HEAD or height)
+    frame:SetHeight(collapsed and HEAD or height)
     content:SetHeight(height)
     frame:SetShown(total > 0 or Data.watchCount > 0 or #popups > 0)
     frame:SetAlpha(combatAlpha())
     pendingLayout = combat
-    Mode.TimeTick(M.timed and frame:IsShown() and not o.collapsed, M.Request)
+    local open = frame:IsShown() and not collapsed
+    Mode.TimeTick(Data.timed and open, requestLayout)
+    Mode.DistTick((o.sort == "distance" or o.showDistance) and open, M.DistanceTick)
     -- A place saved by the centre becomes the same place by the top edge (Mover:PinTop), once the
     -- tracker has its real height: from then on it grows and shrinks downward.
     if not combat and total > 0 then ns.Mover:PinTop("QuestTracker") end
@@ -255,21 +232,44 @@ end
 M.Layout = layout
 
 local scheduled = false
-local function requestLayout()
+local function runLayout()
+    scheduled = false
+    -- "Fertige Quests automatisch entfernen" (the removal asks for the next layout itself).
+    if cfg().autoUntrackDone then Data.AutoUntrack() end
+    layout()
+end
+function requestLayout()
     if scheduled then return end
     scheduled = true
-    C_Timer.After(0.1, function()
-        scheduled = false
-        layout()
-    end)
+    C_Timer.After(0.1, runLayout)
 end
-
 M.Request = requestLayout
+
+-- Sort order "Nähe" and "Entfernung zeigen" while walking (a slow tick from Mode.DistTick, only
+-- while one of them is on and the tracker is open): the distance texts are set in place; a layout
+-- follows only when the order within a section changed or a text came or went.
+function M.DistanceTick()
+    local o = cfg()
+    local byDistance, show = o.sort == "distance", o.showDistance
+    local dirty, sec, last = false, nil, nil
+    for _, r in ipairs(Rows.rows) do
+        if r:IsShown() and r.kind == "quest" then
+            local dist = Data.Distance(r.questID)
+            if show and Rows.SetNote(r, Data.DistText(dist)) then dirty = true end
+            if byDistance then
+                if r.sec ~= sec then sec, last = r.sec, nil end
+                local v = dist or math.huge
+                if last and v < last then dirty = true end
+                last = v
+            end
+        end
+    end
+    if dirty then requestLayout() end
+end
 
 function M:Apply()
     if not frame then return end
-    Theme:SetRole(head, "headline", C.text, cfg().headSize)
-    Theme:SetRole(countText, "headline", C.dim, math.max(Theme.fs.micro, cfg().headSize - 2))
+    Card.Fonts(ui, cfg())
     layout()
 end
 
@@ -295,60 +295,17 @@ local function build()
         f[id] = not f[id] or nil
         layout()
     end
-    frame = CreateFrame("Frame", "BorometerQuestTracker", UIParent)
-    frame:SetSize(cfg().width, HEAD)
-    frame:SetClampedToScreen(true)
-    -- The card behind everything (lift-1, a quiet ring, the light edge on top).
-    card = CreateFrame("Frame", nil, frame)
-    card:SetAllPoints(frame)
-    card:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1))
-    cardPlate = Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hair,
-        keepRing = true, lit = true })
-    -- The head band: a pitch step in the card's own shape, clipped to the band's height (like the
-    -- title bar of Skins/Window.lua), and a hairline under it.
-    band = CreateFrame("Frame", nil, card)
-    band:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    band:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-    band:SetHeight(HEAD)
-    band:SetClipsChildren(true)
-    local inner = CreateFrame("Frame", nil, band)
-    inner:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    inner:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    Theme:Plate(inner, { radius = Theme.radius.popover, fill = C.pitch, alpha = 0.45, ring = false, keepRing = true })
-    bandLine = Theme:Hairline(band, band, "bottom", C.hair)
-    bandLine:ClearAllPoints()
-    bandLine:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT", 1, 0)
-    bandLine:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT", -1, 0)
-    content = CreateFrame("Frame", nil, frame)
-    content:SetPoint("TOPLEFT")
-    content:SetSize(cfg().width, HEAD)
-    head = Theme:Display(frame, "headline", C.text)
-    head:SetPoint("LEFT", frame, "TOPLEFT", PAD, -HEAD / 2)
-    head:SetText(L("Quests"))
-    -- The count: a quiet number beside the title (not gold: it is no number that counts).
-    countText = Theme:Display(frame, "headline", C.dim)
-    countText:SetPoint("LEFT", head, "RIGHT", 7, 0)
-    -- Fold all: a glyph that shows its plate only under the pointer.
-    local toggle = CreateFrame("Button", nil, frame)
-    toggle:SetSize(20, 20)
-    toggle:SetPoint("RIGHT", frame, "TOPRIGHT", -6, -HEAD / 2)
-    local tp = Theme:Plate(toggle, { radius = Theme.radius.control, grad = Theme.grad.lift3, ring = C.ctlEdgeHi })
-    tp:SetShown(false)
-    glyph = Theme:Text(toggle, Theme.fs.lg, C.inkSoft, "label")
-    glyph:SetPoint("CENTER", 0, 1)
-    toggle:SetScript("OnClick", function()
-        cfg().collapsed = not cfg().collapsed
+    Rows.onSection = function(key)
+        local f = cfg().sectionFolded
+        f[key] = not f[key] or nil
+        layout()
+    end
+    ui = Card.Build(cfg(), function()
+        Mode.Toggle(cfg())
         layout()
     end)
-    toggle:SetScript("OnEnter", function()
-        tp:SetShown(true)
-        glyph:SetTextColor(C.text[1], C.text[2], C.text[3])
-    end)
-    toggle:SetScript("OnLeave", function()
-        tp:SetShown(false)
-        glyph:SetTextColor(C.inkSoft[1], C.inkSoft[2], C.inkSoft[3])
-    end)
-    M.toggle = toggle  -- tests
+    frame, content = ui.frame, ui.content
+    M.toggle = ui.toggle  -- tests
     ns.Mover:Register(frame, "QuestTracker", { "TOPRIGHT", "TOPRIGHT", -40, -260 }, "Quest-Tracker")
     -- The tracker's height changes with its quests: its place is kept by the top edge.
     ns.Mover:KeepTop("QuestTracker")
@@ -396,8 +353,8 @@ function M:OnEnable()
         Data.AddPopup(id)
         requestLayout()
     end)
-    ns.Events:Register("QUEST_REMOVED", Data, function(_, _, id) Data.ForgetPopup(id) end)
-    ns.Events:Register("QUEST_TURNED_IN", Data, function(_, _, id) Data.ForgetPopup(id) end)
+    ns.Events:Register("QUEST_REMOVED", Data, function(_, _, id) Data.Forget(id) end)
+    ns.Events:Register("QUEST_TURNED_IN", Data, function(_, _, id) Data.Forget(id) end)
     Mode.Enable(layout)
     ns.Events:Register("ADDON_LOADED", self, function(_, _, addon)
         if addon == "Blizzard_ObjectiveTracker" then hideBlizzard() end

@@ -11,24 +11,55 @@ local C = Theme.color
 
 R.notes = {}
 
-function R.Head(i, parent, text, o, width)
+local function headClick(self)
+    if self.key and R.onSection then R.onSection(self.key) end
+end
+local function headEnter(self)
+    if not self.key then return end
+    local c = C.inkSoft
+    self.text:SetTextColor(c[1], c[2], c[3])
+end
+local function headLeave(self)
+    local c = C.dimmer
+    self.text:SetTextColor(c[1], c[2], c[3])
+end
+
+-- sec: { key, head, note, quests }. A section with a key folds with a click on its head; folded
+-- it shows how many quests it holds ("+3"). note: a quiet text at the right ("Kapitel 2/5").
+function R.Head(i, parent, sec, o, width, folded)
     local h = R.heads[i]
     if not h then
-        h = CreateFrame("Frame", nil, parent)
+        h = CreateFrame("Button", nil, parent)
         h.text = Theme:Text(h, Theme.fs.micro, C.dimmer, "labelBold")
         h.text:SetPoint("LEFT", h, "LEFT", R.PAD, 0)
+        h.note = Theme:Text(h, Theme.fs.micro, C.dimmer, "labelBold")
+        h.note:SetPoint("RIGHT", h, "RIGHT", -R.PAD, 0)
         h.line = h:CreateTexture(nil, "BORDER")
         h.line:SetTexture(Theme.bar)
         local c = C.hair
         h.line:SetVertexColor(c[1], c[2], c[3], c[4])
         Theme:PixelLine(h.line, true)
-        h.line:SetPoint("LEFT", h.text, "RIGHT", 8, 0)
-        h.line:SetPoint("RIGHT", h, "RIGHT", -R.PAD, 0)
+        h:SetScript("OnClick", headClick)
+        h:SetScript("OnEnter", headEnter)
+        h:SetScript("OnLeave", headLeave)
         R.heads[i] = h
     end
     local d = R.Density(o)
+    h.key = sec.key
     h:SetSize(width, Theme.fs.micro + d.head)
-    h.text:SetText(tostring(text):upper())
+    h.text:SetText(tostring(sec.head):upper())
+    local note = sec.note
+    if folded then note = (note and (note .. "  ") or "") .. ("+%d"):format(#sec.quests) end
+    h.note:SetText(note or "")
+    h.note:SetShown(note ~= nil)
+    -- The hairline runs from the text to the note, or to the right edge.
+    h.line:ClearAllPoints()
+    h.line:SetPoint("LEFT", h.text, "RIGHT", 8, 0)
+    if note then
+        h.line:SetPoint("RIGHT", h.note, "LEFT", -8, 0)
+    else
+        h.line:SetPoint("RIGHT", h, "RIGHT", -R.PAD, 0)
+    end
     h:Show()
     return h, Theme.fs.micro + d.head
 end

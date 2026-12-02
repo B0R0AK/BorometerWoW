@@ -36,6 +36,15 @@ function D.Distance(id)
     return math.sqrt(sq)
 end
 
+-- "120 m" or "120 yd": the client's own wording for a range (the arrow's distance text).
+function D.DistText(dist)
+    if not dist then return nil end
+    local n = dist >= 1000 and ("%.1fk"):format(dist / 1000) or ("%d"):format(math.floor(dist + 0.5))
+    local fmt = rawget(_G, "IN_GAME_NAVIGATION_RANGE")
+    if type(fmt) == "string" and fmt:find("%%[ds]") then return fmt:format(n) end
+    return ns.L("%s m"):format(n)
+end
+
 -- Reads a quest's log info again into its entry; false when the quest left the log.
 function D.Refresh(q)
     if q.kind ~= "quest" then return D.RefreshTask and D.RefreshTask(q) or false end
@@ -80,6 +89,7 @@ function D.Quests(o)
             n = n + 1
             q.order = order
             if wantDist then q.dist = D.Distance(q.id) end
+            if o.showDistance then q.note = D.DistText(q.dist) end
             list[n] = q
         end
     end
@@ -129,7 +139,11 @@ local function addPopup(id, kind)
 end
 
 function D.AddPopup(id) if type(id) == "number" then own[id] = "COMPLETE" end end
-function D.ForgetPopup(id) if id ~= nil then own[id] = nil end end
+local untracked = {}
+-- A quest left the log: its hint and its "untracked once" mark go.
+function D.Forget(id)
+    if id ~= nil and ns.IsPlain(id) then own[id], untracked[id] = nil, nil end
+end
 -- After a click on the pop-up: out of both lists.
 function D.DropPopup(id)
     own[id] = nil
@@ -147,4 +161,24 @@ function D.Popups()
     end
     for i = np + 1, #popups do popups[i] = nil end
     return popups
+end
+
+-- "Fertige Quests automatisch entfernen": a watched quest that is complete leaves the watch list,
+-- once per quest (tracked again by hand it stays). Auto-complete quests stay: they are handed in
+-- from the tracker. Not for players in the new player experience (QuestUtil.CanRemoveQuestWatch).
+function D.AutoUntrack()
+    if not (C_QuestLog and C_QuestLog.IsComplete and C_QuestLog.RemoveQuestWatch) then return end
+    if C_PlayerInfo and C_PlayerInfo.IsPlayerNPERestricted and C_PlayerInfo.IsPlayerNPERestricted() == true then return end
+    local watched, count = D.Watched()
+    for i = 1, count do
+        local id = watched[i]
+        if not untracked[id] and C_QuestLog.IsComplete(id) == true then
+            local index = C_QuestLog.GetLogIndexForQuestID(id)
+            local info = index and C_QuestLog.GetInfo(index)
+            if info and info.isAutoComplete ~= true then
+                untracked[id] = true
+                C_QuestLog.RemoveQuestWatch(id)
+            end
+        end
+    end
 end
