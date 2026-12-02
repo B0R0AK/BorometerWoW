@@ -792,21 +792,8 @@ test("platynator and chatspotlight: windows built later are skinned after a clic
     PlatynatorCustomiseDialogblizzard, ChatSpotlightDisplay, CoolinatorCustomiseDialogblizzard = nil, nil, nil
 end)
 
-test("mirror timer: breath bar is a Borometer card in shield blue after every setup", function()
-    local box = CreateFrame("Frame", "MirrorTimerContainer")
-    local t = w()
-    t.StatusBar, t.Text, t.TextBorder, t.Border = w("StatusBar"), w(), w(), w()
-    function t:Setup(timer) self.timer = timer; self.StatusBar:SetStatusBarTexture("atlas") end
-    box.mirrorTimers = { t }
-    S.loaded.Blizzard_MirrorTimer = true
-    S.fire("ADDON_LOADED", "Blizzard_MirrorTimer")
-    assert(t.Border.alpha == 0 and t.TextBorder.alpha == 0, "frame art off")
-    local set
-    function t.StatusBar:SetStatusBarColor(r, g, b) set = { r, g, b } end
-    t:Setup("BREATH")
-    assert(set and set[1] == ns.Theme.color.info[1], "breath in shield blue after Setup")
-    MirrorTimerContainer = nil
-end)
+-- The mirror timers (breath, fatigue) are tested with the recording stand-ins further down
+-- ("mirror timer skin"); the skin no longer hooks Setup (02.12.2026).
 
 test("flight master: the map texture (InsetBg) stays visible", function()
     local f = CreateFrame("Frame")
@@ -16740,6 +16727,111 @@ test("baganator: tabs repaint after clicks while a window is open; frames wait f
         S.fire("PLAYER_REGEN_ENABLED")
         assert(CS.Card(late.win), "card after combat")
         bzClean("baganator skin, combat")
+    end)
+end)
+
+-- Breath, fatigue, feign death (Skins/MirrorTimer.lua; 02.12.2026) -----------------------------------
+test("mirror timer skin: BoroUI's own lane in each timer, muted tone per kind, name in the bar, time left in gold; Blizzard's bar only invisible; nothing written, no hook", function()
+    local MT, T = ns.MirrorTimerSkin, ns.Theme
+    local skin = ns.Skin._byName("MirrorTimer")
+    assert(skin and skin.addon == "Blizzard_MirrorTimer" and ns.Skin:IsEnabled("MirrorTimer"), "the switch stays")
+    local old = rawget(_G, "MirrorTimerContainer")
+    MirrorTimerContainer = nil
+    skin.fn()
+    MT.Paint()
+    MT.Tick()
+    MirrorTimerContainer = old
+    assert(not MT.on and MT.task == nil, "without the container nothing happens")
+    local fx = S.mirrorTimers(npcMk)
+    -- Blizzard's frames carry the kind as a field of their own; the stand-in reads it from the fixture.
+    for _, t in ipairs(fx.timers) do bzBack[t.frame].store.timer = nil end
+    local function kind(i, k) bzBack[fx.timers[i].frame].store.timer = k end
+    withGlobals(fx.globals, function()
+        skin.fn()
+        assert(MT.on and MT.task == nil, "skin runs; no timer visible: nothing ticks, nothing listens")
+        local t = fx.timers[1]
+        local s = MT.LaneOf(t.frame)
+        assert(s and s.frame.parent == t.frame and s.plate.owner == s.frame, "the lane is BoroUI's own frame in the timer")
+        assert(s.frame.points[1][4] == 4 and s.frame.points[2][4] == -4, "inside the timer's own box: the layout measures what it measured")
+        for _, r in ipairs({ t.textBorder, t.bg, t.border, t.text }) do assert(bzW(r).alpha == 0, "Blizzard's art and label invisible") end
+        local theirs = bzW(t.bar)
+        assert(theirs.alpha == 0 and theirs.barTexture == nil and theirs.color == nil and theirs.points == nil,
+            "Blizzard's bar: invisible, not restyled, not moved")
+        assert(bzW(t.frame).points == nil and bzW(t.frame).w == nil and bzW(t.frame).scale == nil, "timer frame: no size, place or scale")
+        assert(fx.adds == 0, "the container (Edit Mode system, layout frame): no region, no method call")
+        -- Breath starts: Blizzard's Setup sets its atlas, range, value, label and shows the frame.
+        kind(1, "BREATH")
+        fx.start(1, "BREATH", "Breath", 42.4, 60)
+        local probe = ns.CharacterSkin.ProbeOf(t.frame)
+        assert(probe and probe.parent == t.frame, "BoroUI's own child reports the timer's show and hide")
+        probe.scripts.OnShow(probe)
+        assert(MT.task ~= nil, "a timer is visible: the lane follows")
+        local info, comb = T.color.info, T.color.comb
+        assert(math.abs(s.bar.color[1] - (info[1] + (comb[1] - info[1]) * 0.3)) < 1e-9 and s.bar.color[3] < info[3], "breath: the cool tone, muted")
+        assert(s.bar.barTexture == T.bar and s.bar.min == 0 and s.bar.max == 60 and s.bar.value == 42.4, "flat fill with Blizzard's range and value")
+        assert(s.name.text == "Breath" and s.name.parent == s.bar and s.name.points[1][1] == "LEFT", "name in the bar, left")
+        local g = T.color.gold
+        assert(s.time.text == "42\194\160s" and s.time.tc[1] == g[1] and s.time.points[1][1] == "RIGHT", "time left right, in gold: " .. tostring(s.time.text))
+        assert(s.glow.shown ~= false and s.glow.gradient and s.spark.shown ~= false, "soft glow at the fill's edge")
+        assert(theirs.barTexture == "ui-castingbar-filling-applyingcrafting", "Blizzard's atlas stays on its own bar")
+        -- The bar runs: Blizzard moves its own every frame, the look takes the value.
+        theirs.value = 41.6
+        local texts, set = 0, s.time.SetText
+        s.time.SetText = function(self, ...) texts = texts + 1 return set(self, ...) end
+        MT.Tick()
+        assert(s.bar.value == 41.6 and texts == 0, "value follows; the same second writes no text")
+        theirs.value = 12
+        MT.Tick()
+        assert(s.time.text == "12\194\160s" and texts == 1, "a new second")
+        s.time.SetText = set
+        -- Surfacing: the same timer fills again (rate positive): no time, the name in the middle.
+        fx.info[1].scale = 10
+        S.fire("MIRROR_TIMER_START", "BREATH", 12000, 60000, 10, 0, "Breath")
+        assert(s.time.text == "12\194\160s", "nothing in the same frame")
+        S.runTimers(true)
+        assert(s.time.text == "" and s.name.points[1][1] == "CENTER", "filling: only the name, centred")
+        -- Paused, then fatigue on the second frame in amber; long times as m:ss.
+        local t2 = fx.timers[2]
+        kind(2, "EXHAUSTION")
+        fx.start(2, "EXHAUSTION", "Fatigue", 125, 180)
+        local p2 = ns.CharacterSkin.ProbeOf(t2.frame)
+        p2.scripts.OnShow(p2)
+        local s2 = MT.LaneOf(t2.frame)
+        local amber = T.color.amber
+        assert(math.abs(s2.bar.color[1] - (amber[1] + (comb[1] - amber[1]) * 0.3)) < 1e-9, "fatigue: amber, muted")
+        assert(s2.time.text == "2:05" and s2.name.text == "Fatigue", "minutes")
+        fx.info[2].paused = 1
+        S.fire("MIRROR_TIMER_PAUSE", "EXHAUSTION", 1)
+        S.runTimers(true)
+        assert(s2.time.text == "", "paused: no time")
+        -- A frame Blizzard reuses for another kind: the tone follows.
+        kind(1, "FEIGNDEATH")
+        fx.start(1, "FEIGNDEATH", "Feign Death", 300, 360)
+        S.fire("MIRROR_TIMER_START", "FEIGNDEATH", 300000, 360000, -1, 0, "Feign Death")
+        S.runTimers(true)
+        local dim = T.color.dim
+        assert(math.abs(s.bar.color[1] - (dim[1] + (comb[1] - dim[1]) * 0.3)) < 1e-9 and s.time.text == "5:00" and s.name.text == "Feign Death",
+            "feign death: neutral")
+        -- An empty bar has no glow; a value that is not plain goes to the engine, no time.
+        theirs.value = 0
+        MT.Tick()
+        assert(s.glow.shown == false and s.spark.shown == false, "empty: no glow")
+        local secret = S.secret("value", "number")
+        do
+            theirs.value = secret
+            MT.Tick()
+            assert(s.bar.value == secret and s.time.text == "", "secret value: handed on, no arithmetic, no time")
+        end
+        -- All hidden: the look stops and nothing listens.
+        bzW(t.frame).shown, bzW(t2.frame).shown = false, false
+        probe.scripts.OnHide(probe)
+        assert(MT.task == nil, "no timer visible: no tick")
+        local before = s.name.text
+        S.fire("MIRROR_TIMER_START", "BREATH", 1, 2, -1, 0, "X")
+        S.runTimers(true)
+        assert(s.name.text == before, "hidden: nothing listens")
+        assert(fx.adds == 0, "container untouched to the end")
+        bzClean("mirror timer skin")
     end)
 end)
 

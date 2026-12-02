@@ -2198,3 +2198,49 @@ function S.foreverSpellBook(mk)
     fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
     return fx
 end
+
+-- Blizzard_MirrorTimer/Mainline: MirrorTimerContainer (an Edit Mode system and VerticalLayoutFrame)
+-- with three MirrorTimerTemplate frames. `fx.start(i, kind, label, value, max)` does what
+-- MirrorTimerMixin:Setup does to the widgets.
+function S.mirrorTimers(mk)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, kit = k, timers = {}, adds = 0, info = {} }
+    local function timer()
+        local bar = mk.frame("StatusBar")
+        local bw = mk.w(bar)
+        bw.min, bw.max, bw.value = 0, 1, 0
+        function bw:GetValue() return self.value end
+        function bw:GetMinMaxValues() return self.min, self.max end
+        local t = { bar = bar, text = k.text(""), textBorder = mk.tex(), border = mk.tex(), bg = mk.tex() }
+        t.frame = mk.frame("Frame", { StatusBar = bar, Text = t.text, TextBorder = t.textBorder, Border = t.border })
+        mk.w(t.frame).GetRegions = function() return t.textBorder, t.bg, t.text, t.border end
+        mk.w(t.frame).shown = false
+        return t
+    end
+    local list = {}
+    for i = 1, 3 do
+        fx.timers[i] = timer()
+        list[i] = fx.timers[i].frame
+    end
+    fx.box = mk.frame("Frame", { mirrorTimers = list })
+    for _, m in ipairs({ "CreateTexture", "CreateFontString", "Layout", "SetPoint", "SetScale" }) do
+        mk.w(fx.box)[m] = function() fx.adds = fx.adds + 1 end
+    end
+    k.g("MirrorTimerContainer", fx.box)
+    k.g("GetMirrorTimerInfo", function(i)
+        local e = fx.info[i]
+        if not e then return "UNKNOWN", 0, 0, 0, 0, "" end
+        return e.kind, e.value, e.max, e.scale, e.paused, e.label
+    end)
+    function fx.start(i, kind, label, value, max, scale)
+        local t = fx.timers[i]
+        fx.kinds = fx.kinds or {}
+        fx.kinds[t.frame] = kind
+        fx.info[i] = { kind = kind, value = value * 1000, max = max * 1000, scale = scale or -1, paused = 0, label = label }
+        local bw = mk.w(t.bar)
+        bw.barTexture, bw.min, bw.max, bw.value = "ui-castingbar-filling-applyingcrafting", 0, max, value
+        mk.w(t.text).text = label
+        mk.w(t.frame).shown = true
+    end
+    return fx
+end
