@@ -50,6 +50,7 @@ function X.Enable(request)
         local cond = X.COND[e]
         ns.Events:Register(e, X, cond and function() if cond() then request() end end or request)
     end
+    if ns.QuestTrackerKeystone then ns.QuestTrackerKeystone.Enable() end
 end
 
 -- Fills entry q as an entry of a section without quests.

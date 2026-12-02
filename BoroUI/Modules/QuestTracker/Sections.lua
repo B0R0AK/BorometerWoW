@@ -75,14 +75,22 @@ function D.Sections(o, list)
     for i = #sections, 1, -1 do sections[i] = nil end
     wipe(byKey)
     used = 0
+    -- The own scenario block first (Scenario.lua); in Mythic+ the panel above it is its head.
+    local sc = D.Scenario and D.Scenario(o)
+    if sc then
+        local s = section("scenario", not sc.scKeystone and sc.scHead or nil, not sc.scKeystone and sc.scNote or nil)
+        s.top = true
+        push(s, sc)
+    end
     local group = o.group
+    local before = #sections
     if group == "campaign" then
         -- Campaigns first, in the order their first quest has in the list.
         for _, q in ipairs(list) do
             local id = campaignOf(q)
             if id then push(campaignSection(id), q) end
         end
-        local grouped = #sections > 0
+        local grouped = #sections > before
         for _, q in ipairs(list) do
             if not campaignOf(q) then push(section("quests", grouped and L("Weitere Quests") or nil), q) end
         end

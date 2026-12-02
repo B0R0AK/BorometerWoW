@@ -310,6 +310,14 @@ secretMT.__index = boom
 -- realType: what type() reports for the secret in the client (default "number").
 function S.secret(label, realType) return setmetatable({ __label = label, __type = realType }, secretMT) end
 function issecretvalue(v) return getmetatable(v) == secretMT end
+-- string.format with a secret argument is allowed in the client; the result stays secret.
+local rawformat = string.format
+string.format = function(fmt, ...)
+    for i = 1, select("#", ...) do
+        if getmetatable((select(i, ...))) == secretMT then return S.secret("formatted", "string") end
+    end
+    return rawformat(fmt, ...)
+end
 -- type() on a secret returns the real type in the client.
 local rawtype = type
 function type(v)
@@ -758,6 +766,9 @@ function S.resetExtras()
     -- Collections: content[type][id] = { title, target = { type, id }, text, way }; superContent
     -- = { type, id }. Activities: perks[id] = info, perksTracked = { ids }, perksRemoved.
     q.content, q.superContent, q.perks, q.perksTracked, q.perksRemoved, q.mapOpened = {}, nil, {}, {}, {}, {}
+    -- Scenario: sc = { info, step, criteria } (C_ScenarioInfo). Mythic+ (with S.q.challenge):
+    -- key = { name, limit, level, affixes, deaths, lost, elapsed }.
+    q.sc, q.key = nil, nil
 end
 S.resetExtras()
 C_TradeSkillUI = {
@@ -799,4 +810,20 @@ C_PerksActivities = {
     RemoveTrackedPerksActivity = function(id) S.q.perksRemoved[#S.q.perksRemoved + 1] = id end,
 }
 function MonthlyActivitiesFrame_OpenFrameToActivity(id) S.q.opened[#S.q.opened + 1] = { "activity", id } end
+Enum.WorldElapsedTimerTypes = { None = 0, ChallengeMode = 1, ProvingGround = 2 }
+C_ScenarioInfo = {
+    GetScenarioInfo = function() return S.q.sc and S.q.sc.info end,
+    GetScenarioStepInfo = function() return S.q.sc and S.q.sc.step end,
+    GetCriteriaInfo = function(i) return S.q.sc and S.q.sc.criteria[i] end,
+}
+C_ChallengeMode.GetMapUIInfo = function(id) local k = S.q.key if k then return k.name, id, k.limit, 0, 0, 1 end end
+C_ChallengeMode.GetActiveKeystoneInfo = function() local k = S.q.key if k then return k.level, k.affixes or {}, true end end
+C_ChallengeMode.GetAffixInfo = function(a) return ({ [9] = "Tyrannical", [10] = "Fortified" })[a], "", 0 end
+C_ChallengeMode.GetDeathCount = function() local k = S.q.key return k and k.deaths or 0, k and k.lost or 0 end
+function GetWorldElapsedTimers() if S.q.key then return 3, 7 end end
+function GetWorldElapsedTime(id)
+    local k = S.q.key
+    if id == 7 and k then return 0, k.elapsed, 1 end
+    return 0, 0, 0
+end
 

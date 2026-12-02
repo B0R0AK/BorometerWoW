@@ -150,11 +150,17 @@ function P.Build()
             if ns.QuestTrackerMode and QT and QT:IsActive() then ns.QuestTrackerMode.Sync() end
             apply()
         end)
+    s.check("Eigener Block für Szenario, Tiefe und Mythisch+", g("ownScenario"), st("ownScenario"), function()
+        if ns.QuestTrackerMode and QT and QT:IsActive() then ns.QuestTrackerMode.Sync() end
+        apply()
+    end)
+    s.note("Eigener Block: Stufe und Ziele des Szenarios oben im Tracker, in Mythisch+ mit Dungeon, Stufe, "
+        .. "Zeit und Grenzen für +3, +2 und +1, Toden und Affixen; Blizzards Tracker bleibt dann auch dort aus. "
+        .. "Ohne ihn zeigt Blizzards Tracker Szenarien, solange „behalten“ an ist; ist „behalten“ aus, "
+        .. "zeigt BoroUI den Block ebenfalls.")
     s.check("Questies Tracker hat Vorrang (wenn er in Questie an ist)", g("yieldToQuestie"), st("yieldToQuestie"), apply)
-    s.note("BoroUI zeigt Quests, Weltquests, Bonusziele und die Hinweise auf fertige oder entdeckte Auto-Quests. "
-        .. "Szenarien, Tiefen und Mythisch+ zeigt Blizzards Tracker, solange die Einstellung darüber an ist. "
-        .. "Mit ausgeblendetem Blizzard-Tracker fehlen: verfolgte Erfolge, Berufsrezepte, Sammlungen und "
-        .. "Aktivitäten des Reiseprotokolls.")
+    s.note("BoroUI zeigt Quests, Weltquests, Bonusziele, verfolgte Erfolge, Rezepte, Sammlungen, Aktivitäten "
+        .. "des Reiseprotokolls und die Hinweise auf fertige oder entdeckte Auto-Quests.")
 
     -- Blizzards Tracker: its look when it shows (own tracker off, Questie first, or not hidden).
     s.area("blizzard", "Blizzards Tracker")

@@ -5146,6 +5146,122 @@ test("quest tracker: sections 'Sammlungen' and 'Reiseprotokoll' (only where the 
     QT:Apply()
 end)
 
+test("quest tracker: own scenario block and Mythic+ panel (rule, timer with limits, deaths, affixes, secret values)", function()
+    local QT, R, Mode, K = ns.QuestTrackerModule, ns.QuestTrackerRows, ns.QuestTrackerMode, ns.QuestTrackerKeystone
+    local o = ns.Config:Get("questtracker")
+    local f = BorometerQuestTracker
+    questStubs()
+    S.resetQuests()
+    local oldInst = IsInInstance
+    IsInInstance = function() return true, "party" end
+    S.q.scenario = true
+    S.q.popups = { { 205, "OFFER" } }
+    C_QuestLog.GetTitleForQuestID = function(id) return "Quest " .. id end
+    S.q.sc = { info = { name = "Deadmines", currentStage = 2, numStages = 3, scenarioID = 77 },
+        step = { title = "Defeat the captain", numCriteria = 2 },
+        criteria = { { description = "Boars", quantity = 3, totalQuantity = 8 },
+            { description = "Enemy Forces", isWeightedProgress = true, quantity = 45.4 } } }
+    -- Default: Blizzard's tracker keeps the scenario, BoroUI's steps aside, no own block.
+    Mode.Sync()
+    assert(Mode.yielded and not f:IsShown(), "default: Blizzard's tracker in the scenario")
+    -- Own block on: BoroUI's tracker stays, the block stands above the hints.
+    o.ownScenario = true
+    Mode.Sync()
+    QT:Apply()
+    assert(not Mode.yielded and f:IsShown(), "own block: BoroUI's tracker in the scenario")
+    local rows = visibleRows("scenario")
+    assert(#rows == 1 and rows[1].title.text == "Defeat the captain", "the stage as an entry")
+    local h = R.heads[1]
+    assert(h:IsShown() and h.text.text == "DEADMINES" and h.note.text == ns.L("Stufe %d/%d"):format(2, 3), "scenario head with its stage")
+    assert(R.popups[1]:IsShown() and R.popups[1].points[1][5] < rows[1].points[1][5], "the hints come after the scenario")
+    local o1, o2 = rows[1].objs[1], rows[1].objs[2]
+    assert(o1.text.text == "Boars" and o1.count.text == "3/8" and o1.lane.shown, "criterion with counter and track")
+    assert(o2.text.text == "Enemy Forces" and o2.count.text == "45\194\160%" and o2.lane.shown, "enemy forces in percent: " .. tostring(o2.count.text))
+    assert(not K.shown, "no Mythic+ panel outside a key")
+    rows[1].scripts.OnClick(rows[1], "LeftButton")
+    rows[1].scripts.OnClick(rows[1], "RightButton")
+    -- Mythic+: the panel above, the section without its own head.
+    S.q.challenge = 2441
+    S.q.key = { name = "Ara-Kara", limit = 1800, level = 12, affixes = { 9, 10 }, deaths = 3, lost = 15, elapsed = 600 }
+    S.clock = 5000
+    QT:Apply()
+    assert(K.shown and K.Ticking(), "panel shown, the clock ticks")
+    local KP
+    for _, c in ipairs(S.frames) do if c.clock and c.bounds and c.parent == QT.ui.content then KP = c end end
+    assert(KP and KP:IsShown(), "panel in the tracker")
+    assert(KP.name.text == "Ara-Kara" and KP.level.formatted[1] == "+%s" and KP.level.formatted[2] == 12, "dungeon and level")
+    assert(KP.clock.text == "10:00" and KP.limit.text == "/ 30:00", "time and limit")
+    assert(KP.bounds[1].text == "+3 18:00" and KP.bounds[2].text == "+2 24:00" and KP.bounds[3].text == "+1 30:00", "limits")
+    assert(KP.bounds[1].tc[1] == ns.Theme.color.text[1], "the next limit in bright ink")
+    assert(KP.deaths.text == ns.L("%d Tode · −%s"):format(3, "0:15") and KP.deaths.shown, "deaths with the time they cost")
+    assert(KP.affixes.text == "Tyrannical · Fortified", "affixes")
+    assert(math.abs(KP.spur.w - KP.laneW * 600 / 1800) < 0.01, "track of the time")
+    assert(not R.heads[1]:IsShown() or R.heads[1].text.text ~= "DEADMINES", "no scenario head under the panel")
+    assert(KP.points[1][5] > visibleRows("scenario")[1].points[1][5], "panel above the objectives")
+    -- The one-second tick moves the clock without a layout; past +3 the limit dims.
+    S.clock = 5001
+    S.update(1.01)
+    assert(KP.clock.text == "10:01", "clock ticks: " .. tostring(KP.clock.text))
+    S.clock = 5000 + 1200 - 600 + 1
+    S.update(1.01)
+    assert(KP.bounds[1].tc[1] == ns.Theme.color.dimmer[1] and KP.bounds[2].tc[1] == ns.Theme.color.text[1], "+3 passed, +2 next")
+    -- Secret values: passed on as they are, nothing compared; the clock counts on from the last plain time.
+    S.q.key.level = S.secret("level")
+    S.q.key.name = S.secret("name", "string")
+    S.q.key.deaths, S.q.key.lost = S.secret("deaths"), S.secret("lost")
+    S.q.key.elapsed = S.secret("elapsed")
+    S.q.sc.criteria[1].quantity = S.secret("qty")
+    S.q.sc.criteria[1].completed = S.secret("done", "boolean")
+    S.q.sc.criteria[2].quantity = S.secret("pct")
+    S.q.sc.criteria[2].description = S.secret("desc", "string")
+    QT:Apply()
+    assert(issecretvalue(KP.level.formatted[2]) and issecretvalue(KP.name.text), "level and name passed through")
+    assert(KP.deaths.formatted and issecretvalue(KP.deaths.formatted[2]) and KP.deaths.shown, "deaths passed through")
+    assert(KP.clock.text == K.Clock(1201) and K.Ticking(), "clock keeps counting from the last plain time")
+    rows = visibleRows("scenario")
+    assert(rows[1].objs[1].count.shown and not rows[1].objs[1].lane.shown, "secret count: text, no track")
+    assert(rows[1].objs[2].text.text == ns.L("Szenarioziel") and rows[1].objs[2].count.shown and not rows[1].objs[2].lane.shown,
+        "secret percent: text, no track")
+    -- A secret limit: no limits and no tick.
+    S.q.key.limit = S.secret("limit")
+    QT:Apply()
+    assert(not KP.bounds[1]:IsShown() and not KP.lane.shown and not K.Ticking(), "no limit: no bounds, no tick")
+    -- Folded or out of the key: the panel goes and the tick stops.
+    S.q.key.limit = 1800
+    QT:Apply()
+    assert(K.Ticking())
+    o.collapsed = true
+    QT:Apply()
+    assert(not KP:IsShown() and not K.Ticking(), "folded: panel hidden, no tick")
+    o.collapsed = false
+    S.q.challenge, S.q.key = nil, nil
+    QT:Apply()
+    assert(not K.shown and not K.Ticking() and R.heads[1].text.text == "DEADMINES", "out of the key: scenario head again")
+    -- The rule: "behalten" off shows the block too; with Blizzard's tracker not hidden only the switch does.
+    o.ownScenario, o.keepBlizzardInScenario = false, false
+    Mode.Sync()
+    QT:Apply()
+    assert(#visibleRows("scenario") == 1, "keep off: BoroUI's block")
+    o.hideBlizzard = false
+    QT:Apply()
+    assert(#visibleRows("scenario") == 0, "Blizzard's tracker not hidden: no second block")
+    o.hideBlizzard, o.keepBlizzardInScenario = true, true
+    -- Outside an instance: no block.
+    o.ownScenario = true
+    IsInInstance = function() return false, "none" end
+    QT:Apply()
+    assert(#visibleRows("scenario") == 0, "open world: no block")
+    o.ownScenario = false
+    IsInInstance = oldInst
+    Mode.Sync()
+    assert(hitOn("questtracker", ns.L("Eigener Block für Szenario, Tiefe und Mythisch+")), "the check is on the page")
+    BorometerSettings:Hide()
+    S.resetQuests()
+    questStubs()
+    Mode.Sync()
+    QT:Apply()
+end)
+
 test("holders: Blizzard frames in Borometer frames (base methods, re-placed, scaled), custom skins", function()
     local bf = BuffFrame or CreateFrame("Frame", "BuffFrame")
     BuffFrame = bf

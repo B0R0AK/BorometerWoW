@@ -1681,7 +1681,6 @@ T["Was außer den verfolgten Quests im Tracker steht"] = "What the tracker shows
 T["Weltquests (im Gebiet und verfolgte), mit Restzeit"] = "World quests (in the area and tracked ones), with time left"
 T["Bonusziele des Gebiets, in dem man steht"] = "Bonus objectives of the area you are in"
 T["Blizzards Tracker in Szenarien behalten (Szenario, Tiefe, Dungeon mit Zielen, Mythisch+)"] = "Keep Blizzard's tracker in scenarios (scenario, delve, dungeon with objectives, Mythic+)"
-T["BoroUI zeigt Quests, Weltquests, Bonusziele und die Hinweise auf fertige oder entdeckte Auto-Quests. Szenarien, Tiefen und Mythisch+ zeigt Blizzards Tracker, solange die Einstellung darüber an ist. Mit ausgeblendetem Blizzard-Tracker fehlen: verfolgte Erfolge, Berufsrezepte, Sammlungen und Aktivitäten des Reiseprotokolls."] = "BoroUI shows quests, world quests, bonus objectives and the hints for finished or discovered auto quests. Blizzard's tracker shows scenarios, delves and Mythic+ while the setting above is on. With Blizzard's tracker hidden you miss: tracked achievements, profession recipes, collections and Traveler's Log activities."
 
 -- Quest tracker: comfort (02.12.2026)
 T["Klick: Pfeil folgt dem Ziel · Rechtsklick: Menü"] = "Click: the arrow follows the objective · Right click: menu"
@@ -1747,4 +1746,12 @@ T["Klick: auf der Karte zeigen · Rechtsklick: Menü"] = "Click: show on the map
 T["Klick: im Reiseprotokoll zeigen · Umschalt+Klick bei offener Chat-Eingabe: Link · Rechtsklick: Menü"] = "Click: show in the Traveler's Log · Shift+click with an open chat input: link · Right click: menu"
 T["Sammlungen (verfolgte Vorlagen, Reittiere, Einrichtung)"] = "Collections (tracked appearances, mounts, decor)"
 T["Reiseprotokoll (verfolgte Aktivitäten)"] = "Traveler's Log (tracked activities)"
+T["Szenario"] = "Scenario"
+T["Szenarioziel"] = "Scenario objective"
+T["Stufe %d/%d"] = "Stage %d/%d"
+T["%d Tode · −%s"] = "%d deaths · −%s"
+T["Tode: %s"] = "Deaths: %s"
+T["Eigener Block für Szenario, Tiefe und Mythisch+"] = "Own block for scenario, delve and Mythic+"
+T["Eigener Block: Stufe und Ziele des Szenarios oben im Tracker, in Mythisch+ mit Dungeon, Stufe, Zeit und Grenzen für +3, +2 und +1, Toden und Affixen; Blizzards Tracker bleibt dann auch dort aus. Ohne ihn zeigt Blizzards Tracker Szenarien, solange „behalten“ an ist; ist „behalten“ aus, zeigt BoroUI den Block ebenfalls."] = "Own block: stage and objectives of the scenario at the top of the tracker, in Mythic+ with dungeon, level, time and the limits for +3, +2 and +1, deaths and affixes; Blizzard's tracker then stays off there too. Without it Blizzard's tracker shows scenarios while \"keep\" is on; with \"keep\" off BoroUI shows the block as well."
+T["BoroUI zeigt Quests, Weltquests, Bonusziele, verfolgte Erfolge, Rezepte, Sammlungen, Aktivitäten des Reiseprotokolls und die Hinweise auf fertige oder entdeckte Auto-Quests."] = "BoroUI shows quests, world quests, bonus objectives, tracked achievements, recipes, collections, Traveler's Log activities and the hints for finished or discovered auto quests."
 

@@ -41,7 +41,9 @@ end
 -- Should Blizzard's tracker show now instead of BoroUI's?
 function Mode.Wanted()
     local o = cfg()
-    return o.enabled and o.hideBlizzard and o.keepBlizzardInScenario ~= false and Mode.InScenario() or false
+    -- The own scenario block (Scenario.lua) keeps BoroUI's tracker there.
+    return o.enabled and o.hideBlizzard and o.keepBlizzardInScenario ~= false and not o.ownScenario
+        and Mode.InScenario() or false
 end
 
 local function apply()
@@ -139,3 +141,26 @@ function Mode.DistTick(on, fn)
     end
 end
 function Mode.DistTicking() return distTick ~= nil end
+
+-- Sort order "Nähe" and "Entfernung zeigen" while walking (a slow tick from Mode.DistTick, only
+-- while one of them is on and the tracker is open): the distance texts are set in place; a layout
+-- follows only when the order within a section changed or a text came or went.
+function Mode.DistanceTick()
+    local o = cfg()
+    local Rows, Data = ns.QuestTrackerRows, ns.QuestTrackerData
+    local byDistance, show = o.sort == "distance", o.showDistance
+    local dirty, sec, last = false, nil, nil
+    for _, r in ipairs(Rows.rows) do
+        if r:IsShown() and r.kind == "quest" then
+            local dist = Data.Distance(r.questID)
+            if show and Rows.SetNote(r, Data.DistText(dist)) then dirty = true end
+            if byDistance then
+                if r.sec ~= sec then sec, last = r.sec, nil end
+                local v = dist or math.huge
+                if last and v < last then dirty = true end
+                last = v
+            end
+        end
+    end
+    if dirty then ns.QuestTrackerModule.Request() end
+end

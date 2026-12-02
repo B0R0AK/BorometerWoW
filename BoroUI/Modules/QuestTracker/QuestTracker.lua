@@ -58,6 +58,7 @@ ns.Config:Register("questtracker", {
     -- line*: objectives, counters and notes. The head "Quests" stays in Anton.
     titleFont = "all", titleEdge = "all", lineFont = "all", lineEdge = "all",
     wheelScroll = true,      -- the mouse wheel scrolls a list longer than the highest height (Scroll.lua)
+    ownScenario = false,     -- own block for scenario, delve, Mythic+ (Scenario.lua, Keystone.lua)
     -- Added 02.12.2026 ("Paket 3"): sections without quests (Extras.lua and its files).
     showAchievements = true, showRecipes = true, showCollections = true, showActivities = true,
 })
@@ -141,6 +142,55 @@ local function frozenLayout(o)
     end
 end
 
+-- One layout's running state (no closure per layout: layouts follow every quest event).
+local st = {}
+
+-- Pop-up hints: "Quest fertig – klicken zum Abgeben", offered quests.
+local function drawPopups(popups)
+    for i, p in ipairs(popups) do
+        local b, bh = Rows.Popup(i, content, p, st.o, st.width)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", content, "TOPLEFT", Rows.PAD, st.y)
+        st.y = st.y - bh - st.d.questGap
+    end
+    return true
+end
+
+-- A section: its head and its entries, each above the visible part or past the highest height
+-- left out (Scroll.lua).
+local function drawSection(si, sec)
+    local o, maxH = st.o, st.maxH
+    local folded = sec.key and o.sectionFolded[sec.key] or false
+    if sec.head and Scroll.Next(-st.y >= maxH) == "draw" then
+        st.nh = st.nh + 1
+        local h, hh = Rows.Head(st.nh, content, sec, o, st.width, folded)
+        h:ClearAllPoints()
+        h:SetPoint("TOPLEFT", content, "TOPLEFT", 0, st.y)
+        st.y = st.y - hh
+    end
+    for _, q in ipairs(folded and Rows.NONE or sec.quests) do
+        if Scroll.Next(-st.y >= maxH) == "draw" then
+            local y = st.y
+            st.nr = st.nr + 1
+            local r = Rows.Row(st.nr, content)
+            r:SetClipsChildren(false)
+            r.sec = si
+            local link, icon = itemOf(q, st.combat)
+            local h = paint(r, q, o, link ~= nil)
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", content, "TOPLEFT", 2, y)
+            r:SetPoint("RIGHT", content, "RIGHT", -2, 0)
+            r:SetHeight(h)
+            if link then
+                local iy = y + r.titleTop - math.max(0, math.floor((r.titleLine - Items.SIZE) / 2))
+                if Items.Place(st.ni + 1, frame, q, link, icon, -Rows.PAD, iy, combatAlpha()) then st.ni = st.ni + 1 end
+            end
+            -- Quests are further apart than objectives (the rhythm of the density).
+            st.y = y - h - st.d.questGap
+        end
+    end
+end
+
 local requestLayout
 
 local function layout()
@@ -152,6 +202,7 @@ local function layout()
         if frame:IsShown() then ns.Combat:Defer(frame.Hide, frame) end
         Mode.TimeTick(false)
         Mode.DistTick(false)
+        ns.QuestTrackerKeystone.Hide()
         return
     end
     local width = o.width
@@ -178,62 +229,34 @@ local function layout()
     Card.Paint(ui, o)
 
     local d = Rows.Density(o)
-    local y = -(HEAD + math.floor(d.questGap / 2) + 2)
-    local nr, nh, ni = 0, 0, 0
-    local maxH = o.maxHeight
+    st.o, st.d, st.width, st.combat, st.maxH = o, d, width, combat, o.maxHeight
+    st.y, st.nr, st.nh, st.ni = -(HEAD + math.floor(d.questGap / 2) + 2), 0, 0, 0
     Scroll.Begin()
     local popups = Data.Popups()
+    -- Order: the Mythic+ panel and the scenario section (top), the pop-up hints, then the rest.
+    local hinted = false
     if not collapsed then
-        -- Pop-up hints first: "Quest fertig – klicken zum Abgeben", offered quests.
-        for i, p in ipairs(popups) do
-            local b, bh = Rows.Popup(i, content, p, o, width)
-            b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", content, "TOPLEFT", Rows.PAD, y)
-            y = y - bh - d.questGap
-        end
+        st.y = ns.QuestTrackerKeystone.Place(content, o, width, st.y)
         for si, sec in ipairs(sections) do
-            local folded = sec.key and o.sectionFolded[sec.key] or false
-            if sec.head and Scroll.Next(-y >= maxH) == "draw" then
-                nh = nh + 1
-                local h, hh = Rows.Head(nh, content, sec, o, width, folded)
-                h:ClearAllPoints()
-                h:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
-                y = y - hh
-            end
-            for _, q in ipairs(folded and Rows.NONE or sec.quests) do
-                -- Above the visible part or past the highest height: not drawn (Scroll.lua).
-                if Scroll.Next(-y >= maxH) == "draw" then
-                    nr = nr + 1
-                    local r = Rows.Row(nr, content)
-                    r:SetClipsChildren(false)
-                    r.sec = si
-                    local link, icon = itemOf(q, combat)
-                    local h = paint(r, q, o, link ~= nil)
-                    r:ClearAllPoints()
-                    r:SetPoint("TOPLEFT", content, "TOPLEFT", 2, y)
-                    r:SetPoint("RIGHT", content, "RIGHT", -2, 0)
-                    r:SetHeight(h)
-                    if link then
-                        local iy = y + r.titleTop - math.max(0, math.floor((r.titleLine - Items.SIZE) / 2))
-                        if Items.Place(ni + 1, frame, q, link, icon, -Rows.PAD, iy, combatAlpha()) then ni = ni + 1 end
-                    end
-                    -- Quests are further apart than objectives (the rhythm of the density).
-                    y = y - h - d.questGap
-                end
-            end
+            if not sec.top and not hinted then hinted = drawPopups(popups) end
+            drawSection(si, sec)
         end
+        if not hinted then drawPopups(popups) end
+    else
+        ns.QuestTrackerKeystone.Hide()
     end
+    local y, ni = st.y, st.ni
     if not combat then Items.HideFrom(ni + 1) end
     local height = math.max(HEAD, -y + 2)
     frame:SetHeight(collapsed and HEAD or height)
     content:SetHeight(height)
-    frame:SetShown(total > 0 or Data.watchCount > 0 or #popups > 0)
+    frame:SetShown(total > 0 or Data.watchCount > 0 or #popups > 0 or ns.QuestTrackerKeystone.shown)
     if Scroll.Finish(o, height, frame:IsShown() and not collapsed) then return layout() end
     frame:SetAlpha(combatAlpha())
     pendingLayout = combat
     local open = frame:IsShown() and not collapsed
     Mode.TimeTick(Data.timed and open, requestLayout)
-    Mode.DistTick((o.sort == "distance" or o.showDistance) and open, M.DistanceTick)
+    Mode.DistTick((o.sort == "distance" or o.showDistance) and open, Mode.DistanceTick)
     -- A place saved by the centre becomes the same place by the top edge (Mover:PinTop), once the
     -- tracker has its real height: from then on it grows and shrinks downward.
     if not combat and total > 0 then ns.Mover:PinTop("QuestTracker") end
@@ -253,28 +276,6 @@ function requestLayout()
     C_Timer.After(0.1, runLayout)
 end
 M.Request = requestLayout
-
--- Sort order "Nähe" and "Entfernung zeigen" while walking (a slow tick from Mode.DistTick, only
--- while one of them is on and the tracker is open): the distance texts are set in place; a layout
--- follows only when the order within a section changed or a text came or went.
-function M.DistanceTick()
-    local o = cfg()
-    local byDistance, show = o.sort == "distance", o.showDistance
-    local dirty, sec, last = false, nil, nil
-    for _, r in ipairs(Rows.rows) do
-        if r:IsShown() and r.kind == "quest" then
-            local dist = Data.Distance(r.questID)
-            if show and Rows.SetNote(r, Data.DistText(dist)) then dirty = true end
-            if byDistance then
-                if r.sec ~= sec then sec, last = r.sec, nil end
-                local v = dist or math.huge
-                if last and v < last then dirty = true end
-                last = v
-            end
-        end
-    end
-    if dirty then requestLayout() end
-end
 
 function M:Apply()
     if not frame then return end
