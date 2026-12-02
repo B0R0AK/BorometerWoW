@@ -2425,6 +2425,53 @@ test("Aktionsleisten: head with switch and tiles, areas for the bars, a bar pick
     BorometerSettings:Hide()
 end)
 
+test("Damage Meter: page on the sheet, head with the row designer as the hot tile, areas by part", function()
+    local St, P = ns.Settings, ns.MeterOptions
+    local f = pageCheck("meter", P, "rows", { "Bars", "Icons and own row", "Names and numbers" })
+    assert(f.tiles.designer.hot and not f.tiles.editmode.hot and not f.tiles.move.hot, "the designer is the hot tile")
+    assert(f.tiles.editmode.template == "SecureActionButtonTemplate", "Edit Mode by its own command")
+    assert(not f.embedded, "built on the sheet, not embedded")
+    -- Outline from the shared list: slug reaches Blizzard's name string, the old values look as before.
+    local o = ns.Config:Get("meter")
+    local outline = control(f, "rows", "Outline")
+    assert(outline and outline.label, "outline dropdown")
+    local row = newEntry()
+    dmWin:InitEntry(row, secretSource())
+    local name, flags = row.StatusBar.Name, nil
+    local setFont = name.SetFont
+    function name:SetFont(file, size, fl) flags = fl setFont(self, file, size) end
+    o.textEdge = "slug"
+    ns.DamageMeterSkin.ApplyAll()
+    assert(flags and flags:find("SLUG"), "slug outline on the name: " .. tostring(flags))
+    o.textEdge = "shadow"
+    ns.DamageMeterSkin.ApplyAll()
+    assert(flags == "" and name.shadow[1] == 1, "shadow as before")
+    o.textEdge = nil
+    ns.DamageMeterSkin.ApplyAll()
+    -- Reset asks first: the first click arms, the second resets.
+    local reset
+    for _, it in ipairs(f.items) do
+        if it.obj.confirm then reset = it.obj end
+    end
+    o.fill = 0.9
+    reset.scripts.OnClick(reset)
+    assert(o.fill == 0.9 and reset.armed, "first click only asks")
+    reset.scripts.OnClick(reset)
+    assert(o.fill == 0.62 and not reset.armed, "second click resets")
+    -- Search opens the area of a hit; a mover opens the window area.
+    f.SetArea("general")
+    local hit
+    for _, e in ipairs(St:Search(ns.L("Feld um die Sitzung (Aktuell, Gesamt)"))) do if e.key == "meter" then hit = e end end
+    assert(hit and hit.page:find("Head"), "hit names its area: " .. tostring(hit and hit.page))
+    St:GoTo(hit)
+    assert(f.area == "head" and hit.obj:IsShown(), "search opened the head area")
+    assert(St.AreaOf("meter", "Holder_meter") == "window")
+    St:Open("meter", "window")
+    assert(f.area == "window", "opened on the window area")
+    f.SetArea("general")
+    BorometerSettings:Hide()
+end)
+
 test("settings widgets: buttons keep their ring on cards, no choice runs past its card", function()
     local UI = ns.UI
     local b = UI.Button(UIParent, "Zurücksetzen", 100)

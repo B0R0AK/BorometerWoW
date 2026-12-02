@@ -308,14 +308,13 @@ local function paint(entry, color)
         local fs, e = t[1], t[4]
         if e and e.outline then
             Theme:ApplyOutline(fs, t[2], t[3], e.outline)
+        elseif ns.Look and ns.Look.OutlineSpec(edgeMode) then
+            -- The page's outline is a key of Look.OUTLINE_LIST (02.12.2026); the older four are in it
+            -- and look as before (outline, thick: no shadow; shadow: 1 px; none: neither).
+            Theme:ApplyOutline(fs, t[2], t[3], edgeMode)
         else
             fs:SetFont(t[2], t[3], flags)
-            if edgeMode == "shadow" then
-                fs:SetShadowColor(0, 0, 0, 1)
-                fs:SetShadowOffset(1, -1)
-            else
-                fs:SetShadowOffset(0, 0)
-            end
+            fs:SetShadowOffset(0, 0)
         end
     end
 end
