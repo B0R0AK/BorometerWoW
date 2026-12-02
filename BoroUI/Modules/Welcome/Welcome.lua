@@ -37,36 +37,88 @@ local SLIM_AURAS = {
     debuffs = { size = 24, perRow = 6, spacing = 3, rowSpacing = 14, max = 12, growX = "right" },
 }
 
+-- Raid tiers of tank and damage (02.12.2026, template picture "raid"): a group is a row of five
+-- small tiles, the rows bottom left above the chat; bigger raids get flatter rows.
+local function slimTier(health, perLine, layout)
+    return { width = 72, health = health, power = 0, layout = layout, showName = true, showHealth = true,
+        showLevel = false, text = "none", textSize = 10, orient = "rows", perLine = perLine, gap = 1, groupGap = 1,
+        sort = "index" }
+end
+local SLIM_RAID = { samePlace = false, tiers = { { id = "raid20", max = 20 }, { id = "raid30", max = 30 },
+    { id = "raid40", max = 40 } } }
+FRAMES_SLIM.raid20 = slimTier(27, 4, "tile")
+FRAMES_SLIM.raid30 = slimTier(22, 6, "center")
+FRAMES_SLIM.raid40 = slimTier(18, 8, "center")
+-- The boss debuffs (BossAuras.lua, its own defaults) are seeded again when the role is chosen again.
+FRAMES_SLIM.boss.bossAuras = false
+
+-- Healer (02.12.2026, template pictures "heiler-gruppe" and "heiler-raid"): player with a big
+-- health percentage left, target with its target beside it, the group stacked under the target,
+-- the raid as a grid under both; dark tiles, names in class colour, the missing health red.
+local function healTier(width, health, perLine, textSize)
+    return { width = width, health = health, power = 0, layout = "tile", showName = true, showHealth = true,
+        showLevel = false, text = "value", textSize = textSize, orient = "columns", perLine = perLine, gap = 2,
+        groupGap = 2, sort = "index" }
+end
+local FRAMES_HEAL = {
+    -- 230 x 48: value and percent small on the left, the percent big on the right.
+    player = { width = 230, health = 40, power = 3, layout = "split", showName = false, showLevel = false,
+        showHealth = true, text = "percent", textSize = 22,
+        elements = { text1 = { show = true, content = "hp_both", x = 6, y = -16, size = 11 } } },
+    -- Name on top, value and percent under it, the percent on the right.
+    target = { width = 230, health = 40, power = 3, layout = "split", showLevel = false, showHealth = true,
+        text = "percent", textSize = 16,
+        elements = { name = { x = 6, y = -6, size = 11, w = 150 },
+            text1 = { show = true, content = "hp_both", x = 6, y = -24, size = 11 } } },
+    tot = { width = 70, health = 44, power = 0, layout = "tile", showName = true, showHealth = true, text = "percent",
+        textSize = 11 },
+    focus = { width = 200, health = 22, power = 4 },
+    party = { width = 230, health = 52, power = 0, layout = "tile", showName = true, showHealth = true,
+        showLevel = false, text = "value", textSize = 12 },
+    boss = { width = 220, health = 22, power = 4, layout = "reverse" },
+    -- 4 x 5 tiles as wide as player and target together (4 x 114 + 3 x 2 = 462), smaller for
+    -- bigger raids: 6 x 75 and 8 x 56 in the same width.
+    raid20 = healTier(114, 48, 4, 12),
+    raid30 = healTier(75, 40, 6, 11),
+    raid40 = healTier(56, 34, 8, 10),
+}
+-- Own debuffs under the buffs at the top right (the group tile shows them too); the room under
+-- the player frame belongs to the group.
+local HEAL_AURAS = {
+    buffs = SLIM_AURAS.buffs,
+    debuffs = { size = 24, perRow = 6, spacing = 3, rowSpacing = 14, max = 12, growX = "left" },
+}
+
 -- Role settings, merged into an empty profile (sections as in Config:Register).
 W.PRESETS = {
     healer = {
         name = "Heiler",
         title = "Heiler",
-        text = "Gruppe als Kacheln mit großer Lebensanzeige, eingehende Heilung und Schilde, Debuffs zum Entfernen deutlich markiert, deine HoTs auf den Gruppenfenstern.",
+        text = "Spieler und Ziel über der Gruppe, Gruppe und Raid als dunkle Kacheln mit Namen in Klassenfarbe und fehlendem Leben in Rot, eingehende Heilung und Schilde, entfernbare Debuffs markiert, deine HoTs auf den Kacheln.",
         role = "HEALER",
-        points = { "Gruppe als große Kacheln", "Eingehende Heilung und Schilde", "Entfernbare Debuffs gefärbt",
-            "Deine HoTs auf der Gruppe" },
+        points = { "Raid als Raster unter Spieler und Ziel", "Fehlendes Leben rot, Namen in Klassenfarbe",
+            "Entfernbare Debuffs gefärbt", "Deine HoTs auf der Gruppe" },
         data = {
-            ownframes = { partyStyle = "tiles", partyDir = "horizontal", partyPerRow = 5, partyAlways = true,
-                healPrediction = true, threat = true, text = "percent", groupGap = 4,
-                cast = { player = true, target = true, focus = false, height = 14 },
-                frames = { party = { width = 124, health = 46, power = 4, showName = true, showHealth = true },
-                    player = { width = 220, health = 24 }, target = { width = 220, health = 24 } } },
+            ownframes = { style = "flat", colorMode = "fixed", fixedColor = "dark", lane = "custom",
+                laneRGB = { C.danger[1], C.danger[2], C.danger[3] }, nameColor = "class", text = "percent",
+                partyStyle = "tiles", partyDir = "vertical", partyPerRow = 5, partyGap = 2, partyAlways = true,
+                healPrediction = true, threat = true, boss = true, groupGap = 4,
+                -- No aura rows under target and focus: the group sits there. Class resources above
+                -- the player, its cast bar on its own above the action bars.
+                auras = { target = false, focus = false },
+                classPower = true, classPowerPos = "above",
+                cast = { player = true, target = true, focus = false, boss = true, height = 14,
+                    place = { player = { mode = "free", width = 358 },
+                        target = { mode = "attached", side = "above", width = 230 },
+                        boss = { width = 220, gap = 2 } } },
+                frames = FRAMES_HEAL,
+                raid = { enabled = true, samePlace = false, tiers = SLIM_RAID.tiers } },
             dispelglow = { enabled = true, mode = "mine", area = "health", raid = true, healthWash = 0.65 },
             groupdebuffs = { enabled = true, size = 18, max = 3, mode = "mine" },
-            groupbuffs = { enabled = true, size = 16, max = 5, onlyMine = true },
-            -- The group in the middle above the bars, player and target out to the sides.
-            movers = {
-                Unit_party = { "CENTER", "CENTER", -320, -150, 2 },
-                Unit_player = { "CENTER", "CENTER", -420, -300, 2 },
-                Unit_target = { "CENTER", "CENTER", 420, -300, 2 },
-                Unit_tot = { "CENTER", "CENTER", 600, -300, 2 },
-                Unit_focus = { "CENTER", "CENTER", 420, -200, 2 },
-                Unit_pet = { "CENTER", "CENTER", -420, -350, 2 },
-                Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56, 2 },  -- above the bag bar
-                Holder_bagbar = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8, 2 },
-                ActionBar9 = { "BOTTOMLEFT", "BOTTOM", -250, 172, 2 },  -- stance bar on the bars
-            },
+            groupbuffs = { enabled = true, size = 16, max = 5, side = "inside", onlyMine = true },
+            meter = { corner = true },
+            minimap = { mapSize = 160 }, xpbar = SLIM_XP, playerauras = HEAL_AURAS, actionbars = SLIM_BARS,
+            movers = {},  -- filled from W.HEALER_PLACES at the choice (resolution)
         },
     },
     dps = {
@@ -85,7 +137,7 @@ W.PRESETS = {
                 cast = { player = true, target = true, focus = true, boss = true, height = 14,
                     place = { player = { side = "above", width = 200 }, target = { width = 200 },
                         focus = { width = 200 }, boss = { width = 220, gap = 2 } } },
-                frames = FRAMES_SLIM },
+                frames = FRAMES_SLIM, raid = SLIM_RAID },
             dispelglow = { enabled = true, mode = "mine", area = "health" },
             groupdebuffs = { enabled = true, size = 22, max = 4, side = "right", mode = "dispellable" },
             groupbuffs = { enabled = true, size = 14, max = 5, side = "inside", onlyMine = false },
@@ -108,7 +160,7 @@ W.PRESETS = {
                 cast = { player = true, target = true, focus = true, boss = true, height = 14,
                     place = { player = { side = "above", width = 200 }, target = { width = 200 },
                         focus = { width = 200 }, boss = { width = 220, gap = 2 } } },
-                frames = FRAMES_SLIM },
+                frames = FRAMES_SLIM, raid = SLIM_RAID },
             dispelglow = { enabled = true, mode = "mine", area = "health" },
             groupdebuffs = { enabled = true, size = 22, max = 4, side = "right", mode = "all" },
             groupbuffs = { enabled = true, size = 14, max = 5, side = "inside", onlyMine = false },
@@ -142,14 +194,47 @@ W.PLACES = {
     Holder_chat = { "BOTTOMLEFT", "BOTTOMLEFT", 8, 8 },
     Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56 },  -- above the bag bar
     Holder_bagbar = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8 },
+    -- The raid bottom left over the chat (template picture "raid"), the same place for every tier;
+    -- the block grows up from its bottom edge.
+    Unit_raid20 = { "BOTTOMLEFT", "BOTTOMLEFT", 8, 166 },
+    Unit_raid30 = { "BOTTOMLEFT", "BOTTOMLEFT", 8, 166 },
+    Unit_raid40 = { "BOTTOMLEFT", "BOTTOMLEFT", 8, 166 },
+    Unit_raid = { "BOTTOMLEFT", "BOTTOMLEFT", 8, 166 },
 }
-W.PLACED = { dps = true, tank = true }
 
--- The movers of a role for a UIParent of w x h units; nil for a role with fixed places (healer).
+-- Places of the healer (template pictures 02.12.2026, measured at 1920 x 1080): the row of player
+-- (230), target (230) and target of target (70) left of the middle, 11.7 % of the height above
+-- it; the group under the target, the raid centred under player and target (its top edge 2 under
+-- the row), focus over the target's cast bar, pet left of the player. Bars, chat, minimap, buffs,
+-- boss and menus as for tank and damage; the player's cast bar on its own above the bars.
+local ROW = 0.117
+W.HEALER_PLACES = {
+    Unit_player = { "CENTER", "CENTER", -596, 0, fy = ROW },
+    Unit_target = { "CENTER", "CENTER", -364, 0, fy = ROW },
+    Unit_tot = { "CENTER", "CENTER", -212, 0, fy = ROW },
+    Unit_focus = { "CENTER", "CENTER", -364, 62, fy = ROW },
+    Unit_pet = { "CENTER", "CENTER", -804, 0, fy = ROW },
+    Unit_party = { "TOPLEFT", "CENTER", -479, -26, fy = ROW },
+    Unit_raid20 = { "TOP", "CENTER", -480, -26, fy = ROW },
+    Unit_raid30 = { "TOP", "CENTER", -480, -26, fy = ROW },
+    Unit_raid40 = { "TOP", "CENTER", -480, -26, fy = ROW },
+    Unit_raid = { "TOP", "CENTER", -480, -26, fy = ROW },
+    CastBar_player = { "BOTTOM", "BOTTOM", 0, 160 },
+    PlayerAuras_buffs = W.PLACES.PlayerAuras_buffs,
+    PlayerAuras_debuffs = { "TOPRIGHT", "TOPRIGHT", -190, -96 },
+}
+for _, id in ipairs({ "Unit_boss", "ActionBar1", "ActionBar2", "ActionBar3", "ActionBar9", "XPBar", "Holder_chat",
+    "Holder_micromenu", "Holder_bagbar" }) do
+    W.HEALER_PLACES[id] = W.PLACES[id]
+end
+W.ROLE_PLACES = { healer = W.HEALER_PLACES, dps = W.PLACES, tank = W.PLACES }
+
+-- The movers of a role for a UIParent of w x h units; nil for a role without places.
 function W.Places(role, w, h)
-    if not W.PLACED[role] then return nil end
+    local list = W.ROLE_PLACES[role]
+    if not list then return nil end
     local out = {}
-    for id, p in pairs(W.PLACES) do
+    for id, p in pairs(list) do
         out[id] = { p[1], p[2], p[3], math.floor(p[4] + (p.fy or 0) * h + 0.5), 2 }
     end
     return out
@@ -215,6 +300,11 @@ function W.UseRole(role)
         merge(db.profiles[name], data)
     end
     local prof = db.profiles[name]
+    -- The boss debuffs on again where the role has them (bossAuras = false seeds a removed entry
+    -- with BossAuras.lua's defaults at the next start; a hidden one is shown here).
+    local boss = prof.ownframes and type(prof.ownframes.frames) == "table" and prof.ownframes.frames.boss
+    local bossAuras = type(boss) == "table" and type(boss.elements) == "table" and boss.elements.debuffs
+    if data.ownframes.frames.boss.bossAuras == false and type(bossAuras) == "table" then bossAuras.show = true end
     prof.movers = type(prof.movers) == "table" and prof.movers or {}
     local tracker = W.TrackerPlace()
     if tracker then

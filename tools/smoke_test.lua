@@ -3796,10 +3796,10 @@ test("base profiles and the welcome screen", function()
     assert(BorometerDB.profiles[name].ownframes.partyStyle == "tiles", "preset data in the profile")
     assert(ns.Config:ProfileName() == name, "character points at it")
     BorometerDB.profiles[name].ownframes.partyStyle = "list"
-    BorometerDB.profiles[name].ownframes.style = "test"
+    BorometerDB.profiles[name].ownframes.threatEnemy = "test"
     W.UseRole("healer")
     assert(BorometerDB.profiles[name].ownframes.partyStyle == "tiles", "choosing again sets the role's settings")
-    assert(BorometerDB.profiles[name].ownframes.style == "test", "other settings of the profile are kept")
+    assert(BorometerDB.profiles[name].ownframes.threatEnemy == "test", "other settings of the profile are kept")
     assert(BorometerDB.profiles[name].movers and BorometerDB.profiles[name].movers.Unit_party, "role layout in the preset")
     -- After the choice, the next login places Details once.
     local saved1, placed = nil, false
@@ -4380,14 +4380,17 @@ test("choosing a base profile again puts its frames back on the role's places", 
     BorometerDB.profiles[name] = nil
 end)
 
--- Base profiles tank and damage at three resolutions (02.12.2026): places are resolved from the size of
+-- Base profiles at three resolutions (02.12.2026, healer and raid added the same day): places are resolved from the size of
 -- UIParent; every box lies on the screen and the main elements do not overlap.
-test("base profiles tank/damage: places fit 21:9, 16:9 and 4K without overlap", function()
+test("base profiles: places of all three roles fit 21:9, 16:9 and 4K without overlap", function()
     local W = ns.Welcome
     local known = { Unit_player = 1, Unit_target = 1, Unit_tot = 1, Unit_focus = 1, Unit_pet = 1, Unit_party = 1,
         Unit_boss = 1, PlayerAuras_buffs = 1, PlayerAuras_debuffs = 1, XPBar = 1, ActionBar1 = 1, ActionBar2 = 1,
-        ActionBar3 = 1, ActionBar9 = 1, Holder_chat = 1, Holder_micromenu = 1, Holder_bagbar = 1 }
-    for id in pairs(W.PLACES) do assert(known[id], "known mover id " .. id) end
+        ActionBar3 = 1, ActionBar9 = 1, Holder_chat = 1, Holder_micromenu = 1, Holder_bagbar = 1, Unit_raid20 = 1,
+        Unit_raid30 = 1, Unit_raid40 = 1, Unit_raid = 1, CastBar_player = 1 }
+    for role, list in pairs(W.ROLE_PLACES) do
+        for id in pairs(list) do assert(known[id], role .. ": known mover id " .. id) end
+    end
     for _, role in ipairs({ "dps", "tank" }) do
         local d = W.PRESETS[role].data
         assert(d.ownframes.style == "flat" and d.ownframes.frames.player.width == 200, role .. ": slim flat frames")
@@ -4395,15 +4398,52 @@ test("base profiles tank/damage: places fit 21:9, 16:9 and 4K without overlap", 
         assert(d.minimap.mapSize == 160 and d.xpbar.width == 358, role .. ": minimap and XP bar")
         assert(d.actionbars.bars[1].size == 28 and d.playerauras.buffs.size == 26, role .. ": bars and auras")
         assert(d.groupdebuffs.side == "right" and d.groupbuffs.side == "inside", role .. ": group auras")
+        -- Raid bottom left over the chat: a group is a row of five; boss debuffs seeded again.
+        assert(d.ownframes.raid.tiers[3].id == "raid40" and d.ownframes.frames.raid20.orient == "rows",
+            role .. ": raid tiers as rows")
+        assert(d.ownframes.frames.boss.bossAuras == false, role .. ": boss debuffs from BossAuras' defaults")
     end
     assert(W.PRESETS.tank.data.groupdebuffs.mode == "all" and W.PRESETS.dps.data.groupdebuffs.mode ~= "all",
         "tank sees all debuffs")
-    assert(W.Places("healer", 1920, 1080) == nil, "healer keeps its fixed places")
-    -- Sizes (width, height in units) of what hangs on a place, for the overlap check.
-    local SIZE = { Unit_player = { 200, 37 }, Unit_target = { 200, 37 }, Unit_tot = { 170, 27 }, Unit_focus = { 200, 35 },
-        Unit_pet = { 170, 27 }, PlayerAuras_debuffs = { 6 * 27, 62 }, PlayerAuras_buffs = { 10 * 29, 62 },
-        Unit_party = { 170 + 96, 5 * 55 }, Unit_boss = { 220, 5 * 52 }, ActionBar1 = { 358, 28 },
-        ActionBar2 = { 358, 28 }, ActionBar3 = { 358, 28 }, ActionBar9 = { 260, 26 }, XPBar = { 358, 12 } }
+    -- Healer: dark tiles, red missing health, names in class colour, a health text per frame.
+    local hd = W.PRESETS.healer.data.ownframes
+    assert(hd.colorMode == "fixed" and hd.fixedColor == "dark" and hd.nameColor == "class", "healer: dark, class names")
+    assert(hd.lane == "custom" and hd.laneRGB[1] == C.danger[1], "healer: missing health red from the theme")
+    assert(hd.frames.player.text == "percent" and hd.frames.raid20.text == "value", "healer: health text per frame")
+    assert(hd.frames.raid20.orient == "columns" and hd.frames.raid20.perLine == 4, "healer: 4 columns of 5")
+    assert(W.Places("nobody", 1920, 1080) == nil, "no places without a role")
+
+    -- Height of a flat frame (inner margin 2) from its setting.
+    local function fh(key, o) return o.health + (((o.power or 0) > 0 and key ~= "tot") and (o.power + 1) or 0) + 4 end
+    -- The block of the groups a tier holds (4, 6 or 8), as RaidLayout arranges them.
+    local function block(o, max)
+        local groups = math.ceil(max / 5)
+        local per = math.min(groups, o.perLine)
+        local lines = math.ceil(groups / per)
+        local w, h = o.width, fh("raid", o)
+        local gw = o.orient == "rows" and (5 * w + 4 * o.gap) or w
+        local gh = o.orient == "rows" and h or (5 * h + 4 * o.gap)
+        if o.orient == "rows" then return { lines * (gw + o.groupGap) - o.groupGap, per * (gh + o.groupGap) - o.groupGap } end
+        return { per * (gw + o.groupGap) - o.groupGap, lines * (gh + o.groupGap) - o.groupGap }
+    end
+    local function sizes(role)
+        local d = W.PRESETS[role].data
+        local fr = d.ownframes.frames
+        local pt = fr.party
+        local s = { Unit_player = { fr.player.width, fh("player", fr.player) },
+            Unit_target = { fr.target.width, fh("target", fr.target) },
+            Unit_tot = { fr.tot and fr.tot.width or 170, fr.tot and fh("tot", fr.tot) or 27 },
+            Unit_focus = { fr.focus.width, fh("focus", fr.focus) }, Unit_pet = { 170, 27 },
+            PlayerAuras_debuffs = { 6 * 27, 62 }, PlayerAuras_buffs = { 10 * 29, 62 },
+            Unit_party = { pt.width + 96, 5 * fh("party", pt) + 4 * (d.ownframes.partyGap or 4) },
+            Unit_boss = { 220, 5 * 52 }, ActionBar1 = { 358, 28 }, ActionBar2 = { 358, 28 }, ActionBar3 = { 358, 28 },
+            ActionBar9 = { 260, 26 }, XPBar = { 358, 12 }, Holder_chat = { 430, 150 } }
+        for _, t in ipairs({ { "raid20", 20 }, { "raid30", 30 }, { "raid40", 40 } }) do
+            s["Unit_" .. t[1]] = block(fr[t[1]], t[2])
+        end
+        if role == "healer" then s.CastBar_player = { 358, 14 } end
+        return s
+    end
     local function box(p, w, h, size)
         local function pt(name)
             local x = name:find("LEFT") and -w / 2 or (name:find("RIGHT") and w / 2 or 0)
@@ -4417,24 +4457,48 @@ test("base profiles tank/damage: places fit 21:9, 16:9 and 4K without overlap", 
         local b = p[1]:find("BOTTOM") and y or (p[1]:find("TOP") and y - sh or y - sh / 2)
         return { l = l, b = b, r = l + sw, t = b + sh }
     end
-    local sizes = { { 2596, 1082 }, { 1923, 1082 }, { 2560, 1440 }, { 3840, 1600 }, { 3840, 2160 } }
-    for _, role in ipairs({ "dps", "tank" }) do
-        for _, wh in ipairs(sizes) do
+    -- Never on screen together: the party hides in a raid, one raid tier at a time.
+    local function apart(a, b)
+        local ga, gb = a:find("^Unit_raid") or a == "Unit_party", b:find("^Unit_raid") or b == "Unit_party"
+        return ga and gb
+    end
+    local screens = { { 2596, 1082 }, { 1923, 1082 }, { 2560, 1440 }, { 3840, 1600 }, { 3840, 2160 } }
+    for _, role in ipairs({ "healer", "dps", "tank" }) do
+        local SIZE = sizes(role)
+        for _, wh in ipairs(screens) do
             local w, h = wh[1], wh[2]
             local m = W.Places(role, w, h)
             local boxes, ids = {}, {}
             for id, size in pairs(SIZE) do
-                assert(m[id] and m[id][5] == 2, "place " .. id)
+                assert(m[id] and m[id][5] == 2, role .. ": place " .. id)
                 local b = box(m[id], w, h, size)
                 assert(b.l >= -w / 2 and b.r <= w / 2 and b.b >= -h / 2 and b.t <= h / 2,
                     ("%s %dx%d: %s on the screen"):format(role, w, h, id))
                 boxes[id], ids[#ids + 1] = b, id
             end
+            if role == "healer" then
+                -- What hangs on the row: class resources over the player, the cast bar over the target.
+                local p, t = boxes.Unit_player, boxes.Unit_target
+                boxes.classpower = { l = p.l, r = p.r, b = p.t + 4, t = p.t + 28 }
+                boxes.targetcast = { l = t.l, r = t.r, b = t.t + 3, t = t.t + 17 }
+                ids[#ids + 1], ids[#ids + 2] = "classpower", "targetcast"
+                -- The raid centred under player and target, as wide as both (4 x 5 like the picture).
+                local r20 = boxes.Unit_raid20
+                assert(math.abs((r20.l + r20.r) / 2 - (p.l + t.r) / 2) <= 1, "healer: raid centred under the row")
+                assert(math.abs((r20.r - r20.l) - (t.r - p.l)) <= 2, "healer: raid as wide as player and target")
+                assert(boxes.Unit_raid40.r - boxes.Unit_raid40.l <= 462, "healer: 40 in the same width")
+                assert(boxes.Unit_party.t < t.b and boxes.Unit_party.l == t.l, "healer: group under the target")
+            else
+                -- Over the chat, bottom left.
+                assert(boxes.Unit_raid20.b >= boxes.Holder_chat.t and boxes.Unit_raid20.l == boxes.Holder_chat.l,
+                    role .. ": raid over the chat")
+            end
             for i = 1, #ids do
                 for j = i + 1, #ids do
                     local a, b = boxes[ids[i]], boxes[ids[j]]
                     local over = a.l < b.r and b.l < a.r and a.b < b.t and b.b < a.t
-                    assert(not over, ("%s %dx%d: %s overlaps %s"):format(role, w, h, ids[i], ids[j]))
+                    assert(apart(ids[i], ids[j]) or not over,
+                        ("%s %dx%d: %s overlaps %s"):format(role, w, h, ids[i], ids[j]))
                 end
             end
         end
@@ -4447,8 +4511,22 @@ test("base profiles tank/damage: places fit 21:9, 16:9 and 4K without overlap", 
     local prof = BorometerDB.profiles[name]
     assert(prof.movers.Unit_player and prof.movers.ActionBar1[4] == 30 and prof.actionbars.bars[3].size == 28,
         "resolved places and bar sizes in the profile")
+    assert(prof.movers.Unit_raid20[1] == "BOTTOMLEFT" and prof.ownframes.frames.raid40.perLine == 8, "tank raid")
+    -- A hidden boss debuff block comes back when the role is chosen again.
+    prof.ownframes.frames.boss.elements = { debuffs = { show = false, side = "left" } }
+    W.UseRole("tank")
+    assert(prof.ownframes.frames.boss.elements.debuffs.show == true, "boss debuffs on again")
+    BorometerDB.profiles[name] = nil
+    name = W.ProfileName("healer")
+    BorometerDB.profiles[name] = nil
+    W.UseRole("healer")
+    prof = BorometerDB.profiles[name]
+    assert(prof.movers.Unit_raid20[1] == "TOP" and prof.movers.CastBar_player and prof.ownframes.cast.place.player.mode == "free",
+        "healer places and cast bar")
+    assert(prof.ownframes.frames.raid20.width == 114 and prof.ownframes.raid.tiers[2].max == 30, "healer raid tiers")
     ns.Config:UseProfile(saved)
     BorometerDB.profiles[name] = nil
+    BorometerDB.profiles[W.ProfileName("tank")] = nil
 end)
 
 test("row designer: list, align, snap, hide texts, undo and redo", function()
