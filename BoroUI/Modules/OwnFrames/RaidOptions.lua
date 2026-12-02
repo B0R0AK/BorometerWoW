@@ -63,16 +63,13 @@ function R.BuildOptions(s, f)
     end, 336)
     s.skip(34)
     s.sub("Aussehen der Stufe")
-    s.row("Design", UI.Choice(f, { { "default", "Standard" }, { "flat", "Flach" }, { "metal", "Glühendes Metall" },
-        { "glass", "Glas" }, { "compact", "Kompakt" } }, function() return o().style or "default" end,
-        function(v) o().style = v ~= "default" and v or nil end, apply))
+    -- Design and size: the same fields as in the designer (FrameCopy.lua).
+    s.row("Design", UI.Choice(f, OF.TIER_DESIGNS, function() return OF.DesignOf(sel()) end,
+        function(v) OF.SetDesign(sel(), v) end, apply))
+    for _, field in ipairs(OF.SizeFields(sel())) do
+        s.row(field[2], OF.SizeStepper(UI, f, sel, field, apply))
+    end
     local typed = { edit = true }
-    s.row("Kachelbreite", UI.Stepper(f, tg("width"), ts("width"), 30, 300, 1, px, apply, typed))
-    s.row("Kachelhöhe", UI.Stepper(f, tg("health"), ts("health"), 12, 120, 1, px, apply, typed))
-    s.row("Kraftbalken", UI.Stepper(f, tg("power"), ts("power"), 0, 20, 1,
-        function(v) return v == 0 and L("Aus") or px(v) end, apply, typed))
-    s.row("Skalierung", UI.Stepper(f, function() return o().scale or 1 end, ts("scale"), 0.5, 2, 0.05,
-        function(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end, apply))
     s.sub("Anordnung")
     s.row("Raidgruppen", UI.Choice(f, { { "columns", "Nebeneinander" }, { "rows", "Untereinander" } },
         tg("orient"), ts("orient"), apply))

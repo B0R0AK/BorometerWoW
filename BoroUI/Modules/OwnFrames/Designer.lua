@@ -106,7 +106,9 @@ local copy = ns.Copy
 -- (02.12.2026: copy(nil) put nil into the list, which stored nothing, and the first change could
 -- not be undone).
 -- A raid tier's state also carries the rest of its setting (FRAME: size, design, arrangement),
--- so that taking over another tier's layout can be undone.
+-- so that taking over another tier's layout can be undone; the other frames carry their size,
+-- text switches and the shared design (FrameCopy.lua; size and design are set in the designer
+-- too, and "Kopieren von" takes them over).
 local FRAME = "__frame"
 local function snapshot()
     local els = settings().elements
@@ -115,6 +117,8 @@ local function snapshot()
         local fr = OF.Raid.State(current)
         fr.elements = nil
         state[FRAME] = fr
+    elseif OF.FrameFields then
+        state[FRAME] = OF.FrameFields(current)
     end
     return state
 end
@@ -122,7 +126,8 @@ local function restore(state)
     local els = copy(state)
     local fr = els[FRAME]
     els[FRAME] = nil
-    if fr and isTier(current) then OF.Raid.SetState(current, fr) end
+    if fr and isTier(current) then OF.Raid.SetState(current, fr)
+    elseif fr and OF.SetFrameFields then OF.SetFrameFields(current, fr) end
     settings().elements = els
 end
 local history = { undo = {}, redo = {}, last = nil, key = nil }
@@ -511,6 +516,65 @@ local function box(el)
     return b
 end
 
+-- Nothing picked: size and design of the frame shown (wish 02.12.2026), the same fields as on the
+-- page "Unitframes" (FrameCopy.lua). Raid tiles have their own names and limits. Returns the
+-- refresh of the panel (has: an element is picked).
+function D.BuildFramePanel(UI, inspector)
+    local sizeSets = {}
+    local function frameChanged(field)
+        return function()
+            apply(false, "frame:" .. current .. ":" .. field)
+            ns.Debug.Guard("Designer", drawPreview)
+        end
+    end
+    for _, mode in ipairs({ "frame", "tier" }) do
+        local set = {}
+        local fields = mode == "tier" and OF.SizeFields((OF.Raid and OF.Raid.Tiers()[1] or {}).id or "raid20")
+            or OF.SizeFields("player")
+        for i, field in ipairs(fields) do
+            local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
+            local lb = Theme:Text(inspector, nil, C.dim, "label")
+            lb:SetPoint("TOPLEFT", col * 330, -64 - row * 36)
+            lb:SetText(L(field[2]))
+            local st = OF.SizeStepper(UI, inspector, function() return current end, field, frameChanged(field[1]))
+            st:SetPoint("TOPLEFT", col * 330 + 110, -60 - row * 36)
+            set[#set + 1] = lb
+            set[#set + 1] = st
+        end
+        sizeSets[mode] = set
+    end
+    local designLabel = Theme:Text(inspector, nil, C.dim, "label")
+    designLabel:SetPoint("TOPLEFT", 0, -136)
+    designLabel:SetText(L("Design"))
+    local design = UI.Dropdown(inspector, 220, function() return OF.DesignChoices(current) end,
+        function() return OF.DesignOf(current) end, function(v) OF.SetDesign(current, v) end,
+        function() apply() D.redraw() end)
+    design:SetPoint("TOPLEFT", 110, -132)
+    local designHint = Theme:Text(inspector, nil, C.dimmer, "hint")
+    designHint:SetPoint("TOPLEFT", 340, -136)
+    designHint:SetWidth(CANVAS_W - 340)
+    designHint:SetJustifyH("LEFT")
+    designHint:SetWordWrap(true)
+    local frameParts = { designLabel, design, designHint }
+    D._frameFields = { sets = sizeSets, design = design }  -- tests
+    return function(has)
+        local tier = isTier(current)
+        for mode, set in pairs(sizeSets) do
+            local on = not has and ((mode == "tier") == tier)
+            for _, part in ipairs(set) do
+                part:SetShown(on)
+                if on and part.Refresh then part:Refresh() end
+            end
+        end
+        for _, part in ipairs(frameParts) do part:SetShown(not has) end
+        if not has then
+            design:Refresh()
+            local fixed = OF.FixedSizeNote and OF.FixedSizeNote()
+            designHint:SetText(fixed and L(fixed) or L(tier and "Design dieser Stufe" or "Gilt für alle Fenster außer den Raid-Stufen"))
+        end
+    end
+end
+
 local function build()
     local UI = ns.UI
     win = UI.Dialog("Designer", "Ziehen, anklicken, einstellen; Rechtsklick fügt hinzu oder entfernt", W, 760, true)
@@ -530,6 +594,12 @@ local function build()
                 self:SetPropagateKeyboardInput(false)
                 return
             end
+            -- Tab / Shift+Tab: the next or previous element of the list on the frame.
+            if key == "TAB" then
+                D.PickNext(IsShiftKeyDown and IsShiftKeyDown() and -1 or 1)
+                self:SetPropagateKeyboardInput(false)
+                return
+            end
         end
         if arrows then arrows(self, key) end
     end)
@@ -541,7 +611,6 @@ local function build()
     local which, copyBtn, newBtn
     local function shown()
         if isTier(current) then OF.Raid.PreviewTier(current) end
-        copyBtn:SetShown(isTier(current))
         newBtn:SetShown(isTier(current))
         drawPreview()
         refreshInspector()
@@ -552,9 +621,16 @@ local function build()
         resetHistory()
     end, shown)
     which:SetPoint("TOPLEFT", PAD, y)
-    copyBtn = UI.Button(win, "Kopieren von …", 150, function(self) D.CopyMenu(self) end)
+    -- "Layout kopieren von …" for every frame (wish 02.12.2026): a menu picks the frame and what
+    -- to take over, the button then asks once more (two clicks, like "Alle Elemente zurücksetzen").
+    copyBtn = UI.Button(win, "Kopieren von …", 230, function(self)
+        if D._copyAsk.Click() then return end
+        D.CopyMenu(self)
+    end)
     copyBtn:SetPoint("LEFT", which, "RIGHT", 8, 0)
-    newBtn = UI.Button(win, "Neue Stufe als Kopie", 180, function() D.NewTierCopy() end)
+    D._copyAsk = ns.DesignKit.Confirm(copyBtn, "Kopieren von …", 8)
+    D._copyBtn = copyBtn  -- tests
+    newBtn = UI.Button(win, "Neue Stufe als Kopie", 170, function() D.NewTierCopy() end)
     newBtn:SetPoint("LEFT", copyBtn, "RIGHT", 8, 0)
     selectFrame = function(key)
         current = key
@@ -929,26 +1005,11 @@ local function build()
     reset:SetPoint("TOPLEFT", 0, -64)
     -- Asks first (code review 02.12.2026): the first click turns the button into the question, a
     -- second click within a few seconds resets; leaving the button or waiting calls it off.
-    local resetAll
-    local armed = 0
-    local function disarm()
-        armed = armed + 1
-        resetAll.armed = false
-        resetAll.label:SetText(L("Alle Elemente zurücksetzen"))
-    end
-    resetAll = UI.Button(inspector, "Alle Elemente zurücksetzen", 210, function(self)
-        if not self.armed then
-            disarm()
-            self.armed = true
-            self.label:SetText(L("Wirklich alle zurücksetzen?"))
-            local token = armed
-            C_Timer.After(4, function() if armed == token and resetAll.armed then disarm() end end)
-            return
-        end
-        disarm()
-        D.ResetAll()
+    local resetAsk
+    local resetAll = UI.Button(inspector, "Alle Elemente zurücksetzen", 210, function()
+        if not resetAsk.Click() then resetAsk.Arm(L("Wirklich alle zurücksetzen?"), D.ResetAll) end
     end)
-    resetAll:HookScript("OnLeave", function(self) if self.armed then disarm() end end)
+    resetAsk = ns.DesignKit.Confirm(resetAll, "Alle Elemente zurücksetzen")
     resetAll:SetPoint("TOPLEFT", 190, -64)
     D._resetAll = resetAll  -- tests
     local note = Theme:Text(inspector, nil, C.dimmer, "hint")
@@ -959,9 +1020,13 @@ local function build()
     note:SetWordWrap(true)
     note:SetText(L("Unter „Gruppe“ gilt das Design für alle Gruppenzeilen, unter „Boss“ für alle Bossfenster. Im Kampf lassen sich die Fenster nicht umbauen."))
 
+    local frameRefresh = D.BuildFramePanel(UI, inspector)
+
     refreshInspector = function()
         local has = picked ~= nil
         none:SetShown(not has)
+        -- The frame's own fields while nothing is picked.
+        frameRefresh(has)
         show:SetShown(has)
         sizeLabel:SetShown(has)
         size:SetShown(has)
@@ -1048,7 +1113,7 @@ local function build()
         for _, part in ipairs(textParts) do part:SetShown(isText) end
         if isText then fontPick:Refresh() outlinePick:Refresh() end
         note:ClearAllPoints()
-        note:SetPoint("TOPLEFT", 0, isAura and -244 or (isBuff and -200) or (isText and (ty - 38))
+        note:SetPoint("TOPLEFT", 0, (not has and -176) or (isAura and -244) or (isBuff and -200) or (isText and (ty - 38))
             or (anyStyle and -134 or -98))
     end
 
@@ -1284,6 +1349,19 @@ local function refreshList()
 end
 D.RefreshList = refreshList
 
+-- The next element (dir 1) or the previous one (-1) of those on the frame, in the list's order.
+function D.PickNext(dir)
+    local keys = {}
+    for _, el in ipairs(listed()) do if present(el) then keys[#keys + 1] = el.key end end
+    if #keys == 0 then return nil end
+    local at = 0
+    for i, k in ipairs(keys) do if k == picked then at = i end end
+    local i
+    if at == 0 then i = dir > 0 and 1 or #keys else i = (at - 1 + dir) % #keys + 1 end
+    pick(keys[i])
+    return keys[i]
+end
+
 function D.HoverRow(key, on)
     hoverKey = on and key or nil
     refreshList()
@@ -1373,12 +1451,19 @@ function D.ResetAll()
     refreshInspector()
 end
 
--- Raid tiers (wish 02.12.2026): take over the whole layout of another tier (elements, sizes,
--- arrangement), or make a new tier as a copy of the one shown. Both can be undone.
-function D.CopyFrom(id)
-    if not (isTier(current) and isTier(id)) or id == current then return false end
+-- Take over another frame's layout (wish 02.12.2026, before only between raid tiers): what =
+-- "elements" (texts, symbols, bars, auras) or "all" (also size; between raid tiers the whole
+-- tier with design and arrangement). Or make a new tier as a copy of the one shown. Both can
+-- be undone.
+local function knownFrame(key)
+    if isTier(key) then return true end
+    for _, fr in ipairs(FRAMES) do if fr[1] == key then return true end end
+    return false
+end
+function D.CopyFrom(id, what)
+    if id == current or not knownFrame(id) then return false end
     if history.key ~= current then resetHistory() end
-    OF.Raid.CopyTier(id, current)
+    if not OF.CopyFrame(id, current, what or "all") then return false end
     picked = nil
     apply()
     drawPreview()
@@ -1398,10 +1483,24 @@ function D.NewTierCopy()
     if afterChange then ns.Debug.Guard("Designer", afterChange) end
     return id
 end
+-- The menu of "Kopieren von …": per scope the frames to copy from; a choice arms the button.
 function D.CopyMenu(anchor)
-    local rows = { { text = "Layout übernehmen von" } }
-    for _, c in ipairs(OF.Raid.Choices()) do
-        if c[1] ~= current then rows[#rows + 1] = { text = c[2], fn = function() D.CopyFrom(c[1]) end } end
+    local rows = {}
+    local function label(id)
+        for _, c in ipairs(frameChoices()) do if c[1] == id then return L(c[2]) end end
+        return id
+    end
+    for _, scope in ipairs({ { "elements", "Nur Elemente (Texte, Symbole, Balken, Auren)" },
+        { "all", "Elemente, Größe und Design" } }) do
+        rows[#rows + 1] = { text = scope[2] }
+        for _, c in ipairs(frameChoices()) do
+            if c[1] ~= current then
+                rows[#rows + 1] = { text = "   " .. L(c[2]), fn = function()
+                    local q = L(scope[1] == "all" and "Alles von %s?" or "Elemente von %s?")
+                    D._copyAsk.Arm(q:format(label(c[1])), function() D.CopyFrom(c[1], scope[1]) end)
+                end }
+            end
+        end
     end
     D.ShowMenu(anchor, rows)
 end

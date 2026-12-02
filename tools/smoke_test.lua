@@ -5788,6 +5788,71 @@ test("texts: font and outline per text on the unit frames, cast bars and meter r
     assert(nfs.font[1] ~= "Fonts\\ARIALN.TTF", "meter name back to the meter's font")
 end)
 
+test("designer: copy the layout between any frames, elements or all, asks first, undo; size and design in the designer", function()
+    local OF = ns.OwnFramesModule
+    local D = OF.Designer
+    local p, t = OF.FrameConfig("player"), OF.FrameConfig("target")
+    local keepP = { p.width, p.health, p.showLevel, p.elements }
+    local keepT = { t.width, t.health, t.showLevel, t.elements }
+    p.elements = { name = { x = 7, y = -2, size = 13, font = "friz" }, text1 = { show = true, content = "class", x = 1, y = -1 } }
+    p.width, p.health, p.showLevel = 222, 33, false
+    t.elements, t.width, t.health, t.showLevel = nil, 180, 30, true
+    D.Open("target")
+    local win, _, setPicked = D._state()
+    -- Only the elements: texts and switches, not the size.
+    assert(D.CopyFrom("player", "elements"), "elements copied from the player")
+    assert(t.elements.name.x == 7 and t.elements.name.font == "friz" and t.elements ~= p.elements, "own copy of the elements")
+    assert(t.showLevel == false and t.width == 180, "text switches yes, size no")
+    D.Undo()
+    assert((t.elements == nil or t.elements.name == nil) and t.showLevel == true, "undo: elements and switches back")
+    -- All: the size too; undo gives it back.
+    assert(D.CopyFrom("player", "all"), "everything copied")
+    assert(t.width == 222 and t.health == 33 and t.elements.text1.content == "class", "size and elements")
+    D.Undo()
+    assert(t.width == 180 and t.health == 30, "undo: size back")
+    D.Redo()
+    assert(t.width == 222, "redo")
+    D.Undo()
+    assert(D.CopyFrom("target") == false and D.CopyFrom("nonsense") == false, "not from itself or nowhere")
+    -- The button asks first: the menu arms it, the next click copies, leaving calls it off.
+    local btn = D._copyBtn
+    btn:GetScript("OnClick")(btn)
+    local menu = D._menu()
+    assert(menu and menu.shown, "menu of frames")
+    local row
+    for _, rw in ipairs(menu.rows) do if rw.shown and rw.fn and rw.fs.text and rw.fs.text:find(ns.L("Spieler"), 1, true) then row = rw break end end
+    assert(row, "the player in the menu")
+    row:GetScript("OnClick")(row)
+    assert(btn.armed and t.elements == nil or (btn.armed and t.elements.name == nil), "armed, nothing copied yet")
+    S.fireHooks(btn, "OnLeave")
+    assert(not btn.armed, "leaving calls it off")
+    btn:GetScript("OnClick")(btn)
+    row:GetScript("OnClick")(row)
+    btn:GetScript("OnClick")(btn)
+    assert(not btn.armed and t.elements and t.elements.name and t.elements.name.x == 7, "second click copies")
+    D.Undo()
+    -- Size and design of the frame in the designer while nothing is picked; the same fields as the page.
+    setPicked(nil)
+    D.redraw()
+    local ff = D._frameFields
+    local st = ff.sets.frame[4]
+    assert(st.shown and not ff.sets.tier[2].shown and ff.design.shown, "frame fields shown, tier fields not")
+    assert(ff.sets.frame[3].text == ns.L("Breite"), "width field")
+    -- Tab walks through the elements on the frame, Shift+Tab back.
+    local key = win:GetScript("OnKeyDown")
+    key(win, "TAB")
+    setPicked(nil)
+    local a = D.PickNext(1)
+    local b = D.PickNext(1)
+    assert(a and b and a ~= b, "tab: next element")
+    assert(D.PickNext(-1) == a, "shift+tab: back")
+    setPicked(nil)
+    win:Hide()
+    p.width, p.health, p.showLevel, p.elements = keepP[1], keepP[2], keepP[3], keepP[4]
+    t.width, t.health, t.showLevel, t.elements = keepT[1], keepT[2], keepT[3], keepT[4]
+    OF:Apply()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

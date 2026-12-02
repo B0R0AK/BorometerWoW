@@ -1423,3 +1423,11 @@ T["Monochrom mit Kontur"] = "Monochrome with outline"
 T["BoroUI Text"] = "BoroUI text"
 T["BoroUI Zahlen (Anton)"] = "BoroUI numbers (Anton)"
 T["Schriftart"] = "Font"
+
+-- Copying between frames, size and design in the designer (02.12.2026)
+T["Nur Elemente (Texte, Symbole, Balken, Auren)"] = "Elements only (texts, symbols, bars, auras)"
+T["Elemente, Größe und Design"] = "Elements, size and design"
+T["Alles von %s?"] = "Everything from %s?"
+T["Elemente von %s?"] = "Elements from %s?"
+T["Design dieser Stufe"] = "Design of this tier"
+T["Gilt für alle Fenster außer den Raid-Stufen"] = "Applies to all frames except the raid tiers"

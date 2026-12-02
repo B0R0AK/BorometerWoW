@@ -17,16 +17,9 @@ local function px(v) return ("%d\194\160px"):format(v) end
 local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
 local function keyOf(key) return type(key) == "function" and key() or key end
 
--- Designs with a short sentence each (the tiles of "Allgemein").
-B.DESIGNS = {
-    { "flat", "Flach", "Schlichte Balken, Texte im Balken" },
-    { "portrait", "Mit Porträt", "Bild der Einheit neben den Balken" },
-    { "metal", "Glühendes Metall", "Geschmiedete Platte, Name darüber" },
-    { "glass", "Glas", "Durchscheinend, Texte über dem Balken" },
-    { "compact", "Kompakt", "Schmal und ohne Rand" },
-    { "round", "Rund", "Rundes Porträt im Metallring" },
-    { "blizzard", "Blizzard", "Blizzards Rahmenbilder, feste Größe" },
-}
+-- Designs with a short sentence each (the tiles of "Allgemein"); one list with the designer
+-- (OwnFrames/FrameCopy.lua).
+B.DESIGNS = ns.OwnFramesModule.DESIGNS
 
 -- Size and texts of one window (before 02.12.2026 the card "Je Fenster" with a window dropdown).
 function B.FrameBlock(s, f, key)
@@ -38,14 +31,11 @@ function B.FrameBlock(s, f, key)
     local typed = { edit = true }
     s.section("Größe und Texte", "Gilt nur für dieses Fenster")
     s.sub("Größe")
-    -- Scale per frame, 50-200 % (wish 01.12.2026); sizes in px, typed in or with - and +.
-    s.row("Skalierung", UI.Stepper(f, function() return fc().scale or 1 end, function(v) fc().scale = v end, 0.5, 2, 0.05,
-        pct, apply, { edit = true, toShown = function(v) return math.floor(v * 100 + 0.5) end,
-            fromShown = function(n) return n / 100 end }))
-    s.row("Breite", UI.Stepper(f, fg("width"), fs_("width"), 40, 600, 1, px, apply, typed))
-    s.row("Lebensbalken", UI.Stepper(f, fg("health"), fs_("health"), 6, 120, 1, px, apply, typed))
-    s.row("Kraftbalken", UI.Stepper(f, fg("power"), fs_("power"), 0, 40, 1,
-        function(v) return v == 0 and L("Aus") or px(v) end, apply, typed))
+    -- Scale per frame, 50-200 % (wish 01.12.2026); sizes in px, typed in or with - and +. The
+    -- same fields as in the designer (OF.SizeFields, FrameCopy.lua).
+    for _, field in ipairs(OF.SizeFields(keyOf(key))) do
+        s.row(field[2], OF.SizeStepper(UI, f, function() return keyOf(key) end, field, apply))
+    end
     -- Design "Blizzard" (Styles.lua, 02.12.2026): fixed sizes; the note says so while it is chosen.
     local fixed = s.note("")
     function fixed:Refresh()

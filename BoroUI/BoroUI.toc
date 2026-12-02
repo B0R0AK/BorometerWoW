@@ -73,6 +73,7 @@ Skins\ZoneMap.lua
 
 Modules\Options\Widgets.lua
 Modules\Options\Tiles.lua
+Modules\Options\DesignKit.lua
 Modules\Options\QuickSettings.lua
 
 Modules\DamageMeterSkin\Entries.lua
@@ -110,6 +111,7 @@ Modules\OwnFrames\ClassPower.lua
 Modules\OwnFrames\Raid.lua
 Modules\OwnFrames\RaidLayout.lua
 Modules\OwnFrames\RaidOptions.lua
+Modules\OwnFrames\FrameCopy.lua
 Modules\SpellIDs\SpellIDs.lua
 Modules\OwnFrames\Designer.lua
 Modules\OwnFrames\CastDesigner.lua
