@@ -1222,7 +1222,8 @@ test("player auras: own windows on Blizzard's aura container, options reach grou
         local b = origCreate("Button")
         for _, m in ipairs({ "SetIcon", "SetApplicationCount", "SetDurationText", "ClearDurationText",
             "SetDurationCooldown", "ClearDurationCooldown", "ClearDispelTypeTextures", "ClearPandemicRegions",
-            "ClearPandemicActiveAnimations", "AddPandemicRegion", "AddPandemicActiveAnimation" }) do
+            "ClearPandemicActiveAnimations", "AddPandemicRegion", "AddPandemicActiveAnimation", "SetDurationBar",
+            "ClearDurationBar" }) do
             b[m] = function(self, x) self[m .. "_"] = x or true end
         end
         b.dispel = 0
@@ -1282,6 +1283,16 @@ test("player auras: own windows on Blizzard's aura container, options reach grou
     k.bg, k.fade = false, false
     PA:Apply()
     assert(not BorometerAuraHolder_buffs.poll, "and stops when off")
+    -- Settings page 02.12.2026: font and outline from the shared lists, the duration bar.
+    assert(b.bm.timer.font[3] == "OUTLINE", "look's outline by default: " .. tostring(b.bm.timer.font[3]))
+    k.timerEdge, k.countFont, k.countEdge, k.bar, k.barHeight = "slug", "body", "shadowthick", true, 5
+    PA:Apply()
+    assert(b.bm.timer.font[3]:find("SLUG"), "timer in slug")
+    assert(b.bm.count.font[1] == ns.Theme.body and b.bm.count.shadow[1] == 2, "count in the text face, thick shadow")
+    assert(b.SetDurationBar_ == b.bm.durBar and b.bm.durBar.shown and b.bm.durBar.h == 5, "duration bar handed over")
+    k.timerEdge, k.countFont, k.countEdge, k.bar, k.barHeight = "all", "display", "all", false, 3
+    PA:Apply()
+    assert(b.ClearDurationBar_ and not b.bm.durBar.shown, "bar off")
 end)
 
 test("skin overhaul: list rows, gold labels, sliders, bars, contrast", function()
@@ -2295,6 +2306,85 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     St:Open("ownframes", "boss")
     assert(f.area == "boss", "opened on the boss area")
     assert(P.AreaOf("Unit_party") == "party" and P.AreaOf("CastBar_focus") == "target" and P.AreaOf("Unit_raid30") == "raid")
+    f.SetArea("general")
+    BorometerSettings:Hide()
+end)
+
+-- Pages of the group "Boroframes" built like "Unitframes" (02.12.2026): helpers for the tests below.
+local function pageCheck(key, P, pick, titles)
+    local St = ns.Settings
+    St:Open(key)
+    local f = St.Page(key)
+    assert(f.switch, key .. ": main switch in the head")
+    local hot = 0
+    for _, t in ipairs(f.tiles) do
+        if t.hot then hot = hot + 1 end
+        assert(t.title.text ~= "" and t.text.text ~= "", key .. ": tile with title and sentence")
+    end
+    assert(#f.tiles >= 2 and hot <= 1, key .. ": tiles, at most one hot")
+    assert(#f.chips.chips == #P.AREAS and #f.areas == #P.AREAS, key .. ": a chip per area")
+    for _, c in ipairs(f.chips.chips) do
+        if c.key == pick then c.scripts.OnClick(c) end
+    end
+    assert(f.area == pick and P.area == pick, key .. ": chip opens " .. pick)
+    local seen = {}
+    for _, sec in ipairs(f.sections) do
+        if sec.area == pick then
+            assert(sec.visible and (sec.bare or sec.card.shown), key .. ": card of the area shown")
+            if sec.head then seen[sec.head.text] = true end
+        else
+            assert(not sec.visible and (sec.bare or not sec.card.shown), key .. ": other areas hidden: " .. tostring(sec.key))
+        end
+    end
+    for _, t in ipairs(titles) do assert(seen[t], key .. ": area " .. pick .. " holds " .. t) end
+    -- Hidden areas hide their rows too.
+    for _, it in ipairs(f.items) do
+        if it.sec and it.sec.area ~= pick then assert(not it.obj:IsShown(), key .. ": row of another area hidden") end
+    end
+    return f
+end
+local function control(f, area, label)
+    for i, it in ipairs(f.items) do
+        if it.sec and it.sec.area == area and it.obj.text == label and f.items[i + 1] then return f.items[i + 1].obj end
+    end
+end
+local function press(stepper, sign)
+    for _, ch in ipairs(S.frames) do
+        if ch.parent == stepper and ch.label and ch.label.text == sign then ch.scripts.OnClick(ch) return true end
+    end
+end
+
+test("Buffs und Debuffs: head with switch and tiles, an area per window, search and movers open the area", function()
+    local St, P = ns.Settings, ns.AurasPage
+    local f = pageCheck("auras", P, "debuffs", { "Grid", "Time left", "Stack count", "Sorting and filters",
+        "Border and expiry", "Surface" })
+    assert(f.tiles.move.title.text == "Move windows" and not f.tiles.move.hot)
+    -- "Je Reihe" and "Reihen" keep the window's count together (as on the unit frames).
+    local k = ns.PlayerAurasModule.KindConfig("debuffs")
+    local keep = { k.perRow, k.max }
+    k.perRow, k.max = 8, 16
+    assert(press(control(f, "debuffs", "Rows"), "+"), "rows stepper")
+    assert(k.max == 24 and k.perRow == 8, "three rows of eight: " .. k.max)
+    assert(press(control(f, "debuffs", "Per line"), "–"), "per row stepper")
+    assert(k.perRow == 7 and k.max == 21, "rows stay: " .. k.max)
+    k.perRow, k.max = keep[1], keep[2]
+    -- Font and outline from the shared lists; "Wie alle" is stored as "all".
+    local outline = control(f, "debuffs", "Outline")
+    assert(outline and outline.label, "outline picker")
+    -- Search: the same label in three windows is three hits; a hit opens its area.
+    local rowsGap = 0
+    for _, e in ipairs(St:Search("gap between rows")) do if e.key == "auras" then rowsGap = rowsGap + 1 end end
+    assert(rowsGap == 3, "one hit per window: " .. rowsGap)
+    f.SetArea("general")
+    local hit
+    for _, e in ipairs(St:Search("show highlighted buffs")) do if e.key == "auras" then hit = e end end
+    assert(hit and hit.page:find("Highlighted"), "hit names its area: " .. tostring(hit and hit.page))
+    St:GoTo(hit)
+    assert(f.area == "highlight" and hit.obj:IsShown(), "search opened the highlight area")
+    -- Right click "Alle Einstellungen" on a mover: the window's area.
+    assert(St.AreaOf("auras", "PlayerAuras_buffs") == "buffs" and St.AreaOf("auras", "Minimap") == nil)
+    St:Open("auras", St.AreaOf("auras", "PlayerAuras_buffs"))
+    assert(f.area == "buffs", "opened on the buffs")
     f.SetArea("general")
     BorometerSettings:Hide()
 end)

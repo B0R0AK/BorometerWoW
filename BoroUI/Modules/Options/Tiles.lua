@@ -18,11 +18,20 @@ end
 -- Action tile: a lift-2 plate with its cool ring and light edge, the title in semibold and one
 -- sentence under it; lift-3 and the bright ring under the pointer. opts.hot makes it the page's one
 -- hot button (gold ramp, dark ink). tile:SetOn(on, state) marks a switched-on tile (preview): a
--- gold ring (the selection carries the gold) and a state word top right.
+-- gold ring (the selection carries the gold) and a state word top right. opts.macro makes it a
+-- secure button running that slash command (Blizzard's /editmode, as UI.EditModeButton: Blizzard's
+-- code opens it, nothing of it runs from addon code); onClick then runs after the click.
 function UI.ActionTile(parent, width, height, title, text, onClick, opts)
     opts = opts or {}
-    local b = CreateFrame("Button", nil, parent)
+    local b = CreateFrame("Button", nil, parent, opts.macro and "SecureActionButtonTemplate" or nil)
     b:SetSize(width, height)
+    if opts.macro then
+        ns.Combat:Defer(function()
+            b:SetAttribute("type", "macro")
+            b:SetAttribute("macrotext", opts.macro)
+            b:RegisterForClicks("AnyUp", "AnyDown")
+        end)
+    end
     local plate = Theme:Plate(b, { radius = R.popover, grad = opts.hot and Theme.grad.hot or Theme.grad.lift2,
         ring = C.ctlEdge, keepRing = true, lit = true })
     local ink = opts.hot and C.inkOnGold or C.text
@@ -61,9 +70,15 @@ function UI.ActionTile(parent, width, height, title, text, onClick, opts)
         paint(false)
     end
     function b:SetTitle(text1) t:SetText(L(text1)) end
-    b:SetScript("OnEnter", function() paint(true) end)
-    b:SetScript("OnLeave", function() paint(false) end)
-    b:SetScript("OnClick", function() if onClick then onClick(b) end end)
+    -- Hooks, not scripts: a secure tile keeps its template's click handler.
+    b:HookScript("OnEnter", function() paint(true) end)
+    b:HookScript("OnLeave", function() paint(false) end)
+    if opts.macro then
+        if onClick then b:HookScript("OnClick", function() onClick(b) end) end
+    else
+        b:SetScript("OnClick", function() if onClick then onClick(b) end end)
+    end
+    b.macro = opts.macro
     paint(false)
     return b
 end

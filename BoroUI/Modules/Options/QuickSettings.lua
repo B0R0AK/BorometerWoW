@@ -170,8 +170,9 @@ local KINDS = {
         local function s(k) return function(v) o[k] = v end end
         local function apply() if ns.PlayerAurasModule then ns.PlayerAurasModule:Apply() end end
         return {
-            stepper("Symbolgröße", g("size"), s("size"), 16, 64, 1, px, apply),
-            stepper("Pro Reihe", g("perRow"), s("perRow"), 1, 20, 1, function(v) return ("%d"):format(v) end, apply),
+            -- The same words as the page "Buffs und Debuffs" (02.12.2026).
+            stepper("Größe", g("size"), s("size"), 16, 64, 1, px, apply),
+            stepper("Je Reihe", g("perRow"), s("perRow"), 1, 24, 1, function(v) return ("%d"):format(v) end, apply),
             stepper("Abstand", g("spacing"), s("spacing"), 0, 16, 1, px, apply),
         }
     end },
@@ -241,7 +242,7 @@ local function build()
         close()
         if id then
             local key = pageOf(id)
-            local area = key == "ownframes" and ns.OwnFramesPage and ns.OwnFramesPage.AreaOf(id) or nil
+            local area = key and ns.Settings and ns.Settings.AreaOf and ns.Settings.AreaOf(key, id) or nil
             if key and ns.Settings then ns.Settings:Open(key, area) end
         end
     end)

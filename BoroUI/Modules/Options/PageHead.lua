@@ -1,0 +1,100 @@
+local _, ns = ...
+local L = ns.L
+
+-- The head of a "Boroframes" page (redesign 02.12.2026, like "Unitframes" in OwnFramesPage.lua; wish:
+-- "dass jeder Button klar ist, was er macht" and "warum muss ich in mehreren Bereichen klicken"):
+-- a head that does not fold (the module's main switch with its hint, action tiles with a title and
+-- one sentence, at most one of them hot), under it a row of area chips. The page's sheet only shows
+-- the chosen area; the page keeps the choice for the session.
+local H = {}
+ns.PageHead = H
+local Theme = ns.Theme
+local C = Theme.color
+
+local GAP, TILE_H = 10, 68
+H.TILE_H = TILE_H
+
+-- o.page: the page key; o.areas: { { key, "Label" }, ... }; o.get(): the open area, o.set(key);
+-- o.onArea(key): the page follows a change. o.switch: { label, get, set, hint, onChange } (a change
+-- works after /reload). o.tiles: { { id, "Titel", "Satz", onClick, hot = true, macro = "/cmd" } }.
+-- Returns the sheet api and its frame; the page calls H.Finish(s, f) at the end.
+function H.Sheet(o)
+    local Settings, UI = ns.Settings, ns.UI
+    local width = Settings.PAGE_W
+    local chips
+    if o.areas and #o.areas > 1 then
+        chips = UI.Chips(UIParent, width, o.areas, o.get, function(k)
+            local page = Settings.Page(o.page)
+            if page and page.SetArea then page.SetArea(k) end
+        end)
+    end
+    local tilesY = o.switch and -50 or 0
+    local chipsY = tilesY - ((o.tiles and #o.tiles > 0) and (TILE_H + 16) or 0)
+    local headH = -chipsY + (chips and ((chips:GetHeight() or 32) + 14) or 0)
+    local s, f = Settings.Sheet(width, { top = headH, area = o.get and o.get() or nil })
+    if chips then
+        chips:SetParent(f)
+        chips:SetPoint("TOPLEFT", f, "TOPLEFT", 0, chipsY)
+    end
+    f.chips = chips
+
+    -- Main switch with its hint.
+    if o.switch then
+        local sw = o.switch
+        local start = sw.get()
+        local on = UI.Check(f, 420, sw.label, sw.get, sw.set, function()
+            s.refresh()
+            if sw.onChange then sw.onChange() end
+        end)
+        on:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -2)
+        on.Refresh0 = on.Refresh
+        function on:Refresh() self:Refresh0(sw.get() ~= start and L("nach /reload") or nil) end
+        s.watch(on)
+        s.search(sw.label, on)
+        if sw.hint then
+            local hint = Theme:Text(f, nil, C.dimmer, "hint")
+            hint:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -26)
+            hint:SetPoint("RIGHT", f, "LEFT", width, 0)
+            hint:SetJustifyH("LEFT")
+            hint:SetText(L(sw.hint))
+            f.switchHint = hint
+        end
+        f.switch = on
+    end
+
+    -- Action tiles side by side (two or three columns).
+    f.tiles = {}
+    local list = o.tiles or {}
+    local cols = math.max(2, math.min(3, #list))
+    local tw = math.floor((width - (cols - 1) * GAP) / cols)
+    for i, t in ipairs(list) do
+        local tile = UI.ActionTile(f, tw, TILE_H, t[2], t[3], t[4], { hot = t.hot, macro = t.macro })
+        tile:SetPoint("TOPLEFT", f, "TOPLEFT", (i - 1) * (tw + GAP), tilesY)
+        f.tiles[t[1]] = tile
+        f.tiles[i] = tile
+        s.search(t[2], tile, t[3])
+    end
+
+    f.onArea = function(k)
+        if o.set then o.set(k) end
+        if chips then chips:Refresh() end
+        if o.onArea then o.onArea(k) end
+    end
+    return s, f
+end
+
+-- Ends the page: the chosen area shows (a stale choice falls back to the first area).
+function H.Finish(s, f, area)
+    local known = false
+    for _, a in ipairs(f.areas) do if a.key == area then known = true end end
+    if not known and f.areas[1] then area = f.areas[1].key end
+    f.area = area
+    if area then f.onArea(area) end
+    return s.finish()
+end
+
+-- Closes the settings window (after the Edit Mode tile: Blizzard's window comes up).
+function H.CloseSettings()
+    local w = rawget(_G, "BorometerSettings")
+    if w then w:Hide() end
+end

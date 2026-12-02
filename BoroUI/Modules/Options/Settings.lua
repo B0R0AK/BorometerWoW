@@ -774,110 +774,6 @@ local function buildHolders()
     return s.finish()
 end
 
--- Buffs and debuffs: Borometer's own windows (Modules/Auras/PlayerAuras.lua) with grid, time,
--- sorting, filters and expiry per kind; the shared look (ring, timer ink, crop) also styles
--- Blizzard's buttons when the own windows are off (Skins/Auras.lua).
-local function buildAuraLook()
-    local s, f = sheet(CONTENT_W)
-    local UI = ns.UI
-    local PA = ns.PlayerAurasModule
-    local kind = "buffs"
-    local function apply()
-        if ns.Skin.ApplyAuras then ns.Skin.ApplyAuras() end
-        if PA then PA:Apply() end
-        s.refresh()
-    end
-    local function g(k) return cfgGet("auralook", k) end
-    local function st(k) return cfgSet("auralook", k) end
-    local function kg(k) return function() return PA.KindConfig(kind)[k] end end
-    local function ks(k) return function(v) PA.KindConfig(kind)[k] = v end end
-    local function pt(v) return ("%s pt"):format(v) end
-    local function px(v) return ("%d\194\160px"):format(v) end
-    local function n(v) return ("%d"):format(v) end
-    local start = ns.Config:Get("playerauras").enabled
-
-    s.section("BoroUI-Buff-Fenster", "Eigene Fenster für Buffs und Debuffs; Blizzard ordnet, filtert und aktualisiert sie auch im Kampf")
-    local on = s.check("Eigene Buff- und Debuff-Fenster (Blizzards aus)", cfgGet("playerauras", "enabled"), cfgSet("playerauras", "enabled"))
-    on.Refresh0 = on.Refresh
-    function on:Refresh() self:Refresh0(ns.Config:Get("playerauras").enabled ~= start and L("nach /reload") or nil) end
-    s.row("Fenster", UI.Choice(f, { { "buffs", "Buffs" }, { "debuffs", "Debuffs" }, { "highlight", "Hervorgehoben" } },
-        function() return kind end, function(v) kind = v end, function() s.refresh() end))
-    local hl = s.check("Hervorgehobene Buffs: kurze eigene Buffs (Procs) zusätzlich groß", cfgGet("playerauras", "highlightOn"),
-        cfgSet("playerauras", "highlightOn"))
-    local hlStart = ns.Config:Get("playerauras").highlightOn
-    hl.Refresh0 = hl.Refresh
-    function hl:Refresh() self:Refresh0(ns.Config:Get("playerauras").highlightOn ~= hlStart and L("nach /reload") or nil) end
-    s.row("Hervorgehoben bis", UI.Stepper(f, function() return PA.KindConfig("highlight").maxDur end,
-        function(v) PA.KindConfig("highlight").maxDur = v end, 5, 300, 5,
-        function(v) return ("%d\194\160s"):format(v) end, apply))
-
-    s.section("Größe und Raster")
-    s.row("Symbolgröße", UI.Stepper(f, kg("size"), ks("size"), 16, 64, 1, px, apply))
-    s.row("Pro Reihe", UI.Stepper(f, kg("perRow"), ks("perRow"), 1, 24, 1, n, apply))
-    s.row("Höchstens", UI.Stepper(f, kg("max"), ks("max"), 1, 40, 1, n, apply))
-    s.row("Abstand", UI.Stepper(f, kg("spacing"), ks("spacing"), 0, 20, 1, px, apply))
-    s.row("Reihenabstand", UI.Stepper(f, kg("rowSpacing"), ks("rowSpacing"), 0, 30, 1, px, apply))
-    s.row("Wachsen nach", UI.Choice(f, { { "left", "Links" }, { "right", "Rechts" } }, kg("growX"), ks("growX"), apply))
-    s.row("Neue Reihe", UI.Choice(f, { { "down", "Unten" }, { "up", "Oben" } }, kg("growY"), ks("growY"), apply))
-
-    s.section("Zeit und Stapel")
-    s.check("Restzeit zeigen", kg("timer"), ks("timer"), apply)
-    s.row("Restzeit", UI.Choice(f, { { "below", "Unter dem Symbol" }, { "on", "Auf dem Symbol" } }, kg("timerPos"), ks("timerPos"), apply))
-    s.row("Größe der Zeit", UI.Stepper(f, kg("timerSize"), ks("timerSize"), 8, 20, 0.5, pt, apply))
-    s.row("Stapelzahl", UI.Choice(f, { { "BOTTOMRIGHT", "Unten rechts" }, { "TOPRIGHT", "Oben rechts" },
-        { "CENTER", "Mitte" } }, kg("countPos"), ks("countPos"), apply))
-    s.row("Größe der Stapel", UI.Stepper(f, kg("countSize"), ks("countSize"), 9, 24, 0.5, pt, apply))
-
-    s.section("Schrift und Format")
-    local function fontChoices()
-        local out = { { "body", "Text (BoroUI)" }, { "display", "Zahlen (Anton)" } }
-        for _, c in ipairs(ns.Look:FontChoices()) do if c[1] ~= "borometer" then out[#out + 1] = c end end
-        return out
-    end
-    local EDGES = { { "outline", "Kontur" }, { "thick", "Dick" }, { "shadow", "Schatten" }, { "none", "Ohne" } }
-    s.row("Schrift der Zeit", UI.Dropdown(f, 220, fontChoices, kg("timerFont"), ks("timerFont"), apply))
-    s.row("Rand der Zeit", UI.Choice(f, EDGES, kg("timerEdge"), ks("timerEdge"), apply))
-    s.row("Zeitformat", UI.Choice(f, { { "short", "Kurz (45s, 2m)" }, { "long", "Lang (1 Min 30 Sek)" } },
-        kg("timerFormat"), ks("timerFormat"), apply))
-    s.row("Schrift der Stapel", UI.Dropdown(f, 220, fontChoices, kg("countFont"), ks("countFont"), apply))
-    s.row("Rand der Stapel", UI.Choice(f, EDGES, kg("countEdge"), ks("countEdge"), apply))
-    s.check("Restzeit-Balken am unteren Rand", kg("bar"), ks("bar"), apply)
-    s.row("Höhe des Balkens", UI.Stepper(f, kg("barHeight"), ks("barHeight"), 1, 8, 1, px, apply))
-
-    s.section("Fläche")
-    s.check("Fläche hinter dem Fenster", kg("bg"), ks("bg"), apply)
-    s.row("Deckkraft der Fläche", UI.Stepper(f, kg("bgAlpha"), ks("bgAlpha"), 0.1, 1, 0.05, pct, apply))
-    s.check("Erst bei Maus darüber zeigen", kg("fade"), ks("fade"), apply)
-
-    s.section("Sortierung und Filter")
-    s.row("Sortieren nach", UI.Choice(f, { { "time", "Restzeit" }, { "name", "Name" }, { "default", "Blizzard" } },
-        kg("sort"), ks("sort"), apply))
-    s.check("Umgekehrt", kg("reverse"), ks("reverse"), apply)
-    s.check("Nur eigene (von dir oder deinem Begleiter)", kg("ownOnly"), ks("ownOnly"), apply)
-    s.check("Dauerhafte ausblenden (ohne Ablaufzeit)", kg("hidePermanent"), ks("hidePermanent"), apply)
-
-    s.section("Rand und Ablauf")
-    s.check("Rand in der Farbe des Typs (Magie, Fluch, Gift, Krankheit)", kg("dispel"), ks("dispel"), apply)
-    -- Look of the type (also the group auras and the designer's aura elements).
-    s.row("Debuff-Typ als", UI.Choice(f, ns.DispelLook.STYLES, cfgGet("dispellook", "style"), cfgSet("dispellook", "style"),
-        function() ns.DispelLook.RefreshAll() s.refresh() end))
-    s.check("Ablauf-Spirale", kg("swipe"), ks("swipe"), apply)
-    s.check("Kurz vor Ablauf golden pulsieren", kg("expiry"), ks("expiry"), apply)
-
-    s.section("Für Buffs und Debuffs gemeinsam", "Gilt auch für Blizzards Symbole, wenn die eigenen Fenster aus sind")
-    s.row("Rahmenfarbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
-        g("border"), st("border"), apply))
-    s.row("Farbe der Zeit", UI.Choice(f, { { "soft", "Hell" }, { "accent", "Akzent" }, { "white", "Weiß" } },
-        g("durationColor"), st("durationColor"), apply))
-    s.check("Symbole eckig zuschneiden", g("crop"), st("crop"), apply)
-    s.note("Rechtsklick auf einen Buff bricht ihn ab. Waffenverzauberungen stehen bei den Buffs. Änderungen am Aussehen "
-        .. "wirken außerhalb des Kampfes. Ort: „Verschieben“. Ohne eigene Fenster gelten Rahmen, Zeit und Zuschnitt für Blizzards Symbole, "
-        .. "Größe und Reihen dann im Edit Mode.")
-    s.button("Verschieben", 140, function() if ns.Hub then ns.Hub:ToggleMovers() end end)
-    s.skip(34)
-    return s.finish()
-end
-
 -- Profiles (wish 01.12.2026): which profile this character uses, new, copy, delete, export and
 -- import. Changes that swap the settings reload the interface (the modules read them at start).
 local function buildProfiles()
@@ -1106,9 +1002,12 @@ PAGES = {
     -- "Boro Frames" (wish 02.12.2026, the same name in both languages): Options/OwnFramesPage.lua.
     { "ownframes", "Unitframes", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Gruppe, Raid, Boss",
         function() return ns.OwnFramesPage and ns.OwnFramesPage.Build() end,
-        module = "OwnFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" } },
-    { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter", buildAuraLook ,
-        module = "PlayerAuras", addons = { "ElvUI" } },
+        module = "OwnFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
+        areaOf = function(id) return ns.OwnFramesPage and ns.OwnFramesPage.AreaOf(id) end },
+    -- Buffs and debuffs (redesign 02.12.2026): Options/AurasPage.lua.
+    { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter",
+        function() return ns.AurasPage and ns.AurasPage.Build() end,
+        module = "PlayerAuras", addons = { "ElvUI" }, areaOf = function(id) return ns.AurasPage and ns.AurasPage.AreaOf(id) end },
     { "actionbars", "Aktionsleisten", "Ort, Spalten, Größe, Abstand, Schrift", buildActionBars ,
         module = "ActionBars", addons = { "Bartender4", "Dominos", "ElvUI" } },
     { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
@@ -1156,6 +1055,13 @@ Settings.PAGE_W = CONTENT_W  -- width of a page; UI.Foldify makes its cards this
 
 local function page(key)
     for _, p in ipairs(PAGES) do if p[1] == key then return p end end
+end
+
+-- The area of a page that holds a mover's element (right click "Alle Einstellungen"): pages with
+-- areas name it in their entry (areaOf).
+function Settings.AreaOf(key, id)
+    local p = page(key)
+    return p and p.areaOf and type(id) == "string" and p.areaOf(id) or nil
 end
 
 -- Builds a page on first use (hidden until shown).

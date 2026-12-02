@@ -17,7 +17,8 @@ local C = Theme.color
 
 -- Shared additions (wish 30.11.2026): fonts and outlines of time and stacks, time format, a
 -- duration bar under the icon, a surface behind the window and fading until the mouse is over it.
-local EXTRA = { timerFont = "body", timerEdge = "outline", countFont = "display", countEdge = "outline",
+-- Outlines "all": the look's outline over a thin one, as before the outline was a setting.
+local EXTRA = { timerFont = "body", timerEdge = "all", countFont = "display", countEdge = "all",
     timerFormat = "short", bar = false, barHeight = 3, bg = false, bgAlpha = 0.6, fade = false }
 
 local KIND_DEFAULTS = {
@@ -96,21 +97,19 @@ local function timerInk()
     return (d == "accent" and C.lite) or (d == "white" and C.inkHi) or C.inkSoft
 end
 
+-- Font of a text: "all" (and nil) is the text's own face; "body", "display" BoroUI's two faces.
 local function face(key, fallback)
     if key == "display" then return Theme.display end
-    if key == "body" or key == nil then return fallback or Theme.body end
-    return ns.Look and ns.Look:FontPath(key) or fallback or Theme.body
+    if key == "body" then return Theme.body end
+    if key == nil or key == "all" then return fallback end
+    return ns.Look and ns.Look:FontPath(key) or fallback
 end
 
+-- Font, size and outline of the time or the stack count (settings page 02.12.2026): the outline is
+-- a key of Look.OUTLINE_LIST (the older "outline", "thick", "shadow", "none" are in it), "all"
+-- the look's setting over a thin outline.
 local function setFont(fs, file, size, edge)
-    local flags = (edge == "outline" and "OUTLINE") or (edge == "thick" and "THICKOUTLINE") or ""
-    fs:SetFont(file, size, flags)
-    if edge == "shadow" then
-        fs:SetShadowColor(0, 0, 0, 1)
-        fs:SetShadowOffset(1, -1)
-    else
-        fs:SetShadowOffset(0, 0)
-    end
+    Theme:ApplyOutline(fs, file, size, edge ~= "all" and edge or nil, "OUTLINE")
 end
 
 -- Long time format ("1 Min 30 Sek"): Blizzard's seconds formatter with whole words and two units.
@@ -147,16 +146,34 @@ local function style(b, kind)
         p.timer:SetPoint("TOP", b, "BOTTOM", 0, -2)
     end
     local ink = timerInk()
-    p.timer:SetFont(Theme.body, o.timerSize, Theme:Flags("OUTLINE"))
+    setFont(p.timer, face(o.timerFont, Theme.body), o.timerSize, o.timerEdge)
     p.timer:SetTextColor(ink[1], ink[2], ink[3])
-    if o.timer then b:SetDurationText(p.timer) else b:ClearDurationText() p.timer:SetText("") end
+    if o.timer then
+        -- Long format: Blizzard's seconds formatter handed to the button's text binding.
+        local fmt = formatter(o)
+        b:SetDurationText(p.timer, fmt and { textFormatter = fmt } or nil)
+    else
+        b:ClearDurationText()
+        p.timer:SetText("")
+    end
+    -- Duration bar along the bottom edge: Blizzard fills it (the value is secret in combat).
+    if type(b.SetDurationBar) == "function" then
+        if o.bar then
+            p.durBar:SetHeight(o.barHeight or 3)
+            b:SetDurationBar(p.durBar)
+            p.durBar:Show()
+        else
+            if type(b.ClearDurationBar) == "function" then b:ClearDurationBar() end
+            p.durBar:Hide()
+        end
+    end
 
     p.count:ClearAllPoints()
     local cp = o.countPos
     local dx = cp:find("RIGHT") and -1 or (cp:find("LEFT") and 2 or 0)
     local dy = cp:find("BOTTOM") and 2 or (cp:find("TOP") and -1 or 0)
     p.count:SetPoint(cp, b, cp, dx, dy)
-    p.count:SetFont(Theme.display, o.countSize, Theme:Flags("OUTLINE"))
+    setFont(p.count, face(o.countFont, Theme.display), o.countSize, o.countEdge)
     p.count:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
 
     if o.swipe then b:SetDurationCooldown(p.cooldown) p.cooldown:Show() else b:ClearDurationCooldown() p.cooldown:Hide() end
