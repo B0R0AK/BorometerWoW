@@ -387,3 +387,7 @@ function M:OnEnable()
     end)
     self:Apply()
 end
+
+-- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+ns.Perf:Scripts("Unitframes", "OnEvent", function(visit) for _, c in pairs(bars) do visit(c) end end)
+ns.Perf:Field("Unitframes", "Zauberleisten:Apply", M, "Apply")

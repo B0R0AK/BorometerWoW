@@ -53,7 +53,7 @@ local CHAT_EVENTS = { "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER", "CHAT_MSG_WHISPER", 
     "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_SAY", "CHAT_MSG_YELL",
     "CHAT_MSG_EMOTE", "CHAT_MSG_CHANNEL" }
 
-local owner = {}
+local owner = ns.Perf.Tag({}, "Skins")
 Skin:Register("ChatSpotlight", "ChatSpotlight", function()
     local function watch(display)
         cardsOf(display)

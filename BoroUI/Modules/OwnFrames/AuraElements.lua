@@ -316,3 +316,6 @@ function OF.AuraContainerCount()
     end
     return built, bound
 end
+
+-- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+ns.Perf:Site("Auren", "Aura-Symbol", function() return styleIcon end, function(fn) styleIcon = fn end)

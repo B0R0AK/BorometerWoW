@@ -218,3 +218,6 @@ function R.PreviewTier(id)
     R.forced = id
     if previewOn and not InCombatLockdown() and not R.Check() then R.Layout() end
 end
+
+-- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+ns.Perf:Field("Raid", "Raid.Layout", R, "Layout")

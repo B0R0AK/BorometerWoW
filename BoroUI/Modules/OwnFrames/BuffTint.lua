@@ -222,3 +222,6 @@ function OF.ReportBuffs(arg)
         end
     end
 end
+
+-- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+ns.Perf:Site("Auren", "Buff-Färbung", function() return paint end, function(fn) paint = fn end)

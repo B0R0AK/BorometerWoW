@@ -44,6 +44,7 @@ P.COMMANDS = {
     { "/boro minimap debug|pins", "Maße der Minimap, Addon-Markierungen" },
     { "/boro tray", "Inhalt der Addon-Tasche" },
     { "/boro map", "Zusätze der Weltkarte prüfen" },
+    { "/boro perf [start|stop|reset|combat]", "Leistung messen; ohne Zusatz der Bericht" },
     { "/boro welcome", "Das Willkommen-Fenster mit den Basisprofilen" },
     { "/boro version", "Build von BoroUI" },
     { "/boro resetpos", "Alle Plätze zurücksetzen (ohne Rückfrage)" },
@@ -58,6 +59,9 @@ P.DIAGNOSIS = {
     { "Minimap prüfen", "minimap debug", "Maße und Form der Minimap" },
     { "Addon-Tasche auflisten", "tray", "Welche Knöpfe in der Addon-Tasche liegen" },
     { "Einstellungsfenster prüfen", "settings debug", "Scrollstand und Maße dieses Fensters" },
+    -- /boro perf (Core/Perf.lua): one click starts, the next stops and reports.
+    { "Leistung messen", "perf toggle", "Startet die Messung; ein zweiter Klick beendet sie und zeigt den Bericht im Chat" },
+    { "Jeden Kampf messen", "perf combat", "Misst jeden Kampf von Anfang bis Ende und meldet danach; noch ein Klick schaltet es aus" },
 }
 
 -- A button that asks first: the hint beside it says what goes while it is armed.

@@ -1075,7 +1075,7 @@ function M.Adopt(f, u)
     decorate(f, u)
     layout(f)
     f:SetScript("OnEvent", onEvent)
-    f:HookScript("OnShow", updateAll)
+    f:HookScript("OnShow", function(self) updateAll(self) end)
     frames[u.key] = f
     return f
 end
@@ -1109,7 +1109,7 @@ local function build(u)
     end
     if u.unit == "pet" then f:RegisterUnitEvent("UNIT_PET", "player") end
     f:SetScript("OnEvent", onEvent)
-    f:HookScript("OnShow", updateAll)
+    f:HookScript("OnShow", function(self) updateAll(self) end)
     frames[u.key] = f
     return f
 end
@@ -1368,3 +1368,10 @@ end
 function M:OnDisable()
     ns.Debug.Print("OwnFrames: Ausschalten wirkt nach /reload.")
 end
+
+-- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+ns.Perf:Scripts(function(f) return f.managed and "Raid" or "Unitframes" end, "OnEvent",
+    function(visit) for _, f in pairs(frames) do visit(f) end end)
+ns.Perf:Site("Unitframes", "Fenster ganz neu", function() return updateAll end, function(fn) updateAll = fn end)
+ns.Perf:Site("Unitframes", "Aggro-Durchlauf", function() return threatPass end, function(fn) threatPass = fn end)
+ns.Perf:Field("Unitframes", "Unitframes:Apply", M, "Apply")

@@ -167,3 +167,6 @@ ns.Events:Register("PLAYER_TARGET_CHANGED", owner, function()
         if f.targetRing then updateTargetRing(f) end
     end
 end)
+
+-- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+ns.Perf.Tag(owner, "Unitframes")

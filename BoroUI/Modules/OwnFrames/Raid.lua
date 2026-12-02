@@ -362,3 +362,7 @@ function R.HideBlizzard(hidden, invisible)
     end)
 end
 R._hidden = off  -- tests
+
+-- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+ns.Perf.Tag(R, "Raid")
+ns.Perf.Tag(off, "Raid")

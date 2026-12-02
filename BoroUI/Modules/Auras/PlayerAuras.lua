@@ -385,3 +385,6 @@ end
 function M:OnDisable()
     ns.Debug.Print("PlayerAuras: Ausschalten wirkt nach /reload.")
 end
+
+-- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+ns.Perf:Site("Auren", "Spieler-Aura", function() return build end, function(fn) build = fn end)

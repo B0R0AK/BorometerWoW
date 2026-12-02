@@ -26,7 +26,7 @@ local function compact(event)
     end
 end
 
-frame:SetScript("OnEvent", function(_, event, ...)
+local function dispatch(_, event, ...)
     local list = listeners[event]
     if not list then return end
     for i = 1, #list do
@@ -38,7 +38,35 @@ frame:SetScript("OnEvent", function(_, event, ...)
         end
     end
     if dirty[event] then compact(event) end
-end)
+end
+frame:SetScript("OnEvent", dispatch)
+
+-- /boro perf (Core/Perf.lua): while measuring, the frame's handler is this second dispatch, which
+-- takes the time of every listener (before() gives the start, after(owner, event, start) books
+-- it). Off, the plain dispatch above is the handler again: no test per event.
+local before, after
+local function measured(_, event, ...)
+    local list = listeners[event]
+    if not list then return end
+    -- Kept for this dispatch: a listener may stop the profiler (/boro perf combat at the fight's end).
+    local b, a = before, after
+    for i = 1, #list do
+        local entry = list[i]
+        local fn = entry.fn
+        if fn then
+            local t0 = b()
+            local ok, err = pcall(fn, entry.owner, event, ...)
+            a(entry.owner, event, t0)
+            if not ok then ns.Debug.Guard(event, error, err) end
+        end
+    end
+    if dirty[event] then compact(event) end
+end
+function Events:SetProfiler(b, a)
+    before, after = b, a
+    frame:SetScript("OnEvent", (b and a) and measured or dispatch)
+end
+Events._frame = frame  -- tests
 
 function Events:Register(event, owner, fn)
     local list = listeners[event]

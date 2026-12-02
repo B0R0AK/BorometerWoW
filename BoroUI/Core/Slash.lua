@@ -14,7 +14,7 @@ SlashCmdList.BOROMETERRELOAD = function() ReloadUI() end
 
 local help = {
     "/boro unlock - eigene Frames (XP-Balken, Minimap, Einheitenfenster) verschieben an/aus",
-    "/boro scale <0.4-1.15|auto|off> - UI-Skalierung, auto = pixelgenau",
+    "/boro scale <0.3-1|auto|off> - UI-Skalierung, auto = pixelgenau, off = Blizzards Regler",
     "/boro - BoroUI-Menü, /boro help - diese Liste, /rl - Oberfläche neu laden",
     "/boro meter - Darstellung des Damage Meters (Farben, eigene Zeile, Schrift, Kopf)",
     "/boro meterlayout - Blizzards Meter-Einstellungen im aktiven Edit-Mode-Layout auflisten (Fehlersuche)",
@@ -29,6 +29,12 @@ local help = {
     "/boro skin add - Fenster unter der Maus bekommt den BoroUI-Skin (auch fremde Addons), /boro skin remove <name>",
     "/boro windows reset - gemerkte Fensterpositionen löschen",
     "/boro windows mod <none|shift|ctrl|alt> - Taste zum Ziehen von Fenstern",
+    "/boro layouts - Plätze je Edit-Mode-Layout auflisten (Fehlersuche)",
+    "/boro ids - was beim letzten Tooltip geschah (Zauber-IDs, Fehlersuche)",
+    "/boro map - Zusätze der Weltkarte prüfen (Fehlersuche)",
+    "/boro perf - Leistung messen: /boro perf start, stop (zeigt den Bericht), reset, combat (misst jeden Kampf); ohne Zusatz der Bericht",
+    "/boro welcome - das Willkommen-Fenster mit den Basisprofilen",
+    "/boro version - Build von BoroUI",
     "/boro module <name> on|off - Modul schalten",
     "/boro modules - Module auflisten",
     "/boro resetpos - Positionen zurücksetzen",
@@ -50,6 +56,8 @@ SlashCmdList.BOROMETER = function(msg)
         ns.Settings:Report()
     elseif cmd == "version" then
         ns.Debug.Print(ns.L("Build %s"):format(ns.build or "?"))
+    elseif cmd == "perf" then
+        ns.Perf.Command(a and a:lower())
     elseif cmd == "xp" and ns.XPBarOptions then
         ns.XPBarOptions:Toggle()
     elseif cmd == "frames" and ns.UnitFrameOptions then

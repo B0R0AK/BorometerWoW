@@ -472,3 +472,8 @@ end
 -- Exposed for tests only.
 DMS._hooked = hooked
 DMS._deco = deco
+
+-- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+ns.Perf:Site("Meter", "Meter-Zeile malen", function() return paint end, function(fn) paint = fn end)
+ns.Perf:Field("Meter", "Meter-Zeile Name/Symbol", DMS, "ApplyIdentity")
+ns.Perf:Field("Meter", "Meter-Zeile bauen", DMS, "SkinEntry")

@@ -344,7 +344,7 @@ end
 function EM.Card(win) return cards[win] end   -- the dock (Options/EditDock.lua) and tests
 function EM.IsOn() return EM.on == true end
 
-local watch, pending = {}, false
+local watch, pending = ns.Perf.Tag({}, "Skins"), false
 local function paint() ns.Debug.Guard("Skin:EditMode", EM.Paint) end
 local function now()
     pending = false

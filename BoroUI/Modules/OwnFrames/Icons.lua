@@ -272,3 +272,7 @@ end
 -- The ready check marks stay a few seconds after it ends, like Blizzard's.
 -- Own owner: a second handler under the same owner replaced the first (review 01.12.2026).
 ns.Events:Register("READY_CHECK_FINISHED", {}, function() C_Timer.After(6, queue) end)
+
+-- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+ns.Perf.Tag(owner, "Unitframes")
+ns.Perf:Site("Unitframes", "Symbole-Durchlauf", function() return pass end, function(fn) pass = fn end)

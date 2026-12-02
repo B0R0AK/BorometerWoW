@@ -399,3 +399,6 @@ function OF.SpellLabel(id)
     if type(info) == "table" and plain(info.name) then return ("%s (%d)"):format(info.name, id) end
     return tostring(id)
 end
+
+-- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+ns.Perf:Site("Auren", "Zeitleisten-Knopf", function() return styleButton end, function(fn) styleButton = fn end)

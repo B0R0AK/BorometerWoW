@@ -9816,6 +9816,179 @@ test("Werkzeuge: tiles for the two ways to arrange, resets ask first, the comman
     BorometerSettings:Hide()
 end)
 
+-- /boro perf (Core/Perf.lua) --------------------------------------------------------------------
+local function capturePrint(fn)
+    local lines, print0 = {}, ns.Debug.Print
+    ns.Debug.Print = function(...)
+        local parts = {}
+        for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
+        lines[#lines + 1] = table.concat(parts, " ")
+    end
+    local ok, err = pcall(fn)
+    ns.Debug.Print = print0
+    if not ok then error(err, 0) end
+    return lines
+end
+
+test("perf: off means no wrapper anywhere and nothing is measured", function()
+    local Perf, OF = ns.Perf, ns.OwnFramesModule
+    assert(Perf.on == false, "off by default")
+    local ef, drv, pf = ns.Events._frame, ns.Scheduler._driver, OF.GetFrame("player")
+    local onEvent0, tick0, unit0, apply0 = ef.scripts.OnEvent, drv.scripts.OnUpdate, pf.scripts.OnEvent, OF.Apply
+    local owner, n = {}, 0
+    ns.Events:Register("PERF_OFF", owner, function() n = n + 1 end)
+    S.fire("PERF_OFF")
+    local total, calls = Perf.Total()
+    assert(n == 1 and total == 0 and calls == 0 and next(Perf.labels) == nil, "nothing booked while off")
+    -- On: the handlers are the measuring ones; off again: the very same functions as before.
+    assert(Perf.Start() and Perf.on, "started")
+    assert(Perf.Start() == false, "a second start does nothing")
+    assert(ef.scripts.OnEvent ~= onEvent0 and drv.scripts.OnUpdate ~= tick0, "measured dispatch and tick")
+    assert(pf.scripts.OnEvent ~= unit0 and OF.Apply ~= apply0, "unit frame handler and Apply wrapped")
+    assert(Perf.Stop() and not Perf.on, "stopped")
+    assert(ef.scripts.OnEvent == onEvent0 and drv.scripts.OnUpdate == tick0, "plain dispatch and tick back")
+    assert(pf.scripts.OnEvent == unit0 and OF.Apply == apply0, "unit frame handler and Apply back")
+    for _, site in ipairs(Perf._sites) do assert(site.orig == nil, "site restored: " .. tostring(site.label)) end
+    local before = select(2, Perf.Total())
+    S.fire("PERF_OFF")
+    assert(select(2, Perf.Total()) == before, "nothing booked after the stop")
+    ns.Events:Unregister("PERF_OFF", owner)
+end)
+
+test("perf: counts at a stub event, areas by owner, nested sites counted once", function()
+    local Perf = ns.Perf
+    local raidOwner, other, seen = Perf.Tag({}, "Raid"), {}, {}
+    -- The handlers get the event's arguments untouched (the profiler never looks at them).
+    ns.Events:Register("PERF_EVENT", raidOwner, function(_, _, a, b) seen[#seen + 1] = tostring(a) .. tostring(b) end)
+    ns.Events:Register("PERF_EVENT", other, function() end)
+    local T = { inner = function(x) return x, "two" end }
+    Perf:Field("Meter", "perf-inner", T, "inner")
+    local outer = function(x) return T.inner(x) end
+    Perf:Site("Tracker", "perf-outer", function() return outer end, function(fn) outer = fn end)
+    local boom = function() error("boom", 0) end
+    Perf:Site("Skins", "perf-boom", function() return boom end, function(fn) boom = fn end)
+    local plainInner = T.inner
+    Perf.Start()
+    for _ = 1, 3 do S.fire("PERF_EVENT", "x", 7) end
+    assert(#seen == 3 and seen[1] == "x7", "arguments passed through")
+    local a, b = outer(5)
+    assert(a == 5 and b == "two", "return values passed through")
+    local ok, err = pcall(boom)
+    assert(not ok and tostring(err):find("boom") and Perf._depth() == 0, "an error goes on, the depth is right again")
+    -- A scheduler task is booked to its owner's area.
+    local h = ns.Scheduler:Every(0.1, function() end, raidOwner)
+    S.update(0.2)
+    ns.Scheduler:Cancel(h)
+    Perf.Stop()
+    assert(T.inner == plainInner, "field restored")
+    local ev = Perf.labels.PERF_EVENT
+    assert(ev and ev.n == 6 and ev.event == true, "six handler calls of the event: " .. tostring(ev and ev.n))
+    assert(Perf.areas.Raid.n == 4, "three events and one task for the raid owner: " .. Perf.areas.Raid.n)
+    assert(Perf.areas.Sonstiges.n >= 3, "the untagged owner counts as other")
+    -- Nested: both sites have their own numbers, only the outer one counts for its area.
+    assert(Perf.labels["perf-inner"].n == 1 and Perf.labels["perf-outer"].n == 1, "both sites counted")
+    assert(Perf.areas.Tracker.n == 1 and Perf.areas.Meter == nil, "only the outermost site in the areas")
+    assert(Perf.areas.Skins.n == 1, "the failing call is counted too")
+    assert(Perf.labels.Scheduler.n == 1 and Perf.labels.Scheduler.event == false, "scheduler task")
+    local total, calls = Perf.Total()
+    local sum = 0
+    for _, ar in pairs(Perf.areas) do sum = sum + ar.n end
+    assert(calls == sum and total >= 0, "the total is the sum of the areas")
+    ns.Events:Unregister("PERF_EVENT", raidOwner)
+    ns.Events:Unregister("PERF_EVENT", other)
+    for i = #Perf._sites, 1, -1 do
+        local l = Perf._sites[i].label
+        if l == "perf-inner" or l == "perf-outer" or l == "perf-boom" then table.remove(Perf._sites, i) end
+    end
+end)
+
+test("perf: unit frame events are measured by name, raid tiles as their own area", function()
+    local Perf, OF = ns.Perf, ns.OwnFramesModule
+    local pf = OF.GetFrame("player")
+    local tile
+    for _, f in pairs(OF.Frames()) do if f.managed then tile = f break end end
+    assert(pf and tile, "a unit frame and a raid tile")
+    pf:Show()
+    Perf.Start()
+    pf.scripts.OnEvent(pf, "UNIT_HEALTH", "player")
+    pf.scripts.OnEvent(pf, "UNIT_HEALTH", "player")
+    tile.scripts.OnEvent(tile, "UNIT_MAXPOWER", "raid1")
+    Perf.Stop()
+    assert(Perf.labels.UNIT_HEALTH.n == 2 and Perf.labels.UNIT_HEALTH.event, "two health events")
+    assert(Perf.areas.Unitframes.n == 2 and Perf.areas.Raid.n == 1, "areas by kind of frame")
+end)
+
+test("perf: commands, report and combat mode", function()
+    local Perf = ns.Perf
+    local owner = Perf.Tag({}, "Auren")
+    ns.Events:Register("PERF_REPORT", owner, function() end)
+    local out = capturePrint(function()
+        SlashCmdList.BOROMETER("perf start")
+        S.fire("PERF_REPORT")
+        S.fire("PERF_REPORT")
+        SlashCmdList.BOROMETER("perf")
+    end)
+    local text = table.concat(out, "\n")
+    assert(Perf.on and text:find("ms/s") and text:find("PERF_REPORT"), "interim report while measuring: " .. text)
+    out = capturePrint(function() SlashCmdList.BOROMETER("perf stop") end)
+    text = table.concat(out, "\n")
+    assert(not Perf.on, "stopped by the command")
+    assert(text:find("ms/s") and text:find("PERF_REPORT 2") and text:find("KB"), "report: total, events by count, memory: " .. text)
+    assert(text:find("%d+ · %d+ · ") , "an area line with ms, calls, mean, maximum")
+    local c = Perf.Counts()
+    assert(c.frames > 0 and c.tiles == 40 and text:find(c.tiles .. " "), "frame counts in the report")
+    out = capturePrint(function() SlashCmdList.BOROMETER("perf reset") SlashCmdList.BOROMETER("perf") end)
+    assert(next(Perf.labels) == nil and select(2, Perf.Total()) == 0, "reset clears the numbers")
+    -- Combat mode: measures from the start of a fight to its end and reports then.
+    out = capturePrint(function()
+        SlashCmdList.BOROMETER("perf combat")
+        assert(Perf.combat and not Perf.on, "armed, not measuring yet")
+        S.fire("PLAYER_REGEN_DISABLED")
+        assert(Perf.on, "measuring in the fight")
+        S.fire("PERF_REPORT")
+        S.fire("PLAYER_REGEN_ENABLED")
+    end)
+    text = table.concat(out, "\n")
+    assert(not Perf.on and text:find("PERF_REPORT") and text:find("ms/s"), "report after the fight")
+    capturePrint(function() SlashCmdList.BOROMETER("perf combat") end)
+    assert(not Perf.combat, "combat mode off again")
+    S.fire("PLAYER_REGEN_DISABLED")
+    assert(not Perf.on, "no measuring once it is off")
+    S.fire("PLAYER_REGEN_ENABLED")
+    ns.Events:Unregister("PERF_REPORT", owner)
+    -- Blizzard's counters are only read where the client has them.
+    S.cvars.scriptProfile = "1"
+    local cpu = 100
+    UpdateAddOnCPUUsage = function() cpu = cpu + 25 end
+    GetAddOnCPUUsage = function(name) assert(name == "BoroUI") return cpu end
+    C_AddOnProfiler = { IsEnabled = function() return true end,
+        GetAddOnMetric = function(name, metric) assert(name == "BoroUI") return metric + 0.5 end }
+    Enum.AddOnProfilerMetric = { SessionAverageTime = 0, RecentAverageTime = 1, EncounterAverageTime = 2, PeakTime = 4 }
+    out = capturePrint(function() Perf.Start() Perf.Stop() Perf.Report() end)
+    text = table.concat(out, "\n")
+    assert(text:find("scriptProfile") and text:find("25.0 ms"), "Blizzard's CPU counter: " .. text)
+    assert(text:find("1.500") and text:find("4.500"), "Blizzard's addon profiler values")
+    S.cvars.scriptProfile, UpdateAddOnCPUUsage, GetAddOnCPUUsage, C_AddOnProfiler = nil, nil, nil, nil
+    -- Help and the page "Werkzeuge" know the command; the help names what the code does.
+    out = capturePrint(function() SlashCmdList.BOROMETER("help") end)
+    text = table.concat(out, "\n")
+    for _, word in ipairs({ "/boro perf", "/boro layouts", "/boro welcome", "/boro ids", "/boro version", "/boro map", "0.3%-1" }) do
+        assert(text:find(word), "help names " .. word)
+    end
+    assert(not text:find("1.15", 1, true), "the old scale range is gone")
+    local found
+    for _, c2 in ipairs(ns.ToolsPage.COMMANDS) do if c2[1]:find("/boro perf", 1, true) then found = true end end
+    assert(found, "command list has /boro perf")
+    local P = ns.ToolsPage
+    assert(P.diag and P.diag["perf toggle"] and P.diag["perf combat"], "diagnosis buttons for the profiler")
+    capturePrint(function()
+        P.diag["perf toggle"].scripts.OnClick(P.diag["perf toggle"])
+        assert(Perf.on, "the button starts measuring")
+        P.diag["perf toggle"].scripts.OnClick(P.diag["perf toggle"])
+        assert(not Perf.on, "the second click stops")
+    end)
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

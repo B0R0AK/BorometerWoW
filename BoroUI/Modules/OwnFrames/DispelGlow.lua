@@ -382,3 +382,9 @@ end
 
 M._holders = holders  -- tests
 M._compact = compact
+
+-- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+ns.Perf:Site("Auren", "DispelGlow-Knopf", function() return build end, function(fn) build = fn end)
+ns.Perf:Site("Auren", "DispelGlow-Kachel", function() return attach end, function(fn) attach = fn end)
+ns.Perf:Field("Auren", "DispelGlow.Refresh", M, "Refresh")
+ns.Perf:Field("Auren", "DispelGlow.Apply", M, "Apply")

@@ -16,6 +16,8 @@ Core\Events.lua
 Core\Scheduler.lua
 Core\Pool.lua
 Core\Combat.lua
+Core\Perf.lua
+Core\PerfReport.lua
 Core\Config.lua
 Core\Profiles.lua
 Core\Locale.lua

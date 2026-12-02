@@ -387,3 +387,6 @@ function M.PendingLayout() return pendingLayout end
 function M:OnDisable()
     ns.Debug.Print("QuestTracker: Ausschalten wirkt nach /reload.")
 end
+
+-- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+ns.Perf:Site("Tracker", "Tracker-Layout", function() return layout end, function(fn) layout = fn end)

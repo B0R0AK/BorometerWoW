@@ -88,3 +88,7 @@ end
 
 
 Skin._byName = function(name) return byName[name] end  -- tests
+
+-- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+ns.Perf.Tag(Skin, "Skins")
+ns.Perf:Site("Skins", "Skin anwenden", function() return run end, function(fn) run = fn end)
