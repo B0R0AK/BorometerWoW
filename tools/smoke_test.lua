@@ -3910,6 +3910,227 @@ test("quest tracker rows: rank order, ready state, counter right, track under th
     C_SuperTrack = nil
 end)
 
+-- Quest tracker, code review 02.12.2026 (Teil 0) ---------------------------------------------------
+local function questStubs()
+    C_QuestLog.GetNumQuestWatches = function() return 2 end
+    C_QuestLog.GetQuestIDForQuestWatchIndex = function(i) return 100 + i end
+    C_QuestLog.GetLogIndexForQuestID = function(id) return id - 100 end
+    C_QuestLog.GetInfo = function(i) return { title = "Quest " .. i, level = 7 } end
+    C_QuestLog.ReadyForTurnIn = function() return false end
+    C_QuestLog.GetQuestObjectives = function() return { { text = "0/5 Peons", finished = false } } end
+    GetQuestLogSpecialItemInfo = function(i) if i == 1 then return "item:1", 134400 end end
+end
+
+test("quest tracker items: scaled with the tracker, cooldown follows BAG_UPDATE_COOLDOWN (secret values pass through)", function()
+    local QT, R, I = ns.QuestTrackerModule, ns.QuestTrackerRows, ns.QuestTrackerItems
+    local f = BorometerQuestTracker
+    questStubs()
+    GetQuestLogSpecialItemInfo = function(i) if i == 2 then return "item:2", 134400 end end
+    function f:GetRight() return 800 end
+    function f:GetTop() return 600 end
+    f.effScale = 2
+    QT:Apply()
+    local b = I.list[1]
+    assert(b:IsShown() and b.questID == 102 and b:GetAttribute("item") == "item:2", "button of the second quest")
+    assert(not I.list[2] or not I.list[2]:IsShown(), "one button only")
+    -- The button carries the tracker's scale, so offsets in the tracker's units are right.
+    assert(b.scale == 2, "button scaled like the tracker")
+    local p, r2 = b.points[1], R.rows[2]
+    assert(p[1] == "TOPRIGHT" and p[2] == UIParent and p[3] == "BOTTOMLEFT", "absolute at UIParent")
+    assert(p[4] == 800 - R.PAD, "right edge inside the card")
+    local rowY = r2.points[1][5]
+    assert(p[5] <= 600 + rowY and p[5] > 600 + rowY - 20, "beside the title of its quest")
+    f.effScale = 1
+    QT:Apply()
+    assert(b.scale == 1, "scale follows")
+    -- Cooldown.
+    local cd = { 10, 30, 1 }
+    GetQuestLogSpecialItemCooldown = function(i) assert(i == 2) return cd[1], cd[2], cd[3] end
+    S.fire("BAG_UPDATE_COOLDOWN")
+    assert(b.cooldown.cd and b.cooldown.cd[1] == 10 and b.cooldown.cd[2] == 30, "cooldown on the swipe")
+    cd = { 0, 0, 1 }
+    S.fire("BAG_UPDATE_COOLDOWN")
+    assert(b.cooldown.cd == nil, "cooldown over: swipe cleared")
+    cd = { S.secret("start", "number"), S.secret("dur", "number"), S.secret("enable", "number") }
+    I.Cooldowns()
+    assert(issecretvalue(b.cooldown.cd[1]) and issecretvalue(b.cooldown.cd[2]), "secret cooldown handed on untouched")
+    GetQuestLogSpecialItemCooldown = nil
+end)
+
+test("quest tracker items in combat: hidden before the lockdown with 'Ausblenden', rows frozen while a button shows", function()
+    local QT, R, I = ns.QuestTrackerModule, ns.QuestTrackerRows, ns.QuestTrackerItems
+    local o = ns.Config:Get("questtracker")
+    local f = BorometerQuestTracker
+    questStubs()
+    GetQuestLogSpecialItemInfo = function(i) if i == 2 then return "item:2", 134400 end end
+    local count = "0/5"
+    C_QuestLog.GetQuestObjectives = function() return { { text = count .. " Peons", finished = false } } end
+    QT:Apply()
+    local b, r1, r2 = I.list[1], R.rows[1], R.rows[2]
+    S.protect(b)  -- from here every protected call in combat raises
+    assert(b:IsShown() and r2.questID == 102)
+    local y2, bp, h = r2.points[1][5], b.points[1], f.h
+    -- A fight: the list changes (101 leaves, 103 comes), an objective advances.
+    S.fire("PLAYER_REGEN_DISABLED")
+    S.inCombat = true
+    assert(b:IsShown() and b:GetAlpha() == 1, "'Normal': the button stays")
+    C_QuestLog.GetQuestIDForQuestWatchIndex = function(i) return 101 + i end
+    C_QuestLog.GetLogIndexForQuestID = function(id) if id ~= 101 then return id - 100 end end
+    count = "4/5"
+    QT:Apply()
+    assert(r2:IsShown() and r2.questID == 102 and r2.points[1][5] == y2, "the row with the button stays in its place")
+    assert(b:IsShown() and b.points[1] == bp and b.questID == 102, "the button still stands beside its quest")
+    assert(r2.objs[1].count.text == "4/5", "text follows in combat")
+    assert(not r1:IsShown(), "a quest that left the log loses its row")
+    for _, r in ipairs(R.rows) do assert(not (r:IsShown() and r.questID == 103), "new quests wait for the end") end
+    assert(QT.PendingLayout(), "layout owed")
+    -- Folding waits too: no button over an empty tracker.
+    QT.toggle.scripts.OnClick(QT.toggle)
+    assert(o.collapsed and r2:IsShown() and f.h == h, "folding waits for the end of the fight")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(not b:IsShown() and not r2:IsShown() and f.h == 28, "folded after the fight, button gone")
+    o.collapsed = false
+    QT:Apply()
+    assert(R.rows[1].questID == 102 and R.rows[2].questID == 103 and b:IsShown() and b.questID == 102, "caught up")
+    assert(b.points[1][5] > bp[5], "button moved up with its quest")
+    -- "Ausblenden": hidden before the lockdown, not only transparent; back after the fight.
+    o.combat = "hide"
+    S.fire("PLAYER_REGEN_DISABLED")
+    assert(not b:IsShown(), "hidden before the lockdown: an invisible button takes no click")
+    S.inCombat = true
+    QT:Apply()  -- a free layout in combat touches no protected button (it would raise)
+    assert(not b:IsShown() and f:GetAlpha() == 0, "tracker invisible in combat")
+    assert(R.rows[1]:IsShown() and not R.rows[1].hasItem, "rows laid out without buttons")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(b:IsShown() and b:GetAlpha() == 1 and f:GetAlpha() == 1, "back after the fight")
+    -- "Abdunkeln": the button fades with the tracker and stays usable.
+    o.combat = "fade"
+    S.fire("PLAYER_REGEN_DISABLED")
+    assert(b:IsShown() and b:GetAlpha() == o.combatAlpha, "faded with the tracker")
+    S.fire("PLAYER_REGEN_ENABLED")
+    o.combat = "show"
+    questStubs()
+    QT:Apply()
+end)
+
+test("quest tracker: '+N weitere' at the highest height, zone events, throttled layout after a move", function()
+    local QT, R = ns.QuestTrackerModule, ns.QuestTrackerRows
+    local o = ns.Config:Get("questtracker")
+    local f = BorometerQuestTracker
+    questStubs()
+    C_QuestLog.GetNumQuestWatches = function() return 5 end
+    local calls = 0
+    local get = C_QuestLog.GetQuestIDForQuestWatchIndex
+    C_QuestLog.GetQuestIDForQuestWatchIndex = function(i) calls = calls + 1 return get(i) end
+    local maxH = o.maxHeight
+    QT:Apply()
+    assert(calls == 5, "the watch list is read once per layout: " .. calls)
+    assert(not R.notes[1] or not R.notes[1]:IsShown(), "room for all: no note")
+    local full = f.h
+    o.maxHeight = 100
+    QT:Apply()
+    local shown = 0
+    for _, r in ipairs(R.rows) do if r:IsShown() then shown = shown + 1 end end
+    assert(shown > 0 and shown < 5, "cut at the highest height: " .. shown)
+    local n = R.notes[1]
+    assert(n and n:IsShown() and n.text.text == ns.L("+%d weitere"):format(5 - shown), "what is left out is counted")
+    assert(n.points[1][5] < R.rows[shown].points[1][5], "note under the last quest")
+    assert(f.h < full, "shorter than the full list")
+    o.maxHeight = maxH
+    QT:Apply()
+    assert(not n:IsShown(), "note gone with room")
+    -- Zone events reach the layout through the throttle, as does a new place.
+    S.runTimers()
+    local function pending()
+        local c, zero = 0, 0
+        for _, t in ipairs(S.timers) do
+            if not t.cancelled then c = c + 1 if t[1] == 0 then zero = zero + 1 end end
+        end
+        return c, zero
+    end
+    local base = pending()
+    for _, e in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }) do
+        local seen = false
+        C_QuestLog.GetNumQuestWatches = function() seen = true return 2 end
+        S.fire(e)
+        S.runTimers()
+        assert(seen, e .. " lays the tracker out")
+    end
+    base = pending()
+    f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -40, -260)
+    f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -41, -260)
+    local c, zero = pending()
+    assert(c == base + 1 and zero == 0, "a move asks for one throttled layout, no timer of its own")
+    S.runTimers()
+    questStubs()
+    QT:Apply()
+end)
+
+test("quest tracker: the top edge stays when the tracker folds or its height changes", function()
+    local QT, Mover = ns.QuestTrackerModule, ns.Mover
+    local o = ns.Config:Get("questtracker")
+    local f = BorometerQuestTracker
+    local movers = ns.Config:Get("movers")
+    local before = movers.QuestTracker
+    questStubs()
+    -- A place saved by the centre (moved before this fix): it becomes the same place by the top.
+    o.collapsed = false
+    movers.QuestTracker = nil
+    QT:Apply()
+    local h = f.h
+    assert(h > 28)
+    movers.QuestTracker = { "CENTER", "CENTER", 100, 50, 2 }
+    QT:Apply()
+    local pos = movers.QuestTracker
+    assert(pos[1] == "TOP" and pos[2] == "CENTER" and pos[3] == 100 and pos[4] == 50 + h / 2,
+        "centre place turned into the top edge at the same spot")
+    local top = pos[4]
+    local function anchoredTop()
+        local p = f.points[#f.points]
+        return p[1] == "TOP" and p[3] == "CENTER" and p[5] == top
+    end
+    assert(anchoredTop(), "anchored by the top edge")
+    o.collapsed = true
+    QT:Apply()
+    assert(f.h == 28 and movers.QuestTracker[4] == top and anchoredTop(), "folded: head stays where it was")
+    o.collapsed = false
+    QT:Apply()
+    assert(f.h == h and movers.QuestTracker[4] == top and anchoredTop(), "unfolded: same top")
+    C_QuestLog.GetNumQuestWatches = function() return 1 end
+    QT:Apply()
+    assert(f.h < h and movers.QuestTracker[4] == top and anchoredTop(), "fewer quests: shrinks downward")
+    -- A move in the move mode saves the top edge, the handle still covers the visible card.
+    Mover:SetUnlocked(true)
+    local ov = Mover._overlay("QuestTracker")
+    local oldUC = UIParent.GetCenter
+    function UIParent:GetCenter() return 400, 300 end
+    function ov:GetCenter() return 500, 400 end
+    Mover.Select(ov)
+    assert(Mover.MoveSelectedTo(100, 100), "moved")
+    pos = movers.QuestTracker
+    assert(pos[1] == "TOP" and pos[3] == 100 and pos[4] == 100 + f.h / 2, "saved by the top edge")
+    function f:GetCenter() return 500, 400 end
+    Mover.Select(nil)
+    Mover:SetUnlocked(false)
+    Mover:SetUnlocked(true)
+    assert(ov.h == f.h and ov.w == f.w, "handle as large as the visible tracker: " .. tostring(ov.h))
+    o.collapsed = true
+    QT:Apply()
+    Mover:SetUnlocked(false)
+    Mover:SetUnlocked(true)
+    assert(ov.h < 100 and f.h == 28, "folded: the handle covers the head only")
+    o.collapsed = false
+    Mover:SetUnlocked(false)
+    ov.GetCenter, f.GetCenter = nil, nil
+    UIParent.GetCenter = oldUC
+    movers.QuestTracker = before
+    questStubs()
+    QT:Apply()
+    S.runTimers()
+end)
+
 test("holders: Blizzard frames in Borometer frames (base methods, re-placed, scaled), custom skins", function()
     local bf = BuffFrame or CreateFrame("Frame", "BuffFrame")
     BuffFrame = bf

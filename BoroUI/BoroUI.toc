@@ -94,7 +94,10 @@ Modules\DamageMeterSkin\Visibility.lua
 Modules\UIScale\UIScale.lua
 Modules\WindowMover\WindowMover.lua
 Modules\ActionBars\ActionBars.lua
+Modules\QuestTracker\Data.lua
+Modules\QuestTracker\Items.lua
 Modules\QuestTracker\Rows.lua
+Modules\QuestTracker\Heads.lua
 Modules\QuestTracker\QuestTracker.lua
 Modules\Auras\DispelLook.lua
 Modules\OwnFrames\OwnFrames.lua

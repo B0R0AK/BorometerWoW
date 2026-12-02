@@ -13,7 +13,7 @@ local L = ns.L
 -- States: a 3 px edge on the left (Zustandskanten-Regel) in gold for the selected quest, in amber
 -- for "ready to turn in" (an open action); the hover lifts the row with a wash. Fixed line heights
 -- per density; quests are further apart than objectives. Section heads (ash capitals with a
--- hairline, like the group heads of the former menu) are ready for later groupings.
+-- hairline, like the group heads of the former menu) and the quiet note lines are in Heads.lua.
 local R = {}
 ns.QuestTrackerRows = R
 local Theme = ns.Theme
@@ -246,6 +246,7 @@ function R.Quest(r, q, o, ctx)
     local selected = ctx.tracked == id
     local folded = o.folded[id]
     r.questID, r.selected, r.trimmed = id, selected, not wrap
+    r.kind, r.hasItem = q.kind or "quest", ctx.item or false
     for _, l in ipairs(r.objs) do hideObjective(l) end
 
     -- State edge: gold for the selection, amber for "ready to turn in".
@@ -331,32 +332,4 @@ function R.Quest(r, q, o, ctx)
         P.r = nil
     end
     return -y + d.top
-end
-
--- Section head: ash capitals with a hairline to the right edge (unused until a grouping comes).
-function R.Head(i, parent, text, o, width)
-    local h = R.heads[i]
-    if not h then
-        h = CreateFrame("Frame", nil, parent)
-        h.text = Theme:Text(h, Theme.fs.micro, C.dimmer, "labelBold")
-        h.text:SetPoint("LEFT", h, "LEFT", R.PAD, 0)
-        h.line = h:CreateTexture(nil, "BORDER")
-        h.line:SetTexture(Theme.bar)
-        local c = C.hair
-        h.line:SetVertexColor(c[1], c[2], c[3], c[4])
-        Theme:PixelLine(h.line, true)
-        h.line:SetPoint("LEFT", h.text, "RIGHT", 8, 0)
-        h.line:SetPoint("RIGHT", h, "RIGHT", -R.PAD, 0)
-        R.heads[i] = h
-    end
-    local d = R.Density(o)
-    h:SetSize(width, Theme.fs.micro + d.head)
-    h.text:SetText(tostring(text):upper())
-    h:Show()
-    return h, Theme.fs.micro + d.head
-end
-
-function R.HideAll()
-    for _, r in ipairs(R.rows) do r:Hide() end
-    for _, h in ipairs(R.heads) do h:Hide() end
 end

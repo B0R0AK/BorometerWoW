@@ -106,6 +106,7 @@ function widget:SetShadowOffset(x, y) self.shadow = { x, y } end
 function widget:SetShadowColor(r, g, b, a) self.shadowColor = { r, g, b, a } end
 function widget:SetSpriteSheetCell(cell) self.cell = cell end
 function widget:SetCooldown(start, dur) self.cd = { start, dur } end
+function widget:Clear() self.cd = nil end
 function widget:SetSwipeColor(r, g, b, a) self.swipe = { r, g, b, a } end
 function widget:SetAtlas(a) self.atlas = a end
 function widget:SetStatusBarTexture(t) self.barTexture = t end
@@ -158,6 +159,8 @@ local function protect(f)
         end
     end
 end
+S.protect = protect  -- tests: a secure button of a module, guarded like in the client
+
 function S.headerUpdate(h)
     local units, filter = {}, h.attr.groupFilter
     if #S.roster > 0 and h.attr.showRaid then

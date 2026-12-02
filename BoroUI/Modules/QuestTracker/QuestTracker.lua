@@ -2,9 +2,9 @@ local _, ns = ...
 local L = ns.L
 
 -- Borometer's own quest tracker (wish 30.11.2026: own tracker, Blizzard's hidden). It lists the
--- watched quests (C_QuestLog watch list). Quest items get secure buttons (SecureActionButtonTemplate,
--- type "item"): created and placed out of combat only; a layout change in combat waits for its end
--- (text updates do not). Blizzard's tracker (quests, achievements, scenarios, world quests) is
+-- watched quests (C_QuestLog watch list, Data.lua). Quest items get secure buttons (Items.lua):
+-- created and placed out of combat only; while one shows in combat the rows keep their places
+-- (frozenLayout), text updates go on. Blizzard's tracker (quests, achievements, scenarios, world quests) is
 -- hidden while this one is on; switch it off to get Blizzard's back (after /reload). Quest data is
 -- not secret.
 --
@@ -50,81 +50,12 @@ local HEAD = 28   -- height of the head band
 local PAD = 10    -- inner side padding
 
 local frame, content, card, cardPlate, band, bandLine, head, countText, glyph
-local items = {}
 local pendingLayout = false
 local inCombat = false
-local Rows = ns.QuestTrackerRows
+local Rows, Data, Items = ns.QuestTrackerRows, ns.QuestTrackerData, ns.QuestTrackerItems
 
--- Secure item buttons: only out of combat.
-local function itemButton(i)
-    local b = items[i]
-    if not b then
-        -- Parent UIParent, no anchor on the tracker: a protected child or anchor would make the
-        -- tracker itself protected, and showing or resizing it in combat would be blocked.
-        b = CreateFrame("Button", "BorometerQuestItem" .. i, UIParent, "SecureActionButtonTemplate")
-        b:SetFrameStrata("MEDIUM")
-        b:SetSize(22, 22)
-        b:RegisterForClicks("AnyUp", "AnyDown")
-        b:SetAttribute("type", "item")
-        b.icon = b:CreateTexture(nil, "ARTWORK")
-        b.icon:SetPoint("TOPLEFT", 1, -1)
-        b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
-        b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        Theme:Plate(b, { radius = Theme.radius.control, fill = C.pitch, ring = C.hairStrong, keepRing = true, inset = -1 })
-        b.cooldown = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
-        b.cooldown:SetAllPoints(b.icon)
-        b:SetScript("OnEnter", function(self)
-            if self.link then
-                GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-                GameTooltip:SetHyperlink(self.link)
-                GameTooltip:Show()
-            end
-        end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        items[i] = b
-    end
-    return b
-end
-
--- Data -------------------------------------------------------------------------------------------
 local function superTracked()
     return C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID() or nil
-end
-
-local function watched()
-    local out = {}
-    local n = C_QuestLog and C_QuestLog.GetNumQuestWatches and C_QuestLog.GetNumQuestWatches() or 0
-    for i = 1, n do
-        local id = C_QuestLog.GetQuestIDForQuestWatchIndex(i)
-        if id then out[#out + 1] = id end
-    end
-    return out
-end
-
--- The watched quests with their log info, filtered and sorted by the settings.
-local function quests()
-    local o, out = cfg(), {}
-    for n, id in ipairs(watched()) do
-        local index = C_QuestLog.GetLogIndexForQuestID(id)
-        local info = index and C_QuestLog.GetInfo(index)
-        if info and not (o.onlyZone and info.isOnMap == false) then
-            local q = { id = id, index = index, info = info, order = n, level = info.level or 0 }
-            if o.sort == "distance" and C_QuestLog.GetDistanceSqToQuest then
-                q.dist = C_QuestLog.GetDistanceSqToQuest(id) or math.huge
-            end
-            out[#out + 1] = q
-        end
-    end
-    if o.sort == "level" then
-        table.sort(out, function(a, b) if a.level ~= b.level then return a.level < b.level end return a.order < b.order end)
-    elseif o.sort == "distance" then
-        table.sort(out, function(a, b)
-            local da, db = a.dist or math.huge, b.dist or math.huge
-            if da ~= db then return da < db end
-            return a.order < b.order
-        end)
-    end
-    return out
 end
 
 -- Questie brings its own tracker; both on the screen lay over each other (tested 30.11.2026).
@@ -169,36 +100,41 @@ function M.Sections(list)
     return ONE
 end
 
--- The quest item beside the title: a secure button placed absolutely (out of combat only).
+-- The quest item beside the title (Items.lua): a secure button, placed out of combat only.
 local function itemOf(q, combat)
-    if combat or type(GetQuestLogSpecialItemInfo) ~= "function" then return nil end
+    if combat or q.kind ~= "quest" or type(GetQuestLogSpecialItemInfo) ~= "function" then return nil end
     return GetQuestLogSpecialItemInfo(q.index)
-end
-
-local function placeItem(n, q, link, icon, rowTop, lineH)
-    n = n + 1
-    local b = itemButton(n)
-    b.link = link
-    b:SetAttribute("item", link)
-    b.icon:SetTexture(icon)
-    b:ClearAllPoints()
-    local right, ftop = frame:GetRight(), frame:GetTop()
-    if right and ftop then
-        b:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", right - Rows.PAD,
-            ftop + rowTop - math.max(0, math.floor((lineH - Rows.ITEM) / 2)))
-        b:SetAlpha(combatAlpha())
-        b:Show()
-    end
-    if type(GetQuestLogSpecialItemCooldown) == "function" then
-        local start, dur, enable = GetQuestLogSpecialItemCooldown(q.index)
-        if start and dur and enable and enable ~= 0 then b.cooldown:SetCooldown(start, dur) end
-    end
-    return n
 end
 
 local ctx = {}
 
+-- Paints quest q into row r; returns the row's height.
+local function paint(r, q, o, hasItem)
+    ctx.ready = C_QuestLog.ReadyForTurnIn and C_QuestLog.ReadyForTurnIn(q.id) or false
+    ctx.item = hasItem
+    ctx.objectives = (not ctx.ready and not o.folded[q.id]) and C_QuestLog.GetQuestObjectives(q.id) or nil
+    return Rows.Quest(r, q, o, ctx)
+end
+
 -- Layout -------------------------------------------------------------------------------------------
+-- In combat with a quest item button on the screen the rows stay where they are (the buttons are
+-- protected and cannot follow): every row is painted again in its place and clipped to its
+-- height, a quest that left the log loses its row, new quests wait for the end of the fight.
+-- Folding the tracker waits as well. Without a visible button the layout is free in combat too.
+local function frozenLayout(o)
+    for _, r in ipairs(Rows.rows) do
+        if r:IsShown() and r.questID then
+            local q = Data.Entry(0, r.questID, r.kind)
+            if Data.Refresh(q) then
+                r:SetClipsChildren(true)
+                paint(r, q, o, r.hasItem)
+            else
+                r:Hide()
+            end
+        end
+    end
+end
+
 local function layout()
     if not frame then return end
     local o = cfg()
@@ -208,26 +144,30 @@ local function layout()
         return
     end
     local width = o.width
+    ctx.tracked = superTracked()
+    ctx.width = width - 4
+    if combat and Items.AnyShown() then
+        frozenLayout(o)
+        frame:SetAlpha(combatAlpha())
+        pendingLayout = true
+        return
+    end
     frame:SetWidth(width)
     content:SetWidth(width)
     Rows.HideAll()
-    if not combat then for _, b in ipairs(items) do b:Hide() end end
 
-    local list = quests()
+    local list = Data.Quests(o)
     countText:SetText(("%d"):format(#list))
     glyph:SetText(o.collapsed and "+" or "–")
     paintCard()
 
     local d = Rows.Density(o)
     local y = -(HEAD + math.floor(d.questGap / 2) + 2)
-    local nr, nh, ni = 0, 0, 0
+    local nr, nh, ni, more = 0, 0, 0, 0
     local maxH = o.maxHeight
-    ctx.tracked = superTracked()
-    ctx.width = width - 4
     if not o.collapsed then
         for _, sec in ipairs(M.Sections(list)) do
-            if -y >= maxH then break end
-            if sec.head then
+            if sec.head and -y < maxH then
                 nh = nh + 1
                 local h, hh = Rows.Head(nh, content, sec.head, o, width)
                 h:ClearAllPoints()
@@ -235,30 +175,44 @@ local function layout()
                 y = y - hh
             end
             for _, q in ipairs(sec.quests) do
-                if -y >= maxH then break end
-                nr = nr + 1
-                local r = Rows.Row(nr, content)
-                ctx.ready = C_QuestLog.ReadyForTurnIn and C_QuestLog.ReadyForTurnIn(q.id) or false
-                local link, icon = itemOf(q, combat)
-                ctx.item = link ~= nil
-                ctx.objectives = (not ctx.ready and not o.folded[q.id]) and C_QuestLog.GetQuestObjectives(q.id) or nil
-                local h = Rows.Quest(r, q, o, ctx)
-                r:ClearAllPoints()
-                r:SetPoint("TOPLEFT", content, "TOPLEFT", 2, y)
-                r:SetPoint("RIGHT", content, "RIGHT", -2, 0)
-                r:SetHeight(h)
-                if link then ni = placeItem(ni, q, link, icon, y + r.titleTop, r.titleLine) end
-                -- Quests are further apart than objectives (the rhythm of the density).
-                y = y - h - d.questGap
+                if -y >= maxH then
+                    more = more + 1   -- the highest height is reached: counted, not drawn
+                else
+                    nr = nr + 1
+                    local r = Rows.Row(nr, content)
+                    r:SetClipsChildren(false)
+                    local link, icon = itemOf(q, combat)
+                    local h = paint(r, q, o, link ~= nil)
+                    r:ClearAllPoints()
+                    r:SetPoint("TOPLEFT", content, "TOPLEFT", 2, y)
+                    r:SetPoint("RIGHT", content, "RIGHT", -2, 0)
+                    r:SetHeight(h)
+                    if link then
+                        local iy = y + r.titleTop - math.max(0, math.floor((r.titleLine - Items.SIZE) / 2))
+                        if Items.Place(ni + 1, frame, q, link, icon, -Rows.PAD, iy, combatAlpha()) then ni = ni + 1 end
+                    end
+                    -- Quests are further apart than objectives (the rhythm of the density).
+                    y = y - h - d.questGap
+                end
             end
         end
+        if more > 0 then
+            local n, nh2 = Rows.Note(1, content, L("+%d weitere"):format(more), o, width)
+            n:ClearAllPoints()
+            n:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
+            y = y - nh2 - d.questGap
+        end
     end
+    if not combat then Items.HideFrom(ni + 1) end
     local height = math.max(HEAD, -y + 2)
     frame:SetHeight(o.collapsed and HEAD or height)
     content:SetHeight(height)
-    frame:SetShown(#list > 0 or #watched() > 0)
+    frame:SetShown(#list > 0 or Data.watchCount > 0)
     frame:SetAlpha(combatAlpha())
     pendingLayout = combat
+    -- A place saved by the centre becomes the same place by the top edge (Mover:PinTop), once the
+    -- tracker has its real height: from then on it grows and shrinks downward.
+    if not combat and #list > 0 then ns.Mover:PinTop("QuestTracker") end
 end
 M.Layout = layout
 
@@ -354,23 +308,35 @@ local function build()
     end)
     M.toggle = toggle  -- tests
     ns.Mover:Register(frame, "QuestTracker", { "TOPRIGHT", "TOPRIGHT", -40, -260 }, "Quest-Tracker")
-    -- Item buttons are placed absolutely; after a move they follow on the next layout.
-    hooksecurefunc(frame, "SetPoint", function() if not InCombatLockdown() then C_Timer.After(0, layout) end end)
+    -- The tracker's height changes with its quests: its place is kept by the top edge.
+    ns.Mover:KeepTop("QuestTracker")
+    -- Item buttons are placed absolutely; after a move or a new scale they follow on the next
+    -- layout (through the throttle: a drag sets the point many times).
+    hooksecurefunc(frame, "SetPoint", requestLayout)
+    hooksecurefunc(frame, "SetScale", requestLayout)
     frame:HookScript("OnHide", function()
-        if not InCombatLockdown() then for _, b in ipairs(items) do b:Hide() end end
+        if not InCombatLockdown() then Items.HideFrom(1) end
     end)
 end
 
 local EVENTS = { "QUEST_WATCH_LIST_CHANGED", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED",
-    "QUEST_TURNED_IN", "PLAYER_ENTERING_WORLD", "SUPER_TRACKING_CHANGED", "ZONE_CHANGED_NEW_AREA" }
+    "QUEST_TURNED_IN", "PLAYER_ENTERING_WORLD", "SUPER_TRACKING_CHANGED",
+    -- "Nur Quests der aktuellen Zone": the sub zone and indoors count too.
+    "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS" }
 
--- Combat: fade or hide (alpha only: no protected frame is shown or hidden).
+-- Combat: fade or hide. `on` comes with PLAYER_REGEN_DISABLED, which fires before the lockdown:
+-- with "Ausblenden" the item buttons are hidden there (alpha 0 would leave them clickable), with
+-- the other settings they only take the tracker's alpha. No protected call in combat.
 local function setCombat(on)
     inCombat = on
     if not frame then return end
     local a = combatAlpha()
     frame:SetAlpha(a)
-    for _, b in ipairs(items) do b:SetAlpha(a) end
+    if on and cfg().combat == "hide" and not InCombatLockdown() then
+        Items.HideFrom(1)
+    else
+        Items.SetAlpha(a)
+    end
 end
 
 function M:OnEnable()
@@ -379,9 +345,10 @@ function M:OnEnable()
     for _, e in ipairs(EVENTS) do ns.Events:Register(e, self, requestLayout) end
     ns.Events:Register("PLAYER_REGEN_ENABLED", self, function()
         setCombat(false)
-        if pendingLayout then layout() end
+        layout()  -- buttons hidden for the fight come back, a frozen layout catches up
     end)
     ns.Events:Register("PLAYER_REGEN_DISABLED", self, function() setCombat(true) end)
+    ns.Events:Register("BAG_UPDATE_COOLDOWN", self, Items.Cooldowns)
     ns.Events:Register("ADDON_LOADED", self, function(_, _, addon)
         if addon == "Blizzard_ObjectiveTracker" then hideBlizzard() end
     end)
@@ -391,6 +358,7 @@ end
 
 function M:IsActive() return frame ~= nil end
 M._setCombat = setCombat  -- tests
+function M.PendingLayout() return pendingLayout end
 
 function M:OnDisable()
     ns.Debug.Print("QuestTracker: Ausschalten wirkt nach /reload.")

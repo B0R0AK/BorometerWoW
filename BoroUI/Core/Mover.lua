@@ -141,7 +141,34 @@ local function save(entry, o)
     local ux, uy = UIParent:GetCenter()
     if not cx or not ux then return end
     local s = relScale(entry.frame)
+    if entry.top then
+        -- Saved by its top edge (Mover:KeepTop): the element sits on the overlay's centre.
+        ns.Config:Get("movers")[entry.id] = { "TOP", "CENTER", (cx - ux) / s,
+            (cy - uy) / s + (entry.frame:GetHeight() or 0) / 2, 2 }
+        return
+    end
     ns.Config:Get("movers")[entry.id] = { "CENTER", "CENTER", (cx - ux) / s, (cy - uy) / s, 2 }
+end
+
+-- Elements whose height changes while they stand (quest tracker; fault 02.12.2026: folding the
+-- tracker let its head jump to the middle of the former height, because a moved element is saved
+-- by its centre). KeepTop saves such an element by its top edge from then on, so it grows and
+-- shrinks downward. PinTop turns a place saved by the centre into the same place by the top edge,
+-- with the height the element has now (call it once the element has its real height; what stands
+-- on the screen does not move). Out of combat for protected elements (ns.Combat:Defer).
+function Mover:KeepTop(id)
+    local entry = registered[id]
+    if entry then entry.top = true end
+end
+function Mover:PinTop(id)
+    local entry = registered[id]
+    local pos = ns.Config:Get("movers")[id]
+    if not (entry and entry.top and pos and pos[1] == "CENTER" and pos[2] == "CENTER") then return false end
+    local h = entry.frame:GetHeight()
+    if type(h) ~= "number" or type(pos[4]) ~= "number" then return false end
+    ns.Config:Get("movers")[id] = { "TOP", "CENTER", pos[3], pos[4] + h / 2, pos[5] }
+    ns.Combat:Defer(apply, entry)
+    return true
 end
 
 local function place(o, entry)
