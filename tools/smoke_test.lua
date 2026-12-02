@@ -2527,6 +2527,46 @@ test("Minimap: page on the sheet, head with switch and tiles, areas by part of t
     BorometerSettings:Hide()
 end)
 
+-- A small page: head with the switch and its tiles, a few cards, no areas.
+local function smallPage(key, cards)
+    local St = ns.Settings
+    St:Open(key)
+    local f = St.Page(key)
+    assert(f.switch and f.switchHint, key .. ": main switch with its hint")
+    assert(not f.chips and #f.areas == 0, key .. ": no areas")
+    for _, t in ipairs(f.tiles) do
+        assert(t.title.text ~= "" and t.text.text ~= "" and not t.hot, key .. ": tile with title and sentence, not hot")
+    end
+    local seen = {}
+    for _, sec in ipairs(f.sections) do
+        assert(sec.visible, key .. ": every card shown")
+        if sec.head then seen[sec.head.text] = true end
+    end
+    for _, t in ipairs(cards) do assert(seen[t], key .. ": card " .. t) end
+    insideCards(f, key)
+    return f
+end
+
+test("Weltkarte: small page with the module's switch, a tile that opens the map, one card", function()
+    local f = smallPage("worldmap", { "On the map" })
+    local opened = false
+    local toggle = ToggleWorldMap
+    ToggleWorldMap = function() opened = true end
+    f.tiles.open.scripts.OnClick(f.tiles.open)
+    assert(opened and not BorometerSettings:IsShown(), "tile closes the settings and opens the map")
+    ToggleWorldMap = toggle
+    local hit = hitOn("worldmap", ns.L("Dungeoneingänge zeigen (Blizzards Kartensymbole)"))
+    assert(hit, "search finds the entrances")
+    local o = ns.Config:Get("worldmap")
+    -- Blizzard's map hands out an iterator over its pins (the test frame has none).
+    local map = rawget(_G, "WorldMapFrame")
+    if map then map.EnumeratePinsByTemplate = function() return function() end end end
+    hit.obj.scripts.OnClick(hit.obj)
+    assert(o.dungeons == false, "entrances off")
+    hit.obj.scripts.OnClick(hit.obj)
+    assert(o.dungeons == true, "entrances on again")
+end)
+
 test("settings widgets: buttons keep their ring on cards, no choice runs past its card", function()
     local UI = ns.UI
     local b = UI.Button(UIParent, "Zurücksetzen", 100)

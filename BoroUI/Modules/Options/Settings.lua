@@ -605,19 +605,6 @@ local function buildChat()
     return s.finish()
 end
 
--- World map (menu overhaul 01.12.2026: from "Fenster-Aussehen"), Modules/WorldMap/MapExtras.lua.
-local function buildWorldMap()
-    local s = sheet(CONTENT_W)
-    local function mapx() local m = ns:GetModule("MapExtras") if m then m:Apply() end end
-    s.section("Weltkarte", "Zusätze auf Blizzards Weltkarte")
-    s.check("Dungeoneingänge zeigen (Blizzards Kartensymbole)", cfgGet("worldmap", "dungeons"), cfgSet("worldmap", "dungeons"), mapx)
-    s.check("Angrenzende Gebiete an der Grenze beschriften (Klick öffnet sie)", cfgGet("worldmap", "neighbors"),
-        cfgSet("worldmap", "neighbors"), mapx)
-    s.note("Mit Leatrix Maps oder Leatrix Plus zeichnet BoroUI beides nicht selbst: Leatrix zeigt Eingänge und "
-        .. "Übergänge genauer. Blizzards eigene Eingangssymbole schaltest du auf der Weltkarte im Filtermenü oben rechts.")
-    return s.finish()
-end
-
 -- Borometer's own quest tracker (Modules/QuestTracker).
 local function buildQuestTracker()
     local s, f = sheet(CONTENT_W)
@@ -968,8 +955,9 @@ PAGES = {
         function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end,
         module = "Minimap", addons = { "SexyMap", "BasicMinimap", "ElvUI" },
         areaOf = function(id) return ns.MinimapOptions and ns.MinimapOptions.AreaOf(id) end },
-    { "worldmap", "Weltkarte", "Dungeon-Eingänge und Wege in andere Gebiete", buildWorldMap,
-        module = "MapExtras", addons = {} },
+    -- World map (redesign 02.12.2026): Options/WorldMapPage.lua.
+    { "worldmap", "Weltkarte", "Dungeon-Eingänge und Wege in andere Gebiete",
+        function() return ns.WorldMapPage and ns.WorldMapPage.Build() end, module = "MapExtras", addons = {} },
     { "questtracker", "Quest-Tracker", "Eigener Tracker und Blizzards Tracker", buildQuestTracker ,
         module = "QuestTracker", addons = { "Questie", "!KalielsTracker", "KalielsTracker" } },
     { "chat", "Chat", "Blizzards Chatfenster im BoroUI-Look", buildChat, module = "Skins", addons = {} },
