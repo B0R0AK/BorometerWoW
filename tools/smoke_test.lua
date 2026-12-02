@@ -6310,13 +6310,14 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     on("Dungeoneingänge zeigen (Blizzards Kartensymbole)", "worldmap")
     on("Größe der BoroUI-Fenster", "general")
     on("Quest- und Gesprächsfenster", "windows")
-    -- The tools page: cards stacked 12 apart, the first open, the others just their head.
+    -- The tools page: cards of an area stacked 12 apart, the first open, the others just their head.
     local open = ns.Config:Get("settingsopen").open
-    for _, k in ipairs({ "Rahmen verschieben", "Blizzard-Fenster ziehen", "Zauber-IDs", "Befehle" }) do open[k] = nil end
-    St:Open("tools")
+    for _, k in ipairs({ "move/BoroUIs Rahmen", "move/Blizzards Edit Mode", "move/Blizzard-Fenster ziehen" }) do open[k] = nil end
+    St:Open("tools", "move")
     local f = St.Page("tools")
-    local secs = f.sections
-    assert(#secs == 4, "four sections")
+    local secs = {}
+    for _, sec in ipairs(f.sections) do if sec.area == "move" and sec.card then secs[#secs + 1] = sec end end
+    assert(#secs == 3, "three cards in Rahmen und Fenster")
     local a, b = secs[1], secs[2]
     assert(a.open and a.card.h > a.headH and a.card.line.shown, "first card open, taller than its head")
     assert(not b.open and b.card.h == b.headH and not b.card.line.shown, "closed card is its head")
@@ -6326,7 +6327,7 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     assert(b.open and b.card.h > b.headH and f.h > h0, "unfolds, the page grows")
     b.btn.scripts.OnClick()
     assert(not b.open and f.h == h0, "folds again")
-    open["Blizzard-Fenster ziehen"] = nil
+    open["move/Blizzards Edit Mode"] = nil
     BorometerSettings:Hide()
 end)
 
@@ -9755,6 +9756,62 @@ test("Module: a row per module with sentence, state and a way to its page; filte
     local hit = hitOn("modules", L("Erfahrungsbalken"))
     St:GoTo(hit)
     assert(P.filter == "" and hit.obj:IsShown(), "search clears the filter and shows the row")
+    BorometerSettings:Hide()
+end)
+
+test("Werkzeuge: tiles for the two ways to arrange, resets ask first, the command list, diagnosis runs the commands", function()
+    local St, P, L = ns.Settings, ns.ToolsPage, ns.L
+    St:Open("tools")
+    local f = St.Page("tools")
+    assert(not f.switch, "no module switch")
+    local hot = 0
+    for _, t in ipairs(f.tiles) do
+        if t.hot then hot = hot + 1 end
+        assert(t.title.text ~= "" and t.text.text ~= "", "tile with title and sentence")
+    end
+    assert(f.tiles.move and f.tiles.editmode and f.tiles.editmode.macro and hot == 0, "move and Edit Mode tiles, none hot")
+    assert(#f.chips.chips == 2, "two areas")
+    for _, a in ipairs(P.AREAS) do
+        f.SetArea(a[1])
+        insideCards(f, "tools " .. a[1])
+    end
+    -- Resetting all places asks first and says what goes.
+    f.SetArea("move")
+    local reset0, resets = ns.Mover.ResetAll, 0
+    ns.Mover.ResetAll = function() resets = resets + 1 end
+    local b = P.resetPlaces
+    b.scripts.OnClick(b)
+    assert(b.armed and resets == 0, "first click asks")
+    assert(b.hintText.text == L("Noch einmal klicken: alle gemerkten Plätze dieses Profils gehen verloren."), "says what goes")
+    b.scripts.OnClick(b)
+    assert(resets == 1 and not b.armed, "second click resets")
+    assert(b.hintText.text == L("Jeder BoroUI-Rahmen geht an seinen Standardplatz"), "hint back")
+    ns.Mover.ResetAll = reset0
+    local fb = P.forgetPlaces
+    fb.scripts.OnClick(fb)
+    assert(fb.armed, "forgetting the windows' places asks")
+    leave(fb)
+    assert(not fb.armed, "called off")
+    -- The commands: every one listed, the new diagnosis commands too.
+    f.SetArea("help")
+    local listed = {}
+    for _, r in ipairs(P.commandList.rows) do listed[r.cmd.text] = r end
+    for _, c in ipairs({ "/boro layouts", "/boro meterlayout", "/boro help", "/rl", "/boro reset" }) do
+        assert(listed[c] and listed[c].what.text ~= "", "command listed: " .. c)
+    end
+    -- Diagnosis buttons run the commands.
+    local slash0, ran = SlashCmdList.BOROMETER, nil
+    SlashCmdList.BOROMETER = function(cmd) ran = cmd end
+    P.diag.layouts.scripts.OnClick(P.diag.layouts)
+    assert(ran == "layouts", "layouts ran")
+    P.diag.meterlayout.scripts.OnClick(P.diag.meterlayout)
+    assert(ran == "meterlayout", "meterlayout ran")
+    SlashCmdList.BOROMETER = slash0
+    -- The search finds a command and opens its area.
+    f.SetArea("move")
+    local hit = hitOn("tools", "/boro layouts")
+    St:GoTo(hit)
+    assert(f.area == "help" and hit.obj:IsShown(), "search opened Befehle und Diagnose")
     BorometerSettings:Hide()
 end)
 

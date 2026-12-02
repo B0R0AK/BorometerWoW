@@ -167,6 +167,7 @@ Modules\Options\LookPreview.lua
 Modules\Options\LookPage.lua
 Modules\Options\ProfilesPage.lua
 Modules\Options\ModulesPage.lua
+Modules\Options\ToolsPage.lua
 Modules\Options\AurasPage.lua
 Modules\Options\ActionBarsPage.lua
 Modules\Options\WorldMapPage.lua

@@ -3,8 +3,8 @@ local L = ns.L
 
 -- Borometer's settings window (wish 30.11.2026: one window, categories in a sidebar): left the
 -- wordmark and the pages, right the page with its head and a scrolling body. Pages are built on
--- first use; most pages are sheets with a head (Options/PageHead.lua) in files of their own, the
--- small ones are built here; a dialog that is not a sheet is embedded as a page (UI.Embed).
+-- first use; every page is a sheet with a head (Options/PageHead.lua) in a file of its own (since
+-- 02.12.2026 also the group "Grundlagen"); a dialog that is not a sheet is embedded (UI.Embed).
 -- /bm, the addon compartment, the minimap button and every /bm <page> open it.
 local Settings = {}
 ns.Settings = Settings
@@ -24,11 +24,7 @@ local navs, built = {}, {}
 -- Pages: key, sidebar label, hint under the title, builder (returns the page frame).
 local PAGES
 
-local function cfgGet(section, key) return function() return ns.Config:Get(section)[key] end end
-local function cfgSet(section, key) return function(v) ns.Config:Get(section)[key] = v end end
-local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
-
--- Layout helper for pages built here: rows top to bottom, each section a card.
+-- Open state of the cards (per profile, by area and title; not exported).
 ns.Config:Register("settingsopen", { open = {} })
 
 -- Section cards (redesign 01.12.2026, wish: "es sieht ziemlich wüst aus"): a section is a quiet
@@ -338,52 +334,6 @@ Settings.Sheet = sheet
 
 local CONTENT_W = W - RAIL - GAP - PAD * 2 - 14
 
--- Tools (menu overhaul 01.12.2026: before, all of it sat on "Allgemein"): moving BoroUI's frames,
--- dragging Blizzard's windows, spell IDs and the commands.
-local function buildTools()
-    local s, f = sheet(CONTENT_W)
-    local UI = ns.UI
-    s.section("Rahmen verschieben", "BoroUIs Rahmen; im Edit Mode lassen sie sich ebenso ziehen")
-    s.button("Rahmen verschieben", 170, function()
-        if ns.Hub then ns.Hub:ToggleMovers() end
-    end)
-    s.button("Positionen zurücksetzen", 190, function() ns.Mover:ResetAll() end, 180)
-    s.skip(34)
-    s.note("Klick auf einen Rahmen wählt ihn aus und öffnet seine Einstellungen daneben.")
-    -- The Edit Mode skin's switch lives here (redesign 02.12.2026): the skin list leads here.
-    local emStart = ns.Skin:IsEnabled("EditMode")
-    local em = s.check("Blizzards Edit Mode im BoroUI-Look", function() return ns.Skin:IsEnabled("EditMode") end,
-        function(v) ns.Skin:SetEnabled("EditMode", v) end)
-    em.Refresh0 = em.Refresh
-    function em:Refresh() self:Refresh0(ns.Skin:IsEnabled("EditMode") ~= emStart and L("nach /reload") or nil) end
-    -- Places per BoroUI profile or per Edit Mode layout (Core/MoverLayouts.lua).
-    s.row("Plätze merken", UI.Choice(f, { { "profile", "Je BoroUI-Profil" }, { "layout", "Je Edit-Mode-Layout" } },
-        function() return ns.MoverLayouts.Mode() end, function(v) ns.MoverLayouts:SetMode(v) end,
-        function() s.refresh() end))
-    s.note("Je Edit-Mode-Layout: BoroUI merkt die Plätze für jedes Layout von Blizzards Edit Mode einzeln "
-        .. "und wechselt sie mit dem Layout. Beim Umschalten geht nichts verloren, beide Stände bleiben gespeichert.")
-
-    -- Blizzard's windows (Modules/WindowMover): the same settings as /boro windows.
-    s.section("Blizzard-Fenster ziehen", "Charakter, Taschen, Weltkarte und andere Fenster mit der Maus verschieben")
-    s.row("Ziehen mit", UI.Choice(f, { { "none", "Maus allein" }, { "shift", "Umschalt" }, { "ctrl", "Strg" },
-        { "alt", "Alt" } }, cfgGet("windows", "modifier"), cfgSet("windows", "modifier"), function() s.refresh() end))
-    s.check("Ort der Fenster merken", cfgGet("windows", "remember"), cfgSet("windows", "remember"))
-    s.button("Gemerkte Orte löschen", 190, function()
-        local m = ns:GetModule("WindowMover")
-        if m and m.Reset then m:Reset() end
-    end)
-    s.skip(34)
-
-    s.section("Zauber-IDs", "Für die Filter von Zeitleisten, Färbung und Auren; /boro auras listet, was auf dir liegt")
-    s.check("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände)", cfgGet("spellids", "tooltips"), cfgSet("spellids", "tooltips"))
-
-    s.section("Befehle")
-    s.note("/boro öffnet dieses Fenster, /boro help listet alle Befehle, /rl lädt die Oberfläche neu.")
-    s.note("/boro unlock verschiebt BoroUIs Rahmen, /boro skin add gibt dem Fenster unter der Maus den BoroUI-Skin, "
-        .. "/boro module <Name> on|off schaltet ein Modul.")
-    return s.finish()
-end
-
 -- Pages in three groups (menu overhaul 01.12.2026, wish: "Funktionen passend sortieren"): the
 -- basics of BoroUI, BoroUI's displays (own frames and the Blizzard displays they dress), windows
 -- and Blizzard's parts. The keys stay what the slash commands, the movers (Core/Mover.lua) and
@@ -401,7 +351,9 @@ PAGES = {
         function() return ns.ProfilesPage and ns.ProfilesPage.Build() end },
     -- Modules (redesign 02.12.2026): Options/ModulesPage.lua.
     { "modules", "Module", "Teile von BoroUI an- und ausschalten", function() return ns.ModulesPage and ns.ModulesPage.Build() end },
-    { "tools", "Werkzeuge", "Rahmen verschieben, Fenster ziehen, Zauber-IDs, Befehle", buildTools },
+    -- Tools (redesign 02.12.2026): Options/ToolsPage.lua.
+    { "tools", "Werkzeuge", "Rahmen verschieben, Fenster ziehen, Zauber-IDs, Befehle",
+        function() return ns.ToolsPage and ns.ToolsPage.Build() end },
     { header = "Boroframes", icon = "bars" },
     -- "Boro Frames" (wish 02.12.2026, the same name in both languages): Options/OwnFramesPage.lua.
     { "ownframes", "Unitframes", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Gruppe, Raid, Boss",

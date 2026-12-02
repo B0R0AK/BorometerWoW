@@ -1,0 +1,175 @@
+local _, ns = ...
+local L = ns.L
+
+-- The page "Werkzeuge" (key "tools"; redesign 02.12.2026 like the other groups, wish: "dass jeder
+-- Button klar ist, was er macht"): the head has the two ways to arrange the screen as tiles
+-- (BoroUI's move mode, Blizzard's Edit Mode), then two areas. Rahmen und Fenster: BoroUI's frames
+-- (places per profile or per Edit Mode layout, back to the defaults after a question), Blizzard's
+-- Edit Mode in BoroUI's look, dragging Blizzard's windows. Befehle und Diagnose: spell IDs, every
+-- slash command as a quiet list (command bright, its meaning quiet), and buttons that run the
+-- diagnosis commands (their output goes to the chat).
+local P = {}
+ns.ToolsPage = P
+
+P.AREAS = { { "move", "Rahmen und Fenster" }, { "help", "Befehle und Diagnose" } }
+P.area = "move"
+
+local function cfgGet(section, key) return function() return ns.Config:Get(section)[key] end end
+local function cfgSet(section, key) return function(v) ns.Config:Get(section)[key] = v end end
+
+-- Runs a /boro command as typed (the diagnosis buttons), so the page and the chat stay one thing.
+function P.Run(cmd)
+    if SlashCmdList and SlashCmdList.BOROMETER then SlashCmdList.BOROMETER(cmd) end
+end
+
+-- Every command of Core/Slash.lua: command, meaning.
+P.COMMANDS = {
+    { "/boro", "Dieses Fenster öffnen oder schließen" },
+    { "/boro help", "Alle Befehle im Chat" },
+    { "/rl", "Oberfläche neu laden (wie /reload)" },
+    { "/boro meter · xp · minimap · frames · skins", "Die Seite gleich öffnen" },
+    { "/boro unlock", "Rahmen verschieben an und aus" },
+    { "/boro scale <0.3–1 | auto | off>", "Skalierung; auto pixelgenau, off Blizzards Regler" },
+    { "/boro module <Name> on | off", "Ein Modul schalten; /boro modules listet sie" },
+    { "/boro skin add", "Das Fenster unter der Maus bekommt den BoroUI-Skin" },
+    { "/boro skin remove <Name>", "Ein so hinzugefügtes Fenster vergessen" },
+    { "/boro skin <Name> on | off", "Einen Skin schalten (nach /reload)" },
+    { "/boro windows reset", "Gemerkte Orte der Blizzard-Fenster löschen" },
+    { "/boro windows mod <none | shift | ctrl | alt>", "Taste zum Ziehen der Blizzard-Fenster" },
+    { "/boro auras [target | focus | party1]", "Auren mit ihrer ID im Chat" },
+    { "/boro ids", "Was beim letzten Tooltip geschah" },
+    { "/boro bars [test all | spell | mine | off]", "Buff-Zeitleisten und Färbung prüfen" },
+    { "/boro layouts", "Plätze je Edit-Mode-Layout auflisten" },
+    { "/boro meterlayout", "Blizzards Meter-Werte im aktiven Layout" },
+    { "/boro minimap debug | pins", "Maße der Minimap, Addon-Markierungen" },
+    { "/boro tray", "Inhalt der Addon-Tasche" },
+    { "/boro map", "Zusätze der Weltkarte prüfen" },
+    { "/boro welcome", "Das Willkommen-Fenster mit den Basisprofilen" },
+    { "/boro version", "Build von BoroUI" },
+    { "/boro resetpos", "Alle Plätze zurücksetzen (ohne Rückfrage)" },
+    { "/boro reset", "Profil zurücksetzen, lädt neu (ohne Rückfrage)" },
+}
+
+-- Diagnosis buttons: label, command, hint.
+P.DIAGNOSIS = {
+    { "Plätze je Layout prüfen", "layouts", "Welche Plätze BoroUI für welches Edit-Mode-Layout hat" },
+    { "Meter-Layout prüfen", "meterlayout", "Blizzards Meter-Einstellungen im aktiven Layout" },
+    { "Buff-Leisten prüfen", "bars", "Zeitleisten und Färbung durch Buffs an den Einheitenfenstern" },
+    { "Minimap prüfen", "minimap debug", "Maße und Form der Minimap" },
+    { "Addon-Tasche auflisten", "tray", "Welche Knöpfe in der Addon-Tasche liegen" },
+    { "Einstellungsfenster prüfen", "settings debug", "Scrollstand und Maße dieses Fensters" },
+}
+
+-- A button that asks first: the hint beside it says what goes while it is armed.
+local function guarded(s, label, w, hint, question, warning, action)
+    local b
+    b = s.action(label, w, hint, function()
+        if b.confirm.Click() then return end
+        b.confirm.Arm(L(question), action, L(warning))
+    end)
+    b.confirm = ns.DesignKit.Confirm(b, label, 6, b.hintText)
+    return b
+end
+
+local CMD_W, LINE = 272, 22
+
+-- The commands as a quiet two-column list.
+local function commandList(s, f)
+    local Theme = ns.Theme
+    local C = Theme.color
+    local box = CreateFrame("Frame", nil, f)
+    box:SetSize(s.inner, #P.COMMANDS * LINE)
+    box.rows = {}
+    for i, c in ipairs(P.COMMANDS) do
+        local row = CreateFrame("Frame", nil, box)
+        row:SetSize(s.inner, LINE)
+        row:SetPoint("TOPLEFT", 0, -(i - 1) * LINE)
+        row.cmd = Theme:Text(row, nil, C.inkHi, "labelBold")
+        row.cmd:SetPoint("LEFT", 0, 0)
+        row.cmd:SetWidth(CMD_W)
+        row.cmd:SetJustifyH("LEFT")
+        row.cmd:SetText(c[1])
+        row.what = Theme:Text(row, nil, C.dim, "hint")
+        row.what:SetPoint("LEFT", CMD_W + 12, 0)
+        row.what:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+        row.what:SetJustifyH("LEFT")
+        row.what:SetText(L(c[2]))
+        box.rows[i] = row
+        s.search(c[1], row, c[2])
+    end
+    return box
+end
+
+local function moveArea(s, f)
+    local UI = ns.UI
+    s.area("move", "Rahmen und Fenster")
+    s.section("BoroUIs Rahmen", "Im Verschiebemodus oder im Edit Mode ziehen; ein Klick öffnet die Einstellungen daneben")
+    -- Places per BoroUI profile or per Edit Mode layout (Core/MoverLayouts.lua).
+    s.row("Plätze merken", UI.Choice(f, { { "profile", "Je BoroUI-Profil" }, { "layout", "Je Edit-Mode-Layout" } },
+        function() return ns.MoverLayouts.Mode() end, function(v) ns.MoverLayouts:SetMode(v) end,
+        function() s.refresh() end))
+    s.note("Je Edit-Mode-Layout: BoroUI merkt die Plätze für jedes Layout von Blizzards Edit Mode einzeln "
+        .. "und wechselt sie mit dem Layout. Beim Umschalten geht nichts verloren, beide Stände bleiben gespeichert.")
+    P.resetPlaces = guarded(s, "Alle Plätze zurücksetzen", 200, "Jeder BoroUI-Rahmen geht an seinen Standardplatz",
+        "Wirklich alle Plätze?", "Noch einmal klicken: alle gemerkten Plätze dieses Profils gehen verloren.",
+        function() ns.Mover:ResetAll() end)
+
+    -- The Edit Mode skin's switch lives here (redesign 02.12.2026): the skin list leads here.
+    s.section("Blizzards Edit Mode", "Blizzards Fenster zum Anordnen; BoroUI hängt sein Feld darunter")
+    local emStart = ns.Skin:IsEnabled("EditMode")
+    local em = s.check("Blizzards Edit Mode im BoroUI-Look", function() return ns.Skin:IsEnabled("EditMode") end,
+        function(v) ns.Skin:SetEnabled("EditMode", v) end)
+    em.Refresh0 = em.Refresh
+    function em:Refresh() self:Refresh0(ns.Skin:IsEnabled("EditMode") ~= emStart and L("nach /reload") or nil) end
+    s.note("Unter Blizzards Leiste steht im Edit Mode BoroUIs Feld: Griffe je Gruppe ein- und ausblenden, "
+        .. "Plätze je Layout, Plätze zurücksetzen.")
+
+    -- Blizzard's windows (Modules/WindowMover): the same settings as /boro windows.
+    s.section("Blizzard-Fenster ziehen", "Charakter, Taschen, Weltkarte und andere Fenster mit der Maus verschieben")
+    s.row("Ziehen mit", UI.Choice(f, { { "none", "Maus allein" }, { "shift", "Umschalt" }, { "ctrl", "Strg" },
+        { "alt", "Alt" } }, cfgGet("windows", "modifier"), cfgSet("windows", "modifier"), function() s.refresh() end))
+    s.check("Ort der Fenster merken", cfgGet("windows", "remember"), cfgSet("windows", "remember"))
+    P.forgetPlaces = guarded(s, "Gemerkte Orte löschen", 200, "Blizzards Fenster öffnen wieder an ihrem Standardplatz",
+        "Wirklich löschen?", "Noch einmal klicken: die gemerkten Orte aller Blizzard-Fenster gehen verloren.",
+        function()
+            local m = ns:GetModule("WindowMover")
+            if m and m.Reset then m:Reset() end
+        end)
+end
+
+local function helpArea(s, f)
+    s.area("help", "Befehle und Diagnose")
+    s.section("Zauber-IDs", "Für die Filter von Zeitleisten, Färbung und Auren")
+    s.check("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände)", cfgGet("spellids", "tooltips"), cfgSet("spellids", "tooltips"))
+    s.action("Auren auflisten", 200, "Buffs und Debuffs auf dir mit ihrer ID, im Chat (außerhalb des Kampfes)",
+        function() P.Run("auras") end)
+
+    s.section("Befehle", "Im Chat eingeben; /boro help listet sie auch dort")
+    local list = commandList(s, f)
+    s.custom(list, #P.COMMANDS * LINE + 4)
+    P.commandList = list  -- tests
+
+    s.section("Diagnose", "Für die Fehlersuche; die Ausgabe steht im Chat")
+    P.diag = {}
+    for _, d in ipairs(P.DIAGNOSIS) do
+        local cmd = d[2]
+        P.diag[cmd] = s.action(d[1], 200, d[3], function() P.Run(cmd) end)
+    end
+end
+
+function P.Build()
+    local Head = ns.PageHead
+    local s, f = Head.Sheet({
+        page = "tools", areas = P.AREAS,
+        get = function() return P.area end, set = function(k) P.area = k end,
+        tiles = {
+            { "move", "Rahmen verschieben", "BoroUIs Rahmen mit der Maus an ihren Platz ziehen",
+                function() if ns.Hub then ns.Hub:ToggleMovers() end end },
+            { "editmode", "Edit Mode öffnen", "Blizzards Rahmen anordnen; BoroUIs Griffe sind dort auch",
+                function() Head.CloseSettings() end, macro = _G.SLASH_EDITMODE1 or "/editmode" },
+        },
+    })
+    moveArea(s, f)
+    helpArea(s, f)
+    return Head.Finish(s, f, P.area)
+end
