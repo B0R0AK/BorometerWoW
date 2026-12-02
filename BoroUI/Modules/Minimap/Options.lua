@@ -249,6 +249,10 @@ local function build()
         function(v) return v == 0 and L("Aus") or ("%d\194\160s"):format(v) end, apply))
     s.check("Zoomen mit dem Mausrad", getter("wheelZoom"), setter("wheelZoom"), apply)
     s.check("Koordinaten unten auf der Karte", getter("coords"), setter("coords"), apply)
+    -- Paket 3 (Ping.lua): the name of whoever pinged, for a moment on the map.
+    s.check("Zeigen, wer gepingt hat", getter("pingName"), setter("pingName"), apply)
+    s.check("Auch eigene Pings", function() return cfg().pingOwn ~= false end, setter("pingOwn"), apply)
+    s.note("Der Name steht kurz unten auf der Karte. In Instanzen kann das Spiel den Namen verbergen; eigene Pings lassen sich nur ausnehmen, wo das Spiel den Pingenden offen nennt.")
     s.section("Klicks auf die Karte", "Rechtsklick öffnet die Addon-Tasche; der Mittelklick ist frei wählbar")
     s.row("Mittelklick", UI.Choice(f, { { "ping", "Ping" }, { "tracking", "Verfolgung" }, { "calendar", "Kalender" },
         { "map", "Weltkarte" }, { "none", "Nichts" } }, getter("middleClick"), setter("middleClick"), apply))

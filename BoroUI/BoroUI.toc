@@ -167,6 +167,7 @@ Modules\Minimap\Difficulty.lua
 Modules\Minimap\FieldData.lua
 Modules\Minimap\FieldSpec.lua
 Modules\Minimap\Zone.lua
+Modules\Minimap\Ping.lua
 Modules\Minimap\Minimap.lua
 Modules\Minimap\TrayOptions.lua
 Modules\Minimap\Options.lua

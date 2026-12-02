@@ -2336,3 +2336,6 @@ T["Noch keine Knöpfe gesehen: die Addon-Tasche einmal öffnen."] = "No buttons 
 T["In der Tasche"] = "In the tray"
 T["An der Karte"] = "At the map"
 T["Nur im Addon-Fach"] = "Only in the compartment"
+T["Zeigen, wer gepingt hat"] = "Show who pinged"
+T["Auch eigene Pings"] = "Own pings too"
+T["Der Name steht kurz unten auf der Karte. In Instanzen kann das Spiel den Namen verbergen; eigene Pings lassen sich nur ausnehmen, wo das Spiel den Pingenden offen nennt."] = "The name shows briefly at the bottom of the map. In instances the game may hide the name; your own pings can only be left out where the game names the pinging player openly."

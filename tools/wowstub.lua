@@ -303,6 +303,23 @@ function S.fire(event, ...)
     end
 end
 
+-- Callback events (MINIMAP_PING and others marked CallbackEvent): the global RegisterEventCallback;
+-- the callback gets the owner (nil) and the payload.
+S.eventCallbacks = {}
+function RegisterEventCallback(event, fn)
+    S.eventCallbacks[event] = S.eventCallbacks[event] or {}
+    table.insert(S.eventCallbacks[event], fn)
+    return true
+end
+function S.fireCallback(event, ...)
+    for _, fn in ipairs(S.eventCallbacks[event] or {}) do fn(nil, ...) end
+end
+-- A unit compared with another: plain tokens only (a secret token raises, as in the client).
+function UnitIsUnit(a, b)
+    assert(not issecretvalue(a) and not issecretvalue(b), "UnitIsUnit with a secret token")
+    return a == b
+end
+
 -- One engine frame of OnUpdate on every visible frame that has the script.
 function S.update(elapsed)
     for _, f in ipairs(S.frames) do
