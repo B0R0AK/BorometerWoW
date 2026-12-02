@@ -171,6 +171,8 @@ Modules\Tooltips\UnitGroup.lua
 Modules\Tooltips\Health.lua
 Modules\Tooltips\Item.lua
 Modules\Tooltips\Aura.lua
+Modules\Npc\Npc.lua
+Modules\Npc\Junk.lua
 Modules\OwnFrames\Designer.lua
 Modules\OwnFrames\CastDesigner.lua
 Modules\OwnFrames\CastInspector.lua
@@ -229,6 +231,7 @@ Modules\Options\QuestTrackerPage.lua
 Modules\Options\ChatPage.lua
 Modules\Options\TooltipsPage.lua
 Modules\Options\CharacterSection.lua
+Modules\Options\NpcSection.lua
 Modules\Options\WindowsPage.lua
 Modules\Options\BlizzardPage.lua
 Modules\Options\OwnFramesBlocks.lua

@@ -14,7 +14,11 @@ local L = ns.L
 local P = {}
 ns.WindowsPage = P
 
-P.AREAS = { { "look", "Aussehen" }, { "blizzard", "Blizzards Fenster" }, { "addons", "Andere Addons" } }
+-- The fourth area, "Händler und Gespräch" (02.12.2026): the helpers at merchant, trainer, loot and
+-- gossip windows (Modules/Npc, Options/NpcSection.lua). An area of its own and not a card under
+-- "Aussehen": they are functions, not looks, and four cards more would bury the look settings.
+P.AREAS = { { "look", "Aussehen" }, { "blizzard", "Blizzards Fenster" }, { "addons", "Andere Addons" },
+    { "npc", "Händler und Gespräch" } }
 P.area = "look"
 P.window = nil   -- the window shown in "Ein Fenster eigens" (a name of Skin.WindowNames)
 P.filter = ""    -- the filter of the skin lists (lower case)
@@ -357,6 +361,8 @@ function P.Build()
     s.area("look", "Aussehen")
     lookArea(s, f)
     skinAreas(s, f)
+    s.area("npc", "Händler und Gespräch")
+    ns.NpcOptions.Build(s, f)
     local done = Head.Finish(s, f, P.area)
     -- The search and another area show the whole list again.
     local reveal, onArea = f.RevealObj, f.onArea

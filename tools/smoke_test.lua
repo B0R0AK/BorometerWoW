@@ -15731,6 +15731,199 @@ test("talent skin (Camelot): card, tree heads, bars; the dual spec switch keeps 
     GameFontNormal = oldFont
 end)
 
+-- Helpers at merchant, trainer, loot and gossip windows (Modules/Npc, 02.12.2026) -------------------
+-- A merchant's API: bags as lists of { id, q (quality), n (stack), price (per item), noValue, locked }.
+local npcApi = { used = {}, sellAll = 0, enabled = false, repair = false, guild = false, said = {} }
+local function withNpcApi(bags, fn)
+    local api = npcApi
+    api.bags, api.used, api.sellAll, api.said = bags, {}, 0, {}
+    local old = { GetNumSlots = C_Container.GetContainerNumSlots, GetInfo = C_Container.GetContainerItemInfo,
+        Use = C_Container.UseContainerItem, GetItemInfo = C_Item.GetItemInfo, M = rawget(_G, "C_MerchantFrame"),
+        print = print, CanMerchantRepair = rawget(_G, "CanMerchantRepair"), CanGuildBankRepair = rawget(_G, "CanGuildBankRepair") }
+    C_Container.GetContainerNumSlots = function(bag) return #(api.bags[bag] or {}) end
+    C_Container.GetContainerItemInfo = function(bag, slot)
+        local it = api.bags[bag] and api.bags[bag][slot]
+        if not it or it.empty then return nil end
+        return { itemID = it.id, quality = it.q, stackCount = it.n or 1, hasNoValue = it.noValue or false,
+            isLocked = it.locked or false, hyperlink = "item:" .. it.id }
+    end
+    C_Container.UseContainerItem = function(bag, slot)
+        api.used[#api.used + 1] = api.bags[bag][slot].id
+        api.bags[bag][slot] = { empty = true }
+    end
+    C_Item.GetItemInfo = function(link)
+        for _, bag in pairs(api.bags) do
+            for _, it in ipairs(bag) do
+                if not it.empty and "item:" .. it.id == link then return "n", link, it.q, 1, 1, "t", "s", 20, "", 1, it.price end
+            end
+        end
+    end
+    C_MerchantFrame = { IsSellAllJunkEnabled = function() return api.enabled end,
+        SellAllJunkItems = function() api.sellAll = api.sellAll + 1 end, GetNumJunkItems = function() return 0 end }
+    CanMerchantRepair = function() return api.repair end
+    CanGuildBankRepair = function() return api.guild end
+    print = function(_, text) api.said[#api.said + 1] = tostring(text) end
+    local ok, err = pcall(fn, api)
+    S.fire("MERCHANT_CLOSED")
+    print = old.print
+    C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo, C_Container.UseContainerItem = old.GetNumSlots, old.GetInfo, old.Use
+    C_Item.GetItemInfo, C_MerchantFrame, CanMerchantRepair, CanGuildBankRepair = old.GetItemInfo, old.M, old.CanMerchantRepair, old.CanGuildBankRepair
+    api.enabled, api.repair, api.guild = false, false, false
+    if not ok then error(err, 0) end
+end
+local function junkBags()
+    return {
+        [0] = { { id = 1, q = 0, n = 5, price = 20 },          -- grey, 5 x 20 c
+            { id = 2, q = 1, price = 100 },                      -- white: never
+            { id = 3, q = 0, price = 9, noValue = true },        -- grey without a vendor value
+            { id = 4, q = 0, price = 0 } },                      -- grey, price 0
+        [1] = { { id = 5, q = 4, price = 50000 },               -- epic: never
+            { id = 6, q = 0, price = 70, locked = true },        -- locked (being moved)
+            { id = 7, q = 0, price = 250 },                      -- grey, 2 s 50 c
+            { id = 8, q = S.secret("quality", "number"), price = 10 } },  -- a secret quality is never compared
+    }
+end
+
+test("junk: only grey items with a price, one by one and throttled, stops when the merchant closes, sum into the chat", function()
+    local J, N = ns.Junk, ns.Npc
+    assert(N.Money(124005) == "12\194\160g 40\194\160s 5\194\160c" and N.Money(350) == "3\194\160s 50\194\160c" and N.Money(0) == "0\194\160c", "short coin text")
+    assert(N.Money(S.secret("money", "number")) == "", "a secret sum is never formatted")
+    local cfg = N.Cfg()
+    assert(cfg.junkAuto == false and cfg.junkReport == true and cfg.junkButton == true, "defaults: no selling on open, report on")
+    withNpcApi(junkBags(), function(api)
+        local list, total = J.Scan()
+        assert(#list == 2 and total == 350, "two grey stacks with a price: 5 x 20 c and 2 s 50 c, got " .. #list .. " / " .. total)
+        assert(list[1].id == 1 and list[1].count == 5 and list[2].id == 7, "the stacks, in bag order")
+        assert(J.Run(false) == false and #api.used == 0, "no merchant open: nothing is sold")
+        S.fire("MERCHANT_SHOW")
+        assert(#api.used == 0 and api.sellAll == 0 and not J.IsRunning(), "opening a merchant sells nothing by default")
+        -- The client does not offer its own function: one by one.
+        assert(J.Run(false) == true and J.IsRunning() and #api.used == 0, "started, nothing sold in the same frame")
+        assert(J.Run(false) == false, "a second click while it runs does nothing")
+        S.update(0.1)
+        assert(#api.used == 0, "throttled: not before " .. J.INTERVAL .. " s")
+        S.update(0.06)
+        assert(#api.used == 1 and api.used[1] == 1, "first stack after the interval")
+        S.update(0.05)
+        assert(#api.used == 1, "one per interval")
+        S.update(0.11)
+        assert(#api.used == 2 and api.used[2] == 7 and not J.IsRunning(), "second stack, then done")
+        assert(api.sellAll == 0, "Blizzard's function is not called where the client does not offer it")
+        assert(#api.said == 1 and api.said[1] == "Junk sold: 2 for 3\194\160s 50\194\160c", "count and sum in chat: " .. tostring(api.said[1]))
+        S.update(1)
+        assert(#api.used == 2, "nothing after the end")
+        -- No junk left: a click says so, selling on open stays silent.
+        assert(J.Run(false) == false and api.said[2] == "No junk with a vendor price in the bags.", "nothing to sell")
+        assert(J.Run(true) == false and #api.said == 2, "the automatic run says nothing")
+    end)
+    -- The merchant closes in the middle of a run.
+    withNpcApi(junkBags(), function(api)
+        S.fire("MERCHANT_SHOW")
+        J.Run(false)
+        S.update(0.2)
+        assert(#api.used == 1, "one sold")
+        S.fire("MERCHANT_CLOSED")
+        assert(not J.IsRunning(), "run ended with the window")
+        S.update(0.5)
+        S.update(0.5)
+        assert(#api.used == 1, "nothing is sold after the merchant closed")
+        assert(api.said[1] == "Junk sold (stopped): 1 for 1\194\160s", "what was sold so far: " .. tostring(api.said[1]))
+    end)
+    -- The player swapped a slot after the scan: looked at again before every sale.
+    withNpcApi(junkBags(), function(api)
+        S.fire("MERCHANT_SHOW")
+        J.Run(false)
+        api.bags[0][1] = { id = 99, q = 4, price = 80000 }
+        S.update(0.2)
+        S.update(0.2)
+        assert(#api.used == 1 and api.used[1] == 7, "the swapped-in epic is not sold")
+        assert(api.said[1] == "Junk sold: 1 for 2\194\160s 50\194\160c", "sum of what was really sold")
+    end)
+    -- Report off.
+    withNpcApi(junkBags(), function(api)
+        cfg.junkReport = false
+        S.fire("MERCHANT_SHOW")
+        J.Run(false)
+        S.update(0.2)
+        S.update(0.2)
+        cfg.junkReport = true
+        assert(#api.used == 2 and #api.said == 0, "sold without a chat line")
+    end)
+end)
+
+test("junk: Blizzard's own function and button are preferred; BoroUI's button only where Blizzard shows none; selling on open", function()
+    local J, N, T = ns.Junk, ns.Npc, ns.Theme
+    local cfg = N.Cfg()
+    local fx = merchantFx
+    withGlobals(fx.globals, function()
+        -- The client offers "sell all junk": its function sells, nothing goes one by one.
+        withNpcApi(junkBags(), function(api)
+            api.enabled = true
+            bzW(fx.junk).shown = true  -- Blizzard shows its own button then
+            S.fire("MERCHANT_SHOW")
+            assert(J.Button() == nil or not J.Button().shown, "Blizzard's button is there: no second one")
+            assert(bzW(fx.junk.Icon).alpha == nil and ns.MerchantSkin.IsOn(), "Blizzard's button carries the merchant skin")
+            assert(J.Run(false) == true and api.sellAll == 1 and #api.used == 0 and not J.IsRunning(), "Blizzard's function, once")
+            assert(api.said[1] == "Junk sold: 2 for 3\194\160s 50\194\160c", "sum from the bags before the sale")
+        end)
+        -- The client does not: BoroUI's button where Blizzard would put its own.
+        withNpcApi(junkBags(), function(api)
+            bzW(fx.junk).shown = false
+            S.fire("MERCHANT_SHOW")
+            local b = J.Button()
+            assert(b and b.shown and b.parent == fx.win and b.w == 36, "BoroUI's button in the merchant window")
+            local pt = b.points[#b.points]
+            assert(pt[1] == "BOTTOMRIGHT" and pt[4] == -148 and pt[5] == 33, "no repair: Blizzard's place for a merchant without repair")
+            assert(b.icon.atlas == "SpellIcon-256x256-SellJunk" and b.icon.desaturated ~= true, "the client's junk symbol")
+            api.repair = true
+            S.fire("MERCHANT_UPDATE")
+            S.runTimers(true)
+            pt = b.points[#b.points]
+            assert(pt[1] == "RIGHT" and pt[2] == fx.repairAll and pt[4] == 80, "beside the repair buttons")
+            api.guild = true
+            J.Place()
+            assert(b.points[#b.points][4] == 128, "one further right with the guild repair button")
+            -- A click sells.
+            b.scripts.OnClick(b)
+            assert(J.IsRunning(), "click starts the sale")
+            S.update(0.2)
+            S.update(0.2)
+            assert(#api.used == 2, "sold")
+            -- The buyback tab: Blizzard hides the buyback item; the button goes too.
+            bzW(fx.buyback).shown = false
+            S.fire("GLOBAL_MOUSE_UP")
+            S.runTimers(true)
+            assert(not b.shown, "hidden on the buyback tab")
+            bzW(fx.buyback).shown = true
+            cfg.junkButton = false
+            J.Place()
+            assert(not b.shown, "setting off: no button")
+            cfg.junkButton = true
+            J.Place()
+            assert(b.shown, "back")
+            S.fire("MERCHANT_CLOSED")
+            assert(not b.shown, "hidden with the window")
+            S.fire("GLOBAL_MOUSE_UP")
+            S.runTimers(true)
+            assert(not b.shown, "closed: nothing listens")
+        end)
+        -- Selling on open (off by default).
+        withNpcApi(junkBags(), function(api)
+            cfg.junkAuto = true
+            S.fire("MERCHANT_SHOW")
+            cfg.junkAuto = false
+            assert(J.IsRunning() and #api.used == 0, "started on open, throttled")
+            S.update(0.2)
+            S.update(0.2)
+            assert(#api.used == 2 and #api.said == 1, "sold and reported")
+        end)
+        bzClean("junk")
+    end)
+    -- The setting is found by the search.
+    assert(hitOn("windows", "Sell junk automatically when a merchant opens"), "search finds the setting")
+    assert(hitOn("windows", "“Sell junk” button in the merchant window"), "and the button's switch")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
