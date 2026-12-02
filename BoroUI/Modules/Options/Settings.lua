@@ -365,7 +365,7 @@ PAGES = {
         function() return ns.AurasPage and ns.AurasPage.Build() end,
         module = "PlayerAuras", addons = { "ElvUI" }, areaOf = function(id) return ns.AurasPage and ns.AurasPage.AreaOf(id) end },
     -- Action bars (redesign 02.12.2026): Options/ActionBarsPage.lua.
-    { "actionbars", "Aktionsleisten", "Ort, Knöpfe je Reihe, Größe, Abstand, Schrift",
+    { "actionbars", "Aktionsleisten", "Aussehen der Knöpfe, Texte, Raster, Sichtbarkeit, Sonderleisten",
         function() return ns.ActionBarsPage and ns.ActionBarsPage.Build() end,
         module = "ActionBars", addons = { "Bartender4", "Dominos", "ElvUI" },
         areaOf = function(id) return ns.ActionBarsPage and ns.ActionBarsPage.AreaOf(id) end },

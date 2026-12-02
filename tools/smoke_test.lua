@@ -2374,9 +2374,9 @@ test("Aktionsleisten: head with switch and tiles, areas for the bars, a bar pick
     AB.BarConfig(3).size = size0
     -- Movers: a bar opens "Leisten" with that bar, the stance bar and the micro menu their own areas.
     assert(St.AreaOf("actionbars", "ActionBar5") == "bars" and P.bar == 5, "bar 5 chosen")
-    assert(St.AreaOf("actionbars", "ActionBar9") == "stance" and St.AreaOf("actionbars", "Holder_micromenu") == "micro")
-    St:Open("actionbars", "stance")
-    assert(f.area == "stance", "opened on the stance bar")
+    assert(St.AreaOf("actionbars", "ActionBar9") == "special" and St.AreaOf("actionbars", "Holder_micromenu") == "micro")
+    St:Open("actionbars", "special")
+    assert(f.area == "special", "opened on the special bars (stance bar)")
     -- Search: "only on mouse over" stands in bars, stance bar and micro menu.
     local fades = 0
     for _, e in ipairs(St:Search(ns.L("Erst bei Maus darüber zeigen"))) do if e.key == "actionbars" then fades = fades + 1 end end
@@ -2384,7 +2384,7 @@ test("Aktionsleisten: head with switch and tiles, areas for the bars, a bar pick
     local hit
     for _, e in ipairs(St:Search(ns.L("Makronamen zeigen"))) do if e.key == "actionbars" then hit = e end end
     St:GoTo(hit)
-    assert(f.area == "general" and hit.obj:IsShown(), "search opened Allgemein")
+    assert(f.area == "texts" and hit.obj:IsShown(), "search opened Texte")
     P.bar = 1
     BorometerSettings:Hide()
 end)
@@ -17259,6 +17259,391 @@ do
         f.HideBase = function() base = base + 1 end
         ns.HideBase(f)
         assert(base == 1 and over == 1, "an Edit Mode system: HideBase")
+    end)
+end
+
+-- Taint guard for the action bars (02.12.2026) -----------------------------------------------------------
+-- The buttons are protected and their bars are Edit Mode systems; two errors of this class came from
+-- the damage meter the same day. What can be counted headless is what causes taint or a blocked
+-- action. On stand-ins for the buttons, the bars and their Edit Mode boxes, all four must be 0:
+--   * fields written into their Lua tables from addon code,
+--   * scripts set or hooked on them (SetScript, HookScript),
+--   * hooksecurefunc on one of their methods (stricter than the meter's guard, which allows hooks:
+--     the old tests of the hover hooks and the UpdateGridLayout hook are replaced by this),
+--   * calls of Blizzard's Lua methods on them from addon code (UpdateHotkeys, Update, UpdateAction,
+--     SetShowGrid, UpdateGridLayout, UpdateSystem, the Edit Mode overrides ...). No exception is
+--     listed: BoroUI calls none.
+-- Engine (widget) methods run on the real table; in combat the protected ones raise, as in the client.
+do
+    local G = { mode = "addon", writes = {}, calls = {}, scripts = {}, hooks = {} }
+    local PROTECTED = { SetAttribute = 1, SetSize = 1, SetWidth = 1, SetHeight = 1, SetPoint = 1, ClearAllPoints = 1,
+        Show = 1, Hide = 1, SetShown = 1, SetScale = 1, SetParent = 1 }
+    local proxies = setmetatable({}, { __mode = "k" })
+    -- `engine`: methods the test gives a frame that are the client's own (state textures, name, id).
+    local function guarded(real, label, engine)
+        local p, cache = {}, {}
+        setmetatable(p, {
+            __index = function(_, k)
+                local v = real[k]
+                if type(v) ~= "function" then return v end
+                local lua = rawget(real, k) ~= nil and not PROTECTED[k] and not (engine and engine[k])
+                cache[k] = cache[k] or function(self, ...)
+                    if G.mode == "addon" then
+                        if lua then G.calls[#G.calls + 1] = label .. ":" .. k end
+                        if k == "SetScript" or k == "HookScript" then G.scripts[#G.scripts + 1] = label .. ":" .. k end
+                    end
+                    if self ~= p then return real[k](self, ...) end
+                    return real[k](lua and p or real, ...)
+                end
+                return cache[k]
+            end,
+            __newindex = function(_, k, v)
+                if G.mode == "blizzard" then real[k] = v return end
+                G.writes[#G.writes + 1] = label .. "." .. tostring(k)
+            end,
+        })
+        proxies[p] = label
+        return p
+    end
+    local function asBlizzard(fn, ...)
+        local was = G.mode
+        G.mode = "blizzard"
+        fn(...)
+        G.mode = was
+    end
+    local function counted(fn)
+        local hsf = hooksecurefunc
+        hooksecurefunc = function(t, k, hook)
+            if proxies[t] then G.hooks[#G.hooks + 1] = proxies[t] .. ":" .. tostring(k) return end
+            return hsf(t, k, hook)
+        end
+        local ok, err = pcall(fn)
+        hooksecurefunc = hsf
+        if not ok then error(err, 0) end
+    end
+    local function clean(what)
+        assert(#G.writes == 0, what .. ": " .. #G.writes .. " fields written, first: " .. tostring(G.writes[1]))
+        assert(#G.scripts == 0, what .. ": " .. #G.scripts .. " scripts set or hooked, first: " .. tostring(G.scripts[1]))
+        assert(#G.hooks == 0, what .. ": " .. #G.hooks .. " hooksecurefunc, first: " .. tostring(G.hooks[1]))
+        assert(#G.calls == 0, what .. ": " .. #G.calls .. " Blizzard methods called, first: " .. tostring(G.calls[1]))
+    end
+
+    local keys = { ACTIONBUTTON1 = "CTRL-1", ACTIONBUTTON2 = "SHIFT-MOUSEWHEELUP", ACTIONBUTTON3 = "BUTTON4",
+        BONUSACTIONBUTTON1 = "ALT-NUMPAD7" }
+    local function blizzText(key) return key and key:lower():gsub("ctrl%-", "c-"):gsub("shift%-", "s-"):gsub("alt%-", "a-") or "" end
+    local ENGINE = { GetNormalTexture = 1, GetPushedTexture = 1, GetHighlightTexture = 1, GetCheckedTexture = 1,
+        SetPushedTexture = 1, SetHighlightTexture = 1, SetCheckedTexture = 1, GetName = 1, GetID = 1, GetWidth = 1,
+        GetChildren = 1, IsVisible = 1, IsMouseOver = 1 }
+    -- A button as Blizzard's templates and mixins make it (ActionButtonTemplate.xml, ActionButton.lua).
+    local function blizzButton(name, id, parent, command)
+        local b = CreateFrame("CheckButton", nil, parent)
+        b.name = name
+        function b:GetName() return name end
+        function b:GetID() return id end
+        function b:GetWidth() return 45 end
+        b.icon, b.IconMask, b.SlotArt, b.SlotBackground, b.Name, b.Border, b.Flash = w(), w(), w(), w(), w(), w(), w()
+        b.TextOverlayContainer = S.newWidget()
+        b.TextOverlayContainer.HotKey, b.TextOverlayContainer.Count = w(), w()
+        b.HotKey, b.Count = b.TextOverlayContainer.HotKey, b.TextOverlayContainer.Count
+        b.cooldown = S.newWidget()
+        local cdText = w()
+        function b.cooldown:GetCountdownFontString() return cdText end
+        local state = { normal = w(), pushed = w(), highlight = w(), checked = w() }
+        b.NormalTexture, b.PushedTexture, b.HighlightTexture, b.CheckedTexture = state.normal, state.pushed, state.highlight, state.checked
+        function b:GetNormalTexture() return state.normal end
+        function b:GetPushedTexture() return state.pushed end
+        function b:GetHighlightTexture() return state.highlight end
+        function b:GetCheckedTexture() return state.checked end
+        function b:SetPushedTexture(t) state.pushed.texture, state.pushed.atlas = t, nil end
+        function b:SetHighlightTexture(t) state.highlight.texture, state.highlight.atlas = t, nil end
+        function b:SetCheckedTexture(t) state.checked.texture, state.checked.atlas = t, nil end
+        -- Blizzard's Lua methods: every one stores fields or reads what was stored.
+        b.commandName = command
+        function b:UpdateHotkeys()
+            self.bindingAction = command
+            local text = blizzText(keys[command])
+            if text == "" then
+                self.HotKey:SetText(RANGE_INDICATOR)
+                self.HotKey:Hide()
+            else
+                self.HotKey:SetPoint("TOPRIGHT", self, "TOPRIGHT", -4, -5)
+                self.HotKey:SetText(text)
+                self.HotKey:Show()
+            end
+        end
+        function b:UpdateButtonArt()
+            self.SlotArt:Show()
+            state.normal.atlas, state.pushed.atlas = "UI-HUD-ActionBar-IconFrame", "UI-HUD-ActionBar-IconFrame-Down"
+            state.pushed.texture = nil
+        end
+        function b:Update()
+            self.feedback_action = self.action
+            self.Count:SetText(S.secret("charges"))
+            self.cooldown:SetCooldown(S.secret("start"), S.secret("duration"))
+        end
+        function b:UpdateAction() self.action = id end
+        function b:SetShowGrid(on) self.showgrid = on end
+        function b:UpdateState() self.checked = true end
+        function b:UpdateUsable() self.icon:SetVertexColor(0.4, 0.4, 0.4) end
+        function b:UpdateCount() self.Count:SetText(S.secret("count")) end
+        function b:UpdateFlyout() self.flyout = true end
+        function b:SetButtonStateOverride() self.stateOverride = true end
+        local real = b
+        return guarded(b, name, ENGINE), real
+    end
+    -- A bar as an Edit Mode system (ActionBar.lua, EditModeSystemTemplates.lua): Lua overrides of
+    -- the placing and showing methods, the layout and the Edit Mode setters, and its box.
+    local function blizzBar(name)
+        local real = CreateFrame("Frame")
+        real.name = name
+        for _, m in ipairs({ "UpdateGridLayout", "UpdateShownButtons", "UpdateVisibility", "SetShowGrid", "Layout",
+            "UpdateSystem", "UpdateSystemSetting", "ApplySystemAnchor", "MarkGridLayoutDirty", "ResetToDefaultPosition",
+            "ShowOverride", "HideOverride", "SetShownOverride", "IsShownOverride", "UpdateSpellFlyoutDirection",
+            "SetPointOverride", "ClearAllPointsOverride", "SetScaleOverride", "HighlightSystem", "SelectSystem" }) do
+            real[m] = function(self, v) self["_" .. m] = v end
+        end
+        function real:IsVisible() return self.shown end
+        local sel = CreateFrame("Frame", nil, real)
+        for _, m in ipairs({ "ShowHighlighted", "ShowSelected", "SetSystem", "UpdateLabelVisibility" }) do
+            sel[m] = function(self) self["_" .. m] = true self.shown = true end
+        end
+        real.Selection = guarded(sel, name .. ".Selection", { IsVisible = 1 })
+        real.BorderArt, real.ActionBarPageNumber, real.Background = w(), w(), w()
+        return guarded(real, name, ENGINE), real, sel
+    end
+
+    local AB, AS, AT, V = ns.ActionBarsModule, ns.ActionButtonSkin, ns.ActionTextSkin, ns.ActionBarVisibility
+    local SK = ns.ActionBarSkin
+    local o = ns.Config:Get("actionbars")
+    local saved = { GetBindingKey = rawget(_G, "GetBindingKey"), GetBindingText = rawget(_G, "GetBindingText"),
+        RANGE_INDICATOR = rawget(_G, "RANGE_INDICATOR") }
+    local function install()
+        local fx = { buttons = {}, reals = {}, old = {}, names = {} }
+        local function put(name, value)
+            fx.names[#fx.names + 1] = name
+            fx.old[name] = rawget(_G, name)
+            _G[name] = value
+        end
+        GetBindingKey = function(command) return keys[command] end
+        GetBindingText = function(key) return blizzText(key) end
+        RANGE_INDICATOR = "●"
+        fx.main, fx.mainReal, fx.mainSel = blizzBar("MainActionBar")
+        put("MainActionBar", fx.main)
+        fx.pet, fx.petReal = blizzBar("PetActionBar")
+        put("PetActionBar", fx.pet)
+        for n = 1, 12 do
+            local b, real = blizzButton("ActionButton" .. n, n, fx.mainReal, "ACTIONBUTTON" .. n)
+            fx.buttons[n], fx.reals[n] = b, real
+            put("ActionButton" .. n, b)
+        end
+        fx.petButton, fx.petButtonReal = blizzButton("PetActionButton1", 1, fx.petReal, nil)
+        put("PetActionButton1", fx.petButton)
+        -- Blizzard's own load: bindings, art, the first update with secret charges.
+        asBlizzard(function()
+            for _, b in ipairs(fx.buttons) do b:UpdateAction() b:UpdateHotkeys() b:UpdateButtonArt() b:Update() end
+            fx.reals[4].icon:Hide()   -- slot 4 is empty
+            fx.reals[4].HotKey:SetText(RANGE_INDICATOR)
+            fx.petButtonReal.HotKey:SetText(blizzText(keys.BONUSACTIONBUTTON1))
+        end)
+        function fx.restore()
+            for _, name in ipairs(fx.names) do _G[name] = fx.old[name] end
+            GetBindingKey, GetBindingText, RANGE_INDICATOR = saved.GetBindingKey, saved.GetBindingText, saved.RANGE_INDICATOR
+        end
+        return fx
+    end
+    local function settle()
+        S.runTimers(true)
+        S.runTimers(true)
+    end
+    local function keep(keysOf)
+        local was = {}
+        for _, k in ipairs(keysOf) do was[k] = o[k] end
+        return function() for _, k in ipairs(keysOf) do o[k] = was[k] end end
+    end
+
+    test("action bars: short key bindings (C1, SMU, M4, numpad), nil for gamepad and nothing", function()
+        local cases = { ["CTRL-1"] = "C1", ["SHIFT-2"] = "S2", ["ALT-CTRL-SHIFT-F"] = "ACSF", ["SHIFT-MOUSEWHEELUP"] = "SMU",
+            ["MOUSEWHEELDOWN"] = "MD", BUTTON4 = "M4", ["ALT-BUTTON5"] = "AM5", NUMPAD7 = "N7", ["CTRL-NUMPADPLUS"] = "CN+",
+            ["CTRL--"] = "C-", ["-"] = "-", F12 = "F12", SPACE = "Sp", ["SHIFT-SPACE"] = "SSp", Q = "Q", ["META-E"] = "ME" }
+        for key, short in pairs(cases) do
+            assert(AT.Short(key) == short, key .. " -> " .. tostring(AT.Short(key)) .. ", expected " .. short)
+        end
+        assert(AT.Short("PADLSHOULDER") == nil and AT.Short("SHIFT-PAD1") == nil, "gamepad buttons stay Blizzard's symbols")
+        assert(AT.Short("") == nil and AT.Short(nil) == nil and AT.Short(S.secret("key")) == nil, "nothing to shorten")
+    end)
+
+    test("action bars taint guard: no field, no script, no hook, no Blizzard method on buttons, bars and boxes", function()
+        assert(SK and SK.on and AB:IsActive(), "skin and layout run in the test client")
+        local back = keep({ "frame", "empty", "crop", "hover", "shortKeys", "showHotkey", "showCount", "showMacroName",
+            "showCooldown", "hotkeyPos", "hotkeyEdge", "hotkeyFont", "extraArt" })
+        local bar = AB.BarConfig(1)
+        local barWas = ns.Copy(bar)
+        local fx = install()
+        local ok, err = pcall(counted, function()
+            -- Login: the skin and the layout find Blizzard's buttons.
+            SK.Apply()
+            AB:Layout()
+            S.fire("PLAYER_ENTERING_WORLD")
+            S.fire("EDIT_MODE_LAYOUTS_UPDATED", {}, false)
+            settle()
+            local b1, r1 = fx.buttons[1], fx.reals[1]
+            assert(AS.Parts(b1) and AS.Parts(fx.petButton), "buttons of the bars and the pet bar styled")
+            assert(r1.points[1][2] == BorometerActionBar1, "laid out on BoroUI's holder")
+            assert(r1.SlotArt.alpha == 0 and r1.NormalTexture.alpha == 0, "Blizzard's frame art quiet")
+            assert(r1.icon.texCoord and r1.icon.texCoord[1] == 0.08, "symbol cropped")
+            assert(r1.PushedTexture.texture == ns.Theme.bar and r1.HighlightTexture.texture == ns.Theme.bar, "pressed and hover are washes")
+            assert(r1.CheckedTexture.texture == AS.RING and r1.CheckedTexture.vcolor[1] == ns.Theme.color.gold[1], "active is the gold ring")
+            -- Every setting of the page, and Blizzard's own updates in between.
+            for _, frame in ipairs({ "hair", "none", "metal" }) do
+                o.frame = frame
+                SK.Apply()
+                assert(AS.Parts(b1).style == frame, "edge style " .. frame)
+            end
+            o.empty = "hidden"
+            SK.Apply()
+            assert(AS.Parts(fx.buttons[4]).wellOn == false and AS.Parts(b1).wellOn == true, "empty slot hidden, filled one shown")
+            S.fire("ACTIONBAR_SHOWGRID")
+            assert(AS.Parts(fx.buttons[4]).wellOn == true, "a spell on the pointer shows every slot")
+            S.fire("ACTIONBAR_HIDEGRID")
+            asBlizzard(function() fx.reals[4].icon:Show() end)   -- a spell was dropped on slot 4
+            S.fire("ACTIONBAR_SLOT_CHANGED", 4)
+            settle()
+            assert(AS.Parts(fx.buttons[4]).wellOn == true, "slot follows the event one frame later")
+            o.empty = "well"
+            o.crop, o.hover, o.extraArt = false, false, false
+            SK.Apply()
+            assert(r1.icon.texCoord[1] == 0 and r1.HighlightTexture.alpha == 0, "uncropped, no shimmer")
+            o.crop, o.hover, o.extraArt = true, true, true
+            -- Blizzard sets art and bindings again (Edit Mode setting, UPDATE_BINDINGS): BoroUI follows.
+            asBlizzard(function() for _, b in ipairs(fx.buttons) do b:UpdateButtonArt() b:UpdateHotkeys() b:Update() end end)
+            assert(r1.PushedTexture.atlas and r1.HotKey.text == "c-1", "Blizzard's state between the passes")
+            S.fire("UPDATE_BINDINGS")
+            EventRegistry:Trigger("EditMode.Enter")
+            EventRegistry:Trigger("EditMode.Exit")
+            settle()
+            assert(r1.PushedTexture.texture == ns.Theme.bar and r1.PushedTexture.atlas == nil, "pressed is the wash again")
+            -- Bar settings: count, fade, plate, opacity, a bar left to Blizzard and back.
+            bar.count, bar.fade, bar.plate, bar.alphaOOC = 6, true, true, 0.5
+            AB:Layout(1)
+            assert(fx.reals[7]:GetParent() ~= fx.mainReal and fx.reals[6]:GetParent() == fx.mainReal, "button 7 parked")
+            assert(r1.alpha == 0 and V.Polling(), "faded, the pointer is polled")
+            BorometerActionBar1.mouseOver = true
+            S.update(0.2)
+            assert(r1.alpha == 0.5, "under the pointer: the opacity out of combat")
+            assert(V.Plate(1).fill:IsShown(), "plate behind the bar")
+            asBlizzard(function() fx.mainReal.shown = false end)   -- Blizzard hides the bar (vehicle)
+            S.update(0.2)
+            assert(not V.Plate(1).fill:IsShown(), "the plate follows Blizzard's bar")
+            asBlizzard(function() fx.mainReal.shown = true end)
+            BorometerActionBar1.mouseOver = false
+            bar.count, bar.fade, bar.plate, bar.alphaOOC = 12, false, false, nil
+            AB:Layout(1)
+            assert(r1.alpha == 1 and fx.reals[7]:GetParent() == fx.mainReal, "back")
+            assert(fx.mainSel.alpha == 0, "Blizzard's Edit Mode box of an arranged bar is quiet")
+            bar.enabled = false
+            AB:Layout(1)
+            assert(fx.mainSel.alpha == 1, "a bar left to Blizzard has its box")
+            bar.enabled = true
+            AB:Layout(1)
+            ns.Skin.ApplyActionText()
+        end)
+        fx.restore()
+        back()
+        for k in pairs(bar) do bar[k] = barWas[k] end
+        AB:Layout()
+        if not ok then error(err, 0) end
+        clean("action bars")
+    end)
+
+    test("action bars: texts on and off, short keys through Blizzard's own font string, secrets pass", function()
+        local back = keep({ "shortKeys", "showHotkey", "showCount", "showMacroName", "showCooldown", "hotkeyPos", "hotkeyEdge",
+            "hotkeySize", "countSize", "nameSize", "cdSize", "cdPos" })
+        local fx = install()
+        local ok, err = pcall(counted, function()
+            o.shortKeys = true
+            SK.Apply()
+            local r1, r2, r3, r4 = fx.reals[1], fx.reals[2], fx.reals[3], fx.reals[4]
+            assert(r1.HotKey.text == "C1" and r2.HotKey.text == "SMU" and r3.HotKey.text == "M4", "short: "
+                .. tostring(r1.HotKey.text) .. " " .. tostring(r2.HotKey.text) .. " " .. tostring(r3.HotKey.text))
+            assert(fx.petButtonReal.HotKey.text == "AN7", "pet button by BONUSACTIONBUTTON: " .. tostring(fx.petButtonReal.HotKey.text))
+            assert(r4.HotKey.text == RANGE_INDICATOR, "no binding: Blizzard's range dot is left alone")
+            assert(fx.reals[5].HotKey.text == RANGE_INDICATOR, "an unbound button too")
+            -- Blizzard's count is secret: it is never read, only dressed.
+            assert(issecretvalue(r1.Count.text), "secret charges stay on the font string")
+            assert(r1.Count.font[1] == ns.Theme.display and r1.HotKey.font[1] == ns.Theme.bodyBold, "theme faces")
+            local cd = r1.cooldown:GetCountdownFontString()
+            assert(cd.font and cd.font[2] == o.cdSize and cd.alpha == 1, "cooldown numbers in the theme's face")
+            -- Off: alpha, so Blizzard's own Show (range, bindings) cannot bring a text back.
+            o.showHotkey, o.showCount, o.showMacroName, o.showCooldown = false, false, false, false
+            ns.Skin.ApplyActionText()
+            assert(r1.HotKey.alpha == 0 and r1.Count.alpha == 0 and r1.Name.alpha == 0 and cd.alpha == 0, "all four hidden")
+            asBlizzard(function() fx.buttons[1]:UpdateHotkeys() end)
+            assert(r1.HotKey.alpha == 0 and r1.HotKey.shown, "Blizzard shows it, alpha keeps it away")
+            o.showHotkey, o.showCount, o.showMacroName, o.showCooldown = true, true, true, true
+            -- Place, size and outline from the settings.
+            o.hotkeyPos, o.hotkeyEdge, o.hotkeySize, o.cdPos = "BOTTOMLEFT", "thick", 15, "TOP"
+            S.fire("UPDATE_BINDINGS")
+            settle()
+            assert(r1.HotKey.text == "C1", "short again after Blizzard set its text")
+            assert(#r1.HotKey.points == 1 and r1.HotKey.points[1][1] == "BOTTOMLEFT", "one anchor, at the chosen place")
+            assert(r1.HotKey.font[2] == 15 and r1.HotKey.font[3] == "THICKOUTLINE", "size and outline")
+            assert(cd.points[1][1] == "TOP", "cooldown numbers placed")
+            -- Short keys off: Blizzard's own text comes back.
+            o.shortKeys = false
+            ns.Skin.ApplyActionText()
+            assert(r1.HotKey.text == "c-1" and r2.HotKey.text == "s-mousewheelup", "Blizzard's text again: " .. tostring(r1.HotKey.text))
+            assert(r4.HotKey.text == RANGE_INDICATOR)
+        end)
+        fx.restore()
+        back()
+        if not ok then error(err, 0) end
+        clean("action texts")
+    end)
+
+    test("action bars: nothing on protected buttons or Blizzard's regions in combat, all of it after", function()
+        local back = keep({ "frame", "shortKeys", "hotkeySize" })
+        local bar = AB.BarConfig(1)
+        local barWas = ns.Copy(bar)
+        local fx = install()
+        local ok, err = pcall(counted, function()
+            SK.Apply()
+            AB:Layout()
+            settle()
+            for _, real in ipairs(fx.reals) do S.protect(real) end
+            S.protect(fx.mainReal)
+            local r1 = fx.reals[1]
+            local font, coords, points = r1.HotKey.font, r1.icon.texCoord, r1.points
+            S.inCombat = true
+            S.fire("PLAYER_REGEN_DISABLED")
+            -- Settings change and Blizzard's events arrive in combat.
+            o.frame, o.hotkeySize, bar.size, bar.count = "hair", 18, 50, 3
+            SK.Apply()
+            AB:Layout()
+            ns.Skin.ApplyActionText()
+            asBlizzard(function() fx.buttons[1]:UpdateHotkeys() end)
+            for _, e in ipairs({ "UPDATE_BINDINGS", "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED", "EDIT_MODE_LAYOUTS_UPDATED",
+                "PLAYER_ENTERING_WORLD", "UPDATE_SHAPESHIFT_FORMS", "ACTIONBAR_SHOWGRID", "ACTIONBAR_HIDEGRID" }) do S.fire(e) end
+            EventRegistry:Trigger("EditMode.Enter")
+            EventRegistry:Trigger("EditMode.Exit")
+            settle()
+            S.update(0.2)
+            assert(r1.HotKey.font == font and r1.icon.texCoord == coords and r1.points == points, "untouched in combat")
+            assert(r1.HotKey.text == "c-1" and AS.Parts(fx.buttons[1]).style == "metal", "Blizzard's text and the old look stand")
+            assert(fx.reals[5]:GetParent() == fx.mainReal, "no button parked in combat")
+            S.inCombat = false
+            S.fire("PLAYER_REGEN_ENABLED")
+            settle()
+            assert(AS.Parts(fx.buttons[1]).style == "hair" and r1.HotKey.font[2] == 18 and r1.HotKey.text == "C1", "applied after combat")
+            assert(fx.reals[5]:GetParent() ~= fx.mainReal, "laid out after combat")
+        end)
+        S.inCombat = false
+        fx.restore()
+        back()
+        for k in pairs(bar) do bar[k] = barWas[k] end
+        AB:Layout()
+        settle()
+        if not ok then error(err, 0) end
+        clean("action bars in combat")
     end)
 end
 

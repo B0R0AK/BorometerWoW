@@ -73,6 +73,17 @@ d = rounded_sdf(64, 14) + 8
 write_shape("shadow.tga", np.exp(-np.maximum(d, 0) ** 2 / (2 * 7.0 ** 2)) * 0.9)
 print("wrote round*/ring*.tga, shadow.tga")
 
+# Checked action button (Skins/ActionButton.lua): a square 2px ring with a short glow falling
+# inward, 32x32, slice margin 10. The client shows it as the button's checked texture, tinted gold.
+def slot_ring(size=32, edge=2.0, reach=2.5, glow=0.45):
+    yy, xx = np.mgrid[0:size, 0:size] + 0.5
+    d = np.minimum(np.minimum(xx, size - xx), np.minimum(yy, size - yy))  # px from the nearest edge
+    return np.where(d <= edge, 1.0, glow * np.exp(-(d - edge) / reach) * (d < 9))
+
+
+write_shape("slotring.tga", slot_ring())
+print("wrote slotring.tga")
+
 # Old addon icon (now drawn by gen-icon.py, which runs after this script and overwrites icon.tga).
 # in color: Borometer's mark is gold on pitch.
 def write_rgba(name, rgba):

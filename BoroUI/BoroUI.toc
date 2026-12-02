@@ -48,6 +48,8 @@ Skins\Bags.lua
 Skins\ObjectiveTracker.lua
 Skins\MicroMenu.lua
 Skins\BagBar.lua
+Skins\ActionButton.lua
+Skins\ActionText.lua
 Skins\ActionBars.lua
 Skins\Auras.lua
 Skins\ForeverDungeonJournal.lua
@@ -122,6 +124,7 @@ Modules\DamageMeterSkin\Visibility.lua
 Modules\UIScale\UIScale.lua
 Modules\WindowMover\WindowMover.lua
 Modules\ActionBars\ActionBars.lua
+Modules\ActionBars\Visibility.lua
 Modules\QuestTracker\Data.lua
 Modules\QuestTracker\Tasks.lua
 Modules\QuestTracker\Sections.lua
@@ -239,6 +242,7 @@ Modules\Options\ProfilesPage.lua
 Modules\Options\ModulesPage.lua
 Modules\Options\ToolsPage.lua
 Modules\Options\AurasPage.lua
+Modules\Options\ActionBarsPreview.lua
 Modules\Options\ActionBarsPage.lua
 Modules\Options\WorldMapPage.lua
 Modules\Options\CooldownsPage.lua

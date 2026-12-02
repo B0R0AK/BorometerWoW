@@ -1,123 +1,126 @@
 local _, ns = ...
 
--- Action bars (Blizzard_ActionBar, Forever 1.60.1). The buttons are secure: only their look
--- changes, never position, size, visibility or scripts, and only out of combat (the skin registry
--- defers skins to the end of combat). Layout stays with Edit Mode. Same approach as Masque/ElvUI.
--- Blizzard re-sets the frame atlases in UpdateButtonArt; alpha on those textures survives that.
+-- Action bars (Blizzard_ActionBar, Forever 1.60.1; redesign 02.12.2026): which buttons get
+-- BoroUI's look (Skins/ActionButton.lua) and texts (Skins/ActionText.lua), and when they are
+-- looked over again. Layout stays with Edit Mode or with BoroUI's own arrangement
+-- (Modules/ActionBars).
+-- Hookless: Blizzard's updates are followed by the events that cause them, one frame later, so
+-- Blizzard's own handler has run first:
+--   slots (filled, emptied, paged)   ACTIONBAR_SLOT_CHANGED, ACTIONBAR_PAGE_CHANGED,
+--                                    UPDATE_BONUS_ACTIONBAR, UPDATE_SHAPESHIFT_FORM(S), PET_BAR_UPDATE,
+--                                    UPDATE_VEHICLE_ACTIONBAR, UPDATE_OVERRIDE_ACTIONBAR
+--   a spell on the pointer           ACTIONBAR_SHOWGRID, ACTIONBAR_HIDEGRID (every slot shows)
+--   key bindings                     UPDATE_BINDINGS (Blizzard's UpdateHotkeys anchors and sets the text)
+--   bar art and button art           PLAYER_ENTERING_WORLD, EDIT_MODE_LAYOUTS_UPDATED, leaving Edit Mode
+--                                    (UpdateButtonArt sets the pushed atlas again)
+-- Everything that touches Blizzard's regions waits for the end of combat; only BoroUI's own
+-- textures (the wells of empty slots) follow in combat too.
 local Skin = ns.Skin
-local Theme = ns.Theme
-local C = Theme.color
+local isWidget = Skin.IsWidget
+local AS = ns.ActionButtonSkin
 
--- ActionButtonUtil.ActionBarButtonNames (Shared/ActionButtonUtil.lua) plus stance and pet bar.
-local BARS = { "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton", "MultiBarLeftButton",
+local AB = {}
+ns.ActionBarSkin = AB
+
+-- ActionButtonUtil.ActionBarButtonNames (Shared/ActionButtonUtil.lua) plus stance, pet and
+-- possess bar (ActionBarMixin:ActionBar_OnLoad names them).
+AB.PREFIXES = { "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton", "MultiBarLeftButton",
     "MultiBarRightButton", "MultiBar5Button", "MultiBar6Button", "MultiBar7Button", "StanceButton",
-    "PetActionButton" }
+    "PetActionButton", "PossessButton" }
 
-local styled = {}
-local function styleButton(b)
-    if not Skin.Once(b) then return end
-    -- Frame art: slot, background, the rounded frame and its pushed variant.
-    Skin.Hide(b.SlotArt)
-    Skin.Hide(b.SlotBackground)
-    Skin.Hide(b:GetNormalTexture())
-    Skin.Hide(b:GetHighlightTexture())
-    -- Pressed (click or key): the button's own pushed texture becomes a gold wash; the client
-    -- shows it by itself on a click, and Blizzard sets the pushed state on a key press
-    -- (tested 30.11.2026: hiding it left no feedback at all). Blizzard re-sets the pushed atlas in
-    -- UpdateButtonArt; the hook turns it into the wash again (in combat only colour and alpha are
-    -- touched, no new texture is set on the protected button).
-    local busy = false
-    local function pressed(self)
-        if busy then return end
-        busy = true
-        if not InCombatLockdown() then self:SetPushedTexture(Theme.bar) end
-        local t = self:GetPushedTexture()
-        if Skin.IsWidget(t) then
-            local g = C.gold
-            t:SetDesaturated(true)
-            t:SetVertexColor(g[1], g[2], g[3], 1)
-            t:SetAlpha(0.35)
-            t:SetBlendMode("ADD")
-            if not InCombatLockdown() then
-                t:ClearAllPoints()
-                t:SetAllPoints(b.icon or self)
+local function cfg() return ns.Config:Get("actionbars") end
+
+local function styleOne(b)
+    if not AS.Usable(b) then return end
+    AS.Style(b)
+    Skin.ActionText(b)
+end
+
+-- Extra action button and zone ability (Retail; Forever has neither: ActionButtonUtil.
+-- IsExtraActionButtonDisabled, Blizzard_ZoneAbility loads for mainline only). Their large frame
+-- art ("style") is a texture Blizzard shows and hides itself; alpha survives that.
+local function extras()
+    local art = cfg().extraArt ~= false and 1 or 0
+    local extra = rawget(_G, "ExtraActionButton1")
+    if AS.Usable(extra) then
+        styleOne(extra)
+        if isWidget(extra.style) then extra.style:SetAlpha(art) end
+    end
+    local zone = rawget(_G, "ZoneAbilityFrame")
+    if AS.Usable(zone) then
+        if isWidget(zone.Style) then zone.Style:SetAlpha(art) end
+        local box = zone.SpellButtonContainer
+        if AS.Usable(box) and type(box.GetChildren) == "function" then
+            for _, child in ipairs({ box:GetChildren() }) do
+                if AS.Usable(child) and isWidget(child.Icon) then styleOne(child) end
             end
         end
-        busy = false
-    end
-    for _, method in ipairs({ "SetPushedAtlas", "SetPushedTexture" }) do
-        if type(b[method]) == "function" then hooksecurefunc(b, method, pressed) end
-    end
-    pressed(b)
-    -- Square icon: the rounded mask off, edges cropped.
-    local icon = b.icon
-    if Skin.IsWidget(icon) then
-        if Skin.IsWidget(b.IconMask) and icon.RemoveMaskTexture then icon:RemoveMaskTexture(b.IconMask) end
-        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    end
-    -- A square mark with a cool hairline; gold under the pointer (hover = the one gold edge).
-    local plate = Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, inset = -1, keepRing = true })
-    -- Hover in the bright control edge; gold stays for the active state (Glut rule; review 30.11.2026).
-    b:HookScript("OnEnter", function() plate:SetRing(C.ctlEdgeHi) end)
-    b:HookScript("OnLeave", function() plate:SetRing(C.hairStrong) end)
-    -- Active (stance, auto attack, toggled): Blizzard's checked frame, tinted gold.
-    Skin.Tint(b:GetCheckedTexture(), C.gold, true)
-    styled[#styled + 1] = b
-    Skin.ActionText(b)
-    -- Blizzard re-anchors and shows the key binding in UpdateHotkeys (a mixin method, there is no
-    -- global function): place and switch it again after every call (review 30.11.2026).
-    if type(b.UpdateHotkeys) == "function" then
-        hooksecurefunc(b, "UpdateHotkeys", function(self) Skin.ActionText(self) end)
     end
 end
 
--- Key binding, count and macro name: light bold type with a black outline, so it reads on bright
--- icons too (tested 30.11.2026: small smoke-grey text without outline vanished on the icons).
--- Sizes from the action bar settings. Blizzard tints the key binding red when out of range; the
--- tint is a vertex colour on top of ours and stays.
-function Skin.ActionText(b)
-    local o = ns.Config:Get("actionbars")
-    local key, count, name = b.HotKey, b.Count, b.Name
-    local text = b.TextOverlayContainer
-    if Skin.IsWidget(text) then
-        key = Skin.IsWidget(text.HotKey) and text.HotKey or key
-        count = Skin.IsWidget(text.Count) and text.Count or count
-    end
-    if Skin.IsWidget(key) and type(key.SetFont) == "function" then
-        key:SetFont(Theme.bodyBold, o.hotkeySize or 12, Theme:Flags("OUTLINE"))
-        key:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
-        key:SetShadowColor(0, 0, 0, 1)
-        key:SetShadowOffset(1, -1)
-        key:ClearAllPoints()
-        key:SetPoint("TOPRIGHT", b, "TOPRIGHT", -2, -3)
-        key:SetJustifyH("RIGHT")
-        key:SetShown(o.showHotkey ~= false)
-    end
-    if Skin.IsWidget(count) and type(count.SetFont) == "function" then
-        count:SetFont(Theme.display, o.countSize or 14, Theme:Flags("OUTLINE"))
-        count:SetTextColor(C.lite[1], C.lite[2], C.lite[3])
-    end
-    if Skin.IsWidget(name) and type(name.SetFont) == "function" then
-        name:SetFont(Theme.body, 10, Theme:Flags("OUTLINE"))
-        name:SetTextColor(C.inkSoft[1], C.inkSoft[2], C.inkSoft[3])
-        name:SetShown(o.showMacroName ~= false)
-    end
-end
-
-function Skin.ApplyActionText()
-    -- The buttons are protected: their regions are touched out of combat only (rule 3).
-    ns.Combat:Defer(function()
-        for _, b in ipairs(styled) do Skin.ActionText(b) end
-    end)
-end
-
-Skin:Register("ActionBars", "Blizzard_ActionBar", function()
-    for _, prefix in ipairs(BARS) do
+-- Every button there is, styled or styled again. Out of combat.
+local function full()
+    for _, prefix in ipairs(AB.PREFIXES) do
         for i = 1, 12 do
-            local b = _G[prefix .. i]
-            if Skin.IsWidget(b) then styleButton(b) end
+            local b = rawget(_G, prefix .. i)
+            if isWidget(b) then ns.Debug.Guard("Skin:ActionBars", styleOne, b) end
         end
     end
+    ns.Debug.Guard("Skin:ActionBars:extras", extras)
     -- The main bar's frame art (Edit Mode can also hide it per bar).
-    if Skin.IsWidget(MainActionBar) then Skin.Hide(MainActionBar.BorderArt) end
+    local main = rawget(_G, "MainActionBar")
+    if isWidget(main) then Skin.Hide(main.BorderArt) end
+    AS.Slots()
+end
+function AB.Apply()
+    if not AB.on then return end
+    ns.Combat:Defer(full)
+end
+
+-- One pass per frame however many events arrive; what is wanted adds up until the pass runs.
+local pending, want = false, {}
+local function pass()
+    pending = false
+    local f, t, x = want.full, want.text, want.extras
+    want.full, want.text, want.extras = nil, nil, nil
+    if f then
+        AB.Apply()
+    else
+        if t then Skin.ApplyActionText() end
+        if x then ns.Combat:Defer(ns.Debug.Guard, "Skin:ActionBars:extras", extras) end
+    end
+    AS.Slots()
+end
+local function later(kind)
+    if kind then want[kind] = true end
+    if pending then return end
+    pending = true
+    C_Timer.After(0, pass)
+end
+AB.Later = later
+
+local SLOT_EVENTS = { "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR",
+    "UPDATE_SHAPESHIFT_FORM", "UPDATE_SHAPESHIFT_FORMS", "PET_BAR_UPDATE", "UPDATE_VEHICLE_ACTIONBAR",
+    "UPDATE_OVERRIDE_ACTIONBAR" }
+local FULL_EVENTS = { "PLAYER_ENTERING_WORLD", "EDIT_MODE_LAYOUTS_UPDATED" }
+-- Zone ability buttons come from a pool when the zone grants an ability.
+local EXTRA_EVENTS = { "SPELLS_CHANGED", "ZONE_CHANGED_NEW_AREA", "UPDATE_EXTRA_ACTIONBAR" }
+
+local owner = ns.Perf.Tag({}, "Skins")
+Skin:Register("ActionBars", "Blizzard_ActionBar", function()
+    AB.on = true
+    full()
+    local function slots() later() end
+    local function everything() later("full") end
+    for _, e in ipairs(SLOT_EVENTS) do ns.Events:Register(e, owner, slots) end
+    for _, e in ipairs(FULL_EVENTS) do ns.Events:Register(e, owner, everything) end
+    if rawget(_G, "ZoneAbilityFrame") or rawget(_G, "ExtraActionButton1") then
+        for _, e in ipairs(EXTRA_EVENTS) do ns.Events:Register(e, owner, function() later("extras") end) end
+    end
+    ns.Events:Register("UPDATE_BINDINGS", owner, function() later("text") end)
+    ns.Events:Register("ACTIONBAR_SHOWGRID", owner, function() AS.SetGrid(true) end)
+    ns.Events:Register("ACTIONBAR_HIDEGRID", owner, function() AS.SetGrid(false) end)
+    if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
+        EventRegistry:RegisterCallback("EditMode.Exit", everything, owner)
+    end
 end)

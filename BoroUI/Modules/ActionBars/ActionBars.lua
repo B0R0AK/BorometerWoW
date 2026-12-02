@@ -5,10 +5,17 @@ local _, ns = ...
 -- children of Blizzard's bars. Their action page comes from the parent ("useparent-actionpage"),
 -- and Blizzard's secure ActionBarController keeps paging (stances, vehicles, override bars),
 -- keybindings, cooldowns, range and secret values. Borometer only anchors the buttons to its own
--- holder frames, out of combat: position (ns.Mover), columns, size (button scale), spacing,
--- opacity and a fade until the mouse is over the bar. Blizzard's bar art is hidden.
--- If Blizzard lays its bars out again (Edit Mode, settings) the layout is redone after it.
+-- holder frames, out of combat: position (ns.Mover), columns, size (button scale), spacing.
+-- Opacity, fading and the plate behind a bar: Modules/ActionBars/Visibility.lua. The look of the
+-- buttons: Skins/ActionButton.lua. Blizzard's bar art is hidden.
 -- A bar switched off in Blizzard's Edit Mode stays off (its buttons hide with their parent).
+-- Hookless since 02.12.2026 (the bars are Edit Mode systems, the buttons protected; see "Taint"
+-- in docs/ARCHITEKTUR.md): no hooksecurefunc on a bar or a selection box, no HookScript on a
+-- button, no field in their tables, none of Blizzard's Lua methods called. Blizzard's grid lays
+-- out the button containers, not the buttons (ActionBarMixin:UpdateGridLayout works on
+-- shownButtonContainers; a button is anchored once, CENTER in its container), so BoroUI's anchors
+-- stay. What can change under them is the bar's scale: the layout is redone after the events
+-- that bring one (login, Edit Mode layouts, leaving Edit Mode, UI scale, new stance forms).
 local M = ns:NewModule("ActionBars")
 ns.ActionBarsModule = M
 local Theme = ns.Theme
@@ -39,12 +46,21 @@ local DEFAULT_POS = {
 
 local function barDefaults(i)
     if BARS[i] and BARS[i].stance then
-        return { enabled = true, count = 10, columns = 10, size = 30, spacing = 4, alpha = 1, fade = false }
+        return { enabled = true, count = 10, columns = 10, size = 30, spacing = 4, alpha = 1, fade = false, plate = false }
     end
     local vertical = i == 4 or i == 5
-    return { enabled = true, count = 12, columns = vertical and 1 or 12, size = 38, spacing = 4, alpha = 1, fade = false }
+    return { enabled = true, count = 12, columns = vertical and 1 or 12, size = 38, spacing = 4, alpha = 1, fade = false,
+        plate = false }
 end
-local defaults = { takeover = true, bars = {}, hotkeySize = 12, countSize = 14, showHotkey = true, showMacroName = true }
+-- Additive (02.12.2026): the look of the buttons and their texts. Fonts and outlines "all" = the
+-- text's own face and the look's outline (as on the aura page). Per bar also alphaOOC (opacity out
+-- of combat; nil = the same as in combat).
+local defaults = { takeover = true, bars = {}, hotkeySize = 12, countSize = 14, showHotkey = true, showMacroName = true,
+    frame = "metal", empty = "well", crop = true, hover = true, extraArt = true,
+    shortKeys = true, hotkeyFont = "all", hotkeyEdge = "all", hotkeyPos = "TOPRIGHT",
+    showCount = true, countFont = "all", countEdge = "all", countPos = "BOTTOMRIGHT",
+    nameSize = 10, nameFont = "all", nameEdge = "all", namePos = "BOTTOM",
+    showCooldown = true, cdSize = 16, cdFont = "all", cdEdge = "all", cdPos = "CENTER" }
 for i = 1, #BARS do defaults.bars[i] = barDefaults(i) end
 ns.Config:Register("actionbars", defaults)
 
@@ -58,6 +74,7 @@ end
 
 local holders = {}
 local active = false
+M.holders = holders
 
 local function buttons(bar)
     local out = {}
@@ -67,22 +84,7 @@ local function buttons(bar)
     end
     return out
 end
-
--- Fade until the mouse is over the bar: alpha on the buttons (alpha is not protected).
-local function setAlpha(i, hover)
-    local o = M.BarConfig(i)
-    local a = o.alpha
-    if o.fade and not hover then a = 0 end
-    for _, b in ipairs(buttons(BARS[i])) do b:SetAlpha(a) end
-end
-
-local hooked = setmetatable({}, { __mode = "k" })
-local function hookHover(i, b)
-    if hooked[b] then return end
-    hooked[b] = true
-    b:HookScript("OnEnter", function() setAlpha(i, true) end)
-    b:HookScript("OnLeave", function() setAlpha(i, false) end)
-end
+M.Buttons = buttons
 
 -- Buttons past the bar's count (wish 30.11.2026: 1 to 12 buttons per bar) are parked in a
 -- hidden frame: Blizzard shows and hides action buttons itself (grid, empty slots), a hidden
@@ -147,16 +149,33 @@ local function layoutBar(i)
         local col, row = (n - 1) % cols, math.floor((n - 1) / cols)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", holder, "TOPLEFT", col * (size + gap) * k, -row * (size + gap) * k)
-        hookHover(i, b)
     end
-    setAlpha(i, false)
+end
+
+local function layout(i)
+    if i then layoutBar(i) else for n = 1, #BARS do layoutBar(n) end end
+    local V = ns.ActionBarVisibility
+    if V then V.Apply(i) end
+    -- The edge of a button is measured in screen pixels: the look follows the new scale.
+    if ns.ActionBarSkin then ns.ActionBarSkin.Apply() end
+    if ns.Theme.RefreshPixelLines then ns.Theme:RefreshPixelLines() end
 end
 
 function M:Layout(i)
     if not active then return end
-    ns.Combat:Defer(function()
-        if i then layoutBar(i) else for n = 1, #BARS do layoutBar(n) end end
-    end)
+    ns.Combat:Defer(layout, i)
+end
+
+-- One layout per frame however many of Blizzard's events arrive.
+local pending = false
+local function now()
+    pending = false
+    M:Layout()
+end
+local function later()
+    if pending then return end
+    pending = true
+    C_Timer.After(0, now)
 end
 
 -- Blizzard's bar art: the main bar's border, end caps and page number go.
@@ -168,25 +187,6 @@ local function hideArt()
         if ns.Skin.IsWidget(r) and r.SetAlpha then r:SetAlpha(0) end
     end
     if ns.Skin.IsWidget(main.EndCaps) and main.EndCaps.SetAlpha then main.EndCaps:SetAlpha(0) end
-end
-
--- Blizzard's bars stay (they are the buttons' parents), but their Edit Mode boxes would stand
--- empty where the buttons used to be (wish 30.11.2026). The box is the bar's Selection frame:
--- invisible and without mouse while Borometer arranges that bar; Edit Mode shows it again on
--- enter, a hook hides it again.
-local function hideSelection(i)
-    local blizz = _G[BARS[i].frame]
-    local sel = ns.Skin.IsWidget(blizz) and blizz.Selection
-    if not ns.Skin.IsWidget(sel) then return end
-    local function quiet(self)
-        if not M.BarConfig(i).enabled then return end
-        self:SetAlpha(0)
-        if self.EnableMouse and not InCombatLockdown() then self:EnableMouse(false) end
-    end
-    for _, method in ipairs({ "Show", "ShowHighlighted", "ShowSelected" }) do
-        if type(sel[method]) == "function" then hooksecurefunc(sel, method, quiet) end
-    end
-    quiet(sel)
 end
 
 function M:OnEnable()
@@ -201,37 +201,21 @@ function M:OnEnable()
         h:SetSize(10, 10)
         holders[i] = h
         ns.Mover:Register(h, "ActionBar" .. i, DEFAULT_POS[i], bar.label)
-        local blizz = _G[bar.frame]
-        if ns.Skin.IsWidget(blizz) and type(blizz.UpdateGridLayout) == "function" then
-            hooksecurefunc(blizz, "UpdateGridLayout", function() M:Layout(i) end)
-        end
     end
     hideArt()
-    for i = 1, #BARS do hideSelection(i) end
-    -- The end caps of bar 1 (Forever: MainActionBar.EndCaps.LeftEndCap / RightEndCap, Edit Mode
-    -- systems of their own): their art is hidden (hideArt); their boxes go too (wish 01.12.2026).
-    local caps = ns.Skin.IsWidget(MainActionBar) and MainActionBar.EndCaps
-    for _, key in ipairs({ "LeftEndCap", "RightEndCap" }) do
-        local cap = caps and caps[key]
-        local sel = ns.Skin.IsWidget(cap) and cap.Selection
-        if ns.Skin.IsWidget(sel) then
-            local function quiet(self)
-                if not M.BarConfig(1).enabled then return end
-                self:SetAlpha(0)
-                if self.EnableMouse and not InCombatLockdown() then self:EnableMouse(false) end
-            end
-            for _, method in ipairs({ "Show", "ShowHighlighted", "ShowSelected" }) do
-                if type(sel[method]) == "function" then hooksecurefunc(sel, method, quiet) end
-            end
-            quiet(sel)
-        end
-    end
+    local V = ns.ActionBarVisibility
+    if V then V.Start() end
     if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
         EventRegistry:RegisterCallback("EditMode.Exit", function() M:Layout() end, M)
     end
     ns.Events:Register("PLAYER_ENTERING_WORLD", self, function() M:Layout() end)
     -- New forms (learned, talent change) make Blizzard place its stance buttons again.
     ns.Events:Register("UPDATE_SHAPESHIFT_FORMS", self, function() M:Layout(9) end)
+    -- A layout of Edit Mode (login, switched) or a new UI scale changes the scale of the bars
+    -- under the buttons; Blizzard's own work on the same event runs first.
+    for _, e in ipairs({ "EDIT_MODE_LAYOUTS_UPDATED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
+        ns.Events:Register(e, self, later)
+    end
     self:Layout()
 end
 
