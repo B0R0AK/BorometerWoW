@@ -543,7 +543,8 @@ end
 W.ADDON_PLACES = {
     -- Details: window 1 bottom right above the bars; a second window linked below follows it.
     Details = function(role)
-        -- Two linked windows in the BoroUI skin, showing what the role watches (Skins/Details.lua):
+        -- Two linked windows in BoroUI's standard for Details (since 02.12.2026 the look and the sizes
+        -- of the profile template "BoroUI", Skins/Details.lua), showing what the role watches:
         -- healer healing above and damage below, tank damage done above and damage taken below,
         -- damage dealers damage done above and healing below.
         local shows = { healer = { { 2, 1 }, { 1, 1 } }, tank = { { 1, 1 }, { 1, 3 } }, dps = { { 1, 1 }, { 2, 1 } } }

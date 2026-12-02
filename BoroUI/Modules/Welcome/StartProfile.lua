@@ -47,11 +47,17 @@ ns.StartProfile.data = {
         laneColor = "pitch",
         row = {
             bar = { gap = 6, h = 10, mode = "bottom" },
+            -- The meter's defaults moved to the Details look on 02.12.2026 (DetailsLook.lua); the
+            -- owner's meter keeps the values it had under the defaults before, written out here.
+            icon = { show = true, side = "left", size = 0 },
             name = { fromBar = true, point = "TOPLEFT", x = 1, y = -1 },
             on = true,
             value = { fromBar = true, point = "TOPRIGHT", x = -1, y = -1 },
         },
         textEdge = "shadow",
+        -- As above: the earlier defaults the owner's profile was exported against.
+        border = true, cardAlpha = 1, fill = 0.62, headLine = "hair", headerAlpha = 0.96, lightCap = 0.55,
+        nameSize = 12.5, outline = true, self = "edge", sessionPill = true, sheen = true, titleSize = 15, valueSize = 14,
     },
     minimap = {
         cardAlpha = 0.8,

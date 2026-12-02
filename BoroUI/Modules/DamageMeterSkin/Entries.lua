@@ -26,7 +26,10 @@ end
 
 -- Settings of the meter skin (/bm meter). Blizzard's Edit Mode already covers size, bar height,
 -- padding, transparency, class color on/off, spec icon and text size; these are the rest.
-ns.Config:Register("meter", {
+-- Since 02.12.2026 new profiles start with the Details look (DetailsLook.lua, read from the Details
+-- profile template) laid over the values below; the values below are the look before, and stay the
+-- fallback for the keys the Details look does not set. Stored profiles keep what they hold.
+ns.Config:Register("meter", ns.MeterDetailsLook.Defaults({
     colorMode = "class",   -- class (Blizzard's class colors when wanted) | amber | series
     fill = 0.62,           -- share of the row color mixed into comb (DESIGN.md overlay: 62 %)
     edge = true,           -- left edge in the full row color
@@ -84,7 +87,7 @@ ns.Config:Register("meter", {
     bdNameSize = nil, bdValueSize = nil,
     bdIconStyle = nil,     -- nil | frame | plain | hide
     bdBarTexture = nil,    -- nil | flat | gradient | fade | LibSharedMedia
-})
+}))
 
 local function cfg() return ns.Config:Get("meter") end
 DMS.Config = cfg
@@ -202,6 +205,8 @@ end
 
 local function textEdge(o)
     if o.textEdge then return o.textEdge end
+    -- A string in the old switch: the default of new profiles (DetailsLook.lua, Look.Defaults).
+    if type(o.outline) == "string" then return o.outline end
     return o.outline == false and "none" or "outline"
 end
 DMS.TextEdge = textEdge
@@ -276,7 +281,10 @@ local function paint(entry, color)
     end
     if d.iconFrame then
         local style = o.iconStyle or "frame"
-        d.iconFrame:SetAlpha(style == "hide" and 0 or 1)
+        -- The row designer may hide the symbol too (its dot, the Details look); then it stays hidden.
+        local r = DMS.LayoutOf and DMS.LayoutOf(entry)
+        local off = r and r.on and type(r.icon) == "table" and r.icon.show == false
+        d.iconFrame:SetAlpha((style == "hide" or off) and 0 or 1)
         if d.iconPlate then d.iconPlate:SetShown(style == "frame") end
         DMS.RoundIcon(d, style == "round")
     end

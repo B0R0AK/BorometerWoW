@@ -12,12 +12,13 @@ local L = ns.L
 --   skin.instance_cprops             the window settings the skin sets when a window takes it
 --   instance:ChangeSkin(name)        a window takes a skin (only on the player's click)
 -- No hook, no field written into Details' tables, no frame or region of BoroUI on Details' frames.
--- Rows (all from settings): flat bars, the class colour under a comb overlay (the fill reads as
--- the colour mixed into comb, as in BoroUI's meter, DMS.Mix), comb lane, spec icon under a rounded
--- mask; name in the text face, numbers in Anton and white ink (Glut rule: no gold in a list of
--- numbers). Window: comb ground, title bar in pitch with a light top edge, the title in Anton,
--- menu icons in ash (Details lays the same icon over them on hover: brighter), a cool hairline
--- around, no status bar, no side bars. Combat data are never read: the skin is only looks.
+-- Since 02.12.2026 the window settings are not written here but taken from the profile template
+-- (D.Template: the look of the owner's own Details window, Skins/DetailsProfileData.lua), so the
+-- skin, "two linked windows" and the profile "BoroUI" give the same picture: rows 30 px high
+-- without symbols, flat bars in the class colour under a comb overlay (42 %), comb lane, name in
+-- the text face, numbers in Anton and white ink (Glut rule: no gold in a list of numbers), a clear
+-- ground, the title bar in pitch with the title in Anton, no border, no status bar, no side bars.
+-- Every colour of the template is a token of Media/Theme.lua (tested). Combat data are never read.
 local Theme = ns.Theme
 local C = Theme.color
 
@@ -27,21 +28,23 @@ D.NAME = "BoroUI"
 -- Raised with every change of the skin data: windows that already carry the skin take the new
 -- version once (D.Migrate). 4 = the redesign without hooks.
 D.VERSION = 4
+-- The skin's own version as Details shows it. 5 = the template's look (02.12.2026). The update level
+-- above stays 4 on purpose: windows that carry the skin keep their look until the player clicks
+-- (options page "Details"); BoroUI does not change a Details window by itself.
+D.LOOK = 5
 local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
 D.FILE = MEDIA .. "details-skin.tga"
 local HEAD_FILE = MEDIA .. "details-head.tga"
-local HEAD_LEVEL = 40 / 255  -- grey of the head texture's body (tools/gen-details.py)
 -- Names in LibSharedMedia: Details looks fonts and textures up there by name.
 local FONT_TEXT, FONT_HEAD, BAR, HEAD, GROUND = "BoroUI Text", "BoroUI Anton", "BoroUI Flach", "BoroUI Kopf", "BoroUI Fläche"
--- Share of the class colour in the fill: the comb overlay has 1 - FILL. Below the meter skin's
--- 0.62, because a skin has no brightness cap for light colours (priest white stays readable).
-D.FILL = 0.58
 -- A skin every Details has (installed unconditionally, its own default): a window that already
 -- carries "BoroUI" steps onto it and back, because Details copies a skin's settings only when the
 -- window switches to it.
 local STEP = "Minimalistic"
 
-ns.Config:Register("detailsskin", { version = 0, ground = 0.92 })
+-- bgAlpha: the ground's opacity when the player set one (nil: the template's, clear). The older key
+-- `ground` (default 0.92, the skin before the template) is no longer read.
+ns.Config:Register("detailsskin", { version = 0 })
 local function cfg() return ns.Config:Get("detailsskin") end
 
 local function rgba(c, a) return { c[1], c[2], c[3], a or c[4] or 1 } end
@@ -57,22 +60,64 @@ local function register()
     return true
 end
 
--- One text of a row (row_info.texts[i]); Details fills the rest (anchors) from its defaults.
-local function text(face, size, ink)
-    return { font = { face = face, size = size, outline = "" }, color = { byClass = false, fixed = rgba(ink) },
-        shadow = { color = { 0, 0, 0, 0.9 }, offset = { 1, -1 } } }
+-- Keys of a template window that are no look: its place and links, its runtime state, and what it
+-- does (when it hides, switches, takes clicks, which tooltip). The keys Details itself never takes
+-- from a skin (classes/include_instance.lua, instance_skin_ignored_values) stand here too, so the
+-- skin carries only what it can set.
+local NOT_LOOK = {
+    posicao = true, libwindow = true, skin = true, skin_custom = true, hide_on_context = true, automation = true,
+    auto_current = true, source_type = true, hide_out_of_combat = true, tooltip = true, line_no_tooltip = true,
+    show_interrupt_casts = true, micro_displays_locked = true, menu_icons = true, auto_hide = true, scale = true,
+    following = true, bars_grow_direction = true, bars_sort_direction = true, auto_hide_menu = true, menu_alpha = true,
+    total_bar = true, strata = true, grab_on_top = true, ignore_mass_showhide = true, window_scale = true,
+}
+local function isLook(k)
+    return type(k) == "string" and not NOT_LOOK[k] and not k:find("^__") and not k:find("^switch_")
+        and not k:find("^clickthrough_") and not k:find("^hide_in_combat")
+end
+D.IsLook = isLook
+
+-- BoroUI's standard for Details (wish 02.12.2026: the profile "BoroUI" is "der BoroUI Standard Skin
+-- für Details"): the look of the template's first window (Skins/DetailsProfileData.lua, generated
+-- from tools/details-profile.json). One source: the skin, "two linked windows" and the profile all
+-- read it from there. A fresh copy on every call (Details copies skin data into its windows).
+function D.Template()
+    local data = ns.DetailsProfileData
+    local w = type(data) == "table" and type(data.instances) == "table" and data.instances[1]
+    local out = {}
+    if type(w) ~= "table" then return out end
+    for k, v in pairs(w) do
+        if isLook(k) then out[k] = type(v) == "table" and ns.Copy(v) or v end
+    end
+    return out
+end
+
+-- The size of the template's window `i` ({ w, h }, whole pixels) or nil.
+function D.TemplateSize(i)
+    local data = ns.DetailsProfileData
+    local w = type(data) == "table" and type(data.instances) == "table" and data.instances[i]
+    local n = type(w) == "table" and type(w.posicao) == "table" and w.posicao.normal
+    if type(n) ~= "table" or type(n.w) ~= "number" or type(n.h) ~= "number" then return nil end
+    return { math.floor(n.w + 0.5), math.floor(n.h + 0.5) }
+end
+
+-- The ground's opacity: BoroUI's own setting where the player moved it, else the template's.
+function D.Ground()
+    local own = cfg().bgAlpha
+    if type(own) == "number" then return own end
+    local t = D.Template()
+    return type(t.bg_alpha) == "number" and t.bg_alpha or 0
 end
 
 function D.SkinTable()
-    local p = C.pitch
-    -- The head texture is grey: this tint makes its body pitch and its edge a warm light.
-    local head = { math.min(1, p[1] / HEAD_LEVEL), math.min(1, p[2] / HEAD_LEVEL), math.min(1, p[3] / HEAD_LEVEL), 0.97 }
+    local cprops = D.Template()
+    cprops.bg_alpha = D.Ground()
     return {
         file = D.FILE,
         author = "BoroUI",
-        version = tostring(D.VERSION),
+        version = tostring(D.LOOK),
         site = "",
-        desc = L("BoroUI: dunkles Metall, flache Balken in Klassenfarbe, Anton im Kopf."),
+        desc = L("BoroUI-Standard: flache Balken in Klassenfarbe, Zeilenhöhe 30, ohne Symbole, durchsichtig, Anton im Kopf."),
         no_cache = true,
         can_change_alpha_head = true,
         -- Places Details reads from every skin (icons and corners of its frame pieces).
@@ -89,70 +134,8 @@ function D.SkinTable()
         icon_ignore_alpha = true,
         icon_titletext_position = { 2, 4 },
         micro_frames = { color = rgba(C.dim), font = FONT_TEXT, size = 11, textymod = 1 },
-        instance_cprops = {
-            color = { 1, 1, 1, 1 },
-            -- Ground: comb2, the warm content surface of BoroUI's cards; flat (a white texture).
-            bg_r = C.comb2[1], bg_g = C.comb2[2], bg_b = C.comb2[3], bg_alpha = cfg().ground or 0.92,
-            backdrop_texture = GROUND,
-            show_sidebars = false,
-            show_statusbar = false,
-            hide_icon = true,
-            -- Toolbar: icons on the right, grey and in ash; the title alone on the left.
-            desaturated_menu = true,
-            menu_icons_alpha = 0.85,
-            menu_icons_size = 0.9,
-            menu_anchor = { 16, 1, side = 2 },
-            menu_anchor_down = { 16, -2 },
-            color_buttons = rgba(C.dimmer),
-            titlebar_shown = true,
-            titlebar_height = 22,
-            titlebar_texture = HEAD,
-            titlebar_texture_color = head,
-            attribute_text = {
-                enabled = true, side = 1, anchor = { 5, 3 }, shadow = false,
-                text_face = FONT_HEAD, text_size = 13, text_color = rgba(C.text),
-                show_timer = true, show_timer_always = false,
-            },
-            -- A cool hairline around the window; none around the rows (one line is enough).
-            fullborder_shown = true,
-            fullborder_color = rgba(C.hair),
-            fullborder_size = 1,
-            rowareaborder_shown = false,
-            rounded_corner_enabled = false,
-            wallpaper = { enabled = false },
-            row_info = {
-                height = 20,
-                font_face = FONT_TEXT,
-                font_size = 12,
-                fixed_text_color = rgba(C.text),
-                texts = {
-                    text(Theme.bodyBold, 12.5, C.text),
-                    text(Theme.display, 13, C.inkHi),
-                    text(Theme.display, 13, C.inkHi),
-                    text(Theme.display, 13, C.inkHi),
-                },
-                texture = BAR,
-                texture_custom = "",
-                texture_class_colors = true,
-                alpha = 1,
-                -- The lane: comb, opaque, under the whole row.
-                texture_background = BAR,
-                texture_background_class_color = false,
-                fixed_texture_background_color = rgba(C.comb, 1),
-                -- The overlay lies over the bar: comb at 1 - FILL turns the class colour into
-                -- class * FILL + comb * (1 - FILL); over the empty lane it changes nothing.
-                overlay_texture = BAR,
-                overlay_color = rgba(C.comb, 1 - D.FILL),
-                space = { left = 3, right = -3, between = 2 },
-                start_after_icon = true,
-                use_spec_icons = true,
-                no_icon = false,
-                icon_grayscale = false,
-                icon_mask = MEDIA .. "maskrounded.tga",
-                -- Details replaces this table whole (third level): every key it reads stays in it.
-                backdrop = { enabled = false, size = 12, color = { 1, 1, 1, 1 }, use_class_colors = false },
-            },
-        },
+        -- The window settings a window takes with the skin: the template's look, whole.
+        instance_cprops = cprops,
     }
 end
 
@@ -219,7 +202,7 @@ end
 -- The ground's opacity (BoroUI's setting): the skin data carry it for the next switch, windows
 -- with the skin take it now through Details' own setter.
 function D.SetGround(alpha)
-    cfg().ground = alpha
+    cfg().bgAlpha = alpha
     if not D.Install() then return end
     ns.Combat:Defer(function()
         for _, w in ipairs(windows()) do
@@ -270,6 +253,12 @@ function D.CreateLinked(show1, show2)
         if type(w2.IsEnabled) == "function" and not w2:IsEnabled() and w2.EnableInstance then w2:EnableInstance() end
         pcall(take, w1)
         pcall(take, w2)
+        -- The template's sizes (Details' public instance:SetSize, which saves them itself); the
+        -- place stays: window 1 where it is, window 2 below it.
+        for i, w in ipairs({ w1, w2 }) do
+            local size = D.TemplateSize(i)
+            if size and type(w.SetSize) == "function" then pcall(w.SetSize, w, size[1], size[2]) end
+        end
         -- What each shows, current segment (0).
         if type(w1.SetDisplay) == "function" then pcall(w1.SetDisplay, w1, 0, show1[1], show1[2]) end
         if type(w2.SetDisplay) == "function" then pcall(w2.SetDisplay, w2, 0, show2[1], show2[2]) end
