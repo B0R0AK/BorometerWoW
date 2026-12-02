@@ -137,6 +137,7 @@ local function button(key)
     b:SetScript("OnClick", click)
     b:Hide()
     buttons[key] = b
+    if ns.MinimapPins then ns.MinimapPins.own[b] = true end  -- a badge is no addon pin
     styleText(b)
     return b
 end

@@ -669,6 +669,7 @@ applyCoords = function()
         local over = CreateFrame("Frame", nil, Minimap)
         over:SetFrameLevel(Minimap:GetFrameLevel() + 3)
         over:SetAllPoints(border)
+        Pins.own[over] = true
         coordsText = Theme:Text(over, nil, C.inkSoft, "labelBold")
         coordsText:SetDrawLayer("OVERLAY", 7)
         coordsText:SetPoint("BOTTOM", border, "BOTTOM", 0, 8)

@@ -41,8 +41,10 @@ local function protected(f)
 end
 
 local M
+Pins.own = setmetatable({}, { __mode = "k" })  -- BoroUI's own frames on the map (badge, texts)
 local function foreignFrame(child)
     M = M or ns:GetModule("Minimap")
+    if Pins.own[child] then return false end
     if child == M.border or child == Minimap.ZoomIn or child == Minimap.ZoomOut or child == Minimap.ZoomHitArea then
         return false
     end
@@ -315,9 +317,8 @@ local function hookZygorMarkers()
     end
 end
 
--- Each pin on its own: one odd frame of another addon must not stop the rest (Questie's icons
--- stood out again while Foreverwisp's were hidden, 30.11.2026; cause unclear, so the loop no
--- longer stops at an error, and /bm minimap pins shows the last one).
+-- Each pin on its own: one odd frame of another addon must not stop the rest (30.11.2026:
+-- Questie's icons stood out again); /boro minimap pins shows the last error.
 local scratch = {}  -- reused candidate set (no table per tick)
 function Pins.Filter()
     if not Minimap:IsVisible() then return end
@@ -341,8 +342,7 @@ end
 function Pins.Apply()
     local isWide = wide()
     if isWide and not pinPoll then
-        -- Twice a second is enough for pins moving out of the visible band (was 0.2 s; review 01.12.2026).
-        pinPoll = ns.Scheduler:Every(0.5, Pins.Filter, Pins)
+            pinPoll = ns.Scheduler:Every(0.5, Pins.Filter, Pins)
     elseif not isWide and pinPoll then
         ns.Scheduler:Cancel(pinPoll)
         pinPoll = nil

@@ -10938,6 +10938,148 @@ test("minimap review 3, 11 and 12: Blizzard's header, expansion and event button
     assert(icon.points[1][2] == BorometerAddonTray and ns.Combat:Pending() == 0, "out of combat: at once")
 end)
 
+-- Minimap, gaps against Blizzard's minimap (part 1) ----------------------------------------------
+test("minimap gap a: instance difficulty as a field (badge, head, foot), plain values only", function()
+    local o, mm, F, ML = ns.Config:Get("minimap"), ns:GetModule("Minimap"), ns.MinimapFields, ns.MinimapLook
+    local C = ns.Theme.color
+    local holder = ns.MinimapTakeover:Holder()
+    assert(F.Place("difficulty") == "badge", "default: a badge on the map")
+    mm:Apply()
+    local b = F.buttons.difficulty
+    assert(b and not b:IsShown(), "outside an instance: nothing")
+    assert(ns.Events._frame:IsEventRegistered("INSTANCE_GROUP_SIZE_CHANGED"), "listens while placed")
+    -- A heroic raid: letter and group size, quiet ink, a badge on the map at the card's top.
+    S.instance = { name = "Icecrown", kind = "raid", diffID = 6, diffName = "25 Player (Heroic)", max = 25, size = 25, heroic = true }
+    S.fire("PLAYER_DIFFICULTY_CHANGED")
+    S.runTimers()
+    assert(b:IsShown() and b.text.text == "H 25", "heroic raid: " .. tostring(b.text.text))
+    assert(b:GetParent() == Minimap and b.points[1][1] == "TOP" and b.points[1][2] == mm.border and b.plate.shown ~= false,
+        "badge on the map, at the top of the card")
+    assert(b.text.tc[1] == C.inkSoft[1] and b.text.font[1] == ns.Theme.display, "quiet ink, Anton for the tag")
+    o.difficultyPos = "BOTTOMLEFT"
+    mm:Apply()
+    assert(b.points[1][1] == "BOTTOMLEFT" and b.points[1][4] == ML.Rim() + 5, "corner follows the setting")
+    o.difficultyPos = "TOP"
+    -- Tooltip: name, difficulty, group size.
+    local lines = {}
+    local tip = { "SetOwner", "SetText", "AddLine", "AddDoubleLine", "Show", "Hide" }
+    GameTooltip.SetText = function(_, t) lines[#lines + 1] = t end
+    GameTooltip.AddLine = function(_, t) lines[#lines + 1] = t end
+    GameTooltip.AddDoubleLine = function(_, l, r) lines[#lines + 1] = l .. "=" .. r end
+    b.scripts.OnEnter(b)
+    local all = table.concat(lines, "|")
+    assert(all:find("Difficulty|Icecrown", 1, true) and all:find("Difficulty=25 Player (Heroic)", 1, true)
+        and all:find("Group size=25", 1, true), "tooltip: " .. all)
+    assert(b.text.tc[1] == C.text[1], "light ink under the pointer")
+    b.scripts.OnLeave(b)
+    assert(b.text.tc[1] == C.inkSoft[1], "quiet again")
+    GameTooltip.SetText, GameTooltip.AddLine, GameTooltip.AddDoubleLine = nil, nil, nil
+    -- Click: Blizzard's group finder, not in combat.
+    local opened = 0
+    PVEFrame_ToggleFrame = function() opened = opened + 1 end
+    b.scripts.OnClick(b, "LeftButton")
+    S.inCombat = true
+    b.scripts.OnClick(b, "LeftButton")
+    S.inCombat = false
+    assert(opened == 1, "group finder opened once, not in combat")
+    PVEFrame_ToggleFrame = nil
+    -- A keystone dungeon: the level, in gold (a number that counts).
+    S.instance = { name = "Ara-Kara", kind = "party", diffID = 8, diffName = "Mythic Keystone", max = 5, size = 5,
+        challenge = true, showMythic = true }
+    S.q.key = { level = 12 }
+    F.Update("difficulty")
+    assert(b.text.text == "+12" and b.text.tc[1] == C.gold[1], "keystone level in gold: " .. tostring(b.text.text))
+    S.q.key = nil
+    F.Update("difficulty")
+    assert(b.text.text == "M" and b.text.tc[1] == C.inkSoft[1], "mythic dungeon without a key")
+    S.instance = { kind = "raid", diffID = 17, diffName = "Looking For Raid", max = 30, size = 22, lfr = true }
+    F.Update("difficulty")
+    assert(b.text.text == "LFR 22", "raid finder with the group's size")
+    S.instance = { kind = "party", diffID = 1, diffName = "Normal", max = 5, size = 5 }
+    F.Update("difficulty")
+    assert(b.text.text == "N", "normal dungeon: no size")
+    -- A client without difficulty flags (GetDifficultyInfo gives nothing): still a tag.
+    local oldDI = GetDifficultyInfo
+    GetDifficultyInfo = function() return nil end
+    S.instance = { kind = "raid", diffID = 9, diffName = "40 Player", max = 40, size = 0 }
+    F.Update("difficulty")
+    assert(b.text.text == "N 40", "no flags: normal with the raid's size")
+    GetDifficultyInfo = oldDI
+    -- Battlegrounds and housing: no tag. Secret values: nothing compared, nothing shown.
+    S.instance = { kind = "pvp", diffID = 0, max = 15, size = 15 }
+    F.Update("difficulty")
+    assert(not b:IsShown(), "battleground: no difficulty")
+    S.instance = { kind = "interior", diffID = 0 }
+    F.Update("difficulty")
+    assert(not b:IsShown(), "housing: none, as Blizzard's banner")
+    local oldII = GetInstanceInfo
+    GetInstanceInfo = function() return S.secret("n", "string"), S.secret("k", "string"), S.secret("d"), S.secret("dn", "string"), S.secret("m") end
+    F.Update("difficulty")
+    assert(not b:IsShown(), "secret instance info: nothing shown, no error")
+    GetInstanceInfo = function() return "X", "raid", S.secret("d"), S.secret("dn", "string"), S.secret("m"), 0, false, 1, S.secret("s") end
+    F.Update("difficulty")
+    assert(b:IsShown() and b.text.text == "N", "secret difficulty and size: only what is plain")
+    GetInstanceInfo = oldII
+    -- In the head band: one more item of the band's list, innermost, beside the zone name.
+    S.instance = { name = "Icecrown", kind = "raid", diffID = 6, diffName = "25 Player (Heroic)", max = 25, size = 25, heroic = true }
+    F.SetPlace("difficulty", "head")
+    mm:Apply()
+    assert(mm.HEAD_ORDER[#mm.HEAD_ORDER] == "fields" and mm.HEAD_ITEMS.fields.frame() == F.headBox, "a head item of its own")
+    assert(F.headBox:IsShown() and b:GetParent() == F.headBox and b:IsShown() and not b.plate.shown, "field in the head band")
+    assert(F.headBox.points[1] and F.headBox.points[1][2] ~= nil and F.headBox.w > 0, "chained by the band's layout")
+    -- In the foot bar: the card and the own frame grow by the bar.
+    local h0 = holder.h
+    F.SetPlace("difficulty", "foot")
+    mm:Apply()
+    assert(mm.foot and mm.foot:IsShown() and b:GetParent() == F.footBox and not F.headBox:IsShown(), "field in the foot bar")
+    assert(holder.h == h0 + ML.HeadHeight() + 1, "own frame higher by the foot bar")
+    assert(mm.foot.points[1][1] == "TOPLEFT" and mm.foot.points[1][2] == mm.border, "foot under the map (head above)")
+    assert(mm.card.points[2][2] == mm.foot, "the card spans the foot bar")
+    o.headPos = "bottom"
+    mm:Apply()
+    assert(mm.foot.points[1][1] == "BOTTOMLEFT" and mm.card.points[1][2] == mm.foot, "head below: foot above the map")
+    o.headPos = "top"
+    -- Off: gone, the foot bar with it, no events.
+    F.SetPlace("difficulty", "off")
+    mm:Apply()
+    assert(not b:IsShown() and not mm.foot:IsShown() and holder.h == h0, "off: field and foot bar gone")
+    ns.Events:Flush()
+    assert(not ns.Events._frame:IsEventRegistered("INSTANCE_GROUP_SIZE_CHANGED"), "no events while off")
+    assert(mm.card.points[2][2] == mm.border, "card back on the rim")
+    S.instance = nil
+    F.SetPlace("difficulty", "badge")
+    mm:Apply()
+    assert(not b:IsShown(), "outside again")
+end)
+
+test("minimap gaps: page area for the info fields, place per field and order", function()
+    local St, P, F = ns.Settings, ns.MinimapOptions, ns.MinimapFields
+    St:Open("minimap", "fields")
+    local f = St.Page("minimap")
+    assert(f.area == "fields", "area of the info fields")
+    local hit
+    for _, e in ipairs(St.BuildIndex()) do
+        if e.key == "minimap" and e.text == "Difficulty" and e.page:find("Info fields") then hit = e end
+    end
+    assert(hit, "the search finds the difficulty field")
+    -- The order list moves a field and keeps the result.
+    local order0 = F.Order()
+    assert(order0[1] == "difficulty", "registered first")
+    if #order0 > 1 then
+        local row = P.order.rows[1]
+        row.down.scripts.OnClick(row.down)
+        assert(F.Order()[2] == "difficulty" and P.order.rows[2].key == "difficulty", "moved down")
+        P.order.rows[2].up.scripts.OnClick(P.order.rows[2].up)
+        assert(F.Order()[1] == "difficulty", "and up again")
+    end
+    -- Unknown and doubled keys in a saved order are dropped, new fields come last.
+    ns.Config:Get("minimap").fieldOrder = { "gone", "difficulty", "difficulty" }
+    local order = F.Order()
+    assert(order[1] == "difficulty" and #order == #F.KEYS, "order cleaned")
+    ns.Config:Get("minimap").fieldOrder = {}
+    BorometerSettings:Hide()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

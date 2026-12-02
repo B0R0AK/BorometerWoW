@@ -6,13 +6,14 @@ local _, ns = ...
 -- embedded dialog. A head with the module's switch and two tiles (move the map, open the addon
 -- tray), then areas cut by the part of the map: Form und Größe (shape, own frame, rim), Kopfleiste
 -- (band, zone name, clock), Knöpfe (Blizzard's buttons, mail corner, BoroUI's button, addon
--- tray), Zoom und Sichtbarkeit. Shape and switches apply live; the head band, the own frame and
+-- tray), Infofelder (place and order of the info fields, Fields.lua), Zoom und Sichtbarkeit.
+-- Shape and switches apply live; the head band, the own frame and
 -- the addon tray are built once and switch after /reload.
 local Options = {}
 ns.MinimapOptions = Options
 
 Options.AREAS = { { "shape", "Form und Größe" }, { "head", "Kopfleiste" }, { "buttons", "Knöpfe" },
-    { "zoom", "Zoom und Sichtbarkeit" } }
+    { "fields", "Infofelder" }, { "zoom", "Zoom und Sichtbarkeit" } }
 Options.area = "shape"
 local page
 
@@ -47,6 +48,45 @@ local function reloadCheck(s, key, label)
     c.Refresh0 = c.Refresh
     function c:Refresh() self:Refresh0(cfg()[key] ~= start and ns.L("nach /reload") or nil) end
     return c
+end
+
+-- The order of the info fields: a row per field with its place in the list and two buttons.
+local PLACES = { off = "Aus", head = "Kopf", foot = "Fuß", badge = "Marke" }
+local function orderList(f, onChange)
+    local F, UI, Theme = ns.MinimapFields, ns.UI, ns.Theme
+    local n = #F.KEYS
+    local box = CreateFrame("Frame", nil, f)
+    box:SetSize(440, n * 28)
+    box.rows = {}
+    for i = 1, n do
+        local r = CreateFrame("Frame", nil, box)
+        r:SetSize(440, 26)
+        r:SetPoint("TOPLEFT", 0, -(i - 1) * 28)
+        r.name = Theme:Text(r, nil, Theme.color.inkSoft, "label")
+        r.name:SetPoint("LEFT", 0, 0)
+        local function move(dir)
+            return function()
+                F.Move(r.key, dir)
+                box:Refresh()
+                onChange()
+            end
+        end
+        r.up = UI.Button(r, "Nach oben", 100, move(-1))
+        r.up:SetPoint("LEFT", 210, 0)
+        r.down = UI.Button(r, "Nach unten", 100, move(1))
+        r.down:SetPoint("LEFT", r.up, "RIGHT", 6, 0)
+        box.rows[i] = r
+    end
+    function box:Refresh()
+        local order = F.Order()
+        for i, r in ipairs(self.rows) do
+            r.key = order[i]
+            r:SetShown(r.key ~= nil)
+            if r.key then r.name:SetText(("%d   %s"):format(i, ns.L(F.DEFS[r.key].label))) end
+        end
+    end
+    box:Refresh()
+    return box
 end
 
 local CORNERS = { { "TOPLEFT", "Oben links" }, { "TOPRIGHT", "Oben rechts" }, { "BOTTOMLEFT", "Unten links" },
@@ -154,6 +194,24 @@ local function build()
     s.row("Je Reihe", UI.Stepper(f, getter("trayColumns"), setter("trayColumns"), 2, 10, 1,
         function(v) return ("%d"):format(v) end, apply))
     s.row("Größe", UI.Stepper(f, getter("traySize"), setter("traySize"), 20, 44, 2, px, apply))
+
+    -- Infofelder: where each field stands, their order, details of single fields.
+    local F = ns.MinimapFields
+    s.area("fields", "Infofelder")
+    s.section("Felder", "Kleine Anzeigen in der Kopfleiste oder in einer Fußleiste auf der anderen Seite der Karte; jedes mit Tooltip und Klick")
+    for _, key in ipairs(F.KEYS) do
+        local def, choices = F.DEFS[key], {}
+        for _, p in ipairs(def.places) do choices[#choices + 1] = { p, PLACES[p] } end
+        s.row(def.label, UI.Choice(f, choices, function() return F.Place(key) end,
+            function(v) F.SetPlace(key, v) end, apply))
+    end
+    s.note("Die Kopfleiste ist schmal: was nicht hineinpasst, steht besser in der Fußleiste. Felder ohne Inhalt nehmen keinen Platz ein.")
+    s.section("Reihenfolge", "Von links nach rechts, in Kopf- und Fußleiste")
+    Options.order = s.custom(orderList(f, apply), #F.KEYS * 28 + 4)
+    s.section("Einzelne Felder")
+    s.row("Marke der Schwierigkeit", UI.Choice(f, { { "TOPLEFT", "Oben links" }, { "TOP", "Oben Mitte" },
+        { "TOPRIGHT", "Oben rechts" }, { "BOTTOMLEFT", "Unten links" }, { "BOTTOMRIGHT", "Unten rechts" } },
+        getter("difficultyPos"), setter("difficultyPos"), apply))
 
     -- Zoom und Sichtbarkeit: the map's scale and when it steps back.
     s.area("zoom", "Zoom und Sichtbarkeit")
