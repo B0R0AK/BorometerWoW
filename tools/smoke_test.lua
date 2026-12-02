@@ -4715,6 +4715,47 @@ test("quest tracker: font and outline for titles and for objectives, 'Wie alle' 
     S.runTimers()
 end)
 
+test("quest tracker: background 'Nur Kopf' gives only the head band a plate", function()
+    local QT, R = ns.QuestTrackerModule, ns.QuestTrackerRows
+    local o = ns.Config:Get("questtracker")
+    local ui = QT.ui
+    questStubs()
+    S.resetQuests()
+    local sections = QT.Sections
+    QT.Sections = function(list) return { { head = "Durotar", quests = list } } end
+    o.background = "card"
+    QT:Apply()
+    assert(ui.card:IsShown() and ui.band:IsShown() and not ui.headOnly:IsShown(), "card: the whole surface")
+    o.background, o.bgAlpha = "head", 0.6
+    QT:Apply()
+    assert(not ui.card:IsShown() and not ui.band:IsShown(), "head only: the card is gone")
+    assert(ui.headOnly:IsShown() and ui.headOnly.h == 28, "head only: the head band has its own plate")
+    assert(ui.headOnly.points[1][2] == ui.frame and ui.headOnly.points[1][1] == "TOPLEFT", "at the tracker's top")
+    assert(ui.head:IsShown() and ui.toggle:IsShown() and R.rows[1]:IsShown(), "title, fold button and quests stay")
+    -- The rows keep hover wash and state edge; section heads get no plate of their own.
+    local r1 = R.rows[1]
+    r1.scripts.OnEnter(r1)
+    assert(r1.wash.shown, "hover wash over the world")
+    r1.scripts.OnLeave(r1)
+    assert(R.heads[1]:IsShown() and R.heads[1].plate == nil, "section heads without a surface")
+    o.collapsed = true
+    QT:Apply()
+    assert(ui.headOnly:IsShown() and ui.frame.h == 28, "folded: the plate is the whole tracker")
+    o.collapsed = false
+    o.background = "none"
+    QT:Apply()
+    assert(not ui.card:IsShown() and not ui.headOnly:IsShown(), "none: no surface at all")
+    o.background = "glass"
+    QT:Apply()
+    assert(ui.card:IsShown() and not ui.headOnly:IsShown(), "glass: the whole surface")
+    o.background, o.bgAlpha = "card", 0.85
+    QT.Sections = sections
+    local page = pageCheck("questtracker", ns.QuestTrackerPage, "look", { "Surface" })
+    assert(hitOn("questtracker", ns.L("Hintergrund")), "the choice is on the page")
+    BorometerSettings:Hide()
+    QT:Apply()
+end)
+
 test("holders: Blizzard frames in Borometer frames (base methods, re-placed, scaled), custom skins", function()
     local bf = BuffFrame or CreateFrame("Frame", "BuffFrame")
     BuffFrame = bf

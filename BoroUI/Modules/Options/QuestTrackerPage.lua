@@ -88,9 +88,10 @@ function P.Build()
     s.section("Schrift der Ziele", "Ziele, Zähler, Restzeit und Entfernung")
     s.row("Schrift", K.FontPicker(f, 220, textGet("lineFont", "lineEdge"), textSet("lineFont", "lineEdge"), apply))
     s.row("Kontur", K.OutlinePicker(f, 220, textGet("lineFont", "lineEdge"), textSet("lineFont", "lineEdge"), apply))
-    s.section("Fläche", "Die Karte hinter den Quests")
-    s.row("Hintergrund", UI.Choice(f, { { "card", "BoroUI-Karte" }, { "glass", "Dunkles Glas" }, { "none", "Ohne" } },
-        g("background"), st("background"), apply))
+    s.section("Fläche", "Die Karte hinter den Quests, oder nur hinter dem Kopf")
+    s.row("Hintergrund", UI.Choice(f, { { "card", "BoroUI-Karte" }, { "glass", "Dunkles Glas" }, { "head", "Nur Kopf" },
+        { "none", "Ohne" } }, g("background"), st("background"), apply))
+    s.note("„Nur Kopf“: nur das Kopfband mit „Quests“ hat eine Fläche, die Quests stehen frei über der Spielwelt.")
     s.row("Deckkraft", UI.Stepper(f, g("bgAlpha"), st("bgAlpha"), 0.1, 1, 0.05, pct, apply))
 
     -- Quests: what each quest shows, which quests and in which order.

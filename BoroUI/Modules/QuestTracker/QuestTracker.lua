@@ -30,7 +30,7 @@ ns.Config:Register("questtracker", {
     -- difficultyColor: since 02.12.2026 the level plate's ink, the title stays bright ink.
     difficultyColor = true, collapsed = false, yieldToQuestie = true,
     -- Added 01.12.2026 (redesign):
-    background = "card",     -- card | glass | none
+    background = "card",     -- card | glass | head (only the head band has a plate) | none
     bgAlpha = 0.85,
     showLevel = true,        -- the level plate before the title
     progressBars = true,     -- thin tracks under objectives with a count (3/8)

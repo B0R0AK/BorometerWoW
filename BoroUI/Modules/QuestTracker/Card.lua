@@ -40,6 +40,18 @@ function Card.Build(o, onToggle)
     bandLine:ClearAllPoints()
     bandLine:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT", 1, 0)
     bandLine:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT", -1, 0)
+    -- "Nur Kopf" (wish 02.12.2026: "dass nur der Header einen Hintergrund hat und nicht nur alles
+    -- oder nichts"): the head band as a plate of its own, rounded all around; the quests stand
+    -- free over the world (they keep hover wash, state edges and text shadows).
+    local headOnly = CreateFrame("Frame", nil, frame)
+    headOnly:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    headOnly:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    headOnly:SetHeight(HEAD)
+    headOnly:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1))
+    ui.headPlate = Theme:Plate(headOnly, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hair,
+        keepRing = true, lit = true })
+    headOnly:Hide()
+    ui.headOnly = headOnly
     local content = CreateFrame("Frame", nil, frame)
     content:SetPoint("TOPLEFT")
     content:SetSize(o.width, HEAD)
@@ -71,19 +83,24 @@ function Card.Build(o, onToggle)
     return ui
 end
 
--- The surface by the setting `background` (card | glass | none) and its opacity.
+-- The surface by the setting `background` (card | glass | head | none) and its opacity.
 function Card.Paint(ui, o)
     local bg = o.background or "card"
+    local alpha = o.bgAlpha or 0.85
+    local whole = bg == "card" or bg == "glass"
     local plate = ui.cardPlate
-    ui.card:SetShown(bg ~= "none")
+    ui.card:SetShown(whole)
+    ui.band:SetShown(whole)
+    ui.headOnly:SetShown(bg == "head")
     if bg == "glass" then
-        plate:SetFill(C.pitch, o.bgAlpha or 0.85)
+        plate:SetFill(C.pitch, alpha)
         if plate.lit then plate.lit:Hide() end
+    elseif bg == "head" then
+        ui.headPlate:SetFill(Theme.grad.lift1, alpha)
     else
-        plate:SetFill(Theme.grad.lift1, o.bgAlpha or 0.85)
+        plate:SetFill(Theme.grad.lift1, alpha)
         if plate.lit then plate.lit:Show() end
     end
-    ui.band:SetShown(bg ~= "none")
 end
 
 -- Fonts of the head band (title in Anton, the count quieter and a little smaller).
