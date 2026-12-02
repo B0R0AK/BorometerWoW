@@ -17,6 +17,7 @@ local help = {
     "/boro scale <0.4-1.15|auto|off> - UI-Skalierung, auto = pixelgenau",
     "/boro - BoroUI-Menü, /boro help - diese Liste, /rl - Oberfläche neu laden",
     "/boro meter - Darstellung des Damage Meters (Farben, eigene Zeile, Schrift, Kopf)",
+    "/boro meterlayout - Blizzards Meter-Einstellungen im aktiven Edit-Mode-Layout auflisten (Fehlersuche)",
     "/boro frames - Spieler-, Ziel- und Ziel-des-Ziels-Fenster",
     "/boro xp - Erfahrungsbalken: Größe, Text, Farbe",
     "/boro minimap - Form der Minimap und ihre Knöpfe (/boro minimap debug: Maße für die Fehlersuche, /boro minimap pins: Addon-Markierungen)",
@@ -57,6 +58,8 @@ SlashCmdList.BOROMETER = function(msg)
         ns.Welcome.Open()
     elseif cmd == "ids" and ns.SpellIDs then
         ns.SpellIDs.ReportLast()
+    elseif cmd == "meterlayout" and ns.MeterLayout then
+        ns.MeterLayout.Report()
     elseif cmd == "layouts" and ns.MoverLayouts then
         ns.MoverLayouts.Report()
     elseif cmd == "auras" and ns.SpellIDs then

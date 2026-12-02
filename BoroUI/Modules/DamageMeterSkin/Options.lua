@@ -8,8 +8,9 @@ local L = ns.L
 -- move), then areas cut by the part of the meter: Allgemein (what Blizzard sets, visibility,
 -- reset), Zeilen, Kopf, Fenster, Aufschlüsselung, Mehrere Fenster, Details. With Details loaded the
 -- page only carries the Details part. Everything applies live (no /reload).
--- What Blizzard's Edit Mode already offers (size, bar height, padding, transparency, class color
--- on/off, spec icon, text size) is not repeated; the page says where to find it.
+-- Blizzard's own twelve meter settings (size, bar height, padding, transparency, numbers, text
+-- size, visibility, spec icon, class color) stand in "Fenster" and "Zeilen" as Blizzard's active
+-- Edit Mode layout holds them (LayoutOptions.lua); changing them from here is behind a switch.
 local Options = {}
 ns.MeterOptions = Options
 local DMS = ns.DamageMeterSkin
@@ -137,7 +138,7 @@ local function build()
             { "designer", "Zeilen-Designer", "Symbol, Balken, Name und Zahl einer Zeile frei anordnen",
                 function() DMS.RowDesigner.Open() end, hot = true },
             -- Size, bar height and rows are Blizzard's: its own command opens the Edit Mode.
-            { "editmode", "Edit Mode öffnen", "Größe, Balkenhöhe, Abstand und Textgröße stellt Blizzard ein",
+            { "editmode", "Edit Mode öffnen", "Blizzards eigene Einstellungen des Meters in Blizzards Fenster ändern",
                 function() Head.CloseSettings() end, macro = _G.SLASH_EDITMODE1 or "/editmode" },
             { "move", "Fenster verschieben", "Das Meter mit BoroUIs Rahmen an seinen Platz ziehen",
                 function() if ns.Hub then ns.Hub:ToggleMovers() end end },
@@ -168,9 +169,7 @@ local function build()
     -- Allgemein: what Blizzard sets, visibility, reset.
     s.area("general", "Allgemein")
     s.bare()
-    s.note("Größe, Balkenhöhe, Abstand, Zahlen, Transparenz, Klassenfarbe, Spec-Icon und Textgröße stellt Blizzards "
-        .. "Edit Mode ein. BoroUI schreibt diese Werte bewusst nicht: Blizzards Meter liefe sonst im Kampf mit "
-        .. "Addon-Werten und bräche an geheimen Zahlen.")
+    ns.MeterLayoutOptions.General(s, f)
     local reset
     reset = s.action("Alle Meter-Einstellungen zurücksetzen", 280, "Zweimal klicken; Farben, Zeilen, Kopf und Fenster auf BoroUIs Standard",
         function()
@@ -186,6 +185,8 @@ local function build()
 
     s.area("rows", "Zeilen")
     buildRows(s, f, onChange)
+
+    ns.MeterLayoutOptions.Card(s, f, "rows")
 
     s.area("head", "Kopf")
     s.section("Kopf", "Die Leiste mit Art, Sitzung und Knöpfen über den Zeilen")
@@ -214,6 +215,8 @@ local function build()
     s.check("Rahmenlinie ums Fenster", getter("border"), setter("border"), onChange)
     s.row("Farbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" } },
         getter("borderColor"), setter("borderColor"), onChange))
+
+    ns.MeterLayoutOptions.Card(s, f, "window")
 
     -- The breakdown beside the meter (wish 01.12.2026): its own card and rows; "Wie Meter" (stored
     -- as nil) follows the meter's settings.

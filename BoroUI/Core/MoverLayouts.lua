@@ -31,6 +31,7 @@ local function presetCount()
     for _ in pairs(e) do n = n + 1 end
     return n > 0 and n or 2
 end
+ML.PresetCount = presetCount  -- Modules/DamageMeterSkin/BlizzLayout.lua
 
 local CHARACTER = 2  -- Enum.EditModeLayoutType.Character
 local function keyOf(layout)

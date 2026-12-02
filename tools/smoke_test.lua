@@ -7140,6 +7140,288 @@ test("move mode: no handle for elements that hang on another one, are switched o
     Mover:SetUnlocked(false)
 end)
 
+-- Blizzard's own meter settings on the meter page (Modules/DamageMeterSkin/BlizzLayout.lua) -------
+local MS = Enum.EditModeDamageMeterSetting
+local function meterSystem(over)
+    local raw = { [MS.Visibility] = 0, [MS.Style] = 2, [MS.Numbers] = 1, [MS.FrameWidth] = 150, [MS.FrameHeight] = 20,
+        [MS.Padding] = 2, [MS.Transparency] = 50, [MS.ObsoleteReuse1] = 0, [MS.ShowSpecIcon] = 1, [MS.ShowClassColor] = 0,
+        [MS.BarHeight] = 1, [MS.TextSize] = 5, [MS.BackgroundTransparency] = 50 }
+    for k, v in pairs(over or {}) do raw[k] = v end
+    local settings = {}
+    for id = 0, 12 do settings[#settings + 1] = { setting = id, value = raw[id] } end
+    return { system = Enum.EditModeSystem.DamageMeter, isInDefaultPosition = false, settings = settings,
+        anchorInfo = { point = "TOPLEFT", relativeTo = "UIParent", relativePoint = "TOPLEFT", offsetX = 40, offsetY = -90 } }
+end
+local function barSystem()
+    return { system = Enum.EditModeSystem.ActionBar, systemIndex = 1, isInDefaultPosition = true,
+        settings = { { setting = 0, value = 1 }, { setting = 3, value = 5 } },
+        anchorInfo = { point = "BOTTOM", relativeTo = "UIParent", relativePoint = "BOTTOM", offsetX = 0, offsetY = 45 } }
+end
+local function same(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+    for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+end
+local function meterValue(layout, id)
+    for _, sys in ipairs(layout.systems) do
+        if sys.system == Enum.EditModeSystem.DamageMeter then
+            for _, e in ipairs(sys.settings) do if e.setting == id then return e.value end end
+        end
+    end
+end
+-- Two saved layouts behind Blizzard's two presets; the account layout "Raid" is active.
+local function meterLayouts()
+    local E = S.editMode
+    E.layouts = { { layoutName = "Raid", layoutType = 1, systems = { barSystem(), meterSystem() } },
+        { layoutName = "Alt", layoutType = 2, systems = { meterSystem({ [MS.BarHeight] = 9 }), barSystem() } } }
+    E.active, E.saved, E.setActive, E.added, E.fireOnSave = 3, {}, {}, {}, true
+    ns.MeterLayout.Refresh()
+    return E
+end
+local function meterLayoutsDone()
+    local E = S.editMode
+    S.runTimers()
+    S.runTimers()
+    E.layouts, E.active, E.saved, E.setActive, E.added, E.fireOnSave = {}, 1, {}, {}, {}, nil
+    ns.Config:Get("meter").blizzWrite = false
+    S.inCombat = false
+    ns.MeterLayout.Refresh()
+end
+-- Stand-ins for Blizzard's meter frame and Edit Mode manager: every read and write is counted.
+local function watchBlizzard()
+    local touched = 0
+    local mt = { __index = function() touched = touched + 1 end, __newindex = function() touched = touched + 1 end }
+    local keep = { rawget(_G, "DamageMeter"), rawget(_G, "EditModeManagerFrame"), rawget(_G, "DamageMeterSessionWindow1") }
+    DamageMeter, EditModeManagerFrame, DamageMeterSessionWindow1 = setmetatable({}, mt), setmetatable({}, mt), setmetatable({}, mt)
+    return function()
+        DamageMeter, EditModeManagerFrame, DamageMeterSessionWindow1 = keep[1], keep[2], keep[3]
+        return touched
+    end
+end
+
+test("meter layout: the page shows the twelve values of Blizzard's active layout, converted like Edit Mode", function()
+    local BL, St = ns.MeterLayout, ns.Settings
+    assert(ns.MoverLayouts.PresetCount() == 2, "Modern and Classic")
+    local E = meterLayouts()
+    local st = BL.State()
+    assert(st.name == "Raid" and st.index == 3 and not st.preset and st.found)
+    local want = { width = 350, height = 140, transparency = 100, background = 50, style = 2, visibility = 0,
+        barHeight = 16, padding = 4, textSize = 100, numbers = 1, specIcon = true, classColor = false }
+    local n = 0
+    for _, d in ipairs(BL.SETTINGS) do
+        n = n + 1
+        assert(BL.Value(d.key) == want[d.key], d.key .. ": " .. tostring(BL.Value(d.key)))
+        assert(BL.ToRaw(d, BL.Value(d.key)) == st.raw[d.key], d.key .. " converts back to the stored value")
+    end
+    assert(n == 12, "twelve settings")
+    -- Out of range and odd values are shown clamped, as Blizzard's dialog does; secrets not at all.
+    assert(BL.ToShown(BL.SETTINGS[1], 900) == 600 and BL.ToShown(BL.SETTINGS[5], 3) == 2, "clamped")
+    assert(BL.ToShown(BL.SETTINGS[1], S.secret("w")) == nil and BL.ToRaw(BL.SETTINGS[1], S.secret("w")) == nil)
+    St:Open("meter", "window")
+    local f = St.Page("meter")
+    assert(f.blizz.width.input.text == "350\194\160px" and f.blizz.transparency.input.text == "100\194\160%", "window rows")
+    assert(f.blizz.windowStatus.text:find("Raid") and f.blizz.windowStatus.text:find("Locked"),
+        "the card names the layout and the lock: " .. tostring(f.blizz.windowStatus.text))
+    f.SetArea("rows")
+    assert(f.blizz.barHeight.input.text == "16\194\160px" and f.blizz.textSize.input.text == "100\194\160%", "row rows")
+    assert(f.blizz.specIcon.checked == true and f.blizz.classColor.checked == false, "switches")
+    -- Switch off (default): rows shown, dimmed.
+    assert(ns.Config:Defaults("meter").blizzWrite == false and BL.Locked() == "off")
+    for _, d in ipairs(BL.SETTINGS) do assert(f.blizz[d.key].alpha == 0.45, d.key .. " dimmed") end
+    -- The other layout: the page follows Blizzard's event.
+    S.editModeSelect(4)
+    assert(BL.State().name == "Alt" and f.blizz.barHeight.input.text == "24\194\160px", "follows the layout chosen")
+    S.editModeSelect(3)
+    -- Search finds the rows and opens their area.
+    f.SetArea("general")
+    local hit
+    for _, e in ipairs(St:Search("Bar height")) do if e.key == "meter" then hit = e end end
+    assert(hit and hit.page:find("Rows"), "search finds the row")
+    St:GoTo(hit)
+    assert(f.area == "rows" and hit.obj:IsShown(), "and opens it")
+    hit = nil
+    for _, e in ipairs(St:Search("Change Blizzard's meter settings from BoroUI")) do if e.key == "meter" then hit = e end end
+    assert(hit and hit.page:find("General"), "the switch is found")
+    assert(#E.saved == 0 and #E.setActive == 0 and #E.added == 0, "reading never writes")
+    SlashCmdList.BOROMETER("meterlayout")
+    f.SetArea("general")
+    BorometerSettings:Hide()
+    meterLayoutsDone()
+end)
+
+test("meter layout: switch off, preset, combat and open Edit Mode never write", function()
+    local BL, St = ns.MeterLayout, ns.Settings
+    local E = meterLayouts()
+    St:Open("meter", "rows")
+    local f = St.Page("meter")
+    local o = ns.Config:Get("meter")
+    -- Switch off.
+    assert(BL.Set("barHeight", 20) == false, "locked")
+    assert(press(f.blizz.barHeight, "+"), "the stepper is there")
+    f.blizz.classColor.scripts.OnClick(f.blizz.classColor)
+    S.runTimers()
+    assert(#E.saved == 0 and BL.Value("barHeight") == 16 and BL.Value("classColor") == false, "switch off: nothing saved")
+    -- Switch on: the rows light up.
+    f.SetArea("general")
+    f.blizz.write.scripts.OnClick(f.blizz.write)
+    assert(o.blizzWrite == true and BL.Locked() == nil and f.blizz.barHeight.alpha == 1, "switch on unlocks")
+    assert(f.blizz.own.alpha == 0.45, "no layout of one's own needed")
+    -- A preset is active.
+    E.active = 1
+    BL.Refresh()
+    assert(BL.Locked() == "preset" and BL.State().name == "Modern" and BL.Value("width") == 400, "preset shown from the source")
+    assert(BL.Set("width", 500) == false)
+    press(f.blizz.barHeight, "+")
+    S.runTimers()
+    assert(#E.saved == 0 and f.blizz.barHeight.alpha == 0.45, "preset: nothing saved, rows dimmed")
+    assert(f.blizz.generalStatus.text:find("preset"), "and the page says why")
+    E.active = 3
+    BL.Refresh()
+    -- Combat: locked; a change made just before the fight is dropped, not kept for later.
+    S.inCombat = true
+    S.fire("PLAYER_REGEN_DISABLED")
+    assert(BL.Locked() == "combat" and BL.Set("padding", 6) == false and f.blizz.padding.alpha == 0.45)
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(BL.Set("padding", 6) == true and f.blizz.padding.alpha == 1)
+    S.inCombat = true
+    S.runTimers()
+    assert(#E.saved == 0, "combat began before the write: nothing saved")
+    S.inCombat = false
+    S.runTimers()
+    S.runTimers()
+    assert(#E.saved == 0 and BL.Value("padding") == 4, "and nothing follows after the fight")
+    -- Edit Mode open: Blizzard holds its own unsaved state there.
+    EventRegistry:Trigger("EditMode.Enter")
+    assert(BL.Locked() == "editmode" and BL.Set("padding", 6) == false)
+    press(f.blizz.padding, "+")
+    S.runTimers()
+    assert(#E.saved == 0 and f.blizz.padding.alpha == 0.45, "Edit Mode open: nothing saved")
+    EventRegistry:Trigger("EditMode.Exit")
+    assert(BL.Locked() == nil and f.blizz.padding.alpha == 1, "closed: unlocked again")
+    assert(BL.Set("padding", 6) == true)
+    EventRegistry:Trigger("EditMode.Enter")
+    S.runTimers()
+    EventRegistry:Trigger("EditMode.Exit")
+    S.runTimers()
+    assert(#E.saved == 0, "opened before the write: dropped")
+    assert(#E.setActive == 0 and #E.added == 0)
+    BorometerSettings:Hide()
+    meterLayoutsDone()
+end)
+
+test("meter layout: switch on writes once through C_EditMode.SaveLayouts, only the changed value", function()
+    local BL, St = ns.MeterLayout, ns.Settings
+    local E = meterLayouts()
+    local before = S.deep(E.layouts)
+    ns.Config:Get("meter").blizzWrite = true
+    St:Open("meter", "rows")
+    local f = St.Page("meter")
+    f.Refresh()
+    local done = watchBlizzard()
+    -- Three clicks and a switch in quick succession are one write.
+    press(f.blizz.barHeight, "+")
+    press(f.blizz.barHeight, "+")
+    press(f.blizz.barHeight, "+")
+    f.blizz.classColor.scripts.OnClick(f.blizz.classColor)
+    assert(#E.saved == 0 and f.blizz.barHeight.input.text == "19\194\160px", "shown at once, written a moment later")
+    S.runTimers()
+    local touched = done()
+    assert(touched == 0, "Blizzard's meter frame and Edit Mode manager were touched " .. touched .. " times")
+    assert(#E.saved == 1, "exactly one SaveLayouts, got " .. #E.saved)
+    local info = E.saved[1]
+    assert(info.activeLayout == 3 and #info.layouts == 2, "the saved layouts only, the active index as it was")
+    for _, layout in ipairs(info.layouts) do assert(layout.layoutType ~= 0, "no preset in the table") end
+    assert(meterValue(info.layouts[1], MS.BarHeight) == 4 and meterValue(info.layouts[1], MS.ShowClassColor) == 1, "changed values, stored form")
+    -- Everything else is as it was: the other values, the other system, the other layout.
+    local expect = S.deep(before)
+    for _, e in ipairs(expect[1].systems[2].settings) do
+        if e.setting == MS.BarHeight then e.value = 4 elseif e.setting == MS.ShowClassColor then e.value = 1 end
+    end
+    assert(same(info.layouts, expect), "only the two values differ")
+    assert(same(info.layouts[1].systems[1], before[1].systems[1]) and same(info.layouts[2], before[2]))
+    -- Blizzard's event came with the save: the page shows what Blizzard has; nothing is asked again.
+    assert(BL.Value("barHeight") == 19 and BL.Value("classColor") == true)
+    S.runTimers()
+    S.runTimers()
+    assert(#E.saved == 1 and #E.setActive == 0, "no second write, no nudge")
+    -- A value typed out of range is clamped to Blizzard's range; the same value again writes nothing.
+    f.blizz.barHeight.Commit(99)
+    S.runTimers()
+    assert(#E.saved == 2 and meterValue(E.saved[2].layouts[1], MS.BarHeight) == 25, "clamped to 40")
+    f.blizz.barHeight.Commit(40)
+    S.runTimers()
+    assert(#E.saved == 2, "unchanged value: no write")
+    -- Text size: steps of ten, stored as steps from the minimum.
+    press(f.blizz.textSize, "+")
+    f.SetArea("window")
+    f.blizz.width.Commit(200)
+    S.runTimers()
+    assert(#E.saved == 3 and meterValue(E.saved[3].layouts[1], MS.TextSize) == 6 and meterValue(E.saved[3].layouts[1], MS.FrameWidth) == 0)
+    -- The client stays silent after a save: BoroUI asks once by choosing the active layout again.
+    S.runTimers()
+    S.runTimers()
+    E.fireOnSave = false
+    local events = BL.events
+    f.blizz.width.Commit(300)
+    S.runTimers()
+    assert(#E.saved == 4 and BL.events == events and #E.setActive == 0)
+    S.runTimers()
+    assert(#E.setActive == 1 and E.setActive[1] == 3 and BL.events == events + 1, "one nudge with the same layout")
+    S.runTimers()
+    assert(#E.setActive == 1 and #E.saved == 4)
+    f.SetArea("general")
+    BorometerSettings:Hide()
+    meterLayoutsDone()
+end)
+
+test("meter layout: a layout of one's own from the active preset, as Blizzard's new-layout does it", function()
+    local BL = ns.MeterLayout
+    local E = meterLayouts()
+    local o = ns.Config:Get("meter")
+    E.active = 2
+    BL.Refresh()
+    local ok, why = BL.CreateOwn()
+    assert(not ok and why == "off" and #E.saved == 0, "switch off: nothing")
+    o.blizzWrite = true
+    ok, why = BL.CreateOwn()
+    assert(not ok and why == "none" and #E.saved == 0, "preset tables not readable: only the hint")
+    local presets = { { layoutIndex = 0, layoutName = "Modern", layoutType = 0, systems = { meterSystem() } },
+        { layoutIndex = 1, layoutName = "Classic", layoutType = 0, systems = { barSystem(), meterSystem({ [MS.FrameWidth] = 0 }) } } }
+    EditModePresetLayoutManager = { GetCopyOfPresetLayouts = function() return S.deep(presets) end }
+    BL.Refresh()
+    assert(BL.State().name == "Classic" and BL.Value("width") == 200, "preset values from Blizzard's tables")
+    S.inCombat = true
+    ok, why = BL.CreateOwn()
+    assert(not ok and why == "combat" and #E.saved == 0)
+    S.inCombat = false
+    local done = watchBlizzard()
+    ok, why = BL.CreateOwn()
+    assert(done() == 0, "frames untouched")
+    assert(ok and why == "BoroUI", tostring(why))
+    assert(#E.saved == 1 and #E.saved[1].layouts == 3, "one save with one more layout")
+    local l = E.saved[1].layouts
+    assert(l[1].layoutName == "Raid" and l[3].layoutName == "Alt", "behind the account layouts, before the character's")
+    assert(l[2].layoutName == "BoroUI" and l[2].layoutType == 1 and same(l[2].systems, presets[2].systems), "a copy of the preset")
+    assert(same(E.added[1], { 4, true, false }), "announced like Blizzard: index counts the presets, activate")
+    assert(BL.State().name == "BoroUI" and BL.Locked() == nil, "and it is the active, writable layout")
+    ok, why = BL.CreateOwn()
+    assert(not ok and why == "own" and #E.saved == 1)
+    -- The name is taken: the next one. Five account layouts: Blizzard's limit.
+    E.active = 1
+    BL.Refresh()
+    ok, why = BL.CreateOwn()
+    assert(ok and why == "BoroUI 2" and E.saved[2].layouts[3].layoutName == "BoroUI 2")
+    for i = 1, 2 do table.insert(E.layouts, 1, { layoutName = "Voll" .. i, layoutType = 1, systems = {} }) end
+    E.active = 1
+    BL.Refresh()
+    ok, why = BL.CreateOwn()
+    assert(not ok and why == "full" and #E.saved == 2)
+    EditModePresetLayoutManager = nil
+    meterLayoutsDone()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

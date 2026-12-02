@@ -68,6 +68,9 @@ ns.Config:Register("meter", {
     breakdownAlpha = 0.95,
     -- Added 30.11.2026 (Visibility.lua): always | combat | group | fade; dimmed alpha; head always | hover.
     visibility = "always", fadeAlpha = 0.35, headMode = "always",
+    -- Added 02.12.2026 (BlizzLayout.lua): Blizzard's own meter settings may be written from BoroUI's
+    -- page into Blizzard's active Edit Mode layout. Off by default, per profile.
+    blizzWrite = false,
     -- Added 01.12.2026 (wish: more ways to make the meter nicer):
     lightCap = 0.55,       -- brightness limit of the fill (light class colours); 1 = off
     laneColor = "comb",    -- comb | pitch | row (the row colour, faint)

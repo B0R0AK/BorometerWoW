@@ -602,16 +602,49 @@ function CompactUnitFrame_SetUnit(frame, unit) frame.unit = unit end
 -- choosing another layout (the client then fires EDIT_MODE_LAYOUTS_UPDATED).
 Enum.EditModePresetLayouts = { Modern = 0, Classic = 1 }
 Enum.EditModeLayoutType = { Preset = 0, Account = 1, Character = 2, Override = 3 }
-S.editMode = { active = 1, layouts = {}, calls = 0 }
+-- Writing (Modules/DamageMeterSkin/BlizzLayout.lua): the layouts carry their systems; SaveLayouts
+-- records what it was given (S.editMode.saved) and keeps it, SetActiveLayout and OnLayoutAdded are
+-- recorded too. The client's event after a save only comes with S.editMode.fireOnSave.
+Enum.EditModeSystem = { ActionBar = 0, DamageMeter = 23 }
+Enum.EditModeDamageMeterSetting = { Visibility = 0, Style = 1, Numbers = 2, FrameWidth = 3, FrameHeight = 4,
+    Padding = 5, Transparency = 6, ObsoleteReuse1 = 7, ShowSpecIcon = 8, ShowClassColor = 9, BarHeight = 10,
+    TextSize = 11, BackgroundTransparency = 12 }
+S.editMode = { active = 1, layouts = {}, calls = 0, saved = {}, setActive = {}, added = {} }
+local function deep(t)
+    if type(t) ~= "table" then return t end
+    local out = {}
+    for k, v in pairs(t) do out[k] = deep(v) end
+    return out
+end
+S.deep = deep
+local function layoutsUpdated() S.fire("EDIT_MODE_LAYOUTS_UPDATED", C_EditMode.GetLayouts(), false) end
 C_EditMode = {
     GetLayouts = function()
         S.editMode.calls = S.editMode.calls + 1
         local out = { activeLayout = S.editMode.active, layouts = {} }
         for i, l in ipairs(S.editMode.layouts) do
-            out.layouts[i] = { layoutName = l.layoutName, layoutType = l.layoutType, systems = {} }
+            out.layouts[i] = deep(l)
+            out.layouts[i].systems = out.layouts[i].systems or {}
         end
         return out
     end,
+    SaveLayouts = function(info)
+        assert(type(info) == "table" and type(info.layouts) == "table" and type(info.activeLayout) == "number")
+        table.insert(S.editMode.saved, deep(info))
+        S.editMode.layouts = deep(info.layouts)
+        if S.editMode.fireOnSave then layoutsUpdated() end
+    end,
+    SetActiveLayout = function(index)
+        table.insert(S.editMode.setActive, index)
+        S.editMode.active = index
+        layoutsUpdated()
+    end,
+    OnLayoutAdded = function(index, activate, imported)
+        table.insert(S.editMode.added, { index, activate, imported })
+        if activate then S.editMode.active = index end
+        layoutsUpdated()
+    end,
+    IsValidLayoutName = function(name) return name ~= "" end,
 }
 function S.editModeSelect(index)
     S.editMode.active = index
