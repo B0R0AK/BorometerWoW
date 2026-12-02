@@ -53,6 +53,7 @@ Skins\ActionText.lua
 Skins\ActionBars.lua
 Skins\Auras.lua
 Skins\Questie.lua
+Skins\ForeverWispTheme.lua
 Skins\ForeverWisp.lua
 Skins\ForeverWispArrow.lua
 Skins\Legacy.lua

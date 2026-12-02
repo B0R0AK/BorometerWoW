@@ -334,6 +334,7 @@ local function skinAreas(s, f)
 
     s.area("addons", "Andere Addons")
     if byTitle.Addons then skinGroup(s, f, byTitle.Addons, lists) end
+    if ns.ForeverWispTheme and C_AddOns.IsAddOnLoaded("ForeverWisp") then ns.ForeverWispTheme.Options(s, f) end
     s.section("Eigene Fenster", "Fenster anderer Addons, die BoroUI nicht kennt")
     s.note("Maus über das Fenster halten und /boro skin add eingeben: das Fenster bekommt den BoroUI-Skin, "
         .. "auch nach dem Neuladen. Vergessen wirkt nach /reload.")

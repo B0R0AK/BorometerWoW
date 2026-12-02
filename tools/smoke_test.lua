@@ -910,44 +910,278 @@ test("foreverwisp arrow: without the addon nothing runs; a frame without the tex
     function other:GetRegions() return fs end
     assert(FA.Skin(other) == nil and FA.Parts(other) == nil and fs.alpha == nil, "unknown layout untouched")
     -- Switched off, ForeverWisp loading does not run it.
+    -- (The guide window's skin is switched off here too: its own tests below load ForeverWisp.)
     ns.Skin:SetEnabled("ForeverWispArrow", false)
+    ns.Skin:SetEnabled("ForeverWisp", false)
     S.loaded.ForeverWisp = true
     S.fire("ADDON_LOADED", "ForeverWisp")
     assert(not ns.Skin:IsApplied("ForeverWispArrow"), "off: not run")
     ns.Skin:SetEnabled("ForeverWispArrow", true)
+    ns.Skin:SetEnabled("ForeverWisp", true)
     S.loaded.ForeverWisp = nil
 end)
 
-test("foreverwisp: slate background off, Borometer card under the guide", function()
+test("foreverwisp: without the addon nothing runs; an unknown layout is left alone; no hook at all", function()
+    local FW, FT = ns.ForeverWispSkin, ns.ForeverWispTheme
+    local reg = ns.Skin._byName("ForeverWisp")
+    assert(reg and reg.addon == "ForeverWisp" and ns.Skin:IsEnabled("ForeverWisp"), "the old switch, on by default")
+    assert(not S.loaded.ForeverWisp and not ns.Skin:IsApplied("ForeverWisp"), "skin waits for the addon")
+    assert(FW.Skin(nil, "x", "context") == nil and FW.Ground(nil) == nil, "no frame, nothing done")
+    -- A frame without a ground (other version): nothing made, nothing changed.
+    local other = CreateFrame("Frame")
+    local fs = w("FontString")
+    other.context = fs
+    function other:GetRegions() return fs end
+    assert(FW.Skin(other, "x", "context") == nil and FW.Parts(other) == nil and fs.alpha == nil, "unknown layout untouched")
+    -- Without ForeverWisp there is no import text and no claim that the theme is set.
+    assert(rawget(_G, "ForeverWispDB") == nil and FT.Export() == nil and not FT.IsActive(), "no settings, no text")
+    -- Switched off, ForeverWisp loading does not run it; and loading hooks nothing, anywhere.
+    local hsf, hooked = hooksecurefunc, 0
+    hooksecurefunc = function(...) hooked = hooked + 1 return hsf(...) end
+    ns.Skin:SetEnabled("ForeverWisp", false)
+    ns.Skin:SetEnabled("ForeverWispArrow", false)
     S.loaded.ForeverWisp = true
     S.fire("ADDON_LOADED", "ForeverWisp")
-    local f = CreateFrame("Frame", "ForeverWispFrame")
-    f.background = w()
-    S.fire("GLOBAL_MOUSE_UP")
-    S.runTimers(true)
-    assert(f.background.alpha == 0, "background hidden")
-    f.background:SetAlpha(0.9)
-    assert(f.background.alpha == 0, "stays hidden when ForeverWisp sets it again")
-    -- The browser: a selected slate button turns bronze, a plain one metal.
-    local br = CreateFrame("Frame", "ForeverWispBrowser")
-    br:Show()
-    local btn = CreateFrame("Button")
-    btn.parent = br
-    local bg = w()
-    bg.parent = btn
-    function bg:IsObjectType(t) return t == "Texture" end
-    function bg:SetColorTexture(r, g, b, a) self.ct = { r, g, b, a } end
-    btn.bg = bg
-    function btn:GetNumChildren() return 0 end
-    function br:GetNumChildren() return 1 end
-    function br:GetChildren() return btn end
-    S.fire("GLOBAL_MOUSE_UP")
-    S.runTimers(true)
-    bg:SetColorTexture(0.1, 0.55, 0.5, 1)  -- ForeverWisp's teal accent
-    assert(bg.ct[1] == ns.Theme.color.deep[1], "accent becomes bronze")
-    bg:SetColorTexture(0.12, 0.14, 0.14, 1)  -- slate
-    assert(bg.ct[1] < 0.2 and bg.ct[1] > bg.ct[3], "slate becomes warm metal")
-    ForeverWispFrame, ForeverWispBrowser = nil, nil
+    hooksecurefunc = hsf
+    assert(not ns.Skin:IsApplied("ForeverWisp"), "off: not run")
+    assert(hooked == 0, "no hook while ForeverWisp loads")
+    ns.Skin:SetEnabled("ForeverWisp", true)
+    ns.Skin:SetEnabled("ForeverWispArrow", true)
+    S.loaded.ForeverWisp = nil
+end)
+
+test("foreverwisp theme: the import text follows ForeverWisp's formats (1.22.1) and changes only the theme", function()
+    local FT, C = ns.ForeverWispTheme, ns.Theme.color
+    -- The custom theme code as read from CustomThemes.lua: "1", the name as hex bytes, a base
+    -- theme, 22 colours of six hex digits, joined by ":", at most 260 characters.
+    local code = FT.Code()
+    assert(#code <= 260 and not code:find("[%s|]"), "one bounded word")
+    local fields = {}
+    for value in (code .. ":"):gmatch("(.-):") do fields[#fields + 1] = value end
+    assert(#fields == 22 + 3 and #FT.KEYS == 22, #fields .. " fields")
+    assert(fields[1] == "1", "format version")
+    local name = fields[2]:gsub("%x%x", function(h) return string.char(tonumber(h, 16)) end)
+    assert(fields[2]:match("^%x+$") and #fields[2] % 2 == 0 and name == "BoroUI" and #name <= 40, "name as hex bytes")
+    local bases = { forever = true, blizzard = true, alliance = true, horde = true, parchment = true }
+    assert(bases[fields[3]] and fields[3] == "forever", "a base theme of ForeverWisp, the flat one")
+    local byKey = {}
+    for i, key in ipairs(FT.KEYS) do
+        local v = fields[i + 3]
+        assert(#v == 6 and not v:find("[^%x]") and v == v:upper(), key .. " is RRGGBB in capitals: " .. v)
+        byKey[key] = v
+    end
+    local function hexOf(c) return ("%02X%02X%02X"):format(c[1] * 255 + 0.5, c[2] * 255 + 0.5, c[3] * 255 + 0.5) end
+    assert(byKey.text == hexOf(C.text) and byKey.bg == hexOf(C.comb) and byKey.raised == hexOf(C.raise), "ground and ink from the theme")
+    assert(byKey.success == hexOf(C.pos) and byKey.gold == hexOf(C.amber), "done stays green, attention amber: states are kept apart")
+    assert(byKey.primary == hexOf(C.amber) and byKey.primaryText == hexOf(C.inkOnGold), "the primary button is the hot one")
+    for _, key in ipairs({ "text", "muted", "mint", "lilac", "browserText" }) do
+        assert(byKey[key] ~= hexOf(C.gold), key .. ": no gold on running text")
+    end
+    -- The appearance text as read from Appearance.lua: "FWAP3", then one "key=value" line per
+    -- setting, letters only in the key, no blank in the value, "_" for unset, each key once.
+    local db = { theme = "horde", scale = 1.1, textSize = 15, compact = true, contentDensity = "full",
+        colourTheme = "original", backgroundOpacity = 0.9, minimapButton = false, point = "TOPLEFT", x = -12.5,
+        navigationNoticePosition = { point = "TOP", relativePoint = "TOP", x = 0, y = -140 },
+        guideId = "never-exported", appearanceProfiles = { version = 1 }, arrowLabel = "yes", panelWidth = 0 / 0 }
+    local before = {}
+    for k, v in pairs(db) do before[k] = v end
+    local text = FT.Export(db)
+    for k, v in pairs(db) do assert(before[k] == v or v ~= v, "ForeverWisp's settings are only read: " .. k) end
+    assert(text:sub(1, 6) == "FWAP3\n" and #text < 12000, "header")
+    local expected = { "theme", "customTheme", "scale", "textSize", "panelWidth", "backgroundOpacity", "compact",
+        "contentDensity", "hideCompletedObjectives", "areaChecklist", "supplementaryAdvice", "rowSpacing",
+        "browserUIScale", "colourTheme", "arrowScale", "arrowTextSize", "arrowLabel", "arrowDistance",
+        "arrowLabelWidth", "arrowBackgroundOpacity", "markerScale", "pinScale", "pinOpacity", "upcomingPins",
+        "worldMapPins", "minimapPin", "objectivePins", "questAreas", "questMobIcons", "skinningMobIcons",
+        "minimapButton", "motion", "levelCelebrations", "updateNotices" }
+    for _, prefix in ipairs({ "", "browser", "nav", "notice" }) do
+        for _, suffix in ipairs({ "Point", "RelativePoint", "X", "Y" }) do
+            expected[#expected + 1] = prefix == "" and suffix:sub(1, 1):lower() .. suffix:sub(2) or prefix .. suffix
+        end
+    end
+    expected[#expected + 1] = "browserScale"
+    local seen, count = {}, 0
+    for line in text:sub(7):gmatch("[^\n]+") do
+        local key, raw = line:match("^([%a]+)=([^%s]+)$")
+        assert(key and not seen[key], "a line ForeverWisp would refuse: " .. line)
+        seen[key], count = raw, count + 1
+    end
+    assert(count == #expected, count .. " lines for " .. #expected .. " settings")
+    for _, key in ipairs(expected) do assert(seen[key], "missing setting " .. key) end
+    assert(seen.theme == "custom" and seen.customTheme == code, "the theme is the only thing set")
+    assert(seen.scale == "1.1" and seen.textSize == "15" and seen.compact == "true" and seen.contentDensity == "full"
+        and seen.minimapButton == "false" and seen.point == "TOPLEFT" and seen.x == "-12.5", "the player's values stay")
+    assert(seen.noticePoint == "TOP" and seen.noticeY == "-140", "the notice's place from its own table")
+    assert(seen.rowSpacing == "_" and seen.arrowLabel == "_" and seen.panelWidth == "_", "unset or unusable: left unset")
+    assert(not text:find("never%-exported") and not text:find("appearanceProfiles"), "nothing but appearance")
+    assert(not FT.IsActive(db), "another theme chosen")
+    assert(FT.IsActive({ theme = "custom", customTheme = code }), "BoroUI's theme chosen")
+end)
+
+test("foreverwisp: card and title without hooks; late window; the theme text only on a click", function()
+    local FW, FT, T, C = ns.ForeverWispSkin, ns.ForeverWispTheme, ns.Theme, ns.Theme.color
+    local INTER = "Interface\\AddOns\\ForeverWisp\\Media\\Inter-Regular.ttf"
+    local counts = { writes = 0, scripts = 0, hooks = 0, anyHook = 0 }
+    local guarded = setmetatable({}, { __mode = "k" })
+    local function watch(real)
+        local p = setmetatable({}, {
+            __index = function(_, k)
+                local v = real[k]
+                if type(v) ~= "function" then return v end
+                return function(self, ...)
+                    if k == "SetScript" or k == "HookScript" then counts.scripts = counts.scripts + 1 end
+                    return v(self == nil and nil or real, ...)
+                end
+            end,
+            __newindex = function() counts.writes = counts.writes + 1 end,
+        })
+        guarded[p] = true
+        return p
+    end
+    local hsf = hooksecurefunc
+    hooksecurefunc = function(t, k, fn)
+        counts.anyHook = counts.anyHook + 1
+        if guarded[t] then counts.hooks = counts.hooks + 1 return end
+        return hsf(t, k, fn)
+    end
+    local function texture(full)
+        local r = w("Texture")
+        if full then r:SetPoint("TOPLEFT") r:SetPoint("BOTTOMRIGHT") end
+        function r:GetDrawLayer() return "BACKGROUND", 0 end
+        return r, watch(r)
+    end
+    local function fstr(font, value, tc)
+        local r = w("FontString")
+        r.font, r.text, r.tc, r.shown = font, value, tc, true
+        function r:GetTextColor() if self.tc then return self.tc[1], self.tc[2], self.tc[3] end end
+        return r, watch(r)
+    end
+    -- A window after createViewer (1.22.1): the ground first, then what hangs on it.
+    local function window(titleKey, value, keepGround)
+        local real = S.newWidget()
+        local win = watch(real)
+        local groundR, ground = texture(true)
+        local titleR, title = fstr({ INTER, 13, "" }, value, { 0.93, 0.96, 0.92 })
+        if keepGround then real.background = ground end
+        real[titleKey] = title
+        real.shown = true
+        function real:GetRegions() return ground end
+        return real, win, groundR, titleR
+    end
+    local guideR, guide, bgR, ctxR = window("context", "ForeverWisp", true)
+    local browserR, browser, fillR, bTitleR = window("title", "Guide browser", false)
+    -- What the skin must leave alone: a head button, a pooled objective row.
+    local cogBgR, cogBg = texture(true)
+    guideR.guidesButton = watch(rawset(S.newWidget(), "bg", cogBg))
+    local nameR, name = fstr({ INTER, 14, "" }, "Razormane Hide", { 0.93, 0.96, 0.92 })
+    local counterR, counter = fstr({ INTER, 14, "" }, "1/1", { 0.5, 0.9, 0.65 })
+    guideR.route = watch(rawset(rawset(S.newWidget(), "name", name), "counter", counter))
+    local cfg = ns.Config:Get("foreverwisp")
+    cfg.hinted = false
+    local said = {}
+    local keepPrint = print
+    local gp, bp
+    local ok, err = pcall(function()
+        print = function(_, line) said[#said + 1] = tostring(line) end
+        -- The browser is there when ForeverWisp loads, the guide panel comes later.
+        ForeverWispBrowser = browser
+        S.loaded.ForeverWisp = true
+        S.fire("ADDON_LOADED", "ForeverWisp")
+        assert(ns.Skin:IsApplied("ForeverWisp"), "skin ran when ForeverWisp loaded")
+        bp = FW.Parts(browser)
+        assert(bp and bp.ground == select(1, browserR:GetRegions()) and fillR.alpha == 0, "browser: ground found as the first region, unseen")
+        assert(bp.plate and bp.task and bp.mirror.text == "Guide browser", "browser: card and title")
+        assert(FW.Parts(guide) == nil and #said == 0, "no guide panel yet, no hint yet")
+        ForeverWispFrame = guide
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        gp = FW.Parts(guide)
+        assert(gp and gp.ground == guideR.background and bgR.alpha == 0, "guide: its ground unseen")
+        assert(bgR.color == nil and bgR.shown ~= false, "the ground keeps its colour and stays shown: ForeverWisp's to set")
+        assert(gp.plate and gp.plate.fill.parent == guideR, "BoroUI's card under the window")
+        local names = {}
+        for _, n in ipairs(ns.Skin.WindowNames()) do names[n] = true end
+        assert(names["ForeverWisp"] and names["ForeverWisp Browser"], "both in BoroUI's window looks, under their old names")
+        local n = gp.mirror
+        assert(n and n.parent == gp.probe and gp.probe.parent == guide, "BoroUI's title on BoroUI's own child")
+        assert(ctxR.alpha == 0 and ctxR.font[1] == INTER and ctxR.text == "ForeverWisp", "ForeverWisp's title stays for its layout, unseen")
+        assert(n.text == "ForeverWisp" and n.font[1] == T.display and n.font[2] == 15, "title in Anton")
+        assert(n.tc[1] == 0.93 and n.shown, "in ForeverWisp's ink")
+        assert(gp.task, "follows while the panel shows")
+        -- One hint, once.
+        assert(#said == 1 and said[1]:find("ForeverWisp", 1, true) and cfg.hinted == true, "one chat line")
+        assert(FT.Hint() == false and #said == 1, "never again")
+        -- ForeverWisp renders: colour and opacity of the ground, a chapter title, an optional step.
+        bgR:SetColorTexture(0.043, 0.09, 0.106, 0.9)
+        ctxR.text, ctxR.font, ctxR.tc = "Durotar", { INTER, 15, "" }, { 0.71, 0.94, 0.84 }
+        FW.Step(gp)
+        assert(bgR.alpha == 0 and n.text == "Durotar" and n.font[2] == 17 and n.tc[1] == 0.71, "title follows text, size and state colour")
+        assert(ctxR.font[1] == INTER and ctxR.alpha == 0, "its own title untouched")
+        -- Should the client take the alpha back with the colour: unseen again on the next pass.
+        bgR.alpha = 0.9
+        FW.Step(gp)
+        assert(bgR.alpha == 0, "ground unseen again")
+        -- The player picks another ForeverWisp theme: band, trim and nine-slice appear.
+        local headR, head = texture(false)
+        local chromeR = S.newWidget()
+        local edges, edgeR = {}, {}
+        for i = 1, 4 do edgeR[i], edges[i] = texture(false) end
+        function edges:SetColor() end
+        guideR.themeHeader, guideR.themeBorder, guideR.themeChrome = head, edges, watch(chromeR)
+        FW.Step(gp)
+        assert(headR.alpha == 0 and chromeR.alpha == 0 and edgeR[1].alpha == 0 and edgeR[4].alpha == 0, "theme art unseen, the card stays whole")
+        -- Title hidden, then a text that cannot be read.
+        ctxR.shown = false
+        FW.Step(gp)
+        assert(not n.shown, "hidden with ForeverWisp's title")
+        ctxR.shown = true
+        ctxR.text = S.secret("x", "string")
+        FW.Step(gp)
+        assert(ctxR.alpha == 1 and not n.shown, "unreadable: ForeverWisp's own title")
+        ctxR.text = "Durotar"
+        FW.Step(gp)
+        assert(ctxR.alpha == 0 and n.shown and n.text == "Durotar", "plain again: BoroUI's")
+        -- Rows, counters and buttons are ForeverWisp's (pooled, painted per render and state).
+        assert(cogBgR.alpha == nil and cogBgR.color == nil, "head button untouched")
+        assert(nameR.font[1] == INTER and counterR.font[1] == INTER and counterR.tc[1] == 0.5 and counterR.alpha == nil,
+            "row text and the done colour untouched")
+        -- Hidden: nothing follows; shown again: it follows again.
+        gp.probe:Hide()
+        assert(gp.task == nil, "no task while hidden")
+        gp.probe:Show()
+        assert(gp.task and FW.Skin(guide, "ForeverWisp", "context") == gp, "task again, one state per window")
+        -- The settings block: nothing before the click; the click fills BoroUI's own field only.
+        local made = {}
+        local sheet = { inner = 400 }
+        function sheet.section(a, b) made[#made + 1] = { "section", a, b } end
+        function sheet.note(t) local o = { text = t } function o:SetText(v) self.text = v end made[#made + 1] = o return o end
+        function sheet.action(label, _, _, fn) made.action, made.label = fn, label end
+        function sheet.custom(o) made.custom = o end
+        ForeverWispDB = { theme = "forever", scale = 1.2 }
+        local snapshot = { theme = "forever", scale = 1.2 }
+        FT.Options(sheet, CreateFrame("Frame"))
+        assert(made.action and made.custom == FT.optionsArea and (FT.optionsArea.box.text or "") == "", "a button and an empty field")
+        for k, v in pairs(ForeverWispDB) do assert(snapshot[k] == v, "building the page changes nothing") end
+        made.action()
+        local text = FT.optionsArea.box.text
+        assert(text:sub(1, 6) == "FWAP3\n" and text:find("\ntheme=custom\n", 1, true) and text:find("\nscale=1.2\n", 1, true),
+            "the click writes the import text into the field")
+        local n2 = 0
+        for k, v in pairs(ForeverWispDB) do n2 = n2 + 1 assert(snapshot[k] == v, "the click changes no ForeverWisp setting") end
+        assert(n2 == 2, "and adds none")
+        ForeverWispDB = nil
+        made.action()
+        assert((FT.optionsArea.box.text or "") == "" and FT.optionsMessage.text ~= "", "without ForeverWisp: a message, no text")
+    end)
+    print = keepPrint
+    hooksecurefunc = hsf
+    ForeverWispFrame, ForeverWispBrowser, ForeverWispDB = nil, nil, nil
+    if gp and gp.task then gp.probe:Hide() end
+    if bp and bp.task then bp.probe:Hide() end
+    if not ok then error(err, 0) end
+    assert(counts.writes == 0, counts.writes .. " fields written into ForeverWisp's frames or regions")
+    assert(counts.scripts == 0, counts.scripts .. " scripts set or hooked on ForeverWisp's frames")
+    assert(counts.hooks == 0 and counts.anyHook == 0, counts.anyHook .. " hooksecurefunc calls (none allowed, no global hook)")
 end)
 
 test("foreverwisp arrow: distance in Anton, texts in Boro Sans, arrow left alone; hookless, switchable", function()
