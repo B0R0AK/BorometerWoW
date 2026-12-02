@@ -20,7 +20,7 @@ local P = {}
 ns.ChatParts = P
 
 P.FADE_IN, P.FADE_OUT = 0.15, 0.45
-P.KEYS = { "tabs", "social", "channel", "tts", "menu", "minimize", "arrows", "bottom", "thumb", "resize" }
+P.KEYS = { "tabs", "social", "channel", "tts", "menu", "minimize", "arrows", "bottom", "thumb", "resize", "copy" }
 
 -- The settings of the chat skin (all of its files read them; Options/ChatPage.lua writes them).
 ns.Config:Register("chatskin", {
@@ -29,7 +29,8 @@ ns.Config:Register("chatskin", {
     surfaceShow = "always",     -- always | hover
     face = "all", size = 0, edge = "all",  -- "all" = Wie alle; size 0 = Blizzard's size per window
     parts = { tabs = "always", social = "hover", channel = "hover", tts = "hover", menu = "hover",
-        minimize = "hover", arrows = "never", bottom = "hover", thumb = "hover", resize = "hover" },
+        minimize = "hover", arrows = "never", bottom = "hover", thumb = "hover", resize = "hover", copy = "hover" },
+    copyLines = 200,            -- ChatCopy.lua: lines in the copy window (50 - 1000)
     input = "plate",            -- plate | line | none
     inputPos = "below",         -- below | above
     inputHeader = true,

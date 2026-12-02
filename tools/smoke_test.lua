@@ -6076,6 +6076,194 @@ test("chat: surfaces, parts always / on hover / never, type and input; no field 
         "ChatFrame_AddMessageEventFilter" }) do _G[n] = nil end
 end)
 
+-- Copying from the chat (Skins/ChatCopy.lua, 02.12.2026). A chat window with a history like
+-- Blizzard's: GetMessageInfo gives text, colour and what the chat stored with the line (the ninth
+-- value is the event's payload, its 11th entry the lineID).
+local function copyChat(name, lines)
+    local cf, cfw = chatProxy("ScrollingMessageFrame", name)
+    local reads = 0
+    rawset(cf, "GetNumMessages", function() return #lines end)
+    rawset(cf, "GetMessageInfo", function(_, i)
+        reads = reads + 1
+        local l = lines[i]
+        return l[1], 1, 1, 1, 7, 0, 0, "CHAT_MSG_SAY", l[2], function() end
+    end)
+    return cf, cfw, function() return reads end
+end
+
+test("chat copy: markup becomes plain text", function()
+    local Clean = ns.ChatCopy.Clean
+    assert(Clean("|cffff8000Hallo|r Welt") == "Hallo Welt", "colour codes go")
+    assert(Clean("|Hplayer:Anna-Realm:12:SAY|h[Anna]|h: hi") == "[Anna]: hi", "a link shows its text")
+    assert(Clean("|cff0070dd|Hitem:19019::::|h[Thunderfury]|h|r x2") == "[Thunderfury] x2", "an item link in colour")
+    assert(Clean("|TInterface\\Icons\\foo:16:16|t Beute |A:atlas-name:12:12|a!") == " Beute !", "textures and atlases go")
+    assert(Clean("|Kq12|k sagt") == "[Battle.net name] sagt", "a Battle.net name is a placeholder")
+    assert(Clean("a || b") == "a | b", "an escaped bar stays one bar")
+    assert(Clean("|cnNORMAL_FONT_COLOR:gelb|r|nneu") == "gelb neu", "named colour and line break")
+    assert(Clean("15:27 |Hchannel:channel:2|h[2. Handel]|h |Hplayer:Bo:3|h[Bo]|h: WTS ||T|| ok")
+        == "15:27 [2. Handel] [Bo]: WTS |T| ok", "a whole line; escaped bars are not read as markup")
+end)
+
+test("chat copy: plain lines as text, a secret line is a placeholder and never touched; caught up after the lockdown", function()
+    local Copy = ns.ChatCopy
+    local locked = true
+    C_ChatInfo = {
+        GetChatLineText = function(id)
+            assert(type(id) == "number", "plain lineID")
+            if locked then return S.secret("linetext", "string") end
+            return "|cffffffffgeheim " .. id .. "|r"
+        end,
+        GetChatLineSenderName = function(id)
+            if locked then return S.secret("sender", "string") end
+            return "Anna"
+        end,
+    }
+    local lines = {
+        { "|cffffff00[Bo]|r: eins" },
+        { S.secret("msg", "string"), { "t", "s", n = 17, [11] = 4711 } },   -- a message in a lockdown
+        { S.secret("sys", "string") },                                       -- secret, nothing stored with it
+        { S.secret("odd", "string"), { [11] = S.secret("id") } },            -- a lineID that is secret itself
+        { "vier" },
+    }
+    wipe(chatWrites)
+    wipe(chatHooks)
+    local cf, cfw, reads = copyChat("ChatFrame9", lines)
+    local out, hidden = Copy.Lines(cf, 200)
+    assert(#out == 5 and hidden == 3, "five lines, three protected: " .. #out .. "/" .. hidden)
+    assert(out[1] == "[Bo]: eins" and out[5] == "vier", "plain lines cleaned, oldest first")
+    assert(out[2] == "[protected line]" and out[3] == "[protected line]" and out[4] == "[protected line]", "placeholders")
+    for _, l in ipairs(out) do assert(not issecretvalue(l) and type(l) == "string", "only plain strings in the list") end
+    assert(table.concat(out, "\n"):find("vier", 1, true), "the list can be joined")
+    -- After the lockdown the client hands the raw line out: sender and text, marked.
+    locked = false
+    out, hidden = Copy.Lines(cf, 200)
+    assert(hidden == 2, "one line caught up, the two without a usable lineID stay: " .. hidden)
+    assert(out[2] == "[no channel] Anna: geheim 4711", "raw text with the sender: " .. out[2])
+    -- Only read: no field, no hook, no script at the chat window; no message filter.
+    assert(#chatWrites == 0 and #chatHooks == 0, "nothing written or hooked: " .. table.concat(chatWrites, ","))
+    assert(#cfw.hooks == 0 and next(cfw.scripts) == nil, "no HookScript, no SetScript")
+    assert(reads() == 10, "each line read once per pass")
+    -- A window without a history, a history the client refuses, a count that is secret: empty, no error.
+    assert(#Copy.Lines(nil) == 0 and #Copy.Lines(CreateFrame("Frame")) == 0, "no chat window")
+    local broken = copyChat("ChatFrame10", lines)
+    rawset(broken, "GetMessageInfo", function() error("forbidden") end)
+    out, hidden = Copy.Lines(broken, 200)
+    assert(#out == 5 and hidden == 5, "unreadable lines are placeholders")
+    rawset(broken, "GetNumMessages", function() return S.secret("count") end)
+    assert(#Copy.Lines(broken, 200) == 0, "a secret count: nothing")
+    C_ChatInfo, ChatFrame9, ChatFrame10 = nil, nil, nil
+end)
+
+test("chat copy: /boro copy opens BoroUI's window with the last lines of the chat in front; Esc and count", function()
+    local Copy = ns.ChatCopy
+    local lines = {}
+    for i = 1, 300 do lines[i] = { "Zeile " .. i } end
+    lines[250] = { S.secret("fight", "string") }
+    local cf, cfw = copyChat("ChatFrame9", lines)
+    local keepSel, keepDef = rawget(_G, "SELECTED_CHAT_FRAME"), rawget(_G, "DEFAULT_CHAT_FRAME")
+    SELECTED_CHAT_FRAME = cf
+    local o = ns.Config:Get("chatskin")
+    assert(o.copyLines == 200 and Copy.Count() == 200, "default 200 lines")
+    assert(Copy.Count(10) == 50 and Copy.Count(5000) == 1000 and Copy.Count("120") == 120, "50 to 1000")
+    SlashCmdList.BOROMETER("copy")
+    local win = Copy._win()
+    assert(win and win:IsShown() and BoroUIChatCopy == win, "window open, named for Escape")
+    assert(win.kind == "Frame" and win.parent == UIParent, "BoroUI's own frame on UIParent")
+    local special
+    for _, n in ipairs(UISpecialFrames or {}) do if n == "BoroUIChatCopy" then special = true end end
+    assert(special or UISpecialFrames == nil, "Escape closes it")
+    local box = win.area.box
+    local text = box.text
+    assert(type(text) == "string" and not issecretvalue(text), "plain text in the edit box")
+    local n = select(2, text:gsub("\n", "\n")) + 1
+    assert(n == 200 and text:find("^Zeile 101\n") and text:find("\nZeile 300$"), "the last 200 lines, oldest first: " .. n)
+    assert(text:find("\n%[protected line%]\n") and win.hidden == 1, "the secret line as a placeholder")
+    assert(win.status.text:find("200 lines", 1, true) and win.status.text:find("1 protected", 1, true), "status: " .. win.status.text)
+    assert(win.hint.text:find("Ctrl+A", 1, true) and win.hint.text:find("Ctrl+C", 1, true), "the hint names the keys")
+    -- A count with the command; the setting is not changed by it.
+    SlashCmdList.BOROMETER("copy 60")
+    assert(select(2, box.text:gsub("\n", "\n")) + 1 == 60 and o.copyLines == 200, "60 lines from the command")
+    -- The setting, and refresh reads the chat again.
+    o.copyLines = 50
+    Copy.Open()
+    lines[#lines + 1] = { "neu" }
+    win.refresh.scripts.OnClick(win.refresh)
+    assert(select(2, box.text:gsub("\n", "\n")) + 1 == 50 and box.text:find("\nneu$"), "refresh shows the new line")
+    o.copyLines = 200
+    -- In combat it opens as well (its own, unprotected frame); Escape in the field closes it.
+    S.inCombat = true
+    win:Hide()
+    Copy.Open(cf)
+    assert(win:IsShown(), "opens in combat")
+    S.inCombat = false
+    box.scripts.OnEscapePressed(box)
+    assert(not win:IsShown(), "Escape closes")
+    assert(#cfw.hooks == 0 and next(cfw.scripts) == nil, "the chat window untouched")
+    -- No chat window at all: a sentence, no error.
+    SELECTED_CHAT_FRAME, DEFAULT_CHAT_FRAME, ChatFrame9 = nil, nil, nil
+    local cf1 = rawget(_G, "ChatFrame1")
+    ChatFrame1 = nil
+    assert(Copy.Open() == nil, "nothing to open")
+    ChatFrame1, SELECTED_CHAT_FRAME, DEFAULT_CHAT_FRAME = cf1, keepSel, keepDef
+end)
+
+test("chat copy: the button is a part of the chat (always, on hover, never); page, search and command list", function()
+    local Parts, Copy = ns.ChatParts, ns.ChatCopy
+    local o = ns.Config:Get("chatskin")
+    local keep = o.parts.copy
+    assert(ns.Config._defaults().chatskin.parts.copy == "hover", "default: on hover")
+    local found
+    for _, k in ipairs(Parts.KEYS) do if k == "copy" then found = true end end
+    assert(found, "a part like the others")
+    wipe(chatWrites)
+    wipe(chatHooks)
+    local cf, cfw = copyChat("ChatFrame9", { { "eins" } })
+    ns.Skin.ChatFrame(cf)
+    local b = Copy.Button(cf)
+    assert(b and b.kind == "Button" and b.parent == cf and Copy.Button(cf) == b, "one button per window, BoroUI's own frame")
+    assert(#chatWrites == 0, "no field written into the chat window: " .. table.concat(chatWrites, ","))
+    for _, h in ipairs(chatHooks) do assert(h ~= "AddMessage", "no hook on AddMessage") end
+    o.parts.copy = "never"
+    ns.Skin.ApplyChat()
+    assert(b:GetAlpha() == 0 and b:IsMouseEnabled() == false, "never: invisible, no mouse area")
+    o.parts.copy = "always"
+    ns.Skin.ApplyChat()
+    assert(b:GetAlpha() == 1 and b:IsMouseEnabled() ~= false, "always: shown")
+    b.scripts.OnClick(b)
+    local win = Copy._win()
+    assert(win:IsShown() and win.source == cf and win.area.box.text == "eins", "a click opens this window's lines")
+    win:Hide()
+    o.parts.copy = keep
+    -- The page: the part, the count, a button; the search finds them.
+    local f = pageCheck("chat", ns.ChatPage, "behavior", { "Copy from the chat" })
+    assert(choose(control(f, "behavior", "Copy button at the chat"), "never") and o.parts.copy == "never", "part from the page")
+    o.parts.copy = keep
+    local st = control(f, "behavior", "Lines in the copy window")
+    assert(press(st, "+") and o.copyLines == 250, "more lines: " .. tostring(o.copyLines))
+    assert(press(st, "–") and o.copyLines == 200, "and back")
+    assert(hitOn("chat", "Lines in the copy window") and hitOn("chat", "Copy button at the chat"), "search finds the settings")
+    f.SetArea("look")
+    local e = hitOn("chat", "Lines in the copy window")
+    ns.Settings:GoTo(e)
+    assert(f.area == "behavior" and e.obj:IsShown(), "the hit opens the area")
+    local keepSel = rawget(_G, "SELECTED_CHAT_FRAME")
+    SELECTED_CHAT_FRAME = cf
+    ns.ChatPage.openCopy.scripts.OnClick(ns.ChatPage.openCopy)
+    assert(win:IsShown(), "the page's button opens the window")
+    SELECTED_CHAT_FRAME = keepSel
+    win:Hide()
+    -- Help and the command list name the command.
+    local help, listed = false, false
+    local keepPrint = print
+    print = function(_, line) if type(line) == "string" and line:find("/boro copy", 1, true) then help = true end end
+    SlashCmdList.BOROMETER("help")
+    print = keepPrint
+    for _, c in ipairs(ns.ToolsPage.COMMANDS) do if c[1]:find("/boro copy", 1, true) then listed = true end end
+    assert(help and listed, "/boro help and the tools page")
+    BorometerSettings:Hide()
+    ChatFrame9 = nil
+end)
+
 test("bags: empty slots without the bag picture, crop back on an item", function()
     local b = CreateFrame("ItemButton", "BagTestButton")
     b.icon = b:CreateTexture()

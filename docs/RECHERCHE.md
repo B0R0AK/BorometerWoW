@@ -424,6 +424,29 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | WP8 | Notizen: Knopf, Befehl und Alt+Klick setzen an der richtigen Stelle; Symbol bleibt beim Zoomen am Ort; Menü (Wegpunkt, Umbenennen, Löschen mit Rückfrage) und Esc; Alt+Klick löst an Blizzards Karte nichts Unerwünschtes aus (Kartenwechsel durch den Linksklick?); Notizen auf einem zweiten Charakter und nach Profilwechsel vorhanden | Karte, zweiter Charakter |
 | WP9 | Liste auf der Seite „Weltkarte“: Zeigen öffnet die richtige Karte (nicht im Kampf), Löschen entfernt Zeile und Symbol | Seite |
 
+## Chat kopieren (02.12.2026): belegt und im Spiel prüfen
+
+**Belegt im Forever-Quelltext (1.60.1); gleich in Retail 12.1.5**
+- Keine Kopierfunktion in Blizzards Chat. `ChatFrameN` ist ein `ScrollingMessageFrame` in Lua (`Blizzard_SharedXML/ScrollingMessageFrame.lua`, `mixin` + `secureMixin`): `GetNumMessages` und `GetMessageInfo` stehen nur im gewöhnlichen Mixin und lesen `historyBuffer` (`CircularBufferMixin:GetEntryAtIndex`), ohne Zustand zu ändern. Schreibende Methoden (`AddMessage`, `ScrollToBottom` …) liegen zusätzlich im `ScrollingMessageFrameSecureMixin`; BoroUI ruft keine davon.
+- Was je Zeile gespeichert ist (`ChatFrameOverrides.lua`, `MessageEventHandler`): `self:AddMessage(msg, r, g, b, info.id, accessID, typeID, event, eventArgs, MessageFormatter)` mit `eventArgs = SafePack(...)`. Die `lineID` ist `eventArgs[11]` und in allen `CHAT_MSG_*`-Ereignissen `NeverSecret` (`ChatInfoDocumentation.lua`). Systemzeilen haben nur `info.id`.
+- `C_ChatInfo.GetChatLineText(chatLine)` und `GetChatLineSenderName(chatLine)`: `SecretInChatMessagingLockdown`. `C_ChatInfo.InChatMessagingLockdown()` existiert. Blizzard nutzt `GetChatLineText(lineID)` selbst für zensierte Zeilen (`ChatFrameUtil.lua`).
+- `EditBox:SetText`, `:Insert`: `SecretArguments = "AllowedWhenUntainted"` (`SimpleEditBoxAPIDocumentation.lua`).
+
+**Annahmen, nur im Spiel prüfbar**
+- Eine im Verlauf gespeicherte geheime Zeile bleibt nach Ende der Sperre geheim (deshalb das Nachholen über die `lineID`). Wäre sie danach Klartext, zeigt das Fenster einfach die volle Zeile.
+- Die Tabelle `eventArgs` ist aus Addon-Code lesbar, obwohl sie geheime Werte enthält (`canaccesstable`/`issecrettable` werden gefragt; sonst bleibt der Platzhalter).
+- Der Client hält `GetChatLineText` für ältere `lineID`s lange genug vor.
+
+| # | Frage | Wie prüfen |
+|---|---|---|
+| CC1 | `/boro copy` und der Knopf öffnen das Fenster mit den letzten Zeilen; Strg+A, Strg+C, Einfügen außerhalb des Spiels; Umlaute, Links, Gegenstände, Zeitstempel lesbar; Esc schließt (im Feld und daneben) | Chat mit Handel/Gilde/Flüstern |
+| CC2 | Sperre: `/console addonChatRestrictionsForced 1` (oder Instanzkampf), Nachrichten empfangen, Fenster öffnen: kein Lua-Fehler, geschützte Zeilen als Platzhalter, die übrigen lesbar | `/console scriptErrors 1` |
+| CC3 | Nachholen: Sperre aus, „Aktualisieren“: die Platzhalter werden zu „[ohne Kanal] Absender: Text“. Bleiben sie Platzhalter: ist `eventArgs` nicht lesbar oder gibt `GetChatLineText` nichts mehr? (`/dump select(9, ChatFrame1:GetMessageInfo(ChatFrame1:GetNumMessages()))`) | nach CC2 |
+| CC4 | **Taint:** nach Öffnen des Kopierfensters im Kampf chatten, Reiter wechseln, Flüsterfenster abreißen, Spielernamen rechtsklicken (Menü, Einladen, Melden), zensierte Zeile anzeigen: keine blockierte Aktion, kein Eintrag „tainted by 'BoroUI'“ zum Chat | `/console taintLog 1` |
+| CC5 | Knopf: sitzt oben rechts im Fenster, verdeckt keinen Text störend, folgt „Immer / Maus darüber / Nie“, auch an abgerissenen Fenstern und Flüster-Reitern; bei angedockten Fenstern nur am gezeigten | Chat-Seite → Verhalten |
+| CC6 | 1000 Zeilen: Fenster füllt ohne Ruckler, Ansicht steht am Ende, Mausrad scrollt | `/boro copy 1000` |
+| CC7 | Mit Chattynator: `/boro copy` zeigt Blizzards (verstecktes) Chatfenster; ob dort noch Nachrichten ankommen, ist offen | Chattynator an |
+
 ## Charakterfenster: Skin ohne Haken, Haltbarkeit, Set-Leiste, Betrachten (02.12.2026): belegt und im Spiel prüfen
 
 **Belegt im Forever-Quelltext (1.60.1, Build 71139)**

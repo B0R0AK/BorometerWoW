@@ -57,7 +57,11 @@ function widget:CreateTexture(_, _, _, sub)
 end
 function widget:GetParent() return self.parent end
 function widget:SetParent(p) self.parent = p end
-function widget:SetText(t) self.text = t end
+function widget:SetText(t)
+    -- EditBox:SetText is AllowedWhenUntainted: a secret from addon code raises in the client.
+    if self.kind == "EditBox" and issecretvalue and issecretvalue(t) then error("EditBox:SetText with a secret value", 2) end
+    self.text = t
+end
 function widget:GetText() return self.text end
 function widget:SetTextColor(r, g, b, a) self.tc = { r, g, b, a } end
 -- As in the client the font string then shows the formatted text (plain arguments; a secret one

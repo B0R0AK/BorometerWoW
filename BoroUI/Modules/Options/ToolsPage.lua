@@ -45,6 +45,7 @@ P.COMMANDS = {
     { "/boro tray", "Inhalt der Addon-Tasche" },
     { "/boro way [Gebiet] x y", "Wegpunkt setzen; /boro way clear entfernt ihn" },
     { "/boro note <Text>", "Notiz auf der Weltkarte an deinem Standort" },
+    { "/boro copy [Zeilen]", "Chat als markierbaren Text öffnen (Strg+C kopiert)" },
     { "/boro map", "Zusätze der Weltkarte prüfen" },
     { "/boro perf [start|stop|reset|combat]", "Leistung messen; ohne Zusatz der Bericht" },
     { "/boro welcome", "Das Willkommen-Fenster mit den Basisprofilen" },

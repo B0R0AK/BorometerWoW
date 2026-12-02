@@ -199,6 +199,9 @@ local function skinFrame(cf)
         Parts.Add(cf, "bottom", bottom, { pin = true, scroll = true, mouse = { bottom } })
     end
     if isWidget(cf.ResizeButton) then Parts.Add(cf, "resize", cf.ResizeButton, { mouse = { cf.ResizeButton } }) end
+    -- The copy button (ChatCopy.lua): BoroUI's own frame, a part like the others.
+    local copy = ns.ChatCopy and ns.ChatCopy.Button(cf)
+    if copy then Parts.Add(cf, "copy", copy, { mouse = { copy } }) end
     placeAndPaint(cf)
 end
 

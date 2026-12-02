@@ -32,6 +32,7 @@ local help = {
     "/boro windows mod <none|shift|ctrl|alt> - Taste zum Ziehen von Fenstern",
     "/boro layouts - Plätze je Edit-Mode-Layout auflisten (Fehlersuche)",
     "/boro ids - was beim letzten Tooltip geschah (Zauber-IDs, Fehlersuche)",
+    "/boro copy [Zeilen] - die letzten Zeilen des Chatfensters als markierbaren Text (Strg+A, Strg+C); Vorgabe 200, 50 bis 1000",
     "/boro map - Zusätze der Weltkarte prüfen (Fehlersuche)",
     "/boro note <Text> - Notiz auf der Weltkarte an deinem Standort (Liste: Seite „Weltkarte“)",
     "/boro way x y - Wegpunkt im Gebiet, in dem du stehst; /boro way <Gebiet oder Karten-ID> x y; /boro way clear entfernt ihn",
@@ -89,6 +90,8 @@ SlashCmdList.BOROMETER = function(msg)
         ns.Waypoint.Command(rest)
     elseif cmd == "note" and ns.MapNotes then
         ns.MapNotes.Command(rest)
+    elseif cmd == "copy" and ns.ChatCopy then
+        ns.ChatCopy.Command(a)
     elseif cmd == "map" then
         local m = ns:GetModule("MapExtras")
         if m then m:Report() end

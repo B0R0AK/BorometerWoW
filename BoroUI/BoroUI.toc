@@ -74,6 +74,7 @@ Skins\ChatCard.lua
 Skins\Chat.lua
 Skins\Platynator.lua
 Skins\ChatSpotlight.lua
+Skins\ChatCopy.lua
 Skins\MirrorTimer.lua
 Skins\ZoneMap.lua
 Skins\EditMode.lua

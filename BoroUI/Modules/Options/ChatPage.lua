@@ -124,6 +124,17 @@ function P.Build()
         { "300", "5 min" }, { "never", "Nie" } }, cfgGet("fadeText"), cfgSet("fadeText"), chat))
     s.note("Teile mit „Maus darüber“ folgen Blizzards eigener Erkennung: sie kommen, wenn der Zeiger kurz auf dem Chat "
         .. "ruht oder man tippt, und gehen eine Sekunde, nachdem er ihn verlassen hat.")
+    -- Copying (Skins/ChatCopy.lua): the button at the chat is a part, the window is BoroUI's own.
+    s.section("Aus dem Chat kopieren", "Die letzten Zeilen als markierbarer Text in einem eigenen Fenster")
+    row("Kopieren-Knopf am Chat", "copy")
+    s.row("Zeilen im Kopierfenster", UI.Stepper(f, cfgGet("copyLines"), cfgSet("copyLines"), 50, 1000, 50,
+        function(v) return ("%d"):format(v) end, chat))
+    P.openCopy = s.action("Kopierfenster öffnen", 200, "Auch mit /boro copy; Strg+A markiert alles, Strg+C kopiert",
+        function() if ns.ChatCopy then ns.ChatCopy.Open() end end)
+    s.note("Der Knopf sitzt oben rechts im Chatfenster und gehört zum Chat-Skin; /boro copy geht immer. Zeilen, die das "
+        .. "Spiel im Kampf oder in Instanzen schützt, stehen als „[geschützte Zeile]“ da; nach Ende der Sperre holt "
+        .. "„Aktualisieren“ ihren Text nach, ohne Kanal und Zeitstempel. BoroUI liest den Chat nur, es ändert und "
+        .. "filtert keine Nachricht.")
     s.section("Blizzards Schalter", "Einstellungen des Spiels; BoroUI schaltet sie nur um, außerhalb des Kampfes")
     s.row("Zeitstempel", UI.Choice(f, { { "none", "Keine" },
         { stamp("TIMESTAMP_FORMAT_HHMM_24HR", "%H:%M "), "15:27" },
