@@ -706,56 +706,6 @@ test("bugsack: window is skinned on the first open", function()
     BugSack, BugSackFrame, BugSackScrollText = nil, nil, nil
 end)
 
-test("chattynator: window, tabs, buttons and input get Borometer plates", function()
-    local holder = CreateFrame("Frame", "ChattynatorHyperlinkHandler")
-    local frame = w()
-    frame.ScrollingMessagesWrapper = w()
-    frame.background = w()
-    local tab = w("Button")
-    tab.Left, tab.Middle, tab.Right = w(), w(), w()
-    local fs = S.newWidget()
-    function tab:GetFontString() return fs end
-    function tab:SetSelected(state) self.selected = state end
-    local active = { tab }
-    local pool = { Acquire = function() end }
-    function pool:EnumerateActive()
-        local i = 0
-        return function() i = i + 1; return active[i] end
-    end
-    frame.TabsBar = w()
-    frame.TabsBar.tabsPool = pool
-    local button = w("Button")
-    button.Icon = w()
-    local normal = w()
-    function button:GetNormalTexture() return normal end
-    frame.ButtonsBar = w()
-    function frame.ButtonsBar:GetNumChildren() return 1 end
-    function frame.ButtonsBar:GetChildren() return button end
-    function holder:GetNumChildren() return 1 end
-    function holder:GetChildren() return frame end
-    local edit = CreateFrame("EditBox", "ChatFrame1EditBox")
-    function edit:GetName() return "ChatFrame1EditBox" end
-    local left = CreateFrame("Frame", "ChatFrame1EditBoxLeft")
-    S.loaded.Chattynator = true
-    S.fire("ADDON_LOADED", "Chattynator")
-    assert(frame.background.alpha == 0, "chattynator background hidden")
-    frame.background:SetAlpha(0.8)
-    assert(frame.background.alpha == 0, "stays hidden when chattynator sets alpha")
-    assert(tab.Left.alpha == 0 and tab.Middle.alpha == 0, "tab art hidden")
-    tab:SetSelected(true)
-    assert(fs.tc and fs.tc[1] == ns.Theme.color.inkHi[1], "selected tab text bright")
-    assert(normal.alpha == 0, "button art hidden")
-    assert(left.alpha == 0, "input border hidden")
-    -- A tab acquired later is styled through the pool hook.
-    local later = w("Button")
-    later.Middle = w()
-    function later:GetFontString() return S.newWidget() end
-    active[2] = later
-    pool:Acquire()
-    assert(later.Middle.alpha == 0, "new tab styled")
-    ChattynatorHyperlinkHandler, ChatFrame1EditBox = nil, nil
-end)
-
 test("platynator and chatspotlight: windows built later are skinned after a click, cards too", function()
     S.loaded.Platynator, S.loaded.ChatSpotlight = true, true
     S.fire("ADDON_LOADED", "Platynator")
@@ -16657,6 +16607,67 @@ test("micro menu skin: the skin itself waits for the end of combat", function()
     S.inCombat = false
     S.fire("PLAYER_REGEN_ENABLED")
     assert(ran, "run after combat")
+end)
+
+test("chattynator skin: surfaces and input from the chat page, tabs, buttons, grip; art emptied; nothing written, no hook", function()
+    local CH, T, PS = ns.ChattynatorSkin, ns.Theme, ns.PanelSkin
+    local skin = ns.Skin._byName("Chattynator")
+    assert(skin and skin.addon == "Chattynator" and ns.Skin:IsEnabled("Chattynator"), "registered, on by default")
+    local old = rawget(_G, "Chattynator")
+    Chattynator = nil
+    CH.Paint()  -- without the addon: nothing, no error
+    assert(not CH.IsOn())
+    local fx = S.chattynator(npcMk)
+    local o = ns.Config:Get("chatskin")
+    local was = { o.surface, o.alpha, o.input, o.head }
+    withGlobals(fx.globals, function()
+        Chattynator = fx.api
+        o.surface, o.alpha, o.input, o.head = "card", 0.6, "plate", true
+        skin.fn()
+        assert(CH.IsOn(), "skin runs")
+        -- The surface: BoroUI's own frame, the settings of the chat page.
+        local s = CH.Surface(fx.win)
+        assert(s and s.card.parent == fx.win and s.plate.owner == s.card and s.card.alpha == 0.6, "card under the window, opacity of the chat page")
+        assert(s.plate.fill.shown and s.head.fill.shown and not s.fade.shown and not s.headOnly.fill.shown, "surface card with its head band")
+        assert(bzW(fx.bgArt[1]).texture == nil and bzW(fx.bgArt[2]).texture == nil, "the theme's background emptied")
+        fx.win.background:SetAlpha(0.8)  -- Chattynator's transparency setting
+        assert(bzW(fx.bgArt[1]).texture == nil, "emptied art shows nothing whatever its alpha")
+        for _, case in ipairs({ { "fade", "fade" }, { "head", "headOnly" }, { "none" } }) do
+            o.surface = case[1]
+            CH.Refresh()
+            assert(not s.plate.fill.shown and s.fade.shown == (case[2] == "fade") and s.headOnly.fill.shown == (case[2] == "headOnly"),
+                "surface " .. case[1])
+        end
+        assert(not CH.Surface(fx.forbidden), "a forbidden window is passed over")
+        -- Tabs.
+        local t1, t2 = CH.TabState(fx.tab1), CH.TabState(fx.tab2)
+        assert(t1.chosen and t1.on.fill.shown and t1.mark.shown and not t2.chosen and not t2.on.fill.shown, "gold only on the chosen tab")
+        assert(bzW(fx.tabArt[1]).texture == nil and bzW(fx.glow).texture == "glow" and bzW(fx.glow).alpha == nil, "tab art emptied, the flash stays Chattynator's")
+        assert(bzW(fx.tab1).normalFont == PS.FontCopy("GameFontNormalSmall", "lite")
+            and bzW(fx.tab2).normalFont == PS.FontCopy("GameFontNormalSmall", "inkSoft"), "inks in the face the tab was measured with")
+        -- Buttons and grip.
+        assert(bzW(fx.copy:GetNormalTexture()).alpha == 0 and bzW(fx.copy.Icon).vcolor[1] == T.color.dim[1], "symbol button: art off, symbol in smoke")
+        assert(bzW(fx.copy:GetHighlightTexture()).texture == T.bar, "hover as a wash")
+        assert(bzW(fx.channels:GetNormalTexture()).alpha == nil, "Blizzard's own buttons in the bar stay")
+        assert(bzW(fx.grip:GetNormalTexture()).vcolor[1] == T.color.dim[1] and bzW(fx.grip:GetNormalTexture()).alpha == 0.55, "resize grip quiet")
+        -- Input: the resting border goes, Blizzard's focus border turns gold.
+        local e = CH.Input()
+        assert(bzW(fx.left).alpha == 0 and bzW(fx.focus).vcolor[1] == T.color.gold[1] and bzW(fx.focus).alpha == nil, "input: focus border in gold")
+        assert(e.plate.fill.shown and not e.line.shown, "input style plate")
+        o.input = "line"
+        CH.Refresh()
+        assert(not e.plate.fill.shown and e.line.shown, "input style line")
+        -- A new tab and a changed choice are picked up one frame after a mouse release.
+        local later = fx.tab(true)
+        S.fire("GLOBAL_MOUSE_UP")
+        assert(not CH.TabState(later), "nothing in the same frame")
+        S.runTimers(true)
+        assert(CH.TabState(later) and CH.TabState(later).chosen, "a tab from the pool, styled after the click")
+        assert(bzW(fx.win).points == nil and bzW(fx.tab1).points == nil and bzW(fx.box).points == nil, "nothing of Chattynator is anchored by BoroUI")
+    end)
+    o.surface, o.alpha, o.input, o.head = was[1], was[2], was[3], was[4]
+    Chattynator = old
+    bzClean("chattynator skin")
 end)
 
 test("every text shown in English has a translation", function()

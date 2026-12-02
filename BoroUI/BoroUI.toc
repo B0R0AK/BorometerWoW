@@ -61,7 +61,6 @@ Skins\Calendar.lua
 Skins\Communities.lua
 Skins\LeatrixMaps.lua
 Skins\BugSack.lua
-Skins\Chattynator.lua
 Skins\Details.lua
 Skins\DetailsOptions.lua
 Skins\Durability.lua
@@ -95,6 +94,7 @@ Skins\Baganator.lua
 Skins\AuctionParts.lua
 Skins\AuctionHouse.lua
 Skins\Auctionator.lua
+Skins\Chattynator.lua
 Skins\Statistics.lua
 Skins\CooldownManager.lua
 Skins\CooldownSettings.lua

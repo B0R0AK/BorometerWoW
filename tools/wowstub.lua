@@ -1652,6 +1652,54 @@ function S.auctionator(mk)
     return fx
 end
 
+-- Chattynator (third-party chat) under its theme "Blizzard": one window with tabs from a pool,
+-- symbol buttons, the resize grip and Blizzard's edit box.
+function S.chattynator(mk)
+    local k = npcKit(mk)
+    local fx = { kit = k, globals = k.globals, active = {} }
+    local function children(f, list)
+        mk.w(f).GetChildren = function() return unpack(list) end
+        return f
+    end
+    function fx.tab(selected)
+        local art = { mk.tex(), mk.tex() }
+        local glow = mk.tex()
+        for _, r in ipairs(art) do mk.w(r).texture = "tab" end
+        mk.w(glow).texture = "glow"
+        local bg = mk.art(mk.frame("Frame", { glow = glow }), { art[1], art[2], glow })
+        local t = mk.button("Button", { background = bg, selected = selected })
+        local w = mk.w(t)
+        function w:SetNormalFontObject(o) self.normalFont = o end
+        function w:SetHighlightFontObject(o) self.highlightFont = o end
+        fx.active[#fx.active + 1] = t
+        return t, art, glow
+    end
+    fx.tab1, fx.tabArt, fx.glow = fx.tab(true)
+    fx.tab2 = fx.tab(false)
+    local pool = {}
+    function pool:EnumerateActive()
+        local i = 0
+        return function() i = i + 1 return fx.active[i] end
+    end
+    fx.bgArt = { mk.tex(), mk.tex() }
+    for _, r in ipairs(fx.bgArt) do mk.w(r).texture = "border" end
+    fx.copy = mk.button("Button", { Icon = mk.tex() }, { "Normal", "Pushed", "Highlight" })
+    fx.channels = mk.button("Button", nil, { "Normal" })  -- Blizzard's own button, no Icon
+    fx.grip = mk.button("Button", nil, { "Normal", "Pushed", "Highlight" })
+    fx.wrapper = mk.frame("Frame")
+    fx.win = mk.frame("Frame", { ScrollingMessagesWrapper = fx.wrapper,
+        background = mk.art(mk.frame("Frame"), fx.bgArt),
+        TabsBar = mk.frame("Frame", { tabsPool = pool }),
+        ButtonsBar = children(mk.frame("Frame"), { fx.copy, fx.channels }), resizeWidget = fx.grip })
+    fx.forbidden = mk.frame("Frame", { ScrollingMessagesWrapper = mk.frame("Frame") })
+    mk.w(fx.forbidden).IsForbidden = function() return true end
+    fx.holder = children(mk.frame("Frame"), { fx.win, fx.forbidden, mk.frame("Frame") })
+    fx.api = { API = { GetHyperlinkHandler = function() return fx.holder end } }
+    fx.box = k.g("ChatFrame1EditBox", mk.frame("EditBox"))
+    fx.left, fx.focus = k.g("ChatFrame1EditBoxLeft", mk.tex()), k.g("ChatFrame1EditBoxFocusLeft", mk.tex())
+    return fx
+end
+
 -- Baganator (third-party): its public skin interface and one region of every kind it reports.
 function S.baganator(mk, current)
     local k = npcKit(mk)

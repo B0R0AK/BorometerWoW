@@ -1841,7 +1841,7 @@ T["Flüstern"] = "Whispers"
 T["Im Chat"] = "In the chat"
 T["Eigener Reiter"] = "Own tab"
 T["Mausrad scrollt den Chat (wirkt nach /reload)"] = "Mouse wheel scrolls the chat (after /reload)"
-T["Kurze Kanalnamen und eigene Farben je Nachricht bietet BoroUI nicht an: dafür müsste es Nachrichten umschreiben, und die können in 12.x geheim sein. Mit Chattynator bleibt der Chat dessen eigener; „Chat verschieben“ gilt nur, solange „Blizzard-Rahmen → Chat“ an ist."] = "BoroUI offers no short channel names and no colours per message: it would have to rewrite messages, and those can be secret in 12.x. With Chattynator the chat stays its own; \"Move chat\" works only while \"Blizzard frames → Chat\" is on."
+T["Kurze Kanalnamen und eigene Farben je Nachricht bietet BoroUI nicht an: dafür müsste es Nachrichten umschreiben, und die können in 12.x geheim sein. Mit Chattynator bleibt der Chat dessen eigener; Fläche, Deckkraft und Stil der Eingabe von dieser Seite gelten auch für seine Fenster. „Chat verschieben“ gilt nur, solange „Blizzard-Rahmen → Chat“ an ist."] = "BoroUI offers no short channel names and no colours per message: it would have to rewrite messages, and those can be secret in 12.x. With Chattynator the chat stays its own; surface, opacity and input style from this page apply to its windows too. \"Move chat\" works only while \"Blizzard frames → Chat\" is on."
 
 -- Page "Fenster und Skins" (redesign 02.12.2026)
 T["Fenster und Skins"] = "Windows and skins"

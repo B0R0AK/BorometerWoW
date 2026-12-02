@@ -38,7 +38,12 @@ function P.Build()
     local Skin = ns.Skin
     local K = ns.DesignKit
     local s, f
-    local function chat() if Skin.ApplyChat then Skin.ApplyChat() end if s then s.refresh() end end
+    local function chat()
+        if Skin.ApplyChat then Skin.ApplyChat() end
+        -- Chattynator's windows take surface, opacity and input style from this page too.
+        if ns.ChattynatorSkin then ns.ChattynatorSkin.Refresh() end
+        if s then s.refresh() end
+    end
     s, f = Head.Sheet({
         page = "chat", areas = P.AREAS,
         get = function() return P.area end, set = function(k) P.area = k end,
@@ -149,6 +154,7 @@ function P.Build()
         function(v) ns.Combat:Defer(SetCVar, "chatMouseScroll", v and "1" or "0") end, chat)
     s.note("Kurze Kanalnamen und eigene Farben je Nachricht bietet BoroUI nicht an: dafür müsste es Nachrichten "
         .. "umschreiben, und die können in 12.x geheim sein. Mit Chattynator bleibt der Chat dessen eigener; "
+        .. "Fläche, Deckkraft und Stil der Eingabe von dieser Seite gelten auch für seine Fenster. "
         .. "„Chat verschieben“ gilt nur, solange „Blizzard-Rahmen → Chat“ an ist.")
 
     return Head.Finish(s, f, P.area)

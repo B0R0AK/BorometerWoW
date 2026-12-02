@@ -1,193 +1,264 @@
 local _, ns = ...
 
--- Chattynator (wish 01.12.2026; also built for Forever, its TOC lists 16001). Chattynator has no
--- public skin interface (its skin listeners are private), so this works on its frames, read from
--- a public mirror of its source (Display/Main.lua, Tabs.lua, Buttons.lua, Skins/Dark.lua,
--- Skins/Blizzard.lua; nothing copied, the code is "All Rights Reserved"):
---   chat windows   children of ChattynatorHyperlinkHandler with ScrollingMessagesWrapper; the
---                  active Chattynator skin puts its background in frame.background (a texture in
---                  "Dark", a bordered frame in "Blizzard")
---   tabs           pooled buttons in frame.TabsBar.tabsPool; "Dark" paints Left/Middle/Right
---                  textures, "Blizzard" a frame in tab.background; SetSelected per tab
---   buttons        frame.ButtonsBar: search, copy, settings, scroll to end, each with an Icon
---   input          ChatFrame1EditBox (named border textures, "Dark": editBox.background)
--- Chattynator's skin keeps running underneath; Borometer hides its art (with SetAlpha post-hooks,
--- Chattynator sets alpha again on hover and settings changes) and lays its own plates over.
--- Flash textures of a tab with news stay Chattynator's (they tell where new messages are).
--- Each chat window is a window for Borometer's look settings (Fenster → Aussehen): opacity and
--- border can be set there, like for every skinned window.
+-- Chattynator (third-party chat; also built for Forever, its TOC lists 16001) in the picture of
+-- BoroUI's own chat skin (Skins/ChatCard.lua): the same surfaces (card with a head band over the
+-- tab row, head only, fade, none), the same opacity and the same input styles, read from the
+-- chat page's settings (`chatskin.surface`, `.alpha`, `.head`, `.input`).
+-- Chattynator has a skin system inside (region types ChatFrame, ChatTab, ChatButton, ChatEditBox,
+-- ResizeWidget …), but its listeners and its list of themes are private: the public table
+-- Chattynator.API (read from Chattynator 235, API/Main.lua) offers messages, filters, tabs and
+-- GetHyperlinkHandler, nothing for skins. So no entry "BoroUI" can be added to its themes, and
+-- BoroUI works on its frames:
+--   chat windows   children of the hyperlink handler with ScrollingMessagesWrapper; the theme puts
+--                  its background in frame.background (a bordered frame in "Blizzard", a texture
+--                  in "Dark")
+--   tabs           pooled buttons in frame.TabsBar.tabsPool; "Blizzard" puts a frame with tab art
+--                  in tab.background; tab.selected is the choice
+--   buttons        children of frame.ButtonsBar with an Icon (search, copy, settings, scroll to
+--                  end, chat menu); Blizzard's own buttons there (channels, voice, social) stay
+--   input          ChatFrame1EditBox with Blizzard's named border textures
+-- Redesigned 02.12.2026 without hooks: nothing is written into Chattynator's or Blizzard's
+-- tables, no hooksecurefunc, no HookScript, no SetScript. Art the theme shows again by alpha is
+-- emptied (SetTexture(nil)) instead of watched. New tabs, a changed choice and changed settings
+-- are picked up on BoroUI's own signals: at login, on UPDATE_CHAT_WINDOWS and one frame after
+-- every mouse release. No chat message is read, no message event is used.
+-- The flash of a tab with news stays Chattynator's (it tells where new messages are).
 local Skin = ns.Skin
 local Theme = ns.Theme
-local C = Theme.color
-local R = Theme.radius
+local C, R = Theme.color, Theme.radius
 local isWidget = Skin.IsWidget
+local Parts = ns.EditModeSkin.Parts
+local CS = ns.CharacterSkin
+local PS = ns.PanelSkin
 
-local busy = false
-local function stayHidden(region, alpha)
-    if busy or alpha == 0 then return end
-    busy = true
-    region:SetAlpha(0)
-    busy = false
+local CH = {}
+ns.ChattynatorSkin = CH
+
+local HEAD = 27  -- Chattynator's tab row above the messages
+local EDIT_REST = { "Left", "Right", "Mid" }
+local EDIT_FOCUS = { "FocusLeft", "FocusRight", "FocusMid" }
+local windows = setmetatable({}, { __mode = "k" })  -- chat window -> surface parts
+local tabs = setmetatable({}, { __mode = "k" })     -- tab -> { plate, on, mark }
+local seen = setmetatable({}, { __mode = "k" })
+local edit                                          -- parts of the input
+
+local function cfg() return ns.Config:Get("chatskin") end
+local function usable(f)
+    return isWidget(f) and not (type(f.IsForbidden) == "function" and f:IsForbidden())
+end
+local function once(obj)
+    if seen[obj] then return false end
+    seen[obj] = true
+    return true
 end
 
-local hidden = setmetatable({}, { __mode = "k" })
-local function hide(region)
-    if not isWidget(region) or hidden[region] then return end
-    hidden[region] = true
-    region:SetAlpha(0)
-    hooksecurefunc(region, "SetAlpha", stayHidden)
-end
-
--- Tabs -------------------------------------------------------------------------------------------
-
-local TAB_ART = { "Left", "Middle", "Right", "background" }
-local tabs = setmetatable({}, { __mode = "k" })
-
-local function paintTab(tab)
-    local t = tabs[tab]
-    if not t then return end
-    local on = tab.selected and true or false
-    t.on:SetShown(on)
-    t.mark:SetShown(on)
-    local fs = tab:GetFontString()
-    if isWidget(fs) then
-        local ink = on and C.inkHi or C.text
-        fs:SetTextColor(ink[1], ink[2], ink[3], 1)
-    end
-end
-
-local function skinTab(tab)
-    if not isWidget(tab) or tabs[tab] then return end
-    for _, k in ipairs(TAB_ART) do hide(tab[k]) end
-    local t = {}
-    t.plate = Theme:Plate(tab, { radius = R.control, fill = C.comb, alpha = 0.85, ring = C.hair, inset = 1, layer = "BORDER" })
-    t.on = Theme:Plate(tab, { radius = R.control, fill = C.tint, ring = false, inset = 1, layer = "BORDER", base = 1 })
-    t.mark = tab:CreateTexture(nil, "OVERLAY")
-    t.mark:SetTexture(Theme.bar)
-    t.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
-    t.mark:SetHeight(2)
-    t.mark:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 4, 1)
-    t.mark:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -4, 1)
-    tabs[tab] = t
-    if type(tab.SetNormalFontObject) == "function" then
-        tab:SetNormalFontObject(Theme:FontObject("labelBold", "text"))
-    end
-    if type(tab.SetSelected) == "function" then hooksecurefunc(tab, "SetSelected", paintTab) end
-    -- Chattynator sets the tab's colour (its setting per tab) on the art; the text keeps our ink.
-    if type(tab.SetColor) == "function" then hooksecurefunc(tab, "SetColor", paintTab) end
-    tab:HookScript("OnEnter", function(self) if tabs[self] then tabs[self].plate:SetRing(C.ctlEdgeHi) end end)
-    tab:HookScript("OnLeave", function(self) if tabs[self] then tabs[self].plate:SetRing(C.hair) end end)
-    paintTab(tab)
-end
-
-local function skinTabs(bar)
-    local pool = isWidget(bar) and bar.tabsPool
-    if type(pool) ~= "table" or type(pool.EnumerateActive) ~= "function" then return end
-    for tab in pool:EnumerateActive() do ns.Debug.Guard("Skin:Chattynator:tab", skinTab, tab) end
-end
-
-local pools = setmetatable({}, { __mode = "k" })
-local function watchTabs(bar)
-    local pool = isWidget(bar) and bar.tabsPool
-    if type(pool) ~= "table" or pools[pool] then return end
-    if type(pool.Acquire) ~= "function" then return end
-    pools[pool] = true
-    -- New tabs come from Acquire; the post-hook styles every active one (styled ones are skipped).
-    hooksecurefunc(pool, "Acquire", function() skinTabs(bar) end)
-end
-
--- Buttons ----------------------------------------------------------------------------------------
-
-local buttons = setmetatable({}, { __mode = "k" })
-local function skinButton(button)
-    if not isWidget(button) or buttons[button] then return end
-    if not isWidget(button.Icon) then return end  -- Blizzard's own buttons (toasts, channels) stay
-    buttons[button] = true
-    for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture" }) do
-        if type(button[get]) == "function" then hide(button[get](button)) end
-    end
-    local plate = Theme:Plate(button, { radius = R.control, fill = C.comb, alpha = 0.85, ring = C.hair, inset = 2 })
-    local icon = button.Icon
-    icon:SetVertexColor(C.dim[1], C.dim[2], C.dim[3], 1)
-    button:HookScript("OnEnter", function()
-        icon:SetVertexColor(C.inkHi[1], C.inkHi[2], C.inkHi[3], 1)
-        plate:SetRing(C.ctlEdgeHi)
-    end)
-    button:HookScript("OnLeave", function()
-        icon:SetVertexColor(C.dim[1], C.dim[2], C.dim[3], 1)
-        plate:SetRing(C.hair)
-    end)
-end
-
-local function skinButtons(bar)
-    if not isWidget(bar) then return end
-    for i = 1, bar:GetNumChildren() do
-        local child = select(i, bar:GetChildren())
-        ns.Debug.Guard("Skin:Chattynator:button", skinButton, child)
-    end
-end
-
--- Input ------------------------------------------------------------------------------------------
-
-local EDIT_ART = { "Left", "Right", "Mid", "FocusLeft", "FocusRight", "FocusMid" }
-local inputDone = false
-local function skinInput()
-    local box = ChatFrame1EditBox
-    if inputDone or not isWidget(box) then return end
-    inputDone = true
-    local name = box:GetName()
-    for _, k in ipairs(EDIT_ART) do hide(_G[name .. k]) end
-    hide(box.background)
-    local plate = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, alpha = 0.9, ring = C.hairStrong,
-        inset = 2, keepRing = true })
-    box:HookScript("OnEditFocusGained", function() plate:SetRing(C.gold) end)
-    box:HookScript("OnEditFocusLost", function() plate:SetRing(C.hairStrong) end)
-end
-
--- Windows ----------------------------------------------------------------------------------------
-
-local windows = setmetatable({}, { __mode = "k" })
-local count = 0
-
-local function skinWindow(frame)
-    if windows[frame] then
-        skinTabs(frame.TabsBar)
-        return
-    end
-    windows[frame] = true
-    count = count + 1
-    hide(frame.background)
-    -- Chattynator makes frame.background when its skin loads (PLAYER_LOGIN); it may come later.
-    if type(frame.SetBackgroundColor) == "function" then
-        hooksecurefunc(frame, "SetBackgroundColor", function(self) hide(self.background) end)
-    end
-    local plate = Theme:Plate(frame, { anchor = frame.ScrollingMessagesWrapper, inset = -4,
-        radius = R.surface, fill = C.comb, alpha = 0.75, ring = C.hairStrong })
-    Skin.RegisterWindow(count == 1 and "Chattynator" or ("Chattynator " .. count), frame, plate)
-    watchTabs(frame.TabsBar)
-    skinTabs(frame.TabsBar)
-    skinButtons(frame.ButtonsBar)
-end
-
-local function scan()
-    local holder = ChattynatorHyperlinkHandler
-    if not isWidget(holder) then return end
-    for i = 1, holder:GetNumChildren() do
-        local frame = select(i, holder:GetChildren())
-        if isWidget(frame) and isWidget(frame.ScrollingMessagesWrapper) then
-            ns.Debug.Guard("Skin:Chattynator", skinWindow, frame)
+-- Art of Chattynator's theme: emptied, so an alpha the theme sets again shows nothing. `keep`: a
+-- region that stays (the flash of a tab).
+local function empty(art, keep)
+    if not usable(art) then return end
+    if CS.IsTexture(art) then
+        art:SetTexture(nil)
+        art:SetAlpha(0)
+    elseif type(art.GetRegions) == "function" then
+        for _, r in ipairs({ art:GetRegions() }) do
+            if CS.IsTexture(r) and r ~= keep then
+                r:SetTexture(nil)
+                r:SetAlpha(0)
+            end
         end
     end
-    ns.Debug.Guard("Skin:Chattynator:input", skinInput)
+end
+
+-- Tabs: quiet plates, the chosen one with the gold tint and a gold line. The text keeps the face
+-- and size Chattynator measured the tab with (GameFontNormalSmall), in BoroUI's inks.
+local function paintTab(tab)
+    if not usable(tab) then return end
+    local t = tabs[tab]
+    if not t then
+        t = {}
+        t.plate = Theme:Plate(tab, { radius = R.control, fill = C.comb, alpha = 0.85, ring = C.hair, inset = 1, layer = "BORDER" })
+        t.on = Theme:Plate(tab, { radius = R.control, fill = C.tint, ring = false, inset = 1, layer = "BORDER", base = 1 })
+        t.mark = tab:CreateTexture(nil, "OVERLAY")
+        t.mark:SetTexture(Theme.bar)
+        t.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+        t.mark:SetHeight(2)
+        t.mark:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 4, 1)
+        t.mark:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -4, 1)
+        tabs[tab] = t
+    end
+    local bg = tab.background
+    if usable(bg) then empty(bg, bg.glow) end
+    for _, key in ipairs({ "Left", "Middle", "Right" }) do empty(tab[key]) end
+    local on = tab.selected == true
+    t.on:SetShown(on)
+    t.mark:SetShown(on)
+    t.chosen = on
+    if type(tab.SetNormalFontObject) == "function" then
+        tab:SetNormalFontObject(PS.FontCopy("GameFontNormalSmall", on and "lite" or "inkSoft"))
+        if type(tab.SetHighlightFontObject) == "function" then
+            tab:SetHighlightFontObject(PS.FontCopy("GameFontNormalSmall", "lite"))
+        end
+    end
+end
+function CH.TabState(tab) return tabs[tab] end  -- tests
+
+local function paintTabs(bar)
+    local pool = usable(bar) and bar.tabsPool
+    if type(pool) ~= "table" or type(pool.EnumerateActive) ~= "function" then return end
+    for tab in pool:EnumerateActive() do ns.Debug.Guard("Skin:Chattynator:tab", paintTab, tab) end
+end
+
+-- A symbol button of Chattynator: the round chat-button art goes, the symbol in smoke on a quiet
+-- plate; the pointer shows as the button's own highlight (a wash).
+local function button(b)
+    if not usable(b) or not CS.IsTexture(b.Icon) or not once(b) then return end
+    for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture" }) do
+        local t = type(b[get]) == "function" and b[get](b)
+        if CS.IsTexture(t) then t:SetAlpha(0) end
+    end
+    local h = type(b.GetHighlightTexture) == "function" and b:GetHighlightTexture()
+    if CS.IsTexture(h) then Parts.Wash(h, 2) end
+    Theme:Plate(b, { radius = R.control, fill = C.comb, alpha = 0.85, ring = C.hair, inset = 2 })
+    Skin.Tint(b.Icon, C.dim, true)
+end
+
+local function resizeGrip(b)
+    if not usable(b) or not once(b) then return end
+    for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture" }) do
+        local t = type(b[get]) == "function" and b[get](b)
+        if CS.IsTexture(t) then
+            Skin.Tint(t, C.dim, true)
+            t:SetAlpha(0.55)
+        end
+    end
+end
+
+-- The surface under one window: BoroUI's own frame around the messages, up over the tab row.
+local function surface(frame)
+    local wrap = frame.ScrollingMessagesWrapper
+    local s = {}
+    s.card = CreateFrame("Frame", nil, frame)
+    s.card:SetPoint("TOPLEFT", wrap, "TOPLEFT", -6, HEAD)
+    s.card:SetPoint("BOTTOMRIGHT", wrap, "BOTTOMRIGHT", 4, -4)
+    local level = type(frame.GetFrameLevel) == "function" and frame:GetFrameLevel()
+    s.card:SetFrameLevel(math.max(0, (type(level) == "number" and level or 1) - 1))
+    s.plate = Theme:Plate(s.card, { radius = R.surface, fill = C.comb, ring = C.hairStrong })
+    s.band = CreateFrame("Frame", nil, s.card)
+    s.band:SetPoint("TOPLEFT", s.card, "TOPLEFT", 1, -1)
+    s.band:SetPoint("TOPRIGHT", s.card, "TOPRIGHT", -1, -1)
+    s.band:SetHeight(HEAD - 2)
+    s.head = Theme:Plate(s.band, { radius = R.nest, fill = C.pitch, alpha = 0.62, ring = false })
+    s.headLine = Theme:Hairline(s.card, s.band, "bottom", C.hairStrong)
+    s.headOnly = Theme:Plate(s.band, { radius = R.nest, fill = C.comb, ring = C.hair, base = 1 })
+    -- "fade": pitch under the lower half, running out to nothing towards the top.
+    s.fade = s.card:CreateTexture(nil, "BACKGROUND")
+    s.fade:SetTexture(Theme.bar)
+    s.fade:SetPoint("TOPLEFT", s.card, "LEFT", 0, 0)
+    s.fade:SetPoint("BOTTOMRIGHT", s.card, "BOTTOMRIGHT", 0, 0)
+    local p = C.pitch
+    s.fade:SetGradient("VERTICAL", CreateColor(p[1], p[2], p[3], 0.7), CreateColor(p[1], p[2], p[3], 0))
+    return s
+end
+
+local function paintSurface(s)
+    local o = cfg()
+    local surf = o.surface or "fade"
+    local alpha = o.alpha
+    s.card:SetAlpha(ns.IsPlain(alpha) and type(alpha) == "number" and alpha or 0.82)
+    local band = surf == "card" and o.head ~= false
+    s.plate:SetShown(surf == "card")
+    s.head:SetShown(band)
+    s.headLine:SetShown(band)
+    s.headOnly:SetShown(surf == "head")
+    s.fade:SetShown(surf == "fade")
+    s.surface = surf
+end
+
+local function window(frame)
+    local s = windows[frame]
+    if not s then
+        s = surface(frame)
+        windows[frame] = s
+    end
+    empty(frame.background)  -- may come after BoroUI (the theme loads at PLAYER_LOGIN)
+    paintSurface(s)
+    paintTabs(frame.TabsBar)
+    local bar = frame.ButtonsBar
+    if usable(bar) then
+        for _, child in ipairs(Parts.Children(bar)) do ns.Debug.Guard("Skin:Chattynator:button", button, child) end
+    end
+    resizeGrip(frame.resizeWidget)
+end
+function CH.Surface(frame) return windows[frame] end  -- tests
+
+-- The input is Blizzard's ChatFrame1EditBox. Its resting border goes; the border Blizzard shows
+-- with the focus stays and turns gold, so the focus shows without a script on the box.
+local function input()
+    local box = rawget(_G, "ChatFrame1EditBox")
+    if not usable(box) then return end
+    if not edit then
+        edit = {}
+        for _, k in ipairs(EDIT_REST) do Skin.Hide(rawget(_G, "ChatFrame1EditBox" .. k)) end
+        for _, k in ipairs(EDIT_FOCUS) do Skin.Tint(rawget(_G, "ChatFrame1EditBox" .. k), C.gold, true) end
+        edit.plate = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = 2, keepRing = true })
+        edit.line = box:CreateTexture(nil, "BORDER")
+        edit.line:SetTexture(Theme.bar)
+        local h = C.hairStrong
+        edit.line:SetVertexColor(h[1], h[2], h[3], h[4] or 1)
+        Theme:PixelLine(edit.line, true)
+        edit.line:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 4, 4)
+        edit.line:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -4, 4)
+    end
+    Skin.Hide(box.background)  -- the "Dark" theme's own fill
+    local style = cfg().input or "plate"
+    edit.plate:SetShown(style == "plate")
+    edit.line:SetShown(style == "line")
+    edit.style = style
+end
+function CH.Input() return edit end  -- tests
+
+local function handler()
+    local addon = rawget(_G, "Chattynator")
+    local api = type(addon) == "table" and addon.API
+    local get = type(api) == "table" and api.GetHyperlinkHandler
+    local h = type(get) == "function" and get() or rawget(_G, "ChattynatorHyperlinkHandler")
+    return usable(h) and h or nil
+end
+
+function CH.Paint()
+    local holder = handler()
+    if not holder then return end
+    for _, frame in ipairs(Parts.Children(holder)) do
+        if usable(frame) and isWidget(frame.ScrollingMessagesWrapper) then
+            ns.Debug.Guard("Skin:Chattynator", window, frame)
+        end
+    end
+    ns.Debug.Guard("Skin:Chattynator:input", input)
+end
+function CH.IsOn() return CH.on == true end
+
+local watch, pending = ns.Perf.Tag({}, "Skins"), false
+local function now()
+    pending = false
+    CH.Paint()
+end
+local function later()
+    if pending then return end
+    pending = true
+    C_Timer.After(0, now)
+end
+-- The chat page changed a setting.
+function CH.Refresh()
+    if CH.on then CH.Paint() end
 end
 
 Skin:Register("Chattynator", "Chattynator", function()
-    -- Chattynator builds its windows and runs its skin at PLAYER_LOGIN; we follow just after.
-    scan()
-    C_Timer.After(1, scan)
-    C_Timer.After(5, scan)
-    local f = CreateFrame("Frame")
-    f:RegisterEvent("PLAYER_ENTERING_WORLD")
-    f:RegisterEvent("UPDATE_CHAT_WINDOWS")
-    f:SetScript("OnEvent", function() C_Timer.After(0, scan) end)
+    CH.on = true
+    -- Chattynator builds its windows and runs its theme at PLAYER_LOGIN; BoroUI follows just after.
+    CH.Paint()
+    C_Timer.After(1, now)
+    C_Timer.After(5, now)
+    for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "UPDATE_CHAT_WINDOWS", "GLOBAL_MOUSE_UP" }) do
+        ns.Events:Register(e, watch, later)
+    end
 end)
