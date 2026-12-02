@@ -57,6 +57,8 @@ SlashCmdList.BOROMETER = function(msg)
         ns.Welcome.Open()
     elseif cmd == "ids" and ns.SpellIDs then
         ns.SpellIDs.ReportLast()
+    elseif cmd == "layouts" and ns.MoverLayouts then
+        ns.MoverLayouts.Report()
     elseif cmd == "auras" and ns.SpellIDs then
         ns.SpellIDs.Report(a)
     elseif cmd == "bars" and ns.OwnFramesModule and ns.OwnFramesModule.ReportBuffs then

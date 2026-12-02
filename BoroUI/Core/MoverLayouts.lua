@@ -46,11 +46,18 @@ end
 
 -- Blizzard's active layout: its key, and all layouts there are (key -> type).
 -- Presets: "preset:<index>" (their names are translated, the index is not).
-local function read()
-    local api = rawget(_G, "C_EditMode")
-    if not (type(api) == "table" and type(api.GetLayouts) == "function") then return nil end
-    local ok, info = pcall(api.GetLayouts)
-    if not ok or type(info) ~= "table" then return nil end
+-- `given`: the layout info the event EDIT_MODE_LAYOUTS_UPDATED carries (Blizzard's manager uses it
+-- the same way); it goes before GetLayouts, which may still answer with the layout left
+-- (reported 02.12.2026: the places did not follow a layout chosen in Edit Mode).
+local function read(given)
+    local info = given
+    if type(info) ~= "table" or type(info.layouts) ~= "table" then
+        local api = rawget(_G, "C_EditMode")
+        if not (type(api) == "table" and type(api.GetLayouts) == "function") then return nil end
+        local ok
+        ok, info = pcall(api.GetLayouts)
+        if not ok or type(info) ~= "table" then return nil end
+    end
     local index, layouts = info.activeLayout, info.layouts
     if not ns.IsPlain(index) or type(index) ~= "number" or type(layouts) ~= "table" then return nil end
     local presets = presetCount()
@@ -105,10 +112,10 @@ end
 
 -- Looks at Blizzard's active layout and exchanges the places when it is another one than the
 -- working set belongs to. Returns true when the places were exchanged.
-function ML:Sync()
+function ML:Sync(given)
     local s = store()
     if type(s.layouts) ~= "table" then s.layouts = {} end
-    local key, all = read()
+    local key, all = read(given)
     if not key then return false end
     followRename(s, all)
     if s.mode ~= "layout" or s.active == key then return false end
@@ -145,7 +152,29 @@ end
 local function sync() ML:Sync() end
 ns.Events:Register("PLAYER_LOGIN", ML, sync)
 ns.Events:Register("PLAYER_ENTERING_WORLD", ML, sync)
-ns.Events:Register("EDIT_MODE_LAYOUTS_UPDATED", ML, sync)
+ns.Events:Register("EDIT_MODE_LAYOUTS_UPDATED", ML, function(_, _, info)
+    ML.events = (ML.events or 0) + 1
+    ML:Sync(info)
+    -- And once more a moment later with what the client then reports.
+    C_Timer.After(0.2, sync)
+end)
+
+-- /boro layouts: what BoroUI sees (for reports when the places do not follow a layout).
+function ML.Report()
+    local s = store()
+    local key, all = read()
+    local p = ns.Debug.Print
+    p(("Plätze je Layout: Modus %s, Blizzards Layout %s, BoroUIs Stand %s, Ereignisse %d"):format(
+        tostring(s.mode), tostring(key), tostring(s.active), ML.events or 0))
+    local names = {}
+    for k in pairs(all or {}) do names[#names + 1] = k .. (type(s.layouts) == "table" and s.layouts[k] and " (gespeichert)" or "") end
+    table.sort(names)
+    p("  Layouts: " .. table.concat(names, ", "))
+    local api = rawget(_G, "C_EditMode")
+    local ok, info = pcall(function() return api.GetLayouts() end)
+    p(("  activeLayout %s, gespeicherte Layouts %s, Presets %d"):format(tostring(ok and info and info.activeLayout),
+        tostring(ok and info and info.layouts and #info.layouts), presetCount()))
+end
 ns.Events:Register("PLAYER_SPECIALIZATION_CHANGED", ML, function(_, _, unit)
     if not ns.IsSecret(unit) and (unit == nil or unit == "player") then ML:Sync() end
 end)
