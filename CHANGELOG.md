@@ -666,3 +666,4 @@
 - Minimap, Zonenname: „Unterzone“ wahlweise als zweite, leise Zeile unter dem Gebiet oder nur im Tooltip; in Instanzen steht oben deren Name. Vorgabe wie bisher (Blizzards Text). Noch nicht im Spiel geprüft.
 - Minimap, Sichtbarkeit: „Unter der Maus“ zeigt die ganze Karte oder nur ihre Leisten erst, wenn der Mauszeiger darauf steht. Neue Tastenbelegung „Minimap ein/aus“ (Tastaturbelegung → Addons → BoroUI) und `/boro minimap toggle`. Noch nicht im Spiel geprüft.
 - Minimap, Mittelklick auf die Karte wählbar: Ping (wie bisher), Verfolgung, Kalender, Weltkarte oder nichts, ohne Ping. Rechtsklick bleibt die Addon-Tasche. Noch nicht im Spiel geprüft.
+- Behoben: Der Fehler „Attempt to access forbidden object“ beim Schließen des Edit Mode kam trotz der ersten Korrektur wieder (die Linie selbst galt nicht als gesperrt, ihr Rahmen schon). Die Abfrage ist jetzt abgesichert, solche Linien werden danach nicht mehr angefasst. Noch nicht im Spiel geprüft.

@@ -36,8 +36,12 @@ local function pixelSize(region)
     -- or name plate in an instance) must not be asked anything (reported 02.12.2026: "Attempt to
     -- access forbidden object" from RefreshPixelLines when Edit Mode closed).
     if region.IsForbidden and region:IsForbidden() then return 1 end
-    local scale = region.GetEffectiveScale and region:GetEffectiveScale()
-    if not h or h <= 0 or not scale or scale <= 0 then return 1 end
+    -- The region itself can answer "not forbidden" while its parent is (the error came back,
+    -- 02.12.2026): the call is guarded, a failure means "leave this one alone" (second result).
+    local ok, scale = true, nil
+    if region.GetEffectiveScale then ok, scale = pcall(region.GetEffectiveScale, region) end
+    if not ok then return 1, true end
+    if not h or h <= 0 or type(scale) ~= "number" or (issecretvalue and issecretvalue(scale)) or scale <= 0 then return 1 end
     return 768 / h / scale
 end
 Theme.PixelSize = pixelSize
@@ -45,7 +49,8 @@ Theme.PixelSize = pixelSize
 function Theme:PixelLine(t, horizontal)
     if t.IsForbidden and t:IsForbidden() then return t end
     pixelLines[t] = horizontal and "h" or "v"
-    local px = pixelSize(t)
+    local px, locked = pixelSize(t)
+    if locked then pixelLines[t] = nil end
     if horizontal then t:SetHeight(px) else t:SetWidth(px) end
     return t
 end
@@ -55,8 +60,14 @@ function Theme:RefreshPixelLines()
         if t.IsForbidden and t:IsForbidden() then
             pixelLines[t] = nil  -- never again (clearing a field during pairs is allowed)
         else
-            local px = pixelSize(t)
-            if dir == "h" then t:SetHeight(px) else t:SetWidth(px) end
+            local px, locked = pixelSize(t)
+            if locked then
+                pixelLines[t] = nil
+            elseif dir == "h" then
+                pcall(t.SetHeight, t, px)
+            else
+                pcall(t.SetWidth, t, px)
+            end
         end
     end
 end
