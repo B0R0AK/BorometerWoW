@@ -5439,7 +5439,7 @@ test("aura cards: the settings page and the designer edit the same entry", funct
     assert(BorometerUnit_party1.auraEls.debuffs.container.groups.debuffs.options.maxFrameCount == 10, "and the frame")
     use("Debuffs/Je Reihe", 4)
     assert(e.max == 8, "per row keeps the rows")
-    use("Buffs/Seite", "above")
+    use("Buffs/An der Seite", "above")
     assert(els.buffs.side == "above" and els.buffs.growY == "up" and OF.AuraRoomAbove("party1") > 0, "side above makes room")
     assert(caps["Buffs/Wachsen nach"].get() == "right_up", "growth follows the side")
     use("Debuffs/Größe", 26)
@@ -5447,11 +5447,11 @@ test("aura cards: the settings page and the designer edit the same entry", funct
     -- The designer changes the entry: the page's rows read the new value and are refreshed.
     setPick("debuffs")
     local before = refreshed
-    assert(caps["Debuffs/Seite"].get() == "right", "on its side")
+    assert(caps["Debuffs/An der Seite"].get() == "right", "on its side")
     assert(D.Nudge(3, 0), "moved in the designer")
-    assert(e.x ~= nil and caps["Debuffs/Seite"].get() == "free", "the page shows the free place")
+    assert(e.x ~= nil and caps["Debuffs/An der Seite"].get() == "free", "the page shows the free place")
     assert(refreshed > before, "the page was told")
-    use("Debuffs/Seite", "left")
+    use("Debuffs/An der Seite", "left")
     assert(e.x == nil and e.side == "left" and e.grow == "left", "a side from the page puts it back at the frame")
     D.ResetElement("debuffs")
     assert(els.debuffs ~= e and caps["Debuffs/Größe"].get() == 20 and caps["Debuffs/Je Reihe"].get() == 4,
