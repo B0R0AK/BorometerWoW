@@ -4764,6 +4764,56 @@ test("quest tracker: background 'Nur Kopf' gives only the head band a plate", fu
     QT:Apply()
 end)
 
+test("quest tracker: the objective column reaches the counter (narrow tracker, short text on one line)", function()
+    local QT, R = ns.QuestTrackerModule, ns.QuestTrackerRows
+    local o = ns.Config:Get("questtracker")
+    questStubs()
+    S.resetQuests()
+    local text = "Intact Makrura Eye: 0/4"
+    C_QuestLog.GetQuestObjectives = function() return { { text = text, finished = false, numRequired = 4, numFulfilled = 0 } } end
+    -- A font of 4 px per character; a text wraps at its width, a line is its size + 2 high.
+    S.stringWidth = function(fs) return type(fs.text) == "string" and #fs.text * 4 or nil end
+    S.stringHeight = function(fs)
+        if type(fs.text) ~= "string" or not fs.w or fs.w <= 0 then return nil end
+        return math.max(1, math.ceil(#fs.text * 4 / fs.w)) * (fs.font[2] + 2)
+    end
+    local old = { o.width, o.density, o.lineSize }
+    for _, width in ipairs({ 180, 270, 420 }) do
+        for _, density in ipairs({ "airy", "compact" }) do
+            for _, size in ipairs({ 10, 12, 16 }) do
+                o.width, o.density, o.lineSize = width, density, size
+                QT:Apply()
+                local r1 = R.rows[1]
+                local obj = r1.objs[1]
+                local tx = obj.text.points[1][4]
+                assert(obj.text.text == "Intact Makrura Eye" and obj.count.text == "0/4")
+                assert(obj.count.w == 12, "counter column as wide as its text: " .. tostring(obj.count.w))
+                local want = (width - 4) - tx - R.PAD - obj.count.w - R.COUNT_GAP
+                assert(obj.text.w == want, ("objective column %s at width %d, want %d"):format(tostring(obj.text.w), width, want))
+                assert(obj.text.w > (width - 4) - tx - R.PAD - R.COUNT, "wider than with the old fixed column")
+                if size <= 12 then
+                    assert(S.stringHeight(obj.text) == size + 2, "a short objective stays on one line at width " .. width)
+                end
+            end
+        end
+    end
+    -- The row's height follows the real text height: a long objective wraps and the row grows.
+    o.width, o.density, o.lineSize = 180, "airy", 12
+    QT:Apply()
+    local h1 = R.rows[1].h
+    text = "Kul Tiras Sailor slain in the harbour of the old town: 0/10"
+    QT:Apply()
+    assert(R.rows[1].objs[1].count.text == "0/10" and R.rows[1].h > h1, "wrapped objective, taller row")
+    -- Without a measured width (font not loaded) the counter keeps the fixed column.
+    S.stringWidth = nil
+    QT:Apply()
+    assert(R.rows[1].objs[1].count.w == R.COUNT, "fallback column")
+    S.stringHeight = nil
+    o.width, o.density, o.lineSize = old[1], old[2], old[3]
+    questStubs()
+    QT:Apply()
+end)
+
 test("holders: Blizzard frames in Borometer frames (base methods, re-placed, scaled), custom skins", function()
     local bf = BuffFrame or CreateFrame("Frame", "BuffFrame")
     BuffFrame = bf

@@ -123,6 +123,9 @@ function widget:CreateAnimationGroup()
     return g
 end
 function widget:CreateAnimation() return S.newWidget() end
+-- Measured text (nil like an unloaded font unless a test sets S.stringWidth / S.stringHeight).
+function widget:GetStringWidth() if S.stringWidth then return S.stringWidth(self) end end
+function widget:GetStringHeight() if S.stringHeight then return S.stringHeight(self) end end
 function widget:Play() self.playing = true end
 function widget:Stop() self.playing = false end
 function widget:IsPlaying() return self.playing == true end

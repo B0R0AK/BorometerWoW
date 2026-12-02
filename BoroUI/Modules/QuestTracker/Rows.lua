@@ -21,7 +21,8 @@ local C = Theme.color
 
 R.PAD = 10        -- inner side padding of the card
 R.PILL = 26       -- width of the level plate
-R.COUNT = 44      -- the counter column on the right
+R.COUNT = 44      -- the note column right of the title; a counter column is as wide as its text
+R.COUNT_GAP = 8   -- air between an objective's text and its counter
 R.MARK = 12       -- the column of the check before an objective
 R.ITEM = 22       -- quest item button (placed by the module)
 
@@ -167,7 +168,22 @@ local function line(markText, markInk, text, textInk, bold, count, countInk, hav
     l.mark:SetPoint("TOPLEFT", r, "TOPLEFT", ox, top)
     l.mark:Show()
     local tx = ox + R.MARK
-    local tw = w - tx - pad - (count and R.COUNT or 0)
+    -- The counter first: its column is only as wide as its text (fix 02.12.2026: a fixed column of
+    -- 44 px left a narrow tracker an objective column of a few words, "Intact / Makrura / Eye").
+    local cw = 0
+    if count then
+        R.Font(l.count, Theme.display, lSize, P.font, P.edge)
+        l.count:SetTextColor(countInk[1], countInk[2], countInk[3])
+        l.count:ClearAllPoints()
+        l.count:SetPoint("TOPRIGHT", r, "TOPRIGHT", -pad, top)
+        l.count:SetText(count)
+        local sw = l.count:GetStringWidth()
+        cw = type(sw) == "number" and ns.IsPlain(sw) and sw > 0 and math.ceil(sw) or R.COUNT
+        l.count:SetWidth(cw)
+        l.count:Show()
+        cw = cw + R.COUNT_GAP
+    end
+    local tw = w - tx - pad - cw
     R.Font(l.text, bold and Theme.bodyBold or Theme.body, lSize, P.font, P.edge)
     l.text:SetTextColor(textInk[1], textInk[2], textInk[3])
     l.text:SetWordWrap(wrap)
@@ -177,14 +193,6 @@ local function line(markText, markInk, text, textInk, bold, count, countInk, hav
     l.text:SetWidth(tw)
     l.text:SetText(text)
     l.text:Show()
-    if count then
-        R.Font(l.count, Theme.display, lSize, P.font, P.edge)
-        l.count:SetTextColor(countInk[1], countInk[2], countInk[3])
-        l.count:ClearAllPoints()
-        l.count:SetPoint("TOPRIGHT", r, "TOPRIGHT", -pad, top)
-        l.count:SetText(count)
-        l.count:Show()
-    end
     y = y - (textHeight(l.text, lSize, wrap) + d.line)
     -- The track: a thin trace under the text on a lane as wide as the text column.
     if have and need then
