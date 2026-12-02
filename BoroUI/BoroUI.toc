@@ -86,6 +86,9 @@ Skins\CharacterDoll.lua
 Skins\CharacterExtras.lua
 Skins\Inspect.lua
 Skins\Statistics.lua
+Skins\CooldownManager.lua
+Skins\SwingLayout.lua
+Skins\SwingTimer.lua
 
 Modules\Options\Widgets.lua
 Modules\Options\Tiles.lua
@@ -199,6 +202,7 @@ Modules\Options\ToolsPage.lua
 Modules\Options\AurasPage.lua
 Modules\Options\ActionBarsPage.lua
 Modules\Options\WorldMapPage.lua
+Modules\Options\CooldownsPage.lua
 Modules\Options\QuestTrackerPage.lua
 Modules\Options\ChatPage.lua
 Modules\Options\CharacterSection.lua

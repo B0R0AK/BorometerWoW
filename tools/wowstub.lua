@@ -647,7 +647,11 @@ Enum.EditModeLayoutType = { Preset = 0, Account = 1, Character = 2, Override = 3
 -- Writing (Modules/DamageMeterSkin/BlizzLayout.lua): the layouts carry their systems; SaveLayouts
 -- records what it was given (S.editMode.saved) and keeps it, SetActiveLayout and OnLayoutAdded are
 -- recorded too. The client's event after a save only comes with S.editMode.fireOnSave.
-Enum.EditModeSystem = { ActionBar = 0, DamageMeter = 23 }
+Enum.EditModeSystem = { ActionBar = 0, CooldownViewer = 20, DamageMeter = 23, SwingTimer = 29 }
+-- Forever's swing timer: one system, three indices (EditModeManagerConstantsDocumentation.lua).
+Enum.EditModeSwingTimerSystemIndices = { MainHand = 1, OffHand = 2, Ranged = 3 }
+Enum.EditModeSwingTimerSetting = { Scale = 0, Opacity = 1, Visibility = 2, Width = 3, Height = 4, ShowBarTitle = 5,
+    ShowTime = 6 }
 Enum.EditModeDamageMeterSetting = { Visibility = 0, Style = 1, Numbers = 2, FrameWidth = 3, FrameHeight = 4,
     Padding = 5, Transparency = 6, ObsoleteReuse1 = 7, ShowSpecIcon = 8, ShowClassColor = 9, BarHeight = 10,
     TextSize = 11, BackgroundTransparency = 12 }

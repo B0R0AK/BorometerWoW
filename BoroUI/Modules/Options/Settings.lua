@@ -373,6 +373,9 @@ PAGES = {
         function() return ns.MeterOptions and ns.MeterOptions:Frame() end ,
         module = "DamageMeterSkin", addons = {},
         areaOf = function(id) return ns.MeterOptions and ns.MeterOptions.AreaOf(id) end },
+    -- Blizzard's Cooldown Manager and Forever's swing timer in BoroUI's look: Options/CooldownsPage.lua.
+    { "cooldowns", "Abklingzeiten", "Blizzards Cooldown Manager und Swingtimer: Symbole, Balken, Schrift",
+        function() return ns.CooldownsPage and ns.CooldownsPage.Build() end, module = "Skins", addons = {} },
     { header = "Karte und Welt", icon = "compass" },
     -- Minimap (redesign 02.12.2026): Minimap/Options.lua on the sheet with head and areas.
     { "minimap", "Minimap", "Form und Größe, Kopfleiste, Knöpfe, Infofelder, Zoom und Sichtbarkeit",

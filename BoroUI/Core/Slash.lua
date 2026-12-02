@@ -18,6 +18,7 @@ local help = {
     "/boro - BoroUI-Menü, /boro help - diese Liste, /rl - Oberfläche neu laden",
     "/boro meter - Darstellung des Damage Meters (Farben, eigene Zeile, Schrift, Kopf)",
     "/boro meterlayout - Blizzards Meter-Einstellungen im aktiven Edit-Mode-Layout auflisten (Fehlersuche)",
+    "/boro swinglayout - Blizzards Swingtimer-Einstellungen im aktiven Edit-Mode-Layout auflisten (Fehlersuche)",
     "/boro frames - Spieler-, Ziel- und Ziel-des-Ziels-Fenster",
     "/boro xp - Erfahrungsbalken: Größe, Text, Farbe",
     "/boro minimap - Form der Minimap und ihre Knöpfe (/boro minimap toggle: Karte ein/aus, /boro minimap debug: Maße für die Fehlersuche, /boro minimap pins: Addon-Markierungen)",
@@ -68,6 +69,12 @@ SlashCmdList.BOROMETER = function(msg)
         ns.SpellIDs.ReportLast()
     elseif cmd == "meterlayout" and ns.MeterLayout then
         ns.MeterLayout.Report()
+    elseif cmd == "swinglayout" and ns.SwingLayout then
+        if not (ns.SwingSkin and ns.SwingSkin.Available()) then ns.Debug.Print("Blizzards Swingtimer gibt es in diesem Client nicht.") end
+        for _, b in ipairs(ns.SwingSkin.BARS) do
+            ns.Debug.Print(b.label)
+            ns.SwingLayout[b.key].Report()
+        end
     elseif cmd == "layouts" and ns.MoverLayouts then
         ns.MoverLayouts.Report()
     elseif cmd == "auras" and ns.SpellIDs then

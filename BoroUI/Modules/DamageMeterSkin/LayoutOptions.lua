@@ -47,8 +47,13 @@ function LO.Rows(s, f, bl, area, into)
             local function set(v) bl().Set(key, v) end
             local control
             if d.kind == "slider" then
-                control = s.row(bl().Label(d), dim(UI.Stepper(f, function() return bl().Value(key) or d.min end, set,
-                    d.min, d.max, d.step, d.unit == "pct" and pct or px, nil, { edit = true }), bl))
+                -- The stepper counts in multiples of its step; Blizzard's slider counts from its
+                -- minimum (the swing timer's width: 213, 223, ...). `off` keeps BoroUI on that grid.
+                local off = d.min % d.step
+                local fmt = d.unit == "pct" and pct or px
+                control = s.row(bl().Label(d), dim(UI.Stepper(f, function() return (bl().Value(key) or d.min) - off end,
+                    function(v) set(v + off) end, d.min - off, d.max - off, d.step, function(v) return fmt(v + off) end, nil,
+                    { edit = true, toShown = function(v) return v + off end, fromShown = function(v) return v - off end }), bl))
             elseif d.kind == "choice" then
                 local choices = bl().Choices(d)
                 control = s.row(bl().Label(d), dim(UI.Choice(f, choices, function()

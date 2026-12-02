@@ -12538,6 +12538,462 @@ test("Fenster: the card Charakterfenster names every switch, the search finds th
     BorometerSettings:Hide()
 end)
 
+-- Cooldown Manager and swing timer (Skins/CooldownManager.lua, Skins/SwingTimer.lua, Skins/SwingLayout.lua,
+-- Core/EditLayout.lua, 02.12.2026). Blizzard's frames are stand-ins (bz): every write into their
+-- tables, every hook and script is recorded; reading a time or a cooldown value is counted.
+local CT = { reads = 0 }
+do
+    local function count() CT.reads = CT.reads + 1 end
+    local function text()
+        local t = bz("FontString")
+        bzW(t).GetText = count
+        return t
+    end
+    CT.text = text
+    local function statusBar(keys)
+        local sb = bz("StatusBar", keys)
+        local w = bzW(sb)
+        w.GetValue, w.GetMinMaxValues = count, count
+        function w:SetStatusBarColor(r, g, b, a) self.barColor = { r, g, b, a } end
+        return sb
+    end
+    local function regions(p, list)
+        local w = bzW(p)
+        function w:GetNumRegions() return #list end
+        function w:GetRegions() return unpack(list) end
+    end
+    function CT.swingBar(label)
+        local sb = statusBar({ Pip = bzTex(), TypeLabelShadow = bzTex(), TypeLabel = text(), TimeLabel = text() })
+        bzW(sb.TypeLabel).text, bzW(sb.TimeLabel).text = label, S.secret("time")
+        local f = bz("Frame", { Background = bzTex(), Border = bzTex(), StatusBar = sb })
+        bzW(f.Background).texture, bzW(f.Border).texture = "ui-swingtimerbar-background", "ui-swingtimerbar-frame"
+        return f
+    end
+    local function mask()
+        local m = bz("MaskTexture")
+        bzW(m).IsObjectType = function(_, kind) return kind == "MaskTexture" end
+        return m
+    end
+    function CT.iconItem(buff)
+        local cd = bz("Cooldown")
+        local cw = bzW(cd)
+        cw.GetCooldownTimes, cw.GetCooldownDuration, cw.GetCooldownDisplayDuration = count, count, count
+        function cw:SetCountdownFont(name) self.countFont = name end
+        function cw:SetSwipeTexture(file) self.swipeTexture = file end
+        function cw:SetUseCircularEdge(on) self.circular = on end
+        local keys = { Icon = bzTex(), Cooldown = cd, CooldownFlash = bz("Frame") }
+        local art = bzTex()
+        local list = { keys.Icon, mask(), art }
+        if buff then
+            keys.Applications = bz("Frame", { Applications = text() })
+            keys.DebuffBorder = bz("Frame", { Texture = bzTex() })
+        else
+            keys.OutOfRange = bzTex()
+            keys.ChargeCount = bz("Frame", { Current = text() })
+            list[#list + 1] = keys.OutOfRange
+        end
+        local item = bz("Frame", keys)
+        regions(item, list)
+        return item, art
+    end
+    function CT.barItem()
+        local art = bzTex()
+        local holder = bz("Frame", { Icon = bzTex(), Applications = text() })
+        regions(holder, { holder.Icon, mask(), art, holder.Applications })
+        local item = bz("Frame", { Icon = holder, DebuffBorder = bz("Frame"),
+            Bar = statusBar({ BarBG = bzTex(), Pip = bzTex(), Name = text(), Duration = text() }) })
+        return item, art
+    end
+    function CT.viewer(name, list)
+        local v = bz("Frame", { Selection = bz("Frame") })
+        list[#list + 1] = v.Selection   -- Edit Mode's selection is a child too
+        bzW(v).GetChildren = function() return unpack(list) end
+        _G[name] = v
+        return v
+    end
+    -- A swing timer entry of a layout: raw values of Blizzard's preset.
+    function CT.swingSystem(index, over)
+        local raw = { [0] = 5, [1] = 50, [2] = 0, [3] = 213, [4] = 15, [5] = 1, [6] = 1 }
+        for k, v in pairs(over or {}) do raw[k] = v end
+        local settings = {}
+        for id = 0, 6 do settings[#settings + 1] = { setting = id, value = raw[id] } end
+        return { system = Enum.EditModeSystem.SwingTimer, systemIndex = index, isInDefaultPosition = true, settings = settings,
+            anchorInfo = { point = "BOTTOM", relativeTo = "UIParent", relativePoint = "BOTTOM", offsetX = 0, offsetY = 450 } }
+    end
+    function CT.swingValue(layout, index, id)
+        for _, sys in ipairs(layout.systems) do
+            if sys.system == Enum.EditModeSystem.SwingTimer and sys.systemIndex == index then
+                for _, e in ipairs(sys.settings) do if e.setting == id then return e.value end end
+            end
+        end
+    end
+    function CT.layouts()
+        local E = S.editMode
+        E.layouts = { { layoutName = "Raid", layoutType = 1, systems = { barSystem(), CT.swingSystem(1), meterSystem(),
+            CT.swingSystem(2, { [3] = 100, [6] = 0 }), CT.swingSystem(3, { [2] = 1 }) } } }
+        E.active, E.saved, E.setActive, E.added, E.fireOnSave = 3, {}, {}, {}, true
+        for _, k in ipairs({ "main", "off", "ranged" }) do ns.SwingLayout[k].Refresh() end
+        ns.MeterLayout.Refresh()
+        return E
+    end
+    function CT.layoutsDone()
+        ns.Config:Get("swing").blizzWrite = false
+        meterLayoutsDone()
+        for _, k in ipairs({ "main", "off", "ranged" }) do ns.SwingLayout[k].Refresh() end
+    end
+end
+
+test("edit layout: a system with an index (swing timer) is read per bar, converted like Edit Mode", function()
+    local SL = ns.SwingLayout
+    assert(ns.EditLayout and type(ns.EditLayout.New) == "function", "the shared building block")
+    assert(#ns.MeterLayout.SETTINGS == 12 and #SL.SETTINGS == 7, "the meter uses it too")
+    local E = CT.layouts()
+    local main, off, ranged = SL.main, SL.off, SL.ranged
+    assert(main.State().name == "Raid" and main.State().found and not main.State().preset)
+    local want = { width = 426, height = 30, scale = 100, opacity = 100, showTitle = true, showTime = true, visibility = 0 }
+    for k, v in pairs(want) do assert(main.Value(k) == v, "main " .. k .. ": " .. tostring(main.Value(k))) end
+    assert(off.Value("width") == 313 and off.Value("showTime") == false, "the off hand bar has its own entry")
+    assert(ranged.Value("visibility") == 1 and ranged.Value("width") == 426, "and the ranged bar")
+    for _, d in ipairs(SL.SETTINGS) do
+        assert(main.ToRaw(d, main.Value(d.key)) == main.State().raw[d.key], d.key .. " converts back")
+    end
+    assert(main.ToShown(SL.SETTINGS[1], 5000) == 852 and main.ToRaw(SL.SETTINGS[3], 200) == 15, "clamped, scale in steps of 10")
+    assert(ns.MeterLayout.Value("width") == 350, "the meter still reads its own entry")
+    assert(#E.saved == 0 and #E.setActive == 0, "reading never writes")
+    -- A layout without the entry of one bar.
+    table.remove(E.layouts[1].systems, 5)
+    ranged.Refresh()
+    assert(ranged.Locked() == "off" and not ranged.State().found and ranged.Value("width") == nil)
+    -- A preset: the values of the source.
+    E.active = 1
+    main.Refresh()
+    assert(main.State().preset and main.Value("width") == 426 and main.Value("scale") == 100, "preset from the source")
+    CT.layoutsDone()
+end)
+
+test("edit layout: swing timer values are written only with the switch, not in combat, Edit Mode or a preset", function()
+    local SL = ns.SwingLayout
+    local E = CT.layouts()
+    local off, o = SL.off, ns.Config:Get("swing")
+    assert(ns.Config:Defaults("swing").blizzWrite == false and off.Locked() == "off", "switch off by default")
+    assert(off.Set("width", 513) == false)
+    S.runTimers()
+    assert(#E.saved == 0, "switch off: nothing saved")
+    o.blizzWrite = true
+    assert(off.Locked() == nil)
+    S.inCombat = true
+    assert(off.Locked() == "combat" and off.Set("width", 513) == false)
+    S.inCombat = false
+    EventRegistry:Trigger("EditMode.Enter")
+    assert(off.Locked() == "editmode" and off.Set("width", 513) == false)
+    EventRegistry:Trigger("EditMode.Exit")
+    -- From here on stand-ins for Blizzard's frames count every access (the Edit Mode skin, another
+    -- listener of the two signals above, looks at the manager by design).
+    local restore = watchBlizzard()
+    E.active = 2
+    off.Refresh()
+    assert(off.Locked() == "preset" and off.Set("width", 513) == false)
+    E.active = 3
+    off.Refresh()
+    S.runTimers()
+    assert(#E.saved == 0, "locked: nothing saved")
+    -- Unlocked: one bundled save, only this bar's entry changes.
+    local before = S.deep(E.layouts)
+    assert(off.Set("width", 513) == true and off.Set("height", 40) == true and off.Set("showTime", true) == true)
+    assert(#E.saved == 0 and off.Value("width") == 513, "shown at once, written a moment later")
+    S.runTimers()
+    assert(#E.saved == 1, "exactly one SaveLayouts, got " .. #E.saved)
+    local l = E.saved[1].layouts[1]
+    assert(E.saved[1].activeLayout == 3 and #E.saved[1].layouts == 1, "the table of GetLayouts, without presets")
+    assert(CT.swingValue(l, 2, 3) == 300 and CT.swingValue(l, 2, 4) == 25 and CT.swingValue(l, 2, 6) == 1, "stored form")
+    for _, sys in ipairs(before[1].systems) do
+        if sys.system == Enum.EditModeSystem.SwingTimer and sys.systemIndex == 2 then
+            for _, e in ipairs(sys.settings) do
+                if e.setting == 3 then e.value = 300 elseif e.setting == 4 then e.value = 25 elseif e.setting == 6 then e.value = 1 end
+            end
+        end
+    end
+    assert(same(E.saved[1].layouts, before), "the other bars, the meter and the action bar are untouched")
+    assert(SL.main.Value("width") == 426 and ns.MeterLayout.Value("width") == 350)
+    -- Combat begins before the write: dropped.
+    assert(SL.main.Set("scale", 150) == true)
+    S.inCombat = true
+    S.runTimers()
+    S.inCombat = false
+    S.runTimers()
+    S.runTimers()
+    assert(#E.saved == 1 and SL.main.Value("scale") == 100, "combat began before the write: nothing saved, nothing follows")
+    assert(restore() == 0, "Blizzard's frames and the Edit Mode manager are never touched")
+    CT.layoutsDone()
+end)
+
+local swingFx
+test("swing timer skin: rail, texture, colour and type on Blizzard's bars, nothing written, no time read", function()
+    local SW, T = ns.SwingSkin, ns.Theme
+    assert(ns.SkinLabels.skins.SwingTimer and ns.SkinLabels.skins.SwingTimer.page == nil, "own switch on the skins page")
+    assert(not SW.Available() and not SW.IsOn(), "Retail: no swing timer, the skin does not run")
+    SW.Apply()
+    swingFx = { main = CT.swingBar("Main Hand"), off = CT.swingBar("Off Hand"), ranged = CT.swingBar("Ranged") }
+    SwingTimerMainHandFrame, SwingTimerOffHandFrame, SwingTimerRangedFrame = swingFx.main, swingFx.off, swingFx.ranged
+    -- Loaded in combat: the skin waits.
+    S.inCombat = true
+    S.loaded = S.loaded or {}
+    S.loaded.Blizzard_SwingTimer = true
+    S.fire("ADDON_LOADED", "Blizzard_SwingTimer")
+    assert(not SW.IsOn() and bzW(swingFx.main.Background).texture ~= nil, "nothing in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(ns.Skin:IsApplied("SwingTimer") and SW.IsOn())
+    local o = ns.Config:Get("swing")
+    local ink = { main = T.color.amber, off = T.color.deep, ranged = T.color.info }
+    for key, f in pairs(swingFx) do
+        local sb = bzW(f.StatusBar)
+        assert(bzW(f.Background).texture == nil and bzW(f.Border).texture == nil, key .. ": Blizzard's art has no texture")
+        assert(bzW(f.Background).alpha == nil, "not by alpha: Blizzard sets it on every swing")
+        assert(bzW(f.StatusBar.TypeLabelShadow).alpha == 0)
+        assert(SW.Deco(f).rail and SW.Deco(f).rail.fill.parent == sb, "the rail is a region of the StatusBar")
+        assert(sb.barTexture == T.bar and sb.barColor[1] == ink[key][1] and sb.barColor[3] == ink[key][3], key .. ": colour")
+        local label, time = bzW(f.StatusBar.TypeLabel), bzW(f.StatusBar.TimeLabel)
+        assert(label.font[1] == T.bodyBold and label.font[2] == 12 and time.font[1] == T.bodyBold, "BoroUI's type")
+        assert(label.alpha == 1 and time.alpha == 1 and label.tc == nil, "shown; the colour stays Blizzard's (range state)")
+        assert(SW.Deco(f).own == nil, "no own label without a text")
+    end
+    -- Every setting arrives.
+    o.texture, o.colors.off, o.rgb.off = "blizzard", "custom", { 0.1, 0.2, 0.3 }
+    o.font, o.size, o.edge, o.showTime = "display", 16, "outline", false
+    SW.Apply()
+    local sb = bzW(swingFx.off.StatusBar)
+    assert(sb.barTexture == ns.Look.BLIZZ_BARS.blizzard and sb.barColor[1] == 0.1 and sb.barColor[2] == 0.2)
+    local label, time = bzW(swingFx.off.StatusBar.TypeLabel), bzW(swingFx.off.StatusBar.TimeLabel)
+    assert(label.font[1] == T.display and label.font[2] == 16 and label.font[3] == "OUTLINE", "font, size, outline")
+    assert(time.alpha == 0 and label.alpha == 1, "time hidden by alpha")
+    o.showLabel = false
+    SW.Apply()
+    assert(label.alpha == 0, "label hidden by alpha")
+    o.texture, o.colors.off, o.rgb.off, o.font, o.size, o.edge, o.showTime, o.showLabel = "flat", "deep", nil, "body", 12, "all", true, true
+    SW.Apply()
+    assert(label.alpha == 1 and time.alpha == 1)
+    assert(CT.reads == 0, "no time and no bar value was read")
+    bzClean("after the swing timer skin")
+end)
+
+test("swing timer skin: the own label is a font string of BoroUI, Blizzard's text stays", function()
+    local SW, T = ns.SwingSkin, ns.Theme
+    local o = ns.Config:Get("swing")
+    local f = swingFx.main
+    local sb, label = bzW(f.StatusBar), bzW(f.StatusBar.TypeLabel)
+    o.labels.main = "Zweihänder"
+    SW.Apply()
+    local own = SW.Deco(f).own
+    assert(own and own.parent == sb and own.text == "Zweihänder", "own font string on the StatusBar")
+    assert(own.points[1][1] == "LEFT" and own.points[1][4] == 10, "where Blizzard's label stands")
+    assert(own.font[1] == T.bodyBold and own.shown == true)
+    assert(label.text == "Main Hand" and label.alpha == 0, "Blizzard's label: text untouched, invisible")
+    assert(SW.Deco(swingFx.off).own == nil and bzW(swingFx.off.StatusBar.TypeLabel).alpha == 1, "the other bars keep Blizzard's")
+    -- "Beschriftung zeigen" off hides both.
+    o.showLabel = false
+    SW.Apply()
+    assert(own.shown == false and label.alpha == 0)
+    o.showLabel = true
+    SW.Apply()
+    assert(own.shown == true)
+    -- Blizzard's "Show Bar Title" off (Edit Mode hides its label): the own label follows on the layout signal.
+    label.shown = false
+    S.fire("EDIT_MODE_LAYOUTS_UPDATED", C_EditMode.GetLayouts(), false)
+    assert(own.shown == true, "not inside the event")
+    S.runTimers(true)
+    assert(own.shown == false, "follows one frame later")
+    label.shown = true
+    -- In Edit Mode a click repaints one frame later; outside nothing listens to the mouse.
+    S.fire("GLOBAL_MOUSE_UP", "LeftButton")
+    S.runTimers(true)
+    assert(own.shown == false, "outside Edit Mode: no mouse signal")
+    EventRegistry:Trigger("EditMode.Enter")
+    S.runTimers(true)
+    assert(own.shown == true)
+    label.shown = false
+    S.fire("GLOBAL_MOUSE_UP", "LeftButton")
+    S.runTimers(true)
+    assert(own.shown == false, "a click in Edit Mode")
+    label.shown = true
+    EventRegistry:Trigger("EditMode.Exit")
+    S.runTimers(true)
+    -- Emptied: Blizzard's label is back.
+    o.labels.main = ""
+    SW.Apply()
+    assert(own.shown == false and label.alpha == 1 and label.text == "Main Hand")
+    assert(CT.reads == 0)
+    bzClean("after the own label")
+end)
+
+local cdFx
+test("cooldown manager skin: icons get shape, rim and BoroUI's type; states stay; nothing written, nothing read", function()
+    local CD, T = ns.CooldownSkin, ns.Theme
+    assert(ns.SkinLabels.skins.CooldownManager and ns.SkinLabels.skins.CooldownManager.page == nil, "own switch on the skins page")
+    cdFx = { essential = {}, utility = {}, buffIcons = {}, buffBars = {}, art = {} }
+    local e1, a1 = CT.iconItem()
+    local u1, a2 = CT.iconItem()
+    local b1, a3 = CT.iconItem(true)
+    cdFx.essential[1], cdFx.utility[1], cdFx.buffIcons[1] = e1, u1, b1
+    cdFx.art = { a1, a2, a3 }
+    cdFx.viewers = { CT.viewer("EssentialCooldownViewer", cdFx.essential), CT.viewer("UtilityCooldownViewer", cdFx.utility),
+        CT.viewer("BuffIconCooldownViewer", cdFx.buffIcons), CT.viewer("BuffBarCooldownViewer", cdFx.buffBars) }
+    S.inCombat = true
+    S.loaded.Blizzard_CooldownViewer = true
+    S.fire("ADDON_LOADED", "Blizzard_CooldownViewer")
+    assert(not CD.IsOn() and bzW(a1).alpha == nil, "nothing in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(ns.Skin:IsApplied("CooldownManager") and CD.IsOn())
+    for _, a in ipairs(cdFx.art) do assert(bzW(a).alpha == 0, "Blizzard's frame art is invisible") end
+    local d = CD.Deco(e1)
+    local icon = bzW(e1.Icon)
+    assert(d and d.mask.parent == bzW(e1) and icon.masks[d.mask], "BoroUI's mask on the icon")
+    assert(d.mask.texture == T.minimapShape.rounded.mask, "square with a slight radius")
+    assert(bzW(e1.OutOfRange).masks[d.mask] and bzW(e1.OutOfRange).alpha == nil, "out of range stays, in the icon's shape")
+    assert(d.dark.shown == true and d.light.shown == true and d.dark.parent == bzW(e1), "rim behind the icon")
+    assert(bzW(e1.CooldownFlash).alpha == nil and bzW(b1.DebuffBorder).alpha == nil, "flash and debuff border untouched")
+    local cw = bzW(e1.Cooldown)
+    assert(cw.countFont == "BoroUICooldownNumber_essential" and bzW(u1.Cooldown).countFont == "BoroUICooldownNumber_utility")
+    assert(CD.Font("essential").font[1] == T.display and CD.Font("essential").font[2] == 20 and CD.Font("utility").font[2] == 13)
+    assert(cw.circular == false and cw.swipeTexture:find("CoolDownManager"), "Blizzard's swipe for the square")
+    assert(bzW(e1.ChargeCount.Current).font[1] == T.bodyBold and bzW(e1.ChargeCount.Current).font[2] == 13, "charges")
+    assert(bzW(b1.Applications.Applications).font[1] == T.bodyBold, "stacks of a tracked buff")
+    assert(CD.Deco(cdFx.viewers[1].Selection) == nil, "other children of a viewer are left alone")
+    -- Every setting arrives.
+    local o = ns.Config:Get("cooldowns")
+    o.shape, o.border, o.numFont, o.numEdge, o.stackFont, o.stackSize, o.stackEdge = "round", false, "body", "thick", "display", 15, "none"
+    o.numSize.essential = 26
+    CD.Apply()
+    assert(d.mask.texture == T.minimapShape.round.mask and cw.swipeTexture == T.minimapShape.round.mask and cw.circular == true, "round")
+    assert(d.dark.shown == false and d.light.shown == false, "rim off")
+    local nf = CD.Font("essential").font
+    assert(nf[1] == T.bodyBold and nf[2] == 26 and nf[3] == "THICKOUTLINE", "number: font, size, outline")
+    local st = bzW(e1.ChargeCount.Current).font
+    assert(st[1] == T.display and st[2] == 15 and st[3] == "", "stack: font, size, outline")
+    o.shape, o.border, o.numFont, o.numEdge, o.stackFont, o.stackSize, o.stackEdge = "square", true, "display", "all", "body", 13, "all"
+    o.numSize.essential = 20
+    CD.Apply()
+    assert(d.dark.shown == true and cw.circular == false)
+    assert(CT.reads == 0, "no cooldown, no text was read")
+    bzClean("after the cooldown manager skin")
+end)
+
+test("cooldown manager skin: buff bars, and new pool items are painted on signals without a hook", function()
+    local CD, T = ns.CooldownSkin, ns.Theme
+    local o = ns.Config:Get("cooldowns")
+    local paints, paint = 0, CD.Paint
+    CD.Paint = function() paints = paints + 1 paint() end
+    -- Blizzard's pool makes a bar; the settings signal paints it one frame later.
+    local bar, art = CT.barItem()
+    cdFx.buffBars[#cdFx.buffBars + 1] = bar
+    EventRegistry:Trigger("CooldownViewerSettings.OnDataChanged")
+    EventRegistry:Trigger("CooldownViewerSettings.OnShow")
+    S.fire("SPELLS_CHANGED")
+    assert(paints == 0 and CD.Deco(bar) == nil, "not inside the signal")
+    S.runTimers(true)
+    assert(paints == 1, "one paint per frame however many signals, got " .. paints)
+    local b = bzW(bar.Bar)
+    assert(CD.Deco(bar).rail.fill.parent == b and bzW(bar.Bar.BarBG).alpha == 0, "BoroUI's rail, Blizzard's track gone")
+    assert(b.barTexture == T.bar and b.barColor[1] == T.color.amber[1], "texture and colour")
+    assert(bzW(bar.Bar.Name).font[1] == T.bodyBold and bzW(bar.Bar.Name).tc[1] == T.color.inkSoft[1], "name quiet")
+    assert(bzW(bar.Bar.Duration).font[2] == 12 and bzW(bar.Bar.Duration).tc[1] == T.color.inkHi[1], "time bright")
+    assert(bzW(bar.Bar.Pip).alpha == nil, "the pip stays")
+    assert(bzW(art).alpha == 0 and CD.Deco(bar.Icon).mask and bzW(bar.Icon.Icon).masks[CD.Deco(bar.Icon).mask], "its icon like the others")
+    o.barTexture, o.barColor, o.barRGB, o.barFont, o.barSize, o.barEdge = "raid", "custom", { 0.5, 0.6, 0.7 }, "display", 14, "outline"
+    CD.Apply()
+    assert(b.barTexture == ns.Look.BLIZZ_BARS.raid and b.barColor[2] == 0.6)
+    local nf = bzW(bar.Bar.Name).font
+    assert(nf[1] == T.display and nf[2] == 14 and nf[3] == "OUTLINE")
+    o.barTexture, o.barColor, o.barRGB, o.barFont, o.barSize, o.barEdge = "flat", "amber", nil, "body", 12, "all"
+    CD.Apply()
+    -- Combat begins (a viewer shown "in combat only" lays out): new icons, painted on the event.
+    paints = 0
+    local e2 = CT.iconItem()
+    cdFx.essential[#cdFx.essential + 1] = e2
+    S.inCombat = true
+    S.fire("PLAYER_REGEN_DISABLED")
+    S.runTimers(true)
+    assert(paints == 1 and CD.Deco(e2) and bzW(e2.Cooldown).countFont == "BoroUICooldownNumber_essential", "painted in combat")
+    S.inCombat = false
+    -- The net: SPELL_UPDATE_COOLDOWN, at most one paint a second.
+    paints = 0
+    local u2 = CT.iconItem()
+    cdFx.utility[#cdFx.utility + 1] = u2
+    for _ = 1, 5 do S.fire("SPELL_UPDATE_COOLDOWN") end
+    S.runTimers(true)
+    assert(paints == 0, "not every frame")
+    S.runTimers()
+    assert(paints == 1 and CD.Deco(u2), "once, a second later")
+    -- A display switched off: its new items stay Blizzard's.
+    o.show.utility = false
+    local u3, a3 = CT.iconItem()
+    cdFx.utility[#cdFx.utility + 1] = u3
+    CD.Apply()
+    assert(CD.Deco(u3) == nil and bzW(a3).alpha == nil, "display off: untouched")
+    o.show.utility = true
+    CD.Apply()
+    assert(CD.Deco(u3) and bzW(a3).alpha == 0, "on: at once")
+    -- Edit Mode: clicks repaint, only while it is open.
+    paints = 0
+    S.fire("GLOBAL_MOUSE_UP", "LeftButton")
+    S.runTimers(true)
+    assert(paints == 0)
+    EventRegistry:Trigger("EditMode.Enter")
+    S.fire("GLOBAL_MOUSE_UP", "LeftButton")
+    S.runTimers(true)
+    assert(paints == 1)
+    EventRegistry:Trigger("EditMode.Exit")
+    S.runTimers(true)
+    CD.Paint = paint
+    assert(CT.reads == 0, "no bar value, no time, no name was read")
+    bzClean("after the buff bars")
+end)
+
+test("cooldowns page: looks, own label and Blizzard's swing timer rows", function()
+    local St, P, SW = ns.Settings, ns.CooldownsPage, ns.SwingSkin
+    local E = CT.layouts()
+    local found
+    for _, g in ipairs(St.GROUPS) do
+        for _, p in ipairs(g.pages) do if p[1] == "cooldowns" then found = g.name end end
+    end
+    assert(found == "Boroframes", "the page stands with the fight displays")
+    St:Open("cooldowns", "swing")
+    local f = St.Page("cooldowns")
+    assert(f.tiles.editmode, "tile: open Edit Mode")
+    assert(f.swing.width.input.text == "426\194\160px" and f.swing.height.input.text == "30\194\160px", "Blizzard's rows of the main hand bar")
+    assert(f.swing.status.text:find("Raid") and f.swing.width.alpha == 0.45, "locked while the switch is off")
+    P.bar = "off"
+    f:Refresh()
+    assert(f.swing.width.input.text == "313\194\160px" and f.swing.showTime.checked == false, "the chosen bar")
+    f.swing.write.scripts.OnClick(f.swing.write)
+    assert(ns.Config:Get("swing").blizzWrite == true and f.swing.width.alpha == 1, "switch on unlocks")
+    assert(press(f.swing.width, "+"))
+    S.runTimers()
+    assert(#E.saved == 1 and CT.swingValue(E.saved[1].layouts[1], 2, 3) == 110, "one step of 10 into Blizzard's layout")
+    assert(f.swing.width.input.text == "323\194\160px", "the page reads again after Blizzard's event")
+    P.bar = "main"
+    -- The own label: typed text arrives on the bar as BoroUI's font string.
+    local box = f.swing.labels.ranged
+    box:SetText("Bogen")
+    S.fireHooks(box, "OnTextChanged", true)
+    assert(ns.Config:Get("swing").labels.ranged == "Bogen")
+    local own = SW.Deco(swingFx.ranged).own
+    assert(own and own.text == "Bogen" and bzW(swingFx.ranged.StatusBar.TypeLabel).text == "Ranged")
+    box:SetText("")
+    S.fireHooks(box, "OnTextChanged", true)
+    assert(own.shown == false and bzW(swingFx.ranged.StatusBar.TypeLabel).alpha == 1)
+    -- Defaults.
+    local d = ns.Config:Defaults("cooldowns")
+    assert(d.shape == "square" and d.border == true and d.show.buffBars == true and d.barTexture == "flat")
+    local sd = ns.Config:Defaults("swing")
+    assert(sd.labels.main == "" and sd.showLabel and sd.showTime and sd.colors.ranged == "info")
+    BorometerSettings:Hide()
+    assert(CT.reads == 0)
+    bzClean("after the cooldowns page")
+    CT.layoutsDone()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

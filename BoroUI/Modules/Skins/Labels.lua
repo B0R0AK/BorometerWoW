@@ -66,6 +66,8 @@ ns.SkinLabels = {
         HelpTips = { "Hilfeblasen", "System", "Gelbe Hinweisblasen des Spiels" },
         CalendarDetails = { "Kalender: Tage und Köpfe", "System", "Tage, Wochentage und Termine im Kalender" },
         MirrorTimer = { "Atem- und Erschöpfungsbalken", "System", "Balken beim Tauchen und bei Erschöpfung" },
+        CooldownManager = { "Cooldown Manager", "System", "Blizzards Abklingzeiten-Anzeige (Seite „Abklingzeiten“)" },
+        SwingTimer = { "Swingtimer", "System", "Blizzards Schlagbalken in WoW Forever (Seite „Abklingzeiten“)" },
         Durability = { "Haltbarkeit der Ausrüstung", "System", "Die Figur bei beschädigter Ausrüstung" },
         EditMode = { "Edit Mode", "System", "Ein und aus auf der Seite „Werkzeuge“", page = "tools" },
         CommunitiesDetails = { "Gilde & Communities: Liste, Reiter, Mitglied", "System",
