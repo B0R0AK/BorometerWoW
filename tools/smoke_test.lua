@@ -6296,7 +6296,8 @@ end)
 
 test("spell IDs: a line in aura and spell tooltips, secret IDs left out; /boro auras", function()
     local lines = {}
-    local tip = { AddLine = function(_, text) lines[#lines + 1] = text end, IsShown = function() return false end }
+    local tip = { AddLine = function(_, text) lines[#lines + 1] = text end, IsShown = function() return false end,
+        IsForbidden = function() return false end }
     ns.SpellIDs._addLine(tip, { id = 774 }, "UnitAura")
     assert(lines[1] and lines[1]:find("774"), "aura id line")
     ns.SpellIDs._addLine(tip, { id = S.secret("id") }, "UnitAura")
@@ -6308,18 +6309,17 @@ test("spell IDs: a line in aura and spell tooltips, secret IDs left out; /boro a
     end
     SlashCmdList.BOROMETER("auras")
     C_UnitAuras.GetAuraDataByIndex = old
-    -- The aura buttons' own tooltip (Classic family): hooked methods add the line.
+    -- Aura tooltips run through Blizzard's data processor (the aura methods are its accessors):
+    -- the post call adds the line, once per processed tooltip, without a hook on the method.
     local got = {}
+    local set = function() end
     local tip2 = { AddLine = function(_, text) got[#got + 1] = text end, IsShown = function() return false end,
-        SetUnitAuraByAuraInstanceID = function() end }
-    local oldI = C_UnitAuras.GetAuraDataByAuraInstanceID
-    C_UnitAuras.GetAuraDataByAuraInstanceID = function() return { spellId = 21562 } end
-    ns.SpellIDs.HookTooltip(tip2)
-    tip2:SetUnitAuraByAuraInstanceID("player", 5)
-    assert(got[1] and got[1]:find("21562"), "aura button tooltip gets the id")
-    tip2:SetUnitAuraByAuraInstanceID("player", 5)
+        IsForbidden = function() return false end, SetUnitAuraByAuraInstanceID = set }
+    local aura = Enum.TooltipDataType.UnitAura
+    S.tipData(tip2, { plainType = aura, type = aura, id = 21562 })
+    assert(got[1] and got[1]:find("21562"), "aura tooltip gets the id from the data processor")
     assert(#got == 1, "one line per show")
-    C_UnitAuras.GetAuraDataByAuraInstanceID = oldI
+    assert(rawget(tip2, "SetUnitAuraByAuraInstanceID") == set and rawget(tip2, "boroIDs") == nil, "method and table untouched")
     -- Aura buttons: the forbidden tooltip is bypassed; the name Blizzard writes finds the ID.
     S.runTimers()  -- the buttons are watched a moment after Blizzard built them
     local b = BorometerUnit_party1.auraEls.buffs.container.groups.buffs.buttons[1]
@@ -6331,10 +6331,105 @@ test("spell IDs: a line in aura and spell tooltips, secret IDs left out; /boro a
     local layer = ns.SpellIDs.layers[#ns.SpellIDs.layers]
     assert(layer, "transparent layer over the aura button")
     for _, l in ipairs(ns.SpellIDs.layers) do if l.parent == b then layer = l end end
+    local shown = {}
+    local oldAdd = GameTooltip.AddLine
+    GameTooltip.AddLine = function(_, text) shown[#shown + 1] = text end
     layer.scripts.OnEnter(layer)
+    GameTooltip.AddLine = oldAdd
     assert(ns.SpellIDs.last and ns.SpellIDs.last.id == 10938, "aura ID from the button")
+    assert(#shown == 1 and shown[1]:find("10938") and ns.SpellIDs.last.line, "one ID line in GameTooltip")
     layer.scripts.OnLeave(layer)
     C_UnitAuras.GetAuraDataBySpellName = oldN
+end)
+
+test("spell IDs: no hook, no field and no script on a tooltip; forbidden ones untouched; nothing while the switch is off", function()
+    local M = ns.SpellIDs
+    local o = ns.Config:Get("spellids")
+    local aura = Enum.TooltipDataType.UnitAura
+    assert(M.HookTooltip == nil and M.ShowTag == nil and M.Install == nil, "the hooking entry points are gone")
+    -- GameTooltip after login with the switch on: no field of BoroUI's, no script hook, and its
+    -- methods are the ones it had (the stub's hooksecurefunc replaces the method in the table).
+    for _, name in ipairs({ "boroIDs", "SetUnitAura", "SetUnitBuff", "SetUnitDebuff", "SetUnitAuraByAuraInstanceID",
+        "SetUnitBuffByAuraInstanceID", "SetUnitDebuffByAuraInstanceID", "SetSpellByID" }) do
+        assert(rawget(GameTooltip, name) == nil, "GameTooltip carries " .. name)
+    end
+    for _, h in ipairs(GameTooltip.hooks) do
+        assert(h[1] ~= "OnTooltipCleared" and h[1] ~= "OnHide", "script hooked on GameTooltip: " .. h[1])
+    end
+    -- A forbidden tooltip handed to the post calls answers IsForbidden and nothing else.
+    local locked, touched = {}, {}
+    setmetatable(locked, {
+        __index = function(_, k)
+            if k == "IsForbidden" then return function() return true end end
+            touched[#touched + 1] = tostring(k)
+            error("Attempt to access forbidden object from code tainted by an AddOn", 2)
+        end,
+        __newindex = function(_, k) touched[#touched + 1] = "write " .. tostring(k) error("forbidden", 2) end,
+    })
+    local before = M.lines
+    S.tipData(locked, { plainType = aura, type = aura, id = 774 })
+    M._addLine(locked, { id = 774 }, "UnitAura")
+    assert(#touched == 0 and M.lines == before, "forbidden tooltip touched: " .. table.concat(touched, ","))
+    -- AuraButtonTooltip is left out by identity: not even IsForbidden is asked.
+    local asked = {}
+    local hidden = setmetatable({}, { __index = function(_, k) asked[#asked + 1] = tostring(k) error("locked", 2) end })
+    local oldTip = rawget(_G, "AuraButtonTooltip")
+    AuraButtonTooltip = hidden
+    S.tipData(hidden, { plainType = aura, type = aura, id = 774 })
+    AuraButtonTooltip = oldTip
+    assert(#asked == 0, "AuraButtonTooltip asked: " .. table.concat(asked, ","))
+    -- A locked data table (aura of another unit in combat) gives no line and no error.
+    local lines = {}
+    local tip = { AddLine = function(_, text) lines[#lines + 1] = text end, IsForbidden = function() return false end }
+    local data = setmetatable({}, { __index = function(_, k) if k == "id" then error("secret table", 2) end end })
+    M._addLine(tip, data, "UnitAura")
+    assert(#lines == 0, "locked data: no line")
+    -- Switch off: the registered post calls stay silent, the layers let the mouse through.
+    o.tooltips = false
+    M.Apply()
+    S.tipData(tip, { plainType = aura, type = aura, id = 774 })
+    assert(#lines == 0, "switch off: no line")
+    assert(#M.layers > 0, "layers from the tests before")
+    for _, l in ipairs(M.layers) do assert(l.mouseMotion == false, "switch off: layer lets the mouse through") end
+    o.tooltips = true
+    M.Apply()
+    S.tipData(tip, { plainType = aura, type = aura, id = 774 })
+    assert(#lines == 1 and lines[1]:find("774"), "switch on again: one line")
+    for _, l in ipairs(M.layers) do assert(l.mouseMotion == true, "switch on: layer takes the mouse") end
+
+    -- A fresh copy of the module that logs in with the switch off: nothing is registered, hooked
+    -- or built until the switch goes on; then the post calls come once.
+    local opts = { tooltips = false }
+    local fresh = setmetatable({ Config = { ready = true, Register = function() end, Get = function() return opts end },
+        Events = { Register = function() end } }, { __index = ns })
+    assert(loadfile(root .. "/BoroUI/Modules/SpellIDs/SpellIDs.lua"))("BoroUI", fresh)
+    local F = fresh.SpellIDs
+    local posts, hooked, made = #S.tip.post, {}, 0
+    local oldHook, oldCreate = hooksecurefunc, CreateFrame
+    hooksecurefunc = function(t, k, ...) hooked[#hooked + 1] = tostring(type(t) == "string" and t or k) return oldHook(t, k, ...) end
+    CreateFrame = function(...) made = made + 1 return oldCreate(...) end
+    local scripts = #GameTooltip.hooks
+    local button = oldCreate("Button")
+    local strings = 0
+    function button:CreateFontString() strings = strings + 1 return S.newWidget() end
+    F.Apply()
+    F.WatchAuraButton(button)
+    S.runTimers()
+    assert(#S.tip.post == posts and not F.installed, "switch off at login: no post call registered")
+    assert(#F.layers == 0 and made == 0 and strings == 0, "switch off: no layer and no name string on the button")
+    opts.tooltips = true
+    F.Apply()
+    F.Apply()
+    S.runTimers()
+    assert(#S.tip.post == posts + 4 and F.installed, "switch on: aura, spell, item and macro, once")
+    assert(#F.layers == 1 and strings == 1, "the remembered button gets its layer now, once")
+    assert(rawget(button, "boroWatched") == nil, "no field in the button")
+    assert(#hooked == 0, "hooksecurefunc used: " .. table.concat(hooked, ","))
+    assert(#GameTooltip.hooks == scripts, "no script hooked on GameTooltip")
+    hooksecurefunc, CreateFrame = oldHook, oldCreate
+    -- The fresh copy's post calls stay registered (they cannot be taken back): silence them.
+    opts.tooltips = false
+    F.Apply()
 end)
 
 test("private auras: anchors on the player and the group, designer element, removed when off", function()

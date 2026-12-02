@@ -147,7 +147,8 @@ end
 local function helpArea(s, f)
     s.area("help", "Befehle und Diagnose")
     s.section("Zauber-IDs", "Für die Filter von Zeitleisten, Färbung und Auren")
-    s.check("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände)", cfgGet("spellids", "tooltips"), cfgSet("spellids", "tooltips"))
+    s.check("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände)", cfgGet("spellids", "tooltips"), cfgSet("spellids", "tooltips"),
+        function() if ns.SpellIDs then ns.SpellIDs.Apply() end end)
     s.action("Auren auflisten", 200, "Buffs und Debuffs auf dir mit ihrer ID, im Chat (außerhalb des Kampfes)",
         function() P.Run("auras") end)
 

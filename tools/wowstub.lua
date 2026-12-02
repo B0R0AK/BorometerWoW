@@ -15,6 +15,7 @@ end
 function widget:SetScript(name, fn) self.scripts[name] = fn end
 function widget:HookScript(name, fn) self.hooks[#self.hooks + 1] = { name, fn } end
 function widget:GetScript(name) return self.scripts[name] end
+function widget:SetMouseMotionEnabled(on) self.mouseMotion = on and true or false end
 function widget:RegisterEvent(e) self.events[e] = true end
 function widget:RegisterUnitEvent(e, ...) self.events[e] = true; self.unitEvents[e] = { ... } end
 function widget:UnregisterEvent(e) self.events[e] = nil end
