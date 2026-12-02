@@ -81,7 +81,7 @@ function P.Build()
     chips:SetPoint("TOPLEFT", f, "TOPLEFT", 0, chipsY)
 
     -- Main switch with its hint.
-    local function apply() OF:Apply() s.refresh() end
+    local function apply() OF:ApplyChanged() s.refresh() end
     local on = UI.Check(f, 420, "Eigene Einheitenfenster (Blizzards aus)", function() return ns.Config:Get("ownframes").enabled end,
         function(v) ns.Config:Get("ownframes").enabled = v end, function() s.refresh() end)
     on:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -2)

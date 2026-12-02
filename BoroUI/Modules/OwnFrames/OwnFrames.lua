@@ -1319,30 +1319,123 @@ syncThreatEvents = function()
 end
 M._syncThreatEvents = function() syncThreatEvents() end  -- tests
 
-function M:Apply()
-    remerge()
-    syncThreatEvents()
-    ns.Combat:Defer(function()
-        -- Raid headers first: they size their members, the layouts below read those sizes.
-        if M.Raid then M.Raid.Layout() end
-        for _, f in pairs(frames) do
+-- Which setting a frame key belongs to: one of the single frames, "party", "boss" or a raid
+-- tier; nil = not a frame setting (everything).
+local SINGLE = { player = true, target = true, tot = true, focus = true, pet = true }
+local function scopeOf(key)
+    if type(key) ~= "string" then return nil end
+    if SINGLE[key] then return key end
+    if key:find("^party") then return "party" end
+    if key:find("^boss") then return "boss" end
+    if key:find("^raid") and not MEMBER[key] then return key end
+    return nil
+end
+M.ScopeOf = scopeOf
+local function scopeOfFrame(f) return MEMBER[f.key] and raidTier or scopeOf(f.key) end
+
+-- A setting table as a string, keys in order (for "did it change"; only on a settings click).
+local sigParts = {}
+local function byText(a, b) return tostring(a) < tostring(b) end
+local function addSig(t, n, skip)
+    local keys = {}
+    for k in pairs(t) do if k ~= skip then keys[#keys + 1] = k end end
+    table.sort(keys, byText)
+    for _, k in ipairs(keys) do
+        local v = t[k]
+        n = n + 1
+        sigParts[n] = tostring(k)
+        if type(v) == "table" then
+            sigParts[n + 1] = "{"
+            n = addSig(v, n + 1)
+            n = n + 1
+            sigParts[n] = "}"
+        else
+            n = n + 1
+            sigParts[n] = tostring(v)
+        end
+    end
+    return n
+end
+local function signature(t, skip)
+    if type(t) ~= "table" then return "" end
+    local n = addSig(t, 0, skip)
+    return table.concat(sigParts, "\1", 1, n)
+end
+-- What holds for every frame: all of the unit frame settings but the per-frame ones, and the
+-- dispel colour (its settings are applied with the frames).
+local function globalSignature()
+    return signature(cfg(), "frames") .. "\2" .. signature(ns.Config:Get("dispelglow"))
+end
+local applied = { scopes = {} }
+local function remember(scope)
+    local fr = cfg().frames
+    if scope then
+        applied.scopes[scope] = signature(fr[scope])
+        return
+    end
+    applied.global = globalSignature()
+    wipe(applied.scopes)
+    for k, t in pairs(fr) do applied.scopes[k] = signature(t) end
+end
+
+local function applyNow(scope)
+    local raidScope = scope and scope:find("^raid") ~= nil
+    -- Raid headers first: they size their members, the layouts below read those sizes. The
+    -- headers are only arranged again when their arrangement changed (RaidLayout.lua).
+    if M.Raid and (not scope or raidScope) then M.Raid.Layout() end
+    for _, f in pairs(frames) do
+        if not scope or scopeOfFrame(f) == scope then
             layout(f)
             updateAll(f)
         end
+    end
+    for _, u in ipairs(UNITS) do
+        if (u.group == "party" or u.group == "boss") and (not scope or u.group == scope) and frames[u.key] then
+            M.PlaceInGroup(frames[u.key], u)
+        end
+    end
+    -- Party visibility (own row always, in a raid too) without a reload; not in preview. It
+    -- hangs on settings for all frames, so a change of one frame's setting leaves it alone.
+    if not preview and not scope then
         for _, u in ipairs(UNITS) do
-            if (u.group == "party" or u.group == "boss") and frames[u.key] then M.PlaceInGroup(frames[u.key], u) end
+            local f = frames[u.key]
+            if f and u.group == "party" then RegisterStateDriver(f, "visibility", M.PartyCondition(u)) end
         end
-        -- Party visibility (own row always, in a raid too) without a reload; not in preview.
-        if not preview then
-            for _, u in ipairs(UNITS) do
-                local f = frames[u.key]
-                if f and u.group == "party" then RegisterStateDriver(f, "visibility", M.PartyCondition(u)) end
-            end
-        end
-        -- Sizes may have changed: the dispel glow follows the frame size.
-        if M.DispelGlow then M.DispelGlow.Apply() end
-        if M.ClassPower then M.ClassPower.Place() end
-    end)
+    end
+    -- Sizes may have changed: the dispel glow follows the frame size (only the frames in scope).
+    if M.DispelGlow then M.DispelGlow.Apply(scope and function(f) return scopeOfFrame(f) == scope end or nil) end
+    if M.ClassPower and (not scope or scope == "player") then M.ClassPower.Place() end
+end
+
+-- Settings changed (page, designer, tier switch): layout and full update, out of combat.
+--   Apply()      every frame (a setting for all, a profile, anything not in the settings)
+--   Apply(key)   only the frames of one setting: "player", "target", "tot", "focus", "pet",
+--                "party", "boss" or a raid tier (a tier not in use has no frames; its place in
+--                the move mode still follows). Before 02.12.2026 every change rebuilt all of up
+--                to 55 frames.
+function M:Apply(key)
+    local scope = scopeOf(key)
+    if scope then
+        -- Only this setting is merged with its defaults again.
+        local t = cfg().frames[scope]
+        if t then merged[t] = nil end
+        if t then M.FrameConfig(scope) end
+    else
+        remerge()
+    end
+    syncThreatEvents()
+    remember(scope)
+    ns.Combat:Defer(applyNow, scope)
+end
+
+-- Something on a settings page changed, the page does not say what: Apply for what differs from
+-- the state applied last - everything when a setting for all frames changed, else only the
+-- frames whose own setting changed.
+function M:ApplyChanged()
+    if applied.global ~= globalSignature() then return self:Apply() end
+    for k, t in pairs(cfg().frames) do
+        if applied.scopes[k] ~= signature(t) then self:Apply(k) end
+    end
 end
 
 -- Preview (wish 01.12.2026: "einen Preview ermöglichen, damit man schon basteln kann"): every

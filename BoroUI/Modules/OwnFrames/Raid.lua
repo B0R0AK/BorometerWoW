@@ -310,8 +310,9 @@ local function switch()
     if id == active then return end
     active = id
     OF.SetRaidTier(id)
-    -- Sizes, attributes and places of the new tier, then every frame's layout (out of combat).
-    OF:Apply()
+    -- Sizes, attributes and places of the new tier, then the layout of the raid members (out of
+    -- combat); the other frames have nothing to do with the tier.
+    OF:Apply(id)
 end
 
 -- Roster changed (or a tier's limit): another tier takes over, after combat when in one.

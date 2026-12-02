@@ -38,7 +38,6 @@ local function build(f, o)
         h.slots, h.ids = {}, {}
         f.privateAuras = h
     end
-    clear(h)
     local e = entryOf(o)
     local value = OF.AuraValue
     local size, max, per = value(e, "private", "size"), value(e, "private", "max"), value(e, "private", "perRow")
@@ -46,6 +45,15 @@ local function build(f, o)
     local x, y = OF.AuraDefault("private", w, hh)
     if type(e) == "table" and e.x then x, y = e.x, e.y end
     per = math.max(1, per)
+    -- Anchors are only set again when something they are made of changed (performance work
+    -- 02.12.2026: every Apply removed and added them on every frame). Out of combat, not hot.
+    local sig = ("%s:%s:%s:%s:%s:%s:%s:%s"):format(tostring(f.unit), size, max, per, x, y, w, hh)
+    if h.sig == sig and #h.ids > 0 then
+        h:Show()
+        return
+    end
+    h.sig = sig
+    clear(h)
     h:ClearAllPoints()
     h:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)
     h:SetSize(per * (size + 2), math.ceil(max / per) * (size + 2))
@@ -79,6 +87,7 @@ function OF.LayoutPrivate(f, o)
         ns.Debug.Guard("PrivateAuras", build, f, o)
     elseif f.privateAuras then
         clear(f.privateAuras)
+        f.privateAuras.sig = nil
         f.privateAuras:Hide()
     end
 end

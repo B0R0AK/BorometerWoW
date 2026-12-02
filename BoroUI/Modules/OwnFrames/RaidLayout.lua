@@ -161,12 +161,36 @@ local function endPreview()
     end
 end
 
--- The tier in use onto the headers: sizes, attributes, places. Out of combat.
-function R.Layout()
+-- Everything the header arrangement is made of, as one string: the tier in use and its block,
+-- the anchor, the shown groups, the sizes of the other tiers' places, the preview.
+local lastArrangement
+local function arrangement(id, b)
+    local parts = { id, b.w, b.h, b.gap, tostring(b.rows), b.gw, b.gh, b.bw, b.bh, b.scale, tostring(b.sort),
+        tostring(cfg().inParty), tostring(cfg().samePlace), tostring(previewOn), previewOn and R.PreviewCount() or 0 }
+    for g = 1, GROUPS do
+        local p = b.pos[g]
+        parts[#parts + 1] = p and (p[1] .. "," .. p[2]) or "-"
+    end
+    for _, t in ipairs(R.Tiers()) do
+        local tb = R.Block(t.id)
+        parts[#parts + 1] = t.id .. ":" .. tb.bw .. "x" .. tb.bh .. "@" .. tb.scale
+    end
+    return table.concat(parts, "|")
+end
+function R._arrangement() return lastArrangement end  -- tests
+
+-- The tier in use onto the headers: sizes, attributes, places. Out of combat. The headers are
+-- only arranged again when the arrangement changed (performance work 02.12.2026: every Apply set
+-- all attributes of all eight headers again, each a pass of Blizzard's secure layout); force =
+-- true arranges in any case.
+function R.Layout(force)
     if not R.IsActive() or InCombatLockdown() then return end
     local id = R.Active()
-    R.UpdateMovers()
     local b = R.Block(id)
+    local now = arrangement(id, b)
+    if not force and now == lastArrangement then return end
+    lastArrangement = now
+    R.UpdateMovers()
     local anchor = R.Anchor()
     local init = INIT:format(b.w, b.h)
     for g = 1, GROUPS do

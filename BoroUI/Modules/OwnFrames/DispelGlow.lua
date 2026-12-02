@@ -272,24 +272,29 @@ end
 -- A raid member (Raid.lua): the same frame-sized button; M.Refresh follows its unit.
 function M.Attach(f) ns.Debug.Guard("DispelGlow", create, f.key, f) end
 
--- Settings or frame sizes changed (out of combat).
-function M.Apply()
+-- Settings or frame sizes changed (out of combat). match(f): only the holders of these frames
+-- (OwnFrames' Apply(key): one frame's size changed, the others and Blizzard's raid frames are
+-- left alone); nil = all.
+function M.Apply(match)
     ns.Combat:Defer(function()
         -- Switched on: the frames in use get their container now.
         for key, f in pairs(known) do
-            if not holders[key] and needed(f) then ns.Debug.Guard("DispelGlow", create, key, f) end
+            if not holders[key] and needed(f) and (not match or match(f)) then ns.Debug.Guard("DispelGlow", create, key, f) end
         end
         for key, holder in pairs(holders) do
             local f, c = OF.GetFrame(key), holder.container
-            if f then
+            if match and not (f and match(f)) then
+                -- not in scope
+            elseif f then
                 pcall(c.SetAuraGroupFilterString, c, GROUP, filter())
                 pcall(c.SetAuraGroupCandidateFilters, c, GROUP, candidates())
                 local lay, w, h = layoutOf(f)
                 pcall(c.SetAuraGroupLayout, c, GROUP, lay)
                 resize(holder, w, h)
             end
-            setBound(holder, (f and needed(f)) and true or false)
+            if not match or (f and match(f)) then setBound(holder, (f and needed(f)) and true or false) end
         end
+        if match then return end
         for frame, holder in pairs(compact) do
             local c = holder.container
             pcall(c.SetAuraGroupFilterString, c, GROUP, filter())

@@ -62,7 +62,7 @@ local KINDS = {
         local o = OF.FrameConfig(id)
         local function g(k) return function() return o[k] end end
         local function s(k) return function(v) o[k] = v end end
-        local function apply() OF:Apply() end
+        local function apply() OF:ApplyChanged() end
         local function num(v) return ("%d"):format(v) end
         return {
             stepper("Kachelbreite", g("width"), s("width"), 30, 300, 1, px, apply),
@@ -88,7 +88,7 @@ local KINDS = {
         local o = OF.FrameConfig(key)
         local function g(k) return function() return o[k] end end
         local function s(k) return function(v) o[k] = v end end
-        local function apply() OF:Apply() end
+        local function apply() OF:ApplyChanged() end
         local rows = {
             -- Same limits as the unit frame page (Settings.lua, buildOwnFrames; aligned 02.12.2026).
             stepper("Breite", g("width"), s("width"), 40, 600, 1, px, apply),

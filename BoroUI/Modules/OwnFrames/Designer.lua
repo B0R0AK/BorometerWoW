@@ -144,7 +144,9 @@ local selectFrame  -- set in build: shows another frame (raid tiers)
 -- preview draws from the settings at once; flushApply runs a pending pass right away (designer
 -- closes, tests).
 local batch = K.Batch(function()
-    OF:Apply()
+    -- Only what differs from the applied state: the frame being designed, or all when a setting
+    -- for all changed (design, copy onto other frames).
+    OF:ApplyChanged()
     -- Elements without an entry are measured on the real frame: draw again once it is rebuilt.
     if win and win:IsShown() and D.redraw then D.redraw() end
 end)

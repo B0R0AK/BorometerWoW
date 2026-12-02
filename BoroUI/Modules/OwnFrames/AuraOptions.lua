@@ -32,7 +32,7 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
     local function frameKey() return type(key) == "function" and key() or key end
     local function entry(make) return OF.AuraEntry(frameKey(), kind, make) end
     local function apply()
-        OF:Apply()
+        OF:ApplyChanged()
         s.refresh()
         OF.AuraChanged(f)
     end

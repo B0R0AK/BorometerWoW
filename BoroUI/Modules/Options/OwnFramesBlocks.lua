@@ -25,7 +25,7 @@ B.DESIGNS = ns.OwnFramesModule.DESIGNS
 function B.FrameBlock(s, f, key)
     local UI, OF = ns.UI, ns.OwnFramesModule
     local function fc() return OF.FrameConfig(keyOf(key)) end
-    local function apply() OF:Apply() s.refresh() end
+    local function apply() OF:ApplyChanged() s.refresh() end
     local function fg(k) return function() return fc()[k] end end
     local function fs_(k) return function(v) fc()[k] = v end end
     local typed = { edit = true }
@@ -78,7 +78,7 @@ end
 -- is on the unit; a dispellable debuff's colour lies above it.
 function B.BuffTint(s, f, key)
     local UI, OF = ns.UI, ns.OwnFramesModule
-    local function apply() OF:Apply() s.refresh() end
+    local function apply() OF:ApplyChanged() s.refresh() end
     local function tint()
         local o = OF.FrameConfig(keyOf(key))
         o.bufftint = o.bufftint or { enabled = false, mine = true, color = "gold", mode = "fill", alpha = 0.3 }
@@ -160,7 +160,7 @@ end
 -- "Allgemein": what holds for every window.
 function B.General(s, f)
     local UI, OF = ns.UI, ns.OwnFramesModule
-    local function apply() OF:Apply() s.refresh() end
+    local function apply() OF:ApplyChanged() s.refresh() end
     local function og(k) return cfgGet("ownframes", k) end
     local function os_(k) return cfgSet("ownframes", k) end
 

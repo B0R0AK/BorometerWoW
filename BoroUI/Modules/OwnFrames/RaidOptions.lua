@@ -19,7 +19,7 @@ function R.BuildOptions(s, f)
         return selected
     end
     local function o() return OF.FrameConfig(sel()) end
-    local function apply() OF:Apply() s.refresh() end
+    local function apply() OF:ApplyChanged() s.refresh() end
     local function g(k) return function() return cfg()[k] end end
     local function st(k) return function(v) cfg()[k] = v end end
     local function tg(k) return function() return o()[k] end end

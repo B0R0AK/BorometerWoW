@@ -10216,6 +10216,140 @@ test("roster bursts: one pass, only tokens with another player update in full; t
     raidRoster(0)
 end)
 
+test("Apply(key): only the frames of that setting are laid out; ApplyChanged finds what changed", function()
+    local OF = ns.OwnFramesModule
+    local DG = OF.DispelGlow
+    local keys = { "player", "target", "focus", "party1", "party2", "boss1" }
+    local count, restore = {}, {}
+    for _, key in ipairs(keys) do
+        local f = OF.GetFrame(key)
+        assert(f, "frame " .. key)
+        count[key] = 0
+        local orig = f.health.SetStatusBarTexture
+        restore[key] = orig
+        f.health.SetStatusBarTexture = function(...) count[key] = count[key] + 1 return orig(...) end
+    end
+    local function reset() for _, key in ipairs(keys) do count[key] = 0 end end
+    local function touched()
+        local out = {}
+        for _, key in ipairs(keys) do if count[key] > 0 then out[#out + 1] = key end end
+        return table.concat(out, ",")
+    end
+    OF:Apply()
+    assert(touched() == "player,target,focus,party1,party2,boss1", "Apply(): every frame, got " .. touched())
+    reset()
+    OF:Apply("player")
+    assert(touched() == "player", "Apply(player): " .. touched())
+    reset()
+    OF:Apply("party")
+    assert(touched() == "party1,party2", "Apply(party): all party rows, nothing else: " .. touched())
+    reset()
+    OF:Apply("boss3")
+    assert(touched() == "boss1", "a boss key means the boss setting: " .. touched())
+    -- The new setting really arrives on the frame in scope.
+    local ft = OF.FrameConfig("target")
+    local oldW = ft.width
+    ft.width = oldW + 20
+    reset()
+    OF:Apply("target")
+    assert(touched() == "target" and BorometerUnit_target.w == OF.Geometry("target").w, "target laid out with the new width")
+    -- The dispel colour's holders: only the one in scope gets its layout again.
+    local laid = {}
+    local hp, ht = DG._holders.player, DG._holders.target
+    if hp and ht then
+        local lp, lt = hp.container.SetAuraGroupLayout, ht.container.SetAuraGroupLayout
+        hp.container.SetAuraGroupLayout = function(...) laid.player = true return lp(...) end
+        ht.container.SetAuraGroupLayout = function(...) laid.target = true return lt(...) end
+        OF:Apply("target")
+        assert(laid.target and not laid.player, "dispel holder of the target only")
+        hp.container.SetAuraGroupLayout, ht.container.SetAuraGroupLayout = nil, nil
+    end
+    -- ApplyChanged: nothing changed, nothing is laid out; one frame's setting, that frame; a
+    -- setting for all, everything.
+    OF:Apply()
+    reset()
+    OF:ApplyChanged()
+    assert(touched() == "", "nothing changed: nothing laid out, got " .. touched())
+    ft.width = oldW
+    OF:ApplyChanged()
+    assert(touched() == "target", "one frame's setting: " .. touched())
+    local o = ns.Config:Get("ownframes")
+    local oldGap = o.groupGap
+    o.groupGap = oldGap + 1
+    reset()
+    OF:ApplyChanged()
+    assert(touched() == "player,target,focus,party1,party2,boss1", "a setting for all: " .. touched())
+    o.groupGap = oldGap
+    -- The dispel colour's own settings count as "for all" (they are applied with the frames).
+    local dg = ns.Config:Get("dispelglow")
+    local oldEdge = dg.edge
+    dg.edge = (oldEdge or 2) + 1
+    reset()
+    OF:ApplyChanged()
+    assert(count.player > 0 and count.boss1 > 0, "dispel settings: everything")
+    dg.edge = oldEdge
+    OF:Apply()
+    for _, key in ipairs(keys) do OF.GetFrame(key).health.SetStatusBarTexture = nil end
+end)
+
+test("Apply: raid headers and private aura anchors only on a real change", function()
+    local OF = ns.OwnFramesModule
+    local R = OF.Raid
+    raidRoster(7)
+    local anchors, add0, remove0 = 0, C_UnitAuras.AddPrivateAuraAnchor, C_UnitAuras.RemovePrivateAuraAnchor
+    C_UnitAuras.AddPrivateAuraAnchor = function() anchors = anchors + 1 return anchors end
+    C_UnitAuras.RemovePrivateAuraAnchor = function() end
+    OF:Apply()
+    assert(anchors > 0, "anchors made with the game's function")
+    anchors = 0
+    local h1 = R.Header(1)
+    local attrs = 0
+    local set0 = h1.SetAttribute
+    h1.SetAttribute = function(...) attrs = attrs + 1 return set0(...) end
+    -- Nothing changed: the headers are not arranged again, no anchor is set again.
+    OF:Apply()
+    assert(attrs == 0, "unchanged arrangement: no header attribute set, got " .. attrs)
+    assert(anchors == 0, "unchanged frames: no private aura anchor set again, got " .. anchors)
+    -- One frame's width: the raid headers still stay as they are.
+    local fp = OF.FrameConfig("player")
+    local oldW = fp.width
+    fp.width = oldW + 10
+    OF:Apply("player")
+    assert(attrs == 0, "a single frame's setting does not arrange the raid")
+    assert(anchors > 0, "the player's anchors follow its new size")
+    fp.width = oldW
+    OF:Apply("player")
+    -- The gap of the tier in use: now the headers are arranged, with the new offset.
+    local tier = OF.FrameConfig(R.Active())
+    local oldGap = tier.gap
+    tier.gap = (oldGap or 3) + 4
+    anchors = 0
+    OF:Apply(R.Active())
+    assert(attrs > 0 and h1:GetAttribute("yOffset") == -tier.gap, "changed arrangement: attributes set")
+    assert(anchors == 0, "tiles kept their size: their anchors stay")
+    tier.gap = oldGap
+    OF:Apply(R.Active())
+    -- Shown groups are part of the arrangement.
+    attrs = 0
+    local groups = R.Config().groups
+    groups[8] = false
+    OF:Apply()
+    assert(attrs > 0 and R.Header(8).shown == false, "a group switched off: arranged again")
+    groups[8] = true
+    OF:Apply()
+    assert(R.Header(8).shown == true, "and on again")
+    h1.SetAttribute = nil
+    -- Without the game's function again (as the other tests run): the frames drop their anchors.
+    for _, f in pairs(OF.Frames()) do
+        if f.privateAuras then
+            f.privateAuras.sig = nil
+            wipe(f.privateAuras.ids)
+        end
+    end
+    C_UnitAuras.AddPrivateAuraAnchor, C_UnitAuras.RemovePrivateAuraAnchor = add0, remove0
+    raidRoster(0)
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
