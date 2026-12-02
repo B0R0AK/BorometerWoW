@@ -63,7 +63,8 @@ local function place()
         local a = anchorFor(w)
         a:SetSize(w, 24)
         a:Show()
-        ns.Mover:SetActive(MOVER_ID, true)
+        -- Switched off, the free place has no handle either.
+        ns.Mover:SetActive(MOVER_ID, o.classPower ~= false)
         if holder:GetParent() ~= a then holder:SetParent(a) end
         holder:SetPoint("TOP", a, "TOP", 0, 0)
     else

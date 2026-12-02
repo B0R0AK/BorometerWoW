@@ -126,9 +126,11 @@ local function layoutBar(i)
         -- Not arranged: the buttons are left where they are; Blizzard's own layout returns after
         -- /reload (calling Blizzard's layout from here would taint the protected bar).
         holder:Hide()
+        ns.Mover:SetActive("ActionBar" .. i, false)  -- not arranged by BoroUI: no handle
         return
     end
     holder:Show()
+    ns.Mover:SetActive("ActionBar" .. i, true)
     local cols = math.max(1, math.min(#list, o.columns))
     local rows = math.ceil(#list / cols)
     local size, gap = o.size, o.spacing

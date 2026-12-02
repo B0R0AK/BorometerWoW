@@ -81,6 +81,8 @@ function R.UpdateMovers()
     for id in pairs(anchors) do
         if id ~= "raid" then ns.Mover:SetActive("Unit_" .. id, not same and R.IsTier(id)) end
     end
+    -- "Raidfenster auch in der Gruppe": the party frames are replaced, their place has no handle.
+    ns.Mover:SetActive("Unit_party", not R.TakesParty())
 end
 
 -- What the header's secure code runs for a child it makes: size and clicks, then a note to Lua.

@@ -91,6 +91,7 @@ function Mover:Register(frame, id, default, label)
     local entry = { frame = frame, id = id, label = label or id,
         default = { default[1], UIParent, default[2], default[3], default[4] } }
     entry.inactive = Mover.pendingInactive[id]
+    Mover.pendingInactive[id] = nil
     registered[id] = entry
     ns.Combat:Defer(apply, entry)
 end

@@ -332,6 +332,8 @@ end
 
 function M:Apply()
     if not active then return end
+    -- The window of the highlighted buffs, switched off in this session: no handle.
+    ns.Mover:SetActive("PlayerAuras_highlight", cfg().highlightOn and true or false)
     ns.Combat:Defer(function()
         applyKind("buffs")
         applyKind("debuffs")

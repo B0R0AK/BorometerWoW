@@ -46,6 +46,30 @@ function G.SetFilter(on)
     filter = on and true or false
     Mover.RefreshHandles()
 end
-function G.Filtering() return filter end
 
 Mover.Hides = function(id) return filter and hidden()[G.Of(id)] == true end
+
+-- Elements whose module (or main switch) was turned off in this session still stand until the
+-- next /reload, registered; they get no handle any more (after the reload they do not register).
+-- pattern, module, then the section whose `enabled` is the main switch (if it has one).
+local OWNERS = {
+    { "^Unit_", "OwnFrames", "ownframes" }, { "^CastBar_", "CastBar", "ownframes" },
+    { "^PlayerAuras_", "PlayerAuras", "playerauras" }, { "^ActionBar", "ActionBars" },
+    { "^Minimap$", "Minimap" }, { "^XPBar$", "XPBar" }, { "^QuestTracker$", "QuestTracker", "questtracker" },
+    { "^RaidControl$", "RaidControl" }, { "^Holder_", "Holders" },
+}
+Mover.Unused = function(id)
+    for _, o in ipairs(OWNERS) do
+        if id:find(o[1]) then
+            if not ns.Config:IsModuleEnabled(o[2]) then return true end
+            local section = o[3] and ns.Config:Get(o[3])
+            if type(section) == "table" and section.enabled == false then return true end
+            if o[2] == "Holders" then
+                local h = ns.Config:Get("holders")[id:sub(8)]
+                if type(h) == "table" and h.enabled == false then return true end
+            end
+            return false
+        end
+    end
+    return false
+end

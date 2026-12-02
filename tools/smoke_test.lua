@@ -7033,6 +7033,113 @@ test("edit mode panel: group switches hide handles for real and the profile reme
     ns.Mover:Reapply()
 end)
 
+test("move mode: no handle for elements that hang on another one, are switched off or not in use", function()
+    local Mover = ns.Mover
+    local function shown(id)
+        local o = Mover._overlay(id)
+        return o ~= nil and o.shown == true
+    end
+    local function reopen()
+        Mover:SetUnlocked(false)
+        Mover:SetUnlocked(true)
+    end
+    local OF, CB, CL = ns.OwnFramesModule, ns.CastBarModule, ns.CastLayout
+    local of = ns.Config:Get("ownframes")
+    Mover:SetUnlocked(true)
+    assert(shown("Unit_player") and shown("XPBar"), "elements in use have a handle")
+
+    -- Cast bar: at its frame it is placed there; free it has a handle, unless it is switched off.
+    CL.SetPlaceChoice("player", "below")
+    CB:Apply()
+    assert(not shown("CastBar_player"), "a cast bar at its frame has no handle")
+    CL.SetPlaceChoice("player", "free")
+    CB:Apply()
+    assert(shown("CastBar_player"), "a free cast bar has one")
+    of.cast.player = false
+    CB:Apply()
+    assert(not shown("CastBar_player"), "a free cast bar that is switched off has none")
+    of.cast.player = true
+    CB:Apply()
+    assert(shown("CastBar_player"))
+    CL.SetPlaceChoice("player", "below")
+    CB:Apply()
+    assert(not shown("CastBar_player"))
+
+    -- Class resources: only the free place has a handle, and only while they are on.
+    local CP = OF.ClassPower
+    assert(CP._state(), "class resources adopted in a test before")
+    local pos, on = of.classPowerPos, of.classPower
+    of.classPower, of.classPowerPos = true, "free"
+    CP.Apply()
+    assert(shown(CP.MOVER_ID), "free class resources have a handle")
+    of.classPower = false
+    CP.Apply()
+    assert(not shown(CP.MOVER_ID), "switched off: none")
+    of.classPower, of.classPowerPos = true, "below"
+    CP.Apply()
+    assert(not shown(CP.MOVER_ID), "at the player frame: none")
+    of.classPower, of.classPowerPos = on, pos
+    CP.Apply()
+
+    -- Raid tiers with "same place": one handle; raid frames in the party: no handle for the party.
+    local rc = of.raid
+    local same, inParty = rc.samePlace, rc.inParty
+    rc.samePlace = true
+    OF:Apply()
+    assert(shown("Unit_raid") and not shown("Unit_raid20") and not shown("Unit_raid40"), "one shared raid handle")
+    rc.samePlace = false
+    OF:Apply()
+    assert(not shown("Unit_raid") and shown("Unit_raid20"), "a handle per tier")
+    assert(shown("Unit_party"), "party frames in use")
+    rc.inParty = true
+    OF:Apply()
+    assert(not shown("Unit_party"), "party frames replaced by the raid frames: no handle")
+    rc.inParty = false
+    OF:Apply()
+    assert(shown("Unit_party"))
+    rc.samePlace, rc.inParty = same, inParty
+    OF:Apply()
+
+    -- An action bar BoroUI does not arrange.
+    local AB = ns.ActionBarsModule
+    local bar = AB.BarConfig(1)
+    assert(shown("ActionBar1"), "arranged bar has a handle")
+    bar.enabled = false
+    AB:Layout(1)
+    assert(not shown("ActionBar1"), "a bar left to Blizzard has none")
+    bar.enabled = true
+    AB:Layout(1)
+    assert(shown("ActionBar1"))
+
+    -- A module or main switch turned off in this session: its elements stand until /reload, without handles.
+    ns.Config:Get("modules").XPBar = false
+    reopen()
+    assert(not shown("XPBar") and shown("Unit_player"), "module off: no handle")
+    ns.Config:Get("modules").XPBar = true
+    of.enabled = false
+    reopen()
+    assert(shown("XPBar") and not shown("Unit_player") and not shown("Unit_party"), "main switch off: no handle")
+    of.enabled = true
+    local holders = ns.Config:Get("holders")
+    local chat = holders.chat
+    holders.chat = { enabled = false }
+    assert(Mover.Unused("Holder_chat") and not Mover.Unused("Holder_micromenu") and not Mover.Unused("XPBar"),
+        "a holder switched off (or replaced by another addon: it never registers)")
+    holders.chat = chat
+    reopen()
+    assert(shown("Unit_player"))
+
+    -- Known as unused before it registers (module order): no handle from the start.
+    Mover:SetActive("Test_late", false)
+    Mover:Register(CreateFrame("Frame", nil, UIParent), "Test_late", { "CENTER", "CENTER", 0, 0 }, "Test")
+    reopen()
+    assert(not shown("Test_late"), "inactive from the start")
+    Mover:SetActive("Test_late", true)
+    assert(shown("Test_late"), "and there once it is used")
+    Mover:SetActive("Test_late", false)
+    Mover:SetUnlocked(false)
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
