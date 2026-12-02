@@ -26,6 +26,8 @@ ns.SkinLabels = {
         QuestLogPopupDetailFrame = { "Quest-Details", "Fenster", "Eine Quest aus dem Questlog" },
         ItemTextFrame = { "Bücher & Briefe", "Fenster", "Bücher, Briefe und Tafeln lesen" },
         WorldMap = { "Weltkarte", "Fenster", "Fenster, Navigation, Knöpfe und Questlog der Weltkarte (M)" },
+        CooldownSettings = { "Cooldown-Einstellungen", "Fenster",
+            "Blizzards Fenster „Cooldown Settings“: Zauber dem Cooldown Manager zuordnen" },
         TaxiFrame = { "Flugmeister", "Fenster", "Flugkarte beim Flugmeister" },
         LootFrame = { "Beute", "Fenster", "Das Beutefenster selbst" },
         StaticPopups = { "Dialoge", "Fenster", "Rückfragen wie „Wirklich löschen?“" },

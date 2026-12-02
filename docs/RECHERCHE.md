@@ -527,3 +527,24 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 - [ ] Das Damage Meter wie zuvor: seine Zeilen auf der Meter-Seite lesen und schreiben (`/boro meterlayout`).
 - [ ] Retail (falls gespielt): kein Fehler, kein Swingtimer; der Bereich „Swingtimer“ sagt das; der Cooldown Manager im BoroUI-Look.
 
+
+## Skin „Cooldown-Einstellungen“ (02.12.2026): belegt und im Spiel prüfen
+
+**Belegt im Forever-Quelltext (1.60.1, `Blizzard_CooldownViewer`)**
+- `CooldownViewerSettings.xml`: Fenster erbt `ButtonFrameTemplate`, Textur `Background` (`character-panel-background`) am `Inset`; `SearchBox` (`SearchBoxTemplate`), `SettingsDropdown` (`UIPanelIconDropdownButtonTemplate`, `Icon`), `CooldownScroll` (`ScrollFrameTemplate`, `Content` ein einfacher Rahmen mit `ReorderMarker`), `GroupBuffFilter.Scroll.Content`, `LayoutDropdown` (`WowStyle1DropdownTemplate`), `UndoButton`, Reiter `SpellsTab`/`AurasTab`/`GroupBuffsTab` in `TabButtons` (`LargeSideTabButtonTemplate`: `Background`, `Icon`, `Mask`, `SelectedTexture`, `TabGlow`, `HighlightTexture`; `SetChecked` setzt den Atlas des Symbols und `SelectedTexture:SetShown`).
+- Kategorie `CooldownViewerSettingsCategoryTemplate` (`ResizeLayoutFrame`): `Header` (`ListHeaderThreeSliceTemplate`), `Container` (`GridLayoutFrame`). Pools: `categoryPool` am `Content`, `itemPool` je Kategorie am `Container`. Items `CooldownViewerSettingsItemTemplate` (38 px, `Icon`, `Highlight`, `ignoreChildrenForBounds`) und `…BarItemTemplate`. `RefreshData` setzt `Icon:SetTexture` oder `SetAtlas("cdm-empty")` und die Entsättigung.
+- Kopf (`ListTemplates.lua`): `CheckHighlightTitle` setzt bei `OnEnter`/`OnLeave` die Textfarbe des Namens neu; `UpdateCollapsedState` wechselt nur den Atlas von `Right`/`HighlightRight`; `SetCollapsed` der Kategorie ruft `Container:SetShown(not collapsed)`.
+- Signale (`CooldownViewerSettings.lua`): `EventRegistry:TriggerEvent("CooldownViewerSettings.OnShow" | "…OnHide")` in `OnShow`/`OnHide`; „…OnDataChanged“ führt zu `RefreshLayout` (alle Kategorien und Items neu aus den Pools). Reiterwechsel und Einklappen laufen über Mausklicks ohne eigenes Signal.
+
+**Annahmen, nur im Spiel prüfbar:** Regionen und Masken von BoroUI auf einem Item stören weder das Ziehen (`RegionUtil.GetSides(item)` misst den Rahmen) noch die Warn-Overlays; ein Kind des Fensters auf dessen Frame-Ebene liegt unter allen übrigen Kindern; `SetTexture` nach `SetAtlas` setzt die Texturkoordinaten zurück (sonst zeigte schon Blizzards Pool falsche Ausschnitte); `GetAtlas` liefert für Zaubersymbole nil.
+
+| # | Frage | Wie prüfen |
+|---|---|---|
+| CS1 | **Funktion und Taint:** Zauber zwischen allen Abschnitten ziehen (auch auf „Not Displayed“ und zurück), Reihenfolge ändern, Rechtsklick-Menü eines Symbols (Warnung hinzufügen, verschieben), Suche tippen, alle drei Reiter, Layout wechseln/anlegen/löschen, „Revert“, Zahnrad-Menü; danach im Kampf: Cooldown Manager zeigt richtig, kein „Aktion blockiert“, kein „tainted by 'BoroUI'“ zu CooldownViewer | `/console taintLog 1`, Forever zuerst |
+| CS2 | Fenster: Platte unter allem, kein Rest von Rahmen, Porträt (Spec-Symbol), Steinhintergrund oder Inset-Linie; Titel links in Anton, Schließen-„×“ an seinem Platz; Titelband 24 px über dem Suchfeld | Fenster öffnen (Edit Mode → Cooldown Manager → Einstellungen oder Kachel auf „Abklingzeiten“) |
+| CS3 | Köpfe: Blizzards Balken und gelber Name weg (auch nach Überfahren mit der Maus), Name in Asche mit Haarlinie, „–“ offen und „+“ zu, wechselt beim Klick spätestens ein Bild später; „Neu“-Etikett sitzt richtig; deutsche Namen mit Umlauten in gemischter Schreibung | ein- und ausklappen |
+| CS4 | Symbole: Form wie die Abklingzeit-Symbole (eckig/rund umstellen auf „Abklingzeiten“), beschnitten, feiner Rand; der leere Platz einer leeren Kategorie sieht richtig aus (kein falscher Ausschnitt); entsättigte (nicht gelernte) Symbole bleiben entsättigt; Highlight unter der Maus in Form; nach Ziehen, Suche und Reiterwechsel sind neue Symbole sofort (ein Bild später) gestylt | Zauber ziehen, Spec wechseln |
+| CS5 | Reiter rechts: Platte sitzt um das Symbol (Forever-Reiter sind breiter: stimmt die Platte aus der Reiterhöhe?), Gold am gewählten, wechselt mit dem Klick; der gesperrte dritte Reiter bleibt blass | Reiter klicken |
+| CS6 | Layout-Dropdown als Mulde, Text lesbar nach Auswahl; „Revert“ als leiser Knopf, deaktiviert in Rauch; Scrollleiste schmal, Daumen greifbar; Suchfeld: Mulde, Lupe, Hinweistext, Löschen-Kreuz | unten im Fenster, Suche |
+| CS7 | Verfolgte Buffs (zweiter Reiter): Balken-Items mit geskinntem Symbol, Balken und Name lesbar; Gruppen-Buffs (dritter Reiter): Abschnitte und Symbole gestylt | Reiter 2 und 3 |
+| CS8 | Skin aus (Fenster und Skins → Cooldown-Einstellungen, /reload): Blizzards Fenster unverändert | Schalter |

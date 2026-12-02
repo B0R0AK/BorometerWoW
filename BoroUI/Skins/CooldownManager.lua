@@ -208,6 +208,8 @@ function CD.Font(key) return fonts[key] end
 
 -- A setting changed (options page): font objects first, then every item once.
 function CD.Apply()
+    -- Blizzard's settings window shows the same symbols (Skins/CooldownSettings.lua).
+    if ns.CooldownSettingsSkin then ns.CooldownSettingsSkin.Refresh() end
     if not CD.on then return end
     version = version + 1
     for _, v in ipairs(CD.VIEWERS) do if fonts[v.key] then numberFont(v) end end

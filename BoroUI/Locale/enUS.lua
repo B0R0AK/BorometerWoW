@@ -2517,3 +2517,5 @@ T["Der Knopf sitzt oben rechts im Chatfenster und gehört zum Chat-Skin; /boro c
 T["/boro copy [Zeilen] - die letzten Zeilen des Chatfensters als markierbaren Text (Strg+A, Strg+C); Vorgabe 200, 50 bis 1000"] = "/boro copy [lines] - the last lines of the chat window as selectable text (Ctrl+A, Ctrl+C); default 200, 50 to 1000"
 T["/boro copy [Zeilen]"] = "/boro copy [lines]"
 T["Chat als markierbaren Text öffnen (Strg+C kopiert)"] = "Open the chat as selectable text (Ctrl+C copies)"
+T["Cooldown-Einstellungen"] = "Cooldown settings"
+T["Blizzards Fenster „Cooldown Settings“: Zauber dem Cooldown Manager zuordnen"] = "Blizzard's window “Cooldown Settings”: assign spells to the Cooldown Manager"

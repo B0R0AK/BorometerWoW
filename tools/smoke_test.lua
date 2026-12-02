@@ -13284,6 +13284,236 @@ test("zone map: Blizzard's saved options are never written (no unlock in Battlef
     BattlefieldMapOptions, BattlefieldMapFrame, BattlefieldMapTab = old, nil, nil
 end)
 
+-- Blizzard's "Cooldown Settings" window (Skins/CooldownSettings.lua, 02.12.2026) behind stand-ins:
+-- every write into one of its tables, every hook and script is recorded; layout frames (categories
+-- and their containers) count every region and child they are given.
+local csFx
+local function cooldownSettingsFixture()
+    local fx = { layoutAdds = 0, items = {}, groupItems = {} }
+    local function fontString(text)
+        local t = bz("FontString")
+        bzW(t).text = text
+        return t
+    end
+    local function scrollBar()
+        return bz("EventFrame", { Backplate = bzTex(), Track = bz("Frame", { Thumb = bz("Frame") }),
+            Back = bz("Button", { Texture = bzTex() }), Forward = bz("Button", { Texture = bzTex() }) })
+    end
+    -- A layout frame: regions and children it is given are counted.
+    local function layoutFrame(keys)
+        local f = bz("Frame", keys)
+        local w = bzW(f)
+        for _, m in ipairs({ "CreateTexture", "CreateFontString", "CreateMaskTexture" }) do
+            w[m] = function() fx.layoutAdds = fx.layoutAdds + 1 return S.newWidget() end
+        end
+        fx.layout = fx.layout or {}
+        fx.layout[#fx.layout + 1] = f
+        return f
+    end
+    function fx.item(bar)
+        local keys = { Icon = bzTex(), Highlight = bzTex() }
+        if bar then keys.Bar = bz("StatusBar", { FillTexture = bzTex(), Name = fontString("Buff") }) end
+        return bz("Frame", keys)
+    end
+    function fx.category(title, items)
+        local header = bzButton("Button", { Left = bzTex(), Middle = bzTex(), Right = bzTex(), Name = fontString(title),
+            HighlightLeft = bzTex(), HighlightMiddle = bzTex(), HighlightRight = bzTex() })
+        local container = layoutFrame()
+        bzW(container).GetChildren = function() return unpack(items) end
+        return layoutFrame({ Header = header, Container = container })
+    end
+    local function tab(chosen)
+        local t = bz("Frame", { Background = bzTex(), Icon = bzTex(), SelectedTexture = bzTex(), HighlightTexture = bzTex() })
+        bzW(t).h = 46
+        bzW(t.SelectedTexture).shown = chosen
+        return t
+    end
+    fx.items[1], fx.items[2] = fx.item(), fx.item()
+    fx.empty = fx.item()
+    bzW(fx.empty.Icon).atlas = "cdm-empty"
+    fx.essential = fx.category("Essential Cooldowns", fx.items)
+    fx.hidden = fx.category("Not Displayed", { fx.empty })
+    fx.marker = bz("Frame", { Texture = bzTex() })
+    fx.categories = { fx.marker, fx.essential, fx.hidden }
+    local content = bz("Frame")
+    bzW(content).GetChildren = function() return unpack(fx.categories) end
+    fx.groupItems[1] = fx.item()
+    fx.section = fx.category("Shown", fx.groupItems)
+    local gbContent = bz("Frame")
+    bzW(gbContent).GetChildren = function() return fx.section end
+    fx.tabs = { tab(true), tab(false), tab(false) }
+    fx.art = { NineSlice = bz("Frame"), Bg = bzTex(), TopTileStreaks = bzTex(), PortraitContainer = bz("Frame"),
+        Background = bzTex() }
+    fx.inset = bz("Frame", { Bg = bzTex(), NineSlice = bz("Frame") })
+    fx.title = fontString("Cooldown Settings")
+    fx.close = bzButton("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" })
+    bzW(fx.close).points = { { "TOPRIGHT", nil, "TOPRIGHT", 1, 0 } }
+    fx.search = bz("EditBox", { Left = bzTex(), Middle = bzTex(), Right = bzTex(), searchIcon = bzTex(),
+        Instructions = fontString("Search") })
+    fx.gear = bz("Button", { Icon = bzTex() })
+    fx.layoutDropdown = bzButton("Button", { Background = bzTex(), Arrow = bzTex(), Text = fontString("Starter Layout") })
+    fx.undo = bzPanelButton()
+    fx.scroll = bz("ScrollFrame", { Content = content, ScrollBar = scrollBar() })
+    fx.groupScroll = bz("ScrollFrame", { Content = gbContent, ScrollBar = scrollBar() })
+    fx.win = bz("Frame", { NineSlice = fx.art.NineSlice, Bg = fx.art.Bg, TopTileStreaks = fx.art.TopTileStreaks,
+        PortraitContainer = fx.art.PortraitContainer, Background = fx.art.Background, Inset = fx.inset,
+        TitleContainer = bz("Frame", { TitleText = fx.title }), CloseButton = fx.close, SearchBox = fx.search,
+        SettingsDropdown = fx.gear, LayoutDropdown = fx.layoutDropdown, UndoButton = fx.undo, CooldownScroll = fx.scroll,
+        GroupBuffFilter = bz("Frame", { Scroll = fx.groupScroll }), TabButtons = fx.tabs,
+        SpellsTab = fx.tabs[1], AurasTab = fx.tabs[2], GroupBuffsTab = fx.tabs[3] })
+    bzW(fx.win).shown = false
+    -- No frame of BoroUI may become a child of a layout frame.
+    function fx.layoutChildren()
+        local n = 0
+        for _, f in ipairs(S.frames) do
+            for _, lf in ipairs(fx.layout) do
+                if f.parent == lf or f.parent == bzW(lf) then n = n + 1 end
+            end
+        end
+        return n
+    end
+    return fx
+end
+
+test("cooldown settings skin: card with title band, quiet controls, ash heads, symbols like the cooldown icons; nothing written, no hook", function()
+    local CS, T = ns.CooldownSettingsSkin, ns.Theme
+    local label, group, _, page = ns.SkinLabels:Get("CooldownSettings")
+    assert(label == "Cooldown-Einstellungen" and group == "Fenster" and page == nil, "own switch under the windows")
+    local skin = ns.Skin._byName("CooldownSettings")
+    assert(skin and skin.addon == "Blizzard_CooldownViewer" and ns.Skin:IsEnabled("CooldownSettings"), "registered, on by default")
+    assert(not CS.IsOn(), "without Blizzard's window the skin stays out")
+    csFx = cooldownSettingsFixture()
+    local fx = csFx
+    CooldownViewerSettings = fx.win
+    skin.fn()
+    assert(CS.IsOn(), "skin runs")
+    -- Window: BoroUI's card under the window's children, Blizzard's frame, background and inset invisible.
+    local o = CS.Card(fx.win)
+    assert(o and o.frame.parent == fx.win and o.plate, "card as a child frame of BoroUI's own")
+    for key, r in pairs(fx.art) do assert(bzW(r).alpha == 0, key .. " invisible") end
+    assert(bzW(fx.inset.Bg).alpha == 0 and bzW(fx.inset.NineSlice).alpha == 0, "inset invisible")
+    local title = bzW(fx.title)
+    assert(title.font[1] == T.display and title.points[#title.points][1] == "LEFT", "title in Anton, left in the band")
+    assert(title.text == "Cooldown Settings", "Blizzard's title text stays")
+    local cw = bzW(fx.close)
+    assert(bzW(fx.close:GetNormalTexture()).alpha == 0 and cw.points[#cw.points][4] < 0, "close: red art gone, away from the corner")
+    -- Controls.
+    assert(bzW(fx.search.Left).alpha == 0 and bzW(fx.search.Middle).alpha == 0, "search box: Blizzard's pieces gone")
+    assert(bzW(fx.search.searchIcon).vcolor[1] == T.color.dim[1] and bzW(fx.gear.Icon).vcolor[1] == T.color.dim[1], "lens and gear in smoke")
+    assert(bzW(fx.search.Instructions).font[1] == T.body, "instruction text in BoroUI's type")
+    assert(bzW(fx.layoutDropdown.Background).alpha == 0 and bzW(fx.layoutDropdown.Text).font[1] == T.body, "layout dropdown")
+    assert(bzW(fx.undo.Left).alpha == 0 and bzW(fx.undo.Middle).alpha == 0, "revert button without Blizzard's art")
+    assert(bzW(fx.scroll.ScrollBar.Backplate).alpha == 0 and bzW(fx.groupScroll.ScrollBar.Backplate).alpha == 0, "scroll bars")
+    -- Heads: Blizzard's bar and yellow name invisible, BoroUI's label in ash, a fold sign.
+    local h = fx.essential.Header
+    local hd = CS.Head(h)
+    assert(hd and bzW(h.Left).alpha == 0 and bzW(h.Right).alpha == 0 and bzW(h.Name).alpha == 0, "Blizzard's head art and name invisible")
+    assert(hd.label.text == "ESSENTIAL COOLDOWNS" and hd.label.parent == bzW(h), "own label on the header")
+    assert(hd.label.tc[1] == T.color.dimmer[1] and hd.sign.text == "–" and hd.line, "ash, hairline, open")
+    assert(CS.Head(fx.section.Header).label.text == "SHOWN", "sections of the group buffs too")
+    assert(bzW(fx.marker.Texture).alpha == nil and CS.Deco(fx.marker) == nil, "the reorder marker is left alone")
+    -- Items: cropped, masked in the shape of the cooldown symbols, a fine rim behind.
+    local it = fx.items[1]
+    local d = CS.Deco(it)
+    local icon = bzW(it.Icon)
+    assert(d and d.mask.parent == bzW(it) and icon.masks[d.mask] and bzW(it.Highlight).masks[d.mask], "BoroUI's mask on icon and highlight")
+    assert(d.mask.texture == T.minimapShape.rounded.mask, "square with a slight radius")
+    assert(math.abs(icon.texCoord[1] - 0.07) < 1e-9 and math.abs(icon.texCoord[2] - 0.93) < 1e-9, "icon cropped")
+    assert(d.dark.shown and d.light.shown and d.dark.parent == bzW(it) and d.dark.w == 40 and d.light.w == 42, "rim around the icon")
+    assert(icon.alpha == nil and bzW(it.Highlight).alpha == nil, "icon and highlight stay visible")
+    local de = CS.Deco(fx.empty)
+    assert(de and de.empty and bzW(fx.empty.Icon).texCoord == nil, "the empty slot keeps the atlas' coordinates")
+    assert(CS.Deco(fx.groupItems[1]), "group buff items too")
+    -- Tabs: quiet plates, gold for the chosen one.
+    local t1, t2 = CS.Tab(fx.tabs[1]), CS.Tab(fx.tabs[2])
+    assert(bzW(fx.tabs[1].Background).alpha == 0 and bzW(fx.tabs[1].SelectedTexture).alpha == 0, "tab art invisible")
+    assert(t1.mark.shown and t1.on.fill.shown and not t2.mark.shown, "gold on the chosen tab only")
+    assert(t1.mark.vcolor[1] == T.color.gold[1] and bzW(fx.tabs[1].Icon).alpha == nil, "gold mark; Blizzard's icon stays")
+    assert(t1.box.w == 48 and t1.box.h == 44, "plate from the tab's height")
+    -- The hard limit.
+    assert(fx.layoutAdds == 0 and fx.layoutChildren() == 0, "no region and no child on a layout frame: " .. fx.layoutAdds)
+    bzClean("cooldown settings skin")
+end)
+
+test("cooldown settings skin: new pool items, folding and the tab follow Blizzard's signals and clicks; closed, nothing listens", function()
+    local CS, T = ns.CooldownSettingsSkin, ns.Theme
+    local fx = csFx
+    local paints, paint = 0, CS.Paint
+    CS.Paint = function() paints = paints + 1 paint() end
+    -- Closed: a click paints nothing.
+    S.fire("GLOBAL_MOUSE_UP")
+    S.runTimers(true)
+    assert(paints == 0, "closed: no paint")
+    -- Blizzard shows the window and says so: painted at once and once more a frame later.
+    bzW(fx.win).shown = true
+    EventRegistry:Trigger("CooldownViewerSettings.OnShow")
+    assert(paints == 1, "painted on show")
+    S.runTimers(true)
+    assert(paints == 2, "and once after Blizzard's own work")
+    -- A spell is dragged to another category: Blizzard releases and acquires items, then signals.
+    paints = 0
+    local fresh = fx.item()
+    fx.items[#fx.items + 1] = fresh
+    EventRegistry:Trigger("CooldownViewerSettings.OnDataChanged")
+    EventRegistry:Trigger("CooldownViewerSettings.OnDataChanged")
+    S.fire("GLOBAL_MOUSE_UP")
+    assert(paints == 0 and CS.Deco(fresh) == nil, "not inside the signal")
+    S.runTimers(true)
+    assert(paints == 1 and CS.Deco(fresh) and bzW(fresh.Icon).texCoord, "one paint a frame later, the new item is painted")
+    -- The pool reuses an item as the empty slot and back: the crop follows.
+    local reused = fx.items[1]
+    bzW(reused.Icon).atlas, bzW(reused.Icon).texCoord = "cdm-empty", nil
+    S.fire("GLOBAL_MOUSE_DOWN")
+    S.runTimers(true)
+    assert(CS.Deco(reused).empty and bzW(reused.Icon).texCoord == nil, "empty slot left alone")
+    bzW(reused.Icon).atlas = nil
+    S.fire("SPELL_UPDATE_ICON")
+    S.runTimers(true)
+    assert(not CS.Deco(reused).empty and bzW(reused.Icon).texCoord, "cropped again as a spell")
+    -- A click folds a category (Blizzard hides the container): the sign follows.
+    bzW(fx.essential.Container).shown = false
+    S.fire("GLOBAL_MOUSE_UP")
+    S.runTimers(true)
+    assert(CS.Head(fx.essential.Header).sign.text == "+" and CS.Head(fx.hidden.Header).sign.text == "–", "fold sign follows")
+    bzW(fx.essential.Container).shown = true
+    -- A click on the second tab (Blizzard moves its selected texture): the gold follows.
+    bzW(fx.tabs[1].SelectedTexture).shown, bzW(fx.tabs[2].SelectedTexture).shown = false, true
+    S.fire("GLOBAL_MOUSE_UP")
+    S.runTimers(true)
+    assert(CS.Tab(fx.tabs[2]).mark.shown and not CS.Tab(fx.tabs[1]).mark.shown, "gold follows the tab")
+    -- The shape of the symbols (page "Abklingzeiten") reaches the open window.
+    local o = ns.Config:Get("cooldowns")
+    o.shape, o.border = "round", false
+    ns.CooldownSkin.Apply()
+    local d = CS.Deco(fresh)
+    assert(d.mask.texture == T.minimapShape.round.mask and not d.dark.shown, "round, no rim")
+    o.shape, o.border = "square", true
+    ns.CooldownSkin.Apply()
+    assert(d.mask.texture == T.minimapShape.rounded.mask and d.dark.shown, "square again")
+    -- Hidden: nothing listens any more.
+    bzW(fx.win).shown = false
+    EventRegistry:Trigger("CooldownViewerSettings.OnHide")
+    paints = 0
+    local late = fx.item()
+    fx.items[#fx.items + 1] = late
+    S.fire("GLOBAL_MOUSE_UP")
+    S.fire("SPELLS_CHANGED")
+    EventRegistry:Trigger("CooldownViewerSettings.OnDataChanged")
+    S.runTimers(true)
+    assert(paints == 0 and CS.Deco(late) == nil, "closed: nothing painted")
+    -- Shown again: the item the pool made meanwhile is painted.
+    bzW(fx.win).shown = true
+    EventRegistry:Trigger("CooldownViewerSettings.OnShow")
+    assert(CS.Deco(late), "painted with the next show")
+    EventRegistry:Trigger("CooldownViewerSettings.OnHide")
+    S.runTimers(true)
+    CS.Paint = paint
+    assert(fx.layoutAdds == 0 and fx.layoutChildren() == 0, "still nothing on a layout frame")
+    bzClean("cooldown settings skin, signals")
+    CooldownViewerSettings = nil
+end)
+
+
 test("map coordinates: player and pointer on BoroUI's overlay, refreshed only while the map is open", function()
     withWorldMap(function(fx)
         local MX = ns:GetModule("MapExtras")

@@ -120,6 +120,8 @@ function widget:SetCooldown(start, dur) self.cd = { start, dur } end
 function widget:Clear() self.cd = nil end
 function widget:SetSwipeColor(r, g, b, a) self.swipe = { r, g, b, a } end
 function widget:SetAtlas(a) self.atlas = a end
+function widget:GetAtlas() return self.atlas end
+function widget:SetTexCoord(...) self.texCoord = { ... } end
 function widget:SetStatusBarTexture(t) self.barTexture = t end
 function widget:SetTextureSliceMargins(l, t, r, b) self.slice = { l, t, r, b } end
 function widget:SetFontObject(o) self.fontObject = o end

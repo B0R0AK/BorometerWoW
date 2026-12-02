@@ -88,6 +88,7 @@ Skins\CharacterExtras.lua
 Skins\Inspect.lua
 Skins\Statistics.lua
 Skins\CooldownManager.lua
+Skins\CooldownSettings.lua
 Skins\SwingLayout.lua
 Skins\SwingTimer.lua
 
