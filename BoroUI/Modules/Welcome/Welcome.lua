@@ -241,12 +241,7 @@ function W.Places(role, w, h)
 end
 W.ORDER = { "healer", "dps", "tank" }
 
-local function copy(t)
-    if type(t) ~= "table" then return t end
-    local out = {}
-    for k, v in pairs(t) do out[k] = copy(v) end
-    return out
-end
+local copy = ns.Copy
 
 -- Preset values over a profile, table by table (also lists of tables, like the bars); a place (list
 -- of a mover) is replaced whole.

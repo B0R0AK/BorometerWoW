@@ -486,12 +486,7 @@ end
 -- Edit Mode opened (or was last saved). Leaving Edit Mode keeps them. BoroUI saves every move at once; the
 -- snapshot is the "saved" state of this Edit Mode visit.
 local snapshot
-local function copy(t)
-    if type(t) ~= "table" then return t end
-    local out = {}
-    for k, v in pairs(t) do out[k] = copy(v) end
-    return out
-end
+local copy = ns.Copy
 function Mover:TakeSnapshot() snapshot = copy(ns.Config:Get("movers")) end
 function Mover:RevertToSnapshot()
     if not snapshot then return end

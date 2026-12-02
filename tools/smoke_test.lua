@@ -105,6 +105,15 @@ test("boot: no module or skin raises", function()
     assert(#bootErrors == 0, bootErrors[1])
 end)
 
+test("ns.Copy: deep copy of settings, shared by the modules", function()
+    local src = { a = 1, b = { c = { 2, 3 }, d = "x" }, [5] = true }
+    local c = ns.Copy(src)
+    assert(c ~= src and c.b ~= src.b and c.b.c ~= src.b.c, "new tables at every level")
+    assert(c.a == 1 and c.b.c[2] == 3 and c.b.d == "x" and c[5] == true, "same values")
+    assert(ns.Copy(7) == 7 and ns.Copy(nil) == nil, "plain values pass through")
+    assert(ns.OwnFramesModule.Raid.Copy == ns.Copy, "raid uses the shared copy")
+end)
+
 test("config fill is additive", function()
     local t = { a = { x = 1 } }
     ns.Config._fill(t, { a = { x = 9, y = 2 }, b = 3 })

@@ -98,12 +98,7 @@ end
 
 -- Undo and redo: a copy of the frame's elements after every change; apply() pushes the state
 -- before it. Kept per frame key while the designer is open.
-local function copy(t)
-    if type(t) ~= "table" then return t end
-    local out = {}
-    for k, v in pairs(t) do out[k] = copy(v) end
-    return out
-end
+local copy = ns.Copy
 -- A state is always a table: an empty state (no elements yet, or after "reset all") is {}
 -- (02.12.2026: copy(nil) put nil into the list, which stored nothing, and the first change could
 -- not be undone).

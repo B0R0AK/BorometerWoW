@@ -9,6 +9,16 @@ ns.IsSecret = issecretvalue or function() return false end
 -- be compared, not even with nil (02.12.2026: five modules had their own copy the other way round).
 function ns.IsPlain(v) return not ns.IsSecret(v) and v ~= nil end
 
+-- A deep copy of plain settings (tables of tables, numbers, strings, booleans). Keys are kept as
+-- they are, metatables are not copied, nothing guards against cycles: only for saved settings
+-- (code review 02.12.2026: six modules had their own copy).
+function ns.Copy(t)
+    if type(t) ~= "table" then return t end
+    local out = {}
+    for k, v in pairs(t) do out[k] = ns.Copy(v) end
+    return out
+end
+
 local modules, order = {}, {}
 ns.modules = modules
 

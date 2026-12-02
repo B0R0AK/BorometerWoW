@@ -36,12 +36,7 @@ local DEFAULT = {
 }
 CL.DEFAULT = DEFAULT
 
-local function copy(t)
-    if type(t) ~= "table" then return t end
-    local out = {}
-    for k, v in pairs(t) do out[k] = copy(v) end
-    return out
-end
+local copy = ns.Copy
 CL.Copy = copy
 
 local function cfg() return ns.Config:Get("ownframes").cast end

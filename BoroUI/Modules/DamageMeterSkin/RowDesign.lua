@@ -307,12 +307,7 @@ end
 local SAMPLE_SPELL = 589  -- Shadow Word: Pain
 
 -- History: copies of the edited layout (and its two text sizes), per view.
-local function copy(t)
-    if type(t) ~= "table" then return t end
-    local out = {}
-    for k, v in pairs(t) do out[k] = copy(v) end
-    return out
-end
+local copy = ns.Copy
 local function sizeKey(key)
     if view == "spellRow" then return key == "name" and "bdNameSize" or "bdValueSize" end
     return key == "name" and "nameSize" or "valueSize"

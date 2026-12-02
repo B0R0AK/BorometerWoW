@@ -29,12 +29,7 @@ local function all() return ns.Config:Get("ownframes") end
 local function cfg() return all().raid end
 R.Config = cfg
 
-local function copy(t)
-    if type(t) ~= "table" then return t end
-    local out = {}
-    for k, v in pairs(t) do out[k] = copy(v) end
-    return out
-end
+local copy = ns.Copy
 R.Copy = copy
 
 -- Tiers ---------------------------------------------------------------------------------------
