@@ -16743,6 +16743,125 @@ test("baganator: tabs repaint after clicks while a window is open; frames wait f
     end)
 end)
 
+-- The spellbook (Skins/SpellBook.lua; 02.12.2026) ----------------------------------------------------
+local bookFx
+test("spellbook skin: a switch of its own, lazy with Blizzard_PlayerSpells; pages on BoroUI's surface, entries as boxes; states stay Blizzard's; nothing written, no hook, no callback", function()
+    local SB, T, PS = ns.SpellBookSkin, ns.Theme, ns.PanelSkin
+    local skin = ns.Skin._byName("SpellBook")
+    assert(skin and skin.addon == "Blizzard_PlayerSpells" and ns.Skin:IsEnabled("SpellBook"), "registered under the LoadOnDemand name")
+    local old = rawget(_G, "PlayerSpellsFrame")
+    PlayerSpellsFrame = nil
+    skin.fn()
+    SB.Paint()
+    SB.Look()
+    PlayerSpellsFrame = old
+    assert(not SB.IsOn(), "without the window nothing happens")
+    bookFx = S.foreverSpellBook(npcMk)
+    local fx = bookFx
+    withGlobals(fx.globals, function()
+        -- The talent skin on this window: Camelot's stub of the specialization tab is not walked.
+        local scans, scan = 0, ns.Skin.Scan
+        ns.Skin.Scan = function(...) scans = scans + 1 return scan(...) end
+        ns.Skin._byName("Talents").fn()
+        ns.Skin.Scan = scan
+        assert(scans == 0, "no generic walk (with its hooks) over the stub or the spellbook")
+        skin.fn()
+        assert(SB.IsOn(), "skin runs")
+        local plate = SB.BookOf(fx.book)
+        assert(plate and plate.owner == fx.book, "the pages lie on BoroUI's surface")
+        for key, r in pairs(fx.bookArt) do assert(bzW(r).alpha == 0, key .. " (parchment) invisible") end
+        -- Category tabs.
+        assert(PS.TabState(fx.tab1).chosen and not PS.TabState(fx.tab2).chosen and bzW(fx.tab1.Left).alpha == 0, "tabs quiet, the choice read from Blizzard's art")
+        -- A spell.
+        local f, e = fx.spell1, SB.EntryOf(fx.spell1)
+        local back = bzW(f.Backplate)
+        assert(back.texture == T.bar and back.alpha == 0.25, "backplate: BoroUI's shimmer, its alpha stays Blizzard's (rest and pointer)")
+        assert(back.points[1][1] == "TOPLEFT" and back.points[1][2] == f, "the shimmer spans the entry")
+        local name, sub = bzW(f.TextContainer.Name), bzW(f.TextContainer.SubName)
+        assert(name.font[1] == T.body and name.tc[1] == T.color.text[1] and name.alpha == nil, "name in light ink; alpha (not learned) stays Blizzard's")
+        assert(sub.font[1] == T.body and sub.tc[1] == T.color.dim[1], "rank in smoke")
+        assert(bzW(f.TextContainer.RequiredLevel).tc[1] == T.color.inkSoft[1], "'available at level' readable")
+        local b = f.Button
+        assert(e.box and e.box.owner == b, "the symbol sits in one dark box on the entry's button")
+        assert(bzW(b.Border).alpha == 0 and bzW(b.BorderShadow).alpha == 0, "ornate frame and shadow invisible")
+        for _, key in ipairs({ "Icon", "IconMask", "IconHighlight", "Arrow", "TrainableBackplate", "TrainableShadow", "LevelLinkLock",
+            "ActionBarHighlight", "GlyphIcon", "BorderSheen" }) do
+            local w = bzW(b[key])
+            assert(w.alpha == nil and w.vcolor == nil and w.texture == nil and w.points == nil, key .. ": Blizzard's state art untouched")
+        end
+        assert(bzW(b).points == nil and bzW(f).points == nil and bzW(b).shown == true, "entry and button: not anchored, shown or hidden")
+        assert(SB.EntryOf(fx.passive) and SB.EntryOf(fx.spell2), "both pages")
+        -- A section head.
+        assert(SB.EntryOf(fx.head) == "head" and bzW(fx.head.Border).alpha == 0 and bzW(fx.head.Backplate).alpha == 0, "head art invisible")
+        assert(bzW(fx.head.Text).font[1] == T.display and bzW(fx.head.Text).tc[1] == T.color.dim[1], "head in Anton, smoke")
+        -- Controls.
+        assert(bzW(fx.search.Left).alpha == 0 and bzW(fx.settings:GetNormalTexture()).vcolor[1] == T.color.dim[1], "search and settings arrow")
+        assert(bzW(fx.pageText).tc[1] == T.color.inkSoft[1] and bzW(fx.next:GetNormalTexture()).vcolor[1] == T.color.dim[1], "page number and arrows")
+        assert(bzW(fx.help.I).vcolor[1] == T.color.inkSoft[1] and bzW(fx.help).points == nil, "help in BoroUI's inks, where it is")
+        assert(bzW(fx.book.SearchPreviewContainer.Bg).alpha == nil and bzW(fx.book.AssistedCombatRotationSpellFrame.Border).alpha == nil,
+            "search preview and rotation helper untouched")
+        -- Layout frames and Blizzard's Lua.
+        assert(fx.layoutAdds == 0, "no region in a layout frame (pages, text holders, paging, the stub)")
+        assert(fx.calls == 0, "no callback registered, none of the paged view's Lua methods called")
+        -- An entry first seen in combat: its look comes, its anchors wait for the next paint.
+        local late = fx.spell("Blink")
+        table.insert(fx.page2, late)
+        S.inCombat = true
+        SB.Paint()
+        assert(SB.EntryOf(late).box and bzW(late.Backplate).texture == T.bar and bzW(late.Backplate).points == nil, "in combat: no anchor")
+        S.inCombat = false
+        SB.Paint()
+        assert(bzW(late.Backplate).points[1][2] == late, "after combat: placed")
+        bzClean("spellbook skin")
+    end)
+end)
+
+test("spellbook skin: paints on the book's show, after clicks and spell events, and when the mouse wheel brings new entries; hidden, nothing listens or ticks", function()
+    local SB = ns.SpellBookSkin
+    local fx = bookFx
+    withGlobals(fx.globals, function()
+        local paints, paint = 0, SB.Paint
+        SB.Paint = function() paints = paints + 1 paint() end
+        S.fire("SPELLS_CHANGED")
+        S.fire("GLOBAL_MOUSE_UP")
+        SB.Look()
+        S.runTimers(true)
+        assert(paints == 0 and SB.task == nil, "book hidden: no paint, no tick")
+        local probe = ns.CharacterSkin.ProbeOf(fx.book)
+        assert(probe and probe.parent == fx.book, "BoroUI's own child reports the book's show and hide")
+        bzW(fx.book).shown = true
+        probe.scripts.OnShow(probe)
+        S.runTimers(true)
+        assert(paints == 2 and SB.task ~= nil, "on show and a frame later; the look runs")
+        S.fire("SPELLS_CHANGED")
+        S.fire("LEARNED_SPELL_IN_SKILL_LINE")
+        assert(paints == 2, "nothing in the same frame")
+        S.runTimers(true)
+        assert(paints == 3, "two events, one paint")
+        S.fire("GLOBAL_MOUSE_UP")  -- a category tab or a page arrow
+        S.runTimers(true)
+        assert(paints == 4, "after a click")
+        -- The mouse wheel turns the page: no click, no event; Blizzard takes a new frame from its pool.
+        SB.Look()
+        assert(paints == 4, "same frames: the look paints nothing")
+        local fresh = fx.spell("Frost Nova")
+        table.insert(fx.page1, fresh)
+        SB.Look()
+        assert(paints == 5 and SB.EntryOf(fresh), "a new entry frame: painted by the look")
+        SB.Look()
+        assert(paints == 5, "once")
+        bzW(fx.book).shown = false
+        probe.scripts.OnHide(probe)
+        assert(SB.task == nil, "hidden: the look stops")
+        S.fire("SPELLS_CHANGED")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == 5, "hidden: nothing listens")
+        SB.Paint = paint
+        bzClean("spellbook skin signals")
+    end)
+end)
+
 -- The profession window (Skins/ProfessionParts.lua, Professions.lua, ProfessionsCrafting.lua; 02.12.2026) --
 local profFx
 test("professions skin: lazy with Blizzard_Professions, Retail keeps the generic skin; card, side tabs, panels as wells; nothing written, no hook", function()
