@@ -138,6 +138,7 @@ Modules\Options\PageHead.lua
 Modules\Options\AurasPage.lua
 Modules\Options\ActionBarsPage.lua
 Modules\Options\WorldMapPage.lua
+Modules\Options\QuestTrackerPage.lua
 Modules\Options\OwnFramesBlocks.lua
 Modules\Options\OwnFramesPage.lua
 Modules\Options\Hub.lua

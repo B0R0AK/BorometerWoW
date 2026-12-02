@@ -1,0 +1,112 @@
+local _, ns = ...
+local L = ns.L
+
+-- The page "Quest-Tracker" (key "questtracker"; redesign 02.12.2026 like the pages of "Boroframes",
+-- wishes: "dass jeder Button klar ist, was er macht" and "warum muss ich in mehreren Bereichen
+-- klicken"): BoroUI's own tracker (Modules/QuestTracker) and the look of Blizzard's tracker
+-- (Skins/ObjectiveTracker.lua). A head with the tracker's switch and two tiles (move, unfold all),
+-- then areas by the thing edited: Aussehen (size, fonts, surface), Quests (what a quest shows,
+-- which quests and their order), Verhalten (combat, Blizzard's tracker and Questie), Blizzards
+-- Tracker (its look when it shows). Only the chosen area shows; the choice lasts for the session.
+local P = {}
+ns.QuestTrackerPage = P
+
+P.AREAS = { { "look", "Aussehen" }, { "quests", "Quests" }, { "behavior", "Verhalten" },
+    { "blizzard", "Blizzards Tracker" } }
+P.area = "look"
+
+-- Mover ids to areas (right click "Alle Einstellungen" in the move mode).
+function P.AreaOf(id)
+    if id == "QuestTracker" then return "look" end
+end
+
+local function cfgGet(section, key) return function() return ns.Config:Get(section)[key] end end
+local function cfgSet(section, key) return function(v) ns.Config:Get(section)[key] = v end end
+local function px(v) return ("%d\194\160px"):format(v) end
+local function pt(v) return ("%s pt"):format(v) end
+local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+
+function P.Build()
+    local UI = ns.UI
+    local Head = ns.PageHead
+    local QT = ns.QuestTrackerModule
+    local s, f
+    local function apply() if QT and QT.Apply then QT:Apply() end if s then s.refresh() end end
+    local function g(k) return cfgGet("questtracker", k) end
+    local function st(k) return cfgSet("questtracker", k) end
+    s, f = Head.Sheet({
+        page = "questtracker", areas = P.AREAS,
+        get = function() return P.area end, set = function(k) P.area = k end,
+        switch = { label = "BoroUI-Quest-Tracker (statt Blizzards)", get = g("enabled"), set = st("enabled"),
+            hint = "Die verfolgten Quests in BoroUIs Karte mit Stufe, Zielen und Fortschritt. Ein- und Ausschalten wirkt nach /reload." },
+        tiles = {
+            { "move", "Tracker verschieben", "Den Tracker an seinen Platz ziehen",
+                function() if ns.Hub then ns.Hub:ToggleMovers() end end },
+            { "unfold", "Alle Quests aufklappen", "Eingeklappte Quests und den ganzen Tracker wieder öffnen",
+                function()
+                    wipe(ns.Config:Get("questtracker").folded)
+                    ns.Config:Get("questtracker").collapsed = false
+                    apply()
+                end },
+        },
+    })
+
+    -- Aussehen: size, the three font sizes and the surface.
+    s.area("look", "Aussehen")
+    s.section("Größe", "Der Tracker wächst mit den Quests bis zur höchsten Höhe")
+    s.row("Breite", UI.Stepper(f, g("width"), st("width"), 180, 420, 10, px, apply))
+    s.row("Höchste Höhe", UI.Stepper(f, g("maxHeight"), st("maxHeight"), 200, 1000, 20, px, apply))
+    s.section("Schriftgrößen")
+    s.row("Überschrift", UI.Stepper(f, g("headSize"), st("headSize"), 11, 22, 0.5, pt, apply))
+    s.row("Questtitel", UI.Stepper(f, g("titleSize"), st("titleSize"), 9, 18, 0.5, pt, apply))
+    s.row("Ziele", UI.Stepper(f, g("lineSize"), st("lineSize"), 9, 16, 0.5, pt, apply))
+    s.section("Fläche", "Die Karte hinter den Quests")
+    s.row("Hintergrund", UI.Choice(f, { { "card", "BoroUI-Karte" }, { "glass", "Dunkles Glas" }, { "none", "Ohne" } },
+        g("background"), st("background"), apply))
+    s.row("Deckkraft", UI.Stepper(f, g("bgAlpha"), st("bgAlpha"), 0.1, 1, 0.05, pct, apply))
+
+    -- Quests: what each quest shows, which quests and in which order.
+    s.area("quests", "Quests")
+    s.section("Je Quest", "Was jede Zeile des Trackers zeigt")
+    s.check("Stufe als Plakette vor dem Titel", g("showLevel"), st("showLevel"), apply)
+    s.check("Questtitel in Schwierigkeitsfarbe", g("difficultyColor"), st("difficultyColor"), apply)
+    s.check("Fortschrittsbalken unter Zielen mit Zähler", g("progressBars"), st("progressBars"), apply)
+    s.check("Erledigte Ziele ausblenden", g("hideFinished"), st("hideFinished"), apply)
+    s.section("Auswahl und Reihenfolge")
+    s.check("Nur Quests der aktuellen Zone", g("onlyZone"), st("onlyZone"), apply)
+    s.row("Sortieren nach", UI.Choice(f, { { "watch", "Wie verfolgt" }, { "level", "Stufe" }, { "distance", "Nähe" } },
+        g("sort"), st("sort"), apply))
+    s.section("Bedienung")
+    s.note("Klick öffnet die Quest, Umschalt+Klick lässt den Pfeil ihr folgen, Rechtsklick nimmt sie heraus, "
+        .. "Klick auf die Stufe klappt sie ein.")
+
+    -- Verhalten: in combat, and who shows quests besides BoroUI.
+    s.area("behavior", "Verhalten")
+    s.section("Im Kampf", "Den Tracker abdunkeln oder ausblenden")
+    s.row("Zeigen", UI.Choice(f, { { "show", "Normal" }, { "fade", "Abdunkeln" }, { "hide", "Ausblenden" } },
+        g("combat"), st("combat"), apply))
+    s.row("Abgedunkelt", UI.Stepper(f, g("combatAlpha"), st("combatAlpha"), 0.1, 0.9, 0.05, pct, apply))
+    s.section("Andere Tracker", "Blizzards Tracker und Questie neben dem eigenen")
+    s.check("Blizzards Tracker ausblenden (Einschalten nach /reload)", g("hideBlizzard"), st("hideBlizzard"))
+    s.check("Questies Tracker hat Vorrang (wenn er in Questie an ist)", g("yieldToQuestie"), st("yieldToQuestie"), apply)
+    s.note("Erfolge, Szenarien und Weltquests zeigt nur Blizzards Tracker; wer sie braucht, lässt ihn eingeschaltet.")
+
+    -- Blizzards Tracker: its look when it shows (own tracker off, Questie first, or not hidden).
+    s.area("blizzard", "Blizzards Tracker")
+    s.section("Blizzards Tracker", "Aussehen, wenn der eigene Tracker aus ist oder Questies Vorrang hat")
+    local function tracker() if ns.Skin.ApplyTracker then ns.Skin.ApplyTracker() end end
+    s.check("Dunkle Glasfläche unter den Abschnitten", cfgGet("tracker", "glass"), cfgSet("tracker", "glass"), tracker)
+    s.row("Deckkraft", UI.Stepper(f, cfgGet("tracker", "glassAlpha"), cfgSet("tracker", "glassAlpha"), 0.1, 0.9, 0.05,
+        pct, tracker))
+    s.sub("Schriftgrößen")
+    s.row("Abschnittstitel", UI.Stepper(f, cfgGet("tracker", "headSize"), cfgSet("tracker", "headSize"), 11, 22, 0.5,
+        pt, tracker))
+    local function auto(v) return v == 0 and L("Automatisch") or ("%s pt"):format(v) end
+    s.row("Questtitel", UI.Stepper(f, cfgGet("tracker", "titleSize"), cfgSet("tracker", "titleSize"), 0, 20, 0.5,
+        auto, tracker))
+    s.row("Ziele", UI.Stepper(f, cfgGet("tracker", "lineSize"), cfgSet("tracker", "lineSize"), 0, 18, 0.5,
+        auto, tracker))
+    s.note("„Automatisch“ folgt der Textgröße aus Blizzards Edit Mode.")
+
+    return Head.Finish(s, f, P.area)
+end

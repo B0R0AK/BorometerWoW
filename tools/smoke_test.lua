@@ -2567,6 +2567,35 @@ test("Weltkarte: small page with the module's switch, a tile that opens the map,
     assert(o.dungeons == true, "entrances on again")
 end)
 
+test("Quest-Tracker: head with switch and tiles, areas for look, quests, behaviour and Blizzard's tracker", function()
+    local St, P = ns.Settings, ns.QuestTrackerPage
+    local f = pageCheck("questtracker", P, "quests", { "Per quest", "Selection and order", "Controls" })
+    assert(not f.tiles.move.hot and not f.tiles.unfold.hot, "no hot tile")
+    insideCards(f, "questtracker")
+    -- "Alle Quests aufklappen" opens the folded quests and the tracker.
+    local o = ns.Config:Get("questtracker")
+    o.folded[42], o.collapsed = true, true
+    f.tiles.unfold.scripts.OnClick(f.tiles.unfold)
+    assert(not o.folded[42] and o.collapsed == false, "all unfolded")
+    -- The same labels in two areas (own tracker, Blizzard's) are two hits; each opens its area.
+    local titles = {}
+    for _, e in ipairs(St.BuildIndex()) do
+        if e.key == "questtracker" and e.text == "Quest titles" then titles[#titles + 1] = e end
+    end
+    assert(#titles == 2, "quest titles in two areas: " .. #titles)
+    for _, e in ipairs(titles) do
+        St:GoTo(e)
+        assert(e.obj:IsShown() and (f.area == "look" or f.area == "blizzard"), "search opened " .. tostring(f.area))
+    end
+    local hit = hitOn("questtracker", ns.L("Questies Tracker hat Vorrang (wenn er in Questie an ist)"))
+    St:GoTo(hit)
+    assert(f.area == "behavior" and hit.obj:IsShown(), "search opened the behaviour area")
+    assert(St.AreaOf("questtracker", "QuestTracker") == "look")
+    St:Open("questtracker", "look")
+    assert(f.area == "look", "mover opens the look")
+    BorometerSettings:Hide()
+end)
+
 test("settings widgets: buttons keep their ring on cards, no choice runs past its card", function()
     local UI = ns.UI
     local b = UI.Button(UIParent, "Zurücksetzen", 100)
