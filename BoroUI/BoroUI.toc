@@ -44,6 +44,7 @@ Skins\Loot.lua
 Skins\Talents.lua
 Skins\Windows.lua
 Skins\Tooltips.lua
+Skins\TooltipPlace.lua
 Skins\Bags.lua
 Skins\ObjectiveTracker.lua
 Skins\MicroMenu.lua
@@ -213,6 +214,7 @@ Modules\Options\WorldMapPage.lua
 Modules\Options\CooldownsPage.lua
 Modules\Options\QuestTrackerPage.lua
 Modules\Options\ChatPage.lua
+Modules\Options\TooltipsPage.lua
 Modules\Options\CharacterSection.lua
 Modules\Options\WindowsPage.lua
 Modules\Options\BlizzardPage.lua

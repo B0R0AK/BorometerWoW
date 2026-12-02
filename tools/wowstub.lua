@@ -123,6 +123,7 @@ function widget:SetAtlas(a) self.atlas = a end
 function widget:GetAtlas() return self.atlas end
 function widget:SetTexCoord(...) self.texCoord = { ... } end
 function widget:SetStatusBarTexture(t) self.barTexture = t end
+function widget:SetGradient(dir, from, to) self.gradient = { dir, from, to } end
 function widget:SetTextureSliceMargins(l, t, r, b) self.slice = { l, t, r, b } end
 function widget:SetFontObject(o) self.fontObject = o end
 function widget:SetStatusBarDesaturated(v) self.desaturated = v end
@@ -1192,4 +1193,52 @@ function S.foreverCharacter(mk)
     fx.inspectGuild = mk.frame("Frame", { guildName = mk.text(), guildLevel = mk.text(), guildNumMembers = mk.text() })
     fx.globals.InspectGuildFrame = fx.inspectGuild
     return fx
+end
+
+-- Tooltips (Skins/Tooltips.lua, Skins/TooltipPlace.lua): Blizzard's data processor with pre and
+-- post calls, the global default anchor, and the named tooltips of the shared template.
+-- S.tipData(tooltip, data) is InternalProcessInfo reduced to the calls: a pre call may end the
+-- processing (returns false then), otherwise the post calls run for "ALL" and the data's type.
+S.tip = { post = {}, pre = {}, quality = {} }
+Enum.TooltipDataType = { Item = 0, Spell = 1, Unit = 2, UnitAura = 7, Macro = 25 }
+TooltipDataProcessor = {
+    AllTypes = "ALL",
+    AddTooltipPostCall = function(kind, fn) S.tip.post[#S.tip.post + 1] = { kind, fn } end,
+    AddTooltipPreCall = function(kind, fn) S.tip.pre[#S.tip.pre + 1] = { kind, fn } end,
+}
+function S.tipData(tooltip, data)
+    local kind = rawget(data, "plainType")
+    for _, c in ipairs(S.tip.pre) do
+        if (c[1] == "ALL" or c[1] == kind) and c[2](tooltip, data) then return false end
+    end
+    for _, c in ipairs(S.tip.post) do
+        if c[1] == "ALL" or c[1] == kind then c[2](tooltip, data) end
+    end
+    return true
+end
+function GameTooltip_SetDefaultAnchor(tooltip, parent)
+    tooltip:SetOwner(parent, "ANCHOR_NONE")
+    tooltip:SetPoint("BOTTOMRIGHT", "GameTooltipDefaultContainer")
+end
+C_Item = C_Item or {}
+C_Item.GetItemQualityByID = function(info) return S.tip.quality[info] end
+do
+    local function tooltip(name)
+        local t = rawget(_G, name) or CreateFrame("GameTooltip", name)
+        t.NineSlice = CreateFrame("Frame")
+        return t
+    end
+    tooltip("GameTooltip").StatusBar = CreateFrame("StatusBar", "GameTooltipStatusBar")
+    local header = CreateFrame("Frame")
+    header.art = S.newWidget()
+    function header.art:IsObjectType(kind) return kind == "Texture" end
+    function header:GetNumRegions() return 1 end
+    function header:GetRegions() return self.art end
+    tooltip("ShoppingTooltip1").CompareHeader = header
+    local close = CreateFrame("Button")
+    for _, key in ipairs({ "Normal", "Pushed", "Disabled", "Highlight" }) do
+        local tex = S.newWidget()
+        close["Get" .. key .. "Texture"] = function() return tex end
+    end
+    tooltip("ItemRefTooltip").CloseButton = close
 end

@@ -405,6 +405,10 @@ PAGES = {
     -- Windows (redesign 02.12.2026): Options/WindowsPage.lua.
     { "windows", "Fenster und Skins", "Blizzards Fenster und die anderer Addons im BoroUI-Look",
         function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", addons = {} },
+    -- Tooltips (redesign 02.12.2026): Options/TooltipsPage.lua; its switch is the skin "Tooltips".
+    { "tooltips", "Tooltips", "Fläche, Schrift, Lebensbalken, Platz an der Maus oder an fester Stelle",
+        function() return ns.TooltipsPage and ns.TooltipsPage.Build() end, module = "Skins", addons = {},
+        areaOf = function(id) return ns.TooltipsPage and ns.TooltipsPage.AreaOf(id) end },
     -- Blizzard's frames and the parts BoroUI hides (redesign 02.12.2026, with "Blizzard
     -- ausblenden"): Options/BlizzardPage.lua. No module gate: the hidden parts work without it.
     { "holders", "Blizzard-Rahmen", "Blizzards Rahmen platzieren, skalieren oder ausblenden",

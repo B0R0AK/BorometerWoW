@@ -14003,6 +14003,432 @@ test("mover: a resized element keeps its corner, the saved centre moves by half 
     ns.Mover:Reapply()
 end)
 
+-- Tooltips (redesign 02.12.2026) ------------------------------------------------------------------
+-- Blizzard's tooltips behind stand-ins: every field BoroUI would write into one of their tables is
+-- counted (also a method hook, which is a field), and everything that would read a line raises.
+local tipWrites, tipReads = {}, {}
+local LINE_READS = { "GetText", "NumLines", "GetLeftLine", "GetRightLine", "GetRegions", "GetChildren",
+    "GetTooltipData", "GetPrimaryTooltipData", "GetUnit", "GetItem", "GetSpell", "GetValue", "GetMinMaxValues",
+    "GetStatusBarColor", "GetWidth", "GetHeight", "GetPoint", "GetCenter" }
+local function tipProxy(kind, fields)
+    local w = CreateFrame(kind or "GameTooltip")
+    w.made = {}
+    local create = w.CreateTexture
+    function w:CreateTexture(...)
+        local t = create(self, ...)
+        w.made[#w.made + 1] = t
+        return t
+    end
+    for _, m in ipairs(LINE_READS) do
+        w[m] = function() tipReads[#tipReads + 1] = m error("read of a tooltip aspect: " .. m, 2) end
+    end
+    function w:SetOwner(...) self.owner = { ... } end
+    for k, v in pairs(fields or {}) do w[k] = v end
+    local p
+    p = setmetatable({}, {
+        __index = function(_, k)
+            local v = w[k]
+            if type(v) ~= "function" then return v end
+            return function(self, ...) return v(rawequal(self, p) and w or self, ...) end
+        end,
+        __newindex = function(_, k) tipWrites[#tipWrites + 1] = tostring(k) end,
+    })
+    return p, w
+end
+-- A forbidden object: it answers IsForbidden and nothing else.
+local function forbiddenObject()
+    local touched = {}
+    return setmetatable({}, {
+        __index = function(_, k)
+            if k == "IsForbidden" then return function() return true end end
+            touched[#touched + 1] = tostring(k)
+            error("Attempt to access forbidden object from code tainted by an AddOn", 2)
+        end,
+        __newindex = function(_, k) touched[#touched + 1] = "write " .. tostring(k) error("forbidden", 2) end,
+    }), touched
+end
+local function sameColor(tex, c)
+    local v = tex.vcolor
+    return v and math.abs(v[1] - c[1]) < 0.001 and math.abs(v[2] - c[2]) < 0.001 and math.abs(v[3] - c[3]) < 0.001
+end
+local function newTip(fields)
+    local nine, nineW = tipProxy("Frame")
+    local bar, barW = tipProxy("StatusBar")
+    barW.value = S.secret("health")
+    fields = fields or {}
+    fields.NineSlice, fields.StatusBar = nine, bar
+    fields.TextLeft1 = S.newWidget()
+    fields.TextLeft1.GetText = function() tipReads[#tipReads + 1] = "line text" return S.secret("line", "string") end
+    local p, w = tipProxy("GameTooltip", fields)
+    return p, w, nineW, barW
+end
+
+test("tooltips: a forbidden tooltip is never touched, nor a forbidden part of a free one", function()
+    local TS = ns.TooltipSkin
+    local Skin = ns.Skin
+    TS.lastError = nil
+    local tip, touched = forbiddenObject()
+    TS.Style(tip)
+    SharedTooltip_SetBackdropStyle(tip, nil, false)
+    Skin.StyleTooltip(tip)
+    TS.OnData(tip, { type = Enum.TooltipDataType.Item, id = 5 })
+    TS.Place.OnDefaultAnchor(tip, UIParent)
+    assert(TS.Place.HideUnit(tip) == nil)
+    assert(S.tipData(tip, { plainType = Enum.TooltipDataType.Unit, type = Enum.TooltipDataType.Unit }), "processing goes on")
+    assert(#touched == 0, "forbidden tooltip touched: " .. table.concat(touched, ","))
+    assert(TS._plates[tip] == nil and not TS.Usable(tip), "no plate for it")
+    assert(TS.lastError == nil, "and no error swallowed on the way: " .. tostring(TS.lastError))
+    -- Name plate and aura button tooltips are left out by identity: not even IsForbidden is asked.
+    for _, name in ipairs({ "NamePlateTooltip", "AuraButtonTooltip", "PrivateAurasTooltip" }) do
+        local asked = {}
+        local locked = setmetatable({}, { __index = function(_, k) asked[#asked + 1] = tostring(k) error("locked", 2) end })
+        local old = rawget(_G, name)
+        _G[name] = locked
+        TS.Style(locked)
+        SharedTooltip_SetBackdropStyle(locked)
+        TS.OnData(locked, { type = Enum.TooltipDataType.Unit })
+        _G[name] = old
+        assert(#asked == 0, name .. " asked: " .. table.concat(asked, ","))
+    end
+    -- A free tooltip with a forbidden NineSlice: nothing is laid on it.
+    local nine, nineTouched = forbiddenObject()
+    local p, w = tipProxy("GameTooltip", { NineSlice = nine })
+    TS.Style(p)
+    assert(#nineTouched == 0 and #w.made == 0 and TS._plates[p] == nil, "locked frame: no plate")
+    -- A free tooltip with a forbidden health bar: the plate comes, the bar stays alone.
+    local bar, barTouched = forbiddenObject()
+    local p2, w2 = newTip()
+    w2.StatusBar = bar
+    TS.Style(p2)
+    assert(#w2.made > 0 and #barTouched == 0, "locked bar untouched: " .. table.concat(barTouched, ","))
+    -- Media/Plate.lua itself: a locked region is asked nothing (the report of 02.12.2026).
+    local region, regionTouched = forbiddenObject()
+    ns.Theme:PixelLine(region, true)
+    ns.Theme:RefreshPixelLines()
+    assert(#regionTouched == 0, "pixel line on a locked region")
+end)
+
+test("tooltips: plate under the tooltip, Blizzard's frame silent, no field written, no line read", function()
+    local TS, Theme = ns.TooltipSkin, ns.Theme
+    local o = ns.Config:Get("tooltips")
+    o.alpha, o.edge, o.bar = 0.9, "quiet", "track"
+    tipWrites, tipReads = {}, {}
+    local p, w, nineW = newTip()
+    SharedTooltip_SetBackdropStyle(p, nil, false)
+    assert(nineW.alpha == 0, "Blizzard's NineSlice silent")
+    assert(#nineW.made == 0, "nothing laid into the NineSlice")
+    local n = #w.made
+    assert(n == 3, "fill, ring and light edge: " .. n)
+    local fill, ring, lit = w.made[1], w.made[2], w.made[3]
+    assert(fill.texture == Theme.shape[9].fill and ring.texture == Theme.shape[9].ring, "9 px corners")
+    assert(fill.gradient and fill.gradient[3].r == Theme.grad.surfTip[1][1], "surf-tip gradient, light on top")
+    assert(math.abs(fill.gradient[3].a - 0.9) < 0.001, "the page's opacity")
+    assert(sameColor(ring, Theme.color.hairStrong), "quiet ring")
+    assert(sameColor(lit, Theme.color.litEdge), "light edge")
+    -- Blizzard styles again on every hide: one plate per tooltip, the frame is not asked again.
+    nineW.alpha = nil
+    for _ = 1, 3 do SharedTooltip_SetBackdropStyle(p, nil, false) end
+    assert(#w.made == n and nineW.alpha == nil, "one plate, one SetAlpha")
+    -- An embedded tooltip (a reward inside another tooltip) gets nothing.
+    local e, ew, enW = newTip({ IsEmbedded = true })
+    SharedTooltip_SetBackdropStyle(e, nil, true)
+    assert(#ew.made == 0 and enW.alpha == nil, "embedded tooltip left alone")
+    -- Opacity follows the setting live.
+    o.alpha = 0.6
+    TS.Apply()
+    assert(math.abs(fill.gradient[3].a - 0.6) < 0.001, "opacity live")
+    o.alpha = 0.97
+    TS.Apply()
+    assert(#tipWrites == 0, "field written into a tooltip table: " .. table.concat(tipWrites, ","))
+    assert(#tipReads == 0, "tooltip read: " .. table.concat(tipReads, ","))
+    assert(TS.lastError == nil, tostring(TS.lastError))
+    -- No hook on a method of a single tooltip's frame, no script.
+    for _, h in ipairs(GameTooltip.NineSlice.hooks) do error("script hooked on the NineSlice: " .. h[1]) end
+    assert(rawget(GameTooltip.NineSlice, "SetBorderColor") == nil, "no hook on NineSlice.SetBorderColor")
+end)
+
+test("tooltips: ring in quality, class or reaction colour only from plain data; secrets stay neutral", function()
+    local TS, C = ns.TooltipSkin, ns.Theme.color
+    local o = ns.Config:Get("tooltips")
+    o.edge = "quiet"
+    tipWrites, tipReads = {}, {}
+    TS.lastError = nil
+    local T = Enum.TooltipDataType
+    local p, w = newTip()
+    TS.Style(p)
+    local ring = w.made[2]
+    local function show(data)
+        data.plainType = data.plainType or (not issecretvalue(data.type) and data.type or nil)
+        S.tipData(p, data)
+    end
+    local oldColors = ITEM_QUALITY_COLORS
+    ITEM_QUALITY_COLORS = { [2] = { r = 0.12, g = 1, b = 0 }, [4] = { r = 0.64, g = 0.21, b = 0.93 } }
+    S.tip.quality = { [100] = 4, ["|Hitem:100|h"] = 2, [101] = 1, [102] = S.secret("quality") }
+    show({ type = T.Item, id = 100 })
+    assert(sameColor(ring, { 0.64, 0.21, 0.93 }), "epic by id")
+    show({ type = T.Item, id = 100, hyperlink = "|Hitem:100|h" })
+    assert(sameColor(ring, { 0.12, 1, 0 }), "the link wins over the id")
+    show({ type = T.Item, id = 101 })
+    assert(sameColor(ring, C.hairStrong), "common: neutral")
+    show({ type = T.Item, id = 100 })
+    show({ type = T.Item, id = 102 })
+    assert(sameColor(ring, C.hairStrong), "secret quality: neutral")
+    show({ type = T.Item, id = 100 })
+    show({ type = T.Item, id = S.secret("id") })
+    assert(sameColor(ring, C.hairStrong), "secret id: neutral")
+    show({ type = T.Item, id = 100 })
+    show({ type = S.secret("type"), id = 100 })
+    assert(sameColor(ring, C.hairStrong), "secret type: neutral, never compared")
+    show({ type = T.Item, id = 100 })
+    show({ type = T.Spell, id = 100 })
+    assert(sameColor(ring, C.hairStrong), "a spell: neutral")
+    -- A data table that cannot be read at all (secret keys make it forbidden).
+    show({ type = T.Item, id = 100 })
+    S.tipData(p, setmetatable({}, { __index = function() error("forbidden table", 2) end }))
+    assert(sameColor(ring, C.hairStrong), "locked data: neutral")
+    TS.lastError = nil
+
+    -- Units: every answer of the client is checked before it is used.
+    local old = { UnitTokenFromGUID, UnitIsPlayer, UnitClassBase, UnitSelectionColor }
+    local unit, isPlayer, class, sel = "mouseover", true, "WARRIOR", { 1, 0, 0 }
+    UnitTokenFromGUID = function() return unit end
+    UnitIsPlayer = function() return isPlayer end
+    UnitClassBase = function() return class end
+    UnitSelectionColor = function() return sel[1], sel[2], sel[3] end
+    show({ type = T.Unit, guid = "Player-1" })
+    assert(sameColor(ring, { .78, .61, .43 }), "a player: class colour")
+    isPlayer = false
+    show({ type = T.Unit, guid = "Creature-1" })
+    assert(sameColor(ring, { 1, 0, 0 }), "a creature: selection colour")
+    sel = { S.secret("r"), S.secret("g"), S.secret("b") }
+    show({ type = T.Unit, guid = "Creature-1" })
+    assert(sameColor(ring, C.hairStrong), "secret colour: neutral")
+    sel = { 1, 0, 0 }
+    show({ type = T.Unit, guid = "Creature-1" })
+    isPlayer = S.secret("isplayer", "boolean")
+    show({ type = T.Unit, guid = "Creature-1" })
+    assert(sameColor(ring, C.hairStrong), "secret player flag: neutral, never tested")
+    isPlayer, class = true, S.secret("class", "string")
+    show({ type = T.Unit, guid = "Player-1" })
+    assert(sameColor(ring, C.hairStrong), "secret class: neutral, never a table key")
+    class, unit = "WARRIOR", S.secret("unit", "string")
+    show({ type = T.Unit, guid = "Player-1" })
+    assert(sameColor(ring, C.hairStrong), "secret unit token: neutral")
+    unit = "mouseover"
+    show({ type = T.Unit, guid = S.secret("guid", "string") })
+    assert(sameColor(ring, C.hairStrong), "secret guid: neutral")
+    assert(TS.lastError == nil, "no secret was used: " .. tostring(TS.lastError))
+    -- The colour goes with the hide (Blizzard styles the tooltip again there).
+    show({ type = T.Unit, guid = "Player-1" })
+    assert(sameColor(ring, { .78, .61, .43 }))
+    SharedTooltip_SetBackdropStyle(p, nil, false)
+    assert(sameColor(ring, C.hairStrong), "neutral again after the hide")
+    -- "Aus": never a colour.
+    o.edge = "off"
+    show({ type = T.Unit, guid = "Player-1" })
+    show({ type = T.Item, id = 100 })
+    assert(sameColor(ring, C.hairStrong), "edge colour off")
+    o.edge = "quiet"
+    UnitTokenFromGUID, UnitIsPlayer, UnitClassBase, UnitSelectionColor = old[1], old[2], old[3], old[4]
+    ITEM_QUALITY_COLORS = oldColors
+    assert(#tipWrites == 0 and #tipReads == 0, "nothing written, no line read: " .. table.concat(tipReads, ","))
+end)
+
+test("tooltips: fonts through Blizzard's three font objects, size and outline from the page", function()
+    local TS, Theme = ns.TooltipSkin, ns.Theme
+    local o = ns.Config:Get("tooltips")
+    local old = {}
+    for _, name in ipairs({ "GameTooltipHeaderText", "GameTooltipText", "GameTooltipTextSmall" }) do
+        old[name] = rawget(_G, name)
+        CreateFont(name)
+    end
+    o.font, o.size, o.outline = true, 12, "all"
+    TS.Fonts()
+    assert(GameTooltipText.font[1] == Theme.body and GameTooltipText.font[2] == 12, "text font, 12")
+    assert(GameTooltipHeaderText.font[1] == Theme.bodyBold and GameTooltipHeaderText.font[2] == 14, "head semibold, 14")
+    assert(GameTooltipHeaderText.font[1] ~= Theme.display, "never Anton")
+    assert(GameTooltipTextSmall.font[2] == 10, "small print 10")
+    assert(GameTooltipText.font[3] == Theme:Flags(""), "outline as everywhere")
+    o.size, o.outline = 15, "outline"
+    TS.Apply()
+    assert(GameTooltipText.font[2] == 15 and GameTooltipHeaderText.font[2] == 17 and GameTooltipTextSmall.font[2] == 13)
+    assert(GameTooltipText.font[3] == "OUTLINE", "outline from the shared list")
+    o.outline = "shadowthick"
+    TS.Apply()
+    assert(GameTooltipText.font[3] == "" and GameTooltipText.shadow[1] == 2, "thick shadow")
+    -- Off: the font objects are left as they are.
+    o.font, o.size = false, 18
+    TS.Apply()
+    assert(GameTooltipText.font[2] == 15, "font off: untouched")
+    o.font, o.size, o.outline = true, 12, "all"
+    for name, f in pairs(old) do _G[name] = f end
+end)
+
+test("tooltips: the unit's health bar as a trace in the plate, below it or off; no value read", function()
+    local TS, Theme = ns.TooltipSkin, ns.Theme
+    local o = ns.Config:Get("tooltips")
+    tipWrites, tipReads = {}, {}
+    TS.lastError = nil
+    o.bar = "track"
+    local p, w, _, barW = newTip()
+    TS.Style(p)
+    assert(barW.barTexture == Theme.bar, "BoroUI's flat texture")
+    assert(#barW.made == 1 and barW.made[1].texture == Theme.bar, "a dark track behind the fill")
+    assert(barW.h == 3 and #barW.points == 2, "a fine trace")
+    assert(barW.points[1][1] == "BOTTOMLEFT" and barW.points[1][3] == "BOTTOMLEFT" and barW.points[1][2] == p,
+        "inside the plate, at its bottom")
+    assert(barW.alpha == 1)
+    o.bar = "below"
+    TS.Apply()
+    assert(barW.points[1][1] == "TOPLEFT" and barW.points[1][3] == "BOTTOMLEFT" and barW.h == 4, "below the tooltip")
+    o.bar = "off"
+    TS.Apply()
+    assert(barW.alpha == 0, "off: invisible, Blizzard may show it as it likes")
+    o.bar = "track"
+    TS.Apply()
+    assert(barW.alpha == 1 and barW.h == 3 and #barW.made == 1, "back, one track")
+    assert(rawget(barW, "value") ~= nil and issecretvalue(barW.value), "the secret value is still Blizzard's")
+    assert(#tipWrites == 0, "field written: " .. table.concat(tipWrites, ","))
+    assert(#tipReads == 0, "bar or tooltip read: " .. table.concat(tipReads, ","))
+    assert(TS.lastError == nil, tostring(TS.lastError))
+    assert(TS._plates[GameTooltip] and TS._tracks[GameTooltipStatusBar], "GameTooltip and its bar styled at login")
+end)
+
+test("tooltips: place as Blizzard, at the mouse or fixed (mover Tooltip); unit tooltips hidden in combat", function()
+    local TS = ns.TooltipSkin
+    local P = TS.Place
+    local o = ns.Config:Get("tooltips")
+    tipWrites, tipReads = {}, {}
+    TS.lastError = nil
+    local real = GameTooltip
+    local p, w = newTip()
+    GameTooltip = p
+    -- As Blizzard: BoroUI does nothing after Blizzard's anchor.
+    o.anchor = "blizzard"
+    GameTooltip_SetDefaultAnchor(p, UIParent)
+    assert(w.owner[2] == "ANCHOR_NONE" and #w.points == 1 and w.points[1][2] == "GameTooltipDefaultContainer", "Blizzard's place")
+    -- Fixed: one point to BoroUI's own anchor, the corner away from the screen corner.
+    o.anchor = "fixed"
+    TS.Apply()
+    GameTooltip_SetDefaultAnchor(p, UIParent)
+    assert(#w.points == 1 and w.points[1][2] == P.anchor and w.points[1][1] == "BOTTOMRIGHT", "at the anchor")
+    assert(w.owner[2] == "ANCHOR_NONE", "the owner stays Blizzard's")
+    function P.anchor:GetCenter() return 100, 900 end
+    local oldSize = rawget(UIParent, "GetSize")
+    function UIParent:GetSize() return 1600, 1000 end
+    GameTooltip_SetDefaultAnchor(p, UIParent)
+    assert(w.points[1][1] == "TOPLEFT" and w.points[1][3] == "TOPLEFT", "top left of the screen: grows down and right")
+    P.anchor.GetCenter = nil
+    UIParent.GetSize = oldSize
+    -- The handle in the move mode exists only for the fixed place; its page is "tooltips".
+    assert(ns.Mover.PageOf("Tooltip") == "tooltips" and ns.QuickSettings.PageOf("Tooltip") == "tooltips")
+    assert(ns.TooltipsPage.AreaOf("Tooltip") == "place" and ns.MoverGroups.Of("Tooltip") == "other")
+    ns.Mover:SetUnlocked(true)
+    local handle = ns.Mover._overlay("Tooltip")
+    assert(handle and handle:IsShown(), "handle while fixed")
+    o.anchor = "mouse"
+    TS.Apply()
+    assert(not ns.Mover._overlay("Tooltip"):IsShown(), "no handle at the mouse")
+    ns.Mover:SetUnlocked(false)
+    -- Mouse: the engine's cursor anchor with the gap; no point set by BoroUI.
+    o.mouseGap = 12
+    GameTooltip_SetDefaultAnchor(p, UIParent)
+    assert(w.owner[1] == UIParent and w.owner[2] == "ANCHOR_CURSOR_RIGHT" and w.owner[3] == 12 and w.owner[4] == -12, "at the mouse")
+    o.mouseGap = 30
+    local parent, parentTouched = forbiddenObject()
+    GameTooltip_SetDefaultAnchor(p, parent)
+    assert(w.owner[1] == UIParent and w.owner[3] == 30 and #parentTouched == 0, "a forbidden owner is replaced")
+    -- Only GameTooltip: another tooltip keeps Blizzard's place.
+    local other, ow = newTip()
+    GameTooltip_SetDefaultAnchor(other, UIParent)
+    assert(ow.owner[2] == "ANCHOR_NONE" and ow.points[1][2] == "GameTooltipDefaultContainer", "other tooltips untouched")
+
+    -- In combat: Blizzard's own pre call for unit tooltips ends the processing.
+    local T = Enum.TooltipDataType
+    local unit = { plainType = T.Unit, type = T.Unit }
+    o.combatHide = false
+    S.inCombat = true
+    local pre = #S.tip.pre
+    assert(S.tipData(p, unit), "off: shown in combat")
+    o.combatHide = true
+    TS.Apply()
+    TS.Apply()
+    assert(#S.tip.pre == pre + 1 and S.tip.pre[#S.tip.pre][1] == T.Unit, "one pre call, for units, once the option is on")
+    assert(not S.tipData(p, unit), "hidden in combat")
+    assert(S.tipData(other, unit), "only GameTooltip")
+    assert(S.tipData(p, { plainType = T.Item, type = T.Item, id = 1 }), "items stay")
+    assert(S.tipData(p, { plainType = T.Spell, type = T.Spell, id = 1 }), "spells stay")
+    S.shift = true
+    assert(S.tipData(p, unit), "Shift shows it")
+    S.shift = false
+    S.inCombat = false
+    assert(S.tipData(p, unit), "out of combat: shown")
+    o.combatHide, o.anchor, o.mouseGap = false, "blizzard", 12
+    TS.Apply()
+    GameTooltip = real
+    assert(#tipWrites == 0 and #tipReads == 0 and TS.lastError == nil,
+        "nothing written or read: " .. table.concat(tipWrites, ",") .. table.concat(tipReads, ",") .. tostring(TS.lastError))
+end)
+
+test("tooltips: comparison and clicked-link tooltips in the same plate; scale; the page and its search", function()
+    local TS, Theme = ns.TooltipSkin, ns.Theme
+    local o = ns.Config:Get("tooltips")
+    -- Styled at login from the names (wowstub.lua).
+    for _, name in ipairs({ "GameTooltip", "ShoppingTooltip1", "ItemRefTooltip" }) do
+        assert(TS._plates[_G[name]] and _G[name].NineSlice.alpha == 0, name .. " styled")
+    end
+    local header = ShoppingTooltip1.CompareHeader
+    assert(header.art.alpha == 0, "Blizzard's label art gone")
+    local close = ItemRefTooltip.CloseButton
+    assert(close:GetNormalTexture().alpha == 0 and close:GetPushedTexture().alpha == 0, "close button as the quiet ×")
+    assert(#close.hooks == 0 and not next(close.scripts), "without a hook or script")
+    assert(#close.points == 1 and close.points[1][2] == ItemRefTooltip, "once into the plate's corner")
+    -- A comparison tooltip made later comes through the global hook, with its label.
+    tipWrites, tipReads = {}, {}
+    local label = CreateFrame("Frame")
+    label.art = S.newWidget()
+    function label.art:IsObjectType(kind) return kind == "Texture" end
+    function label:GetNumRegions() return 1 end
+    function label:GetRegions() return self.art end
+    local made, create = 0, label.CreateTexture
+    function label:CreateTexture(...) made = made + 1 return create(self, ...) end
+    local p, w = newTip({ CompareHeader = label })
+    SharedTooltip_SetBackdropStyle(p, nil, false)
+    SharedTooltip_SetBackdropStyle(p, nil, false)
+    assert(#w.made == 3 and w.made[1].texture == Theme.shape[9].fill, "the same plate")
+    assert(label.art.alpha == 0 and made >= 1, "label on a small plate")
+    local n = made
+    SharedTooltip_SetBackdropStyle(p, nil, false)
+    assert(made == n, "one plate for the label")
+    assert(#tipWrites == 0 and #tipReads == 0)
+    -- Scale: the free-standing tooltips only, untouched while the setting is 1.
+    assert(rawget(GameTooltip, "scale") == nil and rawget(ItemRefTooltip, "scale") == nil, "scale 1: not touched")
+    o.scale = 1.2
+    TS.Apply()
+    assert(GameTooltip.scale == 1.2 and ShoppingTooltip1.scale == 1.2 and ItemRefTooltip.scale == 1.2, "scaled")
+    assert(rawget(w, "scale") == nil, "another tooltip keeps its scale")
+    o.scale = 1
+    TS.Apply()
+    assert(GameTooltip.scale == 1, "and back")
+    -- The page: in "Fenster und Blizzard", with the skin's switch in the head; the search finds it.
+    local St = ns.Settings
+    St:Open("tooltips", "place")
+    local f = St.Page("tooltips")
+    assert(f and f.switch and f.tiles.move, "head with the skin's switch and the move tile")
+    local group
+    for _, pg in ipairs(St.PAGES) do if pg[1] == "tooltips" then group = pg.group end end
+    assert(group and ns.L(group.label or group.header or group[1] or "") ~= nil)
+    local where = {}
+    for _, e in ipairs(St.BuildIndex()) do if not e.isPage then where[e.text] = where[e.text] or e.key end end
+    for _, german in ipairs({ "Farbe am Rand", "Größe der Tooltips", "Abstand zur Maus", "Tooltips im BoroUI-Look",
+        "Tooltips von Einheiten im Kampf ausblenden (Umschalt zeigt sie)", "Tooltip-Platz setzen" }) do
+        assert(where[ns.L(german)] == "tooltips", german .. " found on " .. tostring(where[ns.L(german)]))
+    end
+    -- The skin's switch stays in the list on "Fenster und Skins" (no page link instead of it).
+    assert(ns.SkinLabels.skins.Tooltips and ns.SkinLabels.skins.Tooltips.page == nil, "switch stays in the skins list")
+    BorometerSettings:Hide()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
