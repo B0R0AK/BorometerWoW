@@ -80,9 +80,8 @@ local function apply(b, rec)
     else
         local map = ns.Theme:DispelColorMap(1)
         for _, t in ipairs(rec.edges) do
-            -- BoroUI's type colours (Theme.dispel); a debuff without a type gets the red edge.
-            pcall(b.AddDispelTypeTexture, b, t, { style = S.PreserveAsset, showWithoutDispelType = true,
-                customDispelColorMap = map })
+            -- BoroUI's type colours (Theme.dispel); a debuff without a type gets no edge.
+            pcall(b.AddDispelTypeTexture, b, t, { style = S.PreserveAsset, customDispelColorMap = map })
         end
     end
 end

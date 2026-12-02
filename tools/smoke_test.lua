@@ -7653,7 +7653,7 @@ test("dispel type look: Blizzard's border with icon on the group debuffs", funct
     ns.DispelLook.RefreshAll()
     assert(b.displayOptions.dispel.style == Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset, "back to edges")
     local dm = b.displayOptions.dispel.customDispelColorMap
-    assert(dm and dm.Curse and dm.Curse.b == 1 and dm.Curse.r == 0.6 and b.displayOptions.dispel.showWithoutDispelType == true,
+    assert(dm and dm.Curse and dm.Curse.b == 1 and dm.Curse.r == 0.6 and not b.displayOptions.dispel.showWithoutDispelType,
         "edges in BoroUI's type colours")
 end)
 
@@ -8776,7 +8776,7 @@ test("unit frames phase A: plain test before compare, dispel colours without Deb
     end
     assert(map.None.a == 0, "a debuff without a type does not colour the frame")
     local em = ns.Theme:DispelColorMap(1)
-    assert(em.None.r == 0.8 and em.None.g == 0 and em.None.b == 0 and em.None.a == 1, "other debuffs: red edge")
+    assert(em.None.a == 0 and em.Bleed.r == 0.8 and em.Bleed.a == 1, "red only for bleeds, nothing without a type")
     AuraUtil = oldAU
     -- "Only" lists: buffs only on friendly, debuffs only on hostile units, decided at run time.
     local oldFriend = UnitIsFriend

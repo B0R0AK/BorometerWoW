@@ -42,7 +42,7 @@ local function dispelColor(name)
 end
 
 local function washColors()
-    return ns.Theme:DispelColorMap(washAlpha(), 0) or {}
+    return ns.Theme:DispelColorMap(washAlpha()) or {}
 end
 
 -- Each holder keeps its own buttons (holder.buttons: button -> its edge textures; code review
