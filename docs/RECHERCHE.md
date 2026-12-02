@@ -306,6 +306,23 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 - Klassenressourcen, Totems, `PlayerFrame` selbst (dessen Ereignisse sind schon seit 30.11.2026 aus).
 - Quest-Tracker: baut bei jedem gebündelten `QUEST_LOG_UPDATE` (0,1 s) die ganze Liste neu. Ob das im Kampf ins Gewicht fällt, zeigt `/boro perf` („Tracker-Layout“); ein Umbau auf „nur bei geänderten Daten“ wäre ein eigenes Vorhaben.
 
+## Erfahrungsbalken: Quest-EP, Textbaukasten, Sitzung, Meldung (02.12.2026): belegt und im Spiel prüfen
+
+**Belegt im Forever-Quelltext (1.60.1)**
+- `QuestLogDocumentation.lua`: `C_QuestLog.GetNumQuestLogEntries()` → `numShownEntries, numQuests`; `GetInfo(questLogIndex)` → `QuestInfo` mit `questID`, `isHeader`, `isHidden`, `isBounty`, `isTask`; `IsComplete(questID)`, `ReadyForTurnIn(questID)` (Rückgabe darf nil sein); Ereignisse `QUEST_LOG_UPDATE` (UniqueEvent) und `QUEST_TURNED_IN` (`questID`, `xpReward`, `moneyReward`). `UnitDocumentation.lua`: `UnitXP`, `UnitXPMax`, `PLAYER_XP_UPDATE`; `PlayerScriptDocumentation.lua`: `GetXPExhaustion`.
+- `GetQuestLogRewardXP(questID)` steht nicht in der API-Doku, wird aber vom Mainline-Code genutzt, den Forever lädt: `Blizzard_FrameXMLUtil/Mainline/QuestUtils.lua` (`local totalXp, baseXp = GetQuestLogRewardXP(questID)`), `Blizzard_FrameXML/Mainline/AlertFrames.lua`, `Blizzard_ObjectiveTracker/Blizzard_BonusObjectiveTracker.lua`; `QuestInfo.lua` für Forever ist `[Family]` = Mainline (`Blizzard_UIPanels_Game.toc`), der Vanilla-Zweig mit `xp = 0; -- GetQuestLogRewardXP()` gilt dort nicht. `HaveQuestRewardData` und `C_TaskQuest.RequestPreloadRewardData` wie in `Mainline/WorldMapFrame.lua`.
+
+**Offen / im Spiel prüfen** (Annahmen)
+1. `GetQuestLogRewardXP(questID)` liefert in Forever für normale Quests im Log die echte Erfahrung (nicht 0) und dieselbe Zahl, die Blizzards Questlog zeigt; auch für fertige Quests, bevor das Questgeber-Fenster offen war.
+2. `ReadyForTurnIn` bzw. `IsComplete` sind für fertige Quests wahr, auch für solche mit Gegenstandszielen; fertige Auto-Complete-Quests zählen; gescheiterte Quests zählen nicht.
+3. Abschnitte im Balken: Bronze (fertige Quests) ist neben der Füllung und dem kühlen Erholt-Ton klar zu unterscheiden, auch mit Farbe „Klasse“ und „Klassisch“; die Bernstein-Marke steht am Ende der Quest-EP; „Alle Quests“ ist leiser, aber sichtbar. Teilstriche liegen über allen Abschnitten.
+4. Nach Abgabe: Tooltip-Zeile „Nach Abgabe“ stimmt mit der Stufe nach der Abgabe überein, auch wenn die Summe über die Stufe reicht; nach der Abgabe verschwindet der Abschnitt (0,5 s später) und der Balken springt um genau die Quest-EP.
+5. Drosselung: Beim Questen (viele `QUEST_LOG_UPDATE`) kein Ruckeln; `/boro perf` zeigt den Balken unauffällig.
+6. Sitzung: Erfahrung pro Stunde und Zeit bis zur Stufe sind plausibel; Stufenaufstieg zählt richtig; Rechtsklick auf den Balken öffnet das Menü (nicht im Verschiebemodus), „Sitzung zurücksetzen“ wirkt.
+7. Meldung „+1.250“: steigt dezent vom Balkenende auf und blendet aus; mehrere Gewinne kurz hintereinander zählen zusammen; am oberen Bildschirmrand fällt sie nach unten; im Kampf mit „Im Kampf ausblenden“ nichts übrig; bleibt nach einem Verstecken des Balkens mitten im Lauf nicht stehen (`OnStop`).
+8. Textbaukasten: eigene Vorlage im Feld (bis 120 Zeichen) wirkt beim Tippen; Prozentzahl in Anton gut lesbar bei 12–14 px; englische Platzhalter im englischen Client.
+9. Mit erzwungenen Beschränkungen (`/console addonCombatRestrictionsForced 1`): kein Fehler, falls XP oder Quest-Felder geheim werden.
+
 ## Minimap als eine Karte (02.12.2026): im Spiel prüfen
 | # | Frage | Wie prüfen |
 |---|---|---|
