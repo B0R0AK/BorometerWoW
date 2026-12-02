@@ -64,6 +64,12 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     -- Threat (wish 01.12.2026, "Aggro auf Einheitenfenster sehen"): a coloured edge in Blizzard's
     -- threat colours (yellow, orange, red).
     threat = true,
+    -- Phase A (wishes 02.12.2026, Status.lua and ClassPower.lua): tooltip on mouse over (also in
+    -- combat), "Tot"/"Geist" instead of health, symbols for resurrection, summon and phase, a light
+    -- edge on the current target and a hover edge (party, boss), Blizzard's class resources and
+    -- totems under (or above) the player frame.
+    tooltip = true, tooltipCombat = true, statusText = true, statusIcons = true, targetBorder = true, hover = true,
+    classPower = true, classPowerPos = "below",
     -- Cast bars (wish 30.11.2026), Modules/OwnFrames/CastBar.lua.
     cast = { player = true, target = true, focus = true, height = 14, icon = true, name = true, time = true,
         hideBlizzardPlayer = true },
@@ -222,6 +228,9 @@ local function updateHealth(f)
             text = string.format("%s · %.0f\194\160%%", value, pct)
         end
     end
+    -- Dead or ghost (Status.lua) instead of the health; offline above everything.
+    local status = M.StatusText and M.StatusText(f)
+    if status then text = status end
     if f.offline then text = L("Offline") end
     f.hpText:SetText(text)
     if M.UpdateTexts then M.UpdateTexts(f, "health") end
@@ -336,6 +345,7 @@ local function updateAll(f)
     if M.UpdateAuraElements then M.UpdateAuraElements(f) end
     if M.UpdatePrivate then M.UpdatePrivate(f) end
     if M.DispelGlow and M.DispelGlow.Refresh then M.DispelGlow.Refresh(f) end
+    if M.UpdateStatus then M.UpdateStatus(f) end
     updateState(f)
 end
 
@@ -618,6 +628,7 @@ local function layout(f)
     if M.LayoutAuraElements then M.LayoutAuraElements(f, o) end
     if M.LayoutPrivate then M.LayoutPrivate(f, o) end
     if M.LayoutIcons then M.LayoutIcons(f, o) end
+    if M.LayoutStatus then M.LayoutStatus(f, o) end
 end
 
 -- (Symbols are placed by Icons.lua after the texts.)
@@ -808,6 +819,8 @@ local function build(u)
     end
     -- Symbols (role, leader, raid target, ready check, combat, resting): Icons.lua.
     if M.BuildIcons then M.BuildIcons(f, text) end
+    -- Status symbol, target and hover edges, tooltip: Status.lua.
+    if M.BuildStatus then M.BuildStatus(f, text) end
     -- More texts (text1..text3, content chosen in the designer): Texts.lua.
     if M.BuildTexts then M.BuildTexts(f, text) end
     -- More bars (second power, buff timer): Bars.lua.
@@ -849,6 +862,7 @@ local function build(u)
     f:RegisterUnitEvent("UNIT_CONNECTION", u.unit)
     f:RegisterUnitEvent("UNIT_IN_RANGE_UPDATE", u.unit)
     f:RegisterUnitEvent("UNIT_FLAGS", u.unit)
+    f:RegisterUnitEvent("UNIT_PHASE", u.unit)
     if u.key == "target" or u.key == "focus" then
         f.auraHolder = CreateFrame("Frame", nil, f)
         f.auraHolder:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -3)
@@ -864,9 +878,11 @@ local function build(u)
         elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then updatePower(self)
         elseif event == "UNIT_IN_RANGE_UPDATE" then updateState(self)
         -- Combat flag and the like (02.12.2026: the combat symbol waited for the next full update).
-        elseif event == "UNIT_FLAGS" then
+        elseif event == "UNIT_FLAGS" or event == "UNIT_PHASE" then
             if M.UpdateIcons then M.UpdateIcons(self) end
             if M.UpdateStatus then M.UpdateStatus(self) end
+            -- Released as a ghost: the health text says so.
+            if event == "UNIT_FLAGS" then updateHealth(self) end
         else updateAll(self) end
     end)
     f:HookScript("OnShow", updateAll)
@@ -904,6 +920,8 @@ local function disableBlizzard()
     if ns.Skin.IsWidget(PlayerFrame) then
         PlayerFrame:UnregisterAllEvents()
         PlayerFrame:SetParent(hidden)
+        -- Blizzard's class resources and totems come back under BoroUI's player frame (ClassPower.lua).
+        if M.ClassPower and frames.player then M.ClassPower.Adopt(frames.player, hidden) end
     end
     -- Blizzard's party and boss frames, when Borometer shows its own (raid-style party frames
     -- are Blizzard's raid frames and stay).
@@ -951,6 +969,7 @@ function M:Apply()
         if M.DispelGlow then M.DispelGlow.Apply() end
         -- Party auras step aside where the designer has its own aura element.
         if M.GroupAuras then M.GroupAuras.Apply() end
+        if M.ClassPower then M.ClassPower.Place() end
     end)
 end
 

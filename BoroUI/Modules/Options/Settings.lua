@@ -807,10 +807,34 @@ local function buildOwnFrames()
     s.check("Am Fokus zeigen", ag("focus"), as("focus"), apply)
     s.row("Symbolgröße", UI.Stepper(f, ag("size"), as("size"), 14, 40, 1, px, apply))
 
+    -- Phase A (02.12.2026): tooltip, state of the unit, target and hover edges (Status.lua).
+    s.section("Tooltip und Zustand", "Tooltip beim Überfahren, Tot und Geist, Wiederbelebung, Beschwörung, Phase, Ziel-Rahmen")
+    local function og0(k) return cfgGet("ownframes", k) end
+    local function os0(k) return cfgSet("ownframes", k) end
+    s.check("Tooltip beim Überfahren", og0("tooltip"), os0("tooltip"), apply)
+    s.check("Tooltip im Kampf", og0("tooltipCombat"), os0("tooltipCombat"), apply)
+    s.check("„Tot“ und „Geist“ statt Leben", og0("statusText"), os0("statusText"), apply)
+    s.check("Symbole für Wiederbelebung, Beschwörung und andere Phase (Gruppe, Ziel, Fokus)", og0("statusIcons"),
+        os0("statusIcons"), apply)
+    s.check("Aktuelles Ziel in Gruppe und Boss hell umranden", og0("targetBorder"), os0("targetBorder"), apply)
+    s.check("Gruppe und Boss beim Überfahren hervorheben", og0("hover"), os0("hover"), apply)
+
+    -- Blizzard's class resources and totems under BoroUI's player frame (ClassPower.lua).
+    s.section("Klassenressourcen", "Blizzards Leisten (Combopunkte, Runen, Heilige Kraft, Totems …) am Spielerfenster")
+    local function cpApply() if OF.ClassPower then OF.ClassPower.Apply() end s.refresh() end
+    s.check("Klassenressourcen und Totems zeigen", og0("classPower"), os0("classPower"), cpApply)
+    s.row("Ort", UI.Choice(f, { { "below", "Unter dem Spielerfenster" }, { "above", "Über dem Spielerfenster" } },
+        og0("classPowerPos"), os0("classPowerPos"), cpApply))
+
     s.section("Zauberleiste", "Unter dem Fenster; Zauber anderer laufen über Blizzards Zeitobjekte, auch im Kampf")
     local function cg(k) return function() return ns.Config:Get("ownframes").cast[k] end end
     local function cs(k) return function(v) ns.Config:Get("ownframes").cast[k] = v end end
-    local function castApply() if ns.CastBarModule then ns.CastBarModule:Apply() end s.refresh() end
+    local function castApply()
+        if ns.CastBarModule then ns.CastBarModule:Apply() end
+        -- The class resources sit under the player's cast bar when it is on.
+        if OF.ClassPower then OF.ClassPower.Apply() end
+        s.refresh()
+    end
     s.check("Spieler", cg("player"), cs("player"), castApply)
     s.check("Ziel", cg("target"), cs("target"), castApply)
     s.check("Fokus", cg("focus"), cs("focus"), castApply)

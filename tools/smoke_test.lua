@@ -3690,6 +3690,137 @@ test("unit frames phase A: plain test before compare, dispel colours without Deb
     assert(ns.Config:Get("ownframes").auras.perRow == nil or true, "dead aura options gone from the defaults")
 end)
 
+test("unit frames phase A: tooltip, dead and ghost, status symbols, target and hover edges", function()
+    local OF = ns.OwnFramesModule
+    local o = ns.Config:Get("ownframes")
+    -- Tooltip on mouse over, in combat only when wanted.
+    local f = BorometerUnit_player
+    local shownFor, hid = nil, 0
+    local oldSet, oldHide = GameTooltip.SetUnit, GameTooltip.Hide
+    GameTooltip.SetUnit = function(_, u) shownFor = u end
+    GameTooltip.Hide = function() hid = hid + 1 end
+    OF._statusEnter(f)
+    assert(shownFor == "player", "tooltip for the frame's unit")
+    OF._statusLeave(f)
+    assert(hid == 1, "hidden on leave")
+    shownFor = nil
+    S.inCombat = true
+    o.tooltipCombat = false
+    OF._statusEnter(f)
+    assert(shownFor == nil, "no tooltip in combat when switched off")
+    o.tooltipCombat = true
+    OF._statusEnter(f)
+    assert(shownFor == "player", "tooltip in combat when on")
+    S.inCombat = false
+    OF._statusLeave(f)
+    o.tooltip = false
+    shownFor = nil
+    OF._statusEnter(f)
+    assert(shownFor == nil, "tooltip off")
+    o.tooltip = true
+    GameTooltip.SetUnit, GameTooltip.Hide = oldSet, oldHide
+    -- Dead and ghost instead of the health text; a secret answer leaves the text alone.
+    local p = OF.GetFrame("party1")
+    local before = S.unitExists
+    S.unitExists = { party1 = true, target = true }
+    S.dead = true
+    p:GetScript("OnEvent")(p, "UNIT_HEALTH", "party1")
+    assert(p.hpText:GetText() == ns.L("Tot"), "dead")
+    UnitIsGhost = function() return true end
+    p:GetScript("OnEvent")(p, "UNIT_FLAGS", "party1")
+    assert(p.hpText:GetText() == ns.L("Geist"), "ghost after release")
+    UnitIsGhost = nil
+    S.dead = "secret"
+    p:GetScript("OnEvent")(p, "UNIT_HEALTH", "party1")
+    assert(p.hpText:GetText() ~= ns.L("Tot"), "secret death not compared")
+    S.dead = nil
+    -- Status symbol: summon first, then resurrection, then phase; secret booleans to the engine.
+    C_IncomingSummon = { HasIncomingSummon = function() return true end, IncomingSummonStatus = function() return 2 end }
+    Enum.SummonStatus = Enum.SummonStatus or { None = 0, Pending = 1, Accepted = 2, Declined = 3 }
+    OF.UpdateStatus(p)
+    assert(p.statusIcon.atlas == "RaidFrame-Icon-SummonAccepted" and p.statusIcon:GetAlpha() == 1, "summon accepted")
+    C_IncomingSummon = nil
+    UnitHasIncomingResurrection = function() return S.secret("res", "boolean") end
+    OF.UpdateStatus(p)
+    assert(p.statusIcon.atlas == "RaidFrame-Icon-Rez" and p.statusIcon.alphaBool, "secret resurrection through the engine")
+    UnitHasIncomingResurrection = function() return false end
+    UnitPhaseReason = function() return 2 end
+    OF.UpdateStatus(p)
+    assert(p.statusIcon.atlas == "RaidFrame-Icon-Phasing" and p.statusIcon:GetAlpha() == 1, "other phase")
+    UnitPhaseReason = nil
+    OF.UpdateStatus(p)
+    assert(p.statusIcon:GetAlpha() == 0, "nothing to show")
+    o.statusIcons = false
+    UnitPhaseReason = function() return 2 end
+    OF.UpdateStatus(p)
+    assert(p.statusIcon:GetAlpha() == 0, "symbols off")
+    o.statusIcons = true
+    UnitPhaseReason, UnitHasIncomingResurrection = nil, nil
+    -- Target edge on the party and boss rows; a secret answer goes to the engine.
+    assert(p.targetRing and p.hoverRing and not BorometerUnit_player.targetRing, "edges on group and boss only")
+    UnitIsUnit = function() return true end
+    S.fire("PLAYER_TARGET_CHANGED")
+    assert(p.targetRing:GetAlpha() == 1, "target edge on")
+    UnitIsUnit = function() return S.secret("isunit", "boolean") end
+    OF.UpdateStatus(p)
+    assert(p.targetRing.alphaBool and issecretvalue(p.targetRing.alphaBool[1]), "secret: alpha from the boolean")
+    o.targetBorder = false
+    OF.UpdateStatus(p)
+    assert(p.targetRing:GetAlpha() == 0, "target edge off")
+    o.targetBorder = true
+    UnitIsUnit = nil
+    -- Hover edge.
+    OF._statusEnter(p)
+    assert(p.hoverRing:IsShown(), "hover edge shown")
+    OF._statusLeave(p)
+    assert(not p.hoverRing:IsShown(), "hover edge hidden")
+    S.unitExists = before
+end)
+
+test("unit frames phase A: Blizzard's class resources and totems move under BoroUI's player frame", function()
+    local OF = ns.OwnFramesModule
+    local CP = OF.ClassPower
+    local hiddenParent = CreateFrame("Frame")
+    hiddenParent:Hide()
+    local oldPlayer, oldPet = PlayerFrame, PetFrame
+    PlayerFrame = CreateFrame("Frame")
+    PlayerBottomManagedFrameContainer = CreateFrame("Frame", nil, PlayerFrame)
+    local c = PlayerBottomManagedFrameContainer
+    c.BottomManagedLayoutContainer = CreateFrame("Frame", nil, c)
+    local layouts = 0
+    function c:Layout() layouts = layouts + 1 end
+    function c:UpdateFrame(frame) frame:SetParent(self) self:Layout() end
+    PetFrame = CreateFrame("Button", nil, c)
+    local rune = CreateFrame("Frame", "RuneFrame", c)
+    CP.Adopt(BorometerUnit_player, hiddenParent)
+    local holder = CP._state()
+    assert(holder and c:GetParent() == holder, "container moved into BoroUI's holder")
+    assert(holder:GetParent() == BorometerUnit_player, "holder on the player frame")
+    assert(PetFrame:GetParent() == hiddenParent, "Blizzard's pet frame out of the container")
+    assert(rune:GetParent() == c, "the bars stay in Blizzard's container")
+    local pt = c.points[#c.points]
+    assert(pt[1] == "TOP" and pt[2] == holder, "container under the holder")
+    -- Blizzard anchors it back to its player frame: the hook puts it under BoroUI's again.
+    c:SetPoint("TOP", PlayerFrame, "BOTTOM", 30, 25)
+    pt = c.points[#c.points]
+    assert(pt[2] == holder, "re-anchored after Blizzard's SetPoint")
+    -- Edit Mode puts the pet frame back: out again.
+    c:UpdateFrame(PetFrame)
+    assert(PetFrame:GetParent() == hiddenParent, "pet frame out again")
+    -- Above the frame, and off.
+    local o = ns.Config:Get("ownframes")
+    o.classPowerPos = "above"
+    CP.Apply()
+    assert(holder.points[1][1] == "BOTTOM" and holder.points[1][3] == "TOP", "above the player frame")
+    o.classPower = false
+    CP.Apply()
+    assert(not holder:IsShown(), "off: hidden")
+    o.classPower, o.classPowerPos = true, "below"
+    CP.Apply()
+    assert(holder:IsShown() and holder.points[1][1] == "TOP", "back below")
+    PlayerFrame, PetFrame, RuneFrame, PlayerBottomManagedFrameContainer = oldPlayer, oldPet, nil, nil
+end)
+
 test("choosing a base profile again puts its frames back on the role's places", function()
     local W = ns.Welcome
     local saved = ns.Config:ProfileName()
