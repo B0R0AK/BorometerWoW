@@ -158,6 +158,7 @@ Modules\Minimap\TrayList.lua
 Modules\Minimap\Tray.lua
 Modules\Minimap\Takeover.lua
 Modules\Minimap\Look.lua
+Modules\Minimap\ShapeArt.lua
 Modules\Minimap\Slots.lua
 Modules\Minimap\Pins.lua
 Modules\Minimap\Visibility.lua

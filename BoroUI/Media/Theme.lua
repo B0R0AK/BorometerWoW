@@ -116,6 +116,12 @@ Theme.minimapShape = {
     -- Added 01.12.2026 (wish: better ultrawide maps): 2:1 and 21:9.
     ["21"] = { mask = MEDIA .. "mask21.tga", keep = 0.5 },
     ["219"] = { mask = MEDIA .. "mask219.tga", keep = 110 / 256 },
+    -- Added 02.12.2026 (Paket 3, tools/gen-masks.py): round and the rounded square. `fill` and
+    -- `ring` are the same outline for the pitch under the map, its hairline and the round card.
+    round = { mask = MEDIA .. "maskround.tga", keep = 1, round = true,
+        fill = MEDIA .. "maskround.tga", ring = MEDIA .. "ringround.tga" },
+    rounded = { mask = MEDIA .. "maskrounded.tga", keep = 1,
+        fill = MEDIA .. "maskrounded.tga", ring = MEDIA .. "ringrounded.tga" },
 }
 
 -- Applies a type role to a FontString: font, size, ink, contour and the dark shadow every text has.

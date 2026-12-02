@@ -24,7 +24,7 @@ ns.Config:Register("minimap", {
     coords = false,
     trayColumns = 5, traySize = 30,
     takeover = true, mapSize = 220, mapScale = 1,   -- Borometer's own minimap frame (Takeover.lua)
-    shape = "square",  -- square | 43 | 169 | 21 | 219
+    shape = "square",  -- square | rounded | round | 43 | 169 | 21 | 219 (rounded, round: Paket 3)
     shapeMode = "mask", -- only mask; "size" was removed after the test (see sizeMode)
     show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true,
         diel = true, landing = true, event = true },
@@ -123,15 +123,17 @@ function M.AnchorHead()
     if not border then return end
     local rim = MLook.Rim()
     local below = ns.Config:Get("minimap").headPos == "bottom"
+    -- Round map: the bands stand clear of the circle (Look.BandGap).
+    local gap = MLook.BandGap()
     -- A band under the map (true) or above it; the foot bar takes the side the head leaves.
     local function put(f, under)
         f:ClearAllPoints()
         if under then
-            f:SetPoint("TOPLEFT", border, "BOTTOMLEFT", rim, rim - 1)
-            f:SetPoint("TOPRIGHT", border, "BOTTOMRIGHT", -rim, rim - 1)
+            f:SetPoint("TOPLEFT", border, "BOTTOMLEFT", rim, rim - 1 - gap)
+            f:SetPoint("TOPRIGHT", border, "BOTTOMRIGHT", -rim, rim - 1 - gap)
         else
-            f:SetPoint("BOTTOMLEFT", border, "TOPLEFT", rim, -rim + 1)
-            f:SetPoint("BOTTOMRIGHT", border, "TOPRIGHT", -rim, -rim + 1)
+            f:SetPoint("BOTTOMLEFT", border, "TOPLEFT", rim, -rim + 1 + gap)
+            f:SetPoint("BOTTOMRIGHT", border, "TOPRIGHT", -rim, -rim + 1 + gap)
         end
     end
     if head then put(head, below) end
@@ -178,7 +180,7 @@ function M.EnsureFoot()
     return foot
 end
 -- Height the bands take above or below the map (with their one-pixel seam).
-local function bandExtra(f) return f and f:IsShown() and HEAD() + 1 or 0 end
+local function bandExtra(f) return f and f:IsShown() and HEAD() + 1 + MLook.BandGap() or 0 end
 
 -- Head band: [tracking] Zone name ........ clock [compartment] [calendar]. These frames are
 -- children of MinimapCluster (an Edit Mode system) but not the system itself; Blizzard re-anchors
@@ -201,7 +203,9 @@ local function placeDiel()
     local diel = MinimapCluster and MinimapCluster.DielFrame
     if not Skin.IsWidget(diel) or not border then return end
     diel:ClearAllPoints()
-    diel:SetPoint("CENTER", border, "TOPRIGHT", -20, -20)
+    -- Round map: on the circle, not in the square's corner (Look.CornerCenter).
+    local d = MLook.CornerCenter(20, 12)
+    diel:SetPoint("CENTER", border, "TOPRIGHT", -d, -d)
 end
 
 -- Zoom buttons: Blizzard anchors them to the square's bottom right; on wide shapes that is in the
@@ -218,7 +222,8 @@ local function placeZygor()
         if zygorBusy then return end
         zygorBusy = true
         icon:ClearAllPoints()
-        icon:SetPoint("BOTTOMLEFT", border, "BOTTOMLEFT", 6, 6)
+        local d = MLook.Corner(6, 28)
+        icon:SetPoint("BOTTOMLEFT", border, "BOTTOMLEFT", d, d)
         zygorBusy = false
     end
     if not M.zygorHooked then
@@ -248,6 +253,7 @@ local function placeZoom()
     local zin, zout = Minimap.ZoomIn, Minimap.ZoomOut
     local k = MLook.SlotSize() / 17   -- Blizzard's buttons are 17 wide
     local inset = (MLook.Rim() + 5) / math.max(0.1, Minimap:GetScale() or 1)
+    inset = MLook.Corner(inset, MLook.SlotSize() * 1.5)  -- round map: inside the circle
     if Skin.IsWidget(zout) then
         if zout.SetScale then zout:SetScale(k) end
         zout:ClearAllPoints()
@@ -489,7 +495,7 @@ local function layoutHead()
         local ind = cluster and cluster.IndicatorFrame
         if Skin.IsWidget(ind) then
             local c = o.indicatorPos or "TOPLEFT"
-            local inset = MLook.Rim() + 6
+            local inset = MLook.Corner(MLook.Rim() + 6, MLook.SlotSize())
             ind:ClearAllPoints()
             -- The corner of the visible card (border), not of the square map: on the wide map the
             -- square's top corner lies in the head band (tested 01.12.2026: the mail icon sat next
@@ -800,8 +806,9 @@ function M:OnEnable()
     if ns.Config:Get("minimap").tray and ns.MinimapTray then ns.MinimapTray:Start(M.card or border) end
     -- Minimap button libraries (LibDBIcon and others) ask this global for the shape.
     -- It is the one documented exception to "no globals", and we never overwrite another addon's.
+    -- The round shape answers "ROUND" (Paket 3), every other "SQUARE".
     if ns.Config:Get("minimap").square and not GetMinimapShape then
-        GetMinimapShape = function() return "SQUARE" end
+        GetMinimapShape = function() return MLook.Round() and "ROUND" or "SQUARE" end
     end
 end
 

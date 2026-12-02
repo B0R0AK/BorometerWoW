@@ -1,16 +1,14 @@
 local _, ns = ...
 local L = ns.L
 
--- Addon pins on a wide minimap (taken out of Minimap.lua, 02.12.2026). Pins of HereBeDragons
--- (Foreverwisp, quest and gathering addons) are placed within the whole square of the Minimap; the
--- mask does not cut frames, so on 4:3 and 16:9 they stood out over the card in the cropped stripes
--- (tested 30.11.2026, Foreverwisp). A light poll (twice a second, only while a cropped shape is on
--- and the map shows) sets alpha 0 on pins whose centre lies outside the visible band and gives it
--- back once they are inside. Pins are: HereBeDragons' own list, small foreign children of the
--- Minimap, and small children of foreign containers on the Minimap. A hook keeps alpha 0 when the
--- owner sets it again. Only frames this hid are touched; Blizzard's and BoroUI's are skipped.
--- Protected frames (code review 02.12.2026): never Hide/Show (the owner's own Show in combat would
--- make the hook call Hide on a protected frame), only alpha, and nothing at all in combat.
+-- Addon pins on a wide or round minimap (from Minimap.lua, 02.12.2026). HereBeDragons places pins
+-- (Foreverwisp, quest and gathering addons) in the whole square; the mask does not cut frames, so
+-- on 4:3 and 16:9 they stood over the card in the cropped stripes (tested 30.11.2026). A light poll
+-- (twice a second, only for a cropped shape and a shown map) sets alpha 0 on pins outside the
+-- visible band (round: the circle) and gives it back inside. Pins: HereBeDragons' list, small
+-- foreign children of the Minimap and of foreign containers on it. A hook keeps alpha 0 when the
+-- owner sets it again; only frames this hid are touched, Blizzard's and BoroUI's are skipped.
+-- Protected frames (code review 02.12.2026): never Hide/Show, only alpha, nothing in combat.
 -- No table per tick: children and regions are walked as varargs, the candidate set is reused.
 local Pins = {}
 ns.MinimapPins = Pins
@@ -29,11 +27,12 @@ local function cfg() return ns.Config:Get("minimap") end
 local function keepShare()
     return (Theme.minimapShape[cfg().shape] or Theme.minimapShape.square).keep
 end
-local function wide() return cfg().square and keepShare() < 1 end
+-- Cropped: a wide band, or the round map (Paket 3: by the distance from the centre).
+local function round() return (Theme.minimapShape[cfg().shape] or {}).round == true end
+local function wide() return cfg().square and (keepShare() < 1 or round()) end
 Pins.Wide = wide
 
--- A protected frame while the game locks protected frames.
-local function locked(f)
+local function locked(f)  -- a protected frame while the game locks them
     return InCombatLockdown() and type(f.IsProtected) == "function" and f:IsProtected() and true or false
 end
 local function protected(f)
@@ -57,8 +56,7 @@ local function foreignFrame(child)
     return true
 end
 
--- Pins are small against the map (a fixed 64 missed pins on a large, scaled map); compared in
--- screen units, so a pin with its own scale counts right.
+-- Pins are small against the map (a fixed 64 missed pins on a large map); in screen units.
 local function small(f)
     local ratio = (f:GetEffectiveScale() or 1) / (Minimap:GetEffectiveScale() or 1)
     local limit = math.max(PIN_MAX, (Minimap:GetWidth() or 0) * 0.3)
@@ -221,34 +219,37 @@ local function pinScale(pin)
     return a / b
 end
 
--- Half a pin's height in minimap units: a pin counts as outside as soon as its edge leaves the
--- band (tested 01.12.2026: a 40 px edge marker with its centre just inside drew its envelope in
--- the head band).
+-- Half a pin's height in minimap units: a pin is outside as soon as its edge leaves the band
+-- (tested 01.12.2026: a 40 px edge marker with its centre just inside drew in the head band).
 local function halfHeight(pin)
     local ok, h = pcall(pin.GetHeight, pin)
     if not ok or type(h) ~= "number" then return 0 end
     return h / 2 * pinScale(pin)
 end
 
-local function outside(pin, my, ms, band)
+local function outside(pin, mx, my, ms, band, isRound)
     if not pin:IsShown() and not pinOff[pin] then return false end
     -- Pins placed by HereBeDragons (Questie, Zygor, TomTom) hang CENTER on the minimap with an
     -- offset in its units: the offset says where they are, also when GetCenter gives nothing
     -- (tested 01.12.2026: /boro minimap pins showed "dy -" for every Questie pin, none was hidden,
     -- one stood over the head band).
-    local okP, p, rel, rp, _, oy = pcall(pin.GetPoint, pin, 1)
+    local okP, p, rel, rp, ox, oy = pcall(pin.GetPoint, pin, 1)
     if okP and p == "CENTER" and rel == Minimap and rp == "CENTER" and type(oy) == "number" then
         -- The offset counts in the pin's own scale (Questie scales its icons; tested 01.12.2026:
         -- an envelope at 123 of a band of 115 stood above the head band).
-        return math.abs(oy * pinScale(pin)) + halfHeight(pin) > band
+        local k = pinScale(pin)
+        if isRound then return math.sqrt((ox or 0) ^ 2 + oy ^ 2) * k + halfHeight(pin) > band end
+        return math.abs(oy * k) + halfHeight(pin) > band
     end
     -- A pin BoroUI hid has no screen position: without one it stays out (tested 01.12.2026: it
     -- came back each tick and went out again, the envelope flickered). It comes back when its
     -- anchor says inside, or after its owner moves it (the position is measured again then).
     if not my then return pinOff[pin] and true or false end
-    local _, cy = pin:GetCenter()
+    local cx, cy = pin:GetCenter()
     if not cy then return pinOff[pin] and true or false end
-    return math.abs(cy * pin:GetEffectiveScale() / ms - my) + halfHeight(pin) > band
+    local k = pin:GetEffectiveScale() / ms
+    if isRound and cx and mx then return math.sqrt((cx * k - mx) ^ 2 + (cy * k - my) ^ 2) + halfHeight(pin) > band end
+    return math.abs(cy * k - my) + halfHeight(pin) > band
 end
 
 local pinErrors, lastPinError = 0, nil
@@ -262,7 +263,8 @@ local function clampZygorMarker(self, point, rel, relPoint, x, y)
     if zgvBusy or point ~= "CENTER" or rel ~= Minimap or type(x) ~= "number" or type(y) ~= "number" then return end
     if not wide() or locked(self) then return end
     local band = (Minimap:GetHeight() or 0) * keepShare() / 2 - 8
-    local ys = math.abs(y * pinScale(self))
+    -- Round: pulled in along its direction to the circle.
+    local ys = round() and math.sqrt(x * x + y * y) * pinScale(self) or math.abs(y * pinScale(self))
     if band <= 0 or ys <= band then return end
     local k = band / ys
     zgvBusy = true
@@ -282,7 +284,7 @@ local function hookZygor(m)
     if ok then clampZygorMarker(m, p, rel, rp, x, y) end
 end
 
-local function checkPin(pin, isWide, my, ms, band)
+local function checkPin(pin, isWide, mx, my, ms, band, isRound)
     -- A protected pin in combat is left alone (hooks included: they test the same).
     if locked(pin) then return end
     if isZygorMarker(pin) then
@@ -290,7 +292,7 @@ local function checkPin(pin, isWide, my, ms, band)
         if pinHidden[pin] then showPin(pin) end
         return
     end
-    local out = isWide and outside(pin, my, ms, band) or false
+    local out = isWide and outside(pin, mx, my, ms, band, isRound) or false
     if out then
         hidePin(pin)  -- every tick: regions the owner added since go out too
     elseif pinHidden[pin] then
@@ -317,20 +319,19 @@ local function hookZygorMarkers()
     end
 end
 
--- Each pin on its own: one odd frame of another addon must not stop the rest (30.11.2026:
--- Questie's icons stood out again); /boro minimap pins shows the last error.
+-- Each pin on its own: one odd foreign frame must not stop the rest; /boro minimap pins shows the last error.
 local scratch = {}  -- reused candidate set (no table per tick)
 function Pins.Filter()
     if not Minimap:IsVisible() then return end
     pcall(hookZygorMarkers)
     local keep = keepShare()
-    local isWide = wide()
-    local _, my = Minimap:GetCenter()
+    local isWide, isRound = wide(), round()
+    local mx, my = Minimap:GetCenter()
     local ms = Minimap:GetEffectiveScale()
     local band = (Minimap:GetHeight() or 0) * keep / 2
     wipe(scratch)
     for pin in pairs(pinCandidates(scratch)) do
-        local ok, err = pcall(checkPin, pin, isWide, my, ms, band)
+        local ok, err = pcall(checkPin, pin, isWide, mx, my, ms, band, isRound)
         if not ok then
             pinErrors = pinErrors + 1
             lastPinError = err

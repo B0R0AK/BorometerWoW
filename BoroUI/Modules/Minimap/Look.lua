@@ -60,6 +60,32 @@ function Look.OverWorld()
     return s == "glass" or s == "none"
 end
 
+-- The round shape (Paket 3; ShapeArt.lua).
+function Look.Round() return ns.MinimapShapeArt.Round() end
+
+-- Extra distance of the head band and the foot bar from the map: on the round map each band is a
+-- plate of its own and stands two pixels clear of the circle (its plate reaches the rim beyond
+-- the band); on every other shape 0 (the band lies in the card, one pixel above the map).
+function Look.BandGap()
+    if not Look.Round() then return 0 end
+    return 2 * Look.Rim() + 1
+end
+
+-- Corners of the round map: a button set into a corner of the rim's square would stand outside
+-- the circle. CornerCenter(d, half) gives the distance from the square's corner (on both axes) of
+-- an item's centre that sits at least `d` in and inside the circle with two pixels to spare;
+-- Corner(inset, size) the same for an item placed by its own corner. Other shapes: unchanged.
+function Look.CornerCenter(d, half)
+    if not Look.Round() or not Minimap then return d end
+    local rm = (Minimap:GetWidth() or 0) / 2
+    local rb = rm + Look.Rim() / math.max(0.1, Minimap:GetScale() or 1)
+    if rm <= 0 then return d end
+    return math.max(d, rb - (rm - half - 2) / math.sqrt(2))
+end
+function Look.Corner(inset, size)
+    return Look.CornerCenter(inset + size / 2, size / 2) - size / 2
+end
+
 function Look.ItemScale() return math.max(0.6, math.min(1.6, cfg().headItemScale or 1)) end
 function Look.SlotSize() return math.floor(Look.SLOT * Look.ItemScale() + 0.5) end
 
@@ -137,6 +163,8 @@ function Look.Build(M)
         M.accent = M.head:CreateTexture(nil, "ARTWORK")
         M.accent:SetTexture(Theme.bar)
     end
+    -- Round map and rounded square: their own edge and, round, their own card (ShapeArt.lua).
+    ns.MinimapShapeArt.Build(M)
 end
 
 -- Anchors of the card box and the map's edge; Minimap.lua calls it after placing rim and band.
@@ -165,6 +193,7 @@ function Look.Anchor(M)
     local k = math.max(0.1, (Minimap and Minimap.GetScale and Minimap:GetScale()) or 1)
     local e = (rim - 1) / k
     fit(M.mapEdge, M.border, e, -e, -e, e)
+    ns.MinimapShapeArt.Anchor(M, rim, k)
     for _, p in pairs(cards) do fit(p, M.card) end
     for _, p in pairs(heads) do fit(p, M.head, -rim, rim, rim, -rim) end
 end
@@ -183,7 +212,8 @@ function Look.Paint(M)
         if c then ring = { c.r, c.g, c.b, 1 } end
     end
     local wantCard = surf == "card" or surf == "glass"
-    local card = wantCard and cardPlate(M, radius) or nil
+    -- The round map has a disc and band plates instead of the rectangle (ShapeArt.lua).
+    local card = (wantCard and not Look.Round()) and cardPlate(M, radius) or nil
     for r, p in pairs(cards) do p:SetShown(p == card and r == radius) end
     if card then
         if surf == "glass" then card:SetFill(C.pitch, 0.4 * alpha) else card:SetFill(Theme.grad.lift1, alpha) end
@@ -212,8 +242,13 @@ function Look.Paint(M)
         M.footStep:SetShown(on)
         if on then M.footStep:SetFill(C.pitch, (hs == "dark" and 0.85 or 0.45) * alpha) end
     end
-    -- The map's edge: always the dark hairline; the fill only where a surface lies under it.
-    if M.mapEdge then M.mapEdge.fill:SetAlpha(surf == "none" and 0 or 1) end
+    -- The map's edge: always the dark hairline; the fill only where a surface lies under it. The
+    -- round map and the rounded square draw it with their own outline.
+    local art = ns.MinimapShapeArt.Paint(M, surf, alpha, ring)
+    if M.mapEdge then
+        M.mapEdge:SetShown(not art)
+        if not art then M.mapEdge.fill:SetAlpha(surf == "none" and 0 or 1) end
+    end
     Look.PaintAccent(M)
     Look.PaintSlots(M)
 end

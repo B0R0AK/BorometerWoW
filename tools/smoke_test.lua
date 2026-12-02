@@ -11653,6 +11653,86 @@ test("minimap paket 3, 3: turning map by choice, north mark on the visible edge,
     assert(hitOn("minimap", "Rotate map") and hitOn("minimap", "North mark on the edge"), "settings found")
 end)
 
+test("minimap paket 3, 4: round map and rounded square, masks, edge, round card with bands, corners, pins", function()
+    local o, mm, ML, A = ns.Config:Get("minimap"), ns:GetModule("Minimap"), ns.MinimapLook, ns.MinimapShapeArt
+    -- The masks from tools/gen-masks.py: 256x256, 32 bit, filled inside, clear outside.
+    local function alphaAt(file, x, y)
+        local f = assert(io.open(root .. "/BoroUI/Media/" .. file, "rb"))
+        local d = f:read("*a")
+        f:close()
+        local w, h, bits = d:byte(13) + d:byte(14) * 256, d:byte(15) + d:byte(16) * 256, d:byte(17)
+        assert(w == 256 and h == 256 and bits == 32, file .. ": 256x256x32")
+        return d:byte(18 + (y * 256 + x) * 4 + 4)
+    end
+    assert(alphaAt("maskround.tga", 128, 128) == 255 and alphaAt("maskround.tga", 2, 2) == 0
+        and alphaAt("maskround.tga", 0, 128) > 200, "round mask")
+    assert(alphaAt("maskrounded.tga", 0, 0) == 0 and alphaAt("maskrounded.tga", 0, 128) > 200
+        and alphaAt("maskrounded.tga", 10, 10) > 200, "rounded square: only the corners cut")
+    assert(alphaAt("ringround.tga", 0, 128) > 200 and alphaAt("ringround.tga", 4, 128) == 0
+        and alphaAt("ringround.tga", 128, 128) == 0, "hairline ring on the edge")
+    local oldW, oldH, oldV, oldKids = Minimap.GetWidth, Minimap.GetHeight, Minimap.IsVisible, Minimap.GetChildren
+    function Minimap:GetWidth() return 200 end
+    function Minimap:GetHeight() return 200 end
+    function Minimap:IsVisible() return true end
+    -- Round.
+    o.shape, o.surface, o.rim = "round", "card", 3
+    mm:Apply()
+    assert(Minimap.mask == ns.Theme.minimapShape.round.mask and GetMinimapShape() == "ROUND", "round mask, ROUND")
+    assert(mm.mapEdge.fill.shown == false and mm.art.edgeFill.shown ~= false and mm.art.edgeRing.shown ~= false,
+        "edge drawn by the shape, not the rectangle")
+    assert(mm.art.edgeRing.texture == ns.Theme.minimapShape.round.ring and mm.art.edgeFill.points[1][4] == 2,
+        "hairline ring one pixel outside the map")
+    assert(not mm.cardPlate and mm.art.discFill.shown ~= false and mm.art.discRing.shown ~= false, "a disc, no rectangle")
+    assert(mm.art.headCard and mm.art.headCard.fill.shown ~= false, "head band as its own plate")
+    assert(mm.head.points[1][5] == -2 + 7, "band stands clear of the circle (2 x rim + 1)")
+    if ns.MinimapTakeover:Active() then
+        local holder = ns.MinimapTakeover:Holder()
+        assert(holder.h == (o.mapSize or 220) + 6 + ML.HeadHeight() + 1 + 7, "holder grows by the gap")
+    end
+    -- Buttons and marks on the circle, not in the square's corners.
+    local c = ML.Corner(7, 30)
+    assert(math.abs(c - (103 - (100 - 15 - 2) / math.sqrt(2) - 15)) < 0.01, "corner inset on the circle: " .. c)
+    assert(ML.CornerCenter(20, 12) > 20, "sun inside the circle")
+    -- Glass: the disc in pitch; none: no disc, the hairline stays.
+    o.surface = "glass"
+    mm:Apply()
+    assert(mm.art.discFill.shown ~= false and mm.art.headCard.lit.shown == false, "glass")
+    o.surface = "none"
+    mm:Apply()
+    assert(mm.art.discFill.shown == false and mm.art.edgeFill.shown == false and mm.art.edgeRing.shown ~= false, "none")
+    o.surface = "card"
+    -- Pins outside the circle go, inside they stay.
+    local function pin(x, y)
+        local p = CreateFrame("Frame", nil, Minimap)
+        p:SetSize(10, 10)
+        p:SetPoint("CENTER", Minimap, "CENTER", x, y)
+        return p
+    end
+    local inCorner, onTop = pin(80, 80), pin(0, 90)
+    function Minimap:GetChildren() return inCorner, onTop end
+    mm:Apply()
+    assert(ns.MinimapPins.Polling(), "the filter runs for the round map")
+    ns.MinimapPins.Filter()
+    assert(inCorner.alpha == 0 and onTop.alpha ~= 0, "outside the circle hidden, inside kept")
+    -- Rounded square: its own edge, the rectangular card, SQUARE for button libraries, no gap.
+    o.shape = "rounded"
+    mm:Apply()
+    assert(Minimap.mask == ns.Theme.minimapShape.rounded.mask and GetMinimapShape() == "SQUARE", "rounded mask, SQUARE")
+    assert(mm.art.edgeRing.texture == ns.Theme.minimapShape.rounded.ring and mm.mapEdge.fill.shown == false, "rounded edge")
+    assert(mm.cardPlate and mm.art.discFill.shown == false and mm.art.headCard.fill.shown == false, "rectangular card")
+    assert(mm.head.points[1][5] == -2 and ML.Corner(7, 30) == 7, "no gap, corners as before")
+    ns.MinimapPins.Filter()
+    assert(inCorner.alpha ~= 0, "rounded square: no circle filter")
+    -- Back to the square: as before.
+    o.shape = "square"
+    mm:Apply()
+    assert(mm.mapEdge.fill.shown ~= false and mm.art.edgeRing.shown == false and mm.cardPlate, "square as before")
+    Minimap.GetWidth, Minimap.GetHeight, Minimap.IsVisible, Minimap.GetChildren = oldW, oldH, oldV, oldKids
+    mm:Apply()
+    local hit = hitOn("minimap", "Shape")
+    assert(hit, "shape setting found")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

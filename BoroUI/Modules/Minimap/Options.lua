@@ -114,8 +114,9 @@ local function build()
     -- Form und Größe: the map's cut, its own frame and the rim around it.
     s.area("shape", "Form und Größe")
     s.section("Form", "Breite Formen zeigen oben und unten weniger von der Karte")
-    s.row("Form", UI.Choice(f, { { "square", "Quadrat" }, { "43", "4:3" }, { "169", "16:9" }, { "21", "2:1" },
-        { "219", "21:9" } }, getter("shape"), setter("shape"), apply))
+    s.row("Form", UI.Choice(f, { { "square", "Quadrat" }, { "rounded", "Abgerundet" }, { "round", "Rund" },
+        { "43", "4:3" }, { "169", "16:9" }, { "21", "2:1" }, { "219", "21:9" } }, getter("shape"), setter("shape"), apply))
+    s.note("Rund: Kopf- und Fußleiste stehen als eigene Bänder über und unter dem Kreis, Knöpfe und Marken rücken auf den Kreis.")
     -- Minimap:SetIconScale (Extras.lua); works with and without the own frame.
     s.row("Größe der Kartensymbole", UI.Stepper(f, getter("iconScale"), setter("iconScale"), 0.5, 2, 0.05, pct, apply))
     s.note("Bei 100\194\160% gilt Blizzards Wert aus dem Edit Mode (Minimap, Symbolgröße); jeder andere Wert ist BoroUIs und wird nach dem Edit Mode wieder gesetzt.")

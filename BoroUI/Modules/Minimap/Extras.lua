@@ -72,7 +72,7 @@ function X.PlaceButtons()
     local L = ns.MinimapLook
     local c = cfg().extraPos or "BOTTOMLEFT"
     local size = L.SlotSize() + 10
-    local inset = L.Rim() + 4
+    local inset = L.Corner(L.Rim() + 4, size)  -- round map: inside the circle
     local sx, sy = c:find("LEFT") and 1 or -1, c:find("TOP") and -1 or 1
     local n = 0
     placing = true

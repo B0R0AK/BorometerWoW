@@ -208,6 +208,7 @@ local function layoutBadge()
                 local ML = ns.MinimapLook
                 local c = cfg().difficultyPos or "TOP"
                 local inset = ML.Rim() + 5
+                if c ~= "TOP" then inset = ML.Corner(inset, ML.SlotSize()) end  -- round map
                 b:SetParent(Minimap)
                 b:SetFrameLevel(Minimap:GetFrameLevel() + 5)
                 b:SetHeight(ML.SlotSize() - 2)
