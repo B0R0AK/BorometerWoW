@@ -15,8 +15,7 @@ local WINDOWS = {
     { "PVEFrame", "Blizzard_GroupFinder" },
     { "LFGParentFrame", "Blizzard_GroupFinder_VanillaStyle" },
     -- MerchantFrame has its own skin without hooks: Skins/Merchant.lua.
-    { "MailFrame", "Blizzard_MailFrame" },
-    { "OpenMailFrame", "Blizzard_MailFrame" },
+    -- MailFrame and OpenMailFrame have their own skin without hooks: Skins/Mail.lua, MailOpen.lua.
     -- GossipFrame has its own skin without hooks: Skins/Gossip.lua.
     { "QuestFrame", UIPANELS },
     { "QuestLogPopupDetailFrame", UIPANELS },

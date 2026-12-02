@@ -1801,6 +1801,194 @@ function S.foreverMerchant(mk)
     return fx
 end
 
+-- The mailbox (Blizzard_MailFrame/MailFrame.xml, the mainline window WoW Forever loads): MailFrame
+-- with InboxFrame (MailItem1..7, page arrows, "open all"), SendMailFrame (fields, text area,
+-- attachments, money, postage) and OpenMailFrame (the opened letter with invoice). Border pieces
+-- of the edit boxes are named textures without keys, as in Blizzard's XML.
+function S.foreverMail(mk)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, kit = k, rows = {}, send = {}, open = {} }
+    local function font(name, r, g, b)
+        local f = CreateFont(name)
+        _G[name] = nil
+        f.name, f.tc = name, { r, g, b, 1 }
+        function f:GetTextColor() return self.tc[1], self.tc[2], self.tc[3], self.tc[4] end
+        return k.g(name, f)
+    end
+    fx.paperInk = font("MailTextFontNormal", 0.18, 0.12, 0.06)
+    fx.white, fx.red = font("NumberFontNormalRight", 1, 1, 1), font("NumberFontNormalRightRed", 1, 0.1, 0.1)
+    local function scroll(name, left, right)
+        local l, r = k.g(left, mk.tex()), k.g(right, mk.tex())
+        local f = k.g(name, mk.frame("ScrollFrame", { ScrollBar = k.scrollBar() }))
+        mk.art(f, { l, r })
+        return f, l, r
+    end
+    -- Inbox ------------------------------------------------------------------------------------
+    local function mailItem(i, read)
+        local name = "MailItem" .. i
+        local art = { mk.tex(), mk.tex(), mk.tex() }
+        local sender, subject = k.g(name .. "Sender", k.text("Sender", 1, 0.82, 0)), k.g(name .. "Subject", k.text("Subject", 1, 1, 1))
+        local slot, cod, codBg = k.g(name .. "ButtonSlot", mk.tex()), k.g(name .. "ButtonCOD", k.text("C.O.D.")),
+            k.g(name .. "ButtonCODBackground", mk.tex())
+        local b = k.g(name .. "Button", mk.button("CheckButton", { Icon = mk.tex(), IconBorder = mk.tex(),
+            IconOverlay = mk.tex(), IconOverlay2 = mk.tex() }, { "Highlight", "Checked" }))
+        mk.art(b, { slot, b.Icon, b.IconBorder, cod, codBg, b.IconOverlay, b.IconOverlay2, b:GetHighlightTexture(), b:GetCheckedTexture() })
+        local bw = mk.w(b)
+        bw.checked = false
+        function bw:GetChecked() return self.checked end
+        mk.w(b.Icon).IsDesaturated = function(self) return self.desat == true end
+        mk.w(b.Icon).desat = read
+        local expireText = k.text("|cff20ff203 d|r")
+        local expire = k.g(name .. "ExpireTime", mk.button("Button"))
+        mk.w(expire).GetFontString = function() return expireText end
+        local f = k.g(name, mk.frame("Frame", { Button = b }))
+        mk.art(f, { art[1], art[2], art[3], sender, subject })
+        fx.rows[i] = { frame = f, button = b, art = art, sender = sender, subject = subject, slot = slot, cod = cod,
+            codBg = codBg, expire = expire, expireText = expireText }
+    end
+    for i = 1, 7 do mailItem(i, i > 2) end  -- two unread letters, five read ones
+    local function pageButton(word)
+        local label = k.text(word)
+        local b = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" })
+        mk.art(b, { label, b:GetNormalTexture(), b:GetPushedTexture(), b:GetDisabledTexture(), b:GetHighlightTexture() })
+        return b, label
+    end
+    fx.prev, fx.prevWord = pageButton("Prev")
+    fx.next = pageButton("Next")
+    fx.openAll = k.g("OpenAllMail", k.panelButton("Open All Mail"))
+    fx.inboxBg = k.g("InboxFrameBg", mk.tex())
+    fx.tooMuch = k.g("InboxTooMuchMailText", k.text("Too much mail", 1, 0.82, 0))
+    fx.inbox = k.g("InboxFrame", mk.frame("Frame", { PrevPageButton = fx.prev, NextPageButton = fx.next, OpenAllMail = fx.openAll }))
+    mk.art(fx.inbox, { fx.inboxBg })
+    -- Send mail --------------------------------------------------------------------------------
+    local sm = fx.send
+    local function editBox(name, labelText)
+        local label = labelText and k.text(labelText, 1, 0.82, 0)
+        local pieces = { k.g(name .. "Left", mk.tex()), k.g(name .. "Middle", mk.tex()), k.g(name .. "Right", mk.tex()) }
+        local box = k.g(name, mk.frame("EditBox"))
+        mk.art(box, label and { label, pieces[1], pieces[2], pieces[3] } or pieces)
+        return box, pieces, label
+    end
+    sm.name, sm.namePieces, sm.nameLabel = editBox("SendMailNameEditBox", "To:")
+    sm.subject = editBox("SendMailSubjectEditBox", "Subject:")
+    sm.body = k.g("SendMailBodyEditBox", mk.frame("EditBox"))
+    sm.scroll, sm.paperLeft, sm.paperRight = scroll("SendMailScrollFrame", "SendStationeryBackgroundLeft", "SendStationeryBackgroundRight")
+    sm.attachments = {}
+    for i = 1, 16 do
+        local bg = mk.tex()
+        local b = k.g("SendMailAttachment" .. i, mk.button("Button", { IconBorder = mk.tex(), IconOverlay = mk.tex(),
+            IconOverlay2 = mk.tex(), Count = k.text("") }, { "Highlight" }))
+        mk.art(b, { bg, b.Count, b.IconBorder, b.IconOverlay, b.IconOverlay2, b:GetHighlightTexture() })
+        sm.attachments[i] = { button = b, bg = bg }
+    end
+    sm.moneyText = k.g("SendMailMoneyText", k.text("Amount:", 1, 0.82, 0))
+    local coins = {}
+    for _, key in ipairs({ "gold", "silver", "copper" }) do
+        local left, right, middle, coin = mk.tex(), mk.tex(), mk.tex(), mk.tex()
+        local box = mk.frame("EditBox", { left = left, right = right, texture = coin, label = k.text("") })
+        mk.art(box, { left, right, middle, coin })
+        coins[key] = box
+        sm[key] = { box = box, left = left, middle = middle, coin = coin }
+    end
+    sm.money = k.g("SendMailMoney", mk.frame("Frame", coins))
+    local function radio(name, text, r, g, b)
+        local label = k.g(name .. "Text", k.text(text, r, g, b))
+        return k.g(name, mk.button("CheckButton", { text = label }, { "Normal", "Highlight", "Checked" })), label
+    end
+    sm.sendMoney, sm.sendMoneyText = radio("SendMailSendMoneyButton", "Send Money", 1, 0.82, 0)
+    sm.cod, sm.codText = radio("SendMailCODButton", "C.O.D.", 0.5, 0.5, 0.5)  -- grey: no attachment yet
+    local function moneyFrame(name, labelText)
+        local keys = {}
+        for _, key in ipairs({ "GoldButton", "SilverButton", "CopperButton" }) do
+            local b = mk.button("Button")
+            local w = mk.w(b)
+            w.normalFont = fx.white
+            function w:GetNormalFontObject() return self.normalFont end
+            function w:SetNormalFontObject(o) self.normalFont = o end
+            keys[key] = b
+        end
+        local f = k.g(name, mk.frame("Frame", keys))
+        local label = labelText and k.text(labelText, 1, 0.82, 0)
+        if label then mk.art(f, { label }) end
+        return f, label
+    end
+    sm.cost, sm.costLabel = moneyFrame("SendMailCostMoneyFrame", "Postage:")
+    sm.own = moneyFrame("SendMailMoneyFrame")
+    sm.quiet = {}
+    for _, name in ipairs({ "SendMailMoneyInset", "SendMailMoneyBg" }) do
+        local edge = mk.tex()
+        local f = k.g(name, mk.frame("Frame", { NineSlice = mk.frame("Frame"), Bg = mk.tex() }))
+        mk.art(f, { edge })
+        sm.quiet[name] = { frame = f, edge = edge }
+    end
+    sm.cancel = k.g("SendMailCancelButton", k.panelButton("Cancel"))
+    sm.sendButton = k.g("SendMailMailButton", k.panelButton("Send"))
+    sm.errorText = k.g("SendMailErrorText", k.text("Too much", 1, 0.1, 0.1))
+    sm.errorCoin = k.g("SendMailErrorCoin", mk.tex())
+    sm.bars = { mk.tex(), mk.tex(), mk.tex(), mk.tex() }
+    sm.frame = k.g("SendMailFrame", mk.frame("Frame"))
+    mk.art(sm.frame, { sm.errorText, sm.errorCoin, sm.bars[1], sm.bars[2], sm.bars[3], sm.bars[4] })
+    mk.w(sm.frame).shown = false
+    -- The window --------------------------------------------------------------------------------
+    fx.tab1, fx.tab2 = k.g("MailFrameTab1", k.tab(true, "Inbox")), k.g("MailFrameTab2", k.tab(false, "Send Mail"))
+    fx.portrait, fx.barBorder = mk.tex(), mk.tex()
+    fx.win, fx.art = k.window({ InboxFrame = fx.inbox, SendMail = sm.frame }, { fx.portrait, fx.barBorder })
+    k.g("MailFrame", fx.win)
+    fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
+    -- The opened letter -------------------------------------------------------------------------
+    local om = fx.open
+    om.senderLabel = k.g("OpenMailSenderLabel", k.text("From:", 1, 1, 1))
+    om.subjectLabel = k.g("OpenMailSubjectLabel", k.text("Subject:", 1, 1, 1))
+    om.subject = k.g("OpenMailSubject", k.text("Hello", 1, 0.82, 0))
+    om.senderName = k.text("Someone", 1, 0.82, 0)
+    om.sender = k.g("OpenMailSender", mk.frame("Frame", { Name = om.senderName }))
+    om.hint = k.g("OpenMailAttachmentText", k.text("No attachments", 0.5, 0.5, 0.5))
+    om.scroll, om.paperLeft, om.paperRight = scroll("OpenMailScrollFrame", "OpenStationeryBackgroundLeft", "OpenStationeryBackgroundRight")
+    om.body = k.g("OpenMailBodyText", mk.frame("SimpleHTML"))
+    mk.w(om.body).SetTextColor = function(self, kind, r, g, b) self.htmlColor = { kind, r, g, b } end
+    om.invoice = {}
+    for _, name in ipairs({ "OpenMailInvoiceItemLabel", "OpenMailInvoicePurchaser", "OpenMailInvoiceSalePrice",
+        "OpenMailInvoiceDeposit", "OpenMailInvoiceHouseCut", "OpenMailInvoiceAmountReceived", "OpenMailInvoiceNotYetSent",
+        "OpenMailInvoiceMoneyDelay" }) do
+        om.invoice[name] = k.g(name, k.text(name, 0.18, 0.12, 0.06))
+    end
+    om.line = k.g("OpenMailArithmeticLine", mk.tex())
+    om.invoiceFrame = k.g("OpenMailInvoiceFrame", mk.frame("Frame"))
+    om.signs = {}
+    for _, name in ipairs({ "OpenMailTransactionAmountMoneyFrame", "OpenMailDepositMoneyFrame", "OpenMailHouseCutMoneyFrame",
+        "OpenMailSalePriceMoneyFrame" }) do
+        local sign = k.text("+", 0.18, 0.12, 0.06)
+        om.signs[name] = sign
+        mk.art(k.g(name, mk.frame("Frame")), { sign })
+    end
+    om.paidText, om.separator, om.paidSign = k.text("Commission paid", 0.18, 0.12, 0.06), mk.tex(), k.text("-", 0.18, 0.12, 0.06)
+    local paidMoney = mk.frame("Frame")
+    mk.art(paidMoney, { om.paidSign })
+    om.opening = k.text("Order", 0.18, 0.12, 0.06)
+    om.consortium = k.g("ConsortiumMailFrame", mk.frame("Frame", { OpeningText = om.opening, CrafterText = k.text("By"),
+        CommissionReceived = k.text("Enclosed"), CrafterNote = k.text("Note"), ConsortiumNote = k.text("Note"),
+        CommissionPaidDisplay = mk.frame("Frame", { CommissionPaidText = om.paidText, Separator = om.separator,
+            MoneyDisplayFrame = paidMoney }) }))
+    local function itemButton(name)
+        local b = k.g(name, mk.button("ItemButton", { icon = mk.tex(), IconBorder = mk.tex(), Count = k.text("") }, { "Normal", "Highlight" }))
+        mk.w(b).name = name
+        return b
+    end
+    om.letter, om.moneyButton = itemButton("OpenMailLetterButton"), itemButton("OpenMailMoneyButton")
+    om.attachments = {}
+    for i = 1, 16 do om.attachments[i] = itemButton("OpenMailAttachmentButton" .. i) end
+    om.spam = k.g("OpenMailReportSpamButton", k.panelButton("Report Spam"))
+    om.cancel = k.g("OpenMailCancelButton", k.panelButton("Close"))
+    om.delete = k.g("OpenMailDeleteButton", k.panelButton("Delete"))
+    om.reply = k.g("OpenMailReplyButton", k.panelButton("Reply"))
+    om.portrait, om.bar = mk.tex(), mk.tex()
+    om.win, om.art = k.window({ ScrollFrame = om.scroll, ReplyButton = om.reply, DeleteButton = om.delete,
+        ReportSpamButton = om.spam, CancelButton = om.cancel }, { om.portrait, om.bar, om.hint, om.senderLabel, om.subjectLabel, om.subject })
+    k.g("OpenMailFrame", om.win)
+    om.title, om.close = om.win.TitleContainer.TitleText, om.win.CloseButton
+    return fx
+end
+
 function S.foreverTrainer(mk)
     local k = npcKit(mk)
     local fx = { globals = k.globals, kit = k, rows = {} }

@@ -679,6 +679,33 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 7. Chattynator: Hintergrund und Reiter-Art des Themes bleiben nach Hover, Reiterwechsel und Einstellungsänderung unsichtbar; Reiterbreite passt (gleicher Schnitt wie `GameFontNormalSmall`); Chattynators eigene Reiter-Alpha (0,3 nicht gewählt) wirkt zusammen mit BoroUIs Platten nicht zu blass; Fläche „Karte“ sitzt um Nachrichten und Reiterzeile (27 px), Knopfspalte links bleibt außerhalb – gewollt? Fokusrand der Eingabe erscheint golden; mit Chattynators Theme „Dark“ (Hintergrund ist dort eine Textur, die neu eingefärbt wird) kann der Hintergrund bis zum nächsten Klick durchscheinen.
 8. Platynator/Coolinator/Chattynator-Einstellungen: Fenster nach Klick auf das Zahnrad und nach `/platy` sofort eingekleidet; Reiterwechsel malt die neue Seite; Designer-Seite von Platynator (eigene Bedienteile) – was bleibt unverändert?
 
+## Postfach (02.12.2026): belegt und im Spiel prüfen
+
+**Belegt aus dem Forever-Quelltext** (`Blizzard_MailFrame/MailFrame.xml`, `MailFrame.lua`, `Blizzard_Fonts_Shared/Shared/GameFontStyles.xml`, `Blizzard_MoneyFrame/Shared/MoneyFrame.lua`)
+- TOC: `AllowLoadGameType: mainline`, kein LoadOnDemand, hängt an `Blizzard_FriendsFrame`. Keine Camelot-Fassung des Fensters.
+- `InboxMixin:Update`: je Zeile `SetItemButtonCount`/`SetItemButtonQuality`, Symbol über `SetTexture`; gelesen: Absender und Betreff 0,75 grau, `ButtonSlot` 0,5 grau, Symbol `SetDesaturated(true)`; ungelesen: Absender `NORMAL_FONT_COLOR`, Betreff weiß, Symbol farbig. Restzeit als Text mit `GREEN_FONT_COLOR_CODE` (Tage) bzw. `RED_FONT_COLOR_CODE` (unter einem Tag). Offener Brief: `button:SetChecked(true)`. Nachnahme: `MailItemNButtonCOD` und `…CODBackground` gezeigt.
+- `SendMailFrame_Update`: setzt `SetNormalTexture(itemTexture)` je Anhang, verankert alle Anhänge neu, setzt die Höhe von `SendMailScrollFrame` und bei jedem Lauf `SendStationeryBackground*:SetTexture(...)`; Porto `MoneyFrame_Update` und `SetMoneyFrameColor(…, "red"|"white")` (= `SetNormalFontObject` an `GoldButton`/`SilverButton`/`CopperButton`); `SendMailCODButtonText` gold oder grau. `SendMailFrame_CanSend` schaltet `SendMailMailButton`.
+- `OpenMailMixin:Update`: `OpenMailBodyText:SetText(bodyText, true)`, Briefpapier je Brief, Rechnung (`GetInboxInvoiceInfo`), Anhänge werden verankert, `SetItemButtonTextureVertexColor(…, 1, 0.1, 0.1)` bei nicht bezahlbarer Nachnahme, `OpenMailAttachmentText` weiß oder grau.
+- `MailTextFontNormal`, `InvoiceTextFontNormal`, `InvoiceTextFontSmall`: Farbe 0,18/0,12/0,06 (dunkle Tinte für Papier).
+- `ItemTextFrame.lua` setzt die Textfarbe eines `SimpleHTML` mit `SetTextColor("P", r, g, b)`.
+
+**Offen / im Spiel prüfen** (Annahmen)
+1. Briefkasten öffnen: Karte mit Titelband, Titel wechselt mit dem Reiter (Posteingang / Post senden), Porträt weg, „×“ leise; kein Lua-Fehler, kein „Aktion blockiert“ beim Öffnen, Nehmen, Senden.
+2. Zeilen: ungelesen hell und halbfett, gelesen in Rauch mit entsättigtem Symbol; nach Blizzards Aktualisierung blitzt höchstens ein Bild lang dessen Gold auf. Restzeit rechts grün bzw. rot wie vorher. Nachnahme-Marke über dem Symbol lesbar.
+3. Brief anklicken: Zeile goldgetönt, solange der Brief offen ist; nach dem Schließen wieder ohne Tönung.
+4. Schimmer unter der Maus nur auf dem Symbolknopf (die Zeile selbst ist bei Blizzard nicht klickbar).
+5. Post senden: Felder „An“ und „Betreff“ (Platte sitzt, Text stößt nicht an den Rand, Autovervollständigung klappt weiter auf), Textfläche als Mulde, Schrift hell; die Mulde wächst und schrumpft mit den Anhangzeilen.
+6. Anhänge: bis zu 12 Plätze (`ATTACHMENTS_MAX_SEND`) als gleiche Kästen, Symbol beschnitten ohne Rand, Qualitätsrand und Anzahl sichtbar, leerer Platz ohne Rest des alten Symbols.
+7. Radioknöpfe „Geld senden“ / „Nachnahme“: Ring und goldener Punkt erkennbar (Blizzards Radiotextur entsättigt getönt); „Nachnahme“ grau ohne Anhang.
+8. Porto: Zahl in Gold, Münzsymbole unverändert; mit zu wenig Geld rot. Breite der Zahl unverändert (gleiche Schriftart und Größe).
+9. „Senden“ golden nur mit Empfänger und Betreff, sonst ruhig und gedimmt; „Abbrechen“ ruhig.
+10. Geöffneter Brief: Text hell auf der Mulde – auch beim **ersten** Brief nach dem Login (Annahme: `SimpleHTML:SetTextColor("P", …)` wirkt auf schon gesetzten Text; der Skin setzt die Farbe zusätzlich schon beim Login). Briefe mit Überschriften (`H1`…) prüfen.
+11. Auktions-Rechnung (Verkauf, Kauf, ausstehend): alle Zeilen hell, „+“/„−“ sichtbar, die eigene Summenlinie sitzt zwischen Gebühr und Betrag (Lage in Blizzards 256×32-Textur geschätzt: Mitte).
+12. Anhänge im Brief: Kästen, Qualitätsrand, rotes Symbol bei nicht bezahlbarer Nachnahme, Nachnahme-Rückfrage wie vorher; Geld nehmen und Brief nehmen funktionieren.
+13. „Dunkel mit heller Schrift“ aus: Briefpapier und dunkle Schrift wie bei Blizzard, in beiden Fenstern.
+14. Mulde liegt über der Karte und unter dem Text (Platte im `BORDER`-Layer des Karten-Rahmens).
+15. Retail: Fenster öffnet ohne Fehler (nicht eigens gestaltet).
+
 ## Aktionsleisten und ChatSpotlight (02.12.2026): belegt und im Spiel prüfen
 
 **Belegt aus Quelltext** (Forever 1.60.1, `Blizzard_ActionBar`)
