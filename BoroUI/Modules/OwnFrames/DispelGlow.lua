@@ -74,7 +74,17 @@ local function washColors()
     return map
 end
 
-local built = setmetatable({}, { __mode = "k" })  -- button -> its edge textures
+-- Each holder keeps its own buttons (holder.buttons: button -> its edge textures; code review
+-- 02.12.2026: resize searched every button of every frame for each holder). Blizzard pools the
+-- buttons per container, so a button stays with its holder.
+local function buttonsOf(holder)
+    local t = holder.buttons
+    if not t then
+        t = setmetatable({}, { __mode = "k" })
+        holder.buttons = t
+    end
+    return t
+end
 local function edgeSize() return math.max(1, math.min(4, cfg().edge or 2)) end
 
 -- The health fill of a frame (BoroUI's f.health, Blizzard's frame.healthBar), or nil.
@@ -84,13 +94,13 @@ local function healthFill(f)
     return nil
 end
 
-local function build(b, w, h, fill)
+local function build(b, w, h, fill, holder)
     b:SetSize(w, h)
     b:EnableMouse(false)
     local S = Enum.CustomAuraButtonDispelTypeTextureStyle
     if not S then return end
     local edges = {}
-    built[b] = edges
+    buttonsOf(holder)[b] = edges
     -- The wash: on the health fill (the life left keeps its length, only its colour changes) or
     -- over the whole frame. Anchored, never measured: the fill's size follows secret values.
     local wash = b:CreateTexture(nil, "OVERLAY", nil, 6)
@@ -114,15 +124,11 @@ end
 -- Size of the frame and thickness of the edge follow the settings (Blizzard places the button
 -- but does not size it).
 local function resize(holder, w, h)
-    local c = holder.container
-    if not c then return end
-    for b, edges in pairs(built) do
-        local ok, parent = pcall(b.GetParent, b)
-        if ok and parent == c then
-            b:SetSize(w, h)
-            for _, t in ipairs(edges) do
-                if t.vertical then t:SetWidth(edgeSize()) else t:SetHeight(edgeSize()) end
-            end
+    if not holder.container then return end
+    for b, edges in pairs(buttonsOf(holder)) do
+        b:SetSize(w, h)
+        for _, t in ipairs(edges) do
+            if t.vertical then t:SetWidth(edgeSize()) else t:SetHeight(edgeSize()) end
         end
     end
 end
@@ -148,7 +154,7 @@ local function create(key, f)
     c:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
     local lay, w, h = layoutOf(f)
     c:AddAuraGroup(GROUP, filter(), {
-        initializeFrame = function(b) ns.Debug.Guard("DispelGlow", build, b, w, h, healthFill(f)) end,
+        initializeFrame = function(b) ns.Debug.Guard("DispelGlow", build, b, w, h, healthFill(f), holder) end,
         sortMethod = AuraContainerSortMethod and (AuraContainerSortMethod.UnitFrameDebuff or AuraContainerSortMethod.Expiration),
         candidateFilters = candidates(),
         maxFrameCount = 1,
@@ -194,7 +200,7 @@ local function attach(frame, unit)
         local lay, w, h = layoutOf(frame)
         c:SetUnit(unit)
         c:AddAuraGroup(GROUP, filter(), {
-            initializeFrame = function(b) ns.Debug.Guard("DispelGlow", build, b, w, h, healthFill(frame)) end,
+            initializeFrame = function(b) ns.Debug.Guard("DispelGlow", build, b, w, h, healthFill(frame), holder) end,
             sortMethod = AuraContainerSortMethod and (AuraContainerSortMethod.UnitFrameDebuff or AuraContainerSortMethod.Expiration),
             candidateFilters = candidates(),
             maxFrameCount = 1,

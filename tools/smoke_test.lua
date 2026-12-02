@@ -1733,6 +1733,14 @@ test("own unit frames: frames take the dispel colour through a frame-sized aura 
     DG.Apply()
     ns.Config:Get("dispelglow").mode = "mine"
     assert(DG._holders.player, "player frame too")
+    -- Each holder knows its own buttons; resizing touches only those (code review 02.12.2026).
+    local btn = g.buttons[1]
+    assert(h.buttons and h.buttons[btn], "button kept by its holder")
+    assert(not (DG._holders.player.buttons or {})[btn], "not by another holder")
+    local f1 = ns.OwnFramesModule.GetFrame("party1")
+    btn:SetSize(1, 1)
+    DG.Apply()
+    assert(btn.w == f1:GetWidth() and btn.h == f1:GetHeight(), "button follows its frame's size")
     -- Blizzard's raid member frames get the same button and follow their unit.
     local raidFrame = CreateFrame("Button", "CompactRaidFrame3")
     function raidFrame:GetName() return "CompactRaidFrame3" end
