@@ -105,6 +105,8 @@ Modules\QuestTracker\Clicks.lua
 Modules\QuestTracker\Extras.lua
 Modules\QuestTracker\Achievements.lua
 Modules\QuestTracker\Recipes.lua
+Modules\QuestTracker\Collections.lua
+Modules\QuestTracker\Activities.lua
 Modules\QuestTracker\Card.lua
 Modules\QuestTracker\Scroll.lua
 Modules\QuestTracker\QuestTracker.lua

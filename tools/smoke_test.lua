@@ -5074,6 +5074,78 @@ test("quest tracker: section 'Rezepte' with reagents (owned/needed), recrafts, l
     QT:Apply()
 end)
 
+test("quest tracker: sections 'Sammlungen' and 'Reiseprotokoll' (only where the client has the API)", function()
+    local QT, R = ns.QuestTrackerModule, ns.QuestTrackerRows
+    local o = ns.Config:Get("questtracker")
+    questStubs()
+    S.resetQuests()
+    local T, TT = Enum.ContentTrackingType, Enum.ContentTrackingTargetType
+    S.q.content[T.Appearance] = { [70] = { title = "Red Hat", target = { TT.Vendor, 9 }, text = "Sold by Bob", way = "Bob's shop" } }
+    S.q.content[T.Mount] = { [70] = { title = "Wolf", target = { TT.Achievement, 600 }, text = "Earn Wolf Friend" },
+        [71] = { title = "No target" } }
+    S.q.tracked[T.Appearance] = { 70 }
+    S.q.tracked[T.Mount] = { 70, 71 }
+    S.q.perks[30] = { activityName = "Kill things", completed = false, requirementsList = {
+        { requirementText = "3 / 5 monsters slain", completed = false }, { requirementText = "Done part", completed = true } } }
+    S.q.perks[31] = { activityName = "Finished", completed = true, requirementsList = {} }
+    S.q.perksTracked = { 30, 31 }
+    S.fire("CONTENT_TRACKING_UPDATE", T.Appearance, 70, true)
+    S.runTimers()
+    local cols, acts = visibleRows("collection"), visibleRows("activity")
+    assert(#cols == 2 and cols[1].title.text == "Red Hat" and cols[1].sub == T.Appearance and cols[2].sub == T.Mount,
+        "tracked collections with a target, by type")
+    assert(cols[1].objs[1].text.text == "Sold by Bob" and not (cols[1].objs[2] and cols[1].objs[2].text.shown), "objective, no waypoint unless followed")
+    assert(#acts == 1 and acts[1].title.text == "Kill things", "open activity, finished left out")
+    local a1 = acts[1].objs[1]
+    assert(a1.text.text == "monsters slain" and a1.count.text == "3/5" and a1.lane.shown, "requirement with counter and track")
+    assert(not (acts[1].objs[2] and acts[1].objs[2].text.shown), "finished requirement left out")
+    local heads = headTexts()
+    assert(heads:find(ns.L("Sammlungen"):upper(), 1, true) and heads:find(ns.L("Reiseprotokoll"):upper(), 1, true), heads)
+    assert(heads:find(ns.L("Sammlungen"):upper(), 1, true) < heads:find(ns.L("Reiseprotokoll"):upper(), 1, true), "order")
+    -- The arrow follows a collection: the waypoint as a second line.
+    S.q.superContent = { T.Appearance, 70 }
+    C_SuperTrack = { GetSuperTrackedContent = function() return S.q.superContent[1], S.q.superContent[2] end,
+        SetSuperTrackedContent = function(t, id) S.q.superContent = { t, id } end }
+    QT:Apply()
+    cols = visibleRows("collection")
+    assert(cols[1].objs[2].text.shown and cols[1].objs[2].text.text == "Bob's shop", "waypoint while followed")
+    -- Clicks: map for a vendor target, the achievement for an achievement target.
+    cols[1].scripts.OnClick(cols[1], "LeftButton")
+    assert(S.q.mapOpened[1][1] == T.Appearance and S.q.mapOpened[1][2] == 70, "map to the trackable")
+    cols[2].scripts.OnClick(cols[2], "LeftButton")
+    assert(S.q.opened[#S.q.opened][1] == "achievement" and S.q.opened[#S.q.opened][2] == 600, "achievement target")
+    cols[2].scripts.OnClick(cols[2], "RightButton")
+    assert(S.menuPick(ns.L("Pfeil folgt diesem Ziel")) and S.q.superContent[1] == T.Mount and S.q.superContent[2] == 70)
+    assert(S.menuPick(ns.L("Nicht mehr verfolgen")) and S.q.stopped[1][1] == T.Mount and S.q.stopped[1][2] == 70)
+    -- Activities: click opens the log, Shift links, menu removes.
+    acts = visibleRows("activity")
+    acts[1].scripts.OnClick(acts[1], "LeftButton")
+    assert(S.q.opened[#S.q.opened][1] == "activity" and S.q.opened[#S.q.opened][2] == 30, "Traveler's Log opened")
+    acts[1].scripts.OnClick(acts[1], "RightButton")
+    assert(S.menuPick(ns.L("Nicht mehr verfolgen")) and S.q.perksRemoved[1] == 30)
+    -- Frozen layout refresh keeps the type of a collection row.
+    local q = ns.QuestTrackerData.Entry(0, 70, "collection")
+    q.sub = T.Mount
+    assert(ns.QuestTrackerData.Refresh(q) and q.info.title == "Wolf", "refresh by type")
+    -- Settings off, and a client without the APIs: the sections stay away without an error.
+    o.showCollections, o.showActivities = false, false
+    QT:Apply()
+    assert(#visibleRows("collection") == 0 and #visibleRows("activity") == 0, "settings off")
+    o.showCollections, o.showActivities = true, true
+    local CT, PA = C_ContentTracking, C_PerksActivities
+    C_ContentTracking, C_PerksActivities = { GetTrackedIDs = CT.GetTrackedIDs }, nil
+    QT:Apply()
+    assert(#visibleRows("collection") == 0 and #visibleRows("activity") == 0, "no API: no sections")
+    C_ContentTracking, C_PerksActivities, C_SuperTrack = CT, PA, nil
+    pageCheck("questtracker", ns.QuestTrackerPage, "quests", { "Sections" })
+    assert(hitOn("questtracker", ns.L("Sammlungen (verfolgte Vorlagen, Reittiere, Einrichtung)")))
+    assert(hitOn("questtracker", ns.L("Reiseprotokoll (verfolgte Aktivitäten)")))
+    BorometerSettings:Hide()
+    S.resetQuests()
+    questStubs()
+    QT:Apply()
+end)
+
 test("holders: Blizzard frames in Borometer frames (base methods, re-placed, scaled), custom skins", function()
     local bf = BuffFrame or CreateFrame("Frame", "BuffFrame")
     BuffFrame = bf

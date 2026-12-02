@@ -755,6 +755,9 @@ function S.resetExtras()
     local q = S.q
     q.recipes, q.recipesTracked, q.items, q.currencies = {}, { [false] = {}, [true] = {} }, {}, {}
     q.learned, q.untracked, q.loads, q.recipeOpened = {}, {}, {}, {}
+    -- Collections: content[type][id] = { title, target = { type, id }, text, way }; superContent
+    -- = { type, id }. Activities: perks[id] = info, perksTracked = { ids }, perksRemoved.
+    q.content, q.superContent, q.perks, q.perksTracked, q.perksRemoved, q.mapOpened = {}, nil, {}, {}, {}, {}
 end
 S.resetExtras()
 C_TradeSkillUI = {
@@ -775,4 +778,25 @@ C_Item.GetItemNameByID = function(id) local i = S.q.items[id] return i and i.nam
 C_Item.RequestLoadItemDataByID = function(id) S.q.loads[#S.q.loads + 1] = id end
 C_CurrencyInfo = C_CurrencyInfo or {}
 C_CurrencyInfo.GetCurrencyInfo = function(id) return S.q.currencies[id] end
+C_ContentTracking.GetCollectableSourceTypes = function() return { 0, 1, 3 } end
+C_ContentTracking.GetTitle = function(t, id) local c = S.q.content[t] and S.q.content[t][id] return c and c.title or "" end
+C_ContentTracking.GetCurrentTrackingTarget = function(t, id)
+    local c = S.q.content[t] and S.q.content[t][id]
+    if c and c.target then return c.target[1], c.target[2] end
+end
+C_ContentTracking.GetObjectiveText = function(tt, tid, links)
+    assert(links == false, "objective text without links")
+    for _, byId in pairs(S.q.content) do
+        for _, c in pairs(byId) do if c.target and c.target[1] == tt and c.target[2] == tid then return c.text end end
+    end
+end
+C_ContentTracking.GetWaypointText = function(t, id) local c = S.q.content[t] and S.q.content[t][id] return c and c.way end
+ContentTrackingUtil = { OpenMapToTrackable = function(t, id) S.q.mapOpened[#S.q.mapOpened + 1] = { t, id } end }
+C_PerksActivities = {
+    GetTrackedPerksActivities = function() return { trackedIDs = S.q.perksTracked } end,
+    GetPerksActivityInfo = function(id) return S.q.perks[id] end,
+    GetPerksActivityChatLink = function(id) return "|Hperksactivity:" .. id .. "|h[P]|h" end,
+    RemoveTrackedPerksActivity = function(id) S.q.perksRemoved[#S.q.perksRemoved + 1] = id end,
+}
+function MonthlyActivitiesFrame_OpenFrameToActivity(id) S.q.opened[#S.q.opened + 1] = { "activity", id } end
 

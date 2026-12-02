@@ -129,6 +129,7 @@ local function frozenLayout(o)
     for _, r in ipairs(Rows.rows) do
         if r:IsShown() and r.questID then
             local q = Data.Entry(0, r.questID, r.kind)
+            q.sub = r.sub  -- recraft, collection type: part of what the entry is
             if Data.Refresh(q) then
                 if o.showDistance and q.kind == "quest" then q.note = Data.DistText(Data.Distance(q.id)) end
                 r:SetClipsChildren(true)
