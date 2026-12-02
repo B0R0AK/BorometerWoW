@@ -1631,3 +1631,39 @@ function S.foreverLootRoll(mk)
     end
     return fx
 end
+
+function S.foreverGossip(mk)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, kit = k, rows = {} }
+    -- GossipTitleButtonTemplate: Icon, the button's text, a highlight strip. `data`: the element
+    -- data Blizzard's ScrollBox keeps for the row (buttonType, info, index).
+    function fx.option(text, data)
+        local fs = k.text(text or "Option")
+        local b = mk.button("Button", { Icon = mk.tex() }, { "Highlight" })
+        local w = mk.w(b)
+        function w:GetFontString() return fs end
+        function w:GetElementData() return data end
+        return b, fs
+    end
+    fx.greeting = mk.frame("Frame", { GreetingText = k.text("Greetings, traveller.") })
+    fx.spacer = mk.frame("Frame")
+    fx.quest, fx.option1, fx.option2 = fx.option("A quest"), fx.option("Train me"), fx.option("Goodbye")
+    fx.rows[1], fx.rows[2], fx.rows[3], fx.rows[4], fx.rows[5] = fx.greeting, fx.spacer, fx.quest, fx.option1, fx.option2
+    fx.box, fx.scrollBar = k.scrollBox(fx.rows), k.scrollBar()
+    fx.goodbye = k.panelButton("Goodbye")
+    fx.materials = { mk.tex(), mk.tex(), mk.tex(), mk.tex() }
+    fx.panel = mk.frame("Frame", { MaterialTopLeft = fx.materials[1], GoodbyeButton = fx.goodbye, ScrollBox = fx.box,
+        ScrollBar = fx.scrollBar })
+    mk.art(fx.panel, fx.materials)
+    fx.background = mk.tex()
+    mk.w(fx.background).atlas = "QuestBG-Dark"
+    fx.friendship = mk.frame("StatusBar", { BarBorder = mk.tex() })
+    fx.win, fx.art = k.window({ Background = fx.background, GreetingPanel = fx.panel, FriendshipStatusBar = fx.friendship },
+        { fx.background })
+    local w = mk.w(fx.win)
+    function w:GetNumChildren() return 1 end
+    function w:GetChildren() return fx.panel end
+    k.g("GossipFrame", fx.win)
+    fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
+    return fx
+end

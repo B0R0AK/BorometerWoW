@@ -17,7 +17,7 @@ local WINDOWS = {
     -- MerchantFrame has its own skin without hooks: Skins/Merchant.lua.
     { "MailFrame", "Blizzard_MailFrame" },
     { "OpenMailFrame", "Blizzard_MailFrame" },
-    { "GossipFrame", UIPANELS },
+    -- GossipFrame has its own skin without hooks: Skins/Gossip.lua.
     { "QuestFrame", UIPANELS },
     { "QuestLogPopupDetailFrame", UIPANELS },
     { "TradeFrame", UIPANELS },
@@ -51,7 +51,7 @@ local WINDOWS = {
     { "RaidParentFrame", "Blizzard_RaidFrame" },
 }
 
-local QUEST_WINDOWS = { GossipFrame = true, QuestFrame = true, QuestLogPopupDetailFrame = true, ItemTextFrame = true }
+local QUEST_WINDOWS = { QuestFrame = true, QuestLogPopupDetailFrame = true, ItemTextFrame = true }
 
 for _, entry in ipairs(WINDOWS) do
     local name, addon, opts = entry[1], entry[2], entry[3]

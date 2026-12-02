@@ -15555,6 +15555,70 @@ test("loot roll skin: card under Blizzard's timer, quality ring, timer as a fine
     end)
 end)
 
+local gossipFx
+test("gossip skin: card, rows with Blizzard's symbol and a hover wash, Goodbye as a BoroUI button, dark text setting respected; no hook", function()
+    local GS, T = ns.GossipSkin, ns.Theme
+    local skin = ns.Skin._byName("GossipFrame")
+    assert(skin and skin.addon == "Blizzard_UIPanels_Game" and ns.Skin:IsEnabled("GossipFrame"), "registered")
+    assert(not GS.IsOn(), "without Blizzard's window the skin stays out")
+    gossipFx = S.foreverGossip(npcMk)
+    local fx = gossipFx
+    local look = ns.Config:Get("skinLook")
+    local dark = look.questDark
+    withGlobals(fx.globals, function(callbacks)
+        -- Parchment mode: Blizzard's dark text needs Blizzard's background.
+        look.questDark = false
+        skin.fn()
+        assert(GS.IsOn(), "skin runs")
+        assertCard(fx, "gossip")
+        assert(bzW(fx.background).alpha == nil, "without the dark quest text Blizzard's background stays under its dark text")
+        -- Dark quest text: the dark atlas goes, the card carries Blizzard's light text.
+        look.questDark = true
+        GS.Paint()
+        assert(bzW(fx.background).alpha == 0, "dark quest text: Blizzard's background atlas invisible, the card shows")
+        for i, m in ipairs(fx.materials) do assert(bzW(m).alpha == 0, "material piece " .. i .. " invisible") end
+        -- Rows: only the hover; symbol, text, colour and font stay Blizzard's (themed by the client).
+        for _, b in ipairs({ fx.quest, fx.option1, fx.option2 }) do
+            assert(GS.RowKnown(b), "option row known")
+            local h = bzW(b:GetHighlightTexture())
+            assert(h.texture == T.bar and h.alpha == T.color.pickWash[4], "hover wash instead of the quest highlight strip")
+            assert(bzW(b.Icon).alpha == nil and bzW(b.Icon).vcolor == nil and bzW(b.Icon).texture == nil, "Blizzard's symbol untouched")
+            local fs = bzW(b:GetFontString())
+            assert(fs.font == nil and fs.tc == nil and fs.text ~= nil, "text, font and colour are Blizzard's")
+            assert(bzW(b).points == nil and bzW(b).h == nil, "row size and place untouched")
+        end
+        assert(not GS.RowKnown(fx.greeting) and not GS.RowKnown(fx.spacer), "greeting text and spacers left alone")
+        assert(bzW(fx.greeting.GreetingText).font == nil and bzW(fx.greeting.GreetingText).tc == nil, "greeting text is Blizzard's")
+        assert(bzW(fx.goodbye.Left).alpha == 0 and fx.goodbye:GetNormalTexture() == nil, "Goodbye: a quiet BoroUI button, not the hot one")
+        assert(bzW(fx.scrollBar.Backplate).alpha == 0, "scroll bar")
+        assert(bzW(fx.friendship.BarBorder).alpha == nil, "the friendship bar stays Blizzard's")
+        -- New rows while scrolling or after an update.
+        assert(#callbacks[fx.box] == 1, "one callback at the ScrollBox")
+        local late = fx.option("Later")
+        callbacks[fx.box][1](nil, late)
+        assert(GS.RowKnown(late), "new row through the ScrollBox's callback")
+        -- Signals.
+        local paints, paint = 0, GS.Paint
+        GS.Paint = function() paints = paints + 1 paint() end
+        S.fire("GOSSIP_SHOW")
+        S.runTimers(true)
+        assert(paints == 0, "closed: nothing listens")
+        npcShow(fx.win, true)
+        S.runTimers(true)
+        S.fire("GOSSIP_SHOW")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == 3, "show, a frame later, and one paint for event and click")
+        npcShow(fx.win, false)
+        S.fire("GOSSIP_SHOW")
+        S.runTimers(true)
+        assert(paints == 3, "closed again")
+        GS.Paint = paint
+        bzClean("gossip skin")
+    end)
+    look.questDark = dark
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
