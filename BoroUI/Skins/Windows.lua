@@ -14,7 +14,7 @@ local WINDOWS = {
     { "SocialUIFrame", "Blizzard_SocialUI", { hide = { "TopFade", "BottomFade" } } },
     { "PVEFrame", "Blizzard_GroupFinder" },
     { "LFGParentFrame", "Blizzard_GroupFinder_VanillaStyle" },
-    { "MerchantFrame", UIPANELS },
+    -- MerchantFrame has its own skin without hooks: Skins/Merchant.lua.
     { "MailFrame", "Blizzard_MailFrame" },
     { "OpenMailFrame", "Blizzard_MailFrame" },
     { "GossipFrame", UIPANELS },

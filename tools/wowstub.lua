@@ -1399,3 +1399,129 @@ function S.world(units, opts)
     }
     return function() for _, n in ipairs(names) do _G[n] = saved[n] end end
 end
+
+-- WoW Forever's NPC windows (merchant, trainer, loot, loot rolls, gossip) and the Camelot talent
+-- window, reduced to the keys the skins read (Blizzard_UIPanels_Game/Mainline, Blizzard_TrainerUI,
+-- Blizzard_PlayerSpells/Camelot; 02.12.2026). Built from the test's stand-ins like
+-- S.foreverCharacter: mk.frame(kind, keys) mk.tex() mk.text() mk.button(kind, keys, stateTextures)
+-- mk.art(frame, regions) mk.w(obj).
+local function npcKit(mk)
+    local k = { globals = {} }
+    function k.g(name, obj) k.globals[name] = obj return obj end
+    function k.text(text, r, g, b)
+        local t = mk.text()
+        local w = mk.w(t)
+        w.text = text
+        if r then w.tc = { r, g, b, 1 } end
+        function w:IsObjectType(kind) return kind == "FontString" end
+        function w:GetTextColor() if self.tc then return self.tc[1], self.tc[2], self.tc[3], self.tc[4] end end
+        return t
+    end
+    -- ButtonFrameTemplate / PortraitFrameTemplate: frame art, inset, title, close.
+    function k.window(keys, regions)
+        local art = { NineSlice = mk.frame("Frame"), PortraitContainer = mk.frame("Frame"), Bg = mk.tex(),
+            TopTileStreaks = mk.tex(), TitleBg = mk.tex() }
+        local all = { art.Bg, art.TopTileStreaks, art.TitleBg }
+        for _, r in ipairs(regions or {}) do all[#all + 1] = r end
+        local full = { Inset = mk.frame("Frame", { Bg = mk.tex(), NineSlice = mk.frame("Frame") }),
+            TitleContainer = mk.frame("Frame", { TitleText = k.text("Title") }),
+            CloseButton = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" }) }
+        for key, v in pairs(art) do full[key] = v end
+        for key, v in pairs(keys or {}) do full[key] = v end
+        local win = mk.frame("Frame", full)
+        mk.art(win, all)
+        mk.w(win).shown = false
+        mk.w(full.CloseButton).points = { { "TOPRIGHT", nil, "TOPRIGHT", 1, 0 } }
+        return win, art
+    end
+    function k.scrollBar()
+        return mk.frame("EventFrame", { Backplate = mk.tex(), Track = mk.frame("Frame", { Thumb = mk.frame("Frame") }),
+            Back = mk.button("Button", { Texture = mk.tex() }), Forward = mk.button("Button", { Texture = mk.tex() }) })
+    end
+    function k.scrollBox(rows)
+        local box = mk.frame("Frame", { ScrollTarget = mk.frame("Frame") })
+        local w = mk.w(box)
+        function w:GetView() return {} end
+        function w:ForEachFrame(fn) for _, row in ipairs(rows) do fn(row) end end
+        return box
+    end
+    function k.panelButton(text)
+        local fs = k.text(text or "Button")
+        local b = mk.button("Button", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex() }, { "Highlight" })
+        mk.w(b).GetFontString = function() return fs end
+        return b, fs
+    end
+    -- PanelTabButtonTemplate and TabSystemButtonTemplate: the "active" pieces show the choice.
+    function k.tab(selected, text)
+        local keys = { Text = k.text(text or "Tab") }
+        for _, key in ipairs({ "Left", "Middle", "Right", "LeftActive", "MiddleActive", "RightActive",
+            "LeftHighlight", "MiddleHighlight", "RightHighlight" }) do keys[key] = mk.tex() end
+        local t = mk.button("Button", keys)
+        local w = mk.w(t)
+        function w:SetNormalFontObject(o) self.normalFont = o end
+        function w:SetHighlightFontObject(o) self.highlightFont = o end
+        function w:SetDisabledFontObject(o) self.disabledFont = o end
+        function k.select(tab, on)
+            for _, key in ipairs({ "LeftActive", "MiddleActive", "RightActive" }) do mk.w(tab[key]).shown = on end
+            mk.w(tab).enabled = not on
+        end
+        k.select(t, selected and true or false)
+        return t
+    end
+    function k.dropdown()
+        return mk.button("Button", { Background = mk.tex(), Arrow = mk.tex(), Text = k.text("All") })
+    end
+    return k
+end
+S.npcKit = npcKit
+
+function S.foreverMerchant(mk)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, items = {}, kit = k }
+    local function item(name)
+        local nameFrame, slot = k.g(name .. "NameFrame", mk.tex()), mk.tex()
+        local label = k.text("Item", 1, 0.82, 0)  -- Blizzard's gold fallback
+        local button = mk.button("ItemButton", { icon = mk.tex(), IconBorder = mk.tex() }, { "Normal" })
+        local f = k.g(name, mk.frame("Frame", { SlotTexture = slot, Name = label, ItemButton = button }))
+        mk.art(f, { slot, nameFrame, label })
+        fx.items[#fx.items + 1] = f
+        return f
+    end
+    for i = 1, 12 do item("MerchantItem" .. i) end
+    fx.buyback = item("MerchantBuyBackItem")
+    local function iconButton(name)
+        local slot, icon = mk.tex(), mk.tex()
+        local b = k.g(name, mk.button("Button", { Icon = icon }, { "Pushed", "Highlight" }))
+        mk.art(b, { slot, icon, b:GetPushedTexture(), b:GetHighlightTexture() })
+        return b, slot
+    end
+    fx.repairAll, fx.repairSlot = iconButton("MerchantRepairAllButton")
+    fx.repairItem = iconButton("MerchantRepairItemButton")
+    fx.repairGuild = iconButton("MerchantGuildBankRepairButton")
+    fx.junk = iconButton("MerchantSellAllJunkButton")
+    mk.w(fx.junk).shown = false
+    local function pageButton(name, word)
+        local bg, label = mk.tex(), k.text(word)
+        local b = k.g(name, mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" }))
+        mk.art(b, { label, bg, b:GetNormalTexture(), b:GetPushedTexture(), b:GetDisabledTexture(), b:GetHighlightTexture() })
+        return b, bg, label
+    end
+    fx.prev, fx.prevBg, fx.prevWord = pageButton("MerchantPrevPageButton", "Prev")
+    fx.next = pageButton("MerchantNextPageButton", "Next")
+    fx.pageText = k.g("MerchantPageText", k.text("Page 1 of 2"))
+    fx.tab1, fx.tab2 = k.g("MerchantFrameTab1", k.tab(true, "Merchant")), k.g("MerchantFrameTab2", k.tab(false, "Buyback"))
+    fx.quiet = {}
+    for _, name in ipairs({ "MerchantMoneyInset", "MerchantMoneyBg", "MerchantExtraCurrencyInset", "MerchantExtraCurrencyBg" }) do
+        local edge = mk.tex()
+        local f = k.g(name, mk.frame("Frame", { NineSlice = mk.frame("Frame"), Bg = mk.tex() }))
+        mk.art(f, { edge })
+        fx.quiet[name] = { frame = f, edge = edge }
+    end
+    fx.money = k.g("MerchantMoneyFrame", mk.frame("Frame"))
+    fx.portrait, fx.buybackBg, fx.bottomBorder = mk.tex(), mk.tex(), mk.tex()
+    fx.filter = k.dropdown()
+    fx.win, fx.art = k.window({ FilterDropdown = fx.filter }, { fx.portrait, fx.buybackBg, fx.bottomBorder })
+    k.g("MerchantFrame", fx.win)
+    fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
+    return fx
+end

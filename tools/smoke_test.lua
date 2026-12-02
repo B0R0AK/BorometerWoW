@@ -15216,6 +15216,141 @@ test("skins: StripTextures and the quest background walk ask a frame for its reg
     assert(top[2].alpha == nil and deep[2].alpha == nil and mid[1].alpha == nil, "other art stays")
 end)
 
+-- NPC windows of WoW Forever without hooks (Skins/Panels.lua, Merchant.lua, Trainer.lua, Loot.lua,
+-- LootRoll.lua, Gossip.lua, Talents.lua; 02.12.2026) ------------------------------------------------
+-- Blizzard's frames are the recording stand-ins of the Edit Mode tests (bz): every write into one
+-- of their tables, every HookScript and every SetScript is counted (bzClean).
+local npcMk = { frame = bz, tex = bzTex, text = function() return bz("FontString") end, button = bzButton, art = bzArt, w = bzW }
+local function withGlobals(globals, fn)
+    local old = {}
+    for k, v in pairs(globals) do old[k] = rawget(_G, k) _G[k] = v end
+    local oldScroll = rawget(_G, "ScrollUtil")
+    local callbacks = {}
+    ScrollUtil = { AddInitializedFrameCallback = function(box, cb, owner) callbacks[box] = callbacks[box] or {}
+        table.insert(callbacks[box], cb) end }
+    local ok, err = pcall(fn, callbacks)
+    S.inCombat = false
+    S.runTimers(true)
+    for k in pairs(globals) do _G[k] = old[k] end
+    ScrollUtil = oldScroll
+    if not ok then error(err, 0) end
+end
+-- Blizzard shows or hides a window: the client runs OnShow/OnHide of BoroUI's own child in it.
+local function npcShow(win, shown)
+    local probe = ns.CharacterSkin.ProbeOf(win)
+    assert(probe and probe.parent == win, "BoroUI's own child frame reports the window's show and hide")
+    bzW(win).shown = shown
+    probe.scripts[shown and "OnShow" or "OnHide"](probe)
+end
+-- The card of the shared window look: plate, title band, Anton title left, quiet close.
+local function assertCard(fx, where)
+    local T = ns.Theme
+    local o = ns.CharacterSkin.Card(fx.win)
+    assert(o and o.frame.parent == fx.win and o.plate and o.band, where .. ": card with a title band, BoroUI's own frames")
+    for key, r in pairs(fx.art) do assert(bzW(r).alpha == 0, where .. ": " .. key .. " invisible") end
+    assert(bzW(fx.win.Inset.Bg).alpha == 0 and bzW(fx.win.Inset.NineSlice).alpha == 0, where .. ": inset invisible")
+    local title = bzW(fx.title)
+    assert(title.font[1] == T.display and title.points[#title.points][1] == "LEFT", where .. ": title in Anton, left in the band")
+    assert(bzW(fx.close:GetNormalTexture()).alpha == 0, where .. ": close without the red art")
+end
+local function assertSilent(paintOf, where)
+    local paints = 0
+    local restore = paintOf(function() paints = paints + 1 end)
+    S.fire("GLOBAL_MOUSE_UP")
+    S.runTimers(true)
+    restore()
+    assert(paints == 0, where .. ": closed, nothing listens")
+end
+
+local merchantFx
+test("merchant skin: card, goods as equal boxes on the item frames, tabs, repair buttons, page arrows; nothing written, no hook", function()
+    local MS, T, PS = ns.MerchantSkin, ns.Theme, ns.PanelSkin
+    local skin = ns.Skin._byName("MerchantFrame")
+    assert(skin and skin.addon == "Blizzard_UIPanels_Game" and ns.Skin:IsEnabled("MerchantFrame"), "registered, on by default")
+    assert(not MS.IsOn(), "without Blizzard's window the skin stays out")
+    merchantFx = S.foreverMerchant(npcMk)
+    local fx = merchantFx
+    withGlobals(fx.globals, function()
+        skin.fn()
+        assert(MS.IsOn(), "skin runs")
+        assertCard(fx, "merchant")
+        assert(bzW(fx.portrait).alpha == 0 and bzW(fx.buybackBg).alpha == 0 and bzW(fx.bottomBorder).alpha == 0,
+            "portrait, buyback background and bottom border invisible")
+        -- Goods: the box is a plate on the item frame itself (Blizzard re-anchors the frames on every tab change).
+        for i, f in ipairs(fx.items) do
+            local box = MS.Box(f)
+            assert(box and box.owner == f, "item " .. i .. ": plate on Blizzard's item frame")
+            assert(bzW(f.SlotTexture).alpha == 0, "item " .. i .. ": slot art invisible")
+            assert(bzW(f.Name).font[1] == T.body and bzW(f.Name).font[2] >= 11, "item " .. i .. ": name in BoroUI's type, not below 11")
+            assert(bzW(f.Name).tc[1] == T.color.text[1] and bzW(f.Name).tc[3] == T.color.text[3], "gold fallback becomes text ink")
+            assert(ns.Skin.slotPlates[f.ItemButton] and bzW(f.ItemButton.IconBorder).alpha == nil, "slot as a box; Blizzard's quality border stays")
+            assert(bzW(f).points == nil, "item " .. i .. ": never anchored by BoroUI")
+        end
+        assert(#fx.items == 13 and bzW(fx.globals.MerchantItem3NameFrame).alpha == 0, "twelve goods and the buyback item")
+        -- A quality colour Blizzard set stays.
+        bzW(fx.items[2].Name).tc = { 0.64, 0.21, 0.93, 1 }
+        MS.Paint()
+        assert(bzW(fx.items[2].Name).tc[1] == 0.64, "the quality colour of a name is Blizzard's")
+        -- Tabs.
+        local t1, t2 = PS.TabState(fx.tab1), PS.TabState(fx.tab2)
+        assert(t1.chosen and t1.on.fill.shown and not t2.chosen and not t2.on.fill.shown, "plate on the chosen tab only")
+        assert(bzW(fx.tab1.Left).alpha == 0 and bzW(fx.tab1.LeftActive).alpha == 0, "tab art invisible")
+        assert(bzW(fx.tab1).normalFont == T:FontObject("labelBold", "lite") and bzW(fx.tab2).normalFont == T:FontObject("label", "dim"),
+            "inks as the buttons' own font objects")
+        assert(bzW(fx.tab2.MiddleHighlight).texture == T.bar and bzW(fx.tab2.LeftHighlight).alpha == 0, "hover wash from Blizzard's highlight piece")
+        -- Repair buttons: slot art off, symbol stays, box, hover wash.
+        assert(bzW(fx.repairSlot).alpha == 0 and bzW(fx.repairAll.Icon).alpha == nil, "repair: slot art off, symbol stays")
+        assert(bzW(fx.repairAll:GetPushedTexture()).alpha == 0 and bzW(fx.repairAll:GetHighlightTexture()).texture == T.bar, "pushed art off, wash")
+        assert(bzW(fx.junk.Icon).alpha == nil, "Blizzard's junk button is skinned the same way")
+        -- Page arrows, page text, filter, money line.
+        assert(bzW(fx.prevBg).alpha == 0 and bzW(fx.prev:GetNormalTexture()).vcolor[1] == T.color.dim[1], "page arrow in smoke, background off")
+        assert(bzW(fx.prevWord).font[1] == T.body and bzW(fx.pageText).font[1] == T.body, "words in BoroUI's type")
+        assert(bzW(fx.filter.Background).alpha == 0 and bzW(fx.filter.Text).font[1] == T.body, "filter dropdown")
+        for name, q in pairs(fx.quiet) do
+            assert(bzW(q.edge).alpha == 0 and bzW(q.frame.NineSlice).alpha == 0, name .. " quiet")
+        end
+        assert(bzW(fx.money).points == nil and bzW(fx.money).alpha == nil, "money frame untouched")
+        bzClean("merchant skin")
+    end)
+end)
+
+test("merchant skin: paints on show, on the window's events and after clicks; closed, nothing listens", function()
+    local MS, PS, T = ns.MerchantSkin, ns.PanelSkin, ns.Theme
+    local fx = merchantFx
+    withGlobals(fx.globals, function()
+        local paints, paint = 0, MS.Paint
+        MS.Paint = function() paints = paints + 1 paint() end
+        S.fire("MERCHANT_UPDATE")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == 0, "closed: no paint")
+        npcShow(fx.win, true)
+        assert(paints == 1, "painted on show")
+        S.runTimers(true)
+        assert(paints == 2, "and once more a frame later")
+        -- Blizzard switches to the buyback tab: its own art changes, a click and MERCHANT_UPDATE follow.
+        fx.kit.select(fx.tab1, false)
+        fx.kit.select(fx.tab2, true)
+        S.fire("GLOBAL_MOUSE_DOWN")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.fire("MERCHANT_UPDATE")
+        assert(paints == 2, "nothing in the same frame")
+        S.runTimers(true)
+        assert(paints == 3, "three signals, one paint")
+        assert(PS.TabState(fx.tab2).chosen and not PS.TabState(fx.tab1).chosen, "the choice follows Blizzard's art")
+        assert(bzW(fx.tab2).normalFont == T:FontObject("labelBold", "lite"), "ink of the chosen tab")
+        npcShow(fx.win, false)
+        S.fire("MERCHANT_UPDATE")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == 3, "closed again: nothing listens")
+        MS.Paint = paint
+        fx.kit.select(fx.tab2, false)
+        fx.kit.select(fx.tab1, true)
+        bzClean("merchant skin signals")
+    end)
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
