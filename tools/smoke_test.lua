@@ -3804,6 +3804,112 @@ test("quest tracker redesign: fold, zone filter, sort, progress bars, combat fad
     QT:Apply()
 end)
 
+test("quest tracker rows: rank order, ready state, counter right, track under the objective, density, sections", function()
+    local QT, R, C = ns.QuestTrackerModule, ns.QuestTrackerRows, ns.Theme.color
+    local o = ns.Config:Get("questtracker")
+    local function same(a, b) return a and b and a[1] == b[1] and a[2] == b[2] and a[3] == b[3] end
+    C_QuestLog.GetInfo = function(i) return { title = "Quest " .. i, level = 7 } end
+    C_QuestLog.ReadyForTurnIn = function(id) return id == 102 end
+    C_QuestLog.GetQuestObjectives = function() return {
+        { text = "3/8 Boars", finished = false, numRequired = 8, numFulfilled = 3 },
+        { text = "Chief slain: 1/1", finished = true, numRequired = 1, numFulfilled = 1 },
+    } end
+    local tracked
+    C_SuperTrack = { GetSuperTrackedQuestID = function() return tracked end }
+    o.difficultyColor = false
+    QT:Apply()
+    local r1, r2 = R.rows[1], R.rows[2]
+    assert(r1.questID == 101 and r2.questID == 102, "a row per quest")
+    -- Rank: title in bright ink (not gold), bold and larger; objectives quieter, smaller, indented.
+    local t = r1.title
+    assert(same(t.tc, C.text), "title in bright ink")
+    assert(t.font[1] == ns.Theme.bodyBold and t.font[2] == o.titleSize, "title bold at the title size")
+    local obj = r1.objs[1]
+    assert(same(obj.text.tc, C.inkSoft) and obj.text.font[2] == o.lineSize and o.lineSize < o.titleSize,
+        "objective in quiet ink at the line size")
+    assert(obj.text.points[1][4] > t.points[1][4] - 1 and obj.text.points[1][4] > r1.pill.points[1][4] + 20,
+        "objective indented under the title")
+    assert(obj.text.points[1][5] < t.points[1][5], "objective below the title")
+    assert(same(r1.pill.text.tc, C.dim), "level plate quiet without difficulty colour")
+    -- Counter: out of the text, in a right column; the track lies under the text, not behind it.
+    assert(obj.text.text == "Boars" and obj.count.text == "3/8" and obj.count.shown, "counter taken out of the text")
+    assert(obj.count.points[1][1] == "TOPRIGHT" and obj.count.font[1] == ns.Theme.display, "counter right, in Anton")
+    local d = R.Density(o)
+    assert(obj.lane.shown and obj.spur.shown and obj.lane.h == d.spur, "a thin track")
+    assert(obj.lane.points[1][5] < obj.text.points[1][5] - o.lineSize + 1, "track under the objective")
+    assert(math.abs(obj.spur.w - obj.lane.w * 3 / 8) < 0.01, "track filled to 3/8")
+    assert(obj.lane.w == obj.text.w, "lane as wide as the text column")
+    assert(same(obj.spur.vcolor, C.amber), "track in amber")
+    -- Finished objective: dimmed, with a check, no track.
+    local fin = r1.objs[2]
+    assert(fin.text.text == "Chief slain" and fin.count.text == "1/1" and fin.mark.text == "✓", "finished with a check")
+    assert(same(fin.text.tc, C.dimmer) and not fin.lane.shown, "finished dimmed, no track")
+    -- Ready to turn in: an amber state edge and its own line, not the objectives.
+    assert(not r1.edge.shown, "no edge without a state")
+    assert(r2.edge.shown and same(r2.edge.vcolor, C.amber), "ready: amber state edge")
+    assert(r2.objs[1].text.text == ns.L("Bereit – beim Questgeber abgeben") and same(r2.objs[1].text.tc, C.lite),
+        "ready line")
+    assert(not r2.objs[2] or not r2.objs[2].text.shown, "no objectives under a ready quest")
+    -- Quests further apart than objectives.
+    for _, dd in pairs(R.DENSITY) do assert(dd.questGap > dd.line, "quest gap above objective gap") end
+    assert(r2.points[1][5] < r1.points[1][5] - r1.h - d.line, "gap between quests")
+    -- Selection: gold title, gold edge, gold counter; others stay in ink.
+    tracked = 101
+    QT:Apply()
+    assert(same(r1.title.tc, C.gold) and r1.edge.shown and same(r1.edge.vcolor, C.gold), "selected quest in gold")
+    assert(same(r2.title.tc, C.text), "other titles in ink")
+    assert(r1.wash.shown, "selected row keeps a soft wash")
+    r1.scripts.OnEnter(r1)
+    assert(r1.wash.shown, "hover lifts the row")
+    r1.scripts.OnLeave(r1)
+    assert(r1.wash.shown, "selected wash stays after the pointer leaves")
+    tracked = nil
+    QT:Apply()
+    r2.scripts.OnEnter(r2)
+    assert(r2.wash.shown, "hover wash")
+    r2.scripts.OnLeave(r2)
+    assert(not r2.wash.shown, "wash gone after the pointer leaves")
+    -- Difficulty colour now on the level plate.
+    o.difficultyColor = true
+    QT:Apply()
+    assert(same(r1.pill.text.tc, { 1, 1, 0 }) and same(r1.title.tc, C.text), "difficulty on the plate, title in ink")
+    -- Density: compact is shorter; long lines shortened when asked.
+    local f = BorometerQuestTracker
+    local airy = f.h
+    o.density = "compact"
+    QT:Apply()
+    assert(f.h < airy, "compact is shorter: " .. f.h .. " < " .. airy)
+    o.density = "airy"
+    o.wrap = false
+    QT:Apply()
+    assert(r1.trimmed, "shortened lines show in the tooltip")
+    o.wrap = true
+    -- Folded: title in quiet ink with a plus, no objectives.
+    o.folded[101] = true
+    QT:Apply()
+    assert(r1.fold.shown and same(r1.title.tc, C.inkSoft) and not r1.objs[1].text.shown, "folded quest")
+    o.folded[101] = nil
+    -- Counter forms.
+    local rest, c = R.SplitCount("Boars slain: 12/20")
+    assert(rest == "Boars slain" and c == "12/20", "trailing counter")
+    rest, c = R.SplitCount("Find the idol")
+    assert(rest == "Find the idol" and c == nil, "no counter")
+    -- Section heads: ash capitals with a hairline, when a grouping returns heads.
+    local sections = QT.Sections
+    QT.Sections = function(list) return { { head = "Durotar", quests = list } } end
+    QT:Apply()
+    local h = R.heads[1]
+    assert(h and h.shown and h.text.text == "DUROTAR" and same(h.text.tc, C.dimmer), "section head in ash capitals")
+    QT.Sections = sections
+    QT:Apply()
+    assert(not h.shown, "no head without a grouping")
+    -- The head band: the count is quiet, the fold glyph shows its plate only under the pointer.
+    QT.toggle.scripts.OnEnter(QT.toggle)
+    QT.toggle.scripts.OnLeave(QT.toggle)
+    o.difficultyColor = true
+    C_SuperTrack = nil
+end)
+
 test("holders: Blizzard frames in Borometer frames (base methods, re-placed, scaled), custom skins", function()
     local bf = BuffFrame or CreateFrame("Frame", "BuffFrame")
     BuffFrame = bf

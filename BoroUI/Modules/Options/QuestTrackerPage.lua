@@ -8,6 +8,8 @@ local L = ns.L
 -- then areas by the thing edited: Aussehen (size, fonts, surface), Quests (what a quest shows,
 -- which quests and their order), Verhalten (combat, Blizzard's tracker and Questie), Blizzards
 -- Tracker (its look when it shows). Only the chosen area shows; the choice lasts for the session.
+-- Rows redesign 02.12.2026: density and long lines (wrap or shorten) under Aussehen; the title stays
+-- in bright ink, so the difficulty colour moved to the level plate.
 local P = {}
 ns.QuestTrackerPage = P
 
@@ -56,6 +58,12 @@ function P.Build()
     s.section("Größe", "Der Tracker wächst mit den Quests bis zur höchsten Höhe")
     s.row("Breite", UI.Stepper(f, g("width"), st("width"), 180, 420, 10, px, apply))
     s.row("Höchste Höhe", UI.Stepper(f, g("maxHeight"), st("maxHeight"), 200, 1000, 20, px, apply))
+    s.section("Zeilen", "Luft zwischen den Quests und was mit langen Texten geschieht")
+    s.row("Dichte", UI.Choice(f, { { "airy", "Luftig" }, { "compact", "Kompakt" } }, g("density"), st("density"), apply))
+    s.row("Lange Zeilen", UI.Choice(f, { { "wrap", "Umbrechen" }, { "trim", "Kürzen" } },
+        function() return ns.Config:Get("questtracker").wrap == false and "trim" or "wrap" end,
+        function(v) ns.Config:Get("questtracker").wrap = v ~= "trim" end, apply))
+    s.note("Gekürzte Titel und Ziele stehen ganz im Tooltip der Quest.")
     s.section("Schriftgrößen")
     s.row("Überschrift", UI.Stepper(f, g("headSize"), st("headSize"), 11, 22, 0.5, pt, apply))
     s.row("Questtitel", UI.Stepper(f, g("titleSize"), st("titleSize"), 9, 18, 0.5, pt, apply))
@@ -69,8 +77,8 @@ function P.Build()
     s.area("quests", "Quests")
     s.section("Je Quest", "Was jede Zeile des Trackers zeigt")
     s.check("Stufe als Plakette vor dem Titel", g("showLevel"), st("showLevel"), apply)
-    s.check("Questtitel in Schwierigkeitsfarbe", g("difficultyColor"), st("difficultyColor"), apply)
-    s.check("Fortschrittsbalken unter Zielen mit Zähler", g("progressBars"), st("progressBars"), apply)
+    s.check("Stufe in Schwierigkeitsfarbe", g("difficultyColor"), st("difficultyColor"), apply)
+    s.check("Fortschrittsspur unter Zielen mit Zähler", g("progressBars"), st("progressBars"), apply)
     s.check("Erledigte Ziele ausblenden", g("hideFinished"), st("hideFinished"), apply)
     s.section("Auswahl und Reihenfolge")
     s.check("Nur Quests der aktuellen Zone", g("onlyZone"), st("onlyZone"), apply)
