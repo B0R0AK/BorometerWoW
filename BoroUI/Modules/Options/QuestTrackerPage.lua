@@ -130,6 +130,10 @@ function P.Build()
     s.row("Zeigen", UI.Choice(f, { { "show", "Normal" }, { "fade", "Abdunkeln" }, { "hide", "Ausblenden" } },
         g("combat"), st("combat"), apply))
     s.row("Abgedunkelt", UI.Stepper(f, g("combatAlpha"), st("combatAlpha"), 0.1, 0.9, 0.05, pct, apply))
+    s.section("Lange Listen", "Wenn die Quests nicht in die höchste Höhe passen")
+    s.check("Mit dem Mausrad scrollen", g("wheelScroll"), st("wheelScroll"), apply)
+    s.note("Eine schmale Spur am rechten Rand zeigt, dass es weitergeht. Ohne Scrollen endet die Liste an der "
+        .. "höchsten Höhe. Im Kampf mit sichtbarem Questgegenstand steht die Liste still.")
     s.section("Automatisch einklappen", "Der Tracker klappt dort von selbst ein; der Knopf im Kopf öffnet ihn trotzdem")
     local function auto() if ns.QuestTrackerMode and QT and QT:IsActive() then ns.QuestTrackerMode.UpdateAuto() end apply() end
     s.check("In Instanzen (Dungeon, Schlachtzug, Szenario)", g("collapseInstance"), st("collapseInstance"), auto)

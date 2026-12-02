@@ -57,12 +57,14 @@ ns.Config:Register("questtracker", {
     -- "Wie alle" (the text's own face, the look's outline). title*: quest titles and section heads,
     -- line*: objectives, counters and notes. The head "Quests" stays in Anton.
     titleFont = "all", titleEdge = "all", lineFont = "all", lineEdge = "all",
+    wheelScroll = true,      -- the mouse wheel scrolls a list longer than the highest height (Scroll.lua)
 })
 
 local function cfg() return ns.Config:Get("questtracker") end
 
 local Rows, Data, Items, Mode, Card = ns.QuestTrackerRows, ns.QuestTrackerData, ns.QuestTrackerItems,
     ns.QuestTrackerMode, ns.QuestTrackerCard
+local Scroll = ns.QuestTrackerScroll
 local HEAD = Card.HEAD
 
 local ui, frame, content
@@ -149,6 +151,7 @@ local function layout()
     ctx.tracked = superTracked()
     ctx.width = width - 4
     if combat and Items.AnyShown() then
+        Scroll.Freeze()
         frozenLayout(o)
         frame:SetAlpha(combatAlpha())
         pendingLayout = true
@@ -169,8 +172,9 @@ local function layout()
 
     local d = Rows.Density(o)
     local y = -(HEAD + math.floor(d.questGap / 2) + 2)
-    local nr, nh, ni, more = 0, 0, 0, 0
+    local nr, nh, ni = 0, 0, 0
     local maxH = o.maxHeight
+    Scroll.Begin()
     local popups = Data.Popups()
     if not collapsed then
         -- Pop-up hints first: "Quest fertig – klicken zum Abgeben", offered quests.
@@ -182,7 +186,7 @@ local function layout()
         end
         for si, sec in ipairs(sections) do
             local folded = sec.key and o.sectionFolded[sec.key] or false
-            if sec.head and -y < maxH then
+            if sec.head and Scroll.Next(-y >= maxH) == "draw" then
                 nh = nh + 1
                 local h, hh = Rows.Head(nh, content, sec, o, width, folded)
                 h:ClearAllPoints()
@@ -190,9 +194,8 @@ local function layout()
                 y = y - hh
             end
             for _, q in ipairs(folded and Rows.NONE or sec.quests) do
-                if -y >= maxH then
-                    more = more + 1   -- the highest height is reached: counted, not drawn
-                else
+                -- Above the visible part or past the highest height: not drawn (Scroll.lua).
+                if Scroll.Next(-y >= maxH) == "draw" then
                     nr = nr + 1
                     local r = Rows.Row(nr, content)
                     r:SetClipsChildren(false)
@@ -212,18 +215,13 @@ local function layout()
                 end
             end
         end
-        if more > 0 then
-            local n, nh2 = Rows.Note(1, content, L("+%d weitere"):format(more), o, width)
-            n:ClearAllPoints()
-            n:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
-            y = y - nh2 - d.questGap
-        end
     end
     if not combat then Items.HideFrom(ni + 1) end
     local height = math.max(HEAD, -y + 2)
     frame:SetHeight(collapsed and HEAD or height)
     content:SetHeight(height)
     frame:SetShown(total > 0 or Data.watchCount > 0 or #popups > 0)
+    if Scroll.Finish(o, height, frame:IsShown() and not collapsed) then return layout() end
     frame:SetAlpha(combatAlpha())
     pendingLayout = combat
     local open = frame:IsShown() and not collapsed
@@ -309,6 +307,7 @@ local function build()
         layout()
     end)
     frame, content = ui.frame, ui.content
+    Scroll.Attach(frame, layout)
     M.toggle, M.ui = ui.toggle, ui  -- tests
     ns.Mover:Register(frame, "QuestTracker", { "TOPRIGHT", "TOPRIGHT", -40, -260 }, "Quest-Tracker")
     -- The tracker's height changes with its quests: its place is kept by the top edge.

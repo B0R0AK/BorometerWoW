@@ -1721,3 +1721,10 @@ T["Ziele, Zähler, Restzeit und Entfernung"] = "Objectives, counters, time left 
 T["Nur Kopf"] = "Head only"
 T["Die Karte hinter den Quests, oder nur hinter dem Kopf"] = "The card behind the quests, or behind the head only"
 T["„Nur Kopf“: nur das Kopfband mit „Quests“ hat eine Fläche, die Quests stehen frei über der Spielwelt."] = "\"Head only\": only the head band with \"Quests\" has a surface, the quests stand free over the game world."
+
+-- Quest tracker: scrolling (02.12.2026)
+T["Lange Listen"] = "Long lists"
+T["Wenn die Quests nicht in die höchste Höhe passen"] = "When the quests do not fit into the highest height"
+T["Mit dem Mausrad scrollen"] = "Scroll with the mouse wheel"
+T["Eine schmale Spur am rechten Rand zeigt, dass es weitergeht. Ohne Scrollen endet die Liste an der höchsten Höhe. Im Kampf mit sichtbarem Questgegenstand steht die Liste still."] = "A narrow thumb at the right edge shows that there is more. Without scrolling the list ends at the highest height. In combat with a quest item showing the list stands still."
+

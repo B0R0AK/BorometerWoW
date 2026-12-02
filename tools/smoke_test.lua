@@ -4015,7 +4015,7 @@ test("quest tracker items in combat: hidden before the lockdown with 'Ausblenden
     QT:Apply()
 end)
 
-test("quest tracker: '+N weitere' at the highest height, zone events, throttled layout after a move", function()
+test("quest tracker: past the highest height the list scrolls (no note lines), zone events, throttled layout after a move", function()
     local QT, R = ns.QuestTrackerModule, ns.QuestTrackerRows
     local o = ns.Config:Get("questtracker")
     local f = BorometerQuestTracker
@@ -4034,13 +4034,21 @@ test("quest tracker: '+N weitere' at the highest height, zone events, throttled 
     local shown = 0
     for _, r in ipairs(R.rows) do if r:IsShown() then shown = shown + 1 end end
     assert(shown > 0 and shown < 5, "cut at the highest height: " .. shown)
-    local n = R.notes[1]
-    assert(n and n:IsShown() and n.text.text == ns.L("+%d weitere"):format(5 - shown), "what is left out is counted")
-    assert(n.points[1][5] < R.rows[shown].points[1][5], "note under the last quest")
+    assert(not R.notes[1] or not R.notes[1]:IsShown(), "no '+N weitere' line any more")
     assert(f.h < full, "shorter than the full list")
+    -- What is cut is reached by scrolling: the wheel moves the list to the last quest.
+    local Sc = ns.QuestTrackerScroll
+    assert(f.wheel and Sc.thumb:IsShown(), "something to scroll: the wheel is taken, the thumb shows")
+    local seen = {}
+    for _ = 1, 10 do
+        for _, r in ipairs(R.rows) do if r:IsShown() then seen[r.questID] = true end end
+        f.scripts.OnMouseWheel(f, -1)
+    end
+    for id = 101, 105 do assert(seen[id], "quest " .. id .. " reachable by scrolling") end
     o.maxHeight = maxH
     QT:Apply()
-    assert(not n:IsShown(), "note gone with room")
+    assert(not f.wheel and not Sc.thumb:IsShown() and Sc.offset == 0, "room for all: no wheel, no thumb, back at the top")
+    assert(not R.notes[1] or not R.notes[1]:IsShown(), "no note with room")
     -- Zone events reach the layout through the throttle, as does a new place.
     S.runTimers()
     local function pending()
@@ -4812,6 +4820,85 @@ test("quest tracker: the objective column reaches the counter (narrow tracker, s
     o.width, o.density, o.lineSize = old[1], old[2], old[3]
     questStubs()
     QT:Apply()
+end)
+
+test("quest tracker: the wheel scrolls by items, clamps at both ends, keeps the head, stands still in a frozen fight", function()
+    local QT, R, I = ns.QuestTrackerModule, ns.QuestTrackerRows, ns.QuestTrackerItems
+    local Sc = ns.QuestTrackerScroll
+    local o = ns.Config:Get("questtracker")
+    local f = BorometerQuestTracker
+    questStubs()
+    S.resetQuests()
+    GetQuestLogSpecialItemInfo = function() return nil end
+    local count = 8
+    C_QuestLog.GetNumQuestWatches = function() return count end
+    local maxH = o.maxHeight
+    o.maxHeight = 150
+    Sc.offset = 0
+    QT:Apply()
+    local function first()
+        for _, r in ipairs(R.rows) do if r:IsShown() then return r.questID end end
+    end
+    local function visible()
+        local n = 0
+        for _, r in ipairs(R.rows) do if r:IsShown() then n = n + 1 end end
+        return n
+    end
+    local vis = visible()
+    assert(vis < count and first() == 101 and f.wheel, "cut, at the top, wheel taken")
+    local top = Sc.thumb.points[1][5]
+    -- Up at the top: nothing happens. Down: one quest per notch, the head band stays.
+    f.scripts.OnMouseWheel(f, 1)
+    assert(Sc.offset == 0 and first() == 101, "clamped at the top")
+    f.scripts.OnMouseWheel(f, -1)
+    assert(Sc.offset == 1 and first() == 102, "one quest further: " .. tostring(first()))
+    assert(QT.ui.head:IsShown() and QT.ui.toggle:IsShown() and QT.ui.head.points[1][5] == -14, "head band stays")
+    assert(Sc.thumb.points[1][5] < top, "the thumb moves down")
+    for _ = 1, 20 do f.scripts.OnMouseWheel(f, -1) end
+    local last = Sc.offset
+    assert(Sc.below == 0 and R.rows[visible()].questID == 100 + count, "clamped at the end: the last quest shows")
+    f.scripts.OnMouseWheel(f, -1)
+    assert(Sc.offset == last, "no further than the end")
+    -- An update keeps the place; a shorter list clamps it.
+    S.fire("QUEST_LOG_UPDATE")
+    S.runTimers()
+    assert(Sc.offset == last, "an update does not jump back")
+    count = 3
+    QT:Apply()
+    assert(Sc.offset < 3 and visible() > 0, "shorter list: offset clamped, rows show")
+    count = 8
+    -- Setting off: cut at the highest height, no wheel, no thumb, no note.
+    o.wheelScroll = false
+    QT:Apply()
+    assert(Sc.offset == 0 and not f.wheel and not Sc.thumb:IsShown() and first() == 101, "without scrolling: cut, no sign")
+    assert(not R.notes[1] or not R.notes[1]:IsShown(), "no note line")
+    o.wheelScroll = true
+    QT:Apply()
+    -- Out of combat an item button moves with its row and goes when the row scrolls out.
+    GetQuestLogSpecialItemInfo = function(i) if i == 1 then return "item:1", 134400 end end
+    Sc.offset = 0
+    QT:Apply()
+    assert(I.list[1]:IsShown() and I.list[1].questID == 101, "button beside quest 1")
+    f.scripts.OnMouseWheel(f, -1)
+    assert(not I.list[1]:IsShown(), "row scrolled out: button hidden")
+    f.scripts.OnMouseWheel(f, 1)
+    assert(I.list[1]:IsShown(), "back with its row")
+    -- In combat with the button on the screen the layout is frozen: no scrolling, the wheel goes to the camera.
+    S.fire("PLAYER_REGEN_DISABLED")
+    S.inCombat = true
+    S.fire("QUEST_LOG_UPDATE")
+    S.runTimers()
+    assert(not f.wheel, "frozen: the wheel is not taken")
+    f.scripts.OnMouseWheel(f, -1)
+    assert(first() == 101 and I.list[1]:IsShown(), "frozen: the rows stay")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(f.wheel, "after the fight the wheel is back")
+    Sc.offset = 0
+    o.maxHeight = maxH
+    questStubs()
+    QT:Apply()
+    S.runTimers()
 end)
 
 test("holders: Blizzard frames in Borometer frames (base methods, re-placed, scaled), custom skins", function()
