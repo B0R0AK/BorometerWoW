@@ -384,85 +384,6 @@ local function buildTools()
     return s.finish()
 end
 
--- Modules (wish 01.12.2026: "einzelne Module ausschalten, damit man andere Addons oder Blizzards
--- Standardfenster nutzen kann"). A module that is off does not start at the next login: what it
--- would replace stays Blizzard's (or another addon's). The switch is the profile's module list
--- (Config:SetModuleEnabled, also /boro module <name> on|off).
-local MODULES = {
-    { "OwnFrames", "Einheitenfenster (BoroUI)", "Spieler, Ziel, Fokus, Gruppe, Boss; aus: Blizzards Fenster" },
-    { "CastBar", "Zauberleisten", "An BoroUIs Einheitenfenstern" },
-    { "UnitFrames", "Skin für Blizzards Einheitenfenster", "Wenn BoroUIs eigene Fenster aus sind" },
-    { "PlayerAuras", "Buffs und Debuffs", "Eigene Buff-Fenster; aus: Blizzards Buff-Leiste" },
-    { "ActionBars", "Aktionsleisten", "Aus: Blizzards Leisten (oder Bartender, Dominos)" },
-    { "Minimap", "Minimap", "Form, Kopfleiste, Knöpfe" },
-    { "MapExtras", "Weltkarte", "Dungeon-Eingänge und Wege in andere Gebiete" },
-    { "QuestTracker", "Quest-Tracker", "Aus: Blizzards Tracker (oder Questie, Kaliel's Tracker)" },
-    { "XPBar", "Erfahrungsbalken", "Eigener Balken für Erfahrung, Ruf und Ehre" },
-    { "DamageMeterSkin", "Damage-Meter-Skin", "Blizzards Meter im BoroUI-Design" },
-    { "MeterVisibility", "Damage Meter: Sichtbarkeit", "Ein- und Ausblenden, Kopf bei Mausberührung" },
-    { "Holders", "Blizzard-Rahmen", "Ort und Skalierung für Blizzards Fenster" },
-    { "RaidControl", "Raid-Steuerung", "Blizzards Gruppenverwaltung als ein Knopf" },
-    { "WindowMover", "Fenster verschieben", "Blizzards Fenster ziehen und ihren Ort merken" },
-    { "UIScale", "UI-Skalierung", "Skalierung unter Blizzards Grenze" },
-    { "Skins", "Skins", "Alle Fenster-Skins, auch Chat, Taschen und Details" },
-}
-Settings.MODULES = MODULES
-
-local startedOn = {}
-local function buildModules()
-    local s, f = sheet(CONTENT_W)
-    local Cfg = ns.Config
-    s.section("Module", "Aus = BoroUI lässt diesen Teil in Ruhe; es gilt Blizzards Standard oder ein anderes Addon")
-    -- Two columns, the description as a tooltip (wish 01.12.2026: "Warum eine lange Liste? Die
-    -- Breite nutzen, den kleinen Text bei Mouseover anzeigen").
-    local list = {}
-    local known = {}
-    for _, m in ipairs(MODULES) do
-        if ns.modules[m[1]] then list[#list + 1] = m; known[m[1]] = true end
-    end
-    local rest = {}
-    for name in pairs(ns.modules) do if not known[name] and name ~= "Dummy" then rest[#rest + 1] = name end end
-    table.sort(rest)
-    for _, name in ipairs(rest) do list[#list + 1] = { name, name, "" } end
-
-    local COLS, ROW_H = 2, 30
-    local colW = math.floor(s.inner / COLS)
-    local rows = math.ceil(#list / COLS)
-    local grid = CreateFrame("Frame", nil, f)
-    grid:SetSize(s.inner, rows * ROW_H)
-    local checks = {}
-    for i, m in ipairs(list) do
-        local name, label, desc = m[1], m[2], m[3]
-        if startedOn[name] == nil then startedOn[name] = Cfg:IsModuleEnabled(name) end
-        local c
-        c = ns.UI.Check(grid, colW - 16, label, function() return Cfg:IsModuleEnabled(name) end,
-            function(v) Cfg:SetModuleEnabled(name, v) end, function() c:Refresh() end)
-        c.Refresh0 = c.Refresh
-        function c:Refresh() self:Refresh0(Cfg:IsModuleEnabled(name) ~= startedOn[name] and L("nach /reload") or nil) end
-        local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
-        c:SetPoint("TOPLEFT", col * colW, -row * ROW_H)
-        if desc ~= "" then
-            c:HookScript("OnEnter", function(self)
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(L(label), 1, 1, 1)
-                GameTooltip:AddLine(L(desc), nil, nil, nil, true)
-                GameTooltip:Show()
-            end)
-            c:HookScript("OnLeave", function() GameTooltip:Hide() end)
-        end
-        f.searchItems[#f.searchItems + 1] = { text = L(label), hint = desc ~= "" and L(desc) or nil, obj = c }
-        c:Refresh()
-        checks[#checks + 1] = c
-    end
-    function grid:Refresh() for _, c in ipairs(checks) do c:Refresh() end end
-    s.custom(grid, rows * ROW_H + 6)
-    s.note("Mit der Maus über einen Eintrag zeigt, was er tut. Änderungen wirken nach dem Neuladen.")
-    s.skip(6)
-    s.button("Neu laden", 140, ReloadUI)
-    s.skip(34)
-    return s.finish()
-end
-
 -- Pages in three groups (menu overhaul 01.12.2026, wish: "Funktionen passend sortieren"): the
 -- basics of BoroUI, BoroUI's displays (own frames and the Blizzard displays they dress), windows
 -- and Blizzard's parts. The keys stay what the slash commands, the movers (Core/Mover.lua) and
@@ -478,7 +399,8 @@ PAGES = {
     -- Profiles (redesign 02.12.2026): Options/ProfilesPage.lua.
     { "profiles", "Profile", "Profil je Charakter, wechseln, kopieren, Basisprofile, Import und Export",
         function() return ns.ProfilesPage and ns.ProfilesPage.Build() end },
-    { "modules", "Module", "Teile von BoroUI an- und ausschalten", buildModules },
+    -- Modules (redesign 02.12.2026): Options/ModulesPage.lua.
+    { "modules", "Module", "Teile von BoroUI an- und ausschalten", function() return ns.ModulesPage and ns.ModulesPage.Build() end },
     { "tools", "Werkzeuge", "Rahmen verschieben, Fenster ziehen, Zauber-IDs, Befehle", buildTools },
     { header = "Boroframes", icon = "bars" },
     -- "Boro Frames" (wish 02.12.2026, the same name in both languages): Options/OwnFramesPage.lua.
@@ -572,6 +494,7 @@ local function page(key)
     key = resolve(key)
     for _, p in ipairs(PAGES) do if p[1] == key then return p end end
 end
+Settings.PageEntry = page
 
 -- The area of a page that holds a mover's element (right click "Alle Einstellungen"): pages with
 -- areas name it in their entry (areaOf).
@@ -602,18 +525,24 @@ local function addonTitle(name)
     t = type(t) == "string" and t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") or name
     return t
 end
+Settings.AddonTitle = addonTitle
+-- The addon that takes over a page (its entry's `addons`), or nil; the page "Module" names it too.
+function Settings.TakenBy(p)
+    for _, a in ipairs(p.addons or {}) do
+        if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(a) then
+            -- Questie only takes over while its own tracker is on.
+            local qt = ns.QuestTrackerModule
+            if not (a == "Questie" and qt and qt.QuestieOwns and not qt.QuestieOwns()) then return a end
+        end
+    end
+end
 local function gateReason(p)
     if shownAnyway[p[1]] then return nil end
     if p.module and not p.headSwitch and ns.modules[p.module] and not ns.Config:IsModuleEnabled(p.module) then
         return "off"
     end
-    for _, a in ipairs(p.addons or {}) do
-        if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(a) then
-            -- Questie only takes over while its own tracker is on.
-            local qt = ns.QuestTrackerModule
-            if not (a == "Questie" and qt and qt.QuestieOwns and not qt.QuestieOwns()) then return "addon", a end
-        end
-    end
+    local a = Settings.TakenBy(p)
+    if a then return "addon", a end
     return nil
 end
 Settings.GateReason = gateReason  -- tests

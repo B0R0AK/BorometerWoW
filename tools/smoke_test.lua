@@ -9707,6 +9707,57 @@ test("Profile: areas by thing, dangerous actions ask with a second click and say
     BorometerSettings:Hide()
 end)
 
+test("Module: a row per module with sentence, state and a way to its page; filter; reload only while a change waits", function()
+    local St, P, L, Cfg = ns.Settings, ns.ModulesPage, ns.L, ns.Config
+    St:Open("modules")
+    local f = St.Page("modules")
+    assert(not f.switch and #f.tiles == 0, "no switch, no tiles")
+    -- Every known module has its row, with a sentence and a page that exists.
+    local rows = {}
+    for _, box in ipairs(P.lists) do for _, r in ipairs(box.rows) do rows[r.module[1]] = r end end
+    for _, m in ipairs(P.MODULES) do
+        if ns.modules[m[1]] then
+            local r = rows[m[1]]
+            assert(r and r.sentence.text ~= "" and r.open, "row for " .. m[1])
+            assert(St.PageEntry(m[4]), "page of " .. m[1] .. " exists")
+            assert(r.check:GetWidth() + r.open:GetWidth() + 16 <= f.inner, "row inside the card")
+        end
+    end
+    -- Cards by the groups of the window.
+    local heads = shownHeads(f)
+    assert(heads[L("Grundlagen")] and heads[L("Karte und Welt")] and heads[L("Fenster und Blizzard")], "a card per group")
+    -- A switch: "after /reload" beside it, the reload glows; back: nothing waits.
+    f:Refresh()
+    assert(not P.reload.hot, "nothing waits")
+    local xp = rows.XPBar.check
+    xp.scripts.OnClick(xp)
+    assert(not Cfg:IsModuleEnabled("XPBar") and P.reload.hot, "off, reload glows")
+    xp.scripts.OnClick(xp)
+    assert(Cfg:IsModuleEnabled("XPBar") and not P.reload.hot, "on again, nothing waits")
+    -- Another addon takes over: the row says which.
+    local loaded = S.loaded
+    S.loaded = { Bartender4 = true }
+    f:Refresh()
+    assert(rows.ActionBars.check.stateNote == L("anderes Addon übernimmt: %s"):format(St.AddonTitle("Bartender4")), "names the addon: "
+        .. tostring(rows.ActionBars.check.stateNote))
+    S.loaded = loaded
+    f:Refresh()
+    -- The button opens the module's page (and area).
+    rows.CastBar.open.scripts.OnClick(rows.CastBar.open)
+    assert(St.Page("ownframes") and St.Page("ownframes"):IsShown() and St.Page("ownframes").area == "cast", "cast bars open on their area")
+    St:Open("modules")
+    -- The filter narrows the rows; the search clears it and finds a module.
+    P.filterBox:SetText("quest")
+    P.filterBox.hooks[1][2](P.filterBox)
+    local shown = 0
+    for _, box in ipairs(P.lists) do shown = shown + box.matches end
+    assert(shown >= 1 and shown < 6, "filtered: " .. shown)
+    local hit = hitOn("modules", L("Erfahrungsbalken"))
+    St:GoTo(hit)
+    assert(P.filter == "" and hit.obj:IsShown(), "search clears the filter and shows the row")
+    BorometerSettings:Hide()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
