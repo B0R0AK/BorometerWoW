@@ -54,6 +54,7 @@ Skins\ActionBars.lua
 Skins\Auras.lua
 Skins\Questie.lua
 Skins\ForeverWisp.lua
+Skins\ForeverWispArrow.lua
 Skins\Legacy.lua
 Skins\Settings.lua
 Skins\LootHistory.lua

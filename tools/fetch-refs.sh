@@ -20,4 +20,9 @@ if [ ! -d .refs/MiliUI ]; then
   git clone -q --depth 1 --filter=blob:none --sparse https://github.com/MiliUIPackage/MiliUI .refs/MiliUI
 fi
 git -C .refs/MiliUI sparse-checkout set AddOns/Baganator AddOns/Auctionator AddOns/Chattynator AddOns/Platynator
+# ForeverWisp (Leitfäden für WoW Forever): kein öffentliches Repo gefunden (Stand 02.12.2026).
+# Quelle ist das CurseForge-Paket „foreverwisp“ (gelesen: Fassung 1.22.1), von Hand geladen und
+# nach .refs/ForeverWisp-dl/x/ForeverWisp/ ausgepackt. Nur Aufbau und Rahmennamen lesen
+# (Navigation.lua, Theme.lua, Appearance.lua), nichts übernehmen; für Skins/ForeverWisp.lua und
+# Skins/ForeverWispArrow.lua.
 echo "refs in .refs/"

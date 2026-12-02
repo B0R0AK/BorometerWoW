@@ -94,6 +94,7 @@ ns.SkinLabels = {
         ForeverDungeonJournal = { "Dungeon Journal (Forever)", "Addons", "Das Dungeonjournal für WoW Forever" },
         Questie = { "Questie", "Addons", "Fenster und Tracker von Questie" },
         ForeverWisp = { "ForeverWisp", "Addons", "Das Fenster des Wegführers" },
+        ForeverWispArrow = { "ForeverWisp: Pfeil", "Addons", "Entfernung und Ziel unter dem Navigationspfeil" },
         LeatrixMaps = { "Leatrix Maps", "Addons", "Die Zusätze von Leatrix auf der Karte" },
         BugSack = { "BugSack", "Addons", "Die Fehlerliste" },
         Chattynator = { "Chattynator", "Addons", "Die Chatfenster von Chattynator" },

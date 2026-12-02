@@ -947,3 +947,23 @@ Belegt aus der öffentlichen Quelle von Details (`.refs/Details`, Commit vom 26.
 - Update von der alten Fassung: Fenster mit dem alten BoroUI-Skin tragen nach dem ersten Einloggen die neue Fassung (Chatzeile „in neuer Fassung … übernommen“), nur einmal; Fenster mit anderen Skins bleiben, wie sie sind.
 - Details' Einstellungsfenster: wird es nach dem Entfernen des Hakens auf `OpenOptionsWindow` beim ersten Öffnen noch eingekleidet (Container nach `PLAYER_ENTERING_WORLD` gefunden)?
 - Ältere Details-Fassungen ohne `row_info.texts`: dann gelten Schrift und Farbe aus `font_face`/`fixed_text_color` für alle Texte (Zahlen nicht in Anton). Welche Fassung läuft beim Nutzer?
+
+## ForeverWisp: Navigationspfeil (02.12.2026): belegt und im Spiel prüfen
+
+**Belegt** (CurseForge-Paket „foreverwisp“ 1.22.1, nur Aufbau gelesen; kein öffentliches Repo gefunden)
+- `ForeverWisp.toc`: Interface 16001, `SavedVariables: ForeverWispDB`, je Charakter `ForeverWispCharacterDB`, `OptionalDeps: WaypointUI`.
+- `Navigation.lua:292–339` (`N:Create`): Rahmen `ForeverWispNavigation` an `UIParent` (`TOP`, Vorgabe 0/−80, ziehbar), darauf nur Regionen ohne Namen: Hintergrund (Farbtextur), Pfeil (`Media/Arrow.tga`, 96 × 96), Bereichsring und -symbol, Vorschau-Banner, Entfernung (`TOP` −100, Größe 22, `OUTLINE`), Ziel (`TOP` am `BOTTOM` der Entfernung), Questschritt (`TOP` am `BOTTOM` des Ziels, golden), Notiz (nie gezeigt). Gebaut beim `ADDON_LOADED`/`PLAYER_LOGIN` von ForeverWisp (`Viewer.lua:3536`).
+- Eigener Ticker (`Navigation.lua:326–337`): `OnUpdate` jedes Bild dreht den Pfeil (`N:Animate`, `SetRotation`, Alpha 0,28 bei Ankunft), alle 0,1 s Entfernung (`track`), alle 0,5 s im Laufen ein volles `update`: `W.Tint` auf den Pfeil, `distance:SetFont(STANDARD_TEXT_FONT, arrowTextSize, 'OUTLINE')`, Hintergrund `SetColorTexture(0, 0, 0, arrowBackgroundOpacity)`. Die Alpha der Entfernung setzt ForeverWisp nie.
+- Farben aus ForeverWisps Themen (`Theme.lua`: `forever`, `blizzard`, `alliance`, `horde`, `parchment`, eigenes Thema mit 22 Farben, „High contrast“); Texte merkt sich `W.Text` in einer schwachen Tabelle und färbt sie beim Themenwechsel neu (`W.ApplyColourTheme`). Der Pfeil ist im Thema „forever“ ungetönt (die Textur ist türkis), sonst entsättigt in der „Navigation accent“-Farbe.
+- Einstellungen des Pfeils (`Appearance.lua:30–36`): Skalierung, Größe der Entfernung, Ziel ein/aus, Entfernung ein/aus, Umbruchbreite, Deckkraft des Hintergrunds, Größe der Weltmarke. Keine öffentliche Schnittstelle zum Aussehen; Globale nur für Leitfäden und Tastenbelegungen.
+
+**Offen / im Spiel prüfen** (Annahmen)
+1. ForeverWisp lädt, BoroUIs Schalter „ForeverWisp: Pfeil“ steht unter Addons; kein Lua-Fehler beim Login und beim ersten Ziel.
+2. Entfernung in Anton an derselben Stelle wie ForeverWisps Zeile, Zahlen golden, Wörter („At destination“, „In quest area“, „No position“) hell; ForeverWisps eigene Zeile ist nicht zu sehen (auch kein Doppelbild beim Laufen).
+3. Beim Laufen folgt die Zahl ohne sichtbares Nachhinken (BoroUI gleicht alle 0,1 s ab, ForeverWisp misst ebenfalls alle 0,1 s).
+4. Ziel und Questschritt in Boro Sans mit Schatten über hellem Boden (Schnee, Wüste) lesbar? Wenn nicht: ForeverWisps „Arrow background opacity“ (erweitert) testen; reicht das nicht, wäre eine BoroUI-Platte die nächste Stufe.
+5. Ziel und Schritt brechen sauber um; ForeverWisp berechnet die Höhe aus der gemessenen Textgröße, mit Boro Sans etwas anders als mit FRIZQT.
+6. „Distance text size“ in ForeverWisp ändern: BoroUIs Zahl folgt der Größe. „Distance label“ aus: auch BoroUIs Zahl weg.
+7. ForeverWisps Thema wechseln (auch „High contrast“): Ziel und Schritt kehren innerhalb von 0,1 s zu BoroUIs Farben zurück; der Pfeil nimmt die Farbe des Themas (gewollt).
+8. Pfeil ausgeblendet (Ziel erreicht, Gruppe, `/wisp hide`): BoroUIs Abgleich läuft nicht weiter (`/boro perf`, Eintrag Skins).
+9. Frame Stack bei Abweichung: `/fstack` über Pfeil und Text (stimmen die Anker von 1.22.1 in der Fassung des Nutzers?).

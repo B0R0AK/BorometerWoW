@@ -2,8 +2,8 @@ local _, ns = ...
 
 -- ForeverWisp (wish 01.12.2026). Its source is not public; names from the user's frame stacks:
 -- the guide window ForeverWispFrame carries its slate surface in the texture
--- ForeverWispFrame.background (Viewer.lua); ForeverWispNavigation (the arrow with the distance)
--- has no surface of its own and stays as it is. The background gives way to a Borometer card
+-- ForeverWispFrame.background (Viewer.lua). ForeverWispNavigation (the arrow with the distance)
+-- has a skin of its own: Skins/ForeverWispArrow.lua. The background gives way to a Borometer card
 -- (lift gradient, hairline, light edge); ForeverWisp's own type, accent line, icons and buttons
 -- stay. ForeverWisp may set its background again (colour, alpha), so a post-hook keeps it hidden.
 -- The window joins Borometer's window look settings (opacity, border).
