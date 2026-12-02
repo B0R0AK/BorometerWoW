@@ -22591,6 +22591,22 @@ test("tooltip skin: tooltip-like frames of TooltipBackdropTemplate and the remai
     bzClean("tooltip-like frames")
 end)
 
+test("zone text: BoroUI's type on Blizzard's four lines, colours untouched, missing lines ignored", function()
+    local Z, T = ns.ZoneTextSkin, ns.Theme
+    local holder = CreateFrame("Frame")
+    ZoneTextString, SubZoneTextString = holder:CreateFontString(), holder:CreateFontString()
+    PVPInfoTextString, PVPArenaTextString = holder:CreateFontString(), nil
+    ZoneTextString:SetTextColor(1, 0.1, 0.1)
+    Z.Apply()
+    local file, size, flags = ZoneTextString:GetFont()
+    assert(file == T.display and size > 30 and flags == "OUTLINE", "zone in the display face")
+    assert(select(1, SubZoneTextString:GetFont()) == T.display, "sub zone in the display face")
+    assert(select(1, PVPInfoTextString:GetFont()) == T.bodyBold, "status line in the text face")
+    assert(ZoneTextString.tc[1] == 1 and ZoneTextString.tc[2] == 0.1, "Blizzard's colour stays")
+    ZoneTextString, SubZoneTextString, PVPInfoTextString = nil, nil, nil
+    Z.Apply()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

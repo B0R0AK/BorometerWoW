@@ -69,6 +69,7 @@ ns.SkinLabels = {
 
         GameMenuFrame = { "Spielmenü", "System", "Das Menü auf Esc" },
         HelpTips = { "Hilfeblasen", "System", "Gelbe Hinweisblasen des Spiels" },
+        ZoneText = { "Zonenname", "System", "Der Name des Gebiets mitten im Bild beim Betreten" },
         CalendarDetails = { "Kalender: Tage und Köpfe", "System", "Tage, Wochentage und Termine im Kalender" },
         MirrorTimer = { "Atem- und Erschöpfungsbalken", "System", "Balken beim Tauchen und bei Erschöpfung" },
         CooldownManager = { "Cooldown Manager", "System", "Blizzards Abklingzeiten-Anzeige (Seite „Abklingzeiten“)" },

@@ -458,6 +458,7 @@ ns.StartProfile.data = {
             GuildRegistrarFrame = true,
             HelpFrame = true,
             HelpTips = true,
+            ZoneText = true,
             ItemTextFrame = true,
             LFGParentFrame = true,
             LeatrixMaps = true,

@@ -61,6 +61,7 @@ Skins\Legacy.lua
 Skins\Settings.lua
 Skins\LootHistory.lua
 Skins\HelpTips.lua
+Skins\ZoneText.lua
 Skins\Calendar.lua
 Skins\Communities.lua
 Skins\LeatrixMaps.lua
