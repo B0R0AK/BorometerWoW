@@ -28,7 +28,7 @@ ns.Config:Register("moverOptions", { snap = true, grid = false, gridSize = 16 })
 local PAGES = {
     { "^Unit_", "ownframes" }, { "^PlayerAuras_", "auras" }, { "^ActionBar", "actionbars" },
     { "^Minimap$", "minimap" }, { "^XPBar$", "xpbar" }, { "^QuestTracker$", "questtracker" },
-    { "^RaidControl$", "blizzard" }, { "^Holder_meter$", "meter" }, { "^Holder_micromenu$", "actionbars" }, { "^Holder_", "holders" },
+    { "^CastBar_", "ownframes" }, { "^RaidControl$", "blizzard" }, { "^Holder_meter$", "meter" }, { "^Holder_micromenu$", "actionbars" }, { "^Holder_", "holders" },
 }
 local function pageOf(id)
     for _, p in ipairs(PAGES) do if id:find(p[1]) then return p[2] end end
@@ -408,7 +408,9 @@ function Mover:SetUnlocked(state)
     changed()
     for id, entry in pairs(registered) do
         local o = overlays[id]
-        if state then
+        if state and entry.inactive then
+            if o then o:Hide() end
+        elseif state then
             o = o or createOverlay(entry)
             overlays[id] = o
             place(o, entry)
@@ -417,6 +419,17 @@ function Mover:SetUnlocked(state)
             o:Hide()
         end
     end
+end
+
+-- An element that is not in use right now (a cast bar hanging on its frame again) gets no
+-- overlay in the move mode; its saved place stays for when it is used again (02.12.2026).
+function Mover:SetActive(id, on)
+    local entry = registered[id]
+    if not entry then return end
+    entry.inactive = not on or nil
+    local o = overlays and overlays[id]
+    if o and not on then o:Hide() end
+    if o and on and unlocked then place(o, entry) o:Show() end
 end
 
 function Mover:Toggle()

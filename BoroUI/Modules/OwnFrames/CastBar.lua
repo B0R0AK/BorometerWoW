@@ -211,11 +211,15 @@ local function place(c)
         local step = rowStep(lay)
         h:SetSize(w, k == "boss" and step * 5 or CL.Clamp(lay.height, 4, 60, 14))
         h:Show()
+        ns.Mover:SetActive("CastBar_" .. k, true)
         c:SetParent(h)
         c:SetWidth(w)
         c:SetPoint("TOPLEFT", h, "TOPLEFT", 0, -((c.index or 1) - 1) * step)
     else
-        if holders[k] then holders[k]:Hide() end
+        if holders[k] then
+            holders[k]:Hide()
+            ns.Mover:SetActive("CastBar_" .. k, false)
+        end
         c:SetParent(f)
         local gap = CL.Clamp(p.gap, -20, 60, 3)
         if p.side == "above" then
