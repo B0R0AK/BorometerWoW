@@ -2,12 +2,16 @@ local _, ns = ...
 local L = ns.L
 
 -- Tray for addon minimap buttons: right-click on the minimap opens it (Escape or another
--- right-click closes it). Collected are LibDBIcon buttons (LibDBIcon-1.0, the library almost every
--- addon uses for its minimap button), found through the library itself, plus any other named
--- button on the minimap. Blizzard's own minimap buttons stay where they are.
+-- right-click closes it), and with "trayHover" also resting the pointer on the map. Collected are
+-- LibDBIcon buttons (LibDBIcon-1.0, the library almost every addon uses for its minimap button),
+-- found through the library itself, any other named button on the minimap, and the entries of
+-- Blizzard's addon compartment (TrayList.lua). Blizzard's own minimap buttons stay where they are.
 -- Buttons belong to other addons: we reparent and place them, hide their round border art and
 -- re-place them after their own SetPoint (LibDBIcon re-anchors on refresh or drag). Nothing else in
--- them is changed.
+-- them is changed. What they looked like before is remembered, so a button the player leaves out
+-- of the tray (TrayList: "map") goes back to its addon's place, and one he hides ("hide") is hidden
+-- until he wants it again. Protected buttons are never taken; a button that is locked in combat
+-- waits for the fight's end.
 -- Right-click: Blizzard's OnMouseUp pings on any button, so the script is replaced by one that
 -- opens the tray on the right button and passes every other click to Blizzard's handler (Minimap
 -- is not protected; tested 30.11.2026: a mere hook still pinged). The one replaced script lives in
@@ -34,18 +38,29 @@ local BLIZZARD = { HybridMinimap = true, MinimapBackdrop = true, ExpansionLandin
     -- in the closed tray the button had no position and Zygor's start failed ("attempt to compare
     -- number with nil", tested 01.12.2026).
     ZygorGuidesViewerMapIcon = true }
+local TL = ns.MinimapTrayList
 local frame, empty, anchorTo, band, count
-local buttons, known = {}, {}
-local plates = setmetatable({}, { __mode = "k" })  -- a collected button's slot plate
+local buttons = {}                                      -- in the tray now
+local seen = setmetatable({}, { __mode = "k" })        -- every button the tray has looked at
+local adopted = setmetatable({}, { __mode = "k" })     -- in the tray
+local hiddenByUs = setmetatable({}, { __mode = "k" })  -- hidden for "hide"
+local plates = setmetatable({}, { __mode = "k" })      -- a collected button's slot plate
 local placing = false
+local shownScratch = {}
+
+local function locked(b)
+    return InCombatLockdown() and type(b.IsProtected) == "function" and b:IsProtected() and true or false
+end
 
 local function layout()
     placing = true
-    local shown = {}
+    local shown = wipe(shownScratch)
     for _, b in ipairs(buttons) do
         -- Addons can hide their button (LibDBIcon "hide"); only shown ones take a slot.
         if b:IsShown() then shown[#shown + 1] = b end
     end
+    -- The player's order, else alphabetical (TrayList).
+    TL.SortButtons(shown)
     local cols, size, top = COLS(), SIZE(), TOP()
     -- Never more columns than buttons: the grid stays a block, no empty half row beside it.
     cols = math.max(2, math.min(cols, #shown))
@@ -87,32 +102,45 @@ function Tray:Ready() return frame ~= nil end
 
 -- After the owner's own SetPoint (LibDBIcon refresh, drag), put the button back into the grid.
 local function keep(b)
-    if placing or not frame then return end
+    if placing or not frame or not adopted[b] then return end
     requestLayout()
+end
+
+-- A hidden button ("hide") stays hidden when its addon shows it again.
+local function stayHidden(b)
+    if placing or not seen[b] or locked(b) then return end
+    if TL.Mode(TL.keyOf[b]) == "hide" then
+        hiddenByUs[b] = true
+        placing = true
+        b:Hide()
+        placing = false
+    end
 end
 
 -- Square mark like an item slot: LibDBIcon's border ring and round background hidden, icon cropped.
 local function style(b)
     for _, key in ipairs({ "border", "background" }) do
-        local t = b[key]
+        local t = rawget(b, key)
         if type(t) == "table" and t.SetAlpha then t:SetAlpha(0) end
     end
-    local icon = b.icon
+    local icon = rawget(b, "icon")
     if type(icon) == "table" and icon.SetTexCoord then
         icon:ClearAllPoints()
         icon:SetPoint("TOPLEFT", 3, -3)
         icon:SetPoint("BOTTOMRIGHT", -3, 3)
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     end
+    local p = plates[b]
+    if p then p:SetShown(true) return end
     -- A slot like the map's button boxes: quiet at rest, the hover ring under the pointer.
-    local p = Theme:Plate(b, { radius = Theme.radius.control, grad = Theme.grad.lift2, alpha = 0.75, ring = C.ctlEdge })
+    p = Theme:Plate(b, { radius = Theme.radius.control, grad = Theme.grad.lift2, alpha = 0.75, ring = C.ctlEdge })
     plates[b] = p
     b:HookScript("OnEnter", function(self)
-        local q = plates[self]
+        local q = adopted[self] and plates[self]
         if q then q:SetFill(Theme.grad.lift3) q:SetRing(C.ctlEdgeHi) end
     end)
     b:HookScript("OnLeave", function(self)
-        local q = plates[self]
+        local q = adopted[self] and plates[self]
         if q then q:SetFill(Theme.grad.lift2, 0.75) q:SetRing(C.ctlEdge) end
     end)
 end
@@ -128,31 +156,73 @@ local function isPin(b)
 end
 Tray.IsPin = isPin
 
-function Tray:Add(b)
-    if not frame or type(b) ~= "table" or known[b] or not b.SetParent then return end
-    if isPin(b) then return end
-    if b.IsProtected and b:IsProtected() then return end
-    known[b] = true
+local setLayer = TL.SetLayer
+
+local function adopt(b)
+    if adopted[b] then return end
+    if TL.IsEntry(b) then b:Show() else TL.Remember(b) end
+    adopted[b] = true
     buttons[#buttons + 1] = b
-    table.sort(buttons, function(a, c) return (a:GetName() or "") < (c:GetName() or "") end)
     b:SetParent(frame)
     -- LibDBIcon sets MEDIUM strata on its buttons; under the tray (DIALOG) its plate covered them
     -- (tested 30.11.2026: tray looked empty, buttons gone from the map).
-    -- Newer LibDBIcon also locks strata and level (SetFixedFrameStrata/Level), which makes the
-    -- setters silently do nothing: unlock, set, lock again.
-    local fixedStrata = b.IsFrameStrataFixed and b:IsFrameStrataFixed()
-    local fixedLevel = b.IsFrameLevelFixed and b:IsFrameLevelFixed()
-    if b.SetFixedFrameStrata then b:SetFixedFrameStrata(false) end
-    if b.SetFixedFrameLevel then b:SetFixedFrameLevel(false) end
-    b:SetFrameStrata(frame:GetFrameStrata())
-    b:SetFrameLevel(frame:GetFrameLevel() + 5)
-    if fixedStrata then b:SetFixedFrameStrata(true) end
-    if fixedLevel then b:SetFixedFrameLevel(true) end
+    setLayer(b, frame:GetFrameStrata(), frame:GetFrameLevel() + 5)
     b:SetSize(SIZE(), SIZE())
     style(b)
-    hooksecurefunc(b, "SetPoint", keep)
-    b:HookScript("OnShow", keep)
-    b:HookScript("OnHide", keep)
+end
+
+-- Back to its addon: parent, layer, size, place and art as they were before the tray.
+local function release(b)
+    if not adopted[b] then return end
+    adopted[b] = nil
+    for i = #buttons, 1, -1 do if buttons[i] == b then table.remove(buttons, i) end end
+    if plates[b] then plates[b]:SetShown(false) end
+    if not TL.Restore(b) then
+        b:Hide()  -- one of our compartment buttons: it has no place outside the tray
+    end
+end
+
+-- Puts a button where its setting says: in the tray, at its addon's place, or hidden.
+function Tray.Place(b)
+    if not frame or not seen[b] then return end
+    if locked(b) then
+        ns.Combat:Defer(Tray.Place, b)
+        return
+    end
+    local mode = TL.Mode(TL.keyOf[b])
+    if mode == "tray" then adopt(b) else release(b) end
+    if mode == "hide" then
+        if b:IsShown() then hiddenByUs[b] = true end
+        placing = true
+        b:Hide()
+        placing = false
+    elseif hiddenByUs[b] then
+        hiddenByUs[b] = nil
+        b:Show()
+    end
+    requestLayout()
+end
+
+function Tray:Add(b)
+    if not frame or type(b) ~= "table" or not b.SetParent then return end
+    if not seen[b] then
+        if isPin(b) then return end
+        if b.IsProtected and b:IsProtected() then return end
+        if not TL.KeyFor(b) then return end
+        seen[b] = true
+        hooksecurefunc(b, "SetPoint", keep)
+        b:HookScript("OnShow", function(self)
+            stayHidden(self)
+            keep(self)
+        end)
+        b:HookScript("OnHide", keep)
+    end
+    Tray.Place(b)
+end
+
+-- After a change on the settings page: every button again by its setting.
+function Tray:ApplyModes()
+    for b in pairs(seen) do Tray.Place(b) end
     requestLayout()
 end
 
@@ -180,16 +250,30 @@ function Tray:Scan()
             end
         end
     end
+    -- Blizzard's addon compartment: our own button per entry (not doubled by a LibDBIcon button).
+    local wanted = {}
+    for _, e in ipairs(TL.Compartment()) do
+        local b, key = TL.EntryButton(e, frame)
+        wanted[key] = true
+        self:Add(b)
+    end
+    -- Entries switched off (or gone) leave the tray.
+    for b in pairs(seen) do
+        if TL.IsEntry(b) and not wanted[TL.keyOf[b]] and adopted[b] then
+            release(b)
+            requestLayout()
+        end
+    end
 end
+Tray.adopted = adopted  -- tests
 
 -- After a change of columns or size in the settings.
 function Tray:Relayout()
     requestLayout()
 end
 
-function Tray:Toggle()
-    if not frame then return end
-    if frame:IsShown() then frame:Hide() return end
+function Tray:Open()
+    if not frame or frame:IsShown() then return end
     self:Scan()
     frame:ClearAllPoints()
     -- Flush with the map's card, top edges level: on the side towards the screen's middle.
@@ -204,6 +288,31 @@ function Tray:Toggle()
     end
     frame:Show()
 end
+
+function Tray:Toggle()
+    if not frame then return end
+    if frame:IsShown() then frame:Hide() return end
+    self:Open()
+end
+
+-- "Bei Maus darüber öffnen" (trayHover): the pointer resting on the map for a moment opens the
+-- tray, in addition to the right click; it closes as before once the pointer has left both. One
+-- short timer per entering, no poll; passing over the map quickly opens nothing.
+local HOVER_DELAY = 0.35
+local hoverGen = 0
+local function hoverEnter()
+    if not frame or ns.Config:Get("minimap").trayHover ~= true or frame:IsShown() then return end
+    hoverGen = hoverGen + 1
+    local gen = hoverGen
+    ns.Scheduler:After(HOVER_DELAY, function()
+        if gen ~= hoverGen or frame:IsShown() then return end
+        local V = ns.MinimapVisibility
+        if V and V.hidden then return end
+        if Minimap:IsMouseOver() then Tray:Open() end
+    end)
+end
+local function hoverLeave() hoverGen = hoverGen + 1 end
+Tray.HoverEnter = hoverEnter  -- tests
 
 function Tray:Start(anchor)
     if frame then return end
@@ -252,6 +361,8 @@ function Tray:Start(anchor)
     end)
 
     if ns.MinimapExtras then ns.MinimapExtras.HookClicks() end
+    Minimap:HookScript("OnEnter", hoverEnter)
+    Minimap:HookScript("OnLeave", hoverLeave)
     local lib = LibStub and LibStub("LibDBIcon-1.0", true)
     if lib and type(lib.RegisterCallback) == "function" then
         lib.RegisterCallback(Tray, "LibDBIcon_IconCreated", function(_, b) Tray:Add(b) end)
@@ -269,6 +380,11 @@ function Tray:Report()
     self:Scan()
     ns.Debug.Print(L("Addon-Tasche: %d Knöpfe, Tasche %s / Ebene %d"):format(#buttons,
         tostring(frame:GetFrameStrata()), frame:GetFrameLevel()))
+    for b in pairs(seen) do
+        if not adopted[b] then
+            ns.Debug.Print(("  %s: %s"):format(TL.Label(TL.keyOf[b]), TL.Mode(TL.keyOf[b])))
+        end
+    end
     for _, b in ipairs(buttons) do
         local point, rel = b:GetPoint()
         ns.Debug.Print(L("  %s: %s, %s/%d, Alpha %.2f, Eltern %s, Anker %s an %s"):format(

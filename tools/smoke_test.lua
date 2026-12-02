@@ -11374,6 +11374,153 @@ test("minimap comfort d and e: middle click of choice without a ping, icon size 
     BorometerSettings:Hide()
 end)
 
+-- Minimap, Paket 3 ----------------------------------------------------------------------------
+test("minimap paket 3, 1: tray order, places outside or hidden, open under the pointer, Blizzard's compartment", function()
+    local o, Tray, TL = ns.Config:Get("minimap"), ns.MinimapTray, ns.MinimapTrayList
+    local tray = BorometerAddonTray
+    local function mk(name)
+        local b = CreateFrame("Button", "LibDBIcon10_" .. name, Minimap)
+        b.border, b.icon = S.newWidget(), S.newWidget()
+        b.border:SetAlpha(0.8)
+        b:SetPoint("CENTER", Minimap, "CENTER", 70, 10)
+        b:SetSize(31, 31)
+        return b
+    end
+    local zed, alpha, beta = mk("Zed"), mk("Alpha"), mk("Beta")
+    local refreshed = {}
+    local lib = { objects = { Zed = zed, Alpha = alpha, Beta = beta },
+        Refresh = function(_, name) refreshed[#refreshed + 1] = name end }
+    zed.dataObject = { icon = "Interface\\Icons\\zed" }
+    local oldStub, oldComp = rawget(_G, "LibStub"), rawget(_G, "AddonCompartmentFrame")
+    LibStub = function(name) if name == "LibDBIcon-1.0" then return lib end end
+    -- Blizzard's compartment: one entry doubles a LibDBIcon button (by name), one by its icon.
+    local calls = {}
+    local comp = CreateFrame("Button", "AddonCompartmentFrame")
+    comp.registeredAddons = {
+        { text = "Alpha", icon = "a", func = function() calls[#calls + 1] = "double" end },
+        { text = "Other name", icon = "Interface\\Icons\\zed", func = function() end },
+        { text = "|cffff0000Gamma|r", icon = "Interface\\Icons\\gamma",
+            func = function(data, input, menu) calls[#calls + 1] = { data, input, menu } end },
+        { text = "Delta", func = function() calls[#calls + 1] = "delta" end },
+    }
+    o.trayOrder, o.trayExclude, o.trayCompartment = {}, {}, true
+    Tray:Scan()
+    assert(zed.parent == tray and alpha.parent == tray and beta.parent == tray, "LibDBIcon buttons in the tray")
+    local gamma, delta
+    for b in pairs(Tray.adopted) do
+        if TL.keyOf[b] == "comp:gamma" then gamma = b elseif TL.keyOf[b] == "comp:delta" then delta = b end
+    end
+    assert(gamma and delta and gamma.parent == tray, "compartment entries are buttons in the tray")
+    assert(TL.Label("comp:gamma") == "Gamma", "colour codes out of the label")
+    for b in pairs(Tray.adopted) do
+        assert(TL.keyOf[b] ~= "comp:alpha" and TL.keyOf[b] ~= "comp:othername", "doubles left out")
+    end
+    -- A click calls the entry's function the way Blizzard's menu does.
+    gamma.scripts.OnClick(gamma, "RightButton")
+    local c = calls[#calls]
+    assert(type(c) == "table" and c[1] == nil and c[2].buttonName == "RightButton" and c[3] == nil, "func(data, input, menu)")
+    -- Alphabetical by default: the grid order follows the labels.
+    local function slot(b)
+        local p = b.points[#b.points]
+        return -p[5] * 1000 + p[4]
+    end
+    assert(slot(alpha) < slot(beta) and slot(beta) < slot(delta) and slot(delta) < slot(gamma)
+        and slot(gamma) < slot(zed), "alphabetical: Alpha, Beta, Delta, Gamma, Zed")
+    -- The player's order: Zed up past Gamma, the whole order is kept.
+    local before = slot(zed)
+    assert(TL.Move("ldb:Zed", -1))
+    Tray.RequestLayout()
+    assert(slot(zed) < before and #o.trayOrder >= 5, "one step up, order written")
+    for _ = 1, 12 do
+        if slot(zed) < slot(gamma) then break end
+        TL.Move("ldb:Zed", -1)
+        Tray.RequestLayout()
+    end
+    assert(slot(zed) < slot(gamma), "moved up past Gamma")
+    TL.ResetOrder()
+    Tray.RequestLayout()
+    assert(slot(gamma) < slot(zed) and #o.trayOrder == 0, "back to alphabetical")
+    -- Outside at the map: back to its addon's place and art; LibDBIcon places it again.
+    TL.SetMode("ldb:Alpha", "map")
+    Tray:ApplyModes()
+    assert(alpha.parent == Minimap and alpha.points[1][2] == Minimap and alpha.points[1][4] == 70, "back at its place")
+    assert(alpha.border.alpha == 0.8 and alpha.w == 31 and refreshed[#refreshed] == "Alpha", "art, size, LibDBIcon refresh")
+    assert(not Tray.adopted[alpha], "not in the tray")
+    alpha:SetPoint("CENTER", Minimap, "CENTER", 10, 10)
+    assert(alpha.points[#alpha.points][2] == Minimap, "its own SetPoint is not taken back into the grid")
+    -- Hidden: stays hidden when its addon shows it.
+    TL.SetMode("ldb:Beta", "hide")
+    Tray:ApplyModes()
+    assert(not beta:IsShown() and not Tray.adopted[beta], "hidden")
+    beta:Show()
+    assert(not beta:IsShown(), "kept hidden")
+    TL.SetMode("comp:delta", "hide")
+    Tray:ApplyModes()
+    assert(not delta:IsShown() and not Tray.adopted[delta], "an entry can be left to Blizzard's compartment")
+    -- Back into the tray.
+    TL.SetMode("ldb:Alpha", nil) TL.SetMode("ldb:Beta", nil) TL.SetMode("comp:delta", nil)
+    Tray:ApplyModes()
+    assert(alpha.parent == tray and beta:IsShown() and beta.parent == tray and delta:IsShown(), "all back")
+    -- Compartment off: its buttons leave the tray.
+    o.trayCompartment = false
+    Tray:Scan()
+    assert(not Tray.adopted[gamma] and not gamma:IsShown(), "compartment off")
+    o.trayCompartment = true
+    Tray:Scan()
+    assert(Tray.adopted[gamma] and gamma:IsShown(), "compartment on again")
+    -- Protected buttons are never taken; a locked one is left alone in combat.
+    local secure = mk("Secure")
+    secure.protected = true
+    lib.objects.Secure = secure
+    Tray:Scan()
+    assert(secure.parent == Minimap, "protected button stays")
+    lib.objects.Secure = nil
+    S.inCombat = true
+    alpha.protected = true
+    local before = ns.Combat:Pending()
+    TL.SetMode("ldb:Alpha", "map")
+    Tray.Place(alpha)
+    assert(alpha.parent == tray and ns.Combat:Pending() == before + 1, "locked in combat: waits")
+    alpha.protected = nil
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(alpha.parent == Minimap, "after the fight")
+    TL.SetMode("ldb:Alpha", nil)
+    Tray:ApplyModes()
+    -- Open under the pointer: only with the setting, only while the pointer stays.
+    tray:Hide()
+    o.trayHover = false
+    Tray.HoverEnter()
+    S.runTimers()
+    assert(not tray:IsShown(), "off: no opening")
+    o.trayHover = true
+    Minimap.mouseOver = true
+    Tray.HoverEnter()
+    S.runTimers()
+    assert(tray:IsShown(), "pointer rests on the map: open")
+    tray:Hide()
+    Tray.HoverEnter()
+    Minimap.mouseOver = false
+    S.runTimers()
+    assert(not tray:IsShown(), "pointer passed by: stays closed")
+    o.trayHover = false
+    -- The page: settings found, a row per button with its place.
+    assert(hitOn("minimap", "Open on mouseover") and hitOn("minimap", "Include Blizzard's addon compartment")
+        and hitOn("minimap", "Sort alphabetically"), "search finds the tray settings")
+    ns.Settings:Open("minimap", "buttons")
+    local list = ns.MinimapOptions.trayList
+    list:Refresh()
+    assert(list.rows["ldb:Zed"] and list.rows["comp:gamma"] and list:DynHeight() >= 5 * 30, "rows for the buttons")
+    BorometerSettings:Hide()
+    for _, b in ipairs({ zed, alpha, beta }) do TL.SetMode(TL.keyOf[b], "map") end
+    Tray:ApplyModes()
+    for _, b in ipairs({ zed, alpha, beta }) do TL.SetMode(TL.keyOf[b], nil) end
+    LibStub, AddonCompartmentFrame = oldStub, oldComp
+    o.trayCompartment = false
+    Tray:Scan()
+    o.trayCompartment, o.trayExclude = true, {}
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

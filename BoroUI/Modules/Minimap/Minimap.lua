@@ -64,6 +64,12 @@ ns.Config:Register("minimap", {
     difficultyPos = "TOP",  -- place of the difficulty badge on the map (a corner or TOP)
     latencyKind = "world",  -- world | home | both
     resetKind = "daily",    -- daily | weekly
+    -- Added 02.12.2026 (Paket 3): the addon tray's order and exclusions (TrayList.lua), opening
+    -- under the pointer, Blizzard's addon compartment in the tray.
+    trayOrder = {},         -- keys in the player's order; empty = alphabetical
+    trayExclude = {},       -- key -> "map" (stays outside) | "hide"
+    trayHover = false,      -- the tray opens when the pointer rests on the map
+    trayCompartment = true, -- entries of Blizzard's addon compartment as buttons in the tray
 })
 
 -- Head band of the map card (tracking, zone, clock, calendar, compartment); height from settings.

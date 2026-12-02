@@ -154,6 +154,7 @@ Modules\WorldMap\MapExtras.lua
 Modules\Holders\Holders.lua
 Modules\XPBar\XPBar.lua
 Modules\XPBar\Options.lua
+Modules\Minimap\TrayList.lua
 Modules\Minimap\Tray.lua
 Modules\Minimap\Takeover.lua
 Modules\Minimap\Look.lua
@@ -167,6 +168,7 @@ Modules\Minimap\FieldData.lua
 Modules\Minimap\FieldSpec.lua
 Modules\Minimap\Zone.lua
 Modules\Minimap\Minimap.lua
+Modules\Minimap\TrayOptions.lua
 Modules\Minimap\Options.lua
 Modules\Minimap\Button.lua
 Modules\UnitFrames\UnitFrames.lua

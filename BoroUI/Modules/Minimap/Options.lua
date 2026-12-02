@@ -199,6 +199,22 @@ local function build()
     s.row("Je Reihe", UI.Stepper(f, getter("trayColumns"), setter("trayColumns"), 2, 10, 1,
         function(v) return ("%d"):format(v) end, apply))
     s.row("Größe", UI.Stepper(f, getter("traySize"), setter("traySize"), 20, 44, 2, px, apply))
+    -- Paket 3 (TrayList.lua, TrayOptions.lua): open under the pointer, Blizzard's compartment,
+    -- order and place of each button.
+    local function trayModes() if ns.MinimapTray and ns.MinimapTray:Ready() then ns.MinimapTray:ApplyModes() end end
+    s.check("Bei Maus darüber öffnen", getter("trayHover"), setter("trayHover"))
+    s.check("Blizzards Addon-Fach einbeziehen", function() return cfg().trayCompartment ~= false end,
+        setter("trayCompartment"), function() if ns.MinimapTray and ns.MinimapTray:Ready() then ns.MinimapTray:Scan() end end)
+    s.note("Zusätzlich zum Rechtsklick öffnet die Tasche, wenn der Mauszeiger kurz auf der Karte ruht. Einträge aus Blizzards Addon-Fach erscheinen als Knöpfe; hat ein Addon schon einen Kartenknopf, steht es nur einmal da.")
+    s.sub("Knöpfe der Tasche")
+    Options.trayList = s.custom(ns.MinimapTrayOptions.List(f, s.inner), 24)
+    s.action("Alphabetisch sortieren", 190, "Vergisst die eigene Reihenfolge der Knöpfe",
+        function()
+            ns.MinimapTrayList.ResetOrder()
+            Options.trayList:Refresh()
+            trayModes()
+        end)
+    s.note("„An der Karte“ lässt einen Knopf, wo sein Addon ihn hinsetzt; „Versteckt“ blendet ihn ganz aus. Die Liste zeigt die Knöpfe, die die Tasche in dieser Sitzung gesehen hat.")
 
     -- Infofelder: where each field stands, their order, details of single fields.
     local F = ns.MinimapFields
