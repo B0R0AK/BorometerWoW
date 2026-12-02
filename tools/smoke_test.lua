@@ -4993,6 +4993,87 @@ test("quest tracker: section 'Erfolge' with the open criteria of tracked achieve
     QT:Apply()
 end)
 
+test("quest tracker: section 'Rezepte' with reagents (owned/needed), recrafts, loading names, click only when allowed", function()
+    local QT, R = ns.QuestTrackerModule, ns.QuestTrackerRows
+    local o = ns.Config:Get("questtracker")
+    questStubs()
+    S.resetQuests()
+    local B, M = Enum.CraftingReagentType.Basic, Enum.CraftingReagentType.Modifying
+    S.q.items[1] = { name = "Ore", count = 3 }
+    S.q.items[2] = { name = "Ore", count = 2 }   -- the second quality of the same slot
+    S.q.items[3] = { name = "Thread", count = 9 }
+    S.q.items[4] = { count = 1 }                  -- name not loaded yet
+    S.q.currencies[7] = { name = "Sparks", quantity = 0 }
+    S.q.recipes[900] = { name = "Sword", reagentSlotSchematics = {
+        { required = true, reagentType = B, quantityRequired = 8, reagents = { { itemID = 1 }, { itemID = 2 } }, variableQuantities = {} },
+        { required = true, reagentType = B, quantityRequired = 4, reagents = { { itemID = 3 } }, variableQuantities = {} },
+        { required = false, reagentType = B, quantityRequired = 1, reagents = { { itemID = 3 } }, variableQuantities = {} },
+        { required = true, reagentType = M, quantityRequired = 1, reagents = { { itemID = 9 } }, slotInfo = { slotText = "Embellishment" } },
+        { required = true, reagentType = B, quantityRequired = 1, reagents = { { currencyID = 7 } }, variableQuantities = {} },
+    } }
+    S.q.recipes[901] = { name = "Helm", reagentSlotSchematics = {
+        { required = true, reagentType = B, quantityRequired = 2, reagents = { { itemID = 4 } }, variableQuantities = {} },
+    } }
+    S.q.recipesTracked[false] = { 900 }
+    S.q.recipesTracked[true] = { 901 }
+    S.fire("TRACKED_RECIPE_UPDATE", 900, true)
+    S.runTimers()
+    local rows = visibleRows("recipe")
+    assert(#rows == 2 and rows[1].questID == 900 and rows[2].questID == 901, "normal first, then recrafts")
+    assert(headTexts():find(ns.L("Rezepte"):upper(), 1, true), "section head")
+    assert(rows[2].title.text == ns.L("Umarbeiten: %s"):format("Helm") and rows[2].sub == true, "recraft title")
+    local texts = {}
+    for _, l in ipairs(rows[1].objs) do
+        if l.text.shown then texts[#texts + 1] = l.text.text .. "=" .. (l.count.shown and l.count.text or "") .. (l.mark.text == "✓" and "!" or "") end
+    end
+    assert(table.concat(texts, "|") == "Embellishment=|Ore=5/8|Thread=9/4!|Sparks=0/1",
+        "choice slot first, qualities summed, met slot done, optional left out, currency: " .. table.concat(texts, "|"))
+    assert(rows[1].objs[2].lane.shown and math.abs(rows[1].objs[2].spur.w - rows[1].objs[2].lane.w * 5 / 8) < 0.01, "track for have/need")
+    -- A name still loading: asked for, the load result brings a layout.
+    assert(rows[2].objs[1].text.text == ns.L("Wird geladen …") and S.q.loads[1] == 4, "loading name asked for")
+    S.q.items[4].name = "Leather"
+    S.runTimers()
+    S.fire("ITEM_DATA_LOAD_RESULT", 4, true)
+    S.runTimers()
+    assert(visibleRows("recipe")[2].objs[1].text.text == "Leather", "name after the load")
+    -- Bags only matter while recipes show.
+    S.q.items[1].count = 8
+    S.fire("BAG_UPDATE_DELAYED")
+    S.runTimers()
+    assert(visibleRows("recipe")[1].objs[2].count.text == "10/8", "bag update refreshes the counts")
+    -- Click: opens only a learned, normal recipe out of combat.
+    local r1, r2 = visibleRows("recipe")[1], visibleRows("recipe")[2]
+    r1.scripts.OnClick(r1, "LeftButton")
+    assert(#S.q.recipeOpened == 0, "not learned: only shown")
+    S.q.learned[900], S.q.learned[901] = true, true
+    r1.scripts.OnClick(r1, "LeftButton")
+    assert(S.q.recipeOpened[1] == 900, "learned: the recipe opens")
+    r2.scripts.OnClick(r2, "LeftButton")
+    assert(#S.q.recipeOpened == 1, "a recraft does not open")
+    S.inCombat = true
+    r1.scripts.OnClick(r1, "LeftButton")
+    assert(#S.q.recipeOpened == 1, "not in combat")
+    r1.scripts.OnClick(r1, "RightButton")
+    assert(not S.menuPick(ns.L("Rezept öffnen")), "no open entry in combat")
+    S.inCombat = false
+    r1.scripts.OnClick(r1, "RightButton")
+    assert(S.menuPick(ns.L("Rezept öffnen")) and S.q.recipeOpened[2] == 900)
+    r2.scripts.OnClick(r2, "RightButton")
+    assert(S.menuPick(ns.L("Nicht mehr verfolgen")) and S.q.untracked[1][1] == 901 and S.q.untracked[1][2] == false
+        and S.q.untracked[1][3] == true, "untrack the recraft")
+    -- Setting off.
+    o.showRecipes = false
+    QT:Apply()
+    assert(#visibleRows("recipe") == 0, "setting off")
+    o.showRecipes = true
+    pageCheck("questtracker", ns.QuestTrackerPage, "quests", { "Sections" })
+    assert(hitOn("questtracker", ns.L("Rezepte (verfolgte, Reagenzien mit Besitz und Bedarf)")))
+    BorometerSettings:Hide()
+    S.resetQuests()
+    questStubs()
+    QT:Apply()
+end)
+
 test("holders: Blizzard frames in Borometer frames (base methods, re-placed, scaled), custom skins", function()
     local bf = BuffFrame or CreateFrame("Frame", "BuffFrame")
     BuffFrame = bf

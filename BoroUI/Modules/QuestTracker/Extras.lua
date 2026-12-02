@@ -37,6 +37,21 @@ function X.Events(...)
     for i = 1, select("#", ...) do X.EVENTS[#X.EVENTS + 1] = select(i, ...) end
 end
 
+-- An event that only matters while `cond()` is true (bag updates only while recipes show).
+X.COND = {}
+function X.EventWhen(event, cond)
+    X.Events(event)
+    X.COND[event] = cond
+end
+
+-- Called by the module: every event of the sections asks for a layout (through its throttle).
+function X.Enable(request)
+    for _, e in ipairs(X.EVENTS) do
+        local cond = X.COND[e]
+        ns.Events:Register(e, X, cond and function() if cond() then request() end end or request)
+    end
+end
+
 -- Fills entry q as an entry of a section without quests.
 function X.Fill(q, title, sub)
     q.extra, q.sub = true, sub

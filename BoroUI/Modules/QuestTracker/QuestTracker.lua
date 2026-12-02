@@ -357,7 +357,7 @@ function M:OnEnable()
     end)
     ns.Events:Register("PLAYER_REGEN_DISABLED", self, function() setCombat(true) end)
     ns.Events:Register("BAG_UPDATE_COOLDOWN", self, Items.Cooldowns)
-    for _, e in ipairs(ns.QuestTrackerExtras.EVENTS) do ns.Events:Register(e, self, requestLayout) end
+    ns.QuestTrackerExtras.Enable(requestLayout)
     -- Auto-complete quests: the hint row (Data.Popups); gone with the quest.
     ns.Events:Register("QUEST_AUTOCOMPLETE", self, function(_, _, id)
         Data.AddPopup(id)

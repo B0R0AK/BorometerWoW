@@ -747,3 +747,32 @@ end
 function GetAchievementLink(id) return "|Hachievement:" .. id .. "|h[A]|h" end
 function ShowAchievementFrameForAchievement(id) S.q.opened[#S.q.opened + 1] = { "achievement", id } end
 
+-- Recipes: S.q.recipes[id] = schematic (C_TradeSkillUI.GetRecipeSchematic), S.q.recipesTracked
+-- [false|true] = { ids }, S.q.items[id] = { name, count } (nil name: not loaded yet; loading it
+-- fills S.q.loads), S.q.currencies[id] = { name, quantity }, S.q.learned[id], S.q.untracked.
+Enum.CraftingReagentType = { Modifying = 0, Basic = 1, Finishing = 2, Automatic = 3 }
+function S.resetExtras()
+    local q = S.q
+    q.recipes, q.recipesTracked, q.items, q.currencies = {}, { [false] = {}, [true] = {} }, {}, {}
+    q.learned, q.untracked, q.loads, q.recipeOpened = {}, {}, {}, {}
+end
+S.resetExtras()
+C_TradeSkillUI = {
+    GetRecipesTracked = function(recraft) return S.q.recipesTracked[recraft == true] end,
+    GetRecipeSchematic = function(id, recraft) return S.q.recipes[id] or { name = "", reagentSlotSchematics = {} } end,
+    IsRecipeProfessionLearned = function(id) return S.q.learned[id] == true end,
+    OpenRecipe = function(id) S.q.recipeOpened[#S.q.recipeOpened + 1] = id end,
+    SetRecipeTracked = function(id, on, recraft) S.q.untracked[#S.q.untracked + 1] = { id, on, recraft } end,
+    GetRecipeLink = function(id) return "|Hrecipe:" .. id .. "|h[R]|h" end,
+}
+C_Item = C_Item or {}
+C_Item.GetItemCount = function(id, bank, uses, reagentBank, account)
+    assert(bank and reagentBank and account and not uses, "all places of a reagent counted")
+    local i = S.q.items[id]
+    return i and i.count or 0
+end
+C_Item.GetItemNameByID = function(id) local i = S.q.items[id] return i and i.name end
+C_Item.RequestLoadItemDataByID = function(id) S.q.loads[#S.q.loads + 1] = id end
+C_CurrencyInfo = C_CurrencyInfo or {}
+C_CurrencyInfo.GetCurrencyInfo = function(id) return S.q.currencies[id] end
+
