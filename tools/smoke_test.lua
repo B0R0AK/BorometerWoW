@@ -7254,8 +7254,10 @@ test("choosing a base profile again puts its frames back on the role's places", 
     -- The role's group auras are aura elements of the party setting and of every raid tier.
     local pe = prof.ownframes.frames.party.elements
     assert(prof.ownframes.frames.party.groupAuras == true and prof.groupdebuffs == nil, "elements, no old sections")
-    assert(pe.debuffs.side == "right" and pe.debuffs.filter == "dispellable" and pe.debuffs.size == 22
-        and pe.debuffs.perRow == 4 and pe.debuffs.max == 4, "debuffs right of the tile")
+    -- Since 02.12.2026 the owner's own profile is the start profile of damage and tank
+    -- (StartProfile.lua): its aura elements, not the short form of the old preset.
+    assert(pe.debuffs.side == "right" and pe.debuffs.filter == "dispellable" and pe.debuffs.size == 20
+        and pe.debuffs.perRow == 6 and pe.debuffs.max == 12, "debuffs right of the tile")
     assert(pe.buffs.side == "inside" and pe.buffs.filter == "timed" and pe.buffs.grow == "left", "buffs inside, top right")
     local re = prof.ownframes.frames.raid40.elements
     assert(re.debuffs.side == "inside" and re.debuffs.perRow == 3 and re.debuffs.max == 3, "raid: one row of three inside")
@@ -7265,7 +7267,7 @@ test("choosing a base profile again puts its frames back on the role's places", 
     prof.meter.fill = 0.3
     W.UseRole("dps")
     assert(prof.movers.Unit_player[3] == -240, "player back on its place")
-    assert(prof.ownframes.frames.party.elements.debuffs.x == nil, "group auras back on the role's side")
+    assert(prof.ownframes.frames.party.elements.debuffs.x == 168, "group auras back on the start profile's place")
     assert(prof.meter.corner == true and prof.meter.fill == 0.3, "corner again, other settings kept")
     ns.Config:UseProfile(saved)
     BorometerDB.profiles[name] = nil
@@ -7278,26 +7280,30 @@ test("base profiles: places of all three roles fit 21:9, 16:9 and 4K without ove
     local known = { Unit_player = 1, Unit_target = 1, Unit_tot = 1, Unit_focus = 1, Unit_pet = 1, Unit_party = 1,
         Unit_boss = 1, PlayerAuras_buffs = 1, PlayerAuras_debuffs = 1, XPBar = 1, ActionBar1 = 1, ActionBar2 = 1,
         ActionBar3 = 1, ActionBar9 = 1, Holder_chat = 1, Holder_micromenu = 1, Holder_bagbar = 1, Unit_raid20 = 1,
-        Unit_raid30 = 1, Unit_raid40 = 1, Unit_raid = 1, CastBar_player = 1 }
+        Unit_raid30 = 1, Unit_raid40 = 1, Unit_raid = 1, CastBar_player = 1,
+        -- moved in the owner's start profile of damage and tank (StartProfile.lua)
+        Minimap = 1, QuestTracker = 1, RaidControl = 1 }
     for role, list in pairs(W.ROLE_PLACES) do
         for id in pairs(list) do assert(known[id], role .. ": known mover id " .. id) end
     end
     for _, role in ipairs({ "dps", "tank" }) do
         local d = W.PRESETS[role].data
-        assert(d.ownframes.style == "flat" and d.ownframes.frames.player.width == 200, role .. ": slim flat frames")
+        assert((d.ownframes.style or "flat") == "flat" and d.ownframes.frames.player.width == 200, role .. ": slim flat frames")
         assert(d.ownframes.frames.target.layout == "reverse", role .. ": target mirrored")
-        assert(d.minimap.mapSize == 160 and d.xpbar.width == 358, role .. ": minimap and XP bar")
-        assert(d.actionbars.bars[1].size == 28 and d.playerauras.buffs.size == 26, role .. ": bars and auras")
-        local au = W.PRESETS[role].auras
-        assert(au.debuffs.side == "right" and au.buffs.side == "inside", role .. ": group auras")
+        -- The owner's start profile (StartProfile.lua, 02.12.2026): its sizes and its own aura elements.
+        assert(W.PRESETS[role].fromStart, role .. ": from the start profile")
+        assert(d.minimap.mapSize == 250 and d.xpbar.width == 358, role .. ": minimap and XP bar")
+        assert(d.actionbars.bars[1].size == 28 and d.playerauras.buffs.size == 42, role .. ": bars and auras")
+        local pe = d.ownframes.frames.party.elements
+        assert(pe.debuffs.side == "right" and pe.buffs.side == "inside", role .. ": group auras")
         assert(d.groupdebuffs == nil and d.groupbuffs == nil, role .. ": no old group aura sections")
         -- Raid bottom left over the chat: a group is a row of five; boss debuffs seeded again.
         assert(d.ownframes.raid.tiers[3].id == "raid40" and d.ownframes.frames.raid20.orient == "rows",
             role .. ": raid tiers as rows")
-        assert(d.ownframes.frames.boss.bossAuras == false, role .. ": boss debuffs from BossAuras' defaults")
+        assert(d.ownframes.frames.boss.elements.debuffs.side == "left", role .. ": boss debuffs left of the frame")
     end
-    assert(W.PRESETS.tank.auras.debuffs.mode == "all" and W.PRESETS.dps.auras.debuffs.mode ~= "all",
-        "tank sees all debuffs")
+    assert(W.PRESETS.tank.data.ownframes.auras.onlyMine == false and W.PRESETS.dps.data.ownframes.auras.onlyMine == true
+        and W.PRESETS.tank.data.ownframes.healPrediction == true, "tank sees all debuffs and incoming heals")
     -- Healer: dark tiles, red missing health, names in class colour, a health text per frame.
     local hd = W.PRESETS.healer.data.ownframes
     assert(hd.colorMode == "fixed" and hd.fixedColor == "dark" and hd.nameColor == "class", "healer: dark, class names")
@@ -7325,9 +7331,10 @@ test("base profiles: places of all three roles fit 21:9, 16:9 and 4K without ove
         local pt = fr.party
         local s = { Unit_player = { fr.player.width, fh("player", fr.player) },
             Unit_target = { fr.target.width, fh("target", fr.target) },
-            Unit_tot = { fr.tot and fr.tot.width or 170, fr.tot and fh("tot", fr.tot) or 27 },
+            Unit_tot = { fr.tot and fr.tot.width or 170, fr.tot and fr.tot.health and fh("tot", fr.tot) or 27 },
             Unit_focus = { fr.focus.width, fh("focus", fr.focus) }, Unit_pet = { 170, 27 },
-            PlayerAuras_debuffs = { 6 * 27, 62 }, PlayerAuras_buffs = { 10 * 29, 62 },
+            PlayerAuras_debuffs = { 6 * (d.playerauras.debuffs.size + 3), 2 * (d.playerauras.debuffs.size + 14) },
+            PlayerAuras_buffs = { 10 * (d.playerauras.buffs.size + 4), 2 * (d.playerauras.buffs.size + 14) },
             Unit_party = { pt.width + 96, 5 * fh("party", pt) + 4 * (d.ownframes.partyGap or 4) },
             Unit_boss = { 220, 5 * 52 }, ActionBar1 = { 358, 28 }, ActionBar2 = { 358, 28 }, ActionBar3 = { 358, 28 },
             ActionBar9 = { 260, 26 }, XPBar = { 358, 12 }, Holder_chat = { 430, 150 } }
@@ -7356,9 +7363,12 @@ test("base profiles: places of all three roles fit 21:9, 16:9 and 4K without ove
         return ga and gb
     end
     local screens = { { 2596, 1082 }, { 1923, 1082 }, { 2560, 1440 }, { 3840, 1600 }, { 3840, 2160 } }
+    -- Damage and tank are the owner's own layout, placed on 2842 x 1184 (3840 x 1600): checked
+    -- there, and only that everything lies on the screen (what overlaps is the owner's choice).
+    local OWN = { 2842, 1184 }
     for _, role in ipairs({ "healer", "dps", "tank" }) do
         local SIZE = sizes(role)
-        for _, wh in ipairs(screens) do
+        for _, wh in ipairs(role == "healer" and screens or { OWN }) do
             local w, h = wh[1], wh[2]
             local m = W.Places(role, w, h)
             local boxes, ids = {}, {}
@@ -7381,12 +7391,8 @@ test("base profiles: places of all three roles fit 21:9, 16:9 and 4K without ove
                 assert(math.abs((r20.r - r20.l) - (t.r - p.l)) <= 2, "healer: raid as wide as player and target")
                 assert(boxes.Unit_raid40.r - boxes.Unit_raid40.l <= 462, "healer: 40 in the same width")
                 assert(boxes.Unit_party.t < t.b and boxes.Unit_party.l == t.l, "healer: group under the target")
-            else
-                -- Over the chat, bottom left.
-                assert(boxes.Unit_raid20.b >= boxes.Holder_chat.t and boxes.Unit_raid20.l == boxes.Holder_chat.l,
-                    role .. ": raid over the chat")
             end
-            for i = 1, #ids do
+            for i = 1, (role == "healer") and #ids or 0 do
                 for j = i + 1, #ids do
                     local a, b = boxes[ids[i]], boxes[ids[j]]
                     local over = a.l < b.r and b.l < a.r and a.b < b.t and b.b < a.t
@@ -7404,7 +7410,11 @@ test("base profiles: places of all three roles fit 21:9, 16:9 and 4K without ove
     local prof = BorometerDB.profiles[name]
     assert(prof.movers.Unit_player and prof.movers.ActionBar1[4] == 30 and prof.actionbars.bars[3].size == 28,
         "resolved places and bar sizes in the profile")
-    assert(prof.movers.Unit_raid20[1] == "BOTTOMLEFT" and prof.ownframes.frames.raid40.perLine == 8, "tank raid")
+    -- The raid where the owner put it (StartProfile.lua): from the bottom left corner.
+    assert(prof.movers.Unit_raid20[2] == "BOTTOMLEFT" and prof.movers.Unit_raid20[3] == 367
+        and prof.ownframes.frames.raid40.perLine == 8, "tank raid")
+    assert(prof.movers.Minimap[2] == "BOTTOMRIGHT" and prof.movers.QuestTracker[2] == "TOPRIGHT",
+        "minimap bottom right, tracker top right")
     -- A hidden boss debuff block comes back when the role is chosen again.
     prof.ownframes.frames.boss.elements = { debuffs = { show = false, side = "left" } }
     W.UseRole("tank")

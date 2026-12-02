@@ -245,6 +245,30 @@ W.ORDER = { "healer", "dps", "tank" }
 
 local copy = ns.Copy
 
+-- Start profile of damage and tank (wish 02.12.2026: "Das StartProfil für DPS", "Für Tank auch"):
+-- the owner's own profile from its export (StartProfile.lua) replaces the settings of both
+-- presets; the places it names go over the ones above, the others (player, target, group, bars,
+-- chat, boss) stay as computed. The tank keeps what makes it a tank: incoming heals and every
+-- debuff on the target.
+local START = ns.StartProfile
+if START then
+    local places = {}
+    for id, spec in pairs(W.PLACES) do places[id] = spec end
+    for id, spec in pairs(START.places) do places[id] = spec end
+    W.START_PLACES = places
+    for _, role in ipairs({ "dps", "tank" }) do
+        local preset = W.PRESETS[role]
+        preset.data = copy(START.data)
+        preset.data.movers = {}
+        preset.fromStart = true
+        W.ROLE_PLACES[role] = places
+    end
+    local of = W.PRESETS.tank.data.ownframes
+    of.healPrediction = true
+    of.auras = type(of.auras) == "table" and of.auras or {}
+    of.auras.onlyMine = false
+end
+
 -- Preset values over a profile, table by table (also lists of tables, like the bars); a place (list
 -- of a mover) is replaced whole.
 local function merge(into, from)
@@ -318,15 +342,17 @@ function W.UseRole(role)
         merge(db.profiles[name], data)
     end
     local prof = db.profiles[name]
-    -- The role's group auras replace the entries whole (a merge would keep a free place).
-    W.GroupAuras(p, prof)
+    -- The role's group auras replace the entries whole (a merge would keep a free place). The
+    -- start profile brings its own aura elements.
+    if not p.fromStart then W.GroupAuras(p, prof) end
     -- The boss debuffs on again where the role has them (bossAuras = false seeds a removed entry
     -- with BossAuras.lua's defaults at the next start; a hidden one is shown here).
     local boss = prof.ownframes and type(prof.ownframes.frames) == "table" and prof.ownframes.frames.boss
     local bossAuras = type(boss) == "table" and type(boss.elements) == "table" and boss.elements.debuffs
     if data.ownframes.frames.boss.bossAuras == false and type(bossAuras) == "table" then bossAuras.show = true end
     prof.movers = type(prof.movers) == "table" and prof.movers or {}
-    local tracker = W.TrackerPlace()
+    -- The start profile places the tracker itself (top right, the minimap sits at the bottom).
+    local tracker = not p.fromStart and W.TrackerPlace()
     if tracker then
         prof.movers.QuestTracker = tracker.pos
         prof.questtracker = type(prof.questtracker) == "table" and prof.questtracker or {}
