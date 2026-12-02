@@ -106,6 +106,7 @@ ns.SkinLabels = {
         ChattynatorDialog = { "Chattynator: Einstellungen", "Addons", "Das Einstellungsfenster von Chattynator" },
         ChatSpotlight = { "ChatSpotlight", "Addons", "Fenster und Karten von ChatSpotlight" },
         WaypointUI = { "Waypoint UI", "Addons", "Schild, Schriften und Einstellungen von Waypoint UI" },
+        BetterTimeline = { "Better Timeline", "Addons", "Das Einstellungsfenster von Better Timeline (AbilityTimeline)" },
     },
 }
 

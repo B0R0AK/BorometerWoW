@@ -802,6 +802,39 @@ Annahmen, offen / im Spiel prüfen:
 7. In Instanzen und im Kampf kein Lua-Fehler (geheime Entfernungen werden nicht gelesen).
 8. Frame Stacks bei Abweichung: Schild (`/fstack` über dem Schild), Fußzeile des Wegpunkts, Einstellungsseite.
 
+## Better Timeline (AbilityTimeline): Einstellungsfenster (02.12.2026): belegt und im Spiel prüfen
+Quelle: `Jods-GH/AbilityTimeline`, Tag v1.0.3 (Commit 523055e vom 02.12.2026), in `.refs/AbilityTimeline`. Keine Lizenzdatei im Repo, nichts übernommen.
+
+**Belegt aus dem Quelltext**
+- Themen sind Datentabellen mit `Palette`, `Fonts`, `Windows`, `Elements`, vererbt von „Classic“ (`Util/Theme.lua:7-13`, `Themes/Classic.lua:30-175`). Angemeldet werden sie nur über `private.RegisterTheme` (`Util/Theme.lua:267`); `private` ist die Addon-Tabelle aus `...` (`Util/Theme.lua:1-3`). Global sind nur der AceAddon-Eintrag „AbilityTimeline“ (`Main.lua:14`, Ereignisse und Slash-Befehle, kein Thema), `AbilityTimeline_AddonCompartmentFunction` (`Main.lua:98`) und die SavedVariables `AbilityTimeline` (TOC). Kein Callback, keine Import-Zeichenkette für Themen (`Util/ImportUtil.lua` liest Erinnerungen und Zeitpläne).
+- Die Addon-Themen (ElvUI, GW2UI, EllesmereUI) sind eigene Dateien, die das fremde UI auslesen (`Themes/ElvUI.lua:48-56`), keine Schnittstelle für Dritte.
+- Themen-Änderungen des Spielers: `profile.theme.modifications[<Thema>]`, beim Auflösen über das Thema gelegt (`Util/Theme.lua:247-250`), geschrieben von `private.SetThemeModification` (`:778`); das Addon nutzt sie für `Elements.*`-Pfade (`Options/Settings.lua:285`, `Options/Pages/Cooldown.lua`). Zurücksetzen: Seite „Theme Options“ (`Options/Pages/Theme.lua:432-452`).
+- Das Thema gilt für Fenster und Spielanzeigen: `Windows.Window/Dialog` (`ThemeApply.Window`, `Util/ThemeApply.lua:914`), `Elements.Timeline/Tick/Cooldown/Duration/SpellIcon/BigIcon/TextHighlight` (`Themes/Classic.lua:90-174`).
+- Schriften und Hintergründe kommen aus LibSharedMedia (`ThemeApply.Font`, `Util/ThemeApply.lua:148-173`; Auswahl `Templates/Widgets/AtMediaPicker.lua:46`).
+- Fenster: `CreateFrame("Frame", "AbilityTimelineSettingsFrame", UIParent)` beim ersten Öffnen (`Templates/AtSettingsWindow.lua:438`, `Options/Settings.lua:1186`), Felder `.Title`, `.CloseButton`, `.Footer.Background/.AddonName/.GamePad`, `.Nav.Buttons[i]` mit `.AtFill/.AtMarker/.Text/.New` und `atSelected` (`:33-64`, `:148-205`), `.Details.Title/.Text/.Notice/.Preview`, `.AtShell` (`Util/ThemeApply.lua:930-955`). Das Addon ersetzt `frame.Hide` und `frame.Show` durch eigene Funktionen (`AtSettingsWindow.lua:443-474`).
+- Textrollen: `CreateFont("AbilityTimelineFont" .. role)` beim ersten Gebrauch (`Util/ThemeApply.lua:179-186`), `FontRole` setzt `SetFontObject` und danach `SetTextColor(font:GetTextColor())` (`:199-204`), `RefreshFonts` trägt bei jedem Themenwechsel neu auf (`:189-194`). Die Spielanzeigen nutzen `FontRole` nicht (Suche über `Templates/AtTimelineFrame.lua`, `AtAbilitySpellIcon.lua`, `AtBigIcon.lua`, `AtTextHighlight.lua`: kein Treffer).
+- Das Addon färbt seine Flächen nur über `SetVertexColor` und `SetShown`; `SetAlpha` setzt es am Fenster selbst (Ausblenden), an deaktivierten Bedienelementen und an verworfener Blizzard-Kunst, nicht an `.AtShell`, `.AtFill`, `.AtEdge`, `.AtMarker`, `Footer.Background`.
+
+**Offen / im Spiel prüfen** (Annahmen)
+1. Better Timeline lädt in Forever, Schalter „Better Timeline“ steht unter Skins → Addons; kein Lua-Fehler beim Login und beim ersten `/at`.
+2. Fenster nach dem ersten Öffnen über `/at`, über das Addon-Fach an der Minimap und über Esc → Optionen: BoroUIs Karte mit Kopfband und Fußstreifen, kein grauer Körper des Addons darunter oder darüber. Annahme: `Skin.Await` findet das Fenster nach Loslassen der Maus oder Schließen der Chat-Eingabe.
+3. Annahme Rahmenebene: BoroUIs Karte (Kind des Fensters, eine Ebene tiefer) liegt unter Titel, Knöpfen, Seitenliste und Hilfe und fängt keine Klicks ab; das Fenster lässt sich weiter am Kopf ziehen.
+4. Annahme Alpha: `SetAlpha(0)` an `.AtShell` (Rahmen) und an den Texturen `.AtFill`, `.AtEdge`, `.AtMarker`, `Footer.Background` bleibt, wenn das Addon danach `SetVertexColor(r, g, b, a)` oder `SetShown` ruft. Zu sehen wäre ein Fehler als graue Fläche in der Seitenliste, als zweite Marke neben der goldenen oder als heller Fußstreifen.
+5. Annahme Schriftobjekte: `Font:SetFont` und `Font:SetTextColor` an `AbilityTimelineFont<Rolle>` wirken auf alle Texte, die das Objekt über `SetFontObject` tragen (Schrift sofort, Farbe beim nächsten Zeichnen des Addons); `FontString:GetFontObject()` gibt dasselbe Objekt zurück. Zu sehen: Titel in Anton, Abschnittsköpfe in Anton und nicht golden, „NEW“ gedämpft, Fußzeile ruhig.
+6. Texte passen in ihre Plätze: Anton 15 für die Köpfe, Boro Sans statt FRIZQT in Seitenliste, Zeilen, Dropdowns, Knöpfen „Move Timers“/„Show Test Timers“ (feste Breiten 120/150), Hilfetext mit Umbruch.
+7. Seite wechseln per Klick, per Suche und per Gamepad/Tastatur: die goldene Marke folgt (per Klick sofort, sonst innerhalb einer Viertelsekunde).
+8. Einen Slider mit Themenbezug ziehen (z. B. Symbolgröße auf „Spell Icons“): das Addon trägt bei jedem Schritt sein Thema neu auf. Wie stark flackern Titel und Köpfe beim Ziehen (BoroUI zieht viermal je Sekunde nach)? Wenn es stört: Abstand senken oder beim Ziehen aussetzen.
+9. Seite „Theme“: Themen-Karten anklicken (Vorschau). Dunkle Themen: BoroUIs Bild steht einen Frame nach dem Klick wieder. Papercraft und andere helle Themen: BoroUI nimmt Karte und Marken zurück, das Fenster sieht aus wie ohne Skin, Texte lesbar. Zurück auf ein dunkles Thema: BoroUIs Bild kommt wieder. Wetter-Themen mit langsamem Farbwechsel (20 s): bleibt das Bild ruhig?
+10. Welche Themen kippen an der Grenze hell/dunkel falsch (Schwelle: Helligkeit der Rolle „Control“ unter 0,5)?
+11. Themen mit Glas, Funken oder Dekor (Blizzard, Wetter): mit ausgeblendetem `.AtShell` verschwinden sie im Fenster; im Spiel bleiben sie. Stört etwas?
+12. Schließen mit Ausblend-Animation (Themen mit `FadeOut`) und Öffnen-Animation: BoroUIs Karte blendet mit, kein Aufblitzen des Addon-Körpers.
+13. Dialoge (Thema behalten?, Zurücksetzen), Rundgang und Kopier-Fenster: Texte in BoroUIs Schriften lesbar auf dem Körper des Addons.
+14. Bedienelemente (Felder, Dropdown, Slider, Schalter) im Thema „Classic“ auf BoroUIs Karte: stimmig genug, oder braucht es die nächste Stufe (Palette)?
+15. Schrift-Auswahlen des Addons (Timer Text, Zaubernamen): „BoroUI Text“ und „BoroUI Anton“ stehen in der Liste.
+16. `/boro perf` bei offenem und bei geschlossenem Fenster: der Eintrag Skins zeigt bei geschlossenem Fenster keinen Lauf.
+17. Kampf: Fenster im Kampf öffnen und einen Testlauf starten („Show Test Timers“); kein Fehler, die Anzeigen im Spiel sehen aus wie ohne Skin.
+18. Annahme `Font:GetFont()`: gibt den Pfad der gesetzten Schrift zurück (BoroUI vergleicht ohne Groß-/Kleinschreibung und Schrägstrich-Richtung). Gäbe der Client etwas anderes zurück, hielte BoroUI seine Schriften für überschrieben und liefe bei offenem Fenster viermal je Sekunde durch das ganze Fenster: mit `/boro perf` (Eintrag Skins) bei offenem Fenster prüfen.
+
 ## Raid-Steuerung (02.12.2026): belegt und im Spiel prüfen
 
 **Belegt aus Quelltext** (Forever 1.60.1, `Blizzard_CompactRaidFrames/Mainline`)

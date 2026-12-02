@@ -19761,6 +19761,279 @@ test("chatspotlight: cards hookless in BoroUI's picture, repainted after chat ev
     assert(counts.hooks == 0, counts.hooks .. " hooksecurefunc on ChatSpotlight's frames")
 end)
 
+-- Better Timeline (addon folder AbilityTimeline, 02.12.2026): stand-ins after the structure read
+-- from its source (Templates/AtSettingsWindow.lua, Templates/Widgets/AtSettingRow.lua,
+-- Util/ThemeApply.lua): the window with .AtShell, .Nav.Buttons, .Details, .Footer, a section head
+-- (.Text, .Line), a row (.Label, .New), and the role font objects AbilityTimelineFont<Role> every
+-- text takes face and colour from. `theme()` does what the addon does when it applies a theme:
+-- the font objects and every text get its faces and colours again. The addon has no public way
+-- to register a theme, so there is no theme of BoroUI's and no button: the tests show the skin
+-- without hooks, and that the addon's saved settings are never read or written.
+local function betterTimelineStubs()
+    local FRIZ = "Fonts\\FRIZQT__.TTF"
+    local counts = { writes = 0, scripts = 0, hooks = 0, saved = 0 }
+    local guarded = setmetatable({}, { __mode = "k" })
+    local function watch(real)
+        local p = setmetatable({}, {
+            __index = function(_, k)
+                local v = real[k]
+                if type(v) ~= "function" then return v end
+                return function(self, ...)
+                    if k == "SetScript" or k == "HookScript" then counts.scripts = counts.scripts + 1 end
+                    return v(self == nil and nil or real, ...)
+                end
+            end,
+            __newindex = function() counts.writes = counts.writes + 1 end,
+        })
+        guarded[p] = true
+        return p
+    end
+    local t = { counts = counts, guarded = guarded, fonts = {}, texts = {} }
+    -- The addon's theme: colour per role (Classic's: gold heads and gold "NEW", grey labels).
+    local DARK = { Title = { 0.95, 0.95, 0.95 }, DialogTitle = { 0.95, 0.95, 0.95 }, Heading = { 1, 0.82, 0 },
+        CardTitle = { 0.95, 0.95, 0.95 }, Control = { 0.95, 0.95, 0.95 }, Button = { 0.95, 0.95, 0.95 },
+        TabSelected = { 0.95, 0.95, 0.95 }, MenuItem = { 0.95, 0.95, 0.95 }, Label = { 0.62, 0.62, 0.66 },
+        Muted = { 0.62, 0.62, 0.66 }, Tab = { 0.62, 0.62, 0.66 }, CardText = { 0.62, 0.62, 0.66 },
+        Footer = { 0.62, 0.62, 0.66 }, ButtonPrimary = { 0, 0, 0 }, ButtonDanger = { 1, 0.4, 0.4 } }
+    local SIZE = { Title = 16, DialogTitle = 16, Heading = 13, CardTitle = 14, Footer = 11, Muted = 11, CardText = 11 }
+    t.DARK, t.ACCENT, t.DANGER = DARK, { 1, 0.82, 0 }, { 1, 0.4, 0.4 }
+    for role in pairs(DARK) do
+        local f = CreateFont("AbilityTimelineFont" .. role)
+        function f:GetTextColor() return unpack(self.tc) end
+        t.fonts[role] = f
+        _G["AbilityTimelineFont" .. role] = watch(f)
+    end
+    -- A text drawn with a role (ThemeApply.FontRole): the role's font object and its colour.
+    local function text(role)
+        local fs = w("FontString")
+        function fs:GetFontObject() return self.fontObject end
+        fs.role = role
+        t.texts[#t.texts + 1] = fs
+        return fs
+    end
+    local function frame(regions, kids)
+        local f = S.newWidget()
+        function f:GetRegions() return unpack(regions or {}) end
+        function f:GetChildren() return unpack(kids or {}) end
+        return f
+    end
+    -- The window (built by the addon on its first open).
+    local shell, footer, nav, details = frame(), frame(), frame(), frame()
+    shell.Fill, shell.Edge, shell.Wash, shell.Grain, shell.Shadow = w("Texture"), w("Texture"), w("Texture"), w("Texture"), w("Texture")
+    footer.Background, footer.AddonName, footer.GamePad = w("Texture"), text("Footer"), text("Footer")
+    function footer:GetRegions() return self.Background, self.AddonName, self.GamePad end
+    nav.AtFill, nav.AtEdge, nav.Buttons = w("Texture"), w("Texture"), {}
+    local navReal = {}
+    for i = 1, 3 do
+        local b = frame()
+        b.AtFill, b.AtMarker, b.Text, b.New = w("Texture"), w("Texture"), text("Tab"), text("Label")
+        b.New.accent = true  -- the addon colours "NEW" in its accent after the role
+        function b:GetRegions() return self.AtFill, self.AtMarker, self.Text, self.New end
+        b.atSelected = i == 1 and 1 or 0
+        navReal[i], nav.Buttons[i] = b, watch(b)
+    end
+    function nav:GetChildren() return unpack(self.Buttons) end
+    details.AtFill, details.AtEdge = w("Texture"), w("Texture")
+    details.Title, details.Text, details.Notice = text("Heading"), text("Control"), text("Control")
+    details.Notice.danger = true  -- why a row is disabled, in the theme's danger colour
+    function details:GetRegions() return self.AtFill, self.AtEdge, self.Title, self.Text, self.Notice end
+    local head = frame()
+    head.Text, head.Line = text("Heading"), w("Texture")
+    function head:GetRegions() return self.Text, self.Line end
+    local row = frame()
+    row.Label, row.New = text("Control"), text("Label")
+    row.New.accent = true
+    function row:GetRegions() return self.Label, self.New end
+    -- A text without a role (a class colour, an icon caption): not the skin's business.
+    local free = w("FontString")
+    function free:GetFontObject() return rawget(_G, "GameFontNormal") end
+    free.tc = { 0.2, 0.6, 1 }
+    local rowKid = frame({ free })
+    function row:GetChildren() return rowKid end
+    local content = frame(nil, { watch(head), watch(row) })
+    local real = CreateFrame("Frame", "AbilityTimelineSettingsFrame")
+    AbilityTimelineSettingsFrame = nil
+    real.AtShell, real.Footer, real.Nav, real.Details = watch(shell), watch(footer), watch(nav), watch(details)
+    real.Title, real.CloseButton = text("Title"), w("Button")
+    function real:GetRegions() return self.Title end
+    function real:GetChildren() return self.AtShell, self.Footer, self.Nav, self.Details, content end
+    t.real, t.win = real, watch(real)
+    t.shell, t.footer, t.nav, t.navButtons, t.details, t.head, t.row, t.free = shell, footer, nav, navReal, details, head, row, free
+    -- The addon applies a theme: font objects, then every themed widget draws itself again.
+    function t.theme(light)
+        for role, f in pairs(t.fonts) do
+            f.font = { FRIZ, SIZE[role] or 12, "" }
+            local c = DARK[role]
+            f.tc = light and { 1 - c[1], 1 - c[2], 1 - c[3] } or { c[1], c[2], c[3] }
+        end
+        for _, fs in ipairs(t.texts) do
+            fs.fontObject = _G["AbilityTimelineFont" .. fs.role]
+            local c = t.fonts[fs.role].tc
+            fs.tc = { c[1], c[2], c[3] }
+            if fs.accent then fs.tc = { 1, 0.82, 0 } end
+            if fs.danger then fs.tc = { 1, 0.4, 0.4 } end
+        end
+        head.Line.vcolor = { 1, 0.82, 0 }
+    end
+    t.theme(false)
+    -- The addon's saved settings (SavedVariables: AbilityTimeline): any read or write counts.
+    t.saved = setmetatable({}, {
+        __index = function() counts.saved = counts.saved + 1 end,
+        __newindex = function() counts.saved = counts.saved + 1 end,
+    })
+    -- LibSharedMedia as the addon embeds it.
+    t.media = {}
+    t.lsm = { Register = function(_, kind, name, path) t.media[kind .. ":" .. name] = path return true end }
+    return t
+end
+
+test("better timeline: without the addon nothing runs; switched off it stays off", function()
+    local BT = ns.BetterTimelineSkin
+    local reg = ns.Skin._byName("BetterTimeline")
+    assert(reg and reg.addon == "AbilityTimeline" and ns.Skin:IsEnabled("BetterTimeline"), "own switch, on by default")
+    assert(not S.loaded.AbilityTimeline and not ns.Skin:IsApplied("BetterTimeline") and not BT.IsOn(), "skin waits for the addon")
+    local label, group = ns.SkinLabels:Get("BetterTimeline")
+    assert(label == "Better Timeline" and group == "Addons", "listed under the addons with its own name")
+    -- A window of that name without the skin running (another addon, or the skin is off).
+    local t = betterTimelineStubs()
+    AbilityTimelineSettingsFrame = t.win
+    BT.Paint()
+    BT.Tick()
+    S.fire("GLOBAL_MOUSE_UP")
+    S.runTimers(true)
+    S.update(0.3)
+    assert(BT.State().win == nil and BT.State().card == nil, "no window adopted")
+    assert(t.shell.alpha == nil and t.fonts.Title.font[1] == "Fonts\\FRIZQT__.TTF", "nothing painted")
+    -- Switched off: the addon loading does not run the skin.
+    ns.Skin:SetEnabled("BetterTimeline", false)
+    S.loaded.AbilityTimeline = true
+    S.fire("ADDON_LOADED", "AbilityTimeline")
+    S.fire("GLOBAL_MOUSE_UP")
+    S.runTimers(true)
+    assert(not ns.Skin:IsApplied("BetterTimeline") and not BT.IsOn() and t.shell.alpha == nil, "off: not run, nothing painted")
+    ns.Skin:SetEnabled("BetterTimeline", true)
+    S.loaded.AbilityTimeline = nil
+    AbilityTimelineSettingsFrame = nil
+    for role in pairs(t.fonts) do _G["AbilityTimelineFont" .. role] = nil end
+    assert(t.counts.writes == 0 and t.counts.scripts == 0, "the addon's frames untouched")
+end)
+
+test("better timeline: settings window in BoroUI's picture without hooks, follows the addon's theme, saved settings untouched", function()
+    local BT, T = ns.BetterTimelineSkin, ns.Theme
+    local C = T.color
+    local t = betterTimelineStubs()
+    local counts = t.counts
+    local hsf, savedStub, savedSV = hooksecurefunc, rawget(_G, "LibStub"), rawget(_G, "AbilityTimeline")
+    hooksecurefunc = function(obj, k, fn)
+        if t.guarded[obj] then counts.hooks = counts.hooks + 1 return end
+        return hsf(obj, k, fn)
+    end
+    LibStub = function(name) if name == "LibSharedMedia-3.0" then return t.lsm end end
+    AbilityTimeline = t.saved
+    local function same(a, b) return a and a[1] == b[1] and a[2] == b[2] and a[3] == b[3] end
+    local ok, err = pcall(function()
+        S.loaded.AbilityTimeline = true
+        S.fire("ADDON_LOADED", "AbilityTimeline")
+        assert(ns.Skin:IsApplied("BetterTimeline") and BT.IsOn(), "the skin runs when the addon loads")
+        assert(t.media["font:BoroUI Anton"] == T.display and t.media["font:BoroUI Text"] == T.bodyBold,
+            "BoroUI's faces offered by name in LibSharedMedia (the player picks them himself)")
+        assert(BT.State().win == nil and t.shell.alpha == nil, "the window does not exist yet: nothing done")
+        -- /at opens the window for the first time: found after the click or the chat box closing.
+        AbilityTimelineSettingsFrame = t.win
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        local st = BT.State()
+        assert(st.win == t.win and st.on and not st.light, "window adopted, dark theme: dressed")
+        -- The card under the window, the addon's body gone.
+        assert(t.shell.alpha == 0, "the addon's window body (AtShell) at alpha 0")
+        assert(st.card and st.card.plate.fill and st.card.frame.shown, "BoroUI's card under the window")
+        assert(st.card.frame.parent == t.win and st.card.frame._frameLevel == 0, "the card is BoroUI's own frame, a level below")
+        assert(t.footer.Background.alpha == 0, "the addon's foot strip gone (BoroUI's strip is on the card)")
+        assert(t.nav.AtFill.alpha == 0 and t.nav.AtEdge.alpha == 0 and t.details.AtFill.alpha == 0, "panel art gone: wells instead")
+        -- The role font objects: BoroUI's faces and inks.
+        local f = t.fonts
+        assert(f.Title.font[1] == T.display and f.Title.font[2] == 17 and same(f.Title.tc, C.text), "title in Anton 17")
+        assert(f.Heading.font[1] == T.display and f.Heading.font[2] == 15 and same(f.Heading.tc, C.text),
+            "section heads in Anton and text ink, not gold")
+        assert(f.Control.font[1] == T.body and f.Control.font[2] == 12 and same(f.Control.tc, C.text), "running text: BoroUI's face, the addon's size")
+        assert(f.Footer.font[2] == 11 and same(f.Footer.tc, C.dimmer) and same(f.Label.tc, C.dim) and same(f.Tab.tc, C.dim), "quiet inks")
+        assert(f.TabSelected.font[1] == T.bodyBold and same(f.TabSelected.tc, C.text), "the chosen page in semibold text ink")
+        assert(f.ButtonPrimary.font[1] == T.bodyBold and same(f.ButtonPrimary.tc, { 0, 0, 0 }), "dark ink on the accent button stays")
+        assert(same(f.ButtonDanger.tc, t.DANGER), "the danger button keeps its red")
+        -- Texts that stood already.
+        assert(same(t.head.Text.tc, C.text) and same(t.details.Title.tc, C.text), "heads that stood: no longer gold")
+        assert(same(t.row.New.tc, C.dim) and same(t.navButtons[1].New.tc, C.dim), "the NEW marks quiet")
+        assert(same(t.details.Notice.tc, t.DANGER), "the notice keeps the addon's danger colour")
+        assert(same(t.free.tc, { 0.2, 0.6, 1 }), "a text without a role keeps its colour")
+        assert(t.head.Line.vcolor[1] == C.hairStrong[1], "the line beside a head is a hairline")
+        -- The chosen page: gold only there.
+        local m1, m2 = BT.Mark(t.nav.Buttons[1]), BT.Mark(t.nav.Buttons[2])
+        assert(m1 and m1.chosen and m1.mark.shown and m1.mark.vcolor[1] == C.gold[1], "gold mark on the chosen page")
+        assert(m2 and not m2.chosen and not m2.mark.shown, "no gold on the others")
+        assert(t.navButtons[1].AtMarker.alpha == 0, "the addon's accent marker gone")
+        -- Another page by click: the addon moves its state, BoroUI follows one frame later.
+        t.navButtons[1].atSelected, t.navButtons[2].atSelected = 0, 1
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(not m1.mark.shown and m2.mark.shown, "the mark follows the click")
+        -- Another page by key or gamepad (no click): the look four times a second.
+        t.navButtons[2].atSelected, t.navButtons[3].atSelected = 0, 1
+        S.update(0.3)
+        assert(not m2.mark.shown and BT.Mark(t.nav.Buttons[3]).mark.shown, "the mark follows without a click")
+        -- The addon applies its theme again (a theme value changed): everything is the addon's
+        -- for a moment, then BoroUI's again without a click.
+        t.theme(false)
+        assert(f.Title.font[1] ~= T.display and same(t.head.Text.tc, t.ACCENT), "the addon drew its theme")
+        S.update(0.3)
+        assert(f.Title.font[1] == T.display and same(t.head.Text.tc, C.text) and same(t.row.New.tc, C.dim), "BoroUI's picture again")
+        assert(t.head.Line.vcolor[1] == C.hairStrong[1] and t.shell.alpha == 0)
+        -- A light theme (dark ink on paper): BoroUI takes its picture back.
+        t.theme(true)
+        S.update(0.3)
+        assert(st.light and not st.on, "light theme seen")
+        assert(t.shell.alpha == 1 and not st.card.frame.shown, "the addon's body back, BoroUI's card hidden")
+        assert(t.nav.AtFill.alpha == 1 and t.footer.Background.alpha == 1 and t.navButtons[3].AtMarker.alpha == 1, "the addon's art back")
+        assert(not BT.Mark(t.nav.Buttons[3]).mark.shown, "BoroUI's mark off")
+        assert(f.Title.font[1] ~= T.display and f.Control.tc[1] < 0.5 and t.head.Text.tc[1] < 0.5, "faces and inks stay the addon's")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        S.update(0.3)
+        assert(not st.on and f.Title.font[1] ~= T.display, "stays out while the light theme is shown")
+        -- Back to a dark theme by click on a theme card.
+        t.theme(false)
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(st.on and t.shell.alpha == 0 and st.card.frame.shown and f.Title.font[1] == T.display, "dressed again")
+        assert(BT.Mark(t.nav.Buttons[3]).mark.shown and same(t.head.Text.tc, C.text))
+        -- Closed: nothing runs. The addon's theme stands until the next open.
+        local probe = ns.CharacterSkin.ProbeOf(t.win)
+        assert(probe, "BoroUI's own child frame reports show and hide")
+        t.real.shown = false
+        probe.scripts.OnHide(probe)
+        S.update(0.3)
+        t.theme(false)
+        S.update(0.3)
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(f.Title.font[1] ~= T.display and same(t.head.Text.tc, t.ACCENT), "closed: no pass")
+        t.real.shown = true
+        probe.scripts.OnShow(probe)
+        S.runTimers(true)
+        assert(f.Title.font[1] == T.display and same(t.head.Text.tc, C.text), "painted again on the next open")
+        t.real.shown = false
+        probe.scripts.OnHide(probe)
+        S.update(0.3)
+    end)
+    hooksecurefunc, LibStub, AbilityTimeline = hsf, savedStub, savedSV
+    AbilityTimelineSettingsFrame = nil
+    for role in pairs(t.fonts) do _G["AbilityTimelineFont" .. role] = nil end
+    if not ok then error(err, 0) end
+    assert(counts.writes == 0, counts.writes .. " fields written into Better Timeline's frames and font objects")
+    assert(counts.scripts == 0, counts.scripts .. " scripts set or hooked on Better Timeline's frames")
+    assert(counts.hooks == 0, counts.hooks .. " hooksecurefunc on Better Timeline's frames")
+    assert(counts.saved == 0, counts.saved .. " reads or writes of Better Timeline's saved settings")
+end)
+
 -- Waypoint UI (02.12.2026): stand-ins after its 1.7.6 structure (Code/Waypoint/Waypoint_UI.lua,
 -- packages/ui-kit: a text keeps its font string in __Text, a background its texture in
 -- Background.__Texture). They count what no skin may do to the addon's frames: fields, scripts, hooks.
