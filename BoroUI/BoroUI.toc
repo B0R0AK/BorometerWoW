@@ -51,6 +51,7 @@ Skins\BagBar.lua
 Skins\ActionButton.lua
 Skins\ActionText.lua
 Skins\ActionBars.lua
+Skins\Totems.lua
 Skins\Auras.lua
 Skins\Questie.lua
 Skins\ForeverWispTheme.lua
@@ -77,6 +78,7 @@ Skins\Chat.lua
 Skins\ChatSpotlight.lua
 Skins\ChatCopy.lua
 Skins\MirrorTimer.lua
+Skins\PersonalResource.lua
 Skins\ZoneMap.lua
 Skins\EditMode.lua
 Skins\WorldMap.lua

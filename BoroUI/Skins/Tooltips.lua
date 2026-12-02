@@ -172,7 +172,12 @@ function T.Fonts() return safe(fonts) end
 -- Tooltips styled at once (the others follow on their first hide through the global hook), and
 -- the ones that take BoroUI's scale: only the free-standing ones on UIParent.
 local NAMED = { "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefShoppingTooltip1",
-    "ItemRefShoppingTooltip2", "EmbeddedItemTooltip", "GameNoHeaderTooltip", "GameSmallHeaderTooltip" }
+    "ItemRefShoppingTooltip2", "EmbeddedItemTooltip", "GameNoHeaderTooltip", "GameSmallHeaderTooltip",
+    "BuffFrameTooltip", "LootHistoryExtraTooltip",
+    -- Tooltip-like frames of TooltipBackdropTemplate (a NineSlice, no shared tooltip template, so
+    -- Blizzard's style function never reaches them): friends list, party buffs, group browser.
+    "FriendsTooltip", "PartyMemberBuffTooltip", "LFGBrowseSearchEntryTooltip" }
+T.NAMED = NAMED  -- tests
 local SCALED = { GameTooltip = true, ItemRefTooltip = true, ShoppingTooltip1 = true, ShoppingTooltip2 = true,
     ItemRefShoppingTooltip1 = true, ItemRefShoppingTooltip2 = true }
 

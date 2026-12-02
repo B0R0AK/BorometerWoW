@@ -16,6 +16,10 @@ local _, ns = ...
 -- The lane follows Blizzard's own bar (its value and range) on BoroUI's scheduler, only while a
 -- timer is visible; the kind of the timer is read from Blizzard's frame, rate and pause from
 -- GetMirrorTimerInfo. Size, place and font are not settings: the look only.
+-- In Edit Mode Blizzard shows all three frames without a timer (SetIsInEditMode: an empty bar, no
+-- label). The lane then shows a sample instead of an empty track: one bar per kind in its tone,
+-- partly filled, with the kind's name (added 02.12.2026: the placeholders read as unskinned).
+local L = ns.L
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -31,6 +35,8 @@ local TONE = { BREATH = "info", EXHAUSTION = "amber", DEATH = "dim", FEIGNDEATH 
 local MUTE = 0.3     -- share of the dark surface mixed into the tone
 local TICK = 0.05
 local NBSP = "\194\160"
+-- Edit Mode's placeholders, by the frame's place in the container: kind, name, share filled.
+local SAMPLE = { { "BREATH", "Atem", 0.7 }, { "EXHAUSTION", "Erschöpfung", 0.45 }, { "FEIGNDEATH", "Totstellen", 0.85 } }
 
 local function tone(kind)
     local c, d = C[TONE[kind] or "info"], C.comb
@@ -94,6 +100,7 @@ end
 -- Value and time: Blizzard moves its own (invisible) bar every frame; the lane takes its range
 -- and value. A value that is not plain goes to the engine as it is and no time is shown.
 local function follow(timer, s)
+    if s.sample then return end
     local theirs = timer.StatusBar
     if not isWidget(theirs) or type(theirs.GetValue) ~= "function" then return end
     local lo, hi = theirs:GetMinMaxValues()
@@ -120,11 +127,15 @@ local function follow(timer, s)
 end
 
 -- Kind, name and rate: on show and a frame after Blizzard's own handling of the timer events.
-local function paint(timer)
+local function paint(timer, index)
     if not isWidget(timer) or (type(timer.IsForbidden) == "function" and timer:IsForbidden()) then return end
     local s = lanes[timer] or build(timer)
     local kind = timer.timer
     kind = IsPlain(kind) and type(kind) == "string" and kind or nil
+    -- Visible without a timer: Edit Mode's placeholder.
+    local sample = not kind and SAMPLE[index] or nil
+    s.sample = sample
+    if sample then kind = sample[1] end
     if kind ~= s.kind or not s.toned then
         s.kind, s.toned = kind, true
         local r, g, b = tone(kind)
@@ -132,14 +143,29 @@ local function paint(timer)
         s.glow:SetGradient("HORIZONTAL", CreateColor(r, g, b, 0), CreateColor(r, g, b, 0.45))
         s.spark:SetVertexColor(r + (1 - r) * 0.5, g + (1 - g) * 0.5, b + (1 - b) * 0.5, 0.9)
     end
-    local label = isWidget(timer.Text) and type(timer.Text.GetText) == "function" and timer.Text:GetText()
-    s.name:SetText(label or "")
-    s.rate, s.paused = nil, false
-    if kind then s.rate, s.paused = info(kind) end
     if s.split == nil then
         s.split = false
         s.name:SetPoint("CENTER", s.bar, "CENTER", 0, 0)
     end
+    s.rate, s.paused = nil, false
+    if sample then
+        s.name:SetText(L(sample[2]))
+        s.bar:SetMinMaxValues(0, 1)
+        s.bar:SetValue(sample[3])
+        s.sec, s.lit = nil, true
+        s.glow:SetShown(true)
+        s.spark:SetShown(true)
+        s.time:SetText("")
+        if s.split then
+            s.split = false
+            s.name:ClearAllPoints()
+            s.name:SetPoint("CENTER", s.bar, "CENTER", 0, 0)
+        end
+        return
+    end
+    local label = isWidget(timer.Text) and type(timer.Text.GetText) == "function" and timer.Text:GetText()
+    s.name:SetText(label or "")
+    if kind then s.rate, s.paused = info(kind) end
     follow(timer, s)
 end
 function MT.LaneOf(timer) return lanes[timer] end  -- tests
@@ -150,7 +176,7 @@ local function timers()
 end
 
 function MT.Paint()
-    for _, timer in ipairs(timers()) do ns.Debug.Guard("Skin:MirrorTimer", paint, timer) end
+    for index, timer in ipairs(timers()) do ns.Debug.Guard("Skin:MirrorTimer", paint, timer, index) end
 end
 
 local function visible(timer)
