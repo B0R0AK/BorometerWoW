@@ -11572,6 +11572,87 @@ test("minimap paket 3, 2: who pinged, a quiet line with the name, secret names u
     assert(hitOn("minimap", "Show who pinged") and hitOn("minimap", "Own pings too"), "settings found")
 end)
 
+test("minimap paket 3, 3: turning map by choice, north mark on the visible edge, tick only while turning", function()
+    local o, N = ns.Config:Get("minimap"), ns.MinimapNorth
+    local oldW, oldH, oldV = Minimap.GetWidth, Minimap.GetHeight, Minimap.IsVisible
+    function Minimap:IsVisible() return self.shown end
+    function Minimap:GetWidth() return 200 end
+    function Minimap:GetHeight() return 200 end
+    S.cvars.rotateMinimap = "0"
+    -- "As in Edit Mode": BoroUI writes nothing.
+    assert(o.rotate == "edit" and o.north == true, "defaults")
+    N.Apply()
+    assert(S.cvars.rotateMinimap == "0" and not N.Ticking(), "edit: untouched, no tick")
+    -- On: the CVar, then the mark rides the edge.
+    local facing = 0
+    GetPlayerFacing = function() return facing end
+    o.rotate = "on"
+    N.Apply()
+    assert(S.cvars.rotateMinimap == "1" and N.Ticking(), "on: CVar set, tick runs")
+    local mark = N.Mark()
+    local function at() local p = mark.points[#mark.points] return p[4], p[5] end
+    local x, y = at()
+    assert(mark:IsShown() and math.abs(x) < 0.01 and math.abs(y - 91) < 0.01, "facing north: mark on top")
+    facing = math.pi / 2
+    N.Update()
+    x, y = at()
+    assert(math.abs(x - 91) < 0.01 and math.abs(y) < 0.01, "facing west: north on the right")
+    facing = math.pi / 4
+    N.Update()
+    x, y = at()
+    assert(math.abs(x - 91) < 0.01 and math.abs(y - 91) < 0.01, "square: along the edge into the corner")
+    -- A cropped shape: the visible band's edge.
+    o.shape = "169"
+    facing = 0.001
+    N.Update()
+    x, y = at()
+    assert(math.abs(y - (200 * 0.5625 / 2 - 9)) < 0.5, "16:9: on the band's edge")
+    o.shape = "square"
+    -- No facing (instances) or a secret one: the mark hides, nothing raises.
+    facing = nil
+    N.Update()
+    assert(not mark:IsShown(), "no facing: hidden")
+    GetPlayerFacing = function() return S.secret("facing") end
+    N.Update()
+    assert(not mark:IsShown(), "secret facing: hidden")
+    GetPlayerFacing = function() return facing end
+    facing = 1
+    N.Update()
+    assert(mark:IsShown(), "back")
+    -- Edit Mode writes its own value; BoroUI's choice comes back after it, never in combat.
+    o.rotate = "off"
+    S.inCombat = true
+    N.Apply()
+    assert(S.cvars.rotateMinimap == "1", "not in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(S.cvars.rotateMinimap == "0", "after the fight")
+    S.fire("CVAR_UPDATE", "rotateMinimap", "0")
+    assert(not N.Ticking() and not mark:IsShown(), "not turning: no tick, no mark")
+    SetCVar("rotateMinimap", "1")
+    S.fire("EDIT_MODE_LAYOUTS_UPDATED")
+    S.runTimers()
+    assert(S.cvars.rotateMinimap == "0", "BoroUI's choice again after Edit Mode")
+    -- Turning, but the map hidden: no tick.
+    o.rotate = "on"
+    N.Apply()
+    assert(N.Ticking())
+    Minimap:Hide()
+    assert(not N.Ticking(), "hidden map: no tick")
+    Minimap:Show()
+    assert(N.Ticking(), "shown again: tick")
+    o.north = false
+    N.Apply()
+    assert(not N.Ticking() and not mark:IsShown(), "mark off: no tick")
+    o.north, o.rotate = true, "edit"
+    S.cvars.rotateMinimap = "0"
+    N.Apply()
+    assert(not N.Ticking())
+    GetPlayerFacing = nil
+    Minimap.GetWidth, Minimap.GetHeight, Minimap.IsVisible = oldW, oldH, oldV
+    assert(hitOn("minimap", "Rotate map") and hitOn("minimap", "North mark on the edge"), "settings found")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

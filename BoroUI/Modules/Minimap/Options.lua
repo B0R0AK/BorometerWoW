@@ -248,6 +248,12 @@ local function build()
     s.row("Automatisch herauszoomen", UI.Stepper(f, getter("autoZoom"), setter("autoZoom"), 0, 60, 5,
         function(v) return v == 0 and L("Aus") or ("%d\194\160s"):format(v) end, apply))
     s.check("Zoomen mit dem Mausrad", getter("wheelZoom"), setter("wheelZoom"), apply)
+    -- Paket 3 (North.lua): Blizzard's turning map and the north mark.
+    local function north() if ns.MinimapNorth then ns.MinimapNorth.Apply() end end
+    s.row("Karte drehen", UI.Choice(f, { { "edit", "Wie im Edit Mode" }, { "on", "Drehen" }, { "off", "Norden oben" } },
+        function() return cfg().rotate or "edit" end, setter("rotate"), north))
+    s.check("Nordmarke am Rand", function() return cfg().north ~= false end, setter("north"), north)
+    s.note("„Drehen“ und „Norden oben“ setzt BoroUI außerhalb des Kampfes und nach jedem Edit Mode wieder; „Wie im Edit Mode“ lässt Blizzards Einstellung gelten. Die Nordmarke wandert mit, solange die Karte sich dreht; in Instanzen nennt das Spiel keine Blickrichtung, dann fehlt sie.")
     s.check("Koordinaten unten auf der Karte", getter("coords"), setter("coords"), apply)
     -- Paket 3 (Ping.lua): the name of whoever pinged, for a moment on the map.
     s.check("Zeigen, wer gepingt hat", getter("pingName"), setter("pingName"), apply)

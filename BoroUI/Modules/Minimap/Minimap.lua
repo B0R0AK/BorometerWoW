@@ -72,6 +72,8 @@ ns.Config:Register("minimap", {
     trayCompartment = true, -- entries of Blizzard's addon compartment as buttons in the tray
     pingName = false,       -- who pinged: the name shows for a moment on the map (Ping.lua)
     pingOwn = true,         -- also for the player's own pings
+    rotate = "edit",        -- the turning map (CVar rotateMinimap): edit (Edit Mode rules) | on | off (North.lua)
+    north = true,           -- the "N" on the map's edge while it turns
 })
 
 -- Head band of the map card (tracking, zone, clock, calendar, compartment); height from settings.
@@ -559,6 +561,7 @@ function M:Apply()
     styleClock()
     applyCoords()
     ns.MinimapPing.Apply()
+    ns.MinimapNorth.Watch()
     X.CoordsCVar()
     X.BlizzardHeader()
     X.HookClicks()
@@ -770,6 +773,7 @@ function M:OnEnable()
     ns.MinimapVisibility.Start()
     ns.MinimapExtras.Start()
     ns.MinimapPing.Start()
+    ns.MinimapNorth.Start()
     if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
         EventRegistry:RegisterCallback("EditMode.Enter", function() ns.Combat:Defer(fitClamp) end, M)
     end
