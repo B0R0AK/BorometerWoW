@@ -1340,7 +1340,9 @@ local function build()
     frame:SetSize(W, H)
     frame:SetPoint("CENTER")
     frame:SetScale(ns.ElementScale and ns.ElementScale("settings") or 1)
-    frame:SetFrameStrata("DIALOG")
+    -- Above Blizzard's Edit Mode panel and BoroUI's move handles (both DIALOG): opened from the
+    -- move mode ("Alle Einstellungen") they showed through the window (reported 02.12.2026).
+    frame:SetFrameStrata("FULLSCREEN")
     -- Not clamped: with a larger UI scale ("Fest", "Blizzard") the scrolled page reaches past the
     -- screen, and clamping held the content still (tested 30.11.2026: scrolling worked only with
     -- "Pixelgenau"). The window opens centred; dragging stops at the screen edge (OnDragStop).

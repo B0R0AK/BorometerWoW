@@ -347,7 +347,7 @@ end
 -- root = true: the menu itself, without a way back.
 function UI.Dialog(title, hint, width, height, root)
     local f = CreateFrame("Frame", nil, UIParent)
-    f:SetFrameStrata("DIALOG")
+    f:SetFrameStrata("FULLSCREEN_DIALOG")
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)

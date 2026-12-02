@@ -135,7 +135,7 @@ local KINDS = {
             if mm then mm:Apply() end
         end
         return {
-            choice("Form", { { "square", "Quadrat" }, { "43", "4:3" }, { "169", "16:9" }, { "219", "21:9" } },
+            choice("Form", { { "square", "Quadrat" }, { "43", "4:3" }, { "169", "16:9" }, { "21", "2:1" }, { "219", "21:9" } },
                 g("shape"), s("shape"), apply),
             stepper("Größe der Karte", g("mapSize"), s("mapSize"), 120, 480, 10, px, apply),
             stepper("Symbole auf der Karte", g("iconScale"), s("iconScale"), 0.6, 2, 0.05, pct, apply),

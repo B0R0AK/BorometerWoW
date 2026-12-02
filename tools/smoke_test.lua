@@ -2321,7 +2321,7 @@ local function pageCheck(key, P, pick, titles)
         if t.hot then hot = hot + 1 end
         assert(t.title.text ~= "" and t.text.text ~= "", key .. ": tile with title and sentence")
     end
-    assert(#f.tiles >= 2 and hot <= 1, key .. ": tiles, at most one hot")
+    assert(#f.tiles >= 1 and hot <= 1, key .. ": tiles, at most one hot")
     assert(#f.chips.chips == #P.AREAS and #f.areas == #P.AREAS, key .. ": a chip per area")
     for _, c in ipairs(f.chips.chips) do
         if c.key == pick then c.scripts.OnClick(c) end
@@ -2493,8 +2493,9 @@ test("Minimap: page on the sheet, head with switch and tiles, areas by part of t
     local St, P = ns.Settings, ns.MinimapOptions
     local f = pageCheck("minimap", P, "head", { "Place and style", "Zone name", "Clock" })
     assert(not f.embedded, "built on the sheet, not embedded")
-    assert(f.tiles.move.title.text == "Move minimap" and f.tiles.tray and not f.tiles.move.hot and not f.tiles.tray.hot,
-        "move and tray tiles, none hot")
+    -- The tray tile went (wish 02.12.2026: "macht keinen Sinn").
+    assert(f.tiles.move.title.text == "Move minimap" and not f.tiles.tray and not f.tiles.move.hot,
+        "move tile, not hot, no tray tile")
     insideCards(f, "minimap")
     local o = ns.Config:Get("minimap")
     -- Short labels: "Größe" in the card of the zone name, the own frame and the tray.

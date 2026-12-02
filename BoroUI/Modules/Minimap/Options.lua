@@ -64,8 +64,6 @@ local function build()
         tiles = {
             { "move", "Minimap verschieben", "Die Karte mit ihrer Kopfleiste an ihren Platz ziehen",
                 function() if ns.Hub then ns.Hub:ToggleMovers() end end },
-            { "tray", "Addon-Tasche öffnen", "Die gesammelten Knöpfe anderer Addons; auch Rechtsklick auf die Karte",
-                function() if ns.MinimapTray then ns.MinimapTray:Toggle() end end },
         },
     })
 
