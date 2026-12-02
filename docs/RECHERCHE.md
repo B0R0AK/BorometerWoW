@@ -1073,6 +1073,19 @@ Belegt in `.refs/Details`: `functions/profiles.lua` (`CreateProfile` gibt bei vo
 6. Im Kampf geklickt: nur die Chatzeile.
 7. Neuere Details-Fassung: fehlt eine der vier Funktionen (`GetProfile`, `CreateProfile`, `SetProfileCProp`, `ApplyProfile`), meldet der Knopf „nicht geladen“ statt eines Fehlers.
 
+## Ein Standard für Details und Blizzards Meter (02.12.2026): im Spiel prüfen
+
+Belegt in `.refs/Details`: `frames/window_main.lua` (`ChangeSkin`: `ResetInstanceConfigKeepingValues`, dann `instance_cprops` zwei Ebenen tief, ohne `instance_skin_ignored_values`), `classes/include_instance.lua` (Liste der übergangenen Schlüssel), `classes/class_instance.lua` (`SetSize` = `Resize`, speichert die Größe selbst).
+
+1. Details, Seite „Damage Meter“: „BoroUI-Skin auf alle Details-Fenster anwenden“: Fenster sehen aus wie im Profil „BoroUI“ (Zeilen 30 px, ohne Symbole, durchsichtig, Kopf 20 px, Titel Anton), Größe und Platz bleiben, kein Lua-Fehler; auch auf WoW Forever.
+2. Details' Skin-Auswahl: „BoroUI“ zeigt Fassung 5 und dieselbe Beschreibung; ein Fenster, das den Skin vor dem Update trug, bleibt ohne Klick wie es war.
+3. „Zwei gekoppelte Details-Fenster“: beide Fenster in den Größen der Vorlage (etwa 252 × 157 und 252 × 90), gekoppelt, im Skin; Willkommensfenster (Basisprofil) setzt sie unten rechts wie bisher.
+4. Stepper „Hintergrund“: Standard „Durchsichtig“; ein bewegter Wert gilt für den Skin, das Profil bleibt durchsichtig.
+5. Blizzards Meter in einem neuen BoroUI-Profil (ohne Details): ohne Symbole, Name links, Zahl rechts, flache Balken, durchsichtiges Fenster, Kopf dunkel ohne Linie; im Kampf keine Lua-Fehler und kein Taint-Hinweis (`/console scriptErrors 1`, auch mit `addonCombatRestrictionsForced 1`).
+6. Ein bestehendes Profil: nach dem Update unverändert; „Vorlage „Details“ anwenden“ (Zeilen) und der Knopf im Zeilen-Designer setzen den Look; mit Schalter „Blizzards Meter-Einstellungen von BoroUI aus ändern“ an werden Balkenhöhe 30 und Abstand 4 in Blizzards Layout geschrieben, sonst nennt die Chatzeile die Werte.
+7. Startprofil Schaden/Tank neu gewählt: Meter wie vorher (Streifen, runde Symbole, Glanz).
+8. Lesbarkeit: helle Klassenfarben (Priester, Schurke) ohne Helligkeitsgrenze mit weißer Schrift und schmalem Schatten lesbar? Sonst `lightCap` der Vorlage zurück auf 0,55.
+
 ## Questie: Einstellungsfenster (02.12.2026): belegt und im Spiel prüfen
 Quelle: Questie 12.16.0, Commit ddab371 vom 01.12.2026, in `.refs/Questie`. Lizenz `LICENSE.md`: im Zweifel alle Rechte vorbehalten, neuere Beiträge GPLv3; nichts übernommen.
 

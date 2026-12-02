@@ -373,6 +373,54 @@ end
 local originalSpellInit = DamageMeterSpellEntryMixin.Init
 local DMS = ns.DamageMeterSkin
 
+-- The meter's look before 02.12.2026 (the defaults until then). Since then new profiles start in
+-- the Details look (DetailsLook.lua, tested below); stored profiles keep these values. The paint and
+-- layout tests that follow were written against this look and test the mechanics with it, so the
+-- profile is set to it here; the Details look has tests of its own.
+local METER_BEFORE = {
+    fill = 0.62, sheen = true, edge = true, lightCap = 0.55, self = "edge", nameSize = 12.5, valueSize = 14,
+    outline = true, headerAlpha = 0.96, headLine = "hair", sessionPill = true, titleSize = 15, chrome = "card",
+    cardAlpha = 1, border = true,
+    row = { on = false, icon = { show = true, side = "left", size = 0 }, bar = { mode = "full", h = 4, gap = 2 },
+        name = { point = "LEFT", x = 4, y = 0 }, value = { point = "RIGHT", x = -4, y = 0 },
+        iconSet = "spec", nameMode = "full" },
+}
+local function meterBefore()
+    local m = ns.Config:Get("meter")
+    for k, v in pairs(METER_BEFORE) do m[k] = type(v) == "table" and ns.Copy(v) or v end
+    m.valueFont, m.textEdge = nil, nil
+end
+
+test("meter: new profiles start in the Details look, read from the Details profile template", function()
+    local d = ns.Config:Defaults("meter")
+    local w = ns.DetailsProfileData.instances[1]
+    local ri = w.row_info
+    assert(d.row.on and d.row.icon.show == false and ri.no_icon, "no symbols, as in Details")
+    assert(math.abs(d.fill - (1 - ri.overlay_color[4])) < 1e-9 and d.fill == 0.58, "fill share = Details' overlay")
+    assert(d.nameSize == ri.texts[1].font.size and d.valueSize == ri.texts[2].font.size and d.nameSize == 13, "type sizes")
+    assert(d.nameFont == "body" and d.valueFont == "display" and d.titleFont == "display", "text face and Anton")
+    assert(d.titleSize == w.attribute_text.text_size and d.headerAlpha == 0.97, "title as in Details")
+    assert(d.cardAlpha == w.bg_alpha and d.cardAlpha == 0 and d.chrome == "flat" and d.border == false, "clear ground, no border")
+    assert(d.edge == false and d.sheen == false and d.barRound == false and d.barTexture == "flat", "flat bars")
+    assert(d.laneColor == "comb" and d.laneAlpha == 1 and d.colorMode == "class" and d.lightCap == 1, "lane and colours")
+    assert(d.row.name.x == ri.texts[1].anchor.x and d.row.value.x == ri.texts[4].anchor.x, "text places")
+    assert(d.textEdge == nil and d.outline == "shadow" and DMS.TextEdge(d) == "shadow", "thin shadow, as Details' texts")
+    local v = ns.MeterDetailsLook.Values()
+    assert(v.blizz.barHeight == 30 and v.blizz.barHeight == ri.height and v.blizz.padding == 4, "row height and spacing")
+    local m = ns.Config:Get("meter")
+    assert(m.fill == 0.58 and m.row.on and m.outline == "shadow", "this fresh profile took the look")
+end)
+
+meterBefore()
+test("meter: a stored profile keeps its look; the defaults fill only what is missing", function()
+    -- What every login does: the section's defaults are registered again over the stored profile.
+    local m = ns.Config:Get("meter")
+    ns.Config:Register("meter", ns.Config:Defaults("meter"))
+    assert(m.fill == 0.62 and m.outline == true and m.row.on == false and m.row.icon.show == true and m.chrome == "card",
+        "stored values stay")
+    assert(m.textEdge == nil and DMS.TextEdge(m) == "outline", "the old switch still means the outline")
+end)
+
 test("dmskin: Blizzard addon not loaded, nothing is touched", function()
     assert(ns.modules.DamageMeterSkin:IsEnabled())
     S.fire("ADDON_LOADED", "Blizzard_SomethingElse")
@@ -3509,7 +3557,9 @@ test("Damage Meter: page on the sheet, head with the row designer as the hot til
     reset.scripts.OnClick(reset)
     assert(o.fill == 0.9 and reset.armed, "first click only asks")
     reset.scripts.OnClick(reset)
-    assert(o.fill == 0.62 and not reset.armed, "second click resets")
+    -- To the defaults: since 02.12.2026 the Details look (its fill share 0.58).
+    assert(o.fill == 0.58 and not reset.armed, "second click resets")
+    meterBefore()
     -- Search opens the area of a hit; a mover opens the window area.
     f.SetArea("general")
     local hit
@@ -4299,7 +4349,9 @@ test("meter options: panel builds, settings apply live to rows, reset restores d
     o.bdBg, o.bdBorder, o.bdShadow = "pitch", "none", false
     ns.DamageMeterSkin.ApplyAll()
     ns.MeterOptions:Reset()
-    assert(o.colorMode == "class" and o.fill == 0.62 and o.valueSize == 14 and o.lightCap == 0.55)
+    -- Since 02.12.2026 the reset goes to the Details look (the defaults of new profiles).
+    assert(o.colorMode == "class" and o.fill == 0.58 and o.valueSize == 13 and o.lightCap == 1 and o.row.on)
+    meterBefore()
     SlashCmdList.BOROMETER("meter")
 end)
 
@@ -4782,7 +4834,7 @@ test("dmskin: row designer places icon, bar, name and value; off hands back to B
     assert(styled == 1 and entry.Icon:GetAlpha() == 1, "off: Blizzard lays the row out again")
     DMS.ApplyRows()
     assert(styled == 1, "only once")
-    local d = ns.Config:Defaults("meter").row
+    local d = METER_BEFORE.row  -- the look these tests were written against
     for k, val in pairs(d) do
         if type(val) == "table" then m.row[k] = {} for kk, vv in pairs(val) do m.row[k][kk] = vv end else m.row[k] = val end
     end
@@ -4846,7 +4898,7 @@ test("dmskin: row designer for the breakdown, icon sets and first names", functi
     setView("spellRow")
     setView("row")
     win:Hide()
-    local d = ns.Config:Defaults("meter")
+    local d = { row = METER_BEFORE.row, spellRow = ns.Config:Defaults("meter").spellRow }
     for _, key in ipairs({ "row", "spellRow" }) do
         local t = {}
         for k, val in pairs(d[key]) do
@@ -7707,15 +7759,53 @@ test("Details: the skin goes into Details' skin choice, nothing is applied by it
     assert(cp.show_sidebars == false and cp.show_statusbar == false and cp.titlebar_shown, "no side bars, no status bar, a title bar")
     assert(cp.titlebar_texture == "BoroUI Kopf" and t.media["statusbar:BoroUI Kopf"]:find("details%-head%.tga$"), "head texture in LibSharedMedia")
     assert(cp.backdrop_texture == "BoroUI Fläche" and t.media["background:BoroUI Fläche"] == ns.Theme.bar, "flat ground")
-    assert(cp.bg_r == ns.Theme.color.comb2[1] and cp.bg_alpha == ns.Config:Get("detailsskin").ground, "ground in comb2")
     assert(cp.attribute_text.text_face == "BoroUI Anton" and t.media["font:BoroUI Anton"] == ns.Theme.display, "title in Anton")
     local ri = cp.row_info
     assert(ri.texture == "BoroUI Flach" and t.media["statusbar:BoroUI Flach"] == ns.Theme.bar, "flat bar")
     assert(ri.texture_class_colors and not ri.texture_background_class_color, "class colour on the fill, fixed lane")
-    local comb = ns.Theme.color.comb
-    assert(ri.fixed_texture_background_color[1] == comb[1] and ri.fixed_texture_background_color[4] == 1, "comb lane")
-    assert(ri.overlay_color[1] == comb[1] and math.abs(ri.overlay_color[4] - (1 - D.FILL)) < 1e-9, "comb overlay mixes the class colour")
     assert(ri.texts[1].font.face == ns.Theme.bodyBold and ri.texts[2].font.face == ns.Theme.display, "name in the text face, numbers in Anton")
+    -- One standard (02.12.2026, replaces the skin's own values: rows 20 px with spec icons, a ground of
+    -- 0.92, a hairline): the skin's window settings are the template's look, value for value.
+    local tw = ns.DetailsProfileData.instances[1]
+    local function same(a, b, path)
+        if type(a) == "table" then
+            assert(type(b) == "table", "table at " .. path)
+            for k, v in pairs(a) do same(v, b[k], path .. "." .. tostring(k)) end
+            for k in pairs(b) do assert(a[k] ~= nil, "extra key " .. path .. "." .. tostring(k)) end
+        else
+            assert(a == b, "differs at " .. path .. ": " .. tostring(a) .. " / " .. tostring(b))
+        end
+    end
+    local looks = 0
+    for k, v in pairs(tw) do
+        if D.IsLook(k) then same(v, cp[k], k) looks = looks + 1 else assert(cp[k] == nil, "no look, not in the skin: " .. k) end
+    end
+    for k in pairs(cp) do assert(tw[k] ~= nil, "only the template's keys: " .. k) end
+    assert(looks > 40, "the whole look: " .. looks)
+    assert(cp.posicao == nil and cp.libwindow == nil and cp.__pos == nil and cp.hide_on_context == nil
+        and cp.tooltip == nil and cp.switch_damager == nil and cp.clickthrough_rows == nil, "no place, no behaviour")
+    assert(ri.height == 30 and ri.no_icon == true and cp.bg_alpha == 0 and cp.titlebar_height == 20
+        and cp.fullborder_shown == false, "the owner's values: rows 30, no symbols, clear, no border")
+    assert(sk.version == "5", "the skin's version in Details")
+    -- Every colour of the template is a token of Theme.lua (the Glut rule holds in Details too).
+    local C = ns.Theme.color
+    local function tok(c, k, tol)
+        local t2 = C[k]
+        for i = 1, 3 do assert(math.abs(c[i] - t2[i]) < (tol or 1e-6), "colour " .. k .. " " .. i) end
+        return true
+    end
+    tok({ cp.bg_r, cp.bg_g, cp.bg_b }, "comb2")
+    tok(cp.attribute_text.text_color, "text")
+    tok(ri.fixed_text_color, "text")
+    tok(cp.color_buttons, "dimmer")
+    tok(cp.fullborder_color, "hair")
+    tok(ri.fixed_texture_background_color, "comb")
+    tok(ri.overlay_color, "comb")
+    tok(ri.texts[1].color.fixed, "text")
+    for i = 2, 4 do tok(ri.texts[i].color.fixed, "inkHi") end
+    -- The head: the grey head texture (body 40/255, tools/gen-details.py) tinted to pitch.
+    local hc = cp.titlebar_texture_color
+    tok({ hc[1] * 40 / 255, hc[2] * 40 / 255, hc[3] * 40 / 255 }, "pitch", 0.002)
     local gold = ns.Theme.color.gold
     for i = 1, 4 do
         local c = ri.texts[i].color.fixed
@@ -7761,32 +7851,42 @@ test("Details: apply on click and after combat; the update takes windows that ca
     S.fire("PLAYER_REGEN_ENABLED")
     assert(s2.log[1] == D.NAME and #s2.log == 1, "a window with another skin switches once")
     assert(s1.log[3] == "Minimalistic" and s1.log[4] == D.NAME, "a window with the skin takes it anew")
+    -- Applying carries the template's values (02.12.2026: before, the skin's own values went over
+    -- the template's: rows 20 instead of 30, spec icons, a ground of 0.92).
+    local applied = t.installed[D.NAME].instance_cprops
+    local tw = ns.DetailsProfileData.instances[1]
+    assert(applied.row_info.height == tw.row_info.height and applied.row_info.no_icon == tw.row_info.no_icon
+        and applied.bg_alpha == tw.bg_alpha and applied.titlebar_height == tw.titlebar_height
+        and applied.fullborder_shown == tw.fullborder_shown, "the skin the windows take is the template's look")
+    assert(cfg.ground == nil or cfg.ground == 0.92, "the old ground setting is not what the skin reads")
     -- The ground: skin data and the windows with the skin, through Details' own setter.
     s2.file = "other"
     D.SetGround(0.5)
     assert(s1.alpha == 0.5 and s2.alpha == nil, "only windows with the skin")
     assert(t.installed[D.NAME].instance_cprops.bg_alpha == 0.5, "the skin carries it for the next switch")
-    D.SetGround(0.92)
+    cfg.bgAlpha = nil
+    assert(D.Ground() == tw.bg_alpha and D.SkinTable().instance_cprops.bg_alpha == 0, "unset: the template's clear ground")
     assert(t.writes() == 0 and #t.reads == 0, "public methods only: " .. table.concat(t.reads, ", "))
     -- Without Details nothing happens and nothing fails.
     Details = nil
     assert(D.Install() == false and D.ApplyToAll() == false and D.CreateLinked() == false, "no Details")
     D.Migrate()
     D.SetGround(0.8)
-    assert(cfg.ground == 0.8)
-    cfg.ground = 0.92
+    assert(cfg.bgAlpha == 0.8)
+    cfg.bgAlpha = nil
     LibStub = savedStub
 end)
 
 test("Details: two linked windows with the skin", function()
     local D = ns.DetailsSkin
-    local w2, grouped, shown, taken = nil, nil, {}, {}
+    local w2, grouped, shown, taken, sizes = nil, nil, {}, {}, {}
     local function window(id)
         local file
         return { GetId = function() return id end, IsEnabled = function() return true end,
             GetSkinTexture = function() return file end,
             ChangeSkin = function(_, name) taken[#taken + 1] = id .. name; file = name == D.NAME and D.FILE or nil end,
             SetDisplay = function(_, seg, attr) assert(seg == 0) shown[id] = attr end,
+            SetSize = function(_, w, h) assert(grouped == nil, "sized before linking") sizes[id] = { w, h } end,
             MakeInstanceGroup = function(_, sides) grouped = sides return true end }
     end
     local w1 = window(1)
@@ -7797,6 +7897,9 @@ test("Details: two linked windows with the skin", function()
     assert(w2 and taken[1] == "1BoroUI" and taken[2] == "2BoroUI", "both windows skinned")
     assert(shown[1] == 1 and shown[2] == 2, "damage above, healing below")
     assert(grouped and grouped[4] == 1, "window 1 on top of window 2")
+    -- The template's sizes (the owner's two windows): 252 x 157 above, 252 x 90 below.
+    assert(sizes[1] and sizes[1][1] == 252 and sizes[1][2] == 157 and sizes[2][1] == 252 and sizes[2][2] == 90,
+        "both windows in the template's sizes")
     Details = nil
 end)
 
@@ -7926,10 +8029,22 @@ test("Details profile: created on the second click, through Details' profile API
     assert(w1.skin == "BoroUI" and w1.row_info.height == 30 and w1.row_info.no_icon == true and w1.titlebar_height == 20,
         "the template wins over the skin: row height 30, no symbols")
     assert(w1.bg_alpha == 0 and w1.row_info.font_size == 12, "clear ground, the template's type size")
-    assert(cp.row_info.height ~= 30, "the skin's own value differs (so the line above proves the order)")
+    -- One standard (02.12.2026; replaces "the skin's own value differs"): the skin's look and the
+    -- profile's windows are the same, key for key.
     for k, v in pairs(cp) do
-        if type(v) ~= "table" then assert(w1[k] ~= nil, "the skin fills what the template leaves open: " .. k) end
+        if type(v) ~= "table" then
+            assert(w1[k] == v, "skin and profile agree: " .. k)
+        else
+            for k2, v2 in pairs(v) do
+                if type(v2) ~= "table" then assert(w1[k][k2] == v2, "skin and profile agree: " .. k .. "." .. tostring(k2)) end
+            end
+        end
     end
+    -- A ground the player set on the page goes into the skin, not into the profile: the template wins.
+    ns.Config:Get("detailsskin").bgAlpha = 0.5
+    assert(ns.DetailsSkin.SkinTable().instance_cprops.bg_alpha == 0.5 and P.Windows()[1].bg_alpha == 0,
+        "the profile keeps the template's clear ground")
+    ns.Config:Get("detailsskin").bgAlpha = nil
     assert(w1.row_info.percent_type ~= nil and w1.__pos and w1.__pos.normal and w1.__snap, "the rest of the template stays (place, links)")
     assert(st.applied[1].name == "BoroUI" and st.applied[1].noSave == false, "switched; Details saves the old profile first")
     assert(st.applied[1].installed == "BoroUI", "the skin was in Details' list before the switch")
@@ -8953,11 +9068,16 @@ test("choosing a base profile again puts its frames back on the role's places", 
     pe.debuffs.x, pe.debuffs.y = 9, 9
     prof.movers.Unit_player = { "CENTER", "CENTER", 1, 1, 2 }
     prof.meter.corner = false
+    -- Since 02.12.2026 the start profile names the fill share (the meter's defaults moved to the Details
+    -- look, StartProfile.lua keeps the owner's earlier values): it comes back; the colour mode is not
+    -- named and stays.
     prof.meter.fill = 0.3
+    prof.meter.colorMode = "series"
     W.UseRole("dps")
     assert(prof.movers.Unit_player[3] == -240, "player back on its place")
     assert(prof.ownframes.frames.party.elements.debuffs.x == 168, "group auras back on the start profile's place")
-    assert(prof.meter.corner == true and prof.meter.fill == 0.3, "corner again, other settings kept")
+    assert(prof.meter.corner == true and prof.meter.fill == 0.62, "corner and the start profile's fill again")
+    assert(prof.meter.colorMode == "series", "other settings kept")
     ns.Config:UseProfile(saved)
     BorometerDB.profiles[name] = nil
 end)
@@ -9150,7 +9270,7 @@ test("row designer: list, align, snap, hide texts, undo and redo", function()
     D.ToggleShown("name")
     DMS.ApplyRows()
     assert(entry.StatusBar.Name:GetAlpha() == 1, "back")
-    local d = ns.Config:Defaults("meter").row
+    local d = METER_BEFORE.row  -- the look these tests were written against
     for k, val in pairs(d) do
         if type(val) == "table" then m.row[k] = {} for kk, vv in pairs(val) do m.row[k][kk] = vv end else m.row[k] = val end
     end
@@ -9182,13 +9302,91 @@ test("meter template Streifen: round icons, texts over a slim bar, window withou
     DMS.ApplyRows()
     assert(not entry.Icon.Icon.masks[d.round.mask], "square again")
     for k, v in pairs(keep) do m[k] = v end
-    local def = ns.Config:Defaults("meter").row
+    local def = METER_BEFORE.row
     for k, val in pairs(def) do
         if type(val) == "table" then m.row[k] = {} for kk, vv in pairs(val) do m.row[k][kk] = vv end else m.row[k] = val end
     end
     entry.Icon = nil
     DMS.ApplyRows()
     DMS.ApplyAll()
+end)
+
+-- The Details look for Blizzard's meter (02.12.2026): a template on click; Blizzard's row height and
+-- spacing only where BoroUI may write Blizzard's layout. Only looks: no value of a row is read.
+test("meter template Details: the look of BoroUI's Details standard on click, stored values untouched before", function()
+    local DMS, BL = ns.DamageMeterSkin, ns.MeterLayout
+    local m = ns.Config:Get("meter")
+    local saved = ns.Copy(m)
+    local C = ns.Theme.color
+    -- Untouched without a click: the stored (earlier) look stays through loading and applying.
+    DMS.ApplyAll()
+    assert(m.fill == 0.62 and m.row.on == false and m.chrome == "card", "no change without a click")
+    local entry = dmWin.rows[1]
+    entry.Icon = S.newWidget()
+    entry.Icon.Icon = tex()
+    entry:SetSize(220, 30)
+    DMS._hooked[entry] = nil
+    DMS.SkinEntry(entry)
+    dmWin:InitEntry(entry, secretSource())
+    -- Locked (the switch is off by default): the look is taken, Blizzard's values are named, not written.
+    local lines, sets = {}, {}
+    local print0, set0, locked0 = ns.Debug.Print, BL.Set, BL.Locked
+    ns.Debug.Print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
+    BL.Set = function(key, v) sets[key] = v return true end
+    DMS.RowDesigner.Preset("details")
+    assert(next(sets) == nil and lines[#lines]:find("Edit Mode") and lines[#lines]:find("30"), "locked: says what to set")
+    local v = ns.MeterDetailsLook.Values().meter
+    for k, val in pairs(v) do
+        if type(val) ~= "table" then assert(m[k] == val, "template sets " .. k) end
+    end
+    assert(m.row.on and m.row.icon.show == false and m.row.bar.mode == "full", "row designer: no symbol, full bar")
+    -- What the meter shows: no icon, name and value in the template's faces and sizes with a thin
+    -- shadow, a clear window without border, the fill share of Details' overlay.
+    assert(entry.Icon:GetAlpha() == 0, "no symbol")
+    local bar = entry.StatusBar
+    assert(bar.Name.font[1] == ns.Theme.bodyBold and bar.Name.font[2] == 13, "name: text face 13")
+    assert(bar.Value.font[1] == ns.Theme.display and bar.Value.font[2] == 13, "value: Anton 13")
+    assert(bar.Name.shadow[1] == 1, "thin shadow as in Details")
+    local np = bar.Name.points[1]
+    assert(np[1] == "LEFT" and np[4] == 3, "name 3 px from the left, as in Details: " .. tostring(np[4]))
+    assert(dmWin.MinimizeContainer.Background.color[4] == 0, "clear ground")
+    assert(not DMS._deco[entry].edge.shown and not DMS._deco[entry].sheenTop.shown, "no colour edge, no sheen")
+    local mixed = DMS.Mix({ 1, 1, 1 })
+    assert(math.abs(mixed[1] - (0.58 + C.comb[1] * 0.42)) < 1e-6, "Details' overlay share")
+    -- Unlocked: Blizzard's row height and spacing go into its layout.
+    BL.Locked = function() return nil end
+    DMS.RowDesigner.Preset("details")
+    assert(sets.barHeight == 30 and sets.padding == 4, "row height 30 and spacing 4 into Blizzard's layout")
+    ns.Debug.Print, BL.Set, BL.Locked = print0, set0, locked0
+    -- The page's button does the same.
+    local f = ns.MeterOptions:Frame()
+    local button
+    for _, it in ipairs(f.items) do
+        if it.obj.label and it.obj.label.GetText and it.obj.label:GetText() == ns.L("Vorlage „Details“ anwenden") then button = it.obj end
+    end
+    assert(button, "button on the page")
+    wipe(m)
+    for k, val in pairs(saved) do m[k] = val end
+    button.scripts.OnClick(button)
+    assert(m.row.on and m.cardAlpha == 0 and m.fill == 0.58, "the button applies the template")
+    wipe(m)
+    for k, val in pairs(saved) do m[k] = val end
+    entry.Icon = nil
+    DMS.ApplyRows()
+    DMS.ApplyAll()
+end)
+
+test("start profile of damage and tank keeps the owner's meter after the defaults moved", function()
+    local W = ns.Welcome
+    local data = W.PRESETS.dps.data.meter
+    -- The owner's strip look and the earlier defaults it was exported against.
+    assert(data.row.icon.show == true and data.fill == 0.62 and data.sheen == true and data.chrome == "bare"
+        and data.nameSize == 12.5 and data.valueSize == 14 and data.self == "edge", "the owner's meter as before")
+    for k in pairs(METER_BEFORE) do
+        if k ~= "row" and k ~= "chrome" and k ~= "edge" then
+            assert(data[k] ~= nil, "the start profile names " .. k)
+        end
+    end
 end)
 
 test("meter in the corner: BoroUI's meter frame goes there, the window stays on Blizzard's", function()

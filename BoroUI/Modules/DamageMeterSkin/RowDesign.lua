@@ -577,6 +577,14 @@ end
 -- with a metal ring, name and value on one line over a slim bar, the window without a card, only
 -- its head as a band. Row height stays Edit Mode's ("Balkenhöhe" about 30 suits it).
 function D.Preset(which)
+    -- Template "Details" (02.12.2026): BoroUI's standard for Details (DetailsLook.lua).
+    if which == "details" then
+        view = "row"
+        if ns.MeterDetailsLook then ns.MeterDetailsLook.Apply() end
+        apply()
+        if refresh then refresh() end
+        return
+    end
     if which ~= "strip" then return end
     local o = cfg()
     view = "row"
@@ -683,6 +691,8 @@ local function build()
     undoBtn:SetPoint("RIGHT", redoBtn, "LEFT", -6, 0)
     local strip = UI.Button(win, "Vorlage „Streifen“", 150, function() D.Preset("strip") end)
     strip:SetPoint("RIGHT", undoBtn, "LEFT", -12, 0)
+    local details = UI.Button(win, "Vorlage „Details“", 150, function() D.Preset("details") end)
+    details:SetPoint("RIGHT", strip, "LEFT", -6, 0)
 
     buildList(UI)
     canvas = CreateFrame("Frame", nil, win)

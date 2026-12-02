@@ -132,6 +132,7 @@ Modules\Options\Tiles.lua
 Modules\Options\DesignKit.lua
 Modules\Options\QuickSettings.lua
 
+Modules\DamageMeterSkin\DetailsLook.lua
 Modules\DamageMeterSkin\Entries.lua
 Modules\DamageMeterSkin\DamageMeterSkin.lua
 Modules\DamageMeterSkin\BlizzLayout.lua

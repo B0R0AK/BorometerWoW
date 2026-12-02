@@ -40,8 +40,10 @@ function P.Exists()
 end
 
 -- The template's windows: the owner's own look as exported (row height 30, no symbols, clear
--- ground). The skin's values (instance_cprops of Skins/Details.lua) only fill keys the template does
--- not carry, two levels deep like Details' own merge (frames/window_main.lua ChangeSkin).
+-- ground), which since 02.12.2026 is also the skin's look (Skins/Details.lua, D.Template). The skin's
+-- values (instance_cprops) only fill keys the template does not carry, two levels deep like Details'
+-- own merge (frames/window_main.lua ChangeSkin); a ground the player set on the options page does
+-- not go into the profile: the profile is the standard.
 function P.Windows()
     local data = ns.DetailsProfileData
     local skin = ns.DetailsSkin and ns.DetailsSkin.SkinTable and ns.DetailsSkin.SkinTable()

@@ -52,6 +52,13 @@ local function buildRows(s, f, onChange)
             DMS.RowDesigner.Preset("strip")
             Options:Refresh()
         end)
+    -- The Details look (DetailsLook.lua): the default of new profiles, for a stored profile on click.
+    s.action("Vorlage „Details“ anwenden", 240,
+        "Wie BoroUIs Details-Standard: ohne Symbole, flache Balken, durchsichtig, Kopf und Schriften wie in Details; ersetzt Zeilen, Kopf und Fenster",
+        function()
+            DMS.RowDesigner.Preset("details")
+            Options:Refresh()
+        end)
 
     s.section("Balken", "Farbe, Füllung und Form der Balken")
     s.row("Farbe", UI.Choice(f, { { "class", "Klasse" }, { "amber", "Akzent" }, { "series", "Reihenfarben" } },
@@ -104,23 +111,26 @@ end
 
 local function buildDetails(s, f)
     local UI = ns.UI
-    -- The skin sits in Details' own skin choice ("BoroUI"); BoroUI changes no Details window on
-    -- its own. The button sets it for every window, on the click only, after combat.
-    s.section("Details", "Der Skin „BoroUI“ steht in Details' eigener Skin-Auswahl")
+    -- One standard (02.12.2026): the look of the profile template "BoroUI" (Skins/Details.lua,
+    -- D.Template). The skin "BoroUI" in Details' own skin choice carries it; BoroUI changes no Details
+    -- window on its own. Each button acts on its click only, after combat; from the narrowest to the
+    -- widest: the look, the look with two windows, the whole profile.
+    s.section("Details", "BoroUIs Standard für Details: Zeilen 30 px ohne Symbole, flache Balken in Klassenfarbe, durchsichtig")
     local function run(fn)
         return function()
             if ns.DetailsSkin and Details then fn() else ns.Debug.Print(L("Details ist nicht geladen.")) end
         end
     end
     s.action("BoroUI-Skin auf alle Details-Fenster anwenden", 320,
-        "Setzt den Skin für jedes Details-Fenster; Details stellt dabei das Aussehen des Fensters auf den Skin zurück",
+        "Nur das Aussehen: jedes Details-Fenster bekommt den Skin „BoroUI“; Größe, Platz und Inhalt bleiben, eigene Änderungen am Aussehen nicht",
         run(function() ns.DetailsSkin.ApplyToAll() end))
-    s.action("Zwei gekoppelte Details-Fenster", 280, "Legt ein zweites Fenster an und hängt es an das erste",
+    s.action("Zwei gekoppelte Details-Fenster", 280,
+        "Aussehen und Fenster: ein zweites Fenster unter dem ersten, beide im Skin und in den Größen der Vorlage",
         run(function() ns.DetailsSkin.CreateLinked() end))
     -- The profile template (Skins/DetailsProfile.lua): two clicks, the second says what happens.
     local prof
     prof = s.action("Details-Profil „BoroUI“ anlegen", 280,
-        "Zweimal klicken: legt in Details das Profil „BoroUI“ an (zwei Fenster mit dem Skin) und schaltet darauf um",
+        "Alles: zweimal klicken, legt in Details das Profil „BoroUI“ an (zwei Fenster, Zahlenformat, Segmente) und schaltet darauf um",
         run(function()
             local P = ns.DetailsProfile
             if prof.confirm.Click() then return end
@@ -133,8 +143,9 @@ local function buildDetails(s, f)
             end
         end))
     prof.confirm = ns.DesignKit.Confirm(prof, "Details-Profil „BoroUI“ anlegen", 6, prof.hintText)
-    s.row("Hintergrund", UI.Stepper(f, function() return ns.Config:Get("detailsskin").ground or 0.92 end,
-        function(v) if ns.DetailsSkin then ns.DetailsSkin.SetGround(v) else ns.Config:Get("detailsskin").ground = v end end,
+    -- The skin's ground (not the profile's): the template's (clear) until the player moves it.
+    s.row("Hintergrund", UI.Stepper(f, function() return ns.DetailsSkin and ns.DetailsSkin.Ground() or 0 end,
+        function(v) if ns.DetailsSkin then ns.DetailsSkin.SetGround(v) else ns.Config:Get("detailsskin").bgAlpha = v end end,
         0, 1, 0.05, function(v) return v == 0 and L("Durchsichtig") or pct(v) end))
 end
 
