@@ -39,8 +39,6 @@ Skins\Common.lua
 Skins\Lists.lua
 Skins\Window.lua
 Skins\Look.lua
-Skins\Character.lua
-Skins\Statistics.lua
 Skins\Loot.lua
 Skins\Talents.lua
 Skins\Windows.lua
@@ -80,6 +78,13 @@ Skins\ZoneMap.lua
 Skins\EditMode.lua
 Skins\WorldMap.lua
 Skins\WorldMapQuestLog.lua
+Skins\CharacterSlots.lua
+Skins\Character.lua
+Skins\CharacterLists.lua
+Skins\CharacterDoll.lua
+Skins\CharacterExtras.lua
+Skins\Inspect.lua
+Skins\Statistics.lua
 
 Modules\Options\Widgets.lua
 Modules\Options\Tiles.lua
@@ -195,6 +200,7 @@ Modules\Options\ActionBarsPage.lua
 Modules\Options\WorldMapPage.lua
 Modules\Options\QuestTrackerPage.lua
 Modules\Options\ChatPage.lua
+Modules\Options\CharacterSection.lua
 Modules\Options\WindowsPage.lua
 Modules\Options\BlizzardPage.lua
 Modules\Options\OwnFramesBlocks.lua

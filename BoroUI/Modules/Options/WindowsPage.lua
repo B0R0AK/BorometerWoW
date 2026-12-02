@@ -103,12 +103,8 @@ local function lookArea(s, f)
     s.note("Nutzt Blizzards Barrierefreiheits-Einstellung „Questtext-Kontrast“; ausgeschaltet kehrt dein alter Wert zurück. "
         .. "Fenster, die schon offen waren, zeigen den Hintergrund nach dem Neuladen richtig.")
 
-    s.section("Charakterfenster", "Die Plätze der Ausrüstung")
-    local function character() if Skin.ApplyCharacter then Skin.ApplyCharacter() end end
-    s.check("Rahmen der Ausrüstung in Qualitätsfarbe", cfgGet("character", "qualityRing"), cfgSet("character", "qualityRing"),
-        character)
-    s.check("Gegenstandsstufe auf der Ausrüstung", cfgGet("character", "itemLevel"), cfgSet("character", "itemLevel"),
-        character)
+    -- The card "Charakterfenster": Options/CharacterSection.lua.
+    ns.CharacterOptions.Build(s, f)
 end
 
 -- The skins of one group as a list in two columns: a switch with its sentence under it, or for a

@@ -35,6 +35,7 @@ local function portraitFrame(name)
 end
 portraitFrame("CharacterFrame")
 CharacterFrame.LeftPaneHost, CharacterFrame.RightPaneHost = region(), region()
+CharacterFrame.shown = false  -- closed at login
 CreateFrame("Frame", "PaperDollFrame")
 PaperDollFrame.TopBackgroundStripHost = region()
 PaperDollFrame.EquipmentManagerPane = region()
@@ -12152,6 +12153,388 @@ test("Weltkarte page: look of the signs, size, outline and the way to the skin's
     assert(link, "the skin's switch is on Fenster und Skins; the page leads there")
     link.obj.scripts.OnClick(link.obj)
     assert(ns.Settings.Page("windows"), "opens Fenster und Skins")
+    BorometerSettings:Hide()
+end)
+
+-- Character window of WoW Forever (Skins/Character*.lua, Inspect.lua; 02.12.2026) ------------------
+-- Blizzard's frames are the recording stand-ins of the Edit Mode tests, built into the Camelot
+-- window's tree by the stub (S.foreverCharacter).
+local charFx
+local function withCharacter(fn)
+    charFx = charFx or S.foreverCharacter({ frame = bz, tex = bzTex, text = function() return bz("FontString") end,
+        button = bzButton, art = bzArt, w = bzW })
+    S.gearInstall()
+    local old, oldUpdate, oldScroll = {}, rawget(_G, "PaperDollItemSlotButton_Update"), rawget(_G, "ScrollUtil")
+    for k, v in pairs(charFx.globals) do old[k] = rawget(_G, k) _G[k] = v end
+    -- Blizzard's global slot update (PaperDollFrame.lua); the bag bar calls it for its buttons too.
+    if not oldUpdate then PaperDollItemSlotButton_Update = function() end end
+    InspectPaperDollItemSlotButton_Update = rawget(_G, "InspectPaperDollItemSlotButton_Update") or function() end
+    charFx.callbacks = charFx.callbacks or {}
+    ScrollUtil = { AddInitializedFrameCallback = function(box, cb) charFx.callbacks[box] = cb end }
+    local ok, err = pcall(fn, charFx)
+    EventRegistry:Trigger("CharacterFrame.Hide")
+    S.inCombat = false
+    S.runTimers(true)
+    for k in pairs(charFx.globals) do _G[k] = old[k] end
+    ScrollUtil = oldScroll
+    if not ok then error(err, 0) end
+end
+local function near(a, b) return type(a) == "number" and math.abs(a - b) < 1e-6 end
+
+test("character window (Forever): card, title, rail, slots, model and stats; nothing written into Blizzard's tables", function()
+    withCharacter(function(fx)
+        local CS, T = ns.CharacterSkin, ns.Theme
+        local Cc = T.color
+        local win = fx.window
+        assert(ns.Skin:IsApplied("CharacterFrame") and CS.IsOn(), "the skin ran at login")
+        CS.Paint()
+        local card = CS.Card(win)
+        assert(card and card.frame.parent == win and card.frame._frameLevel == 4, "BoroUI's card under the window")
+        assert(bzW(win.NineSlice).alpha == 0 and bzW(win.PortraitContainer).alpha == 0 and bzW(win.Bg).alpha == 0,
+            "Blizzard's frame, portrait and background are invisible")
+        local title = bzW(win.TitleContainer.TitleText)
+        assert(title.font[1] == T.display and title.points[1][1] == "LEFT", "the name in Anton, left in the band")
+        assert(bzW(win.CloseButton:GetNormalTexture()).alpha == 0, "close: Blizzard's red button is gone")
+        for _, t in ipairs(fx.hostArt) do assert(bzW(t).alpha == 0, "stone and parchment of the halves are gone") end
+        assert(card.split and card.split.shown ~= false, "a hairline parts the halves")
+        -- The rail: quiet plates, gold for the choice, read from Blizzard's SelectedTexture.
+        assert(bzW(fx.tabs[1].Background).alpha == 0 and bzW(fx.tabs[1].SelectedTexture).alpha == 0)
+        assert(CS.TabState(fx.tabs[1]).chosen == true and CS.TabState(fx.tabs[3]).chosen == false)
+        assert(CS.TabState(fx.tabs[1]).mark.vcolor[1] == Cc.gold[1], "the mark of the choice is gold")
+        -- Blizzard switches the tab (also from a key binding): its frame shows, BoroUI's own child
+        -- in it reports that, the next frame paints.
+        bzW(fx.tabs[1].SelectedTexture).shown, bzW(fx.tabs[3].SelectedTexture).shown = false, true
+        local probe = CS.ProbeOf(fx.globals.SkillsFrame)
+        assert(probe and probe.parent == fx.globals.SkillsFrame and probe.scripts.OnShow, "a probe of BoroUI in the tab")
+        probe.scripts.OnShow(probe)
+        assert(CS.TabState(fx.tabs[3]).chosen == false, "not inside Blizzard's show")
+        S.runTimers(true)
+        assert(CS.TabState(fx.tabs[3]).chosen == true and CS.TabState(fx.tabs[1]).chosen == false, "the gold follows")
+        bzW(fx.tabs[1].SelectedTexture).shown, bzW(fx.tabs[3].SelectedTexture).shown = true, false
+        -- Slots: even boxes, Blizzard's slot art gone, the icon cropped.
+        local head, ammo = fx.slots.Head, fx.slots.Ammo
+        assert(bzW(head.BorderFrame).alpha == 0 and bzW(ammo.BorderFrame).alpha == 0 and bzW(fx.AmmoSocket).alpha == 0)
+        assert(bzW(head:GetNormalTexture()).alpha == 0 and ns.Skin.slotPlates[head], "a plate of BoroUI carries the slot")
+        assert(bzW(head.icon).alpha == nil, "the icon stays")
+        -- Model: pitch, Blizzard's backdrop only as a faint tone.
+        assert(bzW(fx.model.BackgroundOverlay).alpha == 0 and near(bzW(fx.model.BackgroundTopLeft).alpha, 0.12))
+        assert(bzW(fx.strip.TopBackgroundStrip).alpha == 0 and bzW(fx.levelText).font[1] == T.body, "quiet head")
+        -- Stats: heads in ash over a hairline, label quiet, value bright.
+        assert(bzW(fx.statsArt[1]).alpha == 0 and bzW(fx.statsArt[2]).alpha == 0 and near(bzW(fx.stats.ClassBackground).alpha, 0.1))
+        local cat, row = fx.rows.stats[1], fx.rows.stats[2]
+        assert(bzW(cat.Background).alpha == 0 and bzW(cat.Title).font[1] == T.bodyBold and bzW(cat.Title).tc[1] == Cc.dimmer[1],
+            "category head in ash")
+        assert(bzW(row.Label).tc[1] == Cc.dim[1] and bzW(row.Value).tc[1] == Cc.inkHi[1] and bzW(row.Value).font[1] == T.bodyBold)
+        -- A row Blizzard fills while scrolling (no click): the ScrollBox's own callback paints it.
+        local late = bz("Frame", { Background = bzTex(), Label = bz("FontString"), Value = bz("FontString") })
+        fx.callbacks[fx.boxes.stats](nil, late)
+        assert(bzW(late.Background).alpha == 0 and bzW(late.Value).font[1] == T.bodyBold, "row from the pool")
+        -- Side bar: clear buttons, the shown pane in gold.
+        local CSb = CS.SidebarState
+        assert(bzW(fx.sideTabs[1].art).alpha == 0 and bzW(fx.sideTabs[1].tab.Icon).alpha == nil)
+        assert(CSb(fx.sideTabs[1].tab).chosen == true and CSb(fx.sideTabs[2].tab).chosen == false)
+        fx.sidebar = 2
+        local pane = CS.ProbeOf(fx.sets)
+        pane.scripts.OnShow(pane)
+        S.runTimers(true)
+        assert(CSb(fx.sideTabs[2].tab).chosen == true and CSb(fx.sideTabs[1].tab).chosen == false, "the choice follows the pane")
+        fx.sidebar = 1
+        assert(bzW(fx.setRowBg).alpha == 0 and bzW(fx.rows.sets[1].SelectedBar).texture == T.bar, "set rows without the card art")
+        assert(bzW(fx.sets.EquipSet:GetNormalTexture()).alpha == 0 and bzW(fx.rows.titles[1].Stripe).alpha == 0)
+        -- The window opens in combat too: the paint does not stumble there.
+        S.inCombat = true
+        CS.Paint()
+        S.inCombat = false
+        bzClean("character window")
+        assert(fx.layoutRegions == 0, "no region of BoroUI in a layout frame")
+        for _, l in ipairs(fx.layouts) do assert(childrenOf(l) == 0, "no child of BoroUI in a layout frame") end
+    end)
+end)
+
+test("character window (Forever): all six tabs are styled; tabs a client lacks are skipped without an error", function()
+    withCharacter(function(fx)
+        local CS, T = ns.CharacterSkin, ns.Theme
+        local Cc = T.color
+        CS.Paint()
+        local seen = CS.listsPainted
+        assert(seen.ReputationFrame and seen.SkillsFrame and seen.TokenFrame and seen.PVPRankFrame, "four list tabs")
+        -- Statistics has its own switch and comes with Blizzard_Statistics.
+        local statRow = fx.rows.statistics[2]
+        assert(not seen.StatisticsFrame and bzW(statRow.Content.Value).font == nil, "not before its skin ran")
+        S.loaded = S.loaded or {}
+        S.loaded.Blizzard_Statistics = true
+        S.fire("ADDON_LOADED", "Blizzard_Statistics")
+        assert(ns.Skin:IsApplied("Statistics") and seen.StatisticsFrame, "the sixth tab")
+        -- Reputation: head in ash over a hairline, the bar a fine trace with the standing right.
+        local head, row = fx.rows.reputation[1], fx.rows.reputation[2]
+        local art = fx.headerArt[head]
+        assert(bzW(art.bg).alpha == 0 and bzW(art.hl).texture == T.bar, "head: bar art gone, the pointer is a wash")
+        assert(bzW(head.Name).tc[1] == Cc.dimmer[1] and bzW(head.Name).font[1] == T.bodyBold and bzW(head.StateIcon).alpha == nil)
+        for _, t in ipairs(row.Content.BackgroundHighlight.TextureRegions) do
+            assert(bzW(t).texture == T.bar and near(bzW(t).alpha, Cc.pickWash[4]), "row: shimmer under the pointer")
+        end
+        assert(bzW(fx.repBarBg).alpha == 0 and CS.BarTrack(fx.repBar) and bzW(fx.repBar.Fill).h == 2, "bar as a trace")
+        assert(CS.BarTrack(fx.repBar).h == 2 and bzW(fx.repBar.Fill).alpha == nil, "Blizzard's fill stays, 2 px high")
+        assert(bzW(fx.repBar.Text).font[1] == T.body, "standing in BoroUI's type")
+        for _, t in ipairs(fx.reputationLines) do assert(bzW(t).alpha == 0, "the rules above and below the list") end
+        local rep = fx.globals.ReputationFrame
+        assert(bzW(rep.filterDropdown.Background).alpha == 0 and bzW(rep.ScrollBar.Track.Thumb), "filter and scroll bar")
+        -- The pane beside the list.
+        local p = fx.repPane
+        assert(bzW(p.Title).font[1] == T.display and bzW(p.Subtitle).font[1] == T.body and bzW(p.Divider).alpha < 1)
+        assert(bzW(fx.paneRows[p][1].Label).font[1] == T.body and bzW(fx.paneRows[p][2].Background).alpha == 0)
+        assert(bzW(p.AtWarCheckbox.Label).font[1] == T.body and bzW(p.AtWarCheckbox:GetNormalTexture()).alpha == 0)
+        assert(bzW(p.ViewRenownButton:GetNormalTexture()).alpha == 0 and CS.BarTrack(p.StandingBar))
+        -- Skills, currencies, statistics, PvP.
+        assert(CS.BarTrack(fx.rows.skills[2].Content.SkillsBar) and CS.BarTrack(fx.skillPane.RankBar), "skill bars")
+        assert(bzW(fx.rows.skills[1].Name).tc[1] == Cc.dimmer[1])
+        local token = fx.rows.tokens[2].Content
+        assert(bzW(token.Count).tc[1] == Cc.inkHi[1] and bzW(token.Count).font[1] == T.bodyBold and bzW(token.Name).font[1] == T.body)
+        assert(bzW(fx.tokenPane.BackpackCheckbox.Label).font[1] == T.body)
+        assert(bzW(statRow.Content.Value).font[1] == T.bodyBold and bzW(fx.rows.statistics[1].Name).tc[1] == Cc.dimmer[1])
+        -- Statistics reaches over the right half while it is open.
+        local box, win = bzW(fx.boxes.statistics), fx.window
+        assert(box.points[2][2] == win.RightPaneHost, "over the whole width")
+        bzW(win.RightPaneHost).shown = false
+        CS.Paint()
+        assert(box.points[2][2] == win.LeftPaneHost, "the left half when the right one is folded")
+        bzW(win.RightPaneHost).shown = true
+        CS.Paint()
+        local m = fx.pvp.MainInfoFrame
+        assert(bzW(m.CurrentRankField).font[1] == T.display and bzW(m.Line).alpha == 0 and bzW(fx.pvpPane.Title).font[1] == T.display)
+        bzClean("the list tabs")
+        assert(fx.layoutRegions == 0, "side pane rows are painted, nothing is added")
+        -- A client without some of the tabs.
+        local keep = {}
+        for _, name in ipairs({ "ReputationFrame", "SkillsFrame", "TokenFrame", "PVPRankFrame", "StatisticsFrame" }) do
+            keep[name] = _G[name]
+            _G[name] = nil
+        end
+        CS.Paint()
+        assert(not seen.ReputationFrame and not seen.TokenFrame and not seen.PVPRankFrame and not seen.StatisticsFrame)
+        for name, f in pairs(keep) do _G[name] = f end
+        -- Retail's window (tabs at the foot, no halves): the generic window skin, no error.
+        local retail = portraitFrame("RetailCharacterFrameTest")
+        _G.CharacterFrame = retail
+        ns.Skin._byName("CharacterFrame").fn()
+        assert(retail.NineSlice.alpha == 0 and retail.TitleContainer.TitleText.font[1] == T.display, "Retail keeps a skin")
+        _G.CharacterFrame = fx.window
+    end)
+end)
+
+test("character slots: the bag bar's buttons get neither ring nor level (same update function)", function()
+    withCharacter(function(fx)
+        local CS, SL = ns.CharacterSkin, ns.CharacterSlots
+        S.gearReset()
+        CS.Paint()  -- sets the post-hook on Blizzard's update function
+        local bag = CreateFrame("ItemButton", "CharacterBag1Slot")
+        bag.icon, bag.IconBorder = S.newWidget(), S.newWidget()
+        function bag:GetID() return 31 end
+        function bag:GetName() return self.name end
+        ns.Skin.ItemSlot(bag)  -- as the bag bar's skin does
+        local g = S.gear
+        g.quality.player[31], g.ids.player[31], g.levels[31] = 4, 900, 30
+        g.quality.player[1], g.ids.player[1], g.levels[1] = 4, 901, 58
+        PaperDollItemSlotButton_Update(bag)
+        PaperDollItemSlotButton_Update(fx.slots.Head)
+        ns.Skin.ApplyCharacter()
+        assert(not SL.IsEquipment(bag) and SL.Deco(bag) == nil, "no level text on a bag")
+        assert(ns.Skin.slotPlates[bag].ring[1].vcolor[1] ~= 0.64 and bag.IconBorder.alpha == nil, "no quality ring on a bag")
+        local d = SL.Deco(fx.slots.Head)
+        assert(d and d.level.text == "58" and ns.Skin.slotPlates[fx.slots.Head].ring[1].vcolor[1] == 0.64,
+            "the equipment slot has both")
+        assert(bzW(fx.slots.Head.IconBorder).alpha == 0, "Blizzard's own quality border gives way")
+        -- Both can be switched off.
+        local o = ns.Config:Get("character")
+        o.qualityRing, o.itemLevel = false, false
+        ns.Skin.ApplyCharacter()
+        assert(d.level.text == "" and ns.Skin.slotPlates[fx.slots.Head].ring[1].vcolor[1] ~= 0.64
+            and bzW(fx.slots.Head.IconBorder).alpha == 1)
+        o.qualityRing, o.itemLevel = true, true
+        _G.CharacterBag1Slot = nil
+        bzClean("slot decoration")
+    end)
+end)
+
+test("character slots: durability by threshold, total in the head, Blizzard's average item level", function()
+    withCharacter(function(fx)
+        local CS, SL, X = ns.CharacterSkin, ns.CharacterSlots, ns.CharacterExtras
+        local Cc = ns.Theme.color
+        local o = ns.Config:Get("character")
+        assert(o.durability == "low" and o.durabilityLow == 0.5 and o.average and o.setBar and o.inspect, "defaults")
+        S.gearReset()
+        local durWas = S.info.dur
+        S.info.dur = { [1] = { 80, 100 }, [5] = { 40, 100 }, [16] = { 10, 100 } }
+        CS.Paint()
+        local head, chest, main = SL.Deco(fx.slots.Head), SL.Deco(fx.slots.Chest), SL.Deco(fx.slots.MainHand)
+        assert(not head.track or head.track.shown == false, "80 %: nothing under the threshold of 50 %")
+        assert(chest.state == "show" and chest.track.shown and near(chest.fill.w, 33 * 0.4), "40 %: a quiet trace")
+        assert(chest.fill.vcolor[1] == Cc.amber[1] and chest.pct.text == "", "amber, no number")
+        assert(main.state == "alarm" and main.fill.vcolor[1] == Cc.neg[1] and main.pct.text == "10\194\160%", "10 %: red with the number")
+        -- All gear in the head: (80 + 40 + 10) / 300; red because one piece is about to break.
+        assert(X.head.dura.text == "43\194\160%" and X.head.dura.tc[1] == Cc.neg[1], tostring(X.head.dura.text))
+        assert(X.head.level.text == "60", "Blizzard's average of the worn gear, rounded down")
+        o.durability = "always"
+        CS.Paint()
+        assert(head.state == "show" and head.track.shown and near(head.fill.w, 33 * 0.8), "always: every piece")
+        o.durability, o.durabilityLow = "low", 0.9
+        CS.Paint()
+        assert(head.state == "show", "threshold 90 %: 80 % shows")
+        o.durabilityLow = 0.5
+        CS.Paint()
+        assert(head.track.shown == false and main.state == "alarm", "back under 50 %")
+        o.durability = "off"
+        CS.Paint()
+        assert(main.track.shown == false and main.pct.text == "" and chest.track.shown == false, "off: not even the alarm")
+        assert(X.head.dura.text == "" and X.head.level.text == "60", "no durability in the head, the level stays")
+        o.durability = "low"
+        o.average = false
+        CS.Paint()
+        assert(X.head.level.text == "" and X.head.dura.text == "", "head off")
+        o.average = true
+        -- A value the client keeps secret is never computed with.
+        S.info.dur = { [1] = { S.secret("dur"), 100 } }
+        CS.Paint()
+        assert(X.head.dura.text == "", "secret durability: nothing shown, no error")
+        S.info.dur = durWas
+        S.gear.avg = { 0, 0 }
+        CS.Paint()
+        assert(X.head.level.text == "", "no gear, no number")
+        S.gearReset()
+    end)
+end)
+
+test("character sets: a click equips out of combat, never in combat; the worn set is gold", function()
+    withCharacter(function(fx)
+        local CS, X = ns.CharacterSkin, ns.CharacterExtras
+        local Cc = ns.Theme.color
+        S.gearReset()
+        S.gear.sets = { { id = 3, name = "Tank", icon = 133, worn = true }, { id = 7, name = "Feuer", icon = 134 } }
+        CS.Paint()
+        local b = X.Buttons()
+        assert(X.bar.shown and b[1].shown and b[2].shown and b[1].setID == 3 and b[2].icon.texture == 134, "a button per set")
+        assert(b[1].plate.ring[1].vcolor[1] == Cc.gold[1] and b[2].plate.ring[1].vcolor[1] ~= Cc.gold[1], "gold marks the worn set")
+        assert(X.bar.name.text == "Tank", "its name beside the bar")
+        b[2].scripts.OnClick(b[2])
+        assert(#S.gear.used == 1 and S.gear.used[1] == 7, "UseEquipmentSet with the set's id")
+        S.runTimers(true)
+        assert(b[2].plate.ring[1].vcolor[1] == Cc.gold[1] and X.bar.name.text == "Feuer", "the mark follows")
+        -- In combat: a message, no try.
+        S.inCombat = true
+        X.lastMessage = nil
+        b[1].scripts.OnClick(b[1])
+        assert(#S.gear.used == 1 and X.lastMessage and X.lastMessage:find("combat"), "not in combat")
+        CS.Paint()
+        assert(b[1].alpha < 1, "the bar reads as unavailable in combat")
+        S.inCombat = false
+        -- Locked items (a swap is running): Blizzard's own rule.
+        S.gear.locked = true
+        b[1].scripts.OnClick(b[1])
+        assert(#S.gear.used == 1, "not while items are locked")
+        S.gear.locked = false
+        b[1].scripts.OnClick(b[1])
+        assert(#S.gear.used == 2 and S.gear.used[2] == 3)
+        -- Off, not usable, or a client without the API.
+        local o = ns.Config:Get("character")
+        o.setBar = false
+        CS.Paint()
+        assert(X.bar.shown == false, "switched off")
+        o.setBar = true
+        S.gear.canUse = false
+        CS.Paint()
+        assert(X.bar.shown == false and not X.SetsAvailable(), "CanUseEquipmentSets says no")
+        S.gear.canUse = true
+        local api = C_EquipmentSet
+        C_EquipmentSet = nil
+        CS.Paint()
+        assert(X.bar.shown == false and X.UseSet(3) == false, "no C_EquipmentSet on this client")
+        C_EquipmentSet = api
+        S.gearReset()
+    end)
+end)
+
+test("inspect window: the character window's look; levels only after INSPECT_READY, never NotifyInspect", function()
+    withCharacter(function(fx)
+        local CS, SL, I, T = ns.CharacterSkin, ns.CharacterSlots, ns.InspectSkin, ns.Theme
+        local win = fx.inspect
+        S.gearReset()
+        local oldGUID = rawget(_G, "UnitGUID")
+        UnitGUID = function(u) return u == "target" and "Player-1-0A" or "Player-1-FF" end
+        S.loaded = S.loaded or {}
+        S.loaded.Blizzard_InspectUI = true
+        S.fire("ADDON_LOADED", "Blizzard_InspectUI")
+        assert(ns.Skin:IsApplied("InspectFrame") and I.forever, "own skin, Forever's layout")
+        assert(CS.Card(win) and bzW(win.NineSlice).alpha == 0 and bzW(win.Inset.Bg).alpha == 0, "card instead of Blizzard's frame")
+        assert(bzW(win.TitleContainer.TitleText).font[1] == T.display and CS.TabState(fx.inspectTabs[1]).chosen == true)
+        assert(bzW(fx.inspectModel.BackgroundOverlay).alpha == 0 and bzW(fx.globals.InspectModelFrameBorderTop).alpha == 0)
+        assert(bzW(fx.inspectGuild.guildName).font[1] == T.display and bzW(fx.inspectPvp.MainInfoFrame.CurrentRankField).font[1] == T.display)
+        local head, chest = fx.inspectSlots.Head, fx.inspectSlots.Chest
+        assert(bzW(head.BorderFrame).alpha == 0 and ns.Skin.slotPlates[head], "slots as boxes")
+        local g = S.gear
+        g.quality.target[1], g.links.target[1], g.linkLevels["item:1"] = 4, "item:1", 71
+        g.quality.target[5] = 3
+        g.inspectAvg = 68.6
+        -- Blizzard shows the window; the server's answer for this unit is not here yet.
+        local probe = CS.ProbeOf(win)
+        probe.scripts.OnShow(probe)
+        S.runTimers(true)
+        local d = SL.Deco(head)
+        assert(d.level.text == "" and ns.Skin.slotPlates[head].ring[1].vcolor[1] ~= 0.64 and I.head.level.text == "",
+            "nothing before INSPECT_READY")
+        S.fire("INSPECT_READY", "Player-1-FF")
+        assert(d.level.text == "", "the answer for another player does not count")
+        S.fire("INSPECT_READY", "Player-1-0A")
+        assert(d.level.text == "71" and ns.Skin.slotPlates[head].ring[1].vcolor[1] == 0.64, "level and quality ring")
+        assert(I.head.level.text == "68", "Blizzard's average for the inspected unit")
+        -- An item the client loads later.
+        local dc = SL.Deco(chest)
+        assert(dc.level.text == "", "no link yet")
+        g.links.target[5], g.linkLevels["item:5"] = "item:5", 64
+        S.fire("GET_ITEM_INFO_RECEIVED", 5, true)
+        assert(dc.level.text == "", "read a frame later, once")
+        S.runTimers(true)
+        assert(dc.level.text == "64", "the level arrives with the item")
+        -- Switched off on the page.
+        local o = ns.Config:Get("character")
+        o.inspect = false
+        I.Paint()
+        assert(d.level.text == "" and I.head.level.text == "" and ns.Skin.slotPlates[head].ring[1].vcolor[1] ~= 0.64)
+        o.inspect = true
+        I.Paint()
+        assert(d.level.text == "71")
+        -- Closed: the next unit starts without data.
+        probe.scripts.OnHide(probe)
+        probe.scripts.OnShow(probe)
+        S.runTimers(true)
+        assert(d.level.text == "" and I.head.level.text == "", "a new inspect waits for its own answer")
+        probe.scripts.OnHide(probe)
+        S.fire("GET_ITEM_INFO_RECEIVED", 5, true)
+        S.runTimers(true)
+        assert(g.notify == 0, "BoroUI never calls NotifyInspect")
+        assert(childrenOf(fx.inspectDoll.LevelTextWrapper) == 0 and fx.layoutRegions == 0, "the level text's layout frame is left alone")
+        bzClean("inspect window")
+        UnitGUID = oldGUID
+        S.gearReset()
+    end)
+end)
+
+test("Fenster: the card Charakterfenster names every switch, the search finds them", function()
+    local St = ns.Settings
+    St:Open("windows", "look")
+    local f = St.Page("windows")
+    local rows = cardRows(f, "Character window")
+    assert(rows["Durability on each equipment slot"] and rows["Durability threshold"] and rows["Outline of the numbers on the slots"],
+        "rows of the card")
+    for _, text in ipairs({ "Equipment border in quality colour", "Item level on equipment",
+        "Durability on each equipment slot", "Item level and durability in the head of the character tab",
+        "Bar of the equipment sets below the weapons", "Inspect window: quality border, level on each slot and the average" }) do
+        assert(hitOn("windows", text), "search finds: " .. text)
+    end
+    local o = ns.Config:Get("character")
+    local was = o.durabilityLow
+    press(rows["Durability threshold"], "–")
+    assert(near(o.durabilityLow, was - 0.1), "the threshold in steps of 10 %")
+    o.durabilityLow = was
     BorometerSettings:Hide()
 end)
 

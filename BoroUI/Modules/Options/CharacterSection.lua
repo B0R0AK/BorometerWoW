@@ -1,0 +1,39 @@
+local _, ns = ...
+
+-- The card "Charakterfenster" of the page "Fenster" (area Aussehen): what BoroUI shows on the
+-- equipment slots, in the head of the character tab and in the inspect window
+-- (Skins/CharacterSlots.lua, CharacterExtras.lua, Inspect.lua). The window's skin itself is
+-- switched in the area "Blizzards Fenster" (Charakterfenster, Statistik, Inspizieren).
+local O = {}
+ns.CharacterOptions = O
+
+local function get(key) return function() return ns.Config:Get("character")[key] end end
+local function set(key) return function(v) ns.Config:Get("character")[key] = v end end
+
+O.DURABILITY = { { "low", "Unter Schwelle" }, { "always", "Immer" }, { "off", "Aus" } }
+
+function O.Build(s, f)
+    local UI, Skin = ns.UI, ns.Skin
+    local function apply()
+        if Skin.ApplyCharacter then Skin.ApplyCharacter() end
+        if ns.CharacterSlots then ns.CharacterSlots.Refresh() end
+        if ns.InspectSkin and ns.InspectSkin.open then ns.InspectSkin.Paint() end
+        s.refresh()
+    end
+    s.section("Charakterfenster", "Ausrüstungsplätze, Kopf des Charakter-Reiters und das Betrachten-Fenster")
+    s.check("Rahmen der Ausrüstung in Qualitätsfarbe", get("qualityRing"), set("qualityRing"), apply)
+    s.check("Gegenstandsstufe auf der Ausrüstung", get("itemLevel"), set("itemLevel"), apply)
+    s.row("Haltbarkeit je Ausrüstungsplatz", UI.Choice(f, O.DURABILITY, get("durability"), set("durability"), apply))
+    s.row("Schwelle der Haltbarkeit", UI.Stepper(f,
+        function() return math.floor((ns.Config:Get("character").durabilityLow or 0.5) * 100 + 0.5) end,
+        function(v) ns.Config:Get("character").durabilityLow = v / 100 end, 20, 100, 10,
+        function(v) return ("%d\194\160%%"):format(v) end, apply))
+    s.note("Eine feine Spur am Fuß des Platzes zeigt, wie viel Haltbarkeit bleibt. „Unter Schwelle“ zeigt sie erst, "
+        .. "wenn ein Teil darunter fällt. Unter 20 % wird sie rot und nennt die Zahl, auch über der Schwelle.")
+    s.check("Gegenstandsstufe und Haltbarkeit im Kopf des Charakter-Reiters", get("average"), set("average"), apply)
+    s.check("Leiste der Ausrüstungssets unter den Waffen", get("setBar"), set("setBar"), apply)
+    s.note("Ein Klick auf ein Set legt es an, das angelegte trägt den goldenen Rand. Im Kampf wechselt BoroUI kein Set.")
+    s.check("Betrachten-Fenster: Qualitätsrahmen, Stufe je Platz und Durchschnitt", get("inspect"), set("inspect"), apply)
+    s.row("Kontur der Zahlen auf den Plätzen", UI.Dropdown(f, 200, function() return ns.Look:OutlineChoices(true) end,
+        get("textEdge"), set("textEdge"), apply))
+end

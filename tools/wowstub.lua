@@ -910,3 +910,274 @@ end
 function GetZoneText() return S.info.zone end
 function GetSubZoneText() return S.info.sub end
 function GetMinimapZoneText() return S.info.sub ~= "" and S.info.sub or S.info.zone end
+
+-- WoW Forever (game type "camelot"): character and inspect window -------------------------------
+-- Gear APIs with a small store, and the frame tree of the Camelot window as Blizzard's XML builds
+-- it (Blizzard_UIPanels_Game/Camelot/CharacterFrame.xml, PaperDollFrame.xml, ReputationFrame.xml,
+-- SkillsFrame.xml, PVPRankFrame.xml, Blizzard_TokenUI/Camelot, Blizzard_Statistics/Camelot,
+-- Blizzard_InspectUI/Camelot), reduced to the keys a skin can meet.
+function S.gearReset()
+    S.gear = { quality = { player = {}, target = {} }, ids = { player = {}, target = {} }, links = { target = {} },
+        levels = {}, linkLevels = {}, avg = { 61.9, 60.4 }, inspectAvg = 0, sets = {}, used = {}, notify = 0,
+        locked = false, canUse = true }
+end
+S.gearReset()
+-- (Re)defines the globals: tests replace some of them and leave their own behind.
+function S.gearInstall()
+    function GetInventoryItemQuality(unit, slot) local t = S.gear.quality[unit] return t and t[slot] end
+    function GetInventoryItemID(unit, slot) local t = S.gear.ids[unit] return t and t[slot] end
+    function GetInventoryItemLink(unit, slot) local t = S.gear.links[unit] return t and t[slot] end
+    function GetAverageItemLevel() return S.gear.avg[1], S.gear.avg[2], S.gear.avg[2] end
+    function GetInventoryItemDurability(slot) local d = S.info.dur[slot] if d then return d[1], d[2] end end
+    ItemLocation = { CreateFromEquipmentSlot = function(_, slot) return { slot = slot } end }
+    C_Item = C_Item or {}
+    C_Item.DoesItemExist = function(loc) return S.gear.levels[loc.slot] ~= nil end
+    C_Item.GetCurrentItemLevel = function(loc) return S.gear.levels[loc.slot] end
+    C_Item.GetDetailedItemLevelInfo = function(link) return S.gear.linkLevels[link] end
+    C_PaperDollInfo = { GetInspectItemLevel = function() return S.gear.inspectAvg end, GetMinItemLevel = function() end }
+    ITEM_QUALITY_COLORS = { [2] = { r = 0.12, g = 1, b = 0 }, [3] = { r = 0, g = 0.44, b = 0.87 },
+        [4] = { r = 0.64, g = 0.21, b = 0.93 } }
+    C_EquipmentSet = {
+        CanUseEquipmentSets = function() return S.gear.canUse end,
+        GetEquipmentSetIDs = function()
+            local out = {}
+            for _, set in ipairs(S.gear.sets) do out[#out + 1] = set.id end
+            return out
+        end,
+        GetEquipmentSetInfo = function(id)
+            for _, set in ipairs(S.gear.sets) do
+                if set.id == id then return set.name, set.icon, set.id, set.worn == true, 10, 10, 0, 0, 0 end
+            end
+        end,
+        EquipmentSetContainsLockedItems = function() return S.gear.locked end,
+        UseEquipmentSet = function(id)
+            S.gear.used[#S.gear.used + 1] = id
+            for _, set in ipairs(S.gear.sets) do set.worn = set.id == id end
+            return true
+        end,
+    }
+    -- Blizzard's own window asks the server; an addon must not (counted, never expected).
+    function NotifyInspect() S.gear.notify = S.gear.notify + 1 end
+    function UnitAffectingCombat() return S.inCombat end
+end
+
+-- The frame tree. `mk` builds the stand-ins (the smoke test passes its recording proxies):
+--   mk.frame(kind, keys) mk.tex() mk.text() mk.button(kind, keys, stateTextures) mk.art(frame, regions)
+--   mk.w(obj)  the backing widget, to give it methods and state
+-- Returns fx: globals (name -> frame, to be put into _G), lists of rows, and the parts by name.
+function S.foreverCharacter(mk)
+    local fx = { globals = {}, rows = {}, boxes = {}, layoutRegions = 0 }
+    local function layer(t, l) mk.w(t).GetDrawLayer = function() return l end return t end
+    local function scrollBar() return mk.frame("Frame", { Track = mk.frame("Frame", { Thumb = mk.frame("Frame") }) }) end
+    local function scrollBox(key)
+        fx.rows[key] = {}
+        local box = mk.frame("Frame", { ScrollTarget = mk.frame("Frame") })
+        local w = mk.w(box)
+        function w:GetView() return {} end
+        function w:ForEachFrame(fn) for _, row in ipairs(fx.rows[key]) do fn(row) end end
+        fx.boxes[key] = box
+        return box
+    end
+    local function tab(selected)
+        local t = mk.frame("Frame", { Background = mk.tex(), Icon = mk.tex(), SelectedTexture = mk.tex(),
+            TabGlow = mk.tex(), HighlightTexture = mk.tex() })
+        mk.w(t.SelectedTexture).shown = selected and true or false
+        return t
+    end
+    local function bar()
+        local fill, bg = mk.tex(), layer(mk.tex(), "BACKGROUND")
+        local b = mk.frame("Frame", { FillArea = mk.frame("Frame"), Fill = fill, Mask = mk.tex(), Text = mk.text() })
+        mk.art(b, { bg, fill })
+        return b, bg
+    end
+    local function highlight() return mk.frame("Frame", { TextureRegions = { mk.tex(), mk.tex(), mk.tex() } }) end
+    local function header()
+        local bg, hl, icon = layer(mk.tex(), "BACKGROUND"), layer(mk.tex(), "HIGHLIGHT"), layer(mk.tex(), "BORDER")
+        local h = mk.button("Button", { StateIcon = icon, Name = mk.text() })
+        mk.art(h, { bg, hl, icon })
+        fx.headerArt = fx.headerArt or {}
+        fx.headerArt[h] = { bg = bg, hl = hl }
+        return h
+    end
+    -- A layout frame: nothing may be added to it (regions and children are counted).
+    local function layout(children)
+        local f = mk.frame("Frame")
+        local w = mk.w(f)
+        w.GetChildren = function() return unpack(children or {}) end
+        w.CreateTexture = function() fx.layoutRegions = fx.layoutRegions + 1 return S.newWidget() end
+        w.CreateFontString = w.CreateTexture
+        fx.layouts = fx.layouts or {}
+        fx.layouts[#fx.layouts + 1] = f
+        return f
+    end
+    local function check()
+        return mk.button("CheckButton", { Label = mk.text() }, { "Normal", "Pushed", "Highlight", "Checked" })
+    end
+    local function sidePane(extra)
+        local rows = { mk.frame("Frame", { Label = mk.text(), Value = mk.text() }),
+            mk.frame("Frame", { Background = mk.tex(), Label = mk.text() }) }
+        local keys = { Title = mk.text(), Subtitle = mk.text(), EmptyText = mk.text(), Divider = mk.tex(),
+            DescriptionScrollBar = scrollBar(), Content = layout(rows) }
+        for k, v in pairs(extra or {}) do keys[k] = v end
+        local p = mk.frame("Frame", keys)
+        fx.paneRows = fx.paneRows or {}
+        fx.paneRows[p] = rows
+        return p
+    end
+    local function lines(f, keyed)
+        local a, b = mk.frame("Frame"), mk.frame("Frame")
+        local arts = { mk.tex(), mk.tex() }
+        mk.art(a, { arts[1] })
+        mk.art(b, { arts[2] })
+        mk.w(f).GetChildren = function() return a, b, unpack(keyed) end
+        return arts
+    end
+    local function entry(content)
+        content.BackgroundHighlight = highlight()
+        return mk.button("Button", { Content = mk.frame("Frame", content) })
+    end
+    local function listTab(name, key, pane, paneKey, content, withFilter)
+        local box, sb = scrollBox(key), scrollBar()
+        local keys = { ScrollBox = box, ScrollBar = sb }
+        if pane then keys[paneKey] = pane end
+        if withFilter then
+            keys.filterDropdown = mk.button("Button", { Background = mk.tex(), Arrow = mk.tex(), Text = mk.text() })
+        end
+        local f = mk.frame("Frame", keys)
+        fx[key .. "Lines"] = lines(f, { box, sb, pane })
+        fx.rows[key][1], fx.rows[key][2] = header(), entry(content)
+        fx.globals[name] = f
+        return f
+    end
+
+    -- The window (PortraitFrameBaseTemplate) with its two halves and the rail of six tabs.
+    fx.hostArt = { mk.tex(), mk.tex(), mk.tex() }
+    local left, right = mk.frame("Frame"), mk.frame("Frame", { StoneBg = fx.hostArt[3] })
+    mk.art(left, { fx.hostArt[1] })
+    mk.art(right, { fx.hostArt[2], fx.hostArt[3] })
+    fx.tabs = { tab(true), tab(), tab(), tab(), tab(), tab() }
+    fx.window = mk.frame("Frame", {
+        NineSlice = mk.frame("Frame"), PortraitContainer = mk.frame("Frame"), Bg = mk.tex(), TopTileStreaks = mk.tex(),
+        TitleContainer = mk.frame("Frame", { TitleText = mk.text() }),
+        CloseButton = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" }),
+        LeftPaneHost = left, RightPaneHost = right,
+        RightPaneToggleButton = mk.button("Button", nil, { "Normal", "Pushed", "Highlight" }),
+        ModeTabs = mk.frame("Frame", { Tabs = fx.tabs }),
+        -- BoroUI's window mover (a function, not the skin) hooks mouse scripts on the windows it
+        -- knows when an addon loads; these stand-ins refuse that, so the tests see the skin alone.
+        HookScript = false,
+    })
+    mk.w(fx.window).shown = false
+    mk.w(fx.window)._frameLevel = 5
+    fx.globals.CharacterFrame = fx.window
+
+    -- The character tab.
+    fx.slots = {}
+    for i, name in ipairs({ "Head", "Chest", "MainHand", "Ammo" }) do
+        local id = ({ 1, 5, 16, 0 })[i]
+        local socket = layer(mk.tex(), "BACKGROUND")
+        local b = mk.button("ItemButton", { icon = layer(mk.tex(), "BORDER"), BorderFrame = mk.frame("Frame"),
+            IconBorder = mk.tex() }, { "Normal" })
+        mk.art(b, { socket, b.icon, b.IconBorder })
+        local w = mk.w(b)
+        w.name, w.w = "Character" .. name .. "Slot", 37
+        function w:GetID() return id end
+        fx.slots[name], fx[name .. "Socket"] = b, socket
+        fx.globals[w.name] = b
+    end
+    fx.strip = mk.frame("Frame", { TopBackgroundStrip = mk.tex(), TopBackgroundStripBottomEdge = mk.tex() })
+    fx.setRows, fx.titleRows = {}, {}
+    local setBg = layer(mk.tex(), "BACKGROUND")
+    local setRow = mk.button("Button", { HighlightBar = layer(mk.tex(), "BACKGROUND"), SelectedBar = layer(mk.tex(), "BACKGROUND"),
+        Check = mk.tex(), icon = mk.tex(), text = mk.text() })
+    mk.art(setRow, { setBg, setRow.HighlightBar, setRow.SelectedBar })
+    fx.setRowBg = setBg
+    local titleRow = mk.button("Button", { Stripe = mk.tex(), Check = mk.tex(), SelectedBar = mk.tex(), text = mk.text() },
+        { "Highlight" })
+    fx.sets = mk.frame("Frame", { ScrollBox = scrollBox("sets"), ScrollBar = scrollBar(),
+        EquipSet = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" }),
+        SaveSet = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" }) })
+    fx.rows.sets[1] = setRow
+    fx.titles = mk.frame("Frame", { ScrollBox = scrollBox("titles"), ScrollBar = scrollBar() })
+    fx.rows.titles[1] = titleRow
+    fx.doll = mk.frame("Frame", { TopBackgroundStripHost = fx.strip, EquipmentManagerPane = fx.sets,
+        TitleManagerPane = fx.titles })
+    fx.globals.PaperDollFrame = fx.doll
+    fx.model = mk.frame("ModelScene", { BackgroundTopLeft = mk.tex(), BackgroundTopRight = mk.tex(),
+        BackgroundBotLeft = mk.tex(), BackgroundBotRight = mk.tex(), BackgroundOverlay = mk.tex(),
+        ControlFrame = mk.frame("Frame") })
+    fx.globals.CharacterModelScene = fx.model
+    fx.levelText = mk.text()
+    fx.globals.CharacterLevelText = fx.levelText
+    fx.statsArt = { mk.tex(), mk.tex() }
+    fx.stats = mk.frame("Frame", { Border = fx.statsArt[1], ClassBackground = mk.tex(), ScrollBox = scrollBox("stats"),
+        ScrollBar = scrollBar() })
+    mk.art(fx.stats, { fx.statsArt[1], fx.statsArt[2], fx.stats.ClassBackground })
+    fx.rows.stats[1] = mk.frame("Frame", { Background = mk.tex(), Title = mk.text() })
+    fx.rows.stats[2] = mk.frame("Frame", { Background = mk.tex(), Label = mk.text(), Value = mk.text() })
+    fx.globals.CharacterStatsPaneScrollBox = fx.stats
+    fx.sideTabs = {}
+    for i = 1, 4 do
+        local frameArt = layer(mk.tex(), "BORDER")
+        local t = mk.button("CheckButton", { Icon = layer(mk.tex(), "BACKGROUND") }, {})
+        mk.art(t, { t.Icon, frameArt })
+        mk.w(t).GetChecked = function() return fx.sidebar == i end
+        fx.sideTabs[i] = { tab = t, art = frameArt }
+        fx.globals["PaperDollSidebarTab" .. i] = t
+    end
+    fx.sidebar = 1
+
+    -- The five list tabs.
+    local repBar, repBarBg = bar()
+    fx.repBar, fx.repBarBg = repBar, repBarBg
+    fx.repPane = sidePane({ StandingBar = (bar()), AtWarCheckbox = check(),
+        ViewRenownButton = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" }) })
+    listTab("ReputationFrame", "reputation", fx.repPane, "ReputationDetailFrame",
+        { Name = mk.text(), ReputationBar = repBar }, true)
+    fx.skillPane = sidePane({ RankBar = (bar()) })
+    listTab("SkillsFrame", "skills", fx.skillPane, "SkillDetailFrame", { Name = mk.text(), SkillsBar = (bar()) })
+    fx.tokenPane = sidePane({ InactiveCheckbox = check(), BackpackCheckbox = check() })
+    listTab("TokenFrame", "tokens", fx.tokenPane, "DetailFrame",
+        { Name = mk.text(), Count = mk.text(), CurrencyIcon = mk.tex(), WatchedCurrencyCheck = mk.tex() })
+    listTab("StatisticsFrame", "statistics", nil, nil, { Name = mk.text(), Value = mk.text() })
+    fx.pvpPane = sidePane()
+    fx.pvp = mk.frame("Frame", { SeasonTimerField = mk.text(), DetailFrame = fx.pvpPane,
+        MainInfoFrame = mk.frame("Frame", { CurrentSeasonField = mk.text(), CurrentRankField = mk.text(),
+            CurrentRankProgressField = mk.text(), Line = mk.tex() }) })
+    fx.globals.PVPRankFrame = fx.pvp
+
+    -- The inspect window (ButtonFrameTemplate) with its three side tabs.
+    fx.inspectTabs = { tab(true), tab(), tab() }
+    fx.inspect = mk.frame("Frame", {
+        NineSlice = mk.frame("Frame"), PortraitContainer = mk.frame("Frame"), Bg = mk.tex(),
+        TitleContainer = mk.frame("Frame", { TitleText = mk.text() }),
+        CloseButton = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" }),
+        Inset = mk.frame("Frame", { NineSlice = mk.frame("Frame"), Bg = mk.tex() }),
+        ModeTabs = mk.frame("Frame", { Tabs = fx.inspectTabs }), unit = "target", HookScript = false,
+    })
+    mk.w(fx.inspect).shown = false
+    fx.globals.InspectFrame = fx.inspect
+    fx.inspectDoll = mk.frame("Frame", { LevelTextWrapper = layout(),
+        ViewButton = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" }) })
+    fx.globals.InspectPaperDollFrame = fx.inspectDoll
+    fx.inspectModel = mk.frame("PlayerModel", { BackgroundTopLeft = mk.tex(), BackgroundOverlay = mk.tex() })
+    fx.globals.InspectModelFrame = fx.inspectModel
+    fx.globals.InspectModelFrameBorderTop = mk.tex()
+    fx.globals.InspectLevelText = mk.text()
+    fx.inspectSlots = {}
+    for i, name in ipairs({ "Head", "Chest" }) do
+        local id = ({ 1, 5 })[i]
+        local b = mk.button("ItemButton", { icon = mk.tex(), BorderFrame = mk.frame("Frame"), IconBorder = mk.tex() },
+            { "Normal" })
+        local w = mk.w(b)
+        w.name = "Inspect" .. name .. "Slot"
+        function w:GetID() return id end
+        fx.inspectSlots[name] = b
+        fx.globals[w.name] = b
+    end
+    fx.inspectPvp = mk.frame("Frame", { MainInfoFrame = mk.frame("Frame", { CurrentRankField = mk.text(), Line = mk.tex() }) })
+    fx.globals.InspectPVPFrame = fx.inspectPvp
+    fx.inspectGuild = mk.frame("Frame", { guildName = mk.text(), guildLevel = mk.text(), guildNumMembers = mk.text() })
+    fx.globals.InspectGuildFrame = fx.inspectGuild
+    return fx
+end
