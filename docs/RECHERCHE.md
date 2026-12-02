@@ -444,3 +444,43 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 - [ ] Englischer Client: „ilvl“ und „Durability“ im Kopf passen in die Leiste.
 - [ ] Mit Gamepad-Oberfläche (falls genutzt): Charakterfenster öffnen und durch die Plätze steuern, kein Fehler, kein „Aktion blockiert“ (siehe Annahme zu `SmartNavigation`).
 - [ ] Retail (falls gespielt): Fenster wie bisher mit Reitern am Fuß, kein Fehler.
+
+## Cooldown Manager und Swingtimer (02.12.2026): belegt und im Spiel prüfen
+
+**Belegt im Forever-Quelltext (`.refs/wow-ui-forever`)**
+- `Blizzard_SwingTimer.toc`: `AllowLoadGameType: camelot`, kein LoadOnDemand. Drei Rahmen (`SwingTimerMainHandFrame`, `…OffHandFrame`, `…RangedFrame`) aus `SwingTimerFrameTemplate`: `Background`, `Border` (Atlas nur im XML), `StatusBar` (Anker 5/4 nach innen) mit `Pip`, `TypeLabelShadow`, `TypeLabel`, `TimeLabel`.
+- `SwingTimerMixin:InitializeBarPresentation` (einmal im `OnLoad`): `TypeLabel:SetText(self.typeText)` (globaler String) und `SetStatusBarTexture(self.barTexture)`. Danach setzt Blizzard weder Text noch Textur der Beschriftung.
+- `ApplyRangePresentation` (bei jedem `ClearSwingTimer`, `ResetSwingTimer`, Reichweitenwechsel, Edit Mode): `SetAlpha` auf `Background`, `Border`, `StatusBar`; `SetTextColor` auf beide Texte. `OnUpdate` schreibt `TimeLabel:SetFormattedText("%.1f", remaining)` in jedem Bild eines laufenden Schlags.
+- Edit Mode (`EditModeSwingTimerSystemMixin`): `SetScale`, `SetAlpha`, `SetWidth`, `SetHeight` am Rahmen, `SetShown` an `TypeLabel`, `TypeLabelShadow`, `TimeLabel`. Ein System mit `systemIndex` 1–3; Einstellungen und Umrechnung aus `EditModeSettingDisplayInfo.lua` (Zeilen `[Enum.EditModeSystem.SwingTimer]`), Preset-Rohwerte aus `EditModePresetLayouts.lua` (Scale 5, Opacity 50, Width 213, Height 15, beide Häkchen 1, Visibility Always).
+- `SwingTimerDocumentation.lua`: `PLAYER_SWING(swingDuration, swingType)` ohne Geheim-Markierung, `Predicates = {}`.
+- `Blizzard_CooldownViewer`: Viewer = `EditModeCooldownViewerSystemTemplate` + `GridLayoutFrame`; `itemFramePool = CreateFramePool("FRAME", self, self.itemTemplate, …)`, die Elemente sind direkte Kinder des Viewers; `RefreshLayout` gibt alle frei und holt neue (bei `OnShow`, `SetIsEditing`, `OnCooldownDataChanged` mit anderer Anzahl). Vorlagen und Schlüssel der Elemente: `CooldownViewer.xml`. In `CooldownViewer.lua` setzt Blizzard an den Regionen nur: Symboldatei, `SetDesaturated`, `SetVertexColor` des Symbols, `SetSwipeColor`, `SetDrawSwipe`, Texte, `Show`/`Hide`/`SetShown`, `SetScale` des Elements, `SetCountdownFont` einmal im `OnLoad`. Kein `SetAlpha`, `SetTexCoord`, `SetFont`, `SetTextColor`, `SetStatusBarTexture`, `SetStatusBarColor`, `SetSwipeTexture` im Lua.
+- Signale: `EventRegistry:TriggerEvent("CooldownViewerSettings.OnDataChanged" | ".OnShow" | ".OnHide")`; die Viewer hören selbst auf `EditMode.RefreshCooldownViewer`.
+- Öffnen von Blizzards Einstellungen: `SlashCmdList.COOLDOWNMANAGER` (`SlashCommandRegistration.lua`, ruft `CooldownViewerSettings:TogglePanel()`), Befehl in `SLASH_COOLDOWNMANAGER1`.
+
+**Annahmen über Blizzards API (nicht belegt, im Spiel zu prüfen)**
+- `StatusBar:SetStatusBarTexture(datei)` behält das Textur-Objekt, an dem Blizzards `Pip` hängt (Swingtimer und Buff-Balken verankern ihn einmal im `OnLoad` an `GetStatusBarTexture()`).
+- `Texture:SetTexture(nil)` auf einer Atlas-Textur (`Background`, `Border`) zeigt nichts mehr, auch wenn Blizzard ihr Alpha setzt.
+- Eine zweite Maske (`AddMaskTexture`) wirkt zusammen mit Blizzards Maske; `CLAMPTOBLACKADDITIVE` schneidet wie bei den Meter-Symbolen.
+- `Cooldown:SetCountdownFont(name)` nimmt den Namen eines Font-Objekts eines Addons und folgt späteren Änderungen an diesem Objekt.
+- `Cooldown:SetSwipeTexture(datei)` ohne Farbe lässt Blizzards `SetSwipeColor` weiter wirken; `SetUseCircularEdge` gibt es in beiden Clients.
+- Die Elemente der Viewer und die Swingtimer-Rahmen sind nicht geschützt (kein sicheres Template im XML); der Skin prüft trotzdem `IsProtected` und lässt im Kampf die Finger davon.
+- `EDIT_MODE_LAYOUTS_UPDATED` nach `C_EditMode.SaveLayouts` für das System SwingTimer (wie beim Meter, Punkte 37–41 oben).
+- Rohwerte außerhalb von Blizzards Raster entstehen nicht (die Regler zählen vom Minimum in Blizzards Schritten).
+
+**Im Spiel prüfen (Forever)**
+- [ ] Laden ohne Lua-Fehler; `/console scriptErrors 1`; beide Skins stehen auf „Fenster und Skins“ → Blizzards Fenster → System; Seite „Abklingzeiten“ unter Boroframes.
+- [ ] Taint, das Wichtigste: mit beiden Skins an einen Kampf mit Abklingzeiten, Procs, Aufladungen und verfolgten Buffs führen, dazu `/console addonCombatRestrictionsForced 1`: kein „geheimer Wert … tainted by 'BoroUI'“, kein „Aktion blockiert“, die Anzeigen laufen weiter. Danach Edit Mode öffnen, eine Anzeige anklicken, Einstellungen ändern, speichern: kein Fehler.
+- [ ] Symbole eckig: Rahmengrafik weg, feiner dunkler Rand und Lichtkante rundum gleichmäßig (passt BoroUIs Radius zu Blizzards Maske?), Symbol sauber beschnitten.
+- [ ] Symbole rund: Kreis, runder Swipe, Rand als Kreis; Proc-Leuchten, GCD-Blitz und rote Reichweiten-Markierung bleiben erkennbar; Debuff-Rahmen und Pandemie-Rahmen der verfolgten Buffs stören nicht.
+- [ ] Zahl der Abklingzeit in BoroUIs Schrift, je Anzeige in der gewählten Größe; ändert sich mit der Einstellung ohne /reload; Stapel und Aufladungen ebenso.
+- [ ] Neue Elemente: Zauber in Blizzards Abklingzeiten-Einstellungen hinzufügen und entfernen, Spezialisierung wechseln, Anzeige mit „nur im Kampf“: jedes neue Symbol ist sofort (ein Bild später) im BoroUI-Look, keines bleibt in Blizzards Look stehen.
+- [ ] Buff-Balken: Bahn, Textur, Farbe; der Pip sitzt weiter am Ende der Füllung; Name leise links, Zeit rechts; „Icon only“/„Name only“ im Edit Mode.
+- [ ] Kacheln: „Edit Mode öffnen“ und „Blizzards Abklingzeiten-Einstellungen“ öffnen Blizzards Fenster, ohne Fehler, auch nach einem Kampf.
+- [ ] Swingtimer: im Edit Mode anhaken; drei Balken mit dunkler Bahn, Rand, Lichtkante, ohne Blizzards Rahmen und ohne den Schatten hinter der Beschriftung; der Pip sitzt am Ende der Füllung und läuft mit.
+- [ ] Swingtimer im Kampf: Balken füllt sich, Zeit läuft; außer Reichweite dimmt der ganze Balken samt Bahn, die Texte werden rot; nach dem Schlag bleibt Blizzards Rahmen weg (er kommt nicht über das Alpha zurück).
+- [ ] Swingtimer-Einstellungen: Textur, Farbe je Balken (auch eigene Farbe), Schrift, Größe, Kontur, Beschriftung und Zeit ein/aus wirken sofort.
+- [ ] Eigene Beschriftung: Text eintippen, er steht an der Stelle von Blizzards; leeren bringt Blizzards Text zurück; „Show Bar Title“ im Edit Mode aus blendet auch die eigene aus; lange Texte laufen nicht in die Zeit.
+- [ ] Blizzards Swingtimer-Zeilen: zeigen je Balken die Werte des aktiven Layouts wie Blizzards Dialog (Breite und Höhe als Zahl); mit Schalter an ändern Breite, Höhe, Skalierung, Deckkraft, Häkchen und Sichtbarkeit den Balken ohne /reload; gesperrt im Kampf, bei offenem Edit Mode, bei Modern/Classic; „Eigenes Layout anlegen“; `/boro swinglayout`.
+- [ ] Das Damage Meter wie zuvor: seine Zeilen auf der Meter-Seite lesen und schreiben (`/boro meterlayout`).
+- [ ] Retail (falls gespielt): kein Fehler, kein Swingtimer; der Bereich „Swingtimer“ sagt das; der Cooldown Manager im BoroUI-Look.
+
