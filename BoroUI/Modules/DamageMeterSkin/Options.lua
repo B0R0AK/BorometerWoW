@@ -104,20 +104,22 @@ end
 
 local function buildDetails(s, f)
     local UI = ns.UI
-    s.section("Details", "Der BoroUI-Skin in Details' eigener Skin-Liste")
+    -- The skin sits in Details' own skin choice ("BoroUI"); BoroUI changes no Details window on
+    -- its own. The button sets it for every window, on the click only, after combat.
+    s.section("Details", "Der Skin „BoroUI“ steht in Details' eigener Skin-Auswahl")
     local function run(fn)
         return function()
             if ns.DetailsSkin and Details then fn() else ns.Debug.Print(L("Details ist nicht geladen.")) end
         end
     end
-    s.action("BoroUI-Skin auf alle Details-Fenster", 280, "Setzt den Skin für jedes offene Details-Fenster",
+    s.action("BoroUI-Skin auf alle Details-Fenster anwenden", 320,
+        "Setzt den Skin für jedes Details-Fenster; Details stellt dabei das Aussehen des Fensters auf den Skin zurück",
         run(function() ns.DetailsSkin.ApplyToAll() end))
     s.action("Zwei gekoppelte Details-Fenster", 280, "Legt ein zweites Fenster an und hängt es an das erste",
         run(function() ns.DetailsSkin.CreateLinked() end))
-    s.row("Hintergrund", UI.Stepper(f, function() return ns.Config:Get("detailsskin").bgAlpha or 0 end,
-        function(v) ns.Config:Get("detailsskin").bgAlpha = v end, 0, 1, 0.05,
-        function(v) return v == 0 and L("Durchsichtig") or pct(v) end,
-        function() if ns.DetailsSkin then ns.DetailsSkin.ApplyLook() end end))
+    s.row("Hintergrund", UI.Stepper(f, function() return ns.Config:Get("detailsskin").ground or 0.92 end,
+        function(v) if ns.DetailsSkin then ns.DetailsSkin.SetGround(v) else ns.Config:Get("detailsskin").ground = v end end,
+        0, 1, 0.05, function(v) return v == 0 and L("Durchsichtig") or pct(v) end))
 end
 
 local function build()
@@ -128,7 +130,7 @@ local function build()
     local tiles
     if details then
         tiles = {
-            { "details", "Skin auf alle Details-Fenster", "Der BoroUI-Skin für jedes offene Details-Fenster",
+            { "details", "Skin auf alle Details-Fenster", "Der BoroUI-Skin für jedes Details-Fenster",
                 function() if ns.DetailsSkin and Details then ns.DetailsSkin.ApplyToAll() end end },
             { "linked", "Zwei Details-Fenster koppeln", "Ein zweites Fenster, an das erste gehängt",
                 function() if ns.DetailsSkin and Details then ns.DetailsSkin.CreateLinked() end end },

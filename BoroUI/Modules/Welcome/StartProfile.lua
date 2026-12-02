@@ -20,7 +20,7 @@ ns.StartProfile.data = {
         parts = { channel = "never", menu = "always", social = "never", tts = "never" },
         surface = "head",
     },
-    detailsskin = { version = 3 },
+    detailsskin = { version = 4 },
     dispellook = { style = "bordericon" },
     hide = { bagBar = true },
     holders = {

@@ -181,14 +181,11 @@ end
 
 ns.DetailsOptionsSkin.Warm, ns.DetailsOptionsSkin.SkinAll = warm, skinAll  -- tests
 
+-- Details builds the container at its start (startup.lua, one frame after PLAYER_LOGIN), before the
+-- options can open; the skin attaches to it then. No hook on Details' own functions (until
+-- 02.12.2026 a post-hook on Details.OpenOptionsWindow did this).
 Skin:Register("DetailsOptions", "Details", function()
     if attach() then return end
-    -- The container is built during Details' start; the options open through this function.
-    if Details and type(Details.OpenOptionsWindow) == "function" then
-        hooksecurefunc(Details, "OpenOptionsWindow", function()
-            if attach() then ns.Debug.Guard("Skin:DetailsOptions", skinAll) end
-        end)
-    end
-    ns.Events:Register("PLAYER_ENTERING_WORLD", ns.DetailsOptionsSkin, function() attach() end)
+    local function later() if not attach() and C_Timer and C_Timer.After then C_Timer.After(2, attach) end end
+    ns.Events:Register("PLAYER_ENTERING_WORLD", ns.DetailsOptionsSkin, later)
 end)
-

@@ -10,6 +10,9 @@ clone BigWigsMods BigWigs         # Timeline-Anbindung: Plugins/Timeline.lua, Pl
 clone TheMouseNest Baganator-Example-Skin   # offizielles Beispiel zur Skin-Schnittstelle von Baganator (regionType, tags)
 clone Adaptvx Waypoint-UI          # Waypoint UI (AdaptiveX): Rahmennamen und Aufbau für Skins/WaypointUI.lua
 clone marcusowensofficial-design ForeverDungeonJournal   # Dungeonjournal für WoW Forever: nur Aufbau und Rahmennamen lesen, nichts übernehmen
+# Details! Damage Meter: nur die Skin-Schnittstelle lesen (functions/skins.lua, ChangeSkin in
+# frames/window_main.lua, classes/include_instance.lua, functions/rowtexts.lua), nichts übernehmen.
+[ -d .refs/Details ] && git -C .refs/Details pull -q || git clone -q --depth 1 https://github.com/Tercioo/Details-Damage-Meter .refs/Details
 # Baganator, Auctionator, Chattynator, Platynator (plusmouse): die offiziellen Repos sind auf GitHub
 # nicht öffentlich erreichbar (Stand 02.12.2026). Gelesen wird ihr Aufbau aus den unveränderten
 # Kopien im UI-Paket MiliUI (nur diese Ordner, nichts daraus wird übernommen).

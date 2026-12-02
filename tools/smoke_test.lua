@@ -6719,58 +6719,168 @@ test("dispel border on every unit frame, edge width, preview sample", function()
     S.unitExists = savedExists
 end)
 
-test("Details: BoroUI skin through Details' own skin interface", function()
-    local installed, changed = {}, {}
-    local fill = S.newWidget()
-    local vc
-    function fill:SetVertexColor(r, g, b, a) vc = { r, g, b, a } end
-    function fill:GetVertexColor() return 1, 1, 1, 1 end
-    local grad
-    function fill:SetGradient(dir, c1, c2) grad = { dir, c1, c2 } end
-    local bf = CreateFrame("Frame")
-    bf.titleBar = CreateFrame("Frame")
-    local inst = { skin = "BoroUI", baseframe = bf, barras = { { textura = fill, statusbar = CreateFrame("StatusBar"),
-        lineText2 = CreateFrame("Frame"):CreateFontString() } }, IsEnabled = function() return true end,
-        ChangeSkin = function(self, name)
-            if self.skin ~= name then changed[#changed + 1] = name end  -- Details copies only on a switch
-            self.skin = name
-        end }
-    Details = {
-        skins = {}, tabela_instancias = {},
-        InstallSkin = function(self, name, t) installed[name] = t; self.skins[name] = t; return true end,
-        ListInstances = function() return ipairs({ inst }) end,
+-- Details (redesign 02.12.2026): replaces the test of the painting skin (post-hooks on row colours, frame
+-- art held at alpha 0, a card frame per window, a field written to take the skin anew). Stricter: Details
+-- and its windows are proxies that count every field written and every key read; the skin may only call
+-- Details' public methods, never hook, never write, never read a row or combat data.
+local function detailsStubs()
+    local D = ns.DetailsSkin
+    local media = {}
+    local writes, reads = 0, {}
+    local WIN_OK = { GetSkinTexture = true, ChangeSkin = true, IsStarted = true, IsEnabled = true, SetBackgroundAlpha = true }
+    local function window(file)
+        local st = { file = file, log = {} }
+        local m = {
+            GetSkinTexture = function() return st.file end,
+            ChangeSkin = function(_, name)
+                assert(not S.inCombat, "never in combat")
+                st.log[#st.log + 1] = name
+                st.file = name == D.NAME and D.FILE or "Interface\\AddOns\\Details\\images\\skins\\" .. name
+            end,
+            IsStarted = function() return true end,
+            IsEnabled = function() return true end,
+            SetBackgroundAlpha = function(_, a) assert(not S.inCombat, "never in combat") st.alpha = a end,
+        }
+        local w = setmetatable({}, { __index = function(_, k)
+            if not WIN_OK[k] then reads[#reads + 1] = "window." .. tostring(k) end
+            return m[k]
+        end, __newindex = function(_, k) writes = writes + 1 reads[#reads + 1] = "write window." .. tostring(k) end })
+        return w, st
+    end
+    local list, installed = {}, {}
+    local DET_OK = { InstallSkin = true, ListInstances = true, GetInstance = true }
+    local dm = {
+        InstallSkin = function(_, name, t) installed[name] = t return true end,
+        ListInstances = function() return ipairs(list) end,
     }
-    assert(ns.DetailsSkin.Install(), "installed")
-    local t = installed.BoroUI
-    assert(t and t.file and t.no_cache and t.instance_cprops.row_info.texture == "BoroUI Flach", "skin data")
-    assert(t.instance_cprops.titlebar_shown and t.instance_cprops.bg_alpha == 0, "title bar; BoroUI's card instead of Details' ground")
-    ns.DetailsSkin.ApplyToAll()
-    assert(changed[1] == "BoroUI", "every window takes the skin anew, also when it already had it")
-    -- The priest's white is mixed into comb as a metal gradient below the brightness cap.
-    fill:SetVertexColor(1, 1, 1, 1)
-    assert(grad and grad[1] == "VERTICAL", "metal gradient on the fill")
-    local function lumOf(c) local r, g, b = c.r or c[1], c.g or c[2], c.b or c[3] return 0.299 * r + 0.587 * g + 0.114 * b end
-    assert(lumOf(grad[2]) < 0.55, "white bar darkened")
-    -- Two linked windows: window 2 created, both skinned, damage and healing, grouped below.
-    local w2, grouped, shown = nil, nil, {}
+    local det = setmetatable({}, { __index = function(_, k)
+        if not DET_OK[k] then reads[#reads + 1] = "Details." .. tostring(k) end
+        return dm[k]
+    end, __newindex = function(_, k) writes = writes + 1 reads[#reads + 1] = "write Details." .. tostring(k) end })
+    local lsm = { Register = function(_, kind, key, path) media[kind .. ":" .. key] = path end }
+    return { D = D, media = media, window = window, list = list, installed = installed, det = det, lsm = lsm,
+        writes = function() return writes end, reads = reads }
+end
+
+test("Details: the skin goes into Details' skin choice, nothing is applied by itself", function()
+    local t = detailsStubs()
+    local D = t.D
+    local savedStub, savedLoaded = rawget(_G, "LibStub"), S.loaded
+    LibStub = function(name) if name == "LibSharedMedia-3.0" then return t.lsm end end
+    Details = t.det
+    local w1, s1 = t.window("Interface\\AddOns\\Details\\images\\skins\\elvui.blp")
+    t.list[1] = w1
+    ns.Config:Get("detailsskin").version = D.VERSION  -- not an update
+    local hooks = 0
+    local savedHook = hooksecurefunc
+    hooksecurefunc = function(...) hooks = hooks + 1 return savedHook(...) end
+    -- The options skin keeps its own (widget) hooks; it is tested on its own below.
+    local en = ns.Config:Get("skins").enabled
+    local savedOpt = en.DetailsOptions
+    en.DetailsOptions = false
+    S.loaded = { Details = true }
+    S.fire("ADDON_LOADED", "Details")
+    S.fire("PLAYER_ENTERING_WORLD")
+    S.runTimers()
+    en.DetailsOptions = savedOpt
+    hooksecurefunc = savedHook
+    local sk = t.installed[D.NAME]
+    assert(sk, "installed under its name")
+    assert(sk.file == D.FILE and sk.file:find("BoroUI\\Media\\details%-skin%.tga$") and sk.no_cache, "own skin file, not cached")
+    local cp = sk.instance_cprops
+    assert(cp.show_sidebars == false and cp.show_statusbar == false and cp.titlebar_shown, "no side bars, no status bar, a title bar")
+    assert(cp.titlebar_texture == "BoroUI Kopf" and t.media["statusbar:BoroUI Kopf"]:find("details%-head%.tga$"), "head texture in LibSharedMedia")
+    assert(cp.backdrop_texture == "BoroUI Fläche" and t.media["background:BoroUI Fläche"] == ns.Theme.bar, "flat ground")
+    assert(cp.bg_r == ns.Theme.color.comb2[1] and cp.bg_alpha == ns.Config:Get("detailsskin").ground, "ground in comb2")
+    assert(cp.attribute_text.text_face == "BoroUI Anton" and t.media["font:BoroUI Anton"] == ns.Theme.display, "title in Anton")
+    local ri = cp.row_info
+    assert(ri.texture == "BoroUI Flach" and t.media["statusbar:BoroUI Flach"] == ns.Theme.bar, "flat bar")
+    assert(ri.texture_class_colors and not ri.texture_background_class_color, "class colour on the fill, fixed lane")
+    local comb = ns.Theme.color.comb
+    assert(ri.fixed_texture_background_color[1] == comb[1] and ri.fixed_texture_background_color[4] == 1, "comb lane")
+    assert(ri.overlay_color[1] == comb[1] and math.abs(ri.overlay_color[4] - (1 - D.FILL)) < 1e-9, "comb overlay mixes the class colour")
+    assert(ri.texts[1].font.face == ns.Theme.bodyBold and ri.texts[2].font.face == ns.Theme.display, "name in the text face, numbers in Anton")
+    local gold = ns.Theme.color.gold
+    for i = 1, 4 do
+        local c = ri.texts[i].color.fixed
+        assert(not ri.texts[i].color.byClass and not (c[1] == gold[1] and c[2] == gold[2]), "no gold in the list " .. i)
+    end
+    assert(ri.icon_mask:find("maskrounded%.tga$") and ri.backdrop.color, "rounded icon mask; the row border keeps its keys")
+    assert(#s1.log == 0, "loading changes no window")
+    assert(hooks == 0, "no hook")
+    assert(t.writes() == 0 and #t.reads == 0, "public methods only: " .. table.concat(t.reads, ", "))
+    LibStub, S.loaded, Details = savedStub, savedLoaded, nil
+end)
+
+test("Details: apply on click and after combat; the update takes windows that carry the skin, once", function()
+    local t = detailsStubs()
+    local D = t.D
+    local savedStub = rawget(_G, "LibStub")
+    LibStub = function(name) if name == "LibSharedMedia-3.0" then return t.lsm end end
+    Details = t.det
+    local cfg = ns.Config:Get("detailsskin")
+    -- Update from the painting skin: Details has no windows yet, then two (one with the skin).
+    cfg.version = 3
+    assert(D.Install(), "installed")
+    D.Migrate()
+    assert(cfg.version == 3, "no windows yet: the update waits")
+    local w1, s1 = t.window(D.FILE)
+    local w2, s2 = t.window("Interface\\AddOns\\Details\\images\\skins\\elvui.blp")
+    t.list[1], t.list[2] = w1, w2
+    S.inCombat = true
+    D.Migrate()
+    assert(#s1.log == 0, "nothing in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(s1.log[1] == "Minimalistic" and s1.log[2] == D.NAME and #s1.log == 2, "the window with the skin takes the new version")
+    assert(#s2.log == 0, "other skins stay")
+    assert(cfg.version == D.VERSION, "once")
+    D.Migrate()
+    assert(#s1.log == 2, "not again")
+    -- The button: every window, after combat.
+    S.inCombat = true
+    assert(D.ApplyToAll())
+    assert(#s2.log == 0, "waits for the end of combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(s2.log[1] == D.NAME and #s2.log == 1, "a window with another skin switches once")
+    assert(s1.log[3] == "Minimalistic" and s1.log[4] == D.NAME, "a window with the skin takes it anew")
+    -- The ground: skin data and the windows with the skin, through Details' own setter.
+    s2.file = "other"
+    D.SetGround(0.5)
+    assert(s1.alpha == 0.5 and s2.alpha == nil, "only windows with the skin")
+    assert(t.installed[D.NAME].instance_cprops.bg_alpha == 0.5, "the skin carries it for the next switch")
+    D.SetGround(0.92)
+    assert(t.writes() == 0 and #t.reads == 0, "public methods only: " .. table.concat(t.reads, ", "))
+    -- Without Details nothing happens and nothing fails.
+    Details = nil
+    assert(D.Install() == false and D.ApplyToAll() == false and D.CreateLinked() == false, "no Details")
+    D.Migrate()
+    D.SetGround(0.8)
+    assert(cfg.ground == 0.8)
+    cfg.ground = 0.92
+    LibStub = savedStub
+end)
+
+test("Details: two linked windows with the skin", function()
+    local D = ns.DetailsSkin
+    local w2, grouped, shown, taken = nil, nil, {}, {}
     local function window(id)
-        return { meu_id = id, skin = "", barras = {}, IsEnabled = function() return true end,
-            ChangeSkin = function(self, name) self.skin = name end,
-            SetDisplay = function(self, seg, attr) shown[id] = attr end,
-            MakeInstanceGroup = function(self, sides) grouped = sides; return true end }
+        local file
+        return { GetId = function() return id end, IsEnabled = function() return true end,
+            GetSkinTexture = function() return file end,
+            ChangeSkin = function(_, name) taken[#taken + 1] = id .. name; file = name == D.NAME and D.FILE or nil end,
+            SetDisplay = function(_, seg, attr) assert(seg == 0) shown[id] = attr end,
+            MakeInstanceGroup = function(_, sides) grouped = sides return true end }
     end
     local w1 = window(1)
-    Details.GetInstance = function(_, id) return id == 1 and w1 or w2 end
-    Details.CreateInstance = function(_, flag) assert(flag == true) w2 = window(2) return w2 end
-    assert(ns.DetailsSkin.CreateLinked())
-    assert(w2 and w1.skin == "BoroUI" and w2.skin == "BoroUI", "both windows skinned")
+    Details = { InstallSkin = function() return true end, ListInstances = function() return ipairs({ w1, w2 }) end,
+        GetInstance = function(_, id) return id == 1 and w1 or w2 end,
+        CreateInstance = function(_, flag) assert(flag == true) w2 = window(2) return w2 end }
+    assert(D.CreateLinked())
+    assert(w2 and taken[1] == "1BoroUI" and taken[2] == "2BoroUI", "both windows skinned")
     assert(shown[1] == 1 and shown[2] == 2, "damage above, healing below")
     assert(grouped and grouped[4] == 1, "window 1 on top of window 2")
-    -- Windows with another skin keep Details' colours.
-    inst.skin = "Minimalistic"
-    grad = nil
-    fill:SetVertexColor(1, 1, 1, 1)
-    assert(vc[1] == 1 and grad == nil, "other skins untouched")
     Details = nil
 end)
 
