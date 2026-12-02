@@ -735,3 +735,45 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 10. Markierungen: dunkle Kästen ohne Goldrahmen, Symbole farbig; goldener Ring am Zeichen des Ziels (Reiter „Unit“) bzw. an gesetzten Weltmarkierungen; folgt Zielwechsel und Setzen innerhalb eines Bildes nach Klick oder Ereignis.
 11. Raid: Rollen- und Gruppenfilter grau statt gold, die Auswahl bleibt erkennbar.
 12. Verlassen-Knöpfe ruhig, Schrift lesbar, Hover sichtbar.
+
+## Handelsfenster, Rückfrage-Dialoge, Dungeon Journal (Forever) (02.12.2026): belegt und im Spiel prüfen
+
+Belegt aus Blizzards Quelltext (`.refs/wow-ui-forever`) und aus der öffentlichen Quelle von ForeverDungeonJournal 1.8.3:
+
+- `TradeFrame.xml`/`.lua` (Mainline, die Fassung von Forever): `TradeFrame_OnLoad` ruft `TradePlayerInputMoneyFrame:SetForbidden()`; der Annahme-Zustand ist `Show`/`Hide` von `TradeHighlightPlayer`, `TradeHighlightRecipient` und den beiden `…Enchant`.
+- `GameDialog.xml`, `StaticPopupTemplate`: `ResizeLayoutFrame` mit Kind `BG` (Texturen `Top`, `Bottom`), `ButtonContainer` und `ItemFrame` sind ebenfalls Layout-Rahmen; `StaticPopup_Show` setzt je Dialog Schriftobjekt des Untertexts, Atlas des Schließen-Knopfs und die Knöpfe neu, ruft `dialog:Show()` und danach `dialog:Resize()`.
+- `Backdrop.lua`: setzt Texturen, Koordinaten und Vertex-Farben der neun Teile, nie deren Alpha.
+- `Blizzard_EncounterJournal.toc`: keine Dateien für den Spieltyp von Forever.
+- ForeverDungeonJournal 1.8.3: Fenster `ForeverDungeonJournalFrame`, gebaut beim ersten Öffnen; Auswahl über `SetBackdropBorderColor`/`SetBackdropColor` (Ruherand höchstens 0,86, gewählt ab 0,9; Ruhefläche höchstens 0,19, gewählt ab 0,23; Menüs mit Alpha 0,98 bis 0,99, Flächen 0,90 bis 0,96); Modus-Reiter sind `UIPanelButton`s, der gewählte ist deaktiviert; keine Skin-Schnittstelle.
+
+### Offen / im Spiel prüfen
+
+Handelsfenster:
+- Öffnet das Fenster ohne Lua-Fehler und ohne „Aktion blockiert“, auch wenn der Handel im Kampf aufgeht? Gegenstand hineinlegen, Gold eintippen, annehmen, abbrechen.
+- Sind die drei Eingabefelder der Geldeingabe (`TradePlayerInputMoneyFrameGold/Silver/Copper`) verboten wie ihr Elternrahmen? Dann behalten sie Blizzards Feldgrafik (Annahme: `IsForbidden` der Kinder meldet das; BoroUI liest den Elternrahmen nie).
+- Annahme: Die Namen lassen sich einmalig neu verankern, Blizzard setzt die Anker später nicht zurück. Sitzen beide Namen im Band über ihrer Spalte, auch bei langen Namen?
+- Liegt der grüne Schleier über den Plätzen und unter den Symbolen so, dass „angenommen“ auf beiden Seiten klar zu sehen ist, auch am Verzauberungsplatz? (Zeichenreihenfolge des Kindrahmens im Highlight-Rahmen.)
+- Nimmt die Flipbook-Textur des „geändert“-Leuchtens die Bernstein-Tönung an, und bleibt die Animation sichtbar?
+- Sitzen Trennlinie (x = 171) und die Linien unter „Wird nicht gehandelt“ (y = -372) richtig, auch bei anderer UI-Skalierung?
+
+Rückfrage-Dialoge:
+- Löschen eines Gegenstands (mit Eintippen), Verlassen der Gruppe, Abmelden mit Countdown, Geld teilen, Handel bestätigen, Dialog im Kampf: kein Lua-Fehler, kein „Aktion blockiert“, Knöpfe lösen aus.
+- Annahme: `OnShow` des eigenen Kindes von `BG` läuft in Blizzards `Show`, also vor `Resize`; dann misst Blizzard den Text schon in BoroUIs Schrift. Passt die Höhe des Dialogs zum Text, auch bei langem Text und bei Untertext?
+- Annahme: Regionen und ein Kind auf `BG` gehen nicht in die Größenberechnung des Dialogs ein. Ändert sich Breite oder Höhe gegenüber dem ungeskinnten Dialog?
+- Annahme: Die Alpha 0 auf den Zustandstexturen der Knöpfe und des Schließen-Knopfs übersteht Blizzards `SetNormalAtlas`/`SetNormalTexture` je Dialog. Blitzt rote Grafik auf, bevor der zweite Malgang einen Frame später kommt?
+- Folgt die Schrift der Einstellung „Textgröße“ des Clients (gelesen wird die Größe aus `UserScaledFontGameHighlight`)?
+- Bleibt der goldene erste Knopf grau, solange Blizzard ihn sperrt (Verzögerung, leeres Eingabefeld)?
+- Der Schließen-Knopf zeigt in beiden Fassungen (verbergen, minimieren) dasselbe Kreuz.
+- Bewusst nicht angefasst und daher in Blizzards Optik: Warnsymbol, Geldanzeige, Fortschrittsbalken, Spinner, eingesetzte Rahmen.
+
+Dungeon Journal (Forever):
+- Welche Version läuft im Spiel? Der Skin ist gegen 1.8.3 gelesen; neuere Seiten (Export, Meldung, Filter) laufen über dieselben Regeln, sind aber ungeprüft.
+- Annahme: Die Alpha 0 auf den Backdrop-Teilen hält, wenn das Addon `SetBackdrop` erneut aufruft (gleiche Texturobjekte). Taucht nach Seitenwechseln die braune Fläche wieder auf?
+- Stimmen die Schwellen für „gewählt“ (Rand ab 0,9, Fläche ab 0,21) auf allen Seiten: Fraktion, Sprache, Listenzeilen, Reiter?
+- Der goldene Rand unter der Maus kann bei Knöpfen (nicht bei Kacheln) bis zum nächsten Malen als Auswahl gelesen werden. Stört das?
+- Seitenwechsel über Tastatur, Mausrad oder Slash-Befehl bei offenem Fenster werden erst beim nächsten Klick über dem Fenster nachgemalt. Reicht das, oder braucht es ein weiteres Signal?
+- Schriften: Getauscht wird nur über Blizzards lateinischen Schriften und nur bei Text ohne kyrillische oder asiatische Zeichen. Bleibt Text in anderen Sprachen lesbar und unverändert?
+- Erkennt der Skin Schließen-Knopf (Atlas mit „redbutton“) und Größengriff (kleiner Knopf ohne Text direkt im Fenster)? Funktionieren Ziehen und Größe ändern weiter?
+- Schmale Laufleiste: Daumen 6 breit, Pfeile leise; läuft das Rollen wie vorher?
+- Liegt BoroUIs Karte unter dem Inhalt (Ebene des Fensters minus 1) und greift die Fenster-Einstellung (Deckkraft, Titelschrift) für den Eintrag „ForeverDungeonJournal“?
+- Gibt es in Forever doch ein Abenteuerführer-Fenster von Blizzard (`EncounterJournal`)? Nach der TOC nein; falls doch, ist es ungeskinnt.
