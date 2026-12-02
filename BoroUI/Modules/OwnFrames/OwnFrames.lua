@@ -154,12 +154,14 @@ end
 local function remerge() wipe(merged) end
 
 local frames = {}
+local syncThreatEvents  -- below, with Apply
 local preview = false  -- preview mode (M.SetPreview, below)
 local plain = ns.IsPlain
 
 -- "dark": dark tiles with the missing health in the lane's colour (healer template, 02.12.2026).
 local FIXED = { jade = C.pos, gold = C.gold, frost = C.info, crimson = C.neg, smoke = Theme.seriesRest, dark = C.ridge }
 M.FIXED = FIXED
+local CLASS_RGB = {}
 local function healthColor(unit)
     local mode = colorMode()
     if mode == "fixed" then return FIXED[cfg().fixedColor] or C.pos end
@@ -167,8 +169,17 @@ local function healthColor(unit)
         local isPlayer = UnitIsPlayer(unit)
         if plain(isPlayer) and isPlayer then
             local _, class = UnitClass(unit)
-            local c = plain(class) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-            if c then return { c.r, c.g, c.b } end
+            if plain(class) and class then
+                -- One table per class (code review 02.12.2026: a new one on every full update).
+                local t = CLASS_RGB[class]
+                if t then return t end
+                local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+                if c then
+                    t = { c.r, c.g, c.b }
+                    CLASS_RGB[class] = t
+                    return t
+                end
+            end
         end
     end
     local r = UnitReaction(unit, "player")
@@ -178,6 +189,8 @@ local function healthColor(unit)
     end
     return Theme.seriesRest
 end
+
+M._healthColor = healthColor  -- tests
 
 local POWER = { MANA = { 0.27, 0.50, 0.92 }, RAGE = { 0.80, 0.27, 0.22 }, ENERGY = { 0.90, 0.78, 0.35 },
     FOCUS = { 0.85, 0.52, 0.25 }, RUNIC_POWER = { 0.30, 0.72, 0.88 } }
@@ -262,9 +275,11 @@ local function updateHealth(f)
     local mode = M.FrameConfig(f.key).text or cfg().text
     local text = ""
     if mode ~= "none" then
-        local pct = CurveConstants and CurveConstants.ScaleTo100 and UnitHealthPercent
+        -- Only what the mode shows (code review 02.12.2026: both were read on every health event).
+        local wantPct, wantValue = mode == "percent" or mode == "both", mode == "value" or mode == "both"
+        local pct = wantPct and CurveConstants and CurveConstants.ScaleTo100 and UnitHealthPercent
             and UnitHealthPercent(u, true, CurveConstants.ScaleTo100)
-        local value = AbbreviateLargeNumbers and AbbreviateLargeNumbers(UnitHealth(u))
+        local value = wantValue and AbbreviateLargeNumbers and AbbreviateLargeNumbers(UnitHealth(u))
         if mode == "percent" and pct then
             text = string.format("%.0f\194\160%%", pct)
         elseif mode == "value" and value then
@@ -1009,6 +1024,10 @@ end
 M.WatchUnit = watchUnit
 
 local function onEvent(self, event)
+    -- A hidden frame does no work (code review 02.12.2026): every frame updates in full when it
+    -- shows again (OnShow -> updateAll, also for frames the unit watch, a state driver, the
+    -- preview or a raid header shows), so nothing is lost while it is hidden.
+    if not self:IsVisible() then return end
     if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then updateHealth(self)
     -- Prediction events only touch the prediction bars (they come often in groups).
     elseif event == "UNIT_HEAL_PREDICTION" or event == "UNIT_ABSORB_AMOUNT_CHANGED"
@@ -1133,8 +1152,33 @@ end
 
 M._disableBlizzard = disableBlizzard  -- for tests
 
+-- Threat changes come often in combat (every mob, every update): gathered into one pass per
+-- 0.1 s over the shown frames. Registered only while the threat edge is on (code review
+-- 02.12.2026); switching it off clears the edges through Apply's updateAll.
+local threatPending, threatOn = false, false
+local function threatPass()
+    threatPending = false
+    for _, f in pairs(frames) do if f:IsShown() then updateThreat(f) end end
+end
+local function queueThreat()
+    if threatPending then return end
+    threatPending = true
+    C_Timer.After(0.1, threatPass)
+end
+local THREAT_EVENTS = { "UNIT_THREAT_SITUATION_UPDATE", "UNIT_THREAT_LIST_UPDATE", "PLAYER_REGEN_ENABLED" }
+syncThreatEvents = function()
+    local on = next(frames) ~= nil and cfg().threat ~= false
+    if on == threatOn then return end
+    threatOn = on
+    for _, e in ipairs(THREAT_EVENTS) do
+        if on then ns.Events:Register(e, M, queueThreat) else ns.Events:Unregister(e, M) end
+    end
+end
+M._syncThreatEvents = function() syncThreatEvents() end  -- tests
+
 function M:Apply()
     remerge()
+    syncThreatEvents()
     ns.Combat:Defer(function()
         -- Raid headers first: they size their members, the layouts below read those sizes.
         if M.Raid then M.Raid.Layout() end
@@ -1253,9 +1297,10 @@ function M:OnEnable()
         if frames.tot then updateAll(frames.tot) end
     end)
     ns.Events:Register("PLAYER_FOCUS_CHANGED", self, function() if frames.focus then updateAll(frames.focus) end end)
-    ns.Events:Register("UNIT_TARGET", self, function(_, _, unit)
-        if unit == "target" and frames.tot then updateAll(frames.tot) end
-    end)
+    -- The target's target changed: only for the unit "target", filtered by the client on the
+    -- frame itself (code review 02.12.2026: a global UNIT_TARGET came for every unit in a raid).
+    -- onEvent sends it to updateAll.
+    if frames.tot then frames.tot:RegisterUnitEvent("UNIT_TARGET", "target") end
     ns.Events:Register("PLAYER_ENTERING_WORLD", self, function() for _, f in pairs(frames) do updateAll(f) end end)
     -- Roster and boss changes come in bursts: one pass per burst (performance review 01.12.2026).
     local pendingGroup = {}
@@ -1271,21 +1316,7 @@ function M:OnEnable()
     -- Raid members too: a token can stay while the player behind it changes.
     ns.Events:Register("GROUP_ROSTER_UPDATE", self, function() queueGroup("^party") queueGroup("^raid") end)
     ns.Events:Register("INSTANCE_ENCOUNTER_ENGAGE_UNIT", self, function() queueGroup("^boss") end)
-    -- Threat changes come often in combat (every mob, every update): gathered into one pass per
-    -- 0.1 s over the shown frames.
-    local pending = false
-    local function threatPass()
-        pending = false
-        for _, f in pairs(frames) do if f:IsShown() then updateThreat(f) end end
-    end
-    local function queueThreat()
-        if pending then return end
-        pending = true
-        C_Timer.After(0.1, threatPass)
-    end
-    ns.Events:Register("UNIT_THREAT_SITUATION_UPDATE", self, queueThreat)
-    ns.Events:Register("UNIT_THREAT_LIST_UPDATE", self, queueThreat)
-    ns.Events:Register("PLAYER_REGEN_ENABLED", self, queueThreat)
+    syncThreatEvents()
     -- The target of target has no unit events of its own: a light poll, only while it shows. Each
     -- tick only health and power; the full update (name, portrait, auras) when the unit changes:
     -- a plain GUID compared, a secret one every fourth tick (performance review 01.12.2026).

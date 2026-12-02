@@ -4182,6 +4182,9 @@ test("unit frames phase A: offline clears on reconnect, group aura size live, ti
     local f = OF.GetFrame("party1")
     local before = S.unitExists
     S.unitExists = { party1 = true }
+    -- A member that exists shows (its state driver); hidden frames skip their events.
+    local wasShown = f.shown
+    f.shown = true
     S.online = false
     f:GetScript("OnEvent")(f, "UNIT_CONNECTION", "party1")
     assert(f.hpText:GetText() == ns.L("Offline"), "offline shown")
@@ -4190,6 +4193,7 @@ test("unit frames phase A: offline clears on reconnect, group aura size live, ti
     assert(f.hpText:GetText() ~= ns.L("Offline"), "offline gone after reconnecting")
     assert(f:GetAlpha() == 1, "not faded")
     S.unitExists = before
+    f.shown = wasShown
     -- Group aura size and remaining time follow the setting without /reload.
     local d = ns.Config:Get("groupdebuffs")
     local size, timer = d.size, d.timer
@@ -4209,6 +4213,75 @@ test("unit frames phase A: offline clears on reconnect, group aura size live, ti
     OF.ReportBuffs()
     p.elements, p.bufftint = nil, nil
     OF:Apply()
+end)
+
+-- Code review 02.12.2026: hidden frames skip their events, the target's target event only for
+-- "target", threat events only while the edge is on, health text reads only what it shows, one
+-- class colour table per class.
+test("own unit frames: quiet when hidden, filtered events, cached class colour", function()
+    local OF = ns.OwnFramesModule
+    local o = ns.Config:Get("ownframes")
+    local t = BorometerUnit_target
+    local before = S.unitExists
+    S.unitExists = { target = true }
+    local wasShown = t.shown
+    t.shown = false
+    t.hpText:SetText("alt")
+    t:GetScript("OnEvent")(t, "UNIT_HEALTH", "target")
+    assert(t.hpText:GetText() == "alt", "hidden frame: event skipped")
+    t:Show()
+    assert(t.hpText:GetText() ~= "alt", "shown again: full update")
+    -- The target of target listens to UNIT_TARGET of "target" only, on its own frame.
+    local tot = BorometerUnit_tot
+    assert(tot.unitEvents.UNIT_TARGET and tot.unitEvents.UNIT_TARGET[1] == "target", "UNIT_TARGET filtered to target")
+    -- Health text: only what the mode shows is read.
+    local pctCalls, absCalls = 0, 0
+    local oldPct, oldAbbr = UnitHealthPercent, AbbreviateLargeNumbers
+    UnitHealthPercent = function(...) pctCalls = pctCalls + 1 return oldPct(...) end
+    AbbreviateLargeNumbers = function(...) absCalls = absCalls + 1 return oldAbbr(...) end
+    local ft = OF.FrameConfig("target")
+    ft.text = "value"
+    t:GetScript("OnEvent")(t, "UNIT_HEALTH", "target")
+    assert(pctCalls == 0 and absCalls == 1, "value mode: no percent")
+    ft.text = "percent"
+    pctCalls, absCalls = 0, 0
+    t:GetScript("OnEvent")(t, "UNIT_HEALTH", "target")
+    assert(pctCalls == 1 and absCalls == 0, "percent mode: no value")
+    ft.text = "both"
+    pctCalls, absCalls = 0, 0
+    t:GetScript("OnEvent")(t, "UNIT_HEALTH", "target")
+    assert(pctCalls == 1 and absCalls == 1, "both: both")
+    ft.text = nil
+    UnitHealthPercent, AbbreviateLargeNumbers = oldPct, oldAbbr
+    -- Threat events only while the edge is on.
+    local function queued()
+        local n = #S.timers
+        S.fire("UNIT_THREAT_SITUATION_UPDATE", "player")
+        local q = #S.timers > n
+        S.runTimers()
+        return q
+    end
+    S.runTimers()
+    assert(queued(), "threat on: a pass is queued")
+    o.threat = false
+    OF:Apply()
+    ns.Events:Flush()
+    assert(not queued(), "threat off: no pass")
+    o.threat = true
+    OF:Apply()
+    assert(queued(), "on again: queued")
+    -- Class colour: one table per class, a secret class not compared.
+    local oldIsPlayer, oldClass, oldMode = UnitIsPlayer, UnitClass, o.colorMode
+    UnitIsPlayer = function() return true end
+    UnitClass = function() return "Warrior", "WARRIOR" end
+    o.colorMode = "class"
+    local c1, c2 = OF._healthColor("target"), OF._healthColor("target")
+    assert(c1 == c2 and c1[1] == RAID_CLASS_COLORS.WARRIOR.r, "class colour cached")
+    UnitClass = function() return "Warrior", S.secret("class") end
+    assert(OF._healthColor("target") ~= c1, "secret class: no class colour")
+    UnitIsPlayer, UnitClass, o.colorMode = oldIsPlayer, oldClass, oldMode
+    t.shown = wasShown
+    S.unitExists = before
 end)
 
 test("unit frames phase A: plain test before compare, dispel colours without DebuffTypeColor, only-lists by side", function()
@@ -4280,6 +4353,9 @@ test("unit frames phase A: tooltip, dead and ghost, status symbols, target and h
     local p = OF.GetFrame("party1")
     local before = S.unitExists
     S.unitExists = { party1 = true, target = true }
+    -- A member that exists shows (its state driver); hidden frames skip their events.
+    local pShown = p.shown
+    p.shown = true
     S.dead = true
     p:GetScript("OnEvent")(p, "UNIT_HEALTH", "party1")
     assert(p.hpText:GetText() == ns.L("Tot"), "dead")
@@ -4291,6 +4367,7 @@ test("unit frames phase A: tooltip, dead and ghost, status symbols, target and h
     p:GetScript("OnEvent")(p, "UNIT_HEALTH", "party1")
     assert(p.hpText:GetText() ~= ns.L("Tot"), "secret death not compared")
     S.dead = nil
+    p.shown = pShown
     -- Status symbol: summon first, then resurrection, then phase; secret booleans to the engine.
     C_IncomingSummon = { HasIncomingSummon = function() return true end, IncomingSummonStatus = function() return 2 end }
     Enum.SummonStatus = Enum.SummonStatus or { None = 0, Pending = 1, Accepted = 2, Declined = 3 }
