@@ -2531,6 +2531,14 @@ test("Minimap: page on the sheet, head with switch and tiles, areas by part of t
     hit = hitOn("minimap", "Dimmed")
     St:GoTo(hit)
     assert(f.area == "zoom", "search opened zoom and visibility")
+    -- The card's surface and rim with the shape, the state edge and the outline with the header.
+    for text, area in pairs({ Surface = "shape", Border = "shape", ["State edge"] = "head",
+        ["Outline of the texts"] = "head" }) do
+        hit = hitOn("minimap", text)
+        assert(hit, "found: " .. text)
+        St:GoTo(hit)
+        assert(f.area == area, text .. " in " .. area)
+    end
     -- Right click "Alle Einstellungen" on the map's mover.
     assert(St.AreaOf("minimap", "Minimap") == "shape")
     St:Open("minimap", St.AreaOf("minimap", "Minimap"))
@@ -3519,7 +3527,7 @@ test("minimap options: wide shape crops via mask and hit rect, switches hide and
         o.zoneAlign = "side"
         mm:Apply()
     else
-        assert(sel.points[1][2] == (mm.head or mm.border) and sel.points[2][2] == mm.border, "Edit Mode box on our card")
+        assert(sel.points[1][2] == mm.card and sel.points[2][2] == mm.card, "Edit Mode box on our card")
         assert(insets[1] == 40 and insets[2] == -20 and insets[3] == -40 and insets[4] == 200, "clamp follows the box")
     end
     o.shape = "square"
@@ -7548,6 +7556,192 @@ test("minimap redesign: 2:1 and 21:9 shapes, accent line, zone name fits, map sc
         MinimapZoneText.GetStringWidth, MinimapZoneText.GetWidth, MinimapZoneText.GetUnboundedStringWidth = gw, nil, gu
     end
     if created then MinimapZoneText = nil end
+    mm:Apply()
+end)
+
+test("minimap card: every shape keeps mask, rim and edge; surfaces, corners, migration", function()
+    local o = ns.Config:Get("minimap")
+    local mm = ns:GetModule("Minimap")
+    local ML = ns.MinimapLook
+    -- Every shape: its mask, the rim around the visible band, the map's edge on the rim, the card's
+    -- box over rim and head band, the head band inset by the rim.
+    for _, key in ipairs({ "square", "43", "169", "21", "219" }) do
+        o.shape = key
+        mm:Apply()
+        assert(Minimap.mask == ns.Theme.minimapShape[key].mask, key .. ": mask")
+        local bp = mm.border.points
+        assert(bp and bp[1][2] == Minimap and bp[1][1] == "TOPLEFT" and bp[2][1] == "BOTTOMRIGHT", key .. ": rim on the map")
+        local ep = mm.mapEdge.fill.points
+        assert(ep[1][2] == mm.border and ep[1][4] == 2 and ep[2][4] == -2, key .. ": edge one pixel outside the map")
+        assert(mm.mapEdge.ring and #mm.mapEdge.ring == 4, key .. ": dark hairline around the map")
+        local hp = mm.head.points
+        assert(hp[1][2] == mm.border and hp[1][4] == 3 and hp[1][5] == -2, key .. ": band inset by the rim, seam above the map")
+        local cp = mm.card.points
+        assert(cp[1][2] == mm.head and cp[2][2] == mm.border, key .. ": card spans band and map")
+    end
+    o.shape = "square"
+    -- Corners follow the rim (a square map fits a rounded corner only from 3 px).
+    assert(ML.Radius(3) == 9 and ML.Radius(2) == 6 and ML.Radius(1) == 0 and ML.Radius(0) == 0)
+    -- Surfaces.
+    o.surface = "card"
+    mm:Apply()
+    local card = mm.cardPlate
+    assert(card and card.fill.shown ~= false and card.lit.shown ~= false, "card with light edge")
+    assert(card.fill.slice, "rim 3: rounded card")
+    assert(mm.step.fill.shown ~= false, "band step in the card")
+    assert(mm.mapEdge.fill.alpha ~= 0, "pitch under the map")
+    o.headStyle = "flat"
+    mm:Apply()
+    assert(mm.step.fill.shown == false, "flat: no step")
+    o.headStyle = "band"
+    o.surface = "glass"
+    mm:Apply()
+    assert(mm.cardPlate.fill.shown ~= false and mm.cardPlate.lit.shown == false, "glass: no light edge")
+    o.surface = "head"
+    mm:Apply()
+    assert(not mm.cardPlate and card.fill.shown == false, "head: no card")
+    assert(mm.headPlate and mm.headPlate.fill.shown ~= false, "head: the band's own plate")
+    local hfp = mm.headPlate.fill.points
+    assert(hfp[1][2] == mm.head and hfp[1][4] == -3 and hfp[1][5] == 3, "head plate as wide as the card")
+    assert(mm.step.fill.shown == false, "head: no step")
+    o.surface = "none"
+    mm:Apply()
+    assert(not mm.cardPlate and not mm.headPlate and mm.mapEdge.fill.alpha == 0, "none: no surface")
+    assert(mm.mapEdge.ring[1].shown ~= false, "none: the map's edge stays")
+    o.surface = "card"
+    -- A thinner rim: square corners, the edge and the band follow.
+    o.rim = 1
+    mm:Apply()
+    assert(not mm.cardPlate.fill.slice, "rim 1: square card")
+    assert(mm.mapEdge.fill.points[1][4] == 0 and mm.head.points[1][4] == 1, "edge and band follow the rim")
+    if ns.MinimapTakeover:Active() then
+        local holder = ns.MinimapTakeover:Holder()
+        assert(holder.w == (o.mapSize or 220) + 2, "holder as wide as map and rim")
+    end
+    o.rim = 3
+    mm:Apply()
+    -- Outline of the texts from the shared list; over the world the default gets a stronger edge.
+    MinimapZoneText = MinimapZoneText or CreateFrame("Frame"):CreateFontString()
+    o.textEdge = "thick"
+    mm:Apply()
+    assert(MinimapZoneText.font[3] == "THICKOUTLINE", "zone name: chosen outline")
+    o.textEdge = "all"
+    o.surface = "none"
+    mm:Apply()
+    assert(MinimapZoneText.shadow[1] == 2, "over the world: thick shadow")
+    o.surface = "card"
+    mm:Apply()
+    assert(MinimapZoneText.shadow[1] == 1, "on the band: thin shadow")
+    -- Migration of saved profiles: PvP-coloured name and gold line become light ink and zone edge,
+    -- the old see-through head style the glass surface.
+    o.lookV, o.zoneColor, o.accentLine, o.headStyle = nil, "pvp", "gold", "glass"
+    mm:Apply()
+    assert(o.zoneColor == "text" and o.accentLine == "zone" and o.surface == "glass" and o.headStyle == "band", "migrated")
+    o.zoneColor = "pvp"
+    mm:Apply()
+    assert(o.zoneColor == "pvp", "migrated once, a later choice stays")
+    o.zoneColor, o.surface = "text", "card"
+    mm:Apply()
+end)
+
+test("minimap card: buttons in equal boxes with hover, zone edge, mail badge, tray flush at the card", function()
+    local o = ns.Config:Get("minimap")
+    local mm = ns:GetModule("Minimap")
+    local ML = ns.MinimapLook
+    local tracking = CreateFrame("Frame", nil, MinimapCluster)
+    tracking:SetSize(17, 17)
+    tracking.Button = CreateFrame("Button", nil, tracking)
+    local oldT = MinimapCluster.Tracking
+    MinimapCluster.Tracking = tracking
+    local cal = GameTimeFrame or CreateFrame("Button", "GameTimeFrame")
+    cal:SetSize(19, 18)
+    cal:Show()
+    local comp = AddonCompartmentFrame or CreateFrame("Button", "AddonCompartmentFrame")
+    comp:SetSize(23, 22)
+    comp:Show()
+    mm:Apply()
+    local size = ML.SlotSize()
+    for _, b in ipairs({ tracking, cal, comp }) do
+        local s = ML.slots[b]
+        assert(s and s.box.w == size and s.box.h == size, "a box of the same size")
+        local long = math.max(b.w, b.h)
+        assert(math.abs(b.scale * long - (size - 4)) < 1e-6, "button fills its box")
+        assert(b.points[1][1] == "CENTER" and b.points[1][2] == s.box, "button centred in its box")
+    end
+    assert(ML.slots[cal].box.points[1][2] == mm.head, "calendar at the band's far end")
+    assert(ML.slots[comp].box.points[1][2] == ML.slots[cal].box, "compartment beside it")
+    -- Quiet at rest, clear under the pointer; Retail's tracking button inside the frame counts.
+    local p = ML.slots[cal].plate
+    assert(p.fill.shown ~= false and p.ring[1].shown == false, "plate at rest, no ring")
+    S.fireHooks(cal, "OnEnter")
+    assert(p.ring[1].shown ~= false, "hover ring")
+    S.fireHooks(cal, "OnLeave")
+    assert(p.ring[1].shown == false, "ring gone again")
+    o.headButtons = "plain"
+    mm:Apply()
+    local tp = ML.slots[tracking].plate
+    assert(tp.fill.shown == false, "plain: no plate at rest")
+    S.fireHooks(tracking.Button, "OnEnter")
+    assert(tp.fill.shown ~= false and tp.ring[1].shown ~= false, "plain: plate under the pointer")
+    S.fireHooks(tracking.Button, "OnLeave")
+    assert(tp.fill.shown == false, "plain: gone again")
+    o.headButtons = "plates"
+    o.headItemScale = 1.5
+    mm:Apply()
+    assert(ML.slots[cal].box.w == math.floor(20 * 1.5 + 0.5), "box follows the size setting")
+    o.headItemScale = 1
+    mm:Apply()
+    -- Zoom pair on one plate.
+    if Minimap.ZoomIn and Minimap.ZoomOut then
+        assert(mm.zoomPill and mm.zoomPill.points[1][2] == Minimap.ZoomIn, "zoom on one plate")
+        assert(Minimap.ZoomOut.scale == size / 17, "zoom as big as the boxes")
+    end
+    -- The state edge at the zone name, coloured by the kind of zone.
+    local oldPvp = GetZonePVPInfo
+    GetZonePVPInfo = function() return "friendly" end
+    o.accentLine = "zone"
+    mm:Apply()
+    assert(mm.accent.shown ~= false and mm.accent.vcolor[2] == 1, "zone edge in the zone's colour")
+    assert(mm.accent.points[1][2] == MinimapCluster.ZoneTextButton and mm.accent.w == 2, "edge at the name's side")
+    o.zoneAlign = "center"
+    mm:Apply()
+    assert(mm.accent.w == 18 and mm.accent.points[1][1] == "BOTTOM", "centred name: short line under it")
+    o.zoneAlign = "side"
+    o.accentLine = "none"
+    mm:Apply()
+    assert(mm.accent.shown == false, "no edge")
+    o.accentLine = "zone"
+    o.zoneColor = "tint"
+    MinimapZoneText = MinimapZoneText or CreateFrame("Frame"):CreateFontString()
+    mm:Apply()
+    local tc, ink = MinimapZoneText.tc, ns.Theme.color.text
+    assert(tc and tc[2] > ink[2] and tc[1] < ink[1], "tinted toward the zone's colour")
+    o.zoneColor = "text"
+    mm:Apply()
+    GetZonePVPInfo = oldPvp
+    -- Mail: a quiet badge while Blizzard shows the symbol.
+    local ind = CreateFrame("Frame", nil, MinimapCluster)
+    ind.MailFrame = CreateFrame("Frame", nil, ind)
+    ind.MailFrame:Hide()
+    local oldInd = MinimapCluster.IndicatorFrame
+    MinimapCluster.IndicatorFrame = ind
+    mm:Apply()
+    assert(mm.badge and not mm.badge.shown, "no mail, no badge")
+    ind.MailFrame:Show()
+    assert(mm.badge.shown, "mail: badge")
+    ind.MailFrame:Hide()
+    assert(not mm.badge.shown, "badge gone with the mail")
+    MinimapCluster.IndicatorFrame = oldInd
+    -- The tray opens flush at the card's side, top edges level.
+    local tray = BorometerAddonTray
+    if tray then
+        if tray.shown then tray:Hide() end
+        ns.MinimapTray:Toggle()
+        local tp1 = tray.points[1]
+        assert(tp1[2] == mm.card and tp1[1]:find("^TOP") and tp1[5] == 0, "tray flush at the card")
+        tray:Hide()
+    end
+    MinimapCluster.Tracking = oldT
     mm:Apply()
 end)
 

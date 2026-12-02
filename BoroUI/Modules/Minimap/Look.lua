@@ -170,6 +170,7 @@ function Look.Paint(M)
         hp:SetFill(Theme.grad.lift1, alpha)
         hp:SetRing(ring)
     end
+    M.cardPlate, M.headPlate = card, hp
     Look.Anchor(M)
     -- The step: a darker band inside the card, like the tracker's head band.
     if M.step then

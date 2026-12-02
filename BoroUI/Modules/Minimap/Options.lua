@@ -78,10 +78,15 @@ local function build()
     s.row("Skalierung", UI.Stepper(f, getter("mapScale"), setter("mapScale"), 0.5, 2, 0.05, pct, apply))
     s.row("Symbole auf der Karte", UI.Stepper(f, getter("iconScale"), setter("iconScale"), 0.6, 2, 0.05, pct, apply))
     s.note("Ohne eigenen Rahmen bestimmt Blizzards Edit Mode Größe und Ort der Karte.")
-    s.section("Rahmen", "Linie und Fläche um Karte und Kopfleiste")
-    s.row("Farbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
-        getter("borderColor"), setter("borderColor"), apply))
+    -- The card (redesign 02.12.2026, Look.lua): map and head band on one surface, or the band alone.
+    s.section("Fläche und Rand", "Karte und Kopfleiste als eine Fläche, wie Quest-Tracker und Chat")
+    s.row("Fläche", UI.Choice(f, { { "card", "Karte" }, { "head", "Nur Kopf" }, { "glass", "Glas" },
+        { "none", "Ohne" } }, getter("surface"), setter("surface"), apply))
     s.row("Deckkraft", UI.Stepper(f, getter("cardAlpha"), setter("cardAlpha"), 0.2, 1, 0.05, pct, apply))
+    s.row("Rand", UI.Stepper(f, getter("rim"), setter("rim"), 0, 6, 1, px, apply))
+    s.row("Linie", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
+        getter("borderColor"), setter("borderColor"), apply))
+    s.note("Ab 3\194\160px Rand runden sich die Ecken wie beim Quest-Tracker, darunter werden sie eckig.")
 
     -- Kopfleiste: the band, the zone name and the clock in it.
     s.area("head", "Kopfleiste")
@@ -91,10 +96,12 @@ local function build()
         getter("headPos"), setter("headPos"), apply))
     s.check("Gespiegelt (Zone rechts, Uhr und Kalender links)", getter("headMirror"), setter("headMirror"), apply)
     s.row("Höhe", UI.Stepper(f, getter("headHeight"), setter("headHeight"), 18, 40, 1, px, apply))
-    s.row("Stil", UI.Choice(f, { { "band", "Metall" }, { "dark", "Dunkel" }, { "glass", "Glas" } },
+    s.row("Band", UI.Choice(f, { { "band", "Dunkles Band" }, { "dark", "Dunkel" }, { "flat", "Ohne" } },
         getter("headStyle"), setter("headStyle"), apply))
-    s.row("Akzentlinie", UI.Choice(f, { { "none", "Aus" }, { "gold", "Gold" }, { "class", "Klasse" },
-        { "zone", "Zonenfarbe" } }, getter("accentLine"), setter("accentLine"), apply))
+    s.row("Zustandskante", UI.Choice(f, { { "zone", "Gebietsart" }, { "class", "Klasse" }, { "gold", "Gold" },
+        { "none", "Aus" } }, getter("accentLine"), setter("accentLine"), apply))
+    s.row("Kontur der Texte", UI.Dropdown(f, 220, function() return ns.Look:OutlineChoices(true) end,
+        getter("textEdge"), setter("textEdge"), apply))
     s.section("Zonenname")
     showCheck(s, "zone", "Zonenname zeigen")
     s.check("Verkleinern statt abschneiden", getter("zoneFit"), setter("zoneFit"), apply)
@@ -102,8 +109,8 @@ local function build()
         getter("zoneAlign"), setter("zoneAlign"), apply))
     s.row("Schrift", UI.Dropdown(f, 220, fonts, getter("zoneFont"), setter("zoneFont"), apply, fontPreview))
     s.row("Größe", UI.Stepper(f, getter("zoneSize"), setter("zoneSize"), 10, 24, 0.5, pt, apply))
-    s.row("Farbe", UI.Choice(f, { { "pvp", "PvP-Farbe" }, { "text", "Hell" }, { "accent", "Akzent" } },
-        getter("zoneColor"), setter("zoneColor"), apply))
+    s.row("Farbe", UI.Choice(f, { { "text", "Hell" }, { "tint", "Leicht getönt" }, { "pvp", "PvP-Farbe" },
+        { "accent", "Akzent" } }, getter("zoneColor"), setter("zoneColor"), apply))
     s.section("Uhr")
     local mm = ns:GetModule("Minimap")
     showCheck(s, "clock", "Uhr zeigen")
@@ -122,7 +129,7 @@ local function build()
     showCheck(s, "compartment", "Addon-Fach (Zahl)")
     showCheck(s, "zoom", "Zoom-Knöpfe (+ / –)")
     showCheck(s, "diel", "Tag / Nacht (Sonne, Mond)")
-    s.row("Hintergrund", UI.Choice(f, { { "plates", "Auf Flächen" }, { "plain", "Schlicht" } },
+    s.row("Hintergrund", UI.Choice(f, { { "plates", "Kästen" }, { "plain", "Nur unter der Maus" } },
         getter("headButtons"), setter("headButtons"), apply))
     s.row("Größe", UI.Stepper(f, getter("headItemScale"), setter("headItemScale"), 0.6, 1.6, 0.05, pct, apply))
     s.section("Post und Handwerk", "Das Symbol für neue Post und Handwerksaufträge")
