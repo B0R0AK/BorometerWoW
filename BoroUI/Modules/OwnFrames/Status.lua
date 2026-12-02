@@ -157,7 +157,7 @@ end
 local owner = {}
 local function forUnit(_, _, unit)
     for _, f in pairs(OF.Frames()) do
-        if f.unit == unit and f:IsShown() then updateIcon(f) end
+        if f.unit == unit and f:IsVisible() then updateIcon(f) end
     end
 end
 ns.Events:Register("INCOMING_RESURRECT_CHANGED", owner, forUnit)

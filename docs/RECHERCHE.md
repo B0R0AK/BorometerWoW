@@ -263,3 +263,33 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D49 | Gruppen-Steuerung als Knopf: Knopf nur in Gruppe/Raid, Klick öffnet/schließt Blizzards Manager unter dem Knopf, Lasche am Rand unsichtbar und nicht klickbar, Markierungen/Bereitschaftscheck funktionieren, kein Taint und kein ADDON_ACTION_BLOCKED (auch im Kampf), Edit Mode mit erzwungenen Gruppenfenstern | RaidControl |
 | D50 | Skin-Revision: Dauer-Farbe der Blizzard-Buffs hält (SetVertexColor-Hook auf Duration ersetzt die Textfarbe nicht?), Charakterfenster beim ersten Öffnen ohne ScrollBox-Fehler, Tastenbelegung bleibt nach Aktionswechsel ausgeblendet/oben rechts, Dungeon Journal wird ohne Poll gefunden | Skins |
 
+## `/boro perf` und Performance der Einheitenfenster (02.12.2026): geprüft und offen
+
+**Gelesen (Blizzards Code, `.refs/wow-ui-forever` und `wow-ui-source`)**
+- `C_AddOnProfiler` gibt es in 12.x und im Forever-Client (`AddOnProfilerDocumentation.lua`): `IsEnabled()`, `GetAddOnMetric(name, Enum.AddOnProfilerMetric.*)` mit `SessionAverageTime`, `RecentAverageTime` (letzte 60 Ticks), `EncounterAverageTime`, `PeakTime`, `CountTimeOver1Ms` … Blizzards Addon-Liste liest es genauso (`AddonList.lua`). `GetAddOnCPUUsage`/`UpdateAddOnCPUUsage`/`GetAddOnMemoryUsage` stehen weiter in `PerformanceDocumentation.lua`; die CPU-Zahlen gibt es nur mit CVar `scriptProfile=1`. `/boro perf` liest beides nur.
+- `CompactUnitFrame_UpdateUnitEvents`: Blizzard registriert `UNIT_IN_RANGE_UPDATE` nur für sichtbare Fenster („C++ does extra work to send these events while any frame is registered for them“). BoroUI macht es jetzt ebenso.
+- `CompactUnitFrame_SetUnit` ruft `CompactUnitFrame_RegisterEvents`: Blizzard registriert die Ereignisse eines Mitglieds bei jeder neuen Einheit wieder. Der Raid-Container legt auch ohne eigene Ereignisse neu aus, wenn die Raid-Steuerung ihn anstößt (`CompactRaidFrameManager_ToggleGroupFilter`/`ToggleRoleFilter` → `TryUpdate`). Deshalb der Weg über den Nach-Haken.
+- `PartyMemberFrameMixin` registriert `UNIT_FLAGS`, `UNIT_FACTION`, `UNIT_CONNECTION`, `UNIT_PHASE`, `UNIT_CTR_OPTIONS` ohne Einheitenfilter (für alle Einheiten); die Mitglieder entstehen in `PartyFrame:OnShow`.
+- Lebens- und Manabalken des Spielerfensters haben eigene Ereignisse (`UnitFrameHealthBar_Initialize`, `UnitFrameManaBar_Initialize`); die Klassenressourcen hängen an `PlayerFrame` bzw. `PlayerBottomManagedFrameContainer` und bleiben unberührt.
+
+**Annahmen, im Spiel prüfen**
+| # | Frage | Wie prüfen |
+|---|---|---|
+| P1 | `Frame:SetScript("OnEvent", …)` auf BoroUIs sicheren Einheitenknöpfen im Kampf (Start und Stopp von `/boro perf` mitten im Kampf, `/boro perf combat` tauscht bei `PLAYER_REGEN_DISABLED`, also vor der Sperre): keine „Aktion blockiert“-Meldung? | Im Kampf `/boro perf start` und `stop`, `/console scriptErrors 1`, BugSack |
+| P2 | Einheiten der Werte von `C_AddOnProfiler.GetAddOnMetric` (der Bericht nennt sie „ms je Bild“): stimmt das mit Blizzards Addon-Liste überein? | Bericht neben der Addon-Liste (Esc → Addons) lesen |
+| P3 | `UnregisterAllEvents` auf Blizzards versteckten Fenstern ohne Taint und ohne Fehlermeldung: Gruppe betreten und verlassen, Raid, Bosskampf, Begleiter rufen und wegschicken, Fahrzeug, Edit Mode öffnen und schließen, jeweils auch im Kampf | `/console taintLog 1`, danach `Logs/taint.log` nach „BoroUI“ durchsuchen; BugSack |
+| P4 | Raid-Steuerung (Bereitschaftscheck, Markierungen, Rollen- und Gruppenfilter, „Raid ausblenden“) funktioniert unverändert, während Blizzards Raidfenster stillgelegt sind | Im Raid alle Knöpfe einmal drücken |
+| P5 | Bleiben Blizzards Raid-Mitglieder still? Nach Filterwechsel in der Raid-Steuerung und nach Beitritten darf `/boro perf` unter „Messstellen“ nur kurz „Blizzards Fenster stilllegen“/„DispelGlow-Kachel“ zeigen | `/boro perf combat` im Raid |
+| P6 | Edit Mode: Blizzards Kästen für Gruppe, Boss und Raid erscheinen dort weiter nicht bzw. leer wie bisher; nach dem Schließen sind die Mitglieder wieder still | Edit Mode mit „Gruppe/Raid anzeigen“ |
+| P7 | Lebenstext über `SetFormattedText("%.0f %%", geheimerWert)` zeigt im Kampf dasselbe wie vorher `string.format` + `SetText` (auch „Wert · Prozent“) | Im Kampf Spieler-, Gruppen- und Raidfenster ansehen, alle drei Textmodi |
+| P8 | Nur Wert bei `UNIT_HEALTH`/`UNIT_POWER_UPDATE`: Balken stimmen nach Stufenaufstieg, Buff auf Maximalleben, Gestaltwandel (Kraftart) und Wiederbelebung | Ausdauer-Buff, Druidengestalt, Tod und Wiederbelebung in der Gruppe |
+| P9 | Einzelereignisse: Name erscheint bei spät geladenen Spielern (`UNIT_NAME_UPDATE`), „Offline“ kommt und geht (`UNIT_CONNECTION`), Übernahme/Gedankenkontrolle färbt um (`UNIT_FACTION`), Porträt folgt Verwandlungen | Gruppe mit Ladebildschirm, Trennen und Wiederverbinden eines Mitglieds |
+| P10 | `GROUP_ROSTER_UPDATE` mit GUID-Vergleich: nach Gruppenwechseln, Tauschen von Plätzen und Verlassen zeigt jede Kachel den richtigen Spieler mit richtigen Auren; ist `UnitGUID` von Gruppenmitgliedern im Kampf lesbar (sonst läuft wie bisher das volle Update) | Raid: Spieler zwischen Gruppen ziehen, im und außerhalb des Kampfes |
+| P11 | Reichweite nur für sichtbare Fenster: Kacheln blassen weiter aus und kommen zurück; Kraft-Ereignisse nur bei gezeigter Kraft: Kraftbalken und Krafttexte aktualisieren weiter | Raid mit und ohne Kraftbalken |
+| P12 | `ApplyChanged`: jede Einstellung der Seite Boro Frames, des Designers und der Schnelleinstellungen wirkt weiter sofort (auch Kopieren auf andere Fenster, Rückgängig, Design wechseln) | Seite und Designer durchklicken |
+
+**Nicht angefasst, mit Grund**
+- `TargetFrame`/`FocusFrame` und ihre Kinder (Lebensbalken, Manabalken, Zauberleiste, Ziel-des-Ziels mit eigenem Takt) laufen unsichtbar weiter. Ihre Aura-Container sind übernommen und werden von Blizzards Code gefüllt; welche Kinder dieser Code braucht (`TargetFrame_UpdateAuras` fragt z. B. `totFrame:IsShown()`), ist nicht belegt. Kandidat für später: nur die Balken und die Zauberleiste stilllegen und im Spiel prüfen, ob die Auren weiter kommen.
+- Klassenressourcen, Totems, `PlayerFrame` selbst (dessen Ereignisse sind schon seit 30.11.2026 aus).
+- Quest-Tracker: baut bei jedem gebündelten `QUEST_LOG_UPDATE` (0,1 s) die ganze Liste neu. Ob das im Kampf ins Gewicht fällt, zeigt `/boro perf` („Tracker-Layout“); ein Umbau auf „nur bei geänderten Daten“ wäre ein eigenes Vorhaben.
+

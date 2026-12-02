@@ -253,8 +253,10 @@ end
 local pending = false
 local function pass()
     pending = false
+    -- Only frames on screen (a raid tile under a hidden header is "shown" but not visible); a
+    -- frame that shows later updates in full then.
     for _, f in pairs(OF.Frames()) do
-        if f:IsShown() then OF.UpdateIcons(f) end
+        if f:IsVisible() then OF.UpdateIcons(f) end
     end
 end
 local function queue()
