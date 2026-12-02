@@ -4292,6 +4292,75 @@ test("own unit frames: quiet when hidden, filtered events, cached class colour",
     S.unitExists = before
 end)
 
+-- Code review 02.12.2026: arrow key steps of one element are one undo step, the real frames are
+-- rebuilt once per engine frame, "reset all" asks first, the bosses' debuffs reset to their default.
+test("designer: nudges merge into one undo step, one apply per frame, reset asks, boss debuffs keep their default", function()
+    local OF = ns.OwnFramesModule
+    local D = OF.Designer
+    local o = OF.FrameConfig("player")
+    o.elements = nil
+    D.Open("player")
+    local win, _, setPicked = D._state()
+    S.runTimers()
+    local calls, oldApply = 0, OF.Apply
+    OF.Apply = function(...) calls = calls + 1 return oldApply(...) end
+    setPicked("name")
+    D.Nudge(1, 0)
+    D.Nudge(1, 0)
+    D.Nudge(1, 0)
+    assert(calls == 0, "no rebuild before the next frame")
+    S.runTimers(true)
+    assert(calls == 1, "one rebuild for three steps, got " .. calls)
+    local x = o.elements.name.x
+    -- Another element in between starts a new step.
+    setPicked("level")
+    D.Nudge(0, 1)
+    setPicked("name")
+    D.Nudge(1, 0)
+    D.Nudge(1, 0)
+    assert(o.elements.name.x == x + 2, "nudged on")
+    D.Undo()
+    assert(o.elements.name.x == x, "undo takes both last steps of name back")
+    D.Undo()
+    assert(o.elements.level == nil, "then the level step")
+    D.Undo()
+    assert(o.elements == nil or o.elements.name == nil, "then the three first steps at once")
+    D.FlushApply()
+    OF.Apply = oldApply
+    -- Reset all asks first: the first click only asks, the second resets.
+    o.elements = { name = { x = 3, y = -3, size = 11, show = true } }
+    local btn = D._resetAll
+    btn:GetScript("OnClick")(btn)
+    assert(o.elements and o.elements.name and btn.armed, "first click asks")
+    btn:GetScript("OnClick")(btn)
+    assert(o.elements == nil and not btn.armed, "second click resets")
+    -- Leaving the button calls the question off.
+    o.elements = { name = { x = 3, y = -3, size = 11, show = true } }
+    btn:GetScript("OnClick")(btn)
+    S.fireHooks(btn, "OnLeave")
+    btn:GetScript("OnClick")(btn)
+    assert(o.elements and o.elements.name and btn.armed, "after leaving, a click asks again")
+    S.fireHooks(btn, "OnLeave")
+    o.elements = nil
+    -- Boss debuffs: reset gives BoroUI's default back, also "reset all".
+    D.SelectFrame("boss")
+    local bo = OF.FrameConfig("boss")
+    local keep = bo.elements
+    bo.elements = { debuffs = { show = true, x = 40, y = 0, size = 30 } }
+    D.ResetElement("debuffs")
+    local e = bo.elements.debuffs
+    assert(e and e.side == "left" and e.size == 14 and e.x == nil, "boss debuffs back to the default")
+    bo.elements.name = { x = 1, y = 1 }
+    D.ResetAll()
+    assert(bo.elements and bo.elements.debuffs and bo.elements.debuffs.side == "left" and bo.elements.name == nil,
+        "reset all keeps the default debuffs")
+    bo.elements = keep
+    D.SelectFrame("player")
+    D.FlushApply()
+    OF:Apply()
+    win:Hide()
+end)
+
 test("unit frames phase A: plain test before compare, dispel colours without DebuffTypeColor, only-lists by side", function()
     assert(ns.IsPlain(0) and ns.IsPlain(false) and ns.IsPlain("x"), "plain values")
     assert(not ns.IsPlain(nil) and not ns.IsPlain(S.secret("v")), "nil and secret are not plain")
@@ -5209,7 +5278,9 @@ test("designer: raid tiers as frames, copy another tier's layout, new tier as a 
     assert(OF.FrameConfig("raid30") == b, "the tier keeps its own table")
     assert(b.width == 101 and b.orient == "rows" and b.perLine == 2, "sizes and arrangement copied")
     assert(b.elements.name.x == 4 and b.elements ~= a.elements, "elements copied, not shared")
-    assert(R.Children(1)[1].w == 101, "members follow at once")
+    -- The real frames follow with the next engine frame (one OF:Apply per frame).
+    S.runTimers(true)
+    assert(R.Children(1)[1].w == 101, "members follow with the next frame")
     D.Undo()
     assert(b.width == oldW and b.orient == oldOrient and (b.elements == nil or b.elements.name == nil), "undo restores the tier")
     D.Redo()

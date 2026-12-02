@@ -19,6 +19,9 @@ local function fresh()
     return t
 end
 
+-- A fresh copy of the default (the designer's reset, code review 02.12.2026).
+OF.BossAuraDefault = fresh
+
 -- From FrameConfig("boss"), once per profile (bossAuras marks it done: a removed element stays
 -- removed; the switch on the card brings it back).
 function OF.SeedBossAuras(t)

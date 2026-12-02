@@ -130,22 +130,46 @@ end
 local history = { undo = {}, redo = {}, last = nil, key = nil }
 local function resetHistory()
     history.undo, history.redo = {}, {}
-    history.created = nil
+    history.created, history.merge = nil, nil
     history.key = current
     history.last = snapshot()
 end
 local afterChange  -- set in build: refresh of list, bars and buttons
 local selectFrame  -- set in build: shows another frame (raid tiers)
 
-local function apply(fromHistory)
+-- The real frames are rebuilt at most once per engine frame (code review 02.12.2026: holding an
+-- arrow key ran OF:Apply, every frame's layout and update, on each repeat). The designer's own
+-- preview draws from the settings at once; flushApply runs a pending pass right away (designer
+-- closes, tests).
+local applyPending = false
+local function flushApply()
+    if not applyPending then return end
+    applyPending = false
+    OF:Apply()
+    -- Elements without an entry are measured on the real frame: draw again once it is rebuilt.
+    if win and win:IsShown() and D.redraw then D.redraw() end
+end
+D.FlushApply = flushApply
+local function queueApply()
+    if applyPending then return end
+    applyPending = true
+    C_Timer.After(0, flushApply)
+end
+
+-- merge: a key for steps that make one undo step together while nothing else happens between
+-- them (arrow key nudges of one element, code review 02.12.2026).
+local function apply(fromHistory, merge)
     if not fromHistory then
         if history.key ~= current then resetHistory() end
-        history.undo[#history.undo + 1] = history.last or {}
-        if #history.undo > 40 then table.remove(history.undo, 1) end
+        if not (merge and history.merge == merge and #history.undo > 0) then
+            history.undo[#history.undo + 1] = history.last or {}
+            if #history.undo > 40 then table.remove(history.undo, 1) end
+        end
         history.redo = {}
         history.last = snapshot()
     end
-    OF:Apply()
+    history.merge = (not fromHistory) and merge or nil
+    queueApply()
     if afterChange then ns.Debug.Guard("Designer", afterChange) end
 end
 
@@ -393,6 +417,7 @@ drawBox = function(el)
 end
 
 local function pick(key)
+    if key ~= picked then history.merge = nil end
     picked = key
     drawPreview()
     refreshInspector()
@@ -870,14 +895,33 @@ local function build()
     end, function() ns.Debug.Guard("Designer", drawPreview) ns.Debug.Guard("Designer", refreshInspector) end)
     content:SetPoint("TOPLEFT", 60, -96)
     local reset = UI.Button(inspector, "Element zurücksetzen", 180, function()
-        if picked and type(settings().elements) == "table" then
-            settings().elements[picked] = nil
-            apply() drawPreview() refreshInspector()
-        end
+        if picked then D.ResetElement(picked) end
     end)
     reset:SetPoint("TOPLEFT", 0, -64)
-    local resetAll = UI.Button(inspector, "Alle Elemente zurücksetzen", 210, function() D.ResetAll() end)
+    -- Asks first (code review 02.12.2026): the first click turns the button into the question, a
+    -- second click within a few seconds resets; leaving the button or waiting calls it off.
+    local resetAll
+    local armed = 0
+    local function disarm()
+        armed = armed + 1
+        resetAll.armed = false
+        resetAll.label:SetText(L("Alle Elemente zurücksetzen"))
+    end
+    resetAll = UI.Button(inspector, "Alle Elemente zurücksetzen", 210, function(self)
+        if not self.armed then
+            disarm()
+            self.armed = true
+            self.label:SetText(L("Wirklich alle zurücksetzen?"))
+            local token = armed
+            C_Timer.After(4, function() if armed == token and resetAll.armed then disarm() end end)
+            return
+        end
+        disarm()
+        D.ResetAll()
+    end)
+    resetAll:HookScript("OnLeave", function(self) if self.armed then disarm() end end)
     resetAll:SetPoint("TOPLEFT", 190, -64)
+    D._resetAll = resetAll  -- tests
     local note = Theme:Text(inspector, nil, C.dimmer, "hint")
     note:SetPoint("TOPLEFT", 0, -98)
     -- Wrapped inside the card (tested 01.12.2026: the English line ran past the window edge).
@@ -975,6 +1019,7 @@ local function build()
     end)
     win:HookScript("OnHide", function()
         if menu then menu:Hide() end
+        flushApply()
         if OF.IsPreview and OF.IsPreview() then OF.SetPreview(false) end
     end)
 end
@@ -1134,13 +1179,7 @@ function D.ElementMenu(el, anchor)
     showMenu(anchor, {
         { text = L(el.label) },
         { text = added and "Entfernen" or "Ausblenden", fn = function() D.Remove(el.key) end },
-        { text = "Zurücksetzen", fn = function()
-            if type(settings().elements) == "table" then settings().elements[el.key] = nil end
-            apply()
-            if added then picked = nil end
-            drawPreview()
-            refreshInspector()
-        end },
+        { text = "Zurücksetzen", fn = function() D.ResetElement(el.key, added) end },
         { text = "Hinzufügen …", fn = function() D.AddMenu(anchor) end },
     })
 end
@@ -1242,9 +1281,35 @@ function D.Align(where)
     refreshInspector()
 end
 
--- All elements of the frame back to the layout's own places (the empty state stays undoable).
+-- What an element is reset to: nothing (the layout's own place), except the bosses' debuffs,
+-- which BoroUI gives by default (BossAuras.lua; code review 02.12.2026: reset removed them for
+-- good, its once-per-profile marker never brings them back).
+local function defaultEntry(key)
+    if current == "boss" and key == "debuffs" and OF.BossAuraDefault then return OF.BossAuraDefault() end
+end
+
+-- One element back to its default (an added one goes away; unpick: then nothing stays picked).
+function D.ResetElement(key, unpick)
+    local def = defaultEntry(key)
+    if def then
+        if type(settings().elements) ~= "table" then settings().elements = {} end
+        settings().elements[key] = def
+    elseif type(settings().elements) == "table" then
+        settings().elements[key] = nil
+    else
+        return
+    end
+    apply()
+    if unpick and not def then picked = nil end
+    drawPreview()
+    refreshInspector()
+end
+
+-- All elements of the frame back to the layout's own places (the empty state stays undoable);
+-- the bosses keep their default debuffs.
 function D.ResetAll()
-    settings().elements = nil
+    local def = defaultEntry("debuffs")
+    settings().elements = def and { debuffs = def } or nil
     apply()
     drawPreview()
     refreshInspector()
@@ -1382,6 +1447,10 @@ D.afterDraw = function()
     end
 end
 afterChange = function() D.afterDraw() end
+D.redraw = function()
+    ns.Debug.Guard("Designer", drawPreview)
+    ns.Debug.Guard("Designer", refreshInspector)
+end
 
 function D.BuildTools(UI, X0, topY, barY, listTop)
     -- Tool bar, top right: undo and redo.
@@ -1544,7 +1613,8 @@ function D.Nudge(dx, dy)
     if BAR[picked] then
         if not e.w then e.w, e.h = barSize(picked) end
     elseif not e.size then e.size = sizeOf(picked) end
-    apply()
+    -- Consecutive steps of one element are one undo step.
+    apply(false, "nudge:" .. current .. ":" .. picked)
     ns.Debug.Guard("Designer", drawPreview)
     ns.Debug.Guard("Designer", refreshInspector)
     return true
