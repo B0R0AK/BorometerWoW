@@ -128,7 +128,7 @@ local button, line
 local function build(win)
     local UI, K = ns.UI, ns.DesignKit
     local b
-    b = UI.Button(win, "Alles lernen", 220, function()
+    b = UI.Button(win, "Alles lernen", 200, function()
         if run then return A.Stop() end
         if b.confirm.Click() then return end
         local list, total = A.Scan()
