@@ -3769,7 +3769,7 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     assert(groups == 4, "four groups")
     -- Design revision 02.12.2026: a rail of symbols, the group's pages as a row of switches.
     St:Open("minimap")
-    assert(#St.GROUPS == 4 and St.rails["Karte und Welt"] and St.rails["Kampf"], "one rail button per group")
+    assert(#St.GROUPS == 4 and St.rails["Karte und Welt"] and St.rails["Unitframes"], "one rail button per group")
     assert(St.rails["Karte und Welt"].icon.texture:find("nav%-compass"), "the group's symbol")
     assert(St.surface, "content on its own surface")
     St:Open("meter")
