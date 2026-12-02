@@ -269,7 +269,7 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D36 | Erfahrungsbalken: Ruf auf Höchststufe (C_Reputation.GetWatchedFactionData in Forever? Name/Stufe/Fortschritt stimmen, Wechsel des beobachteten Rufs aktualisiert); flache und LSM-Textur, Kurzzahlen | XPBar |
 | D37 | Fenster-Skins: Klappmenüs (DropdownButton), Häkchen (CheckButton ≤ 36 px), ItemButton in Händler/Post/Bank/Auktionshaus sehen richtig aus, keine Fehler; dunkles Questfenster: Text hell, Hintergrund weg in Quest-, Gesprächs-, Buch- und Kartendetails; Einstellung je Fenster wirkt | Skins |
 | D38 | Charakterfenster: Qualitätsrahmen und Gegenstandsstufe stimmen nach Ausrüstungswechsel; Rufliste (ScrollBox) beim Scrollen gestylt, Balkenfarbe bleibt; keine Fehler im Kampf | Skins |
-| D39 | Zauberbuch: Seiten dunkel, Einträge lesbar nach Blättern und Suche; Zauber per Klick aus dem Buch wirken auch im Kampf (kein ADDON_ACTION_BLOCKED durch den OnUpdate-Callback) | Talents |
+| D39 | Zauberbuch: Seiten dunkel, Einträge lesbar nach Blättern und Suche; Zauber per Klick aus dem Buch wirken auch im Kampf (kein ADDON_ACTION_BLOCKED durch den OnUpdate-Callback) | SpellBook (seit 02.12.2026 ohne Callback, siehe Abschnitt Zauberbuch unten) |
 | D40 | Minimap-Übernahme: Karte, Kopfleiste (Zone, Lupe, Uhr, Kalender, Fach, Post-/Handwerksanzeige) im Borometer-Rahmen, Größe/Skalierung/Ort; Questpfeile, Ping, Addon-Tasche, Zoom; Auge (QueueStatusButton) und Sonne an sinnvoller Stelle; Edit Mode ohne Fehler; kein Taint | Minimap |
 | D41 | Aktionsleisten: Knöpfe in Borometers Rahmen, Seitenwechsel (Gestalt, Fahrzeug, Überschreibleiste), Tastenbelegung, Abklingzeiten, Reichweite; Edit-Mode-Größe der Blizzard-Leiste stört die Knopfgröße nicht; kein ADDON_ACTION_BLOCKED im Kampf; Blizzards Leistenkästen im Edit Mode leer | ActionBars |
 | D42 | Eigener Quest-Tracker: Liste aktualisiert bei Fortschritt/Annahme/Abgabe; Questgegenstand per Klick benutzbar, auch im Kampf (kein Blockieren), Abklingzeit sichtbar; Blizzards Tracker bleibt aus (auch im Edit Mode); Klick/Rechtsklick auf Titel | QuestTracker |
@@ -735,3 +735,60 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 10. Markierungen: dunkle Kästen ohne Goldrahmen, Symbole farbig; goldener Ring am Zeichen des Ziels (Reiter „Unit“) bzw. an gesetzten Weltmarkierungen; folgt Zielwechsel und Setzen innerhalb eines Bildes nach Klick oder Ereignis.
 11. Raid: Rollen- und Gruppenfilter grau statt gold, die Auswahl bleibt erkennbar.
 12. Verlassen-Knöpfe ruhig, Schrift lesbar, Hover sichtbar.
+
+## Berufefenster (02.12.2026): belegt und im Spiel prüfen
+
+**Belegt im Forever-Quelltext** (1.60.1.71139)
+- `Blizzard_ProfessionsBook.toc`: `Blizzard_ProfessionsBook.xml [ExcludeLoadGameType camelot]` – in Forever gibt es kein `ProfessionsBookFrame`. `ToggleProfessionsBook()` öffnet `ProfessionsFrame` und ruft `SelectBookPage()`.
+- `Blizzard_Professions/Camelot/Blizzard_ProfessionsFrame.xml`: `ProfessionsFrame` (PortraitFrameTemplate, ohne untere Reiter, ohne Spezialisierungs- und Auftragsseite) mit `ProfessionsOverviewTab` und `Professions1Tab`…`7Tab` (`rightProfessionTabs`, `LargeSideTabButtonTemplate`), `BookPage` und `CraftingPage` (beide Ebene 100). Die Seitenreiter gehören also Blizzard; ihr Klick ruft `C_SpellBook.CastSpellBookItem`.
+- `Blizzard_ProfessionsBook/Camelot/Blizzard_ProfessionsBookTemplates.xml`: `PrimaryProfession1/2`, `SecondaryProfession1/2/3` mit `Background` (Atlas je Update neu), `ProfessionName`, `missingHeader`, `missingText`, `StatusBar` (ProfessionsRankBarTemplate), `SpellButton1…` (`ProfessionButtonTemplate`, SecureFrameTemplate), `UnlearnButton` (nur Hauptberufe).
+- `Blizzard_ProfessionsRankBar.xml/.lua`: Frame mit `Background`, `Fill` (Flipbook), `Flare`, `Mask`, `Border`, `Rank` (frameLevel 5, `Text`); `Update` setzt den Text („Name 76/150“) und `ratio`.
+- Herstellen: `RecipeList` (ScrollBox, `SearchBox`, `FilterDropdown`), `SchematicForm` (`Reagents`/`OptionalReagents`/`FinishingReagents` als ResizeLayoutFrames mit Plätzen aus einem Pool), `RankBar`, `CreateButton`/`CreateAllButton` (in Lua erzeugt), `CreateMultipleInputBox`, `TutorialButton`. Zeilen: Rezept (`Label`, `Count`, `SkillUps`, `LockedIcon`, `SelectedOverlay`, `HighlightOverlay`), Kategorie (`ListHeaderVisualTemplate`), Trenner.
+
+**Offen / im Spiel prüfen** (Annahmen)
+1. Warum der bisher gemeldete allgemeine Skin im Bildschirmfoto nicht griff, ist aus dem Quelltext nicht zu klären (Name und LoadOnDemand-Addon stimmten). Nach dem Update: Schalter „Berufe“ unter `/boro` an? Karte, Titelband, „×“ sichtbar?
+2. Übersicht: fünf Mulden mit Kopf in Asche und Haarlinie; die Panels überlappen bei Blizzard um 5–6 px – liegen die Platten (Einzug 4) sauber nebeneinander? Wasserzeichen und Kartenkunst weg, auch nach Erlernen/Verlernen (Blizzard setzt den Atlas neu; angenommen: Alpha bleibt).
+3. Rangleiste: Text mittig über der Füllung lesbar, Zahl in Gold; Füllbreite passt zum Rang (Haupt- 441, Neben- 190 px); nach Skillpunkt folgt die Leiste; Blizzards Flare blitzt nicht mehr auf (Annahme: Vertex-Schwarz auf einer ADD-Textur bleibt unsichtbar); Erweiterungs-Dropdown der Leiste (falls in Forever sichtbar) liegt nicht unter der Spur.
+4. Blizzards Text der Leiste trägt in Forever die Form „Name 76/150“ (auch deutsch, auch mit Bonus „76 (+10)/150“); sonst steht der ganze Text ungeteilt in weicher Tinte.
+5. Zauberknöpfe: Symbol im dunklen Kasten, Name hell, Rang in Rauch; Klick, Ziehen in die Leiste, Abklingzeit und Häkchen wie vorher; im Kampf öffnen ohne „Aktion blockiert“ (`/console taintLog 1`).
+6. Verlernen: „×“ in Asche, unter der Maus rot (Annahme: der Client zeigt eigene HIGHLIGHT-Regionen eines Blizzard-Knopfs); Dialog kommt wie vorher.
+7. Seitenreiter: gewählter Reiter mit Goldtönung, folgt dem Klick ein Bild später; Symbole lesbar; Öffnen eines Berufs über den Reiter (geschützter Zauber) ohne Taint-Meldung.
+8. Herstellen: Liste und Rezept als Mulden; Kategorien in Asche (Blizzard färbt den Titel selbst grau/weiß – welche Farbe gewinnt gegen das Schriftobjekt?), Auswahl goldgetönt über die ganze Zeile, Zeiger als Schimmer; Rezeptnamen nicht abgeschnitten (einmaliges Einpassen), Schwierigkeitsfarben bleiben.
+9. Rezept rechts: Name in Anton in Qualitätsfarbe; Beschreibung und Werkzeuge in BoroUIs Schrift ohne Überlappung (Blizzard misst die Höhen selbst, beim ersten Öffnen noch mit der alten Schrift); Reagenzien als Kästen, Qualitätsrand und Rahmen optionaler Plätze bleiben; Anzahlfeld und Pfeile; „Herstellen“ gold nur wenn möglich, „Alle herstellen“ ruhig.
+10. Der runde Hilfe-Knopf (64 px, oben links) liegt nach Wegfall des Porträts frei auf dem Titelband: nur umgefärbt, nicht versetzt – stört er, braucht es eine Entscheidung (verstecken?).
+11. Nicht gestaltet, bitte ansehen ob sie in Forever überhaupt erscheinen: Qualitätsdialog, Details, Sterne, Rezeptstufen-Leiste, Konzentration, Umarbeiten, Ausgabeprotokoll, Gildenhersteller, verkleinerte Ansicht, Ausrüstungsplätze des Berufs.
+
+## Zauberbuch (02.12.2026): belegt und im Spiel prüfen
+
+**Belegt im Forever-Quelltext** (`Blizzard_PlayerSpells/SpellBook`, `Camelot/SpellBook`)
+- `SpellBookFrame` ist ein Reiter von `PlayerSpellsFrame`; Kunst `TopBar`, `BookBGHalved/Left/Right`, `BookCornerFlipbook`, `Bookmark`; `CategoryTabSystem` mit Symbolreitern je Fertigkeitslinie (`AddIconTab`), `SearchBox`, `SettingsDropdown` (Pfeilknopf), `PagedSpellsFrame` mit `ViewFrames` (StaticGridLayoutFrame) und `PagingControls` (HorizontalLayoutFrame).
+- Einträge (`SpellBookItemTemplate`) kommen aus einem Pool und werden mit `SetParent(viewFrame)` in die Seiten gehängt; `UpdateVisuals` setzt Alpha der Texte und des Symbols (nicht gelernt 0,6), Atlas von `Border`/`IconMask`/`IconHighlight`, zeigt Sperre und Trainierbar-Kunst; `Backplate` bekommt nur `SetAlpha` (0,25, unter der Maus 1). Farben und Schriften setzt Blizzard nach dem Bau nicht mehr. Kopf (`SpellBookHeaderTemplate`): `Init` setzt nur den Text.
+- Wirken: `C_SpellBook.CastSpellBookItem` aus Blizzards `OnClick` (kein sicherer Aktionsknopf) – der Klickpfad muss frei von Addon-Werten bleiben.
+- `Camelot/ClassSpecializations`: `ClassSpecFrameTemplate` ist ein leerer Stub (HorizontalLayoutFrame).
+
+**Offen / im Spiel prüfen** (Annahmen)
+1. Zauber per Klick aus dem Buch wirken, auch im Kampf; Ziehen in die Leiste; kein „Aktion blockiert“, kein Eintrag im Taint-Log.
+2. Die Einträge sind `GetChildren()` der beiden Seitenrahmen (aus `SetParent(viewFrame)` gefolgert); nach Reiterwechsel, Blättern per Pfeil, Suche und „Passive ausblenden“ sind alle Einträge hell auf dunkel.
+3. Blättern mit dem Mausrad auf eine Seite mit mehr Einträgen als je zuvor: neue Einträge sind spätestens nach 0,2 s gestaltet (kurzes Aufblitzen der alten Schrift möglich).
+4. Hintergrund des Eintrags als Schimmer: in Ruhe kaum sichtbar, unter der Maus deutlich; spannt den Eintrag (Annahme: `SetTexture` nach Atlas plus `SetTexCoord(0,1,0,1)` ergibt eine volle Fläche).
+5. Ornamentrahmen bleibt nach jedem Update unsichtbar (Annahme: Alpha überlebt `SetAtlas` und Blizzards `ApplyBorderArt`); Symbol im dunklen Kasten, Passive rund im Kasten; nicht Gelerntes grau und blasser, „Verfügbar ab Stufe“ lesbar.
+6. Namen/Ränge: Zeilenumbruch und Höhe des Textbehälters stimmen mit BoroUIs Schrift (Blizzard misst beim nächsten Update selbst).
+7. Kategoriereiter (Symbole): gewählter mit heller Platte, Symbol mittig; Abschnittsköpfe in Anton mit Haarlinie; Seitenzahl und Pfeile lesbar.
+8. Suchvorschau, Rotationshilfe-Kasten und Hilfe-Knopf sind nicht gestaltet bzw. nur umgefärbt – passen sie ins Bild?
+9. Retail: Zauberbuch gleich aufgebaut (gemeinsame Dateien), Spezialisierungs-Reiter weiter mit dem alten Skin.
+
+## Atemanzeige (02.12.2026): belegt und im Spiel prüfen
+
+**Belegt im Forever-Quelltext** (`Blizzard_MirrorTimer/Mainline`, über `[Family]` auch für Camelot)
+- `MirrorTimerContainer`: `EditModeTimerBarsSystemTemplate, VerticalLayoutFrame`, drei `MirrorTimerTemplate` (206×32) mit `StatusBar` (195×13 oben), `TextBorder`, namenlosem Hintergrund, `Text` (unter dem Balken), `Border`.
+- `Setup(timer, value, maxvalue, paused, label)`: schreibt `self.timer`, setzt `StatusBar:SetStatusBarTexture(MirrorTimerAtlas[timer])`, `SetMinMaxValues(0, maxvalue/1000)`, Wert, Text; der Wert folgt je Bild über `GetMirrorTimerProgress(timer)/1000`.
+- `GetMirrorTimerInfo(index)` → `name, startValue, maxValue, scale, paused, label, spellID`; in der API-Doku ohne geheime Rückgaben.
+
+**Offen / im Spiel prüfen** (Annahmen)
+1. Tauchen: eine ruhige Spur (dunkle Bahn, kühle gedämpfte Füllung über die ganze Breite, Glut an der Kante), „Atem“ links, Restzeit rechts in Gold; Blizzards Balken, Textkasten und Text sind weg.
+2. Restzeit = Wert / −`scale` (Annahme: `scale` ist die Rate in Einheiten je Sekunde, beim Ablaufen −1); stimmt die Sekundenzahl mit dem tatsächlichen Ertrinken überein? Beim Auftauchen (Rate positiv) steht nur der Name mittig.
+3. `paused` kommt als Zahl (0/größer 0) – bei Pause verschwindet die Zeit.
+4. `StatusBar:GetValue()` und `GetMinMaxValues()` auf Blizzards Balken liefern Klartext (auch im Kampf); wäre der Wert geheim, läuft die Füllung weiter, die Zeit fehlt.
+5. Erschöpfung (Bernstein) und Totstellen (neutral): Ton und Name; zwei Timer gleichzeitig stehen untereinander ohne Lücke oder Überlappung.
+6. Edit Mode: Der Kasten „Timer-Leisten“ zeigt die Spur (leer, ohne Namen) und lässt sich wie vorher verschieben und skalieren; kein Taint-Fehler beim Speichern eines Layouts.
+7. Alpha 0 auf Blizzards `StatusBar` bleibt über `Setup` hinweg (Blizzard setzt dort nur Textur, Bereich und Wert).
