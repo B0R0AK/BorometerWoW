@@ -65,6 +65,7 @@ ns.SkinLabels = {
         CalendarDetails = { "Kalender: Tage und Köpfe", "System" },
         MirrorTimer = { "Atem- und Erschöpfungsbalken", "System" },
         Durability = { "Haltbarkeit der Ausrüstung", "System" },
+        EditMode = { "Edit Mode", "System" },
         CommunitiesDetails = { "Gilde & Communities: Liste, Reiter, Mitglied", "System" },
         Legacy = { "Vermächtnis (Legacy)", "System" },
         LootHistory = { "Würfe (Loot Rolls)", "Gruppe & Gilde" },

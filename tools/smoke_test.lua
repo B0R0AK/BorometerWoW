@@ -6727,6 +6727,219 @@ test("move mode: handles snap to the edges and centres of Blizzard's visible fra
     UIParent.w, UIParent.h, UIParent.GetCenter = uw, uh, uc
 end)
 
+-- Edit Mode skin (Skins/EditMode.lua, 02.12.2026) -------------------------------------------------
+-- Stand-ins for Blizzard's frames and regions: widget calls reach a backing stub widget, Blizzard's
+-- own keys are read from a store, and every write into the Lua table is recorded (that is what
+-- taints in the game: a field, a Mixin, hooksecurefunc on a method).
+local bzBack, bzAll = setmetatable({}, { __mode = "k" }), {}
+local function bz(kind, keys)
+    local w = CreateFrame(kind or "Frame")
+    local store, cache, writes, p = keys or {}, {}, {}, {}
+    setmetatable(p, {
+        __index = function(_, k)
+            if store[k] ~= nil then return store[k] end
+            local v = w[k]
+            if type(v) ~= "function" then return v end
+            cache[k] = cache[k] or function(self, ...) return w[k](self == p and w or self, ...) end
+            return cache[k]
+        end,
+        __newindex = function(_, k) writes[#writes + 1] = tostring(k) end,
+    })
+    bzBack[p] = { w = w, writes = writes, store = store }
+    bzAll[#bzAll + 1] = p
+    return p
+end
+local function bzW(p) return bzBack[p].w end
+local function bzTex()
+    local t = bz("Texture")
+    bzW(t).IsObjectType = function(_, kind) return kind == "Texture" end
+    return t
+end
+-- A button with the client's state textures; `pre` lists the ones the template brings.
+local function bzButton(kind, keys, pre)
+    local b = bz(kind or "Button", keys)
+    local w, tex = bzW(b), {}
+    for _, name in ipairs(pre or {}) do tex[name] = bzTex() end
+    for _, name in ipairs({ "Normal", "Pushed", "Disabled", "Highlight", "Checked", "DisabledChecked" }) do
+        w["Get" .. name .. "Texture"] = function() return tex[name] end
+        w["Set" .. name .. "Texture"] = function(_, file)
+            tex[name] = tex[name] or bzTex()
+            tex[name]:SetTexture(file)
+        end
+    end
+    w.enabled = true
+    function w:IsEnabled() return self.enabled end
+    return b
+end
+local function bzPanelButton()
+    return bzButton("Button", { Left = bzTex(), Middle = bzTex(), Right = bzTex() }, { "Highlight" })
+end
+local function bzCheckRow()
+    return bz("Frame", { Button = bzButton("CheckButton", nil, { "Normal", "Pushed", "Highlight", "Checked", "DisabledChecked" }),
+        Label = bz("FontString") })
+end
+local function bzBorder()
+    local b = bz("Frame", { Bg = bzTex() })
+    local art = { bzTex(), bzTex(), b.Bg }
+    local w = bzW(b)
+    function w:GetNumRegions() return #art end
+    function w:GetRegions() return unpack(art) end
+    return b, art
+end
+local function bzSlider()
+    return bz("Frame", { Slider = bz("Slider", { Left = bzTex(), Middle = bzTex(), Right = bzTex() }),
+        Back = bzButton(), Forward = bzButton(), RightText = bz("FontString") })
+end
+local function bzClean(where)
+    for _, p in ipairs(bzAll) do
+        local b = bzBack[p]
+        assert(#b.writes == 0, where .. ": wrote '" .. tostring(b.writes[1]) .. "' into one of Blizzard's tables")
+        assert(#b.w.hooks == 0, where .. ": HookScript on one of Blizzard's frames")
+        assert(next(b.w.scripts) == nil, where .. ": SetScript on one of Blizzard's frames")
+    end
+end
+local function editModeFixture()
+    local fx = {}
+    local border, art = bzBorder()
+    fx.art = art
+    fx.petRow = bzCheckRow()
+    fx.manager = bz("Frame", {
+        Title = bz("FontString"), LayoutLabel = bz("FontString"), Border = border,
+        Tutorial = bzButton("Button", { I = bzTex(), Ring = bzTex() }),
+        CloseButton = bzButton("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" }),
+        LayoutDropdown = bzButton("Button", { Background = bzTex(), Arrow = bzTex(), Text = bz("FontString") }),
+        ShowGridCheckButton = bzCheckRow(), EnableSnapCheckButton = bzCheckRow(),
+        EnableAdvancedOptionsCheckButton = bzCheckRow(),
+        GridSpacingSlider = bz("Frame", { Slider = bzSlider() }),
+        SaveChangesButton = bzPanelButton(), RevertAllChangesButton = bzPanelButton(),
+        AccountSettings = bz("Frame", {
+            SettingsContainer = bz("ScrollFrame", { BorderArt = bz("Frame"),
+                ScrollChild = bz("Frame", { AdvancedOptionsContainer = bz("Frame", {
+                    FramesTitle = bz("Frame", { Title = bz("FontString") }) }) }) }),
+            settingsCheckButtons = { PetFrame = fx.petRow },
+            Expander = bz("Frame", { Divider = bzTex(), Label = bz("FontString") }),
+        }),
+    })
+    bzW(fx.manager).shown = false
+    fx.rows = {}
+    local settings = bz("Frame")
+    bzW(settings).GetChildren = function() return unpack(fx.rows) end
+    fx.system = bz("Frame", { Title = bz("FontString"), Border = (bzBorder()), Settings = settings,
+        CloseButton = bzButton("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" }),
+        Buttons = bz("Frame", { Divider = bzTex(), RevertChangesButton = bzPanelButton() }) })
+    bzW(fx.system)._frameLevel = 200
+    local revert = fx.system.Buttons.RevertChangesButton
+    bzW(fx.system.Buttons).GetChildren = function() return revert end
+    fx.layout = bz("Frame", { Title = bz("FontString"), Border = (bzBorder()),
+        LayoutNameEditBox = bz("EditBox", { Left = bzTex(), Middle = bzTex(), Right = bzTex() }),
+        CharacterSpecificLayoutCheckButton = bzCheckRow(),
+        AcceptButton = bzPanelButton(), CancelButton = bzPanelButton() })
+    fx.unsaved = bz("Frame", { Title = bz("FontString"), Border = (bzBorder()),
+        SaveAndProceedButton = bzPanelButton(), ProceedButton = bzPanelButton(), CancelButton = bzPanelButton() })
+    return fx
+end
+local editFx
+local function withEditMode(fn)
+    editFx = editFx or editModeFixture()
+    local names = { EditModeManagerFrame = editFx.manager, EditModeSystemSettingsDialog = editFx.system,
+        EditModeLayoutDialog = editFx.layout, EditModeUnsavedChangesDialog = editFx.unsaved }
+    local old = {}
+    for k, v in pairs(names) do old[k] = rawget(_G, k) _G[k] = v end
+    local ok, err = pcall(fn, editFx)
+    for k in pairs(names) do _G[k] = old[k] end
+    if not ok then error(err, 0) end
+end
+
+test("edit mode skin: BoroUI's card and inks on Blizzard's window, nothing written into Blizzard's tables", function()
+    withEditMode(function(fx)
+        local EM, T = ns.EditModeSkin, ns.Theme
+        local m = fx.manager
+        assert(ns.SkinLabels.skins.EditMode[1] == "Edit Mode", "own entry on the skins page")
+        -- Loaded in combat: the skin waits, nothing is touched yet.
+        S.inCombat = true
+        S.loaded = S.loaded or {}
+        S.loaded.Blizzard_EditMode = true
+        S.fire("ADDON_LOADED", "Blizzard_EditMode")
+        assert(not EM.Card(m) and bzW(fx.art[1]).alpha == nil, "nothing in combat")
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+        assert(ns.Skin:IsApplied("EditMode") and EM.IsOn(), "skin ran after combat")
+
+        local c = EM.Card(m)
+        assert(c and c.parent == m.Border, "the card hangs under the Border, not on the layout frame")
+        assert(c._frameLevel == 0, "one level below the window, got " .. tostring(c._frameLevel))
+        for _, t in ipairs(fx.art) do assert(bzW(t).alpha == 0, "Blizzard's border art is invisible") end
+        assert(bzW(m.Border).alpha == nil, "the Border frame itself stays (it carries the card)")
+        assert(bzW(m.Title).font[1] == T.display, "title in Anton")
+        assert(bzW(m.ShowGridCheckButton.Label).font[1] == T.body, "labels in BoroUI's text font")
+        assert(bzW(fx.petRow.Label).font[1] == T.body, "the rows under Expand options too")
+        assert(bzW(m.AccountSettings.Expander.Label).font[1] == T.body)
+        assert(bzW(m.AccountSettings.SettingsContainer.BorderArt).alpha == 0)
+        assert(bzW(m.LayoutDropdown.Background).alpha == 0 and bzW(m.LayoutDropdown.Text).font[1] == T.body)
+        assert(bzW(m.CloseButton:GetNormalTexture()).alpha == 0, "close: Blizzard's red button is gone")
+        assert(bzW(m.ShowGridCheckButton.Button:GetNormalTexture()).alpha == 0, "check box art is gone")
+        assert(bzW(m.GridSpacingSlider.Slider.Slider.Middle).alpha == 0, "slider track art is gone")
+        -- Glut rule: gold only on Save, and there only while it is enabled (the client shows the
+        -- normal texture enabled, the empty disabled texture otherwise).
+        local save, revert = m.SaveChangesButton, m.RevertAllChangesButton
+        assert(bzW(save.Left).alpha == 0 and bzW(revert.Left).alpha == 0)
+        assert(save:GetNormalTexture() and bzW(save:GetDisabledTexture()).alpha == 0, "Save: gold as its enabled state")
+        assert(revert:GetNormalTexture() == nil and revert:GetDisabledTexture() == nil, "Revert stays quiet")
+        -- The dialogs.
+        local sc = EM.Card(fx.system)
+        assert(sc and sc._frameLevel == 199, "system dialog card below the dialog")
+        assert(bzW(fx.system.Buttons.RevertChangesButton.Left).alpha == 0)
+        assert(EM.Card(fx.layout) and EM.Card(fx.unsaved), "layout dialogs carry a card")
+        assert(bzW(fx.layout.LayoutNameEditBox.Left).alpha == 0)
+        assert(fx.layout.AcceptButton:GetNormalTexture() and fx.unsaved.SaveAndProceedButton:GetNormalTexture(), "hot buttons")
+        assert(fx.unsaved.ProceedButton:GetNormalTexture() == nil)
+        bzClean("after the skin")
+    end)
+end)
+
+test("edit mode skin: paints again on its own signals, without a hook", function()
+    withEditMode(function(fx)
+        local EM, T = ns.EditModeSkin, ns.Theme
+        local m = fx.manager
+        local label = bzW(m.EnableSnapCheckButton.Label)
+        -- Blizzard's OnShow of a check row: SetFontObject puts Blizzard's font back.
+        label.font, label.tc = { "Fonts\\FRIZQT__.TTF", 14 }, { 1, 1, 1 }
+        EventRegistry:Trigger("EditMode.Enter")
+        assert(label.font[1] == T.body, "entering Edit Mode paints")
+        label.font = { "Fonts\\FRIZQT__.TTF", 14 }
+        S.runTimers(true)
+        assert(label.font[1] == T.body, "and once more a frame later, after Blizzard's OnShow scripts")
+        -- A disabled row reads dim.
+        bzW(m.EnableSnapCheckButton.Button).enabled = false
+        -- A system is clicked: its rows come from pools, new ones appear.
+        local row = bz("Frame", { Dropdown = bzButton("Button", { Background = bzTex(), Arrow = bzTex(), Text = bz("FontString") }),
+            Label = bz("FontString") })
+        local slide = bz("Frame", { Slider = bzSlider(), Label = bz("FontString") })
+        fx.rows[#fx.rows + 1] = row
+        fx.rows[#fx.rows + 1] = slide
+        fx.rows[#fx.rows + 1] = bzCheckRow()
+        local paints, paint = 0, EM.Paint
+        EM.Paint = function() paints = paints + 1 paint() end
+        S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+        S.fire("GLOBAL_MOUSE_UP", "LeftButton")
+        assert(paints == 0, "not inside the click")
+        S.runTimers(true)
+        assert(paints == 1, "one paint per frame however many clicks, got " .. paints)
+        assert(bzW(row.Dropdown.Background).alpha == 0 and bzW(row.Label).font[1] == T.body, "pooled dropdown row")
+        assert(bzW(slide.Slider.Slider.Middle).alpha == 0 and bzW(fx.rows[3].Label).font[1] == T.body, "slider and check rows")
+        local dim = T.color.dim
+        assert(label.tc[1] == dim[1] and label.tc[2] == dim[2], "label of a disabled check is dim")
+        bzW(m.EnableSnapCheckButton.Button).enabled = true
+        bzClean("after repaints")
+        -- Closed: no listener stays behind.
+        EventRegistry:Trigger("EditMode.Exit")
+        S.fire("GLOBAL_MOUSE_UP", "LeftButton")
+        S.runTimers(true)
+        assert(paints == 1, "no painting outside Edit Mode")
+        EM.Paint = paint
+    end)
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
