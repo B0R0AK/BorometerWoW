@@ -22,8 +22,6 @@ local global, usable = ML.Global, ML.Usable
 local ATTACHMENTS = 16
 local STATIONERY = { "SendStationeryBackgroundLeft", "SendStationeryBackgroundRight" }
 local COINS = { "gold", "silver", "copper" }
-local DENOMINATIONS = { "GoldButton", "SilverButton", "CopperButton" }
-local OWN_FONT = "^BoroUIFontCopy_"
 
 local function isSecret(v) return issecretvalue and issecretvalue(v) end
 
@@ -52,25 +50,6 @@ local function radio(b)
     local name = type(b.GetName) == "function" and b:GetName()
     quietGold(isWidget(b.text) and b.text or (type(name) == "string" and global(name .. "Text")))
 end
-
--- The amount of a money frame in gold (a number). Blizzard switches the font object of the three
--- coin buttons between white and red (SetMoneyFrameColor: red = more than the player has); only
--- the white one is replaced, by a copy with the same face and size, so widths stay.
-local function goldNumber(frame)
-    if not usable(frame) then return end
-    for _, key in ipairs(DENOMINATIONS) do
-        local b = frame[key]
-        local font = usable(b) and type(b.GetNormalFontObject) == "function" and b:GetNormalFontObject()
-        local name = isWidget(font) and type(font.GetName) == "function" and font:GetName()
-        if type(name) == "string" and not name:find(OWN_FONT) and type(font.GetTextColor) == "function" then
-            local r, g, bl = font:GetTextColor()
-            if r and not isSecret(r) and r > 0.95 and g > 0.95 and bl > 0.95 then
-                b:SetNormalFontObject(PS.FontCopy(name, "gold"))
-            end
-        end
-    end
-end
-ML.GoldNumber = goldNumber
 
 -- The label of a frame (its first font string): "Postage:".
 local function label(frame, role, ink)
@@ -119,7 +98,7 @@ function ML.PaintSend(win)
     -- Postage and the player's own money. The money line itself is Blizzard's; its frame art goes.
     local cost = global("SendMailCostMoneyFrame")
     label(cost, "label", C.dim)
-    goldNumber(cost)
+    PS.GoldNumber(cost)  -- Blizzard's red (more than the player has) stays
     PS.Quiet(global("SendMailMoneyInset"))
     PS.Quiet(global("SendMailMoneyBg"))
     CS.Button(global("SendMailCancelButton"))

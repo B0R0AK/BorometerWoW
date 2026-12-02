@@ -20,7 +20,7 @@ ns.SkinLabels = {
         InspectFrame = { "Inspizieren", "Charakter", "Ausrüstung anderer Spieler ansehen" },
         DressUpFrame = { "Anprobe", "Charakter", "Gegenstände anprobieren (Strg+Klick)" },
         Bags = { "Taschen", "Charakter", "Rucksack und Taschen" },
-        BankFrame = { "Bank", "Charakter", "Bankfächer und Taschen der Bank" },
+        BankFrame = { "Bank", "Charakter", "Blizzards Bankfenster: Plätze, Taschenplätze, Seitenreiter, Kaufen" },
 
         GossipFrame = { "Gespräche (Gossip)", "Fenster", "Gespräche mit NPCs" },
         QuestFrame = { "Quests", "Fenster", "Quests annehmen und abgeben" },

@@ -706,6 +706,29 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 14. Mulde liegt über der Karte und unter dem Text (Platte im `BORDER`-Layer des Karten-Rahmens).
 15. Retail: Fenster öffnet ohne Fehler (nicht eigens gestaltet).
 
+## Bankfenster (02.12.2026): belegt und im Spiel prüfen
+
+**Belegt aus dem Forever-Quelltext** (`Blizzard_UIPanels_Game.toc`, `Camelot/BankFrame.xml`, `Camelot/BankFrame.lua`, `Mainline/BankFrameTemplates.xml`, `.lua`)
+- TOC: `[Family]\BankFrameTemplates.*` für `mainline`, `[Family]\BankFrame.xml` mit `ExcludeLoadGameType camelot`, `[Game]\BankFrame.lua/.xml` für `camelot`; `Vanilla/` und `TBC/` (klassisches `BankSlotsFrame`) nur für deren Spieltypen. `bankFrameWidthOverride = 560`.
+- `BankFrameMixin:OnLoad` (Camelot): Pools `itemButtonBagPool` (`BankItemButtonBagTemplate`, Maßstab 0,75) und `bankPageTabPool` (`BankPageTabTemplate`), beide mit `BankFrame` als Elternrahmen; `RefreshPageTabs` verankert die Seitenreiter ab `TOPRIGHT 0/-60`, `SetPageInfo` ruft `SetChecked` (zeigt `SelectedTexture`). `RefreshBagButtons`: Taschenplätze ab dem zweiten, `DisabledOverlay` auf nicht gekauften. `OnShowOrHideBagCost` zeigt/versteckt `BagCost`, `BankPanel.MoneyDisplay`, `PurchaseButton`. Kauf: `StaticPopup_Show("CONFIRM_BUY_BANK_TAB")` → `C_Bank.PurchaseBankTab`.
+- `BankPanelMixin:OnLoad`: `itemButtonPool` (Elternrahmen `BankPanel`); `bankTabPool` nur, wenn `C_Bank.ShouldUsePlayerBagsInBank()` falsch ist. `GenerateAndPlaceOnePageOfItemButtons` verankert jeden Platz neu. `BankPanelItemButtonMixin:Refresh`: Symbol, `SetItemButtonCount`, `SetItemButtonQuality`, `SetMatchesSearch`, Sperre, Abklingzeit; `UpdateBackgroundForBankType` setzt Punkte und Atlas von `Background`; `CamelotBankPanelItemButtonMixin:Refresh` setzt den Atlas der Normal-Textur neu.
+- `BankBagCostMoneyDisplayMixin:Refresh`: `MoneyFrame_Update` und `SetMoneyFrameColorByFrame(self, canAfford and "white" or "red")`.
+- Ereignisse des Panels: `ACCOUNT_MONEY`, `BANK_TABS_CHANGED`, `BAG_UPDATE`, `BANK_TAB_SETTINGS_UPDATED`, `INVENTORY_SEARCH_UPDATE`, `ITEM_LOCK_CHANGED`, `PLAYER_MONEY`.
+- Gildenbank: `Blizzard_GuildBankUI` (LoadOnDemand), für die Familie `mainline` `Mainline/Blizzard_GuildBankUI.xml/.lua`.
+
+**Offen / im Spiel prüfen** (Annahmen)
+1. Bank öffnen (ohne Baganator bzw. mit dessen Bank ausgeschaltet): Karte mit Titelband, Porträt weg, kein Steingrund; kein Lua-Fehler, kein „Aktion blockiert“ beim Verschieben, Benutzen, Stapelteilen, Sortieren.
+2. Plätze: gleiche dunkle Kästen, Symbol beschnitten, Qualitätsrand, Anzahl, Abklingzeit, Suche dunkelt ab; leere Plätze ohne Rest von Blizzards Rahmen (Blizzard setzt den Atlas der Normal-Textur bei jedem Refresh neu – Annahme: Alpha 0 bleibt).
+3. Liefert `C_Bank.ShouldUsePlayerBagsInBank()` in Forever wahr (Seiten mit 88 Plätzen über alle Taschen, Taschenreihe unten)? Dann gibt es keine Symbolreiter; sonst erscheinen sie rechts als Kästen.
+4. Seitenreiter rechts: Schiene, gewählte Seite goldgetönt mit Marke, Wechsel Charakter-/Kontobank folgt; Symbol sitzt in der Platte (Forevers Reiter sind breiter als Retails).
+5. Taschenreihe: Kästen im Maßstab 0,75, Schloss auf nicht gekauften sichtbar, Leuchten der zugehörigen Plätze beim Überfahren; „Taschenplätze“ und „Kosten“ in Rauch, Preis in Gold (rot, wenn zu teuer), „Kaufen“ ruhig; Rückfrage und Kauf funktionieren.
+6. Kontobank: Geldzeile ohne Goldrand, „Abheben“/„Einzahlen“ ruhig; Kaufseite (erster Reiter der Kontobank) als Mulde mit Titel, Satz, goldenem Preis und heißem „Kaufen“; Sperrhinweis lesbar.
+7. Suchfeld: Platte, Lupe in Rauch, „Suchen“ gedimmt; Sortierknopf in Rauch mit Schimmer.
+8. Malen bei 88 Plätzen je Klick und Ereignis: keine spürbare Verzögerung (`/boro perf`).
+9. Versteckt Baganator (Fassung des Nutzers) Blizzards `BankFrame`? Wenn ja, ist dieser Skin nur ohne Baganator zu sehen; Baganators Bank läuft über den Baganator-Skin.
+10. Gildenbank: weiter allgemeiner Skin; als eigener Durchgang vorgemerkt.
+11. Retail: Bank öffnet ohne Fehler; Reiterleiste unten, Kopf, „Alle Reagenzien einlagern“ mit Häkchen, Symbolreiter rechts (nicht eigens gestaltet).
+
 ## Aktionsleisten und ChatSpotlight (02.12.2026): belegt und im Spiel prüfen
 
 **Belegt aus Quelltext** (Forever 1.60.1, `Blizzard_ActionBar`)

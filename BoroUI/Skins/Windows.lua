@@ -20,7 +20,7 @@ local WINDOWS = {
     { "QuestFrame", UIPANELS },
     { "QuestLogPopupDetailFrame", UIPANELS },
     { "TradeFrame", UIPANELS },
-    { "BankFrame", UIPANELS, { hide = { "Background" } } },
+    -- BankFrame has its own skin without hooks: Skins/Bank.lua.
     { "DressUpFrame", UIPANELS },
     { "ItemTextFrame", UIPANELS },
     { "TabardFrame", UIPANELS },

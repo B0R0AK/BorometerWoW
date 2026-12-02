@@ -15868,6 +15868,139 @@ test("mail skin: paints on show, on mail events and after clicks, one frame late
     end)
 end)
 
+-- The bank (Skins/Bank.lua; 02.12.2026) -------------------------------------------------------------
+local bankFx
+test("bank skin: registered, the generic window skin is gone; card, item places and bag slots as boxes, side tabs, prompts, one hot button; nothing written, no hook", function()
+    local BK, T, PS, CS = ns.BankSkin, ns.Theme, ns.PanelSkin, ns.CharacterSkin
+    local C = T.color
+    local skin = ns.Skin._byName("BankFrame")
+    assert(skin and skin.addon == "Blizzard_UIPanels_Game" and ns.Skin:IsEnabled("BankFrame"), "registered, on by default")
+    assert(not BK.IsOn(), "without Blizzard's window the skin stays out")
+    BK.Paint()
+    BK.watch.Refresh()
+    bankFx = S.foreverBank(npcMk)
+    local fx = bankFx
+    withGlobals(fx.globals, function()
+        skin.fn()
+        assert(BK.IsOn(), "skin runs")
+        assertCard({ win = fx.win, art = fx.art, title = fx.title, close = fx.close }, "bank")
+        assert(bzW(fx.background).alpha == 0 and bzW(fx.divider).alpha == 0, "stone background and divider invisible")
+        assert(bzW(fx.panel.NineSlice).alpha == 0 and bzW(fx.panel.EdgeShadows).alpha == 0, "panel frame and edge shadows invisible")
+        -- Item places and bag slots.
+        local function box(b, where)
+            assert(ns.Skin.slotPlates[b] and ns.Skin.slotPlates[b].owner == b, where .. ": a dark box on the button")
+            assert(bzW(b.Background).alpha == 0 and bzW(b:GetNormalTexture()).alpha == 0, where .. ": Blizzard's slot art invisible")
+            assert(bzW(b.icon).alpha == nil and bzW(b.icon).texCoord[1] == 0.08, where .. ": icon stays, cropped")
+            assert(bzW(b.IconBorder).alpha == nil and bzW(b.IconBorder).vcolor == nil, where .. ": quality border is Blizzard's")
+            assert(bzW(b.Cooldown).alpha == nil and bzW(b).points == nil, where .. ": cooldown untouched, never anchored")
+        end
+        for i, b in ipairs(fx.items) do
+            box(b, "item " .. i)
+            assert(bzW(b.IconQuestTexture).alpha == nil and bzW(b.BagIndicator).alpha == nil and bzW(b.searchOverlay).alpha == nil
+                and bzW(b.Count).font == nil, "item " .. i .. ": quest mark, bag glow, search dimming and count are Blizzard's")
+        end
+        assert(ns.Skin.slotPlates[fx.forbidden] == nil and bzW(fx.forbidden.Background).alpha == nil, "a forbidden button is left alone")
+        for i, b in ipairs(fx.bags) do
+            box(b, "bag slot " .. i)
+            assert(bzW(b.DisabledOverlay).alpha == nil and bzW(b.HighlightTexture).alpha == nil, "bag slot " .. i .. ": lock and glow are Blizzard's")
+        end
+        -- Forever's side tabs: a rail, gold on the chosen one only.
+        for i, tab in ipairs(fx.pages) do
+            local st = CS.TabState(tab)
+            assert(st and st.chosen == (i == 1) and st.on.fill.shown == (i == 1) and st.mark.shown == (i == 1), "side tab " .. i .. ": gold on the choice only")
+            assert(bzW(tab.Background).alpha == 0 and bzW(tab.Icon).alpha == nil and bzW(tab).points == nil, "side tab " .. i .. ": art off, symbol stays")
+        end
+        -- Head: search, sort, the bag row.
+        assert(bzW(fx.search.Left).alpha == 0 and bzW(fx.search).font[1] == T.body and bzW(fx.search.searchIcon).vcolor[1] == C.dim[1], "search box as a field")
+        assert(bzW(fx.sort:GetNormalTexture()).vcolor[1] == C.dim[1] and bzW(fx.sort:GetHighlightTexture()).texture == T.bar, "sort button in smoke")
+        assert(bzW(fx.bagText).tc[1] == C.dim[1] and bzW(fx.bagCostLabel).tc[1] == C.dim[1], "labels of the bag row in smoke, no gold")
+        local copy = PS.FontCopy("NumberFontNormalRight", "gold")
+        assert(bzW(fx.bagCost.GoldButton).normalFont == copy, "price of the next bag slot: the number in gold")
+        assert(bzW(fx.bagBuy.Left).alpha == 0 and fx.bagBuy:GetNormalTexture() == nil, "its purchase button is always in view: quiet")
+        -- Money row of the account bank.
+        assert(bzW(fx.moneyEdge).alpha == 0 and bzW(fx.accountMoney.GoldButton).normalFont == fx.white and bzW(fx.accountMoney).alpha == nil,
+            "money row: gold edge off, the money line untouched")
+        assert(fx.withdraw:GetNormalTexture() == nil and fx.deposit:GetNormalTexture() == nil and bzW(fx.withdraw.Left).alpha == 0, "withdraw and deposit quiet")
+        -- Prompts.
+        local p = fx.purchase
+        for _, art in ipairs(p.art) do assert(bzW(art).alpha == 0, "purchase prompt: guild bank art invisible") end
+        assert(BK.PromptOf(p.frame).owner == p.frame and bzW(p.frame.Title).font[1] == T.display and bzW(p.frame.PromptText).tc[1] == C.inkSoft[1],
+            "purchase prompt: a well, title in Anton, the sentence readable")
+        assert(bzW(p.cost.GoldButton).normalFont == copy and bzW(p.costLabel).tc[1] == C.dim[1], "price as a gold number")
+        assert(p.buy:GetNormalTexture() ~= nil and bzW(p.buy:GetDisabledTexture()).alpha == 0, "purchase: the hot button, gold only while enabled")
+        assert(BK.PromptOf(fx.lock.frame) and bzW(fx.lock.frame.Title).font[1] == T.display and bzW(fx.lock.frame.PromptText).tc[1] == C.inkSoft[1],
+            "lock prompt readable")
+        local hot = 0
+        for _, b in ipairs({ fx.bagBuy, fx.withdraw, fx.deposit, fx.depositAll, p.buy }) do if b:GetNormalTexture() then hot = hot + 1 end end
+        assert(hot == 1, "exactly one hot button, on the purchase page")
+        -- Blizzard's red (cannot pay) stays.
+        bzW(p.cost.GoldButton).normalFont = fx.red
+        BK.Paint()
+        assert(bzW(p.cost.GoldButton).normalFont == fx.red, "a price the player cannot pay stays red")
+        -- Retail's parts in the same window.
+        assert(PS.TabState(fx.tab1).chosen and not PS.TabState(fx.tab2).chosen and bzW(fx.tab1.Left).alpha == 0, "tab system: gold on the chosen tab")
+        assert(bzW(fx.headText).font[1] == T.display, "head of a tab")
+        assert(fx.depositAll:GetNormalTexture() == nil and bzW(fx.reagents:GetNormalTexture()).alpha == 0 and bzW(fx.reagents.Text).tc[1] == C.text[1],
+            "deposit row: quiet button, BoroUI check box")
+        for i, tab in ipairs(fx.symbolTabs) do
+            assert(bzW(tab.Border).alpha == 0 and bzW(tab.SelectedTexture).vcolor[1] == C.gold[1] and bzW(tab.SearchOverlay).alpha == nil,
+                "symbol tab " .. i .. ": art off, Blizzard's selection as gold tint, search dimming stays")
+        end
+        assert(bzW(fx.panel.TabSettingsMenu).alpha == nil, "the tab settings menu is not touched")
+        bzClean("bank skin")
+    end)
+end)
+
+test("bank skin: paints on show, on bank events and after clicks; pooled buttons that come later get their box; closed, nothing listens", function()
+    local BK, CS = ns.BankSkin, ns.CharacterSkin
+    local fx = bankFx
+    withGlobals(fx.globals, function()
+        local paints, paint = 0, BK.Paint
+        BK.Paint = function() paints = paints + 1 paint() end
+        S.fire("BAG_UPDATE_DELAYED")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == 0, "closed: no paint")
+        npcShow(fx.win, true)
+        S.runTimers(true)
+        assert(paints == 2, "painted on show and a frame later")
+        -- Blizzard buys a bag slot: its pool makes new item buttons, the second page tab is chosen.
+        local new = fx.item()
+        fx.panelKids[#fx.panelKids + 1] = new
+        bzW(fx.pages[1].SelectedTexture).shown = false
+        bzW(fx.pages[2].SelectedTexture).shown = true
+        S.fire("BANK_TABS_CHANGED")
+        S.fire("PLAYERBANKSLOTS_CHANGED")
+        S.fire("GLOBAL_MOUSE_UP")
+        assert(paints == 2 and ns.Skin.slotPlates[new] == nil, "nothing in the same frame")
+        S.runTimers(true)
+        assert(paints == 3, "three signals, one paint")
+        assert(ns.Skin.slotPlates[new] and bzW(new.Background).alpha == 0, "the new item place got its box")
+        assert(CS.TabState(fx.pages[2]).chosen and not CS.TabState(fx.pages[1]).chosen, "the side tab follows Blizzard's selection")
+        -- In combat a protected child is left alone.
+        local guarded = fx.item()
+        bzW(guarded).protected = true
+        fx.panelKids[#fx.panelKids + 1] = guarded
+        S.inCombat = true
+        BK.Paint()
+        assert(ns.Skin.slotPlates[guarded] == nil, "combat: a protected button is not touched")
+        S.inCombat = false
+        BK.Paint()
+        assert(ns.Skin.slotPlates[guarded], "after combat it gets its box")
+        npcShow(fx.win, false)
+        local before = paints
+        S.fire("BAG_UPDATE_DELAYED")
+        S.fire("PLAYER_MONEY")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == before, "closed again: nothing listens")
+        BK.Paint = paint
+        bzW(fx.pages[2].SelectedTexture).shown = false
+        bzW(fx.pages[1].SelectedTexture).shown = true
+        bzClean("bank skin signals")
+    end)
+end)
+
 local trainerFx
 test("trainer skin: card, quiet rows with the name measured in BoroUI's face, ash heads, hot Train button; nothing written, no hook", function()
     local TS, T = ns.TrainerSkin, ns.Theme

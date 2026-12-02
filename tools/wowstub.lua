@@ -1989,6 +1989,118 @@ function S.foreverMail(mk)
     return fx
 end
 
+-- The bank (Blizzard_UIPanels_Game: Mainline/BankFrameTemplates.xml for the whole family, WoW
+-- Forever's window from Camelot/BankFrame.xml): BankFrame with BankPanel, pooled item buttons as
+-- children of the panel, Forever's pooled side tabs and bag slots as children of the window.
+-- Retail's parts (tab system, head, deposit row, symbol tabs) are in the same stand-in, so one
+-- fixture covers both clients.
+function S.foreverBank(mk)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, kit = k, items = {}, bags = {}, pages = {}, symbolTabs = {} }
+    local function children(f, list)
+        mk.w(f).GetChildren = function() return unpack(list) end
+        return f
+    end
+    local function font(name, r, g, b)
+        local f = CreateFont(name)
+        _G[name] = nil
+        f.name, f.tc = name, { r, g, b, 1 }
+        function f:GetTextColor() return self.tc[1], self.tc[2], self.tc[3], self.tc[4] end
+        return k.g(name, f)
+    end
+    fx.white, fx.red = font("NumberFontNormalRight", 1, 1, 1), font("NumberFontNormalRightRed", 1, 0.1, 0.1)
+    local function moneyDisplay()
+        local keys = {}
+        for _, key in ipairs({ "GoldButton", "SilverButton", "CopperButton" }) do
+            local b = mk.button("Button")
+            local w = mk.w(b)
+            w.normalFont = fx.white
+            function w:GetNormalFontObject() return self.normalFont end
+            function w:SetNormalFontObject(o) self.normalFont = o end
+            keys[key] = b
+        end
+        return mk.frame("Frame", keys)
+    end
+    function fx.item()
+        return mk.button("ItemButton", { icon = mk.tex(), IconBorder = mk.tex(), Background = mk.tex(),
+            IconQuestTexture = mk.tex(), BagIndicator = mk.tex(), searchOverlay = mk.tex(), Cooldown = mk.frame("Cooldown"),
+            Count = k.text("20") }, { "Normal", "Highlight" })
+    end
+    for i = 1, 8 do fx.items[i] = fx.item() end
+    fx.forbidden = fx.item()
+    mk.w(fx.forbidden).IsForbidden = function() return true end
+    for i = 1, 6 do
+        fx.bags[i] = mk.button("ItemButton", { icon = mk.tex(), IconBorder = mk.tex(), Background = mk.tex(),
+            DisabledOverlay = mk.tex(), HighlightTexture = mk.tex(), Cooldown = mk.frame("Cooldown") }, { "Normal" })
+    end
+    for i = 1, 3 do
+        local t = mk.frame("Frame", { Background = mk.tex(), SelectedTexture = mk.tex(), Icon = mk.tex(), HighlightTexture = mk.tex() })
+        mk.w(t.SelectedTexture).shown = i == 1
+        fx.pages[i] = t
+    end
+    local function symbolTab()
+        local t = mk.button("Button", { Border = mk.tex(), Icon = mk.tex(), SearchOverlay = mk.tex(), SelectedTexture = mk.tex() }, { "Highlight" })
+        fx.symbolTabs[#fx.symbolTabs + 1] = t
+        return t
+    end
+    symbolTab()
+    fx.purchaseTab = symbolTab()
+    -- Prompts.
+    local function promptFrame(withCost)
+        local art = { mk.tex(), mk.tex(), mk.tex() }
+        local keys = { Title = k.text("Title"), PromptText = k.text("Text", 1, 1, 1), Background = art[1] }
+        local p = { art = art }
+        if withCost then
+            p.cost, p.buy = moneyDisplay(), k.panelButton("Purchase")
+            p.costLabel = k.text("Cost:", 1, 0.82, 0)
+            keys.TabCostFrame = mk.frame("Frame", { MoneyDisplay = p.cost, PurchaseButton = p.buy, TabCost = p.costLabel })
+        end
+        p.frame = mk.frame("Frame", keys)
+        mk.art(p.frame, { art[1], art[2], art[3], keys.Title, keys.PromptText })
+        return p
+    end
+    fx.purchase, fx.lock = promptFrame(true), promptFrame(false)
+    -- The panel.
+    fx.sort = mk.button("Button", nil, { "Normal", "Pushed", "Highlight" })
+    fx.moneyEdge = mk.tex()
+    fx.moneyBorder = mk.frame("Frame", { NineSlice = mk.frame("Frame"), Bg = mk.tex() })
+    mk.art(fx.moneyBorder, { fx.moneyEdge })
+    fx.withdraw, fx.deposit = k.panelButton("Withdraw"), k.panelButton("Deposit")
+    fx.accountMoney = moneyDisplay()
+    fx.bagCost, fx.bagBuy = moneyDisplay(), k.panelButton("Purchase")
+    fx.headText = k.text("Tab 1", 1, 1, 1)
+    fx.depositAll = k.panelButton("Deposit All")
+    fx.reagents = mk.button("CheckButton", { Text = k.text("Include reagents", 1, 0.82, 0) }, { "Normal", "Pushed", "Checked", "Highlight" })
+    fx.panel = mk.frame("Frame", { NineSlice = mk.frame("Frame"), EdgeShadows = mk.frame("Frame"), AutoSortButton = fx.sort,
+        MoneyFrame = mk.frame("Frame", { Border = fx.moneyBorder, MoneyDisplay = fx.accountMoney, WithdrawButton = fx.withdraw,
+            DepositButton = fx.deposit }),
+        PurchaseTab = fx.purchaseTab, PurchasePrompt = fx.purchase.frame, LockPrompt = fx.lock.frame,
+        TabSettingsMenu = mk.frame("Frame"), MoneyDisplay = fx.bagCost, PurchaseButton = fx.bagBuy,
+        Header = mk.frame("Frame", { Text = fx.headText }),
+        AutoDepositFrame = mk.frame("Frame", { DepositButton = fx.depositAll, IncludeReagentsCheckbox = fx.reagents }) })
+    fx.panelKids = { fx.panel.MoneyFrame, fx.sort, fx.panel.NineSlice, fx.panel.EdgeShadows, fx.purchaseTab, fx.purchase.frame,
+        fx.lock.frame, fx.panel.TabSettingsMenu, fx.symbolTabs[1], fx.forbidden }
+    for _, b in ipairs(fx.items) do fx.panelKids[#fx.panelKids + 1] = b end
+    mk.w(fx.panel).GetChildren = function() return unpack(fx.panelKids) end
+    -- The window.
+    fx.search = mk.frame("EditBox", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex(), searchIcon = mk.tex(),
+        Instructions = k.text("Search", 0.5, 0.5, 0.5) })
+    fx.bagText, fx.bagCostLabel = k.text("Bag slots:", 1, 0.82, 0), k.text("Cost:", 1, 0.82, 0)
+    fx.background, fx.divider = mk.tex(), mk.tex()
+    fx.tab1, fx.tab2 = k.tab(true, "Bank"), k.tab(false, "Warband Bank")
+    fx.win, fx.art = k.window({ BankPanel = fx.panel, BankItemSearchBox = fx.search, BagText = fx.bagText, BagCost = fx.bagCostLabel,
+        Background = fx.background, TabSystem = mk.frame("Frame", { tabs = { fx.tab1, fx.tab2 } }) },
+        { fx.background, fx.divider, fx.bagText, fx.bagCostLabel })
+    local kids = { fx.panel, fx.search, fx.win.CloseButton }
+    for _, list in ipairs({ fx.bags, fx.pages }) do
+        for _, f in ipairs(list) do kids[#kids + 1] = f end
+    end
+    children(fx.win, kids)
+    k.g("BankFrame", fx.win)
+    fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
+    return fx
+end
+
 function S.foreverTrainer(mk)
     local k = npcKit(mk)
     local fx = { globals = k.globals, kit = k, rows = {} }
