@@ -149,6 +149,28 @@ function Hub:ShowMenu()
     menu:Show()
 end
 
+-- Switch "places per Edit Mode layout" for both bars (Core/MoverLayouts.lua); the sentence that
+-- explains it is on the settings page (Grundlagen, Werkzeuge) and in the tooltip.
+local layoutChecks = {}
+local function layoutCheck(parent)
+    local c
+    c = ns.UI.Check(parent, 150, "Plätze je Layout",
+        function() return ns.MoverLayouts.Mode() == "layout" end,
+        function(v) ns.MoverLayouts:SetMode(v and "layout" or "profile") end,
+        function() for _, other in ipairs(layoutChecks) do other:Refresh() end end)
+    c:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(L("Plätze je Layout"))
+        GameTooltip:AddLine(L("BoroUI merkt die Plätze für jedes Layout von Blizzards Edit Mode einzeln und wechselt sie mit dem Layout."), 1, 1, 1, true)
+        GameTooltip:AddLine(L("Beim Umschalten geht nichts verloren."), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    c:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    layoutChecks[#layoutChecks + 1] = c
+    c:Refresh()
+    return c
+end
+
 -- The bar shown while Blizzard's Edit Mode is open: says that Borometer's frames move now and
 -- opens the menus without leaving Edit Mode.
 local function buildBar()
@@ -169,10 +191,15 @@ local function buildBar()
         b:SetPoint("LEFT", x, 0)
         x = x + width + 6
     end
+    local perLayout = layoutCheck(bar)
+    perLayout:SetPoint("LEFT", x + 4, 0)
+    x = x + 4 + 150
     local hint = Theme:Text(bar, nil, C.dim, "hint")
     hint:SetPoint("LEFT", x + 6, 0)
-    hint:SetText(L("Ziehen zum Verschieben, Rechtsklick für Einstellungen"))
-    bar:SetSize(x + 6 + 220, 40)
+    hint:SetText(L("Ziehen verschiebt, Klick öffnet die Einstellungen"))
+    bar:SetSize(x + 6 + 250, 40)
+    bar.perLayout = perLayout
+    bar:SetScript("OnShow", function() perLayout:Refresh() end)
     bar:Hide()
 end
 
@@ -192,7 +219,7 @@ local function buildMoveBar()
     word:SetText("BOROUI")
     local hint = Theme:Text(moveBar, nil, C.text, "label")
     hint:SetPoint("LEFT", word, "RIGHT", 12, 0)
-    hint:SetText(L("Ziehen zum Verschieben, Rechtsklick für Einstellungen"))
+    hint:SetText(L("Ziehen verschiebt, Klick öffnet die Einstellungen"))
     local done = UI.Button(moveBar, "Fertig", 80, function()
         ns.Mover:SetUnlocked(false)
         if Hub.returnToSettings then
@@ -221,6 +248,9 @@ local function buildMoveBar()
     edit:SetPoint("RIGHT", snap, "LEFT", -8, 0)
     moveBar.snap = snap
     snap:Refresh()
+    local perLayout = layoutCheck(moveBar)
+    perLayout:SetPoint("RIGHT", edit, "LEFT", -8, 0)
+    moveBar.perLayout = perLayout
 
     -- Designer line under the bar (wish 01.12.2026: "Designersystem, womit man pixelgenau Dinge
     -- verschieben kann"): the selected element with its centre as X and Y from the screen centre
@@ -281,7 +311,7 @@ local function buildMoveBar()
         size:SetText(("%d × %d"):format(w, h))
     end
     ns.Mover.onChange()
-    moveBar:SetSize(14 + 80 + 12 + 230 + 100 + 8 + 120 + 10 + 80 + 6 + 110 + 6 + 80 + 12, 44)
+    moveBar:SetSize(14 + 80 + 12 + 260 + 150 + 8 + 100 + 8 + 120 + 10 + 80 + 6 + 110 + 6 + 80 + 12, 44)
     -- Hidden before the OnHide script exists: the first build (inside SetUnlocked(true)) hid the
     -- new bar, its OnHide switched the move mode off again, and it took a second click
     -- (tested 30.11.2026).
@@ -296,6 +326,7 @@ hooksecurefunc(ns.Mover, "SetUnlocked", function(_, state)
     if inEditMode then return end
     if state then
         if not moveBar then buildMoveBar() end
+        moveBar.perLayout:Refresh()
         moveBar:Show()
     elseif moveBar then
         moveBar:Hide()

@@ -6264,6 +6264,183 @@ test("design kit: undo with merged steps and a limit, batched apply, snap, align
     assert(CD.Undo and RD.Undo and ns.OwnFramesModule.Designer.Undo, "designers built on the kit")
 end)
 
+-- Places per Edit Mode layout (Core/MoverLayouts.lua, 02.12.2026) --------------------------------
+local function layoutFixture()
+    local ML, Mover = ns.MoverLayouts, ns.Mover
+    local f = _G.BoroTestLayoutFrame or CreateFrame("Frame", "BoroTestLayoutFrame", UIParent)
+    Mover:Register(f, "TestLayout", { "CENTER", "CENTER", 0, 0 }, "Test")
+    S.editMode.layouts = { { layoutName = "Raid", layoutType = 1 }, { layoutName = "Solo", layoutType = 1 },
+        { layoutName = "Heiler", layoutType = 2 } }
+    S.editMode.active = 3  -- two presets, then the saved ones: "Raid"
+    local store = ns.Config:Get("moverLayouts")
+    store.mode, store.active, store.profile, store.layouts = "profile", nil, nil, {}
+    ns.Config:Get("movers").TestLayout = nil
+    ML:Sync()
+    local function at(x) ns.Config:Get("movers").TestLayout = { "CENTER", "CENTER", x, 0, 2 } end
+    local function x() local p = ns.Config:Get("movers").TestLayout return p and p[3] end
+    local function done()
+        ML:SetMode("profile")
+        ns.Config:Get("movers").TestLayout = nil
+        store.active, store.profile, store.layouts = nil, nil, {}
+        S.editMode.layouts, S.editMode.active = {}, 1
+        ML:Sync()
+    end
+    return ML, f, at, x, store, done
+end
+
+test("mover layouts: off by default, the active layout is read without touching Edit Mode", function()
+    local ML, _, at, x, store, done = layoutFixture()
+    assert(ML.Mode() == "profile", "default: places per profile, as before")
+    assert(ML.ActiveKey() == "1:Raid", "active layout: type and name, got " .. tostring(ML.ActiveKey()))
+    at(10)
+    S.editModeSelect(4)
+    assert(x() == 10 and store.active == nil and next(store.layouts) == nil, "profile mode: a layout change moves nothing")
+    S.editModeSelect(1)
+    assert(ML.ActiveKey() == "preset:1", "presets by index (their names are translated)")
+    S.editModeSelect(5)
+    assert(ML.ActiveKey() == "2:" .. ns.charKey .. ":Heiler", "a character's layout carries the character")
+    -- Unreadable answers never exchange anything.
+    local get = C_EditMode.GetLayouts
+    C_EditMode.GetLayouts = function() return { activeLayout = S.secret("index"), layouts = {} } end
+    assert(ML.ActiveKey() == nil and ML:Sync() == false, "a secret index is not used")
+    C_EditMode.GetLayouts = function() error("blocked") end
+    assert(ML.ActiveKey() == nil, "an error of the API is no layout")
+    C_EditMode.GetLayouts = get
+    done()
+end)
+
+test("mover layouts: a layout change exchanges the places and back, the first visit takes them over", function()
+    local ML, f, at, x, store, done = layoutFixture()
+    at(10)
+    assert(ML:SetMode("layout"), "switched on")
+    assert(x() == 10 and store.active == "1:Raid", "switching on moves nothing")
+    S.editModeSelect(4)  -- "Solo", never seen
+    assert(store.active == "1:Solo" and x() == 10, "first visit: the places as they stand")
+    at(200)
+    S.editModeSelect(3)
+    assert(x() == 10, "back in Raid: its places")
+    assert(f.points[1][1] == "CENTER" and f.points[1][4] == 10, "the frame was placed again")
+    S.editModeSelect(4)
+    assert(x() == 200, "and Solo's again")
+    assert(f.points[1][4] == 200)
+    -- The same layout again (Blizzard's Save fires the event too): nothing happens.
+    assert(ML:Sync() == false)
+    -- A spec change can bring another layout without EDIT_MODE_LAYOUTS_UPDATED.
+    S.editMode.active = 3
+    S.fire("PLAYER_SPECIALIZATION_CHANGED", "party1")
+    assert(x() == 200, "another unit's spec is not ours")
+    S.fire("PLAYER_SPECIALIZATION_CHANGED", "player")
+    assert(x() == 10, "our spec change reads the layouts again")
+    -- In combat the places are exchanged at once, the frames follow after it.
+    S.inCombat = true
+    local before = f.points
+    S.editModeSelect(4)
+    assert(x() == 200 and f.points == before, "frames wait for the end of combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(f.points[1][4] == 200, "placed after combat")
+    done()
+end)
+
+test("mover layouts: switching the mode loses nothing, revert and the open move mode follow", function()
+    local ML, _, at, x, store, done = layoutFixture()
+    local Mover = ns.Mover
+    at(10)
+    ML:SetMode("layout")
+    at(77)                       -- Raid's place
+    ML:SetMode("profile")
+    assert(x() == 10, "back to the profile's places")
+    assert(store.layouts["1:Raid"].TestLayout[3] == 77, "the layout's places stay stored")
+    at(11)
+    ML:SetMode("layout")
+    assert(x() == 77 and store.profile.TestLayout[3] == 11, "and the profile's places stay stored")
+    assert(ML:SetMode("layout") == false and ML:SetMode("nonsense") == true and ML.Mode() == "profile", "unknown mode is profile")
+    ML:SetMode("layout")
+    -- Blizzard's "Revert All Changes" goes back to the state of the layout shown, not to the
+    -- one Edit Mode was opened with.
+    Mover:TakeSnapshot()
+    S.editModeSelect(4)
+    at(300)
+    Mover:RevertToSnapshot()
+    assert(x() == 77, "revert: Solo as it was taken over, got " .. tostring(x()))
+    S.editModeSelect(3)
+    assert(x() == 77, "Raid untouched by the revert")
+    -- A renamed layout keeps its places.
+    at(55)
+    S.editMode.layouts[1].layoutName = "Raid 25"
+    S.fire("EDIT_MODE_LAYOUTS_UPDATED", C_EditMode.GetLayouts(), false)
+    assert(store.active == "1:Raid 25" and store.layouts["1:Raid"] == nil and x() == 55, "rename followed")
+    S.editModeSelect(4)
+    S.editModeSelect(3)
+    assert(x() == 55)
+    -- A deleted layout is no rename: its places stay stored, the new active one has its own.
+    table.remove(S.editMode.layouts, 1)
+    S.editModeSelect(3)  -- now "Solo"
+    assert(store.active == "1:Solo" and x() == 77 and store.layouts["1:Raid 25"].TestLayout[3] == 55)
+    -- With the move mode open the handles follow.
+    Mover:SetUnlocked(true)
+    local o = Mover._overlay("TestLayout")
+    local placed = 0
+    local cap = o.ClearAllPoints
+    function o:ClearAllPoints() placed = placed + 1 return cap(self) end
+    S.editModeSelect(1)
+    S.runTimers(true)
+    assert(placed > 0, "handle placed again after the exchange")
+    o.ClearAllPoints = nil
+    Mover:SetUnlocked(false)
+    done()
+end)
+
+test("mover layouts: the switch on the tools page and in the bars; export and copy carry the places as they stand", function()
+    local ML, _, at, x, store, done = layoutFixture()
+    at(10)
+    ML:SetMode("layout")
+    S.editModeSelect(4)
+    at(20)
+    local Cfg = ns.Config
+    local kept, oldEnc = {}, C_EncodingUtil
+    C_EncodingUtil = {
+        SerializeCBOR = function(v) kept[#kept + 1] = v; return "k" .. #kept end,
+        DeserializeCBOR = function(k) return kept[tonumber(k:sub(2))] end,
+        CompressString = function(v) return v end, DecompressString = function(v) return v end,
+        EncodeBase64 = function(v) return v end, DecodeBase64 = function(v) return v end,
+    }
+    -- Earlier tests replaced the stored profile tables (that needs a reload in the game): for
+    -- the export and the copy the sections in use are stored under a name of their own.
+    local keyBefore = BorometerDB.profileKeys[ns.charKey]
+    BorometerDB.profiles.LayoutLive = { movers = Cfg:Get("movers"), moverLayouts = Cfg:Get("moverLayouts"),
+        moverOptions = Cfg:Get("moverOptions") }
+    BorometerDB.profileKeys[ns.charKey] = "LayoutLive"
+    local text = Cfg:ExportProfile("positions")
+    local p = assert(Cfg:DecodeProfile(text))
+    C_EncodingUtil = oldEnc
+    assert(p.movers.TestLayout[3] == 20, "the export holds the places shown")
+    assert(p.moverLayouts == nil, "layout names of this account are not exported")
+    local name = "LayoutKopie"
+    assert(Cfg:DuplicateProfile(Cfg:ProfileName(), name))
+    local dup = BorometerDB.profiles[name]
+    assert(dup.moverLayouts.mode == "layout" and dup.moverLayouts.active == "1:Solo"
+        and dup.moverLayouts.layouts["1:Raid"].TestLayout[3] == 10 and dup.movers.TestLayout[3] == 20, "a copy is complete")
+    assert(dup.moverLayouts.layouts ~= store.layouts, "and its own tables")
+    BorometerDB.profiles[name], BorometerDB.profiles.LayoutLive = nil, nil
+    BorometerDB.profileKeys[ns.charKey] = keyBefore
+    -- The bars and the page show the same switch.
+    ns.Mover:SetUnlocked(true)
+    local c = BorometerMoveBar.perLayout
+    assert(c, "switch in the move bar")
+    c:GetScript("OnClick")(c)
+    assert(ML.Mode() == "profile" and x() == 10, "the bar's switch changes the mode")
+    c:GetScript("OnClick")(c)
+    assert(ML.Mode() == "layout" and x() == 20)
+    ns.Mover:SetUnlocked(false)
+    ns.Settings:Open("tools")
+    local found
+    for _, k in ipairs({ "Plätze merken", "Je Edit-Mode-Layout" }) do found = (found or 0) + (ns.LocaleEN[k] and 1 or 0) end
+    assert(found == 2, "texts of the page are translated")
+    if BorometerSettings then BorometerSettings:Hide() end
+    done()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

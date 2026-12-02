@@ -488,11 +488,12 @@ end
 local snapshot
 local copy = ns.Copy
 function Mover:TakeSnapshot() snapshot = copy(ns.Config:Get("movers")) end
-function Mover:RevertToSnapshot()
-    if not snapshot then return end
-    local movers = ns.Config:Get("movers")
-    wipe(movers)
-    for k, v in pairs(copy(snapshot)) do movers[k] = v end
+
+-- Every element to its saved place again, after the whole set of places was exchanged (revert,
+-- another Edit Mode layout: Core/MoverLayouts.lua). Protected frames wait for the end of combat.
+-- retake: the exchanged set is the new "saved" state of a running Edit Mode visit.
+function Mover:Reapply(retake)
+    if retake and snapshot then self:TakeSnapshot() end
     for id, entry in pairs(registered) do
         ns.Combat:Defer(apply, entry)
         if unlocked and overlays and overlays[id] then
@@ -500,6 +501,14 @@ function Mover:RevertToSnapshot()
         end
     end
     changed()
+end
+
+function Mover:RevertToSnapshot()
+    if not snapshot then return end
+    local movers = ns.Config:Get("movers")
+    wipe(movers)
+    for k, v in pairs(copy(snapshot)) do movers[k] = v end
+    self:Reapply()
 end
 local edit = {}
 ns.Events:Register("PLAYER_LOGIN", edit, function()

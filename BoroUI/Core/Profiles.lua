@@ -109,7 +109,11 @@ end
 -- Short export (wish 01.12.2026: "so wie beim Blizzard Edit Mode, nicht so ein langer Code"):
 -- only values that differ from the registered defaults, numbers rounded to two places, no view
 -- state (open sections). A scope narrows it to one area. On import the defaults fill the rest.
-local VIEW_STATE = { settingsopen = true, skinspanel = true }
+-- moverLayouts (places per Edit Mode layout, Core/MoverLayouts.lua) is not exported either: its
+-- keys are the names of this account's Blizzard layouts. The export carries the working set
+-- (movers), the places as they stand; an import takes them as the places of the importer's
+-- current mode and layout.
+local VIEW_STATE = { settingsopen = true, skinspanel = true, moverLayouts = true }
 local SCOPES = {
     unitframes = { sections = { ownframes = true, groupbuffs = true, groupdebuffs = true, dispelglow = true,
         unitframes = true }, movers = "^Unit_" },
@@ -200,6 +204,7 @@ local function clean(p)
     for k, v in pairs(p) do
         if type(k) == "string" and known[k] and type(v) == "table" then out[k] = copy(v) end
     end
+    out.moverLayouts = nil  -- never imported: the importer's own layouts and mode stay (see VIEW_STATE)
     return out
 end
 

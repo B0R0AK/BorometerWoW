@@ -397,7 +397,13 @@ local function buildTools()
     end)
     s.button("Positionen zurücksetzen", 190, function() ns.Mover:ResetAll() end, 180)
     s.skip(34)
-    s.note("Rechtsklick auf einen Rahmen öffnet seine Einstellungen.")
+    s.note("Klick auf einen Rahmen wählt ihn aus und öffnet seine Einstellungen daneben.")
+    -- Places per BoroUI profile or per Edit Mode layout (Core/MoverLayouts.lua).
+    s.row("Plätze merken", UI.Choice(f, { { "profile", "Je BoroUI-Profil" }, { "layout", "Je Edit-Mode-Layout" } },
+        function() return ns.MoverLayouts.Mode() end, function(v) ns.MoverLayouts:SetMode(v) end,
+        function() s.refresh() end))
+    s.note("Je Edit-Mode-Layout: BoroUI merkt die Plätze für jedes Layout von Blizzards Edit Mode einzeln "
+        .. "und wechselt sie mit dem Layout. Beim Umschalten geht nichts verloren, beide Stände bleiben gespeichert.")
 
     -- Blizzard's windows (Modules/WindowMover): the same settings as /boro windows.
     s.section("Blizzard-Fenster ziehen", "Charakter, Taschen, Weltkarte und andere Fenster mit der Maus verschieben")

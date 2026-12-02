@@ -595,3 +595,25 @@ function GetTime() return S.clock end
 GameTooltip = GameTooltip or S.newWidget()
 for _, m in ipairs({ "SetOwner", "SetText", "AddLine", "AddDoubleLine", "Show", "Hide" }) do GameTooltip[m] = GameTooltip[m] or function() end end
 function CompactUnitFrame_SetUnit(frame, unit) frame.unit = unit end
+
+-- Edit Mode layouts (Core/MoverLayouts.lua): C_EditMode.GetLayouts returns a fresh table with the
+-- saved layouts and activeLayout, an index into Blizzard's presets (Modern, Classic) followed by
+-- the saved ones. S.editMode.active / .layouts drive it; S.editModeSelect(index) is the player
+-- choosing another layout (the client then fires EDIT_MODE_LAYOUTS_UPDATED).
+Enum.EditModePresetLayouts = { Modern = 0, Classic = 1 }
+Enum.EditModeLayoutType = { Preset = 0, Account = 1, Character = 2, Override = 3 }
+S.editMode = { active = 1, layouts = {}, calls = 0 }
+C_EditMode = {
+    GetLayouts = function()
+        S.editMode.calls = S.editMode.calls + 1
+        local out = { activeLayout = S.editMode.active, layouts = {} }
+        for i, l in ipairs(S.editMode.layouts) do
+            out.layouts[i] = { layoutName = l.layoutName, layoutType = l.layoutType, systems = {} }
+        end
+        return out
+    end,
+}
+function S.editModeSelect(index)
+    S.editMode.active = index
+    S.fire("EDIT_MODE_LAYOUTS_UPDATED", C_EditMode.GetLayouts(), false)
+end
