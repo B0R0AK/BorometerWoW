@@ -6,7 +6,8 @@ local _, ns = ...
 -- (alpha) on mouse over. Borometer keeps Questie's alpha (background on/off, fading) and swaps only
 -- the colour for Borometer's comb, the border for a hairline. Lines and fonts stay Questie's own
 -- settings. The tracker is built some seconds after login; a short poll waits for it.
--- Not covered: Journey and the options window (AceGUI, shared by many addons) - see RECHERCHE.
+-- The options window has its own skin and switch (Skins/QuestieOptions.lua). Not covered: Journey
+-- (AceGUI, shared by many addons) - see RECHERCHE.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color

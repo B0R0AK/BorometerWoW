@@ -2748,3 +2748,5 @@ T["Details-Profil ließ sich nicht anlegen."] = "The Details profile could not b
 T["Details-Profil „BoroUI“ angelegt; Details zeigt es jetzt. Dein vorheriges Profil bleibt in Details unter Optionen, Profile."] = "Details profile \"BoroUI\" created; Details shows it now. Your previous profile stays in Details under Options, Profiles."
 T["Better Timeline"] = "Better Timeline"
 T["Das Einstellungsfenster von Better Timeline (AbilityTimeline)"] = "The options window of Better Timeline (AbilityTimeline)"
+T["Questie: Einstellungen"] = "Questie: options"
+T["Das Einstellungsfenster von Questie"] = "The options window of Questie"

@@ -121,6 +121,7 @@ Skins\CooldownSettings.lua
 Skins\SwingLayout.lua
 Skins\SwingTimer.lua
 Skins\BetterTimeline.lua
+Skins\QuestieOptions.lua
 
 Modules\Options\Widgets.lua
 Modules\Options\Tiles.lua

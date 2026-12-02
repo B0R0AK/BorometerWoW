@@ -1464,6 +1464,272 @@ end)
 -- through a hook on SetBackdropColor): its tests stand with the hookless window skins below
 -- ("journal skin: ...").
 
+-- Questie's own settings window (02.12.2026): stand-ins after the structure read from Questie
+-- 12.16.0 (Modules/Options/QuestieOptionsWindow.lua, QuestieOptionsEngine.lua,
+-- QuestieOptionsControls.lua): a PortraitFrameTemplate window with .canvasContainer and
+-- .searchBox, side tabs (.Background, .Icon, .Selected, .Highlight, .button), one canvas per tab
+-- with .content (page head, line, scroll bar) and .controls (rows with .itemData.type,
+-- .titleFrame, .descriptionFrame, .widget, .containerFrame, .valueDisplay, .okBtn).
+-- `refresh()` does what Questie's RefreshStates does: every row's texts in gold and white (grey
+-- while the row cannot be used), desaturation and vertex colour on every texture of dropdowns,
+-- text boxes and group boxes. The stand-ins count fields, scripts and hooks on all of it.
+function S.questieOptionsStubs()
+    local FRIZ = "Fonts\\FRIZQT__.TTF"
+    local GOLD, WHITE, GREY, GREY2 = { 1, 0.82, 0, 1 }, { 1, 1, 1, 1 }, { 0.65, 0.65, 0.65, 1 }, { 0.55, 0.55, 0.55, 1 }
+    local counts = { writes = 0, scripts = 0, hooks = 0 }
+    local guarded = setmetatable({}, { __mode = "k" })
+    local function watch(real)
+        local p = setmetatable({}, {
+            __index = function(_, k)
+                local v = real[k]
+                if type(v) ~= "function" then return v end
+                return function(self, ...)
+                    if k == "SetScript" or k == "HookScript" then counts.scripts = counts.scripts + 1 end
+                    return v(self == nil and nil or real, ...)
+                end
+            end,
+            __newindex = function() counts.writes = counts.writes + 1 end,
+        })
+        guarded[p] = true
+        return p
+    end
+    local t = { counts = counts, guarded = guarded, GOLD = GOLD, WHITE = WHITE, GREY = GREY, FRIZ = FRIZ }
+    local function text(size, color)
+        local fs = w("FontString")
+        fs.font, fs.tc = { FRIZ, size or 12, "" }, { unpack(color or WHITE) }
+        function fs:GetTextColor() return unpack(self.tc) end
+        return fs
+    end
+    local function tex(atlas)
+        local x = w("Texture")
+        x.atlas = atlas
+        function x:SetDesaturated(v) self.desat = v and true or false end
+        return x
+    end
+    -- A frame that remembers the textures made on it later (by a skin): Questie's recolouring
+    -- reaches those too.
+    local function frame(kind, regions, kids)
+        local f = w(kind or "Frame")
+        f.made = {}
+        function f:GetRegions() return unpack(regions or {}) end
+        function f:GetChildren() return unpack(kids or {}) end
+        function f:CreateTexture()
+            local x = tex()
+            x.parent = self
+            self.made[#self.made + 1] = x
+            return x
+        end
+        return f
+    end
+    local function button(kind, states)
+        local b = frame(kind)
+        b.on = true
+        for _, s in ipairs(states) do
+            local x = tex(s)
+            b["art" .. s] = x
+            b["Get" .. s .. "Texture"] = function() return x end
+        end
+        function b:IsEnabled() return self.on end
+        return b
+    end
+    local function recolour(f, on)
+        local list = { f:GetRegions() }
+        for _, x in ipairs(f.made) do list[#list + 1] = x end
+        for _, r in ipairs(list) do
+            if r:IsObjectType("Texture") then
+                r.desat = not on
+                r.vcolor = on and { 1, 1, 1 } or { 0.7, 0.7, 0.7 }
+            end
+        end
+    end
+    -- One row (QuestieOptionsControls.Create): the control is a Button of Questie's.
+    local function row(kind, opts)
+        opts = opts or {}
+        local c = frame("Button")
+        c.itemData, c.on = { type = kind }, true
+        if opts.title ~= false then c.titleFrame = text(14, GOLD) end
+        if opts.description then c.descriptionFrame = text(10, WHITE) end
+        if kind == "checkbox" or kind == "radioButton" then
+            local cb = button("CheckButton", { "Normal", "Pushed", "Checked", "Disabled", "DisabledChecked" })
+            cb.HoverTex = tex()
+            c.real, c.widget = cb, watch(cb)
+        elseif kind == "slider" then
+            local s = frame("Slider")
+            s.on = true
+            s.Text, s.Low, s.High = text(11, GOLD), text(9, { 0.5, 0.5, 0.5, 1 }), text(9, { 0.5, 0.5, 0.5, 1 })
+            s.TrackLeft, s.TrackMiddle, s.TrackRight, s.thumb = tex(), tex(), tex(), tex("Minimal_SliderBar_Button")
+            function s:GetThumbTexture() return self.thumb end
+            function s:IsEnabled() return self.on end
+            c.titleFrame, c.valueDisplay = nil, text(12, WHITE)
+            c.real, c.widget = s, watch(s)
+        elseif kind == "dropdown" then
+            local d = frame("DropdownButton")
+            d.on, d._frameLevel = true, 7
+            d.Background, d.Arrow, d.Text = tex(), tex(), text(12, WHITE)
+            function d:GetRegions() return self.Background, self.Arrow, self.Text end
+            function d:IsEnabled() return self.on end
+            c.real, c.widget = d, watch(d)
+        elseif kind == "divider" then
+            local line = tex("Options_HorizontalDivider")
+            local wrapper = frame(nil, { c.titleFrame, line })
+            c.titleFrame.parent, c.line = watch(wrapper), line
+        elseif kind == "container" then
+            local box = frame(nil, { tex(), tex() })
+            box.alpha, box._frameLevel = 0.45, 4
+            c.real, c.containerFrame = box, watch(box)
+        elseif kind == "button" then
+            local b = button("Button", { "Highlight" })
+            b.slices, b.label, b.text, b.w = { tex(), tex(), tex() }, text(12, GOLD), "Reset Questie", 140
+            function b:GetRegions() return self.slices[1], self.slices[2], self.slices[3], self.label, self.artHighlight end
+            c.titleFrame = nil
+            c.real, c.widget = b, watch(b)
+        elseif kind == "textbox" then
+            local e = frame("EditBox")
+            e.Left, e.Middle, e.Right = tex(), tex(), tex()
+            function e:GetRegions() return self.Left, self.Middle, self.Right end
+            local ok = button("Button", { "Normal", "Pushed", "Disabled", "Highlight" })
+            c.real, c.widget, c.ok, c.okBtn = e, watch(e), ok, watch(ok)
+        elseif kind == "colorPicker" then
+            local b = frame("Button")
+            b.border, b.swatch = tex("UI-HUD-Minimap-Frame-Cycle"), tex()
+            c.real, c.widget = b, watch(b)
+        end
+        return c
+    end
+    local function refreshRow(c)
+        local on = c.on
+        if c.real and c.real.on ~= nil then c.real.on = on end
+        if c.titleFrame then c.titleFrame.tc = { unpack(on and GOLD or GREY) } end
+        if c.descriptionFrame then c.descriptionFrame.tc = { unpack(on and WHITE or GREY2) } end
+        local kind = c.itemData.type
+        if kind == "slider" then
+            c.real.Text.tc, c.valueDisplay.tc = { unpack(on and GOLD or GREY) }, { unpack(on and WHITE or GREY2) }
+            c.real.thumb.desat, c.real.thumb.alpha = not on, on and 1 or 0.5
+        elseif kind == "dropdown" or kind == "textbox" or kind == "container" then
+            recolour(c.real, on)
+        elseif kind == "button" then
+            c.real.label.tc = { unpack(on and GOLD or GREY2) }
+        elseif kind == "colorPicker" then
+            c.real.border.desat, c.real.border.vcolor = not on, { 1, 1, 1 }
+        end
+    end
+    -- One canvas (QuestieOptionsEngine._CreateCanvas, _BuildCanvas).
+    local function canvas(key, rows, shown)
+        local c = frame()
+        c.name, c.shown, c.rows, c.controls = "QuestieOptionsTab_Popup_" .. key, shown, rows, {}
+        for i, r in ipairs(rows) do c.controls[i] = watch(r) end
+        c.head, c.rule = text(13, { 0.9, 0.9, 0.9, 1 }), tex("Options_HorizontalDivider")
+        c.head.points = { { "TOPLEFT", c, "TOPLEFT", 52, -10 } }
+        local bar = frame()
+        bar.Track, bar.Back, bar.Forward = frame(), frame("Button"), frame("Button")
+        bar.Track.Begin, bar.Track.Thumb = tex(), frame()
+        c.bar = bar
+        c.contentReal = frame(nil, { c.head, c.rule }, { frame(), frame(), watch(bar) })
+        c.content = watch(c.contentReal)
+        function c:add(r)
+            self.rows[#self.rows + 1] = r
+            self.controls[#self.controls + 1] = watch(r)
+        end
+        return c
+    end
+    local function tab(selected)
+        local f = frame()
+        f.Background, f.Icon, f.Mask, f.Highlight = tex("common-sidetab"), tex(), w(), tex("common-sidetab-hover")
+        f.Icon.texture = 134331
+        if selected ~= nil then
+            f.Selected = tex("common-sidetab-selected")
+            f.Selected.shown = selected
+        end
+        f.button = watch(frame("Button"))
+        return f
+    end
+    t.row, t.refreshRow = row, refreshRow
+    t.rowsA = { check = row("checkbox", { description = true }), off = row("checkbox"), radio = row("radioButton"),
+        slider = row("slider"), dropdown = row("dropdown"), head = row("divider"), group = row("container"),
+        button = row("button"), box = row("textbox"), color = row("colorPicker"), note = row("text", { description = true }),
+        gap = row("spacer", { title = false }) }
+    t.rowsA.off.on = false
+    local a = t.rowsA
+    t.canvases = {
+        canvas("general", { a.gap, a.check, a.off, a.radio, a.slider, a.dropdown, a.head, a.group, a.button, a.box, a.color,
+            a.note }, true),
+        canvas("tracker", { row("checkbox") }, false),
+        canvas("map", { row("checkbox"), row("divider") }, false),
+    }
+    t.tabs = { tab(true), tab(false), tab(false) }
+    t.link = tab(nil)
+    local holder = frame(nil, nil, { watch(t.canvases[1]), watch(t.canvases[2]), watch(t.canvases[3]) })
+    local box = frame("EditBox")
+    box.Left, box.Middle, box.Right, box.searchIcon, box.Instructions = tex(), tex(), tex(), tex(), text(12, { 0.5, 0.5, 0.5, 1 })
+    local real = CreateFrame("Frame", "QuestieStandaloneSettings", nil, "PortraitFrameTemplate")
+    QuestieStandaloneSettings = nil
+    t.nine, t.portrait, t.bg, t.title, t.close = frame(), frame(), tex(), text(14, GOLD), button("Button", { "Normal", "Pushed", "Disabled", "Highlight" })
+    real.NineSlice, real.PortraitContainer, real.Bg, real.CloseButton = watch(t.nine), watch(t.portrait), t.bg, watch(t.close)
+    local titleHolder = frame()
+    titleHolder.TitleText = t.title
+    real.TitleContainer = watch(titleHolder)
+    real.canvasContainer, real.searchBox = watch(holder), watch(box)
+    t.search = box
+    t.tabProxies = { watch(t.tabs[1]), watch(t.tabs[2]), watch(t.tabs[3]) }
+    t.linkProxy = watch(t.link)
+    function real:GetChildren()
+        return watch(frame()), self.canvasContainer, self.searchBox, t.tabProxies[1], t.tabProxies[2], t.tabProxies[3], t.linkProxy
+    end
+    t.real, t.win = real, watch(real)
+    -- Questie's RefreshStates: the rows of the canvas that is shown.
+    function t.refresh()
+        for _, c in ipairs(t.canvases) do
+            if c.shown then
+                for _, r in ipairs(c.rows) do refreshRow(r) end
+            end
+        end
+    end
+    -- Questie's _SelectPopupTab.
+    function t.select(i)
+        for k, c in ipairs(t.canvases) do
+            c.shown = k == i
+            t.tabs[k].Selected.shown = k == i
+        end
+    end
+    t.refresh()
+    return t
+end
+
+test("questie options: without Questie nothing runs; switched off it stays off", function()
+    local QO = ns.QuestieOptionsSkin
+    local reg = ns.Skin._byName("QuestieOptions")
+    assert(reg and reg.addon == "Questie" and ns.Skin:IsEnabled("QuestieOptions"), "own switch, on by default")
+    assert(ns.Skin._byName("Questie") and ns.Skin:IsEnabled("Questie"), "the tracker's switch stays as it was")
+    assert(not S.loaded.Questie and not ns.Skin:IsApplied("QuestieOptions") and not QO.IsOn(), "skin waits for the addon")
+    local label, group = ns.SkinLabels:Get("QuestieOptions")
+    assert(label == "Questie: Einstellungen" and group == "Addons", "listed under the addons with its own name")
+    -- A window of that name without the skin running.
+    local t = S.questieOptionsStubs()
+    QuestieStandaloneSettings = t.win
+    QO.Paint()
+    QO.Tick()
+    S.fire("GLOBAL_MOUSE_UP")
+    S.runTimers(true)
+    S.update(0.3)
+    assert(QO.State().win == nil and ns.CharacterSkin.Card(t.win) == nil, "no window adopted")
+    assert(t.nine.alpha == nil and t.rowsA.check.titleFrame.tc[2] == 0.82, "nothing painted")
+    -- Switched off: Questie loading does not run the skin (the tracker's skin is held back here
+    -- too, it has its own test below).
+    ns.Skin:SetEnabled("QuestieOptions", false)
+    ns.Skin:SetEnabled("Questie", false)
+    S.loaded.Questie = true
+    S.fire("ADDON_LOADED", "Questie")
+    S.fire("GLOBAL_MOUSE_UP")
+    S.runTimers(true)
+    assert(not ns.Skin:IsApplied("QuestieOptions") and not QO.IsOn() and QO.State().win == nil, "off: not run")
+    assert(t.nine.alpha == nil and t.rowsA.check.titleFrame.tc[2] == 0.82, "off: nothing painted")
+    ns.Skin:SetEnabled("QuestieOptions", true)
+    ns.Skin:SetEnabled("Questie", true)
+    S.loaded.Questie = nil
+    QuestieStandaloneSettings = nil
+    assert(t.counts.writes == 0 and t.counts.scripts == 0, "Questie's frames untouched")
+end)
+
 test("questie: tracker backdrop in Borometer colour, Questie's alpha kept", function()
     local base = CreateFrame("Frame")
     function base:SetBackdropColor(r, g, b, a) self.bd = { r, g, b, a } end
@@ -20589,6 +20855,146 @@ test("waypoint ui: sign as BoroUI card, BoroUI faces, options tinted; hookless, 
     assert(counts.writes == 0, counts.writes .. " fields written into Waypoint UI's frames")
     assert(counts.scripts == 0, counts.scripts .. " scripts set or hooked on Waypoint UI's frames")
     assert(counts.hooks == 0, counts.hooks .. " hooksecurefunc on Waypoint UI's frames")
+end)
+
+test("questie options: window, rail and rows in BoroUI's picture without hooks; follows Questie's refresh, tabs built later, nothing while closed", function()
+    local QO, T, CS = ns.QuestieOptionsSkin, ns.Theme, ns.CharacterSkin
+    local C = T.color
+    local t = S.questieOptionsStubs()
+    local counts, a = t.counts, t.rowsA
+    local hsf = hooksecurefunc
+    hooksecurefunc = function(obj, k, fn)
+        if t.guarded[obj] then counts.hooks = counts.hooks + 1 return end
+        return hsf(obj, k, fn)
+    end
+    local function same(x, y) return x and x[1] == y[1] and x[2] == y[2] and x[3] == y[3] end
+    local function click()
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+    end
+    local ok, err = pcall(function()
+        assert(ns.Skin:IsApplied("QuestieOptions") and QO.IsOn(), "the skin runs when Questie loads")
+        assert(QO.State().win == nil, "the window does not exist yet: nothing done")
+        -- /questie opens the window for the first time: found after the click.
+        QuestieStandaloneSettings = t.win
+        click()
+        local st = QO.State()
+        assert(st.win == t.win and st.canvas, "window adopted, the shown tab found")
+        -- The window: BoroUI's card, portrait and frame art gone, title in Anton on the left.
+        local card = CS.Card(t.win)
+        assert(card and card.plate and card.frame.parent == t.win, "BoroUI's card is its own frame under the window")
+        assert(t.nine.alpha == 0 and t.portrait.alpha == 0 and t.bg.alpha == 0, "frame art, portrait and background gone")
+        assert(t.title.font[1] == T.display and same(t.title.tc, C.text), "title in Anton and text ink")
+        assert(t.title.points[1][1] == "LEFT" and t.title.points[1][4] == 14, "title on the left of the band")
+        assert(t.close.artNormal.alpha == 0, "the red close art gone")
+        -- The rail: gold on the chosen tab only; Questie's icons stay.
+        local s1, s2, sl = CS.TabState(t.tabProxies[1]), CS.TabState(t.tabProxies[2]), CS.TabState(t.linkProxy)
+        assert(s1 and s1.chosen and s1.mark.shown and s1.mark.vcolor[1] == C.gold[1], "gold mark on the chosen tab")
+        assert(s2 and not s2.chosen and not s2.mark.shown, "no gold on the others")
+        assert(sl and not sl.chosen and not sl.mark.shown, "the Journey tab on the left: a quiet box, never chosen")
+        assert(t.tabs[1].Background.alpha == 0 and t.tabs[1].Selected.alpha == 0 and t.link.Background.alpha == 0, "tab art gone")
+        assert(t.tabs[1].Icon.texture == 134331 and t.tabs[1].Icon.alpha == nil and t.tabs[1].Icon.vcolor == nil, "Questie's icon untouched")
+        assert(t.tabs[1].Highlight.texture == T.bar, "hover is a wash")
+        -- Search field.
+        assert(t.search.Left.alpha == 0 and t.search.Right.alpha == 0 and t.search.font[1] == T.body, "search box is a BoroUI field")
+        assert(same(t.search.Instructions.tc, C.dim) and t.search.searchIcon.vcolor[1] == C.dim[1])
+        -- Page head, line, scroll bar.
+        local c1 = t.canvases[1]
+        assert(c1.head.font[1] == T.display and same(c1.head.tc, C.text), "page head in Anton, text ink")
+        assert(c1.head.points[#c1.head.points][4] == 20, "page head in line with the rows (the portrait is gone)")
+        assert(c1.rule.vcolor[1] == C.hairStrong[1] and c1.rule.atlas == "Options_HorizontalDivider", "the line under it: a hairline tint")
+        assert(c1.bar.Track.Begin.alpha == 0, "scroll bar in BoroUI's picture")
+        -- Rows. Labels: text ink instead of gold, BoroUI's face in Questie's size.
+        local tf = a.check.titleFrame
+        assert(same(tf.tc, C.text) and tf.font[1] == T.body and tf.font[2] == 14, "check label: text ink, BoroUI's face, Questie's size")
+        assert(same(a.check.descriptionFrame.tc, C.dim), "description quiet")
+        assert(a.check.real.artNormal.alpha == 0 and a.check.real.artChecked.vcolor[1] == C.gold[1], "box a well, the check in gold")
+        assert(a.check.real.artDisabled.alpha == 0 and a.check.real.artDisabledChecked.vcolor[1] == C.dim[1])
+        assert(same(a.off.titleFrame.tc, C.dim), "a row that cannot be used stays dim")
+        assert(a.radio.real.artNormal.vcolor[1] == C.dim[1] and a.radio.real.artChecked.vcolor[1] == C.gold[1]
+            and a.radio.real.artNormal.alpha == nil, "radio: Questie's round art, ring in smoke, dot in gold")
+        local sl2 = a.slider.real
+        assert(sl2.TrackLeft.alpha == 0 and sl2.TrackMiddle.alpha == 0 and sl2.thumb.texture == T.bar, "slider: well and flat thumb")
+        assert(same(sl2.Text.tc, C.text) and same(sl2.Low.tc, C.dimmer), "slider texts")
+        assert(same(a.slider.valueDisplay.tc, C.inkHi) and a.slider.valueDisplay.font[1] == T.bodyBold, "slider value bright, never gold")
+        local dd = a.dropdown.real
+        local dh = QO.Host(a.dropdown.widget)
+        assert(dd.Background.alpha == 0 and dd.Arrow.alpha == 0 and dh and dh.plate, "dropdown: well on BoroUI's own frame")
+        assert(#dd.made == 0, "no texture of BoroUI's on the dropdown itself (Questie recolours every one)")
+        assert(dh.frame.parent == a.dropdown.widget and dh.frame._frameLevel == 6, "the well lies a level under the dropdown")
+        assert(same(dd.Text.tc, C.inkSoft) and dd.Text.font[1] == T.body, "dropdown text")
+        assert(a.head.titleFrame.font[1] == T.display and same(a.head.titleFrame.tc, C.text), "section head in Anton, not gold")
+        assert(a.head.line.vcolor[1] == C.hairStrong[1], "the line beside it: a hairline tint")
+        local gh = QO.Host(t.canvases[1].controls[8])
+        assert(a.group.real.alpha == 0 and gh and gh.plate and #a.group.real.made == 0, "group box: Blizzard's frame gone, a well instead")
+        assert(gh.frame._frameLevel == 4, "the well where Questie's box was (under the rows)")
+        assert(a.group.titleFrame.font[1] == T.bodyBold and same(a.group.titleFrame.tc, C.text), "group title")
+        local b = a.button.real
+        local bh = QO.Host(a.button.widget)
+        assert(b.slices[1].alpha == 0 and b.slices[3].alpha == 0 and b.label.alpha == 0, "button: red art and Questie's text out of sight")
+        assert(bh and bh.plate and bh.label.text == "Reset Questie" and same(bh.label.tc, C.text), "button: BoroUI's plate with the same words")
+        assert(bh.label.font and bh.label.font[1] == T.body, "own label carries a font")
+        assert(b.artHighlight.texture == T.bar, "button hover is a wash")
+        assert(a.box.real.Left.alpha == 0 and QO.Host(a.box.widget).plate and #a.box.real.made == 0, "text box: field on BoroUI's own frame")
+        assert(a.color.real.border.vcolor[1] == 1 and same(a.color.titleFrame.tc, C.text), "colour swatch stays Questie's, its label in text ink")
+        assert(same(a.note.titleFrame.tc, C.text) and same(a.note.descriptionFrame.tc, C.dim), "plain text rows")
+        -- A click: Questie refreshes inside the click; the mouse release paints at once.
+        t.refresh()
+        assert(same(tf.tc, t.GOLD), "Questie coloured its rows again")
+        S.fire("GLOBAL_MOUSE_UP")
+        assert(same(tf.tc, C.text) and same(a.off.titleFrame.tc, C.dim), "painted with the mouse release")
+        S.runTimers(true)
+        assert(#dd.made == 0 and dd.Arrow.alpha == 0 and sl2.thumb.texture == T.bar, "nothing of BoroUI's for Questie to recolour")
+        -- A refresh without a click (a timer, the colour picker): seen within a quarter second.
+        a.off.on, a.button.on = true, false
+        t.refresh()
+        S.update(0.3)
+        assert(same(tf.tc, C.text) and same(a.off.titleFrame.tc, C.text), "repainted without a click; the row can be used again")
+        assert(same(bh.label.tc, C.dim), "a button that cannot be used reads dim")
+        -- Another tab by click: its canvas is built over several frames.
+        local c2 = t.canvases[2]
+        t.select(2)
+        t.refresh()
+        click()
+        assert(not s1.mark.shown and s2.mark.shown, "the mark follows the click")
+        assert(same(c2.rows[1].titleFrame.tc, C.text) and c2.head.font[1] == T.display, "the new tab's first row and head painted")
+        local late = t.row("checkbox")
+        t.refreshRow(late)
+        c2:add(late)
+        S.update(0.3)
+        assert(same(late.titleFrame.tc, C.text) and late.real.artNormal.alpha == 0, "a row built later is painted without a click")
+        -- Another tab by search (no click).
+        local c3 = t.canvases[3]
+        t.select(3)
+        t.refresh()
+        S.update(0.3)
+        assert(CS.TabState(t.tabProxies[3]).mark.shown and not s2.mark.shown, "the mark follows the search")
+        assert(same(c3.rows[1].titleFrame.tc, C.text) and c3.rows[2].titleFrame.font[1] == T.display, "its rows painted")
+        -- Closed: nothing runs.
+        local probe = CS.ProbeOf(t.win)
+        assert(probe, "BoroUI's own child frame reports show and hide")
+        t.real.shown = false
+        probe.scripts.OnHide(probe)
+        t.refresh()
+        S.update(0.3)
+        click()
+        S.update(0.3)
+        assert(same(c3.rows[1].titleFrame.tc, t.GOLD), "closed: no pass")
+        t.select(1)
+        t.real.shown = true
+        probe.scripts.OnShow(probe)
+        S.runTimers(true)
+        assert(same(tf.tc, C.text) and s1.mark.shown, "painted again on the next open")
+        t.real.shown = false
+        probe.scripts.OnHide(probe)
+        S.update(0.3)
+    end)
+    hooksecurefunc = hsf
+    QuestieStandaloneSettings = nil
+    if not ok then error(err, 0) end
+    assert(counts.writes == 0, counts.writes .. " fields written into Questie's frames and the window template's parts")
+    assert(counts.scripts == 0, counts.scripts .. " scripts set or hooked on Questie's frames")
+    assert(counts.hooks == 0, counts.hooks .. " hooksecurefunc on Questie's frames")
 end)
 
 test("every text shown in English has a translation", function()
