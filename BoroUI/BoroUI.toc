@@ -191,7 +191,13 @@ Modules\WorldMap\MapWindow.lua
 Modules\WorldMap\Notes.lua
 Modules\WorldMap\NotesUI.lua
 Modules\Holders\Holders.lua
+Modules\XPBar\Data.lua
+Modules\XPBar\Text.lua
 Modules\XPBar\XPBar.lua
+Modules\XPBar\Bar.lua
+Modules\XPBar\Modes.lua
+Modules\XPBar\Tooltip.lua
+Modules\XPBar\Gain.lua
 Modules\XPBar\Options.lua
 Modules\Minimap\TrayList.lua
 Modules\Minimap\Tray.lua

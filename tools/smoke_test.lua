@@ -3959,6 +3959,169 @@ test("xpbar: new settings and the watched reputation at max level", function()
     SlashCmdList.BOROMETER("xp")
 end)
 
+-- Experience bar, 02.12.2026: quest XP, text kit, session, gain note --------------------------
+-- A quest log: a header, a completed quest (300 XP), an open one (200 XP), a hidden completed one.
+local function xpQuestLog(secret)
+    local old = { C_QuestLog, GetQuestLogRewardXP, HaveQuestRewardData }
+    C_QuestLog = {
+        GetNumQuestLogEntries = function() return 4, 3 end,
+        GetInfo = function(i)
+            if i == 1 then return { title = "Zone", isHeader = true } end
+            if i == 4 then return { title = "Hidden", questID = 203, isHidden = true } end
+            return { title = "Q" .. i, questID = secret == "id" and S.secret("id") or 199 + i }
+        end,
+        ReadyForTurnIn = function(id)
+            if secret == "bool" then return S.secret("ready", "boolean") end
+            return id == 201 or id == 203
+        end,
+        IsComplete = function() return false end,
+    }
+    GetQuestLogRewardXP = function(id)
+        if secret == "xp" then return S.secret("questxp") end
+        return ({ [201] = 300, [202] = 200, [203] = 999 })[id] or 0
+    end
+    return function() C_QuestLog, GetQuestLogRewardXP, HaveQuestRewardData = old[1], old[2], old[3] end
+end
+
+test("xpbar: quest XP counts completed quests only, after turn-in also past the level", function()
+    local D, XT, X = ns.XPData, ns.XPText, ns.XPBar
+    local restore = xpQuestLog()
+    local q = D.Scan()
+    assert(q.done == 300 and q.doneN == 1, "only the completed, visible quest: " .. q.done)
+    assert(q.all == 500 and q.allN == 2, "all quests of the log without header and hidden ones")
+    local a = D.After(450, 1000, 12, 300)
+    assert(a.level == 12 and math.abs(a.pct - 75) < 1e-9 and not a.over, "same level, 75 %")
+    a = D.After(900, 1000, 12, 300)
+    assert(a.level == 13 and a.over == 200 and not a.pct and not a.more, "next level, 200 over")
+    assert(XT.After(a, tostring) == "Level 13 (+200)", XT.After(a, tostring))
+    a = D.After(900, 1000, 12, 1200)
+    assert(a.level == 13 and a.more and XT.After(a) == "Level 13+", "maybe more than one level")
+    -- The bar: ready quests behind the fill, every quest only with its switch.
+    local o = ns.Config:Get("xpbar")
+    S.fire("PLAYER_XP_UPDATE")
+    assert(X.w.quest.value == 750 and X.w.questAll.value == 0, "quest part ends at 450 + 300")
+    assert(X.w.questMark.shown, "mark at the end of the quest XP")
+    o.questAll = true
+    S.fire("PLAYER_XP_UPDATE")
+    assert(X.w.questAll.value == 950, "every quest: 450 + 500")
+    assert(X.w.mid.text:find("Quests +30.0", 1, true), "quest share in the parts: " .. tostring(X.w.mid.text))
+    o.questBar = false
+    S.fire("PLAYER_XP_UPDATE")
+    assert(X.w.quest.value == 0 and X.w.questAll.value == 0 and not X.w.questMark.shown, "switched off")
+    o.questBar, o.questAll = true, false
+    X.Tooltip(UIParent)
+    restore()
+    D.Scan()
+    S.fire("PLAYER_XP_UPDATE")
+end)
+
+test("xpbar: secret values in the quest log and in XP never raise", function()
+    local D, X = ns.XPData, ns.XPBar
+    for _, kind in ipairs({ "id", "bool", "xp" }) do
+        local restore = xpQuestLog(kind)
+        local q = D.Scan()
+        assert(q.done == 0, kind .. ": a secret value counts as nothing")
+        restore()
+    end
+    assert(D.After(S.secret("cur"), 1000, 12, 300) == nil and D.Track(S.secret("cur"), 1000, S.clock) == nil)
+    local o = ns.Config:Get("xpbar")
+    o.textPreset = "quest"
+    S.xp.cur = S.secret("xp")
+    S.fire("PLAYER_XP_UPDATE")
+    assert(X.w.quest.value == 0 and X.w.mid.formatted, "secret XP: no quest part, text through the engine")
+    X.Tooltip(UIParent)
+    S.xp.cur, o.textPreset = 450, "parts"
+    S.fire("PLAYER_XP_UPDATE")
+end)
+
+test("xpbar: text kit with placeholders, ready templates and the own template", function()
+    local XT, X = ns.XPText, ns.XPBar
+    local v = { cur = 450, max = 1000, level = 12, quest = 300, questAll = 500, rested = 200, session = 0,
+        perHour = nil, eta = nil, after = ns.XPData.After(450, 1000, 12, 300) }
+    local t = XT.Expand("{aktuell}/{MAX} {prozent} {proStunde} {cur} {nachabgabe} {gibtsnicht}", v, tostring)
+    assert(t == "450/1000 45.0\194\160% – 450 Level 12, 75.0\194\160% {gibtsnicht}", t)
+    assert(XT.Expand("{fehlend} {questprozent} {erholt}", v, ns.Theme.Short) == "550 30.0\194\160% 200")
+    local o = ns.Config:Get("xpbar")
+    o.textPreset = "numbers"
+    X:Apply()
+    assert(X.w.mid.text == "450 / 1000  ·  45.0\194\160%" and X.w.left.text == "", "ready template: " .. X.w.mid.text)
+    o.textPreset, o.textCustom = "custom", "Lv {stufe}"
+    X:Apply()
+    assert(X.w.mid.text == "Lv 12" and X.w.line.text == "Lv 12", "own template")
+    -- Typing in the field of the options chooses the own template.
+    o.textPreset = "numbers"
+    ns.Settings:Open("xpbar")
+    local box = ns.XPBarOptions.templateBox
+    box:SetText("{prozent}!")
+    S.fireHooks(box, "OnTextChanged", true)
+    assert(o.textPreset == "custom" and o.textCustom == "{prozent}!" and X.w.mid.text == "45.0\194\160%!", "typed")
+    BorometerSettings:Hide()
+    o.textPreset, o.textCustom = "parts", "{prozent}  ·  {quest}"
+    X:Apply()
+end)
+
+test("xpbar: XP of this session, per hour, time to level, reset from the menu", function()
+    local D, X = ns.XPData, ns.XPBar
+    local clock = S.clock
+    D.ResetSession(S.clock)
+    S.fire("PLAYER_XP_UPDATE")
+    S.xp.cur = 700
+    S.fire("PLAYER_XP_UPDATE")
+    assert(D.session.gained == 250, "250 gained: " .. D.session.gained)
+    S.clock = S.clock + 1800
+    assert(math.abs(D.PerHour(S.clock) - 500) < 1e-6, "500 per hour")
+    assert(D.Duration(D.Eta(700, 1000, S.clock)) == "36 min", "300 left at 500 per hour")
+    assert(D.Duration(5400) == "1 h 30 min" and D.Duration(10) == "< 1 min")
+    S.xp.cur = 100  -- a level up: 300 to the end of the old level, then 100
+    S.fire("PLAYER_XP_UPDATE")
+    assert(D.session.gained == 650, "over the level up: " .. D.session.gained)
+    X.Tooltip(UIParent)
+    X.w.holder.scripts.OnMouseUp(X.w.holder, "RightButton")
+    assert(S.menuPick("Reset session") and D.session.gained == 0 and D.PerHour(S.clock) == nil, "reset")
+    S.xp.cur, S.clock = 450, clock
+    S.fire("PLAYER_XP_UPDATE")
+    D.ResetSession(S.clock)
+end)
+
+test("xpbar: QUEST_LOG_UPDATE is throttled into one scan", function()
+    local D = ns.XPData
+    S.runTimers()
+    local before = D.scans
+    for _ = 1, 5 do S.fire("QUEST_LOG_UPDATE") end
+    assert(D.scans == before, "no scan inside the event")
+    S.runTimers()
+    assert(D.scans == before + 1, "one scan for five events: " .. (D.scans - before))
+    S.fire("QUEST_TURNED_IN", 201, 300, 0)
+    S.runTimers()
+    assert(D.scans == before + 2, "a turn-in reads the log again")
+end)
+
+test("xpbar: the note on an XP gain adds up and can be switched off", function()
+    local X = ns.XPBar
+    local o = ns.Config:Get("xpbar")
+    local fs, ag = X._gain()
+    assert(o.gainText == true and fs and ag, "on by default")
+    ag.playing = false  -- notes of the tests before have run out
+    ag.scripts.OnFinished(ag)
+    S.xp.cur = 500
+    S.fire("PLAYER_XP_UPDATE")
+    assert(ag.playing and fs.text == "+50" and fs.alpha == 0.9, "note shown: " .. tostring(fs.text))
+    S.xp.cur = 520
+    S.fire("PLAYER_XP_UPDATE")
+    assert(fs.text == "+70", "gains while it plays add up: " .. tostring(fs.text))
+    ag.playing = false
+    ag.scripts.OnFinished(ag)
+    assert(fs.alpha == 0, "gone after the animation")
+    o.gainText = false
+    S.xp.cur = 600
+    S.fire("PLAYER_XP_UPDATE")
+    assert(not ag.playing and fs.text == "+70", "off: no note")
+    o.gainText = true
+    S.xp.cur = 450
+    S.fire("PLAYER_XP_UPDATE")
+    ag.playing = false
+end)
+
 test("window skins: look per window, dark quest text, new controls recognised", function()
     local Skin = ns.Skin
     local f = CreateFrame("Frame", "BorometerTestWindow")

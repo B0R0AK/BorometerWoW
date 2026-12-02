@@ -5,7 +5,8 @@ local _, ns = ...
 -- Bereichen klicken"): a page of the settings window on its sheet (Settings.Sheet) instead of an
 -- embedded dialog. A head with the module's switch and the move tile, then areas by the thing
 -- edited: Balken (size, look, second bar), Text (what, where, font, colours), Modi (what the bar
--- shows, at max level, in combat, tooltip). Everything applies live.
+-- shows, at max level, in combat, tooltip). Everything applies live. 02.12.2026: the parts behind
+-- the fill (rested, quests), the text kit (template, own template) and the note on a gain.
 local Options = {}
 ns.XPBarOptions = Options
 
@@ -58,12 +59,17 @@ local function build()
         return out
     end, getter("texture"), setter("texture"), apply))
     s.row("Teilstriche", UI.Choice(f, { { 0, "Keine" }, { 10, "10" }, { 20, "20" } }, getter("ticks"), setter("ticks"), apply))
-    s.check("Erholte Erfahrung im Balken zeigen", getter("restedBar"), setter("restedBar"), apply)
     s.check("Glühen am Ende der Füllung", getter("glow"), setter("glow"), apply)
     s.sub("Fläche und Rahmen")
     s.row("Deckkraft", UI.Stepper(f, getter("plateAlpha"), setter("plateAlpha"), 0.2, 1, 0.05, pct, apply))
     s.row("Rahmenfarbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
         getter("borderColor"), setter("borderColor"), apply))
+    -- What lies behind the fill (02.12.2026): rested XP, quest XP ready to turn in, every quest.
+    s.section("Abschnitte hinter der Füllung", "Was noch kommt, in eigenen, ruhigen Tönen")
+    s.check("Erholte Erfahrung im Balken zeigen", getter("restedBar"), setter("restedBar"), apply)
+    s.check("Erfahrung aus fertigen Quests zeigen", getter("questBar"), setter("questBar"), apply)
+    s.check("Auch alle übrigen Quests im Log zeigen (leiser)", getter("questAll"), setter("questAll"), apply)
+    s.note("Erholt: kühler Ton mit feiner Endmarke. Fertige Quests (noch nicht abgegeben): Bronze direkt hinter der Füllung, Marke in Bernstein. Übrige Quests: dieselbe Bronze, blasser.")
     s.section("Zweiter Balken", "Ein schmaler Balken unter (senkrecht: neben) dem ersten")
     s.row("Zeigt", UI.Choice(f, { { "none", "Keiner" }, { "rep", "Ruf" }, { "honor", "Ehre" } },
         getter("secondBar"), setter("secondBar"), apply))
@@ -78,11 +84,34 @@ local function build()
         { "above", "Oben" }, { "below", "Unten" }, { "left", "Links" }, { "right", "Rechts" } },
         getter("textPos"), setter("textPos"), apply))
     s.note("Im Balken ab 14\194\160px Höhe, sonst daneben.")
+    -- Text kit (02.12.2026): a ready template, the parts below, or an own template.
+    s.section("Vorlage", "Was im Text steht: fertige Vorlage, Teile oder eigene Vorlage")
+    local XT = ns.XPText
+    s.row("Vorlage", UI.Dropdown(f, 240, XT.Choices(), getter("textPreset"), setter("textPreset"), apply))
+    local box = UI.Input(f, 300, "z. B. {prozent} · {quest}")
+    box:SetMaxLetters(120)
+    -- Typing in the field chooses the own template.
+    local function save()
+        local o = cfg()
+        o.textCustom = box:GetText() or ""
+        if o.textPreset ~= "custom" then
+            o.textPreset = "custom"
+            if page and page.Refresh then page.Refresh() end
+        end
+        apply()
+    end
+    box:HookScript("OnTextChanged", function(_, user) if user then save() end end)
+    box.Refresh = function() if not box:HasFocus() then box:SetText(cfg().textCustom or "") end end
+    Options.templateBox = box  -- tests
+    s.row("Eigene Vorlage", box)
+    s.note("Platzhalter: {aktuell} {max} {fehlend} {prozent} {stufe} {quest} {questprozent} {alle} {erholt} {erholtprozent} {nachabgabe} {sitzung} {prostunde} {zeit}")
     s.sub("Teile")
-    for _, sw in ipairs({ { "level", "Stufe" }, { "numbers", "Zahlen" }, { "percent", "Prozent" }, { "rested", "Erholt" } }) do
+    for _, sw in ipairs({ { "level", "Stufe" }, { "numbers", "Zahlen" }, { "percent", "Prozent" },
+        { "quest", "Quest-Erfahrung" }, { "rested", "Erholt" } }) do
         local key = sw[1]
         s.check(sw[2], function() return cfg().show[key] end, function(v) cfg().show[key] = v end, apply)
     end
+    s.note("Die Teile gelten mit der Vorlage „Teile wie gewählt“.")
     -- Font and outline from the lists of the designers (Look:TextFontChoices, Look.OUTLINE_LIST).
     s.section("Schrift")
     s.row("Schrift", UI.Dropdown(f, 220, function() return ns.Look:TextFontChoices() end, getter("textFont"),
@@ -110,6 +139,9 @@ local function build()
     s.section("Verhalten")
     s.check("Im Kampf ausblenden", getter("hideInCombat"), setter("hideInCombat"), apply)
     s.check("Tooltip mit Erfahrung pro Stunde und Zeit bis zur Stufe", getter("tooltip"), setter("tooltip"), apply)
+    s.check("Kurze Meldung bei Erfahrungsgewinn am Balken", getter("gainText"), setter("gainText"), apply)
+    s.action("Sitzung zurücksetzen", 200, "Erfahrung dieser Sitzung und pro Stunde neu zählen (auch per Rechtsklick auf den Balken)",
+        function() if ns.XPBar and ns.XPBar.ResetSession then ns.XPBar.ResetSession() end end)
 
     return Head.Finish(s, f, Options.area)
 end
