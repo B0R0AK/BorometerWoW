@@ -160,8 +160,10 @@ Modules\OwnFrames\FrameCopy.lua
 Modules\SpellIDs\SpellIDs.lua
 Modules\Tooltips\Core.lua
 Modules\Tooltips\UnitLines.lua
+Modules\Tooltips\UnitDetails.lua
 Modules\Tooltips\UnitTarget.lua
 Modules\Tooltips\Item.lua
+Modules\Tooltips\Aura.lua
 Modules\OwnFrames\Designer.lua
 Modules\OwnFrames\CastDesigner.lua
 Modules\OwnFrames\CastInspector.lua

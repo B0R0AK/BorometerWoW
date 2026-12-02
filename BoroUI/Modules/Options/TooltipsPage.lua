@@ -28,10 +28,23 @@ local function skinOn() return ns.Config:Get("skins").enabled.Tooltips ~= false 
 -- What BoroUI adds to tooltips. A change works with the next tooltip.
 local function tips() if ns.Tips then ns.Tips.Apply() end end
 
-function P.Units(s)
+function P.Units(s, f)
+    local UI = ns.UI
     s.area("units", "Einheiten")
     s.section("Name", "Die oberste Zeile im Tooltip eines Spielers")
     s.check("Spielernamen in Klassenfarbe", infoGet("classColor"), infoSet("classColor"), tips)
+    s.check("Titel im Namen zeigen", infoGet("title"), infoSet("title"), tips)
+    s.row("Realm im Namen", UI.Choice(f, { { "show", "Zeigen" }, { "short", "Kurz (*)" }, { "hide", "Ausblenden" } },
+        infoGet("realm"), infoSet("realm"), tips))
+    s.note("Ohne Titel oder mit anderem Realm schreibt BoroUI die Namenszeile aus Name, Titel und Realm neu; "
+        .. "Blizzards Zusätze in dieser Zeile entfallen dann.")
+    s.section("Gilde, Fraktion und PvP", "Die Zeilen unter dem Namen eines Spielers")
+    s.check("Eigene Gilde hervorheben", infoGet("guildOwn"), infoSet("guildOwn"), tips)
+    s.check("Gildenrang zeigen", infoGet("guildRank"), infoSet("guildRank"), tips)
+    s.row("Fraktions- und PvP-Zeile", UI.Choice(f, { { "show", "Wie Blizzard" }, { "dim", "Leise" }, { "hide", "Ausblenden" } },
+        infoGet("faction"), infoSet("faction"), tips))
+    s.note("BoroUI erkennt diese Zeilen nur, wenn ihr Text frei lesbar ist und genau dem entspricht, was das Spiel "
+        .. "als Gilde, Fraktion oder „PvP“ meldet. In Instanzen und im Kampf bleiben sie Blizzards.")
     s.section("Ziel", "Wen die Einheit gerade anvisiert")
     s.check("Ziel der Einheit zeigen", infoGet("target"), infoSet("target"), tips)
     s.note("Eine Zeile „Ziel: Name“ in Klassen- oder Reaktionsfarbe; zielt die Einheit auf dich, steht dort „DICH“. "
@@ -46,10 +59,17 @@ function P.Items(s)
         function(v) ns.TipsItem.SetCompare(v) end)
     s.note("Das ist Blizzards eigene Einstellung (alwaysCompareItems), sie gilt für alle Charaktere. Im Kampf "
         .. "geändert, wirkt sie nach dem Kampf.")
+    s.section("Besitz", "Wie viel du von einem Gegenstand hast")
+    s.check("Anzahl in Taschen und Bank zeigen", infoGet("itemCount"), infoSet("itemCount"), tips)
+    s.note("Eine Zeile „Im Besitz: 12 (Bank 30)“: Taschen und Angelegtes, dahinter Bank mit Reagenzienbank und die "
+        .. "Kriegsmeuten-Bank, soweit das Spiel sie kennt.")
 end
 
 function P.Auras(s)
     s.area("auras", "Auren und IDs")
+    s.section("Auren", "Buffs und Debuffs unter der Maus")
+    s.check("Quelle einer Aura zeigen („Von: Name“)", infoGet("auraSource"), infoSet("auraSource"), tips)
+    s.note("Nur außerhalb von Kampf und Sperren: dort sind Auren für Addons geheim, die Zeile fehlt dann.")
     s.section("IDs", "Für die Filter von Zeitleisten, Färbung und Auren")
     s.check("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)", function() return ns.Config:Get("spellids").tooltips end,
         function(v) ns.Config:Get("spellids").tooltips = v end)

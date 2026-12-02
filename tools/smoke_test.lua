@@ -14499,7 +14499,11 @@ local function tips(units, opts, fn)
     local ids = ns.Config:Get("spellids")
     local idsWere = ids.tooltips
     ids.tooltips = false  -- the ID lines have their own test
+    -- Item counts: nothing owned unless the test brings its own answers.
+    local count = C_Item.GetItemCount
+    C_Item.GetItemCount = opts and opts.count or function() return 0 end
     local ok, err = pcall(fn, tip)
+    C_Item.GetItemCount = count
     ids.tooltips = idsWere
     restore()
     ns.Tips.StopLive()
@@ -14716,8 +14720,246 @@ test("tooltip contents: always compare items (CVar, out of combat), world object
     o.combatHideObjects = false
 end)
 
+test("tooltip contents: title and realm in the name line, from the API, never from the line's text", function()
+    local units = {
+        mouseover = { guid = "Player-1-A", name = "Anna", realm = "Blackhand", pvpName = "Lady Anna", player = true, class = "WARRIOR" },
+        target = { guid = "Player-1-S", name = "Geheim", player = true, class = "WARRIOR", secret = true },
+        focus = { guid = "Player-1-H", name = "Hans", pvpName = "Hans der Geduldige", player = true, class = "WARRIOR" },
+    }
+    local function anna() return unitData("Player-1-A", { { type = LT.UnitName, leftText = "Lady Anna-Blackhand" } }) end
+    assert(info.title == true and info.realm == "show", "Blizzard's name line by default")
+    tips(units, nil, function(tip)
+        S.tipBuild(tip, anna())
+        assert(tip:Left(1) == "Lady Anna-Blackhand", "defaults: text untouched")
+        info.title = false
+        S.tipBuild(tip, anna())
+        assert(tip:Left(1) == "Anna-Blackhand", "without the title")
+        info.realm = "short"
+        S.tipBuild(tip, anna())
+        assert(tip:Left(1) == "Anna (*)", "realm short")
+        info.realm = "hide"
+        S.tipBuild(tip, anna())
+        assert(tip:Left(1) == "Anna", "realm hidden")
+        info.title = true
+        S.tipBuild(tip, anna())
+        assert(tip:Left(1) == "Lady Anna", "title kept, realm hidden")
+        assert(sameRGB(tip:Color(1), WAR.r, WAR.g, WAR.b), "class colour stays")
+        tipCase.untouched()
+        -- Same realm: nothing to append.
+        info.title, info.realm = false, "short"
+        S.tipBuild(tip, unitData("Player-1-H", { { type = LT.UnitName, leftText = "Hans der Geduldige" } }))
+        assert(tip:Left(1) == "Hans", "own realm: the name alone")
+        -- Secret identity: Blizzard's (secret) text is neither read nor replaced.
+        local secret = S.secret("name", "string")
+        S.tipBuild(tip, unitData("Player-1-S", { { type = LT.UnitName, leftText = secret } }))
+        assert(rawequal(tip:Left(1), secret), "secret name line untouched")
+    end)
+    tips(units, { noPredicate = true }, function(tip)
+        local secret = S.secret("name", "string")
+        S.tipBuild(tip, unitData("Player-1-S", { { type = LT.UnitName, leftText = secret } }))
+        assert(rawequal(tip:Left(1), secret), "secret UnitName: untouched, never concatenated")
+    end)
+    info.title, info.realm = true, "show"
+end)
+
+test("tooltip contents: own guild stands out, rank on request; faction and PvP line quiet or left out", function()
+    local C = ns.Theme.color
+    local units = {
+        player = { guid = "Player-1-ME", name = "Tester", player = true, class = "WARRIOR", guild = "Glutwacht" },
+        mouseover = { guid = "Player-1-A", name = "Anna", player = true, class = "WARRIOR", guild = "Glutwacht", rank = "Offizier",
+            faction = "Horde" },
+        focus = { guid = "Player-1-H", name = "Hans", player = true, class = "WARRIOR", guild = "Horde", rank = "Rekrut",
+            faction = "Horde" },
+        target = { guid = "Player-1-S", name = "Geheim", player = true, class = "WARRIOR", secret = true, faction = "Horde" },
+    }
+    local oldPVP = rawget(_G, "PVP")
+    PVP = "PvP"
+    local function anna()
+        return unitData("Player-1-A", { { type = LT.UnitName, leftText = "Anna" }, { type = LT.None, leftText = "Glutwacht" },
+            { type = LT.UnitLevel, leftText = "Stufe 80 Orc Kriegerin" }, { type = LT.None, leftText = "Horde" },
+            { type = LT.None, leftText = "PvP" } })
+    end
+    assert(info.guildOwn == true and info.guildRank == false and info.faction == "show", "defaults")
+    local function calls(list, kind)
+        local n = 0
+        for _, c in ipairs(list) do if c[1] == kind then n = n + 1 end end
+        return n
+    end
+    local linePre = calls(S.tip.linePre, LT.None)
+    tips(units, nil, function(tip)
+        S.tipBuild(tip, anna())
+        assert(sameRGB(tip:Color(2), C.info[1], C.info[2], C.info[3]) and tip:Left(2) == "Glutwacht", "own guild highlighted")
+        assert(tip:Color(4)[1] == nil and tip:Color(5)[1] == nil and #tip.lines == 5, "faction and PvP as Blizzard has them")
+        tipCase.untouched()
+        info.guildRank = true
+        S.tipBuild(tip, anna())
+        assert(tip:Left(2) == "Glutwacht " .. ns.Tips.Hex(C.dim) .. "Offizier|r", "rank behind the guild: " .. tostring(tip:Left(2)))
+        -- Another guild, with realm: found, not highlighted; a guild called like the faction is
+        -- not taken for the faction line (that one comes after the level line).
+        info.faction = "dim"
+        local hans = unitData("Player-1-H", { { type = LT.UnitName, leftText = "Hans" }, { type = LT.None, leftText = "Horde-Blackhand" },
+            { type = LT.UnitLevel, leftText = "Stufe 80" }, { type = LT.None, leftText = "Horde" } })
+        S.tipBuild(tip, hans)
+        assert(tip:Left(2) == "Horde-Blackhand " .. ns.Tips.Hex(C.dim) .. "Rekrut|r" and tip:Color(2)[1] == nil, "foreign guild: rank, no highlight")
+        assert(sameRGB(tip:Color(4), C.dimmer[1], C.dimmer[2], C.dimmer[3]), "faction line quiet")
+        info.guildRank = false
+        S.tipBuild(tip, anna())
+        assert(sameRGB(tip:Color(4), C.dimmer[1], C.dimmer[2], C.dimmer[3]) and sameRGB(tip:Color(5), C.dimmer[1], C.dimmer[2], C.dimmer[3]),
+            "faction and PvP quiet")
+        assert(tip:Color(3)[1] == nil, "level line untouched")
+        assert(calls(S.tip.linePre, LT.None) == linePre, "no line pre call until a line is to be left out")
+        -- Hide: Blizzard's pre calls leave the lines out; nothing is written into the line tables.
+        info.faction = "hide"
+        ns.Tips.Apply()
+        ns.Tips.Apply()
+        assert(calls(S.tip.linePre, LT.None) == linePre + 1, "one line pre call, once")
+        local data = anna()
+        S.tipBuild(tip, data)
+        assert(#tip.lines == 3 and tip:Left(3) == "Stufe 80 Orc Kriegerin", "faction and PvP line left out")
+        tipCase.untouched()
+        -- A line with the same text in another tooltip stays.
+        S.tipBuild(tip, { type = TT.Item, id = 1, lines = { { type = LT.None, leftText = "Horde" } } })
+        assert(#tip.lines == 1, "only the marked lines of the unit tooltip")
+        -- Secret texts: nothing is compared, every line stays, no error.
+        local s1, s2 = S.secret("guild", "string"), S.secret("faction", "string")
+        S.tipBuild(tip, unitData("Player-1-A", { { type = LT.UnitName, leftText = "Anna" }, { type = LT.None, leftText = s1 },
+            { type = LT.UnitLevel, leftText = "Stufe 80" }, { type = LT.None, leftText = s2 } }))
+        assert(#tip.lines == 4 and tip:Color(2)[1] == nil and tip:Color(4)[1] == nil, "secret line texts: Blizzard's lines")
+        -- Secret identity: nothing.
+        S.tipBuild(tip, unitData("Player-1-S", { { type = LT.UnitName, leftText = s1 }, { type = LT.None, leftText = "Glutwacht" },
+            { type = LT.UnitLevel, leftText = "Stufe 80" }, { type = LT.None, leftText = "Horde" } }))
+        assert(#tip.lines == 4 and tip:Color(2)[1] == nil, "restricted unit: all lines, no colour")
+        info.faction = "show"
+        S.tipBuild(tip, anna())
+        assert(#tip.lines == 5, "back to Blizzard's lines")
+    end)
+    tips(units, { noPredicate = true }, function(tip)
+        info.faction, info.guildRank = "hide", true
+        S.tipBuild(tip, unitData("Player-1-S", { { type = LT.UnitName, leftText = "?" }, { type = LT.None, leftText = "Glutwacht" },
+            { type = LT.UnitLevel, leftText = "Stufe 80" }, { type = LT.None, leftText = "Horde" } }))
+        assert(tip:Left(2) == "Glutwacht" and tip:Color(2)[1] == nil, "secret guild and rank: never compared or concatenated")
+        info.faction, info.guildRank = "show", false
+    end)
+    PVP = oldPVP
+end)
+
+test("tooltip contents: count of an item in bags, bank and warband bank", function()
+    local C = ns.Theme.color
+    assert(info.itemCount == true, "on by default")
+    local have = { [10] = { 12, 30, 0 }, [11] = { 0, 0, 0 }, [12] = { 2, 3, 5 }, [13] = { 0, 0, 7 } }
+    local calls = 0
+    local function count(id, bank, uses, reagentBank, account)
+        assert(not issecretvalue(id), "secret item id as an argument")
+        calls = calls + 1
+        assert(not uses, "charges are not counted")
+        local h = have[id]
+        if h == "secret" then return S.secret("count") end
+        if not h then return 0 end
+        return h[1] + ((bank and reagentBank) and h[2] or 0) + (account and h[3] or 0)
+    end
+    local function item(id) return { type = TT.Item, id = id, lines = { { type = LT.None, leftText = "Ding" } } } end
+    tips({}, { count = count }, function(tip)
+        S.tipBuild(tip, item(10))
+        local l = tip.lines[2]
+        assert(l and l.left == ns.L("Im Besitz") and l.right == "12 (" .. ns.L("Bank") .. " 30)", "bags and bank: " .. tostring(l and l.right))
+        assert(sameRGB(l.rc, C.gold[1], C.gold[2], C.gold[3]) and sameRGB(l.lc, C.dim[1], C.dim[2], C.dim[3]), "numbers in gold, label in smoke")
+        S.tipBuild(tip, item(11))
+        assert(#tip.lines == 1, "none owned: no line")
+        S.tipBuild(tip, item(12))
+        assert(tip.lines[2].right == ("2 (%s 3, %s 5)"):format(ns.L("Bank"), ns.L("Kriegsmeute")), "with the warband bank")
+        S.tipBuild(tip, item(13))
+        assert(tip.lines[2].right == ("0 (%s 7)"):format(ns.L("Kriegsmeute")), "warband bank only")
+        -- Secret id or a secret count: no line, no arithmetic.
+        local n = calls
+        S.tipBuild(tip, item(S.secret("id")))
+        assert(#tip.lines == 1 and calls == n, "secret id: not even asked")
+        have[14] = "secret"
+        S.tipBuild(tip, item(14))
+        assert(#tip.lines == 1, "secret count: no line")
+        -- Clicked links get the line too, comparison tooltips do not.
+        local realRef = ItemRefTooltip
+        ItemRefTooltip = S.tipFrame("BoroTestRef")
+        S.tipBuild(ItemRefTooltip, item(10))
+        assert(#ItemRefTooltip.lines == 2, "ItemRefTooltip")
+        ItemRefTooltip = realRef
+        local shop = S.tipFrame("BoroTestShop")
+        S.tipBuild(shop, item(10))
+        assert(#shop.lines == 1, "other tooltips: nothing")
+        info.itemCount = false
+        S.tipBuild(tip, item(10))
+        info.itemCount = true
+        assert(#tip.lines == 1, "switch off")
+    end)
+end)
+
+test("tooltip contents: source of an aura from plain aura data; secret or restricted: no line", function()
+    assert(info.auraSource == true, "on by default")
+    local units = {
+        player = { guid = "Player-1-ME", name = "Tester", player = true, class = "WARRIOR" },
+        party1 = { guid = "Player-1-B", name = "Bert", player = true, class = "WARRIOR" },
+        boss1 = { guid = "Creature-0-1-2-3-99-0", name = "Boss", secret = true },
+    }
+    C_UnitAuras = C_UnitAuras or {}
+    local oldI, oldX = C_UnitAuras.GetAuraDataByAuraInstanceID, C_UnitAuras.GetAuraDataByIndex
+    local auras = {
+        [5] = { spellId = 139, sourceUnit = "party1" }, [6] = { spellId = 139, sourceUnit = S.secret("src", "string") },
+        [7] = { spellId = S.secret("spell"), sourceUnit = "party1" }, [8] = { spellId = 139, sourceUnit = "boss1" },
+        [9] = { spellId = 774, sourceUnit = "party1" }, [10] = { spellId = 139 },
+    }
+    local asked = 0
+    C_UnitAuras.GetAuraDataByAuraInstanceID = function(unit, id)
+        assert(not issecretvalue(unit) and not issecretvalue(id), "secret argument to an aura function")
+        asked = asked + 1
+        if id == 99 then error("secret aura: the function raises since 12.1") end
+        return auras[id]
+    end
+    C_UnitAuras.GetAuraDataByIndex = function(unit, index, filter)
+        assert(not issecretvalue(unit) and not issecretvalue(index) and filter == "HARMFUL", "plain arguments, the debuff filter")
+        return auras[index]
+    end
+    local function aura(id) return { type = TT.UnitAura, id = id, lines = { { type = LT.None, leftText = "Erneuerung" } } } end
+    local function by(instance, unit) return { getterName = "GetUnitBuffByAuraInstanceID", getterArgs = { unit or "player", instance, n = 2 } } end
+    tips(units, nil, function(tip)
+        S.tipBuild(tip, aura(139), by(5))
+        local l = tip.lines[2]
+        assert(l and l.left == ns.L("Von") and l.right == "Bert" and sameRGB(l.rc, WAR.r, WAR.g, WAR.b), "source in class colour")
+        S.tipBuild(tip, aura(139), { getterName = "GetUnitDebuff", getterArgs = { "target", 5, n = 2 } })
+        assert(tip.lines[2] and tip.lines[2].right == "Bert", "by index, with the debuff filter")
+        for _, case in ipairs({ { 6, "secret source unit" }, { 7, "secret spell id" }, { 8, "source with a secret name" },
+            { 9, "another aura than the tooltip's" }, { 10, "no source" }, { 99, "the aura function raises" } }) do
+            S.tipBuild(tip, aura(139), by(case[1]))
+            assert(#tip.lines == 1, case[2] .. ": no line")
+        end
+        -- Secret arguments of the tooltip's own request are never handed on.
+        local n = asked
+        S.tipBuild(tip, aura(139), by(S.secret("instance")))
+        S.tipBuild(tip, aura(139), by(5, S.secret("unit", "string")))
+        S.tipBuild(tip, aura(S.secret("id")), by(5))
+        S.tipBuild(tip, aura(139))
+        assert(#tip.lines == 1 and asked == n, "secret request or tooltip without one: not asked")
+        -- Blizzard's own caster line: BoroUI adds none.
+        local own = aura(139)
+        own.lines[2] = { type = LT.AuraCaster, leftText = "von Bert" }
+        S.tipBuild(tip, own, by(5))
+        assert(#tip.lines == 2, "Blizzard's caster line is enough")
+        info.auraSource = false
+        S.tipBuild(tip, aura(139), by(5))
+        info.auraSource = true
+        assert(#tip.lines == 1, "switch off")
+    end)
+    -- Auras restricted (combat, encounter): C_Secrets says so, nothing is asked.
+    local n = asked
+    tips(units, { aurasSecret = true }, function(tip)
+        S.tipBuild(tip, aura(139), by(5))
+        assert(#tip.lines == 1 and asked == n, "auras restricted: no line, no query")
+    end)
+    C_UnitAuras.GetAuraDataByAuraInstanceID, C_UnitAuras.GetAuraDataByIndex = oldI, oldX
+end)
+
 tipCase.labels = { "Spielernamen in Klassenfarbe", "Ziel der Einheit zeigen", "Gegenstände immer vergleichen (ohne Umschalt)",
-    "Auch Welt-Objekte im Kampf ausblenden (Briefkasten, Kisten, Erze)", "IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)" }
+    "Auch Welt-Objekte im Kampf ausblenden (Briefkasten, Kisten, Erze)", "IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)",
+    "Titel im Namen zeigen", "Realm im Namen", "Eigene Gilde hervorheben", "Gildenrang zeigen", "Fraktions- und PvP-Zeile",
+    "Anzahl in Taschen und Bank zeigen", "Quelle einer Aura zeigen („Von: Name“)" }
 test("tooltip contents: settings on the page Tooltips, found by the search", function()
     local St = ns.Settings
     St:Open("tooltips", "units")
