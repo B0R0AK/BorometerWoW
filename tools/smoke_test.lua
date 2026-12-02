@@ -897,6 +897,27 @@ test("profiles: new, copy, delete, export and import round trip, broken text ref
     C_EncodingUtil = nil
 end)
 
+test("foreverwisp arrow: without the addon nothing runs; a frame without the texts is left alone", function()
+    local FA = ns.ForeverWispArrowSkin
+    local reg = ns.Skin._byName("ForeverWispArrow")
+    assert(reg and reg.addon == "ForeverWisp" and ns.Skin:IsEnabled("ForeverWispArrow"), "own switch, on by default")
+    assert(not S.loaded.ForeverWisp and not ns.Skin:IsApplied("ForeverWispArrow"), "skin waits for the addon")
+    assert(FA.Skin(nil) == nil and FA.Find(nil) == nil, "no frame, nothing done")
+    -- Another frame of that name (other version, other layout): no texts found, nothing made.
+    local other = CreateFrame("Frame")
+    local fs = w("FontString")
+    fs:SetPoint("CENTER", other, "CENTER", 0, 0)
+    function other:GetRegions() return fs end
+    assert(FA.Skin(other) == nil and FA.Parts(other) == nil and fs.alpha == nil, "unknown layout untouched")
+    -- Switched off, ForeverWisp loading does not run it.
+    ns.Skin:SetEnabled("ForeverWispArrow", false)
+    S.loaded.ForeverWisp = true
+    S.fire("ADDON_LOADED", "ForeverWisp")
+    assert(not ns.Skin:IsApplied("ForeverWispArrow"), "off: not run")
+    ns.Skin:SetEnabled("ForeverWispArrow", true)
+    S.loaded.ForeverWisp = nil
+end)
+
 test("foreverwisp: slate background off, Borometer card under the guide", function()
     S.loaded.ForeverWisp = true
     S.fire("ADDON_LOADED", "ForeverWisp")
@@ -927,6 +948,114 @@ test("foreverwisp: slate background off, Borometer card under the guide", functi
     bg:SetColorTexture(0.12, 0.14, 0.14, 1)  -- slate
     assert(bg.ct[1] < 0.2 and bg.ct[1] > bg.ct[3], "slate becomes warm metal")
     ForeverWispFrame, ForeverWispBrowser = nil, nil
+end)
+
+test("foreverwisp arrow: distance in Anton, texts in Boro Sans, arrow left alone; hookless, switchable", function()
+    local FA, T, C = ns.ForeverWispArrowSkin, ns.Theme, ns.Theme.color
+    local FRIZ = "Fonts\\FRIZQT__.TTF"
+    local counts = { writes = 0, scripts = 0, hooks = 0 }
+    local guarded = setmetatable({}, { __mode = "k" })
+    local function watch(real)
+        local p = setmetatable({}, {
+            __index = function(_, k)
+                local v = real[k]
+                if type(v) ~= "function" then return v end
+                return function(self, ...)
+                    if k == "SetScript" or k == "HookScript" then counts.scripts = counts.scripts + 1 end
+                    return v(self == nil and nil or real, ...)
+                end
+            end,
+            __newindex = function() counts.writes = counts.writes + 1 end,
+        })
+        guarded[p] = true
+        return p
+    end
+    local hsf = hooksecurefunc
+    hooksecurefunc = function(t, k, fn)
+        if guarded[t] then counts.hooks = counts.hooks + 1 return end
+        return hsf(t, k, fn)
+    end
+    -- ForeverWispNavigation after N:Create (1.22.1): textures and five font strings on one frame.
+    local navReal = S.newWidget()
+    local nav = watch(navReal)
+    local function fstr(font, value, tc)
+        local r = w("FontString")
+        r.font, r.text, r.tc = font, value, tc
+        function r:GetTextColor() if self.tc then return self.tc[1], self.tc[2], self.tc[3] end end
+        return r, watch(r)
+    end
+    local function texture()
+        local r = w("Texture")
+        return r, watch(r)
+    end
+    local bgR, bg = texture()
+    local arrowR, arrow = texture()
+    local ringR, ring = texture()
+    local bannerR, banner = fstr({ FRIZ, 10, "OUTLINE" }, "", { 0.91, 0.78, 0.55 })
+    local distR, dist = fstr({ FRIZ, 22, "OUTLINE" }, "335 yd", { 0.71, 0.94, 0.84 })
+    local labelR, label = fstr({ FRIZ, 12, "OUTLINE" }, "Turn in: Supplies for the Crossroads", { 0.93, 0.96, 0.92 })
+    local questR, quest = fstr({ FRIZ, 12, "OUTLINE" }, "", { 0.91, 0.78, 0.55 })
+    local noteR, note = fstr({ FRIZ, 10, "" }, "", { 0.61, 0.73, 0.70 })
+    bannerR:SetPoint("BOTTOM", nav, "TOP", 0, 4)
+    distR:SetPoint("TOP", nav, "TOP", 0, -100)
+    labelR:SetPoint("TOP", dist, "BOTTOM", 0, -6)
+    questR:SetPoint("TOP", label, "BOTTOM", 0, -2)
+    noteR:SetPoint("TOPLEFT", 0, -160)
+    questR.shown = false
+    function navReal:GetRegions() return bg, arrow, ring, banner, dist, label, quest, note end
+    local p
+    local ok, err = pcall(function()
+        -- ForeverWisp loaded in the test above; its frame appears later: found after a click.
+        assert(ns.Skin:IsApplied("ForeverWispArrow"), "skin ran when ForeverWisp loaded")
+        ForeverWispNavigation = nav
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        p = FA.Parts(nav)
+        assert(p and p.distance == dist and p.label == label and p.quest == quest, "texts found by their anchors")
+        assert(p.task, "follows while the arrow shows")
+        local n = p.number
+        assert(n and n.parent == p.probe and p.probe.parent == nav, "BoroUI's text on BoroUI's own child")
+        assert(distR.alpha == 0 and distR.font[1] == FRIZ, "ForeverWisp's distance stays for its layout, unseen")
+        assert(n.text == "335 yd" and n.font[1] == T.display and n.font[2] == 22, "distance in Anton, its size")
+        assert(n.tc[1] == C.gold[1], "a number in gold")
+        assert(labelR.font[1] == T.body and labelR.font[2] == 12 and labelR.tc[1] == C.text[1], "destination in Boro Sans")
+        assert(labelR.shadow and labelR.shadow[1] == 2, "thick shadow over the world")
+        assert(questR.font[1] == T.body and questR.tc[1] == C.inkSoft[1], "step title without gold")
+        assert(arrowR.alpha == nil and arrowR.vcolor == nil and bgR.color == nil and ringR.alpha == nil,
+            "arrow, backing and area marks stay ForeverWisp's")
+        assert(bannerR.font[1] == FRIZ and noteR.font[1] == FRIZ, "banner and note untouched")
+        -- ForeverWisp's next update: its font and a new text, a word, its theme colours back.
+        distR.font, distR.text = { FRIZ, 24, "OUTLINE" }, "At destination"
+        labelR.tc = { 0.93, 0.96, 0.92 }
+        FA.Step(p)
+        assert(n.text == "At destination" and n.font[2] == 24 and n.tc[1] == C.text[1], "words in light ink")
+        assert(labelR.tc[1] == C.text[1], "colour again after a theme change")
+        -- Its option "Distance label" off: BoroUI's text hides with it.
+        distR.shown = false
+        FA.Step(p)
+        assert(not n.shown, "hidden with ForeverWisp's distance")
+        distR.shown = true
+        -- A text that cannot be read (secret): ForeverWisp's own text shows, no error.
+        distR.text = S.secret("12 yd", "string")
+        FA.Step(p)
+        assert(distR.alpha == 1 and not n.shown, "secret: ForeverWisp's own text")
+        distR.text = "12 yd"
+        FA.Step(p)
+        assert(distR.alpha == 0 and n.text == "12 yd" and n.tc[1] == C.gold[1], "plain again: BoroUI's")
+        -- Hidden arrow: nothing follows; shown again: it follows again.
+        p.probe:Hide()
+        assert(p.task == nil, "no task while hidden")
+        p.probe:Show()
+        assert(p.task, "task again when shown")
+        assert(FA.Skin(nav) == p, "one state per frame")
+    end)
+    hooksecurefunc = hsf
+    ForeverWispNavigation = nil
+    if p and p.task then p.probe:Hide() end
+    if not ok then error(err, 0) end
+    assert(counts.writes == 0, counts.writes .. " fields written into ForeverWisp's frame or texts")
+    assert(counts.scripts == 0, counts.scripts .. " scripts set or hooked on ForeverWisp's frame")
+    assert(counts.hooks == 0, counts.hooks .. " hooksecurefunc on ForeverWisp's frame")
 end)
 
 test("skins page: groups fold out, closed groups show only their head with a count", function()
