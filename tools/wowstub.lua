@@ -375,6 +375,7 @@ SlashCmdList = {}
 function CreateFont(name)
     local f = S.newWidget()
     function f:SetTextColor(r, g, b, a) self.tc = { r, g, b, a } end
+    function f:CopyFontObject(src) self.copied = src end
     if name then _G[name] = f end
     return f
 end
@@ -1664,6 +1665,61 @@ function S.foreverGossip(mk)
     function w:GetNumChildren() return 1 end
     function w:GetChildren() return fx.panel end
     k.g("GossipFrame", fx.win)
+    fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
+    return fx
+end
+
+-- PlayerSpellsFrame with the Camelot talent tab. fx.layoutAdds counts regions given to the points
+-- display (a ResizeLayoutFrame); fx.nodes are talent buttons, which no skin may touch.
+function S.foreverTalents(mk)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, kit = k, layoutAdds = 0 }
+    local t = {}
+    for _, key in ipairs({ "Background", "BackgroundBorder", "DividerHorizontalLeft", "DividerHorizontalRight",
+        "DividerVerticalLeft", "DividerVerticalRight", "ClassBackground", "OverlayBackgroundRight", "OverlayBackgroundMid" }) do
+        t[key] = mk.tex()
+    end
+    t.specBackgrounds = { t.ClassBackground, t.OverlayBackgroundRight, t.OverlayBackgroundMid }
+    -- The dual spec switch: the active spec carries a check mark, the locked one a lock (inline
+    -- art at the end of the text, ClassTalentsFrameTabMixin:GetTabText).
+    fx.primary = k.tab(true, "Primary |A:Talents-Checkmark-c60:15:20|a")
+    fx.secondary = k.tab(false, "Secondary |A:Talents-lock-c60:14:10|a")
+    mk.w(fx.secondary).enabled = false  -- dual spec not unlocked yet
+    t.TabSystem = mk.frame("Frame", { tabs = { fx.primary, fx.secondary } })
+    fx.apply = k.panelButton("Apply Changes")
+    fx.copy = k.panelButton("Copy")
+    fx.reset = mk.button("Button", { Icon = mk.tex() })
+    fx.undo = mk.button("Button", { Icon = mk.tex() })
+    fx.search = mk.frame("EditBox", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex() })
+    fx.searchOptions = mk.button("Button", { Arrow = mk.tex() })
+    fx.loadout = k.dropdown()
+    fx.activeLabel = k.text("Active")
+    fx.activate = k.panelButton("Activate")
+    fx.currency = mk.frame("Frame", { Border = mk.tex(), UnspentLabel = k.text("Unspent"), })
+    for _, m in ipairs({ "CreateTexture", "CreateFontString", "CreateMaskTexture" }) do
+        mk.w(fx.currency)[m] = function() fx.layoutAdds = fx.layoutAdds + 1 return S.newWidget() end
+    end
+    function fx.treeHead(name)
+        return mk.frame("Frame", { Name = k.text(name), Icon = mk.tex(), MainRing = mk.tex(), TextBackground = mk.tex(),
+            Text = k.text("7"), Divider = mk.tex() })
+    end
+    fx.heads = { fx.treeHead("Arms"), fx.treeHead("Fury"), fx.treeHead("Protection") }
+    fx.nodes = { mk.button("Button", { Icon = mk.tex(), StateBorder = mk.tex(), SpendText = k.text("1") }, { "Normal", "Highlight" }) }
+    for key, v in pairs({ ApplyButton = fx.apply, InspectCopyButton = fx.copy, ResetButton = fx.reset, UndoButton = fx.undo,
+        SearchBox = fx.search, SearchOptionsDropdown = fx.searchOptions, LoadSystem = mk.frame("Frame", { Dropdown = fx.loadout }),
+        ActiveSpec = mk.frame("Frame", { ActiveLabel = fx.activeLabel, ActivateButton = fx.activate }),
+        ClassCurrencyDisplay = fx.currency, treeHeaders = fx.heads, ButtonsParent = mk.frame("Frame") }) do
+        t[key] = v
+    end
+    fx.talentArt = t
+    fx.talents = mk.frame("Frame", t)
+    mk.w(fx.talents).GetChildren = function() return fx.nodes[1] end
+    fx.tabs = { k.tab(false, "Specialization"), k.tab(true, "Talents"), k.tab(false, "Spellbook") }
+    fx.max = mk.button("Button", nil, { "Normal", "Pushed", "Highlight" })
+    fx.win, fx.art = k.window({ TalentsFrame = fx.talents, TabSystem = mk.frame("Frame", { tabs = fx.tabs }),
+        MaximizeMinimizeButton = mk.frame("Frame", { MaximizeButton = fx.max,
+            MinimizeButton = mk.button("Button", nil, { "Normal", "Pushed", "Highlight" }) }) })
+    k.g("PlayerSpellsFrame", fx.win)
     fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
     return fx
 end

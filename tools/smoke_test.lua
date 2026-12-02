@@ -490,7 +490,7 @@ test("skins: character window gets the Ember panel, slots and model", function()
     assert(t.font and t.font[1] == ns.Theme.display, "field heads are Anton")
 end)
 
-test("skins: talents lazy with Blizzard_PlayerSpells, tabs follow selection", function()
+test("skins: talents lazy with Blizzard_PlayerSpells; spec art dimmed once, its animation overlays left alone", function()
     local f = CreateFrame("Frame", "PlayerSpellsFrame")
     for k, v in pairs({ NineSlice = 1, PortraitContainer = 1, Bg = 1, TitleContainer = 1, CloseButton = 1 }) do
         f[k] = S.newWidget()
@@ -498,21 +498,31 @@ test("skins: talents lazy with Blizzard_PlayerSpells, tabs follow selection", fu
     f.TitleContainer.TitleText = S.newWidget()
     local tabs = S.newWidget()
     local tab = S.newWidget()
-    tab.Left, tab.Text = S.newWidget(), S.newWidget()
+    tab.Left, tab.LeftActive, tab.Text = S.newWidget(), S.newWidget(), S.newWidget()
     function tab:SetTabSelected(sel) self.isSelected = sel end
     tabs.tabs = { tab }
     function tabs:AddTab() end
+    local setSelected, addTab = tab.SetTabSelected, tabs.AddTab
     f.TabSystem = tabs
     f.TalentsFrame = S.newWidget()
     f.TalentsFrame.Background = S.newWidget()
-    f.TalentsFrame.specBackgrounds = { S.newWidget() }
+    local class, overlay = S.newWidget(), S.newWidget()
+    function class:IsObjectType(kind) return kind == "Texture" end
+    f.TalentsFrame.ClassBackground = class
+    f.TalentsFrame.specBackgrounds = { class, overlay }
+    assert(not ns.TalentsSkin.IsOn() and not ns.Skin:IsApplied("Talents"), "not before Blizzard_PlayerSpells is loaded")
     S.loaded.Blizzard_PlayerSpells = true
     S.fire("ADDON_LOADED", "Blizzard_PlayerSpells")
+    assert(ns.TalentsSkin.IsOn() and ns.Skin:IsApplied("Talents"), "runs with the addon")
     assert(f.NineSlice.alpha == 0 and f.TalentsFrame.Background.alpha == 0)
-    assert(f.TalentsFrame.specBackgrounds[1].alpha == 0.3)
+    assert(class.alpha == 0.3, "spec art quiet (alpha survives Blizzard's SetAtlas on every spec change)")
+    assert(overlay.alpha == nil, "the additive overlay copies are animation layers: untouched")
     assert(tab.Left.alpha == 0)
-    tab:SetTabSelected(true)
+    assert(#tab.hooks == 0 and tab.SetTabSelected == setSelected and tabs.AddTab == addTab,
+        "no hook on the tabs or their TabSystem (before 02.12.2026: hooksecurefunc on AddTab and SetTabSelected)")
     assert(tab.Text.vcolor == nil)  -- text color goes through SetTextColor, the stub ignores it
+    ns.TalentsSkin.watch.Close()
+    PlayerSpellsFrame = nil
 end)
 
 test("uiscale: Borometer scales UIParent only, Blizzard's slider untouched; Blizzard mode gives it back", function()
@@ -15617,6 +15627,108 @@ test("gossip skin: card, rows with Blizzard's symbol and a hover wash, Goodbye a
         bzClean("gossip skin")
     end)
     look.questDark = dark
+end)
+
+test("talent skin (Camelot): card, tree heads, bars; the dual spec switch keeps check mark and lock; nodes untouched; nothing written, no hook", function()
+    local TL, T, PS = ns.TalentsSkin, ns.Theme, ns.PanelSkin
+    local skin = ns.Skin._byName("Talents")
+    local fx = S.foreverTalents(npcMk)
+    local oldFont = rawget(_G, "GameFontNormal")
+    GameFontNormal = CreateFont("GameFontNormal")
+    withGlobals(fx.globals, function()
+        local scans, scan = {}, ns.Skin.Scan
+        ns.Skin.Scan = function(f, ...) scans[#scans + 1] = f return scan(f, ...) end
+        skin.fn()
+        ns.Skin.Scan = scan
+        for _, f in ipairs(scans) do assert(f ~= fx.win and f ~= fx.talents, "the generic walk no longer reaches the shell or the talent tab") end
+        assertCard(fx, "talents")
+        -- The talent tab: frame art invisible, spec art quiet, nothing re-anchored.
+        local a = fx.talentArt
+        for _, key in ipairs({ "Background", "BackgroundBorder", "DividerHorizontalLeft", "DividerVerticalRight" }) do
+            assert(bzW(a[key]).alpha == 0, key .. " invisible")
+            assert(bzW(a[key]).points == nil and bzW(a[key]).w == nil, key .. ": never re-anchored or sized (Blizzard's layout hangs on it)")
+        end
+        assert(bzW(a.ClassBackground).alpha == 0.3 and bzW(a.ClassBackground).atlas == nil, "spec art quiet by alpha; its atlas stays Blizzard's")
+        assert(bzW(a.OverlayBackgroundRight).alpha == nil and bzW(a.OverlayBackgroundMid).alpha == nil, "animation overlays untouched")
+        -- Blizzard changes the spec: a new atlas; the quiet alpha survives without any hook.
+        a.ClassBackground:SetAtlas("talents-background-warrior-fury")
+        assert(bzW(a.ClassBackground).alpha == 0.3, "still quiet after Blizzard's SetAtlas")
+        -- The dual spec switch.
+        local p, s2 = bzW(fx.primary), bzW(fx.secondary)
+        local lite, dim, dimmer = PS.FontCopy("GameFontNormal", "lite"), PS.FontCopy("GameFontNormal", "dim"), PS.FontCopy("GameFontNormal", "dimmer")
+        assert(lite.copied == GameFontNormal and lite.tc[1] == T.color.lite[1], "ink on a copy of Blizzard's font: its face and size")
+        assert(lite.font == nil, "the copy never gets another face")
+        assert(p.normalFont == lite and p.disabledFont == lite, "active spec: bright ink, Blizzard's metrics")
+        assert(s2.normalFont == dim and s2.disabledFont == dimmer and PS.TabState(fx.secondary).locked, "locked spec: ash, Blizzard's metrics")
+        assert(p.normalFont ~= T:FontObject("labelBold", "lite"), "not BoroUI's wider face (it cut the inline art off)")
+        local pt, st = bzW(fx.primary.Text), bzW(fx.secondary.Text)
+        assert(pt.text:find("Talents%-Checkmark") and st.text:find("Talents%-lock"), "check mark and lock stay in the text")
+        assert(pt.font == nil and st.font == nil and pt.w == nil and st.w == nil and p.w == nil and s2.w == nil,
+            "text face, text width and tab width are never set (the old tab skin grew or cut them)")
+        assert(PS.TabState(fx.primary).on.fill.shown and not PS.TabState(fx.secondary).on.fill.shown, "plate on the chosen tab")
+        assert(bzW(fx.primary.LeftActive).alpha == 0, "Blizzard's tab art invisible")
+        -- Bottom tabs of the shell: BoroUI's own font objects.
+        assert(bzW(fx.tabs[2]).normalFont == T:FontObject("labelBold", "lite") and bzW(fx.tabs[1]).normalFont == T:FontObject("label", "dim"), "shell tabs")
+        -- Head and foot of the talent tab.
+        assert(bzW(fx.apply.Left).alpha == 0 and fx.apply:GetNormalTexture() ~= nil and bzW(fx.apply:GetDisabledTexture()).alpha == 0,
+            "Apply: the one hot button, gold only while enabled")
+        assert(bzW(fx.copy.Left).alpha == 0 and fx.copy:GetNormalTexture() == nil, "copy button quiet")
+        assert(bzW(fx.activate.Left).alpha == 0 and fx.activate:GetNormalTexture() == nil, "Activate (dual spec): a quiet button, Blizzard's click")
+        assert(bzW(fx.reset.Icon).alpha == nil and bzW(fx.reset.Icon).vcolor == nil and bzW(fx.undo.Icon).vcolor == nil, "Reset and Undo keep Blizzard's symbols")
+        assert(bzW(fx.search.Left).alpha == 0 and bzW(fx.search).font[1] == T.body, "search box")
+        assert(bzW(fx.searchOptions.Arrow).vcolor[1] == T.color.dim[1], "search options arrow in smoke")
+        assert(bzW(fx.loadout.Background).alpha == 0 and bzW(fx.loadout.Text).font[1] == T.body, "loadout dropdown")
+        assert(bzW(fx.activeLabel).font[1] == T.bodyBold, "active label")
+        -- Tree heads.
+        for i, h in ipairs(fx.heads) do
+            assert(bzW(h.Name).font[1] == T.display, "tree head " .. i .. " in Anton")
+            assert(bzW(h.Text).tc[1] == T.color.gold[1] and bzW(h.Text).text == "7", "points spent: gold on a number, Blizzard's value")
+            assert(bzW(h.MainRing).vcolor[1] == T.color.dim[1] and bzW(h.Divider).alpha == 0.5, "ring and divider quiet")
+            assert(bzW(h.Icon).alpha == nil and bzW(h.Icon).vcolor == nil and bzW(h).points == nil, "icon and place are Blizzard's")
+        end
+        -- Never: nodes, the points display (a layout frame).
+        local n = fx.nodes[1]
+        assert(bzW(n.Icon).alpha == nil and bzW(n.StateBorder).alpha == nil and bzW(n.StateBorder).vcolor == nil
+            and bzW(n.SpendText).font == nil and bzW(n:GetNormalTexture()).alpha == nil, "talent nodes untouched")
+        assert(fx.layoutAdds == 0 and bzW(fx.currency.Border).alpha == nil and bzW(fx.currency.UnspentLabel).font == nil,
+            "the points display (a layout frame) gets no region and no change")
+        for _, f in ipairs(S.frames) do assert(f.parent ~= fx.currency and f.parent ~= bzW(fx.currency), "no child on the layout frame") end
+        -- Signals: a spec change inside the open window.
+        local paints, paint = 0, TL.Paint
+        TL.Paint = function() paints = paints + 1 paint() end
+        S.fire("TRAIT_CONFIG_UPDATED")
+        S.runTimers(true)
+        assert(paints == 0, "closed: nothing listens")
+        npcShow(fx.win, true)
+        S.runTimers(true)
+        assert(paints == 2, "show and a frame later")
+        -- Dual spec unlocked and activated: Blizzard moves its art and puts its own fonts back.
+        fx.kit.select(fx.primary, false)
+        fx.kit.select(fx.secondary, true)
+        p.normalFont, s2.normalFont = "GameFontNormal", "GameFontHighlight"
+        local late = fx.treeHead("Feral")
+        fx.heads[#fx.heads + 1] = late
+        S.fire("ACTIVE_PLAYER_SPECIALIZATION_CHANGED")
+        S.fire("TRAIT_CONFIG_UPDATED")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == 3, "three signals, one paint")
+        assert(s2.normalFont == lite and p.normalFont == dim and not PS.TabState(fx.secondary).locked, "the switch follows Blizzard's choice")
+        assert(bzW(late.Name).font[1] == T.display, "a head from the pool that came later")
+        -- The talent tab shows inside the open window (tab change): one more paint.
+        local probe = ns.CharacterSkin.ProbeOf(fx.talents)
+        assert(probe and probe.parent == fx.talents, "own child in the talent tab")
+        probe.scripts.OnShow(probe)
+        S.runTimers(true)
+        assert(paints == 4, "painted after the tab change")
+        npcShow(fx.win, false)
+        S.fire("TRAIT_CONFIG_UPDATED")
+        S.runTimers(true)
+        assert(paints == 4, "closed again")
+        TL.Paint = paint
+        bzClean("talent skin")
+    end)
+    GameFontNormal = oldFont
 end)
 
 test("every text shown in English has a translation", function()

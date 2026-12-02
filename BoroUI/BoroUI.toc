@@ -40,7 +40,6 @@ Skins\Common.lua
 Skins\Lists.lua
 Skins\Window.lua
 Skins\Look.lua
-Skins\Talents.lua
 Skins\Windows.lua
 Skins\Tooltips.lua
 Skins\TooltipPlace.lua
@@ -92,6 +91,7 @@ Skins\Trainer.lua
 Skins\Loot.lua
 Skins\LootRoll.lua
 Skins\Gossip.lua
+Skins\Talents.lua
 Skins\Statistics.lua
 Skins\CooldownManager.lua
 Skins\CooldownSettings.lua
