@@ -73,6 +73,26 @@ function P.Build()
     s.row("Kontur der Schrift auf der Karte", UI.Dropdown(f, 200, function() return ns.Look:OutlineChoices(true) end,
         cfgGet("textEdge"), cfgSet("textEdge"), mapx))
 
+    -- Size of the small map and Blizzard's fade while walking (Modules/WorldMap/MapWindow.lua).
+    s.section("Größe und Durchsicht", "Die kleine Karte größer oder kleiner; durchsichtig beim Laufen")
+    local function window() local w = ns:GetModule("MapExtras").Window if w then w.Apply() end end
+    s.row("Größe der kleinen Karte", UI.Stepper(f,
+        function() return math.floor((ns.Config:Get("worldmap").smallScale or 1) * 100 + 0.5) end,
+        function(v) ns.Config:Get("worldmap").smallScale = v / 100 end, 60, 140, 5,
+        function(v) return ("%d %%"):format(v) end, window))
+    s.action("Größe zurücksetzen", 200, "Die kleine Karte wieder in Blizzards Größe (100 %)", function()
+        local w = ns:GetModule("MapExtras").Window
+        if w then w.Reset() end
+        s.refresh()
+    end)
+    s.check("Karte beim Laufen durchsichtig (Einstellung des Spiels)",
+        function() return GetCVar("mapFade") == "1" end,
+        function(v) ns.Combat:Defer(SetCVar, "mapFade", v and "1" or "0") end)
+    s.note("Die Größe gilt für die kleine Karte; die große füllt immer den Bildschirm. Sie wird außerhalb des Kampfes "
+        .. "gesetzt, der Platz stimmt nach dem nächsten Öffnen. Eine feste Deckkraft bietet BoroUI nicht an: beim Laufen "
+        .. "setzt Blizzard die Deckkraft der Karte in jedem Bild selbst (halb durchsichtig, solange die Maus nicht "
+        .. "auf der Karte ist). Mit Leatrix Maps bleibt die Größe dessen Sache.")
+
     s.section("Fenster der Karte")
     s.note("Platte, Titelband, Navigationsleiste, Knöpfe an der Karte und das Questlog daneben gehören zum Skin "
         .. "„Weltkarte“. Ein- und Ausschalten wirkt nach /reload.")

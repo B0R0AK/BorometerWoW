@@ -13310,6 +13310,93 @@ test("/way: taken only while free, another addon's command stays, the switch tur
     assert(hitOn("worldmap", "Short command /way (only while no other addon has it)"), "switch on the page")
 end)
 
+test("map window: the small map scaled, back to 1 the moment it maximizes, set again when it minimizes", function()
+    withWorldMap(function(fx)
+        local MX = ns:GetModule("MapExtras")
+        local Win, o = MX.Window, ns.Config:Get("worldmap")
+        local mw = bzW(fx.map)
+        local maximized = false
+        function mw:IsMaximized() return maximized end
+        assert(o.smallScale == 1, "default: Blizzard's size")
+        Win.Forget()
+        -- 100 % and never set: the scale is not BoroUI's business (another addon may have set it).
+        mw.scale = 0.9
+        EventRegistry:Trigger("WorldMapOnShow")
+        MX:Apply()
+        assert(mw.scale == 0.9, "left alone at 100 %")
+        mw.scale = 1
+        -- The small map takes the size from the page.
+        o.smallScale = 0.8
+        Win.Apply()
+        assert(mw.scale == 0.8, "small map scaled")
+        -- Maximize: back to 1 inside Blizzard's own signal (before it computes the size), no timer.
+        local timers = #S.timers
+        maximized = true
+        EventRegistry:Trigger("WorldMapMaximized")
+        assert(mw.scale == 1 and #S.timers >= timers, "large map at scale 1 at once")
+        -- Minimize: the size again, at once.
+        maximized = false
+        EventRegistry:Trigger("WorldMapMinimized")
+        assert(mw.scale == 0.8, "scale set again after minimizing")
+        -- Opened again later (Blizzard may have opened it minimized or maximized).
+        mw.scale = 1
+        EventRegistry:Trigger("WorldMapOnShow")
+        assert(mw.scale == 0.8, "set on show")
+        -- In combat: a new size waits; the way back to 1 for the large map is taken while allowed.
+        S.inCombat = true
+        o.smallScale = 1.2
+        Win.Apply()
+        assert(mw.scale == 0.8, "no new size in combat")
+        maximized = true
+        EventRegistry:Trigger("WorldMapMaximized")
+        assert(mw.scale == 1, "maximized in combat: scale 1 at once")
+        maximized = false
+        EventRegistry:Trigger("WorldMapMinimized")
+        assert(mw.scale == 1, "minimized in combat: waits")
+        mw.protected = true
+        maximized = true
+        mw.scale = 0.8
+        EventRegistry:Trigger("WorldMapMaximized")
+        assert(mw.scale == 0.8, "a protected map is not touched in combat")
+        mw.protected, maximized = nil, false
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+        assert(mw.scale == 1.2, "after combat the size of the page")
+        -- Limits, reset.
+        o.smallScale = 5
+        Win.Apply()
+        assert(mw.scale == Win.MAX, "clamped")
+        Win.Reset()
+        assert(o.smallScale == 1 and mw.scale == 1, "reset: Blizzard's size")
+        -- With Leatrix Maps the size is its business.
+        S.loaded = S.loaded or {}
+        S.loaded.Leatrix_Maps = true
+        o.smallScale = 0.7
+        Win.Apply()
+        assert(mw.scale == 1, "Leatrix Maps: untouched")
+        S.loaded.Leatrix_Maps = nil
+        o.smallScale = 1
+        Win.Apply()
+        Win.Forget()
+        mw.IsMaximized = nil
+        assert(rawget(mw, "alpha") == nil, "the map's alpha is never set (Blizzard's fader owns it)")
+        bzClean("after the map window")
+    end)
+    assert(hitOn("worldmap", "Size of the small map") and hitOn("worldmap", "Reset size"), "size and reset on the page")
+    -- Blizzard's fade while walking: its CVar, out of combat.
+    local hit = hitOn("worldmap", "Map transparent while walking (game setting)")
+    assert(hit, "mapFade switch on the page")
+    S.cvars.mapFade = "0"
+    hit.obj.scripts.OnClick(hit.obj)
+    assert(S.cvars.mapFade == "1", "CVar set")
+    S.inCombat = true
+    hit.obj.scripts.OnClick(hit.obj)
+    assert(S.cvars.mapFade == "1", "not in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(S.cvars.mapFade == "0", "after combat")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
