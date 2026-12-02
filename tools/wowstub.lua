@@ -85,6 +85,7 @@ function widget:SetFrameStrata(st) self.strata = st end
 function widget:GetFrameStrata() return self.strata or "MEDIUM" end
 function widget:GetName() return self.name end
 function widget:GetPoint() local p = self.points and self.points[1]; if p then return unpack(p) end end
+function widget:GetNumPoints() return #(self.points or {}) end
 function widget:SetShown(v) self.shown = v and true or false end
 function widget:GetNumChildren() return 0 end
 function widget:GetChildren() end

@@ -9620,6 +9620,93 @@ test("Aussehen: sample follows the chosen values, reload glows only while someth
     BorometerSettings:Hide()
 end)
 
+-- The pointer leaves a button: its script and its hooks (DesignKit.Confirm calls off there).
+local function leave(b)
+    if b.scripts.OnLeave then b.scripts.OnLeave(b) end
+    for _, h in ipairs(b.hooks) do if h[1] == "OnLeave" then h[2](b) end end
+end
+
+test("Profile: areas by thing, dangerous actions ask with a second click and say what goes", function()
+    local St, P, L, Cfg = ns.Settings, ns.ProfilesPage, ns.L, ns.Config
+    St:Open("profiles")
+    local f = St.Page("profiles")
+    assert(not f.switch and #f.tiles == 0, "no switch, no head tiles")
+    assert(#f.chips.chips == #P.AREAS and #f.areas == 4, "a chip per area")
+    for _, a in ipairs(P.AREAS) do
+        f.SetArea(a[1])
+        insideCards(f, "profiles " .. a[1])
+        for _, it in ipairs(f.items) do
+            if it.sec and it.sec.area ~= a[1] then assert(not it.obj:IsShown(), "other areas hidden") end
+        end
+    end
+    -- Dieses Profil: name, users, rename.
+    f.SetArea("this")
+    local cur = Cfg:ProfileName()
+    assert(P.thisName.fs.text == cur, "the name of this profile")
+    assert(f.items and P.rename:GetWidth() + 170 <= f.inner, "rename row inside the card")
+    P.rename.input:SetText("Umbenannt 1")
+    P.rename.buttons[1].scripts.OnClick(P.rename.buttons[1])
+    assert(Cfg:ProfileName() == "Umbenannt 1" and P.thisName.fs.text == "Umbenannt 1", "renamed, the row follows")
+    Cfg:RenameProfile("Umbenannt 1", cur)
+    -- Zurücksetzen asks first and says what goes; leaving the button calls it off.
+    local reset = P.resetBtn
+    reset.scripts.OnClick(reset)
+    assert(reset.armed and reset.hintText.text:find(cur, 1, true), "reset armed, its hint names the profile")
+    leave(reset)
+    assert(not reset.armed and reset.hintText.text == L("Alle Einstellungen und Plätze dieses Profils gehen verloren; lädt sofort neu."),
+        "called off, the hint is back")
+    -- Wechseln und kopieren: delete asks first.
+    assert(Cfg:DuplicateProfile(cur, "Zweitprofil"), "second profile")
+    P.other = "Zweitprofil"
+    f.SetArea("others")
+    f:Refresh()
+    assert(P.otherUsers.fs.text == L("Kein Charakter"), "nobody uses the copy")
+    local del = P.deleteBtn
+    del.scripts.OnClick(del)
+    assert(del.armed and BorometerDB.profiles.Zweitprofil, "first click only asks")
+    assert(del.hintText.text:find("Zweitprofil", 1, true), "the question names what goes")
+    del.scripts.OnClick(del)
+    assert(not BorometerDB.profiles.Zweitprofil and not del.armed, "second click deletes")
+    assert(P.othersMsg.text == L("Gelöscht."), "says so")
+    -- Copy here asks too (nothing happens on one click).
+    assert(Cfg:DuplicateProfile(cur, "Drittprofil"))
+    P.other = "Drittprofil"
+    f:Refresh()
+    P.copyBtn.scripts.OnClick(P.copyBtn)
+    assert(P.copyBtn.armed, "copy armed")
+    leave(P.copyBtn)
+    BorometerDB.profiles.Drittprofil = nil
+    -- Basisprofile: a tile per role, the first click asks.
+    f.SetArea("base")
+    local W = ns.Welcome
+    local choose0, chosen = W.Choose, nil
+    W.Choose = function(role) chosen = role end
+    local tank = P.baseTiles.tank
+    assert(tank and P.baseTiles.dps and P.baseTiles.healer, "three base profiles")
+    tank.scripts.OnClick(tank)
+    assert(tank.armed and not chosen, "first click asks")
+    assert(tank.title.text == L("Wirklich %s?"):format(L("Tank")), "the title asks")
+    assert(P.baseWarn.text:find(W.ProfileName("tank"), 1, true), "the line under the tiles says what is overwritten")
+    tank.scripts.OnClick(tank)
+    assert(chosen == "tank" and not tank.armed, "second click chooses")
+    W.Choose = choose0
+    -- Import und Export: without an encoder the export says why; the merge asks first.
+    f.SetArea("share")
+    local hit = hitOn("profiles", L("Text erzeugen"))
+    St:GoTo(hit)
+    assert(f.area == "share", "search opens the area")
+    hit.obj.scripts.OnClick(hit.obj)
+    assert(P.exportMsg.text == L("Dieser Client kann keine Profile kodieren."), "says why: " .. tostring(P.exportMsg.text))
+    P.mergeBtn.scripts.OnClick(P.mergeBtn)
+    assert(P.mergeBtn.armed, "merge asks")
+    leave(P.mergeBtn)
+    -- The search finds an action in another area and opens it.
+    hit = hitOn("profiles", L("Profil löschen"))
+    St:GoTo(hit)
+    assert(f.area == "others" and hit.obj:IsShown(), "search opened Wechseln und kopieren")
+    BorometerSettings:Hide()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
