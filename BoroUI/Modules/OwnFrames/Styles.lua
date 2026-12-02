@@ -61,7 +61,7 @@ local function applyRound(f, g, on)
         if not r.on then f.portrait:AddMaskTexture(r.mask) end
         f.portrait:SetTexCoord(0, 1, 0, 1)
         -- Fill and lane with round ends; the lane keeps its colour setting.
-        local laneC = OF.LaneColor()
+        local laneC = OF.LaneColor(f.key)
         for _, b in ipairs(roundBars(f)) do
             b:SetStatusBarTexture(shape.fill)
             slice(b:GetStatusBarTexture(), shape.margin)

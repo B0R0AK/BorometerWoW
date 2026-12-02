@@ -595,8 +595,12 @@ end
 
 -- Colour of the lane (the empty part of the bars), also for the round design's lanes.
 local LOSS = { 0.32, 0.08, 0.06 }
-function M.LaneColor()
+-- A frame's own lane (frames[<key>].lane / .laneRGB, wish 02.12.2026: "Hintergrund auch je
+-- Fenster") before the one for all.
+function M.LaneColor(key)
     local c0 = cfg()
+    local o = key and M.FrameConfig(key)
+    if o and o.lane then c0 = o end
     return (c0.lane == "custom" and type(c0.laneRGB) == "table" and c0.laneRGB) or (c0.lane == "pitch" and C.pitch)
         or (c0.lane == "loss" and LOSS) or C.comb
 end
@@ -632,7 +636,7 @@ local function layout(f)
     f.plate:SetRing(S.ring == false and { 0, 0, 0, 0 } or (S.ring or C.hairStrong))
     -- Lane (the empty part of the bars) and bar texture from the colour settings.
     local c0 = cfg()
-    local laneC = M.LaneColor()
+    local laneC = M.LaneColor(f.key)
     local function path(key) return ns.Look and ns.Look.BarPath and ns.Look:BarPath(key) or Theme.bar end
     local tex = path(c0.barTexture)
     local laneTex = path(c0.laneTexture)

@@ -71,6 +71,13 @@ function B.FrameBlock(s, f, key)
         return { { "all", L("Wie alle") }, { "jade", L("Jade") }, { "gold", L("Gold") }, { "frost", L("Frost") },
             { "crimson", L("Karmin") }, { "smoke", L("Rauch") }, { "dark", L("Dunkel") } }
     end, function() return fc().fixedColor or "all" end, function(v) fc().fixedColor = v ~= "all" and v or nil end, apply))
+    -- The window's own lane (the missing health), or the one for all (frames[<key>].lane).
+    s.row("Hintergrund", UI.Dropdown(f, 220, function()
+        return { { "all", L("Wie alle") }, { "comb", L("Dunkel") }, { "pitch", L("Schwarz") }, { "loss", L("Verlust (rot)") },
+            { "custom", L("Eigene Farbe") } }
+    end, function() return fc().lane or "all" end, function(v) fc().lane = v ~= "all" and v or nil end, apply))
+    s.row("", UI.ColorSwatch(f, function() return fc().laneRGB end, function(rgb) fc().laneRGB, fc().lane = rgb, "custom" end,
+        function() apply() end, function() return fc().lane == "custom" and fc().laneRGB ~= nil end))
     s.row("Anordnung", UI.Choice(f, { { "split", "Name links" }, { "reverse", "Name rechts" }, { "center", "Mitte" },
         { "tile", "Kachel" } }, fg("layout"), fs_("layout"), apply))
     s.row("Schriftgröße", UI.Stepper(f, fg("textSize"), fs_("textSize"), 0, 20, 0.5,

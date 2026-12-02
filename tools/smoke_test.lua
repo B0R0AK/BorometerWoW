@@ -1711,6 +1711,12 @@ test("own unit frames: a frame's own health colour before the one for all (wish 
     assert(col and col[1] == gold[1] and col[2] == gold[2], "the player's own fixed colour")
     fc.colorMode, fc.fixedColor = "class", nil
     assert(OF.FrameColorMode("player") == "class" and OF.FrameColorMode("target") == "fixed", "only this frame")
+    -- The lane too: this frame's own before the one for all.
+    fc.lane = "pitch"
+    assert(OF.LaneColor("player") == ns.Theme.color.pitch and OF.LaneColor("target") ~= ns.Theme.color.pitch, "own lane")
+    fc.lane, fc.laneRGB = "custom", { 0.1, 0.2, 0.3 }
+    assert(OF.LaneColor("player")[2] == 0.2, "own lane colour")
+    fc.lane, fc.laneRGB = nil, nil
     fc.colorMode = nil
     c.colorMode, c.fixedColor = oldMode, oldFixed
     OF.UpdateAll(BorometerUnit_player)
