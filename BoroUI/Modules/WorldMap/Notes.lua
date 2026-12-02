@@ -9,6 +9,9 @@ local L = ns.L
 -- the same map, and switching, copying or resetting a profile must not lose or double them.
 --   BorometerDB.mapNotes[mapID] = { { x = 0-1, y = 0-1, text = "…", at = <time> }, … }
 -- Additive: a new key beside the profiles, no migration.
+-- Own points (02.12.2026, Points.lua) are notes with a kind: kind = "dungeon" | "raid" |
+-- "crossing", a crossing with target = the mapID it leads to. They share this list, the menu and
+-- the page's list; this file draws only the notes without a kind.
 -- How they hang on the map: like the signs (MapExtras.lua), buttons from a pool on BoroUI's
 -- overlay, each on its 1 px anchor in BoroUI's mirror frame inside the canvas. No pin, no data
 -- provider, no hook, nothing written into the map's tables.
@@ -39,6 +42,7 @@ local listeners = {}
 function N.OnChange(fn) listeners[#listeners + 1] = fn end
 local function changed()
     N.Refresh()
+    if ns.MapPoints then ns.MapPoints.Refresh() end
     for _, fn in ipairs(listeners) do ns.Debug.Guard("MapNotes", fn) end
 end
 
@@ -50,12 +54,19 @@ end
 
 function N.List(mapID) return store()[mapID] or {} end
 
-function N.Add(mapID, x, y, text)
+N.KINDS = { dungeon = true, raid = true, crossing = true }
+
+-- kind and target only for own points (Points.lua); anything else is a plain note.
+function N.Add(mapID, x, y, text, kind, target)
     if type(mapID) ~= "number" or type(x) ~= "number" or type(y) ~= "number" then return end
     if x < 0 or x > 1 or y < 0 or y > 1 then return end
     local db = store()
     db[mapID] = db[mapID] or {}
     local note = { x = x, y = y, text = clean(text), at = time and time() or 0 }
+    if N.KINDS[kind] then
+        note.kind = kind
+        if kind == "crossing" and type(target) == "number" then note.target = target end
+    end
     table.insert(db[mapID], note)
     changed()
     return note
@@ -64,6 +75,7 @@ end
 function N.Rename(note, text)
     if type(note) ~= "table" then return end
     note.text = clean(text)
+    if note.kind == "crossing" and ns.MapPoints then ns.MapPoints.Resolve(note) end
     changed()
 end
 
@@ -100,15 +112,17 @@ end
 
 -- A note where the player stands. Returns the note and its map, or nil where the client knows
 -- no place (instances).
-function N.AddHere(text, onMap)
+function N.AddHere(text, onMap, kind, target)
     local mapID = onMap or (C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))
     local x, y
     if mapID then x, y = M.Coords.Player(mapID) end
     if not x then return end
-    return N.Add(mapID, x, y, text), mapID
+    return N.Add(mapID, x, y, text, kind, target), mapID
 end
 
 function N.Command(text)
+    -- /boro note dungeon|raid|pass <Name>, /boro note export: own points (Points.lua).
+    if ns.MapPoints and ns.MapPoints.Command(text) then return end
     local note, mapID = N.AddHere(text)
     if not note then
         say("Notiz: hier gibt es keinen Platz auf einer Karte (Instanz?).")
@@ -231,13 +245,17 @@ function N.Refresh()
         return
     end
     local level = canvas:GetFrameLevel() + 2002
-    for i, note in ipairs(N.List(mapID)) do
-        local b = pool:Acquire()
-        b:SetParent(o.clip)
-        b.note, b.mapID = note, mapID
-        paint(b, false)
-        M.Place(b, o, NOTE_ANCHORS + i, note.x, note.y, w, h, level)
-        shown[note] = b
+    local i = 0
+    for _, note in ipairs(N.List(mapID)) do
+        if not note.kind then
+            i = i + 1
+            local b = pool:Acquire()
+            b:SetParent(o.clip)
+            b.note, b.mapID = note, mapID
+            paint(b, false)
+            M.Place(b, o, NOTE_ANCHORS + i, note.x, note.y, w, h, level)
+            shown[note] = b
+        end
     end
     -- The button beside the coordinate line, or alone at the lower edge.
     local add = adder(o)

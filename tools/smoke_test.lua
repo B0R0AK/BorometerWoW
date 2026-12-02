@@ -3666,8 +3666,11 @@ test("Weltkarte: small page with the module's switch, a tile that opens the map,
     f.tiles.open.scripts.OnClick(f.tiles.open)
     assert(opened and not BorometerSettings:IsShown(), "tile closes the settings and opens the map")
     ToggleWorldMap = toggle
-    local hit = hitOn("worldmap", ns.L("Dungeoneingänge zeigen (Blizzards Kartensymbole)"))
+    local hit = hitOn("worldmap", ns.L("Dungeoneingänge zeigen"))
     assert(hit, "search finds the entrances")
+    local raids = hitOn("worldmap", ns.L("Raideingänge zeigen"))
+    assert(raids and hitOn("worldmap", ns.L("Eigene Punkte auf der Karte zeigen"))
+        and hitOn("worldmap", ns.L("Auch zeigen, wenn Leatrix Maps dasselbe zeigt")), "raids, own points, Leatrix: own switches")
     local o = ns.Config:Get("worldmap")
     -- Blizzard's map hands out an iterator over its pins (the test frame has none).
     local map = rawget(_G, "WorldMapFrame")
@@ -8127,7 +8130,8 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     on("Greifen/Wyvern ausblenden", "holders")
     on("Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“", "holders")
     on("Kopfband mit den Reitern", "chat")
-    on("Dungeoneingänge zeigen (Blizzards Kartensymbole)", "worldmap")
+    on("Dungeoneingänge zeigen", "worldmap")
+    on("Raideingänge zeigen", "worldmap")
     on("Größe der BoroUI-Fenster", "general")
     on("Quest- und Gesprächsfenster", "windows")
     -- The tools page: cards of an area stacked 12 apart, the first open, the others just their head.
@@ -15897,6 +15901,267 @@ test("map notes: set, renamed, deleted and kept for the account; symbols from a 
         assert(#N.Add(1, 0.3, 0.3, ("a"):rep(200)).text == N.MAX_TEXT, "text cut")
     end)
     st.restore()
+    BorometerDB.mapNotes = oldNotes
+    if ns.WorldMapPage.onNotes then ns.WorldMapPage.onNotes() end
+    if not ok then error(err, 0) end
+end)
+
+-- Entrances, raids and crossings like Leatrix Maps, from the game's own data (02.12.2026) -----------
+local function entranceStubs(asked)
+    local links = {}
+    C_Map = {
+        GetMapInfo = function() return { mapType = 3, parentMapID = 13 } end,
+        GetMapRectOnMap = function(id) if id == 1 then return 0.4, 0.6, 0.4, 0.6 end return 0, 1, 0, 1 end,
+        GetMapInfoAtPosition = function(_, x, y)
+            if x >= 0.4 and x < 0.6 and y >= 0.4 and y < 0.6 then return { mapID = 1, mapType = 3, name = "A" } end
+            if x >= 0.6 and x < 0.8 and y >= 0.45 and y < 0.55 then return { mapID = 2, mapType = 3, name = "East" } end
+        end,
+        GetMapLinksForMap = function(id) return id == 1 and links or {} end,
+        OpenWorldMap = function(id) asked[#asked + 1] = id end,
+    }
+    C_EncounterJournal = { GetDungeonEntrancesForMap = function(id)
+        if id ~= 1 then return {} end
+        return {
+            { name = "Uldaman", atlasName = "Dungeon", position = { x = 0.5, y = 0.25 }, journalInstanceID = 7 },
+            { name = "Onyxia's Lair", atlasName = "Raid", position = { x = 0.3, y = 0.7 }, journalInstanceID = 9 },
+        }
+    end }
+    return links
+end
+-- The neighbour search runs in slices over several frames (MapData.NeighborsAsync).
+local function settle() for _ = 1, 20 do S.runTimers(true) end end
+local function shownMarks()
+    local _, marks = ns:GetModule("MapExtras").Signs()
+    local out = {}
+    for _, m in ipairs(marks) do if m.shown then out[#out + 1] = m end end
+    return out
+end
+local function signShown()
+    local signs = ns:GetModule("MapExtras").Signs()
+    return signs[1] ~= nil and signs[1].shown == true
+end
+
+test("map extras: raids apart from dungeons, Blizzard's map links not doubled, Leatrix' switches only read", function()
+    local MX, D, o = ns:GetModule("MapExtras"), ns.MapData, ns.Config:Get("worldmap")
+    local oldMap, oldEJ, oldLea = C_Map, C_EncounterJournal, rawget(_G, "LeaMapsDB")
+    local asked = {}
+    local cvar0 = S.cvars.showDungeonEntrancesOnMap
+    local ok, err = pcall(function()
+        withWorldMap(function(fx)
+            local links = entranceStubs(asked)
+            D.Forget()
+            assert(o.raids == true and o.withLeatrix == false and o.points == true, "defaults")
+            -- Raid or dungeon from the entry's atlas.
+            local e = MX.Entrances(1)
+            assert(#e == 2 and e[1].raid == false and e[2].raid == true, "raid marked")
+            MX.Refresh()
+            settle()
+            local shown = shownMarks()
+            assert(#shown == 2 and signShown(), "both entrances and the neighbour sign " .. #shown .. tostring(signShown()) .. tostring(fx.map:IsShown()) .. tostring(o.neighbors) .. tostring(ns.MapLeatrix.Shows("crossing")) .. tostring(D.Pending()) .. #D.Neighbors(1))
+            assert(shown[1].icon.atlas == "Dungeon" and shown[2].icon.atlas == "Raid", "Blizzard's atlas per kind")
+            -- The tooltip says which kind.
+            local lines = {}
+            local oldAdd = GameTooltip.AddLine
+            GameTooltip.AddLine = function(_, t) lines[#lines + 1] = t end
+            shown[2].scripts.OnEnter(shown[2])
+            GameTooltip.AddLine = oldAdd
+            assert(lines[1] == ns.L("Raideingang"), "raid entrance in the tooltip")
+            -- Separate switches.
+            o.raids = false
+            MX:Apply()
+            shown = shownMarks()
+            assert(#shown == 1 and shown[1].name == "Uldaman", "raids off: the dungeon stays")
+            o.raids, o.dungeons = true, false
+            MX:Apply()
+            shown = shownMarks()
+            assert(#shown == 1 and shown[1].name == "Onyxia's Lair", "dungeons off: the raid stays")
+            o.dungeons = true
+            -- BoroUI no longer switches Blizzard's own entrance symbols on.
+            assert(S.cvars.showDungeonEntrancesOnMap == cvar0, "game setting untouched")
+            -- A neighbour that Blizzard's own map link leads to gets no second sign.
+            D.Forget()
+            links[1] = { linkedUiMapID = 2, name = "East", position = { x = 0.9, y = 0.5 }, atlasName = "x" }
+            MX.Refresh()
+            settle()
+            assert(not signShown(), "Blizzard's link covers it")
+            links[1] = nil
+            D.Forget()
+            MX.Refresh()
+            settle()
+            assert(signShown(), "without the link: the sign")
+            -- Leatrix Maps loaded: its switches decide per kind, read only.
+            S.loaded.Leatrix_Maps = true
+            LeaMapsDB = nil
+            MX:Apply()
+            settle()
+            assert(#shownMarks() == 0 and not signShown(), "switches unknown: left to Leatrix as before")
+            LeaMapsDB = { ShowPointsOfInterest = "Off" }
+            MX:Apply()
+            settle()
+            assert(#shownMarks() == 2 and signShown(), "Leatrix shows none: BoroUI draws")
+            LeaMapsDB = { ShowZoneCrossings = "On", ShowDungeonIcons = "Off", ShowPointsOfInterest = "Off" }
+            MX:Apply()
+            settle()
+            assert(#shownMarks() == 2 and not signShown(), "Leatrix shows crossings: only BoroUI's entrances")
+            assert(LeaMapsDB.ShowZoneCrossings == "On" and LeaMapsDB.ShowDungeonIcons == "Off"
+                and LeaMapsDB.ShowPointsOfInterest == "Off", "Leatrix' switches unchanged")
+            local n = 0
+            for _ in pairs(LeaMapsDB) do n = n + 1 end
+            assert(n == 3, "nothing written into Leatrix' table")
+            o.withLeatrix = true
+            MX:Apply()
+            settle()
+            assert(#shownMarks() == 2 and signShown(), "the page's switch: draw anyway")
+            o.withLeatrix = false
+            S.loaded.Leatrix_Maps = nil
+            S.loaded.Leatrix_Plus = true
+            MX:Apply()
+            settle()
+            assert(#shownMarks() == 0 and not signShown(), "Leatrix Plus: as before")
+            S.loaded.Leatrix_Plus = nil
+            -- /boro map names the counts.
+            local said = capturePrint(function() SlashCmdList.BOROMETER("map") end)
+            assert(said[1] and said[1]:find("1 of them raids", 1, true) and said[1]:find("0 map links", 1, true), tostring(said[1]))
+            -- Closed map: nothing drawn, nothing asked.
+            MX:Apply()
+            settle()
+            bzW(fx.map).shown = false
+            local calls = 0
+            local info = C_Map.GetMapInfoAtPosition
+            C_Map.GetMapInfoAtPosition = function(...) calls = calls + 1 return info(...) end
+            D.Forget()
+            MX.Refresh()
+            settle()
+            assert(#shownMarks() == 0 and not signShown() and calls == 0, "closed: nothing")
+            bzW(fx.map).shown = true
+            C_Map.GetMapInfoAtPosition = info
+            MX.Refresh()
+            settle()
+            assert(childrenOf(fx.canvas) == 1 and childrenOf(fx.scroll) == 0, "nothing new in Blizzard's canvas")
+            assert(fx.setMapID == 0, "the map's SetMapID never called")
+            bzClean("after entrances, raids and crossings")
+        end)
+    end)
+    S.loaded.Leatrix_Maps, S.loaded.Leatrix_Plus = nil, nil
+    LeaMapsDB = oldLea
+    o.raids, o.dungeons, o.withLeatrix = true, true, false
+    C_Map, C_EncounterJournal = oldMap, oldEJ
+    ns.MapData.Forget()
+    if not ok then error(err, 0) end
+end)
+
+test("own points: /boro note dungeon|raid|pass at the player's place, drawn by kind, a crossing opens its zone", function()
+    local N, Pt, U = ns.MapNotes, ns.MapPoints, ns.MapNotesUI
+    local o = ns.Config:Get("worldmap")
+    local oldNotes = BorometerDB.mapNotes
+    BorometerDB.mapNotes = nil
+    local st = waypointStubs()
+    local ok, err = pcall(function()
+        withWorldMap(function(fx)
+            local MX = ns:GetModule("MapExtras")
+            local pos = { 0.4, 0.6 }
+            C_Map.GetPlayerMapPosition = function() return pos and { GetXY = function() return pos[1], pos[2] end } or nil end
+            local asked = {}
+            C_Map.OpenWorldMap = function(id) asked[#asked + 1] = id end
+            st.here = 1
+            capturePrint(function()
+                SlashCmdList.BOROMETER("note dungeon The Deadmines")
+                SlashCmdList.BOROMETER("note raid Molten Core")
+            end)
+            pos = { 0.9, 0.5 }
+            local said = capturePrint(function() SlashCmdList.BOROMETER("note pass Westfall") end)
+            local list = BorometerDB.mapNotes[1]
+            assert(list and #list == 3, "three points kept with the notes")
+            assert(list[1].kind == "dungeon" and list[2].kind == "raid" and list[3].kind == "crossing", "kinds")
+            assert(list[3].target == 20 and list[3].text == "Westfall" and #said == 1, "the crossing leads to Westfall")
+            assert(near4(list[3].x, 0.9) and near4(list[3].y, 0.5), "where the player stands")
+            -- An unknown zone: kept, said, no target.
+            said = capturePrint(function() SlashCmdList.BOROMETER("note pass Nowhere Land") end)
+            assert(#list == 4 and list[4].target == nil and #said == 2, "no zone of that name: said")
+            N.Remove(1, list[4])
+            -- No place (instance): nothing.
+            pos = nil
+            said = capturePrint(function() SlashCmdList.BOROMETER("note raid Lost") end)
+            assert(#list == 3 and #said == 1, "instance: no point")
+            pos = { 0.5, 0.5 }
+            -- A plain note still is one.
+            capturePrint(function() SlashCmdList.BOROMETER("note dungeoneer vendor") end)
+            assert(#list == 4 and list[4].kind == nil, "a word that only starts like a kind is a note")
+            -- On the map: points on BoroUI's overlay, the plain note is the note's symbol.
+            MX.Refresh()
+            local layer = MX.Layer(fx.canvas)
+            local d, r, c = Pt.Button(list[1]), Pt.Button(list[2]), Pt.Button(list[3])
+            assert(d and d.shown and d.parent == layer.clip and d.icon.atlas == "Dungeon", "dungeon point")
+            assert(r and r.shown and r.icon.atlas == "Raid", "raid point")
+            assert(c and c.shown and c.text.text == "› Westfall" and not c.icon.shown, "crossing as a sign")
+            assert(not Pt.Button(list[4]) and N.Button(list[4]).shown and not N.Button(list[1]), "notes and points apart")
+            local a = c.points[1][2]
+            assert(a.parent == layer.mirror and math.abs(a.points[1][4] - 900) < 1e-6 and c.points[1][4] == 0, "on its anchor")
+            -- Click on the crossing: the client opens Westfall; right click and in combat: the menu.
+            c.scripts.OnClick(c, "LeftButton")
+            assert(asked[1] == 20 and fx.setMapID == 0, "zone opened through the client")
+            c.scripts.OnClick(c, "RightButton")
+            local menu = U.Frames()
+            assert(#asked == 1 and menu.shown and menu.note == list[3], "right click: the menu")
+            menu:Hide()
+            S.inCombat = true
+            c.scripts.OnClick(c, "LeftButton")
+            S.inCombat = false
+            assert(#asked == 1 and menu.shown, "in combat: no map change, the menu")
+            menu:Hide()
+            -- Rename the crossing: its target follows the name.
+            N.Rename(list[3], "Elwynn Forest")
+            assert(list[3].target == 10, "renamed: leads to Elwynn")
+            -- Switches: by kind, and all points.
+            o.raids = false
+            MX:Apply()
+            assert(not Pt.Button(list[2]) and Pt.Button(list[1]).shown, "raids off")
+            o.raids, o.neighbors = true, false
+            MX:Apply()
+            assert(not Pt.Button(list[3]) and Pt.Button(list[2]).shown, "crossings off")
+            o.neighbors, o.points = true, false
+            MX:Apply()
+            assert(not Pt.Button(list[1]) and not Pt.Button(list[2]) and N.Button(list[4]).shown, "points off, notes stay")
+            o.points = true
+            -- Leatrix does not hide the player's own points.
+            S.loaded.Leatrix_Maps = true
+            MX:Apply()
+            assert(Pt.Button(list[1]) and Pt.Button(list[1]).shown, "own points stay with Leatrix")
+            S.loaded.Leatrix_Maps = nil
+            -- Pool: refreshing makes no new frames.
+            local frames = #S.frames
+            MX.Refresh()
+            MX.Refresh()
+            assert(#S.frames == frames, "buttons reused")
+            -- Closed map: nothing.
+            bzW(fx.map).shown = false
+            MX.Refresh()
+            assert(not Pt.Button(list[1]), "closed: no points")
+            bzW(fx.map).shown = true
+            -- Export: one line per note and point.
+            said = capturePrint(function() SlashCmdList.BOROMETER("note export") end)
+            assert(#said == 5, "head and four lines: " .. #said)
+            local found = false
+            for _, line in ipairs(said) do
+                if line:find("1;90.00;50.00;crossing;Elwynn Forest", 1, true) then found = true end
+            end
+            assert(found, "map;x;y;kind;text")
+            MX.Refresh()
+            assert(childrenOf(fx.canvas) == 1 and childrenOf(fx.scroll) == 0, "nothing new in Blizzard's canvas")
+            bzClean("after own points")
+        end)
+        -- The page's list names the kind.
+        local P = ns.WorldMapPage
+        if P.onNotes then P.onNotes() end
+        local hit
+        for _, row in ipairs(P.notes.rows) do
+            if row.shown and row.entry.note.kind == "raid" then hit = row end
+        end
+        assert(hit and hit.text.text:find(ns.L("Raideingang") .. ": Molten Core", 1, true), "kind in the list")
+    end)
+    st.restore()
+    S.loaded.Leatrix_Maps = nil
+    o.raids, o.neighbors, o.points = true, true, true
     BorometerDB.mapNotes = oldNotes
     if ns.WorldMapPage.onNotes then ns.WorldMapPage.onNotes() end
     if not ok then error(err, 0) end

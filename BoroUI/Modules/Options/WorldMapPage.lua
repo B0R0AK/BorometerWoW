@@ -57,7 +57,9 @@ local function notesList(s, f)
             local r = row(i)
             r.entry, r.sure = e, false
             r.delete.label:SetText(ns.L("Löschen"))
-            r.text:SetText(("%s · %.1f, %.1f · %s"):format(e.name, e.note.x * 100, e.note.y * 100, e.note.text))
+            local kind = e.note.kind and ns.MapPoints and ns.MapPoints.KIND_TEXT[e.note.kind]
+            r.text:SetText(("%s · %.1f, %.1f · %s%s"):format(e.name, e.note.x * 100, e.note.y * 100,
+                kind and (ns.L(kind) .. ": ") or "", e.note.text))
             r:Show()
         end
         for i = count + 1, #rows do rows[i]:Hide() end
@@ -93,11 +95,39 @@ function P.Build()
     local function mapx() local m = ns:GetModule("MapExtras") if m and m.Apply then m:Apply() end end
 
     local UI = ns.UI
-    s.section("Auf der Karte", "Was BoroUI auf Blizzards Weltkarte zeichnet")
-    s.check("Dungeoneingänge zeigen (Blizzards Kartensymbole)", cfgGet("dungeons"), cfgSet("dungeons"), mapx)
+    s.section("Auf der Karte", "Was BoroUI auf Blizzards Weltkarte zeichnet, aus den Daten des Spiels")
+    s.check("Dungeoneingänge zeigen", cfgGet("dungeons"), cfgSet("dungeons"), mapx)
+    s.check("Raideingänge zeigen", cfgGet("raids"), cfgSet("raids"), mapx)
     s.check("Angrenzende Gebiete an der Grenze beschriften (Klick öffnet sie)", cfgGet("neighbors"),
         cfgSet("neighbors"), mapx)
     s.check("Namen unter den Dungeoneingängen zeigen", cfgGet("entranceNames"), cfgSet("entranceNames"), mapx)
+    s.check("Blizzards eigene Eingangssymbole (Einstellung des Spiels)",
+        function() return GetCVar("showDungeonEntrancesOnMap") == "1" end,
+        function(v) ns.Combat:Defer(SetCVar, "showDungeonEntrancesOnMap", v and "1" or "0") mapx() end)
+    s.note("Eingänge kennt das Spiel aus seinem Dungeonführer. Zeigt Blizzard die eigenen Symbole, tritt BoroUI "
+        .. "zurück; die Schalter für Dungeons und Raids gelten nur für BoroUIs Symbole. Für Übergänge kennt das Spiel "
+        .. "keine Wege: das Schild sitzt in der Mitte der gemeinsamen Grenze und zeigt die Richtung.")
+    s.check("Auch zeigen, wenn Leatrix Maps dasselbe zeigt", cfgGet("withLeatrix"), cfgSet("withLeatrix"), mapx)
+    local leaNote = s.note("")
+    function leaNote:Refresh()
+        local R = ns.MapLeatrix
+        if not R.Which() then
+            self:SetText(ns.L("Leatrix Maps ist nicht geladen; BoroUI zeichnet alles selbst."))
+            return
+        end
+        local function word(kind) return R.Shows(kind) and ns.L("Leatrix") or ns.L("BoroUI") end
+        self:SetText(ns.L("Leatrix ist geladen. Dungeons: %s, Raids: %s, Gebietsübergänge: %s"):format(word("dungeon"),
+            word("raid"), word("crossing")))
+    end
+    s.watch(leaNote)
+
+    -- Own points (Modules/WorldMap/Points.lua): what the game does not know, collected in the game.
+    s.section("Eigene Punkte", "Eingänge und Übergänge, die du selbst an deinem Standort setzt")
+    s.check("Eigene Punkte auf der Karte zeigen", cfgGet("points"), cfgSet("points"), mapx)
+    s.note("/boro note dungeon <Name>, /boro note raid <Name> oder /boro note pass <Gebiet> setzt einen Punkt dort, "
+        .. "wo du stehst. Ein Übergang führt in das Gebiet seines Namens: Klick öffnet es auf der Karte, Rechtsklick "
+        .. "das Menü. /boro note export schreibt alle Notizen und Punkte als Textzeilen in den Chat (/boro copy macht "
+        .. "sie markierbar). Die Punkte stehen in der Liste unter „Notizen“ und folgen den Schaltern oben.")
 
     -- Paket 1 (02.12.2026): coordinates (Modules/WorldMap/Coords.lua).
     s.section("Koordinaten", "Wo du stehst und worauf die Maus zeigt, als leise Zeile unten an der Karte")
@@ -174,8 +204,9 @@ function P.Build()
         function() ns.Settings:Open("windows") end)
 
     s.section("Gut zu wissen")
-    s.note("Mit Leatrix Maps oder Leatrix Plus zeichnet BoroUI beides nicht selbst: Leatrix zeigt Eingänge und "
-        .. "Übergänge genauer. Blizzards eigene Eingangssymbole schaltest du auf der Weltkarte im Filtermenü oben rechts.")
+    s.note("Mit Leatrix Maps liest BoroUI nur dessen Schalter: was Leatrix schon zeigt (Eingänge, Übergänge), zeichnet "
+        .. "BoroUI nicht noch einmal. Leatrix' eigene Daten nutzt BoroUI nicht. Mit Leatrix Plus zeichnet BoroUI keine "
+        .. "Eingänge und Übergänge.")
     s.note("Das Fenster der Karte verschieben: Seite „Werkzeuge“, Karte „Blizzard-Fenster ziehen“.")
     return Head.Finish(s, f, nil)
 end

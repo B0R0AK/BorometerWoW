@@ -448,6 +448,27 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | WP8 | Notizen: Knopf, Befehl und Alt+Klick setzen an der richtigen Stelle; Symbol bleibt beim Zoomen am Ort; Menü (Wegpunkt, Umbenennen, Löschen mit Rückfrage) und Esc; Alt+Klick löst an Blizzards Karte nichts Unerwünschtes aus (Kartenwechsel durch den Linksklick?); Notizen auf einem zweiten Charakter und nach Profilwechsel vorhanden | Karte, zweiter Charakter |
 | WP9 | Liste auf der Seite „Weltkarte“: Zeigen öffnet die richtige Karte (nicht im Kampf), Löschen entfernt Zeile und Symbol | Seite |
 
+## Weltkarte: Dungeon- und Raideingänge, Gebietsübergänge, eigene Punkte (02.12.2026): belegt und im Spiel prüfen
+
+**Belegt im Quelltext** (Forever 1.60.1.71139 unter `.refs/wow-ui-forever`, Retail 12.1.5.70961 unter `.refs/wow-ui-source`, Pfade unter `Interface/AddOns/`)
+- `C_EncounterJournal.GetDungeonEntrancesForMap(uiMapID)` gibt es in beiden (`Blizzard_APIDocumentationGenerated/EncounterJournalDocumentation.lua:26`), Rückgabe `DungeonEntranceMapInfo` mit `areaPoiID`, `position`, `name`, `description`, `atlasName`, `journalInstanceID` (ebd. :337–347).
+- Blizzards `DungeonEntranceDataProvider` hängt in Forever an der Weltkarte (`Blizzard_WorldMap/Blizzard_WorldMap.lua:213`, Retail :203), gesteuert von der CVar `showDungeonEntrancesOnMap` (`Blizzard_SharedMapDataProviders/DungeonEntranceDataProvider.lua:2`). Raid oder Dungeon liest der Pin aus `select(12, EJ_GetInstanceInfo(...))` (ebd. `OnAcquired`).
+- Forever blendet den Filtereintrag dafür aus: `Blizzard_WorldMap/Camelot/Blizzard_WorldMapTemplates.lua:14–16` (`CanShowDungeonEntrancesOnMapFilterOption` gibt `false`), Grundfassung `Blizzard_WorldMapTemplates.lua:348–366`. Der Hinweis „Filtermenü oben rechts“ der Seite war für Forever falsch und ist ersetzt.
+- Forever hat wohl keinen eigenen Dungeonführer: `Blizzard_EncounterJournal.toc` erlaubt `standard, classic` (Zeile 7), die Dateien tragen aber nur `AllowLoadGameType mainline` bzw. `cata, mists` (Zeilen 8–17), nirgends `camelot`; `EncounterJournalDataProvider.xml` ist für `camelot` ausdrücklich ausgeschlossen (`Blizzard_SharedMapDataProviders_Mainline.toc:29`). Ob die Eingangsdaten (`GetDungeonEntrancesForMap`) für Forevers Welt gefüllt sind, sagt der Quelltext nicht.
+- `C_Map.GetMapLinksForMap(uiMapID)` gibt `MapLinkInfo` mit `position`, `name`, `atlasName`, `linkedUiMapID` (`MapDocumentation.lua:366`, :684–693). Blizzard zeichnet sie selbst (`MapLinkDataProvider`, Forever `Blizzard_WorldMap.lua:217`, Retail :207); Rechtsklick wechselt dort per `SetMapID` (`MapLinkDataProvider.lua:42`). BoroUI zeichnet sie nicht nach, sondern lässt nur sein Schild für dasselbe Gebiet weg.
+- Für Wege oder Pässe zwischen Zonen gibt es keine API; `GetMapInfoAtPosition`/`GetMapRectOnMap` liefern nur die Zonenformen (daraus die Grenzschilder, `MapData.lua`).
+- Leatrix Maps: Quelltext nicht öffentlich, nicht unter `.refs/`. Die Namen der Schalter in `LeaMapsDB` sind nicht belegt; BoroUI prüft Kandidaten (`LeatrixRead.lua`) und nimmt im Zweifel an, dass Leatrix zeigt.
+
+| # | Frage | Wie prüfen |
+|---|---|---|
+| WE1 | **Forever:** Liefert `GetDungeonEntrancesForMap` Daten? `/boro map` auf einer Zone mit Dungeon (z. B. Westfall, Badlands) und auf dem Kontinent: Zahl der Eingänge und Raids; erscheinen BoroUIs Symbole an der richtigen Stelle? Wenn 0: Lücke bestätigt, eigene Punkte sind der Weg | Forever, `/boro map` |
+| WE2 | Raids getrennt: Raid-Eingänge (z. B. Schwarzfels) bekommen das Raid-Symbol und folgen nur dem Raid-Schalter; stimmt der Atlas des Spiels („Raid“ im Namen) oder greift `EJ_GetInstanceInfo`? | Seite „Weltkarte“, beide Schalter |
+| WE3 | Schalter „Blizzards eigene Eingangssymbole“: an → Blizzards Pins (falls Forever Daten hat), BoroUIs treten zurück; aus → BoroUIs. Bleibt die CVar nach `/reload`? | Forever und Retail |
+| WE4 | Kartenverbindungen: gibt es in Forever welche (`/boro map`, „Kartenverbindungen“)? Wo eine in ein Nachbargebiet führt, kein zweites Schild | Zonen mit Höhlen/Städten |
+| WE5 | Leatrix Maps geladen: welche Schlüssel stehen in `LeaMapsDB` (`/dump LeaMapsDB`)? Folgt die Zeile auf der Seite („Dungeons: Leatrix …“) Leatrix' Schaltern? Leatrix' Einstellungen nach Kartenöffnen unverändert; „Auch zeigen, wenn …“ zeichnet doppelt, wie gewollt | Leatrix Maps an/aus |
+| WE6 | Eigene Punkte: `/boro note dungeon <Name>`, `raid`, `pass <Gebiet>` am Standort; Symbol und Schild an der richtigen Stelle; Linksklick auf einen Übergang öffnet das Zielgebiet (nicht im Kampf: dann Menü), Rechtsklick das Menü; Umbenennen eines Übergangs ändert das Ziel; Liste auf der Seite mit Art; `/boro note export` und `/boro copy` | Karte, Chat |
+| WE7 | **Taint:** nach Klick auf Punkte und Schilder Karte im Kampf öffnen (W1 wiederholen) | `taint.log` |
+
 ## Questlog: eigener Skin, Liste und Questseite (02.12.2026): belegt und im Spiel prüfen
 Belegt im Forever-Quelltext (1.60.1):
 - `Blizzard_UIPanels_Game.toc`: `QuestLogFrame.lua/.xml` nur `[AllowLoadGameType vanilla, tbc, wrath]` bzw. `cata, mists`; `[Family]\QuestMapFrame.lua/.xml` für `mainline` (Camelot gehört zur Familie), `[Game]\QuestMapFrameOverrides.lua` und `QuestMapFrameUtils.lua` für `camelot`. Das Questlog in Forever ist also `QuestMapFrame` an der Weltkarte.

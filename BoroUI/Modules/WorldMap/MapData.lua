@@ -11,7 +11,9 @@ local _, ns = ...
 --     slices now (D.NeighborsAsync: a few grid rows per frame through C_Timer.After, no OnUpdate)
 --     and every later opening reads the kept result,
 --   * dungeon and raid entrances from Blizzard's journal data, the zone's own list, else the
---     continent's list cut to this zone. Static data: read once per map.
+--     continent's list cut to this zone, each marked raid or dungeon. Static data: read once per
+--     map,
+--   * the maps the zone's own map links lead to (C_Map.GetMapLinksForMap; 02.12.2026).
 local D = {}
 ns.MapData = D
 
@@ -143,6 +145,24 @@ function D.NeighborsAsync(mapID, done, wanted)
 end
 D.Pending = function() return job and job.mapID end   -- tests
 
+-- Raid or dungeon: Blizzard's own pin asks the journal (DungeonEntranceDataProvider.lua,
+-- OnAcquired: select(12, EJ_GetInstanceInfo(journalInstanceID))); the atlas of the entry ("Raid"
+-- or "Dungeon") says the same where the journal's function is missing.
+local function isRaid(e)
+    if type(e.atlasName) == "string" and e.atlasName:lower():find("raid", 1, true) then return true end
+    local ej = rawget(_G, "EJ_GetInstanceInfo")
+    if type(ej) == "function" and type(e.journalInstanceID) == "number" then
+        local ok, raid = pcall(function() return select(12, ej(e.journalInstanceID)) end)
+        if ok and raid == true then return true end
+    end
+    return false
+end
+D.IsRaid = isRaid
+
+local function entry(e, x, y)
+    return { name = e.name, atlas = e.atlasName, x = x, y = y, id = e.journalInstanceID, raid = isRaid(e) }
+end
+
 local entrances = {}   -- mapID -> list
 function D.Entrances(mapID)
     if entrances[mapID] then return entrances[mapID] end
@@ -150,7 +170,7 @@ function D.Entrances(mapID)
     local out = {}
     for _, e in ipairs(C_EncounterJournal.GetDungeonEntrancesForMap(mapID) or {}) do
         local x, y = e.position and e.position.x, e.position and e.position.y
-        if x then out[#out + 1] = { name = e.name, atlas = e.atlasName, x = x, y = y, id = e.journalInstanceID } end
+        if x then out[#out + 1] = entry(e, x, y) end
     end
     if #out == 0 then
         local info = C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
@@ -161,8 +181,7 @@ function D.Entrances(mapID)
             for _, e in ipairs(C_EncounterJournal.GetDungeonEntrancesForMap(parent) or {}) do
                 local x, y = e.position and e.position.x, e.position and e.position.y
                 if x and x >= l and x <= r and y >= t and y <= b then
-                    out[#out + 1] = { name = e.name, atlas = e.atlasName, x = (x - l) / (r - l), y = (y - t) / (b - t),
-                        id = e.journalInstanceID }
+                    out[#out + 1] = entry(e, (x - l) / (r - l), (y - t) / (b - t))
                 end
             end
         end
@@ -171,13 +190,33 @@ function D.Entrances(mapID)
     return out
 end
 
+-- The map's own links to other maps (C_Map.GetMapLinksForMap, MapLinkInfo: position, name,
+-- atlasName, linkedUiMapID). Blizzard draws them itself (MapLinkDataProvider, added to the world
+-- map in Retail and Forever); BoroUI only reads which maps they lead to, so a neighbour that
+-- already has Blizzard's link gets no second sign. Set of linkedUiMapID -> true, kept per map.
+local links = {}
+function D.Links(mapID)
+    if links[mapID] then return links[mapID] end
+    local out = {}
+    local get = C_Map and C_Map.GetMapLinksForMap
+    if type(get) == "function" then
+        local ok, list = pcall(get, mapID)
+        for _, l in ipairs(ok and type(list) == "table" and list or EMPTY) do
+            if type(l.linkedUiMapID) == "number" then out[l.linkedUiMapID] = true end
+        end
+    end
+    links[mapID] = out
+    return out
+end
+
 -- Tests: forget what is kept (of one map, or of all).
 function D.Forget(mapID)
     if mapID then
-        neighbors[mapID], entrances[mapID] = nil, nil
+        neighbors[mapID], entrances[mapID], links[mapID] = nil, nil, nil
     else
         wipe(neighbors)
         wipe(entrances)
+        wipe(links)
     end
     job = nil
 end

@@ -1,12 +1,18 @@
 local _, ns = ...
 local L = ns.L
 
--- World map extras (wish 30.11.2026: dungeon entrances and ways to other zones).
---   * Dungeon entrances from Blizzard's journal data, drawn by BoroUI (Blizzard's own pins depend
---     on a map filter the Forever client does not offer).
---   * Ways to other zones: Blizzard has no such data. BoroUI asks the continent which zone lies
---     where and marks every zone that touches the shown one with a small sign where the two meet.
---     A click opens that zone on the map. This gives the direction of a neighbour, not the road.
+-- World map extras (wish 30.11.2026: dungeon entrances and ways to other zones; 02.12.2026: like
+-- Leatrix Maps, but from the game's own data, never from Leatrix').
+--   * Dungeon and raid entrances from Blizzard's journal data (C_EncounterJournal.
+--     GetDungeonEntrancesForMap), drawn by BoroUI with a switch each (Blizzard's own pins hang on
+--     the game setting showDungeonEntrancesOnMap, whose filter entry Forever hides; while they
+--     show, BoroUI's step aside).
+--   * Ways to other zones: Blizzard has no data for paths. BoroUI asks the continent which zone
+--     lies where and marks every zone that touches the shown one with a small sign where the two
+--     meet. A click opens that zone on the map. This gives the direction of a neighbour, not the
+--     road. A neighbour that one of Blizzard's own map links (C_Map.GetMapLinksForMap, drawn by
+--     Blizzard) leads to gets no second sign.
+--   * What the game does not know the player collects himself: own points (Points.lua).
 --
 -- How they hang on the map (redesign 02.12.2026; the map is the classic taint spot). BoroUI adds
 -- no data provider and no pin (both would put BoroUI's tables into the map's own lists), hooks no
@@ -29,6 +35,8 @@ local C = Theme.color
 
 ns.Config:Register("worldmap", {
     dungeons = true, neighbors = true,
+    raids = true,            -- raid entrances apart from dungeons (02.12.2026)
+    withLeatrix = false,     -- draw even where Leatrix Maps shows the same kind (LeatrixRead.lua)
     signStyle = "plate",     -- plate (quiet pitch plate) | text (name only, with an outline)
     pinScale = 1,            -- size of signs and entrance symbols (0.7 - 1.6)
     entranceNames = true,    -- the name under an entrance symbol
@@ -38,6 +46,7 @@ ns.Config:Register("worldmap", {
     wayShort = true,                    -- Waypoint.lua: the short command /way, when no other addon has it
     smallScale = 1,                     -- MapWindow.lua: size of the small map (0.6 - 1.4)
     notes = true, noteAltClick = true,  -- Notes.lua: own notes, Alt+click on the map sets one
+    points = true,                      -- Points.lua: own dungeon, raid and crossing points
 })
 local function cfg() return ns.Config:Get("worldmap") end
 
@@ -158,7 +167,7 @@ local function mark(i, parent)
         m:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:SetText(self.name or "", C.text[1], C.text[2], C.text[3])
-            GameTooltip:AddLine(L("Eingang"), C.dim[1], C.dim[2], C.dim[3])
+            GameTooltip:AddLine(L(self.raid and "Raideingang" or "Dungeoneingang"), C.dim[1], C.dim[2], C.dim[3])
             GameTooltip:Show()
         end)
         m:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -175,13 +184,15 @@ local function blizzardEntrancesShown(map)
 end
 
 -- Leatrix Maps / Leatrix Plus draw dungeon entrances and zone crossings from their own,
--- hand-placed data (wish 30.11.2026). With one of them loaded Borometer draws neither, so nothing
--- shows twice; their data stays theirs.
+-- hand-placed data (wish 30.11.2026). M.Leatrix: one of them is loaded (the window's size stays
+-- theirs, MapWindow.lua). Which kinds of symbols they show is read from their saved switches
+-- (LeatrixRead.lua); BoroUI leaves exactly those out, so nothing shows twice. Their data stays
+-- theirs.
 local function leatrix()
-    local loaded = C_AddOns and C_AddOns.IsAddOnLoaded
-    return loaded and (loaded("Leatrix_Maps") or loaded("Leatrix_Plus")) and true or false
+    return ns.MapLeatrix.Which() ~= nil
 end
 M.Leatrix = leatrix
+local function leaves(kind) return ns.MapLeatrix.Shows(kind) end
 
 -- The shown map, its canvas and the canvas size; nil while the map is closed.
 local function shownMap()
@@ -205,31 +216,38 @@ end
 
 local function drawSigns(list, mapID0)
     hideSigns()
-    if leatrix() or not cfg().neighbors then return end
+    if leaves("crossing") or not cfg().neighbors then return end
     local map, canvas, mapID, w, h = shownMap()
     if not map or mapID ~= mapID0 then return end
     local o = layer(map, canvas)
     local level = canvas:GetFrameLevel() + 2000
     o.clip:SetFrameLevel(level)
-    for i, n in ipairs(list) do
-        local s = sign(i, o.clip)
-        s.mapID, s.name = n.mapID, n.name
-        s.text:SetText("› " .. (n.name or ""))
-        paintSign(s, false)
-        s:SetSize((s.text:GetStringWidth() or 40) + 14, SIGN_H)
-        place(s, o, i, n.x, n.y, w, h, level)
+    -- A neighbour that Blizzard's own map link already leads to (its pin, drawn by Blizzard) gets
+    -- no second sign.
+    local linked = Data.Links(mapID)
+    local i = 0
+    for _, n in ipairs(list) do
+        if not linked[n.mapID] then
+            i = i + 1
+            local s = sign(i, o.clip)
+            s.mapID, s.name = n.mapID, n.name
+            s.text:SetText("› " .. (n.name or ""))
+            paintSign(s, false)
+            s:SetSize((s.text:GetStringWidth() or 40) + 14, SIGN_H)
+            place(s, o, i, n.x, n.y, w, h, level)
+        end
     end
 end
 
 -- The zone still wanted: the map is open and shows it (a closed map stops the slices).
 local function stillShown(mapID)
     local map, _, shown = shownMap()
-    return map ~= nil and shown == mapID and cfg().neighbors and not leatrix()
+    return map ~= nil and shown == mapID and cfg().neighbors and not leaves("crossing")
 end
 
 local function refreshSigns()
     hideSigns()
-    if leatrix() or not cfg().neighbors then return end
+    if leaves("crossing") or not cfg().neighbors then return end
     local map, _, mapID = shownMap()
     if not map then return end
     -- A known zone draws at once; a new one after its slices (signs appear a few frames later).
@@ -237,26 +255,38 @@ local function refreshSigns()
 end
 
 local ENTRANCE_ANCHORS = 100   -- anchors of entrances start here, after those of the signs
+-- Whether an entrance of this kind is wanted: the page's switch, and Leatrix does not show it.
+local function wantEntrance(raid)
+    local o = cfg()
+    if raid then return o.raids and not leaves("raid") end
+    return o.dungeons and not leaves("dungeon")
+end
+M.WantEntrance = wantEntrance
+
 local function refreshEntrances()
     for _, m in ipairs(marks) do m:Hide() end
-    if leatrix() or not cfg().dungeons then return end
+    if not (wantEntrance(false) or wantEntrance(true)) then return end
     local map, canvas, mapID, w, h = shownMap()
     if not map or blizzardEntrancesShown(map) then return end
     local o = layer(map, canvas)
     local level = canvas:GetFrameLevel() + 2001
     local names = cfg().entranceNames
-    for i, e in ipairs(M.Entrances(mapID)) do
-        local m = mark(i, o.clip)
-        m.name = e.name
-        if not (e.atlas and pcall(m.icon.SetAtlas, m.icon, e.atlas)) then
-            m.icon:SetAtlas("Dungeon")
+    local i = 0
+    for _, e in ipairs(M.Entrances(mapID)) do
+        if wantEntrance(e.raid) then
+            i = i + 1
+            local m = mark(i, o.clip)
+            m.name, m.raid = e.name, e.raid
+            if not (e.atlas and pcall(m.icon.SetAtlas, m.icon, e.atlas)) then
+                m.icon:SetAtlas(e.raid and "Raid" or "Dungeon")
+            end
+            m.label:SetShown(names and true or false)
+            if names then
+                m.label:SetText(e.name or "")
+                ink(m.label, Theme.body, Theme.fs.xs, true)
+            end
+            place(m, o, ENTRANCE_ANCHORS + i, e.x, e.y, w, h, level)
         end
-        m.label:SetShown(names and true or false)
-        if names then
-            m.label:SetText(e.name or "")
-            ink(m.label, Theme.body, Theme.fs.xs, true)
-        end
-        place(m, o, ENTRANCE_ANCHORS + i, e.x, e.y, w, h, level)
     end
 end
 
@@ -288,15 +318,25 @@ function M:Report()
     local map = WorldMapFrame
     local id = map and map.GetMapID and map:GetMapID()
     if not id then P(L("Weltkarte: keine Karte offen.")) return end
-    P(L("Weltkarte %d: %d Eingänge, %d angrenzende Gebiete, Blizzards Eingänge %s"):format(id, #M.Entrances(id),
-        #M.Neighbors(id), blizzardEntrancesShown(map) and L("an") or L("aus")))
-    if leatrix() then P(L("Leatrix ist geladen: BoroUI zeichnet keine eigenen Schilder und Eingänge.")) end
+    local raids, links = 0, 0
+    for _, e in ipairs(M.Entrances(id)) do if e.raid then raids = raids + 1 end end
+    for _ in pairs(Data.Links(id)) do links = links + 1 end
+    P(L("Weltkarte %d: %d Eingänge (davon %d Raids), %d angrenzende Gebiete, %d Kartenverbindungen, Blizzards Eingänge %s")
+        :format(id, #M.Entrances(id), raids, #M.Neighbors(id), links, blizzardEntrancesShown(map) and L("an") or L("aus")))
+    local which = ns.MapLeatrix.Which()
+    if which then
+        local function word(kind) return ns.MapLeatrix.Shows(kind) and L("Leatrix") or L("BoroUI") end
+        P(L("Leatrix ist geladen. Dungeons: %s, Raids: %s, Gebietsübergänge: %s"):format(word("dungeon"), word("raid"),
+            word("crossing")))
+    end
+    if ns.MapPoints then P(L("Eigene Punkte auf dieser Karte: %d"):format(ns.MapPoints.Count(id))) end
 end
 
+-- Blizzard's own entrance symbols are the game's setting showDungeonEntrancesOnMap (Retail: the
+-- map's filter menu; Forever hides that entry, Camelot/Blizzard_WorldMapTemplates.lua). BoroUI no
+-- longer switches it on by itself (02.12.2026): its own symbols honour the switches for dungeons
+-- and raids, Blizzard's do not. The page carries the game's setting as a switch of its own.
 function M:Apply()
-    if cfg().dungeons and C_CVar and C_CVar.SetCVar then
-        pcall(C_CVar.SetCVar, "showDungeonEntrancesOnMap", "1")
-    end
     each("Apply")
     refresh()
 end
@@ -309,9 +349,6 @@ function M:OnEnable()
         for _, e in ipairs({ "MapCanvas.MapSet", "WorldMapOnShow", "WorldMapMinimized", "WorldMapMaximized" }) do
             EventRegistry:RegisterCallback(e, soon, M)
         end
-    end
-    if cfg().dungeons and C_CVar and C_CVar.SetCVar then
-        pcall(C_CVar.SetCVar, "showDungeonEntrancesOnMap", "1")
     end
     each("Enable")
 end
