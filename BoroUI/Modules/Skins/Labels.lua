@@ -79,6 +79,8 @@ ns.SkinLabels = {
             "Liste, Reiter und Mitglied im Gildenfenster" },
         Legacy = { "Vermächtnis (Legacy)", "System", "Das Vermächtnis-System in WoW Forever" },
         LootHistory = { "Würfe (Loot Rolls)", "Gruppe & Gilde", "Liste der Würfe um Beute" },
+        QueueStatus = { "Gruppensuche-Auge", "Gruppe & Gilde",
+            "Das Auge der Warteschlange und sein Kasten mit Rollen und Wartezeit" },
         LootRoll = { "Würfelrahmen", "Gruppe & Gilde", "Bedarf, Gier oder Passen: die Rahmen beim Würfeln um Beute" },
         SettingsPanel = { "Einstellungen", "System", "Blizzards Einstellungsfenster" },
         SettingsDetails = { "Einstellungen: Liste, Reiter, Regler", "System", "Liste, Reiter und Regler darin" },

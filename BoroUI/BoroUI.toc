@@ -88,6 +88,7 @@ Skins\CharacterDoll.lua
 Skins\CharacterExtras.lua
 Skins\Inspect.lua
 Skins\Panels.lua
+Skins\QueueStatus.lua
 Skins\QuestLogDetails.lua
 Skins\Merchant.lua
 Skins\Mail.lua

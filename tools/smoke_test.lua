@@ -21547,6 +21547,255 @@ test("questie journey: the AceGUI widgets of this one window in BoroUI's picture
     assert(counts.lib == 0, "AceGUI was asked for through LibStub " .. counts.lib .. " times")
 end)
 
+-- The group finder eye (Skins/QueueStatus.lua; 02.12.2026) -------------------------------------------
+-- Stand-in after Blizzard_QueueStatusFrame/Mainline/QueueStatusFrame.xml and Blizzard_LFGUtil's
+-- LFGEye.xml (Forever; Retail's EyeTemplate has the same keys): the button with Highlight and the
+-- child Eye (still picture `texture`, one child frame per animation), the hover box with its
+-- NineSlice and pooled entries. Every call that would move, size, show or hide the button counts.
+local function queueFixture()
+    local fx = { calls = 0, art = {}, entries = {} }
+    local function tex()
+        local t = bzTex()
+        bzW(t).SetDesaturated = function(self, v) self.desaturated = v end
+        return t
+    end
+    local keys = { texture = tex() }
+    for _, k in ipairs({ "EyeInitial", "EyeSearchingLoop", "EyeMouseOver", "EyeFoundInitial", "EyeFoundLoop",
+        "GlowBackLoop", "EyePokeInitial", "EyePokeLoop", "EyePokeEnd" }) do
+        local art = { tex() }
+        if k == "EyeInitial" or k == "EyeFoundInitial" then art[2], art[3] = tex(), tex() end  -- the glows
+        local f = bz("Frame")
+        bzW(f).GetRegions = function() return unpack(art) end
+        bzW(f).shown = false
+        keys[k], fx.art[k] = f, art
+    end
+    fx.eye = bz("Frame", keys)
+    fx.highlight = tex()
+    bzW(fx.highlight).shown = false
+    fx.button = bzButton("Button", { Eye = fx.eye, Highlight = fx.highlight })
+    local bw = bzW(fx.button)
+    bw.shown = false
+    for _, m in ipairs({ "SetPoint", "ClearAllPoints", "SetScale", "SetSize", "SetWidth", "SetHeight", "Show", "Hide",
+        "SetShown", "SetAlpha", "SetParent", "CreateTexture", "CreateFontString", "SetFrameLevel", "SetFrameStrata",
+        "EnableMouse", "RegisterEvent", "RegisterForClicks" }) do
+        bw[m] = function() fx.calls = fx.calls + 1 end
+    end
+    function fx.entry()
+        local function role() return bz("Frame", { Count = bz("FontString"), RoleIcon = tex() }) end
+        local e = bz("Frame", { Title = bz("FontString"), Status = bz("FontString"), SubTitle = bz("FontString"),
+            TimeInQueue = bz("FontString"), AverageWait = bz("FontString"), ExtraText = bz("FontString"),
+            RoleIcon1 = tex(), EntrySeparator = tex(), HealersFound = role(), TanksFound = role(), DamagersFound = role(),
+            AssignedSpec = bz("Frame", { Icon = tex(), Border = tex() }) })
+        fx.entries[#fx.entries + 1] = e
+        return e
+    end
+    fx.nine = bz("Frame")
+    fx.box = bz("Frame", { NineSlice = fx.nine })
+    bzW(fx.box).GetChildren = function() return unpack(fx.entries) end
+    bzW(fx.box).shown = false
+    fx.globals = { QueueStatusButton = fx.button, QueueStatusFrame = fx.box }
+    -- Nothing of the look on Blizzard's art.
+    function fx.untouched()
+        for _, list in pairs(fx.art) do
+            for _, t in ipairs(list) do
+                if bzW(t).vcolor ~= nil or bzW(t).desaturated ~= nil or bzW(t).alpha ~= nil then return false end
+            end
+        end
+        local st, hl = bzW(fx.eye.texture), bzW(fx.highlight)
+        return st.vcolor == nil and st.desaturated == nil and hl.vcolor == nil and hl.alpha == nil
+            and bzW(fx.nine).alpha == nil
+    end
+    return fx
+end
+
+test("queue eye skin: a switch of its own; switched off, eye and hover box stay Blizzard's and nothing runs", function()
+    local QS = ns.QueueStatusSkin
+    local skin = ns.Skin._byName("QueueStatus")
+    assert(skin and skin.addon == "Blizzard_QueueStatusFrame" and ns.Skin:IsEnabled("QueueStatus"), "registered, on by default")
+    local label, group = ns.SkinLabels:Get("QueueStatus")
+    assert(label == "Gruppensuche-Auge" and group == "Gruppe & Gilde", "named in the skin list")
+    local fx = queueFixture()
+    local e = fx.entry()
+    bzW(fx.button).shown, bzW(fx.box).shown = true, true
+    bzW(fx.eye.EyeFoundLoop).shown = true
+    S.loaded = S.loaded or {}
+    ns.Skin:SetEnabled("QueueStatus", false)
+    withGlobals(fx.globals, function()
+        S.loaded.Blizzard_QueueStatusFrame = true
+        S.fire("ADDON_LOADED", "Blizzard_QueueStatusFrame")
+        S.fire("LFG_PROPOSAL_SHOW")
+        S.fire("LFG_UPDATE")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        S.update(0.3)
+        assert(not ns.Skin:IsApplied("QueueStatus") and not QS.on and QS.task == nil and QS.box == nil, "off: the skin does not run")
+        assert(QS.LookOf(fx.button) == nil and ns.CharacterSkin.ProbeOf(fx.button) == nil
+            and ns.CharacterSkin.ProbeOf(fx.box) == nil, "off: no tile, no child frame")
+        assert(fx.untouched() and QS.BoxPlate(fx.box) == nil and not QS.EntryDone(e) and bzW(e.Title).fontObject == nil,
+            "off: Blizzard's art and texts as they were")
+    end)
+    S.loaded.Blizzard_QueueStatusFrame = nil
+    ns.Skin:SetEnabled("QueueStatus", true)
+    assert(fx.calls == 0, "the button was never touched")
+    bzClean("queue eye skin, off")
+end)
+
+test("queue eye skin: tile behind Blizzard's eye, eye in quiet inks, 'found' and applicants glow; state follows while visible only; nothing written, no hook, no script", function()
+    local QS, T, CS = ns.QueueStatusSkin, ns.Theme, ns.CharacterSkin
+    local C = T.color
+    local skin = ns.Skin._byName("QueueStatus")
+    local old = rawget(_G, "QueueStatusButton")
+    QueueStatusButton = nil
+    skin.fn()
+    QS.Paint()
+    assert(not QS.on and QS.task == nil, "without Blizzard's button nothing happens")
+    local locked = queueFixture()
+    bzW(locked.button).IsForbidden = function() return true end
+    QueueStatusButton = locked.button
+    skin.fn()
+    QS.Paint()
+    assert(not QS.on and QS.LookOf(locked.button) == nil and locked.untouched(), "a forbidden button is passed over")
+    QueueStatusButton = old
+    local fx = queueFixture()
+    local bw = bzW(fx.button)
+    withGlobals(fx.globals, function()
+        S.loaded = S.loaded or {}
+        S.loaded.Blizzard_QueueStatusFrame = true
+        S.fire("ADDON_LOADED", "Blizzard_QueueStatusFrame")
+        S.loaded.Blizzard_QueueStatusFrame = nil
+        assert(ns.Skin:IsApplied("QueueStatus") and QS.on, "runs when Blizzard's addon is there")
+        local s = QS.LookOf(fx.button)
+        assert(s and s.plate.owner == fx.eye and s.plate.fill.parent == bzW(fx.eye), "the tile: regions of the Eye frame (one level under the button)")
+        local p1, p2 = s.plate.fill.points[1], s.plate.fill.points[2]
+        assert(p1[2] == fx.button and p1[4] == 3 and p1[5] == -3 and p2[2] == fx.button and p2[4] == -3, "inside the button's own box")
+        assert(s.plate.lit and s.wash.fill.shown == false and not s.pulse.playing, "light edge; the gold wash rests")
+        -- Blizzard's eye: quiet inks, the alert in full colour.
+        local st = bzW(fx.eye.texture)
+        assert(st.desaturated == true and st.vcolor[1] == C.dim[1] and st.alpha == nil, "the still eye in ash")
+        for _, k in ipairs({ "EyeInitial", "EyeSearchingLoop", "EyePokeInitial", "EyePokeLoop", "EyePokeEnd" }) do
+            for _, t in ipairs(fx.art[k]) do
+                assert(bzW(t).desaturated == true and bzW(t).vcolor[1] == C.inkSoft[1], k .. " in soft ink")
+            end
+        end
+        assert(bzW(fx.art.EyeMouseOver[1]).vcolor[1] == C.text[1], "under the pointer: full ink")
+        for _, k in ipairs({ "EyeFoundInitial", "EyeFoundLoop", "GlowBackLoop" }) do
+            for _, t in ipairs(fx.art[k]) do
+                assert(bzW(t).vcolor == nil and bzW(t).desaturated == nil and bzW(t).alpha == nil, k .. " keeps Blizzard's colour")
+            end
+        end
+        assert(bzW(fx.highlight).vcolor == nil and bzW(fx.highlight).alpha == nil, "the applicant burst stays Blizzard's")
+        -- Hidden: nothing ticks, nothing listens.
+        local probe = CS.ProbeOf(fx.button)
+        assert(probe and probe.parent == fx.button and QS.task == nil, "BoroUI's own child reports show and hide; hidden: no tick")
+        bzW(fx.eye.EyeFoundLoop).shown = true
+        S.fire("LFG_PROPOSAL_SHOW")
+        S.runTimers(true)
+        S.update(0.3)
+        assert(not s.hot and s.wash.fill.shown == false, "hidden: nothing is read")
+        bzW(fx.eye.EyeFoundLoop).shown = false
+        -- Blizzard shows the eye (queued).
+        bw.shown = true
+        probe.scripts.OnShow(probe)
+        assert(QS.task ~= nil and s.hot == false and s.ring == C.ctlEdge and s.plate.ring[1].vcolor[1] == C.ctlEdge[1], "visible: quiet tile, neutral ring")
+        -- The dungeon is ready: Blizzard starts its "found" animation in the event.
+        bzW(fx.eye.EyeFoundInitial).shown = true
+        S.fire("LFG_PROPOSAL_SHOW")
+        assert(not s.hot, "nothing in the same frame")
+        S.runTimers(true)
+        assert(s.hot and s.ring == C.gold and s.plate.ring[1].vcolor[1] == C.gold[1] and s.wash.fill.shown and s.pulse.playing,
+            "found: gold ring and a breathing gold wash")
+        bzW(fx.eye.EyeFoundInitial).shown = false
+        bzW(fx.eye.EyeFoundLoop).shown = true
+        local rings, set = 0, s.plate.SetRing
+        s.plate.SetRing = function(self, ...) rings = rings + 1 return set(self, ...) end
+        S.update(0.11)
+        S.update(0.11)
+        assert(s.hot and rings == 0, "the loop keeps the glow; the same state writes nothing")
+        -- Declined or entered, without an event for BoroUI: the scheduler follows.
+        bzW(fx.eye.EyeFoundLoop).shown = false
+        S.update(0.11)
+        assert(not s.hot and s.ring == C.ctlEdge and s.wash.fill.shown == false and not s.pulse.playing and rings == 1, "back to quiet")
+        -- Applicants for the own group: Blizzard's Highlight is up.
+        bzW(fx.highlight).shown = true
+        S.update(0.11)
+        assert(s.hot and s.ring == C.gold and s.pulse.playing, "applicants: the tile glows too")
+        bzW(fx.highlight).shown = false
+        -- The pointer.
+        bw.mouseOver = true
+        S.update(0.11)
+        assert(not s.hot and s.over and s.ring == C.ctlEdgeHi, "pointer: lifted tile, brighter ring")
+        bw.mouseOver = false
+        S.update(0.11)
+        assert(not s.over and s.ring == C.ctlEdge, "pointer gone")
+        s.plate.SetRing = nil
+        -- Blizzard hides the eye: the look stops.
+        bw.shown = false
+        probe.scripts.OnHide(probe)
+        assert(QS.task == nil, "hidden: no tick")
+        bzW(fx.eye.EyeFoundLoop).shown = true
+        S.fire("LFG_PROPOSAL_SHOW")
+        S.runTimers(true)
+        S.update(0.3)
+        assert(not s.hot, "hidden: nothing listens")
+        -- Shown again in the alert: right at once.
+        bw.shown = true
+        probe.scripts.OnShow(probe)
+        assert(s.hot and s.ring == C.gold, "shown again: the state is read at once")
+        bw.shown = false
+        probe.scripts.OnHide(probe)
+        assert(fx.calls == 0, "the button (Edit Mode system): never anchored, sized, scaled, shown, hidden; no region of its own")
+        assert(bw.points == nil and bw.scale == nil and bw.w == nil and bzW(fx.eye).points == nil and bzW(fx.eye).alpha == nil,
+            "button and Eye frame keep place, size and alpha")
+        bzClean("queue eye skin")
+    end)
+end)
+
+test("queue eye skin: the hover box on BoroUI's tooltip plate; texts keep face and size in BoroUI's inks, counts in gold; entries that come later follow while it is open", function()
+    local QS, T, PS = ns.QueueStatusSkin, ns.Theme, ns.PanelSkin
+    local C = T.color
+    assert(QS.on and QS.box, "the box is watched since the skin ran")
+    -- The skin ran on the fixture of the test above; this box is a new one, attached the same way.
+    local fx = queueFixture()
+    local e1 = fx.entry()
+    withGlobals(fx.globals, function()
+        QS.box.Attach(fx.box)
+        assert(QS.BoxPlate(fx.box) == nil and bzW(fx.nine).alpha == nil, "closed: nothing painted")
+        npcShow(fx.box, true)
+        local plate = QS.BoxPlate(fx.box)
+        assert(plate and plate.owner == fx.box and plate.lit and bzW(fx.nine).alpha == 0, "tooltip plate, Blizzard's NineSlice invisible")
+        assert(bzW(e1.Title).fontObject == PS.FontCopy("GameFontHighlightLarge", "text"), "title: Blizzard's face and size, BoroUI's ink")
+        assert(bzW(e1.Status).fontObject == PS.FontCopy("GameFontNormal", "dim")
+            and bzW(e1.TimeInQueue).fontObject == PS.FontCopy("GameFontNormal", "inkSoft")
+            and bzW(e1.AverageWait).fontObject == PS.FontCopy("GameFontNormal", "inkSoft")
+            and bzW(e1.ExtraText).fontObject == PS.FontCopy("GameFontDisableSmall", "dimmer"), "no yellow running text")
+        local gold = PS.FontCopy("GameFontHighlight", "gold")
+        assert(bzW(e1.TanksFound.Count).fontObject == gold and bzW(e1.HealersFound.Count).fontObject == gold
+            and bzW(e1.DamagersFound.Count).fontObject == gold and gold.tc[1] == C.gold[1], "found roles: numbers in gold")
+        assert(bzW(e1.Title).font == nil and bzW(e1.Title).tc == nil, "no SetFont: the heights Blizzard measures stay")
+        assert(bzW(e1.EntrySeparator).color[1] == C.hairStrong[1] and bzW(e1.AssignedSpec.Border).alpha == 0, "hairline between entries, no gold ring at the spec")
+        assert(bzW(e1.RoleIcon1).vcolor == nil and bzW(e1.TanksFound.RoleIcon).vcolor == nil and bzW(e1.AssignedSpec.Icon).alpha == nil,
+            "role and spec icons stay Blizzard's")
+        assert(bzW(e1).points == nil and bzW(e1).h == nil and bzW(fx.box).points == nil and bzW(fx.box).h == nil, "nothing anchored or sized")
+        -- A second queue while the box is open: Blizzard's pool makes a new entry in its Update.
+        local e2 = fx.entry()
+        S.fire("LFG_UPDATE")
+        assert(not QS.EntryDone(e2), "nothing in the same frame")
+        S.runTimers(true)
+        assert(QS.EntryDone(e2) and bzW(e2.Title).fontObject == bzW(e1.Title).fontObject, "the new entry follows")
+        -- Closed: nothing listens; the next opening catches up.
+        npcShow(fx.box, false)
+        local e3 = fx.entry()
+        S.fire("LFG_UPDATE")
+        S.runTimers(true)
+        assert(not QS.EntryDone(e3), "closed: nothing listens")
+        npcShow(fx.box, true)
+        assert(QS.EntryDone(e3), "opened again")
+        npcShow(fx.box, false)
+        assert(fx.untouched() == false and bzW(fx.eye.texture).vcolor == nil, "only the box was painted here")
+        bzClean("queue eye skin, hover box")
+    end)
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

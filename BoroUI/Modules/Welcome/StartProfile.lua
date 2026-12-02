@@ -473,6 +473,7 @@ ns.StartProfile.data = {
             QuestLog = true,
             QuestLogPopupDetailFrame = true,
             Questie = true,
+            QueueStatus = true,
             RaidParentFrame = true,
             SettingsDetails = true,
             SettingsPanel = true,
