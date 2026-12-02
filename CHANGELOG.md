@@ -697,3 +697,4 @@
 
 - Behoben: Fehlermeldung bei jedem Login („AddOn BoroUI tried to call the protected function reg()“). Die Anzeige „wer hat gepingt“ hat sich über eine Funktion angemeldet, die Addons nicht aufrufen dürfen; sie wird nicht mehr benutzt, und angemeldet wird nur noch, wenn die Einstellung an ist. Noch nicht im Spiel geprüft.
 - Charakterfenster: Die Zeile unter dem Titelband (Gegenstandsstufe, „Stufe … Klasse“, Haltbarkeit) sitzt 5 px tiefer; sie wirkte hochgerutscht. Noch nicht im Spiel geprüft.
+- Behoben: Wurden Buffs oder Debuffs größer gestellt (Größe, Je Reihe, Abstand), rutschten die Symbole aus ihrem Fenster und aus dem Griff im Verschiebemodus. Ein verschobenes Fenster war an seiner Mitte gespeichert und wuchs nach allen Seiten; jetzt bleibt die Ecke stehen, an der die Symbole beginnen, und der Griff folgt sofort. Noch nicht im Spiel geprüft.

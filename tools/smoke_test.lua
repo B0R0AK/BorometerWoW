@@ -13397,6 +13397,22 @@ test("map window: the small map scaled, back to 1 the moment it maximizes, set a
     assert(S.cvars.mapFade == "0", "after combat")
 end)
 
+test("mover: a resized element keeps its corner, the saved centre moves by half the growth (02.12.2026)", function()
+    local movers = ns.Config:Get("movers")
+    local old = movers.PlayerAuras_debuffs
+    movers.PlayerAuras_debuffs = { "CENTER", "CENTER", 100, 50, 2 }
+    ns.Mover:Resized("PlayerAuras_debuffs", 60, 20, "TOPLEFT")
+    local p = movers.PlayerAuras_debuffs
+    assert(p[3] == 130 and p[4] == 40, "top left stays: centre right by 30, down by 10")
+    ns.Mover:Resized("PlayerAuras_debuffs", 60, 20, "BOTTOMRIGHT")
+    assert(p[3] == 100 and p[4] == 50, "bottom right stays: back")
+    movers.PlayerAuras_debuffs = { "TOPRIGHT", "TOPRIGHT", -240, -150 }
+    ns.Mover:Resized("PlayerAuras_debuffs", 60, 20, "TOPLEFT")
+    assert(movers.PlayerAuras_debuffs[3] == -240, "a place saved by a corner is left alone")
+    movers.PlayerAuras_debuffs = old
+    ns.Mover:Reapply()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

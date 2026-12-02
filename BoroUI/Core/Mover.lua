@@ -527,6 +527,29 @@ function Mover:Reapply(retake)
     changed()
 end
 
+-- An element changed its size while it stands (aura windows: icon size, icons per row). A moved
+-- element is saved by its centre, so it grew to all sides and slid out of its handle (reported
+-- 02.12.2026). `corner` is the corner that has to stay ("TOPLEFT", "BOTTOMRIGHT" ...): the saved
+-- centre moves by half the growth away from it. The handle follows in any case.
+function Mover:Resized(id, dw, dh, corner)
+    local entry = registered[id]
+    if not entry then return end
+    local pos = ns.Config:Get("movers")[id]
+    if corner and pos and pos[1] == "CENTER" and pos[2] == "CENTER"
+        and type(pos[3]) == "number" and type(pos[4]) == "number" and (dw ~= 0 or dh ~= 0) then
+        local sx = corner:find("LEFT") and 1 or (corner:find("RIGHT") and -1 or 0)
+        local sy = corner:find("TOP") and -1 or (corner:find("BOTTOM") and 1 or 0)
+        pos[3], pos[4] = pos[3] + sx * dw / 2, pos[4] + sy * dh / 2
+    end
+    ns.Combat:Defer(function()
+        apply(entry)
+        if unlocked and overlays and overlays[id] then
+            C_Timer.After(0, function() place(overlays[id], entry) end)
+        end
+        changed()
+    end)
+end
+
 function Mover:RevertToSnapshot()
     if not snapshot then return end
     local movers = ns.Config:Get("movers")

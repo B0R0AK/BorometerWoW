@@ -266,7 +266,12 @@ local function flow(kind)
     c:SetPoint(pt, holders[kind], pt, 0, 0)
     local rows = math.max(1, math.ceil(math.min(o.max, o.perRow * 2) / o.perRow))
     local h = holders[kind]
-    h:SetSize(o.perRow * (o.size + o.spacing) - o.spacing, rows * (o.size + lineGap(o)))
+    local w, ht = o.perRow * (o.size + o.spacing) - o.spacing, rows * (o.size + lineGap(o))
+    local ow, oh = h.lastW, h.lastH
+    h:SetSize(w, ht)
+    h.lastW, h.lastH = w, ht
+    -- The corner the icons start from stays where it is; the handle follows (Mover:Resized).
+    if ow and (ow ~= w or oh ~= ht) then ns.Mover:Resized("PlayerAuras_" .. kind, w - ow, ht - oh, pt) end
     -- Surface behind the window, and fading until the mouse is over it (on the holder: the
     -- container and its buttons may not be touched while auras are secret).
     if h.bg then
