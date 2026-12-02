@@ -239,6 +239,8 @@ local function baseArea(s, f)
             if tile.confirm.Click() then return end
             tile.confirm.Arm(L("Wirklich %s?"):format(L(p.title)), function() W.Choose(role) end,
                 L("Noch einmal klicken: „%s“ bekommt die Plätze und Einstellungen der Rolle neu, dieser Charakter wechselt dorthin."):format(W.ProfileName(role)))
+            -- The question needs the tile's width: the state word waits.
+            tile.state:SetText("")
         end)
         tile:SetPoint("TOPLEFT", row, "TOPLEFT", (i - 1) * (tw + GAP), 0)
         tile.label = tile.title
@@ -256,7 +258,15 @@ local function baseArea(s, f)
     end
     s.custom(row, TH + 10)
     warn = s.note("Was das Basisprofil nicht nennt, bleibt, wie du es geändert hast. Erst der zweite Klick wählt; dann lädt die Oberfläche neu.")
-    for _, tile in pairs(row.tiles) do tile.confirm = K.Confirm(tile, W.PRESETS[tile.role].title, 6, warn) end
+    for _, tile in pairs(row.tiles) do
+        local c = K.Confirm(tile, W.PRESETS[tile.role].title, 6, warn)
+        local disarm = c.Disarm
+        function c.Disarm()
+            disarm()
+            row:Refresh()
+        end
+        tile.confirm = c
+    end
     s.action("Willkommen-Fenster zeigen", 200, "Das Fenster vom ersten Start mit den drei Rollen", function()
         if W.Open then W.Open() end
     end)

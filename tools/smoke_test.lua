@@ -9686,6 +9686,7 @@ test("Profile: areas by thing, dangerous actions ask with a second click and say
     assert(tank and P.baseTiles.dps and P.baseTiles.healer, "three base profiles")
     tank.scripts.OnClick(tank)
     assert(tank.armed and not chosen, "first click asks")
+    assert(tank.state.text == "", "the state word gives the question room")
     assert(tank.title.text == L("Wirklich %s?"):format(L("Tank")), "the title asks")
     assert(P.baseWarn.text:find(W.ProfileName("tank"), 1, true), "the line under the tiles says what is overwritten")
     tank.scripts.OnClick(tank)

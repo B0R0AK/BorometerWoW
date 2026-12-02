@@ -15,7 +15,7 @@ local function cfgGet(key) return function() return ns.Config:Get("look")[key] e
 local function cfgSet(key) return function(v) ns.Config:Get("look")[key] = v end end
 local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
 
-local PREVIEW_W, PREVIEW_H, SIDE_X = 372, 140, 392
+local PREVIEW_W, PREVIEW_H, SIDE_X, HEAD_H = 372, 140, 392, 160
 
 -- Something chosen here differs from what is in use since the login.
 function P.Pending()
@@ -42,7 +42,7 @@ function P.Build()
     s.bare()
     local width = ns.Settings.PAGE_W
     local head = CreateFrame("Frame", nil, f)
-    head:SetSize(width, PREVIEW_H + 8)
+    head:SetSize(width, HEAD_H)
     local pv = ns.LookPreview.Build(head, PREVIEW_W, PREVIEW_H)
     pv:SetPoint("TOPLEFT", head, "TOPLEFT", 0, 0)
     local sideW = width - SIDE_X
@@ -56,12 +56,12 @@ function P.Build()
     expl:SetWordWrap(true)
     expl:SetText(L("So sieht BoroUI mit diesen Werten aus. Die ganze Oberfläche folgt nach dem Neuladen."))
     local state = Theme:Text(head, nil, C.inkSoft, "label")
-    state:SetPoint("TOPLEFT", head, "TOPLEFT", SIDE_X, -66)
+    state:SetPoint("TOPLEFT", head, "TOPLEFT", SIDE_X, -58)
     state:SetWidth(sideW)
     state:SetJustifyH("LEFT")
     state:SetWordWrap(true)
     local reload = UI.Button(head, "Neu laden", 120, ReloadUI)
-    reload:SetPoint("TOPLEFT", head, "TOPLEFT", SIDE_X, -88)
+    reload:SetPoint("TOPLEFT", head, "TOPLEFT", SIDE_X, -98)
     local reset
     reset = UI.Button(head, "Standard wiederherstellen", 200, function()
         if reset.confirm.Click() then return end
@@ -70,7 +70,7 @@ function P.Build()
             onChange()
         end, L("Schriften, Kontur, Akzentfarbe und Flächen gehen auf BoroUIs Vorgabe zurück."))
     end)
-    reset:SetPoint("TOPLEFT", head, "TOPLEFT", SIDE_X, -118)
+    reset:SetPoint("TOPLEFT", head, "TOPLEFT", SIDE_X, -128)
     reset.confirm = K.Confirm(reset, "Standard wiederherstellen", 6, state)
     function head:Refresh()
         pv:Refresh(o)
@@ -80,7 +80,7 @@ function P.Build()
         reload:SetHot(waiting)
         state:SetText(L(waiting and "Änderungen warten auf /reload." or "Alles wirkt schon."))
     end
-    s.custom(head, PREVIEW_H + 14)
+    s.custom(head, HEAD_H + 6)
     s.search("Vorschau", head, "So sieht BoroUI mit diesen Werten aus. Die ganze Oberfläche folgt nach dem Neuladen.")
     s.search("Standard wiederherstellen", reset)
     P.preview, P.reload, P.reset, P.state = pv, reload, reset, state  -- tests

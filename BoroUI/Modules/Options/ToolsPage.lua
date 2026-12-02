@@ -29,19 +29,19 @@ P.COMMANDS = {
     { "/rl", "Oberfläche neu laden (wie /reload)" },
     { "/boro meter · xp · minimap · frames · skins", "Die Seite gleich öffnen" },
     { "/boro unlock", "Rahmen verschieben an und aus" },
-    { "/boro scale <0.3–1 | auto | off>", "Skalierung; auto pixelgenau, off Blizzards Regler" },
-    { "/boro module <Name> on | off", "Ein Modul schalten; /boro modules listet sie" },
+    { "/boro scale <0.3–1|auto|off>", "Skalierung; auto pixelgenau, off Blizzards Regler" },
+    { "/boro module <Name> on|off", "Ein Modul schalten; /boro modules listet sie" },
     { "/boro skin add", "Das Fenster unter der Maus bekommt den BoroUI-Skin" },
     { "/boro skin remove <Name>", "Ein so hinzugefügtes Fenster vergessen" },
-    { "/boro skin <Name> on | off", "Einen Skin schalten (nach /reload)" },
+    { "/boro skin <Name> on|off", "Einen Skin schalten (nach /reload)" },
     { "/boro windows reset", "Gemerkte Orte der Blizzard-Fenster löschen" },
-    { "/boro windows mod <none | shift | ctrl | alt>", "Taste zum Ziehen der Blizzard-Fenster" },
-    { "/boro auras [target | focus | party1]", "Auren mit ihrer ID im Chat" },
+    { "/boro windows mod <none|shift|ctrl|alt>", "Taste zum Ziehen der Blizzard-Fenster" },
+    { "/boro auras [target|focus|party1]", "Auren mit ihrer ID im Chat" },
     { "/boro ids", "Was beim letzten Tooltip geschah" },
-    { "/boro bars [test all | spell | mine | off]", "Buff-Zeitleisten und Färbung prüfen" },
+    { "/boro bars [test all|spell|mine|off]", "Buff-Zeitleisten und Färbung prüfen" },
     { "/boro layouts", "Plätze je Edit-Mode-Layout auflisten" },
     { "/boro meterlayout", "Blizzards Meter-Werte im aktiven Layout" },
-    { "/boro minimap debug | pins", "Maße der Minimap, Addon-Markierungen" },
+    { "/boro minimap debug|pins", "Maße der Minimap, Addon-Markierungen" },
     { "/boro tray", "Inhalt der Addon-Tasche" },
     { "/boro map", "Zusätze der Weltkarte prüfen" },
     { "/boro welcome", "Das Willkommen-Fenster mit den Basisprofilen" },
@@ -71,7 +71,7 @@ local function guarded(s, label, w, hint, question, warning, action)
     return b
 end
 
-local CMD_W, LINE = 272, 22
+local CMD_W, LINE = 300, 22
 
 -- The commands as a quiet two-column list.
 local function commandList(s, f)
