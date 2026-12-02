@@ -51,6 +51,7 @@ ns.SkinLabels = {
         EncounterJournal = { "Abenteuerführer", "Sammlung & Inhalte", "Dungeons, Bosse und Beute" },
         AchievementFrame = { "Erfolge", "Sammlung & Inhalte", "Erfolge und ihre Kategorien" },
         ProfessionsFrame = { "Berufe", "Sammlung & Inhalte", "Das Berufefenster: Übersicht der Berufe und Seitenreiter" },
+        ProfessionsCrafting = { "Berufe: Herstellen", "Sammlung & Inhalte", "Rezeptliste, Rezept und Herstellen im Berufefenster (braucht den Skin Berufe)" },
         ProfessionsBookFrame = { "Berufsbuch (Retail)", "Sammlung & Inhalte", "Übersicht der erlernten Berufe" },
         CalendarFrame = { "Kalender", "Sammlung & Inhalte", "Das Kalenderfenster" },
 

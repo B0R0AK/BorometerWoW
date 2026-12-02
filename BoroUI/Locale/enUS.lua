@@ -2719,3 +2719,5 @@ T["Belegt, aktiv (goldener Rand) und leer. Zeiger und Klick zeigen Schimmer und 
 T["Aussehen der Knöpfe, Texte, Raster, Sichtbarkeit, Sonderleisten"] = "Look of the buttons, texts, grid, visibility, special bars"
 T["Das Berufefenster: Übersicht der Berufe und Seitenreiter"] = "The profession window: overview of the professions and side tabs"
 T["Berufsbuch (Retail)"] = "Professions book (Retail)"
+T["Berufe: Herstellen"] = "Professions: crafting"
+T["Rezeptliste, Rezept und Herstellen im Berufefenster (braucht den Skin Berufe)"] = "Recipe list, recipe and crafting in the profession window (needs the skin Professions)"

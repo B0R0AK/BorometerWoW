@@ -98,6 +98,7 @@ Skins\AuctionHouse.lua
 Skins\Walk.lua
 Skins\ProfessionParts.lua
 Skins\Professions.lua
+Skins\ProfessionsCrafting.lua
 Skins\Auctionator.lua
 Skins\Chattynator.lua
 Skins\Platynator.lua

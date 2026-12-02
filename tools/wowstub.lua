@@ -2056,3 +2056,79 @@ function S.foreverProfessions(mk)
     fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
     return fx
 end
+
+-- The crafting page of that window (Blizzard_ProfessionsCrafting.xml, Blizzard_ProfessionsRecipeList.xml,
+-- Blizzard_ProfessionsRecipeSchematicForm.xml). Fills fx.c with the parts the tests look at.
+function S.foreverCrafting(mk, k, fx)
+    local c = { rows = {} }
+    fx.c = c
+    local function kids(f, list) mk.w(f).GetChildren = function() return unpack(list) end return f end
+    -- ProfessionsRecipeListRecipeTemplate
+    function c.recipe(name, nameWidth, locked)
+        local label = k.text(name, 1, 1, 1)
+        mk.w(label).GetStringWidth = function() return nameWidth end
+        local lock, skill = mk.button("Button"), mk.button("Button", { Icon = mk.tex(), Text = k.text("1") })
+        mk.w(lock).shown, mk.w(lock).w, mk.w(skill).w = locked and true or false, 17, 26
+        local row = mk.button("Button", { Label = label, Count = k.text(" [3] "), SkillUps = skill, LockedIcon = lock,
+            SelectedOverlay = mk.tex(), HighlightOverlay = mk.tex() })
+        mk.w(row.Count).shown = false
+        mk.w(row).w = 272
+        return row
+    end
+    -- ProfessionsRecipeListCategoryTemplate (ListHeaderVisualTemplate)
+    function c.category(name)
+        local row = mk.button("Button", { CollapseButton = mk.button("Button", { Icon = mk.tex() }),
+            ButtonText = k.text(name, 0.5, 0.5, 0.5), RankBar = mk.frame("StatusBar", { BorderLeft = mk.tex(),
+            BorderRight = mk.tex(), BorderMid = mk.tex(), Background = mk.tex(), Rank = k.text("") }) },
+            { "Normal", "Highlight" })
+        local w = mk.w(row)
+        function w:SetNormalFontObject(o) self.normalFont = o end
+        function w:SetHighlightFontObject(o) self.highlightFont = o end
+        return row
+    end
+    -- ProfessionsRecipeListDividerTemplate
+    function c.divider()
+        local row = mk.frame("Frame", { Label = k.text("Unlearned", 1, 0.82, 0) })
+        c.dividerArt = { mk.tex(), mk.tex() }
+        mk.art(row, c.dividerArt)
+        return row
+    end
+    c.head, c.row1, c.row2, c.div = c.category("Weapons"), c.recipe("Copper Axe", 80), c.recipe("A very long recipe name", 400, true), c.divider()
+    c.rows[1], c.rows[2], c.rows[3], c.rows[4] = c.head, c.row1, c.row2, c.div
+    c.box, c.scrollBar = k.scrollBox(c.rows), k.scrollBar()
+    c.search = mk.frame("EditBox", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex(), searchIcon = mk.tex() })
+    c.filter = k.dropdown()
+    c.list = mk.frame("Frame", { Background = mk.tex(), BackgroundNineSlice = mk.frame("Frame"),
+        NoResultsText = k.text("No results"), FilterDropdown = c.filter, SearchBox = c.search, ScrollBox = c.box,
+        ScrollBar = c.scrollBar })
+    -- ProfessionsReagentSlotBaseTemplate in a ResizeLayoutFrame
+    function c.slot(name)
+        local b = mk.button("Button", { SlotBackground = mk.tex(), Icon = mk.tex(), IconBorder = mk.tex(), CropFrame = mk.tex() },
+            { "Normal", "Highlight" })
+        return mk.frame("Frame", { Name = k.text(name, 1, 1, 1), Button = b })
+    end
+    c.slot1, c.slot2 = c.slot("Copper Bar"), c.slot("Weak Flux")
+    c.reagents = kids(mk.frame("Frame", { Label = k.text("Reagents:", 1, 0.82, 0) }), { c.slot1, c.slot2 })
+    c.optional = kids(mk.frame("Frame", { Label = k.text("Optional:", 1, 0.82, 0) }), {})
+    c.track = mk.button("CheckButton", { Text = k.text("Track recipe") }, { "Normal", "Pushed", "Highlight", "Checked" })
+    c.output, c.desc, c.cooldown = k.text("Copper Axe", 1, 1, 1), k.text("An axe."), k.text("Cooldown", 1, 0.1, 0.1)
+    c.formArt = { mk.tex(), mk.tex(), mk.tex() }
+    c.form = mk.frame("Frame", { Background = c.formArt[1], MinimalBackground = c.formArt[2], NineSlice = mk.frame("Frame"),
+        OutputIcon = mk.button("Button", { Icon = mk.tex() }), OutputText = c.output, Description = c.desc, Cooldown = c.cooldown,
+        Reagents = c.reagents, OptionalReagents = c.optional, TrackRecipeCheckbox = c.track,
+        QualityDialog = mk.frame("Frame", { Bg = mk.tex() }), Details = mk.frame("Frame", { BackgroundTop = mk.tex() }) })
+    mk.art(c.form, c.formArt)
+    c.bar, c.barText = fx.rankBar("Blacksmithing 76/150", 76 / 150, 453, nil)
+    c.create, c.createText = k.panelButton("Create")
+    c.createAll = k.panelButton("Create All")
+    c.amount = mk.frame("EditBox", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex(),
+        IncrementButton = mk.button("Button", nil, { "Normal", "Pushed", "Highlight" }),
+        DecrementButton = mk.button("Button", nil, { "Normal", "Pushed", "Highlight" }) })
+    c.help = mk.button("Button", { I = mk.tex(), Ring = mk.tex() })
+    c.pageArt = mk.tex()
+    local page = mk.frame("Frame", { RecipeList = c.list, SchematicForm = c.form, RankBar = c.bar, CreateButton = c.create,
+        CreateAllButton = c.createAll, CreateMultipleInputBox = c.amount, TutorialButton = c.help })
+    mk.art(page, { c.pageArt })
+    for _, f in ipairs({ page, c.list, c.form }) do mk.w(f).shown = true end
+    return page
+end

@@ -16895,6 +16895,91 @@ test("professions skin: paints on show, on skill and trade skill events, after c
     end)
 end)
 
+test("professions crafting skin: a switch of its own, painter of the window; list, rows, recipe, slots, hot Create; nothing written, no hook", function()
+    local PF, PC, PP, T, AP = ns.ProfessionsSkin, ns.ProfessionsCraftingSkin, ns.ProfessionParts, ns.Theme, ns.AuctionParts
+    local skin = ns.Skin._byName("ProfessionsCrafting")
+    assert(skin and skin.addon == "Blizzard_Professions" and ns.Skin:IsEnabled("ProfessionsCrafting"), "registered under the LoadOnDemand name")
+    assert(ns.Skin:IsApplied("ProfessionsCrafting") and #PF.painters == 1, "ran with ADDON_LOADED: one painter, once")
+    skin.fn()
+    assert(#PF.painters == 1, "a second run adds nothing")
+    -- Switched off, the page stays Blizzard's (a window of its own: the shared one is painted already).
+    local off = S.foreverProfessions(npcMk)
+    withGlobals(off.globals, function()
+        PC.on = false
+        PF.Paint()
+        PC.on = true
+        assert(ns.CharacterSkin.Card(off.win) and bzW(off.c.pageArt).alpha == nil and AP.WellOf(off.c.list) == nil
+            and PC.RowKind(off.c.row1) == nil, "switch off: window painted, page untouched")
+    end)
+    local fx = S.foreverProfessions(npcMk)  -- fresh: the list's callback is taken once per ScrollBox
+    local c = fx.c
+    withGlobals(fx.globals, function(callbacks)
+        PF.Paint()
+        local card = ns.CharacterSkin.Card(fx.win)
+        assert(bzW(c.pageArt).alpha == 0, "page background invisible")
+        -- List.
+        local well = AP.WellOf(c.list)
+        assert(well and well.owner == card.frame and well.fill.shown, "list: a well on BoroUI's card")
+        assert(bzW(c.list.Background).alpha == 0 and bzW(c.list.BackgroundNineSlice).alpha == 0, "list art invisible")
+        assert(bzW(c.search.Left).alpha == 0 and bzW(c.search.searchIcon).vcolor[1] == T.color.dim[1], "search as a BoroUI field")
+        assert(bzW(c.filter.Background).alpha == 0 and bzW(c.scrollBar.Backplate).alpha == 0, "filter and scroll bar")
+        -- Rows that exist.
+        assert(PC.RowKind(c.head) == "category" and PC.RowKind(c.row1) == "recipe" and PC.RowKind(c.div) == "divider", "kinds")
+        assert(bzW(c.head:GetNormalTexture()).alpha == 0 and bzW(c.head:GetHighlightTexture()).texture == T.bar, "category: bare, wash under the pointer")
+        assert(bzW(c.head).normalFont == T:FontObject("hint", "dimmer") and bzW(c.head).highlightFont == T:FontObject("hint", "text"), "category in ash")
+        assert(bzW(c.head.RankBar.BorderMid).alpha == 0 and bzW(c.head.RankBar).barTexture == T.bar, "category bar flat")
+        assert(bzW(c.head.ButtonText).text == "Weapons" and bzW(c.head.ButtonText).alpha == nil, "the title itself stays Blizzard's")
+        local sel, hov = bzW(c.row1.SelectedOverlay), bzW(c.row1.HighlightOverlay)
+        local tint = T.color.tint
+        assert(sel.texture == T.bar and math.abs(sel.vcolor[1] - tint[1] * (tint[4] or 0.18) * 2) < 1e-9 and sel.shown ~= false and sel.alpha == nil,
+            "chosen recipe: gold tint; shown and alpha stay Blizzard's")
+        assert(hov.texture == T.bar and hov.alpha == 1, "pointer: shimmer")
+        local label = bzW(c.row1.Label)
+        assert(label.font[1] == T.body and label.tc[1] == 1 and label.vcolor == nil, "name in BoroUI's face, Blizzard's colour")
+        assert(label.w == 80, "short name: its own width")
+        assert(bzW(c.row2.Label).w == 272 - (17 + 0 + 10 + 26), "long name with a lock: what the row leaves (count hidden)")
+        assert(bzW(c.dividerArt[1]).alpha == 0 and bzW(c.div.Label).tc[1] == T.color.dimmer[1], "divider: head in ash")
+        -- A row Blizzard fills later comes through the ScrollBox's own callback.
+        assert(#callbacks[c.box] == 1, "one callback on the list")
+        local late = c.recipe("Late", 50)
+        callbacks[c.box][1](nil, late)
+        assert(PC.RowKind(late) == "recipe" and bzW(late.Label).w == 50, "later row styled")
+        bzW(late.Label).w = 33
+        callbacks[c.box][1](nil, late)
+        assert(bzW(late.Label).w == 33, "filled again: Blizzard's own measure stays")
+        PF.Paint()
+        assert(#callbacks[c.box] == 1, "no second callback")
+        -- Recipe.
+        local fwell = AP.WellOf(c.form)
+        assert(fwell and fwell.owner == card.frame, "recipe: a well on the card")
+        for i, r in ipairs(c.formArt) do assert(bzW(r).alpha == 0, "form art " .. i) end
+        assert(bzW(c.form.NineSlice).alpha == 0, "form frame invisible")
+        assert(bzW(c.output).font[1] == T.display and bzW(c.output).tc[1] == 1, "result in Anton, quality colour stays")
+        assert(bzW(c.cooldown).font[1] == T.body and bzW(c.cooldown).tc[1] == 1, "cooldown keeps its red")
+        assert(bzW(c.reagents.Label).tc[1] == T.color.dimmer[1] and bzW(c.reagents).points == nil, "head in ash; the layout frame is not anchored")
+        local b = c.slot1.Button
+        assert(ns.Skin.slotPlates[b] and ns.Skin.slotPlates[b].owner == b, "slot: box on the slot's own button, no child in the layout frame")
+        assert(bzW(b.SlotBackground).alpha == 0 and bzW(b.IconBorder).alpha == nil and bzW(b.CropFrame).alpha == nil, "slot art off, quality border and choice frame stay")
+        assert(bzW(c.slot1.Name).font[1] == T.body and bzW(c.slot1.Name).tc[1] == 1, "reagent name: face only")
+        assert(bzW(c.track:GetNormalTexture()).alpha == 0, "check box")
+        assert(bzW(c.form.QualityDialog.Bg).alpha == nil and bzW(c.form.Details.BackgroundTop).alpha == nil, "quality dialog and details untouched")
+        -- Bar and buttons.
+        local s = PP.BarOf(c.bar)
+        assert(s and math.abs(s.fill.w - (453 - 12 - 2) * 76 / 150) < 1e-6 and s.text.text:find("76/150", 1, true), "rank bar as on the overview")
+        assert(c.create:GetNormalTexture() ~= nil and bzW(c.create:GetDisabledTexture()).alpha == 0 and bzW(c.create.Left).alpha == 0,
+            "Create: the one hot button, gold only while enabled")
+        assert(c.createAll:GetNormalTexture() == nil and bzW(c.createAll.Left).alpha == 0, "Create All quiet")
+        assert(bzW(c.amount.Left).alpha == 0 and bzW(c.amount.IncrementButton:GetNormalTexture()).vcolor[1] == T.color.dim[1], "amount box and steppers")
+        assert(bzW(c.help.I).vcolor[1] == T.color.inkSoft[1] and bzW(c.help).points == nil and bzW(c.help).scale == nil, "help in BoroUI's inks, where it is")
+        -- The overview shown instead: the wells go with their panels.
+        bzW(c.list).shown, bzW(c.form).shown = false, false
+        PF.Paint()
+        assert(not well.fill.shown and not fwell.fill.shown, "page hidden: no wells")
+        bzW(c.list).shown, bzW(c.form).shown = true, true
+        bzClean("professions crafting skin")
+    end)
+end)
+
 local auctionFx
 test("auction house skin: card, tabs, categories, search, tables, sell view with the hot button; nothing written, no hook", function()
     local AH, AP, T, PS, CS = ns.AuctionHouseSkin, ns.AuctionParts, ns.Theme, ns.PanelSkin, ns.CharacterSkin
