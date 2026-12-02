@@ -2157,7 +2157,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     local P = ns.OwnFramesPage
     local entry
     for _, p in ipairs(St.PAGES) do if p[1] == "ownframes" then entry = p end end
-    assert(entry and entry[2] == "Boro Frames" and ns.L(entry[2]) == "Boro Frames", "tab named Boro Frames in both languages")
+    assert(entry and entry[2] == "Unitframes" and ns.L(entry[2]) == "Unitframes", "tab named Unitframes in both languages")
     St:Open("ownframes")
     local f = St.Page("ownframes")
     -- Head: three tiles, the designer is the one hot button, the preview shows its state.
@@ -3769,7 +3769,7 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     assert(groups == 4, "four groups")
     -- Design revision 02.12.2026: a rail of symbols, the group's pages as a row of switches.
     St:Open("minimap")
-    assert(#St.GROUPS == 4 and St.rails["Karte und Welt"] and St.rails["Unitframes"], "one rail button per group")
+    assert(#St.GROUPS == 4 and St.rails["Karte und Welt"] and St.rails["Boroframes"], "one rail button per group")
     assert(St.rails["Karte und Welt"].icon.texture:find("nav%-compass"), "the group's symbol")
     assert(St.surface, "content on its own surface")
     St:Open("meter")

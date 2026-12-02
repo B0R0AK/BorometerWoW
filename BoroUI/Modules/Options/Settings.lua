@@ -1100,9 +1100,9 @@ PAGES = {
     { "profiles", "Profile", "Profil je Charakter, kopieren, Import und Export", buildProfiles },
     { "modules", "Module", "Teile von BoroUI an- und ausschalten", buildModules },
     { "tools", "Werkzeuge", "Rahmen verschieben, Fenster ziehen, Zauber-IDs, Befehle", buildTools },
-    { header = "Unitframes", icon = "bars" },
+    { header = "Boroframes", icon = "bars" },
     -- "Boro Frames" (wish 02.12.2026, the same name in both languages): Options/OwnFramesPage.lua.
-    { "ownframes", "Boro Frames", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Gruppe, Raid, Boss",
+    { "ownframes", "Unitframes", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Gruppe, Raid, Boss",
         function() return ns.OwnFramesPage and ns.OwnFramesPage.Build() end,
         module = "OwnFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" } },
     { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter", buildAuraLook ,

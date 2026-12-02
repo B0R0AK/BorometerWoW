@@ -581,3 +581,4 @@
 - Boro Frames, neu (Wunsch 02.12.2026): eigene Lebensfarbe je Fenster. In jedem Fenster-Bereich (Spieler, Ziel und Fokus, Begleiter, Gruppe, Raid-Stufe, Boss) stehen unter „Größe und Texte“ die Zeilen „Lebensfarbe“ (Wie alle, Klasse, Reaktion, Fest, Nach Leben) und „Feste Farbe“; „Wie alle“ übernimmt die Einstellung aus „Allgemein“. Noch nicht im Spiel geprüft.
 - Boro Frames, neu (Wunsch 02.12.2026): eigener Hintergrund je Fenster (die Farbe des fehlenden Lebens). In jedem Fenster-Bereich unter „Größe und Texte“: „Hintergrund“ (Wie alle, Dunkel, Schwarz, Verlust (rot), Eigene Farbe) und darunter das Farbfeld für die eigene Farbe. Noch nicht im Spiel geprüft.
 - Einstellungen: Die Gruppe „Kampf“ heißt jetzt „Unitframes“ (Symbolleiste und Titel).
+- Einstellungen: Die Gruppe in der Symbolleiste heißt „Boroframes“, ihr erster Reiter „Unitframes“ (vorher „Boro Frames“).

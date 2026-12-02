@@ -552,6 +552,7 @@ T["Auch Blizzards Schriften (Fenster, Tooltips, Chat)"] = "Also Blizzard's fonts
 T["Grundlagen"] = "Basics"
 T["Kampf"] = "Combat"
 T["Unitframes"] = "Unitframes"
+T["Boroframes"] = "Boroframes"
 T["/boro help · /rl"] = "/boro help · /rl"
 T["Karte und Welt"] = "Map and world"
 T["Bildschirm"] = "Screen"
