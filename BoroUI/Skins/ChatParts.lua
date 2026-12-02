@@ -259,33 +259,29 @@ function P.ScrollBar(sb)
     end
 end
 
--- Blizzard's fade of the chat, once: the windows wake and sleep with it.
-local hooked = false
+-- Blizzard's fade of the chat, once per function: the windows wake and sleep with it.
+local hooked = {}
+local function hookFade(name, fn)
+    if hooked[name] or type(_G[name]) ~= "function" then return end
+    hooked[name] = true
+    hooksecurefunc(name, fn)
+end
 function P.Hook()
-    if hooked then return end
-    hooked = true
-    if type(FCF_FadeInChatFrame) == "function" then
-        hooksecurefunc("FCF_FadeInChatFrame", function(cf)
-            if isWidget(cf) and not awake[cf] then awake[cf] = true P.Refresh(cf) end
-        end)
-    end
-    if type(FCF_FadeOutChatFrame) == "function" then
-        hooksecurefunc("FCF_FadeOutChatFrame", function(cf)
-            if isWidget(cf) and awake[cf] then awake[cf] = nil P.Refresh(cf) end
-        end)
-    end
+    hookFade("FCF_FadeInChatFrame", function(cf)
+        if isWidget(cf) and not awake[cf] then awake[cf] = true P.Refresh(cf) end
+    end)
+    hookFade("FCF_FadeOutChatFrame", function(cf)
+        if isWidget(cf) and awake[cf] then awake[cf] = nil P.Refresh(cf) end
+    end)
     -- The scroll bar also shows when the window is scrolled up (the jump-to-bottom button flashes).
-    if type(FCF_FadeInScrollbar) == "function" then
-        hooksecurefunc("FCF_FadeInScrollbar", function(cf)
-            if isWidget(cf) and not scrollAwake[cf] then scrollAwake[cf] = true P.Refresh(cf) end
-        end)
-    end
-    if type(FCF_FadeOutScrollbar) == "function" then
-        hooksecurefunc("FCF_FadeOutScrollbar", function(cf)
-            if isWidget(cf) and scrollAwake[cf] then scrollAwake[cf] = nil P.Refresh(cf) end
-        end)
-    end
+    hookFade("FCF_FadeInScrollbar", function(cf)
+        if isWidget(cf) and not scrollAwake[cf] then scrollAwake[cf] = true P.Refresh(cf) end
+    end)
+    hookFade("FCF_FadeOutScrollbar", function(cf)
+        if isWidget(cf) and scrollAwake[cf] then scrollAwake[cf] = nil P.Refresh(cf) end
+    end)
 end
 
 P._entries = function() return entries end  -- tests
 P._wanted = function(r) return wanted[r] end  -- tests
+P._fade = function(r) return fades[r] end  -- tests

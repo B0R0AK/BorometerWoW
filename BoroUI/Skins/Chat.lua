@@ -292,4 +292,5 @@ Skin:Register("ChatCombatLog", "Blizzard_CombatLog", function()
 end)
 
 Skin.ChatFrame = skinFrame  -- tests
+Skin.ChatAll = skinAll  -- tests
 Skin.ChatTabLabel = function(tab) return tabParts[tab] and tabParts[tab].label end  -- tests
