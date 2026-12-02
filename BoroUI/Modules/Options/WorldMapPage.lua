@@ -76,6 +76,45 @@ local function notesList(s, f)
 end
 if ns.MapNotes then ns.MapNotes.OnChange(function() if P.onNotes then P.onNotes() end end) end
 
+-- How many points BoroUI has learned (Modules/WorldMap/Learn.lua): the numbers in gold, the rest
+-- quiet; beside it the button that forgets them all, with a second click (DesignKit.Confirm).
+local function learnedLine(s, f)
+    local UI, Theme, Learn = ns.UI, ns.Theme, ns.MapLearn
+    local C = Theme.color
+    local box = CreateFrame("Frame", nil, f)
+    box:SetSize(s.inner, 26)
+    local num = Theme:Text(box, nil, C.gold, "headline")
+    num:SetPoint("LEFT", 0, 0)
+    local text = Theme:Text(box, nil, C.dim, "label")
+    text:SetPoint("LEFT", num, "RIGHT", 6, 0)
+    local maps = Theme:Text(box, nil, C.gold, "headline")
+    maps:SetPoint("LEFT", text, "RIGHT", 6, 0)
+    local text2 = Theme:Text(box, nil, C.dim, "label")
+    text2:SetPoint("LEFT", maps, "RIGHT", 6, 0)
+    local clear
+    clear = UI.Button(box, "Gelernte Punkte löschen", 200, function()
+        if clear.confirm.Click() then return end
+        clear.confirm.Arm(ns.L("Wirklich alle löschen?"), function()
+            Learn.Clear()
+            local m = ns:GetModule("MapExtras")
+            if m and m.Apply then m:Apply() end
+        end)
+    end)
+    clear:SetPoint("RIGHT", 0, 0)
+    clear.confirm = ns.DesignKit.Confirm(clear, "Gelernte Punkte löschen", 6)
+    function box:Refresh()
+        local points, n = Learn.Counts()
+        num:SetText(points)
+        text:SetText(ns.L(points == 1 and "Punkt auf" or "Punkte auf"))
+        maps:SetText(n)
+        text2:SetText(ns.L(n == 1 and "Karte gelernt" or "Karten gelernt"))
+        if clear.SetEnabled and not clear.armed then clear:SetEnabled(points > 0) end
+    end
+    box.clear, box.num, box.maps = clear, num, maps
+    return box
+end
+if ns.MapLearn then ns.MapLearn.OnChange(function() if P.learned then P.learned:Refresh() end end) end
+
 function P.Build()
     local Head = ns.PageHead
     local s, f = Head.Sheet({
@@ -128,6 +167,18 @@ function P.Build()
         .. "wo du stehst. Ein Übergang führt in das Gebiet seines Namens: Klick öffnet es auf der Karte, Rechtsklick "
         .. "das Menü. /boro note export schreibt alle Notizen und Punkte als Textzeilen in den Chat (/boro copy macht "
         .. "sie markierbar). Die Punkte stehen in der Liste unter „Notizen“ und folgen den Schaltern oben.")
+
+    -- Learned points (Modules/WorldMap/Learn.lua, Learned.lua): what the map addon shows, kept on
+    -- this computer in the player's own saved variables.
+    s.section("Gelernte Punkte", "Eingänge und Durchgänge von der Karte, auf diesem Rechner gemerkt")
+    s.check("Punkte lernen, solange Leatrix Maps geladen ist", cfgGet("learn"), cfgSet("learn"), mapx)
+    P.learned = learnedLine(s, f)
+    s.custom(P.learned, 26)
+    s.note("So geht es: Solange Leatrix Maps aktiv ist, öffne die Kontinent- und Zonenkarten einmal selbst. BoroUI "
+        .. "merkt sich auf jeder geöffneten Karte die angezeigten Dungeon- und Raideingänge und Gebietsdurchgänge, "
+        .. "nur auf diesem Rechner und für das ganze Konto. Danach kannst du Leatrix Maps abschalten; BoroUI zeigt "
+        .. "die Punkte mit eigenen Symbolen weiter, nach den Schaltern oben. Klick auf einen Durchgang öffnet das "
+        .. "Gebiet, in das er führt. Wo Durchgänge gelernt sind, entfallen BoroUIs Schilder an der Grenze.")
 
     -- Paket 1 (02.12.2026): coordinates (Modules/WorldMap/Coords.lua).
     s.section("Koordinaten", "Wo du stehst und worauf die Maus zeigt, als leise Zeile unten an der Karte")
@@ -204,9 +255,9 @@ function P.Build()
         function() ns.Settings:Open("windows") end)
 
     s.section("Gut zu wissen")
-    s.note("Mit Leatrix Maps liest BoroUI nur dessen Schalter: was Leatrix schon zeigt (Eingänge, Übergänge), zeichnet "
-        .. "BoroUI nicht noch einmal. Leatrix' eigene Daten nutzt BoroUI nicht. Mit Leatrix Plus zeichnet BoroUI keine "
-        .. "Eingänge und Übergänge.")
+    s.note("Mit Leatrix Maps liest BoroUI dessen Schalter: was Leatrix schon zeigt (Eingänge, Übergänge), zeichnet "
+        .. "BoroUI nicht noch einmal. Gelernte Punkte stammen aus dem, was Leatrix Maps auf deinem Rechner anzeigt, "
+        .. "und liegen nur in deinen gespeicherten Daten. Mit Leatrix Plus zeichnet BoroUI keine Eingänge und Übergänge.")
     s.note("Das Fenster der Karte verschieben: Seite „Werkzeuge“, Karte „Blizzard-Fenster ziehen“.")
     return Head.Finish(s, f, nil)
 end

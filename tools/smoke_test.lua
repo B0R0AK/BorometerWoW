@@ -16167,6 +16167,195 @@ test("own points: /boro note dungeon|raid|pass at the player's place, drawn by k
     if not ok then error(err, 0) end
 end)
 
+-- Learned points (Learn.lua, Learned.lua): stand-in pins of the map addon with INVENTED values only
+-- (no data of any other addon in this repo).
+test("learned points: read from the map addon's pins, kept without doubles, drawn by BoroUI without it", function()
+    local MX, D, o = ns:GetModule("MapExtras"), ns.MapData, ns.Config:Get("worldmap")
+    local Learn, LP = ns.MapLearn, ns.MapLearned
+    local oldMap, oldEJ, oldLea, oldDB = C_Map, C_EncounterJournal, rawget(_G, "LeaMapsDB"), BorometerDB.mapLearned
+    BorometerDB.mapLearned = nil
+    local asked = {}
+    local pinWrites = 0
+    local function pin(fields)
+        return setmetatable(fields, { __newindex = function() pinWrites = pinWrites + 1 end })
+    end
+    local tex = { GetAtlas = function() return "Dungeon" end }
+    local pins = {
+        LeaMapsGlobalPinTemplate = {
+            pin({ normalizedX = 0.62, normalizedY = 0.33, pinType = "Dungeon", name = "Probehoehle" }),
+            pin({ normalizedX = 0.21, normalizedY = 0.81, info = { Type = "Raid", title = "Testfeste" } }),
+            pin({ normalizedX = 0.97, normalizedY = 0.52, pinType = "Arrow", name = "East", mapLinkID = 2 }),
+            pin({ normalizedX = 0.5, normalizedY = 0.5, pinType = "FlightPoint", name = "Rastplatz" }),
+            pin({ normalizedX = 0.3, normalizedY = 0.3, pinType = "Dungeon", name = "Im Einschub", insetIndex = 1 }),
+        },
+        LeaMapsExtraPinTemplate = { pin({ normalizedX = 0.1, normalizedY = 0.12, Texture = tex, name = "Zweithoehle" }) },
+        QuestPinTemplate = { pin({ normalizedX = 0.7, normalizedY = 0.7, pinType = "Dungeon", name = "Fremd" }) },
+    }
+    local enumerated = 0
+    local ok, err = pcall(function()
+        withWorldMap(function(fx)
+            entranceStubs(asked)
+            C_EncounterJournal = { GetDungeonEntrancesForMap = function() return {} end }   -- like Forever
+            local rect = C_Map.GetMapRectOnMap
+            C_Map.GetMapRectOnMap = function(id, parent)
+                if id == 2 then return 0.6, 0.8, 0.45, 0.55 end
+                return rect(id, parent)
+            end
+            D.Forget()
+            local mw, store = bzW(fx.map), bzBack[fx.map].store
+            local oldEnum = mw.EnumeratePinsByTemplate
+            store.pinPools = { LeaMapsGlobalPinTemplate = {}, LeaMapsExtraPinTemplate = {}, QuestPinTemplate = {} }
+            mw.EnumeratePinsByTemplate = function(_, tpl)
+                if tostring(tpl):find("^LeaMaps") then enumerated = enumerated + 1 end
+                local set = {}
+                for _, p in ipairs(pins[tpl] or {}) do set[p] = true end
+                return next, set, nil
+            end
+            assert(o.learn == true, "learning is on by default")
+            local function list() return Learn.List(1) end
+            local function find(kind)
+                for _, p in ipairs(list()) do if p.kind == kind then return p end end
+            end
+
+            -- The map addon loaded, its switches unknown: it shows every kind; BoroUI learns, draws none.
+            S.loaded.Leatrix_Maps = true
+            LeaMapsDB = nil
+            MX.Refresh()
+            settle()
+            assert(#list() == 4, "dungeon, raid, crossing, texture-only dungeon: " .. #list())
+            local dg, rd, cr = find("dungeon"), find("raid"), find("crossing")
+            assert(dg.name == "Probehoehle" and near4(dg.x, 0.62) and near4(dg.y, 0.33), "dungeon with name and place")
+            assert(rd.name == "Testfeste", "raid from the pin's info table")
+            assert(cr.target == 2 and cr.name == "East" and math.abs(cr.dir) < 0.2, "crossing to East, pointing east")
+            for _, p in ipairs(list()) do
+                assert(p.name ~= "Rastplatz" and p.name ~= "Fremd" and p.name ~= "Im Einschub",
+                    "no travel point, no other template, no inset")
+            end
+            assert(BorometerDB.mapLearned.v == Learn.VERSION, "version field")
+            for _, p in ipairs(list()) do assert(not LP.Button(p), "the addon shows them: no double") end
+            -- No doubles: again, and a point that moved a little is the same point.
+            rawset(pins.LeaMapsGlobalPinTemplate[1], "normalizedX", 0.625)
+            MX.Refresh()
+            settle()
+            assert(#list() == 4 and near4(find("dungeon").x, 0.625), "updated, not doubled")
+
+            -- Without the addon: BoroUI draws the learned points with its own symbols, learns nothing.
+            S.loaded.Leatrix_Maps = nil
+            local extra = pin({ normalizedX = 0.4, normalizedY = 0.9, pinType = "Raid", name = "Spaeter" })
+            table.insert(pins.LeaMapsGlobalPinTemplate, extra)
+            enumerated = 0
+            MX.Refresh()
+            settle()
+            assert(#list() == 4 and enumerated == 0, "not loaded: nothing read, nothing learned")
+            local layer = MX.Layer(fx.canvas)
+            local b = LP.Button(cr)
+            assert(b and b.shown and b.parent == layer.clip, "crossing on BoroUI's overlay")
+            assert(b.armA.shown and b.armB.shown and not b.icon.shown, "a drawn chevron")
+            local d = LP.Button(dg)
+            assert(d and d.shown and d.icon.atlas == "Dungeon" and d.icon.shown, "dungeon symbol")
+            assert(LP.Button(rd).icon.atlas == "Raid", "raid symbol")
+            assert(b.points[1][2].parent == layer.mirror, "on its anchor in BoroUI's mirror")
+            assert(not signShown(), "learned crossings replace the border signs")
+            -- Click on the crossing: the client opens the zone.
+            b.scripts.OnClick(b, "LeftButton")
+            assert(asked[#asked] == 2 and fx.setMapID == 0, "zone opened through the client")
+            S.inCombat = true
+            local n = #asked
+            b.scripts.OnClick(b, "LeftButton")
+            S.inCombat = false
+            assert(#asked == n, "in combat: nothing")
+            -- The tooltip names point and kind.
+            local lines = {}
+            local oldAdd = GameTooltip.AddLine
+            GameTooltip.AddLine = function(_, t2) lines[#lines + 1] = t2 end
+            d.scripts.OnEnter(d)
+            GameTooltip.AddLine = oldAdd
+            assert(lines[1] == ns.L("Dungeoneingang"), "kind in the tooltip")
+            -- Switches per kind.
+            o.raids = false
+            MX:Apply()
+            assert(not LP.Button(rd) and LP.Button(dg).shown, "raids off")
+            o.raids, o.neighbors = true, false
+            MX:Apply()
+            assert(not LP.Button(cr) and LP.Button(rd).shown, "crossings off")
+            o.neighbors = true
+
+            -- The addon loaded and showing crossings only: BoroUI draws the entrances, not the crossings.
+            S.loaded.Leatrix_Maps = true
+            LeaMapsDB = { ShowZoneCrossings = "On", ShowDungeonIcons = "Off", ShowPointsOfInterest = "Off" }
+            MX:Apply()
+            settle()
+            assert(not LP.Button(cr) and LP.Button(dg) and LP.Button(dg).shown, "no double of the crossing")
+            assert(#list() == 5, "the later raid learned while loaded")
+            o.withLeatrix = true
+            MX:Apply()
+            settle()
+            assert(LP.Button(cr) and LP.Button(cr).shown, "the page's switch draws anyway")
+            o.withLeatrix = false
+            -- The switch off: nothing learned.
+            o.learn = false
+            table.insert(pins.LeaMapsGlobalPinTemplate, pin({ normalizedX = 0.8, normalizedY = 0.2, pinType = "Dungeon" }))
+            MX:Apply()
+            settle()
+            assert(#list() == 5, "learning off: nothing new")
+            o.learn = true
+            assert(LeaMapsDB.ShowZoneCrossings == "On" and LeaMapsDB.ShowDungeonIcons == "Off", "its switches unchanged")
+            local keys = 0
+            for _ in pairs(LeaMapsDB) do keys = keys + 1 end
+            assert(keys == 3, "nothing written into its table")
+            -- /boro map names what was found.
+            local said = capturePrint(function() SlashCmdList.BOROMETER("map") end)
+            local hit
+            for _, line in ipairs(said) do if line:find("Learned points", 1, true) then hit = line end end
+            assert(hit, "learned points in /boro map")
+            S.loaded.Leatrix_Maps = nil
+
+            -- Closed map: nothing read, nothing drawn.
+            bzW(fx.map).shown = false
+            enumerated = 0
+            S.loaded.Leatrix_Maps = true
+            MX.Refresh()
+            settle()
+            assert(enumerated == 0 and not LP.Button(dg), "closed: nothing")
+            S.loaded.Leatrix_Maps = nil
+            bzW(fx.map).shown = true
+
+            -- The page: counts and the delete button with a second click.
+            local Pg = ns.WorldMapPage
+            assert(Pg.learned, "the page was built (it is in the settings walk)")
+            do
+                Pg.learned:Refresh()
+                assert(tostring(Pg.learned.num.text) == "5", "five points: " .. tostring(Pg.learned.num.text))
+                local c = Pg.learned.clear
+                c.scripts.OnClick(c)
+                assert(Learn.Counts() == 5, "first click only asks")
+                c.scripts.OnClick(c)
+                assert(Learn.Counts() == 0, "second click deletes")
+            end
+            MX.Refresh()
+            settle()
+            assert(not LP.Button(dg) and #list() == 0, "deleted: nothing drawn")
+            assert(signShown(), "the border sign is back")
+
+            assert(pinWrites == 0, "nothing written into the addon's pins")
+            assert(childrenOf(fx.canvas) == 1 and childrenOf(fx.scroll) == 0, "nothing new in Blizzard's canvas")
+            assert(fx.setMapID == 0, "the map's SetMapID never called")
+            -- Direction without a target: outwards from the middle (up).
+            assert(math.abs(Learn.Direction(1, 0.5, 0.1, nil) - math.pi / 2) < 1e-6, "up")
+            store.pinPools = nil
+            mw.EnumeratePinsByTemplate = oldEnum
+            bzClean("after learned points")
+        end)
+    end)
+    S.loaded.Leatrix_Maps = nil
+    LeaMapsDB = oldLea
+    o.raids, o.dungeons, o.neighbors, o.withLeatrix, o.learn = true, true, true, false, true
+    C_Map, C_EncounterJournal = oldMap, oldEJ
+    BorometerDB.mapLearned = oldDB
+    ns.MapData.Forget()
+    if not ok then error(err, 0) end
+end)
+
 test("mover: a resized element keeps its corner, the saved centre moves by half the growth (02.12.2026)", function()
     local movers = ns.Config:Get("movers")
     local old = movers.PlayerAuras_debuffs
