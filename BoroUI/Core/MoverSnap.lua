@@ -9,8 +9,8 @@ local _, ns = ...
 --   * which frames: EditModeManagerFrame.registeredSystemFrames (a plain list the manager keeps,
 --     EditModeManager.lua RegisterSystemFrame) and a list of well-known frame names;
 --   * where they stand: IsVisible, GetEffectiveAlpha, GetRect, GetEffectiveScale - widget methods
---     Edit Mode does not replace (it replaces SetPoint, ClearAllPoints, SetScale and the Show/Hide
---     family, EditModeSystemTemplates.lua OnSystemLoad). A frame whose values are secret
+--     Edit Mode does not replace (it replaces SetPoint, ClearAllPoints, SetScale, SetShown and Hide,
+--     EditModeSystemTemplates.lua OnSystemLoad). A frame whose values are secret
 --     (anchored to something that shows secrets) or that is forbidden is left out.
 -- The frames are collected once per visit of the move mode (Collect), their rectangles are read
 -- once per drag (Begin). Only while a handle is dragged an OnUpdate runs: it compares the handle
