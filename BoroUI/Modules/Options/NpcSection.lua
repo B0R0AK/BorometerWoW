@@ -31,7 +31,17 @@ local function loot(s, f)
         .. "seinem Platz aus dem Edit Mode. Im Kampf umgestellt, wirkt es nach dem Kampf.")
 end
 
+local function gossip(s, f)
+    s.section("Gespräch", "Optionen im Gesprächsfenster mit den Zifferntasten wählen")
+    s.check("Optionen nummerieren und mit den Tasten 1 bis 9 wählen", get("gossipKeys"), set("gossipKeys"),
+        function() ns.GossipKeys.Refresh() end)
+    s.note("Solange das Gesprächsfenster offen ist, wählen die Zifferntasten die Option mit dieser Nummer statt der "
+        .. "Aktionsleiste. Optionen mit Kosten oder Rückfrage zeigen weiter Blizzards Dialog. Im Kampf bleiben die "
+        .. "Tasten bei der Aktionsleiste.")
+end
+
 function O.Build(s, f)
     merchant(s, f)
     loot(s, f)
+    gossip(s, f)
 end

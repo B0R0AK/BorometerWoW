@@ -175,6 +175,7 @@ Modules\Npc\Npc.lua
 Modules\Npc\Junk.lua
 Modules\Npc\Repair.lua
 Modules\Npc\LootMouse.lua
+Modules\Npc\GossipKeys.lua
 Modules\OwnFrames\Designer.lua
 Modules\OwnFrames\CastDesigner.lua
 Modules\OwnFrames\CastInspector.lua

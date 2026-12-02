@@ -16032,6 +16032,148 @@ test("loot at the pointer: Blizzard's CVar lootUnderMouse as a switch, set outsi
     S.cvars.lootUnderMouse = was
 end)
 
+test("gossip keys: own numbers beside Blizzard's rows, digit keys as override bindings; set and released outside of combat only", function()
+    local G, N, T = ns.GossipKeys, ns.Npc, ns.Theme
+    local cfg = N.Cfg()
+    assert(cfg.gossipKeys == true, "on by default")
+    local fx = gossipFx
+    -- Blizzard's list: one quest to accept, one in progress, three options (one with a cost).
+    local data = {
+        { buttonType = 1, text = "Greetings" }, { buttonType = 2 },
+        { buttonType = 5, index = 1, info = { questID = 501, title = "New quest" } },
+        { buttonType = 4, index = 2, info = { questID = 777, title = "Old quest" } },
+        { buttonType = 3, index = 3, info = { gossipOptionID = 9001, orderIndex = 0, name = "Train me" } },
+        { buttonType = 3, index = 4, info = { gossipOptionID = 9002, orderIndex = 1, name = "Reset my talents (5 g)" } },
+        { buttonType = 3, index = 5, info = { orderIndex = 2, name = "No ID" } },
+    }
+    local rows, texts = {}, {}
+    for i = 3, 7 do rows[#rows + 1], texts[#texts + 1] = fx.option(data[i].info.name or data[i].info.title, data[i]) end
+    for i = #fx.rows, 1, -1 do fx.rows[i] = nil end
+    fx.rows[1], fx.rows[2] = fx.greeting, fx.spacer
+    for _, r in ipairs(rows) do fx.rows[#fx.rows + 1] = r end
+    local bw = bzW(fx.box)
+    bw.points = { { "TOPLEFT", fx.panel, "TOPLEFT", 8, -65 } }
+    bw.GetDataProvider = function() return { ForEach = function(_, fn) for _, d in ipairs(data) do fn(d) end end } end
+    local binds, clears, calls, said = {}, 0, {}, {}
+    local old = { set = rawget(_G, "SetOverrideBindingClick"), clear = rawget(_G, "ClearOverrideBindings"),
+        gossip = rawget(_G, "C_GossipInfo"), print = print }
+    SetOverrideBindingClick = function(owner, priority, key, button)
+        assert(not S.inCombat, "bindings are never set in combat")
+        assert(owner == BoroUIGossipKeys and priority == true, "override binding with priority on BoroUI's own frame")
+        binds[key] = button
+    end
+    ClearOverrideBindings = function(owner)
+        assert(not S.inCombat, "bindings are never cleared in combat")
+        assert(owner == BoroUIGossipKeys)
+        clears = clears + 1
+        binds = {}
+    end
+    C_GossipInfo = {
+        SelectAvailableQuest = function(...) calls[#calls + 1] = { "available", select("#", ...), ... } end,
+        SelectActiveQuest = function(...) calls[#calls + 1] = { "active", select("#", ...), ... } end,
+        SelectOption = function(...) calls[#calls + 1] = { "option", select("#", ...), ... } end,
+        SelectOptionByIndex = function(...) calls[#calls + 1] = { "index", select("#", ...), ... } end,
+    }
+    print = function(_, text) said[#said + 1] = tostring(text) end
+    local function press(i) local b = _G["BoroUIGossipKey" .. i] b.scripts.OnClick(b, "LeftButton") end
+    local function bound() local n = 0 for _ in pairs(binds) do n = n + 1 end return n end
+    local ok, err = pcall(withGlobals, fx.globals, function(callbacks)
+        S.fire("GOSSIP_CLOSED")  -- the skin's test left a conversation open
+        press(1)
+        assert(#calls == 0, "no gossip window: a key does nothing")
+        S.fire("GOSSIP_SHOW")
+        S.runTimers(true)
+        -- Bindings: five choices, keys 1..5 on BoroUI's own buttons.
+        assert(bound() == 5 and G.Bound() == 5, "five keys bound, got " .. bound())
+        for i = 1, 5 do assert(binds[tostring(i)] == "BoroUIGossipKey" .. i, "key " .. i) end
+        assert(binds["6"] == nil, "no key without an option")
+        -- Numbers: BoroUI's own font strings in its own frame, beside Blizzard's rows.
+        for i = 1, 5 do
+            local fs = G.Label(i)
+            assert(fs and fs.shown and fs.text == i .. "." and fs.font[1] == T.body, "number " .. i)
+            local pt = fs.points[#fs.points]
+            assert(pt[1] == "TOPRIGHT" and pt[2] == rows[i] and pt[3] == "TOPLEFT", "number " .. i .. " hangs at its row")
+            assert(bzBack[fs.parent] == nil and fs.parent.parent == fx.panel, "in BoroUI's own gutter frame")
+            assert(bzW(texts[i]).text == (data[i + 2].info.name or data[i + 2].info.title), "Blizzard's text is unchanged")
+        end
+        assert(not G.Label(6).shown, "no number without an option")
+        local pt = bzW(fx.box).points[#bzW(fx.box).points]
+        assert(pt[1] == "TOPLEFT" and pt[4] == 18 and pt[5] == -65, "the list moved 10 px right for the gutter, once")
+        -- Keys choose through the same functions as a click on the row.
+        press(1)
+        assert(calls[1][1] == "available" and calls[1][3] == 501, "1: the quest to accept")
+        press(2)
+        assert(calls[2][1] == "active" and calls[2][3] == 777, "2: the quest in progress")
+        press(3)
+        assert(calls[3][1] == "option" and calls[3][3] == 9001, "3: the option by its ID")
+        press(4)
+        assert(calls[4][1] == "option" and calls[4][3] == 9002 and calls[4][2] == 1,
+            "4: an option with a cost goes with its ID only (never 'confirmed'): Blizzard's dialog asks")
+        press(5)
+        assert(calls[5][1] == "index" and calls[5][3] == 2, "5: an option without an ID by its order index, as Blizzard's row does")
+        press(6)
+        assert(#calls == 5, "6: nothing there")
+        -- A repaint (click, update) binds nothing anew; the list is not moved twice.
+        local setsBefore = clears
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(clears == setsBefore and bzW(fx.box).points[#bzW(fx.box).points][4] == 18, "unchanged list: no new bindings, no second move")
+        -- Rows that come while scrolling: through the ScrollBox's own callback.
+        assert(callbacks[fx.box] and #callbacks[fx.box] >= 1, "callback at the ScrollBox")
+        -- Combat starts with the window open: the keys go back before the lockdown, the numbers hide.
+        S.fire("PLAYER_REGEN_DISABLED")
+        S.inCombat = true
+        assert(bound() == 0 and not G.Label(1).shown, "combat: keys released, numbers hidden")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(bound() == 0 and not G.Label(1).shown, "no digits in combat")
+        assert(#said == 1 and said[1]:find("no digit keys"), "one line says so: " .. tostring(said[1]))
+        S.fire("QUEST_LOG_UPDATE")
+        S.runTimers(true)
+        assert(#said == 1, "said once per conversation")
+        -- Combat ends, the window still open: keys and numbers come back.
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+        S.runTimers(true)
+        assert(bound() == 5 and G.Label(3).shown, "after combat: bound again")
+        -- The window closes: released, hidden.
+        S.fire("GOSSIP_CLOSED")
+        assert(bound() == 0 and G.Bound() == 0 and not G.Label(1).shown, "closed: keys released, numbers hidden")
+        press(1)
+        assert(#calls == 5, "closed: a key press chooses nothing")
+        -- Opened in combat and closed in combat: nothing is ever bound, nothing left to release.
+        S.inCombat = true
+        S.fire("GOSSIP_SHOW")
+        S.runTimers(true)
+        S.fire("GOSSIP_CLOSED")
+        assert(bound() == 0, "in combat: never bound")
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+        assert(bound() == 0, "nothing bound after combat without a window")
+        -- More than nine options: only nine get a key.
+        for i = 6, 12 do data[#data + 1] = { buttonType = 3, index = i, info = { gossipOptionID = 9100 + i, orderIndex = i } } end
+        S.fire("GOSSIP_SHOW")
+        S.runTimers(true)
+        assert(bound() == 9 and binds["9"] == "BoroUIGossipKey9" and binds["10"] == nil, "nine keys at most")
+        S.fire("GOSSIP_CLOSED")
+        -- Setting off.
+        cfg.gossipKeys = false
+        S.fire("GOSSIP_SHOW")
+        S.runTimers(true)
+        assert(bound() == 0 and not G.Label(1).shown, "off: no keys, no numbers")
+        cfg.gossipKeys = true
+        G.Refresh()
+        assert(bound() == 9, "the switch works with the window open")
+        S.fire("GOSSIP_CLOSED")
+        bzClean("gossip keys")
+    end)
+    S.inCombat = false
+    SetOverrideBindingClick, ClearOverrideBindings, C_GossipInfo, print = old.set, old.clear, old.gossip, old.print
+    cfg.gossipKeys = true
+    if not ok then error(err, 0) end
+    assert(hitOn("windows", "Number the options and choose them with the keys 1 to 9"), "search finds the setting")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
