@@ -183,6 +183,8 @@ local function healthColor(unit)
         end
     end
     local r = UnitReaction(unit, "player")
+    -- The player towards themselves: no reaction from the game, friendly green instead of grey.
+    if not ns.IsSecret(r) and r == nil and UnitIsUnit and plain(UnitIsUnit(unit, "player")) and UnitIsUnit(unit, "player") then return C.pos end
     if plain(r) then
         if r <= 3 then return C.neg elseif r == 4 then return C.amber end
         return C.pos
@@ -391,6 +393,10 @@ local function updateState(f)
         f.hpText:SetText(L("Offline"))
         return
     end
+    -- The own row in the group is never out of range (reported 02.12.2026: the own party tile
+    -- stood half transparent; UnitInRange gives no usable answer for the player).
+    local me = UnitIsUnit and UnitIsUnit(u, "player")
+    if plain(me) and me then f:SetAlpha(1) return end
     if not (UnitInRange and (M.IsGroupKey(f.key) or inGroup(u))) then f:SetAlpha(1) return end
     local inRange, checked = UnitInRange(u)
     if ns.IsSecret(inRange) or ns.IsSecret(checked) then
