@@ -1948,6 +1948,117 @@ function S.foreverPopup(mk, index)
     return fx
 end
 
+-- ForeverDungeonJournal's window as its source builds it (1.8.3; structure only): everything is a
+-- frame with BackdropTemplate whose colours the addon sets (fx.colors(f, fill, border) does what
+-- its SetBackdropColor / SetBackdropBorderColor do), dungeon cards are buttons with `.art`,
+-- mode tabs are UIPanelButtons (chosen = disabled), lists are classic scroll frames.
+-- fx.card(name) builds one more card, as the addon does when its home page fills.
+function S.foreverJournal(mk)
+    local k = npcKit(mk)
+    local fx = { kit = k, globals = k.globals, cards = {} }
+    local PIECES = { "Center", "TopEdge", "BottomEdge", "LeftEdge", "RightEdge", "TopLeftCorner", "TopRightCorner",
+        "BottomLeftCorner", "BottomRightCorner" }
+    local function kind(f, name, w, h)
+        local b = mk.w(f)
+        b.w, b.h = w, h
+        function b:IsObjectType(what) return what == name or what == "Frame" end
+        function b:GetSize() return self.w, self.h end
+        return f
+    end
+    local function kids(f, list)
+        mk.w(f).GetChildren = function() return unpack(list) end
+        return f
+    end
+    local function sized(t, w, h)
+        local b = mk.w(t)
+        b.w, b.h = w, h
+        function b:GetSize() return self.w, self.h end
+        return t
+    end
+    local function label(text, r, g, b, size)
+        local t = k.text(text, r, g, b)
+        mk.w(t).font = { "Fonts\\FRIZQT__.TTF", size or 12, "" }
+        return t
+    end
+    function fx.colors(f, fill, border)
+        local b = mk.w(f)
+        if fill then b.fillColor = fill end
+        if border then b.borderColor = border end
+        -- Blizzard's backdrop code: vertex colours on the pieces, never their alpha.
+        if fill then f.Center:SetVertexColor(fill[1], fill[2], fill[3], fill[4]) end
+    end
+    local function backdrop(what, keys, fill, border, pre, w, h)
+        keys = keys or {}
+        for _, key in ipairs(PIECES) do keys[key] = mk.tex() end
+        local f = what == "Button" and mk.button("Button", keys, pre) or mk.frame(what, keys)
+        kind(f, what, w or 300, h or 200)
+        local b = mk.w(f)
+        b.fillColor, b.borderColor = fill, border or { 0.48, 0.40, 0.27, 1 }
+        function b:GetBackdropColor() return unpack(self.fillColor) end
+        function b:GetBackdropBorderColor() return unpack(self.borderColor) end
+        return f
+    end
+    fx.pieces = PIECES
+    function fx.card(name)
+        local c = { art = mk.tex(), shade = mk.tex(), highlight = mk.tex(), title = label(name, 1, 0.88, 0.24, 16),
+            meta = label("LV 13-20", 1, 0.95, 0.82, 10), counts = label("3 quests", 0.97, 0.89, 0.54, 12) }
+        mk.w(c.art).texture = "home-art"
+        c.badge = kind(mk.button("Button"), "Button", 80, 20)
+        mk.art(c.badge, { c.counts })
+        c.frame = backdrop("Button", { art = c.art, fullShade = c.shade, highlight = c.highlight, title = c.title },
+            { 0.02, 0.02, 0.02, 0.45 }, { 0.34, 0.34, 0.34, 1 }, nil, 380, 150)
+        mk.art(c.frame, { c.art, c.shade, c.highlight, c.title, c.meta })
+        kids(c.frame, { c.badge })
+        fx.cards[#fx.cards + 1] = c.frame
+        return c
+    end
+    -- Head: search, close, size grip, language selector with its menu.
+    fx.search = backdrop("EditBox", nil, { 0.05, 0.05, 0.05, 0.9 })
+    fx.close = kind(mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" }), "Button", 32, 32)
+    mk.w(fx.close:GetNormalTexture()).atlas = "RedButton-Exit"
+    fx.grip = kind(mk.button("Button", nil, { "Normal" }), "Button", 16, 16)
+    fx.languageText = label("English", 1, 0.82, 0.27)
+    fx.language = backdrop("Button", nil, { 0.12, 0.115, 0.105, 0.98 }, nil, { "Highlight" }, 96, 24)
+    mk.art(fx.language, { fx.languageText })
+    fx.optionText = label("Deutsch", 1, 1, 1)
+    fx.option = kind(mk.button("Button", nil, { "Highlight" }), "Button", 90, 18)
+    mk.art(fx.option, { fx.optionText })
+    fx.menu = kids(backdrop("Frame", nil, { 0.055, 0.05, 0.043, 0.99 }, nil, nil, 96, 120), { fx.option })
+    -- Home page: two faction buttons (the chosen one by its colours), the scroll list of cards.
+    fx.alliance = backdrop("Button", { icon = mk.tex() }, { 0.24, 0.15, 0.28, 0.95 }, { 1, 0.82, 0.25, 1 }, nil, 28, 22)
+    fx.horde = backdrop("Button", { icon = mk.tex() }, { 0.09, 0.07, 0.05, 0.9 }, { 0.42, 0.30, 0.15, 0.8 }, nil, 28, 22)
+    fx.homeTitle = label("Browse Dungeons", 1, 0.78, 0.20, 20)
+    fx.thumb, fx.trackArt = mk.tex(), mk.tex()
+    fx.up = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" })
+    fx.down = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" })
+    fx.slider = kind(mk.frame("Slider", { ScrollUpButton = fx.up, ScrollDownButton = fx.down, ThumbTexture = fx.thumb }), "Slider", 16, 400)
+    mk.art(fx.slider, { fx.trackArt, fx.thumb })
+    fx.card1 = fx.card("Ragefire Chasm")
+    fx.content = kids(kind(mk.frame("Frame"), "Frame", 780, 900), fx.cards)
+    fx.scroll = kids(kind(mk.frame("ScrollFrame"), "ScrollFrame", 800, 480), { fx.slider, fx.content })
+    fx.home = kids(backdrop("Frame", nil, { 0.16, 0.12, 0.07, 0.96 }, { 0.47, 0.34, 0.16, 1 }, nil, 814, 520),
+        { fx.alliance, fx.horde, fx.scroll })
+    mk.art(fx.home, { fx.homeTitle })
+    -- Mode tabs of a dungeon page: UIPanelButtons, the chosen one disabled.
+    fx.bosses, fx.quests = (k.panelButton("Bosses")), (k.panelButton("Quests"))
+    for _, tab in ipairs({ fx.bosses, fx.quests }) do
+        kind(tab, "Button", 96, 22)
+        local b = mk.w(tab)
+        function b:SetDisabledFontObject(o) self.disabledFont = o end
+    end
+    mk.w(fx.bosses).enabled = false
+    fx.title = label("Dungeon Journal", 0.96, 0.79, 0.25, 16)
+    fx.band, fx.topLine = sized(mk.tex(), 826, 34), sized(mk.tex(), 826, 1)
+    fx.children = { fx.search, fx.close, fx.grip, fx.language, fx.menu, fx.home, fx.bosses, fx.quests }
+    fx.win = kids(backdrop("Frame", { mainTitle = fx.title, homePanel = fx.home, bossesTab = fx.bosses, questsTab = fx.quests },
+        { 0.045, 0.042, 0.037, 0.99 }, nil, nil, 850, 590), fx.children)
+    mk.art(fx.win, { fx.band, fx.topLine, fx.title })
+    for _, b in ipairs({ fx.close, fx.grip }) do mk.w(b).parent = fx.win end
+    mk.w(fx.win).shown = false
+    k.g("ForeverDungeonJournalFrame", fx.win)
+    return fx
+end
+
 function S.foreverTrainer(mk)
     local k = npcKit(mk)
     local fx = { globals = k.globals, kit = k, rows = {} }

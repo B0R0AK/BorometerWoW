@@ -1098,29 +1098,9 @@ test("skins: a switched-off skin does not run, master switch stops all", functio
     assert(not ran.master, "ran with master switch off")
 end)
 
-test("forever dungeon journal: inner backdrops take Borometer colours and keep them", function()
-    local f = CreateFrame("Frame")
-    local panel = CreateFrame("Frame")
-    function panel:GetWidth() return 400 end
-    function panel:SetBackdropColor(r, g, b, a) self.bd = { r, g, b, a } end
-    function panel:SetBackdropBorderColor(r, g, b, a) self.bb = { r, g, b, a } end
-    local scroll = CreateFrame("Frame")
-    scroll.name = "ForeverDungeonJournalHomeScroll"
-    function scroll:GetWidth() return 400 end
-    function scroll:SetBackdropColor(r, g, b, a) self.bd = { r, g, b, a } end
-    function f:GetChildren() return panel, scroll end
-    S.loaded.ForeverDungeonJournal = true
-    S.fire("ADDON_LOADED", "ForeverDungeonJournal")  -- window not built yet: waits
-    ForeverDungeonJournalFrame = f  -- built on the first open
-    S.fire("GLOBAL_MOUSE_UP", "LeftButton")  -- the click that opened it
-    S.runTimers(true)
-    local comb = ns.Theme.color.comb
-    assert(panel.bd and panel.bd[1] == comb[1], "panel recoloured")
-    panel:SetBackdropColor(0.3, 0.2, 0.1, 1)  -- the addon sets its brown again
-    assert(panel.bd[1] == comb[1], "colour held")
-    assert(scroll.bd == nil, "dungeon cards untouched")
-    ForeverDungeonJournalFrame = nil
-end)
+-- The Forever Dungeon Journal's skin has no hook any more (the old test here held the colours
+-- through a hook on SetBackdropColor): its tests stand with the hookless window skins below
+-- ("journal skin: ...").
 
 test("questie: tracker backdrop in Borometer colour, Questie's alpha kept", function()
     local base = CreateFrame("Frame")
@@ -15817,6 +15797,141 @@ test("popup skin: a reused dialog stays right - what Blizzard sets per show is p
         PP.Paint = paint
         bzW(fx.bg).CreateTexture = tex
         bzClean("popup skin reuse")
+    end)
+end)
+
+-- ForeverDungeonJournal, a third-party addon (Skins/ForeverDungeonJournal.lua, 02.12.2026) ----------
+local journalFx
+local function journalPieces(fx, f, where)
+    for _, key in ipairs(fx.pieces) do assert(bzW(f[key]).alpha == 0, where .. ": backdrop piece " .. key .. " invisible") end
+end
+test("journal skin: nothing happens without the addon; the window built on its first open gets card, wells, choice, tiles, tabs, scroll bar; nothing written, no hook", function()
+    local FJ, T, CS = ns.ForeverJournalSkin, ns.Theme, ns.CharacterSkin
+    local skin = ns.Skin._byName("ForeverDungeonJournal")
+    assert(skin and skin.addon == "ForeverDungeonJournal" and ns.Skin:IsEnabled("ForeverDungeonJournal"), "registered for the addon, on by default")
+    local label = ns.SkinLabels.skins.ForeverDungeonJournal
+    assert(label[1] == "Dungeon Journal (Forever)" and label[2] == "Addons", "own switch under Addons")
+    -- Without the addon: the skin's function never ran, clicks find nothing, a paint is no error.
+    local paints, paint = 0, FJ.Paint
+    FJ.Paint = function(...) paints = paints + 1 return paint(...) end
+    S.fire("GLOBAL_MOUSE_DOWN")
+    S.fire("GLOBAL_MOUSE_UP")
+    S.runTimers(true)
+    assert(not FJ.IsOn() and paints == 0 and not FJ.watch.open, "without the addon nothing listens and nothing paints")
+    paint()
+    assert(not FJ.IsOn(), "a paint without the window does nothing")
+    -- The addon loads; its window does not exist before the first open.
+    skin.fn()
+    assert(not FJ.IsOn(), "loaded, window not built: waits")
+    journalFx = S.foreverJournal(npcMk)
+    local fx = journalFx
+    withGlobals(fx.globals, function()
+        S.fire("GLOBAL_MOUSE_UP")  -- the click on the minimap button that built the window
+        S.runTimers(true)
+        assert(FJ.IsOn() and CS.ProbeOf(fx.win).parent == fx.win, "adopted after the click; the signal is BoroUI's own child")
+        assert(paints == 0, "not shown yet: nothing painted")
+        npcShow(fx.win, true)
+        assert(paints == 1, "painted when the addon shows its window")
+        -- The window: the addon's backdrop invisible, BoroUI's card on its own frame.
+        local o = FJ.Card(fx.win)
+        assert(o and o.frame.parent == fx.win and o.plate.owner == o.frame, "card on BoroUI's own child of the window")
+        journalPieces(fx, fx.win, "window")
+        assert(bzW(fx.title).font[1] == T.display, "title in Anton")
+        assert(bzW(fx.topLine).vcolor[1] == T.color.hairStrong[1] and bzW(fx.band).vcolor == nil, "the gold line is a hairline; wide art stays")
+        -- Panels and menus.
+        local home, menu = FJ.State(fx.home), FJ.State(fx.menu)
+        assert(home.plate.owner == fx.home and not home.opaque, "a panel is a well on the addon's frame")
+        journalPieces(fx, fx.home, "panel")
+        assert(menu.opaque and menu.plate.fill.gradient[3].a == 1, "a menu (opaque in the addon) is opaque here")
+        assert(bzW(fx.option:GetHighlightTexture()).texture == T.bar, "menu entry: hover wash instead of the blue bar")
+        local ht = bzW(fx.homeTitle)
+        assert(ht.font[1] == T.display and ht.font[2] == 20 and ht.tc[1] == T.color.text[1], "a head: BoroUI's face at the addon's size, gold becomes text ink")
+        -- The choice is the addon's: read from its backdrop colours.
+        local a, h = FJ.State(fx.alliance), FJ.State(fx.horde)
+        assert(a.on and a.plate.ring[1].vcolor[1] == T.color.gold[1], "the chosen button carries the gold ring")
+        assert(not h.on and h.plate.ring[1].vcolor[1] == T.color.ctlEdge[1], "the other one stays quiet")
+        journalPieces(fx, fx.alliance, "button")
+        assert(not FJ.State(fx.language).on and bzW(fx.languageText).tc[1] == T.color.text[1], "selector quiet, its label in text ink")
+        -- A dungeon card: picture stays, dark frame with hairline, numbers in gold.
+        local c = fx.card1
+        local s = FJ.State(c.frame)
+        assert(s.tile and s.plate.owner == c.frame and s.plate.lit, "tile: plate with the light edge on the card")
+        assert(s.plate.ring[1].vcolor[1] == T.color.hairStrong[1], "tile: hairline")
+        assert(bzW(c.art).alpha == nil and bzW(c.art).texture == "home-art" and bzW(c.art).vcolor == nil, "the picture is the addon's")
+        journalPieces(fx, c.frame, "tile")
+        assert(bzW(c.highlight).texture == T.bar, "hover as a wash")
+        assert(bzW(c.title).font[1] == T.bodyBold and bzW(c.title).tc[1] == T.color.text[1], "name of the dungeon in text ink")
+        assert(bzW(c.meta).tc[1] == T.color.gold[1] and bzW(c.counts).tc[1] == T.color.gold[1], "numbers in gold")
+        -- Mode tabs (UIPanelButtons; the addon disables the chosen one).
+        local tb, tq = FJ.State(fx.bosses), FJ.State(fx.quests)
+        assert(tb.on and tb.plate.fill.shown and not tq.on and not tq.plate.fill.shown, "plate on the chosen tab only")
+        assert(bzW(fx.bosses.Left).alpha == 0 and bzW(fx.bosses).disabledFont == T:FontObject("labelBold", "lite"), "red art off, bright ink while chosen")
+        -- Scroll bar, close, grip, search.
+        assert(bzW(fx.trackArt).alpha == 0 and bzW(fx.thumb).texture == T.bar and bzW(fx.thumb).w == 6 and bzW(fx.thumb).alpha == nil,
+            "narrow scroll bar with a flat thumb")
+        assert(bzW(fx.up:GetNormalTexture()).vcolor[1] == T.color.dim[1], "quiet arrows")
+        assert(bzW(fx.close:GetNormalTexture()).alpha == 0, "close without the red art")
+        assert(bzW(fx.grip:GetNormalTexture()).vcolor[1] == T.color.dim[1] and bzW(fx.grip:GetNormalTexture()).alpha == nil, "the grip stays, in smoke")
+        assert(bzW(fx.search.Center).alpha == 0 and bzW(fx.search).font[1] == T.body, "search as a BoroUI field")
+        for _, f in ipairs({ fx.win, fx.home, fx.alliance, c.frame, fx.close, fx.grip, fx.scroll, fx.content }) do
+            assert(bzW(f).points == nil and bzW(f).shown ~= false or f == fx.win, "nothing of the addon is moved or hidden")
+        end
+        bzClean("journal skin")
+    end)
+    FJ.Paint = paint
+end)
+
+test("journal skin: the choice follows the addon's colours, cards built later are caught after a click over the window; clicks elsewhere and a closed window cost nothing", function()
+    local FJ, T = ns.ForeverJournalSkin, ns.Theme
+    local fx = journalFx
+    withGlobals(fx.globals, function()
+        S.runTimers(true)
+        local card = FJ.Card(fx.win)
+        local function click()
+            S.fire("GLOBAL_MOUSE_DOWN")
+            S.fire("GLOBAL_MOUSE_UP")
+            S.runTimers(true)
+        end
+        -- The addon paints its colours again (every refresh does): the pieces stay invisible.
+        fx.colors(fx.home, { 0.16, 0.12, 0.07, 0.96 }, { 0.47, 0.34, 0.16, 1 })
+        journalPieces(fx, fx.home, "panel after the addon's refresh")
+        -- The player picks the other faction; the addon swaps the colours and builds one more card.
+        fx.colors(fx.horde, { 0.24, 0.15, 0.28, 0.95 }, { 1, 0.82, 0.25, 1 })
+        fx.colors(fx.alliance, { 0.09, 0.07, 0.05, 0.9 }, { 0.42, 0.30, 0.15, 0.8 })
+        local c2 = fx.card("Wailing Caverns")
+        bzW(fx.bosses).enabled, bzW(fx.quests).enabled = true, false
+        click()  -- a click somewhere else on the screen
+        assert(not FJ.State(fx.horde).on and FJ.State(c2.frame) == nil, "a click outside the window walks nothing")
+        bzW(fx.win).mouseOver = true
+        click()
+        assert(FJ.State(fx.horde).on and not FJ.State(fx.alliance).on, "the choice follows the addon's colours")
+        assert(FJ.State(fx.horde).plate.ring[1].vcolor[1] == T.color.gold[1] and FJ.State(fx.alliance).plate.ring[1].vcolor[1] == T.color.ctlEdge[1],
+            "gold only on the chosen one")
+        local s2 = FJ.State(c2.frame)
+        assert(s2 and s2.tile and bzW(c2.highlight).texture == T.bar and bzW(c2.counts).tc[1] == T.color.gold[1], "the card built later is a tile now")
+        journalPieces(fx, c2.frame, "later tile")
+        assert(FJ.State(fx.quests).on and FJ.State(fx.quests).plate.fill.shown and not FJ.State(fx.bosses).plate.fill.shown, "the tab plate moved with the addon's choice")
+        -- The addon's edit mode marks a card with a blue border: it stays readable as the ring.
+        fx.colors(c2.frame, nil, { 0.34, 0.82, 1, 1 })
+        click()
+        assert(s2.plate.ring[1].vcolor[3] == 1, "a state border of the addon shows as the ring's colour")
+        fx.colors(c2.frame, nil, { 1, 0.82, 0.25, 1 })  -- hover: the addon's gold border
+        click()
+        assert(s2.plate.ring[1].vcolor[1] == T.color.hairStrong[1], "hover gold is not a state: hairline")
+        assert(FJ.Card(fx.win) == card and FJ.State(fx.home).plate == FJ.State(fx.home).plate, "one card, one plate per frame")
+        -- A forbidden frame among the children is passed over.
+        fx.children[#fx.children + 1] = S.forbiddenObject()
+        click()
+        table.remove(fx.children)
+        -- Closed: nothing listens.
+        npcShow(fx.win, false)
+        local paint = FJ.Paint
+        assertSilent(function(count)
+            FJ.Paint = function(...) count() return paint(...) end
+            return function() FJ.Paint = paint end
+        end, "journal skin")
+        bzW(fx.win).mouseOver = false
+        bzClean("journal skin signals")
     end)
 end)
 
