@@ -16174,6 +16174,182 @@ test("gossip keys: own numbers beside Blizzard's rows, digit keys as override bi
     assert(hitOn("windows", "Number the options and choose them with the keys 1 to 9"), "search finds the setting")
 end)
 
+test("train all: button with the total, a question first, one service per answer of the trainer, stops without gold, on close and on Blizzard's question", function()
+    local A, N = ns.TrainAll, ns.Npc
+    local cfg = N.Cfg()
+    assert(cfg.trainAll == true, "on by default")
+    local fx = trainerFx
+    local names = { "GetNumTrainerServices", "GetTrainerServiceInfo", "GetTrainerServiceCost", "BuyTrainerService",
+        "IsTradeskillTrainer", "StaticPopup_Visible", "GetMoney", "print" }
+    local old = {}
+    for _, n in ipairs(names) do old[n] = rawget(_G, n) end
+    local w, bought, said
+    local function world()
+        w = { money = 100000, tradeskill = false, popup = false, services = {
+            { name = "Frostbolt", sub = "Rank 2", kind = "available", cost = 1000 },
+            { name = "Blink", kind = "unavailable", cost = 5000 },
+            { name = "Fireball", sub = "Rank 3", kind = "available", cost = 2500 },
+            { name = "Herbalism", kind = "available", cost = 500, profession = true },
+            { name = "Polymorph", kind = "used", cost = 0 },
+            { name = "Arcane Missiles", kind = "available", cost = 12000 } } }
+        bought, said = {}, {}
+    end
+    world()
+    GetNumTrainerServices = function() return #w.services end
+    GetTrainerServiceInfo = function(i) local s = w.services[i] return s.name, s.kind, 136116, 10, s.sub, 1 end
+    GetTrainerServiceCost = function(i) local s = w.services[i] return s.cost, s.profession or false end
+    BuyTrainerService = function(i) bought[#bought + 1] = w.services[i].name end
+    IsTradeskillTrainer = function() return w.tradeskill end
+    StaticPopup_Visible = function(which) return which == "CONFIRM_PROFESSION" and w.popup or nil end
+    GetMoney = function() return w.money end
+    print = function(_, text) said[#said + 1] = tostring(text) end
+    -- The trainer's answer: the service bought last is learned (or not), the money is gone.
+    local function answer(refused)
+        local name = bought[#bought]
+        for _, s in ipairs(w.services) do
+            if s.name == name and not refused then
+                s.kind = "used"
+                w.money = w.money - s.cost
+            end
+        end
+        S.fire("TRAINER_UPDATE")
+    end
+    local ok, err = pcall(withGlobals, fx.globals, function()
+        local list, total, skipped = A.Scan()
+        assert(#list == 3 and total == 15500 and skipped == 1, "three learnable services, the profession left out: " .. #list .. " / " .. total)
+        assert(A.Start() == false and #bought == 0, "no trainer window: nothing")
+        S.fire("TRAINER_SHOW")
+        S.runTimers(true)
+        local b, line = A.Button()
+        assert(b and b.shown and b.parent == fx.win, "button in the trainer window")
+        assert(b.label.text == "Learn all (1\194\160g 55\194\160s)", "total on the button: " .. tostring(b.label.text))
+        assert(line.shown and line.text == "All: 1\194\160g 55\194\160s" and line.points[#line.points][2] == fx.train, "the sum as a quiet line beside Train")
+        assert(bzW(fx.train).points == nil and bzW(fx.train).w == nil, "Blizzard's Train button is not moved or sized")
+        -- First click: a question, nothing learned.
+        b.scripts.OnClick(b)
+        assert(#bought == 0 and b.armed and b.label.text == "Really learn 3? 1\194\160g 55\194\160s", "first click asks: " .. tostring(b.label.text))
+        -- Second click: the first service, and only that one.
+        b.scripts.OnClick(b)
+        assert(A.IsRunning() and #bought == 1 and bought[1] == "Frostbolt", "second click learns the first service")
+        assert(b.label.text == "Learning … (stop)", "the button stops the run now")
+        S.runTimers(true)
+        assert(#bought == 1, "nothing more before the trainer answered")
+        answer()
+        assert(#bought == 1, "after the answer: throttled, not in the same frame")
+        S.runTimers(true)
+        assert(#bought == 1, "the pause is not a zero timer")
+        S.runTimers()
+        assert(#bought == 2 and bought[2] == "Fireball", "next service after the pause, the list read again")
+        answer()
+        S.runTimers()
+        assert(#bought == 3 and bought[3] == "Arcane Missiles", "third")
+        answer()
+        assert(not A.IsRunning() and #bought == 3, "done; the profession was never bought")
+        assert(said[1] == "Learned: 3 for 1\194\160g 55\194\160s", "sum in chat: " .. tostring(said[1]))
+        S.runTimers()
+        assert(#bought == 3 and not b.shown and not line.shown, "nothing left to learn: button and line hide")
+        S.fire("TRAINER_CLOSED")
+
+        -- Not enough gold for everything: learns what it can pay, then stops.
+        world()
+        w.money = 3600
+        S.fire("TRAINER_SHOW")
+        S.runTimers(true)
+        b, line = A.Button()
+        assert(b.shown and line.text == "Not enough gold", "the line says the gold does not cover everything")
+        b.scripts.OnClick(b)
+        b.scripts.OnClick(b)
+        answer()
+        S.runTimers()
+        answer()
+        S.runTimers()
+        assert(#bought == 2 and not A.IsRunning(), "two paid, the third (1 g 20 s) not tried")
+        assert(said[1] == "Learned: 2 for 35\194\160s (stopped: not enough gold)", "said: " .. tostring(said[1]))
+        S.fire("TRAINER_CLOSED")
+
+        -- The window closes in the middle.
+        world()
+        S.fire("TRAINER_SHOW")
+        S.runTimers(true)
+        b.scripts.OnClick(b)
+        b.scripts.OnClick(b)
+        answer()
+        S.fire("TRAINER_CLOSED")
+        S.runTimers()
+        assert(#bought == 1 and not A.IsRunning(), "closed: nothing more is bought")
+        assert(said[1] == "Learned: 1 for 10\194\160s (stopped: window closed)", "said: " .. tostring(said[1]))
+
+        -- Blizzard asks something (a profession dialog is up): stop.
+        world()
+        S.fire("TRAINER_SHOW")
+        S.runTimers(true)
+        b.scripts.OnClick(b)
+        b.scripts.OnClick(b)
+        w.popup = true
+        answer()
+        S.runTimers()
+        assert(#bought == 1 and not A.IsRunning() and said[1]:find("Blizzard asks"), "Blizzard's dialog stops the run: " .. tostring(said[1]))
+        S.fire("TRAINER_CLOSED")
+
+        -- The trainer refuses (the service is still offered after the answer): no second try.
+        world()
+        S.fire("TRAINER_SHOW")
+        S.runTimers(true)
+        b.scripts.OnClick(b)
+        b.scripts.OnClick(b)
+        answer(true)
+        S.runTimers(true)
+        assert(#bought == 1 and A.IsRunning(), "an update that is not the answer: waiting, never bought a second time")
+        S.runTimers()
+        assert(#bought == 1 and not A.IsRunning() and said[1] == "Learned: 0 for 0\194\160c (stopped: no answer from the trainer)", "refused: " .. tostring(said[1]))
+        S.fire("TRAINER_CLOSED")
+
+        -- No answer at all: the run ends by itself.
+        world()
+        S.fire("TRAINER_SHOW")
+        S.runTimers(true)
+        b.scripts.OnClick(b)
+        b.scripts.OnClick(b)
+        S.runTimers()
+        assert(#bought == 1 and not A.IsRunning() and said[1]:find("no answer"), "timeout: " .. tostring(said[1]))
+        S.fire("TRAINER_CLOSED")
+
+        -- The question is called off by leaving the button or by the window closing; a click during a run stops it.
+        world()
+        S.fire("TRAINER_SHOW")
+        S.runTimers(true)
+        b.scripts.OnClick(b)
+        S.fireHooks(b, "OnLeave")
+        assert(not b.armed and b.label.text:find("Learn all %("), "leaving the button calls the question off; the sum is back")
+        b.scripts.OnClick(b)
+        b.scripts.OnClick(b)
+        b.scripts.OnClick(b)
+        assert(not A.IsRunning() and #bought == 1 and said[1]:find("stopped"), "a click during the run stops it")
+        S.fire("TRAINER_CLOSED")
+
+        -- Profession trainers and the switch.
+        world()
+        w.tradeskill = true
+        S.fire("TRAINER_SHOW")
+        S.runTimers(true)
+        assert(not b.shown and A.Start() == false, "profession trainer: no button, no run")
+        w.tradeskill = false
+        cfg.trainAll = false
+        A.Paint()
+        assert(not b.shown, "setting off: no button")
+        cfg.trainAll = true
+        A.Paint()
+        assert(b.shown, "back")
+        S.fire("TRAINER_CLOSED")
+        assert(not b.shown, "hidden with the window")
+        bzClean("train all")
+    end)
+    for _, n in ipairs(names) do _G[n] = old[n] end
+    cfg.trainAll = true
+    if not ok then error(err, 0) end
+    assert(hitOn("windows", "“Learn all” button with the total cost at class trainers"), "search finds the setting")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

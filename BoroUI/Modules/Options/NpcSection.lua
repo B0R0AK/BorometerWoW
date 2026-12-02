@@ -40,8 +40,18 @@ local function gossip(s, f)
         .. "Tasten bei der Aktionsleiste.")
 end
 
+local function trainer(s, f)
+    s.section("Lehrer", "Alles Lernbare auf einmal lernen")
+    s.check("Knopf „Alles lernen“ mit den Gesamtkosten beim Klassenlehrer", get("trainAll"), set("trainAll"),
+        function() ns.TrainAll.Paint() end)
+    s.note("Der erste Klick fragt nach, der zweite lernt eines nach dem anderen und nennt die Summe im Chat. Reicht das "
+        .. "Gold nicht mehr oder schließt das Fenster, hört es auf. Berufe bleiben bei Blizzards Knopf „Lernen“ mit "
+        .. "seiner Rückfrage; bei Berufslehrern gibt es den Knopf nicht.")
+end
+
 function O.Build(s, f)
     merchant(s, f)
+    trainer(s, f)
     loot(s, f)
     gossip(s, f)
 end
