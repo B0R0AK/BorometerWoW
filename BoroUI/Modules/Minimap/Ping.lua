@@ -87,20 +87,23 @@ function P.OnPing(unit)
     anim:Play()
 end
 
+-- The global RegisterEventCallback is protected for addons ("AddOn 'BoroUI' tried to call the
+-- protected function 'reg()'", reported 02.12.2026, at every login): never called. The event is
+-- asked for the ordinary way, and only while the setting is on (off by default); whether the
+-- client delivers it to addons then, only the game shows - if not, the line simply stays empty.
 local registered = false
-function P.Start()
-    if registered then return end
+local function listen()
+    if registered or cfg().pingName ~= true then return end
     registered = true
-    local reg = rawget(_G, "RegisterEventCallback")
-    if type(reg) == "function" then
-        reg("MINIMAP_PING", function(_, unit) P.OnPing(unit) end)
-    else
-        ns.Events:Register("MINIMAP_PING", P, function(_, _, unit) P.OnPing(unit) end)
-    end
+    ns.Events:Register("MINIMAP_PING", P, function(_, _, unit) P.OnPing(unit) end)
 end
+function P.Start() listen() end
 
 function P.Apply()
-    if cfg().pingName == true then build() end
+    if cfg().pingName == true then
+        listen()
+        build()
+    end
     P.Layout()
 end
 

@@ -695,3 +695,4 @@
 - Neue Seite „Abklingzeiten“ (unter Boroframes) mit den Bereichen Symbole, Buff-Balken und Swingtimer, dazu Kacheln für den Edit Mode und Blizzards Abklingzeiten-Einstellungen. Beide Skins haben einen eigenen Schalter unter „Fenster und Skins“; Ausschalten wirkt nach /reload. Noch nicht im Spiel geprüft.
 - Unter der Haube: BoroUI setzt an Cooldown Manager und Swingtimer keine Haken und Skripte, schreibt nichts in ihre Tabellen und liest keine Abklingzeiten; Ort und Größe bleiben Blizzards. Die Meter-Einstellungen und die des Swingtimers teilen sich jetzt einen Baustein. Noch nicht im Spiel geprüft.
 
+- Behoben: Fehlermeldung bei jedem Login („AddOn BoroUI tried to call the protected function reg()“). Die Anzeige „wer hat gepingt“ hat sich über eine Funktion angemeldet, die Addons nicht aufrufen dürfen; sie wird nicht mehr benutzt, und angemeldet wird nur noch, wenn die Einstellung an ist. Noch nicht im Spiel geprüft.

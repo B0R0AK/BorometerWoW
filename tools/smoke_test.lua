@@ -11531,14 +11531,16 @@ end)
 
 test("minimap paket 3, 2: who pinged, a quiet line with the name, secret names unchanged", function()
     local o, P = ns.Config:Get("minimap"), ns.MinimapPing
-    assert(S.eventCallbacks.MINIMAP_PING and #S.eventCallbacks.MINIMAP_PING == 1, "one callback, like Blizzard's minimap")
+    -- The protected global RegisterEventCallback is never called (reported 02.12.2026:
+    -- "tried to call the protected function 'reg()'"); the event comes the ordinary way.
+    assert(not S.eventCallbacks.MINIMAP_PING, "no call of the protected RegisterEventCallback")
     -- Off by default: nothing is built or shown.
     assert(o.pingName == false and o.pingOwn == true, "defaults")
-    S.fireCallback("MINIMAP_PING", "party1", 0.1, 0.2)
+    S.fire("MINIMAP_PING", "party1", 0.1, 0.2)
     o.pingName = true
     ns:GetModule("Minimap"):Apply()
     -- A party member: UnitName gives a secret here (stub); it goes to the font string unchanged.
-    S.fireCallback("MINIMAP_PING", "party1", 0.1, 0.2)
+    S.fire("MINIMAP_PING", "party1", 0.1, 0.2)
     local function line()
         for _, f in ipairs(S.frames) do
             if ns.MinimapPins.own[f] and f.parent == Minimap and f.alpha == 0 then
@@ -11556,20 +11558,20 @@ test("minimap paket 3, 2: who pinged, a quiet line with the name, secret names u
     -- A secret unit token: never compared (the stub's UnitIsUnit raises on a secret), name shown.
     o.pingOwn = false
     text.text = nil
-    S.fireCallback("MINIMAP_PING", S.secret("unit", "string"), S.secret("y"), S.secret("x"))
+    S.fire("MINIMAP_PING", S.secret("unit", "string"), S.secret("y"), S.secret("x"))
     assert(issecretvalue(text.text), "secret unit: the name shows, nothing compared")
     -- Own ping with a plain token: left out only when asked.
     text.text = nil
-    S.fireCallback("MINIMAP_PING", "player", 0, 0)
+    S.fire("MINIMAP_PING", "player", 0, 0)
     assert(text.text == nil, "own ping left out")
     o.pingOwn = true
-    S.fireCallback("MINIMAP_PING", "player", 0, 0)
+    S.fire("MINIMAP_PING", "player", 0, 0)
     assert(text.text == "Tester", "own ping shown")
     assert(P.Own("player") and not P.Own(S.secret("u", "string")) and not P.Own("party2"), "own only for plain tokens")
     -- Off again: pings change nothing.
     o.pingName = false
     text.text = nil
-    S.fireCallback("MINIMAP_PING", "party1", 0, 0)
+    S.fire("MINIMAP_PING", "party1", 0, 0)
     assert(text.text == nil, "off")
     -- Above the coordinates when they show.
     o.coords = true
