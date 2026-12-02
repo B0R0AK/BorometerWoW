@@ -19,7 +19,7 @@ local WINDOWS = {
     -- GossipFrame has its own skin without hooks: Skins/Gossip.lua.
     { "QuestFrame", UIPANELS },
     -- QuestLogPopupDetailFrame has its own skin without hooks: Skins/QuestLogDetails.lua.
-    { "TradeFrame", UIPANELS },
+    -- TradeFrame has its own skin without hooks: Skins/Trade.lua.
     -- BankFrame has its own skin without hooks: Skins/Bank.lua.
     { "DressUpFrame", UIPANELS },
     { "ItemTextFrame", UIPANELS },
@@ -91,23 +91,4 @@ Skin:Register("GameMenuFrame", "Blizzard_GameMenu", function()
     styleButtons(menu)
 end)
 
--- Dialogs: StaticPopup1..4 share StaticPopupBaseTemplate (BG, Top, Bottom art).
-Skin:Register("StaticPopups", "Blizzard_StaticPopup_Game", function()
-    for i = 1, 4 do
-        local popup = _G["StaticPopup" .. i]
-        if Skin.IsWidget(popup) then
-            Skin.Window(popup, { noTitle = true, hide = { "BG", "Top", "Bottom" } })
-            -- Its buttons (StaticPopupButtonTemplate: red dialog-box textures, no Left/Middle/Right,
-            -- so the walk did not know them; wish 30.11.2026) become Borometer buttons.
-            local box = popup.ButtonContainer
-            for _, b in ipairs(Skin.IsWidget(box) and type(box.Buttons) == "table" and box.Buttons or {}) do
-                if Skin.IsWidget(b) then Skin.Button(b) end
-            end
-            if Skin.IsWidget(popup.ExtraButton) then Skin.Button(popup.ExtraButton) end
-            for j = 1, 4 do
-                local b = _G["StaticPopup" .. i .. "Button" .. j]
-                if Skin.IsWidget(b) then Skin.Button(b) end
-            end
-        end
-    end
-end)
+-- The dialogs StaticPopup1..4 have their own skin without hooks: Skins/Popups.lua.

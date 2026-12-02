@@ -2101,6 +2101,264 @@ function S.foreverBank(mk)
     return fx
 end
 
+-- An object the client forbids (TradePlayerInputMoneyFrame): only IsForbidden answers, every
+-- other access raises as in the game.
+function S.forbiddenObject()
+    return setmetatable({}, { __index = function(_, k)
+        if k == "IsForbidden" then return function() return true end end
+        error("Attempt to access forbidden object from code tainted by an AddOn", 2)
+    end, __newindex = function() error("Attempt to access forbidden object from code tainted by an AddOn", 2) end })
+end
+
+-- The trade window (Mainline/TradeFrame.xml, which WoW Forever loads): seven places per side, the
+-- four accept highlights Blizzard shows and hides, the recipient's art, names, buttons and the
+-- forbidden money input.
+function S.foreverTrade(mk)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, kit = k, player = {}, recipient = {}, highlights = {}, quiet = {} }
+    local function place(name, enchant)
+        local slot, nameFrame = mk.tex(), k.g(name .. "NameFrame", mk.tex())
+        local label = k.g(name .. "Name", k.text("Linen Cloth", 0.12, 1, 0))  -- quality colour, Blizzard's
+        local glow = mk.tex()
+        local button = k.g(name .. "ItemButton", mk.button("ItemButton", { icon = mk.tex(), IconBorder = mk.tex(),
+            Alert = mk.frame("Frame", { LoopFlipbook = glow }) }, { "Normal", "Highlight" }))
+        local art = { slot, nameFrame, label }
+        local enchantArt
+        if enchant then
+            enchantArt = mk.tex()
+            art[#art + 1] = enchantArt
+        end
+        local f = k.g(name, mk.frame("Frame", { SlotTexture = slot }))
+        mk.art(f, art)
+        return { frame = f, slot = slot, nameFrame = nameFrame, name = label, button = button, glow = glow,
+            enchantArt = enchantArt }
+    end
+    for i = 1, 7 do
+        fx.player[i] = place("TradePlayerItem" .. i, i == 7)
+        fx.recipient[i] = place("TradeRecipientItem" .. i, i == 7)
+    end
+    for _, name in ipairs({ "TradeHighlightPlayer", "TradeHighlightRecipient", "TradeHighlightPlayerEnchant",
+        "TradeHighlightRecipientEnchant" }) do
+        local art = { mk.tex(), mk.tex(), mk.tex() }
+        local f = k.g(name, mk.frame("Frame"))
+        mk.art(f, art)
+        mk.w(f).shown = false
+        fx.highlights[name] = { frame = f, art = art }
+    end
+    for _, name in ipairs({ "TradePlayerItemsInset", "TradeRecipientItemsInset", "TradePlayerEnchantInset",
+        "TradeRecipientEnchantInset", "TradePlayerInputMoneyInset", "TradeRecipientMoneyInset", "TradeRecipientMoneyBg" }) do
+        local edge = mk.tex()
+        local f = k.g(name, mk.frame("Frame", { NineSlice = mk.frame("Frame"), Bg = mk.tex() }))
+        mk.art(f, { edge })
+        fx.quiet[name] = { frame = f, edge = edge }
+    end
+    fx.playerName = k.g("TradeFramePlayerNameText", k.text("Bor Oak", 1, 0.82, 0))
+    fx.recipientName = k.g("TradeFrameRecipientNameText", k.text("Yawan Bak", 1, 0.82, 0))
+    fx.playerEnchant = k.g("TradeFramePlayerEnchantText", k.text("Will not be traded"))
+    fx.recipientEnchant = k.g("TradeFrameRecipientEnchantText", k.text("Will not be traded"))
+    fx.moneyInput = k.g("TradePlayerInputMoneyFrame", S.forbiddenObject())
+    fx.moneyBoxes = {}
+    for _, coin in ipairs({ "Gold", "Silver", "Copper" }) do
+        fx.moneyBoxes[coin] = k.g("TradePlayerInputMoneyFrame" .. coin, S.forbiddenObject())
+    end
+    fx.recipientMoney = k.g("TradeRecipientMoneyFrame", mk.frame("Frame"))
+    fx.trade = k.panelButton("Trade")
+    k.g("TradeFrameTradeButton", fx.trade)
+    fx.cancel = k.g("TradeFrameCancelButton", (k.panelButton("Cancel")))
+    for _, b in ipairs({ fx.trade, fx.cancel }) do
+        local w = mk.w(b)
+        function w:SetNormalFontObject(o) self.normalFont = o end
+    end
+    fx.portrait, fx.portraitFrame = mk.tex(), mk.tex()
+    fx.overlay = mk.frame("Frame", { portrait = fx.portrait, portraitFrame = fx.portraitFrame })
+    fx.recipientBg, fx.recipientBorder, fx.recipientCorner = mk.tex(), mk.tex(), mk.tex()
+    fx.win, fx.art = k.window({ RecipientOverlay = fx.overlay }, { fx.recipientBg, fx.recipientBorder, fx.recipientCorner })
+    k.g("TradeFrame", fx.win)
+    fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
+    return fx
+end
+
+-- One of the four reused dialogs (GameDialog.xml, StaticPopupTemplate): a ResizeLayoutFrame.
+-- `fx.made` counts regions an addon creates on the dialog itself or on its layout children
+-- ButtonContainer and ItemFrame (Blizzard's Layout would measure them).
+-- fx.show(info) does what Blizzard's Init does per show: SubText's font object, the close
+-- button's atlases, the item name's colour, buttons shown and enabled.
+function S.foreverPopup(mk, index)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, kit = k, buttons = {}, made = 0 }
+    local function layoutFrame(f)
+        local w = mk.w(f)
+        local tex, fs = w.CreateTexture, w.CreateFontString
+        function w:CreateTexture(...) fx.made = fx.made + 1 return tex(self, ...) end
+        function w:CreateFontString(...) fx.made = fx.made + 1 return fs(self, ...) end
+        return f
+    end
+    local function button()
+        local b = mk.button("Button", { Flash = mk.tex(), Text = k.text("Accept") }, { "Normal", "Pushed", "Disabled", "Highlight" })
+        local w = mk.w(b)
+        function w:SetNormalFontObject(o) self.normalFont = o end
+        function w:SetDisabledFontObject(o) self.disabledFont = o end
+        return b
+    end
+    for i = 1, 4 do fx.buttons[i] = button() end
+    fx.extra = button()
+    fx.container = layoutFrame(mk.frame("Frame", { Buttons = fx.buttons, Button1 = fx.buttons[1], Button2 = fx.buttons[2],
+        Button3 = fx.buttons[3], Button4 = fx.buttons[4] }))
+    fx.top, fx.bottom = mk.tex(), mk.tex()
+    fx.bg = mk.frame("Frame", { Top = fx.top, Bottom = fx.bottom })
+    fx.text, fx.confirm, fx.sub = k.text("Are you sure you want to accept this trade?"), k.text(""), k.text("")
+    mk.w(fx.text).font = { "Fonts\\FRIZQT__.TTF", 12, "" }
+    fx.instructions = k.text("")
+    fx.editNine = mk.frame("Frame")
+    fx.edit = mk.frame("EditBox", { NineSlice = fx.editNine, Instructions = fx.instructions })
+    fx.coins = {}
+    for _, key in ipairs({ "gold", "silver", "copper" }) do
+        fx.coins[key] = mk.frame("EditBox", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex() })
+    end
+    fx.moneyInput = mk.frame("Frame", { gold = fx.coins.gold, silver = fx.coins.silver, copper = fx.coins.copper })
+    fx.money = mk.frame("Frame")
+    fx.itemName, fx.itemNameFrame = k.text("Hearthstone", 1, 1, 1), mk.tex()
+    fx.itemButton = mk.button("ItemButton", { icon = mk.tex(), IconBorder = mk.tex(), Count = k.text("") }, { "Normal" })
+    fx.item = layoutFrame(mk.frame("Frame", { Text = fx.itemName, NameFrame = fx.itemNameFrame, Item = fx.itemButton }))
+    fx.close = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" })
+    fx.dropdown = k.dropdown()
+    fx.alert, fx.separator = mk.tex(), mk.tex()
+    fx.cover, fx.spinner = mk.frame("Frame"), mk.frame("Frame")
+    fx.dialog = layoutFrame(mk.frame("Frame", { BG = fx.bg, Text = fx.text, ConfirmText = fx.confirm, SubText = fx.sub,
+        ButtonContainer = fx.container, ExtraButton = fx.extra, EditBox = fx.edit, MoneyFrame = fx.money,
+        MoneyInputFrame = fx.moneyInput, ItemFrame = fx.item, CloseButton = fx.close, Dropdown = fx.dropdown,
+        AlertIcon = fx.alert, Separator = fx.separator, CoverFrame = fx.cover, Spinner = fx.spinner }))
+    for _, f in ipairs({ fx.dialog, fx.bg }) do mk.w(f).shown = false end
+    k.g("StaticPopup" .. (index or 1), fx.dialog)
+    function fx.show(info)
+        info = info or {}
+        local sub = mk.w(fx.sub)
+        sub.font = { "Fonts\\FRIZQT__.TTF", info.subSize or 10, "" }  -- SetFontObject
+        sub.tc = { 1, 0.82, 0, 1 }
+        fx.close:SetNormalTexture("RedButton-Exit")
+        fx.close:SetPushedTexture("RedButton-exit-pressed")
+        mk.w(fx.itemName).tc = { 0.64, 0.21, 0.93, 1 }
+        for i, b in ipairs(fx.buttons) do
+            mk.w(b).shown = i <= (info.buttons or 2)
+            mk.w(b).enabled = not (i == 1 and info.delay)
+        end
+        mk.w(fx.dialog).shown, mk.w(fx.bg).shown = true, true
+    end
+    function fx.hide() mk.w(fx.dialog).shown, mk.w(fx.bg).shown = false, false end
+    return fx
+end
+
+-- ForeverDungeonJournal's window as its source builds it (1.8.3; structure only): everything is a
+-- frame with BackdropTemplate whose colours the addon sets (fx.colors(f, fill, border) does what
+-- its SetBackdropColor / SetBackdropBorderColor do), dungeon cards are buttons with `.art`,
+-- mode tabs are UIPanelButtons (chosen = disabled), lists are classic scroll frames.
+-- fx.card(name) builds one more card, as the addon does when its home page fills.
+function S.foreverJournal(mk)
+    local k = npcKit(mk)
+    local fx = { kit = k, globals = k.globals, cards = {} }
+    local PIECES = { "Center", "TopEdge", "BottomEdge", "LeftEdge", "RightEdge", "TopLeftCorner", "TopRightCorner",
+        "BottomLeftCorner", "BottomRightCorner" }
+    local function kind(f, name, w, h)
+        local b = mk.w(f)
+        b.w, b.h = w, h
+        function b:IsObjectType(what) return what == name or what == "Frame" end
+        function b:GetSize() return self.w, self.h end
+        return f
+    end
+    local function kids(f, list)
+        mk.w(f).GetChildren = function() return unpack(list) end
+        return f
+    end
+    local function sized(t, w, h)
+        local b = mk.w(t)
+        b.w, b.h = w, h
+        function b:GetSize() return self.w, self.h end
+        return t
+    end
+    local function label(text, r, g, b, size)
+        local t = k.text(text, r, g, b)
+        mk.w(t).font = { "Fonts\\FRIZQT__.TTF", size or 12, "" }
+        return t
+    end
+    function fx.colors(f, fill, border)
+        local b = mk.w(f)
+        if fill then b.fillColor = fill end
+        if border then b.borderColor = border end
+        -- Blizzard's backdrop code: vertex colours on the pieces, never their alpha.
+        if fill then f.Center:SetVertexColor(fill[1], fill[2], fill[3], fill[4]) end
+    end
+    local function backdrop(what, keys, fill, border, pre, w, h)
+        keys = keys or {}
+        for _, key in ipairs(PIECES) do keys[key] = mk.tex() end
+        local f = what == "Button" and mk.button("Button", keys, pre) or mk.frame(what, keys)
+        kind(f, what, w or 300, h or 200)
+        local b = mk.w(f)
+        b.fillColor, b.borderColor = fill, border or { 0.48, 0.40, 0.27, 1 }
+        function b:GetBackdropColor() return unpack(self.fillColor) end
+        function b:GetBackdropBorderColor() return unpack(self.borderColor) end
+        return f
+    end
+    fx.pieces = PIECES
+    function fx.card(name)
+        local c = { art = mk.tex(), shade = mk.tex(), highlight = mk.tex(), title = label(name, 1, 0.88, 0.24, 16),
+            meta = label("LV 13-20", 1, 0.95, 0.82, 10), counts = label("3 quests", 0.97, 0.89, 0.54, 12) }
+        mk.w(c.art).texture = "home-art"
+        c.badge = kind(mk.button("Button"), "Button", 80, 20)
+        mk.art(c.badge, { c.counts })
+        c.frame = backdrop("Button", { art = c.art, fullShade = c.shade, highlight = c.highlight, title = c.title },
+            { 0.02, 0.02, 0.02, 0.45 }, { 0.34, 0.34, 0.34, 1 }, nil, 380, 150)
+        mk.art(c.frame, { c.art, c.shade, c.highlight, c.title, c.meta })
+        kids(c.frame, { c.badge })
+        fx.cards[#fx.cards + 1] = c.frame
+        return c
+    end
+    -- Head: search, close, size grip, language selector with its menu.
+    fx.search = backdrop("EditBox", nil, { 0.05, 0.05, 0.05, 0.9 })
+    fx.close = kind(mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" }), "Button", 32, 32)
+    mk.w(fx.close:GetNormalTexture()).atlas = "RedButton-Exit"
+    fx.grip = kind(mk.button("Button", nil, { "Normal" }), "Button", 16, 16)
+    fx.languageText = label("English", 1, 0.82, 0.27)
+    fx.language = backdrop("Button", nil, { 0.12, 0.115, 0.105, 0.98 }, nil, { "Highlight" }, 96, 24)
+    mk.art(fx.language, { fx.languageText })
+    fx.optionText = label("Deutsch", 1, 1, 1)
+    fx.option = kind(mk.button("Button", nil, { "Highlight" }), "Button", 90, 18)
+    mk.art(fx.option, { fx.optionText })
+    fx.menu = kids(backdrop("Frame", nil, { 0.055, 0.05, 0.043, 0.99 }, nil, nil, 96, 120), { fx.option })
+    -- Home page: two faction buttons (the chosen one by its colours), the scroll list of cards.
+    fx.alliance = backdrop("Button", { icon = mk.tex() }, { 0.24, 0.15, 0.28, 0.95 }, { 1, 0.82, 0.25, 1 }, nil, 28, 22)
+    fx.horde = backdrop("Button", { icon = mk.tex() }, { 0.09, 0.07, 0.05, 0.9 }, { 0.42, 0.30, 0.15, 0.8 }, nil, 28, 22)
+    fx.homeTitle = label("Browse Dungeons", 1, 0.78, 0.20, 20)
+    fx.thumb, fx.trackArt = mk.tex(), mk.tex()
+    fx.up = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" })
+    fx.down = mk.button("Button", nil, { "Normal", "Pushed", "Disabled", "Highlight" })
+    fx.slider = kind(mk.frame("Slider", { ScrollUpButton = fx.up, ScrollDownButton = fx.down, ThumbTexture = fx.thumb }), "Slider", 16, 400)
+    mk.art(fx.slider, { fx.trackArt, fx.thumb })
+    fx.card1 = fx.card("Ragefire Chasm")
+    fx.content = kids(kind(mk.frame("Frame"), "Frame", 780, 900), fx.cards)
+    fx.scroll = kids(kind(mk.frame("ScrollFrame"), "ScrollFrame", 800, 480), { fx.slider, fx.content })
+    fx.home = kids(backdrop("Frame", nil, { 0.16, 0.12, 0.07, 0.96 }, { 0.47, 0.34, 0.16, 1 }, nil, 814, 520),
+        { fx.alliance, fx.horde, fx.scroll })
+    mk.art(fx.home, { fx.homeTitle })
+    -- Mode tabs of a dungeon page: UIPanelButtons, the chosen one disabled.
+    fx.bosses, fx.quests = (k.panelButton("Bosses")), (k.panelButton("Quests"))
+    for _, tab in ipairs({ fx.bosses, fx.quests }) do
+        kind(tab, "Button", 96, 22)
+        local b = mk.w(tab)
+        function b:SetDisabledFontObject(o) self.disabledFont = o end
+    end
+    mk.w(fx.bosses).enabled = false
+    fx.title = label("Dungeon Journal", 0.96, 0.79, 0.25, 16)
+    fx.band, fx.topLine = sized(mk.tex(), 826, 34), sized(mk.tex(), 826, 1)
+    fx.children = { fx.search, fx.close, fx.grip, fx.language, fx.menu, fx.home, fx.bosses, fx.quests }
+    fx.win = kids(backdrop("Frame", { mainTitle = fx.title, homePanel = fx.home, bossesTab = fx.bosses, questsTab = fx.quests },
+        { 0.045, 0.042, 0.037, 0.99 }, nil, nil, 850, 590), fx.children)
+    mk.art(fx.win, { fx.band, fx.topLine, fx.title })
+    for _, b in ipairs({ fx.close, fx.grip }) do mk.w(b).parent = fx.win end
+    mk.w(fx.win).shown = false
+    k.g("ForeverDungeonJournalFrame", fx.win)
+    return fx
+end
+
 function S.foreverTrainer(mk)
     local k = npcKit(mk)
     local fx = { globals = k.globals, kit = k, rows = {} }
