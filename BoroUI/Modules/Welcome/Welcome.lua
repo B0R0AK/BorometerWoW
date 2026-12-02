@@ -18,6 +18,25 @@ local C = Theme.color
 local PARTY_STACK = { width = 170, health = 42, power = 4, layout = "tile", showName = true, showHealth = true,
     showLevel = false }
 
+-- Slim layout of tank and damage (02.12.2026, from the template pictures): 200 wide player and
+-- target of about 38 high (flat, dark), target mirrored (name right), tiles for the group, bosses 220.
+local FRAMES_SLIM = {
+    player = { width = 200, health = 28, power = 4 },
+    target = { width = 200, health = 28, power = 4, layout = "reverse" },
+    focus = { width = 200, health = 22, power = 4 },
+    party = PARTY_STACK,
+    boss = { width = 220, health = 22, power = 4, layout = "reverse" },
+}
+-- Bottom middle: three small bars of 12 and the XP bar under them, as wide as the bars (12 x 28 + 11 x 2).
+local SLIM_XP = { width = 358, height = 12 }
+local SLIM_BARS = { bars = { { size = 28, spacing = 2 }, { size = 28, spacing = 2 }, { size = 28, spacing = 2 },
+    {}, {}, {}, {}, {}, { size = 26, spacing = 2 } } }
+-- Player buffs left of the minimap, debuffs small under the player frame.
+local SLIM_AURAS = {
+    buffs = { size = 26, perRow = 10, spacing = 3, rowSpacing = 14, max = 20 },
+    debuffs = { size = 24, perRow = 6, spacing = 3, rowSpacing = 14, max = 12, growX = "right" },
+}
+
 -- Role settings, merged into an empty profile (sections as in Config:Register).
 W.PRESETS = {
     healer = {
@@ -53,70 +72,88 @@ W.PRESETS = {
     dps = {
         name = "Schaden",
         title = "Schaden",
-        text = "Großes Zielfenster mit deinen Debuffs und seiner Zauberleiste, schlanke Gruppenliste, Fokus für Unterbrechungen.",
+        text = "Schlankes Spieler- und Zielfenster, deine Debuffs am Ziel und seine Zauberleiste, gestapelte Gruppenkacheln, Fokus für Unterbrechungen, Bossfenster rechts oben.",
         role = "DAMAGER",
-        points = { "Großes Zielfenster", "Deine Debuffs am Ziel", "Zauberleisten für Ziel und Fokus",
-            "Schlanke Gruppenliste" },
+        points = { "Schlankes Spieler- und Zielfenster", "Deine Debuffs am Ziel", "Zauberleisten für Ziel und Fokus",
+            "Gruppe als gestapelte Kacheln" },
+        -- Values from the three template pictures (02.12.2026): 200 wide, 38 high player and target
+        -- under the character, group tiles top left, bosses top right, three small bars at the bottom.
         data = {
-            ownframes = { partyStyle = "tiles", partyDir = "vertical", partyPerRow = 5, partyGap = 4, threat = true,
-                auras = { target = true, focus = true, size = 26, perRow = 8, max = 16, onlyMine = true },
-                cast = { player = true, target = true, focus = true, height = 18 },
-                frames = { player = { width = 230, health = 26 }, target = { width = 270, health = 32 },
-                    focus = { width = 200, health = 22 }, party = PARTY_STACK } },
+            ownframes = { style = "flat", partyStyle = "tiles", partyDir = "vertical", partyPerRow = 5, partyGap = 4,
+                threat = true, boss = true, groupGap = 4,
+                auras = { target = true, focus = true, size = 22, onlyMine = true },
+                cast = { player = true, target = true, focus = true, boss = true, height = 14,
+                    place = { player = { side = "above", width = 200 }, target = { width = 200 },
+                        focus = { width = 200 }, boss = { width = 220, gap = 2 } } },
+                frames = FRAMES_SLIM },
             dispelglow = { enabled = true, mode = "mine", area = "health" },
             groupdebuffs = { enabled = true, size = 22, max = 4, side = "right", mode = "dispellable" },
             groupbuffs = { enabled = true, size = 14, max = 5, side = "inside", onlyMine = false },
             meter = { corner = true },  -- Blizzard's meter above the micro menu (without Details)
-            -- Layout wish 01.12.2026 (same for tank and damage): player and target left and right of
-            -- the middle just below the character, the group left above them, micro menu and bags in
-            -- the bottom right corner with Details above.
-            movers = {
-                Unit_player = { "CENTER", "CENTER", -259, -147, 2 },
-                Unit_target = { "CENTER", "CENTER", 279, -147, 2 },
-                Unit_tot = { "CENTER", "CENTER", 490, -147, 2 },
-                Unit_focus = { "CENTER", "CENTER", 279, -60, 2 },
-                Unit_pet = { "CENTER", "CENTER", -259, -195, 2 },
-                Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56, 2 },  -- above the bag bar
-                Holder_bagbar = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8, 2 },
-                ActionBar9 = { "BOTTOMLEFT", "BOTTOM", -250, 172, 2 },  -- stance bar on the bars
-                Unit_party = { "TOPRIGHT", "CENTER", -360, 240, 2 },  -- left above the player
-            },
+            minimap = { mapSize = 160 }, xpbar = SLIM_XP, playerauras = SLIM_AURAS, actionbars = SLIM_BARS,
+            movers = {},  -- filled from W.PLACES at the choice (resolution)
         },
     },
     tank = {
         name = "Tank",
         title = "Tank",
-        text = "Bedrohung an allen Fenstern, großes Spieler- und Zielfenster, alle Debuffs am Ziel sichtbar, Bossfenster für mehrere Gegner.",
+        text = "Bedrohung an allen Fenstern, schlankes Spieler- und Zielfenster, alle Debuffs am Ziel sichtbar, Bossfenster für mehrere Gegner.",
         role = "TANK",
-        points = { "Bedrohung an allen Fenstern", "Große Spieler- und Zielfenster", "Alle Debuffs am Ziel",
+        points = { "Bedrohung an allen Fenstern", "Schlanke Spieler- und Zielfenster", "Alle Debuffs am Ziel",
             "Bossfenster für mehrere Gegner" },
         data = {
-            ownframes = { partyStyle = "tiles", partyDir = "vertical", partyPerRow = 5, partyGap = 4, threat = true,
-                boss = true, healPrediction = true, groupGap = 6,
-                auras = { target = true, focus = true, size = 24, perRow = 10, max = 20, onlyMine = false },
-                cast = { player = true, target = true, focus = true, height = 16 },
-                frames = { player = { width = 250, health = 32 }, target = { width = 250, health = 32 },
-                    boss = { width = 190, health = 24 }, party = PARTY_STACK } },
+            ownframes = { style = "flat", partyStyle = "tiles", partyDir = "vertical", partyPerRow = 5, partyGap = 4,
+                threat = true, boss = true, healPrediction = true, groupGap = 4,
+                auras = { target = true, focus = true, size = 22, onlyMine = false },
+                cast = { player = true, target = true, focus = true, boss = true, height = 14,
+                    place = { player = { side = "above", width = 200 }, target = { width = 200 },
+                        focus = { width = 200 }, boss = { width = 220, gap = 2 } } },
+                frames = FRAMES_SLIM },
             dispelglow = { enabled = true, mode = "mine", area = "health" },
             groupdebuffs = { enabled = true, size = 22, max = 4, side = "right", mode = "all" },
             groupbuffs = { enabled = true, size = 14, max = 5, side = "inside", onlyMine = false },
             meter = { corner = true },
-            -- Layout as damage (wish 01.12.2026), bosses right of the target.
-            movers = {
-                Unit_player = { "CENTER", "CENTER", -269, -147, 2 },
-                Unit_target = { "CENTER", "CENTER", 269, -147, 2 },
-                Unit_tot = { "CENTER", "CENTER", 480, -147, 2 },
-                Unit_focus = { "CENTER", "CENTER", 269, -55, 2 },
-                Unit_pet = { "CENTER", "CENTER", -269, -200, 2 },
-                Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56, 2 },  -- above the bag bar
-                Holder_bagbar = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8, 2 },
-                ActionBar9 = { "BOTTOMLEFT", "BOTTOM", -250, 172, 2 },  -- stance bar on the bars
-                Unit_boss = { "RIGHT", "RIGHT", -300, 140, 2 },
-                Unit_party = { "TOPRIGHT", "CENTER", -360, 240, 2 },  -- left above the player
-            },
+            minimap = { mapSize = 160 }, xpbar = SLIM_XP, playerauras = SLIM_AURAS, actionbars = SLIM_BARS,
+            movers = {},
         },
     },
 }
+-- Places of tank and damage as a spec { point, relPoint, x, y, fy }: x and y in UI units from the
+-- anchor (the middle for player, target, group and bars, the edges for minimap, buffs, boss and
+-- chat), fy a part of the UIParent height added to y. Resolved at the choice with the size of
+-- UIParent then (resolution and UI scale), so 3840x1600, 2560x1440 and 3840x2160 all fit: the
+-- row of player and target sits 13.6 % of the height under the middle (-147 at 1080), what hangs
+-- on it (auras, pet, focus) keeps its distance. Values from the template pictures, 02.12.2026.
+W.PLACES = {
+    Unit_player = { "CENTER", "CENTER", -240, 0, fy = -0.136 },
+    Unit_target = { "CENTER", "CENTER", 240, 0, fy = -0.136 },
+    Unit_tot = { "CENTER", "CENTER", 431, 0, fy = -0.136 },
+    Unit_focus = { "CENTER", "CENTER", 240, 55, fy = -0.136 },
+    Unit_pet = { "CENTER", "CENTER", -240, -105, fy = -0.136 },
+    PlayerAuras_debuffs = { "TOPLEFT", "CENTER", -340, -24, fy = -0.136 },
+    PlayerAuras_buffs = { "TOPRIGHT", "TOPRIGHT", -190, -16 },
+    Unit_party = { "TOPLEFT", "CENTER", -520, 0, fy = 0.221 },
+    Unit_boss = { "TOPLEFT", "TOPRIGHT", -462, 0, fy = -0.196 },
+    ActionBar1 = { "BOTTOM", "BOTTOM", 0, 30 },
+    ActionBar2 = { "BOTTOM", "BOTTOM", 0, 62 },
+    ActionBar3 = { "BOTTOM", "BOTTOM", 0, 94 },
+    ActionBar9 = { "BOTTOMLEFT", "BOTTOM", -179, 126 },
+    XPBar = { "BOTTOM", "BOTTOM", 0, 6 },
+    Holder_chat = { "BOTTOMLEFT", "BOTTOMLEFT", 8, 8 },
+    Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56 },  -- above the bag bar
+    Holder_bagbar = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8 },
+}
+W.PLACED = { dps = true, tank = true }
+
+-- The movers of a role for a UIParent of w x h units; nil for a role with fixed places (healer).
+function W.Places(role, w, h)
+    if not W.PLACED[role] then return nil end
+    local out = {}
+    for id, p in pairs(W.PLACES) do
+        out[id] = { p[1], p[2], p[3], math.floor(p[4] + (p.fy or 0) * h + 0.5), 2 }
+    end
+    return out
+end
 W.ORDER = { "healer", "dps", "tank" }
 
 local function copy(t)
@@ -126,10 +163,11 @@ local function copy(t)
     return out
 end
 
--- Preset values over a profile, table by table; a place (list of a mover) is replaced whole.
+-- Preset values over a profile, table by table (also lists of tables, like the bars); a place (list
+-- of a mover) is replaced whole.
 local function merge(into, from)
     for k, v in pairs(from) do
-        if type(v) == "table" and v[1] == nil and type(into[k]) == "table" then
+        if type(v) == "table" and (v[1] == nil or type(v[1]) == "table") and type(into[k]) == "table" then
             merge(into[k], v)
         else
             into[k] = copy(v)
@@ -165,12 +203,16 @@ function W.UseRole(role)
     if not p then return false end
     local name = W.ProfileName(role)
     local db = BorometerDB
+    local data = copy(p.data)
+    -- Places from the size of UIParent now (resolution and UI scale), 02.12.2026.
+    local places = W.Places(role, UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080)
+    if places then data.movers = places end
     if not db.profiles[name] then
-        db.profiles[name] = copy(p.data)
+        db.profiles[name] = data
     else
         -- Choosing the base profile again sets the role's settings and places again; settings
         -- the preset does not name stay as the player changed them.
-        merge(db.profiles[name], p.data)
+        merge(db.profiles[name], data)
     end
     local prof = db.profiles[name]
     prof.movers = type(prof.movers) == "table" and prof.movers or {}

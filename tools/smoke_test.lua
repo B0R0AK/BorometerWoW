@@ -4179,8 +4179,79 @@ test("choosing a base profile again puts its frames back on the role's places", 
     prof.meter.corner = false
     prof.meter.fill = 0.3
     W.UseRole("dps")
-    assert(prof.movers.Unit_player[3] == -259, "player back on its place")
+    assert(prof.movers.Unit_player[3] == -240, "player back on its place")
     assert(prof.meter.corner == true and prof.meter.fill == 0.3, "corner again, other settings kept")
+    ns.Config:UseProfile(saved)
+    BorometerDB.profiles[name] = nil
+end)
+
+-- Base profiles tank and damage at three resolutions (02.12.2026): places are resolved from the size of
+-- UIParent; every box lies on the screen and the main elements do not overlap.
+test("base profiles tank/damage: places fit 21:9, 16:9 and 4K without overlap", function()
+    local W = ns.Welcome
+    local known = { Unit_player = 1, Unit_target = 1, Unit_tot = 1, Unit_focus = 1, Unit_pet = 1, Unit_party = 1,
+        Unit_boss = 1, PlayerAuras_buffs = 1, PlayerAuras_debuffs = 1, XPBar = 1, ActionBar1 = 1, ActionBar2 = 1,
+        ActionBar3 = 1, ActionBar9 = 1, Holder_chat = 1, Holder_micromenu = 1, Holder_bagbar = 1 }
+    for id in pairs(W.PLACES) do assert(known[id], "known mover id " .. id) end
+    for _, role in ipairs({ "dps", "tank" }) do
+        local d = W.PRESETS[role].data
+        assert(d.ownframes.style == "flat" and d.ownframes.frames.player.width == 200, role .. ": slim flat frames")
+        assert(d.ownframes.frames.target.layout == "reverse", role .. ": target mirrored")
+        assert(d.minimap.mapSize == 160 and d.xpbar.width == 358, role .. ": minimap and XP bar")
+        assert(d.actionbars.bars[1].size == 28 and d.playerauras.buffs.size == 26, role .. ": bars and auras")
+        assert(d.groupdebuffs.side == "right" and d.groupbuffs.side == "inside", role .. ": group auras")
+    end
+    assert(W.PRESETS.tank.data.groupdebuffs.mode == "all" and W.PRESETS.dps.data.groupdebuffs.mode ~= "all",
+        "tank sees all debuffs")
+    assert(W.Places("healer", 1920, 1080) == nil, "healer keeps its fixed places")
+    -- Sizes (width, height in units) of what hangs on a place, for the overlap check.
+    local SIZE = { Unit_player = { 200, 37 }, Unit_target = { 200, 37 }, Unit_tot = { 170, 27 }, Unit_focus = { 200, 35 },
+        Unit_pet = { 170, 27 }, PlayerAuras_debuffs = { 6 * 27, 62 }, PlayerAuras_buffs = { 10 * 29, 62 },
+        Unit_party = { 170 + 96, 5 * 55 }, Unit_boss = { 220, 5 * 52 }, ActionBar1 = { 358, 28 },
+        ActionBar2 = { 358, 28 }, ActionBar3 = { 358, 28 }, ActionBar9 = { 260, 26 }, XPBar = { 358, 12 } }
+    local function box(p, w, h, size)
+        local function pt(name)
+            local x = name:find("LEFT") and -w / 2 or (name:find("RIGHT") and w / 2 or 0)
+            local y = name:find("TOP") and h / 2 or (name:find("BOTTOM") and -h / 2 or 0)
+            return x, y
+        end
+        local rx, ry = pt(p[2])
+        local x, y = rx + p[3], ry + p[4]  -- the frame's own anchor point on screen (middle origin, y up)
+        local sw, sh = size[1], size[2]
+        local l = p[1]:find("LEFT") and x or (p[1]:find("RIGHT") and x - sw or x - sw / 2)
+        local b = p[1]:find("BOTTOM") and y or (p[1]:find("TOP") and y - sh or y - sh / 2)
+        return { l = l, b = b, r = l + sw, t = b + sh }
+    end
+    local sizes = { { 2596, 1082 }, { 1923, 1082 }, { 2560, 1440 }, { 3840, 1600 }, { 3840, 2160 } }
+    for _, role in ipairs({ "dps", "tank" }) do
+        for _, wh in ipairs(sizes) do
+            local w, h = wh[1], wh[2]
+            local m = W.Places(role, w, h)
+            local boxes, ids = {}, {}
+            for id, size in pairs(SIZE) do
+                assert(m[id] and m[id][5] == 2, "place " .. id)
+                local b = box(m[id], w, h, size)
+                assert(b.l >= -w / 2 and b.r <= w / 2 and b.b >= -h / 2 and b.t <= h / 2,
+                    ("%s %dx%d: %s on the screen"):format(role, w, h, id))
+                boxes[id], ids[#ids + 1] = b, id
+            end
+            for i = 1, #ids do
+                for j = i + 1, #ids do
+                    local a, b = boxes[ids[i]], boxes[ids[j]]
+                    local over = a.l < b.r and b.l < a.r and a.b < b.t and b.b < a.t
+                    assert(not over, ("%s %dx%d: %s overlaps %s"):format(role, w, h, ids[i], ids[j]))
+                end
+            end
+        end
+    end
+    -- UseRole resolves with the UIParent of that moment (also when chosen again).
+    local saved = ns.Config:ProfileName()
+    local name = W.ProfileName("tank")
+    BorometerDB.profiles[name] = nil
+    W.UseRole("tank")
+    local prof = BorometerDB.profiles[name]
+    assert(prof.movers.Unit_player and prof.movers.ActionBar1[4] == 30 and prof.actionbars.bars[3].size == 28,
+        "resolved places and bar sizes in the profile")
     ns.Config:UseProfile(saved)
     BorometerDB.profiles[name] = nil
 end)
