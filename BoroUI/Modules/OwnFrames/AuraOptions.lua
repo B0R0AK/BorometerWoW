@@ -57,7 +57,7 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
     end, 1, 4, 1, tostring, apply))
     s.row("Größe", UI.Stepper(f, get("size"), set("size"), 10, 40, 1, px, apply))
     -- A free place from the designer shows as no side; choosing one puts the block back there.
-    s.row("Seite", UI.Choice(f, opts.sides or OF.AURA_SIDES, function()
+    s.row("An der Seite", UI.Choice(f, opts.sides or OF.AURA_SIDES, function()
         local e = entry()
         if not e then return nil end
         return e.x and "free" or e.side or "under"

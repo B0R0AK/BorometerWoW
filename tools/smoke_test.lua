@@ -5420,7 +5420,7 @@ test("aura cards: the settings page and the designer edit the same entry", funct
         check = function(label, get, set, onChange) caps[sub .. "/" .. label] = { get = get, set = set, apply = onChange } end }
     OF.BuildGroupAuraOptions(s, page)
     UI.Stepper, UI.Choice = oldS, oldC
-    for _, label in ipairs({ "Je Reihe", "Reihen", "Größe", "Seite", "Wachsen nach", "Welche" }) do
+    for _, label in ipairs({ "Je Reihe", "Reihen", "Größe", "An der Seite", "Wachsen nach", "Welche" }) do
         assert(caps["Debuffs/" .. label] and caps["Buffs/" .. label], "row " .. label .. " for both kinds")
     end
     assert(caps["Buffs/Buffs bis"] and not caps["Debuffs/Buffs bis"], "longest duration for buffs only")
