@@ -134,6 +134,8 @@ function H:Hold(spec)
         -- that broke Blizzard's rows ("attempt to compare field 'specIconID' (a secret number
         -- value, while execution tainted by 'BoroUI')", tested 01.12.2026). The frame goes back
         -- on the holder after Edit Mode has applied a layout or closed, and at login.
+        -- (02.12.2026: the error stayed without the hook; the cause found in Blizzard's source is
+        -- the holder's name in the saved layout, see Core/EditAnchors.lua. The hook stays off.)
         local function again()
             ns.Combat:Defer(function()
                 if e.fit then e.fit() end
@@ -165,6 +167,10 @@ function H:Register(spec)
     -- saved a frame's place relative to it (the damage meter keeps its Edit Mode box) and applies
     -- its layout before the frame's addon loads; without the name it warned "Couldn't find region
     -- named 'BorometerHolder_meter'" (tested 01.12.2026).
+    -- That saved name is itself the taint found on 02.12.2026: Edit Mode's SetPoint override
+    -- resolves it with _G[name], a global BoroUI wrote, and the rest of that system's update runs
+    -- tainted. Core/EditAnchors.lua takes such names out of Blizzard's layouts (C_EditMode only);
+    -- the frame stays for the one layout pass at login that comes before the repair.
     if not _G["BorometerHolder_" .. spec.key] then
         local h = CreateFrame("Frame", "BorometerHolder_" .. spec.key, UIParent)
         h:SetSize(spec.size and spec.size[1] or 200, spec.size and spec.size[2] or 60)

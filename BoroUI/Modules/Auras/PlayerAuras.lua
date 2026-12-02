@@ -359,9 +359,9 @@ local function hideBlizzard()
     for _, f in ipairs({ BuffFrame, DebuffFrame }) do
         if ns.Skin.IsWidget(f) and not f.bmHidden then
             f.bmHidden = true
-            f:HookScript("OnShow", function(self) if active then self:Hide() end end)
+            f:HookScript("OnShow", function(self) if active then ns.HideBase(self) end end)
         end
-        if ns.Skin.IsWidget(f) then f:Hide() end
+        if ns.Skin.IsWidget(f) then ns.HideBase(f) end
     end
 end
 M.HideBlizzard = hideBlizzard

@@ -17,6 +17,15 @@ end
 
 function ns.IsPlain(v) return not ns.IsSecret(v) and v ~= nil end
 
+-- Hides a Blizzard frame with the widget's own Hide. Edit Mode systems carry Lua overrides of Hide,
+-- SetShown, SetPoint, ClearAllPoints and SetScale (EditModeSystemMixin:OnSystemLoad) that walk and
+-- write Edit Mode's snap state; called from addon code they leave addon-written values there. The
+-- originals stand beside them as fields of the frame's own table (HideBase, SetPointBase, ...).
+function ns.HideBase(frame)
+    local hide = rawget(frame, "HideBase") or frame.Hide
+    return hide(frame)
+end
+
 -- A deep copy of plain settings (tables of tables, numbers, strings, booleans). Keys are kept as
 -- they are, metatables are not copied, nothing guards against cycles: only for saved settings
 -- (code review 02.12.2026: six modules had their own copy).

@@ -140,7 +140,13 @@ function DMS.ApplyIdentity(entry, force)
         end
     elseif force and named[entry] then
         named[entry] = nil
-        if type(entry.UpdateName) == "function" then pcall(entry.UpdateName, entry) end
+        -- Blizzard's full text back, set by us. Not through entry:UpdateName(): called from addon
+        -- code it writes entry.nameText, a field Blizzard's own UpdateName compares on every Init,
+        -- and from then on the meter's rows ran tainted (02.12.2026). GetNameText only reads.
+        if type(entry.GetNameText) == "function" then
+            local ok, text = pcall(entry.GetNameText, entry)
+            if ok then fs:SetText(text) end
+        end
     end
 end
 

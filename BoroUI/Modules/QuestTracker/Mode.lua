@@ -52,7 +52,7 @@ local function apply()
     Mode.yielded = want
     local t = rawget(_G, "ObjectiveTrackerFrame")
     if t and cfg().enabled and cfg().hideBlizzard then
-        if want then t:Show() else t:Hide() end
+        if want then t:Show() else ns.HideBase(t) end
     end
     if changed and Mode.onChange then Mode.onChange() end
 end

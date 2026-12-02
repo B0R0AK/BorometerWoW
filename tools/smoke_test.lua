@@ -16886,6 +16886,361 @@ test("platynator, coolinator, chattynator: settings windows as BoroUI windows by
     end)
 end)
 
+-- Taint guard for Blizzard's damage meter (02.12.2026) ------------------------------------------------
+-- The error: "attempt to compare field 'specIconID' (a secret number value, while execution tainted
+-- by 'BoroUI')" from Blizzard's layout pass. Taint cannot be shown headless; what can be counted is
+-- what causes it: a value BoroUI writes where Blizzard's meter code reads. Two rules, both 0:
+--   * no write into the Lua table of the meter frame, a session window, the breakdown or a row
+--     (hooksecurefunc's own replacement of a method is the one exception the task allows);
+--   * no call of a Lua method of Blizzard's on them from addon code (such a call runs Blizzard's
+--     code tainted, and what it stores is addon-written), except the ones that only read or only
+--     call widgets (READ_ONLY, checked against DamageMeterEntry.lua).
+-- Stand-ins: BoroUI only ever sees the proxy. Blizzard's Lua methods (own keys of the frame) run
+-- with the proxy as self, so their writes count while addon code runs and pass while "Blizzard"
+-- (the test, G.blizzard) runs; widget methods (the stub's metatable) run on the real table.
+do
+    local G = { mode = "addon", hooking = false, writes = {}, calls = {} }
+    local READ_ONLY = { UpdateStyle = true, GetNameText = true, EnumerateEntryFrames = true }
+    local function guarded(real, label)
+        local p, cache = {}, {}
+        setmetatable(p, {
+            __index = function(_, k)
+                local v = real[k]
+                if type(v) ~= "function" then return v end
+                local lua = rawget(real, k) ~= nil
+                cache[k] = cache[k] or function(self, ...)
+                    if lua and G.mode == "addon" and not READ_ONLY[k] then G.calls[#G.calls + 1] = label .. ":" .. k end
+                    if self ~= p then return real[k](self, ...) end
+                    return real[k](lua and p or real, ...)
+                end
+                return cache[k]
+            end,
+            __newindex = function(_, k, v)
+                if G.hooking then rawset(p, k, v) return end
+                if G.mode == "blizzard" then real[k] = v return end
+                G.writes[#G.writes + 1] = label .. "." .. tostring(k)
+            end,
+        })
+        return p
+    end
+    local function asBlizzard(fn, ...)
+        local was = G.mode
+        G.mode = "blizzard"
+        fn(...)
+        G.mode = was
+    end
+    -- hooksecurefunc as the client does it: the replacement is written securely, the hook runs as
+    -- addon code whoever called the method.
+    local function withHooks(fn)
+        local hsf = hooksecurefunc
+        hooksecurefunc = function(t, k, hook)
+            G.hooking = true
+            hsf(t, k, function(...)
+                local was = G.mode
+                G.mode = "addon"
+                hook(...)
+                G.mode = was
+            end)
+            G.hooking = false
+        end
+        local ok, err = pcall(fn)
+        hooksecurefunc = hsf
+        if not ok then error(err, 0) end
+    end
+    -- A row as Blizzard's mixin writes it (DamageMeterEntry.lua): every method stores fields.
+    local function blizzEntry(label, spell)
+        local e = newEntry(spell and DamageMeterSpellEntryMixin or nil)
+        e.Icon = S.newWidget()
+        e.Icon.Icon = tex()
+        e.Init = function(self, source)
+            self.sourceName, self.specIconID, self.index = source.name, source.specIconID, source.index
+            self.value, self.maxValue = source.totalAmount, source.maxAmount
+            self.StatusBar:SetMinMaxValues(0, source.maxAmount)
+            self.StatusBar:SetValue(source.totalAmount)
+            self:UpdateIcon()
+            self:UpdateName()
+            self:UpdateStatusBarColor()
+            self:UpdateStyle()
+        end
+        e.UpdateIcon = function(self) self.iconTexture = self.specIconID end
+        e.GetNameText = function(self) return "1. " .. self.sourceName end
+        e.UpdateName = function(self)
+            local text = self:GetNameText()
+            self.nameText = text
+            self.StatusBar.Name:SetText(text)
+        end
+        e.SetBarHeight = function(self, h) self:SetHeight(h) end
+        e.SetStyle = function(self, style) self.style = style self:UpdateStyle() end
+        e.SetShowBarIcons = function(self, on) self.showBarIcons = on self:UpdateStyle() end
+        return guarded(e, label), e
+    end
+    local function blizzWindow(label)
+        local real = sessionWindow(nil)
+        real.rows = { (blizzEntry(label .. " row1")), (blizzEntry(label .. " row2")) }
+        local box = real.MinimizeContainer
+        box.LocalPlayerEntry = blizzEntry(label .. " local")
+        box.ScrollBar, box.ResizeButton = S.newWidget(), S.newWidget()
+        local sw = box.SourceWindow
+        sw.rows = { (blizzEntry(label .. " spell", true)) }
+        sw.ScrollBar, sw.CloseButton, sw.ResizeButton = S.newWidget(), S.newWidget(), S.newWidget()
+        box.SourceWindow = guarded(sw, label .. " breakdown")
+        for _, m in ipairs({ "SetBarHeight", "SetBarSpacing", "SetTextScale", "SetShowBarIcons", "SetStyle",
+            "SetNumberDisplayType", "SetBackgroundAlpha", "SetUseClassColor", "SetDamageMeterType", "SetSession",
+            "SetLocked", "SetNonInteractive", "SetMinimized", "SetIsEditing", "Refresh", "RefreshLayout",
+            "SetupEntry", "SetDamageMeterOwner", "SetOnUpdateReason" }) do
+            real[m] = function(self, v) self["_" .. m] = v end
+        end
+        real:SetSize(240, 160)
+        return guarded(real, label), real
+    end
+    -- The meter frame as an Edit Mode system: Lua overrides of the placing methods, the setters of
+    -- EditModeDamageMeterSystemMixin and DamageMeterMixin.
+    local function blizzMeter()
+        local real = CreateFrame("Frame")
+        for _, m in ipairs({ "SetPoint", "ClearAllPoints", "SetScale", "SetShown", "Hide", "SetPointBase",
+            "ClearAllPointsBase", "UpdateSystem", "UpdateSystemSetting", "UpdateSystemSettingValue", "MarkAllSettingsDirty",
+            "ApplySystemAnchor", "ResetToDefaultPosition", "RefreshLayout", "UpdateShownState", "SetIsEditing",
+            "SetBarHeight", "SetBarSpacing", "SetTextScale", "SetTextSize", "SetWindowAlpha", "SetWindowTransparency",
+            "SetShowBarIcons", "SetStyle", "SetNumberDisplayType", "SetBackgroundAlpha", "SetBackgroundTransparency",
+            "SetUseClassColor", "CreateWindowData", "ShowNewSecondarySessionWindow", "HideSessionWindow",
+            "SetSessionWindowDamageMeterType", "SetSessionWindowSessionID", "SetSessionWindowLocked",
+            "SetSessionWindowNonInteractive", "SetSessionWindowMinimized" }) do
+            real[m] = function(self, v) self["_" .. m] = v end
+        end
+        return guarded(real, "DamageMeter"), real
+    end
+    local function plainSource(i)
+        return { totalAmount = S.secret("amount"), maxAmount = S.secret("max"), name = "Boro-Nathrezim", index = i,
+            specIconID = S.secret("spec") }
+    end
+
+    test("dmskin taint guard: no field written and no Blizzard method called on meter, windows, breakdown, rows", function()
+        local o = ns.Config:Get("meter")
+        local keep = { DamageMeter, rawget(_G, "DamageMeterSessionWindow1"), rawget(_G, "DamageMeterSessionWindow3"),
+            ns.Copy(o.row), ns.Copy(o.link), o.visibility, o.headMode, o.corner }
+        local win, realWin = blizzWindow("window")
+        local meter = blizzMeter()
+        local rows, box = realWin.rows, realWin.MinimizeContainer
+        local spell = box.SourceWindow.rows[1]
+        withHooks(function()
+            -- A secondary window set up by Blizzard: the skin's and the link's hooks run.
+            DamageMeterSessionWindow3 = win
+            o.link = { [3] = "below" }
+            keep[1]:SetupSessionWindow(3, { sessionWindow = win })
+            assert(DMS._hooked[rows[1]] and DMS._hooked[rows[2]] and DMS._hooked[box.LocalPlayerEntry], "rows skinned")
+            assert(DMS._hooked[spell], "breakdown row skinned")
+            DMS.SkinSpellEntry(spell)
+            -- Blizzard fills the rows (secret values), restyles and recolours them: our hooks run.
+            for _ = 1, 2 do
+                for i, row in ipairs(rows) do asBlizzard(win.InitEntry, win, row, plainSource(i)) end
+                asBlizzard(spell.Init, spell, plainSource(1))
+                asBlizzard(function()
+                    rows[1]:SetStyle(1)
+                    rows[1]:SetShowBarIcons(true)
+                    rows[1]:SetBarHeight(24)
+                    rows[2]:SetStatusBarColor(DAMAGE_METER_STATUS_BAR_ENEMY_COLOR)
+                    win:StopMovingOrSizing()
+                end)
+            end
+            assert(issecretvalue(rawget(rows[1].StatusBar, "value")), "secret values reach the bar")
+            -- Every setting that reaches into a row: own layout on and off, icon sets, first names
+            -- on and off again (that one called entry:UpdateName() and left entry.nameText ours).
+            o.row.on = true
+            DMS.ApplyRows()
+            o.row.iconSet = "class"
+            asBlizzard(function() rows[1].classFilename = "PRIEST" end)
+            DMS.ApplyRows()
+            o.row.nameMode = "first"
+            DMS.ApplyRows()
+            for i, row in ipairs(rows) do asBlizzard(win.InitEntry, win, row, plainSource(i)) end
+            assert(rawget(rows[1].StatusBar.Name, "text") == "1. Boro", "first name shown")
+            o.row.nameMode = "full"
+            DMS.ApplyRows()
+            assert(rawget(rows[1].StatusBar.Name, "text") == "1. Boro-Nathrezim", "Blizzard's full text is back")
+            o.row.on, o.row.iconSet = false, "spec"
+            DMS.ApplyRows()
+            o.barRound, o.laneColor, o.barTexture = true, "row", "fade"
+            DMS.ApplyAll()
+            o.barRound, o.laneColor, o.barTexture = false, "comb", "flat"
+            -- Window: head on mouse over, visibility, the corner and Edit Mode's way back, links.
+            DamageMeter, DamageMeterSessionWindow1 = meter, win
+            local holder = rawget(_G, "BorometerHolder_meter")
+            BorometerHolder_meter = nil
+            o.visibility, o.headMode, o.corner = "combat", "hover", true
+            ns.MeterVisibility:Apply()
+            ns.MeterVisibility.Step()
+            DMS.PlaceBlizzard()
+            DMS.PlaceCorner()
+            ns.MeterLink:Apply()
+            S.fire("EDIT_MODE_LAYOUTS_UPDATED", C_EditMode.GetLayouts(), false)
+            S.fire("PLAYER_ENTERING_WORLD")
+            EventRegistry:Trigger("EditMode.Enter")
+            EventRegistry:Trigger("EditMode.Exit")
+            S.runTimers()
+            DMS.ApplyAll()
+            BorometerHolder_meter = holder
+        end)
+        DamageMeter, DamageMeterSessionWindow1, DamageMeterSessionWindow3 = keep[1], keep[2], keep[3]
+        o.row, o.link, o.visibility, o.headMode, o.corner = keep[4], keep[5], keep[6], keep[7], keep[8]
+        ns.MeterVisibility:Apply()
+        DMS.ApplyAll()
+        assert(#G.writes == 0, #G.writes .. " fields written into Blizzard's meter, first: " .. tostring(G.writes[1]))
+        assert(#G.calls == 0, #G.calls .. " Blizzard methods called from addon code, first: " .. tostring(G.calls[1]))
+    end)
+end
+
+-- Edit Mode layouts that name a BoroUI frame as an anchor (Core/EditAnchors.lua) ------------------------
+do
+    local EA = ns.EditAnchors
+    local function anchored(to, second)
+        local sys = { system = Enum.EditModeSystem.DamageMeter, isInDefaultPosition = false,
+            settings = { { setting = 10, value = 1 } },
+            anchorInfo = { point = "TOPLEFT", relativeTo = to, relativePoint = "TOPLEFT", offsetX = 4, offsetY = -6 } }
+        if second then
+            sys.anchorInfo2 = { point = "BOTTOMRIGHT", relativeTo = to, relativePoint = "BOTTOMRIGHT", offsetX = 0, offsetY = 0 }
+        end
+        return sys
+    end
+    local function bar()
+        return { system = Enum.EditModeSystem.ActionBar, systemIndex = 1, isInDefaultPosition = true,
+            settings = { { setting = 0, value = 1 } },
+            anchorInfo = { point = "BOTTOM", relativeTo = "UIParent", relativePoint = "BOTTOM", offsetX = 0, offsetY = 45 } }
+    end
+    local function setup(layouts)
+        local E = S.editMode
+        E.layouts, E.active, E.saved, E.setActive, E.added, E.fireOnSave = layouts, 3, {}, {}, {}, true
+        EA.repairs, EA.fixed = 0, 0
+        return E
+    end
+    local function done()
+        local E = S.editMode
+        S.runTimers()
+        E.layouts, E.active, E.saved, E.setActive, E.added, E.fireOnSave = {}, 1, {}, {}, {}, nil
+        S.inCombat = false
+        EA.repairs, EA.fixed = 0, 0
+    end
+    local function holderAt(l, b, w, h)
+        local f = rawget(_G, "BorometerHolder_meter") or CreateFrame("Frame", "BorometerHolder_meter")
+        local old = rawget(f, "GetRect")
+        function f:GetRect() return l, b, w, h end
+        return function() f.GetRect = old end
+    end
+    local function quiet(fn)
+        local lines, print0 = {}, ns.Debug.Print
+        ns.Debug.Print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
+        local ok, err = pcall(fn)
+        ns.Debug.Print = print0
+        if not ok then error(err, 0) end
+        return lines
+    end
+
+    test("edit anchors: a meter saved on BorometerHolder_meter goes back to UIParent, same place, one save", function()
+        local restore = holderAt(900, 200, 280, 160)
+        local E = setup({ { layoutName = "Raid", layoutType = 1, systems = { bar(), anchored("BorometerHolder_meter", true) } },
+            { layoutName = "Alt", layoutType = 2, systems = { anchored("UIParent"), bar() } } })
+        local before = S.deep(E.layouts)
+        assert(EA.IsOwn("BorometerHolder_meter") and EA.IsOwn("BoroUIChatCopy") and not EA.IsOwn("UIParent")
+            and not EA.IsOwn(nil) and not EA.IsOwn(S.secret("name")), "names of BoroUI frames")
+        local given = C_EditMode.GetLayouts()
+        local givenCopy = S.deep(given)
+        local lines = quiet(function()
+            S.fire("EDIT_MODE_LAYOUTS_UPDATED", given, false)
+            assert(#E.saved == 0, "not inside Blizzard's event")
+            S.runTimers(true)
+        end)
+        assert(same(given, givenCopy), "the table of Blizzard's event is only read")
+        assert(#E.saved == 1 and #E.setActive == 0, "one SaveLayouts")
+        assert(#lines == 1 and lines[1]:find("2", 1, true), "the repair is reported: " .. tostring(lines[1]))
+        local sys = E.saved[1].layouts[1].systems[2]
+        local a, a2 = sys.anchorInfo, sys.anchorInfo2
+        assert(a.relativeTo == "UIParent" and a.relativePoint == "BOTTOMLEFT" and a.point == "TOPLEFT", "first anchor on UIParent")
+        assert(a.offsetX == 904 and a.offsetY == 354, "same place: " .. tostring(a.offsetX) .. ", " .. tostring(a.offsetY))
+        assert(a2.relativeTo == "UIParent" and a2.point == "BOTTOMRIGHT" and a2.offsetX == 1180 and a2.offsetY == 200, "second anchor")
+        assert(same(sys.settings, before[1].systems[2].settings), "settings untouched")
+        assert(same(E.saved[1].layouts[1].systems[1], before[1].systems[1]) and same(E.saved[1].layouts[2], before[2])
+            and E.saved[1].activeLayout == 3, "everything else as it was")
+        -- The save's own event finds nothing more: no second save.
+        S.runTimers()
+        assert(#E.saved == 1 and EA.fixed == 2)
+        -- /boro anchors: the count, and every anchor that is not UIParent.
+        E.layouts[2].systems[1].anchorInfo.relativeTo = "BorometerHolder_meter"
+        E.layouts[2].systems[2].anchorInfo.relativeTo = "MainActionBar"
+        local report = quiet(function() SlashCmdList.BOROMETER("anchors") end)
+        assert(#report == 3 and report[1]:find("1", 1, true) and report[1]:find("2", 1, true), "report: " .. tostring(report[1]))
+        assert(report[2]:find("BorometerHolder_meter (BoroUI)", 1, true) and report[3]:find("MainActionBar", 1, true)
+            and not report[3]:find("BoroUI", 1, true), "report lines")
+        EA.repairs = 3  -- the next events of this test must not repair the layout made up above
+        restore()
+        done()
+    end)
+
+    test("edit anchors: clean layouts are not saved; frame without a place lands in the middle", function()
+        local E = setup({ { layoutName = "Raid", layoutType = 1, systems = { bar(), anchored("UIParent") } } })
+        S.fire("EDIT_MODE_LAYOUTS_UPDATED", C_EditMode.GetLayouts(), false)
+        S.runTimers(true)
+        assert(#E.saved == 0 and EA.repairs == 0 and EA.Scan(C_EditMode.GetLayouts()) == 0, "nothing saved")
+        done()
+        -- A name whose frame is gone (or not laid out): one point in the middle, no second anchor.
+        E = setup({ { layoutName = "Raid", layoutType = 1, systems = { anchored("BorometerGone", true) } } })
+        quiet(function()
+            S.fire("EDIT_MODE_LAYOUTS_UPDATED", C_EditMode.GetLayouts(), false)
+            S.runTimers(true)
+        end)
+        local sys = E.saved[1].layouts[1].systems[1]
+        assert(sys.anchorInfo.relativeTo == "UIParent" and sys.anchorInfo.point == "CENTER"
+            and sys.anchorInfo.relativePoint == "CENTER" and sys.anchorInfo.offsetX == 0 and sys.anchorInfo2 == nil, "middle")
+        done()
+    end)
+
+    test("edit anchors: not in combat, not while Edit Mode is open, at most three saves a session", function()
+        local restore = holderAt(100, 100, 200, 100)
+        local E = setup({ { layoutName = "Raid", layoutType = 1, systems = { anchored("BorometerHolder_meter") } } })
+        S.inCombat = true
+        quiet(function()
+            S.fire("EDIT_MODE_LAYOUTS_UPDATED", C_EditMode.GetLayouts(), false)
+            S.runTimers(true)
+            assert(#E.saved == 0, "nothing saved in combat")
+            S.inCombat = false
+            S.fire("PLAYER_REGEN_ENABLED")
+            assert(#E.saved == 1, "saved after the fight")
+        end)
+        -- Edit Mode open: Blizzard holds unsaved state; the repair waits for its end.
+        E = setup({ { layoutName = "Raid", layoutType = 1, systems = { anchored("BorometerHolder_meter") } } })
+        quiet(function()
+            S.fire("PLAYER_LOGIN")
+            assert(#E.saved == 1, "login repairs when the layouts are there")
+            E = setup({ { layoutName = "Raid", layoutType = 1, systems = { anchored("BorometerHolder_meter") } } })
+            EventRegistry:Trigger("EditMode.Enter")
+            S.fire("EDIT_MODE_LAYOUTS_UPDATED", C_EditMode.GetLayouts(), false)
+            S.runTimers(true)
+            assert(#E.saved == 0, "not while Edit Mode is open")
+            EventRegistry:Trigger("EditMode.Exit")
+            assert(#E.saved == 1, "after Edit Mode")
+            -- A client that does not keep the save: no endless loop.
+            E = setup({ { layoutName = "Raid", layoutType = 1, systems = { anchored("BorometerHolder_meter") } } })
+            local save = C_EditMode.SaveLayouts
+            local n = 0
+            C_EditMode.SaveLayouts = function() n = n + 1 end
+            for _ = 1, 6 do EA.Repair() end
+            C_EditMode.SaveLayouts = save
+            assert(n == 3, "three tries, then quiet: " .. n)
+        end)
+        restore()
+        done()
+    end)
+
+    test("edit mode systems: BoroUI hides them with the widget's Hide, not Edit Mode's override", function()
+        local f = CreateFrame("Frame")
+        local over, base = 0, 0
+        f.Hide = function() over = over + 1 end
+        ns.HideBase(f)
+        assert(over == 1, "a plain frame: its Hide")
+        f.HideBase = function() base = base + 1 end
+        ns.HideBase(f)
+        assert(base == 1 and over == 1, "an Edit Mode system: HideBase")
+    end)
+end
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

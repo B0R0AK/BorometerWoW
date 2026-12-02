@@ -297,7 +297,7 @@ local function hideBlizzard()
     if not M.blizzHooked then
         M.blizzHooked = true
         t:HookScript("OnShow", function(self)
-            if cfg().enabled and cfg().hideBlizzard and not Mode.Wanted() then ns.Combat:Defer(self.Hide, self) end
+            if cfg().enabled and cfg().hideBlizzard and not Mode.Wanted() then ns.Combat:Defer(ns.HideBase, self) end
         end)
     end
     Mode.Sync()

@@ -19,6 +19,7 @@ local help = {
     "/boro meter - Darstellung des Damage Meters (Farben, eigene Zeile, Schrift, Kopf)",
     "/boro meterlayout - Blizzards Meter-Einstellungen im aktiven Edit-Mode-Layout auflisten (Fehlersuche)",
     "/boro swinglayout - Blizzards Swingtimer-Einstellungen im aktiven Edit-Mode-Layout auflisten (Fehlersuche)",
+    "/boro anchors - Anker in Blizzards Edit-Mode-Layouts auflisten, die nicht am Bildschirm hängen (Fehlersuche)",
     "/boro frames - Spieler-, Ziel- und Ziel-des-Ziels-Fenster",
     "/boro xp - Erfahrungsbalken: Größe, Text, Farbe",
     "/boro minimap - Form der Minimap und ihre Knöpfe (/boro minimap toggle: Karte ein/aus, /boro minimap debug: Maße für die Fehlersuche, /boro minimap pins: Addon-Markierungen)",
@@ -80,6 +81,8 @@ SlashCmdList.BOROMETER = function(msg)
             ns.Debug.Print(b.label)
             ns.SwingLayout[b.key].Report()
         end
+    elseif cmd == "anchors" and ns.EditAnchors then
+        ns.EditAnchors.Report()
     elseif cmd == "layouts" and ns.MoverLayouts then
         ns.MoverLayouts.Report()
     elseif cmd == "auras" and ns.SpellIDs then

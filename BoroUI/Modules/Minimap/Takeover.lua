@@ -78,9 +78,10 @@ function T:Start()
         -- Hidden as a whole, so Edit Mode shows no empty "Minimap" box (wish 30.11.2026). Edit
         -- Mode and Blizzard show it again through Show; OnShow hides it out of combat (the
         -- cluster is not protected, the defer only keeps it calm while fighting).
-        cluster:Hide()
+        -- HideBase: the widget's Hide, not Edit Mode's override (Core/Init.lua).
+        ns.HideBase(cluster)
         cluster:HookScript("OnShow", function(self)
-            if holder then ns.Combat:Defer(self.Hide, self) end
+            if holder then ns.Combat:Defer(ns.HideBase, self) end
         end)
     end
     self:Layout()

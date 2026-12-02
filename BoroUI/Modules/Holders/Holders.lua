@@ -49,7 +49,8 @@ function M:OnEnable()
     -- ("attempt to compare field 'specIconID' (a secret number value, while execution tainted by
     -- 'BoroUI')" in Edit Mode and in its row list) even without hooks on the meter. Its place is
     -- Edit Mode's again; switched on once more under Blizzard-Rahmen it is held as before. Done
-    -- once per profile.
+    -- once per profile. (The error stayed: the layout still named BorometerHolder_meter as the
+    -- meter's anchor. Core/EditAnchors.lua repairs that, also after a drag of the held meter.)
     local all = ns.Config:Get("holders")
     if not all.meterReleased then
         all.meterReleased = true

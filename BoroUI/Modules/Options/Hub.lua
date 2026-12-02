@@ -60,10 +60,10 @@ local function applyBagBar(hidden)
     if not bagHook then
         bagHook = true
         bar:HookScript("OnShow", function(self)
-            if ns.Config:Get("hide").bagBar then ns.Combat:Defer(self.Hide, self) end
+            if ns.Config:Get("hide").bagBar then ns.Combat:Defer(ns.HideBase, self) end
         end)
     end
-    if hidden then bar:Hide() else bar:Show() end
+    if hidden then ns.HideBase(bar) else bar:Show() end
 end
 
 function Hub:ApplyHidden()
