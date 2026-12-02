@@ -54,6 +54,10 @@ end
 -- The right-click menu (Blizzard's menu system, MenuUtil.CreateContextMenu, in Retail and Forever).
 -- No "Abbrechen": abandoning runs through Blizzard's confirmation dialog (StaticPopup), and a dialog
 -- opened from addon code is tainted; the quest log (one entry above) has the button.
+-- No "Gruppe suchen" either (Paket 3, point 7): LFGListUtil_FindQuestGroup writes into Blizzard's
+-- LFGListFrame (search panel, auto-create mode) and Blizzard's own code sends insecure callers to a
+-- confirmation popup (issecure check in LFGListFrame_CheckPendingQuestIDSearch); from addon code
+-- the group finder's state would carry taint into its protected listing calls.
 function R.Menu(self)
     local MU = rawget(_G, "MenuUtil")
     if not (type(MU) == "table" and type(MU.CreateContextMenu) == "function") then return false end
