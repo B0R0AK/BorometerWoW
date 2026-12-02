@@ -7262,7 +7262,13 @@ test("Details profile: the template holds settings only, no personal data", func
     -- realm or guild matches none of these shapes.
     local OK = { [""] = true, LOW = true, BOTTOMRIGHT = true, Fade = true, all = true, icon = true, statusbar = true,
         left = true, right = true, top = true, middle = true, ["in"] = true, out = true, auto = true,
-        ["Friz Quadrata TT"] = true, ["("] = true, [","] = true, ["{name}"] = true }
+        ["Friz Quadrata TT"] = true, ["("] = true, [","] = true, ["{name}"] = true,
+        -- The full export (the owner's word, 02.12.2026): Details' own skin, texture and colour
+        -- names and formats, each one listed.
+        ["%s (%s)"] = true, ["%s (%s, %s)"] = true, ["Details BarBorder 3"] = true, ["Details Serenity"] = true,
+        ElvUI = true, Minimalistic = true, NONE = true, Skyline = true, TOP = true, ["WorldState Score"] = true,
+        bottom = true, down = true, darkorange = true, green = true, purple = true, red = true, silver = true,
+        yellow = true }
     local function okString(s)
         return OK[s] or s:find("^Interface\\") or s:find("^Spells\\") or s:find("^World\\")
             or s == "BoroUI" or s:find("^BoroUI [%aä]+$") or s:find("^{data%d}[%s%p%w]*$")
@@ -7287,6 +7293,14 @@ test("Details profile: the template holds settings only, no personal data", func
         assert(w.skin == "BoroUI" and w.segmento == nil and w.sessionId == nil, "settings, no runtime state")
     end
     assert(data.profile.numerical_system == 1 and data.profile.segments_amount == 25, "number format and segments")
+    -- The whole export, with its sizes: windows, rows, title bar, tooltip, the breakdown window.
+    local w = data.instances[1]
+    assert(w.row_info.height == 30 and w.row_info.no_icon == true and w.titlebar_height == 20 and w.bg_alpha == 0,
+        "the rows and the title bar as exported")
+    assert(w.__pos.normal.w > 251 and w.__pos.normal.w < 252 and w.__pos.normal.h > 156, "the window's size as exported")
+    assert(data.instances[2].__pos.normal.h > 90 and data.instances[2].__pos.normal.h < 91, "the second window's size")
+    assert(type(data.profile.tooltip) == "table" and type(data.profile.player_details_window) == "table"
+        and data.profile.profile_save_pos == true, "the profile part of the export as a whole")
 end)
 
 local function profileStubs()

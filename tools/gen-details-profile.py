@@ -2,8 +2,8 @@
 """Writes BoroUI/Skins/DetailsProfileData.lua from tools/details-profile.json (the Details! profile
 template "BoroUI", Skins/DetailsProfile.lua).
 
-The JSON holds only settings: a short list of profile keys (number format, update speed, segments,
-window sizes, fades) and the two windows (instances) of the template with their look and place. It
+The JSON holds only settings: the profile part of the owner's export as a whole (his word,
+02.12.2026: "mit all seinen Größen") and the two windows (instances) with their look and place. It
 was cleaned once from a player's own export ("D!ProfileV2-"): no playerData, no globaData, no names,
 no runtime state of the windows (segment, session). This script refuses keys and strings that do
 not belong in a template, so a later edit of the JSON cannot slip personal data in.
@@ -23,17 +23,6 @@ root = pathlib.Path(__file__).resolve().parent.parent
 SRC = root / "tools" / "details-profile.json"
 OUT = root / "BoroUI" / "Skins" / "DetailsProfileData.lua"
 
-# Profile keys the template may set (look and behaviour of the meter, nothing about the player).
-PROFILE_KEYS = {
-    "numerical_system", "numerical_system_symbols", "ps_abbreviation", "total_abbreviation", "time_type",
-    "time_type_original", "update_speed", "segments_amount", "segments_amount_to_save",
-    "segments_amount_boss_wipes", "remove_realm_from_name", "use_row_animations", "animate_scroll",
-    "use_scroll", "scroll_speed", "instances_segments_locked", "profile_save_pos", "profile_keep_window_sizes",
-    "new_window_size", "max_window_size", "window_clamp", "fade_speed", "row_fade_in", "row_fade_out",
-    "windows_fade_in", "windows_fade_out", "use_self_color", "disable_window_groups", "disable_stretch_button",
-    "disable_lock_ungroup_buttons", "disable_reset_button", "instances_menu_click_to_open",
-    "instances_disable_bar_highlight", "track_item_level", "font_faces", "font_sizes",
-}
 # Keys that never go into the template, at any depth: the personal parts of an export, names of
 # reports and chat targets, the window's runtime state.
 FORBIDDEN = {
@@ -45,7 +34,10 @@ FORBIDDEN = {
 STRING_OK = re.compile(
     r"^(|Interface\\.*|Spells\\.*|World\\.*|BoroUI( (Anton|Text|Flach|Fläche|Kopf))?|"
     r"LOW|MEDIUM|BOTTOMRIGHT|BOTTOMLEFT|TOPRIGHT|TOPLEFT|Fade|all|icon|statusbar|left|right|top|middle|"
-    r"in|out|auto|Friz Quadrata TT|[(),]|\{name\}|\{data[123]\}[ .(),%{}data123]*)$")
+    r"in|out|auto|Friz Quadrata TT|[(),]|\{name\}|\{data[123]\}[ .(),%{}data123]*|"
+    # Tokens of the full export (02.12.2026): Details' own skin, texture and colour names, formats.
+    r"%s \(%s(, %s)?\)|Details BarBorder 3|Details Serenity|ElvUI|Minimalistic|NONE|Skyline|TOP|"
+    r"WorldState Score|bottom|down|darkorange|green|purple|red|silver|yellow)$")
 
 LUA_KEYWORDS = {"and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local",
                 "nil", "not", "or", "repeat", "return", "then", "true", "until", "while"}
@@ -55,9 +47,6 @@ def validate(data):
     errors = []
     if set(data) != {"profile", "instances"}:
         errors.append(f"top level must be profile and instances, is {sorted(data)}")
-    for k in data.get("profile", {}):
-        if k not in PROFILE_KEYS:
-            errors.append(f"profile key not in the template list: {k}")
 
     def walk(x, path):
         if isinstance(x, dict):
