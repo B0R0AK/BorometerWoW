@@ -105,7 +105,17 @@ local function button(b, hot)
     Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })
     local h = b:GetHighlightTexture()
     if hot and type(b.SetNormalTexture) == "function" then
-        if isWidget(h) then h:SetAlpha(0) end
+        -- Under the pointer the gold gets lighter (reported 02.12.2026: no reaction on "Save").
+        if isWidget(h) then
+            h:SetTexture(Theme.bar)
+            h:SetTexCoord(0, 1, 0, 1)
+            h:SetVertexColor(1, 1, 1, 1)
+            h:SetAlpha(0.24)
+            h:SetBlendMode("ADD")
+            h:ClearAllPoints()
+            h:SetPoint("TOPLEFT", 1, -1)
+            h:SetPoint("BOTTOMRIGHT", -1, 1)
+        end
         b:SetNormalTexture(Theme.bar)
         local n = b:GetNormalTexture()
         if isWidget(n) then
@@ -119,6 +129,8 @@ local function button(b, hot)
         Skin.ButtonFonts(b, "labelBold", "inkOnGold", "inkOnGold", "dim")
     else
         wash(h, 1)
+        -- Stronger than the wash of small glyphs: "eine Stufe heller" was not to be seen in game.
+        if isWidget(h) then h:SetAlpha(0.32) end
         Skin.ButtonFonts(b, "label", "text", "lite", "dim")
     end
 end
