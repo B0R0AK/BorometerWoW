@@ -162,6 +162,8 @@ Modules\Tooltips\Core.lua
 Modules\Tooltips\UnitLines.lua
 Modules\Tooltips\UnitDetails.lua
 Modules\Tooltips\UnitTarget.lua
+Modules\Tooltips\UnitGroup.lua
+Modules\Tooltips\Health.lua
 Modules\Tooltips\Item.lua
 Modules\Tooltips\Aura.lua
 Modules\OwnFrames\Designer.lua

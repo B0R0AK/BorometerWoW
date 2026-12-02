@@ -135,6 +135,9 @@ local function style(tooltip, _, embedded)
         return
     end
     edge(tooltip)
+    -- Blizzard styles anew on every hide: what follows an open tooltip ends here
+    -- (Modules/Tooltips/Health.lua sets the callback).
+    if T.OnReset then T.OnReset(tooltip) end
 end
 
 -- Every entry point runs guarded and silent: a tooltip that turns out locked after all must not

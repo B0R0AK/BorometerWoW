@@ -14956,10 +14956,204 @@ test("tooltip contents: source of an aura from plain aura data; secret or restri
     C_UnitAuras.GetAuraDataByAuraInstanceID, C_UnitAuras.GetAuraDataByIndex = oldI, oldX
 end)
 
+test("tooltip contents: health in per cent on BoroUI's own text, straight from the engine; off by default", function()
+    assert(info.healthText == false, "off by default")
+    local units = {
+        mouseover = { guid = "Creature-0-1-2-3-77-0", name = "Wolf", color = { 1, 0, 0 } },
+        boss1 = { guid = "Creature-0-1-2-3-99-0", name = "Boss", secret = true },
+    }
+    local function wolf() return unitData("Creature-0-1-2-3-77-0", { { type = LT.UnitName, leftText = "Wolf" } }) end
+    local oldPct, oldTarget = UnitHealthPercent, info.target
+    info.target = false
+    local secret = S.secret("percent")
+    local asked = {}
+    UnitHealthPercent = function(unit, predicted, curve)
+        asked[#asked + 1] = { unit, predicted, curve }
+        return secret
+    end
+    tips(units, nil, function(tip)
+        S.tipBuild(tip, wolf())
+        assert(ns.TipsHealth.holder == nil and not ns.Tips.Watching(), "off: no frame, no tick")
+        info.healthText = true
+        local bar = S.newWidget()
+        local barBefore = {}
+        for k, v in pairs(bar) do barBefore[k] = v end
+        rawset(tip, "StatusBar", bar)
+        S.tipBuild(tip, wolf())
+        local H = ns.TipsHealth
+        assert(H.holder and H.holder.parent == tip and H.holder:IsShown(), "own frame, child of the tooltip")
+        assert(H.label.parent == H.holder, "own font string")
+        local f = H.label.formatted
+        assert(f and rawequal(f[2], secret) and f[1]:find("%%.0f"), "the engine's value straight into SetFormattedText")
+        assert(asked[1][1] == "mouseover" and asked[1][2] == true and asked[1][3] == CurveConstants.ScaleTo100, "Blizzard's ScaleTo100 curve")
+        assert(#H.holder.points == 1 and H.holder.points[1][2] == tip, "anchored to the tooltip, not to the bar")
+        -- Blizzard's health bar: no field, attribute, script or hook.
+        for k, v in pairs(bar) do assert(barBefore[k] == v, "written into the health bar: " .. tostring(k)) end
+        assert(#bar.hooks == 0 and next(bar.scripts) == nil and next(bar.attr) == nil, "health bar untouched")
+        rawset(tip, "StatusBar", nil)
+        -- Follows the unit with the tick.
+        local n = #asked
+        S.update(0.3)
+        assert(#asked == n + 1 and ns.Tips.Watching(), "updated by the 0.25 s tick")
+        -- Dead: no text.
+        S.dead = true
+        S.update(0.3)
+        assert(not H.holder:IsShown(), "dead unit: hidden")
+        S.dead = nil
+        S.update(0.3)
+        assert(H.holder:IsShown())
+        -- The tooltip is hidden (Blizzard styles it anew on hide): the text goes at once.
+        tip:Hide()
+        ns.TooltipSkin.OnReset(tip)
+        assert(not H.holder:IsShown() and not ns.Tips.Watching(), "hidden with the tooltip, tick stopped")
+        -- Another tooltip: the text is gone after the next tick at the latest.
+        S.tipBuild(tip, wolf())
+        assert(H.holder:IsShown())
+        S.tipBuild(tip, { type = TT.Item, id = 1, lines = {} })
+        S.update(0.3)
+        assert(not H.holder:IsShown() and not ns.Tips.Watching(), "not a unit tooltip: hidden")
+        -- A secret GUID: no unit token, no text.
+        S.tipBuild(tip, wolf())
+        S.tipBuild(tip, unitData(S.secret("guid", "string"), { { type = LT.UnitName, leftText = S.secret("n", "string") } }))
+        assert(not H.holder:IsShown(), "secret GUID: hidden")
+        -- A client without the curve: nothing.
+        local curve = CurveConstants.ScaleTo100
+        CurveConstants.ScaleTo100 = nil
+        S.tipBuild(tip, wolf())
+        assert(not H.holder:IsShown(), "no curve: no text")
+        CurveConstants.ScaleTo100 = curve
+        info.healthText = false
+        S.tipBuild(tip, wolf())
+        assert(not H.holder:IsShown() and not ns.Tips.Watching(), "switch off")
+    end)
+    UnitHealthPercent, info.target = oldPct, oldTarget
+end)
+
+test("tooltip contents: mount of a mounted player from plain auras, throttled; secret auras: no line", function()
+    assert(info.mount == true, "on by default")
+    local units = {
+        mouseover = { guid = "Player-1-A", name = "Anna", player = true, class = "WARRIOR" },
+        focus = { guid = "Creature-0-1-2-3-77-0", name = "Wolf" },
+        target = { guid = "Player-1-P", name = "Wer", playerSecret = true },
+    }
+    C_UnitAuras = C_UnitAuras or {}
+    local oldX, oldJ, oldTarget = C_UnitAuras.GetAuraDataByIndex, rawget(_G, "C_MountJournal"), info.target
+    info.target = false
+    local auras = { { spellId = 139 }, { spellId = S.secret("spell") }, { spellId = 32235 } }
+    local queries = 0
+    C_UnitAuras.GetAuraDataByIndex = function(unit, i, filter)
+        assert(not issecretvalue(unit) and filter == "HELPFUL")
+        queries = queries + 1
+        if auras.raise then error("secret aura") end
+        return auras[i]
+    end
+    C_MountJournal = {
+        GetMountFromSpell = function(spell) assert(not issecretvalue(spell), "secret spell as an argument") if spell == 32235 then return 268 end end,
+        GetMountInfoByID = function(id) if id == 268 then return "Goldener Greif", 32235 end end,
+    }
+    local function anna() return unitData("Player-1-A", { { type = LT.UnitName, leftText = "Anna" } }) end
+    local cache = ns.TipsUnitGroup._cache
+    tips(units, nil, function(tip)
+        cache.guid = nil
+        S.tipBuild(tip, anna())
+        assert(tip.lines[2] and tip.lines[2].left == ns.L("Reittier") and tip.lines[2].right == "Goldener Greif", "mount line")
+        tipCase.untouched()
+        -- A rebuild within a second asks nothing again.
+        local n = queries
+        S.tipBuild(tip, anna())
+        assert(queries == n and tip.lines[2].right == "Goldener Greif", "throttled: answer kept for a second")
+        S.clock = (S.clock or 0) + 2
+        S.tipBuild(tip, anna())
+        assert(queries > n and queries - n <= 40, "asked again after a second, at most 40 auras")
+        -- Not mounted.
+        cache.guid = nil
+        auras[3] = nil
+        S.tipBuild(tip, anna())
+        assert(#tip.lines == 1, "no mount aura: no line")
+        -- The aura function raises (secret aura since 12.1): no line, no error.
+        cache.guid = nil
+        auras.raise = true
+        S.tipBuild(tip, anna())
+        assert(#tip.lines == 1, "raising aura function: no line")
+        auras.raise = nil
+        auras[3] = { spellId = 32235 }
+        -- NPCs and a secret "is it a player" are not asked.
+        cache.guid = nil
+        n = queries
+        S.tipBuild(tip, unitData("Creature-0-1-2-3-77-0", { { type = LT.UnitName, leftText = "Wolf" } }))
+        S.tipBuild(tip, unitData("Player-1-P", { { type = LT.UnitName, leftText = "Wer" } }))
+        assert(queries == n and #tip.lines == 1, "players only")
+        info.mount = false
+        S.tipBuild(tip, anna())
+        info.mount = true
+        assert(queries == n and #tip.lines == 1, "switch off: no query")
+    end)
+    -- Auras restricted: nothing is asked.
+    cache.guid = nil
+    local n = queries
+    tips(units, { aurasSecret = true }, function(tip)
+        S.tipBuild(tip, anna())
+        assert(queries == n and #tip.lines == 1, "auras secret: no query, no line")
+    end)
+    C_UnitAuras.GetAuraDataByIndex, C_MountJournal, info.target = oldX, oldJ, oldTarget
+end)
+
+test("tooltip contents: who in the group targets the unit, once per build, +N from ten names; off by default", function()
+    assert(info.targetedBy == false, "off by default")
+    local units = {
+        player = { guid = "Player-1-ME", name = "Tester", player = true, class = "WARRIOR", target = "mouseover" },
+        mouseover = { guid = "Creature-0-1-2-3-77-0", name = "Wolf", color = { 1, 0, 0 } },
+        party1 = { guid = "Player-1-B", name = "Bert", player = true, class = "WARRIOR", target = "mouseover" },
+        party2 = { guid = "Player-1-C", name = "Cara", player = true, class = "WARRIOR", target = "party1" },
+        party3 = { guid = "Player-1-D", name = "Dora", player = true, class = "WARRIOR", target = "mouseover", secret = true },
+    }
+    local oldG, oldR, oldN, oldTarget, oldMount = rawget(_G, "IsInGroup"), rawget(_G, "IsInRaid"), GetNumGroupMembers, info.target, info.mount
+    info.target, info.mount = false, false
+    local grouped, raid, members = false, false, 4
+    IsInGroup = function() return grouped end
+    IsInRaid = function() return raid end
+    GetNumGroupMembers = function() return members end
+    local function wolf() return unitData("Creature-0-1-2-3-77-0", { { type = LT.UnitName, leftText = "Wolf" } }) end
+    local C = ns.Theme.color
+    local label = ns.Tips.Hex(C.dim) .. ns.L("Im Ziel von") .. ":|r "
+    tips(units, nil, function(tip)
+        grouped = true
+        S.tipBuild(tip, wolf())
+        assert(#tip.lines == 1, "off: no line")
+        info.targetedBy = true
+        S.tipBuild(tip, wolf())
+        assert(tip.lines[2] and tip.lines[2].left == label .. "Bert, Tester", "members with the unit in target: " .. tostring(tip.lines[2] and tip.lines[2].left))
+        assert(tip.lines[2].wrap == true, "wraps")
+        tipCase.untouched()
+        assert(not ns.Tips.Watching(), "built once, no tick")
+        grouped = false
+        S.tipBuild(tip, wolf())
+        assert(#tip.lines == 1, "alone: no line")
+        -- A raid: ten names, the rest counted.
+        grouped, raid, members = true, true, 14
+        for i = 1, 14 do units["raid" .. i] = { guid = "Player-1-R" .. i, name = "R" .. i, player = true, class = "WARRIOR", target = "mouseover" } end
+        units.raid14.target = nil
+        S.tipBuild(tip, wolf())
+        assert(tip.lines[2].left == label .. "R1, R2, R3, R4, R5, R6, R7, R8, R9, R10 +3", "ten names and +N: " .. tip.lines[2].left)
+    end)
+    -- The comparison is locked (addon-restricted map) or answers with a secret: no line.
+    tips(units, { compareRestricted = true }, function(tip)
+        S.tipBuild(tip, wolf())
+        assert(#tip.lines == 1, "comparison restricted: line left out")
+    end)
+    tips(units, { compareSecret = true }, function(tip)
+        S.tipBuild(tip, wolf())
+        assert(#tip.lines == 1, "secret answer of UnitIsUnit: never tested, no line")
+    end)
+    info.targetedBy, info.target, info.mount = false, oldTarget, oldMount
+    IsInGroup, IsInRaid, GetNumGroupMembers = oldG, oldR, oldN
+end)
+
 tipCase.labels = { "Spielernamen in Klassenfarbe", "Ziel der Einheit zeigen", "Gegenstände immer vergleichen (ohne Umschalt)",
     "Auch Welt-Objekte im Kampf ausblenden (Briefkasten, Kisten, Erze)", "IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)",
     "Titel im Namen zeigen", "Realm im Namen", "Eigene Gilde hervorheben", "Gildenrang zeigen", "Fraktions- und PvP-Zeile",
-    "Anzahl in Taschen und Bank zeigen", "Quelle einer Aura zeigen („Von: Name“)" }
+    "Anzahl in Taschen und Bank zeigen", "Quelle einer Aura zeigen („Von: Name“)", "Leben in Prozent unter dem Tooltip",
+    "Reittier aufgesessener Spieler zeigen", "Zeigen, wer aus der Gruppe die Einheit im Ziel hat" }
 test("tooltip contents: settings on the page Tooltips, found by the search", function()
     local St = ns.Settings
     St:Open("tooltips", "units")

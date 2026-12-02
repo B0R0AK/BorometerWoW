@@ -52,6 +52,15 @@ function P.Units(s, f)
         .. "(in Instanzen, im Kampf), fehlt die Zeile.")
 end
 
+function P.More(s)
+    s.section("Reittier und Gruppe", "Zusätzliche Zeilen im Tooltip eines Spielers oder Gegners")
+    s.check("Reittier aufgesessener Spieler zeigen", infoGet("mount"), infoSet("mount"), tips)
+    s.check("Zeigen, wer aus der Gruppe die Einheit im Ziel hat", infoGet("targetedBy"), infoSet("targetedBy"), tips)
+    s.note("Beides wird einmal beim Aufbau des Tooltips ermittelt. Das Reittier steht nur da, wenn das Spiel die "
+        .. "Auren freigibt (nicht im Kampf); „Im Ziel von“ fehlt in Instanzen, wo das Spiel den Vergleich sperrt. "
+        .. "Mehr als zehn Namen werden als „+N“ gezählt.")
+end
+
 function P.Items(s)
     s.area("items", "Gegenstände")
     s.section("Vergleich", "Blizzards Vergleich mit dem, was du trägst")
@@ -121,6 +130,9 @@ function P.Build()
         { "off", "Aus" } }, cfgGet("bar"), cfgSet("bar"), apply))
     s.note("BoroUI ändert nur Aussehen und Lage. Wert und Farbe setzt das Spiel selbst; im Kampf ist der Wert für "
         .. "Addons geheim.")
+    s.check("Leben in Prozent unter dem Tooltip", infoGet("healthText"), infoSet("healthText"), tips)
+    s.note("Die Zahl rechnet das Spiel selbst aus und BoroUI zeigt sie nur an; sie steht unter der rechten Ecke des "
+        .. "Tooltips und folgt der Einheit viermal je Sekunde.")
 
     s.area("place", "Platz")
     s.section("Wo der Tooltip erscheint", "Gilt für Tooltips ohne eigenen Platz: Einheiten in der Welt, Einheitenfenster, Aktionsleisten")
@@ -139,6 +151,7 @@ function P.Build()
         .. "bleiben: ihr Tooltip lässt sich nicht sauber von dem im Zauberbuch oder in der Tasche unterscheiden.")
 
     P.Units(s, f)
+    P.More(s)
     P.Items(s, f)
     P.Auras(s, f)
 
