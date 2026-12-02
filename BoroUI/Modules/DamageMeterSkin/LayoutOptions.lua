@@ -13,28 +13,59 @@ local LOCKED_ALPHA = 0.45
 local function px(v) return ("%d\194\160px"):format(v) end
 local function pct(v) return ("%d\194\160%%"):format(v) end
 
+-- `bl`: a function that gives the layout to show (Core/EditLayout.lua): the meter's, or the one
+-- of the swing timer bar chosen on its page.
+local function meter() return BL end
+
 -- A control follows the lock with its alpha.
-local function dim(control)
+local function dim(control, bl)
     local refresh = control.Refresh
     function control:Refresh(...)
         if refresh then refresh(self, ...) end
-        self:SetAlpha(BL.Locked() and LOCKED_ALPHA or 1)
+        self:SetAlpha(bl().Locked() and LOCKED_ALPHA or 1)
     end
     return control
 end
 
 -- A line that says which layout is shown and why it is locked.
-local function status(s)
+local function status(s, bl)
+    bl = bl or meter
     local fs = s.note(" ")  -- the text is set by Refresh (already translated)
     s.skip(14)  -- room for a second line
-    function fs:Refresh() self:SetText(BL.StatusText()) end
+    function fs:Refresh() self:SetText(bl().StatusText()) end
     s.watch(fs)
     return fs
+end
+LO.Status = status
+
+-- The rows of one area of a layout's settings; `into` takes the controls by key.
+function LO.Rows(s, f, bl, area, into)
+    local UI = ns.UI
+    for _, d in ipairs(bl().SETTINGS) do
+        if d.area == area then
+            local key = d.key
+            local function set(v) bl().Set(key, v) end
+            local control
+            if d.kind == "slider" then
+                control = s.row(bl().Label(d), dim(UI.Stepper(f, function() return bl().Value(key) or d.min end, set,
+                    d.min, d.max, d.step, d.unit == "pct" and pct or px, nil, { edit = true }), bl))
+            elseif d.kind == "choice" then
+                local choices = bl().Choices(d)
+                control = s.row(bl().Label(d), dim(UI.Choice(f, choices, function()
+                    local v = bl().Value(key)
+                    if v == nil then return choices[1][1] end
+                    return v
+                end, set), bl))
+            else
+                control = dim(s.check(bl().Label(d), function() return bl().Value(key) == true end, set), bl)
+            end
+            into[key] = control
+        end
+    end
 end
 
 -- The card of one area ("window" or "rows") with Blizzard's settings of that part.
 function LO.Card(s, f, area)
-    local UI = ns.UI
     if area == "window" then
         s.section("Blizzards Fenster-Einstellungen", "Aus Blizzards Edit-Mode-Layout: Größe, Transparenz, Stil, Sichtbarkeit")
     else
@@ -42,27 +73,7 @@ function LO.Card(s, f, area)
     end
     f.blizz = f.blizz or {}
     f.blizz[area .. "Status"] = status(s)
-    for _, d in ipairs(BL.SETTINGS) do
-        if d.area == area then
-            local key = d.key
-            local function set(v) BL.Set(key, v) end
-            local control
-            if d.kind == "slider" then
-                control = s.row(BL.Label(d), dim(UI.Stepper(f, function() return BL.Value(key) or d.min end, set,
-                    d.min, d.max, d.step, d.unit == "pct" and pct or px, nil, { edit = true })))
-            elseif d.kind == "choice" then
-                local choices = BL.Choices(d)
-                control = s.row(BL.Label(d), dim(UI.Choice(f, choices, function()
-                    local v = BL.Value(key)
-                    if v == nil then return choices[1][1] end
-                    return v
-                end, set)))
-            else
-                control = dim(s.check(BL.Label(d), function() return BL.Value(key) == true end, set))
-            end
-            f.blizz[key] = control
-        end
-    end
+    LO.Rows(s, f, meter, area, f.blizz)
 end
 
 -- "Allgemein": where the settings stand, the switch, the active layout, a layout of one's own.

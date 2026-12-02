@@ -24,6 +24,7 @@ Core\Locale.lua
 Locale\enUS.lua
 Core\Mover.lua
 Core\MoverLayouts.lua
+Core\EditLayout.lua
 Core\MoverSnap.lua
 Core\MoverGroups.lua
 Core\Holder.lua
