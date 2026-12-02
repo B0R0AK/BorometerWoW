@@ -6597,6 +6597,136 @@ test("quick settings: stay on the screen, change sides at an edge and follow the
     UIParent.w, UIParent.h = uw, uh
 end)
 
+-- Snapping to Blizzard's Edit Mode systems (Core/MoverSnap.lua, 02.12.2026) ----------------------
+local function blizzardFrame(l, b, w, h, scale)
+    local f = CreateFrame("Frame", nil, UIParent)
+    f.effScale = scale or 1
+    function f:GetRect() return l, b, w, h end
+    f.writes = 0
+    -- Anything BoroUI wrote into one of Blizzard's frames would be counted (and would taint).
+    local mt = getmetatable(f)
+    setmetatable(f, { __index = mt.__index, __newindex = function(t, k, v)
+        if k == "shown" or k == "alpha" then rawset(t, k, v) return end  -- the test hides it itself
+        rawset(t, "writes", rawget(t, "writes") + 1)
+    end })
+    return f
+end
+
+test("move mode: handles snap to the edges and centres of Blizzard's visible frames, which are only read", function()
+    local Mover, Snap = ns.Mover, ns.MoverSnap
+    local uw, uh, uc = UIParent.w, UIParent.h, UIParent.GetCenter
+    UIParent.w, UIParent.h = 1920, 1080
+    function UIParent:GetCenter() return 960, 540 end
+    local opt = ns.Config:Get("moverOptions")
+    local snapWas, gridWas = opt.snap, opt.grid
+    opt.snap, opt.grid = true, false
+    EditModeManagerFrame = EditModeManagerFrame or CreateFrame("Frame")
+    local sys = blizzardFrame(1000, 400, 200, 100)           -- 1000..1200 x 400..500
+    local scaled = blizzardFrame(600, 1600, 200, 100, 0.5)   -- on screen: 300..400 x 800..850
+    local hidden = blizzardFrame(1203, 300, 50, 50)
+    hidden.shown = false
+    local clear = blizzardFrame(1203, 300, 50, 50)
+    rawset(clear, "GetEffectiveAlpha", function() return 0 end)
+    local secret = blizzardFrame(S.secret("l"), S.secret("b"), S.secret("w"), S.secret("h"))
+    local forbidden = blizzardFrame(1203, 300, 50, 50)
+    rawset(forbidden, "IsForbidden", function() return true end)
+    rawset(forbidden, "IsVisible", function() error("forbidden frame used") end)
+    EditModeManagerFrame.registeredSystemFrames = { sys, scaled, hidden, clear, secret, forbidden, sys }
+    local calls = S.editMode.calls
+    Mover:SetUnlocked(true)   -- collects the frames once
+    local o = Mover._overlay("XPBar")
+    local l, b = 1205, 402
+    function o:GetLeft() return l end
+    function o:GetBottom() return b end
+    function o:GetRight() return l + 100 end
+    function o:GetTop() return b + 20 end
+    function o:GetWidth() return 100 end
+    function o:GetHeight() return 20 end
+    function o:GetCenter() return l + 50, b + 10 end
+    local dx, dy, lineX, lineY = Mover.SnapShift(o)
+    assert(dx == -5 and lineX == 1200, "left edge to Blizzard's right edge, got " .. tostring(dx))
+    assert(dy == -2 and lineY == 400, "bottom to Blizzard's bottom, got " .. tostring(dy))
+    assert(Snap.BlizzardTargets() == 2, "only visible frames with plain numbers count, got " .. Snap.BlizzardTargets())
+    l, b = 1047, 438   -- handle centre 1097/448 -> Blizzard's centre 1100/450
+    dx, dy, lineX, lineY = Mover.SnapShift(o)
+    assert(dx == 3 and lineX == 1100 and dy == 2 and lineY == 450, "centre to centre")
+    l, b = 404, 853    -- beside the scaled frame: its edges in UIParent units
+    dx, dy, lineX, lineY = Mover.SnapShift(o)
+    assert(dx == -4 and lineX == 400 and dy == -3 and lineY == 850, "a scaled frame counts in screen units")
+    l, b = 1500, 700
+    dx, dy, lineX, lineY = Mover.SnapShift(o)
+    assert(dx == 0 and dy == 0 and lineX == nil and lineY == nil, "nothing in reach: no move")
+    for _, f in ipairs({ sys, scaled, hidden, clear, secret, forbidden }) do
+        assert(f.writes == 0 and #f.hooks == 0 and next(f.scripts) == nil, "Blizzard's frames are only read")
+    end
+    assert(#EditModeManagerFrame.hooks == 0, "nothing hooked into the Edit Mode manager")
+
+    -- A drag: targets once, guide lines while dragging, the snap on release, then silence.
+    l, b = 1205, 402
+    local rects = 0
+    local getRect = sys.GetRect
+    rawset(sys, "GetRect", function(self) rects = rects + 1 return getRect(self) end)
+    assert(not Snap.IsDragging())
+    o:GetScript("OnMouseDown")(o, "LeftButton")
+    o:GetScript("OnDragStart")(o)
+    assert(Snap.IsDragging() and rects == 1, "Blizzard's frames measured once when the drag begins")
+    local g = Snap.Guides()
+    assert(g and g:GetScript("OnUpdate"), "guide lines follow only while dragging")
+    S.update(0.016)
+    S.update(0.016)
+    assert(rects == 1, "no measuring per frame")
+    assert(g.v.shown and g.v.points[1][4] == 1200 and g.h.shown and g.h.points[1][5] == 400, "guide lines on the snap lines")
+    l = 1500
+    S.update(0.016)
+    assert(g.v.shown == false and g.h.shown, "a line goes when its target is out of reach")
+    l = 1205
+    S.update(0.016)
+    o:GetScript("OnDragStop")(o)
+    assert(o.points[1][1] == "CENTER" and o.points[1][4] == 1250 and o.points[1][5] == 410, "released: snapped by -5/-2")
+    assert(not Snap.IsDragging() and g:GetScript("OnUpdate") == nil and g.shown == false and g.v.shown == false,
+        "after the drag: no OnUpdate, no lines")
+    -- Snapping off (BoroUI's switch; in Edit Mode Blizzard's decides): no move, no lines.
+    opt.snap = false
+    o:GetScript("OnMouseDown")(o, "LeftButton")
+    o:GetScript("OnDragStart")(o)
+    S.update(0.016)
+    assert(g.v.shown == false and g.h.shown == false, "no guide lines with snapping off")
+    local before = o.points
+    o:GetScript("OnDragStop")(o)
+    assert(o.points == before, "and no snap on release")
+    opt.snap = true
+    -- A drag cut short by combat leaves nothing running.
+    o:GetScript("OnMouseDown")(o, "LeftButton")
+    o:GetScript("OnDragStart")(o)
+    S.inCombat = true
+    S.fire("PLAYER_REGEN_DISABLED")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(not Mover:IsUnlocked() and not Snap.IsDragging() and g:GetScript("OnUpdate") == nil, "combat ends the drag's work")
+    assert(S.editMode.calls == calls, "snapping never asks for the layouts")
+
+    -- Without Edit Mode's list the well-known frames are found by name; the grid still counts.
+    rawset(sys, "GetRect", nil)
+    EditModeManagerFrame.registeredSystemFrames = nil
+    local oldDur = _G.DurabilityFrame
+    _G.DurabilityFrame = blizzardFrame(1000, 400, 200, 100)
+    Mover:SetUnlocked(true)
+    dx, dy, lineX = Mover.SnapShift(o)
+    assert(dx == -5 and lineX == 1200 and Snap.BlizzardTargets() >= 1, "found by its name")
+    _G.DurabilityFrame = oldDur
+    assert(Snap.Collect() >= 0)
+    l, b = 1210, 700
+    opt.grid, opt.gridSize = true, 16
+    dx = Mover.SnapShift(o)
+    assert(dx == 2, "grid: the right edge 1310 goes to the line 1312, got " .. tostring(dx))
+    opt.grid = gridWas
+    opt.snap = snapWas
+    for _, k in ipairs({ "GetLeft", "GetBottom", "GetRight", "GetTop", "GetWidth", "GetHeight", "GetCenter" }) do o[k] = nil end
+    ns.Config:Get("movers").XPBar = nil
+    Mover:SetUnlocked(false)
+    UIParent.w, UIParent.h, UIParent.GetCenter = uw, uh, uc
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

@@ -23,7 +23,6 @@ local overlays
 local unlocked = false
 local selected          -- overlay picked last (click or drag): the arrow keys move it
 local keys              -- keyboard catcher while the move mode is open
-local SNAP = 10
 local MIN_W, MIN_H = 60, 22
 
 ns.Config:Register("moverOptions", { snap = true, grid = false, gridSize = 16 })
@@ -100,13 +99,6 @@ function Mover:SetLabel(id, label)
     if o and o.tagLabel then o.tagLabel:SetText(L(label)) end
 end
 
--- Rectangle of an overlay in UIParent units.
-local function rect(o)
-    local l, b, w, h = o:GetLeft(), o:GetBottom(), o:GetWidth(), o:GetHeight()
-    if not l then return nil end
-    return { l = l, b = b, r = l + w, t = b + h, w = w, h = h }
-end
-
 -- Blizzard's Edit Mode (wish 01.12.2026: BoroUI's elements as companions in it): while it is open,
 -- its own grid and its "Snap to Elements" decide for BoroUI's elements too. Only read, never set
 -- (reading Blizzard's values does not taint them).
@@ -134,41 +126,8 @@ local function snapOn()
 end
 Mover.GridStep, Mover.SnapOn = gridStep, snapOn
 
--- Best shift (dx, dy) within SNAP towards screen edges, centre lines and other overlays.
-local function snapShift(o)
-    local me = rect(o)
-    if not me then return 0, 0 end
-    local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
-    local xs, ys = { 0, sw, sw / 2 }, { 0, sh, sh / 2 }
-    for _, other in pairs(overlays or {}) do
-        if other ~= o and other:IsShown() then
-            local r = rect(other)
-            if r then
-                xs[#xs + 1], xs[#xs + 2], xs[#xs + 3] = r.l, r.r, (r.l + r.r) / 2
-                ys[#ys + 1], ys[#ys + 2], ys[#ys + 3] = r.b, r.t, (r.b + r.t) / 2
-            end
-        end
-    end
-    -- With the grid on (BoroUI's, or Blizzard's in Edit Mode), its lines are snap targets too.
-    local step = gridStep()
-    if step then
-        local cx, cy = sw / 2, sh / 2
-        for _, e in ipairs({ me.l, me.r, (me.l + me.r) / 2 }) do xs[#xs + 1] = cx + math.floor((e - cx) / step + 0.5) * step end
-        for _, e in ipairs({ me.b, me.t, (me.b + me.t) / 2 }) do ys[#ys + 1] = cy + math.floor((e - cy) / step + 0.5) * step end
-    end
-    local function best(edges, targets)
-        local bestD
-        for _, e in ipairs(edges) do
-            for _, t in ipairs(targets) do
-                local d = t - e
-                if math.abs(d) <= SNAP and (not bestD or math.abs(d) < math.abs(bestD)) then bestD = d end
-            end
-        end
-        return bestD or 0
-    end
-    return best({ me.l, me.r, (me.l + me.r) / 2 }, xs), best({ me.b, me.t, (me.b + me.t) / 2 }, ys)
-end
-Mover.SnapShift = snapShift
+-- Snapping (Mover.SnapShift), its guide lines and the grid (Mover.UpdateGrid): Core/MoverSnap.lua.
+Mover.EditMode = editMode
 
 local function save(entry, o)
     local cx, cy = o:GetCenter()
@@ -278,57 +237,6 @@ function Mover.MoveSelectedTo(x, y)
     return true
 end
 
--- Grid (designer): lines every gridSize UIParent units from the screen centre, the centre lines
--- in gold. Built on demand, only while the move mode is open.
-local grid
-function Mover.UpdateGrid()
-    local opt = ns.Config:Get("moverOptions")
-    local show = unlocked and opt.grid and not editMode()  -- Blizzard draws its own in Edit Mode
-    if not show then if grid then grid:Hide() end return end
-    local step = math.max(4, opt.gridSize or 16)
-    if not grid then
-        grid = CreateFrame("Frame", nil, UIParent)
-        grid:SetAllPoints(UIParent)
-        grid:SetFrameStrata("BACKGROUND")
-        grid.lines = {}
-    end
-    for _, t in ipairs(grid.lines) do t:Hide() end
-    local C = ns.Theme.color
-    local n = 0
-    local function line(vertical, offset, center)
-        n = n + 1
-        local t = grid.lines[n]
-        if not t then
-            t = grid:CreateTexture(nil, "BACKGROUND")
-            t:SetTexture(ns.Theme.bar)
-            grid.lines[n] = t
-        end
-        local c = center and C.gold or C.hairStrong
-        t:SetVertexColor(c[1], c[2], c[3], center and 0.6 or 0.35)
-        t:ClearAllPoints()
-        if vertical then
-            t:SetWidth(1)
-            t:SetPoint("TOP", grid, "TOP", offset, 0)
-            t:SetPoint("BOTTOM", grid, "BOTTOM", offset, 0)
-        else
-            t:SetHeight(1)
-            t:SetPoint("LEFT", grid, "LEFT", 0, offset)
-            t:SetPoint("RIGHT", grid, "RIGHT", 0, offset)
-        end
-        t:Show()
-    end
-    local w, h = UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080
-    for i = 0, math.floor(w / 2 / step) do
-        line(true, i * step, i == 0)
-        if i > 0 then line(true, -i * step) end
-    end
-    for i = 0, math.floor(h / 2 / step) do
-        line(false, i * step, i == 0)
-        if i > 0 then line(false, -i * step) end
-    end
-    grid:Show()
-end
-
 -- Arrow keys move the selected element by one pixel, Shift by ten (wish 30.11.2026).
 function Mover.Nudge(dx, dy)
     local o = selected
@@ -413,6 +321,7 @@ local function createOverlay(entry)
         self.dragged = true
         Mover.Select(self)
         self:StartMoving()
+        ns.MoverSnap.Begin(self)  -- snap targets once, guide lines while it is dragged
         -- The element follows the overlay while dragging.
         if not (InCombatLockdown() and entry.frame:IsProtected()) then
             entry.frame:ClearAllPoints()
@@ -422,13 +331,14 @@ local function createOverlay(entry)
     o:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         if snapOn() and not IsShiftKeyDown() then
-            local dx, dy = snapShift(self)
+            local dx, dy = Mover.SnapShift(self)
             if dx ~= 0 or dy ~= 0 then
                 local cx, cy = self:GetCenter()
                 self:ClearAllPoints()
                 self:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx + dx, cy + dy)
             end
         end
+        ns.MoverSnap.End()
         save(entry, self)
         ns.Combat:Defer(apply, entry)
         changed()
@@ -469,9 +379,11 @@ function Mover:SetUnlocked(state)
     if state then
         k:Show()
         ns.Events:Register("GLOBAL_MOUSE_DOWN", keys, onGlobalMouseDown)
+        ns.MoverSnap.Collect()  -- Blizzard's frames to snap to, once per visit
     else
         k:Hide()
         ns.Events:Unregister("GLOBAL_MOUSE_DOWN", keys)
+        ns.MoverSnap.End()  -- a drag cut short (combat) leaves no guide line and no OnUpdate
         local old = selected
         selected = nil
         if old and old.hot then old.hot(false) end
@@ -596,6 +508,7 @@ ns.Events:Register("PLAYER_LOGIN", edit, function()
 end)
 
 function Mover._overlay(id) return overlays and overlays[id] end  -- tests
+function Mover.Overlays() return overlays end                      -- MoverSnap.lua: the other handles
 function Mover._keys() return keys end                              -- tests
 
 function Mover:IsUnlocked()

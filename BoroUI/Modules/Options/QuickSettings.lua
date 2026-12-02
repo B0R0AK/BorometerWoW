@@ -210,7 +210,8 @@ local GAP = 8
 
 local function close()
     if win then win:Hide() end
-    current, anchor, placedAs = nil, nil, nil
+    current, anchor = nil, nil
+    if placedAs then placedAs[1] = nil end
 end
 Q.Close = close
 
@@ -240,8 +241,12 @@ local function stand()
     local sw, sh = UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080
     local point, rel, x, y = "TOPLEFT", "TOPRIGHT", GAP, 0
     if l and r and t then point, rel, x, y = Q.Beside(l, r, t, win:GetWidth() or 300, win:GetHeight() or 100, sw, sh) end
-    local as = point .. rel .. math.floor(x + 0.5) .. ":" .. math.floor(y + 0.5)
-    if as == placedAs then return end
+    -- Called every frame of a drag: compared without building anything, points set on a change.
+    x, y = math.floor(x + 0.5), math.floor(y + 0.5)
+    local as = placedAs
+    if as and as[1] == point and as[2] == rel and as[3] == x and as[4] == y then return end
+    as = as or {}
+    as[1], as[2], as[3], as[4] = point, rel, x, y
     placedAs = as
     win:ClearAllPoints()
     win:SetPoint(point, o, rel, x, y)
@@ -345,7 +350,8 @@ function Q.Open(o)
         if c.GetRight and c.GetWidth and c:GetObjectType() ~= "FontString" then w = math.max(w, 130 + (c:GetWidth() or 0) + 14) end
     end
     win:SetWidth(w)
-    anchor, placedAs = o, nil
+    anchor = o
+    if placedAs then placedAs[1] = nil end
     stand()
     win:Show()
     win:Raise()
