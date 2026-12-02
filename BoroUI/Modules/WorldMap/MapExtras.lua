@@ -2,57 +2,136 @@ local _, ns = ...
 local L = ns.L
 
 -- World map extras (wish 30.11.2026: dungeon entrances and ways to other zones).
---   * Dungeon entrances: Blizzard's own pins (DungeonEntranceDataProvider) show when the CVar
---     showDungeonEntrancesOnMap is on; Borometer switches it on. Whether the client has entrance
---     data for a zone is the client's matter.
---   * Ways to other zones: Blizzard has no such data. Borometer takes the zone rectangles on the
---     continent (C_Map.GetMapRectOnMap) and marks every zone that touches the shown one with a
---     small sign where the two meet, pointing the way. A click opens that zone on the map. This
---     gives the direction of a neighbour, not the exact road or pass.
--- Signs are frames on the map canvas (they scroll and zoom with it), rebuilt when the map changes.
+--   * Dungeon entrances from Blizzard's journal data, drawn by BoroUI (Blizzard's own pins depend
+--     on a map filter the Forever client does not offer).
+--   * Ways to other zones: Blizzard has no such data. BoroUI asks the continent which zone lies
+--     where and marks every zone that touches the shown one with a small sign where the two meet.
+--     A click opens that zone on the map. This gives the direction of a neighbour, not the road.
+--
+-- How they hang on the map (redesign 02.12.2026; the map is the classic taint spot). BoroUI adds
+-- no data provider and no pin (both would put BoroUI's tables into the map's own lists), hooks no
+-- method of the map and calls none that changes its state:
+--   * the signs are children of BoroUI's own overlay, a clipping frame over the map's scroll
+--     container (child of WorldMapFrame, anchored to the container),
+--   * the only thing inside the canvas is one inert frame of BoroUI ("mirror", all points of the
+--     canvas) with one 1 px anchor frame per sign at the sign's map position, in canvas units.
+--     It scales and scrolls with the canvas by itself; each sign is anchored to its anchor with
+--     offset 0, so the engine keeps it in place while the map pans and zooms and the sign keeps
+--     its size. No hook on OnCanvasScaleChanged, no OnUpdate. The canvas is a plain frame (not a
+--     layout frame); Blizzard's map code never walks its children,
+--   * a click asks the client to open the zone (C_Map.OpenWorldMap fires WORLD_MAP_OPEN, which
+--     Blizzard's own handler turns into the map change); BoroUI never calls SetMapID,
+--   * rebuilt on EventRegistry signals (MapCanvas.MapSet, WorldMapOnShow, WorldMapMinimized,
+--     WorldMapMaximized); reads only GetCanvas, GetMapID and the list of Blizzard's entrance pins.
 local M = ns:NewModule("MapExtras")
 local Theme = ns.Theme
 local C = Theme.color
 
-ns.Config:Register("worldmap", { dungeons = true, neighbors = true })
+ns.Config:Register("worldmap", {
+    dungeons = true, neighbors = true,
+    signStyle = "plate",     -- plate (quiet pitch plate) | text (name only, with an outline)
+    pinScale = 1,            -- size of signs and entrance symbols (0.7 - 1.6)
+    entranceNames = true,    -- the name under an entrance symbol
+    textEdge = "all",        -- outline of the texts on the map: a key of Look.OUTLINE_LIST or "all"
+})
 local function cfg() return ns.Config:Get("worldmap") end
 
-local signs = {}
-local MARGIN = 0.004
+local SIGN_H, MARK = 18, 22
 
 local function zoneType()
     return Enum.UIMapType and Enum.UIMapType.Zone or 3
 end
 
+-- The overlay over the map and the mirror inside the canvas, once per canvas.
+local layers = setmetatable({}, { __mode = "k" })
+local function layer(map, canvas)
+    local o = layers[canvas]
+    if o then return o end
+    local sc = ns.Skin.IsWidget(map.ScrollContainer) and map.ScrollContainer or canvas:GetParent() or map
+    local clip = CreateFrame("Frame", nil, map)
+    clip:SetAllPoints(sc)
+    clip:SetClipsChildren(true)
+    local mirror = CreateFrame("Frame", nil, canvas)
+    mirror:SetAllPoints(canvas)
+    o = { clip = clip, mirror = mirror, anchors = {} }
+    layers[canvas] = o
+    return o
+end
+M.Layer = function(canvas) return layers[canvas] end   -- tests
+
+-- The anchor of sign number i at the map position x, y (0 - 1): a child of the mirror, in canvas
+-- units.
+local function anchorAt(o, i, x, y, w, h)
+    local a = o.anchors[i]
+    if not a then
+        a = CreateFrame("Frame", nil, o.mirror)
+        a:SetSize(1, 1)
+        o.anchors[i] = a
+    end
+    a:ClearAllPoints()
+    a:SetPoint("CENTER", o.mirror, "TOPLEFT", x * w, -y * h)
+    return a
+end
+
+local function scale()
+    return math.max(0.7, math.min(1.6, tonumber(cfg().pinScale) or 1))
+end
+
+-- Texts on the map lie over a picture: the outline of the page, else a contour (plain text) or
+-- the thin shadow (on a plate).
+local function ink(fs, face, size, bare)
+    local key = cfg().textEdge
+    Theme:ApplyOutline(fs, face, size, key ~= "all" and key or nil, bare and "OUTLINE" or "", bare and 2 or 1)
+end
+
+-- Opens a zone on the map without touching the map: the client fires WORLD_MAP_OPEN and
+-- Blizzard's own (secure) handler changes the map.
+local function openZone(mapID)
+    if not mapID or InCombatLockdown() then return false end
+    local open = C_Map and C_Map.OpenWorldMap
+    if type(open) ~= "function" then return false end
+    return (pcall(open, mapID))
+end
+M.OpenZone = openZone
+
+local signs = {}
 local function hideSigns()
     for _, s in ipairs(signs) do s:Hide() end
 end
 
-local function sign(i, canvas)
+local function paintSign(s, hover)
+    local bare = cfg().signStyle == "text"
+    s.plate:SetShown(not bare)
+    s.plate:SetRing(hover and C.ctlEdgeHi or C.hairStrong)
+    ink(s.text, Theme.bodyBold, Theme.fs.sm, bare)
+    local c = hover and C.inkHi or (bare and C.text or C.inkSoft)
+    s.text:SetTextColor(c[1], c[2], c[3], 1)
+end
+
+local function sign(i, parent)
     local s = signs[i]
     if not s then
-        s = CreateFrame("Button", nil, canvas)
-        s:SetSize(10, 18)
-        s.plate = Theme:Plate(s, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.82, ring = C.hairStrong })
-        s.text = Theme:Text(s, nil, C.text, "labelBold")
+        s = CreateFrame("Button", nil, parent)
+        s:SetSize(10, SIGN_H)
+        s.plate = Theme:Plate(s, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.82, ring = C.hairStrong,
+            keepRing = true })
+        s.text = Theme:Text(s, nil, C.inkSoft, "labelBold")
         s.text:SetPoint("CENTER", 0, 0)
         s:SetScript("OnEnter", function(self)
-            self.plate:SetRing(C.ctlEdgeHi)
+            paintSign(self, true)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(self.name or "")
-            GameTooltip:AddLine(L("Angrenzendes Gebiet; Klick öffnet es auf der Karte"), 1, 1, 1, true)
+            GameTooltip:SetText(self.name or "", C.text[1], C.text[2], C.text[3])
+            GameTooltip:AddLine(L("Angrenzendes Gebiet; Klick öffnet es auf der Karte"), C.dim[1], C.dim[2], C.dim[3], true)
             GameTooltip:Show()
         end)
         s:SetScript("OnLeave", function(self)
-            self.plate:SetRing(C.hairStrong)
+            paintSign(self, false)
             GameTooltip:Hide()
         end)
-        s:SetScript("OnClick", function(self)
-            if self.mapID and not InCombatLockdown() and WorldMapFrame then WorldMapFrame:SetMapID(self.mapID) end
-        end)
+        s:SetScript("OnClick", function(self) openZone(self.mapID) end)
         signs[i] = s
     end
-    if s:GetParent() ~= canvas then s:SetParent(canvas) end
+    if s:GetParent() ~= parent then s:SetParent(parent) end
     return s
 end
 
@@ -154,23 +233,25 @@ function M.Entrances(mapID)
 end
 
 local marks = {}
-local function mark(i, canvas)
+local function mark(i, parent)
     local m = marks[i]
     if not m then
-        m = CreateFrame("Button", nil, canvas)
-        m:SetSize(22, 22)
+        m = CreateFrame("Button", nil, parent)
+        m:SetSize(MARK, MARK)
         m.icon = m:CreateTexture(nil, "ARTWORK")
         m.icon:SetAllPoints()
+        m.label = Theme:Text(m, nil, C.inkSoft, "hint")
+        m.label:SetPoint("TOP", m, "BOTTOM", 0, -1)
         m:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(self.name or "")
-            GameTooltip:AddLine(L("Eingang"), 1, 1, 1)
+            GameTooltip:SetText(self.name or "", C.text[1], C.text[2], C.text[3])
+            GameTooltip:AddLine(L("Eingang"), C.dim[1], C.dim[2], C.dim[3])
             GameTooltip:Show()
         end)
         m:SetScript("OnLeave", function() GameTooltip:Hide() end)
         marks[i] = m
     end
-    if m:GetParent() ~= canvas then m:SetParent(canvas) end
+    if m:GetParent() ~= parent then m:SetParent(parent) end
     return m
 end
 
@@ -189,63 +270,74 @@ local function leatrix()
 end
 M.Leatrix = leatrix
 
-local function refresh()
-    hideSigns()
-    if leatrix() then
-        for _, m in ipairs(marks) do m:Hide() end
-        return
-    end
-    for _, m in ipairs(marks) do m:Hide() end
+-- The shown map, its canvas and the canvas size; nil while the map is closed.
+local function shownMap()
     local map = WorldMapFrame
-    if not cfg().neighbors or not map or not map:IsShown() then return end
+    if not map or not map:IsShown() then return end
     local canvas = map.GetCanvas and map:GetCanvas()
     local mapID = map.GetMapID and map:GetMapID()
     if not canvas or not mapID then return end
     local w, h = canvas:GetWidth(), canvas:GetHeight()
-    if not w or w == 0 then return end
-    local scale = (map.GetCanvasScale and map:GetCanvasScale()) or 1
+    if not w or w == 0 or not h or h == 0 then return end
+    return map, canvas, mapID, w, h
+end
+
+local function place(f, o, i, x, y, w, h, level)
+    f:SetScale(scale())
+    f:SetFrameLevel(level)
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", anchorAt(o, i, x, y, w, h), "CENTER", 0, 0)
+    f:Show()
+end
+
+local function refreshSigns()
+    hideSigns()
+    if leatrix() or not cfg().neighbors then return end
+    local map, canvas, mapID, w, h = shownMap()
+    if not map then return end
+    local o = layer(map, canvas)
+    local level = canvas:GetFrameLevel() + 2000
+    o.clip:SetFrameLevel(level)
     for i, n in ipairs(M.Neighbors(mapID)) do
-        local s = sign(i, canvas)
+        local s = sign(i, o.clip)
         s.mapID, s.name = n.mapID, n.name
         s.text:SetText("› " .. (n.name or ""))
-        s:SetSize((s.text:GetStringWidth() or 40) + 14, 18)
-        s:SetScale(1 / math.max(0.1, scale))
-        s:SetFrameLevel(canvas:GetFrameLevel() + 2000)
-        s:ClearAllPoints()
-        s:SetPoint("CENTER", canvas, "TOPLEFT", n.x * w * scale, -n.y * h * scale)
-        s:Show()
+        paintSign(s, false)
+        s:SetSize((s.text:GetStringWidth() or 40) + 14, SIGN_H)
+        place(s, o, i, n.x, n.y, w, h, level)
     end
 end
 
+local ENTRANCE_ANCHORS = 100   -- anchors of entrances start here, after those of the signs
 local function refreshEntrances()
-    local map = WorldMapFrame
-    if not cfg().dungeons or not map or not map:IsShown() or blizzardEntrancesShown(map) then return end
-    local canvas = map.GetCanvas and map:GetCanvas()
-    local mapID = map.GetMapID and map:GetMapID()
-    if not canvas or not mapID then return end
-    local w, h = canvas:GetWidth(), canvas:GetHeight()
-    if not w or w == 0 then return end
-    local scale = (map.GetCanvasScale and map:GetCanvasScale()) or 1
+    for _, m in ipairs(marks) do m:Hide() end
+    if leatrix() or not cfg().dungeons then return end
+    local map, canvas, mapID, w, h = shownMap()
+    if not map or blizzardEntrancesShown(map) then return end
+    local o = layer(map, canvas)
+    local level = canvas:GetFrameLevel() + 2001
+    local names = cfg().entranceNames
     for i, e in ipairs(M.Entrances(mapID)) do
-        local m = mark(i, canvas)
+        local m = mark(i, o.clip)
         m.name = e.name
         if not (e.atlas and pcall(m.icon.SetAtlas, m.icon, e.atlas)) then
             m.icon:SetAtlas("Dungeon")
         end
-        m:SetScale(1 / math.max(0.1, scale))
-        m:SetFrameLevel(canvas:GetFrameLevel() + 2001)
-        m:ClearAllPoints()
-        m:SetPoint("CENTER", canvas, "TOPLEFT", e.x * w * scale, -e.y * h * scale)
-        m:Show()
+        m.label:SetShown(names and true or false)
+        if names then
+            m.label:SetText(e.name or "")
+            ink(m.label, Theme.body, Theme.fs.xs, true)
+        end
+        place(m, o, ENTRANCE_ANCHORS + i, e.x, e.y, w, h, level)
     end
 end
 
-local refreshSigns = refresh
-refresh = function()
+local function refresh()
     refreshSigns()
     refreshEntrances()
 end
 M.Refresh = function() refresh() end
+M.Signs = function() return signs, marks end   -- tests
 
 function M:Report()
     local P = ns.Debug.Print
@@ -264,16 +356,16 @@ function M:Apply()
     refresh()
 end
 
+local function soon() C_Timer.After(0, refresh) end
+
 function M:OnEnable()
     if EventRegistry and EventRegistry.RegisterCallback then
-        EventRegistry:RegisterCallback("MapCanvas.MapSet", function() C_Timer.After(0, refresh) end, M)
-        EventRegistry:RegisterCallback("WorldMapOnShow", function() C_Timer.After(0, refresh) end, M)
+        -- Canvas size and scale are set after these signals; one frame later they are final.
+        for _, e in ipairs({ "MapCanvas.MapSet", "WorldMapOnShow", "WorldMapMinimized", "WorldMapMaximized" }) do
+            EventRegistry:RegisterCallback(e, soon, M)
+        end
     end
     if cfg().dungeons and C_CVar and C_CVar.SetCVar then
         pcall(C_CVar.SetCVar, "showDungeonEntrancesOnMap", "1")
-    end
-    -- Zooming changes the canvas scale: the signs keep their size and place.
-    if WorldMapFrame and type(WorldMapFrame.OnCanvasScaleChanged) == "function" then
-        hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() refresh() end)
     end
 end

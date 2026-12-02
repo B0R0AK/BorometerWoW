@@ -12075,6 +12075,86 @@ test("world map quest log: pool rows in the tracker's language, colours stay Bli
     end)
 end)
 
+test("map extras: signs on BoroUI's overlay, kept in place by anchors, a click asks the client, style and size", function()
+    withWorldMap(function(fx)
+        local MX, T = ns:GetModule("MapExtras"), ns.Theme
+        local o = ns.Config:Get("worldmap")
+        local oldMap, oldEJ = C_Map, C_EncounterJournal
+        local asked = {}
+        C_Map = {
+            GetMapInfo = function() return { mapType = 3, parentMapID = 13 } end,
+            GetMapRectOnMap = function(id) if id == 1 then return 0.4, 0.6, 0.4, 0.6 end return 0, 1, 0, 1 end,
+            GetMapInfoAtPosition = function(_, x, y)
+                if x >= 0.4 and x < 0.6 and y >= 0.4 and y < 0.6 then return { mapID = 1, mapType = 3, name = "A" } end
+                if x >= 0.6 and x < 0.8 and y >= 0.45 and y < 0.55 then return { mapID = 2, mapType = 3, name = "East" } end
+            end,
+            OpenWorldMap = function(id) asked[#asked + 1] = id end,
+        }
+        C_EncounterJournal = { GetDungeonEntrancesForMap = function(id)
+            if id == 1 then return { { name = "Uldaman", atlasName = "Dungeon", position = { x = 0.5, y = 0.25 } } } end
+            return {}
+        end }
+        o.signStyle, o.pinScale, o.entranceNames, o.textEdge = "plate", 1, true, "all"
+        MX.Refresh()
+        local layer = MX.Layer(fx.canvas)
+        assert(layer and layer.clip.parent == fx.map, "overlay is BoroUI's frame on the map")
+        assert(layer.mirror.parent == fx.canvas and childrenOf(fx.canvas) == 1, "one inert frame in the canvas")
+        local signs, marks = MX.Signs()
+        local s, m = signs[1], marks[1]
+        assert(s.shown and s.parent == layer.clip and s.name == "East", "the sign hangs on the overlay, not on the canvas")
+        -- Place: an anchor in canvas units, the sign on it with offset 0 (the engine pans and zooms it).
+        local a = layer.anchors[1]
+        assert(a.parent == layer.mirror and a.points[1][2] == layer.mirror, "anchor inside the mirror")
+        assert(math.abs(a.points[1][4] - 0.96 * 1000) < 1e-6 and a.points[1][5] < 0, "at the map position in canvas units")
+        assert(s.points[1][2] == a and s.points[1][4] == 0 and s.points[1][5] == 0, "sign on its anchor, offset 0")
+        assert(m.shown and m.parent == layer.clip and m.label.shown and m.label.text == "Uldaman", "entrance with a quiet name")
+        assert(m.label.font[1] == T.body and m.w == 22, "symbol size and text face")
+        -- A click asks the client (WORLD_MAP_OPEN); the map's own SetMapID is never called.
+        s.scripts.OnClick(s)
+        assert(asked[1] == 2 and fx.setMapID == 0, "zone opened through C_Map.OpenWorldMap")
+        S.inCombat = true
+        s.scripts.OnClick(s)
+        S.inCombat = false
+        assert(#asked == 1, "not in combat")
+        -- Hover: the plate's ring, no gold.
+        assert(s.plate.fill.shown ~= false, "plate style")
+        s.scripts.OnEnter(s)
+        s.scripts.OnLeave(s)
+        -- Style and size from the page.
+        o.signStyle, o.pinScale, o.entranceNames = "text", 1.3, false
+        MX:Apply()
+        assert(s.plate.fill.shown == false and s.scale == 1.3 and m.scale == 1.3, "text only, larger")
+        assert(not m.label.shown, "names off")
+        o.neighbors = false
+        MX:Apply()
+        assert(not s.shown and m.shown, "signs off, entrances stay")
+        o.neighbors, o.signStyle, o.pinScale, o.entranceNames = true, "plate", 1, true
+        -- The module's signals: the map's own events, one frame later; no hook on the map.
+        assert(EventRegistry.all["MapCanvas.MapSet"] and EventRegistry.all["WorldMapMaximized"], "listens to the map's signals")
+        bzClean("after the map extras")
+        assert(childrenOf(fx.scroll) == 0, "nothing in the scroll container")
+        C_Map, C_EncounterJournal = oldMap, oldEJ
+    end)
+end)
+
+test("Weltkarte page: look of the signs, size, outline and the way to the skin's switch", function()
+    local o = ns.Config:Get("worldmap")
+    assert(o.signStyle == "plate" and o.pinScale == 1 and o.entranceNames == true and o.textEdge == "all", "defaults")
+    assert(hitOn("worldmap", "Signs of neighbouring zones") and hitOn("worldmap", "Size of signs and symbols")
+        and hitOn("worldmap", "Outline of the text on the map"), "look of the signs on the page")
+    local names = hitOn("worldmap", "Show names under the dungeon entrances")
+    assert(names, "names under the entrances")
+    names.obj.scripts.OnClick(names.obj)
+    assert(o.entranceNames == false, "names off")
+    names.obj.scripts.OnClick(names.obj)
+    assert(o.entranceNames == true, "names on again")
+    local link = hitOn("worldmap", 'To "Windows and skins"')
+    assert(link, "the skin's switch is on Fenster und Skins; the page leads there")
+    link.obj.scripts.OnClick(link.obj)
+    assert(ns.Settings.Page("windows"), "opens Fenster und Skins")
+    BorometerSettings:Hide()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
