@@ -94,6 +94,22 @@ Theme.roles = {
     wordmark = { Theme.display, Theme.fs.sm, "text", "OUTLINE" },
 }
 
+-- Debuff type colours (owner, 02.12.2026: the classic values, above all for dispellable debuffs).
+-- "None" is every other debuff (physical, bleeds). These win over Blizzard's 12.x colours.
+Theme.dispel = {
+    Curse = { 0.6, 0, 1 }, Disease = { 0.6, 0.4, 0 }, Magic = { 0.2, 0.6, 1 }, Poison = { 0, 0.6, 0 },
+    Bleed = { 0.8, 0, 0 }, None = { 0.8, 0, 0 },
+}
+-- The colours as a map for Blizzard's aura buttons (customDispelColorMap); alpha: one for all
+-- types; noneAlpha: for debuffs without a type (0 hides them).
+function Theme:DispelColorMap(alpha, noneAlpha)
+    if not CreateColor then return nil end
+    local map = {}
+    for name, c in pairs(self.dispel) do
+        map[name] = CreateColor(c[1], c[2], c[3], name == "None" and (noneAlpha or alpha or 1) or (alpha or 1))
+    end
+    return map
+end
 Theme.bar = "Interface\\Buttons\\WHITE8X8"
 Theme.edge = "Interface\\Buttons\\WHITE8X8"
 Theme.ring = "Interface\\AddOns\\BoroUI\\Media\\ring.tga"

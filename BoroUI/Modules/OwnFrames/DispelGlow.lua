@@ -34,44 +34,15 @@ local function washAlpha()
     if cfg().area == "frame" then return cfg().wash or 0.22 end
     return cfg().healthWash or 0.6
 end
--- Colour of a dispel type. DebuffTypeColor is gone in 12.x (02.12.2026: the map stayed empty and
--- "Deckkraft der Farbe" did nothing): Blizzard's display table, else its border colour, else the
--- old global, else the classic values.
-local FALLBACK = { Magic = { 0.2, 0.6, 1 }, Curse = { 0.6, 0, 1 }, Disease = { 0.6, 0.4, 0 },
-    Poison = { 0, 0.6, 0 }, Bleed = { 1, 0.2, 0.6 } }
-local function rgbOf(c)
-    if type(c) ~= "table" then return nil end
-    if type(c.GetRGB) == "function" then return c:GetRGB() end
-    if c.r then return c.r, c.g, c.b end
-end
+-- Colour of a dispel type: BoroUI's own values (Theme.dispel; owner 02.12.2026, the classic
+-- colours instead of Blizzard's 12.x ones). A debuff without a type does not colour the frame.
 local function dispelColor(name)
-    local AU = AuraUtil
-    if AU and type(AU.GetDebuffDisplayInfoTable) == "function" then
-        local ok, t = pcall(AU.GetDebuffDisplayInfoTable)
-        local info = ok and type(t) == "table" and t[name]
-        local r, g, b = rgbOf(info and info.color)
-        if r then return r, g, b end
-    end
-    if AU and type(AU.GetAuraBorderColor) == "function" then
-        local ok, c = pcall(AU.GetAuraBorderColor, name)
-        local r, g, b = rgbOf(ok and c)
-        if r then return r, g, b end
-    end
-    local r, g, b = rgbOf(DebuffTypeColor and DebuffTypeColor[name])
-    if r then return r, g, b end
-    local f = FALLBACK[name] or FALLBACK.Magic
-    return f[1], f[2], f[3]
+    local c = ns.Theme.dispel[name] or ns.Theme.dispel.Magic
+    return c[1], c[2], c[3]
 end
 
 local function washColors()
-    local a = washAlpha()
-    local map = {}
-    for name in pairs(ALL_TYPES) do
-        local r, g, b = dispelColor(name)
-        if CreateColor then map[name] = CreateColor(r, g, b, a) end
-    end
-    if CreateColor then map.None = CreateColor(0, 0, 0, 0) end
-    return map
+    return ns.Theme:DispelColorMap(washAlpha(), 0) or {}
 end
 
 -- Each holder keeps its own buttons (holder.buttons: button -> its edge textures; code review

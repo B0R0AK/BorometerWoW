@@ -7652,6 +7652,9 @@ test("dispel type look: Blizzard's border with icon on the group debuffs", funct
     ns.Config:Get("dispellook").style = "edges"
     ns.DispelLook.RefreshAll()
     assert(b.displayOptions.dispel.style == Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset, "back to edges")
+    local dm = b.displayOptions.dispel.customDispelColorMap
+    assert(dm and dm.Curse and dm.Curse.b == 1 and dm.Curse.r == 0.6 and b.displayOptions.dispel.showWithoutDispelType == true,
+        "edges in BoroUI's type colours")
 end)
 
 test("dispel border on every unit frame, edge width, preview sample", function()
@@ -8758,16 +8761,23 @@ test("unit frames phase A: plain test before compare, dispel colours without Deb
     assert(not ns.IsPlain(nil) and not ns.IsPlain(S.secret("v")), "nil and secret are not plain")
     local OF = ns.OwnFramesModule
     local DG = OF.DispelGlow
-    local oldAU, oldDTC = AuraUtil, DebuffTypeColor
-    AuraUtil, DebuffTypeColor = nil, nil
-    local r, g, b = DG.Color("Curse")
-    assert(r and g and b, "fallback colour without Blizzard's tables")
+    -- BoroUI's own type colours (owner 02.12.2026), also when Blizzard's tables say otherwise.
+    local oldAU = AuraUtil
     AuraUtil = { GetDebuffDisplayInfoTable = function() return { Poison = { color = CreateColor(0.1, 0.7, 0.2, 1) } } end }
-    r, g = DG.Color("Poison")
-    assert(r == 0.1 and g == 0.7, "Blizzard's display table first")
+    local want = { Curse = { 0.6, 0, 1 }, Disease = { 0.6, 0.4, 0 }, Magic = { 0.2, 0.6, 1 }, Poison = { 0, 0.6, 0 },
+        Bleed = { 0.8, 0, 0 } }
+    for k, w in pairs(want) do
+        local r, g, b = DG.Color(k)
+        assert(r == w[1] and g == w[2] and b == w[3], "type colour of " .. k)
+    end
     local map = DG.WashColors()
-    for _, k in ipairs({ "Magic", "Curse", "Poison", "Disease", "Bleed" }) do assert(map[k], "wash colour for " .. k) end
-    AuraUtil, DebuffTypeColor = oldAU, oldDTC
+    for k, w in pairs(want) do
+        assert(map[k].r == w[1] and map[k].g == w[2] and map[k].b == w[3], "wash colour for " .. k)
+    end
+    assert(map.None.a == 0, "a debuff without a type does not colour the frame")
+    local em = ns.Theme:DispelColorMap(1)
+    assert(em.None.r == 0.8 and em.None.g == 0 and em.None.b == 0 and em.None.a == 1, "other debuffs: red edge")
+    AuraUtil = oldAU
     -- "Only" lists: buffs only on friendly, debuffs only on hostile units, decided at run time.
     local oldFriend = UnitIsFriend
     S.unitExists = { target = true }
