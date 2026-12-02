@@ -1347,6 +1347,238 @@ test("cast bar: secret cast values go straight into engine widgets", function()
     UnitExists, UnitCastingInfo, UnitChannelInfo, UnitCastingDuration = oldExists, oldCast, oldChan, oldDur
 end)
 
+test("cast bars: at the frame below or above, on their own with a mover, back without a reload", function()
+    local CB, CL = ns.CastBarModule, ns.CastLayout
+    local c, f = BorometerCast_player, BorometerUnit_player
+    assert(c and c:GetParent() == f, "player bar hangs at the player frame")
+    local p = CL.Place("player")
+    assert(p.mode == "attached" and p.side == "below", "default: under the frame")
+    assert(c.points[1][1] == "TOPLEFT" and c.points[1][2] == f and c.points[1][3] == "BOTTOMLEFT", "below")
+    assert(CB.BelowFrame("player") == c, "class resources go under the bar")
+    CL.SetPlaceChoice("player", "above")
+    CB:Apply()
+    assert(c.points[1][1] == "BOTTOMLEFT" and c.points[1][3] == "TOPLEFT", "above the frame")
+    assert(CB.BelowFrame("player") == nil, "nothing below the frame now")
+    -- On its own: an own holder with a mover, its own width; no reload.
+    CL.SetPlaceChoice("player", "free")
+    p.width = 300
+    CB:Apply()
+    local h = BorometerCastHolder_player
+    assert(h and c:GetParent() == h and h.shown, "own holder")
+    assert(c.w == 300 and h.w == 300, "own width")
+    ns.Mover:SetUnlocked(true)
+    assert(ns.Mover._overlay("CastBar_player"), "own place in the move mode")
+    local rows = ns.QuickSettings.RowsFor("CastBar_player")
+    assert(#rows == 4 and rows[1].label == "Breite" and rows[3].kind == "choice" and rows[4].kind == "button",
+        "quick settings: width, height, place, designer")
+    assert(ns.QuickSettings.PageOf("CastBar_player") == "ownframes", "all settings: the unit frame page")
+    rows[1].set(260)
+    rows[1].apply()
+    assert(c.w == 260, "width from the quick settings")
+    ns.Mover:SetUnlocked(false)
+    -- In combat the place waits for the end of the fight.
+    S.inCombat = true
+    CL.SetPlaceChoice("player", "below")
+    CB:Apply()
+    assert(c:GetParent() == h, "not moved in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(c:GetParent() == f and not h.shown, "back at the frame after combat")
+    p.width = 230
+end)
+
+test("cast bars: boss bars at the boss frames with room in the column, pet bar optional", function()
+    local CB, CL = ns.CastBarModule, ns.CastLayout
+    local o = CL.Config()
+    assert(o.boss == true and o.pet == false, "boss bars on, pet bar off by default")
+    for i = 1, 5 do
+        local c = _G["BorometerCast_boss" .. i]
+        assert(c and c:GetParent() == _G["BorometerUnit_boss" .. i] and c.unit == "boss" .. i, "boss bar " .. i)
+    end
+    local extra = CB.GroupExtra("boss2")
+    assert(extra == CL.Layout("boss").height + CL.Place("boss").gap, "room for the bar: " .. tostring(extra))
+    local b2 = BorometerUnit_boss2
+    local y = b2.points[1][5]
+    local gap = ns.Config:Get("ownframes").groupGap or 8
+    assert(y == -((b2.h or 0) + extra + gap), "second boss row below the first bar: " .. tostring(y))
+    -- Boss bars on their own: one holder for the column.
+    CL.SetPlaceChoice("boss", "free")
+    CB:Apply()
+    local hb = BorometerCastHolder_boss
+    assert(hb and BorometerCast_boss3:GetParent() == hb and BorometerCast_boss3.points[1][5] < 0, "column of five")
+    assert(CB.GroupExtra("boss2") == 0, "no room needed at the frames")
+    CL.SetPlaceChoice("boss", "below")
+    -- The pet bar shows nothing while off, also on its events.
+    local pc = BorometerCast_pet
+    S.casts.pet = { kind = "cast" }
+    S.unitExists = { pet = true }
+    pc:GetScript("OnEvent")(pc, "UNIT_SPELLCAST_START", "pet")
+    assert(not pc.shown, "pet bar off")
+    o.pet = true
+    pc:GetScript("OnEvent")(pc, "UNIT_SPELLCAST_START", "pet")
+    assert(pc.shown, "pet bar on")
+    o.pet = false
+    CB:Apply()
+    assert(not pc.shown, "hidden again")
+    S.casts.pet, S.unitExists = nil, nil
+    -- A boss cast through the engine.
+    local bc = BorometerCast_boss1
+    S.casts.boss1 = { kind = "channel" }
+    S.unitExists = { boss1 = true }
+    CB.Update(bc)
+    assert(bc.shown and bc.bar.timer and issecretvalue(bc.bar.timer[1]), "boss channel runs on the engine")
+    S.casts.boss1, S.unitExists = nil, nil
+    CB:Apply()
+end)
+
+test("cast bars: state colours through the engine, interrupted and done flash, latency only when plain", function()
+    local CB, CL = ns.CastBarModule, ns.CastLayout
+    local c = BorometerCast_target
+    S.unitExists = { target = true }
+    S.casts.target = { kind = "cast" }
+    CB.Update(c)
+    local fill = c.bar:GetStatusBarTexture()
+    local cb = fill.colorBool
+    assert(cb and issecretvalue(cb[1]), "the secret flag goes to the engine")
+    local lockedC, castC = CL.Color("locked"), CL.Color("cast")
+    assert(cb[2].r == lockedC[1] and cb[3].r == castC[1], "locked colour if not interruptible, else the cast colour")
+    assert(c.shield.alphaBool and issecretvalue(c.shield.alphaBool[1]), "shield by the secret flag")
+    -- A channel takes the channel colour, a chosen colour is used.
+    CL.Config().colors.channel = { 0.1, 0.2, 0.3 }
+    CB:Apply()
+    S.casts.target = { kind = "channel" }
+    CB.Update(c)
+    assert(fill.colorBool[3].r == 0.1, "own channel colour")
+    -- Interrupted: the bar holds in the failed colour with Blizzard's word, then fades.
+    c:GetScript("OnEvent")(c, "UNIT_SPELLCAST_CHANNEL_STOP", "target", S.secret("guid", "string"), S.secret("id"),
+        S.secret("by", "string"))
+    assert(c.state == "failed" and c.flash.shown and c.name.text == INTERRUPTED, "interrupted channel")
+    assert(c.flash.vcolor[1] == CL.Color("failed")[1] and c.fade.playing, "failed colour, fading")
+    c.fade:GetScript("OnFinished")(c.fade)
+    assert(not c.shown and c.state == nil, "gone after the fade")
+    -- Done: a short light in the success colour.
+    S.casts.target = { kind = "cast" }
+    CB.Update(c)
+    c:GetScript("OnEvent")(c, "UNIT_SPELLCAST_STOP", "target")
+    assert(c.state == "done" and c.flash.shown and c.flash.vcolor[1] == CL.Color("done")[1], "success flash")
+    CL.Config().flash = false
+    CB.Update(c)
+    c:GetScript("OnEvent")(c, "UNIT_SPELLCAST_STOP", "target")
+    assert(c.state == "done" and not c.flash.shown, "flash switched off")
+    CL.Config().flash = true
+    -- A failed attempt with another (plain) cast ID leaves the running bar alone.
+    local pcb = BorometerCast_player
+    local old = UnitCastingInfo
+    UnitCastingInfo = function(u)
+        if u == "player" then return "Frostbolt", "Frostbolt", 1, 1000, 3000, false, "A", false end
+        return old(u)
+    end
+    GetNetStats = function() return 0, 0, 40, 100 end
+    CB.Update(pcb)
+    assert(pcb.latency.shown and pcb.latency.w > 0, "latency from plain times: " .. tostring(pcb.latency.w))
+    CB.OnEvent(pcb, "UNIT_SPELLCAST_FAILED", "B")
+    assert(pcb.state == "live", "another attempt failed, the bar runs on")
+    CB.OnEvent(pcb, "UNIT_SPELLCAST_INTERRUPTED", "A")
+    assert(pcb.state == "failed", "its own cast interrupted")
+    UnitCastingInfo, GetNetStats = old, nil
+    S.casts.player = { kind = "cast" }
+    CB.Update(pcb)
+    assert(not pcb.latency.shown, "secret times: no latency")
+    S.casts.player, S.casts.target, S.unitExists = nil, nil, nil
+    CL.Config().colors.channel = nil
+    CB:Apply()
+end)
+
+test("cast designer: opens, drag, arrow keys, undo and redo, reset, per bar or shared layout", function()
+    local CL, D = ns.CastLayout, ns.CastDesigner
+    local o = CL.Config()
+    D.Open("target")
+    local win, boxes, sample = D._state()
+    assert(win.shown and D.Leaf() == "target", "designer open on the target's bar")
+    for _, e in ipairs(D.ELEMENTS) do assert(boxes[e.key], "box " .. e.key) end
+    local lay = CL.Layout("player")
+    assert(CL.Layout("target") == lay, "shared: the player's layout")
+    D.Pick("name")
+    win:GetScript("OnKeyDown")(win, "LEFT")
+    assert(lay.name.x == 3, "name nudged 1 px")
+    S.shift = true
+    win:GetScript("OnKeyDown")(win, "UP")
+    S.shift = false
+    assert(lay.name.y == 10, "Shift: 10 px")
+    D.Undo()
+    assert(CL.Layout("player").name.y == 0, "undo")
+    D.Undo()
+    assert(CL.Layout("player").name.x == 4, "undo again")
+    D.Redo()
+    assert(CL.Layout("player").name.x == 3, "redo")
+    -- Dragged name: nearest anchor of the bar and the offset from it.
+    local function at(r, l, rt, t, b)
+        r.GetLeft = function() return l end
+        r.GetRight = function() return rt end
+        r.GetTop = function() return t end
+        r.GetBottom = function() return b end
+    end
+    at(sample.bar, 20, 220, 14, 0)
+    at(boxes.name, 150, 190, 12, 2)
+    boxes.name:GetScript("OnMouseDown")(boxes.name)
+    assert(boxes.name.moving, "dragging")
+    boxes.name:GetScript("OnMouseUp")(boxes.name)
+    lay = CL.Layout("player")
+    assert(lay.name.point == "RIGHT" and lay.name.x == -30 and lay.name.y == 0, "dropped on the right: "
+        .. tostring(lay.name.point) .. " " .. tostring(lay.name.x))
+    assert(BorometerCast_player.name.points[1][1] == "RIGHT", "the real bar follows")
+    -- Dragged icon: the nearer side.
+    at(sample, 0, 220, 14, 0)
+    at(boxes.icon, 200, 214, 14, 0)
+    assert(D.Drop("icon") and lay.icon.side == "right" and lay.icon.x == -6 and lay.icon.y == 0, "icon on the right")
+    D.Change()
+    D.Align("left")  -- icon: aligning is for texts and the shield
+    D.Pick("time")
+    D.Align("hcenter")
+    assert(lay.time.point == "CENTER" and lay.time.x == 0, "time centred")
+    D.ToggleShown("time")
+    assert(lay.time.show == false and BorometerCast_player.time.shown == false, "time off on the real bar")
+    assert(D.Snap(2) == 0 and D.Snap(7) == 8, "snap to the anchor and the grid")
+    -- Per bar: the target gets its own copy.
+    o.shared = false
+    D.SetLeaf("target")
+    local own = CL.Layout("target")
+    assert(own ~= CL.Layout("player") and own.time.show == false, "own copy of the player's layout")
+    own.height = 22
+    D.Change()
+    assert(CL.Layout("player").height ~= 22, "player unchanged")
+    D.Reset()
+    assert(CL.Layout("target").height == 14 and CL.Layout("target").time.show, "reset to the defaults")
+    o.shared = true
+    D.SetLeaf("player")
+    D.Reset()
+    o.layouts = {}
+    D.Pick(nil)
+    for _, k in ipairs({ "player", "target", "focus", "pet", "boss" }) do D.SetProbe(CL.STATES[1][1]) D.SetLeaf(k) end
+    for _, st in ipairs(CL.STATES) do D.SetProbe(st[1]) end
+    for _, e in ipairs(D.ELEMENTS) do D.Pick(e.key) end
+    D.SetProbe("cast")
+    win:Hide()
+    ns.CastBarModule:Apply()
+end)
+
+test("cast bars: old settings become the player's layout, nothing lost", function()
+    local CL = ns.CastLayout
+    local o = CL.Config()
+    o.layouts = {}
+    o.height, o.icon, o.name, o.time = 20, false, true, false
+    local lay = CL.Layout("player")
+    assert(lay.height == 20 and lay.icon.show == false and lay.name.show and lay.time.show == false, "migrated")
+    assert(lay.spark.show and lay.shield.show, "new elements with their defaults")
+    o.shared = false
+    assert(CL.Layout("focus").height == 20, "other bars start from it")
+    o.shared = true
+    o.layouts, o.height, o.icon, o.name, o.time = {}, nil, nil, nil, nil
+    -- The settings card builds.
+    ns.Settings.BuildIndex()
+    ns.CastBarModule:Apply()
+end)
+
 test("own unit frames: pet, party and boss frames, shared settings, colour modes, texts per frame", function()
     local OF = ns.OwnFramesModule
     assert(BorometerUnit_pet and BorometerUnit_party1 and BorometerUnit_boss5, "more frames built")
@@ -4134,7 +4366,9 @@ test("edit mode companions: quick settings beside an element, Blizzard's grid an
     local rows = ns.QuickSettings.RowsFor("QuestTracker")
     assert(#rows >= 2, "quest tracker rows")
     assert(#ns.QuickSettings.RowsFor("ActionBar1") == 5, "action bar rows")
-    assert(#ns.QuickSettings.RowsFor("Unit_player") == 4, "unit frame rows")
+    local urows = ns.QuickSettings.RowsFor("Unit_player")
+    assert(#urows == 5 and urows[5].kind == "button", "unit frame rows, the cast bar designer last")
+    assert(#ns.QuickSettings.RowsFor("Unit_tot") == 4, "no cast bar at the target of target")
     -- Blizzard's Edit Mode: its grid spacing and snap switch decide.
     EditModeManagerFrame = EditModeManagerFrame or CreateFrame("Frame")
     local e = EditModeManagerFrame

@@ -41,7 +41,8 @@ local function place()
     holder:SetShown((o.classPower ~= false and f ~= nil) and true or false)
     if not f then return end
     local above = o.classPowerPos == "above"
-    local cast = o.cast and o.cast.player and _G.BorometerCast_player
+    local CB = ns.CastBarModule
+    local cast = CB and CB.BelowFrame and CB.BelowFrame("player")
     holder:ClearAllPoints()
     if above then
         holder:SetPoint("BOTTOM", f, "TOP", 0, 4)

@@ -827,23 +827,8 @@ local function buildOwnFrames()
     s.row("Ort", UI.Choice(f, { { "below", "Unter dem Spielerfenster" }, { "above", "Über dem Spielerfenster" } },
         og0("classPowerPos"), os0("classPowerPos"), cpApply))
 
-    s.section("Zauberleiste", "Unter dem Fenster; Zauber anderer laufen über Blizzards Zeitobjekte, auch im Kampf")
-    local function cg(k) return function() return ns.Config:Get("ownframes").cast[k] end end
-    local function cs(k) return function(v) ns.Config:Get("ownframes").cast[k] = v end end
-    local function castApply()
-        if ns.CastBarModule then ns.CastBarModule:Apply() end
-        -- The class resources sit under the player's cast bar when it is on.
-        if OF.ClassPower then OF.ClassPower.Apply() end
-        s.refresh()
-    end
-    s.check("Spieler", cg("player"), cs("player"), castApply)
-    s.check("Ziel", cg("target"), cs("target"), castApply)
-    s.check("Fokus", cg("focus"), cs("focus"), castApply)
-    s.row("Höhe", UI.Stepper(f, cg("height"), cs("height"), 8, 30, 1, px, castApply))
-    s.check("Zaubersymbol", cg("icon"), cs("icon"), castApply)
-    s.check("Zaubername", cg("name"), cs("name"), castApply)
-    s.check("Restzeit", cg("time"), cs("time"), castApply)
-    s.check("Blizzards Zauberleiste des Spielers ausblenden", cg("hideBlizzardPlayer"), cs("hideBlizzardPlayer"), castApply)
+    -- Cast bars: places, designer and colours (Modules/OwnFrames/CastOptions.lua, 02.12.2026).
+    if ns.CastLayout and ns.CastLayout.BuildOptions then ns.CastLayout.BuildOptions(s, f) end
 
     s.section("Farben")
     local function og(k) return cfgGet("ownframes", k) end

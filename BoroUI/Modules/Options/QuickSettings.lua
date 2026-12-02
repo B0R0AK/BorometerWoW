@@ -21,6 +21,25 @@ end
 local function choice(label, choices, get, set, apply)
     return { kind = "choice", label = label, choices = choices, get = get, set = set, apply = apply }
 end
+local function button(label, onClick) return { kind = "button", label = label, onClick = onClick } end
+
+-- Settings page of an element: the move mode's own list, and the cast bars (CastBar_*, 02.12.2026)
+-- on the unit frame page.
+local function pageOf(id)
+    local key = ns.Mover.PageOf and ns.Mover.PageOf(id)
+    if key then return key end
+    if id:find("^CastBar_") then return "ownframes" end
+end
+Q.PageOf = pageOf
+
+local function castDesigner(key)
+    return button("Zauberleiste gestalten …", function()
+        if ns.CastDesigner then
+            Q.Close()
+            ns.CastDesigner.Open(key)
+        end
+    end)
+end
 
 -- Rows per element id (pattern -> function(id, captures) -> title, rows).
 local KINDS = {
@@ -31,12 +50,32 @@ local KINDS = {
         local function g(k) return function() return o[k] end end
         local function s(k) return function(v) o[k] = v end end
         local function apply() OF:Apply() end
-        return {
+        local rows = {
             -- Same limits as the unit frame page (Settings.lua, buildOwnFrames; aligned 02.12.2026).
             stepper("Breite", g("width"), s("width"), 40, 600, 1, px, apply),
             stepper("Lebensbalken", g("health"), s("health"), 6, 120, 1, px, apply),
             stepper("Kraftbalken", g("power"), s("power"), 0, 40, 1, px, apply),
             stepper("Skalierung", function() return o.scale or 1 end, s("scale"), 0.5, 2, 0.05, pct, apply),
+        }
+        -- Frames with a cast bar: its designer one click away.
+        local CL = ns.CastLayout
+        local ck = CL and CL.Norm(key)
+        if ck and CL.LABELS[ck] and ns.CastBarModule and ns.CastBarModule.IsOn(ck) then rows[#rows + 1] = castDesigner(ck) end
+        return rows
+    end },
+    -- Free cast bars (Modules/OwnFrames/CastBar.lua, 02.12.2026): width, height, place.
+    { "^CastBar_(.+)$", function(_, key)
+        local CL = ns.CastLayout
+        if not (CL and CL.LABELS[key]) then return end
+        local function apply() if ns.CastBarModule then ns.CastBarModule:Apply() end end
+        return {
+            stepper("Breite", function() return CL.Place(key).width end, function(v) CL.Place(key).width = v end,
+                40, 800, 1, px, apply),
+            stepper("Höhe", function() return CL.Layout(key).height end, function(v) CL.Layout(key).height = v end,
+                4, 60, 1, px, apply),
+            choice("Lage", CL.PLACE_CHOICES, function() return CL.PlaceChoice(key) end,
+                function(v) CL.SetPlaceChoice(key, v) end, apply),
+            castDesigner(key),
         }
     end },
     { "^ActionBar(%d+)$", function(_, i)
@@ -170,8 +209,8 @@ local function build()
     win.all = UI.Button(win, "Alle Einstellungen …", 136, function()
         local id = current and current.id
         close()
-        if id and ns.Mover.PageOf then
-            local key = ns.Mover.PageOf(id)
+        if id then
+            local key = pageOf(id)
             if key and ns.Settings then ns.Settings:Open(key) end
         end
     end)
@@ -197,12 +236,15 @@ function Q.Open(o)
         label:SetText(L(r.label))
         built[#built + 1] = label
         local control
-        if r.kind == "stepper" then
+        if r.kind == "button" then
+            label:SetText("")
+            control = UI.Button(body, r.label, 200, r.onClick)
+        elseif r.kind == "stepper" then
             control = UI.Stepper(body, r.get, r.set, r.min, r.max, r.step, r.fmt, r.apply, { edit = true })
         else
             control = UI.Choice(body, r.choices, r.get, r.set, r.apply)
         end
-        control:SetPoint("TOPLEFT", 130, y)
+        control:SetPoint("TOPLEFT", r.kind == "button" and 14 or 130, y)
         if control.Refresh then control:Refresh() end
         built[#built + 1] = control
         y = y - 32
@@ -218,7 +260,7 @@ function Q.Open(o)
     win.all:SetPoint("TOPLEFT", body, "TOPLEFT", 14, y - 8)
     win.reset:ClearAllPoints()
     win.reset:SetPoint("LEFT", win.all, "RIGHT", 8, 0)
-    win.all:SetShown(ns.Mover.PageOf and ns.Mover.PageOf(o.entry.id) ~= nil)
+    win.all:SetShown(pageOf(o.entry.id) ~= nil)
     win:SetHeight(40 - y + 8 + 26 + 14)
     -- Width: wide enough for the widest control row.
     local w = 300

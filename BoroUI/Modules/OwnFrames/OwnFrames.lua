@@ -70,9 +70,19 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     -- totems under (or above) the player frame.
     tooltip = true, tooltipCombat = true, statusText = true, statusIcons = true, targetBorder = true, hover = true,
     classPower = true, classPowerPos = "below",
-    -- Cast bars (wish 30.11.2026), Modules/OwnFrames/CastBar.lua.
-    cast = { player = true, target = true, focus = true, height = 14, icon = true, name = true, time = true,
-        hideBlizzardPlayer = true },
+    -- Cast bars (wish 30.11.2026), Modules/OwnFrames/CastBar.lua. Since 02.12.2026 (cast bar
+    -- designer): pet and boss bars, a place per bar (at the frame or on its own), element layouts
+    -- (CastLayout.lua; the old height/icon/name/time switches are read once into the player's
+    -- layout), state colours and the flash on success.
+    cast = { player = true, target = true, focus = true, pet = false, boss = true, hideBlizzardPlayer = true,
+        shared = true, flash = true, layouts = {}, colors = {},
+        place = {
+            player = { mode = "attached", side = "below", gap = 3, width = 230 },
+            target = { mode = "attached", side = "below", gap = 3, width = 230 },
+            focus = { mode = "attached", side = "below", gap = 3, width = 230 },
+            pet = { mode = "attached", side = "below", gap = 3, width = 130 },
+            boss = { mode = "attached", side = "below", gap = 3, width = 180 },
+        } },
     -- Auras under target and focus (added 30.11.2026). Count, rows and filter are Blizzard's
     -- (its adopted container); perRow, max and onlyMine had no effect and were removed 02.12.2026.
     auras = { target = true, focus = true, size = 22 } }
@@ -728,6 +738,8 @@ function M.PlaceInGroup(f, u)
     local w, h = f:GetWidth(), f:GetHeight()
     if not w or w <= 0 then w = M.Geometry(u.key, o).w end
     if not h or h <= 0 then h = o.health + (o.power > 0 and (o.power + 1) or 0) + 4 end
+    -- Room for a cast bar at a boss frame (CastBar.lua, 02.12.2026).
+    if M.GroupExtra then h = h + (M.GroupExtra(u) or 0) end
     f:ClearAllPoints()
     if u.group == "party" and cfg().partyStyle == "tiles" then
         -- Tiles in lines of partyPerRow, side by side or stacked.
