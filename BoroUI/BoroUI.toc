@@ -94,6 +94,7 @@ Modules\OwnFrames\Styles.lua
 Modules\OwnFrames\StyleBlizzard.lua
 Modules\OwnFrames\CastLayout.lua
 Modules\OwnFrames\CastBar.lua
+Modules\OwnFrames\AuraModel.lua
 Modules\OwnFrames\GroupAuras.lua
 Modules\OwnFrames\DispelGlow.lua
 Modules\OwnFrames\Icons.lua
@@ -103,6 +104,7 @@ Modules\OwnFrames\BuffTint.lua
 Modules\OwnFrames\AuraElements.lua
 Modules\OwnFrames\BossAuras.lua
 Modules\OwnFrames\PrivateAuras.lua
+Modules\OwnFrames\AuraOptions.lua
 Modules\OwnFrames\Status.lua
 Modules\OwnFrames\ClassPower.lua
 Modules\OwnFrames\Raid.lua

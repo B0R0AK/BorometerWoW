@@ -166,6 +166,8 @@ local function apply(fromHistory, merge)
     history.merge = (not fromHistory) and merge or nil
     queueApply()
     if afterChange then ns.Debug.Guard("Designer", afterChange) end
+    -- The settings cards of the aura elements show the same entries (AuraOptions.lua).
+    if OF.AuraChanged then OF.AuraChanged(D) end
 end
 
 -- Where an element sits now: its own entry, else measured on the real frame, else a default.
@@ -196,8 +198,8 @@ local function placeOf(key)
         return x, y
     end
     if AURA[key] then
-        -- Beside the frame on a side (boss debuffs, BossAuras.lua), else the default place.
-        local x, y = OF.AuraPlace(key, e, frameWidth(), frameHeight(settings()))
+        -- On a side of the frame (group, raid, boss; AuraModel.lua), else the default place.
+        local x, y = OF.AuraPlace(key, e, frameWidth(), frameHeight(settings()), settings().elements)
         return x, y
     end
     -- Measured on the real frame only when all four edges are known (a hidden text has none;
@@ -776,29 +778,27 @@ local function build()
         ch:SetPoint("TOPLEFT", 60, -96)
         auraFilters[key] = ch
     end
-    local countLabel = Theme:Text(inspector, nil, C.dim, "label")
-    countLabel:SetPoint("TOPLEFT", 0, -136)
-    countLabel:SetText(L("Anzahl"))
-    local count = UI.Stepper(inspector, function() return auraGet("max")() or 6 end, auraSet("max"), 1, 40, 1,
-        function(v) return ("%d"):format(v) end, redraw, { edit = true })
-    count:SetPoint("TOPLEFT", 60, -132)
+    -- Icons per row and rows (the same two as on the settings cards); the entry's count is
+    -- both together.
+    local function auraRows() return picked and AURA[picked] and OF.AuraRows(entry(picked), picked) or 1 end
     local perLabel = Theme:Text(inspector, nil, C.dim, "label")
-    perLabel:SetPoint("TOPLEFT", 210, -136)
+    perLabel:SetPoint("TOPLEFT", 0, -136)
     perLabel:SetText(L("Je Reihe"))
-    local per = UI.Stepper(inspector, function() return auraGet("perRow")() or 6 end, auraSet("perRow"), 1, 20, 1,
-        function(v) return ("%d"):format(v) end, redraw, { edit = true })
-    per:SetPoint("TOPLEFT", 280, -132)
-    -- Rows (wish 02.12.2026, a grid of debuffs): sets the count to rows x per row.
+    local per = UI.Stepper(inspector, function() return auraGet("perRow")() or 6 end, function(v)
+        if not picked then return end
+        local r = auraRows()
+        entry(picked, true).max = v * r
+        auraSet("perRow")(v)
+    end, 1, 20, 1, function(v) return ("%d"):format(v) end, redraw, { edit = true })
+    per:SetPoint("TOPLEFT", 70, -132)
     local rowsLabel = Theme:Text(inspector, nil, C.dim, "label")
-    rowsLabel:SetPoint("TOPLEFT", 425, -136)
+    rowsLabel:SetPoint("TOPLEFT", 225, -136)
     rowsLabel:SetText(L("Reihen"))
-    local rowsStep = UI.Stepper(inspector, function()
-        return picked and AURA[picked] and OF.AuraRows(entry(picked), picked) or 1
-    end, function(v)
+    local rowsStep = UI.Stepper(inspector, auraRows, function(v)
         if not picked then return end
         auraSet("max")(v * (auraGet("perRow")() or 6))
     end, 1, 10, 1, function(v) return ("%d"):format(v) end, redraw, { edit = true })
-    rowsStep:SetPoint("TOPLEFT", 480, -132)
+    rowsStep:SetPoint("TOPLEFT", 280, -132)
     -- Growth: sideways and, with several rows, down or up (one choice).
     local grow = UI.Dropdown(inspector, 200, OF.AURA_GROW_GRID or OF.AURA_GROW or {}, function()
         local e = picked and entry(picked)
@@ -862,7 +862,7 @@ local function build()
     end
     local onlyLabel, onlyBox = listInput("only", "Nur", 0)
     local withoutLabel, withoutBox = listInput("without", "Ohne", 290)
-    local auraParts = { filterLabel, countLabel, count, perLabel, per, rowsLabel, rowsStep, grow, timeAura, onlyLabel, onlyBox, withoutLabel,
+    local auraParts = { filterLabel, perLabel, per, rowsLabel, rowsStep, grow, timeAura, onlyLabel, onlyBox, withoutLabel,
         withoutBox, onlyBox.hintFs, withoutBox.hintFs }
     local buffOnly = { maxLabel, maxDur }
 
@@ -976,7 +976,7 @@ local function build()
         for _, part in ipairs(buffOnly) do part:SetShown(isAura and picked == "buffs") end
         if isAura and picked == "buffs" then maxDur:Refresh() end
         if isAura then
-            count:Refresh() per:Refresh() rowsStep:Refresh() grow:Refresh() timeAura:Refresh() anyStyle = true
+            per:Refresh() rowsStep:Refresh() grow:Refresh() timeAura:Refresh() anyStyle = true
             local e = entry(picked)
             for _, box in ipairs({ onlyBox, withoutBox }) do
                 if not box:HasFocus() then box:SetText(listText(e and e[box.field])) end
@@ -1096,6 +1096,13 @@ D.ShowMenu = showMenu
 
 -- Adds an element to the frame: an entry at its default place, shown.
 function D.Add(key)
+    -- Auras BoroUI gives by default (group, raid, boss) come back as given: on their side.
+    if AURA[key] and key ~= "private" and not entry(key) and OF.AuraHasDefault(current, key) then
+        OF.AuraEntry(current, key, true).show = true
+        apply()
+        pick(key)
+        return
+    end
     local x, y = placeOf(key)
     local e = entry(key, true)
     e.show = true
@@ -1271,11 +1278,12 @@ function D.Align(where)
     refreshInspector()
 end
 
--- What an element is reset to: nothing (the layout's own place), except the bosses' debuffs,
--- which BoroUI gives by default (BossAuras.lua; code review 02.12.2026: reset removed them for
--- good, its once-per-profile marker never brings them back).
+-- What an element is reset to: nothing (the layout's own place), except the auras BoroUI gives
+-- by default: the bosses' debuffs and the debuffs and buffs of the group and the raid tiers
+-- (AuraModel.lua; code review 02.12.2026: reset removed them for good, the once-per-profile
+-- marker never brings them back).
 local function defaultEntry(key)
-    if current == "boss" and key == "debuffs" and OF.BossAuraDefault then return OF.BossAuraDefault() end
+    if AURA[key] and key ~= "private" and OF.AuraHasDefault(current, key) then return OF.AuraFresh(current, key) end
 end
 
 -- One element back to its default (an added one goes away; unpick: then nothing stays picked).
@@ -1298,8 +1306,15 @@ end
 -- All elements of the frame back to the layout's own places (the empty state stays undoable);
 -- the bosses keep their default debuffs.
 function D.ResetAll()
-    local def = defaultEntry("debuffs")
-    settings().elements = def and { debuffs = def } or nil
+    local els
+    for _, a in ipairs(OF.AURA_ELEMENTS) do
+        local def = defaultEntry(a.key)
+        if def then
+            els = els or {}
+            els[a.key] = def
+        end
+    end
+    settings().elements = els
     apply()
     drawPreview()
     refreshInspector()
@@ -1440,6 +1455,10 @@ afterChange = function() D.afterDraw() end
 D.redraw = function()
     ns.Debug.Guard("Designer", drawPreview)
     ns.Debug.Guard("Designer", refreshInspector)
+end
+-- A settings card changed an aura entry: the open designer shows it at once.
+if OF.OnAuraChanged then
+    OF.OnAuraChanged(D, function() if win and win:IsShown() then D.redraw() end end)
 end
 
 function D.BuildTools(UI, X0, topY, barY, listTop)

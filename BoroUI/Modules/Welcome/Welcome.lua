@@ -98,6 +98,10 @@ W.PRESETS = {
         role = "HEALER",
         points = { "Raid als Raster unter Spieler und Ziel", "Fehlendes Leben rot, Namen in Klassenfarbe",
             "Entfernbare Debuffs gefärbt", "Deine HoTs auf der Gruppe" },
+        -- Debuffs and buffs of the group (and, inside the tiles, of the raid tiers): the designer's
+        -- aura elements, written by W.UseRole (GroupAuras.FromOld reads this short form).
+        auras = { debuffs = { enabled = true, size = 18, max = 3, mode = "mine" },
+            buffs = { enabled = true, size = 16, max = 5, side = "inside", onlyMine = true } },
         data = {
             ownframes = { style = "flat", colorMode = "fixed", fixedColor = "dark", lane = "custom",
                 laneRGB = { C.danger[1], C.danger[2], C.danger[3] }, nameColor = "class", text = "percent",
@@ -114,8 +118,6 @@ W.PRESETS = {
                 frames = FRAMES_HEAL,
                 raid = { enabled = true, samePlace = false, tiers = SLIM_RAID.tiers } },
             dispelglow = { enabled = true, mode = "mine", area = "health", raid = true, healthWash = 0.65 },
-            groupdebuffs = { enabled = true, size = 18, max = 3, mode = "mine" },
-            groupbuffs = { enabled = true, size = 16, max = 5, side = "inside", onlyMine = true },
             meter = { corner = true },
             minimap = { mapSize = 160 }, xpbar = SLIM_XP, playerauras = HEAL_AURAS, actionbars = SLIM_BARS,
             movers = {},  -- filled from W.HEALER_PLACES at the choice (resolution)
@@ -130,6 +132,8 @@ W.PRESETS = {
             "Gruppe als gestapelte Kacheln" },
         -- Values from the three template pictures (02.12.2026): 200 wide, 38 high player and target
         -- under the character, group tiles top left, bosses top right, three small bars at the bottom.
+        auras = { debuffs = { enabled = true, size = 22, max = 4, side = "right", mode = "dispellable" },
+            buffs = { enabled = true, size = 14, max = 5, side = "inside", onlyMine = false } },
         data = {
             ownframes = { style = "flat", partyStyle = "tiles", partyDir = "vertical", partyPerRow = 5, partyGap = 4,
                 threat = true, boss = true, groupGap = 4,
@@ -139,8 +143,6 @@ W.PRESETS = {
                         focus = { width = 200 }, boss = { width = 220, gap = 2 } } },
                 frames = FRAMES_SLIM, raid = SLIM_RAID },
             dispelglow = { enabled = true, mode = "mine", area = "health" },
-            groupdebuffs = { enabled = true, size = 22, max = 4, side = "right", mode = "dispellable" },
-            groupbuffs = { enabled = true, size = 14, max = 5, side = "inside", onlyMine = false },
             meter = { corner = true },  -- Blizzard's meter above the micro menu (without Details)
             minimap = { mapSize = 160 }, xpbar = SLIM_XP, playerauras = SLIM_AURAS, actionbars = SLIM_BARS,
             movers = {},  -- filled from W.PLACES at the choice (resolution)
@@ -153,6 +155,8 @@ W.PRESETS = {
         role = "TANK",
         points = { "Bedrohung an allen Fenstern", "Schlanke Spieler- und Zielfenster", "Alle Debuffs am Ziel",
             "Bossfenster für mehrere Gegner" },
+        auras = { debuffs = { enabled = true, size = 22, max = 4, side = "right", mode = "all" },
+            buffs = { enabled = true, size = 14, max = 5, side = "inside", onlyMine = false } },
         data = {
             ownframes = { style = "flat", partyStyle = "tiles", partyDir = "vertical", partyPerRow = 5, partyGap = 4,
                 threat = true, boss = true, healPrediction = true, groupGap = 4,
@@ -162,8 +166,6 @@ W.PRESETS = {
                         focus = { width = 200 }, boss = { width = 220, gap = 2 } } },
                 frames = FRAMES_SLIM, raid = SLIM_RAID },
             dispelglow = { enabled = true, mode = "mine", area = "health" },
-            groupdebuffs = { enabled = true, size = 22, max = 4, side = "right", mode = "all" },
-            groupbuffs = { enabled = true, size = 14, max = 5, side = "inside", onlyMine = false },
             meter = { corner = true },
             minimap = { mapSize = 160 }, xpbar = SLIM_XP, playerauras = SLIM_AURAS, actionbars = SLIM_BARS,
             movers = {},
@@ -276,6 +278,27 @@ function W.ProfileName(role)
     return p and L(p.name) or nil
 end
 
+-- The role's group auras as aura elements of the party setting and of every raid tier
+-- (OwnFrames' AuraModel.lua; the marker keeps the migration of old settings away from them).
+function W.GroupAuras(p, data)
+    local GA = ns.OwnFramesModule and ns.OwnFramesModule.GroupAuras
+    local frames = data.ownframes and data.ownframes.frames
+    if not (GA and p.auras and type(frames) == "table") then return end
+    local function give(key, raid)
+        local t = frames[key]
+        if type(t) ~= "table" then
+            t = {}
+            frames[key] = t
+        end
+        t.elements = type(t.elements) == "table" and t.elements or {}
+        for kind, old in pairs(p.auras) do t.elements[kind] = GA.FromOld(kind, old, raid) end
+        t.groupAuras = true
+    end
+    give("party", false)
+    local raid = data.ownframes.raid
+    for _, tier in ipairs(type(raid) == "table" and raid.tiers or {}) do give(tier.id, true) end
+end
+
 -- This character uses the role's base profile; made from the preset when it does not exist yet.
 -- Takes effect after a reload (the profile is read at login).
 function W.UseRole(role)
@@ -295,6 +318,8 @@ function W.UseRole(role)
         merge(db.profiles[name], data)
     end
     local prof = db.profiles[name]
+    -- The role's group auras replace the entries whole (a merge would keep a free place).
+    W.GroupAuras(p, prof)
     -- The boss debuffs on again where the role has them (bossAuras = false seeds a removed entry
     -- with BossAuras.lua's defaults at the next start; a hidden one is shown here).
     local boss = prof.ownframes and type(prof.ownframes.frames) == "table" and prof.ownframes.frames.boss

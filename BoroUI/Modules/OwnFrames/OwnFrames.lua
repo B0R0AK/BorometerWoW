@@ -148,6 +148,9 @@ function M.FrameConfig(key)
     end
     -- Once: the bosses get their debuffs beside the frame (BossAuras.lua, wish 02.12.2026).
     if k == "boss" and M.SeedBossAuras then M.SeedBossAuras(t) end
+    -- Once: the group and every raid tier get their debuffs and buffs as elements, from the old
+    -- group aura settings (GroupAuras.lua, 02.12.2026).
+    if (k == "party" or k:find("^raid")) and M.SeedGroupAuras then M.SeedGroupAuras(t, k ~= "party") end
     merged[t] = true
     return t
 end
@@ -460,8 +463,6 @@ local function updateAll(f)
     if M.UpdateAuraElements then M.UpdateAuraElements(f) end
     if M.UpdatePrivate then M.UpdatePrivate(f) end
     if M.DispelGlow and M.DispelGlow.Refresh then M.DispelGlow.Refresh(f) end
-    -- Raid members: the aura rows follow the unit the header gave the frame.
-    if f.managed and M.GroupAuras then M.GroupAuras.Refresh(f) end
     if M.UpdateStatus then M.UpdateStatus(f) end
     -- Blizzard's design: frame art by classification (elite, rare, boss).
     if M.UpdateStyle then M.UpdateStyle(f) end
@@ -860,8 +861,8 @@ function M.PlaceInGroup(f, u)
     if not h or h <= 0 then h = o.health + (o.power > 0 and (o.power + 1) or 0) + 4 end
     -- Room for a cast bar at a boss frame (CastBar.lua, 02.12.2026).
     if M.GroupExtra then h = h + (M.GroupExtra(u) or 0) end
-    -- Room for a row of auras above each party frame (GroupAuras.lua, side "above").
-    local above = (u.group == "party" and M.GroupAuras and M.GroupAuras.RoomAbove) and M.GroupAuras.RoomAbove(u.key) or 0
+    -- Room for the aura blocks above each party frame (AuraModel.lua, side "above").
+    local above = (u.group == "party" and M.AuraRoomAbove) and M.AuraRoomAbove(u.key) or 0
     f:ClearAllPoints()
     if u.group == "party" and cfg().partyStyle == "tiles" then
         -- Tiles in lines of partyPerRow, side by side or stacked.
@@ -884,11 +885,14 @@ function M.ApplyTilePreset()
     local p = M.FrameConfig("party")
     p.width, p.health, p.power = 92, 46, 4
     p.layout, p.showName, p.showHealth, p.showLevel, p.textSize = "tile", true, true, false, 0
-    local d, b = ns.Config:Get("groupdebuffs"), ns.Config:Get("groupbuffs")
-    d.side, d.size, d.max = "inside", 16, 3
-    b.side, b.size, b.max = "inside", 14, 3
+    -- One row of three inside the tile, as many rows as before.
+    for kind, size in pairs({ debuffs = 16, buffs = 14 }) do
+        local e = M.AuraEntry("party", kind, true)
+        local rows = M.AuraRows(e, kind)
+        M.SetAuraSide(e, kind, "inside")
+        e.size, e.perRow, e.max = size, 3, 3 * rows
+    end
     M:Apply()
-    if M.GroupAuras then M.GroupAuras.Apply() end
 end
 
 -- Macro condition of a party row: a member shows while it exists, the player's own row while in
@@ -1218,8 +1222,6 @@ function M:Apply()
         end
         -- Sizes may have changed: the dispel glow follows the frame size.
         if M.DispelGlow then M.DispelGlow.Apply() end
-        -- Party auras step aside where the designer has its own aura element.
-        if M.GroupAuras then M.GroupAuras.Apply() end
         if M.ClassPower then M.ClassPower.Place() end
     end)
 end
@@ -1287,6 +1289,7 @@ end
 
 function M:IsActive() return next(frames) ~= nil end
 function M.GetFrame(key) return frames[key] end
+function M.Frames() return frames end
 
 function M:OnEnable()
     if next(frames) or not cfg().enabled then return end
@@ -1307,7 +1310,6 @@ function M:OnEnable()
             M.curve = curve
         end
     end
-    if M.GroupAuras then M.GroupAuras.Build() end
     if M.DispelGlow then M.DispelGlow.Build() end
     -- Raid headers and their members (Raid.lua), after the aura modules they attach to.
     if M.Raid then ns.Debug.Guard("OwnFrames", M.Raid.Enable) end

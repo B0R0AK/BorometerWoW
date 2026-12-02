@@ -213,6 +213,8 @@ function P.Build()
         s.bare()
         s.note("Größe, Design und Anordnung je Raidgröße. Den Designer einer Stufe öffnet ihr Knopf unter „Stufen nach Raidgröße“; die Färbung durch Debuffs steht unter „Gruppe“.")
         raidTier = OF.Raid.BuildOptions(s, f)
+        -- Debuffs and buffs of the chosen tier (Modules/OwnFrames/AuraOptions.lua).
+        if raidTier and OF.BuildRaidAuraOptions then OF.BuildRaidAuraOptions(s, f, raidTier) end
         if raidTier then B.BuffTint(s, f, raidTier) end
     end
 
@@ -224,7 +226,7 @@ function P.Build()
     s.row("Abstand der Bossfenster", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 60, 1,
         function(v) return ("%d\194\160px"):format(v) end, apply, { edit = true }))
     B.FrameBlock(s, f, "boss")
-    -- Debuffs beside the boss frames (Modules/OwnFrames/BossAuras.lua, 02.12.2026).
+    -- Debuffs beside the boss frames (Modules/OwnFrames/AuraOptions.lua, BossAuras.lua).
     if OF.BuildBossAuraOptions then OF.BuildBossAuraOptions(s, f) end
     if CL and CL.BuildBarCard then CL.BuildBarCard(s, f, "boss") end
     B.BuffTint(s, f, "boss")

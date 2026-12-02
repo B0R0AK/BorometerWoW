@@ -138,8 +138,27 @@ local function layoutOf(f)
     return { elementSpacing = 0, lineSpacing = 0, elementWidth = w, elementHeight = h }, w, h
 end
 
+-- On demand (02.12.2026): a container only while the colouring is on and the frame is in use (a
+-- raid member only with a unit). Otherwise none is built; a built one is released: hidden and
+-- disabled, so Blizzard's container drops its unit events. Out of combat.
+local known = {}  -- key -> frame: every frame that may get one
+local function needed(f)
+    if not cfg().enabled then return false end
+    if f.managed then return f.unit ~= nil and f.unit ~= "none" end
+    return true
+end
+local function setBound(holder, on)
+    if holder.bound ~= on then
+        holder.bound = on
+        local c = holder.container
+        if c.SetEnabled then pcall(c.SetEnabled, c, on) end
+    end
+    holder:SetShown(on)
+end
+
 local function create(key, f)
-    if holders[key] then return end
+    known[key] = f
+    if holders[key] or not needed(f) then return end
     local holder = CreateFrame("Frame", nil, f)
     holder:SetAllPoints(f)
     holder:SetFrameLevel(f:GetFrameLevel() + 3)  -- over the buff colour, under shields and texts
@@ -160,7 +179,8 @@ local function create(key, f)
         maxFrameCount = 1,
         layout = lay,
     })
-    holder:SetShown(cfg().enabled and true or false)
+    holder.bound = true
+    holder:Show()
 end
 
 -- Blizzard's raid and party frames (CompactUnitFrame; wish 01.12.2026: "Raidframes auch mit
@@ -255,6 +275,10 @@ function M.Attach(f) ns.Debug.Guard("DispelGlow", create, f.key, f) end
 -- Settings or frame sizes changed (out of combat).
 function M.Apply()
     ns.Combat:Defer(function()
+        -- Switched on: the frames in use get their container now.
+        for key, f in pairs(known) do
+            if not holders[key] and needed(f) then ns.Debug.Guard("DispelGlow", create, key, f) end
+        end
         for key, holder in pairs(holders) do
             local f, c = OF.GetFrame(key), holder.container
             if f then
@@ -264,7 +288,7 @@ function M.Apply()
                 pcall(c.SetAuraGroupLayout, c, GROUP, lay)
                 resize(holder, w, h)
             end
-            holder:SetShown(cfg().enabled and true or false)
+            setBound(holder, (f and needed(f)) and true or false)
         end
         for frame, holder in pairs(compact) do
             local c = holder.container
@@ -282,7 +306,19 @@ end
 -- A frame's unit token now means another unit (target, focus, target of target; preview): the
 -- container looks again (Blizzard's note: UpdateAllAuras is for "target changes").
 function M.Refresh(f)
-    local holder = f and holders[f.key]
+    if not f then return end
+    local holder = holders[f.key]
+    -- A raid member got its unit, or lost it: build, bind or release (out of combat).
+    if f.managed and known[f.key] and not InCombatLockdown() then
+        local need = needed(f)
+        if not holder and need then
+            ns.Debug.Guard("DispelGlow", create, f.key, f)
+            holder = holders[f.key]
+        elseif holder then
+            setBound(holder, need)
+        end
+        if not need then return end
+    end
     if not holder or not holder.container then return end
     local c = holder.container
     if holder.unit ~= f.unit and not InCombatLockdown() then

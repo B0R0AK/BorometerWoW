@@ -136,47 +136,11 @@ function B.BuffTint(s, f, key)
     s.row("Färbt", UI.Choice(f, OF.TINT_MODES or {}, tg("mode"), ts("mode"), apply))
 end
 
--- Debuffs and buffs beside the party rows (Modules/OwnFrames/GroupAuras.lua).
+-- Debuffs and buffs of the party rows: the designer's aura elements of the setting "party"
+-- (Modules/OwnFrames/AuraOptions.lua).
 function B.GroupAuras(s, f)
-    local UI, OF = ns.UI, ns.OwnFramesModule
-    local function gg(k) return cfgGet("groupdebuffs", k) end
-    local function gs(k) return cfgSet("groupdebuffs", k) end
-    local function bg(k) return cfgGet("groupbuffs", k) end
-    local function bs(k) return cfgSet("groupbuffs", k) end
-    local function apply() if OF.GroupAuras then OF.GroupAuras.Apply() end s.refresh() end
-    local SIDES = { { "right", "Rechts" }, { "left", "Links" }, { "inside", "Innen" }, { "above", "Oben" } }
-    local GROW = { { "down", "Nach unten" }, { "up", "Nach oben" } }
-    s.section("Auren an der Gruppe", "Neben jeder Gruppenzeile; im Designer lassen sie sich frei setzen und filtern")
-    s.sub("Debuffs")
-    s.check("Debuffs an der Gruppe zeigen", gg("enabled"), gs("enabled"), apply)
-    s.row("Welche", UI.Choice(f, { { "all", "Alle" }, { "dispellable", "Alle entfernbaren" },
-        { "mine", "Nur meine Klasse" } }, function()
-            local o = ns.Config:Get("groupdebuffs")
-            return o.mode or (o.onlyDispel and "mine" or "all")
-        end, gs("mode"), apply))
-    s.row("Je Reihe", UI.Stepper(f, gg("max"), gs("max"), 1, 8, 1, tostring, apply))
-    -- A grid of several rows (wish 02.12.2026); "Oben" over the frame or tile.
-    s.row("Reihen", UI.Stepper(f, gg("rows"), gs("rows"), 1, 4, 1, tostring, apply))
-    s.row("Größe", UI.Stepper(f, gg("size"), gs("size"), 12, 36, 1, px, apply))
-    s.row("Seite", UI.Choice(f, SIDES, gg("side"), gs("side"), apply))
-    s.row("Reihen wachsen", UI.Choice(f, GROW, gg("grow"), gs("grow"), apply))
-    s.sub("Buffs")
-    s.check("Buffs an der Gruppe zeigen", bg("enabled"), bs("enabled"), apply)
-    s.check("Nur meine Buffs (HoTs, Schilde)", bg("onlyMine"), bs("onlyMine"), apply)
-    s.row("Je Reihe", UI.Stepper(f, bg("max"), bs("max"), 1, 8, 1, tostring, apply))
-    s.row("Reihen", UI.Stepper(f, bg("rows"), bs("rows"), 1, 4, 1, tostring, apply))
-    s.row("Größe", UI.Stepper(f, bg("size"), bs("size"), 12, 36, 1, px, apply))
-    -- Longest duration (wish 01.12.2026): e.g. 60 s keeps HoTs and cooldowns, hides raid buffs.
-    s.row("Buffs bis", UI.Stepper(f, function() return ns.Config:Get("groupbuffs").maxDur or 0 end, bs("maxDur"), 0, 3600, 10,
-        function(v)
-            if v <= 0 then return L("Aus") end
-            return v >= 60 and ("%d\194\160min"):format(math.floor(v / 60 + 0.5)) or ("%d\194\160s"):format(v)
-        end, apply, { edit = true }))
-    s.note("„Buffs bis“ blendet längere Buffs aus, z. B. 60 s: HoTs und Schaden-Cooldowns bleiben, Mal der Wildnis oder Seelenstärke verschwinden. Aus = alle mit Dauer.")
-    s.row("Seite", UI.Choice(f, { { "left", "Links" }, { "right", "Rechts" }, { "inside", "Innen" }, { "above", "Oben" } },
-        bg("side"), bs("side"), apply))
-    s.row("Reihen wachsen", UI.Choice(f, GROW, bg("grow"), bs("grow"), apply))
-    s.note("„Oben“ setzt die Reihe über das Gruppenfenster oder die Kachel; die Gruppe rückt dafür auseinander. Mehrere Reihen wachsen neben dem Fenster nach unten oder oben, über dem Fenster immer nach oben. In Raidkacheln bleiben die Auren innen in einer Reihe.")
+    local OF = ns.OwnFramesModule
+    if OF.BuildGroupAuraOptions then OF.BuildGroupAuraOptions(s, f) end
 end
 
 -- Frames coloured by a dispellable debuff (Modules/OwnFrames/DispelGlow.lua).

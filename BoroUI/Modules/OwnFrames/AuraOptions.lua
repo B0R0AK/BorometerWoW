@@ -1,0 +1,113 @@
+local _, ns = ...
+local L = ns.L
+
+-- The settings cards of the aura elements (02.12.2026): "Auren an der Gruppe", "Auren an den
+-- Raidkacheln", "Auren an den Bossen". Every row reads and writes the element entry of the frame
+-- setting (AuraModel.lua), the same one the designer edits: a change here shows there at once and
+-- the other way round (OF.AuraChanged). Same words everywhere: "Je Reihe", "Reihen", "Größe",
+-- "Seite", "Wachsen nach".
+local OF = ns.OwnFramesModule
+
+local function px(v) return ("%d\194\160px"):format(v) end
+local function upTo(v)
+    if v <= 0 then return L("Aus") end
+    return v >= 60 and ("%d\194\160min"):format(math.floor(v / 60 + 0.5)) or ("%d\194\160s"):format(v)
+end
+
+-- Listeners of a change to an aura entry: the open settings page and the open designer.
+local listeners = {}
+function OF.OnAuraChanged(owner, fn) listeners[owner] = fn end
+function OF.AuraChanged(from)
+    for owner, fn in pairs(listeners) do
+        if owner ~= from then ns.Debug.Guard("AuraOptions", fn) end
+    end
+end
+
+-- The rows of one kind on a sheet. key: a frame setting ("party", "boss") or a function giving
+-- one (the raid tier chosen on the page). opts: check (label of the switch), filters (choices of
+-- "Welche"; default all of the kind), sides (choices of "Seite").
+function OF.BuildAuraRows(s, f, key, kind, opts)
+    local UI = ns.UI
+    local value = OF.AuraValue
+    local function frameKey() return type(key) == "function" and key() or key end
+    local function entry(make) return OF.AuraEntry(frameKey(), kind, make) end
+    local function apply()
+        OF:Apply()
+        s.refresh()
+        OF.AuraChanged(f)
+    end
+    local function get(field) return function() return value(entry(), kind, field) end end
+    local function set(field) return function(v) entry(true)[field] = v end end
+    local function rows() return OF.AuraRows(entry(), kind) end
+
+    s.check(opts.check, function()
+        local e = entry()
+        return e ~= nil and e.show ~= false
+    end, set("show"), apply)
+    s.row("Welche", UI.Choice(f, opts.filters or OF.AURA_FILTERS[kind], get("filter"), set("filter"), apply))
+    -- Icons per row and rows; the entry's count is both together.
+    s.row("Je Reihe", UI.Stepper(f, get("perRow"), function(v)
+        local r = rows()
+        local e = entry(true)
+        e.perRow, e.max = v, v * r
+    end, 1, 12, 1, tostring, apply))
+    s.row("Reihen", UI.Stepper(f, rows, function(v)
+        local e = entry(true)
+        e.max = v * value(e, kind, "perRow")
+    end, 1, 4, 1, tostring, apply))
+    s.row("Größe", UI.Stepper(f, get("size"), set("size"), 10, 40, 1, px, apply))
+    -- A free place from the designer shows as no side; choosing one puts the block back there.
+    s.row("Seite", UI.Choice(f, opts.sides or OF.AURA_SIDES, function()
+        local e = entry()
+        if not e then return nil end
+        return e.x and "free" or e.side or "under"
+    end, function(v) OF.SetAuraSide(entry(true), kind, v) end, apply))
+    s.row("Wachsen nach", UI.Choice(f, OF.AURA_GROW_GRID, function()
+        local e = entry()
+        local x = value(e, kind, "grow") or "right"
+        return (e and e.growY == "up") and (x .. "_up") or x
+    end, function(v)
+        local e = entry(true)
+        e.grow, e.growY = (v:gsub("_up$", "")), v:find("_up$") and "up" or nil
+    end, apply))
+    if kind == "buffs" then
+        -- Longest duration (wish 01.12.2026): e.g. 60 s keeps HoTs and cooldowns, hides raid buffs.
+        s.row("Buffs bis", UI.Stepper(f, function()
+            local e = entry()
+            return e and tonumber(e.maxDur) or 0
+        end, function(v) entry(true).maxDur = v > 0 and v or nil end, 0, 3600, 10, upTo, apply, { edit = true }))
+    end
+    s.check(kind == "buffs" and "Restzeit auf den Buffs" or "Restzeit auf den Debuffs",
+        function() return value(entry(), kind, "time") and true or false end, set("time"), apply)
+    -- The designer changed an entry: the rows of this page follow while it shows.
+    OF.OnAuraChanged(f, function() if f:IsVisible() then s.refresh() end end)
+end
+
+-- Card of the party rows.
+function OF.BuildGroupAuraOptions(s, f)
+    s.section("Auren an der Gruppe", "Debuffs und Buffs an jedem Gruppenfenster; dieselben Elemente wie im Designer")
+    s.sub("Debuffs")
+    OF.BuildAuraRows(s, f, "party", "debuffs", { check = "Debuffs an der Gruppe zeigen" })
+    s.sub("Buffs")
+    OF.BuildAuraRows(s, f, "party", "buffs", { check = "Buffs an der Gruppe zeigen" })
+    s.note("„Buffs bis“ blendet längere Buffs aus, z. B. 60 s: HoTs und Schaden-Cooldowns bleiben, Mal der Wildnis oder Seelenstärke verschwinden. Aus = keine Grenze.")
+    s.note("„Oben“ setzt den Block über das Gruppenfenster oder die Kachel; die Gruppe rückt dafür auseinander. „Innen“ füllt aus der Ecke, die „Wachsen nach“ vorgibt. Im Designer (Fenster „Gruppe“) lässt sich jeder Block frei ziehen und nach Zaubern filtern; „Seite“ setzt ihn wieder ans Fenster.")
+end
+
+-- Card of a raid tier (tier: getter of the tier chosen on the page).
+function OF.BuildRaidAuraOptions(s, f, tier)
+    s.section("Auren an den Raidkacheln", "Debuffs und Buffs der gewählten Stufe; dieselben Elemente wie im Designer")
+    s.sub("Debuffs")
+    OF.BuildAuraRows(s, f, tier, "debuffs", { check = "Debuffs an den Raidkacheln zeigen" })
+    s.sub("Buffs")
+    OF.BuildAuraRows(s, f, tier, "buffs", { check = "Buffs an den Raidkacheln zeigen" })
+    s.note("Jede Stufe hat ihre eigenen Auren. Ausgeschaltete Auren kosten nichts: BoroUI baut ihre Anzeige erst, wenn sie an sind und die Kachel einen Spieler zeigt.")
+end
+
+-- Card of the boss frames.
+function OF.BuildBossAuraOptions(s, f)
+    s.section("Auren an den Bossen", "Deine Debuffs neben jedem Bossfenster, in Reihen; im Designer frei setzbar")
+    OF.BuildAuraRows(s, f, "boss", "debuffs", { check = "Debuffs an den Bossen zeigen",
+        sides = { { "left", "Links" }, { "right", "Rechts" } } })
+    s.note("Blizzard zeigt die Auren der Bosse auch im Kampf, BoroUI gibt nur Form und Ort vor. Im Designer (Fenster „Boss“) lässt sich der Block frei ziehen und filtern; „Seite“ setzt ihn wieder neben das Fenster.")
+end

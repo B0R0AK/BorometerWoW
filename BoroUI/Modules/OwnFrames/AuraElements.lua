@@ -1,12 +1,17 @@
 local _, ns = ...
 
--- Buffs and debuffs as designer elements on every unit frame (wish 01.12.2026: "im Designer Buffs
--- und Debuffs zum Konfigurieren und Filtern"). Each is a Blizzard AuraContainer of the frame's
--- unit (CustomAuraContainerTemplate, as in GroupAuras.lua): Blizzard finds, filters, sorts and
--- updates the auras, also in combat when they are secret; Borometer only builds each icon's look
--- and passes the filter. Without a designer entry nothing changes: the party keeps GroupAuras,
--- target and focus keep Blizzard's adopted aura row. With an entry that one is hidden on the frame
--- and this element takes over.
+-- Buffs and debuffs of every BoroUI unit frame (wish 01.12.2026: "im Designer Buffs und Debuffs
+-- zum Konfigurieren und Filtern"; since 02.12.2026 the only aura rows of the group, the raid and
+-- the bosses too). Each is a Blizzard AuraContainer of the frame's unit
+-- (CustomAuraContainerTemplate): Blizzard finds, filters, sorts and updates the auras, also in
+-- combat when they are secret; BoroUI only builds each icon's look and passes filter and layout.
+-- Nothing reads aura data, nothing is anchored to a container.
+-- The entries are described in AuraModel.lua. Without an entry nothing is built: target and focus
+-- keep Blizzard's adopted aura row; with one that row is hidden on the frame.
+-- Containers on demand: one is built and bound only while its element shows and the frame is in
+-- use (a raid member has a unit; the party rows are not replaced by the raid frames). Otherwise
+-- it is released: hidden and disabled, so Blizzard's container drops its unit events
+-- (UpdateEventRegistrations). Built, bound and released out of combat only.
 -- Filters (only what Blizzard's candidate filters allow on any unit):
 --   debuffs  all | dispellable (any dispel type) | mine (what the player can dispel, "RAID") |
 --            own (cast by the player)
@@ -15,64 +20,8 @@ local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 local C = Theme.color
 
-OF.AURA_ELEMENTS = {
-    { key = "debuffs", label = "Debuffs" },
-    { key = "buffs", label = "Buffs" },
-}
-OF.AURA_FILTERS = {
-    debuffs = { { "all", "Alle" }, { "dispellable", "Entfernbare" }, { "mine", "Meine Klasse" }, { "own", "Von mir" } },
-    buffs = { { "all", "Alle" }, { "own", "Von mir" }, { "timed", "Mit Dauer" } },
-}
-OF.AURA_GROW = { { "right", "Nach rechts" }, { "left", "Nach links" } }
--- A grid of several rows (wish 02.12.2026): the horizontal direction (grow) and the vertical one
--- (growY, "down" by default) as one choice of the designer.
-OF.AURA_GROW_GRID = { { "right", "Nach rechts, unten" }, { "left", "Nach links, unten" },
-    { "right_up", "Nach rechts, oben" }, { "left_up", "Nach links, oben" } }
 local ALL_TYPES = { Magic = true, Curse = true, Poison = true, Disease = true, Bleed = true }
-
--- Defaults: debuffs under the frame on the left, buffs under them.
-local DEF = { debuffs = { size = 20, max = 6, perRow = 6, filter = "all" },
-    buffs = { size = 16, max = 8, perRow = 8, filter = "own" },
-    -- Private auras (PrivateAuras.lua): in the middle of the frame, like Blizzard's raid frames.
-    private = { size = 24, max = 2, perRow = 2 } }
-function OF.AuraDefault(key, w, h)
-    local d = DEF[key]
-    if key == "private" then
-        local bw = d.max * (d.size + 2)
-        return math.floor((w - bw) / 2 + 0.5), -math.floor((h - d.size) / 2 + 0.5), d.size, d.max, d.perRow
-    end
-    local y = key == "debuffs" and -(h + 4) or -(h + 4 + DEF.debuffs.size + 4)
-    return 0, y, d.size, d.max, d.perRow
-end
-
-local function value(e, key, field)
-    if type(e) == "table" and e[field] ~= nil then return e[field] end
-    return DEF[key][field]
-end
-OF.AuraValue = value
-
--- Rows of an element: as many as its count needs at its icons per row.
-local function rowsOf(e, key)
-    return math.max(1, math.ceil(value(e, key, "max") / math.max(1, value(e, key, "perRow"))))
-end
-OF.AuraRows = rowsOf
-
--- Where an element sits (frame units from the frame's top left): its own x, y (designer), else
--- beside the frame on a side (e.side = "left" | "right", the boss debuffs; centred on the frame's
--- height, so it stays beside the frame when width, height or icons change), else the default.
-function OF.AuraPlace(key, e, w, h)
-    if type(e) == "table" and e.x then return e.x, e.y or 0 end
-    local side = type(e) == "table" and e.side
-    if side == "left" or side == "right" then
-        local sz, per, sp = value(e, key, "size"), value(e, key, "perRow"), value(e, key, "spacing") or 2
-        local gap = tonumber(e.gap) or 4
-        local blockW, blockH = per * (sz + sp), rowsOf(e, key) * (sz + sp) - sp
-        local y = -math.floor((h - blockH) / 2 + 0.5)
-        if side == "left" then return -(gap + blockW), y end
-        return w + gap, y
-    end
-    return OF.AuraDefault(key, w, h)
-end
+local value, rowsOf = OF.AuraValue, OF.AuraRows
 
 local function filterString(key, e)
     if key == "buffs" then return "HELPFUL" end
@@ -150,7 +99,7 @@ local function layoutOf(key, e)
     return { elementSpacing = sp, lineSpacing = sp, elementWidth = sz, elementHeight = sz }
 end
 
--- Icon look (as GroupAuras): plate, icon, swipe, stacks, optional time, dispel type edge.
+-- Icon look: plate, icon, swipe, stacks, optional time, dispel type edge.
 local function styleIcon(h, b)
     if b.bmIcon then return end
     b:EnableMouse(true)
@@ -225,7 +174,7 @@ end
 
 local function place(f, h, key, e, o)
     local w, hh = f:GetWidth() or o.width, f:GetHeight() or o.health
-    local x, y = OF.AuraPlace(key, e, w, hh)
+    local x, y = OF.AuraPlace(key, e, w, hh, o.elements)
     local sz, per, sp = value(e, key, "size"), value(e, key, "perRow"), value(e, key, "spacing") or 2
     local left = value(e, key, "grow") == "left"
     -- Several rows (wish 02.12.2026): they fill downwards, or upwards from the block's bottom.
@@ -245,6 +194,43 @@ local function place(f, h, key, e, o)
     c:SetPoint(pt, h, pt, 0, 0)
 end
 
+-- Is the frame in use? A raid member only with a unit; the party rows not while BoroUI's raid
+-- frames stand in for them (they stay hidden then), except in the preview. Party and boss frames
+-- count as in use without their unit: it arrives in combat, when nothing can be bound.
+local function inUse(f)
+    if f.managed then return f.unit ~= nil and f.unit ~= "none" end
+    if f.def and f.def.group == "party" and OF.Raid and OF.Raid.TakesParty() then
+        return (OF.IsPreview and OF.IsPreview()) and true or false
+    end
+    return true
+end
+OF.AuraInUse = inUse
+
+local function wanted(f, e) return type(e) == "table" and e.show ~= false and inUse(f) end
+
+local built = 0
+local function bind(f, h)
+    local c = h.container
+    if h.unit ~= f.unit then
+        c:SetUnit(f.unit)
+        h.unit = f.unit
+    end
+    if h.released then
+        h.released = nil
+        if c.SetEnabled then pcall(c.SetEnabled, c, true) end
+    end
+    h:Show()
+end
+-- Hidden and disabled: no unit events until it is wanted again. The buttons stay Blizzard's.
+local function release(h)
+    if not h.released then
+        h.released = true
+        local c = h.container
+        if c.SetEnabled then pcall(c.SetEnabled, c, false) end
+    end
+    h:Hide()
+end
+
 -- From the frame layout (out of combat).
 function OF.LayoutAuraElements(f, o)
     local els = type(o.elements) == "table" and o.elements or {}
@@ -253,27 +239,26 @@ function OF.LayoutAuraElements(f, o)
         local key = el.key
         local e = els[key]
         local h = f.auraEls and f.auraEls[key]
-        if type(e) == "table" then
-            any = true
-            if e.show ~= false then
+        if type(e) == "table" then any = true end
+        if wanted(f, e) then
+            if not h then
                 h = holderOf(f, key, e)
-                if h then
-                    h.entry = e
-                    local c = h.container
-                    pcall(c.SetAuraGroupFilterString, c, key, filterString(key, e))
-                    h.friendly = friendlyNow(f.key, f.unit)
-                    pcall(c.SetAuraGroupCandidateFilters, c, key, candidates(key, e, f.key, f.unit))
-                    pcall(c.SetAuraGroupMaxFrameCount, c, key, value(e, key, "max"))
-                    pcall(c.SetAuraGroupLayout, c, key, layoutOf(key, e))
-                    place(f, h, key, e, o)
-                    for _, b in ipairs(h.buttons) do ns.Debug.Guard("AuraElements", h.restyle, b) end
-                    h:Show()
-                end
-            elseif h then
-                h:Hide()
+                if h then built = built + 1 end
+            end
+            if h then
+                h.entry = e
+                local c = h.container
+                pcall(c.SetAuraGroupFilterString, c, key, filterString(key, e))
+                h.friendly = friendlyNow(f.key, f.unit)
+                pcall(c.SetAuraGroupCandidateFilters, c, key, candidates(key, e, f.key, f.unit))
+                pcall(c.SetAuraGroupMaxFrameCount, c, key, value(e, key, "max"))
+                pcall(c.SetAuraGroupLayout, c, key, layoutOf(key, e))
+                place(f, h, key, e, o)
+                for _, b in ipairs(h.buttons) do ns.Debug.Guard("AuraElements", h.restyle, b) end
+                bind(f, h)
             end
         elseif h then
-            h:Hide()
+            release(h)
         end
     end
     -- An element entry takes over from the older aura rows of this frame.
@@ -281,8 +266,26 @@ function OF.LayoutAuraElements(f, o)
     if f.auraHolder and any then f.auraHolder:Hide() end
 end
 
--- Full update: follow a new unit on the token (target, focus, preview).
+-- Does a holder's state differ from what the settings and the frame's use ask for?
+local function outOfStep(f, els)
+    for _, el in ipairs(OF.AURA_ELEMENTS) do
+        local h = f.auraEls and f.auraEls[el.key]
+        local has = (h and not h.released) and true or false
+        if wanted(f, els[el.key]) ~= has then return true end
+    end
+    return false
+end
+
+-- Full update: build or release when the frame's use changed (a raid member got or lost its
+-- unit, preview), follow a new unit on the token (target, focus). Out of combat; in combat the
+-- containers keep their state (Raid.lua hides stale icons and comes back after the fight).
 function OF.UpdateAuraElements(f)
+    local o = OF.FrameConfig(f.key)
+    local els = type(o.elements) == "table" and o.elements or nil
+    if not els and not f.auraEls then return end
+    if not InCombatLockdown() and outOfStep(f, els or {}) then
+        ns.Debug.Guard("AuraElements", OF.LayoutAuraElements, f, o)
+    end
     if not f.auraEls then return end
     for _, h in pairs(f.auraEls) do
         if h:IsShown() then
@@ -301,4 +304,15 @@ function OF.UpdateAuraElements(f)
             pcall(c.UpdateAllAuras, c)
         end
     end
+end
+
+-- Containers built so far, and how many of them are bound now (tests, /boro bars).
+function OF.AuraContainerCount()
+    local bound = 0
+    for _, f in pairs(OF.Frames()) do
+        for _, h in pairs(f.auraEls or {}) do
+            if not h.released then bound = bound + 1 end
+        end
+    end
+    return built, bound
 end

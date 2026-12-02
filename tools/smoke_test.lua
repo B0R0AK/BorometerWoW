@@ -95,6 +95,17 @@ ns.LocaleMisses = {}  -- texts shown without an English translation (checked at 
 S.fire("ADDON_LOADED", "BoroUI")
 S.fire("PLAYER_LOGIN")
 ns.Debug.Print = print0
+-- The debuffs and buffs BoroUI gives a group or raid setting by default, as aura elements (tests
+-- before may have cleared the setting's elements; "elements = nil" also removes these).
+local function groupAuraDefaults(key)
+    local OF = ns.OwnFramesModule
+    local o = OF.FrameConfig(key)
+    if type(o.elements) ~= "table" then o.elements = {} end
+    for _, kind in ipairs({ "debuffs", "buffs" }) do o.elements[kind] = OF.AuraFresh(key, kind) end
+    OF:Apply()
+    return o.elements
+end
+
 test("config creates the profile", function()
     local db = BorometerDB
     assert(db.profileKeys["Tester-Realm"] == "Default")
@@ -103,6 +114,25 @@ end)
 
 test("boot: no module or skin raises", function()
     assert(#bootErrors == 0, bootErrors[1])
+end)
+
+test("aura containers on demand: after login no raid member has one, of no kind", function()
+    local OF = ns.OwnFramesModule
+    local R = OF.Raid
+    assert(R.IsActive(), "raid frames built at login")
+    local n = 0
+    for g = 1, 8 do
+        for _, m in ipairs(R.Children(g)) do
+            n = n + 1
+            assert(m.unit == "none" and not m.auraEls, "no aura element container on " .. m.key)
+            assert(not OF.DispelGlow._holders[m.key], "no dispel container on " .. m.key)
+            assert(not m.buffTint and not m.buffbars, "no colouring or timer bar container")
+        end
+    end
+    assert(n == 40, "forty members")
+    -- Party rows and bosses are bound from the start: their units arrive in combat.
+    local built, bound = OF.AuraContainerCount()
+    assert(built == bound and built == 5 * 2 + 5, "party: debuffs and buffs on five rows; bosses: debuffs, got " .. built)
 end)
 
 test("ns.Copy: deep copy of settings, shared by the modules", function()
@@ -1742,16 +1772,17 @@ test("own unit frames: no threat edge on the target unless switched on (wish 02.
 end)
 
 test("own unit frames: debuffs beside each party row from Blizzard's aura container", function()
-    local GA = ns.OwnFramesModule.GroupAuras
-    local h = GA._holders.debuffs.party2
-    assert(h and h.container.unit == "party2", "one container per party row, on its unit")
+    -- Since 02.12.2026 the aura elements of the setting "party" (AuraElements.lua), given by default.
+    local h = BorometerUnit_party2.auraEls.debuffs
+    assert(h and h.shown and h.container.unit == "party2", "one container per party row, on its unit")
     local g = h.container.groups.debuffs
     assert(g and g.filter == "HARMFUL", "harmful auras")
     local b = g.buttons[1]
     assert(b.display.icon and b.display.cooldown and b.display.count, "icon, swipe and stacks handed to Blizzard")
     S.assignSecretAura(b)  -- secret aura data: Borometer never touches it
-    assert(GA._holders.debuffs.partyself and GA._holders.debuffs.partyself.container.unit == "player", "own row too")
-    local bh = GA._holders.buffs.party1
+    local own = BorometerUnit_partyself.auraEls.debuffs
+    assert(own and own.container.unit == "player", "own row too")
+    local bh = BorometerUnit_party1.auraEls.buffs
     local bgp = bh and bh.container.groups.buffs
     assert(bgp and bgp.filter == "HELPFUL" and bgp.options.candidateFilters.isFromPlayerOrPlayerPet, "own buffs on the row")
 end)
@@ -1817,8 +1848,12 @@ test("party tiles: preset like Blizzard's raid frames, tiles side by side, auras
     assert(p and p[4] > 0 and p[5] == 0, "second tile beside the first")
     ns.Config:Get("ownframes").partyStyle = "list"
     OF.FrameConfig("party").layout = "split"
-    ns.Config:Get("groupdebuffs").side, ns.Config:Get("groupbuffs").side = "right", "left"
-    OF:Apply()
+    local d, b = OF.AuraEntry("party", "debuffs"), OF.AuraEntry("party", "buffs")
+    assert(d.side == "inside" and d.perRow == 3 and d.size == 16 and b.side == "inside", "auras inside the tile")
+    local hd = BorometerUnit_party1.auraEls.debuffs
+    assert(hd.container.flowAnchor == "BOTTOMLEFT" and hd.points[1][4] == 3, "debuffs from the bottom left corner")
+    assert(BorometerUnit_party1.auraEls.buffs.container.flowAnchor == "TOPRIGHT", "buffs from the top right corner")
+    groupAuraDefaults("party")
 end)
 
 test("designer: preview opens, an element entry moves the real frame's text", function()
@@ -2079,14 +2114,14 @@ end)
 test("designer: buffs and debuffs as elements with filter, count and place", function()
     local OF = ns.OwnFramesModule
     local f = BorometerUnit_party1
-    local gd = OF.GroupAuras._holders.debuffs.party1
-    assert(gd and gd.shown, "party debuffs of GroupAuras by default")
+    local given = groupAuraDefaults("party")
+    local h = f.auraEls and f.auraEls.debuffs
+    assert(h and h.shown, "party debuffs by default: the same element")
     local o = OF.FrameConfig("party")
     o.elements = { debuffs = { x = 2, y = -40, filter = "own", max = 3, perRow = 3, size = 18 } }
     OF:Apply()
-    local h = f.auraEls and f.auraEls.debuffs
-    assert(h and h.shown, "designer debuffs shown")
-    assert(not gd.shown, "GroupAuras steps aside")
+    assert(f.auraEls.debuffs == h and h.shown, "designer debuffs shown, one container for both")
+    assert(not f.auraEls.buffs.shown and f.auraEls.buffs.released, "removed buffs: container released")
     local g = h.container.groups.debuffs
     assert(g.options.candidateFilters.isFromPlayerOrPlayerPet, "own debuffs")
     assert(g.options.maxFrameCount == 3, "count")
@@ -2105,11 +2140,8 @@ test("designer: buffs and debuffs as elements with filter, count and place", fun
     OF:Apply()
     cb = f.auraEls.buffs.container.groups.buffs.options.candidateFilters
     assert(cb.maxDuration == 60, "longest duration")
-    ns.Config:Get("groupbuffs").maxDur = 90
-    OF.GroupAuras.Apply()
-    local gb = OF.GroupAuras._holders.buffs.party2.container.groups.buffs.options.candidateFilters
-    assert(gb.maxDuration == 90, "party buffs up to 90 s")
-    ns.Config:Get("groupbuffs").maxDur = nil
+    assert(BorometerUnit_party2.auraEls.buffs.container.groups.buffs.options.candidateFilters.maxDuration == 60,
+        "every party row reads the same entry")
     o.elements.debuffs.only = { { spell = 6788 } }
     OF:Apply()
     assert(not g.options.candidateFilters or not g.options.candidateFilters.includeSpellIDs, "no only for party debuffs")
@@ -2121,9 +2153,9 @@ test("designer: buffs and debuffs as elements with filter, count and place", fun
     local tb = BorometerUnit_target.auraEls.buffs
     assert(tb.shown and tb.container.groups.buffs.options.candidateFilters.maxDuration, "target buffs, timed")
     if BorometerUnit_target.auraHolder then assert(not BorometerUnit_target.auraHolder.shown, "old row hidden") end
-    t.elements, o.elements = nil, nil
+    t.elements, o.elements = nil, given
     OF:Apply()
-    assert(gd.shown, "GroupAuras back")
+    assert(h.shown and not h.released, "party defaults back")
 end)
 
 test("settings search: finds rows, switches, sections and pages, opens and unfolds", function()
@@ -3598,7 +3630,7 @@ test("spell IDs: a line in aura and spell tooltips, secret IDs left out; /boro a
     C_UnitAuras.GetAuraDataByAuraInstanceID = oldI
     -- Aura buttons: the forbidden tooltip is bypassed; the name Blizzard writes finds the ID.
     S.runTimers()  -- the buttons are watched a moment after Blizzard built them
-    local b = ns.OwnFramesModule.GroupAuras._holders.buffs.party1.container.groups.buffs.buttons[1]
+    local b = BorometerUnit_party1.auraEls.buffs.container.groups.buffs.buttons[1]
     local fs = b.display.spellName
     assert(fs, "spell name string handed to the button")
     fs:SetText("Power Word: Fortitude")
@@ -3656,7 +3688,7 @@ test("loot rows: Blizzard's card art off, quality colour on the icon ring, stati
 end)
 
 test("dispel type look: Blizzard's border with icon on the group debuffs", function()
-    local b = ns.OwnFramesModule.GroupAuras._holders.debuffs.party1.container.groups.debuffs.buttons[1]
+    local b = BorometerUnit_party1.auraEls.debuffs.container.groups.debuffs.buttons[1]
     ns.Config:Get("dispellook").style = "bordericon"
     ns.DispelLook.RefreshAll()
     local opts = b.displayOptions.dispel
@@ -4237,15 +4269,16 @@ test("unit frames phase A: offline clears on reconnect, group aura size live, ti
     S.unitExists = before
     f.shown = wasShown
     -- Group aura size and remaining time follow the setting without /reload.
-    local d = ns.Config:Get("groupdebuffs")
-    local size, timer = d.size, d.timer
-    d.size, d.timer = 27, true
-    OF.GroupAuras.Apply()
-    local btn = OF.GroupAuras._holders.debuffs.party1.container.groups.debuffs.buttons[1]
+    local d = groupAuraDefaults("party").debuffs
+    local size, timer = d.size, d.time
+    d.size, d.time = 27, true
+    OF:Apply()
+    local btn = BorometerUnit_party1.auraEls.debuffs.container.groups.debuffs.buttons[1]
     assert(btn.w == 27, "new size on existing buttons, got " .. tostring(btn.w))
-    assert(btn.display.durationText, "remaining time handed to Blizzard on an existing button")
-    d.size, d.timer = size, timer
-    OF.GroupAuras.Apply()
+    assert(btn.display.durationText and btn.display.durationText:GetAlpha() == 1,
+        "remaining time handed to Blizzard on an existing button, and shown")
+    d.size, d.time = size, timer
+    OF:Apply()
     -- A debuff timer bar or tint without a spell: /boro bars does not crash.
     assert(next(OF.SpellSet({ kind = "debuff" })) == nil, "empty set without a spell")
     local p = OF.FrameConfig("party")
@@ -4645,28 +4678,46 @@ end)
 test("aura grids: party debuffs in rows up, buffs in a row above the tile with room in the column", function()
     local OF = ns.OwnFramesModule
     local GA = OF.GroupAuras
-    local d, b = ns.Config:Get("groupdebuffs"), ns.Config:Get("groupbuffs")
-    d.rows, d.grow, d.side = 2, "up", "left"
-    GA.Apply()
-    local hd = GA._holders.debuffs.party1
+    local f1 = BorometerUnit_party1
+    -- The old settings "two rows, upwards, left" as an element (the migration's conversion).
+    local els = groupAuraDefaults("party")
+    els.debuffs = GA.FromOld("debuffs", { rows = 2, grow = "up", side = "left" })
+    local d = els.debuffs
+    OF:Apply()
+    local hd = f1.auraEls.debuffs
     local c = hd.container
-    assert(c.groups.debuffs.options.maxFrameCount == d.max * 2, "icons per row times rows")
+    assert(d.perRow == 4 and c.groups.debuffs.options.maxFrameCount == 8, "icons per row times rows")
     assert(c.flowAnchor == "BOTTOMRIGHT" and c.growth[1] == -1 and c.growth[2] == 1, "grows left and up")
-    assert(hd.points[1][1] == "BOTTOMRIGHT" and hd.points[1][3] == "BOTTOMLEFT", "from the frame's bottom edge")
-    assert(hd.h == 2 * (d.size + d.spacing) - d.spacing, "two rows high")
+    local step = d.size + d.spacing
+    assert(hd.h == 2 * step, "two rows high")
+    local pd = hd.points[1]
+    assert(pd[2] == f1 and pd[4] + 4 * step == -4, "left of the frame, four icons wide")
+    assert(pd[5] - hd.h == -f1:GetHeight(), "from the frame's bottom edge")
     -- Buffs above the frame: a row over each party frame, the column moves apart for it.
-    b.side = "above"
-    GA.Apply()
-    local hb = GA._holders.buffs.party1
+    local b = els.buffs
+    OF.SetAuraSide(b, "buffs", "above")
+    OF:Apply()
+    local hb = f1.auraEls.buffs
     local pt = hb.points[1]
-    assert(pt[1] == "BOTTOMLEFT" and pt[2] == BorometerUnit_party1 and pt[3] == "TOPLEFT" and pt[5] == 2, "above the frame")
+    assert(pt[2] == f1 and pt[4] == 0 and pt[5] - hb.h == 2, "above the frame, 2 px over its top edge")
     assert(hb.container.flowAnchor == "BOTTOMLEFT" and hb.container.growth[2] == 1, "rows grow upwards")
     local room = GA.RoomAbove("party1")
-    assert(room == b.size + 2, "room for one row")
+    assert(room == b.size + 2 and room == OF.AuraRoomAbove("party1"), "room for one row")
     assert(BorometerUnit_partyself.points[1][5] == -room, "first frame under its row")
     local f2 = BorometerUnit_party1
-    local step = f2:GetHeight() + (ns.Config:Get("ownframes").partyGap or ns.Config:Get("ownframes").groupGap or 8) + room
-    assert(math.abs(f2.points[1][5] + step + room) < 0.01, "second frame a row further down")
+    local step2 = f2:GetHeight() + (ns.Config:Get("ownframes").partyGap or ns.Config:Get("ownframes").groupGap or 8) + room
+    assert(math.abs(f2.points[1][5] + step2 + room) < 0.01, "second frame a row further down")
+    -- Both above: the buffs sit over the debuffs, the column makes room for both.
+    OF.SetAuraSide(d, "debuffs", "above")
+    OF:Apply()
+    assert(hb.points[1][5] - hb.h == 2 + (2 * step - d.spacing) + 2, "buffs over the debuff rows")
+    assert(OF.AuraRoomAbove("party1") == room + 2 * step - d.spacing + 2, "room for both blocks")
+    -- A block with a free place, or switched off, needs no room.
+    d.x, d.y = 4, -60
+    b.show = false
+    OF:Apply()
+    assert(OF.AuraRoomAbove("party1") == 0 and BorometerUnit_partyself.points[1][5] == 0, "no room without a row above")
+    b.show = true
     -- Designer element on the target: several rows, growing up from the block's bottom.
     local t = OF.FrameConfig("target")
     t.elements = { debuffs = { x = 0, y = -40, max = 12, perRow = 6, grow = "left", growY = "up" } }
@@ -4675,8 +4726,7 @@ test("aura grids: party debuffs in rows up, buffs in a row above the tile with r
     assert(th.container.flowAnchor == "BOTTOMRIGHT" and th.container.growth[2] == 1, "target grid grows up")
     assert(th.h == 2 * 22, "two rows")
     t.elements = nil
-    d.rows, d.grow, d.side, b.side = 1, "down", "right", "left"
-    OF:Apply()
+    groupAuraDefaults("party")
     assert(BorometerUnit_partyself.points[1][5] == 0, "no room without a row above")
 end)
 
@@ -4688,11 +4738,21 @@ test("choosing a base profile again puts its frames back on the role's places", 
     W.UseRole("dps")
     local prof = BorometerDB.profiles[name]
     assert(prof.meter and prof.meter.corner == true, "damage meter in the corner")
+    -- The role's group auras are aura elements of the party setting and of every raid tier.
+    local pe = prof.ownframes.frames.party.elements
+    assert(prof.ownframes.frames.party.groupAuras == true and prof.groupdebuffs == nil, "elements, no old sections")
+    assert(pe.debuffs.side == "right" and pe.debuffs.filter == "dispellable" and pe.debuffs.size == 22
+        and pe.debuffs.perRow == 4 and pe.debuffs.max == 4, "debuffs right of the tile")
+    assert(pe.buffs.side == "inside" and pe.buffs.filter == "timed" and pe.buffs.grow == "left", "buffs inside, top right")
+    local re = prof.ownframes.frames.raid40.elements
+    assert(re.debuffs.side == "inside" and re.debuffs.perRow == 3 and re.debuffs.max == 3, "raid: one row of three inside")
+    pe.debuffs.x, pe.debuffs.y = 9, 9
     prof.movers.Unit_player = { "CENTER", "CENTER", 1, 1, 2 }
     prof.meter.corner = false
     prof.meter.fill = 0.3
     W.UseRole("dps")
     assert(prof.movers.Unit_player[3] == -240, "player back on its place")
+    assert(prof.ownframes.frames.party.elements.debuffs.x == nil, "group auras back on the role's side")
     assert(prof.meter.corner == true and prof.meter.fill == 0.3, "corner again, other settings kept")
     ns.Config:UseProfile(saved)
     BorometerDB.profiles[name] = nil
@@ -4715,13 +4775,15 @@ test("base profiles: places of all three roles fit 21:9, 16:9 and 4K without ove
         assert(d.ownframes.frames.target.layout == "reverse", role .. ": target mirrored")
         assert(d.minimap.mapSize == 160 and d.xpbar.width == 358, role .. ": minimap and XP bar")
         assert(d.actionbars.bars[1].size == 28 and d.playerauras.buffs.size == 26, role .. ": bars and auras")
-        assert(d.groupdebuffs.side == "right" and d.groupbuffs.side == "inside", role .. ": group auras")
+        local au = W.PRESETS[role].auras
+        assert(au.debuffs.side == "right" and au.buffs.side == "inside", role .. ": group auras")
+        assert(d.groupdebuffs == nil and d.groupbuffs == nil, role .. ": no old group aura sections")
         -- Raid bottom left over the chat: a group is a row of five; boss debuffs seeded again.
         assert(d.ownframes.raid.tiers[3].id == "raid40" and d.ownframes.frames.raid20.orient == "rows",
             role .. ": raid tiers as rows")
         assert(d.ownframes.frames.boss.bossAuras == false, role .. ": boss debuffs from BossAuras' defaults")
     end
-    assert(W.PRESETS.tank.data.groupdebuffs.mode == "all" and W.PRESETS.dps.data.groupdebuffs.mode ~= "all",
+    assert(W.PRESETS.tank.auras.debuffs.mode == "all" and W.PRESETS.dps.auras.debuffs.mode ~= "all",
         "tank sees all debuffs")
     -- Healer: dark tiles, red missing health, names in class colour, a health text per frame.
     local hd = W.PRESETS.healer.data.ownframes
@@ -5090,11 +5152,21 @@ test("raid frames: a secure header per raid group, five members each with the pa
     assert(c.health and c.power and c.name and c.hpText and c.absorb and c.myHeal, "bars, texts, shield, heal prediction")
     assert(c.icons and c.icons.role and c.statusIcon and c.targetRing and c.hoverRing and c.threatEdge, "symbols and edges")
     assert(c:GetAttribute("*type1") == "target" and c:GetAttribute("*type2") == "togglemenu", "click attributes")
-    local GA, DG = OF.GroupAuras, OF.DispelGlow
-    assert(GA._holders.debuffs[c.key] and GA._holders.buffs[c.key], "group auras on the member")
-    assert(GA._holders.debuffs[c.key].points[1][1] == "BOTTOMLEFT", "raid auras sit inside the tile")
-    assert(GA._holders.debuffs[c.key].container.groups.debuffs.options.maxFrameCount <= 3, "three icons at most")
-    assert(DG._holders[c.key], "dispel colour on the member")
+    -- Aura containers on demand (02.12.2026): a member without a unit has none, of no kind.
+    local tier = OF.FrameConfig(R.Active())
+    assert(tier.groupAuras and tier.elements.debuffs.side == "inside" and tier.elements.debuffs.max <= 3,
+        "the tier has its debuffs as an element: inside the tile, three icons at most")
+    assert(tier.elements.buffs.show and tier.elements.buffs.side == "inside", "and its buffs")
+    for g = 1, 8 do
+        for _, m in ipairs(R.Children(g)) do
+            -- (Tests before showed the preview: what it built is released again.)
+            for _, ah in pairs(m.auraEls or {}) do
+                assert(ah.released and not ah.shown and ah.container.enabled == false, "no bound aura container without a unit")
+            end
+            local dh = OF.DispelGlow._holders[m.key]
+            assert(not dh or (dh.bound == false and not dh.shown), "no bound dispel container without a unit")
+        end
+    end
     assert(c.privateAuras, "private aura places on the member")
     assert(OF.FrameConfig(c.key) == OF.FrameConfig(R.Active()), "members read the setting of the tier in use")
     assert(OF.FrameConfig("raid20").layout == "tile", "tiers are tiles")
@@ -5110,8 +5182,14 @@ test("raid frames: the header sets the unit, events and values follow; in combat
     assert(raidShown(1) == 5 and raidShown(2) == 2 and raidShown(3) == 0, "members show with their units")
     assert(c1.unitEvents.UNIT_HEALTH[1] == "raid1" and c1.events.UNIT_HEALTH, "unit events on the new unit")
     assert(issecretvalue(c1.health.value), "health went straight into the bar")
-    local h = OF.GroupAuras._holders.debuffs[c1.key]
+    local h = c1.auraEls.debuffs
     assert(h.unit == "raid1" and h.container.unit == "raid1", "aura container bound to the unit")
+    assert(h.container.flowAnchor == "BOTTOMLEFT" and h.points[1][4] == 3, "raid debuffs sit inside the tile")
+    assert(h.container.groups.debuffs.options.maxFrameCount <= 3, "three icons at most")
+    assert(c1.auraEls.buffs and c1.auraEls.buffs.container.unit == "raid1", "buffs too")
+    for _, ah in pairs(R.Children(3)[1].auraEls or {}) do
+        assert(ah.released, "members without a unit still have none bound")
+    end
     assert(OF.DispelGlow._holders[c1.key].container.unit == "raid1", "dispel colour bound to the unit")
     -- A roster change in combat: the header (secure) hands out other units; the stub raises on
     -- every protected call an addon makes on a header or member.
@@ -5130,7 +5208,222 @@ test("raid frames: the header sets the unit, events and values follow; in combat
     -- A member leaves: the last frame of the group loses its unit and its events.
     raidRoster(6)
     assert(c2.unit == "none" and c2.shown == false and not c2.events.UNIT_HEALTH, "no unit, no events")
+    assert(c2.auraEls.debuffs.released and c2.auraEls.debuffs.container.enabled == false, "its aura container is released")
+    assert(OF.DispelGlow._holders[c2.key].bound == false, "its dispel container too")
+    -- A member that gets its first unit in combat: nothing is built there, only after the fight.
+    local c8 = R.Children(8)[1]
+    local had = c8.auraEls and c8.auraEls.debuffs
+    S.inCombat = true
+    local l2 = S.roster
+    l2[#l2 + 1] = { unit = "raid7", group = 8 }
+    S.unitExists.raid7 = true
+    S.fire("GROUP_ROSTER_UPDATE")
+    assert(c8.unit == "raid7", "unit from the header in combat")
+    assert(not c8.auraEls or c8.auraEls.debuffs == had and (not had or had.released), "nothing built or bound in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(c8.auraEls.debuffs.container.unit == "raid7" and not c8.auraEls.debuffs.released, "bound after combat")
     raidRoster(0)
+    assert(c1.auraEls.debuffs.released and c8.auraEls.debuffs.released, "no raid: every container released")
+end)
+
+test("aura containers on demand: 40 raid tiles, one per tile and kind, none when switched off", function()
+    local OF = ns.OwnFramesModule
+    local R = OF.Raid
+    local _, base = OF.AuraContainerCount()
+    raidRoster(40)
+    local tier = OF.FrameConfig(R.Active())
+    local els = groupAuraDefaults(R.Active())
+    local built, bound = OF.AuraContainerCount()
+    assert(bound - base == 80, "debuffs and buffs on 40 tiles: 80 containers bound, got " .. (bound - base))
+    local seen = {}
+    for g = 1, 8 do
+        for _, m in ipairs(R.Children(g)) do
+            local n = 0
+            for kind, h in pairs(m.auraEls) do
+                n = n + 1
+                assert(h.container.unit == m.unit and h.container.enabled ~= false and h.shown, kind .. " bound on " .. m.unit)
+                assert(not seen[h.container], "a container of its own")
+                seen[h.container] = true
+            end
+            assert(n == 2, "one container per tile and kind")
+        end
+    end
+    -- Every creation of an AuraContainer from here on is counted.
+    local made, oldCreate = 0, CreateFrame
+    CreateFrame = function(kind, ...)
+        if kind == "AuraContainer" then made = made + 1 end
+        return oldCreate(kind, ...)
+    end
+    -- Debuffs off: 40 containers released (hidden, disabled), the buffs stay.
+    els.debuffs.show = false
+    OF:Apply()
+    local _, b2 = OF.AuraContainerCount()
+    assert(b2 - base == 40, "buffs only: 40 bound")
+    local m1 = R.Children(1)[1]
+    assert(m1.auraEls.debuffs.released and not m1.auraEls.debuffs.shown and m1.auraEls.debuffs.container.enabled == false,
+        "switched off: hidden and without events")
+    -- Both off (also a removed entry): none.
+    els.buffs = nil
+    OF:Apply()
+    local _, b3 = OF.AuraContainerCount()
+    assert(b3 - base == 0, "off: no container bound")
+    -- On again: the released containers are bound again, none is made twice.
+    groupAuraDefaults(R.Active())
+    local built2, b4 = OF.AuraContainerCount()
+    assert(b4 - base == 80 and built2 == built and made == 0, "bound again, nothing built anew")
+    assert(m1.auraEls.debuffs.container.enabled == true and m1.auraEls.debuffs.shown, "events back")
+    -- The raid frames stand in for the party rows: those are released, and come back.
+    local rc = R.Config()
+    rc.inParty = true
+    OF:Apply()
+    local ph = BorometerUnit_party1.auraEls and BorometerUnit_party1.auraEls.debuffs
+    assert(not ph or ph.released, "party rows out of use: released")
+    rc.inParty = false
+    OF:Apply()
+    raidRoster(0)
+    CreateFrame = oldCreate
+    local _, b5 = OF.AuraContainerCount()
+    assert(made == 0, "no container made while switching")
+    assert(tier == OF.FrameConfig("raid40") and b5 <= base, "no raid: the tiles' containers are released")
+end)
+
+test("group auras: the old settings become aura elements once, nothing lost", function()
+    local OF = ns.OwnFramesModule
+    local GA = OF.GroupAuras
+    local d, b = ns.Config:Get("groupdebuffs"), ns.Config:Get("groupbuffs")
+    local keepD, keepB = ns.Copy(d), ns.Copy(b)
+    d.enabled, d.max, d.rows, d.size, d.spacing, d.side, d.grow, d.timer, d.mode = false, 5, 2, 24, 3, "left", "up", true, "dispellable"
+    b.enabled, b.max, b.rows, b.size, b.side, b.onlyMine, b.maxDur = true, 3, 1, 18, "above", false, 90
+    local t = { width = 100 }
+    OF.SeedGroupAuras(t, false)
+    local e = t.elements.debuffs
+    assert(t.groupAuras == true and e.show == false, "enabled -> show (off stays off, the values stay)")
+    assert(e.perRow == 5 and e.max == 10 and OF.AuraRows(e, "debuffs") == 2, "max is per row, rows times it the count")
+    assert(e.size == 24 and e.spacing == 3 and e.time == true and e.filter == "dispellable", "size, gap, time, filter")
+    assert(e.side == "left" and e.grow == "left" and e.growY == "up" and e.align == "edge", "left, upwards from the bottom edge")
+    local eb = t.elements.buffs
+    assert(eb.show == true and eb.perRow == 3 and eb.max == 3 and eb.size == 18, "buffs")
+    assert(eb.filter == "timed" and eb.maxDur == 90, "not only mine: all with a duration, up to 90 s")
+    assert(eb.side == "above" and eb.growY == "up", "above the frame, rows upwards")
+    -- Idempotent: a second run changes nothing, also after the old settings changed.
+    local snap = ns.Copy(t)
+    d.max, b.side = 8, "left"
+    OF.SeedGroupAuras(t, false)
+    local function same(x, y)
+        if type(x) ~= "table" then return x == y end
+        for k, v in pairs(x) do if not same(v, y[k]) then return false end end
+        for k in pairs(y) do if x[k] == nil then return false end end
+        return true
+    end
+    assert(same(t, snap), "seeded once")
+    -- A removed element stays removed; one the designer already had is kept.
+    t.elements.buffs = nil
+    OF.SeedGroupAuras(t, false)
+    assert(t.elements.buffs == nil, "removed stays removed")
+    local own = { x = 1, y = -2, max = 9 }
+    local t2 = { elements = { debuffs = own } }
+    OF.SeedGroupAuras(t2, false)
+    assert(t2.elements.debuffs == own and type(t2.elements.buffs) == "table", "the designer's element wins, the other kind is given")
+    -- Older switches: onlyDispel without a mode, onlyMine; side inside; one row beside the frame.
+    d.mode, d.onlyDispel, d.side, d.rows, d.enabled = nil, true, "inside", 1, true
+    b.onlyMine, b.side, b.maxDur = true, "inside", nil
+    local t3 = {}
+    OF.SeedGroupAuras(t3, false)
+    assert(t3.elements.debuffs.filter == "mine" and t3.elements.buffs.filter == "own" and t3.elements.buffs.maxDur == nil)
+    assert(t3.elements.debuffs.grow == "right" and t3.elements.debuffs.growY == "up", "inside: debuffs from the bottom left")
+    assert(t3.elements.buffs.grow == "left" and t3.elements.buffs.growY == nil, "inside: buffs from the top right")
+    d.side = "right"
+    assert(GA.FromOld("debuffs", d).align == nil, "one row beside the frame stays centred")
+    -- Raid tiles: always inside, one row of three at most.
+    d.max, d.rows, d.side = 6, 3, "left"
+    local t4 = {}
+    OF.SeedGroupAuras(t4, true)
+    assert(t4.elements.debuffs.side == "inside" and t4.elements.debuffs.perRow == 3 and t4.elements.debuffs.max == 3, "raid")
+    -- Through FrameConfig: a profile from before the change (no marker) is converted at first use.
+    local frames = ns.Config:Get("ownframes").frames
+    local party = frames.party
+    frames.party = { width = party.width }
+    OF:Apply()
+    local np = OF.FrameConfig("party")
+    assert(np ~= party and np.groupAuras and np.elements.debuffs.perRow == 6 and np.elements.debuffs.side == "left", "converted")
+    assert(BorometerUnit_party1.auraEls.debuffs.entry == np.elements.debuffs, "and drawn from the element")
+    frames.party = party
+    for k in pairs(d) do d[k] = nil end
+    for k, v in pairs(keepD) do d[k] = v end
+    for k in pairs(b) do b[k] = nil end
+    for k, v in pairs(keepB) do b[k] = v end
+    groupAuraDefaults("party")
+end)
+
+test("aura cards: the settings page and the designer edit the same entry", function()
+    local OF = ns.OwnFramesModule
+    local D = OF.Designer
+    local UI = ns.UI
+    local els = groupAuraDefaults("party")
+    -- A sheet that records every control of the card by sub head and label.
+    local caps, last, sub, refreshed = {}, nil, "", 0
+    local oldS, oldC = UI.Stepper, UI.Choice
+    UI.Stepper = function(p, get, set, mn, mx, st, fmt, onChange, opts)
+        last = { get = get, set = set, apply = onChange }
+        return oldS(p, get, set, mn, mx, st, fmt, onChange, opts)
+    end
+    UI.Choice = function(p, choices, get, set, onChange)
+        last = { get = get, set = set, apply = onChange, choices = choices }
+        return oldC(p, choices, get, set, onChange)
+    end
+    local page = CreateFrame("Frame", nil, UIParent)
+    local s = { section = function() end, note = function() end, sub = function(t) sub = t end,
+        refresh = function() refreshed = refreshed + 1 end,
+        row = function(label, control) caps[sub .. "/" .. label] = last return control end,
+        check = function(label, get, set, onChange) caps[sub .. "/" .. label] = { get = get, set = set, apply = onChange } end }
+    OF.BuildGroupAuraOptions(s, page)
+    UI.Stepper, UI.Choice = oldS, oldC
+    for _, label in ipairs({ "Je Reihe", "Reihen", "Größe", "Seite", "Wachsen nach", "Welche" }) do
+        assert(caps["Debuffs/" .. label] and caps["Buffs/" .. label], "row " .. label .. " for both kinds")
+    end
+    assert(caps["Buffs/Buffs bis"] and not caps["Debuffs/Buffs bis"], "longest duration for buffs only")
+    local function use(key, v)
+        caps[key].set(v)
+        caps[key].apply()
+    end
+    D.Open("party")
+    local win, boxes, setPick = D._state()
+    -- The page changes the entry: the designer's block shows it at once.
+    use("Debuffs/Je Reihe", 5)
+    use("Debuffs/Reihen", 2)
+    local e = els.debuffs
+    assert(e.perRow == 5 and e.max == 10 and caps["Debuffs/Reihen"].get() == 2, "per row and rows on the entry")
+    assert(boxes.debuffs.text:GetText():find("10$"), "designer block redrawn: " .. tostring(boxes.debuffs.text:GetText()))
+    assert(BorometerUnit_party1.auraEls.debuffs.container.groups.debuffs.options.maxFrameCount == 10, "and the frame")
+    use("Debuffs/Je Reihe", 4)
+    assert(e.max == 8, "per row keeps the rows")
+    use("Buffs/Seite", "above")
+    assert(els.buffs.side == "above" and els.buffs.growY == "up" and OF.AuraRoomAbove("party1") > 0, "side above makes room")
+    assert(caps["Buffs/Wachsen nach"].get() == "right_up", "growth follows the side")
+    use("Debuffs/Größe", 26)
+    assert(BorometerUnit_party1.auraEls.debuffs.buttons[1].w == 26, "size on the icons")
+    -- The designer changes the entry: the page's rows read the new value and are refreshed.
+    setPick("debuffs")
+    local before = refreshed
+    assert(caps["Debuffs/Seite"].get() == "right", "on its side")
+    assert(D.Nudge(3, 0), "moved in the designer")
+    assert(e.x ~= nil and caps["Debuffs/Seite"].get() == "free", "the page shows the free place")
+    assert(refreshed > before, "the page was told")
+    use("Debuffs/Seite", "left")
+    assert(e.x == nil and e.side == "left" and e.grow == "left", "a side from the page puts it back at the frame")
+    D.ResetElement("debuffs")
+    assert(els.debuffs ~= e and caps["Debuffs/Größe"].get() == 20 and caps["Debuffs/Je Reihe"].get() == 4,
+        "reset in the designer: the group's defaults, shown on the page")
+    -- Switch on the page: off releases the containers, on brings them back.
+    use("Debuffs/Debuffs an der Gruppe zeigen", false)
+    assert(els.debuffs.show == false and BorometerUnit_party1.auraEls.debuffs.released, "off")
+    use("Debuffs/Debuffs an der Gruppe zeigen", true)
+    assert(not BorometerUnit_party1.auraEls.debuffs.released, "on")
+    S.runTimers()
+    win:Hide()
+    page:Hide()
+    groupAuraDefaults("party")
 end)
 
 test("raid tiers: chosen by the number of players, switched after combat, limits and list editable", function()

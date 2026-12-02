@@ -166,8 +166,7 @@ function R.TakesParty() return (cfg().enabled and cfg().inParty) and true or fal
 local EMPTY = {}
 -- Every aura holder of a member (each has .unit, the unit its container is bound to).
 local function eachHolder(f, fn)
-    local GA, DG = OF.GroupAuras, OF.DispelGlow
-    if GA then for _, list in pairs(GA._holders) do if list[f.key] then fn(list[f.key], f) end end end
+    local DG = OF.DispelGlow
     if DG and DG._holders[f.key] then fn(DG._holders[f.key], f) end
     if f.buffTint then fn(f.buffTint, f) end
     for _, h in pairs(f.buffbars or EMPTY) do fn(h, f) end
@@ -177,11 +176,19 @@ end
 local function hideStale(h, f) if h.unit ~= f.unit then h:SetAlpha(0) end end
 local function showAgain(h) h:SetAlpha(1) end
 
+-- A member without a unit: its aura containers are released (AuraElements.lua, DispelGlow.lua).
+local function release(f)
+    OF.UpdateAuraElements(f)
+    if OF.DispelGlow then OF.DispelGlow.Refresh(f) end
+end
+
 local function rebind()
     rebindQueued = false
     for f in pairs(dirty) do
         dirty[f] = nil
         OF.UpdateAll(f)
+        -- Without a unit the full update ends early: the aura containers are released here.
+        if f.unit == "none" then release(f) end
         eachHolder(f, showAgain)
     end
 end
@@ -193,7 +200,20 @@ local function setUnit(f, unit)
     if f.unit == u then return end
     f.unit = u
     OF.WatchUnit(f, unit)
-    if not unit then return end
+    if not unit then
+        -- The member is out of use: its aura containers are released (AuraElements.lua), after
+        -- the fight when in one.
+        if InCombatLockdown() then
+            dirty[f] = true
+            if not rebindQueued then
+                rebindQueued = true
+                ns.Combat:Defer(rebind)
+            end
+        else
+            release(f)
+        end
+        return
+    end
     if InCombatLockdown() then
         eachHolder(f, hideStale)
         dirty[f] = true
@@ -223,7 +243,6 @@ local function adopt(child)
     child:RegisterForClicks("AnyUp")
     local unit = child:GetAttribute("unit")
     OF.Adopt(child, { key = key, unit = unit or "none", label = "Raid", group = "raid", index = members })
-    if OF.GroupAuras then OF.GroupAuras.Attach(child) end
     if OF.DispelGlow then OF.DispelGlow.Attach(child) end
     child:HookScript("OnAttributeChanged", onAttribute)
     if unit then
