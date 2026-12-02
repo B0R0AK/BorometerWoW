@@ -16,7 +16,7 @@ ns.EditDock = D
 local Theme = ns.Theme
 local C = Theme.color
 
-local GAP, WIDTH, PAD, HEIGHT = 2, 510, 16, 194
+local GAP, WIDTH, PAD, HEIGHT = 2, 510, 16, 226
 local COLS, ROW = 3, 22
 local dock
 
@@ -79,6 +79,17 @@ local function build()
     end)
     reset:SetPoint("TOPRIGHT", -PAD, -158)
     reset.confirm = ns.DesignKit.Confirm(reset, "Plätze zurücksetzen")
+
+    -- Row 7 (wish 02.12.2026): the damage meter keeps Blizzard's box and dialog in Edit Mode (its
+    -- place and size are Blizzard's); its look and Blizzard's twelve values are on BoroUI's page.
+    local meter = UI.Button(dock, "Damage-Meter-Einstellungen öffnen", 250, function() ns.Settings:Open("meter") end)
+    meter:SetPoint("TOPLEFT", PAD, -190)
+    local meterHint = Theme:Text(dock, nil, C.dim, "hint")
+    meterHint:SetPoint("LEFT", meter, "RIGHT", 10, 0)
+    meterHint:SetPoint("RIGHT", dock, "RIGHT", -PAD, 0)
+    meterHint:SetJustifyH("LEFT")
+    meterHint:SetText(L("Aussehen, Zeilen und Blizzards Werte"))
+    dock.meter = meter
 
     dock.perLayout, dock.all, dock.none, dock.open, dock.reset = perLayout, all, none, open, reset
     dock.Refresh = function()
