@@ -4,7 +4,7 @@
 Borometer/                das Addon (wird gezippt)
   BoroUI.toc
   Core/                   Infrastruktur, kritisch (Fable)
-    Init.lua              Namespace, Modul-System, ns.IsSecret
+    Init.lua              Namespace, Modul-System, ns.IsSecret, ns.IsPlain, ns.Copy (tiefe Kopie)
     Debug.lua             Guard (Fehlergrenze, einmal melden), Profile
     Events.lua            ein Event-Frame für globale Events
     Scheduler.lua         ein OnUpdate, schläft ohne Aufgaben
