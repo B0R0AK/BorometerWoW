@@ -7,7 +7,12 @@ local L = ns.L
 -- (wish 30.11.2026); then it is not dragged. The icon carries its own dark plate (Media/icon.tga).
 local Button = {}
 ns.MinimapButton = Button
-local SIZE = 28
+-- On the map as big as the boxes of the head band (MinimapLook.SlotSize), a little more because
+-- the mark is round; in the tray the grid sets its size.
+local function size()
+    local L = ns.MinimapLook
+    return L and (L.SlotSize() + 4) or 28
+end
 local ICON = "Interface\\AddOns\\BoroUI\\Media\\icon"
 local button
 
@@ -35,7 +40,7 @@ end
 
 local function build()
     button = CreateFrame("Button", "BorometerMinimapButton", Minimap)
-    button:SetSize(SIZE, SIZE)
+    button:SetSize(size(), size())
     button:SetFrameStrata("MEDIUM")
     button:SetFrameLevel((Minimap:GetFrameLevel() or 1) + 8)
     button:SetClampedToScreen(true)
@@ -89,6 +94,12 @@ function Button:Apply()
     if not button then build() end
     button:Show()
     if ns.MinimapTray and BorometerAddonTray then ns.MinimapTray:Add(button) end
+    if button:GetParent() == Minimap then button:SetSize(size(), size()) end
+end
+
+-- After a change of the box size (headItemScale).
+function Button:Resize()
+    if button and button:GetParent() == Minimap then button:SetSize(size(), size()) end
 end
 
 function Button:Reset()

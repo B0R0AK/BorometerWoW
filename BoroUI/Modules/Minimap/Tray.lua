@@ -16,10 +16,15 @@ ns.MinimapTray = Tray
 local Theme = ns.Theme
 local C = Theme.color
 
-local GAP, PAD, HEAD = 6, 12, 40
+-- The tray is a small card like the map's (redesign 02.12.2026): a rim of 3, a head band as high
+-- as the map's (so both bands line up when the tray opens beside the map), the grid below it.
+local GAP, RIM, SIDE = 4, 3, 8
 -- Columns and button size from the minimap settings (trayColumns, traySize).
 local function COLS() return math.max(2, math.min(10, ns.Config:Get("minimap").trayColumns or 5)) end
 local function SIZE() return math.max(20, math.min(44, ns.Config:Get("minimap").traySize or 30)) end
+local function HEAD() return math.max(18, math.min(40, ns.Config:Get("minimap").headHeight or 24)) end
+-- Top of the grid: rim, band, seam and a little air.
+local function TOP() return RIM + HEAD() + 1 + 7 end
 -- Named Blizzard children of Minimap/MinimapBackdrop (Forever 1.60.1) and Borometer's own.
 local BLIZZARD = { HybridMinimap = true, MinimapBackdrop = true, ExpansionLandingPageMinimapButton = true,
     BorometerAddonTray = true,
@@ -28,8 +33,9 @@ local BLIZZARD = { HybridMinimap = true, MinimapBackdrop = true, ExpansionLandin
     -- in the closed tray the button had no position and Zygor's start failed ("attempt to compare
     -- number with nil", tested 01.12.2026).
     ZygorGuidesViewerMapIcon = true }
-local frame, empty, anchorTo
+local frame, empty, anchorTo, band, count
 local buttons, known = {}, {}
+local plates = setmetatable({}, { __mode = "k" })  -- a collected button's slot plate
 local placing = false
 
 local function layout()
@@ -39,16 +45,22 @@ local function layout()
         -- Addons can hide their button (LibDBIcon "hide"); only shown ones take a slot.
         if b:IsShown() then shown[#shown + 1] = b end
     end
-    local cols, size = COLS(), SIZE()
+    local cols, size, top = COLS(), SIZE(), TOP()
+    -- Never more columns than buttons: the grid stays a block, no empty half row beside it.
+    cols = math.max(2, math.min(cols, #shown))
     for i, b in ipairs(shown) do
         local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
         b:SetSize(size, size)
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + col * (size + GAP), -HEAD - row * (size + GAP))
+        b:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDE + col * (size + GAP), -top - row * (size + GAP))
     end
     placing = false
     local rows = math.max(1, math.ceil(#shown / cols))
-    frame:SetSize(PAD * 2 + cols * size + (cols - 1) * GAP, HEAD + rows * (size + GAP) - GAP + PAD)
+    local w = SIDE * 2 + cols * size + (cols - 1) * GAP
+    if #shown == 0 then w = math.max(w, 200) end
+    frame:SetSize(w, top + rows * (size + GAP) - GAP + SIDE)
+    band:SetHeight(HEAD())
+    count:SetText(#shown > 0 and ("%d"):format(#shown) or "")
     empty:SetShown(#shown == 0)
 end
 
@@ -71,7 +83,17 @@ local function style(b)
         icon:SetPoint("BOTTOMRIGHT", -3, 3)
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     end
-    Theme:Plate(b, { radius = Theme.radius.control, fill = C.comb, ring = C.hairStrong })
+    -- A slot like the map's button boxes: quiet at rest, the hover ring under the pointer.
+    local p = Theme:Plate(b, { radius = Theme.radius.control, grad = Theme.grad.lift2, alpha = 0.75, ring = C.ctlEdge })
+    plates[b] = p
+    b:HookScript("OnEnter", function(self)
+        local q = plates[self]
+        if q then q:SetFill(Theme.grad.lift3) q:SetRing(C.ctlEdgeHi) end
+    end)
+    b:HookScript("OnLeave", function(self)
+        local q = plates[self]
+        if q then q:SetFill(Theme.grad.lift2, 0.75) q:SetRing(C.ctlEdge) end
+    end)
 end
 
 -- Map pins are buttons on the minimap too, but no addon buttons: Questie's quest icons are named
@@ -149,7 +171,16 @@ function Tray:Toggle()
     if frame:IsShown() then frame:Hide() return end
     self:Scan()
     frame:ClearAllPoints()
-    frame:SetPoint("TOPRIGHT", anchorTo, "TOPLEFT", -8, 0)
+    -- Flush with the map's card, top edges level: on the side towards the screen's middle.
+    local cx = anchorTo.GetCenter and anchorTo:GetCenter()
+    local sw = UIParent and UIParent.GetWidth and UIParent:GetWidth()
+    local k = (anchorTo.GetEffectiveScale and anchorTo:GetEffectiveScale() or 1)
+        / ((UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1)
+    if cx and sw and cx * k < sw / 2 then
+        frame:SetPoint("TOPLEFT", anchorTo, "TOPRIGHT", GAP, 0)
+    else
+        frame:SetPoint("TOPRIGHT", anchorTo, "TOPLEFT", -GAP, 0)
+    end
     frame:Show()
 end
 
@@ -163,12 +194,22 @@ function Tray:Start(anchor)
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
     frame:Hide()
-    Theme:Plate(frame, { radius = Theme.radius.popover, grad = Theme.grad.surfTip, ring = C.hairStrong, lit = true })
+    -- The card (lift-1, a quiet ring, the light edge) and the band's pitch step, as on the map.
+    Theme:Plate(frame, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hair, keepRing = true,
+        lit = true })
+    band = CreateFrame("Frame", nil, frame)
+    band:SetPoint("TOPLEFT", frame, "TOPLEFT", RIM, -RIM)
+    band:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -RIM, -RIM)
+    band:SetHeight(HEAD())
+    Theme:Plate(frame, { anchor = band, fill = C.pitch, alpha = 0.45, ring = false, base = 3 })
     local title = Theme:Display(frame, "headline", C.text)
-    title:SetPoint("TOPLEFT", PAD, -10)
+    title:SetPoint("LEFT", band, "LEFT", SIDE - RIM + 2, 0)
     title:SetText(L("Addons"))
+    -- How many: a quiet number beside the title (no gold: nothing to choose), like the tracker.
+    count = Theme:Display(frame, "headline", C.dim)
+    count:SetPoint("LEFT", title, "RIGHT", 7, 0)
     empty = Theme:Text(frame, nil, C.dimmer, "hint")
-    empty:SetPoint("TOPLEFT", PAD, -HEAD)
+    empty:SetPoint("TOPLEFT", SIDE, -TOP())
     empty:SetText(L("Keine Addon-Knöpfe gefunden."))
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerAddonTray") end
     -- Closes by itself once the pointer has left it (wish 01.12.2026: "sichtbar, solange die Maus

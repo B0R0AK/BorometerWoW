@@ -34,7 +34,9 @@ function T:Layout(head)
     local k = math.max(0.6, math.min(2, o.iconScale or 1))
     Minimap:SetScale(k)
     Minimap:SetSize(size / k, size / k)
-    holder:SetSize(size + 6, size * keep + 6 + head)
+    -- The card: the map, the rim on both sides (MinimapLook.Rim) and the head band with its seam.
+    local rim = ns.MinimapLook and ns.MinimapLook.Rim() or 3
+    holder:SetSize(size + 2 * rim, size * keep + 2 * rim + head)
     Minimap:ClearAllPoints()
     -- The head band takes its height above the map, or below it (headPos "bottom").
     local below = o.headPos == "bottom"
