@@ -144,3 +144,19 @@ function OF.UpdateTexts(f, kind)
         end
     end
 end
+
+-- Does a frame show a power text in one of its slots (it then listens to power events)?
+function OF.WantsPowerText(o)
+    for _, key in ipairs(SLOTS) do
+        local e = slot(o, key)
+        if type(e) == "table" and e.show and KIND[e.content] == "power" then return true end
+    end
+    return false
+end
+
+-- Element register (Elements.lua): the slots that are neither health nor power (name, class,
+-- level) follow the name and level events; health and power slots are filled with those values
+-- (OwnFrames.lua calls UpdateTexts with the kind).
+local function updateOther(f) OF.UpdateTexts(f, "other") end
+OF.Elements:Register({ name = "texts", order = 100, buildOrder = 30, layoutOrder = 40, build = OF.BuildTexts,
+    layout = OF.LayoutTexts, update = updateOther, events = { UNIT_NAME_UPDATE = true, UNIT_LEVEL = true } })

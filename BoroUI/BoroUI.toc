@@ -119,6 +119,7 @@ Modules\QuestTracker\Card.lua
 Modules\QuestTracker\Scroll.lua
 Modules\QuestTracker\QuestTracker.lua
 Modules\Auras\DispelLook.lua
+Modules\OwnFrames\Elements.lua
 Modules\OwnFrames\OwnFrames.lua
 Modules\OwnFrames\Styles.lua
 Modules\OwnFrames\StyleBlizzard.lua

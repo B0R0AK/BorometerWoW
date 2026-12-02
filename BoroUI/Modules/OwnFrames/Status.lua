@@ -168,5 +168,9 @@ ns.Events:Register("PLAYER_TARGET_CHANGED", owner, function()
     end
 end)
 
+-- Element register (Elements.lua): target ring and status symbol; the symbol follows flags and phase.
+OF.Elements:Register({ name = "status", order = 160, buildOrder = 20, layoutOrder = 100, build = OF.BuildStatus,
+    layout = OF.LayoutStatus, update = OF.UpdateStatus, events = { UNIT_FLAGS = true, UNIT_PHASE = true } })
+
 -- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
 ns.Perf.Tag(owner, "Unitframes")

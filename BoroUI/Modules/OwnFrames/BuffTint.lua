@@ -223,5 +223,8 @@ function OF.ReportBuffs(arg)
     end
 end
 
+-- Element register (Elements.lua): the container follows a new unit on the token in the full update.
+OF.Elements:Register({ name = "tint", order = 120, layoutOrder = 60, layout = OF.LayoutTint, update = OF.UpdateTint })
+
 -- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
 ns.Perf:Site("Auren", "Buff-Färbung", function() return paint end, function(fn) paint = fn end)

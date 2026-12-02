@@ -317,5 +317,10 @@ function OF.AuraContainerCount()
     return built, bound
 end
 
+-- Element register (Elements.lua): a new faction can turn the unit to the other side (spell lists
+-- per side); everything else is Blizzard's container.
+OF.Elements:Register({ name = "auraElements", order = 130, layoutOrder = 70, layout = OF.LayoutAuraElements,
+    update = OF.UpdateAuraElements, events = { UNIT_FACTION = true } })
+
 -- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
 ns.Perf:Site("Auren", "Aura-Symbol", function() return styleIcon end, function(fn) styleIcon = fn end)

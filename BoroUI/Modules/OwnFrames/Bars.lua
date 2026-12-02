@@ -400,5 +400,10 @@ function OF.SpellLabel(id)
     return tostring(id)
 end
 
+-- Element register (Elements.lua): second power bar and buff timer bars. No events of their own: the
+-- power events fill the second bar (OwnFrames.lua), the timer bars are Blizzard's containers.
+OF.Elements:Register({ name = "bars", order = 110, buildOrder = 40, layoutOrder = 50, build = OF.BuildBars,
+    layout = OF.LayoutBars, update = function(f) OF.UpdateBars(f, "other") end })
+
 -- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
 ns.Perf:Site("Auren", "Zeitleisten-Knopf", function() return styleButton end, function(fn) styleButton = fn end)

@@ -179,3 +179,8 @@ function OF.StylePreview(preview, g, scale)
         preview.note:SetShown(note ~= nil)
     end
 end
+
+-- Element register (Elements.lua): the round and Blizzard designs lay out first among the elements
+-- (plates, masks, fonts), before the designer's text entries.
+OF.Elements:Register({ name = "style", order = 170, layoutOrder = 20, layout = OF.LayoutStyle,
+    update = function(f) if OF.UpdateStyle then OF.UpdateStyle(f) end end })

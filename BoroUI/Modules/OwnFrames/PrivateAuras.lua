@@ -90,3 +90,6 @@ function OF.UpdatePrivate(f)
         ns.Debug.Guard("PrivateAuras", build, f, OF.FrameConfig(f.key))
     end
 end
+
+-- Element register (Elements.lua): anchors follow a new unit token in the full update.
+OF.Elements:Register({ name = "private", order = 140, layoutOrder = 80, layout = OF.LayoutPrivate, update = OF.UpdatePrivate })

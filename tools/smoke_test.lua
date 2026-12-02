@@ -6799,14 +6799,20 @@ test("own unit frames: quiet when hidden, filtered events, cached class colour",
     UnitHealthPercent = function(...) pctCalls = pctCalls + 1 return oldPct(...) end
     AbbreviateLargeNumbers = function(...) absCalls = absCalls + 1 return oldAbbr(...) end
     local ft = OF.FrameConfig("target")
+    -- The mode is kept on the frame (performance work 02.12.2026); a changed setting reaches it
+    -- through Apply, as from the settings page.
     ft.text = "value"
+    OF:Apply()
+    pctCalls, absCalls = 0, 0
     t:GetScript("OnEvent")(t, "UNIT_HEALTH", "target")
     assert(pctCalls == 0 and absCalls == 1, "value mode: no percent")
     ft.text = "percent"
+    OF:Apply()
     pctCalls, absCalls = 0, 0
     t:GetScript("OnEvent")(t, "UNIT_HEALTH", "target")
     assert(pctCalls == 1 and absCalls == 0, "percent mode: no value")
     ft.text = "both"
+    OF:Apply()
     pctCalls, absCalls = 0, 0
     t:GetScript("OnEvent")(t, "UNIT_HEALTH", "target")
     assert(pctCalls == 1 and absCalls == 1, "both: both")
@@ -9987,6 +9993,227 @@ test("perf: commands, report and combat mode", function()
         P.diag["perf toggle"].scripts.OnClick(P.diag["perf toggle"])
         assert(not Perf.on, "the second click stops")
     end)
+end)
+
+-- Performance work 02.12.2026: element register, hot paths ---------------------------------------
+-- Counts the calls of global functions while fn runs.
+local function countCalls(names, fn)
+    local n, old = {}, {}
+    for _, name in ipairs(names) do
+        n[name], old[name] = 0, _G[name]
+        local orig = _G[name]
+        _G[name] = function(...) n[name] = n[name] + 1 if orig then return orig(...) end end
+    end
+    local ok, err = pcall(fn)
+    for _, name in ipairs(names) do _G[name] = old[name] end
+    if not ok then error(err, 0) end
+    return n
+end
+local READS = { "UnitName", "UnitLevel", "UnitHealth", "UnitHealthMax", "UnitPower", "UnitPowerMax", "UnitInRange",
+    "UnitIsConnected", "SetPortraitTexture", "UnitReaction" }
+
+test("elements: a unit event reaches only the elements that asked for it", function()
+    local OF = ns.OwnFramesModule
+    local El = OF.Elements
+    local function names(event) return table.concat(El.Listeners(event), ",") end
+    assert(names("UNIT_HEALTH") == "health", names("UNIT_HEALTH"))
+    assert(names("UNIT_NAME_UPDATE") == "name,color,texts", names("UNIT_NAME_UPDATE"))
+    assert(names("UNIT_LEVEL") == "level,texts", names("UNIT_LEVEL"))
+    assert(names("UNIT_CONNECTION") == "color,health,state", names("UNIT_CONNECTION"))
+    assert(names("UNIT_PORTRAIT_UPDATE") == "portrait", names("UNIT_PORTRAIT_UPDATE"))
+    assert(names("UNIT_POWER_UPDATE") == "power" and names("UNIT_IN_RANGE_UPDATE") == "state", "power and range")
+    assert(names("UNIT_FLAGS") == "health,icons,status", names("UNIT_FLAGS"))
+    assert(names("UNIT_FACTION") == "color,threat,auraElements,dispel", names("UNIT_FACTION"))
+    assert(El.IsFull("UNIT_TARGET") and El.IsFull("UNIT_PET") and not El.IsFull("UNIT_NAME_UPDATE"), "full updates only for a new unit")
+    -- The full update runs the elements in the order the hooks had.
+    local order = {}
+    for _, d in ipairs(El._defs) do if d.update then order[#order + 1] = d end end
+    table.sort(order, function(a, b) return a.order < b.order end)
+    local got = {}
+    for i, d in ipairs(order) do got[i] = d.name end
+    assert(table.concat(got, ",") == "name,level,color,portrait,health,power,auraRow,threat,icons,texts,bars,tint,"
+        .. "auraElements,private,dispel,status,style,state", table.concat(got, ","))
+
+    local t = BorometerUnit_target
+    local before, wasShown = S.unitExists, t.shown
+    S.unitExists = { target = true }
+    t:Show()
+    local on = t:GetScript("OnEvent")
+    local fulls = 0
+    local c = t.auraEls and next(t.auraEls) and select(2, next(t.auraEls)).container
+    local function fullUpdates() return c and c.fullUpdates or 0 end
+    -- Name: the name is read, health, power and the portrait are not, no container looks again.
+    local base = fullUpdates()
+    local n = countCalls(READS, function() on(t, "UNIT_NAME_UPDATE", "target") end)
+    assert(n.UnitName >= 1 and n.UnitHealth == 0 and n.UnitPower == 0 and n.SetPortraitTexture == 0 and n.UnitLevel == 0,
+        "name event: only name, colour and name texts")
+    assert(fullUpdates() == base, "name event: aura containers left alone")
+    -- Health: nothing but the health.
+    n = countCalls(READS, function() on(t, "UNIT_HEALTH", "target") end)
+    assert(n.UnitHealth >= 1 and n.UnitName == 0 and n.UnitPower == 0 and n.UnitLevel == 0 and n.UnitReaction == 0, "health event: only health")
+    assert(n.UnitHealthMax == 0, "health event: the maximum has its own event")
+    n = countCalls(READS, function() on(t, "UNIT_MAXHEALTH", "target") end)
+    assert(n.UnitHealthMax >= 1 and n.UnitName == 0, "max health event: maximum and value")
+    -- Connection: colour, health text, state; not the name, level or portrait.
+    n = countCalls(READS, function() on(t, "UNIT_CONNECTION", "target") end)
+    assert(n.UnitIsConnected >= 1 and n.UnitHealth >= 1 and n.UnitName == 0 and n.UnitLevel == 0 and n.SetPortraitTexture == 0,
+        "connection event: colour, health and state")
+    n = countCalls(READS, function() on(t, "UNIT_PORTRAIT_UPDATE", "target") end)
+    assert(n.UnitHealth == 0 and n.UnitName == 0, "portrait event: nothing else")
+    -- An event nobody asked for does nothing: there is no catch-all any more.
+    n = countCalls(READS, function() on(t, "UNIT_SOMETHING_ELSE", "target") end)
+    for _, name in ipairs(READS) do assert(n[name] == 0, "unknown event read " .. name) end
+    -- Another unit behind the token: everything.
+    n = countCalls(READS, function() on(t, "UNIT_TARGET", "target") end)
+    assert(n.UnitName >= 1 and n.UnitHealth >= 1 and n.UnitLevel >= 1, "UNIT_TARGET: full update")
+    t.shown = wasShown
+    S.unitExists = before
+end)
+
+test("hot paths: health and power events set values only, nothing is allocated per event", function()
+    local OF = ns.OwnFramesModule
+    local f = OF.GetFrame("player")
+    f:Show()
+    local o = OF.FrameConfig("player")
+    local oldText, oldShow = o.text, o.showPower
+    o.text = "percent"
+    OF:Apply("player")
+    local on = f:GetScript("OnEvent")
+    local minmax, values, pminmax = 0, 0, 0
+    local h0, hv0, p0 = f.health.SetMinMaxValues, f.health.SetValue, f.power.SetMinMaxValues
+    f.health.SetMinMaxValues = function(...) minmax = minmax + 1 return h0(...) end
+    f.health.SetValue = function(...) values = values + 1 return hv0(...) end
+    f.power.SetMinMaxValues = function(...) pminmax = pminmax + 1 return p0(...) end
+    on(f, "UNIT_HEALTH", "player")
+    on(f, "UNIT_HEAL_PREDICTION", "player")
+    on(f, "UNIT_POWER_UPDATE", "player")
+    assert(values == 1 and minmax == 0 and pminmax == 0, "value events do not set the range again")
+    on(f, "UNIT_MAXHEALTH", "player")
+    on(f, "UNIT_MAXPOWER", "player")
+    assert(minmax == 1 and pminmax == 1, "the maximum events do")
+    assert(f.hpText.formatted and f.hpText.formatted[1]:find("%%.0f"), "the percent goes to the font string with its pattern")
+    -- No table, closure or string per event (as far as the stub can tell: the engine calls of the
+    -- stub are replaced by ones that keep nothing).
+    local fs0, calc0 = f.hpText.SetFormattedText, f.calc
+    f.hpText.SetFormattedText = function() end
+    f.calc = nil
+    -- The stub makes a table for every secret number; plain ones for the count.
+    local uh, up, ua = UnitHealth, UnitPower, UnitGetTotalAbsorbs
+    UnitHealth, UnitPower, UnitGetTotalAbsorbs = function() return 5 end, function() return 3 end, function() return 1 end
+    for _ = 1, 50 do on(f, "UNIT_HEALTH", "player") on(f, "UNIT_POWER_UPDATE", "player") on(f, "UNIT_IN_RANGE_UPDATE", "player") end
+    collectgarbage("collect")
+    collectgarbage("stop")
+    local kb = collectgarbage("count")
+    for _ = 1, 2000 do
+        on(f, "UNIT_HEALTH", "player")
+        on(f, "UNIT_POWER_UPDATE", "player")
+        on(f, "UNIT_IN_RANGE_UPDATE", "player")
+        on(f, "UNIT_ABSORB_AMOUNT_CHANGED", "player")
+    end
+    local grown = collectgarbage("count") - kb
+    collectgarbage("restart")
+    f.hpText.SetFormattedText, f.calc = fs0, calc0
+    UnitHealth, UnitPower, UnitGetTotalAbsorbs = uh, up, ua
+    assert(grown < 4, ("8000 hot events allocated %.1f KB"):format(grown))
+    f.health.SetMinMaxValues, f.health.SetValue, f.power.SetMinMaxValues = h0, hv0, p0
+    o.text, o.showPower = oldText, oldShow
+    OF:Apply("player")
+end)
+
+test("unit events: only what a frame needs, range only while visible, never registered twice", function()
+    local OF = ns.OwnFramesModule
+    local R = OF.Raid
+    raidRoster(7)
+    local c1 = R.Children(1)[1]
+    local tier = OF.FrameConfig(R.Active())
+    local oldPower = tier.power
+    assert(c1.unit == "raid1" and c1.events.UNIT_HEALTH and c1.unitEvents.UNIT_HEALTH[1] == "raid1", "health on its unit")
+    -- Tiles without a power bar do not listen to power events at all.
+    tier.power = 0
+    OF:Apply(R.Active())
+    assert(not c1.events.UNIT_POWER_UPDATE and not c1.events.UNIT_MAXPOWER, "no power bar: no power events")
+    assert(c1.events.UNIT_HEALTH, "health events stay")
+    tier.power = 4
+    OF:Apply(R.Active())
+    assert(c1.events.UNIT_POWER_UPDATE and c1.unitEvents.UNIT_POWER_UPDATE[1] == "raid1", "power bar back: power events back")
+    tier.power = oldPower
+    OF:Apply(R.Active())
+    -- Range: only while the tile is on screen (Blizzard's raid frames do the same).
+    assert(c1.shown and c1.events.UNIT_IN_RANGE_UPDATE, "visible: range events on")
+    c1:Hide()
+    assert(not c1.events.UNIT_IN_RANGE_UPDATE and c1.events.UNIT_HEALTH, "hidden: range off, the rest stays")
+    c1:Show()
+    assert(c1.events.UNIT_IN_RANGE_UPDATE and c1.unitEvents.UNIT_IN_RANGE_UPDATE[1] == "raid1", "shown again: range on")
+    -- A new unit replaces the registration (one unit per event, never two).
+    local regs = 0
+    local reg0 = c1.RegisterUnitEvent
+    c1.RegisterUnitEvent = function(self, e, ...) if e == "UNIT_HEALTH" then regs = regs + 1 end return reg0(self, e, ...) end
+    OF.WatchUnit(c1, "raid3")
+    assert(regs == 1 and #c1.unitEvents.UNIT_HEALTH == 1 and c1.unitEvents.UNIT_HEALTH[1] == "raid3", "one registration, on the new unit")
+    OF.WatchUnit(c1, "raid1")
+    c1.RegisterUnitEvent = nil
+    -- No frame registers a unit event for all units.
+    for key, f in pairs(OF.Frames()) do
+        for e in pairs(f.events) do
+            if e:find("^UNIT_") then assert(f.unitEvents[e], key .. " listens to " .. e .. " for every unit") end
+        end
+    end
+    raidRoster(0)
+end)
+
+test("roster bursts: one pass, only tokens with another player update in full; threat pass only on screen", function()
+    local OF = ns.OwnFramesModule
+    local R = OF.Raid
+    local oldGUID = UnitGUID
+    local guid = {}
+    UnitGUID = function(u) return guid[u] or ("Player-1-" .. u) end
+    raidRoster(7)
+    local c1, c2 = R.Children(1)[1], R.Children(1)[2]
+    OF.UpdateAll(c1)
+    OF.UpdateAll(c2)
+    S.runTimers()
+    -- Three roster events in a burst: one timer, one pass.
+    local timers = #S.timers
+    local fullName = 0
+    local n = countCalls({ "UnitName" }, function()
+        S.fire("GROUP_ROSTER_UPDATE")
+        S.fire("GROUP_ROSTER_UPDATE")
+        S.fire("GROUP_ROSTER_UPDATE")
+        local added = 0
+        for i = timers + 1, #S.timers do if S.timers[i][1] == 0.1 then added = added + 1 end end
+        assert(added == 1, "one pass queued for the burst, got " .. added)
+        S.runTimers()
+    end)
+    assert(n.UnitName == 0, "same players behind the tokens: no full update, got " .. n.UnitName)
+    -- Another player behind raid2: that tile updates in full, the others do not.
+    guid.raid2 = "Player-1-other"
+    local names = {}
+    local name0 = UnitName
+    UnitName = function(u) names[u] = (names[u] or 0) + 1 return name0(u) end
+    S.fire("GROUP_ROSTER_UPDATE")
+    S.runTimers()
+    UnitName = name0
+    assert((names.raid2 or 0) >= 1 and not names.raid1 and not names.raid3, "only the changed token")
+    -- A secret GUID is never compared: the tile updates.
+    guid.raid1 = S.secret("guid")
+    names = {}
+    UnitName = function(u) names[u] = (names[u] or 0) + 1 return name0(u) end
+    S.fire("GROUP_ROSTER_UPDATE")
+    S.runTimers()
+    UnitName = name0
+    assert((names.raid1 or 0) >= 1, "secret GUID: full update")
+    -- Threat pass: only frames on screen are asked.
+    local asked = {}
+    local threat0 = UnitThreatSituation
+    UnitThreatSituation = function(u) asked[u] = true return 0 end
+    local hidden = R.Children(8)[1]
+    S.fire("UNIT_THREAT_SITUATION_UPDATE", "raid1")
+    S.runTimers()
+    assert(asked.raid1 and asked.player, "frames on screen are asked")
+    assert(hidden.shown == false and not asked.none, "tiles without a unit are not")
+    UnitThreatSituation = threat0
+    UnitGUID = oldGUID
+    raidRoster(0)
 end)
 
 test("every text shown in English has a translation", function()

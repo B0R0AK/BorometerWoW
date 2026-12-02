@@ -383,6 +383,9 @@ end
 M._holders = holders  -- tests
 M._compact = compact
 
+-- Element register (Elements.lua): friends only, so a new faction is looked at again.
+OF.Elements:Register({ name = "dispel", order = 150, update = M.Refresh, events = { UNIT_FACTION = true } })
+
 -- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
 ns.Perf:Site("Auren", "DispelGlow-Knopf", function() return build end, function(fn) build = fn end)
 ns.Perf:Site("Auren", "DispelGlow-Kachel", function() return attach end, function(fn) attach = fn end)

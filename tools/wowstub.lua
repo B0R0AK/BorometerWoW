@@ -60,7 +60,13 @@ function widget:SetParent(p) self.parent = p end
 function widget:SetText(t) self.text = t end
 function widget:GetText() return self.text end
 function widget:SetTextColor(r, g, b, a) self.tc = { r, g, b, a } end
-function widget:SetFormattedText(f, ...) self.formatted = { f, ... } end
+-- As in the client the font string then shows the formatted text (plain arguments; a secret one
+-- cannot be formatted here, the arguments are kept for the tests).
+function widget:SetFormattedText(f, ...)
+    self.formatted = { f, ... }
+    local ok, text = pcall(string.format, f, ...)
+    if ok then self.text = text end
+end
 function widget:SetValue(v) self.value = v end
 function widget:SetMinMaxValues(a, b) self.min, self.max = a, b end
 function widget:SetTexture(t) self.texture = t end

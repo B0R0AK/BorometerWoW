@@ -273,6 +273,11 @@ end
 -- Own owner: a second handler under the same owner replaced the first (review 01.12.2026).
 ns.Events:Register("READY_CHECK_FINISHED", {}, function() C_Timer.After(6, queue) end)
 
+-- Element register (Elements.lua): symbols follow the unit's flags (combat) and phase; the group
+-- events above have their own pass.
+OF.Elements:Register({ name = "icons", order = 90, buildOrder = 10, layoutOrder = 90, build = OF.BuildIcons,
+    layout = OF.LayoutIcons, update = OF.UpdateIcons, events = { UNIT_FLAGS = true, UNIT_PHASE = true } })
+
 -- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
 ns.Perf.Tag(owner, "Unitframes")
 ns.Perf:Site("Unitframes", "Symbole-Durchlauf", function() return pass end, function(fn) pass = fn end)
