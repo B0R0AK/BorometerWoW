@@ -7915,6 +7915,16 @@ test("base profiles and the welcome screen", function()
     local qp = Questie.db.profile
     assert(qp.TrackerLocation and qp.TrackerLocation[1] == "TOPRIGHT", "tracker placed")
     assert(qp.trackerShowOnlyCurrentZoneQuests == true and qp.floatIconsOnMinimapEdge == false, "settings set")
+    assert(qp.trackerEnabled == false and qp.trackerHeaderEnabled == false and qp.questieShutUp == true
+        and qp.trackerWidthRatio == 0.32 and qp.currentBackdropEnabled == true, "BoroUI's standard for Questie")
+    assert(qp.trackerBackdropColor.a == 0.22 and qp.minimap.minimapPos == 186.6, "tables filled")
+    -- Fields of Questie's tables that BoroUI does not set stay.
+    Questie = { db = { profile = { trackerBackdropColor = { r = 0.1, g = 0.2, b = 0.3, a = 1 }, minimap = { hide = true } } } }
+    BorometerDB.placeAddons = { [ns.charKey] = "dps" }
+    W.PlaceAddons()
+    qp = Questie.db.profile
+    assert(qp.trackerBackdropColor.r == 0.1 and qp.trackerBackdropColor.a == 0.22 and qp.minimap.hide == true, "other fields kept")
+    for k in pairs(qp) do assert(k ~= "char" and k ~= "ldbDisplayText" and k ~= "migrationVersion", "no personal data") end
     Questie = nil
     Details, S.loaded = nil, nil
     -- Choosing asks for the reload (a window with "Jetzt neu laden"), it does not reload by itself.
