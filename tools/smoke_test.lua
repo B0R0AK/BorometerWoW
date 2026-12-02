@@ -1332,29 +1332,198 @@ test("skin overhaul: list rows, gold labels, sliders, bars, contrast", function(
     ScrollUtil = nil
 end)
 
-test("raid control: one button opens Blizzard's group manager beside it, the edge tab is gone", function()
-    local m = CreateFrame("Frame", "CompactRaidFrameManager")
-    m.Background, m.toggleButtonForward, m.toggleButtonBack = S.newWidget(), S.newWidget(), S.newWidget()
-    m.displayFrame = S.newWidget()
-    m.collapsed = true
-    function CompactRaidFrameManager_Expand() m.collapsed = false end
-    function CompactRaidFrameManager_Collapse() m.collapsed = true end
-    function CompactRaidFrameManager_Toggle()
-        if m.collapsed then CompactRaidFrameManager_Expand() else CompactRaidFrameManager_Collapse() end
+-- Raid control (redesign 02.12.2026). Replaces the test of the old mechanics (the tile's OnClick
+-- called CompactRaidFrameManager_Toggle from addon code; hooks on Expand, Collapse, UpdateShown and
+-- on the manager's OnShow/OnHide). Stricter: Blizzard's manager and its parts are stand-ins that
+-- count fields written, scripts set or hooked and hooksecurefunc on them, and calls of Blizzard's
+-- global manager functions from addon code; all must be 0. The click is the secure one: the
+-- tile's "clickbutton" runs as Blizzard's code, then the tile's PostClick.
+test("raid control: secure tile toggles Blizzard's manager, hookless look, also in combat; 0 writes, scripts, hooks, calls", function()
+    local counts = { writes = {}, scripts = {}, hooks = {}, calls = {} }
+    local mode = "addon"
+    local watched = setmetatable({}, { __mode = "k" })
+    local function watch(real, label)
+        local p = setmetatable({}, {
+            __index = function(_, k)
+                local v = real[k]
+                if type(v) ~= "function" then return v end
+                return function(self, ...)
+                    if mode == "addon" and (k == "SetScript" or k == "HookScript") then
+                        counts.scripts[#counts.scripts + 1] = label .. ":" .. k
+                    end
+                    return v(real, ...)
+                end
+            end,
+            __newindex = function(_, k, v)
+                if mode == "blizzard" then real[k] = v return end
+                counts.writes[#counts.writes + 1] = label .. "." .. tostring(k)
+            end,
+        })
+        watched[p] = label
+        return p
     end
-    function CompactRaidFrameManager_UpdateShown() end
-    m:Show()
+    local function blizzard(fn, ...)
+        local was = mode
+        mode = "blizzard"
+        fn(...)
+        mode = was
+    end
+    local hsf = hooksecurefunc
+    hooksecurefunc = function(t, k, fn)
+        if type(t) == "string" and t:find("^CompactRaidFrameManager") then counts.hooks[#counts.hooks + 1] = t return end
+        if watched[t] then counts.hooks[#counts.hooks + 1] = watched[t] .. ":" .. tostring(k) return end
+        return hsf(t, k, fn)
+    end
+    local function stateButton(label)
+        local b = S.newWidget()
+        local normal, high, checked = w("Texture"), w("Texture"), w("Texture")
+        function b:GetNormalTexture() return normal end
+        function b:GetHighlightTexture() return high end
+        function b:GetCheckedTexture() return checked end
+        function b:SetHighlightTexture(t) high.texture = t end
+        return watch(b, label), { normal = normal, high = high, checked = checked, real = b }
+    end
+
+    -- Blizzard's manager as its XML and OnLoad build it.
+    local real = CreateFrame("Frame", "CompactRaidFrameManager")
+    real.Background = w("Texture")
+    real.Background.atlas = "GM-bgOpen-party-regulars"
+    local fwd, back = CreateFrame("Button", "CompactRaidFrameManagerToggleButtonForward", real), CreateFrame("Button", nil, real)
+    real.toggleButtonForward, real.toggleButtonBack = fwd, back
+    local divider = w("Texture")
+    real.dividerVerticalPool = { EnumerateActive = function() return pairs({ [divider] = true }) end }
+    local d = S.newWidget()
+    d.label, d.memberCountLabel, d.RestrictPingsLabel = w("FontString"), w("FontString"), w("FontString")
+    local edit, editParts = stateButton("editMode")
+    local assist, assistParts = stateButton("everyoneIsAssistButton")
+    d.editMode, d.everyoneIsAssistButton = edit, assist
+    local box = S.newWidget()
+    box.BG = w("Texture")
+    local unitTab, unitParts = stateButton("unitTab")
+    local groundTab, groundParts = stateButton("groundTab")
+    box.raidMarkerUnitTab, box.raidMarkerGroundTab, box.Tabs = unitTab, groundTab, { unitTab, groundTab }
+    box.activeTab = unitTab
+    local markers = {}
+    for i = 1, 8 do
+        local b = S.newWidget()
+        b.backgroundTexture, b.markerTexture = w("Texture"), w("Texture")
+        b.backgroundTexture.atlas = "GM-button-marker-available"
+        function b:SetHighlightTexture() end
+        markers[i] = b
+        box["raidMarker" .. i] = watch(b, "raidMarker" .. i)
+    end
+    local reset = S.newWidget()
+    reset.backgroundTexture, reset.markerTexture = w("Texture"), w("Texture")
+    box.raidMarkerReset = watch(reset, "raidMarkerReset")
+    d.raidMarkers = watch(box, "raidMarkers")
+    real.displayFrame = watch(d, "displayFrame")
+    local info = CreateFrame("Button", "CompactRaidFrameManagerDisplayFrameOptionsButton")
+    local infoArt = w("Texture")
+    function info:GetRegions() return infoArt end
+    local leave = CreateFrame("Button", "CompactRaidFrameManagerLeavePartyButton")
+    leave.Left, leave.Middle, leave.Right = w("Texture"), w("Texture"), w("Texture")
+    real.collapsed = true
+    local m = watch(real, "CompactRaidFrameManager")
+    CompactRaidFrameManager = m
+    -- Blizzard's functions: they write the manager's fields. Called from addon code they count.
+    local function called(name) if mode == "addon" then counts.calls[#counts.calls + 1] = name end end
+    function CompactRaidFrameManager_Expand()
+        called("Expand")
+        m.collapsed = false
+        real:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, -140)
+        fwd:Hide()
+        back:Show()
+    end
+    function CompactRaidFrameManager_Collapse()
+        called("Collapse")
+        m.collapsed = true
+        real:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -200, -140)
+        fwd:Show()
+        back:Hide()
+    end
+    function CompactRaidFrameManager_Toggle()
+        called("Toggle")
+        blizzard(function() if real.collapsed then CompactRaidFrameManager_Expand() else CompactRaidFrameManager_Collapse() end end)
+    end
+    function CompactRaidFrameManager_UpdateShown() called("UpdateShown") end
+    function CompactRaidFrameManager_UpdateOptionsFlowContainer() called("UpdateOptionsFlowContainer") end
+    fwd:SetScript("OnClick", function() CompactRaidFrameManager_Toggle() end)
+    S.roster = { { unit = "raid1", group = 1 }, { unit = "raid2", group = 1 } }
+    real:Show()
     S.loaded.Blizzard_CompactRaidFrames = true
     S.fire("ADDON_LOADED", "Blizzard_CompactRaidFrames")
+
     local b = BorometerRaidControl
-    assert(b and m.Background.alpha == 0, "button built, painted background off")
-    CompactRaidFrameManager_Collapse()
-    assert(m.alpha == 0, "closed: the edge tab is invisible")
-    b:GetScript("OnClick")(b)
-    assert(not m.collapsed and m.alpha == 1, "click opens the manager")
-    assert(m.points[1][2] == b, "manager beside the button")
-    b:GetScript("OnClick")(b)
-    assert(m.collapsed and m.alpha == 0, "second click closes it")
+    local RM = ns.RaidManagerSkin
+    assert(b and b.template == "SecureActionButtonTemplate", "the tile is a secure button")
+    assert(b:GetAttribute("type") == "click" and b:GetAttribute("clickbutton") == fwd, "it clicks Blizzard's own toggle button")
+    assert(b:GetScript("OnClick") == nil, "no addon OnClick: the toggle is not called from addon code")
+    assert(b.stateDriver and b.stateDriver[1] == "visibility" and b.stateDriver[2]:find("group", 1, true), "shown in a group by a state driver")
+    -- A click as the client runs it: the secure action (Blizzard's code), then the tile's PostClick.
+    local function click()
+        blizzard(function() b:GetAttribute("clickbutton"):GetScript("OnClick")() end)
+        b:GetScript("PostClick")(b, "LeftButton", false)
+    end
+    local ok, err = pcall(function()
+        assert(real.Background.alpha == 0 and RM.Parts(m) and RM.Parts(m).plate, "card under the manager, painted background off")
+        assert(real.alpha == 0 and fwd.alpha == 0, "closed: manager and edge tab invisible")
+        click()
+        assert(real.collapsed == false and real.alpha == 1 and real.points[1][2] == b, "click opens the manager under the tile")
+        assert(#real.points == 1, "one anchor: Blizzard's own place replaced")
+        ns.CharacterSkin.ProbeOf(real.displayFrame).scripts.OnShow()   -- Blizzard shows the display frame
+        S.runTimers(true)
+        -- The look, hookless.
+        assert(infoArt.vcolor and infoArt.vcolor[1] == ns.Theme.color.dim[1], "info button in ash")
+        assert(d.memberCountLabel.tc[1] == ns.Theme.color.gold[1], "the count is the gold number")
+        assert(RM.Parts(edit) and editParts.normal.vcolor[1] == ns.Theme.color.inkSoft[1], "tool as a quiet tile, symbol in soft ink")
+        assert(editParts.high.texture == ns.Theme.bar, "hover is the button's own highlight")
+        assert(assistParts.checked.vcolor[1] == ns.Theme.color.gold[1], "everyone assist on: gold")
+        assert(divider.vcolor, "dividers as hairlines")
+        assert(box.BG.alpha == 0 and unitParts.normal.alpha == 0, "Blizzard's tab art off")
+        assert(RM.Parts(unitTab).chosen == true and RM.Parts(groundTab).chosen == false, "segment: unit chosen")
+        assert(markers[1].backgroundTexture.alpha == 0 and RM.Parts(box.raidMarker1).plate, "marker in a dark box, gold frame off")
+        assert(markers[1].markerTexture.vcolor == nil, "the marker symbol keeps its colours")
+        assert(reset.markerTexture.vcolor and reset.markerTexture.vcolor[1] == ns.Theme.color.dim[1], "reset in ash")
+        assert(leave.Left.alpha == 0, "leave as a quiet BoroUI button")
+        -- Blizzard changes choice and state; BoroUI follows one frame after the mouse.
+        blizzard(function()
+            box.activeTab = groundTab
+            markers[3].backgroundTexture.atlas = "GM-button-marker-applied"
+            real.Background:SetAtlas("GM-bgOpen-party-leads")
+        end)
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(RM.Parts(groundTab).chosen == true and RM.Parts(unitTab).chosen == false, "segment follows Blizzard's choice")
+        assert(RM.Parts(box.raidMarker3).set == true and RM.Parts(box.raidMarker1).set == false, "a set marker gets the gold ring")
+        assert(real.Background.alpha == 0, "background stays off")
+        -- Tile: label and count.
+        assert(ns.RaidControlModule.width and ns.RaidControlModule.width > 40, "tile sized to its text")
+        click()
+        assert(real.collapsed == true and real.alpha == 0, "second click closes it")
+        -- In combat: the tile is protected, the click still works and nothing raises.
+        S.protect(b)
+        S.inCombat = true
+        S.fire("PLAYER_REGEN_DISABLED")
+        click()
+        assert(real.collapsed == false and real.alpha == 1 and real.points[1][2] == b, "opens in combat")
+        S.roster[3] = { unit = "raid3", group = 1 }
+        S.fire("GROUP_ROSTER_UPDATE")
+        S.fire("PLAYER_ENTERING_WORLD")
+        S.runTimers(true)
+        click()
+        assert(real.collapsed == true and real.alpha == 0, "closes in combat")
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+    end)
+    S.inCombat = false
+    hooksecurefunc = hsf
+    S.roster = {}
+    CompactRaidFrameManager = real   -- later tests use the plain frame
+    if not ok then error(err, 0) end
+    assert(#counts.writes == 0, #counts.writes .. " fields written into Blizzard's manager, first: " .. tostring(counts.writes[1]))
+    assert(#counts.scripts == 0, #counts.scripts .. " scripts set or hooked, first: " .. tostring(counts.scripts[1]))
+    assert(#counts.hooks == 0, #counts.hooks .. " hooksecurefunc, first: " .. tostring(counts.hooks[1]))
+    assert(#counts.calls == 0, #counts.calls .. " Blizzard manager functions called from addon code, first: " .. tostring(counts.calls[1]))
 end)
 
 test("look: text outline for all roles and Theme:Flags, slug falls back without the client's support", function()

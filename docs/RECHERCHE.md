@@ -713,3 +713,25 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 18. ChatSpotlight: Hat die Karte wirklich ein Feld `name` (FontString)? Sonst bleibt der Absender in der Schrift des Addons. Schneidet die halbfette Schrift den Namen ab?
 19. ChatSpotlight: Einstellungsfenster nach dem ersten Öffnen eingefärbt (Karte, Titel, Schließen, Häkchen, Regler, Knöpfe, Auswahlfelder); Bedienteile, die der Durchlauf nicht erkennt, melden.
 20. ChatSpotlight im Kampf und in Instanzen (geheime Chat-Inhalte): kein Fehler aus `Skins/ChatSpotlight.lua`.
+
+## Raid-Steuerung (02.12.2026): belegt und im Spiel prüfen
+
+**Belegt aus Quelltext** (Forever 1.60.1, `Blizzard_CompactRaidFrames/Mainline`)
+- `CompactRaidFrameManager` hat keine sichere Vorlage; Markierungsknöpfe (`CRFManagerRaidIconButtonTemplate`) sind gewöhnliche Knöpfe, `OnClick` ruft `SetRaidTarget`, `RemoveRaidTargets`, `PlaceRaidMarker`, `ClearRaidMarker`. `backgroundTexture` wechselt nur den Atlas (`GM-button-marker-available/hover/pressed/selected/applied/appliedSelected/disabled`).
+- `…_Expand`/`…_Collapse` schreiben `collapsed`, setzen `SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0 bzw. -200, -140)` ohne `ClearAllPoints`, zeigen/verstecken `displayFrame`, `toggleButtonBack/Forward`, `BottomButtons`. Aufrufer: `OnLoad` (Collapse) und `RaidFrameToggleButtonMixin:OnClick` (beide Umschaltknöpfe rufen `…_Toggle`), dazu Gamepad.
+- `…_UpdateOptionsFlowContainer` baut die Zeilen bei jeder Aktualisierung neu (`FlowContainer_RemoveAllObjects`, `AddObject`), setzt den Hintergrund-Atlas und die Höhe des Managers; `editMode` ist immer sichtbar, die übrigen Werkzeuge nur für Leitung/Raid.
+- `CRFRaidMarkersMixin:SetTab` schreibt `activeTab`, setzt Atlas und Schriftobjekt der Reiter und deren Breite aus der Textbreite.
+
+**Offen / im Spiel prüfen** (Annahmen)
+1. Sicherer Klick: `type = "click"` mit `clickbutton = CompactRaidFrameManagerToggleButtonForward` öffnet und schließt, auch wenn dieser Knopf gerade versteckt ist (offen versteckt Blizzard ihn) und BoroUI ihm die Maus genommen hat (`Button:Click()` auf versteckten Knöpfen). Schließt die Karte nicht: melden, dann braucht es je Zustand den sichtbaren Knopf.
+2. Dasselbe im Kampf: öffnen, schließen, Markierung setzen, Weltmarkierung setzen; kein „Aktion blockiert“, kein Taint-Fehler (`/console taintLog 1`).
+3. Mit „Tastendruck beim Drücken“ an und aus (CVar `ActionButtonUseKeyDown`): ein Klick schaltet genau einmal um.
+4. Der Manager ist in Forever nicht geschützt (`/dump CompactRaidFrameManager:IsProtected()`); Setzen unter die geschützte Kachel im Kampf ohne Fehler.
+5. Zustandstreiber `[group]`: Kachel erscheint mit der Gruppe (auch im Kampf) und verschwindet danach; verträgt sich mit dem Verschiebemodus (Griff der Kachel außerhalb einer Gruppe).
+6. Kachel: Symbol, Wort und goldener Zähler passen in die Breite; Zähler im Raid sinnvoll (Größe der Instanz, sonst 40).
+7. Karte: Kopfband (40 px) liegt hinter Titel und Zähler und endet über der ersten Zeile; als Leitung liegt das Modus-Dropdown sauber im Kopf.
+8. Werkzeuge: Symbole in weicher Tinte lesbar, Hover-Schimmer sichtbar, gesperrte bleiben blass (Blizzards Alpha 0,5); „alle Assistent“ an ist golden.
+9. Segmentschalter: gewählt hell, der andere leise; nach Klick auf den anderen Reiter folgt die Farbe ein Bild später; Reiterbreite unverändert.
+10. Markierungen: dunkle Kästen ohne Goldrahmen, Symbole farbig; goldener Ring am Zeichen des Ziels (Reiter „Unit“) bzw. an gesetzten Weltmarkierungen; folgt Zielwechsel und Setzen innerhalb eines Bildes nach Klick oder Ereignis.
+11. Raid: Rollen- und Gruppenfilter grau statt gold, die Auswahl bleibt erkennbar.
+12. Verlassen-Knöpfe ruhig, Schrift lesbar, Hover sichtbar.

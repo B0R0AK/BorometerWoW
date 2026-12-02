@@ -190,6 +190,7 @@ Modules\OwnFrames\CastDesigner.lua
 Modules\OwnFrames\CastInspector.lua
 Modules\OwnFrames\CastOptions.lua
 Modules\Auras\PlayerAuras.lua
+Modules\RaidControl\Manager.lua
 Modules\RaidControl\RaidControl.lua
 Modules\WorldMap\MapData.lua
 Modules\WorldMap\MapExtras.lua
