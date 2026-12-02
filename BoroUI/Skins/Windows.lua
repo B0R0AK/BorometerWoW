@@ -38,8 +38,9 @@ local WINDOWS = {
     { "CollectionsJournal", "Blizzard_Collections" },
     { "EncounterJournal", "Blizzard_EncounterJournal" },
     { "AchievementFrame", "Blizzard_AchievementUI" },
+    -- Retail's standalone book; Forever has none (the overview is a page of ProfessionsFrame).
     { "ProfessionsBookFrame", "Blizzard_ProfessionsBook" },
-    { "ProfessionsFrame", "Blizzard_Professions" },
+    -- ProfessionsFrame has its own skin without hooks: Skins/Professions.lua.
     { "MacroFrame", "Blizzard_MacroUI" },
     -- AuctionHouseFrame has its own skin without hooks: Skins/AuctionHouse.lua.
     -- ClassTrainerFrame has its own skin without hooks: Skins/Trainer.lua.

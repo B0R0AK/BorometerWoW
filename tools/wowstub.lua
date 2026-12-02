@@ -1997,3 +1997,62 @@ function S.foreverTalents(mk)
     fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
     return fx
 end
+
+-- The profession window of WoW Forever (Blizzard_Professions/Camelot/Blizzard_ProfessionsFrame.xml):
+-- one window with the side tabs, the overview page (BookPage, Blizzard_ProfessionsBook/Camelot) and
+-- the crafting page (S.foreverCrafting below).
+function S.foreverProfessions(mk)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, kit = k, panels = {} }
+    -- ProfessionsRankBarTemplate: no StatusBar; art, a mask and the text on a frame of its own.
+    function fx.rankBar(text, ratio, width, left)
+        local label = k.text(text)
+        local bar = mk.frame("Frame", { Background = mk.tex(), Border = mk.tex(), Fill = mk.tex(), Flare = mk.tex(),
+            Mask = mk.tex(), Rank = mk.frame("Frame", { Text = label }), ratio = ratio, overrideFillAnchorLeft = left })
+        mk.w(bar).w = width
+        return bar, label
+    end
+    -- ProfessionButtonTemplate: protected (SecureFrameTemplate).
+    function fx.spell(name, sub)
+        local b = mk.button("CheckButton", { IconTexture = mk.tex(), IconBorder = mk.tex(), IconTextureOverlay = mk.tex(),
+            OutlineMask = mk.tex(), Flash = mk.tex(), spellString = k.text(name, 1, 0.82, 0),
+            subSpellString = k.text(sub or "") }, { "Pushed", "Highlight", "Checked" })
+        S.protect(mk.w(b))
+        return b
+    end
+    local function panel(key, primary, name)
+        local p = { bg = mk.tex(), name = k.text(name, 1, 0.82, 0), header = k.text("Fishing", 1, 0.82, 0),
+            missing = k.text("Learn it from a trainer.") }
+        p.bar, p.barText = fx.rankBar(name .. " 76/150", 76 / 150, primary and 441 or 190, 2)
+        p.spells = { fx.spell(name, "Journeyman"), fx.spell("Find Minerals") }
+        local keys = { Background = p.bg, ProfessionName = p.name, missingHeader = p.header, missingText = p.missing,
+            StatusBar = p.bar, SpellButton1 = p.spells[1], SpellButton2 = p.spells[2], spellButtons = p.spells }
+        if primary then
+            p.unlearn = mk.button("Button", { Icon = mk.tex(), Overlay = mk.tex() })
+            keys.UnlearnButton, keys.specialization, keys.isPrimary = p.unlearn, k.text(""), true
+        end
+        p.frame = mk.frame("Frame", keys)
+        fx.panels[key] = p
+        return p.frame
+    end
+    local content = {}
+    for _, key in ipairs({ "PrimaryProfession1", "PrimaryProfession2" }) do content[key] = panel(key, true, "Blacksmithing") end
+    for _, key in ipairs({ "SecondaryProfession1", "SecondaryProfession2", "SecondaryProfession3" }) do
+        content[key] = panel(key, false, "Cooking")
+    end
+    fx.book = mk.frame("Frame", { ProfessionsContentFrame = mk.frame("Frame", content) })
+    -- LargeSideTabButtonTemplate.
+    local function sideTab(chosen)
+        local t = mk.frame("Frame", { Background = mk.tex(), SelectedTexture = mk.tex(), HighlightTexture = mk.tex(),
+            Icon = mk.tex(), TabGlow = mk.tex() })
+        mk.w(t.SelectedTexture).shown = chosen
+        return t
+    end
+    fx.overviewTab, fx.tab1, fx.tab2 = sideTab(true), sideTab(false), sideTab(false)
+    fx.crafting = S.foreverCrafting and S.foreverCrafting(mk, k, fx) or mk.frame("Frame")
+    fx.win, fx.art = k.window({ BookPage = fx.book, CraftingPage = fx.crafting, ProfessionsOverviewTab = fx.overviewTab,
+        rightProfessionTabs = { fx.tab1, fx.tab2 } })
+    k.g("ProfessionsFrame", fx.win)
+    fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
+    return fx
+end

@@ -50,8 +50,8 @@ ns.SkinLabels = {
         CollectionsJournal = { "Sammlungen", "Sammlung & Inhalte", "Reittiere, Haustiere, Spielzeug, Vorlagen" },
         EncounterJournal = { "Abenteuerführer", "Sammlung & Inhalte", "Dungeons, Bosse und Beute" },
         AchievementFrame = { "Erfolge", "Sammlung & Inhalte", "Erfolge und ihre Kategorien" },
-        ProfessionsFrame = { "Berufe", "Sammlung & Inhalte", "Herstellen und Berufswissen" },
-        ProfessionsBookFrame = { "Berufsbuch", "Sammlung & Inhalte", "Übersicht der erlernten Berufe" },
+        ProfessionsFrame = { "Berufe", "Sammlung & Inhalte", "Das Berufefenster: Übersicht der Berufe und Seitenreiter" },
+        ProfessionsBookFrame = { "Berufsbuch (Retail)", "Sammlung & Inhalte", "Übersicht der erlernten Berufe" },
         CalendarFrame = { "Kalender", "Sammlung & Inhalte", "Das Kalenderfenster" },
 
         FriendsFrame = { "Freunde (alt)", "Gruppe & Gilde", "Freundesliste älterer Clients" },

@@ -16743,6 +16743,158 @@ test("baganator: tabs repaint after clicks while a window is open; frames wait f
     end)
 end)
 
+-- The profession window (Skins/ProfessionParts.lua, Professions.lua, ProfessionsCrafting.lua; 02.12.2026) --
+local profFx
+test("professions skin: lazy with Blizzard_Professions, Retail keeps the generic skin; card, side tabs, panels as wells; nothing written, no hook", function()
+    local PF, PP, T, CS = ns.ProfessionsSkin, ns.ProfessionParts, ns.Theme, ns.CharacterSkin
+    local skin = ns.Skin._byName("ProfessionsFrame")
+    assert(skin and skin.addon == "Blizzard_Professions" and ns.Skin:IsEnabled("ProfessionsFrame"), "registered under the LoadOnDemand name")
+    local retail = ns.Skin._byName("ProfessionsBookFrame")
+    assert(retail and retail.addon == "Blizzard_ProfessionsBook", "Retail's standalone book keeps its switch")
+    -- The window mover test loaded Blizzard_Professions with a window that has no BookPage (Retail).
+    assert(ns.Skin:IsApplied("ProfessionsFrame") and not PF.IsOn(), "ran on ADDON_LOADED; without a BookPage the hookless skin stays out")
+    local old = rawget(_G, "ProfessionsFrame")
+    ProfessionsFrame = nil
+    skin.fn()
+    PF.Paint()
+    ProfessionsFrame = old
+    assert(not PF.IsOn(), "without the window nothing happens")
+    profFx = S.foreverProfessions(npcMk)
+    local fx = profFx
+    withGlobals(fx.globals, function()
+        skin.fn()
+        assert(PF.IsOn(), "skin runs")
+        assertCard(fx, "professions")
+        -- Side tabs: Blizzard's own (ProfessionsOverviewTab, rightProfessionTabs).
+        local t0, t1 = CS.TabState(fx.overviewTab), CS.TabState(fx.tab1)
+        assert(t0 and t0.chosen and t0.mark.shown and t1 and not t1.chosen, "rail: the choice is read from Blizzard's art")
+        assert(bzW(fx.tab1.Background).alpha == 0 and bzW(fx.tab1.Icon).alpha == nil, "tab art off, the symbol stays")
+        -- Panels.
+        for key, p in pairs(fx.panels) do
+            local plate = PF.PanelOf(p.frame)
+            assert(plate and plate.owner == p.frame and bzW(p.frame).points == nil, key .. ": a well on the panel itself, never anchored")
+            assert(bzW(p.bg).alpha == 0, key .. ": card art and watermark invisible")
+            assert(bzW(p.name).font[1] == T.body and bzW(p.name).tc[1] == T.color.dimmer[1], key .. ": head in ash")
+            assert(bzW(p.header).tc[1] == T.color.dimmer[1] and bzW(p.missing).tc[1] == T.color.inkSoft[1]
+                and bzW(p.missing).font[2] >= 12, key .. ": the text of a profession not learned reads in soft ink")
+        end
+        bzClean("professions skin")
+    end)
+end)
+
+test("professions skin: rank bar as BoroUI's track above Blizzard's art, number in gold, fill follows Blizzard's share", function()
+    local PF, PP, T = ns.ProfessionsSkin, ns.ProfessionParts, ns.Theme
+    local fx = profFx
+    withGlobals(fx.globals, function()
+        local name, number, note, share = PP.SplitRank("First Aid 1/75")
+        assert(name == "First Aid" and number == "1/75" and note == "" and math.abs(share - 1 / 75) < 1e-9, "name and number")
+        name, number, note, share = PP.SplitRank("Fishing 76 (+10)/150 |cffff2020Cap|r")
+        assert(name == "Fishing" and number == "76 (+10)/150" and note == " |cffff2020Cap|r" and math.abs(share - 76 / 150) < 1e-9, "modifier and note")
+        assert(PP.SplitRank(nil) == nil and PP.SplitRank("Mining") == "Mining", "no number: the text as it is")
+        local p = fx.panels.PrimaryProfession1
+        local s = PP.BarOf(p.bar)
+        assert(s and s.track.parent == p.bar, "the track is BoroUI's own child of the bar")
+        for _, key in ipairs({ "Background", "Border", "Fill" }) do assert(bzW(p.bar[key]).alpha == 0, key .. " invisible") end
+        assert(bzW(p.bar.Flare).vcolor[1] == 0 and bzW(p.bar.Flare).alpha == nil, "flare: black adds nothing; its alpha stays Blizzard's")
+        assert(bzW(p.barText).alpha == 0 and bzW(p.barText).text == "Blacksmithing 76/150", "Blizzard's text invisible and untouched")
+        local g = T.color.gold
+        local gold = ("|cff%02x%02x%02x76/150|r"):format(g[1] * 255 + 0.5, g[2] * 255 + 0.5, g[3] * 255 + 0.5)
+        assert(s.text.text:find("Blacksmithing", 1, true) and s.text.text:find(gold, 1, true), "name, the number in gold: " .. s.text.text)
+        assert(s.text.parent == s.track and s.text.points[1][1] == "CENTER" and s.text.font[2] >= 11, "text centred in the track")
+        assert(s.fill.shown and math.abs(s.fill.w - (441 - 6 - 2) * 76 / 150) < 1e-6, "fill: Blizzard's share of the track")
+        assert(s.fill.vcolor[1] == T.color.deep[1] and s.fill.texture == T.bar, "fill in quiet bronze, flat")
+        assert(s.plate.owner == s.track and bzW(p.bar).points == nil, "dark lane on the track; the bar is never anchored")
+        -- Without Blizzard's ratio (bar just shown) the share comes from the text; an empty bar has no fill.
+        local bar, label = fx.rankBar("Cooking 30/75", nil, 190, 2)
+        PP.RankBar(bar)
+        assert(math.abs(PP.BarOf(bar).ratio - 0.4) < 1e-9, "share from the text")
+        bzW(label).text = "Cooking 0/75"
+        PP.RankBar(bar)
+        assert(PP.BarOf(bar).fill.shown == false, "nothing learned: no fill")
+        bzClean("professions rank bar")
+    end)
+end)
+
+test("professions skin: protected spell buttons get regions only, also in combat; unlearn as a quiet cross that warns under the pointer", function()
+    local PF, PP, T = ns.ProfessionsSkin, ns.ProfessionParts, ns.Theme
+    local fx = profFx
+    withGlobals(fx.globals, function()
+        local p = fx.panels.PrimaryProfession2
+        local b = p.spells[1]
+        local box = PP.BoxOf(b)
+        assert(box and box.owner == b, "one dark box on the button")
+        assert(bzW(b.IconBorder).alpha == 0 and bzW(b.IconTextureOverlay).alpha == 0 and bzW(b:GetPushedTexture()).alpha == 0, "slot frames invisible")
+        assert(bzW(b.IconTexture).alpha == nil and bzW(b.Flash).alpha == nil and bzW(b:GetCheckedTexture()).alpha == nil, "symbol, flash and check are Blizzard's")
+        assert(bzW(b:GetHighlightTexture()).texture == T.bar, "pointer as the button's own highlight")
+        assert(bzW(b.spellString).font[1] == T.body and bzW(b.spellString).tc[1] == T.color.text[1], "spell name in text ink (was gold)")
+        assert(bzW(b.subSpellString).tc[1] == T.color.dim[1], "rank in smoke")
+        assert(bzW(b).points == nil and bzW(b).w == nil and bzW(b).shown == true, "the button itself: not anchored, sized, shown or hidden")
+        -- Blizzard colours the name again on every update; the next paint brings the ink back. In combat too.
+        bzW(b.spellString).tc = { 1, 0.82, 0, 1 }
+        S.inCombat = true
+        PF.Paint()
+        local late = fx.spell("Smelting")
+        PP.SpellButton(late)
+        S.inCombat = false
+        assert(bzW(b.spellString).tc[1] == T.color.text[1], "ink back")
+        assert(PP.BoxOf(late) and bzW(late).points == nil, "a button first seen in combat: regions only, no blocked call")
+        -- Unlearn.
+        local m = PP.MarkOf(p.unlearn)
+        assert(bzW(p.unlearn.Icon).alpha == 0 and bzW(p.unlearn.Overlay).alpha == 0, "red cross invisible")
+        assert(m.rest.text == "×" and m.rest.tc[1] == T.color.dimmer[1], "quiet cross in ash")
+        assert(m.warn.text == "×" and m.warn.tc[1] == T.color.neg[1], "the HIGHLIGHT glyph warns")
+        assert(fx.panels.SecondaryProfession1.unlearn == nil and bzW(p.unlearn).points == nil, "secondary professions have none; never anchored")
+        bzClean("professions spell buttons")
+    end)
+end)
+
+test("professions skin: paints on show, on skill and trade skill events, after clicks and when a page shows; closed, nothing listens", function()
+    local PF, PP, CS = ns.ProfessionsSkin, ns.ProfessionParts, ns.CharacterSkin
+    local fx = profFx
+    withGlobals(fx.globals, function()
+        local paints, paint = 0, PF.Paint
+        PF.Paint = function() paints = paints + 1 paint() end
+        S.fire("SKILL_LINES_CHANGED")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == 0, "closed: no paint")
+        npcShow(fx.win, true)
+        S.runTimers(true)
+        assert(paints == 2, "on show and a frame later")
+        -- A skill point: Blizzard updates its bar, the event repaints a frame later.
+        local p = fx.panels.PrimaryProfession1
+        bzW(p.barText).text = "Blacksmithing 77/150"
+        bzBack[p.bar].store.ratio = 77 / 150
+        S.fire("SKILL_LINES_CHANGED")
+        S.fire("TRADE_SKILL_LIST_UPDATE")
+        assert(paints == 2, "nothing in the same frame")
+        S.runTimers(true)
+        assert(paints == 3, "two events, one paint")
+        local s = PP.BarOf(p.bar)
+        assert(s.text.text:find("77/150", 1, true) and math.abs(s.fill.w - 433 * 77 / 150) < 1e-6, "text and fill follow")
+        -- A click on a side tab: Blizzard flips its art.
+        bzW(fx.overviewTab.SelectedTexture).shown = false
+        bzW(fx.tab1.SelectedTexture).shown = true
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == 4 and CS.TabState(fx.tab1).chosen and not CS.TabState(fx.overviewTab).chosen, "the rail follows")
+        -- A page shown without a click (a trade skill opened from the action bar).
+        local probe = CS.ProbeOf(fx.book)
+        assert(probe and probe.parent == fx.book, "BoroUI's own child reports the page")
+        probe.scripts.OnShow(probe)
+        S.runTimers(true)
+        assert(paints == 5, "page shown: one paint")
+        npcShow(fx.win, false)
+        S.fire("SKILL_LINES_CHANGED")
+        S.fire("GLOBAL_MOUSE_UP")
+        probe.scripts.OnShow(probe)
+        S.runTimers(true)
+        assert(paints == 5, "closed again: nothing listens")
+        PF.Paint = paint
+        bzClean("professions skin signals")
+    end)
+end)
+
 local auctionFx
 test("auction house skin: card, tabs, categories, search, tables, sell view with the hot button; nothing written, no hook", function()
     local AH, AP, T, PS, CS = ns.AuctionHouseSkin, ns.AuctionParts, ns.Theme, ns.PanelSkin, ns.CharacterSkin
