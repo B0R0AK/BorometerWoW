@@ -47,13 +47,10 @@ local function areaFrame(area)
 end
 P.AreaFrame = areaFrame  -- tests
 
--- Opens the designer with a window. Designer.Open takes single frames and raid tiers; the shared
--- party and boss settings are picked afterwards through its own frame switch.
+-- Opens the designer with a window (single frames, the shared party and boss settings, raid tiers).
 function P.OpenDesigner(key)
     local D = ns.OwnFramesModule and ns.OwnFramesModule.Designer
-    if not D then return end
-    D.Open(key)
-    if key and not InCombatLockdown() and D.SelectFrame and D.Current and D.Current() ~= key then D.SelectFrame(key) end
+    if D then D.Open(key) end
 end
 
 -- Lead line of a window's area: its designer and what the area holds.

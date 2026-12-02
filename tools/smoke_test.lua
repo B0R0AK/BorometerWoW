@@ -4355,6 +4355,14 @@ test("designer: nudges merge into one undo step, one apply per frame, reset asks
     assert(bo.elements and bo.elements.debuffs and bo.elements.debuffs.side == "left" and bo.elements.name == nil,
         "reset all keeps the default debuffs")
     bo.elements = keep
+    -- D.Open takes the keys of the frame list too, also while the designer is open.
+    D.Open("party")
+    assert(D.Current() == "party" and win.shown, "open designer switches to the group")
+    win:Hide()
+    D.Open("boss")
+    assert(D.Current() == "boss", "opens on the bosses")
+    D.Open("nonsense")
+    assert(D.Current() == "boss", "unknown key: stays")
     D.SelectFrame("player")
     D.FlushApply()
     OF:Apply()

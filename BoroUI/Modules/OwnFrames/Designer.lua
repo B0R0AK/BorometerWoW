@@ -1585,15 +1585,27 @@ function D.BuildTools(UI, X0, topY, barY, listTop)
     end
 end
 
--- key: the frame to show (a raid tier from the raid card), else the one shown last.
+-- key: the frame to show (a single frame, a key of the frame list such as "party" and "boss", or
+-- a raid tier), else the one shown last. An open designer switches to it (code review
+-- 02.12.2026: the settings page did that itself through SelectFrame).
+local function knownKey(key)
+    if type(key) ~= "string" then return false end
+    if isTier(key) or OF.GetFrame(key) then return true end
+    for _, fr in ipairs(FRAMES) do if fr[1] == key then return true end end
+    return false
+end
 function D.Open(key)
     if InCombatLockdown() then
         ns.Debug.Print(L("Der Designer geht nur außerhalb des Kampfes."))
         return
     end
-    if type(key) == "string" and (isTier(key) or OF.GetFrame(key)) then
-        if key ~= current then picked = nil end
-        current = key
+    if knownKey(key) and key ~= current then
+        if win and win:IsShown() then
+            selectFrame(key)
+        else
+            picked = nil
+            current = key
+        end
     end
     if not win then build() end
     win:ClearAllPoints()
