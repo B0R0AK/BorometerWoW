@@ -706,56 +706,6 @@ test("bugsack: window is skinned on the first open", function()
     BugSack, BugSackFrame, BugSackScrollText = nil, nil, nil
 end)
 
-test("chattynator: window, tabs, buttons and input get Borometer plates", function()
-    local holder = CreateFrame("Frame", "ChattynatorHyperlinkHandler")
-    local frame = w()
-    frame.ScrollingMessagesWrapper = w()
-    frame.background = w()
-    local tab = w("Button")
-    tab.Left, tab.Middle, tab.Right = w(), w(), w()
-    local fs = S.newWidget()
-    function tab:GetFontString() return fs end
-    function tab:SetSelected(state) self.selected = state end
-    local active = { tab }
-    local pool = { Acquire = function() end }
-    function pool:EnumerateActive()
-        local i = 0
-        return function() i = i + 1; return active[i] end
-    end
-    frame.TabsBar = w()
-    frame.TabsBar.tabsPool = pool
-    local button = w("Button")
-    button.Icon = w()
-    local normal = w()
-    function button:GetNormalTexture() return normal end
-    frame.ButtonsBar = w()
-    function frame.ButtonsBar:GetNumChildren() return 1 end
-    function frame.ButtonsBar:GetChildren() return button end
-    function holder:GetNumChildren() return 1 end
-    function holder:GetChildren() return frame end
-    local edit = CreateFrame("EditBox", "ChatFrame1EditBox")
-    function edit:GetName() return "ChatFrame1EditBox" end
-    local left = CreateFrame("Frame", "ChatFrame1EditBoxLeft")
-    S.loaded.Chattynator = true
-    S.fire("ADDON_LOADED", "Chattynator")
-    assert(frame.background.alpha == 0, "chattynator background hidden")
-    frame.background:SetAlpha(0.8)
-    assert(frame.background.alpha == 0, "stays hidden when chattynator sets alpha")
-    assert(tab.Left.alpha == 0 and tab.Middle.alpha == 0, "tab art hidden")
-    tab:SetSelected(true)
-    assert(fs.tc and fs.tc[1] == ns.Theme.color.inkHi[1], "selected tab text bright")
-    assert(normal.alpha == 0, "button art hidden")
-    assert(left.alpha == 0, "input border hidden")
-    -- A tab acquired later is styled through the pool hook.
-    local later = w("Button")
-    later.Middle = w()
-    function later:GetFontString() return S.newWidget() end
-    active[2] = later
-    pool:Acquire()
-    assert(later.Middle.alpha == 0, "new tab styled")
-    ChattynatorHyperlinkHandler, ChatFrame1EditBox = nil, nil
-end)
-
 test("platynator and chatspotlight: windows built later are skinned after a click, cards too", function()
     S.loaded.Platynator, S.loaded.ChatSpotlight = true, true
     S.fire("ADDON_LOADED", "Platynator")
@@ -767,8 +717,9 @@ test("platynator and chatspotlight: windows built later are skinned after a clic
     function dropdown:SetupMenu() end
     local maxmin = w()
     maxmin.MaximizeButton, maxmin.MinimizeButton = w("Button"), w("Button")
-    local oldSize = ns.Skin.SizeButton
-    ns.Skin.SizeButton = function(b) b.sized = true end
+    local maxArt = w()
+    function maxArt:IsObjectType(kind) return kind == "Texture" end
+    function maxmin.MaximizeButton:GetNormalTexture() return maxArt end
     function dialog:GetChildren() return dropdown, maxmin end
     local display = CreateFrame("Frame", "ChatSpotlightDisplay")
     local c = w()
@@ -781,11 +732,10 @@ test("platynator and chatspotlight: windows built later are skinned after a clic
     S.runTimers(true)
     assert(dialog.NineSlice.alpha == 0, "platynator dialog skinned after the click that opened it")
     assert(dropdown.Background.alpha == 0, "menu dropdown found although it reports itself as a Button")
-    assert(maxmin.MaximizeButton.sized, "maximize button inside the dialog styled")
+    assert(maxArt.vcolor and maxArt.vcolor[1] == ns.Theme.color.dim[1], "maximize button inside the dialog styled (smoke, no hook)")
     assert(c.rim.NineSlice.alpha == 0 and c.Center.alpha == 0, "chatspotlight card border and background off")
     c.Center:SetAlpha(0.78)
     assert(c.Center.alpha == 0, "stays off when chatspotlight sets its background")
-    ns.Skin.SizeButton = oldSize
     -- Coolinator: the same dialog under its own name.
     S.loaded.Coolinator = true
     S.fire("ADDON_LOADED", "Coolinator")
@@ -3349,22 +3299,6 @@ test("minimap: head band holds zone, clock, calendar; tray collects LibDBIcon bu
     Minimap.scripts.OnMouseUp(Minimap, "LeftButton")
     assert(not tray.shown, "left click does not open the tray")
     assert(pinged == 1 and pingedRight == 0, "left click reaches Blizzard (ping), right click does not")
-end)
-
-test("micro menu: plates, pushed state glows, frame art gone", function()
-    local menu = CreateFrame("Frame", "MicroMenu")
-    menu.BorderArt, menu.BackgroundArt = w(), w()
-    local b = w("Button")
-    b.Background, b.PushedBackground = w(), w()
-    function b:SetPushed() end
-    function b:SetNormal() end
-    function b:GetHighlightTexture() return nil end
-    function menu:GetChildren() return b end
-    S.loaded.Blizzard_MicroMenu = true
-    S.fire("ADDON_LOADED", "Blizzard_MicroMenu")
-    assert(menu.BorderArt.alpha == 0 and b.Background.alpha == 0 and b.PushedBackground.alpha == 0)
-    b:SetPushed()
-    b:SetNormal()
 end)
 
 test("edit mode: Borometer frames unlock with Blizzard's Edit Mode, lock on exit", function()
@@ -16586,6 +16520,369 @@ test("baganator: tabs repaint after clicks while a window is open; frames wait f
         S.fire("PLAYER_REGEN_ENABLED")
         assert(CS.Card(late.win), "card after combat")
         bzClean("baganator skin, combat")
+    end)
+end)
+
+local auctionFx
+test("auction house skin: card, tabs, categories, search, tables, sell view with the hot button; nothing written, no hook", function()
+    local AH, AP, T, PS, CS = ns.AuctionHouseSkin, ns.AuctionParts, ns.Theme, ns.PanelSkin, ns.CharacterSkin
+    local skin = ns.Skin._byName("AuctionHouseFrame")
+    assert(skin and skin.addon == "Blizzard_AuctionHouseUI" and ns.Skin:IsEnabled("AuctionHouseFrame"), "registered, on by default")
+    skin.fn()
+    assert(not AH.IsOn(), "without Blizzard's window the skin stays out")
+    auctionFx = S.auctionHouse(npcMk)
+    local fx = auctionFx
+    withGlobals(fx.globals, function(callbacks)
+        skin.fn()
+        assert(AH.IsOn(), "skin runs")
+        assertCard(fx, "auction house")
+        local card = CS.Card(fx.win).frame
+        -- Tabs at the foot and the sub tabs of "Auctions".
+        assert(PS.TabState(fx.tab1).chosen and not PS.TabState(fx.tab2).chosen and not PS.TabState(fx.tab3).chosen, "plate on the chosen tab")
+        assert(PS.TabState(fx.subTab1).chosen and not PS.TabState(fx.subTab2).chosen, "sub tabs of the auctions view")
+        assert(bzW(fx.tab2.Left).alpha == 0 and bzW(fx.tab2).normalFont == T:FontObject("label", "dim"), "tab art off, inks as font objects")
+        -- Categories: art off, tints by vertex colour (Blizzard sets the atlases again), ink per paint.
+        local cat = bzW(fx.category)
+        assert(bzW(fx.category.NormalTexture).alpha == 0 and bzW(fx.category.SelectedTexture).vcolor, "category: art off, choice tinted")
+        assert(bzW(fx.category.SelectedTexture).texture == nil, "Blizzard's atlas on the choice is kept (it is set again on every fill)")
+        assert(cat.normalFont == T:FontObject("label", "inkSoft"), "category in soft ink")
+        bzW(fx.category.SelectedTexture).shown = true
+        AH.Paint()
+        assert(cat.normalFont == T:FontObject("labelBold", "lite"), "the chosen category in bright ink")
+        assert(callbacks[fx.categoryBox] and #callbacks[fx.categoryBox] == 1, "categories through the ScrollBox's callback registry, once")
+        local well = AP.WellOf(fx.categories)
+        assert(well and well.owner == card and well.fill.shown, "the well is a plate on BoroUI's card")
+        assert(bzW(fx.categories.Background).alpha == 0 and bzW(fx.categories.NineSlice).alpha == 0, "category art invisible")
+        -- Search bar.
+        assert(bzW(fx.searchBox.Left).alpha == 0 and bzW(fx.searchBox).font[1] == T.body, "search field")
+        assert(bzW(fx.searchButton.Left).alpha == 0 and bzW(fx.favorites.Icon).alpha == nil, "search button; the favourites symbol stays")
+        assert(bzW(fx.filter.Background).alpha == 0, "filter dropdown")
+        -- A table: heads in ash, rows without stripes, shimmer and gold tint, names keep their colour.
+        local l = fx.browse
+        assert(bzW(l.frame.Background).alpha == 0 and bzW(l.head.Left).alpha == 0, "list art and head art invisible")
+        assert(bzW(l.head).normalFont == T:FontObject("hint", "dimmer") and bzW(l.head.Arrow).vcolor[1] == T.color.dim[1], "head in ash")
+        assert(bzW(l.row:GetNormalTexture()).alpha == 0, "no row stripes")
+        assert(bzW(l.row.HighlightTexture).texture == T.bar and bzW(l.row.SelectedHighlight).texture == T.bar, "shimmer and choice are BoroUI's")
+        local text = bzW(l.cell.Text)
+        assert(text.font[1] == T.body and text.tc[1] == 0.64, "cell text in BoroUI's face, the quality colour stays")
+        assert(bzW(l.money.MoneyDisplay).alpha == nil and bzW(l.cell.IconBorder).alpha == nil, "money display and quality border untouched")
+        assert(#callbacks[l.box] == 1, "rows through the callback registry")
+        local fresh, freshCell = fx.row()
+        callbacks[l.box][1](nil, fresh)
+        assert(bzW(fresh:GetNormalTexture()).alpha == 0 and bzW(freshCell.Text).font[1] == T.body, "a row that comes while scrolling")
+        assert(bzW(l.frame.ResultsText).tc[1] == T.color.dim[1], "result text in ash")
+        -- Buy views.
+        assert(fx.buyout:GetNormalTexture() ~= nil, "item view: Buyout is the hot button")
+        assert(fx.bid:GetNormalTexture() == nil and bzW(fx.bid.Left).alpha == 0, "Bid is a quiet button")
+        assert(bzW(fx.bidGold.Left).alpha == 0 and bzW(fx.buyQuantity.Left).alpha == 0, "bid and quantity fields")
+        assert(fx.buyButton:GetNormalTexture() ~= nil, "commodity view: Buy is the hot button")
+        -- Sell view: a layout frame gets no region and no child; its well lies on the card.
+        assert(bzW(fx.sellArt[1]).alpha == 0 and bzW(fx.sellArt[3]).alpha == 0 and bzW(fx.sell.Background).alpha == 0, "sell art invisible")
+        assert(bzW(fx.sellLabel).font[1] == T.body and bzW(fx.sellLabel).tc[1] == T.color.dimmer[1], "panel head in ash")
+        assert(fx.post:GetNormalTexture() ~= nil and bzW(fx.post:GetDisabledTexture()).alpha == 0,
+            "Create Auction is the hot button, gold only while enabled")
+        assert(fx.max:GetNormalTexture() == nil, "Max is a quiet button")
+        assert(bzW(fx.priceGold.Left).alpha == 0 and bzW(fx.quantity.Left).alpha == 0 and bzW(fx.duration.Background).alpha == 0, "price, quantity, duration")
+        assert(bzW(fx.sell.PriceInput.Label).tc[1] == T.color.dim[1], "labels in ash")
+        assert(bzW(fx.check:GetCheckedTexture()).vcolor[1] == T.color.gold[1], "check in gold")
+        local sellWell = AP.WellOf(fx.sell)
+        assert(sellWell.owner == card and not sellWell.fill.shown, "sell well on the card, hidden with the panel")
+        -- Summary rows of the auctions view, buy dialog, money line.
+        assert(bzW(fx.summaryRow.SelectedHighlight).texture == T.bar and bzW(fx.summaryRow.Text).font[1] == T.body, "summary row")
+        assert(bzW(fx.dialogArt[1]).alpha == 0 and fx.buyNow:GetNormalTexture() ~= nil, "buy dialog")
+        assert(bzW(fx.moneyEdge).alpha == 0 and bzW(fx.money).alpha == nil and bzW(fx.money).points == nil, "money line quiet, money frame untouched")
+        bzClean("auction house skin")
+    end)
+end)
+
+test("auction house skin: paints on show, on results and after clicks; wells follow their panels; closed, nothing listens", function()
+    local AH, AP, PS = ns.AuctionHouseSkin, ns.AuctionParts, ns.PanelSkin
+    local fx = auctionFx
+    withGlobals(fx.globals, function()
+        local paints, paint = 0, AH.Paint
+        AH.Paint = function() paints = paints + 1 paint() end
+        S.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == 0, "closed: no paint")
+        npcShow(fx.win, true)
+        S.runTimers(true)
+        assert(paints == 2, "on show and a frame later")
+        -- The player clicks "Sell": Blizzard changes its tab art and shows the sell panel.
+        fx.kit.select(fx.tab1, false)
+        fx.kit.select(fx.tab2, true)
+        bzW(fx.sell).shown = true
+        S.fire("GLOBAL_MOUSE_DOWN")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.fire("ITEM_SEARCH_RESULTS_UPDATED")
+        S.runTimers(true)
+        assert(paints == 3, "three signals, one paint")
+        assert(PS.TabState(fx.tab2).chosen and not PS.TabState(fx.tab1).chosen, "the choice follows Blizzard's art")
+        assert(AP.WellOf(fx.sell).fill.shown, "the sell well shows with its panel")
+        npcShow(fx.win, false)
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(paints == 3, "closed again: nothing listens")
+        AH.Paint = paint
+        bzClean("auction house skin, signals")
+    end)
+end)
+
+test("auctionator skin: waits for the auction house; tabs like Blizzard's, panels walked by structure; nothing written, no hook", function()
+    local AT, AP, T, PS = ns.AuctionatorSkin, ns.AuctionParts, ns.Theme, ns.PanelSkin
+    local skin = ns.Skin._byName("Auctionator")
+    assert(skin and skin.addon == "Auctionator" and ns.Skin:IsEnabled("Auctionator"), "registered for the addon, on by default")
+    assert(not AT.IsOn() and not AT.Probe(), "without Auctionator nothing happens")
+    local fx = S.auctionator(npcMk)
+    withGlobals(fx.globals, function(callbacks)
+        -- Auctionator loads at login, Blizzard's auction house on demand.
+        local oldWin = rawget(_G, "AuctionHouseFrame")
+        AuctionHouseFrame = nil
+        skin.fn()
+        assert(AT.IsOn() and not AT.Probe(), "no window yet: the skin waits")
+        -- A plain frame: other modules (window mover) meet the window at this event too.
+        local win = CreateFrame("Frame")
+        win.shown = false
+        AuctionHouseFrame = win
+        S.fire("ADDON_LOADED", "Blizzard_Other")
+        assert(not AT.Probe())
+        S.fire("ADDON_LOADED", "Blizzard_AuctionHouseUI")
+        local probe = AT.Probe()
+        assert(probe and probe.parent == win, "BoroUI's own child in the window reports show and hide")
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(PS.TabState(fx.tabs[1]) == nil, "closed: nothing painted, nothing listens")
+        win.shown = true
+        probe.scripts.OnShow(probe)
+        S.runTimers(true)
+        -- Tabs at the foot: the same paint as Blizzard's three.
+        assert(PS.TabState(fx.tabs[1]).chosen and not PS.TabState(fx.tabs[4]).chosen, "the chosen tab")
+        assert(bzW(fx.tabs[2].Left).alpha == 0 and bzW(fx.tabs[2]).normalFont == T:FontObject("label", "dim"), "tab art off, inks as font objects")
+        -- Shopping: controls recognised by what they are made of.
+        assert(bzW(fx.search.Left).alpha == 0 and bzW(fx.search).font[1] == T.body, "search field")
+        assert(bzW(fx.searchButton.Left).alpha == 0 and fx.searchButton:GetNormalTexture() == nil, "a quiet button")
+        assert(bzW(fx.check:GetCheckedTexture()).vcolor[1] == T.color.gold[1], "check in gold")
+        assert(bzW(fx.dropdown.Background).alpha == 0, "dropdown")
+        assert(bzW(fx.goldLabel).tc[1] == T.color.text[1], "gold label ink becomes text ink")
+        assert(bzW(fx.inset.Bg).alpha == 0 and bzW(fx.inset.NineSlice).alpha == 0, "inset art invisible")
+        assert(bzW(fx.headArt).alpha == 0 and bzW(fx.head.Arrow).alpha == nil and bzW(fx.head.Arrow).vcolor[1] == T.color.dim[1], "column head")
+        assert(bzW(fx.row:GetNormalTexture()).alpha == 0 and bzW(fx.row.SelectedHighlight).texture == T.bar, "result row")
+        assert(#callbacks[fx.resultsBox] == 1 and #callbacks[fx.listsBox] == 1, "rows through the ScrollBoxes' callback registry")
+        assert(bzW(fx.listRow.Bg).alpha == 0 and bzW(fx.listRow.Selected).texture == T.bar and bzW(fx.listRow.Text).font[1] == T.body,
+            "a row of the shopping lists column")
+        assert(bzW(fx.listsBar.Backplate).alpha == 0, "scroll bar")
+        assert(PS.TabState(fx.miniTab1).chosen and not PS.TabState(fx.miniTab2).chosen, "the small tabs over the lists")
+        assert(bzW(fx.forbidden.Bg).alpha == nil, "a forbidden frame is passed over")
+        -- Selling is hidden: not walked until Blizzard shows it.
+        assert(bzW(fx.post.Left).alpha == nil, "a hidden panel is not walked")
+        fx.kit.select(fx.tabs[1], false)
+        fx.kit.select(fx.tabs[2], true)
+        bzW(fx.shopping).shown = false
+        bzW(fx.selling).shown = true
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(PS.TabState(fx.tabs[2]).chosen and not PS.TabState(fx.tabs[1]).chosen, "the choice follows after the click")
+        assert(fx.post:GetNormalTexture() ~= nil and bzW(fx.post:GetDisabledTexture()).alpha == 0, "Post is the one hot button")
+        assert(fx.skip:GetNormalTexture() == nil and bzW(fx.skip.Left).alpha == 0, "Skip is a quiet button")
+        assert(bzW(fx.square.EmptySlot).alpha == 0 and bzW(fx.square.Icon).texCoord[1] == 0.08, "item square of the bag view")
+        assert(bzW(fx.square.IconBorder).alpha == nil and bzW(fx.square.IconBorder).vcolor == nil, "its quality border stays")
+        -- Closed again: nothing listens.
+        win.shown = false
+        probe.scripts.OnHide(probe)
+        local paints, paint = 0, AT.Paint
+        AT.Paint = function() paints = paints + 1 end
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        AT.Paint = paint
+        assert(paints == 0, "closed: nothing listens")
+        AuctionHouseFrame = oldWin
+        bzClean("auctionator skin")
+    end)
+end)
+
+test("micro menu skin: tiles in a common bar, states from Blizzard's own textures; no field, no hook, no script", function()
+    local MM, T = ns.MicroMenuSkin, ns.Theme
+    local skin = ns.Skin._byName("MicroMenu")
+    assert(skin and skin.addon == "Blizzard_MicroMenu" and ns.Skin:IsEnabled("MicroMenu"), "registered, on by default")
+    local oldMenu = rawget(_G, "MicroMenu")
+    MicroMenu = nil
+    skin.fn()
+    assert(not MM.Strip(), "without Blizzard's menu nothing happens")
+    local function microButton(extra)
+        local keys = { Background = bzTex(), PushedBackground = bzTex(), FlashBorder = bzTex(),
+            NotificationOverlay = bz("Frame") }
+        for k, v in pairs(extra or {}) do keys[k] = v end
+        local b = bzButton("Button", keys, { "Normal", "Pushed", "Disabled", "Highlight" })
+        bzW(b).protected = true
+        return b
+    end
+    local talents = microButton({ FlashContent = bzTex() })
+    local main = microButton({ MainMenuBarPerformanceBar = bzTex() })
+    local forbidden = microButton()
+    bzW(forbidden).IsForbidden = function() return true end
+    local other = bz("Frame")  -- a child that is no micro button
+    local menu = bz("Frame", { BorderArt = bzTex(), BackgroundArt = bzTex() })
+    bzW(menu).GetChildren = function() return talents, main, forbidden, other end
+    bzW(menu)._frameLevel = 51
+    MicroMenu = menu
+    local cfg = ns.Config:Get("micromenu")
+    local was = cfg.style
+    cfg.style = "buttons"
+    skin.fn()
+    assert(bzW(menu.BorderArt).alpha == 0 and bzW(menu.BackgroundArt).alpha == 0, "action bar art around the menu invisible")
+    local strip, plate = MM.Strip()
+    assert(strip and strip.parent == menu and strip.shown ~= false and plate.owner == strip, "the common bar is BoroUI's own frame")
+    for _, b in ipairs({ talents, main }) do
+        assert(bzW(b.Background).alpha == 0 and bzW(b.PushedBackground).alpha == 0, "button backgrounds invisible")
+        local n, p, d, h = bzW(b:GetNormalTexture()), bzW(b:GetPushedTexture()), bzW(b:GetDisabledTexture()), bzW(b:GetHighlightTexture())
+        assert(n.vcolor[1] == T.color.inkSoft[1] and n.alpha == nil, "rest: Blizzard's symbol in soft ink")
+        assert(p.vcolor[1] == T.color.gold[1] and p.vcolor[3] == T.color.gold[3], "pressed and open: gold")
+        assert(d.vcolor[1] == T.color.dimmer[1], "disabled: ash")
+        assert(h.vcolor == nil and h.alpha == nil and h.texture == nil, "the pointer is Blizzard's own highlight, untouched")
+        assert(MM.Tile(b) and MM.Tile(b).owner == b and MM.Tile(b).fill.shown ~= false, "a tile on the button")
+        assert(bzW(b.FlashBorder).alpha == nil and bzW(b.FlashBorder).vcolor == nil and bzW(b.NotificationOverlay).alpha == nil, "alerts untouched")
+        assert(bzW(b).points == nil and bzW(b).w == nil and bzW(b).scale == nil, "a protected button is never anchored, sized or scaled")
+    end
+    assert(bzW(talents.FlashContent).vcolor == nil and bzW(main.MainMenuBarPerformanceBar).vcolor == nil, "flash and performance bar untouched")
+    assert(not MM.Tile(forbidden) and bzW(forbidden.Background).alpha == nil and not MM.Tile(other), "forbidden and foreign children passed over")
+    -- Styles.
+    cfg.style = "bar"
+    ns.Skin.ApplyMicroMenu()
+    assert(not MM.Tile(talents).fill.shown and strip.shown, "bar: the common bar without tiles")
+    cfg.style = "icons"
+    ns.Skin.ApplyMicroMenu()
+    assert(not MM.Tile(talents).fill.shown and not strip.shown, "icons: neither")
+    cfg.style = "buttons"
+    ns.Skin.ApplyMicroMenu()
+    assert(MM.Tile(talents).fill.shown and strip.shown, "tiles in the bar")
+    cfg.style = was
+    MicroMenu = oldMenu
+    bzClean("micro menu skin")
+end)
+
+test("micro menu skin: the skin itself waits for the end of combat", function()
+    local ran = false
+    ns.Skin:Register("MicroProbe", "Blizzard_MicroProbe", function() ran = true end)
+    S.inCombat = true
+    S.loaded.Blizzard_MicroProbe = true
+    S.fire("ADDON_LOADED", "Blizzard_MicroProbe")
+    assert(not ran, "no skin work on protected frames in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(ran, "run after combat")
+end)
+
+test("chattynator skin: surfaces and input from the chat page, tabs, buttons, grip; art emptied; nothing written, no hook", function()
+    local CH, T, PS = ns.ChattynatorSkin, ns.Theme, ns.PanelSkin
+    local skin = ns.Skin._byName("Chattynator")
+    assert(skin and skin.addon == "Chattynator" and ns.Skin:IsEnabled("Chattynator"), "registered, on by default")
+    local old = rawget(_G, "Chattynator")
+    Chattynator = nil
+    CH.Paint()  -- without the addon: nothing, no error
+    assert(not CH.IsOn())
+    local fx = S.chattynator(npcMk)
+    local o = ns.Config:Get("chatskin")
+    local was = { o.surface, o.alpha, o.input, o.head }
+    withGlobals(fx.globals, function()
+        Chattynator = fx.api
+        o.surface, o.alpha, o.input, o.head = "card", 0.6, "plate", true
+        skin.fn()
+        assert(CH.IsOn(), "skin runs")
+        -- The surface: BoroUI's own frame, the settings of the chat page.
+        local s = CH.Surface(fx.win)
+        assert(s and s.card.parent == fx.win and s.plate.owner == s.card and s.card.alpha == 0.6, "card under the window, opacity of the chat page")
+        assert(s.plate.fill.shown and s.head.fill.shown and not s.fade.shown and not s.headOnly.fill.shown, "surface card with its head band")
+        assert(bzW(fx.bgArt[1]).texture == nil and bzW(fx.bgArt[2]).texture == nil, "the theme's background emptied")
+        fx.win.background:SetAlpha(0.8)  -- Chattynator's transparency setting
+        assert(bzW(fx.bgArt[1]).texture == nil, "emptied art shows nothing whatever its alpha")
+        for _, case in ipairs({ { "fade", "fade" }, { "head", "headOnly" }, { "none" } }) do
+            o.surface = case[1]
+            CH.Refresh()
+            assert(not s.plate.fill.shown and s.fade.shown == (case[2] == "fade") and s.headOnly.fill.shown == (case[2] == "headOnly"),
+                "surface " .. case[1])
+        end
+        assert(not CH.Surface(fx.forbidden), "a forbidden window is passed over")
+        -- Tabs.
+        local t1, t2 = CH.TabState(fx.tab1), CH.TabState(fx.tab2)
+        assert(t1.chosen and t1.on.fill.shown and t1.mark.shown and not t2.chosen and not t2.on.fill.shown, "gold only on the chosen tab")
+        assert(bzW(fx.tabArt[1]).texture == nil and bzW(fx.glow).texture == "glow" and bzW(fx.glow).alpha == nil, "tab art emptied, the flash stays Chattynator's")
+        assert(bzW(fx.tab1).normalFont == PS.FontCopy("GameFontNormalSmall", "lite")
+            and bzW(fx.tab2).normalFont == PS.FontCopy("GameFontNormalSmall", "inkSoft"), "inks in the face the tab was measured with")
+        -- Buttons and grip.
+        assert(bzW(fx.copy:GetNormalTexture()).alpha == 0 and bzW(fx.copy.Icon).vcolor[1] == T.color.dim[1], "symbol button: art off, symbol in smoke")
+        assert(bzW(fx.copy:GetHighlightTexture()).texture == T.bar, "hover as a wash")
+        assert(bzW(fx.channels:GetNormalTexture()).alpha == nil, "Blizzard's own buttons in the bar stay")
+        assert(bzW(fx.grip:GetNormalTexture()).vcolor[1] == T.color.dim[1] and bzW(fx.grip:GetNormalTexture()).alpha == 0.55, "resize grip quiet")
+        -- Input: the resting border goes, Blizzard's focus border turns gold.
+        local e = CH.Input()
+        assert(bzW(fx.left).alpha == 0 and bzW(fx.focus).vcolor[1] == T.color.gold[1] and bzW(fx.focus).alpha == nil, "input: focus border in gold")
+        assert(e.plate.fill.shown and not e.line.shown, "input style plate")
+        o.input = "line"
+        CH.Refresh()
+        assert(not e.plate.fill.shown and e.line.shown, "input style line")
+        -- A new tab and a changed choice are picked up one frame after a mouse release.
+        local later = fx.tab(true)
+        S.fire("GLOBAL_MOUSE_UP")
+        assert(not CH.TabState(later), "nothing in the same frame")
+        S.runTimers(true)
+        assert(CH.TabState(later) and CH.TabState(later).chosen, "a tab from the pool, styled after the click")
+        assert(bzW(fx.win).points == nil and bzW(fx.tab1).points == nil and bzW(fx.box).points == nil, "nothing of Chattynator is anchored by BoroUI")
+    end)
+    o.surface, o.alpha, o.input, o.head = was[1], was[2], was[3], was[4]
+    Chattynator = old
+    bzClean("chattynator skin")
+end)
+
+test("platynator, coolinator, chattynator: settings windows as BoroUI windows by structure; no hook on them; no nameplate touched", function()
+    local PL, T, PS, CS = ns.PlatynatorSkin, ns.Theme, ns.PanelSkin, ns.CharacterSkin
+    for _, key in ipairs({ "Platynator", "Coolinator", "ChattynatorDialog" }) do
+        local skin = ns.Skin._byName(key)
+        assert(skin and ns.Skin:IsEnabled(key), key .. " registered, on by default")
+    end
+    assert(ns.Skin._byName("Platynator").addon == "Platynator" and ns.Skin._byName("ChattynatorDialog").addon == "Chattynator")
+    local k = S.npcKit(npcMk)
+    local function children(f, list)
+        bzW(f).GetChildren = function() return unpack(list) end
+        return f
+    end
+    local tab1, tab2 = k.tab(true, "General"), k.tab(false, "Designer")
+    local button = k.panelButton("Export")
+    local check = bzButton("CheckButton", nil, { "Normal", "Pushed", "Highlight", "Checked" })
+    bzW(check).IsObjectType = function(_, q) return q == "CheckButton" end
+    local dropdown = k.dropdown()
+    local slider = bz("Frame", { Slider = bz("Slider", { Left = bzTex(), Middle = bzTex(), Right = bzTex() }),
+        Back = bzButton("Button", nil, { "Normal" }), Forward = bzButton("Button", nil, { "Normal" }) })
+    local inset = bz("Frame", { NineSlice = bz("Frame"), Bg = bzTex() })
+    local page = children(bz("Frame"), { button, check, dropdown, slider, inset })
+    local win, art = k.window()
+    children(win, { tab1, tab2, page })
+    local plate = bz("Frame")  -- stands for a nameplate: never reached
+    withGlobals({ PlatynatorCustomiseDialogblizzard = win, NamePlate1 = plate }, function()
+        ns.Skin._byName("Platynator").fn()
+        local o = CS.Card(win)
+        assert(o and o.frame.parent == win, "card: BoroUI's own frame under the window")
+        for key, r in pairs(art) do assert(bzW(r).alpha == 0, key .. " invisible") end
+        assert(bzW(win.TitleContainer.TitleText).font[1] == T.display, "title in Anton")
+        assert(PS.TabState(tab1).chosen and not PS.TabState(tab2).chosen, "top tabs")
+        assert(bzW(button.Left).alpha == 0 and bzW(check:GetCheckedTexture()).vcolor[1] == T.color.gold[1], "button and check")
+        assert(bzW(dropdown.Background).alpha == 0 and bzW(slider.Slider.Left).alpha == 0, "dropdown and slider")
+        assert(bzW(slider.Back:GetNormalTexture()).vcolor[1] == T.color.dim[1], "stepper in smoke")
+        assert(bzW(inset.Bg).alpha == 0 and bzW(inset.NineSlice).alpha == 0, "inset art invisible")
+        -- Open: a later tab is built on its first show and painted after the click.
+        local late = k.panelButton("Import")
+        children(page, { button, check, dropdown, slider, inset, late })
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(bzW(late.Left).alpha == nil, "closed: nothing listens")
+        npcShow(win, true)
+        k.select(tab1, false)
+        k.select(tab2, true)
+        S.fire("GLOBAL_MOUSE_UP")
+        S.runTimers(true)
+        assert(bzW(late.Left).alpha == 0 and PS.TabState(tab2).chosen, "open: new controls and the choice follow the click")
+        npcShow(win, false)
+        assert(bzW(plate).alpha == nil and bzW(plate).points == nil and #bzBack[plate].writes == 0, "nameplates are not touched")
+        bzClean("platynator settings window")
     end)
 end)
 

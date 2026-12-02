@@ -1476,6 +1476,230 @@ local function npcKit(mk)
 end
 S.npcKit = npcKit
 
+-- The auction house (Blizzard_AuctionHouseUI, the modern window WoW Forever loads) with the parts
+-- the skin looks at. `fx.list()` builds one AuctionHouseItemListTemplate with a row and a head.
+function S.auctionHouse(mk)
+    local k = npcKit(mk)
+    local fx = { kit = k, globals = k.globals, lists = {} }
+    local function children(f, list)
+        mk.w(f).GetChildren = function() return unpack(list) end
+        return f
+    end
+    function fx.row()
+        local cellText = k.text("Linen Cloth", 0.64, 0.21, 0.93)
+        local cell = mk.frame("Frame", { Text = cellText, Icon = mk.tex(), IconBorder = mk.tex() })
+        local money = mk.frame("Frame", { MoneyDisplay = mk.frame("Frame") })
+        local row = mk.button("Button", { HighlightTexture = mk.tex(), SelectedHighlight = mk.tex() }, { "Normal" })
+        children(row, { cell, money })
+        return row, cell, money
+    end
+    function fx.list()
+        local l = {}
+        l.row, l.cell, l.money = fx.row()
+        l.head = mk.button("Button", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex(), Arrow = mk.tex() })
+        local hw = mk.w(l.head)
+        function hw:SetNormalFontObject(o) self.normalFont = o end
+        function hw:SetHighlightFontObject(o) self.highlightFont = o end
+        l.heads = children(mk.frame("Frame"), { l.head })
+        l.box = k.scrollBox({ l.row })
+        l.frame = mk.frame("Frame", { Background = mk.tex(), NineSlice = mk.frame("Frame"), HeaderContainer = l.heads,
+            ScrollBox = l.box, ScrollBar = k.scrollBar(), ResultsText = k.text("No results", 1, 0.82, 0),
+            RefreshFrame = mk.frame("Frame", { RefreshButton = mk.button("Button", nil, { "Normal", "Pushed", "Highlight" }),
+                TotalQuantity = k.text("12") }) })
+        mk.w(l.frame).shown = true
+        mk.w(l.frame).IsVisible = function(self) return self.shown end
+        fx.lists[#fx.lists + 1] = l
+        return l
+    end
+    local function aligned(keys)
+        keys = keys or {}
+        keys.Label = k.text("Label", 1, 0.82, 0)
+        return mk.frame("Frame", keys)
+    end
+    local function largeBox() return mk.frame("EditBox", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex() }) end
+    local function display() return mk.button("Button", { Background = mk.tex(), NineSlice = mk.frame("Frame"), Name = k.text("Item") }) end
+    local function panel(keys)
+        keys.Background, keys.NineSlice = mk.tex(), mk.frame("Frame")
+        local f = mk.frame("Frame", keys)
+        mk.w(f).shown = false
+        mk.w(f).IsVisible = function(self) return self.shown end
+        return f
+    end
+    -- Categories.
+    fx.category = mk.button("Button", { NormalTexture = mk.tex(), HighlightTexture = mk.tex(), SelectedTexture = mk.tex(),
+        Lines = mk.tex() })
+    local cw = mk.w(fx.category)
+    function cw:SetNormalFontObject(o) self.normalFont = o end
+    function cw:SetHighlightFontObject(o) self.highlightFont = o end
+    mk.w(fx.category.SelectedTexture).shown = false
+    fx.categoryBox = k.scrollBox({ fx.category })
+    fx.categories = panel({ ScrollBox = fx.categoryBox, ScrollBar = k.scrollBar() })
+    mk.w(fx.categories).shown = true
+    -- Search bar.
+    fx.searchBox = mk.frame("EditBox", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex(), searchIcon = mk.tex() })
+    fx.searchButton = k.panelButton("Search")
+    fx.favorites = mk.button("Button", { Icon = mk.tex() }, { "Normal", "Pushed", "Highlight" })
+    fx.filter = k.dropdown()
+    fx.searchBar = mk.frame("Frame", { SearchBox = fx.searchBox, SearchButton = fx.searchButton,
+        FavoritesSearchButton = fx.favorites, FilterButton = fx.filter })
+    -- Browse results and the buy views.
+    fx.browse = fx.list()
+    fx.buyout, fx.bid, fx.back = k.panelButton("Buyout"), k.panelButton("Bid"), k.panelButton("Back")
+    fx.bidGold = mk.frame("EditBox", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex() })
+    fx.itemBuyList = fx.list()
+    fx.itemBuy = mk.frame("Frame", { BackButton = fx.back, ItemDisplay = display(),
+        BuyoutFrame = mk.frame("Frame", { BuyoutButton = fx.buyout }),
+        BidFrame = mk.frame("Frame", { BidAmount = mk.frame("Frame", { gold = fx.bidGold }), BidButton = fx.bid }),
+        ItemList = fx.itemBuyList.frame })
+    fx.buyButton = k.panelButton("Buy")
+    fx.buyQuantity = largeBox()
+    fx.buyDisplay = panel({ ItemDisplay = display(), QuantityInput = aligned({ InputBox = fx.buyQuantity }),
+        UnitPrice = aligned(), TotalPrice = aligned(), BuyButton = fx.buyButton })
+    fx.commoditiesBuy = mk.frame("Frame", { BackButton = k.panelButton("Back"), BuyDisplay = fx.buyDisplay,
+        ItemList = fx.list().frame })
+    -- The sell view (a layout frame) with "Create Auction".
+    fx.post = k.panelButton("Create Auction")
+    fx.priceGold, fx.quantity, fx.max = largeBox(), largeBox(), k.panelButton("Max")
+    fx.duration = k.dropdown()
+    fx.check = mk.button("CheckButton", nil, { "Normal", "Pushed", "Highlight", "Checked" })
+    fx.sellArt = { mk.tex(), mk.tex(), mk.tex() }
+    fx.sellLabel = k.text("Create Auction", 1, 0.82, 0)
+    fx.sell = panel({ CreateAuctionTabLeft = fx.sellArt[1], CreateAuctionTabMiddle = fx.sellArt[2],
+        CreateAuctionTabRight = fx.sellArt[3], CreateAuctionLabel = fx.sellLabel, ItemDisplay = display(),
+        QuantityInput = aligned({ InputBox = fx.quantity, MaxButton = fx.max }),
+        PriceInput = aligned({ MoneyInputFrame = mk.frame("Frame", { GoldBox = fx.priceGold, SilverBox = largeBox(), CopperBox = largeBox() }) }),
+        Duration = aligned({ Dropdown = fx.duration }), Deposit = aligned(), TotalPrice = aligned(),
+        BuyoutModeCheckButton = fx.check, PostButton = fx.post })
+    fx.sellList = fx.list()
+    -- Auctions and bids.
+    fx.subTab1, fx.subTab2 = k.tab(true, "Auctions"), k.tab(false, "Bids")
+    fx.cancel = k.panelButton("Cancel Auction")
+    fx.summaryRow = mk.button("Button", { Text = k.text("Linen"), Icon = mk.tex(), IconBorder = mk.tex(),
+        SelectedHighlight = mk.tex() }, { "Highlight" })
+    fx.summary = panel({ ScrollBox = k.scrollBox({ fx.summaryRow }), ScrollBar = k.scrollBar() })
+    fx.allAuctions = fx.list()
+    fx.auctions = mk.frame("Frame", { AuctionsTab = fx.subTab1, BidsTab = fx.subTab2, CancelAuctionButton = fx.cancel,
+        SummaryList = fx.summary, AllAuctionsList = fx.allAuctions.frame, BidsList = fx.list().frame })
+    -- Buy dialog and money line.
+    fx.dialogArt = { mk.tex(), mk.tex() }
+    fx.buyNow = k.panelButton("Buy Now")
+    fx.dialog = mk.frame("Frame", { Border = mk.art(mk.frame("Frame", { Bg = mk.tex() }), fx.dialogArt),
+        BuyNowButton = fx.buyNow, CancelButton = k.panelButton("Cancel"), OkayButton = k.panelButton("Okay") })
+    fx.moneyEdge = mk.tex()
+    fx.moneyInset = mk.art(mk.frame("Frame", { NineSlice = mk.frame("Frame"), Bg = mk.tex() }), { fx.moneyEdge })
+    fx.money = mk.frame("Frame")
+    fx.moneyBorder = mk.frame("Frame", { MoneyFrame = fx.money })
+    fx.tab1, fx.tab2, fx.tab3 = k.tab(true, "Buy"), k.tab(false, "Sell"), k.tab(false, "Auctions")
+    fx.win, fx.art = k.window({ Tabs = { fx.tab1, fx.tab2, fx.tab3 }, SearchBar = fx.searchBar, CategoriesList = fx.categories,
+        BrowseResultsFrame = mk.frame("Frame", { ItemList = fx.browse.frame }), ItemBuyFrame = fx.itemBuy,
+        CommoditiesBuyFrame = fx.commoditiesBuy, ItemSellFrame = fx.sell, ItemSellList = fx.sellList.frame,
+        AuctionsFrame = fx.auctions, BuyDialog = fx.dialog, MoneyFrameInset = fx.moneyInset, MoneyFrameBorder = fx.moneyBorder })
+    k.g("AuctionHouseFrame", fx.win)
+    fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
+    return fx
+end
+
+-- Auctionator (third-party) inside Blizzard's auction house: tab buttons from Blizzard's template
+-- and two panels built from the controls its tabs use.
+function S.auctionator(mk)
+    local k = npcKit(mk)
+    local fx = { kit = k, globals = k.globals }
+    local function children(f, list)
+        mk.w(f).GetChildren = function() return unpack(list) end
+        return f
+    end
+    local function kind(p, name)
+        mk.w(p).IsObjectType = function(_, q) return q == name end
+        return p
+    end
+    fx.tabs = {}
+    for i, name in ipairs({ "Shopping", "Selling", "Cancelling", "Auctionator" }) do
+        fx.tabs[i] = k.g("AuctionatorTabs_" .. name, k.tab(i == 1, name))
+    end
+    -- Shopping: search field, buttons, results listing, an inset, the lists column.
+    fx.search = kind(mk.frame("EditBox", { Left = mk.tex(), Middle = mk.tex(), Right = mk.tex() }), "EditBox")
+    fx.searchButton = k.panelButton("Search")
+    fx.row = mk.button("Button", { HighlightTexture = mk.tex(), SelectedHighlight = mk.tex() }, { "Normal" })
+    fx.head = mk.button("Button", { Arrow = mk.tex() })
+    fx.headArt = mk.tex()
+    mk.art(fx.head, { fx.headArt, fx.head.Arrow })
+    fx.resultsBox = k.scrollBox({ fx.row })
+    fx.listing = mk.frame("Frame", { HeaderContainer = children(mk.frame("Frame"), { fx.head }),
+        ScrollArea = mk.frame("Frame", { ScrollBox = fx.resultsBox, ScrollBar = k.scrollBar() }),
+        ResultsText = k.text("Nothing", 1, 0.82, 0) })
+    fx.inset = mk.frame("Frame", { Bg = mk.tex(), NineSlice = mk.frame("Frame") })
+    fx.listRow = mk.button("Button", { Bg = kind(mk.tex(), "Texture"), Highlight = kind(mk.tex(), "Texture"),
+        Selected = kind(mk.tex(), "Texture"), Text = k.text("My list") })
+    fx.listsBox = k.scrollBox({ fx.listRow })
+    fx.listsBar = k.scrollBar()
+    fx.lists = children(mk.frame("Frame", { ScrollBox = fx.listsBox, ScrollBar = fx.listsBar }), { fx.listsBox, fx.listsBar })
+    fx.miniTab1, fx.miniTab2 = k.tab(true, "Lists"), k.tab(false, "Recents")
+    fx.check = kind(mk.button("CheckButton", nil, { "Normal", "Pushed", "Highlight", "Checked" }), "CheckButton")
+    fx.dropdown = k.dropdown()
+    fx.forbidden = mk.frame("Frame", { NineSlice = mk.frame("Frame"), Bg = mk.tex() })
+    mk.w(fx.forbidden).IsForbidden = function() return true end
+    fx.goldLabel = k.text("Search", 1, 0.82, 0)
+    fx.options = mk.art(children(mk.frame("Frame"), { fx.search, fx.searchButton, fx.check, fx.dropdown }), { fx.goldLabel })
+    fx.shopping = k.g("AuctionatorShoppingFrame", children(mk.frame("Frame"),
+        { fx.options, fx.listing, fx.inset, fx.lists, fx.miniTab1, fx.miniTab2, fx.forbidden }))
+    mk.w(fx.shopping).shown = true
+    -- Selling: an item square of the bag view, the post button.
+    fx.square = mk.button("Button", { Icon = kind(mk.tex(), "Texture"), EmptySlot = mk.tex(), IconBorder = mk.tex(), Text = k.text("20") })
+    fx.post, fx.skip = k.panelButton("Post"), k.panelButton("Skip")
+    fx.sale = children(mk.frame("Frame", { PostButton = fx.post, SkipButton = fx.skip }), { fx.post, fx.skip })
+    fx.selling = k.g("AuctionatorSellingFrame", children(mk.frame("Frame"), { fx.sale, fx.square }))
+    mk.w(fx.selling).shown = false
+    return fx
+end
+
+-- Chattynator (third-party chat) under its theme "Blizzard": one window with tabs from a pool,
+-- symbol buttons, the resize grip and Blizzard's edit box.
+function S.chattynator(mk)
+    local k = npcKit(mk)
+    local fx = { kit = k, globals = k.globals, active = {} }
+    local function children(f, list)
+        mk.w(f).GetChildren = function() return unpack(list) end
+        return f
+    end
+    function fx.tab(selected)
+        local art = { mk.tex(), mk.tex() }
+        local glow = mk.tex()
+        for _, r in ipairs(art) do mk.w(r).texture = "tab" end
+        mk.w(glow).texture = "glow"
+        local bg = mk.art(mk.frame("Frame", { glow = glow }), { art[1], art[2], glow })
+        local t = mk.button("Button", { background = bg, selected = selected })
+        local w = mk.w(t)
+        function w:SetNormalFontObject(o) self.normalFont = o end
+        function w:SetHighlightFontObject(o) self.highlightFont = o end
+        fx.active[#fx.active + 1] = t
+        return t, art, glow
+    end
+    fx.tab1, fx.tabArt, fx.glow = fx.tab(true)
+    fx.tab2 = fx.tab(false)
+    local pool = {}
+    function pool:EnumerateActive()
+        local i = 0
+        return function() i = i + 1 return fx.active[i] end
+    end
+    fx.bgArt = { mk.tex(), mk.tex() }
+    for _, r in ipairs(fx.bgArt) do mk.w(r).texture = "border" end
+    fx.copy = mk.button("Button", { Icon = mk.tex() }, { "Normal", "Pushed", "Highlight" })
+    fx.channels = mk.button("Button", nil, { "Normal" })  -- Blizzard's own button, no Icon
+    fx.grip = mk.button("Button", nil, { "Normal", "Pushed", "Highlight" })
+    fx.wrapper = mk.frame("Frame")
+    fx.win = mk.frame("Frame", { ScrollingMessagesWrapper = fx.wrapper,
+        background = mk.art(mk.frame("Frame"), fx.bgArt),
+        TabsBar = mk.frame("Frame", { tabsPool = pool }),
+        ButtonsBar = children(mk.frame("Frame"), { fx.copy, fx.channels }), resizeWidget = fx.grip })
+    fx.forbidden = mk.frame("Frame", { ScrollingMessagesWrapper = mk.frame("Frame") })
+    mk.w(fx.forbidden).IsForbidden = function() return true end
+    fx.holder = children(mk.frame("Frame"), { fx.win, fx.forbidden, mk.frame("Frame") })
+    fx.api = { API = { GetHyperlinkHandler = function() return fx.holder end } }
+    fx.box = k.g("ChatFrame1EditBox", mk.frame("EditBox"))
+    fx.left, fx.focus = k.g("ChatFrame1EditBoxLeft", mk.tex()), k.g("ChatFrame1EditBoxFocusLeft", mk.tex())
+    return fx
+end
+
 -- Baganator (third-party): its public skin interface and one region of every kind it reports.
 function S.baganator(mk, current)
     local k = npcKit(mk)

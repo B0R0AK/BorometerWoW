@@ -41,7 +41,7 @@ local WINDOWS = {
     { "ProfessionsBookFrame", "Blizzard_ProfessionsBook" },
     { "ProfessionsFrame", "Blizzard_Professions" },
     { "MacroFrame", "Blizzard_MacroUI" },
-    { "AuctionHouseFrame", "Blizzard_AuctionHouseUI" },
+    -- AuctionHouseFrame has its own skin without hooks: Skins/AuctionHouse.lua.
     -- ClassTrainerFrame has its own skin without hooks: Skins/Trainer.lua.
     { "TimeManagerFrame", "Blizzard_TimeManager" },
     { "CalendarFrame", "Blizzard_Calendar" },

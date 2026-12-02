@@ -1,120 +1,104 @@
 local _, ns = ...
 
--- Micro menu (Blizzard_MicroMenu, Forever 1.60.1: MicroMenu inside MicroMenuContainer, an Edit
--- Mode system). Revised 30.11.2026 (wish: micro menu in Borometer with a better skin):
---   * MicroMenuContainer sits in a Borometer frame (Modules/Holders: key "micromenu"), moved with
---     "Rahmen verschieben" and scaled on the page "Blizzard-Rahmen";
---   * style "buttons": each button a forged plate (lift-2, light edge, cool ring);
---     style "icons": no plates, the icons quiet (smoke) and in full colour under the pointer;
---   * the open window's button (SetPushed) gets a gold bar under it: the active choice;
---   * optionally the whole menu shows only while the pointer is over it.
--- The icon (NormalTexture) and the notification dot stay Blizzard's.
+-- Micro menu (Blizzard_MicroMenu; WoW Forever: MicroMenu, a GridLayoutFrame, inside
+-- MicroMenuContainer, an Edit Mode system). Its place and scale are the BoroUI frame around the
+-- container (Modules/Holders: key "micromenu").
+-- Redesigned 02.12.2026. The buttons are protected and belong to an Edit Mode system, so, like the
+-- hookless window skins (Skins/Panels.lua): no field in any of Blizzard's tables, no
+-- hooksecurefunc, no HookScript, no SetScript; the buttons only get regions (plates) and region
+-- calls on Blizzard's own state textures. Nothing is anchored, sized, shown or hidden on a
+-- protected frame. The states come from the client itself:
+--   rest      Blizzard's "-Up" atlas, desaturated in soft ink (quiet, readable on the plate)
+--   pointer   Blizzard hides the normal texture and shows its "-Mouseover" atlas as the highlight:
+--             the symbol lights up in full colour, untouched
+--   pressed and open window   Blizzard locks the button in PUSHED: its "-Down" atlas, tinted gold
+--             (Glut rule: gold marks the active choice)
+--   disabled  the "-Disabled" atlas in ash
+-- Atlases are set again on every state change; desaturation and vertex colour stay.
+-- Alerts stay Blizzard's and visible: FlashBorder and FlashContent (talents, collections),
+-- NotificationOverlay, the performance bar of the main menu button, the portrait and the guild
+-- emblem are not touched.
+-- Styles (Leisten > Mikromenü): "buttons" tiles in a common bar, "bar" the bar alone, "icons"
+-- neither. Optionally the menu shows only while the pointer is over it.
 local Skin = ns.Skin
 local Theme = ns.Theme
-local C = Theme.color
+local C, R = Theme.color, Theme.radius
+local isWidget = Skin.IsWidget
+
+local MM = {}
+ns.MicroMenuSkin = MM
 
 ns.Config:Register("micromenu", { style = "buttons", fade = false })
 local function cfg() return ns.Config:Get("micromenu") end
 
-local buttons = {}
-local well, poll
+local tiles = setmetatable({}, { __mode = "k" })  -- button -> plate
+local strip, stripPlate, poll
 
-local function iconInk(b, hot)
-    local n = b:GetNormalTexture()
-    if not Skin.IsWidget(n) then return end
-    if cfg().style == "icons" and not hot then
-        n:SetDesaturated(true)
-        n:SetVertexColor(C.dim[1], C.dim[2], C.dim[3], 1)
-    else
-        n:SetDesaturated(false)
-        n:SetVertexColor(1, 1, 1, 1)
-    end
+local function usable(f)
+    return isWidget(f) and not (type(f.IsForbidden) == "function" and f:IsForbidden())
 end
 
-local function paint(b)
-    local d = b.bm
-    local icons = cfg().style == "icons"
-    d.plate:SetShown(not icons)
-    iconInk(b, false)
+local function state(b, get, color)
+    local t = type(b[get]) == "function" and b[get](b)
+    if isWidget(t) then Skin.Tint(t, color, true) end
 end
 
-local function styleButton(button)
-    if not Skin.Once(button) then return end
-    Skin.Hide(button.Background)
-    Skin.Hide(button.PushedBackground)
-    Skin.Hide(button:GetHighlightTexture())
-    local d = {}
-    button.bm = d
-    d.plate = Theme:Plate(button, { radius = Theme.radius.control, grad = Theme.grad.lift2,
-        ring = C.ctlEdge, lit = true, inset = 1 })
-    -- Active: a gold bar under the button (the open window).
-    d.mark = button:CreateTexture(nil, "OVERLAY")
-    d.mark:SetTexture(Theme.bar)
-    d.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
-    d.mark:SetHeight(2)
-    d.mark:SetPoint("BOTTOMLEFT", 4, 1)
-    d.mark:SetPoint("BOTTOMRIGHT", -4, 1)
-    d.mark:Hide()
-    button:HookScript("OnEnter", function(self)
-        self.bm.plate:SetFill(Theme.grad.lift3)
-        self.bm.plate:SetRing(C.ctlEdgeHi)
-        iconInk(self, true)
-    end)
-    button:HookScript("OnLeave", function(self)
-        self.bm.plate:SetFill(Theme.grad.lift2)
-        self.bm.plate:SetRing(C.ctlEdge)
-        iconInk(self, false)
-    end)
-    if type(button.SetPushed) == "function" then
-        hooksecurefunc(button, "SetPushed", function(self)
-            self.bm.mark:Show()
-            Skin.Hide(self:GetHighlightTexture())  -- Blizzard sets its glow again here
-        end)
-    end
-    if type(button.SetNormal) == "function" then
-        hooksecurefunc(button, "SetNormal", function(self)
-            self.bm.mark:Hide()
-            iconInk(self, false)
-            Skin.Hide(self:GetHighlightTexture())
-        end)
-    end
-    buttons[#buttons + 1] = button
-    paint(button)
+local function styleButton(b)
+    if tiles[b] then return end
+    Skin.Hide(b.Background)
+    Skin.Hide(b.PushedBackground)
+    state(b, "GetNormalTexture", C.inkSoft)
+    state(b, "GetPushedTexture", C.gold)
+    state(b, "GetDisabledTexture", C.dimmer)
+    tiles[b] = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true, inset = 1, base = 3 })
+end
+
+-- The common bar: BoroUI's own frame in the menu (a child without layoutIndex is not laid out by
+-- the grid), so it follows the menu's place, scale, alpha and visibility by itself.
+local function makeStrip(menu)
+    if strip then return end
+    strip = CreateFrame("Frame", nil, menu)
+    strip:SetPoint("TOPLEFT", menu, "TOPLEFT", -5, 4)
+    strip:SetPoint("BOTTOMRIGHT", menu, "BOTTOMRIGHT", 5, -4)
+    local level = type(menu.GetFrameLevel) == "function" and menu:GetFrameLevel()
+    strip:SetFrameLevel(type(level) == "number" and level or 1)
+    stripPlate = Theme:Plate(strip, { radius = R.popover, grad = Theme.grad.bar, ring = C.hairStrong, lit = true })
 end
 
 -- Fading until the pointer is over the menu: alpha on the container's holder (ours) or the menu.
 local function fadeStep()
     local box = _G.BorometerHolder_micromenu or MicroMenuContainer
-    if not Skin.IsWidget(box) then return end
+    if not isWidget(box) then return end
     -- The frame's own IsMouseOver: the global MouseIsOver is gone in 12.x (tested 01.12.2026).
     box:SetAlpha(box:IsMouseOver(6, -6, -6, 6) and 1 or 0)
 end
 
 function Skin.ApplyMicroMenu()
-    for _, b in ipairs(buttons) do paint(b) end
-    if well then well:SetShown(cfg().style ~= "icons") end
+    local style = cfg().style
+    for _, plate in pairs(tiles) do plate:SetShown(style == "buttons") end
+    if strip then strip:SetShown(style ~= "icons") end
     if cfg().fade and not poll then
         poll = ns.Scheduler:Every(0.2, fadeStep, Skin)
     elseif not cfg().fade and poll then
         ns.Scheduler:Cancel(poll)
         poll = nil
         local box = _G.BorometerHolder_micromenu or MicroMenuContainer
-        if Skin.IsWidget(box) then box:SetAlpha(1) end
+        if isWidget(box) then box:SetAlpha(1) end
     end
 end
 
+function MM.Tile(b) return tiles[b] end   -- tests
+function MM.Strip() return strip, stripPlate end
+
 Skin:Register("MicroMenu", "Blizzard_MicroMenu", function()
-    local menu = MicroMenu
-    if not Skin.IsWidget(menu) then return end
-    -- The action-bar frame art around the buttons becomes a well.
+    local menu = rawget(_G, "MicroMenu")
+    if not usable(menu) then return end
+    -- The action-bar frame art around the buttons goes; the common bar takes its place.
     Skin.Hide(menu.BorderArt)
     Skin.Hide(menu.BackgroundArt)
-    well = Theme:Plate(menu, { radius = Theme.radius.nest, fill = C.well, ring = C.hair, inset = -4 })
-    for i = 1, select("#", menu:GetChildren()) do
-        local child = select(i, menu:GetChildren())
-        if Skin.IsWidget(child) and Skin.IsWidget(child.Background) and Skin.IsWidget(child.PushedBackground) then
-            styleButton(child)
-        end
+    makeStrip(menu)
+    for _, child in ipairs({ menu:GetChildren() }) do
+        if usable(child) and isWidget(child.Background) and isWidget(child.PushedBackground) then styleButton(child) end
     end
     Skin.ApplyMicroMenu()
 end)
