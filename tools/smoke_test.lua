@@ -11733,6 +11733,58 @@ test("minimap paket 3, 4: round map and rounded square, masks, edge, round card 
     assert(hit, "shape setting found")
 end)
 
+test("minimap paket 3, 5: zone map docked under or beside the card, never loaded by BoroUI, back when off", function()
+    local o, mm, D = ns.Config:Get("minimap"), ns:GetModule("Minimap"), ns.MinimapZoneDock
+    assert(o.zoneDock == "off", "default off")
+    -- Not loaded: BoroUI does not load Blizzard's addon.
+    local loads = 0
+    local oldLoad = C_AddOns.LoadAddOn
+    C_AddOns.LoadAddOn = function() loads = loads + 1 end
+    o.zoneDock = "below"
+    mm:Apply()
+    assert(loads == 0 and not D.Docked(), "nothing to dock, nothing loaded")
+    -- Blizzard loads it (its key or its CVar): Blizzard's frames as in Blizzard_BattlefieldMap.xml.
+    local tab = CreateFrame("Button", "BattlefieldMapTab", UIParent)
+    tab:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -440, 320)
+    local map = CreateFrame("Frame", "BattlefieldMapFrame", UIParent)
+    map:SetSize(300, 200)
+    map:SetPoint("TOPLEFT", tab, "BOTTOMLEFT", 0, -5)
+    local oldCW = mm.card.GetWidth
+    function mm.card:GetWidth() return 226 end
+    S.fire("ADDON_LOADED", "Blizzard_BattlefieldMap")
+    S.runTimers()
+    assert(D.Docked() and loads == 0, "docked once Blizzard loaded it")
+    assert(math.abs(map.scale - 226 / 300) < 0.001, "as wide as the card (scale, no new size)")
+    assert(map.w == 300 and map.h == 200, "Blizzard's size untouched")
+    local p = map.points[1]
+    assert(p[1] == "TOPLEFT" and p[2] == mm.card and p[3] == "BOTTOMLEFT", "under the card")
+    assert(tab.points[1][2] == map and tab.points[1][1] == "BOTTOMLEFT", "tab over the map")
+    -- Beside: towards the screen's middle.
+    o.zoneDock = "beside"
+    mm:Apply()
+    p = map.points[1]
+    assert(p[2] == mm.card and (p[3] == "TOPRIGHT" or p[3] == "TOPLEFT") and #map.points == 1, "beside the card")
+    -- Blizzard's drag moves the map: docked again afterwards.
+    map:ClearAllPoints()
+    map:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    S.fireHooks(tab, "OnDragStop")
+    assert(map.points[1][2] == mm.card, "back at the card after a drag")
+    -- In combat the change waits.
+    S.inCombat = true
+    o.zoneDock = "off"
+    mm:Apply()
+    assert(map.points[1][2] == mm.card, "not in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    -- Off: Blizzard's place and scale again.
+    assert(not D.Docked() and map.scale == 1 and map.points[1][2] == tab and map.points[1][5] == -5, "map back at the tab")
+    assert(tab.points[1][2] == UIParent and tab.points[1][4] == -440, "tab back at its place")
+    mm.card.GetWidth = oldCW
+    C_AddOns.LoadAddOn = oldLoad
+    BattlefieldMapFrame, BattlefieldMapTab = nil, nil
+    assert(hitOn("minimap", "Dock the zone map at the minimap"), "setting found")
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

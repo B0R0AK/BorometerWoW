@@ -125,6 +125,12 @@ local function build()
     s.row("Größe", UI.Stepper(f, getter("mapSize"), setter("mapSize"), 120, 480, 10, px, apply))
     s.row("Skalierung", UI.Stepper(f, getter("mapScale"), setter("mapScale"), 0.5, 2, 0.05, pct, apply))
     s.note("Ohne eigenen Rahmen bestimmt Blizzards Edit Mode Größe und Ort der Karte.")
+    -- Paket 3 (ZoneDock.lua): Blizzard's zone map at the card.
+    s.section("Zonenkarte", "Blizzards kleine Zonenkarte an der Minimap, gleich breit und im selben Stil")
+    s.row("Zonenkarte an der Minimap andocken", UI.Choice(f, { { "off", "Aus" }, { "below", "Unter der Karte" },
+        { "beside", "Neben der Karte" } }, function() return cfg().zoneDock or "off" end, setter("zoneDock"),
+        function() if ns.MinimapZoneDock then ns.MinimapZoneDock.Apply() end end))
+    s.note("Die Zonenkarte öffnet Blizzard mit der Taste „Zonenkarte“ (Tastaturbelegung, Oberfläche); BoroUI hängt sie dann an und setzt sie beim Abschalten an ihren alten Platz zurück. Im Kampf wartet die Änderung bis nach dem Kampf.")
     -- The card (redesign 02.12.2026, Look.lua): map and head band on one surface, or the band alone.
     s.section("Fläche und Rand", "Karte und Kopfleiste als eine Fläche, wie Quest-Tracker und Chat")
     s.row("Fläche", UI.Choice(f, { { "card", "Karte" }, { "head", "Nur Kopf" }, { "glass", "Glas" },

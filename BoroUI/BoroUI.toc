@@ -170,6 +170,7 @@ Modules\Minimap\FieldSpec.lua
 Modules\Minimap\Zone.lua
 Modules\Minimap\Ping.lua
 Modules\Minimap\North.lua
+Modules\Minimap\ZoneDock.lua
 Modules\Minimap\Minimap.lua
 Modules\Minimap\TrayOptions.lua
 Modules\Minimap\Options.lua

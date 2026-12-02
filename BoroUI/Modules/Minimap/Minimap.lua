@@ -74,6 +74,7 @@ ns.Config:Register("minimap", {
     pingOwn = true,         -- also for the player's own pings
     rotate = "edit",        -- the turning map (CVar rotateMinimap): edit (Edit Mode rules) | on | off (North.lua)
     north = true,           -- the "N" on the map's edge while it turns
+    zoneDock = "off",       -- Blizzard's zone map at the card: off | below | beside (ZoneDock.lua)
 })
 
 -- Head band of the map card (tracking, zone, clock, calendar, compartment); height from settings.
@@ -575,6 +576,7 @@ function M:Apply()
     V.Apply()
     if ns.MinimapTray and ns.MinimapTray.Relayout then ns.MinimapTray:Relayout() end
     if ns.MinimapButton and ns.MinimapButton.Resize then ns.MinimapButton:Resize() end
+    ns.MinimapZoneDock.Apply()
 end
 
 -- The zone name: font and outline (Look.TextEdge), Blizzard's art of the button hidden, the ink of
@@ -804,6 +806,7 @@ function M:OnEnable()
         if ns.MinimapTray then ns.MinimapTray:Scan() end
     end)
     if ns.Config:Get("minimap").tray and ns.MinimapTray then ns.MinimapTray:Start(M.card or border) end
+    ns.MinimapZoneDock.Start()
     -- Minimap button libraries (LibDBIcon and others) ask this global for the shape.
     -- It is the one documented exception to "no globals", and we never overwrite another addon's.
     -- The round shape answers "ROUND" (Paket 3), every other "SQUARE".
