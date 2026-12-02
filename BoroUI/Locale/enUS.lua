@@ -2622,3 +2622,6 @@ T["Repariert beim Öffnen eines Händlers, der reparieren kann, und nennt die Ko
 T["Repariert aus der Gildenbank: %s"] = "Repaired from the guild bank: %s"
 T["Repariert: %s"] = "Repaired: %s"
 T["Nicht genug Gold zum Reparieren: %s nötig"] = "Not enough gold to repair: %s needed"
+T["Wo das Beutefenster aufgeht"] = "Where the loot window opens"
+T["Beutefenster an der Maus öffnen"] = "Open the loot window at the pointer"
+T["Blizzards eigene Einstellung (auch unter Optionen → Steuerung). Ausgeschaltet öffnet das Fenster an seinem Platz aus dem Edit Mode. Im Kampf umgestellt, wirkt es nach dem Kampf."] = "Blizzard's own setting (also under Options → Controls). Off, the window opens at its Edit Mode place. Changed in combat, it takes effect after combat."

@@ -16006,6 +16006,32 @@ test("repair: off, own gold, guild bank first; limits and funds checked, cost in
     assert(hitOn("windows", "Repair automatically"), "search finds the setting")
 end)
 
+test("loot at the pointer: Blizzard's CVar lootUnderMouse as a switch, set outside of combat only", function()
+    local M = ns.LootMouse
+    local was = S.cvars.lootUnderMouse
+    S.cvars.lootUnderMouse = "0"
+    assert(M.Get() == false, "reads the CVar")
+    M.Set(true)
+    assert(S.cvars.lootUnderMouse == "1" and M.Get() == true, "on")
+    S.inCombat = true
+    M.Set(false)
+    assert(S.cvars.lootUnderMouse == "1", "not written in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(S.cvars.lootUnderMouse == "0" and M.Get() == false, "written when combat ends")
+    assert(ns.Config:Get("npc").lootUnderMouse == nil, "the CVar is the setting: nothing stored by BoroUI")
+    -- The switch on the page writes the CVar.
+    local e = hitOn("windows", "Open the loot window at the pointer")
+    assert(e and e.obj, "search finds the switch")
+    ns.Settings:Open("windows", "npc")
+    e.obj.scripts.OnClick(e.obj)
+    assert(S.cvars.lootUnderMouse == "1", "a click on the switch sets the CVar")
+    e.obj.scripts.OnClick(e.obj)
+    assert(S.cvars.lootUnderMouse == "0", "and back")
+    BorometerSettings:Hide()
+    S.cvars.lootUnderMouse = was
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

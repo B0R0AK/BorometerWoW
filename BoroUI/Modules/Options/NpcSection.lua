@@ -23,6 +23,15 @@ local function merchant(s, f)
         .. "zuerst“ nimmt das Gold der Gilde, wenn sie es erlaubt und es für alles reicht, sonst dein eigenes.")
 end
 
+local function loot(s, f)
+    s.section("Beute", "Wo das Beutefenster aufgeht")
+    s.check("Beutefenster an der Maus öffnen", function() return ns.LootMouse.Get() end,
+        function(v) ns.LootMouse.Set(v) end)
+    s.note("Blizzards eigene Einstellung (auch unter Optionen → Steuerung). Ausgeschaltet öffnet das Fenster an "
+        .. "seinem Platz aus dem Edit Mode. Im Kampf umgestellt, wirkt es nach dem Kampf.")
+end
+
 function O.Build(s, f)
     merchant(s, f)
+    loot(s, f)
 end
