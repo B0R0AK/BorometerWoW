@@ -58,7 +58,8 @@ ns.Config:Register("questtracker", {
     -- line*: objectives, counters and notes. The head "Quests" stays in Anton.
     titleFont = "all", titleEdge = "all", lineFont = "all", lineEdge = "all",
     wheelScroll = true,      -- the mouse wheel scrolls a list longer than the highest height (Scroll.lua)
-    flashProgress = true,    -- an objective that made progress glows once (Glow.lua)
+    flashProgress = true,
+    rewardTooltip = true,    -- rewards in the tooltip of a quest row (Rewards.lua)    -- an objective that made progress glows once (Glow.lua)
     ownScenario = false,     -- own block for scenario, delve, Mythic+ (Scenario.lua, Keystone.lua)
     -- Added 02.12.2026 ("Paket 3"): sections without quests (Extras.lua and its files).
     showAchievements = true, showRecipes = true, showCollections = true, showActivities = true,

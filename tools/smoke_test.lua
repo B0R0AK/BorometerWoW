@@ -5326,6 +5326,69 @@ test("quest tracker: an objective that made progress glows once (animation, no O
     QT:Apply()
 end)
 
+test("quest tracker: rewards in the quest tooltip, filled again after QUEST_LOG_UPDATE when they load", function()
+    local QT, R = ns.QuestTrackerModule, ns.QuestTrackerRows
+    local o = ns.Config:Get("questtracker")
+    questStubs()
+    S.resetQuests()
+    local lines = {}
+    local addLine = GameTooltip.AddLine
+    GameTooltip.AddLine = function(_, t) lines[#lines + 1] = t end
+    local have, preload, named = { [101] = true, [102] = false }, {}, false
+    HaveQuestRewardData = function(id) return have[id] end
+    C_TaskQuest.RequestPreloadRewardData = function(id) preload[#preload + 1] = id end
+    GetQuestLogRewardXP = function(id) return id == 101 and 1250 or 0 end
+    GetQuestLogRewardMoney = function(id) return id == 101 and 12345 or 0 end
+    C_CurrencyInfo.GetCoinTextureString = function(m) return "coins:" .. m end
+    GetNumQuestLogRewards = function(id) return id == 101 and 2 or 0 end
+    GetQuestLogRewardInfo = function(i, id)
+        if i == 1 then return "Sword", 1234, 1 end
+        return named and "Potion" or nil, 5678, 3
+    end
+    GetNumQuestLogChoices = function() return 0 end
+    C_QuestLog.GetQuestRewardCurrencies = function(id)
+        return id == 101 and { { name = "Valor", texture = 99, totalRewardAmount = 50 } } or {}
+    end
+    QT:Apply()
+    local r1, r2 = R.rows[1], R.rows[2]
+    local function has(t) for _, l in ipairs(lines) do if l == t then return true end end return false end
+    r1.scripts.OnEnter(r1)
+    assert(has(ns.L("Belohnungen")) and has(ns.L("%s Erfahrung"):format("1250")) and has("coins:12345"), "experience and money")
+    assert(has("|T1234:0|t Sword") and has("|T99:0|t Valor ×50"), "item and currency with icon and amount")
+    assert(has(ns.L("Belohnungen werden geladen …")), "an item without its name: still loading")
+    -- The name arrives with QUEST_LOG_UPDATE while the pointer is on the row: filled again.
+    named = true
+    lines = {}
+    S.fire("QUEST_LOG_UPDATE")
+    assert(has("|T5678:0|t Potion ×3") and not has(ns.L("Belohnungen werden geladen …")), "tooltip filled again")
+    r1.scripts.OnLeave(r1)
+    -- No reward data yet: asked once, nothing polls; after leaving the row no new tooltip.
+    lines = {}
+    r2.scripts.OnEnter(r2)
+    assert(preload[#preload] == 102 and has(ns.L("Belohnungen werden geladen …")), "data asked for")
+    r2.scripts.OnLeave(r2)
+    lines = {}
+    have[102] = true
+    S.fire("QUEST_LOG_UPDATE")
+    assert(#lines == 0, "pointer gone: no tooltip")
+    -- Setting off; extras get no rewards.
+    o.rewardTooltip = false
+    lines = {}
+    r1.scripts.OnEnter(r1)
+    assert(not has(ns.L("Belohnungen")), "setting off")
+    r1.scripts.OnLeave(r1)
+    o.rewardTooltip = true
+    pageCheck("questtracker", ns.QuestTrackerPage, "quests", { "Per quest" })
+    assert(hitOn("questtracker", ns.L("Belohnungen im Tooltip (Erfahrung, Gold, Gegenstände, Währungen)")))
+    BorometerSettings:Hide()
+    GameTooltip.AddLine = addLine
+    HaveQuestRewardData, GetQuestLogRewardXP, GetQuestLogRewardMoney, GetNumQuestLogRewards = nil, nil, nil, nil
+    GetQuestLogRewardInfo, GetNumQuestLogChoices, C_QuestLog.GetQuestRewardCurrencies = nil, nil, nil
+    C_TaskQuest.RequestPreloadRewardData, C_CurrencyInfo.GetCoinTextureString = nil, nil
+    questStubs()
+    QT:Apply()
+end)
+
 test("holders: Blizzard frames in Borometer frames (base methods, re-placed, scaled), custom skins", function()
     local bf = BuffFrame or CreateFrame("Frame", "BuffFrame")
     BuffFrame = bf

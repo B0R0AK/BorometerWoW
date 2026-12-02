@@ -135,6 +135,7 @@ function R.onEnter(self)
     local c = C.tint
     self.wash:SetVertexColor(c[1], c[2], c[3], c[4])
     self.wash:Show()
+    R.tipRow = self
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetText(self.title:GetText() or "", 1, 1, 1, 1, true)
     -- Shortened lines (setting "Lange Zeilen: kürzen") show in full here.
@@ -149,6 +150,7 @@ function R.onEnter(self)
             end
         end
     end
+    if not k and R.AddRewards then R.AddRewards(self) end  -- Rewards.lua
     if k then
         if k.hint then GameTooltip:AddLine(L(k.hint), 0.8, 0.8, 0.8, true) end
     elseif isTask(self) then
@@ -163,6 +165,7 @@ function R.onEnter(self)
 end
 
 function R.onLeave(self)
+    R.tipRow = nil
     R.Rest(self)
     GameTooltip:Hide()
 end

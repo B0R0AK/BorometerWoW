@@ -1755,4 +1755,10 @@ T["Eigener Block für Szenario, Tiefe und Mythisch+"] = "Own block for scenario,
 T["Eigener Block: Stufe und Ziele des Szenarios oben im Tracker, in Mythisch+ mit Dungeon, Stufe, Zeit und Grenzen für +3, +2 und +1, Toden und Affixen; Blizzards Tracker bleibt dann auch dort aus. Ohne ihn zeigt Blizzards Tracker Szenarien, solange „behalten“ an ist; ist „behalten“ aus, zeigt BoroUI den Block ebenfalls."] = "Own block: stage and objectives of the scenario at the top of the tracker, in Mythic+ with dungeon, level, time and the limits for +3, +2 and +1, deaths and affixes; Blizzard's tracker then stays off there too. Without it Blizzard's tracker shows scenarios while \"keep\" is on; with \"keep\" off BoroUI shows the block as well."
 T["BoroUI zeigt Quests, Weltquests, Bonusziele, verfolgte Erfolge, Rezepte, Sammlungen, Aktivitäten des Reiseprotokolls und die Hinweise auf fertige oder entdeckte Auto-Quests."] = "BoroUI shows quests, world quests, bonus objectives, tracked achievements, recipes, collections, Traveler's Log activities and the hints for finished or discovered auto quests."
 T["Aufleuchten, wenn ein Ziel Fortschritt macht"] = "Glow when an objective makes progress"
+T["Belohnungen"] = "Rewards"
+T["Belohnungen werden geladen …"] = "Loading rewards …"
+T["%s Erfahrung"] = "%s experience"
+T["%s Kupfer"] = "%s copper"
+T["Auswahl aus %d Belohnungen"] = "Choice of %d rewards"
+T["Belohnungen im Tooltip (Erfahrung, Gold, Gegenstände, Währungen)"] = "Rewards in the tooltip (experience, gold, items, currencies)"
 
