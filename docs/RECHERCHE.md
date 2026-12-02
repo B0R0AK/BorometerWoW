@@ -1072,3 +1072,55 @@ Belegt in `.refs/Details`: `functions/profiles.lua` (`CreateProfile` gibt bei vo
 5. Zweiter Klick bei vorhandenem „BoroUI“ (auch wenn es aktiv ist): Frage „überschreiben?“, danach die Vorlage, keine alten Fenster.
 6. Im Kampf geklickt: nur die Chatzeile.
 7. Neuere Details-Fassung: fehlt eine der vier Funktionen (`GetProfile`, `CreateProfile`, `SetProfileCProp`, `ApplyProfile`), meldet der Knopf „nicht geladen“ statt eines Fehlers.
+
+## Questie: Einstellungsfenster (02.12.2026): belegt und im Spiel prüfen
+Quelle: Questie 12.16.0, Commit ddab371 vom 01.12.2026, in `.refs/Questie`. Lizenz `LICENSE.md`: im Zweifel alle Rechte vorbehalten, neuere Beiträge GPLv3; nichts übernommen.
+
+**Belegt aus dem Quelltext**
+- Fenster: `CreateFrame("Frame", "QuestieStandaloneSettings", UIParent, "PortraitFrameTemplate")` beim ersten Öffnen (`Modules/Options/QuestieOptionsWindow.lua:25-26`; `QuestieOptionsEngine.lua:532-543` `ShowFrame`, `:369` `_CreatePopup`). Kein AceGUI, kein AceConfig.
+- Reiter: `$parent_Tab_<key>` mit `.Background/.Icon/.Mask/.Selected/.Highlight/.button` (`QuestieOptionsWindow.lua:162-250`), der Journey-Reiter links ohne `.Selected` (`:258-331`); Auswahl über `Selected:SetShown` und Symbol-Alpha (`:335-338`).
+- Leinwände `QuestieOptionsTab_Popup_<key>`: einmal beim ersten Zeigen gebaut, über mehrere Frames (`QuestieOptionsEngine.lua:139-155`, `:270-353`); `.controls`, `.content`.
+- Zeilen (`QuestieOptionsControls.lua`): `itemData.type`, `.titleFrame`, `.descriptionFrame`, `.widget`, `.containerFrame`, `.valueDisplay`, `.okBtn`. `Refresh` färbt Titel und Beschreibung bei jedem `RefreshStates` (`:1263-1281`; Gold 1/0,82/0, Weiß, Grau 0,65/0,55); `_DesaturateNineSlice` setzt Entsättigung und Farbe auf alle Textur-Regionen von Dropdown und Kasten (`:191-201`), Textfeld (`:1213-1218`), Slider-Knauf Entsättigung und Alpha (`:450-453`); Knopftext bei jeder Zeigerbewegung (`:878-893`).
+- Questie setzt an den Flächen, die BoroUI auf Alpha 0 stellt, selbst kein Alpha (nur am Slider-Knauf und an Symbolen der Reiter).
+
+**Offen / im Spiel prüfen** (Annahmen)
+1. Questie lädt, Schalter „Questie: Einstellungen“ steht unter Skins → Addons; kein Lua-Fehler beim Login und beim ersten `/questie`. Annahme: `Skin.Await` findet `QuestieStandaloneSettings` nach Loslassen der Maus oder dem Absenden des Chat-Befehls (auch über den Minimap-Knopf und den Reiter im Journey-Fenster).
+2. Karte mit Kopfband, kein Blizzard-Rahmen, kein Porträt; Titel links im Band; das Fenster lässt sich wie vorher ziehen. Annahme Rahmenebene: BoroUIs Karte und die Kindrahmen unter Dropdown, Textfeld und Kasten liegen unter den Bedienelementen und fangen keine Klicks ab.
+3. Annahme Alpha: `SetAlpha(0)` an Vorlagen-Kunst (NineSlice, Reiter-Hintergrund, `.Selected`, Knopf-Regionen, Spuren des Sliders) bleibt, wenn Questie danach `SetShown`, `SetDesaturated` oder `SetVertexColor` ruft. Fehlerbild: graue Blizzard-Kunst unter BoroUIs Fläche.
+4. Annahme Knopftext: Questies Schriftzug bleibt mit `SetAlpha(0)` unsichtbar, obwohl Questie seine Farbe bei jeder Zeigerbewegung neu setzt (`SetTextColor` ändert das Alpha der Region nicht). Fehlerbild: doppelter Text auf Knöpfen.
+5. Reiter: Größe und Platz der Schiene außerhalb der rechten Kante mit `CS.SideTab`; Gold nur auf dem gewählten; die Marke folgt beim Klick sofort, bei Wechsel über die Suche innerhalb einer Viertelsekunde.
+6. Annahme Reihenfolge: `GLOBAL_MOUSE_UP` kommt nach Questies `OnClick`; dann steht nach einem Klick kein Frame in Questies Farben. Sonst: ein Frame Gold nach jedem Klick (wie stark sichtbar?).
+7. Schriften: Boro Sans in Questies Größe passt in die gemessenen Zeilen (Umbruch der Beschreibungen, Breite der Dropdown-Texte, Slider-Werte); Anton für Seitenkopf und Abschnittstitel. Seitenkopf steht in einer Flucht mit den Zeilen (x 20 statt 52).
+8. Zeilen, die Questie sperrt (abhängige Optionen): bleiben gedämpft, auch nach dem Wiederfreigeben richtig hell.
+9. Reiter, die sich noch aufbauen (erstes Öffnen eines großen Reiters): Zeilen werden innerhalb einer Viertelsekunde nachgezogen, kein dauerhaft gelber Rest.
+10. Farbfelder, Dropdown-Menüs, Sound-Vorschau, Textfelder mit „OK“: bedienbar wie vorher.
+11. Dieselben Seiten in Blizzards Optionen (Esc → Optionen → Addons → Questie) bleiben unberührt und fehlerfrei.
+12. `/boro perf` bei offenem Fenster: der Abgleich viermal je Sekunde fällt nicht auf.
+
+## Questie: Journey-Fenster und AceGUI-Widgets (02.12.2026): belegt und im Spiel prüfen
+Quelle: Questie wie oben; AceGUI-3.0 in `.refs/Questie/Libs/AceGUI-3.0` (eigene Lizenz, `LICENSE.txt` dort). Im Spiel zeichnet die neueste AceGUI-Fassung, die irgendein Addon mitbringt; Zeilennummern gelten für Questies Kopie.
+
+**Belegt aus dem Quelltext**
+- `QuestieJourneyFrame` ist global und hält das AceGUI-Widget (`Modules/Journey/QuestieJourney.lua:7`, `:123-180`: `AceGUI:Create("Frame")`, TabGroup `:140`, Knopf `:166`, `Hide` `:178`, Zuweisung `:179`). Danach nur `Show`/`Hide` (`:205`, `:208`), kein `Release`.
+- Reiterwechsel: `container:ReleaseChildren()`, dann Neuaufbau (`QuestieJourneyPrivates.lua:20-48`).
+- `AceGUI:Release` (`AceGUI-3.0.lua:172-206`): `OnRelease`, Kinder freigeben, `userdata` und Ereignisse leeren, `ClearAllPoints`, `Hide`, `SetParent(UIParent)`, zurück in den Vorrat. `AceGUI:Create` (`:138-160`): aus dem Vorrat, `OnAcquire`.
+- `OnAcquire`/`OnRelease` der Widgets setzen nur Zustand: Frame Eltern, Strata, Ebene 100, Titel, Status (`widgets/AceGUIContainer-Frame.lua:79-93`); Heading, Button, InlineGroup, TabGroup, ScrollFrame entsprechend Text, Größe, Reiter, Rollstand. Alpha, Texturfarben, Backdrop-Farben (nur im Konstruktor gesetzt) und Schriften fasst dort nichts an.
+- Frame-Widget: Rahmen mit `BackdropTemplate`, Titelkasten aus drei Texturen des Rahmens, Schließen-Knopf und Statusfläche als namenlose Kinder mit `.obj == widget` (`AceGUIContainer-Frame.lua`, Konstruktor), Felder `titletext`, `statustext`, `sizer_se`, `content`.
+- TabGroup: `border` (BackdropTemplate), `tabs[]` mit `.Left/.Middle/.Right` und `.LeftDisabled/…`, Auswahl in `tab.selected`; der gewählte Reiter wird deaktiviert und bekommt bei jeder Wahl `SetDisabledFontObject(GameFontHighlightSmall)` (`AceGUIContainer-TabGroup.lua:114-131`, `:178-179`).
+- TreeGroup: `treeframe`, `border`, `scrollbar`, `buttons[]`; `UpdateButton` setzt die Schriftobjekte jeder Zeile bei jedem Auffrischen (`AceGUIContainer-TreeGroup.lua:104-108`).
+- Blizzards `Backdrop.lua`: `SetBackdropColor`/`SetBackdropBorderColor` setzen die Farben der Teile; eine Größenänderung rechnet nur Texturkoordinaten neu.
+
+**Offen / im Spiel prüfen** (Annahmen)
+1. Schalter „Questie: Journey“ unter Skins → Addons; kein Lua-Fehler beim Login und beim ersten Öffnen (Minimap-Knopf, `/questie journey`, Reiter im Einstellungsfenster). Annahme: `Skin.Await` findet die Variable `QuestieJourneyFrame` (eine Tabelle, kein Rahmen) spätestens eine Sekunde nach dem Betreten der Welt oder nach dem ersten Klick.
+2. Karte statt Dialograhmen, kein Titelkasten. Annahme: Die Backdrop-Teile und die Titeltexturen sind Regionen des Rahmens (`GetRegions`) und bleiben mit Alpha 0 unsichtbar, auch nach Größenänderung am Anfasser. Fehlerbild: alter Rahmen scheint durch.
+3. Annahme Rahmenebene: Der Kartenrahmen (Kind des Fensters, Ebene 99 unter 100) liegt unter Reitern und Inhalt; Ziehen am Titel und Größe ändern gehen wie vorher. Titel in Anton sitzt im Kopfband (AceGUI setzt ihn 2 px unter die Oberkante); überdeckt der Knopf „Questie Options“ das Band sauber?
+4. Annahme Backdrop: `SetBackdropColor(0,0,0,0)` und `SetBackdropBorderColor(0,0,0,0)` an Statusfläche, TabGroup-, Tree- und InlineGroup-Rand bleiben bis zum Zurücknehmen; `GetBackdropColor`/`GetBackdropBorderColor` liefern die alten Werte zum Zurücksetzen.
+5. Reiter: helle Platte nur auf dem gewählten, kein Gelb; Text gut lesbar (gewählt hell, andere gedämpft, unter dem Zeiger Textfarbe); die Platte folgt beim Klick ohne sichtbaren Frame in AceGUIs Bild. Passt die Platte zur Reiterform (AceGUI versetzt gewählte Reiter um wenige Pixel)?
+6. Alle vier Reiter (Verlauf, Quests nach Zone, nach Fraktion, Suche): Überschriften in Anton und hell, Mulden für Baum und Seite, Knöpfe ruhig, Suchfeld als Feld. Fraktions-Reiter (Aufbau über mehrere Frames) und Suche mit Enter: innerhalb einer Viertelsekunde nachgezogen.
+7. Baumzeilen: erste Ebene in Textfarbe statt Gold. Annahme: `GetNormalFontObject() == GameFontNormal` erkennt sie; bleibt die Hervorhebung der gewählten Zeile sichtbar?
+8. Questies farbige Texte (Questnamen nach Stufe, Verlaufszeilen), Kontrollkästchen und Dropdowns in den Reitern unverändert und bedienbar.
+9. **Zurücknehmen, der wichtigste Punkt:** Journey öffnen, alle Reiter einmal anklicken, schließen. Danach ein AceGUI-Fenster eines anderen Addons öffnen (WeakAuras-Optionen, Details-Optionen über AceConfig, `/ace3`, Questies Notiz-Fenster): keine BoroUI-Platten, keine fehlende Knopf- oder Reiterkunst, keine Anton-Überschriften, keine verschwundenen Rahmen. Dasselbe, während Journey offen ist. Annahmen: `GetAlpha`, `GetVertexColor`, `IsDesaturated`, `GetFontObject`, `GetTextColor`, `Get…FontObject` liefern die Werte, mit denen sich AceGUIs Bild genau wiederherstellen lässt; `SetFontObject` am Schriftzug stellt Schrift und Farbe des Objekts wieder her.
+10. Bekannte Lücke: Gibt Questie ein Widget ohne Mausklick frei (Suche mit Enter) und nimmt ein anderes Addon es in derselben Viertelsekunde, trägt es so lange BoroUIs Bild. Tritt das je sichtbar auf?
+11. Andere AceGUI-Fassung (z. B. mit ElvUI, WeakAuras geladen): Reiter und Rahmen haben dieselben Felder? Fehlende Felder lässt der Durchlauf aus (kein Fehler), das Bild wäre dann unvollständig.
+12. Esc schließt das Fenster wie vorher (Questie trägt die Variable in `UISpecialFrames` ein); BoroUIs Kindrahmen stört das nicht.
+13. `/boro perf` bei offenem Fenster mit langer Suchliste: der Durchlauf über den Widget-Baum viermal je Sekunde fällt nicht auf (sonst Abstand erhöhen).
