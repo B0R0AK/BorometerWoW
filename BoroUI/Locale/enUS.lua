@@ -2746,3 +2746,5 @@ T["Details-Profil: im Kampf nicht möglich, bitte danach noch einmal."] = "Detai
 T["Details-Profil „BoroUI“ gibt es schon; nichts geändert."] = "The Details profile \"BoroUI\" exists already; nothing changed."
 T["Details-Profil ließ sich nicht anlegen."] = "The Details profile could not be created."
 T["Details-Profil „BoroUI“ angelegt; Details zeigt es jetzt. Dein vorheriges Profil bleibt in Details unter Optionen, Profile."] = "Details profile \"BoroUI\" created; Details shows it now. Your previous profile stays in Details under Options, Profiles."
+T["Better Timeline"] = "Better Timeline"
+T["Das Einstellungsfenster von Better Timeline (AbilityTimeline)"] = "The options window of Better Timeline (AbilityTimeline)"
