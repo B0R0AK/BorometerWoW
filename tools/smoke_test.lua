@@ -9511,6 +9511,64 @@ test("meter layout: a layout of one's own from the active preset, as Blizzard's 
     meterLayoutsDone()
 end)
 
+-- Pages of the group "Grundlagen" (redesign 02.12.2026) ---------------------------------------
+-- The card heads of a page that are shown (in the area open now).
+local function shownHeads(f)
+    local out = {}
+    for _, sec in ipairs(f.sections) do
+        if sec.head and sec.visible then out[sec.head.text] = sec end
+    end
+    return out
+end
+
+test("Allgemein: cards by the thing set, reload only after a change of language, quick picks for pixel perfect", function()
+    local St, P, L = ns.Settings, ns.GeneralPage, ns.L
+    St:Open("general")
+    local f = St.Page("general")
+    assert(not f.switch and not f.chips and #f.tiles == 0, "no switch, no tiles, no areas: nothing to act on in the head")
+    local heads = shownHeads(f)
+    for _, t in ipairs({ "Sprache", "Skalierung der Oberfläche", "Größe der BoroUI-Fenster" }) do
+        assert(heads[L(t)], "card " .. t)
+    end
+    insideCards(f, "general")
+    -- The language: the hot reload button shows only while a change waits.
+    local g = ns.Config:Get("general")
+    local was = g.language
+    assert(not P.reloadLang:IsShown() and P.reloadLang.hot, "no reload while nothing changed; it is the hot one")
+    local langRow = control(f, nil, L("Texte von BoroUI"))
+    local function langItem()
+        for _, it in ipairs(f.items) do if it.obj == langRow then return it end end
+    end
+    assert(langRow and choose(langRow, was == "de" and "en" or "de"), "language picked")
+    assert(P.reloadLang:IsShown(), "reload shows after the change")
+    assert(langItem().x + langRow:GetWidth() + 12 + P.reloadLang:GetWidth() <= f.inner, "reload button inside the card")
+    choose(langRow, was)
+    assert(g.language == was and not P.reloadLang:IsShown(), "back: no reload")
+    -- Quick picks: pixel perfect sets the fixed scale; "twice" only where it fits under 1.
+    local u = ns.Config:Get("uiscale")
+    local mode, value = u.mode, u.value
+    local h0 = S.screenHeight
+    S.screenHeight = 2160
+    f:Refresh()
+    assert(P.quick.one:IsShown() and P.quick.two:IsShown(), "4K: both picks")
+    P.quick.two.scripts.OnClick(P.quick.two)
+    assert(u.mode == "fixed" and math.abs(u.value - 768 / 2160 * 2) < 1e-6, "twice pixel perfect")
+    S.screenHeight = 1080
+    f:Refresh()
+    assert(P.quick.one:IsShown() and not P.quick.two:IsShown(), "1080p: twice would pass 1")
+    P.quick.one.scripts.OnClick(P.quick.one)
+    assert(math.abs(u.value - 768 / 1080) < 1e-6, "pixel perfect")
+    assert(P.now.text:find("BoroUI"), "the state line names who decides")
+    S.screenHeight = h0
+    u.mode, u.value = mode, value
+    -- The search finds a row and opens its card.
+    local hit = hitOn("general", L("Schnell wählen"))
+    assert(hit, "search finds the quick picks")
+    St:GoTo(hit)
+    assert(hit.obj:IsShown(), "shown after the search")
+    BorometerSettings:Hide()
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

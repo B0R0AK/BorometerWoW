@@ -338,74 +338,6 @@ Settings.Sheet = sheet
 
 local CONTENT_W = W - RAIL - GAP - PAD * 2 - 14
 
--- The general page: language, interface scale, size of BoroUI's windows.
-local function buildGeneral()
-    local s, f = sheet(CONTENT_W)
-    local UI = ns.UI
-    s.section("Sprache", "Wirkt nach dem Neuladen")
-    local startLang = ns.Config:Get("general").language
-    local langNote
-    local langChoice = s.row("Sprache", UI.Choice(f, { { "auto", "Automatisch" }, { "de", "Deutsch" }, { "en", "English" } },
-        cfgGet("general", "language"), cfgSet("general", "language"), function()
-            s.refresh()
-            if langNote then langNote:SetShown(ns.Config:Get("general").language ~= startLang) end
-        end))
-    -- The reload button sits beside the choice, so the card has no empty row for it (tested
-    -- 01.12.2026: a gap under the language while the button was hidden).
-    local reloadLang = ns.UI.Button(langChoice, "Neu laden", 120, ReloadUI)
-    reloadLang:SetHot(true)
-    reloadLang:SetPoint("LEFT", langChoice, "RIGHT", 12, 0)
-    langNote = reloadLang
-    langNote:SetShown(false)
-
-    -- One scale (wish 01.12.2026: "einfach eine allgemeine Skalierungsoption", not three modes):
-    -- the value is set straight on the interface, also below Blizzard's 0.64; "Blizzard" in the
-    -- button gives the scale back to Blizzard's slider.
-    s.section("Oberfläche", "Skalierung der ganzen Benutzeroberfläche")
-    local function applyScale()
-        if not ns.UIScale then return end
-        if ns.Config:Get("uiscale").mode == "off" then ns.UIScale:Release() else ns.UIScale:Apply() end
-    end
-    s.row("Skalierung", UI.Stepper(f, function()
-        local o = ns.Config:Get("uiscale")
-        if o.mode == "fixed" then return o.value end
-        return math.floor(UIParent:GetScale() * 100 + 0.5) / 100
-    end, function(v)
-        local o = ns.Config:Get("uiscale")
-        o.value, o.mode = v, "fixed"
-    end, 0.3, 1, 0.01, function(v) return ("%.2f"):format(v) end, function()
-        s.refresh()
-        applyScale()
-    end, { edit = true }))
-    s.button("Blizzards Regler verwenden", 220, function()
-        ns.Config:Get("uiscale").mode = "off"
-        applyScale()
-        s.refresh()
-    end, 170)
-    s.skip(34)
-    local now = s.note("")
-    local info = s.note("")
-    local refresh1 = s.refresh
-    function s.refresh()
-        refresh1()
-        local blizz = GetCVar("useUiScale") == "1" and tonumber(GetCVar("uiscale")) or nil
-        local mode = ns.Config:Get("uiscale").mode
-        now:SetText(mode == "off" and L("Jetzt bestimmt Blizzards Regler: %s"):format(blizz and ("%.2f"):format(blizz)
-            or L("aus (automatisch)")) or L("Jetzt bestimmt BoroUI: %.2f"):format(UIParent:GetScale()))
-        local pp = ns.UIScale and ns.UIScale.PixelPerfect and ns.UIScale.PixelPerfect()
-        info:SetText(pp and L("Linien sind immer ein Bildschirmpixel breit. Pixelgenau auf deinem Bildschirm: %.2f, doppelt: %.2f")
-            :format(pp, pp * 2) or "")
-    end
-
-    s.section("Größe der BoroUI-Fenster", "Minimap, Damage Meter, Einheitenfenster, Buffs und Leisten: im Edit Mode")
-    local function sizes() if ns.UIScale then ns.UIScale:ApplyElements() end end
-    for _, e in ipairs({ { "settings", "Einstellungen" }, { "tray", "Addon-Tasche" } }) do
-        s.row(e[2], UI.Stepper(f, cfgGet("elementScale", e[1]), cfgSet("elementScale", e[1]), 0.5, 2, 0.05, pct,
-            sizes))
-    end
-    return s.finish()
-end
-
 -- Tools (menu overhaul 01.12.2026: before, all of it sat on "Allgemein"): moving BoroUI's frames,
 -- dragging Blizzard's windows, spell IDs and the commands.
 local function buildTools()
@@ -756,7 +688,9 @@ end
 -- the module dialogs open.
 PAGES = {
     { header = "Grundlagen", icon = "gear" },
-    { "general", "Allgemein", "Sprache, Skalierung, Größe der BoroUI-Fenster", buildGeneral },
+    -- General (redesign 02.12.2026): Options/GeneralPage.lua.
+    { "general", "Allgemein", "Sprache, Skalierung, Größe der BoroUI-Fenster",
+        function() return ns.GeneralPage and ns.GeneralPage.Build() end },
     { "look", "Aussehen", "Schrift, Kontur, Akzentfarbe, Flächen (nach dem Neuladen)", buildLook },
     { "profiles", "Profile", "Profil je Charakter, kopieren, Import und Export", buildProfiles },
     { "modules", "Module", "Teile von BoroUI an- und ausschalten", buildModules },
