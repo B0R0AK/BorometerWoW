@@ -11,6 +11,10 @@ local L = ns.L
 --     the other elements, within SNAP pixels. Shift while releasing: no snapping.
 --   * Right click on an overlay opens the element's settings page.
 --   * Overlays: a dark glass with a hairline, the name in a small head; gold under the pointer.
+-- Like Blizzard's Edit Mode (02.12.2026): a left click without dragging selects an element (gold
+-- ring) and opens its quick settings beside it; a click into the void, on one of Blizzard's Edit
+-- Mode systems or Escape drops the selection. Places per Edit Mode layout: Core/MoverLayouts.lua;
+-- snapping and its guide lines: Core/MoverSnap.lua.
 local Mover = {}
 ns.Mover = Mover
 
@@ -199,14 +203,55 @@ local function pixel()
 end
 Mover.Pixel = pixel
 
-local function changed() if Mover.onChange then Mover.onChange() end end
+-- After every change of the selection or of a place: the designer line (Hub.lua) and the quick
+-- settings, which stay beside their element.
+local function changed()
+    if Mover.onChange then Mover.onChange() end
+    if ns.QuickSettings then ns.QuickSettings.Follow() end
+end
 
+-- Selects an element (nil: none). Open quick settings never show another element than the
+-- selected one: they move over, and close with the selection.
 function Mover.Select(o)
     local old = selected
     selected = o
     if old and old ~= o and old.hot then old.hot(false) end
     if o and o.hot then o.hot(true) end
+    local Q = ns.QuickSettings
+    if Q and Q.IsOpen() then
+        if not o then Q.Close() elseif Q.Current() ~= o then Q.Open(o) end
+    end
     changed()
+end
+function Mover.SelectedOverlay() return selected end
+
+-- A click that lands on nothing of the interface (the world), or on one of Blizzard's Edit Mode
+-- systems, drops the selection, as Blizzard's own selection does. Windows, menus and BoroUI's
+-- bars keep it. Blizzard's frames are only read (the fields system and Selection of a system
+-- frame); forbidden frames (nameplates) count as the world.
+function Mover.IsVoid(focus)
+    if focus == nil or focus == rawget(_G, "WorldFrame") or focus == UIParent then return true end
+    local f = focus
+    for _ = 1, 3 do
+        if type(f) ~= "table" then return false end
+        if type(f.IsForbidden) == "function" and f:IsForbidden() then return true end
+        if rawget(f, "system") ~= nil and rawget(f, "Selection") ~= nil then return true end
+        f = type(f.GetParent) == "function" and f:GetParent() or nil
+    end
+    return false
+end
+local function onGlobalMouseDown()
+    if not selected then return end
+    local focus
+    if GetMouseFoci then
+        local foci = GetMouseFoci()
+        focus = type(foci) == "table" and foci[1] or nil
+    elseif GetMouseFocus then
+        focus = GetMouseFocus()
+    else
+        return
+    end
+    if Mover.IsVoid(focus) then Mover.Select(nil) end
 end
 
 -- The selected element for the designer line: label, centre offset from the screen centre in
@@ -310,8 +355,13 @@ local function keyCatcher()
         if a then
             local n = IsShiftKeyDown() and 10 or 1
             used = Mover.Nudge(a[1] * n, a[2] * n)
+        elseif key == "ESCAPE" and selected then
+            -- Escape drops the selection first (and closes its quick settings); the next one
+            -- reaches the game and closes the move mode as before.
+            Mover.Select(nil)
+            used = true
         end
-        -- Other keys (and arrows without a selection) go on to the game.
+        -- Other keys (and arrows or Escape without a selection) go on to the game.
         if not InCombatLockdown() then self:SetPropagateKeyboardInput(not used) end
     end)
     return keys
@@ -350,14 +400,17 @@ local function createOverlay(entry)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(L(entry.label))
         GameTooltip:AddLine(L("Ziehen: verschieben (Umschalt: ohne Einrasten)"), 1, 1, 1)
-        GameTooltip:AddLine(L("Anklicken, dann Pfeiltasten: 1 Pixel (Umschalt: 10)"), 1, 1, 1)
-        GameTooltip:AddLine(L("Rechtsklick: Einstellungen"), 1, 1, 1)
+        GameTooltip:AddLine(L("Klick: auswählen, Einstellungen daneben"), 1, 1, 1)
+        GameTooltip:AddLine(L("Pfeiltasten: 1 Pixel (Umschalt: 10), Esc: Auswahl aufheben"), 1, 1, 1)
         GameTooltip:Show()
     end)
     o:SetScript("OnLeave", function() hot(false) GameTooltip:Hide() end)
     o.hot = hot
+    -- A press that becomes a drag is no click: OnMouseUp follows a drag too.
+    o:SetScript("OnMouseDown", function(self) self.dragged = false end)
     o:SetScript("OnDragStart", function(self)
         GameTooltip:Hide()
+        self.dragged = true
         Mover.Select(self)
         self:StartMoving()
         -- The element follows the overlay while dragging.
@@ -381,20 +434,23 @@ local function createOverlay(entry)
         changed()
     end)
     o:SetScript("OnMouseUp", function(self, button)
-        if button == "LeftButton" then Mover.Select(self) end
-        if button == "RightButton" then
-            Mover.Select(self)
-            -- A small window with the element's values beside it (QuickSettings.lua); the whole
-            -- settings page is one click further ("Alle Einstellungen").
-            if ns.QuickSettings then
-                ns.QuickSettings.Open(self)
-            else
-                local key = pageOf(entry.id)
-                if key and ns.Settings then
-                    if ns.Hub then ns.Hub.returnToSettings = false end
-                    Mover:SetUnlocked(false)
-                    ns.Settings:Open(key)
-                end
+        if button == "LeftButton" and self.dragged then
+            self.dragged = false
+            return
+        end
+        if button ~= "LeftButton" and button ~= "RightButton" then return end
+        -- Left click (and the right click as before): the element is selected and a small window
+        -- with its values opens beside it (QuickSettings.lua), like Blizzard's dialog beside a
+        -- selected system; the whole settings page is one click further ("Alle Einstellungen").
+        Mover.Select(self)
+        if ns.QuickSettings then
+            ns.QuickSettings.Open(self)
+        elseif button == "RightButton" then
+            local key = pageOf(entry.id)
+            if key and ns.Settings then
+                if ns.Hub then ns.Hub.returnToSettings = false end
+                Mover:SetUnlocked(false)
+                ns.Settings:Open(key)
             end
         end
     end)
@@ -410,9 +466,15 @@ function Mover:SetUnlocked(state)
     overlays = overlays or {}
     local k = keyCatcher()
     k:EnableKeyboard(state and true or false)
-    if state then k:Show() else
+    if state then
+        k:Show()
+        ns.Events:Register("GLOBAL_MOUSE_DOWN", keys, onGlobalMouseDown)
+    else
         k:Hide()
+        ns.Events:Unregister("GLOBAL_MOUSE_DOWN", keys)
+        local old = selected
         selected = nil
+        if old and old.hot then old.hot(false) end
         if ns.QuickSettings then ns.QuickSettings.Close() end
     end
     Mover.UpdateGrid()
@@ -477,7 +539,10 @@ function Mover:ResetOne(id)
     ns.Config:Get("movers")[id] = nil
     ns.Combat:Defer(apply, entry)
     if unlocked and overlays and overlays[id] then
-        C_Timer.After(0, function() place(overlays[id], entry) end)
+        C_Timer.After(0, function()
+            place(overlays[id], entry)
+            changed()
+        end)
     end
     changed()
 end
@@ -531,6 +596,7 @@ ns.Events:Register("PLAYER_LOGIN", edit, function()
 end)
 
 function Mover._overlay(id) return overlays and overlays[id] end  -- tests
+function Mover._keys() return keys end                              -- tests
 
 function Mover:IsUnlocked()
     return unlocked

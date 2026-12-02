@@ -1611,3 +1611,5 @@ T["BoroUI merkt die Plätze für jedes Layout von Blizzards Edit Mode einzeln un
 T["Beim Umschalten geht nichts verloren."] = "Switching loses nothing."
 T["Klick auf einen Rahmen wählt ihn aus und öffnet seine Einstellungen daneben."] = "A click on a frame selects it and opens its settings beside it."
 T["Ziehen verschiebt, Klick öffnet die Einstellungen"] = "Drag to move, click for settings"
+T["Klick: auswählen, Einstellungen daneben"] = "Click: select, settings beside it"
+T["Pfeiltasten: 1 Pixel (Umschalt: 10), Esc: Auswahl aufheben"] = "Arrow keys: 1 pixel (Shift: 10), Esc: clear the selection"

@@ -6441,6 +6441,162 @@ test("mover layouts: the switch on the tools page and in the bars; export and co
     done()
 end)
 
+-- Move mode like Edit Mode: selection and quick settings (Core/Mover.lua, QuickSettings.lua) ------
+test("move mode: a left click selects and opens the quick settings, a drag does not, Escape and a click into the void drop it", function()
+    local Mover, Q, C = ns.Mover, ns.QuickSettings, ns.Theme.color
+    Mover:SetUnlocked(true)
+    local o, o2 = Mover._overlay("XPBar"), Mover._overlay("QuestTracker")
+    assert(o and o2, "two handles")
+    local function click(h, button)
+        h:GetScript("OnMouseDown")(h, button or "LeftButton")
+        h:GetScript("OnMouseUp")(h, button or "LeftButton")
+    end
+    local function drag(h)
+        h:GetScript("OnMouseDown")(h, "LeftButton")
+        h:GetScript("OnDragStart")(h)
+        h:GetScript("OnDragStop")(h)
+        h:GetScript("OnMouseUp")(h, "LeftButton")
+    end
+    assert(Mover.SelectedOverlay() == nil and not Q.IsOpen(), "nothing selected at first")
+    click(o)
+    assert(Mover.SelectedOverlay() == o, "left click selects")
+    assert(Q.IsOpen() and Q.Current() == o, "and opens its quick settings beside it")
+    assert(C.lite[1] ~= C.text[1] and C.lite[1] ~= C.inkHi[1], "the selection's ink differs from rest and hover")
+    assert(o.tagLabel.tc[1] == C.lite[1], "the selection is marked")
+    assert(o2.tagLabel.tc == nil or o2.tagLabel.tc[1] ~= C.lite[1], "only the selection")
+    assert(BorometerQuickSettings.points[1][2] == o, "the window stands at the element")
+    -- A drag selects and moves, it opens nothing; open settings move over to the dragged element.
+    drag(o2)
+    assert(Mover.SelectedOverlay() == o2 and Q.Current() == o2, "open settings never show another element")
+    assert(o.tagLabel.tc[1] ~= C.lite[1], "the old selection lost its mark")
+    Q.Close()
+    drag(o)
+    assert(Mover.SelectedOverlay() == o and not Q.IsOpen(), "a drag alone opens nothing")
+    click(o)
+    assert(Q.IsOpen(), "the click after a drag counts again")
+    -- Right click stays a shortcut.
+    Q.Close()
+    click(o2, "RightButton")
+    assert(Mover.SelectedOverlay() == o2 and Q.Current() == o2, "right click as before")
+    -- Arrow keys move the selected element; Escape drops the selection, the next Escape goes on.
+    local keys = Mover._keys()
+    local propagated
+    function keys:SetPropagateKeyboardInput(v) propagated = v end
+    function o2:GetCenter() return 500, 300 end
+    local oldUC = UIParent.GetCenter
+    function UIParent:GetCenter() return 400, 300 end
+    keys:GetScript("OnKeyDown")(keys, "LEFT")
+    assert(propagated == false and ns.Config:Get("movers").QuestTracker, "arrow moved the selected element")
+    keys:GetScript("OnKeyDown")(keys, "ESCAPE")
+    assert(propagated == false and Mover.SelectedOverlay() == nil and not Q.IsOpen(), "Escape drops selection and window")
+    assert(o2.tagLabel.tc[1] ~= C.lite[1])
+    keys:GetScript("OnKeyDown")(keys, "ESCAPE")
+    assert(propagated == true, "Escape without a selection reaches the game")
+    keys:GetScript("OnKeyDown")(keys, "LEFT")
+    assert(propagated == true, "arrows without a selection too")
+    o2.GetCenter, keys.SetPropagateKeyboardInput = nil, nil
+    UIParent.GetCenter = oldUC
+    ns.Config:Get("movers").QuestTracker = nil
+    -- Clicks elsewhere.
+    local focus
+    local oldFoci = GetMouseFoci
+    GetMouseFoci = function() return { focus } end
+    WorldFrame = WorldFrame or CreateFrame("Frame", "WorldFrame")
+    click(o)
+    focus = BorometerQuickSettings
+    S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+    assert(Mover.SelectedOverlay() == o and Q.IsOpen(), "a click in the window keeps the selection")
+    local menu = CreateFrame("Frame", nil, UIParent)
+    focus = menu
+    S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+    assert(Mover.SelectedOverlay() == o, "so does a click on another window or menu")
+    focus = WorldFrame
+    S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+    assert(Mover.SelectedOverlay() == nil and not Q.IsOpen(), "a click into the world drops it")
+    click(o)
+    focus = nil
+    S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+    assert(Mover.SelectedOverlay() == nil, "no focus at all counts as the void")
+    -- One of Blizzard's Edit Mode systems picked instead: only read, never written.
+    local system = CreateFrame("Frame", nil, UIParent)
+    system.system, system.Selection = 3, CreateFrame("Frame", nil, system)
+    local writes = 0
+    setmetatable(system.Selection, { __index = getmetatable(system.Selection).__index, __newindex = function() writes = writes + 1 end })
+    click(o)
+    focus = system.Selection
+    S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+    assert(Mover.SelectedOverlay() == nil and writes == 0, "Blizzard's system selected: ours dropped, nothing written")
+    assert(Mover.IsVoid(UIParent) and not Mover.IsVoid(o), "IsVoid")
+    local forbidden = CreateFrame("Frame")
+    function forbidden:IsForbidden() return true end
+    function forbidden:GetParent() error("forbidden frame used") end
+    assert(Mover.IsVoid(forbidden), "forbidden frames count as the world and are not used")
+    -- Leaving the move mode drops everything and stops listening.
+    click(o)
+    Mover:SetUnlocked(false)
+    assert(Mover.SelectedOverlay() == nil and not Q.IsOpen() and o.tagLabel.tc[1] ~= C.lite[1], "closed with the move mode")
+    local calls = 0
+    GetMouseFoci = function() calls = calls + 1 return {} end
+    S.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+    assert(calls == 0, "no listening outside the move mode")
+    GetMouseFoci = oldFoci
+end)
+
+test("quick settings: stay on the screen, change sides at an edge and follow the element", function()
+    local Mover, Q = ns.Mover, ns.QuickSettings
+    -- Q.Beside(left, right, top, width, height, screenW, screenH)
+    local p, rel, x, y = Q.Beside(100, 300, 600, 300, 200, 1920, 1080)
+    assert(p == "TOPLEFT" and rel == "TOPRIGHT" and x == 8 and y == 0, "room on the right: right of the element")
+    p, rel, x, y = Q.Beside(1700, 1900, 600, 300, 200, 1920, 1080)
+    assert(p == "TOPRIGHT" and rel == "TOPLEFT" and x == -8 and y == 0, "at the right edge: left of it")
+    p, rel, x, y = Q.Beside(100, 300, 120, 300, 200, 1920, 1080)
+    assert(y == 80, "near the bottom: lifted so the whole window shows")
+    p, rel, x, y = Q.Beside(100, 300, 1100, 300, 200, 1920, 1080)
+    assert(y == -20, "above the top: pushed down")
+    p, rel, x, y = Q.Beside(100, 1900, 600, 300, 200, 1920, 1080)
+    assert(p == "TOPRIGHT" and rel == "TOPRIGHT" and x <= -8, "no room on either side: on the element, inside the screen")
+    p, rel, x, y = Q.Beside(-50, 1960, 600, 300, 200, 1920, 1080)
+    assert(1960 + x <= 1920, "an element past the edge: still inside the screen")
+
+    local uw, uh = UIParent.w, UIParent.h
+    UIParent.w, UIParent.h = 1920, 1080
+    Mover:SetUnlocked(true)
+    local o = Mover._overlay("XPBar")
+    local l = 100
+    function o:GetLeft() return l end
+    function o:GetRight() return l + 200 end
+    function o:GetTop() return 600 end
+    function o:GetBottom() return 580 end
+    function o:GetCenter() return l + 100, 590 end
+    local oldUC = UIParent.GetCenter
+    function UIParent:GetCenter() return 960, 540 end
+    o:GetScript("OnMouseDown")(o, "LeftButton")
+    o:GetScript("OnMouseUp")(o, "LeftButton")
+    local win = BorometerQuickSettings
+    assert(win.points[1][1] == "TOPLEFT" and win.points[1][2] == o and win.points[1][3] == "TOPRIGHT", "right of the element")
+    -- Nudged or dragged to the right edge: the window changes sides and stays with the element.
+    l = 1700
+    local before = ns.Config:Get("movers").XPBar
+    assert(Mover.Nudge(1, 0))
+    assert(win.points[1][1] == "TOPRIGHT" and win.points[1][3] == "TOPLEFT" and win.points[1][2] == o, "left of it at the edge")
+    local same = win.points
+    Mover.Nudge(0, 1)
+    assert(win.points == same, "unchanged side: no new anchoring")
+    l = 100
+    o:GetScript("OnMouseDown")(o, "LeftButton")
+    o:GetScript("OnDragStart")(o)
+    o:GetScript("OnDragStop")(o)
+    assert(win.points[1][1] == "TOPLEFT", "after a drag back to the right side")
+    assert(Q.IsOpen() and Q.Current() == o)
+    Q.Close()
+    Q.Follow()  -- closed: nothing to do
+    o.GetLeft, o.GetRight, o.GetTop, o.GetBottom, o.GetCenter = nil, nil, nil, nil, nil
+    UIParent.GetCenter = oldUC
+    ns.Config:Get("movers").XPBar = before
+    Mover:SetUnlocked(false)
+    UIParent.w, UIParent.h = uw, uh
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()

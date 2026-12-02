@@ -2,8 +2,10 @@ local _, ns = ...
 local L = ns.L
 
 -- Quick settings beside an element in the move mode (wish 01.12.2026: BoroUI's elements as
--- companions of Blizzard's Edit Mode; a right click opens a small window with the element's most
+-- companions of Blizzard's Edit Mode; a click opens a small window with the element's most
 -- important values right next to it, like Blizzard's own, instead of the whole settings window).
+-- Since 02.12.2026 it belongs to the selected element (Core/Mover.lua): it stays on the screen,
+-- changes sides near an edge and follows the element while it is dragged or nudged.
 -- Each element kind lists a few values; every window has "Alle Einstellungen" (the element's page)
 -- and "Position zurücksetzen". Changes apply at once.
 local Q = {}
@@ -202,12 +204,54 @@ end
 
 local win, body, title, built = nil, nil, nil, {}
 local current
+local anchor            -- the overlay the window stands beside
+local placedAs          -- last anchoring, so following an element sets points only on a change
+local GAP = 8
 
 local function close()
     if win then win:Hide() end
-    current = nil
+    current, anchor, placedAs = nil, nil, nil
 end
 Q.Close = close
+
+-- Where a window of w x h stands beside an element (left, right, top in UIParent units) on a
+-- screen of sw x sh: right of it, left when the right side has no room, on the element's right
+-- half when neither has; its top at the element's top, moved so the whole window is on screen.
+-- Returns point, relativePoint, x, y for SetPoint on the element.
+function Q.Beside(l, r, t, w, h, sw, sh)
+    local point, rel, x = "TOPLEFT", "TOPRIGHT", GAP
+    if r + GAP + w > sw then
+        if l - GAP - w >= 0 then
+            point, rel, x = "TOPRIGHT", "TOPLEFT", -GAP
+        else
+            point, rel, x = "TOPRIGHT", "TOPRIGHT", math.min(-GAP, sw - r - GAP)
+        end
+    end
+    local y = 0
+    if t > sh then y = sh - t end
+    if t + y - h < 0 then y = y + (h - (t + y)) end
+    return point, rel, x, y
+end
+
+local function stand()
+    local o = anchor
+    if not (win and o) then return end
+    local l, r, t = o:GetLeft(), o:GetRight(), o:GetTop()
+    local sw, sh = UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080
+    local point, rel, x, y = "TOPLEFT", "TOPRIGHT", GAP, 0
+    if l and r and t then point, rel, x, y = Q.Beside(l, r, t, win:GetWidth() or 300, win:GetHeight() or 100, sw, sh) end
+    local as = point .. rel .. math.floor(x + 0.5) .. ":" .. math.floor(y + 0.5)
+    if as == placedAs then return end
+    placedAs = as
+    win:ClearAllPoints()
+    win:SetPoint(point, o, rel, x, y)
+end
+
+-- The window keeps its place beside its element (after a drag, a nudge, a typed position).
+function Q.Follow()
+    if win and win:IsShown() and anchor then stand() end
+end
+function Q.Current() return anchor end
 
 local function build()
     local UI = ns.UI
@@ -253,7 +297,7 @@ local function build()
     win:Hide()
 end
 
--- Opens the quick window for an overlay's element, beside it (right, or left near the edge).
+-- Opens the quick window for an overlay's element, beside it (Q.Beside).
 function Q.Open(o)
     if not o or not o.entry then return end
     if not win then build() end
@@ -301,14 +345,8 @@ function Q.Open(o)
         if c.GetRight and c.GetWidth and c:GetObjectType() ~= "FontString" then w = math.max(w, 130 + (c:GetWidth() or 0) + 14) end
     end
     win:SetWidth(w)
-    win:ClearAllPoints()
-    local right = o:GetRight()
-    local sw = UIParent:GetWidth() or 1920
-    if right and right + w + 12 < sw then
-        win:SetPoint("TOPLEFT", o, "TOPRIGHT", 8, 0)
-    else
-        win:SetPoint("TOPRIGHT", o, "TOPLEFT", -8, 0)
-    end
+    anchor, placedAs = o, nil
+    stand()
     win:Show()
     win:Raise()
 end
