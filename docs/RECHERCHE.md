@@ -993,3 +993,22 @@ Belegt aus der öffentlichen Quelle von Details (`.refs/Details`, Commit vom 26.
 7. ForeverWisps Thema wechseln (auch „High contrast“): Ziel und Schritt kehren innerhalb von 0,1 s zu BoroUIs Farben zurück; der Pfeil nimmt die Farbe des Themas (gewollt).
 8. Pfeil ausgeblendet (Ziel erreicht, Gruppe, `/wisp hide`): BoroUIs Abgleich läuft nicht weiter (`/boro perf`, Eintrag Skins).
 9. Frame Stack bei Abweichung: `/fstack` über Pfeil und Text (stimmen die Anker von 1.22.1 in der Fassung des Nutzers?).
+
+## ForeverWisp: Leitfadenfenster (02.12.2026): belegt und im Spiel prüfen
+Belegt aus dem Paket 1.22.1 (nur gelesen; ForeverWisps Parser wurde nicht ausgeführt, der Test bildet das gelesene Format nach):
+- Fenster: `Viewer.lua:3414` (`ForeverWispFrame`), `3455` (`ForeverWispBrowser`), Grund `3423`/`3456` (`W.Fill`, erste Region), Neufärben des Grunds je Render `3059`, Titel `3437` und `88`/`2307–2312` (Schrift, Text, Platz je Render), Thema-Teile `Theme.lua:185–219`.
+- Zeilen gepoolt und je Render neu gesetzt: `ObjectiveRows.lua:212–294` (Zähler `T.success`/`T.text`), Gruppenzustände `Party.lua:143`, „This outing“ `Viewer.lua:2699`.
+- Formate: `CustomThemes.lua:4–9` (22 Schlüssel), `29–49` (Code), `Appearance.lua:13–52` (Einstellungen), `134–167` (FWAP3 schreiben und lesen), `168–200` (Vorschau, Anwenden, Undo).
+- Annahmen: `Texture:SetColorTexture` nimmt eine mit `SetAlpha(0)` gesetzte Alpha nicht zurück (sonst setzt der Abgleich sie alle 0,2 s neu; der Grund blitzte dann bei jedem Render kurz auf). ForeverWisp setzt die Alpha von Titel, Grund und Thema-Teilen nie selbst.
+Im Spiel prüfen:
+1. Login mit ForeverWisp: kein Lua-Fehler; Leitfadenfenster und Browser als BoroUI-Karte (runde Ecken, Lichtkante), kein grauer Grund darunter, auch nicht kurz beim Questfortschritt (Annahme oben).
+2. Titel in Anton an der Stelle von ForeverWisps Titel, kein Doppelbild; Kapitelwechsel, Fokusmodus („-“), Schrittvorschau, „Flight preview“: Titel folgt innerhalb von 0,2 s. Sitzt Anton senkrecht mittig, oder muss es 1 px tiefer?
+3. `/boro` › Fenster und Skins › Andere Addons › ForeverWisp: Knopf erzeugt den Text; in ForeverWisp unter Settings › Appearance & layout › Profiles einfügen, „Preview import“: Die Vorschau nennt nur „Theme“ und die Farben, keine Skalierung, Breite oder Schalter. „Apply“, dann „Undo“ dort.
+4. Mit dem Thema: Grund und Karten braun, Linien fein, Akzent hell-warm, „Ready to turn in“/erledigte Ziele grün, Achtung bernstein, Hauptknopf bernstein mit dunkler Schrift (lesbar?), Hover sichtbar, Auswahl im Browser erkennbar.
+5. ForeverWisps andere Themen bei eingeschaltetem Skin (Blizzard style, Alliance, Horde, Parchment): Band, Rand und Zierrahmen bleiben unsichtbar, die Karte bleibt ganz. Parchment mit dunkler Tinte auf BoroUIs dunkler Karte ist unlesbar: Hinweis an den Spieler nötig?
+6. „High contrast“ in ForeverWisp mit dem BoroUI-Thema: wie stark weicht es ab?
+7. BoroUIs Fenster-Deckkraft für „ForeverWisp“ wirkt; ForeverWisps „Background opacity“ wirkt nicht mehr (gewollt, der Grund ist unsichtbar).
+8. Fenster verstecken (`/wisp hide`, Kampf mit „hide in combat“): BoroUIs Abgleich läuft nicht (`/boro perf`, Eintrag Skins).
+9. Neuere ForeverWisp-Fassung: lehnt der Import mit „Incomplete export“ oder „Unknown or repeated appearance field“ ab, hat sich die Liste der Einstellungen geändert (`FT.FIELDS` nachziehen).
+10. Pfeil-Skin weiter in Ordnung (Abschnitt oben); mit dem BoroUI-Thema nimmt der Pfeil die Akzentfarbe.
+
