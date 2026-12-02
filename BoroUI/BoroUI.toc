@@ -52,7 +52,6 @@ Skins\ActionButton.lua
 Skins\ActionText.lua
 Skins\ActionBars.lua
 Skins\Auras.lua
-Skins\ForeverDungeonJournal.lua
 Skins\Questie.lua
 Skins\ForeverWisp.lua
 Skins\Legacy.lua
@@ -87,6 +86,7 @@ Skins\CharacterExtras.lua
 Skins\Inspect.lua
 Skins\Panels.lua
 Skins\Merchant.lua
+Skins\Trade.lua
 Skins\Trainer.lua
 Skins\Loot.lua
 Skins\LootRoll.lua
@@ -103,6 +103,7 @@ Skins\ProfessionsCrafting.lua
 Skins\Auctionator.lua
 Skins\Chattynator.lua
 Skins\Platynator.lua
+Skins\ForeverDungeonJournal.lua
 Skins\Statistics.lua
 Skins\CooldownManager.lua
 Skins\CooldownSettings.lua

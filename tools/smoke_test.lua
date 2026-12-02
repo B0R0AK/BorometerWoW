@@ -15621,6 +15621,107 @@ test("merchant skin: paints on show, on the window's events and after clicks; cl
     end)
 end)
 
+-- The trade window (Skins/Trade.lua, 02.12.2026) ----------------------------------------------------
+local tradeFx
+test("trade skin: one band with both names as column heads, quiet places, portrait and gold art gone, Trade hot; nothing written, no hook", function()
+    local TS, T, CS = ns.TradeSkin, ns.Theme, ns.CharacterSkin
+    local skin = ns.Skin._byName("TradeFrame")
+    assert(skin and skin.addon == "Blizzard_UIPanels_Game" and ns.Skin:IsEnabled("TradeFrame"), "registered, on by default")
+    assert(ns.SkinLabels.skins.TradeFrame[2] == "Händler & Post", "own switch on the skins page")
+    assert(not TS.IsOn(), "without Blizzard's window the skin stays out")
+    tradeFx = S.foreverTrade(npcMk)
+    local fx = tradeFx
+    withGlobals(fx.globals, function()
+        skin.fn()
+        assert(TS.IsOn(), "skin runs; the forbidden money input raised nothing")
+        assertCard(fx, "trade")
+        assert(bzW(fx.recipientBg).alpha == 0 and bzW(fx.recipientBorder).alpha == 0 and bzW(fx.recipientCorner).alpha == 0,
+            "the recipient's lighter half and its gold border are invisible: one title band")
+        assert(bzW(fx.portrait).alpha == 0 and bzW(fx.portraitFrame).alpha == 0, "partner portrait and its gold ring invisible")
+        -- The names as heads of the two columns.
+        local pn, rn = bzW(fx.playerName), bzW(fx.recipientName)
+        assert(pn.font[1] == T.bodyBold and rn.font[1] == T.bodyBold and pn.tc[1] == T.color.text[1], "names in semibold text ink")
+        assert(pn.points[1][1] == "LEFT" and pn.points[1][2] == fx.win and pn.points[1][4] == 14, "own name over the left column")
+        assert(rn.points[1][2] == fx.win and rn.points[1][4] == 182, "partner's name over the right column")
+        -- Places: a box on Blizzard's item frame, art off, quality colour and quality border Blizzard's.
+        for _, side in ipairs({ fx.player, fx.recipient }) do
+            for i, p in ipairs(side) do
+                local box = TS.Box(p.frame)
+                assert(box and box.owner == p.frame and box.fill.shown ~= false, "place " .. i .. ": a quiet box on the item frame")
+                assert(bzW(p.slot).alpha == 0 and bzW(p.nameFrame).alpha == 0, "place " .. i .. ": slot art and name box invisible")
+                assert(bzW(p.frame).points == nil and bzW(p.button).points == nil, "place " .. i .. ": never anchored by BoroUI")
+                assert(ns.Skin.slotPlates[p.button] and bzW(p.button.IconBorder).alpha == nil, "the button a dark square; Blizzard's quality border stays")
+                assert(bzW(p.name).font[1] == T.body and bzW(p.name).tc[2] == 1, "name in BoroUI's face, the quality colour is Blizzard's")
+                assert(bzW(p.button:GetHighlightTexture()).texture == T.bar, "the pointer as a soft wash instead of the yellow glow")
+                local g = bzW(p.glow)
+                assert(g.vcolor and g.vcolor[1] == T.color.amber[1] and g.alpha == nil, "the 'changed' glow stays, dimmed to amber")
+            end
+        end
+        assert(bzW(fx.player[7].enchantArt).alpha == 0, "the gold art of the 'not traded' place is invisible")
+        local e = bzW(fx.playerEnchant)
+        assert(e.font[1] == T.body and e.tc[1] == T.color.dimmer[1], "'Will not be traded' as a head in ash")
+        local lines = TS.Lines(fx.win)
+        local card = CS.Card(fx.win).frame
+        assert(lines.divider.parent == card and #lines.heads == 2 and lines.heads[2].parent == card,
+            "hairlines between the columns and under the heads, on BoroUI's card")
+        assert(lines.divider.vcolor[1] == T.color.hairStrong[1], "the divider is a hairline, not gold")
+        for name, q in pairs(fx.quiet) do
+            assert(bzW(q.edge).alpha == 0 and bzW(q.frame.NineSlice).alpha == 0, name .. " quiet")
+        end
+        -- Buttons.
+        assert(bzW(fx.trade.Left).alpha == 0 and fx.trade:GetNormalTexture() ~= nil and bzW(fx.trade:GetDisabledTexture()).alpha == 0,
+            "Trade is the hot button; gold only while Blizzard has it enabled")
+        assert(bzW(fx.trade).normalFont == T:FontObject("labelBold", "inkOnGold"), "dark ink on gold")
+        assert(fx.cancel:GetNormalTexture() == nil and bzW(fx.cancel).normalFont == T:FontObject("label", "text"), "Cancel stays quiet")
+        assert(bzW(fx.recipientMoney).alpha == nil and bzW(fx.recipientMoney).points == nil, "the partner's money display is untouched")
+        bzClean("trade skin")
+    end)
+end)
+
+test("trade skin: the accept state stays visible as a green veil that follows Blizzard's Show and Hide; money boxes only where usable", function()
+    local TS, T, PS = ns.TradeSkin, ns.Theme, ns.PanelSkin
+    local fx = tradeFx
+    withGlobals(fx.globals, function()
+        for name, h in pairs(fx.highlights) do
+            local v = TS.Veil(h.frame)
+            assert(v and v.frame.parent == h.frame, name .. ": the veil is BoroUI's child of Blizzard's highlight frame")
+            for _, art in ipairs(h.art) do assert(bzW(art).alpha == 0, name .. ": Blizzard's green art invisible") end
+            local c = v.plate.fill.gradient[3]
+            assert(c.g == T.color.pos[2] and c.a > 0.08 and c.a < 0.3, name .. ": a quiet green tint")
+            assert(v.plate.ring[1].vcolor[2] == T.color.pos[2] and v.plate.ring[1].shown ~= false, name .. ": a green edge that shows")
+            assert(v.plate.fill.shown ~= false and v.frame.shown ~= false, name .. ": never hidden by BoroUI")
+            assert(bzW(h.frame).alpha == nil and bzW(h.frame).shown == false, name .. ": Blizzard alone shows and hides the frame")
+        end
+        -- Blizzard accepts for the partner: it shows the frame; the veil is a child and comes with it.
+        local paints, paint = 0, TS.Paint
+        TS.Paint = function() paints = paints + 1 paint() end
+        npcShow(fx.win, true)
+        S.runTimers(true)
+        local before = paints
+        bzW(fx.highlights.TradeHighlightRecipient.frame).shown = true
+        S.fire("TRADE_ACCEPT_UPDATE", 0, 1)
+        S.runTimers(true)
+        assert(paints == before + 1, "painted once after the accept update")
+        local v = TS.Veil(fx.highlights.TradeHighlightRecipient.frame)
+        assert(v.plate.fill.shown ~= false and bzW(fx.highlights.TradeHighlightRecipient.frame).shown == true,
+            "the paint leaves the accept state as Blizzard set it")
+        -- The client hands out the three boxes as usable: they become BoroUI fields.
+        local box = bz("EditBox", { Left = bzTex(), Middle = bzTex(), Right = bzTex() })
+        local old = TradePlayerInputMoneyFrameGold
+        TradePlayerInputMoneyFrameGold = box
+        TS.Paint()
+        assert(bzW(box.Left).alpha == 0 and bzW(box).font[1] == T.body, "a usable money box gets BoroUI's field")
+        TradePlayerInputMoneyFrameGold = old
+        npcShow(fx.win, false)
+        TS.Paint = paint
+        assertSilent(function(count)
+            TS.Paint = function() count() paint() end
+            return function() TS.Paint = paint end
+        end, "trade skin")
+        bzClean("trade skin accept state")
+    end)
+end)
+
 local trainerFx
 test("trainer skin: card, quiet rows with the name measured in BoroUI's face, ash heads, hot Train button; nothing written, no hook", function()
     local TS, T = ns.TrainerSkin, ns.Theme

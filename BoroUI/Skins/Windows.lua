@@ -20,7 +20,7 @@ local WINDOWS = {
     -- GossipFrame has its own skin without hooks: Skins/Gossip.lua.
     { "QuestFrame", UIPANELS },
     { "QuestLogPopupDetailFrame", UIPANELS },
-    { "TradeFrame", UIPANELS },
+    -- TradeFrame has its own skin without hooks: Skins/Trade.lua.
     { "BankFrame", UIPANELS, { hide = { "Background" } } },
     { "DressUpFrame", UIPANELS },
     { "ItemTextFrame", UIPANELS },

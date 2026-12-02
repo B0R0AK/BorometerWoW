@@ -1801,6 +1801,83 @@ function S.foreverMerchant(mk)
     return fx
 end
 
+-- An object the client forbids (TradePlayerInputMoneyFrame): only IsForbidden answers, every
+-- other access raises as in the game.
+function S.forbiddenObject()
+    return setmetatable({}, { __index = function(_, k)
+        if k == "IsForbidden" then return function() return true end end
+        error("Attempt to access forbidden object from code tainted by an AddOn", 2)
+    end, __newindex = function() error("Attempt to access forbidden object from code tainted by an AddOn", 2) end })
+end
+
+-- The trade window (Mainline/TradeFrame.xml, which WoW Forever loads): seven places per side, the
+-- four accept highlights Blizzard shows and hides, the recipient's art, names, buttons and the
+-- forbidden money input.
+function S.foreverTrade(mk)
+    local k = npcKit(mk)
+    local fx = { globals = k.globals, kit = k, player = {}, recipient = {}, highlights = {}, quiet = {} }
+    local function place(name, enchant)
+        local slot, nameFrame = mk.tex(), k.g(name .. "NameFrame", mk.tex())
+        local label = k.g(name .. "Name", k.text("Linen Cloth", 0.12, 1, 0))  -- quality colour, Blizzard's
+        local glow = mk.tex()
+        local button = k.g(name .. "ItemButton", mk.button("ItemButton", { icon = mk.tex(), IconBorder = mk.tex(),
+            Alert = mk.frame("Frame", { LoopFlipbook = glow }) }, { "Normal", "Highlight" }))
+        local art = { slot, nameFrame, label }
+        local enchantArt
+        if enchant then
+            enchantArt = mk.tex()
+            art[#art + 1] = enchantArt
+        end
+        local f = k.g(name, mk.frame("Frame", { SlotTexture = slot }))
+        mk.art(f, art)
+        return { frame = f, slot = slot, nameFrame = nameFrame, name = label, button = button, glow = glow,
+            enchantArt = enchantArt }
+    end
+    for i = 1, 7 do
+        fx.player[i] = place("TradePlayerItem" .. i, i == 7)
+        fx.recipient[i] = place("TradeRecipientItem" .. i, i == 7)
+    end
+    for _, name in ipairs({ "TradeHighlightPlayer", "TradeHighlightRecipient", "TradeHighlightPlayerEnchant",
+        "TradeHighlightRecipientEnchant" }) do
+        local art = { mk.tex(), mk.tex(), mk.tex() }
+        local f = k.g(name, mk.frame("Frame"))
+        mk.art(f, art)
+        mk.w(f).shown = false
+        fx.highlights[name] = { frame = f, art = art }
+    end
+    for _, name in ipairs({ "TradePlayerItemsInset", "TradeRecipientItemsInset", "TradePlayerEnchantInset",
+        "TradeRecipientEnchantInset", "TradePlayerInputMoneyInset", "TradeRecipientMoneyInset", "TradeRecipientMoneyBg" }) do
+        local edge = mk.tex()
+        local f = k.g(name, mk.frame("Frame", { NineSlice = mk.frame("Frame"), Bg = mk.tex() }))
+        mk.art(f, { edge })
+        fx.quiet[name] = { frame = f, edge = edge }
+    end
+    fx.playerName = k.g("TradeFramePlayerNameText", k.text("Bor Oak", 1, 0.82, 0))
+    fx.recipientName = k.g("TradeFrameRecipientNameText", k.text("Yawan Bak", 1, 0.82, 0))
+    fx.playerEnchant = k.g("TradeFramePlayerEnchantText", k.text("Will not be traded"))
+    fx.recipientEnchant = k.g("TradeFrameRecipientEnchantText", k.text("Will not be traded"))
+    fx.moneyInput = k.g("TradePlayerInputMoneyFrame", S.forbiddenObject())
+    fx.moneyBoxes = {}
+    for _, coin in ipairs({ "Gold", "Silver", "Copper" }) do
+        fx.moneyBoxes[coin] = k.g("TradePlayerInputMoneyFrame" .. coin, S.forbiddenObject())
+    end
+    fx.recipientMoney = k.g("TradeRecipientMoneyFrame", mk.frame("Frame"))
+    fx.trade = k.panelButton("Trade")
+    k.g("TradeFrameTradeButton", fx.trade)
+    fx.cancel = k.g("TradeFrameCancelButton", (k.panelButton("Cancel")))
+    for _, b in ipairs({ fx.trade, fx.cancel }) do
+        local w = mk.w(b)
+        function w:SetNormalFontObject(o) self.normalFont = o end
+    end
+    fx.portrait, fx.portraitFrame = mk.tex(), mk.tex()
+    fx.overlay = mk.frame("Frame", { portrait = fx.portrait, portraitFrame = fx.portraitFrame })
+    fx.recipientBg, fx.recipientBorder, fx.recipientCorner = mk.tex(), mk.tex(), mk.tex()
+    fx.win, fx.art = k.window({ RecipientOverlay = fx.overlay }, { fx.recipientBg, fx.recipientBorder, fx.recipientCorner })
+    k.g("TradeFrame", fx.win)
+    fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
+    return fx
+end
+
 function S.foreverTrainer(mk)
     local k = npcKit(mk)
     local fx = { globals = k.globals, kit = k, rows = {} }
