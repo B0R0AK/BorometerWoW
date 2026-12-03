@@ -40,7 +40,7 @@ function CL.BuildBarCard(s, f, key, opts)
     -- Place, gap and width follow "zeigen" and the chosen place.
     local function shown() return cast()[k()] and true or false end
     s.needs(shown)
-    s.row("Lage", UI.Choice(f, CL.PLACE_CHOICES, function() return CL.PlaceChoice(k()) end,
+    s.row("Platz", UI.Choice(f, CL.PLACE_CHOICES, function() return CL.PlaceChoice(k()) end,
         function(v) CL.SetPlaceChoice(k(), v) end, ap))
     s.needs(function() return shown() and CL.PlaceChoice(k()) ~= "free" end)
     s.row("Abstand zum Fenster", UI.Stepper(f, function() return CL.Place(k()).gap end,
@@ -51,7 +51,7 @@ function CL.BuildBarCard(s, f, key, opts)
     s.needs(nil)
     s.action("Zauberleiste gestalten", 190, "Höhe, Symbol, Name, Restzeit, Funke und Latenz im Zauberleisten-Designer",
         function() if ns.CastDesigner then ns.CastDesigner.Open(k()) end end)
-    s.note("Eigenständig: die Leiste bekommt einen eigenen Platz im Verschiebemodus (Rechtsklick: Breite, Höhe, Lage). Umstellen wirkt sofort, im Kampf erst danach.")
+    s.note("Eigenständig: die Leiste bekommt einen eigenen Platz im Verschiebemodus (Rechtsklick: Breite, Höhe, Platz). Umstellen wirkt sofort, im Kampf erst danach.")
 end
 
 function CL.BuildSharedOptions(s, f)
@@ -65,7 +65,7 @@ function CL.BuildSharedOptions(s, f)
     s.action("Zauberleisten gestalten", 190, "Öffnet den Zauberleisten-Designer mit der Leiste des Spielers",
         function() if ns.CastDesigner then ns.CastDesigner.Open("player") end end)
     s.sub("Zauberleiste je Fenster")
-    s.note("Zeigen, Lage und Abstand stehen im Bereich des Fensters: Spieler, Ziel und Fokus, Begleiter, Boss.")
+    s.note("Zeigen, Platz und Abstand stehen im Bereich des Fensters: Spieler, Ziel und Fokus, Begleiter, Boss.")
 
     s.section("Farben der Zauberleisten", "Je Zustand; nur das Spiel kennt im Kampf den Zustand, die Farbe setzt es selbst")
     local function color(state)

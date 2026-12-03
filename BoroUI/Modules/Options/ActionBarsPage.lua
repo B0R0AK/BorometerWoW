@@ -99,7 +99,7 @@ local function textRows(s, f, key, apply)
     end
     local function set(field, v) ns.Config:Get("actionbars")[key .. (field == "font" and "Font" or "Edge")] = v or "all" end
     s.row("Größe", UI.Stepper(f, cfgGet("actionbars", key .. "Size"), cfgSet("actionbars", key .. "Size"), 7, 26, 0.5, pt, apply))
-    s.row("Ort", UI.Choice(f, ns.ActionTextSkin.PLACES, cfgGet("actionbars", key .. "Pos"), cfgSet("actionbars", key .. "Pos"), apply))
+    s.row("Platz", UI.Choice(f, ns.ActionTextSkin.PLACES, cfgGet("actionbars", key .. "Pos"), cfgSet("actionbars", key .. "Pos"), apply))
     s.row("Schrift", K.FontPicker(f, 220, get, set, apply))
     s.row("Kontur", K.OutlinePicker(f, 220, get, set, apply))
 end
@@ -117,8 +117,13 @@ function P.Build()
             set = function(v) ns.ModulesPage.SetFeature("ActionBars", v) end,
             hint = "Blizzards Knöpfe, Tasten und Seitenwechsel bleiben; BoroUI ordnet sie an. Ein- und Ausschalten wirkt nach /reload." },
         tiles = {
-            { "move", "Leisten verschieben", "Leisten, Haltungsleiste und Mikromenü an ihren Platz ziehen",
-                function() if ns.Hub then ns.Hub:ToggleMovers() end end },
+            -- The bar of the open area: the chosen bar, the special bar or the micro menu.
+            ns.BlizzardPage.MoveTile("Leisten verschieben", "Leisten, Haltungsleiste und Mikromenü an ihren Platz ziehen",
+                function()
+                    if P.area == "micro" then return "Holder_micromenu" end
+                    if P.area == "special" then return "ActionBar9" end
+                    return "ActionBar" .. (P.bar or 1)
+                end),
             -- Edit Mode through a secure tile.
             { "editmode", "Edit Mode öffnen", "Leisten 2–8 ein- und ausschalten; welche Leisten es gibt, bestimmt Blizzard",
                 function() Head.CloseSettings() end, macro = _G.SLASH_EDITMODE1 or "/editmode" },
@@ -174,7 +179,7 @@ function P.Build()
     s.check("Abklingzeit-Zahlen zeigen", cfgGet("actionbars", "showCooldown"), cfgSet("actionbars", "showCooldown"), text)
     textRows(s, f, "cd", text)
     s.note("Ob es die Zahlen gibt, stellt Blizzard ein (Optionen, Aktionsleisten, „Abklingzeit anzeigen“); "
-        .. "hier nur Schrift, Ort und ein Schalter zum Ausblenden.")
+        .. "hier nur Schrift, Platz und ein Schalter zum Ausblenden.")
 
     -- Leisten.
     s.area("bars", "Leisten")
@@ -192,13 +197,13 @@ function P.Build()
     s.section("Haltungsleiste", "Gestalten, Haltungen und Auren; Blizzard zeigt so viele Knöpfe, wie die Klasse hat")
     barRows(s, f, 9, 10)
     s.section("Begleiter- und Besitzleiste", "Im selben Bild wie die Knöpfe der Leisten")
-    s.note("Ort, Größe und Abstand dieser beiden Leisten stellt Blizzards Edit Mode ein.")
+    s.note("Platz, Größe und Abstand dieser beiden Leisten stellt Blizzards Edit Mode ein.")
     s.section("Extra-Aktionsknopf und Zonenfähigkeit", "Der große Knopf mancher Kämpfe und Gebiete (nur Retail)")
     s.check("Rahmenkunst um den Knopf zeigen", cfgGet("actionbars", "extraArt"), cfgSet("actionbars", "extraArt"), look)
 
     -- Mikromenü.
     s.area("micro", "Mikromenü", { free = true })
-    s.section("Mikromenü", "Ort und Größe: „Leisten verschieben“ oder die Seite „Blizzard-Rahmen“")
+    s.section("Mikromenü", "Platz und Größe: „Leisten verschieben“ oder die Seite „Blizzard-Rahmen“")
     local function micro() if ns.Skin.ApplyMicroMenu then ns.Skin.ApplyMicroMenu() end s.refresh() end
     s.row("Stil", UI.Choice(f, { { "buttons", "Kacheln" }, { "bar", "Leiste" }, { "icons", "Nur Symbole" } },
         cfgGet("micromenu", "style"), cfgSet("micromenu", "style"), micro))

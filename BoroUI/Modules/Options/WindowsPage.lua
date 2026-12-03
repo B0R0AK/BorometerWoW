@@ -2,12 +2,11 @@ local _, ns = ...
 local L = ns.L
 
 -- Settings page "Fenster": skins of Blizzard's and other addons' windows. Areas: Aussehen,
--- Blizzards Fenster, Andere Addons, Händler und Gespräch.
+-- Blizzards Fenster, Andere Addons. Merchants and gossip moved to the page "Komfort".
 local P = {}
 ns.WindowsPage = P
 
-P.AREAS = { { "look", "Aussehen" }, { "blizzard", "Blizzards Fenster" }, { "addons", "Andere Addons" },
-    { "npc", "Händler und Gespräch" } }
+P.AREAS = { { "look", "Aussehen" }, { "blizzard", "Blizzards Fenster" }, { "addons", "Andere Addons" } }
 P.area = "look"
 P.window = nil  -- the window shown in "Ein Fenster eigens"
 P.filter = ""    -- the filter of the skin lists (lower case)
@@ -24,7 +23,7 @@ local function lookArea(s, f)
     local UI, Skin = ns.UI, ns.Skin
     local function applyLook() Skin.ApplyAllLooks() s.refresh() end
 
-    s.section("Alle Fenster", "Fläche, Rand und Titel jedes Fensters mit BoroUI-Skin")
+    s.section("Alle Blizzard-Fenster", "Fläche, Rand und Titel jedes Fensters mit BoroUI-Skin")
     s.row("Deckkraft", UI.Stepper(f, cfgGet("skinLook", "alpha"), cfgSet("skinLook", "alpha"), 0.3, 1, 0.05, pct, applyLook))
     s.row("Rahmenfarbe", UI.Choice(f, BORDER, cfgGet("skinLook", "border"), cfgSet("skinLook", "border"), applyLook))
     s.row("Titelgröße", UI.Stepper(f, cfgGet("skinLook", "titleSize"), cfgSet("skinLook", "titleSize"), 12, 24, 0.5, pt,
@@ -69,7 +68,7 @@ local function lookArea(s, f)
     s.row("Deckkraft", UI.Stepper(f, get("alpha"), set("alpha"), 0.3, 1, 0.05, pct, applyLook))
     s.row("Rahmenfarbe", UI.Choice(f, BORDER, get("border"), set("border"), applyLook))
     s.row("Titelgröße", UI.Stepper(f, get("titleSize"), set("titleSize"), 12, 24, 0.5, pt, applyLook))
-    s.action("Eigene Werte löschen", 170, "Das Fenster folgt wieder „Alle Fenster“", function()
+    s.action("Eigene Werte löschen", 170, "Das Fenster folgt wieder „Alle Blizzard-Fenster“", function()
         local n = current()
         if n then ns.Config:Get("skinLook").per[n] = nil end
         applyLook()
@@ -82,7 +81,7 @@ local function lookArea(s, f)
         elseif own(false) then
             self:SetText(L("Dieses Fenster hat eigene Werte."))
         else
-            self:SetText(L("Dieses Fenster folgt „Alle Fenster“; eine Änderung hier gibt ihm eigene Werte."))
+            self:SetText(L("Dieses Fenster folgt „Alle Blizzard-Fenster“; eine Änderung hier gibt ihm eigene Werte."))
         end
     end
     s.watch(state)
@@ -362,9 +361,6 @@ function P.Build()
     s.area("look", "Aussehen")
     lookArea(s, f)
     skinAreas(s, f)
-    -- The helpers at merchants and NPCs have no module: free under the gate.
-    s.area("npc", "Händler und Gespräch", { free = true })
-    ns.NpcOptions.Build(s, f)
     local done = Head.Finish(s, f, P.area)
     -- The search and another area show the whole list again.
     local reveal, onArea = f.RevealObj, f.onArea

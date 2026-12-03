@@ -8,8 +8,6 @@ ns.Hub = Hub
 local Theme = ns.Theme
 local C = Theme.color
 
-local menu
-
 -- Blizzard decorations that can be hidden.
 ns.Config:Register("hide", { endCaps = false, bagBar = false })
 
@@ -67,63 +65,12 @@ function Hub:ApplyHidden()
     end)
 end
 
-local ENTRIES = {
-    { "Skins", "Fenster einzeln an- und ausschalten", function() ns.SkinsPanel:Toggle() end },
-    { "Damage Meter", "Farben, eigene Zeile, Schrift, Kopf", function() ns.MeterOptions:Toggle() end },
-    { "Minimap", "Form (Quadrat, 4:3, 16:9) und Knöpfe", function() ns.MinimapOptions:Toggle() end },
-    { "Erfahrungsbalken", "Größe, Text, Farbe, Teilstriche", function() ns.XPBarOptions:Toggle() end },
-    { "Einheitenfenster", "Klassenfarbe, Porträt, Name, Stufe", function() ns.UnitFrameOptions:Toggle() end },
-    { "Rahmen verschieben", "Erfahrungsbalken, Minimap, Einheitenfenster", function() Hub:ToggleMovers() end },
-}
-
 -- Opens the move mode (never toggles).
 function Hub:ToggleMovers()
     Hub.returnToSettings = BorometerSettings ~= nil and BorometerSettings:IsShown()
     if BorometerSettings then BorometerSettings:Hide() end
     if ns.Mover:IsUnlocked() then ns.Mover:SetUnlocked(false) end
     ns.Mover:SetUnlocked(true)
-end
-
-local function build()
-    local UI = ns.UI
-    menu = UI.Dialog("Menü", nil, 300, 46 + 12 + #ENTRIES * 44 + 30 + 34 + 34 + 20 + 24, true)
-    Hub.menu = menu
-    local y = -46 - 12
-    for _, e in ipairs(ENTRIES) do
-        local b = UI.Button(menu, e[1], 268, function() UI.Go(menu, e[3]) end)
-        b:SetPoint("TOPLEFT", 16, y)
-        local hint = Theme:Text(menu, nil, C.dim, "hint")
-        hint:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 2, -2)
-        hint:SetText(L(e[2]))
-        y = y - 44
-    end
-    local head = UI.FieldHead(menu, "Blizzard ausblenden")
-    head:SetPoint("TOPLEFT", 16, y)
-    y = y - 24
-    local caps = UI.Check(menu, 268, "Greifen/Wyvern an der Aktionsleiste",
-        function() return ns.Config:Get("hide").endCaps end,
-        function(v) ns.Config:Get("hide").endCaps = v end,
-        function()
-            Hub:ApplyHidden()
-            menu.caps:Refresh()
-        end)
-    caps:SetPoint("TOPLEFT", 16, y)
-    menu.caps = caps
-    caps:Refresh()
-    y = y - 24
-    local bags = UI.Check(menu, 268, "Taschenleiste (Öffnen mit Taste B)",
-        function() return ns.Config:Get("hide").bagBar end,
-        function(v) ns.Config:Get("hide").bagBar = v end,
-        function()
-            Hub:ApplyHidden()
-            menu.bags:Refresh()
-        end)
-    bags:SetPoint("TOPLEFT", 16, y)
-    menu.bags = bags
-    bags:Refresh()
-    local help = Theme:Text(menu, nil, C.dimmer, "hint")
-    help:SetPoint("BOTTOMLEFT", 16, 12)
-    help:SetText(L("Alle Befehle: /boro help"))
 end
 
 -- Opens the settings window.
@@ -133,11 +80,6 @@ end
 
 function Hub:Show()
     ns.Settings:Open()
-end
-
-function Hub:ShowMenu()
-    if not menu then build() end
-    menu:Show()
 end
 
 -- Switch "places per Edit Mode layout".
@@ -255,7 +197,7 @@ local function buildMoveBar()
         function(v) ns.Config:Get("moverOptions").gridSize = v end, 4, 64, 4,
         function(v) return ("%d\194\160px"):format(v) end, function() ns.Mover.UpdateGrid() end)
     step:SetPoint("RIGHT", design, "RIGHT", -10, 0)
-    moveBar.grid = gridCheck
+    moveBar.grid, moveBar.step = gridCheck, step
     gridCheck:Refresh()
     step:Refresh()
     ns.Mover.onChange = function()
@@ -286,7 +228,11 @@ hooksecurefunc(ns.Mover, "SetUnlocked", function(_, state)
     if inEditMode then return end
     if state then
         if not moveBar then buildMoveBar() end
+        -- The page "Werkzeuge" sets the same values.
         moveBar.perLayout:Refresh()
+        moveBar.snap:Refresh()
+        moveBar.grid:Refresh()
+        moveBar.step:Refresh()
         moveBar:Show()
     elseif moveBar then
         moveBar:Hide()

@@ -97,8 +97,8 @@ function P.Build()
             hint = "Fläche, Schrift, Lebensbalken und Platz aller Tooltips. Ein- und Ausschalten wirkt nach /reload; "
                 .. "die Zeilen aus „Einheiten“, „Gegenstände“ und „Auren und IDs“ kommen auch ohne den Skin dazu." },
         tiles = {
-            { "move", "Tooltip-Platz setzen", "Bei „An fester Stelle“: den Griff „Tooltip“ dorthin ziehen, wo er erscheinen soll",
-                function() if ns.Hub then ns.Hub:ToggleMovers() end end },
+            ns.BlizzardPage.MoveTile("Tooltip-Platz setzen", "Bei „An fester Stelle“: den Griff „Tooltip“ dorthin ziehen, wo er erscheinen soll",
+                "Tooltip"),
         },
     })
 
@@ -125,7 +125,7 @@ function P.Build()
     s.section("Lebensbalken", "Der Balken am Tooltip einer Einheit")
     s.row("Lebensbalken", UI.Choice(f, { { "track", "Spur in der Platte" }, { "below", "Unter dem Tooltip" },
         { "off", "Aus" } }, cfgGet("bar"), cfgSet("bar"), apply))
-    s.note("BoroUI ändert nur Aussehen und Lage. Wert und Farbe setzt das Spiel selbst; im Kampf ist der Wert für "
+    s.note("BoroUI ändert nur Aussehen und Platz. Wert und Farbe setzt das Spiel selbst; im Kampf ist der Wert für "
         .. "Addons geheim.")
     s.check("Leben in Prozent unter dem Tooltip", infoGet("healthText"), infoSet("healthText"), tips)
     s.note("Die Zahl rechnet das Spiel selbst aus und BoroUI zeigt sie nur an; sie steht unter der rechten Ecke des "

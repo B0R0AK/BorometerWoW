@@ -41,6 +41,12 @@ function UI.ActionTile(parent, width, height, title, text, onClick, opts)
     b.searchText, b.searchHint = L(title), L(text)
     local on = false
     local function paint(hover)
+        if b.blocked then
+            plate:SetFill(Theme.grad.lift2)
+            plate:SetRing(C.ctlEdge)
+            Theme:SetRole(t, "labelBold", C.dimmer, Theme.fs.md)
+            return
+        end
         if b.hot then
             plate:SetRing(hover and C.ctlEdgeHi or C.ctlEdge, hover and nil or 0)
             return
@@ -59,13 +65,21 @@ function UI.ActionTile(parent, width, height, title, text, onClick, opts)
         paint(false)
     end
     function b:SetTitle(text1) t:SetText(L(text1)) end
+    -- reason: the tile cannot act now; it looks disabled and says why instead of its sentence.
+    function b:SetBlocked(reason)
+        b.blocked = reason and true or false
+        d:SetText(L(reason or text))
+        Theme:SetRole(d, "hint", reason and C.dimmer or (opts.hot and C.inkOnGold or C.dim))
+        b:SetAlpha(reason and UI.DIM or 1)
+        paint(false)
+    end
     -- Hooks, not scripts: a secure tile keeps its template's click handler.
     b:HookScript("OnEnter", function() paint(true) end)
     b:HookScript("OnLeave", function() paint(false) end)
     if opts.macro then
         if onClick then b:HookScript("OnClick", function() onClick(b) end) end
     else
-        b:SetScript("OnClick", function() if onClick then onClick(b) end end)
+        b:SetScript("OnClick", function() if onClick and not b.blocked then onClick(b) end end)
     end
     b.macro = opts.macro
     paint(false)

@@ -270,7 +270,7 @@ end
 local function shareArea(s, f)
     local UI, Cfg = ns.UI, ns.Config
     s.area("share", "Import und Export")
-    s.section("Export", "Kurz wie im Edit Mode: nur, was vom Standard abweicht")
+    s.section("Export", "Kurz wie im Edit Mode: nur, was von der Vorgabe abweicht")
     local scope = "all"
     s.row("Bereich", UI.Dropdown(f, 240, Cfg.EXPORT_SCOPES, function() return scope end, function(v) scope = v end))
     local out = UI.TextArea(f, s.inner, 70)

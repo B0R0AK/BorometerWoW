@@ -82,6 +82,16 @@ local function sheet(width, opts)
         f.searchItems[#f.searchItems + 1] = { text = text, hint = hint, obj = obj, sec = cur,
             areaLabel = cur and cur.areaLabel }
     end
+    -- The values of a choice or a fixed dropdown, as words the search also finds ("16:9", "Rund").
+    local function choiceWords(control)
+        local list = type(control) == "table" and control.choices
+        if type(list) ~= "table" then return nil end
+        local words = {}
+        for _, c in ipairs(list) do
+            if type(c) == "table" and c[2] ~= nil then words[#words + 1] = L(tostring(c[2])) end
+        end
+        return #words > 0 and table.concat(words, " · ") or nil
+    end
     api.search = function(text, obj, hint) search(L(text), obj, hint and L(hint)) end
     local relayout
     local function close()
@@ -100,6 +110,10 @@ local function sheet(width, opts)
         if aopts and aopts.free then f.freeAreas[key] = true end
         if f.area == nil then f.area = key end
         cur = nil
+        -- The area's name is a hit of its own; it opens the area.
+        if label then
+            f.searchItems[#f.searchItems + 1] = { text = L(label), areaKey = key, areaLabel = curAreaLabel }
+        end
     end
     function api.bare()
         close()
@@ -163,7 +177,7 @@ local function sheet(width, opts)
         -- Stay inside the label column, one line.
         fs:SetWidth(LABEL_W - 8)
         fs:SetWordWrap(false)
-        if label ~= "" then search(L(label), fs) end
+        if label ~= "" then search(L(label), fs, choiceWords(control)) end
         -- A choice wider than its room becomes a dropdown.
         if control.FitTo then control:FitTo(inner - LABEL_W) end
         -- The label on the middle of a taller control (a choice's well).
@@ -384,8 +398,11 @@ PAGES = {
     { "modules", "Module", "Teile von BoroUI an- und ausschalten", function() return ns.ModulesPage and ns.ModulesPage.Build() end },
     { "tools", "Werkzeuge", "Rahmen verschieben, Fenster ziehen, Zauber-IDs, Befehle",
         function() return ns.ToolsPage and ns.ToolsPage.Build() end },
-    { header = "Boroframes", icon = "bars" },
-    { "ownframes", "Unitframes", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Gruppe, Raid, Boss",
+    -- No module gate: the helpers at merchants and NPCs have none.
+    { "comfort", "Komfort", "Händler, Lehrer, Beute und Gespräch mit NPCs",
+        function() return ns.ComfortPage and ns.ComfortPage.Build() end },
+    { header = "Kampf", icon = "bars" },
+    { "ownframes", "Einheitenfenster", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Gruppe, Raid, Boss",
         function() return ns.OwnFramesPage and ns.OwnFramesPage.Build() end,
         module = "OwnFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
         areaOf = function(id) return ns.OwnFramesPage and ns.OwnFramesPage.AreaOf(id) end },
@@ -417,14 +434,14 @@ PAGES = {
         function() return ns.QuestTrackerPage and ns.QuestTrackerPage.Build() end,
         module = "QuestTracker", addons = { "Questie", "!KalielsTracker", "KalielsTracker" },
         areaOf = function(id) return ns.QuestTrackerPage and ns.QuestTrackerPage.AreaOf(id) end },
-    { "chat", "Chat", "Fläche, Schrift, Teile ein- und ausblenden, Eingabe",
-        function() return ns.ChatPage and ns.ChatPage.Build() end, module = "Skins", addons = {},
-        areaOf = function(id) return ns.ChatPage and ns.ChatPage.AreaOf(id) end },
     { "xpbar", "Erfahrungsbalken", "Balken, Text, Modi", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end,
         module = "XPBar", addons = {}, areaOf = function(id) return ns.XPBarOptions and ns.XPBarOptions.AreaOf(id) end },
     { header = "Fenster und Blizzard", icon = "window" },
     { "windows", "Fenster und Skins", "Blizzards Fenster und die anderer Addons im BoroUI-Look",
         function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", addons = {} },
+    { "chat", "Chat", "Fläche, Schrift, Teile ein- und ausblenden, Eingabe",
+        function() return ns.ChatPage and ns.ChatPage.Build() end, module = "Skins", addons = {},
+        areaOf = function(id) return ns.ChatPage and ns.ChatPage.AreaOf(id) end },
     { "tooltips", "Tooltips", "Fläche, Schrift, Lebensbalken, Platz an der Maus oder an fester Stelle",
         function() return ns.TooltipsPage and ns.TooltipsPage.Build() end, module = "Skins", addons = {},
         areaOf = function(id) return ns.TooltipsPage and ns.TooltipsPage.AreaOf(id) end },
@@ -666,15 +683,20 @@ local function buildIndex()
                     list = {}
                     collect(f, list, 0)
                 end
-                -- The same label in two areas is two hits.
-                local seen = {}
+                -- The same label in two areas is two hits; an area named like its first card is one.
+                local seen, areaHit = {}, {}
                 for _, it in ipairs(list) do
                     local t = type(it.text) == "string" and it.text or nil
                     local where = it.areaLabel and (L(p[2]) .. " · " .. it.areaLabel) or L(p[2])
                     local id = t and (t .. "\0" .. where .. "\0" .. (it.sec and it.sec.key or ""))
-                    if t and #t > 1 and not seen[id] then
+                    local same = t and areaHit[t .. "\0" .. where]
+                    if same and not same.obj then
+                        same.obj = it.obj
+                    elseif t and #t > 1 and not seen[id] then
                         seen[id] = true
-                        index[#index + 1] = { key = p[1], page = where, text = t, hint = it.hint, obj = it.obj }
+                        local e = { key = p[1], page = where, text = t, hint = it.hint, obj = it.obj, area = it.areaKey }
+                        index[#index + 1] = e
+                        if it.areaKey then areaHit[t .. "\0" .. where] = e end
                     end
                 end
             end
@@ -683,6 +705,9 @@ local function buildIndex()
     return index
 end
 Settings.BuildIndex = buildIndex  -- tests
+
+-- Rows of the result list; 12 of 37 px still end above the window's foot.
+Settings.MAX_HITS = 12
 
 -- Hits: whole words first, then starts of words, then anywhere; pages before items.
 function Settings:Search(query)
@@ -714,7 +739,7 @@ function Settings:Search(query)
         return a.entry.text < b.entry.text
     end)
     local out = {}
-    for i = 1, math.min(9, #hits) do out[i] = hits[i].entry end
+    for i = 1, math.min(Settings.MAX_HITS, #hits) do out[i] = hits[i].entry end
     return out
 end
 
@@ -747,7 +772,7 @@ end
 -- Opens a hit.
 function Settings:GoTo(e)
     if not e then return end
-    self:Open(e.key)
+    self:Open(e.key, e.area)
     local f = built[e.key]
     if not (f and e.obj) then return end
     if f.RevealObj then f.RevealObj(e.obj) end
@@ -1083,6 +1108,32 @@ function Settings:Open(key, area)
         f.SetArea(area)
         scroll:SetVerticalScroll(0)
     end
+end
+
+-- /boro <page> [area]: opens a page by its key (no alias), the area only if the page has it.
+function Settings.OpenPage(key, area)
+    if type(key) ~= "string" or ALIASES[key] or not page(key) then return false end
+    Settings:Open(key)
+    local f = built[current]
+    if area and f and f.SetArea and f.areas then
+        for _, a in ipairs(f.areas) do
+            if a.key == area then
+                f.SetArea(area)
+                scroll:SetVerticalScroll(0)
+                break
+            end
+        end
+    end
+    return true
+end
+
+-- Page keys that /boro opens: all but those that are commands of their own.
+function Settings.CommandKeys(taken)
+    local out = {}
+    for _, p in ipairs(PAGES) do
+        if not p.header and not (taken and taken[p[1]]) then out[#out + 1] = p[1] end
+    end
+    return out
 end
 
 function Settings:Toggle(key)

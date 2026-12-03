@@ -286,6 +286,7 @@ Modules\Options\ChatPage.lua
 Modules\Options\TooltipsPage.lua
 Modules\Options\CharacterSection.lua
 Modules\Options\NpcSection.lua
+Modules\Options\ComfortPage.lua
 Modules\Options\WindowsPage.lua
 Modules\Options\BlizzardPage.lua
 Modules\Options\OwnFramesBlocks.lua

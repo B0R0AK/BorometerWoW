@@ -103,12 +103,9 @@ function P.Build()
     s.watch(now)
     P.now = now  -- tests
 
-    s.section("Größe der BoroUI-Fenster", "Minimap, Damage Meter, Einheitenfenster, Buffs und Leisten: auf ihren Seiten oder im Edit Mode")
+    s.section("Größe der BoroUI-Fenster", "Minimap und Addon-Tasche, Damage Meter, Einheitenfenster, Buffs und Leisten: auf ihren Seiten oder im Edit Mode")
     local function sizes() if ns.UIScale then ns.UIScale:ApplyElements() end end
     s.row("Einstellungsfenster", UI.Stepper(f, cfgGet("elementScale", "settings"), cfgSet("elementScale", "settings"),
         0.5, 2, 0.05, pct, sizes))
-    s.row("Addon-Tasche", UI.Stepper(f, cfgGet("elementScale", "tray"), cfgSet("elementScale", "tray"), 0.5, 2, 0.05, pct,
-        sizes))
-    s.note("Die Addon-Tasche sammelt die Minimap-Knöpfe anderer Addons (Rechtsklick auf die Minimap).")
     return Head.Finish(s, f, nil)
 end

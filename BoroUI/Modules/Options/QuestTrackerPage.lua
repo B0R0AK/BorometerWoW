@@ -37,8 +37,7 @@ function P.Build()
             set = function(v) ns.ModulesPage.SetFeature("QuestTracker", v) end,
             hint = "Die verfolgten Quests in BoroUIs Karte mit Stufe, Zielen und Fortschritt. Ein- und Ausschalten wirkt nach /reload." },
         tiles = {
-            { "move", "Tracker verschieben", "Den Tracker an seinen Platz ziehen",
-                function() if ns.Hub then ns.Hub:ToggleMovers() end end },
+            ns.BlizzardPage.MoveTile("Tracker verschieben", "Den Tracker an seinen Platz ziehen", "QuestTracker"),
             { "unfold", "Alle Quests aufklappen", "Eingeklappte Quests, Abschnitte und den ganzen Tracker wieder öffnen",
                 function()
                     wipe(ns.Config:Get("questtracker").folded)

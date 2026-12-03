@@ -13,7 +13,7 @@ H.TILE_H = TILE_H
 
 -- o.page, o.areas = { { key, "Label" } }, o.get(), o.set(key), o.onArea(key),
 -- o.switch = { label, get, set, hint, onChange }, o.tiles = { { id, "Titel", "Satz", onClick,
--- hot, macro } }. Returns the sheet api and its frame; the page calls H.Finish(s, f).
+-- hot, macro, blocked } }. Returns the sheet api and its frame; the page calls H.Finish(s, f).
 function H.Sheet(o)
     local Settings, UI = ns.Settings, ns.UI
     local width = Settings.PAGE_W
@@ -66,6 +66,11 @@ function H.Sheet(o)
     for i, t in ipairs(list) do
         local tile = UI.ActionTile(f, tw, TILE_H, t[2], t[3], t[4], { hot = t.hot, macro = t.macro })
         tile:SetPoint("TOPLEFT", f, "TOPLEFT", (i - 1) * (tw + GAP), tilesY)
+        -- t.blocked() gives a reason while the tile cannot act (a switch on another page is off).
+        if t.blocked then
+            function tile:Refresh() self:SetBlocked(t.blocked()) end
+            s.watch(tile)
+        end
         f.tiles[t[1]] = tile
         f.tiles[i] = tile
         s.search(t[2], tile, t[3])

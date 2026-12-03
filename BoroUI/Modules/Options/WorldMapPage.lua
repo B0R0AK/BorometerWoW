@@ -1,8 +1,12 @@
 local _, ns = ...
 
--- Settings page "Weltkarte": BoroUI's additions on Blizzard's world map.
+-- Settings page "Weltkarte": BoroUI's additions on Blizzard's world map. Areas: Auf der Karte,
+-- Eigenes (points, waypoints, notes, coordinates), Aussehen.
 local P = {}
 ns.WorldMapPage = P
+
+P.AREAS = { { "map", "Auf der Karte" }, { "own", "Eigenes" }, { "look", "Aussehen" } }
+P.area = "map"
 
 local function cfgGet(key) return function() return ns.Config:Get("worldmap")[key] end end
 local function cfgSet(key) return function(v) ns.Config:Get("worldmap")[key] = v end end
@@ -74,7 +78,8 @@ if ns.MapNotes then ns.MapNotes.OnChange(function() if P.onNotes then P.onNotes(
 function P.Build()
     local Head = ns.PageHead
     local s, f = Head.Sheet({
-        page = "worldmap",
+        page = "worldmap", areas = P.AREAS,
+        get = function() return P.area end, set = function(k) P.area = k end,
         switch = { label = "Zusätze auf der Weltkarte",
             get = function() return ns.Config:IsModuleEnabled("MapExtras") end,
             set = function(v) ns.Config:SetModuleEnabled("MapExtras", v) end,
@@ -90,6 +95,7 @@ function P.Build()
     local function mapx() local m = ns:GetModule("MapExtras") if m and m.Apply then m:Apply() end end
 
     local UI = ns.UI
+    s.area("map", "Auf der Karte")
     s.section("Auf der Karte", "Was BoroUI auf Blizzards Weltkarte zeichnet, aus den Daten des Spiels")
     s.check("Dungeoneingänge zeigen", cfgGet("dungeons"), cfgSet("dungeons"), mapx)
     s.check("Raideingänge zeigen", cfgGet("raids"), cfgSet("raids"), mapx)
@@ -121,29 +127,15 @@ function P.Build()
         .. "selbst mit, mit eigenen Symbolen. Klick auf einen Durchgang, ein Schiff oder ein Portal öffnet das Ziel "
         .. "auf der Karte. Flugpunkte und Verbindungen der anderen Fraktion bleiben weg.")
 
+    -- Eigenes.
+    s.area("own", "Eigenes")
     -- Own points.
     s.section("Eigene Punkte", "Eingänge und Übergänge, die du selbst an deinem Standort setzt")
     s.check("Eigene Punkte auf der Karte zeigen", cfgGet("points"), cfgSet("points"), mapx)
     s.note("/boro note dungeon <Name>, /boro note raid <Name> oder /boro note pass <Gebiet> setzt einen Punkt dort, "
         .. "wo du stehst. Ein Übergang führt in das Gebiet seines Namens: Klick öffnet es auf der Karte, Rechtsklick "
         .. "das Menü. /boro note export schreibt alle Notizen und Punkte als Textzeilen in den Chat (/boro copy macht "
-        .. "sie markierbar). Die Punkte stehen in der Liste unter „Notizen“ und folgen den Schaltern oben.")
-
-    -- Coordinates.
-    s.section("Koordinaten", "Wo du stehst und worauf die Maus zeigt, als leise Zeile unten an der Karte")
-    s.check("Koordinaten von Spieler und Maus an der Karte zeigen", cfgGet("coords"), cfgSet("coords"), mapx)
-    s.needs(cfgGet("coords"))
-    s.row("Nachkommastellen", UI.Choice(f, { { 0, "0" }, { 1, "1" }, { 2, "2" } }, cfgGet("coordDecimals"),
-        cfgSet("coordDecimals"), mapx))
-    s.needs(nil)
-    s.check("Blizzards eigene Koordinaten an der Karte zeigen (Einstellung des Spiels)",
-        function() return GetCVar("worldMapShowPlayerCoords") == "1" end,
-        function(v)
-            ns.Combat:Defer(SetCVar, "worldMapShowPlayerCoords", v and "1" or "0")
-            ns.Combat:Defer(SetCVar, "worldMapShowCursorCoords", v and "1" or "0")
-        end)
-    s.note("In Instanzen und auf Karten, auf denen du nicht stehst, zeigt die Zeile für den Spieler einen Strich. "
-        .. "Blizzards eigene Anzeige kennt höchstens eine Nachkommastelle; beide zugleich zeigen dasselbe doppelt.")
+        .. "sie markierbar). Die Punkte stehen in der Liste unter „Notizen“.")
 
     -- Waypoints by command.
     s.section("Wegpunkte", "Blizzards Kartenmarkierung per Befehl setzen")
@@ -170,6 +162,25 @@ function P.Build()
     P.notes = notesList(s, f)
     s.custom(P.notes, ROW)
 
+    -- Coordinates.
+    s.section("Koordinaten", "Wo du stehst und worauf die Maus zeigt, als leise Zeile unten an der Karte")
+    s.check("Koordinaten von Spieler und Maus an der Karte zeigen", cfgGet("coords"), cfgSet("coords"), mapx)
+    s.needs(cfgGet("coords"))
+    s.row("Nachkommastellen", UI.Choice(f, { { 0, "0" }, { 1, "1" }, { 2, "2" } }, cfgGet("coordDecimals"),
+        cfgSet("coordDecimals"), mapx))
+    s.needs(nil)
+    s.check("Blizzards eigene Koordinaten an der Karte zeigen (Einstellung des Spiels)",
+        function() return GetCVar("worldMapShowPlayerCoords") == "1" end,
+        function(v)
+            ns.Combat:Defer(SetCVar, "worldMapShowPlayerCoords", v and "1" or "0")
+            ns.Combat:Defer(SetCVar, "worldMapShowCursorCoords", v and "1" or "0")
+        end)
+    s.note("In Instanzen und auf Karten, auf denen du nicht stehst, zeigt die Zeile für den Spieler einen Strich. "
+        .. "Blizzards eigene Anzeige kennt höchstens eine Nachkommastelle; beide zugleich zeigen dasselbe doppelt.")
+
+
+    -- Aussehen.
+    s.area("look", "Aussehen")
     s.section("Aussehen der Schilder und Symbole", "Gilt für BoroUIs Schilder der Nachbargebiete und die Eingangssymbole")
     s.row("Schilder der Nachbargebiete", UI.Choice(f, { { "plate", "Dunkle Platte" }, { "text", "Nur Schrift" } },
         cfgGet("signStyle"), cfgSet("signStyle"), mapx))
@@ -211,5 +222,5 @@ function P.Build()
         .. "BoroUI nicht noch einmal. Gelernte Punkte stammen aus dem, was Leatrix Maps auf deinem Rechner anzeigt, "
         .. "und liegen nur in deinen gespeicherten Daten. Mit Leatrix Plus zeichnet BoroUI keine Eingänge und Übergänge.")
     s.note("Das Fenster der Karte verschieben: Seite „Werkzeuge“, Karte „Blizzard-Fenster ziehen“.")
-    return Head.Finish(s, f, nil)
+    return Head.Finish(s, f, P.area)
 end

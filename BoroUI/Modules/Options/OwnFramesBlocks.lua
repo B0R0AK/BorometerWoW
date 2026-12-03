@@ -25,7 +25,7 @@ function B.FrameBlock(s, f, key)
     local function fg(k) return function() return fc()[k] end end
     local function fs_(k) return function(v) fc()[k] = v end end
     local typed = { edit = true }
-    s.section("Größe und Texte", "Gilt nur für dieses Fenster")
+    s.section("Größe, Texte und Farben", "Gilt nur für dieses Fenster")
     s.sub("Größe")
     -- Scale and sizes, the same fields as in the designer.
     for _, field in ipairs(OF.SizeFields(keyOf(key))) do
@@ -47,6 +47,7 @@ function B.FrameBlock(s, f, key)
     s.row("Lebenstext", UI.Choice(f, { { "all", "Wie alle" }, { "percent", "Prozent" }, { "value", "Zahl" },
         { "both", "Beides" }, { "none", "Aus" } }, function() return fc().text or "all" end,
         function(v) fc().text = v ~= "all" and v or nil end, apply))
+    s.sub("Farben und Anordnung")
     -- Health colour: own or as all.
     s.row("Lebensfarbe", UI.Dropdown(f, 220, function()
         return { { "all", L("Wie alle") }, { "class", L("Klasse") }, { "reaction", L("Reaktion") }, { "fixed", L("Fest") },
@@ -133,7 +134,8 @@ function B.DispelGlow(s, f)
     local function dg(k) return cfgGet("dispelglow", k) end
     local function ds(k) return cfgSet("dispelglow", k) end
     local function apply() if OF.DispelGlow then OF.DispelGlow.Apply() end s.refresh() end
-    s.section("Färbung durch Debuffs", "Fenster nehmen die Farbe eines entfernbaren Debuffs an; gilt auch für Raid und alle anderen Fenster")
+    s.section("Debuffs", "Färbung durch entfernbare Debuffs; gilt für alle Fenster, auch Gruppe und Raid")
+    s.sub("Färbung durch Debuffs")
     s.check("Fenster färben sich nach entfernbarem Debuff", dg("enabled"), ds("enabled"), apply)
     s.needs(dg("enabled"))
     s.row("Färben bei", UI.Choice(f, { { "mine", "Nur meine Klasse" }, { "dispellable", "Alle entfernbaren" } },
@@ -150,6 +152,27 @@ function B.DispelGlow(s, f)
         return o[washKey()] or (washKey() == "wash" and 0.22 or 0.6)
     end, function(v) ns.Config:Get("dispelglow")[washKey()] = v end, 0, 1, 0.02, pct, apply))
     s.note("Auf dem Lebensbalken färbt sich nur das verbleibende Leben, seine Länge bleibt lesbar. In der Vorschau zeigen die Fenster eine Magie-Probe; Schilde liegen darüber. Fläche und Deckkraft wirken nach /reload.")
+    -- The look of the type on aura icons also styles the own buff windows: it stays on their page.
+    s.needs(nil)
+    s.action("Debuff-Typ an Symbolen …", 200, "Rand oder Blizzards Symbol: Seite „Buffs und Debuffs“, Bereich „Allgemein“",
+        function() ns.Settings:Open("auras", "general") end)
+end
+
+-- What only the designer sets, with a way there; the search finds each term here.
+B.DESIGNER_ONLY = { "Symbole: Rolle, Anführer, Markierung, Bereitschaft, Kampf, Ausruhen", "Freie Texte",
+    "Buff-Zeitleisten", "Private Auren", "Porträt", "Ebene, Schrift und Kontur je Text", "Kopieren von …" }
+B.DESIGNER_TERMS = { "Rollensymbol", "Anführer", "Zielmarkierung", "Bereitschaft", "Kampfsymbol", "Ausruhen",
+    "Freie Texte", "Buff-Zeitleisten", "Private Auren", "Porträt", "Ebene je Text", "Schrift je Text",
+    "Kontur je Text", "Kopieren von …" }
+function B.DesignerOnly(s, f, open)
+    s.section("Nur im Designer", "Das stellt nur der Designer ein, je Fenster")
+    local list
+    for _, line in ipairs(B.DESIGNER_ONLY) do
+        local fs = s.note(line)
+        list = list or fs
+    end
+    for _, term in ipairs(B.DESIGNER_TERMS) do s.search(term, list, "Nur im Designer") end
+    s.action("Designer", 160, "Öffnet den Designer mit dem Fenster, das du zuletzt eingestellt hast", open)
 end
 
 -- "Allgemein": what holds for every window.
@@ -163,7 +186,7 @@ function B.General(s, f)
     s.custom(UI.ChoiceTiles(f, s.inner, 4, B.DESIGNS, og("style"), os_("style"), apply), 120)
     s.row("Lebenstext", UI.Choice(f, { { "percent", "Prozent" }, { "value", "Zahl" }, { "both", "Beides" },
         { "none", "Aus" } }, og("text"), os_("text"), apply))
-    s.note("Der Lebenstext gilt für alle Fenster, die unter „Größe und Texte“ „Wie alle“ haben.")
+    s.note("Der Lebenstext gilt für alle Fenster, die unter „Größe, Texte und Farben“ „Wie alle“ haben.")
 
     s.section("Farben", "Gilt für alle Fenster")
     local function swatch(field, onPick)
@@ -228,5 +251,5 @@ function B.General(s, f)
         os_("statusIcons"), apply)
     s.check("Aktuelles Ziel in Gruppe und Boss hell umranden", og("targetBorder"), os_("targetBorder"), apply)
     s.check("Gruppe und Boss beim Überfahren hervorheben", og("hover"), os_("hover"), apply)
-    s.note("Linksklick wählt das Ziel, Rechtsklick öffnet Blizzards Menü. Größe und Ort ändern sich nur außerhalb des Kampfes.")
+    s.note("Linksklick wählt das Ziel, Rechtsklick öffnet Blizzards Menü. Größe und Platz ändern sich nur außerhalb des Kampfes.")
 end

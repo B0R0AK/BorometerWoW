@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Settings page "Boro Frames": main switch, three action tiles, area chips; one area per window.
+-- Settings page "Einheitenfenster": main switch, three action tiles, area chips; one area per window.
 local P = {}
 ns.OwnFramesPage = P
 local Theme = ns.Theme
@@ -34,6 +34,17 @@ function P.AreaOf(id)
     for _, a in ipairs(AREA_OF) do if id:find(a[1]) then return a[2] end end
 end
 
+-- The mover the tile "Fenster verschieben" selects for an area.
+function P.MoverOf(area)
+    if area == "target" then return "Unit_" .. targetKey end
+    if area == "pet" or area == "party" or area == "boss" then return "Unit_" .. area end
+    if area == "raid" then
+        local tier = raidTier and raidTier()
+        return "Unit_" .. (tier or "raid")
+    end
+    return "Unit_player"
+end
+
 -- The frame each area's designer opens with (nil: the one shown last).
 local function areaFrame(area)
     if area == "target" then return targetKey end
@@ -57,7 +68,7 @@ end
 local HEAD_GAP, TILE_H = 10, 68
 
 -- Place of the class resources; shared with the quick settings (QuickSettings.lua).
-P.CLASSPOWER_POS = { "Ort", { { "below", "Unter dem Spielerfenster" }, { "above", "Über dem Spielerfenster" },
+P.CLASSPOWER_POS = { "Platz", { { "below", "Unter dem Spielerfenster" }, { "above", "Über dem Spielerfenster" },
     { "free", "Frei" } } }
 
 -- One state with the switch on the page "Module" (ModulesPage.FEATURES).
@@ -104,7 +115,7 @@ function P.Build()
         function() if OF.SetPreview then OF.SetPreview(not OF.IsPreview()) end end)
     preview:SetPoint("TOPLEFT", designer, "TOPRIGHT", HEAD_GAP, 0)
     local move = UI.ActionTile(f, tw, TILE_H, "Fenster verschieben", "Fenster, Zauberleisten und Ressourcen an ihren Platz ziehen",
-        function() if ns.Hub then ns.Hub:ToggleMovers() end end)
+        function() ns.BlizzardPage.MoveOne(P.MoverOf(P.area)) end)
     move:SetPoint("TOPLEFT", preview, "TOPRIGHT", HEAD_GAP, 0)
     f.tiles = { designer = designer, preview = preview, move = move }
     f.chips = chips
@@ -130,6 +141,8 @@ function P.Build()
     -- Allgemein.
     s.area("general", "Allgemein")
     B.General(s, f)
+    B.DispelGlow(s, f)
+    B.DesignerOnly(s, f, function() P.OpenDesigner(areaFrame(P.area)) end)
 
     -- Spieler.
     s.area("player", "Spieler")
@@ -192,7 +205,7 @@ function P.Build()
     local function og(k) return function() return ns.Config:Get("ownframes")[k] end end
     local function os_(k) return function(v) ns.Config:Get("ownframes")[k] = v end end
     s.section("Gruppenfenster", "Ein- und Ausschalten wirkt nach /reload")
-    s.check("Gruppe (ich und 1–4)", og("party"), os_("party"))
+    s.check("Gruppenfenster zeigen (ich und 1–4)", og("party"), os_("party"))
     s.skip(0)  -- the master alone on its line
     s.needs(og("party"))
     s.check("Mich in der Gruppe zeigen", og("partySelf"), os_("partySelf"))
@@ -209,14 +222,13 @@ function P.Build()
         function() OF.ApplyTilePreset() s.refresh() end)
     B.FrameBlock(s, f, "party")
     B.GroupAuras(s, f)
-    B.DispelGlow(s, f)
     B.BuffTint(s, f, "party")
 
     -- Raid (Modules/OwnFrames/RaidOptions.lua).
     s.area("raid", "Raid")
     if OF.Raid and OF.Raid.BuildOptions then
         s.bare()
-        s.note("Größe, Design und Anordnung je Raidgröße. Den Designer einer Stufe öffnet ihr Knopf unter „Stufen nach Raidgröße“; die Färbung durch Debuffs steht unter „Gruppe“.")
+        s.note("Größe, Design und Anordnung je Raidgröße. Den Designer einer Stufe öffnet ihr Knopf unter „Stufen nach Raidgröße“; die Färbung durch Debuffs steht unter „Allgemein“.")
         raidTier = OF.Raid.BuildOptions(s, f)
         -- Auras of the chosen tier.
         if raidTier and OF.BuildRaidAuraOptions then OF.BuildRaidAuraOptions(s, f, raidTier) end
@@ -227,7 +239,7 @@ function P.Build()
     s.area("boss", "Boss")
     lead(s, "boss", "Texte, Symbole und Auren der Bossfenster frei anordnen; alle fünf teilen sich eine Einstellung")
     s.section("Bossfenster", "Ein- und Ausschalten wirkt nach /reload")
-    s.check("Bossfenster (1–5)", og("boss"), os_("boss"))
+    s.check("Bossfenster zeigen (1–5)", og("boss"), os_("boss"))
     s.needs(og("boss"))
     s.row("Abstand der Bossfenster", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 60, 1,
         function(v) return ("%d\194\160px"):format(v) end, apply, { edit = true }))

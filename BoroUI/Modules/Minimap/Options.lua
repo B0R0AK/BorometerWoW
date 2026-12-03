@@ -109,25 +109,24 @@ local function build()
             set = function(v) ns.Config:SetModuleEnabled("Minimap", v) end,
             hint = "Eckige Karte mit Kopfleiste, Knöpfen und Addon-Tasche. Ein- und Ausschalten wirkt nach /reload." },
         tiles = {
-            { "move", "Minimap verschieben", "Die Karte mit ihrer Kopfleiste an ihren Platz ziehen",
-                function() if ns.Hub then ns.Hub:ToggleMovers() end end },
+            ns.BlizzardPage.MoveTile("Minimap verschieben", "Die Karte mit ihrer Kopfleiste an ihren Platz ziehen", "Minimap"),
         },
     })
 
     -- Form und Größe.
     s.area("shape", "Form und Größe")
-    s.section("Form", "Breite Formen zeigen oben und unten weniger von der Karte")
+    s.section("Form und Symbolgröße", "Breite Formen zeigen oben und unten weniger von der Karte")
     s.row("Form", UI.Choice(f, Options.SHAPES, getter("shape"), setter("shape"), apply))
     s.note("Rund: Kopf- und Fußleiste stehen als eigene Bänder über und unter dem Kreis, Knöpfe und Marken rücken auf den Kreis.")
     local IS, MS, SC = Options.ICON_SCALE, Options.MAP_SIZE, Options.MAP_SCALE
     s.row(IS[1], UI.Stepper(f, getter("iconScale"), setter("iconScale"), IS[2], IS[3], IS[4], pct, apply))
     s.note("Bei 100\194\160% gilt Blizzards Wert aus dem Edit Mode (Minimap, Symbolgröße); jeder andere Wert ist BoroUIs und wird nach dem Edit Mode wieder gesetzt.")
-    s.section("Eigener Rahmen", "Größe und Ort unabhängig von Blizzards Edit Mode")
+    s.section("Eigener Rahmen", "Größe und Platz unabhängig von Blizzards Edit Mode")
     reloadCheck(s, "takeover", "Minimap in BoroUIs Rahmen")
     s.needs(getter("takeover"))
     s.row(MS[1], UI.Stepper(f, getter("mapSize"), setter("mapSize"), MS[2], MS[3], MS[4], px, apply))
     s.row(SC[1], UI.Stepper(f, getter("mapScale"), setter("mapScale"), SC[2], SC[3], SC[4], pct, apply))
-    s.note("Ohne eigenen Rahmen bestimmt Blizzards Edit Mode Größe und Ort der Karte.")
+    s.note("Ohne eigenen Rahmen bestimmt Blizzards Edit Mode Größe und Platz der Karte.")
     -- Zone map at the card.
     s.section("Zonenkarte", "Blizzards kleine Zonenkarte an der Minimap, gleich breit und im selben Stil")
     s.row("Zonenkarte andocken", UI.Choice(f, { { "off", "Aus" }, { "below", "Unter der Karte" },
@@ -147,10 +146,10 @@ local function build()
 
     -- Kopfleiste.
     s.area("head", "Kopfleiste")
-    s.section("Lage und Stil", "Das Band mit Zone, Uhr und Knöpfen über oder unter der Karte")
+    s.section("Platz und Stil", "Das Band mit Zone, Uhr und Knöpfen über oder unter der Karte")
     reloadCheck(s, "head", "Kopfleiste zeigen")
     s.needs(getter("head"))
-    s.row("Ort", UI.Choice(f, { { "top", "Über der Karte" }, { "bottom", "Unter der Karte" } },
+    s.row("Platz", UI.Choice(f, { { "top", "Über der Karte" }, { "bottom", "Unter der Karte" } },
         getter("headPos"), setter("headPos"), apply))
     s.check("Gespiegelt (Zone rechts, Uhr und Kalender links)", getter("headMirror"), setter("headMirror"), apply)
     s.row("Höhe", UI.Stepper(f, getter("headHeight"), setter("headHeight"), 18, 40, 1, px, apply))
@@ -164,7 +163,7 @@ local function build()
     showCheck(s, "zone", "Zonenname zeigen")
     s.needs(shown("zone"))
     s.check("Verkleinern statt abschneiden", getter("zoneFit"), setter("zoneFit"), apply)
-    s.row("Ort", UI.Choice(f, { { "side", "Neben den Knöpfen" }, { "center", "Mittig" } },
+    s.row("Platz", UI.Choice(f, { { "side", "Neben den Knöpfen" }, { "center", "Mittig" } },
         getter("zoneAlign"), setter("zoneAlign"), apply))
     s.row("Schrift", UI.Dropdown(f, 220, fonts, getter("zoneFont"), setter("zoneFont"), apply, fontPreview))
     s.row("Größe", UI.Stepper(f, getter("zoneSize"), setter("zoneSize"), 10, 24, 0.5, pt, apply))
@@ -214,6 +213,10 @@ local function build()
     s.row("Je Reihe", UI.Stepper(f, getter("trayColumns"), setter("trayColumns"), 2, 10, 1,
         function(v) return ("%d"):format(v) end, apply))
     s.row("Größe", UI.Stepper(f, getter("traySize"), setter("traySize"), 20, 44, 2, px, apply))
+    -- The tray's scale lives in "elementScale" (one table for BoroUI's windows); only shown here.
+    local function es() return ns.Config:Get("elementScale") end
+    s.row("Skalierung der Tasche", UI.Stepper(f, function() return es().tray end, function(v) es().tray = v end, 0.5, 2, 0.05,
+        pct, function() if ns.UIScale then ns.UIScale:ApplyElements() end end))
     -- Addon tray.
     local function trayModes() if ns.MinimapTray and ns.MinimapTray:Ready() then ns.MinimapTray:ApplyModes() end end
     s.check("Bei Maus darüber öffnen", getter("trayHover"), setter("trayHover"))
@@ -263,14 +266,16 @@ local function build()
     s.row("Automatisch herauszoomen", UI.Stepper(f, getter("autoZoom"), setter("autoZoom"), 0, 60, 5,
         function(v) return v == 0 and L("Aus") or ("%d\194\160s"):format(v) end, apply))
     s.check("Zoomen mit dem Mausrad", getter("wheelZoom"), setter("wheelZoom"), apply)
+    s.check("Koordinaten unten auf der Karte", getter("coords"), setter("coords"), apply)
     -- Turning map and north mark.
+    s.section("Drehung", "Die Karte mit dem Blick drehen oder Norden oben halten")
     local function north() if ns.MinimapNorth then ns.MinimapNorth.Apply() end end
     s.row("Karte drehen", UI.Choice(f, { { "edit", "Wie im Edit Mode" }, { "on", "Drehen" }, { "off", "Norden oben" } },
         function() return cfg().rotate or "edit" end, setter("rotate"), north))
     s.check("Nordmarke am Rand", function() return cfg().north ~= false end, setter("north"), north)
     s.note("„Drehen“ und „Norden oben“ setzt BoroUI außerhalb des Kampfes und nach jedem Edit Mode wieder; „Wie im Edit Mode“ lässt Blizzards Einstellung gelten. Die Nordmarke wandert mit, solange die Karte sich dreht; in Instanzen nennt das Spiel keine Blickrichtung, dann fehlt sie.")
-    s.check("Koordinaten unten auf der Karte", getter("coords"), setter("coords"), apply)
     -- Who pinged.
+    s.section("Pings", "Wer auf die Karte gepingt hat")
     s.check("Zeigen, wer gepingt hat", getter("pingName"), setter("pingName"), apply)
     s.needs(getter("pingName"))
     s.check("Auch eigene Pings", function() return cfg().pingOwn ~= false end, setter("pingOwn"), apply)

@@ -86,7 +86,7 @@ function LO.General(s, f)
     f.blizz.write = s.check("Blizzards Meter-Einstellungen von BoroUI aus ändern",
         function() return BL.WriteOn() end,
         function(v) ns.Config:Get("meter").blizzWrite = v and true or false end)
-    s.note("Standard aus: dann ändert sie nur der Edit Mode. Eingeschaltet schreibt BoroUI die Werte in Blizzards aktives "
+    s.note("Vorgabe aus: dann ändert sie nur der Edit Mode. Eingeschaltet schreibt BoroUI die Werte in Blizzards aktives "
         .. "Layout, Blizzard wendet es selbst an. Nur außerhalb des Kampfes, nicht bei offenem Edit Mode, ohne Rückgängig. "
         .. "Aus, weil erst das Spiel zeigt, ob Blizzards Meter danach im Kampf ohne Fehler läuft. Zum Testen: einschalten, "
         .. "einen Wert ändern, kämpfen; meldet das Meter einen Fehler, /reload und wieder ausschalten. /boro meterlayout "

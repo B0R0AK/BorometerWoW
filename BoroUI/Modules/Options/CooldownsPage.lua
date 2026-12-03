@@ -102,11 +102,13 @@ local function swing(s, f)
     local function layout() return ns.SwingLayout[P.bar] end
     f.swing = {}
     s.area("swing", "Swingtimer")
-    s.section("Swingtimer", "Blizzards Schlagbalken in WoW Forever: Haupthand, Nebenhand, Distanz")
+    -- Its own switch first: the head switch is the Cooldown Manager's only.
+    s.section("Swingtimer", "Eigener Schalter, unabhängig vom Cooldown Manager oben")
+    f.swing.skin = skinCheck(s, "SwingTimer", "Blizzards Swingtimer im BoroUI-Look")
+    s.note("Blizzards Schlagbalken in WoW Forever: Haupthand, Nebenhand, Distanz. Ein- und Ausschalten wirkt nach /reload.")
     if not SW.Available() then
         s.note("Dieser Client hat Blizzards Swingtimer nicht (es gibt ihn nur in WoW Forever). Die Einstellungen bleiben ohne Wirkung.")
     end
-    f.swing.skin = skinCheck(s, "SwingTimer", "Blizzards Swingtimer im BoroUI-Look")
     s.note("Vorschau: Die Balken siehst du im Edit Mode (dort unter „Expand options“ den Swingtimer anhaken) und im Kampf.")
     s.row("Textur", UI.Dropdown(f, 200, function() return ns.Look:BarChoices() end,
         function() return sw().texture end, function(v) sw().texture = v end, apply))
@@ -147,7 +149,7 @@ local function swing(s, f)
     s.row("Balken", UI.Choice(f, bars, function() return P.bar end, function(v) P.bar = v end, function() s.refresh() end))
     f.swing.status = LO.Status(s, layout)
     LO.Rows(s, f, layout, "swing", f.swing)
-    s.note("Standard aus: dann ändert sie nur der Edit Mode. Eingeschaltet schreibt BoroUI die Werte in Blizzards aktives "
+    s.note("Vorgabe aus: dann ändert sie nur der Edit Mode. Eingeschaltet schreibt BoroUI die Werte in Blizzards aktives "
         .. "Layout, Blizzard wendet es selbst an. Nur außerhalb des Kampfes, nicht bei offenem Edit Mode, ohne Rückgängig. "
         .. "/boro swinglayout zeigt, was BoroUI liest.")
     local own
@@ -172,7 +174,7 @@ function P.Build()
     local Head = ns.PageHead
     local Skin = ns.Skin
     local tiles = {
-        { "editmode", "Edit Mode öffnen", "Ort, Größe, Anzahl und Sichtbarkeit der Anzeigen; der Swingtimer zeigt sich dort",
+        { "editmode", "Edit Mode öffnen", "Platz, Größe, Anzahl und Sichtbarkeit der Anzeigen; der Swingtimer zeigt sich dort",
             function() Head.CloseSettings() end, macro = _G.SLASH_EDITMODE1 or "/editmode" },
     }
     -- Blizzard's own cooldown settings through a secure tile.
@@ -186,7 +188,7 @@ function P.Build()
         switch = { label = "Blizzards Cooldown Manager im BoroUI-Look",
             get = function() return Skin:IsEnabled("CooldownManager") end,
             set = function(v) Skin:SetEnabled("CooldownManager", v) end,
-            hint = "Symbole und Balken von Blizzards Abklingzeiten-Anzeige. Ein- und Ausschalten wirkt nach /reload." },
+            hint = "Symbole und Balken von Blizzards Abklingzeiten-Anzeige. Ein- und Ausschalten wirkt nach /reload. Der Swingtimer hat seinen eigenen Schalter (Bereich „Swingtimer“)." },
         tiles = tiles,
     })
     icons(s, f)

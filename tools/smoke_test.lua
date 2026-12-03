@@ -3484,7 +3484,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     local P = ns.OwnFramesPage
     local entry
     for _, p in ipairs(St.PAGES) do if p[1] == "ownframes" then entry = p end end
-    assert(entry and entry[2] == "Unitframes" and ns.L(entry[2]) == "Unitframes", "tab named Unitframes in both languages")
+    assert(entry and entry[2] == "Einheitenfenster" and ns.L(entry[2]) == "Unit frames", "tab named like everywhere else (Paket C)")
     St:Open("ownframes")
     local f = St.Page("ownframes")
     -- Head: three tiles, the designer is the one hot button, the preview shows its state.
@@ -3510,14 +3510,21 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
         end
     end
     -- Everything of the group in one area.
-    for _, t in ipairs({ "Group frames", "Size and texts", "Auras on the group", "Colour by debuffs", "Colour by a buff" }) do
+    for _, t in ipairs({ "Group frames", "Size, texts and colours", "Auras on the group", "Colour by a buff" }) do
         assert(titles[t], "group area holds " .. t)
     end
+    -- Debuff colouring applies to all frames: one card under "Allgemein", no longer under "Gruppe" (Paket C).
+    assert(not titles["Debuffs"] and not titles["Colour by debuffs"], "dispel colouring left the group area")
+    local general = {}
+    for _, sec in ipairs(f.sections) do
+        if sec.area == "general" and sec.head then general[sec.head.text] = true end
+    end
+    assert(general["Debuffs"] and general["Only in the designer"], "general holds Debuffs and Only in the designer")
     -- Every window area but general, raid and cast bars has its own size card and designer.
     for _, a in ipairs({ "player", "target", "pet", "party", "boss" }) do
         local size, lead = false, false
         for _, sec in ipairs(f.sections) do
-            if sec.area == a and sec.key == a .. "/Größe und Texte" then size = true end
+            if sec.area == a and sec.key == a .. "/Größe, Texte und Farben" then size = true end
             if sec.area == a and sec.bare then lead = true end
         end
         assert(size and lead, a .. ": size card and designer line")
@@ -3553,7 +3560,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     BorometerSettings:Hide()
 end)
 
--- Pages of the group "Boroframes" built like "Unitframes" (02.12.2026): helpers for the tests below.
+-- Pages of the group "Kampf" built like "Einheitenfenster" (02.12.2026): helpers for the tests below.
 local function pageCheck(key, P, pick, titles)
     local St = ns.Settings
     St:Open(key)
@@ -3782,28 +3789,17 @@ test("Minimap: page on the sheet, head with switch and tiles, areas by part of t
     BorometerSettings:Hide()
 end)
 
--- A small page: head with the switch and its tiles, a few cards, no areas.
-local function smallPage(key, cards)
-    local St = ns.Settings
-    St:Open(key)
-    local f = St.Page(key)
-    assert(f.switch and f.switchHint, key .. ": main switch with its hint")
-    assert(not f.chips and #f.areas == 0, key .. ": no areas")
-    for _, t in ipairs(f.tiles) do
-        assert(t.title.text ~= "" and t.text.text ~= "" and not t.hot, key .. ": tile with title and sentence, not hot")
-    end
+test("Weltkarte: the module's switch, a tile that opens the map, areas on the map, own, look (Paket C)", function()
+    local f = pageCheck("worldmap", ns.WorldMapPage, "own", { "Own points", "Waypoints", "Notes", "Coordinates" })
+    assert(f.switch and f.switchHint, "main switch with its hint")
+    insideCards(f, "worldmap")
+    f.SetArea("look")
     local seen = {}
-    for _, sec in ipairs(f.sections) do
-        assert(sec.visible, key .. ": every card shown")
-        if sec.head then seen[sec.head.text] = true end
+    for _, sec in ipairs(f.sections) do if sec.visible and sec.head then seen[sec.head.text] = true end end
+    for _, t in ipairs({ "Look of signs and symbols", "Size and transparency", "The map's window", "Good to know" }) do
+        assert(seen[t], "look holds " .. t)
     end
-    for _, t in ipairs(cards) do assert(seen[t], key .. ": card " .. t) end
-    insideCards(f, key)
-    return f
-end
-
-test("Weltkarte: small page with the module's switch, a tile that opens the map, one card", function()
-    local f = smallPage("worldmap", { "On the map" })
+    f.SetArea("map")
     local opened = false
     local toggle = ToggleWorldMap
     ToggleWorldMap = function() opened = true end
@@ -3941,7 +3937,7 @@ test("Fenster und Skins: head with the skins' switch and a tile, look of all win
     insideCards(f, "windows")
     local seen = {}
     for _, sec in ipairs(f.sections) do if sec.head and sec.area == "look" then seen[sec.head.text] = true end end
-    for _, t in ipairs({ "All windows", "One window on its own", "Quest and gossip windows", "Character window" }) do
+    for _, t in ipairs({ "All Blizzard windows", "One window on its own", "Quest and gossip windows", "Character window" }) do
         assert(seen[t], "card " .. t)
     end
     -- One window on its own: a change gives it values of its own, "Clear own values" takes them away.
@@ -3959,7 +3955,7 @@ test("Fenster und Skins: head with the skins' switch and a tile, look of all win
     clear.scripts.OnClick(clear)
     assert(o.per.WindowsPageTest == nil, "follows all windows again")
     -- All windows: the shared value.
-    local all = cardRows(f, "All windows")
+    local all = cardRows(f, "All Blizzard windows")
     local a0 = o.alpha
     press(all.Opacity, "–")
     assert(math.abs(o.alpha - (a0 - 0.05)) < 1e-6, "opacity of all windows")
@@ -4089,7 +4085,7 @@ end)
 
 test("Blizzard-Einheitenfenster: head names the own frames, a card per frame with its place, look with the shared pickers", function()
     local St, P = ns.Settings, ns.UnitFrameOptions
-    local f = pageCheck("unitframes", P, "look", { "Bars", "Health text", "Names", "Plate and edge" })
+    local f = pageCheck("unitframes", P, "look", { "Bars", "Health text", "Names", "Plate, edge and level" })
     insideCards(f, "unitframes")
     -- Own unit frames on (the default): the head says the page waits and leads to them.
     assert(f.ownOn == P.OwnOn(), "built with the own frames' state")
@@ -4115,7 +4111,7 @@ test("Blizzard-Einheitenfenster: head names the own frames, a card per frame wit
     f.SetArea("frames")
     local seen = {}
     for _, sec in ipairs(f.sections) do if sec.head and sec.area == "frames" then seen[sec.head.text] = true end end
-    for _, t in ipairs({ "All windows", "Player", "Target", "Target of target", "Focus" }) do assert(seen[t], "card " .. t) end
+    for _, t in ipairs({ "All four frames", "Player", "Target", "Target of target", "Focus" }) do assert(seen[t], "card " .. t) end
     local place = hitOn("unitframes", "Place the player frame with BoroUI")
     local replaced = false
     for _, it in ipairs(f.items) do
@@ -4941,15 +4937,17 @@ test("slash: reset and resetpos ask for a second call, frames opens the own page
     BorometerSettings:Hide()
 end)
 
-test("navigation: back from a window opened from the menu, minimap button", function()
-    ns.Hub:ShowMenu()
-    local menu = ns.Hub.menu
+test("navigation: back from a window opened from the settings, minimap button", function()
+    -- The old menu is gone (Paket C): the settings window is where a window is opened from.
+    assert(ns.Hub.ShowMenu == nil and ns.Hub.menu == nil, "no second menu")
+    ns.Settings:Open()
+    local menu = BorometerSettings
     assert(menu:IsShown())
     local d = ns.UI.Dialog("Test", nil, 200, 100)
     ns.UI.Go(menu, function() d:Show() end)
-    assert(not menu:IsShown() and d:IsShown(), "menu hidden on the way in")
+    assert(not menu:IsShown() and d:IsShown(), "settings hidden on the way in")
     d.back:GetScript("OnClick")(d.back)
-    assert(menu:IsShown() and not d:IsShown(), "back to the menu")
+    assert(menu:IsShown() and not d:IsShown(), "back to the settings")
     menu:Hide()
     local other = ns.UI.Dialog("Andere", nil, 200, 100)
     ns.UI.Go(d, function() other:Show() end)
@@ -8311,7 +8309,7 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     assert(groups == 4, "four groups")
     -- Design revision 02.12.2026: a rail of symbols, the group's pages as a row of switches.
     St:Open("minimap")
-    assert(#St.GROUPS == 4 and St.rails["Karte und Welt"] and St.rails["Boroframes"], "one rail button per group")
+    assert(#St.GROUPS == 4 and St.rails["Karte und Welt"] and St.rails["Kampf"], "one rail button per group")
     assert(St.rails["Karte und Welt"].icon.texture:find("nav%-compass"), "the group's symbol")
     assert(St.surface, "content on its own surface")
     St:Open("meter")
@@ -8342,14 +8340,21 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     on("Raideingänge zeigen", "worldmap")
     on("Größe der BoroUI-Fenster", "general")
     on("Quest- und Gesprächsfenster", "windows")
+    -- Paket C (03.12.2026): the move mode's switches on "Werkzeuge", the tray's scale at the tray,
+    -- merchants and gossip on "Komfort", debuff colouring under the unit frames' "Allgemein".
+    for _, t in ipairs({ "Plätze je Layout", "Einrasten", "Raster", "Rastergröße" }) do on(t, "tools") end
+    on("Skalierung der Tasche", "minimap")
+    on("Automatisch reparieren", "comfort")
+    on("Färbung durch Debuffs", "ownframes")
     -- The tools page: cards of an area stacked 12 apart, the first open, the others just their head.
     local open = ns.Config:Get("settingsopen").open
-    for _, k in ipairs({ "move/BoroUIs Rahmen", "move/Blizzards Edit Mode", "move/Blizzard-Fenster ziehen" }) do open[k] = nil end
+    for _, k in ipairs({ "move/Verschiebemodus", "move/BoroUIs Rahmen", "move/Blizzards Edit Mode",
+        "move/Blizzard-Fenster ziehen" }) do open[k] = nil end
     St:Open("tools", "move")
     local f = St.Page("tools")
     local secs = {}
     for _, sec in ipairs(f.sections) do if sec.area == "move" and sec.card then secs[#secs + 1] = sec end end
-    assert(#secs == 3, "three cards in Rahmen und Fenster")
+    assert(#secs == 4, "four cards in Rahmen und Fenster")
     local a, b = secs[1], secs[2]
     assert(a.open and a.card.h > a.headH and a.card.line.shown, "first card open, taller than its head")
     assert(not b.open and b.card.h == b.headH and not b.card.line.shown, "closed card is its head")
@@ -8359,7 +8364,7 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     assert(b.open and b.card.h > b.headH and f.h > h0, "unfolds, the page grows")
     b.btn.scripts.OnClick()
     assert(not b.open and f.h == h0, "folds again")
-    open["move/Blizzards Edit Mode"] = nil
+    open["move/BoroUIs Rahmen"] = nil
     BorometerSettings:Hide()
 end)
 
@@ -10919,7 +10924,7 @@ test("mover layouts: the switch on the tools page and in the bars; export and co
     ns.Mover:SetUnlocked(false)
     ns.Settings:Open("tools")
     local found
-    for _, k in ipairs({ "Plätze merken", "Je Edit-Mode-Layout" }) do found = (found or 0) + (ns.LocaleEN[k] and 1 or 0) end
+    for _, k in ipairs({ "Plätze je Layout", "Verschiebemodus" }) do found = (found or 0) + (ns.LocaleEN[k] and 1 or 0) end
     assert(found == 2, "texts of the page are translated")
     if BorometerSettings then BorometerSettings:Hide() end
     done()
@@ -12006,7 +12011,7 @@ test("Aussehen: sample follows the chosen values, reload glows only while someth
     b.scripts.OnClick(b)
     assert(not b.armed and o.accent == ns.Config:Defaults("look").accent and o.corners == "round", "second click resets")
     -- The search finds the reset button and a row.
-    assert(hitOn("look", L("Standard wiederherstellen")), "search finds the reset")
+    assert(hitOn("look", L("Auf Vorgabe zurücksetzen")), "search finds the reset")
     assert(hitOn("look", L("Überschriften und Zahlen")), "search finds a font row")
     for k in pairs(o) do o[k] = saved[k] end
     for k, v in pairs(saved) do o[k] = v end
@@ -12353,10 +12358,12 @@ test("gate per area: the free areas stay under the card, the rest waits for the 
     local shownChips = 0
     for _, c in ipairs(tf.chips.chips) do if c.shown then shownChips = shownChips + 1 end end
     assert(shownChips == 3 and tf.freeAreas.units and tf.freeAreas.items and tf.freeAreas.auras, "units, items, auras")
-    -- Windows: the NPC helpers have no module.
+    -- Windows: no free area left; the NPC helpers have no module and their own page "Komfort" (Paket C).
     St:Open("windows")
     local wf = St.Page("windows")
-    assert(wf.gated and wf.area == "npc", "merchant and gossip under the gate")
+    assert(St.GateReason(St.PageEntry("windows")) == "off" and not (wf and wf:IsShown()), "skins page waits for the module")
+    St:Open("comfort")
+    assert(St.GateReason(St.PageEntry("comfort")) == nil and St.Page("comfort"):IsShown(), "merchant and gossip never gated")
     Cfg:SetModuleEnabled("Skins", true)
     St:Open("windows")
     assert(not wf.gated, "back")
@@ -12381,7 +12388,7 @@ test("quick settings take label, limits and choices from the page", function()
     local count = row("ActionBar1", "Knöpfe")
     assert(count and count.max == 12, "twelve buttons on a bar")
     local cp = Q.RowsFor("Unit_classpower")[1]
-    assert(cp.label == ns.OwnFramesPage.CLASSPOWER_POS[1] and cp.label == "Ort", "class resources: Ort")
+    assert(cp.label == ns.OwnFramesPage.CLASSPOWER_POS[1] and cp.label == "Platz", "class resources: Platz")
     local sp = row("PlayerAuras_buffs", "Abstand")
     assert(sp and sp.max == 20, "aura spacing like the page")
 end)
@@ -12442,7 +12449,7 @@ test("Werkzeuge: tiles for the two ways to arrange, resets ask first, the comman
     assert(b.hintText.text == L("Noch einmal klicken: die Plätze aller BoroUI-Rahmen gehen verloren (im Profil bzw. Layout, das gerade gilt)."), "says what goes")
     b.scripts.OnClick(b)
     assert(resets == 1 and not b.armed, "second click resets")
-    assert(b.hintText.text == L("Jeder BoroUI-Rahmen geht an seinen Standardplatz"), "hint back")
+    assert(b.hintText.text == L("Jeder BoroUI-Rahmen geht an seinen Platz aus der Vorgabe"), "hint back")
     ns.Mover.ResetAll = reset0
     local fb = P.forgetPlaces
     fb.scripts.OnClick(fb)
@@ -15595,7 +15602,7 @@ test("cooldowns page: looks, own label and Blizzard's swing timer rows", functio
     for _, g in ipairs(St.GROUPS) do
         for _, p in ipairs(g.pages) do if p[1] == "cooldowns" then found = g.name end end
     end
-    assert(found == "Boroframes", "the page stands with the fight displays")
+    assert(found == "Kampf", "the page stands with the fight displays")
     St:Open("cooldowns", "swing")
     local f = St.Page("cooldowns")
     assert(f.tiles.editmode, "tile: open Edit Mode")
@@ -19743,8 +19750,8 @@ test("junk: Blizzard's own function and button are preferred; BoroUI's button on
         bzClean("junk")
     end)
     -- The setting is found by the search.
-    assert(hitOn("windows", "Sell junk automatically when a merchant opens"), "search finds the setting")
-    assert(hitOn("windows", "“Sell junk” button in the merchant window"), "and the button's switch")
+    assert(hitOn("comfort", "Sell junk automatically when a merchant opens"), "search finds the setting")
+    assert(hitOn("comfort", "“Sell junk” button in the merchant window"), "and the button's switch")
 end)
 
 test("repair: off, own gold, guild bank first; limits and funds checked, cost into the chat, never without a repairing merchant", function()
@@ -19826,7 +19833,7 @@ test("repair: off, own gold, guild bank first; limits and funds checked, cost in
     if not ok then error(err, 0) end
     -- BoroUI adds no repair button of its own: Blizzard's three are the skinned ones.
     assert(rawget(_G, "BoroUIRepairButton") == nil, "no own repair button")
-    assert(hitOn("windows", "Repair automatically"), "search finds the setting")
+    assert(hitOn("comfort", "Repair automatically"), "search finds the setting")
 end)
 
 test("loot at the pointer: Blizzard's CVar lootUnderMouse as a switch, set outside of combat only", function()
@@ -19844,9 +19851,9 @@ test("loot at the pointer: Blizzard's CVar lootUnderMouse as a switch, set outsi
     assert(S.cvars.lootUnderMouse == "0" and M.Get() == false, "written when combat ends")
     assert(ns.Config:Get("npc").lootUnderMouse == nil, "the CVar is the setting: nothing stored by BoroUI")
     -- The switch on the page writes the CVar.
-    local e = hitOn("windows", "Open the loot window at the pointer")
+    local e = hitOn("comfort", "Open the loot window at the pointer")
     assert(e and e.obj, "search finds the switch")
-    ns.Settings:Open("windows", "npc")
+    ns.Settings:Open("comfort")
     e.obj.scripts.OnClick(e.obj)
     assert(S.cvars.lootUnderMouse == "1", "a click on the switch sets the CVar")
     e.obj.scripts.OnClick(e.obj)
@@ -20009,7 +20016,7 @@ test("gossip keys: own numbers beside Blizzard's rows, digit keys as override bi
     SetOverrideBindingClick, ClearOverrideBindings, C_GossipInfo, print = old.set, old.clear, old.gossip, old.print
     cfg.gossipKeys = true
     if not ok then error(err, 0) end
-    assert(hitOn("windows", "Number the options and choose them with the keys 1 to 9 and 0"), "search finds the setting")
+    assert(hitOn("comfort", "Number the options and choose them with the keys 1 to 9 and 0"), "search finds the setting")
 end)
 
 test("train all: button with the total, a question first, one service per answer of the trainer, stops without gold, on close and on Blizzard's question", function()
@@ -20185,7 +20192,7 @@ test("train all: button with the total, a question first, one service per answer
     for _, n in ipairs(names) do _G[n] = old[n] end
     cfg.trainAll = true
     if not ok then error(err, 0) end
-    assert(hitOn("windows", "“Learn all” button with the total cost at class trainers"), "search finds the setting")
+    assert(hitOn("comfort", "“Learn all” button with the total cost at class trainers"), "search finds the setting")
 end)
 
 -- Third-party and auction skins, redesigned 02.12.2026 (Skins/Baganator.lua, AuctionHouse.lua,
@@ -23498,6 +23505,155 @@ test("vehicle leave: BoroUI's own button with Blizzard's condition and click; Bl
     -- Without the client's functions (after the test's globals are gone): hidden, no error.
     V.Update()
     assert(select(1, V.Parts()).shown == false)
+end)
+
+-- Paket C, Gliederung (03.12.2026): sidebar, Komfort, page commands, search, move tiles ----------
+test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in one line", function()
+    local St = ns.Settings
+    local names = {}
+    for _, g in ipairs(St.GROUPS) do
+        local keys = {}
+        for _, p in ipairs(g.pages) do keys[#keys + 1] = p[1] end
+        names[g.name] = table.concat(keys, ",")
+    end
+    assert(names.Grundlagen == "general,look,profiles,modules,tools,comfort", "Grundlagen: " .. tostring(names.Grundlagen))
+    assert(names.Kampf == "ownframes,auras,actionbars,meter,cooldowns", "Kampf: " .. tostring(names.Kampf))
+    assert(names["Karte und Welt"] == "minimap,worldmap,questtracker,xpbar", "chat left Karte und Welt")
+    assert(names["Fenster und Blizzard"] == "windows,chat,tooltips,holders,unitframes", "chat is a skin")
+    for _, a in ipairs(ns.WindowsPage.AREAS) do assert(a[1] ~= "npc", "no merchant area on the windows page") end
+    -- Komfort: merchant, trainer, loot, gossip; no module gate, no head.
+    St:Open("comfort")
+    local cf = St.Page("comfort")
+    local heads = {}
+    for _, sec in ipairs(cf.sections) do if sec.head then heads[sec.head.text] = true end end
+    for _, t in ipairs({ "Händler", "Lehrer", "Beute", "Gespräch" }) do assert(heads[ns.L(t)], "Komfort holds " .. t) end
+    assert(not cf.switch and #cf.tiles == 0 and St.GateReason(St.PageEntry("comfort")) == nil, "no gate, no head")
+    -- Every page key that is no command of its own opens its page, an area only if the page has it.
+    SlashCmdList.BOROMETER("chat input")
+    assert(BorometerSettings:IsShown() and St.Page("chat"):IsShown() and St.Page("chat").area == "input", "/boro chat input")
+    SlashCmdList.BOROMETER("worldmap nonsense")
+    assert(St.Page("worldmap"):IsShown() and St.Page("worldmap").area ~= "nonsense", "unknown area: the page as it was")
+    SlashCmdList.BOROMETER("comfort")
+    assert(cf:IsShown(), "/boro comfort")
+    SlashCmdList.BOROMETER("minimap buttons")
+    assert(St.Page("minimap"):IsShown() and St.Page("minimap").area == "buttons", "/boro minimap <area>")
+    SlashCmdList.BOROMETER("frames")
+    assert(St.Page("ownframes"):IsShown(), "old commands keep working")
+    BorometerSettings:Hide()
+    local listed = St.CommandKeys(ns.SlashTaken)
+    local set = {}
+    for _, k in ipairs(listed) do set[k] = true end
+    assert(set.comfort and set.chat and set.holders and not set.auras and not set.modules, "taken words stay commands")
+    local out = capturePrint(function() SlashCmdList.BOROMETER("help") end)
+    local pageLines, perPage = 0, 0
+    for _, l in ipairs(out) do
+        if l:find("comfort", 1, true) and l:find("tooltips", 1, true) then pageLines = pageLines + 1 end
+        if l:find("^/boro meter %- ") or l:find("^/boro xp %- ") then perPage = perPage + 1 end
+    end
+    assert(pageLines == 1 and perPage == 0, "one line for all pages")
+    assert(table.concat(out, "\n"):find("/boro unlock", 1, true), "the other help lines stay")
+end)
+
+test("Paket C: search finds area names and choice values, at most twelve hits; designer-only terms", function()
+    local St = ns.Settings
+    local area
+    for _, e in ipairs(St:Search(ns.L("Infofelder"))) do if e.key == "minimap" and e.area == "fields" then area = e end end
+    assert(area, "an area's name is a hit")
+    St:GoTo(area)
+    assert(St.Page("minimap").area == "fields", "the hit opens the area")
+    local shape
+    for _, e in ipairs(St:Search("16:9")) do if e.key == "minimap" and e.text == ns.L("Form") then shape = e end end
+    assert(shape, "a choice value finds its row")
+    local glass
+    for _, e in ipairs(St:Search(ns.L("Glas"))) do if e.key == "minimap" then glass = e end end
+    assert(glass, "Glas finds the minimap's surface")
+    assert(St.MAX_HITS == 12 and #St:Search("an") == 12, "twelve hits at most")
+    for _, term in ipairs(ns.OwnFramesBlocks.DESIGNER_TERMS) do
+        local hit
+        for _, e in ipairs(St:Search(ns.L(term))) do
+            if e.key == "ownframes" and e.text == ns.L(term) then hit = e end
+        end
+        assert(hit, "designer term found: " .. term)
+        St:GoTo(hit)
+        assert(St.Page("ownframes").area == "general" and hit.obj:IsShown(), "it leads to the card: " .. term)
+    end
+    -- The tray's scale left "Allgemein" for the tray's card on the minimap page.
+    local general, minimap = hitOn("general", ns.L("Addon-Tasche")), hitOn("minimap", ns.L("Skalierung der Tasche"))
+    assert(not general and minimap and minimap.page:find(ns.L("Knöpfe")), "tray scale at the tray")
+    local o, was = ns.Config:Get("elementScale"), ns.Config:Get("elementScale").tray
+    St:Open("minimap", "buttons")
+    local row
+    for i, it in ipairs(St.Page("minimap").items) do
+        if it.obj.text == ns.L("Skalierung der Tasche") then row = St.Page("minimap").items[i + 1].obj end
+    end
+    assert(row and press(row, "+") and math.abs(o.tray - (was + 0.05)) < 1e-6, "the same saved key")
+    o.tray = was
+    BorometerSettings:Hide()
+end)
+
+test("Paket C: move mode card on Werkzeuge shares the move bar's state; renamed and moved cards", function()
+    local St, T = ns.Settings, ns.ToolsPage
+    local mo = ns.Config:Get("moverOptions")
+    local snap, grid = mo.snap, mo.grid
+    St:Open("tools", "move")
+    T.snap.scripts.OnClick(T.snap)
+    assert(mo.snap == not snap, "Einrasten writes moverOptions.snap")
+    ns.Mover:SetUnlocked(true)
+    assert(BorometerMoveBar.snap.checked == mo.snap, "the move bar shows the page's value")
+    BorometerMoveBar.grid.scripts.OnClick(BorometerMoveBar.grid)
+    ns.Mover:SetUnlocked(false)
+    St:Open("tools", "move")
+    assert(T.grid.checked == mo.grid and mo.grid == not grid, "the page shows the bar's value")
+    mo.snap, mo.grid = snap, grid
+    assert(T.perLayout.label.text == ns.L("Plätze je Layout") and BorometerMoveBar.perLayout.label.text == T.perLayout.label.text,
+        "one name for places per layout")
+    -- Cards named for what they hold.
+    St:Open("minimap", "zoom")
+    local mm = {}
+    for _, sec in ipairs(St.Page("minimap").sections) do if sec.head then mm[sec.head.text] = sec end end
+    assert(mm[ns.L("Zoom und Koordinaten")] and mm[ns.L("Drehung")] and mm[ns.L("Pings")], "zoom, rotation, pings")
+    assert(mm[ns.L("Form und Symbolgröße")] and not mm[ns.L("Form")], "shape card names the symbol size")
+    St:Open("cooldowns", "swing")
+    local cdf, first = St.Page("cooldowns"), nil
+    for _, it in ipairs(cdf.items) do
+        if not first and it.sec and it.sec.area == "swing" and it.obj.SetEnabled then first = it.obj end
+    end
+    assert(first == cdf.swing.skin, "the swing timer's own switch is the area's first row")
+    -- The Details chip: greyed without Details.
+    local mf = ns.MeterOptions:Frame()
+    assert(mf.detailsChip and mf.detailsChip.muted, "Details chip in ash without the addon")
+    BorometerSettings:Hide()
+end)
+
+test("Paket C: move tiles select their element; a tile that needs a holder that is off is blocked", function()
+    local St, M = ns.Settings, ns.Mover
+    St:Open("xpbar")
+    local tile = St.Page("xpbar").tiles.move
+    tile.scripts.OnClick(tile)
+    assert(M:IsUnlocked(), "move mode on")
+    local ov = M.Overlays() and M.Overlays().XPBar
+    if ov and ov:IsShown() then assert(M.SelectedOverlay() == ov, "the XP bar selected") end
+    M:SetUnlocked(false)
+    -- The chat moves only in its holder: off, the tile is blocked and names the page.
+    local H = ns.Holder
+    local cfg = H:Config("chat")
+    local was = cfg.enabled
+    cfg.enabled = false
+    St:Open("chat")
+    local cf = St.Page("chat")
+    cf:Refresh()
+    local ct = cf.tiles.move
+    assert(ct.blocked and ct.text.text:find(ns.L("Blizzard-Rahmen"), 1, true), "blocked, names the page")
+    ct.scripts.OnClick(ct)
+    assert(not M:IsUnlocked(), "a blocked tile does nothing")
+    cfg.enabled = true
+    cf:Refresh()
+    assert(not ct.blocked and ct.alpha ~= ns.UI.DIM, "on again: the tile acts")
+    cfg.enabled = was
+    -- The unit frames' tile: the element of the open area.
+    assert(ns.OwnFramesPage.MoverOf("party") == "Unit_party" and ns.OwnFramesPage.MoverOf("general") == "Unit_player",
+        "the area's frame")
+    BorometerSettings:Hide()
 end)
 
 test("every text shown in English has a translation", function()

@@ -35,8 +35,7 @@ local function build()
             set = function(v) ns.Config:SetModuleEnabled("XPBar", v) end,
             hint = "Ein Balken für Erfahrung, Ruf und Ehre; Blizzards Balken ist dann aus. Ein- und Ausschalten wirkt nach /reload." },
         tiles = {
-            { "move", "Balken verschieben", "Den Balken an seinen Platz ziehen; im Edit Mode geht es ebenso",
-                function() if ns.Hub then ns.Hub:ToggleMovers() end end },
+            ns.BlizzardPage.MoveTile("Balken verschieben", "Den Balken an seinen Platz ziehen; im Edit Mode geht es ebenso", "XPBar"),
         },
     })
 
@@ -81,7 +80,7 @@ local function build()
     s.row("Zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Bei Maus darüber" }, { "off", "Aus" } },
         getter("text"), setter("text"), apply))
     s.needs(function() return cfg().text ~= "off" end)
-    s.row("Ort", UI.Dropdown(f, 220, { { "inside", "Im Balken" }, { "outside", "Daneben (zur Bildschirmmitte)" },
+    s.row("Platz", UI.Dropdown(f, 220, { { "inside", "Im Balken" }, { "outside", "Daneben (zur Bildschirmmitte)" },
         { "above", "Oben" }, { "below", "Unten" }, { "left", "Links" }, { "right", "Rechts" } },
         getter("textPos"), setter("textPos"), apply))
     s.note("Im Balken ab 14\194\160px Höhe, sonst daneben.")

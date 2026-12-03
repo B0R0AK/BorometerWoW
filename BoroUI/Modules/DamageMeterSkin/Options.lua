@@ -7,6 +7,7 @@ local Options = {}
 ns.MeterOptions = Options
 local DMS = ns.DamageMeterSkin
 
+-- Without Details its chip is greyed and the area says the addon is not loaded.
 Options.AREAS = { { "general", "Allgemein" }, { "rows", "Zeilen" }, { "head", "Kopf" }, { "window", "Fenster" },
     { "breakdown", "Aufschlüsselung" }, { "link", "Mehrere Fenster" }, { "details", "Details" } }
 Options.area = "general"
@@ -46,7 +47,7 @@ local function buildRows(s, f, onChange)
         end)
     -- Details look as a template on click.
     s.action("Vorlage „Details“ anwenden", 240,
-        "Wie BoroUIs Details-Standard: ohne Symbole, flache Balken, durchsichtig, Kopf und Schriften wie in Details; ersetzt Zeilen, Kopf und Fenster",
+        "Wie BoroUIs Vorgabe für Details: ohne Symbole, flache Balken, durchsichtig, Kopf und Schriften wie in Details; ersetzt Zeilen, Kopf und Fenster",
         function()
             DMS.RowDesigner.Preset("details")
             Options:Refresh()
@@ -104,7 +105,7 @@ end
 local function buildDetails(s, f)
     local UI = ns.UI
     -- Details: the standard look; each button acts on its click only, after combat.
-    s.section("Details", "BoroUIs Standard für Details: Zeilen 30 px ohne Symbole, flache Balken in Klassenfarbe, durchsichtig")
+    s.section("Details", "BoroUIs Vorgabe für Details: Zeilen 30 px ohne Symbole, flache Balken in Klassenfarbe, durchsichtig")
     local function run(fn)
         return function()
             if ns.DetailsSkin and Details then fn() else ns.Debug.Print(L("Details ist nicht geladen.")) end
@@ -158,8 +159,8 @@ local function build()
             -- Blizzard's own command opens the Edit Mode.
             { "editmode", "Edit Mode öffnen", "Blizzards eigene Einstellungen des Meters in Blizzards Fenster ändern",
                 function() Head.CloseSettings() end, macro = _G.SLASH_EDITMODE1 or "/editmode" },
-            { "move", "Fenster verschieben", "Das Meter mit BoroUIs Rahmen an seinen Platz ziehen",
-                function() if ns.Hub then ns.Hub:ToggleMovers() end end },
+            ns.BlizzardPage.MoveTile("Fenster verschieben", "Das Meter mit BoroUIs Rahmen an seinen Platz ziehen",
+                "Holder_meter", "meter", "Geht nur mit „Damage Meter von BoroUI platzieren (riskant)“ auf der Seite „Blizzard-Rahmen“"),
         }
     end
     local areas = details and { { "details", "Details" } } or Options.AREAS
@@ -193,7 +194,7 @@ local function build()
     s.bare()
     ns.MeterLayoutOptions.General(s, f)
     local reset
-    reset = s.action("Alle Meter-Einstellungen zurücksetzen", 280, "Noch einmal klicken; Farben, Zeilen, Kopf und Fenster auf BoroUIs Standard",
+    reset = s.action("Alle Meter-Einstellungen zurücksetzen", 280, "Noch einmal klicken; Farben, Zeilen, Kopf und Fenster auf BoroUIs Vorgabe",
         function()
             if reset.confirm.Click() then return end
             reset.confirm.Arm(L("Wirklich zurücksetzen?"), function() Options:Reset() end)
@@ -293,9 +294,18 @@ local function build()
         function(v) cfg().linkGap = v end, 0, 12, 1, px, link))
 
     s.area("details", "Details")
+    s.bare()
+    s.note("Addon nicht geladen: Details läuft gerade nicht, die Knöpfe hier wirken erst mit Details.")
     buildDetails(s, f)
     s.note("Details stellt Größe, Zeilen und Inhalt in seinen eigenen Optionen ein (/details); der BoroUI-Skin setzt "
         .. "nur das Aussehen.")
+    -- The chip in ash, like the skins of addons that are not loaded.
+    for _, c in ipairs(f.chips and f.chips.chips or {}) do
+        if c.key == "details" then
+            c:SetMuted(true)
+            f.detailsChip = c  -- tests
+        end
+    end
 
     return Head.Finish(s, f, Options.area)
 end

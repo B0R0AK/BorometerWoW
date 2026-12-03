@@ -48,8 +48,8 @@ function P.Build()
             set = function(v) ns.Config:Get("skins").enabled.Chat = v and true or false end,
             hint = "Blizzards Chatfenster, Reiter und Eingabe in BoroUIs Aussehen. Ein- und Ausschalten wirkt nach /reload." },
         tiles = {
-            { "move", "Chat verschieben", "Den Chat an seinen Platz ziehen; die Größe bleibt Blizzards Griff unten rechts",
-                function() if ns.Hub then ns.Hub:ToggleMovers() end end },
+            ns.BlizzardPage.MoveTile("Chat verschieben", "Den Chat an seinen Platz ziehen; die Größe bleibt Blizzards Griff unten rechts",
+                "Holder_chat", "chat", "Geht nur mit „Chat von BoroUI platzieren“ auf der Seite „Blizzard-Rahmen“"),
         },
     })
 

@@ -105,7 +105,7 @@ local KINDS = {
                 40, 800, 1, px, apply),
             stepper("Höhe", function() return CL.Layout(key).height end, function(v) CL.Layout(key).height = v end,
                 4, 60, 1, px, apply),
-            choice("Lage", CL.PLACE_CHOICES, function() return CL.PlaceChoice(key) end,
+            choice("Platz", CL.PLACE_CHOICES, function() return CL.PlaceChoice(key) end,
                 function(v) CL.SetPlaceChoice(key, v) end, apply),
             castDesigner(key),
         }

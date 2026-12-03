@@ -86,7 +86,7 @@ local function windowArea(s, f, kind, apply, master)
     sec("Restzeit", "Zahl unter oder auf dem Symbol, Schrift und ein Balken am Rand")
     s.check("Restzeit zeigen", g("timer"), st("timer"), apply)
     s.needs(on("timer"))
-    s.row("Ort", UI.Choice(f, { { "below", "Unter dem Symbol" }, { "on", "Auf dem Symbol" } }, g("timerPos"),
+    s.row("Platz", UI.Choice(f, { { "below", "Unter dem Symbol" }, { "on", "Auf dem Symbol" } }, g("timerPos"),
         st("timerPos"), apply))
     s.row("Format", UI.Choice(f, { { "short", "Kurz (45s, 2m)" }, { "long", "Lang (1 Min 30 Sek)" } },
         g("timerFormat"), st("timerFormat"), apply))
@@ -100,7 +100,7 @@ local function windowArea(s, f, kind, apply, master)
     s.row("Höhe", UI.Stepper(f, g("barHeight"), st("barHeight"), 1, 8, 1, px, apply))
 
     sec("Stapelzahl", "Wie oft ein Buff oder Debuff gestapelt ist")
-    s.row("Ort", UI.Choice(f, { { "BOTTOMRIGHT", "Unten rechts" }, { "TOPRIGHT", "Oben rechts" },
+    s.row("Platz", UI.Choice(f, { { "BOTTOMRIGHT", "Unten rechts" }, { "TOPRIGHT", "Oben rechts" },
         { "CENTER", "Mitte" } }, g("countPos"), st("countPos"), apply))
     s.row("Größe", UI.Stepper(f, g("countSize"), st("countSize"), 9, 24, 0.5, pt, apply))
     s.row("Schrift", K.FontPicker(f, 220, textGet("countFont", "countEdge"), textSet("countFont", "countEdge"), apply))
@@ -148,8 +148,12 @@ function P.Build()
             set = function(v) ns.ModulesPage.SetFeature("PlayerAuras", v) end,
             hint = "Blizzard ordnet, filtert und aktualisiert die Auren auch im Kampf. Ein- und Ausschalten wirkt nach /reload." },
         tiles = {
-            { "move", "Fenster verschieben", "Buffs, Debuffs und hervorgehobene Buffs an ihren Platz ziehen",
-                function() if ns.Hub then ns.Hub:ToggleMovers() end end },
+            -- The open area's window; without own windows Blizzard's buffs in their holder.
+            ns.BlizzardPage.MoveTile("Fenster verschieben", "Buffs, Debuffs und hervorgehobene Buffs an ihren Platz ziehen",
+                function()
+                    if not ns.ModulesPage.FeatureOn("PlayerAuras") then return "Holder_buffs" end
+                    return "PlayerAuras_" .. (P.area ~= "general" and P.area or "buffs")
+                end),
             { "list", "Auren auflisten", "Namen und Zauber-IDs von allem, was gerade auf dir liegt, im Chat",
                 function() if SlashCmdList and SlashCmdList.BOROMETER then SlashCmdList.BOROMETER("auras") end end },
         },

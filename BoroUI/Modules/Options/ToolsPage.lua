@@ -21,14 +21,15 @@ P.COMMANDS = {
     { "/boro", "Dieses Fenster öffnen oder schließen" },
     { "/boro help", "Alle Befehle im Chat" },
     { "/rl", "Oberfläche neu laden (wie /reload)" },
-    { "/boro meter · xp · minimap · frames · skins", "Die Seite gleich öffnen" },
+    { "/boro <Seite> [Bereich]", "Eine Seite gleich öffnen, z. B. /boro chat input; /boro help nennt alle Seiten" },
+    { "/boro frames · xp · skins", "Einheitenfenster, Erfahrungsbalken, Skins" },
     { "/boro unlock", "Rahmen verschieben an und aus" },
     { "/boro scale <0.3–1|auto|off>", "Skalierung; auto pixelgenau, off Blizzards Regler" },
     { "/boro module <Name> on|off", "Ein Modul schalten; /boro modules listet sie" },
     { "/boro skin add", "Das Fenster unter der Maus bekommt den BoroUI-Skin" },
     { "/boro skin remove <Name>", "Ein so hinzugefügtes Fenster vergessen" },
     { "/boro skin <Name> on|off", "Einen Skin schalten (nach /reload)" },
-    { "/boro windows reset", "Gemerkte Orte der Blizzard-Fenster löschen" },
+    { "/boro windows reset", "Gemerkte Plätze der Blizzard-Fenster löschen" },
     { "/boro windows mod <none|shift|ctrl|alt>", "Taste zum Ziehen der Blizzard-Fenster" },
     { "/boro auras [target|focus|party1]", "Auren mit ihrer ID im Chat" },
     { "/boro ids", "Was beim letzten Tooltip geschah" },
@@ -103,14 +104,21 @@ end
 local function moveArea(s, f)
     local UI = ns.UI
     s.area("move", "Rahmen und Fenster")
+    -- The move bar's and the Edit Mode panel's switches, same state (Hub.lua, EditDock.lua).
+    local function mo() return ns.Config:Get("moverOptions") end
+    s.section("Verschiebemodus", "Dieselben Schalter wie in der Leiste des Verschiebemodus und unter Blizzards Edit Mode")
+    P.perLayout = s.check("Plätze je Layout", function() return ns.MoverLayouts.Mode() == "layout" end,
+        function(v) ns.MoverLayouts:SetMode(v and "layout" or "profile") end)
+    s.note("BoroUI merkt die Plätze für jedes Layout von Blizzards Edit Mode einzeln und wechselt sie mit dem Layout. "
+        .. "Aus: ein Stand je BoroUI-Profil. Beim Umschalten geht nichts verloren, beide Stände bleiben gespeichert.")
+    P.snap = s.check("Einrasten", function() return mo().snap end, function(v) mo().snap = v end)
+    P.grid = s.check("Raster", function() return mo().grid end, function(v) mo().grid = v end,
+        function() ns.Mover.UpdateGrid() end)
+    s.row("Rastergröße", UI.Stepper(f, function() return mo().gridSize or 16 end, function(v) mo().gridSize = v end,
+        4, 64, 4, function(v) return ("%d\194\160px"):format(v) end, function() ns.Mover.UpdateGrid() end))
+
     s.section("BoroUIs Rahmen", "Im Verschiebemodus oder im Edit Mode ziehen; ein Klick öffnet die Einstellungen daneben")
-    -- Places per profile or per Edit Mode layout.
-    s.row("Plätze merken", UI.Choice(f, { { "profile", "Je BoroUI-Profil" }, { "layout", "Je Edit-Mode-Layout" } },
-        function() return ns.MoverLayouts.Mode() end, function(v) ns.MoverLayouts:SetMode(v) end,
-        function() s.refresh() end))
-    s.note("Je Edit-Mode-Layout: BoroUI merkt die Plätze für jedes Layout von Blizzards Edit Mode einzeln "
-        .. "und wechselt sie mit dem Layout. Beim Umschalten geht nichts verloren, beide Stände bleiben gespeichert.")
-    P.resetPlaces = guarded(s, "Alle Plätze zurücksetzen", 200, "Jeder BoroUI-Rahmen geht an seinen Standardplatz",
+    P.resetPlaces = guarded(s, "Alle Plätze zurücksetzen", 200, "Jeder BoroUI-Rahmen geht an seinen Platz aus der Vorgabe",
         "Wirklich zurücksetzen?", "Noch einmal klicken: die Plätze aller BoroUI-Rahmen gehen verloren (im Profil bzw. Layout, das gerade gilt).",
         function() ns.Mover:ResetAll() end)
 
@@ -128,9 +136,9 @@ local function moveArea(s, f)
     s.section("Blizzard-Fenster ziehen", "Charakter, Taschen, Weltkarte und andere Fenster mit der Maus verschieben")
     s.row("Ziehen mit", UI.Choice(f, { { "none", "Maus allein" }, { "shift", "Umschalt" }, { "ctrl", "Strg" },
         { "alt", "Alt" } }, cfgGet("windows", "modifier"), cfgSet("windows", "modifier"), function() s.refresh() end))
-    s.check("Ort der Fenster merken", cfgGet("windows", "remember"), cfgSet("windows", "remember"))
-    P.forgetPlaces = guarded(s, "Gemerkte Orte löschen", 200, "Blizzards Fenster öffnen wieder an ihrem Standardplatz",
-        "Wirklich löschen?", "Noch einmal klicken: die gemerkten Orte aller Blizzard-Fenster gehen verloren.",
+    s.check("Platz der Fenster merken", cfgGet("windows", "remember"), cfgSet("windows", "remember"))
+    P.forgetPlaces = guarded(s, "Gemerkte Plätze löschen", 200, "Blizzards Fenster öffnen wieder an Blizzards Standardplatz",
+        "Wirklich löschen?", "Noch einmal klicken: die gemerkten Plätze aller Blizzard-Fenster gehen verloren.",
         function()
             local m = ns:GetModule("WindowMover")
             if m and m.Reset then m:Reset() end

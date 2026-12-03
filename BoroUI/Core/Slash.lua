@@ -11,16 +11,14 @@ SLASH_BOROMETERRELOAD1 = "/rl"
 SlashCmdList.BOROMETERRELOAD = function() ReloadUI() end
 
 local help = {
-    "/boro unlock - eigene Frames (XP-Balken, Minimap, Einheitenfenster) verschieben an/aus",
+    "/boro unlock - BoroUIs Rahmen (XP-Balken, Minimap, Einheitenfenster) verschieben an/aus",
     "/boro scale <0.3-1|auto|off> - UI-Skalierung, auto = pixelgenau, off = Blizzards Regler",
-    "/boro - BoroUI-Menü, /boro help - diese Liste, /rl - Oberfläche neu laden",
-    "/boro meter - Darstellung des Damage Meters (Farben, eigene Zeile, Schrift, Kopf)",
+    "/boro - Einstellungen von BoroUI, /boro help - diese Liste, /rl - Oberfläche neu laden",
     "/boro meterlayout - Blizzards Meter-Einstellungen im aktiven Edit-Mode-Layout auflisten (Fehlersuche)",
     "/boro swinglayout - Blizzards Swingtimer-Einstellungen im aktiven Edit-Mode-Layout auflisten (Fehlersuche)",
     "/boro anchors - Anker in Blizzards Edit-Mode-Layouts auflisten, die nicht am Bildschirm hängen (Fehlersuche)",
-    "/boro frames - BoroUIs Einheitenfenster (Einstellungen), /boro blizzframes - Blizzards Einheitenfenster-Optionen",
-    "/boro xp - Erfahrungsbalken: Größe, Text, Farbe",
-    "/boro minimap - Form der Minimap und ihre Knöpfe (/boro minimap toggle: Karte ein/aus, /boro minimap debug: Maße für die Fehlersuche, /boro minimap pins: Addon-Markierungen)",
+    "/boro frames - Einheitenfenster (Einstellungen), /boro blizzframes - Blizzard-Einheitenfenster",
+    "/boro minimap toggle: Karte ein/aus, /boro minimap debug: Maße für die Fehlersuche, /boro minimap pins: Addon-Markierungen",
     "/boro tray - Inhalt der Addon-Tasche auflisten (Fehlersuche)",
     "/boro bars - Buff-Zeitleisten und Buff-Färbung prüfen; /boro bars test all|spell|mine|off - Filter testweise lockern",
     "/boro auras [target|focus|party1] - Buffs und Debuffs mit ihrer ID auflisten (außerhalb des Kampfes)",
@@ -43,6 +41,20 @@ local help = {
     "/boro resetpos - Positionen zurücksetzen (zweimal eingeben)",
     "/boro reset - Profil zurücksetzen (lädt neu; zweimal eingeben)",
 }
+
+-- Words that are commands of their own; every other page key opens its page (/boro <page> [area]).
+local TAKEN = { unlock = true, skin = true, settings = true, version = true, wpicon = true, perf = true, xp = true,
+    frames = true, blizzframes = true, welcome = true, ids = true, meterlayout = true, swinglayout = true,
+    anchors = true, layouts = true, auras = true, bars = true, way = true, note = true, copy = true, map = true,
+    tray = true, skins = true, scale = true, resetpos = true, reset = true, modules = true, module = true,
+    help = true }
+ns.SlashTaken = TAKEN  -- tests
+
+-- One help line for all pages: the keys /boro opens.
+local function pageLine()
+    local keys = ns.Settings and ns.Settings.CommandKeys and ns.Settings.CommandKeys(TAKEN) or {}
+    return ns.L("/boro <Seite> [Bereich] - eine Seite der Einstellungen öffnen: %s"):format(table.concat(keys, ", "))
+end
 
 -- A destructive command runs on its second identical call within this many seconds.
 local CONFIRM_WINDOW = 10
@@ -121,11 +133,11 @@ SlashCmdList.BOROMETER = function(msg)
     elseif cmd == "minimap" and a == "debug" then
         ns:GetModule("Minimap"):Report()
     elseif cmd == "minimap" and ns.MinimapOptions then
-        ns.MinimapOptions:Toggle()
+        if a then ns.Settings.OpenPage("minimap", a:lower()) else ns.MinimapOptions:Toggle() end
     elseif cmd == "tray" and ns.MinimapTray then
         ns.MinimapTray:Report()
     elseif cmd == "meter" and ns.MeterOptions then
-        ns.MeterOptions:Toggle()
+        if a then ns.Settings.OpenPage("meter", a:lower()) else ns.MeterOptions:Toggle() end
     elseif cmd == "skins" and a == "list" then
         ns.SkinsPanel:PrintList()
     elseif cmd == "skins" then
@@ -150,7 +162,10 @@ SlashCmdList.BOROMETER = function(msg)
         ns.Config:SetModuleEnabled(a, b == "on")
         -- Switching on also sets the feature's own key (one switch per feature, ModulesPage.lua).
         if b == "on" and ns.ModulesPage and ns.ModulesPage.SetFeature then ns.ModulesPage.SetFeature(a, true) end
+    elseif not TAKEN[cmd] and ns.Settings and ns.Settings.OpenPage and ns.Settings.OpenPage(cmd, a and a:lower()) then
+        return
     else
         for _, line in ipairs(help) do ns.Debug.Print(line) end
+        ns.Debug.Print(pageLine())
     end
 end

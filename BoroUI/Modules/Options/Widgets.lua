@@ -296,6 +296,7 @@ function UI.Choice(parent, choices, get, set, onChange)
     local row = CreateFrame("Frame", nil, parent)
     row.well = Theme:Plate(row, { radius = R.nest, fill = C.well, ring = C.hair, keepRing = true })
     row.isChoice = true
+    row.choices = choices  -- the settings search reads the values
     local x, items = 2, {}
     local function changed()
         if onChange then onChange() end
@@ -637,6 +638,7 @@ function UI.Dropdown(parent, width, choices, get, set, onChange, font)
     arrow:SetPoint("RIGHT", -9, 0)
     arrow:SetOpen(true)
     local function list() return type(choices) == "function" and choices() or choices end
+    if type(choices) == "table" then b.choices = choices end  -- the settings search reads the values
     function b:Refresh()
         local v, label = get(), tostring(get())
         for _, c in ipairs(list()) do if c[1] == v then label = L(c[2]) end end

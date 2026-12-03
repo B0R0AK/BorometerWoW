@@ -34,6 +34,24 @@ local function specOf(key)
     for _, e in ipairs(ns.Holder:Entries()) do if e.key == key then return e.spec end end
 end
 
+-- Whether BoroUI places a held frame: the page's switch, the frame's switch, no other addon.
+function P.HolderOn(key)
+    if not ns.Config:IsModuleEnabled("Holders") then return false end
+    local spec = specOf(key)
+    if spec and spec.skipIf and spec.skipIf() then return false end
+    return ns.Holder:Config(key, spec and spec.default).enabled and true or false
+end
+
+-- A head tile (PageHead) that opens the move mode with its element selected. id: a mover id or
+-- a function giving one. holder/reason: a held frame that moves only while its switch here is on.
+function P.MoveTile(title, text, id, holder, reason)
+    local function blocked() if holder and not P.HolderOn(holder) then return reason end end
+    return { "move", title, text, function()
+        if blocked() then return end
+        P.MoveOne(type(id) == "function" and id() or id)
+    end, blocked = holder and blocked or nil }
+end
+
 -- Rows of one held frame: switch (after /reload), scale, move. o: hold, move, replaced,
 -- link = { "Knopf", page, area }.
 function P.HolderRows(s, f, key, o)
@@ -67,7 +85,7 @@ function P.Build()
         switch = { label = "Blizzards Rahmen von BoroUI platzieren",
             get = function() return ns.Config:IsModuleEnabled("Holders") end,
             set = function(v) ns.Config:SetModuleEnabled("Holders", v) end,
-            hint = "BoroUI trägt die Rahmen in eigenen Haltern: Ort im Verschiebemodus, Größe mit der Skalierung; Blizzard rechnet weiter alles. Ein- und Ausschalten wirkt nach /reload." },
+            hint = "BoroUI trägt die Rahmen in eigenen Haltern: Platz im Verschiebemodus, Größe mit der Skalierung; Blizzard rechnet weiter alles. Ein- und Ausschalten wirkt nach /reload." },
         tiles = {
             { "move", "Rahmen verschieben", "Den Verschiebemodus öffnen und die Rahmen an ihren Platz ziehen",
                 function() if ns.Hub then ns.Hub:ToggleMovers() end end },

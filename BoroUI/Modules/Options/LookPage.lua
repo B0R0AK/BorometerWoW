@@ -58,15 +58,15 @@ function P.Build()
     local reload = UI.Button(head, "Neu laden", 120, ReloadUI)
     reload:SetPoint("TOPLEFT", head, "TOPLEFT", SIDE_X, -98)
     local reset
-    reset = UI.Button(head, "Standard wiederherstellen", 200, function()
+    reset = UI.Button(head, "Auf Vorgabe zurücksetzen", 200, function()
         if reset.confirm.Click() then return end
-        reset.confirm.Arm(L("Wirklich alles auf Standard?"), function()
+        reset.confirm.Arm(L("Wirklich alles auf die Vorgabe?"), function()
             for k, v in pairs(ns.Config:Defaults("look")) do o[k] = v end
             onChange()
         end, L("Schriften, Kontur, Akzentfarbe und Flächen gehen auf BoroUIs Vorgabe zurück."))
     end)
     reset:SetPoint("TOPLEFT", head, "TOPLEFT", SIDE_X, -128)
-    reset.confirm = K.Confirm(reset, "Standard wiederherstellen", 6, state)
+    reset.confirm = K.Confirm(reset, "Auf Vorgabe zurücksetzen", 6, state)
     function head:Refresh()
         pv:Refresh(o)
         if reset.armed then return end
@@ -77,7 +77,7 @@ function P.Build()
     end
     s.custom(head, HEAD_H + 6)
     s.search("Vorschau", head, "So sieht BoroUI mit diesen Werten aus. Die ganze Oberfläche folgt nach dem Neuladen.")
-    s.search("Standard wiederherstellen", reset)
+    s.search("Auf Vorgabe zurücksetzen", reset)
     P.preview, P.reload, P.reset, P.state = pv, reload, reset, state  -- tests
 
     s.section("Schrift", "Eigene Schriften anderer Addons erscheinen hier, wenn LibSharedMedia geladen ist")
