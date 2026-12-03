@@ -8,6 +8,7 @@ local Theme = ns.Theme
 local C = Theme.color
 
 I.SIZE = 22
+I.LIFT = 30   -- levels above the tracker frame; its rows sit a few levels in
 I.list = {}
 local list = I.list
 
@@ -76,7 +77,12 @@ end
 function I.Place(n, frame, q, link, icon, x, y, alpha)
     local b = button(n)
     b.link, b.logIndex, b.questID = link, q.index, q.id
-    b:SetAttribute("item", link)
+    -- "item:<id>" is the form the secure template knows for sure; a whole link would be read as a name.
+    local id = type(link) == "string" and link:match("item:(%d+)")
+    b:SetAttribute("item", id and ("item:" .. id) or link)
+    -- Above the tracker's rows: a row is a button too and would take the click.
+    b:SetFrameStrata(frame:GetFrameStrata() or "MEDIUM")
+    b:SetFrameLevel((frame:GetFrameLevel() or 1) + I.LIFT)
     b.icon:SetTexture(icon)
     b:ClearAllPoints()
     local right, top = frame:GetRight(), frame:GetTop()

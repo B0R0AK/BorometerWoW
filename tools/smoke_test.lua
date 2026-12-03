@@ -5468,6 +5468,10 @@ test("quest tracker: watched quests with objectives, turn-in line, secure item b
     local f = BorometerQuestTracker
     assert(f and f:IsShown(), "tracker shown")
     assert(BorometerQuestItem1 and BorometerQuestItem1:GetAttribute("item") == "item:1", "quest item on a secure button")
+    assert(BorometerQuestItem1:GetFrameLevel() >= f:GetFrameLevel() + ns.QuestTrackerItems.LIFT, "the item button lies above the rows")
+    for _, r in ipairs(ns.QuestTrackerRows.rows) do
+        assert(r:GetFrameLevel() < BorometerQuestItem1:GetFrameLevel(), "no row above the item button")
+    end
     assert(BorometerQuestItem1:GetParent() == UIParent, "item button not under the tracker")
     ns.Config:Get("questtracker").collapsed = true
     QT:Apply()
