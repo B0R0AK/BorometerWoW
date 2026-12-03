@@ -402,7 +402,8 @@ local function updateThreat(f)
     local edge = f.threatEdge
     if not edge then return end
     local who, mob = threatUnits(f)
-    local off = cfg().threat == false or not UnitExists(f.unit) or (mob and not cfg().threatEnemy)
+    local o = cfg()
+    local off = o.threat == false or not UnitExists(f.unit) or (mob and not o.threatEnemy)
     if off then
         if f.threatLast and M.RoundThreat then M.RoundThreat(f, nil) end
         f.threatLast = nil

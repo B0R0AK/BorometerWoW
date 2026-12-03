@@ -48,6 +48,17 @@ end
 OF.IconStyle = styleOf
 
 -- Draws one look on texture t / letter fs: { atlas = } | { file =, coords = } | { letter = }.
+-- Whether the client knows an atlas, asked once per name.
+local atlasKnown = {}
+local function knownAtlas(name)
+    local k = atlasKnown[name]
+    if k == nil then
+        k = not (C_Texture and C_Texture.GetAtlasInfo) or C_Texture.GetAtlasInfo(name) ~= nil
+        atlasKnown[name] = k
+    end
+    return k
+end
+
 local function draw(t, fs, look, color)
     t:SetTexCoord(0, 1, 0, 1)
     t:SetVertexColor(1, 1, 1, 1)
@@ -62,7 +73,7 @@ local function draw(t, fs, look, color)
     end
     if look.atlas then
         -- Known to this client? (C_Texture.GetAtlasInfo; without it, trust the name.)
-        if C_Texture and C_Texture.GetAtlasInfo and not C_Texture.GetAtlasInfo(look.atlas) then return false end
+        if not knownAtlas(look.atlas) then return false end
         t:SetAtlas(look.atlas)
     else
         t:SetTexture(look.file)
@@ -129,7 +140,7 @@ end
 OF.IconWanted = wanted
 
 -- The look of a symbol by its style; value = the game state that decides (role token ...).
-local function lookOf(key, style, value)
+local function buildLook(key, style, value)
     if key == "role" then
         if style == "lfg" then return { atlas = ROLE_LFG[value] }
         elseif style == "letter" then return { letter = ROLE_LETTER[value] } end
@@ -161,6 +172,30 @@ local function lookOf(key, style, value)
         elseif style == "letter" then return { letter = "Zz" } end
         return { atlas = "UI-HUD-UnitFrame-Player-Rest-Flipbook", coords = { 0, 0.1666, 0, 0.1666 } }
     end
+end
+-- A look is built once per symbol, style and value and then reused (performance review
+-- 03.12.2026: every flag change of every unit built up to three tables per symbol). The tables
+-- are read only.
+local looks = {}
+local NONE = {}
+local function lookOf(key, style, value)
+    local byKey = looks[key]
+    if not byKey then
+        byKey = {}
+        looks[key] = byKey
+    end
+    local s, v = style or NONE, value or NONE
+    local byStyle = byKey[s]
+    if not byStyle then
+        byStyle = {}
+        byKey[s] = byStyle
+    end
+    local look = byStyle[v]
+    if look == nil then
+        look = buildLook(key, style, value) or false
+        byStyle[v] = look
+    end
+    return look or nil
 end
 OF.IconLook = lookOf
 

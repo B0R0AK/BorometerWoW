@@ -213,7 +213,17 @@ function M:OnEnable()
         ns.Events:Register("ADDON_LOADED", M, function(_, _, addon)
             if addon == "Blizzard_CompactRaidFrames" then ns.Combat:Defer(adopt) end
         end)
-        ns.Events:Register("GROUP_ROSTER_UPDATE", M, sync)
+        -- Roster events come in bursts: one sync in the next frame.
+        local syncPending = false
+        local function syncNow()
+            syncPending = false
+            sync()
+        end
+        ns.Events:Register("GROUP_ROSTER_UPDATE", M, function()
+            if syncPending then return end
+            syncPending = true
+            C_Timer.After(0, syncNow)
+        end)
         ns.Events:Register("PLAYER_ENTERING_WORLD", M, sync)
         ns.Events:Register("PLAYER_REGEN_ENABLED", M, sync)
     end)

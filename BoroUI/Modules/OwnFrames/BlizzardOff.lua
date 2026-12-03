@@ -46,15 +46,19 @@ local function quietOne(f)
     return true
 end
 
--- A frame and everything under it.
-local function quietTree(f, depth)
+-- A frame and everything under it. The children are asked for once per frame (performance review
+-- 03.12.2026: select(i, f:GetChildren()) in the loop asked n times for all n).
+local quietTree
+local function quietEach(depth, ...)
+    for i = 1, select("#", ...) do
+        local child = (select(i, ...))
+        if child then quietTree(child, depth) end
+    end
+end
+function quietTree(f, depth)
     if not quietOne(f) then return end
     if depth >= 8 or type(f.GetChildren) ~= "function" then return end
-    local n = select("#", f:GetChildren())
-    for i = 1, n do
-        local child = select(i, f:GetChildren())
-        if child then quietTree(child, depth + 1) end
-    end
+    quietEach(depth + 1, f:GetChildren())
 end
 
 -- A field path on a Blizzard frame, read only (PlayerFrame.PlayerFrameContent....HealthBar).

@@ -136,11 +136,16 @@ function M:OnEnable()
         -- the settings hands the scale back.
         self:Apply()
     end)
-    ns.Events:Register("DISPLAY_SIZE_CHANGED", self, function() self:Apply() ns.Theme:RefreshPixelLines() end)
+    -- apply() refreshes the pixel lines itself; a second pass only when it had to wait for the end
+    -- of a fight (performance review 03.12.2026: every line was set two or three times).
+    local function again()
+        if InCombatLockdown() then ns.Theme:RefreshPixelLines() end
+    end
+    ns.Events:Register("DISPLAY_SIZE_CHANGED", self, function() self:Apply() again() end)
     -- Pixel lines once everything has its final parent and scale (holders, element sizes).
     ns.Events:Register("PLAYER_ENTERING_WORLD", self, function()
         self:Apply()
-        ns.Theme:RefreshPixelLines()
+        again()
         if C_Timer and C_Timer.After then C_Timer.After(2, function() ns.Theme:RefreshPixelLines() end) end
     end)
     self:Apply()

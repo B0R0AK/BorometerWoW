@@ -179,7 +179,16 @@ function Plate:SetFill(fill, alpha)
     end
     if type(fill[1]) == "table" then
         tex:SetVertexColor(1, 1, 1, 1)
-        gradient(tex, fill[1], fill[2], alpha)
+        -- The plate keeps its two colour objects here too (performance review 03.12.2026).
+        local lo, hi = self.gradLo, self.gradHi
+        if not lo then
+            lo, hi = CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0)
+            self.gradLo, self.gradHi = lo, hi
+        end
+        local top, bottom = fill[1], fill[2]
+        lo.r, lo.g, lo.b, lo.a = bottom[1], bottom[2], bottom[3], alpha or bottom[4] or 1
+        hi.r, hi.g, hi.b, hi.a = top[1], top[2], top[3], alpha or top[4] or 1
+        tex:SetGradient("VERTICAL", lo, hi)
     else
         -- Flat colour: the plate keeps its own two colour objects (review 30.11.2026: two new
         -- CreateColor per hover on every button).

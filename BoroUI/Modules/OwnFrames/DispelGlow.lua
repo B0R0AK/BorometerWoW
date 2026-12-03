@@ -198,11 +198,18 @@ local function attach(frame, unit)
             layout = lay,
         })
         -- Raid frame sizes come from the Edit Mode: the button follows, out of combat.
-        frame:HookScript("OnSizeChanged", function(self)
-            ns.Combat:Defer(function()
-                local hd = compact[self]
-                if hd then pcall(hd.container.SetAuraGroupLayout, hd.container, GROUP, (layoutOf(self))) end
-            end)
+        -- One waiting layout per frame however often its size changes in a fight (performance
+        -- review 03.12.2026: every change put a new closure into the queue).
+        local queued = false
+        local function relayout()
+            queued = false
+            local hd = compact[frame]
+            if hd then pcall(hd.container.SetAuraGroupLayout, hd.container, GROUP, (layoutOf(frame))) end
+        end
+        frame:HookScript("OnSizeChanged", function()
+            if queued then return end
+            queued = true
+            ns.Combat:Defer(relayout)
         end)
     elseif holder.unit ~= unit then
         -- Only on a real change (Blizzard calls SetUnit for the same unit too).

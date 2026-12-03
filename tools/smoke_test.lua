@@ -23104,4 +23104,47 @@ test("every text shown in English has a translation", function()
     assert(#list == 0, #list .. " German texts without English, first: " .. tostring(list[1]))
 end)
 
+-- Performance review 03.12.2026 (core, bars, unit frame symbols): the cost, not the behaviour.
+test("performance: deferred calls wait once, bar settings and symbol looks are not rebuilt", function()
+    -- Combat:Defer: the same function without arguments waits once; calls with arguments all wait.
+    local runs, args = 0, {}
+    local function again() runs = runs + 1 end
+    local function with(v) args[#args + 1] = v end
+    S.inCombat = true
+    local before = ns.Combat:Pending()
+    ns.Combat:Defer(again)
+    ns.Combat:Defer(again)
+    ns.Combat:Defer(again)
+    ns.Combat:Defer(with, 1)
+    ns.Combat:Defer(with, 2)
+    assert(ns.Combat:Pending() == before + 3, "one waiting call for the function, two with arguments")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(runs == 1 and #args == 2 and args[1] == 1 and args[2] == 2, "run once, arguments kept in order")
+    -- The next fight starts fresh.
+    S.inCombat = true
+    ns.Combat:Defer(again)
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(runs == 2, "waits again in the next fight")
+
+    -- Bar settings: the same table each time, missing keys filled once, also for a new table.
+    local AB = ns:GetModule("ActionBars")
+    local bars = ns.Config:Get("actionbars").bars
+    local a = AB.BarConfig(1)
+    assert(AB.BarConfig(1) == a and bars[1] == a, "the bar's own table")
+    local old = bars[2]
+    bars[2] = { count = 7 }
+    local b = AB.BarConfig(2)
+    assert(b == bars[2] and b.count == 7 and b.enabled ~= nil, "a new table gets the missing defaults")
+    bars[2] = old
+
+    -- Symbol looks: one table per symbol, style and value.
+    local OF = ns.OwnFramesModule
+    local l1 = OF.IconLook("ready", "letter", "ready")
+    assert(l1 and l1.letter and OF.IconLook("ready", "letter", "ready") == l1, "the look is reused")
+    assert(OF.IconLook("ready", "letter", "notready") ~= l1, "another value, another look")
+    assert(OF.IconLook("nothing", "x", "y") == nil, "unknown symbol: none")
+end)
+
 print(("OK %d tests"):format(passed))

@@ -65,11 +65,23 @@ for i = 1, #BARS do defaults.bars[i] = barDefaults(i) end
 ns.Config:Register("actionbars", defaults)
 
 local function cfg() return ns.Config:Get("actionbars") end
+-- The defaults are mixed into a bar's table once per table (performance review 03.12.2026: the
+-- visibility poll asks ten times a second for nine bars, each call built a table of defaults).
+-- A profile change brings new tables, which are not in the weak set yet.
+local mixed = setmetatable({}, { __mode = "k" })
 function M.BarConfig(i)
     local b = cfg().bars
-    b[i] = b[i] or barDefaults(i)
-    for k, v in pairs(barDefaults(i)) do if b[i][k] == nil then b[i][k] = v end end
-    return b[i]
+    local o = b[i]
+    if o and mixed[o] then return o end
+    local d = barDefaults(i)
+    if not o then
+        o = d
+        b[i] = o
+    else
+        for k, v in pairs(d) do if o[k] == nil then o[k] = v end end
+    end
+    mixed[o] = true
+    return o
 end
 
 local holders = {}
@@ -210,7 +222,17 @@ function M:OnEnable()
     end
     ns.Events:Register("PLAYER_ENTERING_WORLD", self, function() M:Layout() end)
     -- New forms (learned, talent change) make Blizzard place its stance buttons again.
-    ns.Events:Register("UPDATE_SHAPESHIFT_FORMS", self, function() M:Layout(9) end)
+    -- One layout per frame however often the event comes.
+    local stancePending = false
+    local function stanceNow()
+        stancePending = false
+        M:Layout(9)
+    end
+    ns.Events:Register("UPDATE_SHAPESHIFT_FORMS", self, function()
+        if stancePending then return end
+        stancePending = true
+        C_Timer.After(0, stanceNow)
+    end)
     -- A layout of Edit Mode (login, switched) or a new UI scale changes the scale of the bars
     -- under the buttons; Blizzard's own work on the same event runs first.
     for _, e in ipairs({ "EDIT_MODE_LAYOUTS_UPDATED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do

@@ -169,7 +169,8 @@ local function paint(key, which, r, g, b)
     if not Skin.IsWidget(bar) then return end
     local tex = bar:GetStatusBarTexture()
     if not Skin.IsWidget(tex) then return end
-    local grey = r ~= nil and not ns.IsSecret(r) and r == g and g == b and r < 0.9  -- tapped, offline
+    local grey = r ~= nil and not ns.IsSecret(r) and not ns.IsSecret(g) and not ns.IsSecret(b)
+        and r == g and g == b and r < 0.9  -- tapped, offline
     local c
     local o = cfg()
     if which == "health" then
@@ -405,9 +406,18 @@ function M:OnEnable()
     ns.Events:Register("PLAYER_TARGET_CHANGED", self, onUnitChange)
     -- UNIT_TARGET fires for every unit's target change (raid, nameplates): only the target's own
     -- change touches a frame here, the target of target (performance review 01.12.2026).
-    ns.Events:Register("UNIT_TARGET", self, function(_, _, unit)
-        if unit == "target" then repaint("tot") end
+    -- Since 03.12.2026 on a frame of its own that asks the client for the target's event only, so
+    -- the others never reach Lua.
+    local watch = CreateFrame("Frame")
+    if watch.RegisterUnitEvent then
+        watch:RegisterUnitEvent("UNIT_TARGET", "target")
+    else
+        watch:RegisterEvent("UNIT_TARGET")
+    end
+    watch:SetScript("OnEvent", function(_, _, unit)
+        if unit == "target" then ns.Debug.Guard("UnitFrames", repaint, "tot") end
     end)
+    M._targetWatch = watch
     self:Apply()
 end
 
