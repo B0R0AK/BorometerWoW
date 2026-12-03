@@ -42,10 +42,15 @@ local function place(name)
     if usable(b) and CS.Free(b) then
         Skin.ItemSlot(b)
         if type(b.GetHighlightTexture) == "function" then Parts.Wash(b:GetHighlightTexture(), 0) end
-        -- "This place changed": Blizzard's glow stays, in amber at half strength.
+        -- "This place changed": Blizzard's glow stays, in amber. Its alpha is Blizzard's (0 at rest, the
+        -- animation fades it in): a set alpha would show the whole flipbook sheet all the time.
         local alert = b.Alert
         local glow = usable(alert) and alert.LoopFlipbook
-        if CS.IsTexture(glow) then Skin.Tint(glow, { C.amber[1], C.amber[2], C.amber[3], 0.55 }, true) end
+        if CS.IsTexture(glow) then
+            local a = type(glow.GetAlpha) == "function" and glow:GetAlpha() or 0
+            glow:SetDesaturated(true)
+            glow:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], type(a) == "number" and a or 0)
+        end
     end
     local fs = global(name .. "Name")
     if isWidget(fs) and type(fs.SetFont) == "function" then
