@@ -73,8 +73,10 @@ function E.Build(f, textLayer)
     for i = 1, #builds do builds[i](f, textLayer) end
 end
 
+-- Each element on its own: one that fails must not leave the later ones (designer texts,
+-- fonts) undone.
 function E.Layout(f, o, g, S)
-    for i = 1, #layouts do layouts[i](f, o, g, S) end
+    for i = 1, #layouts do ns.Debug.Guard("OwnFrames:Layout", layouts[i], f, o, g, S) end
 end
 
 function E.UpdateAll(f)
@@ -135,3 +137,4 @@ function E.Resync(f)
 end
 
 E._defs = defs  -- tests
+function E:_Rebuild() rebuild() end

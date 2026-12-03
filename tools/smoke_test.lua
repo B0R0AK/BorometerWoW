@@ -8855,6 +8855,50 @@ test("unit frames: design forge, Blizzard's build with BoroUI's own plate, ring 
     assert(not f.roundParts.on and not r.on, "back")
 end)
 
+test("unit frames: a secret class leaves the name's colour; a failing element layout spares the others", function()
+    local OF = ns.OwnFramesModule
+    local c = ns.Config:Get("ownframes")
+    local f = BorometerUnit_player
+    local oldMode, oldClass, oldIs, oldGuid = c.nameColor, UnitClass, UnitIsPlayer, rawget(_G, "UnitGUID")
+    c.nameColor = "class"
+    UnitGUID = function() return "Player-1-AB" end
+    UnitIsPlayer = function() return true end
+    UnitClass = function() return "Warrior", "WARRIOR" end
+    OF.UpdateAll(f)
+    local w = RAID_CLASS_COLORS.WARRIOR
+    assert(f.name.tc[1] == w.r and f.name.tc[2] == w.g, "class colour")
+    UnitClass = function() return S.secret("n", "string"), S.secret("c", "string") end
+    OF.UpdateAll(f)
+    assert(f.name.tc[1] == w.r and f.name.tc[2] == w.g, "secret class in combat: colour kept, not white")
+    UnitIsPlayer = function() return S.secret("p", "boolean") end
+    OF.UpdateAll(f)
+    assert(f.name.tc[1] == w.r, "secret player flag: colour kept")
+    UnitGUID = function() return S.secret("g", "string") end
+    OF.UpdateAll(f)
+    assert(f.name.tc[1] == w.r, "secret GUID on the player frame: colour kept")
+    UnitGUID = function() return "Player-1-CD" end
+    OF.UpdateAll(f)
+    assert(f.name.tc[1] == ns.Theme.color.text[1], "another unit with a secret class: plain text colour")
+    c.nameColor, UnitClass, UnitIsPlayer, UnitGUID = oldMode, oldClass, oldIs, oldGuid
+    -- One element's layout throws: the designer's name font still arrives.
+    local o = OF.FrameConfig("player")
+    local els = o.elements
+    o.elements = { name = { x = 4, y = -4, size = 19 } }
+    local style = ns.OwnFrameElements.Get("style")
+    local was = style.layout
+    style.layout = function() error("boom") end
+    ns.OwnFrameElements:_Rebuild()
+    OF:Apply()
+    S.runTimers()
+    local _, size = f.name:GetFont()
+    assert(size == 19, "designer size on the name although another element failed: " .. tostring(size))
+    style.layout = was
+    ns.OwnFrameElements:_Rebuild()
+    o.elements = els
+    OF:Apply()
+    S.runTimers()
+end)
+
 test("unit frames: marks on the portrait ring by classification, the rest halo", function()
     local OF = ns.OwnFramesModule
     local K = OF.Crest

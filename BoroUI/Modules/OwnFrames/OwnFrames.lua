@@ -433,17 +433,25 @@ end
 M.UpdateState = updateState
 
 -- Name in class colour: players only, not in Blizzard's design. Class: issecretvalue first.
-local function paintName(f, u)
+local function paintName(f, u, guid, hidden)
     if M.StyleFor and M.StyleFor(f.key).blizzard then return end
     local isPlayer = cfg().nameColor == "class" and UnitIsPlayer(u)
+    -- A secret answer (combat) says nothing: the same unit keeps the colour it has.
+    -- With a secret GUID only frames whose unit does not change in combat (player, group).
+    local same = f.paintedGuid ~= nil and (f.paintedGuid == guid
+        or (guid == nil and hidden and (f.key == "player" or f.isGroup)))
+    if not plain(isPlayer) and same then return end
     if plain(isPlayer) and isPlayer then
         local _, class = UnitClass(u)
+        if not plain(class) and same then return end
         local cc = plain(class) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
         if cc then
             f.name:SetTextColor(cc.r, cc.g, cc.b)
+            f.paintedGuid = guid or f.paintedGuid
             return
         end
     end
+    f.paintedGuid = nil
     f.name:SetTextColor(C.text[1], C.text[2], C.text[3])
 end
 
@@ -454,10 +462,10 @@ El:Register({ name = "name", order = 10, events = { UNIT_NAME_UPDATE = true },
     update = function(f)
         local u = f.unit
         f.name:SetText(UnitName(u))
-        paintName(f, u)
         -- Who stands behind the token now.
         local g = UnitGUID and UnitGUID(u)
         f.guid = plain(g) and g or nil
+        paintName(f, u, f.guid, g ~= nil and not plain(g))
     end })
 El:Register({ name = "level", order = 20, events = { UNIT_LEVEL = true },
     update = function(f)
