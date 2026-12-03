@@ -336,5 +336,36 @@ function Learn.Probe(map, mapID)
         if how == "texture" then found.byTexture = found.byTexture + 1 end
     end)
     found.pins = ok and n or 0
+    -- Every pin template in use on this map, and the canvas children that are no pins: with these
+    -- two lines the names of a map addon's points can be told from the game (02.12.2026: the
+    -- guessed names found nothing).
+    found.all, found.loose = {}, {}
+    local pools = type(map.pinPools) == "table" and map.pinPools or {}
+    for tpl in pairs(pools) do
+        if type(tpl) == "string" then
+            local okN, cnt = pcall(map.GetNumActivePinsByTemplate or function() return 0 end, map, tpl)
+            if okN and type(cnt) == "number" and cnt > 0 and #found.all < 30 then
+                found.all[#found.all + 1] = tpl .. " (" .. cnt .. ")"
+            end
+        end
+    end
+    table.sort(found.all)
+    local okC, canvas = pcall(function() return map.GetCanvas and map:GetCanvas() end)
+    if okC and type(canvas) == "table" and type(canvas.GetChildren) == "function" then
+        local kids = { canvas:GetChildren() }
+        local seen = {}
+        for _, k in ipairs(kids) do
+            if type(k) == "table" and rawget(k, "pinTemplate") == nil and type(k.IsShown) == "function" and k:IsShown() then
+                local okD, name = pcall(function() return (k.GetName and k:GetName()) or (k.GetDebugName and k:GetDebugName()) end)
+                name = okD and type(name) == "string" and name or "?"
+                name = name:gsub("%d+$", "#")
+                seen[name] = (seen[name] or 0) + 1
+            end
+        end
+        for name, cnt in pairs(seen) do
+            if #found.loose < 12 then found.loose[#found.loose + 1] = name .. " (" .. cnt .. ")" end
+        end
+        table.sort(found.loose)
+    end
     return found
 end

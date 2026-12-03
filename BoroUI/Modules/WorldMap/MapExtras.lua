@@ -348,6 +348,8 @@ function M:Report()
             local f = Learn.Probe(map, id)
             P(L("Karten-Addon auf dieser Karte: %d Kartenpunkte, %d davon lesbar (%d nur über das Bild), Vorlagen: %s")
                 :format(f.pins, f.points, f.byTexture, #f.templates > 0 and table.concat(f.templates, ", ") or L("keine")))
+            P(L("Alle Vorlagen auf dieser Karte: %s"):format(#f.all > 0 and table.concat(f.all, ", ") or L("keine")))
+            P(L("Sichtbares ohne Vorlage: %s"):format(#f.loose > 0 and table.concat(f.loose, ", ") or L("keine")))
         end
     end
 end
