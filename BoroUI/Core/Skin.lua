@@ -1,7 +1,6 @@
 local _, ns = ...
 
--- Skins are registered as small functions. Each runs in an error boundary, once,
--- and only when the Blizzard addon that owns the frame is loaded (lazy for LoD windows).
+-- Skins are registered as small functions.
 local Skin = {}
 ns.Skin = Skin
 
@@ -15,10 +14,8 @@ local function run(skin)
     if not ns.Config:IsModuleEnabled("Skins") then return end
     if not ns.Config:Get("skins").enabled[skin.name] then return end
     applied[skin.name] = true
-    -- A window addon can load in combat (opened from a keybind). Skins hook scripts and change
-    -- art on frames that may be protected then, so they wait for the end of combat.
-    -- Skin.current names the running skin, so Skin.Window can file its card under it (settings
-    -- per window, Skins/Look.lua).
+    -- A window addon can load in combat (opened from a keybind). Skins hook scripts and change art
+    -- on frames that may be protected then, so they wait for the end of combat.
     ns.Combat:Defer(ns.Debug.Guard, "Skin:" .. skin.name, function()
         Skin.current = skin.name
         local ok, err = pcall(skin.fn)
@@ -27,8 +24,8 @@ local function run(skin)
     end)
 end
 
--- addon = name of the Blizzard (or third-party) addon providing the frame, or nil for
--- always-loaded UI.
+-- addon = name of the Blizzard (or third-party) addon providing the frame, or nil for always-loaded
+-- UI.
 function Skin:Register(name, addon, fn)
     assert(not byName[name], "duplicate skin " .. name)
     local skin = { name = name, addon = addon, fn = fn }
@@ -64,8 +61,7 @@ ns.Events:Register("ADDON_LOADED", Skin, function(_, _, addon)
     if ns.Config.ready then runList(pending[addon]) end
 end)
 
--- Read side for the options panel. Skins cannot be undone at runtime (art is hidden, hooks stay),
--- so a switch takes effect after /reload; IsApplied tells whether one already ran this session.
+-- Read side for the options panel.
 function Skin:List()
     local out = {}
     for i, skin in ipairs(all) do out[i] = { name = skin.name, addon = skin.addon } end

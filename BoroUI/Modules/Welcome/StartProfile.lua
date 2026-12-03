@@ -1,10 +1,5 @@
 local _, ns = ...
--- Start profile of damage and tank (wish 02.12.2026: "Das StartProfil für DPS", "Für Tank auch"):
--- the owner's own profile, taken from its export (the settings that differ from BoroUI's defaults)
--- and written out here as a table. Welcome.lua uses `data` as the preset of both roles and
--- `places` for the elements the owner moved: measured on a UIParent of 2842 x 1184 units
--- (3840 x 1600) and turned into distances from the nearest screen edge or from the middle, so
--- other resolutions keep them at their edge. Personal window places are left out.
+-- Start profile of damage and tank.
 ns.StartProfile = {}
 ns.StartProfile.data = {
     actionbars = {
@@ -47,8 +42,7 @@ ns.StartProfile.data = {
         laneColor = "pitch",
         row = {
             bar = { gap = 6, h = 10, mode = "bottom" },
-            -- The meter's defaults moved to the Details look on 02.12.2026 (DetailsLook.lua); the
-            -- owner's meter keeps the values it had under the defaults before, written out here.
+            -- The meter's defaults moved to the Details look on.
             icon = { show = true, side = "left", size = 0 },
             name = { fromBar = true, point = "TOPLEFT", x = 1, y = -1 },
             on = true,

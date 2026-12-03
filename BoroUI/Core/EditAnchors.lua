@@ -1,27 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Edit Mode layouts must not name a frame of BoroUI as the anchor of a Blizzard system.
---
--- The taint ("attempt to compare field 'specIconID' (a secret number value, while execution
--- tainted by 'BoroUI')" from Blizzard's layout pass at login, 02.12.2026), read from Blizzard's
--- source (Blizzard_EditMode/Shared):
---   * A system dragged in Edit Mode while it hangs on a BoroUI frame (the damage meter on
---     BorometerHolder_meter, which kept its Edit Mode box) is saved with that frame's NAME:
---     EditModeManager.lua, UpdateSystemAnchorInfo -> ConvertToAnchorInfo: relativeTo:GetName().
---   * Every time a layout is applied (login, layout change, save) EditModeSystemMixin:
---     ApplySystemAnchor calls self:SetPoint(point, "BorometerHolder_meter", ...). That SetPoint is
---     Edit Mode's override, and its SetSnappedToFrame resolves the name in Lua: frame = _G[frame]
---     (EditModeSystemTemplates.lua). The global was written by BoroUI (CreateFrame with a name), so
---     reading it taints the rest of that system's update: for the meter the settings, RefreshLayout
---     and every row's Init, which compares values that are secret.
--- No hook and no field of BoroUI is involved; releasing the meter from its holder did not help,
--- because the name stayed in the saved layout.
---
--- The repair goes the one allowed way (Core/EditLayout.lua): C_EditMode.GetLayouts (a fresh
--- table), every anchor that names a BoroUI frame becomes the same place relative to UIParent,
--- C_EditMode.SaveLayouts. Blizzard's manager applies the result itself. Not in combat, not while
--- Edit Mode is open (it holds unsaved state). Nothing of Blizzard's is called or written.
+-- Edit Mode layouts must not name a BoroUI frame as the anchor of a Blizzard system:
+-- reading that global taints the system's update. Such names are taken out (C_EditMode only).
 local EA = { repairs = 0, fixed = 0 }
 ns.EditAnchors = EA
 
@@ -30,8 +11,7 @@ local MAX_REPAIRS = 3  -- per session; a save that does not stick must not loop
 local function plainString(v) return ns.IsPlain(v) and type(v) == "string" end
 local function plainNumber(v) return ns.IsPlain(v) and type(v) == "number" end
 
--- Every named frame of BoroUI starts with "Boro" (BorometerHolder_*, BorometerMinimapHolder,
--- BoroUI*). Their globals are addon-written.
+-- Every named frame of BoroUI starts with "Boro".
 function EA.IsOwn(name)
     return plainString(name) and name:find("^Boro") ~= nil
 end
@@ -53,8 +33,7 @@ local function spot(name, relPoint)
     return x, y
 end
 
--- One anchor: true when it named a BoroUI frame and was freed; "drop" when its place could not be
--- worked out (the frame is not there or not laid out).
+-- One anchor: true when it named a BoroUI frame and was freed, "drop" when its place is unknown.
 local function free(a)
     if type(a) ~= "table" or not EA.IsOwn(a.relativeTo) then return false end
     local x, y = spot(a.relativeTo, a.relativePoint)
@@ -66,8 +45,8 @@ local function free(a)
     return true
 end
 
--- How many anchors in `info` name a BoroUI frame. With `repair` they are freed in place (only on a
--- table of our own from GetLayouts, never on the one Blizzard's event carries).
+-- Counts the anchors in `info` that name a BoroUI frame; `repair` frees them in place.
+-- Only on our own table from GetLayouts, never on the one Blizzard's event carries.
 function EA.Scan(info, repair)
     local n = 0
     if type(info) ~= "table" or type(info.layouts) ~= "table" then return 0 end
@@ -99,8 +78,7 @@ end
 
 local editing = false
 
--- Reads Blizzard's layouts afresh and saves them without BoroUI's names. Returns how many anchors
--- were freed (0: nothing to do or not now).
+-- Reads Blizzard's layouts afresh and saves them without BoroUI's names.
 function EA.Repair()
     if editing or (InCombatLockdown and InCombatLockdown()) then return 0 end
     if EA.repairs >= MAX_REPAIRS then return 0 end
@@ -145,8 +123,7 @@ function EA.Report()
     end
 end
 
--- `given`: the table Blizzard's event carries (its manager works on the same one): read only, and
--- only to save the API call when nothing is wrong.
+-- `given`: the table of Blizzard's event, read only.
 local function check(given)
     if type(given) == "table" and type(given.layouts) == "table" and EA.Scan(given) == 0 then return end
     if InCombatLockdown and InCombatLockdown() then

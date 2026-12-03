@@ -1,16 +1,6 @@
 local _, ns = ...
 
--- Blizzard's own lines of a unit tooltip, restyled: the name line of a player in class colour.
--- (Title, realm, guild, faction and PvP line follow below.)
---
--- Which way to the colour (checked in the Forever source, TooltipDataRules.lua and
--- TooltipDataHandler.lua): Blizzard colours the name by writing lineData.leftColor in a line pre
--- call (TooltipDataRules.UnitName). An addon could do the same, but its pre call runs after
--- Blizzard's and writes a tainted field into Blizzard's line table, which AddLineDataText then
--- reads in the middle of the build: the rest of the build (the health bar's SetWatch among it)
--- would run tainted, with secret values in reach. So BoroUI leaves the data alone and sets the
--- colour of the finished line in the tooltip post call: SetTextColor on the line's font string,
--- found through lineData.lineIndex. The text is neither read nor rewritten, so it may be secret.
+-- The name line of a player in class colour. The text is neither read nor rewritten (may be secret).
 local Tips = ns.Tips
 local plain = ns.IsPlain
 local cfg = Tips.Config

@@ -1,15 +1,7 @@
 local _, ns = ...
 
--- Borometer frames for Blizzard frames (wish 30.11.2026: player, target, damage meter, buffs …
--- "in BoroUI"): a Blizzard frame is reparented into a holder of Borometer, which carries the
--- position (ns.Mover: "Rahmen verschieben", Edit Mode) and the scale. Blizzard keeps running the
--- frame. Many of these are Edit Mode systems: Edit Mode replaces their SetPoint/ClearAllPoints/
--- SetScale with its own versions; Borometer calls the original widget methods (SetPointBase,
--- ClearAllPointsBase), never the overrides, so no Edit Mode code runs from addon code. When Blizzard
--- places the frame again (Edit Mode, managed frame containers) a post-hook puts it back. Protected
--- frames (unit frames) are only touched out of combat (ns.Combat:Defer). Their Edit Mode box is
--- hidden (alpha, no mouse), the holder appears in Edit Mode instead.
--- Settings: holders[key] = { enabled, scale }; switching enabled needs a /reload.
+-- Borometer holders for Blizzard frames: the holder carries place and scale. Only the widget's
+-- base methods are called. Protected frames are only touched out of combat (ns.Combat:Defer).
 local H = {}
 ns.Holder = H
 
@@ -26,9 +18,7 @@ function H:Config(key, default)
     return c
 end
 
--- A frame can be protected without being listed as such (the micro menu, the bag bar, action bar
--- parts): in combat its points may not be changed ("tried to call the protected function
--- 'clear()'", login in combat, tested 02.12.2026). The frame itself is asked.
+-- A frame can be protected without being listed as such: in combat its points may not be changed.
 local function locked(e)
     if not InCombatLockdown() then return false end
     if e.protected then return true end
@@ -87,8 +77,7 @@ function H:Apply(key)
     if ns.Theme.RefreshPixelLines then ns.Theme:RefreshPixelLines() end
 end
 
--- spec: key, frame (name), label, pos (Mover default), point (anchor of frame and holder),
--- size {w, h} of the holder (the drag handle), protected (unit frames), default (enabled).
+-- spec: key, frame, label, pos, point, size {w, h} of the holder, protected, default.
 function H:Hold(spec)
     local e = entries[spec.key]
     if e and e.holder then return e.holder end
@@ -110,8 +99,7 @@ function H:Hold(spec)
     h:SetSize(spec.size and spec.size[1] or 200, spec.size and spec.size[2] or 60)
     h:SetFrameStrata(f:GetFrameStrata() or "LOW")
     e.holder = h
-    -- fitSize: the holder (the drag handle in the move mode) has the frame's size (the chat,
-    -- whose size Blizzard's resize grip changes).
+    -- fitSize: the holder has the frame's size.
     if spec.fitSize then
         local function fit()
             local w, ht = f:GetWidth(), f:GetHeight()
@@ -119,11 +107,10 @@ function H:Hold(spec)
         end
         fit()
         e.fit = fit
-        -- noHook frames get no script of BoroUI either (see below); they are measured again with
-        -- the re-placing instead.
+        -- noHook frames get no script of BoroUI; they are measured with the re-placing.
         if not spec.noHook then f:HookScript("OnSizeChanged", fit) end
     end
-    -- posFromFrame: the first default is where the frame stands now, so taking it over moves nothing.
+    -- posFromFrame: the first default is where the frame stands now.
     local pos = spec.pos
     if spec.posFromFrame then
         local l, b = f:GetLeft(), f:GetBottom()
@@ -134,22 +121,14 @@ function H:Hold(spec)
         end
     end
     ns.Mover:Register(h, "Holder_" .. spec.key, pos, spec.label)
-    -- noParent: the frame stays where it is in Blizzard's tree (the chat: its dock and the other
-    -- windows hang on ChatFrame1); only its place follows the holder.
+    -- noParent: the frame stays where it is in Blizzard's tree; only its place follows the holder.
     if not spec.noParent then f:SetParent(h) end
-    -- Blizzard lets the chat be dragged by its tab (StartMoving): afterwards it goes back on the
-    -- holder; the place is changed in BoroUI's move mode (/boro unlock).
+    -- Blizzard lets the chat be dragged by its tab.
     if spec.noParent and type(f.StopMovingOrSizing) == "function" then
         hooksecurefunc(f, "StopMovingOrSizing", function() place(e) end)
     end
     if spec.noHook then
-        -- No hook on the frame's SetPoint: hooksecurefunc writes a new SetPoint into the frame's
-        -- own table, and Blizzard's Edit Mode code calling it then ran tainted. On the damage meter
-        -- that broke Blizzard's rows ("attempt to compare field 'specIconID' (a secret number
-        -- value, while execution tainted by 'BoroUI')", tested 01.12.2026). The frame goes back
-        -- on the holder after Edit Mode has applied a layout or closed, and at login.
-        -- (02.12.2026: the error stayed without the hook; the cause found in Blizzard's source is
-        -- the holder's name in the saved layout, see Core/EditAnchors.lua. The hook stays off.)
+        -- No hook on the frame's SetPoint: it would taint Blizzard's Edit Mode code.
         local function again()
             ns.Combat:Defer(function()
                 if e.fit then e.fit() end
@@ -164,8 +143,7 @@ function H:Hold(spec)
     else
         hooksecurefunc(f, "SetPoint", function() place(e) end)
     end
-    -- keepBox: Blizzard's Edit Mode box stays, its settings are needed (the damage meter: bar height,
-    -- spacing and more live there, tested 01.12.2026); the place stays BoroUI's.
+    -- keepBox: Blizzard's Edit Mode box stays, its settings are needed; the place stays BoroUI's.
     if not spec.keepBox then quietSelection(e) end
     H:Apply(spec.key)
     return h
@@ -177,14 +155,7 @@ function H:Register(spec)
     entries[spec.key] = { key = spec.key, label = spec.label, protected = spec.protected, point = spec.point,
         spec = spec }
     order[#order + 1] = spec.key
-    -- The holder frame exists from the start (named, empty, hidden placement): Edit Mode can have
-    -- saved a frame's place relative to it (the damage meter keeps its Edit Mode box) and applies
-    -- its layout before the frame's addon loads; without the name it warned "Couldn't find region
-    -- named 'BorometerHolder_meter'" (tested 01.12.2026).
-    -- That saved name is itself the taint found on 02.12.2026: Edit Mode's SetPoint override
-    -- resolves it with _G[name], a global BoroUI wrote, and the rest of that system's update runs
-    -- tainted. Core/EditAnchors.lua takes such names out of Blizzard's layouts (C_EditMode only);
-    -- the frame stays for the one layout pass at login that comes before the repair.
+    -- The named holder exists from the start: Edit Mode may have saved a place relative to it.
     if not _G["BorometerHolder_" .. spec.key] then
         local h = CreateFrame("Frame", "BorometerHolder_" .. spec.key, UIParent)
         h:SetSize(spec.size and spec.size[1] or 200, spec.size and spec.size[2] or 60)

@@ -1,15 +1,11 @@
 local _, ns = ...
 
--- Groups of handles in the move mode (02.12.2026: in Edit Mode the screen stood full of handles).
--- In Edit Mode the docked BoroUI panel (Modules/Options/EditDock.lua) switches whole groups of
--- handles off; the choice is kept per profile (moverOptions.hidden[<group>] = true). Outside Edit
--- Mode ("Rahmen verschieben") every handle shows as before: there the panel with the switches
--- is not on screen.
+-- Groups of handles in the move mode.
 local G = {}
 ns.MoverGroups = G
 local Mover = ns.Mover
 
--- key, label, patterns of the mover ids (the first group that matches wins; the last takes the rest).
+-- key, label, patterns of the mover ids (first match wins; the last takes the rest).
 G.LIST = {
     { key = "unit", label = "Unitframes", "^Unit_" },
     { key = "cast", label = "Zauberleisten", "^CastBar_" },
@@ -49,9 +45,7 @@ end
 
 Mover.Hides = function(id) return filter and hidden()[G.Of(id)] == true end
 
--- Elements whose module (or main switch) was turned off in this session still stand until the
--- next /reload, registered; they get no handle any more (after the reload they do not register).
--- pattern, module, then the section whose `enabled` is the main switch (if it has one).
+-- Elements of a module switched off in this session stay registered until /reload.
 local OWNERS = {
     { "^Unit_", "OwnFrames", "ownframes" }, { "^CastBar_", "CastBar", "ownframes" },
     { "^PlayerAuras_", "PlayerAuras", "playerauras" }, { "^ActionBar", "ActionBars" },

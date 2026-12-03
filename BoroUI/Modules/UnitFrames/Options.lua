@@ -1,13 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- The page "Blizzard-Einheitenfenster" (key "unitframes", /boro frames; redesign 02.12.2026 like
--- the pages of "Boroframes", wishes: "dass jeder Button klar ist, was er macht" and "warum muss
--- ich in mehreren Bereichen klicken um Party Frames zu bearbeiten"): Blizzard's player, target,
--- target-of-target and focus frames in BoroUI's look (UnitFrames.lua) and placed by BoroUI
--- (Core/Holder.lua, before on the page "Blizzard-Rahmen"). It only counts while BoroUI's own unit
--- frames are off: the head says so and leads to them. Areas by the thing: Fenster (one card per
--- frame: what it shows, its place and scale), Aussehen (bars, health text, names, frame).
+-- The page "Blizzard-Einheitenfenster".
 local Options = {}
 ns.UnitFrameOptions = Options
 
@@ -98,8 +92,7 @@ function Options.Build()
     s.area("look", "Aussehen")
     local function getter(k) return function() return cfg()[k] end end
     local function setter(k) return function(v) cfg()[k] = v end end
-    -- Font and outline: the shared pickers of the designers (DesignKit.lua); "Wie alle" is stored
-    -- as "all" (BoroUI's text face, the outline from "Aussehen").
+    -- Font and outline: the shared pickers of the designers; "Wie alle" is stored as "all".
     local function textGet(fontKey, edgeKey)
         return function(field)
             local v = cfg()[field == "font" and fontKey or edgeKey]

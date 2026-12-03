@@ -1,15 +1,6 @@
 local _, ns = ...
 
--- How BoroUI's debuff buttons show the dispel type (wish 01.12.2026, with Blizzard's own art:
--- the coloured debuff borders "ui-debuff-border-<type>-icon/-noicon" and the type icons
--- "RaidFrame-Icon-Debuff<Type>"). Blizzard's aura button picks the art per type itself
--- (AddDispelTypeTexture with a built-in style), also in combat when the type is secret:
---   edges       BoroUI's 2 px frame in the type colour (as before)
---   border      Blizzard's coloured border
---   bordericon  Blizzard's border with the type icon in the corner
---   icon        only the type icon in the corner
--- One setting for the buff windows, the group auras and the aura elements; every button that
--- shows debuffs registers here and follows a change out of combat.
+-- How BoroUI's debuff buttons show the dispel type.
 local DL = {}
 ns.DispelLook = DL
 ns.Config:Register("dispellook", { style = "edges" })
@@ -40,8 +31,7 @@ function DL.Edges(top, b)
     return list
 end
 
--- Width of an aura button: secret while Blizzard's aura code runs in combat (reported 02.12.2026:
--- "attempt to perform arithmetic on a secret number value"); then the last plain width is used.
+-- Width of an aura button; secret in combat, then the last plain width is used.
 local function widthOf(b, rec, default)
     local w = b:GetWidth()
     if ns.IsPlain(w) and w and w > 0 then rec.w = w end
@@ -61,9 +51,7 @@ local function apply(b, rec)
         if not rec.border then
             rec.border = rec.top:CreateTexture(nil, "OVERLAY", nil, 1)
         end
-        -- Around the icon, not on it (tested 01.12.2026: the frame lay inside the icon). Blizzard's
-        -- border art draws its line a little inside its own edge, so it reaches out by about a
-        -- tenth of the icon.
+        -- Around the icon, not on it.
         local o = math.max(2, math.floor(widthOf(b, rec, 24) * 0.12 + 0.5))
         rec.border:ClearAllPoints()
         rec.border:SetPoint("TOPLEFT", b, "TOPLEFT", -o, o)
@@ -97,8 +85,7 @@ function DL.Apply(b, top, edges, on)
     apply(b, rec)
 end
 
--- After a change of the setting: every registered button, out of combat (the buttons deny
--- addon access while auras are secret).
+-- After a change of the setting.
 function DL.RefreshAll()
     ns.Combat:Defer(function()
         for b, rec in pairs(buttons) do ns.Debug.Guard("DispelLook", apply, b, rec) end

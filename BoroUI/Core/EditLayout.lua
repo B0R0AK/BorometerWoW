@@ -1,33 +1,9 @@
 local _, ns = ...
 local L = ns.L
 
--- Blizzard's own settings of one Edit Mode system (the rows of its dialog in Edit Mode) for a page
--- of BoroUI: read always, written only behind a switch. One building block for the damage meter
--- (Modules/DamageMeterSkin/BlizzLayout.lua) and the three swing timer bars (Skins/SwingLayout.lua).
---
--- HARD LIMIT (taint: "attempt to compare field 'specIconID' (a secret number value, while
--- execution tainted by 'BoroUI')"): nothing here touches the system's frame or
--- EditModeManagerFrame: no call, no field, no hook. The one way to write is the C API:
---   C_EditMode.GetLayouts()  a fresh table { layouts = saved layouts only, activeLayout }
---   change the value in the active layout's entry of the system (and systemIndex)
---   C_EditMode.SaveLayouts(info)
--- Blizzard's manager applies a layout itself in its handler of EDIT_MODE_LAYOUTS_UPDATED, which
--- runs untainted whoever caused the event.
---
--- From Blizzard's source (wow-ui-source and the forever branch, same for both):
---   * EditModeManagerDocumentation.lua: GetLayouts, SaveLayouts, SetActiveLayout, OnLayoutAdded
---     carry no restriction (no HasRestrictions, no IsProtectedFunction, not SecureOnly).
---   * activeLayout counts Blizzard's presets first; the layouts of GetLayouts do not contain them
---     (UpdateLayoutInfo puts the presets in front). ReconcileLayoutsWithModern saves exactly the
---     form used here: the table of GetLayouts, changed, without presets.
---   * A system entry is { system, systemIndex (nil for systems that exist once), settings = {
---     { setting, value } }, anchorInfo }. The meter is one system without systemIndex; the swing
---     timer is one system with three indices (Enum.EditModeSwingTimerSystemIndices).
---   * Stored values are raw values; the dialog shows converted ones (EditModeSettingDisplayInfo:
---     ConvertValueDiffFromMin = raw + min, ConvertValueDefault = raw * step + min, both clamped).
---     The conversion is rebuilt here, not called.
--- Only the game shows: whether SaveLayouts alone makes the client fire EDIT_MODE_LAYOUTS_UPDATED
--- (docs/RECHERCHE.md). Without it Blizzard's manager keeps its old copy until /reload.
+-- Blizzard's settings of one Edit Mode system for a page of BoroUI.
+-- HARD LIMIT (taint): never touch the system's frame or EditModeManagerFrame; only
+-- C_EditMode.GetLayouts and SaveLayouts. Whether SaveLayouts fires the event: untested in the game.
 local EL = {}
 ns.EditLayout = EL
 
@@ -49,8 +25,7 @@ local function api() local a = rawget(_G, "C_EditMode") return type(a) == "table
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 local function fighting() return InCombatLockdown and InCombatLockdown() end
 
--- Blizzard's preset layouts: a copy from a plain Lua table of Blizzard's (CopyTable, nothing is
--- written there). Not a frame and not the manager.
+-- Blizzard's preset layouts, as a copy (nothing is written there).
 local function presetLayout(index)
     local m = rawget(_G, "EditModePresetLayoutManager")
     if type(m) ~= "table" or type(m.GetCopyOfPresetLayouts) ~= "function" then return nil end
@@ -64,15 +39,7 @@ local function findSetting(sys, id)
     end
 end
 
--- spec:
---   system    { enum = name in Enum.EditModeSystem, id = its value there (fallback) }
---   index     nil, or { enum = name of the index enum, name = its field, id = fallback }
---   settingEnum, prefix (of the global strings with the labels)
---   settings  { key, enum, id, area, kind = "slider" | "choice" | "check", global, de,
---               min, max, step, conv = "diff" | "scale", unit; options = { { stored, suffix, German } } }
---   presetRaw raw values of Blizzard's presets, used only when the preset tables cannot be read
---   writeOn() the switch; reasons: texts that differ from the meter's; title: for the report
---   lazy      Blizzard's event only marks the values stale; they are read when the page asks
+-- spec: system, index, settingEnum, prefix, settings { key, enum, id, area, kind, ... }.
 function EL.New(spec)
     local BL = { SETTINGS = spec.settings, saves = 0, events = 0 }
     local BY_KEY = {}
@@ -131,8 +98,7 @@ function EL.New(spec)
         end
     end
 
-    -- Reads Blizzard's layouts afresh. Returns the state for the page and, for writing, the
-    -- layout table, the active layout and the system's entry in it.
+    -- Reads Blizzard's layouts afresh.
     local function read()
         local a = api()
         if not (a and type(a.GetLayouts) == "function") then return nil end
@@ -195,9 +161,7 @@ function EL.New(spec)
     function BL.WriteOn() return spec.writeOn() == true end
     function BL.Editing() return editing end
 
-    -- Why the rows are locked: "off" (switch), "none" (nothing to read), "editmode" (Blizzard
-    -- holds its own unsaved state there), "combat", "preset" (Modern, Classic), "missing" (the
-    -- layout has no entry of the system).
+    -- Why the rows are locked: "off", "none", "editmode", "combat", "preset", "missing".
     function BL.Locked()
         if not BL.WriteOn() then return "off" end
         local st = BL.State()
@@ -219,8 +183,7 @@ function EL.New(spec)
         return L("Blizzards Layout „%s“."):format(st.name) .. " " .. BL.ReasonText(BL.Locked())
     end
 
-    -- Blizzard has not answered a save with its event: choosing the active layout again is the C
-    -- call that makes it read the layouts (SelectLayout relies on the same event).
+    -- Blizzard has not answered a save with its event.
     local awaiting
     local function nudge()
         if not awaiting then return end
@@ -233,9 +196,7 @@ function EL.New(spec)
         pcall(a.SetActiveLayout, index)
     end
 
-    -- Writes what is pending: one SaveLayouts for all values changed since the last write. A lock
-    -- that came up meanwhile (combat, Edit Mode, another layout that is a preset) drops the
-    -- values; nothing is kept for later.
+    -- Writes what is pending: one SaveLayouts for all values changed since the last write.
     function BL.Flush()
         if timer then timer:Cancel() end
         timer = nil
@@ -285,10 +246,7 @@ function EL.New(spec)
         return true
     end
 
-    -- A layout of the player's own from the active preset, as Blizzard's "new layout" does it
-    -- (EditModeManager.lua, MakeNewLayout): a copy of the preset with a name and the type Account,
-    -- put behind the last account layout, SaveLayouts, then C_EditMode.OnLayoutAdded(index,
-    -- activate). Returns true or false and why.
+    -- A layout of the player's own from the active preset, as Blizzard's "new layout" does it.
     function BL.CreateOwn()
         local reason = BL.Locked()
         if reason ~= "preset" then return false, reason or "own" end
@@ -356,8 +314,7 @@ function EL.New(spec)
             BL.Refresh()
         end
     end
-    -- Blizzard's event: its manager has applied the layout. The page reads again now and a
-    -- moment later (GetLayouts may still answer with the layout left, see Core/MoverLayouts.lua).
+    -- Blizzard's event: its manager has applied the layout.
     ns.Events:Register("EDIT_MODE_LAYOUTS_UPDATED", BL, function()
         BL.events = BL.events + 1
         awaiting = nil
@@ -366,7 +323,7 @@ function EL.New(spec)
     end)
     ns.Events:Register("PLAYER_REGEN_DISABLED", BL, changed)
     ns.Events:Register("PLAYER_REGEN_ENABLED", BL, changed)
-    -- Edit Mode open or closed: Blizzard's own announcement (EventRegistry), not a look at its frame.
+    -- Edit Mode open or closed: Blizzard's own announcement (EventRegistry).
     local listening = false
     ns.Events:Register("PLAYER_LOGIN", BL, function()
         local reg = rawget(_G, "EventRegistry")

@@ -1,8 +1,6 @@
 local _, ns = ...
 
--- Design tokens, taken from Borometer's DESIGN.md ("Glühendes Metall", dark theme) and the values in
--- its styles.css. Gold glows only on what counts (the big number, the active choice, the one hot
--- button); everything else is metal: stepped surfaces, hairlines, a gold light edge on top.
+-- Design tokens, taken from Borometer's DESIGN.md and the values in its styles.css.
 local Theme = {}
 ns.Theme = Theme
 
@@ -17,11 +15,7 @@ end
 local function rgba(r, g, b, a) return { r / 255, g / 255, b / 255, a } end
 
 Theme.color = {
-    -- surfaces, darkest first: pitch (title/status bars), comb (fields, rails), comb2 (content), raise.
-    -- Lifted for the game (design revision 02.12.2026, wish: "diesen Metall Ton und Braun Ton von
-    -- Borometer"): DESIGN.md's values (060402, 0f0a05, 171008, 211708, 2e2110, 1e1509) are made for
-    -- an app window on a dark desktop; over the bright game world they read as plain black. Same
-    -- hue (warm brown, about 30 degrees), same order of the steps, each about one step lighter.
+    -- surfaces, darkest first
     pitch = hex("0c0804"), comb = hex("17100a"), comb2 = hex("20170c"), raise = hex("2c1f0f"),
     ridge = hex("3d2c16"), ridgeSoft = hex("291d0f"),
     -- ink: text, ink-soft, dim (smoke), dimmer (ash, carries the 11 pt type)
@@ -52,7 +46,7 @@ Theme.seriesRest = hex("bcb6b1")
 
 -- Vertical gradients as { top, bottom } (CSS linear-gradient(180deg, top, bottom)).
 Theme.grad = {
-    -- Lifted with the surfaces (02.12.2026, see Theme.color): bronze plates, lighter on top.
+    -- Lifted with the surfaces: bronze plates, lighter on top.
     lift1 = { hex("21170c"), hex("18110a") },     -- cards
     lift2 = { hex("2b1e0f"), hex("1d140b") },     -- buttons at rest
     lift3 = { hex("382811"), hex("261a0d") },     -- buttons under the pointer
@@ -62,8 +56,7 @@ Theme.grad = {
     bar = { hex("20160b"), hex("140d07") },       -- bars, strips
 }
 
--- Fonts: Anton for numbers, headings and the word mark; Source Sans 3 (as "Boro Sans", see
--- Media/Fonts/README.md) for all other text. Never Anton on running text or buttons.
+-- Fonts: Anton for numbers and headings, Source Sans 3 for text. Never Anton on running text.
 local FONTS = "Interface\\AddOns\\BoroUI\\Media\\Fonts\\"
 Theme.display = FONTS .. "Anton.ttf"
 Theme.body = FONTS .. "BoroSans-Regular.ttf"
@@ -76,14 +69,11 @@ Theme.fs = { micro = 11, xs = 11.5, sm = 12.5, base = 13.5, md = 15, lg = 17, xl
 Theme.fontSize = { small = Theme.fs.xs, normal = Theme.fs.sm, large = Theme.fs.lg }
 
 -- Roles from DESIGN.md (Typography / Hierarchy): font, size, default ink, outline.
--- Display type carries a sharp dark contour; running text only the shadow (WoW's OUTLINE is
--- thicker than one device pixel and smears small text).
 Theme.roles = {
     hero = { Theme.display, Theme.fs.hero, "lite", "OUTLINE" },
     number = { Theme.display, Theme.fs.x3, "lite", "OUTLINE" },
     verdict = { Theme.display, Theme.fs.xl, "lite", "OUTLINE" },
-    -- Heads without outline (design revision 01.12.2026): Anton with OUTLINE in WoW turned
-    -- blotchy; heads lie on a plate, the soft shadow of SetRole carries them.
+    -- Heads without outline: Anton with OUTLINE in WoW turned blotchy.
     section = { Theme.display, Theme.fs.lg, "text", "" },   -- head of a window / area
     headline = { Theme.display, Theme.fs.md, "text", "" },  -- field heads, numbers in lists
     value = { Theme.display, 14, "inkHi", "OUTLINE" },             -- DPS in a meter row
@@ -94,14 +84,12 @@ Theme.roles = {
     wordmark = { Theme.display, Theme.fs.sm, "text", "OUTLINE" },
 }
 
--- Debuff type colours (owner, 02.12.2026: the classic values, above all for dispellable debuffs).
--- Red only for bleeds; a debuff without a type has no colour. These win over Blizzard's 12.x colours.
+-- Debuff type colours.
 Theme.dispel = {
     Curse = { 0.6, 0, 1 }, Disease = { 0.6, 0.4, 0 }, Magic = { 0.2, 0.6, 1 }, Poison = { 0, 0.6, 0 },
     Bleed = { 0.8, 0, 0 },
 }
--- The colours as a map for Blizzard's aura buttons (customDispelColorMap); "None" (a debuff
--- without a type) is transparent.
+-- The colours as a map for Blizzard's aura buttons; "None" is transparent.
 function Theme:DispelColorMap(alpha)
     if not CreateColor then return nil end
     local map = { None = CreateColor(0, 0, 0, 0) }
@@ -127,11 +115,10 @@ Theme.minimapShape = {
     square = { mask = Theme.bar, keep = 1 },
     ["43"] = { mask = MEDIA .. "mask43.tga", keep = 0.75 },
     ["169"] = { mask = MEDIA .. "mask169.tga", keep = 0.5625 },
-    -- Added 01.12.2026 (wish: better ultrawide maps): 2:1 and 21:9.
+    -- 2:1 and 21:9
     ["21"] = { mask = MEDIA .. "mask21.tga", keep = 0.5 },
     ["219"] = { mask = MEDIA .. "mask219.tga", keep = 110 / 256 },
-    -- Added 02.12.2026 (Paket 3, tools/gen-masks.py): round and the rounded square. `fill` and
-    -- `ring` are the same outline for the pitch under the map, its hairline and the round card.
+    -- round and the rounded square
     round = { mask = MEDIA .. "maskround.tga", keep = 1, round = true,
         fill = MEDIA .. "maskround.tga", ring = MEDIA .. "ringround.tga" },
     rounded = { mask = MEDIA .. "maskrounded.tga", keep = 1,
@@ -139,14 +126,11 @@ Theme.minimapShape = {
 }
 
 -- Applies a type role to a FontString: font, size, ink, contour and the dark shadow every text has.
--- Dark ink on gold gets neither contour nor shadow (it would smear).
--- Flags for a font: the look's outline setting (Media/Look.lua) wins over the given default.
 function Theme:Flags(default)
     return self.outline or default or ""
 end
 
--- Drop shadow of a text: 0 none, 1 thin (1 px), 2 thick (2 px, full black). The look's outline
--- setting (Media/Look.lua, Theme.outlineShadow) may set the level for every text.
+-- Drop shadow of a text: 0 none, 1 thin (1 px), 2 thick (2 px, full black).
 function Theme:ApplyShadow(fs, level, alpha)
     if level == 0 then
         fs:SetShadowOffset(0, 0)
@@ -172,9 +156,7 @@ function Theme:SetRole(fs, role, color, size)
     end
 end
 
--- Font objects for Blizzard buttons, which switch between their Normal/Highlight/Disabled font
--- objects on their own (hover included); a FontString colour set by hand is overwritten there.
--- Cached by role and ink; named, because CreateFont needs a global name.
+-- Font objects for Blizzard buttons, which switch between them on their own.
 local fontObjects = {}
 function Theme:FontObject(role, ink)
     local key = role .. ":" .. ink
@@ -210,8 +192,7 @@ end
 
 local backdropInfo = { bgFile = Theme.bar, edgeFile = Theme.edge, edgeSize = 1 }
 
--- Flat panel with a 1px edge, for small helper frames (mover overlays). Real surfaces use
--- Theme:Plate (Media/Plate.lua). `edge` is a color table, alpha applies to the edge.
+-- Flat panel with a 1px edge, for small helper frames (mover overlays).
 function Theme:Backdrop(frame, edge, edgeAlpha)
     edge = edge or self.color.hairStrong
     frame:SetBackdrop(backdropInfo)
@@ -220,9 +201,7 @@ function Theme:Backdrop(frame, edge, edgeAlpha)
     frame:SetBackdropBorderColor(edge[1], edge[2], edge[3], edgeAlpha or edge[4] or 1)
 end
 
--- Short numbers (DESIGN.md, Punkt-Regel): 3.7 · 466 · 466.8k · 1.37M · 2.15B, always with a point,
--- never an unrounded float. Blizzard's AbbreviateNumbers leaves values below 1000 untouched
--- (tested 30.11.2026: the ring showed 3.6666666666667). Only for plain numbers, never secrets.
+-- Short numbers: 466 · 466.8k · 1.37M. Only for plain numbers, never secrets.
 function Theme.Short(n)
     if type(n) ~= "number" or n ~= n then return "–" end
     local a = math.abs(n)

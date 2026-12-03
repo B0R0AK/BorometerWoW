@@ -1,23 +1,12 @@
 local _, ns = ...
 
--- Borometer's own buff and debuff windows (wish 30.11.2026: size and grid, time and stacks,
--- sorting and filters, border and expiry for buffs and debuffs). Built on Blizzard's
--- CustomAuraContainerTemplate (Blizzard_AuraContainer, 12.1; read from Forever's UI code): Blizzard
--- finds, sorts, filters, lays out and updates the auras in secure code, also in combat when aura
--- data is secret; Borometer only builds the look of each button (initializeFrame) and passes
--- options. Rules from that code: display regions are children of the button; nothing is anchored
--- to the container (it carries forbidden layout aspects); buttons may not be touched while auras
--- are secret, so style changes wait for the end of combat. Blizzard's BuffFrame and DebuffFrame
--- are hidden while this is on. If the container cannot be created (older client), Blizzard's
--- frames stay and nothing else changes.
+-- Borometer's own buff and debuff windows.
 local M = ns:NewModule("PlayerAuras")
 ns.PlayerAurasModule = M
 local Theme = ns.Theme
 local C = Theme.color
 
--- Shared additions (wish 30.11.2026): fonts and outlines of time and stacks, time format, a
--- duration bar under the icon, a surface behind the window and fading until the mouse is over it.
--- Outlines "all": the look's outline over a thin one, as before the outline was a setting.
+-- Shared additions: fonts, time format, duration bar, surface and fading.
 local EXTRA = { timerFont = "body", timerEdge = "all", countFont = "display", countEdge = "all",
     timerFormat = "short", bar = false, barHeight = 3, bg = false, bgAlpha = 0.6, fade = false }
 
@@ -29,8 +18,7 @@ local KIND_DEFAULTS = {
     debuffs = { size = 40, perRow = 8, spacing = 5, rowSpacing = 16, growX = "left", growY = "down", max = 16,
         sort = "time", reverse = false, ownOnly = false, hidePermanent = false, timer = true, timerPos = "below",
         timerSize = 12, countPos = "BOTTOMRIGHT", countSize = 14, dispel = true, swipe = true, expiry = true },
-    -- Highlight: short own buffs (procs) large in a window of their own, in addition to the buff
-    -- window (Blizzard's container has no "longer than" filter, so they show in both).
+    -- Highlight: short own buffs large in a window of their own, in addition to the buff window.
     highlight = { size = 46, perRow = 6, spacing = 6, rowSpacing = 18, growX = "right", growY = "down", max = 6,
         sort = "time", reverse = false, ownOnly = true, hidePermanent = true, maxDur = 30, timer = true,
         timerPos = "below", timerSize = 14, countPos = "BOTTOMRIGHT", countSize = 16, dispel = false, swipe = true,
@@ -105,9 +93,7 @@ local function face(key, fallback)
     return ns.Look and ns.Look:FontPath(key) or fallback
 end
 
--- Font, size and outline of the time or the stack count (settings page 02.12.2026): the outline is
--- a key of Look.OUTLINE_LIST (the older "outline", "thick", "shadow", "none" are in it), "all"
--- the look's setting over a thin outline.
+-- Font, size and outline of the time or the stack count.
 local function setFont(fs, file, size, edge)
     Theme:ApplyOutline(fs, file, size, edge ~= "all" and edge or nil, "OUTLINE")
 end
@@ -209,8 +195,7 @@ local function build(b, kind)
     local top = CreateFrame("Frame", nil, b)
     top:SetAllPoints(b)
     top:SetFrameLevel(p.cooldown:GetFrameLevel() + 2)
-    -- Fonts first: Blizzard writes into the strings as soon as they are handed over (tested
-    -- 30.11.2026: "FontString:SetText(): Font not set").
+    -- Fonts first: Blizzard writes into the strings as soon as they are handed over.
     p.timer = top:CreateFontString(nil, "OVERLAY")
     p.timer:SetFont(Theme.body, kcfg(kind).timerSize, Theme:Flags("OUTLINE"))
     p.count = top:CreateFontString(nil, "OVERLAY")
@@ -230,8 +215,7 @@ local function build(b, kind)
     -- Dispel colour as a 2px frame around the icon (debuffs: magic, curse, poison, disease).
     p.edges = ns.DispelLook.Edges(top, b)
     p.top = top
-    -- Expiry: Blizzard's pandemic window (the last part of the duration) shows a gold wash
-    -- that pulses.
+    -- Expiry: a gold wash that pulses in Blizzard's pandemic window.
     p.glow = top:CreateTexture(nil, "OVERLAY", nil, -1)
     p.glow:SetTexture(Theme.bar)
     p.glow:SetBlendMode("ADD")
@@ -272,17 +256,14 @@ local function flow(kind)
     h.lastW, h.lastH = w, ht
     -- The corner the icons start from stays where it is; the handle follows (Mover:Resized).
     if ow and (ow ~= w or oh ~= ht) then ns.Mover:Resized("PlayerAuras_" .. kind, w - ow, ht - oh, pt) end
-    -- Surface behind the window, and fading until the mouse is over it (on the holder: the
-    -- container and its buttons may not be touched while auras are secret).
+    -- Surface behind the window, and fading until the mouse is over it.
     if h.bg then
         h.bg:SetShown(o.bg and true or false)
         h.bg:SetFill(C.pitch, o.bgAlpha)
     end
     if o.fade and not h.poll then
         h.poll = ns.Scheduler:Every(0.2, function()
-            -- The frame's own IsMouseOver (the global MouseIsOver is gone in 12.x: the window
-            -- stayed invisible, only tooltips came; tested 01.12.2026); 6 px of slack around it.
-            -- Written only on a change (performance review 03.12.2026).
+            -- The frame's own IsMouseOver; 6 px of slack around it.
             local a = h:IsMouseOver(6, -6, -6, 6) and 1 or 0
             if h.fadeAlpha ~= a then
                 h.fadeAlpha = a

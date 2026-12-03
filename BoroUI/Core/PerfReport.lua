@@ -1,8 +1,6 @@
 local ADDON, ns = ...
 
--- The report of /boro perf (Core/Perf.lua), into the chat: compact, a handful of lines. Only
--- numbers the profiler took itself, counts of BoroUI's frames, and Blizzard's own counters where
--- the client has them (read only).
+-- The report of /boro perf (Core/Perf.lua), into the chat: compact, a handful of lines.
 local Perf = ns.Perf
 -- Locale.lua loads after Core: the translation is looked up when a line is printed.
 local function L(key) return ns.L(key) end
@@ -49,8 +47,7 @@ function Perf.Counts()
     return c
 end
 
--- Blizzard's addon profiler (12.x and Forever: C_AddOnProfiler, AddonList.lua reads it the same
--- way). Values as the client gives them; nil when it is off or missing.
+-- Blizzard's addon profiler (C_AddOnProfiler).
 local function profilerLine()
     local A, E = C_AddOnProfiler, Enum and Enum.AddOnProfilerMetric
     if not (A and E and A.GetAddOnMetric and A.IsEnabled) then return nil end
@@ -87,8 +84,7 @@ function Perf.Report()
     local c = Perf.Counts()
     P("Fenster: %d Unitframes (%d sichtbar), %d Raid-Kacheln (%d belegt), Aura-Container %d gebaut, %d gebunden",
         c.frames, c.shown, c.tiles, c.used, c.built, c.bound)
-    -- Memory: the whole Lua state (all addons share it) and, where the client counts per addon,
-    -- BoroUI's own share. A running measurement compares with now.
+    -- Memory: the whole Lua state and, where the client counts it, BoroUI's share.
     local mem1, own1 = run.mem1, run.own1
     if not mem1 then
         mem1 = collectgarbage("count")

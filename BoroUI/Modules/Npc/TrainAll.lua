@@ -1,20 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- "Alles lernen" at a class trainer (wish 02.12.2026): one button with the sum of everything that
--- can be learned now, a question on the second click, then one service after the other.
---   * One at a time: BuyTrainerService, then wait for the trainer's answer (TRAINER_UPDATE), read
---     the list again and only then, INTERVAL seconds later, the next. A service that is still
---     offered after an update is waited for; it is never bought twice, and without an answer
---     within TIMEOUT seconds (the server refused) the run stops.
---   * It stops when the gold does not cover the next service, when the window closes, when no
---     answer comes and when Blizzard asks something (CONFIRM_PROFESSION).
---   * Professions are left to Blizzard: learning one goes through Blizzard's question (it takes a
---     profession slot), so profession services are neither counted nor learned here and the
---     button does not show at profession trainers.
---   * The window is narrow: between the player's money and "Train" there is room for about
---     twelve letters. The button with the sum stands in the free strip under the title (where
---     profession trainers show their rank bar), the sum again as a quiet line beside "Train".
+-- "Alles lernen" at a class trainer. A service that is still offered after an update is waited for.
 local Theme = ns.Theme
 local C = Theme.color
 local N = ns.Npc
@@ -31,8 +18,7 @@ local function call(name, ...)
     if type(fn) == "function" then return fn(...) end
 end
 
--- What can be learned now, professions left out: { index, key, cost } each, the sum, and how many
--- profession services were skipped.
+-- What can be learned now, professions left out.
 function A.Scan()
     local list, total, skipped = {}, 0, 0
     local n = call("GetNumTrainerServices")
@@ -72,8 +58,7 @@ local function settle()
     local list = A.Scan()
     local p = r.pending
     if p then
-        -- Still offered: this update was not the answer (or the trainer refused). Keep waiting;
-        -- without an answer the timeout ends the run. It is never bought a second time.
+        -- Still offered: not bought a second time.
         for _, e in ipairs(list) do
             if e.key == p.key then return end
         end

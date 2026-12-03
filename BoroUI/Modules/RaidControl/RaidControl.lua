@@ -1,25 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Raid control as one button (wish 30.11.2026: "am besten als ein raid control button";
--- redesigned 02.12.2026). Blizzard's group manager (CompactRaidFrameManager, read from Forever's
--- UI code) is a tab that slides out of the left screen edge. BoroUI replaces the tab with a small
--- tile that can be moved ("Verschieben"): a group symbol, "Gruppe" or "Raid" and the member count
--- in gold. A click opens the manager under it and closes it again; open, the tile shows as chosen.
--- The manager's look: Modules/RaidControl/Manager.lua.
---
--- How the click works (changed 02.12.2026). Before, the tile called Blizzard's
--- CompactRaidFrameManager_Toggle from addon code: that writes CompactRaidFrameManager.collapsed as
--- an addon value into Blizzard's frame, and it did nothing in combat if the manager was protected.
--- Now the tile is a secure button (type "click") that clicks Blizzard's own toggle button
--- (CompactRaidFrameManagerToggleButtonForward; its OnClick is CompactRaidFrameManager_Toggle). The
--- toggle then runs as Blizzard's code, also in combat, and BoroUI writes nothing. The tile's own
--- PostClick reads the result (collapsed, read only) and puts the manager under the tile.
--- Hookless: no hooksecurefunc on Blizzard's Expand, Collapse and UpdateShown, no HookScript on
--- the manager (both before). Blizzard places the manager only in Expand and Collapse, which run
--- from this click; group changes do not move it.
--- The tile is protected, so it is built, shown and placed out of combat only; in a group it shows
--- through a secure state driver ("[group]"), which also works when a group forms in combat.
+-- Raid control as one button: a secure tile clicks Blizzard's own toggle, also in combat.
+-- The tile is protected: built, shown and placed out of combat only.
 local M = ns:NewModule("RaidControl")
 ns.RaidControlModule = M
 local Skin = ns.Skin
@@ -38,14 +21,12 @@ local function manager()
     return Skin.IsWidget(m) and m or nil
 end
 
--- Blizzard's frame is not protected in Forever (no secure template in its XML); if a client's is,
--- it is only placed out of combat.
+-- Blizzard's frame is not protected in Forever; if a client's is, it is only placed out of combat.
 local function free(m)
     return not (InCombatLockdown() and type(m.IsProtected) == "function" and m:IsProtected())
 end
 
--- The manager under the tile (open) or out of sight and without mouse (closed). Widget calls on
--- Blizzard's frame only.
+-- The manager under the tile (open) or out of sight and without mouse (closed).
 local function place()
     local m = manager()
     if not m or not button then return end
@@ -206,7 +187,7 @@ end
 function M:OnEnable()
     if button or M.starting or not cfg().enabled then return end
     M.starting = true
-    -- Building a protected button and setting its attributes is for out of combat (a reload in a fight).
+    -- A protected button is built out of combat only.
     ns.Combat:Defer(function()
         build()
         adopt()

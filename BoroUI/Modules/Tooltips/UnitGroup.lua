@@ -1,17 +1,7 @@
 local _, ns = ...
 
--- Two lines about a player (package 3), both built once per tooltip build, never per tick:
---   "Reittier: <Name>"      the mount of a mounted player, found among the unit's helpful auras
---                           (C_MountJournal.GetMountFromSpell). Aura data is secret in combat,
---                           encounters, M+ and PvP: C_Secrets is asked first, every call runs in
---                           pcall (the aura functions raise on a secret aura since 12.1) and
---                           every field is checked. At most 40 aura queries per build, and the
---                           answer for a unit is kept for a second (Blizzard rebuilds an open
---                           unit tooltip when its data changes).
---   "Im Ziel von: <Namen>"  group members who target the same unit: one pass over the group per
---                           build (UnitIsUnit(unit, "<member>target")). The comparison with a
---                           compound token is secret on addon-restricted maps; then the line is
---                           missing. Ten names, the rest as "+N". Off by default.
+-- Two lines about a player, built once per tooltip. Aura data and token comparisons can be
+-- secret; then the line is missing.
 local Tips = ns.Tips
 local plain = ns.IsPlain
 local C = ns.Theme.color

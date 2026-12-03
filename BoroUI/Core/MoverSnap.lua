@@ -1,20 +1,6 @@
 local _, ns = ...
 
--- Snapping of the move mode, its guide lines and the grid (taken out of Core/Mover.lua,
--- 02.12.2026). Handles snap to the screen's edges and centre lines, to the other BoroUI handles,
--- to the grid and - new - to the edges and centres of Blizzard's visible Edit Mode systems, so
--- BoroUI's elements line up with Blizzard's like Blizzard's own do.
---
--- Blizzard's frames are only read, nothing of Edit Mode is hooked or written:
---   * which frames: EditModeManagerFrame.registeredSystemFrames (a plain list the manager keeps,
---     EditModeManager.lua RegisterSystemFrame) and a list of well-known frame names;
---   * where they stand: IsVisible, GetEffectiveAlpha, GetRect, GetEffectiveScale - widget methods
---     Edit Mode does not replace (it replaces SetPoint, ClearAllPoints, SetScale, SetShown and Hide,
---     EditModeSystemTemplates.lua OnSystemLoad). A frame whose values are secret
---     (anchored to something that shows secrets) or that is forbidden is left out.
--- The frames are collected once per visit of the move mode (Collect), their rectangles are read
--- once per drag (Begin). Only while a handle is dragged an OnUpdate runs: it compares the handle
--- with the prepared lines and shows the guide lines; it allocates nothing.
+-- Snapping of the move mode, its guide lines and the grid. Secret or forbidden frames are left out.
 local Snap = {}
 ns.MoverSnap = Snap
 local Mover = ns.Mover
@@ -55,8 +41,7 @@ function Snap.Collect()
     return #frames
 end
 
--- Rectangle of one of Blizzard's frames in UIParent units, or nil when it is hidden, invisible,
--- forbidden or does not give plain numbers. Every value is tested before it is used.
+-- Rectangle of a Blizzard frame in UIParent units; nil when hidden, forbidden or not plain.
 local function measure(f)
     if type(f.IsForbidden) == "function" and f:IsForbidden() then return nil end
     local visible = f:IsVisible()
@@ -114,8 +99,7 @@ local function prepare(o)
     prepared = o
 end
 
--- Smallest move within SNAP that puts one of the edges a, b, c on a prepared line or, with a
--- grid, on a grid line. Returns the move and the line it leads to (nil: none in reach).
+-- Smallest move within SNAP that puts an edge on a prepared line or a grid line.
 local function best(a, b, c, list, n, step, mid)
     local d, line
     for i = 1, n do
@@ -136,8 +120,7 @@ local function best(a, b, c, list, n, step, mid)
     return d or 0, line
 end
 
--- Best shift (dx, dy) for a handle, and the lines it snaps to (x of a vertical line, y of a
--- horizontal one; nil where nothing is in reach). Outside a drag the lines are prepared here.
+-- Best shift for a handle, and the lines it snaps to.
 function Snap.Shift(o)
     local l, b, r, t = handleRect(o)
     if not l then return 0, 0 end
@@ -155,9 +138,7 @@ end
 Mover.SnapShift = Snap.Shift
 function Snap.BlizzardTargets() return blizzard end
 
--- Guide lines while dragging: one vertical and one horizontal line across the screen where the
--- handle would snap on release. Gold, like the grid's centre lines (the lines belong to the
--- selected element).
+-- Guide lines while dragging.
 local guides
 local function line(vertical)
     local Theme = ns.Theme
@@ -232,8 +213,7 @@ end
 function Snap.IsDragging() return prepared ~= nil end
 function Snap.Guides() return guides end  -- tests
 
--- Grid (designer): lines every gridSize UIParent units from the screen centre, the centre lines
--- in gold. Built on demand, only while the move mode is open.
+-- Grid: lines every gridSize units from the screen centre, the centre lines in gold.
 local grid
 function Mover.UpdateGrid()
     local opt = ns.Config:Get("moverOptions")

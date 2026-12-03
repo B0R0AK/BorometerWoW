@@ -1,19 +1,7 @@
 local _, ns = ...
 
--- "Ziel: <Name>" under a unit tooltip: whom the unit targets, in class or reaction colour, and
--- "DICH" when it is the player.
---
--- The name of the target can be secret (UnitName: SecretWhenUnitNameIdentityRestricted). Whether
--- GameTooltip:AddDoubleLine takes a secret from addon code is not documented (the tooltip's line
--- methods are missing in FrameAPITooltipDocumentation; only SetText is listed, AllowedWhenTainted),
--- so a secret name is not handed on: the line is left out. The comparison with the player
--- (UnitIsUnit with a compound token) is secret on addon-restricted maps; then there is no "DICH",
--- only the name, if that is plain.
---
--- Kept up to date while the tooltip is open: there is no event for the target of "mouseover"
--- (UNIT_TARGET only fires for unit tokens that have events), so the shared 0.25 s tick of
--- Core.lua asks again while this unit tooltip is on screen, and rewrites the one line only when
--- the answer changed. Nothing runs per frame, and nothing once the tooltip is gone.
+-- "Ziel: <Name>" under a unit tooltip. The target's name and the comparison with the player
+-- can be secret.
 local Tips = ns.Tips
 local plain = ns.IsPlain
 local C = ns.Theme.color

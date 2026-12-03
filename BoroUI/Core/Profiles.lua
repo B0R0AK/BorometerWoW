@@ -1,15 +1,10 @@
 local _, ns = ...
 
--- Profiles (wish 01.12.2026: "Profilsystem und Import und Export"). BorometerDB.profiles holds
--- them by name, BorometerDB.profileKeys points each character at one (Config.lua). Modules read
--- their settings at start, so switching, copying and importing take effect after a reload.
--- Export: the profile as CBOR, deflated and Base64 (C_EncodingUtil, part of the 12.x client),
--- behind the prefix "BORO1:". Import checks everything before it writes: known sections only,
--- plain values only (strings, numbers, booleans, tables), a size limit, nothing is executed.
+-- Profiles: switch, copy, rename, delete, export and import.
 local Config = ns.Config
 
 local PREFIX = "BORO1:"    -- old: the whole profile
-local PREFIX2 = "BORO2:"   -- since 01.12.2026: only what differs from the defaults (like Edit Mode)
+local PREFIX2 = "BORO2:"   -- only what differs from the defaults
 local MAX_LEN = 200000
 local MAX_DEPTH = 8
 
@@ -65,8 +60,7 @@ function Config:CopyProfile(from)
     return true
 end
 
--- Renames a profile (wish 01.12.2026); every character using it follows. The table itself moves,
--- so the active profile keeps working without a reload.
+-- Renames a profile; every character using it follows.
 function Config:RenameProfile(old, new)
     if not db().profiles[old] then return false, "missing" end
     if not validName(new) then return false, "name" end
@@ -106,13 +100,7 @@ local function encoder()
     return E
 end
 
--- Short export (wish 01.12.2026: "so wie beim Blizzard Edit Mode, nicht so ein langer Code"):
--- only values that differ from the registered defaults, numbers rounded to two places, no view
--- state (open sections). A scope narrows it to one area. On import the defaults fill the rest.
--- moverLayouts (places per Edit Mode layout, Core/MoverLayouts.lua) is not exported either: its
--- keys are the names of this account's Blizzard layouts. The export carries the working set
--- (movers), the places as they stand; an import takes them as the places of the importer's
--- current mode and layout.
+-- Short export: only values that differ from the defaults, no view state.
 local VIEW_STATE = { settingsopen = true, skinspanel = true, moverLayouts = true }
 local SCOPES = {
     unitframes = { sections = { ownframes = true, groupbuffs = true, groupdebuffs = true, dispelglow = true,
@@ -234,8 +222,7 @@ local function merge(dst, src)
     end
 end
 
--- Takes an export into the active profile: only what the text holds changes (a short export of
--- the unit frames leaves everything else as it is). Takes effect after a reload.
+-- Takes an export into the active profile: only what the text holds changes.
 function Config:MergeIntoCurrent(text)
     local p, why = self:DecodeProfile(text)
     if not p then return false, why end

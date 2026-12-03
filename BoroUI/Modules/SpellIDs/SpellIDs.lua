@@ -1,15 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Spell and aura IDs (wish 01.12.2026: "Erkennung von Spell-ID und Aura-ID bei Buffs und
--- Debuffs"), for the filters of the timer bars, the colouring and the aura elements:
---   tooltips      a line "Aura-ID" / "Zauber-ID" / "Gegenstand-ID" / "NPC-ID" under every aura,
---                 spell, item and NPC tooltip, through Blizzard's TooltipDataProcessor (post call
---                 per tooltip type). A secret ID (auras of other units in combat, the GUID of a
---                 unit in an instance) is left out. Aura buttons of the aura containers have a
---                 forbidden tooltip of their own; they get a mouse layer (see below).
---   /boro auras [unit]   lists the unit's buffs and debuffs with name, ID, duration and caster
---                 (player by default; out of combat, when the data is plain).
+-- Spell and aura IDs in tooltips. A secret ID is left out.
 local M = {}
 ns.SpellIDs = M
 ns.Config:Register("spellids", { tooltips = true })
@@ -19,8 +11,7 @@ local function cfg() return ns.Config:Get("spellids") end
 
 local LABELS = { UnitAura = "Aura-ID", Spell = "Zauber-ID", Item = "Gegenstand-ID", Macro = "Zauber-ID", Unit = "NPC-ID" }
 
--- A tooltip BoroUI may add a line to: not forbidden, and never the aura buttons', the nameplates'
--- or the private auras' tooltip (Skins/Tooltips.lua keeps that list).
+-- A tooltip BoroUI may add a line to.
 local function usable(tooltip)
     local ask = ns.TooltipSkin and ns.TooltipSkin.Usable
     if ask then return ask(tooltip) end
@@ -32,18 +23,12 @@ local function addID(tooltip, id, kind)
     if not plain(id) or type(id) ~= "number" then return end
     if not usable(tooltip) or type(tooltip.AddLine) ~= "function" then return end
     local c = ns.Theme.color.dim
-    -- Blizzard shows the tooltip after the post calls (TooltipDataHandler.lua, InternalProcessInfo),
-    -- which sizes it to the new line.
+    -- Blizzard shows the tooltip after the post calls, which sizes it to the new line.
     tooltip:AddLine(("%s: %d"):format(L(LABELS[kind]), id), c[1], c[2], c[3])
     M.last = { kind = kind, id = id }
 end
 
--- Aura buttons of Blizzard's aura containers (BoroUI's buff bars, group auras, aura elements):
--- their tooltip (AuraButtonTooltip) is forbidden and hidden from addons (tested 01.12.2026), so
--- the ID comes from the button instead. Blizzard writes the aura's name into a spell name string
--- of the button (SetSpellName; an invisible one where the look has none); on hover, out of
--- combat, the name finds the aura on the container's unit and its ID shows as the tag beside the
--- tooltip. A secret name (in combat) shows nothing.
+-- Aura buttons of Blizzard's aura containers. A secret name (in combat) shows nothing.
 local function unitOf(button)
     local ok, u = pcall(function()
         local c = button:GetParent()
@@ -78,13 +63,7 @@ local function watch(button, nameFs)
         local okS, errS = pcall(button.SetSpellName, button, fs)
         if not okS then M.watchErr = "SetSpellName: " .. tostring(errS) return end
     end
-    -- Blizzard forbids hooking these buttons (tested 01.12.2026: "cannot replace a forbidden
-    -- script handler", plus a taint notice). Instead a transparent layer of BoroUI's own lies over
-    -- the button: mouse motion only, clicks pass through to the button (right click still cancels
-    -- the aura). Out of combat it shows the aura's tooltip in GameTooltip (SetUnitAuraByAuraInstanceID
-    -- runs through the data processor, which adds the ID line); in combat it lets the mouse
-    -- through, Blizzard's own tooltip shows. The layer is BoroUI's own frame: it never touches the
-    -- forbidden AuraButtonTooltip, and of the button it only uses GetParent and GetFrameLevel.
+    -- Blizzard forbids hooking these buttons: the layer is BoroUI's own frame.
     local okL, layer = pcall(CreateFrame, "Frame", nil, button)
     if not okL or not layer then M.watchErr = "Ebene: " .. tostring(layer) return end
     layer:SetAllPoints(button)
@@ -121,9 +100,7 @@ local function setLayers(on)
         if l.SetMouseMotionEnabled then pcall(l.SetMouseMotionEnabled, l, on) end
     end
 end
--- Buttons are handed over while Blizzard builds them (initializeFrame); the work runs a moment
--- later, outside Blizzard's build, out of combat (the buttons deny tainted access while auras are
--- secret). In combat the queue waits for PLAYER_REGEN_ENABLED: no timer runs meanwhile.
+-- Buttons are handed over while Blizzard builds them. In combat the queue waits.
 local queue, timer = {}, false
 local function drain()
     timer = false
@@ -160,8 +137,7 @@ function M.ReportLast()
     P(("Letzte ID: %s %s%s"):format(tostring(l.kind), tostring(l.id), l.layer and " (Aura-Ebene)" or ""))
 end
 
--- The NPC's ID from a plain GUID ("Creature-0-<server>-<instance>-<zone>-<npc>-<spawn>"); players
--- and a secret GUID give nothing.
+-- The NPC's ID from a plain GUID; players and a secret GUID give nothing.
 local NPC_KINDS = { Creature = true, Vehicle = true, Pet = true }
 local function npcID(guid)
     if not plain(guid) or type(guid) ~= "string" then return nil end
@@ -170,13 +146,7 @@ local function npcID(guid)
 end
 M._npcID = npcID  -- tests
 
--- Every tooltip with an ID runs through Blizzard's data processor in this client: the tooltip
--- accessors (SetUnitAura, SetUnitBuff, SetUnitDebuff, the three ...ByAuraInstanceID, SetSpellByID,
--- SetItemByID, SetAction, SetUnit ...) are generated in TooltipDataHandler.lua, which Forever
--- loads like Retail (Forever is the Mainline family; an earlier comment here called it Classic).
--- So no method of a tooltip is hooked, no script, and nothing is written into a tooltip's table
--- (until 02.12.2026 seven method hooks, HookScript and a field "boroIDs"). The post call runs in
--- securecallfunction; a failure stays silent.
+-- Every tooltip with an ID runs through Blizzard's data processor in this client.
 local function addLine(tooltip, data, kind)
     if type(data) ~= "table" then return end
     local id = data.id

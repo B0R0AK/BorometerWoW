@@ -1,17 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- "Plunder verkaufen" at a merchant (wish 02.12.2026): grey items that have a vendor price.
---   * Never an item without a price, never a higher quality. The buyback stays Blizzard's (its
---     tab keeps the last twelve items sold).
---   * Blizzard's own function is preferred (C_MerchantFrame.SellAllJunkItems, where
---     IsSellAllJunkEnabled says the client offers it). Otherwise the items are sold one by one
---     with C_Container.UseContainerItem, one every INTERVAL seconds (a burst gets the client's
---     "internal bag error" and throttling), and the run stops when the merchant closes.
---   * Blizzard's button (MerchantSellAllJunkButton) is shown by Blizzard only where the client
---     offers the function; then it is skinned (Skins/Merchant.lua) and BoroUI shows no second
---     one. Else BoroUI's button stands where Blizzard would put its own, beside the repair buttons.
---   * Optional: sell when a merchant opens (off by default); count and sum into the chat.
+-- "Plunder verkaufen" at a merchant: grey items with a vendor price, nothing else.
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
 local N = ns.Npc
@@ -61,8 +51,7 @@ function J.Scan()
     return list, total
 end
 
--- Is there anything to sell? Stops at the first find and builds no list (the button asks on every
--- bag update at the merchant).
+-- Is there anything to sell?
 function J.Any()
     if not (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemInfo) then return false end
     for bag = 0, J.LAST_BAG do
@@ -166,8 +155,7 @@ local function build(win)
     return b
 end
 
--- Where Blizzard would put its own junk button (MerchantFrame_UpdateRepairButtons), only on the
--- merchant tab, never beside Blizzard's own button.
+-- Where Blizzard would put its own junk button; never beside Blizzard's own.
 function J.Place()
     local win = rawget(_G, "MerchantFrame")
     if not isWidget(win) then return end

@@ -1,10 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Tooltip and right-click menu of the experience bar. XP mode: the numbers in full, rested XP,
--- quest XP (ready and, if any, the whole log), the level after turning the quests in, XP of this
--- session, XP per hour and the time to the next level at that pace. The session lives in
--- Data.lua (never saved); the menu and the options page reset it.
+-- Tooltip and right-click menu of the experience bar.
 local M = ns.XPBar
 local D, XT = ns.XPData, ns.XPText
 local C = ns.Theme.color

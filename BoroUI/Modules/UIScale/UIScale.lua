@@ -1,25 +1,18 @@
 local _, ns = ...
 local L = ns.L
 
--- UI scale on UIParent (Blizzard's slider stops at 0.65; pixel perfect on 1440p and 4K is lower).
--- UIParent:SetScale moves protected children, hence only out of combat (ns.Combat:Defer).
--- Also the size of BoroUI's own windows (settings, addon tray): ns.ElementScale.
+-- UI scale on UIParent, below Blizzard's slider. SetScale moves protected children:
+-- only out of combat (ns.Combat:Defer).
 local M = ns:NewModule("UIScale")
 ns.UIScale = M
 
--- Below Blizzard's 0.64: pixel perfect on 4K is 768/2160 = 0.356. Above 1 the UI outgrows the
--- screen (Edit Mode's Save out of reach).
+-- Below Blizzard's 0.64: pixel perfect on 4K is 768/2160 = 0.356.
 local MIN, MAX = 0.3, 1
 
--- mode: off (Blizzard's slider) | auto (pixel perfect times `factor`) | fixed (`value`).
--- Pixel perfect: one interface unit is one screen pixel (768 / screen height). On large screens
--- that is tiny; `factor` makes it bigger by whole or half steps (x1.5: every unit 1.5 pixels,
--- x2: exactly two), so lines stay as sharp as the factor allows (redesign 01.12.2026, after the
--- question how ElvUI scales; written here from the idea, nothing taken over).
+-- mode: off (Blizzard's slider) | auto (pixel perfect times `factor`) | fixed (`value`)
 ns.Config:Register("uiscale", { mode = "off", value = 0.71, factor = 1 })
 
--- Sizes of Borometer's own windows (wish 30.11.2026: single elements bigger or smaller). Blizzard's
--- elements (minimap, meter, unit frames, buffs, bars, quest tracker) are sized in Edit Mode.
+-- Sizes of Borometer's own windows.
 ns.Config:Register("elementScale", { settings = 1, tray = 1 })
 local ELEMENTS = { settings = "BorometerSettings", tray = "BorometerAddonTray" }
 
@@ -55,11 +48,6 @@ function M:Target()
 end
 
 -- Borometer's scale sits on UIParent only; Blizzard's own slider (CVar uiscale) is never written.
--- Then "Blizzard" in the settings gives back exactly the slider's value, and "Fest" / "Pixelgenau"
--- are visibly different from it (tested 30.11.2026: "Fest" used to write the slider, so both
--- looked the same). The client puts the slider's scale back on UIParent on UI_SCALE_CHANGED and
--- display changes; the events below put ours back. Writing the CVar from here also caused a
--- C stack overflow (UI_SCALE_CHANGED fired inside SetCVar), which is gone with it.
 local applying = false
 local function apply()
     if applying then return end
@@ -120,9 +108,7 @@ function M:Release()
     end)
 end
 
--- Back to Blizzard's standard: Borometer's scale off and a reload, so the client sets the
--- interface scale from its own setting again (Blizzard's slider and "use UI scale" stay as the
--- player set them in Blizzard's options).
+-- Back to Blizzard's standard.
 function M:ResetToBlizzard()
     ns.Config:Get("uiscale").mode = "off"
     ReloadUI()
@@ -132,12 +118,10 @@ function M:OnEnable()
     -- Blizzard re-applies its own scale on these; ours has to follow.
     ns.Events:Register("UI_SCALE_CHANGED", self, function()
         if applying then return end
-        -- With "Fest" or "Pixelgenau" Borometer's value wins over Blizzard's slider; "Blizzard" in
-        -- the settings hands the scale back.
+        -- With "Fest" or "Pixelgenau" Borometer's value wins over Blizzard's slider.
         self:Apply()
     end)
-    -- apply() refreshes the pixel lines itself; a second pass only when it had to wait for the end
-    -- of a fight (performance review 03.12.2026: every line was set two or three times).
+    -- A second pass only when apply() had to wait for the end of a fight.
     local function again()
         if InCombatLockdown() then ns.Theme:RefreshPixelLines() end
     end

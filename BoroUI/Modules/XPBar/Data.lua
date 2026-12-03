@@ -1,14 +1,6 @@
 local _, ns = ...
 
--- The numbers behind the experience bar (02.12.2026, wish: "EP durch abgeschlossene Quests"):
--- XP of quests in the log, the level after turning them in, XP of this session, XP per hour and
--- the time to the next level. Every API value goes through ns.IsPlain before Lua does arithmetic
--- or a comparison with it; a secret value makes the result nil (the bar then leaves the extra out).
--- Sources (Forever 1.60.1, Blizzard_APIDocumentationGenerated/QuestLogDocumentation.lua and the
--- Mainline code Forever loads): C_QuestLog.GetNumQuestLogEntries, C_QuestLog.GetInfo (isHeader,
--- isHidden, isBounty, questID), C_QuestLog.ReadyForTurnIn, C_QuestLog.IsComplete, the global
--- GetQuestLogRewardXP(questID) (QuestUtils.lua, AlertFrames.lua), HaveQuestRewardData and
--- C_TaskQuest.RequestPreloadRewardData (WorldMapFrame.lua).
+-- The numbers behind the experience bar. Every API value goes through ns.IsPlain first.
 local D = {}
 ns.XPData = D
 
@@ -74,9 +66,7 @@ function D.Request(after)
     return true
 end
 
--- Level after adding `add` XP. Only the size of the current level is known (UnitXPMax); past it
--- the result is the next level with the XP over it and no percent. `more` is true when the XP
--- over is at least a whole current level: then it may be more than one level (shown as "X+").
+-- Level after adding `add` XP.
 local after = {}
 function D.After(cur, max, level, add)
     cur, max, level, add = num(cur), num(max), num(level), num(add) or 0
@@ -116,8 +106,7 @@ function D.ResetSession(now)
     s.start, s.gained = now, 0
 end
 
--- XP per hour; a pace from less than a minute would read as nonsense, so the clock counts at
--- least 60 seconds.
+-- XP per hour; the clock counts at least 60 seconds.
 function D.PerHour(now)
     local s = D.session
     if not s.start or s.gained <= 0 then return nil end

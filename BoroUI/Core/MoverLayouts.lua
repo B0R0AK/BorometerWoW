@@ -1,20 +1,6 @@
 local _, ns = ...
 
--- Places per Edit Mode layout (wish 02.12.2026: the move mode should feel like Blizzard's Edit
--- Mode). A switch: "profile" (default, as before: one set of places per BoroUI profile) or
--- "layout" (one set per Blizzard layout, exchanged when Blizzard's active layout changes).
---
--- Nothing is hooked into Edit Mode and nothing of Blizzard's is written. Read only:
---   * C_EditMode.GetLayouts() returns a fresh table: the saved layouts and activeLayout, an index
---     into Blizzard's presets followed by the saved layouts (EditModeManager.lua, UpdateLayoutInfo
---     puts the presets in front and GetActiveLayoutInfo indexes that list with activeLayout).
---   * Events EDIT_MODE_LAYOUTS_UPDATED (login, save, another layout chosen) and
---     PLAYER_SPECIALIZATION_CHANGED (Blizzard's manager reads the layouts again there itself).
---
--- Data (section moverLayouts, additive): mode, active (key of the layout the working set
--- profile.movers belongs to), profile (the places of the mode "profile" while "layout" is on),
--- layouts[key] (the places of every layout seen). profile.movers stays the working set every
--- other part reads, so Snapshot/Revert, ResetAll, base profiles and the export work unchanged.
+-- Places per Edit Mode layout.
 local ML = {}
 ns.MoverLayouts = ML
 local Mover = ns.Mover
@@ -39,17 +25,12 @@ local function keyOf(layout)
     if not ns.IsPlain(name) or type(name) ~= "string" then return nil end
     if not ns.IsPlain(kind) or type(kind) ~= "number" then kind = 1 end
     local character = type(Enum) == "table" and Enum.EditModeLayoutType and Enum.EditModeLayoutType.Character or CHARACTER
-    -- A character's own layouts belong to that character: two characters on one BoroUI profile
-    -- may both have a layout called "Raid".
+    -- A character's own layouts belong to that character.
     if kind == character then return kind .. ":" .. tostring(ns.charKey) .. ":" .. name, kind end
     return kind .. ":" .. name, kind
 end
 
 -- Blizzard's active layout: its key, and all layouts there are (key -> type).
--- Presets: "preset:<index>" (their names are translated, the index is not).
--- `given`: the layout info the event EDIT_MODE_LAYOUTS_UPDATED carries (Blizzard's manager uses it
--- the same way); it goes before GetLayouts, which may still answer with the layout left
--- (reported 02.12.2026: the places did not follow a layout chosen in Edit Mode).
 local function read(given)
     local info = given
     if type(info) ~= "table" or type(info.layouts) ~= "table" then
@@ -85,8 +66,7 @@ local function replace(movers, places)
     for id, pos in pairs(copy(places)) do movers[id] = pos end
 end
 
--- The working set becomes the one of layout `key`. A layout seen for the first time takes the
--- places as they stand (nothing jumps).
+-- The working set becomes the one of layout `key`.
 local function enter(s, key)
     local movers = ns.Config:Get("movers")
     local saved = s.layouts[key]
@@ -94,8 +74,7 @@ local function enter(s, key)
     s.active = key
 end
 
--- A layout renamed in Edit Mode keeps its places: exactly one key gone and one new of the same
--- type since the last look of this session (a deleted or a new layout changes the count).
+-- A layout renamed in Edit Mode keeps its places.
 local lastKeys
 local function followRename(s, all)
     local known = lastKeys
@@ -111,8 +90,7 @@ local function followRename(s, all)
     end
 end
 
--- Looks at Blizzard's active layout and exchanges the places when it is another one than the
--- working set belongs to. Returns true when the places were exchanged.
+-- Exchanges the places when Blizzard's active layout is another one.
 function ML:Sync(given)
     local s = store()
     if type(s.layouts) ~= "table" then s.layouts = {} end

@@ -1,11 +1,7 @@
 local _, ns = ...
 
--- Blizzard's Edit Mode boxes of the parts BoroUI took over (wish 01.12.2026: "alle blauen Kästen
--- ausblenden, die BoroUI übernimmt"). Those parts are hidden or moved by BoroUI; their boxes
--- stood empty or in odd places and moving them did nothing. A box goes invisible and without mouse
--- while its condition holds (checked whenever Edit Mode shows it again, so switching a module off
--- brings it back after a reload). Action bars and the stance bar (ActionBars.lua) and held frames
--- (Core/Holder.lua) quiet their boxes themselves.
+-- Blizzard's Edit Mode boxes of the parts BoroUI took over: invisible and without mouse
+-- while their condition holds.
 local Cfg = ns.Config
 
 local function modOn(name) return Cfg:IsModuleEnabled(name) end

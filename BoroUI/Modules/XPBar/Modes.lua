@@ -1,9 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- The other modes of the experience bar: the watched reputation (also at max level), honour,
--- and the thin second bar. Values of reputations and honour are not secret; the guards keep it
--- safe anyway.
+-- The other modes of the experience bar: the watched reputation, honour, and the thin second bar.
+-- Values of reputations and honour are not secret; the guards keep it safe anyway.
 local M = ns.XPBar
 local Theme = ns.Theme
 local C = Theme.color
