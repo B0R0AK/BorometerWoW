@@ -809,23 +809,32 @@ Annahmen, offen / im Spiel prüfen:
 19. ChatSpotlight: Einstellungsfenster nach dem ersten Öffnen eingefärbt (Karte, Titel, Schließen, Häkchen, Regler, Knöpfe, Auswahlfelder); Bedienteile, die der Durchlauf nicht erkennt, melden.
 20. ChatSpotlight im Kampf und in Instanzen (geheime Chat-Inhalte): kein Fehler aus `Skins/ChatSpotlight.lua`.
 
-## Waypoint UI (02.12.2026): belegt und im Spiel prüfen
+## Waypoint UI (02./03.12.2026): belegt und im Spiel prüfen
 **Belegt** (Quelltext `Adaptvx/Waypoint-UI` 1.7.6, nur Aufbau gelesen)
 - TOC `WaypointUI_Camelot.toc`: Interface 16001, Ordner `WaypointUI`, `SavedVariables: WaypointDB_Global, WaypointDB_Global_Persistent`, je Charakter `WaypointDB_Local, WaypointDB_Local_Persistent`.
 - Globale Rahmen: `WUIFrame`, `WUIWaypointFrame`, `WUIPinpointFrame`, `WUINavigatorFrame`, `WUISettingFrame`; Schriftobjekte `WUIFooterFont` (8 pt) und `WUIPinpointFont` (10 pt) sind nicht global (`_G[name] = nil`).
 - Schriften setzt Waypoint UI bei `PLAYER_LOGIN` und bei Änderung seiner Schrifteinstellungen auf die Schriftobjekte; jeder Text setzt bei `UI_SCALE_CHANGED` sein Schriftobjekt neu.
 - Farben: `Waypoint.UpdateColor` bei jedem Kontextwechsel (`SetTint` auf Symbol, Texte, Schildtextur, Chevrons, Pfeil, Lichtsäule über `SetVertexColor`/`SetTextColor`); Standardfarben je Questart blassgelb, grau, hellblau, lila, nie türkis.
 - In Forever halbiert Waypoint UI die Weltskalierung des Wegpunkts (`IS_FOREVER and 0.5`).
+- Marker (`Code/Waypoint/Waypoint_UI.lua:12–126`): `WUIWaypointFrame` → `Container` → `AnimationFrame` → `ContextIcon`, `Beam`, `Footer`; Symbolvorlage `Waypoint_Templates.lua:185–210` (`BackgroundFrame`, `BackgroundTexture`, `ImageTexture`). Die Namen im Frame Stack (`.Texture.TextureObject`, `.MaskTextureObject`, `FontStringObject`) sind Debug-Namen aus `packages/ui-kit/src/primitives/utils/texture.lua:155–163` und `primitives/public/text.lua:133`; die Schlüssel heißen in 1.7.6 `Background`, `__Texture`, `__Text`. Der Frame Stack des Nutzers (03.12.2026, Quelle `frame.lua:356`) passt zu 1.7.6.
+- Was Waypoint UI neu setzt: `Waypoint.UpdateColor` (`Waypoint.lua:854`) nach jedem Kontextwechsel, ausgelöst über `distanceAwait` (`Waypoint_Director.lua`, frühestens 0,075 s nach dem Spielereignis, bis zu 3 s): `SetVertexColor(r, g, b, a oder 1)` auf Grund, Lichtsäule, Schildtextur; `SetTextColor` auf alle Texte. Einstellungen: `Beam:SetAlpha`, `Container:SetAlpha`, `Footer:SetAlpha/SetScale`, Alpha der FontStrings von Entfernung und Ankunftszeit. `OnUpdate` (`Waypoint.lua:68`): `WUIWaypointFrame:SetScale`. Auf die Texturrahmen (`….Texture`) ruft es nie `SetAlpha`.
 
 **Offen / im Spiel prüfen** (Annahmen)
-1. Waypoint UI lädt in Forever ohne Fehler; BoroUIs Schalter „Waypoint UI“ steht unter Addons.
-2. Schild beim Näherkommen: BoroUI-Karte (dunkles Metall, Haarlinie, Lichtkante) statt Waypoint UIs Platte, passt in Größe und Rundung zum Text, zeigt und versteckt sich mit dem Schild, auch bei der Hover-Abblendung des Addons.
+1. Waypoint UI lädt in Forever ohne Fehler; BoroUIs Schalter „Waypoint UI“ steht unter Addons (Text: „Marker, Schild, Schriften und Einstellungen von Waypoint UI“).
+2. Schild beim Näherkommen: BoroUI-Karte (dunkles Metall, Haarlinie, Lichtkante) statt Waypoint UIs Platte, passt in Größe und Rundung zum Text, zeigt und versteckt sich mit dem Schild, auch bei der Hover-Abblendung des Addons. Annahme: `Texture:SetVertexColor(r, g, b, 1)` hebt ein mit `SetAlpha(0)` gesetztes Alpha der Textur auf; darum zusätzlich das Alpha des Texturrahmens. Bleibt Waypoint UIs Platte nach einem Zielwechsel unsichtbar?
 3. Schildtext in Boro Sans in der Farbe der Questart, nicht abgeschnitten; nach `/reload` und nach Ändern der UI-Skalierung bleibt BoroUIs Schrift (Waypoint UI passt die Textbreite erst beim nächsten Textwechsel an).
-4. Fußzeile des Wegpunkts: Entfernung in Anton mit BoroUIs Kontur, Name und Ankunftszeit in Boro Sans; Waypoint UIs Kontur-Einstellung bleibt wirksam.
-5. Wählt man in Waypoint UIs Einstellungen eine andere Schrift, gilt nach dem Schließen wieder BoroUIs (gewollt, solange der Schalter an ist).
-6. Einstellungen (Esc → Optionen → AddOns → Waypoint UI): Behälter und Zeilen-Hover warm statt grau, Seitenreiter golden, gewählter Reiter hebt sich weiter ab; Farbfelder zeigen die gewählte Farbe.
-7. In Instanzen und im Kampf kein Lua-Fehler (geheime Entfernungen werden nicht gelesen).
-8. Frame Stacks bei Abweichung: Schild (`/fstack` über dem Schild), Fußzeile des Wegpunkts, Einstellungsseite.
+4. Marker, Symbol: statt der farbigen Raute eine kleine dunkle BoroUI-Platte mit feinem Ring in der Farbe der Questart (gelb zum Abgeben, grau unfertig, blau wiederholbar …), das Zeichen („?“, „!“ …) sitzt mittig darauf und ist gut lesbar. Passt die Größe (3 px im Kasten des Grundes, der Kasten ist Symbolgröße − 14)? Liegt die Platte wirklich unter dem Zeichen und über der Lichtsäule (Annahme: Regionen des Symbolrahmens liegen unter seinen Kindrahmen; Frame Stack: Symbol <8>, Grund <10>)? Macht sie den Auftritt (Symbol schrumpft von 2,25 auf 1) und das Ausblenden mit?
+5. Marker in der Ferne und nah (Weltskalierung, in Forever halbiert): Platte und Ring bleiben sauber (Neun-Felder-Ecken bei kleiner Skalierung), kein Flimmern.
+6. Lichtsäule: sichtbar ruhiger als vorher, aber noch zu finden; Waypoint UIs Regler „Beam Alpha“ wirkt weiter (multipliziert), „Beam“ aus blendet sie weiter aus. Sind 0,6 / 0,35 die richtigen Werte?
+7. Fußzeile: Name in Boro Sans hell, Entfernung in Anton und Gold, Ankunftszeit in gedämpfter Tinte, alle mit dunklem Schatten; lesbar über heller und dunkler Landschaft, nichts abgeschnitten (Anton ist schmaler als die Schrift des Addons, Boro Sans etwa gleich breit). Waypoint UIs Kontur-, Größen- und Deckkraft-Einstellungen wirken weiter.
+8. Zielwechsel (andere Quest verfolgen, Quest fertig, Kartenmarkierung): Ring wechselt die Farbe, die Texte bleiben in BoroUIs Tinten; für höchstens etwa 0,2 s dürfen sie in Waypoint UIs Farbe aufblitzen (fällt das auf, ist der Takt zu lang). Gleiches Symbol am Schild und am Navigator (Pfeil am Bildschirmrand), dessen Pfeil unverändert.
+9. Schaltet man „Symbol: Kreis“ in Waypoint UI, bleibt BoroUIs Platte (der Grund ist ohnehin unsichtbar); kein Fehler beim Umschalten.
+10. Wählt man in Waypoint UIs Einstellungen eine andere Schrift, gilt gleich wieder BoroUIs (gewollt, solange der Schalter an ist). Annahme: `FontString:GetFont()` gibt den Pfad so zurück, wie er gesetzt wurde (Vergleich ohne Groß/Klein und Schrägstrich-Art); sonst würde die Schrift fünfmal je Sekunde neu gesetzt (unsichtbar, aber unnötig).
+11. Einstellungen (Esc → Optionen → AddOns → Waypoint UI): Behälter und Zeilen-Hover warm statt grau, Seitenreiter golden, gewählter Reiter hebt sich weiter ab; Farbfelder zeigen die gewählte Farbe.
+12. In Instanzen und im Kampf kein Lua-Fehler (geheime Entfernungen werden nicht gelesen; `GetVertexColor` und `GetFont` an Waypoint UIs Regionen liefern Klartext, sonst bleibt der Wert unbenutzt). `/console scriptErrors 1`, mit `addonCombatRestrictionsForced 1` gegenprüfen.
+13. Ist kein Wegpunkt zu sehen, läuft nichts (`/boro perf` bzw. CPU-Anzeige: „Skins“ ruhig); mit sichtbarem Marker bleibt die Last unauffällig.
+14. Schalter aus und `/reload`: Marker, Schild und Einstellungen wieder ganz Waypoint UIs.
+15. Frame Stacks bei Abweichung: Symbol, Lichtsäule, Fußzeile des Wegpunkts, Schild, Einstellungsseite.
 
 ## Better Timeline (AbilityTimeline): Einstellungsfenster (02.12.2026): belegt und im Spiel prüfen
 Quelle: `Jods-GH/AbilityTimeline`, Tag v1.0.3 (Commit 523055e vom 02.12.2026), in `.refs/AbilityTimeline`. Keine Lizenzdatei im Repo, nichts übernommen.

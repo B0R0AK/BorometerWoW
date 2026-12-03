@@ -1998,7 +1998,7 @@ T["Das Einstellungsfenster von Platynator"] = "The options window of Platynator"
 T["Das Einstellungsfenster von Coolinator"] = "The options window of Coolinator"
 T["Das Einstellungsfenster von Chattynator"] = "The options window of Chattynator"
 T["Fenster und Karten von ChatSpotlight"] = "ChatSpotlight's window and cards"
-T["Schild, Schriften und Einstellungen von Waypoint UI"] = "Waypoint UI's sign, fonts and options"
+T["Marker, Schild, Schriften und Einstellungen von Waypoint UI"] = "Waypoint UI's marker, sign, fonts and options"
 
 -- Page "Blizzard-Rahmen" (redesign 02.12.2026, with "Blizzard ausblenden")
 T["Blizzards Rahmen platzieren, skalieren oder ausblenden"] = "Place, scale or hide Blizzard's frames"

@@ -796,16 +796,160 @@ test("chatspotlight: without the addon nothing is registered, painted or raised"
     ChatSpotlightDisplay = nil
 end)
 
-test("waypoint ui: without the addon nothing is registered or painted", function()
+-- Waypoint UI (02./03.12.2026): stand-ins after its 1.7.6 structure (Code/Waypoint/Waypoint_UI.lua,
+-- Waypoint_Templates.lua, packages/ui-kit). A text is a frame with its font string, a frame with
+-- art has a texture frame in `Background` and that holds the texture. `naming`: "keys" as read
+-- (__Text, __Texture, and Waypoint UI's second references BackgroundTexture / FXTexture), "debug"
+-- (the names a frame stack shows as keys: FontStringObject, TextureObject) or "regions" (no key at
+-- all, the object is the first region). Every table of the addon is a proxy that counts what no
+-- skin may do: fields written, scripts set or hooked, hooksecurefunc.
+local function wuiStandIn(naming)
+    naming = naming or "keys"
+    local st = { counts = { writes = 0, scripts = 0, hooks = 0 }, guarded = setmetatable({}, { __mode = "k" }) }
+    local counts = st.counts
+    local function watch(real)
+        local p = setmetatable({}, {
+            __index = function(_, k)
+                local v = real[k]
+                if type(v) ~= "function" then return v end
+                return function(self, ...)
+                    if k == "SetScript" or k == "HookScript" then counts.scripts = counts.scripts + 1 end
+                    return v(self == nil and nil or real, ...)
+                end
+            end,
+            __newindex = function() counts.writes = counts.writes + 1 end,
+        })
+        st.guarded[p] = true
+        return p
+    end
+    local function tex()
+        local t = w("Texture")
+        function t:SetDesaturated(v) self.desat = v end
+        function t:GetVertexColor() local c = self.vcolor or { 1, 1, 1 } return c[1], c[2], c[3], 1 end
+        return t
+    end
+    local function hold(owner, key, obj)
+        if naming == "keys" then owner[key] = watch(obj)
+        elseif naming == "debug" then owner[key == "__Text" and "FontStringObject" or "TextureObject"] = watch(obj)
+        else local p = watch(obj) function owner:GetRegions() return p end end
+    end
+    -- A UI-kit frame with art: the element, its texture frame (real and proxy), the texture.
+    local function art()
+        local t, tf, el = tex(), S.newWidget(), S.newWidget()
+        hold(tf, "__Texture", t)
+        el.Background = watch(tf)
+        return el, tf, t
+    end
+    local function text(font, value)
+        local fs = w("FontString")
+        fs.font, fs.text, fs.tc = font, value, { 0.78, 0.78, 0.78, 1 }
+        local el = S.newWidget()
+        hold(el, "__Text", fs)
+        return watch(el), fs
+    end
+    -- The context icon template: BackgroundFrame with the ground, a second child with the symbol.
+    local function icon()
+        local box, groundFrame, ground = art()
+        local _, symbolFrame, symbol = art()
+        local real = S.newWidget()
+        real.BackgroundFrame, real.ImageTexture = watch(box), watch(symbolFrame)
+        if naming == "keys" then real.BackgroundTexture = box.Background end
+        return watch(real), { real = real, box = real.BackgroundFrame, groundFrame = groundFrame, ground = ground, symbol = symbol }
+    end
+    st.watch, st.tex, st.art, st.text, st.icon = watch, tex, art, text, icon
+    local FRIZ = "Fonts\\FRIZQT__.TTF"
+    st.FRIZ = FRIZ
+    -- The marker: icon, beam (art, running light, two masks), footer (name, distance, arrival time).
+    local way, beam, foot = S.newWidget(), S.newWidget(), S.newWidget()
+    local m = {}
+    way.ContextIcon, m.icon = icon()
+    local bg, bgFrame, bgTex = art()
+    local fx, fxFrame, fxTex = art()
+    local mask, maskFrame, maskTex = art()
+    beam.Background, beam.FX, beam.Mask, beam.FXMask = watch(bg), watch(fx), watch(mask), watch(S.newWidget())
+    if naming == "keys" then beam.BackgroundTexture, beam.FXTexture = bg.Background, fx.Background end
+    m.beam, m.beamArt, m.beamFrame, m.beamTex = beam, bg, bgFrame, bgTex
+    m.fx, m.fxFrame, m.fxTex, m.mask, m.maskFrame, m.maskTex = fx, fxFrame, fxTex, mask, maskFrame, maskTex
+    foot.InfoText, m.info = text({ FRIZ, 8, "" }, "Supplies and Studies")
+    foot.DistanceText, m.dist = text({ FRIZ, 8, "OUTLINE" }, S.secret("361 yds", "string"))
+    foot.ArrivalTimeText, m.eta = text({ FRIZ, S.secret("size", "number"), "" }, "1m 4s")
+    way.Beam, way.Footer, way.Container, way.AnimationFrame = watch(beam), watch(foot), watch(S.newWidget()), watch(S.newWidget())
+    m.real, m.foot = way, foot
+    st.way, st.marker = watch(way), m
+    -- The sign: Foreground.Background (the plate's frame), its texture frame, the objectives; icon.
+    local pin, fg, back = S.newWidget(), S.newWidget(), S.newWidget()
+    local holder, plateFrame, plateTex = art()
+    local s = { real = pin, holder = holder, plateFrame = plateFrame, plateTex = plateTex }
+    fg.Background, fg.BackgroundTexture = watch(holder), holder.Background
+    fg.Content, s.content = text({ FRIZ, 10, "" }, "Sunscale Screechers")
+    back.ContextIcon, s.icon = icon()
+    pin.Foreground, pin.Background = watch(fg), watch(back)
+    st.pin, st.sign = watch(pin), s
+    -- The navigator: icon and arrow.
+    local nav = S.newWidget()
+    local n = { real = nav, arrow = tex() }
+    nav.ContextIcon, n.icon = icon()
+    nav.Arrow, nav.ArrowTexture = watch(S.newWidget()), watch(n.arrow)
+    st.nav, st.navigator = watch(nav), n
+    way.shown, pin.shown, nav.shown = false, false, false
+    function st.globals(extra)
+        local g = { WUIWaypointFrame = st.way, WUIPinpointFrame = st.pin, WUINavigatorFrame = st.nav }
+        for k, v in pairs(extra or {}) do g[k] = v end
+        return g
+    end
+    -- Runs fn with a hooksecurefunc that counts hooks on the addon's tables.
+    function st.run(fn)
+        local hsf = hooksecurefunc
+        hooksecurefunc = function(t, k, f)
+            if st.guarded[t] then counts.hooks = counts.hooks + 1 return end
+            return hsf(t, k, f)
+        end
+        local ok, err = pcall(fn)
+        hooksecurefunc = hsf
+        if not ok then error(err, 0) end
+    end
+    function st.clean()
+        assert(counts.writes == 0, counts.writes .. " fields written into Waypoint UI's frames")
+        assert(counts.scripts == 0, counts.scripts .. " scripts set or hooked on Waypoint UI's frames")
+        assert(counts.hooks == 0, counts.hooks .. " hooksecurefunc on Waypoint UI's frames")
+    end
+    return st
+end
+
+test("waypoint ui: without the addon nothing is registered or painted; switched off it is not touched", function()
     local WP = ns.WaypointUISkin
     assert(not S.loaded.WaypointUI and not ns.Skin:IsApplied("WaypointUI") and not WP.IsOn(), "skin waits for the addon")
     assert(ns.Skin._byName("WaypointUI").addon == "WaypointUI" and ns.Skin:IsEnabled("WaypointUI"), "own switch, on by default")
     WP.Paint()
+    WP.Marker()
     WP.Options()
-    assert(WP.Card() == nil, "no sign, no card")
+    assert(WP.Card() == nil and not WP.Following(), "no sign, no card, nothing running")
     -- The addon is there but its frames are not (another version): the skin stays off.
     ns.Skin._byName("WaypointUI").fn()
-    assert(not WP.IsOn() and WP.Watcher() == nil, "no frames, nothing done")
+    assert(not WP.IsOn() and WP.Watcher() == nil and not WP.Following(), "no frames, nothing done")
+    -- Switched off, Waypoint UI loading does not run it: marker, sign and texts stay its own.
+    local st = wuiStandIn()
+    local m, old = st.marker, {}
+    m.real.shown = true
+    for k, v in pairs(st.globals()) do old[k] = rawget(_G, k) _G[k] = v end
+    ns.Skin:SetEnabled("WaypointUI", false)
+    S.loaded.WaypointUI = true
+    local ok, err = pcall(st.run, function()
+        S.fire("ADDON_LOADED", "WaypointUI")
+        S.runTimers(true)
+        S.update(1)
+    end)
+    ns.Skin:SetEnabled("WaypointUI", true)
+    S.loaded.WaypointUI = nil
+    for k in pairs(st.globals()) do _G[k] = old[k] end
+    if not ok then error(err, 0) end
+    assert(not ns.Skin:IsApplied("WaypointUI") and not WP.IsOn() and not WP.Following(), "off: not run")
+    assert(WP.Badge(m.real.ContextIcon) == nil and m.icon.groundFrame.alpha == nil, "off: the icon keeps its ground")
+    assert(m.beamFrame.alpha == nil and m.fxFrame.alpha == nil, "off: the beam as it is")
+    assert(m.info.font[1] == st.FRIZ and m.info.tc[1] == 0.78 and m.dist.tc[1] == 0.78, "off: fonts and colours as they are")
+    assert(st.sign.plateTex.alpha == nil and st.sign.plateFrame.alpha == nil, "off: the sign as it is")
+    assert(ns.CharacterSkin.ProbeOf(st.way) == nil, "off: no child frame in the marker")
+    st.clean()
 end)
 
 test("platynator and chatspotlight: windows built later are skinned after a click, cards too", function()
@@ -21792,85 +21936,29 @@ test("better timeline: settings window in BoroUI's picture without hooks, follow
     assert(counts.saved == 0, counts.saved .. " reads or writes of Better Timeline's saved settings")
 end)
 
--- Waypoint UI (02.12.2026): stand-ins after its 1.7.6 structure (Code/Waypoint/Waypoint_UI.lua,
--- packages/ui-kit: a text keeps its font string in __Text, a background its texture in
--- Background.__Texture). They count what no skin may do to the addon's frames: fields, scripts, hooks.
-test("waypoint ui: sign as BoroUI card, BoroUI faces, options tinted; hookless, secrets never read", function()
+-- Waypoint UI (02./03.12.2026): the stand-ins come from wuiStandIn (above, at the first test).
+test("waypoint ui: marker, sign as BoroUI card, BoroUI faces, options tinted; hookless, secrets never read", function()
     local WP, T = ns.WaypointUISkin, ns.Theme
-    local FRIZ = "Fonts\\FRIZQT__.TTF"
-    local counts = { writes = 0, scripts = 0, hooks = 0 }
-    local guarded = setmetatable({}, { __mode = "k" })
-    local function watch(real)
-        local p = setmetatable({}, {
-            __index = function(_, k)
-                local v = real[k]
-                if type(v) ~= "function" then return v end
-                return function(self, ...)
-                    if k == "SetScript" or k == "HookScript" then counts.scripts = counts.scripts + 1 end
-                    return v(self == nil and nil or real, ...)
-                end
-            end,
-            __newindex = function() counts.writes = counts.writes + 1 end,
-        })
-        guarded[p] = true
-        return p
-    end
-    local hsf = hooksecurefunc
-    hooksecurefunc = function(t, k, fn)
-        if guarded[t] then counts.hooks = counts.hooks + 1 return end
-        return hsf(t, k, fn)
-    end
-    local function text(font, value)
-        local fs = w("FontString")
-        fs.font, fs.text, fs.tc = font, value, { 0.78, 0.78, 0.78 }
-        local el = S.newWidget()
-        el.__Text = watch(fs)
-        return watch(el), fs
-    end
-    local function tex()
-        local t = w("Texture")
-        function t:SetDesaturated(v) self.desat = v end
-        return t
-    end
-    -- A UI-kit frame with a background: the frame, its texture frame, the texture. `extra` are
-    -- the members of Waypoint UI's mixin on the owning widget.
+    local C = T.color
+    local st = wuiStandIn()
+    local watch, FRIZ = st.watch, st.FRIZ
+    local m, sign, n = st.marker, st.sign, st.navigator
+    local rInfo, rDist, rEta, rContent = m.info, m.dist, m.eta, sign.content
+    local function inked(fs, c) return fs.tc[1] == c[1] and fs.tc[2] == c[2] and fs.tc[3] == c[3] end
+    local function ringOf(b) return b.plate.ring[1].vcolor end
+    -- A UI-kit option widget with a background. `extra` are the members of Waypoint UI's mixin.
     local function backed(extra)
-        local t = tex()
-        local tf = S.newWidget()
-        tf.__Texture = watch(t)
-        local bg = S.newWidget()
-        bg.Background = watch(tf)
+        local bg, _, t = st.art()
         local f = S.newWidget()
         f.Background = watch(bg)
         for k, v in pairs(extra or {}) do f[k] = v end
-        return watch(f), t, watch(bg), watch(tf)
+        return watch(f), t
     end
-    -- The marker's footer: name, distance (secret in an instance), arrival time.
-    local info, rInfo = text({ FRIZ, 8, "" }, "Raptor Thieves")
-    local dist, rDist = text({ FRIZ, 8, "OUTLINE" }, S.secret("620 yd", "string"))
-    local eta, rEta = text({ FRIZ, S.secret("size", "number"), "" }, "1m 4s")
-    local foot = S.newWidget()
-    foot.InfoText, foot.DistanceText, foot.ArrivalTimeText = info, dist, eta
-    local way = S.newWidget()
-    way.Footer = watch(foot)
-    -- The sign: Foreground.Background (the plate's frame), its texture frame, the objectives.
-    local holderReal = S.newWidget()
-    local plateTex, plateFrameReal = tex(), S.newWidget()
-    plateFrameReal.__Texture = watch(plateTex)
-    holderReal.Background = watch(plateFrameReal)
-    local content, rContent = text({ FRIZ, 10, "" }, "Sunscale Screechers")
-    local fg = S.newWidget()
-    fg.Background, fg.BackgroundTexture, fg.Content = watch(holderReal), holderReal.Background, content
-    local pin = S.newWidget()
-    pin.Foreground = watch(fg)
-    local navArrow = tex()
-    local nav = S.newWidget()
-    nav.Arrow, nav.ArrowTexture = watch(S.newWidget()), watch(navArrow)
     -- The options: a container, a row, a side tab and a colour swatch.
     local container, cTex = backed({ SetSubcontainer = function() end, Content = watch(S.newWidget()) })
     local row, rowTex = backed({ HitRect = watch(S.newWidget()), Action = watch(S.newWidget()) })
     local tab, tabTex = backed({ SetSelected = function() end, Text = watch(S.newWidget()) })
-    local swatch = tex()
+    local swatch = st.tex()
     local swatchFrame = S.newWidget()
     swatchFrame.Fill = watch(swatch)
     local winReal = S.newWidget()
@@ -21878,54 +21966,173 @@ test("waypoint ui: sign as BoroUI card, BoroUI faces, options tinted; hookless, 
     function winReal:GetChildren() return unpack(kids) end
     winReal.shown = false
     local win = watch(winReal)
-    local ok, err = pcall(function()
-        withGlobals({ WUIWaypointFrame = watch(way), WUIPinpointFrame = watch(pin), WUINavigatorFrame = watch(nav),
-            WUISettingFrame = win }, function()
+    -- A quest ready to hand in: Waypoint UI has tinted ground, beam and texts.
+    local YELLOW, BLUE = { 1, 0.82, 0 }, { 0.4, 0.7, 1 }
+    local function target(c)
+        for _, ic in ipairs({ m.icon, sign.icon, n.icon }) do ic.ground.vcolor = { c[1], c[2], c[3] } end
+        m.beamTex.vcolor = { c[1], c[2], c[3] }
+        for _, fs in ipairs({ rInfo, rDist, rEta, rContent }) do fs.tc = { c[1], c[2], c[3], 1 } end
+        sign.plateTex.vcolor, sign.plateTex.alpha = { c[1], c[2], c[3] }, 1   -- SetVertexColor(r, g, b, 1)
+    end
+    target(YELLOW)
+    local ok, err = pcall(st.run, function()
+        withGlobals(st.globals({ WUISettingFrame = win }), function()
             S.loaded.WaypointUI = true
             S.fire("ADDON_LOADED", "WaypointUI")
             assert(WP.IsOn() and ns.Skin:IsApplied("WaypointUI"), "skin ran when the addon loaded")
             local card = WP.Card()
-            assert(card and card.fill and card.fill.parent == holderReal, "sign: BoroUI's plate on Waypoint UI's plate frame")
-            assert(plateTex.alpha == 0, "Waypoint UI's plate texture invisible")
+            assert(card and card.fill and card.fill.parent == sign.holder, "sign: BoroUI's plate on Waypoint UI's plate frame")
+            assert(sign.plateTex.alpha == 0 and sign.plateFrame.alpha == 0, "Waypoint UI's plate invisible: texture and its frame")
             assert(WP.Card() == card, "one plate however often it paints")
+            -- The icon: BoroUI's plate on the icon's own frame, in the box of the ground; the
+            -- ground itself invisible through its texture frame; the ring in its colour.
+            local b = WP.Badge(m.real.ContextIcon)
+            assert(b and b.plate.fill.parent == m.icon.real, "icon: BoroUI's plate as regions of the icon's frame")
+            assert(b.plate.fill.points[1][2] == m.icon.box, "the plate sits in the box of Waypoint UI's ground")
+            assert(m.icon.groundFrame.alpha == 0 and m.icon.ground.alpha == nil, "the ground hides through its texture frame")
+            assert(ringOf(b)[1] == 1 and ringOf(b)[2] == 0.82 and ringOf(b)[3] == 0, "ring in the colour of the quest kind")
+            assert(m.icon.symbol.vcolor == nil and m.icon.symbol.alpha == nil and m.icon.symbol.desat == nil, "the symbol stays Waypoint UI's")
+            assert(m.icon.ground.vcolor[1] == 1 and m.icon.ground.desat == nil, "its colour is read, never set")
+            assert(WP.Badge(sign.real.Background.ContextIcon) and WP.Badge(n.real.ContextIcon), "the same icon on sign and navigator")
+            WP.Marker()
+            assert(WP.Badge(m.real.ContextIcon) == b, "one plate however often it paints")
+            -- The beam: calmer through its two texture frames; colour, masks and the frames
+            -- Waypoint UI sets itself are not touched.
+            assert(m.beamFrame.alpha == 0.6 and m.fxFrame.alpha == 0.35, "beam and running light calmer")
+            assert(m.beamTex.vcolor[1] == 1 and m.beamTex.alpha == nil and m.fxTex.vcolor == nil, "the beam keeps its colour")
+            assert(m.beam.alpha == nil and m.beamArt.alpha == nil and m.fx.alpha == nil, "Waypoint UI's own opacity handles untouched")
+            assert(m.mask.scale == nil and m.maskFrame.alpha == nil and m.maskTex.alpha == nil, "masks untouched")
+            assert(m.real.scale == nil and m.real.alpha == nil and m.foot.alpha == nil and m.foot.scale == nil, "scale and opacity are Waypoint UI's")
+            -- The footer: BoroUI's faces and inks, Waypoint UI's size; the distance is a number.
             assert(rInfo.font[1] == T.body and rInfo.font[2] == 8, "name in Boro Sans, Waypoint UI's size")
-            assert(rDist.font[1] == T.display and rDist.font[2] == 8, "distance in Anton")
+            assert(rDist.font[1] == T.display and rDist.font[2] == 8 and rDist.font[3] == "OUTLINE", "distance in Anton, its flags")
+            assert(rInfo.shadow and rDist.shadow, "BoroUI's dark shadow under the texts in the world")
+            assert(inked(rInfo, C.text) and inked(rDist, C.gold), "name in light ink, distance in gold")
             assert(rContent.font[1] == T.body and rContent.font[2] == 10, "sign text in Boro Sans")
-            assert(rEta.font[1] == FRIZ, "a secret size is left alone")
-            assert(issecretvalue(rDist.text) and rInfo.tc[1] == 0.78, "texts and Waypoint UI's colours untouched")
-            assert(navArrow.vcolor == nil and navArrow.alpha == nil, "the navigator arrow keeps Waypoint UI's colour")
+            assert(rEta.font[1] == FRIZ and inked(rEta, C.inkSoft), "a secret size is left alone; its ink is BoroUI's")
+            assert(issecretvalue(rDist.text) and rInfo.text == "Supplies and Studies", "texts untouched")
+            assert(inked(rContent, YELLOW), "the sign's text keeps the colour of the quest kind")
+            assert(n.arrow.vcolor == nil and n.arrow.alpha == nil, "the navigator arrow keeps Waypoint UI's colour")
             -- Its texts take their font object back on a UI scale change; BoroUI's face one frame later.
             rDist.font = { FRIZ, 9, "" }
             S.fire("UI_SCALE_CHANGED")
             S.runTimers(true)
             assert(rDist.font[1] == T.display and rDist.font[2] == 9, "Anton again one frame later")
+            -- Hidden, nothing runs: a new destination is not followed.
+            assert(not WP.Following(), "no marker on screen: no task")
+            target(BLUE)
+            S.update(1)
+            assert(inked(rInfo, BLUE) and ringOf(b)[1] == 1 and sign.plateTex.alpha == 1, "hidden: nothing painted")
+            -- The marker shows (BoroUI's own child frame reports it): painted at once, then kept up.
+            local probe = ns.CharacterSkin.ProbeOf(st.way)
+            assert(probe and probe.parent == st.way and probe.w == nil and probe._mouse == nil, "a child frame without size or mouse")
+            m.real.shown = true
+            probe.scripts.OnShow(probe)
+            assert(WP.Following(), "marker on screen: one task")
+            assert(ringOf(b)[1] == 0.4 and ringOf(b)[3] == 1 and inked(rInfo, C.text) and inked(rDist, C.gold), "painted when it shows")
+            -- A new destination: Waypoint UI recolours ground, texts and sign; BoroUI follows.
+            target(YELLOW)
+            rDist.font = { FRIZ, 8, "" }
+            S.update(0.25)
+            assert(ringOf(b)[1] == 1 and ringOf(b)[2] == 0.82, "ring follows the new kind of quest")
+            assert(inked(rInfo, C.text) and inked(rDist, C.gold) and inked(rEta, C.inkSoft), "inks again after the change")
+            assert(rDist.font[1] == T.display and sign.plateTex.alpha == 0, "face and the sign's hidden plate again")
+            assert(inked(rContent, YELLOW) and m.icon.ground.vcolor[1] == 1, "Waypoint UI's colours themselves stay")
+            -- A face that is BoroUI's already is not set again (no layout work on every tick).
+            local kept = rInfo.font
+            S.update(0.25)
+            assert(rInfo.font == kept, "font untouched while it is BoroUI's")
+            -- The marker hides: the task ends, nothing follows.
+            m.real.shown = false
+            probe.scripts.OnHide(probe)
+            assert(not WP.Following(), "hidden: task ended")
+            target(BLUE)
+            S.update(1)
+            assert(inked(rInfo, BLUE) and ringOf(b)[1] == 1, "hidden: nothing painted")
+            -- Hidden through a parent (no OnHide reached BoroUI): the task ends itself.
+            n.real.shown = true
+            local navProbe = ns.CharacterSkin.ProbeOf(st.nav)
+            navProbe.scripts.OnShow(navProbe)
+            assert(WP.Following() and ringOf(WP.Badge(n.real.ContextIcon))[1] == 0.4, "the navigator's icon is kept up too")
+            n.real.shown = false
+            S.update(0.25)
+            assert(not WP.Following(), "nothing visible: the task ends on its next tick")
             -- The options window, built on its first show.
             local wt = WP.Watcher()
             assert(wt, "options window found")
             assert(cTex.vcolor == nil, "closed: not painted")
-            local probe = ns.CharacterSkin.ProbeOf(win)
-            assert(probe, "BoroUI's own child frame reports show and hide")
+            local wprobe = ns.CharacterSkin.ProbeOf(win)
+            assert(wprobe, "BoroUI's own child frame reports show and hide")
             winReal.shown = true
-            probe.scripts.OnShow(probe)
+            wprobe.scripts.OnShow(wprobe)
             S.runTimers(true)
-            assert(cTex.desat and cTex.vcolor[1] == T.color.dim[1], "container art in warm smoke")
-            assert(rowTex.desat and rowTex.vcolor[1] == T.color.dim[1], "row art in warm smoke")
-            assert(tabTex.desat and tabTex.vcolor[1] == T.color.gold[1], "side tab art in gold (selection)")
+            assert(cTex.desat and cTex.vcolor[1] == C.dim[1], "container art in warm smoke")
+            assert(rowTex.desat and rowTex.vcolor[1] == C.dim[1], "row art in warm smoke")
+            assert(tabTex.desat and tabTex.vcolor[1] == C.gold[1], "side tab art in gold (selection)")
             assert(swatch.vcolor == nil and swatch.desat == nil, "a colour swatch keeps the chosen colour")
             -- Closing the options: BoroUI's faces again (its font settings may have changed).
             rInfo.font = { FRIZ, 8, "" }
             winReal.shown = false
-            probe.scripts.OnHide(probe)
+            wprobe.scripts.OnHide(wprobe)
             S.runTimers(true)
             assert(rInfo.font[1] == T.body, "faces again after the options close")
         end)
     end)
-    hooksecurefunc = hsf
     S.loaded.WaypointUI = nil
     if not ok then error(err, 0) end
-    assert(counts.writes == 0, counts.writes .. " fields written into Waypoint UI's frames")
-    assert(counts.scripts == 0, counts.scripts .. " scripts set or hooked on Waypoint UI's frames")
-    assert(counts.hooks == 0, counts.hooks .. " hooksecurefunc on Waypoint UI's frames")
+    assert(not WP.Following(), "nothing left running")
+    st.clean()
+end)
+
+test("waypoint ui: marker by structure under other names, unknown and forbidden frames left alone", function()
+    local WP, T = ns.WaypointUISkin, ns.Theme
+    local C = T.color
+    for _, naming in ipairs({ "debug", "regions" }) do
+        local st = wuiStandIn(naming)
+        local m, sign = st.marker, st.sign
+        m.icon.ground.vcolor = { 0.6, 0.3, 0.9 }
+        local ok, err = pcall(st.run, function()
+            withGlobals(st.globals(), function()
+                ns.Skin._byName("WaypointUI").fn()
+                local b = WP.Badge(m.real.ContextIcon)
+                assert(b and m.icon.groundFrame.alpha == 0, naming .. ": icon found without Waypoint UI's second reference")
+                assert(b.plate.ring[1].vcolor[1] == 0.6, naming .. ": ring colour read from the ground")
+                assert(m.beamFrame.alpha == 0.6 and m.fxFrame.alpha == 0.35, naming .. ": beam found through Background")
+                assert(m.info.font[1] == T.body and m.dist.font[1] == T.display, naming .. ": texts found")
+                assert(m.dist.tc[1] == C.gold[1] and m.info.tc[1] == C.text[1], naming .. ": inks")
+                assert(WP.Card() and sign.plateFrame.alpha == 0 and sign.plateTex.alpha == 0, naming .. ": sign found")
+                assert(not WP.Following(), naming .. ": nothing visible, nothing running")
+            end)
+        end)
+        if not ok then error(err, 0) end
+        st.clean()
+    end
+    -- Another build: an icon without the ground's frame, a beam without art, a footer without texts.
+    local st = wuiStandIn()
+    local m = st.marker
+    local bare = S.newWidget()
+    m.real.ContextIcon = st.watch(bare)
+    m.real.Beam, m.real.Footer = st.watch(S.newWidget()), st.watch(S.newWidget())
+    withGlobals(st.globals(), function()
+        WP.Paint()
+        assert(WP.Badge(m.real.ContextIcon) == nil and bare.alpha == nil, "unknown icon: no plate, nothing hidden")
+    end)
+    st.clean()
+    -- Forbidden frames are not asked anything.
+    local fb = wuiStandIn()
+    local asked = 0
+    for _, real in ipairs({ fb.marker.real, fb.sign.real, fb.navigator.real }) do
+        function real:IsForbidden() return true end
+        function real:IsVisible() asked = asked + 1 return true end
+    end
+    withGlobals(fb.globals(), function()
+        WP.Paint()
+        ns.Skin._byName("WaypointUI").fn()
+        assert(WP.Badge(fb.marker.real.ContextIcon) == nil and fb.marker.beamFrame.alpha == nil, "forbidden: untouched")
+        assert(fb.marker.info.font[1] == fb.FRIZ and not WP.Following() and asked == 0, "forbidden: nothing read, nothing running")
+        assert(ns.CharacterSkin.ProbeOf(fb.way) == nil, "forbidden: no child frame")
+    end)
+    fb.clean()
 end)
 
 test("questie options: window, rail and rows in BoroUI's picture without hooks; follows Questie's refresh, tabs built later, nothing while closed", function()
