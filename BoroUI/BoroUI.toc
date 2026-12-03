@@ -82,6 +82,7 @@ Skins\Chat.lua
 Skins\ChatSpotlight.lua
 Skins\ChatCopy.lua
 Skins\MirrorTimer.lua
+Skins\LossOfControl.lua
 Skins\PersonalResource.lua
 Skins\ZoneMap.lua
 Skins\EditMode.lua

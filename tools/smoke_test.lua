@@ -23551,4 +23551,36 @@ test("map extras: the overlay sits above the canvas from its first use, on maps 
     assert(M.LayerFor(map, canvas) == o and o.clip:GetFrameLevel() == 2030, "follows the canvas")
 end)
 
+test("loss of control skin: Blizzard's shadow and red lines invisible, own plate behind, number in gold; nothing written", function()
+    local LC, T = ns.LossOfControlSkin, ns.Theme
+    local skin = ns.Skin._byName("LossOfControl")
+    assert(skin and ns.Skin:IsEnabled("LossOfControl"), "has its switch")
+    local old = rawget(_G, "LossOfControlFrame")
+    LossOfControlFrame = nil
+    skin.fn()
+    assert(LC.back == nil, "without the frame nothing happens")
+    local f = S.newWidget()
+    f.blackBg, f.RedLineTop, f.RedLineBottom, f.Icon, f.AbilityName = S.newWidget(), S.newWidget(), S.newWidget(), S.newWidget(), S.newWidget()
+    f.Cooldown, f.TimeLeft = S.newWidget(), S.newWidget()
+    f.TimeLeft.NumberText, f.TimeLeft.SecondsText = S.newWidget(), S.newWidget()
+    local keys = {}
+    for k in pairs(f) do keys[k] = true end
+    LossOfControlFrame = f
+    local ok, err = pcall(function()
+        skin.fn()
+        assert(f.blackBg.alpha == 0 and f.RedLineTop.alpha == 0 and f.RedLineBottom.alpha == 0, "Blizzard's art invisible")
+        assert(LC.back and LC.back.parent == f and LC.plate, "own plate behind")
+        assert(f.AbilityName.font[1] == T.display, "name in the display face")
+        local n = f.TimeLeft.NumberText
+        assert(n.tc[1] == T.color.gold[1] and n.tc[2] == T.color.gold[2], "the number in gold")
+        assert(f.Icon.texCoord[1] == 0.08, "icon cropped")
+        for k in pairs(f) do assert(keys[k], "a field written on Blizzard's frame: " .. tostring(k)) end
+        local back = LC.back
+        skin.fn()
+        assert(LC.back == back, "skinned once")
+    end)
+    LossOfControlFrame = old
+    if not ok then error(err, 0) end
+end)
+
 print(("OK %d tests"):format(passed))

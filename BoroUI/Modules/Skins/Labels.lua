@@ -70,6 +70,7 @@ ns.SkinLabels = {
         HelpTips = { "Hilfeblasen", "System", "Gelbe Hinweisblasen des Spiels" },
         ZoneText = { "Zonenname", "System", "Der Name des Gebiets mitten im Bild beim Betreten" },
         CalendarDetails = { "Kalender: Tage und Köpfe", "System", "Tage, Wochentage und Termine im Kalender" },
+        LossOfControl = { "Kontrollverlust", "System", "Die Anzeige bei Betäubung, Stille und anderem Kontrollverlust" },
         MirrorTimer = { "Atem- und Erschöpfungsbalken", "System", "Balken beim Tauchen und bei Erschöpfung" },
         CooldownManager = { "Cooldown Manager", "System", "Blizzards Abklingzeiten-Anzeige (Seite „Abklingzeiten“)" },
         SwingTimer = { "Swingtimer", "System", "Blizzards Schlagbalken in WoW Forever (Seite „Abklingzeiten“)" },
