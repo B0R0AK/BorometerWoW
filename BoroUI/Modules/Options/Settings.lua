@@ -648,9 +648,18 @@ function Settings:Search(query)
     if not index then buildIndex() end
     local hits = {}
     for _, e in ipairs(index) do
-        local t = e.text:lower()
+        -- Lower case once per entry, not at every key press.
+        local t = e.low
+        if not t then
+            t = e.text:lower()
+            e.low = t
+        end
         local pos = t:find(query, 1, true)
-        local inHint = not pos and e.hint and e.hint:lower():find(query, 1, true)
+        local inHint = false
+        if not pos and e.hint then
+            if not e.hintLow then e.hintLow = e.hint:lower() end
+            inHint = e.hintLow:find(query, 1, true)
+        end
         if pos or inHint then
             local score = pos and (pos == 1 and 0 or (t:sub(pos - 1, pos - 1):match("[%s%-/(„]") and 1 or 2)) or 3
             if e.isPage then score = score - 0.5 end

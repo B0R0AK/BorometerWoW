@@ -52,7 +52,8 @@ local function clean(text)
     return text:sub(1, MAX_TEXT)
 end
 
-function N.List(mapID) return store()[mapID] or {} end
+local NONE = {}   -- read only: every caller walks the list, none writes into it
+function N.List(mapID) return store()[mapID] or NONE end
 
 N.KINDS = { dungeon = true, raid = true, crossing = true }
 

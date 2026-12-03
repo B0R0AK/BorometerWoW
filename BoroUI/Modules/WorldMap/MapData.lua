@@ -111,19 +111,30 @@ end
 function D.HasNeighbors(mapID) return neighbors[mapID] ~= nil end
 
 -- In slices: done(list) at once when the map is known, else after the last slice. One job runs at
--- a time; asking for another map drops the running one (its rows are asked again next time), and
+-- a time; asking for another map parks the running one (its rows are kept, see `parked`), and
 -- `wanted()` false (the map was closed or shows another zone) stops it without another lookup.
+-- A job that was dropped half way keeps its rows (performance review 03.12.2026: clicking through
+-- the maps paid for the same rows again and again); the next request for that map goes on where it
+-- stopped. One grid per map at most, and it is let go when the map is finished.
 local job
+local parked = {}
+local function park(c)
+    if c and c.row > 0 and c.row <= GRID then
+        c.done, c.wanted = nil, nil
+        parked[c.mapID] = c
+    end
+end
 local function step()
     local c = job
     if not c then return end
-    if c.wanted and not c.wanted(c.mapID) then job = nil return end
+    if c.wanted and not c.wanted(c.mapID) then job = nil park(c) return end
     scan(c, c.row, math.min(GRID, c.row + D.ROWS_PER_SLICE - 1))
     if c.row <= GRID then
         C_Timer.After(0, step)
         return
     end
     job = nil
+    parked[c.mapID] = nil
     neighbors[c.mapID] = finish(c)
     if c.done then c.done(neighbors[c.mapID], c.mapID) end
 end
@@ -134,10 +145,12 @@ function D.NeighborsAsync(mapID, done, wanted)
         job.done, job.wanted = done, wanted
         return false
     end
-    local c = prepare(mapID)
+    local c = parked[mapID] or prepare(mapID)
     if not c then done(EMPTY, mapID) return true end
+    parked[mapID] = nil
     c.done, c.wanted = done, wanted
     local running = job ~= nil
+    park(job)
     job = c
     -- A running job's timer picks the new job up; else the first slice runs on the next frame.
     if not running then C_Timer.After(0, step) end
@@ -213,7 +226,9 @@ end
 function D.Forget(mapID)
     if mapID then
         neighbors[mapID], entrances[mapID], links[mapID] = nil, nil, nil
+        parked[mapID] = nil
     else
+        wipe(parked)
         wipe(neighbors)
         wipe(entrances)
         wipe(links)

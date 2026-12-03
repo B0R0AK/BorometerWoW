@@ -33,7 +33,8 @@ local KINDS = {
     f = { "flight", 20, "Flugpunkt", "flight" }, t = { "boat", 22, "Reiseverbindung", "boat" },
     p = { "portal", 20, "Portal", "portal" }, s = { "spirit", 16, "Geistheiler", "spirit" },
 }
-local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\map-"
+local MEDIA_PATH = "Interface\\AddOns\\BoroUI\\Media\\map-"
+for _, kind in pairs(KINDS) do kind[5] = MEDIA_PATH .. kind[4] .. ".tga" end
 P.KINDS = KINDS
 
 local function cfg() return ns.Config:Get("worldmap") end
@@ -64,7 +65,8 @@ local function wanted(kind)
 end
 P.Wanted = wanted
 
-function P.List(mapID) return P.DATA[mapID] or {} end
+local NONE = {}   -- read only
+function P.List(mapID) return P.DATA[mapID] or NONE end
 
 -- MapExtras.lua asks: a map with known crossings needs no border signs.
 function P.ReplacesSigns(mapID)
@@ -155,7 +157,7 @@ local function dress(b, r)
     local size = kind[2]
     b:SetSize(size, size)
     b.icon:SetSize(size - 8, size - 8)
-    b.icon:SetTexture(MEDIA .. kind[4] .. ".tga")
+    b.icon:SetTexture(kind[5])
     -- The arrow is drawn pointing up; the row's turn counts from "up" too.
     b.icon:SetRotation(r[1] == "c" and (r[6] or 0) or 0)
     local named = (r[1] == "d" or r[1] == "r" or r[1] == "b") and cfg().entranceNames and r[4]
@@ -177,6 +179,7 @@ local function inJournal(mapID, r, x, y)
 end
 
 local shown = {}   -- row -> its mark, while drawn
+local want = {}    -- kind -> wanted, for one draw
 function P.Button(row) return shown[row] end
 
 local function draw()
@@ -190,11 +193,18 @@ local function draw()
     local o
     local level = canvas:GetFrameLevel() + 2001
     local i = 0
+    wipe(want)
     for _, r in ipairs(P.List(mapID)) do
         local kind = KINDS[r[1]]
         local x, y = r[2] / 100, r[3] / 100
         local fac = (r[1] == "f" or r[1] == "t" or r[1] == "p") and r[5] or nil
-        if kind and wanted(kind[1]) and own(fac) and not inJournal(mapID, r, x, y) then
+        -- Whether a kind is wanted is the same for every row of one draw: asked once per kind.
+        local w1 = kind and want[kind[1]]
+        if kind and w1 == nil then
+            w1 = wanted(kind[1]) and true or false
+            want[kind[1]] = w1
+        end
+        if kind and w1 and own(fac) and not inJournal(mapID, r, x, y) then
             o = o or M.LayerFor(map, canvas)
             i = i + 1
             local b = mark(i, o.clip)
