@@ -1,24 +1,8 @@
 local _, ns = ...
 
--- Blizzard's "HUD Edit Mode" window (EditModeManagerFrame), the dialog of a selected system
--- (EditModeSystemSettingsDialog) and the layout dialogs (new, rename, import, unsaved changes).
---
--- Hard limit (taint; the damage meter broke once with "attempt to compare field 'specIconID'
--- (a secret number value, while execution tainted by 'BoroUI')"): nothing is written into the Lua
--- tables of these frames. So, unlike the other window skins, this one uses
---   * no hooksecurefunc and no HookScript on any of them (both store a function of BoroUI on the
---     frame or its scripts),
---   * no region and no child on a layout frame: the manager, the system dialog and the check
---     rows are ResizeLayoutFrames, whose Layout measures every child and region and reads
---     ignoreInLayout from it. The card is a frame of BoroUI under the dialog's Border (a plain
---     frame Blizzard marks ignoreInLayout itself); plates go on plain widgets only (buttons, the
---     dropdown, sliders, edit boxes),
---   * only widget calls for the look: SetAlpha, SetTexture, SetVertexColor, SetFont,
---     SetTextColor, the button's own font objects and state textures.
--- Blizzard sets some fonts and colours again (SetFontObject on the check labels on every show,
--- SetTextColor on the dropdown text on every state change). Without a hook the skin paints again
--- on its own signals: EditMode.Enter, and one frame after every mouse press and release while
--- Edit Mode is open. Everything BoroUI keeps per frame lives in weak tables here.
+-- Blizzard's Edit Mode window, the system dialog and the layout dialogs.
+-- Taint: no field, no hooksecurefunc, no HookScript, no region or child on a layout frame.
+-- Only widget calls for the look; per-frame state lives in weak tables.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -40,10 +24,7 @@ local function ink(fs, role, color, button)
     e.role, e.color, e.button = role, color, button
 end
 
--- Every paint of every open window calls this (twice per click). A text that has its face and is
--- not on screen now (a closed window, a hidden tab) is left out; it is painted again by the first
--- pass that finds it visible (performance review 03.12.2026: the list holds the texts of every
--- window opened in the session).
+-- Paints the registered texts; a painted text that is not on screen is skipped.
 local function paintInks()
     for fs, e in pairs(inks) do
         if not e.done or type(fs.IsVisible) ~= "function" or fs:IsVisible() then
@@ -60,9 +41,7 @@ local function level(win)
     return math.max(0, (type(l) == "number" and l or 1) - 1)
 end
 
--- The card: BoroUI's plate behind the window, one frame level below it, so Blizzard's own texts
--- (on the window itself) stand on it. `band`: height of the title band (pitch, like the other
--- window skins), nil for dialogs whose "title" is a sentence.
+-- The card: BoroUI's plate one frame level below the window. `band`: title band height or nil.
 local function card(win, band)
     local host = win.Border
     if not isWidget(host) or not Skin.Once(win) then return end
@@ -103,18 +82,14 @@ local function wash(tex, inset)
     tex:SetPoint("BOTTOMRIGHT", -inset, inset)
 end
 
--- UIPanelButtonTemplate. Hover is the button's own highlight texture (the client shows it), the
--- inks are its own font objects (the client switches them). `hot`: the one hot button of the
--- window. Its gold is the button's normal texture and an empty disabled texture, so the client
--- itself shows gold only while the button is enabled (Save only with unsaved changes) - no
--- script has to watch SetEnabled.
+-- UIPanelButtonTemplate. `hot`: the window's one gold button, gold only while enabled.
 local function button(b, hot)
     if not isWidget(b) or not Skin.Once(b) then return end
     for _, k in ipairs({ "Left", "Middle", "Right", "Center" }) do Skin.Hide(b[k]) end
     Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true })
     local h = b:GetHighlightTexture()
     if hot and type(b.SetNormalTexture) == "function" then
-        -- Under the pointer the gold gets lighter (reported 02.12.2026: no reaction on "Save").
+        -- Under the pointer the gold gets lighter.
         if isWidget(h) then
             h:SetTexture(Theme.bar)
             h:SetTexCoord(0, 1, 0, 1)
@@ -230,7 +205,7 @@ local function scrollBar(bar)
     end
 end
 
--- A frame's children as a new list. No closure per call (performance review 03.12.2026).
+-- A frame's children as a new list.
 local function packChildren(f) return { f:GetChildren() } end
 local function children(f)
     if not isWidget(f) or type(f.GetChildren) ~= "function" then return {} end
@@ -238,10 +213,7 @@ local function children(f)
     return ok and list or {}
 end
 
--- The same into a list the caller keeps and reuses (Skin.Collect): no table per call, for passes
--- that run on every paint. Returns the list, cut to the children there are, so ipairs works. The
--- caller must not fill the same list again while it is in a loop over it (a walk down a tree
--- keeps one list per depth).
+-- The same into a list the caller reuses. Do not refill a list while looping over it.
 local function collectChildren(t, f) return Skin.Collect(t, f:GetChildren()) end
 local function childrenInto(t, f)
     if not isWidget(f) or type(f.GetChildren) ~= "function" or not pcall(collectChildren, t, f) then
@@ -250,8 +222,7 @@ local function childrenInto(t, f)
     return t
 end
 
--- "Expand options": the frame of the list, its check rows (read from Blizzard's own list of
--- them), the three heads and the expander line.
+-- "Expand options": the list frame, its check rows, the heads and the expander line.
 local function account(a)
     if not isWidget(a) then return end
     local sc = a.SettingsContainer
@@ -277,8 +248,7 @@ local function account(a)
     end
 end
 
--- The hookless helpers, for other skins under the same hard limit (the world map,
--- Skins/WorldMap.lua). Inks registered through them are painted by either skin's PaintInks.
+-- The hookless helpers, shared with other skins under the same taint limit.
 EM.Parts = { Ink = ink, PaintInks = paintInks, Wash = wash, Button = button, Close = close,
     Dropdown = dropdown, EditBox = editBox, ScrollBar = scrollBar, Children = children,
     ChildrenInto = childrenInto }
@@ -299,8 +269,7 @@ local function manager(m)
     account(m.AccountSettings)
 end
 
--- The dialog beside a selected system. Its rows and extra buttons come from pools and change
--- with the system; every paint looks at the rows that exist now.
+-- The dialog beside a selected system; its pooled rows are looked at on every paint.
 local function systemDialog(d)
     if not isWidget(d) then return end
     card(d, 40)
@@ -329,8 +298,7 @@ local function systemDialog(d)
     end
 end
 
--- New, rename, delete, import, unsaved changes. The accepting button is the hot one; it is gold
--- only while Blizzard has it enabled (a name is typed).
+-- The layout dialogs; the accepting button is the hot one.
 local function layoutDialog(d)
     if not isWidget(d) then return end
     card(d)

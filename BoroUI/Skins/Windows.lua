@@ -1,8 +1,6 @@
 local _, ns = ...
 
--- Every other Blizzard window, through the generic Skin.Window. Owner addons and templates are
--- taken from the Forever client (1.60.1); a window that does not exist on this client is skipped.
--- Each entry is one skin switch (BorometerDB skins.enabled[name]).
+-- Every other Blizzard window, through the generic Skin.Window; one skin switch per entry.
 local Skin = ns.Skin
 
 local UIPANELS = "Blizzard_UIPanels_Game"
@@ -14,13 +12,9 @@ local WINDOWS = {
     { "SocialUIFrame", "Blizzard_SocialUI", { hide = { "TopFade", "BottomFade" } } },
     { "PVEFrame", "Blizzard_GroupFinder" },
     { "LFGParentFrame", "Blizzard_GroupFinder_VanillaStyle" },
-    -- MerchantFrame has its own skin without hooks: Skins/Merchant.lua.
-    -- MailFrame and OpenMailFrame have their own skin without hooks: Skins/Mail.lua, MailOpen.lua.
-    -- GossipFrame has its own skin without hooks: Skins/Gossip.lua.
+    -- Merchant, mail and gossip have their own skins.
     { "QuestFrame", UIPANELS },
-    -- QuestLogPopupDetailFrame has its own skin without hooks: Skins/QuestLogDetails.lua.
-    -- TradeFrame has its own skin without hooks: Skins/Trade.lua.
-    -- BankFrame has its own skin without hooks: Skins/Bank.lua.
+    -- Quest log popup, trade and bank have their own skins.
     { "DressUpFrame", UIPANELS },
     { "ItemTextFrame", UIPANELS },
     { "TabardFrame", UIPANELS },
@@ -41,12 +35,10 @@ local WINDOWS = {
     { "ProfessionsBookFrame", "Blizzard_ProfessionsBook" },
     -- ProfessionsFrame has its own skin without hooks: Skins/Professions.lua.
     { "MacroFrame", "Blizzard_MacroUI" },
-    -- AuctionHouseFrame has its own skin without hooks: Skins/AuctionHouse.lua.
-    -- ClassTrainerFrame has its own skin without hooks: Skins/Trainer.lua.
+    -- Auction house and trainer have their own skins.
     { "TimeManagerFrame", "Blizzard_TimeManager" },
     { "CalendarFrame", "Blizzard_Calendar" },
-    -- InspectFrame has its own skin in the character window's look: Skins/Inspect.lua.
-    -- GuildBankFrame has its own skin without hooks: Skins/GuildBank.lua.
+    -- Inspect and guild bank have their own skins.
     { "ItemSocketingFrame", "Blizzard_ItemSocketingUI" },
     { "RaidParentFrame", "Blizzard_RaidFrame" },
 }
@@ -59,8 +51,7 @@ for _, entry in ipairs(WINDOWS) do
         local frame = _G[name]
         if not Skin.IsWidget(frame) then return end
         Skin.Window(frame, opts)
-        -- Quest, gossip and book windows: with the dark quest text their background atlases go
-        -- (Skins/Look.lua); Blizzard sets them on show, so they are looked for on every show.
+        -- Quest, gossip and book windows: with the dark quest text their backgrounds go, on every show.
         if QUEST_WINDOWS[name] and Skin.HideQuestBackgrounds then
             Skin.HideQuestBackgrounds(frame)
             frame:HookScript("OnShow", function(self) Skin.HideQuestBackgrounds(self) end)
@@ -70,9 +61,7 @@ end
 
 -- The world map has its own skin without hooks: Skins/WorldMap.lua.
 
--- Game menu (MainMenuFrameTemplate): DialogBorder and the metal header plate. Its buttons
--- (BigRedThreeSliceButtonTemplate: Left/Center/Right) come from a pool that InitButtons refills on
--- every OnShow, so they are styled from a post-hook; pooled buttons are styled once (Skin.Once).
+-- Game menu: its pooled buttons are refilled on every OnShow, so styled from a post-hook.
 Skin:Register("GameMenuFrame", "Blizzard_GameMenu", function()
     local menu = GameMenuFrame
     if not Skin.IsWidget(menu) then return end

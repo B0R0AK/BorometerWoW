@@ -1,14 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- The inspect window (Blizzard_InspectUI; Forever: Camelot/Blizzard_InspectUI.xml with the side
--- tabs character, PvP, guild and Camelot/InspectPaperDollFrame.xml) in the character window's
--- look, with quality ring and item level on every slot and Blizzard's average in the head.
--- Hard limit as in Skins/Character.lua. BoroUI never asks the server for an inspect itself
--- (no NotifyInspect: the server answers a few requests only, a second asker breaks Blizzard's
--- own window); it waits for INSPECT_READY of the unit Blizzard's window asked for. Items the
--- client has not loaded yet come with GET_ITEM_INFO_RECEIVED; the slots are read again then.
--- Retail's inspect window keeps the generic window skin; ring and level work there too.
+-- The inspect window in the character window's look, with quality ring and item level.
+-- BoroUI never calls NotifyInspect; it waits for INSPECT_READY of Blizzard's own request.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -114,8 +108,7 @@ local function later()
     C_Timer.After(0, now)
 end
 
--- The answer for the unit Blizzard's window asked for. GUIDs of players are plain; should one
--- ever be secret it is not compared, the shown window then counts as the one answered.
+-- The answer for the unit Blizzard asked for. A secret GUID is never compared.
 local function ready(_, _, guid)
     local u = unit()
     if not u then return end

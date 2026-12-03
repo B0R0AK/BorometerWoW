@@ -1,16 +1,7 @@
 local _, ns = ...
 
--- Blizzard's own settings of the three swing timer bars (the seven rows of their dialog in Edit
--- Mode: Scale, Opacity, Width, Height, Show Bar Title, Show Time, Visibility) for BoroUI's page:
--- read always, written only behind the switch swing.blizzWrite (default off). Everything else is
--- Core/EditLayout.lua, the building block the damage meter uses too.
---
--- From Blizzard's source (forever branch): the bars are ONE system (Enum.EditModeSystem.SwingTimer
--- = 29) with three indices (Enum.EditModeSwingTimerSystemIndices: MainHand 1, OffHand 2, Ranged
--- 3), see Blizzard_SwingTimer.xml (systemIndex per frame) and EditModePresetLayouts.lua. Rows and
--- conversion from EditModeSettingDisplayInfo.lua: Scale 50-200 % in steps of 10 and Opacity
--- 50-100 % (ConvertValueDefault), Width 213-852 and Height 15-60 (ConvertValueDiffFromMin; the
--- dialog hides the number, BoroUI shows it).
+-- Blizzard's Edit Mode settings of the three swing timer bars for BoroUI's page.
+-- Read always, written only behind the switch swing.blizzWrite (default off).
 local SETTINGS = {
     { key = "width", enum = "Width", id = 3, area = "swing", kind = "slider", global = "WIDTH", de = "Breite",
         min = 213, max = 852, step = 10, conv = "diff", unit = "px" },

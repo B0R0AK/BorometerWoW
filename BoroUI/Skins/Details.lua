@@ -1,49 +1,27 @@
 local _, ns = ...
 local L = ns.L
 
--- BoroUI's skin for Details! Damage Meter, redesigned 02.12.2026 ("Details skin redesignen"). Only
--- through Details' public skin interface (read from its source: functions/skins.lua InstallSkin,
--- frames/window_main.lua ChangeSkin, classes/include_instance.lua instance_defaults,
--- functions/rowtexts.lua row_info.texts; nothing copied, its code is "All rights reserved"):
---   Details:InstallSkin(name, skin)  puts "BoroUI" into Details' own skin choice
---   skin.file                        the art Details cuts its frame pieces from: BoroUI's own
---                                    texture (Media/details-skin.tga), clear but for four handles,
---                                    so no frame art of Details or Blizzard is left
---   skin.instance_cprops             the window settings the skin sets when a window takes it
---   instance:ChangeSkin(name)        a window takes a skin (only on the player's click)
--- No hook, no field written into Details' tables, no frame or region of BoroUI on Details' frames.
--- Since 02.12.2026 the window settings are not written here but taken from the profile template
--- (D.Template: the look of the owner's own Details window, Skins/DetailsProfileData.lua), so the
--- skin, "two linked windows" and the profile "BoroUI" give the same picture: rows 30 px high
--- without symbols, flat bars in the class colour under a comb overlay (42 %), comb lane, name in
--- the text face, numbers in Anton and white ink (Glut rule: no gold in a list of numbers), a clear
--- ground, the title bar in pitch with the title in Anton, no border, no status bar, no side bars.
--- Every colour of the template is a token of Media/Theme.lua (tested). Combat data are never read.
+-- BoroUI's skin for Details!, through Details' public skin interface only.
+-- No hook, no field in Details' tables; combat data are never read.
 local Theme = ns.Theme
 local C = Theme.color
 
 local D = {}
 ns.DetailsSkin = D
 D.NAME = "BoroUI"
--- Raised with every change of the skin data: windows that already carry the skin take the new
--- version once (D.Migrate). 4 = the redesign without hooks.
+-- Raised with every change of the skin data: windows with the skin take it once (D.Migrate).
 D.VERSION = 4
--- The skin's own version as Details shows it. 5 = the template's look (02.12.2026). The update level
--- above stays 4 on purpose: windows that carry the skin keep their look until the player clicks
--- (options page "Details"); BoroUI does not change a Details window by itself.
+-- The skin's version as Details shows it; windows keep their look until the player clicks.
 D.LOOK = 5
 local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
 D.FILE = MEDIA .. "details-skin.tga"
 local HEAD_FILE = MEDIA .. "details-head.tga"
 -- Names in LibSharedMedia: Details looks fonts and textures up there by name.
 local FONT_TEXT, FONT_HEAD, BAR, HEAD, GROUND = "BoroUI Text", "BoroUI Anton", "BoroUI Flach", "BoroUI Kopf", "BoroUI Fläche"
--- A skin every Details has (installed unconditionally, its own default): a window that already
--- carries "BoroUI" steps onto it and back, because Details copies a skin's settings only when the
--- window switches to it.
+-- A skin every Details has: Details copies skin settings only on a switch, so step there and back.
 local STEP = "Minimalistic"
 
--- bgAlpha: the ground's opacity when the player set one (nil: the template's, clear). The older key
--- `ground` (default 0.92, the skin before the template) is no longer read.
+-- bgAlpha: the ground's opacity the player set (nil: the template's).
 ns.Config:Register("detailsskin", { version = 0 })
 local function cfg() return ns.Config:Get("detailsskin") end
 
@@ -60,10 +38,7 @@ local function register()
     return true
 end
 
--- Keys of a template window that are no look: its place and links, its runtime state, and what it
--- does (when it hides, switches, takes clicks, which tooltip). The keys Details itself never takes
--- from a skin (classes/include_instance.lua, instance_skin_ignored_values) stand here too, so the
--- skin carries only what it can set.
+-- Keys of a template window that are no look (place, links, state, behaviour).
 local NOT_LOOK = {
     posicao = true, libwindow = true, skin = true, skin_custom = true, hide_on_context = true, automation = true,
     auto_current = true, source_type = true, hide_out_of_combat = true, tooltip = true, line_no_tooltip = true,
@@ -77,10 +52,7 @@ local function isLook(k)
 end
 D.IsLook = isLook
 
--- BoroUI's standard for Details (wish 02.12.2026: the profile "BoroUI" is "der BoroUI Standard Skin
--- für Details"): the look of the template's first window (Skins/DetailsProfileData.lua, generated
--- from tools/details-profile.json). One source: the skin, "two linked windows" and the profile all
--- read it from there. A fresh copy on every call (Details copies skin data into its windows).
+-- The look of the template's first window; a fresh copy on every call.
 function D.Template()
     local data = ns.DetailsProfileData
     local w = type(data) == "table" and type(data.instances) == "table" and data.instances[1]
@@ -167,8 +139,7 @@ local function ours(w)
 end
 D.Ours = ours
 
--- The window takes the skin with its current settings; a window that has it already steps onto
--- Details' default and back (Details copies a skin's settings only on a switch).
+-- The window takes the skin; one that has it steps onto Details' default and back.
 local function take(w)
     if type(w.ChangeSkin) ~= "function" then return false end
     if ours(w) then w:ChangeSkin(STEP) end
@@ -199,8 +170,7 @@ function D.ApplyToAll()
     return true
 end
 
--- The ground's opacity (BoroUI's setting): the skin data carry it for the next switch, windows
--- with the skin take it now through Details' own setter.
+-- Sets the ground's opacity in the skin data and on windows with the skin.
 function D.SetGround(alpha)
     cfg().bgAlpha = alpha
     if not D.Install() then return end
@@ -211,9 +181,7 @@ function D.SetGround(alpha)
     end)
 end
 
--- Update: windows that already carry the skin (the player chose it before, in Details or in
--- BoroUI) take the new version once. Windows with other skins stay as they are. Waits until
--- Details has its windows; out of combat.
+-- Windows that already carry the skin take the new version once; out of combat.
 function D.Migrate()
     if (cfg().version or 0) >= D.VERSION then return end
     local list = windows()
@@ -229,11 +197,8 @@ function D.Migrate()
     end)
 end
 
--- Two linked windows (wish 01.12.2026, base profiles): window 1 and a second one below it, both
--- with this skin, grouped by Details' own snap (instance:MakeInstanceGroup; sides are {left,
--- bottom, right, top}). Window 2 is created (Details:CreateInstance(true) = next free id) or
--- switched on. show1/show2: { attribute, sub attribute } (Details: 1/1 damage done, 1/3 damage
--- taken, 2/1 healing done).
+-- Two linked windows with this skin, window 2 below window 1.
+-- show1/show2: { attribute, sub attribute }.
 function D.CreateLinked(show1, show2)
     show1, show2 = show1 or { 1, 1 }, show2 or { 2, 1 }
     if not (Details and type(Details.GetInstance) == "function" and type(Details.ListInstances) == "function") then
@@ -253,8 +218,7 @@ function D.CreateLinked(show1, show2)
         if type(w2.IsEnabled) == "function" and not w2:IsEnabled() and w2.EnableInstance then w2:EnableInstance() end
         pcall(take, w1)
         pcall(take, w2)
-        -- The template's sizes (Details' public instance:SetSize, which saves them itself); the
-        -- place stays: window 1 where it is, window 2 below it.
+        -- The template's sizes; the place stays.
         for i, w in ipairs({ w1, w2 }) do
             local size = D.TemplateSize(i)
             if size and type(w.SetSize) == "function" then pcall(w.SetSize, w, size[1], size[2]) end
@@ -276,9 +240,7 @@ function D.CreateLinked(show1, show2)
     return true
 end
 
--- On Details' ADDON_LOADED (Core/Skin.lua): the skin goes into Details' list at once, so windows
--- that carry it find it when Details builds them. The one-time update follows when Details has
--- its windows (after entering the world, and once more two seconds later).
+-- Installs the skin when Details loads; the one-time update follows once it has its windows.
 ns.Skin:Register("Details", "Details", function()
     D.Install()
     local function later() ns.Debug.Guard("Skin:Details", D.Migrate) end

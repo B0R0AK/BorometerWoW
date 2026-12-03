@@ -1,19 +1,8 @@
 local _, ns = ...
 
--- The quest log (QuestMapFrame beside the world map; WoW Forever has no other quest log), in the
--- language of BoroUI's quest tracker: section heads in ash with a hairline, titles in the semibold
--- text face with a wash under the pointer, quiet objectives with their count in gold.
--- This file: the list. Skins/QuestLogDetails.lua: the quest's page, the popup window, the skin
--- "QuestLog" and its signals. With the world map skin the log is painted from that skin's pass
--- (Skins/WorldMap.lua), without it from its own watcher - under the same hard limit either way:
--- nothing is written into Blizzard's tables, no hook, no script. The rows come from frame pools
--- whose parent (Contents) is a layout frame: it gets no child and no region; every paint walks
--- its children and gives each row BoroUI's look through widget calls only.
---
--- What stays Blizzard's on purpose: the colour of a quest title (difficulty; the client's own
--- OnEnter/OnLeave set it again on every hover, which no paint could follow without a script), the
--- colour of an objective (it lights up with its quest), the text of the heads (no capitals: that
--- would change the text of Blizzard's button), quest icons and the POI buttons.
+-- The quest log beside the world map: the list (heads, titles, objectives).
+-- Nothing is written into Blizzard's tables, no hook, no script; Contents is a layout frame.
+-- Title and objective colours stay Blizzard's.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -45,9 +34,7 @@ QL.Face, QL.Dark = face, dark
 local function code(c) return ("|cff%02x%02x%02x"):format(c[1] * 255 + 0.5, c[2] * 255 + 0.5, c[3] * 255 + 0.5) end
 local GOLD = code(C.gold)
 
--- "4/12 Wolves slain" or "Wolves slain: 4/12": the count reads gold (a number, Glut rule), the rest
--- keeps the colour Blizzard gives the line. Colour codes add no width, so the height Blizzard
--- measured stays right. A text that carries codes already (money, a link, ours) is left alone.
+-- The count of an objective reads gold; a text that carries colour codes is left alone.
 function QL.Gild(text)
     if not ns.IsPlain(text) or type(text) ~= "string" or text:find("|", 1, true) then return end
     local s, e = text:find("^%d+%s*/%s*%d+")
@@ -62,9 +49,7 @@ function QL.GildText(fs)
     if new then fs:SetText(new) end
 end
 
--- A quest row (QuestLogTitleTemplate). Its glow (Blizzard's own OnEnter shows it under the
--- pointer, and for a quest called out from the map) becomes BoroUI's wash; no region is added.
--- Track box: the square in smoke, the tick in gold (the choice).
+-- A quest row: its glow becomes BoroUI's wash; the track box in smoke with a gold tick.
 local function title(f)
     if Skin.Once(f) then
         Parts.Wash(f.HighlightTexture, 2)
@@ -89,8 +74,7 @@ local function objective(f)
     QL.GildText(f.Text)
 end
 
--- A section head (QuestLogHeaderTemplate: ListHeaderVisualTemplate). Its bar goes, the name
--- reads in ash (bright under the pointer: the button's own font objects) over a hairline.
+-- A section head: the bar goes, the name in ash over a hairline.
 local function head(b)
     if type(b.SetNormalFontObject) ~= "function" then return end
     if Skin.Once(b) then
@@ -121,8 +105,7 @@ local function row(f)
     end
 end
 
--- Side tabs (Retail: quests, events, legend; hidden in Forever). The chosen one is read from
--- Blizzard's own selected texture on every paint: gold tint and a gold mark, like the rail.
+-- Side tabs (Retail); the chosen one is read from Blizzard's selected texture.
 local tabs = setmetatable({}, { __mode = "k" })
 local function tab(t)
     if not free(t) then return end
@@ -190,8 +173,7 @@ local function count()
     if isWidget(fs) then face(fs, "label") end
 end
 
--- Without the world map skin nothing lies under the list once its art is gone: BoroUI's own
--- plate under the quest log, at its level.
+-- Without the world map skin: BoroUI's own plate under the quest log.
 local plates = setmetatable({}, { __mode = "k" })
 local function ground(q)
     if WM.IsOn() then return end
@@ -221,8 +203,7 @@ function QL.Paint()
     count()
     local d = q.DetailsFrame or (isWidget(qf) and qf.DetailsFrame)
     if QL.Details then QL.Details(d) end
-    -- Quest backgrounds (QuestBG-*, QuestDetailsBackgrounds-*) go with the dark quest text;
-    -- Blizzard sets them on show, the walk hides new ones (alpha only, Skins/Look.lua).
+    -- Quest backgrounds go with the dark quest text (alpha only).
     if Skin.HideQuestBackgrounds then
         Skin.HideQuestBackgrounds(q)
         Skin.HideQuestBackgrounds(d)

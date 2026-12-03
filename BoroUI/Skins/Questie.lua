@@ -1,13 +1,7 @@
 local _, ns = ...
 
--- Questie (also built for WoW Forever, Questie_Forever.toc; wish 30.11.2026). Read from Questie
--- 12.16 (Modules/Tracker/TrackerBaseFrame.lua, TrackerFadeTicker.lua): the tracker is
--- Questie_BaseFrame, a BackdropTemplate frame Questie colours from its own setting and fades
--- (alpha) on mouse over. Borometer keeps Questie's alpha (background on/off, fading) and swaps only
--- the colour for Borometer's comb, the border for a hairline. Lines and fonts stay Questie's own
--- settings. The tracker is built some seconds after login; a short poll waits for it.
--- The options window and the Journey window have their own skins and switches
--- (Skins/QuestieOptions.lua, Skins/QuestieJourney.lua).
+-- Questie's tracker: BoroUI's comb and a hairline; Questie's alpha, lines and fonts stay.
+-- The tracker is built some seconds after login; a short poll waits for it.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -44,11 +38,7 @@ local function skinBackdrop(f)
     return true
 end
 
--- Expand buttons in front of the quests (linePool.expandQuest1..250, Questie's
--- Modules/Tracker/LinePool/ExpandQuestButton.lua): Blizzard's red minus and plus become quiet
--- glyphs (desaturated, dim); Questie's own ADD highlight still brightens them under the pointer.
--- Tint and desaturation survive Questie's SetTexture on every mode change. The focus buttons
--- keep their art: it tells the focus state.
+-- Expand buttons before the quests: quiet glyphs; tint survives Questie's SetTexture.
 local POOL = 250
 local function quietButtons()
     for i = 1, POOL do
@@ -58,8 +48,7 @@ local function quietButtons()
     end
 end
 
--- Borometer's typefaces in LibSharedMedia, so they can be picked in Questie's tracker settings
--- (and in every other addon that uses the shared list). Borometer does not write Questie's settings.
+-- Offers BoroUI's typefaces in LibSharedMedia; Questie's settings are not written.
 local function shareFonts()
     local lsm = LibStub and LibStub("LibSharedMedia-3.0", true)
     if not lsm then return end

@@ -1,21 +1,7 @@
 local _, ns = ...
 
--- The crafting page of WoW Forever's profession window (ProfessionsFrame.CraftingPage,
--- Blizzard_Professions/Blizzard_ProfessionsCrafting.xml with Camelot/Blizzard_ProfessionsCrafting.lua):
--- the recipe list as a quiet well (categories in ash, rows with a shimmer under the pointer, the
--- chosen recipe gold-tinted), search and filter, the recipe on the right (reagent slots as boxes,
--- heads in ash), the rank bar, the amount box, "Create" as the one hot button.
--- A painter of Skins/Professions.lua: it runs with that window's paints and needs its skin.
--- The rows come from a ScrollBox and are filled again on every update; they are styled from the
--- ScrollBox's own callback and on every paint. Blizzard fits a recipe's name to the row with the
--- font the name has then; the face is set once per row and the name fitted once with it, from
--- then on Blizzard's own measuring runs with BoroUI's face.
--- No hook, no script, no field on Blizzard's frames and none of their Lua methods is called (see
--- Skins/Panels.lua). The reagent containers are layout frames: they get no child and no region,
--- only the slots in them are painted (regions of the slot's own item button).
--- Left as they are (not provable for Forever or carrying meaning): quality dialog, crafter
--- details, stars, recipe level bar, concentration, recraft slot, output log, guild crafters list,
--- the minimised view; the quality border of a reagent and the frame of an optional slot.
+-- The crafting page of Forever's profession window; a painter of Skins/Professions.lua.
+-- No hook, script or field, no Blizzard method called; reagent containers get no child or region.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -45,8 +31,7 @@ local function width(r)
     return type(w) == "number" and w or 0
 end
 
--- A recipe (ProfessionsRecipeListRecipeTemplate). The colours of name and count are Blizzard's
--- (difficulty, not learned); only the face changes.
+-- A recipe row: Blizzard's colours stay, only the face changes.
 local function recipe(row)
     if rows[row] then return end
     rows[row] = "recipe"
@@ -76,8 +61,7 @@ local function recipe(row)
     end
 end
 
--- A category (ProfessionsRecipeListCategoryTemplate, ListHeaderVisualTemplate). Blizzard colours
--- the title grey and white under the pointer; the face comes from the button's own font objects.
+-- A category row: the face comes from the button's own font objects.
 local function category(row)
     if not rows[row] then
         rows[row] = "category"
@@ -136,8 +120,7 @@ local function recipeList(list, card)
     Parts.Ink(list.NoResultsText, "label", C.dim)
 end
 
--- One reagent (ProfessionsReagentSlotBaseTemplate): the slot art goes, the symbol sits in a dark
--- box; the name keeps Blizzard's colour (missing reagents read grey or red).
+-- One reagent: slot art goes, the symbol sits in a dark box; the name keeps Blizzard's colour.
 local function slot(s)
     if not usable(s) or not isWidget(s.Name) or not usable(s.Button) then return end
     local b = s.Button

@@ -1,24 +1,8 @@
 local _, ns = ...
 
--- Blizzard's confirmation dialogs StaticPopup1..4 (Blizzard_StaticPopup_Game/GameDialog.xml, the
--- 12.x build WoW Forever runs): an opaque BoroUI plate with the light edge instead of the metal
--- frame and the see-through black, the text in BoroUI's face, the first button hot and the others
--- quiet, edit box, money input, item place, dropdown and close in the same picture.
---
--- These dialogs confirm protected actions (delete, trade, buy, talents), so the limits are hard:
---   * Nothing is written into a dialog's table or a button's table, no script is set or hooked on
---     them, and nothing of StaticPopup_* or StaticPopupDialogs is hooked or read.
---   * The dialog is a ResizeLayoutFrame: its Layout measures every child and region of the dialog
---     and reads ignoreInLayout from each. So the dialog itself gets no region and no child. The
---     plate is made of regions of Blizzard's own child `BG` (a plain frame, all points, parent
---     level), the signal is BoroUI's child of `BG`. ButtonContainer and ItemFrame are layout
---     frames too: only their buttons (plain widgets) carry plates.
---   * The four frames are reused for every dialog. The look is painted once per frame; what
---     Blizzard sets again per show (SubText:SetFontObject in SetupText, the close button's
---     atlases, the colour of the item name) is painted again when BoroUI's child is shown, which
---     is inside Blizzard's Show and before its Resize, so the text is measured in BoroUI's face.
--- Left alone: the alert icon (Blizzard sets a texture per dialog, some are item art), the money
--- display, the progress bar, the cover and the spinner, inserted frames of other systems.
+-- Blizzard's confirmation dialogs StaticPopup1..4 in BoroUI's picture.
+-- Taint: no field, script or hook on dialog or buttons; StaticPopup_* is never hooked or read.
+-- The dialog is a layout frame: it gets no region and no child, the plate sits on `BG`.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -43,8 +27,7 @@ local function once(obj)
     return true
 end
 
--- The face of BoroUI at the size the text has now (Blizzard's fonts here follow the player's
--- text size setting; `object` names the font object whose size is the current one).
+-- BoroUI's face at the size the text has now (`object`: the font object with that size).
 local function face(fs, file, color, object)
     if not isWidget(fs) or type(fs.SetFont) ~= "function" or type(fs.GetFont) ~= "function" then return end
     local src = object and rawget(_G, object)
@@ -127,8 +110,7 @@ function PP.Paint(p)
 end
 function PP.Plate(p) return plates[p] end  -- tests
 
--- Blizzard shows a dialog: BoroUI's child of BG is shown with it. Painted now (before Blizzard
--- measures) and one frame later (after its OnShow work).
+-- BoroUI's child of BG shows with the dialog: painted now and one frame later.
 local function attach(p)
     local bg = p.BG
     if CS.ProbeOf(bg) then return end

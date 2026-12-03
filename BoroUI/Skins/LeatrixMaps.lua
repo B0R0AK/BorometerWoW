@@ -1,14 +1,7 @@
 local _, ns = ...
 
--- Leatrix Maps (wish 30.11.2026). Its current source is not public, so this works from the
--- screenshot of 01.12.2026 and the known structure of Leatrix addons: the options window is the
--- global LeaMapsGlobalPanel (in UISpecialFrames, closed with Escape), a plain frame with its own
--- dark texture, Blizzard check buttons, UIPanelButtons, a dropdown and the red close button.
--- Skin.Window strips its own textures and walks the controls. Side panels of single options are
--- other LeaMaps* frames in UISpecialFrames; they are styled when they first show up.
--- The map: with Leatrix' "simple map frame" the title bar is gone. The world map skin sees that
--- on every paint and starts its card at the navigation bar (Skins/WorldMap.lua, `simple`); this
--- file sets no script on the map.
+-- Leatrix Maps: its options window and side panels as BoroUI windows.
+-- Sets no script on the map.
 local Skin = ns.Skin
 local isWidget = Skin.IsWidget
 

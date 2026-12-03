@@ -1,12 +1,7 @@
 local _, ns = ...
 
--- Generic window skin. Almost every Blizzard window in Forever (1.60.1) is built from a handful of
--- templates: PortraitFrameTemplate / ButtonFrameTemplate (NineSlice, Bg, Portrait, Inset),
--- PortraitFrameFlatTemplate, BasicFrameTemplate (corner textures), DefaultPanelTemplate and
--- dialogs (Border/BG). Skin.Window hides that art, lays a Borometer card under it (DESIGN.md:
--- 11px radius, lift-1 gradient, gold light edge, cast shadow, cool hairline ring) and then walks the
--- window's children once to restyle the controls it recognises by their template keys.
--- Controls created later from pools (list rows) are not reached; dedicated skins handle those.
+-- Generic window skin: hides the template art, lays a BoroUI card under the window
+-- and walks its children once for known controls. Pooled rows need dedicated skins.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -22,13 +17,8 @@ local ART_KEYS = { "Bg", "TopTileStreaks", "TitleBg", "InsetBg",
 local CLOSE_KEYS = { "CloseButton", "ClosePanelButton" }
 local MAX_DEPTH = 4
 
--- Head of a window (DESIGN.md, Kopfzeile eines Bereichs): the title in Anton 17 on the card's
--- lighter top, separated from the content by a hairline. No colored strip, no amber line: gold
--- belongs to numbers and the active choice.
--- The title band (design revision 01.12.2026, DESIGN.md titlebar: pitch, the darkest step):
--- a clipping frame of the band's height holds a plate of the window's full size and radius, so
--- the top corners follow the window and the foot is straight. It sits at the window's own frame
--- level, under the title container and buttons.
+-- Head of a window: the title on a pitch band, a hairline under it.
+-- The band is a clipping frame holding a plate of the window's size, at the window's level.
 local function headLine(frame, height)
     local spacer = frame:CreateTexture(nil, "BACKGROUND", nil, -4)
     spacer:SetPoint("TOPLEFT", 1, -1)
@@ -52,9 +42,7 @@ local function has(obj, key) return isWidget(obj[key]) end
 
 -- Recognises one control by its template keys. Returns true for leaf controls (no descent).
 local function skinControl(child)
-    -- Added for the overhaul (30.11.2026): list rows, sliders, progress bars. The walk stops at
-    -- a ScrollBox: its rows come and go, the row callback styles them (and window skins such as
-    -- reputation style their own rows without a second plate).
+    -- The walk stops at a ScrollBox: its rows are styled by the row callback.
     if Skin.IsScrollBox(child) then
         Skin.ScrollBoxRows(child)
         return true
@@ -72,10 +60,7 @@ local function skinControl(child)
         Skin.ScrollBar(child)
         return true
     end
-    -- Added 30.11.2026: dropdowns of the menu system, check buttons, item buttons.
-    -- DropdownButton is an intrinsic: the client reports it as a Button, IsObjectType("DropdownButton")
-    -- missed every dropdown of the menu system in addon windows (tested 01.12.2026, Platynator).
-    -- Recognised by its parts and the menu mixin instead.
+    -- Dropdowns, check buttons, item buttons. DropdownButton reports as Button: known by its parts.
     if (child:IsObjectType("DropdownButton") or type(child.SetupMenu) == "function")
         and (has(child, "Arrow") or has(child, "Background")) then
         Skin.Dropdown(child)
@@ -116,8 +101,7 @@ local function skinControl(child)
         Skin.SideTab(child)
         return true
     end
-    -- Left/Middle/Right (UIPanelButtonTemplate) or Left/Center/Right (ThreeSliceButtonTemplate, the
-    -- red buttons; missed before 30.11.2026, e.g. "Add New Friend").
+    -- Left/Middle/Right (UIPanelButtonTemplate) or Left/Center/Right (ThreeSliceButtonTemplate).
     if has(child, "Left") and has(child, "Right") and (has(child, "Middle") or has(child, "Center")) then
         if child:IsObjectType("EditBox") then
             Skin.EditBox(child)
@@ -134,8 +118,7 @@ local function skinControl(child)
     return false
 end
 
--- Forbidden frames (TradeFrame holds some, tested 30.11.2026: "Attempt to access forbidden object")
--- are skipped whole; reading their children fails for addon code.
+-- Forbidden frames are skipped whole; reading their children fails for addon code.
 local function forbidden(f)
     return type(f.IsForbidden) == "function" and f:IsForbidden()
 end
@@ -151,8 +134,7 @@ function Skin.Scan(frame, depth)
     end
 end
 
--- Tabs that hang off the window: FrameNameTab1..n (PanelTabButtonTemplate), frame.Tabs,
--- frame.TabSystem.
+-- Tabs that hang off the window: FrameNameTab1..n, frame.Tabs, frame.TabSystem.
 local function skinTabs(frame)
     local name = frame:GetName()
     if type(name) == "string" then
@@ -170,9 +152,7 @@ local function skinTabs(frame)
     if has(frame, "TabSystem") then Skin.TabSystem(frame.TabSystem) end
 end
 
--- opts: title (FontString), titleHeight, noTitle (dialogs), strip (hide all own textures),
--- fillAlpha (0 for frames that lie over content, like the world map border),
--- hide (extra keys to hide), scan = false (skip the child walk).
+-- opts: title, titleHeight, noTitle, strip, fillAlpha, hide (extra keys), keep, scan = false.
 function Skin.Window(frame, opts)
     if not Skin.Once(frame) then return end
     opts = opts or {}
@@ -188,8 +168,7 @@ function Skin.Window(frame, opts)
     for _, key in ipairs(opts.hide or {}) do Skin.Hide(frame[key]) end
     -- Template-less windows (Calendar, Achievements, Chat config) carry their art as own regions.
     if opts.strip or not templated then Skin.StripTextures(frame) end
-    -- Art that carries content stays (opts.keep): the flight map is drawn into TaxiFrame.InsetBg
-    -- (SetTaxiMap), which the art list hid (tested 01.12.2026: an empty flight map).
+    -- Art that carries content stays (opts.keep), e.g. the flight map.
     for _, key in ipairs(opts.keep or {}) do
         if has(frame, key) then frame[key]:SetAlpha(1) end
     end
@@ -213,16 +192,14 @@ function Skin.Window(frame, opts)
     if entry and opts.titleRole then entry.titleRole = opts.titleRole end
     local function titleInk() Skin.TitleFont(title, entry) end
     titleInk()
-    -- The title stands left in its band, like Borometer's title bar (DESIGN.md: titlebar
-    -- "0 8px 0 14px"); centred titles read as a template (design revision 01.12.2026).
+    -- The title stands left in its band.
     if isWidget(title) and opts.titleLeft ~= false and not opts.noTitle and type(title.ClearAllPoints) == "function" then
         local h = opts.titleHeight or 24
         title:ClearAllPoints()
         title:SetPoint("LEFT", frame, "TOPLEFT", 14, -h / 2 - 1)
         if type(title.SetJustifyH) == "function" then title:SetJustifyH("LEFT") end
     end
-    -- PortraitFrameMixin:SetTitleColor re-colors the title on every tab change (Reputation and
-    -- Skills set it yellow); the post-hook puts the ink back.
+    -- Blizzard re-colours the title on tab changes; the post-hook puts the ink back.
     if isWidget(title) and type(frame.SetTitleColor) == "function" then
         hooksecurefunc(frame, "SetTitleColor", titleInk)
     end

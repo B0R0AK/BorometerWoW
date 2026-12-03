@@ -1,16 +1,7 @@
 local _, ns = ...
 
--- The roll frames (GroupLootFrame1..4, Blizzard_UIPanels_Game/Mainline/GroupLootFrame.xml:
--- MKBGroupLootFrameTemplate): BoroUI's card instead of the toast art, the symbol in a box whose
--- ring takes the item quality, the name in semibold in Blizzard's quality colour, the timer as a
--- fine amber trace, Need, Greed, Transmog and Pass on quiet boxes. The symbols of the roll
--- buttons stay Blizzard's: they carry state (Blizzard fades and desaturates a choice that is not
--- allowed) and meaning. Rolling stays Blizzard's OnClick (RollOnLoot).
--- Blizzard puts the timer one frame level under the roll frame (GroupLootFrame_SetupItemDisplay),
--- so the card lies two levels under it.
--- No hook, no script and no field on Blizzard's frames (see Skins/Panels.lua): BoroUI's own child
--- in every roll frame tells when it shows; Blizzard colours its border per quality
--- (Border:SetVertexColor), that colour is read on every paint.
+-- The roll frames (GroupLootFrame1..4): BoroUI's card, symbol with quality ring, amber timer.
+-- No hook, no script and no field on Blizzard's frames; rolling stays Blizzard's OnClick.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius

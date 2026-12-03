@@ -1,26 +1,9 @@
 local _, ns = ...
 local L = ns.L
 
--- The guild bank (Blizzard_GuildBankUI, LoadOnDemand; its TOC loads Mainline/Blizzard_GuildBankUI
--- .xml and .lua for the game type "mainline", which WoW Forever belongs to - there is no Camelot
--- variant). GuildBankFrame is a BasicFrameTemplate (frame art as textures of the window itself, an
--- empty TitleText) with:
---   Emblem                 the guild's tabard and its gold frame, standing out above the window
---   Column1..7             each 14 item buttons (Buttons[1..14], two rows of seven) on slot art
---   BankTabs[1..8]         the bank's tabs right of the window: a frame with tab art and a check
---                          button (IconTexture, Count, SearchOverlay); the tab to buy is one of them
---   GuildBankFrameTab1..4  bank, log, money log, info (PanelTabButtonTemplate)
---   TabTitle, LimitLabel   name and access of the tab, withdrawals left; each on a gold band
---   MoneyFrameBG, MoneyFrame, WithdrawMoneyFrame, DepositButton, WithdrawButton   the money row
---   BuyInfo                the page to buy a tab: sentence, price, "purchase"
---   Log                    MessageFrame (ScrollingMessageFrame) and ScrollBar, both logs
---   Info                   ScrollFrame with a multi-line EditBox, SaveButton
---   GuildItemSearchBox, GuildBankPopupFrame (IconSelectorPopupFrameTemplate: name and symbol)
--- No hook, no script and no field on Blizzard's frames (see Skins/Panels.lua), no call of one of
--- Blizzard's Lua methods. The item buttons start hardware-bound actions (pick up, split, auto
--- store): they only get a plate and region calls, once each, never an anchor or a size. Kept as
--- they are: icons, counts, Blizzard's quality border, the search dimming, the grey of an item in
--- use, the grey symbol of a tab that cannot be viewed, the colour codes in titles and log lines.
+-- The guild bank (Blizzard_GuildBankUI, LoadOnDemand).
+-- No hook, no script and no field on Blizzard's frames.
+-- Item buttons only get a plate and region calls, never an anchor or a size.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -52,8 +35,7 @@ local function once(obj)
     return true
 end
 
--- One item place: Blizzard's slot art goes, a dark box stays. False while it has to wait (a
--- protected button in combat), so the window is looked through again on the next paint.
+-- One item place: slot art goes, a dark box stays. False while it has to wait (combat).
 local function slot(b)
     if not isWidget(b) or forbidden(b) then return true end
     if not CS.Free(b) then return false end
@@ -64,8 +46,7 @@ local function slot(b)
     return true
 end
 
--- 98 places: each is styled once; after that a paint does not walk them again. Blizzard's states
--- (symbol, count, quality, search, in use) are its own regions and need no repaint.
+-- Each place is styled once; later paints do not walk them again.
 local function slots(win)
     if slotted[win] or type(win.Columns) ~= "table" then return end
     local all = true
@@ -83,9 +64,7 @@ local function slots(win)
 end
 function GB.Slotted(win) return slotted[win] == true end  -- tests
 
--- One tab of the bank: the tab art goes, the symbol in a dark box on the rail's plate. The choice
--- is the check button's own state; its checked texture (the client shows and hides it) becomes
--- the gold tint over the symbol. Blizzard greys the symbol of a tab that cannot be viewed.
+-- One bank tab: the tab art goes, the symbol sits in a dark box; checked is a gold tint.
 local function bankTab(tab)
     if not usable(tab) then return end
     local b = tab.Button
@@ -126,8 +105,7 @@ local function searchBox(box)
     Parts.Ink(box.Instructions, "label", C.dim)
 end
 
--- The money row: the gold edge goes, the labels read dim, the amount still to withdraw is a
--- number in gold. The bank's own money line stays Blizzard's.
+-- The money row: gold edge off, labels dim, the amount left to withdraw in gold.
 local function money(win)
     local bg = win.MoneyFrameBG
     if usable(bg) then
@@ -140,8 +118,7 @@ local function money(win)
     CS.Button(win.WithdrawButton)
 end
 
--- The page to buy a tab: the price in gold (Blizzard's red for "the bank cannot pay" stays),
--- "purchase" as the one hot button of the window; gold only while Blizzard enables it.
+-- The page to buy a tab: price in gold, "purchase" as the hot button while enabled.
 local function buy(f)
     if not usable(f) then return end
     Parts.Ink(f.TabText, "body", C.text)
@@ -151,9 +128,7 @@ local function buy(f)
     if usable(f.PurchaseButton) then Parts.Button(f.PurchaseButton, true) end
 end
 
--- Both logs: BoroUI's running text in light ink. SetFontObject of a ScrollingMessageFrame is one
--- of the calls Blizzard exposes to addons (ScrollingMessageFrameSecureMixin). Lines carry their
--- own colour codes (the name, item links, money), which stay.
+-- Both logs in BoroUI's running text; the lines' own colour codes stay.
 local function log(f)
     if not usable(f) then return end
     Parts.ScrollBar(f.ScrollBar)
@@ -173,10 +148,7 @@ local function info(f)
     if usable(scroll.EditBox) then Parts.Ink(scroll.EditBox, "body", C.text) end
 end
 
--- Name and symbol of a tab (IconSelectorPopupFrameTemplate; opened by a right click on a tab, so
--- the paint after the click finds it). Only while it shows. The symbols in the list, the
--- drag area and the layout frame beside the chosen symbol (its texts only get a colour) are
--- Blizzard's.
+-- Name and symbol of a tab (icon selector popup), only while it shows.
 local function popup(p)
     if not usable(p) or not (type(p.IsShown) == "function" and p:IsShown()) then return end
     local box = p.BorderBox
@@ -238,8 +210,7 @@ function GB.Paint()
     Parts.PaintInks()
 end
 
--- GUILDBANK_ITEM_LOCK_CHANGED is left out: it comes with every item moved and changes nothing
--- BoroUI paints (the grey of an item in use is Blizzard's).
+-- GUILDBANK_ITEM_LOCK_CHANGED is left out: it changes nothing BoroUI paints.
 local EVENTS = { "GUILDBANKBAGSLOTS_CHANGED", "GUILDBANK_UPDATE_TABS", "GUILDBANKLOG_UPDATE", "GUILDBANK_UPDATE_MONEY",
     "GUILDBANK_UPDATE_WITHDRAWMONEY", "GUILDBANK_UPDATE_TEXT", "GUILD_ROSTER_UPDATE" }
 GB.watch = PS.Watcher("GuildBankFrame", function() GB.Paint() end, EVENTS)

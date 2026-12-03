@@ -1,14 +1,7 @@
 local _, ns = ...
 
--- The send mail page of the mailbox (SendMailFrame in Blizzard_MailFrame/MailFrame.xml): recipient
--- and subject as BoroUI fields, the letter on a well instead of stationery, the attachment places
--- as equal boxes, "send money" and "C.O.D." as quiet radio buttons, the money fields, the postage
--- with its number in gold, "Send" as the one hot button.
--- Blizzard places the attachments and sizes the text area on every update (SendMailFrame_Update);
--- BoroUI anchors none of them: boxes are plates on the buttons, the well follows the scroll frame.
--- What carries meaning stays Blizzard's: the red postage a player cannot pay, the grey "C.O.D."
--- without an attachment, the red error line, the dark filter while an item waits for a
--- confirmation. No hook, no script, no field (see Skins/Panels.lua).
+-- The send mail page (SendMailFrame): fields, the letter on a well, attachment boxes, "Send" hot.
+-- No hook, no script, no field; BoroUI anchors nothing of Blizzard's.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -25,8 +18,7 @@ local COINS = { "gold", "silver", "copper" }
 
 local function isSecret(v) return issecretvalue and issecretvalue(v) end
 
--- A label Blizzard colours itself (gold while it can be chosen, grey while not): only its gold
--- becomes text ink, the grey stays.
+-- A label Blizzard colours itself: only its gold becomes text ink, the grey stays.
 local function quietGold(fs)
     if not isWidget(fs) or type(fs.GetTextColor) ~= "function" then return end
     if type(fs.SetFont) == "function" then fs:SetFont(Theme.body, Theme.fs.sm, Theme:Flags("")) end

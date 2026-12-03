@@ -1,15 +1,7 @@
 local _, ns = ...
 
--- The trainer window of WoW Forever (Blizzard_TrainerUI/Mainline/Blizzard_TrainerUI.xml with
--- Blizzard_TrainerUI_Camelot.lua): BoroUI's card, the services as quiet rows (symbol in a box,
--- name, requirement, price right), category heads in ash with a hairline, the filter, the rank
--- bar of profession trainers and "Train" as the one hot button.
--- The rows come from a ScrollBox tree and are filled again on every update; they are styled from
--- the ScrollBox's own callback and on every paint. Camelot measures the name against the price
--- (ClassTrainerSkillButtonMixin:UpdateNameWidth, with the font the name has then): the font is
--- set once per row, and that first time the row measures again with it; from then on Blizzard's
--- own measuring runs with BoroUI's face.
--- No hook, no script and no field on Blizzard's frames (see Skins/Panels.lua).
+-- The trainer window of WoW Forever: card, services as quiet rows, "Train" as the hot button.
+-- No hook, no script and no field on Blizzard's frames.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -53,8 +45,7 @@ local function skillRow(row)
     if type(row.UpdateNameWidth) == "function" then pcall(row.UpdateNameWidth, row) end
 end
 
--- A category of the tree (TrainerUICategoryTemplate). Blizzard sets the label's font object on
--- every fill, so the ink comes back with every paint.
+-- A category of the tree; Blizzard resets the font object on every fill.
 local function headRow(row)
     if not rows[row] then
         rows[row] = "head"

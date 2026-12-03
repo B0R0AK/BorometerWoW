@@ -1,11 +1,7 @@
 local _, ns = ...
 
--- Blizzard's help tips (HelpTip, Blizzard_SharedXML/HelpTip.xml: HelpTipTemplate on
--- GlowBoxTemplate; wish 30.11.2026). Every hint bubble comes from one pool (HelpTip.framePool), so
--- one skin covers all of them: the yellow glow box off, a dark Borometer card with the gold ring
--- (a hint is the one thing asking for attention), the arrow in gold without its glow, the close
--- button as the quiet glyph, the Okay button as a Borometer button. The text stays Blizzard's
--- white. Frames are pooled and reused: styled once each, after HelpTip:Show.
+-- Blizzard's help tips (one pool): a dark card with the gold ring, quiet close, BoroUI button.
+-- Pooled frames are styled once each, after HelpTip:Show.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -21,8 +17,7 @@ local function style(tip)
         if isWidget(arrow.Glow) then arrow.Glow:SetAlpha(0) end
         if isWidget(arrow.Arrow) then
             Skin.Tint(arrow.Arrow, C.gold, true)
-            -- Blizzard's arrow is sized for its glow box; on the slimmer card it read as a heavy
-            -- chevron (tested 30.11.2026). Smaller, a little softer.
+            -- Blizzard's arrow is sized for its glow box: smaller and softer on the card.
             arrow.Arrow:SetScale(0.6)
             arrow.Arrow:SetAlpha(0.85)
         end

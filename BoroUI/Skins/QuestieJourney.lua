@@ -1,25 +1,8 @@
 local _, ns = ...
 
--- Questie's Journey window ("My Journey": history, quests by zone, by faction, search; wish
--- 02.12.2026 with a frame stack: an unnamed frame in FULLSCREEN_DIALOG, AceGUI's dialog border).
--- Read from Questie 12.16.0 (Modules/Journey/QuestieJourney.lua, QuestieJourneyPrivates.lua;
--- structure only, nothing taken over):
---   * The window is an AceGUI "Frame" container. Questie builds it once when it starts, keeps
---     the widget in the global QuestieJourneyFrame for the whole session and only shows and
---     hides it; it is never released. That global is the way in: nothing is looked up in AceGUI.
---   * Its children: a TabGroup with four tabs and the button "Questie Options". A tab change
---     releases everything under the TabGroup and builds the tab again (one of them spread over
---     several frames), a click in a tree does the same with the right half.
---   * The AceGUI copy that draws it is whichever addon brought the newest one, and the widgets
---     come from a pool all addons share (Skins/AceWidgets.lua).
--- What BoroUI does: while the window is open, AceWidgets walks the widgets Questie holds under
--- this one window and gives them BoroUI's picture; what Questie releases loses it on the next
--- walk, and when the window closes everything is taken back, the window itself included. So a
--- widget only ever carries BoroUI's picture while it sits in this window.
--- Painted when the window opens, after mouse presses and releases, and four times a second while
--- it is open (a tab built over several frames, a search sent with Enter). Closed, nothing runs.
--- Left to Questie: its coloured texts in the lists, check boxes, the dropdowns' boxes, the note
--- window, map pins, tooltips.
+-- Questie's Journey window (AceGUI, global QuestieJourneyFrame).
+-- While it is open AceWidgets dresses its widgets; closed, everything is taken back.
+-- Painted on open, after mouse events and four times a second while open.
 local Skin = ns.Skin
 local A = ns.AceWidgets
 local CS = ns.CharacterSkin
@@ -67,8 +50,7 @@ local function open()
     if task then return end
     local label = "Skin:" .. QJ.KEY
     task = ns.Scheduler:Every(0.25, function() ns.Debug.Guard(label, tick) end, QJ)
-    -- A tab change happens inside the click: where the client sends the mouse release after it,
-    -- the new tab is painted in the same frame (the watcher paints one frame later).
+    -- A tab change happens inside the click: paint on the mouse release too.
     ns.Events:Register("GLOBAL_MOUSE_UP", QJ, function() state.watcher.Refresh() end)
 end
 local function close()

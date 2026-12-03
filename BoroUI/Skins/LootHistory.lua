@@ -1,13 +1,6 @@
 local _, ns = ...
 
--- Loot rolls (GroupLootHistoryFrame, Blizzard_FrameXML/Mainline/LootHistory.xml in Forever;
--- wish 30.11.2026, screenshot). The window (DefaultPanelFlatTemplate) goes through Skin.Window;
--- the encounter dropdown, the scroll bar and the close button through its walk. Added here:
---   entries   item cards from the ScrollBox: the painted card ("looting_itemcard_bg") and its
---             frame off, a Borometer card under each, the item slot as a Borometer slot. The
---             quality colour of the name and the winner's check stay (they carry meaning).
---   timer     the roll timer bar as a dark well with an amber fill.
---   resize    the corner handle quiet.
+-- Loot rolls (GroupLootHistoryFrame): entry cards, the roll timer and the resize handle.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color

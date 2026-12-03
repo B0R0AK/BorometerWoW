@@ -1,20 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Equipment durability (Blizzard_DurabilityFrame: DurabilityFrame, an Edit Mode system and a
--- managed frame of the right-hand column; it shows while gear is damaged and in Edit Mode).
--- Wish 02.12.2026: "Equipment durability auch" - the armour figure is Blizzard's old art
--- (Interface\Durability\UI-Durability-Icons, eleven pieces and the off-hand weapon).
--- BoroUI's picture instead: a quiet card in the frame's own box, a figure of flat blocks (one
--- or two per slot: at rest in smoke, damaged in amber, broken in the danger red) and the lowest
--- durability of the worn gear as a number in Anton (the one gold thing here).
--- Hookless (before 02.12.2026: hooksecurefunc on DurabilityFrame.SetAlerts and HookScript, both
--- written into an Edit Mode system frame): nothing is written into Blizzard's table, no script,
--- no hook, none of its Lua methods is called. Blizzard's pieces lose their texture file once
--- (SetAlerts only colours, shows and hides them and moves the head; it never sets the file
--- again, and vertex alpha would undo an alpha of 0). Size, place and the tooltip stay Blizzard's.
--- The card is BoroUI's own frame in the durability frame: its OnShow and OnHide tell when the
--- frame is up; only then the alert events are listened to, one frame after Blizzard's handler.
+-- Equipment durability (DurabilityFrame): a card with a block figure and the lowest durability.
+-- Taint: nothing written into Blizzard's table, no script, no hook.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color

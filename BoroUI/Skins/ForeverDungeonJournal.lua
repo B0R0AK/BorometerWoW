@@ -1,25 +1,8 @@
 local _, ns = ...
 
--- ForeverDungeonJournal (a third-party dungeon journal for WoW Forever). Read from its public
--- source, version 1.8.3 (structure only, nothing taken over): the window ForeverDungeonJournalFrame
--- is built on its first open; panels, buttons, rows, menus and the dungeon cards are frames with
--- BackdropTemplate; the addon shows a choice by setting the backdrop's colours (a bright border,
--- a lighter fill) and paints every surface in the colours of a per-dungeon theme; mode tabs and
--- route buttons are UIPanelButtons whose chosen one is disabled; lists are plain scroll frames.
--- It has no skin interface.
--- So the window is walked by structure, and the versions the player runs may name things
--- differently (the walk knows no names beyond the window and a few optional keys):
---   * a backdrop is made invisible through the alpha of its pieces (Blizzard's backdrop code
---     sets textures and vertex colours, never the alpha, so this holds without a hook) and a
---     BoroUI plate lies on the same frame;
---   * the choice is read from the addon's own backdrop colours on every paint;
---   * cards (buttons with `.art`) keep their picture and get a dark frame with a hairline and
---     the light edge; the addon's blue "edit" border stays readable as the ring's colour.
--- Hookless: no field, no hooksecurefunc, no HookScript, no SetScript on the addon's frames;
--- forbidden frames are passed over. Painted when the window shows and one frame after mouse
--- presses over it (pages and rows are built on demand), once more 0.4 s later and after the
--- quest and item events the addon refreshes on (it sets its inks and art again then); closed,
--- nothing listens. The art under the pages and the inks: Skins/ForeverDungeonJournalPaper.lua.
+-- ForeverDungeonJournal's window, walked by structure (it has no skin interface).
+-- Hookless: no field, hook or script on its frames; forbidden frames are passed over.
+-- Painted on show, after mouse presses over it and after its refresh events.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -62,9 +45,7 @@ local function own(plate)
     end
     return plate
 end
--- Regions and children into reused lists (Skin.Collect), no table per frame of the walk
--- (performance review 03.12.2026). One list of regions is enough: texts() and lines() each fill
--- and finish it before anything else asks; the children need one list per depth of the walk.
+-- Regions and children go into reused lists; children need one list per depth.
 local EMPTY = {}
 local regionList = {}
 local childLists = {}
@@ -86,8 +67,7 @@ local function childrenOf(f, depth)
     return t
 end
 
--- Is this font file one of Blizzard's Latin faces? Asked for every text on every paint; the
--- answer per file name is kept (a handful of names), so no lower-cased copy per text.
+-- Is this font file one of Blizzard's Latin faces? The answer per file name is kept.
 local latinFile = {}
 local function isLatinFace(file)
     local known = latinFile[file]
@@ -116,9 +96,7 @@ end
 local function plain(a, b, c) return ns.IsPlain(a) and ns.IsPlain(b) and ns.IsPlain(c) end
 local function warm(r, g, b) return r >= 0.9 and g >= 0.7 and g <= 0.9 and b <= 0.4 end
 
--- The addon's own state of a backdrop frame: `on` when its border is bright or its fill is lifted
--- (1.8.3: rest borders stay under 0.9, chosen ones are the title colour; rest fills under 0.2,
--- chosen ones from 0.23). `ring`: the colour to show, gold for the addon's golds, else its own.
+-- The addon's own state of a backdrop frame: `on` when chosen, `ring` the colour to show.
 local function chosen(f, win)
     if f == win.questShareButton then return false end
     local r, g, b = f:GetBackdropBorderColor()
@@ -130,8 +108,7 @@ local function chosen(f, win)
     return false
 end
 
--- Texts: BoroUI's faces at the addon's sizes, only over Blizzard's Latin faces (the addon sets
--- other faces for other scripts). The inks: P.Ink.
+-- Texts: BoroUI's faces at the addon's sizes, only over Blizzard's Latin faces.
 local function texts(f, tile, button)
     for _, r in ipairs(regionsOf(f)) do
         if usable(r) and is(r, "FontString") and not mine[r] then
@@ -207,8 +184,7 @@ local function tile(f)
     end
 end
 
--- A panel, an inset or a menu: the addon's own opacity tells a menu (opaque) from a well; a
--- frame that carried paper (the quest detail, opaque in the addon) is a well.
+-- A panel, an inset or a menu: opaque means menu, else a well.
 local function panel(f, paper)
     if not state[f] then
         local _, _, _, a = f:GetBackdropColor()
@@ -398,15 +374,13 @@ end
 local function adopt(win)
     if FJ.on or not usable(win) then return end
     FJ.on = true
-    -- BoroUI's own child tells when the addon shows and hides its window; the show paints twice
-    -- (now and a frame later), whatever the pointer is over.
+    -- BoroUI's own child tells when the window shows and hides; the show paints twice.
     local probe = CS.Probe(win, open, close)
     if probe then mine[probe] = true end
     if type(win.IsShown) == "function" and win:IsShown() then open() end
 end
 
--- Without the addon the skin never runs. The window is built on its first open (minimap button,
--- key binding, /fdj): Skin.Await looks for the global after clicks, key changes and slash commands.
+-- The window is built on its first open: Skin.Await looks for the global.
 Skin:Register("ForeverDungeonJournal", "ForeverDungeonJournal", function()
     Skin.Await(WINDOW, adopt)
 end)

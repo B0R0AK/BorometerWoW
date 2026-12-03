@@ -1,13 +1,6 @@
 local _, ns = ...
 
--- Blizzard's zone map (Blizzard_BattlefieldMap, wish 01.12.2026: "Zonemap skinnen"). Read from
--- Forever's Blizzard_BattlefieldMap.xml:
---   BattlefieldMapFrame.BorderFrame   eight border pieces (battlefieldminimap-border-*) and the
---                                     CloseButton, on HIGH strata over the map
---   BattlefieldMapTab                 the drag tab above it, chat tab art Left/Middle/Right, Text
--- The map stays Blizzard's (its opacity too, from the tab's options). The border pieces go, a
--- hairline frame lies around the map, the tab becomes a small BoroUI head plate. Drag the tab to
--- move the map (Blizzard shows the tab when the pointer is over the map).
+-- Blizzard's zone map: border pieces go, a hairline frame, the tab as a small head plate.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -42,13 +35,8 @@ local function skinTab(tab)
     tab:HookScript("OnLeave", function() plate:SetRing(C.hairStrong) end)
 end
 
--- Movable (wish 01.12.2026): Blizzard moves the map by its tab only when "Lock" in the tab's
--- right-click menu is off, and it is on by default. BoroUI used to clear the lock once by writing
--- into BattlefieldMapOptions; that is gone (review 02.12.2026). The table is Blizzard's saved
--- variable (per character): on a first login it does not exist yet when this skin runs (Blizzard
--- sets it in its own ADDON_LOADED handler), and once it does it is Blizzard's own default table
--- (`BattlefieldMapOptions = defaultOptions`), which an addon must not write into. The lock stays
--- the player's choice in Blizzard's menu; the minimap page says where it is.
+-- The lock stays the player's choice in Blizzard's menu.
+-- Never write BattlefieldMapOptions: it is Blizzard's saved variable.
 local function apply()
     skinMap(rawget(_G, "BattlefieldMapFrame"))
     skinTab(rawget(_G, "BattlefieldMapTab"))

@@ -1,12 +1,6 @@
 local _, ns = ...
 
--- Look of the skinned windows (wish 30.11.2026: settings per skin) and the dark quest text.
--- Skin.Window files every card here under the running skin's name (Skin.current); the settings
--- page "Fenster" sets opacity, ring colour and title size for all windows or for one of them.
---   questDark  Blizzard's own accessibility setting "Quest text contrast" (CVar
---              QuestTextContrast = 4: dark background, light text in quest, gossip and book
---              windows; Blizzard colours the texts itself). Its dark background atlases
---              (QuestBG-*, QuestDetailsBackgrounds-*) are hidden so Borometer's card shows.
+-- Look of the skinned windows (opacity, ring, title size, per window or all) and the dark quest text.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -50,8 +44,7 @@ end
 
 function Skin.TitleFont(title, entry)
     if not Skin.IsWidget(title) then return end
-    -- A window whose title carries running text (the world map: coordinates from Leatrix or
-    -- others) keeps the text face (opts.titleRole in Skin.Window).
+    -- A window whose title carries running text keeps the text face.
     if entry and entry.titleRole then
         Theme:SetRole(title, entry.titleRole, C.inkSoft)
         return
@@ -61,8 +54,7 @@ function Skin.TitleFont(title, entry)
     if type(title.SetFont) == "function" then title:SetFont(Theme.display, size, Theme:Flags("")) end
 end
 
--- Contrast (wish 30.11.2026: darker surfaces, clearer edges): "high" lays the window on pitch
--- instead of the lift gradient and draws the ring in the stronger control edge.
+-- Contrast "high": pitch instead of the lift gradient, the stronger ring.
 function Skin.ApplyWindowLook(e)
     if not e or not e.plate then return end
     local high = cfg().contrast == "high"
@@ -85,7 +77,7 @@ function Skin.WindowNames()
     return out
 end
 
--- Dark quest text ----------------------------------------------------------------------------
+-- Dark quest text --------------------------------------------------------------------------------
 local hiddenBg = setmetatable({}, { __mode = "k" })
 
 local function isQuestBg(tex)
@@ -94,13 +86,11 @@ local function isQuestBg(tex)
     return type(atlas) == "string" and (atlas:find("^QuestBG") or atlas:find("^QuestDetailsBackgrounds")) and true
 end
 
--- Walks a window and hides the quest background atlases (alpha survives Blizzard's SetAtlas, so
--- a texture hidden once stays hidden). Runs on every show of the quest and gossip windows; a full
--- walk of one window only in the first half second of every 3 seconds, without closures or new tables (review 30.11.2026).
+-- Hides the quest background atlases of a window (alpha survives SetAtlas).
+-- A full walk only in the first half second of every 3 seconds.
 local lastWalk = setmetatable({}, { __mode = "k" })
 local burst = setmetatable({}, { __mode = "k" })  -- window -> time of the first walk of a show
--- Regions and children are asked for once per frame, into reused tables (Skin.Collect): one for
--- the regions, one per depth for the children (the walk goes down while it reads them).
+-- Regions and children go into reused tables, one per depth for the children.
 local regionScratch, childScratch = {}, {}
 local function walk(frame, depth)
     if depth > 6 or not Skin.IsWidget(frame) then return end
@@ -121,9 +111,7 @@ end
 
 function Skin.HideQuestBackgrounds(frame)
     if not Skin.IsWidget(frame) or not cfg().questDark then return end
-    -- Blizzard sets the background atlas after the first paint of a show (the gossip window stayed
-    -- grey until the next click, tested 02.12.2026): for half a second after the first walk every
-    -- later frame walks again, then the window rests until 3 seconds have passed.
+    -- Blizzard sets the background after the first paint: walk again for half a second, then rest.
     local now = GetTime and GetTime() or 0
     local last, first = lastWalk[frame], burst[frame]
     if last == now then return end
@@ -150,9 +138,7 @@ function Skin.ApplyQuestDark()
     end
 end
 
--- Borometer's type in quest texts (Blizzard's font objects, so quest log, quest window, gossip and
--- the map's quest details all follow): titles in the display face, text in the body face. Font
--- objects keep the change until /reload; switching it off needs a reload.
+-- BoroUI's type in quest texts through Blizzard's font objects; switching off needs a reload.
 local QUEST_TITLES = { "QuestTitleFont", "QuestTitleFontBlackShadow", "QuestFont_Huge", "QuestFont_Shadow_Huge" }
 local QUEST_TEXTS = { "QuestFont", "QuestFontLeft", "QuestFontNormalSmall" }
 function Skin.ApplyQuestFonts()
@@ -175,7 +161,7 @@ end
 
 local owner = {}
 ns.Events:Register("PLAYER_LOGIN", owner, function()
-    -- Not while the skins are switched off as a whole (review 30.11.2026).
+    -- Not while the skins are switched off as a whole.
     if not ns.Config:IsModuleEnabled("Skins") then return end
     Skin.ApplyQuestDark()
     Skin.ApplyQuestFonts()

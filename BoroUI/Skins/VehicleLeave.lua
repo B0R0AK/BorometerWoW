@@ -1,36 +1,9 @@
 local _, ns = ...
 local L = ns.L
 
--- Leaving a vehicle and landing early on a flight (wish 03.12.2026: "Vehicle button skinnen und
--- zu BoroUI hinzufügen"). Blizzard's button is MainMenuBarVehicleLeaveButton
--- (Blizzard_ActionBar/Shared/VehicleLeaveButton.xml and .lua; the same files in Retail and in WoW
--- Forever): a child of MainActionBar and an Edit Mode system. Read from Blizzard's source:
---   shown     MainMenuBarVehicleLeaveButtonMixin:Update on UPDATE_BONUS_ACTIONBAR,
---             UPDATE_MULTI_CAST_ACTIONBAR, UNIT_ENTERED_VEHICLE, UNIT_EXITED_VEHICLE and
---             VEHICLE_UPDATE: SetShown(isInEditMode or (CanExitVehicle() and
---             ActionBarController_GetCurrentActionBarState() == LE_ACTIONBAR_STATE_MAIN)).
---   placed    on EVERY show and hide (EditModeVehicleLeaveButtonSystem_OnShow/_OnHide ->
---             EditModeManagerFrame:UpdateActionBarLayout -> UpdateBottomActionBarPositions): in its
---             default position the button is cleared and anchored again, in Forever BOTTOMLEFT on
---             MainActionBar; also whenever another bottom bar shows or hides, in combat too.
---   click     UnitOnTaxi("player") and TaxiRequestEarlyLanding() (then Disable and a locked
---             highlight) or VehicleExit().
--- BoroUI's bars leave MainActionBar where Blizzard has it and only carry its buttons away, so the
--- leave button hung in the air there. Moving Blizzard's button is not safe: it is placed again on
--- every show, so BoroUI would have to follow each time (a hook on the button, or SetPoint behind
--- Blizzard's back in combat), and a field or hook on it would run VehicleExit tainted.
--- So BoroUI brings its OWN button and leaves Blizzard's alone: a plain button (not protected, so
--- it may show, hide and move in combat) whose click calls the same two functions. Neither is
--- protected (warcraft.wiki.gg, World of Warcraft API: no tag on VehicleExit and
--- TaxiRequestEarlyLanding; Blizzard calls VehicleExit from the unit menu and a key binding too).
--- Blizzard's button is touched exactly once, out of combat: SetParent into a hidden frame of
--- BoroUI, so it never shows beside BoroUI's. No field in its table, no script, no hook, none of
--- its Lua methods; it keeps running its own events. Switched off (skin "VehicleLeave"): nothing
--- of this exists and Blizzard's button is as it was.
--- The look: an action button tile (dark plate, light edge) with a sign of BoroUI's own, an arrow
--- down onto a line, in gold with an amber ring: the one glowing thing while it is there (Glut
--- rule). Under the pointer the plate lifts, pressed the sign sinks; after "request stop" it rests
--- in ash until the client answers.
+-- Leaving a vehicle and landing early: BoroUI's OWN plain button with Blizzard's two calls.
+-- Taint: Blizzard's button gets no field, script or hook (VehicleExit would run tainted).
+-- It is touched once, out of combat: SetParent into a hidden frame.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -68,8 +41,7 @@ local function onTaxi()
     return IsPlain(t) and t == true
 end
 
--- Blizzard's own condition. A value that is not plain cannot be tested: the button then shows
--- (a click that leads nowhere is better than no way out).
+-- Blizzard's own condition. A value that is not plain cannot be tested: the button shows.
 local function canLeave()
     if type(CanExitVehicle) ~= "function" then return false end
     local can = CanExitVehicle()
@@ -118,8 +90,7 @@ local function tooltip(self)
     tip:Show()
 end
 
--- The click, as Blizzard's OnClicked: on a flight the landing is asked for and the button rests
--- until the client's next update; otherwise the vehicle is left.
+-- The click: on a flight ask for the landing and rest, otherwise leave the vehicle.
 local function click()
     if requested then return end
     if onTaxi() then
@@ -148,8 +119,7 @@ local function update()
 end
 V.Update = update
 
--- Blizzard's controller sets its bar state on the same events; once more one frame later, when
--- every handler of Blizzard's has run. One pass however many events arrive.
+-- One pass a frame later, after every handler of Blizzard's has run.
 local pending = false
 local function now()
     pending = false
@@ -201,8 +171,7 @@ local function build()
     ns.Mover:Register(button, V.ID, V.DEFAULT, "Fahrzeug verlassen")
 end
 
--- Blizzard's button out of sight: one widget call, out of combat (the skin runs through
--- ns.Combat:Defer). Blizzard goes on showing and hiding it under the hidden parent.
+-- Blizzard's button out of sight: one widget call, out of combat (ns.Combat:Defer).
 local function park()
     local b = rawget(_G, "MainMenuBarVehicleLeaveButton")
     if parking or not usable(b) or type(b.SetParent) ~= "function" then return end

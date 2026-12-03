@@ -1,18 +1,6 @@
 local _, ns = ...
 
--- Shared pieces for the overhaul of all window skins (wish 30.11.2026: one look, list rows,
--- contrast). Used by Skin.Scan (Skins/Window.lua) on every skinned window:
---   Skin.ScrollBoxRows  rows of Blizzard's ScrollBox lists (friends, reputation, professions,
---                       group finder, mail, collections …): painted row backgrounds off, a
---                       hairline between rows, hover as the pick wash, the selected row as the
---                       gold tint (Glut rule: gold marks the choice). Rows are created and reused
---                       by Blizzard, so this runs from ScrollUtil's initialized-frame callback.
---   Skin.InkGold        Blizzard's gold label ink (GameFontNormal, 1/0.82/0) on static labels
---                       becomes Borometer text ink; gold stays for numbers and the choice.
---   Skin.Slider         sliders as a well with a smoke thumb.
---   Skin.StatusBar      progress bars in windows: frame art off, a dark well, the flat bar
---                       texture; Blizzard's fill colour stays (it carries meaning).
--- Rows get their own once-table: window-specific skins (reputation, stats) style the same rows.
+-- Shared pieces of the window skins: ScrollBox rows, gold label ink, sliders, status bars.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -60,16 +48,11 @@ function Skin.ListRow(row)
     for _, k in ipairs(ROW_SELECTED) do
         if isTexture(row[k]) then wash(row[k], C.tint) end
     end
-    -- No line under every row (design revision 01.12.2026: ruled lists read as a template);
-    -- rows are told apart by the hover wash and the rhythm of the type.
+    -- No line under the rows; the hover wash tells them apart.
     rowHighlight(row)
 end
 
--- Per initialization: Blizzard sets the label ink again each time a row is filled (settings
--- lists: gold labels), so InkGold runs on every fill. Check buttons and the settings controls
--- (dropdowns, steppers) are styled once per row; the settings controls only in lists of
--- Blizzard's settings panel (review 30.11.2026: a recursive walk on every fill of every list).
--- Children are walked with select(), without new tables.
+-- Per fill: InkGold again (Blizzard resets the ink); controls are styled once per row.
 local rowControls = setmetatable({}, { __mode = "k" })
 local function refreshRow(row, settings)
     Skin.InkGold(row)
@@ -105,9 +88,7 @@ function Skin.ScrollBoxRows(box)
     if not (ScrollUtil and ScrollUtil.AddInitializedFrameCallback) then return end
     boxes[box] = true
     local settings = SettingsPanel ~= nil and inSettings(box)
-    -- Rows that exist already: only when the list has its view (a ScrollBox without one fails
-    -- in ForEachFrame, tested 30.11.2026 on the character and bank windows). ForEachFrame hands
-    -- the frame first, the initialized callback the owner first.
+    -- Rows that exist already: only when the list has its view (ForEachFrame fails without).
     if type(box.GetView) == "function" and box:GetView() then
         box:ForEachFrame(function(row)
             ns.Debug.Guard("Skin:ListRow", Skin.ListRow, row)
@@ -155,8 +136,7 @@ function Skin.Slider(slider)
     Theme:Plate(slider, { radius = Theme.radius.control, fill = C.well, ring = C.hairStrong, inset = 3 })
     local thumb = type(slider.GetThumbTexture) == "function" and slider:GetThumbTexture()
     if isTexture(thumb) then
-        -- Atlas thumbs (MinimalSliderTemplate: the bronze diamond) are set again by Blizzard on
-        -- enable and disable; a tint survives that, a new texture did not (tested 01.12.2026).
+        -- Blizzard sets atlas thumbs again on enable and disable; a tint survives that.
         local atlas = type(thumb.GetAtlas) == "function" and thumb:GetAtlas()
         if atlas then
             Skin.Tint(thumb, C.text, true)  -- the dark thumb colour vanished on the dark track

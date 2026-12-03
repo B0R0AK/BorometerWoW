@@ -1,20 +1,7 @@
 local _, ns = ...
 
--- BoroUI's colours for ForeverWisp, through ForeverWisp's own theme system (wish 02.12.2026:
--- "das Guide-Fenster von ForeverWisp redesignen"). Read from the CurseForge package 1.22.1
--- (structure and formats only, nothing taken over):
---   * every surface and text of ForeverWisp is painted from one token table (Theme.lua) and
---     painted again on a theme change, on hover and on every render; rows are pooled. Following
---     that from outside needs hooks (the old skin hooked SetColorTexture of all textures);
---   * its "custom theme" is 22 colours as a short text (CustomThemes.lua:29-49):
---     "1:<name as hex bytes>:<base theme>:<22 colours RRGGBB>", at most 260 characters;
---   * the only way in that ForeverWisp offers is its appearance import (Appearance.lua:134-200,
---     Settings > Appearance & layout > Profiles): a text "FWAP3", one "key=value" line per
---     appearance setting ("_" = unset), every key exactly once, with a preview of each change
---     and an undo. Its namespace is private, there is no call and no event for it.
--- BoroUI never writes ForeverWisp's saved settings. It builds the import text on a click: the
--- player's current values (ForeverWispDB, read only) with the theme set to BoroUI's, so the
--- preview in ForeverWisp lists nothing but the theme. The player pastes and applies it there.
+-- BoroUI's colours as a theme for ForeverWisp's own appearance import.
+-- BoroUI never writes ForeverWisp's settings: it builds the import text on a click.
 local Theme = ns.Theme
 local C = Theme.color
 local L = ns.L
@@ -23,8 +10,7 @@ local FT = {}
 ns.ForeverWispTheme = FT
 
 FT.NAME = "BoroUI"
--- The base decides art and type, not colours: "forever" is the flat one (no header band, no
--- frame trim, no faction art), so BoroUI's card stays whole.
+-- The flat base theme, so BoroUI's card stays whole.
 FT.BASE = "forever"
 
 -- ForeverWisp's 22 colour keys in the order of its code (CustomThemes.lua:4-9).
@@ -39,9 +25,7 @@ local function over(ground, wash)
         ground[3] + (wash[3] - ground[3]) * t }
 end
 
--- What each key paints in ForeverWisp, and BoroUI's token for it. Gold stays off running text:
--- the accent (links, names, section heads, the progress line, the arrow) is the light active ink,
--- attention (blocked, log full) amber, done the quiet green; the primary button is the hot one.
+-- BoroUI's token for each of ForeverWisp's colour keys.
 function FT.Palette()
     return {
         bg = C.comb, panel = C.comb2, raised = C.raise,
@@ -67,8 +51,7 @@ function FT.Code()
     return table.concat(fields, ":")
 end
 
--- The appearance settings of an import text in ForeverWisp's order (Appearance.lua:13-52):
--- n number, b boolean, e a word. The four notice keys live in one table of its settings.
+-- The appearance settings of an import text in ForeverWisp's order: n number, b boolean, e word.
 FT.FIELDS = {
     { "theme", "e" }, { "customTheme", "e" }, { "scale", "n" }, { "textSize", "n" }, { "panelWidth", "n" },
     { "backgroundOpacity", "n" }, { "compact", "b" }, { "contentDensity", "e" },
@@ -130,8 +113,7 @@ function FT.Hint()
     return true
 end
 
--- The block on the page "Fenster und Skins", area "Andere Addons". Nothing happens before the
--- click, and the click only fills BoroUI's own text field.
+-- The block on the options page; the click only fills BoroUI's own text field.
 function FT.Options(s, f)
     local UI = ns.UI
     s.section("ForeverWisp", "Farben im BoroUI-Ton über ForeverWisps eigenes Thema")

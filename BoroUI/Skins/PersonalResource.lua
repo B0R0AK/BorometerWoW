@@ -1,22 +1,8 @@
 local _, ns = ...
 
--- The personal resource display (Blizzard_PersonalResourceDisplay, the same file in Retail and
--- WoW Forever: PersonalResourceDisplayFrame, in 12.x an Edit Mode system of its own with health,
--- power, an alternate power bar and the class resource). Wish 02.12.2026: "Personalresource
--- display auch" - the bars in BoroUI's bar picture.
--- Each bar (PersonalResourceStatusBar, a TextStatusBar): Blizzard's background atlas turns
--- invisible and BoroUI's dark lane with a hairline lies under the bar; health and power get the
--- theme's flat fill; the three texts (TextString, LeftText, RightText) are set in Anton.
--- What stays Blizzard's: every value and text (the client fills the bars and writes the numbers;
--- nothing is read or compared here), the colours (health green or class colour, power by type:
--- both are Edit Mode's and the game's meaning), heal prediction, absorbs, the cost preview, the
--- spark animations, the alternate power bar's fill (its atlas is set again by its class mixin)
--- and the class resource (combo points and the like: Blizzard's own art, not restyled).
--- Width, heights, spacing, scale, opacity and what is hidden are Edit Mode's settings; the lanes
--- are anchored to the bars and follow them.
--- Nothing is written into Blizzard's tables, no script, no hook, none of its Lua methods called.
--- The look is set once: none of Blizzard's updates sets the texture, the alpha or the font again,
--- so nothing listens and nothing ticks.
+-- The personal resource display: a dark lane under each bar, flat fills, texts in Anton.
+-- Values, colours and the class resource stay Blizzard's; nothing is read or compared.
+-- No field, script or hook; set once, nothing listens.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -35,8 +21,7 @@ local function usable(f)
     return isWidget(f) and not (type(f.IsForbidden) == "function" and f:IsForbidden())
 end
 
--- `host`: the frame the lane is drawn on (the bar itself, or the health bar's container, which
--- keeps its width while the health bar shrinks with a lowered maximum).
+-- `host`: the frame the lane is drawn on (the bar or the health bar's container).
 local function dress(bar, host, fill)
     if lanes[bar] or not usable(bar) or type(bar.SetStatusBarTexture) ~= "function" then return end
     host = usable(host) and host or bar
