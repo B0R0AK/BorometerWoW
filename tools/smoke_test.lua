@@ -23292,6 +23292,8 @@ test("performance: the client's language is asked once, the search index keeps i
     local low = 0
     for _, e in ipairs(S2.BuildIndex and hits or {}) do if e.low then low = low + 1 end end
     assert(low == #hits, "every hit keeps its lower case text")
+end)
+
 -- Performance review of the skins M to Z (03.12.2026) ----------------------------------------------
 test("skin texts: a painted text that is not on screen is left out of the next paints, and painted again when it shows or changes", function()
     local P, C = ns.EditModeSkin.Parts, ns.Theme.color
@@ -23387,6 +23389,8 @@ test("quest tracker: a row text gets its font once, again only when face, size o
     end)
     ns.Theme.ApplyOutline = old
     if not ok then error(err, 0) end
+end)
+
 -- Performance review 03.12.2026, skins A to L: the same looks at lower cost -------------------------
 test("perf skins a-l: children into a kept list, cut to what the frame has", function()
     local Parts = ns.EditModeSkin.Parts
