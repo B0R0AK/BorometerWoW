@@ -31,10 +31,10 @@ end
 
 local function cfgGet(section, key) return function() return ns.Config:Get(section)[key] end end
 local function cfgSet(section, key) return function(v) ns.Config:Get(section)[key] = v end end
-local function px(v) return ("%d\194\160px"):format(v) end
+local px = ns.Theme.Px
 local function pt(v) return ("%s pt"):format(v) end
 local function n(v) return ("%d"):format(v) end
-local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+local pct = ns.Theme.Pct
 
 -- The rows of one bar (index: a number or a function giving it).
 local function barRows(s, f, index, most)
@@ -57,7 +57,7 @@ local function barRows(s, f, index, most)
     s.sub("Sichtbarkeit")
     s.row("Deckkraft im Kampf", UI.Stepper(f, g("alpha"), st("alpha"), 0.1, 1, 0.05, pct, visible))
     -- Out of combat: its own value once set, else the same as in combat.
-    s.row("Deckkraft außerhalb des Kampfes", UI.Stepper(f, function()
+    s.row("Deckkraft außerhalb Kampf", UI.Stepper(f, function()
         local o = AB.BarConfig(i())
         return o.alphaOOC or o.alpha
     end, st("alphaOOC"), 0, 1, 0.05, pct, visible))

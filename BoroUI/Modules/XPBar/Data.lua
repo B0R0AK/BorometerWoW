@@ -121,11 +121,11 @@ function D.Eta(cur, max, now)
     return math.max(0, max - cur) / rate * 3600
 end
 
--- "1 h 05 min", "12 min", "< 1 min": the same in both languages.
+-- "1 h 05 min", "12 min", "< 1 min" (non-breaking spaces): the same in both languages.
 function D.Duration(sec)
     if not sec then return nil end
     local m = math.floor(sec / 60 + 0.5)
-    if m < 1 then return "< 1 min" end
-    if m < 60 then return ("%d min"):format(m) end
-    return ("%d h %02d min"):format(math.floor(m / 60), m % 60)
+    if m < 1 then return "< 1\194\160min" end
+    if m < 60 then return ("%d\194\160min"):format(m) end
+    return ("%d\194\160h %02d\194\160min"):format(math.floor(m / 60), m % 60)
 end

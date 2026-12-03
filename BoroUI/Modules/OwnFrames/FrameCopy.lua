@@ -37,7 +37,7 @@ local TIER_SIZE = {
 }
 function OF.SizeFields(key) return isTier(key) and TIER_SIZE or FRAME_SIZE end
 
-local function px(v) return ("%d\194\160px"):format(v) end
+local px = ns.Theme.Px
 local FORMAT = {
     px = px,
     pxOff = function(v) return v == 0 and L("Aus") or px(v) end,

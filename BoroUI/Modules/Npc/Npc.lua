@@ -30,5 +30,5 @@ end
 
 -- A line into the chat, already translated and filled in.
 function N.Say(text)
-    print("|cffe0a64aBoroUI|r", text)
+    print(ns.Theme:Code(ns.Theme.color.gold) .. "BoroUI|r", text)
 end

@@ -607,7 +607,7 @@ local function build()
     preview.health:SetVertexColor(C.pos[1] * 0.7, C.pos[2] * 0.7, C.pos[3] * 0.7, 1)
     preview.power = preview:CreateTexture(nil, "ARTWORK")
     preview.power:SetTexture(Theme.bar)
-    preview.power:SetVertexColor(0.27, 0.5, 0.92, 1)
+    preview.power:SetVertexColor(C.power[1], C.power[2], C.power[3], 1)
     -- Portrait place.
     preview.portrait = preview:CreateTexture(nil, "ARTWORK")
     preview.portrait:SetTexture(Theme.bar)

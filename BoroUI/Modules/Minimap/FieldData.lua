@@ -164,9 +164,11 @@ F.Register({
 -- "2 T 4 h", "5 h 12 m", "7 m".
 local function span(sec)
     local d, h, m = math.floor(sec / 86400), math.floor(sec / 3600) % 24, math.floor(sec / 60) % 60
-    if d > 0 then return L("%d T %d h"):format(d, h) end
-    if h > 0 then return L("%d h %d m"):format(h, m) end
-    return L("%d m"):format(m)
+    -- non-breaking space between a number and its unit
+    local function nb(t) return (t:gsub("(%d) (%a)", "%1\194\160%2")) end
+    if d > 0 then return nb(L("%d T %d h"):format(d, h)) end
+    if h > 0 then return nb(L("%d h %d m"):format(h, m)) end
+    return nb(L("%d m"):format(m))
 end
 local function reset(kind)
     local D = C_DateAndTime

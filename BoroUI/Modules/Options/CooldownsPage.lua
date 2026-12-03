@@ -142,9 +142,9 @@ local function swing(s, f)
     s.section("Größe und Sichtbarkeit", "Blizzards eigene Einstellungen je Balken, aus dem Edit-Mode-Layout")
     local bars = {}
     for i, b in ipairs(SW.BARS) do bars[i] = { b.key, b.label } end
-    s.row("Balken", UI.Choice(f, bars, function() return P.bar end, function(v) P.bar = v end, function() s.refresh() end))
     f.swing.write = s.check("Blizzards Swingtimer-Einstellungen von BoroUI aus ändern",
         function() return sw().blizzWrite == true end, function(v) sw().blizzWrite = v and true or false end)
+    s.row("Balken", UI.Choice(f, bars, function() return P.bar end, function(v) P.bar = v end, function() s.refresh() end))
     f.swing.status = LO.Status(s, layout)
     LO.Rows(s, f, layout, "swing", f.swing)
     s.note("Standard aus: dann ändert sie nur der Edit Mode. Eingeschaltet schreibt BoroUI die Werte in Blizzards aktives "

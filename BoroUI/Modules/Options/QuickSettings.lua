@@ -8,8 +8,8 @@ ns.QuickSettings = Q
 local Theme = ns.Theme
 local C = Theme.color
 
-local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
-local function px(v) return ("%d\194\160px"):format(v) end
+local pct = ns.Theme.Pct
+local px = ns.Theme.Px
 
 local function stepper(label, get, set, min, max, step, fmt, apply)
     return { kind = "stepper", label = label, get = get, set = set, min = min, max = max, step = step, fmt = fmt or px,
@@ -58,7 +58,7 @@ local KINDS = {
             stepper("Kachelhöhe", g("health"), s("health"), 12, 120, 1, px, apply),
             stepper("Gruppen je Reihe", g("perLine"), s("perLine"), 1, R.GROUPS, 1, num, apply),
             stepper("Abstand der Kacheln", g("gap"), s("gap"), 0, 30, 1, px, apply),
-            stepper("Abstand der Raidgruppen", g("groupGap"), s("groupGap"), 0, 80, 1, px, apply),
+            stepper("Gruppenabstand", g("groupGap"), s("groupGap"), 0, 80, 1, px, apply),
         }
     end },
     -- Class resources on their own place.

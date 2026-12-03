@@ -5,7 +5,7 @@ local L = ns.L
 local OF = ns.OwnFramesModule
 local R = OF.Raid
 
-local function px(v) return ("%d\194\160px"):format(v) end
+local px = ns.Theme.Px
 
 function R.BuildOptions(s, f)
     local UI = ns.UI

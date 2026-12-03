@@ -17,7 +17,7 @@ local function cfgGet(key) return function() return ns.Config:Get("tooltips")[ke
 local function cfgSet(key) return function(v) ns.Config:Get("tooltips")[key] = v end end
 local function infoGet(key) return function() return ns.Config:Get("tipinfo")[key] end end
 local function infoSet(key) return function(v) ns.Config:Get("tipinfo")[key] = v end end
-local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+local pct = ns.Theme.Pct
 local function skinOn() return ns.Config:Get("skins").enabled.Tooltips ~= false end
 
 -- A change works with the next tooltip.
@@ -134,7 +134,7 @@ function P.Build()
     s.row("Platz", UI.Choice(f, { { "blizzard", "Wie Blizzard" }, { "mouse", "An der Maus" },
         { "fixed", "An fester Stelle" } }, cfgGet("anchor"), cfgSet("anchor"), apply))
     s.row("Abstand zur Maus", UI.Stepper(f, cfgGet("mouseGap"), cfgSet("mouseGap"), 0, 60, 2,
-        function(v) return ("%d px"):format(v) end, apply))
+        ns.Theme.Px, apply))
     s.note("„Wie Blizzard“: unten rechts, verschiebbar in Blizzards Edit Mode. „An fester Stelle“: der Griff "
         .. "„Tooltip“ im Verschiebemodus; der Tooltip wächst von dort in den Schirm hinein. Tooltips, die an "
         .. "ihrem Knopf hängen (Taschen, Menüs, Minimap), bleiben dort.")

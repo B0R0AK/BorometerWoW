@@ -4,7 +4,7 @@ local L = ns.L
 -- Settings cards of the aura elements (group, raid, bosses); same entries as the designer.
 local OF = ns.OwnFramesModule
 
-local function px(v) return ("%d\194\160px"):format(v) end
+local px = ns.Theme.Px
 local function upTo(v)
     if v <= 0 then return L("Aus") end
     return v >= 60 and ("%d\194\160min"):format(math.floor(v / 60 + 0.5)) or ("%d\194\160s"):format(v)

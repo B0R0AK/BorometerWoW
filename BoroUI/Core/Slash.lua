@@ -18,7 +18,7 @@ local help = {
     "/boro meterlayout - Blizzards Meter-Einstellungen im aktiven Edit-Mode-Layout auflisten (Fehlersuche)",
     "/boro swinglayout - Blizzards Swingtimer-Einstellungen im aktiven Edit-Mode-Layout auflisten (Fehlersuche)",
     "/boro anchors - Anker in Blizzards Edit-Mode-Layouts auflisten, die nicht am Bildschirm hängen (Fehlersuche)",
-    "/boro frames - Spieler-, Ziel- und Ziel-des-Ziels-Fenster",
+    "/boro frames - BoroUIs Einheitenfenster (Einstellungen), /boro blizzframes - Blizzards Einheitenfenster-Optionen",
     "/boro xp - Erfahrungsbalken: Größe, Text, Farbe",
     "/boro minimap - Form der Minimap und ihre Knöpfe (/boro minimap toggle: Karte ein/aus, /boro minimap debug: Maße für die Fehlersuche, /boro minimap pins: Addon-Markierungen)",
     "/boro tray - Inhalt der Addon-Tasche auflisten (Fehlersuche)",
@@ -40,9 +40,23 @@ local help = {
     "/boro version - Build von BoroUI",
     "/boro module <name> on|off - Modul schalten",
     "/boro modules - Module auflisten",
-    "/boro resetpos - Positionen zurücksetzen",
-    "/boro reset - Profil zurücksetzen (lädt neu)",
+    "/boro resetpos - Positionen zurücksetzen (zweimal eingeben)",
+    "/boro reset - Profil zurücksetzen (lädt neu; zweimal eingeben)",
 }
+
+-- A destructive command runs on its second identical call within this many seconds.
+local CONFIRM_WINDOW = 10
+local armed = {}
+local function confirmed(name)
+    local now = GetTime()
+    if armed[name] and now - armed[name] <= CONFIRM_WINDOW then
+        armed[name] = nil
+        return true
+    end
+    armed[name] = now
+    ns.Debug.Print(ns.L("Zum Bestätigen noch einmal eingeben: /boro %s"):format(name))
+    return false
+end
 
 SlashCmdList.BOROMETER = function(msg)
     local cmd, a, b = strsplit(" ", strtrim(msg or ""))
@@ -67,7 +81,9 @@ SlashCmdList.BOROMETER = function(msg)
         ns.Perf.Command(a and a:lower())
     elseif cmd == "xp" and ns.XPBarOptions then
         ns.XPBarOptions:Toggle()
-    elseif cmd == "frames" and ns.UnitFrameOptions then
+    elseif cmd == "frames" and ns.Settings then
+        ns.Settings:Open("ownframes")
+    elseif cmd == "blizzframes" and ns.UnitFrameOptions then
         ns.UnitFrameOptions:Toggle()
     elseif cmd == "welcome" and ns.Welcome then
         ns.Welcome.Open()
@@ -123,9 +139,9 @@ SlashCmdList.BOROMETER = function(msg)
     elseif cmd == "windows" and a == "mod" and (b == "none" or b == "shift" or b == "ctrl" or b == "alt") then
         ns.Config:Get("windows").modifier = b
     elseif cmd == "resetpos" then
-        ns.Mover:ResetAll()
+        if confirmed("resetpos") then ns.Mover:ResetAll() end
     elseif cmd == "reset" then
-        ns.Config:Reset()
+        if confirmed("reset") then ns.Config:Reset() end
     elseif cmd == "modules" then
         for name, m in pairs(ns.modules) do
             ns.Debug.Print(name, m:IsEnabled() and ("|cff8cc169" .. ns.L("an") .. "|r") or ("|cffe0644f" .. ns.L("aus") .. "|r"))

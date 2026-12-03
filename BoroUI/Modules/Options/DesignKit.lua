@@ -13,6 +13,16 @@ function K.Confirm(btn, label, seconds, noteFs)
         c.token = c.token + 1
         btn.armed, c.action = false, nil
         btn.label:SetText(L(label))
+        -- Back from the danger look (only UI.Button has a plate and SetHot).
+        if c.danger and btn.plate and btn.SetHot then
+            c.danger = false
+            if btn.hot then
+                btn:SetHot(true)
+            else
+                btn.plate:SetRing(ns.Theme.color.ctlEdge)
+                ns.Theme:SetRole(btn.label, "label", ns.Theme.color.text)
+            end
+        end
         if noteFs and c.saved ~= nil then
             noteFs:SetText(c.saved)
             c.saved = nil
@@ -22,6 +32,12 @@ function K.Confirm(btn, label, seconds, noteFs)
         c.Disarm()
         btn.armed, c.action = true, action
         btn.label:SetText(question)
+        -- Armed: red ring and label, so the second click reads as a risk.
+        if btn.plate and btn.SetHot then
+            c.danger = true
+            btn.plate:SetRing(ns.Theme.color.danger)
+            ns.Theme:SetRole(btn.label, "label", ns.Theme.color.neg)
+        end
         if noteFs and warning then
             c.saved = noteFs:GetText() or ""
             noteFs:SetText(warning)
@@ -206,7 +222,16 @@ function K.ListRow(list, o)
     local dot = CreateFrame("Button", nil, r)
     dot:SetSize(14, 14)
     dot:SetPoint("LEFT", 4, 0)
-    Theme:Plate(dot, { radius = 7, fill = C.wellDeep, ring = C.hairStrong, keepRing = true })
+    -- Round dot: the round fill and ring textures of the minimap shape (no nine-slice for 14 px).
+    local round = Theme.minimapShape.round
+    local disc = dot:CreateTexture(nil, "BACKGROUND")
+    disc:SetTexture(round.fill)
+    disc:SetAllPoints()
+    disc:SetVertexColor(C.wellDeep[1], C.wellDeep[2], C.wellDeep[3], C.wellDeep[4])
+    local edge = dot:CreateTexture(nil, "BORDER")
+    edge:SetTexture(round.ring)
+    edge:SetAllPoints()
+    edge:SetVertexColor(C.hairStrong[1], C.hairStrong[2], C.hairStrong[3], C.hairStrong[4])
     r.dotOn = dot:CreateTexture(nil, "OVERLAY")
     r.dotOn:SetTexture(Theme.bar)
     r.dotOn:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)

@@ -24,7 +24,7 @@ table.insert(_G.RXPGuides_Themes, {
     borderColor = rgba(C.ridge, 1),
     -- The active step's tick and the map pins: amber (selection carries gold, Glut rule).
     mapPins = rgba(C.amber, 1),
-    tooltip = "|cFFE0A64A",
+    tooltip = Theme:Code(C.gold),
     textColor = { C.text[1], C.text[2], C.text[3] },
     font = Theme.bodyBold,
     texturePath = RXP_TEXTURES,

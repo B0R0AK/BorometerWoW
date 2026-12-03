@@ -16,7 +16,7 @@ end
 local function cfg() return ns.Config:Get("unitframes") end
 local function apply() if ns.UnitFrames then ns.UnitFrames:Apply() end end
 local function pt(v) return ("%s pt"):format((v % 1 == 0) and ("%d"):format(v) or ("%.1f"):format(v)) end
-local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+local pct = ns.Theme.Pct
 
 -- BoroUI's own unit frames run (then Blizzard's frames are off and this page waits).
 function Options.OwnOn()

@@ -28,9 +28,9 @@ end
 local function tooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetText("BoroUI")
-    GameTooltip:AddLine(L("Linksklick: Menü"), 1, 1, 1)
-    if ns.MinimapTray and BorometerAddonTray then GameTooltip:AddLine(L("Rechtsklick: Addon-Tasche"), 1, 1, 1) end
-    if self:GetParent() == Minimap then GameTooltip:AddLine(L("Ziehen: verschieben"), 1, 1, 1) end
+    ns.Theme:TipLine(GameTooltip, L("Linksklick: Menü"))
+    if ns.MinimapTray and BorometerAddonTray then ns.Theme:TipLine(GameTooltip, L("Rechtsklick: Addon-Tasche")) end
+    if self:GetParent() == Minimap then ns.Theme:TipLine(GameTooltip, L("Ziehen: verschieben")) end
     GameTooltip:Show()
 end
 

@@ -135,6 +135,9 @@ local function sheet(width, opts)
         pending = nil
         local fs = Theme:Text(f, nil, C.inkSoft, "label")
         fs:SetText(L(label))
+        -- Stay inside the label column, one line.
+        fs:SetWidth(LABEL_W - 8)
+        fs:SetWordWrap(false)
         track(fs, 0, y - 5)
         if label ~= "" then search(L(label), fs) end
         -- A choice wider than its room becomes a dropdown.

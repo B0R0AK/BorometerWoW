@@ -14,7 +14,7 @@ P.filter = ""    -- the filter of the skin lists (lower case)
 
 local function cfgGet(section, key) return function() return ns.Config:Get(section)[key] end end
 local function cfgSet(section, key) return function(v) ns.Config:Get(section)[key] = v end end
-local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+local pct = ns.Theme.Pct
 local function pt(v) return ("%s pt"):format(v) end
 
 local BORDER = { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } }

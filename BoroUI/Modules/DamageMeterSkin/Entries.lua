@@ -376,7 +376,8 @@ function DMS.SkinEntry(entry)
     -- Gold wash over the own row.
     d.wash = line(bar, "ARTWORK")
     d.wash:SetAllPoints(bar)
-    d.wash:SetGradient("HORIZONTAL", CreateColor(0.878, 0.651, 0.290, 0.18), CreateColor(0.878, 0.651, 0.290, 0.045))
+    d.wash:SetGradient("HORIZONTAL", CreateColor(C.gold[1], C.gold[2], C.gold[3], 0.18),
+        CreateColor(C.gold[1], C.gold[2], C.gold[3], 0.045))
     -- Sheen on the fill. Its size is secret: never read these regions.
     local fill = bar:GetStatusBarTexture()
     d.sheenTop = line(bar, "ARTWORK")

@@ -8,7 +8,7 @@ local BL = ns.MeterLayout
 
 local LOCKED_ALPHA = 0.45
 
-local function px(v) return ("%d\194\160px"):format(v) end
+local px = ns.Theme.Px
 local function pct(v) return ("%d\194\160%%"):format(v) end
 
 -- `bl`: a function giving the layout to show.

@@ -19,9 +19,9 @@ Options.Apply = apply
 
 local function getter(k) return function() return cfg()[k] end end
 local function setter(k) return function(v) cfg()[k] = v end end
-local function px(v) return ("%d\194\160px"):format(v) end
+local px = ns.Theme.Px
 local function pt(v) return ("%s pt"):format((v % 1 == 0) and ("%d"):format(v) or ("%.1f"):format(v)) end
-local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+local pct = ns.Theme.Pct
 
 -- Mover ids to areas.
 function Options.AreaOf(id)
@@ -119,7 +119,7 @@ local function build()
     s.note("Ohne eigenen Rahmen bestimmt Blizzards Edit Mode Größe und Ort der Karte.")
     -- Zone map at the card.
     s.section("Zonenkarte", "Blizzards kleine Zonenkarte an der Minimap, gleich breit und im selben Stil")
-    s.row("Zonenkarte an der Minimap andocken", UI.Choice(f, { { "off", "Aus" }, { "below", "Unter der Karte" },
+    s.row("Zonenkarte andocken", UI.Choice(f, { { "off", "Aus" }, { "below", "Unter der Karte" },
         { "beside", "Neben der Karte" } }, function() return cfg().zoneDock or "off" end, setter("zoneDock"),
         function() if ns.MinimapZoneDock then ns.MinimapZoneDock.Apply() end end))
     s.note("Die Zonenkarte öffnet Blizzard mit der Taste „Zonenkarte“ (Tastaturbelegung, Oberfläche); BoroUI hängt sie dann an und setzt sie beim Abschalten an ihren alten Platz zurück. Im Kampf wartet die Änderung bis nach dem Kampf.")

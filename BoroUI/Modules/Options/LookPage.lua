@@ -8,7 +8,7 @@ ns.LookPage = P
 
 local function cfgGet(key) return function() return ns.Config:Get("look")[key] end end
 local function cfgSet(key) return function(v) ns.Config:Get("look")[key] = v end end
-local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+local pct = ns.Theme.Pct
 
 local PREVIEW_W, PREVIEW_H, SIDE_X, HEAD_H = 372, 140, 392, 160
 

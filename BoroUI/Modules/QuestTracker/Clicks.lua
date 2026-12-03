@@ -146,14 +146,14 @@ function R.onEnter(self)
     end
     if not k and R.AddRewards then R.AddRewards(self) end  -- Rewards.lua
     if k then
-        if k.hint then GameTooltip:AddLine(L(k.hint), 0.8, 0.8, 0.8, true) end
+        if k.hint then ns.Theme:TipLine(GameTooltip, L(k.hint), true) end
     elseif isTask(self) then
-        GameTooltip:AddLine(L("Klick: Pfeil folgt dem Ziel · Rechtsklick: Menü"), 0.8, 0.8, 0.8, true)
+        ns.Theme:TipLine(GameTooltip, L("Klick: Pfeil folgt dem Ziel · Rechtsklick: Menü"), true)
     else
-        GameTooltip:AddLine(self.auto and L("Klick: Quest abgeben · Umschalt+Klick: Pfeil folgt ihr · Rechtsklick: Menü")
-            or L("Klick: Quest öffnen · Umschalt+Klick: Pfeil folgt ihr · Rechtsklick: Menü"), 0.8, 0.8, 0.8, true)
-        GameTooltip:AddLine(L("Umschalt+Klick bei offener Chat-Eingabe: Quest-Link in den Chat"), 0.8, 0.8, 0.8, true)
-        GameTooltip:AddLine(L("Klick auf die Stufe: einklappen"), 0.8, 0.8, 0.8, true)
+        ns.Theme:TipLine(GameTooltip, self.auto and L("Klick: Quest abgeben · Umschalt+Klick: Pfeil folgt ihr · Rechtsklick: Menü")
+            or L("Klick: Quest öffnen · Umschalt+Klick: Pfeil folgt ihr · Rechtsklick: Menü"), true)
+        ns.Theme:TipLine(GameTooltip, L("Umschalt+Klick bei offener Chat-Eingabe: Quest-Link in den Chat"), true)
+        ns.Theme:TipLine(GameTooltip, L("Klick auf die Stufe: einklappen"), true)
     end
     GameTooltip:Show()
 end

@@ -10,8 +10,8 @@ local C = Theme.color
 
 local function cfgGet(section, key) return function() return ns.Config:Get(section)[key] end end
 local function cfgSet(section, key) return function(v) ns.Config:Get(section)[key] = v end end
-local function px(v) return ("%d\194\160px"):format(v) end
-local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+local px = ns.Theme.Px
+local pct = ns.Theme.Pct
 local function keyOf(key) return type(key) == "function" and key() or key end
 
 -- Designs with a short sentence each.

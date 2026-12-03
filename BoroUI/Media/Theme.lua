@@ -25,6 +25,8 @@ Theme.color = {
     amber = hex("c8791e"), gold = hex("e0a64a"), lite = hex("efc078"), deep = hex("8a5314"),
     hotFoot = hex("b36d1e"),
     pos = hex("8cc169"), neg = hex("e0644f"), info = hex("6fa8d8"), danger = hex("b4352a"),
+    -- cool blues of the unit frames: the edge of an overshield, the power bar preview
+    overshield = hex("8cd9ff"), power = hex("4580eb"),
     -- hit kinds
     catNormal = hex("6b5f4f"), catHeavy = hex("cbbca6"), catCritHeavy = hex("d35503"), catShield = hex("6f8f99"),
     -- cool lines: control ring, hairlines (cool grey at low alpha, never brown)
@@ -202,13 +204,47 @@ function Theme:Backdrop(frame, edge, edgeAlpha)
 end
 
 -- Short numbers: 466 · 466.8k · 1.37M. Only for plain numbers, never secrets.
+-- The bracket is decided after rounding: 999.6 gives 1.0k, 999960 gives 1.00M.
 function Theme.Short(n)
     if type(n) ~= "number" or n ~= n then return "–" end
     local a = math.abs(n)
-    if a < 10 then return ("%.1f"):format(n) end
-    if a < 1000 then return ("%d"):format(math.floor(n + 0.5)) end
-    if a < 1e6 then return ("%.1fk"):format(n / 1e3) end
-    if a < 1e9 then return ("%.2fM"):format(n / 1e6) end
+    if a < 10 then
+        local s = ("%.1f"):format(n)
+        if math.abs(tonumber(s)) < 10 then return s end
+    end
+    if a < 1000 then
+        local r = math.floor(n + 0.5)
+        if math.abs(r) < 1000 then return ("%d"):format(r) end
+    end
+    if a < 1e6 then
+        local s = ("%.1fk"):format(n / 1e3)
+        if math.abs(tonumber(s:sub(1, -2))) < 1000 then return s end
+    end
+    if a < 1e9 then
+        local s = ("%.2fM"):format(n / 1e6)
+        if math.abs(tonumber(s:sub(1, -2))) < 1000 then return s end
+    end
     return ("%.2fB"):format(n / 1e9)
+end
+
+-- Whole numbers with a non-breaking space before the unit (slider values).
+function Theme.Pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+function Theme.Px(v) return ("%d\194\160px"):format(v) end
+function Theme.Sec(v) return ("%d\194\160s"):format(v) end
+
+-- "|cffRRGGBB" from a colour token; read at print time so an accent change is followed.
+function Theme:Code(c)
+    local function b(v) return math.floor(v * 255 + 0.5) end
+    return ("|cff%02x%02x%02x"):format(b(c[1]), b(c[2]), b(c[3]))
+end
+
+-- Tooltip lines: a head in the bright ink, body lines in the soft ink.
+function Theme:TipHead(tip, text)
+    local c = self.color.text
+    tip:AddLine(text, c[1], c[2], c[3])
+end
+function Theme:TipLine(tip, text, wrap)
+    local c = self.color.inkSoft
+    tip:AddLine(text, c[1], c[2], c[3], wrap)
 end
 

@@ -28,7 +28,7 @@ function CL.BuildBarCard(s, f, key, opts)
     local UI = ns.UI
     local function k() return type(key) == "function" and key() or key end
     local function cast() return CL.Config() end
-    local function px(v) return ("%d\194\160px"):format(v) end
+    local px = ns.Theme.Px
     local function ap() apply(s) end
     s.section(opts.title or "Zauberleiste", opts.note or "Am Fenster oder eigenständig mit eigenem Platz")
     if opts.choose then s.row(opts.choose[1], opts.choose[2]) end

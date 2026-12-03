@@ -14,7 +14,7 @@ end
 
 local function cfgGet(key) return function() return ns.Config:Get("chatskin")[key] end end
 local function cfgSet(key) return function(v) ns.Config:Get("chatskin")[key] = v end end
-local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+local pct = ns.Theme.Pct
 
 -- The chat skin's switch.
 local function skinOn() return ns.Config:Get("skins").enabled.Chat ~= false end

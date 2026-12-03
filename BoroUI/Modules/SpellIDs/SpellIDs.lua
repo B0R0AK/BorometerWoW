@@ -184,7 +184,7 @@ function M.Report(unit)
             if not a then break end
             if plain(a.spellId) and plain(a.name) then
                 any = true
-                local dur = plain(a.duration) and a.duration > 0 and ("%d s"):format(a.duration) or L("ohne Dauer")
+                local dur = plain(a.duration) and a.duration > 0 and ns.Theme.Sec(a.duration) or L("ohne Dauer")
                 local mine = plain(a.isFromPlayerOrPlayerPet) and a.isFromPlayerOrPlayerPet and L(", von dir") or ""
                 P(("%s %s (%d), %s%s"):format(filter == "HELPFUL" and L("Buff") or L("Debuff"), a.name, a.spellId, dur, mine))
             end

@@ -12,7 +12,7 @@ local C = Theme.color
 local K = ns.DesignKit  -- Options/DesignKit.lua
 local groups, posParts, allControls = {}, {}, {}
 local posBar, posX, posY, title, hint, widthNote, fontNote
-local function px(v) return ("%d\194\160px"):format(v) end
+local px = ns.Theme.Px
 local function pxAuto(v) return v == 0 and L("Auto") or px(v) end
 local function pt(v) return v == 0 and L("Auto") or ("%s\194\160pt"):format(v) end
 

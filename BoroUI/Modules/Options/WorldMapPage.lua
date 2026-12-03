@@ -170,10 +170,10 @@ function P.Build()
     s.section("Aussehen der Schilder und Symbole", "Gilt für BoroUIs Schilder der Nachbargebiete und die Eingangssymbole")
     s.row("Schilder der Nachbargebiete", UI.Choice(f, { { "plate", "Dunkle Platte" }, { "text", "Nur Schrift" } },
         cfgGet("signStyle"), cfgSet("signStyle"), mapx))
-    s.row("Größe von Schildern und Symbolen", UI.Stepper(f,
+    s.row("Größe der Schilder", UI.Stepper(f,
         function() return math.floor((ns.Config:Get("worldmap").pinScale or 1) * 100 + 0.5) end,
         function(v) ns.Config:Get("worldmap").pinScale = v / 100 end, 70, 160, 10,
-        function(v) return ("%d %%"):format(v) end, mapx))
+        function(v) return ns.Theme.Pct(v / 100) end, mapx))
     s.row("Kontur der Schrift auf der Karte", UI.Dropdown(f, 200, function() return ns.Look:OutlineChoices(true) end,
         cfgGet("textEdge"), cfgSet("textEdge"), mapx))
 
@@ -183,7 +183,7 @@ function P.Build()
     s.row("Größe der kleinen Karte", UI.Stepper(f,
         function() return math.floor((ns.Config:Get("worldmap").smallScale or 1) * 100 + 0.5) end,
         function(v) ns.Config:Get("worldmap").smallScale = v / 100 end, 60, 140, 5,
-        function(v) return ("%d %%"):format(v) end, window))
+        function(v) return ns.Theme.Pct(v / 100) end, window))
     s.action("Größe zurücksetzen", 200, "Die kleine Karte wieder in Blizzards Größe (100 %)", function()
         local w = ns:GetModule("MapExtras").Window
         if w then w.Reset() end

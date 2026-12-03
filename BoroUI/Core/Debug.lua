@@ -8,7 +8,7 @@ local seen = {}
 -- The first argument is translated (ns.L); formatted texts translate their pattern before format.
 function Debug.Print(first, ...)
     if type(first) == "string" and ns.L then first = ns.L(first) end
-    print("|cffe0a64aBoroUI|r", first, ...)
+    print(ns.Theme and ns.Theme:Code(ns.Theme.color.gold) .. "BoroUI|r" or "BoroUI", first, ...)
 end
 
 -- Runs fn in an error boundary. One broken module or skin must not stop the rest.

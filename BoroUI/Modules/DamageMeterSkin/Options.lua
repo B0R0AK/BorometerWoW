@@ -20,9 +20,9 @@ end
 
 local function setter(key) return function(v) cfg()[key] = v end end
 local function getter(key) return function() return cfg()[key] end end
-local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+local pct = ns.Theme.Pct
 local function pt(v) return ("%s pt"):format((v % 1 == 0) and ("%d"):format(v) or ("%.1f"):format(v)) end
-local function px(v) return ("%d\194\160px"):format(v) end
+local px = ns.Theme.Px
 
 -- Is Details loaded?
 local function D_LOADED()
@@ -185,20 +185,20 @@ local function build()
 
     -- Area "Allgemein".
     s.area("general", "Allgemein")
-    s.bare()
-    ns.MeterLayoutOptions.General(s, f)
-    local reset
-    reset = s.action("Alle Meter-Einstellungen zurücksetzen", 280, "Zweimal klicken; Farben, Zeilen, Kopf und Fenster auf BoroUIs Standard",
-        function()
-            if reset.confirm.Click() then return end
-            reset.confirm.Arm(L("Wirklich zurücksetzen?"), function() Options:Reset() end)
-        end)
-    reset.confirm = ns.DesignKit.Confirm(reset, "Alle Meter-Einstellungen zurücksetzen")
     s.section("Sichtbarkeit", "Wann das Meter zu sehen ist; mit der Maus darüber immer ganz")
     local function vis() if ns.MeterVisibility then ns.MeterVisibility:Apply() end Options:Refresh() end
     s.row("Zeigen", UI.Choice(f, { { "always", "Immer" }, { "combat", "Im Kampf" }, { "group", "In Gruppe" },
         { "fade", "Abdunkeln" } }, getter("visibility"), setter("visibility"), vis))
     s.row("Abgedunkelt", UI.Stepper(f, getter("fadeAlpha"), setter("fadeAlpha"), 0.1, 0.9, 0.05, pct, vis))
+    s.bare()
+    ns.MeterLayoutOptions.General(s, f)
+    local reset
+    reset = s.action("Alle Meter-Einstellungen zurücksetzen", 280, "Noch einmal klicken; Farben, Zeilen, Kopf und Fenster auf BoroUIs Standard",
+        function()
+            if reset.confirm.Click() then return end
+            reset.confirm.Arm(L("Wirklich zurücksetzen?"), function() Options:Reset() end)
+        end)
+    reset.confirm = ns.DesignKit.Confirm(reset, "Alle Meter-Einstellungen zurücksetzen")
 
     s.area("rows", "Zeilen")
     buildRows(s, f, onChange)

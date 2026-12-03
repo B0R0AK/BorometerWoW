@@ -12,8 +12,8 @@ local function cfg() return ns.Config:Get("xpbar") end
 local function apply() if ns.XPBar then ns.XPBar:Apply() end end
 local function getter(k) return function() return cfg()[k] end end
 local function setter(k) return function(v) cfg()[k] = v end end
-local function px(v) return ("%d\194\160px"):format(v) end
-local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+local px = ns.Theme.Px
+local pct = ns.Theme.Pct
 
 -- Mover ids to areas (right click "Alle Einstellungen" in the move mode).
 function Options.AreaOf(id)

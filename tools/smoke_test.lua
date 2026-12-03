@@ -4451,8 +4451,20 @@ end)
 test("short numbers: rounded, point as decimal mark", function()
     local f = ns.Theme.Short
     assert(f(3.6666666666667) == "3.7", f(3.6666666666667))
-    assert(f(44) == "44" and f(999.6) == "1000" and f(466800) == "466.8k" and f(1370000) == "1.37M")
+    assert(f(44) == "44" and f(999.6) == "1.0k" and f(466800) == "466.8k" and f(1370000) == "1.37M")
     assert(f(0) == "0.0" and f(nil) == "–")
+    assert(f(999.4) == "999" and f(999960) == "1.00M" and f(999949) == "999.9k" and f(9.96) == "10")
+    assert(f(999996000) == "1.00B" and f(-999.6) == "-1.0k" and f(1000) == "1.0k")
+end)
+
+test("theme: unit helpers keep a non-breaking space, Code follows the token", function()
+    local T = ns.Theme
+    assert(T.Pct(0.5) == "50\194\160%" and T.Px(7) == "7\194\160px" and T.Sec(3) == "3\194\160s")
+    assert(T:Code({ 224 / 255, 166 / 255, 74 / 255, 1 }) == "|cffe0a64a")
+    local got = {}
+    local tip = { AddLine = function(_, t, r, g, b, w) got[#got + 1] = { t, r, g, b, w } end }
+    T:TipHead(tip, "a"); T:TipLine(tip, "b", true)
+    assert(got[1][2] == T.color.text[1] and got[2][2] == T.color.inkSoft[1] and got[2][5] == true)
 end)
 
 test("xpbar: Blizzard's bar manager hidden and kept hidden", function()
@@ -4909,6 +4921,26 @@ test("unit frames: class colour on Blizzard's green, secret target keeps green, 
     SlashCmdList.BOROMETER("frames")
 end)
 
+test("slash: reset and resetpos ask for a second call, frames opens the own page", function()
+    local mr, cr, n, m = ns.Mover.ResetAll, ns.Config.Reset, 0, 0
+    ns.Mover.ResetAll = function() n = n + 1 end
+    ns.Config.Reset = function() m = m + 1 end
+    SlashCmdList.BOROMETER("resetpos")
+    assert(n == 0, "first call only asks")
+    SlashCmdList.BOROMETER("resetpos")
+    assert(n == 1, "second call runs")
+    SlashCmdList.BOROMETER("reset")
+    S.clock = S.clock + 11
+    SlashCmdList.BOROMETER("reset")
+    assert(m == 0, "too late counts as a first call")
+    SlashCmdList.BOROMETER("reset")
+    assert(m == 1, "second call within 10 s runs")
+    ns.Mover.ResetAll, ns.Config.Reset = mr, cr
+    SlashCmdList.BOROMETER("frames")
+    assert(ns.Settings.Resolve("ownframes") == "ownframes" and BorometerSettings:IsShown(), "own page opened")
+    BorometerSettings:Hide()
+end)
+
 test("navigation: back from a window opened from the menu, minimap button", function()
     ns.Hub:ShowMenu()
     local menu = ns.Hub.menu
@@ -5330,8 +5362,8 @@ test("xpbar: XP of this session, per hour, time to level, reset from the menu", 
     assert(D.session.gained == 250, "250 gained: " .. D.session.gained)
     S.clock = S.clock + 1800
     assert(math.abs(D.PerHour(S.clock) - 500) < 1e-6, "500 per hour")
-    assert(D.Duration(D.Eta(700, 1000, S.clock)) == "36 min", "300 left at 500 per hour")
-    assert(D.Duration(5400) == "1 h 30 min" and D.Duration(10) == "< 1 min")
+    assert(D.Duration(D.Eta(700, 1000, S.clock)) == "36\194\160min", "300 left at 500 per hour")
+    assert(D.Duration(5400) == "1\194\160h 30\194\160min" and D.Duration(10) == "< 1\194\160min")
     S.xp.cur = 100  -- a level up: 300 to the end of the old level, then 100
     S.fire("PLAYER_XP_UPDATE")
     assert(D.session.gained == 650, "over the level up: " .. D.session.gained)
@@ -10705,6 +10737,12 @@ test("design kit: undo with merged steps and a limit, batched apply, snap, align
     assert(not btn.armed and not ask.Click() and ran == 0, "leaving calls it off")
     ask.Arm("Wirklich?", function() ran = ran + 1 end)
     assert(ask.Click() and ran == 1 and not btn.armed, "second click runs it once")
+    -- Armed: danger ring and red label; disarmed: back to the control ring and text ink.
+    local Cc = ns.Theme.color
+    ask.Arm("Wirklich?", function() end)
+    assert(btn.label.tc[1] == Cc.neg[1] and btn.plate.ring[1].vcolor[1] == Cc.danger[1], "danger look")
+    ask.Disarm()
+    assert(btn.label.tc[1] == Cc.text[1] and btn.plate.ring[1].vcolor[1] == Cc.ctlEdge[1], "normal look back")
     -- The three designers use the kit's history (one model each).
     local CD, RD = ns.CastDesigner, ns.DamageMeterSkin.RowDesigner
     assert(CD.Undo and RD.Undo and ns.OwnFramesModule.Designer.Undo, "designers built on the kit")
@@ -13918,7 +13956,7 @@ test("minimap paket 3, 5: zone map docked under or beside the card, never loaded
     mm.card.GetWidth = oldCW
     C_AddOns.LoadAddOn = oldLoad
     BattlefieldMapFrame, BattlefieldMapTab = nil, nil
-    assert(hitOn("minimap", "Dock the zone map at the minimap"), "setting found")
+    assert(hitOn("minimap", "Dock the zone map"), "setting found")
 end)
 
 -- World map skin (Skins/WorldMap.lua, Skins/WorldMapQuestLog.lua, 02.12.2026) ------------------------
@@ -14857,10 +14895,10 @@ test("Fenster: the card Charakterfenster names every switch, the search finds th
     St:Open("windows", "look")
     local f = St.Page("windows")
     local rows = cardRows(f, "Character window")
-    assert(rows["Durability on each equipment slot"] and rows["Durability threshold"] and rows["Outline of the numbers on the slots"],
+    assert(rows["Durability per slot"] and rows["Durability threshold"] and rows["Outline of the numbers"],
         "rows of the card")
     for _, text in ipairs({ "Equipment border in quality colour", "Item level on equipment",
-        "Durability on each equipment slot", "Item level and durability in the head of the character tab",
+        "Durability per slot", "Item level and durability in the head of the character tab",
         "Bar of the equipment sets below the weapons", "Inspect window: quality border, level on each slot and the average" }) do
         assert(hitOn("windows", text), "search finds: " .. text)
     end

@@ -53,7 +53,7 @@ function M.Tooltip(owner)
         local d = C_Reputation and C_Reputation.GetWatchedFactionData and C_Reputation.GetWatchedFactionData()
         if not d then GameTooltip:Hide() return end
         GameTooltip:SetText(d.name or "")
-        GameTooltip:AddLine(_G["FACTION_STANDING_LABEL" .. tostring(d.reaction)] or "", 1, 1, 1)
+        ns.Theme:TipHead(GameTooltip, _G["FACTION_STANDING_LABEL" .. tostring(d.reaction)] or "")
     elseif M.mode == "honor" then
         GameTooltip:SetText(L("Ehre, Stufe %d"):format(D.Num(UnitHonorLevel and UnitHonorLevel("player")) or 0))
     end

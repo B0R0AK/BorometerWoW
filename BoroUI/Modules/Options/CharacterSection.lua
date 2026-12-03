@@ -31,6 +31,6 @@ function O.Build(s, f)
     s.check("Leiste der Ausrüstungssets unter den Waffen", get("setBar"), set("setBar"), apply)
     s.note("Ein Klick auf ein Set legt es an, das angelegte trägt den goldenen Rand. Im Kampf wechselt BoroUI kein Set.")
     s.check("Betrachten-Fenster: Qualitätsrahmen, Stufe je Platz und Durchschnitt", get("inspect"), set("inspect"), apply)
-    s.row("Kontur der Zahlen auf den Plätzen", UI.Dropdown(f, 200, function() return ns.Look:OutlineChoices(true) end,
+    s.row("Kontur der Zahlen", UI.Dropdown(f, 200, function() return ns.Look:OutlineChoices(true) end,
         get("textEdge"), set("textEdge"), apply))
 end

@@ -7,7 +7,7 @@ ns.GeneralPage = P
 
 local function cfgGet(section, key) return function() return ns.Config:Get(section)[key] end end
 local function cfgSet(section, key) return function(v) ns.Config:Get(section)[key] = v end end
-local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
+local pct = ns.Theme.Pct
 
 -- The pixel perfect scale times `factor`, or nil.
 function P.PixelScale(factor)
