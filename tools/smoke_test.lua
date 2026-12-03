@@ -8467,6 +8467,45 @@ test("designer redesign: list, align, snap, undo and redo", function()
     win:Hide()
 end)
 
+test("own frames: layers of texts and symbols", function()
+    local OF = ns.OwnFramesModule
+    local D = OF.Designer
+    local Y = OF.Layers
+    assert(Y and Y.Of(nil) == Y.STANDARD and Y.Of({ layer = 9 }) == Y.STANDARD, "standard without or with a bad entry")
+    local o = OF.FrameConfig("player")
+    o.elements = nil
+    OF:Apply()
+    local f = OF.GetFrame("player")
+    local nameHome, readyHome = f.name:GetParent(), f.icons.ready:GetParent()
+    assert(nameHome == readyHome, "texts and symbols share one frame")
+    -- Ready check in front of the name.
+    o.elements = { ready = { layer = 3 } }
+    OF:Apply()
+    local h = f.icons.ready:GetParent()
+    assert(h ~= readyHome and h == f.layers[3], "symbol moved to the layer's frame")
+    assert(f.iconLetters.ready:GetParent() == h, "its letter with it")
+    assert(h:GetFrameLevel() == f:GetFrameLevel() + Y.LEVEL[3] and Y.LEVEL[3] > 24, "over the texts")
+    assert(f.name:GetParent() == nameHome, "the name stays")
+    o.elements = { ready = { layer = 3 }, name = { layer = 1 } }
+    OF:Apply()
+    assert(f.name:GetParent() == f.layers[1] and Y.LEVEL[1] < 24, "name to the back")
+    -- Back to standard: home again.
+    o.elements = nil
+    OF:Apply()
+    assert(f.icons.ready:GetParent() == readyHome and f.name:GetParent() == nameHome, "standard: home frame")
+    -- The designer writes the layer; standard clears it.
+    D.Open("player")
+    local win, boxes, setPicked = D._state()
+    setPicked("ready")
+    D._layer.Commit(4)
+    assert(o.elements.ready.layer == 4, "layer written")
+    D._layer.Commit(Y.STANDARD)
+    assert(o.elements.ready.layer == nil, "standard is no entry")
+    o.elements = nil
+    OF:Apply()
+    win:Hide()
+end)
+
 test("base profiles and the welcome screen", function()
     local W = ns.Welcome
     assert(W and W.PRESETS.healer and W.PRESETS.dps and W.PRESETS.tank, "three presets")

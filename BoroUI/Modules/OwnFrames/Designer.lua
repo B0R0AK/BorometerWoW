@@ -392,6 +392,11 @@ drawBox = function(el)
         end
         b:SetAlpha(shownOf(el.key) and 1 or 0.35)
         b.plate:SetRing(picked == el.key and C.gold or C.ctlEdge)
+        -- A box of another layer stacks under or over the rest, like its element.
+        if not (el.bar or el.aura) then
+            b.baseLevel = b.baseLevel or b:GetFrameLevel()
+            b:SetFrameLevel(math.max(1, b.baseLevel + (OF.Layers.Of(entry(el.key)) - OF.Layers.STANDARD) * 2))
+        end
     end
 end
 
@@ -949,6 +954,23 @@ local function build()
     resetAsk = ns.DesignKit.Confirm(resetAll, "Alle Elemente zurücksetzen")
     resetAll:SetPoint("TOPLEFT", 190, -64)
     D._resetAll = resetAll  -- tests
+    -- Layer of a text or symbol: what lies over what (Layers.lua).
+    local Y = OF.Layers
+    local layerLabel = Theme:Text(inspector, nil, C.dim, "label")
+    layerLabel:SetPoint("TOPLEFT", 420, -68)
+    layerLabel:SetText(L("Ebene"))
+    local layer = UI.Stepper(inspector, function() return Y.Of(picked and entry(picked)) end, function(v)
+        if not picked then return end
+        local e = entry(picked, true)
+        e.layer = v ~= Y.STANDARD and v or nil
+        if not e.x then e.x, e.y = placeOf(picked) end
+        if e.show == nil then e.show = shownOf(picked) end
+        if not e.size then e.size = sizeOf(picked) end
+        apply()
+    end, Y.MIN, Y.MAX, 1, function(v) return L(Y.NAMES[v] or Y.NAMES[Y.STANDARD]) end, redraw)
+    layer:SetPoint("TOPLEFT", 470, -64)
+    layer.label = layerLabel
+    D._layer = layer  -- also read by refreshInspector (upvalue limit) and tests
     local note = Theme:Text(inspector, nil, C.dimmer, "hint")
     note:SetPoint("TOPLEFT", 0, -98)
     -- Wrapped inside the card.
@@ -980,6 +1002,11 @@ local function build()
             if on then ch:Refresh() anyStyle = true end
         end
         local isBar = has and BAR[picked] == true
+        local layered = has and (TEXT_EL[picked] == true or (OF.ICON_STYLES ~= nil and iconOf(picked) ~= nil))
+        local ly = D._layer
+        ly.label:SetShown(layered)
+        ly:SetShown(layered)
+        if layered then ly:Refresh() end
         sizeLabel:SetShown(has and not isBar)
         size:SetShown(has and not isBar)
         widthLabel:SetShown(isBar)

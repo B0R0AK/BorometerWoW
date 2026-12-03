@@ -194,6 +194,7 @@ Modules\OwnFrames\BossAuras.lua
 Modules\OwnFrames\PrivateAuras.lua
 Modules\OwnFrames\AuraOptions.lua
 Modules\OwnFrames\Status.lua
+Modules\OwnFrames\Layers.lua
 Modules\OwnFrames\ClassPower.lua
 Modules\OwnFrames\Raid.lua
 Modules\OwnFrames\RaidLayout.lua

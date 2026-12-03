@@ -2844,3 +2844,8 @@ T["Symbol bei Dungeon- und Raidquests, „+“ an der Stufe bei Gruppenquests"] 
 T["Feine Linie zwischen den Quests"] = "Hairline between quests"
 T["Kontrollverlust"] = "Loss of control"
 T["Die Anzeige bei Betäubung, Stille und anderem Kontrollverlust"] = "The display for stuns, silences and other loss of control"
+T["Ebene"] = "Layer"
+T["Hinten"] = "Back"
+T["Vorne"] = "Front"
+T["Vorne +1"] = "Front +1"
+T["Vorne +2"] = "Front +2"
