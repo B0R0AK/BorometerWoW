@@ -1,18 +1,12 @@
 local _, ns = ...
 local L = ns.L
 
--- The page "Module" (key "modules"; redesign 02.12.2026 like the other groups, wish: "dass jeder
--- Button klar ist, was er macht"; before: "einzelne Module ausschalten, damit man andere Addons oder
--- Blizzards Standardfenster nutzen kann"). A module that is off does not start at the next login:
--- what it would replace stays Blizzard's (or another addon's). One row per module: its switch, one
--- sentence what it does, its state (waits for /reload, another addon takes over) and a button to
--- its settings. The rows stand in a card per group of the settings window; a filter narrows them;
--- "Neu laden" glows only while a change waits. The switch is the profile's module list
--- (Config:SetModuleEnabled, also /boro module <name> on|off).
+-- Settings page "Module": a row per module with switch, state and a button to its settings.
+-- A module that is off does not start at the next login.
 local P = {}
 ns.ModulesPage = P
 
--- name, label, sentence, page, area (the page key decides the group).
+-- name, label, sentence, page, area.
 P.MODULES = {
     { "OwnFrames", "Einheitenfenster (BoroUI)", "Spieler, Ziel, Fokus, Gruppe, Raid und Boss als BoroUI-Fenster; aus: Blizzards Fenster", "ownframes" },
     { "CastBar", "Zauberleisten", "Zauberleisten an BoroUIs Einheitenfenstern", "ownframes", "cast" },
@@ -36,7 +30,7 @@ P.started = {}     -- module -> on at login (or when the page was first built)
 
 local ROW = 46
 
--- The page a module's settings are on, and the addon that takes that page over, if any.
+-- A module's page and the addon that takes it over, if any.
 local function takenBy(m)
     local p = ns.Settings.PageEntry and ns.Settings.PageEntry(m[4])
     local addon = p and ns.Settings.TakenBy and ns.Settings.TakenBy(p)
@@ -60,8 +54,7 @@ function P.Pending()
     return false
 end
 
--- The rows of one group: switch, sentence, state, a button to the settings. Rows that do not match
--- the filter hide (DynHeight: the card follows on the next relayout).
+-- The rows of one group; rows that do not match the filter hide.
 local function moduleList(s, f, list, onChange)
     local UI, Theme, Cfg = ns.UI, ns.Theme, ns.Config
     local C = Theme.color
@@ -139,8 +132,7 @@ function P.Build()
     local C = Theme.color
     local s, f = Head.Sheet({ page = "modules" })
 
-    -- The modules that exist, grouped like the settings window (by the group of their page);
-    -- modules this table does not know go to "Weitere".
+    -- Modules grouped like the settings window; unknown ones go to "Weitere".
     local byGroup, known = {}, {}
     for _, m in ipairs(P.MODULES) do
         if ns.modules[m[1]] then
@@ -164,7 +156,7 @@ function P.Build()
         end
     end
 
-    -- Filter, state and the reload, without a card.
+    -- Filter, state, reload.
     s.bare()
     local top = CreateFrame("Frame", nil, f)
     top:SetSize(ns.Settings.PAGE_W, 30)
@@ -177,7 +169,7 @@ function P.Build()
     state:SetPoint("LEFT", filter, "RIGHT", 14, 0)
     state:SetJustifyH("RIGHT")
     function top:Refresh()
-        -- "Neu laden" glows only when there is something to reload: the page's one hot button.
+        -- Hot only while a change waits.
         local pending = P.Pending()
         reload:SetHot(pending)
         state:SetText(L(pending and "Änderungen warten auf /reload." or "Alles wirkt schon."))
@@ -196,7 +188,7 @@ function P.Build()
     for _, g in ipairs(order) do
         local list = byGroup[g]
         if list then
-            -- Every group's card starts open (the list is the page; the filter needs it seen).
+            -- Every card starts open.
             if open[g] == nil then open[g] = true end
             s.section(g, nil)
             local box, full = moduleList(s, f, list, onChange)

@@ -1,8 +1,6 @@
 local _, ns = ...
 
--- The minimap's buttons (redesign 02.12.2026, part of ns.MinimapLook; the surfaces are in
--- Look.lua): the boxes of the head band, the zoom pair on one plate, the badge behind mail and
--- crafting orders, the clock's hover ink.
+-- The minimap's buttons: boxes of the head band, zoom pair, mail badge, the clock's hover ink.
 local Look = ns.MinimapLook
 local Theme = ns.Theme
 local C = Theme.color
@@ -10,10 +8,8 @@ local Skin = ns.Skin
 
 local function cfg() return ns.Config:Get("minimap") end
 
--- Buttons in boxes: our own anchor frame per button (fixed size, the layout chains these), the
--- plate drawn on the head band under all items. Blizzard's button is centred on its box and
--- scaled so its longer side fills the box less a small margin. Nothing is written into
--- Blizzard's frames; the box map is ours (weak keys).
+-- Our own anchor frame per button; Blizzard's button is centred and scaled into it.
+-- Nothing is written into Blizzard's frames.
 local slots = setmetatable({}, { __mode = "k" })
 Look.slots = slots
 
@@ -52,11 +48,11 @@ function Look.Slot(M, b)
     local box = CreateFrame("Frame", nil, M.head)
     box:SetFrameLevel(M.head:GetFrameLevel())
     s = { box = box, button = b }
-    -- On the head band (base 5: above the step, below every item).
+    -- On the head band, below every item.
     s.plate = Theme:Plate(M.head, { anchor = box, radius = Theme.radius.control, grad = Theme.grad.lift2,
         ring = C.ctlEdge, base = 5 })
     slots[b] = s
-    -- The tracking frame of Retail holds its dropdown button; the pointer enters that one.
+    -- Retail's tracking frame holds its dropdown button.
     for _, f in ipairs({ b, b.Button }) do
         if Skin.IsWidget(f) and f.HookScript then
             slots[f] = slots[f] or s
@@ -92,7 +88,7 @@ function Look.PaintSlots(M)
     end
 end
 
--- The clock is text: no box, its ink lights up under the pointer.
+-- The clock has no box; its ink lights up under the pointer.
 local clockHooked = false
 function Look.StyleClock()
     local clock = TimeManagerClockButton
@@ -111,8 +107,7 @@ function Look.StyleClock()
     end
 end
 
--- Zoom pair on one quiet plate (a pill behind both), shown with the buttons (Blizzard shows them
--- under the pointer on Retail).
+-- Zoom pair on one plate.
 local pill
 function Look.Zoom(M)
     local zin, zout = Minimap.ZoomIn, Minimap.ZoomOut
@@ -135,7 +130,7 @@ function Look.Zoom(M)
     pill:SetShown(zin:IsShown() ~= false or zout:IsShown() ~= false)
 end
 
--- Mail and crafting orders: a quiet dark badge behind Blizzard's symbol while one shows.
+-- Mail and crafting orders: a dark badge behind Blizzard's symbol.
 local badge
 function Look.Indicator(M, ind)
     if not Skin.IsWidget(ind) then return end

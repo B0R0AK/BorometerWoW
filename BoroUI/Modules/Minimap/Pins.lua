@@ -1,15 +1,9 @@
 local _, ns = ...
 local L = ns.L
 
--- Addon pins on a wide or round minimap (from Minimap.lua, 02.12.2026). HereBeDragons places pins
--- (Foreverwisp, quest and gathering addons) in the whole square; the mask does not cut frames, so
--- on 4:3 and 16:9 they stood over the card in the cropped stripes (tested 30.11.2026). A light poll
--- (twice a second, only for a cropped shape and a shown map) sets alpha 0 on pins outside the
--- visible band (round: the circle) and gives it back inside. Pins: HereBeDragons' list, small
--- foreign children of the Minimap and of foreign containers on it. A hook keeps alpha 0 when the
--- owner sets it again; only frames this hid are touched, Blizzard's and BoroUI's are skipped.
--- Protected frames (code review 02.12.2026): never Hide/Show, only alpha, nothing in combat.
--- No table per tick: children and regions are walked as varargs, the candidate set is reused.
+-- Addon pins on a wide or round minimap: a light poll hides pins outside the visible band
+-- (alpha 0) and gives them back inside. Only frames this hid are touched.
+-- Protected frames: never Hide/Show, only alpha, nothing in combat.
 local Pins = {}
 ns.MinimapPins = Pins
 local Theme = ns.Theme
@@ -27,7 +21,7 @@ local function cfg() return ns.Config:Get("minimap") end
 local function keepShare()
     return (Theme.minimapShape[cfg().shape] or Theme.minimapShape.square).keep
 end
--- Cropped: a wide band, or the round map (Paket 3: by the distance from the centre).
+-- Cropped: a wide band or the round map.
 local function round() return (Theme.minimapShape[cfg().shape] or {}).round == true end
 local function wide() return cfg().square and (keepShare() < 1 or round()) end
 Pins.Wide = wide
@@ -48,8 +42,7 @@ local function foreignFrame(child)
     if child == M.border or child == Minimap.ZoomIn or child == Minimap.ZoomOut or child == Minimap.ZoomHitArea then
         return false
     end
-    -- A frame's name never changes: the verdict of the patterns is kept per frame (the filter
-    -- walks hundreds of children twice a second).
+    -- The verdict of the name patterns, kept per frame.
     local known = nameOwn[child]
     if known == nil then
         known = false
@@ -64,7 +57,7 @@ local function foreignFrame(child)
     return not known
 end
 
--- Zygor's markers by name, the verdict kept per frame like above.
+-- Zygor's markers by name, kept per frame.
 local zgvName = setmetatable({}, { __mode = "k" })
 local function isZygorMarker(pin)
     local known = zgvName[pin]
@@ -76,7 +69,7 @@ local function isZygorMarker(pin)
     return known
 end
 
--- Pins are small against the map (a fixed 64 missed pins on a large map); in screen units.
+-- Pins are small against the map (screen units).
 local function small(f)
     local ratio = (f:GetEffectiveScale() or 1) / (Minimap:GetEffectiveScale() or 1)
     local limit = math.max(PIN_MAX, (Minimap:GetWidth() or 0) * 0.3)
@@ -92,8 +85,7 @@ end
 
 local function addCandidate(child, out)
     if not foreignFrame(child) then return end
-    -- Zygor's waypoint markers count whatever their size (their arrow can make them larger than
-    -- a pin; they are clamped into the band, not hidden; checkPin).
+    -- Zygor's markers count whatever their size; they are clamped, not hidden.
     if isZygorMarker(child) then
         out[child] = true
         return
@@ -123,10 +115,8 @@ local function pinCandidates(out)
     return out
 end
 
--- A pin and its own textures go to alpha 0: an alpha animation on the pin (Foreverwisp's edge
--- marker pulses) overrides the frame's alpha without SetAlpha, so the hook alone did not hold it
--- (30.11.2026); textures at 0 stay invisible under such an animation, and an animation on a
--- texture stays invisible under the frame at 0. Old texture alphas come back with the pin.
+-- A pin and its textures go to alpha 0 (an alpha animation overrides the frame's alpha);
+-- the old texture alphas come back with the pin.
 local regionAlpha = setmetatable({}, { __mode = "k" })
 local ignoredAlpha = setmetatable({}, { __mode = "k" })  -- textures that ignored their pin's alpha
 
@@ -137,10 +127,7 @@ local function keepHidden(self)
     pinBusy = false
 end
 
--- Pins that BoroUI hid with Hide() (not only alpha): Questie draws some icons in a way alpha does
--- not reach (tested 01.12.2026: QuestieFrame922 at alpha 0 with its texture at 0 still showed an
--- envelope over the head band). While hidden, a Show from the owner is undone; a Hide from the
--- owner means the owner wants it gone, so it is not shown again by BoroUI.
+-- Pins hidden with Hide(): a Show from the owner is undone, a Hide from the owner is kept.
 local pinOff = setmetatable({}, { __mode = "k" })
 local visHooked = setmetatable({}, { __mode = "k" })
 local function keepOff(self)
@@ -167,8 +154,7 @@ local function hideRegions(...)
                 end
             end
             r:SetAlpha(0)
-            -- A texture that ignores its frame's alpha stays visible under a frame at 0 (Questie's
-            -- pins; tested 01.12.2026: QuestieFrame922 was "hidden" at alpha 0 and still drawn).
+            -- A texture that ignores its parent's alpha stays visible under a frame at 0.
             if type(r.SetIgnoreParentAlpha) == "function" and type(r.IsIgnoringParentAlpha) == "function"
                 and r:IsIgnoringParentAlpha() then
                 ignoredAlpha[r] = true
@@ -191,16 +177,14 @@ local function hidePin(pin)
     end
     pinHidden[pin] = true
     pinBusy = true
-    -- Hide() only for pins whose place is known from their anchor (CENTER on the minimap): their
-    -- position stays readable while hidden. Others are measured on screen and only go to alpha 0,
-    -- or they could never come back. A protected pin is never hidden, only made invisible.
+    -- Hide() only for pins whose place is known from their anchor; others only go to alpha 0.
+    -- A protected pin is never hidden.
     local okP, p, rel = pcall(pin.GetPoint, pin, 1)
     if not prot and pin:IsShown() and okP and p == "CENTER" and rel == Minimap then
         pinOff[pin] = true
         pin:Hide()
     end
-    -- Alpha and regions only when the pin is newly hidden or its owner added regions since (the
-    -- hooks hold alpha 0 in between; a pin outside came here every tick).
+    -- Alpha and regions only when newly hidden or the owner added regions.
     local count = select("#", pin:GetRegions())
     if hiddenRegions[pin] ~= count then
         hiddenRegions[pin] = count
@@ -238,7 +222,7 @@ local function showPin(pin)
     showRegions(pin:GetRegions())
 end
 
--- A pin's own scale against the minimap's (offsets in SetPoint count in the pin's units).
+-- A pin's scale against the minimap's.
 local function pinScale(pin)
     local ok, a = pcall(pin.GetEffectiveScale, pin)
     local b = Minimap:GetEffectiveScale()
@@ -246,8 +230,7 @@ local function pinScale(pin)
     return a / b
 end
 
--- Half a pin's height in minimap units: a pin is outside as soon as its edge leaves the band
--- (tested 01.12.2026: a 40 px edge marker with its centre just inside drew in the head band).
+-- Half a pin's height in minimap units.
 local function halfHeight(pin)
     local ok, h = pcall(pin.GetHeight, pin)
     if not ok or type(h) ~= "number" then return 0 end
@@ -256,21 +239,15 @@ end
 
 local function outside(pin, mx, my, ms, band, isRound)
     if not pin:IsShown() and not pinOff[pin] then return false end
-    -- Pins placed by HereBeDragons (Questie, Zygor, TomTom) hang CENTER on the minimap with an
-    -- offset in its units: the offset says where they are, also when GetCenter gives nothing
-    -- (tested 01.12.2026: /boro minimap pins showed "dy -" for every Questie pin, none was hidden,
-    -- one stood over the head band).
+    -- Pins anchored CENTER on the minimap: the offset says where they are.
     local okP, p, rel, rp, ox, oy = pcall(pin.GetPoint, pin, 1)
     if okP and p == "CENTER" and rel == Minimap and rp == "CENTER" and type(oy) == "number" then
-        -- The offset counts in the pin's own scale (Questie scales its icons; tested 01.12.2026:
-        -- an envelope at 123 of a band of 115 stood above the head band).
+        -- The offset counts in the pin's own scale.
         local k = pinScale(pin)
         if isRound then return math.sqrt((ox or 0) ^ 2 + oy ^ 2) * k + halfHeight(pin) > band end
         return math.abs(oy * k) + halfHeight(pin) > band
     end
-    -- A pin BoroUI hid has no screen position: without one it stays out (tested 01.12.2026: it
-    -- came back each tick and went out again, the envelope flickered). It comes back when its
-    -- anchor says inside, or after its owner moves it (the position is measured again then).
+    -- A hidden pin without a screen position stays out.
     if not my then return pinOff[pin] and true or false end
     local cx, cy = pin:GetCenter()
     if not cy then return pinOff[pin] and true or false end
@@ -281,16 +258,13 @@ end
 
 local pinErrors, lastPinError = 0, nil
 
--- Zygor's waypoint arrow at the map's edge (ZGVMarker…Mini, anchored CENTER on Minimap with an
--- offset on the round map's radius; tested 01.12.2026: on the wide map it stood above the band).
--- It points somewhere, so it is not hidden but pulled towards the centre along its direction
--- until it sits inside the visible band, each time Zygor places it.
+-- Zygor's waypoint arrow: pulled towards the centre into the visible band, not hidden.
 local zgvBusy, zgvHooked = false, setmetatable({}, { __mode = "k" })
 local function clampZygorMarker(self, point, rel, relPoint, x, y)
     if zgvBusy or point ~= "CENTER" or rel ~= Minimap or type(x) ~= "number" or type(y) ~= "number" then return end
     if not wide() or locked(self) then return end
     local band = (Minimap:GetHeight() or 0) * keepShare() / 2 - 8
-    -- Round: pulled in along its direction to the circle.
+    -- Round: pulled in to the circle.
     local ys = round() and math.sqrt(x * x + y * y) * pinScale(self) or math.abs(y * pinScale(self))
     if band <= 0 or ys <= band then return end
     local k = band / ys
@@ -308,7 +282,7 @@ local function hookZygor(m)
 end
 
 local function checkPin(pin, isWide, mx, my, ms, band, isRound)
-    -- A protected pin in combat is left alone (hooks included: they test the same).
+    -- A protected pin in combat is left alone.
     if locked(pin) then return end
     if isZygorMarker(pin) then
         hookZygor(pin)
@@ -323,9 +297,7 @@ local function checkPin(pin, isWide, mx, my, ms, band, isRound)
     end
 end
 
--- Zygor's markers by name (ZGVMarker<n>Mini, ZGVMarker<n>MiniFar): the near ones do not hang on
--- the minimap itself (tested 01.12.2026, /boro minimap pins listed only the …MiniFar ones), so
--- they are looked up directly; each is hooked once. The names are built once, not per tick.
+-- Zygor's markers are looked up by name; each is hooked once.
 local ZGV_NAMES
 local function hookZygorMarkers()
     if not rawget(_G, "ZGVMarker1MiniFar") and not rawget(_G, "ZGVMarker1Mini") then return end
@@ -342,7 +314,7 @@ local function hookZygorMarkers()
     end
 end
 
--- Each pin on its own: one odd foreign frame must not stop the rest; /boro minimap pins shows the last error.
+-- Each pin on its own: one odd frame must not stop the rest.
 local scratch = {}  -- reused candidate set (no table per tick)
 function Pins.Filter()
     if not Minimap:IsVisible() then return end
@@ -362,7 +334,7 @@ function Pins.Filter()
     end
 end
 
--- The poll runs only while a cropped shape is on; with a square map every pin comes back once.
+-- The poll runs only for a cropped shape.
 function Pins.Apply()
     local isWide = wide()
     if isWide and not pinPoll then
@@ -375,7 +347,7 @@ function Pins.Apply()
 end
 function Pins.Polling() return pinPoll ~= nil end
 
--- /boro minimap pins: what the filter sees, for diagnosis in the game (tables are fine here).
+-- /boro minimap pins: what the filter sees.
 function Pins.Report()
     local P = ns.Debug.Print
     local _, my = Minimap:GetCenter()
@@ -384,8 +356,7 @@ function Pins.Report()
     local hbd = LibStub and LibStub("HereBeDragons-Pins-2.0", true)
     P(L("Minimap-Pins: Band %.0f, HereBeDragons %s, Filter %s"):format(band, hbd and "ja" or "nein",
         pinPoll and "an" or "aus"))
-    -- Only pins that show, the farthest from the centre first, with what they hang on (tested
-    -- 01.12.2026: the first 15 of hundreds were unused pool frames and said nothing).
+    -- Only pins that show, the farthest first.
     local n, shown = 0, {}
     local function nameOf(f)
         if f == nil then return "nil" end

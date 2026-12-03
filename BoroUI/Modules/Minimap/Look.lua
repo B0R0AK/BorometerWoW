@@ -1,27 +1,18 @@
 local _, ns = ...
 
--- The look of the minimap card (redesign 02.12.2026, wish "den Minimap Bereich redesignen", like the
--- quest tracker and the chat before): map and head band are one BoroUI card. The card is a metal
--- plate (lift-1, a quiet hairline ring, the gold light edge on top); the head band is a pitch step
--- inside it and the map lies in it beside the band, both inset by the same rim, parted by a one
--- pixel seam. Nothing is drawn as a frame around the map: a dark hairline marks its edge.
--- Minimap.lua owns the frames and the layout; this file paints them, Slots.lua the buttons. The card's textures live on
--- the head band (or the rim without one), below the map: the head band sits at the holder's or the
--- cluster's own level, the map above it.
+-- Paints the minimap card: plate, head band, map edge. Minimap.lua owns frames and layout.
 local Look = {}
 ns.MinimapLook = Look
 local Theme = ns.Theme
 local C = Theme.color
 local Skin = ns.Skin
 
--- One box for every button of the band (tracking, calendar, compartment), the zoom pair and
--- BoroUI's button on the map; the setting headItemScale scales it.
+-- Box size of the band's buttons; headItemScale scales it.
 Look.SLOT = 20
 Look.PAD = 4      -- from the band's ends to the first button
 Look.GAP = 3      -- between buttons
 
--- Colours of the zone kinds (C_PvP.GetZonePVPInfo) from the theme's tokens, where Blizzard uses
--- fixed light blue, red, green and orange for the zone name (Minimap_Update).
+-- Colours of the zone kinds from the theme.
 Look.PVP = {
     sanctuary = C.info, arena = C.neg, hostile = C.neg, combat = C.neg,
     friendly = C.pos, contested = C.amber,
@@ -29,8 +20,7 @@ Look.PVP = {
 
 local function cfg() return ns.Config:Get("minimap") end
 
--- Height of the head band (and of the foot bar and the tray's band). A second line under the
--- zone name (zoneSub "line") needs room: at least 34 px then.
+-- Height of the head band; at least 34 px with a second zone line.
 function Look.HeadHeight()
     local o = cfg()
     local h = math.max(18, math.min(40, o.headHeight or 24))
@@ -43,9 +33,7 @@ function Look.Rim()
     return math.max(0, math.min(6, math.floor((cfg().rim or 3) + 0.5)))
 end
 
--- Corners after the rim: a square map fits inside a rounded corner of radius r only when its
--- corner sits at least r * (1 - 1/sqrt 2) in from the card's edge (9 needs 2.64 px, 6 needs 1.76).
--- So the card rounds like the tracker (9) from a rim of 3, softer at 2 and square below.
+-- Corner radius by the rim, so the square map stays inside the rounded corner.
 function Look.Radius(rim)
     rim = rim or Look.Rim()
     if rim >= 3 then return Theme.radius.popover end
@@ -53,28 +41,23 @@ function Look.Radius(rim)
     return 0
 end
 
--- card | head | glass | none. Over the world (glass, none) texts get a stronger edge.
+-- card | head | glass | none.
 function Look.Surface() return cfg().surface or "card" end
 function Look.OverWorld()
     local s = Look.Surface()
     return s == "glass" or s == "none"
 end
 
--- The round shape (Paket 3; ShapeArt.lua).
+-- Round shape?
 function Look.Round() return ns.MinimapShapeArt.Round() end
 
--- Extra distance of the head band and the foot bar from the map: on the round map each band is a
--- plate of its own and stands two pixels clear of the circle (its plate reaches the rim beyond
--- the band); on every other shape 0 (the band lies in the card, one pixel above the map).
+-- Extra gap of head band and foot bar: 2 px on the round map, else 0.
 function Look.BandGap()
     if not Look.Round() then return 0 end
     return 2 * Look.Rim() + 1
 end
 
--- Corners of the round map: a button set into a corner of the rim's square would stand outside
--- the circle. CornerCenter(d, half) gives the distance from the square's corner (on both axes) of
--- an item's centre that sits at least `d` in and inside the circle with two pixels to spare;
--- Corner(inset, size) the same for an item placed by its own corner. Other shapes: unchanged.
+-- Round map: how far from the square's corner an item must sit to stay inside the circle.
 function Look.CornerCenter(d, half)
     if not Look.Round() or not Minimap then return d end
     local rm = (Minimap:GetWidth() or 0) / 2
@@ -89,9 +72,7 @@ end
 function Look.ItemScale() return math.max(0.6, math.min(1.6, cfg().headItemScale or 1)) end
 function Look.SlotSize() return math.floor(Look.SLOT * Look.ItemScale() + 0.5) end
 
--- The zone's kind ("sanctuary", "friendly", "contested", "hostile", "arena", "combat") or nil.
--- 12.x has only C_PvP.GetZonePVPInfo (Blizzard_Minimap, Minimap_Update); the global of older
--- clients is the fallback. The value is compared and used as a key, so only a plain one counts.
+-- The zone's kind or nil; only a plain value counts.
 function Look.ZoneKind()
     local get = (C_PvP and C_PvP.GetZonePVPInfo) or rawget(_G, "GetZonePVPInfo")
     if type(get) ~= "function" then return nil end
@@ -100,15 +81,13 @@ function Look.ZoneKind()
     return kind
 end
 
--- The zone's kind as a colour, or nil (no PvP info, e.g. in an instance).
+-- The zone's kind as a colour, or nil.
 function Look.ZoneColor()
     local kind = Look.ZoneKind()
     return kind and Look.PVP[kind] or nil
 end
 
--- Saved profiles carry the old defaults (defaults are filled into the profile): once per profile
--- the zone name goes from the PvP colour to light ink and the gold line becomes the zone edge;
--- the old see-through head style ("glass") is now the glass surface.
+-- Moves old profile defaults to the new ones, once per profile.
 function Look.Migrate(o)
     if (o.lookV or 0) >= 1 then return end
     if o.zoneColor == "pvp" then o.zoneColor = "text" end
@@ -128,7 +107,7 @@ local function fit(plate, region, l, t, r, b)
     plate.fill:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", r or 0, b or 0)
 end
 
--- Plates bake their corners when built (Theme:Plate): one per radius, built when first wanted.
+-- One plate per radius, built when first wanted.
 local cards, heads = {}, {}
 local function cardPlate(M, radius)
     local owner = M.head or M.border
@@ -148,32 +127,28 @@ local function headPlate(M, radius)
     return heads[radius]
 end
 
--- The frames that carry no picture of their own: the card's box (map, rim and head band; the
--- Edit Mode box, the tray and the takeover's size follow it), the map's edge on the rim and the
--- step of the head band.
+-- Builds the frames without a picture of their own: card box, map edge, band step.
 function Look.Build(M)
     local owner = M.head or M.border
     M.card = CreateFrame("Frame", nil, owner)
     M.card:SetFrameLevel(owner:GetFrameLevel())
-    -- The map's edge: a pitch fill under the map (no world through the mask's soft edge) and a
-    -- dark hairline one pixel outside it. On the rim, above the card, below the map.
+    -- Map edge: pitch fill under the map and a dark hairline.
     M.mapEdge = Theme:Plate(M.border, { fill = C.pitch, ring = C.wellDeep, keepRing = true, base = 3 })
     if M.head then
         M.step = Theme:Plate(M.head, { fill = C.pitch, alpha = 0.45, ring = false, base = 3 })
         M.accent = M.head:CreateTexture(nil, "ARTWORK")
         M.accent:SetTexture(Theme.bar)
     end
-    -- Round map and rounded square: their own edge and, round, their own card (ShapeArt.lua).
+    -- Round map and rounded square have their own edge.
     ns.MinimapShapeArt.Build(M)
 end
 
--- Anchors of the card box and the map's edge; Minimap.lua calls it after placing rim and band.
+-- Anchors card box and map edge.
 function Look.Anchor(M)
     if not M.card then return end
     local rim = Look.Rim()
     M.card:ClearAllPoints()
-    -- The card spans the rim and whatever band lies above and below it: the head band and, on
-    -- the other side, the foot bar of the info fields (Fields.lua) while it shows.
+    -- The card spans the rim and the bands above and below.
     local below = cfg().headPos == "bottom"
     local hd = M.head and M.head:IsShown() and M.head or nil
     local ft = M.foot and M.foot:IsShown() and M.foot or nil
@@ -189,7 +164,7 @@ function Look.Anchor(M)
     else
         M.card:SetPoint("BOTTOMRIGHT", M.border, "BOTTOMRIGHT", 0, 0)
     end
-    -- The rim is in the map's parent's units; the edge hangs on the rim (map units).
+    -- Rim is in the parent's units, the edge in map units.
     local k = math.max(0.1, (Minimap and Minimap.GetScale and Minimap:GetScale()) or 1)
     local e = (rim - 1) / k
     fit(M.mapEdge, M.border, e, -e, -e, e)
@@ -198,8 +173,7 @@ function Look.Anchor(M)
     for _, p in pairs(heads) do fit(p, M.head, -rim, rim, rim, -rim) end
 end
 
--- Surfaces by the settings: the card (card | glass), the head band on its own (head) or nothing
--- (none); the band's step (band | dark | flat), opacity, ring colour.
+-- Paints the surfaces by the settings.
 function Look.Paint(M)
     local o = cfg()
     local surf, alpha = Look.Surface(), o.cardAlpha or 1
@@ -212,7 +186,7 @@ function Look.Paint(M)
         if c then ring = { c.r, c.g, c.b, 1 } end
     end
     local wantCard = surf == "card" or surf == "glass"
-    -- The round map has a disc and band plates instead of the rectangle (ShapeArt.lua).
+    -- The round map has its own disc and band plates.
     local card = (wantCard and not Look.Round()) and cardPlate(M, radius) or nil
     for r, p in pairs(cards) do p:SetShown(p == card and r == radius) end
     if card then
@@ -228,22 +202,21 @@ function Look.Paint(M)
     end
     M.cardPlate, M.headPlate = card, hp
     Look.Anchor(M)
-    -- The step: a darker band inside the card, like the tracker's head band.
+    -- Step: a darker band inside the card.
     if M.step then
         local hs = o.headStyle or "band"
         local on = wantCard and hs ~= "flat"
         M.step:SetShown(on)
         if on then M.step:SetFill(C.pitch, (hs == "dark" and 0.85 or 0.45) * alpha) end
     end
-    -- The foot bar gets the same step as the head band.
+    -- Same step for the foot bar.
     if M.footStep then
         local hs = o.headStyle or "band"
         local on = wantCard and hs ~= "flat"
         M.footStep:SetShown(on)
         if on then M.footStep:SetFill(C.pitch, (hs == "dark" and 0.85 or 0.45) * alpha) end
     end
-    -- The map's edge: always the dark hairline; the fill only where a surface lies under it. The
-    -- round map and the rounded square draw it with their own outline.
+    -- Map edge: always the hairline; the fill only over a surface.
     local art = ns.MinimapShapeArt.Paint(M, surf, alpha, ring)
     if M.mapEdge then
         M.mapEdge:SetShown(not art)
@@ -253,9 +226,7 @@ function Look.Paint(M)
     Look.PaintSlots(M)
 end
 
--- The accent is a state edge (like the gold edge of the chosen quest in the tracker): a short
--- bar at the zone name's leading side, or a short line under a centred name. Colour: the zone's
--- kind (default), the class, gold, or none.
+-- Accent colour: zone kind, class, gold or none.
 function Look.AccentColor()
     local o = cfg()
     if o.show.zone == false then return nil end
@@ -293,9 +264,7 @@ function Look.PaintAccent(M)
     a:SetVertexColor(c[1], c[2], c[3], 0.9)
 end
 
--- Texts: zone name, clock and coordinates with the font of their setting and the shared outline
--- list (textEdge; "all" = the look's setting). Over the world (glass, none) the default gets the
--- thin contour on Anton and the thick shadow.
+-- Font and outline of zone name, clock and coordinates.
 function Look.TextEdge(fs, face, size, anton)
     local key = cfg().textEdge
     if key == "all" then key = nil end
@@ -315,8 +284,7 @@ function Look.StyleZone()
     Look.TextEdge(t, face, size, cfg().zoneFont == "display")
 end
 
--- Zone colour: light ink (default), a quiet tint of the zone's kind, Blizzard's PvP colour, or
--- the accent. Returns nil for Blizzard's own colour.
+-- Zone name colour; nil = Blizzard's own.
 function Look.ZoneInk()
     local mode = cfg().zoneColor or "text"
     if mode == "pvp" then return nil end

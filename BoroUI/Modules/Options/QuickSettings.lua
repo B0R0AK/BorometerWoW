@@ -1,13 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Quick settings beside an element in the move mode (wish 01.12.2026: BoroUI's elements as
--- companions of Blizzard's Edit Mode; a click opens a small window with the element's most
--- important values right next to it, like Blizzard's own, instead of the whole settings window).
--- Since 02.12.2026 it belongs to the selected element (Core/Mover.lua): it stays on the screen,
--- changes sides near an edge and follows the element while it is dragged or nudged.
--- Each element kind lists a few values; every window has "Alle Einstellungen" (the element's page)
--- and "Position zurücksetzen". Changes apply at once.
+-- Quick settings beside the selected element in the move mode: a few values per element kind,
+-- "Alle Einstellungen" and "Position zurücksetzen". Changes apply at once.
 local Q = {}
 ns.QuickSettings = Q
 local Theme = ns.Theme
@@ -25,12 +20,7 @@ local function choice(label, choices, get, set, apply)
 end
 local function button(label, onClick) return { kind = "button", label = label, onClick = onClick } end
 
--- Settings page of an element: the move mode's own list, and the cast bars (CastBar_*, 02.12.2026)
--- on the unit frame page.
--- Pages that moved in the redesign of "Fenster und Blizzard" (02.12.2026) are named here before
--- the move mode's list (Core/Mover.lua still says "blizzard" and "holders"; the old keys stay
--- aliases): the unit frames' holders are on "Blizzard-Einheitenfenster", the group tab on
--- "Blizzard-Rahmen".
+-- Settings page of an element; moved pages are named before the move mode's own list.
 local MOVED = { Holder_player = "unitframes", Holder_target = "unitframes", Holder_focus = "unitframes",
     RaidControl = "holders" }
 local function pageOf(id)
@@ -52,8 +42,7 @@ end
 
 -- Rows per element id (pattern -> function(id, captures) -> title, rows).
 local KINDS = {
-    -- Raid blocks (Modules/OwnFrames/Raid.lua, 02.12.2026): the tier of this place, or the tier in
-    -- use for the shared place.
+    -- Raid blocks: the tier of this place, or the tier in use.
     { "^Unit_(raid.*)$", function(_, key)
         local OF = ns.OwnFramesModule
         local R = OF and OF.Raid
@@ -72,7 +61,7 @@ local KINDS = {
             stepper("Abstand der Raidgruppen", g("groupGap"), s("groupGap"), 0, 80, 1, px, apply),
         }
     end },
-    -- Class resources on their own place (Modules/OwnFrames/ClassPower.lua, 02.12.2026).
+    -- Class resources on their own place.
     { "^Unit_classpower$", function()
         local o = ns.Config:Get("ownframes")
         local OF = ns.OwnFramesModule
@@ -90,19 +79,19 @@ local KINDS = {
         local function s(k) return function(v) o[k] = v end end
         local function apply() OF:ApplyChanged() end
         local rows = {
-            -- Same limits as the unit frame page (Settings.lua, buildOwnFrames; aligned 02.12.2026).
+            -- Same limits as the unit frame page.
             stepper("Breite", g("width"), s("width"), 40, 600, 1, px, apply),
             stepper("Lebensbalken", g("health"), s("health"), 6, 120, 1, px, apply),
             stepper("Kraftbalken", g("power"), s("power"), 0, 40, 1, px, apply),
             stepper("Skalierung", function() return o.scale or 1 end, s("scale"), 0.5, 2, 0.05, pct, apply),
         }
-        -- Frames with a cast bar: its designer one click away.
+        -- Frames with a cast bar: its designer.
         local CL = ns.CastLayout
         local ck = CL and CL.Norm(key)
         if ck and CL.LABELS[ck] and ns.CastBarModule and ns.CastBarModule.IsOn(ck) then rows[#rows + 1] = castDesigner(ck) end
         return rows
     end },
-    -- Free cast bars (Modules/OwnFrames/CastBar.lua, 02.12.2026): width, height, place.
+    -- Free cast bars.
     { "^CastBar_(.+)$", function(_, key)
         local CL = ns.CastLayout
         if not (CL and CL.LABELS[key]) then return end
@@ -127,7 +116,6 @@ local KINDS = {
         local function apply() AB:Layout(i) end
         return {
             stepper("Knöpfe", g("count"), s("count"), 1, 12, 1, function(v) return ("%d"):format(v) end, apply),
-            -- The same words as the page "Aktionsleisten" (02.12.2026).
             stepper("Je Reihe", g("columns"), s("columns"), 1, 12, 1, function(v) return ("%d"):format(v) end, apply),
             stepper("Größe", g("size"), s("size"), 20, 64, 1, px, apply),
             stepper("Abstand", g("spacing"), s("spacing"), 0, 16, 1, px, apply),
@@ -181,7 +169,6 @@ local KINDS = {
         local function s(k) return function(v) o[k] = v end end
         local function apply() if ns.PlayerAurasModule then ns.PlayerAurasModule:Apply() end end
         return {
-            -- The same words as the page "Buffs und Debuffs" (02.12.2026).
             stepper("Größe", g("size"), s("size"), 16, 64, 1, px, apply),
             stepper("Je Reihe", g("perRow"), s("perRow"), 1, 24, 1, function(v) return ("%d"):format(v) end, apply),
             stepper("Abstand", g("spacing"), s("spacing"), 0, 16, 1, px, apply),
@@ -212,12 +199,8 @@ end
 
 local win, body, title, built = nil, nil, nil, {}
 local current
--- After every change made here the element may have another size: its handle in the move mode
--- follows (reported 02.12.2026: "alle Elemente, die ich größer gemacht habe" stood beside their
--- handle). Many modules apply a frame later (out of combat, bundled), so the handle is placed
--- again at once, a moment later and once more.
--- Only the newest change plans the two later placings (performance review 03.12.2026: fast clicks
--- on a stepper piled up two timers each).
+-- After a change the element may have another size: its handle follows at once and twice
+-- later. Only the newest change plans the later placings.
 local followTurn = 0
 local function follow(apply)
     return function(...)
@@ -235,7 +218,7 @@ local function follow(apply)
     end
 end
 local anchor            -- the overlay the window stands beside
-local placedAs          -- last anchoring, so following an element sets points only on a change
+local placedAs  -- last anchoring: points are set only on a change
 local GAP = 8
 
 local function close()
@@ -245,10 +228,8 @@ local function close()
 end
 Q.Close = close
 
--- Where a window of w x h stands beside an element (left, right, top in UIParent units) on a
--- screen of sw x sh: right of it, left when the right side has no room, on the element's right
--- half when neither has; its top at the element's top, moved so the whole window is on screen.
--- Returns point, relativePoint, x, y for SetPoint on the element.
+-- Where a window of w x h stands beside an element (l, r, t) on a screen sw x sh: right,
+-- else left, else on its right half; kept on screen. Returns point, relativePoint, x, y.
 function Q.Beside(l, r, t, w, h, sw, sh)
     local point, rel, x = "TOPLEFT", "TOPRIGHT", GAP
     if r + GAP + w > sw then
@@ -271,7 +252,7 @@ local function stand()
     local sw, sh = UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080
     local point, rel, x, y = "TOPLEFT", "TOPRIGHT", GAP, 0
     if l and r and t then point, rel, x, y = Q.Beside(l, r, t, win:GetWidth() or 300, win:GetHeight() or 100, sw, sh) end
-    -- Called every frame of a drag: compared without building anything, points set on a change.
+    -- Called every frame of a drag: points set only on a change.
     x, y = math.floor(x + 0.5), math.floor(y + 0.5)
     local as = placedAs
     if as and as[1] == point and as[2] == rel and as[3] == x and as[4] == y then return end
@@ -282,7 +263,7 @@ local function stand()
     win:SetPoint(point, o, rel, x, y)
 end
 
--- The window keeps its place beside its element (after a drag, a nudge, a typed position).
+-- Keeps the window beside its element.
 function Q.Follow()
     if win and win:IsShown() and anchor then stand() end
 end
@@ -332,7 +313,7 @@ local function build()
     win:Hide()
 end
 
--- Opens the quick window for an overlay's element, beside it (Q.Beside).
+-- Opens the quick window for an overlay's element.
 function Q.Open(o)
     if not o or not o.entry then return end
     if not win then build() end
@@ -374,7 +355,7 @@ function Q.Open(o)
     win.reset:SetPoint("LEFT", win.all, "RIGHT", 8, 0)
     win.all:SetShown(pageOf(o.entry.id) ~= nil)
     win:SetHeight(40 - y + 8 + 26 + 14)
-    -- Width: wide enough for the widest control row.
+    -- Wide enough for the widest control row.
     local w = 300
     for _, c in ipairs(built) do
         if c.GetRight and c.GetWidth and c:GetObjectType() ~= "FontString" then w = math.max(w, 130 + (c:GetWidth() or 0) + 14) end

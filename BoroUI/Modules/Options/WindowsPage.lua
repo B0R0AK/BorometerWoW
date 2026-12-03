@@ -1,26 +1,15 @@
 local _, ns = ...
 local L = ns.L
 
--- The page "Fenster" (key "windows"; redesign 02.12.2026 like the pages of "Boroframes", wishes:
--- "dass jeder Button klar ist, was er macht" and "warum muss ich in mehreren Bereichen klicken"):
--- Blizzard's windows and those of other addons in BoroUI's look (Skins/Look.lua, Character.lua).
--- A head with the skins' main switch and a tile that opens a window to look at, then areas by the
--- thing edited: Aussehen (all windows, one window on its own, quest and character window),
--- Blizzards Fenster (which of Blizzard's windows get a skin: one switch with a sentence each, by
--- group, a filter, all on or off per group after a question), Andere Addons (the skins of other
--- addons and the windows added with /boro skin add). The page "Skins" of before is this page's
--- area "Blizzards Fenster" (Settings:Open("skins") opens it). The chat's and Edit Mode's skins
--- are switched on their own pages; the list leads there.
+-- Settings page "Fenster": skins of Blizzard's and other addons' windows. Areas: Aussehen,
+-- Blizzards Fenster, Andere Addons, Händler und Gespräch.
 local P = {}
 ns.WindowsPage = P
 
--- The fourth area, "Händler und Gespräch" (02.12.2026): the helpers at merchant, trainer, loot and
--- gossip windows (Modules/Npc, Options/NpcSection.lua). An area of its own and not a card under
--- "Aussehen": they are functions, not looks, and four cards more would bury the look settings.
 P.AREAS = { { "look", "Aussehen" }, { "blizzard", "Blizzards Fenster" }, { "addons", "Andere Addons" },
     { "npc", "Händler und Gespräch" } }
 P.area = "look"
-P.window = nil   -- the window shown in "Ein Fenster eigens" (a name of Skin.WindowNames)
+P.window = nil  -- the window shown in "Ein Fenster eigens"
 P.filter = ""    -- the filter of the skin lists (lower case)
 
 local function cfgGet(section, key) return function() return ns.Config:Get(section)[key] end end
@@ -30,8 +19,7 @@ local function pt(v) return ("%s pt"):format(v) end
 
 local BORDER = { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } }
 
--- Aussehen: the look of every skinned window, one window with values of its own, and the two
--- windows with settings of their own.
+-- Aussehen.
 local function lookArea(s, f)
     local UI, Skin = ns.UI, ns.Skin
     local function applyLook() Skin.ApplyAllLooks() s.refresh() end
@@ -45,7 +33,7 @@ local function lookArea(s, f)
         cfgGet("skinLook", "contrast"), cfgSet("skinLook", "contrast"), applyLook))
     s.note("„Hoch“ legt die Fenster auf den dunkelsten Grund und zieht den feinen Rand kräftiger nach.")
 
-    -- One window on its own: values of its own over those of "Alle Fenster".
+    -- One window with values of its own.
     s.section("Ein Fenster eigens", "Deckkraft, Rand und Titel nur für ein Fenster")
     local function names() return Skin.WindowNames() end
     local function current()
@@ -107,13 +95,10 @@ local function lookArea(s, f)
     s.note("Nutzt Blizzards Barrierefreiheits-Einstellung „Questtext-Kontrast“; ausgeschaltet kehrt dein alter Wert zurück. "
         .. "Fenster, die schon offen waren, zeigen den Hintergrund nach dem Neuladen richtig.")
 
-    -- The card "Charakterfenster": Options/CharacterSection.lua.
     ns.CharacterOptions.Build(s, f)
 end
 
--- The skins of one group as a list in two columns: a switch with its sentence under it, or for a
--- skin switched on its own page the name, the sentence and a button to that page. The list hides
--- the skins that do not match the filter (DynHeight: the card follows on the next relayout).
+-- The skins of one group in two columns; rows that do not match the filter hide.
 local ROW, GAP_X = 40, 16
 local function matches(sk)
     local q = P.filter
@@ -189,7 +174,7 @@ local function skinList(s, f, list)
     grid.Filter()
     local full = height
     if P.filter ~= "" then
-        -- Built while filtered (the search index builds pages hidden): the room is the whole list.
+        -- Built while filtered: the room is the whole list.
         local q = P.filter
         P.filter = ""
         grid.Filter()
@@ -200,7 +185,7 @@ local function skinList(s, f, list)
     return grid, full
 end
 
--- A group of skins as a card: all on or all off (after a question), how many are on, the list.
+-- A group of skins as a card: all on or off (after a question), count, list.
 local function skinGroup(s, f, g, lists)
     local UI, Theme, SP, K = ns.UI, ns.Theme, ns.SkinsPanel, ns.DesignKit
     local C = Theme.color
@@ -240,7 +225,7 @@ local function skinGroup(s, f, g, lists)
     g.grid = grid
 end
 
--- Windows added with /boro skin add: each with a button that forgets it.
+-- Windows added with /boro skin add, each with a button that forgets it.
 local function customList(s, f)
     local UI, Theme = ns.UI, ns.Theme
     local C = Theme.color
@@ -286,7 +271,7 @@ local function customList(s, f)
     return box
 end
 
--- Blizzards Fenster and Andere Addons: the skin lists.
+-- The skin lists.
 local function skinAreas(s, f)
     local UI, Theme, SP = ns.UI, ns.Theme, ns.SkinsPanel
     local C = Theme.color
@@ -309,7 +294,7 @@ local function skinAreas(s, f)
     state:SetPoint("LEFT", filter, "RIGHT", 14, 0)
     state:SetJustifyH("RIGHT")
     function top:Refresh()
-        -- "Neu laden" glows only when there is something to reload: the page's one hot button.
+        -- Hot only while a change waits.
         local pending = SP.AnyPending()
         reload:SetHot(pending)
         state:SetText(L(pending and "Änderungen warten auf /reload" or "Alles wirkt schon"))

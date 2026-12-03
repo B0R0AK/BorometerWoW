@@ -1,11 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- The head of a "Boroframes" page (redesign 02.12.2026, like "Unitframes" in OwnFramesPage.lua; wish:
--- "dass jeder Button klar ist, was er macht" and "warum muss ich in mehreren Bereichen klicken"):
--- a head that does not fold (the module's main switch with its hint, action tiles with a title and
--- one sentence, at most one of them hot), under it a row of area chips. The page's sheet only shows
--- the chosen area; the page keeps the choice for the session.
+-- Head of a settings page: main switch, action tiles, area chips. The sheet shows only the
+-- chosen area.
 local H = {}
 ns.PageHead = H
 local Theme = ns.Theme
@@ -14,10 +11,9 @@ local C = Theme.color
 local GAP, TILE_H = 10, 68
 H.TILE_H = TILE_H
 
--- o.page: the page key; o.areas: { { key, "Label" }, ... }; o.get(): the open area, o.set(key);
--- o.onArea(key): the page follows a change. o.switch: { label, get, set, hint, onChange } (a change
--- works after /reload). o.tiles: { { id, "Titel", "Satz", onClick, hot = true, macro = "/cmd" } }.
--- Returns the sheet api and its frame; the page calls H.Finish(s, f) at the end.
+-- o.page, o.areas = { { key, "Label" } }, o.get(), o.set(key), o.onArea(key),
+-- o.switch = { label, get, set, hint, onChange }, o.tiles = { { id, "Titel", "Satz", onClick,
+-- hot, macro } }. Returns the sheet api and its frame; the page calls H.Finish(s, f).
 function H.Sheet(o)
     local Settings, UI = ns.Settings, ns.UI
     local width = Settings.PAGE_W
@@ -38,7 +34,7 @@ function H.Sheet(o)
     end
     f.chips = chips
 
-    -- Main switch with its hint.
+    -- Main switch.
     if o.switch then
         local sw = o.switch
         local start = sw.get()
@@ -62,7 +58,7 @@ function H.Sheet(o)
         f.switch = on
     end
 
-    -- Action tiles side by side (two or three columns).
+    -- Action tiles side by side.
     f.tiles = {}
     local list = o.tiles or {}
     local cols = math.max(2, math.min(3, #list))
@@ -83,7 +79,7 @@ function H.Sheet(o)
     return s, f
 end
 
--- Ends the page: the chosen area shows (a stale choice falls back to the first area).
+-- Ends the page: the chosen area shows (a stale choice falls back to the first).
 function H.Finish(s, f, area)
     local known = false
     for _, a in ipairs(f.areas) do if a.key == area then known = true end end
@@ -93,7 +89,7 @@ function H.Finish(s, f, area)
     return s.finish()
 end
 
--- Closes the settings window (after the Edit Mode tile: Blizzard's window comes up).
+-- Closes the settings window.
 function H.CloseSettings()
     local w = rawget(_G, "BorometerSettings")
     if w then w:Hide() end

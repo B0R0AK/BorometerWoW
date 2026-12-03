@@ -1,12 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- The page "Buffs und Debuffs" (key "auras"; redesign 02.12.2026 like "Unitframes", wishes: "dass
--- jeder Button klar ist, was er macht" and "warum muss ich in mehreren Bereichen klicken"): BoroUI's
--- own buff windows (Modules/Auras/PlayerAuras.lua). A head with the main switch and two tiles, then
--- areas by window: "Allgemein" holds what all windows share (also Blizzard's icons when the own
--- windows are off), every window has an area with all of its settings (grid, time, stacks, sorting
--- and filters, border, surface). Only the chosen area shows; the choice lasts for the session.
+-- Settings page "Buffs und Debuffs": "Allgemein" and an area per buff window.
 local P = {}
 ns.AurasPage = P
 
@@ -14,7 +9,7 @@ P.AREAS = { { "general", "Allgemein" }, { "buffs", "Buffs" }, { "debuffs", "Debu
     { "highlight", "Hervorgehobene Buffs" } }
 P.area = "general"
 
--- Mover ids to areas (right click "Alle Einstellungen" in the move mode).
+-- Mover ids to areas.
 function P.AreaOf(id)
     local kind = type(id) == "string" and id:match("^PlayerAuras_(.+)$")
     if kind == "buffs" or kind == "debuffs" or kind == "highlight" then return kind end
@@ -27,7 +22,7 @@ local function pt(v) return ("%s pt"):format(v) end
 local function n(v) return ("%d"):format(v) end
 local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
 
--- The same words as the auras of the unit frames ("Wachsen nach", AuraModel.lua).
+-- Growth directions.
 local GROW = { { "right", "Nach rechts, unten" }, { "left", "Nach links, unten" },
     { "right_up", "Nach rechts, oben" }, { "left_up", "Nach links, oben" } }
 
@@ -41,7 +36,7 @@ local function windowArea(s, f, kind, apply)
     local function rows(o) return math.max(1, math.ceil((o.max or 1) / math.max(1, o.perRow or 1))) end
 
     s.section("Raster", "Wie viele Symbole, wie groß und in welche Richtung")
-    -- Icons per row and rows; the window's count is both together (as on the unit frames).
+    -- Icons per row and rows.
     s.row("Je Reihe", UI.Stepper(f, g("perRow"), function(v)
         local o = kc()
         o.max = v * rows(o)
@@ -62,8 +57,7 @@ local function windowArea(s, f, kind, apply)
         o.growX, o.growY = (v:gsub("_up$", "")), v:find("_up$") and "up" or "down"
     end, apply))
 
-    -- Font and outline of a text: the shared pickers of the designers (DesignKit.lua) on the
-    -- window's fields; "Wie alle" is stored as "all" (the text's own face, the look's outline).
+    -- Font and outline of a text; "Wie alle" is stored as "all".
     local function textGet(fontKey, edgeKey)
         return function(field)
             local v = kc()[field == "font" and fontKey or edgeKey]
@@ -100,7 +94,7 @@ local function windowArea(s, f, kind, apply)
         g("sort"), st("sort"), apply))
     s.check("Umgekehrt", g("reverse"), st("reverse"), apply)
     if kind == "highlight" then
-        -- Blizzard's container has no "longer than" filter: shorter ones show here and in the buffs.
+        -- Blizzard's container has no "longer than" filter.
         s.row("Höchstens so lang", UI.Stepper(f, g("maxDur"), st("maxDur"), 5, 300, 5,
             function(v) return ("%d\194\160s"):format(v) end, apply))
     end
@@ -140,7 +134,7 @@ function P.Build()
     })
     local function applyAll() apply() s.refresh() end
 
-    -- Allgemein: what every window shares, Blizzard's icons included.
+    -- Allgemein.
     s.area("general", "Allgemein")
     s.section("Rahmen und Zeit", "Für alle Fenster; ohne eigene Fenster auch für Blizzards Symbole")
     s.row("Rahmenfarbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
@@ -148,7 +142,7 @@ function P.Build()
     s.row("Farbe der Zeit", UI.Choice(f, { { "soft", "Hell" }, { "accent", "Akzent" }, { "white", "Weiß" } },
         cfgGet("auralook", "durationColor"), cfgSet("auralook", "durationColor"), applyAll))
     s.check("Symbole eckig zuschneiden", cfgGet("auralook", "crop"), cfgSet("auralook", "crop"), applyAll)
-    -- Look of the type (also the group auras and the designer's aura elements).
+    -- Look of the debuff type.
     s.row("Debuff-Typ als", UI.Choice(f, ns.DispelLook.STYLES, cfgGet("dispellook", "style"), cfgSet("dispellook", "style"),
         function() ns.DispelLook.RefreshAll() s.refresh() end))
     s.section("Gut zu wissen")
@@ -162,7 +156,7 @@ function P.Build()
     s.area("debuffs", "Debuffs")
     windowArea(s, f, "debuffs", applyAll)
 
-    -- Highlighted buffs: switched on here, the rest like the other windows.
+    -- Highlighted buffs.
     s.area("highlight", "Hervorgehobene Buffs")
     s.section("Fenster", "Kurze eigene Buffs (Procs) zusätzlich groß; sie stehen auch bei den Buffs")
     local hlStart = ns.Config:Get("playerauras").highlightOn

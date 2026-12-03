@@ -1,23 +1,16 @@
 local _, ns = ...
 local L = ns.L
 
--- The page "Blizzard-Rahmen" (key "holders"; redesign 02.12.2026 like the pages of "Boroframes",
--- wishes: "dass jeder Button klar ist, was er macht" and "warum muss ich in mehreren Bereichen
--- klicken"): Blizzard's frames that BoroUI places in frames of its own (Core/Holder.lua,
--- Modules/Holders) and the parts of Blizzard's interface BoroUI hides (Hub: hide.*, RaidControl).
--- The old page "Blizzard ausblenden" is part of it (Settings:Open("blizzard") opens "Leisten und
--- Menüs"): a part and its hiding belong to the same thing. A head with the module's switch and
--- the tiles for the move mode and Edit Mode, then areas by the thing: Leisten und Menüs, Buffs,
--- Chat und Meter. Every frame is one card: place it with BoroUI or not, scale, move it, and where
--- its look is set. The unit frames' holders are on the page "Blizzard-Einheitenfenster".
+-- Settings page "Blizzard-Rahmen": Blizzard's frames that BoroUI places in holders, and the
+-- parts it hides. Areas: Leisten und Menüs, Buffs, Chat und Meter.
 local P = {}
 ns.BlizzardPage = P
 
 P.AREAS = { { "bars", "Leisten und Menüs" }, { "buffs", "Buffs" }, { "chatmeter", "Chat und Meter" } }
 P.area = "bars"
-P.started = {}   -- per holder: its switch at the first build (what runs this session)
+P.started = {}  -- per holder: its switch at the first build
 
--- Mover ids to areas (right click "Alle Einstellungen" in the move mode).
+-- Mover ids to areas.
 local AREA_OF = { Holder_buffs = "buffs", Holder_debuffs = "buffs", Holder_bagbar = "bars", Holder_micromenu = "bars",
     RaidControl = "bars", Holder_chat = "chatmeter", Holder_meter = "chatmeter" }
 function P.AreaOf(id) return AREA_OF[id] end
@@ -26,7 +19,7 @@ local function cfgGet(section, key) return function() return ns.Config:Get(secti
 local function cfgSet(section, key) return function(v) ns.Config:Get(section)[key] = v end end
 local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
 
--- Move mode with one element selected (its quick settings beside it).
+-- Move mode with one element selected.
 function P.MoveOne(id)
     if ns.Hub then ns.Hub:ToggleMovers() end
     local M = ns.Mover
@@ -41,9 +34,7 @@ local function specOf(key)
     for _, e in ipairs(ns.Holder:Entries()) do if e.key == key then return e.spec end end
 end
 
--- The rows of one held frame: place it with BoroUI (after /reload), its scale, move it. A frame
--- replaced by BoroUI's own (own unit frames, own buff windows, Chattynator) gets a sentence and
--- the way to its page instead. o: hold (switch label), move (button), replaced (sentence),
+-- Rows of one held frame: switch (after /reload), scale, move. o: hold, move, replaced,
 -- link = { "Knopf", page, area }.
 function P.HolderRows(s, f, key, o)
     local H, UI = ns.Holder, ns.UI
@@ -63,7 +54,7 @@ function P.HolderRows(s, f, key, o)
     s.action(o.move, 190, "Öffnet den Verschiebemodus mit diesem Rahmen ausgewählt", function() P.MoveOne("Holder_" .. key) end)
 end
 
--- A button to the page where the thing's look is set.
+-- A button to the page where the look is set.
 local function link(s, text, hint, page, area)
     s.action(text, 190, hint, function() ns.Settings:Open(page, area) end)
 end
@@ -86,7 +77,7 @@ function P.Build()
     })
     local function hidden() if ns.Hub then ns.Hub:ApplyHidden() end s.refresh() end
 
-    -- Leisten und Menüs: the micro menu, the bag bar, the end caps of the main bar, the group tab.
+    -- Leisten und Menüs.
     s.area("bars", "Leisten und Menüs")
     s.section("Mikromenü", "Die kleinen Menüknöpfe für Charakter, Talente, Sammlungen und das Spielmenü")
     P.HolderRows(s, f, "micromenu", { hold = "Mikromenü von BoroUI platzieren", move = "Mikromenü verschieben" })
@@ -107,7 +98,7 @@ function P.Build()
     s.note("Aus: Blizzards Lasche kommt nach /reload zurück.")
     s.action("Knopf verschieben", 190, "Öffnet den Verschiebemodus mit dem Knopf ausgewählt", function() P.MoveOne("RaidControl") end)
 
-    -- Buffs: Blizzard's buff and debuff icons (only while BoroUI's own buff windows are off).
+    -- Buffs.
     s.area("buffs", "Buffs")
     local own = "BoroUIs eigene Buff-Fenster sind an; Blizzards Symbole ruhen. Platz und Größe stehen bei den eigenen Fenstern."
     s.section("Buffs", "Blizzards Buff-Symbole oben rechts")

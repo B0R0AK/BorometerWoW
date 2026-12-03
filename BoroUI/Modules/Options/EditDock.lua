@@ -1,16 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- BoroUI's panel in Blizzard's Edit Mode (02.12.2026; before, a bar at the top of the screen).
--- It hangs directly under Blizzard's window "HUD Edit Mode": a frame of BoroUI, anchored with its
--- two top corners to the bottom corners of EditModeManagerFrame. So it has the window's width,
--- moves with it and goes down when "Expand options" makes the window taller - all through the
--- anchors, without polling. Blizzard's frame is only an anchor target and is asked IsShown;
--- nothing is written into it, no script, no hook. Without the window (a client without it) the
--- panel stands at the top of the screen as the old bar did.
--- Content: the switch "Plätze je Layout" (it belongs to the layout menu right above), the groups
--- of handles (Core/MoverGroups.lua), one button to BoroUI's settings and "Plätze zurücksetzen"
--- with a second click (DesignKit.Confirm).
+-- BoroUI's panel under Blizzard's Edit Mode window. Blizzard's frame is only an anchor target:
+-- nothing is written into it, no script, no hook.
 local D = {}
 ns.EditDock = D
 local Theme = ns.Theme
@@ -33,10 +25,10 @@ local function build()
     local UI, G = ns.UI, ns.MoverGroups
     dock = CreateFrame("Frame", nil, UIParent)
     dock:SetFrameStrata("DIALOG")
-    dock:EnableMouse(true)  -- a click on the panel is no click into the world (Mover.IsVoid)
+    dock:EnableMouse(true)  -- a click on the panel is no click into the world
     Theme:Plate(dock, { radius = Theme.radius.surface, grad = Theme.grad.lift1, ring = C.hairStrong, lit = true })
 
-    -- Row 1: word mark, places per layout, what a handle does.
+    -- Row 1: word mark, places per layout.
     local word = Theme:Display(dock, "wordmark", C.dim)
     word:SetPoint("TOPLEFT", PAD, -15)
     word:SetText("BOROUI")
@@ -49,7 +41,7 @@ local function build()
     hint:SetText(L("Ziehen verschiebt, Klick öffnet die Einstellungen"))
     line(-38)
 
-    -- Rows 2 to 5: which groups of handles show.
+    -- Rows 2 to 5: groups of handles.
     local head = UI.FieldHead(dock, "Griffe zeigen")
     head:SetPoint("TOPLEFT", PAD, -48)
     local checks = {}
@@ -69,7 +61,7 @@ local function build()
     end
     line(-148)
 
-    -- Row 6: the rest of BoroUI is one click away; resetting asks once more.
+    -- Row 6: settings and reset.
     local open = UI.Button(dock, "BoroUI-Einstellungen öffnen", 220, function() ns.Settings:Open() end)
     open:SetPoint("TOPLEFT", PAD, -158)
     local reset
@@ -80,8 +72,7 @@ local function build()
     reset:SetPoint("TOPRIGHT", -PAD, -158)
     reset.confirm = ns.DesignKit.Confirm(reset, "Plätze zurücksetzen")
 
-    -- Row 7 (wish 02.12.2026): the damage meter keeps Blizzard's box and dialog in Edit Mode (its
-    -- place and size are Blizzard's); its look and Blizzard's twelve values are on BoroUI's page.
+    -- Row 7: damage meter settings.
     local meter = UI.Button(dock, "Damage-Meter-Einstellungen öffnen", 250, function() ns.Settings:Open("meter") end)
     meter:SetPoint("TOPLEFT", PAD, -190)
     local meterHint = Theme:Text(dock, nil, C.dim, "hint")
@@ -99,8 +90,7 @@ local function build()
     dock:Hide()
 end
 
--- Shown with EditMode.Enter (Hub.lua). Blizzard fires it from the window's OnShow, so the window
--- is shown when this runs.
+-- Shown with EditMode.Enter.
 function D:Show()
     if not dock then build() end
     local m = rawget(_G, "EditModeManagerFrame")
@@ -118,7 +108,7 @@ function D:Show()
     dock:Show()
 end
 
--- Loose again after Edit Mode: no anchor to Blizzard's window stays behind.
+-- Loose again: no anchor to Blizzard's window stays.
 function D:Hide()
     if not dock then return end
     dock:Hide()

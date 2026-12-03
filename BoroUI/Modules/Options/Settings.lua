@@ -1,42 +1,31 @@
 local _, ns = ...
 local L = ns.L
 
--- Borometer's settings window (wish 30.11.2026: one window, categories in a sidebar): left the
--- wordmark and the pages, right the page with its head and a scrolling body. Pages are built on
--- first use; every page is a sheet with a head (Options/PageHead.lua) in a file of its own (since
--- 02.12.2026 also the group "Grundlagen"); a dialog that is not a sheet is embedded (UI.Embed).
--- /bm, the addon compartment, the minimap button and every /bm <page> open it.
+-- BoroUI's settings window: a rail of groups, page switches, a scrolling body. Pages are built
+-- on first use.
 local Settings = {}
 ns.Settings = Settings
 local Theme = ns.Theme
 local C = Theme.color
 local R = Theme.radius
 
--- The window's frame follows Borometer's app (design revision 02.12.2026, wish: "mir siehts sehr
--- aus wie ElvUI"): a title bar and a status bar on pitch, a rail of symbols on the left (one per
--- group), and the content as one rounded surface with some air to the window's edge. The pages of
--- a group are a row of switches in the surface's head.
+-- Window size and padding.
 local W, H, PAD = 786, 700, 20
 local RAIL, TITLE, STATUS, GAP, HEAD = 58, 38, 26, 8, 98
 local frame, title, hint, scroll, body, current
 local navs, built = {}, {}
 
--- Pages: key, sidebar label, hint under the title, builder (returns the page frame).
+-- Pages: key, label, hint, builder (returns the page frame).
 local PAGES
 
--- Open state of the cards (per profile, by area and title; not exported).
+-- Open state of the cards, per profile.
 ns.Config:Register("settingsopen", { open = {} })
 
--- Section cards (redesign 01.12.2026, wish: "es sieht ziemlich wüst aus"): a section is a quiet
--- card (UI.SectionCard) with its head in a darker band; the content sits CARD_PX inside it, the
--- labels in one column, the controls at LABEL_W. Cards are CARD_GAP apart.
+-- Section cards: content CARD_PX inside, labels in one column, controls at LABEL_W.
 local CARD_PX, CARD_GAP, CARD_TOP, CARD_BOTTOM, LABEL_W = 16, 12, 12, 12, 170
 
--- Areas (redesign of the unit frame page "Boro Frames", 02.12.2026, wish: "warum muss ich in
--- mehreren Bereichen klicken um Party Frames zu bearbeiten"): api.area(key, label) starts an area;
--- only the cards of the open area show (f.SetArea, f.area). Sections keep their open state per area
--- (key "<area>/<title>"), the first card of each area is open. api.bare() starts a section without
--- a card (a lead line at the top of an area). opts.top leaves room for a page head above the cards.
+-- A sheet: api.area(key, label) starts an area (only the open one shows), api.bare() a section
+-- without a card; opts.top leaves room for a page head.
 local function sheet(width, opts)
     opts = opts or {}
     local f = CreateFrame("Frame", nil, body)
@@ -50,12 +39,9 @@ local function sheet(width, opts)
     local top0 = -2 - (opts.top or 0)
     local y, controls = top0, {}
     local cardTop = top0                -- top of the next card
-    local pending  -- the line of a short switch alone in the left half (api.check)
+    local pending  -- the line of a short switch alone in the left half
     local api = { inner = inner, labelW = LABEL_W }
-    -- Fold-out sections (wish 01.12.2026: "Einstellungen-Seiten auch aufklappbar"): every placed
-    -- object is remembered with its line and its section; a click on a section head hides the
-    -- section's objects, shrinks its card to the head and moves everything below up. Which
-    -- sections are open is kept per profile (by title); the first section of a page is open.
+    -- Fold-out sections: every placed object is remembered with its line and section.
     local items, sections, cur = {}, {}, nil
     local curArea, curAreaLabel, areaFirst = nil, nil, {}
     f.area = opts.area
@@ -134,7 +120,7 @@ local function sheet(width, opts)
         sec.btn = btn
         y = cardTop - headH - CARD_TOP
     end
-    -- A subhead inside a card (related settings together, 02.12.2026): smoke ink, a little air above.
+    -- A subhead inside a card.
     function api.sub(text)
         pending = nil
         if cur and y < cur.y0 - cur.headH - CARD_TOP then y = y - 6 end
@@ -147,21 +133,18 @@ local function sheet(width, opts)
     end
     function api.row(label, control, height)
         pending = nil
-        -- Field labels in soft ink, not dim (design revision 01.12.2026: easier to scan).
         local fs = Theme:Text(f, nil, C.inkSoft, "label")
         fs:SetText(L(label))
         track(fs, 0, y - 5)
         if label ~= "" then search(L(label), fs) end
-        -- A choice wider than its room is drawn as a dropdown (UI.Choice FitTo).
+        -- A choice wider than its room becomes a dropdown.
         if control.FitTo then control:FitTo(inner - LABEL_W) end
         track(control, LABEL_W, y)
         if control.Refresh then controls[#controls + 1] = control end
         y = y - (height or 32)
         return control
     end
-    -- Switches in two columns (wish 01.12.2026: "die Breite nutzen, bei allen Menüs, wenn es
-    -- passt"): a short switch that follows a short one takes the right half of its line; long
-    -- labels keep the whole width. Any other item ends the pair.
+    -- Switches in two columns: a short one after a short one takes the right half.
     local half = math.floor(inner / 2)
     local function short(label) return #L(label) <= 40 end
     function api.check(label, get, set, onChange)
@@ -188,7 +171,7 @@ local function sheet(width, opts)
         search(L(text), b)
         return track(b, x or 0, y)
     end
-    -- A button with a short hint beside it (wish 02.12.2026: every button says what it does).
+    -- A button with a short hint beside it.
     function api.action(text, w, hintText, onClick)
         local b = api.button(text, w, onClick)
         if hintText then
@@ -205,9 +188,8 @@ local function sheet(width, opts)
         return b
     end
     function api.skip(dy) pending = nil y = y - dy end
-    -- Any region or frame at the current line, full width. An object with DynHeight() (a list
-    -- that filters its rows) may change its height later: its card and the rows below follow on
-    -- the next relayout (f.Relayout); `height` is the room it was built with.
+    -- Any region or frame at the current line. An object with DynHeight() may change its
+    -- height later; card and rows follow on the next relayout.
     function api.custom(obj, height, x)
         pending = nil
         if obj.FitTo then obj:FitTo(inner - (x or 0)) end
@@ -229,12 +211,11 @@ local function sheet(width, opts)
         return fs
     end
     function api.refresh() for _, c in ipairs(controls) do c:Refresh() end end
-    -- Anything with a Refresh (a note that follows a setting) takes part in api.refresh.
+    -- Anything with a Refresh takes part in api.refresh.
     function api.watch(obj) controls[#controls + 1] = obj return obj end
     relayout = function()
         local top, shiftOf = top0, {}
-        -- Lists that changed their height: how much each section grows, and per item how far the
-        -- lists above it in its section push it down.
+        -- Lists that changed their height: how much each section grows and each item moves.
         local growOf, dyns = {}, {}
         for _, it in ipairs(items) do
             if it.dynH and it.sec then
@@ -292,14 +273,14 @@ local function sheet(width, opts)
         f:SetHeight(-(top + CARD_GAP) + 10)
         if ns.Settings and ns.Settings.Relayout then ns.Settings:Relayout(f) end
     end
-    -- Shows one area (the chips of the page call this; f.onArea tells the page).
+    -- Shows one area.
     function f.SetArea(key)
         if f.area == key then return end
         f.area = key
         if f.onArea then f.onArea(key) end
         relayout()
     end
-    -- Settings search: show the area of an item and open its section.
+    -- Search: shows the area of an item and opens its section.
     function f.RevealObj(obj)
         local sec
         for _, it in ipairs(f.searchItems) do if it.obj == obj then sec = it.sec break end end
@@ -334,37 +315,26 @@ Settings.Sheet = sheet
 
 local CONTENT_W = W - RAIL - GAP - PAD * 2 - 14
 
--- Pages in three groups (menu overhaul 01.12.2026, wish: "Funktionen passend sortieren"): the
--- basics of BoroUI, BoroUI's displays (own frames and the Blizzard displays they dress), windows
--- and Blizzard's parts. The keys stay what the slash commands, the movers (Core/Mover.lua) and
--- the module dialogs open.
+-- Pages in three groups; the keys are what slash commands and movers open.
 PAGES = {
     { header = "Grundlagen", icon = "gear" },
-    -- General (redesign 02.12.2026): Options/GeneralPage.lua.
     { "general", "Allgemein", "Sprache, Skalierung, Größe der BoroUI-Fenster",
         function() return ns.GeneralPage and ns.GeneralPage.Build() end },
-    -- Look (redesign 02.12.2026): Options/LookPage.lua with its sample (LookPreview.lua).
     { "look", "Aussehen", "Schrift, Kontur, Akzentfarbe, Flächen (nach dem Neuladen)",
         function() return ns.LookPage and ns.LookPage.Build() end },
-    -- Profiles (redesign 02.12.2026): Options/ProfilesPage.lua.
     { "profiles", "Profile", "Profil je Charakter, wechseln, kopieren, Basisprofile, Import und Export",
         function() return ns.ProfilesPage and ns.ProfilesPage.Build() end },
-    -- Modules (redesign 02.12.2026): Options/ModulesPage.lua.
     { "modules", "Module", "Teile von BoroUI an- und ausschalten", function() return ns.ModulesPage and ns.ModulesPage.Build() end },
-    -- Tools (redesign 02.12.2026): Options/ToolsPage.lua.
     { "tools", "Werkzeuge", "Rahmen verschieben, Fenster ziehen, Zauber-IDs, Befehle",
         function() return ns.ToolsPage and ns.ToolsPage.Build() end },
     { header = "Boroframes", icon = "bars" },
-    -- "Boro Frames" (wish 02.12.2026, the same name in both languages): Options/OwnFramesPage.lua.
     { "ownframes", "Unitframes", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Gruppe, Raid, Boss",
         function() return ns.OwnFramesPage and ns.OwnFramesPage.Build() end,
         module = "OwnFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
         areaOf = function(id) return ns.OwnFramesPage and ns.OwnFramesPage.AreaOf(id) end },
-    -- Buffs and debuffs (redesign 02.12.2026): Options/AurasPage.lua.
     { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter",
         function() return ns.AurasPage and ns.AurasPage.Build() end,
         module = "PlayerAuras", addons = { "ElvUI" }, areaOf = function(id) return ns.AurasPage and ns.AurasPage.AreaOf(id) end },
-    -- Action bars (redesign 02.12.2026): Options/ActionBarsPage.lua.
     { "actionbars", "Aktionsleisten", "Aussehen der Knöpfe, Texte, Raster, Sichtbarkeit, Sonderleisten",
         function() return ns.ActionBarsPage and ns.ActionBarsPage.Build() end,
         module = "ActionBars", addons = { "Bartender4", "Dominos", "ElvUI" },
@@ -373,55 +343,44 @@ PAGES = {
         function() return ns.MeterOptions and ns.MeterOptions:Frame() end ,
         module = "DamageMeterSkin", addons = {},
         areaOf = function(id) return ns.MeterOptions and ns.MeterOptions.AreaOf(id) end },
-    -- Blizzard's Cooldown Manager and Forever's swing timer in BoroUI's look: Options/CooldownsPage.lua.
     { "cooldowns", "Abklingzeiten", "Blizzards Cooldown Manager und Swingtimer: Symbole, Balken, Schrift",
         function() return ns.CooldownsPage and ns.CooldownsPage.Build() end, module = "Skins", addons = {} },
     { header = "Karte und Welt", icon = "compass" },
-    -- Minimap (redesign 02.12.2026): Minimap/Options.lua on the sheet with head and areas.
     { "minimap", "Minimap", "Form und Größe, Kopfleiste, Knöpfe, Infofelder, Zoom und Sichtbarkeit",
         function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end,
         module = "Minimap", addons = { "SexyMap", "BasicMinimap", "ElvUI" },
-        -- The module itself stands back for these (Minimap.lua, OtherAddon): the gate asks it,
-        -- and "Trotzdem anzeigen" is remembered and starts the module.
+        -- The module stands back for these addons; "Trotzdem anzeigen" starts it.
         takenBy = function() local m = ns:GetModule("Minimap") return m and m.OtherAddon and m.OtherAddon() end,
         anyway = function() local m = ns:GetModule("Minimap") if m and m.ShowBeside then m.ShowBeside() end end,
         areaOf = function(id) return ns.MinimapOptions and ns.MinimapOptions.AreaOf(id) end },
-    -- World map (redesign 02.12.2026): Options/WorldMapPage.lua.
     { "worldmap", "Weltkarte", "Dungeon-Eingänge und Wege in andere Gebiete",
         function() return ns.WorldMapPage and ns.WorldMapPage.Build() end, module = "MapExtras", addons = {} },
-    -- Quest tracker (redesign 02.12.2026): Options/QuestTrackerPage.lua.
     { "questtracker", "Quest-Tracker", "Eigener Tracker und Blizzards Tracker",
         function() return ns.QuestTrackerPage and ns.QuestTrackerPage.Build() end,
         module = "QuestTracker", addons = { "Questie", "!KalielsTracker", "KalielsTracker" },
         areaOf = function(id) return ns.QuestTrackerPage and ns.QuestTrackerPage.AreaOf(id) end },
-    -- Chat (redesign 02.12.2026): Options/ChatPage.lua; its switch is the skin "Chat".
     { "chat", "Chat", "Fläche, Schrift, Teile ein- und ausblenden, Eingabe",
         function() return ns.ChatPage and ns.ChatPage.Build() end, module = "Skins", addons = {},
         areaOf = function(id) return ns.ChatPage and ns.ChatPage.AreaOf(id) end },
-    -- Experience bar (redesign 02.12.2026): XPBar/Options.lua on the sheet with head and areas.
     { "xpbar", "Erfahrungsbalken", "Balken, Text, Modi", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end,
         module = "XPBar", addons = {}, areaOf = function(id) return ns.XPBarOptions and ns.XPBarOptions.AreaOf(id) end },
     { header = "Fenster und Blizzard", icon = "window" },
-    -- Windows (redesign 02.12.2026): Options/WindowsPage.lua.
     { "windows", "Fenster und Skins", "Blizzards Fenster und die anderer Addons im BoroUI-Look",
         function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", addons = {} },
-    -- Tooltips (redesign 02.12.2026): Options/TooltipsPage.lua; its switch is the skin "Tooltips".
     { "tooltips", "Tooltips", "Fläche, Schrift, Lebensbalken, Platz an der Maus oder an fester Stelle",
         function() return ns.TooltipsPage and ns.TooltipsPage.Build() end, module = "Skins", addons = {},
         areaOf = function(id) return ns.TooltipsPage and ns.TooltipsPage.AreaOf(id) end },
-    -- Blizzard's frames and the parts BoroUI hides (redesign 02.12.2026, with "Blizzard
-    -- ausblenden"): Options/BlizzardPage.lua. No module gate: the hidden parts work without it.
+    -- No module gate: the hidden parts work without it.
     { "holders", "Blizzard-Rahmen", "Blizzards Rahmen platzieren, skalieren oder ausblenden",
         function() return ns.BlizzardPage and ns.BlizzardPage.Build() end,
         areaOf = function(id) return ns.BlizzardPage and ns.BlizzardPage.AreaOf(id) end },
-    -- Blizzard's unit frames (redesign 02.12.2026): UnitFrames/Options.lua, with their holders. The
-    -- module's switch is in the head (headSwitch: no gate when it is off, the holders work anyway).
+    -- headSwitch: no gate when the module is off, the holders work anyway.
     { "unitframes", "Blizzard-Einheitenfenster", "Spieler, Ziel und Fokus von Blizzard, wenn BoroUIs eigene aus sind",
         function() return ns.UnitFrameOptions and ns.UnitFrameOptions.Build() end,
         module = "UnitFrames", headSwitch = true, addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
         areaOf = function(id) return ns.UnitFrameOptions and ns.UnitFrameOptions.AreaOf(id) end },
 }
--- The group of each page (the rail's symbol and the title above the page switches).
+-- The group of each page.
 local GROUPS = {}
 do
     local group
@@ -439,11 +398,10 @@ Settings.GROUPS = GROUPS  -- tests
 Settings.PAGES = PAGES  -- tests
 Settings.PAGE_W = CONTENT_W  -- width of a page; UI.Foldify makes its cards this wide
 
--- Keys of pages that became an area of another page (redesign of "Fenster und Blizzard",
--- 02.12.2026): slash commands, the movers and old macros open the new page on that area.
+-- Old page keys that became an area of another page.
 local ALIASES = {
-    skins = { "windows", "blizzard" },     -- the skin switches: "Fenster und Skins" → Blizzards Fenster
-    blizzard = { "holders", "bars" },      -- hidden Blizzard parts: "Blizzard-Rahmen" → Leisten und Menüs
+    skins = { "windows", "blizzard" },  -- the skin switches
+    blizzard = { "holders", "bars" },  -- hidden Blizzard parts
 }
 Settings.ALIASES = ALIASES
 local function resolve(key)
@@ -459,15 +417,14 @@ local function page(key)
 end
 Settings.PageEntry = page
 
--- The area of a page that holds a mover's element (right click "Alle Einstellungen"): pages with
--- areas name it in their entry (areaOf).
+-- The area of a page that holds a mover's element.
 function Settings.AreaOf(key, id)
     local p = page(key)
     local area = p and p.areaOf and type(id) == "string" and p.areaOf(id) or nil
     return area or select(2, resolve(key))
 end
 
--- Builds a page on first use (hidden until shown).
+-- Builds a page on first use.
 local function ensurePage(p)
     local f = built[p[1]]
     if f then return f end
@@ -479,9 +436,7 @@ local function ensurePage(p)
     return f
 end
 
--- Gate (wish 01.12.2026: "Settings ausblenden, wenn Questie oder andere Addons die Aufgabe
--- übernehmen", and for modules that are off): instead of the page a short card says why, with
--- the way out ("Trotzdem anzeigen" for this session, switch the module on or off).
+-- Gate: instead of a page a card says why (module off, another addon), with the way out.
 local shownAnyway = {}
 local function addonTitle(name)
     local t = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(name, "Title")
@@ -489,7 +444,7 @@ local function addonTitle(name)
     return t
 end
 Settings.AddonTitle = addonTitle
--- The addon that takes over a page (its entry's `addons`), or nil; the page "Module" names it too.
+-- The addon that takes over a page, or nil.
 function Settings.TakenBy(p)
     if p.takenBy then return p.takenBy() or nil end
     for _, a in ipairs(p.addons or {}) do
@@ -515,7 +470,6 @@ function Settings.Page(key) return built[(resolve(key))] end  -- tests
 local gate
 local function showGate(p, reason, addon)
     if not gate then
-        -- A card like the sections of a page (redesign 01.12.2026).
         gate = CreateFrame("Frame", nil, body)
         gate:SetSize(CONTENT_W, 200)
         Theme:Plate(gate, { radius = R.popover, grad = Theme.grad.lift2, ring = C.hair, keepRing = true, lit = true })
@@ -545,7 +499,7 @@ local function showGate(p, reason, addon)
     gate.b:SetText(L("Trotzdem anzeigen"))
     gate.onB = function()
         shownAnyway[p[1]] = true
-        -- A module that stood back for the other addon takes its part up again.
+        -- A module that stood back takes its part up again.
         if reason == "addon" and p.anyway then p.anyway() end
         Settings:Open(p[1])
     end
@@ -561,7 +515,7 @@ local function showGate(p, reason, addon)
     scroll:SetVerticalScroll(0)
 end
 
--- Sidebar entries of pages that are gated (module off, another addon takes over) in quiet ink.
+-- Gated pages in quiet ink.
 local function refreshNav()
     for _, p in ipairs(PAGES) do
         local nav = not p.header and navs[p[1]]
@@ -591,11 +545,8 @@ local function showPage(key)
     scroll:SetVerticalScroll(0)
 end
 
--- Search (wish 01.12.2026: "ein kleines Suchfenster, um Einstellungen zu finden"). The index is
--- built once, on the first search: every page is built (hidden) and its labels collected - the
--- sheet pages list theirs (rows, switches, section heads), the module pages give their section
--- heads and switches (searchText). A hit opens the page, unfolds the section, scrolls to the item
--- and lights it up briefly. Nothing runs while the field is empty.
+-- Search: the index is built once, on the first search (every page built hidden, labels
+-- collected). A hit opens page and section, scrolls and lights the item.
 local index
 local function collect(obj, out, depth)
     if depth > 7 or not obj then return end
@@ -622,8 +573,7 @@ local function buildIndex()
                     list = {}
                     collect(f, list, 0)
                 end
-                -- The same label in two areas of a page (each window's "Breite") is two hits; the
-                -- area stands beside the page name.
+                -- The same label in two areas is two hits.
                 local seen = {}
                 for _, it in ipairs(list) do
                     local t = type(it.text) == "string" and it.text or nil
@@ -641,14 +591,14 @@ local function buildIndex()
 end
 Settings.BuildIndex = buildIndex  -- tests
 
--- Hits for a query: whole words first, then starts of words, then anywhere; pages before items.
+-- Hits: whole words first, then starts of words, then anywhere; pages before items.
 function Settings:Search(query)
     query = (query or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
     if #query < 2 then return {} end
     if not index then buildIndex() end
     local hits = {}
     for _, e in ipairs(index) do
-        -- Lower case once per entry, not at every key press.
+        -- Lower case once per entry.
         local t = e.low
         if not t then
             t = e.text:lower()
@@ -701,7 +651,7 @@ local function lightUp(obj)
     flash.anim:Play()
 end
 
--- Opens a hit: page, section, scroll position, light.
+-- Opens a hit.
 function Settings:GoTo(e)
     if not e then return end
     self:Open(e.key)
@@ -790,10 +740,7 @@ local function buildSearch(side)
     return box
 end
 
--- Page switch (design revision 02.12.2026): the pages of a group stand as a row of switches on a
--- well in the surface's head (DESIGN.md, Umschalter): at rest only the label in smoke; under the
--- pointer a gold wash; the open page on the surf-on plate with lite ink (the selection carries
--- the gold). Pages that are gated show their label in ash.
+-- Page switch: the pages of a group as a row of switches; gated pages in ash.
 local NAV_H = 26
 local function navButton(parent, label, key)
     local b = CreateFrame("Button", nil, parent)
@@ -803,7 +750,7 @@ local function navButton(parent, label, key)
     local fs = Theme:Text(b, nil, C.dim, "label")
     fs:SetPoint("CENTER", 0, 0)
     fs:SetText(L(label))
-    -- As wide as its label (the bold one, so the row stands still when the choice changes).
+    -- As wide as its bold label, so the row stands still.
     Theme:SetRole(fs, "labelBold", C.dim)
     local tw = fs.GetStringWidth and fs:GetStringWidth() or 0
     if not tw or tw < 8 then tw = #L(label) * 7 end
@@ -838,9 +785,7 @@ local function navButton(parent, label, key)
     return b
 end
 
--- Rail button (DESIGN.md, Symbolleiste): 42 x 42, the group's symbol in smoke; under the pointer a
--- wash and the name as a bubble beside it; the open group on a tint with its symbol in lite ink
--- and the 3 x 16 edge in gold at the window's left edge.
+-- Rail button: the group's symbol, a name bubble under the pointer, a gold edge when open.
 local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
 local function railButton(parent, group, onClick)
     local b = CreateFrame("Button", nil, parent)
@@ -902,12 +847,9 @@ local function build()
     frame:SetSize(W, H)
     frame:SetPoint("CENTER")
     frame:SetScale(ns.ElementScale and ns.ElementScale("settings") or 1)
-    -- Above Blizzard's Edit Mode panel and BoroUI's move handles (both DIALOG): opened from the
-    -- move mode ("Alle Einstellungen") they showed through the window (reported 02.12.2026).
+    -- Above Edit Mode's panel and the move handles.
     frame:SetFrameStrata("FULLSCREEN")
-    -- Not clamped: with a larger UI scale ("Fest", "Blizzard") the scrolled page reaches past the
-    -- screen, and clamping held the content still (tested 30.11.2026: scrolling worked only with
-    -- "Pixelgenau"). The window opens centred; dragging stops at the screen edge (OnDragStop).
+    -- Not clamped: clamping held the scrolled content still at larger UI scales.
     frame:SetClampedToScreen(false)
     frame:SetMovable(true)
     frame:EnableMouse(true)
@@ -915,7 +857,7 @@ local function build()
     frame:SetScript("OnDragStart", frame.StartMoving)
     frame:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
-        -- Keep the head on screen without clamping the whole frame.
+        -- Keeps the head on screen.
         local top, left = self:GetTop(), self:GetLeft()
         local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
         if top and left and sw and sh then
@@ -931,11 +873,10 @@ local function build()
         if OF and OF.IsPreview and OF.IsPreview() then OF.SetPreview(false) end
     end)
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerSettings") end
-    -- The ground is pitch (title bar, rail and status bar lie on it, the darkest step).
+    -- Ground: pitch.
     Theme:Plate(frame, { radius = R.surface, fill = C.pitch, ring = C.hairStrong, keepRing = true, lit = true })
 
-    -- The content: one rounded surface with some air to the window's edge, a step lighter than
-    -- the ground, with the light edge on top.
+    -- Content surface.
     local surface = CreateFrame("Frame", nil, frame)
     surface:SetPoint("TOPLEFT", frame, "TOPLEFT", RAIL, -TITLE)
     surface:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -GAP, STATUS)
@@ -943,8 +884,7 @@ local function build()
     Theme:Plate(surface, { radius = R.surface, grad = Theme.grad.lift1, ring = C.hair, keepRing = true, lit = true })
     Settings.surface = surface
 
-    -- Everything drawn on the window lies on `over`, above the surface; it takes no mouse, so the
-    -- window still drags by any free spot.
+    -- `over` carries everything drawn above the surface; it takes no mouse.
     local over = CreateFrame("Frame", nil, frame)
     over:SetAllPoints(frame)
     over:SetFrameLevel(frame:GetFrameLevel() + 3)
@@ -953,7 +893,7 @@ local function build()
     headLine:SetPoint("TOPLEFT", surface, "TOPLEFT", 1, -HEAD)
     headLine:SetPoint("TOPRIGHT", surface, "TOPRIGHT", -1, -HEAD)
 
-    -- Title bar: the word mark, the search in the middle, on the right reload, Edit Mode, close.
+    -- Title bar: word mark, search, reload, Edit Mode, close.
     local side = CreateFrame("Frame", nil, frame)
     side:SetAllPoints(frame)
     side:SetFrameLevel(frame:GetFrameLevel() + 3)
@@ -969,7 +909,7 @@ local function build()
     local reload = UI.Button(over, "Neu laden", 88, ReloadUI)
     reload:SetPoint("RIGHT", edit, "LEFT", -6, 0)
 
-    -- Status bar: the profile and the short help on the left, the build on the right.
+    -- Status bar: profile and help left, build right.
     local foot = Theme:Text(side, nil, C.dimmer, "hint")
     foot:SetPoint("LEFT", frame, "BOTTOMLEFT", 16, STATUS / 2 + 1)
     foot:SetText(L("/boro help · /rl"))
@@ -977,8 +917,7 @@ local function build()
     buildText:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -GAP - 6, STATUS / 2 + 1)
     buildText:SetText(L("Build %s"):format(ns.build or "?"))
 
-    -- Surface head: the group as the title, its pages as a row of switches on a well, and the
-    -- open page's hint under them.
+    -- Surface head: group title, page switches, hint.
     title = Theme:Display(over, "section", C.text)
     title:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -13)
     local well = CreateFrame("Frame", nil, surface)
@@ -998,7 +937,7 @@ local function build()
         end
     end
 
-    -- Rail: one symbol per group; a click opens the page last seen in that group.
+    -- Rail: a click opens the page last seen in that group.
     local rails, lastIn = {}, {}
     for i, g in ipairs(GROUPS) do
         local b = railButton(side, g, function() showPage(lastIn[g.name] or g.pages[1][1]) end)
@@ -1033,7 +972,7 @@ local function build()
         end
     end
 
-    -- Scrolling body: mouse wheel, and a thin thumb in smoke on the right.
+    -- Scrolling body with a thin thumb.
     scroll = CreateFrame("ScrollFrame", nil, frame)
     scroll:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -HEAD - 12)
     scroll:SetPoint("BOTTOMRIGHT", surface, "BOTTOMRIGHT", -PAD - 6, 10)
@@ -1054,8 +993,7 @@ local function build()
         thumb:SetShown(range > 1)
         if range <= 1 then return end
         local hgt = math.max(30, view * view / (view + range))
-        -- A page that got shorter (a card folded) leaves the scroll past its end: back into the
-        -- range, so the thumb stays inside the window (tested 01.12.2026: it ran past the bottom).
+        -- A page that got shorter: the scroll goes back into its range.
         local cur = scroll:GetVerticalScroll() or 0
         if cur > range then
             cur = range
@@ -1075,7 +1013,7 @@ local function build()
     thumb:Hide()
 end
 
--- area: an area of the page to show (pages with areas, e.g. "Boro Frames").
+-- Opens a page; area: an area of it.
 function Settings:Open(key, area)
     local alias
     key, alias = resolve(key)
@@ -1100,15 +1038,14 @@ end
 
 function Settings:IsShown() return frame and frame:IsShown() end
 
--- A page changed its height (fold-out sections): the scroll body follows, the scroll position
--- stays where it is.
+-- A page changed its height: the scroll body follows.
 function Settings:Relayout(f)
     if not (body and f and built[current] == f) then return end
     local h = (f:GetHeight() or 0) - (f.embedded and not f.keepHead and 46 or 0)
     body:SetHeight(math.max(1, h))
 end
 
--- /bm settings debug: scroll state of the open page, for diagnosis in the game.
+-- /boro settings debug: scroll state of the open page.
 function Settings:Report()
     local P = ns.Debug.Print
     if not frame then P("Einstellungen: nicht gebaut.") return end

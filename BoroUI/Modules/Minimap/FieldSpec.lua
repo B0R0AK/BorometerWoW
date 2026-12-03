@@ -1,19 +1,14 @@
 local _, ns = ...
 local L = ns.L
 
--- Info field "Spezialisierung" (02.12.2026): the active specialization and, when it differs, the
--- loot specialization. A click opens Blizzard's context menu (MenuUtil) to change either one.
--- C_SpecializationInfo.SetSpecialization and SetLootSpecialization are plain functions for addons
--- (APIDocumentation of Retail 12.1.5 and Forever 1.60.1: neither IsProtectedFunction nor
--- HasRestrictions; Blizzard's own UI calls the same two); the game refuses a change of
--- specialization in combat, so the menu does not open there. A client or character without
--- specializations gets no field.
+-- Info field: active and loot specialization; a click opens a menu to change them.
+-- Not in combat: the game refuses the change there.
 local F = ns.MinimapFields
 local S = C_SpecializationInfo
 
 local function plain(v, kind) return ns.IsPlain(v) and type(v) == kind end
 
--- The player's specializations: { { index, id, name } }, the active index.
+-- The player's specializations { { index, id, name } } and the active index.
 local function specs()
     local list = {}
     local n = type(GetNumSpecializations) == "function" and GetNumSpecializations() or 0
@@ -26,7 +21,7 @@ local function specs()
     return list, plain(active, "number") and active or nil
 end
 
--- The active one and the loot specialization (nil: follows the active one).
+-- Active and loot specialization (nil: follows the active one).
 local function current()
     local list, active = specs()
     local mine, loot

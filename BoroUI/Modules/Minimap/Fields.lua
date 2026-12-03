@@ -1,15 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Info fields of the minimap (ns.MinimapFields, 02.12.2026): small texts with a tooltip and a
--- click, each placed by its setting: off | head (in the head band, as one more item of
--- M.HEAD_ORDER) | foot (the foot bar on the other side of the map) | badge (a small mark on the
--- map, only where a field allows it). The fields themselves are data (FieldData.lua and
--- Difficulty.lua register them); this file owns frames, layout and updates.
--- Updates: by event where the game has one (registered only while the field is placed), else one
--- shared slow tick of ns.Scheduler (1.5 s; "slow" fields every 30 s), only while such a field is
--- placed and the map shows. No OnUpdate. Events only mark a field; one short timer redraws.
--- Quiet ink (inkSoft, body font); a field may ask for Anton (display) where a number counts.
+-- Info fields of the minimap: frames, layout and updates. Places: off | head | foot | badge.
+-- Updates by event or one shared slow tick; no OnUpdate.
 local F = {}
 ns.MinimapFields = F
 local Theme = ns.Theme
@@ -22,11 +15,8 @@ local GAP, PADX = 10, 6
 local function cfg() return ns.Config:Get("minimap") end
 local function mod() return ns:GetModule("Minimap") end
 
--- def: key, label (German, shown in the settings and as the tooltip's title),
--- text(def) -> string or nil (nil or "" hides the field), tip(def, add) with add(left, right),
--- click(def, button), events = { ... }, tick = "fast" | "slow" | nil, display = true (Anton),
--- ink(def) -> colour or nil, places = { "off", "head", "foot" [, "badge"] }, default = "off",
--- available() -> false when the client lacks the API (the field is then left out everywhere).
+-- def: key, label, text(def), tip(def, add), click(def, button), events, tick = "fast"|"slow",
+-- display, ink(def), places, default, available().
 function F.Register(def)
     if def.available and not def.available() then return end
     def.places = def.places or { "off", "head", "foot" }
@@ -50,7 +40,7 @@ function F.SetPlace(key, place)
     o.fieldPos[key] = place
 end
 
--- The saved order, cleaned: known keys once, new fields at the end in the order they registered.
+-- The saved order: known keys once, new fields at the end.
 function F.Order()
     local o = cfg()
     local out, seen = {}, {}
@@ -65,7 +55,7 @@ function F.Order()
     end
     return out
 end
--- Moves a field one place up (-1) or down (1) in the order.
+-- Moves a field one place up (-1) or down (1).
 function F.Move(key, dir)
     local order = F.Order()
     for i, k in ipairs(order) do
@@ -145,11 +135,11 @@ end
 local function textWidth(fs, text)
     local w = (fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()) or (fs.GetStringWidth and fs:GetStringWidth())
     if type(w) ~= "number" or w <= 0 then w = #text * 6.5 end
-    -- In steps of 4 px: a number that changes by a digit does not shake the row every tick.
+    -- Steps of 4 px, so a changing digit does not shake the row.
     return math.ceil(w / 4) * 4
 end
 
--- Redraws one field; returns true when its width or visibility changed (the row is laid out again).
+-- Redraws one field; true when width or visibility changed.
 local function draw(key)
     local def, b = F.DEFS[key], buttons[key]
     if not def or not b or F.Place(key) == "off" then return false end
@@ -172,10 +162,7 @@ local function draw(key)
     return changed
 end
 
--- Rows ----------------------------------------------------------------------------------------
--- Head: one box that the head band's layout chains like the clock (Minimap.lua, layoutHead); the
--- fields stand in it side by side, so a field that grows only resizes the box and the anchors
--- of the band follow. Foot: the fields centred in the foot bar, scaled down when they do not fit.
+-- Rows: head = one box in the head band; foot = centred in the foot bar, scaled to fit.
 local function row(box, place, height)
     local x, n = 0, 0
     for _, key in ipairs(F.Order()) do
@@ -255,7 +242,7 @@ function F.Layout()
         M.foot:SetShown(n > 0)
     end
     layoutBadge()
-    -- A bar that came or went changes the card: the module lays the map out again.
+    -- A bar that came or went: the map is laid out again.
     local headNow = headBox and headBox:IsShown() or false
     local footNow = M.foot and M.foot:IsShown() or false
     return headNow ~= headWas, footNow ~= footWas
@@ -288,13 +275,12 @@ function F.Mark(key)
     pending = true
     C_Timer.After(0.1, flush)
 end
--- At once (settings page, tests).
+-- Redraws at once.
 function F.Update(key)
     if draw(key) then relayout() end
 end
 
--- One ticker: every 1.5 s, or every 0.25 s while a "quick" field (coordinates) is placed. "fast"
--- fields are drawn every 1.5 s, "slow" ones every 30 s.
+-- One ticker: 1.5 s (0.25 s with a quick field); slow fields every 30 s.
 local ticker, step, fastAcc, slowAcc = nil, 1.5, 0, 0
 local function tick()
     if not Minimap:IsVisible() or (ns.MinimapVisibility and ns.MinimapVisibility.hidden) then return end
@@ -314,7 +300,7 @@ end
 F.Tick = tick
 function F.Ticking() return ticker and step or nil end
 
--- Places every field by its setting: frames, events and the tick only for fields that show.
+-- Places every field by its setting.
 function F.Apply()
     local M = mod()
     if not M.started then return end

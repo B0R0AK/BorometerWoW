@@ -1,13 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- The minimap's info fields (data for Fields.lua, 02.12.2026): coordinates, frame rate, latency,
--- gold, free bag slots, durability, time to the daily or weekly reset, calendar invitations,
--- friends and guild members online. The specialization with its menu is in FieldSpec.lua, the
--- instance difficulty in Difficulty.lua. Every function is looked up when the field registers:
--- a client without it does not get the field. Values are checked with ns.IsPlain (F.Num) before
--- anything is computed; a value that is not plain hides the field.
--- Short texts with a word where a bare number would say nothing; the tooltip has the rest.
+-- Data of the info fields: coordinates, fps, latency, gold, bag slots, durability, reset,
+-- calendar, friends, guild. Values are checked with ns.IsPlain (F.Num) before use.
 local F = ns.MinimapFields
 local C = ns.Theme.color
 local NB = "\194\160"
@@ -15,8 +10,7 @@ local NB = "\194\160"
 local function cfg() return ns.Config:Get("minimap") end
 local function has(name) return type(rawget(_G, name)) == "function" end
 
--- A panel of Blizzard's opened from a field: not in combat (a blocked action would be the
--- addon's), and only when the client has the function.
+-- Opens one of Blizzard's panels: not in combat, only when the function exists.
 function F.Open(name, ...)
     local fn = rawget(_G, name)
     if type(fn) ~= "function" then return false end
@@ -37,7 +31,7 @@ local function big(n)
     return type(BreakUpLargeNumbers) == "function" and BreakUpLargeNumbers(n) or tostring(n)
 end
 
--- Coordinates: the same text as the line on the map (Minimap.lua), four times a second.
+-- Coordinates.
 F.Register({
     key = "coords", label = "Koordinaten", tick = "quick",
     available = function() return C_Map ~= nil and C_Map.GetBestMapForUnit ~= nil and C_Map.GetPlayerMapPosition ~= nil end,
@@ -111,8 +105,7 @@ F.Register({
     click = function() F.Open("ToggleAllBags") end,
 })
 
--- Free slots of the ordinary bags, as Blizzard's backpack button counts them (bag family 0; the
--- reagent bag has its own family and is left out).
+-- Free slots of the ordinary bags (no reagent bag).
 local function bags()
     local free, total = 0, 0
     for bag = 0, (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4) do
@@ -139,7 +132,7 @@ F.Register({
     click = function() F.Open("ToggleAllBags") end,
 })
 
--- The lowest durability of the equipped items, in percent (nil: nothing with durability).
+-- Lowest durability of the equipped items in percent, or nil.
 local function durability()
     local low
     for slot = (INVSLOT_FIRST_EQUIPPED or 1), (INVSLOT_LAST_EQUIPPED or 19) do
@@ -202,7 +195,7 @@ F.Register({
     end,
 })
 
--- Calendar invitations: only while there are some (Blizzard's calendar button flashes for them).
+-- Calendar invitations, only while there are some.
 F.Register({
     key = "calendar", label = "Kalender-Einladungen",
     events = { "CALENDAR_UPDATE_PENDING_INVITES", "PLAYER_ENTERING_WORLD" },
@@ -217,7 +210,7 @@ F.Register({
     click = function() F.Open("ToggleCalendar") end,
 })
 
--- Friends online: the character's friends and Battle.net friends (BNGetNumFriends: total, online).
+-- Friends online: character and Battle.net.
 local function friends()
     local a = C_FriendList and C_FriendList.GetNumOnlineFriends and Num(C_FriendList.GetNumOnlineFriends()) or 0
     local b = 0
@@ -245,7 +238,7 @@ F.Register({
     click = function() F.Open("ToggleFriendsFrame") end,
 })
 
--- Guild members online (GetNumGuildMembers: total, online); nothing without a guild.
+-- Guild members online.
 local function guild()
     local inGuild = IsInGuild()
     if not (ns.IsPlain(inGuild) and inGuild) then return nil end
@@ -254,7 +247,7 @@ local function guild()
 end
 F.Register({
     key = "guild", label = "Gilde online", events = { "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "PLAYER_ENTERING_WORLD" },
-    -- The roster's numbers come with GUILD_ROSTER_UPDATE; asked for once when the field is placed.
+    -- Asks for the roster once when placed.
     start = function() if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() end end,
     available = function() return has("IsInGuild") and has("GetNumGuildMembers") end,
     text = function()

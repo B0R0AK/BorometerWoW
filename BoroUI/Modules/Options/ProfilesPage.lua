@@ -1,13 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- The page "Profile" (key "profiles"; redesign 02.12.2026 like the other groups, wish: "dass jeder
--- Button klar ist, was er macht"): areas by the thing edited. Dieses Profil (its name, who uses it,
--- rename, a new one, back to the defaults), Wechseln und kopieren (another profile: switch to it,
--- copy it here, keep a copy, rename, delete), Basisprofile (Tank, Schaden, Heiler from
--- Modules/Welcome), Import und Export. Whatever overwrites or deletes asks with a second click and
--- says what goes (DesignKit.Confirm). Switching, copying and importing reload (the modules read
--- their settings at start); the logic is Core/Profiles.lua's.
+-- Settings page "Profile": this profile, switch and copy, base profiles, import and export.
+-- Overwriting and deleting ask with a second click; switching, copying, importing reload.
 local P = {}
 ns.ProfilesPage = P
 
@@ -23,7 +18,7 @@ local REASONS = { name = "Bitte einen Namen angeben (höchstens 40 Zeichen).",
     encode = "Export fehlgeschlagen.", missing = "Dieses Profil gibt es nicht mehr." }
 local SWITCHED = "Das Profil ist gewechselt. Damit es wirkt, muss die Oberfläche neu geladen werden."
 
--- Characters using a profile, this one first; text for the row "Genutzt von".
+-- Characters using a profile, this one first.
 function P.Users(name)
     local list, me = {}, false
     for char, used in pairs(BorometerDB.profileKeys or {}) do
@@ -46,7 +41,7 @@ local function usersText(name)
     return table.concat(shown, ", ") .. rest
 end
 
--- The other profiles (all but the one in use).
+-- The other profiles.
 local function others()
     local out, cur = {}, ns.Config:ProfileName()
     for _, n in ipairs(ns.Config:ProfileList()) do if n ~= cur then out[#out + 1] = n end end
@@ -59,7 +54,7 @@ local function pickedOther()
     return P.other
 end
 
--- A button that asks first: the hint beside it says what goes while it is armed.
+-- A button that asks first.
 local function guarded(s, label, w, hint, question, warning, action)
     local K = ns.DesignKit
     local b
@@ -71,7 +66,7 @@ local function guarded(s, label, w, hint, question, warning, action)
     return b
 end
 
--- A row that shows a value (a line of text in the control column, centred like a field).
+-- A row that shows a value.
 local function valueRow(s, f, label, ink, text)
     local Theme = ns.Theme
     local box = CreateFrame("Frame", nil, f)
@@ -85,7 +80,7 @@ local function valueRow(s, f, label, ink, text)
     return box
 end
 
--- A name field with buttons beside it, as one row.
+-- A name field with buttons beside it.
 local function nameBar(s, f, placeholder, buttons)
     local UI = ns.UI
     local bar = CreateFrame("Frame", nil, f)
@@ -216,8 +211,7 @@ local function othersArea(s, f)
     P.othersMsg, P.pick, P.nameBar = msg, pick, bar  -- tests
 end
 
--- Base profiles (Modules/Welcome/Welcome.lua): a tile per role; the first click asks, because
--- choosing sets the role's places and settings again and this character switches to it.
+-- Base profiles: a tile per role; the first click asks.
 local function baseArea(s, f)
     local UI, W, K = ns.UI, ns.Welcome, ns.DesignKit
     s.area("base", "Basisprofile")
@@ -239,7 +233,7 @@ local function baseArea(s, f)
             if tile.confirm.Click() then return end
             tile.confirm.Arm(L("Wirklich %s?"):format(L(p.title)), function() W.Choose(role) end,
                 L("Noch einmal klicken: „%s“ bekommt die Plätze und Einstellungen der Rolle neu, dieser Charakter wechselt dorthin."):format(W.ProfileName(role)))
-            -- The question needs the tile's width: the state word waits.
+            -- The question needs the tile's width.
             tile.state:SetText("")
         end)
         tile:SetPoint("TOPLEFT", row, "TOPLEFT", (i - 1) * (tw + GAP), 0)

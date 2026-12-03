@@ -1,12 +1,9 @@
 local _, ns = ...
 local L = ns.L
 
--- Minimap in Borometer style: square or wide (wide shapes crop the square map with a mask,
--- nothing is stretched), a head band, and switches for Blizzard's small buttons (/boro minimap).
--- Without the own frame (Takeover.lua) position and size stay with Blizzard's Edit Mode
--- (MinimapCluster is an Edit Mode system; moving it from Lua taints Edit Mode). This file owns the
--- frames and the layout; Look.lua paints the card and its texts, Slots.lua the buttons.
--- Frame names follow Blizzard_Minimap Mainline + Camelot (Forever 1.60.1).
+-- Minimap module: frames and layout of the card (square, wide or round map, head band, switches
+-- for Blizzard's buttons). Without the own frame, place and size stay with Edit Mode
+-- (moving MinimapCluster from Lua taints Edit Mode).
 local M = ns:NewModule("Minimap")
 local Skin = ns.Skin
 local Theme = ns.Theme
@@ -14,9 +11,8 @@ local C = Theme.color
 
 ns.Config:Register("minimap", {
     square = true, head = true, tray = true, button = true,
-    -- Added 30.11.2026 (wish: more settings):
     headHeight = 24, zoneFont = "display", zoneSize = 15,
-    zoneColor = "text",     -- text (light ink) | tint (quiet tint of the zone kind) | pvp | accent
+    zoneColor = "text",  -- text | tint | pvp | accent
     clockSize = 12.5, clockFont = "body",
     borderColor = "hair",   -- ring of the card: hair | accent | class
     cardAlpha = 1,
@@ -24,73 +20,64 @@ ns.Config:Register("minimap", {
     coords = false,
     trayColumns = 5, traySize = 30,
     takeover = true, mapSize = 220, mapScale = 1,   -- Borometer's own minimap frame (Takeover.lua)
-    shape = "square",  -- square | rounded | round | 43 | 169 | 21 | 219 (rounded, round: Paket 3)
-    shapeMode = "mask", -- only mask; "size" was removed after the test (see sizeMode)
+    shape = "square",  -- square | rounded | round | 43 | 169 | 21 | 219
+    shapeMode = "mask",  -- only mask
     show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true,
         diel = true, landing = true, event = true },
-    -- Added 30.11.2026 (wish: place the buttons, hide in combat):
     headPos = "top",        -- top | bottom (the head band above or below the map)
-    headMirror = false,     -- tracking and zone right, clock, compartment, calendar left
+    headMirror = false,  -- mirrors the band
     headItemScale = 1,      -- size of the button boxes (Look.SLOT)
     indicatorPos = "TOPLEFT", -- mail / crafting order indicator: a corner of the map
     combatMode = "none",    -- none | fade | hide (in combat)
     combatAlpha = 0.3,
     instanceMode = "none",  -- none | fade | hide (in dungeons and raids)
-    -- Added 01.12.2026 (wish: zone name in the middle, map icons bigger or smaller):
-    zoneAlign = "side",     -- side (beside the tracking button) | center (middle of the head band)
-    iconScale = 1,          -- size of the icons on the map (own frame only; Takeover.lua)
-    -- Added 01.12.2026 (redesign: header, accents, more settings):
-    headStyle = "band",     -- the band's step in the card: band (pitch step) | dark | flat (none)
-    headButtons = "plates", -- plates (boxes at rest) | plain (box only under the pointer)
-    accentLine = "zone",    -- state edge at the zone name: none | gold | class | zone (kind of the zone)
+    zoneAlign = "side",  -- side | center
+    iconScale = 1,  -- size of the icons on the map
+    headStyle = "band",  -- band | dark | flat
+    headButtons = "plates",  -- plates | plain
+    accentLine = "zone",  -- none | gold | class | zone
     zoneFit = true,         -- the zone name shrinks to fit instead of ending in "..."
-    mapZoom = 0,            -- the map's scale: Blizzard's zoom step 0 (widest) to 5, also after auto zoom-out
-    -- Added 02.12.2026 (redesign of the card, Look.lua):
+    mapZoom = 0,  -- Blizzard's zoom step 0 to 5
     surface = "card",       -- card | head (the band as its own plate) | glass | none
-    rim = 3,                -- px between card edge and map; the corners follow it (Look.Radius)
-    textEdge = "all",       -- outline of zone name, clock, coordinates: a key of Look.OUTLINE_LIST or "all"
-    -- Added 02.12.2026 (code review, gaps against Blizzard's minimap, comfort):
-    beside = false,         -- stay active although another minimap addon is loaded ("Trotzdem anzeigen")
+    rim = 3,  -- px between card edge and map
+    textEdge = "all",  -- a key of Look.OUTLINE_LIST or "all"
+    beside = false,  -- stay active beside another minimap addon
     pvpMode = "none",       -- none | fade | hide in battlegrounds and arenas
     scenarioMode = "none",  -- none | fade | hide in scenarios and delves
-    hover = "off",          -- off | all (the map shows under the pointer) | bars (only head and foot)
+    hover = "off",  -- off | all | bars
     middleClick = "ping",   -- ping (Blizzard) | tracking | calendar | map | none
     extraPos = "BOTTOMLEFT", -- corner of the expansion and event buttons
-    zoneSub = "off",        -- sub zone: off | line (second, quiet line) | tip (in the tooltip)
-    -- Info fields (Fields.lua): place per field (off | head | foot; the difficulty also "badge")
-    -- and their order; a field without an entry has its own default.
+    zoneSub = "off",  -- off | line | tip
+    -- Info fields: place per field (off | head | foot | badge) and their order.
     fieldPos = { difficulty = "badge" },
     fieldOrder = {},
-    difficultyPos = "TOP",  -- place of the difficulty badge on the map (a corner or TOP)
+    difficultyPos = "TOP",  -- a corner or TOP
     latencyKind = "world",  -- world | home | both
     resetKind = "daily",    -- daily | weekly
-    -- Added 02.12.2026 (Paket 3): the addon tray's order and exclusions (TrayList.lua), opening
-    -- under the pointer, Blizzard's addon compartment in the tray.
+    -- Addon tray.
     trayOrder = {},         -- keys in the player's order; empty = alphabetical
     trayExclude = {},       -- key -> "map" (stays outside) | "hide"
     trayHover = false,      -- the tray opens when the pointer rests on the map
-    trayCompartment = true, -- entries of Blizzard's addon compartment as buttons in the tray
-    pingName = false,       -- who pinged: the name shows for a moment on the map (Ping.lua)
+    trayCompartment = true,  -- Blizzard's addon compartment in the tray
+    pingName = false,  -- show who pinged
     pingOwn = true,         -- also for the player's own pings
-    rotate = "edit",        -- the turning map (CVar rotateMinimap): edit (Edit Mode rules) | on | off (North.lua)
+    rotate = "edit",  -- edit | on | off
     north = true,           -- the "N" on the map's edge while it turns
-    zoneDock = "off",       -- Blizzard's zone map at the card: off | below | beside (ZoneDock.lua)
+    zoneDock = "off",  -- off | below | beside
 })
 
--- Head band of the map card (tracking, zone, clock, calendar, compartment); height from settings.
+-- Height of the head band.
 local function HEAD() return ns.MinimapLook.HeadHeight() end
 
 local border
--- Defined further down, used by M:Apply.
+-- Defined further down.
 local styleHeader, styleClock, styleCard, applyCoords
 
 local function shape()
     return Theme.minimapShape[ns.Config:Get("minimap").shape] or Theme.minimapShape.square
 end
 
--- The size method (a lower minimap instead of a mask) is gone: the game draws the map only in
--- part of a non-square minimap and leaves an empty stripe (tested 30.11.2026). Always the mask;
--- an old "size" setting falls back to it.
+-- Always the mask: the game leaves an empty stripe on a non-square minimap.
 local function sizeMode()
     return false
 end
@@ -98,35 +85,29 @@ end
 local function mask()
     if ns.Config:Get("minimap").square then
         Minimap:SetMaskTexture(sizeMode() and Theme.bar or shape().mask)
-        -- The rings the game draws around quest, task and dig-site areas are made for the round
-        -- map and are not cut by the mask; on a square map they stood out over the card
-        -- (tested 30.11.2026). Scalar 0 turns the ring off; the areas themselves stay.
+        -- Blob rings are made for the round map and not cut by the mask: off.
         for _, method in ipairs({ "SetQuestBlobRingScalar", "SetTaskBlobRingScalar", "SetArchBlobRingScalar" }) do
             if type(Minimap[method]) == "function" then Minimap[method](Minimap, 0) end
         end
     end
-    -- The compass ring and its underlay are re-atlased on every config update; alpha survives.
+    -- Hidden by alpha: the atlas is set again on every config update.
     Skin.Hide(MinimapCompassTexture)
     Skin.Hide(MinimapCompassTextureUnderlay)
 end
 
--- One card (redesign 02.12.2026, Look.lua): the rim lives on the minimap and scales with it (Edit
--- Mode size). The head band is a separate frame on MinimapCluster or the holder: Blizzard does not
--- scale the header items with the map (scaleMinimapHeader = false), so band and items share one
--- scale. Tested 30.11.2026: a band on the minimap grew to twice its height at 200 % while the
--- items inside stayed small. The band lies inside the card, inset by the rim on its three outer
--- sides, one pixel above the map (the seam); the card's box spans both.
+-- The rim lives on the minimap and scales with it; the head band is a separate frame on
+-- the cluster or holder, because Blizzard does not scale the header items with the map.
 local head
 local MLook = ns.MinimapLook
 
--- The head band above or below the map (setting headPos).
+-- Anchors the head band above or below the map.
 function M.AnchorHead()
     if not border then return end
     local rim = MLook.Rim()
     local below = ns.Config:Get("minimap").headPos == "bottom"
-    -- Round map: the bands stand clear of the circle (Look.BandGap).
+    -- Round map: the bands stand clear of the circle.
     local gap = MLook.BandGap()
-    -- A band under the map (true) or above it; the foot bar takes the side the head leaves.
+    -- Puts a band under or above the map.
     local function put(f, under)
         f:ClearAllPoints()
         if under then
@@ -149,7 +130,7 @@ local function buildBorder()
     border = CreateFrame("Frame", nil, Minimap)
     border:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -3, 3)
     border:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 3, -3)
-    -- Below the map: only the map's edge shows, the map draws over its fill.
+    -- Below the map: only the map's edge shows.
     border:SetFrameLevel(math.max(0, Minimap:GetFrameLevel() - 1))
     M.border = border
 
@@ -157,8 +138,7 @@ local function buildBorder()
         local takeover = ns.MinimapTakeover and ns.MinimapTakeover:Holder()
         head = CreateFrame("Frame", nil, takeover or MinimapCluster)
         head:SetHeight(HEAD())
-        -- At the cluster's own level: its regions (the card, the step, the button boxes) lie under
-        -- the header items and under the map.
+        -- At the cluster's level: under the header items and the map.
         head:SetFrameLevel((takeover or MinimapCluster):GetFrameLevel())
         M.head = head
     end
@@ -166,8 +146,7 @@ local function buildBorder()
     M.AnchorHead()
 end
 
--- The foot bar of the info fields (Fields.lua), on the side of the map the head band leaves
--- free. Built when a field first wants it; hidden while no field stands in it.
+-- Foot bar of the info fields, built when first wanted.
 function M.EnsureFoot()
     if M.foot or not border then return M.foot end
     local takeover = ns.MinimapTakeover and ns.MinimapTakeover:Holder()
@@ -180,41 +159,32 @@ function M.EnsureFoot()
     M.footStep = Theme:Plate(foot, { fill = C.pitch, alpha = 0.45, ring = false, base = 3 })
     return foot
 end
--- Height the bands take above or below the map (with their one-pixel seam).
+-- Height a band takes, with its seam.
 local function bandExtra(f) return f and f:IsShown() and HEAD() + 1 + MLook.BandGap() or 0 end
 
--- Head band: [tracking] Zone name ........ clock [compartment] [calendar]. These frames are
--- children of MinimapCluster (an Edit Mode system) but not the system itself; Blizzard re-anchors
--- them in SetHeaderUnderneath, so this runs again after it. The band always sits on top of the
--- map, also when Edit Mode puts Blizzard's header underneath.
+-- Head band: [tracking] zone ... clock [compartment] [calendar]. Blizzard re-anchors these in
+-- SetHeaderUnderneath, so this runs again after it.
 local function place(frame, ...)
     if not Skin.IsWidget(frame) then return end
     frame:ClearAllPoints()
     frame:SetPoint(...)
 end
 
--- Crop for wide shapes: the rim, the head band (anchored to the rim) and the click area follow
--- the visible band; clicks in the cropped stripes do not ping.
-local baseSize  -- the square size Blizzard gave the minimap (198 in Forever)
+-- Crop for wide shapes: rim, head band and click area follow the visible band.
+local baseSize  -- the square size Blizzard gave the minimap
 
--- Blizzard's day/night sun (MinimapCluster.DielFrame, Forever only) sits at a fixed offset from
--- the square's centre and is re-anchored in SetEditModeScale; on wide shapes that is outside the
--- map (tested 30.11.2026). It goes into the top right corner of our rim instead.
+-- Day/night sun (Forever): into the top right corner of the rim.
 local function placeDiel()
     local diel = MinimapCluster and MinimapCluster.DielFrame
     if not Skin.IsWidget(diel) or not border then return end
     diel:ClearAllPoints()
-    -- Round map: on the circle, not in the square's corner (Look.CornerCenter).
+    -- Round map: on the circle.
     local d = MLook.CornerCenter(20, 12)
     diel:SetPoint("CENTER", border, "TOPRIGHT", -d, -d)
 end
 
--- Zoom buttons: Blizzard anchors them to the square's bottom right; on wide shapes that is in the
--- cropped stripe (tested 30.11.2026). They go into the bottom right corner of our rim.
--- Zygor's minimap icon (it stays out of the tray: Zygor measures it, Tray.lua). Zygor puts it on
--- the round map's edge; on BoroUI's square or wide map that is outside or in the cropped stripe
--- (tested 01.12.2026: "ich weiss nicht wo der Minimap-Button hin ist"). It goes into the bottom
--- left corner of our rim and is held there when Zygor places it again (its drag around the map).
+-- Zoom buttons and Zygor's icon go into the bottom corners of the rim; Zygor's is held there
+-- when Zygor places it again.
 local zygorBusy = false
 local function placeZygor()
     local icon = rawget(_G, "ZygorGuidesViewerMapIcon")
@@ -235,8 +205,7 @@ local function placeZygor()
     put()
 end
 M.PlaceZygor = placeZygor
--- Zygor builds its icon during its own (threaded) start, after ours: placed again once the world
--- is in and a few seconds later.
+-- Zygor builds its icon after us: placed again later.
 local zygorOwner = {}
 ns.Events:Register("PLAYER_ENTERING_WORLD", zygorOwner, function()
     if not (C_AddOns and C_AddOns.IsAddOnLoaded and (C_AddOns.IsAddOnLoaded("ZygorGuidesViewerForever")
@@ -248,7 +217,7 @@ ns.Events:Register("PLAYER_ENTERING_WORLD", zygorOwner, function()
     end
 end)
 
--- The zoom pair: the size of the button boxes, on one quiet plate (Look.Zoom).
+-- The zoom pair on one plate.
 local function placeZoom()
     if not border then return end
     local zin, zout = Minimap.ZoomIn, Minimap.ZoomOut
@@ -272,19 +241,9 @@ local function placeZoom()
     MLook.Zoom(M)
 end
 
--- MinimapCluster (a ResizeLayoutFrame and Edit Mode system) is as big as Blizzard's square map
--- container plus header, far bigger than a wide or cropped map. Edit Mode draws its box from the
--- cluster's Selection frame and keeps that box on screen (EditModeSystemMixin:UpdateClampOffsets:
--- clamp insets = Selection edges minus frame edges), so the map could not reach the bottom edge
--- (tested 30.11.2026; shrinking the container did not shrink the frame). The Selection frame is
--- anchored to our card (head band plus rim) instead, and the clamp insets follow it the same way
--- Blizzard computes them. The cluster's own size and position stay Blizzard's.
--- Clamp: the Selection box (our card) and the whole square minimap stay on screen. The game keeps
--- the minimap's drawing on screen: a square partly below the edge was drawn shifted up, the
--- visible band moved and left an empty stripe in the card (tested 30.11.2026, /bm minimap debug:
--- minimap bottom at -40). So on wide shapes the card stops a little above the bottom edge.
--- Edit Mode recomputes its insets from Selection on drag (UpdateClampOffsets); a hook there
--- puts ours back.
+-- Edit Mode's box: the cluster's Selection frame is anchored to our card and the clamp insets
+-- follow it. The square minimap stays on screen (the game shifts its drawing otherwise).
+-- Edit Mode recomputes the insets on drag; a hook puts ours back.
 local function clampInsets()
     if ns.MinimapTakeover and ns.MinimapTakeover:Active() then return end
     local cluster = MinimapCluster
@@ -307,7 +266,7 @@ local function fitClamp()
     local cluster = MinimapCluster
     local sel = cluster and cluster.Selection
     if not Skin.IsWidget(cluster) or not Skin.IsWidget(sel) or not border then return end
-    -- The card's box: map, rim and head band, above or below.
+    -- The card's box.
     local card = M.card or border
     sel:ClearAllPoints()
     sel:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
@@ -316,13 +275,8 @@ local function fitClamp()
 end
 M.FitClamp = fitClamp
 
--- Quest arrows at the edge (the game draws them for targets beyond the map) sit on a circle as
--- big as the square map, so on wide shapes they land in the cropped stripes (tested 30.11.2026).
--- C_Minimap.SetMinimapInsetInfo(minAngle, maxAngle, scalar) pulls the arrows in that angle range
--- closer to the centre; Blizzard uses it for the landing page button (Blizzard_ExpansionLandingPage:
--- 2.10 to 2.54, 0.8). Over the whole circle with the kept share of the height, every arrow stays
--- inside the visible band (a circle of that radius fits it). Square: Blizzard's state (cleared).
--- Blizzard sets or clears its own range when the landing page overlay changes; hooks put ours back.
+-- Quest arrows at the edge: SetMinimapInsetInfo pulls them into the visible band on wide
+-- shapes. Blizzard sets its own range for the landing page; hooks put ours back.
 local ARROW_MARGIN = 0.06  -- the arrow's own size, as share of the radius
 local insetBusy = false
 local function arrowInset()
@@ -338,7 +292,7 @@ local function arrowInset()
 end
 M.ArrowInset = arrowInset
 
--- Addon pins outside the visible band of a wide map: Pins.lua (ns.MinimapPins).
+-- Addon pins outside the visible band: Pins.lua.
 local Pins = ns.MinimapPins
 M.FilterPins = Pins.Filter
 function M:ReportPins() Pins.Report() end
@@ -348,7 +302,7 @@ local function applyShape()
     ns.Combat:Defer(function()
         local T = ns.MinimapTakeover
         if T and T:Active() then
-            -- The bands and their one-pixel seams above and below the map.
+            -- Bands and seams above and below the map.
             T:Layout(bandExtra(head), bandExtra(M.foot))
             baseSize = Minimap:GetWidth()
         end
@@ -356,14 +310,14 @@ local function applyShape()
         local keep = shape().keep
         local crop = 0
         if sizeMode() and baseSize then
-            -- Test method: the minimap itself is lower; addon pins follow its real height.
+            -- Test method: a lower minimap.
             Minimap:SetSize(baseSize, baseSize * keep)
         else
             if baseSize then Minimap:SetSize(baseSize, baseSize) end
             crop = (Minimap:GetHeight() or 0) * (1 - keep) / 2
         end
         border:ClearAllPoints()
-        -- The rim keeps its width also when the map is scaled for its icons (iconScale).
+        -- The rim keeps its width when the map is scaled.
         local e = MLook.Rim() / math.max(0.1, Minimap:GetScale() or 1)
         border:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -e, e - crop)
         border:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", e, -e + crop)
@@ -384,9 +338,8 @@ local function applyShape()
     end)
 end
 
--- Switches for Blizzard's small minimap buttons. A switched-off frame is hidden and hidden again
--- whenever Blizzard shows it; switched on again, only frames hidden by us are shown (Blizzard
--- hides some on purpose, e.g. tracking without filters).
+-- Switches for Blizzard's small buttons: hidden again whenever Blizzard shows them; switched
+-- on, only frames hidden by us are shown.
 local hiddenByUs = setmetatable({}, { __mode = "k" })
 local hooked = setmetatable({}, { __mode = "k" })
 
@@ -400,7 +353,7 @@ local function elements()
         compartment = AddonCompartmentFrame,
         zoomIn = Minimap.ZoomIn, zoomOut = Minimap.ZoomOut,
         diel = cluster and cluster.DielFrame,
-        -- Expansion button (both clients) and event button (Forever): Extras.lua places them.
+        -- Expansion and event button.
         landing = rawget(_G, "ExpansionLandingPageMinimapButton"),
         event = Skin.IsWidget(rawget(_G, "MinimapBackdrop")) and MinimapBackdrop.ExternalEventURLButton or nil,
     }
@@ -437,9 +390,7 @@ local function applyVisibility()
     end)
 end
 
--- Items of the band after the zone name, from the far end inwards (keys of HEAD_ITEMS). Boxed
--- items sit in a box of Look.SLOT; text items (the clock) stand as they are. More fields come in
--- here (M.AddHeadItem), the layout chains whatever is shown.
+-- Items of the band after the zone name, from the far end inwards.
 M.HEAD_ORDER = { "calendar", "compartment", "clock" }
 M.HEAD_ITEMS = {
     calendar = { frame = function() return GameTimeFrame end, boxed = true },
@@ -460,15 +411,15 @@ local function layoutHead()
         local cluster = MinimapCluster
         local tracking = cluster and cluster.Tracking
         local sc = MLook.ItemScale()
-        -- Mirrored: tracking and zone on the right, the other items on the left.
+        -- Mirrored: tracking and zone right, the rest left.
         local mirror = o.headMirror
         local A, B = mirror and "RIGHT" or "LEFT", mirror and "LEFT" or "RIGHT"
         local sign = mirror and 1 or -1
         local pad, gap = MLook.PAD, MLook.GAP
-        -- Leading: the tracking button in its box.
+        -- Leading: the tracking button.
         local lead = Skin.IsWidget(tracking) and tracking:IsShown() and MLook.FitSlot(M, tracking) or nil
         if lead then place(lead, A, head, A, -sign * pad, 0) end
-        -- Trailing: from the far end inwards; switched-off items take no place.
+        -- Trailing: from the far end inwards.
         local right
         for _, key in ipairs(M.HEAD_ORDER) do
             local item = M.HEAD_ITEMS[key]
@@ -492,31 +443,27 @@ local function layoutHead()
             zone:SetPoint(B, right or head, right and A or B, sign * 5, 0)
             zone:SetHeight(HEAD() - 2)
         end
-        -- Mail / crafting order indicator in a corner of the map, on a quiet badge.
+        -- Mail indicator in a corner of the map.
         local ind = cluster and cluster.IndicatorFrame
         if Skin.IsWidget(ind) then
             local c = o.indicatorPos or "TOPLEFT"
             local inset = MLook.Corner(MLook.Rim() + 6, MLook.SlotSize())
             ind:ClearAllPoints()
-            -- The corner of the visible card (border), not of the square map: on the wide map the
-            -- square's top corner lies in the head band (tested 01.12.2026: the mail icon sat next
-            -- to the zone name).
+            -- Corner of the visible card, not of the square map.
             ind:SetPoint(c, border or Minimap, c, c:find("LEFT") and inset or -inset, c:find("TOP") and -inset or inset)
             ind:SetFrameLevel(Minimap:GetFrameLevel() + 5)
             MLook.Indicator(M, ind)
         end
-        -- Blizzard gives the zone text a fixed 110 px; spanned over the button it truncates with
-        -- an ellipsis instead of running under the clock (tested 30.11.2026).
+        -- Zone text spans the button, so it truncates instead of running under the clock.
         if Skin.IsWidget(MinimapZoneText) and Skin.IsWidget(zone) then
             MinimapZoneText:ClearAllPoints()
-            -- With the sub zone as a second line (Zone.lua) the name moves up and makes room.
+            -- A second line moves the name up.
             local Zone = ns.MinimapZone
             local dy = Zone.Offset()
             MinimapZoneText:SetHeight(dy > 0 and (o.zoneSize or 15) + 2 or HEAD() - 4)
             MinimapZoneText:SetWordWrap(false)
             if o.zoneAlign == "center" then
-                -- In the middle of the whole band (wish 01.12.2026), as wide as the band leaves
-                -- free between the items on both sides, so it never runs under the clock.
+                -- Centred: as wide as the band leaves free on both sides.
                 local w = head:GetWidth() or 0
                 local reserve = 0
                 for _, f in ipairs({ lead, right }) do
@@ -535,7 +482,7 @@ local function layoutHead()
                 MinimapZoneText:SetJustifyH("CENTER")
                 Zone.Layout("CENTER")
             else
-                -- Room for the state edge (Look.PaintAccent) at the name's leading side.
+                -- Room for the state edge.
                 local edge = MLook.AccentColor() and 8 or 2
                 MinimapZoneText:SetPoint("LEFT", zone, "LEFT", mirror and 2 or edge, dy)
                 MinimapZoneText:SetPoint("RIGHT", zone, "RIGHT", mirror and -edge or -2, dy)
@@ -549,16 +496,16 @@ local function layoutHead()
 end
 M.LayoutHead = layoutHead
 
--- Combat, instances and the pointer (fade, hide, show under the pointer): Visibility.lua.
+-- Combat, instances, pointer: Visibility.lua.
 function M.SituationAlpha() ns.MinimapVisibility.Apply() end
 
--- Re-applies shape and switches (options panel).
+-- Re-applies shape and switches.
 function M:Apply()
-    -- Not started: the module is off or stands back for another minimap addon (OnEnable).
+    -- Not started: off or standing back.
     if not M.started then return end
     MLook.Migrate(ns.Config:Get("minimap"))
     local X, F, V = ns.MinimapExtras, ns.MinimapFields, ns.MinimapVisibility
-    -- The fields first: they decide whether the foot bar shows, and the shape's layout needs that.
+    -- Fields first: they decide whether the foot bar shows.
     if F then F.Apply() end
     applyShape()
     applyVisibility()
@@ -579,9 +526,7 @@ function M:Apply()
     ns.MinimapZoneDock.Apply()
 end
 
--- The zone name: font and outline (Look.TextEdge), Blizzard's art of the button hidden, the ink of
--- the setting. Blizzard recolors the zone text by PvP status (Minimap_Update); for every mode but
--- "pvp" a post-hook puts our ink back.
+-- Zone name: font, outline, ink. Blizzard recolors it by PvP status; a post-hook puts ours back.
 styleHeader = function()
     local cluster = MinimapCluster
     local zone = cluster and cluster.ZoneTextButton
@@ -610,8 +555,7 @@ styleHeader = function()
         end
     end
     if cluster and Skin.IsWidget(cluster.Tracking) then Skin.Hide(cluster.Tracking.Background) end
-    -- Zone or instance name and the sub zone (Zone.lua); its hook also keeps the fit and the
-    -- state edge after each text Blizzard writes.
+    -- Zone or instance name and sub zone.
     ns.MinimapZone.Hook()
     ns.MinimapZone.Apply()
     M.FitZone()
@@ -619,7 +563,7 @@ end
 
 styleClock = function() MLook.StyleClock() end
 
--- Surfaces, rings, step, state edge and button boxes (Look.Paint).
+-- Surfaces, rings, step, state edge, button boxes.
 styleCard = function()
     if head then head:SetHeight(HEAD()) end
     MLook.Paint(M)
@@ -628,8 +572,7 @@ end
 function M.PaintAccent() MLook.PaintAccent(M) end
 function M.PaintButtons() MLook.PaintSlots(M) end
 
--- The zone name fits the space (redesign 01.12.2026: "Valley of Ho..."): it shrinks down to 9 pt
--- before Blizzard would end it with "...".
+-- The zone name shrinks down to 9 pt to fit.
 local fit = {}
 function M.FitZone()
     local o = ns.Config:Get("minimap")
@@ -643,8 +586,7 @@ function M.FitZone()
         return t:GetStringWidth() or 0
     end
     local anton = o.zoneFont == "display"
-    -- The same name in the same space with the same face: the size found last time, set once
-    -- (the search set the font up to 20 times, each with a text measure).
+    -- Same name, space and face: the size found last time.
     local name = t:GetText()
     local f = fit
     if ns.IsPlain(name) and f.name == name and f.w == w and f.face == face and f.size == size
@@ -669,8 +611,7 @@ function M.FitZone()
     end
 end
 
--- Mouse wheel zoom is Blizzard's (MinimapMixin:OnMouseWheel); the switch only turns the wheel off.
--- Zooming out by itself: after the last zoom change (MINIMAP_UPDATE_ZOOM) the map goes back to zoom 0.
+-- Wheel zoom is Blizzard's; the switch only turns it off. Auto zoom-out after the last change.
 local zoomGen = 0  -- only the last zoom change's timer acts
 local function onZoom()
     local sec = ns.Config:Get("minimap").autoZoom or 0
@@ -683,8 +624,8 @@ local function onZoom()
     end)
 end
 
--- Coordinates under the map, updated four times a second while the map shows. Outside the open
--- world (instances) the position is not given or may be secret: then the line stays empty.
+-- Coordinates under the map, four times a second while it shows. In instances the position
+-- is missing or secret: the line stays empty.
 local coordsText, coordsTicker
 local coordsX, coordsY  -- the tenths last written (false: empty line)
 local function updateCoords()
@@ -694,7 +635,7 @@ local function updateCoords()
     local x, y = nil, nil
     if pos and pos.GetXY then x, y = pos:GetXY() end
     if x and y and not ns.IsSecret(x) and not ns.IsSecret(y) and (x > 0 or y > 0) then
-        -- Standing still gives the same text four times a second: written only when a tenth changes.
+        -- Written only when a tenth changes.
         local kx, ky = math.floor(x * 1000 + 0.5), math.floor(y * 1000 + 0.5)
         if kx == coordsX and ky == coordsY then return end
         coordsX, coordsY = kx, ky
@@ -704,7 +645,7 @@ local function updateCoords()
         coordsText:SetText("")
     end
 end
--- The same position as a text for the info field "coords" (Fields.lua), or nil.
+-- The position as text for the info field, or nil.
 function M.CoordText()
     local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
     local pos = map and not ns.IsSecret(map) and C_Map.GetPlayerMapPosition(map, "player")
@@ -717,8 +658,7 @@ end
 applyCoords = function()
     local on = ns.Config:Get("minimap").coords
     if on and not coordsText and border then
-        -- On a frame above the map: the rim itself lies one level under it, a text on the rim
-        -- would be covered by the map (found in the code review 02.12.2026).
+        -- On a frame above the map (the rim lies under it).
         local over = CreateFrame("Frame", nil, Minimap)
         over:SetFrameLevel(Minimap:GetFrameLevel() + 3)
         over:SetAllPoints(border)
@@ -727,7 +667,7 @@ applyCoords = function()
         coordsText:SetDrawLayer("OVERLAY", 7)
         coordsText:SetPoint("BOTTOM", border, "BOTTOM", 0, 8)
     end
-    -- Over the map: always the strong shadow, the outline of the setting.
+    -- Over the map: strong shadow.
     if coordsText then
         local key = ns.Config:Get("minimap").textEdge
         Theme:ApplyOutline(coordsText, Theme.bodyBold, Theme.fs.sm, key ~= "all" and key or nil, "", 2)
@@ -735,7 +675,7 @@ applyCoords = function()
     if coordsText then coordsText:SetShown(on) end
     if on and not coordsTicker then
         coordsTicker = ns.Scheduler:Every(0.25, function()
-            -- Hidden for the situation (alpha 0, Visibility.lua): nothing to read.
+            -- Hidden for the situation: nothing to read.
             if Minimap:IsVisible() and not (ns.MinimapVisibility and ns.MinimapVisibility.hidden) then
                 updateCoords()
             end
@@ -746,16 +686,12 @@ applyCoords = function()
     end
 end
 
--- Clock: Blizzard's own settings through the time manager's toggles (Extras.lua), so its check
--- boxes, tooltip and calendar agree.
+-- Clock settings through the time manager's toggles.
 function M:SetClock(key, value) ns.MinimapExtras.SetClock(key, value) end
 function M:GetClock(key) return ns.MinimapExtras.GetClock(key) end
 
--- Other minimap addons (code review 02.12.2026): the settings page was hidden behind a gate, but
--- the module ran on: it masked the map, took it out of the cluster and replaced OnMouseUp under
--- the other addon. Now the module does not start at all while such an addon is loaded, unless the
--- player chose "Trotzdem anzeigen" (setting "beside"). ElvUI counts only while its own minimap is
--- on (its private setting; read, never written).
+-- Other minimap addons: the module does not start while one is loaded, unless "beside" is set.
+-- ElvUI's setting is read, never written.
 M.OTHERS = { "SexyMap", "BasicMinimap", "ElvUI" }
 local function elvMinimap()
     local E = rawget(_G, "ElvUI")
@@ -770,7 +706,7 @@ function M.OtherAddon(ignoreChoice)
     end
     return nil
 end
--- "Trotzdem anzeigen" on the settings page: remembered, and the module starts now.
+-- "Trotzdem anzeigen": remembered, the module starts now.
 function M.ShowBeside()
     ns.Config:Get("minimap").beside = true
     if M:IsEnabled() and not M.started then ns.Combat:Defer(M.OnEnable, M) end
@@ -799,7 +735,7 @@ function M:OnEnable()
     end
     M:Apply()
     ns.Events:Register("MINIMAP_UPDATE_ZOOM", M, onZoom)
-    -- The map's scale (zoom step) once the world is in.
+    -- The map's zoom step once the world is in.
     local zoomOwner = {}
     ns.Events:Register("PLAYER_ENTERING_WORLD", zoomOwner, function()
         local z = ns.Config:Get("minimap").mapZoom or 0
@@ -834,15 +770,13 @@ function M:OnEnable()
     end)
     if ns.Config:Get("minimap").tray and ns.MinimapTray then ns.MinimapTray:Start(M.card or border) end
     ns.MinimapZoneDock.Start()
-    -- Minimap button libraries (LibDBIcon and others) ask this global for the shape.
-    -- It is the one documented exception to "no globals", and we never overwrite another addon's.
-    -- The round shape answers "ROUND" (Paket 3), every other "SQUARE".
+    -- GetMinimapShape for button libraries: the one global we set, never over another addon's.
     if ns.Config:Get("minimap").square and not GetMinimapShape then
         GetMinimapShape = function() return MLook.Round() and "ROUND" or "SQUARE" end
     end
 end
 
--- /bm minimap debug: sizes and anchors, for diagnosis in the game.
+-- /boro minimap debug: sizes and anchors.
 function M:Report()
     local P = ns.Debug.Print
     local o = ns.Config:Get("minimap")

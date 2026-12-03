@@ -1,11 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- The page "Allgemein" (key "general"; redesign 02.12.2026 like the other groups, wish: "dass jeder
--- Button klar ist, was er macht"): what holds for the whole interface. Three cards by the thing
--- set: the language of BoroUI's texts, the scale of the whole interface (one value, quick picks
--- for pixel perfect, the way back to Blizzard's slider), the size of BoroUI's own windows. No
--- module switch and no tiles: nothing here is an action besides the buttons in the cards.
+-- Settings page "Allgemein": language, interface scale, size of BoroUI's windows.
 local P = {}
 ns.GeneralPage = P
 
@@ -13,8 +9,7 @@ local function cfgGet(section, key) return function() return ns.Config:Get(secti
 local function cfgSet(section, key) return function(v) ns.Config:Get(section)[key] = v end end
 local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
 
--- The scale BoroUI would set for "pixel perfect" times `factor`, or nil (no screen size, or past
--- the largest scale the interface takes).
+-- The pixel perfect scale times `factor`, or nil.
 function P.PixelScale(factor)
     local pp = ns.UIScale and ns.UIScale.PixelPerfect and ns.UIScale.PixelPerfect()
     if not pp then return nil end
@@ -27,7 +22,7 @@ function P.Build()
     local UI, Head = ns.UI, ns.PageHead
     local s, f = Head.Sheet({ page = "general" })
 
-    -- Language: wirkt nach dem Neuladen; the reload button stands beside the choice once it changed.
+    -- Language: after /reload.
     s.section("Sprache", "Wirkt nach dem Neuladen")
     local startLang = ns.Config:Get("general").language
     local reloadLang
@@ -35,7 +30,7 @@ function P.Build()
         { "en", "English" } }, cfgGet("general", "language"), cfgSet("general", "language"), function()
             s.refresh()
         end))
-    -- The one hot button of the page, only while a change waits for the reload.
+    -- Hot only while a change waits for the reload.
     reloadLang = UI.Button(lang, "Neu laden", 120, ReloadUI)
     reloadLang:SetHot(true)
     reloadLang:SetPoint("LEFT", lang, "RIGHT", 12, 0)
@@ -44,9 +39,7 @@ function P.Build()
     P.reloadLang = reloadLang  -- tests
     s.note("„Wie das Spiel“ nimmt Deutsch, wenn der Client deutsch ist, sonst Englisch.")
 
-    -- One scale (wish 01.12.2026: "einfach eine allgemeine Skalierungsoption", not three modes):
-    -- the value is set straight on the interface, also below Blizzard's 0.64. Two quick picks set
-    -- it to pixel perfect (or twice that); "Blizzards Regler verwenden" gives it back.
+    -- One scale, set straight on the interface; quick picks for pixel perfect.
     s.section("Skalierung der Oberfläche", "Gilt für die ganze Benutzeroberfläche, auch für Blizzards Fenster")
     local function applyScale()
         if not ns.UIScale then return end
@@ -69,7 +62,7 @@ function P.Build()
         s.refresh()
         applyScale()
     end, { edit = true }))
-    -- Quick picks: one row of two buttons and what they mean.
+    -- Quick picks.
     local quick = CreateFrame("Frame", nil, f)
     quick:SetSize(s.inner - s.labelW, 26)
     quick.one = UI.Button(quick, "Pixelgenau", 110, function()

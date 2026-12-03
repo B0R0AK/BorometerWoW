@@ -1,11 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- The page "Abklingzeiten" (key "cooldowns", group "Boroframes": the fight displays of the HUD
--- stand there, beside the damage meter that is Blizzard's display in BoroUI's look as well). The
--- looks of Blizzard's Cooldown Manager (Skins/CooldownManager.lua) and of Forever's swing timer
--- (Skins/SwingTimer.lua). Place and size of both stay Blizzard's: Edit Mode, and for the swing
--- timer Blizzard's own rows here (Skins/SwingLayout.lua, written only behind a switch).
+-- Settings page "Abklingzeiten": looks of Blizzard's Cooldown Manager and Forever's swing timer.
+-- Place and size stay Blizzard's.
 local P = {}
 ns.CooldownsPage = P
 
@@ -17,7 +14,7 @@ local function pt(v) return ("%s pt"):format(v) end
 local function cd() return ns.Config:Get("cooldowns") end
 local function sw() return ns.Config:Get("swing") end
 
--- A skin's switch: works after /reload (skins cannot be undone while the game runs).
+-- A skin's switch: works after /reload.
 local function skinCheck(s, name, label)
     local Skin = ns.Skin
     local start = Skin:IsEnabled(name)
@@ -34,7 +31,7 @@ local function colorChoices()
     return out
 end
 
--- Colour of a bar: a Theme colour from the list, or a free one (the swatch).
+-- Colour of a bar: a Theme colour or a free one.
 local function colorRows(s, f, label, get, set, getRGB, setRGB, apply)
     local UI = ns.UI
     s.row(label, UI.Dropdown(f, 180, colorChoices, get, set, function() apply() s.refresh() end))
@@ -178,7 +175,7 @@ function P.Build()
         { "editmode", "Edit Mode öffnen", "Ort, Größe, Anzahl und Sichtbarkeit der Anzeigen; der Swingtimer zeigt sich dort",
             function() Head.CloseSettings() end, macro = _G.SLASH_EDITMODE1 or "/editmode" },
     }
-    -- Blizzard's own cooldown settings (which spells): its own slash command through a secure tile.
+    -- Blizzard's own cooldown settings through a secure tile.
     if type(_G.SLASH_COOLDOWNMANAGER1) == "string" then
         tiles[#tiles + 1] = { "blizzard", "Blizzards Abklingzeiten-Einstellungen", "Welche Zauber und Buffs die Anzeigen zeigen",
             function() Head.CloseSettings() end, macro = _G.SLASH_COOLDOWNMANAGER1 }
@@ -199,7 +196,7 @@ function P.Build()
     return Head.Finish(s, f, P.area)
 end
 
--- Blizzard applied a layout, combat or Edit Mode began or ended: the open page follows.
+-- Layout, combat or Edit Mode changed: the open page follows.
 local function changed()
     local f = P.frame
     if f and f:IsVisible() and f.Refresh then f:Refresh() end

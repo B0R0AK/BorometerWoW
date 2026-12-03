@@ -1,13 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- The page "Werkzeuge" (key "tools"; redesign 02.12.2026 like the other groups, wish: "dass jeder
--- Button klar ist, was er macht"): the head has the two ways to arrange the screen as tiles
--- (BoroUI's move mode, Blizzard's Edit Mode), then two areas. Rahmen und Fenster: BoroUI's frames
--- (places per profile or per Edit Mode layout, back to the defaults after a question), Blizzard's
--- Edit Mode in BoroUI's look, dragging Blizzard's windows. Befehle und Diagnose: spell IDs, every
--- slash command as a quiet list (command bright, its meaning quiet), and buttons that run the
--- diagnosis commands (their output goes to the chat).
+-- Settings page "Werkzeuge": areas "Rahmen und Fenster" and "Befehle und Diagnose".
 local P = {}
 ns.ToolsPage = P
 
@@ -17,12 +11,12 @@ P.area = "move"
 local function cfgGet(section, key) return function() return ns.Config:Get(section)[key] end end
 local function cfgSet(section, key) return function(v) ns.Config:Get(section)[key] = v end end
 
--- Runs a /boro command as typed (the diagnosis buttons), so the page and the chat stay one thing.
+-- Runs a /boro command as typed.
 function P.Run(cmd)
     if SlashCmdList and SlashCmdList.BOROMETER then SlashCmdList.BOROMETER(cmd) end
 end
 
--- Every command of Core/Slash.lua: command, meaning.
+-- Every command: command, meaning.
 P.COMMANDS = {
     { "/boro", "Dieses Fenster öffnen oder schließen" },
     { "/boro help", "Alle Befehle im Chat" },
@@ -62,12 +56,11 @@ P.DIAGNOSIS = {
     { "Minimap prüfen", "minimap debug", "Maße und Form der Minimap" },
     { "Addon-Tasche auflisten", "tray", "Welche Knöpfe in der Addon-Tasche liegen" },
     { "Einstellungsfenster prüfen", "settings debug", "Scrollstand und Maße dieses Fensters" },
-    -- /boro perf (Core/Perf.lua): one click starts, the next stops and reports.
     { "Leistung messen", "perf toggle", "Startet die Messung; ein zweiter Klick beendet sie und zeigt den Bericht im Chat" },
     { "Jeden Kampf messen", "perf combat", "Misst jeden Kampf von Anfang bis Ende und meldet danach; noch ein Klick schaltet es aus" },
 }
 
--- A button that asks first: the hint beside it says what goes while it is armed.
+-- A button that asks first.
 local function guarded(s, label, w, hint, question, warning, action)
     local b
     b = s.action(label, w, hint, function()
@@ -80,7 +73,7 @@ end
 
 local CMD_W, LINE = 300, 22
 
--- The commands as a quiet two-column list.
+-- The commands as a two-column list.
 local function commandList(s, f)
     local Theme = ns.Theme
     local C = Theme.color
@@ -111,7 +104,7 @@ local function moveArea(s, f)
     local UI = ns.UI
     s.area("move", "Rahmen und Fenster")
     s.section("BoroUIs Rahmen", "Im Verschiebemodus oder im Edit Mode ziehen; ein Klick öffnet die Einstellungen daneben")
-    -- Places per BoroUI profile or per Edit Mode layout (Core/MoverLayouts.lua).
+    -- Places per profile or per Edit Mode layout.
     s.row("Plätze merken", UI.Choice(f, { { "profile", "Je BoroUI-Profil" }, { "layout", "Je Edit-Mode-Layout" } },
         function() return ns.MoverLayouts.Mode() end, function(v) ns.MoverLayouts:SetMode(v) end,
         function() s.refresh() end))
@@ -121,7 +114,7 @@ local function moveArea(s, f)
         "Wirklich alle Plätze?", "Noch einmal klicken: die Plätze aller BoroUI-Rahmen gehen verloren (im Profil bzw. Layout, das gerade gilt).",
         function() ns.Mover:ResetAll() end)
 
-    -- The Edit Mode skin's switch lives here (redesign 02.12.2026): the skin list leads here.
+    -- The Edit Mode skin's switch.
     s.section("Blizzards Edit Mode", "Blizzards Fenster zum Anordnen; BoroUI hängt sein Feld darunter")
     local emStart = ns.Skin:IsEnabled("EditMode")
     local em = s.check("Blizzards Edit Mode im BoroUI-Look", function() return ns.Skin:IsEnabled("EditMode") end,
@@ -131,7 +124,7 @@ local function moveArea(s, f)
     s.note("Unter Blizzards Leiste steht im Edit Mode BoroUIs Feld: Griffe je Gruppe ein- und ausblenden, "
         .. "Plätze je Layout, Plätze zurücksetzen.")
 
-    -- Blizzard's windows (Modules/WindowMover): the same settings as /boro windows.
+    -- Dragging Blizzard's windows.
     s.section("Blizzard-Fenster ziehen", "Charakter, Taschen, Weltkarte und andere Fenster mit der Maus verschieben")
     s.row("Ziehen mit", UI.Choice(f, { { "none", "Maus allein" }, { "shift", "Umschalt" }, { "ctrl", "Strg" },
         { "alt", "Alt" } }, cfgGet("windows", "modifier"), cfgSet("windows", "modifier"), function() s.refresh() end))

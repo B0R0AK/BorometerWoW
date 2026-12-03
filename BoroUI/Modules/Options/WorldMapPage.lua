@@ -1,18 +1,13 @@
 local _, ns = ...
 
--- The page "Weltkarte" (key "worldmap"; redesign 02.12.2026 like the pages of "Boroframes", wish:
--- "dass jeder Button klar ist, was er macht"): BoroUI's additions on Blizzard's world map
--- (Modules/WorldMap/MapExtras.lua) and how they look. The look of the window itself (card,
--- navigation, quest log) is the skin "Weltkarte"; the page leads to its switch.
+-- Settings page "Weltkarte": BoroUI's additions on Blizzard's world map.
 local P = {}
 ns.WorldMapPage = P
 
 local function cfgGet(key) return function() return ns.Config:Get("worldmap")[key] end end
 local function cfgSet(key) return function(v) ns.Config:Get("worldmap")[key] = v end end
 
--- The list of all map notes (Modules/WorldMap/Notes.lua): one line per note with its zone, place
--- and text, "Zeigen" opens that zone on the map, "Löschen" asks back with a second click. The list
--- grows and shrinks with the notes (DynHeight; the card follows on the page's relayout).
+-- List of all map notes: "Zeigen" opens the zone, "Löschen" asks with a second click.
 local ROW = 26
 local function notesList(s, f)
     local UI, N, Theme = ns.UI, ns.MapNotes, ns.Theme
@@ -126,7 +121,7 @@ function P.Build()
         .. "selbst mit, mit eigenen Symbolen. Klick auf einen Durchgang, ein Schiff oder ein Portal öffnet das Ziel "
         .. "auf der Karte. Flugpunkte und Verbindungen der anderen Fraktion bleiben weg.")
 
-    -- Own points (Modules/WorldMap/Points.lua): what the game does not know, collected in the game.
+    -- Own points.
     s.section("Eigene Punkte", "Eingänge und Übergänge, die du selbst an deinem Standort setzt")
     s.check("Eigene Punkte auf der Karte zeigen", cfgGet("points"), cfgSet("points"), mapx)
     s.note("/boro note dungeon <Name>, /boro note raid <Name> oder /boro note pass <Gebiet> setzt einen Punkt dort, "
@@ -134,7 +129,7 @@ function P.Build()
         .. "das Menü. /boro note export schreibt alle Notizen und Punkte als Textzeilen in den Chat (/boro copy macht "
         .. "sie markierbar). Die Punkte stehen in der Liste unter „Notizen“ und folgen den Schaltern oben.")
 
-    -- Paket 1 (02.12.2026): coordinates (Modules/WorldMap/Coords.lua).
+    -- Coordinates.
     s.section("Koordinaten", "Wo du stehst und worauf die Maus zeigt, als leise Zeile unten an der Karte")
     s.check("Koordinaten von Spieler und Maus an der Karte zeigen", cfgGet("coords"), cfgSet("coords"), mapx)
     s.row("Nachkommastellen", UI.Choice(f, { { 0, "0" }, { 1, "1" }, { 2, "2" } }, cfgGet("coordDecimals"),
@@ -148,7 +143,7 @@ function P.Build()
     s.note("In Instanzen und auf Karten, auf denen du nicht stehst, zeigt die Zeile für den Spieler einen Strich. "
         .. "Blizzards eigene Anzeige kennt höchstens eine Nachkommastelle; beide zugleich zeigen dasselbe doppelt.")
 
-    -- Waypoints by command (Modules/WorldMap/Waypoint.lua).
+    -- Waypoints by command.
     s.section("Wegpunkte", "Blizzards Kartenmarkierung per Befehl setzen")
     s.note("/boro way 45.2 61.8 setzt die Markierung im Gebiet, in dem du stehst. /boro way Elwynn 45 61 oder "
         .. "/boro way 1429 45 61 nimmt ein Gebiet nach Name oder Karten-ID. /boro way clear entfernt sie.")
@@ -162,7 +157,7 @@ function P.Build()
     end
     s.watch(wayNote)
 
-    -- Own notes (Modules/WorldMap/Notes.lua), kept for the whole account.
+    -- Own notes, kept for the account.
     s.section("Notizen", "Eigene Markierungen auf der Karte, für alle Charaktere")
     s.check("Eigene Notizen auf der Karte zeigen", cfgGet("notes"), cfgSet("notes"), mapx)
     s.check("Alt+Klick auf die Karte setzt eine Notiz", cfgGet("noteAltClick"), cfgSet("noteAltClick"), mapx)
@@ -182,7 +177,7 @@ function P.Build()
     s.row("Kontur der Schrift auf der Karte", UI.Dropdown(f, 200, function() return ns.Look:OutlineChoices(true) end,
         cfgGet("textEdge"), cfgSet("textEdge"), mapx))
 
-    -- Size of the small map and Blizzard's fade while walking (Modules/WorldMap/MapWindow.lua).
+    -- Size of the small map and Blizzard's fade while walking.
     s.section("Größe und Durchsicht", "Die kleine Karte größer oder kleiner; durchsichtig beim Laufen")
     local function window() local w = ns:GetModule("MapExtras").Window if w then w.Apply() end end
     s.row("Größe der kleinen Karte", UI.Stepper(f,

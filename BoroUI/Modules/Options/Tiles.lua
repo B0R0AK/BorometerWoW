@@ -1,9 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Larger controls for a page head (redesign of the unit frame page "Boro Frames", 02.12.2026,
--- wish: "dass jeder Button klar ist, was er macht"): action tiles with a title and one sentence,
--- a grid of choice tiles (name and a short sentence), and a row of area chips that wraps.
+-- Larger controls for a page head: action tiles, choice tiles, area chips.
 local UI = ns.UI
 local Theme = ns.Theme
 local C = Theme.color
@@ -15,15 +13,11 @@ local function textWidth(fs, text)
     return math.floor(w + 0.5)
 end
 
--- Action tile: a lift-2 plate with its cool ring and light edge, the title in semibold and one
--- sentence under it; lift-3 and the bright ring under the pointer. opts.hot makes it the page's one
--- hot button (gold ramp, dark ink). tile:SetOn(on, state) marks a switched-on tile (preview): a
--- gold ring (the selection carries the gold) and a state word top right. opts.macro makes it a
--- secure button running that slash command (Blizzard's /editmode, as UI.EditModeButton: Blizzard's
--- code opens it, nothing of it runs from addon code); onClick then runs after the click.
+-- Action tile: title and one sentence. opts.hot = the page's one hot button; tile:SetOn(on,
+-- state) marks it; opts.macro makes it a secure button running that slash command.
 function UI.ActionTile(parent, width, height, title, text, onClick, opts)
     opts = opts or {}
-    -- Secure only when built out of combat, and guarded (UI.SecureGuard): see Widgets.lua.
+    -- Secure only when built out of combat, and guarded.
     local secure = opts.macro and UI.SecureTemplate() or nil
     local b = CreateFrame("Button", nil, parent, secure)
     b:SetSize(width, height)
@@ -84,9 +78,7 @@ function UI.ActionTile(parent, width, height, title, text, onClick, opts)
     return b
 end
 
--- Choice tiles: a grid of `cols` columns, each tile the choice's name and a short sentence.
--- choices = { { value, "Name", "Satz" }, ... }. At rest a well with a hairline; under the pointer a
--- gold wash; the chosen one on the surf-on plate with a gold ring and its name in lite ink.
+-- Choice tiles in `cols` columns. choices = { { value, "Name", "Satz" }, ... }.
 function UI.ChoiceTiles(parent, width, cols, choices, get, set, onChange)
     local grid = CreateFrame("Frame", nil, parent)
     local GAP, TH = 8, 52
@@ -136,9 +128,7 @@ function UI.ChoiceTiles(parent, width, cols, choices, get, set, onChange)
     return grid
 end
 
--- Area chips: switches for the areas of a page, on a well, wrapping into a second line when the
--- row is wider than `width`. items = { { key, "Label" }, ... }; get() the open area, set(key).
--- The chosen chip is the surf-on plate with lite ink (DESIGN.md, Umschalter).
+-- Area chips, wrapping. items = { { key, "Label" }, ... }; get() the open area, set(key).
 function UI.Chips(parent, width, items, get, set)
     local row = CreateFrame("Frame", nil, parent)
     Theme:Plate(row, { radius = R.nest, fill = C.well, ring = C.hair, keepRing = true })

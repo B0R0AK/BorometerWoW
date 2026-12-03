@@ -1,11 +1,7 @@
 local _, ns = ...
 
--- The minimap's dealings with Blizzard's own parts (ns.MinimapExtras, 02.12.2026): the size of the
--- map's icons, the mask of the hybrid map, the expansion and event buttons, clicks on the map,
--- Blizzard's coordinates and difficulty banner, the clock's settings. Checked against
--- Blizzard_Minimap, Blizzard_HybridMinimap and Blizzard_TimeManager of Retail 12.1.5 and Forever
--- 1.60.1; what a client lacks is left out without a word. Nothing is written into Blizzard's
--- tables; MinimapCluster's (Edit Mode) methods are not hooked here.
+-- Blizzard's own minimap parts: icon size, hybrid map mask, expansion and event buttons, clicks,
+-- coordinates, difficulty banner, clock. Nothing is written into Blizzard's tables.
 local X = {}
 ns.MinimapExtras = X
 local Skin = ns.Skin
@@ -14,13 +10,7 @@ local Theme = ns.Theme
 local function cfg() return ns.Config:Get("minimap") end
 local function mod() return ns:GetModule("Minimap") end
 
--- Icons on the map --------------------------------------------------------------------------
--- Minimap:SetIconScale (MinimapFrameAPIDocumentation, both clients) replaces the old trick of a
--- scaled map with a divided size. Edit Mode has the same setting ("Symbolgröße", 50 to 200 %,
--- EditModeMinimapSystemMixin:UpdateSystemSettingIconScale -> MinimapCluster:SetIconScale) and
--- writes it whenever it applies a layout. So: at 100 % BoroUI does not touch the value and Edit
--- Mode's rules; any other value is BoroUI's and is set again after Edit Mode wrote its own (login,
--- layout change, leaving Edit Mode). Back at 100 % BoroUI sets 1 once and then keeps out again.
+-- Icons on the map: at 100 % Edit Mode's value stays; any other is set again after Edit Mode wrote.
 local iconOurs = false
 function X.IconScale()
     if type(Minimap.SetIconScale) ~= "function" then return end
@@ -31,12 +21,8 @@ function X.IconScale()
     X.iconScale = k
 end
 
--- Hybrid map --------------------------------------------------------------------------------
--- Blizzard_HybridMinimap (load on demand, some indoor maps) draws its own canvas over the map and
--- cuts it with HybridMinimap.CircleMask: on BoroUI's square map a round map stood in the card. A
--- mask object of our own would have to go through MapCanvas:SetMaskTexture, which stores it in
--- Blizzard's table (self.maskTexture); so Blizzard's mask region keeps its place and gets the
--- texture of BoroUI's shape instead.
+-- Hybrid map: Blizzard's mask region keeps its place and gets the texture of BoroUI's shape
+-- (an own mask would be stored in Blizzard's table).
 local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local hybridOurs = false
 function X.Hybrid()
@@ -54,12 +40,7 @@ function X.Hybrid()
     end
 end
 
--- Expansion and event buttons ---------------------------------------------------------------
--- ExpansionLandingPageMinimapButton (both clients) and MinimapBackdrop.ExternalEventURLButton
--- (Forever) hang at fixed offsets of the round map (TOPLEFT -3/-150 and 9/-110): on wide shapes
--- that is the cropped stripe. They go into a corner of the card like the mail symbol, side by
--- side, and are put back when Blizzard anchors them again (overlay change, garrison type).
--- Shown or not: the switches "landing" and "event" (Minimap.lua, applyVisibility).
+-- Expansion and event buttons: moved into a corner of the card, put back when Blizzard re-anchors.
 local held = setmetatable({}, { __mode = "k" })
 local placing = false
 local function buttons()
@@ -95,16 +76,13 @@ function X.PlaceButtons()
     placing = false
 end
 
--- Clicks on the map -------------------------------------------------------------------------
--- Blizzard's OnMouseUp (MinimapMixin:OnClick) pings on every button. The script is replaced only
--- when BoroUI needs a button for itself: right click opens the addon tray (Tray.lua; a mere hook
--- still pinged, tested 30.11.2026), middle click does what the setting says. Every other click
--- goes to Blizzard's handler. Minimap is not protected.
+-- Clicks: the map's OnMouseUp is replaced only when BoroUI needs a button (a hook still pinged).
+-- Minimap is not protected.
 local function middle()
     local what = cfg().middleClick or "ping"
     if what == "ping" then return false end
     if what == "tracking" then
-        -- Blizzard opens it the same way (Forever: GamepadRadial.lua).
+        -- Opens the tracking menu as Blizzard does.
         local t = MinimapCluster and MinimapCluster.Tracking
         local b = Skin.IsWidget(t) and t.Button
         if Skin.IsWidget(b) and type(b.OpenMenu) == "function" then b:OpenMenu() end
@@ -138,11 +116,7 @@ function X.HookClicks()
     end)
 end
 
--- Coordinates -------------------------------------------------------------------------------
--- Blizzard has its own line under the map (MinimapCluster.MinimapContainer.PlayerCoords, CVar
--- minimapShowPlayerCoords, a plain checkbox of the interface settings). With BoroUI's coordinates
--- on, Blizzard's are switched off so only one line shows. Switching BoroUI's off changes nothing:
--- the player's own choice in Blizzard's settings is not undone without a reason.
+-- Coordinates: with BoroUI's on, Blizzard's own line is switched off; never switched back on.
 function X.CoordsCVar()
     local o = cfg()
     local field = type(o.fieldPos) == "table" and o.fieldPos.coords
@@ -153,9 +127,7 @@ function X.CoordsCVar()
     end
 end
 
--- Blizzard's header and difficulty banner (Retail; Forever has neither, CreateInstanceDifficultyFrame
--- is empty there). Without BoroUI's own frame the cluster shows: its header plate (BorderTop)
--- would stand beside BoroUI's band, and the banner would double BoroUI's difficulty field.
+-- Blizzard's header and difficulty banner (Retail), off where they would double BoroUI's.
 local bannerOff = false
 function X.BlizzardHeader()
     local M = mod()
@@ -177,14 +149,8 @@ function X.BlizzardHeader()
     end
 end
 
--- Clock -------------------------------------------------------------------------------------
--- The time manager keeps its own copy of both settings (a local table, read from the CVars when
--- its frame loads); its check boxes and alarm follow that copy. A bare SetCVar changed the clock
--- (GameTime_GetTime reads the CVars) but left the boxes wrong until /reload. Its own toggles
--- (TimeManager_ToggleTimeFormat, TimeManager_ToggleLocalTime: plain global functions, what the
--- check boxes call) set CVar and copy together; they exist once Blizzard_TimeManager is loaded.
--- Before that the CVar is enough, the frame reads it when it loads. The time manager is not
--- protected, so the tainted copy harms nothing.
+-- Clock: Blizzard's own toggles set CVar and the time manager's copy together; before the
+-- time manager loads the CVar is enough.
 local CLOCK = {
     military = { cvar = "timeMgrUseMilitaryTime", toggle = "TimeManager_ToggleTimeFormat" },
     ["local"] = { cvar = "timeMgrUseLocalTime", toggle = "TimeManager_ToggleLocalTime" },
@@ -201,7 +167,7 @@ function X.SetClock(key, value)
         local toggle = rawget(_G, c.toggle)
         if type(toggle) == "function" then
             toggle()
-            -- A copy that did not match the CVar (set by another addon) toggled the wrong way.
+            -- Compares with the CVar, not the copy.
             if X.GetClock(key) ~= value then SetCVar(c.cvar, value and "1" or "0") end
         else
             SetCVar(c.cvar, value and "1" or "0")
@@ -213,7 +179,7 @@ function X.SetClock(key, value)
     if Skin.IsWidget(frame) and frame:IsShown() and type(refresh) == "function" then refresh() end
 end
 
--- After Edit Mode wrote its icon size (see IconScale).
+-- Starts: re-applies the icon size after Edit Mode.
 function X.Start()
     local function again() C_Timer.After(0, function() ns.Debug.Guard("Minimap:IconScale", X.IconScale) end) end
     ns.Events:Register("EDIT_MODE_LAYOUTS_UPDATED", X, again)

@@ -1,12 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Borometer's menu: one card with the entry points (skins, damage meter, ring, moving frames).
--- Opened by /bm, by Blizzard's addon compartment (the counter at the minimap, see the TOC field
--- AddonCompartmentFunc) and from the Borometer bar that appears in Blizzard's Edit Mode.
--- In Edit Mode, Borometer's own frames (XP bar, ring) become movable through ns.Mover. Blizzard
--- announces Edit Mode through EventRegistry ("EditMode.Enter"/"EditMode.Exit"), which other
--- Blizzard code listens to the same way; nothing is registered into Edit Mode itself (that taints).
+-- Entry points: /boro, addon compartment, move mode, Edit Mode. Edit Mode is followed through
+-- EventRegistry only; nothing is registered into Edit Mode itself (taint).
 local Hub = {}
 ns.Hub = Hub
 local Theme = ns.Theme
@@ -14,7 +10,7 @@ local C = Theme.color
 
 local menu
 
--- Blizzard decorations that can be hidden (menu, "Blizzard ausblenden").
+-- Blizzard decorations that can be hidden.
 ns.Config:Register("hide", { endCaps = false, bagBar = false })
 
 local function capFrames()
@@ -28,9 +24,7 @@ local function capFrames()
     return out
 end
 
--- End caps hidden as a whole, like the bag bar: Blizzard shows them in Edit Mode on purpose
--- (UpdateVisibility), which left an empty selection box (tested 30.11.2026). They hang on the
--- protected main bar, so hiding and showing happens only out of combat (ns.Combat:Defer).
+-- End caps hang on the protected main bar: hidden and shown only out of combat.
 local capHooked = setmetatable({}, { __mode = "k" })
 local function applyCaps(hidden)
     for _, cap in ipairs(capFrames()) do
@@ -44,15 +38,14 @@ local function applyCaps(hidden)
         if hidden then
             cap:Hide()
         elseif type(cap.UpdateVisibility) == "function" then
-            cap:UpdateVisibility()  -- Blizzard decides again (fits on screen, Edit Mode setting)
+            cap:UpdateVisibility()  -- Blizzard decides again
         else
             cap:Show()
         end
     end
 end
 
--- The bag bar is hidden as a whole (no art left, no invisible buttons in the way). Blizzard and
--- Edit Mode show it again through Show/SetShown, so OnShow hides it while the switch is on.
+-- The bag bar is hidden as a whole; OnShow hides it again while the switch is on.
 local bagHook = false
 local function applyBagBar(hidden)
     local bar = BagsBar
@@ -83,8 +76,7 @@ local ENTRIES = {
     { "Rahmen verschieben", "Erfahrungsbalken, Minimap, Einheitenfenster", function() Hub:ToggleMovers() end },
 }
 
--- Opens the move mode (never toggles: a stale "open" state made the first click close it, tested
--- 30.11.2026). Opened from the settings window, "Fertig" brings the settings back.
+-- Opens the move mode (never toggles).
 function Hub:ToggleMovers()
     Hub.returnToSettings = BorometerSettings ~= nil and BorometerSettings:IsShown()
     if BorometerSettings then BorometerSettings:Hide() end
@@ -134,8 +126,7 @@ local function build()
     help:SetText(L("Alle Befehle: /boro help"))
 end
 
--- The menu became the settings window (Settings.lua, wish 30.11.2026); /bm, the compartment and
--- the minimap button open it. The old menu card (build) stays for the tests of the navigation.
+-- Opens the settings window.
 function Hub:Toggle()
     ns.Settings:Toggle()
 end
@@ -149,9 +140,7 @@ function Hub:ShowMenu()
     menu:Show()
 end
 
--- Switch "places per Edit Mode layout" for the move bar and the Edit Mode panel (EditDock.lua;
--- Core/MoverLayouts.lua); the sentence that
--- explains it is on the settings page (Grundlagen, Werkzeuge) and in the tooltip.
+-- Switch "places per Edit Mode layout".
 local layoutChecks = {}
 local function layoutCheck(parent)
     local c
@@ -173,8 +162,7 @@ local function layoutCheck(parent)
 end
 Hub.LayoutCheck = layoutCheck
 
--- Bar while Borometer's own frames are unlocked outside Edit Mode ("Rahmen verschieben"): says what
--- to do and is the way out (tested 30.11.2026: there was none but /bm unlock). Escape closes it too.
+-- Bar of the move mode: says what to do and is the way out.
 local moveBar
 local inEditMode = false
 local function buildMoveBar()
@@ -199,7 +187,7 @@ local function buildMoveBar()
     end)
     done:SetHot(true)
     done:SetPoint("RIGHT", -12, 0)
-    -- Two clicks (DesignKit.Confirm): one slip of the pointer put every element back.
+    -- Reset asks with a second click.
     local reset
     reset = UI.Button(moveBar, "Zurücksetzen", 110, function()
         if reset.confirm.Click() then return end
@@ -213,13 +201,13 @@ local function buildMoveBar()
         Hub:Show()
     end)
     back:SetPoint("RIGHT", reset, "LEFT", -6, 0)
-    -- Snapping on/off (Shift while dropping skips it once).
+    -- Snapping.
     local snap = UI.Check(moveBar, 120, "Einrasten",
         function() return ns.Config:Get("moverOptions").snap end,
         function(v) ns.Config:Get("moverOptions").snap = v end,
         function() moveBar.snap:Refresh() end)
     snap:SetPoint("RIGHT", back, "LEFT", -10, 0)
-    -- Blizzard's Edit Mode from here too (Borometer's frames take part in it).
+    -- Blizzard's Edit Mode from here.
     local edit = ns.UI.EditModeButton(moveBar, 100, function() ns.Mover:SetUnlocked(false) end)
     edit:SetPoint("RIGHT", snap, "LEFT", -8, 0)
     moveBar.snap = snap
@@ -228,9 +216,7 @@ local function buildMoveBar()
     perLayout:SetPoint("RIGHT", edit, "LEFT", -8, 0)
     moveBar.perLayout = perLayout
 
-    -- Designer line under the bar (wish 01.12.2026: "Designersystem, womit man pixelgenau Dinge
-    -- verschieben kann"): the selected element with its centre as X and Y from the screen centre
-    -- (type a number, Enter), its size, and the grid with its spacing.
+    -- Designer line: X, Y and size of the selected element, grid.
     local design = CreateFrame("Frame", nil, moveBar)
     design:SetPoint("TOP", moveBar, "BOTTOM", 0, -6)
     design:SetSize(620, 36)
@@ -288,9 +274,7 @@ local function buildMoveBar()
     end
     ns.Mover.onChange()
     moveBar:SetSize(14 + 80 + 12 + 260 + 150 + 8 + 100 + 8 + 120 + 10 + 80 + 6 + 110 + 6 + 80 + 12, 44)
-    -- Hidden before the OnHide script exists: the first build (inside SetUnlocked(true)) hid the
-    -- new bar, its OnHide switched the move mode off again, and it took a second click
-    -- (tested 30.11.2026).
+    -- Hidden before the OnHide script exists, or the first build switched the move mode off.
     moveBar:Hide()
     moveBar:SetScript("OnHide", function()
         if ns.Mover:IsUnlocked() and not inEditMode then ns.Mover:SetUnlocked(false) end
@@ -312,7 +296,7 @@ end)
 local function onEnterEditMode()
     inEditMode = true
     if moveBar then moveBar:Hide() end
-    -- BoroUI's panel hangs under Blizzard's window; its group switches count from here on.
+    -- Group switches count from here on.
     ns.MoverGroups.SetFilter(true)
     ns.EditDock:Show()
     ns.Mover:SetUnlocked(true)
@@ -325,11 +309,7 @@ local function onExitEditMode()
     ns.MoverGroups.SetFilter(false)
 end
 
--- A BoroUI button in Blizzard's game menu (Escape; wish 01.12.2026). Blizzard's own menu buttons
--- come from a pool that InitButtons refills; adding one there from an addon would taint pooled
--- buttons that later become Logout or Exit. So the button is BoroUI's own: the menu (a vertical
--- layout frame) is made taller after each of its layouts, and the button sits in that room at the
--- bottom of the card (tested 01.12.2026: below the card it looked stuck on).
+-- BoroUI's button in the game menu: our own frame, never from Blizzard's button pool (taint).
 local function gameMenuButton()
     local menu = GameMenuFrame
     if not ns.Skin.IsWidget(menu) or Hub.gameMenuButton then return end
@@ -341,7 +321,7 @@ local function gameMenuButton()
     Hub.gameMenuButton = b
     local ROOM = 14
     local function fit()
-        -- Size like Blizzard's buttons (first one of the pool), room below the last one.
+        -- Size like Blizzard's buttons, room below the last one.
         local first = type(menu.buttons) == "table" and menu.buttons[1]
         local w = first and first.GetWidth and first:GetWidth() or 200
         local h = first and first.GetHeight and first:GetHeight() or 28
@@ -365,15 +345,13 @@ ns.Events:Register("PLAYER_LOGIN", Hub, function()
     end
 end)
 
--- The game menu can load after login on some clients.
+-- The game menu can load after login.
 ns.Events:Register("ADDON_LOADED", gameMenuButton, function(_, _, name)
     if name == "Blizzard_GameMenu" then gameMenuButton() end
-    -- Once the button stands, no further addon needs to be looked at.
     if Hub.gameMenuButton then ns.Events:Unregister("ADDON_LOADED", gameMenuButton) end
 end)
 
--- Blizzard's addon compartment calls this global by name (TOC: AddonCompartmentFunc). It is one
--- of the documented exceptions to "no globals", like the slash commands.
+-- Called by name from the addon compartment (TOC: AddonCompartmentFunc).
 function Borometer_OnAddonCompartmentClick()
     Hub:Toggle()
 end
