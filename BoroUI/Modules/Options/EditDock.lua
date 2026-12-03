@@ -31,7 +31,7 @@ local function build()
     -- Row 1: word mark, places per layout.
     local word = Theme:Display(dock, "wordmark", C.dim)
     word:SetPoint("TOPLEFT", PAD, -15)
-    word:SetText("BOROUI")
+    word:SetText("BoroUI")
     local perLayout = ns.Hub.LayoutCheck(dock)
     perLayout:SetPoint("TOPLEFT", PAD + 74, -9)
     local hint = Theme:Text(dock, nil, C.dim, "hint")

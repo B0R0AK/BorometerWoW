@@ -13797,6 +13797,37 @@ test("minimap comfort d and e: middle click of choice without a ping, icon size 
     o.middleClick = "none"
     click(Minimap, "MiddleButton")
     assert(#opened == 3 and pinged == p0, "nothing: no action and no ping")
+    -- Micro menu: BoroUI first, then Blizzard's shown and enabled micro buttons, clicked as they are.
+    local X = ns.MinimapExtras
+    local clicked, toggled = {}, 0
+    local char, guild, off = CreateFrame("Button"), CreateFrame("Button"), CreateFrame("Button")
+    char.tooltipText = "Character Info |cffffd200(C)|r"
+    char:Show() guild:Show() off:Show()
+    function char:IsEnabled() return true end
+    function guild:IsEnabled() return true end
+    function char:Click() clicked[#clicked + 1] = "char" end
+    function guild:Click() clicked[#clicked + 1] = "guild" end
+    function off:IsEnabled() return false end
+    local oldG = { CharacterMicroButton = rawget(_G, "CharacterMicroButton"), GuildMicroButton = rawget(_G, "GuildMicroButton"),
+        StoreMicroButton = rawget(_G, "StoreMicroButton") }
+    CharacterMicroButton, GuildMicroButton, StoreMicroButton = char, guild, off
+    local oldToggle = ns.Hub.Toggle
+    ns.Hub.Toggle = function() toggled = toggled + 1 end
+    o.middleClick = "micro"
+    S.menu = nil
+    click(Minimap, "MiddleButton")
+    assert(S.menu and S.menu.owner == Minimap and pinged == p0, "middle click opens the micro menu, no ping")
+    assert(S.menu.entries[1].text == "BoroUI" and S.menu.entries[2].text == "Character Info (C)", "BoroUI first, labels without colour codes")
+    assert(S.menu.entries[3].text == "Guild" and #S.menu.entries == 3, "name as fallback; a disabled button is left out")
+    assert(S.menuPick("BoroUI") and toggled == 1, "BoroUI opens its settings")
+    assert(S.menuPick("Guild") and clicked[1] == "guild", "an entry clicks Blizzard's button")
+    S.inCombat = true
+    S.menu = nil
+    click(Minimap, "MiddleButton")
+    assert(S.menu == nil, "no menu in combat")
+    S.inCombat = false
+    ns.Hub.Toggle = oldToggle
+    CharacterMicroButton, GuildMicroButton, StoreMicroButton = oldG.CharacterMicroButton, oldG.GuildMicroButton, oldG.StoreMicroButton
     o.middleClick = "ping"
     click(Minimap, "MiddleButton")
     assert(pinged == p0 + 1, "ping: Blizzard's handler")

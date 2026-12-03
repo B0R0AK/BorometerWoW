@@ -62,7 +62,7 @@ function LP.Build(parent, width, height)
     local base = pv.variants.round
     pv.title = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     pv.title:SetPoint("TOPLEFT", 16, -14)
-    pv.title:SetText("BOROUI")
+    pv.title:SetText("BoroUI")
     pv.text = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     pv.text:SetPoint("TOPLEFT", 16, -46)
     pv.text:SetPoint("RIGHT", pv, "RIGHT", -16, 0)

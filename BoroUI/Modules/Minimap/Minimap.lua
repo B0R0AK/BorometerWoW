@@ -45,7 +45,7 @@ ns.Config:Register("minimap", {
     pvpMode = "none",       -- none | fade | hide in battlegrounds and arenas
     scenarioMode = "none",  -- none | fade | hide in scenarios and delves
     hover = "off",  -- off | all | bars
-    middleClick = "ping",   -- ping (Blizzard) | tracking | calendar | map | none
+    middleClick = "micro",  -- micro (menu) | ping (Blizzard) | tracking | calendar | map | none
     extraPos = "BOTTOMLEFT", -- corner of the expansion and event buttons
     zoneSub = "off",  -- off | line | tip
     -- Info fields: place per field (off | head | foot | badge) and their order.

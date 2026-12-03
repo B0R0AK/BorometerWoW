@@ -464,7 +464,7 @@ function UI.Dialog(title, hint, width, height, root)
     f.headLine = Theme:Hairline(f, head, "bottom", C.hair)
     local word = Theme:Display(head, "wordmark", C.dim)
     word:SetPoint("TOPLEFT", 16, -8)
-    word:SetText("BOROUI")
+    word:SetText("BoroUI")
     f.head = head
     local t = Theme:Display(head, "section", C.text)
     t:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -1)

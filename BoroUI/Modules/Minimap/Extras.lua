@@ -76,12 +76,58 @@ function X.PlaceButtons()
     placing = false
 end
 
+-- The micro menu as a list at the map: Blizzard's own buttons are clicked, so each entry does
+-- exactly what its button does. Labels are the buttons' tooltip titles.
+X.MICRO = { "CharacterMicroButton", "ProfessionMicroButton", "PlayerSpellsMicroButton", "SpellbookMicroButton",
+    "TalentMicroButton", "AchievementMicroButton", "QuestLogMicroButton", "HousingMicroButton", "GuildMicroButton",
+    "LFDMicroButton", "CollectionsMicroButton", "EJMicroButton", "StoreMicroButton", "HelpMicroButton",
+    "MainMenuMicroButton" }
+local function microLabel(name, b)
+    local t = b.tooltipText
+    if ns.IsPlain(t) and type(t) == "string" and t ~= "" then
+        t = t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        return t
+    end
+    return (name:gsub("MicroButton$", ""))
+end
+function X.MicroEntries()
+    local out = {}
+    for _, name in ipairs(X.MICRO) do
+        local b = rawget(_G, name)
+        if Skin.IsWidget(b) and type(b.Click) == "function" and b:IsShown()
+            and not (type(b.IsEnabled) == "function" and not b:IsEnabled()) then
+            out[#out + 1] = { label = microLabel(name, b), button = b }
+        end
+    end
+    return out
+end
+function X.MicroMenu(owner)
+    local MU = rawget(_G, "MenuUtil")
+    if not (MU and MU.CreateContextMenu) then return end
+    if InCombatLockdown() then
+        ns.Debug.Print("Im Kampf nicht möglich.")
+        return
+    end
+    MU.CreateContextMenu(owner, function(_, root)
+        root:CreateButton("BoroUI", function() if ns.Hub then ns.Hub:Toggle() end end)
+        if type(root.CreateDivider) == "function" then root:CreateDivider() end
+        for _, e in ipairs(X.MicroEntries()) do
+            root:CreateButton(e.label, function()
+                if InCombatLockdown() then return ns.Debug.Print("Im Kampf nicht möglich.") end
+                e.button:Click()
+            end)
+        end
+    end)
+end
+
 -- Clicks: the map's OnMouseUp is replaced only when BoroUI needs a button (a hook still pinged).
 -- Minimap is not protected.
 local function middle()
-    local what = cfg().middleClick or "ping"
+    local what = cfg().middleClick or "micro"
     if what == "ping" then return false end
-    if what == "tracking" then
+    if what == "micro" then
+        X.MicroMenu(Minimap)
+    elseif what == "tracking" then
         -- Opens the tracking menu as Blizzard does.
         local t = MinimapCluster and MinimapCluster.Tracking
         local b = Skin.IsWidget(t) and t.Button
@@ -102,7 +148,7 @@ function X.HookClicks()
     if clicks or not Minimap then return end
     local Tray = ns.MinimapTray
     local tray = Tray and Tray.Ready and Tray:Ready()
-    if not tray and (cfg().middleClick or "ping") == "ping" then return end
+    if not tray and (cfg().middleClick or "micro") == "ping" then return end
     clicks = true
     local blizzard = Minimap:GetScript("OnMouseUp")
     Minimap:SetScript("OnMouseUp", function(self, button, ...)

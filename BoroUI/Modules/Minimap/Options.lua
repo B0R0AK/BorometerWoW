@@ -281,8 +281,8 @@ local function build()
     s.check("Auch eigene Pings", function() return cfg().pingOwn ~= false end, setter("pingOwn"), apply)
     s.needs(nil)
     s.note("Der Name steht kurz unten auf der Karte. In Instanzen kann das Spiel den Namen verbergen; eigene Pings lassen sich nur ausnehmen, wo das Spiel den Pingenden offen nennt.")
-    s.section("Klicks auf die Karte", "Rechtsklick öffnet die Addon-Tasche; der Mittelklick ist frei wählbar")
-    s.row("Mittelklick", UI.Choice(f, { { "ping", "Ping" }, { "tracking", "Verfolgung" }, { "calendar", "Kalender" },
+    s.section("Klicks auf die Karte", "Rechtsklick öffnet die Addon-Tasche; der Mittelklick öffnet das Mikromenü mit BoroUI oder ist frei wählbar")
+    s.row("Mittelklick", UI.Choice(f, { { "micro", "Mikromenü" }, { "ping", "Ping" }, { "tracking", "Verfolgung" }, { "calendar", "Kalender" },
         { "map", "Weltkarte" }, { "none", "Nichts" } }, getter("middleClick"), setter("middleClick"), apply))
     s.section("Kampf und Instanzen", "Die Karte abdunkeln oder ausblenden; ausgeblendet nimmt sie auch keine Klicks an")
     local function situ() if mm.SituationAlpha then mm.SituationAlpha() end end
