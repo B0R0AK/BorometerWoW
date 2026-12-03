@@ -23642,4 +23642,33 @@ test("minimap pins: a hidden frame BoroUI did not hide is not looked at; a shown
     if not ok then error(err, 0) end
 end)
 
+test("minimap pins: standing still the poll rests (a full pass every REST seconds), moving or a new child it runs", function()
+    local Pins = ns.MinimapPins
+    local real, oldSpeed, oldKids = Pins.Filter, rawget(_G, "GetUnitSpeed"), Minimap.GetChildren
+    local passes, speed, kids = 0, 0, {}
+    Pins.Filter = function() passes = passes + 1 end
+    GetUnitSpeed = function() return speed end
+    function Minimap:GetChildren() return unpack(kids) end
+    Minimap.shown = true
+    local ok, err = pcall(function()
+        Pins.Tick()  -- first look: the child count is new
+        passes = 0
+        for _ = 1, 3 do Pins.Tick() end
+        assert(passes == 0, "resting while nothing moves: " .. passes)
+        Pins.Tick()
+        assert(passes == 1, "a full pass after REST seconds")
+        speed = 7
+        Pins.Tick()
+        assert(passes == 2, "moving: every tick")
+        speed = 0
+        kids = { S.newWidget() }
+        Pins.Tick()
+        assert(passes == 3, "a new child of the minimap: at once")
+        Pins.Tick()
+        assert(passes == 3, "and resting again")
+    end)
+    Pins.Filter, GetUnitSpeed, Minimap.GetChildren = real, oldSpeed, oldKids
+    if not ok then error(err, 0) end
+end)
+
 print(("OK %d tests"):format(passed))

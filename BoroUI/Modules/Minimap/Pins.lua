@@ -69,18 +69,29 @@ local function isZygorMarker(pin)
     return known
 end
 
+local smallOf = setmetatable({}, { __mode = "k" })
+local smallScale, smallLimit
 -- The minimap's scale and the size limit of a pin, read once per pass.
 local mapScale, pinLimit = 1, PIN_MAX
 local function readMap()
     mapScale = Minimap:GetEffectiveScale() or 1
     if mapScale == 0 then mapScale = 1 end
     pinLimit = math.max(PIN_MAX, (Minimap:GetWidth() or 0) * 0.3)
+    if mapScale ~= smallScale or pinLimit ~= smallLimit then
+        smallScale, smallLimit = mapScale, pinLimit
+        wipe(smallOf)
+    end
 end
 
--- Pins are small against the map (screen units).
+-- Pins are small against the map (screen units). The verdict is kept per frame until the map's
+-- scale or size changes: a pin does not turn into a panel.
 local function small(f)
+    local known = smallOf[f]
+    if known ~= nil then return known end
     local ratio = (f:GetEffectiveScale() or 1) / mapScale
-    return (f:GetWidth() or 0) * ratio <= pinLimit and (f:GetHeight() or 0) * ratio <= pinLimit
+    known = (f:GetWidth() or 0) * ratio <= pinLimit and (f:GetHeight() or 0) * ratio <= pinLimit
+    smallOf[f] = known
+    return known
 end
 
 -- A hidden frame BoroUI did not hide needs no look: nothing would happen to it (the unused pins of
@@ -237,10 +248,11 @@ local function showPin(pin)
     showRegions(pin:GetRegions())
 end
 
--- A pin's scale against the minimap's.
+-- A pin's scale against the minimap's (inside a pass the map's scale is already read).
+local inPass = false
 local function pinScale(pin)
     local ok, a = pcall(pin.GetEffectiveScale, pin)
-    local b = Minimap:GetEffectiveScale()
+    local b = inPass and mapScale or Minimap:GetEffectiveScale()
     if not ok or type(a) ~= "number" or not b or b == 0 then return 1 end
     return a / b
 end
@@ -306,7 +318,9 @@ local function checkPin(pin, isWide, mx, my, ms, band, isRound)
     end
     local out = isWide and outside(pin, mx, my, ms, band, isRound) or false
     if out then
-        hidePin(pin)  -- every tick: regions the owner added since go out too
+        -- A pin BoroUI hid with Hide() and that is still hidden needs nothing more; one that only went
+        -- to alpha 0 is looked at every tick (regions the owner added since go out too).
+        if not (pinOff[pin] and not pin:IsShown()) then hidePin(pin) end
     elseif pinHidden[pin] then
         showPin(pin)
     end
@@ -340,6 +354,7 @@ function Pins.Filter()
     local ms = Minimap:GetEffectiveScale()
     local band = (Minimap:GetHeight() or 0) * keep / 2
     wipe(scratch)
+    inPass = true
     for pin in pairs(pinCandidates(scratch)) do
         local ok, err = pcall(checkPin, pin, isWide, mx, my, ms, band, isRound)
         if not ok then
@@ -347,13 +362,36 @@ function Pins.Filter()
             lastPinError = err
         end
     end
+    inPass = false
 end
+
+-- The poll: pins only move on the map while the player moves, the map turns or zooms, or a pin is
+-- added. Standing still, a full pass runs every REST seconds only.
+Pins.REST = 2
+local sinceFull, lastKids, lastZoom = 0, -1, nil
+local function count(...) return select("#", ...) end
+local function moving()
+    local speed = type(GetUnitSpeed) == "function" and GetUnitSpeed("player")
+    if type(speed) ~= "number" or not ns.IsPlain(speed) or speed > 0 then return true end
+    if type(GetCVar) == "function" and GetCVar("rotateMinimap") == "1" then return true end
+    return false
+end
+function Pins.Tick()
+    if not Minimap:IsVisible() then return end
+    sinceFull = sinceFull + Pins.TICK
+    local kids = count(Minimap:GetChildren())
+    local zoom = type(Minimap.GetZoom) == "function" and Minimap:GetZoom() or nil
+    if sinceFull < Pins.REST and kids == lastKids and zoom == lastZoom and not moving() then return end
+    sinceFull, lastKids, lastZoom = 0, kids, zoom
+    Pins.Filter()
+end
+Pins.TICK = 0.5
 
 -- The poll runs only for a cropped shape.
 function Pins.Apply()
     local isWide = wide()
     if isWide and not pinPoll then
-            pinPoll = ns.Scheduler:Every(0.5, Pins.Filter, Pins)
+            pinPoll = ns.Scheduler:Every(Pins.TICK, Pins.Tick, Pins)
     elseif not isWide and pinPoll then
         ns.Scheduler:Cancel(pinPoll)
         pinPoll = nil
