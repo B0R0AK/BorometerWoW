@@ -1,24 +1,9 @@
 local _, ns = ...
 
--- The world map (WorldMapFrame, Blizzard_WorldMap): window, title band, navigation bar, the
--- buttons on the map and a fine edge around the map. The quest log beside it is painted by
--- Skins/WorldMapQuestLog.lua from the same paint pass.
---
--- Hard limit (the map is the classic taint spot: a tainted map means "action blocked" when it
--- opens in combat, broken quest clicks, protected pins). So, like Skins/EditMode.lua:
---   * nothing is written into the Lua tables of WorldMapFrame, QuestMapFrame, their children,
---     data providers or pins: no field, no Mixin, no hooksecurefunc on a method,
---   * no SetScript and no HookScript on any of them,
---   * no method of the map that changes its state is called (SetMapID, Maximize, RefreshAll ...),
---   * the card is a frame of BoroUI under the map (its child, at the map's own frame level);
---     layout frames (the quest list's Contents, the coordinates panel) get no child and no region,
---   * Blizzard's regions only get widget calls for the look: SetAlpha, SetTexture, SetVertexColor,
---     SetFont, the button's own font objects and state textures; a few anchors (title, close,
---     the tutorial "i") are set once.
--- Blizzard builds crumbs and quest rows again and again. Without a hook the skin paints on its
--- own signals: EventRegistry (WorldMapOnShow, WorldMapMinimized/Maximized, MapCanvas.MapSet,
--- QuestLog.SetDisplayMode), quest events, and one frame after every mouse press and release while
--- the map is open. Everything BoroUI keeps per frame lives in weak tables.
+-- The world map: window, title band, navigation bar, the buttons on the map, a fine edge.
+-- Taint: no field, Mixin, hook or script on the map, its children, providers or pins.
+-- No state-changing map method is called; layout frames get no child and no region.
+-- Painted on EventRegistry signals, quest events and a frame after mouse events while open.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -47,8 +32,7 @@ local function shown(f)
     return isWidget(f) and f:IsShown() and (f:GetAlpha() or 1) >= 0.05
 end
 
--- Addons that strip the title bar (Leatrix Maps "simple map frame"): the card starts at the
--- navigation bar then, with no band.
+-- Addons that strip the title bar: the card starts at the navigation bar, with no band.
 local function simple(map)
     local border = map.BorderFrame
     if not isWidget(border) then return false end
@@ -75,8 +59,7 @@ local function card(map)
     Theme:Plate(inner, { radius = R.surface, fill = C.pitch, alpha = 0.62, ring = false, keepRing = true })
     Theme:Hairline(f, band, "bottom", C.hairStrong)
     o = { frame = f, plate = plate, band = band, parts = { band, inner } }
-    -- The map lies let into the card: pitch under it, a dark hairline one pixel outside and the
-    -- light edge above that. Nothing of it lies over the map.
+    -- The map lies let into the card: pitch under it, a hairline and the light edge outside.
     local sc = map.ScrollContainer
     if isWidget(sc) then
         local edge = CreateFrame("Frame", nil, f)
@@ -112,15 +95,13 @@ local function fit(map, o)
         end
         o.band:SetShown(not trim)
     end
-    -- Blizzard raises the map (strata by game rule, panels); the card stays at the map's level,
-    -- under every child of it.
+    -- Blizzard raises the map; the card stays at the map's level, under its children.
     local l = level(map)
     o.frame:SetFrameLevel(l)
     for _, part in ipairs(o.parts) do part:SetFrameLevel(l) end
 end
 
--- Maximize and minimize: Blizzard's red buttons go, a mark from hairlines stays (an open
--- square with a head to enlarge, a bar to shrink). Hover is the button's own highlight texture.
+-- Maximize and minimize: Blizzard's red buttons go, a mark from hairlines stays.
 local function sizeButton(b, kind)
     if not free(b) or not Skin.Once(b) then return end
     for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
@@ -142,8 +123,7 @@ local function sizeButton(b, kind)
     end
 end
 
--- The round "i": Blizzard's art in a quiet ink, smaller, beside the window buttons (the title
--- stands left where it was).
+-- The round "i": Blizzard's art in a quiet ink, smaller, beside the window buttons.
 local function tutorial(b, anchor)
     if not free(b) or not Skin.Once(b) then return end
     Skin.Tint(b.I, C.dim, true)
@@ -160,8 +140,7 @@ local function border(map, o)
     if not isWidget(b) then return end
     if Skin.Once(b) then
         for _, key in ipairs({ "NineSlice", "PortraitContainer" }) do Skin.Hide(b[key]) end
-        -- Bg is the window's background (Blizzard hangs it on the map itself), the inset line
-        -- lies above the navigation bar.
+        -- Bg is the window's background; the inset line lies above the navigation bar.
         for _, key in ipairs({ "Bg", "TopTileStreaks", "TitleBg", "InsetBorderTop" }) do Skin.Hide(b[key]) end
     end
     local title = isWidget(b.TitleContainer) and b.TitleContainer.TitleText or b.TitleText
@@ -172,8 +151,7 @@ local function border(map, o)
             if type(title.SetJustifyH) == "function" then title:SetJustifyH("LEFT") end
         end
         o.title = title
-        -- Anton for the window's name. Addons write coordinates into the title ("Cursor: ... |
-        -- Player: ...", wish 01.12.2026): running text like that stays in the text face.
+        -- Anton for the window's name; coordinates written into the title stay in the text face.
         local text = type(title.GetText) == "function" and title:GetText()
         local long = ns.IsPlain(text) and type(text) == "string" and #text > 28
         if o.entry then
@@ -204,9 +182,7 @@ local function border(map, o)
     tutorial(b.Tutorial, isWidget(mm) and mm or close)
 end
 
--- One crumb (NavButtonTemplate): bare text with a "›" after it. The inks are the button's own
--- font objects, which the client switches itself: soft at rest, bright under the pointer, gold
--- for the shown map (Blizzard disables the last crumb) - the one choice of the bar.
+-- One crumb: bare text with a "›"; the inks are the button's own font objects.
 local function crumb(b)
     if not free(b) or type(b.GetFontString) ~= "function" or not Skin.Once(b) then return end
     Skin.StripTextures(b)
@@ -260,8 +236,7 @@ local function tracking(b)
     end
 end
 
--- Map pin: Blizzard's pin symbol stays (it tells the state), ring and disc go; the active mark
--- (pin being placed) is the one gold of these buttons.
+-- Map pin: Blizzard's symbol stays, ring and disc go; the active mark is gold.
 local function pin(b)
     if not free(b) or not Skin.Once(b) then return end
     Skin.Hide(b.Border)
@@ -290,8 +265,7 @@ local function buttons(map)
         toggle(side.OpenButton, "›")
         toggle(side.CloseButton, "‹")
     end
-    -- The floor dropdown (WowStyle1DropdownTemplate) has no key; Blizzard's list of overlay frames
-    -- is only read.
+    -- The floor dropdown has no key; Blizzard's list of overlay frames is only read.
     for _, f in ipairs(type(map.overlayFrames) == "table" and map.overlayFrames or {}) do
         if free(f) and isWidget(f.Arrow) and isWidget(f.Text) and isWidget(f.Background) then Parts.Dropdown(f) end
     end
@@ -327,10 +301,7 @@ local function later()
     pending = true
     C_Timer.After(0, now)
 end
--- Quest events: Blizzard's own handler (registered before BoroUI) has rebuilt the rows by now;
--- once more a frame later for what it defers.
--- Quest events come in bursts (several per frame): the first of a frame paints at once, the rest
--- of that frame are covered by the pass one frame later (performance review 03.12.2026).
+-- Quest events come in bursts: the first of a frame paints at once, then one pass a frame later.
 local questStamp
 local function quests()
     if not WM.open then return end

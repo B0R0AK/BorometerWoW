@@ -1,12 +1,7 @@
 local _, ns = ...
 
--- The merchant window (Blizzard_UIPanels_Game/Mainline/MerchantFrame.xml; WoW Forever uses the
--- mainline window): BoroUI's card with a title band, the twelve goods and the buyback item as
--- equal boxes, tabs, filter, repair and junk buttons, page arrows and the money line in BoroUI's
--- look. Blizzard places MerchantItem1..12 again on every tab change; the boxes are plates on the
--- item frames themselves, so they go along and nothing is anchored by BoroUI.
--- No hook, no script and no field on Blizzard's frames (see Skins/Panels.lua); buying, selling,
--- repairing and the buyback stay Blizzard's scripts.
+-- The merchant window: card, the goods and the buyback item as boxes, controls in BoroUI's look.
+-- No hook, no script and no field on Blizzard's frames.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -26,8 +21,7 @@ local QUIET = { "MerchantMoneyInset", "MerchantMoneyBg", "MerchantExtraCurrencyI
 local regionScratch = {}   -- reused list for GetRegions (no table per paint)
 local function global(name) return rawget(_G, name) end
 
--- One good: slot and label art off, a quiet box on the item frame, the name in BoroUI's type.
--- Blizzard colours the name by quality on every update; only its gold fallback becomes text ink.
+-- One good: art off, a quiet box, the name in BoroUI's type; only the gold fallback is re-inked.
 local function item(name)
     local f = global(name)
     if not isWidget(f) then return end

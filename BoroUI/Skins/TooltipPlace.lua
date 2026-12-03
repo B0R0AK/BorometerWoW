@@ -1,24 +1,8 @@
 local _, ns = ...
 
--- Where the tooltip shows (redesign 02.12.2026): as Blizzard has it, at the mouse, or at a fixed
--- place that is set in the move mode (mover "Tooltip"). Part of the skin "Tooltips"
--- (Skins/Tooltips.lua); with the skin off nothing here is installed.
---
--- Blizzard sets the default place in the global GameTooltip_SetDefaultAnchor
--- (SharedTooltipTemplates.lua): SetOwner(parent, "ANCHOR_NONE"), then one SetPoint to the corner of
--- GameTooltipDefaultContainer. It is called by name from the tooltip's XML handler
--- (OnTooltipSetDefaultAnchor), from the unit frames and from the world cursor (SetWorldCursor), so
--- one post-hook on the global covers them all. The hook only calls widget methods of GameTooltip:
---   fixed   ClearAllPoints and one SetPoint to BoroUI's own anchor frame (never to Blizzard's
---           container, which GameTooltip_OnShow compares with in Edit Mode);
---   mouse   SetOwner(parent, "ANCHOR_CURSOR_RIGHT", gap, -gap); the engine follows the mouse, no
---           OnUpdate. Blizzard uses the same anchor for world objects (SetWorldCursor).
--- Hiding unit tooltips in combat uses the data processor's pre call for the type Unit, which may
--- end the processing (TooltipDataHandler.lua, CAN_TERMINATE): the tooltip is then never shown.
--- World objects (mailbox, chest, ore: the data type Object, which Blizzard itself treats like a
--- unit for the health bar, TooltipDataRules.HealthBar) can be hidden the same way, with a switch
--- of their own. Other tooltips (actions, items) cannot be told apart from their uses outside
--- combat and stay.
+-- Where the tooltip shows: Blizzard's place, at the mouse, or a fixed place (mover "Tooltip").
+-- One post-hook on GameTooltip_SetDefaultAnchor; it only calls widget methods of GameTooltip.
+-- Hiding unit and object tooltips in combat uses the data processor's pre call.
 local T = ns.TooltipSkin
 local cfg = T.Config
 
@@ -26,8 +10,7 @@ local P = {}
 T.Place = P
 local anchor
 
--- The corner of the anchor that points away from the nearest screen corner: the tooltip grows
--- into the screen from there.
+-- The anchor's corner that points away from the nearest screen corner.
 local function corner()
     local x, y = anchor:GetCenter()
     local w, h = UIParent:GetSize()
@@ -63,9 +46,7 @@ function P.HideObject(tooltip)
     if cfg().combatHideObjects and InCombatLockdown() and not IsShiftKeyDown() then return true end
 end
 
--- The handle in the move mode exists only while the fixed place is chosen. The pre call is
--- registered the first time the option is on (it cannot be taken back; with it Blizzard routes
--- every data tooltip through its callback delegate once more, so it is not there for nothing).
+-- The handle exists only for the fixed place. The pre call is registered once, on first use.
 local preCall = {}
 local function preCallFor(kind, option, fn)
     if preCall[kind] or not cfg()[option] then return end

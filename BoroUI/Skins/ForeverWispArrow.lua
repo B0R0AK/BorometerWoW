@@ -1,34 +1,7 @@
 local _, ns = ...
 
--- ForeverWisp's navigation arrow (wish 02.12.2026: the turquoise arrow with "335 yd" and a line
--- like "Turn in: Supplies for the Crossroads"; frame stack: ForeverWispNavigation, made in
--- Navigation.lua:294, TOP at UIParent's TOP). Read from the CurseForge package "foreverwisp",
--- version 1.22.1 (structure only, nothing taken over). What it draws, all on its one frame, built
--- when ForeverWisp loads (N:Create, called from its viewer at ADDON_LOADED / PLAYER_LOGIN):
---   background  a colour texture, black at its option "Arrow background opacity" (default 0),
---               coloured and sized again on every update (fit)
---   arrow       its own texture, rotated in an OnUpdate every frame (N:Animate), faded to 0.28
---               on arrival (the alpha is a state), tinted on every update (W.Tint: white in its
---               own theme, its "Navigation accent" in others)
---   areaRing, areaIcon  quest area marks
---   distance    "335 yd", "At destination" ...: SetFont(STANDARD_TEXT_FONT, its option "Distance
---               text size", OUTLINE) on every full update (at least every 0.5 s while moving)
---   label, quest  destination and step title (anchored TOP to the BOTTOM of the text above);
---               font set once when built, colour by its theme (repainted on theme changes)
---   previewBanner, note  preview banner (gold, preview mode only) and a note it never shows
--- No public interface for looks: arrow scale, text size, label, wrapping width and background
--- opacity are its own settings (ForeverWispDB), colours its themes. BoroUI never writes them.
--- What BoroUI does (no hook, no field, no script on ForeverWisp's frame or regions):
---   * the distance in Anton: ForeverWisp's own text stays (it lays out the lines under it) at
---     alpha 0 - ForeverWisp never sets its alpha - and BoroUI's text on its own child frame shows
---     the same string, gold when it holds a number (glow rule), light ink for words;
---   * destination and step in Boro Sans with BoroUI's shadow, light ink and soft ink (no gold).
--- Because ForeverWisp sets the distance font and text all the time and there is nothing to
--- listen to, a 0.1 s task (ns.Scheduler) follows them, only while the arrow shows: it compares
--- and changes only what differs. Left as it is: the arrow (texture, turning, tint, fade), the
--- area marks, ForeverWisp's backing, the preview banner, the world marker (NavigationMarker).
--- No BoroUI plate behind the texts: ForeverWisp has its own backing (sized to the texts), and a
--- second dark surface over the world reads as a halo (design notes 30.11.2026).
+-- ForeverWisp's navigation arrow: the distance in Anton, the lines in BoroUI's face.
+-- No hook, no field, no script on its frame; a 0.1 s task follows the texts while shown.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -49,8 +22,7 @@ local function isText(r)
 end
 local function plainNumber(v) return ns.IsPlain(v) and type(v) == "number" and v > 0 end
 
--- The texts by their anchors: the distance hangs at the frame's TOP, the destination at the
--- distance's BOTTOM, the step at the destination's BOTTOM.
+-- Finds the texts by their anchors: distance, destination, step.
 function FA.Find(nav)
     if not usable(nav) or type(nav.GetRegions) ~= "function" then return end
     local anchor = {}
@@ -76,8 +48,7 @@ end
 
 local function near(a, b) return type(a) == "number" and math.abs(a - b) < 0.01 end
 
--- Boro Sans in ForeverWisp's size, BoroUI's thick shadow (world text), the given ink. Only what
--- differs is set again (ForeverWisp repaints its texts when its theme changes).
+-- BoroUI's face in ForeverWisp's size with the given ink; only what differs is set.
 local function text(fs, ink)
     if not fs then return end
     local file, size = fs:GetFont()
@@ -90,8 +61,7 @@ local function text(fs, ink)
     end
 end
 
--- BoroUI's distance: the same string in Anton. A text or size that cannot be read leaves
--- ForeverWisp's own text visible.
+-- BoroUI's distance: the same string in Anton. Unreadable text or size leaves the original visible.
 local function distance(p)
     local d, n = p.distance, p.number
     local value = d:GetText()
@@ -137,8 +107,7 @@ function FA.Skin(nav)
     local dist, label, quest = FA.Find(nav)
     if not dist then return end
     local p = { distance = dist, label = label, quest = quest }
-    -- BoroUI's own child: no size, no art, no mouse. It shows and hides with ForeverWisp's frame
-    -- and carries BoroUI's distance text, centred on ForeverWisp's.
+    -- BoroUI's own child: shows and hides with the arrow and carries the distance text.
     local probe = ns.CharacterSkin.Probe(nav, function() start(p) end, function() stop(p) end)
     if not probe then return end
     p.probe = probe

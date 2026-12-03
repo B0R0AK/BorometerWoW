@@ -1,20 +1,13 @@
 local _, ns = ...
 
--- A BoroUI theme for RestedXP's guides (RXPGuides; wish 01.12.2026). RestedXP takes themes from
--- other addons through the global table RXPGuides_Themes: at its start (RXPGuides.lua, after
--- loading its settings) it registers every entry (addon:ImportCustomThemes), converts them to its
--- second window style (addon.v2:ConvertThemes) and lists them in its theme choice. Read from
--- RestedXP's public source (Themes.lua; CC BY-NC-SA, nothing copied). A theme is colours, a font
--- and texture paths; BoroUI touches none of RestedXP's frames.
--- BoroUI loads before RXPGuides (alphabetical, no dependency), so the entry is in place in time.
--- Chosen in RestedXP's settings: theme "BoroUI".
+-- A BoroUI theme for RestedXP's guides, through its global RXPGuides_Themes.
+-- Colours, a font and texture paths only; none of RestedXP's frames is touched.
 local Theme = ns.Theme
 local C = Theme.color
 
 local function rgba(c, a) return { c[1], c[2], c[3], a or 1 } end
 
--- Banner, logo, cog, check, arrow and borders from RestedXP's own dark set (Textures/DarkMode/,
--- neutral grey; tested 01.12.2026: the default set left a blue banner and logo on the BoroUI theme).
+-- Art from RestedXP's own dark set (the default set left a blue banner).
 local RXP_TEXTURES = "Interface/AddOns/RXPGuides/Textures/DarkMode/"
 
 _G.RXPGuides_Themes = _G.RXPGuides_Themes or {}

@@ -1,13 +1,7 @@
 local _, ns = ...
 
--- Legacy system (Forever only: Blizzard_LegacySystem, LegacySystemFrame; wish 30.11.2026):
--- Progress Track (reward cards), Legacy Challenges (category list and challenge cards) and the
--- tree page. Read from Forever's UI code (Blizzard_LegacySystem*.xml/lua). The window is a
--- PortraitFrameTemplate with side tabs and goes through Skin.Window; the pages lose their
--- painted backgrounds. Cards and list buttons come from pools and ScrollBoxes, so they are
--- styled from post-hooks on the mixins (frames created later copy the hooked functions) and on
--- the reward page. Blizzard re-sets the card atlases on every refresh; alpha 0 survives SetAtlas.
--- Choice in gold (Glut rule): the selected category and the selected card get the gold ring.
+-- Legacy system (Forever only, LegacySystemFrame): progress track, challenges, tree page.
+-- Pooled cards are styled from post-hooks on the mixins; alpha 0 survives SetAtlas.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -89,7 +83,7 @@ end
 Skin:Register("Legacy", "Blizzard_LegacySystem", function()
     local f = LegacySystemFrame
     if not Skin.IsWidget(f) then return end
-    -- Own progress bars before the generic window walk (review 30.11.2026).
+    -- Own progress bars before the generic window walk.
     if Skin.IsWidget(f.RewardTrackPage) then
         bar(f.RewardTrackPage.LegacyRewardProgressBar, f.RewardTrackPage.ProgressBarBackground)
     end

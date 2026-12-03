@@ -1,25 +1,8 @@
 local _, ns = ...
 
--- The spellbook: the tab SpellBookFrame of PlayerSpellsFrame (Blizzard_PlayerSpells/SpellBook,
--- for WoW Forever with Camelot/SpellBook: icon tabs per skill line, two pages of entries from a
--- pool). The parchment goes, the pages lie on BoroUI's surface: category tabs as quiet tabs (gold
--- only on the chosen one), section heads in Anton over a hairline, every spell in a dark box with
--- its name in light ink and the rank in smoke, search, settings arrow and page arrows quiet.
--- Blizzard's states stay Blizzard's: a spell not learned yet (grey symbol, faded text, "available
--- at level"), trainable, level lock, glyph, auto cast, the action bar glow, flyout arrow, the
--- round symbol of a passive.
--- The entries cast with C_SpellBook.CastSpellBookItem from Blizzard's own click handler, so the
--- path of a click must stay clean: no hook, no callback registered in Blizzard's registry, no
--- script and no field on Blizzard's frames, none of their Lua methods called (see
--- Skins/Panels.lua; before 02.12.2026 this skin hooked SetAtlas on every entry, registered a
--- callback on the paged view and ran the generic walk over the book). Entries are found as the
--- children of the two page frames. They are repainted on the book's show, a frame after clicks
--- and spell events, and - turning pages with the mouse wheel has neither - when the number of
--- entry frames changes (a look every 0.2 s while the book is open; frames seen once keep their
--- look, Blizzard reuses them).
--- The page frames and the text holder of an entry are layout frames: they get no child and no
--- region. Left as they are: the search preview list, the rotation helper box, the help button's
--- place.
+-- The spellbook tab of PlayerSpellsFrame on BoroUI's surface; Blizzard's states stay.
+-- Entries cast from Blizzard's click handler: no hook, callback, script or field, no method called.
+-- Page frames and an entry's text holder are layout frames: no child, no region.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -38,10 +21,7 @@ local entries = setmetatable({}, { __mode = "k" })  -- entry -> { box = plate, p
 local books = setmetatable({}, { __mode = "k" })    -- book -> plate
 local BOOK_ART = { "TopBar", "BookBGHalved", "BookBGLeft", "BookBGRight", "BookCornerFlipbook", "Bookmark" }
 
--- One spell (SpellBookItemTemplate). Blizzard sets the alpha of the backplate (0.25 at rest, 1
--- under the pointer) and of the texts (faded while not learned) on every update: those stay its
--- own, the backplate becomes the shimmer they drive. Colours and fonts are never set by Blizzard
--- after the frame is built, so once is enough.
+-- One spell: Blizzard's alphas stay its own, the backplate becomes the shimmer; styled once.
 local function spell(f)
     local e = entries[f]
     if not e then

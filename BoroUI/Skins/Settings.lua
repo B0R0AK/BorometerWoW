@@ -1,17 +1,7 @@
 local _, ns = ...
 
--- Blizzard's settings panel in detail (wish 30.11.2026, screenshots): the window goes through
--- Skin.Window (Skins/Windows.lua); this adds what the generic skin does not reach, read from
--- Forever's Blizzard_Settings_Shared:
---   category list   the gold "Options_List_Active" bar and the hover atlas become the gold tint
---                   and the pick wash; the chosen category in accent ink, top categories in text
---                   ink (Blizzard: gold); the section heads lose their painted strip.
---   tabs            "Game" / "AddOns" (MinimalTabTemplate) as Borometer buttons.
---   inner frame     the brown "Options_InnerFrame" border off.
---   option rows     dropdowns and the arrow steppers beside them quiet (Skins/Lists.lua calls
---                   Skin.SettingsRowControls for every row it fills).
--- Blizzard sets the atlases again on every state change; post-hooks on the mixins (the frames are
--- created later and copy the hooked functions) put the look back.
+-- Blizzard's settings panel in detail: category list, tabs, inner frame, option rows.
+-- Blizzard resets the atlases on state changes; post-hooks on the mixins put the look back.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -48,8 +38,7 @@ local rowKids = {}
 function Skin.SettingsRowControls(frame, depth)
     depth = depth or 0
     if depth > 5 or not isWidget(frame) then return end
-    -- The children once into a reused list per depth (select(i, GetChildren()) in the loop asked
-    -- for the whole list once per child; performance review 03.12.2026).
+    -- The children once into a reused list per depth.
     local kids = rowKids[depth]
     if not kids then
         kids = {}
@@ -59,12 +48,11 @@ function Skin.SettingsRowControls(frame, depth)
     for i = 1, count do
         local child = kids[i]
         if isWidget(child) then
-            -- DropdownButton is an intrinsic and reports itself as a Button (tested 01.12.2026).
+            -- DropdownButton is an intrinsic and reports itself as a Button.
             if child:IsObjectType("DropdownButton") or type(child.SetupMenu) == "function" then
                 Skin.Dropdown(child)
             end
-            -- Check boxes and plain buttons ("Reset tutorials") of a row (tested 01.12.2026: they
-            -- kept Blizzard's look).
+            -- Check boxes and plain buttons of a row.
             if child:IsObjectType("CheckButton") and Skin.CheckButton then
                 Skin.CheckButton(child)
             elseif child:IsObjectType("Button") and type(child.SetupMenu) ~= "function"

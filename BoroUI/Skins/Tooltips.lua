@@ -1,22 +1,8 @@
 local _, ns = ...
 
--- Tooltips in BoroUI's look (redesign 02.12.2026, wish: "die Tooltips redesignen"; DESIGN.md,
--- Tooltips: surf-tip gradient, 9 px corners, a floating ring, the gold light edge).
---
--- Tooltips are the touchiest place of the 12.x UI next to the world map: they show secret values
--- in combat, GameTooltip takes part in secure paths, and some tooltips are forbidden to addons.
--- The limits of this file (and Skins/TooltipPlace.lua):
---   * a tooltip is asked IsForbidden() before anything else; a forbidden one is never touched, and
---     NamePlateTooltip, AuraButtonTooltip and PrivateAurasTooltip are left out by identity;
---   * no field in Blizzard's tables, no Mixin, no HookScript, no SetScript, no hook on a method of
---     a single tooltip (the old hook on NineSlice.SetBorderColor is gone: this client never calls
---     it on a tooltip, and it wrote the hook into Blizzard's NineSlice table);
---   * no line text is read, nothing is compared that can be secret;
---   * what BoroUI keeps per tooltip lives in weak tables of this file.
--- The look holds with one global post-hook (SharedTooltip_SetBackdropStyle: Blizzard runs it on
--- load, on every hide and for every data tooltip with a style) for tooltips made later and to put
--- the ring back to neutral; fonts go through Blizzard's three tooltip font objects, never per
--- line; colours of the ring come from Blizzard's TooltipDataProcessor (post call, made for addons).
+-- Tooltips in BoroUI's look.
+-- Limits: IsForbidden() first; no field, Mixin, script or per-tooltip hook in Blizzard's tables.
+-- No line text is read, nothing secret is compared; per-tooltip state lives in weak tables.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -25,9 +11,7 @@ local plain = ns.IsPlain
 local T = {}
 ns.TooltipSkin = T
 
--- edge: off | quiet (quality of an item, class or reaction of a unit on the ring)
--- bar: track (a fine trace inside the plate) | below (under the tooltip, where Blizzard has it) | off
--- anchor: blizzard | mouse | fixed (Skins/TooltipPlace.lua); outline: a key of Look.OUTLINE_LIST or "all"
+-- edge: off | quiet; bar: track | below | off; anchor: blizzard | mouse | fixed; outline: key or "all"
 ns.Config:Register("tooltips", { edge = "quiet", alpha = 0.97, scale = 1, font = true, size = 12, outline = "all",
     bar = "track", anchor = "blizzard", mouseGap = 12, combatHide = false, combatHideObjects = false })
 local function cfg() return ns.Config:Get("tooltips") end
@@ -70,8 +54,7 @@ local function edge(tooltip, r, g, b)
     end
 end
 
--- The unit's health bar (GameTooltipTemplate.StatusBar): look and place only. Blizzard feeds it a
--- secret percentage and colours it itself (HealthBar_OnValueChanged); nothing is read from it.
+-- The unit's health bar: look and place only. Its value is secret; nothing is read from it.
 local BLIZZARD_FILL = "Interface\\TargetingFrame\\UI-TargetingFrame-BarFill"
 local function styleBar(tooltip)
     local bar = tooltip.StatusBar
@@ -105,8 +88,7 @@ local function styleBar(tooltip)
 end
 T.BLIZZARD_FILL = BLIZZARD_FILL
 
--- The label over a comparison tooltip ("Currently Equipped"): Blizzard's atlas goes, a small
--- pitch plate stays. The text is Blizzard's (GameTooltipText, so BoroUI's font).
+-- The label over a comparison tooltip: Blizzard's atlas goes, a small pitch plate stays.
 local function styleHeader(tooltip)
     local h = tooltip.CompareHeader
     if not usable(h) or headers[h] then return end
@@ -121,11 +103,9 @@ local function style(tooltip, _, embedded)
     if not usable(nine) then return end
     local p = plates[tooltip]
     if not p then
-        -- An embedded tooltip (reward inside another tooltip) has no frame of its own; Blizzard
-        -- hides its NineSlice. Nothing to do there.
+        -- An embedded tooltip has no frame of its own: nothing to do.
         if embedded or tooltip.IsEmbedded == true then return end
-        -- Once is enough: Blizzard's style function re-applies the layout and shows the NineSlice
-        -- again, but never sets its alpha (SharedTooltipTemplates.lua, NineSlice.lua).
+        -- Once is enough: Blizzard never sets the NineSlice's alpha.
         nine:SetAlpha(0)
         p = Theme:Plate(tooltip, { radius = Theme.radius.popover, grad = Theme.grad.surfTip, ring = C.hairStrong,
             lit = true, keepRing = true, alpha = cfg().alpha })
@@ -135,14 +115,11 @@ local function style(tooltip, _, embedded)
         return
     end
     edge(tooltip)
-    -- Blizzard styles anew on every hide: what follows an open tooltip ends here
-    -- (Modules/Tooltips/Health.lua sets the callback).
+    -- Blizzard styles anew on every hide: what follows an open tooltip ends here.
     if T.OnReset then T.OnReset(tooltip) end
 end
 
--- Every entry point runs guarded and silent: a tooltip that turns out locked after all must not
--- raise an error on every show (reported 02.12.2026 from Media/Plate.lua). The last failure is
--- kept for /boro diagnosis.
+-- Every entry point runs guarded and silent; the last failure is kept for diagnosis.
 local function safe(fn, ...)
     local ok, err = pcall(fn, ...)
     if not ok then T.lastError = tostring(err) end
@@ -151,9 +128,7 @@ end
 function T.Style(tooltip, blizzardStyle, embedded) return safe(style, tooltip, blizzardStyle, embedded) end
 Skin.StyleTooltip = T.Style  -- other tooltips with a NineSlice (SettingsTooltip, Skins/Settings.lua)
 
--- Fonts: Blizzard's three tooltip font objects carry every line of every tooltip (the lines
--- inherit them, SharedTooltipTemplates.xml). Head a little larger and semibold, never Anton
--- (item and unit names run long; Anton is for numbers and heads on plates).
+-- Fonts: Blizzard's three tooltip font objects carry every line. Never Anton here.
 local FONTS = { { "GameTooltipHeaderText", "bodyBold", 2 }, { "GameTooltipText", "body", 0 },
     { "GameTooltipTextSmall", "body", -2 } }
 local function fonts()
@@ -169,13 +144,11 @@ local function fonts()
 end
 function T.Fonts() return safe(fonts) end
 
--- Tooltips styled at once (the others follow on their first hide through the global hook), and
--- the ones that take BoroUI's scale: only the free-standing ones on UIParent.
+-- Tooltips styled at once, and the ones that take BoroUI's scale.
 local NAMED = { "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefShoppingTooltip1",
     "ItemRefShoppingTooltip2", "EmbeddedItemTooltip", "GameNoHeaderTooltip", "GameSmallHeaderTooltip",
     "BuffFrameTooltip", "LootHistoryExtraTooltip",
-    -- Tooltip-like frames of TooltipBackdropTemplate (a NineSlice, no shared tooltip template, so
-    -- Blizzard's style function never reaches them): friends list, party buffs, group browser.
+    -- Tooltip-like frames Blizzard's style function never reaches.
     "FriendsTooltip", "PartyMemberBuffTooltip", "LFGBrowseSearchEntryTooltip" }
 T.NAMED = NAMED  -- tests
 local SCALED = { GameTooltip = true, ItemRefTooltip = true, ShoppingTooltip1 = true, ShoppingTooltip2 = true,
@@ -210,9 +183,7 @@ function T.Apply()
     return safe(apply)
 end
 
--- Colour of the ring from Blizzard's tooltip data, where it is plain: the item's quality (from
--- uncommon up) or the unit's class (players) or selection colour (everything else). A secret or
--- missing value means the neutral ring.
+-- Ring colour from Blizzard's tooltip data where it is plain; secret or missing: neutral.
 local function itemColor(data)
     local get = C_Item and C_Item.GetItemQualityByID
     local info = plain(data.hyperlink) and data.hyperlink or data.id
@@ -260,9 +231,7 @@ function T.OnData(tooltip, data)
 end
 
 Skin:Register("Tooltips", nil, function()
-    -- The one hook of the look: a post-hook on Blizzard's global style function. It runs for every
-    -- tooltip of the shared template (also ones made later by Blizzard or addons) and on every
-    -- hide, which is where the ring goes back to neutral.
+    -- The one hook of the look: a post-hook on Blizzard's global style function.
     if type(SharedTooltip_SetBackdropStyle) == "function" then
         hooksecurefunc("SharedTooltip_SetBackdropStyle", T.Style)
     end

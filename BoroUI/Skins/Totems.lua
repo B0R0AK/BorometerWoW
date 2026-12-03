@@ -1,25 +1,8 @@
 local _, ns = ...
 
--- Totems in BoroUI's look (wish 02.12.2026: "Totembar auch"). Two of Blizzard's displays:
---   the totem bar   MultiCastActionBarFrame (Blizzard_ActionBar/Shared, loaded for WoW Forever,
---                   Wrath and Cataclysm; Edit Mode's system "Totem Bar"): twelve secure action
---                   buttons on three pages, four slot buttons under them (shown where no totem is
---                   chosen), the buttons that call and recall all totems, and a flyout.
---   placed totems   TotemFrame (Blizzard_UnitFrame/Mainline, also in Forever): buttons from a pool
---                   under the player frame, one per standing totem, with time left and swipe.
--- Both are touchy: the bar's buttons are protected, and a right click on a placed totem ends in
--- DestroyTotem, which must not run tainted. So, like the action bars (Skins/ActionButton.lua): no
--- field in Blizzard's tables, no hooksecurefunc, no HookScript, no SetScript, none of Blizzard's
--- Lua methods called. Only widget calls on the buttons' own regions and BoroUI's textures.
--- The totem bar's buttons become BoroUI's action button tiles (edge, cropped symbol, washes,
--- texts from the action bar settings); the coloured frame art of the four elements goes, the
--- element's rune in an empty slot stays. Out of combat only (ns.Combat:Defer).
--- A placed totem becomes a square tile: the round frame and mask go, the symbol is cropped, the
--- swipe covers the square, the time left stands in Anton. Blizzard keeps colouring the time
--- (yellow, white for the last seconds) and filling symbol and swipe. TotemFrame is a layout frame
--- (HorizontalLayoutFrame): it gets no child, the tile lies in each button.
--- Blizzard's updates are followed by the events that cause them, one frame later. Size, place and
--- the flyout stay Blizzard's.
+-- Totems: the totem bar (MultiCastActionBarFrame) and placed totems (TotemFrame).
+-- Taint: no field, hook or script, no Blizzard method called; a right click ends in DestroyTotem.
+-- The bar's buttons are protected: out of combat only (ns.Combat:Defer).
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -150,8 +133,7 @@ local function later()
     C_Timer.After(0, pass)
 end
 
--- A totem was placed or ran out: only the placed totems change, the bar's buttons stay as they are
--- (performance review 03.12.2026: the whole bar was styled again on every totem).
+-- A totem was placed or ran out: only the placed totems are dressed again.
 local pendingPlaced = false
 local function passPlaced()
     pendingPlaced = false

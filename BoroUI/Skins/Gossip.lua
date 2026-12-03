@@ -1,18 +1,7 @@
 local _, ns = ...
 
--- The gossip window (Blizzard_UIPanels_Game/Mainline/GossipFrame.xml with
--- Shared/GossipFrameShared.lua; WoW Forever uses the mainline window): BoroUI's card with a title
--- band, the options and quests as rows with Blizzard's symbol and a soft wash under the pointer,
--- the scroll bar and the "Goodbye" button as BoroUI controls.
--- The text: GossipFrame is a UIThemeContainerFrame; Blizzard colours the greeting and every
--- option itself, light with the setting "Dunkel mit heller Schrift" (CVar QuestTextContrast = 4,
--- Skins/Look.lua), dark on parchment without it. With the dark setting Blizzard's dark background
--- atlas goes and the card carries the text; without it Blizzard's parchment stays under its dark
--- text. Fonts come from Blizzard's quest font objects (Skin.ApplyQuestFonts).
--- The quest window's greeting page (QuestFrameGreetingPanel) is another frame with its own rows
--- and keeps the generic window skin.
--- No hook, no script and no field on Blizzard's frames (see Skins/Panels.lua); choosing an option
--- stays the row's own OnClick.
+-- The gossip window: card, title band, rows with a wash, BoroUI controls.
+-- No hook, no script and no field on Blizzard's frames.
 local Skin = ns.Skin
 local isWidget = Skin.IsWidget
 local Parts = ns.EditModeSkin.Parts
@@ -24,8 +13,7 @@ ns.GossipSkin = GS
 
 local rows = setmetatable({}, { __mode = "k" })
 
--- GossipTitleButtonTemplate (option, available quest, active quest): the quest highlight strip
--- becomes the wash. The greeting text and the spacers have no highlight and stay as they are.
+-- A gossip row: the quest highlight strip becomes the wash.
 local function row(f)
     if not isWidget(f) or rows[f] then return end
     if not isWidget(f.Icon) or type(f.GetHighlightTexture) ~= "function" then return end

@@ -1,19 +1,7 @@
 local _, ns = ...
 
--- Shared pieces of the hookless window skins for merchant, trainer, loot, loot rolls, gossip and
--- talents (Skins/Merchant.lua, Trainer.lua, Loot.lua, LootRoll.lua, Gossip.lua, Talents.lua).
--- The rules are those of the character window (Skins/Character.lua): nothing is written into the
--- Lua tables of Blizzard's frames (no field, no Mixin, no hooksecurefunc, no SetScript, no
--- HookScript), Blizzard's regions only get widget calls for the look, protected frames are left
--- alone in combat. Buying, training, looting, rolling, the choice in a conversation and applying
--- talents stay Blizzard's scripts; none is replaced.
---   Watcher   a window's signals instead of hooks: BoroUI's own child frame tells when Blizzard
---             shows and hides the window; while it is open the window's events and every mouse
---             press and release paint once, one frame later. Closed, nothing listens.
---   Tab       PanelTabButtonTemplate and TabSystemButtonTemplate without a hook: the choice is
---             read from Blizzard's own "active" art, the inks are the button's font objects.
---   Rows      rows of a ScrollBox: those that exist now, and through the ScrollBox's own callback
---             registry (ScrollUtil.AddInitializedFrameCallback) those that come while scrolling.
+-- Shared pieces of the hookless window skins: Watcher, Tab, Rows and small parts.
+-- Taint: no field, Mixin, hook or script on Blizzard's frames; protected frames wait in combat.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -74,9 +62,7 @@ function PS.Watcher(label, paint, events)
     return w
 end
 
--- Font objects with the face and size of one of Blizzard's (so a text keeps its width) in one of
--- BoroUI's inks. For tabs whose text carries inline art at its end (the dual spec tabs: a check
--- mark or a lock), which a wider face would cut off.
+-- Font objects with the face and size of one of Blizzard's, in one of BoroUI's inks.
 local copies = {}
 local function fontCopy(base, ink)
     local key = base .. ":" .. ink
@@ -94,13 +80,9 @@ PS.FontCopy = fontCopy
 local TAB_ART = { "Left", "Right", "Middle", "LeftActive", "RightActive", "MiddleActive", "LeftHighlight",
     "RightHighlight", "LeftDisabled", "RightDisabled", "MiddleDisabled" }
 
--- One tab. `metrics`: name of the Blizzard font object whose face and size the text keeps.
--- The font objects are set on every paint: Blizzard's SetTabSelected puts its own back.
--- `shape` (optional): { top, bottom, side } px taken off the tab's box for the plate, and
--- rest = true for a quiet plate under the tabs that are not chosen. For tabs whose text Blizzard
--- sets off the middle (the dual spec switch: 4 px down, a tab hanging on the border below it):
--- the plate sits around the text, and every tab reads as a box (tested 02.12.2026: the chosen
--- plate stood above its text, the other tab was loose text beside it).
+-- One tab. `metrics`: Blizzard font object whose face and size the text keeps.
+-- `shape` (optional): { top, bottom, side } px off the plate, rest = true for a plate at rest.
+-- Font objects are set on every paint: Blizzard puts its own back.
 function PS.Tab(tab, metrics, shape)
     if not isWidget(tab) or not CS.Free(tab) then return end
     local t = tabs[tab]
@@ -156,8 +138,7 @@ function PS.Tabs(list, metrics, shape)
     for _, tab in ipairs(list) do PS.Tab(tab, metrics, shape) end
 end
 
--- A square symbol button (repair, sell junk; reset and undo in the talent window): Blizzard's slot
--- art goes, its symbol stays on a dark box; the pointer shows as the button's own highlight.
+-- A square symbol button: slot art goes, the symbol stays on a dark box.
 function PS.IconButton(b)
     if not CS.Free(b) or not PS.Once(b) then return end
     local keep = {}
@@ -171,9 +152,7 @@ function PS.IconButton(b)
     Theme:Plate(b, { radius = R.control, fill = C.pitch, ring = C.hairStrong, inset = -1, keepRing = true })
 end
 
--- The rows of a ScrollBox: `each(row)` for those that exist and for every row Blizzard fills later.
--- The guarded call per box is made once and kept (it was a new closure with a new label string
--- on every paint; performance review 03.12.2026).
+-- The rows of a ScrollBox: `each(row)` for those that exist and those filled later.
 local rowFns = setmetatable({}, { __mode = "k" })  -- ScrollBox -> { each, fn }
 function PS.Rows(box, each, label)
     if not isWidget(box) then return end
@@ -208,9 +187,7 @@ function PS.Head(owner, fs)
     if isWidget(owner) and PS.Once(fs) then Theme:Hairline(owner, owner, "bottom", C.hairStrong) end
 end
 
--- The amount of a money frame in gold (a number). Blizzard switches the font object of the three
--- coin buttons between white and red (SetMoneyFrameColor: red = more than the player has); only
--- the white one is replaced, by a copy with the same face and size, so widths stay.
+-- A money frame's amount in gold; only the white font object is replaced (red stays).
 local COINS = { "GoldButton", "SilverButton", "CopperButton" }
 function PS.GoldNumber(frame)
     if not isWidget(frame) or (type(frame.IsForbidden) == "function" and frame:IsForbidden()) then return end

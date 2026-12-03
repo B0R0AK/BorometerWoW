@@ -1,19 +1,7 @@
 local _, ns = ...
 
--- Details' options window in BoroUI's look (wish 01.12.2026: "Details skinnen", with screenshots of
--- its options panel). Read from Details' public source (core/plugins.lua, frames/
--- window_options2.lua, Libs/DF/rounded_panel.lua; nothing copied, "All rights reserved"):
---   DetailsPluginContainerWindow          the window that holds the options (and plugins)
---   DetailsPluginContainerWindowMenuFrame the "Tools" bar on its left
---   DetailsOptionsWindow                  the options panel inside it
--- The two panels are DetailsFramework rounded panels: their colour comes through frame:SetColor
--- (Details passes its frame_background_color); a post-hook turns it into BoroUI's card brown.
--- Buttons, fields and boxes inside are DetailsFramework widgets with backdrops; their colours come
--- through SetBackdropColor / SetBackdropBorderColor, also on hover. A post-hook maps every grey
--- Details sets to BoroUI's warm metal of the same brightness (dark grey -> comb2, lighter grey on
--- hover -> a lifted brown), and borders to BoroUI's hairline. Details keeps its own logic; only
--- the colours change. The sections are built when they are first opened, so while the window is
--- open a light walk (once a second, ns.Scheduler) picks up new widgets.
+-- Details' options window in BoroUI's look: post-hooks map its greys to BoroUI's colours.
+-- A light walk once a second picks up widgets built later, only while the window is open.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -21,9 +9,7 @@ local isWidget = Skin.IsWidget
 
 ns.DetailsOptionsSkin = {}
 local busy = false
--- Details' buttons lay a white tint (alpha 0.5) over a grey tooltip texture, its boxes use dark
--- greys: the tint scales from BoroUI's comb2 (black) to a warm brass (white), which over the grey
--- texture reads as BoroUI's lifted brown.
+-- Tint range for Details' buttons: from comb2 (black) to a warm brass (white).
 local HI = { 0.62, 0.45, 0.25 }
 
 -- Grey (any brightness) -> warm metal of the same weight.
@@ -46,8 +32,7 @@ end
 local function onBorder(f, r, g, b, a)
     if busy or type(r) ~= "number" then return end
     busy = true
-    -- Keep Details' own emphasis (a bright border marks a selection): bright becomes gold; the
-    -- rest the dark ridge of BoroUI's slots (a light hairline read as a grey frame).
+    -- A bright border (selection) becomes gold, the rest the dark ridge.
     if (r + g + b) / 3 > 0.7 then
         f:SetBackdropBorderColor(C.gold[1], C.gold[2], C.gold[3], a or 1)
     else
@@ -82,9 +67,7 @@ local function skinWidget(f)
     end
 end
 
--- Labels: Details writes many in its yellow (227, 186, 4), BoroUI keeps gold for selection and
--- numbers (Glut rule): yellows become the text ink, also when Details sets them again. The face
--- becomes BoroUI's text face at Details' size.
+-- Details' yellow labels become the text ink, in BoroUI's face at Details' size.
 local function isYellow(r, g, b) return type(r) == "number" and r > 0.75 and g > 0.55 and b < 0.35 end
 local function onTextColor(fs, r, g, b, a)
     if busy or not isYellow(r, g, b) then return end
@@ -105,10 +88,7 @@ local function skinText(fs)
     if ok2 then onTextColor(fs, r, g, b, a) end
 end
 
--- The preview of a Details window inside the options shows Details as it is: left alone.
--- (Only by name: the options panel itself carries an `instance` field, tested 01.12.2026 - the
--- first version took that as "preview" and left the whole panel out.)
--- The verdict per frame is kept: a frame's name does not change.
+-- The preview of a Details window stays as it is; found by name, verdict kept per frame.
 local preview = setmetatable({}, { __mode = "k" })
 local function isPreview(f)
     local known = preview[f]
@@ -122,9 +102,7 @@ local function isPreview(f)
     return is
 end
 
--- The walk runs once a second while the options are open, over the whole tree: regions and
--- children go into one reused list per depth (Skin.Collect), no table and no closure per frame
--- (performance review 03.12.2026).
+-- The walk over the whole tree, with one reused list per depth.
 local regionLists, childLists = {}, {}
 local function listAt(lists, depth)
     local t = lists[depth]
@@ -190,7 +168,7 @@ local function attach()
     local container = _G.DetailsPluginContainerWindow
     if not isWidget(container) or done.container == container then return isWidget(container) end
     done.container = container
-    -- Over the game's frames (tested 01.12.2026: unit frames lay over the options window).
+    -- Over the game's frames.
     container:SetFrameStrata("DIALOG")
     container:HookScript("OnShow", function()
         ns.Debug.Guard("Skin:DetailsOptions", skinAll)
@@ -207,9 +185,7 @@ end
 
 ns.DetailsOptionsSkin.Warm, ns.DetailsOptionsSkin.SkinAll = warm, skinAll  -- tests
 
--- Details builds the container at its start (startup.lua, one frame after PLAYER_LOGIN), before the
--- options can open; the skin attaches to it then. No hook on Details' own functions (until
--- 02.12.2026 a post-hook on Details.OpenOptionsWindow did this).
+-- Attaches to the container Details builds at its start; no hook on Details' functions.
 Skin:Register("DetailsOptions", "Details", function()
     if attach() then return end
     local function later() if not attach() and C_Timer and C_Timer.After then C_Timer.After(2, attach) end end

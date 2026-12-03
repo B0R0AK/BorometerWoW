@@ -1,12 +1,7 @@
 local _, ns = ...
 
--- Quest tracker (Blizzard_ObjectiveTracker, Forever 1.60.1). Reworked 30.11.2026 (wish: a nicer
--- tracker): heads without Blizzard's bar art (Anton, a fine rule under the module heads), quiet
--- "–" / "+" glyphs instead of the collapse buttons, Borometer's type on titles and lines, and an
--- optional dark glass under each module so the text reads over bright ground. Blizzard's
--- colours stay: yellow, grey and green tell difficulty and completion.
--- Only setters and post-hooks; the tracker's quest item buttons are secure, nothing here touches
--- them or Blizzard's tables (writing OBJECTIVE_TRACKER_COLOR would taint the tracker).
+-- Quest tracker: heads without bar art, quiet collapse glyphs, BoroUI's type, optional glass.
+-- Taint: only setters and post-hooks; never write OBJECTIVE_TRACKER_COLOR or touch item buttons.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -21,8 +16,7 @@ local function cfg() return ns.Config:Get("tracker") end
 
 local heads = {}   -- header -> { glyph }
 
--- Blizzard's head art: a bar atlas under the text, and glow/shine textures its animation fades in.
--- The bar texture is emptied (an alpha would come back with the animation), the effects hidden.
+-- Blizzard's head art: the bar texture is emptied (alpha would come back), the effects hidden.
 local function clearArt(tex)
     if not Skin.IsWidget(tex) then return end
     tex:SetTexture(nil)
@@ -88,9 +82,7 @@ local function styleModule(module)
     end
 end
 
--- Quest titles use ObjectiveTrackerHeaderFont, objective lines ObjectiveTrackerLineFont. Blizzard
--- points both at a new ObjectiveTrackerFontNN family when the Edit Mode text size changes, so the
--- face is re-applied after every SetTextSize.
+-- Blizzard swaps the font family on an Edit Mode text size change: re-apply after SetTextSize.
 local function styleFonts()
     local o = cfg()
     local line, head = ObjectiveTrackerLineFont, ObjectiveTrackerHeaderFont
@@ -108,8 +100,7 @@ local function styleFonts()
     end
 end
 
--- The glass: a dark rounded plate under each module (Quests, Achievements …); a module's frame
--- has the height of its content, the tracker frame itself has Edit Mode's fixed height.
+-- The glass: a dark rounded plate under each module.
 local glasses = {}  -- module -> plate
 moduleGlass = function(module)
     if not Skin.IsWidget(module) or glasses[module] then return end
@@ -133,8 +124,7 @@ function Skin.ApplyTracker()
     for header, h in pairs(heads) do applyHeader(header, h) end
     styleFonts()
     applyGlass()
-    -- No call into Blizzard's layout from here: the tracker holds secure quest item buttons, a
-    -- refresh run by addon code could block them in combat. Font objects update their strings.
+    -- No call into Blizzard's layout: it could block the secure quest item buttons in combat.
 end
 
 Skin:Register("ObjectiveTracker", "Blizzard_ObjectiveTracker", function()

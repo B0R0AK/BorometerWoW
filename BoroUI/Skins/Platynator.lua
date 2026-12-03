@@ -1,26 +1,8 @@
 local _, ns = ...
 
--- The settings windows of plusmouse's addons Platynator, Coolinator and Chattynator.
--- Platynator is a nameplate addon. BoroUI does not touch its nameplates: plates are protected or
--- forbidden in combat and carry secret values, and Platynator's looks are its own. Only the
--- settings window gets BoroUI's picture.
--- Read from Platynator 506 and Chattynator 235 (structure only, nothing taken over):
---   * the window is <Addon>CustomiseDialog<theme>, a ButtonFrameTemplate on UIParent, built on its
---     first open (Chattynator also: ChattynatorCustomiseTabDialog<theme> for one tab's filters);
---   * the addons have a skin system inside, but its listeners are private; the public tables
---     offer Platynator.API.ImportString(text, name) (imports a design or a profile in Platynator's
---     own data format into the player's settings and switches to it) and
---     Platynator.API.SetUnitTextOverride. Neither is a way to skin a window.
--- BoroUI ships no nameplate design through ImportString: a design is data in Platynator's format
--- built from Platynator's own pieces, it would be written into the player's Platynator settings,
--- and nothing of Platynator's design data may be taken over (the owner's rule).
--- With the addon's theme "Blizzard" the window becomes a BoroUI window; under another theme the
--- name differs and BoroUI stays out.
--- Redesigned 02.12.2026 without hooks on the windows: BoroUI's card under them, the controls by
--- structure (Skins/Walk.lua), repainted one frame after mouse presses while the window is open
--- (later tabs are built on their first show). The one hook left is not on these windows: finding
--- a window that does not exist yet is Skin.Await's job (mouse release, key change, and the chat
--- edit box closing after a slash command such as /platy).
+-- The settings windows of Platynator, Coolinator and Chattynator as BoroUI windows.
+-- Nameplates and the addons' design data are never touched or taken over.
+-- Only with the addon's theme "Blizzard"; no hooks on the windows.
 local Skin = ns.Skin
 local Parts = ns.EditModeSkin.Parts
 local CS = ns.CharacterSkin

@@ -1,12 +1,7 @@
 local _, ns = ...
 
--- Shared pieces of the profession skins (Skins/Professions.lua for the window, the side tabs and
--- the overview page, Skins/ProfessionsCrafting.lua for the crafting page): the rank bar, the
--- spell buttons, "unlearn" and the rule under a head.
--- Hookless like Skins/Panels.lua: nothing is written into the Lua tables of Blizzard's frames, no
--- hooksecurefunc, no HookScript, no SetScript; their regions only get widget calls for the look.
--- The spell buttons are protected (SecureFrameTemplate): only their regions are touched, the
--- buttons themselves are never anchored, sized, shown or hidden.
+-- Shared pieces of the profession skins: rank bar, spell buttons, "unlearn", head rule.
+-- Hookless; the protected spell buttons only get region calls.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -33,8 +28,7 @@ local function code(c, text)
     return ("|cff%02x%02x%02x%s|r"):format(c[1] * 255 + 0.5, c[2] * 255 + 0.5, c[3] * 255 + 0.5, text)
 end
 
--- "Blacksmithing 76/150" or "Fishing 76 (+10)/150", perhaps with a coloured note behind it (the
--- trial cap): name, number, note, and the share the number stands for.
+-- Splits "Blacksmithing 76/150" (also "76 (+10)/150" and a note): name, number, note, share.
 function PP.SplitRank(text)
     if type(text) ~= "string" or text == "" then return nil end
     local name, number, note = text:match("^(.-)%s*(%d+[%d%s%(%)%+]*/%s*%d+)(.*)$")
@@ -44,12 +38,7 @@ function PP.SplitRank(text)
     return name, number, note, share
 end
 
--- The rank bar (ProfessionsRankBarTemplate): not a StatusBar but a flame flipbook under a mask,
--- with the text on a frame of a fixed level 5. On the pages of the profession window (level 100)
--- that text frame lies under the bar's own art, so the fill's edge covered the text (screenshot
--- 02.12.2026). BoroUI's track is an own child frame above the art: a dark lane, a quiet bronze
--- fill and the text over it, the number in gold. Blizzard's art and text stay where they are,
--- invisible; the share is read from Blizzard's bar (its `ratio`) or from its text.
+-- The rank bar: BoroUI's own track above Blizzard's invisible art, the number in gold.
 local TRACK_H = 16
 function PP.RankBar(bar)
     if not usable(bar) then return end
@@ -94,9 +83,7 @@ function PP.RankBar(bar)
 end
 function PP.BarOf(bar) return bars[bar] end  -- tests
 
--- A spell button of the overview (ProfessionButtonTemplate, protected): the slot frames go, the
--- symbol sits in one dark box, the pointer shows as the button's own highlight. Blizzard sets the
--- name's colour on every update; the inks come back with every paint.
+-- A spell button of the overview (protected): slot frames go, the symbol sits in a dark box.
 function PP.SpellButton(b)
     if not usable(b) then return end
     if not boxes[b] then
@@ -113,8 +100,7 @@ function PP.SpellButton(b)
 end
 function PP.BoxOf(b) return boxes[b] end  -- tests
 
--- "Unlearn": Blizzard's red cross becomes a quiet "×" in ash; under the pointer a second glyph in
--- the HIGHLIGHT layer warns (the client shows that layer itself, no script).
+-- "Unlearn": a quiet "×"; a second glyph in the HIGHLIGHT layer warns under the pointer.
 function PP.Unlearn(b)
     if not usable(b) or marks[b] then return end
     Skin.Hide(b.Icon)

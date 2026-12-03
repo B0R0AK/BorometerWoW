@@ -1,25 +1,8 @@
 local _, ns = ...
 
--- Micro menu (Blizzard_MicroMenu; WoW Forever: MicroMenu, a GridLayoutFrame, inside
--- MicroMenuContainer, an Edit Mode system). Its place and scale are the BoroUI frame around the
--- container (Modules/Holders: key "micromenu").
--- Redesigned 02.12.2026. The buttons are protected and belong to an Edit Mode system, so, like the
--- hookless window skins (Skins/Panels.lua): no field in any of Blizzard's tables, no
--- hooksecurefunc, no HookScript, no SetScript; the buttons only get regions (plates) and region
--- calls on Blizzard's own state textures. Nothing is anchored, sized, shown or hidden on a
--- protected frame. The states come from the client itself:
---   rest      Blizzard's "-Up" atlas, desaturated in soft ink (quiet, readable on the plate)
---   pointer   Blizzard hides the normal texture and shows its "-Mouseover" atlas as the highlight:
---             the symbol lights up in full colour, untouched
---   pressed and open window   Blizzard locks the button in PUSHED: its "-Down" atlas, tinted gold
---             (Glut rule: gold marks the active choice)
---   disabled  the "-Disabled" atlas in ash
--- Atlases are set again on every state change; desaturation and vertex colour stay.
--- Alerts stay Blizzard's and visible: FlashBorder and FlashContent (talents, collections),
--- NotificationOverlay, the performance bar of the main menu button, the portrait and the guild
--- emblem are not touched.
--- Styles (Leisten > Mikromenü): "buttons" tiles in a common bar, "bar" the bar alone, "icons"
--- neither. Optionally the menu shows only while the pointer is over it.
+-- Micro menu: plates and tints on Blizzard's own state textures, an optional common bar.
+-- Protected buttons: no field, hook or script; nothing anchored, sized, shown or hidden.
+-- Alerts stay Blizzard's.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -53,8 +36,7 @@ local function styleButton(b)
     tiles[b] = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, lit = true, inset = 1, base = 3 })
 end
 
--- The common bar: BoroUI's own frame in the menu (a child without layoutIndex is not laid out by
--- the grid), so it follows the menu's place, scale, alpha and visibility by itself.
+-- The common bar: BoroUI's own frame in the menu, not laid out by the grid.
 local function makeStrip(menu)
     if strip then return end
     strip = CreateFrame("Frame", nil, menu)
@@ -69,9 +51,7 @@ end
 local function fadeStep()
     local box = _G.BorometerHolder_micromenu or MicroMenuContainer
     if not isWidget(box) then return end
-    -- The frame's own IsMouseOver: the global MouseIsOver is gone in 12.x (tested 01.12.2026).
-    -- Written only when it changes; the box's own alpha is read, so a value set from elsewhere
-    -- is corrected as before.
+    -- The frame's own IsMouseOver (the global MouseIsOver is gone in 12.x); written only on a change.
     local want = box:IsMouseOver(6, -6, -6, 6) and 1 or 0
     if type(box.GetAlpha) ~= "function" or box:GetAlpha() ~= want then box:SetAlpha(want) end
 end

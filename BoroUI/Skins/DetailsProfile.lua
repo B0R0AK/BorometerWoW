@@ -1,23 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- The Details! profile "BoroUI" as a ready template (wish 02.12.2026: a player's own Details profile
--- "als Vorlage in BoroUI aufnehmen"). Data: Skins/DetailsProfileData.lua, generated from the cleaned
--- tools/details-profile.json (settings only: two windows with the BoroUI skin and their place, number
--- format, update speed, segments). Read from Details' public source (functions/profiles.lua; nothing
--- copied, "All rights reserved"):
---   Details:GetProfile(name, false)          the profile or false
---   Details:CreateProfile(name)              a new profile from Details' defaults (false if it exists)
---   Details:SetProfileCProp(name, key, v)    sets one key of a profile (tables are copied)
---   Details:GetCurrentProfileName()          the active profile
---   Details:ApplyProfile(name, noSave)       switches to it: saves the active profile first (unless
---                                            noSave), builds the windows from profile.instances and
---                                            puts them at their saved place (profile_save_pos)
--- Why not Details:ImportProfile with an export text: it always switches, writes the export's
--- account and character data (playerData, globaData) into Details, resets Mythic+ and segment
--- settings account-wide and renames silently on a clash ("BoroUI2"). The profile API touches only
--- the one profile. No SavedVariables of Details are written directly, nothing runs without a click
--- or in combat, an existing "BoroUI" is filled anew only after the player said so (the button asks).
+-- The Details! profile "BoroUI" as a template, through Details' profile API only.
+-- Nothing runs without a click or in combat; no SavedVariables of Details are written directly.
 local P = {}
 ns.DetailsProfile = P
 P.NAME = "BoroUI"
@@ -39,19 +24,14 @@ function P.Exists()
     return ok and type(prof) == "table"
 end
 
--- The template's windows: the owner's own look as exported (row height 30, no symbols, clear
--- ground), which since 02.12.2026 is also the skin's look (Skins/Details.lua, D.Template). The skin's
--- values (instance_cprops) only fill keys the template does not carry, two levels deep like Details'
--- own merge (frames/window_main.lua ChangeSkin); a ground the player set on the options page does
--- not go into the profile: the profile is the standard.
+-- The template's windows; the skin's values only fill keys the template leaves open.
 function P.Windows()
     local data = ns.DetailsProfileData
     local skin = ns.DetailsSkin and ns.DetailsSkin.SkinTable and ns.DetailsSkin.SkinTable()
     local cprops = skin and skin.instance_cprops or {}
     local out = {}
     for i, w in ipairs(data.instances) do
-        -- The skin's values only fill what the template leaves open: the template is the owner's
-        -- own look (row height 30, no symbols, clear ground; his word 02.12.2026) and wins.
+        -- The template wins over the skin's values.
         local win = copy(w)
         for k, v in pairs(cprops) do
             if type(v) == "table" then
@@ -69,8 +49,8 @@ function P.Windows()
     return out
 end
 
--- Creates (or, with overwrite, fills anew) the profile "BoroUI" and switches Details to it. Only
--- from the button's second click. Returns "ok", "exists" (not overwritten), "combat" or "missing".
+-- Creates (or, with overwrite, refills) the profile and switches to it.
+-- Returns "ok", "exists", "combat" or "missing".
 function P.Create(overwrite)
     local d = api()
     if not d then
@@ -99,8 +79,7 @@ function P.Create(overwrite)
     d:SetProfileCProp(name, "instances", P.Windows())
     -- The skin must be in Details' list before the windows are built, or Details falls back to its own.
     if ns.DetailsSkin then ns.DetailsSkin.Install() end
-    -- Switching saves the active profile first, except when it is "BoroUI" itself: that save would
-    -- write the old windows over the template just set.
+    -- Switching saves the active profile first, except "BoroUI" itself (it would overwrite the template).
     local current = type(d.GetCurrentProfileName) == "function" and d:GetCurrentProfileName() or nil
     d:ApplyProfile(name, current == name)
     if ns.DetailsSkin then ns.Config:Get("detailsskin").version = ns.DetailsSkin.VERSION end

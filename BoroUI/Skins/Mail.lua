@@ -1,16 +1,7 @@
 local _, ns = ...
 
--- The mailbox (Blizzard_MailFrame/MailFrame.xml, MailFrame.lua; WoW Forever loads the mainline
--- window): MailFrame with the tabs inbox and send mail, here the window, the inbox and the pieces
--- the three mail files share. Send mail is Skins/MailSend.lua, the opened letter (OpenMailFrame)
--- Skins/MailOpen.lua.
--- No hook, no script and no field on Blizzard's frames (see Skins/Panels.lua). Opening, taking,
--- returning, deleting and sending mail stay Blizzard's scripts; BoroUI adds no function.
---   inbox   MailItem1..7 are plain frames; only the 37 px button in each opens the letter. Rows
---           without the border art, the symbol in a dark box (Blizzard's quality border, the
---           C.O.D. mark and the count stay), read and unread told apart as Blizzard does (it
---           desaturates the symbol of a read letter; that state is read, never written), the
---           open letter with the gold tint. The time left keeps Blizzard's colour codes.
+-- The mailbox: the window, the inbox and the pieces the three mail files share.
+-- No hook, no script and no field on Blizzard's frames.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -41,8 +32,7 @@ local function usable(f)
 end
 ML.Usable = usable
 
--- Dark surface with light text, or Blizzard's stationery under its dark ink: the setting "Dunkel
--- mit heller Schrift" of the page "Fenster" (skinLook.questDark), as for quest and gossip texts.
+-- Dark surface with light text, or Blizzard's stationery (setting skinLook.questDark).
 function ML.Dark()
     local look = ns.Config:Get("skinLook")
     return not look or look.questDark ~= false
@@ -63,10 +53,7 @@ local function wash(tex, color, alpha)
     tex:SetBlendMode("BLEND")
 end
 
--- A button that carries a symbol (the letter of an inbox row, an attachment to send): the slot
--- art goes, a dark box stays. The symbol itself, Blizzard's quality border and overlays, count
--- and texts are kept. `keep`: further textures by name. The normal texture of an attachment to
--- send is its symbol and comes with the first item, so it is cropped on every paint.
+-- A button with a symbol: slot art goes, a dark box stays. `keep`: further textures by name.
 function ML.Slot(b, keep)
     if not usable(b) then return end
     if not slots[b] then
@@ -101,9 +88,7 @@ function ML.ItemSlot(b)
     if PS.Once(b) and type(b.GetHighlightTexture) == "function" then Parts.Wash(b:GetHighlightTexture(), 0) end
 end
 
--- An edit box as a BoroUI field: Blizzard's border pieces go (they are named textures of the box,
--- not keyed), the label beside it reads dim. The plate sits where Blizzard's border sat: a little
--- wider than the box, so the text does not touch the edge. `keep`: textures that stay (the coin).
+-- An edit box as a BoroUI field: border pieces go, the label reads dim. `keep`: textures that stay.
 function ML.Field(box, keep)
     if not usable(box) then return end
     if not fields[box] then
@@ -124,9 +109,7 @@ function ML.Field(box, keep)
 end
 function ML.FieldOf(box) return fields[box] end  -- tests
 
--- The well under a text area: a plate on BoroUI's card (never a region of Blizzard's scroll
--- frame), which follows the scroll frame's size. Blizzard sets the stationery again for every
--- letter; alpha survives SetTexture. `on` false: Blizzard's stationery shows, no well.
+-- The well under a text area, a plate on BoroUI's card. `on` false: Blizzard's stationery shows.
 function ML.Well(win, scroll, stationery, on)
     local o = CS.Card(win)
     if not o or not usable(scroll) then return end
@@ -146,8 +129,7 @@ function ML.Well(win, scroll, stationery, on)
 end
 function ML.WellOf(scroll) return wells[scroll] end  -- tests
 
--- One row of the inbox. Blizzard colours sender and subject on every update (gold and white for
--- an unread letter, grey for a read one); BoroUI's inks keep that difference without gold.
+-- One row of the inbox; read and unread stay told apart, without gold.
 local function row(i)
     local name = "MailItem" .. i
     local f = global(name)

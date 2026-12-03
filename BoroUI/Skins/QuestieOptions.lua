@@ -1,36 +1,8 @@
 local _, ns = ...
 
--- Questie's own settings window (wish 02.12.2026, with a frame stack of QuestieStandaloneSettings).
--- Read from Questie 12.16.0 (Modules/Options/QuestieOptionsWindow.lua, QuestieOptionsEngine.lua,
--- QuestieOptionsControls.lua, QuestieOptionsLayout.lua; structure and names only, nothing taken
--- over; Questie's licence: "all rights reserved" when in doubt, newer parts GPLv3):
---   * No AceGUI and no AceConfig: Questie draws the window with an engine of its own from
---     Blizzard's templates. The window is a PortraitFrameTemplate on UIParent, built on its first
---     open (QuestieOptionsEngine:ShowFrame). Its fields: .canvasContainer (one canvas per tab,
---     QuestieOptionsTab_Popup_<key>) and .searchBox (SearchBoxTemplate).
---   * The tabs outside the right edge are frames of Questie with .Background, .Icon, .Mask,
---     .Selected (shown on the chosen one), .Highlight and .button; the one outside the left edge
---     (it opens "My Journey") has no .Selected.
---   * A canvas is built the first time it is shown, spread over several frames, and never again.
---     It keeps its rows in .controls; a row has .itemData.type, .titleFrame, .descriptionFrame,
---     .widget and, by type, .containerFrame, .valueDisplay, .okBtn.
---   * Questie has no skin or theme interface. On every refresh (after each click in the window,
---     and from timers) it colours the texts of every row again (gold or white, grey while a row
---     cannot be used) and sets desaturation and vertex colour on every texture of dropdowns,
---     text boxes and group boxes.
--- What BoroUI does, without a hook, a field or a script on Questie's frames:
---   * the window as a BoroUI card with title band (the portrait goes: it was made for the round
---     ring that reaches over the window's corner, and the title names the addon), the tabs as a
---     rail with gold on the chosen one only, Questie's icons kept;
---   * rows by their type: labels in text ink instead of gold (rows that cannot be used stay
---     dim), heads in Anton, group boxes as wells, check boxes, radio buttons, sliders, dropdowns,
---     text boxes and buttons in BoroUI's picture, the scroll bar slim.
--- Plates never go on a frame whose textures Questie colours again: they lie on a frame of
--- BoroUI's under it. Which state a text has is read from the colour Questie gave it.
--- Painted one frame after mouse presses and, while the window is open, four times a second when
--- something changed (a tab still being built, another tab by search, a refresh without a click).
--- Closed, nothing runs. Left to Questie: the colour swatches, menus of the dropdowns, tooltips,
--- the same pages inside Blizzard's settings panel, map pins. The Journey window: QuestieJourney.lua.
+-- Questie's own settings window: card, tab rail and rows by their type.
+-- No hook, field or script on Questie's frames; plates lie on BoroUI's own frames under them.
+-- Painted after mouse presses and four times a second while open, when something changed.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -63,8 +35,7 @@ local function get(obj, method)
     return usable(r) and r or nil
 end
 
--- The colour Questie gave a text tells its state: "gold" (a label that can be used), "white"
--- (a description or a value), "grey" (the row cannot be used). nil: BoroUI's ink stands.
+-- The colour Questie gave a text tells its state: "gold", "white", "grey" or nil.
 local function tone(fs)
     if type(fs.GetTextColor) ~= "function" then return end
     local r, g, b = fs:GetTextColor()
@@ -151,8 +122,7 @@ function rows.slider(c, w)
     if once(w) then
         Skin.Slider(w)
         hide(w, { "TrackLeft", "TrackMiddle", "TrackRight" })
-        -- Questie sets the thumb's desaturation on every refresh; a flat thumb has no colour to
-        -- come back.
+        -- Questie sets the thumb's desaturation on every refresh; a flat thumb is immune.
         local thumb = get(w, "GetThumbTexture")
         if thumb then
             thumb:SetTexture(Theme.bar)
@@ -212,8 +182,7 @@ function rows.container(c)
     ink(c.titleFrame, "bodyBold", LABEL)
 end
 
--- Questie's button changes the colour of its text on every pointer move and shows one of three
--- sets of red art. BoroUI shows the same words on a plate of its own; the click stays Questie's.
+-- Questie's button recolours its text all the time: BoroUI shows the words on its own plate.
 function rows.button(_, w)
     if not w or type(w.GetText) ~= "function" then return end
     local h = host(w)
@@ -351,9 +320,7 @@ local function redrawn(c)
     return false
 end
 
--- Four times a second while the window is open: a tab still being built, another tab chosen
--- without a click (the search), a refresh from a timer. A few reads; the pass over the rows only
--- runs when something changed.
+-- Four times a second while open; the pass over the rows runs only on a change.
 local task
 local function stop()
     if task then ns.Scheduler:Cancel(task) task = nil end
@@ -373,8 +340,7 @@ local function open()
     if task then return end
     local label = "Skin:" .. QO.KEY
     task = ns.Scheduler:Every(0.25, function() ns.Debug.Guard(label, tick) end, QO)
-    -- Questie colours its rows inside the click; where the client sends the mouse release after
-    -- it, this pass leaves no frame in Questie's colours (the watcher paints one frame later).
+    -- Questie colours its rows inside the click: paint on the mouse release too.
     ns.Events:Register("GLOBAL_MOUSE_UP", QO, function() state.watcher.Refresh() end)
 end
 local function close()

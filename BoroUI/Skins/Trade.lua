@@ -1,17 +1,8 @@
 local _, ns = ...
 
--- The trade window (Blizzard_UIPanels_Game/Mainline/TradeFrame.xml; WoW Forever uses the mainline
--- window): BoroUI's card with one title band, the two names as heads of the two columns, the
--- partner's portrait and the gold frame art gone, the seven places of each side as equal quiet
--- boxes (Blizzard's quality border and quality colour of the name stay), "Will not be traded" as
--- a head in ash with a hairline, a hairline between the columns, "Trade" as the one hot button.
--- The accept state stays Blizzard's: it shows and hides TradeHighlightPlayer/Recipient (and the
--- two for the enchant place). Their green art becomes a quiet green veil with a green edge, on
--- BoroUI's own child of each highlight frame, so it follows Blizzard's Show and Hide by itself.
--- No hook, no script and no field on Blizzard's frames (see Skins/Panels.lua). The places trigger
--- protected actions: only regions are touched, and nothing while a protected frame is locked.
--- TradePlayerInputMoneyFrame is forbidden (Blizzard: SetForbidden in TradeFrame_OnLoad): it is
--- never read; its three boxes get BoroUI's field only where the client hands them out as usable.
+-- The trade window: card, two columns of quiet boxes, "Trade" as the hot button.
+-- No hook, script or field; only regions are touched, nothing while a protected frame is locked.
+-- TradePlayerInputMoneyFrame is forbidden and never read.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -41,8 +32,7 @@ local function usable(f)
     return isWidget(f) and not (type(f.IsForbidden) == "function" and f:IsForbidden())
 end
 
--- One place: slot art, name frame and (place 7) the enchant art off, a quiet box on the item
--- frame, the button as a dark square, the pointer as a soft wash, the name in BoroUI's face.
+-- One place: art off, a quiet box, the button as a dark square, the name in BoroUI's face.
 local function place(name)
     local f = global(name)
     if not usable(f) or boxes[f] then return end
@@ -52,8 +42,7 @@ local function place(name)
     if usable(b) and CS.Free(b) then
         Skin.ItemSlot(b)
         if type(b.GetHighlightTexture) == "function" then Parts.Wash(b:GetHighlightTexture(), 0) end
-        -- "This place changed": Blizzard's flipbook glow, played by its own animation. The glow
-        -- stays (it warns of a swapped item), in amber and at half strength.
+        -- "This place changed": Blizzard's glow stays, in amber at half strength.
         local alert = b.Alert
         local glow = usable(alert) and alert.LoopFlipbook
         if CS.IsTexture(glow) then Skin.Tint(glow, { C.amber[1], C.amber[2], C.amber[3], 0.55 }, true) end
@@ -65,8 +54,7 @@ local function place(name)
 end
 function TS.Box(f) return boxes[f] end  -- tests
 
--- The accept state of one side: Blizzard's green art off, a green veil with a green edge on
--- BoroUI's child of the highlight frame (the art is 161 wide in a frame 150 wide).
+-- The accept state of one side: a green veil on BoroUI's child of Blizzard's highlight frame.
 local function veil(name)
     local hl = global(name)
     if not usable(hl) or veils[hl] then return end

@@ -1,19 +1,7 @@
 local _, ns = ...
 
--- ForeverDungeonJournal: the paper under its pages (Skins/ForeverDungeonJournal.lua calls these).
--- Read from the public source, version 1.8.3 (structure only): besides its backdrops the addon lays
--- plain textures under every panel, all on the BACKGROUND layer with a negative sublevel:
---   * Interface\QuestFrame\QuestBG (a file, not one of Blizzard's quest atlases) with the texture
---     coordinates 0..1 over the whole panel. The parchment fills only the upper left part of that
---     file, so every panel shows a lighter rectangle that ends in the middle (alpha 0.10 to 0.18;
---     in the quest detail alpha 1: the parchment that covered 60 % of the field);
---   * the dungeon's drawing over the whole content panel (alpha 0.16) and a colour veil;
---   * four 3 px edge lines around the quest detail.
--- The addon sets their alpha and the dark parchment inks again on every refresh (theme, quest
--- chosen, quest data arrived), so everything here is idempotent and runs on every paint.
--- The player's copy may be built differently (frame stack 02.12.2026: other anchors and one big
--- source file), so the textures are found by layer and size first, by the 1.8.3 keys second.
--- Hookless: widget calls on regions only, keys of the addon's tables are read, never written.
+-- ForeverDungeonJournal: quiets the art under its pages and maps its inks.
+-- Idempotent, runs on every paint. Hookless: its tables are read, never written.
 local Skin = ns.Skin
 local C = ns.Theme.color
 local CS = ns.CharacterSkin
@@ -39,9 +27,7 @@ local function piece(f, r)
 end
 local function plain(a, b, c) return ns.IsPlain(a) and ns.IsPlain(b) and ns.IsPlain(c) end
 
--- Background art of a frame that is no button: invisible. Returns true when the frame carried
--- such art (the caller makes it a well then, whatever the opacity of its backdrop). On a frame
--- with paper the thick edge lines over it go too (BoroUI's plate brings its own hairline).
+-- Hides a frame's background art. Returns true when it carried any.
 function P.Quiet(f, mine)
     if type(f.GetRegions) ~= "function" then return false end
     local count = Skin.Collect(scratch, f:GetRegions())
@@ -90,10 +76,7 @@ end
 local function ink(r, c) r:SetTextColor(c[1], c[2], c[3], 1) end
 local function warm(r, g, b) return r >= 0.9 and g >= 0.7 and g <= 0.95 and b <= 0.5 end
 
--- The ink of one of the addon's texts. Gold stays on numbers only (Glut-Regel): on a dungeon
--- card's counts and on the experience value. Label gold, the parchment's dark inks and the plain
--- white of heads become BoroUI's text inks; state colours (green, red, grey, class, item quality)
--- are the addon's and stay. A head the addon wraps in one gold colour code loses the code.
+-- The ink for one of the addon's texts: gold stays on numbers, state colours stay.
 function P.Ink(r, text, tile, onButton)
     local cr, cg, cb = r:GetTextColor()
     if not plain(cr, cg, cb) then return end
@@ -118,8 +101,7 @@ function P.Ink(r, text, tile, onButton)
     end
 end
 
--- The arrow buttons of a classic scroll bar (UIPanelScrollBarTemplate): their art is invisible,
--- the buttons stay where they are and keep working; well and thumb are the bar.
+-- A classic scroll bar's arrow buttons: art invisible, the buttons keep working.
 function P.Arrow(b)
     if not CS.Free(b) or (type(b.IsForbidden) == "function" and b:IsForbidden()) then return end
     for _, get in ipairs(STATES) do

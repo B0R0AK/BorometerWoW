@@ -1,26 +1,8 @@
 local _, ns = ...
 
--- Blizzard's swing timer of WoW Forever (Blizzard_SwingTimer, game type "camelot" only; wish
--- 02.12.2026: "Swingtimer skinnen ... konfigurierbar machen in breite länge texturen und text.
--- Bestenfalls eigenen Text einfügen"). Retail has no such addon: this skin never runs there.
--- Read from the source (Blizzard_SwingTimer.xml / .lua, EditModeSystemTemplates.lua):
---   * SwingTimerMainHandFrame, SwingTimerOffHandFrame, SwingTimerRangedFrame: Background and
---     Border (atlases, set in XML only), StatusBar with Pip, TypeLabelShadow, TypeLabel, TimeLabel.
---   * The bar texture and the label text are set ONCE in OnLoad (InitializeBarPresentation: the
---     label is a global string, SWING_TIMER_MAIN_HAND and so on), never again.
---   * On every swing and range change ApplyRangePresentation sets the ALPHA of Background, Border
---     and StatusBar (1, or 0.4 out of range) and the TEXT COLOUR of both labels (white, red out of
---     range). So Blizzard's art cannot be hidden by alpha here: its texture is taken away. The
---     alpha of the labels and of TypeLabelShadow is never set by Blizzard: hiding by alpha stays.
---     The label colour is left to Blizzard (it is the range state).
---   * Edit Mode sets width, height, scale and opacity on the frame and Show/Hide on the labels.
--- The time (TimeLabel) is written by Blizzard's OnUpdate every frame. BoroUI never reads it and
--- has no text of its own with the time: a placeholder would need an OnUpdate per frame.
---
--- HARD LIMIT: nothing is written into the Lua tables of these frames (no field, no Mixin, no
--- hooksecurefunc, no HookScript, no SetScript), no value is read from the bar or the time. Only
--- widget calls for the look and regions of BoroUI on the StatusBar (a plain frame): the rail and
--- the own label, kept in a weak table. Place and size stay Blizzard's (Edit Mode).
+-- Blizzard's swing timer (WoW Forever only): BoroUI's rail and an optional own label.
+-- HARD LIMIT: no field, Mixin, hook or script; no value read from the bar or the time.
+-- Blizzard sets the alpha of its art on every swing: the texture is taken away instead.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -60,8 +42,7 @@ local function paintBar(b)
     if not isWidget(f) then return end
     local sb = f.StatusBar
     if not isWidget(sb) then return end
-    -- Plain frames in the source. Should a client protect them, nothing is done in combat; the end
-    -- of combat paints again.
+    -- Should a client protect the frames, nothing is done in combat; its end paints again.
     if InCombatLockdown() and type(f.IsProtected) == "function" and f:IsProtected() then return end
     local o = cfg()
     local d = deco[f]
@@ -91,9 +72,7 @@ local function paintBar(b)
         font(time)
         time:SetAlpha(o.showTime and 1 or 0)
     end
-    -- The own label: a font string of BoroUI where Blizzard's stands (LEFT of the bar, 10 px in).
-    -- Blizzard's text is not changed. It follows Blizzard's "Show Bar Title" (the label's own
-    -- shown state, read at every paint).
+    -- The own label: BoroUI's font string where Blizzard's stands; follows "Show Bar Title".
     if custom and not d.own then
         d.own = sb:CreateFontString(nil, "OVERLAY")
         d.own:SetPoint("LEFT", sb, "LEFT", 10, 0)
@@ -121,8 +100,7 @@ function SW.Apply()
     if SW.on then ns.Debug.Guard("Skin:SwingTimer", SW.Paint) end
 end
 
--- Signals instead of hooks. What the skin sets stays (see above); only the own label has to
--- follow "Show Bar Title": after Blizzard applied a layout, and after a click while Edit Mode is open.
+-- Signals instead of hooks: the own label follows after a layout and after clicks in Edit Mode.
 local watch = ns.Perf.Tag({}, "Skins")
 local pending = false
 local function now() pending = false SW.Apply() end

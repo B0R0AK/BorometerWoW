@@ -1,16 +1,7 @@
 local _, ns = ...
 
--- A walk over a panel of another addon by structure: what a frame is made of decides how it is
--- painted, not a list of names. For addons without a skin interface (Auctionator's tabs, the
--- settings windows of Platynator, Coolinator and Chattynator), so a version with other names
--- still gets its controls painted.
--- Recognised: edit boxes, check buttons, tabs with Blizzard's "active" art, category buttons,
--- buttons with Left/Right pieces, item squares, dropdowns, sliders with steppers, scroll bars,
--- lists with heads, ScrollBoxes (rows through their callback registry), windows built from
--- ButtonFrameTemplate, insets.
--- Hookless (see Skins/Panels.lua): no field, no hooksecurefunc, no HookScript, no SetScript on
--- the frames walked; forbidden frames are passed over whole. The caller decides when to walk
--- (while the window is open, one frame after mouse presses).
+-- A walk over another addon's panel by structure: what a frame is made of decides its paint.
+-- Hookless: no field, hook or script on the frames walked; forbidden frames are passed over.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -28,8 +19,7 @@ local inked = setmetatable({}, { __mode = "k" })  -- frame -> true (gold labels 
 
 local function is(f, kind) return type(f.IsObjectType) == "function" and f:IsObjectType(kind) end
 
--- An item square (Auctionator's bag view; its own button, not a protected one): one dark box, the
--- icon cropped; the quality border and the count keep the addon's colours.
+-- An item square: one dark box, the icon cropped; quality border and count stay.
 local function itemSquare(b)
     if not AP.Once(b) then return end
     Skin.Hide(b.EmptySlot)
@@ -45,8 +35,7 @@ local function isHot(b, parent, hot)
     return false
 end
 
--- Returns true when the frame was a control (no descent). `ctx`: label, card, hot (keys of the
--- parent that name the one hot button of a panel).
+-- Returns true when the frame was a control (no descent). `ctx`: label, card, hot.
 local function control(f, parent, ctx)
     if is(f, "EditBox") then Parts.EditBox(f) return true end
     if is(f, "CheckButton") then
@@ -100,8 +89,7 @@ local function walk(f, parent, ctx, depth)
     for _, child in ipairs(Parts.Children(f)) do walk(child, f, ctx, depth + 1) end
 end
 
--- ctx = { label = name for error reports, card = BoroUI's card frame for wells or nil,
---         hot = { keys of the hot buttons } or nil }
+-- ctx = { label = name for error reports, card = BoroUI's card or nil, hot = { keys } or nil }
 function W.Walk(root, ctx)
     walk(root, nil, ctx, 0)
 end

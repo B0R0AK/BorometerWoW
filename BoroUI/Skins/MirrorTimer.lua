@@ -1,24 +1,8 @@
 local _, ns = ...
 
--- Breath, fatigue and feign death (Blizzard_MirrorTimer/Mainline, the same in WoW Forever):
--- MirrorTimerContainer holds three MirrorTimerTemplate frames (mirrorTimers, 206x32) with a
--- StatusBar at the top, the label under it in a text box (TextBorder), a background and the cast
--- bar frame (Border). Wish 02.12.2026 (screenshot "Breath": a garish bar that did not fill the
--- card, the label under it, no time): one quiet lane like the XP bar - dark track with a
--- hairline, a muted fill in the timer's tone (breath cool, fatigue amber, death and feign death
--- neutral), a soft glow at the fill's edge, the name in the bar and the time left in gold.
--- The container is an Edit Mode system and a layout frame (EditModeTimerBarsSystemTemplate,
--- VerticalLayoutFrame) and Blizzard's Setup sets the bar's atlas on every start. So nothing of
--- Blizzard's is restyled or hooked (before 02.12.2026: hooksecurefunc on Setup): its bar and
--- label turn invisible (alpha only), and BoroUI's own lane lies in each timer frame, inside its
--- 206x32, so the container's layout and Edit Mode measure what they measured before. No method of
--- the container or a timer is called, no field written; the container gets no child.
--- The lane follows Blizzard's own bar (its value and range) on BoroUI's scheduler, only while a
--- timer is visible; the kind of the timer is read from Blizzard's frame, rate and pause from
--- GetMirrorTimerInfo. Size, place and font are not settings: the look only.
--- In Edit Mode Blizzard shows all three frames without a timer (SetIsInEditMode: an empty bar, no
--- label). The lane then shows a sample instead of an empty track: one bar per kind in its tone,
--- partly filled, with the kind's name (added 02.12.2026: the placeholders read as unskinned).
+-- Breath, fatigue and feign death: BoroUI's own lane inside each of Blizzard's timer frames.
+-- Blizzard's bar and label only turn invisible; no hook, no field, no method called.
+-- The lane follows Blizzard's bar on the scheduler, only while a timer is visible.
 local L = ns.L
 local Skin = ns.Skin
 local Theme = ns.Theme
@@ -97,8 +81,7 @@ local function clock(seconds)
     return ("%d%ss"):format(seconds, NBSP)
 end
 
--- Value and time: Blizzard moves its own (invisible) bar every frame; the lane takes its range
--- and value. A value that is not plain goes to the engine as it is and no time is shown.
+-- Takes range and value from Blizzard's bar. A value that is not plain goes on as it is, no time shown.
 local function follow(timer, s)
     if s.sample then return end
     local theirs = timer.StatusBar

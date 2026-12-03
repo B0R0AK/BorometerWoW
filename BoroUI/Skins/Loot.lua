@@ -1,17 +1,7 @@
 local _, ns = ...
 
--- The loot window (Blizzard_UIPanels_Game/Mainline/LootFrame.xml, a ScrollingFlatPanel and an Edit
--- Mode system; WoW Forever uses the mainline window). Two switches: "LootFrame" is the window
--- (card with a title band, close, scroll bar), "Loot" its rows. The rows (LootFrameItemElement /
--- LootFrameMoneyElement, made and reused by Blizzard's ScrollBox) lose Blizzard's item card and
--- become quiet rows without a line: the symbol in a box whose ring takes the item quality, the
--- name in semibold in Blizzard's quality colour, the count Blizzard's, a soft wash under the
--- pointer. The window's height stays Blizzard's sum (46 per row).
--- One way to the rows only (before 02.12.2026 the generic window walk and this skin both hung on
--- the ScrollBox): the ScrollBox's own callback registry, plus a paint one frame after the loot
--- events. No hook, no script and no field on Blizzard's frames: Blizzard colours the card
--- (NameFrame:SetVertexColor) per quality; that colour is read on every paint and goes to the ring.
--- Its hover texture, which Blizzard shows and hides, becomes the wash.
+-- The loot window: "LootFrame" is the window, "Loot" its rows (symbol box with quality ring).
+-- No hook, no script and no field on Blizzard's frames.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color

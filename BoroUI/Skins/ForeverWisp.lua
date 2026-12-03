@@ -1,32 +1,7 @@
 local _, ns = ...
 
--- ForeverWisp's guide window and guide browser (wish 02.12.2026: "das Guide-Fenster von
--- ForeverWisp redesignen"). Read from the CurseForge package "foreverwisp", version 1.22.1
--- (structure only, nothing taken over). Both windows are built once, when ForeverWisp loads
--- (Viewer.lua:3396-3559, createViewer at ADDON_LOADED / PLAYER_LOGIN):
---   ForeverWispFrame    the guide panel. Its ground is the first region, a colour texture kept in
---                       .background and coloured again on every render with its option
---                       "Background opacity" (Viewer.lua:3059, 3423). Head: mascot, title
---                       (.context, on a drag frame) and chapter line (.contextLevels), a 2 px
---                       progress bar (.progress), cog and close buttons. Body: .route with pooled
---                       cards, rows and buttons, laid out, typed and coloured again on every
---                       render (fonts through its PanelFont, sizes measured in that font).
---   ForeverWispBrowser  guide, library, character and settings pages; ground = first region.
---   Themes other than its own add .themeHeader (a band), .themeBorder (four lines) and, in
---   "Blizzard style", .themeChrome (a nine-slice frame) to both (Theme.lua:185-219).
--- Colours are ForeverWisp's theme tokens; BoroUI's are offered as a theme for ForeverWisp's own
--- import (Skins/ForeverWispTheme.lua). The old skin here recoloured every texture through a
--- global post-hook on SetColorTexture; that is gone.
--- What this skin does (no hook, no field, no script on ForeverWisp's frames or regions):
---   * the ground at alpha 0 (ForeverWisp sets its colour, never its alpha) and BoroUI's card
---     under the window; theme band, trim and nine-slice at alpha 0 so the card stays whole;
---   * the title in Anton: ForeverWisp's own title stays for its layout at alpha 0, BoroUI's text
---     on its own child frame shows the same string in the same colour (the colour is a state:
---     an optional step tints it).
--- ForeverWisp sets the title's font, text and place on every render and there is nothing to
--- listen to, so a 0.2 s task (ns.Scheduler) compares them, only while the window shows.
--- Left as it is: all type but the title (ForeverWisp measures words and sizes rows in its own
--- font), every row, card, counter and button (pooled, repainted per render and per state).
+-- ForeverWisp's guide window and browser: BoroUI's card under them and the title in Anton.
+-- No hook, no field, no script on its frames; a 0.2 s task follows the title while shown.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -50,8 +25,7 @@ local function isText(r)
 end
 local function plainNumber(v) return ns.IsPlain(v) and type(v) == "number" and v > 0 end
 
--- The window's ground: the texture ForeverWisp keeps as .background, else the first region when
--- it is a texture that fills the frame in the background layer.
+-- The window's ground: .background, else the first region when it fills the frame.
 function FW.Ground(win)
     if not usable(win) then return end
     if is(win.background, "Texture") then return win.background end
@@ -79,8 +53,7 @@ end
 
 local function near(a, b) return type(a) == "number" and math.abs(a - b) < 0.01 end
 
--- BoroUI's title: the same string in Anton. A text or size that cannot be read leaves
--- ForeverWisp's own title visible.
+-- BoroUI's title: the same string in Anton. Unreadable text or size leaves the original visible.
 local function title(p)
     local t, n = p.title, p.mirror
     if not t then return end
@@ -137,8 +110,7 @@ function FW.Skin(win, name, titleKey)
     local ground = FW.Ground(win)
     if not ground or type(win.CreateTexture) ~= "function" then return end
     local p = { win = win, ground = ground }
-    -- BoroUI's own child: no size, no art, no mouse. It shows and hides with the window and
-    -- carries BoroUI's title.
+    -- BoroUI's own child: shows and hides with the window and carries the title.
     local probe = ns.CharacterSkin.Probe(win, function() start(p) end, function() stop(p) end)
     if not probe then return end
     p.probe = probe

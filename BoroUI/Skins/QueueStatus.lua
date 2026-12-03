@@ -1,30 +1,8 @@
 local _, ns = ...
 
--- The group finder eye (Blizzard_QueueStatusFrame: QueueStatusButton with its child Eye, and the
--- hover box QueueStatusFrame; wish 02.12.2026: "Group Finder Icon auch in BoroUI rein mit eigenem
--- Style"). In WoW Forever the button is an Edit Mode system ("Group Finder", with a size slider);
--- in Retail it hangs on the micro menu. Both carry the same parts: Eye (LFGEyeTemplate / EyeTemplate)
--- with the still picture `texture` and one child frame per animation, and the button's Highlight
--- burst for applicants.
--- Hookless, like the micro menu (Skins/MicroMenu.lua): no field in any of Blizzard's tables, no
--- hooksecurefunc, no HookScript, no SetScript, none of Blizzard's Lua methods called; the button is
--- never anchored, sized, scaled, shown or hidden. Click, menu, hover box, sound, Edit Mode place
--- and size stay Blizzard's.
---   plate    BoroUI's tile behind the eye. Its textures are regions of Blizzard's Eye frame, anchored
---            to the button: Blizzard keeps the Eye one frame level under the button (level 0 for a
---            child of UIParent), so a frame of BoroUI's own could not lie under it for sure.
---   eye      Blizzard's own art and animation, desaturated in BoroUI's inks: the still eye in ash,
---            searching in soft ink, under the pointer in full ink. Desaturation and vertex colour
---            are never set by Blizzard, so they stay.
---   alert    "group found" (EyeFoundInitial, EyeFoundLoop, GlowBackLoop) keeps Blizzard's full
---            colour, and the tile glows: gold ring and a breathing gold wash (Glut rule: the one hot
---            thing). The same while Blizzard's Highlight for applicants is up; the burst and its
---            sound stay Blizzard's.
--- The state is read from Blizzard's own regions (which animation frame is shown), on BoroUI's
--- scheduler and a few events, only while the button is visible (BoroUI's own child frame in the
--- button reports show and hide).
--- The hover box: BoroUI's tooltip plate instead of the NineSlice; the texts keep face and size (so
--- the heights Blizzard measures stay) in BoroUI's inks, the counts of found roles in gold.
+-- The group finder eye and its hover box: a tile, the eye in BoroUI's inks, gold on "found".
+-- Hookless: no field, hook or script; the button is never anchored, sized, shown or hidden.
+-- The state is read from Blizzard's regions on the scheduler, only while visible.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius

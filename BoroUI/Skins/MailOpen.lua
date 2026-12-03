@@ -1,13 +1,7 @@
 local _, ns = ...
 
--- The opened letter (OpenMailFrame in Blizzard_MailFrame/MailFrame.xml): its own card beside the
--- mailbox, the text on a well, attachments, letter and money as equal boxes, quiet buttons, the
--- auction house invoice and the crafting order note readable on the dark surface.
--- Blizzard places the attachment buttons and sizes the text area for every letter
--- (OpenMailMixin:Update); BoroUI anchors none of them. Taking an attachment or the money, the
--- C.O.D. question, reply, delete, return and the spam report stay Blizzard's scripts. What carries
--- meaning stays Blizzard's: the red symbol of a C.O.D. the player cannot pay, the grey "no
--- attachments", quality borders and counts. No hook, no script, no field (see Skins/Panels.lua).
+-- The opened letter (OpenMailFrame): card, text on a well, attachments as boxes, quiet buttons.
+-- No hook, no script, no field; BoroUI anchors nothing of Blizzard's.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -67,9 +61,7 @@ end
 local function invoice(dark)
     for _, name in ipairs(INVOICE) do paper(global(name), dark, C.text) end
     for _, name in ipairs(INVOICE_MONEY) do texts(global(name), dark, C.inkSoft) end
-    -- The sum line: Blizzard's drawn stroke is dark ink and cannot be tinted lighter. On the well
-    -- BoroUI's own rule stands in its place (a region of the plain invoice frame, at the middle
-    -- of Blizzard's texture, which Blizzard moves for buyer and seller).
+    -- The sum line: BoroUI's own rule in place of Blizzard's dark stroke on the well.
     local line, host = global("OpenMailArithmeticLine"), global("OpenMailInvoiceFrame")
     if CS.IsTexture(line) and usable(host) then
         if not rules[line] then

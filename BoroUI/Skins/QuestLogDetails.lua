@@ -1,16 +1,7 @@
 local _, ns = ...
 
--- The quest's page of the quest log (QuestMapFrame.DetailsFrame), the quest text block Blizzard
--- hangs into it (QuestInfoFrame with its global texts, MapQuestInfoRewardsFrame), the separate
--- window with the same block (QuestLogPopupDetailFrame), and the skin "QuestLog" with its signals.
--- The list is Skins/WorldMapQuestLog.lua.
---
--- Rules as for the world map (Skins/WorldMap.lua): no field, no hook, no script on Blizzard's
--- frames; widget calls for the look only. The quest text block is shared with the quest dialog
--- (QuestFrame): Blizzard colours its texts again on every display (QuestInfo_Display), so the inks
--- set here hold only for the page that is painted; reward boxes keep their look in the dialog too.
--- Inks are set only with the dark quest text (page "Fenster und Skins"): on Blizzard's parchment
--- its own dark inks stay.
+-- The quest page of the quest log, its quest text block, the popup window and the skin "QuestLog".
+-- No field, no hook, no script on Blizzard's frames. Inks only with the dark quest text.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -27,10 +18,7 @@ local function ink(fs, c)
     if isWidget(fs) and type(fs.SetTextColor) == "function" then fs:SetTextColor(c[1], c[2], c[3], 1) end
 end
 
--- One reward (Small-/LargeItemButtonTemplate: Icon, NameFrame, Name; also experience, money,
--- honour and title in the map's block): Blizzard's name plate goes, one quiet box for all of
--- them. The quality edge around the icon (IconBorder) is Blizzard's and stays. `number`: the
--- name is an amount and reads gold.
+-- One reward: Blizzard's name plate goes, a quiet box stays. `number`: the name reads gold.
 local function box(b, number)
     if not free(b) then return end
     if isWidget(b.NameFrame) and isWidget(b.Icon) then
@@ -54,9 +42,7 @@ local function rewards(rf)
     if dark() then ink(rf.Header, C.dimmer) end
 end
 
--- An objective of the page: "(Complete)" becomes a check before the dimmed line (shorter, so it
--- never wraps where Blizzard measured one line), an open one gets its count in gold. The check
--- only in BoroUI's face (the quest font setting), which has the glyph.
+-- An objective: "(Complete)" becomes a check before the dimmed line, an open one a gold count.
 local function objective(fs)
     if not isWidget(fs) or type(fs.GetText) ~= "function" then return end
     local text = fs:GetText()
@@ -104,8 +90,7 @@ function QL.Details(d)
     panelButton(d.ShareButton)
     panelButton(d.TrackButton)
     if isWidget(d.ScrollFrame) and free(d.ScrollFrame.ScrollBar) then Parts.ScrollBar(d.ScrollFrame.ScrollBar) end
-    -- The reward strip is parchment art under dark text; it goes only with the dark quest text
-    -- (page "Fenster und Skins"), like the quest backgrounds themselves.
+    -- The reward strip (parchment art) goes only with the dark quest text.
     local rc = d.RewardsFrameContainer
     local rf = isWidget(rc) and rc.RewardsFrame
     if isWidget(rf) and dark() then
@@ -133,8 +118,7 @@ function QL.PaintPopup()
     if not free(win) then return end
     CS.Window(win, "QuestLogPopupDetailFrame")
     if PS.Once(win) then
-        -- The book in the corner and the template's loose art go; the page material stays
-        -- Blizzard's (its backgrounds go with the dark quest text, below).
+        -- The book in the corner and the loose art go; the page material stays Blizzard's.
         local keep = {}
         for _, k in ipairs(MATERIAL) do if isWidget(win[k]) then keep[win[k]] = true end end
         CS.Strip(win, keep)
@@ -144,8 +128,7 @@ function QL.PaintPopup()
             Parts.Wash(map.Highlight, 0)
         end
     end
-    -- The card hides the window's "Bg", which is the parchment here: without the dark quest text
-    -- it has to stay under Blizzard's dark inks.
+    -- Without the dark quest text the window's "Bg" (parchment) stays under Blizzard's dark inks.
     if not dark() and isWidget(win.Bg) then win.Bg:SetAlpha(1) end
     if Skin.HideQuestBackgrounds then Skin.HideQuestBackgrounds(win) end
     if free(win.ShowMapButton) then Parts.Ink(win.ShowMapButton.Text, "label", C.inkSoft) end
@@ -168,8 +151,7 @@ Skin:Register("QuestLogPopupDetailFrame", "Blizzard_UIPanels_Game", function()
     QL.popup.Attach(win)
 end)
 
--- The quest log itself. With the world map skin its pass paints the log (map shown, map set,
--- display mode, quest events, mouse); without it the log's own signals, only while it is shown.
+-- With the world map skin its pass paints the log; else the log's own signals while shown.
 QL.watch = PS.Watcher("QuestLog", function()
     QL.Paint()
     Parts.PaintInks()
