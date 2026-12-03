@@ -36,7 +36,7 @@ ns.QueueStatusSkin = QS
 local looks = setmetatable({}, { __mode = "k" })    -- Blizzard's button -> BoroUI's look
 local boxes = setmetatable({}, { __mode = "k" })    -- hover box -> plate
 local entries = setmetatable({}, { __mode = "k" })  -- entry of the hover box -> true
-local TICK = 0.1
+local TICK = 0.2
 local INSET = 3
 
 -- Animation frames of the eye that turn quiet, with their ink; the "found" frames are not listed.

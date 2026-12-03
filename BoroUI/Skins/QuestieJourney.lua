@@ -65,7 +65,8 @@ QJ.Tick = tick  -- tests
 local function open()
     state.watcher.Open()
     if task then return end
-    task = ns.Scheduler:Every(0.25, function() ns.Debug.Guard("Skin:" .. QJ.KEY, tick) end, QJ)
+    local label = "Skin:" .. QJ.KEY
+    task = ns.Scheduler:Every(0.25, function() ns.Debug.Guard(label, tick) end, QJ)
     -- A tab change happens inside the click: where the client sends the mouse release after it,
     -- the new tab is painted in the same frame (the watcher paints one frame later).
     ns.Events:Register("GLOBAL_MOUSE_UP", QJ, function() state.watcher.Refresh() end)

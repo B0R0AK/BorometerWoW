@@ -35,14 +35,23 @@ local function ink(fs, role, color, button)
     if not isWidget(fs) or type(fs.SetFont) ~= "function" then return end
     inks[fs] = inks[fs] or {}
     local e = inks[fs]
+    -- Another role or colour: painted by the next pass, on screen or not.
+    if e.role ~= role or e.color ~= color or e.button ~= button then e.done = nil end
     e.role, e.color, e.button = role, color, button
 end
 
+-- Every paint of every open window calls this (twice per click). A text that has its face and is
+-- not on screen now (a closed window, a hidden tab) is left out; it is painted again by the first
+-- pass that finds it visible (performance review 03.12.2026: the list holds the texts of every
+-- window opened in the session).
 local function paintInks()
     for fs, e in pairs(inks) do
-        local b = e.button
-        local off = b and type(b.IsEnabled) == "function" and b:IsEnabled() == false
-        Skin.Font(fs, e.role, off and C.dim or e.color)
+        if not e.done or type(fs.IsVisible) ~= "function" or fs:IsVisible() then
+            local b = e.button
+            local off = b and type(b.IsEnabled) == "function" and b:IsEnabled() == false
+            Skin.Font(fs, e.role, off and C.dim or e.color)
+            e.done = true
+        end
     end
 end
 

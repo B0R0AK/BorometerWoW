@@ -45,9 +45,12 @@ local function paper(fs, dark, ink)
 end
 
 -- The font strings of a frame (the "+" and "-" before an invoice amount, a count).
+local textScratch = {}   -- reused list for GetRegions (no table per paint)
 local function texts(f, dark, ink)
     if not usable(f) or type(f.GetRegions) ~= "function" then return end
-    for _, r in ipairs({ f:GetRegions() }) do
+    local n = Skin.Collect(textScratch, f:GetRegions())
+    for i = 1, n do
+        local r = textScratch[i]
         if isWidget(r) and not CS.IsTexture(r) then paper(r, dark, ink) end
     end
 end

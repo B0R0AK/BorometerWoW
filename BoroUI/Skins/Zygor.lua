@@ -132,16 +132,36 @@ local function warmTexture(t)
     local ok, r, g, b, a = pcall(t.GetVertexColor, t)
     if ok then onTint(t, r, g, b, a) end
 end
+-- Regions and children go into reused lists, one pair per depth (the walk goes down while a
+-- list is read); no table and no closure per frame (performance review 03.12.2026).
+local regionLists, childLists = {}, {}
+local function fillRegions(t, f) return Skin.Collect(t, f:GetRegions()) end
+local function fillChildren(t, f) return Skin.Collect(t, f:GetChildren()) end
 function warmTree(f, depth)
     if depth > 7 or not isWidget(f) then return end
-    local ok, regions = pcall(function() return { f:GetRegions() } end)
+    local regions = regionLists[depth]
+    if not regions then
+        regions = {}
+        regionLists[depth] = regions
+    end
+    local ok, n = pcall(fillRegions, regions, f)
     if ok then
-        for _, rg in ipairs(regions) do
+        for i = 1, n do
+            local rg = regions[i]
             if type(rg) == "table" and rg.IsObjectType and rg:IsObjectType("Texture") then warmTexture(rg) end
         end
     end
-    local ok2, kids = pcall(function() return { f:GetChildren() } end)
-    if ok2 then for _, ch in ipairs(kids) do warmTree(ch, depth + 1) end end
+    local kids = childLists[depth]
+    if not kids then
+        kids = {}
+        childLists[depth] = kids
+    end
+    local ok2, m = pcall(fillChildren, kids, f)
+    if ok2 then
+        for i = 1, m do
+            if type(kids[i]) == "table" then warmTree(kids[i], depth + 1) end
+        end
+    end
 end
 
 local function skinMenu()
@@ -164,13 +184,25 @@ end
 -- ZygorGoldguide, ZygorGuidesViewer_ActionBar …): top-level frames whose name starts with Zygor,
 -- warmed when found and each time they show (their pages are built when shown).
 local watched = setmetatable({}, { __mode = "k" })
+-- Whether a child of UIParent is one of Zygor's other windows: asked once per frame (a frame's
+-- name does not change), so the look every few seconds reads no names again.
+local zygorWindow = setmetatable({}, { __mode = "k" })
+local topLevel = {}
+local function fillTop(t) return Skin.Collect(t, UIParent:GetChildren()) end
+local function isZygorWindow(f)
+    local known = zygorWindow[f]
+    if known ~= nil then return known end
+    local okN, name = pcall(f.GetName, f)
+    known = (okN and type(name) == "string" and name:find("^Zygor") and name ~= "ZygorGuidesViewerFrame") and true or false
+    zygorWindow[f] = known
+    return known
+end
 local function skinOthers(onlyNew)
-    local ok, kids = pcall(function() return { UIParent:GetChildren() } end)
+    local ok, n = pcall(fillTop, topLevel)
     if not ok then return end
-    for _, f in ipairs(kids) do
-        local okN, name = pcall(f.GetName, f)
-        if okN and type(name) == "string" and name:find("^Zygor") and name ~= "ZygorGuidesViewerFrame"
-            and not (onlyNew and watched[f]) then
+    for i = 1, n do
+        local f = topLevel[i]
+        if type(f) == "table" and isZygorWindow(f) and not (onlyNew and watched[f]) then
             warmTree(f, 0)
             if not watched[f] and f.HookScript then
                 watched[f] = true
@@ -182,13 +214,14 @@ local function skinOthers(onlyNew)
             end
         end
     end
+    Skin.Collect(topLevel)   -- no frame is held by the list between two looks
 end
 
-local function skinAll()
+local function skinAll(onlyNew)
     skinViewer()
     skinMenu()
     skinDropDowns()
-    skinOthers()
+    skinOthers(onlyNew)
 end
 
 local function attach()
@@ -196,11 +229,21 @@ local function attach()
     if not skinViewer() then return end
     -- The guide menu and the drop-downs are made when first opened: skinned on the next clicks
     -- in Zygor's window and whenever they show.
-    v:HookScript("OnShow", function() ns.Debug.Guard("Skin:Zygor", skinAll) end)
+    local function shown() skinAll() end
+    v:HookScript("OnShow", function() ns.Debug.Guard("Skin:Zygor", shown) end)
+    -- One pass a frame after a click, however many clicks arrive in that frame; the functions are
+    -- made once (performance review 03.12.2026). A click looks only for new Zygor windows: the
+    -- known ones warm themselves when they show.
+    local clickPending = false
+    local function clicked() skinAll(true) end
+    local function clickPass()
+        clickPending = false
+        ns.Debug.Guard("Skin:Zygor", clicked)
+    end
     local function afterClick()
-        if C_Timer and C_Timer.After then
-            C_Timer.After(0, function() ns.Debug.Guard("Skin:Zygor", skinAll) end)
-        end
+        if clickPending or not (C_Timer and C_Timer.After) then return end
+        clickPending = true
+        C_Timer.After(0, clickPass)
     end
     local border = v.Border
     for _, b in ipairs({ border and border.MenuSettingsButton, border and border.TitleBar and border.TitleBar.MenuButton }) do
@@ -221,7 +264,7 @@ local function attach()
         if m:IsShown() and not poll then poll = ns.Scheduler:Every(1, function() ns.Debug.Guard("Skin:Zygor", skinMenu) end, m) end
     end
     local skinAll0 = skinAll
-    skinAll = function() skinAll0() watchMenu() end
+    skinAll = function(onlyNew) skinAll0(onlyNew) watchMenu() end
     for i = 1, 4 do
         local list = _G["DropDownForkList" .. i]
         if isWidget(list) then list:HookScript("OnShow", function() ns.Debug.Guard("Skin:Zygor", skinDropDowns) end) end
@@ -239,6 +282,6 @@ Skin:Register("Zygor", nil, function()
     ns.Scheduler:Every(5, function() ns.Debug.Guard("Skin:Zygor", skinOthers, true) end, ns.Skin)
     -- The guide menu may be built later: one more pass after the world is in.
     if C_Timer and C_Timer.After then
-        C_Timer.After(3, function() ns.Debug.Guard("Skin:Zygor", skinAll) end)
+        C_Timer.After(3, function() ns.Debug.Guard("Skin:Zygor", function() skinAll() end) end)
     end
 end)

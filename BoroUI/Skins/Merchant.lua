@@ -23,6 +23,7 @@ local ICON_BUTTONS = { "MerchantRepairAllButton", "MerchantRepairItemButton", "M
     "MerchantSellAllJunkButton" }
 local QUIET = { "MerchantMoneyInset", "MerchantMoneyBg", "MerchantExtraCurrencyInset", "MerchantExtraCurrencyBg" }
 
+local regionScratch = {}   -- reused list for GetRegions (no table per paint)
 local function global(name) return rawget(_G, name) end
 
 -- One good: slot and label art off, a quiet box on the item frame, the name in BoroUI's type.
@@ -59,8 +60,12 @@ local function pageButton(b)
         CS.Strip(b, keep)
         if type(b.GetHighlightTexture) == "function" then Parts.Wash(b:GetHighlightTexture(), 4) end
     end
-    for _, r in ipairs(type(b.GetRegions) == "function" and { b:GetRegions() } or {}) do
-        if isWidget(r) and type(r.SetFont) == "function" then Parts.Ink(r, "label", C.dim, b) end
+    if type(b.GetRegions) == "function" then
+        local n = Skin.Collect(regionScratch, b:GetRegions())
+        for i = 1, n do
+            local r = regionScratch[i]
+            if isWidget(r) and type(r.SetFont) == "function" then Parts.Ink(r, "label", C.dim, b) end
+        end
     end
 end
 MS.PageButton = pageButton  -- the mailbox has the same arrows (Skins/Mail.lua)
