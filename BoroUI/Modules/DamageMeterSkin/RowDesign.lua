@@ -96,21 +96,22 @@ function DMS.ApplyIdentity(entry, force)
             and playerSpecIcon()
         if own then
             local s = state[entry]
-            if force or not s or s[1] ~= "own" .. own or s[2] ~= entry.iconAtlasElement then
+            -- s[1] is the kind ("own" or the icon set), s[4] what it shows: no string is built per Init.
+            if force or not s or s[1] ~= "own" or s[4] ~= own or s[2] ~= entry.iconAtlasElement then
                 tex:SetTexture(own)
                 tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
                 s = s or {}
-                s[1], s[2], s[3] = "own" .. own, entry.iconAtlasElement, entry.iconTexture
+                s[1], s[2], s[3], s[4] = "own", entry.iconAtlasElement, entry.iconTexture, own
                 state[entry] = s
             end
         elseif set ~= "spec" and plainStr(class) and class ~= "" then
             local a, t = entry.iconAtlasElement, entry.iconTexture
             local s = state[entry]
             local secret = ns.IsSecret(a) or ns.IsSecret(t)
-            if force or secret or not s or s[1] ~= set .. class or s[2] ~= a or s[3] ~= t then
+            if force or secret or not s or s[1] ~= set or s[4] ~= class or s[2] ~= a or s[3] ~= t then
                 if DMS.SetClassIcon(tex, set, class) then
                     s = s or {}
-                    s[1], s[2], s[3] = set .. class, (not secret) and a or nil, (not secret) and t or nil
+                    s[1], s[2], s[3], s[4] = set, (not secret) and a or nil, (not secret) and t or nil, class
                     state[entry] = s
                 end
             end

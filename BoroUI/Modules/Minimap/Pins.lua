@@ -41,19 +41,39 @@ end
 
 local M
 Pins.own = setmetatable({}, { __mode = "k" })  -- BoroUI's own frames on the map (badge, texts)
+local nameOwn = setmetatable({}, { __mode = "k" })
 local function foreignFrame(child)
     M = M or ns:GetModule("Minimap")
     if Pins.own[child] then return false end
     if child == M.border or child == Minimap.ZoomIn or child == Minimap.ZoomOut or child == Minimap.ZoomHitArea then
         return false
     end
-    local name = child.GetName and child:GetName()
-    if type(name) == "string" then
-        for i = 1, #OWN do
-            if name:find(OWN[i]) then return false end
+    -- A frame's name never changes: the verdict of the patterns is kept per frame (the filter
+    -- walks hundreds of children twice a second).
+    local known = nameOwn[child]
+    if known == nil then
+        known = false
+        local name = child.GetName and child:GetName()
+        if type(name) == "string" then
+            for i = 1, #OWN do
+                if name:find(OWN[i]) then known = true break end
+            end
         end
+        nameOwn[child] = known
     end
-    return true
+    return not known
+end
+
+-- Zygor's markers by name, the verdict kept per frame like above.
+local zgvName = setmetatable({}, { __mode = "k" })
+local function isZygorMarker(pin)
+    local known = zgvName[pin]
+    if known == nil then
+        local ok, name = pcall(pin.GetName, pin)
+        known = ok and type(name) == "string" and name:find("^ZGVMarker") ~= nil
+        zgvName[pin] = known
+    end
+    return known
 end
 
 -- Pins are small against the map (a fixed 64 missed pins on a large map); in screen units.
@@ -74,8 +94,7 @@ local function addCandidate(child, out)
     if not foreignFrame(child) then return end
     -- Zygor's waypoint markers count whatever their size (their arrow can make them larger than
     -- a pin; they are clamped into the band, not hidden; checkPin).
-    local okN, cname = pcall(child.GetName, child)
-    if okN and type(cname) == "string" and cname:find("^ZGVMarker") then
+    if isZygorMarker(child) then
         out[child] = true
         return
     end
@@ -135,6 +154,7 @@ local function ownerHid(self)
     pinOff[self] = nil
 end
 
+local hiddenRegions = setmetatable({}, { __mode = "k" })  -- pin -> number of regions when last hidden
 local function hideRegions(...)
     for i = 1, select("#", ...) do
         local r = (select(i, ...))
@@ -179,8 +199,14 @@ local function hidePin(pin)
         pinOff[pin] = true
         pin:Hide()
     end
-    pin:SetAlpha(0)
-    hideRegions(pin:GetRegions())
+    -- Alpha and regions only when the pin is newly hidden or its owner added regions since (the
+    -- hooks hold alpha 0 in between; a pin outside came here every tick).
+    local count = select("#", pin:GetRegions())
+    if hiddenRegions[pin] ~= count then
+        hiddenRegions[pin] = count
+        pin:SetAlpha(0)
+        hideRegions(pin:GetRegions())
+    end
     pinBusy = false
 end
 
@@ -201,6 +227,7 @@ end
 
 local function showPin(pin)
     pinHidden[pin] = nil
+    hiddenRegions[pin] = nil
     pin:SetAlpha(1)
     if pinOff[pin] then
         pinOff[pin] = nil
@@ -271,10 +298,6 @@ local function clampZygorMarker(self, point, rel, relPoint, x, y)
     self:ClearAllPoints()
     self:SetPoint("CENTER", Minimap, "CENTER", x * k, y * k)
     zgvBusy = false
-end
-local function isZygorMarker(pin)
-    local ok, name = pcall(pin.GetName, pin)
-    return ok and type(name) == "string" and name:find("^ZGVMarker") ~= nil
 end
 local function hookZygor(m)
     if zgvHooked[m] or type(m.SetPoint) ~= "function" then return end

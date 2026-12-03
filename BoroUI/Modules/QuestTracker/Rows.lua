@@ -37,9 +37,24 @@ function R.Density(o) return R.DENSITY[o.density] or R.DENSITY.airy end
 -- Font and outline of a text (settings "Schrift" and "Kontur", 02.12.2026): fontKey a key of
 -- Look:TextFontChoices, edgeKey a key of Look.OUTLINE_LIST; nil or "all" ("Wie alle") leaves the
 -- text's own face `base` and the look's outline. One way for all texts: Theme:ApplyOutline.
+-- The tracker lays out all its rows again on every quest event; a text whose face, size, outline
+-- and the look's outline are the same as last time is left alone (SetFont re-flows the text). The
+-- tracker's texts get their font only here, so the memory is exact.
+local fontOf = setmetatable({}, { __mode = "k" })
 function R.Font(fs, base, size, fontKey, edgeKey)
     local file = fontKey and fontKey ~= "all" and ns.Look:FontPath(fontKey) or base
-    Theme:ApplyOutline(fs, file, size, edgeKey ~= "all" and edgeKey or nil, "")
+    local edge = edgeKey ~= "all" and edgeKey or nil
+    local m = fontOf[fs]
+    if m and m[1] == file and m[2] == size and m[3] == edge and m[4] == Theme.outline
+        and m[5] == Theme.outlineShadow then
+        return
+    end
+    if not m then
+        m = {}
+        fontOf[fs] = m
+    end
+    m[1], m[2], m[3], m[4], m[5] = file, size, edge, Theme.outline, Theme.outlineShadow
+    Theme:ApplyOutline(fs, file, size, edge, "")
 end
 
 R.rows, R.heads = {}, {}

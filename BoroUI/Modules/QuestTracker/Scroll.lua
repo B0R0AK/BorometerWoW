@@ -93,11 +93,23 @@ function Scroll.Finish(o, height, open)
             return true
         end
     end
+    -- Held at the end: the try is not repeated until the list, the height, the limit or the offset changes
+    -- (it ran on every layout before, three layouts for each quest event).
+    if Scroll.hold then
+        if not open then
+            Scroll.hold, Scroll.heldItems = false, nil
+        elseif Scroll.heldItems == nil then
+            Scroll.heldItems, Scroll.heldHeight, Scroll.heldOffset = items, height, Scroll.offset
+            Scroll.heldMax = o.maxHeight
+        elseif Scroll.heldItems ~= items or Scroll.heldHeight ~= height or Scroll.heldOffset ~= Scroll.offset
+            or Scroll.heldMax ~= o.maxHeight then
+            Scroll.hold, Scroll.heldItems = false, nil
+        end
+    end
     if open and Scroll.below == 0 and Scroll.offset > 0 and not Scroll.hold then
         Scroll.offset, Scroll.trying = Scroll.offset - 1, true
         return true
     end
-    Scroll.hold = false
     local can = open and o.wheelScroll ~= false and (Scroll.offset > 0 or Scroll.below > 0)
     setWheel(can and true or false)
     if not can then

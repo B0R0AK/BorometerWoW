@@ -630,6 +630,7 @@ function M.PaintButtons() MLook.PaintSlots(M) end
 
 -- The zone name fits the space (redesign 01.12.2026: "Valley of Ho..."): it shrinks down to 9 pt
 -- before Blizzard would end it with "...".
+local fit = {}
 function M.FitZone()
     local o = ns.Config:Get("minimap")
     local t = MinimapZoneText
@@ -642,12 +643,29 @@ function M.FitZone()
         return t:GetStringWidth() or 0
     end
     local anton = o.zoneFont == "display"
+    -- The same name in the same space with the same face: the size found last time, set once
+    -- (the search set the font up to 20 times, each with a text measure).
+    local name = t:GetText()
+    local f = fit
+    if ns.IsPlain(name) and f.name == name and f.w == w and f.face == face and f.size == size
+        and f.anton == anton and f.edge == o.textEdge and f.outline == Theme.outline
+        and f.shadow == Theme.outlineShadow then
+        MLook.TextEdge(t, face, f.found, anton)
+        return
+    end
+    local from = size
     MLook.TextEdge(t, face, size, anton)
     local sw = width()
     while sw > w and size > 9 do
         size = size - 0.5
         MLook.TextEdge(t, face, size, anton)
         sw = width()
+    end
+    if ns.IsPlain(name) then
+        f.name, f.w, f.face, f.size, f.anton, f.found = name, w, face, from, anton, size
+        f.edge, f.outline, f.shadow = o.textEdge, Theme.outline, Theme.outlineShadow
+    else
+        f.name = nil
     end
 end
 
@@ -668,6 +686,7 @@ end
 -- Coordinates under the map, updated four times a second while the map shows. Outside the open
 -- world (instances) the position is not given or may be secret: then the line stays empty.
 local coordsText, coordsTicker
+local coordsX, coordsY  -- the tenths last written (false: empty line)
 local function updateCoords()
     if not coordsText then return end
     local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
@@ -675,8 +694,13 @@ local function updateCoords()
     local x, y = nil, nil
     if pos and pos.GetXY then x, y = pos:GetXY() end
     if x and y and not ns.IsSecret(x) and not ns.IsSecret(y) and (x > 0 or y > 0) then
-        coordsText:SetFormattedText("%.1f  %.1f", x * 100, y * 100)
-    else
+        -- Standing still gives the same text four times a second: written only when a tenth changes.
+        local kx, ky = math.floor(x * 1000 + 0.5), math.floor(y * 1000 + 0.5)
+        if kx == coordsX and ky == coordsY then return end
+        coordsX, coordsY = kx, ky
+        coordsText:SetFormattedText("%.1f  %.1f", kx / 10, ky / 10)
+    elseif coordsX ~= false then
+        coordsX, coordsY = false, false
         coordsText:SetText("")
     end
 end
@@ -711,7 +735,10 @@ applyCoords = function()
     if coordsText then coordsText:SetShown(on) end
     if on and not coordsTicker then
         coordsTicker = ns.Scheduler:Every(0.25, function()
-            if Minimap:IsVisible() then updateCoords() end
+            -- Hidden for the situation (alpha 0, Visibility.lua): nothing to read.
+            if Minimap:IsVisible() and not (ns.MinimapVisibility and ns.MinimapVisibility.hidden) then
+                updateCoords()
+            end
         end, M)
     elseif not on and coordsTicker then
         ns.Scheduler:Cancel(coordsTicker)
