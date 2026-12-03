@@ -8847,7 +8847,7 @@ test("unit frames: crests, forged wings by classification and the rest halo", fu
     OF:Apply()
     local k, g = t.crest, OF.Geometry("target")
     assert(k and k.wing.shown and k.wing.texture == K.WINGS.elite and not k.heat.shown, "elite: steel wing, no heat")
-    assert(k.wing.w == (g.portraitSize + 6) * 2 and k.wing.points[1][2] == t.portrait, "twice the ring, on the portrait")
+    assert(k.wing.w == (g.portraitSize + 6) * 2.5 and k.wing.points[1][2] == t.portrait, "two and a half rings wide, on the portrait")
     assert(k.wing.texCoord[1] == 1 and f.crest.wing.texCoord[1] == 0, "mirrored with the target's portrait")
     assert(not f.crest.wing.shown and not BorometerUnit_tot.crest, "no wing on the player, nothing on small frames")
     cl = "rare"

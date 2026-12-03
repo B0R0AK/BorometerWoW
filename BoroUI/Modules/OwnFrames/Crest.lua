@@ -97,7 +97,7 @@ function K.Layout(f, o, g, S)
     end
     k = k or build(f)
     k.ring = true
-    local side = (g.portraitSize + 6) * 2
+    local side = (g.portraitSize + 6) * 2.5  -- the ring is a fifth of the texture
     -- Round draws its ring in the background layer, the forge above its plate.
     local layer = g.forge and "BORDER" or "BACKGROUND"
     local l, r = g.mirror and 1 or 0, g.mirror and 0 or 1
