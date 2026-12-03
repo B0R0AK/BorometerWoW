@@ -16552,6 +16552,68 @@ test("Leatrix Maps only for the symbols: nothing without the click, written when
     if not ok then error(err, 0) end
 end)
 
+test("map addon's symbols in BoroUI's look: own marks at its places, its frames only made invisible, restored", function()
+    local MX, o, LK = ns:GetModule("MapExtras"), ns.Config:Get("worldmap"), ns.MapLeatrixLook
+    local oldLea, oldDB = rawget(_G, "LeaMapsDB"), BorometerDB.mapLearned
+    local writes = 0
+    local function frame(row, shown)
+        local f = { isLeaMapsPin = true, data = row }
+        local st = { alpha = 1 }
+        f = setmetatable(f, { __index = { IsShown = function() return shown ~= false end,
+            SetAlpha = function(_, a) st.alpha = a end, GetAlpha = function() return st.alpha end },
+            __newindex = function() writes = writes + 1 end })
+        return f
+    end
+    local dg = frame({ "Dungeon", 62, 33, "Probehoehle" })
+    local ar = frame({ "Arrow", 97, 52, "Ostland", nil, nil, nil, nil, nil, nil, nil, -math.pi / 2, 2 })
+    local fl = frame({ "FlightN", 50, 50, "Rastplatz" })
+    local sp = frame({ "Spirit", 30, 30, "Geist" })
+    local off = frame({ "Raid", 10, 10, "Versteckt" }, false)
+    local kids = { dg, ar, fl, sp, off }
+    local ok, err = pcall(function()
+        withWorldMap(function(fx)
+            local cw = bzW(fx.canvas)
+            local oldKids = cw.GetChildren
+            cw.GetChildren = function() return unpack(kids) end
+            assert(o.leatrixLook == true, "on by default")
+            S.loaded.Leatrix_Maps = nil
+            MX.Refresh()
+            settle()
+            assert(#LK.Marks() == 0 and dg:GetAlpha() == 1, "not loaded: nothing")
+            S.loaded.Leatrix_Maps = true
+            LeaMapsDB = nil
+            MX.Refresh()
+            settle()
+            local m = LK.Marks()
+            assert(#m == 4, "four shown points: " .. #m)
+            local layer = MX.Layer(fx.canvas)
+            assert(m[1].parent == layer.clip and m[1].icon.atlas == "Dungeon" and m[1].icon.shown, "dungeon mark")
+            assert(m[1].label.shown and m[1].label.text == "Probehoehle", "name under the entrance")
+            assert(m[2].armA.shown and not m[2].icon.shown, "crossing: drawn chevron")
+            assert(m[3].icon.atlas == "TaxiNode_Neutral" and not m[3].label.shown, "flight point")
+            assert(not m[4].icon.shown and not m[4].armA.shown and m[4]._frameLevel == 99, "other kind: plate under its picture")
+            assert(dg:GetAlpha() == 0 and ar:GetAlpha() == 0 and fl:GetAlpha() == 0, "its pictures invisible")
+            assert(sp:GetAlpha() == 1 and off:GetAlpha() == 1, "the others untouched")
+            assert(writes == 0, "no field written into its frames")
+            -- The switch off: its pictures are back.
+            o.leatrixLook = false
+            MX:Apply()
+            settle()
+            assert(#LK.Marks() == 0 and dg:GetAlpha() == 1 and ar:GetAlpha() == 1, "restored")
+            o.leatrixLook = true
+            cw.GetChildren = oldKids
+            MX:Apply()
+            settle()
+            bzClean("after the map addon's look")
+        end)
+    end)
+    S.loaded.Leatrix_Maps = nil
+    LeaMapsDB = oldLea
+    o.leatrixLook = true
+    BorometerDB.mapLearned = oldDB
+    if not ok then error(err, 0) end
+end)
+
 -- The map addon's real build (03.12.2026): plain frames on the canvas with a mark and a row.
 -- INVENTED rows only.
 test("learned points: read from the map addon's own frames on the canvas (mark, row, turn, target)", function()

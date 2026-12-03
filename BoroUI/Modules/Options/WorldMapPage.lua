@@ -159,6 +159,7 @@ function P.Build()
             word("raid"), word("crossing")))
     end
     s.watch(leaNote)
+    s.check("Symbole von Leatrix Maps im BoroUI-Stil zeigen", cfgGet("leatrixLook"), cfgSet("leatrixLook"), mapx)
     -- Leatrix Maps only for the symbols (Modules/WorldMap/LeatrixSetup.lua), with a second click.
     do
         local Setup, UI = ns.MapLeatrixSetup, ns.UI

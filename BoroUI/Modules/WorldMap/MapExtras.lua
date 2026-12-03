@@ -52,6 +52,7 @@ ns.Config:Register("worldmap", {
     notes = true, noteAltClick = true,  -- Notes.lua: own notes, Alt+click on the map sets one
     points = true,                      -- Points.lua: own dungeon, raid and crossing points
     learn = true,                       -- Learn.lua: keep the map addon's points while it is loaded
+    leatrixLook = true,                 -- LeatrixLook.lua: the map addon's symbols in BoroUI's look
 })
 local function cfg() return ns.Config:Get("worldmap") end
 

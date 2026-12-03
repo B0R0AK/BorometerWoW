@@ -232,6 +232,7 @@ Modules\WorldMap\NotesUI.lua
 Modules\WorldMap\Points.lua
 Modules\WorldMap\Learn.lua
 Modules\WorldMap\Learned.lua
+Modules\WorldMap\LeatrixLook.lua
 Modules\Holders\Holders.lua
 Modules\XPBar\Data.lua
 Modules\XPBar\Text.lua
