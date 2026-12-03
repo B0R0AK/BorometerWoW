@@ -19705,7 +19705,7 @@ test("gossip keys: own numbers beside Blizzard's rows, digit keys as override bi
     SetOverrideBindingClick, ClearOverrideBindings, C_GossipInfo, print = old.set, old.clear, old.gossip, old.print
     cfg.gossipKeys = true
     if not ok then error(err, 0) end
-    assert(hitOn("windows", "Number the options and choose them with the keys 1 to 9"), "search finds the setting")
+    assert(hitOn("windows", "Number the options and choose them with the keys 1 to 9 and 0"), "search finds the setting")
 end)
 
 test("train all: button with the total, a question first, one service per answer of the trainer, stops without gold, on close and on Blizzard's question", function()
