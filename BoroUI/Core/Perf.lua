@@ -245,7 +245,10 @@ end
 
 function Perf.Command(arg)
     local P, L = ns.Debug.Print, ns.L
-    if arg == "start" then
+    local rec = ns.PerfLog and ns.PerfLog.Recording()
+    if rec and (arg == "start" or arg == "stop" or arg == "toggle" or arg == "reset" or arg == "combat") then
+        P("Eine Aufzeichnung läuft (/boro perf record beendet sie). Solange gilt nur der Bericht ohne Zusatz.")
+    elseif arg == "start" then
         if Perf.Start() then P("Messung läuft. /boro perf stop beendet sie, /boro perf zeigt den Stand.")
         else P("Die Messung läuft schon.") end
     elseif arg == "toggle" then
@@ -264,8 +267,10 @@ function Perf.Command(arg)
         if run.measured then Perf.Report() else
             P("Noch nichts gemessen. /boro perf start beginnt, /boro perf stop beendet und zeigt den Bericht; /boro perf combat misst jeden Kampf.")
         end
+    elseif ns.PerfLog and ns.PerfLog.Command(arg) then
+        return
     else
-        P(L("/boro perf start | stop | reset | combat – ohne Zusatz: Bericht"))
+        P(L("/boro perf start | stop | reset | combat | record | export | clear – ohne Zusatz: Bericht"))
     end
 end
 

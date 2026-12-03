@@ -23147,4 +23147,43 @@ test("performance: deferred calls wait once, bar settings and symbol looks are n
     assert(OF.IconLook("nothing", "x", "y") == nil, "unknown symbol: none")
 end)
 
+test("perf recording: runs over the session, samples, saves at unload, goes on after login, exports numbers only", function()
+    local Log, Perf = ns.PerfLog, ns.Perf
+    local oldLog, oldRec = BorometerDB.perfLog, BorometerDB.perfRecord
+    local ok, err = pcall(function()
+        BorometerDB.perfLog, BorometerDB.perfRecord = nil, nil
+        assert(not Log.Recording() and #Log.Sessions() == 0, "off by default")
+        SlashCmdList.BOROMETER("perf record")
+        assert(Log.Recording() and Perf.on and BorometerDB.perfRecord == true, "recording runs the profiler")
+        local said = capturePrint(function() SlashCmdList.BOROMETER("perf stop") end)
+        assert(Perf.on and said[1]:find("Aufzeichnung läuft", 1, true), "stop is refused while recording")
+        for _ = 1, 5 do S.update(Log.SAMPLE / 2) end
+        S.fire("PLAYER_LOGOUT")
+        assert(not Log.Recording() and not Perf.on and #Log.Sessions() == 1, "saved when the interface unloads")
+        assert(BorometerDB.perfRecord == true, "the switch stays for the next login")
+        local e = Log.Sessions()[1]
+        assert(type(e.seconds) == "number" and type(e.ms) == "number" and type(e.areas) == "table"
+            and type(e.labels) == "table" and #e.samples >= 2, "numbers and samples: " .. #e.samples)
+        for k, v in pairs(e) do
+            assert(k ~= "name" and k ~= "realm" and k ~= "character", "no character data: " .. k)
+            assert(type(v) ~= "function", k)
+        end
+        -- Switched off: saved once more, the switch gone.
+        SlashCmdList.BOROMETER("perf record")
+        assert(Log.Recording(), "on again")
+        SlashCmdList.BOROMETER("perf record")
+        assert(not Log.Recording() and BorometerDB.perfRecord == nil and #Log.Sessions() == 2, "off: saved, switch gone")
+        said = capturePrint(function() SlashCmdList.BOROMETER("perf export") end)
+        local lines = 0
+        for _, l in ipairs(said) do if l:find("BPERF", 1, true) then lines = lines + 1 end end
+        assert(lines >= 6, "export lines: " .. lines)
+        SlashCmdList.BOROMETER("perf clear")
+        assert(#Log.Sessions() == 0, "cleared")
+    end)
+    if Log.Recording() then Log.Set(false) end
+    if Perf.on then Perf.Stop() end
+    BorometerDB.perfLog, BorometerDB.perfRecord = oldLog, oldRec
+    if not ok then error(err, 0) end
+end)
+
 print(("OK %d tests"):format(passed))

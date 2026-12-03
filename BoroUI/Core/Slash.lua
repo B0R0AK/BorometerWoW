@@ -37,7 +37,7 @@ local help = {
     "/boro map - Zusätze der Weltkarte prüfen (Fehlersuche)",
     "/boro note <Text> - Notiz auf der Weltkarte an deinem Standort; /boro note dungeon|raid|pass <Name> - eigener Punkt; /boro note export - alle als Textzeilen",
     "/boro way x y - Wegpunkt im Gebiet, in dem du stehst; /boro way <Gebiet oder Karten-ID> x y; /boro way clear entfernt ihn",
-    "/boro perf - Leistung messen: /boro perf start, stop (zeigt den Bericht), reset, combat (misst jeden Kampf); ohne Zusatz der Bericht",
+    "/boro perf - Leistung messen: /boro perf start, stop (zeigt den Bericht), reset, combat (misst jeden Kampf), record (zeichnet die ganze Sitzung auf und speichert sie), export, clear; ohne Zusatz der Bericht",
     "/boro welcome - das Willkommen-Fenster mit den Basisprofilen",
     "/boro version - Build von BoroUI",
     "/boro module <name> on|off - Modul schalten",
