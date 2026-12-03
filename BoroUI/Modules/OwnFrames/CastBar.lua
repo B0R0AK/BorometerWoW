@@ -20,8 +20,26 @@ local bars, holders = {}, {}
 M.bars = bars
 
 local function cfg() return ns.Config:Get("ownframes").cast end
-local function on(c) return cfg()[CL.Norm(c.key)] and true or false end
-M.IsOn = function(key) return cfg()[CL.Norm(key)] and true or false end
+-- Another addon took over the player's cast bar: Blizzard's bar no longer listens for casts
+-- (unit cleared or events unregistered). BoroUI only fades that bar, so the sign is not its own.
+-- Then BoroUI's player bar steps aside too.
+local replaced = false
+function M.Replaced() return replaced end
+local function readReplaced()
+    local b, now = PlayerCastingBarFrame, false
+    if cfg().yield ~= false and ns.Skin.IsWidget(b) and type(b.IsEventRegistered) == "function" then
+        local ok, reg = pcall(b.IsEventRegistered, b, "UNIT_SPELLCAST_START")
+        now = ok and ns.IsPlain(reg) and not reg
+    end
+    if now == replaced then return false end
+    replaced = now
+    return true
+end
+M.ReadReplaced = readReplaced
+
+local function wanted(key) return cfg()[CL.Norm(key)] and not (replaced and key == "player") and true or false end
+local function on(c) return wanted(c.key) end
+M.IsOn = wanted
 
 -- Colour objects for the *FromBoolean calls.
 local colorObj = {}
@@ -299,7 +317,7 @@ local function quietBlizzard()
     b.bmQuiet = true
     local busy = false
     hooksecurefunc(b, "SetAlpha", function(self)
-        if busy or not (cfg().player and cfg().hideBlizzardPlayer) then return end
+        if busy or replaced or not (cfg().player and cfg().hideBlizzardPlayer) then return end
         busy = true
         self:SetAlpha(0)
         busy = false
@@ -317,7 +335,7 @@ local function applyAll()
         end
     end
     for k, h in pairs(holders) do
-        if not cfg()[k] then h:Hide() end
+        if not wanted(k) then h:Hide() end
     end
     local OF = ns.OwnFramesModule
     if OF and OF.PlaceInGroup and OF.UNITS then
@@ -342,7 +360,9 @@ function M:Apply()
         queued = true
         ns.Combat:Defer(applyQueued)
     end
-    if cfg().player and cfg().hideBlizzardPlayer then quietBlizzard()
+    readReplaced()
+    if replaced then  -- the other addon decides about Blizzard's bar
+    elseif cfg().player and cfg().hideBlizzardPlayer then quietBlizzard()
     elseif ns.Skin.IsWidget(PlayerCastingBarFrame) and PlayerCastingBarFrame.bmQuiet then PlayerCastingBarFrame:SetAlpha(1) end
     if M.Designer and M.Designer.Refresh then M.Designer.Refresh() end
 end
@@ -363,6 +383,12 @@ function M:OnEnable()
     ns.Events:Register("PLAYER_TARGET_CHANGED", self, function() refresh("target") end)
     ns.Events:Register("PLAYER_FOCUS_CHANGED", self, function() refresh("focus") end)
     ns.Events:Register("UNIT_PET", self, function(_, _, unit) if unit == "player" then refresh("pet") end end)
+    -- Other addons switch Blizzard's bar off while loading or shortly after.
+    local function recheck() if readReplaced() then M:Apply() end end
+    ns.Events:Register("PLAYER_ENTERING_WORLD", self, function()
+        recheck()
+        C_Timer.After(3, recheck)
+    end)
     ns.Events:Register("INSTANCE_ENCOUNTER_ENGAGE_UNIT", self, function()
         for i = 1, 5 do refresh("boss" .. i) end
     end)

@@ -534,6 +534,7 @@ function UnitEmpoweredChannelDuration(unit, includeHold)
 end
 PlayerCastingBarFrame = CreateFrame("StatusBar", "PlayerCastingBarFrame")
 PlayerCastingBarFrame.unit = "player"
+PlayerCastingBarFrame:RegisterEvent("UNIT_SPELLCAST_START")  -- Blizzard's bar listens for casts
 function PlayerCastingBarFrame:SetUnit(unit) self.unit = unit end
 -- Frame extras (V04). Identity-restricted flags and incoming heals are secret, like on an instance map.
 function UnitGetIncomingHeals() return S.secret("incheal") end

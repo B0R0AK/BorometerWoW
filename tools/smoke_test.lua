@@ -2720,6 +2720,29 @@ test("cast bars: at the frame below or above, on their own with a mover, back wi
     p.width = 230
 end)
 
+test("cast bars: the player bar steps aside when another addon switched Blizzard's bar off", function()
+    local CB = ns.CastBarModule
+    local o = ns.Config:Get("ownframes").cast
+    local b = PlayerCastingBarFrame
+    assert(not CB.Replaced() and CB.IsOn("player"), "Blizzard's bar listens: BoroUI's bar is on")
+    b:UnregisterEvent("UNIT_SPELLCAST_START")  -- what a replacing addon does (or SetUnit(nil))
+    S.fire("PLAYER_ENTERING_WORLD")
+    S.runTimers()
+    assert(CB.Replaced() and not CB.IsOn("player") and CB.IsOn("target"), "replaced: only the player bar yields")
+    assert(not BorometerCast_player.shown, "bar hidden")
+    b.alpha = nil
+    b:SetAlpha(1)
+    assert(b.alpha == 1, "Blizzard's bar is left to the other addon")
+    o.yield = false
+    CB:Apply()
+    assert(not CB.Replaced() and CB.IsOn("player"), "setting off: BoroUI's bar stays")
+    o.yield = nil
+    b:RegisterEvent("UNIT_SPELLCAST_START")
+    CB:Apply()
+    S.runTimers()
+    assert(not CB.Replaced() and CB.IsOn("player"), "back")
+end)
+
 test("cast bars: boss bars at the boss frames with room in the column, pet bar optional", function()
     local CB, CL = ns.CastBarModule, ns.CastLayout
     local o = CL.Config()

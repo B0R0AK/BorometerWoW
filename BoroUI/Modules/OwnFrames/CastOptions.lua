@@ -36,6 +36,11 @@ function CL.BuildBarCard(s, f, key, opts)
     if k() == "player" and not opts.choose then
         s.check("Blizzards Zauberleiste ausblenden", function() return cast().hideBlizzardPlayer end,
             function(v) cast().hideBlizzardPlayer = v end, ap)
+        s.check("Weichen, wenn ein anderes Addon die Zauberleiste ersetzt", function() return cast().yield ~= false end,
+            function(v) cast().yield = v end, ap)
+        if ns.CastBarModule.Replaced() then
+            s.note("Gerade ersetzt ein anderes Addon Blizzards Zauberleiste. BoroUIs Leiste für den Spieler ist deshalb aus.")
+        end
     end
     -- Place, gap and width follow "zeigen" and the chosen place.
     local function shown() return cast()[k()] and true or false end
