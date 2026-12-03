@@ -1,8 +1,6 @@
 local _, ns = ...
 
--- The look of the experience bar: the lane, the fill, the parts behind it, marks, ticks, the
--- text and its place, the thin second bar; M:Apply after a change in the options. The values
--- come from XPBar.lua (M.Update).
+-- The look of the experience bar.
 local M = ns.XPBar
 local Theme = ns.Theme
 local C = Theme.color
@@ -53,8 +51,7 @@ local function paintFill()
     -- The glow: a soft ember at the fill's edge, wider on a taller bar, never a flare.
     W.glow:SetWidth(math.max(8, math.floor(o.height * 0.9)))
     W.glow:SetGradient("HORIZONTAL", CreateColor(top[1], top[2], top[3], 0), CreateColor(top[1], top[2], top[3], 0.42))
-    -- Behind the fill: rested in a cool tone (not a hue of the fill, so it reads as its own part),
-    -- quest XP as cooled bronze (earned, not yet hot), every quest of the log fainter.
+    -- Behind the fill: rested XP, quest XP ready to turn in, every quest fainter.
     for _, part in ipairs({ { W.rested, C.info, 0.30 }, { W.quest, C.deep, 0.95 }, { W.questAll, C.deep, 0.42 } }) do
         local t, col = part[1]:GetStatusBarTexture(), part[2]
         t:SetTexture(file)
@@ -126,8 +123,7 @@ function M.Build()
     local holder = CreateFrame("Frame", nil, UIParent)
     W.holder = holder
     holder:SetFrameStrata("LOW")
-    -- DESIGN.md: the lane (Bahn) shows where 100 % lies; a well with a fine ring and a dark lip
-    -- under its top edge, so the fill sits in it.
+    -- DESIGN.md: the lane shows where 100 % lies.
     M.plate = Theme:Plate(holder, { radius = Theme.radius.control, grad = Theme.grad.bar, ring = C.hairStrong,
         keepRing = true })
     holder:SetSize(cfg().width, cfg().height)
@@ -257,8 +253,7 @@ function M:Apply()
     Theme:SetRole(W.left, "labelBold", levelInk, font)
     Theme:SetRole(W.mid, "label", C.text, font)
     Theme:SetRole(W.right, "labelBold", pctInk, font)
-    -- Outline from the one list of the designers (Look.OUTLINE_LIST, 02.12.2026); the old values
-    -- shadow, outline and none are keys of that list and look as before.
+    -- Outline from the one list of the designers.
     local edge = o.textEdge or "shadow"
     Theme:ApplyOutline(W.left, face, font, edge)
     Theme:ApplyOutline(W.mid, face, font, edge)

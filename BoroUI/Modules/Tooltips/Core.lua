@@ -1,24 +1,7 @@
 local _, ns = ...
 
--- What BoroUI adds to tooltips (wish 02.12.2026, packages 1-3): class colour and target of a unit,
--- guild, realm, title, the count of an item, the caster of an aura, the mount, who targets the
--- unit, health as text. This file is the shared ground; Unit*.lua, Health.lua, Item.lua and
--- Aura.lua hold the parts. It works with the skin "Tooltips" on or off.
---
--- Limits, the same as in Skins/Tooltips.lua, plus the ones of content:
---   * everything comes in through Blizzard's TooltipDataProcessor (post calls; pre calls only where
---     a line is to be left out, which is what Blizzard built them for). No method of a tooltip is
---     hooked, no script set, no field written into a tooltip, its data or its lines. State lives in
---     tables of these files.
---   * only GameTooltip (and ItemRefTooltip for items) gets lines, and only if it is not forbidden.
---   * anything that describes another unit can be secret. C_Secrets is asked first where it has
---     an answer, and every single return value is checked with ns.IsPlain before it is compared,
---     concatenated, used as a key or handed on as an argument. A secret means: the addition is
---     left out and Blizzard's line stays as it is. Never an error.
---   * a line's text is read from Blizzard's data (never from the font string) and only compared
---     once it is known to be plain.
---   * no work per frame. One 0.25 s scheduler tick runs while a unit tooltip with a live part
---     (target line, health text) is on screen, and stops with it.
+-- What BoroUI adds to tooltips. Only GameTooltip (and ItemRefTooltip for items), never a
+-- forbidden one. Anything that describes another unit can be secret.
 local plain = ns.IsPlain
 local C = ns.Theme.color
 
@@ -51,8 +34,7 @@ end
 Tips.Usable = usable
 function Tips.Game(tooltip) return tooltip ~= nil and tooltip == rawget(_G, "GameTooltip") and usable(tooltip) end
 
--- Every entry runs guarded and silent (a locked data table, a client without an API); the last
--- failure is kept for diagnosis.
+-- Every entry runs guarded and silent; the last failure is kept for diagnosis.
 function Tips.Safe(fn, ...)
     local ok, a, b, c, d = pcall(fn, ...)
     if not ok then
@@ -62,8 +44,7 @@ function Tips.Safe(fn, ...)
     return a, b, c, d
 end
 
--- C_Secrets answers before a value is fetched; without it (or with a secret answer) the single
--- values decide.
+-- C_Secrets answers before a value is fetched; without it the single values decide.
 local function open(name, ...)
     local api = rawget(_G, "C_Secrets")
     local fn = api and api[name]
@@ -109,8 +90,7 @@ end
 
 function Tips.Hex(c) return ("|cff%02x%02x%02x"):format(c[1] * 255 + 0.5, c[2] * 255 + 0.5, c[3] * 255 + 0.5) end
 
--- The first line of a type in Blizzard's data and the index Blizzard gave it in the tooltip
--- (lineData.lineIndex, set in ProcessLineData once the line is added).
+-- The first line of a type in Blizzard's data and the index Blizzard gave it in the tooltip.
 function Tips.FindLine(data, lineType)
     if lineType == nil or type(data.lines) ~= "table" then return nil end
     for _, line in ipairs(data.lines) do
@@ -141,8 +121,7 @@ function Tips.Pair(tooltip, label, value, r, g, b)
     tooltip:AddDoubleLine(ns.L(label), value, d[1], d[2], d[3], r or t[1], g or t[2], b or t[3])
 end
 
--- Handlers per data type, in the order of the TOC. One post call per type is registered at
--- login; a handler asks its own switch first.
+-- Handlers per data type, in the order of the TOC.
 local handlers, order = {}, {}
 function Tips.Handle(kind, fn)
     if not handlers[kind] then
@@ -158,8 +137,7 @@ local function dispatch(kind, tooltip, data)
 end
 Tips._dispatch = dispatch  -- tests
 
--- Pre calls are registered the first time their option is on (they cannot be taken back, and
--- with the first one Blizzard routes every tooltip or line through its delegate once more).
+-- Pre calls are registered the first time their option is on.
 local lazy = {}
 function Tips.Lazy(key, wanted, register)
     lazy[#lazy + 1] = { key = key, wanted = wanted, register = register }
@@ -174,8 +152,7 @@ function Tips.Apply()
     end
 end
 
--- The live part: while GameTooltip shows the unit tooltip that was built last, the listeners are
--- called every 0.25 s; they are told when it ends.
+-- The live part: while the unit tooltip shows, the listeners are called every 0.25 s.
 local live = { listeners = {} }
 function Tips.OnLive(tick, stop) live.listeners[#live.listeners + 1] = { tick = tick, stop = stop } end
 local function stop()

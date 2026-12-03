@@ -1,16 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Experience bar in Borometer style: a rounded lane (well), the fill as forged metal (gradient,
--- light top edge, a quiet glow at its end), and behind the fill the parts still to come: quest XP
--- (ready to turn in) as cooled bronze, optionally every quest of the log fainter still, rested XP
--- in a cool tone with a fine end mark. Optional ticks. Text inside the bar (level left, numbers
--- centre, percent right in gold: Glut-Regel, gold on numbers) or as one line beside it, either
--- from the switches under "Teile" or from a template (Text.lua). Options: /boro xp. Own frame,
--- placed with ns.Mover; Blizzard's bars are hidden through their manager (see hideBlizzard).
--- Files: Data.lua (quest XP, session, pace), Text.lua (templates), Bar.lua (frames, look, Apply),
--- Modes.lua (reputation, honour, second bar), Tooltip.lua (tooltip, menu), Gain.lua (the
--- "+1,250" on a gain).
+-- Experience bar in Borometer style.
 local M = ns:NewModule("XPBar")
 ns.XPBar = M
 local Theme = ns.Theme
@@ -19,14 +10,14 @@ local D, XT = ns.XPData, ns.XPText
 ns.Config:Register("xpbar", {
     width = 520, height = 16, hideBlizzard = true,
     text = "always",      -- always | hover | off
-    textPos = "inside",   -- inside | outside (beside the bar, towards the screen centre) | above | below | left | right
+    textPos = "inside",   -- inside | outside | above | below | left | right
     show = { level = true, numbers = true, percent = true, rested = true, quest = true },
     ticks = 10,           -- 0 | 10 | 20
     color = "glut",       -- glut | class | classic
     hideInCombat = false,
     atMax = "rep",        -- at max level: rep (the watched reputation) | hide
     texture = "metal",    -- metal (gradient with sheen) | flat | a LibSharedMedia status bar
-    textFont = "body", textSize = 0, textEdge = "shadow",   -- size 0 = from the bar height; textEdge: a key of Look.OUTLINE_LIST
+    textFont = "body", textSize = 0, textEdge = "shadow",   -- size 0 = from the bar height
     levelColor = "text", percentColor = "accent",           -- text | accent
     numberFormat = "full",  -- full (12,345) | short (12.3k)
     restedBar = true, glow = true,
@@ -36,8 +27,7 @@ ns.Config:Register("xpbar", {
     secondBar = "none",     -- none | rep | honor: a thin second bar under (beside) the main bar
     secondHeight = 5,
     tooltip = true,         -- details, XP per hour and time to the next level on hover
-    -- Added 02.12.2026 (wish: "EP durch abgeschlossene Quests"): quest XP behind the fill, the
-    -- text kit, the note on a gain.
+    -- Quest XP behind the fill, the text kit, the note on a gain.
     questBar = true,        -- XP of quests ready to turn in, as its own part of the bar
     questAll = false,       -- also every other quest of the log, fainter
     textPreset = "parts",   -- parts (the switches under "Teile") | a key of XPText.PRESETS | custom
@@ -148,8 +138,7 @@ local function update()
     W.rested:SetMinMaxValues(0, max)
     W.quest:SetMinMaxValues(0, max)
     W.questAll:SetMinMaxValues(0, max)
-    -- XP is not on the secret list; if it ever is, the values go to the engine unchanged and
-    -- everything Lua would have to compute is left out.
+    -- XP is not on the secret list.
     if ns.IsSecret(cur) or ns.IsSecret(max) or ns.IsSecret(exhaust) then
         M.ClearExtras()
         W.line:SetFormattedText("%s / %s", cur, max)
@@ -192,18 +181,14 @@ local function update()
 end
 M.Update = update
 
--- Beside the bar: on the side facing the screen centre (tested 30.11.2026: at the top edge the
--- text above the bar was cut off).
+-- Beside the bar: on the side facing the screen centre.
 function M.Upper()
     local _, y = W.holder:GetCenter()
     local top = UIParent:GetHeight()
     return y and top and y > top / 2
 end
--- Blizzard's own XP/reputation bars. Fading by alpha does not hold: the containers fade back in
--- through their own FadeInAnimation (tested 30.11.2026, Forever: the bar came back at the top).
--- So the manager that parents both containers is hidden, its events unregistered, and hidden
--- again whenever something shows it. The manager is not protected; Blizzard's calls on it
--- (UpdateBarsShown …) keep working on a hidden frame.
+-- Blizzard's own XP and reputation bars: their manager is hidden, its events unregistered,
+-- and hidden again whenever something shows it. The manager is not protected.
 local function hideBlizzard()
     local manager = StatusTrackingBarManager
     if not manager then return end

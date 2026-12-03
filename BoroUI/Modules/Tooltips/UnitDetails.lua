@@ -1,22 +1,6 @@
 local _, ns = ...
 
--- Details of a player's tooltip (package 2): title and realm in the name line, the guild line
--- (the own guild stands out, rank on request), faction and PvP line quiet or gone.
---
--- Blizzard's data has line types for name, level and creature type only
--- (Enum.TooltipDataLineType: UnitName, UnitLevel, UnitType, UnitOwner, UnitThreat, UnitDead); the
--- guild, faction and PvP lines are plain "None" lines. They are found without searching texts:
--- the line's text in Blizzard's data must be plain and equal the value an API returns
--- (GetGuildInfo, UnitFactionGroup, the global PVP), compared as a whole. A secret text or a
--- secret API value means the line is not found and stays Blizzard's.
---   name line    rebuilt from UnitName / UnitPVPName (never from the line's text) and set on the
---                line's font string; only when title or realm are not wanted as Blizzard has them.
---   guild        colour of the finished line; with the rank, the plain text plus the rank.
---   faction/PvP  "dim": colour of the finished line. "hide": a tooltip pre call marks the lines
---                (a set with weak keys, nothing is written into the line tables) and a line pre
---                call leaves them out, which is what Blizzard's pre calls are for
---                (TooltipDataHandler.lua, CAN_TERMINATE). Both pre calls are registered the first
---                time "hide" is chosen. A line that still got in (another type) is dimmed.
+-- Details of a player's tooltip (name line, guild, faction, PvP), found without searching texts.
 local Tips = ns.Tips
 local UL = ns.TipsUnitLines
 local plain = ns.IsPlain
@@ -44,8 +28,7 @@ function UL.NameText(unit, o)
     return base
 end
 
--- A "None" line whose plain text is `wanted`, optionally in pointed brackets or followed by
--- "-Realm": returns the line and its index.
+-- A "None" line whose plain text is `wanted` (also in pointed brackets or with "-Realm").
 local function lineWith(data, from, wanted, loose)
     local lines, none = data.lines, lineTypes().None
     for i = from, #lines do

@@ -1,14 +1,12 @@
 local _, ns = ...
 
--- /boro is the command since the rename to BoroUI (01.12.2026); /bm and /borometer stay as
--- aliases so old macros keep working.
+-- /boro is the command since the rename to BoroUI.
 SLASH_BOROMETER1 = "/boro"
 SLASH_BOROMETER2 = "/bm"
 SLASH_BOROMETER3 = "/borometer"
 SLASH_BOROMETER4 = "/boroui"
 
--- /rl reloads the interface (wish 30.11.2026), like /reload. Another addon that also claims /rl
--- may win; then /reload still works.
+-- /rl reloads the interface, like /reload.
 SLASH_BOROMETERRELOAD1 = "/rl"
 SlashCmdList.BOROMETERRELOAD = function() ReloadUI() end
 

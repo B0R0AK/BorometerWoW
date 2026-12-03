@@ -1,18 +1,12 @@
 local _, ns = ...
 
--- Languages (wish 30.11.2026: Borometer also in English). The source text is German; every text
--- shown goes through L, which returns the English text from Locale/enUS.lua when English is on
--- and the German key otherwise (also for a key without translation). Widgets translate their
--- labels themselves (Options/Widgets.lua), so most modules pass German text as before.
--- Language: setting "general.language" = auto | de | en; auto follows the client (deDE → de).
--- The setting takes effect after /reload (texts are set when frames are built).
+-- Language: setting "general.language" = auto | de | en; auto follows the client.
 ns.Config:Register("general", { language = "auto" })
 
 local EN = {}
 ns.LocaleEN = EN
 
--- The client's language does not change in a session: asked once (L runs for every text shown,
--- some of them in a timer). The setting itself is still read each time.
+-- The client's language does not change in a session: asked once.
 local client
 local function language()
     local o = ns.Config.ready and ns.Config:Get("general")

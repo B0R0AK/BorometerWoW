@@ -1,9 +1,6 @@
 local _, ns = ...
 
--- Display names, groups and one sentence (what the skin covers) for the skin switches on the page
--- "Fenster und Skins". A skin missing here still shows, under "Weitere" with its internal name, so
--- a new skin never disappears from the page. `page`: the skin is switched on a page of its own
--- (the chat's look, Blizzard's Edit Mode); the list then leads there instead of a second switch.
+-- Display names, groups and one sentence per skin for the page "Fenster und Skins".
 ns.SkinLabels = {
     groups = { "Charakter", "Fenster", "Händler & Post", "Sammlung & Inhalte", "Gruppe & Gilde",
         "System", "Addons", "Weitere" },

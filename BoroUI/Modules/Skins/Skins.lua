@@ -1,11 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- The skins as a module: its switch is the master switch of every skin. Which skins run is the
--- page "Fenster und Skins" (Options/WindowsPage.lua, areas "Blizzards Fenster" and "Andere
--- Addons"; since the redesign of 02.12.2026 there is no panel of its own). Skins hide Blizzard
--- art and install hooks that cannot be undone, so a change works after /reload.
--- /boro skins opens the list, /boro skin <name> on|off switches one.
+-- The skins as a module: its switch is the master switch of every skin.
 local M = ns:NewModule("Skins")
 ns.SkinsPanel = M
 local Labels = ns.SkinLabels
@@ -33,9 +29,7 @@ function M.Grouped()
     return out
 end
 
--- A skin whose switch differs from what runs: switched off but running, or switched on although
--- its addon is loaded and it did not run (switched on after login). A skin whose owner addon has
--- not loaded yet is neither: it follows the switch when the addon loads.
+-- A skin whose switch differs from what runs.
 function M.Pending(name)
     local on, running = ns.Skin:IsEnabled(name), ns.Skin:IsApplied(name)
     if running and not on then return true end
@@ -88,7 +82,7 @@ function M:PrintList()
     for _, g in ipairs(M.Grouped()) do
         local parts = {}
         for _, s in ipairs(g.skins) do
-            -- On in accent, off dimmed: no green/red as a verdict (review 30.11.2026).
+            -- On in accent, off dimmed: no green/red as a verdict.
             local function hex(t) return ("%02x%02x%02x"):format(t[1] * 255, t[2] * 255, t[3] * 255) end
             local c = ns.Skin:IsEnabled(s.name) and hex(ns.Theme.color.lite) or hex(ns.Theme.color.dim)
             parts[#parts + 1] = ("|cff%s%s|r"):format(c, s.name)

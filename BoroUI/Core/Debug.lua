@@ -12,16 +12,13 @@ function Debug.Print(first, ...)
 end
 
 -- Runs fn in an error boundary. One broken module or skin must not stop the rest.
--- Each distinct error is reported once.
 function Debug.Guard(label, fn, ...)
     local ok, err = pcall(fn, ...)
     if not ok then
         local key = label .. tostring(err)
         if not seen[key] then
             seen[key] = true
-            -- With BugGrabber (BugSack) installed the error goes to it, like any other addon's
-            -- error (wish 01.12.2026: "Errors im Chat, aber nicht in BugGrabber"); without it,
-            -- one line in the chat as before. The boundary stays: the rest keeps running.
+            -- With BugGrabber installed the error goes to it, like any other addon's error.
             local handler = rawget(_G, "BugGrabber") and type(geterrorhandler) == "function" and geterrorhandler()
             if handler then
                 pcall(handler, "BoroUI [" .. label .. "]: " .. tostring(err))

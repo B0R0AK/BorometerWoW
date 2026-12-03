@@ -1,18 +1,13 @@
 local _, ns = ...
 local L = ns.L
 
--- Skins for windows of other addons (wish 30.11.2026: Dungeon Journal, Auctionator, Chattynator).
--- Their code is not at hand here, so the player picks the window: "/boro skin add" with the mouse
--- over it gives the top-level window under the pointer the generic window skin (Skin.Window) and
--- remembers its name; it is skinned again on every login as soon as it exists.
--- "/boro skin remove <name>" forgets it (Blizzard's look returns after /reload).
+-- Skins for windows of other addons.
 local Skin = ns.Skin
 
 ns.Config:Register("customSkins", { names = {} })
 local function cfg() return ns.Config:Get("customSkins") end
 
--- Skinned names: each once (review 30.11.2026: this ran on every ADDON_LOADED and queued a
--- deferred job each time in combat). Not while the skins are switched off as a whole.
+-- Skinned names: each once.
 local applied = {}
 local function apply(name)
     if applied[name] or not ns.Config:IsModuleEnabled("Skins") then return applied[name] or false end

@@ -1,7 +1,6 @@
 local _, ns = ...
 
--- Which Blizzard frames get a Borometer frame (Core/Holder.lua): unit frames, damage meter,
--- buffs and debuffs. Each is held once its owner addon has loaded.
+-- Which Blizzard frames get a Borometer holder (Core/Holder.lua).
 local M = ns:NewModule("Holders")
 local H = ns.Holder
 
@@ -14,9 +13,7 @@ local SPECS = {
         pos = { "TOPLEFT", "TOPLEFT", 520, -180 }, size = { 232, 100 } },
     { key = "meter", frame = "DamageMeter", label = "Damage Meter", addon = "Blizzard_DamageMeter", point = "TOPLEFT",
         pos = { "BOTTOMRIGHT", "BOTTOMRIGHT", -320, 200 }, size = { 280, 40 }, keepBox = true, fitSize = true, noHook = true, default = false },
-    -- Added 01.12.2026 (wish: "Chat kommt auch ins Boroui"): the chat's place in BoroUI's move mode.
-    -- ChatFrame1 keeps its parent (dock and docked windows hang on it); its size stays Blizzard's
-    -- grip, its Edit Mode box goes. Not with Chattynator, which draws its own chat.
+    -- The chat's place in BoroUI's move mode.
     { key = "chat", frame = "ChatFrame1", label = "Chat", point = "BOTTOMLEFT", noParent = true, fitSize = true,
         posFromFrame = true, pos = { "BOTTOMLEFT", "BOTTOMLEFT", 32, 95 }, size = { 430, 120 },
         skipIf = function() return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Chattynator") end },
@@ -24,14 +21,11 @@ local SPECS = {
         pos = { "TOPRIGHT", "TOPRIGHT", -240, -16 }, size = { 280, 44 } },
     { key = "debuffs", skipIf = function() return ns.Config:Get("playerauras").enabled end, frame = "DebuffFrame", label = "Debuffs", addon = "Blizzard_BuffFrame", point = "TOPRIGHT",
         pos = { "TOPRIGHT", "TOPRIGHT", -240, -130 }, size = { 280, 44 } },
-    -- Added 30.11.2026: the micro menu in a Borometer frame.
+    -- The micro menu.
     { key = "micromenu", frame = "MicroMenuContainer", label = "Mikromenü", addon = "Blizzard_MicroMenu", point = "BOTTOMRIGHT",
-        -- Above Blizzard's bag bar, which sits in the bottom right corner (tested 01.12.2026: on
-        -- the corner itself the bag bar lay over it).
+        -- Above Blizzard's bag bar, which sits in the bottom right corner.
         pos = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56 }, size = { 300, 40 } },
-    -- Added 01.12.2026 (wish: "Taschenleiste auch durch BoroUI übernehmen"): Blizzard's bag bar in a
-    -- BoroUI frame, in the corner under the micro menu; moved with /boro unlock, its Edit Mode box
-    -- goes (Core/Holder.lua).
+    -- Blizzard's bag bar, in the corner under the micro menu.
     { key = "bagbar", frame = "BagsBar", label = "Taschenleiste", addon = "Blizzard_MainMenuBarBagButtons",
         point = "BOTTOMRIGHT", pos = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8 }, size = { 240, 44 } },
 }
@@ -45,12 +39,7 @@ local function holdAll()
 end
 
 function M:OnEnable()
-    -- The damage meter leaves BoroUI's frame (01.12.2026): held, Blizzard's meter code ran tainted
-    -- ("attempt to compare field 'specIconID' (a secret number value, while execution tainted by
-    -- 'BoroUI')" in Edit Mode and in its row list) even without hooks on the meter. Its place is
-    -- Edit Mode's again; switched on once more under Blizzard-Rahmen it is held as before. Done
-    -- once per profile. (The error stayed: the layout still named BorometerHolder_meter as the
-    -- meter's anchor. Core/EditAnchors.lua repairs that, also after a drag of the held meter.)
+    -- The damage meter leaves BoroUI's frame.
     local all = ns.Config:Get("holders")
     if not all.meterReleased then
         all.meterReleased = true

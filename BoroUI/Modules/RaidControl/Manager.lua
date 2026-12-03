@@ -1,29 +1,6 @@
 local _, ns = ...
 
--- The look of Blizzard's group manager (CompactRaidFrameManager, Forever 1.60.1:
--- Blizzard_CompactRaidFrames/Mainline, loaded for Camelot through [Family]); redesign 02.12.2026.
--- It is the card under BoroUI's group button (RaidControl.lua). Its content stays Blizzard's: the
--- flow container lays the rows out again on every group change (CompactRaidFrameManager_
--- UpdateOptionsFlowContainer), so nothing is moved, sized, shown or hidden here.
--- In Forever the marker buttons are plain buttons that call SetRaidTarget and PlaceRaidMarker
--- from their own OnClick; a value BoroUI wrote where that code reads would taint the click. So,
--- like the action bars: no field in the manager's tables, no hooksecurefunc, no HookScript, no
--- SetScript, none of Blizzard's Lua functions called. Only textures on Blizzard's frames and widget
--- calls on their regions. (Before: the generic window scan with its script hooks and a
--- hooksecurefunc on CompactRaidFrameManager_UpdateOptionsFlowContainer.)
--- What Blizzard changes later (atlases on hover, press and choice, the tab's font object, pooled
--- dividers) is followed by painting again: while the card is open, one frame after mouse presses
--- and after the group and target events (Skins/Panels.lua: PS.Watcher). Alpha, desaturation and
--- vertex colour survive Blizzard's SetAtlas.
---   card      BoroUI's plate with a head band; Blizzard's painted background off
---   head      title in Anton, the count in gold (a number), the info button in ash
---   tools     edit mode, settings, hidden mode, everyone assist, ready check, role poll, countdown,
---             difficulty: quiet tiles, the symbols in soft ink; "everyone is assistant" on = gold
---   markers   "Unit / Ground" as a segment switch (chosen bright, the other quiet); every marker
---             in a dark box without Blizzard's gold frame, the marker symbols keep their colours;
---             the ring turns gold where Blizzard shows a marker as set; remove and reset in ash
---   filters   role and group buttons of a raid in grey instead of gold
---   leave     quiet buttons (leaving is no main action)
+-- The look of Blizzard's group manager.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -54,7 +31,7 @@ local function tex(b, getter)
     return usable(t) and type(t.SetAlpha) == "function" and t or nil
 end
 
--- The pointer on one of Blizzard's buttons: its own highlight texture as a wash (the client shows it).
+-- Pointer on one of Blizzard's buttons: its own highlight texture as a wash.
 local function hover(b, inset)
     if type(b.SetHighlightTexture) ~= "function" then return end
     b:SetHighlightTexture(Theme.bar)
@@ -106,8 +83,7 @@ local function head(d)
     end
 end
 
--- A tool of the manager: a quiet tile, its symbol in soft ink (Blizzard swaps the atlas for hover
--- and press; the tint stays), a wash under the pointer.
+-- A tool of the manager: a quiet tile, its symbol in soft ink, a wash under the pointer.
 local function tool(b)
     if not usable(b) then return end
     if not parts[b] then
@@ -131,8 +107,7 @@ local function dividers(m)
     end
 end
 
--- "Unit / Ground": Blizzard keeps the choice in raidMarkers.activeTab (read only) and sets the
--- tab's atlas and font object when it changes.
+-- "Unit / Ground" tabs: Blizzard sets atlas and font object when the choice changes.
 local function segment(tab, chosen)
     if not usable(tab) then return end
     local p = parts[tab]
@@ -171,7 +146,7 @@ local function marker(b, quiet)
             p.plate:SetRing(set and C.gold or C.hairStrong)
         end
     end
-    -- Remove and reset are tools, not markers: ash. Blizzard desaturates them itself when they are off.
+    -- Remove and reset are tools, not markers: ash.
     if quiet and usable(b.markerTexture) then
         local c = C.dim
         b.markerTexture:SetVertexColor(c[1], c[2], c[3], 1)
@@ -191,8 +166,7 @@ local function markers(box)
     marker(box.raidMarkerReset, true)
 end
 
--- Role and group filters of a raid: Blizzard's gold buttons in grey; which one is chosen still
--- shows through Blizzard's own atlas (selected is brighter).
+-- Role and group filters of a raid.
 local function filters(box)
     if not usable(box) then return end
     local list = { box.filterRoleTank, box.filterRoleHealer, box.filterRoleDamager }

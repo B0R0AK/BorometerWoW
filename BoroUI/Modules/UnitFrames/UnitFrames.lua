@@ -1,16 +1,7 @@
 local _, ns = ...
 
--- Player, target and target-of-target frames (Blizzard_UnitFrame, Forever 1.60.1: Mainline layout
--- with Camelot overrides). The frames are secure unit buttons: only their look changes, never
--- position, size, visibility of the frame or its scripts; switches apply out of combat.
---   classColor  health in class colour. Blizzard paints the bar green in UnitFrameHealthBar_Update
---               (SetStatusBarColor); a post-hook recolours it. Unit identity can be secret in 12.x,
---               so a secret or non-player unit keeps Blizzard's colour (Borometer frame: reaction).
---   portrait / name / level   shown or not. Name and level are hidden with Hide plus hooks:
---               alpha alone did not hold (tested 30.11.2026: SetTextColor brings the text back).
---   style       Borometer frame: Blizzard's frame art, portrait ring and name background off; flat
---               bars on a dark plate that also holds the name row; the level as a small badge with
---               the number in gold (Glut-Regel: gold on numbers); a fine ring around the portrait.
+-- The look of Blizzard's player, target and target-of-target frames. Only setters:
+-- a secret or non-player unit keeps Blizzard's colour.
 local M = ns:NewModule("UnitFrames")
 ns.UnitFrames = M
 local Skin = ns.Skin
@@ -22,8 +13,7 @@ ns.Config:Register("unitframes", {
     player = { classColor = true, portrait = true, name = true, level = true, text = true },
     target = { classColor = true, portrait = true, name = true, level = true, text = true },
     tot = { classColor = true, portrait = true, name = true },
-    -- Added 30.11.2026 (wish: more settings):
-    text = "blizzard",     -- health/power text: blizzard (Blizzard's setting) | numeric | percent | both | none
+    text = "blizzard",     -- blizzard (Blizzard's setting) | numeric | percent | both | none
     textFont = "body", textSize = 10, textEdge = "outline",   -- a key of Look.OUTLINE_LIST, or "all"
     nameFont = "body", nameSize = 12.5,
     nameColor = "text",    -- text | class | accent
@@ -86,9 +76,7 @@ end
 
 local KEYS = { "player", "target", "tot" }
 
--- Parts are resolved once and kept (performance review 01.12.2026: paint ran on every colour
--- hook and target change and built six tables each time); Apply and entering the world resolve
--- them again.
+-- Parts are resolved once and kept; Apply and entering the world resolve them again.
 local partsCache = {}
 local function parts(key)
     local p = partsCache[key]
@@ -130,9 +118,7 @@ local function reactionColor(unit)
     return C.pos
 end
 
--- Mana and other power: the common ones in quieter tones than Blizzard's pure blue and red
--- (tested 30.11.2026: pure blue next to the flat bars looked harsh), the rest in Blizzard's power
--- colours (PowerBarColor); unknown or secret: rest grey.
+-- Power colours: the common ones in quieter tones, the rest Blizzard's.
 local POWER = {
     MANA = { 0.27, 0.50, 0.92 }, RAGE = { 0.80, 0.27, 0.22 }, ENERGY = { 0.90, 0.78, 0.35 },
     FOCUS = { 0.85, 0.52, 0.25 }, RUNIC_POWER = { 0.30, 0.72, 0.88 },
@@ -150,8 +136,7 @@ local function powerColor(unit)
     return t or Theme.seriesRest
 end
 
--- Flat bar texture for the Borometer frame. Blizzard re-sets the texture (power type change,
--- classification), so SetStatusBarTexture is hooked; `busy` stops the hook from answering itself.
+-- Flat bar texture for the Borometer frame.
 local busy = false
 local function flatten(bar)
     if busy or not Skin.IsWidget(bar) then return end
@@ -226,8 +211,7 @@ local function hookBars(key, p)
     end
 end
 
--- Name and level: hidden with Hide; Blizzard's Show/SetShown/SetAlpha/SetTextColor are answered
--- by hiding again while the switch is off.
+-- Name and level: hidden with Hide.
 local concealed = {}
 -- keep = true: on the way back nothing is shown, Blizzard shows the region when it wants it.
 local function conceal(region, hidden, keep)
@@ -299,9 +283,7 @@ local function applyFrame(key)
     local d = decorate(key, p)
 
     alpha(p.art, not on)
-    -- Combat flash and status glow run through Blizzard's flash (alpha animated), the name
-    -- background is re-shown with the faction: alpha did not hold (tested 30.11.2026, red ring
-    -- around the hidden portrait in combat), so they are concealed like name and level.
+    -- Combat flash and status glow stay Blizzard's.
     conceal(p.flash, on, true)
     conceal(p.status, on, true)
     conceal(p.nameBg, on, true)
@@ -316,8 +298,7 @@ local function applyFrame(key)
         d.plate:SetRing(ring)
     end
     alpha(p.portrait, o.portrait)
-    -- Without the portrait its overlays go too: damage numbers (HitIndicator), combat swords and
-    -- the corner ornament sit where the portrait was.
+    -- Without the portrait its overlays go too.
     alpha(p.hit, o.portrait)
     if p.context then
         alpha(p.context.AttackIcon, o.portrait)
@@ -337,8 +318,6 @@ local function applyFrame(key)
         end
         if Skin.IsWidget(p.level) then Skin.Font(p.level, "headline", C.lite) end
         -- Health and power texts: Blizzard fills them (secret values in combat); only setters here.
-        -- The outline is a key of Look.OUTLINE_LIST ("outline", "shadow" and "none" from before are
-        -- keys of it too); "all" ("Wie alle") takes the look's outline.
         for _, fs in pairs(p.texts or {}) do
             if Skin.IsWidget(fs) and type(fs.SetFont) == "function" then
                 Theme:ApplyOutline(fs, faceOf(all.textFont, Theme.bodyBold), all.textSize,
@@ -367,9 +346,7 @@ local function applyTextSetting()
     local want = mode == "NONE" and "0" or "1"
     local changed = GetCVar("statusTextDisplay") ~= mode
     if changed then SetCVar("statusTextDisplay", mode) end
-    -- Blizzard's bars redraw their text only on a change of "statusText" (TextStatusBarMixin,
-    -- CVAR_UPDATE); a new display mode alone was shown only after going through "Aus"
-    -- (tested 30.11.2026). So the switch is flipped once.
+    -- Blizzard's bars redraw their text only on a change of "statusText".
     if changed and want == "1" and GetCVar("statusText") == "1" then SetCVar("statusText", "0") end
     if GetCVar("statusText") ~= want then SetCVar("statusText", want) end
 end
@@ -404,10 +381,7 @@ function M:OnEnable()
     started = true
     ns.Events:Register("PLAYER_ENTERING_WORLD", self, function() M:Apply() end)
     ns.Events:Register("PLAYER_TARGET_CHANGED", self, onUnitChange)
-    -- UNIT_TARGET fires for every unit's target change (raid, nameplates): only the target's own
-    -- change touches a frame here, the target of target (performance review 01.12.2026).
-    -- Since 03.12.2026 on a frame of its own that asks the client for the target's event only, so
-    -- the others never reach Lua.
+    -- UNIT_TARGET on a frame of its own, asked for the target only.
     local watch = CreateFrame("Frame")
     if watch.RegisterUnitEvent then
         watch:RegisterUnitEvent("UNIT_TARGET", "target")

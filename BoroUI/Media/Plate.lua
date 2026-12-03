@@ -1,9 +1,6 @@
 local _, ns = ...
 
--- Metal plates (DESIGN.md, Elevation & Depth): a filled shape with a vertical gradient, a 1px ring,
--- the gold light edge on top (--edge-lit) and, for things that lie over others, a soft cast
--- shadow. Built from textures on the owner (BACKGROUND layer), so they sit under its children and
--- need no Mixin on Blizzard frames. Rounded corners use nine-slice textures (Media/round*.tga).
+-- Metal plates: filled shape with a gradient, a 1px ring, a light edge and an optional shadow.
 local Theme = ns.Theme
 
 local Plate = {}
@@ -25,19 +22,12 @@ local function gradient(tex, top, bottom, alpha)
 end
 
 -- Square corners: the ring as four 1px lines.
--- Pixel-exact lines (wish 01.12.2026, "Linien auch pixelgenau"): a 1 px line is one screen pixel
--- thick at every interface scale, not one interface unit (at 0.65 on 1600 lines that is 1.35
--- pixels and reads soft). Each line remembers its direction; Theme:RefreshPixelLines sets them all
--- again when the scale changes (UIScale, Blizzard's slider, a holder's own scale).
 local pixelLines = setmetatable({}, { __mode = "k" })
 local function pixelSize(region)
     local _, h = GetPhysicalScreenSize()
-    -- A forbidden region (a plate on a frame Blizzard has locked away from addons, e.g. a tooltip
-    -- or name plate in an instance) must not be asked anything (reported 02.12.2026: "Attempt to
-    -- access forbidden object" from RefreshPixelLines when Edit Mode closed).
+    -- A forbidden region must not be asked anything.
     if region.IsForbidden and region:IsForbidden() then return 1 end
-    -- The region itself can answer "not forbidden" while its parent is (the error came back,
-    -- 02.12.2026): the call is guarded, a failure means "leave this one alone" (second result).
+    -- The region itself can answer "not forbidden" while its parent is.
     local ok, scale = true, nil
     if region.GetEffectiveScale then ok, scale = pcall(region.GetEffectiveScale, region) end
     if not ok then return 1, true end
@@ -89,15 +79,7 @@ local function lineRing(owner, anchor, layer, sublevel)
     return lines
 end
 
--- opts:
---   anchor   region to cover (default owner); inset (px, negative = outset)
---   radius   0 (square) or 5/6/9/11
---   fill     color table, or grad = { top, bottom }; alpha
---   ring     color table (false = none); lit = true for the gold light edge
---   shadow   true for the soft cast shadow. Not used in WoW: tested 30.11.2026 in Forever, over the
---            bright game world it reads as a dark halo around every window (DESIGN.md's --cast
---            is made for a dark app window, not for frames over a 3D scene).
---   layer    draw layer (default BACKGROUND); base sublevel offset (default 0)
+-- opts: fill, ring, radius, shadow and the region to cover.
 function Theme:Plate(owner, opts)
     opts = opts or {}
     local anchor, inset = opts.anchor or owner, opts.inset or 0
@@ -105,11 +87,7 @@ function Theme:Plate(owner, opts)
     -- Global look (Media/Look.lua): corners round | soft (all 5) | square, rings on/off.
     local look = self.look
     local radius = opts.radius or 0
-    -- Quiet rings (design revision 01.12.2026, DESIGN.md: "Tiefe durch gestufte Metallflächen und
-    -- Haarfugen, nicht durch Rahmen"): small plates (fields, controls, slots, wells; radius under
-    -- the popover's 9) draw no ring at rest. Their ring shows only when it says something: a
-    -- colour other than the neutral hairlines (quality, debuff type, focus gold) or the hover edge.
-    -- Windows, cards and popovers keep their edge; keepRing keeps any ring.
+    -- Quiet rings: small plates draw no ring at rest.
     local quiet = radius < (self.radius and self.radius.popover or 9) and not opts.keepRing
     if look and look.corners == "square" then radius = 0
     elseif look and look.corners == "soft" and radius > 5 then radius = 5 end
@@ -122,8 +100,7 @@ function Theme:Plate(owner, opts)
         local s = owner:CreateTexture(nil, layer, nil, SUB.shadow + base)
         sliced(s, self.shadow.file, self.shadow.margin)
         if opts.shadow == "soft" then
-            -- A close, light shadow for small bars over the bright world (tested 01.12.2026: the
-            -- full shadow read as a dark box around the breath bar).
+            -- A close, light shadow for small bars over the bright world.
             s:SetVertexColor(0, 0, 0, 0.4)
             s:SetPoint("TOPLEFT", anchor, "TOPLEFT", inset - 5, -inset + 2)
             s:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -inset + 5, inset - 6)
@@ -179,7 +156,7 @@ function Plate:SetFill(fill, alpha)
     end
     if type(fill[1]) == "table" then
         tex:SetVertexColor(1, 1, 1, 1)
-        -- The plate keeps its two colour objects here too (performance review 03.12.2026).
+        -- The plate keeps its two colour objects here too.
         local lo, hi = self.gradLo, self.gradHi
         if not lo then
             lo, hi = CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0)
@@ -190,8 +167,7 @@ function Plate:SetFill(fill, alpha)
         hi.r, hi.g, hi.b, hi.a = top[1], top[2], top[3], alpha or top[4] or 1
         tex:SetGradient("VERTICAL", lo, hi)
     else
-        -- Flat colour: the plate keeps its own two colour objects (review 30.11.2026: two new
-        -- CreateColor per hover on every button).
+        -- Flat colour: the plate keeps its own two colour objects.
         local a = alpha or fill[4] or 1
         local c = self.flat
         if not c then

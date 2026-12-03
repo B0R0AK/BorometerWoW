@@ -1,17 +1,6 @@
 local ADDON, ns = ...
 
--- /boro perf: a light profiler for BoroUI's own code. Off by default, and then free: nothing in
--- a hot path asks "is the profiler on". Measuring works by swapping function pointers at the few
--- central places the code is dispatched from (sites): on start every site's function is replaced
--- by a timed wrapper, on stop the original goes back.
---   Perf:Site(area, label, get, set)   a local function (get returns it, set replaces it)
---   Perf:Field(area, label, tbl, key)  a function in a table field
---   Perf:Scripts(area, script, each)   a script handler on a set of frames (each(visit) lists them)
---   ns.Events / ns.Scheduler           their own measured dispatch (SetProfiler)
--- Secret values: the profiler never looks at an argument. Wrappers pass "..." through untouched;
--- the only thing read is the event name (always a plain string) and the clock (debugprofilestop).
--- Nested sites: every site keeps its own (inclusive) numbers; the areas and the total only count
--- the outermost one, so nothing is counted twice. The report: Core/PerfReport.lua.
+-- /boro perf: a light profiler for BoroUI's own code.
 local Perf = { on = false }
 ns.Perf = Perf
 
@@ -127,8 +116,7 @@ function Perf:Field(area, label, tbl, key)
     return self:Site(area, label, function() return tbl[key] end, function(fn) tbl[key] = fn end)
 end
 
--- each(visit): calls visit(frame) for every frame whose `script` handler is to be measured.
--- label nil: the handler's second argument (the event name) is the label.
+-- each: calls visit for every frame whose `script` handler is to be measured. label nil.
 function Perf:Scripts(area, script, each, label)
     local s = { area = area, script = script, each = each, label = label, orig = setmetatable({}, { __mode = "k" }),
         wrapped = setmetatable({}, { __mode = "k" }) }
@@ -227,8 +215,7 @@ function Perf.Stop()
     return true
 end
 
--- /boro perf combat: armed, measures from PLAYER_REGEN_DISABLED to PLAYER_REGEN_ENABLED and
--- reports after each fight until switched off again.
+-- /boro perf combat: measures every fight and reports after it.
 local watch = {}
 function Perf.SetCombat(on)
     Perf.combat = on and true or false

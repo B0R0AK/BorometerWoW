@@ -1,11 +1,6 @@
 local ADDON, ns = ...
 
--- /boro perf record: a recording over a whole play session, kept in the saved variables so the
--- player can send it (wish 03.12.2026). It runs the profiler of Core/Perf.lua from login to
--- logout (also over /reload), takes a sample every 10 s (frame rate, Lua memory, in combat,
--- Blizzard's addon profiler) and writes one entry per session into BorometerDB.perfLog when the
--- interface unloads or the recording is switched off. No character, realm or account name is
--- written. /boro perf export prints the entries as text, /boro perf clear deletes them.
+-- /boro perf record: a recording over a play session, kept in the saved variables.
 local Perf = ns.Perf
 local Log = {}
 ns.PerfLog = Log

@@ -1,12 +1,6 @@
 local _, ns = ...
 
--- The page "Erfahrungsbalken" (key "xpbar", /boro xp; redesign 02.12.2026 like the pages of
--- "Boroframes", wishes: "dass jeder Button klar ist, was er macht" and "warum muss ich in mehreren
--- Bereichen klicken"): a page of the settings window on its sheet (Settings.Sheet) instead of an
--- embedded dialog. A head with the module's switch and the move tile, then areas by the thing
--- edited: Balken (size, look, second bar), Text (what, where, font, colours), Modi (what the bar
--- shows, at max level, in combat, tooltip). Everything applies live. 02.12.2026: the parts behind
--- the fill (rested, quests), the text kit (template, own template) and the note on a gain.
+-- The page "Erfahrungsbalken" of the settings window.
 local Options = {}
 ns.XPBarOptions = Options
 
@@ -64,7 +58,7 @@ local function build()
     s.row("Deckkraft", UI.Stepper(f, getter("plateAlpha"), setter("plateAlpha"), 0.2, 1, 0.05, pct, apply))
     s.row("Rahmenfarbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
         getter("borderColor"), setter("borderColor"), apply))
-    -- What lies behind the fill (02.12.2026): rested XP, quest XP ready to turn in, every quest.
+    -- What lies behind the fill: rested XP, quest XP ready to turn in, every quest.
     s.section("Abschnitte hinter der Füllung", "Was noch kommt, in eigenen, ruhigen Tönen")
     s.check("Erholte Erfahrung im Balken zeigen", getter("restedBar"), setter("restedBar"), apply)
     s.check("Erfahrung aus fertigen Quests zeigen", getter("questBar"), setter("questBar"), apply)
@@ -84,7 +78,7 @@ local function build()
         { "above", "Oben" }, { "below", "Unten" }, { "left", "Links" }, { "right", "Rechts" } },
         getter("textPos"), setter("textPos"), apply))
     s.note("Im Balken ab 14\194\160px Höhe, sonst daneben.")
-    -- Text kit (02.12.2026): a ready template, the parts below, or an own template.
+    -- Text kit: a ready template, the parts below, or an own template.
     s.section("Vorlage", "Was im Text steht: fertige Vorlage, Teile oder eigene Vorlage")
     local XT = ns.XPText
     s.row("Vorlage", UI.Dropdown(f, 240, XT.Choices(), getter("textPreset"), setter("textPreset"), apply))

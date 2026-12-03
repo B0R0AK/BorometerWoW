@@ -1,20 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Saved positions and an unlock mode with drag overlays. Positions are stored per profile.
--- Overhaul 30.11.2026 (wish: frames moved oddly, snapping, right click opens the element's page):
---   * The element follows the overlay while it is dragged (anchored to it), not only on release.
---   * Positions are saved as the element's CENTER relative to UIParent's centre, in the element's
---     own units (offsets of SetPoint are scaled with the frame; scaled frames jumped before).
---     Entries saved before have no version mark and are applied as before.
---   * Snapping on release: screen edges, the screen's centre lines and the edges and centres of
---     the other elements, within SNAP pixels. Shift while releasing: no snapping.
---   * Right click on an overlay opens the element's settings page.
---   * Overlays: a dark glass with a hairline, the name in a small head; gold under the pointer.
--- Like Blizzard's Edit Mode (02.12.2026): a left click without dragging selects an element (gold
--- ring) and opens its quick settings beside it; a click into the void, on one of Blizzard's Edit
--- Mode systems or Escape drops the selection. Places per Edit Mode layout: Core/MoverLayouts.lua;
--- snapping and its guide lines: Core/MoverSnap.lua.
+-- Saved positions and an unlock mode with drag overlays.
 local Mover = {}
 ns.Mover = Mover
 
@@ -56,10 +43,7 @@ local function apply(entry)
     end
 end
 
--- New scale for a registered element that keeps its centre on screen (wish 01.12.2026, scale of
--- the unit frames): SetPoint offsets are in the element's own units, so the saved offsets shrink
--- or grow by old/new. An element without a saved place gets its current centre saved first.
--- Out of combat (callers run it through ns.Combat:Defer).
+-- New scale for an element that keeps its centre on screen. Out of combat (ns.Combat:Defer).
 function Mover:SetScaleKeepingCenter(frame, id, scale)
     local old = frame:GetScale() or 1
     if math.abs(old - scale) < 0.001 then return end
@@ -82,8 +66,7 @@ function Mover:SetScaleKeepingCenter(frame, id, scale)
     if entry then apply(entry) end
 end
 
--- SetActive for an element that is not registered yet (a module that knows early that another
--- one's element is not in use) is kept until it registers.
+-- SetActive for an element that is not registered yet is kept until it registers.
 Mover.pendingInactive = {}
 
 -- default = { point, relPoint, x, y } relative to UIParent; label = name shown on the overlay.
@@ -96,8 +79,7 @@ function Mover:Register(frame, id, default, label)
     ns.Combat:Defer(apply, entry)
 end
 
--- A new name for a registered element (raid tiers: their limits can change, 02.12.2026). The
--- overlay shows it the next time it is made; an existing overlay's text follows at once.
+-- A new name for a registered element.
 function Mover:SetLabel(id, label)
     local entry = registered[id]
     if not entry then return end
@@ -106,9 +88,7 @@ function Mover:SetLabel(id, label)
     if o and o.tagLabel then o.tagLabel:SetText(L(label)) end
 end
 
--- Blizzard's Edit Mode (wish 01.12.2026: BoroUI's elements as companions in it): while it is open,
--- its own grid and its "Snap to Elements" decide for BoroUI's elements too. Only read, never set
--- (reading Blizzard's values does not taint them).
+-- Blizzard's Edit Mode: its grid and snap setting decide while it is open. Only read, never set.
 local function editMode()
     local e = rawget(_G, "EditModeManagerFrame")
     if not (e and type(e.IsEditModeActive) == "function" and e:IsEditModeActive()) then return nil end
@@ -150,12 +130,8 @@ local function save(entry, o)
     ns.Config:Get("movers")[entry.id] = { "CENTER", "CENTER", (cx - ux) / s, (cy - uy) / s, 2 }
 end
 
--- Elements whose height changes while they stand (quest tracker; fault 02.12.2026: folding the
--- tracker let its head jump to the middle of the former height, because a moved element is saved
--- by its centre). KeepTop saves such an element by its top edge from then on, so it grows and
--- shrinks downward. PinTop turns a place saved by the centre into the same place by the top edge,
--- with the height the element has now (call it once the element has its real height; what stands
--- on the screen does not move). Out of combat for protected elements (ns.Combat:Defer).
+-- KeepTop/PinTop: an element whose height changes is saved by its top edge.
+-- Out of combat for protected elements (ns.Combat:Defer).
 function Mover:KeepTop(id)
     local entry = registered[id]
     if entry then entry.top = true end
@@ -196,15 +172,13 @@ local function pixel()
 end
 Mover.Pixel = pixel
 
--- After every change of the selection or of a place: the designer line (Hub.lua) and the quick
--- settings, which stay beside their element.
+-- After every change of the selection or of a place.
 local function changed()
     if Mover.onChange then Mover.onChange() end
     if ns.QuickSettings then ns.QuickSettings.Follow() end
 end
 
--- Selects an element (nil: none). Open quick settings never show another element than the
--- selected one: they move over, and close with the selection.
+-- Selects an element (nil: none); open quick settings follow the selection.
 function Mover.Select(o)
     local old = selected
     selected = o
@@ -218,10 +192,8 @@ function Mover.Select(o)
 end
 function Mover.SelectedOverlay() return selected end
 
--- A click that lands on nothing of the interface (the world), or on one of Blizzard's Edit Mode
--- systems, drops the selection, as Blizzard's own selection does. Windows, menus and BoroUI's
--- bars keep it. Blizzard's frames are only read (the fields system and Selection of a system
--- frame); forbidden frames (nameplates) count as the world.
+-- A click on the world or on one of Blizzard's Edit Mode systems drops the selection.
+-- Blizzard's frames are only read; forbidden frames count as the world.
 function Mover.IsVoid(focus)
     if focus == nil or focus == rawget(_G, "WorldFrame") or focus == UIParent then return true end
     local f = focus
@@ -247,8 +219,7 @@ local function onGlobalMouseDown()
     if Mover.IsVoid(focus) then Mover.Select(nil) end
 end
 
--- The selected element for the designer line: label, centre offset from the screen centre in
--- UIParent units (rounded to tenths), size.
+-- The selected element for the designer line.
 function Mover.Selected()
     local o = selected
     if not o or not o:IsShown() then return nil end
@@ -271,7 +242,7 @@ function Mover.MoveSelectedTo(x, y)
     return true
 end
 
--- Arrow keys move the selected element by one pixel, Shift by ten (wish 30.11.2026).
+-- Arrow keys move the selected element by one pixel, Shift by ten.
 function Mover.Nudge(dx, dy)
     local o = selected
     if not o or not o:IsShown() then return false end
@@ -298,8 +269,7 @@ local function keyCatcher()
             local n = IsShiftKeyDown() and 10 or 1
             used = Mover.Nudge(a[1] * n, a[2] * n)
         elseif key == "ESCAPE" and selected then
-            -- Escape drops the selection first (and closes its quick settings); the next one
-            -- reaches the game and closes the move mode as before.
+            -- Escape drops the selection first; the next one closes the move mode.
             Mover.Select(nil)
             used = true
         end
@@ -383,9 +353,7 @@ local function createOverlay(entry)
             return
         end
         if button ~= "LeftButton" and button ~= "RightButton" then return end
-        -- Left click (and the right click as before): the element is selected and a small window
-        -- with its values opens beside it (QuickSettings.lua), like Blizzard's dialog beside a
-        -- selected system; the whole settings page is one click further ("Alle Einstellungen").
+        -- Left click: selects the element and opens its quick settings beside it.
         Mover.Select(self)
         if ns.QuickSettings then
             ns.QuickSettings.Open(self)
@@ -428,11 +396,7 @@ function Mover:SetUnlocked(state)
     Mover.RefreshHandles(true)
 end
 
--- Which elements get a handle: not the ones out of use (SetActive), not the ones whose group is
--- switched off in Edit Mode (Mover.Hides, Core/MoverGroups.lua) and not the ones of a module that
--- was switched off in this session (Mover.Unused). A hidden handle is a hidden frame: no mouse,
--- no snap target (MoverSnap skips hidden handles), never the selection. The element itself is
--- not touched.
+-- Which elements get a handle; a hidden handle takes no mouse and is no snap target.
 local function wanted(entry)
     if entry.inactive then return false end
     if Mover.Hides and Mover.Hides(entry.id) then return false end
@@ -458,9 +422,7 @@ function Mover.RefreshHandles(all)
     for id, entry in pairs(registered) do refreshOne(id, entry, all) end
 end
 
--- An element that is not in use right now (a cast bar hanging on its frame again) gets no
--- overlay in the move mode; its saved place stays for when it is used again (02.12.2026).
--- Switched on while the move mode is open, its handle appears (the shared raid place).
+-- An element that is not in use right now gets no overlay in the move mode.
 function Mover:SetActive(id, on)
     local entry = registered[id]
     if not entry then
@@ -506,16 +468,12 @@ function Mover:ResetOne(id)
     changed()
 end
 
--- Blizzard's button "Revert All Changes" also puts BoroUI's elements back where they stood when
--- Edit Mode opened (or was last saved). Leaving Edit Mode keeps them. BoroUI saves every move at once; the
--- snapshot is the "saved" state of this Edit Mode visit.
+-- Blizzard's "Revert All Changes" also puts BoroUI's elements back.
 local snapshot
 local copy = ns.Copy
 function Mover:TakeSnapshot() snapshot = copy(ns.Config:Get("movers")) end
 
--- Every element to its saved place again, after the whole set of places was exchanged (revert,
--- another Edit Mode layout: Core/MoverLayouts.lua). Protected frames wait for the end of combat.
--- retake: the exchanged set is the new "saved" state of a running Edit Mode visit.
+-- Every element to its saved place again. Protected frames wait for the end of combat.
 function Mover:Reapply(retake)
     if retake and snapshot then self:TakeSnapshot() end
     for id, entry in pairs(registered) do
@@ -527,10 +485,7 @@ function Mover:Reapply(retake)
     changed()
 end
 
--- An element changed its size while it stands (aura windows: icon size, icons per row). A moved
--- element is saved by its centre, so it grew to all sides and slid out of its handle (reported
--- 02.12.2026). `corner` is the corner that has to stay ("TOPLEFT", "BOTTOMRIGHT" ...): the saved
--- centre moves by half the growth away from it. The handle follows in any case.
+-- An element changed its size while it stands (aura windows: icon size, icons per row).
 function Mover:Resized(id, dw, dh, corner)
     local entry = registered[id]
     if not entry then return end
@@ -563,10 +518,7 @@ ns.Events:Register("PLAYER_LOGIN", edit, function()
         EventRegistry:RegisterCallback("EditMode.Enter", function() Mover:TakeSnapshot() end, edit)
     end
     local e = rawget(_G, "EditModeManagerFrame")
-    -- Only the button "Revert All Changes" itself reverts BoroUI's places. Not the method
-    -- RevertAllChanges: Blizzard calls it on every exit of Edit Mode (OnEditModeExit), also after
-    -- saving, and a move of a BoroUI element is no unsaved change for Blizzard - so every place
-    -- sprang back when Edit Mode closed (reported 02.12.2026).
+    -- Only the button "Revert All Changes" itself reverts BoroUI's places.
     local btn = e and e.RevertAllChangesButton
     if type(btn) == "table" and type(btn.HookScript) == "function" then
         btn:HookScript("OnClick", function() Mover:RevertToSnapshot() end)

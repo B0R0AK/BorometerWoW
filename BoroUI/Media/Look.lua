@@ -1,16 +1,12 @@
 local _, ns = ...
 
--- Global look (Einstellungen > Aussehen): fonts, font size, accent colour, surfaces and corners for
--- everything Borometer draws. Applied once at login, before any module builds (ns:StartModules
--- calls Look:Apply first), by changing Theme's tokens in place: modules keep their references to
--- Theme.color / Theme.roles and read the new values when they build. Changing the look later
--- needs a /reload (the settings page says so and offers the button).
+-- Global look: fonts, sizes, accent colour, surfaces and corners.
 local Look = {}
 ns.Look = Look
 local Theme = ns.Theme
 
 ns.Config:Register("look", {
-    display = "borometer",  -- font for heads and numbers: borometer (Anton) | a key of FONTS | an LSM name
+    display = "borometer",  -- borometer (Anton) | a key of FONTS | an LSM name
     body = "borometer",     -- font for text: borometer (Source Sans 3) | ...
     scale = 1,              -- all Borometer font sizes (0.8 .. 1.4)
     accent = "glut",        -- glut | class | frost | jade | amethyst | crimson
@@ -21,12 +17,7 @@ ns.Config:Register("look", {
     outlineBlizzard = false, -- the same outline on Blizzard's standard fonts
 })
 
--- Outlines (wish 30.11.2026: outlines for all texts, also "slug" outlines; 02.12.2026: per text in
--- the designers, "Schatten schmal, Schatten dick, Slug, Slug mit Schatten und weitere Konturen").
--- One list for the look's setting and every text of the designers: key, label, font flags (Warcraft
--- Wiki, TBFFlags: OUTLINE, THICKOUTLINE, MONOCHROME, SLUG, comma separated) and the drop shadow
--- (Theme:ApplyShadow: 0 none, 1 thin, 2 thick). SLUG renders the font with the Slug library; a
--- client that does not know it falls back to the same flags without it (Look:SetFlags).
+-- Outlines.
 Look.OUTLINE_LIST = {
     { "none", "Keine", "", 0 },
     { "shadow", "Schatten schmal", "", 1 },
@@ -37,7 +28,7 @@ Look.OUTLINE_LIST = {
     { "thickshadow", "Kontur dick mit Schatten", "THICKOUTLINE", 1 },
     { "slug", "Slug", "OUTLINE, SLUG", 0 },
     { "slugthick", "Slug dick", "THICKOUTLINE, SLUG", 0 },
-    -- Slug without an outline, only the dark drop shadow (wish 02.12.2026: "Slug mit Shadow").
+    -- Slug without an outline, only the dark drop shadow.
     { "slugshadow", "Slug mit Schatten", "SLUG", 1 },
     -- Without antialiasing: sharp pixel edges, best at small sizes and with the outline.
     { "mono", "Monochrom", "MONOCHROME", 1 },
@@ -49,8 +40,7 @@ for _, e in ipairs(Look.OUTLINE_LIST) do
     OUTLINE[e[1]] = { flags = e[3], shadow = e[4] }
     Look.OUTLINES[e[1]] = e[3]
 end
--- Stored values from before the list: "none" (Aus) kept the shadow every text has, "outline" and
--- "thick" too. They become the entries that look the same (once per profile, marker outlineV).
+-- Older stored values ("none", "outline", "thick") kept the text shadow.
 local LEGACY = { none = "shadow", outline = "outlineshadow", thick = "thickshadow" }
 function Look.MigrateOutline(o)
     if o.outlineV == 2 then return end
@@ -104,8 +94,7 @@ Look.FONTS = {
     { "skurri", "Skurri", "Fonts\\SKURRI.TTF" },
 }
 
--- Accent ramps: lite (top of the hot ramp, selection ink), gold (numbers, rings of the hot
--- button), amber (fills), deep, hot foot (bottom of the hot ramp).
+-- Accent ramps: lite, gold, amber, deep, hot foot.
 local function hex(s)
     return { tonumber(s:sub(1, 2), 16) / 255, tonumber(s:sub(3, 4), 16) / 255, tonumber(s:sub(5, 6), 16) / 255 }
 end
@@ -138,9 +127,7 @@ local function ramp(key)
     end
 end
 
--- Theme's own values from before Look:Apply (the preview on the settings page "Aussehen" shows
--- every choice, also after another accent, font or size was applied at login): the Glut ramp,
--- the two faces, the type scale and the outline of each role.
+-- Theme's own values from before Look:Apply.
 local BASE = { ramp = {}, fs = {}, roleFlags = {}, display = Theme.display, body = Theme.body, bodyBold = Theme.bodyBold }
 for i, k in ipairs({ "lite", "gold", "amber", "deep", "hotFoot" }) do
     local c = Theme.color[k]
@@ -150,8 +137,7 @@ for k, v in pairs(Theme.fs) do BASE.fs[k] = v end
 for k, r in pairs(Theme.roles) do BASE.roleFlags[k] = r[4] end
 Look.BASE = BASE
 
--- The five colours of an accent (lite, gold, amber, deep, hot foot); Glut and an unknown class
--- give Theme's own ramp.
+-- The five colours of an accent; Glut and an unknown class give Theme's own ramp.
 function Look.AccentRamp(key) return ramp(key) or BASE.ramp end
 
 -- Font path for a choice: Borometer's own (nil), a client font, or one from LibSharedMedia.
@@ -165,7 +151,6 @@ local function fontPath(key)
 end
 
 -- Public: font path for a key of the pickers ("display"/"body" = the look's own faces).
--- The file of a face choice of the look ("borometer": BoroUI's own face of that kind).
 function Look.FaceFile(key, kind)
     return fontPath(key) or (kind == "display" and BASE.display or BASE.body)
 end
@@ -177,8 +162,6 @@ function Look:FontPath(key)
 end
 
 -- Bar textures: flat, Borometer's gradient, and LibSharedMedia's status bars when installed.
--- Blizzard's own textures every client has (12.x, read from the UI code): classic status bar,
--- raid frame health, and the raid frames' shield and heal absorb fills.
 local BLIZZ_BARS = {
     blizzard = "Interface\\TargetingFrame\\UI-StatusBar",
     raid = "Interface\\RaidFrame\\UI-RaidFrame-HealthBar",
@@ -219,8 +202,7 @@ function Look:FontChoices()
     return out
 end
 
--- Choices for the font of one text in the designers: "Wie alle" (the text's own font from the
--- look), BoroUI's two faces, the client's fonts and LibSharedMedia's.
+-- Choices for the font of one text in the designers.
 function Look:TextFontChoices(withAll)
     local out = {}
     if withAll then out[1] = { "all", "Wie alle" } end
@@ -230,13 +212,10 @@ function Look:TextFontChoices(withAll)
     return out
 end
 
--- Texts whose outline was set per text: "Wie alle" puts their shadow back (weak keys; no field is
--- written into a font string, also Blizzard's own in the meter).
+-- Texts whose outline was set per text: "Wie alle" puts their shadow back.
 local touched = setmetatable({}, { __mode = "k" })
 
--- Font, size and outline of one text. key: an entry of OUTLINE_LIST, or nil ("Wie alle"): the
--- look's setting over the text's own flags (baseFlags) and shadow (baseShadow; nil leaves the
--- shadow as it is, unless a per-text outline changed it before).
+-- Font, size and outline of one text.
 function Theme:ApplyOutline(fs, file, size, key, baseFlags, baseShadow)
     local spec = Look.OutlineSpec(key)
     if spec then
@@ -280,8 +259,7 @@ function Look:Apply()
         r[2] = r[2] * scale
     end
 
-    -- Outline: every role takes the chosen flags; direct SetFont calls ask Theme:Flags. The
-    -- shadow of the entry goes to every text through Theme:SetRole / ApplyOutline.
+    -- Outline: every role takes the chosen flags; direct SetFont calls ask Theme:Flags.
     Look.MigrateOutline(o)
     local spec = OUTLINE[o.outline]
     local flags = spec and spec.flags

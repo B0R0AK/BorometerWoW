@@ -1,14 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Repair automatically when a merchant who repairs opens (wish 02.12.2026). Setting "repair":
---   off     nothing (default)
---   own     with the player's gold
---   guild   from the guild bank when the guild allows it and its money covers the whole cost
---           (CanGuildBankRepair, the player's withdraw limit, the bank's money); else own gold
--- The cost goes into the chat. Blizzard's repair buttons stay as they are (skinned in
--- Skins/Merchant.lua); BoroUI adds none. Every value from the API is checked before it is
--- compared (ns.IsPlain).
+-- Repair automatically when a merchant who repairs opens.
 local N = ns.Npc
 
 local Rp = {}

@@ -1,7 +1,6 @@
 local _, ns = ...
 
--- One OnUpdate for the whole addon. The driver frame is hidden, and therefore free,
--- while nothing is scheduled.
+-- One OnUpdate for the whole addon.
 local Scheduler = {}
 ns.Scheduler = Scheduler
 
@@ -41,9 +40,7 @@ end
 
 driver:SetScript("OnUpdate", tick)
 
--- /boro perf (Core/Perf.lua): while measuring, the driver runs this second tick, which takes the
--- time of every due task (before() gives the start, after(owner, label, start) books it). Off,
--- the plain tick above is the handler again: no test per frame or per task.
+-- /boro perf: the measured tick, which times every due task.
 local before, after
 local function measuredTick(_, elapsed)
     local before, after = before, after  -- kept for this tick: a task may stop the profiler

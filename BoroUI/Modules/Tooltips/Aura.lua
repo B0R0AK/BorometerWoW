@@ -1,16 +1,7 @@
 local _, ns = ...
 
--- "Von: <Name>" under an aura tooltip: who cast it (package 2).
---
--- Blizzard's data for an aura tooltip carries the spell ID, not the caster. The tooltip's own
--- request does: GetProcessingTooltipInfo() holds the getter's name and arguments (unit and aura
--- instance ID or index, TooltipDataHandler.lua). With plain arguments the aura is asked again
--- through C_UnitAuras; its sourceUnit names the caster. Everything here can be secret
--- (SecretWhenUnitAuraRestricted: combat, encounters, M+, PvP), and since 12.1 the aura functions
--- raise on a secret aura instead of answering: C_Secrets is asked first, the call runs in pcall,
--- every field is checked, and the spell ID must match the tooltip's. Otherwise there is no line.
--- Where Blizzard's data already has a caster line (Enum.TooltipDataLineType.AuraCaster exists in
--- this client), BoroUI adds none.
+-- "Von: <Name>" under an aura tooltip: who cast it. Everything here can be secret:
+-- C_Secrets is asked first, the call runs in pcall, every field is checked.
 local Tips = ns.Tips
 local plain = ns.IsPlain
 

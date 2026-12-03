@@ -1,19 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Numbers before the gossip options and the digit keys 1..9 to choose them (wish 02.12.2026).
---   * The numbers are BoroUI's own font strings in a narrow gutter left of Blizzard's list (an
---     own frame over the list, clipped like it); Blizzard's rows and their text are not changed.
---     For the gutter the list moves 10 px to the right, once.
---   * What a number chooses is read from the list Blizzard shows (the ScrollBox's data: quests
---     to accept, quests in progress, then the options), so number and row can never disagree.
---     The choice goes through the same functions as a click on the row (C_GossipInfo.
---     SelectAvailableQuest / SelectActiveQuest / SelectOption with the option's ID and nothing
---     else): an option with a cost or a question still gets Blizzard's dialog.
---   * The keys are override bindings on own invisible buttons (SetOverrideBindingClick). Bindings
---     change only outside of combat (ns.Combat:Defer); they are taken back when the window closes
---     and, because that is not allowed in combat, already when combat starts (PLAYER_REGEN_DISABLED
---     comes before the lockdown). In combat there are no digits; a line in the chat says so.
+-- Numbers before the gossip options and the digit keys 1..9 to choose them.
+-- No digits in combat (bindings may not change then).
 local Theme = ns.Theme
 local C = Theme.color
 local N = ns.Npc

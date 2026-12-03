@@ -1,7 +1,6 @@
 local _, ns = ...
 
--- Items: the switch for Blizzard's own "always compare" (CVar alwaysCompareItems, read by
--- TooltipUtil.ShouldDoItemComparison), set out of combat only.
+-- Items: the switch for Blizzard's own "always compare", set out of combat only.
 local Tips = ns.Tips
 
 local TI = {}
@@ -16,10 +15,7 @@ local function setCompare(on) SetCVar(CVAR, on and "1" or "0") end
 -- In combat the change waits for the end of the fight (ns.Combat:Defer).
 function TI.SetCompare(on) ns.Combat:Defer(setCompare, on and true or false) end
 
--- "Im Besitz: 12 (Bank 30)": what the player owns of the item, from C_Item.GetItemCount (bags and
--- worn; with bank and reagent bank; with the warband bank, the fifth parameter of this client).
--- The player's own things are never secret; every value is checked all the same. The line goes to
--- GameTooltip and to clicked links (ItemRefTooltip), not to comparison tooltips.
+-- "Im Besitz: 12": what the player owns of the item; every value is checked.
 local plain = ns.IsPlain
 local C = ns.Theme.color
 local L = ns.L

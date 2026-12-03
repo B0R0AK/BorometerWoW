@@ -1,14 +1,6 @@
 local _, ns = ...
 
--- Visibility of the bars BoroUI arranges (Modules/ActionBars/ActionBars.lua): opacity in and out
--- of combat, fading until the pointer is over the bar, the common plate behind a bar, and the
--- Edit Mode boxes of Blizzard's bars.
--- Hookless (02.12.2026; before: HookScript OnEnter/OnLeave on every button and hooksecurefunc on
--- the selection boxes). The pointer is asked from BoroUI's own holder a few times a second, only
--- while a bar fades or carries a plate (ns.Scheduler; no OnUpdate of its own). Alpha is not
--- protected, so it follows in combat too; nothing is shown, hidden or anchored on a protected
--- frame here. The plate is a texture set on BoroUI's holder: a child frame in one of Blizzard's
--- bars would be measured by the bar's own layout (ResizeLayoutFrame reads every shown child).
+-- Visibility of the bars BoroUI arranges. Alpha is not protected, so it follows in combat too.
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
 local isWidget = ns.Skin.IsWidget
@@ -60,8 +52,7 @@ local function step(i, force)
         holder:SetAlpha(a)  -- the plate fades with its buttons
     end
     if o.plate or plates[i] then
-        -- Blizzard hides a bar itself (switched off in Edit Mode, no stance forms, a vehicle): the
-        -- plate follows. IsVisible is the widget's own; the bar's IsShown is an Edit Mode override.
+        -- Blizzard hides a bar itself: the plate follows.
         local bar = rawget(_G, M.BARS[i].frame)
         local on = o.plate and isWidget(bar) and bar:IsVisible() and true or false
         plateOf(i, holder):SetShown(on)
@@ -106,12 +97,7 @@ end
 function V.Polling() return task ~= nil end  -- tests
 function V.Plate(i) return plates[i] end
 
--- Blizzard's bars stay (they are the buttons' parents), but their Edit Mode boxes would stand
--- empty where the buttons used to be (wish 30.11.2026). The box is the bar's Selection frame:
--- invisible and without mouse while BoroUI arranges that bar. Edit Mode only shows and hides the
--- box (EditModeSystemSelectionBaseMixin:ShowHighlighted and ShowSelected set no alpha and no
--- mouse), so setting both once is enough; it is set again when Edit Mode opens, for bars whose
--- setting changed. The end caps of bar 1 are Edit Mode systems of their own.
+-- Blizzard's bars stay, but their Edit Mode boxes would stand empty where the buttons used to be.
 local function quietBox(owner, on)
     local sel = isWidget(owner) and owner.Selection
     if not isWidget(sel) or (type(sel.IsForbidden) == "function" and sel:IsForbidden()) then return end

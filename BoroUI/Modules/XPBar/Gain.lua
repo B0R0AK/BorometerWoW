@@ -1,10 +1,6 @@
 local _, ns = ...
 
--- A short note on an XP gain (02.12.2026): "+1,250" rises a few pixels from the bar's end and
--- fades. One font string, one AnimationGroup made once (no OnUpdate; the engine runs it). Gains
--- while it plays add up into the same note. On by default: it is small, quiet (lite ink at the
--- bar's end, gold only on the number, Glut-Regel) and the wish was for more feedback on XP; a
--- switch under Modi → Verhalten turns it off.
+-- A short note on an XP gain: "+1,250" rises a few pixels from the bar's end and fades.
 local M = ns.XPBar
 local W = M.w
 local Theme = ns.Theme
@@ -44,8 +40,7 @@ function M.StyleGain(face, size, edge)
     if fs then Theme:ApplyOutline(fs, face, size, edge) end
 end
 
--- Beside the end of the bar, on the side facing the screen centre (like the text line), moving
--- away from the bar.
+-- Beside the end of the bar, on the side facing the screen centre, moving away from the bar.
 local function place()
     fs:ClearAllPoints()
     local holder = W.holder
@@ -67,8 +62,7 @@ function M.Gain(delta)
     ag:Stop()
     sum = total
     place()
-    -- The note appears at once (alpha set here) and only the fade is animated: an Alpha animation
-    -- does not act during its start delay, so the text stays at 0.9 until it fades.
+    -- The note appears at once and only the fade is animated.
     fs:SetAlpha(0.9)
     fs:SetText("+" .. M.Fmt()(sum))
     ag:Play()

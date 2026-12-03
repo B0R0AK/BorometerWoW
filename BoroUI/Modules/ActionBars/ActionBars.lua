@@ -1,21 +1,7 @@
 local _, ns = ...
 
--- Borometer's action bars (wish 30.11.2026: own bars, Blizzard's hidden). Approach chosen for the
--- least taint risk: Blizzard's own action buttons (ActionButton1-12, MultiBar*Button1-12) stay
--- children of Blizzard's bars. Their action page comes from the parent ("useparent-actionpage"),
--- and Blizzard's secure ActionBarController keeps paging (stances, vehicles, override bars),
--- keybindings, cooldowns, range and secret values. Borometer only anchors the buttons to its own
--- holder frames, out of combat: position (ns.Mover), columns, size (button scale), spacing.
--- Opacity, fading and the plate behind a bar: Modules/ActionBars/Visibility.lua. The look of the
--- buttons: Skins/ActionButton.lua. Blizzard's bar art is hidden.
--- A bar switched off in Blizzard's Edit Mode stays off (its buttons hide with their parent).
--- Hookless since 02.12.2026 (the bars are Edit Mode systems, the buttons protected; see "Taint"
--- in docs/ARCHITEKTUR.md): no hooksecurefunc on a bar or a selection box, no HookScript on a
--- button, no field in their tables, none of Blizzard's Lua methods called. Blizzard's grid lays
--- out the button containers, not the buttons (ActionBarMixin:UpdateGridLayout works on
--- shownButtonContainers; a button is anchored once, CENTER in its container), so BoroUI's anchors
--- stay. What can change under them is the bar's scale: the layout is redone after the events
--- that bring one (login, Edit Mode layouts, leaving Edit Mode, UI scale, new stance forms).
+-- BoroUI's action bars: Blizzard's buttons stay children of Blizzard's bars (least taint risk);
+-- only their places and look change.
 local M = ns:NewModule("ActionBars")
 ns.ActionBarsModule = M
 local Theme = ns.Theme
@@ -29,9 +15,7 @@ local BARS = {
     { key = 6, frame = "MultiBar5", prefix = "MultiBar5Button", label = "Leiste 6" },
     { key = 7, frame = "MultiBar6", prefix = "MultiBar6Button", label = "Leiste 7" },
     { key = 8, frame = "MultiBar7", prefix = "MultiBar7Button", label = "Leiste 8" },
-    -- The stance bar (wish 01.12.2026): Blizzard's stance buttons, laid out like the others.
-    -- Blizzard shows only as many as the class has forms and hides the bar without forms; the
-    -- buttons stay its children, so that keeps working.
+    -- The stance bar: Blizzard's stance buttons, laid out like the others.
     { key = 9, frame = "StanceBar", prefix = "StanceButton", label = "Haltungsleiste", stance = true },
 }
 M.BARS = BARS
@@ -40,7 +24,7 @@ local DEFAULT_POS = {
     { "BOTTOM", "BOTTOM", 0, 40 }, { "BOTTOM", "BOTTOM", 0, 84 }, { "BOTTOM", "BOTTOM", 0, 128 },
     { "RIGHT", "RIGHT", -8, 0 }, { "RIGHT", "RIGHT", -52, 0 }, { "BOTTOM", "BOTTOM", 0, 172 },
     { "BOTTOM", "BOTTOM", 0, 216 }, { "BOTTOM", "BOTTOM", 0, 260 },
-    -- Stance bar: on top of bar 3, left edge with the bars (left free in the picture, 01.12.2026).
+    -- Stance bar: on top of bar 3, left edge with the bars.
     { "BOTTOMLEFT", "BOTTOM", -250, 172 },
 }
 
@@ -52,9 +36,7 @@ local function barDefaults(i)
     return { enabled = true, count = 12, columns = vertical and 1 or 12, size = 38, spacing = 4, alpha = 1, fade = false,
         plate = false }
 end
--- Additive (02.12.2026): the look of the buttons and their texts. Fonts and outlines "all" = the
--- text's own face and the look's outline (as on the aura page). Per bar also alphaOOC (opacity out
--- of combat; nil = the same as in combat).
+-- Additive: look of the buttons and texts; alphaOOC = opacity out of combat.
 local defaults = { takeover = true, bars = {}, hotkeySize = 12, countSize = 14, showHotkey = true, showMacroName = true,
     frame = "metal", empty = "well", crop = true, hover = true, extraArt = true,
     shortKeys = true, hotkeyFont = "all", hotkeyEdge = "all", hotkeyPos = "TOPRIGHT",
@@ -65,9 +47,7 @@ for i = 1, #BARS do defaults.bars[i] = barDefaults(i) end
 ns.Config:Register("actionbars", defaults)
 
 local function cfg() return ns.Config:Get("actionbars") end
--- The defaults are mixed into a bar's table once per table (performance review 03.12.2026: the
--- visibility poll asks ten times a second for nine bars, each call built a table of defaults).
--- A profile change brings new tables, which are not in the weak set yet.
+-- The defaults are mixed into a bar's table once per table.
 local mixed = setmetatable({}, { __mode = "k" })
 function M.BarConfig(i)
     local b = cfg().bars
@@ -98,10 +78,7 @@ local function buttons(bar)
 end
 M.Buttons = buttons
 
--- Buttons past the bar's count (wish 30.11.2026: 1 to 12 buttons per bar) are parked in a
--- hidden frame: Blizzard shows and hides action buttons itself (grid, empty slots), a hidden
--- parent keeps them out of sight whatever it does. Out of combat only, like all layout here;
--- raising the count gives them back to their own bar.
+-- Buttons past the bar's count are parked in a hidden frame. Out of combat only.
 local parking
 local parked = setmetatable({}, { __mode = "k" })  -- button -> its own parent
 local function park(b)
@@ -137,8 +114,7 @@ local function layoutBar(i)
         end
     end
     if not o.enabled or #list == 0 then
-        -- Not arranged: the buttons are left where they are; Blizzard's own layout returns after
-        -- /reload (calling Blizzard's layout from here would taint the protected bar).
+        -- Not arranged: the buttons are left where they are.
         holder:Hide()
         ns.Mover:SetActive("ActionBar" .. i, false)  -- not arranged by BoroUI: no handle
         return
@@ -222,7 +198,6 @@ function M:OnEnable()
     end
     ns.Events:Register("PLAYER_ENTERING_WORLD", self, function() M:Layout() end)
     -- New forms (learned, talent change) make Blizzard place its stance buttons again.
-    -- One layout per frame however often the event comes.
     local stancePending = false
     local function stanceNow()
         stancePending = false
@@ -233,8 +208,7 @@ function M:OnEnable()
         stancePending = true
         C_Timer.After(0, stanceNow)
     end)
-    -- A layout of Edit Mode (login, switched) or a new UI scale changes the scale of the bars
-    -- under the buttons; Blizzard's own work on the same event runs first.
+    -- A layout of Edit Mode or a new UI scale changes the scale of the bars under the buttons.
     for _, e in ipairs({ "EDIT_MODE_LAYOUTS_UPDATED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
         ns.Events:Register(e, self, later)
     end

@@ -1,7 +1,6 @@
 local _, ns = ...
 
--- Global (non-unit) events share one frame. Unit events are registered per unit frame
--- with RegisterUnitEvent so the client filters them before they reach Lua.
+-- Global (non-unit) events share one frame.
 local Events = {}
 ns.Events = Events
 
@@ -41,14 +40,12 @@ local function dispatch(_, event, ...)
 end
 frame:SetScript("OnEvent", dispatch)
 
--- /boro perf (Core/Perf.lua): while measuring, the frame's handler is this second dispatch, which
--- takes the time of every listener (before() gives the start, after(owner, event, start) books
--- it). Off, the plain dispatch above is the handler again: no test per event.
+-- /boro perf: the measured dispatch, which times every listener.
 local before, after
 local function measured(_, event, ...)
     local list = listeners[event]
     if not list then return end
-    -- Kept for this dispatch: a listener may stop the profiler (/boro perf combat at the fight's end).
+    -- Kept for this dispatch: a listener may stop the profiler.
     local b, a = before, after
     for i = 1, #list do
         local entry = list[i]

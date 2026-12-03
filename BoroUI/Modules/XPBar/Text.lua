@@ -1,10 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Text kit of the experience bar (02.12.2026): a template with placeholders in braces, a few
--- ready templates and a free one. Placeholders work in German and English and ignore case
--- ({proStunde} = {prostunde} = {perhour}). Only plain numbers come here (XPBar.lua checks the
--- values first); a value that is not known (no pace yet) shows as a dash.
+-- Text kit of the experience bar: templates with placeholders in braces.
 local X = {}
 ns.XPText = X
 
@@ -48,8 +45,7 @@ function X.Expand(template, values, fmt)
     end))
 end
 
--- Ready templates (German source, translated through L like every text). "parts" is the old
--- layout with the switches under "Teile"; "custom" is the free field.
+-- Ready templates (German source, translated through L like every text).
 X.PRESETS = {
     { "parts", "Teile wie gewählt" },
     { "numbers", "Zahlen und Prozent", "{aktuell} / {max}  ·  {prozent}" },

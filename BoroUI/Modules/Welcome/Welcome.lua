@@ -1,25 +1,17 @@
 local _, ns = ...
 local L = ns.L
 
--- Base profiles for healer, damage and tank, and a welcome screen on a character's first start
--- (wish 01.12.2026). A base profile is a shared profile ("Heiler", "Schaden", "Tank") made once
--- from BoroUI's defaults plus a few role settings; every character that picks the role uses the
--- same profile (changes there apply to all of them). Settings not named here stay defaults, so a
--- preset is small and follows new defaults. Since 01.12.2026 a preset also places BoroUI's frames
--- for the role (movers), and the first reload after the choice places skinned addons (Details). The welcome shows once per character; it can be
--- opened again with /boro welcome or from the profile page.
+-- Base profiles for healer, damage and tank, and a welcome screen on a character's first start.
 local W = {}
 ns.Welcome = W
 local Theme = ns.Theme
 local C = Theme.color
 
--- The group for tank and damage (layout wish 01.12.2026): tiles stacked from the top, name in
--- the middle, buffs inside at the top right, debuffs in a row right of the tile.
+-- The group for tank and damage.
 local PARTY_STACK = { width = 170, health = 42, power = 4, layout = "tile", showName = true, showHealth = true,
     showLevel = false }
 
--- Slim layout of tank and damage (02.12.2026, from the template pictures): 200 wide player and
--- target of about 38 high (flat, dark), target mirrored (name right), tiles for the group, bosses 220.
+-- Slim layout of tank and damage.
 local FRAMES_SLIM = {
     player = { width = 200, health = 28, power = 4 },
     target = { width = 200, health = 28, power = 4, layout = "reverse" },
@@ -27,7 +19,7 @@ local FRAMES_SLIM = {
     party = PARTY_STACK,
     boss = { width = 220, health = 22, power = 4, layout = "reverse" },
 }
--- Bottom middle: three small bars of 12 and the XP bar under them, as wide as the bars (12 x 28 + 11 x 2).
+-- Bottom middle: three bars of 12 and the XP bar under them, as wide as the bars.
 local SLIM_XP = { width = 358, height = 12 }
 local SLIM_BARS = { bars = { { size = 28, spacing = 2 }, { size = 28, spacing = 2 }, { size = 28, spacing = 2 },
     {}, {}, {}, {}, {}, { size = 26, spacing = 2 } } }
@@ -37,8 +29,7 @@ local SLIM_AURAS = {
     debuffs = { size = 24, perRow = 6, spacing = 3, rowSpacing = 14, max = 12, growX = "right" },
 }
 
--- Raid tiers of tank and damage (02.12.2026, template picture "raid"): a group is a row of five
--- small tiles, the rows bottom left above the chat; bigger raids get flatter rows.
+-- Raid tiers of tank and damage.
 local function slimTier(health, perLine, layout)
     return { width = 72, health = health, power = 0, layout = layout, showName = true, showHealth = true,
         showLevel = false, text = "none", textSize = 10, orient = "rows", perLine = perLine, gap = 1, groupGap = 1,
@@ -49,12 +40,10 @@ local SLIM_RAID = { samePlace = false, tiers = { { id = "raid20", max = 20 }, { 
 FRAMES_SLIM.raid20 = slimTier(27, 4, "tile")
 FRAMES_SLIM.raid30 = slimTier(22, 6, "center")
 FRAMES_SLIM.raid40 = slimTier(18, 8, "center")
--- The boss debuffs (BossAuras.lua, its own defaults) are seeded again when the role is chosen again.
+-- The boss debuffs are seeded again when the role is chosen again.
 FRAMES_SLIM.boss.bossAuras = false
 
--- Healer (02.12.2026, template pictures "heiler-gruppe" and "heiler-raid"): player with a big
--- health percentage left, target with its target beside it, the group stacked under the target,
--- the raid as a grid under both; dark tiles, names in class colour, the missing health red.
+-- Healer: player left, target beside it, the group under the target, the raid as a grid.
 local function healTier(width, health, perLine, textSize)
     return { width = width, health = health, power = 0, layout = "tile", showName = true, showHealth = true,
         showLevel = false, text = "value", textSize = textSize, orient = "columns", perLine = perLine, gap = 2,
@@ -76,14 +65,12 @@ local FRAMES_HEAL = {
     party = { width = 230, health = 52, power = 0, layout = "tile", showName = true, showHealth = true,
         showLevel = false, text = "value", textSize = 12 },
     boss = { width = 220, health = 22, power = 4, layout = "reverse" },
-    -- 4 x 5 tiles as wide as player and target together (4 x 114 + 3 x 2 = 462), smaller for
-    -- bigger raids: 6 x 75 and 8 x 56 in the same width.
+    -- 4 x 5 tiles as wide as player and target together, smaller for bigger raids.
     raid20 = healTier(114, 48, 4, 12),
     raid30 = healTier(75, 40, 6, 11),
     raid40 = healTier(56, 34, 8, 10),
 }
--- Own debuffs under the buffs at the top right (the group tile shows them too); the room under
--- the player frame belongs to the group.
+-- Own debuffs under the buffs at the top right.
 local HEAL_AURAS = {
     buffs = SLIM_AURAS.buffs,
     debuffs = { size = 24, perRow = 6, spacing = 3, rowSpacing = 14, max = 12, growX = "left" },
@@ -98,8 +85,7 @@ W.PRESETS = {
         role = "HEALER",
         points = { "Raid als Raster unter Spieler und Ziel", "Fehlendes Leben rot, Namen in Klassenfarbe",
             "Entfernbare Debuffs gefärbt", "Deine HoTs auf der Gruppe" },
-        -- Debuffs and buffs of the group (and, inside the tiles, of the raid tiers): the designer's
-        -- aura elements, written by W.UseRole (GroupAuras.FromOld reads this short form).
+        -- Debuffs and buffs of the group: the designer's aura elements, written by W.UseRole.
         auras = { debuffs = { enabled = true, size = 18, max = 3, mode = "mine" },
             buffs = { enabled = true, size = 16, max = 5, side = "inside", onlyMine = true } },
         data = {
@@ -107,8 +93,7 @@ W.PRESETS = {
                 laneRGB = { C.danger[1], C.danger[2], C.danger[3] }, nameColor = "class", text = "percent",
                 partyStyle = "tiles", partyDir = "vertical", partyPerRow = 5, partyGap = 2, partyAlways = true,
                 healPrediction = true, threat = true, boss = true, groupGap = 4,
-                -- No aura rows under target and focus: the group sits there. Class resources above
-                -- the player, its cast bar on its own above the action bars.
+                -- No aura rows under target and focus: the group sits there.
                 auras = { target = false, focus = false },
                 classPower = true, classPowerPos = "above",
                 cast = { player = true, target = true, focus = false, boss = true, height = 14,
@@ -130,8 +115,7 @@ W.PRESETS = {
         role = "DAMAGER",
         points = { "Schlankes Spieler- und Zielfenster", "Deine Debuffs am Ziel", "Zauberleisten für Ziel und Fokus",
             "Gruppe als gestapelte Kacheln" },
-        -- Values from the three template pictures (02.12.2026): 200 wide, 38 high player and target
-        -- under the character, group tiles top left, bosses top right, three small bars at the bottom.
+        -- Values from the three template pictures.
         auras = { debuffs = { enabled = true, size = 22, max = 4, side = "right", mode = "dispellable" },
             buffs = { enabled = true, size = 14, max = 5, side = "inside", onlyMine = false } },
         data = {
@@ -172,12 +156,7 @@ W.PRESETS = {
         },
     },
 }
--- Places of tank and damage as a spec { point, relPoint, x, y, fy }: x and y in UI units from the
--- anchor (the middle for player, target, group and bars, the edges for minimap, buffs, boss and
--- chat), fy a part of the UIParent height added to y. Resolved at the choice with the size of
--- UIParent then (resolution and UI scale), so 3840x1600, 2560x1440 and 3840x2160 all fit: the
--- row of player and target sits 13.6 % of the height under the middle (-147 at 1080), what hangs
--- on it (auras, pet, focus) keeps its distance. Values from the template pictures, 02.12.2026.
+-- Places of tank and damage as a spec { point, relPoint, x, y, fy }.
 W.PLACES = {
     Unit_player = { "CENTER", "CENTER", -240, 0, fy = -0.136 },
     Unit_target = { "CENTER", "CENTER", 240, 0, fy = -0.136 },
@@ -196,19 +175,14 @@ W.PLACES = {
     Holder_chat = { "BOTTOMLEFT", "BOTTOMLEFT", 8, 8 },
     Holder_micromenu = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 56 },  -- above the bag bar
     Holder_bagbar = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8 },
-    -- The raid bottom left over the chat (template picture "raid"), the same place for every tier;
-    -- the block grows up from its bottom edge.
+    -- The raid bottom left over the chat, growing up.
     Unit_raid20 = { "BOTTOMLEFT", "BOTTOMLEFT", 8, 166 },
     Unit_raid30 = { "BOTTOMLEFT", "BOTTOMLEFT", 8, 166 },
     Unit_raid40 = { "BOTTOMLEFT", "BOTTOMLEFT", 8, 166 },
     Unit_raid = { "BOTTOMLEFT", "BOTTOMLEFT", 8, 166 },
 }
 
--- Places of the healer (template pictures 02.12.2026, measured at 1920 x 1080): the row of player
--- (230), target (230) and target of target (70) left of the middle, 11.7 % of the height above
--- it; the group under the target, the raid centred under player and target (its top edge 2 under
--- the row), focus over the target's cast bar, pet left of the player. Bars, chat, minimap, buffs,
--- boss and menus as for tank and damage; the player's cast bar on its own above the bars.
+-- Places of the healer: player, target and target of target left of the middle.
 local ROW = 0.117
 W.HEALER_PLACES = {
     Unit_player = { "CENTER", "CENTER", -596, 0, fy = ROW },
@@ -245,11 +219,7 @@ W.ORDER = { "healer", "dps", "tank" }
 
 local copy = ns.Copy
 
--- Start profile of damage and tank (wish 02.12.2026: "Das StartProfil für DPS", "Für Tank auch"):
--- the owner's own profile from its export (StartProfile.lua) replaces the settings of both
--- presets; the places it names go over the ones above, the others (player, target, group, bars,
--- chat, boss) stay as computed. The tank keeps what makes it a tank: incoming heals and every
--- debuff on the target.
+-- Start profile of damage and tank.
 local START = ns.StartProfile
 if START then
     local places = {}
@@ -269,8 +239,7 @@ if START then
     of.auras.onlyMine = false
 end
 
--- Preset values over a profile, table by table (also lists of tables, like the bars); a place (list
--- of a mover) is replaced whole.
+-- Preset values over a profile, table by table; a place is replaced whole.
 local function merge(into, from)
     for k, v in pairs(from) do
         if type(v) == "table" and (v[1] == nil or type(v[1]) == "table") and type(into[k]) == "table" then
@@ -281,8 +250,7 @@ local function merge(into, from)
     end
 end
 
--- The quest tracker right under BoroUI's minimap, as wide as it (wish 01.12.2026: the tracker
--- stood a little beside the map). Read from the minimap frame as it is now; nil without it.
+-- The quest tracker right under BoroUI's minimap, as wide as it.
 function W.TrackerPlace()
     local h = rawget(_G, "BorometerMinimapHolder")
     if not (h and h.GetHeight and ns.MinimapTakeover and ns.MinimapTakeover:Active()) then return nil end
@@ -302,8 +270,7 @@ function W.ProfileName(role)
     return p and L(p.name) or nil
 end
 
--- The role's group auras as aura elements of the party setting and of every raid tier
--- (OwnFrames' AuraModel.lua; the marker keeps the migration of old settings away from them).
+-- The role's group auras as aura elements of the party setting and of every raid tier.
 function W.GroupAuras(p, data)
     local GA = ns.OwnFramesModule and ns.OwnFramesModule.GroupAuras
     local frames = data.ownframes and data.ownframes.frames
@@ -324,29 +291,25 @@ function W.GroupAuras(p, data)
 end
 
 -- This character uses the role's base profile; made from the preset when it does not exist yet.
--- Takes effect after a reload (the profile is read at login).
 function W.UseRole(role)
     local p = W.PRESETS[role]
     if not p then return false end
     local name = W.ProfileName(role)
     local db = BorometerDB
     local data = copy(p.data)
-    -- Places from the size of UIParent now (resolution and UI scale), 02.12.2026.
+    -- Places from the size of UIParent now (resolution and UI scale).
     local places = W.Places(role, UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080)
     if places then data.movers = places end
     if not db.profiles[name] then
         db.profiles[name] = data
     else
-        -- Choosing the base profile again sets the role's settings and places again; settings
-        -- the preset does not name stay as the player changed them.
+        -- Choosing the base profile again sets the role's settings and places again.
         merge(db.profiles[name], data)
     end
     local prof = db.profiles[name]
-    -- The role's group auras replace the entries whole (a merge would keep a free place). The
-    -- start profile brings its own aura elements.
+    -- The role's group auras replace the entries whole (a merge would keep a free place).
     if not p.fromStart then W.GroupAuras(p, prof) end
-    -- The boss debuffs on again where the role has them (bossAuras = false seeds a removed entry
-    -- with BossAuras.lua's defaults at the next start; a hidden one is shown here).
+    -- The boss debuffs on again where the role has them.
     local boss = prof.ownframes and type(prof.ownframes.frames) == "table" and prof.ownframes.frames.boss
     local bossAuras = type(boss) == "table" and type(boss.elements) == "table" and boss.elements.debuffs
     if data.ownframes.frames.boss.bossAuras == false and type(bossAuras) == "table" then bossAuras.show = true end
@@ -398,10 +361,7 @@ end
 
 local win
 local CARD_W, CARD_H, GAP = 208, 236, 16
--- Redesign 01.12.2026 (wish: "sieht clunky aus"): no button per card and no boxes in boxes. Three
--- quiet tiles (hairline, no fill) with the role symbol, name and two short lines; a click picks a
--- tile (gold edge, lifted), the one hot button at the bottom takes it. The role of the current
--- specialisation is picked when the screen opens.
+-- The welcome screen: one tile per role.
 local function build()
     local UI = ns.UI
     win = UI.Dialog("Willkommen", "Wähle dein Basisprofil", 3 * CARD_W + 2 * GAP + 56, 404, true)
@@ -494,8 +454,7 @@ local function build()
     go = UI.Button(win, "", 200, function() if chosen then W.Choose(chosen) end end)
     go:SetHot(true)
     go:SetPoint("BOTTOMRIGHT", -28, 22)
-    -- No note about the reload here (it lay under the cards, tested 01.12.2026): the reload window
-    -- after the choice says it.
+    -- No note about the reload here: the reload window after the choice says it.
     win:HookScript("OnShow", function()
         chosen = W.SuggestedRole()
         paint()
@@ -504,8 +463,7 @@ local function build()
     paint()
 end
 
--- Blizzard's damage meter on with a base profile (wish 01.12.2026), unless Details is there: then
--- Details' windows take that place. The meter follows its CVar (Blizzard_DamageMeter).
+-- Blizzard's damage meter on with a base profile, unless Details is there.
 function W.MeterOn()
     local details = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Details")
     if details or not (C_CVar and C_CVar.SetCVar) then return end
@@ -536,17 +494,11 @@ function W.Open()
     win:Raise()
 end
 
--- Other addons BoroUI skins get a fitting place (and Questie fitting settings) once, when a base
--- profile is chosen; they save it at the reload that follows. Nothing moves otherwise. Only where the addon has
--- a way to keep the place: Details (its windows save their position through its own function)
--- and Questie (its tracker keeps a saved location).
+-- Other addons BoroUI skins get a fitting place once, when a base profile is chosen.
 W.ADDON_PLACES = {
     -- Details: window 1 bottom right above the bars; a second window linked below follows it.
     Details = function(role)
-        -- Two linked windows in BoroUI's standard for Details (since 02.12.2026 the look and the sizes
-        -- of the profile template "BoroUI", Skins/Details.lua), showing what the role watches:
-        -- healer healing above and damage below, tank damage done above and damage taken below,
-        -- damage dealers damage done above and healing below.
+        -- Two linked windows in BoroUI's standard for Details, showing what the role watches.
         local shows = { healer = { { 2, 1 }, { 1, 1 } }, tank = { { 1, 1 }, { 1, 3 } }, dps = { { 1, 1 }, { 2, 1 } } }
         local pick = shows[role] or shows.dps
         if ns.DetailsSkin and ns.DetailsSkin.CreateLinked then ns.DetailsSkin.CreateLinked(pick[1], pick[2]) end
@@ -559,15 +511,12 @@ W.ADDON_PLACES = {
             below = (w2.baseframe:GetHeight() or 0) + 26
         end
         w1.baseframe:ClearAllPoints()
-        -- Low on the right, above the bag bar and the micro menu (tested 01.12.2026: higher up the empty window
-        -- out of combat left a gap in the middle of the screen's right side).
+        -- Low on the right, above the bag bar and the micro menu.
         w1.baseframe:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -24, 112 + below)
         if type(w1.SaveMainWindowPosition) == "function" then pcall(w1.SaveMainWindowPosition, w1) end
         if below > 0 and type(w2.SaveMainWindowPosition) == "function" then pcall(w2.SaveMainWindowPosition, w2) end
     end,
-    -- Questie's tracker: right, under the minimap, growing down. Questie keeps its place in
-    -- Questie.db.profile.TrackerLocation ({ point, "UIParent", relPoint, x, y }, read at its start;
-    -- Modules/Tracker/TrackerBaseFrame.lua); the frame is Questie_BaseFrame.
+    -- Questie's tracker: right, under the minimap, growing down.
     Questie = function()
         local Q = rawget(_G, "Questie")
         local profile = Q and Q.db and Q.db.profile
@@ -575,12 +524,7 @@ W.ADDON_PLACES = {
         local loc = { "TOPRIGHT", "UIParent", "TOPRIGHT", -24, -330 }
         profile.TrackerLocation = loc
         profile.trackerSetpoint = "TOPRIGHT"
-        -- BoroUI's standard settings for Questie (the owner's own Questie profile, 02.12.2026; keys
-        -- from Questie's QuestieOptionsDefaults.lua). Questie's own tracker is off: quests show in
-        -- the game's tracker, which BoroUI skins. Should it be switched on, it comes in BoroUI's
-        -- type, without header, with a faint backdrop that fades, only quests of the current zone
-        -- and finished ones folded. Smaller map icons, none floating on the minimap's edge (on
-        -- BoroUI's wide map the edge lies in the cropped stripe), no chat notes from Questie.
+        -- BoroUI's standard settings for Questie; its own tracker is off.
         local lsm = LibStub and LibStub("LibSharedMedia-3.0", true)
         if lsm then
             lsm:Register("font", "BoroUI Text", Theme.bodyBold)
