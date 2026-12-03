@@ -16,6 +16,7 @@ OF.DESIGNS = {
     { "glass", "Glas", "Durchscheinend, Texte über dem Balken" },
     { "compact", "Kompakt", "Schmal und ohne Rand" },
     { "round", "Rund", "Rundes Porträt im Metallring" },
+    { "forge", "Schmiede", "Blizzards Aufbau im BoroUI-Stil, frei in der Größe" },
     { "blizzard", "Blizzard", "Blizzards Rahmenbilder, feste Größe" },
 }
 -- Designs of a raid tier.

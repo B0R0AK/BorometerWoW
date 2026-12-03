@@ -550,6 +550,8 @@ local STYLES = {
     -- round and blizzard are drawn by Styles.lua.
     round = { pad = 0, alpha = 0, lane = 1, ring = false, round = true },
     blizzard = { pad = 0, alpha = 0, lane = 1, ring = false, blizzard = true },
+    -- Blizzard's build in BoroUI's look: portrait ring, plate, level disc (Styles.lua).
+    forge = { pad = 0, alpha = 0, lane = 1, ring = false, forge = true },
 }
 M.STYLES = STYLES
 local function styleOf() return STYLES[cfg().style] or STYLES.flat end
@@ -559,10 +561,10 @@ local function styleFor(key)
     if key and key:find("^raid") then
         -- A raid tier may have its own design.
         S = STYLES[M.FrameConfig(key).style or false] or S
-        if S.round or S.blizzard then return STYLES.flat end
+        if S.round or S.blizzard or S.forge then return STYLES.flat end
         return S
     end
-    if (S.round or S.blizzard) and key and key:find("^party") and cfg().partyStyle == "tiles" then return STYLES.flat end
+    if (S.round or S.blizzard or S.forge) and key and key:find("^party") and cfg().partyStyle == "tiles" then return STYLES.flat end
     return S
 end
 M.StyleFor = styleFor
@@ -597,6 +599,26 @@ function M.Geometry(key, o)
             health = o.health, size = size, small = small, barX = barX, barY = barY, barW = barW,
             powerX = barX, powerY = barY - o.health - sep, powerW = barW, round = true, mirror = mirror,
             portraitX = mirror and (o.width - outer + ring) or ring, portraitY = -ring, portraitSize = d }
+    end
+    if S.forge then
+        -- Forge: a plate with name line and bars, a larger portrait ring on its end.
+        local pad, ring = small and 3 or 5, 3
+        local headH = small and 0 or (size + 8)
+        local barsH = o.health + (hasPower and (powerH + 1) or 0)
+        local bodyH = headH + barsH + pad * 2
+        local d = bodyH + (small and 4 or 10)
+        local outer = d + ring * 2
+        local half = math.floor(outer / 2)
+        local mirror = key == "target" or key == "focus"
+        local barW = math.max(1, o.width - outer - 4 - pad)
+        local barX = mirror and pad or (outer + 4)
+        local bodyY = -math.floor((outer - bodyH) / 2 + 0.5)
+        local barY = bodyY - pad - headH
+        return { w = o.width, h = outer, pad = 0, head = headH, portrait = outer, power = hasPower and powerH or 0,
+            health = o.health, size = size, small = small, barX = barX, barY = barY, barW = barW,
+            powerX = barX, powerY = barY - o.health - 1, powerW = barW, forge = true, mirror = mirror,
+            portraitX = mirror and (o.width - outer + ring) or ring, portraitY = -ring, portraitSize = d,
+            bodyX = mirror and 0 or half, bodyY = bodyY, bodyW = math.max(1, o.width - half), bodyH = bodyH }
     end
     local headH = (S.head and not small) and (size + 8) or 0
     local barsH = o.health + (hasPower and (powerH + 1) or 0)

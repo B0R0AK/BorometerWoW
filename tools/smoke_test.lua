@@ -8799,6 +8799,39 @@ test("unit frames phase A: geometry of designs shared with the designer, aura ro
     assert(cont.parent == holder.auraHolder, "under BoroUI's frame")
 end)
 
+test("unit frames: design forge, Blizzard's build with BoroUI's own plate, ring and level disc", function()
+    local OF = ns.OwnFramesModule
+    local c = ns.Config:Get("ownframes")
+    local style = c.style
+    local f, t = BorometerUnit_player, BorometerUnit_target
+    c.style = "forge"
+    OF:Apply()
+    local g, gt = OF.Geometry("player"), OF.Geometry("target")
+    assert(g.forge and g.head > 0 and g.portraitSize > g.bodyH and g.h == g.portraitSize + 6, "ring larger than the plate")
+    assert(g.barX > g.portraitX + g.portraitSize and g.barX + g.barW < g.w and g.bodyX < g.portraitX + g.portraitSize, "bars beside the ring, plate under it")
+    assert(gt.mirror and gt.bodyX == 0 and gt.portraitX > gt.barX + gt.barW, "target: ring on the right")
+    assert(OF.Geometry("tot").head == 0 and OF.Geometry("tot").forge, "small frames: no name line")
+    local r = f.forgeParts
+    assert(r and r.plate.fill.shown and f.plate.fill.shown == false and f.portrait.masks[r.mask], "own plate, round portrait")
+    assert(f.h == g.h and r.rim.shown and r.lvRim.shown and f.level.points[1][2] == r.lvRim, "level in its disc")
+    assert(BorometerUnit_tot.forgeParts.lvRim.shown == false, "no disc on small frames")
+    S.threat = 3
+    OF.UpdateThreat(f)
+    assert(f.threatEdge.shown == false and r.rim.vcolor[1] == f.threatColor[1], "threat on the ring")
+    S.threat = 0
+    OF.UpdateThreat(f)
+    S.threat = nil
+    c.partyStyle = "tiles"
+    assert(not OF.Geometry("party1").forge, "tiles stay flat")
+    c.partyStyle = "list"
+    c.style = "round"
+    OF:Apply()
+    assert(r.plate.fill.shown == false and not r.lvRim.shown and not f.portrait.masks[r.mask] and f.roundParts.on, "switched to round: forge undone")
+    c.style = style
+    OF:Apply()
+    assert(not f.roundParts.on and not r.on, "back")
+end)
+
 test("unit frames phase B: designs round and Blizzard, switched there and back without a reload", function()
     local OF = ns.OwnFramesModule
     local c = ns.Config:Get("ownframes")
