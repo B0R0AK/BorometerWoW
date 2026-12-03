@@ -1,15 +1,8 @@
 local _, ns = ...
 
--- What BoroUI shows on an equipment slot of the character window and of the inspect window:
--- quality ring, item level, durability. Frame names follow the Forever client
--- (Blizzard_UIPanels_Game/Camelot/PaperDollFrame.xml, Blizzard_InspectUI/Camelot).
---
--- The slots are Blizzard's ItemButtons; their clicks use and swap gear (protected actions). So
--- nothing is written into their tables and none of their scripts is touched: plates, texts and
--- the durability trace are regions of BoroUI on the button, all references live in weak tables
--- here. The only hooks are post-hooks on Blizzard's global update functions
--- (PaperDollItemSlotButton_Update, InspectPaperDollItemSlotButton_Update).
--- Item APIs return plain values; they are still checked with ns.IsPlain before any arithmetic.
+-- Quality ring, item level and durability on equipment slots (character and inspect window).
+-- Slots are protected ItemButtons: own regions only, no field or script; post-hooks on Blizzard's global update functions.
+-- Item values are checked with ns.IsPlain before any arithmetic.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -19,9 +12,7 @@ local IsPlain = ns.IsPlain
 local SL = {}
 ns.CharacterSlots = SL
 
--- qualityRing, itemLevel: 30.11.2026. Added 02.12.2026 (additive): durability = "low" (only under
--- durabilityLow) | "always" | "off"; average (item level and durability in the head); setBar;
--- inspect (ring and level in the inspect window); textEdge (outline of the numbers on the slots).
+-- durability = "low" | "always" | "off"; average; setBar; inspect; textEdge.
 ns.Config:Register("character", { qualityRing = true, itemLevel = true, durability = "low", durabilityLow = 0.5,
     average = true, setBar = true, inspect = true, textEdge = "all" })
 local function cfg() return ns.Config:Get("character") end
@@ -36,9 +27,7 @@ local units = setmetatable({}, { __mode = "k" })  -- slot button -> "player" | "
 local deco = setmetatable({}, { __mode = "k" })   -- slot button -> { level, track, fill, pct }
 local qualityColors = {}
 
--- An equipment slot of the character window. The bag bar's buttons run through the same update
--- function of Blizzard (MainMenuBarBagButtons.lua calls PaperDollItemSlotButton_Update) and are
--- named Character*Bag*Slot: they are no equipment (reported 02.12.2026: bags with ring and level).
+-- An equipment slot? The bag bar's buttons run through the same update function and are not.
 local function isEquipment(button)
     if not isWidget(button) then return false end
     if units[button] then return true end
@@ -81,11 +70,8 @@ local function ring(button, quality, on)
     plate:SetRing(color)
 end
 
--- Item level of the player's own slot (the item as it is worn) or of an inspected unit's slot
--- (from the link; nil while the client has not loaded the item yet).
--- The location of a worn slot is made once per slot and kept (BoroUI's own table; it names the
--- slot, not the item in it): the levels are read with every paint of the open window, and every
--- click paints (performance review 03.12.2026).
+-- Item level of the player's slot or of an inspected unit's slot (nil while not loaded).
+-- The location of a worn slot is made once and kept.
 local slotLocations = {}
 local function itemLevel(unit, id)
     if id < 1 then return nil end  -- the ammo slot (0) has no item level
@@ -105,7 +91,7 @@ local function itemLevel(unit, id)
     return nil
 end
 
--- Share of the durability left, 0..1; nil for a slot without durability (or an empty one).
+-- Share of durability left, 0..1; nil without durability.
 function SL.DurabilityOf(id)
     if type(GetInventoryItemDurability) ~= "function" then return nil end
     local cur, max = GetInventoryItemDurability(id)
@@ -113,7 +99,7 @@ function SL.DurabilityOf(id)
     return cur / max, cur, max
 end
 
--- All worn gear together (sum of points left / sum of points) and the weakest piece.
+-- All worn gear together and the weakest piece.
 function SL.Durability()
     local sumCur, sumMax, low = 0, 0, nil
     for id = 1, 19 do
@@ -136,7 +122,7 @@ function SL.DurabilityState(p)
     return nil
 end
 
--- A fine trace along the foot of the slot; under 20 % red, with the number in the top corner.
+-- A fine trace along the foot of the slot; under 20 % red with the number.
 local function durability(button, id)
     local d = deco[button]
     local p = SL.DurabilityOf(id)
@@ -189,7 +175,7 @@ function SL.Update(button)
     if unit == "player" then durability(button, id) end
 end
 
--- Makes a button an equipment slot of `unit` ("player" or "inspect") and gives it BoroUI's box.
+-- Makes a button an equipment slot of `unit` ("player" or "inspect").
 function SL.Adopt(button, unit)
     if not isWidget(button) then return end
     units[button] = unit or "player"
@@ -200,15 +186,14 @@ end
 
 function SL.Deco(button) return deco[button] end   -- tests
 
--- Every adopted slot again (settings changed, durability event, inspect data arrived).
+-- Every adopted slot again.
 function SL.Refresh(unit)
     for button, u in pairs(units) do
         if not unit or u == unit then ns.Debug.Guard("Skin:CharacterSlots", SL.Update, button) end
     end
 end
 
--- Kept for the options page and older callers: slots skinned with Skin.ItemSlot that are
--- equipment by their name count too.
+-- For the options page and older callers: slots skinned with Skin.ItemSlot count too.
 function Skin.ApplyCharacter()
     for button in pairs(Skin.slotPlates) do
         if isEquipment(button) then

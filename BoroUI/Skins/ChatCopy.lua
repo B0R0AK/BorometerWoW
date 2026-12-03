@@ -1,24 +1,9 @@
 local _, ns = ...
 
--- Copying from the chat (wish 02.12.2026). Blizzard's chat has no copy function; this is a window
--- of BoroUI's own with the last lines of a chat window as text that can be marked (Ctrl+A, Ctrl+C).
--- Read in Forever's sources (1.60.1; Retail 12.1.5 has the same files):
---   * ChatFrameN is a ScrollingMessageFrame, written in Lua (Blizzard_SharedXML/
---     ScrollingMessageFrame.lua). GetNumMessages() and GetMessageInfo(i) only read the history
---     buffer (CircularBuffer:GetEntryAtIndex); nothing is marked, scrolled or redrawn by them.
---     GetMessageInfo gives the stored line and what the chat stored with it. For a chat message
---     that is (ChatFrameOverrides.lua, MessageEventHandler): text, r, g, b, info.id, accessID,
---     typeID, event, eventArgs (SafePack of the event's payload), formatter.
---   * during a chat lockdown (SecretInChatMessagingLockdown) text and sender of a message are
---     secret, so the stored line is secret as a whole. EditBox:SetText and :Insert take secrets
---     only from untainted code: a secret from an addon raises. Therefore every line is tested
---     with issecretvalue BEFORE anything else is done with it; a secret line never reaches a
---     string function, a list or the edit box. It shows as "[geschützte Zeile]".
---   * the payload's lineID (eventArgs[11]) is NeverSecret, and C_ChatInfo.GetChatLineText /
---     GetChatLineSenderName give the raw text once the lockdown is over. So a protected line can
---     be caught up without any hook: raw sender and text, marked "ohne Kanal" (channel, time
---     stamp and flags are part of Blizzard's formatting, which BoroUI does not redo).
--- Nothing of the chat is touched: no hook, no AddMessage, no message filter, no field written.
+-- Copying from the chat: BoroUI's own window with the last lines as markable text.
+-- Secret lines (chat lockdown): every line is tested with issecretvalue BEFORE anything else; a secret never reaches
+-- a string function, a list or the edit box. Protected lines are caught up by lineID once the client allows it.
+-- Nothing of the chat is touched: no hook, no AddMessage, no filter, no field.
 local Theme = ns.Theme
 local C = Theme.color
 local L = ns.L
@@ -32,7 +17,7 @@ local W, H, HEAD, PAD = 640, 440, 30, 14
 local function cfg() return ns.Config:Get("chatskin") end
 local function isWidget(o) return ns.Skin.IsWidget(o) end
 
--- How many lines the window shows: the setting, or `n` of the command, within 50 - 1000.
+-- How many lines the window shows, within 50 - 1000.
 function P.Count(n)
     n = tonumber(n) or tonumber(cfg().copyLines) or P.DEFAULT
     return math.max(P.MIN, math.min(P.MAX, math.floor(n)))
@@ -49,8 +34,7 @@ function P.Clean(text)
     return (text:gsub("\1", "|"))
 end
 
--- The lineID of a stored chat message, or nil. The payload table is Blizzard's; it is only read,
--- and only where the client says it may be.
+-- The lineID of a stored chat message, or nil. Blizzard's payload table is only read.
 local function lineID(args)
     if ns.IsSecret(args) or type(args) ~= "table" then return nil end
     if issecrettable and issecrettable(args) then return nil end
@@ -59,7 +43,7 @@ local function lineID(args)
     if ok and ns.IsPlain(id) and type(id) == "number" then return id end
 end
 
--- Raw sender and text of a protected line, once the client hands them out again.
+-- Raw sender and text of a protected line, once the client hands them out.
 local function catchUp(id)
     local api = rawget(_G, "C_ChatInfo")
     if not (id and type(api) == "table" and type(api.GetChatLineText) == "function") then return nil end
@@ -73,8 +57,7 @@ local function catchUp(id)
     return L("[ohne Kanal]") .. " " .. out
 end
 
--- The last `n` lines of the chat window `cf`, oldest first. Returns a list of plain strings and
--- how many of them are placeholders. A secret never gets into the list.
+-- The last `n` lines of `cf`, oldest first, and the number of placeholders. A secret never gets into the list.
 function P.Lines(cf, n)
     local out, hidden = {}, 0
     if not (isWidget(cf) and type(cf.GetNumMessages) == "function" and type(cf.GetMessageInfo) == "function") then
@@ -101,7 +84,7 @@ function P.Lines(cf, n)
     return out, hidden
 end
 
--- The chat window that is in front: the selected tab of the dock, else the main window.
+-- The chat window in front: the dock's selected tab, else the main window.
 function P.Active()
     for _, k in ipairs({ "SELECTED_CHAT_FRAME", "DEFAULT_CHAT_FRAME", "ChatFrame1" }) do
         local cf = rawget(_G, k)
@@ -165,12 +148,12 @@ local function build()
     if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BoroUIChatCopy") end
 end
 
--- Reads the chat again and shows it; the newest line is in view (as in the chat).
+-- Reads the chat again and shows it, newest line in view.
 function P.Fill()
     if not win then return end
     local lines, hidden = P.Lines(win.source, win.count)
     win.lines, win.hidden = lines, hidden
-    -- Only plain strings are in `lines` (P.Lines), so this join and SetText are safe in a lockdown.
+    -- Only plain strings are in `lines`, so join and SetText are safe in a lockdown.
     win.area:SetText(table.concat(lines, "\n"))
     local status = L("%d Zeilen"):format(#lines)
     if hidden > 0 then
@@ -186,7 +169,7 @@ function P.Fill()
     end)
 end
 
--- Opens the window with the lines of `cf` (default: the chat window in front).
+-- Opens the window with the lines of `cf` (default: the window in front).
 function P.Open(cf, n)
     cf = cf or P.Active()
     if not cf then
@@ -206,8 +189,7 @@ function P.Command(n)
     return P.Open(nil, tonumber(n))
 end
 
--- The button at a chat window (a part like the others: always, on hover, never). A frame of
--- BoroUI's own as a child of the window, so it goes with the tab; two small sheets as its sign.
+-- The copy button at a chat window: BoroUI's own frame, a part like the others.
 local buttons = setmetatable({}, { __mode = "k" })
 function P.Button(cf)
     if not isWidget(cf) then return end

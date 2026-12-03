@@ -1,11 +1,7 @@
 local _, ns = ...
 
--- The surface and the input of Blizzard's chat windows (redesign 02.12.2026, Skins/Chat.lua puts the
--- pieces together). Surfaces like the quest tracker's: "card" (BoroUI's card with the tab row as a
--- head band), "head" (only the tab row has a plate), "fade" (pitch under the lower half, running out
--- to nothing towards the top: text readable over a bright world without a box) or "none". The
--- card's frame is the geometry of all of them and of the input; its alpha is the opacity setting,
--- its child `skin` fades with the part "surface" (ChatParts.lua).
+-- Surface ("card", "head", "fade", "none") and input of Blizzard's chat windows.
+-- The card's frame is the geometry; its child `skin` fades with the part "surface".
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -28,9 +24,7 @@ local cards, edits = K.cards, K.edits
 local sizes = setmetatable({}, { __mode = "k" })     -- Blizzard's font size per window
 local fadeSet = setmetatable({}, { __mode = "k" })   -- windows whose text fading BoroUI changed
 
--- Input ----------------------------------------------------------------------------------------
--- Style "plate" (a well with a ring, gold with the focus), "line" (a hairline under the text, gold
--- with the focus) or "none"; Blizzard's art and its focus frame go, so there is one edge only.
+-- Input: style "plate", "line" or "none"; Blizzard's art and focus frame go.
 function K.PaintEdit(box)
     local e = edits[box]
     if not e then return end
@@ -55,7 +49,7 @@ function K.SkinEdit(box, name, cf)
     Theme:PixelLine(e.line, true)
     e.line:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 4, 4)
     e.line:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -4, 4)
-    -- The channel head ("Say:"): Blizzard shows and hides it; BoroUI only sets its alpha.
+    -- The channel head ("Say:"): BoroUI only sets its alpha.
     for _, k in ipairs({ "Header", "HeaderSuffix" }) do
         local h = _G[name .. k]
         if isWidget(h) then e.heads[#e.heads + 1] = h end
@@ -75,8 +69,7 @@ function K.SkinEdit(box, name, cf)
     K.PaintEdit(box)
 end
 
--- The input as wide as the card, under it or over it (the tab row). Blizzard places it again (chat
--- style, focus): a post-hook on SetPoint puts it back.
+-- The input as wide as the card; a post-hook on SetPoint puts it back when Blizzard moves it.
 function K.HoldEdit(box, cf)
     local k = cards[cf]
     if not isWidget(box) or not k or k.placeBox then return end
@@ -99,9 +92,7 @@ function K.HoldEdit(box, cf)
     placeBox()
 end
 
--- Window -----------------------------------------------------------------------------------------
--- Around the messages, up over the tab row and over the button column on its side (left out when
--- nothing in it shows).
+-- Window: around the messages, over the tab row and the button column.
 function K.Place(cf)
     local k = cards[cf]
     if not k then return end
@@ -114,8 +105,7 @@ function K.Place(cf)
     end
     local tabs = Parts.Mode("tabs") ~= "never"
     local band = tabs and not ((o.surface or "fade") == "card" and o.head == false)
-    -- Docked windows: the card reaches up to the tab row, wherever it is (above the combat log
-    -- Blizzard puts its filter bar between tabs and messages; the band then holds both).
+    -- Docked windows: the card reaches up to the tab row.
     local top = HEAD + 4
     local dock = rawget(_G, "GENERAL_CHAT_DOCK")
     if band and cf.isDocked and isWidget(dock) then
@@ -139,8 +129,7 @@ function K.Place(cf)
     end
 end
 
--- Type, size and outline: "Wie alle" is BoroUI's text face and the look's outline over a thin
--- shadow; size 0 keeps Blizzard's size of the window (the menu on the tab).
+-- Type, size and outline; size 0 keeps Blizzard's size of the window.
 local function paintFont(cf)
     local o = cfg()
     if o.font == false or type(cf.SetFont) ~= "function" then return end
@@ -149,12 +138,12 @@ local function paintFont(cf)
     Theme:ApplyOutline(cf, file, size, (o.edge and o.edge ~= "all") and o.edge or nil, "", 1)
 end
 
--- Blizzard's size of a window, from the menu on its tab (Chat.lua's hook) or as found.
+-- Blizzard's size of a window, from the tab menu or as found.
 function K.SetBlizzardSize(cf, size)
     if isWidget(cf) and type(size) == "number" and size > 0 then sizes[cf] = size end
 end
 
--- How long messages stay before they fade (a widget setting of the window; Blizzard sets 120 s once).
+-- How long messages stay before they fade.
 local function paintFading(cf)
     local v = cfg().fadeText or "blizz"
     if type(cf.SetFading) ~= "function" then return end
@@ -194,9 +183,7 @@ function K.Paint(cf)
     k.fadeLow:SetShown(surf == "fade")
     k.fadeHigh:SetShown(surf == "fade")
     k.headOnly:SetShown(surf == "head" and k.band)
-    -- The soft top edge: card colour over the top line of the messages, so a line cut by the
-    -- window's edge runs out into the surface (card and head only; over the world there is
-    -- nothing to run into).
+    -- The soft top edge: card colour over the top line of the messages (card and head only).
     local veil = surf == "card" or (surf == "head" and k.band)
     k.veilTex:SetShown(veil)
     if veil then gradient(k.veilTex, Theme.grad.lift1[1], 0, alpha, k.veilColors) end
@@ -213,8 +200,7 @@ function K.Build(cf)
         local _, size = cf:GetFont()
         K.SetBlizzardSize(cf, size)
     end
-    -- Frames of BoroUI's own under the messages, below everything of the chat (on the window's
-    -- level the band lay over the tabs and dimmed their names, tested 01.12.2026).
+    -- BoroUI's own frames under the messages, below everything of the chat.
     k.card = CreateFrame("Frame", nil, cf)
     k.card:SetFrameStrata("BACKGROUND")
     k.card:SetFrameLevel(0)
@@ -252,7 +238,7 @@ function K.Build(cf)
     k.headOnly:SetPoint("TOPLEFT", k.card, "TOPLEFT", 0, 0)
     k.headOnly:SetPoint("TOPRIGHT", k.card, "TOPRIGHT", 0, 0)
     Theme:Plate(k.headOnly, { radius = R.popover, grad = Theme.grad.lift1, ring = C.hair, keepRing = true, lit = true })
-    -- The veil lies over the messages (a level above the window), without a mouse area.
+    -- The veil lies over the messages, without a mouse area.
     k.veil = CreateFrame("Frame", nil, cf)
     k.veil:SetFrameLevel((cf:GetFrameLevel() or 1) + 4)
     k.veil:EnableMouse(false)

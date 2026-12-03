@@ -1,24 +1,7 @@
 local _, ns = ...
 
--- AceGUI widgets of one window in BoroUI's picture, and back again.
--- AceGUI-3.0 is a library many addons share (LibStub hands out the newest copy any addon brings),
--- and its widgets are pooled: a widget one window lets go is handed to the next addon that asks
--- for one of its type. Read from AceGUI-3.0 (AceGUI-3.0.lua: Create, Release; widgets/*.lua):
--- Release and OnAcquire reset parent, anchors, size, texts and state, never an alpha, a vertex
--- colour, a backdrop colour, a font or a font object. What a skin changes on a widget would
--- travel with it into another addon's window.
--- So nothing here touches AceGUI itself (no widget type registered or replaced, no hook on
--- Create or Release, no field in a widget's table or in its frames), and every change is written
--- down with the value that stood before:
---   A.Paint(win)   walks the widget tree of one window that was handed in (root.children, the
---                  list AceGUI keeps), dresses what is new, and takes BoroUI's picture off every
---                  widget that has left the tree since the last walk;
---   A.Strip(win)   takes it off all of them (the window closes).
--- Plates are textures of BoroUI's on the widget's frame; they are hidden when the picture goes
--- and shown again when the same frame comes back. Everything BoroUI keeps lives in weak tables.
--- Dressed by type: Frame, TabGroup, TreeGroup, InlineGroup, ScrollFrame, Heading, Button,
--- EditBox, the label of a Dropdown. Left alone: Label and InteractiveLabel (the addon's colour
--- codes), CheckBox, the Dropdown's box and pullout, Icon, MultiLineEditBox.
+-- AceGUI widgets of one window in BoroUI's look, and back again (A.Paint, A.Strip).
+-- Widgets are pooled across addons: no hook, no field on AceGUI; every change is undone when a widget leaves.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -265,8 +248,7 @@ end
 -- What AceGUI sets again by itself, on every paint.
 local updates = {}
 
--- The tabs: AceGUI keeps the choice in tab.selected and disables the chosen tab (so its text is
--- drawn with the disabled font object, which AceGUI sets again on every choice).
+-- Tabs: AceGUI disables the chosen tab and sets its font object again on every choice.
 local TAB_ART = { "Left", "Middle", "Right", "LeftDisabled", "MiddleDisabled", "RightDisabled" }
 function updates.TabGroup(w, rec)
     if type(w.tabs) ~= "table" or not rec.tabs then return end
@@ -290,9 +272,7 @@ function updates.TabGroup(w, rec)
 end
 function A.TabPlate(tab) return A.PlateOf(tab, "on") end  -- tests
 
--- Tree rows: AceGUI builds them as needed and sets the font objects of every row on each refresh
--- of the tree (gold for the first level); the gold one becomes text ink. Taken back only where
--- BoroUI's is still on the row.
+-- Tree rows: AceGUI sets their font objects on each refresh; gold becomes text ink.
 local function rowBack(b, ours, theirs)
     if b:GetNormalFontObject() == ours then b:SetNormalFontObject(theirs) end
 end
@@ -341,7 +321,7 @@ local function walk(w, win, depth)
     end
 end
 
--- win = { root = AceGUI widget (a window some addon holds), key = skin name, live = {}, seen = {} }
+-- win = { root = AceGUI widget, key = skin name, live = {}, seen = {} }
 function A.Window(root, key)
     return { root = root, key = key, live = {}, seen = {} }
 end

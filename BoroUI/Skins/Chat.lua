@@ -1,21 +1,8 @@
 local _, ns = ...
 
--- Blizzard's standard chat (wish 01.12.2026; redesigned 02.12.2026: "es soll sich anfühlen, als wäre
--- es natürlich. Man soll auch Sachen einblenden oder ausblenden können"). Read from Blizzard's
--- FloatingChatFrame.xml/.lua (12.x, Retail and Forever alike):
---   window      ChatFrameN with the textures in CHAT_FRAME_TEXTURES (Background, edges, the button
---               frame's background and edges), faded in by Blizzard on mouse-over; kept at 0.
---   tabs        ChatFrameNTab: Left/Middle/Right, Active*, Highlight*; the "new message" glow stays.
---   buttons     ChatFrameNButtonFrame (cf.buttonFrame) with the minimize button; ChatFrame1's holds
---               ChatFrameMenuButton, ChatFrameChannelButton and the voice buttons. The social button
---               (QuickJoinToastButton) and text to speech (TextToSpeechButtonFrame) hang on UIParent.
---   input       ChatFrameNEditBox (a child of the window): Left/Right/Mid and Focus* pieces.
--- The idea: the chat belongs to the world and to BoroUI, quiet while nothing happens, complete while
--- it is used. Text stands on a surface of choice (ChatCard.lua) with an outline from the shared
--- list; tabs, buttons and scroll parts show always, on hover or never (ChatParts.lua). Only the
--- look is touched: no message is read, rewritten or filtered (chat can be secret in 12.x), no
--- field is written into Blizzard's chat tables.
--- With Chattynator loaded this skin stays out (Chattynator draws the chat; Chattynator.lua).
+-- Blizzard's chat: window art off, tabs, button column, scroll parts and input in BoroUI's look.
+-- Only the look: no message is read, rewritten or filtered (chat can be secret), no field in Blizzard's chat tables.
+-- Stays out when Chattynator is loaded.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -39,9 +26,7 @@ local BUTTONS = { { "QuickJoinToastButton", "social" }, { "ChatFrameChannelButto
     { "ChatFrameToggleVoiceDeafenButton", "channel" }, { "ChatFrameToggleVoiceMuteButton", "channel" },
     { "TextToSpeechButton", "tts" }, { "ChatFrameMenuButton", "menu" } }
 
--- Tabs: BoroUI's own label on a frame of its own (MEDIUM strata, its own alpha: on the tab Blizzard
--- dimmed it in several ways, tested 01.12.2026). The selected tab bright with a short gold line
--- (selection carries gold), the others quiet in smoke, bright under the pointer.
+-- Tabs: BoroUI's own label on its own frame; the selected tab bright with a gold line.
 local tabParts = setmetatable({}, { __mode = "k" })
 local function paintTab(tab, selected)
     local p = tabParts[tab]
@@ -53,7 +38,7 @@ local function paintTab(tab, selected)
     p.label:SetTextColor(c[1], c[2], c[3], 1)
 end
 
--- The name is handed on from Blizzard's font string (also a secret name: never read, only passed).
+-- The name is handed on from Blizzard's font string (may be secret: never read, only passed).
 local function syncLabel(tab)
     local p = tabParts[tab]
     if not p then return end
@@ -79,7 +64,7 @@ local function skinTab(tab, cf)
     p.label:SetWordWrap(false)
     local fs = tab:GetFontString()
     if isWidget(fs) then
-        -- Blizzard's own text, hidden, in the same type: the tab width it measures fits our name.
+        -- Blizzard's own text, hidden, in the same type, so the measured tab width fits.
         Theme:SetRole(fs, "labelBold", C.text)
         p.label:SetPoint("LEFT", fs, "LEFT", 0, 0)
         fs:SetAlpha(0)
@@ -96,14 +81,12 @@ local function skinTab(tab, cf)
     tab:HookScript("OnLeave", function(self) p.over = false paintTab(self, p.selected) end)
     syncLabel(tab)
     paintTab(tab)
-    -- The name fades with the part "tabs"; the tab itself keeps Blizzard's alpha (its glow for new
-    -- messages) unless the tabs are off, then it goes with its mouse area.
+    -- The name fades with the part "tabs"; the tab keeps Blizzard's alpha unless tabs are off.
     Parts.Add(cf, "tabs", p.top)
     Parts.Add(cf, "tabs", tab, { free = true, pin = true, mouse = { tab } })
 end
 
--- The chat menu button: Blizzard's yellow bubble is one picture with its frame; it goes, a small
--- menu glyph (three lines) in BoroUI's ink stands on the plate.
+-- The chat menu button: Blizzard's bubble goes, a small menu glyph stands on the plate.
 local glyphs = setmetatable({}, { __mode = "k" })
 local function menuGlyph(b)
     if not isWidget(b) or glyphs[b] then return end
@@ -128,8 +111,7 @@ end
 -- Buttons: a square control plate behind each, the icon stays Blizzard's.
 local function skinButton(b)
     if not isWidget(b) or not Skin.Once(b) then return end
-    -- The social button is a picture with its own dark frame; a plate behind it only darkened the
-    -- look (tested 01.12.2026). It keeps Blizzard's picture, at full brightness.
+    -- The social button keeps Blizzard's picture (it has its own dark frame).
     if b == rawget(_G, "QuickJoinToastButton") then
         local t = b.FriendsButton
         if isWidget(t) then
@@ -139,8 +121,7 @@ local function skinButton(b)
         return
     end
     Skin.Hide(b.Background)  -- text to speech: a black square behind its icon
-    -- Channel, voice and speech buttons carry the icon apart from the button art: the art goes,
-    -- BoroUI's plate takes its place, the icon stays.
+    -- Channel, voice and speech buttons: art goes, BoroUI's plate, the icon stays.
     if isWidget(b.Icon) then
         for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }) do
             local t = type(b[get]) == "function" and b[get](b)
@@ -180,7 +161,7 @@ local function skinFrame(cf)
     local box = _G[name .. "EditBox"]
     Card.SkinEdit(box, name .. "EditBox", cf)
     Card.HoldEdit(box, cf)
-    -- Scroll bar (Blizzard fades it to 0 and back to 0.6): the bar stays, its parts show by mode.
+    -- Scroll bar: the bar stays, its parts show by mode.
     local sb = cf.ScrollBar
     if isWidget(sb) then
         Parts.ScrollBar(sb)
@@ -199,7 +180,7 @@ local function skinFrame(cf)
         Parts.Add(cf, "bottom", bottom, { pin = true, scroll = true, mouse = { bottom } })
     end
     if isWidget(cf.ResizeButton) then Parts.Add(cf, "resize", cf.ResizeButton, { mouse = { cf.ResizeButton } }) end
-    -- The copy button (ChatCopy.lua): BoroUI's own frame, a part like the others.
+    -- The copy button (ChatCopy.lua), a part like the others.
     local copy = ns.ChatCopy and ns.ChatCopy.Button(cf)
     if copy then Parts.Add(cf, "copy", copy, { mouse = { copy } }) end
     placeAndPaint(cf)
@@ -233,8 +214,7 @@ local function skinAll()
     end
 end
 
--- The social button (QuickJoinToastButton, parent UIParent, placed beside the chat by Blizzard)
--- goes to the top of the button column, the channel button under it (wish 01.12.2026).
+-- The social button goes to the top of the button column, the channel button under it.
 placeSocial = function()
     local q, bf, ch = rawget(_G, "QuickJoinToastButton"), rawget(_G, "ChatFrame1ButtonFrame"), rawget(_G, "ChatFrameChannelButton")
     if not (isWidget(q) and isWidget(bf)) or socialBusy then return end
@@ -250,7 +230,7 @@ placeSocial = function()
 end
 Skin.PlaceChatSocial = placeSocial
 
--- Settings page (Options/ChatPage.lua): everything again on every window, at once.
+-- Settings page: everything again on every window.
 function Skin.ApplyChat()
     for cf, k in pairs(Card.cards) do
         placeAndPaint(cf)
@@ -268,7 +248,7 @@ Skin:Register("Chat", nil, function()
     if type(FCF_OpenTemporaryWindow) == "function" then
         hooksecurefunc("FCF_OpenTemporaryWindow", function() ns.Debug.Guard("Skin:Chat", skinAll) end)
     end
-    -- The size menu on the tab sets Blizzard's size: it is remembered, BoroUI's type follows.
+    -- The size menu on the tab sets Blizzard's size: remembered, BoroUI's type follows.
     if type(FCF_SetChatWindowFontSize) == "function" then
         hooksecurefunc("FCF_SetChatWindowFontSize", function(_, chatFrame)
             local cf = isWidget(chatFrame) and chatFrame
@@ -277,10 +257,7 @@ Skin:Register("Chat", nil, function()
             ns.Debug.Guard("Skin:Chat", Skin.ApplyChat)
         end)
     end
-    -- Tabs re-laid (docking, a new window): the cards follow the tab row.
-    -- Blizzard calls this for every docked window in a row, and from the dock's OnUpdate while
-    -- the client is resized (most calls return at once, nothing was dirty): one pass per frame
-    -- instead of one per call (performance review 03.12.2026).
+    -- Tabs re-laid: the cards follow the tab row, one pass per frame (Blizzard calls this very often).
     if type(FCFDock_UpdateTabs) == "function" then
         local dockPending = false
         local function dockNow()
@@ -298,8 +275,7 @@ Skin:Register("Chat", nil, function()
     end
 end)
 
--- The combat log's filter bar (Blizzard_CombatLog, loaded on demand): its black backing goes, it
--- sits in the head band now.
+-- The combat log's filter bar: its black backing goes.
 Skin:Register("ChatCombatLog", "Blizzard_CombatLog", function()
     if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Chattynator") then return end
     hide(rawget(_G, "CombatLogQuickButtonFrame_CustomTexture"))

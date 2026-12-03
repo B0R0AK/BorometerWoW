@@ -1,15 +1,7 @@
 local _, ns = ...
 
--- The five list tabs of Forever's character window: reputation, skills, PvP, currencies and
--- statistics (Camelot/ReputationFrame.xml, SkillsFrame.xml, PVPRankFrame.xml,
--- Blizzard_TokenUI/Camelot, Blizzard_Statistics/Camelot). They share one build: a ScrollBox of
--- headers (StateIcon, Name), entries (Content: Name, a bar or a value, BackgroundHighlight) and
--- sub headers (ToggleCollapseButton), and a side pane (CharacterFrameSidePaneTemplate) with the
--- details of the chosen row. One language for all of them, the quest tracker's: heads in ash
--- with a hairline, rows without a line under each, a gold shimmer under the pointer, numbers
--- bright on the right. Folding stays Blizzard's (its buttons and scripts are not touched).
--- Hard limit as in Skins/Character.lua. Rows come from Blizzard's pools: they are painted with
--- every paint pass and from the ScrollBox's own callback when one is filled while scrolling.
+-- The five list tabs of Forever's character window: reputation, skills, PvP, currencies, statistics.
+-- Limits as in Skins/Character.lua; pooled rows are painted with every pass and from the ScrollBox callback.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -23,7 +15,7 @@ local bars = setmetatable({}, { __mode = "k" })    -- progress bar -> BoroUI's t
 local fits = setmetatable({}, { __mode = "k" })    -- ScrollBox -> "wide" | "left" (statistics)
 local TRACE, FOOT = 2, 3                           -- height of a bar's trace and its way up from the foot
 
--- Rows of a ScrollBox: those that exist now, and every one Blizzard fills later.
+-- Rows of a ScrollBox: those that exist now, and every one filled later.
 function CS.Rows(box, fn)
     if not isWidget(box) or type(box.ForEachFrame) ~= "function" then return end
     local each = boxes[box]
@@ -34,12 +26,11 @@ function CS.Rows(box, fn)
             ScrollUtil.AddInitializedFrameCallback(box, function(_, row) each(row) end, CS, false)
         end
     end
-    -- A ScrollBox without a view fails in ForEachFrame (tested 30.11.2026).
+    -- A ScrollBox without a view fails in ForEachFrame.
     if type(box.GetView) == "function" and box:GetView() then box:ForEachFrame(each) end
 end
 
--- BoroUI's type on a text whose colour Blizzard chose (standing, quality, "lost" red): the colour
--- stays; only Blizzard's two label inks (gold and plain white) become text ink.
+-- BoroUI's type on a text; Blizzard's meaning colours stay, only gold and white become text ink.
 local function face(fs, role)
     if not isWidget(fs) or type(fs.SetFont) ~= "function" then return end
     local r, g, b = fs:GetTextColor()
@@ -64,9 +55,7 @@ local function hairline(row, y)
 end
 CS.RowLine = hairline
 
--- A progress bar (ColoredProgressBarTemplate: FillArea, Fill, Mask, Text) as a fine trace: the
--- frame art goes, a hairline track and Blizzard's fill 2 px high stay, the standing or the
--- count reads right above it. Blizzard keeps setting width, colour and text.
+-- A progress bar as a fine trace: frame art goes, hairline track and a 2 px fill stay.
 function CS.Bar(bar)
     if not isWidget(bar) or not isWidget(bar.FillArea) or not isTexture(bar.Fill) then return end
     local fill, area = bar.Fill, bar.FillArea
@@ -93,8 +82,7 @@ function CS.Bar(bar)
 end
 function CS.BarTrack(bar) return bars[bar] end  -- tests
 
--- A head (ReputationHeaderTemplate and its four siblings): the bar art goes, the name stands in
--- ash over a hairline, the fold mark in smoke; the pointer shows as a wash.
+-- A head: bar art goes, name in ash over a hairline, fold mark in smoke.
 local function header(row)
     if once(row) then
         for _, r in ipairs({ row:GetRegions() }) do
@@ -113,7 +101,7 @@ local function entry(row)
     if once(row) then
         local hl = isWidget(content) and content.BackgroundHighlight
         if isWidget(hl) and type(hl.TextureRegions) == "table" then
-            -- Blizzard fades this frame in under the pointer; its three pieces become one wash.
+            -- Blizzard fades this frame in under the pointer; its pieces become one wash.
             local w = C.pickWash
             for _, t in ipairs(hl.TextureRegions) do
                 if isTexture(t) then
@@ -156,8 +144,7 @@ local function check(cb)
     Skin.Font(cb.Label, "label", C.text)
 end
 
--- The pane beside a list (CharacterFrameSidePaneTemplate). Its Content is a layout frame: the
--- rows in it are only painted, nothing is added.
+-- The pane beside a list. Its Content is a layout frame: rows are only painted, nothing is added.
 local CHECKS = { "AtWarCheckbox", "MakeInactiveCheckbox", "WatchFactionCheckbox", "InactiveCheckbox", "BackpackCheckbox" }
 local paneRows = {}  -- reused (Parts.ChildrenInto); nothing in the loop asks for children of a pane
 local function sidePane(p)
@@ -188,8 +175,7 @@ local function sidePane(p)
 end
 CS.SidePane = sidePane
 
--- The PvP tab (PVPRankFrame) and the inspect window's twin: fields in BoroUI's type, the rank in
--- Anton, the band behind it gone. The ring of the rank progress is content and stays.
+-- The PvP tab and the inspect window's twin; the rank progress ring stays.
 local PVP_FIELDS = { "HonorableKillsField", "LifetimeHKsField", "TodayHKsField" }
 function CS.PvP(f)
     if not isWidget(f) then return end
@@ -217,8 +203,7 @@ local LISTS = {
 local KNOWN = { "ScrollBox", "ScrollBar", "filterDropdown", "LoadingSpinner", "ReputationDetailFrame",
     "SkillDetailFrame", "DetailFrame" }
 
--- Statistics has no side pane: while the right half is open the list reaches over it (wish
--- 01.12.2026: "den Platz ausnutzen"). Anchors only; set again when the half opens or closes.
+-- Statistics has no side pane: the list reaches over the right half. Anchors only.
 local function fitStatistics(win, box)
     local left, right = win.LeftPaneHost, win.RightPaneHost
     if not isWidget(left) or type(box.ClearAllPoints) ~= "function" then return end
@@ -257,8 +242,7 @@ local function list(win, name, paneKey)
     return true
 end
 
--- Which of the tabs exist on this client (Retail has none of them in this shape): tests and the
--- report of what was painted.
+-- Which tabs exist on this client (for tests and the report).
 CS.listsPainted = {}
 CS.painters[#CS.painters + 1] = function(win)
     for _, e in ipairs(LISTS) do CS.listsPainted[e[1]] = list(win, e[1], e[2]) end

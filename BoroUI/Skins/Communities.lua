@@ -1,13 +1,7 @@
 local _, ns = ...
 
--- Guild & Communities in detail (wish 30.11.2026, screenshots: green list, spellbook side tabs,
--- the member detail with gold dialog border and red close button). CommunitiesFrame itself goes
--- through Skin.Window (Skins/Windows.lua); this reaches the parts read from Forever's
--- Blizzard_Communities: the community list (bluemenu art, filigree, entries), the round portrait
--- over the corner, the side tabs (RightSideTabTemplate), size button, dropdowns, chat edit box,
--- the inset frames of chat, member list and finder, and the member detail card
--- (CommunitiesGuildMemberDetailFrameTemplate: DialogBorderDarkTemplate, TooltipBackdrop notes).
--- Guild emblems and the gold ring of community icons stay: they tell which community.
+-- Guild & Communities details on top of Skin.Window: community list, side tabs, dropdowns, insets, member detail card.
+-- Guild emblems and community icon rings stay.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -27,8 +21,7 @@ local function wash(tex, color)
     tex:SetBlendMode("BLEND")
 end
 
--- RightSideTabTemplate: an unnamed spellbook tab frame (BORDER layer), the icon, hover and
--- checked art as ADD textures. Same rail as Skin.SideTab: plate, gold tint and mark when chosen.
+-- Right side tab: same rail as Skin.SideTab (plate, gold tint and mark when chosen).
 local function rightTab(tab)
     if not isWidget(tab) or not Skin.Once(tab) then return end
     for i = 1, tab:GetNumRegions() do
@@ -63,8 +56,7 @@ local function list(l)
     if isWidget(l.InsetFrame) then Skin.Inset(l.InsetFrame) end
     Theme:Plate(l, { fill = C.well, ring = C.hair })
     if isWidget(l.ScrollBar) then Skin.ScrollBar(l.ScrollBar) end
-    -- Entries: the painted bluemenu background off; selection and hover as the Borometer washes
-    -- (Skins/Lists.lua knows "Selection" as the selected row).
+    -- Entries: painted background off; selection and hover as BoroUI's washes.
     if Skin.ScrollBoxRows then Skin.ScrollBoxRows(l.ScrollBox) end
 end
 
@@ -95,7 +87,7 @@ end
 Skin:Register("CommunitiesDetails", "Blizzard_Communities", function()
     local f = CommunitiesFrame
     if not isWidget(f) then return end
-    -- The round portrait sits over the plate's corner (Borometer windows carry no portrait).
+    -- The round portrait over the plate's corner goes.
     if isWidget(f.PortraitOverlay) then f.PortraitOverlay:SetAlpha(0) end
     list(f.CommunitiesList)
     for _, k in ipairs(TABS) do rightTab(f[k]) end
@@ -116,10 +108,7 @@ Skin:Register("CommunitiesDetails", "Blizzard_Communities", function()
     if isWidget(f.ChatEditBox) then Skin.EditBox(f.ChatEditBox) end
     Skin.Button(f.InviteButton)
     Skin.Button(f.GuildLogButton)
-    -- The insets of chat and member list are frames over their content (MemberList.InsetFrame:
-    -- useParentLevel false): a fill on the inset covered the members (tested 01.12.2026, the
-    -- column stayed empty). The fill goes onto the part itself, under all its children; the
-    -- inset keeps only the hairline.
+    -- The insets of chat and member list lie over their content: the fill goes onto the part itself, the inset keeps the hairline.
     for _, key in ipairs({ "Chat", "MemberList" }) do
         local part = f[key]
         if isWidget(part) then

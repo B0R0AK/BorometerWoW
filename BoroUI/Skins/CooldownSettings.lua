@@ -1,30 +1,9 @@
 local _, ns = ...
 
--- Blizzard's "Cooldown Settings" window (CooldownViewerSettings, Blizzard_CooldownViewer; wish
--- 02.12.2026 with a screenshot). Read from the Forever source (CooldownViewerSettings.xml / .lua,
--- GroupBuffFilter.xml, ListTemplates.xml, SharedUIPanelTemplates.xml):
---   * the window is a ButtonFrameTemplate (NineSlice, Bg, TopTileStreaks, PortraitContainer,
---     TitleContainer.TitleText, CloseButton, Inset with Bg and NineSlice) with a texture
---     "Background"; SearchBox (SearchBoxTemplate), SettingsDropdown (the gear), CooldownScroll and
---     GroupBuffFilter.Scroll (ScrollFrameTemplate, plain Content frames), LayoutDropdown
---     (WowStyle1DropdownTemplate), UndoButton, three side tabs in TabButtons
---     (LargeSideTabButtonTemplate: Background, Icon, SelectedTexture, HighlightTexture).
---   * a category comes from a frame pool: a ResizeLayoutFrame with Header
---     (ListHeaderThreeSliceTemplate: Left, Middle, Right, Name, Highlight*) and Container (a
---     GridLayoutFrame). Its items come from a pool of the category and are children of the
---     Container: plain 38 px frames with Icon and Highlight (bar items: Icon, Bar, AlertTarget).
---   * Blizzard sets again: the icon's file or the atlas "cdm-empty" and its desaturation, the
---     header's text and text colour (on every enter and leave), the atlas of Header.Right
---     (collapsed or not), Container:SetShown, the tab's icon atlas and SelectedTexture:SetShown.
---     It never sets alpha, masks or fonts on them.
---
--- HARD LIMIT. In this window spells are dragged between the categories; a tainted field breaks
--- that. Nothing is written into the Lua tables of the window, its categories, items and tabs: no
--- field, no Mixin, no hooksecurefunc, no HookScript, no SetScript. Layout frames (categories,
--- containers) get no child and no region; items, headers, tabs and controls are plain widgets and
--- get regions of BoroUI only. The collapsed state and the chosen tab are read from Blizzard's own
--- widgets on every paint. What BoroUI keeps per frame lives in weak tables here.
--- New pool items are painted on signals, not hooks: see the end of the file.
+-- Blizzard's "Cooldown Settings" window: card, side tabs, category heads, items in the shape of the cooldown symbols.
+-- HARD LIMIT (spells are dragged here, taint breaks that): no field, Mixin, hook or script on the window, categories,
+-- items and tabs; layout frames get no child or region; state is read from Blizzard's widgets on every paint.
+-- New pool items are painted on signals, not hooks (end of file).
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -46,7 +25,7 @@ local function level(win)
     return type(l) == "number" and l or 1
 end
 
--- The card: plate and title band, BoroUI's own frames at the window's level (under its children).
+-- The card: plate and title band, BoroUI's own frames under the window's children.
 local function card(win)
     local o = cards[win]
     if o then return o end
@@ -118,9 +97,7 @@ local function chrome(win, o)
     if isWidget(gb) and isWidget(gb.Scroll) then Parts.ScrollBar(gb.Scroll.ScrollBar) end
 end
 
--- A side tab: a quiet plate around the icon, gold for the chosen one (read from Blizzard's own
--- selected texture on every paint). The tab's art is wider than what it shows, so the plate is a
--- box of the tab's height at its left edge.
+-- A side tab: quiet plate around the icon, gold for the chosen one (read from Blizzard's selected texture).
 local function tab(t)
     if not isWidget(t) or not isWidget(t.Icon) then return end
     local o = tabs[t]
@@ -158,10 +135,8 @@ local function tab(t)
     o.mark:SetShown(chosen)
 end
 
--- A category head: Blizzard's bar and its yellow name go (the name's colour is set again on every
--- enter and leave), BoroUI's own label in ash with a hairline and a quiet fold sign stand there.
--- The text is read from Blizzard's font string (a fixed category name), the state from the
--- container Blizzard shows or hides.
+-- A category head: Blizzard's bar and name go; BoroUI's label in ash with a hairline and fold sign.
+-- Text and state are read from Blizzard's widgets.
 local HEAD_ART = { "Left", "Middle", "Right", "HighlightLeft", "HighlightMiddle", "HighlightRight" }
 local function head(h, folded)
     if not isWidget(h) or not isWidget(h.Name) then return end
@@ -180,7 +155,7 @@ local function head(h, folded)
         o.line:SetPoint("LEFT", o.label, "RIGHT", 8, 0)
         o.line:SetPoint("RIGHT", o.sign, "LEFT", -8, 0)
         Theme:PixelLine(o.line, true)
-        -- Under the pointer: a wash on the engine's own highlight layer, no script.
+        -- Under the pointer: a wash on the highlight layer, no script.
         o.wash = h:CreateTexture(nil, "HIGHLIGHT")
         o.wash:SetTexture(Theme.bar)
         local w = C.pickWash
@@ -190,7 +165,7 @@ local function head(h, folded)
     end
     local text = type(h.Name.GetText) == "function" and h.Name:GetText()
     if ns.IsPlain(text) and type(text) == "string" then
-        -- Capitals like the other ash heads, where Lua can make them (string.upper knows ASCII only).
+        -- Capitals where Lua can make them (string.upper knows ASCII only).
         o.label:SetText(text:find("[\128-\255]") and text or text:upper())
     end
     o.folded = folded and true or false
@@ -204,8 +179,7 @@ local function rim(f, grow, sub)
     return t
 end
 
--- One item: the icon cropped, in the shape of the cooldown symbols (page "Abklingzeiten"), with
--- their fine rim. The empty slot of a category (Blizzard's atlas) keeps its own coordinates.
+-- One item: icon cropped, in the shape of the cooldown symbols; the empty slot keeps its coordinates.
 local function item(f)
     local tex = f.Icon
     if not isWidget(tex) or type(tex.SetTexCoord) ~= "function" then return end
@@ -228,8 +202,7 @@ local function item(f)
     d.empty = ns.IsPlain(atlas) and type(atlas) == "string" and atlas ~= ""
     if not d.empty then tex:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP) end
     local shape = o.shape == "round" and SHAPES.round or SHAPES.rounded
-    -- The shape's files only when the shape changed: every item is painted again with every click
-    -- while the window is open (performance review 03.12.2026). d.shape is BoroUI's own note.
+    -- The shape's files only when the shape changed. d.shape is BoroUI's own note.
     if d.shape ~= shape then
         d.shape = shape
         if d.mask then d.mask:SetTexture(shape.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
@@ -242,8 +215,7 @@ local function item(f)
     d.dark:SetShown(o.border)
 end
 
--- Categories and sections are known by the keys of their template; other children of the
--- content (the reorder marker, the scroll padding) are left alone.
+-- Categories and sections are known by the keys of their template; other children are left alone.
 local catList, itemList = {}, {}  -- reused (Parts.ChildrenInto): one for each of the two depths
 local function content(holder)
     if not isWidget(holder) then return end
@@ -262,7 +234,7 @@ function CS.Paint()
     if not isWidget(win) then return end
     local o = card(win)
     if not o.entry and Skin.RegisterWindow then
-        -- Look per window (opacity, ring, title size) from the page "Fenster und Skins".
+        -- Look per window (opacity, ring, title size) from the settings.
         o.entry = Skin.RegisterWindow("CooldownSettings", win, o.plate, nil, false)
     end
     chrome(win, o)
@@ -271,7 +243,7 @@ function CS.Paint()
     local gb = win.GroupBuffFilter
     if isWidget(gb) and isWidget(gb.Scroll) then content(gb.Scroll.Content) end
     Parts.PaintInks()
-    -- Blizzard raises the window (toplevel); the card stays at its level, under every child.
+    -- Blizzard raises the window; the card stays at its level, under every child.
     local l = level(win)
     o.frame:SetFrameLevel(l)
     for _, part in ipairs(o.parts) do part:SetFrameLevel(l) end
@@ -283,10 +255,7 @@ function CS.Head(h) return heads[h] end
 function CS.Deco(f) return deco[f] end
 function CS.Tab(t) return tabs[t] end
 
--- Signals instead of hooks. Blizzard announces its own show, hide and every change of the data
--- (a spell moved, a layout chosen); a click folds a category, switches the tab or drops a spell.
--- Each paints one frame later, at most once per frame, and only while the window is open; closed,
--- nothing listens but Blizzard's three signals.
+-- Signals instead of hooks: each paints one frame later, at most once per frame, only while the window is open.
 local watch, pending = ns.Perf.Tag({}, "Skins"), false
 local function paint() ns.Debug.Guard("Skin:CooldownSettings", CS.Paint) end
 local function now()
@@ -328,6 +297,6 @@ Skin:Register("CooldownSettings", "Blizzard_CooldownViewer", function()
         reg:RegisterCallback("CooldownViewerSettings.OnHide", close, CS)
         reg:RegisterCallback("CooldownViewerSettings.OnDataChanged", later, CS)
     end
-    -- The skin can run late (it waits for the end of combat): the window may be open already.
+    -- The skin can run late: the window may be open already.
     if type(win.IsShown) == "function" and win:IsShown() then open() end
 end)

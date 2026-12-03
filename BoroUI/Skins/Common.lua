@@ -1,9 +1,7 @@
 local _, ns = ...
 
--- Shared helpers for Blizzard window skins, built on Borometer's DESIGN.md components
--- (Buttons, Umschalter, Symbolleiste, Felder, Tooltips). Skins call these, they never style by hand.
--- Rule: no keys are written into Blizzard frames (taint). We hide art by alpha (Blizzard keeps
--- calling Show/Hide and SetAtlas on it, alpha survives that) and add our own regions.
+-- Shared helpers for Blizzard window skins; skins call these, they never style by hand.
+-- No keys are written into Blizzard frames (taint): art is hidden by alpha, own regions are added.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -11,20 +9,18 @@ local R = Theme.radius
 
 local skinned = setmetatable({}, { __mode = "k" })
 
--- Widgets are tables; a guard against keys that do not exist on this client's version of a frame.
+-- Widgets are tables; a guard against keys missing on this client.
 local function isWidget(obj) return type(obj) == "table" end
 Skin.IsWidget = isWidget
 
--- Returns true the first time it sees `obj`, so every helper runs once per object.
+-- True the first time it sees `obj`, so every helper runs once per object.
 function Skin.Once(obj)
     if not isWidget(obj) or skinned[obj] then return false end
     skinned[obj] = true
     return true
 end
 
--- The values of one call (frame:GetRegions(), frame:GetChildren()) in a reused table; returns how
--- many. `select(i, frame:GetRegions())` in a loop asks the client for the whole list once per
--- region (quadratic; review 02.12.2026). Eight values per step, so the list is asked for once.
+-- The values of one call (GetRegions, GetChildren) in a reused table; returns how many.
 local function collect(t, n, a, b, c, d, e, f, g, h, ...)
     t[n + 1], t[n + 2], t[n + 3], t[n + 4], t[n + 5], t[n + 6], t[n + 7], t[n + 8] = a, b, c, d, e, f, g, h
     local rest = select("#", ...)
@@ -55,8 +51,7 @@ end
 
 -- `role` from Theme.roles; the old (size, color) form maps to running text.
 function Skin.Font(fs, role, color)
-    -- Only font strings: in 12.x some fields that used to be font strings are frames (tested
-    -- 30.11.2026, aura buttons: SetFont was nil).
+    -- Only font strings: in 12.x some such fields are frames.
     if not isWidget(fs) or type(fs.SetFont) ~= "function" or type(fs.SetTextColor) ~= "function" then return end
     if type(role) == "number" then
         Theme:SetRole(fs, "label", color, role)
@@ -76,15 +71,11 @@ function Skin.Field(owner, anchor, inset)
     return Theme:Plate(owner, { anchor = anchor, inset = inset, fill = C.comb, ring = C.hair })
 end
 
--- UIPanelCloseButton: the red atlas becomes a quiet glyph in smoke, bright under the pointer.
--- Hover everywhere (unified 30.11.2026): plates lift (lift-3) with the bright control edge,
--- rings alone take the bright edge, glyphs and text links go from smoke to bright ink. Gold is
--- for the active choice, numbers and the one hot button only (Glut rule).
--- Atlases are re-set on state changes, vertex color and desaturation survive that.
+-- Close button: the red atlas becomes a quiet glyph in smoke, bright under the pointer.
+-- Atlases are re-set on state changes; vertex colour and desaturation survive that.
 function Skin.CloseButton(button)
     if not isWidget(button) then return end
-    -- A close button with a word on it (the settings panel's "Close", a red three-slice button)
-    -- is a normal button; the "x" glyph lay over its text (tested 30.11.2026).
+    -- A close button with a word on it is a normal button.
     local text = type(button.GetText) == "function" and button:GetText()
     local w = button:GetWidth() or 0
     if (type(text) == "string" and text ~= "") or w > 40 then
@@ -92,16 +83,12 @@ function Skin.CloseButton(button)
         return
     end
     if not Skin.Once(button) then return end
-    -- Blizzard's close atlases carry their own frame (silver box, red button); tinting left that
-    -- box visible (tested 30.11.2026, quest window). Now all its textures go (alpha survives the
-    -- atlas changes on press and hover) and a quiet "×" glyph takes their place, gold under the pointer.
+    -- All of Blizzard's close textures go (alpha survives atlas changes); a quiet "×" takes their place.
     for _, tex in ipairs({ button:GetNormalTexture(), button:GetPushedTexture(), button:GetDisabledTexture(),
         button:GetHighlightTexture() }) do
         if isWidget(tex) then tex:SetAlpha(0) end
     end
-    -- Larger and away from the corner (wish 01.12.2026: "nicht so klein und nicht so nah am
-    -- Rand"): a 22 pt glyph on a 26 px button, moved 6 px in from its top right anchor. Protected
-    -- buttons are only moved out of combat.
+    -- Larger and away from the corner. Protected buttons are only moved out of combat.
     local SIZE = 22
     local glyph = Theme:Text(button, SIZE, C.dim, "label")
     glyph:SetPoint("CENTER", 0, 1)
@@ -120,9 +107,7 @@ function Skin.CloseButton(button)
     end
 end
 
--- Maximize and minimize (MaximizeMinimizeButtonFrameTemplate, world map): the same quiet style as
--- close, but their own mark, drawn from hairlines: an open square to enlarge, a bar to shrink
--- (before 30.11.2026 both got the close "x" and read as a second close button).
+-- Maximize and minimize: quiet like close, with their own mark (open square, bar).
 function Skin.SizeButton(button, kind)
     if not Skin.Once(button) then return end
     for _, tex in ipairs({ button:GetNormalTexture(), button:GetPushedTexture(), button:GetDisabledTexture(),
@@ -154,9 +139,7 @@ function Skin.SizeButton(button, kind)
     button:HookScript("OnLeave", function() ink(C.dim) end)
 end
 
--- Button (DESIGN.md, Buttons): a forged plate, quiet at rest. lift-2, 1px cool ring, gold light
--- edge, 5px radius; under the pointer lift-3 and the stronger ring. `hot` = the one hot button of
--- a bar: gold ramp with dark ink.
+-- Button: a forged plate, quiet at rest; `hot` = the one hot button of a bar (gold).
 function Skin.Button(button, hot)
     if not Skin.Once(button) then return end
     Skin.Hide(button.Left)
@@ -166,11 +149,7 @@ function Skin.Button(button, hot)
     Skin.Hide(button:GetNormalTexture())
     Skin.Hide(button:GetPushedTexture())
     Skin.Hide(button:GetDisabledTexture())
-    -- Hover through the button's own highlight texture: the client shows it under the pointer by
-    -- itself. Scripts are not enough: the game menu re-sets OnEnter/OnLeave with SetScript on every
-    -- open (MainMenuFrameMixin:AddButton), which drops hooks, and its three-slice buttons set a new
-    -- highlight atlas (Blizzard's yellow glow) on init; both made the hover flicker (tested
-    -- 30.11.2026, video). Every highlight Blizzard sets becomes our gold wash (--pick-wash).
+    -- Hover through the button's own highlight texture (scripts get re-set by Blizzard); every highlight becomes our gold wash.
     local busy = false
     local function ownHighlight(self)
         if busy or hot then
@@ -209,9 +188,7 @@ function Skin.Button(button, hot)
     if isWidget(fs) then Skin.Font(fs, "label", C.text) end
 end
 
--- The button's own font objects: the client switches between them (hover included), so the hover
--- ink has to live there. Tested 30.11.2026: the game menu's HighlightFont (white) won over a
--- colour set by hand, the hover stayed invisible.
+-- The button's own font objects: the client switches between them, so the hover ink lives there.
 function Skin.ButtonFonts(button, role, normal, highlight, disabled)
     if type(button.SetNormalFontObject) ~= "function" then return end
     button:SetNormalFontObject(Theme:FontObject(role, normal))
@@ -219,11 +196,7 @@ function Skin.ButtonFonts(button, role, normal, highlight, disabled)
     button:SetDisabledFontObject(Theme:FontObject(role, disabled))
 end
 
--- Hover of a button: lift-3, the stronger ring and the gold selection wash (--pick-wash, 18 %).
--- DESIGN.md's "one step lighter" alone was invisible over the game world (tested 30.11.2026).
--- The gold wash comes from the button's highlight texture (Skin.Button); the hooks add lift-3 and
--- the stronger ring where they survive (buttons whose scripts Blizzard does not re-set).
--- Ring-only hover (slots, signs, toggles, cards).
+-- Hover of a button: lift and the stronger ring, where script hooks survive. Also ring-only hover (slots, toggles, cards).
 function Skin.HoverRing(frame, plate, rest)
     frame:HookScript("OnEnter", function() plate:SetRing(C.ctlEdgeHi) end)
     frame:HookScript("OnLeave", function() plate:SetRing(rest or C.ctlEdge) end)
@@ -246,8 +219,7 @@ local TAB_ART = { "Left", "Right", "Middle", "LeftActive", "RightActive", "Middl
 
 local tabPlates = setmetatable({}, { __mode = "k" })
 
--- Toggle (DESIGN.md, Umschalter): inactive tabs are bare smoke text; the active one is the glowing
--- plate (surf-on), lite ink, semibold, 1px cool ring.
+-- Toggle: inactive tabs are bare smoke text, the active one is the glowing plate.
 local function paintTab(tab, selected)
     local plate = tabPlates[tab]
     if not plate then return end
@@ -255,8 +227,7 @@ local function paintTab(tab, selected)
     local fs = isWidget(tab.Text) and tab.Text or tab:GetFontString()
     if isWidget(fs) then
         Theme:SetRole(fs, selected and "labelBold" or "label", selected and C.lite or C.dim)
-        -- Borometer's type runs wider than Blizzard's; tabs sized for it cut the name ("Gene…",
-        -- tested 01.12.2026 on Platynator and BugSack). A cut tab grows to its text.
+        -- BoroUI's type runs wider than Blizzard's: a cut tab grows to its text.
         if type(fs.IsTruncated) == "function" and fs:IsTruncated() and type(fs.GetUnboundedStringWidth) == "function" then
             local need = fs:GetUnboundedStringWidth() + 4
             if (fs:GetWidth() or 0) < need then fs:SetWidth(need) end
@@ -266,10 +237,7 @@ local function paintTab(tab, selected)
     end
 end
 
--- One tab of a TabSystem (TabSystemButtonTemplate) or of the classic PanelTabButtonTemplate.
--- TabSystem tabs report selection through SetTabSelected, panel tabs through
--- PanelTemplates_SelectTab/DeselectTab (hooked once globally below); a selected panel tab is a
--- disabled one.
+-- One tab of a TabSystem or a classic panel tab; selection follows Blizzard's own calls (hooked once below).
 function Skin.Tab(tab)
     if not Skin.Once(tab) then return end
     for _, key in ipairs(TAB_ART) do Skin.Hide(tab[key]) end
@@ -294,9 +262,7 @@ function Skin.HookPanelTabs()
     end
 end
 
--- Side tabs (LargeSideTabButtonTemplate) as the icon rail (DESIGN.md, Symbolleiste): 9px plates;
--- chosen = gold tint plus a 3 x 16 gold mark on the left edge. Blizzard flips SelectedTexture in
--- SetChecked, so the post-hook follows it.
+-- Side tabs as the icon rail: plates, the chosen one gold with a mark; a post-hook follows SetChecked.
 function Skin.SideTab(tab)
     if not Skin.Once(tab) then return end
     Skin.Hide(tab.Background)
@@ -328,7 +294,7 @@ end
 
 local SCROLL_ART = { "Begin", "Middle", "End" }
 
--- WowTrimScrollBar / MinimalScrollBar: the track as a well, the thumb as a bronze mark.
+-- Scroll bar: the track as a well, the thumb as a bronze mark.
 function Skin.ScrollBar(bar)
     if not Skin.Once(bar) then return end
     Skin.Hide(bar.Backplate)
@@ -350,8 +316,7 @@ function Skin.ScrollBar(bar)
     end
 end
 
--- InsetFrameTemplate as a field: NineSlice border off, comb with a hairline. The plate is kept by
--- inset: where an inset lies over its content (Communities member list), a skin moves the fill.
+-- Inset as a field: border off, comb with a hairline. Plates are kept by inset so a skin can move the fill.
 Skin.insetPlates = setmetatable({}, { __mode = "k" })
 
 function Skin.Inset(inset)
@@ -361,23 +326,21 @@ function Skin.Inset(inset)
     Skin.insetPlates[inset] = Skin.Field(inset)
 end
 
--- Edit boxes (InputBoxTemplate / SearchBoxTemplate) as a well with a hairline; the focus ring is
--- gold (DESIGN.md, Fokus).
+-- Edit boxes as a well with a hairline; the focus ring is gold.
 function Skin.EditBox(box)
     if not Skin.Once(box) then return end
     Skin.Hide(box.Left)
     Skin.Hide(box.Middle)
     Skin.Hide(box.Mid)  -- chat input art (CommunitiesChatEditBoxTemplate)
     Skin.Hide(box.Right)
-    -- keepRing: the gold focus ring must show also with "rings off" (review 30.11.2026).
+    -- keepRing: the gold focus ring shows also with "rings off".
     local plate = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = -2, keepRing = true })
     box:HookScript("OnEditFocusGained", function() plate:SetRing(C.gold) end)
     box:HookScript("OnEditFocusLost", function() plate:SetRing(C.hairStrong) end)
 end
 
--- Item slots: slot art off, a square dark mark, cropped icon. The quality border (IconBorder)
--- stays Blizzard's.
--- Item slot plates by button, so skins can colour the ring (item quality) later.
+-- Item slots: slot art off, a dark mark, cropped icon; the quality border stays Blizzard's.
+-- Plates are kept by button so skins can colour the ring later.
 Skin.slotPlates = setmetatable({}, { __mode = "k" })
 
 function Skin.ItemSlot(button)
@@ -393,9 +356,7 @@ function Skin.ItemSlot(button)
     return plate
 end
 
--- Dropdown (WowStyle1/2DropdownTemplate, the 11.x menu system): the text holder becomes a well,
--- the arrow smoke, the text soft ink. Blizzard re-sets the atlases on state changes; alpha and
--- vertex colour survive that.
+-- Dropdown: text holder as a well, arrow in smoke, text in soft ink (alpha and vertex colour survive atlas changes).
 function Skin.Dropdown(dd)
     if not Skin.Once(dd) then return end
     if isWidget(dd.Background) then dd.Background:SetAlpha(0) end
@@ -403,8 +364,7 @@ function Skin.Dropdown(dd)
     if isWidget(dd.Arrow) then Skin.Tint(dd.Arrow, C.dim, true) end
     if isWidget(dd.Text) then
         Skin.Font(dd.Text, "label", C.inkSoft)
-        -- WowStyle2 sets the text gold again on every state (NORMAL_FONT_COLOR); the choice reads
-        -- in soft ink, a disabled one stays dim.
+        -- WowStyle2 sets the text gold on every state; it is put back to soft ink.
         local busy = false
         hooksecurefunc(dd.Text, "SetTextColor", function(self, r, g, b)
             if busy then return end
@@ -417,8 +377,7 @@ function Skin.Dropdown(dd)
     end
 end
 
--- Check button (UICheckButtonTemplate and the minimal ones): the box a well with a hairline, the
--- check in gold (DESIGN.md: gold marks the active choice), the label in text ink.
+-- Check button: the box a well with a hairline, the check gold, the label in text ink.
 function Skin.CheckButton(cb)
     if not Skin.Once(cb) then return end
     local normal, pushed = cb:GetNormalTexture(), cb:GetPushedTexture()
@@ -440,9 +399,7 @@ function Skin.CheckButton(cb)
     if isWidget(text) then Skin.Font(text, "label", C.text) end
 end
 
--- NavBar (breadcrumb, e.g. World > Kalimdor > Durotar): the bar becomes a well, each crumb bare
--- text with a "›" after it, the dropdown arrow in smoke. Crumbs are created on demand in
--- NavBar_AddButton, so the global post-hook styles every new one.
+-- NavBar (breadcrumb): the bar a well, crumbs bare text with "›"; a global post-hook styles new crumbs.
 local navBars = setmetatable({}, { __mode = "k" })
 
 local function styleCrumb(button)
@@ -484,9 +441,7 @@ function Skin.NavBar(bar)
 end
 
 
--- Windows of other addons that are built on first open (Platynator, ChatSpotlight; the same way
--- as the Forever Dungeon Journal): no poll; after mouse clicks, key bindings and sent slash
--- commands the global is looked up (cheap), fn runs once when it exists, then the waiting ends.
+-- Addon windows built on first open: no poll; after clicks, key bindings and slash commands the global is looked up once it exists.
 local awaiting = {}
 local sendHooked = false
 local function lookAll()
@@ -500,7 +455,7 @@ local function lookAll()
     end
     if #awaiting == 0 then ns.Events:UnregisterAll(awaiting) end
 end
--- One look per frame however many clicks and key changes arrive (review 01.12.2026).
+-- One look per frame however many clicks and key changes arrive.
 local lookPending = false
 local function lookOnce() lookPending = false lookAll() end
 local function later()
@@ -515,9 +470,7 @@ function Skin.Await(name, fn)
         for _, e in ipairs({ "GLOBAL_MOUSE_UP", "MODIFIER_STATE_CHANGED" }) do ns.Events:Register(e, awaiting, later) end
     end
     awaiting[#awaiting + 1] = { name = name, fn = fn }
-    -- Slash commands: in 12.x the edit boxes call their own SendText (ChatEdit_SendText is only a
-    -- deprecated alias, a hook on it never ran; tested 01.12.2026). The box hides after sending;
-    -- HookScript on that leaves the box untainted.
+    -- Slash commands: the edit box hides after sending; HookScript on that leaves it untainted.
     if not sendHooked then
         sendHooked = true
         for i = 1, NUM_CHAT_WINDOWS or 10 do
@@ -526,8 +479,7 @@ function Skin.Await(name, fn)
                 box:HookScript("OnHide", function() if #awaiting > 0 then later() end end)
             end
         end
-        -- Windows some addons build at login (Platynator, tested 01.12.2026: the skin came only
-        -- with the first click into the window).
+        -- Windows some addons build at login.
         ns.Events:Register("PLAYER_ENTERING_WORLD", lookAll, function() C_Timer.After(1, lookAll) end)
     end
 end

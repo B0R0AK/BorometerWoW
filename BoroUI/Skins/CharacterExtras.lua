@@ -1,17 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- What BoroUI adds to the character tab (wish 02.12.2026: "Funktionen die Sinn ergeben"):
---   * the head: the average item level, large and quiet, and the durability of all worn gear.
---     Forever's stats list has no item level row (Camelot/PaperDollFrameConstants.lua lists
---     general, attributes, weapons, modifiers, defence), so the head is the one place for it.
---     Blizzard's own number is shown (GetAverageItemLevel), nothing is computed from the slots.
---   * the set bar: the saved equipment sets (C_EquipmentSet) as small icons under the weapons, a
---     click equips, the worn set carries the gold ring.
--- Everything here is BoroUI's own frames (children of PaperDollLevelInfo and PaperDollItemsFrame,
--- plain frames Blizzard shows for the character and hides for the pet), unprotected, so they may
--- change in combat. Equipping is not tried in combat: the client refuses armour there anyway and
--- a half-swapped set helps nobody.
+-- BoroUI's additions to the character tab: average item level and durability in the head, the equipment set bar.
+-- Own unprotected frames, may change in combat; equipping is never tried in combat.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -32,7 +23,7 @@ local function message(text)
     X.lastMessage = text  -- tests
 end
 
--- Blizzard's average, as its own item level row shows it: the worn gear, rounded down.
+-- Blizzard's average item level of the worn gear, rounded down.
 function X.AverageItemLevel()
     if type(GetAverageItemLevel) ~= "function" then return nil end
     local overall, equipped = GetAverageItemLevel()
@@ -47,7 +38,7 @@ local function percent(p) return ("%d\194\160%%"):format(math.floor(p * 100 + 0.
 
 local function buildHead(parent, strip)
     local h = CreateFrame("Frame", nil, parent)
-    -- Dropped with Blizzard's level line (CharacterDoll.lua): the row read as slipped upwards.
+    -- Dropped with Blizzard's level line (CharacterDoll.lua).
     local drop = (ns.CharacterSkin and ns.CharacterSkin.HEAD_DROP) or -7
     h:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, drop + 2)
     h:SetPoint("BOTTOMRIGHT", strip, "BOTTOMRIGHT", 0, drop + 2)
@@ -61,7 +52,7 @@ local function buildHead(parent, strip)
     h.duraLabel = Theme:Text(h, nil, C.dimmer, "hint")
     h.duraLabel:SetPoint("RIGHT", h.dura, "LEFT", -5, -1)
     h.duraLabel:SetText(L("Haltbarkeit"))
-    -- The item level explains itself under the pointer (worn and best in the bags).
+    -- Tooltip of the item level (worn and best in the bags).
     local hit = CreateFrame("Frame", nil, h)
     hit:SetPoint("TOPLEFT", h, "TOPLEFT", 16, 0)
     hit:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", 16, 0)
@@ -130,7 +121,7 @@ function X.Sets()
     return out
 end
 
--- Equips a set like Blizzard's own "Equip" button (EquipmentManager_EquipSet), but never in combat.
+-- Equips a set like Blizzard's "Equip" button, but never in combat.
 function X.UseSet(id)
     if not X.SetsAvailable() or id == nil then return false end
     if InCombatLockdown() or (UnitAffectingCombat and UnitAffectingCombat("player")) then

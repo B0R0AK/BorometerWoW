@@ -1,12 +1,7 @@
 local _, ns = ...
 
--- Shared pieces of the auction house skins (Skins/AuctionHouse.lua for Blizzard's window,
--- Skins/Auctionator.lua for Auctionator's tabs in it): result rows, column heads, category
--- buttons, lists, money inputs and the wells under the panels.
--- Hookless like Skins/Panels.lua: nothing is written into the Lua tables of the frames, no
--- hooksecurefunc, no HookScript, no SetScript; regions only get widget calls for the look.
--- Blizzard's sell and buy panels are layout frames (VerticalLayoutFrame): they get no region and
--- no child; their wells are plates on BoroUI's own card, shown while the panel is visible.
+-- Shared pieces of the auction house skins: rows, column heads, category buttons, lists, money inputs, wells.
+-- Hookless; Blizzard's layout frames get no region and no child, their wells sit on BoroUI's card.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -33,8 +28,7 @@ function AP.Usable(f)
 end
 local usable = AP.Usable
 
--- A glow added to what lies under it: a dim colour with ADD reads as a tint whatever alpha
--- Blizzard sets on the texture (the selected row gets SetAlpha on every update).
+-- A glow added with ADD: reads as a tint whatever alpha Blizzard sets.
 local function glow(tex, color, own)
     if not CS.IsTexture(tex) then return end
     local a = color[4] or 0.18
@@ -49,7 +43,7 @@ local function glow(tex, color, own)
 end
 AP.Glow = glow
 
--- The background art of a panel (AuctionHouseBackgroundTemplate, Auctionator's insets).
+-- The background art of a panel.
 function AP.Quiet(f)
     if not usable(f) or not once(f) then return end
     Skin.Hide(f.Background)
@@ -57,7 +51,7 @@ function AP.Quiet(f)
     Skin.Hide(f.NineSlice)
 end
 
--- A well under a panel: a plate on BoroUI's card, never a region of the panel itself.
+-- A well under a panel: a plate on BoroUI's card, never a region of the panel.
 function AP.Well(card, panel)
     if not isWidget(card) or not usable(panel) then return end
     local p = wells[panel]
@@ -70,7 +64,7 @@ function AP.Well(card, panel)
 end
 function AP.WellOf(panel) return wells[panel] end  -- tests
 
--- One cell of a result row: the text in BoroUI's face (the colour stays: item quality, prices).
+-- One cell of a result row: BoroUI's face, the colour stays.
 local CELL_TEXTS = { "Text", "ExtraInfo", "Prefix" }
 local rowCells = {}  -- reused for every row (Parts.ChildrenInto); cell() asks for no children
 local function cell(c)
@@ -82,9 +76,7 @@ local function cell(c)
     if CS.IsTexture(c.Icon) and once(c.Icon) then c.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 end
 
--- A result row (AuctionHouseItemListLineTemplate, AuctionHouseAuctionsSummaryLineTemplate,
--- AuctionatorResultsRowTemplate): no stripes and no line, the pointer as a shimmer, the chosen
--- row as the gold tint. Called for every fill; the cells of a row change with the table.
+-- A result row: no stripes, pointer as a shimmer, chosen row as the gold tint. Called for every fill.
 function AP.Row(row)
     if not usable(row) then return end
     if once(row) then
@@ -93,7 +85,7 @@ function AP.Row(row)
         local h = row.HighlightTexture or (type(row.GetHighlightTexture) == "function" and row:GetHighlightTexture())
         glow(h, C.pickWash, true)
         glow(row.SelectedHighlight, C.tint, true)
-        -- Rows Auctionator builds itself (shopping lists, recent searches): Bg, Highlight, Selected.
+        -- Rows the addon builds itself: Bg, Highlight, Selected.
         if CS.IsTexture(row.Bg) then row.Bg:SetAlpha(0) end
         glow(row.Highlight, C.pickWash, true)
         glow(row.Selected, C.tint, true)
@@ -104,7 +96,7 @@ function AP.Row(row)
     for _, c in ipairs(Parts.ChildrenInto(rowCells, row)) do cell(c) end
 end
 
--- The column heads over a list: ash, the button art off, a hairline under the row of heads.
+-- Column heads: ash, button art off, a hairline below.
 local HEAD_ART = { "Left", "Middle", "Right" }
 local headList = {}  -- reused (Parts.ChildrenInto); nothing in the loop asks for children through it
 function AP.Heads(container)
@@ -124,8 +116,7 @@ function AP.Heads(container)
     end
 end
 
--- A category button (AuctionCategoryButtonTemplate). Blizzard sets atlases and the font object on
--- every fill; alpha, desaturation and vertex colour stay, the font object is set with every paint.
+-- A category button; Blizzard sets atlases and font object on every fill, so every paint sets them again.
 function AP.Category(b)
     if not usable(b) then return end
     if once(b) then
@@ -142,8 +133,7 @@ function AP.Category(b)
     if type(b.SetHighlightFontObject) == "function" then b:SetHighlightFontObject(Theme:FontObject("label", "lite")) end
 end
 
--- A list with heads, rows, scroll bar and the refresh line (AuctionHouseItemListTemplate and
--- what inherits it; Auctionator's results listing has the same parts under ScrollArea).
+-- A list with heads, rows, scroll bar and refresh line.
 function AP.List(list, label, card)
     if not usable(list) then return end
     AP.Quiet(list)
@@ -162,7 +152,7 @@ function AP.List(list, label, card)
     end
 end
 
--- Gold, silver and copper boxes of a money input (both of Blizzard's templates).
+-- Gold, silver and copper boxes of a money input.
 function AP.Money(f)
     if not usable(f) then return end
     for _, key in ipairs({ "GoldBox", "SilverBox", "CopperBox", "gold", "silver", "copper" }) do
@@ -171,7 +161,7 @@ function AP.Money(f)
     end
 end
 
--- A labelled control of the sell and buy panels: the label in ash, its parts as BoroUI controls.
+-- A labelled control of the sell and buy panels.
 function AP.Aligned(f)
     if not usable(f) then return end
     Parts.Ink(f.Label, "label", C.dim)
@@ -184,7 +174,7 @@ function AP.Aligned(f)
     Parts.Dropdown(f.Dropdown)
 end
 
--- The big item of a buy or sell panel: background art off; name and quality colour stay.
+-- The big item of a buy or sell panel: background art off.
 function AP.ItemDisplay(f)
     if not usable(f) then return end
     AP.Quiet(f)

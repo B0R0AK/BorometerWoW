@@ -1,14 +1,7 @@
 local _, ns = ...
 
--- The auction house (Blizzard_AuctionHouseUI; WoW Forever loads the modern window of the mainline
--- family with its own item data, the TOC lists Shared, [Family] and [Game] files): BoroUI's card
--- with a title band, the three tabs, the category list, the search bar, the result tables (heads
--- in ash, rows without lines, the pointer as a shimmer, the choice as the gold tint), the buy
--- views, the sell views with "Create Auction" as the one hot button, the auction and bid lists,
--- the buy dialog and the money line.
--- No hook, no script and no field on Blizzard's frames (see Skins/Panels.lua); searching, buying,
--- bidding and posting stay Blizzard's scripts. Rows come through the ScrollBoxes' own callback
--- registry. Prices keep Blizzard's money displays (coins carry the meaning).
+-- Auction house: card, tabs, category list, search bar, result tables, buy and sell views, dialogs.
+-- No hook, script or field on Blizzard's frames; rows come through the ScrollBox callbacks.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -23,7 +16,7 @@ local AH = {}
 ns.AuctionHouseSkin = AH
 local LABEL = "AuctionHouseFrame"
 
--- Key lists of the paint, made once (they were new tables on every paint; performance review 03.12.2026).
+-- Key lists of the paint, made once.
 local TAB_ART = { "CreateAuctionTabLeft", "CreateAuctionTabMiddle", "CreateAuctionTabRight" }
 local SELL_FIELDS = { "QuantityInput", "PriceInput", "SecondaryPriceInput", "Duration", "Deposit", "TotalPrice" }
 local AUCTION_LISTS = { "AllAuctionsList", "BidsList", "ItemList", "CommoditiesList" }
@@ -81,8 +74,7 @@ local function commoditiesBuy(f, card)
     AP.List(f.ItemList, LABEL, card)
 end
 
--- Item and commodity sell views (layout frames): the "Create Auction" tab art goes, its label is
--- the head of the panel, the controls are BoroUI's, "Create Auction" is the hot button.
+-- Item and commodity sell views: tab art off, BoroUI controls, "Create Auction" as the hot button.
 local function sell(f, card)
     if not usable(f) then return end
     AP.Quiet(f)
@@ -118,7 +110,7 @@ local function auctions(f, card)
     for _, key in ipairs(AUCTION_LISTS) do AP.List(f[key], LABEL, card) end
 end
 
--- The WoW Token panels, where the client has them: frame art off, buttons as BoroUI's.
+-- WoW Token panels: frame art off, BoroUI buttons.
 local function token(f, card)
     if not usable(f) then return end
     AP.Quiet(f)

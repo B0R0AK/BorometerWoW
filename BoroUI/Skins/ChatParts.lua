@@ -1,16 +1,8 @@
 local _, ns = ...
 
--- The parts around Blizzard's chat (redesign 02.12.2026, wish: "es soll sich anfühlen, als wäre es
--- natürlich. Man soll auch Sachen einblenden oder ausblenden können"): tabs, the buttons of the
--- column, scroll arrows, thumb, the jump-to-bottom button, the size grip and the surface each show
--- "always", "hover" (soft in and out with the pointer) or "never" (invisible and without a mouse
--- area; the function stays Blizzard's, the settings page says where to find it).
--- Hover is Blizzard's own detection: FCF_OnUpdate calls FCF_FadeInChatFrame when the pointer rests
--- on a chat window (its tabs, column and scroll bar count) and FCF_FadeOutChatFrame a second after
--- it left. Post-hooks on these two mark the window awake; the parts then fade by an Alpha
--- animation of their own (engine work, no OnUpdate). Typing into a window keeps it awake.
--- Nothing is written into Blizzard's chat tables: entries, states and wanted alphas are kept here,
--- in tables keyed by the frames (weak keys).
+-- The parts around Blizzard's chat (tabs, column buttons, scroll parts, grip, surface): "always", "hover" or "never".
+-- Hover follows Blizzard's own fade functions (post-hooks); fading is an Alpha animation, no OnUpdate.
+-- Nothing is written into Blizzard's chat tables.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -22,7 +14,7 @@ ns.ChatParts = P
 P.FADE_IN, P.FADE_OUT = 0.15, 0.45
 P.KEYS = { "tabs", "social", "channel", "tts", "menu", "minimize", "arrows", "bottom", "thumb", "resize", "copy" }
 
--- The settings of the chat skin (all of its files read them; Options/ChatPage.lua writes them).
+-- The settings of the chat skin.
 ns.Config:Register("chatskin", {
     alpha = 0.82, font = true, head = true,
     surface = "fade",           -- card | head | fade | none
@@ -38,8 +30,7 @@ ns.Config:Register("chatskin", {
 })
 local function cfg() return ns.Config:Get("chatskin") end
 
--- Blizzard's art, kept at alpha 0 (Blizzard fades it in on mouse-over) and hidden: the button
--- column's background stood as a coloured strip beside the card (tested 01.12.2026).
+-- Blizzard's art, kept at alpha 0 and hidden (Blizzard fades it in on mouse-over).
 local artBusy = false
 local function keepHidden(region, alpha)
     if artBusy or alpha == 0 then return end
@@ -69,7 +60,7 @@ function P.Mode(key)
     return "always"
 end
 
--- Awake windows: Blizzard faded them in (pointer on the window), or their input has the focus.
+-- Awake windows: faded in by Blizzard, or their input has the focus.
 local awake = setmetatable({}, { __mode = "k" })
 local typing = setmetatable({}, { __mode = "k" })
 local scrollAwake = setmetatable({}, { __mode = "k" })  -- Blizzard showed the scroll bar (also: scrolled up)
@@ -91,9 +82,7 @@ local function put(region, a)
     busy = false
 end
 
--- Regions Blizzard fades itself (UIFrameFade over two seconds: tabs, the button column, scroll bar,
--- jump-to-bottom, the dock's overflow button) keep the alpha BoroUI wants by a post-hook; the
--- others are left alone by Blizzard and need none.
+-- Regions Blizzard fades itself keep BoroUI's alpha by a post-hook.
 local function onSetAlpha(self, a)
     if busy then return end
     local w = wanted[self]
@@ -108,8 +97,7 @@ function P.Pin(region)
     hooksecurefunc(region, "SetAlpha", onSetAlpha)
 end
 
--- Soft change to `a`: an Alpha animation from the alpha shown now (also from the middle of a
--- running fade) to the new one; at the end the alpha is set for good.
+-- Soft change to `a` by an Alpha animation; at the end the alpha is set for good.
 function P.FadeTo(region, a, instant)
     if not isWidget(region) then return end
     wanted[region] = a
@@ -143,7 +131,7 @@ function P.FadeTo(region, a, instant)
     f.group:Play()
 end
 
--- Lets Blizzard drive the alpha again (a part back from "never" whose alpha is Blizzard's).
+-- Lets Blizzard drive the alpha again.
 local function release(region)
     if wanted[region] == nil then return end
     wanted[region] = nil
@@ -172,10 +160,7 @@ local function setMouse(frame, on)
     end
 end
 
--- Entries ----------------------------------------------------------------------------------------
--- An entry: a part `key` of the window `cf` (nil: the dock's window), the `region` that fades, the
--- frames whose mouse goes with "never" (`mouse`), `free` (Blizzard's alpha while not "never"),
--- `pin` (Blizzard fades the region), `scroll` (awake also while Blizzard shows the scroll bar).
+-- Entries: a part `key` of window `cf`, the `region` that fades, `mouse` frames, `free`, `pin`, `scroll`.
 local entries, known = {}, setmetatable({}, { __mode = "k" })
 function P.Add(cf, key, region, o)
     if not isWidget(region) or known[region] then return end
@@ -203,7 +188,7 @@ function P.Apply(e, instant)
     end
 end
 
--- All entries again (settings), or those of one window (it woke or fell asleep).
+-- All entries again, or those of one window.
 function P.Refresh(cf, instant)
     local dock = main()
     for _, e in ipairs(entries) do
@@ -211,7 +196,7 @@ function P.Refresh(cf, instant)
     end
 end
 
--- Whether a window's button column holds nothing to see: then the card leaves it out.
+-- Whether a window's button column holds nothing to see.
 function P.ColumnEmpty(cf)
     if cf == rawget(_G, "ChatFrame1") then
         for _, k in ipairs({ "social", "channel", "tts", "menu" }) do
@@ -229,8 +214,7 @@ function P.SetTyping(cf, on)
     P.Refresh(cf)
 end
 
--- Scroll bar: the thumb a narrow line like in BoroUI's settings window (3 px), the track and the
--- art of the arrows quiet. Only alpha and own regions; the thumb's hover is a script hook.
+-- Scroll bar: thumb as a narrow line, track and arrow art quiet. Alpha and own regions only.
 function P.ScrollBar(sb)
     if not isWidget(sb) or not Skin.Once(sb) then return end
     Skin.Hide(sb.Backplate)
@@ -260,7 +244,7 @@ function P.ScrollBar(sb)
     end
 end
 
--- Blizzard's fade of the chat, once per function: the windows wake and sleep with it.
+-- Blizzard's fade of the chat, hooked once per function: windows wake and sleep with it.
 local hooked = {}
 local function hookFade(name, fn)
     if hooked[name] or type(_G[name]) ~= "function" then return end
@@ -274,7 +258,7 @@ function P.Hook()
     hookFade("FCF_FadeOutChatFrame", function(cf)
         if isWidget(cf) and awake[cf] then awake[cf] = nil P.Refresh(cf) end
     end)
-    -- The scroll bar also shows when the window is scrolled up (the jump-to-bottom button flashes).
+    -- The scroll bar also shows when the window is scrolled up.
     hookFade("FCF_FadeInScrollbar", function(cf)
         if isWidget(cf) and not scrollAwake[cf] then scrollAwake[cf] = true P.Refresh(cf) end
     end)

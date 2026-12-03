@@ -1,10 +1,7 @@
 local _, ns = ...
 
--- The character tab of Forever's character window (Camelot/PaperDollFrame.xml): equipment slots
--- as even boxes, the model on a quiet dark ground, the stats list in the quest tracker's
--- language (category heads in ash over a hairline, label quiet, value bright on the right) and
--- the side bar (stats, equipment sets, titles, pet) with clear buttons and narrow scroll bars.
--- Hard limit as in Skins/Character.lua: only widget calls for the look, references in weak tables.
+-- The character tab of Forever's character window: slots, model ground, stats list, side bar.
+-- Limits as in Skins/Character.lua: widget calls for the look only, references in weak tables.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -16,8 +13,7 @@ local once, isTexture, free = CS.Once, CS.IsTexture, CS.Free
 
 local sideTabs = setmetatable({}, { __mode = "k" })  -- side bar tab -> { plate, mark }
 
--- Slot art that has no key (the ammo slot's small socket): textures in the background layer other
--- than the icon. Done before BoroUI's plate is laid (its textures live in that layer too).
+-- Slot art without a key: background textures other than the icon. Done before BoroUI's plate is laid.
 local function bareSlot(button)
     if type(button.GetRegions) ~= "function" then return end
     local icon = isWidget(button.icon) and button.icon or button.Icon
@@ -38,7 +34,7 @@ local function slots()
 end
 
 local BACKGROUNDS = { "BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotLeft", "BackgroundBotRight" }
--- The model stands on pitch; Blizzard's race backdrop stays as a very faint tone that gives depth.
+-- The model stands on pitch; the race backdrop stays as a faint tone.
 function CS.Model(scene)
     if not isWidget(scene) or not once(scene) then return end
     for _, key in ipairs(BACKGROUNDS) do
@@ -52,7 +48,7 @@ function CS.Model(scene)
     end
 end
 
--- Stat rows and category heads are ScrollBox elements, made and reused by Blizzard.
+-- Stat rows and category heads are ScrollBox elements, reused by Blizzard.
 local function statRow(row)
     if not isWidget(row) then return end
     if isWidget(row.Title) then
@@ -89,7 +85,7 @@ local function statsScroll(holder)
     CS.Rows(holder.ScrollBox, statRow)
 end
 
--- The older fixed pane (CharacterStatsPane; hidden in Forever, which shows the ScrollBox).
+-- The older fixed pane (hidden in Forever).
 local CATEGORIES = { "ItemLevelCategory", "AttributesCategory", "EnhancementsCategory" }
 local function statsPane(pane)
     if not isWidget(pane) or not once(pane) then return end
@@ -109,8 +105,7 @@ local function statsPane(pane)
 end
 CS.StatsPane = statsPane
 
--- A button of the side bar (PaperDollSidebarTabTemplate, a CheckButton): Blizzard's frame around
--- the icon goes, a plate carries it; the shown pane is the gold one (read from GetChecked).
+-- A side bar button: frame art goes, a plate carries the icon; the shown pane is gold (GetChecked).
 local function sideTab(tab)
     if not isWidget(tab) then return end
     local t = sideTabs[tab]
@@ -202,12 +197,10 @@ CS.painters[#CS.painters + 1] = function(win)
     end
     slots()
     CS.Model(rawget(_G, "CharacterModelScene"))
-    -- "Level 44 Priest": quiet running text; Blizzard writes the class in its colour, nothing else.
+    -- "Level 44 Priest": quiet running text; the class colour stays.
     Skin.Font(rawget(_G, "CharacterLevelText"), "label", C.inkSoft)
     Skin.Font(rawget(_G, "PetCharacterLevelText"), "label", C.inkSoft)
-    -- A little lower: under BoroUI's title band the line sat right at the band's edge and read
-    -- as slipped upwards (reported 02.12.2026). Blizzard places the text again in its own level
-    -- update; this runs with every paint of the skin, so it comes back down.
+    -- A little lower, under the title band; Blizzard places it again, so every paint does this.
     local host = rawget(_G, "PaperDollFrame")
     host = isWidget(host) and host.TopBackgroundStripHost
     if isWidget(host) then

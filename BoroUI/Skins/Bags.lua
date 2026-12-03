@@ -1,8 +1,6 @@
 local _, ns = ...
 
--- Bags: the per-bag ContainerFrames and the combined backpack (PortraitFrameFlatTemplate).
--- Item buttons are reused per bag size, so they are styled from a post-hook of UpdateItems,
--- which runs on every open and content change. The quality border (IconBorder) stays.
+-- Bags: per-bag frames and the combined backpack. Item buttons are styled after UpdateItems; the quality border stays.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -10,10 +8,7 @@ local R = Theme.radius
 
 local BAG_ART = { "Background1Slot" }
 
--- Empty slots (wish 01.12.2026: the dark bag pictures in every empty slot looked busy): Blizzard
--- sets the slot's background atlas into the icon texture (SetItemButtonTexture(nil) →
--- "bags-item-slot64"); BoroUI hides the icon then, the slot's own well shows. A real icon gets
--- the crop back (Blizzard resets the tex coords on every set).
+-- Empty slots: Blizzard puts the slot atlas into the icon; BoroUI hides the icon then and restores the crop for real icons.
 local emptyHooked = setmetatable({}, { __mode = "k" })
 local function onTexture(button, texture)
     local icon = button.icon or button.Icon
@@ -27,7 +22,7 @@ local function onTexture(button, texture)
 end
 
 local function styleItem(button)
-    -- The iterator can hand out an empty place (tested 01.12.2026: "index local 'button'").
+    -- The iterator can hand out an empty place.
     if not Skin.IsWidget(button) then return end
     local plate = Skin.ItemSlot(button)
     if plate then plate:SetFill(C.well, 0.9) end

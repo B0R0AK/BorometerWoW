@@ -1,20 +1,7 @@
 local _, ns = ...
 
--- Action bars (Blizzard_ActionBar, Forever 1.60.1; redesign 02.12.2026): which buttons get
--- BoroUI's look (Skins/ActionButton.lua) and texts (Skins/ActionText.lua), and when they are
--- looked over again. Layout stays with Edit Mode or with BoroUI's own arrangement
--- (Modules/ActionBars).
--- Hookless: Blizzard's updates are followed by the events that cause them, one frame later, so
--- Blizzard's own handler has run first:
---   slots (filled, emptied, paged)   ACTIONBAR_SLOT_CHANGED, ACTIONBAR_PAGE_CHANGED,
---                                    UPDATE_BONUS_ACTIONBAR, UPDATE_SHAPESHIFT_FORM(S), PET_BAR_UPDATE,
---                                    UPDATE_VEHICLE_ACTIONBAR, UPDATE_OVERRIDE_ACTIONBAR
---   a spell on the pointer           ACTIONBAR_SHOWGRID, ACTIONBAR_HIDEGRID (every slot shows)
---   key bindings                     UPDATE_BINDINGS (Blizzard's UpdateHotkeys anchors and sets the text)
---   bar art and button art           PLAYER_ENTERING_WORLD, EDIT_MODE_LAYOUTS_UPDATED, leaving Edit Mode
---                                    (UpdateButtonArt sets the pushed atlas again)
--- Everything that touches Blizzard's regions waits for the end of combat; only BoroUI's own
--- textures (the wells of empty slots) follow in combat too.
+-- Action bars: which buttons get BoroUI's look and texts, and when they are looked over again.
+-- Hookless: follows Blizzard's events one frame later; Blizzard's regions only out of combat.
 local Skin = ns.Skin
 local isWidget = Skin.IsWidget
 local AS = ns.ActionButtonSkin
@@ -22,8 +9,7 @@ local AS = ns.ActionButtonSkin
 local AB = {}
 ns.ActionBarSkin = AB
 
--- ActionButtonUtil.ActionBarButtonNames (Shared/ActionButtonUtil.lua) plus stance, pet and
--- possess bar (ActionBarMixin:ActionBar_OnLoad names them).
+-- Blizzard's button name prefixes, plus stance, pet and possess bar.
 AB.PREFIXES = { "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton", "MultiBarLeftButton",
     "MultiBarRightButton", "MultiBar5Button", "MultiBar6Button", "MultiBar7Button", "StanceButton",
     "PetActionButton", "PossessButton" }
@@ -36,9 +22,7 @@ local function styleOne(b)
     Skin.ActionText(b)
 end
 
--- Extra action button and zone ability (Retail; Forever has neither: ActionButtonUtil.
--- IsExtraActionButtonDisabled, Blizzard_ZoneAbility loads for mainline only). Their large frame
--- art ("style") is a texture Blizzard shows and hides itself; alpha survives that.
+-- Extra action button and zone ability (Retail only); their frame art is hidden by alpha.
 local function extras()
     local art = cfg().extraArt ~= false and 1 or 0
     local extra = rawget(_G, "ExtraActionButton1")
@@ -77,7 +61,7 @@ function AB.Apply()
     ns.Combat:Defer(full)
 end
 
--- One pass per frame however many events arrive; what is wanted adds up until the pass runs.
+-- One pass per frame however many events arrive.
 local pending, want = false, {}
 local function pass()
     pending = false

@@ -1,27 +1,8 @@
 local _, ns = ...
 
--- ChatSpotlight (third-party; wish 01.12.2026, redesigned 02.12.2026 in the picture of BoroUI's
--- chat, Skins/ChatCard.lua and Skins/Chattynator.lua). Its source is not public (searched
--- 02.12.2026: no repository, not in the UI package tools/fetch-refs.sh reads); what is known comes
--- from the user's frame stacks:
---   ChatSpotlightDisplay            the holder of the message cards
---   its unnamed children            one card per message: a Center texture (the background, whose
---                                   alpha ChatSpotlight sets itself), a frame `rim` with a
---                                   NineSlice border, a flair and the sender's name
---   ChatSpotlightSettingsBlizzard   the options window, a ButtonFrameTemplate with an Inset, built
---                                   on its first open
--- Nothing else is assumed. A card becomes a BoroUI card: ChatSpotlight's background and border are
--- emptied, a comb plate with a hairline and the light edge lies under the message, with the
--- opacity of the chat page (`chatskin.alpha`). The sender's name, if the card has a font string
--- `name`, takes BoroUI's semibold face in its own size and colour (the colour says which channel).
--- Text, channel colours, flair and the timer stay ChatSpotlight's. The options window goes through
--- the walk by structure (Skins/Walk.lua), like Platynator's.
--- Hookless since 02.12.2026 (before: hooksecurefunc on SetAlpha of the background and the border):
--- no field in ChatSpotlight's tables, no hooksecurefunc, no HookScript, no SetScript. Art the
--- addon shows again by alpha is emptied (SetTexture(nil)) instead of watched. Cards are made when
--- messages come in, so the display is looked over one frame and a quarter second after chat
--- events and mouse releases ("Send test" in the options). The events only say "look now": no
--- message, sender or channel is read or compared (they can be secret in 12.x).
+-- ChatSpotlight: its message cards as BoroUI cards, the sender in BoroUI's face, its options window by structure.
+-- Hookless: no field, hook or script; the addon's art is emptied instead of watched.
+-- Chat events only say "look now": no message, sender or channel is read or compared (can be secret).
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -44,7 +25,7 @@ end
 
 local regionScratch, childScratch = {}, {}   -- reused lists (Skin.Collect), no table per pass
 
--- ChatSpotlight's own art: emptied and at alpha 0, so an alpha the addon sets again shows nothing.
+-- The addon's own art: emptied and at alpha 0.
 local function empty(art)
     if not usable(art) or type(art.SetAlpha) ~= "function" then return end
     if isTexture(art) then
@@ -74,7 +55,7 @@ local function card(f)
         c.plate = Theme:Plate(f, { radius = R.popover, fill = C.comb, ring = C.hairStrong, lit = true })
         cards[f] = c
     end
-    -- Again in every pass: a card that is used again gets its background back from ChatSpotlight.
+    -- Again in every pass: a reused card gets its background back from the addon.
     if rim then empty(rim.NineSlice) end
     empty(f.Center)
     local a = opacity()
@@ -82,7 +63,7 @@ local function card(f)
         c.alpha = a
         c.plate:SetFill(C.comb, a)
     end
-    -- The head of a card: the sender in BoroUI's semibold face. Size, flags and colour stay.
+    -- The head of a card: the sender in BoroUI's semibold face; size and colour stay.
     local name = f.name
     if isText(name) and not c.named then
         local _, size, flags = name:GetFont()
@@ -94,13 +75,11 @@ local function card(f)
 end
 function SP.Card(f) return cards[f] end  -- tests
 
--- Every card there is. Nothing happens without the display (the addon is missing or has not built it).
+-- Every card there is. Nothing happens without the display.
 function SP.Paint()
     local display = rawget(_G, "ChatSpotlightDisplay")
     if not usable(display) or type(display.GetChildren) ~= "function" then return end
-    -- Every chat message and every mouse click runs this twice for the whole session (performance
-    -- review 03.12.2026): the list is reused, and a card BoroUI knows already that lies hidden in
-    -- the addon's pool is left out. Used again it is shown, and the pass after that message paints it.
+    -- Reused list; a known card that lies hidden in the addon's pool is left out.
     local n = Skin.Collect(childScratch, display:GetChildren())
     for i = 1, n do
         local child = childScratch[i]
@@ -115,15 +94,13 @@ function SP.Refresh()
     if SP.on then SP.Paint() end
 end
 
--- The options window: BoroUI's card under it, its controls by structure, painted again one frame
--- after mouse presses while it is open (Skins/Platynator.lua does the same for its windows).
+-- The options window: BoroUI's card, controls by structure, repainted after mouse presses while open.
 function SP.Window(win)
     if not usable(win) then return end
     ns.PlatynatorSkin.Adopt(win, "ChatSpotlight")
 end
 
--- One pass per frame however many messages arrive (no closure or timer per message), and one more
--- a little later for cards the addon builds with a delay.
+-- One pass per frame however many messages arrive, and one more a little later.
 local soon, late = false, false
 local function passSoon() soon = false SP.Paint() end
 local function passLate() late = false SP.Paint() end

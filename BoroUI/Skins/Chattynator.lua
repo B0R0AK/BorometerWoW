@@ -1,28 +1,8 @@
 local _, ns = ...
 
--- Chattynator (third-party chat; also built for Forever, its TOC lists 16001) in the picture of
--- BoroUI's own chat skin (Skins/ChatCard.lua): the same surfaces (card with a head band over the
--- tab row, head only, fade, none), the same opacity and the same input styles, read from the
--- chat page's settings (`chatskin.surface`, `.alpha`, `.head`, `.input`).
--- Chattynator has a skin system inside (region types ChatFrame, ChatTab, ChatButton, ChatEditBox,
--- ResizeWidget …), but its listeners and its list of themes are private: the public table
--- Chattynator.API (read from Chattynator 235, API/Main.lua) offers messages, filters, tabs and
--- GetHyperlinkHandler, nothing for skins. So no entry "BoroUI" can be added to its themes, and
--- BoroUI works on its frames:
---   chat windows   children of the hyperlink handler with ScrollingMessagesWrapper; the theme puts
---                  its background in frame.background (a bordered frame in "Blizzard", a texture
---                  in "Dark")
---   tabs           pooled buttons in frame.TabsBar.tabsPool; "Blizzard" puts a frame with tab art
---                  in tab.background; tab.selected is the choice
---   buttons        children of frame.ButtonsBar with an Icon (search, copy, settings, scroll to
---                  end, chat menu); Blizzard's own buttons there (channels, voice, social) stay
---   input          ChatFrame1EditBox with Blizzard's named border textures
--- Redesigned 02.12.2026 without hooks: nothing is written into Chattynator's or Blizzard's
--- tables, no hooksecurefunc, no HookScript, no SetScript. Art the theme shows again by alpha is
--- emptied (SetTexture(nil)) instead of watched. New tabs, a changed choice and changed settings
--- are picked up on BoroUI's own signals: at login, on UPDATE_CHAT_WINDOWS and one frame after
--- every mouse release. No chat message is read, no message event is used.
--- The flash of a tab with news stays Chattynator's (it tells where new messages are).
+-- Chattynator in the look of BoroUI's chat skin: same surfaces, opacity and input styles (settings `chatskin`).
+-- Hookless: nothing written into its or Blizzard's tables; theme art is emptied instead of watched.
+-- Repainted at login, on UPDATE_CHAT_WINDOWS and after mouse releases. No chat message is read.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -52,8 +32,7 @@ local function once(obj)
     return true
 end
 
--- Art of Chattynator's theme: emptied, so an alpha the theme sets again shows nothing. `keep`: a
--- region that stays (the flash of a tab).
+-- Art of Chattynator's theme: emptied. `keep`: a region that stays (the flash of a tab).
 local function empty(art, keep)
     if not usable(art) then return end
     if CS.IsTexture(art) then
@@ -69,8 +48,7 @@ local function empty(art, keep)
     end
 end
 
--- Tabs: quiet plates, the chosen one with the gold tint and a gold line. The text keeps the face
--- and size Chattynator measured the tab with (GameFontNormalSmall), in BoroUI's inks.
+-- Tabs: quiet plates, the chosen one gold; the text keeps Chattynator's face and size.
 local function paintTab(tab)
     if not usable(tab) then return end
     local t = tabs[tab]
@@ -108,8 +86,7 @@ local function paintTabs(bar)
     for tab in pool:EnumerateActive() do ns.Debug.Guard("Skin:Chattynator:tab", paintTab, tab) end
 end
 
--- A symbol button of Chattynator: the round chat-button art goes, the symbol in smoke on a quiet
--- plate; the pointer shows as the button's own highlight (a wash).
+-- A symbol button: round art goes, symbol in smoke on a quiet plate, own highlight as hover.
 local function button(b)
     if not usable(b) or not CS.IsTexture(b.Icon) or not once(b) then return end
     for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture" }) do
@@ -133,7 +110,7 @@ local function resizeGrip(b)
     end
 end
 
--- The surface under one window: BoroUI's own frame around the messages, up over the tab row.
+-- The surface under one window: BoroUI's own frame around the messages and the tab row.
 local function surface(frame)
     local wrap = frame.ScrollingMessagesWrapper
     local s = {}
@@ -150,7 +127,7 @@ local function surface(frame)
     s.head = Theme:Plate(s.band, { radius = R.nest, fill = C.pitch, alpha = 0.62, ring = false })
     s.headLine = Theme:Hairline(s.card, s.band, "bottom", C.hairStrong)
     s.headOnly = Theme:Plate(s.band, { radius = R.nest, fill = C.comb, ring = C.hair, base = 1 })
-    -- "fade": pitch under the lower half, running out to nothing towards the top.
+    -- "fade": pitch under the lower half, running out towards the top.
     s.fade = s.card:CreateTexture(nil, "BACKGROUND")
     s.fade:SetTexture(Theme.bar)
     s.fade:SetPoint("TOPLEFT", s.card, "LEFT", 0, 0)
@@ -174,8 +151,7 @@ local function paintSurface(s)
     s.surface = surf
 end
 
--- Reused lists (Parts.ChildrenInto): the paint runs after every click. One per depth, the
--- buttons of a window are listed inside the loop over the windows.
+-- Reused lists, one per depth (the paint runs after every click).
 local holderList, barList = {}, {}
 local function window(frame)
     local s = windows[frame]
@@ -194,8 +170,7 @@ local function window(frame)
 end
 function CH.Surface(frame) return windows[frame] end  -- tests
 
--- The input is Blizzard's ChatFrame1EditBox. Its resting border goes; the border Blizzard shows
--- with the focus stays and turns gold, so the focus shows without a script on the box.
+-- The input is Blizzard's ChatFrame1EditBox: resting border goes, the focus border turns gold.
 local function input()
     local box = rawget(_G, "ChatFrame1EditBox")
     if not usable(box) then return end
@@ -257,7 +232,7 @@ end
 
 Skin:Register("Chattynator", "Chattynator", function()
     CH.on = true
-    -- Chattynator builds its windows and runs its theme at PLAYER_LOGIN; BoroUI follows just after.
+    -- Chattynator builds its windows at PLAYER_LOGIN; BoroUI follows just after.
     CH.Paint()
     C_Timer.After(1, now)
     C_Timer.After(5, now)

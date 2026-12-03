@@ -1,20 +1,7 @@
 local _, ns = ...
 
--- The look of one action button (Blizzard_ActionBar, Forever 1.60.1; redesign 02.12.2026). The
--- buttons are protected and their bars are Edit Mode systems, so, like the micro menu
--- (Skins/MicroMenu.lua): no field in a button's or bar's table, no hooksecurefunc, no HookScript,
--- no SetScript, no call of one of Blizzard's Lua methods. BoroUI only adds textures to the button
--- and calls widget methods on the button's own regions. What BoroUI remembers per button lives in
--- weak tables here.
--- The states come from the client itself, through the button's own state textures:
---   pointer   the highlight texture, a light wash over the symbol
---   pressed   the pushed texture, a gold wash (click and key; Blizzard sets the pushed state)
---   active    the checked texture (stance on, auto attack, toggled): a gold ring (Glut rule)
--- Blizzard re-sets the normal and pushed atlas in UpdateButtonArt (Mainline/ActionButtonOverrides);
--- alpha survives that, the pushed wash is set again in every pass (AS.Style is repeatable).
--- Untouched and visible: Blizzard's tint of the symbol (unusable, no mana), the red key binding
--- out of range, cooldown swipe, charges, proc glow (spell alert frames), flash, auto-cast marks,
--- the green border of equipped items, flyout arrows.
+-- The look of one action button: edge, well and state washes on Blizzard's own state textures.
+-- Protected buttons: no field, hook or script on them; only own textures and widget calls on regions.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -25,7 +12,7 @@ ns.ActionButtonSkin = AS
 AS.RING = "Interface\\AddOns\\BoroUI\\Media\\slotring.tga"
 AS.FRAMES = { { "metal", "Metallkante" }, { "hair", "Feine Linie" }, { "none", "Ohne" } }
 AS.EMPTY = { { "well", "Mulde" }, { "hidden", "Ausblenden" } }
--- Width of the edge around the symbol in screen pixels of the interface, per frame style.
+-- Edge width in interface pixels, per frame style.
 local EDGE = { metal = 2, hair = 1, none = 0 }
 local CROP = 0.08
 
@@ -60,8 +47,7 @@ local function wash(b, setter, getter, color, alpha, anchor)
     return t
 end
 
--- Button units for `px` interface pixels: BoroUI's layout scales the buttons (SetScale), an edge
--- of two units would be little more than one pixel on a small bar.
+-- Button units for `px` interface pixels (the buttons are scaled).
 local function units(b, px)
     local own = type(b.GetEffectiveScale) == "function" and b:GetEffectiveScale()
     local ui = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
@@ -91,7 +77,7 @@ local function build(b)
     return p
 end
 
--- Blizzard's frame art, quiet. Alpha survives the atlases UpdateButtonArt sets again.
+-- Blizzard's frame art, quiet; alpha survives UpdateButtonArt.
 local function quiet(b)
     Skin.Hide(b.SlotArt)
     Skin.Hide(b.SlotBackground)
@@ -99,7 +85,7 @@ local function quiet(b)
     -- Extra action button and zone ability carry the frame as NormalTexture only.
 end
 
--- Geometry and state textures of one button, from the settings. Repeatable; out of combat.
+-- Geometry and state textures of one button. Repeatable; out of combat.
 local function apply(b, p)
     local o = cfg()
     local style = EDGE[o.frame] and o.frame or "metal"
@@ -134,8 +120,7 @@ local function apply(b, p)
     -- Pointer: a light wash, shown by the client. Off: no highlight at all.
     local h = wash(b, "SetHighlightTexture", "GetHighlightTexture", C.inkHi, o.hover ~= false and 0.14 or 0, over)
     p.highlight = h
-    -- Pressed: gold wash. Blizzard puts its own pushed atlas back in UpdateButtonArt; the next
-    -- pass makes it the wash again (vertex colour, blend mode and anchors stay in between).
+    -- Pressed: gold wash; Blizzard puts its atlas back, the next pass sets the wash again.
     p.pushed = wash(b, "SetPushedTexture", "GetPushedTexture", C.gold, 0.38, over)
     -- Active: the gold ring over the edge.
     if type(b.SetCheckedTexture) == "function" then
@@ -157,8 +142,7 @@ local function apply(b, p)
     end
 end
 
--- Whether a slot shows its plate: always with a symbol, without one only as a well (setting) or
--- while a spell hangs on the pointer. Own regions only, so this also runs in combat.
+-- Whether a slot shows its plate. Own regions only, so this also runs in combat.
 local function showSlot(p)
     local o = cfg()
     local filled = p.icon == nil or p.icon:IsShown()
@@ -179,8 +163,7 @@ local function showSlot(p)
     end
 end
 
--- Styles a button (first call builds BoroUI's regions). Out of combat only: callers go through
--- ns.Combat:Defer.
+-- Styles a button. Out of combat only: callers go through ns.Combat:Defer.
 function AS.Style(b)
     if not usable(b) then return end
     local p = parts[b] or build(b)
@@ -192,7 +175,7 @@ end
 function AS.Parts(b) return parts[b] end
 function AS.Buttons() return list end
 
--- The settings changed, or Blizzard laid its bars out again: every styled button once more.
+-- Every styled button once more (settings or layout changed).
 function AS.Apply()
     ns.Combat:Defer(function()
         for i = 1, #list do
@@ -202,7 +185,7 @@ function AS.Apply()
     end)
 end
 
--- Slots filled or emptied (events, one frame later): only BoroUI's own regions are shown or hidden.
+-- Slots filled or emptied: only BoroUI's own regions are shown or hidden.
 function AS.Slots()
     for i = 1, #list do
         local p = parts[list[i]]

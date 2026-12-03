@@ -1,9 +1,6 @@
 local _, ns = ...
 
--- Bag bar (Blizzard_MainMenuBarBagButtons, Forever 1.60.1: BagsBar, an Edit Mode system with the
--- backpack, four bag slots, the key ring and the expand toggle). The slots become square marks
--- like item slots, the action-bar frame art a well. Edit Mode in Forever has no "hidden" for the
--- bag bar, so the menu offers it (Hub: hide.bagBar); bags still open with their key binding.
+-- Bag bar: slots as square marks, the frame art as a well; can be hidden from the menu.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color

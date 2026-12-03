@@ -1,39 +1,8 @@
 local _, ns = ...
 
--- "Better Timeline" (addon folder AbilityTimeline, Jods; wish 02.12.2026 with a frame stack of its
--- settings window). Read from its public source (Jods-GH/AbilityTimeline, v1.0.3 and the commit of
--- 02.12.2026; structure and names only, nothing taken over; the repository has no licence file,
--- so its code and art are "all rights reserved"):
---   * The addon draws everything from a theme of its own (Util/Theme.lua, Util/ThemeApply.lua):
---     palette, text roles, window styles, the looks of timeline, icons and texts. Themes are
---     registered through private.RegisterTheme, a function of the addon's private table (the
---     second value of its files' `...`). No global, no library and no callback hands it out;
---     the themes "ElvUI", "GW2UI" and "EllesmereUI" are files of the addon itself. So BoroUI
---     cannot put a theme "BoroUI" into the addon's choice.
---   * What a player changes on a theme is kept in the addon's profile (theme.modifications).
---     BoroUI does not write there: it is the addon's saved data in a format of its own.
---   * AbilityTimelineSettingsFrame is built on the first open (Templates/AtSettingsWindow.lua):
---     .AtShell (the window's body: Fill, Edge, Wash, Grain, Shadow, ...), .Title, .CloseButton,
---     .Nav (.Buttons[i] with .AtMarker, .Text, .New and the state atSelected), .Details (the help:
---     .Title, .Text, .Notice, .Preview), .Footer (.Background, .AddonName, .GamePad).
---   * Every text of the windows is drawn with one of fifteen font objects the addon makes on
---     first use, AbilityTimelineFont<Role> (ThemeApply.FontObject); a text takes face and colour
---     from its role's object each time the addon draws it (ThemeApply.FontRole).
--- What BoroUI does, without a hook, a field or a script on the addon's frames:
---   * its card under the window (plate, head band, foot strip), the addon's body at alpha 0;
---   * the page list and the help on wells, the chosen page with BoroUI's gold mark;
---   * the role font objects in BoroUI's faces and inks (title and heads in Anton, heads and the
---     "NEW" marks not gold), so texts the addon draws later come out right by themselves;
---   * texts that stand already and the lines beside the heads are inked by a walk.
--- The addon sets all of it again whenever its theme is applied (a theme picked or tried, a theme
--- value changed, a profile change). BoroUI paints again one frame after mouse presses and, while
--- the window is open, looks four times a second whether the addon's faces are back. Closed,
--- nothing runs.
--- A light theme (Papercraft: dark ink on paper) cannot carry BoroUI's light inks; while one is
--- shown BoroUI takes its picture back and leaves the window to the addon.
--- Left to the addon: fields, dropdowns, sliders, switches and buttons (drawn from its palette on
--- every pointer move), the close glyph, its dialogs, and everything shown in the game (timeline,
--- icons, big icons, text highlights): those are combat displays, BoroUI does not touch them.
+-- "Better Timeline" (folder AbilityTimeline): its settings window on BoroUI's card, its role font objects in BoroUI's faces.
+-- No hook, field or script on its frames, nothing written to its profile; repainted after mouse presses and four times a second while open.
+-- A light theme gets no skin; controls, dialogs and the combat displays stay the addon's.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -46,9 +15,9 @@ ns.BetterTimelineSkin = BT
 BT.KEY, BT.ADDON, BT.WINDOW = "BetterTimeline", "AbilityTimeline", "AbilityTimelineSettingsFrame"
 local FONT = "AbilityTimelineFont"
 local HEAD, FOOT, MAX_DEPTH = 34, 30, 12
--- The role whose font object tells whether the addon's theme or BoroUI's faces stand.
+-- The role whose font object tells whether BoroUI's faces still stand.
 local SENTRY = "Control"
--- role -> { face (key of ns.Theme), size (nil: the addon's), ink (nil: the addon's colour stays) }
+-- role -> { face (key of ns.Theme), size (nil: the addon's), ink (nil: the addon's) }
 BT.ROLES = {
     Title = { "display", 17, "text" }, DialogTitle = { "display", 17, "text" },
     Heading = { "display", 15, "text" }, CardTitle = { "display", 15, "text" },
@@ -56,7 +25,7 @@ BT.ROLES = {
     TabSelected = { "bodyBold", nil, "text" }, MenuItem = { "body", nil, "text" },
     Label = { "body", nil, "dim" }, Muted = { "body", nil, "dim" }, Tab = { "body", nil, "dim" },
     CardText = { "body", nil, "dim" }, Footer = { "body", nil, "dimmer" },
-    -- Dark ink on the accent, red for what cannot be undone: the addon's colours say something.
+    -- The addon's button colours carry meaning and stay.
     ButtonPrimary = { "bodyBold", nil, nil }, ButtonDanger = { "body", nil, nil },
 }
 
@@ -75,8 +44,7 @@ local function fontOf(role)
     local obj = rawget(_G, FONT .. role)
     if isWidget(obj) and type(obj.GetFont) == "function" and type(obj.SetFont) == "function" then return obj end
 end
--- Does the font object carry this face of BoroUI's? The client may hand a path back in another
--- spelling (case, slashes), so the two are compared in one spelling.
+-- Does the font object carry BoroUI's face? Paths are compared in one spelling.
 local function norm(path) return type(path) == "string" and path:lower():gsub("/", "\\") or nil end
 local function hasFace(obj, key) return norm((obj:GetFont())) == norm(Theme[key]) end
 
@@ -92,8 +60,7 @@ local function alpha(region, a)
     if isWidget(region) and type(region.SetAlpha) == "function" then region:SetAlpha(a) end
 end
 
--- BoroUI's card: its own frames under the window (a level below, so the addon's texts and
--- controls stay on top).
+-- BoroUI's card: own frames one level below the window.
 local function card(win)
     local o = state.card
     if o then return o end
@@ -141,8 +108,7 @@ local function well(panel, deep)
     p:SetShown(state.on)
 end
 
--- The chosen page: gold tint and gold mark. The choice is the addon's own state on its button
--- (read, never written); the addon's marker in its accent colour goes.
+-- The chosen page: gold tint and mark. The addon's state is read, never written.
 local function pages(win)
     local nav = win.Nav
     local list = usable(nav) and nav.Buttons
@@ -193,8 +159,7 @@ local function fonts()
     end
 end
 
--- Texts that stand already carry the colour the addon gave them when it drew them: each takes
--- the ink of its role. The line beside a head (a frame with .Text and .Line) becomes a hairline.
+-- Standing texts take the ink of their role; the line beside a head becomes a hairline.
 local function walk(f, depth, keep)
     if not usable(f) or depth > MAX_DEPTH or f == keep.card then return end
     if type(f.GetRegions) == "function" then
@@ -241,14 +206,12 @@ function BT.Paint()
     local win = state.win
     if not usable(win) then return end
     local sentry = fontOf(SENTRY)
-    -- The addon's own face stands: it has just drawn its theme (or this is the first look).
+    -- The addon's own face stands: it has just drawn its theme.
     if sentry and not hasFace(sentry, BT.ROLES[SENTRY][1]) then state.light = isLight(sentry) end
     dress(win, not state.light)
 end
 
--- Four times a second while the window is open: are the addon's faces back (its theme was
--- applied again without a click, or while a slider is dragged)? Is another page chosen (keys,
--- gamepad)? One font read and a few field reads; the walk only runs when something changed.
+-- Four times a second while open: are the addon's faces back, is another page chosen? The walk runs only on a change.
 local task
 local function tick()
     local w = state.watcher
@@ -280,8 +243,7 @@ end
 function BT.State() return state end  -- tests
 function BT.IsOn() return BT.on == true end
 
--- BoroUI's two faces by name in LibSharedMedia (the library Better Timeline lists its fonts
--- from), so the player can pick them for the timers himself. Nothing is set for him.
+-- BoroUI's two faces by name in LibSharedMedia, for the player to pick; nothing is set.
 local function media()
     local stub = rawget(_G, "LibStub")
     local ok, lsm = pcall(function() return stub and stub("LibSharedMedia-3.0", true) end)

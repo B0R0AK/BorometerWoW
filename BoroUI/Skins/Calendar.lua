@@ -1,12 +1,7 @@
 local _, ns = ...
 
--- Calendar in detail (wish 30.11.2026: "Kalender hat keinen Skin"). CalendarFrame goes through
--- Skin.Window (Skins/Windows.lua); this reaches the parts read from Forever's
--- Blizzard_Calendar/Mainline: the 42 day buttons (CalendarDayButton1..42, a parchment
--- NormalTexture with random texture coords), weekday and month heads, the today frame, the month
--- arrows, the close button, the filter dropdown and the side windows (holiday, raid, event,
--- create event, pickers). Holiday art on the days stays (it tells which event); the parchment
--- goes, each day is a dark field with a hairline, today has the gold ring.
+-- Calendar details on top of Skin.Window: day buttons as dark fields, heads, today's gold ring, arrows, side windows.
+-- Holiday art on the days stays.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -22,9 +17,7 @@ local function day(b)
     local n = b:GetNormalTexture()
     if isWidget(n) then n:SetAlpha(0) end
     Theme:Plate(b, { fill = C.comb, alpha = 0.92, ring = C.hair, inset = 1 })
-    -- Hover and the chosen day share the highlight texture (ADD art); Blizzard sets its alpha
-    -- to 1 for the chosen day (CALENDAR_DAYBUTTON_SELECTION_ALPHA), which painted the whole day
-    -- gold (tested 01.12.2026). Blend instead of add, and Blizzard's alpha maps onto the washes.
+    -- Hover and chosen day share the highlight texture: blend instead of add, Blizzard's alpha maps onto the washes.
     local h = b:GetHighlightTexture()
     if isWidget(h) then
         h:SetTexture(Theme.bar)
@@ -73,10 +66,7 @@ Skin:Register("CalendarDetails", "Blizzard_Calendar", function()
     hide("CalendarYearBackground")
     Skin.Font(CalendarMonthName, "section", C.text)
     Skin.Font(CalendarYearName, "hint", C.dim)
-    -- Today: a gold ring instead of the glowing frame (gold marks the one current day).
-    -- The glow's alpha is driven every frame by Blizzard's OnUpdate, so both textures are hidden,
-    -- not faded. The frame is 145 x 140 for the glow art; the ring needs the day's 91 x 91 (the
-    -- ring sat around a day and a half, tested 01.12.2026). Blizzard only re-anchors it (CENTER).
+    -- Today: a gold ring instead of the glow; both glow textures are hidden, the ring takes the day's size.
     for _, t in ipairs({ CalendarTodayTexture, CalendarTodayTextureGlow }) do
         if isWidget(t) then t:Hide() end
     end

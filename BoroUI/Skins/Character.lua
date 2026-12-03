@@ -1,27 +1,8 @@
 local _, ns = ...
 
--- The character window of WoW Forever (Blizzard_UIPanels_Game/Camelot: CharacterFrame.xml,
--- PaperDollFrame.xml; game type "camelot"): the window itself, its head and the rail of the six
--- mode tabs. The character tab is painted by Skins/CharacterDoll.lua, the five list tabs by
--- Skins/CharacterLists.lua, item level, durability and the set bar by CharacterSlots.lua and
--- CharacterExtras.lua. Retail's window has another layout and keeps the generic window skin
--- (bottom of this file).
---
--- The window opens in combat and its slots use gear (protected actions). So, like the world map
--- and Edit Mode skins (Skins/WorldMap.lua, Skins/EditMode.lua):
---   * nothing is written into the Lua tables of Blizzard's frames: no field, no Mixin, no
---     hooksecurefunc on a method, no SetScript and no HookScript on any of them,
---   * the card is a frame of BoroUI under the window; layout frames (the side panes' Content,
---     the inspect window's LevelTextWrapper) get no child and no region,
---   * Blizzard's regions only get widget calls for the look (SetAlpha, SetTexture, SetVertexColor,
---     SetFont, font objects and state textures of buttons; a few anchors are set once),
---   * protected frames are not touched in combat.
--- Two documented ways in remain: post-hooks on Blizzard's global slot update functions
--- (CharacterSlots.lua) and the ScrollBoxes' own callback registry for rows that come while
--- scrolling (CallbackRegistry calls callbacks through securecallfunction).
--- Without hooks the skin paints on its own signals: EventRegistry (CharacterFrame.Show/Hide), an
--- own untouched child frame in every tab and pane whose OnShow tells that Blizzard showed it, and
--- one frame after every mouse press and release while the window is open.
+-- Forever's character window: the window, its head and the rail of mode tabs (Retail: generic skin, bottom of file).
+-- Opens in combat, slots are protected: no field, hook or script on Blizzard's frames, no child on layout frames,
+-- widget calls for the look only, protected frames untouched in combat. Paints on own signals (probes, mouse presses).
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -70,8 +51,7 @@ function CS.Strip(f, keep)
     end
 end
 
--- A quiet glyph button (arrows, zoom, rotate): Blizzard's art in smoke, the pointer shows as the
--- button's own highlight texture.
+-- A quiet glyph button (arrows, zoom, rotate): art in smoke, own highlight texture.
 function CS.Glyph(b)
     if not free(b) or not once(b) then return end
     for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
@@ -84,7 +64,7 @@ function CS.Glyph(b)
     if type(b.GetHighlightTexture) == "function" then Parts.Wash(b:GetHighlightTexture(), 2) end
 end
 
--- A quiet button (SharedButtonSmallTemplate, UIPanelButtonTemplate): every state texture goes.
+-- A quiet button: every state texture goes.
 function CS.Button(b)
     if not free(b) or seen[b] then return end
     for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
@@ -95,8 +75,7 @@ function CS.Button(b)
     Parts.Button(b)
 end
 
--- BoroUI's own child in one of Blizzard's frames: it has no size, no art and no mouse; its OnShow
--- runs when Blizzard shows the frame (tab changed, pane changed, also from a key binding).
+-- BoroUI's own sizeless child in a Blizzard frame: its OnShow tells that Blizzard showed the frame.
 function CS.Probe(f, onShow, onHide)
     if not isWidget(f) or probes[f] then return end
     local p = CreateFrame("Frame", nil, f)
@@ -138,7 +117,7 @@ local function card(win, name)
     return o
 end
 
--- Window, title in Anton left in the band, close as a quiet "×". Used by the inspect window too.
+-- Window, title left in the band, close as a quiet "×". Used by the inspect window too.
 function CS.Window(win, name)
     local o = card(win, name)
     local title = isWidget(win.TitleContainer) and win.TitleContainer.TitleText or win.TitleText
@@ -148,8 +127,7 @@ function CS.Window(win, name)
             title:SetPoint("LEFT", win, "TOPLEFT", 14, -BAND / 2 - 1)
             if type(title.SetJustifyH) == "function" then title:SetJustifyH("LEFT") end
         end
-        -- Blizzard colours the title again on every tab change (SetTitleColor); the ink comes
-        -- back with every paint.
+        -- Blizzard colours the title again on every tab change; every paint sets the ink.
         if o.entry then
             o.entry.title = title
             Skin.TitleFont(title, o.entry)
@@ -174,9 +152,7 @@ function CS.Window(win, name)
 end
 function CS.Card(win) return cards[win] end   -- tests
 
--- One tab of the rail (LargeSideTabButtonTemplate): a quiet plate, the chosen one with the gold
--- tint and a gold mark. The choice is read from Blizzard's SelectedTexture on every paint, or
--- handed in as `chosen` for a tab that shows it another way (the guild bank's check buttons).
+-- One tab of the rail: quiet plate, the chosen one gold. The choice is read from Blizzard's SelectedTexture or handed in.
 function CS.SideTab(tab, chosen)
     if not isWidget(tab) then return end
     local t = tabs[tab]
@@ -209,7 +185,7 @@ function CS.Rail(holder)
     for _, tab in ipairs(holder.Tabs) do CS.SideTab(tab) end
 end
 
--- The two halves of the window: Blizzard's stone and parchment go, a hairline parts them.
+-- The two halves of the window: stone and parchment go, a hairline parts them.
 local function hosts(win, o)
     for _, key in ipairs({ "LeftPaneHost", "RightPaneHost" }) do
         local host = win[key]
@@ -257,7 +233,7 @@ local function later()
     C_Timer.After(0, now)
 end
 CS.Later = later
--- Settings changed, gear changed: paint now if the window is up, else with its next show.
+-- Paint now if the window is up, else with its next show.
 function CS.Refresh()
     if CS.on and CS.open then paint() end
 end
@@ -289,17 +265,16 @@ local function forever(win)
         EventRegistry:RegisterCallback("CharacterFrame.Show", open, CS)
         EventRegistry:RegisterCallback("CharacterFrame.Hide", close, CS)
     end
-    -- Tabs that load later (currencies, statistics) get their probe with the first paint after.
+    -- Tabs that load later get their probe with the first paint after.
     CS.painters[#CS.painters + 1] = function()
         for _, name in ipairs(SUBFRAMES) do CS.Probe(rawget(_G, name), later) end
     end
     for _, name in ipairs(SUBFRAMES) do CS.Probe(rawget(_G, name), later) end
-    -- The skin can run late (it waits for the end of combat): the window may be open already.
+    -- The skin can run late: the window may be open already.
     if type(win.IsShown) == "function" and win:IsShown() then open() end
 end
 
--- Retail's character window (another layout: tabs at the foot, no pane hosts): the generic
--- window skin with its hooks, as before; only the slots take part in the new decoration.
+-- Retail's character window: the generic window skin with its hooks.
 local function retail(win)
     Skin.Panel(win)
     local SL = ns.CharacterSlots

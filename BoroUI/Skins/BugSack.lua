@@ -1,21 +1,13 @@
 local _, ns = ...
 
--- BugSack (wish 01.12.2026). Read from BugSack's public source (github.com/funkydude/BugSack,
--- sack.lua): on Retail and Forever ("isModern") the window BugSackFrame is a PortraitFrameTemplate
--- with the HeldBagLayout border and a bag portrait, buttons BugSackNext/Prev/Send/WipeButton
--- (SharedButtonTemplate, red three-slice), tabs BugSackTabAll/Session/Last/Options
--- (PanelTabButtonTemplate), the error text in BugSackScrollText inside a ScrollFrameTemplate,
--- and the options page (check buttons, dropdowns) in a frame over the text. The window is built on
--- the first open (a local show() in OpenSack and OpenConfig), so the skin follows those two.
--- Skin.Window covers frame, border, close button, tabs, buttons, scroll bar and the options; this
--- adds the well behind the text and the session label in Borometer type.
+-- BugSack: the well behind the error text and the session label, on top of Skin.Window.
+-- The window is built on the first open, so the skin follows OpenSack and OpenConfig.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
 local isWidget = Skin.IsWidget
 
--- Session label and filter label start 40 px in, room for the portrait Borometer hides; they
--- move to the edge (tested 01.12.2026: a gap before "Today").
+-- Session and filter label move to the edge (the hidden portrait left a gap).
 local function heads(window)
     local title = window.TitleContainer
     if not isWidget(title) then return end
@@ -42,8 +34,7 @@ local function heads(window)
     end
 end
 
--- BugSack's buttons are 40 px high and touch each other; Borometer buttons are slimmer and keep a
--- gap. The text area hangs off the next button, so it grows with them.
+-- Slimmer buttons with a gap; the text area hangs off them and grows.
 local GAP, HEIGHT = 6, 28
 local function buttons(window)
     local prev, nxt = BugSackPrevButton, BugSackNextButton
@@ -75,7 +66,7 @@ local function skin()
     local scroll = isWidget(text) and text:GetParent()
     buttons(window)
     if isWidget(scroll) then
-        -- The text ends a gap above the buttons (BugSack: 2 px), the well 2 px around it.
+        -- The text ends a gap above the buttons, the well 2 px around it.
         for i = 1, scroll:GetNumPoints() do
             local point, rel, relPoint, x = scroll:GetPoint(i)
             if point == "BOTTOMRIGHT" and rel == BugSackNextButton then

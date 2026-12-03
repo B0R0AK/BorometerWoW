@@ -1,26 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Baganator (third-party bag addon, also built for Forever: its TOC lists 16001): bags, bank and
--- guild bank in the single and the category view, its side panels and its settings.
--- The way in is Baganator's public skin interface, read from Baganator 855 (API/Main.lua,
--- Skins/Initialize.lua) and from the author's example skin (TheMouseNest/Baganator-Example-Skin):
---   Baganator.API.Skins.RegisterListener(fn)   fn({ regionType, region, tags }) for every region
---                                              Baganator creates, after its own theme has run
---   Baganator.API.Skins.GetAllFrames()         the regions created before BoroUI listened
---   Baganator.API.Skins.GetCurrentSkin()       key of Baganator's active theme
--- Baganator's list of themes is filled by an internal function (addonTable.Skins.RegisterSkin);
--- the public interface has no way to add an entry "BoroUI". So BoroUI draws on top of Baganator's
--- theme "blizzard" and stays out under any other (two looks would fight).
--- Redesigned 02.12.2026 in the way of the hookless window skins (Skins/Panels.lua): no
--- hooksecurefunc, no HookScript, no SetScript and no field on Baganator's frames. The item buttons
--- are Blizzard's protected container buttons: they only get regions and region calls, never a
--- script, an anchor or a size; clicks and drags stay untouched.
---   * Baganator's theme sets the alpha of the window art again on every settings change. Instead of
---     a hook on SetAlpha the art is emptied (SetTexture(nil)); an empty texture stays invisible.
---   * Tabs change their choice on a click; while one of Baganator's windows is open they are
---     painted one frame after every mouse press and release (PanelSkin.Watcher), closed nothing
---     listens.
+-- Baganator: bags, bank, guild bank, side panels and settings, through its public skin interface.
+-- Only on top of its theme "blizzard". Hookless; item buttons are protected: regions only, never script, anchor or size.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -71,9 +53,7 @@ local function paintTabs()
 end
 BG.Paint = paintTabs
 
--- One of Baganator's windows (bags, bank, guild bank, currencies, character list, settings).
--- The title stays where Baganator puts it: at the left edge it lay under the symbol buttons
--- (tested 01.12.2026, "Bags" read "gs").
+-- One of Baganator's windows. The title stays where Baganator puts it.
 local function window(frame, tags)
     if once(frame) then
         emptyArt(frame)
@@ -90,7 +70,7 @@ local function window(frame, tags)
     end
 end
 
--- A dialog (rename, confirm, money): Baganator's own dark fill and the dialog border go.
+-- A dialog: Baganator's dark fill and border go.
 local function dialog(frame)
     if not once(frame) then return end
     CS.Strip(frame)
@@ -103,8 +83,7 @@ local function dialog(frame)
     Parts.Ink(frame.text, "body", C.text)
 end
 
--- An item place: one quiet box for filled and empty places alike. Blizzard's quality border
--- (IconBorder) and Baganator's corner texts keep their colours.
+-- An item place: one quiet box; quality border and corner texts keep their colours.
 local function itemButton(button)
     if not once(button) then return end
     Skin.Hide(button.SlotBackground)
@@ -117,7 +96,7 @@ local function button(b)
     CS.Button(b)
 end
 
--- The symbol buttons of the head (sort, bank, settings …): a quiet button, the symbol in soft ink.
+-- Symbol buttons of the head: quiet button, symbol in soft ink.
 local function iconButton(b)
     if seen[b] then return end
     button(b)
@@ -151,15 +130,14 @@ local function checkBox(cb)
     if type(cb.GetCheckedTexture) == "function" then Skin.CheckButton(cb) end
 end
 
--- The names over the groups of the category view: ash, small. Baganator colours a name itself
--- where the player chose a colour (colour codes in the text); that stays.
+-- Group names of the category view: ash, small; the player's own colours stay.
 local function categoryLabel(b)
     if type(b.SetNormalFontObject) ~= "function" then return end
     b:SetNormalFontObject(Theme:FontObject("hint", "dim"))
     if type(b.SetHighlightFontObject) == "function" then b:SetHighlightFontObject(Theme:FontObject("hint", "text")) end
 end
 
--- A section head of the category view: BoroUI's head type, the arrow in smoke.
+-- A section head of the category view.
 local function sectionHeader(b)
     if type(b.SetNormalFontObject) == "function" then
         b:SetNormalFontObject(Theme:FontObject("labelBold", "inkSoft"))
@@ -181,8 +159,7 @@ local function divider(tex)
     tex:SetHeight(1)
 end
 
--- Corner texts (item level, counts …): BoroUI's number face in the size Baganator chose; the
--- colour (item quality) is Baganator's and is not touched.
+-- Corner texts: BoroUI's number face in Baganator's size; the colour is not touched.
 local function cornerWidget(region)
     if type(region.GetFont) ~= "function" or type(region.SetFont) ~= "function" then return end
     local _, size, flags = region:GetFont()
@@ -207,16 +184,11 @@ local HANDLERS = {
     CheckBox = checkBox, Slider = function(s) if once(s) then Skin.Slider(s) end end,
     CornerWidget = cornerWidget,
 }
--- Regions only (textures, font objects): safe at any time. Everything else touches frames (cards,
--- anchors, close buttons) and waits for the end of combat.
+-- Regions only: safe at any time. Everything else waits for the end of combat.
 local REGION_ONLY = { ItemButton = true, CornerWidget = true, Divider = true, CategoryLabel = true,
     CategorySectionHeader = true }
 
--- The inks: Baganator reports every item button and corner widget on its own, hundreds when a bag
--- opens for the first time, and Parts.PaintInks sets every registered text. The kinds that come in
--- hundreds (REGION_ONLY) register no ink themselves, so for them the inks are painted once per
--- frame; the few others (windows, dialogs, fields) at once as before, so no text shows a frame in
--- Blizzard's face (performance review 03.12.2026).
+-- Kinds that come in hundreds (REGION_ONLY) get their inks painted once per frame; the others at once.
 local LABEL = {}
 for kind in pairs(HANDLERS) do LABEL[kind] = "Skin:Baganator:" .. kind end
 local inksPending = false

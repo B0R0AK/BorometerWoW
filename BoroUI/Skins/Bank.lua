@@ -1,22 +1,7 @@
 local _, ns = ...
 
--- The bank (Blizzard_UIPanels_Game: Mainline/BankFrameTemplates.xml and .lua for every client of
--- the family; WoW Forever adds Camelot/BankFrame.xml and .lua, Retail Mainline/BankFrame.xml).
--- BankFrame is a PortraitFrameTemplate with BankPanel in it. What the two clients differ in:
---   Forever  no tab system at the bottom; character and account bank and their pages are side
---            tabs right of the window (LargeSideTabButtonTemplate, pooled, children of BankFrame),
---            the bank's bags stand in a row under the items (pooled item buttons, children of
---            BankFrame) with "bag slots", the price of the next one and a purchase button.
---   Retail   a tab system at the bottom, the bank's tabs as symbol buttons right of BankPanel
---            (BankPanelTabTemplate, pooled), a head with the tab's name, the deposit row.
--- Shared: item buttons (pooled, children of BankPanel; Blizzard anchors them for every page),
--- search box, sort button, the money row of the account bank, the prompts to buy a tab and for a
--- locked bank, the tab settings menu.
--- No hook, no script and no field on Blizzard's frames (see Skins/Panels.lua), and no call of a
--- method of Blizzard's pools: pooled buttons are found as children of their parent. Moving and
--- using items, buying, sorting, depositing stay Blizzard's scripts; BoroUI anchors nothing.
--- Kept as they are: icons, counts, Blizzard's quality border, cooldown, the search dimming, quest
--- marks, the bag glow, the lock on a bag slot not bought yet, the tab settings menu.
+-- The bank, Forever (side tabs, bag row) and Retail (tab system, symbol tabs): card, slots, tabs, prompts.
+-- No hook, script or field on Blizzard's frames; pooled buttons are found as children; BoroUI anchors nothing.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
@@ -45,16 +30,14 @@ local function once(obj)
     return true
 end
 
--- An item place of the bank or one of its bag slots: Blizzard's slot art (the background atlas
--- and the frame atlas, both set again on every refresh; alpha stays) goes, a dark box stays.
+-- An item place or bag slot: Blizzard's slot art goes, a dark box stays.
 local function slot(b)
     if not usable(b) or not once(b) then return end
     Skin.Hide(b.Background)
     Skin.ItemSlot(b)
 end
 
--- A symbol tab of Retail's bank (BankPanelTabTemplate): the book tab art goes, the symbol in a
--- dark box, Blizzard's own selection texture (it shows and hides it) as the gold tint.
+-- A symbol tab of Retail's bank: symbol in a dark box, Blizzard's selection texture as the gold tint.
 local function symbolTab(b)
     if not usable(b) or tabs[b] then return end
     Skin.Hide(b.Border)
@@ -83,8 +66,7 @@ local function isSymbolTab(f)
     return CS.IsTexture(f.SelectedTexture) and CS.IsTexture(f.Icon) and CS.IsTexture(f.Border)
 end
 
--- A prompt over the items (buy a tab, the bank is locked): the guild bank art goes, a well stays;
--- title in Anton, the sentence in soft ink, the price in gold, "purchase" as the one hot button.
+-- A prompt over the items (buy a tab, bank locked): a well, "purchase" as the hot button.
 local function prompt(p, hot)
     if not usable(p) then return end
     if not prompts[p] then
@@ -141,7 +123,7 @@ local function panel(p)
         CS.Button(deposit.DepositButton)
         check(deposit.IncludeReagentsCheckbox)
     end
-    -- Forever: price and purchase of the next bag slot, always in view, so a quiet button.
+    -- Forever: price and purchase of the next bag slot, a quiet button.
     PS.GoldNumber(p.MoneyDisplay)
     CS.Button(p.PurchaseButton)
     prompt(p.PurchasePrompt, true)

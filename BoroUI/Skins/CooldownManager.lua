@@ -1,26 +1,9 @@
 local _, ns = ...
 
--- Blizzard's Cooldown Manager (Blizzard_CooldownViewer; wish 02.12.2026: "Blizzard CDM skinnen"):
--- EssentialCooldownViewer, UtilityCooldownViewer, BuffIconCooldownViewer ("Tracked Buffs") and
--- BuffBarCooldownViewer. Read from the Forever source (CooldownViewer.xml / .lua):
---   * A viewer is an Edit Mode system and a GridLayoutFrame; its items come from a frame pool
---     and are its direct children (GetLayoutChildren measures the items, not their regions).
---   * Icon item: Icon (texture under Blizzard's rounded mask), an unnamed overlay texture (the
---     frame art), OutOfRange, Cooldown, ChargeCount.Current or Applications.Applications,
---     CooldownFlash, DebuffBorder. Bar item: Icon (a frame with Icon and Applications), Bar (a
---     StatusBar with BarBG, Pip, Name, Duration).
---   * Blizzard's Lua sets on these regions only: the icon's file, desaturation and vertex colour
---     (usable, out of range, no mana), SetSwipeColor, texts, Show/Hide and SetScale. It never
---     sets alpha, texture coordinates, fonts, masks, the bar's texture or colour again, and the
---     countdown font once in OnLoad. So what this skin sets stays, also when the pool reuses an item.
---
--- HARD LIMIT (these frames show secret values in combat; a tainted field here breaks them):
--- nothing is written into the Lua tables of the viewers and items: no field, no Mixin, no
--- hooksecurefunc, no HookScript, no SetScript. No value is read from them (no GetText, GetValue,
--- no cooldown time). A viewer gets no child and no region (it is a layout frame); an item gets
--- regions of BoroUI only (it is a plain frame). Only widget calls for the look. What BoroUI keeps
--- per item lives in a weak table here. Place and size stay Blizzard's (Edit Mode).
--- New items of the pools are painted on signals, not hooks: see the end of the file.
+-- Blizzard's Cooldown Manager (the four cooldown viewers): icons, rims, countdown font, buff bars.
+-- HARD LIMIT (secret values in combat, taint breaks them): no field, Mixin, hook or script on viewers and items;
+-- no value is read from them; a viewer (layout frame) gets no child or region; items get BoroUI regions only.
+-- New pool items are painted on signals, not hooks (end of file).
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -35,7 +18,7 @@ CD.VIEWERS = {
     { key = "buffIcons", frame = "BuffIconCooldownViewer", label = "Verfolgte Buffs (Symbole)", num = 16 },
     { key = "buffBars", frame = "BuffBarCooldownViewer", label = "Verfolgte Buffs (Balken)", bars = true },
 }
--- Fill colours of bars (this skin and the swing timer): Theme colours, nothing that follows a value.
+-- Fill colours of bars: Theme colours, nothing that follows a value.
 CD.COLORS = { { "amber", "Bernstein" }, { "deep", "Bronze" }, { "info", "Blau" }, { "pos", "Grün" },
     { "neg", "Rot" }, { "dim", "Rauch" } }
 function CD.Color(key, rgb)
@@ -69,8 +52,7 @@ local deco = setmetatable({}, { __mode = "k" })   -- item (or its icon frame) ->
 local version = 1                                 -- settings stamp: an item is painted once per change
 local fonts = {}                                  -- viewer key -> font object of the countdown number
 
--- The countdown number: a font object of BoroUI per viewer, handed to the Cooldown frame with
--- its own setter (Blizzard does the same once in OnLoad). The text itself is never touched.
+-- The countdown number: a BoroUI font object per viewer, handed over by the Cooldown frame's setter; the text is never touched.
 local function numberFont(v)
     local f = fonts[v.key]
     if not f then
@@ -83,7 +65,7 @@ local function numberFont(v)
     return f
 end
 
--- A filled shape of BoroUI behind the icon, `grow` pixels larger: seen only as a line around it.
+-- A filled shape behind the icon, `grow` pixels larger: seen as a line around it.
 local function rim(host, tex, grow, sub)
     local t = host:CreateTexture(nil, "BACKGROUND", nil, sub)
     t:SetPoint("TOPLEFT", tex, "TOPLEFT", -grow, grow)
@@ -91,8 +73,7 @@ local function rim(host, tex, grow, sub)
     return t
 end
 
--- One icon: `host` carries the regions (the item, or the bar item's icon frame), `tex` is
--- Blizzard's icon texture.
+-- One icon: `host` carries the regions, `tex` is Blizzard's icon texture.
 local function icon(host, tex, cooldown, stack, outOfRange, v)
     local d = deco[host]
     if d and d.v == version then return end
@@ -100,7 +81,7 @@ local function icon(host, tex, cooldown, stack, outOfRange, v)
     if not d then
         d = { art = {} }
         deco[host] = d
-        -- Blizzard's frame art: every texture of the host that is neither the icon nor a state.
+        -- Blizzard's frame art: every texture of the host that is neither icon nor state.
         for i = 1, host:GetNumRegions() do
             local r = select(i, host:GetRegions())
             if isWidget(r) and r ~= tex and r ~= outOfRange and r:IsObjectType("Texture")
@@ -112,7 +93,7 @@ local function icon(host, tex, cooldown, stack, outOfRange, v)
             d.mask = host:CreateMaskTexture()
             d.mask:SetAllPoints(tex)
             tex:AddMaskTexture(d.mask)
-            -- The red out-of-range wash stays (a state); it only takes the icon's shape.
+            -- The red out-of-range wash stays; it only takes the icon's shape.
             if isWidget(outOfRange) then outOfRange:AddMaskTexture(d.mask) end
         end
         d.light = rim(host, tex, 2, 1)
@@ -150,7 +131,7 @@ local function text(fs, ink)
     fs:SetTextColor(ink[1], ink[2], ink[3], 1)
 end
 
--- One buff bar: BoroUI's rail under Blizzard's StatusBar, its texture and colour, the two texts.
+-- One buff bar: BoroUI's rail under Blizzard's StatusBar, texture, colour, the two texts.
 local function bar(item, v)
     local b = item.Bar
     local d = deco[item]
@@ -172,12 +153,10 @@ local function bar(item, v)
     if isWidget(holder) and isWidget(holder.Icon) then icon(holder, holder.Icon, nil, holder.Applications, nil, v) end
 end
 
--- An item is known by the keys of its template; other children of a viewer (the pandemic
--- frames, Edit Mode's Selection) are left alone.
+-- An item is known by the keys of its template; other children of a viewer are left alone.
 local function item(v, f)
     if not isWidget(f) then return end
-    -- The items are plain frames in the source. Should a client protect them, nothing is done in
-    -- combat; the end of combat paints again.
+    -- Should a client protect the items, nothing is done in combat; the end of combat paints again.
     if InCombatLockdown() and type(f.IsProtected) == "function" and f:IsProtected() then return end
     if v.bars then
         if isWidget(f.Bar) and type(f.Bar.SetStatusBarTexture) == "function" then bar(f, v) end
@@ -206,9 +185,9 @@ function CD.IsOn() return CD.on == true end
 function CD.Deco(f) return deco[f] end   -- tests
 function CD.Font(key) return fonts[key] end
 
--- A setting changed (options page): font objects first, then every item once.
+-- A setting changed: font objects first, then every item once.
 function CD.Apply()
-    -- Blizzard's settings window shows the same symbols (Skins/CooldownSettings.lua).
+    -- Blizzard's settings window shows the same symbols.
     if ns.CooldownSettingsSkin then ns.CooldownSettingsSkin.Refresh() end
     if not CD.on then return end
     version = version + 1
@@ -216,10 +195,7 @@ function CD.Apply()
     ns.Debug.Guard("Skin:CooldownManager", CD.Paint)
 end
 
--- Signals instead of hooks. New items appear when a viewer lays out again: shown (combat begins
--- or ends with "in combat only"), Edit Mode, a change in Blizzard's cooldown settings, another
--- spec or layout. Each paints one frame later, at most once per frame; SPELL_UPDATE_COOLDOWN is
--- the net under them, at most once a second. An item already painted costs one table lookup.
+-- Signals instead of hooks: each paints one frame later, at most once per frame; SPELL_UPDATE_COOLDOWN is the net, at most once a second.
 local watch = ns.Perf.Tag({}, "Skins")
 local pending, slow = false, false
 local function paint() ns.Debug.Guard("Skin:CooldownManager", CD.Paint) end
@@ -251,7 +227,7 @@ Skin:Register("CooldownManager", "Blizzard_CooldownViewer", function()
     local reg = rawget(_G, "EventRegistry")
     if type(reg) == "table" and type(reg.RegisterCallback) == "function" then
         for _, name in ipairs(CALLBACKS) do reg:RegisterCallback(name, later, CD) end
-        -- In Edit Mode a click may change a viewer's settings (icon limit, bar content).
+        -- In Edit Mode a click may change a viewer's settings.
         reg:RegisterCallback("EditMode.Enter", function()
             ns.Events:Register("GLOBAL_MOUSE_UP", watch, later)
             later()

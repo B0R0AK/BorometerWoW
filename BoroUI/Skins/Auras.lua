@@ -1,11 +1,7 @@
 local _, ns = ...
 
--- Buffs and debuffs (Blizzard_BuffFrame: BuffFrame, DebuffFrame, Forever 1.60.1). Each aura button
--- gets a square icon on a dark mark, the duration and the stack count in Borometer type. The
--- debuff border keeps Blizzard's dispel colour (magic, poison, curse …): it is set from aura data
--- that can be secret, so it is left alone, only drawn on top of ours. Only setters are called;
--- nothing is read from the buttons. Settings (wish 30.11.2026): ring colour, duration size and
--- ink, count size, square crop; page "Buffs und Debuffs".
+-- Buffs and debuffs: square icon on a dark mark, duration and count in BoroUI's type.
+-- The debuff border colour comes from aura data that can be secret: left alone. Only setters are called.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -43,11 +39,7 @@ local function paint(button)
     if Skin.IsWidget(button.Symbol) then Skin.Font(button.Symbol, "hint", C.inkHi) end
 end
 
--- Blizzard's AuraButtonMixin:UpdateDuration sets the duration's vertex colour on every frame for
--- every aura with a duration, so this hook is the hottest spot of the skin (performance review
--- 03.12.2026): one function for all buttons, no closure and no flag per button. A call that is
--- already neutral (Blizzard's white, and the hook's own call coming back) returns after one
--- comparison; the colours are plain numbers out of Blizzard's colour tables.
+-- Hottest spot of the skin (Blizzard tints the duration every frame): one shared function, returns early when already neutral.
 local function holdNeutral(self, r, g, b)
     if r == 1 and g == 1 and b == 1 then return end
     self:SetVertexColor(1, 1, 1, 1)
@@ -56,7 +48,7 @@ end
 local function styleAura(button)
     if styled[button] ~= nil then return end
     local icon = button.Icon
-    -- In 12.x Icon is not always a texture (tested 30.11.2026: SetTexCoord was nil).
+    -- Icon is not always a texture in 12.x.
     if Skin.IsWidget(icon) and type(icon.SetTexCoord) == "function" then
         styled[button] = Theme:Plate(button, { anchor = icon, fill = C.pitch, ring = C.hairStrong, inset = -1,
             keepRing = true })
@@ -64,8 +56,7 @@ local function styleAura(button)
         styled[button] = false
     end
     Skin.Hide(button.TempEnchantBorder)
-    -- Blizzard tints the duration with SetVertexColor on every update (gold/white by time left,
-    -- review 30.11.2026); the vertex colour multiplies our ink, so it is held neutral.
+    -- Blizzard's vertex colour multiplies our ink, so it is held neutral.
     local dur = button.Duration
     if Skin.IsWidget(dur) and type(dur.SetVertexColor) == "function" then
         hooksecurefunc(dur, "SetVertexColor", holdNeutral)
@@ -89,7 +80,7 @@ end
 Skin:Register("Auras", "Blizzard_BuffFrame", function()
     styleFrame(BuffFrame)
     styleFrame(DebuffFrame)
-    -- Aura buttons are created as more auras come; style the new ones after Blizzard's update.
+    -- Aura buttons are created as auras come; style the new ones after Blizzard's update.
     for _, f in ipairs({ BuffFrame, DebuffFrame }) do
         if Skin.IsWidget(f) and type(f.UpdateAuraButtons) == "function" then
             hooksecurefunc(f, "UpdateAuraButtons", function(self) styleFrame(self) end)
