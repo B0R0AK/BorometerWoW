@@ -157,14 +157,15 @@ local function drawSection(si, sec)
             st.ruleSec = si
             r.sec = si
             local link, icon = itemOf(q, st.combat)
+            if link and not q.extra and o.folded[q.id] then link, icon = nil, nil end  -- a folded quest has no room for it
             local h = paint(r, q, o, link ~= nil)
             r:ClearAllPoints()
             r:SetPoint("TOPLEFT", content, "TOPLEFT", 2, y)
             r:SetPoint("RIGHT", content, "RIGHT", -2, 0)
             r:SetHeight(h)
             if link then
-                local iy = y + r.titleTop  -- the button's top at the top of the title line
-                if Items.Place(st.ni + 1, frame, q, link, icon, -Rows.PAD, iy, combatAlpha()) then st.ni = st.ni + 1 end
+                local iy = y + r.titleTop - r.titleLine - Rows.ITEM_GAP  -- under the title line
+                if Items.Place(st.ni + 1, frame, q, link, icon, 2 + Rows.PAD, iy, combatAlpha()) then st.ni = st.ni + 1 end
             end
             -- Quests are further apart than objectives.
             st.y = y - h - st.d.questGap

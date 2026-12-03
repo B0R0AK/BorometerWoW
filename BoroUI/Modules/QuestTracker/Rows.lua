@@ -13,7 +13,8 @@ R.PILL = 26       -- width of the level plate
 R.COUNT = 44      -- the note column right of the title; a counter column is as wide as its text
 R.COUNT_GAP = 8   -- air between an objective's text and its counter
 R.MARK = 12       -- the column of the check before an objective
-R.ITEM = 22       -- quest item button (placed by the module)
+R.ITEM = 26       -- quest item button under the level plate (placed by the module)
+R.ITEM_GAP = 2    -- between the title line and the button
 R.TAG_ICON = { dungeon = "Interface\\AddOns\\BoroUI\\Media\\map-dungeon.tga",
     raid = "Interface\\AddOns\\BoroUI\\Media\\map-raid.tga" }
 R.TINT = 0.78     -- share of the difficulty colour in a title, the rest is the text ink
@@ -293,7 +294,7 @@ function R.Quest(r, q, o, ctx)
     local tagFile = tag and R.TAG_ICON[tag]
     local tagX = tagFile and x or nil
     if tagFile then x = x + tSize + 3 + 4 end
-    local itemW = 0  -- the item button stands outside the tracker (Items.lua)
+    local itemW = 0  -- the item button stands under the level plate (Items.lua)
     local right = pad + itemW + (folded and 14 or 0)
     local note = q.note
     if note then
@@ -349,7 +350,10 @@ function R.Quest(r, q, o, ctx)
     if not folded then
         P.r, P.d, P.w, P.lSize, P.wrap, P.selected = r, d, w, o.lineSize, wrap, selected
         P.font, P.edge = o.lineFont, o.lineEdge
-        P.ox, P.n, P.y = showPill and x or (x + 12), 0, y
+        -- With an item button and no level plate, the objectives step aside for it.
+        local ox = showPill and x or (x + 12)
+        if ctx.item and ox < pad + R.ITEM + 6 then ox = pad + R.ITEM + 6 end
+        P.ox, P.n, P.y = ox, 0, y
         if ctx.ready then
             -- An auto-complete quest is handed in with a click on the row.
             line("✓", C.lite, ctx.auto and L("Fertig – klicken zum Abgeben") or L("Bereit – beim Questgeber abgeben"),
@@ -388,6 +392,11 @@ function R.Quest(r, q, o, ctx)
         end
         y = P.y
         P.r = nil
+    end
+    -- Room for the item button under the title line.
+    if ctx.item then
+        local need = -(r.titleTop - r.titleLine - R.ITEM_GAP - R.ITEM - 2)
+        if -y < need then y = -need end
     end
     return -y + d.top
 end

@@ -5641,10 +5641,19 @@ test("quest tracker items: scaled with the tracker, cooldown follows BAG_UPDATE_
     -- The button carries the tracker's scale, so offsets in the tracker's units are right.
     assert(b.scale == 2, "button scaled like the tracker")
     local p, r2 = b.points[1], R.rows[2]
-    assert(p[1] == "TOPRIGHT" and p[2] == UIParent and p[3] == "BOTTOMLEFT", "absolute at UIParent")
-    assert(p[4] == 800 - f:GetWidth() - I.GAP and b.side == "left", "outside, left of the tracker: " .. tostring(p[4]))
+    assert(p[1] == "TOPLEFT" and p[2] == UIParent and p[3] == "BOTTOMLEFT", "absolute at UIParent")
+    assert(p[4] == 800 - f:GetWidth() + 2 + R.PAD, "inside, at the level plate's column: " .. tostring(p[4]))
     local rowY = r2.points[1][5]
-    assert(p[5] <= 600 + rowY and p[5] > 600 + rowY - 20, "beside the title of its quest")
+    assert(p[5] == 600 + rowY + r2.titleTop - r2.titleLine - R.ITEM_GAP, "under the title line of its quest")
+    assert(r2:GetHeight() >= -(r2.titleTop - r2.titleLine - R.ITEM_GAP) + R.ITEM, "the row is tall enough for the button")
+    -- Folded: no button.
+    local qo = ns.Config:Get("questtracker")
+    qo.folded[102] = true
+    QT:Apply()
+    assert(not b:IsShown(), "no button on a folded quest")
+    qo.folded[102] = nil
+    QT:Apply()
+    assert(b:IsShown(), "button back when unfolded")
     f.effScale = 1
     QT:Apply()
     assert(b.scale == 1, "scale follows")

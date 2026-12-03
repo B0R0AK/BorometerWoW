@@ -7,8 +7,7 @@ ns.QuestTrackerItems = I
 local Theme = ns.Theme
 local C = Theme.color
 
-I.SIZE = 30
-I.GAP = 6     -- between the tracker's edge and the button
+I.SIZE = 26   -- as wide as the level plate it stands under
 I.LIFT = 30   -- levels above the tracker frame; its rows sit a few levels in
 I.list = {}
 local list = I.list
@@ -82,9 +81,9 @@ function I.Cooldowns()
     end
 end
 
--- Places button n outside the tracker, level with the title of quest q (out of combat only); y in
--- the tracker's units. Left of the tracker, or right of it where the screen's edge leaves no room.
-function I.Place(n, frame, q, link, icon, _, y, alpha)
+-- Places button n inside the tracker, under the level plate of quest q (out of combat only);
+-- x from the tracker's left edge, y from its top, in the tracker's units.
+function I.Place(n, frame, q, link, icon, x, y, alpha)
     local b = button(n)
     b.link, b.logIndex, b.questID = link, q.index, q.id
     -- "item:<id>" is the form the secure template knows for sure; a whole link would be read as a name.
@@ -102,13 +101,7 @@ function I.Place(n, frame, q, link, icon, _, y, alpha)
         return false
     end
     b:SetScale(I.Scale(frame))
-    if left - I.GAP - I.SIZE >= 0 then
-        b:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", left - I.GAP, top + y)
-        b.side = "left"
-    else
-        b:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", right + I.GAP, top + y)
-        b.side = "right"
-    end
+    b:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left + x, top + y)
     b:SetAlpha(alpha)
     b:Show()
     I.Cooldown(b)
