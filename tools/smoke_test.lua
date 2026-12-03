@@ -16500,6 +16500,56 @@ test("learned points: read from the map addon's pins, kept without doubles, draw
     if not ok then error(err, 0) end
 end)
 
+test("Leatrix Maps only for the symbols: nothing without the click, written when the interface unloads, checked after", function()
+    local Setup = ns.MapLeatrixSetup
+    local oldLea, oldMark = rawget(_G, "LeaMapsDB"), BorometerDB.leatrixSetup
+    local ok, err = pcall(function()
+        S.loaded.Leatrix_Maps = nil
+        LeaMapsDB = { Alpha = "On" }
+        assert(not Setup.Available() and select(1, Setup.Apply()) == false, "not loaded: nothing")
+        S.loaded.Leatrix_Maps = true
+        LeaMapsDB = { Alpha = "On", Beta = "Off", Gamma = "On", Size = 100, ShowPointsOfInterest = "Off",
+            ShowDungeonIcons = "On" }
+        local _, n = Setup.Plan()
+        assert(n == 5, "two off, three on: " .. n)
+        assert(LeaMapsDB.Alpha == "On", "the plan writes nothing")
+        S.inCombat = true
+        assert(select(2, Setup.Apply()) == "combat" and LeaMapsDB.Alpha == "On", "not in combat")
+        S.inCombat = false
+        S.reloaded = nil
+        assert(Setup.Apply() == true and S.reloaded, "reloads")
+        assert(LeaMapsDB.Alpha == "On" and BorometerDB.leatrixSetup.pending, "nothing written before the unload")
+        -- The addon writes its working copy back first, then BoroUI.
+        LeaMapsDB.Gamma = "On"
+        S.fire("PLAYER_LOGOUT")
+        assert(LeaMapsDB.Alpha == "Off" and LeaMapsDB.Gamma == "Off" and LeaMapsDB.Beta == "Off", "everything else off")
+        assert(LeaMapsDB.ShowPointsOfInterest == "On" and LeaMapsDB.ShowDungeonIcons == "On"
+            and LeaMapsDB.ShowZoneCrossings == "On" and LeaMapsDB.ShowUndiscoveredPoi == "On", "the symbols on")
+        assert(LeaMapsDB.Size == 100, "numbers untouched")
+        local said = capturePrint(Setup.Check)
+        assert(#said == 1 and said[1]:find("only dungeon and raid", 1, true), "held: " .. tostring(said[1]))
+        assert(BorometerDB.leatrixSetup == nil and #capturePrint(Setup.Check) == 0, "said once")
+        -- Did not hold.
+        BorometerDB.leatrixSetup = { pending = true }
+        LeaMapsDB.Alpha = "On"
+        said = capturePrint(Setup.Check)
+        assert(said[1]:find("/ltm", 1, true), "not held: says so")
+        -- The page's button asks first.
+        local box = ns.WorldMapPage.leatrixOnly
+        assert(box and box.only, "button on the page")
+        S.reloaded = nil
+        box.only.scripts.OnClick(box.only)
+        assert(not S.reloaded, "first click only asks")
+        box.only.scripts.OnClick(box.only)
+        assert(S.reloaded, "second click runs")
+    end)
+    S.loaded.Leatrix_Maps = nil
+    S.reloaded = nil
+    LeaMapsDB = oldLea
+    BorometerDB.leatrixSetup = oldMark
+    if not ok then error(err, 0) end
+end)
+
 -- The map addon's real build (03.12.2026): plain frames on the canvas with a mark and a row.
 -- INVENTED rows only.
 test("learned points: read from the map addon's own frames on the canvas (mark, row, turn, target)", function()

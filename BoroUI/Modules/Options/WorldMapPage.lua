@@ -159,6 +159,33 @@ function P.Build()
             word("raid"), word("crossing")))
     end
     s.watch(leaNote)
+    -- Leatrix Maps only for the symbols (Modules/WorldMap/LeatrixSetup.lua), with a second click.
+    do
+        local Setup, UI = ns.MapLeatrixSetup, ns.UI
+        local box = CreateFrame("Frame", nil, f)
+        box:SetSize(s.inner, 26)
+        local only
+        only = UI.Button(box, "Leatrix Maps nur für Eingänge und Durchgänge", 340, function()
+            if only.confirm.Click() then return end
+            only.confirm.Arm(ns.L("Umstellen und neu laden?"), function()
+                local ok, why = Setup.Apply()
+                if not ok and why == "combat" then ns.Debug.Print(ns.L("Im Kampf nicht möglich.")) end
+            end)
+        end)
+        only:SetPoint("LEFT", 0, 0)
+        only.confirm = ns.DesignKit.Confirm(only, "Leatrix Maps nur für Eingänge und Durchgänge", 6)
+        function box:Refresh()
+            if only.SetEnabled and not only.armed then only:SetEnabled(Setup.Available()) end
+        end
+        box.only = only
+        P.leatrixOnly = box
+        s.custom(box, 26)
+        s.watch(box)
+    end
+    s.note("Der Knopf schaltet in Leatrix Maps alles ab außer den Symbolen für Dungeon- und Raideingänge und "
+        .. "Gebietsdurchgänge und lädt die Oberfläche neu. Karte, Koordinaten, Zoom und Fenster macht dann BoroUI. "
+        .. "BoroUI schreibt dafür einmal in die gespeicherten Einstellungen von Leatrix Maps, nur nach diesem Klick; "
+        .. "dort lässt sich alles wieder einschalten (/ltm). Leatrix Maps muss dafür installiert bleiben.")
 
     -- Own points (Modules/WorldMap/Points.lua): what the game does not know, collected in the game.
     s.section("Eigene Punkte", "Eingänge und Übergänge, die du selbst an deinem Standort setzt")

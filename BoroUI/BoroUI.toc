@@ -5,6 +5,7 @@
 ## Author: B0R0AK
 ## Version: 0.1.0
 ## SavedVariables: BorometerDB
+## OptionalDeps: Leatrix_Maps
 ## AddonCompartmentFunc: Borometer_OnAddonCompartmentClick
 ## IconTexture: Interface\AddOns\BoroUI\Media\icon
 ## X-Website: https://github.com/B0R0AK/BorometerWoW
@@ -221,6 +222,7 @@ Modules\RaidControl\Manager.lua
 Modules\RaidControl\RaidControl.lua
 Modules\WorldMap\MapData.lua
 Modules\WorldMap\LeatrixRead.lua
+Modules\WorldMap\LeatrixSetup.lua
 Modules\WorldMap\MapExtras.lua
 Modules\WorldMap\Coords.lua
 Modules\WorldMap\Waypoint.lua
