@@ -1,27 +1,74 @@
 #!/usr/bin/env python3
-"""Renders the halo around the portrait ring of the unit frames as 32-bit TGA, 256 x 256
-(white, alpha only): the rest glow of the player and the glow of a boss. The ring's outer edge
-lies at a fifth of the texture."""
+"""Renders the portrait ring art of the unit frames as 32-bit TGA, 256 x 256, anti-aliased:
+the ring (steel band, dark inner band that covers the portrait's edge), the second ring of an
+elite unit, the level disc, the star of a rare unit and the halo (rest, boss). Grey is baked in:
+white steel takes the vertex colour, the dark parts stay dark. The outer edge of every shape
+lies at EDGE of the half texture, except the halo, whose ring lies at a fifth of the texture."""
+import math
 import pathlib
 import struct
 
 import numpy as np
+from PIL import Image, ImageDraw
 
 SIZE = 256
-RING = 0.2
+EDGE = 0.92
+DARK = 0.05
 root = pathlib.Path(__file__).resolve().parent.parent / "BoroUI" / "Media"
+
+yy, xx = np.mgrid[0:SIZE, 0:SIZE]
+R = np.hypot(xx + 0.5 - SIZE / 2, yy + 0.5 - SIZE / 2) / (SIZE / 2 * EDGE)  # 1 = outer edge
+PX = 1 / (SIZE / 2 * EDGE)  # one texel
+
+
+def inside(radius):
+    """Coverage of the disc of that radius, one texel of soft edge."""
+    return np.clip((radius - R) / PX + 0.5, 0, 1)
+
+
+def save(name, lum, alpha):
+    bgra = np.zeros((SIZE, SIZE, 4), np.uint8)
+    bgra[..., :3] = (np.clip(lum, 0, 1) * 255).astype(np.uint8)[..., None]
+    bgra[..., 3] = (np.clip(alpha, 0, 1) * 255).astype(np.uint8)
+    header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, SIZE, SIZE, 32, 8 | 0x20)
+    (root / name).write_bytes(header + bgra.tobytes())
+
+
+def band(outer, steel, inner):
+    """A steel band from outer to steel, a dark band from steel to inner."""
+    alpha = inside(outer) - inside(inner)
+    s = inside(outer) - inside(steel)
+    return DARK + (1 - DARK) * np.where(alpha > 0, s / np.maximum(alpha, 1e-6), 0), alpha
+
+
+def star():
+    ss = 8
+    n = SIZE * ss
+    im = Image.new("L", (n, n), 0)
+    pts = []
+    for i in range(8):
+        rr = (0.74 if i % 2 == 0 else 0.24) * EDGE * n / 2
+        a = math.radians(90 + i * 45)
+        pts.append((n / 2 + rr * math.cos(a), n / 2 - rr * math.sin(a)))
+    ImageDraw.Draw(im).polygon(pts, fill=255)
+    s = np.asarray(im.resize((SIZE, SIZE), Image.LANCZOS), np.float32) / 255
+    return DARK + (1 - DARK) * s, inside(1.0)
+
+
+def halo():
+    rad = R * EDGE / 2  # share of the texture
+    d = rad - 0.2
+    a = np.where(d < 0, np.exp(-(d / 0.010) ** 2), 0.55 * np.exp(-d / 0.05) + 0.45 * np.exp(-(d / 0.012) ** 2))
+    return np.ones_like(a), a * np.clip((0.5 - rad) / 0.08, 0, 1)
 
 
 def main():
-    yy, xx = np.mgrid[0:SIZE, 0:SIZE]
-    rad = np.hypot((xx + 0.5) / SIZE - 0.5, (yy + 0.5) / SIZE - 0.5)
-    d = rad - RING
-    a = np.where(d < 0, np.exp(-(d / 0.010) ** 2), 0.55 * np.exp(-d / 0.05) + 0.45 * np.exp(-(d / 0.012) ** 2))
-    a = np.clip(a * np.clip((0.5 - rad) / 0.08, 0, 1), 0, 1)
-    bgra = np.full((SIZE, SIZE, 4), 255, np.uint8)
-    bgra[..., 3] = (a * 255).astype(np.uint8)
-    header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, SIZE, SIZE, 32, 8 | 0x20)
-    (root / "uf-rest.tga").write_bytes(header + bgra.tobytes())
+    save("uf-ring.tga", *band(1.0, 0.95, 0.86))
+    save("uf-ring-outer.tga", *band(1.0, 0.955, 0.86))
+    disc_l, _ = band(1.0, 0.89, 0.0)
+    save("uf-disc.tga", disc_l, inside(1.0))
+    save("uf-star.tga", *star())
+    save("uf-rest.tga", *halo())
 
 
 if __name__ == "__main__":

@@ -8846,12 +8846,12 @@ test("unit frames: marks on the portrait ring by classification, the rest halo",
     c.style = "forge"
     OF:Apply()
     local k, g = t.crest, OF.Geometry("target")
-    assert(k and k.outer.shown and k.inlay.shown and not k.star.shown and not k.halo.shown, "elite: a second ring")
-    assert(k.outer.w == g.portraitSize + K.RING * 2 and k.outer.points[1][2] == t.portrait, "around the portrait ring")
+    assert(k and k.outer.shown and k.outer.texture == OF.RingArt.OUTER and not k.star.shown and not k.halo.shown, "elite: a second ring")
+    assert(k.outer.w > t.forgeParts.rim.w and k.outer.points[1][2] == t.portrait, "around the portrait ring")
     assert(not f.crest.outer.shown and not BorometerUnit_tot.crest, "nothing on the player, nothing on small frames")
     cl = "rare"
     K.Update(t)
-    assert(not k.outer.shown and k.star.shown and k.starBack.shown, "rare: the star alone")
+    assert(not k.outer.shown and k.star.shown and k.star.texture == OF.RingArt.STAR, "rare: the star alone")
     assert(k.star.points[1][4] > 0 and f.crest.star.points[1][4] < 0, "star on the outer side, mirrored with the portrait")
     cl = "rareelite"
     K.Update(t)
@@ -8901,7 +8901,7 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     assert(f.h == g.h and f.portrait.shown, "frame height from the geometry, portrait shown")
     local r = f.roundParts
     assert(r and f.portrait.masks and f.portrait.masks[r.mask], "circle mask on the portrait")
-    assert(r.rim.shown and r.gap.shown, "metal ring")
+    assert(r.rim.shown and r.rim.texture == OF.RingArt.RING and r.rim.w > g.portraitSize, "smooth metal ring over the portrait's edge")
     assert(f.health.barTexture == shape.fill and f.health:GetStatusBarTexture().slice[1] == shape.margin, "round fill")
     assert(f.health.lane.texture == shape.fill and f.health.lane.slice[1] == shape.margin, "round lane")
     assert(f.plate.fill.shown == false and f.spark.shown == false, "no plate, no straight light edge")

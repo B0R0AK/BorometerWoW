@@ -8,13 +8,11 @@ local Theme = ns.Theme
 local C = Theme.color
 local plain = ns.IsPlain
 
-local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
-local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local Art = OF.RingArt
 local K = {}
 OF.Crest = K
-K.HALO, K.STAR = MEDIA .. "uf-rest.tga", MEDIA .. "wp-star.tga"
 K.HALO_ALPHA = 0.9
-K.RING, K.INLAY = 7, 5.5  -- outer edge of the second ring and of its dark inlay, beyond the portrait
+K.OUTER = 1.13  -- the second ring's outer edge, as a multiple of the ring's
 -- kind -> second ring, star, glow
 K.MARKS = { elite = { ring = true }, rare = { star = true }, rareelite = { ring = true, star = true },
     boss = { ring = true, glow = true } }
@@ -22,18 +20,9 @@ K.MARKS = { elite = { ring = true }, rare = { star = true }, rareelite = { ring 
 local function cfg() return ns.Config:Get("ownframes") end
 local function wants(key) return key == "target" or key == "focus" or key:find("^boss") ~= nil end
 
-local function disc(f, c)
-    local t = f:CreateTexture(nil, "BORDER")
-    t:SetTexture(CIRCLE)
-    t:SetVertexColor(c[1], c[2], c[3], 1)
-    t:Hide()
-    return t
-end
-
 local function build(f)
     local k = {}
-    k.halo = f:CreateTexture(nil, "BORDER", nil, -2)
-    k.halo:SetTexture(K.HALO)
+    k.halo = Art.Texture(f, Art.HALO, "BORDER", -2)
     k.halo:SetBlendMode("ADD")
     k.halo:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], K.HALO_ALPHA)
     k.halo:Hide()
@@ -44,11 +33,10 @@ local function build(f)
     a:SetToAlpha(0.3)
     a:SetDuration(1.6)
     a:SetSmoothing("IN_OUT")
-    k.outer = disc(f, C.ctlEdgeHi)
-    k.inlay = disc(f, C.pitch)
-    k.starBack = disc(f, C.pitch)
-    k.star = f:CreateTexture(nil, "OVERLAY", nil, 4)
-    k.star:SetTexture(K.STAR)
+    k.outer = Art.Texture(f, Art.OUTER, "ARTWORK", 1)
+    k.outer:SetVertexColor(C.ctlEdgeHi[1], C.ctlEdgeHi[2], C.ctlEdgeHi[3], 1)
+    k.outer:Hide()
+    k.star = Art.Texture(f, Art.STAR, "OVERLAY", 4)
     k.star:SetVertexColor(C.text[1], C.text[2], C.text[3], 1)
     k.star:Hide()
     f.crest = k
@@ -83,9 +71,7 @@ function K.Update(f)
         k.kind = kind
         local m = K.MARKS[kind or ""] or {}
         k.outer:SetShown(m.ring == true)
-        k.inlay:SetShown(m.ring == true)
         k.star:SetShown(m.star == true)
-        k.starBack:SetShown(m.star == true)
     end
     local rest = false
     if k.on and f.key == "player" and c0.restGlow ~= false and type(IsResting) == "function" then
@@ -108,34 +94,22 @@ function K.Layout(f, o, g, S)
     end
     k = k or build(f)
     k.on = true
-    -- Round draws its ring in the background layer, the forge above its plate.
-    local layer = g.forge and "BORDER" or "BACKGROUND"
     local d = g.portraitSize
-    local function around(t, sub, grow)
-        t:SetDrawLayer(layer, sub)
-        t:SetSize(d + grow * 2, d + grow * 2)
-        t:ClearAllPoints()
-        t:SetPoint("CENTER", f.portrait, "CENTER", 0, 0)
+    local ring = d * Art.GROW  -- the ring's outer diameter
+    local function center(tex, side)
+        tex:SetSize(side, side)
+        tex:ClearAllPoints()
+        tex:SetPoint("CENTER", f.portrait, "CENTER", 0, 0)
     end
-    around(k.outer, -1, K.RING)
-    around(k.inlay, 0, K.INLAY)
+    center(k.outer, Art.Side(ring * K.OUTER))
     -- The halo starts at the outermost ring; its ring lies at a fifth of the texture.
-    local edge = wants(f.key) and K.RING or 3
-    k.halo:SetDrawLayer(layer, -2)
-    k.halo:SetSize((d + edge * 2) * 2.5, (d + edge * 2) * 2.5)
-    k.halo:ClearAllPoints()
-    k.halo:SetPoint("CENTER", f.portrait, "CENTER", 0, 0)
+    center(k.halo, ring * (wants(f.key) and K.OUTER or 1) * 2.5)
     -- The star sits on the ring like a set stone, on its upper outer side.
-    local side = math.max(12, math.floor(d * 0.26 + 0.5))
-    local r = (d / 2 + 3) * 0.7071
-    local x = g.mirror and r or -r
-    k.star:SetSize(side, side)
+    local side = math.max(14, math.floor(d * 0.24 + 0.5))
+    local r = ring / 2 * 0.7071
+    k.star:SetSize(Art.Side(side), Art.Side(side))
     k.star:ClearAllPoints()
-    k.star:SetPoint("CENTER", f.portrait, "CENTER", x, r)
-    k.starBack:SetDrawLayer("OVERLAY", 3)
-    k.starBack:SetSize(side + 4, side + 4)
-    k.starBack:ClearAllPoints()
-    k.starBack:SetPoint("CENTER", k.star, "CENTER", 0, 0)
+    k.star:SetPoint("CENTER", f.portrait, "CENTER", g.mirror and r or -r, r)
     K.Update(f)
 end
 

@@ -10,6 +10,30 @@ local plain = ns.IsPlain
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local CLAMP = "CLAMPTOBLACKADDITIVE"
 
+-- Ring art (tools/gen-crest.py): anti-aliased, drawn over the portrait so its dark inner band
+-- covers the mask's edge. A shape's outer edge lies at EDGE of the half texture.
+local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
+local Art = { RING = MEDIA .. "uf-ring.tga", OUTER = MEDIA .. "uf-ring-outer.tga", DISC = MEDIA .. "uf-disc.tga",
+    STAR = MEDIA .. "uf-star.tga", HALO = MEDIA .. "uf-rest.tga", EDGE = 0.92, GROW = 1.09 }
+OF.RingArt = Art
+-- Texture side for a shape whose outer edge has that diameter.
+function Art.Side(diameter) return diameter / Art.EDGE end
+-- A smooth texture: never snapped to the pixel grid.
+function Art.Texture(f, file, layer, sub)
+    local t = f:CreateTexture(nil, layer, nil, sub)
+    t:SetTexture(file)
+    if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) end
+    if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
+    return t
+end
+-- The ring around a portrait of diameter d.
+function Art.PlaceRing(t, portrait, d)
+    local side = Art.Side(d * Art.GROW)
+    t:SetSize(side, side)
+    t:ClearAllPoints()
+    t:SetPoint("CENTER", portrait, "CENTER", 0, 0)
+end
+
 -- Round ------------------------------------------------------------------------------------------
 local function slice(t, m)
     if not t then return end
@@ -34,21 +58,13 @@ local function applyRound(f, g, on)
             r.mask = f:CreateMaskTexture()
             r.mask:SetTexture(CIRCLE, CLAMP, CLAMP)
             r.mask:SetAllPoints(f.portrait)
-            r.rim = f:CreateTexture(nil, "BACKGROUND", nil, 1)
-            r.rim:SetTexture(CIRCLE)
-            r.rim:SetPoint("TOPLEFT", f.portrait, "TOPLEFT", -3, 3)
-            r.rim:SetPoint("BOTTOMRIGHT", f.portrait, "BOTTOMRIGHT", 3, -3)
-            r.gap = f:CreateTexture(nil, "BACKGROUND", nil, 2)
-            r.gap:SetTexture(CIRCLE)
-            r.gap:SetPoint("TOPLEFT", f.portrait, "TOPLEFT", -1, 1)
-            r.gap:SetPoint("BOTTOMRIGHT", f.portrait, "BOTTOMRIGHT", 1, -1)
+            r.rim = Art.Texture(f, Art.RING, "ARTWORK", 2)
             f.roundParts = r
         end
-        local rim, gap = C.ctlEdgeHi, C.pitch
+        local rim = C.ctlEdgeHi
         r.rim:SetVertexColor(rim[1], rim[2], rim[3], 1)
-        r.gap:SetVertexColor(gap[1], gap[2], gap[3], 1)
+        Art.PlaceRing(r.rim, f.portrait, g.portraitSize)
         r.rim:SetShown(true)
-        r.gap:SetShown(true)
         if not r.on then f.portrait:AddMaskTexture(r.mask) end
         f.portrait:SetTexCoord(0, 1, 0, 1)
         -- Fill and lane with round ends; the lane keeps its colour setting.
@@ -80,7 +96,6 @@ local function applyRound(f, g, on)
         r.on = true
     elseif r and r.on then
         r.rim:SetShown(false)
-        r.gap:SetShown(false)
         f.portrait:RemoveMaskTexture(r.mask)
         f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
         for _, b in ipairs(roundBars(f)) do
@@ -93,13 +108,6 @@ local function applyRound(f, g, on)
 end
 
 -- Forge -------------------------------------------------------------------------------------------
-local function disc(f, layer, sub, c)
-    local t = f:CreateTexture(nil, layer, nil, sub)
-    t:SetTexture(CIRCLE)
-    t:SetVertexColor(c[1], c[2], c[3], 1)
-    return t
-end
-
 local function applyForge(f, o, g, on)
     local r = f.forgeParts
     if on then
@@ -112,17 +120,9 @@ local function applyForge(f, o, g, on)
             r.mask = f:CreateMaskTexture()
             r.mask:SetTexture(CIRCLE, CLAMP, CLAMP)
             r.mask:SetAllPoints(f.portrait)
-            r.rim = disc(f, "BORDER", 1, C.ctlEdgeHi)
-            r.rim:SetPoint("TOPLEFT", f.portrait, "TOPLEFT", -3, 3)
-            r.rim:SetPoint("BOTTOMRIGHT", f.portrait, "BOTTOMRIGHT", 3, -3)
-            r.gap = disc(f, "BORDER", 2, C.pitch)
-            r.gap:SetPoint("TOPLEFT", f.portrait, "TOPLEFT", -1, 1)
-            r.gap:SetPoint("BOTTOMRIGHT", f.portrait, "BOTTOMRIGHT", 1, -1)
+            r.rim = Art.Texture(f, Art.RING, "ARTWORK", 2)
             -- Level disc on the portrait's outer lower corner.
-            r.lvRim = disc(f, "OVERLAY", 1, C.ctlEdgeHi)
-            r.lvFill = disc(f, "OVERLAY", 2, C.pitch)
-            r.lvFill:SetPoint("TOPLEFT", r.lvRim, "TOPLEFT", 1.5, -1.5)
-            r.lvFill:SetPoint("BOTTOMRIGHT", r.lvRim, "BOTTOMRIGHT", -1.5, 1.5)
+            r.lvRim = Art.Texture(f, Art.DISC, "OVERLAY", 1)
             f.forgeParts = r
         end
         r.box:ClearAllPoints()
@@ -130,17 +130,17 @@ local function applyForge(f, o, g, on)
         r.box:SetSize(g.bodyW, g.bodyH)
         r.plate:SetShown(true)
         r.rim:SetVertexColor(C.ctlEdgeHi[1], C.ctlEdgeHi[2], C.ctlEdgeHi[3], 1)
+        Art.PlaceRing(r.rim, f.portrait, g.portraitSize)
         r.rim:SetShown(true)
-        r.gap:SetShown(true)
+        r.lvRim:SetVertexColor(C.ctlEdgeHi[1], C.ctlEdgeHi[2], C.ctlEdgeHi[3], 1)
         if not r.on then f.portrait:AddMaskTexture(r.mask) end
         f.portrait:SetTexCoord(0, 1, 0, 1)
         -- The level sits in the disc, unless the designer placed it or it is off.
         local placed = type(o.elements) == "table" and type(o.elements.level) == "table"
         local lv = not g.small and o.showLevel ~= false and not placed
         r.lvRim:SetShown(lv)
-        r.lvFill:SetShown(lv)
         if lv then
-            local side, off = g.size + 12, math.floor(g.portraitSize * 0.14 + 0.5)
+            local side, off = Art.Side(g.size + 12), math.floor(g.portraitSize * 0.14 + 0.5)
             r.lvRim:SetSize(side, side)
             r.lvRim:ClearAllPoints()
             r.lvRim:SetPoint("CENTER", f.portrait, g.mirror and "BOTTOMRIGHT" or "BOTTOMLEFT", g.mirror and -off or off, off)
@@ -150,7 +150,8 @@ local function applyForge(f, o, g, on)
         r.on = true
     elseif r and r.on then
         r.plate:SetShown(false)
-        for _, t in ipairs({ r.rim, r.gap, r.lvRim, r.lvFill }) do t:SetShown(false) end
+        r.rim:SetShown(false)
+        r.lvRim:SetShown(false)
         f.portrait:RemoveMaskTexture(r.mask)
         f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
         r.on = false
