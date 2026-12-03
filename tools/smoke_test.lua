@@ -5517,6 +5517,7 @@ test("quest tracker rows: rank order, ready state, counter right, track under th
     local tracked
     C_SuperTrack = { GetSuperTrackedQuestID = function() return tracked end }
     o.difficultyColor = false
+    o.titleColor = false  -- the plain ink first; the colour has its own test
     QT:Apply()
     local r1, r2 = R.rows[1], R.rows[2]
     assert(r1.questID == 101 and r2.questID == 102, "a row per quest")
@@ -5606,7 +5607,7 @@ test("quest tracker rows: rank order, ready state, counter right, track under th
     -- The head band: the count is quiet, the fold glyph shows its plate only under the pointer.
     QT.toggle.scripts.OnEnter(QT.toggle)
     QT.toggle.scripts.OnLeave(QT.toggle)
-    o.difficultyColor = true
+    o.difficultyColor, o.titleColor = true, true
     C_SuperTrack = nil
 end)
 
@@ -23487,6 +23488,56 @@ test("perf skins a-l: baganator paints the inks once per frame for its many smal
     end)
     Parts.PaintInks = real
     assert(ok, err)
+end)
+
+test("quest tracker: title in the difficulty colour, symbol at dungeon and raid quests, plus at group quests, hairline between quests", function()
+    local QT, R, C = ns.QuestTrackerModule, ns.QuestTrackerRows, ns.Theme.color
+    local o = ns.Config:Get("questtracker")
+    local keep = { o.titleColor, o.tagIcon, o.dividers, o.difficultyColor, o.showLevel }
+    local old = { C_QuestLog.GetNumQuestWatches, C_QuestLog.GetQuestIDForQuestWatchIndex, C_QuestLog.GetLogIndexForQuestID,
+        C_QuestLog.GetInfo, C_QuestLog.GetQuestTagInfo, C_QuestLog.ReadyForTurnIn, GetQuestDifficultyColor, C_SuperTrack }
+    local ok, err = pcall(function()
+        C_QuestLog.GetNumQuestWatches = function() return 4 end
+        C_QuestLog.GetQuestIDForQuestWatchIndex = function(i) return 700 + i end
+        C_QuestLog.GetLogIndexForQuestID = function(id) return id - 700 end
+        C_QuestLog.GetInfo = function(i) return { title = "Quest " .. i, level = 50, suggestedGroup = i == 4 and 3 or 0 } end
+        C_QuestLog.GetQuestTagInfo = function(id)
+            if id == 701 then return { tagID = 81 } elseif id == 702 then return { tagID = 62 } end
+        end
+        C_QuestLog.ReadyForTurnIn = function() return false end
+        GetQuestDifficultyColor = function() return { r = 1, g = 0.1, b = 0.1 } end
+        local tracked
+        C_SuperTrack = { GetSuperTrackedQuestID = function() return tracked end }
+        o.titleColor, o.tagIcon, o.dividers, o.difficultyColor, o.showLevel = true, true, true, true, true
+        QT:Apply()
+        local r1, r2, r3, r4 = R.rows[1], R.rows[2], R.rows[3], R.rows[4]
+        assert(r1.questID == 701 and r4.questID == 704, "four rows")
+        local k = R.TINT
+        local want = 1 * k + C.text[1] * (1 - k)
+        assert(math.abs(r3.title.tc[1] - want) < 0.001 and r3.title.tc[2] < C.text[2], "title in the softened red")
+        assert(r1.tag:IsShown() and r1.tag.texture == R.TAG_ICON.dungeon, "dungeon symbol")
+        assert(r2.tag:IsShown() and r2.tag.texture == R.TAG_ICON.raid, "raid symbol")
+        assert(not r3.tag:IsShown() and not r4.tag:IsShown(), "no symbol at plain and group quests")
+        assert(r4.pill.text.text == "50+" and r3.pill.text.text == "50", "plus at the group quest: " .. tostring(r4.pill.text.text))
+        assert(not r1.rule:IsShown() and r2.rule:IsShown() and r4.rule:IsShown(), "hairline from the second quest on")
+        -- The selection stays gold.
+        tracked = 703
+        QT:Apply()
+        assert(R.rows[3].title.tc[1] == C.gold[1] and R.rows[3].title.tc[2] == C.gold[2], "selected title gold")
+        -- All three off.
+        tracked = nil
+        o.titleColor, o.tagIcon, o.dividers = false, false, false
+        QT:Apply()
+        r1, r2, r4 = R.rows[1], R.rows[2], R.rows[4]
+        assert(r1.title.tc[1] == C.text[1] and r1.title.tc[2] == C.text[2], "plain ink")
+        assert(not r1.tag:IsShown() and not r2.rule:IsShown() and r4.pill.text.text == "50", "symbol, line and plus off")
+    end)
+    o.titleColor, o.tagIcon, o.dividers, o.difficultyColor, o.showLevel = keep[1], keep[2], keep[3], keep[4], keep[5]
+    C_QuestLog.GetNumQuestWatches, C_QuestLog.GetQuestIDForQuestWatchIndex, C_QuestLog.GetLogIndexForQuestID,
+        C_QuestLog.GetInfo, C_QuestLog.GetQuestTagInfo, C_QuestLog.ReadyForTurnIn, GetQuestDifficultyColor, C_SuperTrack =
+        old[1], old[2], old[3], old[4], old[5], old[6], old[7], old[8]
+    QT:Apply()
+    if not ok then error(err, 0) end
 end)
 
 print(("OK %d tests"):format(passed))

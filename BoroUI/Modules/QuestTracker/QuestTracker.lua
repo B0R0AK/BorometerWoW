@@ -14,6 +14,9 @@ ns.Config:Register("questtracker", {
     glass = true, glassAlpha = 0.5,          -- kept for old profiles; `background` decides now
     headSize = 15, titleSize = 13, lineSize = 12,
     difficultyColor = true, collapsed = false, yieldToQuestie = true,
+    titleColor = true,       -- the quest's title in its difficulty colour
+    tagIcon = true,          -- symbol before the title of dungeon and raid quests, "+" at the level of group quests
+    dividers = true,         -- hairline between the quests of a section
     background = "card",     -- card | glass | head (only the head band has a plate) | none
     bgAlpha = 0.85,
     showLevel = true,        -- the level plate before the title
@@ -150,6 +153,8 @@ local function drawSection(si, sec)
             st.nr = st.nr + 1
             local r = Rows.Row(st.nr, content)
             r:SetClipsChildren(false)
+            r.ruled = st.ruleSec == si  -- not the first row of its section
+            st.ruleSec = si
             r.sec = si
             local link, icon = itemOf(q, st.combat)
             local h = paint(r, q, o, link ~= nil)
@@ -207,6 +212,7 @@ local function layout()
     local d = Rows.Density(o)
     st.o, st.d, st.width, st.combat, st.maxH = o, d, width, combat, o.maxHeight
     st.y, st.nr, st.nh, st.ni = -(HEAD + math.floor(d.questGap / 2) + 2), 0, 0, 0
+    st.ruleSec = nil
     Scroll.Begin()
     local popups = Data.Popups()
     -- Order: Mythic+ panel and scenario, pop-up hints, the rest.

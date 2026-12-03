@@ -2839,3 +2839,6 @@ T["Mit /boro copy werden die Zeilen markierbar. Vollständig (mit Verlauf) steht
 T["Aufzeichnung läuft, auch über /reload und Neustart. Spiel wie gewohnt; /boro perf record beendet und speichert, /boro perf export zeigt die Daten."] = "Recording, also across /reload and restart. Play as usual; /boro perf record ends and saves, /boro perf export shows the data."
 T["Aufzeichnung beendet und gespeichert (%d Sitzungen). /boro perf export zeigt sie als Text."] = "Recording ended and saved (%d sessions). /boro perf export shows them as text."
 T["Gespeicherte Aufzeichnungen gelöscht."] = "Saved recordings deleted."
+T["Questname in Schwierigkeitsfarbe"] = "Quest name in difficulty colour"
+T["Symbol bei Dungeon- und Raidquests, „+“ an der Stufe bei Gruppenquests"] = "Symbol at dungeon and raid quests, \"+\" at the level of group quests"
+T["Feine Linie zwischen den Quests"] = "Hairline between quests"

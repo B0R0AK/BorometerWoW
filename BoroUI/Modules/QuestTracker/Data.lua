@@ -43,6 +43,16 @@ function D.DistText(dist)
     return ns.L("%s m"):format(n)
 end
 
+-- Kind of a quest by its tag: "dungeon" | "raid" | "group" | false. A quest keeps its tag.
+local TAGS = { [81] = "dungeon", [85] = "dungeon", [62] = "raid", [88] = "raid", [89] = "raid", [1] = "group" }
+function D.Tag(id, info)
+    local t = C_QuestLog.GetQuestTagInfo and C_QuestLog.GetQuestTagInfo(id)
+    local tagID = type(t) == "table" and plainNumber(t.tagID)
+    if tagID and TAGS[tagID] then return TAGS[tagID] end
+    local group = info and plainNumber(info.suggestedGroup)
+    return group and group > 1 and "group" or false
+end
+
 -- Refreshers of entries that are no log quest, by kind.
 D.RefreshKind = {}
 
@@ -56,6 +66,7 @@ function D.Refresh(q)
     local info = index and C_QuestLog.GetInfo(index)
     if not info then return false end
     q.index, q.info, q.level = index, info, plainNumber(info.level) or 0
+    if q.tag == nil then q.tag = D.Tag(q.id, info) end
     return true
 end
 
@@ -77,7 +88,7 @@ function D.Entry(i, id, kind)
         pool[i] = q
     end
     q.id, q.kind, q.dist, q.note, q.percent, q.auto = id, kind, nil, nil, nil, nil
-    q.extra, q.objectives, q.sub = nil, nil, nil
+    q.extra, q.objectives, q.sub, q.tag = nil, nil, nil, nil  -- pooled: the tag is read again
     return q
 end
 

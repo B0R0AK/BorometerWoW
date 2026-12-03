@@ -14,6 +14,9 @@ R.COUNT = 44      -- the note column right of the title; a counter column is as 
 R.COUNT_GAP = 8   -- air between an objective's text and its counter
 R.MARK = 12       -- the column of the check before an objective
 R.ITEM = 22       -- quest item button (placed by the module)
+R.TAG_ICON = { dungeon = "Interface\\AddOns\\BoroUI\\Media\\map-dungeon.tga",
+    raid = "Interface\\AddOns\\BoroUI\\Media\\map-raid.tga" }
+R.TINT = 0.78     -- share of the difficulty colour in a title, the rest is the text ink
 
 -- Density: extra height per line, gap between quests, track height.
 R.DENSITY = {
@@ -66,6 +69,16 @@ function R.Row(i, parent)
         r.wash:SetTexture(Theme.bar)
         r.wash:SetAllPoints()
         r.wash:Hide()
+        -- Hairline to the quest above.
+        r.rule = r:CreateTexture(nil, "BORDER")
+        r.rule:SetTexture(Theme.bar)
+        r.rule:SetHeight(1)
+        r.rule:SetPoint("TOPLEFT", R.PAD, 0)
+        r.rule:SetPoint("TOPRIGHT", -R.PAD, 0)
+        r.rule:Hide()
+        -- Symbol of dungeon and raid quests.
+        r.tag = r:CreateTexture(nil, "ARTWORK")
+        r.tag:Hide()
         -- State edge.
         r.edge = r:CreateTexture(nil, "BORDER")
         r.edge:SetTexture(Theme.bar)
@@ -239,6 +252,13 @@ function R.Quest(r, q, o, ctx)
         r.edge:Hide()
     end
     rest(r)
+    if r.ruled and o.dividers ~= false then
+        local c = C.hair
+        r.rule:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
+        r.rule:Show()
+    else
+        r.rule:Hide()
+    end
 
     -- Title line.
     local y = -d.top
@@ -247,23 +267,32 @@ function R.Quest(r, q, o, ctx)
     local x = pad
     local showPill = o.showLevel ~= false and level and level > 0
     local tSize = o.titleSize
+    local tag = o.tagIcon ~= false and q.tag or nil
+    local diff = level and level > 0 and type(GetQuestDifficultyColor) == "function" and GetQuestDifficultyColor(level) or nil
+    if diff and not (ns.IsPlain(diff.r) and type(diff.r) == "number") then diff = nil end
     local tLine = tSize + d.title
     if showPill then
         r.pill:Show()
         r.pill:ClearAllPoints()
         r.pill:SetPoint("TOPLEFT", r, "TOPLEFT", x, y - math.floor((tLine - 16) / 2))
-        r.pill.text:SetText(level)
-        local c = o.difficultyColor and type(GetQuestDifficultyColor) == "function" and GetQuestDifficultyColor(level)
+        local plus = tag == "group" and "+" or ""
+        r.pill:SetWidth(R.PILL + (plus ~= "" and 6 or 0))
+        r.pill.text:SetText(level .. plus)
+        local c = o.difficultyColor and diff
         if c then
             r.pill.text:SetTextColor(c.r, c.g, c.b)
         else
             r.pill.text:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
         end
         r.pill.plate:SetRing(selected and C.gold or C.hairStrong)
-        x = x + R.PILL + 6
+        x = x + R.PILL + (plus ~= "" and 6 or 0) + 6
     else
         r.pill:Hide()
     end
+    -- Dungeon or raid: its symbol before the title, in the title's ink.
+    local tagFile = tag and R.TAG_ICON[tag]
+    local tagX = tagFile and x or nil
+    if tagFile then x = x + tSize + 3 + 4 end
     local itemW = ctx.item and (R.ITEM + 6) or 0
     local right = pad + itemW + (folded and 14 or 0)
     local note = q.note
@@ -280,7 +309,24 @@ function R.Quest(r, q, o, ctx)
     local t = r.title
     R.Font(t, Theme.bodyBold, tSize, o.titleFont, o.titleEdge)
     local ink = selected and C.gold or (folded and C.inkSoft) or C.text
-    t:SetTextColor(ink[1], ink[2], ink[3])
+    local ir, ig, ib = ink[1], ink[2], ink[3]
+    if diff and not selected and o.titleColor ~= false then
+        -- Difficulty colour, softened towards the text ink; a folded quest dimmer.
+        local k, base = folded and R.TINT * 0.7 or R.TINT, C.text
+        ir, ig, ib = diff.r * k + base[1] * (1 - k), diff.g * k + base[2] * (1 - k), diff.b * k + base[3] * (1 - k)
+    end
+    t:SetTextColor(ir, ig, ib)
+    if tagFile then
+        r.tag:SetTexture(tagFile)
+        r.tag:SetSize(tSize + 3, tSize + 3)
+        r.tag:SetVertexColor(ir, ig, ib, 1)
+        r.tag:ClearAllPoints()
+        r.tag:SetPoint("TOPLEFT", r, "TOPLEFT", tagX, y - math.floor((tLine - tSize - 3) / 2))
+        r.tag:Show()
+    else
+        r.tag:Hide()
+    end
+    r.tagKind = tag or nil
     t:SetWordWrap(wrap)
     t:SetMaxLines(wrap and 0 or 1)
     t:ClearAllPoints()
