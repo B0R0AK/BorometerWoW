@@ -16,9 +16,14 @@ local _, ns = ...
 -- called except GetAtlas/GetTexture on its own texture as the last hint of its kind, nothing is
 -- written anywhere but BorometerDB.mapLearned, no hook, no SetMapID.
 --
--- The addon's source could not be read for this (its package was not reachable, 02.12.2026). The
--- template and field names below are therefore candidates; /boro map names what it finds so the
--- list can be made exact in the game (docs/RECHERCHE.md, WE8-WE10).
+-- How the addon hangs its points on the map (read from the player's own copy, 03.12.2026; only
+-- the build, no line and no value of it is in this repo): they are no map pins. Each point is a
+-- plain frame, a child of the map's canvas, marked with the field isLeaMapsPin and carrying its
+-- row in the field data: [1] the kind ("Dungeon", "Raid", "Dunraid", "Arrow", travel kinds),
+-- [2] and [3] the place in percent of the map, [4] the name, [12] the turn of the arrow's picture
+-- in radians (the picture points up at 0) and [13] the map a crossing leads to. BoroUI reads
+-- these with rawget from the shown frames (eachLoose below). The pin templates further down stay
+-- as a second way for other builds of the addon.
 --
 --   BorometerDB.mapLearned = { v = 1, maps = { [uiMapID] = { { kind = "dungeon" | "raid" |
 --       "crossing", x = 0-1, y = 0-1, name = "…", target = uiMapID | nil, dir = radians | nil,
@@ -307,6 +312,60 @@ local function eachPin(map, mapID, fn)
     return n
 end
 
+-- The addon's own frames on the canvas (see the head of this file). The kind is the exact word of
+-- the row; a place with a dungeon and a raid is kept as a dungeon.
+Learn.MARK = "isLeaMapsPin"
+local ROW_KIND = { Dungeon = "dungeon", Raid = "raid", Dunraid = "dungeon", Arrow = "crossing" }
+local kids = {}
+local function gather(...)
+    wipe(kids)
+    for i = 1, select("#", ...) do kids[i] = (select(i, ...)) end
+    return kids
+end
+
+local function cleanName(name)
+    if type(name) ~= "string" then return end
+    name = name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[%c|]", " ")
+    name = strtrim(name):sub(1, 80)
+    if name ~= "" then return name end
+end
+
+local function eachLoose(map, mapID, fn)
+    if type(map.GetCanvas) ~= "function" then return 0 end
+    local ok, canvas = pcall(map.GetCanvas, map)
+    if not ok or type(canvas) ~= "table" or type(canvas.GetChildren) ~= "function" then return 0 end
+    local n = 0
+    for _, f in ipairs(gather(canvas:GetChildren())) do
+        if type(f) == "table" and rawget(f, Learn.MARK) == true then
+            local row = rawget(f, "data")
+            local shown = type(f.IsShown) == "function" and f:IsShown()
+            if shown and type(row) == "table" then
+                n = n + 1
+                local kind = ROW_KIND[rawget(row, 1)]
+                local x, y = rawget(row, 2), rawget(row, 3)
+                if kind and type(x) == "number" and type(y) == "number" and x == x and y == y
+                    and x >= 0 and x <= 100 and y >= 0 and y <= 100 then
+                    x, y = x / 100, y / 100
+                    local p = { kind = kind, x = x, y = y, name = cleanName(rawget(row, 4)) }
+                    if kind == "crossing" then
+                        local target, turn = rawget(row, 13), rawget(row, 12)
+                        if type(target) == "number" and target > 0 and target ~= mapID then p.target = target end
+                        -- The arrow's picture points up unturned; BoroUI counts from the right.
+                        if type(turn) == "number" and turn == turn then
+                            p.dir = turn + math.pi / 2
+                        else
+                            p.dir = direction(mapID, x, y, p.target)
+                        end
+                    end
+                    fn(p, "frame")
+                end
+            end
+        end
+    end
+    wipe(kids)
+    return n
+end
+
 -- Whether learning runs now: the switch, and the map addon is loaded.
 function Learn.Active()
     return cfg().learn ~= false and ns.MapLeatrix.Which() == "maps"
@@ -316,11 +375,13 @@ end
 function Learn.FromMap(map, mapID)
     if not (map and type(mapID) == "number" and Learn.Active()) then return false end
     local new = false
-    local ok = pcall(eachPin, map, mapID, function(p)
+    local function keep(p)
         if Learn.Keep(mapID, p) then new = true end
-    end)
-    if ok and new then changed() end
-    return ok and new
+    end
+    pcall(eachLoose, map, mapID, keep)
+    pcall(eachPin, map, mapID, keep)
+    if new then changed() end
+    return new
 end
 
 -- For /boro map: what was found on this map (pins looked at, usable points, kinds by texture).
@@ -336,6 +397,11 @@ function Learn.Probe(map, mapID)
         if how == "texture" then found.byTexture = found.byTexture + 1 end
     end)
     found.pins = ok and n or 0
+    -- The addon's own frames on the canvas (no pins).
+    local okL, nL = pcall(eachLoose, map, mapID, function() found.points = found.points + 1 end)
+    found.frames = okL and nL or 0
+    found.pins = found.pins + found.frames
+    if found.frames > 0 then found.templates[#found.templates + 1] = Learn.MARK .. " (" .. found.frames .. ")" end
     -- Every pin template in use on this map, and the canvas children that are no pins: with these
     -- two lines the names of a map addon's points can be told from the game (02.12.2026: the
     -- guessed names found nothing).

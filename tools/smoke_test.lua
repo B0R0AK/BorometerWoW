@@ -16143,12 +16143,12 @@ test("map extras: raids apart from dungeons, Blizzard's map links not doubled, L
             MX:Apply()
             settle()
             assert(#shownMarks() == 2 and signShown(), "Leatrix shows none: BoroUI draws")
-            LeaMapsDB = { ShowZoneCrossings = "On", ShowDungeonIcons = "Off", ShowPointsOfInterest = "Off" }
+            LeaMapsDB = { ShowZoneCrossings = "On", ShowDungeonIcons = "Off", ShowPointsOfInterest = "On" }
             MX:Apply()
             settle()
             assert(#shownMarks() == 2 and not signShown(), "Leatrix shows crossings: only BoroUI's entrances")
             assert(LeaMapsDB.ShowZoneCrossings == "On" and LeaMapsDB.ShowDungeonIcons == "Off"
-                and LeaMapsDB.ShowPointsOfInterest == "Off", "Leatrix' switches unchanged")
+                and LeaMapsDB.ShowPointsOfInterest == "On", "Leatrix' switches unchanged")
             local n = 0
             for _ in pairs(LeaMapsDB) do n = n + 1 end
             assert(n == 3, "nothing written into Leatrix' table")
@@ -16426,7 +16426,7 @@ test("learned points: read from the map addon's pins, kept without doubles, draw
 
             -- The addon loaded and showing crossings only: BoroUI draws the entrances, not the crossings.
             S.loaded.Leatrix_Maps = true
-            LeaMapsDB = { ShowZoneCrossings = "On", ShowDungeonIcons = "Off", ShowPointsOfInterest = "Off" }
+            LeaMapsDB = { ShowZoneCrossings = "On", ShowDungeonIcons = "Off", ShowPointsOfInterest = "On" }
             MX:Apply()
             settle()
             assert(not LP.Button(cr) and LP.Button(dg) and LP.Button(dg).shown, "no double of the crossing")
@@ -16494,6 +16494,73 @@ test("learned points: read from the map addon's pins, kept without doubles, draw
     S.loaded.Leatrix_Maps = nil
     LeaMapsDB = oldLea
     o.raids, o.dungeons, o.neighbors, o.withLeatrix, o.learn = true, true, true, false, true
+    C_Map, C_EncounterJournal = oldMap, oldEJ
+    BorometerDB.mapLearned = oldDB
+    ns.MapData.Forget()
+    if not ok then error(err, 0) end
+end)
+
+-- The map addon's real build (03.12.2026): plain frames on the canvas with a mark and a row.
+-- INVENTED rows only.
+test("learned points: read from the map addon's own frames on the canvas (mark, row, turn, target)", function()
+    local MX, o = ns:GetModule("MapExtras"), ns.Config:Get("worldmap")
+    local Learn, R = ns.MapLearn, ns.MapLeatrix
+    local oldMap, oldEJ, oldLea, oldDB = C_Map, C_EncounterJournal, rawget(_G, "LeaMapsDB"), BorometerDB.mapLearned
+    BorometerDB.mapLearned = nil
+    local writes = 0
+    local function frame(row, shown, mark)
+        local f = { isLeaMapsPin = mark ~= false and true or nil, data = row }
+        return setmetatable(f, { __index = { IsShown = function() return shown ~= false end },
+            __newindex = function() writes = writes + 1 end })
+    end
+    local kids = {
+        frame({ "Dungeon", 62, 33, "Probehoehle", "Stufe 1" }),
+        frame({ "Raid", 21, 81, "Testfeste" }),
+        frame({ "Dunraid", 40, 40, "Doppelort" }),
+        frame({ "Arrow", 97, 52, "Ostland", nil, nil, nil, nil, nil, nil, nil, -math.pi / 2, 2 }),
+        frame({ "FlightN", 50, 50, "Rastplatz" }),
+        frame({ "Dungeon", 10, 10, "Versteckt" }, false),
+        frame({ "Dungeon", 15, 15, "Fremd" }, true, false),
+        frame({ "Dungeon", 150, 15, "Daneben" }),
+        frame(nil),
+    }
+    local ok, err = pcall(function()
+        withWorldMap(function(fx)
+            C_EncounterJournal = { GetDungeonEntrancesForMap = function() return {} end }
+            local cw = bzW(fx.canvas)
+            local oldKids = cw.GetChildren
+            cw.GetChildren = function() return unpack(kids) end
+            S.loaded.Leatrix_Maps = true
+            LeaMapsDB = nil
+            MX.Refresh()
+            settle()
+            local list = Learn.List(1)
+            assert(#list == 4, "dungeon, raid, double place, crossing: " .. #list)
+            local by = {}
+            for _, p in ipairs(list) do by[p.name] = p end
+            assert(by.Probehoehle.kind == "dungeon" and near4(by.Probehoehle.x, 0.62) and near4(by.Probehoehle.y, 0.33),
+                "percent becomes a share of the map")
+            assert(by.Testfeste.kind == "raid" and by.Doppelort.kind == "dungeon", "kinds")
+            local cr = by.Ostland
+            assert(cr.kind == "crossing" and cr.target == 2, "the crossing's target map")
+            assert(math.abs(cr.dir) < 1e-6, "picture turned a quarter clockwise: pointing right")
+            assert(writes == 0, "nothing written into the addon's frames")
+            local f = Learn.Probe(fx.map, 1)
+            assert(f.frames == 6 and f.points == 4, "probe: six shown rows, four usable: " .. f.frames .. "/" .. f.points)
+            -- Its switches: all points and the kind must both be on.
+            LeaMapsDB = { ShowPointsOfInterest = "Off", ShowDungeonIcons = "On", ShowZoneCrossings = "On" }
+            assert(R.Setting("dungeon") == false and R.Setting("crossing") == false, "all points off")
+            LeaMapsDB = { ShowPointsOfInterest = "On", ShowDungeonIcons = "Off", ShowZoneCrossings = "On" }
+            assert(R.Setting("raid") == false and R.Setting("crossing") == true, "per kind")
+            LeaMapsDB = {}
+            assert(R.Setting("dungeon") == nil, "nothing saved")
+            cw.GetChildren = oldKids
+            bzClean("after learned frames")
+        end)
+    end)
+    S.loaded.Leatrix_Maps = nil
+    LeaMapsDB = oldLea
+    o.learn = true
     C_Map, C_EncounterJournal = oldMap, oldEJ
     BorometerDB.mapLearned = oldDB
     ns.MapData.Forget()
