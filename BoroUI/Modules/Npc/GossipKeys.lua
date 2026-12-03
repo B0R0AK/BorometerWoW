@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Numbers before the gossip options and the digit keys 1..9 to choose them.
+-- Numbers before every gossip option and the digit keys to choose the first ten (1..9, 0 = 10).
 -- No digits in combat (bindings may not change then).
 local Theme = ns.Theme
 local C = Theme.color
@@ -9,7 +9,8 @@ local N = ns.Npc
 
 local G = {}
 ns.GossipKeys = G
-G.MAX = 9
+G.MAX = 10    -- choices with a digit key
+G.ROWS = 60   -- choices with a number
 G.SHIFT = 10
 
 local function isWidget(o) return type(o) == "table" end
@@ -35,7 +36,7 @@ function G.List()
     provider:ForEach(function(d)
         if type(d) ~= "table" or type(d.info) ~= "table" then return end
         local i = d.index
-        if not (ns.IsPlain(i) and type(i) == "number") or i < 1 or i > G.MAX then return end
+        if not (ns.IsPlain(i) and type(i) == "number") or i < 1 or i > G.ROWS then return end
         if d.buttonType == available then
             list[i] = { kind = "available", id = d.info.questID }
         elseif d.buttonType == active then
@@ -77,7 +78,7 @@ end
 local function bind(count)
     if not G.open or count == bound then return end
     ClearOverrideBindings(owner)
-    for i = 1, count do SetOverrideBindingClick(owner, true, tostring(i), "BoroUIGossipKey" .. i) end
+    for i = 1, count do SetOverrideBindingClick(owner, true, tostring(i % 10), "BoroUIGossipKey" .. i) end
     bound = count
 end
 function G.Bound() return bound end  -- tests
@@ -86,7 +87,7 @@ function G.Bound() return bound end  -- tests
 local gutter, labels, shifted, hooked = nil, {}, setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
 
 local function hideLabels()
-    for _, fs in ipairs(labels) do fs:Hide() end
+    for _, fs in pairs(labels) do fs:Hide() end
 end
 
 local function prepare(sb, panel)
@@ -101,12 +102,6 @@ local function prepare(sb, panel)
     if not gutter then
         gutter = CreateFrame("Frame", nil, panel)
         gutter:SetClipsChildren(true)
-        for i = 1, G.MAX do
-            local fs = Theme:Text(gutter, nil, C.dim, "hint")
-            fs:SetText(i .. ".")
-            fs:SetJustifyH("RIGHT")
-            labels[i] = fs
-        end
     end
     gutter:ClearAllPoints()
     gutter:SetPoint("TOPLEFT", sb, "TOPLEFT", -G.SHIFT - 4, 0)
@@ -123,8 +118,14 @@ local function label(row)
     if not isWidget(row) or type(row.GetElementData) ~= "function" then return end
     local d = row:GetElementData()
     local i = type(d) == "table" and d.index
-    local fs = ns.IsPlain(i) and labels[i]
-    if not fs or not G.current[i] then return end
+    if not ns.IsPlain(i) or not G.current[i] or not gutter then return end
+    local fs = labels[i]
+    if not fs then
+        fs = Theme:Text(gutter, nil, C.dim, "hint")
+        fs:SetText(i .. ".")
+        fs:SetJustifyH("RIGHT")
+        labels[i] = fs
+    end
     fs:ClearAllPoints()
     fs:SetPoint("TOPRIGHT", row, "TOPLEFT", 2, -1)
     fs:Show()
@@ -141,7 +142,7 @@ local function work()
     local count = 0
     for i = 1, G.MAX do if G.current[i] then count = i end end
     bind(count)
-    if count == 0 then return end
+    if next(G.current) == nil then return end
     prepare(sb, panel)
     if type(sb.ForEachFrame) == "function" and type(sb.GetView) == "function" and sb:GetView() then
         sb:ForEachFrame(label)

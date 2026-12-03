@@ -19615,7 +19615,22 @@ test("gossip keys: own numbers beside Blizzard's rows, digit keys as override bi
             assert(bzBack[fs.parent] == nil and fs.parent.parent == fx.panel, "in BoroUI's own gutter frame")
             assert(bzW(texts[i]).text == (data[i + 2].info.name or data[i + 2].info.title), "Blizzard's text is unchanged")
         end
-        assert(not G.Label(6).shown, "no number without an option")
+        assert(not G.Label(6) or not G.Label(6).shown, "no number without an option")
+        -- More than nine choices: every row keeps its number, the tenth takes the key 0.
+        for i = 6, 12 do
+            local d = { buttonType = 3, index = i, info = { gossipOptionID = 9100 + i, orderIndex = i, name = "More " .. i } }
+            data[#data + 1] = d
+            fx.rows[#fx.rows + 1] = fx.option(d.info.name, d)
+        end
+        G.Refresh()
+        S.runTimers()
+        assert(G.Label(10).shown and G.Label(12).shown and G.Label(12).text == "12.", "all rows numbered")
+        assert(binds["0"] == "BoroUIGossipKey10" and binds["9"] == "BoroUIGossipKey9", "0 chooses the tenth")
+        assert(G.Select(10) and not G.List()[13], "tenth choice selectable")
+        calls = {}
+        for i = 6, 12 do data[#data] = nil fx.rows[#fx.rows] = nil end
+        G.Refresh()
+        S.runTimers()
         local pt = bzW(fx.box).points[#bzW(fx.box).points]
         assert(pt[1] == "TOPLEFT" and pt[4] == 18 and pt[5] == -65, "the list moved 10 px right for the gutter, once")
         -- Keys choose through the same functions as a click on the row.
@@ -19669,11 +19684,11 @@ test("gossip keys: own numbers beside Blizzard's rows, digit keys as override bi
         S.inCombat = false
         S.fire("PLAYER_REGEN_ENABLED")
         assert(bound() == 0, "nothing bound after combat without a window")
-        -- More than nine options: only nine get a key.
+        -- More than ten options: only ten get a key (0 = the tenth).
         for i = 6, 12 do data[#data + 1] = { buttonType = 3, index = i, info = { gossipOptionID = 9100 + i, orderIndex = i } } end
         S.fire("GOSSIP_SHOW")
         S.runTimers(true)
-        assert(bound() == 9 and binds["9"] == "BoroUIGossipKey9" and binds["10"] == nil, "nine keys at most")
+        assert(bound() == 10 and binds["9"] == "BoroUIGossipKey9" and binds["0"] == "BoroUIGossipKey10" and binds["10"] == nil, "ten keys at most")
         S.fire("GOSSIP_CLOSED")
         -- Setting off.
         cfg.gossipKeys = false
@@ -19682,7 +19697,7 @@ test("gossip keys: own numbers beside Blizzard's rows, digit keys as override bi
         assert(bound() == 0 and not G.Label(1).shown, "off: no keys, no numbers")
         cfg.gossipKeys = true
         G.Refresh()
-        assert(bound() == 9, "the switch works with the window open")
+        assert(bound() == 10, "the switch works with the window open")
         S.fire("GOSSIP_CLOSED")
         bzClean("gossip keys")
     end)

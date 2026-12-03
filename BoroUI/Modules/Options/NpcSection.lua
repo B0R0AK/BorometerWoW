@@ -31,7 +31,7 @@ end
 
 local function gossip(s, f)
     s.section("Gespräch", "Optionen im Gesprächsfenster mit den Zifferntasten wählen")
-    s.check("Optionen nummerieren und mit den Tasten 1 bis 9 wählen", get("gossipKeys"), set("gossipKeys"),
+    s.check("Optionen nummerieren und mit den Tasten 1 bis 9 und 0 wählen", get("gossipKeys"), set("gossipKeys"),
         function() ns.GossipKeys.Refresh() end)
     s.note("Solange das Gesprächsfenster offen ist, wählen die Zifferntasten die Option mit dieser Nummer statt der "
         .. "Aktionsleiste. Optionen mit Kosten oder Rückfrage zeigen weiter Blizzards Dialog. Im Kampf bleiben die "
