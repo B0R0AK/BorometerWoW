@@ -12777,12 +12777,12 @@ test("elements: a unit event reaches only the elements that asked for it", funct
     local function names(event) return table.concat(El.Listeners(event), ",") end
     assert(names("UNIT_HEALTH") == "health", names("UNIT_HEALTH"))
     assert(names("UNIT_NAME_UPDATE") == "name,color,texts", names("UNIT_NAME_UPDATE"))
-    assert(names("UNIT_LEVEL") == "level,texts", names("UNIT_LEVEL"))
+    assert(names("UNIT_LEVEL") == "level,texts,style", names("UNIT_LEVEL"))
     assert(names("UNIT_CONNECTION") == "color,health,state", names("UNIT_CONNECTION"))
     assert(names("UNIT_PORTRAIT_UPDATE") == "portrait", names("UNIT_PORTRAIT_UPDATE"))
     assert(names("UNIT_POWER_UPDATE") == "power" and names("UNIT_IN_RANGE_UPDATE") == "state", "power and range")
     assert(names("UNIT_FLAGS") == "health,icons,status", names("UNIT_FLAGS"))
-    assert(names("UNIT_FACTION") == "color,threat,auraElements,dispel", names("UNIT_FACTION"))
+    assert(names("UNIT_FACTION") == "color,threat,auraElements,dispel,style", names("UNIT_FACTION"))
     assert(El.IsFull("UNIT_TARGET") and El.IsFull("UNIT_PET") and not El.IsFull("UNIT_NAME_UPDATE"), "full updates only for a new unit")
     -- The full update runs the elements in the order the hooks had.
     local order = {}

@@ -168,4 +168,5 @@ end
 
 -- Element register: the designs lay out before the text entries.
 OF.Elements:Register({ name = "style", order = 170, layoutOrder = 20, layout = OF.LayoutStyle,
-    update = function(f) if OF.UpdateStyle then OF.UpdateStyle(f) end end })
+    update = function(f) if OF.UpdateStyle then OF.UpdateStyle(f) end end,
+    events = { UNIT_FACTION = true, UNIT_CLASSIFICATION_CHANGED = true, UNIT_LEVEL = true } })
