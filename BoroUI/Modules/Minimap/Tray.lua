@@ -148,8 +148,9 @@ end
 -- Map pins are buttons on the minimap too, but no addon buttons: Questie's quest icons are named
 -- buttons (QuestieFrame1..n) and went into the tray (tested 30.11.2026). Pins that HereBeDragons
 -- places, and Questie's pool by name, stay on the map.
+local scanHbd  -- HereBeDragons, looked up once per scan (Tray:Scan)
 local function isPin(b)
-    local hbd = LibStub and LibStub("HereBeDragons-Pins-2.0", true)
+    local hbd = scanHbd or (LibStub and LibStub("HereBeDragons-Pins-2.0", true))
     if hbd and type(hbd.minimapPins) == "table" and hbd.minimapPins[b] then return true end
     local name = b.GetName and b:GetName()
     return type(name) == "string" and name:find("^QuestieFrame%d") ~= nil
@@ -227,6 +228,17 @@ function Tray:ApplyModes()
 end
 
 -- LibDBIcon keeps its buttons in lib.objects (name -> button); other buttons are matched by name.
+local function scanChildren(self, ...)
+    for i = 1, select("#", ...) do
+        local child = (select(i, ...))
+        local name = child and child.GetName and child:GetName()
+        local button = child and child.IsObjectType and child:IsObjectType("Button")
+        if type(name) == "string" and not BLIZZARD[name] and (button or name:find("^LibDBIcon10_")) then
+            self:Add(child)
+        end
+    end
+end
+
 function Tray:Scan()
     if not frame then return end
     local lib = LibStub and LibStub("LibDBIcon-1.0", true)
@@ -238,18 +250,12 @@ function Tray:Scan()
     -- in its UI code: only HybridMinimap and MinimapBackdrop are named children); the day/night
     -- sun sits on MinimapContainer and is never touched. Tested 30.11.2026: a graphics addon's
     -- eye button stayed outside with the LibDBIcon-only rule.
-    for _, parent in ipairs({ Minimap, MinimapBackdrop }) do
-        if parent and parent.GetChildren then
-            for i = 1, select("#", parent:GetChildren()) do
-                local child = select(i, parent:GetChildren())
-                local name = child and child.GetName and child:GetName()
-                local button = child and child.IsObjectType and child:IsObjectType("Button")
-                if type(name) == "string" and not BLIZZARD[name] and (button or name:find("^LibDBIcon10_")) then
-                    self:Add(child)
-                end
-            end
-        end
-    end
+    -- The children are walked once as varargs (GetChildren per index was quadratic: with map pins
+    -- hundreds of frames hang on the minimap).
+    scanHbd = LibStub and LibStub("HereBeDragons-Pins-2.0", true) or nil
+    if Minimap and Minimap.GetChildren then scanChildren(self, Minimap:GetChildren()) end
+    if MinimapBackdrop and MinimapBackdrop.GetChildren then scanChildren(self, MinimapBackdrop:GetChildren()) end
+    scanHbd = nil
     -- Blizzard's addon compartment: our own button per entry (not doubled by a LibDBIcon button).
     local wanted = {}
     for _, e in ipairs(TL.Compartment()) do

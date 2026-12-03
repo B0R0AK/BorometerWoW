@@ -216,6 +216,20 @@ local function face(key, fallback)
     return ns.Look and ns.Look:FontPath(key) or fallback
 end
 
+-- Font and outline of one of the row's two texts (no table per paint).
+local function rowFont(fs, file, size, e, edgeMode, flags)
+    if e and e.outline then
+        Theme:ApplyOutline(fs, file, size, e.outline)
+    elseif ns.Look and ns.Look.OutlineSpec(edgeMode) then
+        -- The page's outline is a key of Look.OUTLINE_LIST (02.12.2026); the older four are in it
+        -- and look as before (outline, thick: no shadow; shadow: 1 px; none: neither).
+        Theme:ApplyOutline(fs, file, size, edgeMode)
+    else
+        fs:SetFont(file, size, flags)
+        fs:SetShadowOffset(0, 0)
+    end
+end
+
 local function paint(entry, color)
     local d = deco[entry]
     if not d then return end
@@ -303,7 +317,13 @@ local function paint(entry, color)
     local bar = entry.StatusBar
     local edgeMode = textEdge(o)
     local flags = (edgeMode == "outline" and "OUTLINE") or (edgeMode == "thick" and "THICKOUTLINE") or ""
-    local lifted = { c[1] + (1 - c[1]) * 0.35, c[2] + (1 - c[2]) * 0.35, c[3] + (1 - c[3]) * 0.35 }
+    -- One table per row for the lifted colour, reused (paint runs for every row in combat).
+    local lifted = d.lifted
+    if not lifted then
+        lifted = {}
+        d.lifted = lifted
+    end
+    lifted[1], lifted[2], lifted[3] = c[1] + (1 - c[1]) * 0.35, c[2] + (1 - c[2]) * 0.35, c[3] + (1 - c[3]) * 0.35
     local nameInk = goldEdge and C.lite or (o.nameColor == "row" and lifted) or C.text
     -- Font and outline per text from the row designer (RowDesign.lua, wish 02.12.2026): only
     -- SetFont and the shadow on Blizzard's font strings, never their text or values.
@@ -315,19 +335,8 @@ local function paint(entry, color)
     Theme:SetRole(bar.Value, "value", valueInk, o.valueSize)
     local valueFace = (ve and ve.font) or o.valueFont or (o.numberFont == "body" and "body" or "display")
     local valueFile = face(valueFace, Theme.display)
-    for _, t in ipairs({ { bar.Name, nameFile, o.nameSize, ne }, { bar.Value, valueFile, o.valueSize, ve } }) do
-        local fs, e = t[1], t[4]
-        if e and e.outline then
-            Theme:ApplyOutline(fs, t[2], t[3], e.outline)
-        elseif ns.Look and ns.Look.OutlineSpec(edgeMode) then
-            -- The page's outline is a key of Look.OUTLINE_LIST (02.12.2026); the older four are in it
-            -- and look as before (outline, thick: no shadow; shadow: 1 px; none: neither).
-            Theme:ApplyOutline(fs, t[2], t[3], edgeMode)
-        else
-            fs:SetFont(t[2], t[3], flags)
-            fs:SetShadowOffset(0, 0)
-        end
-    end
+    rowFont(bar.Name, nameFile, o.nameSize, ne, edgeMode, flags)
+    rowFont(bar.Value, valueFile, o.valueSize, ve, edgeMode, flags)
 end
 
 local function recolor(entry, color)
@@ -358,6 +367,9 @@ local function reinit(entry)
     local idx = entry.index
     if (col ~= nil and ns.IsSecret(col)) or (idx ~= nil and ns.IsSecret(idx)) then paint(entry, col) return end
     local me = isSelf(entry)
+    -- The place only decides the colour in the mode "series": elsewhere a change of place alone
+    -- needs no repaint.
+    if settingsOf(entry).colorMode ~= "series" then idx = nil end
     local s = sig[entry]
     if s and s[1] == col and s[2] == me and s[3] == idx and s[4] == generation then return end
     s = s or {}

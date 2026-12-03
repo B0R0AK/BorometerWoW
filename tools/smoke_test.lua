@@ -23353,4 +23353,40 @@ test("vehicle leave: the two unit events are asked for the player only", functio
     assert(#V.UNIT_EVENTS == 2 and V.UNIT_EVENTS[1] == "UNIT_ENTERED_VEHICLE" and V.UNIT_EVENTS[2] == "UNIT_EXITED_VEHICLE")
 end)
 
+-- Performance pass 03.12.2026: the same result at lower cost.
+test("junk: J.Any answers like the list, without building it", function()
+    local J = ns.Junk
+    withNpcApi(junkBags(), function()
+        assert(J.Any() == true and #J.Scan() == 2, "junk in the bags")
+    end)
+    withNpcApi({ [0] = { { id = 2, q = 1, price = 100 }, { id = 4, q = 0, price = 0 } } }, function()
+        assert(J.Any() == false and #J.Scan() == 0, "nothing to sell")
+    end)
+end)
+
+test("quest tracker: a row text gets its font once, again only when face, size or outline change", function()
+    local R = ns.QuestTrackerRows
+    local fs = UIParent:CreateFontString()
+    local n, old = 0, ns.Theme.ApplyOutline
+    ns.Theme.ApplyOutline = function(...) n = n + 1 return old(...) end
+    local ok, err = pcall(function()
+        R.Font(fs, ns.Theme.body, 12, "all", "all")
+        assert(n == 1, "first time: set")
+        R.Font(fs, ns.Theme.body, 12, "all", "all")
+        R.Font(fs, ns.Theme.body, 12, "all", "all")
+        assert(n == 1, "the same again: left alone, got " .. n)
+        R.Font(fs, ns.Theme.body, 13, "all", "all")
+        assert(n == 2, "another size: set")
+        R.Font(fs, ns.Theme.bodyBold, 13, "all", "all")
+        assert(n == 3, "another face: set")
+        R.Font(fs, ns.Theme.bodyBold, 13, "all", "none")
+        assert(n == 4, "another outline: set")
+        local other = UIParent:CreateFontString()
+        R.Font(other, ns.Theme.bodyBold, 13, "all", "none")
+        assert(n == 5, "another text: set")
+    end)
+    ns.Theme.ApplyOutline = old
+    if not ok then error(err, 0) end
+end)
+
 print(("OK %d tests"):format(passed))

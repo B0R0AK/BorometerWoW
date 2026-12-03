@@ -35,7 +35,13 @@ local function headAlpha(win, a)
     end
 end
 
-local function step()
+-- What the poll set last: the head's alpha per window and the regions it reached (a window
+-- skinned again gets new regions and is written again).
+local WINDOWS = { "DamageMeterSessionWindow1", "DamageMeterSessionWindow2", "DamageMeterSessionWindow3" }
+local headSet = setmetatable({}, { __mode = "k" })
+local headFor = setmetatable({}, { __mode = "k" })
+
+local function step(force)
     local o = cfg()
     local h = holder()
     if not ns.Skin.IsWidget(h) then return end
@@ -54,22 +60,29 @@ local function step()
     h:SetAlpha(alpha)
     local head = (o.headMode == "hover" and not over) and 0 or 1
     for i = 1, 3 do
-        local win = _G["DamageMeterSessionWindow" .. i]
-        if ns.Skin.IsWidget(win) then headAlpha(win, head) end
+        local win = _G[WINDOWS[i]]
+        if ns.Skin.IsWidget(win) then
+            local regs = ns.DamageMeterSkin and ns.DamageMeterSkin.WindowRegions
+                and ns.DamageMeterSkin.WindowRegions(win) or false
+            if force == true or headSet[win] ~= head or headFor[win] ~= regs then
+                headSet[win], headFor[win] = head, regs
+                headAlpha(win, head)
+            end
+        end
     end
 end
-M.Step = step
+M.Step = function() step(true) end
 
 function M:Apply()
     local o = cfg()
     local need = (o.visibility or "always") ~= "always" or o.headMode == "hover"
     if need and not poll then
-        poll = ns.Scheduler:Every(0.25, step, M)
+        poll = ns.Scheduler:Every(0.25, function() step() end, M)
     elseif not need and poll then
         ns.Scheduler:Cancel(poll)
         poll = nil
     end
-    step()
+    step(true)
 end
 
 function M:OnEnable()

@@ -61,6 +61,19 @@ function J.Scan()
     return list, total
 end
 
+-- Is there anything to sell? Stops at the first find and builds no list (the button asks on every
+-- bag update at the merchant).
+function J.Any()
+    if not (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemInfo) then return false end
+    for bag = 0, J.LAST_BAG do
+        local slots = C_Container.GetContainerNumSlots(bag)
+        for slot = 1, plain(slots, "number") and slots or 0 do
+            if junkAt(bag, slot) then return true end
+        end
+    end
+    return false
+end
+
 local function report(count, sum, aborted)
     if not N.Cfg().junkReport or count == 0 then return end
     local text = aborted and L("Plunder verkauft (abgebrochen): %d für %s") or L("Plunder verkauft: %d für %s")
@@ -176,8 +189,7 @@ function J.Place()
     else
         button:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -148, 33)
     end
-    local list = J.Scan()
-    button.icon:SetDesaturated(#list == 0)
+    button.icon:SetDesaturated(not J.Any())
     button:Show()
 end
 function J.Button() return button end  -- tests
