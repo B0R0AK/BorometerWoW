@@ -80,7 +80,7 @@ function Perf.Report()
     end
     P("Ereignisse nach Zeit: %s", top(true, byMs, 6, true))
     P("Ereignisse nach Anzahl: %s", top(true, byCount, 6, false))
-    P("Messstellen nach Zeit: %s", top(false, byMs, 6, true))
+    P("Messstellen nach Zeit: %s", top(false, byMs, 12, true))
     local c = Perf.Counts()
     P("Fenster: %d Unitframes (%d sichtbar), %d Raid-Kacheln (%d belegt), Aura-Container %d gebaut, %d gebunden",
         c.frames, c.shown, c.tiles, c.used, c.built, c.bound)

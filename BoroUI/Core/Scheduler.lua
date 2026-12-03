@@ -53,7 +53,7 @@ local function measuredTick(_, elapsed)
                 local owner = t.owner
                 local t0 = before()
                 local ok, err = pcall(t.fn, owner)
-                after(owner, "Scheduler", t0)
+                after(owner, t.src, t0)
                 if not ok then ns.Debug.Guard("Scheduler", error, err) end
             end
         end
@@ -66,9 +66,17 @@ function Scheduler:SetProfiler(b, a)
 end
 Scheduler._driver = driver  -- tests
 
+-- Where a task was registered ("Takt Pins.lua:341"), for /boro perf.
+local function source()
+    local stack = type(debugstack) == "function" and debugstack(3, 1, 0) or nil
+    if type(stack) ~= "string" then return nil end
+    local file, line = stack:match("([%w_]+%.lua)%]?:(%d+)")
+    return file and line and ("Takt " .. file .. ":" .. line) or nil
+end
+
 -- Calls fn(owner) every `interval` seconds. Returns a handle for Cancel.
 function Scheduler:Every(interval, fn, owner)
-    local t = { interval = interval, fn = fn, owner = owner, acc = 0 }
+    local t = { interval = interval, fn = fn, owner = owner, acc = 0, src = source() }
     count = count + 1
     tasks[count] = t
     driver:Show()

@@ -23583,4 +23583,28 @@ test("loss of control skin: Blizzard's shadow and red lines invisible, own plate
     if not ok then error(err, 0) end
 end)
 
+test("perf: every scheduler task is also counted under the place that registered it", function()
+    local Perf = ns.Perf
+    local oldStack = rawget(_G, "debugstack")
+    debugstack = function() return "[Interface/AddOns/BoroUI/Modules/Minimap/Pins.lua]:341: in function <x>" end
+    local n = 0
+    local h = ns.Scheduler:Every(0.1, function() n = n + 1 end, {})
+    debugstack = oldStack
+    local ok, err = pcall(function()
+        assert(h.src == "Takt Pins.lua:341", tostring(h.src))
+        Perf.Reset()
+        Perf.Start()
+        local before = Perf.labels.Scheduler and Perf.labels.Scheduler.n or 0
+        S.update(0.11)
+        S.update(0.11)
+        local own = Perf.labels["Takt Pins.lua:341"]
+        assert(n == 2 and own and own.n == 2 and own.event == false, "counted per task")
+        assert(Perf.labels.Scheduler.n - before >= 2, "and in the sum")
+    end)
+    ns.Scheduler:Cancel(h)
+    if Perf.on then Perf.Stop() end
+    Perf.Reset()
+    if not ok then error(err, 0) end
+end)
+
 print(("OK %d tests"):format(passed))

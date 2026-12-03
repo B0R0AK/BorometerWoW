@@ -94,9 +94,20 @@ local function afterEvent(owner, event, t0)
     if depth > 0 then depth = depth - 1 end
     record(areaOf(owner), event, clock() - t0, true)
 end
-local function afterTask(owner, _, t0)
+local function afterTask(owner, src, t0)
     if depth > 0 then depth = depth - 1 end
-    record(areaOf(owner), "Scheduler", clock() - t0, false)
+    local ms = clock() - t0
+    record(areaOf(owner), "Scheduler", ms, false)
+    -- Per task too (label only: the time is already counted above).
+    if src and Perf.on then
+        local s = labels[src]
+        if not s then
+            s = { n = 0, ms = 0, max = 0, event = false }
+            labels[src] = s
+        end
+        s.n, s.ms = s.n + 1, s.ms + ms
+        if ms > s.max then s.max = ms end
+    end
 end
 
 -- Sites -----------------------------------------------------------------------------------------
