@@ -278,8 +278,20 @@ Skin:Register("Chat", nil, function()
         end)
     end
     -- Tabs re-laid (docking, a new window): the cards follow the tab row.
+    -- Blizzard calls this for every docked window in a row, and from the dock's OnUpdate while
+    -- the client is resized (most calls return at once, nothing was dirty): one pass per frame
+    -- instead of one per call (performance review 03.12.2026).
     if type(FCFDock_UpdateTabs) == "function" then
-        hooksecurefunc("FCFDock_UpdateTabs", function() ns.Debug.Guard("Skin:Chat", Skin.ApplyChat) end)
+        local dockPending = false
+        local function dockNow()
+            dockPending = false
+            ns.Debug.Guard("Skin:Chat", Skin.ApplyChat)
+        end
+        hooksecurefunc("FCFDock_UpdateTabs", function()
+            if dockPending then return end
+            dockPending = true
+            C_Timer.After(0, dockNow)
+        end)
     end
     if type(FCF_UpdateButtonSide) == "function" then
         hooksecurefunc("FCF_UpdateButtonSide", function(cf) ns.Debug.Guard("Skin:Chat", Card.Place, cf) end)

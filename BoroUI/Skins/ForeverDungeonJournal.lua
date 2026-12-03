@@ -62,11 +62,46 @@ local function own(plate)
     end
     return plate
 end
+-- Regions and children into reused lists (Skin.Collect), no table per frame of the walk
+-- (performance review 03.12.2026). One list of regions is enough: texts() and lines() each fill
+-- and finish it before anything else asks; the children need one list per depth of the walk.
 local EMPTY = {}
-local function list(f, method)
-    local m = f[method]
+local regionList = {}
+local childLists = {}
+local function regionsOf(f)
+    local m = f.GetRegions
     if type(m) ~= "function" then return EMPTY end
-    return { m(f) }
+    Skin.Collect(regionList, m(f))
+    return regionList
+end
+local function childrenOf(f, depth)
+    local m = f.GetChildren
+    if type(m) ~= "function" then return EMPTY end
+    local t = childLists[depth]
+    if not t then
+        t = {}
+        childLists[depth] = t
+    end
+    Skin.Collect(t, m(f))
+    return t
+end
+
+-- Is this font file one of Blizzard's Latin faces? Asked for every text on every paint; the
+-- answer per file name is kept (a handful of names), so no lower-cased copy per text.
+local latinFile = {}
+local function isLatinFace(file)
+    local known = latinFile[file]
+    if known == nil then
+        known = false
+        local lower = file:lower()
+        if not lower:find("cyr", 1, true) then
+            for _, key in ipairs(LATIN) do
+                if lower:find(key, 1, true) then known = true; break end
+            end
+        end
+        latinFile[file] = known
+    end
+    return known
 end
 
 local function hasBackdrop(f)
@@ -98,21 +133,15 @@ end
 -- Texts: BoroUI's faces at the addon's sizes, only over Blizzard's Latin faces (the addon sets
 -- other faces for other scripts). The inks: P.Ink.
 local function texts(f, tile, button)
-    for _, r in ipairs(list(f, "GetRegions")) do
+    for _, r in ipairs(regionsOf(f)) do
         if usable(r) and is(r, "FontString") and not mine[r] then
             local text = type(r.GetText) == "function" and r:GetText() or nil
             if issecretvalue and issecretvalue(text) then text = nil end
             local latinText = type(text) ~= "string" or not text:find("[\208-\255]")
             local file, size = r:GetFont()
-            if type(file) == "string" and ns.IsPlain(size) and latinText then
-                local lower = file:lower()
-                for _, key in ipairs(LATIN) do
-                    if lower:find(key, 1, true) and not lower:find("cyr", 1, true) then
-                        local face = (size >= 18 and Theme.display) or (size >= 14 and Theme.bodyBold) or Theme.body
-                        r:SetFont(face, size, Theme:Flags(""))
-                        break
-                    end
-                end
+            if type(file) == "string" and ns.IsPlain(file) and ns.IsPlain(size) and latinText and isLatinFace(file) then
+                local face = (size >= 18 and Theme.display) or (size >= 14 and Theme.bodyBold) or Theme.body
+                r:SetFont(face, size, Theme:Flags(""))
             end
             P.Ink(r, text, tile, button)
         end
@@ -121,7 +150,7 @@ end
 
 -- Thin horizontal textures (the gold lines of the head) become hairlines.
 local function lines(f)
-    for _, r in ipairs(list(f, "GetRegions")) do
+    for _, r in ipairs(regionsOf(f)) do
         if usable(r) and CS.IsTexture(r) and not mine[r] and not seen[r] then
             local w, h = r:GetSize()
             if plain(w, h, 0) and h > 0 and h <= 2.5 and w > 40 then
@@ -292,7 +321,7 @@ local function walk(f, win, depth, inTile)
         texts(f, inTile, false)
         lines(f)
     end
-    for _, child in ipairs(list(f, "GetChildren")) do walk(child, win, depth + 1, inTile or tileHere) end
+    for _, child in ipairs(childrenOf(f, depth)) do walk(child, win, depth + 1, inTile or tileHere) end
 end
 
 -- The window: the addon's rock backdrop invisible, BoroUI's card one level under it.

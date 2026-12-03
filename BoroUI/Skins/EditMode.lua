@@ -221,10 +221,24 @@ local function scrollBar(bar)
     end
 end
 
+-- A frame's children as a new list. No closure per call (performance review 03.12.2026).
+local function packChildren(f) return { f:GetChildren() } end
 local function children(f)
     if not isWidget(f) or type(f.GetChildren) ~= "function" then return {} end
-    local ok, list = pcall(function() return { f:GetChildren() } end)
+    local ok, list = pcall(packChildren, f)
     return ok and list or {}
+end
+
+-- The same into a list the caller keeps and reuses (Skin.Collect): no table per call, for passes
+-- that run on every paint. Returns the list, cut to the children there are, so ipairs works. The
+-- caller must not fill the same list again while it is in a loop over it (a walk down a tree
+-- keeps one list per depth).
+local function collectChildren(t, f) return Skin.Collect(t, f:GetChildren()) end
+local function childrenInto(t, f)
+    if not isWidget(f) or type(f.GetChildren) ~= "function" or not pcall(collectChildren, t, f) then
+        Skin.Collect(t)
+    end
+    return t
 end
 
 -- "Expand options": the frame of the list, its check rows (read from Blizzard's own list of
@@ -257,7 +271,8 @@ end
 -- The hookless helpers, for other skins under the same hard limit (the world map,
 -- Skins/WorldMap.lua). Inks registered through them are painted by either skin's PaintInks.
 EM.Parts = { Ink = ink, PaintInks = paintInks, Wash = wash, Button = button, Close = close,
-    Dropdown = dropdown, EditBox = editBox, ScrollBar = scrollBar, Children = children }
+    Dropdown = dropdown, EditBox = editBox, ScrollBar = scrollBar, Children = children,
+    ChildrenInto = childrenInto }
 
 local function manager(m)
     card(m, 40)

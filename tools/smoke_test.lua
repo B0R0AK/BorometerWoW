@@ -23104,4 +23104,84 @@ test("every text shown in English has a translation", function()
     assert(#list == 0, #list .. " German texts without English, first: " .. tostring(list[1]))
 end)
 
+-- Performance review 03.12.2026, skins A to L: the same looks at lower cost -------------------------
+test("perf skins a-l: children into a kept list, cut to what the frame has", function()
+    local Parts = ns.EditModeSkin.Parts
+    local a, b, c = S.newWidget(), S.newWidget(), S.newWidget()
+    local f = S.newWidget()
+    local kids = { a, b, c }
+    function f:GetChildren() return unpack(kids) end
+    local list = {}
+    assert(Parts.ChildrenInto(list, f) == list, "the caller's own list comes back")
+    assert(#list == 3 and list[1] == a and list[3] == c, "all children, in order")
+    kids = { b }
+    Parts.ChildrenInto(list, f)
+    assert(#list == 1 and list[1] == b and list[2] == nil and list[3] == nil, "a shorter fill leaves nothing behind")
+    Parts.ChildrenInto(list, "garbage")
+    assert(#list == 0 and list[1] == nil, "no widget: an empty list")
+    kids = { a, b }
+    Parts.ChildrenInto(list, f)
+    function f:GetChildren() error("forbidden") end
+    Parts.ChildrenInto(list, f)
+    assert(#list == 0, "a frame that refuses: an empty list, no error")
+    -- The old form still gives a new list each time.
+    function f:GetChildren() return a, b end
+    local one, two = Parts.Children(f), Parts.Children(f)
+    assert(one ~= two and #one == 2 and one[2] == b, "Parts.Children unchanged")
+end)
+
+test("perf skins a-l: PanelSkin.Rows keeps one guarded call per list, follows a new painter", function()
+    local PS = ns.PanelSkin
+    local oldScrollUtil = rawget(_G, "ScrollUtil")
+    local cbs = {}
+    ScrollUtil = { AddInitializedFrameCallback = function(_, fn) cbs[#cbs + 1] = fn end }
+    local box, row = S.newWidget(), S.newWidget()
+    local given = {}
+    function box:GetView() return {} end
+    function box:ForEachFrame(fn) given[#given + 1] = fn; fn(row) end
+    local first, second = 0, 0
+    local function paintA(r) assert(r == row); first = first + 1 end
+    local function paintB(r) assert(r == row); second = second + 1 end
+    PS.Rows(box, paintA, "PerfRows")
+    PS.Rows(box, paintA, "PerfRows")
+    assert(#given == 2 and given[1] == given[2], "the same function on every paint, no new closure")
+    assert(first == 2 and #cbs == 1, "rows painted each time, one callback per list")
+    cbs[1](nil, row)
+    assert(first == 3, "a row that comes into view is painted")
+    PS.Rows(box, paintB, "PerfRows")
+    assert(second == 1 and #cbs == 1, "another painter for the same list is followed")
+    cbs[1](nil, row)
+    assert(second == 2 and first == 3, "the list's callback follows the painter too")
+    -- An error in the painter is caught as before.
+    PS.Rows(box, function() error("perf rows") end, "PerfRows")
+    ScrollUtil = oldScrollUtil
+end)
+
+test("perf skins a-l: baganator paints the inks once per frame for its many small regions", function()
+    local BG, Parts = ns.BaganatorSkin, ns.EditModeSkin.Parts
+    local fx = S.baganator(npcMk, "blizzard")
+    local real, count = Parts.PaintInks, 0
+    Parts.PaintInks = function(...) count = count + 1; return real(...) end
+    local ok, err = pcall(withGlobals, {}, function()
+        S.runTimers(true)
+        count = 0
+        BG.OnRegion({ regionType = "ItemButton", region = fx.item })
+        BG.OnRegion({ regionType = "CornerWidget", region = fx.corner, tags = { "item_level" } })
+        BG.OnRegion({ regionType = "Divider", region = fx.divider })
+        BG.OnRegion({ regionType = "CategoryLabel", region = fx.label })
+        assert(ns.Skin.slotPlates[fx.item] and bzW(fx.corner).font[1] == ns.Theme.bodyBold, "the regions themselves are styled at once")
+        assert(count == 0, "no ink pass per region, got " .. count)
+        S.runTimers(true)
+        assert(count == 1, "one ink pass for the frame, got " .. count)
+        BG.OnRegion({ regionType = "ItemButton", region = fx.item })
+        S.runTimers(true)
+        assert(count == 2, "the next frame's regions get their pass")
+        -- A window or dialog still has its inks at once: no frame in Blizzard's face.
+        BG.OnRegion({ regionType = "Dialog", region = fx.dialog })
+        assert(count == 3 and bzW(fx.dialog.text).font[1] == ns.Theme.body, "dialog text inked in the same call")
+    end)
+    Parts.PaintInks = real
+    assert(ok, err)
+end)
+
 print(("OK %d tests"):format(passed))

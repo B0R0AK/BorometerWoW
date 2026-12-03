@@ -43,6 +43,16 @@ local function paint(button)
     if Skin.IsWidget(button.Symbol) then Skin.Font(button.Symbol, "hint", C.inkHi) end
 end
 
+-- Blizzard's AuraButtonMixin:UpdateDuration sets the duration's vertex colour on every frame for
+-- every aura with a duration, so this hook is the hottest spot of the skin (performance review
+-- 03.12.2026): one function for all buttons, no closure and no flag per button. A call that is
+-- already neutral (Blizzard's white, and the hook's own call coming back) returns after one
+-- comparison; the colours are plain numbers out of Blizzard's colour tables.
+local function holdNeutral(self, r, g, b)
+    if r == 1 and g == 1 and b == 1 then return end
+    self:SetVertexColor(1, 1, 1, 1)
+end
+
 local function styleAura(button)
     if styled[button] ~= nil then return end
     local icon = button.Icon
@@ -58,13 +68,7 @@ local function styleAura(button)
     -- review 30.11.2026); the vertex colour multiplies our ink, so it is held neutral.
     local dur = button.Duration
     if Skin.IsWidget(dur) and type(dur.SetVertexColor) == "function" then
-        local busy = false
-        hooksecurefunc(dur, "SetVertexColor", function(self)
-            if busy then return end
-            busy = true
-            self:SetVertexColor(1, 1, 1, 1)
-            busy = false
-        end)
+        hooksecurefunc(dur, "SetVertexColor", holdNeutral)
     end
     paint(button)
 end

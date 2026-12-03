@@ -172,15 +172,25 @@ function PS.IconButton(b)
 end
 
 -- The rows of a ScrollBox: `each(row)` for those that exist and for every row Blizzard fills later.
+-- The guarded call per box is made once and kept (it was a new closure with a new label string
+-- on every paint; performance review 03.12.2026).
+local rowFns = setmetatable({}, { __mode = "k" })  -- ScrollBox -> { each, fn }
 function PS.Rows(box, each, label)
     if not isWidget(box) then return end
-    local function guarded(row) ns.Debug.Guard("Skin:" .. label, each, row) end
+    local e = rowFns[box]
+    if not e or e.each ~= each then
+        local name = "Skin:" .. label
+        e = { each = each, fn = function(row) ns.Debug.Guard(name, each, row) end }
+        rowFns[box] = e
+    end
+    local guarded = e.fn
     if type(box.GetView) == "function" and box:GetView() and type(box.ForEachFrame) == "function" then
         box:ForEachFrame(guarded)
     end
     if boxes[box] or not (ScrollUtil and ScrollUtil.AddInitializedFrameCallback) then return end
     boxes[box] = true
-    ScrollUtil.AddInitializedFrameCallback(box, function(_, row) guarded(row) end, PS, false)
+    -- Through the kept entry: a later call with another `each` for this box is followed.
+    ScrollUtil.AddInitializedFrameCallback(box, function(_, row) rowFns[box].fn(row) end, PS, false)
 end
 
 -- Frame art around a money line or an inset: every texture of the frame and of its NineSlice.

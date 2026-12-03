@@ -108,24 +108,50 @@ end
 -- The preview of a Details window inside the options shows Details as it is: left alone.
 -- (Only by name: the options panel itself carries an `instance` field, tested 01.12.2026 - the
 -- first version took that as "preview" and left the whole panel out.)
+-- The verdict per frame is kept: a frame's name does not change.
+local preview = setmetatable({}, { __mode = "k" })
 local function isPreview(f)
+    local known = preview[f]
+    if known ~= nil then return known end
     local ok, name = pcall(f.GetName, f)
-    if not (ok and type(name) == "string") then return false end
-    return name:find("Preview", 1, true) ~= nil or name:find("^DetailsBaseFrame") ~= nil
+    local is = false
+    if ok and type(name) == "string" then
+        is = name:find("Preview", 1, true) ~= nil or name:find("^DetailsBaseFrame") ~= nil
+    end
+    preview[f] = is
+    return is
 end
+
+-- The walk runs once a second while the options are open, over the whole tree: regions and
+-- children go into one reused list per depth (Skin.Collect), no table and no closure per frame
+-- (performance review 03.12.2026).
+local regionLists, childLists = {}, {}
+local function listAt(lists, depth)
+    local t = lists[depth]
+    if not t then
+        t = {}
+        lists[depth] = t
+    end
+    return t
+end
+local function collectRegions(t, f) return Skin.Collect(t, f:GetRegions()) end
+local function collectChildren(t, f) return Skin.Collect(t, f:GetChildren()) end
 
 local function walk(f, depth)
     if depth > 14 or not isWidget(f) or isPreview(f) then return end
     skinWidget(f)
-    local okR, regions = pcall(function() return { f:GetRegions() } end)
+    local regions = listAt(regionLists, depth)
+    local okR, n = pcall(collectRegions, regions, f)
     if okR then
-        for _, rg in ipairs(regions) do
+        for i = 1, n do
+            local rg = regions[i]
             if type(rg) == "table" and rg.IsObjectType and rg:IsObjectType("FontString") then skinText(rg) end
         end
     end
-    local ok, kids = pcall(function() return { f:GetChildren() } end)
+    local kids = listAt(childLists, depth)
+    local ok, m = pcall(collectChildren, kids, f)
     if ok then
-        for _, ch in ipairs(kids) do walk(ch, depth + 1) end
+        for i = 1, m do walk(kids[i], depth + 1) end
     end
 end
 

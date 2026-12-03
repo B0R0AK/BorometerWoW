@@ -174,6 +174,9 @@ local function paintSurface(s)
     s.surface = surf
 end
 
+-- Reused lists (Parts.ChildrenInto): the paint runs after every click. One per depth, the
+-- buttons of a window are listed inside the loop over the windows.
+local holderList, barList = {}, {}
 local function window(frame)
     local s = windows[frame]
     if not s then
@@ -185,7 +188,7 @@ local function window(frame)
     paintTabs(frame.TabsBar)
     local bar = frame.ButtonsBar
     if usable(bar) then
-        for _, child in ipairs(Parts.Children(bar)) do ns.Debug.Guard("Skin:Chattynator:button", button, child) end
+        for _, child in ipairs(Parts.ChildrenInto(barList, bar)) do ns.Debug.Guard("Skin:Chattynator:button", button, child) end
     end
     resizeGrip(frame.resizeWidget)
 end
@@ -228,7 +231,7 @@ end
 function CH.Paint()
     local holder = handler()
     if not holder then return end
-    for _, frame in ipairs(Parts.Children(holder)) do
+    for _, frame in ipairs(Parts.ChildrenInto(holderList, holder)) do
         if usable(frame) and isWidget(frame.ScrollingMessagesWrapper) then
             ns.Debug.Guard("Skin:Chattynator", window, frame)
         end

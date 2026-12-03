@@ -42,13 +42,17 @@ local function isText(r)
     return usable(r) and type(r.SetFont) == "function" and type(r.GetFont) == "function"
 end
 
+local regionScratch, childScratch = {}, {}   -- reused lists (Skin.Collect), no table per pass
+
 -- ChatSpotlight's own art: emptied and at alpha 0, so an alpha the addon sets again shows nothing.
 local function empty(art)
     if not usable(art) or type(art.SetAlpha) ~= "function" then return end
     if isTexture(art) then
         art:SetTexture(nil)
     elseif type(art.GetRegions) == "function" then
-        for _, r in ipairs({ art:GetRegions() }) do
+        local n = Skin.Collect(regionScratch, art:GetRegions())
+        for i = 1, n do
+            local r = regionScratch[i]
             if isTexture(r) then r:SetTexture(nil) end
         end
     end
@@ -94,8 +98,15 @@ function SP.Card(f) return cards[f] end  -- tests
 function SP.Paint()
     local display = rawget(_G, "ChatSpotlightDisplay")
     if not usable(display) or type(display.GetChildren) ~= "function" then return end
-    for _, child in ipairs({ display:GetChildren() }) do
-        ns.Debug.Guard("Skin:ChatSpotlight:card", card, child)
+    -- Every chat message and every mouse click runs this twice for the whole session (performance
+    -- review 03.12.2026): the list is reused, and a card BoroUI knows already that lies hidden in
+    -- the addon's pool is left out. Used again it is shown, and the pass after that message paints it.
+    local n = Skin.Collect(childScratch, display:GetChildren())
+    for i = 1, n do
+        local child = childScratch[i]
+        if not (cards[child] and type(child.IsShown) == "function" and not child:IsShown()) then
+            ns.Debug.Guard("Skin:ChatSpotlight:card", card, child)
+        end
     end
 end
 function SP.IsOn() return SP.on == true end

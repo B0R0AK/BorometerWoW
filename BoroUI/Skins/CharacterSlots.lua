@@ -83,11 +83,19 @@ end
 
 -- Item level of the player's own slot (the item as it is worn) or of an inspected unit's slot
 -- (from the link; nil while the client has not loaded the item yet).
+-- The location of a worn slot is made once per slot and kept (BoroUI's own table; it names the
+-- slot, not the item in it): the levels are read with every paint of the open window, and every
+-- click paints (performance review 03.12.2026).
+local slotLocations = {}
 local function itemLevel(unit, id)
     if id < 1 then return nil end  -- the ammo slot (0) has no item level
     if unit == "player" then
         if not (GetInventoryItemID("player", id) and ItemLocation and C_Item and C_Item.GetCurrentItemLevel) then return nil end
-        local loc = ItemLocation:CreateFromEquipmentSlot(id)
+        local loc = slotLocations[id]
+        if not loc then
+            loc = ItemLocation:CreateFromEquipmentSlot(id)
+            slotLocations[id] = loc
+        end
         if loc and C_Item.DoesItemExist(loc) then return C_Item.GetCurrentItemLevel(loc) end
         return nil
     end
