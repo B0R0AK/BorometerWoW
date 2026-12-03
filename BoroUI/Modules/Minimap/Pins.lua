@@ -69,22 +69,36 @@ local function isZygorMarker(pin)
     return known
 end
 
+-- The minimap's scale and the size limit of a pin, read once per pass.
+local mapScale, pinLimit = 1, PIN_MAX
+local function readMap()
+    mapScale = Minimap:GetEffectiveScale() or 1
+    if mapScale == 0 then mapScale = 1 end
+    pinLimit = math.max(PIN_MAX, (Minimap:GetWidth() or 0) * 0.3)
+end
+
 -- Pins are small against the map (screen units).
 local function small(f)
-    local ratio = (f:GetEffectiveScale() or 1) / (Minimap:GetEffectiveScale() or 1)
-    local limit = math.max(PIN_MAX, (Minimap:GetWidth() or 0) * 0.3)
-    return (f:GetWidth() or 0) * ratio <= limit and (f:GetHeight() or 0) * ratio <= limit
+    local ratio = (f:GetEffectiveScale() or 1) / mapScale
+    return (f:GetWidth() or 0) * ratio <= pinLimit and (f:GetHeight() or 0) * ratio <= pinLimit
+end
+
+-- A hidden frame BoroUI did not hide needs no look: nothing would happen to it (the unused pins of
+-- an addon's pool are most of the map's children). Declared below.
+local pinOff
+local function idle(f)
+    return not f:IsShown() and not pinOff[f] and not pinHidden[f]
 end
 
 local function addSmall(out, ...)
     for i = 1, select("#", ...) do
         local sub = (select(i, ...))
-        if small(sub) then out[sub] = true end
+        if not idle(sub) and small(sub) then out[sub] = true end
     end
 end
 
 local function addCandidate(child, out)
-    if not foreignFrame(child) then return end
+    if idle(child) or not foreignFrame(child) then return end
     -- Zygor's markers count whatever their size; they are clamped, not hidden.
     if isZygorMarker(child) then
         out[child] = true
@@ -104,11 +118,12 @@ local function addChildren(out, ...)
 end
 
 local function pinCandidates(out)
+    readMap()
     addChildren(out, Minimap:GetChildren())
     local hbd = LibStub and LibStub("HereBeDragons-Pins-2.0", true)
     if hbd and type(hbd.minimapPins) == "table" then
         for pin in pairs(hbd.minimapPins) do
-            if type(pin) == "table" and pin.GetCenter then out[pin] = true end
+            if type(pin) == "table" and pin.GetCenter and not (pin.IsShown and idle(pin)) then out[pin] = true end
         end
     end
     for pin in pairs(pinHidden) do out[pin] = true end
@@ -128,7 +143,7 @@ local function keepHidden(self)
 end
 
 -- Pins hidden with Hide(): a Show from the owner is undone, a Hide from the owner is kept.
-local pinOff = setmetatable({}, { __mode = "k" })
+pinOff = setmetatable({}, { __mode = "k" })
 local visHooked = setmetatable({}, { __mode = "k" })
 local function keepOff(self)
     if pinBusy or not pinOff[self] or locked(self) then return end
@@ -230,11 +245,11 @@ local function pinScale(pin)
     return a / b
 end
 
--- Half a pin's height in minimap units.
-local function halfHeight(pin)
+-- Half a pin's height in minimap units; k is its scale against the map, when already known.
+local function halfHeight(pin, k)
     local ok, h = pcall(pin.GetHeight, pin)
     if not ok or type(h) ~= "number" then return 0 end
-    return h / 2 * pinScale(pin)
+    return h / 2 * (k or pinScale(pin))
 end
 
 local function outside(pin, mx, my, ms, band, isRound)
@@ -244,8 +259,8 @@ local function outside(pin, mx, my, ms, band, isRound)
     if okP and p == "CENTER" and rel == Minimap and rp == "CENTER" and type(oy) == "number" then
         -- The offset counts in the pin's own scale.
         local k = pinScale(pin)
-        if isRound then return math.sqrt((ox or 0) ^ 2 + oy ^ 2) * k + halfHeight(pin) > band end
-        return math.abs(oy * k) + halfHeight(pin) > band
+        if isRound then return math.sqrt((ox or 0) ^ 2 + oy ^ 2) * k + halfHeight(pin, k) > band end
+        return math.abs(oy * k) + halfHeight(pin, k) > band
     end
     -- A hidden pin without a screen position stays out.
     if not my then return pinOff[pin] and true or false end

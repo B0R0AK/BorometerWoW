@@ -23551,14 +23551,14 @@ test("map extras: the overlay sits above the canvas from its first use, on maps 
     assert(M.LayerFor(map, canvas) == o and o.clip:GetFrameLevel() == 2030, "follows the canvas")
 end)
 
-test("loss of control skin: Blizzard's shadow and red lines invisible, own plate behind, number in gold; nothing written", function()
+test("loss of control skin: Blizzard's shadow and red lines invisible, no background, number in gold; nothing written", function()
     local LC, T = ns.LossOfControlSkin, ns.Theme
     local skin = ns.Skin._byName("LossOfControl")
     assert(skin and ns.Skin:IsEnabled("LossOfControl"), "has its switch")
     local old = rawget(_G, "LossOfControlFrame")
     LossOfControlFrame = nil
     skin.fn()
-    assert(LC.back == nil, "without the frame nothing happens")
+    assert(LC.done == nil, "without the frame nothing happens")
     local f = S.newWidget()
     f.blackBg, f.RedLineTop, f.RedLineBottom, f.Icon, f.AbilityName = S.newWidget(), S.newWidget(), S.newWidget(), S.newWidget(), S.newWidget()
     f.Cooldown, f.TimeLeft = S.newWidget(), S.newWidget()
@@ -23569,15 +23569,15 @@ test("loss of control skin: Blizzard's shadow and red lines invisible, own plate
     local ok, err = pcall(function()
         skin.fn()
         assert(f.blackBg.alpha == 0 and f.RedLineTop.alpha == 0 and f.RedLineBottom.alpha == 0, "Blizzard's art invisible")
-        assert(LC.back and LC.back.parent == f and LC.plate, "own plate behind")
+        assert(LC.done and LC.back == nil and LC.plate == nil, "no plate behind")
         assert(f.AbilityName.font[1] == T.display, "name in the display face")
         local n = f.TimeLeft.NumberText
         assert(n.tc[1] == T.color.gold[1] and n.tc[2] == T.color.gold[2], "the number in gold")
         assert(f.Icon.texCoord[1] == 0.08, "icon cropped")
         for k in pairs(f) do assert(keys[k], "a field written on Blizzard's frame: " .. tostring(k)) end
-        local back = LC.back
+        f.blackBg.alpha = 1
         skin.fn()
-        assert(LC.back == back, "skinned once")
+        assert(f.blackBg.alpha == 1, "skinned once")
     end)
     LossOfControlFrame = old
     if not ok then error(err, 0) end
@@ -23604,6 +23604,37 @@ test("perf: every scheduler task is also counted under the place that registered
     ns.Scheduler:Cancel(h)
     if Perf.on then Perf.Stop() end
     Perf.Reset()
+    if not ok then error(err, 0) end
+end)
+
+test("minimap pins: a hidden frame BoroUI did not hide is not looked at; a shown one outside the band still goes", function()
+    local Pins = ns.MinimapPins
+    local o = ns.Config:Get("minimap")
+    local keep = { o.square, o.shape }
+    local oldKids = Minimap.GetChildren
+    local ok, err = pcall(function()
+        o.square, o.shape = true, "169"
+        assert(Pins.Wide(), "a cropped shape")
+        local asked = 0
+        local function pin(shown, y)
+            local p = S.newWidget()
+            p:SetSize(12, 12)
+            p.shown = shown
+            p:SetPoint("CENTER", Minimap, "CENTER", 0, y)
+            local w = p.GetWidth
+            function p:GetWidth() asked = asked + 1 return w(self) end
+            return p
+        end
+        local idle, far = pin(false, 5000), pin(true, 5000)
+        Minimap.shown = true
+        function Minimap:GetChildren() return idle, far end
+        Pins.Filter()
+        assert(asked == 1, "only the shown pin was measured: " .. asked)
+        assert(far.alpha == 0 or far.shown == false, "the shown pin outside the band is hidden")
+        assert(idle.alpha ~= 0, "the idle pin is untouched")
+    end)
+    Minimap.GetChildren = oldKids
+    o.square, o.shape = keep[1], keep[2]
     if not ok then error(err, 0) end
 end)
 
