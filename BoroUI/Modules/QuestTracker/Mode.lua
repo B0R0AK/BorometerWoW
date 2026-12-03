@@ -1,14 +1,7 @@
 local _, ns = ...
 
--- Who shows what, and when, around BoroUI's quest tracker: Blizzard's tracker in scenarios,
--- folding by itself, and the two slow ticks (time left, distances).
---
--- Scenarios (setting "Blizzards Tracker in Szenarien behalten", on by default): BoroUI's tracker
--- has no scenario block (stages, timers, Mythic+ affixes, delve tiers live in Blizzard's
--- ScenarioObjectiveTracker and its widgets). In a scenario, a delve, a dungeon with scenario
--- objectives and Mythic+ Blizzard's tracker shows and BoroUI's steps aside; everywhere else it is
--- the other way round. Blizzard's modules are not re-parented or re-anchored (taint): its tracker
--- frame is only shown or hidden as a whole, out of combat (ns.Combat:Defer).
+-- Which tracker shows (Blizzard's in scenarios), folding by itself, slow ticks. Taint: Blizzard's
+-- tracker is only shown or hidden as a whole, via ns.Combat:Defer.
 local Mode = {}
 ns.QuestTrackerMode = Mode
 
@@ -19,16 +12,14 @@ Mode.yielded = false   -- applied state: Blizzard's tracker shows, BoroUI's is h
 local function yes(v) return ns.IsPlain(v) and v == true end
 
 function Mode.InScenario()
-    -- Only inside an instance or a delve: the open world has scenario-like events too (and the
-    -- camelot client may report one where there is none); there BoroUI's tracker stays.
+    -- Only inside an instance or a delve.
     local inside = type(IsInInstance) == "function" and IsInInstance()
     local delve = C_PartyInfo and C_PartyInfo.IsDelveInProgress and yes(C_PartyInfo.IsDelveInProgress())
     if not yes(inside) and not delve then return false end
     if C_Scenario and C_Scenario.IsInScenario and yes(C_Scenario.IsInScenario()) then return true end
     if C_ChallengeMode then
         if C_ChallengeMode.IsChallengeModeActive and yes(C_ChallengeMode.IsChallengeModeActive()) then return true end
-        -- A map ID, not just "something": outside a run the client may answer 0 instead of nil
-        -- (reported 02.12.2026: BoroUI's tracker was gone in the open world).
+        -- Needs a real map ID: the client may answer 0 instead of nil.
         if C_ChallengeMode.GetActiveChallengeMapID then
             local id = C_ChallengeMode.GetActiveChallengeMapID()
             if ns.IsPlain(id) and type(id) == "number" and id > 0 then return true end
@@ -38,10 +29,10 @@ function Mode.InScenario()
     return false
 end
 
--- Should Blizzard's tracker show now instead of BoroUI's?
+-- Should Blizzard's tracker show instead of BoroUI's?
 function Mode.Wanted()
     local o = cfg()
-    -- The own scenario block (Scenario.lua) keeps BoroUI's tracker there.
+    -- The own scenario block keeps BoroUI's tracker.
     return o.enabled and o.hideBlizzard and o.keepBlizzardInScenario ~= false and not o.ownScenario
         and Mode.InScenario() or false
 end
@@ -57,14 +48,12 @@ local function apply()
     if changed and Mode.onChange then Mode.onChange() end
 end
 
--- Switches between the two trackers when the place changed; in combat after its end.
+-- Switches between the trackers; in combat after its end.
 function Mode.Sync()
     ns.Combat:Defer(apply)
 end
 
--- Folding by itself (settings "Automatisch einklappen in"): in an instance, in arena and
--- battleground, in a boss fight. Only the tracker's own frames fold; a manual click on the fold
--- button wins until the place changes. Not saved: questtracker.collapsed stays the player's own.
+-- Folding by itself (instance, PvP, boss); a manual click wins until the place changes. Not saved.
 Mode.auto, Mode.override, Mode.boss = false, false, false
 
 local function context()
@@ -118,7 +107,7 @@ function Mode.Enable(onChange)
     end)
 end
 
--- Time left of world quests: a slow tick while one shows (nothing else in the tracker polls).
+-- Slow tick for the time left of world quests.
 local tick
 function Mode.TimeTick(on, fn)
     if on and not tick then
@@ -130,7 +119,7 @@ function Mode.TimeTick(on, fn)
 end
 function Mode.Ticking() return tick ~= nil end
 
--- Distances while walking (sort order "Nähe", "Entfernung zeigen"): every two seconds.
+-- Distance tick, every two seconds.
 local distTick
 function Mode.DistTick(on, fn)
     if on and not distTick then
@@ -142,9 +131,7 @@ function Mode.DistTick(on, fn)
 end
 function Mode.DistTicking() return distTick ~= nil end
 
--- Sort order "Nähe" and "Entfernung zeigen" while walking (a slow tick from Mode.DistTick, only
--- while one of them is on and the tracker is open): the distance texts are set in place; a layout
--- follows only when the order within a section changed or a text came or went.
+-- Sets the distance texts in place; a layout only when the order or a text changed.
 function Mode.DistanceTick()
     local o = cfg()
     local Rows, Data = ns.QuestTrackerRows, ns.QuestTrackerData

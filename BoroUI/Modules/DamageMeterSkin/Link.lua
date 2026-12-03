@@ -1,12 +1,7 @@
 local _, ns = ...
 
--- Linked damage meter windows (wish 30.11.2026): Blizzard's meter has up to three session windows
--- (DamageMeterSessionWindow1..3). Window 1 belongs to Edit Mode (its place and size are set there),
--- 2 and 3 are moved freely. A linked window hangs on the window before it (2 on 1, 3 on 2): below,
--- above, right or left, edge to edge, and follows it, also when window 1 moves in Edit Mode.
--- Below/above take the width of the window before, right/left its height. Only anchors of the
--- secondary windows change (not protected); Blizzard's own drag and resize end in
--- StopMovingOrSizing, a hook there puts a linked window back.
+-- Linked meter windows: 2 hangs on 1, 3 on 2 (below, above, right, left) and follows it. Only
+-- anchors of the secondary windows change.
 local Link = {}
 ns.MeterLink = Link
 
@@ -33,7 +28,7 @@ function Link:Place(i)
     w:ClearAllPoints()
     w:SetPoint(s[1], prev, s[2], s[5] * gap, s[6] * gap)
     w:SetPoint(s[3], prev, s[4], s[5] * gap, s[6] * gap)
-    -- Below/above: width from the anchors, own height; right/left: height from the anchors.
+    -- Below/above take the width from the anchors, right/left the height.
     if s[6] ~= 0 then
         if h and h > 0 then w:SetHeight(h) end
     elseif wd and wd > 0 then
@@ -72,6 +67,6 @@ ns.Events:Register("ADDON_LOADED", Link, function(_, _, addon)
 end)
 ns.Events:Register("PLAYER_LOGIN", Link, function()
     Link:Start()
-    -- Blizzard restores the windows' saved places after login; link once more after that.
+    -- Blizzard restores saved places after login; link once more.
     if C_Timer then C_Timer.After(1, function() Link:Apply() end) end
 end)

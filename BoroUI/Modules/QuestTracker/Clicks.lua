@@ -1,16 +1,12 @@
 local _, ns = ...
 local L = ns.L
 
--- Clicks and tooltip of the quest rows and the pop-up hints of BoroUI's quest tracker (the rows
--- are drawn by Rows.lua and Heads.lua). Left: open the quest (an auto-complete quest that is done
--- is handed in, like in Blizzard's tracker), Shift+left: the arrow follows it, or the quest's link
--- goes into an open chat input, right: a menu.
+-- Clicks, menu and tooltip of the quest rows and the pop-up hints.
 local R = ns.QuestTrackerRows
 local Data = ns.QuestTrackerData
 local C = ns.Theme.color
 
--- Kinds of entries that are no quest (achievement, recipe, collection, activity, scenario): their
--- files register { click = fn(row, button), menu = fn(root, row) or nil, hint = text } here.
+-- Kinds that are no quest register { click, menu, hint } here.
 R.kinds = R.kinds or {}
 
 local function isTask(self) return self.kind == "world" or self.kind == "bonus" end
@@ -25,7 +21,7 @@ local function canUntrack(self)
             and C_QuestLog.GetQuestWatchType(self.questID) ~= nil
     end
     if self.kind ~= "quest" or not C_QuestLog.RemoveQuestWatch then return false end
-    -- Blizzard's QuestUtil.CanRemoveQuestWatch: not in the new player experience.
+    -- Not in the new player experience.
     return not (C_PlayerInfo and C_PlayerInfo.IsPlayerNPERestricted and C_PlayerInfo.IsPlayerNPERestricted() == true)
 end
 
@@ -51,13 +47,8 @@ local function canShare(id)
         and type(IsInGroup) == "function" and IsInGroup() == true
 end
 
--- The right-click menu (Blizzard's menu system, MenuUtil.CreateContextMenu, in Retail and Forever).
--- No "Abbrechen": abandoning runs through Blizzard's confirmation dialog (StaticPopup), and a dialog
--- opened from addon code is tainted; the quest log (one entry above) has the button.
--- No "Gruppe suchen" either (Paket 3, point 7): LFGListUtil_FindQuestGroup writes into Blizzard's
--- LFGListFrame (search panel, auto-create mode) and Blizzard's own code sends insecure callers to a
--- confirmation popup (issecure check in LFGListFrame_CheckPendingQuestIDSearch); from addon code
--- the group finder's state would carry taint into its protected listing calls.
+-- Right-click menu. Taint: no "Abbrechen" and no "Gruppe suchen" (both end in Blizzard dialogs or
+-- protected calls).
 function R.Menu(self)
     local MU = rawget(_G, "MenuUtil")
     if not (type(MU) == "table" and type(MU.CreateContextMenu) == "function") then return false end
@@ -100,8 +91,7 @@ function R.Menu(self)
     return true
 end
 
--- Shift+click with an open chat input: the quest's link goes into it (ChatFrameUtil, as Blizzard's
--- tracker does); without one Shift+click stays "the arrow follows the quest".
+-- Shift+click with an open chat input: the quest's link goes into it.
 local function chatLink(id)
     local CU = rawget(_G, "ChatFrameUtil")
     if not (type(CU) == "table" and type(CU.GetActiveWindow) == "function" and type(CU.InsertLink) == "function") then
@@ -125,7 +115,7 @@ function R.onClick(self, button)
     elseif IsShiftKeyDown() then
         if not chatLink(id) then superTrack(id) end
     elseif isTask(self) then
-        -- World quests and bonus objectives have no page in the quest log: the arrow follows them.
+        -- No quest log page for world quests and bonus objectives: the arrow follows them.
         superTrack(id)
     elseif self.auto and type(ShowQuestComplete) == "function" then
         Data.DropPopup(id)
@@ -142,7 +132,7 @@ function R.onEnter(self)
     R.tipRow = self
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetText(self.title:GetText() or "", 1, 1, 1, 1, true)
-    -- Shortened lines (setting "Lange Zeilen: kürzen") show in full here.
+    -- Shortened lines show in full here.
     local k = R.kinds[self.kind]
     local list = k and self.objList or (not k and self.trimmed and self.questID and C_QuestLog.GetQuestObjectives
         and C_QuestLog.GetQuestObjectives(self.questID))
@@ -174,7 +164,7 @@ function R.onLeave(self)
     GameTooltip:Hide()
 end
 
--- A pop-up hint: the quest's offer or its completion window, then the hint is gone.
+-- Pop-up hint: opens the quest's offer or completion window.
 function R.onPopupClick(self)
     local id = self.questID
     if not id then return end

@@ -1,16 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Section "Reiseprotokoll" of BoroUI's quest tracker: the tracked activities of the Traveler's Log
--- (C_PerksActivities.GetTrackedPerksActivities().trackedIDs, GetPerksActivityInfo), read like
--- Blizzard's MonthlyActivitiesObjectiveTracker: finished activities are left out, the open
--- requirements (requirementsList) are the objectives, "3 / 5" written as "3/5" so the counter
--- goes to its column; the numbers also draw the track.
---
--- Click: the activity in the Traveler's Log (EncounterJournal_LoadUI and
--- MonthlyActivitiesFrame_OpenFrameToActivity, as Blizzard's module does; not in combat);
--- Shift+click with an open chat input: its link. Menu: "Im Reiseprotokoll zeigen",
--- "Nicht mehr verfolgen" (RemoveTrackedPerksActivity).
+-- Section "Reiseprotokoll": tracked Traveler's Log activities with their open requirements. Click
+-- opens the activity (not in combat).
 local X = ns.QuestTrackerExtras
 
 local list = {}

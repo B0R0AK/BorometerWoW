@@ -1,19 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Section "Rezepte" of BoroUI's quest tracker: the tracked recipes (C_TradeSkillUI.GetRecipesTracked,
--- first the normal ones, then the recrafts), read like Blizzard's ProfessionsRecipeTracker. The
--- objectives are the required reagent slots: a basic slot shows its reagent with "have/need" (all
--- qualities of the slot counted, bank, reagent bank and warband bank included, as
--- ItemUtil.GetCraftingReagentCount counts), a slot the player fills with a choice
--- (modifying, required) shows its slot text. A met slot is done (check, dimmed). Item names the
--- client has not loaded yet are asked for (C_Item.RequestLoadItemDataByID); ITEM_DATA_LOAD_RESULT
--- brings the next layout. Bags and currencies are followed only while a recipe shows.
---
--- Click: the recipe in the profession window (C_TradeSkillUI.OpenRecipe) when the profession is
--- learned, not a recraft and not in combat; otherwise the row is only shown. Blizzard's tracker
--- calls Professions.InspectRecipe for unlearned recipes: that is Blizzard's Lua in a load-on-demand
--- addon and stays out (taint). Menu: "Rezept öffnen" (same rule), "Nicht mehr verfolgen".
+-- Section "Rezepte": tracked recipes with their reagent slots as objectives. Taint: unlearned
+-- recipes are not opened (Blizzard's Professions.InspectRecipe stays out).
 local X = ns.QuestTrackerExtras
 
 local list = {}
@@ -80,7 +69,7 @@ local function fill(q)
     local name = type(schematic) == "table" and X.Text(schematic.name)
     if not name then return false end
     X.Fill(q, recraft and L("Umarbeiten: %s"):format(name) or name, recraft)
-    -- Required modifying slots first, as Blizzard orders them.
+    -- Required modifying slots first.
     local slots = type(schematic.reagentSlotSchematics) == "table" and schematic.reagentSlotSchematics or {}
     for _, s in ipairs(slots) do
         if type(s) == "table" and s.reagentType == Enum.CraftingReagentType.Modifying then slot(q, s) end

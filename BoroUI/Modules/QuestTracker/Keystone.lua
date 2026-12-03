@@ -1,22 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- The Mythic+ panel of BoroUI's quest tracker ("Eigener Mythisch-Plus-Block", Scenario.lua decides
--- when): dungeon and keystone level (C_ChallengeMode.GetActiveKeystoneInfo, GetMapUIInfo), the
--- time of the run against the limits for +3, +2 and +1 (60, 80 and 100 % of the time limit, as
--- Blizzard's ChallengeMode block shows them), deaths with the time they cost (GetDeathCount) and
--- the affixes (GetAffixInfo). The scenario objectives with "Feindliche Streitkräfte" follow as the
--- tracker's first section (Scenario.lua).
---
--- Time: Blizzard reads GetWorldElapsedTime once per timer start and counts on in an OnUpdate. Here
--- the plain elapsed time is read at each layout and at WORLD_STATE_TIMER_START and counted on from
--- GetTime(); a one-second tick (ns.Scheduler) sets only the clock, the track and the colours of the
--- limits, and runs only while a run with a known time and limit is on and the panel shows.
---
--- Secret values (a run or a boss fight may keep them secret): nothing is computed or compared with
--- them. Level, dungeon name and deaths go to their texts as they are (SetText, SetFormattedText);
--- a secret elapsed time leaves the clock counting from the last plain one (or "–:––" without one);
--- a secret time limit leaves out the limits and the track.
+-- Mythic+ panel: dungeon, level, run time against the +3/+2/+1 limits, deaths, affixes. Secret
+-- values are never compared or computed, only passed to texts.
 local K = {}
 ns.QuestTrackerKeystone = K
 local Theme = ns.Theme
@@ -30,7 +16,7 @@ K.run = run
 local panel, tick
 K.shown = false
 
--- "12:34" or "1:02:03" for plain seconds.
+-- "12:34" or "1:02:03".
 function K.Clock(sec)
     sec = math.max(0, math.floor(sec))
     local h, m, s = math.floor(sec / 3600), math.floor(sec % 3600 / 60), sec % 60
@@ -58,7 +44,7 @@ function K.ReadTimer()
     return scan(GetWorldElapsedTimers())
 end
 
--- Plain seconds of the run, nil while unknown.
+-- Plain seconds of the run, or nil.
 function K.Elapsed()
     if run.final then return run.final end
     if not run.base then return nil end
@@ -127,7 +113,7 @@ end
 
 local function ink(fs, c) fs:SetTextColor(c[1], c[2], c[3]) end
 
--- The parts that move with the time (also from the one-second tick).
+-- Updates the parts that move with the time.
 function K.Tick()
     if not panel or not panel:IsShown() then return end
     local p, t, limit = panel, K.Elapsed(), run.limit
@@ -151,7 +137,7 @@ local function stopTick()
 end
 function K.Ticking() return tick ~= nil end
 
--- Places the panel at `y` in `content`; returns the y below it. Place(nil) hides it.
+-- Places the panel at `y`; returns the y below it. Place(nil) hides it.
 function K.Place(content, o, width, y)
     local wanted = content and ns.QuestTrackerData.ScenarioWanted(o) and K.Read()
     if not wanted then
@@ -185,7 +171,7 @@ function K.Place(content, o, width, y)
     p.limit:ClearAllPoints()
     p.limit:SetPoint("BOTTOMLEFT", p.clock, "BOTTOMRIGHT", 6, 1)
     p.limit:SetText(run.limit and ("/ " .. K.Clock(run.limit)) or "")
-    -- Deaths: plain and none -> nothing; secret -> as they are.
+    -- Deaths: secret ones go to the text as they are.
     local deaths, lost = run.deaths, run.lost
     p.deaths:ClearAllPoints()
     p.deaths:SetPoint("TOPRIGHT", p, "TOPRIGHT", -pad, cy + 1)
@@ -256,7 +242,7 @@ function K.Place(content, o, width, y)
     p:Show()
     K.shown = true
     K.Tick()
-    -- The clock runs only while the time is known, the run not over, the limit known.
+    -- The clock runs only with a known time and limit.
     if run.base and not run.final and hasLimit then
         tick = tick or ns.Scheduler:Every(1, K.Tick, K)
     else
@@ -265,7 +251,7 @@ function K.Place(content, o, width, y)
     return y - h - d.questGap
 end
 
--- The panel hides with the tracker or when it folds.
+-- Hides the panel.
 function K.Hide()
     if panel then panel:Hide() end
     stopTick()

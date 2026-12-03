@@ -1,9 +1,6 @@
 local _, ns = ...
 
--- Lines of BoroUI's quest tracker that are no quest: section heads (ash capitals with a hairline,
--- like the group heads of the former menu) and quiet notes ("+3 weitere" when the highest height
--- is reached) and the pop-up hints of auto quests. Pooled like the quest rows (Rows.lua), hidden
--- together by R.HideAll.
+-- Tracker lines that are no quest: section heads, notes and pop-up hints. Pooled like the rows.
 local L = ns.L
 local R = ns.QuestTrackerRows
 local Theme = ns.Theme
@@ -24,8 +21,7 @@ local function headLeave(self)
     self.text:SetTextColor(c[1], c[2], c[3])
 end
 
--- sec: { key, head, note, quests }. A section with a key folds with a click on its head; folded
--- it shows how many quests it holds ("+3"). note: a quiet text at the right ("Kapitel 2/5").
+-- sec: { key, head, note, quests }; a section with a key folds on a click.
 function R.Head(i, parent, sec, o, width, folded)
     local h = R.heads[i]
     if not h then
@@ -54,7 +50,7 @@ function R.Head(i, parent, sec, o, width, folded)
     if folded then note = (note and (note .. "  ") or "") .. ("+%d"):format(#sec.quests) end
     h.note:SetText(note or "")
     h.note:SetShown(note ~= nil)
-    -- The hairline runs from the text to the note, or to the right edge.
+    -- Hairline from the text to the note or the right edge.
     h.line:ClearAllPoints()
     h.line:SetPoint("LEFT", h.text, "RIGHT", 8, 0)
     if note then
@@ -66,7 +62,7 @@ function R.Head(i, parent, sec, o, width, folded)
     return h, Theme.fs.micro + d.head
 end
 
--- A quiet line in the objectives' ink and size (what the tracker leaves out).
+-- A quiet line.
 function R.Note(i, parent, text, o, width)
     local n = R.notes[i]
     if not n then
@@ -84,9 +80,7 @@ function R.Note(i, parent, text, o, width)
     return n, h
 end
 
--- A pop-up hint above the quests: "Quest fertig – klicken zum Abgeben" for an auto-complete
--- quest, "Quest entdeckt" for an offered one. A small plate with the amber edge of an open action
--- (like "ready to turn in"); the click is in Clicks.lua.
+-- Pop-up hint above the quests; the click is in Clicks.lua.
 R.popups = {}
 local function popupEnter(self) self.plate:SetFill(Theme.grad.lift3) end
 local function popupLeave(self) self.plate:SetFill(Theme.grad.lift2) end

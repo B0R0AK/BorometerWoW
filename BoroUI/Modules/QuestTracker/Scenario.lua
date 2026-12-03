@@ -1,23 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- BoroUI's own scenario block (setting "Eigener Block für Szenario, Tiefe und Mythisch+", off by
--- default). Rule, one for all scenarios (Mode.InScenario: inside an instance or a delve):
---   * Blizzard's tracker shows there while "Blizzards Tracker in Szenarien behalten" is on and the
---     own block is off (the default, Mode.Wanted);
---   * BoroUI's block shows wherever BoroUI's tracker shows in a scenario and Blizzard's would not
---     show it: with the own block on (Blizzard's tracker is then hidden there too), or with
---     "behalten" off while BoroUI hides Blizzard's tracker. With Blizzard's tracker not hidden at
---     all (hideBlizzard off) only the own block's switch brings it, so nothing shows twice.
--- The block: the scenario's name as the head of the first section (above the pop-up hints) with
--- "Stufe x/y", one entry with the stage's title and its criteria as objectives (count and track,
--- weighted progress such as "Feindliche Streitkräfte" as percent); in Mythic+ the panel of
--- Keystone.lua stands above it and the section has no head of its own.
---
--- Secret values: criteria may be secret during a run or a boss fight. Nothing is compared or
--- computed with them; counts and percents go to the counter's text as they are
--- (string.format keeps them secret), a secret description becomes "Szenarioziel", a secret "completed"
--- counts as open.
+-- BoroUI's own scenario block (off by default): stage title with its criteria. Secret criteria are
+-- never compared or computed, only passed to texts.
 local D = ns.QuestTrackerData
 local X = ns.QuestTrackerExtras
 
@@ -79,11 +64,10 @@ local function fill(q)
     return X.Done(q)
 end
 
--- The kind: no click, no menu (the stage has no page to open).
+-- No click, no menu.
 X.Kind("scenario", { refresh = fill })
 
--- The scenario's entry for the first section, nil when the block is not wanted or there is none.
--- It has a pool slot of its own (-1), outside the slots of the list.
+-- The scenario's entry (pool slot -1), or nil.
 function D.Scenario(o)
     if not D.ScenarioWanted(o) then return nil end
     local info = C_ScenarioInfo and C_ScenarioInfo.GetScenarioInfo and C_ScenarioInfo.GetScenarioInfo()

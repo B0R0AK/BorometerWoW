@@ -1,19 +1,8 @@
 local _, ns = ...
 
--- What the map extras know about a map, kept per mapID for the session (review 02.12.2026):
---   * neighbour zones from the real zone shapes: a grid over the zone (and a margin around it)
---     asks the continent which zone lies at each point (C_Map.GetMapInfoAtPosition); where a cell
---     of this zone touches a cell of another zone, that is a shared border. Per neighbour the
---     border point nearest the middle of its border carries the sign; neighbours with only a touch
---     (fewer than 3 border cells) are left out. (The zone rectangles were far too coarse, tested
---     30.11.2026: Dun Morogh and Duskwood showed up beside the Riverglades.)
---     That is about 2000 lookups. The first opening of a zone froze for them, so the map asks in
---     slices now (D.NeighborsAsync: a few grid rows per frame through C_Timer.After, no OnUpdate)
---     and every later opening reads the kept result,
---   * dungeon and raid entrances from Blizzard's journal data, the zone's own list, else the
---     continent's list cut to this zone, each marked raid or dungeon. Static data: read once per
---     map,
---   * the maps the zone's own map links lead to (C_Map.GetMapLinksForMap; 02.12.2026).
+-- Map data kept per mapID for the session: neighbour zones (a grid of C_Map.GetMapInfoAtPosition
+-- lookups, asked in slices over several frames), dungeon and raid entrances from the journal, and
+-- the map's own links.
 local D = {}
 ns.MapData = D
 
@@ -30,7 +19,7 @@ local function zoneAt(parent, x, y)
     if info and info.mapType == zoneType() then return info.mapID, info.name end
 end
 
--- The grid of a zone, or nil where there is nothing to ask (no zone, no continent).
+-- The grid of a zone, or nil where there is nothing to ask.
 local function prepare(mapID)
     if not (C_Map and C_Map.GetMapInfo and C_Map.GetMapInfoAtPosition and C_Map.GetMapRectOnMap) then return end
     local info = C_Map.GetMapInfo(mapID)
@@ -98,7 +87,7 @@ end
 local neighbors = {}   -- mapID -> list, kept for the session
 local EMPTY = {}
 
--- At once (tests, /boro map): the whole grid in one go, kept afterwards.
+-- The whole grid at once (tests, /boro map).
 function D.Neighbors(mapID)
     if neighbors[mapID] then return neighbors[mapID] end
     local c = prepare(mapID)
@@ -110,12 +99,8 @@ end
 
 function D.HasNeighbors(mapID) return neighbors[mapID] ~= nil end
 
--- In slices: done(list) at once when the map is known, else after the last slice. One job runs at
--- a time; asking for another map parks the running one (its rows are kept, see `parked`), and
--- `wanted()` false (the map was closed or shows another zone) stops it without another lookup.
--- A job that was dropped half way keeps its rows (performance review 03.12.2026: clicking through
--- the maps paid for the same rows again and again); the next request for that map goes on where it
--- stopped. One grid per map at most, and it is let go when the map is finished.
+-- In slices: done(list) at once when known, else after the last slice. One job at a time; a parked
+-- or dropped job keeps its rows and goes on later; `wanted()` false stops it.
 local job
 local parked = {}
 local function park(c)
@@ -152,15 +137,13 @@ function D.NeighborsAsync(mapID, done, wanted)
     local running = job ~= nil
     park(job)
     job = c
-    -- A running job's timer picks the new job up; else the first slice runs on the next frame.
+    -- A running job's timer picks the new job up; else start on the next frame.
     if not running then C_Timer.After(0, step) end
     return false
 end
 D.Pending = function() return job and job.mapID end   -- tests
 
--- Raid or dungeon: Blizzard's own pin asks the journal (DungeonEntranceDataProvider.lua,
--- OnAcquired: select(12, EJ_GetInstanceInfo(journalInstanceID))); the atlas of the entry ("Raid"
--- or "Dungeon") says the same where the journal's function is missing.
+-- Raid or dungeon, from the journal or the entry's atlas.
 local function isRaid(e)
     if type(e.atlasName) == "string" and e.atlasName:lower():find("raid", 1, true) then return true end
     local ej = rawget(_G, "EJ_GetInstanceInfo")
@@ -203,10 +186,7 @@ function D.Entrances(mapID)
     return out
 end
 
--- The map's own links to other maps (C_Map.GetMapLinksForMap, MapLinkInfo: position, name,
--- atlasName, linkedUiMapID). Blizzard draws them itself (MapLinkDataProvider, added to the world
--- map in Retail and Forever); BoroUI only reads which maps they lead to, so a neighbour that
--- already has Blizzard's link gets no second sign. Set of linkedUiMapID -> true, kept per map.
+-- The maps the map's own links lead to (set of linkedUiMapID), kept per map.
 local links = {}
 function D.Links(mapID)
     if links[mapID] then return links[mapID] end
@@ -222,7 +202,7 @@ function D.Links(mapID)
     return out
 end
 
--- Tests: forget what is kept (of one map, or of all).
+-- Tests: forget what is kept.
 function D.Forget(mapID)
     if mapID then
         neighbors[mapID], entrances[mapID], links[mapID] = nil, nil, nil

@@ -1,9 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- The rows of Blizzard's own meter settings on the meter page (BlizzLayout.lua holds the data and
--- the one way to write). The rows always show what Blizzard's active layout holds; while locked
--- (switch off, combat, Edit Mode open, a preset) they are dimmed and a change does nothing.
+-- Rows for Blizzard's own meter settings on the meter page; dimmed and inert while locked.
 local LO = {}
 ns.MeterLayoutOptions = LO
 local BL = ns.MeterLayout
@@ -13,11 +11,10 @@ local LOCKED_ALPHA = 0.45
 local function px(v) return ("%d\194\160px"):format(v) end
 local function pct(v) return ("%d\194\160%%"):format(v) end
 
--- `bl`: a function that gives the layout to show (Core/EditLayout.lua): the meter's, or the one
--- of the swing timer bar chosen on its page.
+-- `bl`: a function giving the layout to show.
 local function meter() return BL end
 
--- A control follows the lock with its alpha.
+-- Dims a control while locked.
 local function dim(control, bl)
     local refresh = control.Refresh
     function control:Refresh(...)
@@ -27,7 +24,7 @@ local function dim(control, bl)
     return control
 end
 
--- A line that says which layout is shown and why it is locked.
+-- Status line: which layout, why locked.
 local function status(s, bl)
     bl = bl or meter
     local fs = s.note(" ")  -- the text is set by Refresh (already translated)
@@ -38,7 +35,7 @@ local function status(s, bl)
 end
 LO.Status = status
 
--- The rows of one area of a layout's settings; `into` takes the controls by key.
+-- Rows of one area of a layout; `into` takes the controls by key.
 function LO.Rows(s, f, bl, area, into)
     local UI = ns.UI
     for _, d in ipairs(bl().SETTINGS) do
@@ -47,8 +44,7 @@ function LO.Rows(s, f, bl, area, into)
             local function set(v) bl().Set(key, v) end
             local control
             if d.kind == "slider" then
-                -- The stepper counts in multiples of its step; Blizzard's slider counts from its
-                -- minimum (the swing timer's width: 213, 223, ...). `off` keeps BoroUI on that grid.
+                -- `off` keeps the stepper on Blizzard's grid, which counts from its minimum.
                 local off = d.min % d.step
                 local fmt = d.unit == "pct" and pct or px
                 control = s.row(bl().Label(d), dim(UI.Stepper(f, function() return (bl().Value(key) or d.min) - off end,
@@ -69,7 +65,7 @@ function LO.Rows(s, f, bl, area, into)
     end
 end
 
--- The card of one area ("window" or "rows") with Blizzard's settings of that part.
+-- Card of one area ("window" or "rows").
 function LO.Card(s, f, area)
     if area == "window" then
         s.section("Blizzards Fenster-Einstellungen", "Aus Blizzards Edit-Mode-Layout: Größe, Transparenz, Stil, Sichtbarkeit")
@@ -81,7 +77,7 @@ function LO.Card(s, f, area)
     LO.Rows(s, f, meter, area, f.blizz)
 end
 
--- "Allgemein": where the settings stand, the switch, the active layout, a layout of one's own.
+-- "Allgemein": switch, active layout, own layout.
 function LO.General(s, f)
     s.note("Blizzards eigene Einstellungen des Meters (Größe, Balkenhöhe, Abstand, Zahlen, Transparenz, Textgröße, "
         .. "Sichtbarkeit, Spec-Symbol, Klassenfarbe) stehen unter „Fenster“ und „Zeilen“. BoroUI zeigt dort immer, was "

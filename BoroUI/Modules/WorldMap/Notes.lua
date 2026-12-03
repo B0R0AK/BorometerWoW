@@ -1,23 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Own notes on the world map (Paket 1, 02.12.2026): a small symbol in the look of the map signs
--- with the note's text in its tooltip. Set without a right click: the button "Notiz hier" at the
--- map and /boro note <Text> at the player's place, Alt+click on the map at the pointer.
--- Where they are kept: BorometerDB.mapNotes, for the whole account and not per profile. A note is
--- about the world (a vendor, a cave), not about how the interface looks: every character sees
--- the same map, and switching, copying or resetting a profile must not lose or double them.
---   BorometerDB.mapNotes[mapID] = { { x = 0-1, y = 0-1, text = "…", at = <time> }, … }
--- Additive: a new key beside the profiles, no migration.
--- Own points (02.12.2026, Points.lua) are notes with a kind: kind = "dungeon" | "raid" |
--- "crossing", a crossing with target = the mapID it leads to. They share this list, the menu and
--- the page's list; this file draws only the notes without a kind.
--- How they hang on the map: like the signs (MapExtras.lua), buttons from a pool on BoroUI's
--- overlay, each on its 1 px anchor in BoroUI's mirror frame inside the canvas. No pin, no data
--- provider, no hook, nothing written into the map's tables.
--- Alt+click: the client's event GLOBAL_MOUSE_DOWN (registered only while the map is open) with
--- Alt held and the pointer over the map, its place from Coords.Cursor (BoroUI's own frame). The
--- click still reaches Blizzard's map as an ordinary left click (it has no meaning for Alt).
+-- Own notes on the world map, kept for the account in BorometerDB.mapNotes[mapID] = { { x, y, text,
+-- at, kind, target } }. Drawn like the signs (no pin, no hook). Alt+click on the map sets one.
 local M = ns:GetModule("MapExtras")
 local Theme = ns.Theme
 local C = Theme.color
@@ -57,7 +42,7 @@ function N.List(mapID) return store()[mapID] or NONE end
 
 N.KINDS = { dungeon = true, raid = true, crossing = true }
 
--- kind and target only for own points (Points.lua); anything else is a plain note.
+-- kind and target only for own points (Points.lua).
 function N.Add(mapID, x, y, text, kind, target)
     if type(mapID) ~= "number" or type(x) ~= "number" or type(y) ~= "number" then return end
     if x < 0 or x > 1 or y < 0 or y > 1 then return end
@@ -94,7 +79,7 @@ function N.Remove(mapID, note)
     return false
 end
 
--- Every note with its map, by map name and place (the list on the settings page).
+-- Every note with its map, sorted for the settings page.
 function N.All()
     local out = {}
     for mapID, list in pairs(store()) do
@@ -111,8 +96,7 @@ function N.All()
     return out
 end
 
--- A note where the player stands. Returns the note and its map, or nil where the client knows
--- no place (instances).
+-- Adds a note where the player stands; returns the note and its map, or nil.
 function N.AddHere(text, onMap, kind, target)
     local mapID = onMap or (C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))
     local x, y
@@ -122,7 +106,7 @@ function N.AddHere(text, onMap, kind, target)
 end
 
 function N.Command(text)
-    -- /boro note dungeon|raid|pass <Name>, /boro note export: own points (Points.lua).
+    -- Own points have their own commands (Points.lua).
     if ns.MapPoints and ns.MapPoints.Command(text) then return end
     local note, mapID = N.AddHere(text)
     if not note then
@@ -202,7 +186,7 @@ N.Adder = function(canvas)   -- tests
     return o and adders[o]
 end
 
--- Alt+click on the map: only while the map is open.
+-- Alt+click: only while the map is open.
 local listening = false
 local function onMouseDown(_, _, button)
     if ns.MapNotesUI then ns.MapNotesUI.ClickedElsewhere() end
@@ -211,7 +195,7 @@ local function onMouseDown(_, _, button)
     if not (o.notes and o.noteAltClick) then return end
     local map, _, mapID = M.ShownMap()
     if not map then return end
-    -- Only a click on the map itself: not on a pin, a button or one of BoroUI's own symbols.
+    -- Only a click on the map itself.
     if type(GetMouseFoci) == "function" then
         local focus = GetMouseFoci()
         focus = type(focus) == "table" and focus[1]
@@ -258,7 +242,7 @@ function N.Refresh()
             shown[note] = b
         end
     end
-    -- The button beside the coordinate line, or alone at the lower edge.
+    -- The button beside the coordinate line.
     local add = adder(o)
     local bar = M.Coords.Bar(canvas)
     add:ClearAllPoints()

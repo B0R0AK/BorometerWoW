@@ -1,31 +1,21 @@
 local _, ns = ...
 local L = ns.L
 
--- "Details-Look" for Blizzard's damage meter (wish 02.12.2026: "Solltest du für den Blizzard DMG
--- Meter so einen Skin hinbekommen, dann mach es"): the meter settings that come closest to the
--- BoroUI standard for Details, the owner's own Details window in the profile template
--- (Skins/DetailsProfileData.lua). Read from that template, never written twice: row height and
--- spacing, symbols off, clear ground, no border, fonts, sizes, fill share and lane of the rows, the
--- title's size and the head's opacity. What Details has and the meter has not (an outline, a sheen,
--- a colour edge, the own-row mark) is switched off.
--- These values are the meter's defaults for new profiles (Entries.lua registers them) and a
--- template the player takes on a click (Apply). Stored settings are never changed without it.
--- Row height and spacing are Blizzard's (Edit Mode); Apply writes them only where BoroUI may write
--- Blizzard's layout (the switch on the page "Allgemein", BlizzLayout.lua), else it says so.
+-- "Details look" for Blizzard's meter: meter settings read from the Details profile template;
+-- defaults of new profiles and a template applied on click.
 local Look = {}
 ns.MeterDetailsLook = Look
 
 local function round2(v) return math.floor(v * 100 + 0.5) / 100 end
 
--- The face key of the meter's font pickers (Look:FontPath) for a font file of the template.
+-- Font picker key for a font file of the template.
 local function faceKey(file)
     local T = ns.Theme
     if file == T.display then return "display" end
     return "body"
 end
 
--- The meter settings of the Details look, a fresh table: `meter` (keys of the section "meter"),
--- `blizz` (Blizzard's Edit Mode values: barHeight, padding).
+-- The look's settings, a fresh table: `meter` (section "meter") and `blizz` (barHeight, padding).
 function Look.Values()
     local data = ns.DetailsProfileData
     local w = type(data) == "table" and type(data.instances) == "table" and data.instances[1]
@@ -55,7 +45,7 @@ function Look.Values()
                 name = { point = "LEFT", x = x(name), y = 0 }, value = { point = "RIGHT", x = x(last), y = 0 },
                 iconSet = "spec", nameMode = "full" },
             header = "dark", headerAlpha = round2(head), headLine = "none", sessionPill = false,
-            -- "BoroUI Anton": the name Skins/Details.lua gives Anton in LibSharedMedia.
+            -- "BoroUI Anton" is Anton's name in LibSharedMedia.
             titleFont = (type(w.attribute_text) == "table" and w.attribute_text.text_face == "BoroUI Anton") and "display" or "body",
             titleSize = type(w.attribute_text) == "table" and w.attribute_text.text_size or 13,
             chrome = "flat", cardAlpha = w.bg_alpha or 0, windowBg = "comb", border = w.fullborder_shown == true,
@@ -67,10 +57,8 @@ function Look.Values()
     }
 end
 
--- Defaults of the section "meter" with the Details look laid over (Entries.lua). The text edge goes
--- in through the old switch `outline` (a string there names an outline): every stored profile
--- already holds `outline = true`, while `textEdge` is unset in most of them, and a new default
--- there would change their look without a click.
+-- Meter defaults with the look laid over. The text edge goes in through the old switch `outline`,
+-- so stored profiles keep their look.
 function Look.Defaults(base)
     local v = Look.Values()
     if not v then return base end
@@ -81,9 +69,8 @@ function Look.Defaults(base)
     return base
 end
 
--- The click (options page, row designer): the player's meter takes the Details look. Blizzard's
--- row height and spacing follow where BoroUI may write Blizzard's layout. Returns true when those
--- were written too, else false and the reason (BlizzLayout's lock).
+-- Applies the look on click; returns true when Blizzard's row height and spacing were written too,
+-- else false and the reason.
 function Look.Apply()
     local v = Look.Values()
     if not v then return false, "none" end

@@ -1,17 +1,7 @@
 local _, ns = ...
 
--- Scrolling BoroUI's quest tracker with the mouse wheel (wish 02.12.2026: "Warum kann ich den
--- Tracker nicht scrollen?"). The card keeps its highest height and its head band; below it the
--- list moves by whole items (a section head or an entry), so the pooled rows, the section heads
--- and the fixed top edge stay as they are and no row is cut. Pop-up hints and the head stay put.
--- That there is more shows only a narrow thumb at the right edge (Theme.color.thumb, as in the
--- settings window) - no "+N weitere" lines (wish: "Die Hinweiszeilen können weg"). With the
--- setting "Mit dem Mausrad scrollen" off the list is cut at the highest height without any sign.
---
--- The offset lasts for the session, is clamped when the list gets shorter and does not jump back on
--- updates. The wheel is taken only while there is something to scroll (otherwise the camera zooms)
--- and never while the layout is frozen in combat (a quest item button shows: the secure buttons
--- cannot follow, Items.lua); out of combat the buttons move with their rows and hide with them.
+-- Mouse wheel scrolling of the tracker by whole items, with a thumb at the right edge. Never while
+-- the layout is frozen in combat.
 local Scroll = {}
 ns.QuestTrackerScroll = Scroll
 local Theme = ns.Theme
@@ -54,13 +44,12 @@ local function setWheel(on)
 end
 function Scroll.WheelOn() return wheelOn end
 
--- A layout starts: nothing counted yet.
+-- A layout starts.
 function Scroll.Begin()
     Scroll.items, Scroll.below = 0, 0
 end
 
--- The next item of the list: "skip" (above the visible part), "below" (past the highest height:
--- everything after it is below too) or "draw".
+-- The next item: "skip", "below" or "draw".
 function Scroll.Next(full)
     local n = Scroll.items + 1
     Scroll.items = n
@@ -72,20 +61,18 @@ function Scroll.Next(full)
     return "draw"
 end
 
--- The frozen layout in combat: no scrolling.
+-- Frozen layout: no scrolling.
 function Scroll.Freeze() if frame then setWheel(false) end end
 
--- A layout ended. o: the settings, height: the tracker's height, open: rows are shown. Returns true
--- when the offset was clamped (the list got shorter) and the layout has to run again.
+-- A layout ended; returns true when the offset was clamped and the layout has to run again.
 function Scroll.Finish(o, height, open)
     local items = Scroll.items
-    -- Folded, nothing is counted: the offset waits for the list to open again.
+    -- Folded: the offset waits.
     if open and Scroll.offset > 0 and (Scroll.offset >= items or o.wheelScroll == false) then
         Scroll.offset = o.wheelScroll == false and 0 or math.max(0, items - 1)
         return true
     end
-    -- Nothing below but scrolled: try one item further up (the list got shorter or the last item
-    -- was reached with room to spare); if that cuts the end again, back by one and hold there.
+    -- Nothing below but scrolled: try one item further up, back by one if that cuts the end.
     if open and Scroll.trying then
         Scroll.trying = false
         if Scroll.below > 0 then
@@ -93,8 +80,7 @@ function Scroll.Finish(o, height, open)
             return true
         end
     end
-    -- Held at the end: the try is not repeated until the list, the height, the limit or the offset changes
-    -- (it ran on every layout before, three layouts for each quest event).
+    -- Held at the end: no new try until list, height, limit or offset change.
     if Scroll.hold then
         if not open then
             Scroll.hold, Scroll.heldItems = false, nil
@@ -116,7 +102,7 @@ function Scroll.Finish(o, height, open)
         thumb:Hide()
         return false
     end
-    -- The thumb: its length is the visible share of the items, its place the share above.
+    -- Thumb: length and place by the visible share.
     local head = ns.QuestTrackerCard.HEAD
     local track = math.max(1, height - head - 6)
     local visible = math.max(1, items - Scroll.offset - Scroll.below)

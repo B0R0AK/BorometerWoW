@@ -1,15 +1,7 @@
 local _, ns = ...
 
--- Visibility of the damage meter and a head that shows on mouse over (wish 30.11.2026).
--- Blizzard's own meter settings (bar height, spacing, numbers, spec icon, Edit Mode visibility)
--- are Edit Mode settings: Borometer does not write them, since Blizzard's meter code would then
--- run on addon values and fail on secret numbers in combat. What Borometer controls here is
--- alpha only:
---   * the whole meter on Borometer's holder (Holder_meter; our frame, no taint): always, only in
---     combat, only in a group or an instance, or dimmed out of combat; the mouse over it shows it
---     fully;
---   * the head of each window (type, session, settings, minimise): always or on mouse over.
--- A light poll (0.25 s) runs only while one of these is not "always".
+-- Visibility of the meter and its heads, by alpha only (Blizzard's settings are not written). A
+-- 0.25 s poll runs only while needed.
 local M = ns:NewModule("MeterVisibility")
 ns.MeterVisibility = M
 
@@ -35,8 +27,7 @@ local function headAlpha(win, a)
     end
 end
 
--- What the poll set last: the head's alpha per window and the regions it reached (a window
--- skinned again gets new regions and is written again).
+-- What the poll set last, per window.
 local WINDOWS = { "DamageMeterSessionWindow1", "DamageMeterSessionWindow2", "DamageMeterSessionWindow3" }
 local headSet = setmetatable({}, { __mode = "k" })
 local headFor = setmetatable({}, { __mode = "k" })
@@ -45,7 +36,7 @@ local function step(force)
     local o = cfg()
     local h = holder()
     if not ns.Skin.IsWidget(h) then return end
-    -- The frame's own IsMouseOver: the global MouseIsOver is gone in 12.x (tested 01.12.2026).
+    -- The frame's own IsMouseOver; the global MouseIsOver is gone in 12.x.
     local over = h:IsMouseOver(6, -6, -6, 6)
     local combat = InCombatLockdown() or (UnitAffectingCombat and UnitAffectingCombat("player"))
     local alpha = 1

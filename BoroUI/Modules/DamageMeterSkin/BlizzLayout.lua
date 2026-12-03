@@ -1,18 +1,10 @@
 local _, ns = ...
 
--- Blizzard's own settings of the damage meter (the twelve of Enum.EditModeDamageMeterSetting that
--- stand in Edit Mode's dialog) on BoroUI's meter page: read always, written only behind a switch.
--- The reading, the one way to write (C_EditMode.GetLayouts / SaveLayouts), the locks and the hard
--- limit (this never touches the meter frame, its windows or EditModeManagerFrame) are the shared
--- building block Core/EditLayout.lua; here stand only the meter's settings.
---
--- The meter is one system without systemIndex; its windows are per-character data of the meter
--- (DamageMeterPerCharacterSettings), not systems. So there is nothing to pick.
+-- Blizzard's own damage meter settings (Edit Mode) for BoroUI's meter page; reading and writing go
+-- through Core/EditLayout.lua.
 
--- key, name in Enum.EditModeDamageMeterSetting, its value there (fallback), area of the page,
--- label: suffix of HUD_EDIT_MODE_SETTING_DAMAGE_METER_* and the German text used without it.
--- Sliders: min, max, step and conversion as in EditModeSettingDisplayInfo.lua. Choices in
--- Blizzard's order: { stored value, suffix, German }.
+-- Per setting: key, enum name, fallback value, page area, label; sliders with min, max, step;
+-- choices in Blizzard's order.
 local SETTINGS = {
     { key = "width", enum = "FrameWidth", id = 3, area = "window", kind = "slider", global = "FRAME_WIDTH",
         de = "Breite", min = 200, max = 600, step = 1, conv = "diff", unit = "px" },
@@ -41,8 +33,7 @@ local SETTINGS = {
     { key = "classColor", enum = "ShowClassColor", id = 9, area = "rows", kind = "check", global = "SHOW_CLASS_COLOR",
         de = "Klassenfarbe zeigen" },
 }
--- Raw values of Blizzard's presets (EditModePresetLayouts.lua; Modern and Classic share the
--- entry), used only when the preset tables cannot be read.
+-- Raw preset values, used only when the preset tables cannot be read.
 local PRESET_RAW = { width = 200, height = 20, transparency = 50, background = 50, style = 0, visibility = 0,
     barHeight = 1, padding = 2, textSize = 5, numbers = 1, specIcon = 1, classColor = 1 }
 

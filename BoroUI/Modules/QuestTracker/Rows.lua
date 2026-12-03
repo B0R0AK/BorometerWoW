@@ -1,19 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Rows of BoroUI's quest tracker (redesign 02.12.2026, wish "Quest Tracker redesign": the old
--- tracker was cramped, titles gold or orange, objectives small and grey). One quest is one pooled
--- Button that owns everything drawn for it (level plate, title, objective lines, their counters
--- and tracks), so its hover wash lies under its own text. Rank order (DESIGN.md, Borometer):
---   title    in bright ink (gold only for the quest the arrow follows: selection carries gold),
---   objective indented, quiet ink (inkSoft), finished ones dimmed with a check,
---   counter  "3/8" on the right in a fixed column (Anton, numbers), taken out of the text,
---   track    a thin trace under the objective on a lane that shows where 100 % lies
---            ("Regel von der Spur": a quantity bar never lies under text).
--- States: a 3 px edge on the left (Zustandskanten-Regel) in gold for the selected quest, in amber
--- for "ready to turn in" (an open action); the hover lifts the row with a wash. Fixed line heights
--- per density; quests are further apart than objectives. Section heads (ash capitals with a
--- hairline, like the group heads of the former menu) and the quiet note lines are in Heads.lua.
+-- Rows of the quest tracker: one pooled Button per quest with level plate, title, objective lines,
+-- counters and tracks; a state edge for selection and "ready to turn in".
 local R = {}
 ns.QuestTrackerRows = R
 local Theme = ns.Theme
@@ -26,20 +15,14 @@ R.COUNT_GAP = 8   -- air between an objective's text and its counter
 R.MARK = 12       -- the column of the check before an objective
 R.ITEM = 22       -- quest item button (placed by the module)
 
--- Density (setting "Dichte"): extra height per title and objective line, the gap between quests
--- and the track. Line height = font size + extra, so rows keep a fixed rhythm.
+-- Density: extra height per line, gap between quests, track height.
 R.DENSITY = {
     airy = { title = 8, line = 6, questGap = 10, top = 5, spur = 3, spurGap = 2, head = 12 },
     compact = { title = 4, line = 3, questGap = 4, top = 3, spur = 2, spurGap = 1, head = 8 },
 }
 function R.Density(o) return R.DENSITY[o.density] or R.DENSITY.airy end
 
--- Font and outline of a text (settings "Schrift" and "Kontur", 02.12.2026): fontKey a key of
--- Look:TextFontChoices, edgeKey a key of Look.OUTLINE_LIST; nil or "all" ("Wie alle") leaves the
--- text's own face `base` and the look's outline. One way for all texts: Theme:ApplyOutline.
--- The tracker lays out all its rows again on every quest event; a text whose face, size, outline
--- and the look's outline are the same as last time is left alone (SetFont re-flows the text). The
--- tracker's texts get their font only here, so the memory is exact.
+-- Sets font and outline of a text, only when they changed (SetFont re-flows the text).
 local fontOf = setmetatable({}, { __mode = "k" })
 function R.Font(fs, base, size, fontKey, edgeKey)
     local file = fontKey and fontKey ~= "all" and ns.Look:FontPath(fontKey) or base
@@ -60,7 +43,7 @@ end
 R.rows, R.heads = {}, {}
 R.NONE = {}  -- the quests of a folded section
 
--- Rest look of a row: the selected quest keeps a soft wash, the others none.
+-- Rest look of a row.
 local function rest(r)
     if r.selected then
         local c = C.tintSoft
@@ -83,7 +66,7 @@ function R.Row(i, parent)
         r.wash:SetTexture(Theme.bar)
         r.wash:SetAllPoints()
         r.wash:Hide()
-        -- The state edge (3 px, left): selection or "ready to turn in".
+        -- State edge.
         r.edge = r:CreateTexture(nil, "BORDER")
         r.edge:SetTexture(Theme.bar)
         r.edge:SetWidth(3)
@@ -103,11 +86,11 @@ function R.Row(i, parent)
         r.title = Theme:Text(r, nil, C.text, "labelBold")
         r.title:SetJustifyH("LEFT")
         r.title:SetJustifyV("TOP")
-        -- Folded: a quiet "+" where the objectives would start.
+        -- Folded mark.
         r.fold = Theme:Text(r, nil, C.dimmer, "labelBold")
         r.fold:SetText("+")
         r.fold:SetJustifyH("RIGHT")
-        -- A quiet note right of the title (time left of a world quest, distance).
+        -- Note right of the title.
         r.note = Theme:Text(r, nil, C.dim, "label")
         r.note:SetJustifyH("RIGHT")
         r.objs = {}
@@ -119,7 +102,7 @@ function R.Row(i, parent)
     return r
 end
 
--- One objective line of a row: check mark, text, counter on the right, track under the text.
+-- One objective line: mark, text, counter, track.
 local hideObjective
 local function objective(r, i)
     local l = r.objs[i]
@@ -147,7 +130,7 @@ function hideObjective(l)
     l.mark:Hide(); l.text:Hide(); l.count:Hide(); l.lane:Hide(); l.spur:Hide()
 end
 
--- "3/8 Boars slain" or "Boars slain: 3/8": the counter goes to its column, the rest stays.
+-- Splits "3/8" off the objective text.
 local function splitCount(text)
     local a, b, rest = text:match("^(%d+)%s*/%s*(%d+)%s+(.+)$")
     if a then return rest, a .. "/" .. b end
@@ -159,10 +142,10 @@ R.SplitCount = splitCount
 
 local function num(v) return type(v) == "number" and ns.IsPlain(v) and v or nil end
 
--- Height of a text after SetText: one line at the given size when the client says nothing.
+-- Height of a text after SetText.
 local function textHeight(fs, size, wrap)
     if not wrap then return size end
-    -- A text the client keeps secret (scenario criteria in a run) has a secret height.
+    -- A secret text has a secret height.
     local h = fs:GetStringHeight()
     return math.max(size, type(h) == "number" and ns.IsPlain(h) and h or size)
 end
@@ -170,7 +153,7 @@ end
 local P = { n = 0, y = 0 }
 local EMPTY = {}
 
--- One objective line at the paint state P (no closure per quest: layouts follow every quest event).
+-- Draws one objective line at the paint state P.
 local function line(markText, markInk, text, textInk, bold, count, countInk, have, need)
     local r, d, w, pad, lSize, wrap, ox = P.r, P.d, P.w, R.PAD, P.lSize, P.wrap, P.ox
     P.n = P.n + 1
@@ -185,8 +168,7 @@ local function line(markText, markInk, text, textInk, bold, count, countInk, hav
     l.mark:SetPoint("TOPLEFT", r, "TOPLEFT", ox, top)
     l.mark:Show()
     local tx = ox + R.MARK
-    -- The counter first: its column is only as wide as its text (fix 02.12.2026: a fixed column of
-    -- 44 px left a narrow tracker an objective column of a few words, "Intact / Makrura / Eye").
+    -- The counter first: its column is as wide as its text.
     local cw = 0
     if count then
         R.Font(l.count, Theme.display, lSize, P.font, P.edge)
@@ -211,21 +193,20 @@ local function line(markText, markInk, text, textInk, bold, count, countInk, hav
     l.text:SetText(text)
     l.text:Show()
     y = y - (textHeight(l.text, lSize, wrap) + d.line)
-    -- The track: a thin trace under the text on a lane as wide as the text column.
+    -- Track under the text.
     if have and need then
         local lane, spur = l.lane, l.spur
         lane:ClearAllPoints()
         lane:SetPoint("TOPLEFT", r, "TOPLEFT", tx, y + math.ceil(d.line / 2) - d.spurGap)
         lane:SetSize(tw, d.spur)
-        -- The lane is a dark well, not DESIGN.md's soft tint: over the brown card a 4.5 % gold tint
-        -- does not show where 100 % lies.
+        -- The lane is a dark well.
         local c = C.wellDeep
         lane:SetVertexColor(c[1], c[2], c[3], c[4])
         lane:Show()
         spur:ClearAllPoints()
         spur:SetPoint("TOPLEFT", lane, "TOPLEFT")
         spur:SetSize(math.max(1, tw * math.min(1, math.max(0, have / need))), d.spur)
-        -- A fill without a colour of its own is amber (DESIGN.md); gold for the selection.
+        -- Fill: amber, gold for the selection.
         local f = P.selected and C.gold or C.amber
         spur:SetVertexColor(f[1], f[2], f[3], 1)
         spur:Show()
@@ -234,12 +215,8 @@ local function line(markText, markInk, text, textInk, bold, count, countInk, hav
     P.y = y
 end
 
--- Paints quest `q` into row `r`. ctx: width (of the row), tracked (super-tracked quest id),
--- ready (turn-in), auto (handed in with a click), item (an item button stands beside the title),
--- objectives (list from the API). q.note: a quiet text right of the title. q.extra: an entry that
--- is no quest (achievement, recipe, scenario ...): no fold by the plate, no selection by the arrow;
--- its objectives may carry their counter (obj.count) and percent (obj.percent) themselves.
--- Returns the height of the row.
+-- Paints quest `q` into row `r` by ctx (width, tracked, ready, auto, item, objectives); returns the
+-- row's height.
 function R.Quest(r, q, o, ctx)
     local d = R.Density(o)
     local id, info = q.id, q.info
@@ -253,7 +230,7 @@ function R.Quest(r, q, o, ctx)
     r.sub, r.objList = q.sub, extra and q.objectives or nil
     for _, l in ipairs(r.objs) do hideObjective(l) end
 
-    -- State edge: gold for the selection, amber for "ready to turn in".
+    -- State edge colour.
     local edge = selected and C.gold or (ctx.ready and C.amber) or nil
     if edge then
         r.edge:SetVertexColor(edge[1], edge[2], edge[3], 1)
@@ -263,7 +240,7 @@ function R.Quest(r, q, o, ctx)
     end
     rest(r)
 
-    -- Title line: level plate, title (bright ink; gold when selected), fold mark.
+    -- Title line.
     local y = -d.top
     local level = num(info.level)
     local pad = R.PAD
@@ -322,13 +299,13 @@ function R.Quest(r, q, o, ctx)
     r.titleLine = tLine
     y = y - (textHeight(t, tSize, wrap) + d.title)
 
-    -- Objectives, indented under the title (not when folded).
+    -- Objectives (not when folded).
     if not folded then
         P.r, P.d, P.w, P.lSize, P.wrap, P.selected = r, d, w, o.lineSize, wrap, selected
         P.font, P.edge = o.lineFont, o.lineEdge
         P.ox, P.n, P.y = showPill and x or (x + 12), 0, y
         if ctx.ready then
-            -- An auto-complete quest is handed in with a click on the row (Clicks.lua).
+            -- An auto-complete quest is handed in with a click on the row.
             line("✓", C.lite, ctx.auto and L("Fertig – klicken zum Abgeben") or L("Bereit – beim Questgeber abgeben"),
                 C.lite, true)
         else
@@ -336,12 +313,11 @@ function R.Quest(r, q, o, ctx)
                 local text = obj.text
                 P.oi = oi
                 if obj.type == "progressbar" and not obj.finished then
-                    -- A progress bar objective (bonus objectives, world quests): its percent as the
-                    -- counter and the track.
+                    -- Progress bar objective: percent as counter and track.
                     local pct = obj.percent
                     if pct == nil and not extra then pct = ns.QuestTrackerData.Percent(id) end
                     if pct == nil and obj.count then
-                        -- A percent the client keeps secret: as it is in the counter, no track.
+                        -- A secret percent: shown as it is, no track.
                         line("•", C.dimmer, type(text) == "string" and text ~= "" and text or L("Fortschritt"), C.inkSoft,
                             false, obj.count, selected and C.gold or C.text)
                     elseif pct then
@@ -370,8 +346,7 @@ function R.Quest(r, q, o, ctx)
     return -y + d.top
 end
 
--- A new text for the note of a row that is already laid out (distance while walking). True when
--- the row needs a layout: the note came or went, so the title's width changes.
+-- Sets a row's note; true when the row needs a layout.
 function R.SetNote(r, text)
     if (text ~= nil) ~= r.note:IsShown() then return true end
     if text then r.note:SetText(text) end
