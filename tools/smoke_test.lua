@@ -22019,6 +22019,15 @@ test("waypoint ui: marker, sign as BoroUI card, BoroUI faces, options tinted; ho
             function m.icon.symbol:GetTexture() return 12345 end
             WP.Marker()
             assert(not b.glyph.shown and symFrame.alpha == 1, "an atlas again: Waypoint UI's symbol is back")
+            -- The client's number of an addon texture, learned from BoroUI's own probe.
+            WP.Known()[-8528] = { "wp-pin", { 1, 1, 1 } }
+            function m.icon.symbol:GetTexture() return -8528 end
+            WP.Marker()
+            assert(b.glyph.shown and b.glyph.texture:find("wp%-pin%.tga$") and symFrame.alpha == 0, "known number: own pin")
+            WP.Known()[-8528] = nil
+            function m.icon.symbol:GetTexture() return 12345 end
+            WP.Marker()
+            assert(not b.glyph.shown and symFrame.alpha == 1, "unknown number: Waypoint UI's symbol")
             m.icon.symbol.GetTexture = nil
             WP.Marker()
             assert(WP.Badge(m.real.ContextIcon) == b, "one plate however often it paints")

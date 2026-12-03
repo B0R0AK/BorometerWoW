@@ -115,13 +115,47 @@ local function glyphFor(path)
 end
 WP.GlyphFor = glyphFor  -- tests
 
+-- The client reports an addon's texture as a number of this session, not as a path. BoroUI
+-- loads Waypoint UI's files once on a texture of its own and remembers their numbers.
+local ROOT = "Interface\\AddOns\\WaypointUI\\Art\\Icons\\"
+local KINDS = { "", "Calling", "Campaign", "Important", "Legendary", "Meta", "Recurring", "Repeatable", "Weekly" }
+local ids
+local function known()
+    if ids then return ids end
+    ids = {}
+    local names = { "Navigation", "TomTomArrow", "MapPin", "Redirect", "VignetteElite" }
+    for _, state in ipairs({ "Available", "Incomplete", "Complete" }) do
+        for _, kind in ipairs(KINDS) do names[#names + 1] = state .. kind .. "Quest" end
+    end
+    local holder = CreateFrame("Frame")
+    holder:Hide()
+    local probe = holder:CreateTexture()
+    for _, name in ipairs(names) do
+        probe:SetTexture(ROOT .. name)
+        local id = probe:GetTexture()
+        if ns.IsPlain(id) and id ~= nil then
+            local file, col = glyphFor(ROOT .. name)
+            ids[id] = { file, col }
+        end
+    end
+    probe:SetTexture(nil)
+    return ids
+end
+local function glyphOf(v)
+    if not ns.IsPlain(v) or v == nil then return end
+    local file, col = glyphFor(v)
+    if file then return file, col end
+    local e = known()[v]
+    if e then return e[1], e[2] end
+end
+function WP.Known() return known() end  -- tests, /boro wpicon
+
 -- Shows BoroUI's symbol in place of Waypoint UI's, or gives its symbol back.
 local function glyph(icon, box, b)
     local tf = icon.ImageTexture
     local art = textureOf(tf)
     if not art or type(art.GetTexture) ~= "function" or type(tf.SetAlpha) ~= "function" then return end
-    local file, col = glyphFor(type(art.GetTextureFilePath) == "function" and art:GetTextureFilePath() or nil)
-    if not file then file, col = glyphFor(art:GetTexture()) end
+    local file, col = glyphOf(art:GetTexture())
     if not file then
         if b.glyphFile then
             b.glyphFile = nil
@@ -191,6 +225,12 @@ function WP.Report()
         { "navigator", usable(nav) and nav.ContextIcon } }
     local function show(v) return ns.IsPlain(v) and tostring(v) or "secret" end
     local function call(o, m) if type(o[m]) == "function" then return show(o[m](o)) end return "-" end
+    local n = 0
+    for id, e in pairs(known()) do
+        n = n + 1
+        if e[1] == "wp-nav" or e[1] == "wp-pin" then ns.Debug.Print(("wpicon known: %s = %s"):format(tostring(id), e[1])) end
+    end
+    ns.Debug.Print(("wpicon known files: %d"):format(n))
     for _, e in ipairs(list) do
         local icon = e[2]
         local art = usable(icon) and textureOf(icon.ImageTexture)
