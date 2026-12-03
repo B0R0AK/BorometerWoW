@@ -6,14 +6,12 @@ local L = ns.L
 -- Forever's client does not know itself (C_EncounterJournal.GetDungeonEntrancesForMap stays empty
 -- there, and the game has no data for paths between zones). The table of places is at the end of
 -- this file; it is used with its author's permission and belongs to this file (do not move it
--- into a file of its own). The symbols are BoroUI's own: a quiet round plate with the kind's sign
--- in BoroUI's ink.
---   dungeon, raid: the game's map atlases "Dungeon" / "Raid" without colour
---   crossing: a drawn chevron turned like the path; a click opens the zone it leads to
---   flight point: the game's atlas "TaxiNode_Neutral" without colour
---   boat, zeppelin, tram: a drawn boat (hull and sail); a click opens the destination
---   portal: a drawn diamond; a click opens the destination
---   spirit healer: a small drawn cross
+-- into a file of its own). The symbols are BoroUI's own drawings (Media/map-*.tga, white with
+-- alpha, made by tools/gen-map-icons.py): gate (dungeon), keep (raid), keep over two lines
+-- (dungeons and raids at one place), double arrow (crossing, turned like the path), wing (flight
+-- point), ship (boat, zeppelin, tram), ring with a swirl (portal), ankh (spirit healer). Each on
+-- a quiet round plate, in BoroUI's ink; under the pointer the sign glows and the ring lights up.
+-- A click on a crossing, a ship or a portal opens the zone it leads to.
 -- Switches: the page's switches (dungeons, raids, neighbours, travel, spirit healers). Flight
 -- points, boats and portals of the other faction are left out. While Leatrix Maps is loaded and
 -- shows a kind itself, BoroUI leaves that kind out (LeatrixRead.lua). A map with known crossings
@@ -30,11 +28,12 @@ ns.MapPlaces = P
 local ANCHORS = 800   -- after signs (1+), entrances (100+), notes (300+) and own points (600+)
 -- code -> kind, size of the mark, text of the kind
 local KINDS = {
-    d = { "dungeon", 20, "Dungeoneingang" }, r = { "raid", 20, "Raideingang" },
-    b = { "both", 20, "Dungeons und Raids" }, c = { "crossing", 20, "Gebietsübergang" },
-    f = { "flight", 16, "Flugpunkt" }, t = { "boat", 18, "Reiseverbindung" },
-    p = { "portal", 16, "Portal" }, s = { "spirit", 12, "Geistheiler" },
+    d = { "dungeon", 24, "Dungeoneingang", "dungeon" }, r = { "raid", 24, "Raideingang", "raid" },
+    b = { "both", 24, "Dungeons und Raids", "both" }, c = { "crossing", 22, "Gebietsübergang", "arrow" },
+    f = { "flight", 20, "Flugpunkt", "flight" }, t = { "boat", 22, "Reiseverbindung", "boat" },
+    p = { "portal", 20, "Portal", "portal" }, s = { "spirit", 16, "Geistheiler", "spirit" },
 }
+local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\map-"
 P.KINDS = KINDS
 
 local function cfg() return ns.Config:Get("worldmap") end
@@ -97,9 +96,8 @@ end
 
 local function paint(b, hover)
     b.plate:SetRing(hover and C.ctlEdgeHi or C.hairStrong)
-    local c = hover and C.inkHi or C.inkSoft
+    local c = hover and C.lite or C.text
     b.icon:SetVertexColor(c[1], c[2], c[3], 1)
-    for _, s in ipairs(b.strokes) do s:SetVertexColor(c[1], c[2], c[3], 1) end
 end
 
 local function tooltip(self)
@@ -135,15 +133,6 @@ local function mark(i, parent)
             keepRing = true })
         b.icon = b:CreateTexture(nil, "ARTWORK")
         b.icon:SetPoint("CENTER")
-        if b.icon.SetDesaturated then b.icon:SetDesaturated(true) end
-        b.strokes = {}
-        for n = 1, 4 do
-            local t = b:CreateTexture(nil, "OVERLAY")
-            t:SetTexture(Theme.bar)
-            if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) end
-            if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
-            b.strokes[n] = t
-        end
         b.label = Theme:Text(b, nil, C.inkSoft, "hint")
         b.label:SetPoint("TOP", b, "BOTTOM", 0, -1)
         b:SetScript("OnEnter", tooltip)
@@ -161,56 +150,19 @@ local function mark(i, parent)
     return b
 end
 
--- One stroke: length, middle (dx, dy from the mark's middle, y up) and turn in radians.
-local function stroke(b, n, len, dx, dy, turn)
-    local t = b.strokes[n]
-    t:SetSize(len, 1.6)
-    t:ClearAllPoints()
-    t:SetPoint("CENTER", b, "CENTER", dx, dy)
-    t:SetRotation(turn)
-    t:Show()
-end
-
--- A chevron ">" turned to `dir` (radians on the screen, 0 = right): strokes n and n + 1.
-local function chevron(b, n, size, dir, dx, dy)
-    local q, d = math.rad(45), size * 0.12
-    local s, c = math.sin(dir), math.cos(dir)
-    stroke(b, n, size * 0.36, (dx or 0) - d * s, (dy or 0) + d * c, dir - q)
-    stroke(b, n + 1, size * 0.36, (dx or 0) + d * s, (dy or 0) - d * c, dir + q)
-end
-
 local function dress(b, r)
     local kind = KINDS[r[1]]
     local size = kind[2]
     b:SetSize(size, size)
-    b.icon:Hide()
-    b.label:Hide()
-    for _, s in ipairs(b.strokes) do s:Hide() end
-    local k = r[1]
-    if k == "d" or k == "r" or k == "b" or k == "f" then
-        b.icon:SetSize(size - 6, size - 6)
-        b.icon:SetAtlas(k == "d" and "Dungeon" or k == "f" and "TaxiNode_Neutral" or "Raid")
-        b.icon:Show()
-        if k ~= "f" and cfg().entranceNames and r[4] then
-            b.label:SetText(r[4])
-            M.Ink(b.label, Theme.body, Theme.fs.xs, true)
-            b.label:Show()
-        end
-    elseif k == "c" then
-        -- The row's turn counts from "up" (0), BoroUI's chevron from the right.
-        chevron(b, 1, size, (r[6] or 0) + math.pi / 2)
-    elseif k == "t" then
-        -- A boat: the hull, and a sail above it.
-        stroke(b, 1, size * 0.5, 0, -size * 0.16, 0)
-        chevron(b, 2, size * 0.8, math.pi / 2, 0, size * 0.1)
-    elseif k == "p" then
-        -- A diamond: two chevrons back to back.
-        chevron(b, 1, size * 0.8, 0, size * 0.08, 0)
-        chevron(b, 3, size * 0.8, math.pi, -size * 0.08, 0)
-    else
-        -- A small cross.
-        stroke(b, 1, size * 0.5, 0, 0, 0)
-        stroke(b, 2, size * 0.5, 0, 0, math.pi / 2)
+    b.icon:SetSize(size - 8, size - 8)
+    b.icon:SetTexture(MEDIA .. kind[4] .. ".tga")
+    -- The arrow is drawn pointing up; the row's turn counts from "up" too.
+    b.icon:SetRotation(r[1] == "c" and (r[6] or 0) or 0)
+    local named = (r[1] == "d" or r[1] == "r" or r[1] == "b") and cfg().entranceNames and r[4]
+    b.label:SetShown(named and true or false)
+    if named then
+        b.label:SetText(r[4])
+        M.Ink(b.label, Theme.body, Theme.fs.xs, true)
     end
     paint(b, false)
 end
