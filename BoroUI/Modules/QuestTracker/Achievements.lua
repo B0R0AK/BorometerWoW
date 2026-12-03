@@ -1,13 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Section "Erfolge" of BoroUI's quest tracker: the tracked achievements
--- (C_ContentTracking.GetTrackedIDs(Enum.ContentTrackingType.Achievement)), read like Blizzard's
--- AchievementObjectiveTracker: earned ones are left out, the open criteria are the objectives
--- (at most five, then "+N weitere"), finished criteria are left out as there, a counter on the
--- right and the track under it as for quests. An achievement without criteria shows its
--- description. Click: the achievement in Blizzard's window; Shift+click with an open chat input:
--- its link; right click: a menu with "Nicht mehr verfolgen". Achievement data is not secret.
+-- Section "Erfolge": tracked achievements with their open criteria (at most five) as objectives.
+-- Click opens the achievement.
 local X = ns.QuestTrackerExtras
 
 local MAX = 5            -- Blizzard's MAX_CRITERIA_PER_ACHIEVEMENT
@@ -54,7 +49,7 @@ local function fill(q)
                 end
                 local count = X.Count(have, need)
                 if flags % 2 == PROGRESS_BAR then
-                    -- A progress bar criterion: the description with the client's quantity text.
+                    -- Progress bar criterion: description with the client's quantity text.
                     text = X.Text(description) or text
                     local qs = X.Text(qstring)
                     if qs and not qs:lower():find("moneyframe", 1, true) then count = (qs:gsub(" / ", "/")) end

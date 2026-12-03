@@ -1,20 +1,9 @@
 local _, ns = ...
 local L = ns.L
 
--- Coordinates at the world map (Paket 1, 02.12.2026): the player's and the pointer's place as one
--- quiet line at the lower edge of the map, on a pitch plate of BoroUI's overlay.
--- Read in Forever's Blizzard_WorldMap and Blizzard_MapCanvas (1.60.1):
---   * Blizzard has a coordinate field of its own (WorldMapCoordsPanelMixin, CVars
---     worldMapShowPlayerCoords / worldMapShowCursorCoords / coordsByTenths, one decimal at most).
---     It is a layout frame of the map and stays untouched; the page offers its switch as well.
---   * player: C_Map.GetPlayerMapPosition(mapID, "player") gives nil where the player is not on
---     the shown map (instances, another continent): then "–".
---   * pointer: Blizzard's ScrollContainer:GetNormalizedCursorPosition() only reads, but it reads
---     fields of the map's tables. BoroUI computes the same from its own frame instead: the mirror
---     lies on all points of the canvas, so GetCursorPosition() divided by the mirror's effective
---     scale, against the mirror's left, top and size, is the place on the map (the formula of
---     MapCanvasScrollControllerMixin:NormalizeUIPosition). Nothing of the map is read for it.
--- The line is refreshed by ns.Scheduler (0.1 s) only while the map is open; closed, nothing runs.
+-- Coordinate line at the lower edge of the world map (player and pointer). The pointer's place is
+-- computed from BoroUI's own mirror frame; nothing of the map is read. Refreshed every 0.1 s only
+-- while the map is open.
 local M = ns:GetModule("MapExtras")
 local Theme = ns.Theme
 local C = Theme.color
@@ -22,7 +11,7 @@ local C = Theme.color
 local P = M.AddPart({})
 M.Coords = P
 
--- Settings in the section "worldmap" (MapExtras.lua): coords (on/off), coordDecimals (0, 1, 2).
+-- Settings: worldmap.coords, worldmap.coordDecimals.
 local function cfg() return ns.Config:Get("worldmap") end
 
 local DASH = "\226\128\147"
@@ -36,7 +25,7 @@ function P.Format(x, y)
     return (FORMATS[d] or FORMATS[1]):format(x * 100, y * 100)
 end
 
--- The player's place on the map `mapID` (0 - 1), nil where the client gives none.
+-- The player's place on `mapID` (0 - 1), or nil.
 function P.Player(mapID)
     if not (mapID and C_Map and C_Map.GetPlayerMapPosition) then return end
     local ok, pos = pcall(C_Map.GetPlayerMapPosition, mapID, "player")
@@ -46,7 +35,7 @@ function P.Player(mapID)
     return x, y
 end
 
--- The pointer's place on the shown map (0 - 1), nil while it is not over the map.
+-- The pointer's place on the shown map (0 - 1), nil while not over it.
 function P.Cursor()
     local map, canvas = M.ShownMap()
     if not map then return end
@@ -82,9 +71,8 @@ P.Bar = function(canvas)   -- tests
     return o and bars[o]
 end
 
--- A position as a whole number, one digit finer than the line shows it (-1: none). The line is
--- built only when one of the four numbers or the number of decimals changed (performance review
--- 03.12.2026: ten times a second the same text was put together and thrown away).
+-- A position as a whole number, one digit finer than shown (-1: none); the line is rebuilt only
+-- when it changes.
 local function grain(v, f) return type(v) == "number" and math.floor(v * f + 0.5) or -1 end
 local handle, last
 local q1, q2, q3, q4, qd
@@ -112,7 +100,7 @@ local function stop()
     handle, last = nil, nil
 end
 
--- Runs while the map is open and the line is wanted; else nothing is scheduled.
+-- Schedules the tick only while the map is open and the line is wanted.
 local function update()
     local map, canvas = M.ShownMap()
     local on = map ~= nil and cfg().coords

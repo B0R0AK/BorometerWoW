@@ -1,12 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- The small menu and the name field of a map note (Modules/WorldMap/Notes.lua). Both are frames of
--- BoroUI on UIParent, placed at the note's symbol; nothing of Blizzard's menus is used.
---   menu:   "Wegpunkt hierher" (Blizzard's map pin through Waypoint.lua), "Umbenennen", "Löschen"
---           (asks back: the first click turns the button into "Wirklich löschen?", the second
---           deletes). A click anywhere else, Escape or closing the map closes it.
---   prompt: one input line; Enter keeps the text, Escape leaves the note as it is.
+-- Menu (waypoint, rename, delete with a second click) and name field of a map note; BoroUI's own
+-- frames.
 local Theme = ns.Theme
 local C = Theme.color
 
@@ -66,7 +62,7 @@ local function buildMenu()
     return f
 end
 
--- The menu of a note at its symbol `at`. A second click on the same symbol closes it.
+-- The menu of a note at its symbol; a second click closes it.
 function U.Menu(at, mapID, note)
     menu = menu or buildMenu()
     if menu:IsShown() and menu.note == note then menu:Hide() return end
@@ -106,7 +102,7 @@ local function buildPrompt()
     return f
 end
 
--- The name field of a note, at its symbol (or mid screen).
+-- The name field of a note.
 function U.Prompt(at, note)
     if not note then return end
     prompt = prompt or buildPrompt()
@@ -126,8 +122,7 @@ function U.Close()
     if prompt then prompt:Hide() end
 end
 
--- A mouse click somewhere (GLOBAL_MOUSE_DOWN while the map is open): the menu goes unless the
--- click was on it or on the symbol that opened it (its own click toggles the menu).
+-- A click elsewhere closes the menu.
 function U.ClickedElsewhere()
     if menu and menu:IsShown() and not menu:IsMouseOver() and not (menu.at and menu.at:IsMouseOver()) then
         menu:Hide()

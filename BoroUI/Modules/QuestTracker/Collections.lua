@@ -1,19 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Section "Sammlungen" of BoroUI's quest tracker: what the player tracks from the collections
--- (appearances, mounts, decor: C_ContentTracking.GetCollectableSourceTypes and GetTrackedIDs), read
--- like Blizzard's AdventureObjectiveTracker. Each entry has its title (GetTitle) and the objective
--- of its current target (GetCurrentTrackingTarget, GetObjectiveText without links); while the
--- arrow follows it (C_SuperTrack.GetSuperTrackedContent), the waypoint text (GetWaypointText) as a
--- second line. An entry without a target is left out (as there). The row's `sub` is the
--- trackable type.
---
--- Click: an achievement target opens the achievement, otherwise Blizzard's map to the trackable
--- (ContentTrackingUtil.OpenMapToTrackable, when it is loaded). Menu: the arrow follows it
--- (C_SuperTrack.SetSuperTrackedContent), "Nicht mehr verfolgen" (StopTracking, manual).
--- Not taken over: Blizzard's module stops tracking a collected item itself after its reward toast;
--- BoroUI only shows what the client still lists as tracked.
+-- Section "Sammlungen": tracked collectables with the objective of their current target. Click
+-- opens the achievement or the map.
 local X = ns.QuestTrackerExtras
 
 local list = {}

@@ -1,18 +1,7 @@
 local _, ns = ...
 
--- Quest item buttons of BoroUI's quest tracker: secure buttons (SecureActionButtonTemplate, type
--- "item") beside the quest's title. They are children of UIParent and anchored to it, not to the
--- tracker: a protected child or anchor would make the tracker itself protected, and showing or
--- resizing it in combat would be blocked. So they are placed absolutely, out of combat only.
---
--- Rules in combat (code review 02.12.2026), all without a protected call in combat:
---   * "Im Kampf: Ausblenden" hides the buttons before the lockdown (PLAYER_REGEN_DISABLED fires
---     before it, as UI.SecureGuard uses): alpha 0 alone left them clickable, an invisible button
---     took clicks. The layout after the fight shows them again.
---   * While a button shows in combat the tracker keeps its rows where they are (QuestTracker.lua,
---     frozen layout), so no button stands beside another quest.
---   * The buttons carry the tracker's scale; GetRight and GetTop of the tracker are in its own
---     scaled units, the anchor offsets of a button in the button's.
+-- Secure quest item buttons, children of UIParent (a protected child would protect the tracker).
+-- Placed and hidden out of combat only.
 local I = {}
 ns.QuestTrackerItems = I
 local Theme = ns.Theme
@@ -54,16 +43,14 @@ local function button(i)
     return b
 end
 
--- The tracker's scale against UIParent (the mover scales the tracker).
+-- The tracker's scale against UIParent.
 function I.Scale(frame)
     local fs, us = frame:GetEffectiveScale(), UIParent:GetEffectiveScale()
     if type(fs) == "number" and type(us) == "number" and fs > 0 and us > 0 then return fs / us end
     return 1
 end
 
--- The item's cooldown on the button's swipe. The cooldown frame is no protected frame, so this
--- also runs in combat (BAG_UPDATE_COOLDOWN). Values the client keeps secret go to the widget as
--- they are, without a comparison.
+-- Item cooldown on the swipe; runs in combat too. Secret values go to the widget unchanged.
 function I.Cooldown(b)
     if not b.logIndex or type(GetQuestLogSpecialItemCooldown) ~= "function" then return end
     local start, dur, enable = GetQuestLogSpecialItemCooldown(b.logIndex)
@@ -85,8 +72,7 @@ function I.Cooldowns()
     end
 end
 
--- Places button n beside the title of quest q (out of combat only). x and y: the title line's
--- right edge and top inside the tracker, in the tracker's units.
+-- Places button n beside the title of quest q (out of combat only); x, y in the tracker's units.
 function I.Place(n, frame, q, link, icon, x, y, alpha)
     local b = button(n)
     b.link, b.logIndex, b.questID = link, q.index, q.id

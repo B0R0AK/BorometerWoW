@@ -1,37 +1,10 @@
 local _, ns = ...
 local L = ns.L
 
--- World map extras (wish 30.11.2026: dungeon entrances and ways to other zones; 02.12.2026: like
--- Leatrix Maps, but from the game's own data, never from Leatrix').
---   * Dungeon and raid entrances from Blizzard's journal data (C_EncounterJournal.
---     GetDungeonEntrancesForMap), drawn by BoroUI with a switch each (Blizzard's own pins hang on
---     the game setting showDungeonEntrancesOnMap, whose filter entry Forever hides; while they
---     show, BoroUI's step aside).
---   * Ways to other zones: Blizzard has no data for paths. BoroUI asks the continent which zone
---     lies where and marks every zone that touches the shown one with a small sign where the two
---     meet. A click opens that zone on the map. This gives the direction of a neighbour, not the
---     road. A neighbour that one of Blizzard's own map links (C_Map.GetMapLinksForMap, drawn by
---     Blizzard) leads to gets no second sign.
---   * What the game does not know the player collects himself: own points (Points.lua).
---   * Known places of the old world, which Forever's client does not know: Places.lua (entrances,
---     crossings, flight points, boats, portals, spirit healers), with BoroUI's own symbols. Known
---     crossings replace the border signs of their map.
---
--- How they hang on the map (redesign 02.12.2026; the map is the classic taint spot). BoroUI adds
--- no data provider and no pin (both would put BoroUI's tables into the map's own lists), hooks no
--- method of the map and calls none that changes its state:
---   * the signs are children of BoroUI's own overlay, a clipping frame over the map's scroll
---     container (child of WorldMapFrame, anchored to the container),
---   * the only thing inside the canvas is one inert frame of BoroUI ("mirror", all points of the
---     canvas) with one 1 px anchor frame per sign at the sign's map position, in canvas units.
---     It scales and scrolls with the canvas by itself; each sign is anchored to its anchor with
---     offset 0, so the engine keeps it in place while the map pans and zooms and the sign keeps
---     its size. No hook on OnCanvasScaleChanged, no OnUpdate. The canvas is a plain frame (not a
---     layout frame); Blizzard's map code never walks its children,
---   * a click asks the client to open the zone (C_Map.OpenWorldMap fires WORLD_MAP_OPEN, which
---     Blizzard's own handler turns into the map change); BoroUI never calls SetMapID,
---   * rebuilt on EventRegistry signals (MapCanvas.MapSet, WorldMapOnShow, WorldMapMinimized,
---     WorldMapMaximized); reads only GetCanvas, GetMapID and the list of Blizzard's entrance pins.
+-- World map extras: dungeon and raid entrances, signs to neighbour zones, known places, own points.
+-- Taint: no data provider, no pin, no hook, no SetMapID; signs are children of BoroUI's overlay,
+-- anchored to 1 px anchors in BoroUI's inert mirror frame inside the canvas. Rebuilt on
+-- EventRegistry signals.
 local M = ns:NewModule("MapExtras")
 local Theme = ns.Theme
 local C = Theme.color
@@ -44,7 +17,6 @@ ns.Config:Register("worldmap", {
     pinScale = 1,            -- size of signs and entrance symbols (0.7 - 1.6)
     entranceNames = true,    -- the name under an entrance symbol
     textEdge = "all",        -- outline of the texts on the map: a key of Look.OUTLINE_LIST or "all"
-    -- Paket 1 (02.12.2026), all additive:
     coords = true, coordDecimals = 1,   -- Coords.lua: the line with player and pointer, 0 | 1 | 2 decimals
     wayShort = true,                    -- Waypoint.lua: the short command /way, when no other addon has it
     smallScale = 1,                     -- MapWindow.lua: size of the small map (0.6 - 1.4)
@@ -61,7 +33,7 @@ local function zoneType()
     return Enum.UIMapType and Enum.UIMapType.Zone or 3
 end
 
--- The overlay over the map and the mirror inside the canvas, once per canvas.
+-- Overlay over the map and mirror inside the canvas, once per canvas.
 local layers = setmetatable({}, { __mode = "k" })
 local function layer(map, canvas)
     local o = layers[canvas]
@@ -78,8 +50,7 @@ local function layer(map, canvas)
 end
 M.Layer = function(canvas) return layers[canvas] end   -- tests
 
--- The anchor of sign number i at the map position x, y (0 - 1): a child of the mirror, in canvas
--- units.
+-- The anchor of sign i at map position x, y (0 - 1), in canvas units.
 local function anchorAt(o, i, x, y, w, h)
     local a = o.anchors[i]
     if not a then
@@ -96,15 +67,13 @@ local function scale()
     return math.max(0.7, math.min(1.6, tonumber(cfg().pinScale) or 1))
 end
 
--- Texts on the map lie over a picture: the outline of the page, else a contour (plain text) or
--- the thin shadow (on a plate).
+-- Outline of texts on the map.
 local function ink(fs, face, size, bare)
     local key = cfg().textEdge
     Theme:ApplyOutline(fs, face, size, key ~= "all" and key or nil, bare and "OUTLINE" or "", bare and 2 or 1)
 end
 
--- Opens a zone on the map without touching the map: the client fires WORLD_MAP_OPEN and
--- Blizzard's own (secure) handler changes the map.
+-- Opens a zone without touching the map: the client fires WORLD_MAP_OPEN.
 local function openZone(mapID)
     if not mapID or InCombatLockdown() then return false end
     local open = C_Map and C_Map.OpenWorldMap
@@ -154,8 +123,7 @@ local function sign(i, parent)
     return s
 end
 
--- Neighbour zones and entrances per map: Modules/WorldMap/MapData.lua (kept per mapID, the
--- neighbour grid asked in slices over several frames).
+-- Neighbour zones and entrances come from MapData.lua.
 local Data = ns.MapData
 M.Neighbors, M.Entrances = Data.Neighbors, Data.Entrances
 
@@ -188,18 +156,14 @@ local function blizzardEntrancesShown(map)
     return false
 end
 
--- Leatrix Maps / Leatrix Plus draw dungeon entrances and zone crossings from their own,
--- hand-placed data (wish 30.11.2026). M.Leatrix: one of them is loaded (the window's size stays
--- theirs, MapWindow.lua). Which kinds of symbols they show is read from their saved switches
--- (LeatrixRead.lua); BoroUI leaves exactly those out, so nothing shows twice. Their data stays
--- theirs.
+-- Is Leatrix Maps or Leatrix Plus loaded? The kinds they show are left out (LeatrixRead.lua).
 local function leatrix()
     return ns.MapLeatrix.Which() ~= nil
 end
 M.Leatrix = leatrix
 local function leaves(kind) return ns.MapLeatrix.Shows(kind) end
 
--- The shown map, its canvas and the canvas size; nil while the map is closed.
+-- The shown map, its canvas and the canvas size; nil while closed.
 local function shownMap()
     local map = WorldMapFrame
     if not map or not map:IsShown() then return end
@@ -219,7 +183,7 @@ local function place(f, o, i, x, y, w, h, level)
     f:Show()
 end
 
--- A map with known crossings (Places.lua) needs no sign in the middle of a border.
+-- A map with known crossings needs no border signs.
 local function learnedCrossings(mapID)
     return ns.MapPlaces ~= nil and cfg().neighbors and ns.MapPlaces.ReplacesSigns(mapID)
 end
@@ -232,8 +196,7 @@ local function drawSigns(list, mapID0)
     local o = layer(map, canvas)
     local level = canvas:GetFrameLevel() + 2000
     o.clip:SetFrameLevel(level)
-    -- A neighbour that Blizzard's own map link already leads to (its pin, drawn by Blizzard) gets
-    -- no second sign.
+    -- A neighbour with Blizzard's own map link gets no second sign.
     local linked = Data.Links(mapID)
     local i = 0
     for _, n in ipairs(list) do
@@ -249,7 +212,7 @@ local function drawSigns(list, mapID0)
     end
 end
 
--- The zone still wanted: the map is open and shows it (a closed map stops the slices).
+-- Is the zone still shown?
 local function stillShown(mapID)
     local map, _, shown = shownMap()
     return map ~= nil and shown == mapID and cfg().neighbors and not leaves("crossing") and not learnedCrossings(mapID)
@@ -260,12 +223,12 @@ local function refreshSigns()
     if leaves("crossing") or not cfg().neighbors then return end
     local map, _, mapID = shownMap()
     if not map or learnedCrossings(mapID) then return end
-    -- A known zone draws at once; a new one after its slices (signs appear a few frames later).
+    -- A known zone draws at once, a new one after its slices.
     Data.NeighborsAsync(mapID, drawSigns, stillShown)
 end
 
 local ENTRANCE_ANCHORS = 100   -- anchors of entrances start here, after those of the signs
--- Whether an entrance of this kind is wanted: the page's switch, and Leatrix does not show it.
+-- Is an entrance of this kind wanted (switch on, not shown by Leatrix)?
 local function wantEntrance(raid)
     local o = cfg()
     if raid then return o.raids and not leaves("raid") end
@@ -301,9 +264,7 @@ local function refreshEntrances()
     end
 end
 
--- Further parts of the module, each in its own file (coordinates, the window's size, notes): a
--- part may bring Enable() (once, with the module), Apply() (a setting changed) and Refresh() (the
--- map was shown, changed or resized). They share the overlay and the anchors of this file.
+-- Further parts in their own files; each may bring Enable(), Apply() and Refresh().
 M.parts = {}
 function M.AddPart(p)
     M.parts[#M.parts + 1] = p
@@ -316,9 +277,7 @@ local function each(method)
 end
 M.LayerFor, M.ShownMap, M.AnchorAt, M.Place, M.Ink = layer, shownMap, anchorAt, place, ink
 
--- What the last drawing saw: the map and the size of its canvas, or nothing (map closed, no map
--- ID yet, canvas without a size). The later looks of soon() draw again only when this changed or
--- the last drawing saw nothing.
+-- What the last drawing saw (map and canvas size, or nothing).
 local seenMap, seenW, seenH
 local function refresh()
     local _, _, mapID, w, h = shownMap()
@@ -350,23 +309,16 @@ function M:Report()
     if ns.MapPlaces then P(L("Bekannte Orte auf dieser Karte: %d"):format(ns.MapPlaces.Count(id))) end
 end
 
--- Blizzard's own entrance symbols are the game's setting showDungeonEntrancesOnMap (Retail: the
--- map's filter menu; Forever hides that entry, Camelot/Blizzard_WorldMapTemplates.lua). BoroUI no
--- longer switches it on by itself (02.12.2026): its own symbols honour the switches for dungeons
--- and raids, Blizzard's do not. The page carries the game's setting as a switch of its own.
+-- Applies the settings. Blizzard's own entrance symbols follow the game's setting, which BoroUI
+-- does not switch on by itself.
 function M:Apply()
     each("Apply")
     refresh()
 end
 
--- One frame after a signal the canvas usually has its size and the map its ID. Not always (test in
--- the game 03.12.2026: on first opening the marks were missing until the map was changed), so the
--- same map is drawn again twice a little later, only while the map is open. The newest signal wins.
--- Performance review 03.12.2026: a later look that finds the same map with the same canvas size as
--- the drawing before it would draw the very same marks again and is left out; it draws when the
--- drawing before saw nothing or something changed. And the signal comes from every map canvas of
--- the game (zone map, flight map): while the world map is closed and the last drawing already saw
--- it closed, nothing is drawn at all.
+-- Draws one frame after a signal and twice a little later, only when the last drawing saw nothing
+-- or something changed, and never for a closed map. In-game cause of the missing first draw is not
+-- settled.
 local LATER = { 0.2, 0.6 }
 local turn, drawnOnce = 0, false
 local function mapOpen() return WorldMapFrame ~= nil and WorldMapFrame:IsShown() and true or false end
@@ -391,7 +343,7 @@ end
 
 function M:OnEnable()
     if EventRegistry and EventRegistry.RegisterCallback then
-        -- Canvas size and scale are set after these signals; one frame later they are final.
+        -- Canvas size and scale are final one frame after these signals.
         for _, e in ipairs({ "MapCanvas.MapSet", "WorldMapOnShow", "WorldMapMinimized", "WorldMapMaximized" }) do
             EventRegistry:RegisterCallback(e, soon, M)
         end

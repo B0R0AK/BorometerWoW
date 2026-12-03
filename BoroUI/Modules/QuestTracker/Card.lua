@@ -1,9 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- The frame of BoroUI's quest tracker: a BoroUI card with a head band (title, count, fold button)
--- like the minimap and the chat (redesign 01.12.2026). The module (QuestTracker.lua) lays the rows
--- out in `content`; this file builds the parts and paints the surface by the settings.
+-- Frame of the quest tracker: a card with a head band (title, count, fold button); builds the parts
+-- and paints the surface.
 local Card = {}
 ns.QuestTrackerCard = Card
 local Theme = ns.Theme
@@ -19,14 +18,13 @@ function Card.Build(o, onToggle)
     local frame = CreateFrame("Frame", "BorometerQuestTracker", UIParent)
     frame:SetSize(o.width, HEAD)
     frame:SetClampedToScreen(true)
-    -- The card behind everything (lift-1, a quiet ring, the light edge on top).
+    -- The card behind everything.
     local card = CreateFrame("Frame", nil, frame)
     card:SetAllPoints(frame)
     card:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1))
     ui.cardPlate = Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hair,
         keepRing = true, lit = true })
-    -- The head band: a pitch step in the card's own shape, clipped to the band's height (like the
-    -- title bar of Skins/Window.lua), and a hairline under it.
+    -- Head band, clipped to its height, with a hairline under it.
     local band = CreateFrame("Frame", nil, card)
     band:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
     band:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
@@ -40,9 +38,7 @@ function Card.Build(o, onToggle)
     bandLine:ClearAllPoints()
     bandLine:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT", 1, 0)
     bandLine:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT", -1, 0)
-    -- "Nur Kopf" (wish 02.12.2026: "dass nur der Header einen Hintergrund hat und nicht nur alles
-    -- oder nichts"): the head band as a plate of its own, rounded all around; the quests stand
-    -- free over the world (they keep hover wash, state edges and text shadows).
+    -- "Nur Kopf": the head band as a plate of its own; the quests stand free.
     local headOnly = CreateFrame("Frame", nil, frame)
     headOnly:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
     headOnly:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
@@ -58,10 +54,10 @@ function Card.Build(o, onToggle)
     local head = Theme:Display(frame, "headline", C.text)
     head:SetPoint("LEFT", frame, "TOPLEFT", PAD, -HEAD / 2)
     head:SetText(L("Quests"))
-    -- The count: a quiet number beside the title (not gold: it is no number that counts).
+    -- Count beside the title (not gold).
     local count = Theme:Display(frame, "headline", C.dim)
     count:SetPoint("LEFT", head, "RIGHT", 7, 0)
-    -- Fold all: a glyph that shows its plate only under the pointer.
+    -- Fold button.
     local toggle = CreateFrame("Button", nil, frame)
     toggle:SetSize(20, 20)
     toggle:SetPoint("RIGHT", frame, "TOPRIGHT", -6, -HEAD / 2)
@@ -83,7 +79,7 @@ function Card.Build(o, onToggle)
     return ui
 end
 
--- The surface by the setting `background` (card | glass | head | none) and its opacity.
+-- Paints the surface by `background` (card | glass | head | none) and its opacity.
 function Card.Paint(ui, o)
     local bg = o.background or "card"
     local alpha = o.bgAlpha or 0.85
@@ -103,7 +99,7 @@ function Card.Paint(ui, o)
     end
 end
 
--- Fonts of the head band (title in Anton, the count quieter and a little smaller).
+-- Fonts of the head band.
 function Card.Fonts(ui, o)
     Theme:SetRole(ui.head, "headline", C.text, o.headSize)
     Theme:SetRole(ui.count, "headline", C.dim, math.max(Theme.fs.micro, o.headSize - 2))

@@ -1,22 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Own points (wish 02.12.2026: dungeon and raid entrances and zone crossings like Leatrix Maps,
--- but BoroUI's own and without anyone else's data). Where the game itself knows an entrance
--- (C_EncounterJournal.GetDungeonEntrancesForMap) MapExtras.lua draws it; where it knows a
--- neighbour zone (the zone shapes, MapData.lua) a sign marks the middle of the border. What the
--- game does not know (the exact place of a path, a cave, an entrance Forever's data lacks) the
--- player collects himself, where he stands:
---   /boro note dungeon <Name>   /boro note raid <Name>   /boro note pass <Gebiet>
---   /boro note export           every note and point as text lines (then /boro copy)
--- A point is a note with a kind (Notes.lua: same list in BorometerDB.mapNotes for the account,
--- same menu: waypoint, rename, delete). A crossing leads to the zone of its name, found through
--- the client's map list (Waypoint.FindMap); a left click opens that zone like the signs do
--- (C_Map.OpenWorldMap, not in combat), the right click opens the menu.
--- On the map: buttons from a pool on BoroUI's overlay, each on its 1 px anchor in BoroUI's mirror
--- frame inside the canvas (MapExtras.lua). No pin, no data provider, no hook.
--- Switches: the kind's switch on the page (dungeons, raids, neighbours) and "points"; Leatrix
--- does not hide them, they are the player's own.
+-- Own points: notes with a kind (dungeon, raid, crossing), set where the player stands (/boro note
+-- dungeon|raid|pass, /boro note export). Drawn like the signs (no pin, no hook).
 local M = ns:GetModule("MapExtras")
 local Theme = ns.Theme
 local C = Theme.color
@@ -35,7 +21,7 @@ local function say(text, ...) ns.Debug.Print(L(text):format(...)) end
 local KIND_TEXT = { dungeon = "Dungeoneingang", raid = "Raideingang", crossing = "Gebietsübergang" }
 P.KIND_TEXT = KIND_TEXT
 
--- The zone a crossing leads to, by its name; nil when no map of that name is known.
+-- The zone a crossing leads to, by its name; nil when unknown.
 function P.Resolve(note)
     if type(note) ~= "table" or note.kind ~= "crossing" then return end
     local id = ns.Waypoint and ns.Waypoint.FindMap(note.text)
@@ -58,7 +44,7 @@ function P.Count(mapID)
     return n
 end
 
--- Export: one line per note, "mapID;x;y;kind;text" with x and y in percent of the map.
+-- Export lines: "mapID;x;y;kind;text", x and y in percent.
 function P.Lines()
     local out = {}
     for _, e in ipairs(ns.MapNotes.All()) do
@@ -68,7 +54,7 @@ function P.Lines()
     return out
 end
 
--- Handles "/boro note dungeon|raid|pass … | export". false: not a command of this file.
+-- Handles the point commands; false when the text is none.
 function P.Command(text)
     local word, rest = strtrim(tostring(text or "")):match("^(%S+)%s*(.*)$")
     word = word and word:lower()
@@ -153,8 +139,7 @@ end)
 local shown = {}   -- note -> its button, while drawn
 function P.Button(note) return shown[note] end
 
--- A crossing as a sign "› Zone" (like the neighbour signs), an entrance as Blizzard's symbol with
--- its name under it (like the journal's entrances).
+-- A crossing as a sign "› Zone", an entrance as a symbol with its name.
 local function dress(b, note)
     b.text:ClearAllPoints()
     if note.kind == "crossing" then

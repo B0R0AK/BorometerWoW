@@ -1,16 +1,7 @@
 local _, ns = ...
 
--- Shared parts of the tracker's sections that are no quests (wish 02.12.2026, "Paket 3"): tracked
--- achievements (Achievements.lua), recipes (Recipes.lua), collections and Traveler's Log activities
--- (Collections.lua). Blizzard's tracker is hidden, so its Achievement, ProfessionsRecipe, Adventure
--- and MonthlyActivities modules do not show; these files read the same APIs those modules read.
---
--- An entry of such a section looks like a quest entry to Rows.lua (q.info.title, q.level = 0), with
--- q.extra = true and its own objectives (q.objectives, reused tables): { text, finished,
--- numFulfilled, numRequired, count, type, percent }. Entries come from the data pool behind the
--- quests and tasks (Data.Entry), objective tables stay with their entry. A file registers
--- its section (X.Section, in the order of the TOC) and its kind (X.Kind: click, menu, tooltip hint,
--- refresh for the frozen layout in combat); a missing API leaves its section out without a word.
+-- Shared parts of the sections without quests (achievements, recipes, collections, activities).
+-- Their entries look like quest entries with q.extra and own objectives.
 local X = {}
 ns.QuestTrackerExtras = X
 local D = ns.QuestTrackerData
@@ -37,14 +28,14 @@ function X.Events(...)
     for i = 1, select("#", ...) do X.EVENTS[#X.EVENTS + 1] = select(i, ...) end
 end
 
--- An event that only matters while `cond()` is true (bag updates only while recipes show).
+-- An event that only matters while `cond()` is true.
 X.COND = {}
 function X.EventWhen(event, cond)
     X.Events(event)
     X.COND[event] = cond
 end
 
--- Called by the module: every event of the sections asks for a layout (through its throttle).
+-- Every event of the sections asks for a layout.
 function X.Enable(request)
     for _, e in ipairs(X.EVENTS) do
         local cond = X.COND[e]
@@ -53,7 +44,7 @@ function X.Enable(request)
     if ns.QuestTrackerKeystone then ns.QuestTrackerKeystone.Enable() end
 end
 
--- Fills entry q as an entry of a section without quests.
+-- Fills q as an entry without a quest.
 function X.Fill(q, title, sub)
     q.extra, q.sub = true, sub
     local info = q.xinfo or {}
@@ -65,7 +56,7 @@ function X.Fill(q, title, sub)
     return q
 end
 
--- The pool slots behind the quests and tasks (D.Tasks ran before).
+-- Start behind the quests and tasks in the pool.
 function X.Begin() slot = D.poolUsed or 0 end
 function X.Entry(id, kind, title, sub)
     slot = slot + 1
@@ -73,7 +64,7 @@ function X.Entry(id, kind, title, sub)
     return X.Fill(D.Entry(slot, id, kind), title, sub)
 end
 
--- One objective of entry q; returns its table (reused).
+-- One objective of q; returns its reused table.
 function X.Objective(q, text, finished, have, need, count)
     local n = q.nObj + 1
     q.nObj = n
@@ -87,7 +78,7 @@ function X.Objective(q, text, finished, have, need, count)
     return obj
 end
 
--- The objectives after the last one written are gone.
+-- Clears the objectives after the last one written.
 function X.Done(q)
     for i = q.nObj + 1, #q.objList do q.objList[i] = nil end
     return q
@@ -98,13 +89,13 @@ function X.Trim(t, n)
     return t
 end
 
--- "3/8" for a counter, nil without numbers.
+-- "3/8", or nil without numbers.
 function X.Count(have, need)
     if have and need and need > 0 then return ("%d/%d"):format(have, need) end
     return nil
 end
 
--- Shift+click with an open chat input: a link into it (as Blizzard's modules do). True when done.
+-- Puts a link into an open chat input; true when done.
 function X.ChatLink(link)
     local CU = rawget(_G, "ChatFrameUtil")
     if not (IsShiftKeyDown() and type(CU) == "table" and type(CU.GetActiveWindow) == "function") then return false end

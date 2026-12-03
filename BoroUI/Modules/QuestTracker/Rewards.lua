@@ -1,14 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Rewards in the tooltip of a quest row (setting "Belohnungen im Tooltip", on): experience
--- (GetQuestLogRewardXP), money (GetQuestLogRewardMoney, as C_CurrencyInfo.GetCoinTextureString),
--- items (GetNumQuestLogRewards, GetQuestLogRewardInfo), a choice of items (GetNumQuestLogChoices)
--- and currencies (C_QuestLog.GetQuestRewardCurrencies), for quests, world quests and bonus
--- objectives. Reward data may not be there yet (world quests of another zone): then the client is
--- asked once (C_TaskQuest.RequestPreloadRewardData), the tooltip says "Belohnungen werden
--- geladen …" and is filled again at the next QUEST_LOG_UPDATE while the pointer is still on the
--- row. Nothing polls. Reward values are no combat data; numbers are still checked as plain.
+-- Rewards in the tooltip of a quest row; missing data is requested once and filled at the next
+-- QUEST_LOG_UPDATE.
 local R = ns.QuestTrackerRows
 local C = ns.Theme.color
 
@@ -101,7 +95,7 @@ function R.AddRewards(row)
             line(tip, icon(c.texture) .. name .. (count and (" ×" .. amount(count)) or ""))
         end
     end
-    -- An item without its name yet: the rest shows, the tooltip fills again when it is there.
+    -- An item without a name yet: the tooltip fills again later.
     if missing then
         line(tip, L("Belohnungen werden geladen …"), C.dim)
         wait(row, id)

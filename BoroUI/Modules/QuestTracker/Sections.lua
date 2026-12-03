@@ -1,15 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Sections of BoroUI's quest tracker: how the watched quests are grouped (setting "Gruppieren"),
--- then "Weltquests" and "Bonusziele" (Tasks.lua), then the sections without quests (Extras.lua:
--- Erfolge, Rezepte, Sammlungen, Reisendenlog). Each section is { key, head, note, quests }:
--- key names it for the folded state (questtracker.sectionFolded), head is the text of its head
--- (nil: no head), note a quiet text at the head's right ("Kapitel 2/5").
---   none      the quests in one section without a head
---   campaign  a section per campaign with its chapter (C_CampaignInfo), the other quests after it
---   zone      a section per header of the quest log (the zone or category the quest is filed under)
--- Section tables and their quest lists are reused between layouts.
+-- Sections of the tracker: quests grouped by none | campaign | zone, then tasks and the sections
+-- without quests. Tables are reused.
 local D = ns.QuestTrackerData
 local num = D.Number
 
@@ -36,7 +29,7 @@ local function push(s, q)
     s.quests[s.n] = q
 end
 
--- "Kapitel 2/5" of a campaign: the place of its current chapter among its chapters.
+-- "Kapitel 2/5" of a campaign.
 function D.Chapter(campaignID)
     local CI = C_CampaignInfo
     if not (CI and CI.GetChapterIDs and CI.GetCurrentChapterID) then return nil end
@@ -75,7 +68,7 @@ function D.Sections(o, list)
     for i = #sections, 1, -1 do sections[i] = nil end
     wipe(byKey)
     used = 0
-    -- The own scenario block first (Scenario.lua); in Mythic+ the panel above it is its head.
+    -- The own scenario block first.
     local sc = D.Scenario and D.Scenario(o)
     if sc then
         local s = section("scenario", not sc.scKeystone and sc.scHead or nil, not sc.scKeystone and sc.scNote or nil)
@@ -85,7 +78,7 @@ function D.Sections(o, list)
     local group = o.group
     local before = #sections
     if group == "campaign" then
-        -- Campaigns first, in the order their first quest has in the list.
+        -- Campaigns first.
         for _, q in ipairs(list) do
             local id = campaignOf(q)
             if id then push(campaignSection(id), q) end

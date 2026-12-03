@@ -1,16 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- The page "Damage Meter" (key "meter", /boro meter; redesign 02.12.2026 like "Unitframes", wishes:
--- "dass jeder Button klar ist, was er macht" and "warum muss ich in mehreren Bereichen klicken"):
--- a page of the settings window on its sheet (Settings.Sheet) instead of an embedded dialog. A head
--- with the skin's switch and three tiles (row designer as the one hot button, Blizzard's Edit Mode,
--- move), then areas cut by the part of the meter: Allgemein (what Blizzard sets, visibility,
--- reset), Zeilen, Kopf, Fenster, Aufschlüsselung, Mehrere Fenster, Details. With Details loaded the
--- page only carries the Details part. Everything applies live (no /reload).
--- Blizzard's own twelve meter settings (size, bar height, padding, transparency, numbers, text
--- size, visibility, spec icon, class color) stand in "Fenster" and "Zeilen" as Blizzard's active
--- Edit Mode layout holds them (LayoutOptions.lua); changing them from here is behind a switch.
+-- The page "Damage Meter" of the settings window; everything applies live. With Details loaded only
+-- the Details part shows.
 local Options = {}
 ns.MeterOptions = Options
 local DMS = ns.DamageMeterSkin
@@ -32,18 +24,18 @@ local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) 
 local function pt(v) return ("%s pt"):format((v % 1 == 0) and ("%d"):format(v) or ("%.1f"):format(v)) end
 local function px(v) return ("%d\194\160px"):format(v) end
 
--- Details! loaded (then the Blizzard meter's settings are hidden).
+-- Is Details loaded?
 local function D_LOADED()
     return (C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Details")) and true or false
 end
 Options.DetailsLoaded = D_LOADED
 
--- Mover ids to areas (right click "Alle Einstellungen" in the move mode).
+-- Mover ids to page areas.
 function Options.AreaOf(id)
     if id == "Holder_meter" then return D_LOADED() and "details" or "window" end
 end
 
--- Lines of the meter rows ("Zeilen").
+-- Area "Zeilen".
 local function buildRows(s, f, onChange)
     local UI = ns.UI
     s.bare()
@@ -52,7 +44,7 @@ local function buildRows(s, f, onChange)
             DMS.RowDesigner.Preset("strip")
             Options:Refresh()
         end)
-    -- The Details look (DetailsLook.lua): the default of new profiles, for a stored profile on click.
+    -- Details look as a template on click.
     s.action("Vorlage „Details“ anwenden", 240,
         "Wie BoroUIs Details-Standard: ohne Symbole, flache Balken, durchsichtig, Kopf und Schriften wie in Details; ersetzt Zeilen, Kopf und Fenster",
         function()
@@ -88,7 +80,7 @@ local function buildRows(s, f, onChange)
     s.row("Eigene Zeile", UI.Choice(f, { { "off", "Aus" }, { "edge", "Goldkante" }, { "wash", "Schimmer" },
         { "both", "Beides" } }, getter("self"), setter("self"), onChange))
 
-    -- Fonts from the designers' list (Look:TextFontChoices), the outline from Look.OUTLINE_LIST.
+    -- Fonts and outlines of names and numbers.
     s.section("Namen und Zahlen", "Schrift, Größe und Farbe; Schrift und Kontur je Text auch im Zeilen-Designer")
     local function fonts() return ns.Look:TextFontChoices() end
     local function fontPreview(key) return ns.Look:FontPath(key) end
@@ -111,10 +103,7 @@ end
 
 local function buildDetails(s, f)
     local UI = ns.UI
-    -- One standard (02.12.2026): the look of the profile template "BoroUI" (Skins/Details.lua,
-    -- D.Template). The skin "BoroUI" in Details' own skin choice carries it; BoroUI changes no Details
-    -- window on its own. Each button acts on its click only, after combat; from the narrowest to the
-    -- widest: the look, the look with two windows, the whole profile.
+    -- Details: the standard look; each button acts on its click only, after combat.
     s.section("Details", "BoroUIs Standard für Details: Zeilen 30 px ohne Symbole, flache Balken in Klassenfarbe, durchsichtig")
     local function run(fn)
         return function()
@@ -127,7 +116,7 @@ local function buildDetails(s, f)
     s.action("Zwei gekoppelte Details-Fenster", 280,
         "Aussehen und Fenster: ein zweites Fenster unter dem ersten, beide im Skin und in den Größen der Vorlage",
         run(function() ns.DetailsSkin.CreateLinked() end))
-    -- The profile template (Skins/DetailsProfile.lua): two clicks, the second says what happens.
+    -- Profile template: two clicks, the second says what happens.
     local prof
     prof = s.action("Details-Profil „BoroUI“ anlegen", 280,
         "Alles: zweimal klicken, legt in Details das Profil „BoroUI“ an (zwei Fenster, Zahlenformat, Segmente) und schaltet darauf um",
@@ -143,7 +132,7 @@ local function buildDetails(s, f)
             end
         end))
     prof.confirm = ns.DesignKit.Confirm(prof, "Details-Profil „BoroUI“ anlegen", 6, prof.hintText)
-    -- The skin's ground (not the profile's): the template's (clear) until the player moves it.
+    -- The skin's ground.
     s.row("Hintergrund", UI.Stepper(f, function() return ns.DetailsSkin and ns.DetailsSkin.Ground() or 0 end,
         function(v) if ns.DetailsSkin then ns.DetailsSkin.SetGround(v) else ns.Config:Get("detailsskin").bgAlpha = v end end,
         0, 1, 0.05, function(v) return v == 0 and L("Durchsichtig") or pct(v) end))
@@ -166,7 +155,7 @@ local function build()
         tiles = {
             { "designer", "Zeilen-Designer", "Symbol, Balken, Name und Zahl einer Zeile frei anordnen",
                 function() DMS.RowDesigner.Open() end, hot = true },
-            -- Size, bar height and rows are Blizzard's: its own command opens the Edit Mode.
+            -- Blizzard's own command opens the Edit Mode.
             { "editmode", "Edit Mode öffnen", "Blizzards eigene Einstellungen des Meters in Blizzards Fenster ändern",
                 function() Head.CloseSettings() end, macro = _G.SLASH_EDITMODE1 or "/editmode" },
             { "move", "Fenster verschieben", "Das Meter mit BoroUIs Rahmen an seinen Platz ziehen",
@@ -186,8 +175,7 @@ local function build()
     })
 
     if details then
-        -- With Details loaded the meter in use is Details (wish 01.12.2026: "die normalen Settings
-        -- für den Blizzard Meter ausblenden, sodass man Änderungen nur in Details macht").
+        -- With Details loaded the Blizzard meter's settings are hidden.
         s.area("details", "Details")
         buildDetails(s, f)
         s.note("Größe, Zeilen, Inhalt, Schriftgrößen und Fenster stellst du in Details' eigenen Optionen ein (/details). "
@@ -195,7 +183,7 @@ local function build()
         return Head.Finish(s, f, "details")
     end
 
-    -- Allgemein: what Blizzard sets, visibility, reset.
+    -- Area "Allgemein".
     s.area("general", "Allgemein")
     s.bare()
     ns.MeterLayoutOptions.General(s, f)
@@ -247,8 +235,7 @@ local function build()
 
     ns.MeterLayoutOptions.Card(s, f, "window")
 
-    -- The breakdown beside the meter (wish 01.12.2026): its own card and rows; "Wie Meter" (stored
-    -- as nil) follows the meter's settings.
+    -- Breakdown: own card and rows; nil follows the meter.
     s.area("breakdown", "Aufschlüsselung")
     s.section("Aufschlüsselung", "Die Zauber eines Spielers neben dem Meter")
     local function opt(key, meterKey)
@@ -317,7 +304,7 @@ function Options:Refresh()
     if page and page.Refresh then page.Refresh() end
 end
 
--- Back to the defaults registered in Entries.lua.
+-- Back to the registered defaults.
 function Options:Reset()
     wipe(cfg())
     ns.Config:Register("meter", ns.Config:Defaults("meter"))
@@ -325,7 +312,7 @@ function Options:Reset()
     apply()
 end
 
--- As a page of the settings window (Settings.lua).
+-- The page frame for the settings window.
 function Options:Frame()
     if not page then page = build() end
     return page

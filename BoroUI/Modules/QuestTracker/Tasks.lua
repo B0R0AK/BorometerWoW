@@ -1,13 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- World quests and bonus objectives for BoroUI's quest tracker (Blizzard's tracker is hidden, so
--- its World Quest and Bonus Objective modules do not show). Read like Blizzard's
--- BonusObjectiveTracker and WorldQuestObjectiveTracker do: the task quests of the area the player
--- stands in (GetTasksTable, GetTaskInfo) and the watched world quests
--- (C_QuestLog.GetNumWorldQuestWatches); time left from C_TaskQuest.GetQuestTimeLeftSeconds.
--- Everything comes and goes with the quest events the tracker already follows; only the time left
--- needs a slow tick (Mode.lua).
+-- World quests and bonus objectives of the tracker; only the time left needs a slow tick.
 local D = ns.QuestTrackerData
 local num = D.Number
 
@@ -17,7 +11,7 @@ local slot = 0
 local function isWorld(id) return C_QuestLog.IsWorldQuest ~= nil and C_QuestLog.IsWorldQuest(id) == true end
 local function isWatched(id) return C_QuestLog.GetQuestWatchType ~= nil and C_QuestLog.GetQuestWatchType(id) ~= nil end
 
--- "2 Std", "35 Min": short, for the quiet note beside the title.
+-- Short time text ("2 Std", "35 Min").
 function D.TimeText(sec)
     sec = num(sec)
     if not sec or sec <= 0 then return nil end
@@ -33,7 +27,7 @@ local function title(id, taskName)
     return type(t) == "string" and t ~= "" and t or nil
 end
 
--- Fills a task entry; false when the client knows no name for it (data not loaded yet).
+-- Fills a task entry; false when the client has no name yet.
 local function fill(q, taskName)
     local t = title(q.id, taskName)
     if not t then return false end
@@ -47,7 +41,7 @@ local function fill(q, taskName)
     return true
 end
 
--- Frozen layout in combat (QuestTracker.lua): the task again, false when it is over.
+-- Refreshes a task for the frozen layout; false when it is over.
 function D.RefreshTask(q)
     local active = (C_TaskQuest and C_TaskQuest.IsActive and C_TaskQuest.IsActive(q.id) == true)
         or (C_QuestLog.IsOnQuest ~= nil and C_QuestLog.IsOnQuest(q.id) == true)
@@ -71,8 +65,7 @@ end
 
 local function trim(t, n) for i = n + 1, #t do t[i] = nil end end
 
--- World quests (in the area first, then the watched ones) and bonus objectives of the area.
--- Call after D.Quests: the entries come from the same pool, behind the quests.
+-- World quests and bonus objectives. Call after D.Quests: same pool.
 function D.Tasks(o)
     wipe(seen)
     slot = D.poolUsed or 0

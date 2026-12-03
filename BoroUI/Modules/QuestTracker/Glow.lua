@@ -1,15 +1,7 @@
 local _, ns = ...
 
--- A short glow on an objective that made progress (setting "Aufleuchten bei Fortschritt", on).
--- After each paint of a quest, world quest or bonus objective its objectives' counts
--- (numFulfilled, plain numbers only) are compared with those of the last paint; a count that went
--- up lets its line glow once. The first paint of a quest only remembers. QUEST_LOG_UPDATE (which
--- also follows QUEST_WATCH_UPDATE) brings the layout, so nothing polls.
---
--- The glow: a gold wash behind the line (gold is allowed here: it marks a number that changed),
--- faded in and out by an AnimationGroup. Texture and animation are made once per objective line
--- and stay with it: the lines are pooled with their rows (Rows.lua), so the glows are pooled too.
--- No OnUpdate; the engine runs the animation.
+-- Lets an objective glow once when its count went up since the last paint. Pooled with the lines,
+-- animated by the engine.
 local G = {}
 ns.QuestTrackerGlow = G
 local Theme = ns.Theme
@@ -62,7 +54,7 @@ function G.Play(r, l)
     g.ag:Play()
 end
 
--- After a paint: compare the counts of quest `id` with the last ones; `on`: the setting.
+-- Compares the counts of quest `id` with the last paint.
 function G.Check(r, id, objectives, on)
     local prev = last[id]
     local first = prev == nil

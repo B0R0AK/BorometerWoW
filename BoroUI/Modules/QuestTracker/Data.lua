@@ -1,9 +1,7 @@
 local _, ns = ...
 
--- Data of BoroUI's quest tracker: the watched quests with their log info, filtered and sorted by
--- the settings. Lists and quest entries are reused between layouts (a layout follows every quest
--- event); only what the API hands out (info, objectives) is new per call. Quest data is not
--- secret, numbers are still checked with ns.IsPlain before they are compared.
+-- Data of the quest tracker: watched quests, filtered and sorted. Lists and entries are reused;
+-- numbers are checked with ns.IsPlain.
 local D = {}
 ns.QuestTrackerData = D
 
@@ -13,7 +11,7 @@ D.watchCount = 0   -- watched quests of the last D.Quests call, before the filte
 local function plainNumber(v) return type(v) == "number" and ns.IsPlain(v) and v or nil end
 D.Number = plainNumber
 
--- The watch list (Blizzard's order) into the scratch list `ids`; returns it and its length.
+-- The watch list into the scratch list `ids`; returns it and its length.
 function D.Watched()
     local n = 0
     local count = C_QuestLog and C_QuestLog.GetNumQuestWatches and plainNumber(C_QuestLog.GetNumQuestWatches()) or 0
@@ -28,7 +26,7 @@ function D.Watched()
     return ids, n
 end
 
--- Distance to a quest in yards, nil when the client does not know it.
+-- Distance to a quest in yards, or nil.
 function D.Distance(id)
     if not (C_QuestLog and C_QuestLog.GetDistanceSqToQuest) then return nil end
     local sq = plainNumber(C_QuestLog.GetDistanceSqToQuest(id))
@@ -36,7 +34,7 @@ function D.Distance(id)
     return math.sqrt(sq)
 end
 
--- "120 m" or "120 yd": the client's own wording for a range (the arrow's distance text).
+-- The client's wording for a range.
 function D.DistText(dist)
     if not dist then return nil end
     local n = dist >= 1000 and ("%.1fk"):format(dist / 1000) or ("%d"):format(math.floor(dist + 0.5))
@@ -45,11 +43,10 @@ function D.DistText(dist)
     return ns.L("%s m"):format(n)
 end
 
--- Refreshers of the entries that are no quest of the log, by kind (world, bonus: Tasks.lua;
--- achievement, recipe, ...: the files of their sections).
+-- Refreshers of entries that are no log quest, by kind.
 D.RefreshKind = {}
 
--- Reads a quest's log info again into its entry; false when the quest left the log.
+-- Reads a quest's log info again; false when it left the log.
 function D.Refresh(q)
     if q.kind ~= "quest" then
         local fn = D.RefreshKind[q.kind]
@@ -72,7 +69,7 @@ local function byDistance(a, b)
     return a.order < b.order
 end
 
--- A reused entry of the pool (slot i), cleared of what an earlier layout left.
+-- A reused pool entry (slot i), cleared.
 function D.Entry(i, id, kind)
     local q = pool[i]
     if not q then
@@ -84,8 +81,7 @@ function D.Entry(i, id, kind)
     return q
 end
 
--- The watched quests, filtered and sorted by the settings `o`. The list is reused: read it before
--- the next call.
+-- Watched quests by the settings `o`. The list is reused: read it before the next call.
 function D.Quests(o)
     local watched, count = D.Watched()
     D.watchCount = count
@@ -111,23 +107,20 @@ function D.Quests(o)
     return list
 end
 
--- Percent of a quest's progress bar objective (0..100), nil when the client has none.
+-- Percent of a progress bar objective, or nil.
 function D.Percent(id)
     if type(GetQuestProgressBarPercent) ~= "function" then return nil end
     local p = plainNumber(GetQuestProgressBarPercent(id))
     return p and math.max(0, math.min(100, math.floor(p + 0.5))) or nil
 end
 
--- An auto-complete quest that is done: handed in from the tracker (ShowQuestComplete), as
--- Blizzard's QuestObjectiveTracker does on a click.
+-- Is this a finished auto-complete quest (handed in from the tracker)?
 function D.AutoComplete(q)
     if q.kind ~= "quest" or q.info.isAutoComplete ~= true then return false end
     return C_QuestLog.IsComplete ~= nil and C_QuestLog.IsComplete(q.id) == true
 end
 
--- Auto quest pop-ups ("Quest fertig – klicken zum Abgeben", offered quests). Two sources: the
--- client's list (GetNumAutoQuestPopUps, filled by Blizzard's tracker and quest frame) and
--- QUEST_AUTOCOMPLETE seen here, in case Blizzard's hidden tracker did not add it.
+-- Auto quest pop-ups, from the client's list and from QUEST_AUTOCOMPLETE.
 local own, popups, np = {}, {}, 0
 
 local function addPopup(id, kind)
@@ -148,11 +141,11 @@ end
 
 function D.AddPopup(id) if type(id) == "number" then own[id] = "COMPLETE" end end
 local untracked = {}
--- A quest left the log: its hint and its "untracked once" mark go.
+-- A quest left the log: forget its hint and mark.
 function D.Forget(id)
     if id ~= nil and ns.IsPlain(id) then own[id], untracked[id] = nil, nil end
 end
--- After a click on the pop-up: out of both lists.
+-- Drops a pop-up after its click.
 function D.DropPopup(id)
     own[id] = nil
     if type(RemoveAutoQuestPopUp) == "function" then RemoveAutoQuestPopUp(id) end
@@ -164,16 +157,15 @@ function D.Popups()
     local count = type(GetNumAutoQuestPopUps) == "function" and plainNumber(GetNumAutoQuestPopUps()) or 0
     for i = 1, count do addPopup(GetAutoQuestPopUp(i)) end
     for id in pairs(own) do
-        -- A finished quest that left the log needs no hint any more.
+        -- A finished quest that left the log needs no hint.
         if C_QuestLog.GetLogIndexForQuestID(id) then addPopup(id, "COMPLETE") else own[id] = nil end
     end
     for i = np + 1, #popups do popups[i] = nil end
     return popups
 end
 
--- "Fertige Quests automatisch entfernen": a watched quest that is complete leaves the watch list,
--- once per quest (tracked again by hand it stays). Auto-complete quests stay: they are handed in
--- from the tracker. Not for players in the new player experience (QuestUtil.CanRemoveQuestWatch).
+-- Removes finished quests from the watch list, once per quest; not auto-complete quests, not in the
+-- new player experience.
 function D.AutoUntrack()
     if not (C_QuestLog and C_QuestLog.IsComplete and C_QuestLog.RemoveQuestWatch) then return end
     if C_PlayerInfo and C_PlayerInfo.IsPlayerNPERestricted and C_PlayerInfo.IsPlayerNPERestricted() == true then return end

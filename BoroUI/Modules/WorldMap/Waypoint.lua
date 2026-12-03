@@ -1,27 +1,15 @@
 local _, ns = ...
 local L = ns.L
 
--- Waypoints by command (Paket 1, 02.12.2026): /boro way x y (the zone you stand in),
--- /boro way <zone name or map ID> x y, /boro way clear; the short /way only while no other addon
--- has it. Blizzard's own map pin is used (one waypoint, the arrow of super tracking); nothing is
--- drawn or stored by BoroUI. Read in Forever's sources (1.60.1):
---   * C_Map.CanSetUserWaypointOnMap(mapID), C_Map.SetUserWaypoint(UiMapPoint), ClearUserWaypoint,
---     HasUserWaypoint (MapDocumentation.lua); UiMapPoint.CreateFromCoordinates
---     (Blizzard_ObjectAPI/Mainline/UiMapPoint.lua); C_SuperTrack.SetSuperTrackedUserWaypoint.
---     Blizzard's own callers: WaypointLocationDataProvider.lua (Ctrl+click on the map) and the
---     "worldmap" hyperlink handler.
---   * the game rule Enum.GameRule.WorldMapTrackingPinDisabled removes Blizzard's pin button and its
---     click handler (Blizzard_WorldMap.lua, AddOverlayFrames); with it active BoroUI sets none either.
---   * slash commands: ChatFrameUtil.ImportAllListsToHash runs before every command, so a command
---     registered at login is found; hash_SlashCmdList keeps an entry until /reload.
--- Zone names come from the client (C_Map.GetMapChildrenInfo), no table of BoroUI's own.
+-- Waypoints by command (/boro way, the short /way only while free) through Blizzard's own map pin;
+-- nothing is drawn or stored. Not while the game rule WorldMapTrackingPinDisabled is active.
 local W = {}
 ns.Waypoint = W
 
 local function cfg() return ns.Config:Get("worldmap") end
 local function say(text, ...) ns.Debug.Print(L(text):format(...)) end
 
--- "45.2" or "45,2" (German keyboard) or "45.2," -> 45.2
+-- "45.2", "45,2" or "45.2," -> 45.2
 local function number(token)
     if not token then return end
     token = token:gsub(",$", ""):gsub(",", ".")
@@ -29,8 +17,7 @@ local function number(token)
     return tonumber(token)
 end
 
--- msg -> map reference (nil: where the player stands; a number: map ID; else a name), x, y (0 - 1).
--- nil when the text holds no two coordinates between 0 and 100.
+-- msg -> map reference (nil, map ID or name), x, y (0 - 1); nil without two coordinates.
 function W.Parse(msg)
     local tokens = {}
     for t in tostring(msg or ""):gmatch("%S+") do tokens[#tokens + 1] = t end
@@ -51,7 +38,7 @@ local function mapName(mapID)
 end
 W.MapName = mapName
 
--- All maps the client lists under the world of the player, once per session: lower name -> list.
+-- Map names under the player's world, once per session: lower name -> list.
 local index
 local function names()
     if index then return index end
@@ -76,14 +63,14 @@ local function names()
 end
 function W.ForgetNames() index = nil end   -- tests
 
--- A zone before any other kind of map of the same name.
+-- A zone before other maps of the same name.
 local function best(list)
     local zone = Enum.UIMapType and Enum.UIMapType.Zone or 3
     for _, info in ipairs(list) do if info.mapType == zone then return info end end
     return list[1]
 end
 
--- name -> mapID, or nil and the names that fit (several) or nothing (none).
+-- name -> mapID, or nil and the names that fit.
 function W.FindMap(name)
     local want = tostring(name):lower()
     local idx = names()
@@ -105,8 +92,7 @@ local function ruleForbids()
     return rule ~= nil and C_GameRules and C_GameRules.IsGameRuleActive and C_GameRules.IsGameRuleActive(rule) and true or false
 end
 
--- Sets Blizzard's waypoint. "ok" | "api" (the client has no map pins) | "rule" (a game rule
--- forbids them) | "nomap" (not on this map) | "failed" (the client refused).
+-- Sets Blizzard's waypoint: "ok" | "api" | "rule" | "nomap" | "failed".
 function W.Set(mapID, x, y)
     if not (C_Map and C_Map.SetUserWaypoint and C_Map.CanSetUserWaypointOnMap and UiMapPoint
         and UiMapPoint.CreateFromCoordinates) then return "api" end
@@ -137,7 +123,7 @@ local REPLY = {
     failed = "Wegpunkt: das Spiel hat die Markierung auf „%s“ abgelehnt.",
 }
 
--- Sets a waypoint and says what happened (also used by the notes).
+-- Sets a waypoint and says what happened.
 function W.Go(mapID, x, y)
     local state = W.Set(mapID, x, y)
     local name = mapName(mapID)
@@ -186,8 +172,7 @@ function W.Command(msg)
     return W.Go(mapID, x, y)
 end
 
--- The short command /way: only while no other addon has registered it (looked up at login, when
--- all addons are loaded), and only while the setting is on.
+-- The short /way: only while no other addon has it and the setting is on.
 local scanned   -- the globals are walked once per session
 local function taken()
     local hash = rawget(_G, "hash_SlashCmdList")

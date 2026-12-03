@@ -1,23 +1,9 @@
 local _, ns = ...
 local L = ns.L
 
--- Known places on the world map (03.12.2026): dungeon and raid entrances, zone crossings, flight
--- points, boats / zeppelins / trams, portals and spirit healers of the old world, which WoW
--- Forever's client does not know itself (C_EncounterJournal.GetDungeonEntrancesForMap stays empty
--- there, and the game has no data for paths between zones). The table of places is at the end of
--- this file; it is used with its author's permission and belongs to this file (do not move it
--- into a file of its own). The symbols are BoroUI's own drawings (Media/map-*.tga, white with
--- alpha, made by tools/gen-map-icons.py): gate (dungeon), keep (raid), keep over two lines
--- (dungeons and raids at one place), double arrow (crossing, turned like the path), wing (flight
--- point), ship (boat, zeppelin, tram), ring with a swirl (portal), ankh (spirit healer). Each on
--- a quiet round plate, in BoroUI's ink; under the pointer the sign glows and the ring lights up.
--- A click on a crossing, a ship or a portal opens the zone it leads to.
--- Switches: the page's switches (dungeons, raids, neighbours, travel, spirit healers). Flight
--- points, boats and portals of the other faction are left out. While Leatrix Maps is loaded and
--- shows a kind itself, BoroUI leaves that kind out (LeatrixRead.lua). A map with known crossings
--- gets no border signs from MapExtras.lua.
--- On the map like the entrance marks of MapExtras.lua: buttons on BoroUI's overlay, each on its
--- 1 px anchor in BoroUI's mirror frame inside the canvas. No pin, no data provider, no hook.
+-- Known places of the old world on the world map (entrances, crossings, flight points, boats,
+-- portals, spirit healers) with BoroUI's own symbols. The table at the end is used with its
+-- author's permission and belongs to this file: do not move it into a file of its own.
 local M = ns:GetModule("MapExtras")
 local Theme = ns.Theme
 local C = Theme.color
@@ -49,7 +35,7 @@ local function own(fac)
     return not faction or fac == faction
 end
 
--- Whether a kind is drawn now.
+-- Is a kind drawn now?
 local function wanted(kind)
     local o, R = cfg(), ns.MapLeatrix
     if kind == "both" then
@@ -68,7 +54,7 @@ P.Wanted = wanted
 local NONE = {}   -- read only
 function P.List(mapID) return P.DATA[mapID] or NONE end
 
--- MapExtras.lua asks: a map with known crossings needs no border signs.
+-- A map with known crossings needs no border signs.
 function P.ReplacesSigns(mapID)
     for _, r in ipairs(P.List(mapID)) do
         if r[1] == "c" then return true end
@@ -80,7 +66,7 @@ function P.Count(mapID)
     return #P.List(mapID)
 end
 
--- The zone a row leads to, and the name shown for the row.
+-- The zone a row leads to, and the row's name.
 local function targetOf(r)
     local k = r[1]
     if k == "c" then return r[5] end
@@ -125,7 +111,7 @@ local function tooltip(self)
     GameTooltip:Show()
 end
 
--- Marks like MapExtras.lua's entrance marks: made once per number, as children of the overlay.
+-- Marks, made once per number, as children of the overlay.
 local marks = {}
 local function mark(i, parent)
     local b = marks[i]
@@ -158,7 +144,7 @@ local function dress(b, r)
     b:SetSize(size, size)
     b.icon:SetSize(size - 8, size - 8)
     b.icon:SetTexture(kind[5])
-    -- The arrow is drawn pointing up; the row's turn counts from "up" too.
+    -- The arrow points up; the row's turn counts from "up".
     b.icon:SetRotation(r[1] == "c" and (r[6] or 0) or 0)
     local named = (r[1] == "d" or r[1] == "r" or r[1] == "b") and cfg().entranceNames and r[4]
     b.label:SetShown(named and true or false)
@@ -169,7 +155,7 @@ local function dress(b, r)
     paint(b, false)
 end
 
--- A journal entrance of the game at the same place is drawn by MapExtras.lua already.
+-- A journal entrance at the same place is drawn by MapExtras.lua already.
 local function inJournal(mapID, r, x, y)
     if r[1] ~= "d" and r[1] ~= "r" and r[1] ~= "b" then return false end
     for _, e in ipairs(M.Entrances(mapID)) do
@@ -198,7 +184,7 @@ local function draw()
         local kind = KINDS[r[1]]
         local x, y = r[2] / 100, r[3] / 100
         local fac = (r[1] == "f" or r[1] == "t" or r[1] == "p") and r[5] or nil
-        -- Whether a kind is wanted is the same for every row of one draw: asked once per kind.
+        -- Asked once per kind and draw.
         local w1 = kind and want[kind[1]]
         if kind and w1 == nil then
             w1 = wanted(kind[1]) and true or false

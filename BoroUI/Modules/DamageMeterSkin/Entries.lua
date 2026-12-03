@@ -1,10 +1,7 @@
 local _, ns = ...
 
--- Row skin for Blizzard's damage meter (DamageMeterEntryTemplate and its source/spell variants).
--- Rows live in ScrollBox pools and are reused, so every frame is hooked exactly once (weak set).
--- Blizzard feeds bars and texts with secret values: this file only calls setters on them and
--- never reads sizes, points, values or texts. No keys are written into Blizzard's frames, so the
--- meter's own code keeps running untainted.
+-- Row skin for Blizzard's damage meter. Rows are pooled: hook each once. Secret values: only call
+-- setters, never read; taint: no keys in Blizzard's frames.
 local Theme = ns.Theme
 local C = Theme.color
 
@@ -14,7 +11,7 @@ ns.DamageMeterSkin = DMS
 local hooked = setmetatable({}, { __mode = "k" })
 local lastColor = setmetatable({}, { __mode = "k" })
 
--- `role` from Theme.roles (DESIGN.md typography); a number keeps the old (size) form.
+-- `role` from Theme.roles; a number is a size.
 function DMS.Font(fs, role, color)
     if not fs then return end
     if type(role) == "number" then
@@ -24,11 +21,7 @@ function DMS.Font(fs, role, color)
     end
 end
 
--- Settings of the meter skin (/bm meter). Blizzard's Edit Mode already covers size, bar height,
--- padding, transparency, class color on/off, spec icon and text size; these are the rest.
--- Since 02.12.2026 new profiles start with the Details look (DetailsLook.lua, read from the Details
--- profile template) laid over the values below; the values below are the look before, and stay the
--- fallback for the keys the Details look does not set. Stored profiles keep what they hold.
+-- Meter skin settings; new profiles start with the Details look laid over these.
 ns.Config:Register("meter", ns.MeterDetailsLook.Defaults({
     colorMode = "class",   -- class (Blizzard's class colors when wanted) | amber | series
     fill = 0.62,           -- share of the row color mixed into comb (DESIGN.md overlay: 62 %)
@@ -37,13 +30,11 @@ ns.Config:Register("meter", ns.MeterDetailsLook.Defaults({
     self = "edge",         -- own row: off | edge (gold edge, lite name) | wash (gold wash) | both
     numberFont = "display", -- display (Anton) | body
     nameSize = 12.5, valueSize = 14, outline = true,
-    -- Row designer (RowDesign.lua): off = Blizzard's row layout; on = BoroUI places icon, bar,
-    -- name and value. Points are anchor points of the row, offsets in px.
-    -- iconSet: spec (Blizzard) | class | circle | classic | color; nameMode: full | first.
+    -- Row designer: off = Blizzard's layout; points are anchor points of the row, offsets in px.
     row = { on = false, icon = { show = true, side = "left", size = 0 }, bar = { mode = "full", h = 4, gap = 2 },
         name = { point = "LEFT", x = 4, y = 0 }, value = { point = "RIGHT", x = -4, y = 0 },
         iconSet = "spec", nameMode = "full" },
-    -- The same for the breakdown's spell rows (added 01.12.2026).
+    -- The same for the breakdown's spell rows.
     spellRow = { on = false, icon = { show = true, side = "left", size = 0 }, bar = { mode = "full", h = 4, gap = 2 },
         name = { point = "LEFT", x = 4, y = 0 }, value = { point = "RIGHT", x = -4, y = 0 } },
     header = "dark",       -- dark | clear
@@ -54,7 +45,6 @@ ns.Config:Register("meter", ns.MeterDetailsLook.Defaults({
     corner = false,
     barRound = false,      -- rounded bar ends (fill and lane), wish 01.12.2026
     cardAlpha = 1,         -- the window's background on top of Edit Mode's transparency        -- window 1 bottom right above the micro menu (DamageMeterSkin.lua)
-    -- Added 30.11.2026 (wish: more settings for every element):
     barTexture = "flat",   -- flat | gradient | a LibSharedMedia status bar
     laneAlpha = 1,         -- the lane (track) under the fill
     edgeWidth = 3,
@@ -63,23 +53,19 @@ ns.Config:Register("meter", ns.MeterDetailsLook.Defaults({
     textEdge = nil,        -- outline | thick | shadow | none (nil: from the old `outline` switch)
     headerAlpha = 0.96, titleFont = "display", sessionPill = true,
     windowBg = "comb",     -- comb | pitch (style "flat")
-    -- Window style (redesign 01.12.2026: "passt so nicht ins BoroUI"): card = a BoroUI card with
-    -- gradient, light edge and soft shadow, the head a light band, the head buttons on control
-    -- plates; flat = the earlier flat colour.
+    -- Window style: card | flat.
     chrome = "card",
     borderColor = "hair",  -- hair | accent
     breakdownAlpha = 0.95,
-    -- Added 30.11.2026 (Visibility.lua): always | combat | group | fade; dimmed alpha; head always | hover.
+    -- Visibility: always | combat | group | fade; head always | hover.
     visibility = "always", fadeAlpha = 0.35, headMode = "always",
-    -- Added 02.12.2026 (BlizzLayout.lua): Blizzard's own meter settings may be written from BoroUI's
-    -- page into Blizzard's active Edit Mode layout. Off by default, per profile.
+    -- BoroUI may write Blizzard's Edit Mode layout; off by default.
     blizzWrite = false,
-    -- Added 01.12.2026 (wish: more ways to make the meter nicer):
     lightCap = 0.55,       -- brightness limit of the fill (light class colours); 1 = off
     laneColor = "comb",    -- comb | pitch | row (the row colour, faint)
     iconStyle = "frame",   -- frame (slot with hairline) | round (circle with a metal ring) | plain | hide
     headLine = "hair",     -- line under the head: hair | accent | none
-    -- Breakdown (spell rows beside the meter), added 01.12.2026; nil = like the meter.
+    -- Breakdown; nil = like the meter.
     bdBg = "card",         -- card (metal lift) | comb | pitch
     bdBorder = "hair",     -- hair | accent | none
     bdShadow = true,
@@ -92,8 +78,7 @@ ns.Config:Register("meter", ns.MeterDetailsLook.Defaults({
 local function cfg() return ns.Config:Get("meter") end
 DMS.Config = cfg
 
--- Spell rows of the breakdown read their own settings where set, the meter's otherwise. One
--- view table, no allocation per paint.
+-- Spell rows read their own settings where set, the meter's otherwise.
 local spellRows = setmetatable({}, { __mode = "k" })
 local BD_KEYS = { colorMode = "bdColorMode", nameSize = "bdNameSize", valueSize = "bdValueSize",
     iconStyle = "bdIconStyle", barTexture = "bdBarTexture" }
@@ -106,7 +91,7 @@ end })
 local function settingsOf(entry) return spellRows[entry] and bdView or cfg() end
 function DMS.IsSpellRow(entry) return spellRows[entry] == true end
 
--- A row's fill is its color mixed into comb (opaque).
+-- Mixes a colour into comb (opaque).
 function DMS.Mix(c, share)
     local mix = share or cfg().fill
     local base = C.comb
@@ -117,8 +102,7 @@ function DMS.Mix(c, share)
     }
 end
 
--- Flat panel from two textures on `owner`, placed relative to `anchor`. Regions instead of a
--- backdrop frame: they sit under the owner's children and need no frame-level juggling.
+-- Flat panel from two textures on `owner`, placed relative to `anchor`.
 function DMS.Box(owner, anchor, left, top, right, bottom, fill, alpha)
     local r = C.ridge
     local edge = owner:CreateTexture(nil, "BACKGROUND", nil, 1)
@@ -138,16 +122,15 @@ function DMS.Tint(texture, color, desaturate)
     texture:SetVertexColor(color[1], color[2], color[3])
 end
 
--- Post-hook of UpdateStyle: Blizzard re-sets the track atlas and its anchors there on every
--- style, icon or suppress-icon change, so the track is redone each time.
+-- Post-hook of UpdateStyle: Blizzard re-sets the track there, so it is redone each time.
 local function restyle(entry)
     local bar = entry.StatusBar
     local track = bar.Background
-    -- The lane (Bahn): comb, opaque by default, so the row reads as one plate with its fill on it.
+    -- The lane under the fill.
     local p = cfg().laneColor == "pitch" and C.pitch or C.comb
     local round = cfg().barRound and Theme.shape[5]
     if round then
-        -- Rounded lane: the same round shape, tinted.
+        -- Rounded lane.
         track:SetTexture(round.fill)
         track:SetTextureSliceMargins(round.margin, round.margin, round.margin, round.margin)
         track:SetTextureSliceMode(Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched or 0)
@@ -161,14 +144,12 @@ local function restyle(entry)
     track:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
     track:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
     if cfg().laneColor == "row" and DMS.PaintLane then DMS.PaintLane(entry) end
-    -- BoroUI's own row layout over Blizzard's (RowDesign.lua); the breakdown has its own.
+    -- BoroUI's own row layout on top.
     if DMS.ApplyRowDesign then DMS.ApplyRowDesign(entry) end
 end
 
--- Post-hook of SetStatusBarColor. `color` is one of Blizzard's color tables, picked from
--- non-secret fields (classFilename, sourceDisplayType). In "class" mode Blizzard's class colors
--- stay when the player turned them on in Edit Mode; a row without its own color is amber
--- (DESIGN.md: "Balkenfüllung ohne eigene Farbe"). Enemies keep the signal red in every mode.
+-- Post-hook of SetStatusBarColor; `color` comes from non-secret fields. Rows without a colour are
+-- amber, enemies stay red.
 local plain = ns.IsPlain
 
 local function pick(entry, color)
@@ -205,7 +186,7 @@ end
 
 local function textEdge(o)
     if o.textEdge then return o.textEdge end
-    -- A string in the old switch: the default of new profiles (DetailsLook.lua, Look.Defaults).
+    -- A string in the old switch names the outline.
     if type(o.outline) == "string" then return o.outline end
     return o.outline == false and "none" or "outline"
 end
@@ -216,13 +197,11 @@ local function face(key, fallback)
     return ns.Look and ns.Look:FontPath(key) or fallback
 end
 
--- Font and outline of one of the row's two texts (no table per paint).
+-- Font and outline of one row text.
 local function rowFont(fs, file, size, e, edgeMode, flags)
     if e and e.outline then
         Theme:ApplyOutline(fs, file, size, e.outline)
     elseif ns.Look and ns.Look.OutlineSpec(edgeMode) then
-        -- The page's outline is a key of Look.OUTLINE_LIST (02.12.2026); the older four are in it
-        -- and look as before (outline, thick: no shadow; shadow: 1 px; none: neither).
         Theme:ApplyOutline(fs, file, size, edgeMode)
     else
         fs:SetFont(file, size, flags)
@@ -236,20 +215,17 @@ local function paint(entry, color)
     local o = settingsOf(entry)
     local c = pick(entry, color)
     local m = DMS.Mix(c)
-    -- Light row colours (priest white, rogue yellow) left white text unreadable on the fill
-    -- (tested 30.11.2026). The fill is held below a brightness that keeps light text legible.
+    -- Keep the fill dark enough for light text.
     local lum = 0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3]
     local cap = o.lightCap or 0.55
     if cap < 1 and lum > cap then
         local k = cap / lum
         m = { m[1] * k, m[2] * k, m[3] * k }
     end
-    -- The fill: texture (flat, gradient or LibSharedMedia) on Blizzard's own fill texture object,
-    -- so its anchors and our sheen lines stay; gradient = lighter top, darker foot.
+    -- Fill texture on Blizzard's own fill object, so its anchors stay.
     local fill = entry.StatusBar:GetStatusBarTexture()
     local tex = ns.Look and ns.Look:BarPath(o.barTexture) or Theme.bar
-    -- Rounded ends: the fill takes BoroUI's round shape as a nine-slice (the ends keep their curve
-    -- whatever the length; the colour and gradient go on top as before).
+    -- Rounded ends: BoroUI's round shape as a nine-slice.
     local round = o.barRound and Theme.shape[5]
     if round then tex = round.fill end
     if d.tex ~= tex then
@@ -266,12 +242,12 @@ local function paint(entry, color)
     d.sheenTop:SetShown(o.sheen and not round)
     d.sheenBottom:SetShown(o.sheen and not round)
     if o.barTexture == "fade" or o.barTexture == "gradient" then
-        -- Colour objects kept per row (no new objects per paint).
+        -- Colour objects kept per row.
         d.c1 = d.c1 or CreateColor(0, 0, 0, 1)
         d.c2 = d.c2 or CreateColor(0, 0, 0, 1)
     end
     if o.barTexture == "fade" then
-        -- Runs out to the right: full colour at the start, a trace at the far end.
+        -- Fades out to the right.
         fill:SetVertexColor(1, 1, 1, 1)
         d.c1:SetRGBA(m[1], m[2], m[3], 1)
         d.c2:SetRGBA(m[1], m[2], m[3], 0.2)
@@ -295,7 +271,7 @@ local function paint(entry, color)
     end
     if d.iconFrame then
         local style = o.iconStyle or "frame"
-        -- The row designer may hide the symbol too (its dot, the Details look); then it stays hidden.
+        -- The row designer may hide the symbol; then it stays hidden.
         local r = DMS.LayoutOf and DMS.LayoutOf(entry)
         local off = r and r.on and type(r.icon) == "table" and r.icon.show == false
         d.iconFrame:SetAlpha((style == "hide" or off) and 0 or 1)
@@ -312,12 +288,11 @@ local function paint(entry, color)
     d.sheenTop:SetShown(o.sheen and not o.barRound)
     d.sheenBottom:SetShown(o.sheen and not o.barRound)
 
-    -- Fonts: names in the text face (semibold) by default, values in Anton or in the text face;
-    -- each with its own face and ink. Ink "row" is the row colour lifted towards white.
+    -- Fonts and inks of name and value.
     local bar = entry.StatusBar
     local edgeMode = textEdge(o)
     local flags = (edgeMode == "outline" and "OUTLINE") or (edgeMode == "thick" and "THICKOUTLINE") or ""
-    -- One table per row for the lifted colour, reused (paint runs for every row in combat).
+    -- One reused table per row for the lifted colour.
     local lifted = d.lifted
     if not lifted then
         lifted = {}
@@ -325,8 +300,7 @@ local function paint(entry, color)
     end
     lifted[1], lifted[2], lifted[3] = c[1] + (1 - c[1]) * 0.35, c[2] + (1 - c[2]) * 0.35, c[3] + (1 - c[3]) * 0.35
     local nameInk = goldEdge and C.lite or (o.nameColor == "row" and lifted) or C.text
-    -- Font and outline per text from the row designer (RowDesign.lua, wish 02.12.2026): only
-    -- SetFont and the shadow on Blizzard's font strings, never their text or values.
+    -- Font and outline per text from the row designer; never touches text or values.
     local lay = DMS.LayoutOf and DMS.LayoutOf(entry)
     local ne, ve = lay and lay.name, lay and lay.value
     Theme:SetRole(bar.Name, "labelBold", nameInk, o.nameSize)
@@ -340,35 +314,31 @@ local function paint(entry, color)
 end
 
 local function recolor(entry, color)
-    -- Blizzard skips SetVertexColor when the color did not change; then ours is still in place.
+    -- Blizzard skips SetVertexColor when the colour did not change.
     if lastColor[entry] == color then return end
     lastColor[entry] = color
     paint(entry, color)
 end
 
--- Lane in the row colour after Blizzard re-set the track (UpdateStyle).
+-- Lane in the row colour after Blizzard re-set the track.
 function DMS.PaintLane(entry)
     if not deco[entry] then return end
     local lane = DMS.Mix(pick(entry, entry.statusBarColor), 0.22)
     entry.StatusBar.Background:SetColorTexture(lane[1], lane[2], lane[3], cfg().laneAlpha or 1)
 end
 
--- After every Init (pooled rows change their source) the own-row state may have changed.
--- Blizzard calls Init for every visible row on each session update (several times a second in
--- combat). Repainting is only needed when what paint reads has changed: the row colour, "is it
--- me", the place (series colours) or the settings (performance review 01.12.2026).
+-- After Init: repaint only when colour, own row, place (series) or settings changed.
 local sig = setmetatable({}, { __mode = "k" })
 local generation = 0
 function DMS.SettingsChanged() generation = generation + 1 end
 local function reinit(entry)
-    -- Icon set and short name (RowDesign.lua): Init re-sets both on every call.
+    -- Init re-sets icon and name on every call.
     if DMS.ApplyIdentity and not spellRows[entry] then DMS.ApplyIdentity(entry) end
     local col = entry.statusBarColor
     local idx = entry.index
     if (col ~= nil and ns.IsSecret(col)) or (idx ~= nil and ns.IsSecret(idx)) then paint(entry, col) return end
     local me = isSelf(entry)
-    -- The place only decides the colour in the mode "series": elsewhere a change of place alone
-    -- needs no repaint.
+    -- The place only matters in the mode "series".
     if settingsOf(entry).colorMode ~= "series" then idx = nil end
     local s = sig[entry]
     if s and s[1] == col and s[2] == me and s[3] == idx and s[4] == generation then return end
@@ -378,7 +348,7 @@ local function reinit(entry)
     paint(entry, col)
 end
 
--- Breakdown rows (DamageMeterSpellEntryMixin.Init) come through here.
+-- Entry point for breakdown rows.
 function DMS.SkinSpellEntry(entry)
     if not entry then return end
     if not spellRows[entry] then
@@ -395,20 +365,19 @@ function DMS.SkinEntry(entry)
     hooked[entry] = true
 
     bar:SetStatusBarTexture(Theme.bar)
-    -- The shadow edge is only ever shown/hidden and alpha-set by Blizzard, never re-textured.
+    -- Hide Blizzard's shadow edge.
     bar.BackgroundEdge:SetTexture(nil)
     local d = {}
-    -- Left edge, anchored to the bar (constant size).
+    -- Left edge.
     d.edge = line(bar, "OVERLAY")
     d.edge:SetWidth(3)
     d.edge:SetPoint("TOPLEFT", bar, "TOPLEFT")
     d.edge:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT")
-    -- Gold wash over the own row (--pick-wash: from the left, fading to the right).
+    -- Gold wash over the own row.
     d.wash = line(bar, "ARTWORK")
     d.wash:SetAllPoints(bar)
     d.wash:SetGradient("HORIZONTAL", CreateColor(0.878, 0.651, 0.290, 0.18), CreateColor(0.878, 0.651, 0.290, 0.045))
-    -- Metal sheen on the fill (--fill-tex-kompakt). Anchored to the fill, whose size Blizzard sets
-    -- from secret values: these regions inherit the secret aspect, we never read them.
+    -- Sheen on the fill. Its size is secret: never read these regions.
     local fill = bar:GetStatusBarTexture()
     d.sheenTop = line(bar, "ARTWORK")
     d.sheenTop:SetVertexColor(1, 1, 1, 0.5)
@@ -422,7 +391,7 @@ function DMS.SkinEntry(entry)
     d.sheenBottom:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
     deco[entry] = d
 
-    -- Class / spell icon as a Borometer slot: cropped, on pitch with a hairline.
+    -- Icon as a cropped slot with a hairline.
     local iconFrame = ns.Skin.IsWidget(entry.Icon) and entry.Icon or nil
     local icon = iconFrame and ns.Skin.IsWidget(iconFrame.Icon) and iconFrame.Icon or nil
     if icon and type(icon.SetTexCoord) == "function" then
@@ -433,20 +402,19 @@ function DMS.SkinEntry(entry)
     end
 
     hooksecurefunc(entry, "UpdateStyle", restyle)
-    -- The row height comes from Edit Mode; an automatic icon size follows it.
+    -- An automatic icon size follows the row height.
     if type(entry.SetBarHeight) == "function" then hooksecurefunc(entry, "SetBarHeight", restyle) end
     hooksecurefunc(entry, "SetStatusBarColor", recolor)
     if type(entry.Init) == "function" then hooksecurefunc(entry, "Init", reinit) end
 
     restyle(entry)
-    -- The new bar texture may come back white, and Blizzard only recolors on a change.
+    -- Recolour: Blizzard only recolours on a change.
     local color = entry.statusBarColor
     lastColor[entry] = color
     paint(entry, color)
 end
 
--- Round icon (wish 01.12.2026, a picture of a round-icon meter): the icon cut to a circle by a
--- mask, on a metal ring (two circles behind it: a light rim and a dark gap). Made on first use.
+-- Round icon: mask and metal ring, made on first use.
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 function DMS.RoundIcon(d, on)
     local frame, icon = d.iconFrame, d.icon
@@ -479,7 +447,7 @@ function DMS.RoundIcon(d, on)
     r.gap:SetShown(on)
 end
 
--- Re-applies the settings to every skinned row (options panel).
+-- Re-applies the settings to every skinned row.
 function DMS.ApplyRows()
     DMS.SettingsChanged()
     for entry in pairs(hooked) do
@@ -489,11 +457,11 @@ function DMS.ApplyRows()
     end
 end
 
--- Exposed for tests only.
+-- Tests only.
 DMS._hooked = hooked
 DMS._deco = deco
 
--- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+-- /boro perf: measured only while the profiler runs.
 ns.Perf:Site("Meter", "Meter-Zeile malen", function() return paint end, function(fn) paint = fn end)
 ns.Perf:Field("Meter", "Meter-Zeile Name/Symbol", DMS, "ApplyIdentity")
 ns.Perf:Field("Meter", "Meter-Zeile bauen", DMS, "SkinEntry")
