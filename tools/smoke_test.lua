@@ -22003,6 +22003,23 @@ test("waypoint ui: marker, sign as BoroUI card, BoroUI faces, options tinted; ho
             assert(m.icon.symbol.vcolor == nil and m.icon.symbol.alpha == nil and m.icon.symbol.desat == nil, "the symbol stays Waypoint UI's")
             assert(m.icon.ground.vcolor[1] == 1 and m.icon.ground.desat == nil, "its colour is read, never set")
             assert(WP.Badge(sign.real.Background.ContextIcon) and WP.Badge(n.real.ContextIcon), "the same icon on sign and navigator")
+            -- Own symbols for Waypoint UI's own files; game atlases stay.
+            local ART = "Interface\\AddOns\\WaypointUI\\Art\\Icons\\"
+            assert(WP.GlyphFor(ART .. "Navigation") == "wp-nav" and WP.GlyphFor(ART:gsub("\\", "/") .. "MapPin.blp") == "wp-pin", "by file name")
+            assert(WP.GlyphFor(ART .. "AvailableCampaignQuest") == "wp-offer" and WP.GlyphFor(ART .. "CompleteQuest") == "wp-quest"
+                and WP.GlyphFor(ART .. "IncompleteWeeklyQuest") == "wp-quest", "quest marks")
+            assert(WP.GlyphFor(ART .. "Logo") == nil and WP.GlyphFor(12345) == nil and WP.GlyphFor(S.secret("x", "string")) == nil,
+                "unknown, file ID or secret: Waypoint UI's symbol stays")
+            assert(b.glyph == nil, "no file name: no own symbol")
+            local symFrame = m.real.ContextIcon.ImageTexture
+            function m.icon.symbol:GetTexture() return ART .. "Navigation" end
+            WP.Marker()
+            assert(b.glyph and b.glyph.shown and b.glyph.texture:find("wp%-nav%.tga$") and b.glyph.parent == m.icon.real, "own arrow on the icon")
+            assert(symFrame.alpha == 0 and m.icon.symbol.alpha == nil and m.icon.symbol.vcolor == nil, "Waypoint UI's symbol hidden through its frame only")
+            function m.icon.symbol:GetTexture() return 12345 end
+            WP.Marker()
+            assert(not b.glyph.shown and symFrame.alpha == 1, "an atlas again: Waypoint UI's symbol is back")
+            m.icon.symbol.GetTexture = nil
             WP.Marker()
             assert(WP.Badge(m.real.ContextIcon) == b, "one plate however often it paints")
             -- The beam: calmer through its two texture frames; colour, masks and the frames

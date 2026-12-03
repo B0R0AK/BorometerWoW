@@ -97,6 +97,57 @@ function WP.Fonts()
     end
 end
 
+-- BoroUI's own symbols for Waypoint UI's own ones, by the file name of its texture. Game
+-- atlases (flight master, dig site, ...) stay as they are.
+local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
+local GLYPH = { navigation = "wp-nav", mappin = "wp-pin", redirect = "wp-turn", vignetteelite = "wp-star" }
+local GLYPH_SIZE = 0.46  -- of the ground's box
+local function glyphFor(path)
+    if not (ns.IsPlain(path) and type(path) == "string") then return end
+    local low = path:lower():gsub("/", "\\")
+    local name = low:match("\\art\\icons\\([%a%-]+)$") or low:match("\\art\\icons\\([%a%-]+)%.%a+$")
+    if not name then return end
+    if GLYPH[name] then return GLYPH[name], C.inkHi end
+    if name:find("^available%a*quest$") then return "wp-offer", C.inkHi end
+    if name:find("^incomplete%a*quest$") then return "wp-quest", C.dim end
+    if name:find("^complete%a*quest$") then return "wp-quest", C.inkHi end
+end
+WP.GlyphFor = glyphFor  -- tests
+
+-- Shows BoroUI's symbol in place of Waypoint UI's, or gives its symbol back.
+local function glyph(icon, box, b)
+    local tf = icon.ImageTexture
+    local art = textureOf(tf)
+    if not art or type(art.GetTexture) ~= "function" or type(tf.SetAlpha) ~= "function" then return end
+    local file, col = glyphFor(art:GetTexture())
+    if not file then
+        if b.glyphFile then
+            b.glyphFile = nil
+            b.glyph:Hide()
+            tf:SetAlpha(1)
+        end
+        return
+    end
+    if not b.glyph then
+        b.glyph = icon:CreateTexture(nil, "OVERLAY")
+        b.glyph:SetPoint("CENTER", box, "CENTER", 0, 0)
+    end
+    local w = type(box.GetWidth) == "function" and box:GetWidth()
+    w = (ns.IsPlain(w) and type(w) == "number" and w > 0) and math.floor(w * GLYPH_SIZE + 0.5) or 16
+    if b.glyphSize ~= w then
+        b.glyphSize = w
+        b.glyph:SetSize(w, w)
+    end
+    if b.glyphFile ~= file then
+        b.glyphFile = file
+        b.glyph:SetTexture(MEDIA .. file .. ".tga")
+        b.glyph:SetVertexColor(col[1], col[2], col[3], 1)
+        b.glyph:Show()
+    end
+    -- Waypoint UI's symbol hides through its texture frame; its texture is never written.
+    tf:SetAlpha(0)
+end
+
 -- The icon of marker, sign and navigator: the ground frame and the symbol.
 local function badge(icon)
     if not usable(icon) or type(icon.CreateTexture) ~= "function" then return end
@@ -114,6 +165,7 @@ local function badge(icon)
         badges[icon] = b
     end
     tf:SetAlpha(0)
+    glyph(icon, box, b)
     if type(art.GetVertexColor) == "function" then
         local r, g, bl = art:GetVertexColor()
         if ns.IsPlain(r) and ns.IsPlain(g) and ns.IsPlain(bl) and type(r) == "number" then
