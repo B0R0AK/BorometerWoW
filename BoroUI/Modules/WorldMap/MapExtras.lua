@@ -35,9 +35,16 @@ end
 
 -- Overlay over the map and mirror inside the canvas, once per canvas.
 local layers = setmetatable({}, { __mode = "k" })
+local LIFT = 2000   -- the overlay's level above the canvas
+-- A clipping frame draws its children at its own level: the overlay must sit above the canvas on every map,
+-- not only where border signs are drawn.
+local function lift(o, canvas)
+    local level = (canvas:GetFrameLevel() or 0) + LIFT
+    if o.clip:GetFrameLevel() ~= level then o.clip:SetFrameLevel(level) end
+end
 local function layer(map, canvas)
     local o = layers[canvas]
-    if o then return o end
+    if o then lift(o, canvas) return o end
     local sc = ns.Skin.IsWidget(map.ScrollContainer) and map.ScrollContainer or canvas:GetParent() or map
     local clip = CreateFrame("Frame", nil, map)
     clip:SetAllPoints(sc)
@@ -46,6 +53,7 @@ local function layer(map, canvas)
     mirror:SetAllPoints(canvas)
     o = { clip = clip, mirror = mirror, anchors = {} }
     layers[canvas] = o
+    lift(o, canvas)
     return o
 end
 M.Layer = function(canvas) return layers[canvas] end   -- tests

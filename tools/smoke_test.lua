@@ -23540,4 +23540,15 @@ test("quest tracker: title in the difficulty colour, symbol at dungeon and raid 
     if not ok then error(err, 0) end
 end)
 
+test("map extras: the overlay sits above the canvas from its first use, on maps without border signs too", function()
+    local M = ns:GetModule("MapExtras")
+    local map, canvas = S.newWidget(), S.newWidget()
+    canvas:SetFrameLevel(7)
+    local o = M.LayerFor(map, canvas)
+    assert(o.clip:GetFrameLevel() == 2007, "lifted when made: " .. tostring(o.clip:GetFrameLevel()))
+    -- The canvas moved up: followed at the next use.
+    canvas:SetFrameLevel(30)
+    assert(M.LayerFor(map, canvas) == o and o.clip:GetFrameLevel() == 2030, "follows the canvas")
+end)
+
 print(("OK %d tests"):format(passed))
