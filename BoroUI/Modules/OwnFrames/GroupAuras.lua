@@ -1,19 +1,10 @@
 local _, ns = ...
 
--- Debuffs and buffs on the group and raid frames (wishes 01.12.2026). Until 02.12.2026 this file
--- drew them itself: two Blizzard AuraContainers on every party row and raid member, from the
--- sections "groupdebuffs" and "groupbuffs", beside the designer's aura elements. Now there is one
--- source: the designer elements of the frame setting (AuraModel.lua, AuraElements.lua). What is
--- left here is the way over:
---   the old sections stay registered (their values are read once, never written again);
---   once per profile and frame setting (party, every raid tier) they become the elements
---   debuffs and buffs (Config migration 3 and, for settings made later, FrameConfig; marker
---   groupAuras, like bossAuras: a removed element stays removed);
---   the same conversion gives the defaults of a new tier, a reset and the base profiles.
+-- Conversion of the old sections "groupdebuffs" / "groupbuffs" into aura elements
+-- (AuraModel.lua), once per profile and frame setting (marker groupAuras).
 local OF = ns.OwnFramesModule
 
--- max was the icons per row; rows and grow (down | up) made a grid. Side "above": a row over the
--- frame or tile, the party column makes room for it (OwnFrames.lua, PlaceInGroup).
+-- Old defaults: max was the icons per row.
 local OLD = {
     debuffs = { enabled = true, size = 20, max = 4, spacing = 2, onlyDispel = false,
         side = "right", timer = false, rows = 1, grow = "down" },
@@ -29,13 +20,7 @@ OF.GroupAuras = M
 
 local function whole(v, default) return math.max(1, math.floor(tonumber(v) or default)) end
 
--- One old section as an element entry, nothing lost:
---   enabled -> show, max -> perRow, max x rows -> max, timer -> time, size, spacing
---   debuffs: mode (or the older onlyDispel) -> filter all | dispellable | mine
---   buffs: onlyMine -> filter own, else timed (permanent buffs were always hidden); maxDur
---   side left | right: beside the frame, one row centred, several from its top (grow up: bottom)
---   side above: over the frame, rows upwards; side inside: debuffs bottom left, buffs top right
--- Raid tiles stood side by side: always inside, one row of three at most.
+-- One old section as an element entry. Raid tiles: always inside, one row.
 function M.FromOld(kind, o, raid)
     local d = OLD[kind]
     o = type(o) == "table" and o or d
@@ -60,13 +45,10 @@ function M.FromOld(kind, o, raid)
     return e
 end
 
--- The defaults of a group or raid setting (a new entry from the card, a reset in the designer).
+-- Defaults of a group or raid setting.
 function OF.GroupAuraDefault(kind, raid) return M.FromOld(kind, OLD[kind], raid) end
 
--- Once per profile and setting table (marker groupAuras). From the migration below for every
--- stored profile, and from FrameConfig when a setting is first used (a new raid tier, an imported
--- profile). An element the designer already had stays: it was the one shown (the old rows stepped
--- aside for it). old: the profile's sections; by default those of the profile in use.
+-- Seeds once per setting table; an element the designer already had stays.
 function OF.SeedGroupAuras(t, raid, old)
     if t.groupAuras then return end
     t.groupAuras = true
@@ -80,8 +62,7 @@ function OF.SeedGroupAuras(t, raid, old)
     end
 end
 
--- Config migration 3 (Core/Config.lua): the party setting and every raid tier of one stored
--- profile. Settings that do not exist yet are converted when they are first used.
+-- Config migration 3: the party setting and every raid tier of one profile.
 function OF.MigrateGroupAuras(p)
     local frames = type(p.ownframes) == "table" and p.ownframes.frames
     if type(frames) ~= "table" then return end
@@ -92,6 +73,6 @@ function OF.MigrateGroupAuras(p)
     end
 end
 
--- Adapters for the callers of the old drawing path.
+-- Adapters for older callers.
 M.RoomAbove = function(key) return OF.AuraRoomAbove(key) end
 function M.Apply() OF:Apply() end

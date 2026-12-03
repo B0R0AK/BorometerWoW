@@ -1,23 +1,10 @@
 local _, ns = ...
 
--- BoroUI's own raid frames (wishes 02.12.2026: "Raidframes natürlich auch mit Designer", a block
--- per raid group, layouts per raid size). Own work; Blizzard's SecureGroupHeaders.lua was read.
---   headers  one SecureGroupHeaderTemplate per raid group (1-8, groupFilter = the group). Blizzard's
---            secure code makes the children, gives each its unit attribute and shows, hides and
---            places them - also in combat, when players join, leave or change groups.
---   members  the children (SecureUnitButtonTemplate) get the same building blocks as the party
---            rows (OwnFrames' M.Adopt). All five of every group are made at login, out of combat
---            (startingIndex trick), so nothing has to be built in a fight. The unit of a member
---            changes with the roster: OnAttributeChanged moves its unit events and updates it.
---   tiers    layouts per raid size (default up to 20, 30, 40 players; up to seven, limits free).
---            Each tier has its own frames[<id>] setting (size, design, texts, elements, the
---            arrangement of the groups) and its own place. The tier follows GetNumGroupMembers().
--- Combat: header attributes, sizes, places and the tier change only out of combat
--- (ns.Combat:Defer). A member whose unit changes in combat updates its bars and texts at once
--- (plain widget calls); its aura containers and private aura anchors are bound to the unit out of
--- combat only, as everywhere in BoroUI, so they are hidden until the fight ends instead of
--- showing another player's auras (open check in docs/RECHERCHE.md).
--- Layout and preview: RaidLayout.lua. Settings card: RaidOptions.lua.
+-- BoroUI's raid frames: one SecureGroupHeaderTemplate per raid group; its children become
+-- unit frames (all made at login, out of combat). Tiers = layouts per raid size.
+-- Header attributes, sizes, places and the tier change out of combat only (ns.Combat:Defer).
+-- A unit change in combat updates bars and texts; aura containers wait for the fight's end.
+-- Layout and preview: RaidLayout.lua. Settings: RaidOptions.lua.
 local OF = ns.OwnFramesModule
 local R = {}
 OF.Raid = R
@@ -36,8 +23,7 @@ R.Copy = copy
 local DEFAULT_TIERS = { { "raid20", 20, 92, 44 }, { "raid30", 30, 80, 38 }, { "raid40", 40, 72, 32 } }
 local function byMax(a, b) return a.max < b.max end
 
--- The list of tiers, ordered by their upper limit; made on first use with the three defaults
--- (their tiles get smaller as the raid grows).
+-- The tiers, ordered by upper limit; made on first use.
 function R.Tiers()
     local c = cfg()
     if type(c.tiers) ~= "table" or #c.tiers == 0 then
@@ -58,14 +44,14 @@ function R.Tier(id)
 end
 function R.IsTier(id) return type(id) == "string" and R.Tier(id) ~= nil end
 
--- The tier for a raid of n players: the first whose limit holds them, else the largest.
+-- The tier for n players: the first whose limit holds them, else the largest.
 function R.TierFor(n)
     local tiers = R.Tiers()
     for _, t in ipairs(tiers) do if n <= t.max then return t end end
     return tiers[#tiers]
 end
 
--- "Raid 21–30": from the tier below to its own limit.
+-- Label like "Raid 21–30".
 function R.Label(id)
     local t, i = R.Tier(id)
     if not t then return "Raid" end
@@ -85,7 +71,7 @@ local function relabel()
     for _, t in ipairs(R.Tiers()) do ns.Mover:SetLabel("Unit_" .. t.id, R.Label(t.id)) end
 end
 
--- A new upper limit (1-40); two tiers never share one. The list stays ordered.
+-- Sets a tier's upper limit (1-40); no two tiers share one.
 function R.SetMax(id, max)
     local t = R.Tier(id)
     max = math.max(1, math.min(GROUPS * PER_GROUP, math.floor(tonumber(max) or 0)))
@@ -98,8 +84,7 @@ function R.SetMax(id, max)
     return true
 end
 
--- A new tier (up to seven), empty or as a copy of another one. Its limit is the first free step
--- of five; returns its id.
+-- Adds a tier (up to seven), empty or as a copy; returns its id.
 function R.AddTier(copyFrom)
     local tiers = R.Tiers()
     if #tiers >= MAX_TIERS then return nil end
@@ -125,7 +110,7 @@ function R.AddTier(copyFrom)
     return id
 end
 
--- Takes a tier off the list (one always stays). Its setting is kept in the profile.
+-- Removes a tier (one always stays); its setting stays in the profile.
 function R.RemoveTier(id)
     local tiers = R.Tiers()
     local _, i = R.Tier(id)
@@ -138,14 +123,13 @@ function R.RemoveTier(id)
     return true
 end
 
--- The whole layout of one tier onto another: size, design, texts, elements, arrangement. The
--- target's table stays the same one (frames hold on to it).
+-- Copies a tier's whole layout onto another; the target keeps its table.
 function R.CopyTier(from, to)
     if from == to or not (R.IsTier(from) and R.IsTier(to)) then return false end
     R.SetState(to, OF.FrameConfig(from))
     return true
 end
--- A tier's setting as a copy, and back (the designer's undo).
+-- A tier's setting as a copy, and back (undo).
 function R.State(id) return copy(OF.FrameConfig(id)) end
 function R.SetState(id, state)
     local o = OF.FrameConfig(id)
@@ -154,17 +138,17 @@ function R.SetState(id, state)
 end
 
 -- Members -------------------------------------------------------------------------------------
-local headers = {}        -- raid group -> header
+local headers = {}  -- raid group -> header
 local members = 0
 local dirty, rebindQueued = {}, false
 R._headers = headers      -- tests
 
 function R.IsActive() return next(headers) ~= nil end
--- BoroUI's raid frames instead of the party frames (the party frames hide then).
+-- Do the raid frames stand in for the party frames?
 function R.TakesParty() return (cfg().enabled and cfg().inParty) and true or false end
 
 local EMPTY = {}
--- Every aura holder of a member (each has .unit, the unit its container is bound to).
+-- Every aura holder of a member.
 local function eachHolder(f, fn)
     local DG = OF.DispelGlow
     if DG and DG._holders[f.key] then fn(DG._holders[f.key], f) end
@@ -176,7 +160,7 @@ end
 local function hideStale(h, f) if h.unit ~= f.unit then h:SetAlpha(0) end end
 local function showAgain(h) h:SetAlpha(1) end
 
--- A member without a unit: its aura containers are released (AuraElements.lua, DispelGlow.lua).
+-- Releases the aura containers of a member without a unit.
 local function release(f)
     OF.UpdateAuraElements(f)
     if OF.DispelGlow then OF.DispelGlow.Refresh(f) end
@@ -187,22 +171,20 @@ local function rebind()
     for f in pairs(dirty) do
         dirty[f] = nil
         OF.UpdateAll(f)
-        -- Without a unit the full update ends early: the aura containers are released here.
+        -- Without a unit the full update ends early.
         if f.unit == "none" then release(f) end
         eachHolder(f, showAgain)
     end
 end
 
--- The header gave the member another unit (or none). Runs in combat too: only plain widget
--- calls on the member's own regions; nothing protected.
+-- The header gave the member another unit. Runs in combat too: plain widget calls only.
 local function setUnit(f, unit)
     local u = unit or "none"
     if f.unit == u then return end
     f.unit = u
     OF.WatchUnit(f, unit)
     if not unit then
-        -- The member is out of use: its aura containers are released (AuraElements.lua), after
-        -- the fight when in one.
+        -- Out of use: release the aura containers, after the fight when in one.
         if InCombatLockdown() then
             dirty[f] = true
             if not rebindQueued then
@@ -229,8 +211,7 @@ local function onAttribute(self, name, value)
     if name == "unit" then ns.Debug.Guard("Raid", setUnit, self, value) end
 end
 
--- One child of a header becomes a BoroUI unit frame. Out of combat (the members are made at
--- login); a child the header had to make in a fight waits for its end.
+-- A header's child becomes a BoroUI unit frame. Out of combat; else it waits.
 local function adopt(child)
     if child.boroKey then return end
     members = members + 1
@@ -266,7 +247,7 @@ function R.Scan()
     end
 end
 
--- The members of a header, in the header's order (also unadopted ones).
+-- The members of a header, in its order.
 function R.Children(g)
     local h, out = headers[g], {}
     for i = 1, PER_GROUP do
@@ -281,7 +262,7 @@ local function makeHeader(g)
     local h = CreateFrame("Frame", "BorometerRaidGroup" .. g, UIParent, "SecureGroupHeaderTemplate")
     h:Hide()
     h.group = g
-    -- Called from the header's initialConfigFunction when it had to make a child itself.
+    -- Called from initialConfigFunction when the header made a child itself.
     h.BoroChild = function() R.Scan() end
     h:SetAttribute("template", "SecureUnitButtonTemplate")
     h:SetAttribute("templateType", "Button")
@@ -296,7 +277,7 @@ end
 -- Tier in use -----------------------------------------------------------------------------------
 local active, switchQueued
 
--- The tier that should be in use: the one being previewed, else by the number of players.
+-- The tier that should be in use: the previewed one, else by player count.
 local function wanted()
     if R.forced and R.IsPreview() and R.IsTier(R.forced) then return R.forced end
     local n = GetNumGroupMembers and GetNumGroupMembers() or 0
@@ -310,13 +291,11 @@ local function switch()
     if id == active then return end
     active = id
     OF.SetRaidTier(id)
-    -- Sizes, attributes and places of the new tier, then the layout of the raid members (out of
-    -- combat); the other frames have nothing to do with the tier.
+    -- Sizes, attributes and places of the new tier (out of combat).
     OF:Apply(id)
 end
 
--- Roster changed (or a tier's limit): another tier takes over, after combat when in one.
--- Returns true when a change is on its way (or done).
+-- Roster or limit changed: another tier takes over, after combat. True when a change is on its way.
 function R.Check()
     if not R.IsActive() or wanted() == active then return false end
     if not switchQueued then
@@ -326,7 +305,7 @@ function R.Check()
     return true
 end
 
--- Built with the unit frames (OwnFrames:OnEnable, out of combat).
+-- Built with the unit frames (out of combat).
 function R.Enable()
     if R.IsActive() or not cfg().enabled then return end
     R.Tiers()
@@ -338,10 +317,8 @@ function R.Enable()
     ns.Events:Register("PLAYER_ENTERING_WORLD", R, R.Check)
 end
 
--- Blizzard's raid frames off while BoroUI shows its own: the container goes under OwnFrames'
--- hidden parent, without events, invisible and without mouse (the same way as Blizzard's party
--- frames). The manager (CompactRaidFrameManager) is not touched: the raid control keeps working.
--- With "in der Gruppe" also Blizzard's raid-style party frame.
+-- Blizzard's raid frames off: container under the hidden parent, no events, no mouse.
+-- CompactRaidFrameManager is not touched.
 local off, hiddenParent, makeInvisible = {}, nil, nil
 local function hideOne(f)
     if not ns.Skin.IsWidget(f) or off[f] then return end
@@ -366,6 +343,6 @@ function R.HideBlizzard(hidden, invisible)
 end
 R._hidden = off  -- tests
 
--- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+-- /boro perf site.
 ns.Perf.Tag(R, "Raid")
 ns.Perf.Tag(off, "Raid")

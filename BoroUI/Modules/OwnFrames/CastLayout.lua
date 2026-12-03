@@ -1,16 +1,7 @@
 local _, ns = ...
 
--- Cast bar layouts (wish 02.12.2026: "Designer für den Castbar, den einzeln haben kann oder halt am
--- Spielerframe dranhängt"). Shared by the cast bars (CastBar.lua) and the designer's sample
--- (CastDesigner.lua): both build the same parts and lay them out with the same function, so the
--- sample shows exactly what the bar will do.
--- Settings (ownframes.cast):
---   place[key]    where a bar sits: mode attached (side below | above, gap) or free (own mover
---                 "CastBar_<key>", own width). Keys: player, target, focus, pet, boss (1-5 share).
---   layouts[key]  element layout per bar; with shared = true every bar uses the player's.
---   colors[state] { r, g, b } or nil = theme default; flash = short light on success.
--- Migration: a missing layout is made once from the old switches height/icon/name/time (kept in
--- old profiles and in the role presets of Welcome.lua), so nothing set before is lost.
+-- Cast bar layouts, shared by the bars (CastBar.lua) and the designer's sample.
+-- Settings ownframes.cast: place[key], layouts[key], colors[state].
 local CL = {}
 ns.CastLayout = CL
 local Theme = ns.Theme
@@ -23,8 +14,7 @@ CL.STATES = { { "cast", "Unterbrechbar" }, { "locked", "Nicht unterbrechbar" }, 
 local DEFAULT_COLORS = { cast = C.amber, locked = Theme.seriesRest, channel = C.info, failed = C.neg, done = C.lite }
 CL.DEFAULT_COLORS = DEFAULT_COLORS
 
--- Element defaults. Offsets are real pixels from the anchor point on the bar (texts, shield) or
--- from the docked place (icon). size 0 = automatic (icon: bar height; texts: from the height).
+-- Element defaults. Offsets in real px; size 0 = automatic.
 local DEFAULT = {
     height = 14, texture = "flat",
     icon = { show = true, side = "left", size = 0, gap = 2, x = 0, y = 0 },
@@ -42,7 +32,7 @@ CL.Copy = copy
 local function cfg() return ns.Config:Get("ownframes").cast end
 CL.Config = cfg
 
--- Fills missing fields of a layout from the defaults (new elements in later versions).
+-- Fills missing fields from the defaults.
 local function complete(lay)
     for k, v in pairs(DEFAULT) do
         if lay[k] == nil then
@@ -54,7 +44,7 @@ local function complete(lay)
     return lay
 end
 
--- A fresh layout: the defaults, or the old switches of profiles made before 02.12.2026.
+-- A fresh layout: the defaults, or the old switches of older profiles.
 function CL.Default(legacy)
     local lay = copy(DEFAULT)
     if legacy then
@@ -67,7 +57,7 @@ function CL.Default(legacy)
     return lay
 end
 
--- The key whose layout a bar uses ("boss1" -> "boss"; all of them -> "player" while shared).
+-- The key whose layout a bar uses ("boss1" -> "boss"; "player" while shared).
 function CL.Norm(key)
     if key:find("^boss") then return "boss" end
     return key
@@ -78,8 +68,7 @@ function CL.LayoutKey(key)
     return key
 end
 
--- The layout a bar shows; made on first use (player: from the old switches; others: a copy of
--- the player's, so switching "shared" off keeps the look).
+-- The layout a bar shows; made on first use.
 function CL.Layout(key)
     local o = cfg()
     o.layouts = o.layouts or {}
@@ -121,7 +110,7 @@ local function justify(point)
     return "CENTER"
 end
 
--- The parts of a cast bar on frame c (the bars and the designer's sample).
+-- Builds the parts of a cast bar on frame c.
 function CL.BuildParts(c)
     c.plate = Theme:Plate(c, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.9, ring = C.hairStrong, inset = -1 })
     c.icon = c:CreateTexture(nil, "ARTWORK")
@@ -136,17 +125,17 @@ function CL.BuildParts(c)
     top:SetAllPoints(c.bar)
     top:SetFrameLevel(c.bar:GetFrameLevel() + 2)
     c.top = top
-    -- Flash over the bar: success (done colour) or interrupted (failed colour); see CastBar.lua.
+    -- Flash over the bar on success or interrupt.
     c.flash = top:CreateTexture(nil, "BACKGROUND")
     c.flash:SetTexture(Theme.bar)
     c.flash:SetAllPoints(c.bar)
     c.flash:Hide()
-    -- Latency (player only): the part of the cast the server still needs, at the end of the bar.
+    -- Latency (player only) at the end of the bar.
     c.latency = top:CreateTexture(nil, "BORDER")
     c.latency:SetTexture(Theme.bar)
     c.latency:SetVertexColor(C.neg[1], C.neg[2], C.neg[3], 0.45)
     c.latency:Hide()
-    -- Spark: on the right edge of the engine's fill texture, so it runs with the bar for free.
+    -- Spark on the edge of the fill texture.
     c.spark = top:CreateTexture(nil, "ARTWORK")
     c.spark:SetTexture(Theme.bar)
     c.spark:SetVertexColor(C.inkHi[1], C.inkHi[2], C.inkHi[3], 0.85)
@@ -159,7 +148,7 @@ function CL.BuildParts(c)
     c.name:SetShadowOffset(1, -1)
     c.time = top:CreateFontString(nil, "OVERLAY")
     c.time:SetTextColor(C.lite[1], C.lite[2], C.lite[3])
-    -- "Not interruptible": Blizzard's shield art, shown by the (secret) flag through the engine.
+    -- "Not interruptible": shield shown by the secret flag through the engine.
     c.shield = top:CreateTexture(nil, "OVERLAY", nil, 2)
     local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("ui-castingbar-shield")
     if atlas then c.shield:SetAtlas("ui-castingbar-shield") else
@@ -173,9 +162,7 @@ end
 local function textSize(e, h) return (e.size or 0) > 0 and e.size or math.max(9, math.min(14, h - 3)) end
 CL.TextSize = textSize
 
--- e.font nil ("Wie alle"): the text's own face, Anton for the time, the text face for the name.
--- e.outline: a key of Look.OUTLINE_LIST, nil = the look's setting over the text's own flags and
--- shadow (name: thin shadow, time: outline without shadow).
+-- Font of a text: e.font nil = the text's own face; e.outline nil = the look's setting.
 local function setFont(fs, e, h, flags, defaultFont, baseShadow)
     local key = e.font or defaultFont or "body"
     local path = ns.Look and ns.Look.FontPath and ns.Look:FontPath(key) or Theme.bodyBold
@@ -184,9 +171,8 @@ local function setFont(fs, e, h, flags, defaultFont, baseShadow)
     if not ok then Theme:ApplyOutline(fs, Theme.bodyBold, textSize(e, h), e.outline, flags, baseShadow) end
 end
 
--- Lays out the parts for width w (real px of the whole bar, icon included). Only plain numbers
--- from the settings: nothing is read back from the bar (its size turns secret once it runs a
--- secret duration). Returns the bar's width without the docked icon.
+-- Lays out the parts for width w. Only plain numbers from the settings: never read sizes
+-- back from the bar (secret once it runs a secret duration). Returns the bar's width.
 function CL.Apply(c, lay, w, isPlayer)
     local h = clamp(lay.height, 4, 60, 14)
     c:SetHeight(h)
@@ -223,7 +209,7 @@ function CL.Apply(c, lay, w, isPlayer)
     local sp = lay.spark
     c.spark:SetSize(clamp(sp.w, 1, 12, 2), (sp.h or 0) > 0 and sp.h or h + 4)
     c.spark.on = sp.show and true or false
-    -- Shield: on the icon (while it shows) or on the bar.
+    -- Shield: on the icon or on the bar.
     local sh = lay.shield
     local onIcon = sh.on == "icon" and ic.show
     local ref = onIcon and c.icon or c.bar
@@ -240,8 +226,7 @@ function CL.Apply(c, lay, w, isPlayer)
     return barW
 end
 
--- Full width of a bar: its own in free mode, else the frame's (plain: unit frames carry no secrets
--- in their own size; only the bars inside them do).
+-- Full width of a bar: its own in free mode, else the frame's.
 function CL.Width(key, owner)
     local p = CL.Place(key)
     if p.mode == "free" then return clamp(p.width, 40, 800, 230) end

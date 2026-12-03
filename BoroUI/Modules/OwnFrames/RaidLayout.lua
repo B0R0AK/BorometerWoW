@@ -1,15 +1,9 @@
 local _, ns = ...
 local L = ns.L
 
--- Layout of BoroUI's raid frames (Raid.lua): the block of group headers of the tier in use, the
--- header attributes, the places in the move mode and the preview. Everything here changes
--- protected frames and runs out of combat only (R.Layout from OwnFrames:Apply, which goes through
--- ns.Combat:Defer; the preview refuses to start in combat).
---   orient   "columns": a group is a column of five, the groups stand side by side
---            "rows":    a group is a row of five, the groups lie under each other
---   perLine  groups per line (columns) or per column (rows), then the next line begins
---   gap, groupGap  between tiles, between groups
---   sort     inside a group: raid position (index), role, name
+-- Layout of the raid frames: header block of the tier in use, header attributes, movers,
+-- preview. Changes protected frames: out of combat only (ns.Combat:Defer).
+--   orient "columns" | "rows", perLine, gap, groupGap, sort (index, role, name)
 local OF = ns.OwnFramesModule
 local R = OF.Raid
 local GROUPS, PER = R.GROUPS, R.PER_GROUP
@@ -17,15 +11,14 @@ local cfg = R.Config
 
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 
--- Size of one tile of a tier (the tier in use by default), from the shared frame geometry.
+-- Size of one tile of a tier.
 function R.TileSize(id)
     local key = id or R.Active() or OF.RaidTier()
     local g = OF.Geometry(key, OF.FrameConfig(key))
     return g.w, g.h
 end
 
--- Geometry of a tier's block: tile and group sizes, the place of every shown group relative to
--- the block's top left, the block's size.
+-- Geometry of a tier's block: tile, group and block sizes, place of every shown group.
 function R.Block(id)
     local o = OF.FrameConfig(id)
     local w, h = R.TileSize(id)
@@ -50,7 +43,7 @@ function R.Block(id)
         bw = cols * (gw + gg) - gg, bh = lines * (gh + gg) - gg, scale = clamp(o.scale or 1, 0.5, 2), sort = o.sort }
 end
 
--- Places: one anchor per tier ("Unit_<tier>") and one for all ("Unit_raid", setting samePlace).
+-- One anchor per tier ("Unit_<tier>") and one for all ("Unit_raid").
 local anchors = {}
 function R.EnsureAnchor(id)
     local a = anchors[id]
@@ -65,14 +58,14 @@ function R.Anchor() return anchors[cfg().samePlace and "raid" or R.Active()] end
 
 local function sizeAnchor(a, id, b)
     a:SetSize(b.bw, b.bh)
-    -- Like the single unit frames: a new scale keeps the block's centre on screen.
+    -- A new scale keeps the block's centre on screen.
     if math.abs((a:GetScale() or 1) - b.scale) > 0.001 then
         if a.scaleSet then ns.Mover:SetScaleKeepingCenter(a, "Unit_" .. id, b.scale) else a:SetScale(b.scale) end
     end
     a.scaleSet = true
 end
 
--- Anchors of all tiers, their sizes, and which of them the move mode shows.
+-- Anchors of all tiers, their sizes, which the move mode shows.
 function R.UpdateMovers()
     local same = cfg().samePlace and true or false
     sizeAnchor(R.EnsureAnchor("raid"), "raid", R.Block(R.Active()))
@@ -81,11 +74,11 @@ function R.UpdateMovers()
     for id in pairs(anchors) do
         if id ~= "raid" then ns.Mover:SetActive("Unit_" .. id, not same and R.IsTier(id)) end
     end
-    -- "Raidfenster auch in der Gruppe": the party frames are replaced, their place has no handle.
+    -- Replaced party frames have no handle.
     ns.Mover:SetActive("Unit_party", not R.TakesParty())
 end
 
--- What the header's secure code runs for a child it makes: size and clicks, then a note to Lua.
+-- Secure snippet for a child the header makes: size and clicks, then a note to Lua.
 local INIT = [[
     self:SetWidth(%d)
     self:SetHeight(%d)
@@ -115,15 +108,14 @@ local previewOn = false
 function R.IsPreview() return previewOn end
 local ROSTER_EVENTS = { "GROUP_ROSTER_UPDATE", "UNIT_NAME_UPDATE" }
 
--- How many sample tiles: the setting, else as many as the tier holds.
+-- Number of sample tiles.
 function R.PreviewCount()
     local t = R.Tier(R.Active())
     local n = cfg().previewCount or 0
     return clamp(n > 0 and n or (t and t.max or 20), 1, GROUPS * PER)
 end
 
--- Sample tiles on the real members: the headers stop listening to the roster, their members are
--- placed here (the same grid as the header's), show the player's values and a running name.
+-- Sample tiles on the real members: headers stop listening to the roster.
 local function placePreview(b)
     local left, n = R.PreviewCount(), 0
     for g = 1, GROUPS do
@@ -161,8 +153,7 @@ local function endPreview()
     end
 end
 
--- Everything the header arrangement is made of, as one string: the tier in use and its block,
--- the anchor, the shown groups, the sizes of the other tiers' places, the preview.
+-- Everything the header arrangement is made of, as one string.
 local lastArrangement
 local function arrangement(id, b)
     local parts = { id, b.w, b.h, b.gap, tostring(b.rows), b.gw, b.gh, b.bw, b.bh, b.scale, tostring(b.sort),
@@ -179,10 +170,7 @@ local function arrangement(id, b)
 end
 function R._arrangement() return lastArrangement end  -- tests
 
--- The tier in use onto the headers: sizes, attributes, places. Out of combat. The headers are
--- only arranged again when the arrangement changed (performance work 02.12.2026: every Apply set
--- all attributes of all eight headers again, each a pass of Blizzard's secure layout); force =
--- true arranges in any case.
+-- The tier in use onto the headers. Out of combat. Arranged again only on a change or force.
 function R.Layout(force)
     if not R.IsActive() or InCombatLockdown() then return end
     local id = R.Active()
@@ -195,10 +183,9 @@ function R.Layout(force)
     local init = INIT:format(b.w, b.h)
     for g = 1, GROUPS do
         local h = R.Header(g)
-        -- Hidden while its attributes change: the header lays out once, when it shows again.
+        -- Hidden while its attributes change: one layout on show.
         h:Hide()
-        -- Blizzard's header does not clear the points of a member it keeps; after a change of
-        -- direction the old anchor would stay.
+        -- The header does not clear the points of a member it keeps.
         for _, c in ipairs(R.Children(g)) do
             c:ClearAllPoints()
             c:SetSize(b.w, b.h)
@@ -209,8 +196,7 @@ function R.Layout(force)
         local p = b.pos[g]
         h:SetPoint("TOPLEFT", anchor, "TOPLEFT", p and p[1] or 0, p and p[2] or 0)
         if not h.filled then
-            -- All five members now, out of combat: a negative startingIndex makes the header
-            -- build buttons for units that are not there yet.
+            -- A negative startingIndex makes the header build all five buttons now, out of combat.
             h.filled = true
             h:SetAttribute("startingIndex", 1 - PER)
             h:Show()
@@ -223,7 +209,7 @@ function R.Layout(force)
     if previewOn then placePreview(b) end
 end
 
--- Preview on or off (from OwnFrames' SetPreview, out of combat).
+-- Preview on or off (out of combat).
 function R.SetPreview(on)
     on = on and true or false
     if not R.IsActive() or on == previewOn then return end
@@ -232,16 +218,16 @@ function R.SetPreview(on)
         R.forced = nil
         endPreview()
     end
-    -- The tier to show may differ from the one in use (R.forced, or the roster again).
+    -- The tier to show may differ from the one in use.
     if not R.Check() then R.Layout() end
 end
 
--- Which tier the preview shows (settings card, designer); takes effect while the preview is on.
+-- Which tier the preview shows.
 function R.PreviewTier(id)
     if not R.IsTier(id) then return end
     R.forced = id
     if previewOn and not InCombatLockdown() and not R.Check() then R.Layout() end
 end
 
--- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+-- /boro perf site.
 ns.Perf:Field("Raid", "Raid.Layout", R, "Layout")

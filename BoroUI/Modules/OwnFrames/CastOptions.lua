@@ -1,8 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Cast bar cards of the unit frame page "Boro Frames" (Options/OwnFramesPage.lua): which bars show,
--- the designer, the place of each bar, the state colours.
+-- Cast bar cards of the unit frame page.
 local CL = ns.CastLayout
 
 local function apply(s)
@@ -12,7 +11,7 @@ local function apply(s)
     if s then s.refresh() end
 end
 
--- One choice for mode and side: below | above (at the frame) | free (on its own).
+-- One choice for mode and side: below | above | free.
 function CL.PlaceChoice(key)
     local p = CL.Place(key)
     return p.mode == "free" and "free" or (p.side == "above" and "above" or "below")
@@ -23,11 +22,7 @@ function CL.SetPlaceChoice(key, v)
 end
 CL.PLACE_CHOICES = { { "below", "Unter dem Fenster" }, { "above", "Über dem Fenster" }, { "free", "Eigenständig" } }
 
--- Since the redesign of the page by window (02.12.2026, wish: "warum muss ich in mehreren Bereichen
--- klicken um Party Frames zu bearbeiten"): each window's area has its own card for its bar
--- (CL.BuildBarCard, `key` a bar key or a function giving one), the shared things (all like the
--- player's, the designer for all, the state colours) stand in the area "Zauberleisten"
--- (CL.BuildSharedOptions).
+-- Card for one window's bar; key: a bar key or a getter.
 function CL.BuildBarCard(s, f, key, opts)
     opts = opts or {}
     local UI = ns.UI

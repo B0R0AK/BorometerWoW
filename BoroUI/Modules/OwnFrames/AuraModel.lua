@@ -1,22 +1,9 @@
 local _, ns = ...
 
--- One model for the buffs and debuffs of every BoroUI unit frame (02.12.2026): the entries
--- ownframes.frames[<setting>].elements.debuffs / .buffs. The designer, the settings cards
--- (AuraOptions.lua) and the containers (AuraElements.lua) all read these entries and nothing else;
--- the group, the raid tiers and the bosses get theirs once per profile (GroupAuras.lua,
--- BossAuras.lua). Pure functions on plain settings: no frames, no aura data.
---   show            false = off (no container is built or kept bound)
---   size, spacing   icon size and gap
---   perRow, max     icons per row and in total; the rows follow (max / perRow)
---   filter          debuffs: all | dispellable | mine | own; buffs: all | own | timed
---   maxDur          buffs: longest duration shown, in seconds
---   grow, growY     right | left and down (nil) | up: where the block fills from
---   side            left | right | above | inside: the block follows the frame's size
---   align           "edge" with side left | right: from the frame's top (bottom when growing up)
---                   instead of centred on its height
---   x, y            a free place from the designer; wins over side
---   time            remaining time on the icons
---   only, without   spell lists
+-- Model of the aura entries (ownframes.frames[<setting>].elements.debuffs / .buffs).
+-- Pure functions on plain settings: no frames, no aura data.
+--   show, size, spacing, perRow, max, filter, maxDur, grow, growY, side, align, x, y, time,
+--   only, without
 local OF = ns.OwnFramesModule
 
 OF.AURA_ELEMENTS = {
@@ -28,8 +15,7 @@ OF.AURA_FILTERS = {
     buffs = { { "all", "Alle" }, { "own", "Von mir" }, { "timed", "Mit Dauer" } },
 }
 OF.AURA_GROW = { { "right", "Nach rechts" }, { "left", "Nach links" } }
--- A grid of several rows (wish 02.12.2026): the horizontal direction (grow) and the vertical one
--- (growY, "down" by default) as one choice.
+-- Grid directions: horizontal (grow) and vertical (growY) as one choice.
 OF.AURA_GROW_GRID = { { "right", "Nach rechts, unten" }, { "left", "Nach links, unten" },
     { "right_up", "Nach rechts, oben" }, { "left_up", "Nach links, oben" } }
 OF.AURA_SIDES = { { "right", "Rechts" }, { "left", "Links" }, { "inside", "Innen" }, { "above", "Oben" } }
@@ -74,9 +60,7 @@ local function onSide(e, side)
     return type(e) == "table" and e.show ~= false and not e.x and e.side == side
 end
 
--- Where an element sits (frame units from the frame's top left, the top left of its holder):
--- its own x, y (designer), else on a side of the frame, else the default under the frame.
--- els: the frame's elements; buffs on the same side as the debuffs sit after (above: over) them.
+-- Place of an element (frame units from the frame's top left): own x, y, else a side, else default.
 function OF.AuraPlace(key, e, w, h, els)
     if type(e) == "table" and e.x then return e.x, e.y or 0 end
     local side = type(e) == "table" and e.side
@@ -107,8 +91,7 @@ function OF.AuraPlace(key, e, w, h, els)
     return OF.AuraDefault(key, w, h)
 end
 
--- A side for an element: the place follows the frame again (a designer x, y is dropped) and the
--- block fills away from the frame, or from its usual corner inside.
+-- Sets a side: a designer x, y is dropped, the block fills away from the frame.
 function OF.SetAuraSide(e, key, side)
     e.side, e.x, e.y = side, nil, nil
     if side == "left" or side == "right" then
@@ -120,8 +103,7 @@ function OF.SetAuraSide(e, key, side)
     end
 end
 
--- The aura entry of a frame setting; make = a table to fill when it is missing (the caller's
--- defaults, see OF.AuraFresh).
+-- Aura entry of a frame setting; make = table to fill when missing.
 function OF.AuraEntry(frameKey, key, make)
     local o = OF.FrameConfig(frameKey)
     local els = type(o.elements) == "table" and o.elements or nil
@@ -137,20 +119,19 @@ function OF.AuraEntry(frameKey, key, make)
     return e
 end
 
--- What a frame gets when an element is switched on or reset: the bosses and the group have their
--- own defaults (BossAuras.lua, GroupAuras.lua), the others the element's.
+-- Defaults for an element switched on or reset.
 function OF.AuraFresh(frameKey, key)
     if frameKey:find("^boss") and key == "debuffs" and OF.BossAuraDefault then return OF.BossAuraDefault() end
     if OF.IsGroupKey(frameKey) and OF.GroupAuraDefault then return OF.GroupAuraDefault(key, frameKey:find("^raid") ~= nil) end
     return { show = true }
 end
--- Frames whose aura elements come back with their defaults on a reset in the designer.
+-- Frames whose aura elements come back with defaults on a designer reset.
 function OF.AuraHasDefault(frameKey, key)
     if frameKey:find("^boss") then return key == "debuffs" end
     return OF.IsGroupKey(frameKey)
 end
 
--- Room a party row needs above it for the blocks on the side "above" (PlaceInGroup).
+-- Room a party row needs above it for blocks on the side "above".
 function OF.AuraRoomAbove(frameKey)
     local els = OF.FrameConfig(frameKey).elements
     if type(els) ~= "table" then return 0 end

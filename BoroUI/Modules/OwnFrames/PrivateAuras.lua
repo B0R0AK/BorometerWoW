@@ -1,12 +1,7 @@
 local _, ns = ...
 
--- Private auras (wish 01.12.2026): auras the game keeps from addons entirely (in Retail mostly
--- boss mechanics). The game draws them itself into anchors an addon provides
--- (C_UnitAuras.AddPrivateAuraAnchor, also in the Forever client; Blizzard's raid frames use it).
--- BoroUI gives every frame a few such places, a designer element ("Private Auren") with place,
--- icon size and count; on by default for the player and the group, where they matter. Nothing is
--- read: the anchors stay empty until the game puts an aura there. Anchors are made and removed
--- out of combat; a frame whose unit changes (preview) gets new ones.
+-- Private auras: the game draws them into anchors BoroUI provides
+-- (C_UnitAuras.AddPrivateAuraAnchor). Nothing is read. Anchors change out of combat only.
 local OF = ns.OwnFramesModule
 
 local DEFAULT_ON = { player = true, partyself = true, party1 = true, party2 = true, party3 = true, party4 = true }
@@ -16,7 +11,7 @@ local function entryOf(o)
     return els and els.private
 end
 
--- Shown: its own entry decides; without one, the player and the group show them.
+-- Shown by its entry; without one on the player and the group.
 function OF.PrivateShown(key, o)
     local e = entryOf(o)
     if type(e) == "table" then return e.show ~= false end
@@ -45,8 +40,7 @@ local function build(f, o)
     local x, y = OF.AuraDefault("private", w, hh)
     if type(e) == "table" and e.x then x, y = e.x, e.y end
     per = math.max(1, per)
-    -- Anchors are only set again when something they are made of changed (performance work
-    -- 02.12.2026: every Apply removed and added them on every frame). Out of combat, not hot.
+    -- Anchors are only set again when their signature changed. Out of combat.
     local sig = ("%s:%s:%s:%s:%s:%s:%s:%s"):format(tostring(f.unit), size, max, per, x, y, w, hh)
     if h.sig == sig and #h.ids > 0 then
         h:Show()
@@ -92,7 +86,7 @@ function OF.LayoutPrivate(f, o)
     end
 end
 
--- Full update: a new unit on the frame (preview) needs new anchors, out of combat.
+-- Full update: a new unit needs new anchors, out of combat.
 function OF.UpdatePrivate(f)
     local h = f.privateAuras
     if h and h:IsShown() and h.unit ~= f.unit and not InCombatLockdown() then
@@ -100,5 +94,5 @@ function OF.UpdatePrivate(f)
     end
 end
 
--- Element register (Elements.lua): anchors follow a new unit token in the full update.
+-- Element register.
 OF.Elements:Register({ name = "private", order = 140, layoutOrder = 80, layout = OF.LayoutPrivate, update = OF.UpdatePrivate })

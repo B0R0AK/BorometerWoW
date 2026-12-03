@@ -1,10 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Cards "Raidfenster" and "Stufen nach Raidgröße" in the area "Raid" of the unit frame page
--- (Options/OwnFramesPage.lua; wishes 02.12.2026): BoroUI's raid frames on and off, which raid
--- groups show, and per tier (raid size) its limit, design, tile size, the arrangement of the
--- groups, sorting, preview and designer. Returns the getter of the chosen tier.
+-- Cards "Raidfenster" and "Stufen nach Raidgröße". Returns the getter of the chosen tier.
 local OF = ns.OwnFramesModule
 local R = OF.Raid
 
@@ -63,7 +60,7 @@ function R.BuildOptions(s, f)
     end, 336)
     s.skip(34)
     s.sub("Aussehen der Stufe")
-    -- Design and size: the same fields as in the designer (FrameCopy.lua).
+    -- Design and size (FrameCopy.lua).
     s.row("Design", UI.Choice(f, OF.TIER_DESIGNS, function() return OF.DesignOf(sel()) end,
         function(v) OF.SetDesign(sel(), v) end, apply))
     for _, field in ipairs(OF.SizeFields(sel())) do

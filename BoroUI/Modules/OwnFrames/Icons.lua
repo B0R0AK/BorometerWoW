@@ -1,11 +1,7 @@
 local _, ns = ...
 
--- Symbols on the unit frames, designer step 2 (docs/vorhaben/2026-12-01-einheitenfenster-designer.md):
--- role, group leader, raid target, ready check, combat and resting. Each is an element of the
--- designer (place, size, on/off); without an entry it sits at its default place and shows by the
--- frame kind (role in the party, leader on player and party ...). The game states come from
--- plain APIs; a value that is secret (none of these are known to be) hides the symbol.
--- Updates on the game's events, no poll.
+-- Symbols on the unit frames: role, leader, raid target, ready check, combat, resting.
+-- A secret value hides the symbol. Event driven, no poll.
 local OF = ns.OwnFramesModule
 local plain = ns.IsPlain
 
@@ -27,9 +23,7 @@ OF.ICONS = ICONS
 
 local ROLE_ATLAS = { TANK = "roleicon-tiny-tank", HEALER = "roleicon-tiny-healer", DAMAGER = "roleicon-tiny-dps" }
 
--- Styles per symbol (wish 01.12.2026: more variants). Each style draws a texture (atlas, or file
--- with tex coords) or a letter in Borometer type. An atlas the client does not know falls back to
--- the first style.
+-- Styles per symbol: an atlas, a file with coords, or a letter. Unknown atlas: first style.
 local ROLE_LFG = { TANK = "UI-LFG-RoleIcon-Tank", HEALER = "UI-LFG-RoleIcon-Healer", DAMAGER = "UI-LFG-RoleIcon-DPS" }
 local ROLE_LETTER = { TANK = "T", HEALER = "H", DAMAGER = "D" }
 local STATE_FILE = "Interface\\CharacterFrame\\UI-StateIcon"
@@ -47,8 +41,7 @@ local function styleOf(f, key)
 end
 OF.IconStyle = styleOf
 
--- Draws one look on texture t / letter fs: { atlas = } | { file =, coords = } | { letter = }.
--- Whether the client knows an atlas, asked once per name.
+-- Draws one look on texture t / letter fs.
 local atlasKnown = {}
 local function knownAtlas(name)
     local k = atlasKnown[name]
@@ -72,7 +65,7 @@ local function draw(t, fs, look, color)
         return "letter"
     end
     if look.atlas then
-        -- Known to this client? (C_Texture.GetAtlasInfo; without it, trust the name.)
+        -- Known to this client?
         if not knownAtlas(look.atlas) then return false end
         t:SetAtlas(look.atlas)
     else
@@ -83,7 +76,7 @@ local function draw(t, fs, look, color)
     return true
 end
 
--- Creates the symbol textures of a frame (called from OwnFrames' build).
+-- Creates the symbol textures of a frame.
 function OF.BuildIcons(f, parent)
     f.icons, f.iconLetters = {}, {}
     for _, ic in ipairs(ICONS) do
@@ -100,7 +93,7 @@ function OF.BuildIcons(f, parent)
     end
 end
 
--- Default place of a symbol inside a frame of width w and height h (top left based).
+-- Default place of a symbol in a frame of w x h.
 function OF.IconDefault(ic, w, h)
     local x = ic.x or 0
     if ic.center then x = math.floor((w - ic.size) / 2) end
@@ -111,7 +104,7 @@ function OF.IconDefault(ic, w, h)
     return x, y
 end
 
--- Place and size from the designer entry or the default (out of combat, from layout).
+-- Place and size from the designer entry or the default (out of combat).
 function OF.LayoutIcons(f, o)
     if not f.icons then return end
     local w, h = f:GetWidth() or o.width, f:GetHeight() or o.health
@@ -130,7 +123,7 @@ function OF.LayoutIcons(f, o)
     end
 end
 
--- Is a symbol switched on for this frame (designer entry, else the default by frame kind)?
+-- Is the symbol switched on for this frame?
 local function wanted(f, ic)
     local o = OF.FrameConfig(f.key)
     local e = type(o.elements) == "table" and o.elements[ic.key]
@@ -139,7 +132,7 @@ local function wanted(f, ic)
 end
 OF.IconWanted = wanted
 
--- The look of a symbol by its style; value = the game state that decides (role token ...).
+-- The look of a symbol by style; value = the deciding game state.
 local function buildLook(key, style, value)
     if key == "role" then
         if style == "lfg" then return { atlas = ROLE_LFG[value] }
@@ -157,7 +150,7 @@ local function buildLook(key, style, value)
         end
         return { atlas = "UI-HUD-UnitFrame-Player-CombatIcon" }
     elseif key == "ready" then
-        -- 12.x: the ready check marks are atlases (Blizzard_FrameXML ReadyCheck.lua).
+        -- Ready check marks are atlases.
         local marks = { ready = "UI-LFG-ReadyMark", notready = "UI-LFG-DeclineMark", waiting = "UI-LFG-PendingMark" }
         if style == "letter" then
             local C = ns.Theme.color
@@ -173,9 +166,7 @@ local function buildLook(key, style, value)
         return { atlas = "UI-HUD-UnitFrame-Player-Rest-Flipbook", coords = { 0, 0.1666, 0, 0.1666 } }
     end
 end
--- A look is built once per symbol, style and value and then reused (performance review
--- 03.12.2026: every flag change of every unit built up to three tables per symbol). The tables
--- are read only.
+-- Looks are built once per symbol, style and value; read only.
 local looks = {}
 local NONE = {}
 local function lookOf(key, style, value)
@@ -251,7 +242,7 @@ end
 local SETTERS = { role = setRole, leader = setLeader, raidtarget = setRaidTarget, ready = setReady,
     combat = setCombat, resting = setResting }
 
--- Shows the symbols that are wanted and apply (called from updateAll and on the events below).
+-- Shows the symbols that are wanted and apply.
 function OF.UpdateIcons(f)
     if not f.icons then return end
     local u = f.unit
@@ -264,7 +255,7 @@ function OF.UpdateIcons(f)
             local ok, r = pcall(SETTERS[ic.key], t, u, f)
             res = ok and r or false
         end
-        -- Designer preview: wanted symbols show as samples in their style.
+        -- Designer preview: samples.
         if not res and preview and wanted(f, ic) then
             local sample = { role = "HEALER" }
             if ic.key == "raidtarget" then res = setRaidTarget(t, "player") or (function()
@@ -283,13 +274,11 @@ function OF.UpdateIcons(f)
     end
 end
 
--- Events: one pass over the frames, gathered into the next frame (ready checks and roster
--- changes come in bursts).
+-- Events: one pass over the frames, gathered into the next frame.
 local pending = false
 local function pass()
     pending = false
-    -- Only frames on screen (a raid tile under a hidden header is "shown" but not visible); a
-    -- frame that shows later updates in full then.
+    -- Only frames on screen; others update in full when they show.
     for _, f in pairs(OF.Frames()) do
         if f:IsVisible() then OF.UpdateIcons(f) end
     end
@@ -306,15 +295,13 @@ for _, e in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_ROLES_ASSIGNED", "PARTY_LEAD
     "PLAYER_UPDATE_RESTING", "PLAYER_ENTERING_WORLD" }) do
     ns.Events:Register(e, owner, queue)
 end
--- The ready check marks stay a few seconds after it ends, like Blizzard's.
--- Own owner: a second handler under the same owner replaced the first (review 01.12.2026).
+-- The marks stay a few seconds after the check. Own owner, or the handlers replace each other.
 ns.Events:Register("READY_CHECK_FINISHED", {}, function() C_Timer.After(6, queue) end)
 
--- Element register (Elements.lua): symbols follow the unit's flags (combat) and phase; the group
--- events above have their own pass.
+-- Element register.
 OF.Elements:Register({ name = "icons", order = 90, buildOrder = 10, layoutOrder = 90, build = OF.BuildIcons,
     layout = OF.LayoutIcons, update = OF.UpdateIcons, events = { UNIT_FLAGS = true, UNIT_PHASE = true } })
 
--- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+-- /boro perf site.
 ns.Perf.Tag(owner, "Unitframes")
 ns.Perf:Site("Unitframes", "Symbole-Durchlauf", function() return pass end, function(fn) pass = fn end)

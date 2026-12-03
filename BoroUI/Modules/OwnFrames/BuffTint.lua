@@ -1,16 +1,8 @@
 local _, ns = ...
 
--- The frame takes a colour while a chosen buff is on the unit, designer step 5
--- (docs/vorhaben/2026-12-01-einheitenfenster-designer.md; wish 01.12.2026: "Einfärben des Fensters
--- durch einen spezifischen Buff von mir, jedoch ist Dispell höher. Dispellfarbe > Spez Buff Farbe >
--- Klassenfarbe"). As with the buff timer bar (Bars.lua) a Blizzard AuraContainer of the frame's
--- unit holds exactly that spell (includeSpellIDs, by default only the player's own); its single
--- button exists only while the buff does, and carries the colour:
---   fill  a texture over the health fill (anchored to the bar's fill texture): the health bar
---         shows the buff colour instead of the class colour
---   wash  a faint layer over the whole frame
--- Order by frame levels: health bar (class colour) < buff colour (+3) < texts (+4) < dispel colour
--- (DispelGlow, +5). Borometer reads no aura data. Built and changed out of combat.
+-- Colours the frame while a chosen buff is on the unit: a Blizzard AuraContainer with one
+-- spell, its button carries the colour (fill or wash). Reads no aura data. Out of combat only.
+-- Levels: health bar < buff colour (+3) < texts (+4) < dispel colour (+5).
 local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 local C = Theme.color
@@ -31,7 +23,7 @@ end
 -- Paint the button's two layers for the frame's setting.
 local function paint(h, b)
     local t, f = h.entry, h.frame
-    -- Blizzard does not size the buttons (0x0 without this; see Bars.lua).
+    -- Blizzard does not size the buttons.
     b:SetSize(f:GetWidth() or 100, f:GetHeight() or 20)
     local col = colorOf(t)
     local fill, wash = b.bmFill, b.bmWash
@@ -62,9 +54,7 @@ local function build(h, b)
     paint(h, b)
 end
 
--- Buff or debuff (wish 01.12.2026: "Buff-Färbung auch für Debuffs von mir"). As with the timer
--- bars, a debuff on a friendly frame is matched as "the player's own" (the game rejects the spell
--- filter there); on target, focus and boss the spell counts.
+-- Buff or debuff; a debuff on a friendly frame is matched as the player's own.
 local function candidates(t, key) return OF.BuffCandidates(t, key) end
 local function filterOf(t) return t.kind == "debuff" and "HARMFUL" or "HELPFUL" end
 
@@ -77,7 +67,7 @@ local function holderOf(f, t)
     if f.buffTint then return f.buffTint end
     local h = CreateFrame("Frame", nil, f)
     h:SetAllPoints(f)
-    h:SetFrameLevel(f:GetFrameLevel() + 2)  -- under the dispel colour and the shields (OwnFrames.lua)
+    h:SetFrameLevel(f:GetFrameLevel() + 2)  -- under the dispel colour and the shields
     h.buttons, h.entry, h.frame = {}, t, f
     local ok, c = pcall(CreateFrame, "AuraContainer", nil, h, "CustomAuraContainerTemplate")
     if not ok or not c then return nil end
@@ -102,10 +92,7 @@ end
 -- From the frame layout (out of combat).
 function OF.LayoutTint(f)
     local t = cfgOf(f)
-    -- What colours: a buff needs its spell. A debuff on the player, pet and group can only be "any
-    -- debuff of mine" (the game refuses the spell filter there), so that needs its own switch
-    -- (tested 01.12.2026: without a spell the frame coloured anyway, which surprised); on target,
-    -- focus and boss the spell counts, or the same switch.
+    -- A buff needs its spell; a debuff on friendly frames needs the switch "any debuff of mine".
     local friendly = OF.FRIENDLY_FRAMES and OF.FRIENDLY_FRAMES[f.key]
     local want
     if t and t.enabled then
@@ -131,7 +118,7 @@ function OF.LayoutTint(f)
     h:Show()
 end
 
--- Full update of the frame (new unit on the token: target, focus; preview).
+-- Full update (new unit on the token, preview).
 function OF.UpdateTint(f)
     local h = f.buffTint
     if not (h and h:IsShown()) then return end
@@ -143,8 +130,7 @@ function OF.UpdateTint(f)
     pcall(c.UpdateAllAuras, c)
 end
 
--- /bm bars: state of the buff bars and buff colours (for testing in the game). Every value is
--- checked with issecretvalue before it is printed as a number.
+-- /boro bars: state of bars and tints. Values are checked with issecretvalue before printing.
 local function show(v)
     if ns.IsSecret(v) then return "geheim" end
     if v == nil then return "nil" end
@@ -198,7 +184,7 @@ function OF.ReportBuffs(arg)
     end
     if not any then P("Keine Buff-Zeitleiste und keine Buff-Färbung eingerichtet.") end
     if OF.buffTestMode then P(("Testmodus aktiv: %s (/boro bars test off)"):format(OF.buffTestMode)) end
-    -- Which of the IDs is on the player now (out of combat the player's own auras are plain).
+    -- Which ID is on the player now (out of combat only).
     if C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID and not InCombatLockdown() then
         local seen = {}
         for _, u in ipairs(OF.UNITS) do
@@ -223,8 +209,8 @@ function OF.ReportBuffs(arg)
     end
 end
 
--- Element register (Elements.lua): the container follows a new unit on the token in the full update.
+-- Element register.
 OF.Elements:Register({ name = "tint", order = 120, layoutOrder = 60, layout = OF.LayoutTint, update = OF.UpdateTint })
 
--- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+-- /boro perf site.
 ns.Perf:Site("Auren", "Buff-Färbung", function() return paint end, function(fn) paint = fn end)

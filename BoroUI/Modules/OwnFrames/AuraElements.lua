@@ -1,21 +1,7 @@
 local _, ns = ...
 
--- Buffs and debuffs of every BoroUI unit frame (wish 01.12.2026: "im Designer Buffs und Debuffs
--- zum Konfigurieren und Filtern"; since 02.12.2026 the only aura rows of the group, the raid and
--- the bosses too). Each is a Blizzard AuraContainer of the frame's unit
--- (CustomAuraContainerTemplate): Blizzard finds, filters, sorts and updates the auras, also in
--- combat when they are secret; BoroUI only builds each icon's look and passes filter and layout.
--- Nothing reads aura data, nothing is anchored to a container.
--- The entries are described in AuraModel.lua. Without an entry nothing is built: target and focus
--- keep Blizzard's adopted aura row; with one that row is hidden on the frame.
--- Containers on demand: one is built and bound only while its element shows and the frame is in
--- use (a raid member has a unit; the party rows are not replaced by the raid frames). Otherwise
--- it is released: hidden and disabled, so Blizzard's container drops its unit events
--- (UpdateEventRegistrations). Built, bound and released out of combat only.
--- Filters (only what Blizzard's candidate filters allow on any unit):
---   debuffs  all | dispellable (any dispel type) | mine (what the player can dispel, "RAID") |
---            own (cast by the player)
---   buffs    all | own (cast by the player) | timed (no permanent ones)
+-- Buff and debuff rows of the unit frames: Blizzard AuraContainers, BoroUI only styles and filters.
+-- Reads no aura data. Built, bound and released out of combat only.
 local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 local C = Theme.color
@@ -28,10 +14,7 @@ local function filterString(key, e)
     return value(e, key, "filter") == "mine" and "HARMFUL|RAID" or "HARMFUL"
 end
 
--- Spell lists (wish 01.12.2026: "Buffs kann man nicht filtern"): e.only and e.without hold
--- { spell = id } entries (their ranks are found like the timer bars'). Blizzard matches spell IDs
--- for buffs on friendly units and debuffs on hostile ones; "only" on debuffs of a friendly frame
--- would hide everything, so it is left out there.
+-- Spell lists of an entry (only / without) as ID sets.
 local function spellSet(list)
     if type(list) ~= "table" or #list == 0 then return nil end
     local set = {}
@@ -43,9 +26,7 @@ local function spellSet(list)
     return next(set) and set or nil
 end
 
--- Is the frame's unit friendly now? Decided at run time (02.12.2026: a fixed list of frames hid
--- every buff on a hostile target and every debuff on a friendly one). UnitIsFriend against the
--- player is plain as a rule; a secret or missing answer falls back to the frame's usual side.
+-- Is the unit friendly now? A secret or missing answer falls back to the frame's usual side.
 local function friendlyNow(frameKey, unit)
     if unit and UnitIsFriend and UnitExists and UnitExists(unit) then
         local fr = UnitIsFriend("player", unit)
@@ -63,8 +44,7 @@ local function candidates(key, e, frameKey, unit)
     else
         if m == "own" then c = { isFromPlayerOrPlayerPet = true, maxDuration = 86400 }
         elseif m == "timed" then c = { maxDuration = 86400 } end
-        -- Longest duration shown (wish 01.12.2026: no Mark of the Wild on the group, but damage
-        -- cooldowns and HoTs): any filter, 0 = off. Hides permanent buffs as well.
+        -- Longest duration shown, 0 = off.
         local md = type(e) == "table" and tonumber(e.maxDur) or 0
         if md and md > 0 then
             c = c or {}
@@ -73,8 +53,7 @@ local function candidates(key, e, frameKey, unit)
     end
     local only = spellSet(type(e) == "table" and e.only)
     local without = spellSet(type(e) == "table" and e.without)
-    -- Blizzard matches spell IDs only for buffs on friendly and debuffs on hostile units; elsewhere
-    -- "only" would hide everything, so it is left out there.
+    -- Blizzard matches spell IDs only for buffs on friendly and debuffs on hostile units.
     local friendly = friendlyNow(frameKey, unit)
     if only and ((key == "buffs" and friendly) or (key == "debuffs" and not friendly)) then
         c = c or {}
@@ -150,7 +129,7 @@ local function holderOf(f, key, e)
     local ok, c = pcall(CreateFrame, "AuraContainer", nil, h, "CustomAuraContainerTemplate")
     if not ok or not c then return nil end
     h.container = c
-    -- Blizzard places the buttons but leaves their size to us (0x0 otherwise; tested 01.12.2026).
+    -- Blizzard places the buttons but does not size them (0x0 otherwise).
     h.restyle = function(b)
         local en = h.entry
         local sz = value(en, key, "size")
@@ -177,7 +156,7 @@ local function place(f, h, key, e, o)
     local x, y = OF.AuraPlace(key, e, w, hh, o.elements)
     local sz, per, sp = value(e, key, "size"), value(e, key, "perRow"), value(e, key, "spacing") or 2
     local left = value(e, key, "grow") == "left"
-    -- Several rows (wish 02.12.2026): they fill downwards, or upwards from the block's bottom.
+    -- Several rows fill downwards, or upwards from the block's bottom.
     local up = type(e) == "table" and e.growY == "up"
     local rows = rowsOf(e, key)
     h:ClearAllPoints()
@@ -194,9 +173,7 @@ local function place(f, h, key, e, o)
     c:SetPoint(pt, h, pt, 0, 0)
 end
 
--- Is the frame in use? A raid member only with a unit; the party rows not while BoroUI's raid
--- frames stand in for them (they stay hidden then), except in the preview. Party and boss frames
--- count as in use without their unit: it arrives in combat, when nothing can be bound.
+-- Is the frame in use? Party and boss frames count without a unit: it may arrive in combat.
 local function inUse(f)
     if f.managed then return f.unit ~= nil and f.unit ~= "none" end
     if f.def and f.def.group == "party" and OF.Raid and OF.Raid.TakesParty() then
@@ -221,7 +198,7 @@ local function bind(f, h)
     end
     h:Show()
 end
--- Hidden and disabled: no unit events until it is wanted again. The buttons stay Blizzard's.
+-- Hidden and disabled: no unit events until wanted again.
 local function release(h)
     if not h.released then
         h.released = true
@@ -276,9 +253,7 @@ local function outOfStep(f, els)
     return false
 end
 
--- Full update: build or release when the frame's use changed (a raid member got or lost its
--- unit, preview), follow a new unit on the token (target, focus). Out of combat; in combat the
--- containers keep their state (Raid.lua hides stale icons and comes back after the fight).
+-- Full update: build or release on a change of use, follow a new unit. Out of combat.
 function OF.UpdateAuraElements(f)
     local o = OF.FrameConfig(f.key)
     local els = type(o.elements) == "table" and o.elements or nil
@@ -294,8 +269,7 @@ function OF.UpdateAuraElements(f)
                 c:SetUnit(f.unit)
                 h.unit = f.unit
             end
-            -- A new unit on the same token (target, focus) may be the other side: the spell list
-            -- follows, only when it changes.
+            -- A new unit on the token may be the other side: the spell list follows.
             local fr = friendlyNow(f.key, f.unit)
             if fr ~= h.friendly and type(h.entry) == "table" and (h.entry.only ~= nil) then
                 h.friendly = fr
@@ -306,7 +280,7 @@ function OF.UpdateAuraElements(f)
     end
 end
 
--- Containers built so far, and how many of them are bound now (tests, /boro bars).
+-- Containers built and bound (tests, /boro bars).
 function OF.AuraContainerCount()
     local bound = 0
     for _, f in pairs(OF.Frames()) do
@@ -317,10 +291,9 @@ function OF.AuraContainerCount()
     return built, bound
 end
 
--- Element register (Elements.lua): a new faction can turn the unit to the other side (spell lists
--- per side); everything else is Blizzard's container.
+-- Element register: a new faction can turn the unit to the other side.
 OF.Elements:Register({ name = "auraElements", order = 130, layoutOrder = 70, layout = OF.LayoutAuraElements,
     update = OF.UpdateAuraElements, events = { UNIT_FACTION = true } })
 
--- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+-- /boro perf site.
 ns.Perf:Site("Auren", "Aura-Symbol", function() return styleIcon end, function(fn) styleIcon = fn end)

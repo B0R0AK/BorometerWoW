@@ -1,22 +1,9 @@
 local _, ns = ...
 
--- Element register of BoroUI's unit frames (performance work 02.12.2026). Every part of a frame
--- (health, power, name, portrait, state, threat, the aura parts, symbols ...) signs in here with
--- what it does:
---   build(f, textLayer)   once, when the frame is made
---   layout(f, o, g, S)    from the frame layout (settings o, geometry g, design S), out of combat
---   update(f)             the full update (a new unit behind the token, the frame shows again)
---   events                unit events it listens to: EVENT = handler(f, event), or true = update
---   wanted(f)             optional: false = this frame does not need the element's events now
---   visibleOnly           optional: events only registered while the frame is visible
--- The register keeps three ordered lists (order = place in the full update, buildOrder,
--- layoutOrder; the orders are the ones OwnFrames.lua called its optional hooks in) and one route
--- per event. A unit event then only reaches the elements that asked for it: UNIT_HEALTH the
--- health, UNIT_NAME_UPDATE the name, the health colour and the name texts, and so on. There is no
--- "anything else: update everything"; only events that mean another unit stands behind the token
--- (Full: UNIT_TARGET of the target of target, UNIT_PET) run the full update.
--- Hot path: OnEvent is one visibility test, one table lookup and a loop over a short array; no
--- table, closure or string is made per event.
+-- Element register of the unit frames. An element signs in with:
+--   build(f, textLayer), layout(f, o, g, S), update(f), events, wanted(f), visibleOnly
+-- A unit event reaches only the elements that asked for it. Hot path: nothing is allocated
+-- per event.
 local E = {}
 ns.OwnFrameElements = E
 
@@ -39,7 +26,7 @@ local function fill(list, sorter, field)
     for i, d in ipairs(sorted) do list[i] = d[field] end
 end
 
--- The lists and routes are filled again in place (the dispatcher keeps the same tables).
+-- Refills lists and routes in place (the dispatcher keeps the same tables).
 local function rebuild()
     fill(updates, byUpdate, "update")
     fill(layouts, byLayout, "layout")
@@ -74,11 +61,11 @@ function E:Register(def)
     return def
 end
 
--- An event that means "another unit stands behind this token": the full update.
+-- An event that means another unit behind the token: full update.
 function E:Full(event) full[event] = true end
 
 function E.Get(name) return byName[name] end
--- Names of the elements an event reaches, in their order (tests, docs).
+-- Names of the elements an event reaches (tests, docs).
 function E.Listeners(event) return routeNames[event] or {} end
 function E.IsFull(event) return full[event] == true end
 
@@ -95,8 +82,7 @@ function E.UpdateAll(f)
     for i = 1, #updates do updates[i](f) end
 end
 
--- The OnEvent handler of every unit frame. A hidden frame does no work: it updates in full when
--- it shows again (OnShow), so nothing is lost while it is hidden.
+-- OnEvent of every unit frame. A hidden frame does no work; it updates in full on show.
 function E.OnEvent(self, event)
     if not self:IsVisible() then return end
     local r = route[event]
@@ -117,11 +103,8 @@ local function wantedOn(f, event)
     return false
 end
 
--- Unit events of a frame, filtered to its unit by the client (RegisterUnitEvent replaces an
--- earlier registration, so a member whose unit changes is never registered twice). unit nil:
--- the frame is out of use, all off. Events nobody on this frame wants stay off, and so do the
--- "visible only" ones while the frame is hidden (Blizzard's CompactUnitFrame does the same for
--- UNIT_IN_RANGE_UPDATE: the client does extra work while any frame is registered for it).
+-- Unit events of a frame for its unit; nil = all off. Unwanted events and "visible only"
+-- ones on a hidden frame stay off.
 function E.Watch(f, unit)
     f.watched = unit
     local visible = unit and f:IsVisible()
@@ -134,7 +117,7 @@ function E.Watch(f, unit)
     end
 end
 
--- The frame showed or hid: only the "visible only" events follow.
+-- Shown or hidden: the "visible only" events follow.
 function E.WatchVisible(f, visible)
     local unit = f.watched
     for event in pairs(visibleOnly) do
@@ -146,7 +129,7 @@ function E.WatchVisible(f, visible)
     end
 end
 
--- Settings changed what a frame needs (layout): the registrations follow.
+-- Settings changed what a frame needs: the registrations follow.
 function E.Resync(f)
     if f.watched then E.Watch(f, f.watched) end
 end

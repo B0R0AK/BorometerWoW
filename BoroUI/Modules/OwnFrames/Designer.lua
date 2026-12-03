@@ -1,22 +1,16 @@
 local _, ns = ...
 local L = ns.L
 
--- Designer for the unit frames, step 1 (docs/vorhaben/2026-12-01-einheitenfenster-designer.md):
--- a window with an enlarged preview of one frame; its text elements (name, health, level, power,
--- since step 3 also three free texts with a chosen content) can be dragged, picked, switched on and off and sized. The result is stored as the frame's
--- elements (ownframes.frames[<frame>].elements) and applied to the real frames at once, out of
--- combat. The real frames show in preview mode while the designer is open.
--- Own work for Borometer; no other addon's code or look is used.
+-- Designer for the unit frames: an enlarged preview whose elements can be dragged, picked,
+-- switched and sized. Stored in ownframes.frames[<frame>].elements, applied out of combat.
 local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 local C = Theme.color
 
--- Redesign 01.12.2026 (wish: "wesentlich interaktiver und besser aussehen"): an element list on
--- the left (pick, show and hide), a wider work area with a grid and snapping, a position bar with
--- X/Y and align buttons, undo and redo (also Ctrl+Z / Ctrl+Y).
+-- Layout: element list, work area with grid and snapping, position bar, undo and redo.
 local W, LIST_W, CANVAS_W, CANVAS_H, PAD = 900, 190, 658, 250, 20
-local GRID = 4          -- frame units between grid lines
-local SNAP = 3          -- frame units within which a dropped element snaps to an edge or the centre
+local GRID = 4  -- frame units between grid lines
+local SNAP = 3  -- snap distance in frame units
 local FRAMES = { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel des Ziels" }, { "focus", "Fokus" },
     { "pet", "Begleiter" }, { "party", "Gruppe" }, { "boss", "Boss" } }
 local ELEMENTS = {
@@ -25,43 +19,42 @@ local ELEMENTS = {
     { key = "level", label = "Stufe", sample = "60" },
     { key = "power", label = "Kraft-Text", sample = "100" },
 }
--- Symbols (step 2, Icons.lua): one element each, drawn as a square sample.
+-- Symbols (Icons.lua).
 local ICON_SAMPLE = { role = "roleicon-tiny-healer", leader = "UI-HUD-UnitFrame-Player-Group-LeaderIcon",
     raidtarget = "raid", ready = "ready", combat = "UI-HUD-UnitFrame-Player-CombatIcon",
     resting = "UI-HUD-UnitFrame-Player-Rest-Flipbook" }
 for _, ic in ipairs(OF.ICONS or {}) do
     ELEMENTS[#ELEMENTS + 1] = { key = ic.key, label = ic.label, icon = ic }
 end
--- More texts (step 3, Texts.lua): free slots with a chosen content.
+-- Free text slots (Texts.lua).
 local SLOT_INDEX = {}
 for i, key in ipairs(OF.TEXT_SLOTS or {}) do
     SLOT_INDEX[key] = i
     ELEMENTS[#ELEMENTS + 1] = { key = key, label = "Text " .. i, slot = i }
 end
--- More bars (step 4, Bars.lua): second power bar and buff timer bar, with width and height.
+-- Bars (Bars.lua).
 local BAR = {}
 for _, b in ipairs(OF.BAR_ELEMENTS or {}) do
     BAR[b.key] = true
     ELEMENTS[#ELEMENTS + 1] = { key = b.key, label = b.label, bar = true }
 end
--- Buffs and debuffs (AuraElements.lua): a block of icons with filter, count and growth.
+-- Buffs and debuffs (AuraElements.lua).
 local AURA = {}
 for _, a in ipairs(OF.AURA_ELEMENTS or {}) do
     AURA[a.key] = true
     ELEMENTS[#ELEMENTS + 1] = { key = a.key, label = a.label, aura = true }
 end
--- Private auras (PrivateAuras.lua): places the game fills itself; size, count and place only.
+-- Private auras (PrivateAuras.lua).
 if OF.LayoutPrivate then
     AURA.private = true
     ELEMENTS[#ELEMENTS + 1] = { key = "private", label = "Private Auren", aura = true, private = true }
 end
 local LABELS = {}
 for _, el in ipairs(ELEMENTS) do LABELS[el.key] = el.label end
--- Elements that are texts (font and outline in the inspector).
+-- Elements that are texts.
 local TEXT_EL = { name = true, health = true, level = true, power = true }
 for key in pairs(SLOT_INDEX) do TEXT_EL[key] = true end
--- The frames to choose from: the fixed ones and the raid tiers (Raid.lua, 02.12.2026; their
--- number and limits can change, so the list is made when asked for).
+-- The frames to choose from: the fixed ones and the raid tiers.
 local function isTier(key) return OF.Raid ~= nil and OF.Raid.IsTier(key) end
 local function frameChoices()
     local out = {}
@@ -71,13 +64,13 @@ local function frameChoices()
     end
     return out
 end
--- Frames of friendly units (the game restricts aura filters there).
+-- Frames of friendly units (aura filters are restricted there).
 local function friendlyKey(key) return key == "player" or key == "pet" or OF.IsGroupKey(key) end
 
 local D = {}
 OF.Designer = D
-local K = ns.DesignKit    -- shared pieces of the designers (Options/DesignKit.lua)
-local menu  -- the right-click menu (declared here: the designer's OnHide closes it)
+local K = ns.DesignKit  -- Options/DesignKit.lua
+local menu  -- right-click menu
 local win, canvas, preview, boxes, inspector
 local current, picked = "player", nil
 
@@ -85,13 +78,13 @@ local current, picked = "player", nil
 local function realFrame(key)
     if key == "party" then return OF.GetFrame("party1") or OF.GetFrame("partyself") end
     if key == "boss" then return OF.GetFrame("boss1") end
-    -- A raid tier: the first raid member, while that tier is the one in use (the preview makes it so).
+    -- A raid tier: its first member while the tier is in use.
     if isTier(key) then return OF.Raid.Active() == key and OF.Raid.Children(1)[1] or nil end
     return OF.GetFrame(key)
 end
 
 local function settings() return OF.FrameConfig(current) end
--- Reading does not create the elements table (02.12.2026: a mere look made o.elements = {}).
+-- Reading does not create the elements table.
 local function entry(key, make)
     local o = settings()
     if not make then return type(o.elements) == "table" and o.elements[key] or nil end
@@ -100,16 +93,10 @@ local function entry(key, make)
     return o.elements[key]
 end
 
--- Undo and redo: a copy of the frame's elements after every change; apply() pushes the state
--- before it. Kept per frame key while the designer is open.
+-- Undo and redo: a copy of the frame's elements per change, per frame key.
 local copy = ns.Copy
--- A state is always a table: an empty state (no elements yet, or after "reset all") is {}
--- (02.12.2026: copy(nil) put nil into the list, which stored nothing, and the first change could
--- not be undone).
--- A raid tier's state also carries the rest of its setting (FRAME: size, design, arrangement),
--- so that taking over another tier's layout can be undone; the other frames carry their size,
--- text switches and the shared design (FrameCopy.lua; size and design are set in the designer
--- too, and "Kopieren von" takes them over).
+-- A state is always a table ({} when empty). FRAME carries size, design and, for a raid
+-- tier, its arrangement.
 local FRAME = "__frame"
 local function snapshot()
     local els = settings().elements
@@ -136,25 +123,20 @@ local function resetHistory()
     history:Reset(current)
     history.created = nil
 end
-local afterChange  -- set in build: refresh of list, bars and buttons
-local selectFrame  -- set in build: shows another frame (raid tiers)
+local afterChange  -- set in build
+local selectFrame  -- set in build
 
--- The real frames are rebuilt at most once per engine frame (code review 02.12.2026: holding an
--- arrow key ran OF:Apply, every frame's layout and update, on each repeat). The designer's own
--- preview draws from the settings at once; flushApply runs a pending pass right away (designer
--- closes, tests).
+-- The real frames are rebuilt at most once per engine frame.
 local batch = K.Batch(function()
-    -- Only what differs from the applied state: the frame being designed, or all when a setting
-    -- for all changed (design, copy onto other frames).
+    -- Only what differs from the applied state.
     OF:ApplyChanged()
-    -- Elements without an entry are measured on the real frame: draw again once it is rebuilt.
+    -- Draw again once the real frame is rebuilt.
     if win and win:IsShown() and D.redraw then D.redraw() end
 end)
 local flushApply, queueApply = batch.Flush, batch.Queue
 D.FlushApply = flushApply
 
--- merge: a key for steps that make one undo step together while nothing else happens between
--- them (arrow key nudges of one element, code review 02.12.2026).
+-- merge: key for steps that count as one undo step.
 local function apply(fromHistory, merge)
     if not fromHistory then
         if history.key ~= current then resetHistory() end
@@ -164,21 +146,21 @@ local function apply(fromHistory, merge)
     end
     queueApply()
     if afterChange then ns.Debug.Guard("Designer", afterChange) end
-    -- The settings cards of the aura elements show the same entries (AuraOptions.lua).
+    -- The aura settings cards follow.
     if OF.AuraChanged then OF.AuraChanged(D) end
 end
 
--- Where an element sits now: its own entry, else measured on the real frame, else a default.
+-- Place of an element: its entry, else measured on the real frame, else a default.
 local function iconOf(key)
     for _, ic in ipairs(OF.ICONS or {}) do if ic.key == key then return ic end end
 end
 
--- The real frame's height (design margins, head line), shared with OwnFrames' layout.
+-- The real frame's height.
 local function frameHeight(o)
     if OF.Geometry then return OF.Geometry(current, o).h end
     return o.health + ((o.power or 0) > 0 and (o.power + 1) or 0) + 4
 end
--- The real frame's width: the setting, or Blizzard's fixed width in the design "Blizzard".
+-- The real frame's width (fixed in the design "Blizzard").
 local function frameWidth(o)
     o = o or settings()
     if OF.Geometry then return OF.Geometry(current, o).w end
@@ -196,25 +178,22 @@ local function placeOf(key)
         return x, y
     end
     if AURA[key] then
-        -- On a side of the frame (group, raid, boss; AuraModel.lua), else the default place.
+        -- On a side of the frame, else the default place.
         local x, y = OF.AuraPlace(key, e, frameWidth(), frameHeight(settings()), settings().elements)
         return x, y
     end
-    -- Measured on the real frame only when all four edges are known (a hidden text has none;
-    -- tested 01.12.2026: a missing top broke the whole preview after the first element).
+    -- Measured only when all four edges are known.
     local f = realFrame(current)
     local fs = f and OF.TextElements(f)[key]
     if fs and fs:IsShown() then
         local fl, ft, sl, st = f:GetLeft(), f:GetTop(), fs:GetLeft(), fs:GetTop()
-        -- A text's edges can be secret (its width follows a secret value, e.g. the health text
-        -- anchored on its right; tested 01.12.2026): type() says "number" for those too, so
-        -- issecretvalue decides.
+        -- A text's edges can be secret: issecretvalue decides, not type().
         local function plain(v) return not ns.IsSecret(v) and type(v) == "number" end
         if plain(fl) and plain(ft) and plain(sl) and plain(st) then
             return math.floor(sl - fl + 0.5), math.floor(st - ft + 0.5)
         end
     end
-    -- Defaults inside the frame, also for narrow tiles (tested 01.12.2026: texts lay outside).
+    -- Defaults inside the frame.
     local w = frameWidth()
     local defaults = { name = { 6, -6 }, health = { math.max(6, w - 50), -6 }, level = { math.max(6, w - 22), -6 },
         power = { 6, -(settings().health - 4) } }
@@ -250,7 +229,7 @@ local function shownOf(key)
     local ic = iconOf(key)
     if ic then return ic.default(current) end
     if key == "private" then return OF.PrivateShown(current, settings()) end
-    -- An aura element shows as soon as it has an entry (it then replaces the older rows).
+    -- An aura element shows once it has an entry.
     if AURA[key] then return e ~= nil end
     if SLOT_INDEX[key] or BAR[key] then return false end
     local o = settings()
@@ -258,9 +237,7 @@ local function shownOf(key)
     return o[map[key]] ~= false
 end
 
--- Which elements show in the preview (wish 01.12.2026: less clutter, "Rechtsklick > Hinzufügen"):
--- the base texts always; symbols when they show on this frame or have an entry; free texts,
--- bars and auras only once added (an entry exists).
+-- Elements in the preview: base texts always, symbols when shown, the rest once added.
 local function present(el)
     if el.private then return OF.PrivateShown(current, settings()) end
     if el.slot or el.bar or el.aura then return entry(el.key) ~= nil end
@@ -268,7 +245,7 @@ local function present(el)
     return true
 end
 
--- Rough size of an element in frame units (for fitting the preview).
+-- Rough size of an element in frame units.
 local function extent(el)
     local e = entry(el.key)
     if el.aura then
@@ -288,14 +265,14 @@ local scale = 2
 local refreshInspector
 local drawBox
 
--- The enlarged frame: plate, health bar and power bar in their proportions.
+-- Draws the enlarged frame.
 local function drawPreview()
     local o = settings()
-    -- The same geometry as the real frame: inner margin, head line (metal, glass), portrait.
+    -- The same geometry as the real frame.
     local g = OF.Geometry(current, o)
     local powerH = g.power
     local h = g.h
-    -- Fit the frame and every shown element into the canvas (elements may sit outside the frame).
+    -- Fit the frame and every shown element into the canvas.
     local fw = g.w
     local left, top, right, bottom = 0, 0, fw, -h
     for _, el in ipairs(ELEMENTS) do
@@ -330,8 +307,7 @@ local function drawPreview()
             preview.portrait:SetSize(side * scale, side * scale)
         end
     end
-    -- Round and Blizzard designs (Styles.lua): a round portrait, Blizzard's art and a note that
-    -- this design has a fixed size.
+    -- Round and Blizzard designs (Styles.lua).
     if OF.StylePreview then ns.Debug.Guard("Designer", OF.StylePreview, preview, g, scale) end
     for _, el in ipairs(ELEMENTS) do
         local on = present(el)
@@ -341,7 +317,7 @@ local function drawPreview()
     if D.afterDraw then ns.Debug.Guard("Designer", D.afterDraw) end
 end
 
--- One element box (guarded per element: one bad element must not hide the others).
+-- One element box, guarded per element.
 drawBox = function(el)
     do
         local b = boxes[el.key]
@@ -374,7 +350,7 @@ drawBox = function(el)
             local px = sizeOf(el.key) * scale
             b:SetSize(px + 4, px + 4)
             b.tex:SetSize(px, px)
-            -- The sample in the chosen style (Icons.lua looks).
+            -- The sample in the chosen style.
             local styles = OF.ICON_STYLES and OF.ICON_STYLES[el.key]
             if styles and OF.IconLook then
                 local e = entry(el.key)
@@ -403,7 +379,7 @@ drawBox = function(el)
                 local e = entry(el.key)
                 b.text:SetText(e and e.content and OF.TextSample(e.content) or L(el.label))
             end
-            -- The chosen font and outline in the sample (Wie alle: BoroUI's text face, plain).
+            -- The chosen font and outline in the sample.
             local e = entry(el.key)
             local file = e and e.font and ns.Look:FontPath(e.font) or Theme.bodyBold
             if e and e.outline then
@@ -459,9 +435,7 @@ local function box(el)
     end
     b:SetScript("OnMouseDown", function(self, button)
         if button == "RightButton" then return end
-        -- Drag first, then mark the pick (a redraw must not keep the drag from starting).
-        -- Where the drag starts: a click without movement writes nothing (02.12.2026: a plain
-        -- click stored the position and snapped it to the grid).
+        -- Drag start: a click without movement writes nothing.
         self.downX, self.downY = self:GetLeft(), self:GetTop()
         self:StartMoving()
         picked = el.key
@@ -506,9 +480,7 @@ local function box(el)
     return b
 end
 
--- Nothing picked: size and design of the frame shown (wish 02.12.2026), the same fields as on the
--- page "Unitframes" (FrameCopy.lua). Raid tiles have their own names and limits. Returns the
--- refresh of the panel (has: an element is picked).
+-- Nothing picked: size and design of the frame. Returns the panel's refresh.
 function D.BuildFramePanel(UI, inspector)
     local sizeSets = {}
     local function frameChanged(field)
@@ -568,8 +540,7 @@ end
 local function build()
     local UI = ns.UI
     win = UI.Dialog("Designer", "Ziehen, anklicken, einstellen; Rechtsklick fügt hinzu oder entfernt", W, 760, true)
-    -- Arrow keys, Ctrl+Z / Ctrl+Y undo and redo, Delete removes the picked element, Tab and
-    -- Shift+Tab pick the next or previous element of the list on the frame.
+    -- Keys: arrows, undo and redo, Delete, Tab.
     K.Keys(win, { nudge = function(dx, dy) return D.Nudge(dx, dy) end, undo = function() D.Undo() end,
         redo = function() D.Redo() end,
         delete = function()
@@ -578,11 +549,11 @@ local function build()
             return true
         end,
         tab = function(dir) D.PickNext(dir) end })
-    -- Above the settings window (both were DIALOG and their layers mixed; tested 01.12.2026).
+    -- Above the settings window.
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetToplevel(true)
     local y = -58
-    -- A dropdown since 02.12.2026: with the raid tiers the buttons side by side ran past the window.
+    -- Frame dropdown.
     local which, copyBtn, newBtn
     local function shown()
         if isTier(current) then OF.Raid.PreviewTier(current) end
@@ -596,8 +567,7 @@ local function build()
         resetHistory()
     end, shown)
     which:SetPoint("TOPLEFT", PAD, y)
-    -- "Layout kopieren von …" for every frame (wish 02.12.2026): a menu picks the frame and what
-    -- to take over, the button then asks once more (two clicks, like "Alle Elemente zurücksetzen").
+    -- "Kopieren von …": a menu picks frame and scope, the button asks once more.
     copyBtn = UI.Button(win, "Kopieren von …", 230, function(self)
         if D._copyAsk.Click() then return end
         D.CopyMenu(self)
@@ -633,17 +603,16 @@ local function build()
     preview.power = preview:CreateTexture(nil, "ARTWORK")
     preview.power:SetTexture(Theme.bar)
     preview.power:SetVertexColor(0.27, 0.5, 0.92, 1)
-    -- Portrait place of the design "Porträt" (a plain square, the real frame shows the unit).
+    -- Portrait place.
     preview.portrait = preview:CreateTexture(nil, "ARTWORK")
     preview.portrait:SetTexture(Theme.bar)
     preview.portrait:SetVertexColor(C.comb[1], C.comb[2], C.comb[3], 1)
     preview.portrait:Hide()
     boxes = {}
     for _, el in ipairs(ELEMENTS) do boxes[el.key] = box(el) end
-    -- Nothing may spill over the inspector below (tested 01.12.2026: bars lay over it).
+    -- Nothing spills over the inspector.
     canvas:SetClipsChildren(true)
-    -- Right click on the empty canvas: "Hinzufügen"; for mouse users who do not think of right
-    -- clicks, the list's "+ Hinzufügen" button does the same (BuildTools).
+    -- Right click on the empty canvas: "Hinzufügen".
     canvas:EnableMouse(true)
     canvas:SetScript("OnMouseUp", function(self, button)
         if button == "RightButton" then D.AddMenu(self) end
@@ -686,12 +655,12 @@ local function build()
         if not picked then return end
         local e = entry(picked, true)
         e.size = v
-        -- A block beside the frame on a side stays anchored there (BossAuras.lua).
+        -- A block on a side stays anchored there.
         if not e.x and not e.side then e.x, e.y = placeOf(picked) end
         apply()
     end, 8, 40, 1, function(v) return ("%d\194\160px"):format(v) end, function() drawPreview() end)
     size:SetPoint("TOPLEFT", 270, -28)
-    -- Style of a symbol (role, leader, combat, resting, ready): one choice per symbol kind.
+    -- Style of a symbol.
     local styleLabel = Theme:Text(inspector, nil, C.dim, "label")
     styleLabel:SetPoint("TOPLEFT", 0, -100)
     styleLabel:SetText(L("Stil"))
@@ -710,7 +679,7 @@ local function build()
         ch:Hide()
         styleChoices[key] = ch
     end
-    -- Bars (Bars.lua): width and height instead of the size; per bar its own settings.
+    -- Bars: width and height.
     local function barSet(field)
         return function(v)
             if not picked then return end
@@ -746,7 +715,7 @@ local function build()
         return (e and e.ptype) or "mana"
     end, barSet("ptype"), redraw)
     p2:SetPoint("TOPLEFT", 60, -96)
-    -- Buff timer bar: which buff (ID or name), only mine, colour, icon.
+    -- Buff timer bar: spell, only mine, colour, icon.
     local spellLabel = Theme:Text(inspector, nil, C.dim, "label")
     spellLabel:SetPoint("TOPLEFT", 0, -100)
     spellLabel:SetText(L("Buff"))
@@ -758,7 +727,7 @@ local function build()
         local text = self:GetText() or ""
         local id = OF.ResolveSpell and OF.ResolveSpell(text)
         if not id and not text:find("%S") and picked then
-            -- Empty: no spell (a debuff bar then shows the player's own debuff).
+            -- Empty: no spell.
             local e = entry(picked, true)
             e.spell, e.spells, e.spellsOf = nil, nil, nil
             apply()
@@ -791,7 +760,7 @@ local function build()
     local iconCheck = flag("icon", "Symbol", 125, -132, 95)
     local nameCheck = flag("name", "Name", 225, -132, 90)
     local timeCheck = flag("time", "Restzeit", 320, -132, 110)
-    -- Buff or debuff (wish 01.12.2026: "und Debuffs von mir auf der Party?").
+    -- Buff or debuff.
     local kindChoice = UI.Choice(inspector, OF.BUFFBAR_KINDS or {}, function()
         local e = picked and entry(picked)
         return (e and e.kind) or "buff"
@@ -841,8 +810,7 @@ local function build()
         ch:SetPoint("TOPLEFT", 60, -96)
         auraFilters[key] = ch
     end
-    -- Icons per row and rows (the same two as on the settings cards); the entry's count is
-    -- both together.
+    -- Icons per row and rows.
     local function auraRows() return picked and AURA[picked] and OF.AuraRows(entry(picked), picked) or 1 end
     local perLabel = Theme:Text(inspector, nil, C.dim, "label")
     perLabel:SetPoint("TOPLEFT", 0, -136)
@@ -862,7 +830,7 @@ local function build()
         auraSet("max")(v * (auraGet("perRow")() or 6))
     end, 1, 10, 1, function(v) return ("%d"):format(v) end, redraw, { edit = true })
     rowsStep:SetPoint("TOPLEFT", 280, -132)
-    -- Growth: sideways and, with several rows, down or up (one choice).
+    -- Growth direction.
     local grow = UI.Dropdown(inspector, 200, OF.AURA_GROW_GRID or OF.AURA_GROW or {}, function()
         local e = picked and entry(picked)
         local x = auraGet("grow")() or "right"
@@ -879,7 +847,7 @@ local function build()
     local timeAura = UI.Check(inspector, 110, "Restzeit", function() return auraGet("time")() and true or false end,
         auraSet("time"), redraw)
     timeAura:SetPoint("TOPLEFT", 230, -168)
-    -- Buffs: longest duration shown (0 = off), e.g. 60 s keeps HoTs and cooldowns, hides raid buffs.
+    -- Buffs: longest duration shown (0 = off).
     local maxLabel = Theme:Text(inspector, nil, C.dim, "label")
     maxLabel:SetPoint("TOPLEFT", 350, -172)
     maxLabel:SetText(L("Bis"))
@@ -891,7 +859,7 @@ local function build()
         return v >= 60 and ("%d\194\160min"):format(math.floor(v / 60 + 0.5)) or ("%d\194\160s"):format(v)
     end, redraw, { edit = true })
     maxDur:SetPoint("TOPLEFT", 380, -168)
-    -- Spell lists: only these / without these (IDs or names, comma separated, Enter).
+    -- Spell lists: only / without (IDs or names, comma separated).
     local function listText(list)
         local out = {}
         for _, it in ipairs(type(list) == "table" and list or {}) do
@@ -929,7 +897,7 @@ local function build()
         withoutBox, onlyBox.hintFs, withoutBox.hintFs }
     local buffOnly = { maxLabel, maxDur }
 
-    -- Content of a free text slot (Texts.lua): what it shows.
+    -- Content of a free text slot.
     local contentLabel = Theme:Text(inspector, nil, C.dim, "label")
     contentLabel:SetPoint("TOPLEFT", 0, -100)
     contentLabel:SetText(L("Inhalt"))
@@ -940,14 +908,14 @@ local function build()
         if not picked then return end
         local e = entry(picked, true)
         e.content = v
-        -- Choosing a content switches the slot on (an empty slot shows nothing).
+        -- Choosing a content switches the slot on.
         if e.show == nil then e.show = true end
         if not e.x then e.x, e.y = placeOf(picked) end
         if not e.size then e.size = sizeOf(picked) end
         apply()
     end, function() ns.Debug.Guard("Designer", drawPreview) ns.Debug.Guard("Designer", refreshInspector) end)
     content:SetPoint("TOPLEFT", 60, -96)
-    -- Font and outline of a text (wish 02.12.2026); "Wie alle" stores nothing.
+    -- Font and outline of a text; "Wie alle" stores nothing.
     local function textSet(field, v)
         if not picked then return end
         local e = entry(picked, true)
@@ -973,8 +941,7 @@ local function build()
         if picked then D.ResetElement(picked) end
     end)
     reset:SetPoint("TOPLEFT", 0, -64)
-    -- Asks first (code review 02.12.2026): the first click turns the button into the question, a
-    -- second click within a few seconds resets; leaving the button or waiting calls it off.
+    -- Reset asks first: a second click within a few seconds resets.
     local resetAsk
     local resetAll = UI.Button(inspector, "Alle Elemente zurücksetzen", 210, function()
         if not resetAsk.Click() then resetAsk.Arm(L("Wirklich alle zurücksetzen?"), D.ResetAll) end
@@ -984,7 +951,7 @@ local function build()
     D._resetAll = resetAll  -- tests
     local note = Theme:Text(inspector, nil, C.dimmer, "hint")
     note:SetPoint("TOPLEFT", 0, -98)
-    -- Wrapped inside the card (tested 01.12.2026: the English line ran past the window edge).
+    -- Wrapped inside the card.
     note:SetWidth(CANVAS_W)
     note:SetJustifyH("LEFT")
     note:SetWordWrap(true)
@@ -1029,7 +996,7 @@ local function build()
             local e = entry(picked)
             if not spell:HasFocus() then spell:SetText(e and e.spell and tostring(e.spell) or "") end
             local hint = e and e.spell and OF.SpellLabel and OF.SpellLabel(e.spell) or ""
-            -- Debuffs on friendly frames: the game does not allow the spell filter there.
+            -- Debuffs on friendly frames: no spell filter there.
             if e and e.kind == "debuff" and friendlyKey(current) then
                 hint = L("Gruppe: zeigt deinen eigenen Debuff")
             end
@@ -1039,7 +1006,7 @@ local function build()
         local isAura = has and AURA[picked] == true
         for _, part in ipairs(auraParts) do part:SetShown(isAura) end
         if isAura and picked == "private" then
-            -- Private auras: only size, count and per line; the game decides what shows.
+            -- Private auras: only size, count and per line.
             for _, part in ipairs({ filterLabel, grow, timeAura, onlyLabel, onlyBox, withoutLabel, withoutBox,
                 onlyBox.hintFs, withoutBox.hintFs }) do part:SetShown(false) end
         end
@@ -1059,7 +1026,7 @@ local function build()
             if picked == "debuffs" and friendlyKey(current) then
                 onlyBox.hintFs:SetText(L("Auf Gruppe und dir lässt das Spiel „Nur“ bei Debuffs nicht zu"))
             elseif picked ~= "private" and (current == "target" or current == "focus" or current == "tot" or current == "boss") then
-                -- Decided at run time by the unit's side (AuraElements.lua, 02.12.2026).
+                -- Decided at run time by the unit's side.
                 onlyBox.hintFs:SetText(L(picked == "buffs" and "„Nur“ wirkt bei Buffs nur auf freundlichen Einheiten"
                     or "„Nur“ wirkt bei Debuffs nur auf feindlichen Einheiten"))
             end
@@ -1069,7 +1036,7 @@ local function build()
         content:SetShown(isSlot)
         if isSlot then content:Refresh() anyStyle = true end
         styleLabel:SetShown(anyStyle and not isSlot and not isP2 and not isAura)
-        -- Texts: font and outline, under the content of a free text.
+        -- Texts: font and outline.
         local isText = has and TEXT_EL[picked] == true
         local ty = isSlot and -132 or -96
         fontLabel:ClearAllPoints()
@@ -1090,7 +1057,7 @@ local function build()
     win:HookScript("OnShow", function()
         resetHistory()
         if OF.SetPreview and not InCombatLockdown() then OF.SetPreview(true) end
-        -- A raid tier that is gone meanwhile (removed in the settings).
+        -- A raid tier that is gone meanwhile.
         if current:find("^raid") and not isTier(current) then current = "player" end
         which:Refresh()
         ns.Debug.Guard("Designer", shown)
@@ -1102,8 +1069,7 @@ local function build()
     end)
 end
 
--- A small menu in BoroUI's look (Blizzard's context menu differs between the clients): rows of
--- actions, dimmed group titles. Closes on a choice, on Escape and when the designer closes.
+-- A small menu in BoroUI's look. Closes on a choice, Escape and with the designer.
 local catcher
 local function showMenu(anchor, rows)
     if not menu then
@@ -1115,11 +1081,7 @@ local function showMenu(anchor, rows)
         Theme:Plate(menu, { radius = Theme.radius.popover, grad = Theme.grad.lift2, ring = C.hairStrong, lit = true })
         menu.rows = {}
         if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "BorometerDesignerMenu") end
-        -- A click anywhere else closes it (tested 01.12.2026: it stayed open). The listener only
-        -- exists while the menu shows.
-        -- A click anywhere else closes it: a full-screen, invisible catcher right under the menu
-        -- (tested 01.12.2026: the global mouse event did not close it reliably). It takes that
-        -- click, as menus do.
+        -- A full-screen invisible catcher under the menu takes the click that closes it.
         catcher = CreateFrame("Button", nil, UIParent)
         catcher:SetAllPoints(UIParent)
         catcher:SetFrameStrata("TOOLTIP")
@@ -1182,9 +1144,9 @@ end
 D._menu = function() return menu end  -- tests
 D.ShowMenu = showMenu
 
--- Adds an element to the frame: an entry at its default place, shown.
+-- Adds an element at its default place.
 function D.Add(key)
-    -- Auras BoroUI gives by default (group, raid, boss) come back as given: on their side.
+    -- Default auras come back on their side.
     if AURA[key] and key ~= "private" and not entry(key) and OF.AuraHasDefault(current, key) then
         OF.AuraEntry(current, key, true).show = true
         apply()
@@ -1205,7 +1167,7 @@ function D.Add(key)
     pick(key)
 end
 
--- Removes an element: added ones go away, the built-in texts and symbols are switched off.
+-- Removes an element; built-in texts and symbols are switched off.
 function D.Remove(key)
     local el
     for _, it in ipairs(ELEMENTS) do if it.key == key then el = it end end
@@ -1269,15 +1231,14 @@ function D.ElementMenu(el, anchor)
     })
 end
 
--- Element list, tool bar and position bar (redesign 01.12.2026) -----------------------------------
+-- Element list, tool bar and position bar -------------------------------------------------------
 local gridOn, snapOn = true, true
 local listRows, hoverKey = {}, nil
 local posBar, posX, posY, undoBtn, redoBtn, tag, grid = nil, nil, nil, nil, nil, nil, nil
 
 local function isOptional(el) return el.slot or el.bar or el.aura end
 
--- Elements the list shows: everything on the frame, plus the built-in texts and symbols that can
--- be switched on (added kinds come through "+ Hinzufügen").
+-- Elements the list shows.
 local function listed()
     local out = {}
     for _, el in ipairs(ELEMENTS) do
@@ -1319,7 +1280,7 @@ local function refreshList()
 end
 D.RefreshList = refreshList
 
--- The next element (dir 1) or the previous one (-1) of those on the frame, in the list's order.
+-- Picks the next (1) or previous (-1) element.
 function D.PickNext(dir)
     local keys = {}
     for _, el in ipairs(listed()) do if present(el) then keys[#keys + 1] = el.key end end
@@ -1337,8 +1298,7 @@ function D.HoverRow(key, on)
     refreshList()
 end
 
--- Where a dropped element lands: within SNAP of the frame's edges or centre it snaps there; with
--- the grid on, elsewhere to the grid.
+-- Snaps a dropped element to the frame's edges or centre, else to the grid.
 function D.Snap(key, x, y, b)
     if not snapOn then return x, y end
     local o = settings()
@@ -1351,7 +1311,7 @@ function D.Snap(key, x, y, b)
     return sx, sy
 end
 
--- Align the picked element on the frame: left, centre, right; top, middle, bottom.
+-- Aligns the picked element on the frame.
 function D.Align(where)
     if not picked or not boxes[picked] then return end
     local o = settings()
@@ -1375,15 +1335,12 @@ function D.Align(where)
     refreshInspector()
 end
 
--- What an element is reset to: nothing (the layout's own place), except the auras BoroUI gives
--- by default: the bosses' debuffs and the debuffs and buffs of the group and the raid tiers
--- (AuraModel.lua; code review 02.12.2026: reset removed them for good, the once-per-profile
--- marker never brings them back).
+-- What an element is reset to: nothing, except the auras BoroUI gives by default.
 local function defaultEntry(key)
     if AURA[key] and key ~= "private" and OF.AuraHasDefault(current, key) then return OF.AuraFresh(current, key) end
 end
 
--- One element back to its default (an added one goes away; unpick: then nothing stays picked).
+-- One element back to its default.
 function D.ResetElement(key, unpick)
     local def = defaultEntry(key)
     if def then
@@ -1400,8 +1357,7 @@ function D.ResetElement(key, unpick)
     refreshInspector()
 end
 
--- All elements of the frame back to the layout's own places (the empty state stays undoable);
--- the bosses keep their default debuffs.
+-- All elements back to the layout's places (undoable).
 function D.ResetAll()
     local els
     for _, a in ipairs(OF.AURA_ELEMENTS) do
@@ -1417,10 +1373,7 @@ function D.ResetAll()
     refreshInspector()
 end
 
--- Take over another frame's layout (wish 02.12.2026, before only between raid tiers): what =
--- "elements" (texts, symbols, bars, auras) or "all" (also size; between raid tiers the whole
--- tier with design and arrangement). Or make a new tier as a copy of the one shown. Both can
--- be undone.
+-- Takes over another frame's layout ("elements" | "all"), or makes a new tier as a copy.
 local function knownFrame(key)
     if isTier(key) then return true end
     for _, fr in ipairs(FRAMES) do if fr[1] == key then return true end end
@@ -1449,7 +1402,7 @@ function D.NewTierCopy()
     if afterChange then ns.Debug.Guard("Designer", afterChange) end
     return id
 end
--- The menu of "Kopieren von …": per scope the frames to copy from; a choice arms the button.
+-- Menu of "Kopieren von …".
 function D.CopyMenu(anchor)
     local rows = {}
     local function label(id)
@@ -1473,7 +1426,7 @@ end
 function D.Current() return current end
 
 function D.Undo()
-    -- A tier just made as a copy, nothing changed since: undo takes it away again.
+    -- A tier just made as a copy: undo removes it.
     local made = history.created
     if #history.undo == 0 and made and made.id == current then
         OF.Raid.RemoveTier(made.id)
@@ -1494,8 +1447,7 @@ function D.Redo()
     refreshInspector()
 end
 
--- Grid lines over the work area (aligned to the preview's top left corner) and a tag with name
--- and place over the picked element.
+-- Grid lines and the tag over the picked element.
 local function drawGrid()
     if not (grid and preview) then return end
     grid:Draw(gridOn, preview:GetLeft(), preview:GetTop(), K.GridPx(GRID, scale))
@@ -1533,13 +1485,13 @@ D.redraw = function()
     ns.Debug.Guard("Designer", drawPreview)
     ns.Debug.Guard("Designer", refreshInspector)
 end
--- A settings card changed an aura entry: the open designer shows it at once.
+-- A settings card changed an aura entry.
 if OF.OnAuraChanged then
     OF.OnAuraChanged(D, function() if win and win:IsShown() then D.redraw() end end)
 end
 
 function D.BuildTools(UI, X0, topY, barY, listTop)
-    -- Tool bar, top right: undo and redo.
+    -- Undo and redo buttons.
     redoBtn = UI.Button(win, "Wiederholen", 104, function() D.Redo() end)
     redoBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, topY)
     undoBtn = UI.Button(win, "Rückgängig", 104, function() D.Undo() end)
@@ -1593,7 +1545,7 @@ function D.BuildTools(UI, X0, topY, barY, listTop)
     tag.fs:SetPoint("CENTER")
     tag:Hide()
 
-    -- Position bar under the work area: X, Y and the align buttons.
+    -- Position bar: X, Y and align buttons.
     local function setPos(axis)
         return function(v)
             if not picked then return end
@@ -1619,9 +1571,7 @@ function D.BuildTools(UI, X0, topY, barY, listTop)
     posX, posY = posBar.posX, posBar.posY
 end
 
--- key: the frame to show (a single frame, a key of the frame list such as "party" and "boss", or
--- a raid tier), else the one shown last. An open designer switches to it (code review
--- 02.12.2026: the settings page did that itself through SelectFrame).
+-- key: the frame to show, else the one shown last.
 local function knownKey(key)
     if type(key) ~= "string" then return false end
     if isTier(key) or OF.GetFrame(key) then return true end
@@ -1648,7 +1598,7 @@ function D.Open(key)
     win:Raise()
 end
 
--- Arrow keys: the picked element 1 px (Shift: 10 px) in frame units.
+-- Arrow keys: 1 px (Shift: 10 px) in frame units.
 function D.Nudge(dx, dy)
     if not picked or not win or not win:IsShown() then return false end
     local e = entry(picked, true)

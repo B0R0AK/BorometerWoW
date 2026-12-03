@@ -1,11 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- The settings cards of the aura elements (02.12.2026): "Auren an der Gruppe", "Auren an den
--- Raidkacheln", "Auren an den Bossen". Every row reads and writes the element entry of the frame
--- setting (AuraModel.lua), the same one the designer edits: a change here shows there at once and
--- the other way round (OF.AuraChanged). Same words everywhere: "Je Reihe", "Reihen", "Größe",
--- "Seite", "Wachsen nach".
+-- Settings cards of the aura elements (group, raid, bosses); same entries as the designer.
 local OF = ns.OwnFramesModule
 
 local function px(v) return ("%d\194\160px"):format(v) end
@@ -14,7 +10,7 @@ local function upTo(v)
     return v >= 60 and ("%d\194\160min"):format(math.floor(v / 60 + 0.5)) or ("%d\194\160s"):format(v)
 end
 
--- Listeners of a change to an aura entry: the open settings page and the open designer.
+-- Listeners of a change to an aura entry.
 local listeners = {}
 function OF.OnAuraChanged(owner, fn) listeners[owner] = fn end
 function OF.AuraChanged(from)
@@ -23,9 +19,7 @@ function OF.AuraChanged(from)
     end
 end
 
--- The rows of one kind on a sheet. key: a frame setting ("party", "boss") or a function giving
--- one (the raid tier chosen on the page). opts: check (label of the switch), filters (choices of
--- "Welche"; default all of the kind), sides (choices of "Seite").
+-- Rows of one aura kind on a sheet. key: frame setting or a getter; opts: check, filters, sides.
 function OF.BuildAuraRows(s, f, key, kind, opts)
     local UI = ns.UI
     local value = OF.AuraValue
@@ -45,7 +39,7 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
         return e ~= nil and e.show ~= false
     end, set("show"), apply)
     s.row("Welche", UI.Choice(f, opts.filters or OF.AURA_FILTERS[kind], get("filter"), set("filter"), apply))
-    -- Icons per row and rows; the entry's count is both together.
+    -- Icons per row and rows.
     s.row("Je Reihe", UI.Stepper(f, get("perRow"), function(v)
         local r = rows()
         local e = entry(true)
@@ -56,7 +50,7 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
         e.max = v * value(e, kind, "perRow")
     end, 1, 4, 1, tostring, apply))
     s.row("Größe", UI.Stepper(f, get("size"), set("size"), 10, 40, 1, px, apply))
-    -- A free place from the designer shows as no side; choosing one puts the block back there.
+    -- A free designer place shows as no side.
     s.row("An der Seite", UI.Choice(f, opts.sides or OF.AURA_SIDES, function()
         local e = entry()
         if not e then return nil end
@@ -71,7 +65,7 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
         e.grow, e.growY = (v:gsub("_up$", "")), v:find("_up$") and "up" or nil
     end, apply))
     if kind == "buffs" then
-        -- Longest duration (wish 01.12.2026): e.g. 60 s keeps HoTs and cooldowns, hides raid buffs.
+        -- Longest buff duration.
         s.row("Buffs bis", UI.Stepper(f, function()
             local e = entry()
             return e and tonumber(e.maxDur) or 0
@@ -79,7 +73,7 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
     end
     s.check(kind == "buffs" and "Restzeit auf den Buffs" or "Restzeit auf den Debuffs",
         function() return value(entry(), kind, "time") and true or false end, set("time"), apply)
-    -- The designer changed an entry: the rows of this page follow while it shows.
+    -- Follow changes made in the designer.
     OF.OnAuraChanged(f, function() if f:IsVisible() then s.refresh() end end)
 end
 
