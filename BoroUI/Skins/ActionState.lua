@@ -11,6 +11,8 @@ local ST = {}
 ns.ActionStateSkin = ST
 ST.GLOWS = { { "blizzard", "Blizzard" }, { "ember", "Glutrand" } }
 ST.RANGE_ALPHA, ST.WASH_ALPHA = 0.5, 0.2
+ST.READY_TIME = 6   -- seconds the ring stays on an ability that became usable
+ST.READY_FLOOD = 4  -- more slots at once = stance, mount or the like: no ring
 
 local state = setmetatable({}, { __mode = "k" })  -- button -> its state regions
 local function cfg() return ns.Config:Get("actionbars") end
@@ -98,6 +100,16 @@ function ST.SyncRange()
     end
 end
 
+-- The ring is on for a proc (setting "ember") or for an ability that just became usable.
+local function show(s)
+    local lit = (s.procLit or s.ready ~= nil) and true or false
+    if s.lit == lit then return end
+    s.lit = lit
+    s.proc:SetShown(lit)
+    s.glow:SetShown(lit)
+    if lit then s.anim:Play() else s.anim:Stop() end
+end
+
 -- Proc: where Blizzard shows its alert, BoroUI shows its ring instead (setting "ember").
 function ST.SyncProc()
     local ember = cfg().procGlow == "ember"
@@ -118,12 +130,79 @@ function ST.SyncProc()
                     s.hid = nil
                 end
             end
-            lit = lit and ember
-            if s.lit ~= lit then
-                s.lit = lit
-                s.proc:SetShown(lit)
-                s.glow:SetShown(lit)
-                if lit then s.anim:Play() else s.anim:Stop() end
+            s.procLit = lit and ember
+            show(s)
+        end
+    end
+end
+
+-- "Ready": an ability that was locked (not for lack of resources) became usable, like Revenge
+-- after a block. Only in combat, for READY_TIME seconds or until it locks again.
+local locked = {}  -- slot -> true while unusable although resources are there
+local function setReady(slot, on)
+    local list, stamp = AS.Buttons(), on and GetTime() or nil
+    for i = 1, #list do
+        local s = state[list[i]]
+        if s and slotOf(list[i]) == slot then
+            s.ready = stamp
+            show(s)
+        end
+    end
+    if not on then return end
+    C_Timer.After(ST.READY_TIME, function()
+        for i = 1, #list do
+            local s = state[list[i]]
+            if s and s.ready == stamp then
+                s.ready = nil
+                show(s)
+            end
+        end
+    end)
+end
+
+-- ACTION_USABLE_CHANGED: a list of { slot, usable, noMana }.
+function ST.OnUsable(changes)
+    if not ns.IsPlain(changes) or type(changes) ~= "table" then return end
+    local on = cfg().readyGlow ~= false and InCombatLockdown()
+    local fresh
+    for i = 1, #changes do
+        local c = changes[i]
+        local slot, usable, noMana = c.slot, c.usable, c.noMana
+        if ns.IsPlain(slot) and ns.IsPlain(usable) and ns.IsPlain(noMana) then
+            if usable == true then
+                if locked[slot] and on then
+                    fresh = fresh or {}
+                    fresh[#fresh + 1] = slot
+                end
+                locked[slot] = nil
+            else
+                locked[slot] = noMana ~= true or nil
+                setReady(slot, false)
+            end
+        end
+    end
+    if fresh and #fresh <= ST.READY_FLOOD then
+        for i = 1, #fresh do setReady(fresh[i], true) end
+    end
+end
+
+-- Asks every button once, so the first change already has a "before"; clears all rings.
+function ST.SyncUsable()
+    local fn = type(C_ActionBar) == "table" and C_ActionBar.IsUsableAction
+    local list = AS.Buttons()
+    for i = 1, #list do
+        local b = list[i]
+        local s, slot = state[b], slotOf(b)
+        if s then
+            if s.ready then
+                s.ready = nil
+                show(s)
+            end
+            if slot and type(fn) == "function" then
+                local ok, usable, noMana = pcall(fn, slot)
+                if ok and ns.IsPlain(usable) and ns.IsPlain(noMana) then
+                    locked[slot] = (usable == false and noMana ~= true) or nil
+                end
             end
         end
     end
@@ -156,7 +235,14 @@ function ST.Start()
     for _, e in ipairs({ "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", "PLAYER_TARGET_CHANGED" }) do
         ns.Events:Register(e, owner, ST.Later)
     end
+    ns.Events:Register("ACTION_USABLE_CHANGED", owner, function(_, _, changes)
+        ns.Debug.Guard("Skin:ActionState", ST.OnUsable, changes)
+    end)
+    for _, e in ipairs({ "PLAYER_REGEN_ENABLED", "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED" }) do
+        ns.Events:Register(e, owner, function() ns.Debug.Guard("Skin:ActionState", ST.SyncUsable) end)
+    end
     ST.Sync()
+    ST.SyncUsable()
 end
 
 -- "Abklingzeit-Zahlen zeigen": on also switches Blizzard's own option on (the engine draws the

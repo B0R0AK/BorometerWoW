@@ -8596,6 +8596,38 @@ test("action buttons: range tint, own proc ring, cooldown numbers", function()
     o.procGlow = "blizzard"
     ST.SyncProc()
     assert(not s7.proc.shown and alert.alpha == 1, "back to Blizzard's glow: alert visible again")
+    -- Ready: locked -> usable in combat lights the ring; a missing resource or peace does not.
+    assert(o.readyGlow == true, "ready ring on by default")
+    S.inCombat = true
+    ST.OnUsable({ { slot = 7, usable = false, noMana = false }, { slot = 8, usable = false, noMana = true } })
+    ST.OnUsable({ { slot = 7, usable = true, noMana = false }, { slot = 8, usable = true, noMana = false } })
+    assert(s7.proc.shown and s7.glow.shown and not s8.proc.shown, "Revenge after a block: ring; rage came back: none")
+    ST.OnUsable({ { slot = 7, usable = false, noMana = false } })
+    assert(not s7.proc.shown, "locked again: ring gone")
+    ST.OnUsable({ { slot = 7, usable = true, noMana = false } })
+    assert(s7.proc.shown, "lit again")
+    S.runTimers()
+    assert(not s7.proc.shown, "ring ends by itself")
+    ST.OnUsable({ { slot = 7, usable = false, noMana = S.secret("m", "boolean") } })
+    ST.OnUsable({ { slot = 7, usable = true, noMana = false } })
+    assert(not s7.proc.shown, "a secret value changes nothing")
+    local many, back = {}, {}
+    for i = 1, 6 do
+        many[i] = { slot = i + 5, usable = false, noMana = false }
+        back[i] = { slot = i + 5, usable = true, noMana = false }
+    end
+    ST.OnUsable(many)
+    ST.OnUsable(back)
+    assert(not s7.proc.shown and not s8.proc.shown, "many slots at once (stance, mount): no ring")
+    o.readyGlow = false
+    ST.OnUsable({ { slot = 7, usable = false, noMana = false } })
+    ST.OnUsable({ { slot = 7, usable = true, noMana = false } })
+    assert(not s7.proc.shown, "setting off: no ring")
+    o.readyGlow = true
+    S.inCombat = false
+    ST.OnUsable({ { slot = 7, usable = false, noMana = false } })
+    ST.OnUsable({ { slot = 7, usable = true, noMana = false } })
+    assert(not s7.proc.shown, "out of combat: no ring")
     -- Cooldown numbers: on also switches Blizzard's option on, off only hides.
     local cv = { countdownForCooldowns = "0" }
     local oldG, oldS = GetCVar, SetCVar

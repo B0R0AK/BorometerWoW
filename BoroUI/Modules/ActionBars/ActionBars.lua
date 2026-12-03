@@ -42,7 +42,7 @@ local defaults = { takeover = true, bars = {}, hotkeySize = 12, countSize = 14, 
     shortKeys = true, hotkeyFont = "all", hotkeyEdge = "all", hotkeyPos = "TOPRIGHT",
     showCount = true, countFont = "all", countEdge = "all", countPos = "BOTTOMRIGHT",
     nameSize = 10, nameFont = "all", nameEdge = "all", namePos = "BOTTOM",
-    rangeTint = true, procGlow = "blizzard", showCooldown = true, cdSize = 16, cdFont = "all", cdEdge = "all", cdPos = "CENTER" }
+    rangeTint = true, procGlow = "blizzard", readyGlow = true, showCooldown = true, cdSize = 16, cdFont = "all", cdEdge = "all", cdPos = "CENTER" }
 for i = 1, #BARS do defaults.bars[i] = barDefaults(i) end
 ns.Config:Register("actionbars", defaults)
 

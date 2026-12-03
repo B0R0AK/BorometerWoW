@@ -2894,6 +2894,8 @@ T["Geht nur mit „Chat von BoroUI platzieren“ auf der Seite „Blizzard-Rahme
 T["Geht nur mit „Damage Meter von BoroUI platzieren (riskant)“ auf der Seite „Blizzard-Rahmen“"] = "Needs \"Place the damage meter with BoroUI (risky)\" on the page \"Blizzard frames\""
 T["Addon nicht geladen: Details läuft gerade nicht, die Knöpfe hier wirken erst mit Details."] = "Addon not loaded: Details is not running, the buttons here only work with Details."
 T["Reichweite und Procs"] = "Range and procs"
+T["Goldener Rand, wenn eine Fähigkeit nutzbar wird"] = "Gold edge when an ability becomes usable"
+T["Etwa Rache nach einem Block oder Hinrichten unter 20 %: Der Rand pulsiert im Kampf ein paar Sekunden. Fehlt nur Wut oder Mana, bleibt er aus."] = "Like Revenge after a block or Execute below 20%: the edge pulses for a few seconds in combat. It stays off when only rage or mana is missing."
 T["Was der Knopf über seinen Zauber zeigt"] = "What the button shows about its spell"
 T["Knopf rot tönen, wenn das Ziel außer Reichweite ist"] = "Tint the button red when the target is out of range"
 T["Glühen bei Procs"] = "Proc glow"
