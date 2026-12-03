@@ -150,9 +150,21 @@ local function later()
     C_Timer.After(0, pass)
 end
 
+-- A totem was placed or ran out: only the placed totems change, the bar's buttons stay as they are
+-- (performance review 03.12.2026: the whole bar was styled again on every totem).
+local pendingPlaced = false
+local function passPlaced()
+    pendingPlaced = false
+    if TS.on then placed() end
+end
+local function laterPlaced()
+    if pendingPlaced or pending then return end
+    pendingPlaced = true
+    C_Timer.After(0, passPlaced)
+end
+
 local owner = ns.Perf.Tag({}, "Skins")
-local EVENTS = { "PLAYER_TOTEM_UPDATE", "PLAYER_ENTERING_WORLD", "UPDATE_MULTI_CAST_ACTIONBAR", "UPDATE_SHAPESHIFT_FORM",
-    "PLAYER_TALENT_UPDATE" }
+local EVENTS = { "PLAYER_ENTERING_WORLD", "UPDATE_MULTI_CAST_ACTIONBAR", "UPDATE_SHAPESHIFT_FORM", "PLAYER_TALENT_UPDATE" }
 
 Skin:Register("Totems", nil, function()
     if TS.on then return end
@@ -162,4 +174,5 @@ Skin:Register("Totems", nil, function()
     placed()
     if TS.bar then bar() end
     for _, e in ipairs(EVENTS) do ns.Events:Register(e, owner, later) end
+    ns.Events:Register("PLAYER_TOTEM_UPDATE", owner, laterPlaced)
 end)

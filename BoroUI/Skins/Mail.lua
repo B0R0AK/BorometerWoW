@@ -31,6 +31,7 @@ local STATE = { "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "
 local SLOT_KEEP = { "Icon", "icon", "IconBorder", "IconOverlay", "IconOverlay2" }
 local ROWS = 7
 
+local regionScratch = {}   -- reused list for GetRegions (no table per paint)
 local function global(name) return rawget(_G, name) end
 ML.Global = global
 
@@ -115,7 +116,9 @@ function ML.Field(box, keep)
     end
     Parts.Ink(box, "label", C.text)
     if type(box.GetRegions) ~= "function" then return end
-    for _, r in ipairs({ box:GetRegions() }) do
+    local n = Skin.Collect(regionScratch, box:GetRegions())
+    for i = 1, n do
+        local r = regionScratch[i]
         if isWidget(r) and not CS.IsTexture(r) and type(r.SetFont) == "function" then Parts.Ink(r, "label", C.dim) end
     end
 end

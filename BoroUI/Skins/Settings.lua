@@ -44,11 +44,20 @@ local function categoryHeader(self)
 end
 
 -- Steppers and dropdowns inside a settings row (called per fill by Skins/Lists.lua).
+local rowKids = {}
 function Skin.SettingsRowControls(frame, depth)
     depth = depth or 0
     if depth > 5 or not isWidget(frame) then return end
-    for i = 1, frame:GetNumChildren() do
-        local child = select(i, frame:GetChildren())
+    -- The children once into a reused list per depth (select(i, GetChildren()) in the loop asked
+    -- for the whole list once per child; performance review 03.12.2026).
+    local kids = rowKids[depth]
+    if not kids then
+        kids = {}
+        rowKids[depth] = kids
+    end
+    local count = Skin.Collect(kids, frame:GetChildren())
+    for i = 1, count do
+        local child = kids[i]
         if isWidget(child) then
             -- DropdownButton is an intrinsic and reports itself as a Button (tested 01.12.2026).
             if child:IsObjectType("DropdownButton") or type(child.SetupMenu) == "function" then

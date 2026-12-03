@@ -171,9 +171,14 @@ local function badge(icon)
     if type(art.GetVertexColor) == "function" then
         local r, g, bl = art:GetVertexColor()
         if ns.IsPlain(r) and ns.IsPlain(g) and ns.IsPlain(bl) and type(r) == "number" then
+            -- The ring is BoroUI's own: written only when the colour of the kind changed (this runs
+            -- on a timer while a waypoint is up).
             local ink = b.ink
-            ink[1], ink[2], ink[3] = r, g, bl
-            b.plate:SetRing(ink, 1)
+            if not b.ringed or ink[1] ~= r or ink[2] ~= g or ink[3] ~= bl then
+                ink[1], ink[2], ink[3] = r, g, bl
+                b.plate:SetRing(ink, 1)
+                b.ringed = true
+            end
         end
     end
     return b

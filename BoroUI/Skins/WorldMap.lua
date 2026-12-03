@@ -329,9 +329,16 @@ local function later()
 end
 -- Quest events: Blizzard's own handler (registered before BoroUI) has rebuilt the rows by now;
 -- once more a frame later for what it defers.
+-- Quest events come in bursts (several per frame): the first of a frame paints at once, the rest
+-- of that frame are covered by the pass one frame later (performance review 03.12.2026).
+local questStamp
 local function quests()
     if not WM.open then return end
-    paint()
+    local t = GetTime and GetTime()
+    if t == nil or t ~= questStamp then
+        questStamp = t
+        paint()
+    end
     later()
 end
 

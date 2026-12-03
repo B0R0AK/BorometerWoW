@@ -44,8 +44,9 @@ V.SIZE = 38
 V.ID = "VehicleLeave"
 -- Left of BoroUI's bar 1 (bottom centre, twelve buttons of 38 with 4 between: 500 wide).
 V.DEFAULT = { "BOTTOMRIGHT", "BOTTOM", -258, 40 }
-V.EVENTS = { "UPDATE_BONUS_ACTIONBAR", "UPDATE_MULTI_CAST_ACTIONBAR", "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE",
-    "VEHICLE_UPDATE", "PLAYER_ENTERING_WORLD" }
+V.EVENTS = { "UPDATE_BONUS_ACTIONBAR", "UPDATE_MULTI_CAST_ACTIONBAR", "VEHICLE_UPDATE", "PLAYER_ENTERING_WORLD" }
+-- Unit events only for the player (the client filters; in a raid they come for every member).
+V.UNIT_EVENTS = { "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE" }
 -- The sign, 18 x 23 around the button's centre: { x, y, w, h } from its top left.
 local SIGN_W, SIGN_H = 18, 23
 local SIGN = {
@@ -222,6 +223,9 @@ function V.Start()
     build()
     park()
     for _, e in ipairs(V.EVENTS) do ns.Events:Register(e, owner, onEvent) end
+    local units = CreateFrame("Frame")
+    for _, e in ipairs(V.UNIT_EVENTS) do units:RegisterUnitEvent(e, "player") end
+    units:SetScript("OnEvent", onEvent)
     update()
 end
 Skin:Register("VehicleLeave", nil, V.Start)

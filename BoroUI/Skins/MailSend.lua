@@ -52,9 +52,12 @@ local function radio(b)
 end
 
 -- The label of a frame (its first font string): "Postage:".
+local labelScratch = {}   -- reused list for GetRegions (no table per paint)
 local function label(frame, role, ink)
     if not usable(frame) or type(frame.GetRegions) ~= "function" then return end
-    for _, r in ipairs({ frame:GetRegions() }) do
+    local n = Skin.Collect(labelScratch, frame:GetRegions())
+    for i = 1, n do
+        local r = labelScratch[i]
         if isWidget(r) and not CS.IsTexture(r) and type(r.SetFont) == "function" then Parts.Ink(r, role, ink) end
     end
 end

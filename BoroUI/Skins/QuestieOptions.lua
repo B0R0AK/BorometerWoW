@@ -371,7 +371,8 @@ QO.Tick = tick  -- tests
 local function open()
     state.watcher.Open()
     if task then return end
-    task = ns.Scheduler:Every(0.25, function() ns.Debug.Guard("Skin:" .. QO.KEY, tick) end, QO)
+    local label = "Skin:" .. QO.KEY
+    task = ns.Scheduler:Every(0.25, function() ns.Debug.Guard(label, tick) end, QO)
     -- Questie colours its rows inside the click; where the client sends the mouse release after
     -- it, this pass leaves no frame in Questie's colours (the watcher paints one frame later).
     ns.Events:Register("GLOBAL_MOUSE_UP", QO, function() state.watcher.Refresh() end)

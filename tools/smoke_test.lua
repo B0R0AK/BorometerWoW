@@ -22500,24 +22500,24 @@ test("queue eye skin: tile behind Blizzard's eye, eye in quiet inks, 'found' and
         bzW(fx.eye.EyeFoundLoop).shown = true
         local rings, set = 0, s.plate.SetRing
         s.plate.SetRing = function(self, ...) rings = rings + 1 return set(self, ...) end
-        S.update(0.11)
-        S.update(0.11)
+        S.update(0.21)
+        S.update(0.21)
         assert(s.hot and rings == 0, "the loop keeps the glow; the same state writes nothing")
         -- Declined or entered, without an event for BoroUI: the scheduler follows.
         bzW(fx.eye.EyeFoundLoop).shown = false
-        S.update(0.11)
+        S.update(0.21)
         assert(not s.hot and s.ring == C.ctlEdge and s.wash.fill.shown == false and not s.pulse.playing and rings == 1, "back to quiet")
         -- Applicants for the own group: Blizzard's Highlight is up.
         bzW(fx.highlight).shown = true
-        S.update(0.11)
+        S.update(0.21)
         assert(s.hot and s.ring == C.gold and s.pulse.playing, "applicants: the tile glows too")
         bzW(fx.highlight).shown = false
         -- The pointer.
         bw.mouseOver = true
-        S.update(0.11)
+        S.update(0.21)
         assert(not s.hot and s.over and s.ring == C.ctlEdgeHi, "pointer: lifted tile, brighter ring")
         bw.mouseOver = false
-        S.update(0.11)
+        S.update(0.21)
         assert(not s.over and s.ring == C.ctlEdge, "pointer gone")
         s.plate.SetRing = nil
         -- Blizzard hides the eye: the look stops.
@@ -23292,6 +23292,65 @@ test("performance: the client's language is asked once, the search index keeps i
     local low = 0
     for _, e in ipairs(S2.BuildIndex and hits or {}) do if e.low then low = low + 1 end end
     assert(low == #hits, "every hit keeps its lower case text")
+-- Performance review of the skins M to Z (03.12.2026) ----------------------------------------------
+test("skin texts: a painted text that is not on screen is left out of the next paints, and painted again when it shows or changes", function()
+    local P, C = ns.EditModeSkin.Parts, ns.Theme.color
+    local fs = bz("FontString")
+    local w = bzW(fs)
+    local fonts, set = 0, w.SetFont
+    w.SetFont = function(self, ...) fonts = fonts + 1 return set(self, ...) end
+    w.shown = false
+    P.Ink(fs, "label", C.dim)
+    P.PaintInks()
+    assert(fonts == 1, "the first paint reaches a hidden text too, got " .. fonts)
+    P.PaintInks()
+    P.PaintInks()
+    assert(fonts == 1, "hidden and painted: left out")
+    w.shown = true
+    P.PaintInks()
+    assert(fonts == 2, "on screen: painted on every pass (Blizzard may have written its own face)")
+    w.shown = false
+    P.Ink(fs, "label", C.dim)
+    P.PaintInks()
+    assert(fonts == 2, "asked again with the same role and colour: still left out")
+    P.Ink(fs, "label", C.ink)
+    P.PaintInks()
+    assert(fonts == 3, "another colour: painted once, on screen or not")
+    P.PaintInks()
+    assert(fonts == 3)
+    w.SetFont = set
+    bzClean("skin texts")
+end)
+
+test("totems skin: a placed totem dresses its tile without styling the bar again; the bar's own events still do", function()
+    local TS = ns.TotemSkin
+    assert(TS.on and TS.bar, "the skin runs since its own test")
+    local children = {}
+    local totemFrame = bz("Frame")
+    bzW(totemFrame).GetChildren = function() return unpack(children) end
+    local bars, oldBar = 0, TS.Bar
+    TS.Bar = function() bars = bars + 1 end
+    withGlobals({ TotemFrame = totemFrame }, function()
+        local button = bz("Button", { Icon = bz("Frame", { Texture = bzTex() }) })
+        children[1] = button
+        S.fire("PLAYER_TOTEM_UPDATE")
+        S.fire("PLAYER_TOTEM_UPDATE")
+        assert(TS.PartsOf(button) == nil, "nothing in the same frame")
+        S.runTimers(true)
+        assert(TS.PartsOf(button) ~= nil and bars == 0, "the tile is there, the bar was not styled, got " .. bars)
+        S.fire("UPDATE_MULTI_CAST_ACTIONBAR")
+        S.fire("PLAYER_TOTEM_UPDATE")
+        S.runTimers(true)
+        assert(bars == 1, "the bar's event styles it, once, got " .. bars)
+    end)
+    TS.Bar = oldBar
+    bzClean("totems skin, placed only")
+end)
+
+test("vehicle leave: the two unit events are asked for the player only", function()
+    local V = ns.VehicleLeaveSkin
+    for _, e in ipairs(V.EVENTS) do assert(not e:find("^UNIT_"), e .. " is registered for every unit") end
+    assert(#V.UNIT_EVENTS == 2 and V.UNIT_EVENTS[1] == "UNIT_ENTERED_VEHICLE" and V.UNIT_EVENTS[2] == "UNIT_EXITED_VEHICLE")
 end)
 
 print(("OK %d tests"):format(passed))

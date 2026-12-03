@@ -33,7 +33,7 @@ ns.MirrorTimerSkin = MT
 local lanes = setmetatable({}, { __mode = "k" })  -- Blizzard's timer frame -> BoroUI's lane
 local TONE = { BREATH = "info", EXHAUSTION = "amber", DEATH = "dim", FEIGNDEATH = "dim" }
 local MUTE = 0.3     -- share of the dark surface mixed into the tone
-local TICK = 0.05
+local TICK = 0.1
 local NBSP = "\194\160"
 -- Edit Mode's placeholders, by the frame's place in the container: kind, name, share filled.
 local SAMPLE = { { "BREATH", "Atem", 0.7 }, { "EXHAUSTION", "Erschöpfung", 0.45 }, { "FEIGNDEATH", "Totstellen", 0.85 } }
@@ -105,7 +105,11 @@ local function follow(timer, s)
     if not isWidget(theirs) or type(theirs.GetValue) ~= "function" then return end
     local lo, hi = theirs:GetMinMaxValues()
     local v = theirs:GetValue()
-    if IsPlain(lo) and IsPlain(hi) then s.bar:SetMinMaxValues(lo, hi) end
+    -- The range is set when it changed, not on every tick.
+    if IsPlain(lo) and IsPlain(hi) and (lo ~= s.lo or hi ~= s.hi) then
+        s.lo, s.hi = lo, hi
+        s.bar:SetMinMaxValues(lo, hi)
+    end
     s.bar:SetValue(v)
     local plain = IsPlain(v) and type(v) == "number"
     local lit = not plain or v > 0
