@@ -1,11 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Cards of the unit frame page "Boro Frames" (OwnFramesPage.lua) that more than one area uses:
--- size and texts of a window, colouring by a buff, the auras and the debuff colouring of the group,
--- and the cards of "Allgemein" (design, colours, shields, display). Each builder takes the page's
--- sheet api `s`, its frame `f` and, where it belongs to a window, `key` (a frame key or a function
--- giving one: an area with a small switch hands its choice).
+-- Cards of the unit frame page that more than one area uses. Builders take the sheet api `s`,
+-- the frame `f` and, per window, `key` (a frame key or a function giving one).
 local B = {}
 ns.OwnFramesBlocks = B
 local Theme = ns.Theme
@@ -17,11 +14,10 @@ local function px(v) return ("%d\194\160px"):format(v) end
 local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
 local function keyOf(key) return type(key) == "function" and key() or key end
 
--- Designs with a short sentence each (the tiles of "Allgemein"); one list with the designer
--- (OwnFrames/FrameCopy.lua).
+-- Designs with a short sentence each.
 B.DESIGNS = ns.OwnFramesModule.DESIGNS
 
--- Size and texts of one window (before 02.12.2026 the card "Je Fenster" with a window dropdown).
+-- Size and texts of one window.
 function B.FrameBlock(s, f, key)
     local UI, OF = ns.UI, ns.OwnFramesModule
     local function fc() return OF.FrameConfig(keyOf(key)) end
@@ -31,12 +27,11 @@ function B.FrameBlock(s, f, key)
     local typed = { edit = true }
     s.section("Größe und Texte", "Gilt nur für dieses Fenster")
     s.sub("Größe")
-    -- Scale per frame, 50-200 % (wish 01.12.2026); sizes in px, typed in or with - and +. The
-    -- same fields as in the designer (OF.SizeFields, FrameCopy.lua).
+    -- Scale and sizes, the same fields as in the designer.
     for _, field in ipairs(OF.SizeFields(keyOf(key))) do
         s.row(field[2], OF.SizeStepper(UI, f, function() return keyOf(key) end, field, apply))
     end
-    -- Design "Blizzard" (Styles.lua, 02.12.2026): fixed sizes; the note says so while it is chosen.
+    -- Design "Blizzard" has fixed sizes; the note says so.
     local fixed = s.note("")
     function fixed:Refresh()
         local note = OF.FixedSizeNote and OF.FixedSizeNote()
@@ -48,11 +43,11 @@ function B.FrameBlock(s, f, key)
     s.check("Leben als Text", fg("showHealth"), fs_("showHealth"), apply)
     s.check("Stufe", fg("showLevel"), fs_("showLevel"), apply)
     s.check("Kraft als Text (ab 8 px Kraftbalken)", fg("showPower"), fs_("showPower"), apply)
-    -- The window's own health text, or the one for all (frames[<key>].text, 02.12.2026).
+    -- Health text: own or as all.
     s.row("Lebenstext", UI.Choice(f, { { "all", "Wie alle" }, { "percent", "Prozent" }, { "value", "Zahl" },
         { "both", "Beides" }, { "none", "Aus" } }, function() return fc().text or "all" end,
         function(v) fc().text = v ~= "all" and v or nil end, apply))
-    -- The window's own health colour, or the one for all (frames[<key>].colorMode, 02.12.2026).
+    -- Health colour: own or as all.
     s.row("Lebensfarbe", UI.Dropdown(f, 220, function()
         return { { "all", L("Wie alle") }, { "class", L("Klasse") }, { "reaction", L("Reaktion") }, { "fixed", L("Fest") },
             { "gradient", L("Nach Leben") } }
@@ -61,7 +56,7 @@ function B.FrameBlock(s, f, key)
         return { { "all", L("Wie alle") }, { "jade", L("Jade") }, { "gold", L("Gold") }, { "frost", L("Frost") },
             { "crimson", L("Karmin") }, { "smoke", L("Rauch") }, { "dark", L("Dunkel") } }
     end, function() return fc().fixedColor or "all" end, function(v) fc().fixedColor = v ~= "all" and v or nil end, apply))
-    -- The window's own lane (the missing health), or the one for all (frames[<key>].lane).
+    -- Lane (missing health): own or as all.
     s.row("Hintergrund", UI.Dropdown(f, 220, function()
         return { { "all", L("Wie alle") }, { "comb", L("Dunkel") }, { "pitch", L("Schwarz") }, { "loss", L("Verlust (rot)") },
             { "custom", L("Eigene Farbe") } }
@@ -74,8 +69,7 @@ function B.FrameBlock(s, f, key)
         function(v) return v == 0 and L("Auto") or ("%s pt"):format(v) end, apply))
 end
 
--- Colour by a buff (Modules/OwnFrames/BuffTint.lua): the frame takes a colour while the chosen buff
--- is on the unit; a dispellable debuff's colour lies above it.
+-- Colour by a buff.
 function B.BuffTint(s, f, key)
     local UI, OF = ns.UI, ns.OwnFramesModule
     local function apply() OF:ApplyChanged() s.refresh() end
@@ -126,14 +120,13 @@ function B.BuffTint(s, f, key)
     s.row("Färbt", UI.Choice(f, OF.TINT_MODES or {}, tg("mode"), ts("mode"), apply))
 end
 
--- Debuffs and buffs of the party rows: the designer's aura elements of the setting "party"
--- (Modules/OwnFrames/AuraOptions.lua).
+-- Debuffs and buffs of the party rows.
 function B.GroupAuras(s, f)
     local OF = ns.OwnFramesModule
     if OF.BuildGroupAuraOptions then OF.BuildGroupAuraOptions(s, f) end
 end
 
--- Frames coloured by a dispellable debuff (Modules/OwnFrames/DispelGlow.lua).
+-- Colouring by a dispellable debuff.
 function B.DispelGlow(s, f)
     local UI, OF = ns.UI, ns.OwnFramesModule
     local function dg(k) return cfgGet("dispelglow", k) end
@@ -148,7 +141,7 @@ function B.DispelGlow(s, f)
         apply))
     s.row("Farbe auf", UI.Choice(f, { { "health", "Lebensbalken" }, { "frame", "Ganzes Fenster" } },
         dg("area"), ds("area"), apply))
-    -- The strength belongs to the area: on the health fill stronger, over the whole frame faint.
+    -- The strength belongs to the area.
     local function washKey() return ns.Config:Get("dispelglow").area == "frame" and "wash" or "healthWash" end
     s.row("Deckkraft der Farbe", UI.Stepper(f, function()
         local o = ns.Config:Get("dispelglow")
@@ -194,8 +187,7 @@ function B.General(s, f)
     s.row("Kraftfarbe", UI.Choice(f, { { "type", "Nach Art" }, { "accent", "Akzent" } }, og("powerColor"), os_("powerColor"), apply))
     s.row("Namensfarbe", UI.Choice(f, { { "text", "Hell" }, { "class", "Klasse" } }, og("nameColor"), os_("nameColor"), apply))
 
-    -- Textures and colours of every layer (wish 01.12.2026: "Texturen der Einheitenfenster,
-    -- Schilde, Absorbschilde, Leben, Hintergrund").
+    -- Shields and healing.
     s.section("Schilde und Heilung", "Absorbschild, Heilabsorption und eingehende Heilung; gilt für alle Fenster")
     local bars = function() return ns.Look:BarChoices() end
     s.check("Heilvorhersage: eingehende Heilung (eigene kräftiger) und Heilabsorption", og("healPrediction"),
@@ -220,7 +212,7 @@ function B.General(s, f)
             apply()
         end)
 
-    -- Phase A (02.12.2026): tooltip, state of the unit, target and hover edges (Status.lua).
+    -- Aggro, tooltip, state.
     s.section("Aggro, Tooltip und Zustand", "Gilt für alle Fenster")
     s.sub("Aggro")
     s.check("Aggro als farbiger Rand (gelb, orange, rot)", og("threat"), os_("threat"), apply)

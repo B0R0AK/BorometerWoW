@@ -1,20 +1,8 @@
 local _, ns = ...
 
--- The zone map docked at the minimap (Paket 3, 02.12.2026): Blizzard's zone map (Blizzard_BattlefieldMap,
--- BattlefieldMapFrame and its tab BattlefieldMapTab) under or beside the minimap's card, as wide as
--- the card. Its look stays with the ZoneMap skin (Skins/ZoneMap.lua). Setting zoneDock = off |
--- below | beside (default off).
--- Read in Forever's Blizzard_BattlefieldMap (Mainline files plus Camelot/Blizzard_BattlefieldMap.lua):
--- the map (300 x 200, MapCanvasFrameTemplate, not protected, no Edit Mode system) hangs TOPLEFT at
--- the tab's BOTTOMLEFT (0, -5); the tab sits on UIParent and is moved by Blizzard (saved position,
--- Camelot's default place). Dragging the tab moves the map itself (StartMoving), clicking it moves
--- the tab. The map canvas does not follow a new size by itself (only WorldMap calls
--- OnFrameSizeChanged), so the width comes from SetScale: no Blizzard method is called and nothing
--- is written into its tables.
--- Loading: Blizzard loads the addon itself (at login when its CVar showBattlefieldMinimap is on,
--- else with its key "Zonenkarte"); BoroUI never loads it (a load from addon code would run in
--- tainted execution) and docks once it is there. Everything happens outside combat
--- (ns.Combat:Defer); switched off, map and tab go back to their points and scale.
+-- Blizzard's zone map docked under or beside the minimap card, as wide as the card (by
+-- SetScale; no Blizzard method is called, nothing written into its tables). BoroUI never
+-- loads Blizzard_BattlefieldMap itself (taint). Outside combat only.
 local D = {}
 ns.MinimapZoneDock = D
 
@@ -67,7 +55,7 @@ local function dock()
         undock()
         return
     end
-    -- As wide as the card: the card's width on screen over the map's own width in its parent.
+    -- Scale so the map is as wide as the card.
     local cw, cs = card:GetWidth(), card:GetEffectiveScale()
     local mw = map:GetWidth()
     local parent = map:GetParent() or UIParent
@@ -82,7 +70,7 @@ local function dock()
     if mode() == "below" then
         map:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -GAP / k)
     else
-        -- Beside, towards the screen's middle, top edges level (like the addon tray).
+        -- Beside, towards the screen's middle.
         local cx = card:GetCenter()
         local sw = UIParent:GetWidth()
         local us = UIParent:GetEffectiveScale()
@@ -92,7 +80,7 @@ local function dock()
             map:SetPoint("TOPRIGHT", card, "TOPLEFT", -GAP / k, 0)
         end
     end
-    -- The tab over the map as Blizzard hangs them (map TOPLEFT = tab BOTTOMLEFT 0, -5).
+    -- The tab over the map as Blizzard hangs them.
     if tab then
         tab:ClearAllPoints()
         tab:SetPoint("BOTTOMLEFT", map, "TOPLEFT", 0, 5)
@@ -102,7 +90,7 @@ end
 function D.Docked() return saved ~= nil end
 function D.Apply() ns.Combat:Defer(ns.Debug.Guard, "Minimap:ZoneDock", dock) end
 
--- Blizzard's drag of the tab moves the map (or the tab): docked, both go back afterwards.
+-- Blizzard's drag of the tab: docked, both go back afterwards.
 local hooked = false
 local function hookTab()
     local _, tab = frames()
@@ -117,7 +105,7 @@ local started = false
 function D.Start()
     if started then return end
     started = true
-    -- After Blizzard's own ADDON_LOADED work (it places the tab then): one frame later.
+    -- One frame after Blizzard's own ADDON_LOADED work.
     ns.Events:Register("ADDON_LOADED", D, function(_, _, addon)
         if addon ~= "Blizzard_BattlefieldMap" then return end
         hookTab()

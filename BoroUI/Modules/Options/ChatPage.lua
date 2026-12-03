@@ -1,18 +1,13 @@
 local _, ns = ...
 
--- The page "Chat" (key "chat"; redesign 02.12.2026, wishes: "dass jeder Button klar ist, was er
--- macht" and "es soll sich anfühlen, als wäre es natürlich. Man soll auch Sachen einblenden oder
--- ausblenden können"): Blizzard's chat in BoroUI's look (Skins/Chat.lua, ChatCard.lua,
--- ChatParts.lua). A head with the chat skin's switch and the move tile, then areas: Aussehen
--- (surface, opacity, type), Teile (what shows always, on hover or never), Eingabe (the input line),
--- Verhalten (rest and Blizzard's own switches, CVars that BoroUI only flips).
+-- Settings page "Chat": areas Aussehen, Teile, Eingabe, Verhalten.
 local P = {}
 ns.ChatPage = P
 
 P.AREAS = { { "look", "Aussehen" }, { "parts", "Teile" }, { "input", "Eingabe" }, { "behavior", "Verhalten" } }
 P.area = "look"
 
--- Mover ids to areas (right click "Alle Einstellungen" in the move mode).
+-- Mover ids to areas.
 function P.AreaOf(id)
     if id == "Holder_chat" then return "look" end
 end
@@ -21,11 +16,11 @@ local function cfgGet(key) return function() return ns.Config:Get("chatskin")[ke
 local function cfgSet(key) return function(v) ns.Config:Get("chatskin")[key] = v end end
 local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
 
--- The chat skin's switch is its entry on the page "Skins" (Core/Skin.lua, skins.enabled.Chat).
+-- The chat skin's switch.
 local function skinOn() return ns.Config:Get("skins").enabled.Chat ~= false end
 
 local SHOW = { { "always", "Immer" }, { "hover", "Maus darüber" }, { "never", "Nie" } }
--- Blizzard's settings (CVars): BoroUI flips them, out of combat; Blizzard reads them itself.
+-- Blizzard's CVars: flipped out of combat.
 local function cvar(name) return function() return GetCVar(name) end end
 local function setCvar(name)
     return function(v) ns.Combat:Defer(SetCVar, name, v) end
@@ -40,7 +35,7 @@ function P.Build()
     local s, f
     local function chat()
         if Skin.ApplyChat then Skin.ApplyChat() end
-        -- Chattynator's windows take surface, opacity and input style from this page too.
+        -- Chattynator's windows follow this page.
         if ns.ChattynatorSkin then ns.ChattynatorSkin.Refresh() end
         -- ChatSpotlight's cards take the opacity.
         if ns.ChatSpotlightSkin then ns.ChatSpotlightSkin.Refresh() end
@@ -58,7 +53,7 @@ function P.Build()
         },
     })
 
-    -- Aussehen: what lies behind the text, and the type.
+    -- Aussehen.
     s.area("look", "Aussehen")
     s.section("Fläche", "Was hinter den Nachrichten liegt")
     s.row("Hintergrund", UI.Choice(f, { { "card", "BoroUI-Karte" }, { "head", "Nur Kopf" }, { "fade", "Verlauf" },
@@ -86,7 +81,7 @@ function P.Build()
         .. "Kontur oder ein dicker Schatten. Größe „Wie im Reiter-Menü“: Blizzards Größe je Fenster (Rechtsklick "
         .. "auf den Reiter → Schriftgröße).")
 
-    -- Teile: each part always, on hover or never.
+    -- Teile.
     s.area("parts", "Teile")
     local function part(key) return function() return ns.Config:Get("chatskin").parts[key] end end
     local function setPart(key) return function(v) ns.Config:Get("chatskin").parts[key] = v end end
@@ -111,7 +106,7 @@ function P.Build()
     s.note("Bei „Maus darüber“ zeigt sich „Zum Ende“ auch, solange der Chat hochgescrollt ist. Ohne Pfeile und Daumen "
         .. "scrollt das Mausrad weiter.")
 
-    -- Eingabe: the input line.
+    -- Eingabe.
     s.area("input", "Eingabe")
     s.section("Eingabezeile", "Die Zeile, in die man tippt")
     s.row("Stil", UI.Choice(f, { { "plate", "Platte" }, { "line", "Nur Linie" }, { "none", "Ohne" } },
@@ -124,14 +119,14 @@ function P.Build()
     s.row("Eingabe zeigen", UI.Choice(f, { { "im", "Nur beim Tippen" }, { "classic", "Immer (klassisch)" } },
         cvar("chatStyle"), setCvar("chatStyle"), chat))
 
-    -- Verhalten: when the chat goes quiet, and Blizzard's own switches.
+    -- Verhalten.
     s.area("behavior", "Verhalten")
     s.section("Ruhe", "Wann der Chat leiser wird")
     s.row("Text verblasst nach", UI.Choice(f, { { "blizz", "2 min (Blizzard)" }, { "30", "30 s" }, { "60", "1 min" },
         { "300", "5 min" }, { "never", "Nie" } }, cfgGet("fadeText"), cfgSet("fadeText"), chat))
     s.note("Teile mit „Maus darüber“ folgen Blizzards eigener Erkennung: sie kommen, wenn der Zeiger kurz auf dem Chat "
         .. "ruht oder man tippt, und gehen eine Sekunde, nachdem er ihn verlassen hat.")
-    -- Copying (Skins/ChatCopy.lua): the button at the chat is a part, the window is BoroUI's own.
+    -- Copying from the chat.
     s.section("Aus dem Chat kopieren", "Die letzten Zeilen als markierbarer Text in einem eigenen Fenster")
     row("Kopieren-Knopf am Chat", "copy")
     s.row("Zeilen im Kopierfenster", UI.Stepper(f, cfgGet("copyLines"), cfgSet("copyLines"), 50, 1000, 50,

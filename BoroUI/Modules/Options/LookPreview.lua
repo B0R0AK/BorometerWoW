@@ -1,12 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- A small sample of BoroUI's look for the page "Aussehen" (redesign 02.12.2026): a card with a title,
--- a line of text, a number, the hot button and a toggle, drawn with the values chosen on the page
--- (faces, size, outline, accent, opacity, corners, rings). The look itself is applied once at login
--- (Media/Look.lua changes Theme's tokens in place), so the real interface follows after /reload;
--- the sample shows it now. Plates cannot change their corners later, so each corner style is a
--- variant of its own, built once; Refresh shows the chosen one and recolours it.
+-- Sample of BoroUI's look for the page "Aussehen". Plates cannot change corners later: one
+-- variant per corner style, built once.
 local LP = {}
 ns.LookPreview = LP
 local Theme = ns.Theme
@@ -16,8 +12,7 @@ local R = Theme.radius
 local BTN_W, CHIP_W = 104, 52
 LP.CORNERS = { "round", "soft", "square" }
 
--- A variant: the same pieces, plated as if the look had these corners (Theme:Plate reads
--- Theme.look while it builds).
+-- A variant, plated as if the look had these corners.
 local function variant(holder, corners)
     local saved = Theme.look
     Theme.look = { alpha = 1, corners = corners, rings = true }
@@ -47,7 +42,7 @@ local function variant(holder, corners)
     return v
 end
 
--- A plate's fill without the global opacity of the look in use (the sample sets its own).
+-- A plate's fill without the look's global opacity.
 local function fill(p, grad)
     local saved = Theme.look
     Theme.look = nil
@@ -60,7 +55,7 @@ function LP.Build(parent, width, height)
     pv:SetSize(width, height)
     pv.variants = {}
     for _, k in ipairs(LP.CORNERS) do pv.variants[k] = variant(pv, k) end
-    -- Texts lie above every variant (the variants share their places).
+    -- Texts lie above every variant.
     local top = CreateFrame("Frame", nil, pv)
     top:SetAllPoints(pv)
     top:SetFrameLevel(pv:GetFrameLevel() + 5)
@@ -88,7 +83,7 @@ function LP.Build(parent, width, height)
     pv.off:SetWidth(CHIP_W)
     pv.off:SetText(L("Aus"))
 
-    -- Refresh from the look's settings (o: the section "look", or a table like it in tests).
+    -- Refresh from the look's settings.
     function pv:Refresh(o)
         o = o or ns.Config:Get("look")
         local Look = ns.Look
@@ -105,8 +100,7 @@ function LP.Build(parent, width, height)
             if v.card.lit then v.card.lit:SetVertexColor(rp[2][1], rp[2][2], rp[2][3], 0.26) end
         end
         self.accent = rp
-        -- Type: the chosen faces at the chosen size; the outline of the entry, or each role's own
-        -- (BoroUI's design: numbers with a contour, text with the thin shadow).
+        -- Type: faces, size, outline.
         local scale = math.max(0.8, math.min(1.4, tonumber(o.scale) or 1))
         local fs = Look.BASE.fs
         local display = Look.FaceFile(o.display, "display")
@@ -126,7 +120,7 @@ function LP.Build(parent, width, height)
         face(self.number, display, fs.x2, "number", rp[2])
         face(self.on, bold, fs.sm, "labelBold", rp[1])
         face(self.off, body, fs.sm, "label", C.dim)
-        -- Dark ink on gold: no contour, no shadow (as Theme:SetRole).
+        -- Dark ink on gold: no contour, no shadow.
         Look:SetFlags(self.button, bold, fs.sm * scale, "")
         Theme:ApplyShadow(self.button, 0)
         self.button:SetTextColor(C.inkOnGold[1], C.inkOnGold[2], C.inkOnGold[3], 1)

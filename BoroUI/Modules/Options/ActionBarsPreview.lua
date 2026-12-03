@@ -1,11 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- A live sample for the page "Aktionsleisten" (redesign 02.12.2026): three buttons of BoroUI's own
--- (a filled one, an active one, an empty slot), styled by the same code as Blizzard's buttons
--- (Skins/ActionButton.lua, Skins/ActionText.lua). They are ordinary frames of BoroUI, built like
--- Blizzard's template (icon, HotKey, Count, Name), so every setting of the page shows at once,
--- also in combat and with the skin switched off. The pointer and a click show hover and pressed.
+-- Live sample for the page "Aktionsleisten": three buttons of BoroUI's own, styled by the same
+-- code as Blizzard's buttons.
 local PV = {}
 ns.ActionBarsPreview = PV
 local Theme = ns.Theme
@@ -24,15 +21,14 @@ local function sample(parent, spec)
     b.icon = b:CreateTexture(nil, "BACKGROUND")
     b.icon:SetAllPoints(b)
     if spec.icon then b.icon:SetTexture(spec.icon) else b.icon:Hide() end
-    -- With a font object from the start: SetText on a font string without a font is an error in the
-    -- client (the page stayed empty, tested 02.12.2026); Skins/ActionText.lua sets BoroUI's faces after.
+    -- With a font object from the start: SetText without a font is an error.
     b.HotKey = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     b.Count = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     b.Name = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     b.Count:SetText(spec.count or "")
     b.Name:SetText(spec.name and L(spec.name) or "")
     b.spec = spec
-    -- A sample does nothing: the check mark stays as it was built.
+    -- A sample does nothing: the check mark stays.
     b:SetScript("OnClick", function(self) self:SetChecked(spec.checked == true) end)
     b:SetChecked(spec.checked == true)
     return b

@@ -1,8 +1,6 @@
 local _, ns = ...
 
--- The area "Händler und Gespräch" of the page "Fenster und Skins": the helpers at merchant,
--- trainer, loot and gossip windows (Modules/Npc). The windows' skins themselves are switched in
--- the area "Blizzards Fenster" (Händler, Lehrer, Beute, Beute-Zeilen, Würfelrahmen, Gespräche).
+-- Area "Händler und Gespräch": helpers at merchant, trainer, loot and gossip windows.
 local O = {}
 ns.NpcOptions = O
 

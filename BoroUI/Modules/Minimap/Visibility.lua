@@ -1,22 +1,14 @@
 local _, ns = ...
 
--- When the minimap steps back (ns.MinimapVisibility; taken out of Minimap.lua and widened,
--- 02.12.2026): in combat, in dungeons and raids, in battlegrounds and arenas, in scenarios and
--- delves (each: normal | dim | hide), "show under the pointer" (the whole map or only its bars) and
--- the key binding "Minimap ein/aus".
--- Hidden means out of the way (code review 02.12.2026: alpha 0 alone left a map that caught
--- clicks and set pings): the box goes to alpha 0 and every mouse-enabled frame of the map is
--- switched off, and on again afterwards. Minimap, MinimapCluster and Blizzard's head items are not
--- protected (Blizzard_Minimap/Mainline/Minimap.xml, Retail and Forever: no protected attribute), so
--- this may happen in combat. A protected frame another addon put on the map is skipped while the
--- game locks it; hiding for combat runs at PLAYER_REGEN_DISABLED, before the lock.
--- Nothing is shown or hidden with Show/Hide: Edit Mode and Blizzard's layout stay untouched.
+-- When the minimap steps back: combat, instances, PvP, scenarios (normal | dim | hide), hover
+-- and a key binding. Hidden = alpha 0 and mouse off; never Show/Hide. The map's frames are
+-- not protected; a protected foreign frame is skipped while locked.
 local V = {}
 ns.MinimapVisibility = V
 local Skin = ns.Skin
 
 local RANK = { none = 0, fade = 1, hide = 2 }
--- IsInInstance's kind -> the setting that rules it. Delves are scenarios for the client.
+-- Instance kind -> its setting.
 V.KIND = { party = "instanceMode", raid = "instanceMode", pvp = "pvpMode", arena = "pvpMode",
     scenario = "scenarioMode" }
 
@@ -26,10 +18,10 @@ local function box()
     return (ns.MinimapTakeover and ns.MinimapTakeover:Holder()) or MinimapCluster
 end
 
-V.userHidden = false  -- the key binding; for the session only (a map that is gone after /reload confuses)
+V.userHidden = false  -- the key binding, for the session only
 V.over = false        -- the pointer is on the card (hover modes)
 
--- The strongest mode that applies now: "none" | "fade" | "hide". `combat` is given at
+-- The strongest mode now: "none" | "fade" | "hide". `combat` is given at
 -- PLAYER_REGEN_DISABLED, when InCombatLockdown() is not true yet.
 function V.Mode(combat)
     local o = cfg()
@@ -56,7 +48,7 @@ local function locked(f)
     return InCombatLockdown() and type(f.IsProtected) == "function" and f:IsProtected() and true or false
 end
 
--- Frames whose mouse BoroUI switched off (weak: nothing is written into them).
+-- Frames whose mouse BoroUI switched off.
 local off = setmetatable({}, { __mode = "k" })
 local wheelOff = false
 
@@ -111,13 +103,12 @@ local function mouseBack()
         wheelOff = false
         Minimap:EnableMouseWheel(cfg().wheelZoom ~= false)
     end
-    -- A protected frame switched off before the fight comes back after it.
+    -- A protected frame comes back after the fight.
     if later then ns.Combat:Defer(mouseBack) end
 end
 function V.MouseOff() return next(off) ~= nil end  -- tests
 
--- "Only the bars" under the pointer: head band and foot bar. With the own frame the head items
--- are the band's children; without it they are the cluster's and get the same alpha one by one.
+-- "Only the bars": alpha of head band and foot bar.
 local function barAlpha(a)
     local M = mod()
     if M.head then M.head:SetAlpha(a) end
@@ -131,7 +122,7 @@ local function barAlpha(a)
 end
 local barsDimmed = false
 
--- Applies alpha and mouse for the situation of this moment.
+-- Applies alpha and mouse for this moment.
 function V.Apply(combat)
     local b = box()
     if not b or not b.SetAlpha or not mod().started then return end
@@ -158,8 +149,7 @@ function V.Apply(combat)
     V.Watch()
 end
 
--- The pointer on the card (or on the open addon tray beside it): a light check while a hover
--- mode is on and the map is not hidden for the situation.
+-- Pointer on the card or the open tray: a light check while a hover mode is on.
 local poll
 local function check()
     local M = mod()
@@ -186,7 +176,7 @@ function V.Watch()
 end
 function V.Watching() return poll ~= nil end
 
--- Key binding "Minimap ein/aus" (Bindings.xml) and /boro minimap toggle.
+-- Key binding and /boro minimap toggle.
 function V.Toggle()
     if not mod().started then return end
     V.userHidden = not V.userHidden
@@ -196,7 +186,7 @@ end
 function V.Start()
     local M = mod()
     V.BindingNames()  -- the language is known now
-    -- At PLAYER_REGEN_DISABLED protected frames can still be changed: act at once.
+    -- Protected frames can still be changed here: act at once.
     ns.Events:Register("PLAYER_REGEN_DISABLED", V, function() V.Apply(true) end)
     for _, e in ipairs({ "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
         ns.Events:Register(e, V, function() C_Timer.After(0, V.Apply) end)
@@ -205,10 +195,7 @@ function V.Start()
     V.Apply()
 end
 
--- Key binding (BoroUI/Bindings.xml; the client loads that file by itself, it is not in the TOC).
--- A binding needs a global function and the two global names of its texts: the second documented
--- exception to "no globals" (with GetMinimapShape). It only toggles BoroUI's own state; nothing
--- protected is called, so the key works in combat too.
+-- The binding needs a global function (Bindings.xml); it calls nothing protected.
 function BoroUI_ToggleMinimap() ns.Debug.Guard("Minimap:Toggle", V.Toggle) end
 BINDING_HEADER_BOROUI = "BoroUI"
 function V.BindingNames()

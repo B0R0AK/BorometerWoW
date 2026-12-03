@@ -1,9 +1,6 @@
 local _, ns = ...
 
--- The card "Charakterfenster" of the page "Fenster" (area Aussehen): what BoroUI shows on the
--- equipment slots, in the head of the character tab and in the inspect window
--- (Skins/CharacterSlots.lua, CharacterExtras.lua, Inspect.lua). The window's skin itself is
--- switched in the area "Blizzards Fenster" (Charakterfenster, Statistik, Inspizieren).
+-- Card "Charakterfenster" of the page "Fenster": extras on slots, head and inspect window.
 local O = {}
 ns.CharacterOptions = O
 

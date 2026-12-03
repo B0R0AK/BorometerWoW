@@ -1,18 +1,8 @@
 local _, ns = ...
 
--- Turning map and north mark (Paket 3, 02.12.2026). Blizzard's CVar rotateMinimap turns the map
--- with the player (Forever: Blizzard_Minimap Camelot/Minimap.lua re-applies the map's config on
--- every change through CVarCallbackRegistry; Retail the same through Edit Mode). The CVar is also
--- an Edit Mode setting of the minimap (Enum.EditModeMinimapSetting.RotateMinimap,
--- EditModeMinimapSystemMixin:UpdateSystemSettingRotateMinimap -> MinimapCluster:SetRotateMinimap
--- -> SetCVar, Blizzard_EditMode/Shared in both clients) and is written whenever a layout is
--- applied. So, like the icon size (Extras.lua): "edit" leaves the CVar to Edit Mode; "on" and "off"
--- are BoroUI's and are set again after Edit Mode wrote its own (login, layout change, leaving Edit
--- Mode), outside combat only.
--- While the map turns, a small "N" rides on the edge of the visible map: GetPlayerFacing (radians,
--- 0 = north, counter-clockwise; nil in instances, then the mark hides). Square and cropped maps
--- lead it along the visible edge, the round map along its circle. A light ns.Scheduler tick moves
--- it, only while the map turns, the mark is wanted and the map shows; no OnUpdate.
+-- Turning map (CVar rotateMinimap) and north mark. "edit" leaves the CVar to Edit Mode; "on" and
+-- "off" are set again after Edit Mode wrote, outside combat only. The mark moves by a
+-- scheduler tick while the map turns; GetPlayerFacing is nil in instances.
 local N = {}
 ns.MinimapNorth = N
 local Theme = ns.Theme
@@ -24,14 +14,14 @@ local TICK = 0.05      -- 20 steps a second while turning
 local function cfg() return ns.Config:Get("minimap") end
 local function mod() return ns:GetModule("Minimap") end
 
--- The CVar as a boolean (plain "1"/"0"; anything else counts as off).
+-- The CVar as a boolean.
 function N.Rotating()
     if type(GetCVar) ~= "function" then return false end
     local v = GetCVar("rotateMinimap")
     return ns.IsPlain(v) and v == "1"
 end
 
--- BoroUI's choice: "edit" (Edit Mode rules) | "on" | "off".
+-- "edit" | "on" | "off".
 local function choice()
     local r = cfg().rotate
     if r == "on" or r == "off" then return r end
@@ -44,7 +34,7 @@ local function setCVar()
     local on = want == "on"
     if N.Rotating() ~= on then SetCVar("rotateMinimap", on and "1" or "0") end
 end
--- After Edit Mode wrote its own value, and after a change on the page; never in combat.
+-- Never in combat.
 function N.ApplyCVar() ns.Combat:Defer(setCVar) end
 
 local mark, text, ticker, lastFacing
@@ -65,7 +55,7 @@ local function build()
     return mark
 end
 
--- Half the visible map (in the map's units) and whether it is round.
+-- Half the visible map and whether it is round.
 local function extent()
     local w, h = Minimap:GetWidth() or 0, Minimap:GetHeight() or 0
     local shape = Theme.minimapShape[cfg().shape] or Theme.minimapShape.square
@@ -73,8 +63,7 @@ local function extent()
     return w / 2 - INSET, h * keep / 2 - INSET, cfg().square and shape.round == true
 end
 
--- The mark's offset from the map's centre for a facing: north lies `facing` clockwise from the
--- top of a map that turns with the player.
+-- The mark's offset from the centre for a facing.
 function N.Offset(facing, hw, hh, round)
     local sx, sy = math.sin(facing), math.cos(facing)
     if round then
@@ -130,7 +119,7 @@ function N.Mark() return mark end  -- tests
 function N.Apply()
     N.ApplyCVar()
     if mark then
-        -- Over the world: Anton with a thin contour and the strong shadow, like the zone name.
+        -- Over the world: thin contour and strong shadow.
         local key = cfg().textEdge
         Theme:ApplyOutline(text, Theme.display, Theme.fs.base, key ~= "all" and key or nil, "OUTLINE", 2)
     end

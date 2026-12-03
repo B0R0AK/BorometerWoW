@@ -1,16 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- The page "Quest-Tracker" (key "questtracker"; redesign 02.12.2026 like the pages of "Boroframes",
--- wishes: "dass jeder Button klar ist, was er macht" and "warum muss ich in mehreren Bereichen
--- klicken"): BoroUI's own tracker (Modules/QuestTracker) and the look of Blizzard's tracker
--- (Skins/ObjectiveTracker.lua). A head with the tracker's switch and two tiles (move, unfold all),
--- then areas by the thing edited: Aussehen (size, fonts, surface), Quests (what a quest shows,
--- sections and grouping, which quests and their order, tracking), Verhalten (combat, folding by
--- itself, Blizzard's tracker and Questie), Blizzards
--- Tracker (its look when it shows). Only the chosen area shows; the choice lasts for the session.
--- Rows redesign 02.12.2026: density and long lines (wrap or shorten) under Aussehen; the title stays
--- in bright ink, so the difficulty colour moved to the level plate.
+-- Settings page "Quest-Tracker": areas Aussehen, Quests, Verhalten, Blizzards Tracker.
 local P = {}
 ns.QuestTrackerPage = P
 
@@ -18,7 +9,7 @@ P.AREAS = { { "look", "Aussehen" }, { "quests", "Quests" }, { "behavior", "Verha
     { "blizzard", "Blizzards Tracker" } }
 P.area = "look"
 
--- Mover ids to areas (right click "Alle Einstellungen" in the move mode).
+-- Mover ids to areas.
 function P.AreaOf(id)
     if id == "QuestTracker" then return "look" end
 end
@@ -55,7 +46,7 @@ function P.Build()
         },
     })
 
-    -- Aussehen: size, the three font sizes and the surface.
+    -- Aussehen.
     s.area("look", "Aussehen")
     s.section("Größe", "Der Tracker wächst mit den Quests bis zur höchsten Höhe")
     s.row("Breite", UI.Stepper(f, g("width"), st("width"), 180, 420, 10, px, apply))
@@ -70,8 +61,7 @@ function P.Build()
     s.row("Überschrift", UI.Stepper(f, g("headSize"), st("headSize"), 11, 22, 0.5, pt, apply))
     s.row("Questtitel", UI.Stepper(f, g("titleSize"), st("titleSize"), 9, 18, 0.5, pt, apply))
     s.row("Ziele", UI.Stepper(f, g("lineSize"), st("lineSize"), 9, 16, 0.5, pt, apply))
-    -- Font and outline: the shared pickers of the designers (DesignKit.lua); "Wie alle" is stored
-    -- as "all" (the text's own face, the outline from Aussehen).
+    -- Font and outline; "Wie alle" is stored as "all".
     local K = ns.DesignKit
     local function textGet(fontKey, edgeKey)
         return function(field)
@@ -94,7 +84,7 @@ function P.Build()
     s.note("„Nur Kopf“: nur das Kopfband mit „Quests“ hat eine Fläche, die Quests stehen frei über der Spielwelt.")
     s.row("Deckkraft", UI.Stepper(f, g("bgAlpha"), st("bgAlpha"), 0.1, 1, 0.05, pct, apply))
 
-    -- Quests: what each quest shows, which quests and in which order.
+    -- Quests.
     s.area("quests", "Quests")
     s.section("Je Quest", "Was jede Zeile des Trackers zeigt")
     s.check("Stufe als Plakette vor dem Titel", g("showLevel"), st("showLevel"), apply)
@@ -120,8 +110,7 @@ function P.Build()
         g("sort"), st("sort"), apply))
     s.check("Entfernung rechts am Titel zeigen", g("showDistance"), st("showDistance"), apply)
     s.section("Verfolgen", "Welche Quests von selbst in den Tracker kommen und ihn verlassen")
-    -- The game's own setting (CVar autoQuestWatch): Blizzard's tracker frame adds an accepted quest
-    -- to the watch list even while it is hidden, so BoroUI adds nothing of its own.
+    -- The game's own CVar autoQuestWatch; BoroUI adds nothing of its own.
     s.check("Neue Quests automatisch verfolgen (Einstellung des Spiels)",
         function() return GetCVar("autoQuestWatch") == "1" end,
         function(v) SetCVar("autoQuestWatch", v and "1" or "0") end)
@@ -130,7 +119,7 @@ function P.Build()
     s.note("Klick öffnet die Quest, Umschalt+Klick lässt den Pfeil ihr folgen (bei offener Chat-Eingabe: "
         .. "Quest-Link in den Chat), Rechtsklick öffnet ein Menü, Klick auf die Stufe klappt die Quest ein.")
 
-    -- Verhalten: in combat, and who shows quests besides BoroUI.
+    -- Verhalten.
     s.area("behavior", "Verhalten")
     s.section("Im Kampf", "Den Tracker abdunkeln oder ausblenden")
     s.row("Zeigen", UI.Choice(f, { { "show", "Normal" }, { "fade", "Abdunkeln" }, { "hide", "Ausblenden" } },
@@ -164,7 +153,7 @@ function P.Build()
     s.note("BoroUI zeigt Quests, Weltquests, Bonusziele, verfolgte Erfolge, Rezepte, Sammlungen, Aktivitäten "
         .. "des Reiseprotokolls und die Hinweise auf fertige oder entdeckte Auto-Quests.")
 
-    -- Blizzards Tracker: its look when it shows (own tracker off, Questie first, or not hidden).
+    -- Blizzards Tracker.
     s.area("blizzard", "Blizzards Tracker")
     s.section("Blizzards Tracker", "Aussehen, wenn der eigene Tracker aus ist oder Questies Vorrang hat")
     local function tracker() if ns.Skin.ApplyTracker then ns.Skin.ApplyTracker() end end

@@ -1,15 +1,7 @@
 local _, ns = ...
 
--- The zone name's two parts (ns.MinimapZone, 02.12.2026). Blizzard writes GetMinimapZoneText()
--- into MinimapZoneText: the sub zone where there is one, else the zone. Setting "zoneSub":
---   off   Blizzard's text, untouched (default)
---   line  the band shows the zone (in an instance: the instance's name), the sub zone stands as a
---         second, quiet line under it (the band is at least 34 px high then, Look.HeadHeight)
---   tip   the band shows the zone or the instance; the sub zone is in the tooltip of the name,
---         where Blizzard lists zone and sub zone anyway (Minimap_SetTooltip)
--- The name's colour by the kind of zone stays as it is (Look.ZoneInk). Blizzard's font string keeps
--- being Blizzard's: after each of its SetText calls a post-hook writes the wanted name; nothing is
--- stored in it. Texts from the API are used only when plain.
+-- Zone name: off (Blizzard's text) | line (zone, sub zone as a second line) | tip (sub zone
+-- in the tooltip). A post-hook writes our name after Blizzard's SetText; only plain texts.
 local Z = {}
 ns.MinimapZone = Z
 local Skin = ns.Skin
@@ -25,7 +17,7 @@ local function str(name)
     return nil
 end
 
--- The name for the band and the sub zone, or nil (setting off, or the client gives no zone).
+-- The band's name and the sub zone, or nil.
 function Z.Texts()
     if (cfg().zoneSub or "off") == "off" then return nil end
     local main, sub
@@ -59,7 +51,7 @@ function Z.Apply()
         replaced = true
         write(t, main)
     elseif replaced then
-        -- Switched off: what Blizzard would show. (No usable zone name: Blizzard's text stays.)
+        -- Off: Blizzard's text.
         replaced = false
         local own = (cfg().zoneSub or "off") == "off" and str("GetMinimapZoneText")
         if own then write(t, own) end
@@ -83,8 +75,7 @@ function Z.Apply()
     end
 end
 
--- Places the second line under the name; the head band's layout calls it and shifts the name
--- up by the returned amount.
+-- How far the second line shifts the name up.
 function Z.Offset() return Z.lineOn and 6 or 0 end
 function Z.Layout(align)
     if not Z.line or not Skin.IsWidget(MinimapZoneText) then return end
@@ -98,7 +89,7 @@ function Z.Layout(align)
     Z.line:SetJustifyH(align)
 end
 
--- After each SetText of Blizzard's: our name, then the fit and the state edge (Minimap.lua).
+-- After each SetText of Blizzard's: our name, fit and state edge.
 local hooked = false
 function Z.Hook()
     local M = mod()
@@ -110,7 +101,7 @@ function Z.Hook()
         ns.Debug.Guard("Minimap", M.FitZone)
         ns.Debug.Guard("Minimap", M.PaintAccent)
     end)
-    -- The instance's name may come a moment after the zone's.
+    -- The instance's name may come a moment later.
     for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
         ns.Events:Register(e, Z, function() C_Timer.After(0, function() ns.Debug.Guard("Minimap:Zone", Z.Apply) end) end)
     end

@@ -1,17 +1,12 @@
 local _, ns = ...
 local L = ns.L
 
--- Shared building blocks of the three designers (unit frames: OwnFrames/Designer.lua, cast bars:
--- OwnFrames/CastDesigner.lua + CastInspector.lua, meter rows: DamageMeterSkin/RowDesign.lua).
--- Only what all of them do the same way; each designer keeps its own model and layout.
+-- Shared building blocks of the designers (unit frames, cast bars, meter rows).
 local K = {}
 ns.DesignKit = K
 
--- Two-click question on a button (code review 02.12.2026: "Alle Elemente zurücksetzen" asks
--- first). Arm turns the label into the question; the next click within `seconds` runs the action,
--- leaving the button or waiting calls it off. Click returns true when it ran an armed action.
--- noteFs (optional, settings pages "Grundlagen" 02.12.2026: say what gets lost): while armed it
--- shows the `warning` given to Arm, afterwards its own text again.
+-- Two-click question on a button: Arm shows the question, the next click within `seconds`
+-- runs the action. Click returns true when it ran. noteFs shows the warning while armed.
 function K.Confirm(btn, label, seconds, noteFs)
     local c = { token = 0 }
     function c.Disarm()
@@ -45,11 +40,8 @@ function K.Confirm(btn, label, seconds, noteFs)
     return c
 end
 
--- Undo and redo ---------------------------------------------------------------------------------
--- A stack of copies of the edited state. snapshot() copies the state now, restore(state) puts a
--- copy back. Record(merge) is called after every change: it keeps the state from before (last)
--- as one undo step; steps with the same merge key while nothing else happens between them make
--- one step together (arrow key nudges, a stepper held down). At most `limit` steps (40).
+-- Undo and redo: a stack of state copies. Record(merge) keeps one step; the same merge key
+-- in a row makes one step. At most `limit` steps.
 function K.History(snapshot, restore, copy, limit)
     copy = copy or ns.Copy
     limit = limit or 40
@@ -82,9 +74,7 @@ function K.History(snapshot, restore, copy, limit)
     return h
 end
 
--- Changes that rebuild real frames run at most once per engine frame (code review 02.12.2026:
--- holding an arrow key rebuilt every unit frame on each repeat). Queue marks, Flush runs a
--- pending pass at once (window closes, tests).
+-- Runs fn at most once per engine frame; Flush runs a pending pass at once.
 function K.Batch(fn)
     local b = { pending = false }
     function b.Flush()
@@ -100,16 +90,14 @@ function K.Batch(fn)
     return b
 end
 
--- Grid and snapping ------------------------------------------------------------------------------
--- Screen px between grid lines: the grid step in layout units, doubled until lines are 8 px apart.
+-- Screen px between grid lines (doubled until 8 px apart).
 function K.GridPx(grid, scale)
     local step = grid
     while step * scale < 8 do step = step * 2 end
     return step * scale
 end
 
--- Grid lines over a work area (pooled textures, one screen pixel thick), aligned to an origin
--- given in screen coordinates (left, top).
+-- Grid lines over a work area (pooled textures).
 function K.Grid(canvas, w, h)
     local g, lines = {}, {}
     function g:Draw(on, left, top, px)
@@ -149,7 +137,7 @@ function K.Grid(canvas, w, h)
     return g
 end
 
--- An offset after a drop: within `near` of its anchor it sits on it; with the grid on, on the grid.
+-- An offset after a drop: snapped to its anchor or the grid.
 function K.SnapOffset(v, snapOn, gridOn, near, grid)
     if not snapOn then return v end
     if math.abs(v) <= near then return 0 end
@@ -157,14 +145,13 @@ function K.SnapOffset(v, snapOn, gridOn, near, grid)
     return v
 end
 
--- Within `near` of one of the candidates: that one (rounded) and true; else v and false.
+-- Within `near` of a candidate: that one and true; else v and false.
 function K.SnapNear(v, list, near)
     for _, c in ipairs(list) do if math.abs(v - c) <= near then return math.floor(c + 0.5), true end end
     return v, false
 end
 
--- Aligning a text anchored by point and offset (cast bars, meter rows): the anchor point moves to
--- the side, the offset becomes a small inset (4 px at the sides, 0 elsewhere).
+-- Aligns a text anchored by point and offset.
 function K.AlignPoint(e, where, default)
     local p = e.point or default or "CENTER"
     local v = p:match("^TOP") or p:match("^BOTTOM") or ""
@@ -179,9 +166,8 @@ function K.AlignPoint(e, where, default)
     e.point = p == "" and "CENTER" or p
 end
 
--- Keys of a designer window: arrows nudge (Shift: 10 px), Ctrl+Z / Ctrl+Y undo and redo, Delete
--- and Tab where the designer has them. Out of combat only; unused keys go on to the game.
--- k: { nudge(dx, dy) -> used, undo, redo, delete() -> used, tab(dir) -> used }
+-- Keys of a designer window: arrows, Ctrl+Z / Ctrl+Y, Delete, Tab. Out of combat only.
+-- k: { nudge(dx, dy), undo, redo, delete(), tab(dir) }
 function K.Keys(win, k)
     ns.UI.ArrowKeys(win, k.nudge)
     local arrows = win:GetScript("OnKeyDown")
@@ -207,9 +193,7 @@ function K.Keys(win, k)
     end)
 end
 
--- Pieces of the window ---------------------------------------------------------------------------
--- A row of an element list: the pick plate (gold ring), a dot that shows or hides (filled gold
--- or an empty ring), the label. o: { height, onDot(row), hover (a second, quiet plate), tip }.
+-- A row of an element list. o: { height, onDot(row), hover, tip }.
 function K.ListRow(list, o)
     local Theme, C = ns.Theme, ns.Theme.color
     local r = CreateFrame("Button", nil, list)
@@ -245,7 +229,7 @@ function K.ListRow(list, o)
     return r
 end
 
--- Grid and snapping switches at the foot of an element list.
+-- Grid and snapping switches.
 function K.GridChecks(list, width, getGrid, setGrid, getSnap, setSnap, onGrid)
     local UI = ns.UI
     local grid = UI.Check(list, width, "Raster", getGrid, setGrid, onGrid)
@@ -257,9 +241,8 @@ function K.GridChecks(list, width, getGrid, setGrid, getSnap, setSnap, onGrid)
     return grid, snap
 end
 
--- The position bar under the work area: a hint while nothing fits, X and Y steppers and the six
--- align buttons. o: { getX, setX, getY, setY, xMin, xMax, yMin, yMax, onChange, align(where),
--- hintRight (the hint spans the bar) }. Returns the bar with parts, hint, posX, posY, align.
+-- Position bar: hint, X and Y steppers, six align buttons. o: { getX, setX, getY, setY, xMin,
+-- xMax, yMin, yMax, onChange, align(where), hintRight }.
 function K.PosBar(parent, x, y, w, o)
     local UI, Theme, C = ns.UI, ns.Theme, ns.Theme.color
     local bar = CreateFrame("Frame", nil, parent)
@@ -297,8 +280,7 @@ function K.PosBar(parent, x, y, w, o)
     return bar
 end
 
--- Font and outline pickers of a text (Teil 1, wish 02.12.2026): "Wie alle" first, stored as nil.
--- get(field) returns the stored key or nil, set(field, key or nil).
+-- Font and outline pickers of a text; "Wie alle" is stored as nil.
 function K.FontPicker(parent, width, get, set, onChange)
     local Look = ns.Look
     return ns.UI.Dropdown(parent, width, function() return Look:TextFontChoices(true) end,

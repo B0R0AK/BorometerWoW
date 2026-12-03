@@ -1,21 +1,14 @@
 local _, ns = ...
 local L = ns.L
 
--- Instance difficulty as an info field (02.12.2026). Blizzard's banner
--- (MinimapCluster.InstanceDifficulty) is gone with BoroUI's own frame, because the cluster is
--- hidden, and Forever never builds one (MinimapClusterMixin:CreateInstanceDifficultyFrame is empty
--- there). The field shows a short tag: +12 in a keystone dungeon (C_ChallengeMode
--- .GetActiveKeystoneInfo), else M / H / N / LFR from GetDifficultyInfo's flags, with the group
--- size in raids (GetInstanceInfo: instanceGroupSize, else maxPlayers), as Blizzard's banner does.
--- Default: a small badge on the map; also possible in the head band or the foot bar. Without the
--- own frame Blizzard's banner is switched off while this field is on (Extras.lua, BlizzardHeader).
--- Every value from the API is checked with ns.IsPlain before it is compared or shown.
+-- Info field: instance difficulty as a short tag (+12, M, H, N, LFR, raid size).
+-- API values are checked with ns.IsPlain before use.
 local F = ns.MinimapFields
 local C = ns.Theme.color
 
 local function plain(v, kind) return ns.IsPlain(v) and type(v) == kind end
 
--- The current instance as plain values, or nil outside (and in housing, as Blizzard's banner).
+-- The current instance as plain values, or nil outside.
 local function read()
     if type(GetInstanceInfo) ~= "function" then return nil end
     local name, kind, diffID, diffName, maxPlayers, _, _, _, groupSize = GetInstanceInfo()
@@ -41,7 +34,7 @@ end
 
 local function tag(i)
     if i.level then return ("+%d"):format(i.level) end
-    -- Battlegrounds and arenas have no difficulty; the zone name says where the player is.
+    -- No difficulty in battlegrounds and arenas.
     if i.kind == "pvp" or i.kind == "arena" then return nil end
     local t = (i.lfr and "LFR") or (i.mythic and "M") or (i.heroic and "H") or "N"
     if i.kind == "raid" and i.size then t = ("%s %d"):format(t, i.size) end
@@ -57,7 +50,7 @@ F.Register({
         local i = read()
         return i and tag(i) or nil
     end,
-    -- Gold only where the number counts: the keystone level.
+    -- Gold only for the keystone level.
     ink = function()
         local i = read()
         return i and i.level and C.gold or nil
@@ -73,4 +66,4 @@ F.Register({
     hint = "Klick: Gruppensuche",
     click = function() F.Open("PVEFrame_ToggleFrame") end,
 })
-F.ReadInstance = read  -- the zone name uses the instance's name (Minimap.lua); tests
+F.ReadInstance = read  -- also used by the zone name and tests

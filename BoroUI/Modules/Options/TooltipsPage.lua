@@ -1,11 +1,6 @@
 local _, ns = ...
 
--- The page "Tooltips" (key "tooltips", group "Fenster und Blizzard"; redesign 02.12.2026, wish:
--- "die Tooltips redesignen"): how Blizzard's tooltips look (Skins/Tooltips.lua) and where they
--- show (Skins/TooltipPlace.lua). The head carries the switch of the skin "Tooltips" (the same one
--- as in the list on "Fenster und Skins") and the tile into the move mode. The areas "Einheiten",
--- "Gegenstände" and "Auren und IDs" hold what BoroUI adds to tooltips (Modules/Tooltips/,
--- Modules/SpellIDs/); they work with the skin on or off.
+-- Settings page "Tooltips": look and place of Blizzard's tooltips, and what BoroUI adds.
 local P = {}
 ns.TooltipsPage = P
 
@@ -13,7 +8,7 @@ P.AREAS = { { "look", "Aussehen" }, { "place", "Platz" }, { "units", "Einheiten"
     { "auras", "Auren und IDs" } }
 P.area = "look"
 
--- Mover ids to areas (right click "Alle Einstellungen" in the move mode).
+-- Mover ids to areas.
 function P.AreaOf(id)
     if id == "Tooltip" then return "place" end
 end
@@ -25,7 +20,7 @@ local function infoSet(key) return function(v) ns.Config:Get("tipinfo")[key] = v
 local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
 local function skinOn() return ns.Config:Get("skins").enabled.Tooltips ~= false end
 
--- What BoroUI adds to tooltips. A change works with the next tooltip.
+-- A change works with the next tooltip.
 local function tips() if ns.Tips then ns.Tips.Apply() end end
 
 function P.Units(s, f)

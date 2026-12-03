@@ -1,12 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- The page "Boro Frames" (key "ownframes"; redesign 02.12.2026, wishes: "Redesignen des Bereiches,
--- dass jeder Button klar ist, was er macht" and "warum muss ich in mehreren Bereichen klicken um
--- Party Frames zu bearbeiten"). A head that does not fold: the main switch and three action tiles
--- (Designer as the page's one hot button, preview with its state, move mode). Under it a row of
--- area chips; the areas are cut by window, so all of one window stands in one area. Only the chosen
--- area shows; the choice lasts for the session.
+-- Settings page "Boro Frames": main switch, three action tiles, area chips; one area per window.
 local P = {}
 ns.OwnFramesPage = P
 local Theme = ns.Theme
@@ -28,7 +23,7 @@ local OPEN = { player = "Designer für Spieler öffnen", target = "Designer für
     tot = "Designer für Ziel des Ziels öffnen", focus = "Designer für Fokus öffnen", pet = "Designer für Begleiter öffnen",
     party = "Designer für Gruppe öffnen", boss = "Designer für Boss öffnen" }
 
--- Mover ids to areas (right click "Alle Einstellungen" in the move mode).
+-- Mover ids to areas.
 local AREA_OF = { { "^Unit_player$", "player" }, { "^Unit_classpower$", "player" }, { "^CastBar_player$", "player" },
     { "^Unit_target$", "target" }, { "^Unit_tot$", "target" }, { "^Unit_focus$", "target" },
     { "^CastBar_target$", "target" }, { "^CastBar_focus$", "target" }, { "^Unit_pet$", "pet" },
@@ -47,13 +42,13 @@ local function areaFrame(area)
 end
 P.AreaFrame = areaFrame  -- tests
 
--- Opens the designer with a window (single frames, the shared party and boss settings, raid tiers).
+-- Opens the designer with a window.
 function P.OpenDesigner(key)
     local D = ns.OwnFramesModule and ns.OwnFramesModule.Designer
     if D then D.Open(key) end
 end
 
--- Lead line of a window's area: its designer and what the area holds.
+-- Lead line of a window's area.
 local function lead(s, key, text)
     s.bare()
     return s.action(OPEN[key], 250, text, function() P.OpenDesigner(key) end)
@@ -69,7 +64,7 @@ function P.Build()
     local width = Settings.PAGE_W
     local start = ns.Config:Get("ownframes").enabled
 
-    -- The chips first, to know the head's height (they wrap on a narrow page).
+    -- The chips first, to know the head's height.
     local chips = UI.Chips(UIParent, width, P.AREAS, function() return P.area end, function(k)
         local page = Settings.Page("ownframes")
         if page and page.SetArea then page.SetArea(k) end
@@ -80,7 +75,7 @@ function P.Build()
     chips:SetParent(f)
     chips:SetPoint("TOPLEFT", f, "TOPLEFT", 0, chipsY)
 
-    -- Main switch with its hint.
+    -- Main switch.
     local function apply() OF:ApplyChanged() s.refresh() end
     local on = UI.Check(f, 420, "Eigene Einheitenfenster (Blizzards aus)", function() return ns.Config:Get("ownframes").enabled end,
         function(v) ns.Config:Get("ownframes").enabled = v end, function() s.refresh() end)
@@ -93,7 +88,7 @@ function P.Build()
     onHint:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -26)
     onHint:SetText(L("Spieler, Ziel, Fokus, Begleiter, Gruppe, Raid und Boss. Ein- und Ausschalten wirkt nach /reload."))
 
-    -- Three action tiles.
+    -- Action tiles.
     local tw = math.floor((width - 2 * HEAD_GAP) / 3)
     local designer = UI.ActionTile(f, tw, TILE_H, "Designer", "Texte, Symbole und Auren je Fenster frei anordnen",
         function() P.OpenDesigner(areaFrame(P.area)) end, { hot = true })
@@ -133,12 +128,12 @@ function P.Build()
     s.area("player", "Spieler")
     lead(s, "player", "Texte, Symbole und Auren des Spielerfensters frei anordnen")
     B.FrameBlock(s, f, "player")
-    -- Blizzard's class resources and totems under BoroUI's player frame (ClassPower.lua).
+    -- Class resources and totems under the player frame.
     s.section("Klassenressourcen", "Blizzards Leisten (Combopunkte, Runen, Heilige Kraft, Totems …) am Spielerfenster")
     local function cpApply() if OF.ClassPower then OF.ClassPower.Apply() end s.refresh() end
     s.check("Klassenressourcen und Totems zeigen", function() return ns.Config:Get("ownframes").classPower end,
         function(v) ns.Config:Get("ownframes").classPower = v end, cpApply)
-    -- "Frei": a place of its own in the move mode (ClassPower.lua, 02.12.2026).
+    -- "Frei": a place of its own in the move mode.
     s.row("Ort", UI.Choice(f, { { "below", "Unter dem Spielerfenster" }, { "above", "Über dem Spielerfenster" },
         { "free", "Frei" } }, function() return ns.Config:Get("ownframes").classPowerPos end,
         function(v) ns.Config:Get("ownframes").classPowerPos = v end, cpApply))
@@ -146,7 +141,7 @@ function P.Build()
     if CL and CL.BuildBarCard then CL.BuildBarCard(s, f, "player") end
     B.BuffTint(s, f, "player")
 
-    -- Ziel und Fokus: a switch for the window, the target of target included.
+    -- Ziel und Fokus.
     s.area("target", "Ziel und Fokus")
     s.bare()
     s.row("Fenster", UI.Choice(f, { { "target", "Ziel" }, { "tot", "Ziel des Ziels" }, { "focus", "Fokus" } },
@@ -213,7 +208,7 @@ function P.Build()
         s.bare()
         s.note("Größe, Design und Anordnung je Raidgröße. Den Designer einer Stufe öffnet ihr Knopf unter „Stufen nach Raidgröße“; die Färbung durch Debuffs steht unter „Gruppe“.")
         raidTier = OF.Raid.BuildOptions(s, f)
-        -- Debuffs and buffs of the chosen tier (Modules/OwnFrames/AuraOptions.lua).
+        -- Auras of the chosen tier.
         if raidTier and OF.BuildRaidAuraOptions then OF.BuildRaidAuraOptions(s, f, raidTier) end
         if raidTier then B.BuffTint(s, f, raidTier) end
     end
@@ -226,12 +221,12 @@ function P.Build()
     s.row("Abstand der Bossfenster", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 60, 1,
         function(v) return ("%d\194\160px"):format(v) end, apply, { edit = true }))
     B.FrameBlock(s, f, "boss")
-    -- Debuffs beside the boss frames (Modules/OwnFrames/AuraOptions.lua, BossAuras.lua).
+    -- Debuffs beside the boss frames.
     if OF.BuildBossAuraOptions then OF.BuildBossAuraOptions(s, f) end
     if CL and CL.BuildBarCard then CL.BuildBarCard(s, f, "boss") end
     B.BuffTint(s, f, "boss")
 
-    -- Zauberleisten: what all bars share.
+    -- Zauberleisten.
     s.area("cast", "Zauberleisten")
     if CL and CL.BuildSharedOptions then CL.BuildSharedOptions(s, f) end
 

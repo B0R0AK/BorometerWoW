@@ -1,14 +1,7 @@
 local _, ns = ...
 
--- The round map and the rounded square (Paket 3, 02.12.2026). Both cut the square map with their
--- own mask (Theme.minimapShape, tools/gen-masks.py). The map's edge cannot be a nine-slice plate
--- here: its corners grow with the map. So the pitch under the map and the dark hairline around it
--- are the shape's own textures (`fill`, `ring`), one pixel outside the map like the plate of the
--- square shapes (Look.Anchor).
--- The round map also gets its own card: a round disc (the map plus the rim, lift-1 or glass, the
--- ring of the setting) instead of the rectangle, and the head band and the foot bar each as their
--- own plate, standing a little apart over and under the circle (Look.BandGap). The rounded square
--- keeps the rectangular card; its corners are rounder than the card's, the rim shows there.
+-- Round map and rounded square: their own mask, edge textures (fill, ring) and, round, a disc
+-- as the card with head band and foot bar as plates of their own.
 local A = {}
 ns.MinimapShapeArt = A
 local Theme = ns.Theme
@@ -37,8 +30,7 @@ local function tex(owner, sub)
     return t
 end
 
--- Textures under the map (on the rim, like the edge plate: sublevels of base 3) and the disc of
--- the round card (on the card's owner, the head band or the rim: under the map like the card).
+-- Builds the textures under the map and the disc.
 function A.Build(M)
     if M.art then return end
     local owner = M.head or M.border
@@ -48,8 +40,7 @@ function A.Build(M)
     }
 end
 
--- The plates of head band and foot bar on the round card (lift-1 with the light edge, like the
--- card); made when first wanted.
+-- Plates of head band and foot bar on the round card, made when first wanted.
 local function bandPlate(M, key, frame)
     if not frame then return nil end
     if not M.art[key] then
@@ -62,7 +53,7 @@ end
 function A.Anchor(M, rim, k)
     local art = M.art
     if not art then return end
-    -- One pixel outside the map, in the map's units (the rim is in its parent's).
+    -- One pixel outside the map, in the map's units.
     local d = (rim - 1) / k
     for _, t in ipairs({ art.edgeFill, art.edgeRing }) do
         t:ClearAllPoints()
@@ -74,7 +65,7 @@ function A.Anchor(M, rim, k)
         t:SetPoint("TOPLEFT", M.border, "TOPLEFT", 0, 0)
         t:SetPoint("BOTTOMRIGHT", M.border, "BOTTOMRIGHT", 0, 0)
     end
-    -- The band plates span the band and the rim around it.
+    -- Band plates span the band and the rim around it.
     for key, frame in pairs({ headCard = M.head, footCard = M.foot }) do
         local p = art[key]
         if p and frame then
@@ -98,14 +89,13 @@ local function gradient(t, g, a)
     t:SetGradient("VERTICAL", CreateColor(bottom[1], bottom[2], bottom[3], a), CreateColor(top[1], top[2], top[3], a))
 end
 
--- Paints the shape's art for the surface `surf` with opacity `alpha` and ring colour `ring`.
--- Returns true when the art stands in for the edge plate (and, round, for the card).
+-- Paints the shape's art; true when it stands in for the edge plate (round: the card too).
 function A.Paint(M, surf, alpha, ring)
     local art = M.art
     if not art then return false end
     local s = A.Of()
     local round = A.Round()
-    -- The map's edge: pitch under the map (not with "none") and the dark hairline.
+    -- Map edge: pitch and hairline.
     art.edgeFill:SetShown(s ~= nil and surf ~= "none")
     art.edgeRing:SetShown(s ~= nil)
     if s then
@@ -115,7 +105,7 @@ function A.Paint(M, surf, alpha, ring)
         local w = C.wellDeep
         art.edgeRing:SetVertexColor(w[1], w[2], w[3], w[4] or 1)
     end
-    -- The round card: disc and band plates.
+    -- Round card: disc and band plates.
     local disc = round and (surf == "card" or surf == "glass")
     art.discFill:SetShown(disc)
     art.discRing:SetShown(disc)

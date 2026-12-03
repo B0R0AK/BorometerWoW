@@ -1,19 +1,8 @@
 local _, ns = ...
 
--- What the addon tray holds and in which order (Paket 3, 02.12.2026; wishes: sort the buttons,
--- leave single ones out, take Blizzard's addon compartment in). Tray.lua places the buttons; this
--- file names them, sorts them, reads the compartment and remembers how a foreign button was
--- before the tray took it (so it can go back).
--- Keys: "ldb:<name>" for a LibDBIcon button (its name in lib.objects), "btn:<global name>" for any
--- other named button on the map, "comp:<text>" for an entry of Blizzard's addon compartment.
--- Settings: trayOrder (keys in the player's order; empty = alphabetical), trayExclude (key ->
--- "map": stays where its addon puts it | "hide": not shown at all), trayCompartment (on/off).
--- Blizzard's compartment (AddonCompartmentFrame.registeredAddons, Blizzard_Minimap
--- AddonCompartment.lua in Retail and Forever) is only read: each entry has text, icon, func and
--- maybe funcOnEnter/funcOnLeave. A click calls func the way Blizzard's menu does
--- (func(data, { context, buttonName }, menu), Blizzard_Menu/Menu.lua SecureCallResponder).
--- Nothing is written into Blizzard's table or into other addons' buttons (keys live in a weak
--- table here).
+-- What the addon tray holds and in which order: names, sorting, Blizzard's addon compartment
+-- (read only), and how a foreign button was before the tray. Keys: "ldb:<name>",
+-- "btn:<global name>", "comp:<text>". Nothing is written into foreign tables.
 local TL = {}
 ns.MinimapTrayList = TL
 local Theme = ns.Theme
@@ -23,7 +12,7 @@ local function cfg() return ns.Config:Get("minimap") end
 TL.keyOf = setmetatable({}, { __mode = "k" })  -- button -> key
 TL.labels = {}                                    -- key -> label (for the settings page)
 
--- Text without colour codes, textures, atlases and links.
+-- Text without colour codes, textures and links.
 function TL.Clean(s)
     if type(s) ~= "string" then return "" end
     s = s:gsub("|c%x%x%x%x%x%x%x%x", "")
@@ -33,7 +22,7 @@ function TL.Clean(s)
     s = s:gsub("|H.-|h(.-)|h", "%1")
     return (s:gsub("^%s+", ""):gsub("%s+$", ""))
 end
--- A name to compare: lower case letters and digits only ("Details!" = "details").
+-- A name to compare: lower case letters and digits only.
 function TL.Norm(s)
     return (TL.Clean(s):lower():gsub("[^%w]", ""))
 end
@@ -42,7 +31,7 @@ local function ldb()
     return LibStub and LibStub("LibDBIcon-1.0", true) or nil
 end
 
--- The key of a button (and its label, remembered for the page).
+-- The key of a button; its label is remembered.
 function TL.KeyFor(b)
     local k = TL.keyOf[b]
     if k then return k end
@@ -74,8 +63,7 @@ function TL.Label(key)
     return TL.labels[key] or (type(key) == "string" and key:gsub("^%a+:", "") or "?")
 end
 
--- "tray" | "map" | "hide". An entry of the compartment has no place on the map: "map" there means
--- "only in Blizzard's compartment", which is what "hide" does too.
+-- "tray" | "map" | "hide".
 function TL.Mode(key)
     local ex = cfg().trayExclude
     local m = type(ex) == "table" and key and ex[key] or nil
@@ -88,7 +76,7 @@ function TL.SetMode(key, mode)
     o.trayExclude[key] = (mode == "map" or mode == "hide") and mode or nil
 end
 
--- Sorting: keys in trayOrder first, in that order; the rest alphabetical by label.
+-- Sorting: keys of trayOrder first, the rest by label.
 local pos = {}
 local function positions()
     wipe(pos)
@@ -115,7 +103,7 @@ function TL.SortButtons(list)
     return list
 end
 
--- Every key the tray has seen this session, sorted (the settings page; a new table is fine there).
+-- Every key seen this session, sorted.
 function TL.Keys()
     local out = {}
     for k in pairs(TL.labels) do out[#out + 1] = k end
@@ -124,8 +112,7 @@ function TL.Keys()
     return out
 end
 
--- One step up (-1) or down (1). The first move writes the whole current order, so the list keeps
--- what the player sees; buttons seen later join at the end.
+-- One step up (-1) or down (1); the first move writes the whole current order.
 function TL.Move(key, dir)
     local keys = TL.Keys()
     local i
@@ -139,9 +126,7 @@ end
 -- Back to alphabetical.
 function TL.ResetOrder() cfg().trayOrder = {} end
 
--- Blizzard's addon compartment ---------------------------------------------------------------
--- Names and icons of the LibDBIcon buttons (and BoroUI's own), to leave out compartment entries
--- that only double them: many addons register both.
+-- Blizzard's addon compartment: entries that only double a button are left out.
 local doubleName, doubleIcon = {}, {}
 local function collectDoubles()
     wipe(doubleName)
@@ -164,7 +149,7 @@ local function collectDoubles()
     end
 end
 
--- The compartment's entries that are not doubled, in Blizzard's table order (read only).
+-- The compartment's entries that are not doubled (read only).
 local entries = {}
 function TL.Compartment()
     wipe(entries)
@@ -185,8 +170,7 @@ function TL.Compartment()
     return entries
 end
 
--- One button of our own per compartment entry (by key, kept for the session). It looks like a
--- LibDBIcon button (`icon`), so the tray styles it the same way.
+-- One button of our own per compartment entry.
 local made = {}
 local entryOf = setmetatable({}, { __mode = "k" })
 
@@ -199,7 +183,7 @@ local function callSafe(fn, ...)
     end
 end
 
--- Blizzard's menu calls func(data, menuInputData, menu): no data, the mouse button, no menu.
+-- Calls func as Blizzard's menu does.
 local function click(self, button)
     local e = entryOf[self]
     if not e or type(e.func) ~= "function" then return end
@@ -237,7 +221,7 @@ local function setIcon(tex, icon)
     elseif icon ~= nil then
         tex:SetTexture(icon)
     else
-        -- No icon: the first letter on the plate, quiet ink.
+        -- No icon: the first letter.
         tex:SetTexture(nil)
     end
 end
@@ -266,11 +250,10 @@ function TL.EntryButton(e, parent)
 end
 function TL.IsEntry(b) return entryOf[b] ~= nil end
 
--- What the tray changes on a foreign button, and putting it back ----------------------------
+-- What the tray changes on a foreign button, and putting it back.
 local orig = setmetatable({}, { __mode = "k" })  -- how a button was before the tray took it
 
--- Strata and level of a foreign button. Newer LibDBIcon locks both (SetFixedFrameStrata/Level),
--- which makes the setters silently do nothing: unlock, set, lock again.
+-- Strata and level; a locked LibDBIcon button is unlocked, set, locked again.
 function TL.SetLayer(b, strata, level)
     local fixedStrata = b.IsFrameStrataFixed and b:IsFrameStrataFixed()
     local fixedLevel = b.IsFrameLevelFixed and b:IsFrameLevelFixed()
@@ -282,7 +265,7 @@ function TL.SetLayer(b, strata, level)
     if fixedLevel then b:SetFixedFrameLevel(true) end
 end
 
--- What the tray changes, remembered once (points as their own list: no table per call later).
+-- Remembers a button's state once.
 function TL.Remember(b)
     if orig[b] then return end
     local o = { parent = b:GetParent(), strata = b:GetFrameStrata(), level = b:GetFrameLevel(),
@@ -303,9 +286,7 @@ function TL.Remember(b)
     orig[b] = o
 end
 
--- Back to its addon: parent, layer, size, place and art as before the tray; false for a button
--- that was never remembered (one of our compartment buttons). LibDBIcon places its button on the
--- map's edge again (its own position).
+-- Back to its addon; false for a button never remembered.
 function TL.Restore(b)
     local o = orig[b]
     if not o then return false end

@@ -1,16 +1,8 @@
 local _, ns = ...
 
--- "Wer hat gepingt" (Paket 3, 02.12.2026): on a ping on the minimap the pinging player's name
--- shows for a moment as a quiet line on the map, faded in and out by an animation group (no
--- OnUpdate). Setting pingName (default off); pingOwn shows the player's own pings too.
--- MINIMAP_PING (MinimapDocumentation.lua, Retail and Forever): SecretPayloads, HasRestrictions,
--- CallbackEvent; Blizzard's own minimap listens through RegisterEventCallback (Blizzard_Minimap
--- Minimap.lua, MinimapMixin:OnLoad), so BoroUI uses the global RegisterEventCallback (FrameScript
--- documentation; the callback gets the owner, nil here, then unitTarget, y, x).
--- The unit and the name can be secret: they are never compared, indexed or tested for content.
--- UnitName takes a secret unit (SecretArguments = "AllowedWhenTainted"), and its result goes to
--- the font string unchanged. "Own pings off" only applies when the unit token is plain and
--- UnitIsUnit answers in plain; otherwise the name shows.
+-- Shows who pinged, for a moment on the map (animation group, no OnUpdate).
+-- Unit and name can be secret: never compared, indexed or tested; the name goes to the font
+-- string unchanged.
 local P = {}
 ns.MinimapPing = P
 local Theme = ns.Theme
@@ -24,7 +16,7 @@ local over, text, anim
 local function build()
     local M = mod()
     if over or not M.border then return over end
-    -- Above the map like the coordinates (the rim lies under it).
+    -- Above the map.
     over = CreateFrame("Frame", nil, Minimap)
     over:SetFrameLevel(Minimap:GetFrameLevel() + 4)
     over:SetAllPoints(M.border)
@@ -32,7 +24,7 @@ local function build()
     if ns.MinimapPins then ns.MinimapPins.own[over] = true end
     text = Theme:Text(over, nil, C.inkSoft, "label")
     text:SetDrawLayer("OVERLAY", 7)
-    -- In and out: 0.15 s in, stand, 0.5 s out; about 2.5 s in all.
+    -- 0.15 s in, stand, 0.5 s out.
     anim = over:CreateAnimationGroup()
     local fadeIn = anim:CreateAnimation("Alpha")
     fadeIn:SetFromAlpha(0)
@@ -49,13 +41,13 @@ local function build()
     return over
 end
 
--- Place and outline: above the coordinates (if they show), over the world the strong shadow.
+-- Place and outline.
 function P.Layout()
     if not over then return end
     local M = mod()
     local o = cfg()
     local lift = o.coords and 22 or 8
-    -- On the round map the bottom edge is the circle's lowest point: a little higher.
+    -- Round map: a little higher.
     if ns.MinimapLook and ns.MinimapLook.Round and ns.MinimapLook.Round() then lift = lift + 6 end
     text:ClearAllPoints()
     text:SetPoint("BOTTOM", M.border, "BOTTOM", 0, lift)
@@ -79,7 +71,7 @@ function P.OnPing(unit)
     if o.pingOwn == false and own(unit) then return end
     if not build() then return end
     if type(UnitName) ~= "function" then return end
-    -- Unchanged to the font string: the name may be secret.
+    -- Unchanged to the font string: may be secret.
     local name = UnitName(unit)
     if not name then return end
     text:SetText(name)
@@ -87,10 +79,8 @@ function P.OnPing(unit)
     anim:Play()
 end
 
--- The global RegisterEventCallback is protected for addons ("AddOn 'BoroUI' tried to call the
--- protected function 'reg()'", reported 02.12.2026, at every login): never called. The event is
--- asked for the ordinary way, and only while the setting is on (off by default); whether the
--- client delivers it to addons then, only the game shows - if not, the line simply stays empty.
+-- The global RegisterEventCallback is protected for addons: never called. The event is asked
+-- for the ordinary way, only while the setting is on. Untested in the game whether it arrives.
 local registered = false
 local function listen()
     if registered or cfg().pingName ~= true then return end

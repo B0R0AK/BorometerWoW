@@ -1,22 +1,17 @@
 local _, ns = ...
 local L = ns.L
 
--- Controls for Borometer's own option windows, after DESIGN.md (Components): forged buttons with
--- one hot button per bar, toggles (Umschalter) on a well, gold checks, a stepper for numbers,
--- dialogs as cards with a head line. No Blizzard templates, nothing to strip.
+-- Controls of BoroUI's option windows: buttons, toggles, checks, steppers, dialogs.
+-- No Blizzard templates.
 local UI = {}
 ns.UI = UI
 local Theme = ns.Theme
 local C = Theme.color
 local R = Theme.radius
 
--- Secure buttons inside BoroUI's windows (the Edit Mode button and tiles that run a slash command):
--- a frame with a protected child is itself protected in combat, and BoroUI could no longer hide or
--- show its own settings window ("AddOn 'BoroUI' tried to call the protected function
--- 'BorometerSettings:Hide()'", reported 02.12.2026). So they leave the window for the length of
--- the fight: at PLAYER_REGEN_DISABLED (the lockdown starts after it) each one moves to a hidden
--- holder, afterwards it returns to its parent and its anchors. A window first built in combat
--- gets a plain button instead (the command then does not run; the click still closes the window).
+-- Secure buttons inside BoroUI's windows: a frame with a protected child is protected in
+-- combat. So at PLAYER_REGEN_DISABLED each moves to a hidden holder and returns afterwards.
+-- A window first built in combat gets a plain button.
 local secureKids, limbo = {}, nil
 function UI.SecureTemplate()
     if InCombatLockdown and InCombatLockdown() then return nil end
@@ -51,11 +46,7 @@ function UI.SecureGuard(b)
     secureKids[b] = true
 end
 
--- Button: lift-2 plate, cool ring, gold light edge; lift-3 under the pointer. SetHot(true) turns it
--- into the hot button (gold ramp, dark ink).
--- keepRing (redesign of the unit frame page, 02.12.2026): since the cards are lift-2 as well, a
--- quiet button without its ring showed only its light edge ("Vorschau zeigen", "Verschieben" had
--- no visible face). DESIGN.md gives the button its 1-px ring in cool grey (ctl-edge) anyway.
+-- Button; SetHot(true) makes it the hot button.
 function UI.Button(parent, text, width, onClick)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width, 24)
@@ -67,7 +58,7 @@ function UI.Button(parent, text, width, onClick)
     b.label = fs
     b.plate = plate
     b.hot = false
-    -- Hover as in Skin.Hover: lift-3, stronger ring, gold hover tint, lite ink.
+    -- Hover.
     local wash = Theme:Plate(b, { radius = R.control, fill = C.pickWash, ring = false, base = 1 })
     wash:SetShown(false)
     function b:SetHot(hot)
@@ -94,9 +85,7 @@ function UI.Button(parent, text, width, onClick)
     return b
 end
 
--- Ask for a reload (wish 01.12.2026: after picking a profile "ein Fenster, das man bestätigen
--- oder abbrechen kann"). The change is saved already; "Jetzt neu laden" reloads at once (a click,
--- so it is a hardware event), "Später" leaves it for the next reload or login.
+-- Asks for a reload: now or later.
 local askWin
 function UI.AskReload(message)
     if not askWin then
@@ -123,7 +112,7 @@ function UI.AskReload(message)
     return askWin
 end
 
--- Quiet glyph button (close): smoke, bright under the pointer.
+-- Quiet glyph button.
 function UI.Glyph(parent, text, onClick)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(24, 24)
@@ -136,26 +125,20 @@ function UI.Glyph(parent, text, onClick)
     return b
 end
 
--- Check (DESIGN.md, Weeklies: gold square with dark ink; open is a well with a hairline).
--- get() returns the state, set(v) stores it; t:Refresh(note) redraws, `note` is a dim hint beside it.
+-- Check. get() returns the state, set(v) stores it; t:Refresh(note) redraws.
 function UI.Check(parent, width, label, get, set, onChange)
     local t = CreateFrame("Button", nil, parent)
     t:SetSize(width, 22)
     local box = CreateFrame("Frame", nil, t)
     box:SetSize(14, 14)
     box:SetPoint("LEFT", 0, 0)
-    -- keepRing: an unchecked box keeps its edge (without it the empty well vanished on the dark
-    -- cards, tested 01.12.2026).
+    -- keepRing: an unchecked box keeps its edge.
     local off = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.ctlEdge, keepRing = true })
     local on = Theme:Plate(box, { radius = R.control, grad = Theme.grad.hot, ring = false, base = 1 })
-    -- Quiet check (design review 01.12.2026: a page of filled gold squares glowed as a pattern):
-    -- the box stays a well; checked it gets a fine gold edge and a check in lite ink.
-    -- The check mark is drawn (two strokes), not a font glyph (design revision 01.12.2026).
+    -- Checked: a fine gold edge and a drawn check mark.
     local check = CreateFrame("Frame", nil, box)
     check:SetAllPoints(box)
-    -- Blizzard's check mark picture where the client has it: the two rotated strokes still left a
-    -- stray bar beside some boxes, depending on where the box fell on the pixel grid (tested
-    -- 01.12.2026). Tinted to lite ink; the strokes stay as the fallback.
+    -- Blizzard's check mark atlas where the client has it; the strokes are the fallback.
     local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("common-icon-checkmark")
     if atlas then
         local tx = check:CreateTexture(nil, "OVERLAY")
@@ -171,8 +154,7 @@ function UI.Check(parent, width, label, get, set, onChange)
         tx:SetSize(st[1], 1.8)
         tx:SetPoint("CENTER", st[2], st[3])
         tx:SetRotation(math.rad(st[4]))
-        -- Rotated strokes are not snapped to the pixel grid (snapped, a stroke sometimes stood as
-        -- a stray bar beside the box, tested 01.12.2026).
+        -- Rotated strokes are not snapped to the pixel grid.
         if tx.SetSnapToPixelGrid then tx:SetSnapToPixelGrid(false) end
         if tx.SetTexelSnappingBias then tx:SetTexelSnappingBias(0) end
         tx:SetVertexColor(C.lite[1], C.lite[2], C.lite[3], 1)
@@ -201,11 +183,8 @@ function UI.Check(parent, width, label, get, set, onChange)
     return t
 end
 
--- Toggle row (DESIGN.md, Umschalter): choices on a well; the active one is the surf-on plate with
--- lite ink. choices = { { value, "Label" }, ... }.
--- The well keeps its hairline (keepRing): on a lift-2 card the quiet well read as a smudge.
--- row:FitTo(maxW): a row wider than its room (seven designs ran past the card, 02.12.2026) is drawn
--- as a dropdown with the same choices instead; the row stays the object the page holds.
+-- Toggle row. choices = { { value, "Label" }, ... }. row:FitTo(maxW) turns a row wider
+-- than its room into a dropdown.
 function UI.Choice(parent, choices, get, set, onChange)
     local row = CreateFrame("Frame", nil, parent)
     row.well = Theme:Plate(row, { radius = R.nest, fill = C.well, ring = C.hair, keepRing = true })
@@ -257,11 +236,8 @@ function UI.Choice(parent, choices, get, set, onChange)
     return row
 end
 
--- Stepper for a number: "–  62 %  +". fmt(v) gives the text.
--- opts.edit (wish 01.12.2026, "die px Zahl direkt eingeben"): the value is an input field; a
--- click shows the plain number, Enter takes it (clamped to min..max, rounded to step), Escape
--- or leaving it restores the shown value. opts.toShown / opts.fromShown convert between the
--- stored value and the typed number (e.g. 1.2 <-> 120 for percent).
+-- Stepper for a number; fmt(v) gives the text. opts.edit: the value can be typed;
+-- opts.toShown / opts.fromShown convert between stored and typed.
 function UI.Stepper(parent, get, set, min, max, step, fmt, onChange, opts)
     local row = CreateFrame("Frame", nil, parent)
     row:SetSize(opts and opts.edit and 132 or 120, 24)
@@ -310,9 +286,7 @@ function UI.Stepper(parent, get, set, min, max, step, fmt, onChange, opts)
     return row
 end
 
--- Navigation between Borometer's windows: every window but the menu has "‹ Zurück" in its head.
--- UI.Go(from, open) hides `from`, opens the next window and remembers `from` as its way back;
--- a window opened any other way (slash command, Edit Mode bar) goes back to the menu.
+-- Navigation: UI.Go(from, open) hides `from`, opens the next window and remembers the way back.
 local from
 function UI.Go(origin, open)
     if origin then origin:Hide() end
@@ -343,8 +317,7 @@ function UI.AddBack(frame, head)
     return b
 end
 
--- Dialog card with a head (wordmark, Anton title, hint, close glyph). Movable by its head.
--- root = true: the menu itself, without a way back.
+-- Dialog card with a head, movable by it. root = true: no way back.
 function UI.Dialog(title, hint, width, height, root)
     local f = CreateFrame("Frame", nil, UIParent)
     f:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -384,8 +357,7 @@ function UI.Dialog(title, hint, width, height, root)
     return f
 end
 
--- A dialog shown as a page of the settings window (Settings.lua): its card, head and dragging go,
--- the settings window gives title and frame. The head is 46 high; the page is shifted up by it.
+-- Shows a dialog as a page of the settings window: card, head and dragging go.
 function UI.Embed(f, host)
     f:SetParent(host)
     f:ClearAllPoints()
@@ -401,10 +373,9 @@ function UI.Embed(f, host)
     end
     f:SetMovable(false)
     f:RegisterForDrag()
-    -- A dialog is clamped to the screen; as a page that kept it from scrolling and shifted it when
-    -- the window moved (tested 30.11.2026).
+    -- Not clamped as a page (it kept the page from scrolling).
     f:SetClampedToScreen(false)
-    -- The wheel over the page scrolls the settings window.
+    -- The wheel scrolls the settings window.
     f:EnableMouseWheel(true)
     f:SetScript("OnMouseWheel", function(_, delta)
         local sf = host:GetParent()
@@ -416,15 +387,12 @@ function UI.Embed(f, host)
     return f
 end
 
--- Drop-down list: a button with the current choice; a click opens the list under it (mouse wheel
--- scrolls long lists). choices = { { value, "Label" }, ... }; font(value) may return a font path
--- for each row's own preview.
+-- Drop-down list. choices = { { value, "Label" }, ... }; font(value) may return a font path.
 local popup
 local function popupFrame()
     if popup then return popup end
     popup = CreateFrame("Frame", "BorometerDropdownList", UIParent)
-    -- Above every dialog, also the designers (FULLSCREEN_DIALOG, toplevel; tested 01.12.2026: the
-    -- list of the row designer opened behind it and could not be picked).
+    -- Above every dialog and designer.
     popup:SetFrameStrata("TOOLTIP")
     popup:SetToplevel(true)
     popup:SetClampedToScreen(true)
@@ -437,10 +405,8 @@ local function popupFrame()
     return popup
 end
 
--- Free colour (wish 01.12.2026: "Farbe frei wählen"): a swatch button that opens Blizzard's
--- colour picker. get() returns { r, g, b } or nil; set(rgb) stores it; live while dragging,
--- Cancel restores the colour before. The swatch rings gold while the free colour is in use
--- (active() says so).
+-- Colour swatch that opens Blizzard's colour picker. get() returns { r, g, b } or nil;
+-- active() rings it gold.
 function UI.ColorSwatch(parent, get, set, onChange, active)
     local b = UI.Button(parent, "Eigene Farbe", 130, nil)
     b.label:ClearAllPoints()
@@ -473,7 +439,7 @@ function UI.ColorSwatch(parent, get, set, onChange, active)
                 if r then take(r, g, bl) end
             end,
         })
-        -- Above Borometer's dialogs (the designer sits on FULLSCREEN_DIALOG).
+        -- Above BoroUI's dialogs.
         P:SetFrameStrata("FULLSCREEN_DIALOG")
         P:SetToplevel(true)
         P:Raise()
@@ -482,9 +448,7 @@ function UI.ColorSwatch(parent, get, set, onChange, active)
     return b
 end
 
--- A drawn chevron for fold-outs and dropdowns (design revision 01.12.2026: no Unicode glyphs as
--- icons). Two 1.5 px strokes, rotated; open points down, closed points right. Keeps the calls
--- of the old glyph text: SetText("▾"/"▸") and SetTextColor for the hover.
+-- A drawn chevron; keeps the calls SetText("▾"/"▸") and SetTextColor.
 function UI.Chevron(parent, size)
     size = size or 9
     local f = CreateFrame("Frame", nil, parent)
@@ -517,9 +481,8 @@ function UI.Chevron(parent, size)
     return f
 end
 
--- Arrow keys on a dialog (wish 01.12.2026: move the picked element of a designer by 1 px, with
--- Shift by 10). `nudge(dx, dy)` returns true when it used the key; every other key (and arrows
--- without a pick) goes on to the game. In combat the propagation cannot change: keys then pass.
+-- Arrow keys on a dialog: nudge(dx, dy) returns true when it used the key. In combat the
+-- propagation cannot change: keys then pass.
 local ARROW_KEYS = { UP = { 0, 1 }, DOWN = { 0, -1 }, LEFT = { -1, 0 }, RIGHT = { 1, 0 } }
 function UI.ArrowKeys(frame, nudge)
     frame:EnableKeyboard(true)
@@ -606,10 +569,8 @@ function UI.Dropdown(parent, width, choices, get, set, onChange, font)
     return b
 end
 
--- Field head inside a dialog (Anton 15) with an optional hint under it.
+-- Field head with an optional hint.
 function UI.FieldHead(parent, text, hint)
-    -- Section heads in Source Sans semibold (design revision 01.12.2026): Anton on every section of
-    -- a dense settings page shouted; it stays for page titles, the word mark and numbers.
     local fs = Theme:Text(parent, Theme.fs.md, C.text, "labelBold")
     fs:SetText(L(text))
     fs.foldKey = text  -- UI.Foldify finds section heads by this
@@ -623,10 +584,8 @@ function UI.FieldHead(parent, text, hint)
     return fs
 end
 
--- Edit Mode button (wish 30.11.2026). A secure action button running Blizzard's own /editmode
--- command: Blizzard's code opens the Edit Mode, nothing of it is called from addon code (that
--- would taint the Edit Mode). Set up once, out of combat; in combat Blizzard refuses by itself.
--- onClick runs after the click (e.g. to close Borometer's window).
+-- Edit Mode button: a secure button running Blizzard's /editmode, so nothing of Edit Mode
+-- is called from addon code (taint). Set up once, out of combat.
 function UI.EditModeButton(parent, width, onClick)
     local secure = UI.SecureTemplate()
     local b = CreateFrame("Button", nil, parent, secure)
@@ -659,7 +618,7 @@ function UI.EditModeButton(parent, width, onClick)
     return b
 end
 
--- One-line input (profile names): a well, gold edge while typing, Enter and Escape let go.
+-- One-line input.
 function UI.Input(parent, width, placeholder)
     local box = CreateFrame("EditBox", nil, parent)
     box:SetSize(width, 24)
@@ -681,8 +640,7 @@ function UI.Input(parent, width, placeholder)
     return box
 end
 
--- Text area for export strings: a scrolling multi-line edit box in a well. Clicking selects all,
--- so Ctrl+C copies the whole string.
+-- Text area for export strings; a click selects all.
 function UI.TextArea(parent, width, height)
     local holder = CreateFrame("Frame", nil, parent)
     holder:SetSize(width, height)
@@ -708,8 +666,7 @@ function UI.TextArea(parent, width, height)
     holder:SetScript("OnMouseDown", function() box:SetFocus() end)
     holder:EnableMouse(true)
     holder.box = box
-    -- New text from the top (tested 01.12.2026: after a long export the area stayed scrolled
-    -- down, a short text then lay above the view and the field looked empty).
+    -- New text starts at the top.
     function holder:SetText(text)
         box:SetText(text or "")
         box:SetCursorPosition(0)
@@ -719,19 +676,11 @@ function UI.TextArea(parent, width, height)
     return holder
 end
 
-
--- Section card of a settings page (redesign 01.12.2026, wish: "es sieht ziemlich wüst aus"): a
--- quiet lift-1 card with a hairline ring and its head in a band one step darker, like the cards of
--- the minimap, chat and quest tracker. The band is a clipping frame of the head's height holding a
--- plate of the card's size and radius, so its top corners follow the card and its foot is straight
--- (as the title band in Skins/Window.lua); the light edge sits on the band, a pixel line under it.
--- The card's own plate lies on `parent`, under the page's labels; band, head text and chevron go on
--- card.inner, one level up (the band only covers the head). card:Layout(x, y, w, h, open) places
--- it on the parent; closed, the card is just its head.
+-- Section card: card.plate lies on `parent`, band, head and chevron on card.inner.
+-- card:Layout(x, y, w, h, open) places it; closed it is just its head.
 function UI.SectionCard(parent, headH)
     local card = CreateFrame("Frame", nil, parent)
     card:SetSize(10, headH)
-    -- One step lighter than the surface they lie on (design revision 02.12.2026), a quiet hairline.
     card.plate = Theme:Plate(parent, { anchor = card, radius = R.popover, grad = Theme.grad.lift2,
         ring = C.hair, keepRing = true })
     local band = CreateFrame("Frame", nil, parent)
@@ -741,8 +690,7 @@ function UI.SectionCard(parent, headH)
     band:SetClipsChildren(true)
     local inner = CreateFrame("Frame", nil, band)
     inner:SetAllPoints(card)
-    -- No light edge in the band: under the card's ring it read as a second, shorter top line
-    -- (tested 01.12.2026).
+    -- No light edge in the band.
     Theme:Plate(inner, { radius = R.popover, fill = C.pitch, alpha = 0.22, ring = false, inset = 1 })
     local line = inner:CreateTexture(nil, "ARTWORK")
     line:SetTexture(Theme.bar)
@@ -752,7 +700,7 @@ function UI.SectionCard(parent, headH)
     line:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT", -1, 0)
     Theme:PixelLine(line, true)
     card.band, card.inner, card.line = band, inner, line
-    -- The plate lies on the parent, the band beside the card: both go with it (areas of a page).
+    -- Plate and band are shown and hidden with the card.
     function card:SetVisible(v)
         v = v and true or false
         self:SetShown(v)
@@ -768,14 +716,8 @@ function UI.SectionCard(parent, headH)
     return card
 end
 
--- Fold-out sections for a finished page (wish 01.12.2026: Minimap, XP bar and damage meter pages
--- too). Those pages place every part by hand (TOPLEFT on the page at x, y); this reads that back:
--- the section heads (UI.FieldHead) split the page by their line, every part anchored to the page
--- belongs to the section above it, and a part anchored to another part goes along with that one.
--- Each section becomes a card (UI.SectionCard) as on the settings window's own pages: the head
--- moves into the card's band, the parts keep their place relative to each other. A click on a head
--- folds its card to the head and moves everything below up. Which sections are open is kept per
--- profile (shared with the settings pages); the first one of a page is open.
+-- Fold-out sections for a page placed by hand: the section heads split the page, each
+-- section becomes a card that folds.
 function UI.Foldify(page)
     if page.folds then return end
     local function topLeft(obj)
@@ -817,8 +759,7 @@ function UI.Foldify(page)
         items[#items + 1] = p
         byObj[p.obj] = p
     end
-    -- Parts hanging on other parts: hidden with them (they follow their anchor's moves). A head's
-    -- own hint stays with the head in the band.
+    -- Parts hanging on other parts are hidden with them; a head's hint stays in the band.
     for _, h in ipairs(heads) do if h.head.hint then byObj[h.head.hint] = { band = true } end end
     for _ = 1, 3 do
         for _, obj in ipairs(others) do
@@ -843,7 +784,7 @@ function UI.Foldify(page)
         h.headH = h.head.hint and 46 or 30
         local card = UI.SectionCard(page, h.headH)
         h.card = card
-        -- The head and its hint into the band (it lies over the page's own regions).
+        -- Head and hint into the band.
         if type(h.head.SetParent) == "function" then h.head:SetParent(card.inner) end
         if h.head.hint and type(h.head.hint.SetParent) == "function" then h.head.hint:SetParent(card.inner) end
         local arrow = UI.Chevron(card.inner, 9)
@@ -861,11 +802,9 @@ function UI.Foldify(page)
         if o[h.key] == nil then return h.index == 1 end
         return o[h.key]
     end
-    -- Card geometry: the head sits 8 below the card's top, the first part 12 under the band, the
-    -- card ends 12 under the section's last line (the old gap before the next head); 12 between
-    -- cards. Cards are as wide as the settings page (Settings.PAGE_W), not the old dialog.
+    -- Card geometry.
     local GAP = 12
-    -- No choice row past the card's edge (02.12.2026): a row wider than its room becomes a dropdown.
+    -- A row wider than its room becomes a dropdown.
     do
         local width = (ns.Settings and ns.Settings.PAGE_W) or page:GetWidth() or 400
         for _, it in ipairs(items) do
@@ -878,7 +817,7 @@ function UI.Foldify(page)
         local dyOf = {}
         for _, h in ipairs(heads) do
             h.open = isOpen(h)
-            -- Parts move by dy: the first part (24 under the old head) lands 12 under the band.
+            -- Parts move by dy.
             local dy = top - h.headH - 12 - (h.y - 24)
             dyOf[h] = dy
             local openH = h.y - h.y1 + h.headH - 10
@@ -915,7 +854,7 @@ function UI.Foldify(page)
         end)
     end
     page.folds = heads
-    -- Settings search: open the section that holds obj (or one of its parents).
+    -- Search: opens the section that holds obj.
     function page.RevealObj(obj)
         local o = obj
         for _ = 1, 8 do

@@ -1,13 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- The page "Aussehen" (key "look"; redesign 02.12.2026 like the other groups, wish: "dass jeder
--- Button klar ist, was er macht" and "alles schöner aussehen lassen"): fonts, outline, accent and
--- surfaces of everything BoroUI draws. The look is applied once at login (Media/Look.lua), so a
--- change shows on the real interface after /reload. At the top, without a card, a sample of the
--- look with the values chosen now (Options/LookPreview.lua), beside it what waits for the reload,
--- "Neu laden" (the page's one hot button, only while something waits) and the way back to
--- BoroUI's defaults (asks first). Then a card per thing: Schrift, Kontur, Akzentfarbe, Flächen.
+-- Settings page "Aussehen": fonts, outline, accent, surfaces. Applied at login, so changes
+-- show after /reload; a sample shows them now.
 local P = {}
 ns.LookPage = P
 
@@ -17,7 +12,7 @@ local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) 
 
 local PREVIEW_W, PREVIEW_H, SIDE_X, HEAD_H = 372, 140, 392, 160
 
--- Something chosen here differs from what is in use since the login.
+-- Something differs from what is in use since login.
 function P.Pending()
     local o, used = ns.Config:Get("look"), ns.Look.inUse or P.start
     if not used then return false end
@@ -38,7 +33,7 @@ function P.Build()
     local s, f = Head.Sheet({ page = "look" })
     local function onChange() s.refresh() end
 
-    -- The sample and the state, without a card.
+    -- Sample and state.
     s.bare()
     local width = ns.Settings.PAGE_W
     local head = CreateFrame("Frame", nil, f)
@@ -76,7 +71,7 @@ function P.Build()
         pv:Refresh(o)
         if reset.armed then return end
         local waiting = P.Pending()
-        -- The one hot button of the page, only while a change waits for the reload.
+        -- Hot only while a change waits.
         reload:SetHot(waiting)
         state:SetText(L(waiting and "Änderungen warten auf /reload." or "Alles wirkt schon."))
     end
@@ -93,8 +88,7 @@ function P.Build()
         onChange, fontOf))
     s.row("Schriftgröße", UI.Stepper(f, cfgGet("scale"), cfgSet("scale"), 0.8, 1.4, 0.05, pct, onChange))
 
-    -- The same list as every text of the designers (Look.OUTLINE_LIST); first BoroUI's design,
-    -- where each kind of text keeps its own.
+    -- Outline list.
     s.section("Kontur der Schrift", "Für alle BoroUI-Texte; Slug ist Blizzards schärferer Schriftrenderer")
     s.row("Kontur", UI.Dropdown(f, 240, function()
         local out = { { "role", "Wie im Design" } }

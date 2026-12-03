@@ -1,16 +1,13 @@
 local _, ns = ...
 
--- The list of the addon tray on the page "Minimap", area "Knöpfe" (Paket 3, 02.12.2026): one row
--- per button the tray has seen this session, in the tray's order, with its place (in the tray,
--- outside at the map, hidden) and two buttons to move it. The rows follow the buttons the tray
--- knows (TrayList.lua), so the list grows on the page's next refresh; its card follows through
--- DynHeight. Rows are made once per button and kept.
+-- The addon tray's list on the page "Minimap": a row per button with its place and two
+-- buttons to move it. Rows are made once and kept.
 local TO = {}
 ns.MinimapTrayOptions = TO
 
 local ROW = 30
 
--- Places of a button; an entry of Blizzard's compartment has no place of its own on the map.
+-- Places of a button.
 local BUTTON = { { "tray", "In der Tasche" }, { "map", "An der Karte" }, { "hide", "Versteckt" } }
 local ENTRY = { { "tray", "In der Tasche" }, { "hide", "Nur im Addon-Fach" } }
 
@@ -19,7 +16,7 @@ local function applyTray()
     if T and T.Ready and T:Ready() then T:ApplyModes() end
 end
 
--- f: the page's frame (its Relayout follows a changed height); width: the card's inner width.
+-- f: the page's frame; width: the card's inner width.
 function TO.List(f, width)
     local UI, Theme, TL = ns.UI, ns.Theme, ns.MinimapTrayList
     local C = Theme.color
@@ -45,7 +42,7 @@ function TO.List(f, width)
         r.place = UI.Choice(r, choices, function() return TL.Mode(key) end,
             function(v) TL.SetMode(key, v) end, applyTray)
         r.place:SetPoint("LEFT", 156, 0)
-        -- Too wide beside the two buttons: a dropdown instead (UI.Choice).
+        -- Too wide: a dropdown instead.
         r.place:FitTo(width - 156 - 204)
         local function move(dir)
             return function()

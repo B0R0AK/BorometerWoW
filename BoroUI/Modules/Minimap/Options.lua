@@ -1,14 +1,7 @@
 local _, ns = ...
 
--- The page "Minimap" (key "minimap", /boro minimap; redesign 02.12.2026 like the pages of
--- "Boroframes", wishes: "dass jeder Button klar ist, was er macht" and "warum muss ich in mehreren
--- Bereichen klicken"): a page of the settings window on its sheet (Settings.Sheet) instead of an
--- embedded dialog. A head with the module's switch and two tiles (move the map, open the addon
--- tray), then areas cut by the part of the map: Form und Größe (shape, own frame, rim), Kopfleiste
--- (band, zone name, clock), Knöpfe (Blizzard's buttons, mail corner, BoroUI's button, addon
--- tray), Infofelder (place and order of the info fields, Fields.lua), Zoom und Sichtbarkeit.
--- Shape and switches apply live; the head band, the own frame and
--- the addon tray are built once and switch after /reload.
+-- Settings page "Minimap" (/boro minimap). Shape and switches apply live; head band, own frame
+-- and addon tray switch after /reload.
 local Options = {}
 ns.MinimapOptions = Options
 
@@ -30,7 +23,7 @@ local function px(v) return ("%d\194\160px"):format(v) end
 local function pt(v) return ("%s pt"):format((v % 1 == 0) and ("%d"):format(v) or ("%.1f"):format(v)) end
 local function pct(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end
 
--- Mover ids to areas (right click "Alle Einstellungen" in the move mode).
+-- Mover ids to areas.
 function Options.AreaOf(id)
     if id == "Minimap" then return "shape" end
 end
@@ -41,7 +34,7 @@ local function showCheck(s, key, label)
         function(v) cfg().show[key] = v end, apply)
 end
 
--- A switch that works after /reload (head band, own frame, addon tray): marked while it differs.
+-- A switch that works after /reload: marked while it differs.
 local function reloadCheck(s, key, label)
     local start = cfg()[key]
     local c = s.check(label, getter(key), setter(key))
@@ -50,7 +43,7 @@ local function reloadCheck(s, key, label)
     return c
 end
 
--- The order of the info fields: a row per field with its place in the list and two buttons.
+-- Order of the info fields: a row per field with two buttons.
 local PLACES = { off = "Aus", head = "Kopf", foot = "Fuß", badge = "Marke" }
 local function orderList(f, onChange)
     local F, UI, Theme = ns.MinimapFields, ns.UI, ns.Theme
@@ -111,13 +104,12 @@ local function build()
         },
     })
 
-    -- Form und Größe: the map's cut, its own frame and the rim around it.
+    -- Form und Größe.
     s.area("shape", "Form und Größe")
     s.section("Form", "Breite Formen zeigen oben und unten weniger von der Karte")
     s.row("Form", UI.Choice(f, { { "square", "Quadrat" }, { "rounded", "Abgerundet" }, { "round", "Rund" },
         { "43", "4:3" }, { "169", "16:9" }, { "21", "2:1" }, { "219", "21:9" } }, getter("shape"), setter("shape"), apply))
     s.note("Rund: Kopf- und Fußleiste stehen als eigene Bänder über und unter dem Kreis, Knöpfe und Marken rücken auf den Kreis.")
-    -- Minimap:SetIconScale (Extras.lua); works with and without the own frame.
     s.row("Größe der Kartensymbole", UI.Stepper(f, getter("iconScale"), setter("iconScale"), 0.5, 2, 0.05, pct, apply))
     s.note("Bei 100\194\160% gilt Blizzards Wert aus dem Edit Mode (Minimap, Symbolgröße); jeder andere Wert ist BoroUIs und wird nach dem Edit Mode wieder gesetzt.")
     s.section("Eigener Rahmen", "Größe und Ort unabhängig von Blizzards Edit Mode")
@@ -125,14 +117,14 @@ local function build()
     s.row("Größe", UI.Stepper(f, getter("mapSize"), setter("mapSize"), 120, 480, 10, px, apply))
     s.row("Skalierung", UI.Stepper(f, getter("mapScale"), setter("mapScale"), 0.5, 2, 0.05, pct, apply))
     s.note("Ohne eigenen Rahmen bestimmt Blizzards Edit Mode Größe und Ort der Karte.")
-    -- Paket 3 (ZoneDock.lua): Blizzard's zone map at the card.
+    -- Zone map at the card.
     s.section("Zonenkarte", "Blizzards kleine Zonenkarte an der Minimap, gleich breit und im selben Stil")
     s.row("Zonenkarte an der Minimap andocken", UI.Choice(f, { { "off", "Aus" }, { "below", "Unter der Karte" },
         { "beside", "Neben der Karte" } }, function() return cfg().zoneDock or "off" end, setter("zoneDock"),
         function() if ns.MinimapZoneDock then ns.MinimapZoneDock.Apply() end end))
     s.note("Die Zonenkarte öffnet Blizzard mit der Taste „Zonenkarte“ (Tastaturbelegung, Oberfläche); BoroUI hängt sie dann an und setzt sie beim Abschalten an ihren alten Platz zurück. Im Kampf wartet die Änderung bis nach dem Kampf.")
     s.note("Frei verschieben: Rechtsklick auf den Reiter über der Zonenkarte, „Zonenkarte sperren“ abwählen, dann am Reiter ziehen. BoroUI ändert Blizzards Sperre nicht selbst.")
-    -- The card (redesign 02.12.2026, Look.lua): map and head band on one surface, or the band alone.
+    -- Surface and rim.
     s.section("Fläche und Rand", "Karte und Kopfleiste als eine Fläche, wie Quest-Tracker und Chat")
     s.row("Fläche", UI.Choice(f, { { "card", "Karte" }, { "head", "Nur Kopf" }, { "glass", "Glas" },
         { "none", "Ohne" } }, getter("surface"), setter("surface"), apply))
@@ -142,7 +134,7 @@ local function build()
         getter("borderColor"), setter("borderColor"), apply))
     s.note("Ab 3\194\160px Rand runden sich die Ecken wie beim Quest-Tracker, darunter werden sie eckig.")
 
-    -- Kopfleiste: the band, the zone name and the clock in it.
+    -- Kopfleiste.
     s.area("head", "Kopfleiste")
     s.section("Lage und Stil", "Das Band mit Zone, Uhr und Knöpfen über oder unter der Karte")
     reloadCheck(s, "head", "Kopfleiste zeigen")
@@ -178,7 +170,7 @@ local function build()
     s.row("Schrift", UI.Dropdown(f, 220, fonts, getter("clockFont"), setter("clockFont"), apply, fontPreview))
     s.row("Größe", UI.Stepper(f, getter("clockSize"), setter("clockSize"), 9, 20, 0.5, pt, apply))
 
-    -- Knöpfe: Blizzard's buttons in the band, the mail corner, BoroUI's own button, the tray.
+    -- Knöpfe.
     s.area("buttons", "Knöpfe")
     s.section("Knöpfe in der Kopfleiste", "Welche von Blizzards Knöpfen die Leiste zeigt")
     showCheck(s, "tracking", "Lupe (Verfolgung)")
@@ -191,8 +183,7 @@ local function build()
     s.row("Größe", UI.Stepper(f, getter("headItemScale"), setter("headItemScale"), 0.6, 1.6, 0.05, pct, apply))
     s.section("Post und Handwerk", "Das Symbol für neue Post und Handwerksaufträge")
     s.row("Ecke", UI.Choice(f, CORNERS, getter("indicatorPos"), setter("indicatorPos"), apply))
-    -- Blizzard's expansion button (both clients) and event button (Forever): where the client
-    -- has neither, the card has only its corner setting.
+    -- Expansion and event button.
     s.section("Erweiterung und Ereignis", "Blizzards Knöpfe für die Erweiterungsübersicht und laufende Ereignisse")
     showCheck(s, "landing", "Erweiterungsknopf zeigen")
     showCheck(s, "event", "Ereignisknopf zeigen")
@@ -207,8 +198,7 @@ local function build()
     s.row("Je Reihe", UI.Stepper(f, getter("trayColumns"), setter("trayColumns"), 2, 10, 1,
         function(v) return ("%d"):format(v) end, apply))
     s.row("Größe", UI.Stepper(f, getter("traySize"), setter("traySize"), 20, 44, 2, px, apply))
-    -- Paket 3 (TrayList.lua, TrayOptions.lua): open under the pointer, Blizzard's compartment,
-    -- order and place of each button.
+    -- Addon tray.
     local function trayModes() if ns.MinimapTray and ns.MinimapTray:Ready() then ns.MinimapTray:ApplyModes() end end
     s.check("Bei Maus darüber öffnen", getter("trayHover"), setter("trayHover"))
     s.check("Blizzards Addon-Fach einbeziehen", function() return cfg().trayCompartment ~= false end,
@@ -224,7 +214,7 @@ local function build()
         end)
     s.note("„An der Karte“ lässt einen Knopf, wo sein Addon ihn hinsetzt; „Versteckt“ blendet ihn ganz aus. Die Liste zeigt die Knöpfe, die die Tasche in dieser Sitzung gesehen hat.")
 
-    -- Infofelder: where each field stands, their order, details of single fields.
+    -- Infofelder.
     local F = ns.MinimapFields
     s.area("fields", "Infofelder")
     s.section("Felder", "Kleine Anzeigen in der Kopfleiste oder in einer Fußleiste auf der anderen Seite der Karte; jedes mit Tooltip und Klick")
@@ -246,7 +236,7 @@ local function build()
         { "TOPRIGHT", "Oben rechts" }, { "BOTTOMLEFT", "Unten links" }, { "BOTTOMRIGHT", "Unten rechts" } },
         getter("difficultyPos"), setter("difficultyPos"), apply))
 
-    -- Zoom und Sichtbarkeit: the map's scale and when it steps back.
+    -- Zoom und Sichtbarkeit.
     s.area("zoom", "Zoom und Sichtbarkeit")
     s.section("Zoom und Koordinaten")
     s.row("Maßstab", UI.Stepper(f, getter("mapZoom"), setter("mapZoom"), 0, 5, 1,
@@ -256,14 +246,14 @@ local function build()
     s.row("Automatisch herauszoomen", UI.Stepper(f, getter("autoZoom"), setter("autoZoom"), 0, 60, 5,
         function(v) return v == 0 and L("Aus") or ("%d\194\160s"):format(v) end, apply))
     s.check("Zoomen mit dem Mausrad", getter("wheelZoom"), setter("wheelZoom"), apply)
-    -- Paket 3 (North.lua): Blizzard's turning map and the north mark.
+    -- Turning map and north mark.
     local function north() if ns.MinimapNorth then ns.MinimapNorth.Apply() end end
     s.row("Karte drehen", UI.Choice(f, { { "edit", "Wie im Edit Mode" }, { "on", "Drehen" }, { "off", "Norden oben" } },
         function() return cfg().rotate or "edit" end, setter("rotate"), north))
     s.check("Nordmarke am Rand", function() return cfg().north ~= false end, setter("north"), north)
     s.note("„Drehen“ und „Norden oben“ setzt BoroUI außerhalb des Kampfes und nach jedem Edit Mode wieder; „Wie im Edit Mode“ lässt Blizzards Einstellung gelten. Die Nordmarke wandert mit, solange die Karte sich dreht; in Instanzen nennt das Spiel keine Blickrichtung, dann fehlt sie.")
     s.check("Koordinaten unten auf der Karte", getter("coords"), setter("coords"), apply)
-    -- Paket 3 (Ping.lua): the name of whoever pinged, for a moment on the map.
+    -- Who pinged.
     s.check("Zeigen, wer gepingt hat", getter("pingName"), setter("pingName"), apply)
     s.check("Auch eigene Pings", function() return cfg().pingOwn ~= false end, setter("pingOwn"), apply)
     s.note("Der Name steht kurz unten auf der Karte. In Instanzen kann das Spiel den Namen verbergen; eigene Pings lassen sich nur ausnehmen, wo das Spiel den Pingenden offen nennt.")
@@ -282,8 +272,7 @@ local function build()
     s.row("Einblenden", UI.Choice(f, { { "off", "Immer sichtbar" }, { "all", "Ganze Karte" }, { "bars", "Nur Leisten" } },
         getter("hover"), setter("hover"), situ))
     s.note("Tastenbelegung „Minimap ein/aus“: im Spielmenü unter Optionen, Tastaturbelegung, Addons (BoroUI), oder /boro minimap toggle.")
-    -- Another minimap addon (SexyMap, BasicMinimap, ElvUI's minimap): BoroUI's module stands back
-    -- unless this is on (the gate's "Trotzdem anzeigen" sets it).
+    -- Other minimap addons.
     s.section("Andere Minimap-Addons", "Ist SexyMap, BasicMinimap oder ElvUIs Minimap geladen, lässt BoroUI die Karte in Ruhe")
     reloadCheck(s, "beside", "Trotzdem BoroUIs Minimap verwenden")
 
@@ -294,7 +283,7 @@ function Options:Refresh()
     if page and page.Refresh then page.Refresh() end
 end
 
--- As a page of the settings window (Settings.lua).
+-- As a page of the settings window.
 function Options:Frame()
     if not page then page = build() end
     return page

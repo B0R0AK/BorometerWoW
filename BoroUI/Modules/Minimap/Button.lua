@@ -1,14 +1,10 @@
 local _, ns = ...
 local L = ns.L
 
--- Borometer's own minimap button: left click opens the menu, right click the addon tray, drag
--- moves it (the place is kept relative to the map's centre). Works with or without Borometer's
--- minimap module. With the addon tray on it lives in the tray like every other addon button
--- (wish 30.11.2026); then it is not dragged. The icon carries its own dark plate (Media/icon.tga).
+-- BoroUI's minimap button: left click menu, right click addon tray, drag moves it.
 local Button = {}
 ns.MinimapButton = Button
--- On the map as big as the boxes of the head band (MinimapLook.SlotSize), a little more because
--- the mark is round; in the tray the grid sets its size.
+-- Size: like the head band's boxes on the map; the tray's grid sets it there.
 local function size()
     local L = ns.MinimapLook
     return L and (L.SlotSize() + 4) or 28
@@ -24,7 +20,7 @@ local function place()
     if type(pos) == "table" and pos.x and pos.y then
         button:SetPoint("CENTER", Minimap, "CENTER", pos.x, pos.y)
     else
-        -- Middle of the left edge: never cut by the 4:3 or 16:9 shape.
+        -- Left edge, middle: never cut by a wide shape.
         button:SetPoint("LEFT", Minimap, "LEFT", 6, 0)
     end
 end
@@ -51,7 +47,7 @@ local function build()
     icon:SetAllPoints()
     icon:SetTexture(ICON)
     button.icon = icon  -- the tray crops and frames `icon` like a LibDBIcon button
-    -- Under the pointer the mark lights up: the icon once more, added.
+    -- Highlight: the icon once more, added.
     local lit = button:CreateTexture(nil, "HIGHLIGHT")
     lit:SetAllPoints(icon)
     lit:SetTexture(ICON)
