@@ -16509,7 +16509,7 @@ test("Leatrix Maps only for the symbols: nothing without the click, written when
         assert(not Setup.Available() and select(1, Setup.Apply()) == false, "not loaded: nothing")
         S.loaded.Leatrix_Maps = true
         LeaMapsDB = { Alpha = "On", Beta = "Off", Gamma = "On", Size = 100, ShowPointsOfInterest = "Off",
-            ShowDungeonIcons = "On" }
+            ShowDungeonIcons = "On", ShowFlightPoints = "On", ShowPortals = "Off" }
         local _, n = Setup.Plan()
         assert(n == 5, "two off, three on: " .. n)
         assert(LeaMapsDB.Alpha == "On", "the plan writes nothing")
@@ -16526,8 +16526,10 @@ test("Leatrix Maps only for the symbols: nothing without the click, written when
         assert(LeaMapsDB.ShowPointsOfInterest == "On" and LeaMapsDB.ShowDungeonIcons == "On"
             and LeaMapsDB.ShowZoneCrossings == "On" and LeaMapsDB.ShowUndiscoveredPoi == "On", "the symbols on")
         assert(LeaMapsDB.Size == 100, "numbers untouched")
+        assert(LeaMapsDB.ShowFlightPoints == "On" and LeaMapsDB.ShowPortals == "Off"
+            and LeaMapsDB.ShowSpiritHealers == nil, "travel symbols left as they were")
         local said = capturePrint(Setup.Check)
-        assert(#said == 1 and said[1]:find("only dungeon and raid", 1, true), "held: " .. tostring(said[1]))
+        assert(#said == 1 and said[1]:find("only its map symbols", 1, true), "held: " .. tostring(said[1]))
         assert(BorometerDB.leatrixSetup == nil and #capturePrint(Setup.Check) == 0, "said once")
         -- Did not hold.
         BorometerDB.leatrixSetup = { pending = true }

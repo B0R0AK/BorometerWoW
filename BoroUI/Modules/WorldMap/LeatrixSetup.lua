@@ -18,6 +18,9 @@ ns.MapLeatrixSetup = Setup
 -- All points, entrances, crossings, and also those in areas not yet discovered.
 Setup.KEEP = { ShowPointsOfInterest = true, ShowDungeonIcons = true, ShowZoneCrossings = true,
     ShowUndiscoveredPoi = true }
+-- Left as the player has them (03.12.2026: "dürfen an bleiben"): flight points, boats, zeppelins
+-- and trams, portals, spirit healers.
+Setup.LEAVE = { ShowFlightPoints = true, ShowBoatZeppTram = true, ShowPortals = true, ShowSpiritHealers = true }
 
 local function db()
     local t = rawget(_G, "LeaMapsDB")
@@ -33,7 +36,7 @@ function Setup.Plan()
     local t, plan, n = db(), {}, 0
     if not t then return plan, 0 end
     for key, v in pairs(t) do
-        if type(key) == "string" and v == "On" and not Setup.KEEP[key] then
+        if type(key) == "string" and v == "On" and not Setup.KEEP[key] and not Setup.LEAVE[key] then
             plan[key] = "Off"
             n = n + 1
         end
@@ -80,7 +83,7 @@ function Setup.Check()
     if not Setup.Available() then return end
     local _, left = Setup.Plan()
     if left == 0 then
-        P(L("Leatrix Maps zeigt jetzt nur noch Dungeon- und Raideingänge und Gebietsdurchgänge."))
+        P(L("Leatrix Maps zeigt jetzt nur noch seine Kartensymbole."))
     else
         P(L("Leatrix Maps hat die Umstellung nicht übernommen (%d Schalter offen). Bitte dort selbst abschalten: /ltm")
             :format(left))
