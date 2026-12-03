@@ -352,7 +352,21 @@ function M:Apply()
     refresh()
 end
 
-local function soon() C_Timer.After(0, refresh) end
+-- One frame after a signal the canvas usually has its size and the map its ID. Not always (test in
+-- the game 03.12.2026: on first opening the marks were missing until the map was changed), so the
+-- same map is drawn again twice a little later, only while the map is open. The newest signal wins.
+local LATER = { 0.2, 0.6 }
+local turn = 0
+local function soon()
+    turn = turn + 1
+    local mine = turn
+    C_Timer.After(0, function() if mine == turn then refresh() end end)
+    for _, t in ipairs(LATER) do
+        C_Timer.After(t, function()
+            if mine == turn and WorldMapFrame and WorldMapFrame:IsShown() then refresh() end
+        end)
+    end
+end
 
 function M:OnEnable()
     if EventRegistry and EventRegistry.RegisterCallback then
