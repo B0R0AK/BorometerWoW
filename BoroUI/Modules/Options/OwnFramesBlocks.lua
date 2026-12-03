@@ -184,6 +184,9 @@ function B.General(s, f)
 
     s.section("Design", "Gilt für alle Fenster; der Raid hat ein Design je Stufe")
     s.custom(UI.ChoiceTiles(f, s.inner, 4, B.DESIGNS, og("style"), os_("style"), apply), 120)
+    s.check("Flügel am Porträt bei Elite, Selten und Boss", function() return ns.Config:Get("ownframes").crest ~= false end, os_("crest"), apply)
+    s.check("Ruhe-Glühen am eigenen Porträt", function() return ns.Config:Get("ownframes").restGlow ~= false end, os_("restGlow"), apply)
+    s.note("Flügel und Glühen gibt es in den Designs „Schmiede“ und „Rund“.")
     s.row("Lebenstext", UI.Choice(f, { { "percent", "Prozent" }, { "value", "Zahl" }, { "both", "Beides" },
         { "none", "Aus" } }, og("text"), os_("text"), apply))
     s.note("Der Lebenstext gilt für alle Fenster, die unter „Größe, Texte und Farben“ „Wie alle“ haben.")

@@ -57,7 +57,7 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     -- Party style: list | tiles, direction, tiles per line.
     partyStyle = "list", partyDir = "horizontal", partyPerRow = 5,
     -- Heal prediction.
-    healPrediction = true,
+    healPrediction = true, crest = true, restGlow = true,
     -- Threat edge in Blizzard's threat colours.
     threat = true,
     -- Threat edge on enemy frames (the player's threat); off by default.

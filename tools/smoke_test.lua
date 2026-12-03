@@ -8832,6 +8832,61 @@ test("unit frames: design forge, Blizzard's build with BoroUI's own plate, ring 
     assert(not f.roundParts.on and not r.on, "back")
 end)
 
+test("unit frames: crests, forged wings by classification and the rest halo", function()
+    local OF = ns.OwnFramesModule
+    local K = OF.Crest
+    local c = ns.Config:Get("ownframes")
+    local style = c.style
+    local f, t = BorometerUnit_player, BorometerUnit_target
+    local oldC, oldB, oldR = UnitClassification, rawget(_G, "UnitIsBossMob"), rawget(_G, "IsResting")
+    local cl, boss, rest = "elite", false, false
+    UnitClassification = function() return cl end
+    UnitIsBossMob = function() return boss end
+    IsResting = function() return rest end
+    c.style = "forge"
+    OF:Apply()
+    local k, g = t.crest, OF.Geometry("target")
+    assert(k and k.wing.shown and k.wing.texture == K.WINGS.elite and not k.heat.shown, "elite: steel wing, no heat")
+    assert(k.wing.w == (g.portraitSize + 6) * 2 and k.wing.points[1][2] == t.portrait, "twice the ring, on the portrait")
+    assert(k.wing.texCoord[1] == 1 and f.crest.wing.texCoord[1] == 0, "mirrored with the target's portrait")
+    assert(not f.crest.wing.shown and not BorometerUnit_tot.crest, "no wing on the player, nothing on small frames")
+    cl = "rare"
+    K.Update(t)
+    assert(k.wing.texture == K.WINGS.rare, "rare: hollow wing")
+    boss = true
+    K.Update(t)
+    assert(k.wing.texture == K.WINGS.boss and k.heat.shown, "boss: large wing with heat")
+    boss, cl = false, S.secret("c", "string")
+    K.Update(t)
+    assert(not k.wing.shown and not k.heat.shown, "secret classification: no wing")
+    cl = "normal"
+    K.Update(t)
+    assert(not k.wing.shown, "normal: none")
+    cl = "elite"
+    c.crest = false
+    K.Update(t)
+    assert(not k.wing.shown, "setting off")
+    c.crest = true
+    -- Rest: only the player, follows the event.
+    assert(not f.crest.rest.shown, "awake")
+    rest = true
+    S.fire("PLAYER_UPDATE_RESTING")
+    assert(f.crest.rest.shown and not k.rest.shown, "resting: halo on the player only")
+    c.restGlow = false
+    K.Update(f)
+    assert(not f.crest.rest.shown, "setting off")
+    c.restGlow = true
+    c.style = "round"
+    OF:Apply()
+    assert(k.wing.shown and f.crest.rest.shown, "round carries them too")
+    c.style = "flat"
+    OF:Apply()
+    assert(not k.wing.shown and not f.crest.rest.shown, "other designs: none")
+    c.style = style
+    UnitClassification, UnitIsBossMob, IsResting = oldC, oldB, oldR
+    OF:Apply()
+end)
+
 test("unit frames phase B: designs round and Blizzard, switched there and back without a reload", function()
     local OF = ns.OwnFramesModule
     local c = ns.Config:Get("ownframes")
@@ -12824,7 +12879,7 @@ test("elements: a unit event reaches only the elements that asked for it", funct
     local got = {}
     for i, d in ipairs(order) do got[i] = d.name end
     assert(table.concat(got, ",") == "name,level,color,portrait,health,power,auraRow,threat,icons,texts,bars,tint,"
-        .. "auraElements,private,dispel,status,style,state", table.concat(got, ","))
+        .. "auraElements,private,dispel,status,style,crest,state", table.concat(got, ","))
 
     local t = BorometerUnit_target
     local before, wasShown = S.unitExists, t.shown
