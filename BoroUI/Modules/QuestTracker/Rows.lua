@@ -293,7 +293,7 @@ function R.Quest(r, q, o, ctx)
     local tagFile = tag and R.TAG_ICON[tag]
     local tagX = tagFile and x or nil
     if tagFile then x = x + tSize + 3 + 4 end
-    local itemW = ctx.item and (R.ITEM + 6) or 0
+    local itemW = 0  -- the item button stands outside the tracker (Items.lua)
     local right = pad + itemW + (folded and 14 or 0)
     local note = q.note
     if note then

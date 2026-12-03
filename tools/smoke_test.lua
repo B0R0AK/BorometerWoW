@@ -5642,7 +5642,7 @@ test("quest tracker items: scaled with the tracker, cooldown follows BAG_UPDATE_
     assert(b.scale == 2, "button scaled like the tracker")
     local p, r2 = b.points[1], R.rows[2]
     assert(p[1] == "TOPRIGHT" and p[2] == UIParent and p[3] == "BOTTOMLEFT", "absolute at UIParent")
-    assert(p[4] == 800 - R.PAD, "right edge inside the card")
+    assert(p[4] == 800 - f:GetWidth() - I.GAP and b.side == "left", "outside, left of the tracker: " .. tostring(p[4]))
     local rowY = r2.points[1][5]
     assert(p[5] <= 600 + rowY and p[5] > 600 + rowY - 20, "beside the title of its quest")
     f.effScale = 1

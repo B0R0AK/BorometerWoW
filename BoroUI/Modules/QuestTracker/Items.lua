@@ -7,7 +7,8 @@ ns.QuestTrackerItems = I
 local Theme = ns.Theme
 local C = Theme.color
 
-I.SIZE = 22
+I.SIZE = 30
+I.GAP = 6     -- between the tracker's edge and the button
 I.LIFT = 30   -- levels above the tracker frame; its rows sit a few levels in
 I.list = {}
 local list = I.list
@@ -33,7 +34,15 @@ local function button(i)
         b.icon:SetPoint("TOPLEFT", 1, -1)
         b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
         b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        Theme:Plate(b, { radius = Theme.radius.control, fill = C.pitch, ring = C.hairStrong, keepRing = true, inset = -1 })
+        Theme:Plate(b, { radius = Theme.radius.control, fill = C.pitch, ring = C.amber, keepRing = true, inset = -1,
+            shadow = "soft" })
+        -- Under the pointer: the gold wash, like every button.
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetTexture(Theme.bar)
+        hl:SetAllPoints(b.icon)
+        local w = C.pickWash
+        hl:SetVertexColor(w[1], w[2], w[3], w[4] or 0.18)
+        hl:SetBlendMode("ADD")
         b.cooldown = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
         b.cooldown:SetAllPoints(b.icon)
         b:SetScript("OnEnter", enter)
@@ -73,8 +82,9 @@ function I.Cooldowns()
     end
 end
 
--- Places button n beside the title of quest q (out of combat only); x, y in the tracker's units.
-function I.Place(n, frame, q, link, icon, x, y, alpha)
+-- Places button n outside the tracker, level with the title of quest q (out of combat only); y in
+-- the tracker's units. Left of the tracker, or right of it where the screen's edge leaves no room.
+function I.Place(n, frame, q, link, icon, _, y, alpha)
     local b = button(n)
     b.link, b.logIndex, b.questID = link, q.index, q.id
     -- "item:<id>" is the form the secure template knows for sure; a whole link would be read as a name.
@@ -85,13 +95,20 @@ function I.Place(n, frame, q, link, icon, x, y, alpha)
     b:SetFrameLevel((frame:GetFrameLevel() or 1) + I.LIFT)
     b.icon:SetTexture(icon)
     b:ClearAllPoints()
-    local right, top = frame:GetRight(), frame:GetTop()
-    if not (right and top) then
+    local left, right, top = frame:GetLeft(), frame:GetRight(), frame:GetTop()
+    if right and not left then left = right - (frame:GetWidth() or 0) end
+    if not (left and right and top) then
         b:Hide()
         return false
     end
     b:SetScale(I.Scale(frame))
-    b:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", right + x, top + y)
+    if left - I.GAP - I.SIZE >= 0 then
+        b:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", left - I.GAP, top + y)
+        b.side = "left"
+    else
+        b:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", right + I.GAP, top + y)
+        b.side = "right"
+    end
     b:SetAlpha(alpha)
     b:Show()
     I.Cooldown(b)

@@ -163,7 +163,7 @@ local function drawSection(si, sec)
             r:SetPoint("RIGHT", content, "RIGHT", -2, 0)
             r:SetHeight(h)
             if link then
-                local iy = y + r.titleTop - math.max(0, math.floor((r.titleLine - Items.SIZE) / 2))
+                local iy = y + r.titleTop  -- the button's top at the top of the title line
                 if Items.Place(st.ni + 1, frame, q, link, icon, -Rows.PAD, iy, combatAlpha()) then st.ni = st.ni + 1 end
             end
             -- Quests are further apart than objectives.
