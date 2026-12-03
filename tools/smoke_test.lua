@@ -8832,7 +8832,7 @@ test("unit frames: design forge, Blizzard's build with BoroUI's own plate, ring 
     assert(not f.roundParts.on and not r.on, "back")
 end)
 
-test("unit frames: crests, forged wings by classification and the rest halo", function()
+test("unit frames: marks on the portrait ring by classification, the rest halo", function()
     local OF = ns.OwnFramesModule
     local K = OF.Crest
     local c = ns.Config:Get("ownframes")
@@ -8846,42 +8846,42 @@ test("unit frames: crests, forged wings by classification and the rest halo", fu
     c.style = "forge"
     OF:Apply()
     local k, g = t.crest, OF.Geometry("target")
-    assert(k and k.wing.shown and k.wing.texture == K.WINGS.elite and not k.heat.shown, "elite: steel wing, no heat")
-    assert(k.wing.w == (g.portraitSize + 6) * 2.5 and k.wing.points[1][2] == t.portrait, "two and a half rings wide, on the portrait")
-    assert(k.wing.texCoord[1] == 1 and f.crest.wing.texCoord[1] == 0, "mirrored with the target's portrait")
-    assert(not f.crest.wing.shown and not BorometerUnit_tot.crest, "no wing on the player, nothing on small frames")
+    assert(k and k.outer.shown and k.inlay.shown and not k.star.shown and not k.halo.shown, "elite: a second ring")
+    assert(k.outer.w == g.portraitSize + K.RING * 2 and k.outer.points[1][2] == t.portrait, "around the portrait ring")
+    assert(not f.crest.outer.shown and not BorometerUnit_tot.crest, "nothing on the player, nothing on small frames")
     cl = "rare"
     K.Update(t)
-    assert(k.wing.texture == K.WINGS.rare, "rare: hollow wing")
+    assert(not k.outer.shown and k.star.shown and k.starBack.shown, "rare: the star alone")
+    assert(k.star.points[1][4] > 0 and f.crest.star.points[1][4] < 0, "star on the outer side, mirrored with the portrait")
+    cl = "rareelite"
+    K.Update(t)
+    assert(k.outer.shown and k.star.shown, "rare elite: ring and star")
     boss = true
     K.Update(t)
-    assert(k.wing.texture == K.WINGS.boss and k.heat.shown, "boss: large wing with heat")
+    assert(k.outer.shown and not k.star.shown and k.halo.shown and k.haloMode == "boss", "boss: ring and a steady glow")
     boss, cl = false, S.secret("c", "string")
     K.Update(t)
-    assert(not k.wing.shown and not k.heat.shown, "secret classification: no wing")
-    cl = "normal"
-    K.Update(t)
-    assert(not k.wing.shown, "normal: none")
+    assert(not k.outer.shown and not k.halo.shown, "secret classification: no mark")
     cl = "elite"
     c.crest = false
     K.Update(t)
-    assert(not k.wing.shown, "setting off")
+    assert(not k.outer.shown, "setting off")
     c.crest = true
     -- Rest: only the player, follows the event.
-    assert(not f.crest.rest.shown, "awake")
+    assert(not f.crest.halo.shown, "awake")
     rest = true
     S.fire("PLAYER_UPDATE_RESTING")
-    assert(f.crest.rest.shown and not k.rest.shown, "resting: halo on the player only")
+    assert(f.crest.halo.shown and f.crest.haloMode == "rest" and not k.halo.shown, "resting: halo on the player only")
     c.restGlow = false
     K.Update(f)
-    assert(not f.crest.rest.shown, "setting off")
+    assert(not f.crest.halo.shown, "setting off")
     c.restGlow = true
     c.style = "round"
     OF:Apply()
-    assert(k.wing.shown and f.crest.rest.shown, "round carries them too")
+    assert(k.outer.shown and f.crest.halo.shown, "round carries them too")
     c.style = "flat"
     OF:Apply()
-    assert(not k.wing.shown and not f.crest.rest.shown, "other designs: none")
+    assert(not k.outer.shown and not f.crest.halo.shown, "other designs: none")
     c.style = style
     UnitClassification, UnitIsBossMob, IsResting = oldC, oldB, oldR
     OF:Apply()
