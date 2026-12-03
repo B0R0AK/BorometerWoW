@@ -76,45 +76,6 @@ local function notesList(s, f)
 end
 if ns.MapNotes then ns.MapNotes.OnChange(function() if P.onNotes then P.onNotes() end end) end
 
--- How many points BoroUI has learned (Modules/WorldMap/Learn.lua): the numbers in gold, the rest
--- quiet; beside it the button that forgets them all, with a second click (DesignKit.Confirm).
-local function learnedLine(s, f)
-    local UI, Theme, Learn = ns.UI, ns.Theme, ns.MapLearn
-    local C = Theme.color
-    local box = CreateFrame("Frame", nil, f)
-    box:SetSize(s.inner, 26)
-    local num = Theme:Text(box, nil, C.gold, "headline")
-    num:SetPoint("LEFT", 0, 0)
-    local text = Theme:Text(box, nil, C.dim, "label")
-    text:SetPoint("LEFT", num, "RIGHT", 6, 0)
-    local maps = Theme:Text(box, nil, C.gold, "headline")
-    maps:SetPoint("LEFT", text, "RIGHT", 6, 0)
-    local text2 = Theme:Text(box, nil, C.dim, "label")
-    text2:SetPoint("LEFT", maps, "RIGHT", 6, 0)
-    local clear
-    clear = UI.Button(box, "Gelernte Punkte löschen", 200, function()
-        if clear.confirm.Click() then return end
-        clear.confirm.Arm(ns.L("Wirklich alle löschen?"), function()
-            Learn.Clear()
-            local m = ns:GetModule("MapExtras")
-            if m and m.Apply then m:Apply() end
-        end)
-    end)
-    clear:SetPoint("RIGHT", 0, 0)
-    clear.confirm = ns.DesignKit.Confirm(clear, "Gelernte Punkte löschen", 6)
-    function box:Refresh()
-        local points, n = Learn.Counts()
-        num:SetText(points)
-        text:SetText(ns.L(points == 1 and "Punkt auf" or "Punkte auf"))
-        maps:SetText(n)
-        text2:SetText(ns.L(n == 1 and "Karte gelernt" or "Karten gelernt"))
-        if clear.SetEnabled and not clear.armed then clear:SetEnabled(points > 0) end
-    end
-    box.clear, box.num, box.maps = clear, num, maps
-    return box
-end
-if ns.MapLearn then ns.MapLearn.OnChange(function() if P.learned then P.learned:Refresh() end end) end
-
 function P.Build()
     local Head = ns.PageHead
     local s, f = Head.Sheet({
@@ -159,35 +120,11 @@ function P.Build()
             word("raid"), word("crossing")))
     end
     s.watch(leaNote)
-    s.check("Symbole von Leatrix Maps im BoroUI-Stil zeigen", cfgGet("leatrixLook"), cfgSet("leatrixLook"), mapx)
-    -- Leatrix Maps only for the symbols (Modules/WorldMap/LeatrixSetup.lua), with a second click.
-    do
-        local Setup, UI = ns.MapLeatrixSetup, ns.UI
-        local box = CreateFrame("Frame", nil, f)
-        box:SetSize(s.inner, 26)
-        local only
-        only = UI.Button(box, "Leatrix Maps nur für Kartensymbole", 340, function()
-            if only.confirm.Click() then return end
-            only.confirm.Arm(ns.L("Umstellen und neu laden?"), function()
-                local ok, why = Setup.Apply()
-                if not ok and why == "combat" then ns.Debug.Print(ns.L("Im Kampf nicht möglich.")) end
-            end)
-        end)
-        only:SetPoint("LEFT", 0, 0)
-        only.confirm = ns.DesignKit.Confirm(only, "Leatrix Maps nur für Kartensymbole", 6)
-        function box:Refresh()
-            if only.SetEnabled and not only.armed then only:SetEnabled(Setup.Available()) end
-        end
-        box.only = only
-        P.leatrixOnly = box
-        s.custom(box, 26)
-        s.watch(box)
-    end
-    s.note("Der Knopf schaltet in Leatrix Maps alles ab außer den Kartensymbolen und lädt die Oberfläche neu: "
-        .. "Dungeon- und Raideingänge und Gebietsdurchgänge gehen an, Flugpunkte, Schiffe, Portale und Geistheiler "
-        .. "bleiben, wie du sie eingestellt hast. Karte, Koordinaten, Zoom und Fenster macht dann BoroUI. "
-        .. "BoroUI schreibt dafür einmal in die gespeicherten Einstellungen von Leatrix Maps, nur nach diesem Klick; "
-        .. "dort lässt sich alles wieder einschalten (/ltm). Leatrix Maps muss dafür installiert bleiben.")
+    s.check("Flugpunkte, Schiffe, Zeppeline und Portale zeigen", cfgGet("travel"), cfgSet("travel"), mapx)
+    s.check("Geistheiler zeigen", cfgGet("spirits"), cfgSet("spirits"), mapx)
+    s.note("Eingänge, Gebietsdurchgänge, Flugpunkte, Reiseverbindungen und Geistheiler der alten Welt bringt BoroUI "
+        .. "selbst mit, mit eigenen Symbolen. Klick auf einen Durchgang, ein Schiff oder ein Portal öffnet das Ziel "
+        .. "auf der Karte. Flugpunkte und Verbindungen der anderen Fraktion bleiben weg.")
 
     -- Own points (Modules/WorldMap/Points.lua): what the game does not know, collected in the game.
     s.section("Eigene Punkte", "Eingänge und Übergänge, die du selbst an deinem Standort setzt")
@@ -196,18 +133,6 @@ function P.Build()
         .. "wo du stehst. Ein Übergang führt in das Gebiet seines Namens: Klick öffnet es auf der Karte, Rechtsklick "
         .. "das Menü. /boro note export schreibt alle Notizen und Punkte als Textzeilen in den Chat (/boro copy macht "
         .. "sie markierbar). Die Punkte stehen in der Liste unter „Notizen“ und folgen den Schaltern oben.")
-
-    -- Learned points (Modules/WorldMap/Learn.lua, Learned.lua): what the map addon shows, kept on
-    -- this computer in the player's own saved variables.
-    s.section("Gelernte Punkte", "Eingänge und Durchgänge von der Karte, auf diesem Rechner gemerkt")
-    s.check("Punkte lernen, solange Leatrix Maps geladen ist", cfgGet("learn"), cfgSet("learn"), mapx)
-    P.learned = learnedLine(s, f)
-    s.custom(P.learned, 26)
-    s.note("So geht es: Solange Leatrix Maps aktiv ist, öffne die Kontinent- und Zonenkarten einmal selbst. BoroUI "
-        .. "merkt sich auf jeder geöffneten Karte die angezeigten Dungeon- und Raideingänge und Gebietsdurchgänge, "
-        .. "nur auf diesem Rechner und für das ganze Konto. Danach kannst du Leatrix Maps abschalten; BoroUI zeigt "
-        .. "die Punkte mit eigenen Symbolen weiter, nach den Schaltern oben. Klick auf einen Durchgang öffnet das "
-        .. "Gebiet, in das er führt. Wo Durchgänge gelernt sind, entfallen BoroUIs Schilder an der Grenze.")
 
     -- Paket 1 (02.12.2026): coordinates (Modules/WorldMap/Coords.lua).
     s.section("Koordinaten", "Wo du stehst und worauf die Maus zeigt, als leise Zeile unten an der Karte")

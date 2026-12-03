@@ -16311,372 +16311,113 @@ test("own points: /boro note dungeon|raid|pass at the player's place, drawn by k
     if not ok then error(err, 0) end
 end)
 
--- Learned points (Learn.lua, Learned.lua): stand-in pins of the map addon with INVENTED values only
--- (no data of any other addon in this repo).
-test("learned points: read from the map addon's pins, kept without doubles, drawn by BoroUI without it", function()
-    local MX, D, o = ns:GetModule("MapExtras"), ns.MapData, ns.Config:Get("worldmap")
-    local Learn, LP = ns.MapLearn, ns.MapLearned
-    local oldMap, oldEJ, oldLea, oldDB = C_Map, C_EncounterJournal, rawget(_G, "LeaMapsDB"), BorometerDB.mapLearned
-    BorometerDB.mapLearned = nil
+-- Known places (Places.lua): the test swaps the table for INVENTED rows.
+test("known places: own marks per kind, switches, faction, click opens the destination, Leatrix' kinds left out", function()
+    local MX, o, PL = ns:GetModule("MapExtras"), ns.Config:Get("worldmap"), ns.MapPlaces
+    local oldData, oldEJ, oldLea, oldFac = PL.DATA, C_EncounterJournal, rawget(_G, "LeaMapsDB"), UnitFactionGroup
     local asked = {}
-    local pinWrites = 0
-    local function pin(fields)
-        return setmetatable(fields, { __newindex = function() pinWrites = pinWrites + 1 end })
-    end
-    local tex = { GetAtlas = function() return "Dungeon" end }
-    local pins = {
-        LeaMapsGlobalPinTemplate = {
-            pin({ normalizedX = 0.62, normalizedY = 0.33, pinType = "Dungeon", name = "Probehoehle" }),
-            pin({ normalizedX = 0.21, normalizedY = 0.81, info = { Type = "Raid", title = "Testfeste" } }),
-            pin({ normalizedX = 0.97, normalizedY = 0.52, pinType = "Arrow", name = "East", mapLinkID = 2 }),
-            pin({ normalizedX = 0.5, normalizedY = 0.5, pinType = "FlightPoint", name = "Rastplatz" }),
-            pin({ normalizedX = 0.3, normalizedY = 0.3, pinType = "Dungeon", name = "Im Einschub", insetIndex = 1 }),
-        },
-        LeaMapsExtraPinTemplate = { pin({ normalizedX = 0.1, normalizedY = 0.12, Texture = tex, name = "Zweithoehle" }) },
-        QuestPinTemplate = { pin({ normalizedX = 0.7, normalizedY = 0.7, pinType = "Dungeon", name = "Fremd" }) },
-    }
-    local enumerated = 0
+    local dg = { "d", 62, 33, "Probehoehle", 10, 20 }
+    local rd = { "r", 21, 81, "Testfeste", 60, 60 }
+    local bo = { "b", 40, 40, "Doppelort", 50, 60, "Eins, Zwei" }
+    local cr = { "c", 97, 52, "Ostland", 2, -math.pi / 2 }
+    local fa = { "f", 50, 50, "Rastplatz", "A" }
+    local fh = { "f", 55, 55, "Gegenlager", "H" }
+    local bt = { "t", 10, 90, "Boat to Nirgendwo", "N", 2 }
+    local po = { "p", 12, 12, "Portal to Nirgendwo", "A", 2 }
+    local sp = { "s", 30, 30 }
     local ok, err = pcall(function()
+        assert(next(oldData) ~= nil, "the addon brings places")
+        for id, rows in pairs(oldData) do
+            assert(type(id) == "number" and #rows > 0, "a map with rows")
+            for _, r in ipairs(rows) do
+                assert(PL.KINDS[r[1]] and type(r[2]) == "number" and type(r[3]) == "number"
+                    and r[2] >= 0 and r[2] <= 100 and r[3] >= 0 and r[3] <= 100, "kind and place of every row")
+            end
+        end
         withWorldMap(function(fx)
             entranceStubs(asked)
-            C_EncounterJournal = { GetDungeonEntrancesForMap = function() return {} end }   -- like Forever
-            local rect = C_Map.GetMapRectOnMap
-            C_Map.GetMapRectOnMap = function(id, parent)
-                if id == 2 then return 0.6, 0.8, 0.45, 0.55 end
-                return rect(id, parent)
-            end
-            D.Forget()
-            local mw, store = bzW(fx.map), bzBack[fx.map].store
-            local oldEnum = mw.EnumeratePinsByTemplate
-            store.pinPools = { LeaMapsGlobalPinTemplate = {}, LeaMapsExtraPinTemplate = {}, QuestPinTemplate = {} }
-            mw.EnumeratePinsByTemplate = function(_, tpl)
-                if tostring(tpl):find("^LeaMaps") then enumerated = enumerated + 1 end
-                local set = {}
-                for _, p in ipairs(pins[tpl] or {}) do set[p] = true end
-                return next, set, nil
-            end
-            assert(o.learn == true, "learning is on by default")
-            local function list() return Learn.List(1) end
-            local function find(kind)
-                for _, p in ipairs(list()) do if p.kind == kind then return p end end
-            end
-
-            -- The map addon loaded, its switches unknown: it shows every kind; BoroUI learns, draws none.
-            S.loaded.Leatrix_Maps = true
-            LeaMapsDB = nil
-            MX.Refresh()
-            settle()
-            assert(#list() == 4, "dungeon, raid, crossing, texture-only dungeon: " .. #list())
-            local dg, rd, cr = find("dungeon"), find("raid"), find("crossing")
-            assert(dg.name == "Probehoehle" and near4(dg.x, 0.62) and near4(dg.y, 0.33), "dungeon with name and place")
-            assert(rd.name == "Testfeste", "raid from the pin's info table")
-            assert(cr.target == 2 and cr.name == "East" and math.abs(cr.dir) < 0.2, "crossing to East, pointing east")
-            for _, p in ipairs(list()) do
-                assert(p.name ~= "Rastplatz" and p.name ~= "Fremd" and p.name ~= "Im Einschub",
-                    "no travel point, no other template, no inset")
-            end
-            assert(BorometerDB.mapLearned.v == Learn.VERSION, "version field")
-            for _, p in ipairs(list()) do assert(not LP.Button(p), "the addon shows them: no double") end
-            -- No doubles: again, and a point that moved a little is the same point.
-            rawset(pins.LeaMapsGlobalPinTemplate[1], "normalizedX", 0.625)
-            MX.Refresh()
-            settle()
-            assert(#list() == 4 and near4(find("dungeon").x, 0.625), "updated, not doubled")
-
-            -- Without the addon: BoroUI draws the learned points with its own symbols, learns nothing.
+            C_EncounterJournal = { GetDungeonEntrancesForMap = function() return {} end }
+            UnitFactionGroup = function() return "Alliance" end
+            ns.MapData.Forget()
+            PL.DATA = { [1] = { dg, rd, bo, cr, fa, fh, bt, po, sp } }
             S.loaded.Leatrix_Maps = nil
-            local extra = pin({ normalizedX = 0.4, normalizedY = 0.9, pinType = "Raid", name = "Spaeter" })
-            table.insert(pins.LeaMapsGlobalPinTemplate, extra)
-            enumerated = 0
+            assert(o.travel == true and o.spirits == true, "on by default")
             MX.Refresh()
             settle()
-            assert(#list() == 4 and enumerated == 0, "not loaded: nothing read, nothing learned")
             local layer = MX.Layer(fx.canvas)
-            local b = LP.Button(cr)
-            assert(b and b.shown and b.parent == layer.clip, "crossing on BoroUI's overlay")
-            assert(b.armA.shown and b.armB.shown and not b.icon.shown, "a drawn chevron")
-            local d = LP.Button(dg)
-            assert(d and d.shown and d.icon.atlas == "Dungeon" and d.icon.shown, "dungeon symbol")
-            assert(LP.Button(rd).icon.atlas == "Raid", "raid symbol")
-            assert(b.points[1][2].parent == layer.mirror, "on its anchor in BoroUI's mirror")
-            assert(not signShown(), "learned crossings replace the border signs")
-            -- Click on the crossing: the client opens the zone.
-            b.scripts.OnClick(b, "LeftButton")
+            local d = PL.Button(dg)
+            assert(d and d.shown and d.parent == layer.clip and d.icon.atlas == "Dungeon" and d.icon.shown, "dungeon mark")
+            assert(d.label.shown and d.label.text == "Probehoehle", "name under the entrance")
+            assert(PL.Button(rd).icon.atlas == "Raid" and PL.Button(bo).icon.atlas == "Raid", "raid and double place")
+            local c = PL.Button(cr)
+            assert(c.strokes[1].shown and c.strokes[2].shown and not c.icon.shown and not c.strokes[3].shown, "chevron")
+            assert(PL.Button(fa).icon.atlas == "TaxiNode_Neutral" and not PL.Button(fh), "own faction's flight point only")
+            local b = PL.Button(bt)
+            assert(b.strokes[1].shown and b.strokes[3].shown and not b.strokes[4].shown, "boat: hull and sail")
+            assert(PL.Button(po).strokes[4].shown, "portal: diamond")
+            local s = PL.Button(sp)
+            assert(s.strokes[2].shown and not s.strokes[3].shown and s.w == 12, "spirit healer: small cross")
+            assert(not signShown(), "known crossings replace the border signs")
+            -- Click: crossing and boat open their destination, not in combat; a dungeon opens nothing.
+            c.scripts.OnClick(c, "LeftButton")
             assert(asked[#asked] == 2 and fx.setMapID == 0, "zone opened through the client")
-            S.inCombat = true
             local n = #asked
+            d.scripts.OnClick(d, "LeftButton")
+            S.inCombat = true
             b.scripts.OnClick(b, "LeftButton")
             S.inCombat = false
-            assert(#asked == n, "in combat: nothing")
-            -- The tooltip names point and kind.
+            assert(#asked == n, "dungeon: nothing; in combat: nothing")
+            -- Tooltip: name, kind, what is inside, levels.
             local lines = {}
             local oldAdd = GameTooltip.AddLine
             GameTooltip.AddLine = function(_, t2) lines[#lines + 1] = t2 end
-            d.scripts.OnEnter(d)
+            local m = PL.Button(bo)
+            m.scripts.OnEnter(m)
             GameTooltip.AddLine = oldAdd
-            assert(lines[1] == ns.L("Dungeoneingang"), "kind in the tooltip")
-            -- Switches per kind.
-            o.raids = false
+            assert(lines[1] == ns.L("Dungeons und Raids") and lines[2] == "Eins, Zwei" and lines[3] == "Level 50 to 60",
+                "tooltip: " .. table.concat(lines, " / "))
+            -- Switches.
+            o.travel, o.spirits, o.raids = false, false, false
             MX:Apply()
-            assert(not LP.Button(rd) and LP.Button(dg).shown, "raids off")
-            o.raids, o.neighbors = true, false
+            assert(not PL.Button(fa) and not PL.Button(bt) and not PL.Button(po) and not PL.Button(sp), "travel and spirits off")
+            assert(not PL.Button(rd) and PL.Button(dg) and PL.Button(bo), "raids off, the double place stays for its dungeons")
+            o.travel, o.spirits, o.raids, o.neighbors = true, true, true, false
             MX:Apply()
-            assert(not LP.Button(cr) and LP.Button(rd).shown, "crossings off")
+            assert(not PL.Button(cr) and PL.Button(sp), "crossings off")
             o.neighbors = true
-
-            -- The addon loaded and showing crossings only: BoroUI draws the entrances, not the crossings.
+            -- Leatrix Maps loaded and showing crossings and spirit healers itself.
             S.loaded.Leatrix_Maps = true
-            LeaMapsDB = { ShowZoneCrossings = "On", ShowDungeonIcons = "Off", ShowPointsOfInterest = "On" }
+            LeaMapsDB = { ShowPointsOfInterest = "On", ShowZoneCrossings = "On", ShowSpiritHealers = "On",
+                ShowDungeonIcons = "Off", ShowFlightPoints = "Off", ShowBoatZeppTram = "Off", ShowPortals = "Off" }
             MX:Apply()
             settle()
-            assert(not LP.Button(cr) and LP.Button(dg) and LP.Button(dg).shown, "no double of the crossing")
-            assert(#list() == 5, "the later raid learned while loaded")
-            o.withLeatrix = true
-            MX:Apply()
-            settle()
-            assert(LP.Button(cr) and LP.Button(cr).shown, "the page's switch draws anyway")
-            o.withLeatrix = false
-            -- The switch off: nothing learned.
-            o.learn = false
-            table.insert(pins.LeaMapsGlobalPinTemplate, pin({ normalizedX = 0.8, normalizedY = 0.2, pinType = "Dungeon" }))
-            MX:Apply()
-            settle()
-            assert(#list() == 5, "learning off: nothing new")
-            o.learn = true
-            assert(LeaMapsDB.ShowZoneCrossings == "On" and LeaMapsDB.ShowDungeonIcons == "Off", "its switches unchanged")
-            local keys = 0
-            for _ in pairs(LeaMapsDB) do keys = keys + 1 end
-            assert(keys == 3, "nothing written into its table")
-            -- /boro map names what was found.
+            assert(not PL.Button(cr) and not PL.Button(sp) and PL.Button(dg) and PL.Button(fa), "no doubles of its kinds")
+            S.loaded.Leatrix_Maps = nil
+            -- /boro map counts them.
             local said = capturePrint(function() SlashCmdList.BOROMETER("map") end)
             local hit
-            for _, line in ipairs(said) do if line:find("Learned points", 1, true) then hit = line end end
-            assert(hit, "learned points in /boro map")
-            S.loaded.Leatrix_Maps = nil
-
-            -- Closed map: nothing read, nothing drawn.
+            for _, line in ipairs(said) do if line:find("Known places on this map: 9", 1, true) then hit = line end end
+            assert(hit, "known places in /boro map")
+            -- Closed map: nothing drawn.
             bzW(fx.map).shown = false
-            enumerated = 0
-            S.loaded.Leatrix_Maps = true
             MX.Refresh()
             settle()
-            assert(enumerated == 0 and not LP.Button(dg), "closed: nothing")
-            S.loaded.Leatrix_Maps = nil
+            assert(not PL.Button(dg), "closed: nothing")
             bzW(fx.map).shown = true
-
-            -- The page: counts and the delete button with a second click.
-            local Pg = ns.WorldMapPage
-            assert(Pg.learned, "the page was built (it is in the settings walk)")
-            do
-                Pg.learned:Refresh()
-                assert(tostring(Pg.learned.num.text) == "5", "five points: " .. tostring(Pg.learned.num.text))
-                local c = Pg.learned.clear
-                c.scripts.OnClick(c)
-                assert(Learn.Counts() == 5, "first click only asks")
-                c.scripts.OnClick(c)
-                assert(Learn.Counts() == 0, "second click deletes")
-            end
+            PL.DATA = {}
             MX.Refresh()
             settle()
-            assert(not LP.Button(dg) and #list() == 0, "deleted: nothing drawn")
-            assert(signShown(), "the border sign is back")
-
-            assert(pinWrites == 0, "nothing written into the addon's pins")
+            assert(signShown(), "no places: the border sign is back")
             assert(childrenOf(fx.canvas) == 1 and childrenOf(fx.scroll) == 0, "nothing new in Blizzard's canvas")
-            assert(fx.setMapID == 0, "the map's SetMapID never called")
-            -- Direction without a target: outwards from the middle (up).
-            assert(math.abs(Learn.Direction(1, 0.5, 0.1, nil) - math.pi / 2) < 1e-6, "up")
-            store.pinPools = nil
-            mw.EnumeratePinsByTemplate = oldEnum
-            bzClean("after learned points")
+            bzClean("after known places")
         end)
     end)
+    PL.DATA = oldData
     S.loaded.Leatrix_Maps = nil
     LeaMapsDB = oldLea
-    o.raids, o.dungeons, o.neighbors, o.withLeatrix, o.learn = true, true, true, false, true
-    C_Map, C_EncounterJournal = oldMap, oldEJ
-    BorometerDB.mapLearned = oldDB
-    ns.MapData.Forget()
-    if not ok then error(err, 0) end
-end)
-
-test("Leatrix Maps only for the symbols: nothing without the click, written when the interface unloads, checked after", function()
-    local Setup = ns.MapLeatrixSetup
-    local oldLea, oldMark = rawget(_G, "LeaMapsDB"), BorometerDB.leatrixSetup
-    local ok, err = pcall(function()
-        S.loaded.Leatrix_Maps = nil
-        LeaMapsDB = { Alpha = "On" }
-        assert(not Setup.Available() and select(1, Setup.Apply()) == false, "not loaded: nothing")
-        S.loaded.Leatrix_Maps = true
-        LeaMapsDB = { Alpha = "On", Beta = "Off", Gamma = "On", Size = 100, ShowPointsOfInterest = "Off",
-            ShowDungeonIcons = "On", ShowFlightPoints = "On", ShowPortals = "Off" }
-        local _, n = Setup.Plan()
-        assert(n == 5, "two off, three on: " .. n)
-        assert(LeaMapsDB.Alpha == "On", "the plan writes nothing")
-        S.inCombat = true
-        assert(select(2, Setup.Apply()) == "combat" and LeaMapsDB.Alpha == "On", "not in combat")
-        S.inCombat = false
-        S.reloaded = nil
-        assert(Setup.Apply() == true and S.reloaded, "reloads")
-        assert(LeaMapsDB.Alpha == "On" and BorometerDB.leatrixSetup.pending, "nothing written before the unload")
-        -- The addon writes its working copy back first, then BoroUI.
-        LeaMapsDB.Gamma = "On"
-        S.fire("PLAYER_LOGOUT")
-        assert(LeaMapsDB.Alpha == "Off" and LeaMapsDB.Gamma == "Off" and LeaMapsDB.Beta == "Off", "everything else off")
-        assert(LeaMapsDB.ShowPointsOfInterest == "On" and LeaMapsDB.ShowDungeonIcons == "On"
-            and LeaMapsDB.ShowZoneCrossings == "On" and LeaMapsDB.ShowUndiscoveredPoi == "On", "the symbols on")
-        assert(LeaMapsDB.Size == 100, "numbers untouched")
-        assert(LeaMapsDB.ShowFlightPoints == "On" and LeaMapsDB.ShowPortals == "Off"
-            and LeaMapsDB.ShowSpiritHealers == nil, "travel symbols left as they were")
-        local said = capturePrint(Setup.Check)
-        assert(#said == 1 and said[1]:find("only its map symbols", 1, true), "held: " .. tostring(said[1]))
-        assert(BorometerDB.leatrixSetup == nil and #capturePrint(Setup.Check) == 0, "said once")
-        -- Did not hold.
-        BorometerDB.leatrixSetup = { pending = true }
-        LeaMapsDB.Alpha = "On"
-        said = capturePrint(Setup.Check)
-        assert(said[1]:find("/ltm", 1, true), "not held: says so")
-        -- The page's button asks first.
-        local box = ns.WorldMapPage.leatrixOnly
-        assert(box and box.only, "button on the page")
-        S.reloaded = nil
-        box.only.scripts.OnClick(box.only)
-        assert(not S.reloaded, "first click only asks")
-        box.only.scripts.OnClick(box.only)
-        assert(S.reloaded, "second click runs")
-    end)
-    S.loaded.Leatrix_Maps = nil
-    S.reloaded = nil
-    LeaMapsDB = oldLea
-    BorometerDB.leatrixSetup = oldMark
-    if not ok then error(err, 0) end
-end)
-
-test("map addon's symbols in BoroUI's look: own marks at its places, its frames only made invisible, restored", function()
-    local MX, o, LK = ns:GetModule("MapExtras"), ns.Config:Get("worldmap"), ns.MapLeatrixLook
-    local oldLea, oldDB = rawget(_G, "LeaMapsDB"), BorometerDB.mapLearned
-    local writes = 0
-    local function frame(row, shown)
-        local f = { isLeaMapsPin = true, data = row }
-        local st = { alpha = 1 }
-        f = setmetatable(f, { __index = { IsShown = function() return shown ~= false end,
-            SetAlpha = function(_, a) st.alpha = a end, GetAlpha = function() return st.alpha end },
-            __newindex = function() writes = writes + 1 end })
-        return f
-    end
-    local dg = frame({ "Dungeon", 62, 33, "Probehoehle" })
-    local ar = frame({ "Arrow", 97, 52, "Ostland", nil, nil, nil, nil, nil, nil, nil, -math.pi / 2, 2 })
-    local fl = frame({ "FlightN", 50, 50, "Rastplatz" })
-    local sp = frame({ "Spirit", 30, 30, "Geist" })
-    local off = frame({ "Raid", 10, 10, "Versteckt" }, false)
-    local kids = { dg, ar, fl, sp, off }
-    local ok, err = pcall(function()
-        withWorldMap(function(fx)
-            local cw = bzW(fx.canvas)
-            local oldKids = cw.GetChildren
-            cw.GetChildren = function() return unpack(kids) end
-            assert(o.leatrixLook == true, "on by default")
-            S.loaded.Leatrix_Maps = nil
-            MX.Refresh()
-            settle()
-            assert(#LK.Marks() == 0 and dg:GetAlpha() == 1, "not loaded: nothing")
-            S.loaded.Leatrix_Maps = true
-            LeaMapsDB = nil
-            MX.Refresh()
-            settle()
-            local m = LK.Marks()
-            assert(#m == 4, "four shown points: " .. #m)
-            local layer = MX.Layer(fx.canvas)
-            assert(m[1].parent == layer.clip and m[1].icon.atlas == "Dungeon" and m[1].icon.shown, "dungeon mark")
-            assert(m[1].label.shown and m[1].label.text == "Probehoehle", "name under the entrance")
-            assert(m[2].armA.shown and not m[2].icon.shown, "crossing: drawn chevron")
-            assert(m[3].icon.atlas == "TaxiNode_Neutral" and not m[3].label.shown, "flight point")
-            assert(not m[4].icon.shown and not m[4].armA.shown and m[4]._frameLevel == 99, "other kind: plate under its picture")
-            assert(dg:GetAlpha() == 0 and ar:GetAlpha() == 0 and fl:GetAlpha() == 0, "its pictures invisible")
-            assert(sp:GetAlpha() == 1 and off:GetAlpha() == 1, "the others untouched")
-            assert(writes == 0, "no field written into its frames")
-            -- The switch off: its pictures are back.
-            o.leatrixLook = false
-            MX:Apply()
-            settle()
-            assert(#LK.Marks() == 0 and dg:GetAlpha() == 1 and ar:GetAlpha() == 1, "restored")
-            o.leatrixLook = true
-            cw.GetChildren = oldKids
-            MX:Apply()
-            settle()
-            bzClean("after the map addon's look")
-        end)
-    end)
-    S.loaded.Leatrix_Maps = nil
-    LeaMapsDB = oldLea
-    o.leatrixLook = true
-    BorometerDB.mapLearned = oldDB
-    if not ok then error(err, 0) end
-end)
-
--- The map addon's real build (03.12.2026): plain frames on the canvas with a mark and a row.
--- INVENTED rows only.
-test("learned points: read from the map addon's own frames on the canvas (mark, row, turn, target)", function()
-    local MX, o = ns:GetModule("MapExtras"), ns.Config:Get("worldmap")
-    local Learn, R = ns.MapLearn, ns.MapLeatrix
-    local oldMap, oldEJ, oldLea, oldDB = C_Map, C_EncounterJournal, rawget(_G, "LeaMapsDB"), BorometerDB.mapLearned
-    BorometerDB.mapLearned = nil
-    local writes = 0
-    local function frame(row, shown, mark)
-        local f = { isLeaMapsPin = mark ~= false and true or nil, data = row }
-        return setmetatable(f, { __index = { IsShown = function() return shown ~= false end },
-            __newindex = function() writes = writes + 1 end })
-    end
-    local kids = {
-        frame({ "Dungeon", 62, 33, "Probehoehle", "Stufe 1" }),
-        frame({ "Raid", 21, 81, "Testfeste" }),
-        frame({ "Dunraid", 40, 40, "Doppelort" }),
-        frame({ "Arrow", 97, 52, "Ostland", nil, nil, nil, nil, nil, nil, nil, -math.pi / 2, 2 }),
-        frame({ "FlightN", 50, 50, "Rastplatz" }),
-        frame({ "Dungeon", 10, 10, "Versteckt" }, false),
-        frame({ "Dungeon", 15, 15, "Fremd" }, true, false),
-        frame({ "Dungeon", 150, 15, "Daneben" }),
-        frame(nil),
-    }
-    local ok, err = pcall(function()
-        withWorldMap(function(fx)
-            C_EncounterJournal = { GetDungeonEntrancesForMap = function() return {} end }
-            local cw = bzW(fx.canvas)
-            local oldKids = cw.GetChildren
-            cw.GetChildren = function() return unpack(kids) end
-            S.loaded.Leatrix_Maps = true
-            LeaMapsDB = nil
-            MX.Refresh()
-            settle()
-            local list = Learn.List(1)
-            assert(#list == 4, "dungeon, raid, double place, crossing: " .. #list)
-            local by = {}
-            for _, p in ipairs(list) do by[p.name] = p end
-            assert(by.Probehoehle.kind == "dungeon" and near4(by.Probehoehle.x, 0.62) and near4(by.Probehoehle.y, 0.33),
-                "percent becomes a share of the map")
-            assert(by.Testfeste.kind == "raid" and by.Doppelort.kind == "dungeon", "kinds")
-            local cr = by.Ostland
-            assert(cr.kind == "crossing" and cr.target == 2, "the crossing's target map")
-            assert(math.abs(cr.dir) < 1e-6, "picture turned a quarter clockwise: pointing right")
-            assert(writes == 0, "nothing written into the addon's frames")
-            local f = Learn.Probe(fx.map, 1)
-            assert(f.frames == 6 and f.points == 4, "probe: six shown rows, four usable: " .. f.frames .. "/" .. f.points)
-            -- Its switches: all points and the kind must both be on.
-            LeaMapsDB = { ShowPointsOfInterest = "Off", ShowDungeonIcons = "On", ShowZoneCrossings = "On" }
-            assert(R.Setting("dungeon") == false and R.Setting("crossing") == false, "all points off")
-            LeaMapsDB = { ShowPointsOfInterest = "On", ShowDungeonIcons = "Off", ShowZoneCrossings = "On" }
-            assert(R.Setting("raid") == false and R.Setting("crossing") == true, "per kind")
-            LeaMapsDB = {}
-            assert(R.Setting("dungeon") == nil, "nothing saved")
-            cw.GetChildren = oldKids
-            bzClean("after learned frames")
-        end)
-    end)
-    S.loaded.Leatrix_Maps = nil
-    LeaMapsDB = oldLea
-    o.learn = true
-    C_Map, C_EncounterJournal = oldMap, oldEJ
-    BorometerDB.mapLearned = oldDB
+    UnitFactionGroup = oldFac
+    o.raids, o.dungeons, o.neighbors, o.travel, o.spirits = true, true, true, true, true
+    C_EncounterJournal = oldEJ
     ns.MapData.Forget()
     if not ok then error(err, 0) end
 end)

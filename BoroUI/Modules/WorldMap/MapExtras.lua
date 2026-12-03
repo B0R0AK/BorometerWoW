@@ -13,10 +13,9 @@ local L = ns.L
 --     road. A neighbour that one of Blizzard's own map links (C_Map.GetMapLinksForMap, drawn by
 --     Blizzard) leads to gets no second sign.
 --   * What the game does not know the player collects himself: own points (Points.lua).
---   * Or BoroUI learns it on the player's computer while the map addon Leatrix Maps is loaded:
---     its points on the shown map are kept in the player's saved variables and drawn with
---     BoroUI's own symbols (Learn.lua, Learned.lua; 02.12.2026). Learned crossings replace the
---     border signs of their map.
+--   * Known places of the old world, which Forever's client does not know: Places.lua (entrances,
+--     crossings, flight points, boats, portals, spirit healers), with BoroUI's own symbols. Known
+--     crossings replace the border signs of their map.
 --
 -- How they hang on the map (redesign 02.12.2026; the map is the classic taint spot). BoroUI adds
 -- no data provider and no pin (both would put BoroUI's tables into the map's own lists), hooks no
@@ -51,8 +50,8 @@ ns.Config:Register("worldmap", {
     smallScale = 1,                     -- MapWindow.lua: size of the small map (0.6 - 1.4)
     notes = true, noteAltClick = true,  -- Notes.lua: own notes, Alt+click on the map sets one
     points = true,                      -- Points.lua: own dungeon, raid and crossing points
-    learn = true,                       -- Learn.lua: keep the map addon's points while it is loaded
-    leatrixLook = true,                 -- LeatrixLook.lua: the map addon's symbols in BoroUI's look
+    travel = true,                      -- Places.lua: flight points, boats / zeppelins / trams, portals
+    spirits = true,                     -- Places.lua: spirit healers
 })
 local function cfg() return ns.Config:Get("worldmap") end
 
@@ -220,9 +219,9 @@ local function place(f, o, i, x, y, w, h, level)
     f:Show()
 end
 
--- A map with learned crossings (Learned.lua) needs no sign in the middle of a border.
+-- A map with known crossings (Places.lua) needs no sign in the middle of a border.
 local function learnedCrossings(mapID)
-    return ns.MapLearned ~= nil and ns.MapLearned.ReplacesSigns(mapID)
+    return ns.MapPlaces ~= nil and cfg().neighbors and ns.MapPlaces.ReplacesSigns(mapID)
 end
 
 local function drawSigns(list, mapID0)
@@ -341,18 +340,7 @@ function M:Report()
             word("crossing")))
     end
     if ns.MapPoints then P(L("Eigene Punkte auf dieser Karte: %d"):format(ns.MapPoints.Count(id))) end
-    local Learn = ns.MapLearn
-    if Learn then
-        local all, maps = Learn.Counts()
-        P(L("Gelernte Punkte: %d auf dieser Karte, %d auf %d Karten"):format(#Learn.List(id), all, maps))
-        if which == "maps" then
-            local f = Learn.Probe(map, id)
-            P(L("Karten-Addon auf dieser Karte: %d Kartenpunkte, %d davon lesbar (%d nur über das Bild), Vorlagen: %s")
-                :format(f.pins, f.points, f.byTexture, #f.templates > 0 and table.concat(f.templates, ", ") or L("keine")))
-            P(L("Alle Vorlagen auf dieser Karte: %s"):format(#f.all > 0 and table.concat(f.all, ", ") or L("keine")))
-            P(L("Sichtbares ohne Vorlage: %s"):format(#f.loose > 0 and table.concat(f.loose, ", ") or L("keine")))
-        end
-    end
+    if ns.MapPlaces then P(L("Bekannte Orte auf dieser Karte: %d"):format(ns.MapPlaces.Count(id))) end
 end
 
 -- Blizzard's own entrance symbols are the game's setting showDungeonEntrancesOnMap (Retail: the

@@ -15,7 +15,8 @@ local R = {}
 ns.MapLeatrix = R
 
 R.ALL = "ShowPointsOfInterest"
-R.KEYS = { dungeon = "ShowDungeonIcons", raid = "ShowDungeonIcons", crossing = "ShowZoneCrossings" }
+R.KEYS = { dungeon = "ShowDungeonIcons", raid = "ShowDungeonIcons", crossing = "ShowZoneCrossings",
+    flight = "ShowFlightPoints", boat = "ShowBoatZeppTram", portal = "ShowPortals", spirit = "ShowSpiritHealers" }
 
 local function loaded(name)
     local f = C_AddOns and C_AddOns.IsAddOnLoaded
