@@ -20,6 +20,7 @@ local function styleOne(b)
     if not AS.Usable(b) then return end
     AS.Style(b)
     Skin.ActionText(b)
+    ns.ActionStateSkin.Prepare(b)
 end
 
 -- Extra action button and zone ability (Retail only); their frame art is hidden by alpha.
@@ -55,6 +56,7 @@ local function full()
     local main = rawget(_G, "MainActionBar")
     if isWidget(main) then Skin.Hide(main.BorderArt) end
     AS.Slots()
+    ns.ActionStateSkin.Sync()
 end
 function AB.Apply()
     if not AB.on then return end
@@ -74,6 +76,7 @@ local function pass()
         if x then ns.Combat:Defer(ns.Debug.Guard, "Skin:ActionBars:extras", extras) end
     end
     AS.Slots()
+    ns.ActionStateSkin.Sync()
 end
 local function later(kind)
     if kind then want[kind] = true end
@@ -94,6 +97,7 @@ local owner = ns.Perf.Tag({}, "Skins")
 Skin:Register("ActionBars", "Blizzard_ActionBar", function()
     AB.on = true
     full()
+    ns.ActionStateSkin.Start()
     local function slots() later() end
     local function everything() later("full") end
     for _, e in ipairs(SLOT_EVENTS) do ns.Events:Register(e, owner, slots) end

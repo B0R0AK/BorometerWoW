@@ -154,10 +154,14 @@ function P.Build()
     s.row("Leere Plätze", UI.Choice(f, AS.EMPTY, cfgGet("actionbars", "empty"), cfgSet("actionbars", "empty"), look))
     s.check("Symbole eckig zuschneiden", cfgGet("actionbars", "crop"), cfgSet("actionbars", "crop"), look)
     s.check("Schimmer unter dem Zeiger", cfgGet("actionbars", "hover"), cfgSet("actionbars", "hover"), look)
+    s.section("Reichweite und Procs", "Was der Knopf über seinen Zauber zeigt")
+    local function states() ns.ActionStateSkin.Sync() end
+    s.check("Knopf rot tönen, wenn das Ziel außer Reichweite ist", function() return ns.Config:Get("actionbars").rangeTint ~= false end,
+        cfgSet("actionbars", "rangeTint"), states)
+    s.row("Glühen bei Procs", UI.Choice(f, ns.ActionStateSkin.GLOWS, cfgGet("actionbars", "procGlow"), cfgSet("actionbars", "procGlow"), states))
     s.section("Gut zu wissen")
     s.note("Gedrückt zeigt einen goldenen Schein, aktiv (Haltung an, automatischer Angriff) einen goldenen Rand. "
-        .. "Die Tönung bei fehlendem Mana, die rote Taste außer Reichweite, Abklingzeit, Ladungen und das Glühen bei "
-        .. "Procs bleiben Blizzards. Ausgeblendete leere Plätze erscheinen, solange ein Zauber am Zeiger hängt. "
+        .. "Die Tönung bei fehlendem Mana, Abklingzeit und Ladungen bleiben Blizzards. Ausgeblendete leere Plätze erscheinen, solange ein Zauber am Zeiger hängt. "
         .. "Ob leere Knöpfe überhaupt da sind, stellt Blizzards Edit Mode ein („Immer Knöpfe zeigen“).")
 
     -- Texte.
@@ -176,10 +180,11 @@ function P.Build()
     s.check("Makronamen zeigen", cfgGet("actionbars", "showMacroName"), cfgSet("actionbars", "showMacroName"), text)
     textRows(s, f, "name", text)
     s.section("Abklingzeit-Zahlen", "Die Restzeit auf dem Symbol")
-    s.check("Abklingzeit-Zahlen zeigen", cfgGet("actionbars", "showCooldown"), cfgSet("actionbars", "showCooldown"), text)
+    s.check("Abklingzeit-Zahlen zeigen", function() return ns.ActionStateSkin.CooldownNumbers() end,
+        function(v) ns.ActionStateSkin.SetCooldownNumbers(v) end, text)
     textRows(s, f, "cd", text)
-    s.note("Ob es die Zahlen gibt, stellt Blizzard ein (Optionen, Aktionsleisten, „Abklingzeit anzeigen“); "
-        .. "hier nur Schrift, Platz und ein Schalter zum Ausblenden.")
+    s.note("Einschalten stellt auch Blizzards eigene Option an (Optionen, Aktionsleisten, „Abklingzeit anzeigen“), "
+        .. "denn das Spiel zeichnet die Zahlen selbst. Ausschalten blendet sie nur auf den Aktionsleisten aus.")
 
     -- Leisten.
     s.area("bars", "Leisten")

@@ -8543,6 +8543,73 @@ test("own frames: layers of texts and symbols", function()
     win:Hide()
 end)
 
+test("action buttons: range tint, own proc ring, cooldown numbers", function()
+    local AS, ST = ns.ActionButtonSkin, ns.ActionStateSkin
+    local o = ns.Config:Get("actionbars")
+    assert(o.rangeTint == true and o.procGlow == "blizzard", "range tint on, Blizzard's glow by default")
+    local function button(slot)
+        local b = CreateFrame("Button")
+        b.icon = b:CreateTexture()
+        b.icon:Show()
+        b.action = slot
+        AS.Style(b)
+        return b, ST.Prepare(b)
+    end
+    local b7, s7 = button(7)
+    local b8, s8 = button(8)
+    local pet, sp = button(nil)
+    assert(s7 and s7.range.parent == b7 and not s7.range.shown and ST.Prepare(b7) == s7, "own regions, built once")
+    -- Range: only the slot of the event; no check made = in range.
+    ST.OnRange(7, false, true)
+    assert(s7.range.shown and not s8.range.shown, "slot 7 out of range: red wash")
+    ST.OnRange(7, false, false)
+    assert(not s7.range.shown, "no range check: no wash")
+    ST.OnRange(7, false, true)
+    ST.OnRange(7, S.secret("r", "boolean"), true)
+    assert(s7.range.shown, "a secret value changes nothing")
+    ST.OnRange(7, true, true)
+    assert(not s7.range.shown, "back in range")
+    -- Asked once for all (slots or target changed).
+    local oldC = rawget(_G, "C_ActionBar")
+    C_ActionBar = { IsActionInRange = function(slot) if slot == 8 then return false end return true end }
+    ST.SyncRange()
+    assert(s8.range.shown and not s7.range.shown and not sp.range.shown, "sync: slot 8 out of range, no slot = no wash")
+    o.rangeTint = false
+    ST.SyncRange()
+    ST.OnRange(7, false, true)
+    assert(not s8.range.shown and not s7.range.shown, "setting off: no wash")
+    o.rangeTint = true
+    C_ActionBar = oldC
+    -- Proc: Blizzard's alert decides where; "ember" shows BoroUI's ring and hides the alert by alpha.
+    local alert = CreateFrame("Frame")
+    alert:Show()
+    b7.SpellActivationAlert = alert
+    ST.SyncProc()
+    assert(not s7.proc.shown and alert.alpha == nil, "Blizzard's glow: nothing touched")
+    o.procGlow = "ember"
+    ST.SyncProc()
+    assert(s7.proc.shown and s7.glow.shown and alert.alpha == 0 and not s8.proc.shown, "ember: own ring, alert invisible")
+    alert:Hide()
+    ST.SyncProc()
+    assert(not s7.proc.shown, "proc over: ring gone")
+    alert:Show()
+    o.procGlow = "blizzard"
+    ST.SyncProc()
+    assert(not s7.proc.shown and alert.alpha == 1, "back to Blizzard's glow: alert visible again")
+    -- Cooldown numbers: on also switches Blizzard's option on, off only hides.
+    local cv = { countdownForCooldowns = "0" }
+    local oldG, oldS = GetCVar, SetCVar
+    GetCVar = function(k) return cv[k] end
+    SetCVar = function(k, v) cv[k] = v end
+    assert(ST.CooldownNumbers() == false, "Blizzard's option off: shown as off")
+    ST.SetCooldownNumbers(true)
+    assert(cv.countdownForCooldowns == "1" and o.showCooldown == true and ST.CooldownNumbers(), "on: Blizzard's option on too")
+    ST.SetCooldownNumbers(false)
+    assert(cv.countdownForCooldowns == "1" and o.showCooldown == false and not ST.CooldownNumbers(), "off: only BoroUI's switch")
+    o.showCooldown = true
+    GetCVar, SetCVar = oldG, oldS
+end)
+
 test("base profiles and the welcome screen", function()
     local W = ns.Welcome
     assert(W and W.PRESETS.healer and W.PRESETS.dps and W.PRESETS.tank, "three presets")

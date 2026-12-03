@@ -52,6 +52,7 @@ Skins\MicroMenu.lua
 Skins\BagBar.lua
 Skins\ActionButton.lua
 Skins\ActionText.lua
+Skins\ActionState.lua
 Skins\ActionBars.lua
 Skins\Totems.lua
 Skins\VehicleLeave.lua
