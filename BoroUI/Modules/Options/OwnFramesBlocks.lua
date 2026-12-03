@@ -82,6 +82,7 @@ function B.BuffTint(s, f, key)
     local function ts(k) return function(v) tint()[k] = v end end
     s.section("Färbung durch einen Buff", "Das Fenster nimmt eine Farbe an, solange der Buff liegt; Debuffs färben darüber")
     s.check("Färben durch einen Buff oder eigenen Debuff (Entfernbares färbt darüber)", tg("enabled"), ts("enabled"), apply)
+    s.needs(tg("enabled"))
     s.row("Art", UI.Choice(f, OF.BUFFBAR_KINDS or {}, function() return tint().kind or "buff" end, ts("kind"), apply))
     local spellBox = UI.Input(f, 220, "Zauber-ID oder Name, Enter")
     local spellNote = Theme:Text(spellBox, nil, C.dimmer, "hint")
@@ -134,6 +135,7 @@ function B.DispelGlow(s, f)
     local function apply() if OF.DispelGlow then OF.DispelGlow.Apply() end s.refresh() end
     s.section("Färbung durch Debuffs", "Fenster nehmen die Farbe eines entfernbaren Debuffs an; gilt auch für Raid und alle anderen Fenster")
     s.check("Fenster färben sich nach entfernbarem Debuff", dg("enabled"), ds("enabled"), apply)
+    s.needs(dg("enabled"))
     s.row("Färben bei", UI.Choice(f, { { "mine", "Nur meine Klasse" }, { "dispellable", "Alle entfernbaren" } },
         dg("mode"), ds("mode"), apply))
     s.check("Auch Blizzards Schlachtzugsfenster färben", dg("raid"), ds("raid"), apply)

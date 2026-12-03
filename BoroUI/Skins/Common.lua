@@ -415,7 +415,7 @@ local function styleCrumb(button)
     sep:SetText("›")
     local arrow = button.MenuArrowButton
     if isWidget(arrow) then Skin.Tint(arrow.Art, C.dim, true) end
-    button:HookScript("OnEnter", function() if isWidget(fs) then Theme:SetRole(fs, "label", C.lite) end end)
+    button:HookScript("OnEnter", function() if isWidget(fs) then Theme:SetRole(fs, "label", C.inkHi) end end)
     button:HookScript("OnLeave", function() if isWidget(fs) then Theme:SetRole(fs, "label", C.inkSoft) end end)
 end
 

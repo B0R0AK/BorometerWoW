@@ -46,40 +46,83 @@ function UI.SecureGuard(b)
     secureKids[b] = true
 end
 
--- Button; SetHot(true) makes it the hot button.
+-- Disabled controls: half alpha, no mouse, ash ink.
+local DIM = 0.5
+UI.DIM = DIM
+
+-- Label on an inner face that sinks 1 px while the mouse is held down.
+local function face(b)
+    local f = CreateFrame("Frame", nil, b)
+    f:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+    f:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+    local held = false
+    local function sink(down)
+        if held == down then return end
+        held = down
+        local dy = down and -1 or 0
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", b, "TOPLEFT", 0, dy)
+        f:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, dy)
+    end
+    b:HookScript("OnMouseDown", function() sink(true) end)
+    b:HookScript("OnMouseUp", function() sink(false) end)
+    b:HookScript("OnHide", function() sink(false) end)
+    b.face = f
+    return f
+end
+
+-- Rest, hover and disabled of a plain button; the hot button keeps its own look. Hover: the
+-- surface one step up, a tint wash, bright ink; no gold.
+local function paintButton(b)
+    local plate, wash, fs = b.plate, b.wash, b.label
+    local off = b.disabled
+    if b.hot and not off then
+        plate:SetFill(Theme.grad.hot)
+        plate:SetRing(C.ctlEdge, 0)
+        wash:SetShown(false)
+        Theme:SetRole(fs, "labelBold", C.inkOnGold)
+        return
+    end
+    local hover = b.hover and not off
+    plate:SetFill(hover and Theme.grad.lift3 or Theme.grad.lift2)
+    plate:SetRing(hover and C.ctlEdgeHi or C.ctlEdge)
+    wash:SetShown(hover and true or false)
+    Theme:SetRole(fs, b.hot and "labelBold" or "label", off and C.dimmer or (hover and C.inkHi or C.text))
+end
+
+-- Button; SetHot(true) makes it the hot button, SetEnabled(false) greys it out.
 function UI.Button(parent, text, width, onClick)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width, 24)
     local plate = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true,
         lit = true })
-    local fs = Theme:Text(b, nil, C.text, "label")
+    local wash = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = false, base = 1 })
+    wash:SetShown(false)
+    local fs = Theme:Text(face(b), nil, C.text, "label")
     fs:SetPoint("CENTER", 0, 0)
     fs:SetText(L(text))
-    b.label = fs
-    b.plate = plate
+    b.label, b.plate, b.wash = fs, plate, wash
     b.hot = false
-    -- Hover.
-    local wash = Theme:Plate(b, { radius = R.control, fill = C.pickWash, ring = false, base = 1 })
-    wash:SetShown(false)
     function b:SetHot(hot)
         self.hot = hot
-        plate:SetFill(hot and Theme.grad.hot or Theme.grad.lift2)
-        plate:SetRing(C.ctlEdge, hot and 0 or nil)
-        Theme:SetRole(fs, hot and "labelBold" or "label", hot and C.inkOnGold or C.text)
+        paintButton(self)
+    end
+    -- keepAlpha: the caller dims a whole row itself.
+    function b:SetEnabled(on, keepAlpha)
+        on = on ~= false
+        self.disabled = not on
+        if not on then self.hover = false end
+        if not keepAlpha then self:SetAlpha(on and 1 or DIM) end
+        self:EnableMouse(on)
+        paintButton(self)
     end
     b:SetScript("OnEnter", function(self)
-        if self.hot then return end
-        plate:SetFill(Theme.grad.lift3)
-        plate:SetRing(C.ctlEdgeHi)
-        wash:SetShown(true)
-        Theme:SetRole(fs, "label", C.lite)
+        self.hover = true
+        paintButton(self)
     end)
     b:SetScript("OnLeave", function(self)
-        wash:SetShown(false)
-        if self.hot then return end
-        plate:SetFill(Theme.grad.lift2)
-        plate:SetRing(C.ctlEdge)
-        Theme:SetRole(fs, "label", C.text)
+        self.hover = false
+        paintButton(self)
     end)
     b:SetScript("OnClick", onClick)
     return b
@@ -159,28 +202,92 @@ function UI.Check(parent, width, label, get, set, onChange)
         if tx.SetTexelSnappingBias then tx:SetTexelSnappingBias(0) end
         tx:SetVertexColor(C.lite[1], C.lite[2], C.lite[3], 1)
     end
-    local fs = Theme:Text(t, nil, C.text, "label")
+    -- One ink checked or not, like the row labels; ash only when disabled.
+    local fs = Theme:Text(t, nil, C.inkSoft, "label")
     fs:SetPoint("LEFT", box, "RIGHT", 8, 0)
     fs:SetText(L(label))
+    t.label = fs
     t.searchText = L(label)  -- the settings search finds it
     local note = Theme:Text(t, nil, C.dimmer, "hint")
     note:SetPoint("LEFT", fs, "RIGHT", 6, 0)
+    t.note = note
     function t:Refresh(noteText)
         local state = get() and true or false
         on:SetShown(false)
         check:SetShown(state)
         off:SetRing(state and C.gold or C.ctlEdge, state and 0.75 or nil)
         t.checked = state
-        Theme:SetRole(fs, "label", state and C.text or C.dim)
+        Theme:SetRole(fs, "label", t.disabled and C.dimmer or C.inkSoft)
         note:SetText(L(noteText or ""))
+    end
+    function t:SetEnabled(state)
+        state = state ~= false
+        t.disabled = not state
+        t:SetAlpha(state and 1 or DIM)
+        t:EnableMouse(state)
+        Theme:SetRole(fs, "label", t.disabled and C.dimmer or C.inkSoft)
     end
     t:SetScript("OnClick", function()
         set(not get())
         if onChange then onChange() end
+        if t.changed then t.changed() end
     end)
     t:SetScript("OnEnter", function() off:SetRing(C.ctlEdgeHi) end)
     t:SetScript("OnLeave", function() off:SetRing(t.checked and C.gold or C.ctlEdge, t.checked and 0.75 or nil) end)
     return t
+end
+
+-- One segment of a segmented control (UI.Choice, UI.Chips, the page switch): 26 px; active a
+-- raised plate with a ring and the ink of the selection, hover a tint wash and bright ink.
+local SEG_H, SEG_PAD = 26, 24
+UI.SEG_H = SEG_H
+local function paintSegment(b)
+    local active, off = b.active, b.disabled
+    local hover = b.hover and not active and not off
+    b.on:SetShown(active and true or false)
+    b.wash:SetShown(hover and true or false)
+    local ink = off and C.dimmer or (active and C.lite or (hover and C.inkHi or (b.muted and C.dimmer or C.dim)))
+    Theme:SetRole(b.fs, active and "labelBold" or "label", ink)
+end
+function UI.Segment(parent, text, minW)
+    local b = CreateFrame("Button", nil, parent)
+    b.on = Theme:Plate(b, { radius = R.control, grad = Theme.grad.surfOn, ring = C.ctlEdge, keepRing = true, lit = true })
+    b.wash = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = false, base = 1 })
+    local fs = Theme:Text(b, nil, C.dim, "label")
+    fs:SetPoint("CENTER")
+    fs:SetText(L(text))
+    -- Measured bold, so the row stands still when the active one turns bold.
+    Theme:SetRole(fs, "labelBold", C.dim)
+    local tw = fs.GetStringWidth and fs:GetStringWidth() or 0
+    if not tw or tw < 8 then tw = #L(text) * 7 end
+    b.natural = math.max(minW or 0, math.floor(tw + 0.5) + SEG_PAD)
+    b:SetSize(b.natural, SEG_H)
+    b.fs = fs
+    b.searchText = L(text)
+    function b:SetActive(v)
+        self.active = v and true or false
+        paintSegment(self)
+    end
+    function b:SetMuted(v)
+        self.muted = v and true or false
+        paintSegment(self)
+    end
+    function b:SetEnabled(v)
+        self.disabled = v == false
+        if self.disabled then self.hover = false end
+        self:EnableMouse(not self.disabled)
+        paintSegment(self)
+    end
+    b:SetScript("OnEnter", function(self)
+        self.hover = true
+        paintSegment(self)
+    end)
+    b:SetScript("OnLeave", function(self)
+        self.hover = false
+        paintSegment(self)
+    end)
+    paintSegment(b)
+    return b
 end
 
 -- Toggle row. choices = { { value, "Label" }, ... }. row:FitTo(maxW) turns a row wider
@@ -190,46 +297,47 @@ function UI.Choice(parent, choices, get, set, onChange)
     row.well = Theme:Plate(row, { radius = R.nest, fill = C.well, ring = C.hair, keepRing = true })
     row.isChoice = true
     local x, items = 2, {}
+    local function changed()
+        if onChange then onChange() end
+        if row.changed then row.changed() end
+    end
     for _, c in ipairs(choices) do
-        local b = CreateFrame("Button", nil, row)
-        local fs = Theme:Text(b, nil, C.dim, "label")
-        fs:SetPoint("CENTER")
-        fs:SetText(L(c[2]))
-        local w = math.max(56, math.floor((fs:GetStringWidth() or 40) + 26))
-        b:SetSize(w, 22)
+        local b = UI.Segment(row, c[2], 56)
         b:SetPoint("LEFT", x, 0)
-        b.plate = Theme:Plate(b, { radius = R.nest, grad = Theme.grad.surfOn, ring = C.ctlEdge })
-        b.fs, b.value = fs, c[1]
+        b.value = c[1]
         b:SetScript("OnClick", function()
             set(c[1])
             row:Refresh()
-            if onChange then onChange() end
+            changed()
         end)
         items[#items + 1] = b
-        x = x + w + 2
+        x = x + b.natural + 2
     end
-    row:SetSize(x + 2, 26)
+    row:SetSize(x + 2, SEG_H + 4)
     row.natural = x + 2
+    row.items = items
     function row:Refresh()
         if row.dropdown then row.dropdown:Refresh() return end
         local v = get()
-        for _, b in ipairs(items) do
-            local active = b.value == v
-            b.plate:SetShown(active)
-            Theme:SetRole(b.fs, active and "labelBold" or "label", active and C.lite or C.dim)
-        end
+        for _, b in ipairs(items) do b:SetActive(b.value == v) end
+    end
+    function row:SetEnabled(on)
+        on = on ~= false
+        row.disabled = not on
+        row:SetAlpha(on and 1 or DIM)
+        if row.dropdown then row.dropdown:SetEnabled(on, true) end
+        for _, b in ipairs(items) do b:SetEnabled(on) end
     end
     function row:FitTo(maxW)
         if row.dropdown or not maxW or row.natural <= maxW then return false end
         local w = math.max(120, math.min(240, maxW))
-        local dd = UI.Dropdown(row, w, choices, get, set, function()
-            if onChange then onChange() end
-        end)
+        local dd = UI.Dropdown(row, w, choices, get, set, changed)
         dd:SetPoint("LEFT", 0, 0)
         row.dropdown = dd
         row.well:SetShown(false)
         for _, b in ipairs(items) do b:Hide() end
         row:SetSize(w, 26)
+        if row.disabled then dd:SetEnabled(false, true) end
         dd:Refresh()
         return true
     end
@@ -247,6 +355,7 @@ function UI.Stepper(parent, get, set, min, max, step, fmt, onChange, opts)
         set(math.min(max, math.max(min, v)))
         row:Refresh()
         if onChange then onChange() end
+        if row.changed then row.changed() end
     end
     local function change(d) commit(get() + d) end
     local minus = UI.Button(row, "–", 24, function() change(-step) end)
@@ -281,6 +390,22 @@ function UI.Stepper(parent, get, set, min, max, step, fmt, onChange, opts)
         value = Theme:Text(row, nil, C.lite, "labelBold")
         value:SetPoint("CENTER")
         function row:Refresh() value:SetText(fmt(get())) end
+    end
+    -- Disabled: the number in ash, no typing.
+    function row:SetEnabled(on)
+        on = on ~= false
+        row.disabled = not on
+        row:SetAlpha(on and 1 or DIM)
+        minus:SetEnabled(on, true)
+        plus:SetEnabled(on, true)
+        local ink = on and C.lite or C.dimmer
+        if row.input then
+            if not on then row.input:ClearFocus() end
+            row.input:EnableMouse(on)
+            row.input:SetTextColor(ink[1], ink[2], ink[3])
+        else
+            Theme:SetRole(value, "labelBold", ink)
+        end
     end
     row.Commit = commit  -- tests
     return row
@@ -427,6 +552,8 @@ function UI.ColorSwatch(parent, get, set, onChange, active)
         b:Refresh()
         if onChange then onChange() end
     end
+    -- The hover paints the ring: the gold ring of the active swatch comes back.
+    b:HookScript("OnLeave", function() b:Refresh() end)
     b:SetScript("OnClick", function()
         local P = ColorPickerFrame
         if not (P and P.SetupColorPickerAndShow) then return end
@@ -551,6 +678,7 @@ function UI.Dropdown(parent, width, choices, get, set, onChange, font)
                         p:Hide()
                         b:Refresh()
                         if onChange then onChange() end
+                        if b.changed then b.changed() end
                     end)
                 end
             end
@@ -566,6 +694,12 @@ function UI.Dropdown(parent, width, choices, get, set, onChange, font)
         p:Show()
     end)
     b:HookScript("OnHide", function(self) if popup and popup.owner == self then popup:Hide() end end)
+    -- A disabled dropdown closes its list.
+    local setEnabled = b.SetEnabled
+    function b:SetEnabled(on, keepAlpha)
+        if on == false and popup and popup.owner == self then popup:Hide() end
+        setEnabled(self, on, keepAlpha)
+    end
     return b
 end
 
@@ -589,29 +723,33 @@ end
 function UI.EditModeButton(parent, width, onClick)
     local secure = UI.SecureTemplate()
     local b = CreateFrame("Button", nil, parent, secure)
-    b:SetSize(width, 26)
+    b:SetSize(width, 24)
     if secure then
         b:SetAttribute("type", "macro")
         b:SetAttribute("macrotext", (_G.SLASH_EDITMODE1 or "/editmode"))
         b:RegisterForClicks("AnyUp", "AnyDown")
         UI.SecureGuard(b)
     end
-    local plate = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true,
+    -- Painted like UI.Button; hooks, not scripts: the template keeps its click.
+    b.plate = Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true,
         lit = true })
-    local fs = Theme:Text(b, nil, C.text, "label")
+    b.wash = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = false, base = 1 })
+    b.wash:SetShown(false)
+    local fs = Theme:Text(face(b), nil, C.text, "label")
     fs:SetPoint("CENTER")
     fs:SetText(L("Edit Mode"))
+    b.label = fs
     b:HookScript("OnEnter", function(self)
-        plate:SetFill(Theme.grad.lift3)
-        plate:SetRing(C.ctlEdgeHi)
+        self.hover = true
+        paintButton(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(L("Blizzards Bearbeitungsmodus"))
         Theme:TipLine(GameTooltip, L("Rahmen von Blizzard und BoroUI verschieben und einstellen"), true)
         GameTooltip:Show()
     end)
-    b:HookScript("OnLeave", function()
-        plate:SetFill(Theme.grad.lift2)
-        plate:SetRing(C.ctlEdge)
+    b:HookScript("OnLeave", function(self)
+        self.hover = false
+        paintButton(self)
         GameTooltip:Hide()
     end)
     if onClick then b:HookScript("OnClick", function() onClick() end) end
@@ -637,6 +775,12 @@ function UI.Input(parent, width, placeholder)
     box:SetScript("OnTextChanged", hintShown)
     box:SetScript("OnEnterPressed", box.ClearFocus)
     box:SetScript("OnEscapePressed", box.ClearFocus)
+    function box:SetEnabled(on)
+        on = on ~= false
+        if not on then box:ClearFocus() end
+        box:SetAlpha(on and 1 or DIM)
+        box:EnableMouse(on)
+    end
     return box
 end
 

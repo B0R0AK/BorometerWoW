@@ -132,8 +132,10 @@ function P.Build()
     -- Coordinates.
     s.section("Koordinaten", "Wo du stehst und worauf die Maus zeigt, als leise Zeile unten an der Karte")
     s.check("Koordinaten von Spieler und Maus an der Karte zeigen", cfgGet("coords"), cfgSet("coords"), mapx)
+    s.needs(cfgGet("coords"))
     s.row("Nachkommastellen", UI.Choice(f, { { 0, "0" }, { 1, "1" }, { 2, "2" } }, cfgGet("coordDecimals"),
         cfgSet("coordDecimals"), mapx))
+    s.needs(nil)
     s.check("Blizzards eigene Koordinaten an der Karte zeigen (Einstellung des Spiels)",
         function() return GetCVar("worldMapShowPlayerCoords") == "1" end,
         function(v)
@@ -160,6 +162,7 @@ function P.Build()
     -- Own notes, kept for the account.
     s.section("Notizen", "Eigene Markierungen auf der Karte, für alle Charaktere")
     s.check("Eigene Notizen auf der Karte zeigen", cfgGet("notes"), cfgSet("notes"), mapx)
+    s.needs(cfgGet("notes"))
     s.check("Alt+Klick auf die Karte setzt eine Notiz", cfgGet("noteAltClick"), cfgSet("noteAltClick"), mapx)
     s.note("Setzen: Knopf „Notiz hier“ unten an der Karte oder /boro note <Text> (an deinem Standort), Alt+Klick "
         .. "(an der Maus). Ein Klick auf eine Notiz öffnet ihr Menü: Wegpunkt hierher, Umbenennen, Löschen. "

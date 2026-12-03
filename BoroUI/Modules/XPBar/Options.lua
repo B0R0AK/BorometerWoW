@@ -5,6 +5,9 @@ local Options = {}
 ns.XPBarOptions = Options
 
 Options.AREAS = { { "bar", "Balken" }, { "text", "Text" }, { "modes", "Modi" } }
+-- Label and limits shared with the quick settings (QuickSettings.lua): label, min, max, step.
+Options.WIDTH = { "Breite", 200, 1600, 20 }
+Options.HEIGHT = { "Höhe", 6, 30, 2 }
 Options.area = "bar"
 local page
 
@@ -40,8 +43,9 @@ local function build()
     -- Balken: size, look and the thin second bar.
     s.area("bar", "Balken")
     s.section("Größe")
-    s.row("Breite", UI.Stepper(f, getter("width"), setter("width"), 200, 1600, 20, px, apply))
-    s.row("Höhe", UI.Stepper(f, getter("height"), setter("height"), 6, 30, 2, px, apply))
+    local W, H = Options.WIDTH, Options.HEIGHT
+    s.row(W[1], UI.Stepper(f, getter("width"), setter("width"), W[2], W[3], W[4], px, apply))
+    s.row(H[1], UI.Stepper(f, getter("height"), setter("height"), H[2], H[3], H[4], px, apply))
     s.row("Ausrichtung", UI.Choice(f, { { "horizontal", "Waagerecht" }, { "vertical", "Senkrecht" } },
         getter("orientation"), setter("orientation"), apply))
     s.section("Aussehen", "Füllung, Fläche und Rahmen des Balkens")
@@ -62,11 +66,13 @@ local function build()
     s.section("Abschnitte hinter der Füllung", "Was noch kommt, in eigenen, ruhigen Tönen")
     s.check("Erholte Erfahrung im Balken zeigen", getter("restedBar"), setter("restedBar"), apply)
     s.check("Erfahrung aus fertigen Quests zeigen", getter("questBar"), setter("questBar"), apply)
-    s.check("Auch alle übrigen Quests im Log zeigen (leiser)", getter("questAll"), setter("questAll"), apply)
+    s.enable(s.check("Auch alle übrigen Quests im Log zeigen (leiser)", getter("questAll"), setter("questAll"), apply),
+        getter("questBar"))
     s.note("Erholt: kühler Ton mit feiner Endmarke. Fertige Quests (noch nicht abgegeben): Bronze direkt hinter der Füllung, Marke in Bernstein. Übrige Quests: dieselbe Bronze, blasser.")
     s.section("Zweiter Balken", "Ein schmaler Balken unter (senkrecht: neben) dem ersten")
     s.row("Zeigt", UI.Choice(f, { { "none", "Keiner" }, { "rep", "Ruf" }, { "honor", "Ehre" } },
         getter("secondBar"), setter("secondBar"), apply))
+    s.needs(function() return cfg().secondBar ~= "none" end)
     s.row("Höhe", UI.Stepper(f, getter("secondHeight"), setter("secondHeight"), 2, 12, 1, px, apply))
 
     -- Text: when and where, the parts, the type, the colours.
@@ -74,6 +80,7 @@ local function build()
     s.section("Anzeige", "Wann und wo der Text steht")
     s.row("Zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Bei Maus darüber" }, { "off", "Aus" } },
         getter("text"), setter("text"), apply))
+    s.needs(function() return cfg().text ~= "off" end)
     s.row("Ort", UI.Dropdown(f, 220, { { "inside", "Im Balken" }, { "outside", "Daneben (zur Bildschirmmitte)" },
         { "above", "Oben" }, { "below", "Unten" }, { "left", "Links" }, { "right", "Rechts" } },
         getter("textPos"), setter("textPos"), apply))
@@ -100,6 +107,7 @@ local function build()
     s.row("Eigene Vorlage", box)
     s.note("Platzhalter: {aktuell} {max} {fehlend} {prozent} {stufe} {quest} {questprozent} {alle} {erholt} {erholtprozent} {nachabgabe} {sitzung} {prostunde} {zeit}")
     s.sub("Teile")
+    s.needs(function() return cfg().textPreset == "parts" end)
     for _, sw in ipairs({ { "level", "Stufe" }, { "numbers", "Zahlen" }, { "percent", "Prozent" },
         { "quest", "Quest-Erfahrung" }, { "rested", "Erholt" } }) do
         local key = sw[1]

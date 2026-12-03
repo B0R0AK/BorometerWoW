@@ -19,6 +19,10 @@ local function choice(label, choices, get, set, apply)
     return { kind = "choice", label = label, choices = choices, get = get, set = set, apply = apply }
 end
 local function button(label, onClick) return { kind = "button", label = label, onClick = onClick } end
+-- A stepper from a page's shared definition { label, min, max, step }.
+local function shared(def, get, set, fmt, apply, max)
+    return stepper(def[1], get, set, def[2], max or def[3], def[4], fmt, apply)
+end
 
 -- Settings page of an element; moved pages are named before the move mode's own list.
 local MOVED = { Holder_player = "unitframes", Holder_target = "unitframes", Holder_focus = "unitframes",
@@ -65,9 +69,9 @@ local KINDS = {
     { "^Unit_classpower$", function()
         local o = ns.Config:Get("ownframes")
         local OF = ns.OwnFramesModule
+        local def = ns.OwnFramesPage.CLASSPOWER_POS
         return {
-            choice("Lage", { { "below", "Unter dem Spielerfenster" }, { "above", "Über dem Spielerfenster" },
-                { "free", "Frei" } }, function() return o.classPowerPos end, function(v) o.classPowerPos = v end,
+            choice(def[1], def[2], function() return o.classPowerPos end, function(v) o.classPowerPos = v end,
                 function() if OF and OF.ClassPower then OF.ClassPower.Apply() end end),
         }
     end },
@@ -114,12 +118,15 @@ local KINDS = {
         local function g(k) return function() return o[k] end end
         local function s(k) return function(v) o[k] = v end end
         local function apply() AB:Layout(i) end
+        local P = ns.ActionBarsPage
+        local lim, most = P.LIMITS, P.Most(i)
+        local function num(v) return ("%d"):format(v) end
         return {
-            stepper("Knöpfe", g("count"), s("count"), 1, 12, 1, function(v) return ("%d"):format(v) end, apply),
-            stepper("Je Reihe", g("columns"), s("columns"), 1, 12, 1, function(v) return ("%d"):format(v) end, apply),
-            stepper("Größe", g("size"), s("size"), 20, 64, 1, px, apply),
-            stepper("Abstand", g("spacing"), s("spacing"), 0, 16, 1, px, apply),
-            stepper("Deckkraft", g("alpha"), s("alpha"), 0, 1, 0.05, pct, apply),
+            shared(lim.count, g("count"), s("count"), num, apply, most),
+            shared(lim.columns, g("columns"), s("columns"), num, apply, most),
+            shared(lim.size, g("size"), s("size"), px, apply),
+            shared(lim.spacing, g("spacing"), s("spacing"), px, apply),
+            shared(lim.alpha, g("alpha"), s("alpha"), pct, apply),
         }
     end },
     { "^Minimap$", function()
@@ -131,12 +138,12 @@ local KINDS = {
             if ns.MinimapTakeover and ns.MinimapTakeover.Layout then ns.MinimapTakeover:Layout() end
             if mm then mm:Apply() end
         end
+        local MO = ns.MinimapOptions
         return {
-            choice("Form", { { "square", "Quadrat" }, { "43", "4:3" }, { "169", "16:9" }, { "21", "2:1" }, { "219", "21:9" } },
-                g("shape"), s("shape"), apply),
-            stepper("Größe der Karte", g("mapSize"), s("mapSize"), 120, 480, 10, px, apply),
-            stepper("Symbole auf der Karte", g("iconScale"), s("iconScale"), 0.6, 2, 0.05, pct, apply),
-            stepper("Skalierung", g("mapScale"), s("mapScale"), 0.5, 2, 0.05, pct, apply),
+            choice("Form", MO.SHAPES, g("shape"), s("shape"), apply),
+            shared(MO.MAP_SIZE, g("mapSize"), s("mapSize"), px, apply),
+            shared(MO.ICON_SCALE, g("iconScale"), s("iconScale"), pct, apply),
+            shared(MO.MAP_SCALE, g("mapScale"), s("mapScale"), pct, apply),
         }
     end },
     { "^QuestTracker$", function()
@@ -156,9 +163,10 @@ local KINDS = {
         local function g(k) return function() return o[k] end end
         local function s(k) return function(v) o[k] = v end end
         local function apply() if ns.XPBar then ns.XPBar:Apply() end end
+        local XO = ns.XPBarOptions
         return {
-            stepper("Breite", g("width"), s("width"), 100, 1600, 10, px, apply),
-            stepper("Höhe", g("height"), s("height"), 4, 40, 1, px, apply),
+            shared(XO.WIDTH, g("width"), s("width"), px, apply),
+            shared(XO.HEIGHT, g("height"), s("height"), px, apply),
         }
     end },
     { "^PlayerAuras_(.+)$", function(_, kind)
@@ -168,10 +176,11 @@ local KINDS = {
         local function g(k) return function() return o[k] end end
         local function s(k) return function(v) o[k] = v end end
         local function apply() if ns.PlayerAurasModule then ns.PlayerAurasModule:Apply() end end
+        local AP = ns.AurasPage
         return {
-            stepper("Größe", g("size"), s("size"), 16, 64, 1, px, apply),
-            stepper("Je Reihe", g("perRow"), s("perRow"), 1, 24, 1, function(v) return ("%d"):format(v) end, apply),
-            stepper("Abstand", g("spacing"), s("spacing"), 0, 16, 1, px, apply),
+            shared(AP.SIZE, g("size"), s("size"), px, apply),
+            shared(AP.PER_ROW, g("perRow"), s("perRow"), function(v) return ("%d"):format(v) end, apply),
+            shared(AP.SPACING, g("spacing"), s("spacing"), px, apply),
         }
     end },
     { "^Holder_(.+)$", function(_, key)
@@ -336,6 +345,8 @@ function Q.Open(o)
             control = UI.Stepper(body, r.get, r.set, r.min, r.max, r.step, r.fmt, follow(r.apply), { edit = true })
         else
             control = UI.Choice(body, r.choices, r.get, r.set, follow(r.apply))
+            -- A long list (the minimap's shapes) becomes a dropdown, as on the page.
+            control:FitTo(300)
         end
         control:SetPoint("TOPLEFT", r.kind == "button" and 14 or 130, y)
         if control.Refresh then control:Refresh() end

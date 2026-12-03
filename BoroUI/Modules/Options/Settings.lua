@@ -46,6 +46,27 @@ local function sheet(width, opts)
     local curArea, curAreaLabel, areaFirst = nil, nil, {}
     f.area = opts.area
     f.areas = {}
+    f.freeAreas = {}  -- areas that work without the page's module (shown under a closed gate)
+    -- Dependent controls: api.needs(pred) ties the next rows to a master; api.refresh dims
+    -- them while pred() is false.
+    local deps, needs = {}, nil
+    local function refreshDeps()
+        for _, d in ipairs(deps) do
+            local on = d.pred() and true or false
+            d.obj:SetEnabled(on)
+            if d.label then Theme:SetRole(d.label, "label", on and C.inkSoft or C.dimmer) end
+        end
+    end
+    local function depend(obj, label, pred)
+        pred = pred or needs
+        if pred and type(obj.SetEnabled) == "function" then
+            deps[#deps + 1] = { obj = obj, label = label, pred = pred }
+        end
+        -- A choice, stepper or dropdown that changes refreshes its dependents at once.
+        if obj.changed == nil then obj.changed = refreshDeps end
+    end
+    function api.needs(pred) needs = pred end
+    function api.enable(obj, pred, label) depend(obj, label, pred) return obj end
     f.searchItems = {}  -- labels for the settings search (text, object, section)
     local function track(obj, x, yy)
         items[#items + 1] = { obj = obj, x = x, y = yy, sec = cur }
@@ -65,15 +86,18 @@ local function sheet(width, opts)
     local relayout
     local function close()
         pending = nil
+        needs = nil
         if cur then
             cur.y1 = y
             cardTop = y - (cur.bare and 0 or CARD_BOTTOM) - CARD_GAP
         end
     end
-    function api.area(key, label)
+    -- opts.free: the area works without the page's module and stays reachable under the gate.
+    function api.area(key, label, aopts)
         close()
         curArea, curAreaLabel = key, label and L(label) or nil
         f.areas[#f.areas + 1] = { key = key, label = label }
+        if aopts and aopts.free then f.freeAreas[key] = true end
         if f.area == nil then f.area = key end
         cur = nil
     end
@@ -123,6 +147,7 @@ local function sheet(width, opts)
     -- A subhead inside a card.
     function api.sub(text)
         pending = nil
+        needs = nil
         if cur and y < cur.y0 - cur.headH - CARD_TOP then y = y - 6 end
         local fs = Theme:Text(f, nil, C.dim, "labelBold")
         fs:SetText(L(text))
@@ -138,12 +163,15 @@ local function sheet(width, opts)
         -- Stay inside the label column, one line.
         fs:SetWidth(LABEL_W - 8)
         fs:SetWordWrap(false)
-        track(fs, 0, y - 5)
         if label ~= "" then search(L(label), fs) end
         -- A choice wider than its room becomes a dropdown.
         if control.FitTo then control:FitTo(inner - LABEL_W) end
+        -- The label on the middle of a taller control (a choice's well).
+        local ch = tonumber(control:GetHeight()) or 24
+        track(fs, 0, y - 5 - math.max(0, math.floor((ch - 24) / 2)))
         track(control, LABEL_W, y)
         if control.Refresh then controls[#controls + 1] = control end
+        depend(control, fs)
         y = y - (height or 32)
         return control
     end
@@ -166,12 +194,14 @@ local function sheet(width, opts)
         end
         search(L(label), c)
         controls[#controls + 1] = c
+        depend(c)
         return c
     end
     function api.button(text, w, onClick, x)
         pending = nil
         local b = ns.UI.Button(f, text, w, onClick)
         search(L(text), b)
+        depend(b)
         return track(b, x or 0, y)
     end
     -- A button with a short hint beside it.
@@ -199,6 +229,7 @@ local function sheet(width, opts)
         track(obj, x or 0, y)
         if obj.DynHeight then items[#items].dynH = height or 24 end
         if obj.Refresh then controls[#controls + 1] = obj end
+        depend(obj)
         y = y - (height or 24)
         return obj
     end
@@ -213,11 +244,15 @@ local function sheet(width, opts)
         y = y - math.max(18, (fs:GetStringHeight() or 14) + 6)
         return fs
     end
-    function api.refresh() for _, c in ipairs(controls) do c:Refresh() end end
+    function api.refresh()
+        for _, c in ipairs(controls) do c:Refresh() end
+        refreshDeps()
+    end
     -- Anything with a Refresh takes part in api.refresh.
     function api.watch(obj) controls[#controls + 1] = obj return obj end
     relayout = function()
-        local top, shiftOf = top0, {}
+        -- Under a closed gate only the free areas show, from the top of the page.
+        local top, shiftOf = f.gated and (-2 - (f.gateTop or 0)) or top0, {}
         -- Lists that changed their height: how much each section grows and each item moves.
         local growOf, dyns = {}, {}
         for _, it in ipairs(items) do
@@ -236,6 +271,7 @@ local function sheet(width, opts)
         end
         for _, sec in ipairs(sections) do
             local visible = sec.area == nil or sec.area == f.area
+            if f.gated and not (sec.area and f.freeAreas[sec.area]) then visible = false end
             sec.visible = visible
             local open = isOpen(sec)
             sec.open = open
@@ -283,6 +319,24 @@ local function sheet(width, opts)
         if f.onArea then f.onArea(key) end
         relayout()
     end
+    -- Closed gate: only the free areas show; the head (PageHead) hides its switch and tiles.
+    function f.SetGated(on)
+        on = on and true or false
+        if f.gated == on then return end
+        f.gated = on
+        if on and not f.freeAreas[f.area] then
+            for _, a in ipairs(f.areas) do
+                if f.freeAreas[a.key] then
+                    f.area = a.key
+                    if f.onArea then f.onArea(a.key) end
+                    break
+                end
+            end
+        end
+        if f.onGate then f.onGate(on) end
+        relayout()
+    end
+    function f.HasFree() return next(f.freeAreas) ~= nil end
     -- Search: shows the area of an item and opens its section.
     function f.RevealObj(obj)
         local sec
@@ -340,7 +394,8 @@ PAGES = {
         module = "PlayerAuras", addons = { "ElvUI" }, areaOf = function(id) return ns.AurasPage and ns.AurasPage.AreaOf(id) end },
     { "actionbars", "Aktionsleisten", "Aussehen der Knöpfe, Texte, Raster, Sichtbarkeit, Sonderleisten",
         function() return ns.ActionBarsPage and ns.ActionBarsPage.Build() end,
-        module = "ActionBars", addons = { "Bartender4", "Dominos", "ElvUI" },
+        -- headSwitch: "Leisten anordnen" is the module's switch; the skin parts work without it.
+        module = "ActionBars", headSwitch = true, addons = { "Bartender4", "Dominos", "ElvUI" },
         areaOf = function(id) return ns.ActionBarsPage and ns.ActionBarsPage.AreaOf(id) end },
     { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
         function() return ns.MeterOptions and ns.MeterOptions:Frame() end ,
@@ -458,9 +513,20 @@ function Settings.TakenBy(p)
         end
     end
 end
+-- A module with a key of its own counts as on only with both (ModulesPage.FEATURES).
+local function moduleOn(name)
+    local MP = ns.ModulesPage
+    if MP and MP.FeatureOn then return MP.FeatureOn(name) end
+    return ns.Config:IsModuleEnabled(name)
+end
+local function setModule(name, on)
+    local MP = ns.ModulesPage
+    if MP and MP.SetFeature then return MP.SetFeature(name, on) end
+    ns.Config:SetModuleEnabled(name, on)
+end
 local function gateReason(p)
     if shownAnyway[p[1]] then return nil end
-    if p.module and not p.headSwitch and ns.modules[p.module] and not ns.Config:IsModuleEnabled(p.module) then
+    if p.module and not p.headSwitch and ns.modules[p.module] and not moduleOn(p.module) then
         return "off"
     end
     local a = Settings.TakenBy(p)
@@ -471,7 +537,8 @@ Settings.GateReason = gateReason  -- tests
 function Settings.Page(key) return built[(resolve(key))] end  -- tests
 
 local gate
-local function showGate(p, reason, addon)
+-- free: the page shows its free areas under the card. Returns the card's height.
+local function showGate(p, reason, addon, free)
     if not gate then
         gate = CreateFrame("Frame", nil, body)
         gate:SetSize(CONTENT_W, 200)
@@ -492,13 +559,14 @@ local function showGate(p, reason, addon)
         gate.head:SetText(L("Modul aus"))
         gate.text:SetText(L("Das Modul „%s“ ist aus. BoroUI lässt diesen Teil in Ruhe; es gilt Blizzards Standard oder ein anderes Addon."):format(label))
         gate.a:SetText(L("Modul einschalten und neu laden"))
-        gate.onA = function() ns.Config:SetModuleEnabled(p.module, true) ns.UI.AskReload() end
+        gate.onA = function() setModule(p.module, true) ns.UI.AskReload() end
     else
         gate.head:SetText(L("Ein anderes Addon übernimmt"))
         gate.text:SetText(L("%s ist geladen und übernimmt „%s“. BoroUIs Einstellungen dafür sind ausgeblendet; stell es in %s ein. Damit sich nichts doppelt, kannst du BoroUIs Modul ausschalten."):format(addonTitle(addon), label, addonTitle(addon)))
         gate.a:SetText(L("BoroUI-Modul ausschalten und neu laden"))
-        gate.onA = function() ns.Config:SetModuleEnabled(p.module, false) ns.UI.AskReload() end
+        gate.onA = function() setModule(p.module, false) ns.UI.AskReload() end
     end
+    if free then gate.text:SetText(gate.text:GetText() .. " " .. L("Was auch ohne BoroUIs Modul wirkt, steht darunter.")) end
     gate.b:SetText(L("Trotzdem anzeigen"))
     gate.onB = function()
         shownAnyway[p[1]] = true
@@ -511,11 +579,13 @@ local function showGate(p, reason, addon)
     gate.a:SetPoint("TOPLEFT", 16, -40 - th - 16)
     gate.b:ClearAllPoints()
     gate.b:SetPoint("LEFT", gate.a, "RIGHT", 8, 0)
-    gate:SetHeight(40 + th + 16 + 24 + 16)
+    local gh = 40 + th + 16 + 24 + 16
+    gate:SetHeight(gh)
     gate:SetPoint("TOPLEFT", 0, -2)
     gate:Show()
     body:SetHeight(th + 120)
     scroll:SetVerticalScroll(0)
+    return gh
 end
 
 -- Gated pages in quiet ink.
@@ -537,9 +607,29 @@ local function showPage(key)
     hint:SetText(L(p[3]))
     for _, f in pairs(built) do f:Hide() end
     local reason, addon = gateReason(p)
-    if reason then showGate(p, reason, addon) return end
+    if reason then
+        -- Areas that work without the module stay reachable under the card.
+        local ok, f = pcall(ensurePage, p)
+        f = ok and f and f.SetGated and f.HasFree() and f or nil
+        local gh = showGate(p, reason, addon, f ~= nil)
+        if not f then return end
+        f.SetGated(true)
+        f.gateOffset = gh + 14
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", 0, -f.gateOffset)
+        f:Show()
+        if f.Refresh then f:Refresh() end
+        body:SetHeight(math.max(1, (f:GetHeight() or 0) + f.gateOffset))
+        return
+    end
     local f = ensurePage(p)
     if not f then return end
+    if f.SetGated and f.gateOffset then
+        f.SetGated(false)
+        f.gateOffset = nil
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", 0, 0)
+    end
     f:Show()
     if f.Refresh then f:Refresh() end
     if f.embedded and f.OnPage then f:OnPage() end
@@ -743,47 +833,11 @@ local function buildSearch(side)
     return box
 end
 
--- Page switch: the pages of a group as a row of switches; gated pages in ash.
+-- Page switch: the pages of a group as a row of segments (UI.Segment); gated pages in ash.
 local NAV_H = 26
 local function navButton(parent, label, key)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetSize(80, NAV_H)
-    local on = Theme:Plate(b, { radius = R.control, grad = Theme.grad.surfOn, ring = C.ctlEdge, keepRing = true, lit = true })
-    local wash = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = false, base = 1 })
-    local fs = Theme:Text(b, nil, C.dim, "label")
-    fs:SetPoint("CENTER", 0, 0)
-    fs:SetText(L(label))
-    -- As wide as its bold label, so the row stands still.
-    Theme:SetRole(fs, "labelBold", C.dim)
-    local tw = fs.GetStringWidth and fs:GetStringWidth() or 0
-    if not tw or tw < 8 then tw = #L(label) * 7 end
-    b.natural = math.floor(tw + 0.5) + 22
-    b:SetWidth(b.natural)
-    wash:SetShown(false)
-    local active, muted = false, false
-    local function ink()
-        if active then return C.lite end
-        return muted and C.dimmer or C.dim
-    end
-    function b:SetActive(state)
-        active = state
-        on:SetShown(state)
-        Theme:SetRole(fs, state and "labelBold" or "label", ink())
-    end
-    function b:SetMuted(state)
-        muted = state and true or false
-        Theme:SetRole(fs, active and "labelBold" or "label", ink())
-    end
-    b:SetScript("OnEnter", function()
-        if active then return end
-        wash:SetShown(true)
-        Theme:SetRole(fs, "label", C.inkHi)
-    end)
-    b:SetScript("OnLeave", function()
-        wash:SetShown(false)
-        Theme:SetRole(fs, active and "labelBold" or "label", ink())
-    end)
-    b:SetScript("OnClick", function() wash:SetShown(false) showPage(key) end)
+    local b = ns.UI.Segment(parent, label)
+    b:SetScript("OnClick", function() showPage(key) end)
     b:SetActive(false)
     return b
 end
@@ -947,7 +1001,7 @@ local function build()
         b:SetPoint("TOPLEFT", frame, "TOPLEFT", (RAIL - 42) / 2, -TITLE - 4 - (i - 1) * 48)
         rails[g.name] = b
     end
-    Settings.rails = rails  -- tests
+    Settings.rails, Settings.navs = rails, navs  -- tests
     local shownGroup
     showGroup = function(name, key)
         lastIn[name] = key
@@ -1044,7 +1098,7 @@ function Settings:IsShown() return frame and frame:IsShown() end
 -- A page changed its height: the scroll body follows.
 function Settings:Relayout(f)
     if not (body and f and built[current] == f) then return end
-    local h = (f:GetHeight() or 0) - (f.embedded and not f.keepHead and 46 or 0)
+    local h = (f:GetHeight() or 0) - (f.embedded and not f.keepHead and 46 or 0) + (f.gateOffset or 0)
     body:SetHeight(math.max(1, h))
 end
 

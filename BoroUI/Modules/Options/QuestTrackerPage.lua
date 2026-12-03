@@ -31,7 +31,10 @@ function P.Build()
     s, f = Head.Sheet({
         page = "questtracker", areas = P.AREAS,
         get = function() return P.area end, set = function(k) P.area = k end,
-        switch = { label = "BoroUI-Quest-Tracker (statt Blizzards)", get = g("enabled"), set = st("enabled"),
+        -- One state with the switch on the page "Module" (ModulesPage.FEATURES).
+        switch = { label = "BoroUI-Quest-Tracker (statt Blizzards)",
+            get = function() return ns.ModulesPage.FeatureOn("QuestTracker") end,
+            set = function(v) ns.ModulesPage.SetFeature("QuestTracker", v) end,
             hint = "Die verfolgten Quests in BoroUIs Karte mit Stufe, Zielen und Fortschritt. Ein- und Ausschalten wirkt nach /reload." },
         tiles = {
             { "move", "Tracker verschieben", "Den Tracker an seinen Platz ziehen",
@@ -82,6 +85,7 @@ function P.Build()
     s.row("Hintergrund", UI.Choice(f, { { "card", "BoroUI-Karte" }, { "glass", "Dunkles Glas" }, { "head", "Nur Kopf" },
         { "none", "Ohne" } }, g("background"), st("background"), apply))
     s.note("„Nur Kopf“: nur das Kopfband mit „Quests“ hat eine Fläche, die Quests stehen frei über der Spielwelt.")
+    s.needs(function() return ns.Config:Get("questtracker").background ~= "none" end)
     s.row("Deckkraft", UI.Stepper(f, g("bgAlpha"), st("bgAlpha"), 0.1, 1, 0.05, pct, apply))
 
     -- Quests.
@@ -127,6 +131,7 @@ function P.Build()
     s.section("Im Kampf", "Den Tracker abdunkeln oder ausblenden")
     s.row("Zeigen", UI.Choice(f, { { "show", "Normal" }, { "fade", "Abdunkeln" }, { "hide", "Ausblenden" } },
         g("combat"), st("combat"), apply))
+    s.needs(function() return ns.Config:Get("questtracker").combat == "fade" end)
     s.row("Abgedunkelt", UI.Stepper(f, g("combatAlpha"), st("combatAlpha"), 0.1, 0.9, 0.05, pct, apply))
     s.section("Lange Listen", "Wenn die Quests nicht in die höchste Höhe passen")
     s.check("Mit dem Mausrad scrollen", g("wheelScroll"), st("wheelScroll"), apply)
@@ -139,11 +144,13 @@ function P.Build()
     s.check("Im Bosskampf", g("collapseBoss"), st("collapseBoss"), auto)
     s.section("Andere Tracker", "Blizzards Tracker und Questie neben dem eigenen")
     s.check("Blizzards Tracker ausblenden (Einschalten nach /reload)", g("hideBlizzard"), st("hideBlizzard"))
+    s.needs(g("hideBlizzard"))
     s.check("Blizzards Tracker in Szenarien behalten (Szenario, Tiefe, Dungeon mit Zielen, Mythisch+)",
         g("keepBlizzardInScenario"), st("keepBlizzardInScenario"), function()
             if ns.QuestTrackerMode and QT and QT:IsActive() then ns.QuestTrackerMode.Sync() end
             apply()
         end)
+    s.needs(nil)
     s.check("Eigener Block für Szenario, Tiefe und Mythisch+", g("ownScenario"), st("ownScenario"), function()
         if ns.QuestTrackerMode and QT and QT:IsActive() then ns.QuestTrackerMode.Sync() end
         apply()
@@ -156,14 +163,26 @@ function P.Build()
     s.note("BoroUI zeigt Quests, Weltquests, Bonusziele, verfolgte Erfolge, Rezepte, Sammlungen, Aktivitäten "
         .. "des Reiseprotokolls und die Hinweise auf fertige oder entdeckte Auto-Quests.")
 
-    -- Blizzards Tracker.
-    s.area("blizzard", "Blizzards Tracker")
+    -- Blizzards Tracker: works without the own tracker (free under the gate).
+    s.area("blizzard", "Blizzards Tracker", { free = true })
     s.section("Blizzards Tracker", "Aussehen, wenn der eigene Tracker aus ist oder Questies Vorrang hat")
     local function tracker() if ns.Skin.ApplyTracker then ns.Skin.ApplyTracker() end end
+    -- The skin's own switch (also listed on the page "Fenster und Skins").
+    local Skin = ns.Skin
+    local skinStart = Skin:IsEnabled("ObjectiveTracker")
+    local function skinOn() return Skin:IsEnabled("ObjectiveTracker") end
+    local sk = s.check("Blizzards Tracker im BoroUI-Look", skinOn, function(v) Skin:SetEnabled("ObjectiveTracker", v) end)
+    sk.Refresh0 = sk.Refresh
+    function sk:Refresh() self:Refresh0(skinOn() ~= skinStart and L("nach /reload") or nil) end
+    P.skinCheck = sk  -- tests
+    s.skip(0)  -- the master alone on its line
+    s.needs(skinOn)
     s.check("Dunkle Glasfläche unter den Abschnitten", cfgGet("tracker", "glass"), cfgSet("tracker", "glass"), tracker)
+    s.needs(function() return skinOn() and ns.Config:Get("tracker").glass end)
     s.row("Deckkraft", UI.Stepper(f, cfgGet("tracker", "glassAlpha"), cfgSet("tracker", "glassAlpha"), 0.1, 0.9, 0.05,
         pct, tracker))
     s.sub("Schriftgrößen")
+    s.needs(skinOn)
     s.row("Abschnittstitel", UI.Stepper(f, cfgGet("tracker", "headSize"), cfgSet("tracker", "headSize"), 11, 22, 0.5,
         pt, tracker))
     local function auto(v) return v == 0 and L("Automatisch") or ("%s pt"):format(v) end

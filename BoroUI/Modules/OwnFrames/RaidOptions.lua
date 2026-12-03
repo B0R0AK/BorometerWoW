@@ -27,6 +27,8 @@ function R.BuildOptions(s, f)
     local on = s.check("Eigene Raidfenster (Blizzards aus)", g("enabled"), st("enabled"))
     on.Refresh0 = on.Refresh
     function on:Refresh() self:Refresh0(cfg().enabled ~= start and L("nach /reload") or nil) end
+    s.skip(0)  -- the master alone on its line
+    s.needs(g("enabled"))
     s.check("Auch in der Gruppe, statt der Gruppenfenster", g("inParty"), st("inParty"), apply)
     s.check("Gleicher Platz für alle Stufen", g("samePlace"), st("samePlace"), apply)
     s.sub("Gezeigte Raidgruppen")

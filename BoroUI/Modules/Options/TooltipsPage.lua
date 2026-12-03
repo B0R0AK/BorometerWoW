@@ -25,7 +25,8 @@ local function tips() if ns.Tips then ns.Tips.Apply() end end
 
 function P.Units(s, f)
     local UI = ns.UI
-    s.area("units", "Einheiten")
+    -- The added lines (Modules/Tooltips) run without the skin: free under the gate.
+    s.area("units", "Einheiten", { free = true })
     s.section("Name", "Die oberste Zeile im Tooltip eines Spielers")
     s.check("Spielernamen in Klassenfarbe", infoGet("classColor"), infoSet("classColor"), tips)
     s.check("Titel im Namen zeigen", infoGet("title"), infoSet("title"), tips)
@@ -57,7 +58,7 @@ function P.More(s)
 end
 
 function P.Items(s)
-    s.area("items", "Gegenstände")
+    s.area("items", "Gegenstände", { free = true })
     s.section("Vergleich", "Blizzards Vergleich mit dem, was du trägst")
     s.check("Gegenstände immer vergleichen (ohne Umschalt)", function() return ns.TipsItem.GetCompare() end,
         function(v) ns.TipsItem.SetCompare(v) end)
@@ -70,7 +71,7 @@ function P.Items(s)
 end
 
 function P.Auras(s)
-    s.area("auras", "Auren und IDs")
+    s.area("auras", "Auren und IDs", { free = true })
     s.section("Auren", "Buffs und Debuffs unter der Maus")
     s.check("Quelle einer Aura zeigen („Von: Name“)", infoGet("auraSource"), infoSet("auraSource"), tips)
     s.note("Nur außerhalb von Kampf und Sperren: dort sind Auren für Addons geheim, die Zeile fehlt dann.")
@@ -94,7 +95,7 @@ function P.Build()
         switch = { label = "Tooltips im BoroUI-Look", get = skinOn,
             set = function(v) ns.Config:Get("skins").enabled.Tooltips = v and true or false end,
             hint = "Fläche, Schrift, Lebensbalken und Platz aller Tooltips. Ein- und Ausschalten wirkt nach /reload; "
-                .. "ohne den Skin fasst BoroUI keinen Tooltip an." },
+                .. "die Zeilen aus „Einheiten“, „Gegenstände“ und „Auren und IDs“ kommen auch ohne den Skin dazu." },
         tiles = {
             { "move", "Tooltip-Platz setzen", "Bei „An fester Stelle“: den Griff „Tooltip“ dorthin ziehen, wo er erscheinen soll",
                 function() if ns.Hub then ns.Hub:ToggleMovers() end end },
@@ -112,6 +113,7 @@ function P.Build()
         .. "der Ring neutral. Die Größe gilt für den Tooltip, die Vergleichs-Tooltips und angeklickte Links.")
     s.section("Schrift", "Textschrift für alle Zeilen, die Kopfzeile etwas größer und halbfett")
     s.check("BoroUI-Schrift in Tooltips (Ausschalten wirkt nach dem Neuladen)", cfgGet("font"), cfgSet("font"), apply)
+    s.needs(cfgGet("font"))
     s.row("Schriftgröße", UI.Stepper(f, cfgGet("size"), cfgSet("size"), 10, 18, 1,
         function(v) return ("%d pt"):format(v) end, apply))
     local function textGet() local v = ns.Config:Get("tooltips").outline return v ~= "all" and v or nil end
@@ -133,6 +135,7 @@ function P.Build()
     s.section("Wo der Tooltip erscheint", "Gilt für Tooltips ohne eigenen Platz: Einheiten in der Welt, Einheitenfenster, Aktionsleisten")
     s.row("Platz", UI.Choice(f, { { "blizzard", "Wie Blizzard" }, { "mouse", "An der Maus" },
         { "fixed", "An fester Stelle" } }, cfgGet("anchor"), cfgSet("anchor"), apply))
+    s.needs(function() return ns.Config:Get("tooltips").anchor == "mouse" end)
     s.row("Abstand zur Maus", UI.Stepper(f, cfgGet("mouseGap"), cfgSet("mouseGap"), 0, 60, 2,
         ns.Theme.Px, apply))
     s.note("„Wie Blizzard“: unten rechts, verschiebbar in Blizzards Edit Mode. „An fester Stelle“: der Griff "

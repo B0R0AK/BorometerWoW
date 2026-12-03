@@ -30,8 +30,9 @@ ns.SkinLabels = {
         TaxiFrame = { "Flugmeister", "Fenster", "Flugkarte beim Flugmeister" },
         LootFrame = { "Beute", "Fenster", "Das Beutefenster: Karte, Titel, Schließen" },
         StaticPopups = { "Dialoge", "Fenster", "Rückfragen wie „Wirklich löschen?“" },
-        Tooltips = { "Tooltips", "Fenster", "Alle Tooltips; Einstellungen auf der Seite „Tooltips“" },
-        ObjectiveTracker = { "Quest-Tracker", "Fenster", "Blizzards Tracker (Seite „Quest-Tracker“)" },
+        Tooltips = { "Tooltips", "Fenster", "Ein und aus auf der Seite „Tooltips“", page = "tooltips" },
+        ObjectiveTracker = { "Quest-Tracker", "Fenster", "Ein und aus auf der Seite „Quest-Tracker“, Bereich „Blizzards Tracker“",
+            page = "questtracker", area = "blizzard" },
         MicroMenu = { "Mikromenü", "System", "Kleine Menüknöpfe unten rechts" },
         BagBar = { "Taschenleiste", "Charakter", "Taschenplätze unten rechts" },
         ActionBars = { "Aktionsleisten", "Charakter", "Knöpfe der Aktionsleisten" },
@@ -72,8 +73,9 @@ ns.SkinLabels = {
         CalendarDetails = { "Kalender: Tage und Köpfe", "System", "Tage, Wochentage und Termine im Kalender" },
         LossOfControl = { "Kontrollverlust", "System", "Die Anzeige bei Betäubung, Stille und anderem Kontrollverlust" },
         MirrorTimer = { "Atem- und Erschöpfungsbalken", "System", "Balken beim Tauchen und bei Erschöpfung" },
-        CooldownManager = { "Cooldown Manager", "System", "Blizzards Abklingzeiten-Anzeige (Seite „Abklingzeiten“)" },
-        SwingTimer = { "Swingtimer", "System", "Blizzards Schlagbalken in WoW Forever (Seite „Abklingzeiten“)" },
+        CooldownManager = { "Cooldown Manager", "System", "Ein und aus auf der Seite „Abklingzeiten“", page = "cooldowns" },
+        SwingTimer = { "Swingtimer", "System", "Ein und aus auf der Seite „Abklingzeiten“, Bereich „Swingtimer“",
+            page = "cooldowns", area = "swing" },
         Durability = { "Haltbarkeit der Ausrüstung", "System", "Karte mit Figur und Prozentzahl bei beschädigter Ausrüstung" },
         Totems = { "Totems", "Charakter", "Totemleiste (Forever) und die gestellten Totems am Spielerfenster" },
         PersonalResource = { "Persönliche Ressourcenanzeige", "System", "Lebens- und Ressourcenbalken unter dem Charakter" },
@@ -117,9 +119,9 @@ ns.SkinLabels = {
     },
 }
 
--- Label, group, sentence and the page that switches it (or nil) of a skin.
+-- Label, group, sentence, the page that switches it (or nil) and its area there, of a skin.
 function ns.SkinLabels:Get(name)
     local entry = self.skins[name]
-    if entry then return entry[1], entry[2], entry[3], entry.page end
+    if entry then return entry[1], entry[2], entry[3], entry.page, entry.area end
     return name, "Weitere", "Ohne Beschreibung", nil
 end

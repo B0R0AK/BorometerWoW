@@ -76,6 +76,22 @@ function H.Sheet(o)
         if chips then chips:Refresh() end
         if o.onArea then o.onArea(k) end
     end
+    -- Under a closed gate (Settings.lua) switch and tiles go; the chips of the free areas move up.
+    f.onGate = function(gated)
+        if f.switch then f.switch:SetShown(not gated) end
+        if f.switchHint then f.switchHint:SetShown(not gated) end
+        for _, t in ipairs(f.tiles) do t:SetShown(not gated) end
+        f.gateTop = 0
+        if not chips then return end
+        local n = 0
+        for _ in pairs(f.freeAreas) do n = n + 1 end
+        chips:Only(gated and f.freeAreas or nil)
+        chips:Refresh()
+        chips:ClearAllPoints()
+        chips:SetPoint("TOPLEFT", f, "TOPLEFT", 0, gated and 0 or chipsY)
+        chips:SetShown(not gated or n > 1)
+        if gated and n > 1 then f.gateTop = (chips:GetHeight() or 32) + 14 end
+    end
     return s, f
 end
 

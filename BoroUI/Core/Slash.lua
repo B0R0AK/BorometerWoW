@@ -148,6 +148,8 @@ SlashCmdList.BOROMETER = function(msg)
         end
     elseif cmd == "module" and a and ns.modules[a] and (b == "on" or b == "off") then
         ns.Config:SetModuleEnabled(a, b == "on")
+        -- Switching on also sets the feature's own key (one switch per feature, ModulesPage.lua).
+        if b == "on" and ns.ModulesPage and ns.ModulesPage.SetFeature then ns.ModulesPage.SetFeature(a, true) end
     else
         for _, line in ipairs(help) do ns.Debug.Print(line) end
     end

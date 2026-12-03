@@ -13,9 +13,9 @@ ns.Config:Register("skinspanel", { open = {} })
 function M.Grouped()
     local byGroup = {}
     for _, skin in ipairs(ns.Skin:List()) do
-        local label, group, sentence, page = Labels:Get(skin.name)
+        local label, group, sentence, page, area = Labels:Get(skin.name)
         byGroup[group] = byGroup[group] or {}
-        table.insert(byGroup[group], { name = skin.name, label = label, sentence = sentence, page = page,
+        table.insert(byGroup[group], { name = skin.name, label = label, sentence = sentence, page = page, area = area,
             addon = skin.addon })
     end
     local out = {}
@@ -29,13 +29,24 @@ function M.Grouped()
     return out
 end
 
+-- Whether the addon a skin waits for is loaded (nil: always-loaded UI).
+local function loaded(addon) return not addon or C_AddOns.IsAddOnLoaded(addon) and true or false end
+M.AddonLoaded = loaded
+
+-- A third-party addon that is not loaded: its skin cannot run. Blizzard's load-on-demand
+-- addons (Blizzard_*) load with their window and do not count.
+function M.AddonMissing(addon)
+    if not addon or addon:find("^Blizzard_") then return false end
+    return not loaded(addon)
+end
+
 -- A skin whose switch differs from what runs.
 function M.Pending(name)
     local on, running = ns.Skin:IsEnabled(name), ns.Skin:IsApplied(name)
     if running and not on then return true end
     if on and not running and M.startedActive then
         for _, s in ipairs(ns.Skin:List()) do
-            if s.name == name then return not s.addon or C_AddOns.IsAddOnLoaded(s.addon) end
+            if s.name == name then return loaded(s.addon) end
         end
     end
     return false

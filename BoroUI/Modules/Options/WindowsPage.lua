@@ -124,7 +124,7 @@ local function skinList(s, f, list)
             local name = Theme:Text(cell, nil, C.text, "label")
             name:SetPoint("TOPLEFT", 22, -4)
             name:SetText(L(sk.label))
-            obj = UI.Button(cell, "Seite öffnen", 110, function() ns.Settings:Open(sk.page) end)
+            obj = UI.Button(cell, "Seite öffnen", 110, function() ns.Settings:Open(sk.page, sk.area) end)
             obj:SetPoint("TOPRIGHT", cell, "TOPRIGHT", 0, -2)
             name:SetPoint("RIGHT", obj, "LEFT", -8, 0)
             name:SetJustifyH("LEFT")
@@ -135,7 +135,12 @@ local function skinList(s, f, list)
                 function(v) ns.Skin:SetEnabled(nm, v) end, function() s.refresh() end)
             obj:SetPoint("TOPLEFT", 0, 0)
             obj.Refresh0 = obj.Refresh
-            function obj:Refresh() self:Refresh0(SP.Pending(nm) and "nach /reload" or nil) end
+            -- Another addon's skin without that addon: greyed out, its stored value kept.
+            function obj:Refresh()
+                local missing = SP.AddonMissing(sk.addon)
+                self:SetEnabled(not missing)
+                self:Refresh0(missing and "Addon nicht geladen" or (SP.Pending(nm) and "nach /reload" or nil))
+            end
             obj.skin = nm
         end
         local d = Theme:Text(cell, nil, C.dimmer, "hint")
@@ -195,12 +200,22 @@ local function skinGroup(s, f, g, lists)
     if #switchable > 1 then
         local bar = CreateFrame("Frame", nil, f)
         bar:SetSize(s.inner, 26)
+        -- Skins of addons that are not loaded stay as they are.
+        local function loadable()
+            local out = {}
+            for _, sk in ipairs(g.skins) do
+                if not sk.page and not SP.AddonMissing(sk.addon) then out[#out + 1] = sk.name end
+            end
+            return out
+        end
+        bar.loadable = loadable  -- tests
         local function both(state, label)
             local b
             b = UI.Button(bar, label, 96, function()
                 if b.confirm.Click() then return end
-                b.confirm.Arm(L(state and "Wirklich alle %d an?" or "Wirklich alle %d aus?"):format(#switchable),
-                    function() SP:SetAll(state, switchable) s.refresh() end)
+                local list = loadable()
+                b.confirm.Arm(L(state and "Wirklich alle %d an?" or "Wirklich alle %d aus?"):format(#list),
+                    function() SP:SetAll(state, list) s.refresh() end)
             end)
             b.confirm = K.Confirm(b, label, 6)
             return b
@@ -347,7 +362,8 @@ function P.Build()
     s.area("look", "Aussehen")
     lookArea(s, f)
     skinAreas(s, f)
-    s.area("npc", "Händler und Gespräch")
+    -- The helpers at merchants and NPCs have no module: free under the gate.
+    s.area("npc", "Händler und Gespräch", { free = true })
     ns.NpcOptions.Build(s, f)
     local done = Head.Finish(s, f, P.area)
     -- The search and another area show the whole list again.

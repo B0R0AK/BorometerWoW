@@ -7,12 +7,6 @@ local Theme = ns.Theme
 local C = Theme.color
 local R = Theme.radius
 
-local function textWidth(fs, text)
-    local w = fs.GetStringWidth and fs:GetStringWidth() or nil
-    if not w or w < 8 then w = #L(text) * 7 end
-    return math.floor(w + 0.5)
-end
-
 -- Action tile: title and one sentence. opts.hot = the page's one hot button; tile:SetOn(on,
 -- state) marks it; opts.macro makes it a secure button running that slash command.
 function UI.ActionTile(parent, width, height, title, text, onClick, opts)
@@ -128,56 +122,42 @@ function UI.ChoiceTiles(parent, width, cols, choices, get, set, onChange)
     return grid
 end
 
--- Area chips, wrapping. items = { { key, "Label" }, ... }; get() the open area, set(key).
+-- Area chips, wrapping, painted by UI.Segment. items = { { key, "Label" }, ... }; get() the
+-- open area, set(key). row:Only(keys) shows only those chips (nil: all).
 function UI.Chips(parent, width, items, get, set)
     local row = CreateFrame("Frame", nil, parent)
     Theme:Plate(row, { radius = R.nest, fill = C.well, ring = C.hair, keepRing = true })
-    local H, PADX = 26, 3
+    local H, PADX = UI.SEG_H, 3
     local chips = {}
-    local x, line = PADX, 0
     for _, it in ipairs(items) do
-        local b = CreateFrame("Button", nil, row)
-        local fs = Theme:Text(b, nil, C.dim, "label")
-        fs:SetPoint("CENTER")
-        fs:SetText(L(it[2]))
-        Theme:SetRole(fs, "labelBold", C.dim)
-        local w = textWidth(fs, it[2]) + 24
-        if x + w > width - PADX and x > PADX then
-            x, line = PADX, line + 1
-        end
-        b:SetSize(w, H)
-        b:SetPoint("TOPLEFT", row, "TOPLEFT", x, -PADX - line * (H + 2))
-        b.on = Theme:Plate(b, { radius = R.control, grad = Theme.grad.surfOn, ring = C.ctlEdge, keepRing = true, lit = true })
-        b.wash = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = false, base = 1 })
-        b.wash:SetShown(false)
-        b.fs, b.key = fs, it[1]
-        b.searchText = L(it[2])
-        b:SetScript("OnEnter", function(self)
-            if self.active then return end
-            self.wash:SetShown(true)
-            Theme:SetRole(fs, "label", C.inkHi)
-        end)
-        b:SetScript("OnLeave", function(self)
-            self.wash:SetShown(false)
-            Theme:SetRole(fs, self.active and "labelBold" or "label", self.active and C.lite or C.dim)
-        end)
-        b:SetScript("OnClick", function(self)
-            self.wash:SetShown(false)
+        local b = UI.Segment(row, it[2])
+        b.key = it[1]
+        b:SetScript("OnClick", function()
             set(it[1])
             row:Refresh()
         end)
         chips[#chips + 1] = b
-        x = x + w + 2
     end
-    row:SetSize(line == 0 and (x - 2 + PADX) or width, PADX * 2 + (line + 1) * H + line * 2)
     row.chips = chips
+    function row:Only(keys)
+        local x, line = PADX, 0
+        for _, b in ipairs(chips) do
+            local show = keys == nil or keys[b.key] == true
+            b:SetShown(show)
+            if show then
+                local w = b.natural
+                if x + w > width - PADX and x > PADX then x, line = PADX, line + 1 end
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", row, "TOPLEFT", x, -PADX - line * (H + 2))
+                x = x + w + 2
+            end
+        end
+        row:SetSize(line == 0 and (x - 2 + PADX) or width, PADX * 2 + (line + 1) * H + line * 2)
+    end
+    row:Only(nil)
     function row:Refresh()
         local v = get()
-        for _, b in ipairs(chips) do
-            b.active = b.key == v
-            b.on:SetShown(b.active)
-            Theme:SetRole(b.fs, b.active and "labelBold" or "label", b.active and C.lite or C.dim)
-        end
+        for _, b in ipairs(chips) do b:SetActive(b.key == v) end
     end
     return row
 end

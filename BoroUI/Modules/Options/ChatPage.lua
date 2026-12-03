@@ -67,6 +67,7 @@ function P.Build()
     s.note("Das Kopfband gilt für die BoroUI-Karte: die Reiterzeile als dunkleres Band oben in der Karte.")
     s.section("Schrift", "Schriftart, Kontur und Größe der Nachrichten")
     s.check("BoroUI-Schrift (Ausschalten wirkt nach dem Neuladen)", cfgGet("font"), cfgSet("font"), chat)
+    s.needs(function() return ns.Config:Get("chatskin").font ~= false end)
     local function textGet(field)
         local v = ns.Config:Get("chatskin")[field == "font" and "face" or "edge"]
         return v ~= "all" and v or nil

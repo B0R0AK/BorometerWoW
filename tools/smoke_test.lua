@@ -12122,7 +12122,9 @@ test("Module: a row per module with sentence, state and a way to its page; filte
     -- Cards by the groups of the window.
     local heads = shownHeads(f)
     assert(heads[L("Grundlagen")] and heads[L("Karte und Welt")] and heads[L("Fenster und Blizzard")], "a card per group")
-    -- A switch: "after /reload" beside it, the reload glows; back: nothing waits.
+    -- A switch: "after /reload" beside it, the reload glows; back: nothing waits. The state at
+    -- login includes the features' own keys (ModulesPage.FEATURES), which earlier tests changed.
+    for name in pairs(P.started) do P.started[name] = P.FeatureOn(name) end
     f:Refresh()
     assert(not P.reload.hot, "nothing waits")
     local xp = rows.XPBar.check
@@ -12153,6 +12155,266 @@ test("Module: a row per module with sentence, state and a way to its page; filte
     assert(P.filter == "" and hit.obj:IsShown(), "search clears the filter and shows the row")
     BorometerSettings:Hide()
 end)
+
+-- Settings package B (03.12.2026): disabled look, one segmented control, hover without gold,
+-- one switch per feature, free areas under a gate, shared quick-settings limits, missing addons.
+do
+local function fire(w, name, ...)
+    if w.scripts[name] then w.scripts[name](w, ...) end
+    for _, h in ipairs(w.hooks) do if h[1] == name then h[2](w, ...) end end
+end
+local function same(c, d) return c and d and c[1] == d[1] and c[2] == d[2] and c[3] == d[3] end
+local function rowOf(f, area, label)
+    for i, it in ipairs(f.items) do
+        if it.sec and it.sec.area == area and it.obj.text == ns.L(label) and f.items[i + 1] then return f.items[i + 1].obj, it.obj end
+    end
+end
+local function checkOf(f, area, label)
+    for _, it in ipairs(f.items) do
+        if it.sec and it.sec.area == area and it.obj.label and it.obj.label.text == ns.L(label) and it.obj.SetEnabled then
+            return it.obj
+        end
+    end
+end
+
+test("controls: disabled look, hover without gold, pressed label, one ink for a check", function()
+    local UI, C = ns.UI, ns.Theme.color
+    local clicks = 0
+    local b = UI.Button(UIParent, "Probe", 100, function() clicks = clicks + 1 end)
+    fire(b, "OnEnter")
+    assert(b.wash.fill.shown and same(b.label.tc, C.inkHi), "hover: tint wash and bright ink")
+    assert(not same(b.label.tc, C.lite), "no gold on hover")
+    fire(b, "OnMouseDown")
+    assert(b.face.points[1][5] == -1, "pressed: the label sinks 1 px")
+    fire(b, "OnMouseUp")
+    assert(b.face.points[1][5] == 0, "released: back")
+    fire(b, "OnLeave")
+    assert(not b.wash.fill.shown and same(b.label.tc, C.text), "rest")
+    b:SetEnabled(false)
+    assert(b.alpha == UI.DIM and not b:IsMouseEnabled() and same(b.label.tc, C.dimmer), "disabled: dim, no mouse, ash")
+    b:SetEnabled(true)
+    assert(b.alpha == 1 and b:IsMouseEnabled() and same(b.label.tc, C.text), "enabled again")
+    b:SetHot(true)
+    fire(b, "OnEnter")
+    assert(same(b.label.tc, C.inkOnGold), "the hot button keeps its look")
+    -- Edit Mode button: as high as a button, painted alike.
+    local em = UI.EditModeButton(UIParent, 96)
+    assert(em.h == 24, "24 px like UI.Button")
+    fire(em, "OnEnter")
+    assert(em.wash.fill.shown and same(em.label.tc, C.inkHi), "same hover")
+    fire(em, "OnLeave")
+    -- A check: one ink checked or not; disabled in ash.
+    local v = false
+    local c = UI.Check(UIParent, 200, "Probe", function() return v end, function(x) v = x end)
+    c:Refresh()
+    local inkOff = c.label.tc
+    v = true
+    c:Refresh()
+    assert(same(inkOff, c.label.tc) and same(inkOff, C.inkSoft), "unchecked does not look disabled")
+    c:SetEnabled(false)
+    assert(c.alpha == UI.DIM and not c:IsMouseEnabled() and same(c.label.tc, C.dimmer), "disabled check")
+    c:Refresh()
+    assert(same(c.label.tc, C.dimmer), "stays ash on refresh")
+    -- Stepper and dropdown.
+    local n = 5
+    local st = UI.Stepper(UIParent, function() return n end, function(x) n = x end, 0, 10, 1, tostring)
+    st:SetEnabled(false)
+    local kids = 0
+    for _, ch in ipairs(S.frames) do
+        if ch.parent == st and ch.label then
+            kids = kids + 1
+            assert(not ch:IsMouseEnabled() and ch.alpha ~= UI.DIM, "buttons take no mouse, the row is dimmed once")
+        end
+    end
+    assert(kids == 2 and st.alpha == UI.DIM, "both buttons")
+    local dd = UI.Dropdown(UIParent, 160, { { 1, "Eins" } }, function() return 1 end, function() end)
+    dd:SetEnabled(false)
+    assert(not dd:IsMouseEnabled() and dd.alpha == UI.DIM, "dropdown disabled")
+end)
+
+test("segments: choice, chips and page switch share one painter", function()
+    local UI, C = ns.UI, ns.Theme.color
+    local v = "a"
+    local ch = UI.Choice(UIParent, { { "a", "Alpha" }, { "b", "Beta" } }, function() return v end, function(x) v = x end)
+    ch:Refresh()
+    local a, b = ch.items[1], ch.items[2]
+    assert(a.h == 26 and ch.h == 30, "26 px segments in their well")
+    assert(a.on.fill.shown and same(a.fs.tc, C.lite), "active: raised plate, the selection's ink")
+    fire(b, "OnEnter")
+    assert(b.wash.fill.shown and same(b.fs.tc, C.inkHi), "hover: tint and bright ink")
+    fire(b, "OnLeave")
+    local changed = 0
+    ch.changed = function() changed = changed + 1 end
+    b.scripts.OnClick(b)
+    assert(v == "b" and b.active and not a.active and changed == 1, "click selects and reports")
+    ch:SetEnabled(false)
+    assert(ch.alpha == UI.DIM and not a:IsMouseEnabled() and same(a.fs.tc, C.dimmer), "disabled choice")
+    -- Chips and the page switch are segments too.
+    local chips = UI.Chips(UIParent, 400, { { "x", "Ix" }, { "y", "Ypsilon" } }, function() return "x" end, function() end)
+    chips:Refresh()
+    assert(chips.chips[1].h == 26 and chips.chips[1].on and chips.chips[1].active, "chip = segment")
+    chips:Only({ y = true })
+    assert(not chips.chips[1].shown and chips.chips[2].shown, "only the chosen chips")
+    ns.Settings:Open("general")
+    local nav = ns.Settings.navs.general
+    assert(nav and nav.h == 26 and nav.active and nav.on.fill.shown, "page switch = segment, the open page raised")
+    BorometerSettings:Hide()
+end)
+
+test("sheet: a master switch dims its rows at once; choices refresh their dependents", function()
+    local St, L = ns.Settings, ns.L
+    St:Open("auras", "buffs")
+    local f = St.Page("auras")
+    local k = ns.PlayerAurasModule.KindConfig("buffs")
+    local was = k.timer
+    k.timer = true
+    f:Refresh()
+    local master = checkOf(f, "buffs", "Restzeit zeigen")
+    local place, label = rowOf(f, "buffs", "Format")
+    assert(master and place and not place.disabled, "timer on: rows enabled")
+    master.scripts.OnClick(master)
+    assert(k.timer == false and place.disabled and same(label.tc, ns.Theme.color.dimmer), "off: rows and labels dimmed")
+    master.scripts.OnClick(master)
+    assert(k.timer == true and not place.disabled, "on again")
+    k.timer = was
+    -- Tooltips: the gap to the mouse only for "An der Maus".
+    St:Open("tooltips", "place")
+    local tf = St.Page("tooltips")
+    local o = ns.Config:Get("tooltips")
+    local anchor0 = o.anchor
+    local where = rowOf(tf, "place", "Platz")
+    local gap = rowOf(tf, "place", "Abstand zur Maus")
+    for _, seg in ipairs(where.items) do if seg.value == "mouse" then seg.scripts.OnClick(seg) end end
+    assert(o.anchor == "mouse" and not gap.disabled, "at the mouse: the gap counts")
+    for _, seg in ipairs(where.items) do if seg.value == "fixed" then seg.scripts.OnClick(seg) end end
+    assert(gap.disabled, "a choice refreshes its dependents at once")
+    o.anchor = anchor0
+    tf:Refresh()
+    BorometerSettings:Hide()
+end)
+
+test("one switch per feature: module row and head switch share one state", function()
+    local MP, Cfg, St = ns.ModulesPage, ns.Config, ns.Settings
+    local qt = Cfg:Get("questtracker")
+    local was = qt.enabled
+    -- A profile with the module on and the key off comes out off.
+    Cfg:SetModuleEnabled("QuestTracker", true)
+    qt.enabled = false
+    assert(not MP.FeatureOn("QuestTracker"), "module on, key off: off")
+    local entry = St.PageEntry("questtracker")
+    assert(St.GateReason(entry) == "off", "the page gates on the feature")
+    MP.SetFeature("QuestTracker", true)
+    assert(qt.enabled and Cfg:IsModuleEnabled("QuestTracker") and MP.FeatureOn("QuestTracker"), "on writes both")
+    MP.SetFeature("QuestTracker", false)
+    assert(qt.enabled == false and Cfg:IsModuleEnabled("QuestTracker"), "off writes the key, no live disable")
+    -- Module off, key on: off; switching on brings the module back.
+    qt.enabled = true
+    Cfg:SetModuleEnabled("QuestTracker", false)
+    assert(not MP.FeatureOn("QuestTracker"))
+    MP.SetFeature("QuestTracker", true)
+    assert(Cfg:IsModuleEnabled("QuestTracker") and MP.FeatureOn("QuestTracker"))
+    qt.enabled = was
+    -- Action bars: the head switch is the module's; the page never gates on it.
+    local ab = Cfg:Get("actionbars")
+    local take = ab.takeover
+    ab.takeover = false
+    assert(not MP.FeatureOn("ActionBars") and St.GateReason(St.PageEntry("actionbars")) == nil, "no gate on the takeover")
+    ab.takeover = take
+    for name in pairs(MP.FEATURES) do assert(ns.modules[name], name .. " is a module") end
+end)
+
+test("gate per area: the free areas stay under the card, the rest waits for the module", function()
+    local St, MP, Cfg = ns.Settings, ns.ModulesPage, ns.Config
+    local qt = Cfg:Get("questtracker")
+    local was = qt.enabled
+    qt.enabled = false
+    St:Open("questtracker")
+    local f = St.Page("questtracker")
+    assert(f and f:IsShown() and f.gated and f.freeAreas.blizzard, "page shown under the gate")
+    assert(f.area == "blizzard" and not f.switch.shown, "the free area, without the head switch")
+    for _, sec in ipairs(f.sections) do
+        assert(sec.visible == (sec.area == "blizzard"), "only the free area: " .. tostring(sec.key))
+    end
+    -- The skin of Blizzard's tracker has its switch here, first row of the area.
+    local QP = ns.QuestTrackerPage
+    assert(QP.skinCheck and QP.skinCheck.label.text == ns.L("Blizzards Tracker im BoroUI-Look"), "skin switch")
+    local first
+    for _, it in ipairs(f.items) do if it.sec and it.sec.area == "blizzard" and it.obj.SetEnabled then first = first or it.obj end end
+    assert(first == QP.skinCheck, "the first row of the area")
+    qt.enabled = true
+    St:Open("questtracker")
+    assert(not f.gated and f.switch.shown, "module on: the whole page")
+    qt.enabled = was
+    -- Tooltips: the added lines work without the skins; three chips under the gate.
+    Cfg:SetModuleEnabled("Skins", false)
+    St:Open("tooltips")
+    local tf = St.Page("tooltips")
+    assert(tf.gated and tf.chips.shown, "gated, the chips of the free areas")
+    local shownChips = 0
+    for _, c in ipairs(tf.chips.chips) do if c.shown then shownChips = shownChips + 1 end end
+    assert(shownChips == 3 and tf.freeAreas.units and tf.freeAreas.items and tf.freeAreas.auras, "units, items, auras")
+    -- Windows: the NPC helpers have no module.
+    St:Open("windows")
+    local wf = St.Page("windows")
+    assert(wf.gated and wf.area == "npc", "merchant and gossip under the gate")
+    Cfg:SetModuleEnabled("Skins", true)
+    St:Open("windows")
+    assert(not wf.gated, "back")
+    BorometerSettings:Hide()
+end)
+
+test("quick settings take label, limits and choices from the page", function()
+    local Q = ns.QuickSettings
+    local function row(id, label)
+        for _, r in ipairs(Q.RowsFor(id)) do if r.label == label then return r end end
+    end
+    local MO = ns.MinimapOptions
+    local shape = row("Minimap", "Form")
+    assert(shape and shape.choices == MO.SHAPES and #shape.choices == 7, "all shapes, rounded and round too")
+    local icons = row("Minimap", MO.ICON_SCALE[1])
+    assert(icons and icons.min == 0.5 and icons.max == 2, "symbol size 50-200 %")
+    local XO = ns.XPBarOptions
+    local w, h = row("XPBar", XO.WIDTH[1]), row("XPBar", XO.HEIGHT[1])
+    assert(w.min == 200 and w.max == 1600 and h.min == 6 and h.max == 30, "XP bar like its page")
+    local alpha = row("ActionBar1", "Deckkraft im Kampf")
+    assert(alpha and alpha.min == 0.1 and alpha.max == 1, "bar opacity in combat, 10-100 %")
+    local count = row("ActionBar1", "Knöpfe")
+    assert(count and count.max == 12, "twelve buttons on a bar")
+    local cp = Q.RowsFor("Unit_classpower")[1]
+    assert(cp.label == ns.OwnFramesPage.CLASSPOWER_POS[1] and cp.label == "Ort", "class resources: Ort")
+    local sp = row("PlayerAuras_buffs", "Abstand")
+    assert(sp and sp.max == 20, "aura spacing like the page")
+end)
+
+test("skin lists: a skin of an addon that is not loaded is greyed out, its value kept", function()
+    local St, P, SP = ns.Settings, ns.WindowsPage, ns.SkinsPanel
+    assert(SP.AddonMissing("BugSack") and not SP.AddonMissing("Blizzard_Calendar") and not SP.AddonMissing(nil),
+        "third-party only; Blizzard's load-on-demand addons do not count")
+    St:Open("windows", "addons")
+    local cell, grp
+    for _, g in ipairs(P.groups) do
+        for _, c in ipairs(g.grid and g.grid.cells or {}) do if c.skin.name == "BugSack" then cell, grp = c, g end end
+    end
+    assert(cell, "BugSack listed")
+    local en = ns.Config:Get("skins").enabled
+    local before = en.BugSack
+    St.Page("windows"):Refresh()
+    assert(cell.obj.disabled and not cell.obj:IsMouseEnabled(), "greyed out, not clickable")
+    assert(cell.obj.note.text == "Addon not loaded", "hint beside the label")
+    assert(en.BugSack == before, "stored value untouched")
+    if grp.bar then
+        for _, n in ipairs(grp.bar.loadable()) do assert(n ~= "BugSack", "Alle an/aus skip it") end
+    end
+    -- The addon loads later: enabled on the next refresh.
+    S.loaded = S.loaded or {}
+    S.loaded.BugSack = true
+    St.Page("windows"):Refresh()
+    assert(not cell.obj.disabled and cell.obj:IsMouseEnabled(), "enabled after the addon loaded")
+    assert(cell.obj.note.text ~= "Addon not loaded", "hint gone")
+    S.loaded.BugSack = nil
+    BorometerSettings:Hide()
+end)
+end
 
 test("Werkzeuge: tiles for the two ways to arrange, resets ask first, the command list, diagnosis runs the commands", function()
     local St, P, L = ns.Settings, ns.ToolsPage, ns.L
@@ -15102,7 +15364,9 @@ end)
 local swingFx
 test("swing timer skin: rail, texture, colour and type on Blizzard's bars, nothing written, no time read", function()
     local SW, T = ns.SwingSkin, ns.Theme
-    assert(ns.SkinLabels.skins.SwingTimer and ns.SkinLabels.skins.SwingTimer.page == nil, "own switch on the skins page")
+    -- The skins page links to the switch on the page "Abklingzeiten" (one switch per feature).
+    assert(ns.SkinLabels.skins.SwingTimer and ns.SkinLabels.skins.SwingTimer.page == "cooldowns"
+        and ns.SkinLabels.skins.SwingTimer.area == "swing", "the skins page links to its switch")
     assert(not SW.Available() and not SW.IsOn(), "Retail: no swing timer, the skin does not run")
     SW.Apply()
     swingFx = { main = CT.swingBar("Main Hand"), off = CT.swingBar("Off Hand"), ranged = CT.swingBar("Ranged") }
@@ -15201,7 +15465,9 @@ end)
 local cdFx
 test("cooldown manager skin: icons get shape, rim and BoroUI's type; states stay; nothing written, nothing read", function()
     local CD, T = ns.CooldownSkin, ns.Theme
-    assert(ns.SkinLabels.skins.CooldownManager and ns.SkinLabels.skins.CooldownManager.page == nil, "own switch on the skins page")
+    -- The skins page links to the switch on the page "Abklingzeiten" (one switch per feature).
+    assert(ns.SkinLabels.skins.CooldownManager and ns.SkinLabels.skins.CooldownManager.page == "cooldowns",
+        "the skins page links to its switch")
     cdFx = { essential = {}, utility = {}, buffIcons = {}, buffBars = {}, art = {} }
     local e1, a1 = CT.iconItem()
     local u1, a2 = CT.iconItem()
@@ -16969,8 +17235,8 @@ test("tooltips: comparison and clicked-link tooltips in the same plate; scale; t
         "Tooltips von Einheiten im Kampf ausblenden (Umschalt zeigt sie)", "Tooltip-Platz setzen" }) do
         assert(where[ns.L(german)] == "tooltips", german .. " found on " .. tostring(where[ns.L(german)]))
     end
-    -- The skin's switch stays in the list on "Fenster und Skins" (no page link instead of it).
-    assert(ns.SkinLabels.skins.Tooltips and ns.SkinLabels.skins.Tooltips.page == nil, "switch stays in the skins list")
+    -- One switch per feature: the list on "Fenster und Skins" links to this page instead.
+    assert(ns.SkinLabels.skins.Tooltips and ns.SkinLabels.skins.Tooltips.page == "tooltips", "the skins list links here")
     BorometerSettings:Hide()
 end)
 

@@ -36,6 +36,20 @@ local function pt(v) return ("%s pt"):format(v) end
 local function n(v) return ("%d"):format(v) end
 local pct = ns.Theme.Pct
 
+-- Labels and limits of a bar, shared with the quick settings (QuickSettings.lua): label, min,
+-- max (nil: the bar's number of buttons), step.
+P.LIMITS = { count = { "Knöpfe", 1, nil, 1 }, columns = { "Je Reihe", 1, nil, 1 }, size = { "Größe", 20, 64, 1 },
+    spacing = { "Abstand", 0, 16, 1 }, alpha = { "Deckkraft im Kampf", 0.1, 1, 0.05 } }
+function P.Most(i) return i == 9 and 10 or 12 end
+-- A stepper of a bar value by P.LIMITS.
+function P.Stepper(parent, key, get, set, most, fmt, onChange)
+    local l = P.LIMITS[key]
+    return ns.UI.Stepper(parent, get, set, l[2], l[3] or most, l[4], fmt, onChange, nil), l[1]
+end
+
+-- Bars are arranged only with "Leisten anordnen" on.
+local function arranging() return ns.ModulesPage.FeatureOn("ActionBars") end
+
 -- The rows of one bar (index: a number or a function giving it).
 local function barRows(s, f, index, most)
     local UI = ns.UI
@@ -48,14 +62,22 @@ local function barRows(s, f, index, most)
         if ns.ActionBarVisibility then ns.ActionBarVisibility.Apply(i()) end
         s.refresh()
     end
+    local function on() return arranging() and AB.BarConfig(i()).enabled and true or false end
+    local function row(key, fmt, apply)
+        local c, label = P.Stepper(f, key, g(key), st(key), most, fmt, apply)
+        s.row(label, c)
+    end
+    s.needs(arranging)
     s.check("Diese Leiste anordnen (aus: Blizzards Platz nach /reload)", g("enabled"), st("enabled"), relayout)
     s.sub("Raster")
-    s.row("Knöpfe", UI.Stepper(f, g("count"), st("count"), 1, most, 1, n, relayout))
-    s.row("Je Reihe", UI.Stepper(f, g("columns"), st("columns"), 1, most, 1, n, relayout))
-    s.row("Größe", UI.Stepper(f, g("size"), st("size"), 20, 64, 1, px, relayout))
-    s.row("Abstand", UI.Stepper(f, g("spacing"), st("spacing"), 0, 16, 1, px, relayout))
+    s.needs(on)
+    row("count", n, relayout)
+    row("columns", n, relayout)
+    row("size", px, relayout)
+    row("spacing", px, relayout)
     s.sub("Sichtbarkeit")
-    s.row("Deckkraft im Kampf", UI.Stepper(f, g("alpha"), st("alpha"), 0.1, 1, 0.05, pct, visible))
+    s.needs(on)
+    row("alpha", pct, visible)
     -- Out of combat: its own value once set, else the same as in combat.
     s.row("Deckkraft außerhalb Kampf", UI.Stepper(f, function()
         local o = AB.BarConfig(i())
@@ -68,6 +90,9 @@ end
 -- Rows of one text (key: hotkey | count | name | cd).
 local function textRows(s, f, key, apply)
     local UI, K = ns.UI, ns.DesignKit
+    -- Size, place and font follow the text's switch.
+    local show = { hotkey = "showHotkey", count = "showCount", name = "showMacroName", cd = "showCooldown" }
+    s.needs(function() return ns.Config:Get("actionbars")[show[key]] ~= false end)
     local function get(field)
         local v = ns.Config:Get("actionbars")[key .. (field == "font" and "Font" or "Edge")]
         return v ~= "all" and v or nil
@@ -86,8 +111,10 @@ function P.Build()
     local s, f = Head.Sheet({
         page = "actionbars", areas = P.AREAS,
         get = function() return P.area end, set = function(k) P.area = k end,
-        switch = { label = "Aktionsleisten von BoroUI anordnen",
-            get = cfgGet("actionbars", "takeover"), set = cfgSet("actionbars", "takeover"),
+        -- One state with the switch on the page "Module" (ModulesPage.FEATURES).
+        switch = { label = "Leisten von BoroUI anordnen (Knöpfe, Texte und Mikromenü gehen auch ohne)",
+            get = function() return ns.ModulesPage.FeatureOn("ActionBars") end,
+            set = function(v) ns.ModulesPage.SetFeature("ActionBars", v) end,
             hint = "Blizzards Knöpfe, Tasten und Seitenwechsel bleiben; BoroUI ordnet sie an. Ein- und Ausschalten wirkt nach /reload." },
         tiles = {
             { "move", "Leisten verschieben", "Leisten, Haltungsleiste und Mikromenü an ihren Platz ziehen",
@@ -114,7 +141,8 @@ function P.Build()
     end
 
     -- Knöpfe.
-    s.area("buttons", "Knöpfe")
+    -- Skin parts (Skins/ActionBars, ActionText, MicroMenu): free under the gate.
+    s.area("buttons", "Knöpfe", { free = true })
     s.section("Aussehen der Knöpfe", "Für alle Leisten, auch Haltungs-, Begleiter- und Besitzleiste")
     preview()
     s.row("Kante", UI.Choice(f, AS.FRAMES, cfgGet("actionbars", "frame"), cfgSet("actionbars", "frame"), look))
@@ -128,10 +156,11 @@ function P.Build()
         .. "Ob leere Knöpfe überhaupt da sind, stellt Blizzards Edit Mode ein („Immer Knöpfe zeigen“).")
 
     -- Texte.
-    s.area("texts", "Texte")
+    s.area("texts", "Texte", { free = true })
     s.section("Tastenbelegung", "Oben rechts auf dem Knopf; rot außer Reichweite")
     preview()
     s.check("Tastenbelegung zeigen", cfgGet("actionbars", "showHotkey"), cfgSet("actionbars", "showHotkey"), text)
+    s.needs(function() return ns.Config:Get("actionbars").showHotkey ~= false end)
     s.check("Kurz schreiben (C1 statt c-1)", cfgGet("actionbars", "shortKeys"), cfgSet("actionbars", "shortKeys"), text)
     textRows(s, f, "hotkey", text)
     s.note("Kurz: C, S, A für Strg, Umschalt, Alt; M4 für Maustaste 4, MU und MD für das Mausrad, N7 für den Ziffernblock.")
@@ -168,7 +197,7 @@ function P.Build()
     s.check("Rahmenkunst um den Knopf zeigen", cfgGet("actionbars", "extraArt"), cfgSet("actionbars", "extraArt"), look)
 
     -- Mikromenü.
-    s.area("micro", "Mikromenü")
+    s.area("micro", "Mikromenü", { free = true })
     s.section("Mikromenü", "Ort und Größe: „Leisten verschieben“ oder die Seite „Blizzard-Rahmen“")
     local function micro() if ns.Skin.ApplyMicroMenu then ns.Skin.ApplyMicroMenu() end s.refresh() end
     s.row("Stil", UI.Choice(f, { { "buttons", "Kacheln" }, { "bar", "Leiste" }, { "icons", "Nur Symbole" } },

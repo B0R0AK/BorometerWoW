@@ -56,13 +56,20 @@ end
 
 local HEAD_GAP, TILE_H = 10, 68
 
+-- Place of the class resources; shared with the quick settings (QuickSettings.lua).
+P.CLASSPOWER_POS = { "Ort", { { "below", "Unter dem Spielerfenster" }, { "above", "Über dem Spielerfenster" },
+    { "free", "Frei" } } }
+
+-- One state with the switch on the page "Module" (ModulesPage.FEATURES).
+local function featureOn() return ns.ModulesPage.FeatureOn("OwnFrames") end
+
 function P.Build()
     local Settings, UI = ns.Settings, ns.UI
     local OF = ns.OwnFramesModule
     local B = ns.OwnFramesBlocks
     local CL = ns.CastLayout
     local width = Settings.PAGE_W
-    local start = ns.Config:Get("ownframes").enabled
+    local start = featureOn()
 
     -- The chips first, to know the head's height.
     local chips = UI.Chips(UIParent, width, P.AREAS, function() return P.area end, function(k)
@@ -77,11 +84,11 @@ function P.Build()
 
     -- Main switch.
     local function apply() OF:ApplyChanged() s.refresh() end
-    local on = UI.Check(f, 420, "Eigene Einheitenfenster (Blizzards aus)", function() return ns.Config:Get("ownframes").enabled end,
-        function(v) ns.Config:Get("ownframes").enabled = v end, function() s.refresh() end)
+    local on = UI.Check(f, 420, "Eigene Einheitenfenster (Blizzards aus)", featureOn,
+        function(v) ns.ModulesPage.SetFeature("OwnFrames", v) end, function() s.refresh() end)
     on:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -2)
     on.Refresh0 = on.Refresh
-    function on:Refresh() self:Refresh0(ns.Config:Get("ownframes").enabled ~= start and L("nach /reload") or nil) end
+    function on:Refresh() self:Refresh0(featureOn() ~= start and L("nach /reload") or nil) end
     s.watch(on)
     s.search("Eigene Einheitenfenster (Blizzards aus)", on)
     local onHint = Theme:Text(f, nil, C.dimmer, "hint")
@@ -133,9 +140,9 @@ function P.Build()
     local function cpApply() if OF.ClassPower then OF.ClassPower.Apply() end s.refresh() end
     s.check("Klassenressourcen und Totems zeigen", function() return ns.Config:Get("ownframes").classPower end,
         function(v) ns.Config:Get("ownframes").classPower = v end, cpApply)
+    s.needs(function() return ns.Config:Get("ownframes").classPower ~= false end)
     -- "Frei": a place of its own in the move mode.
-    s.row("Ort", UI.Choice(f, { { "below", "Unter dem Spielerfenster" }, { "above", "Über dem Spielerfenster" },
-        { "free", "Frei" } }, function() return ns.Config:Get("ownframes").classPowerPos end,
+    s.row(P.CLASSPOWER_POS[1], UI.Choice(f, P.CLASSPOWER_POS[2], function() return ns.Config:Get("ownframes").classPowerPos end,
         function(v) ns.Config:Get("ownframes").classPowerPos = v end, cpApply))
     s.note("„Frei“: die Leisten bekommen im Verschiebemodus einen eigenen Platz, z. B. zwischen Spieler- und Zielfenster.")
     if CL and CL.BuildBarCard then CL.BuildBarCard(s, f, "player") end
@@ -159,6 +166,7 @@ function P.Build()
     local function as(k) return function(v) ns.Config:Get("ownframes").auras[k] = v end end
     s.check("Am Ziel zeigen", ag("target"), as("target"), apply)
     s.check("Am Fokus zeigen", ag("focus"), as("focus"), apply)
+    s.needs(function() return ag("target")() or ag("focus")() end)
     s.row("Symbolgröße", UI.Stepper(f, ag("size"), as("size"), 14, 40, 1, function(v) return ("%d\194\160px"):format(v) end,
         apply))
     if CL and CL.BuildBarCard then
@@ -185,6 +193,8 @@ function P.Build()
     local function os_(k) return function(v) ns.Config:Get("ownframes")[k] = v end end
     s.section("Gruppenfenster", "Ein- und Ausschalten wirkt nach /reload")
     s.check("Gruppe (ich und 1–4)", og("party"), os_("party"))
+    s.skip(0)  -- the master alone on its line
+    s.needs(og("party"))
     s.check("Mich in der Gruppe zeigen", og("partySelf"), os_("partySelf"))
     s.check("Gruppenfenster immer zeigen, auch allein (mit mir)", og("partyAlways"), os_("partyAlways"))
     s.check("Gruppe auch im Schlachtzug zeigen", og("partyInRaid"), os_("partyInRaid"))
@@ -218,6 +228,7 @@ function P.Build()
     lead(s, "boss", "Texte, Symbole und Auren der Bossfenster frei anordnen; alle fünf teilen sich eine Einstellung")
     s.section("Bossfenster", "Ein- und Ausschalten wirkt nach /reload")
     s.check("Bossfenster (1–5)", og("boss"), os_("boss"))
+    s.needs(og("boss"))
     s.row("Abstand der Bossfenster", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 60, 1,
         function(v) return ("%d\194\160px"):format(v) end, apply, { edit = true }))
     B.FrameBlock(s, f, "boss")

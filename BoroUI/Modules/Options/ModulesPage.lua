@@ -11,7 +11,7 @@ P.MODULES = {
     { "OwnFrames", "Einheitenfenster (BoroUI)", "Spieler, Ziel, Fokus, Gruppe, Raid und Boss als BoroUI-Fenster; aus: Blizzards Fenster", "ownframes" },
     { "CastBar", "Zauberleisten", "Zauberleisten an BoroUIs Einheitenfenstern", "ownframes", "cast" },
     { "PlayerAuras", "Buffs und Debuffs", "Eigene Fenster für deine Buffs und Debuffs; aus: Blizzards Buff-Leiste", "auras" },
-    { "ActionBars", "Aktionsleisten", "BoroUIs Aktionsleisten; aus: Blizzards Leisten (oder Bartender, Dominos)", "actionbars" },
+    { "ActionBars", "Aktionsleisten anordnen", "BoroUI ordnet Blizzards Leisten an; aus: Blizzard ordnet sie, Knöpfe, Texte und Mikromenü bleiben im BoroUI-Look", "actionbars" },
     { "DamageMeterSkin", "Damage-Meter-Skin", "Blizzards Damage Meter im BoroUI-Design", "meter" },
     { "MeterVisibility", "Damage Meter: Sichtbarkeit", "Meter ein- und ausblenden, Kopf erst bei Mausberührung", "meter", "general" },
     { "Minimap", "Minimap", "Form, Kopfleiste und Knöpfe der Minimap", "minimap" },
@@ -25,6 +25,28 @@ P.MODULES = {
     { "WindowMover", "Fenster verschieben", "Blizzards Fenster mit der Maus ziehen und ihren Ort merken", "tools", "move" },
     { "UIScale", "UI-Skalierung", "Skalierung der Oberfläche, auch unter Blizzards Grenze", "general" },
 }
+-- Features with a module switch and a key of their own: both switches show one state, on
+-- only when both are on. Off writes the key (no live disable); on writes both.
+P.FEATURES = {
+    OwnFrames = { "ownframes", "enabled" },
+    PlayerAuras = { "playerauras", "enabled" },
+    QuestTracker = { "questtracker", "enabled" },
+    ActionBars = { "actionbars", "takeover" },
+}
+function P.FeatureOn(name)
+    if not ns.Config:IsModuleEnabled(name) then return false end
+    local k = P.FEATURES[name]
+    local sec = k and ns.Config:Get(k[1])
+    return not (type(sec) == "table" and sec[k[2]] == false)
+end
+function P.SetFeature(name, on)
+    on = on and true or false
+    local k = P.FEATURES[name]
+    local sec = k and ns.Config:Get(k[1])
+    if type(sec) == "table" then sec[k[2]] = on end
+    if ns.Config:IsModuleEnabled(name) ~= on and (on or not sec) then ns.Config:SetModuleEnabled(name, on) end
+end
+
 P.filter = ""      -- lower case
 P.started = {}     -- module -> on at login (or when the page was first built)
 
@@ -49,14 +71,14 @@ end
 -- Any switch differs from how the modules started.
 function P.Pending()
     for name, on in pairs(P.started) do
-        if ns.Config:IsModuleEnabled(name) ~= on then return true end
+        if P.FeatureOn(name) ~= on then return true end
     end
     return false
 end
 
 -- The rows of one group; rows that do not match the filter hide.
 local function moduleList(s, f, list, onChange)
-    local UI, Theme, Cfg = ns.UI, ns.Theme, ns.Config
+    local UI, Theme = ns.UI, ns.Theme
     local C = Theme.color
     local box = CreateFrame("Frame", nil, f)
     box:SetSize(s.inner, ROW)
@@ -67,13 +89,13 @@ local function moduleList(s, f, list, onChange)
         row:SetSize(s.inner, ROW)
         local open = UI.Button(row, "Einstellungen öffnen", 160, function() ns.Settings:Open(m[4], m[5]) end)
         open:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, -2)
-        local c = UI.Check(row, s.inner - 176, m[2], function() return Cfg:IsModuleEnabled(name) end,
-            function(v) Cfg:SetModuleEnabled(name, v) end, onChange)
+        local c = UI.Check(row, s.inner - 176, m[2], function() return P.FeatureOn(name) end,
+            function(v) P.SetFeature(name, v) end, onChange)
         c:SetPoint("TOPLEFT", 0, 0)
         c.Refresh0 = c.Refresh
         function c:Refresh()
             local note
-            if Cfg:IsModuleEnabled(name) ~= P.started[name] then note = L("nach /reload")
+            if P.FeatureOn(name) ~= P.started[name] then note = L("nach /reload")
             else
                 local other = takenBy(m)
                 if other then note = L("anderes Addon übernimmt: %s"):format(other) end
@@ -152,7 +174,7 @@ function P.Build()
     end
     for _, list in pairs(byGroup) do
         for _, m in ipairs(list) do
-            if P.started[m[1]] == nil then P.started[m[1]] = Cfg:IsModuleEnabled(m[1]) end
+            if P.started[m[1]] == nil then P.started[m[1]] = P.FeatureOn(m[1]) end
         end
     end
 
