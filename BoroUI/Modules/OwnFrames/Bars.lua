@@ -1,20 +1,8 @@
 local _, ns = ...
 
--- More bars on the unit frames, designer step 4 (docs/vorhaben/2026-12-01-einheitenfenster-designer.md):
---   power2   a second power bar: mana (e.g. a druid in cat or bear form, a shadow priest) or the
---            class resource (combo points, holy power, soul shards, chi, arcane charges, essence,
---            runes). Values may be secret: they go straight into the status bar. The bar hides
---            when it would repeat the main power bar (only decided on a plain power type).
---   buffbar  a timer bar for one chosen buff: a Blizzard AuraContainer of the frame's unit with
---            exactly that spell (candidate filter includeSpellIDs; Blizzard allows it for helpful
---            auras on the player and group members), one button sized like the bar; the engine
---            runs the bar with the aura's duration (SetDurationBar), the name and the remaining
---            time come from it too. Borometer reads no aura data. Up to three per frame; each a
---            buff or a debuff (wish 01.12.2026). Blizzard matches spell IDs only for buffs on
---            friendly units and debuffs on hostile ones (never-secret spells excepted); a debuff
---            bar on the group without a spell takes the player's own first debuff instead.
--- Both are designer elements with place, width, height and on/off; built and changed out of
--- combat (the layout runs through ns.Combat:Defer).
+-- Extra bars on the unit frames: second power bar (values may be secret: straight into the bar)
+-- and up to three buff timer bars (Blizzard AuraContainer with one spell). Reads no aura data.
+-- Built and changed out of combat (ns.Combat:Defer).
 local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 local C = Theme.color
@@ -26,12 +14,11 @@ OF.BAR_ELEMENTS = {
     { key = "buffbar2", label = "Buff-Zeitleiste 2" },
     { key = "buffbar3", label = "Buff-Zeitleiste 3" },
 }
--- Up to three buff timer bars per frame (wish 01.12.2026: "Kann man mehrere Leisten machen?");
--- the first keeps the key "buffbar" of step 4.
+-- Up to three buff timer bars per frame.
 OF.BUFFBARS = { buffbar = 1, buffbar2 = 2, buffbar3 = 3 }
 local BUFF_KEYS = { "buffbar", "buffbar2", "buffbar3" }
 OF.POWER2_TYPES = { { "mana", "Mana" }, { "class", "Klassenressource" } }
--- Colour of a timer bar or tint: a named one, or the free colour ("custom", e.rgb).
+-- Colour of a bar or tint: a named one or the free colour.
 function OF.EntryColor(e, default)
     if type(e) == "table" and e.color == "custom" and type(e.rgb) == "table" then return e.rgb end
     return (OF.FIXED and OF.FIXED[(type(e) == "table" and e.color) or default]) or C.info
@@ -132,17 +119,12 @@ local function styleButton(holder, btn)
     if e then holder.restyle(btn) end
 end
 
--- All ranks of a spell (tested 01.12.2026 on Forever: every rank of a spell has its own ID, and
--- the aura carries the ID of the rank cast; a filter on one ID missed the others). Found by name,
--- scanned once in the background out of combat (chunks per frame, no poll), then kept in the
--- entry as e.spells. Until then the typed ID alone counts.
+-- All ranks of a spell: every rank has its own ID. Found by name in a background scan
+-- out of combat, kept in the entry as e.spells.
 local SCAN_STEP = 20000
 OF.SCAN_MAX = 1400000  -- highest spell ID scanned (tests lower it)
--- One shared scan for every spell waiting (performance review 01.12.2026): each step looks at the
--- IDs once and matches them against all waiting names; a step stops after about 3 ms
--- (debugprofilestop) or SCAN_STEP IDs. Results are kept account-wide per client build
--- (BorometerDB.rankCache), so a spell is scanned once, not on every login.
-local waiting = {}   -- name -> { id = first id, found = { ids }, entries = { e, ... } }
+-- One shared scan for all waiting spells, about 3 ms per step; results cached per client build.
+local waiting = {}  -- name -> { id, found, entries }
 local scanning, scanPos = false, 1
 local function nameOf(id)
     local n = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)
@@ -205,8 +187,7 @@ function OF.ScanRanks(e)
     else
         waiting[name] = { id = id, found = { id }, entries = { e } }
     end
-    -- A name added while a scan runs: start over so it sees every ID (rare: typing a second
-    -- spell within the two seconds of a scan).
+    -- A name added during a scan: start over.
     scanPos = 1
     if not scanning then
         scanning = true
@@ -214,9 +195,7 @@ function OF.ScanRanks(e)
     end
 end
 
--- Map of spell IDs a filter takes: all known ranks, else the typed ID (and start the scan).
--- A filter without a spell (a debuff bar or tint on the group takes the player's own first debuff)
--- gives an empty set: nil as a table key crashed /boro bars (fixed 02.12.2026).
+-- Spell IDs a filter takes: known ranks, else the typed ID. Without a spell: empty set.
 function OF.SpellSet(e)
     if type(e) ~= "table" or e.spell == nil then return {} end
     local set = { [e.spell] = true }
@@ -228,12 +207,9 @@ function OF.SpellSet(e)
     return set
 end
 
--- Test mode for the game (/bm bars test <all|spell|mine|off>): which part of the filter drops
--- the aura. all = every helpful aura, spell = only the spell IDs, mine = only the player's own.
+-- Test mode (/boro bars test): which part of the filter is dropped.
 OF.buffTestMode = nil
--- Frames of friendly units: Blizzard rejects a spell filter on debuffs there (tested 01.12.2026,
--- Weakened Soul on the party: nothing assigned), so a debuff bar on them takes the player's own
--- debuff instead; on target, focus and boss the spell counts.
+-- Friendly frames: Blizzard rejects a spell filter on debuffs there; the player's own debuff counts.
 local FRIENDLY = { player = true, pet = true, partyself = true, party1 = true, party2 = true, party3 = true, party4 = true }
 OF.FRIENDLY_FRAMES = FRIENDLY
 local function candidates(e, frameKey)
@@ -264,8 +240,7 @@ local function buffHolder(f, e, key)
     h.restyle = function(btn)
         local en = h.entry
         local bh = h:GetHeight() or 12
-        -- Blizzard places the buttons but does not size them; without this they stay 0x0 and
-        -- nothing shows (tested 01.12.2026: /bm bars reported 0x0 buttons).
+        -- Blizzard does not size the buttons (0x0 otherwise).
         btn:SetSize(h:GetWidth() or 100, bh)
         local showIcon = en.icon ~= false
         btn.bmIcon:SetWidth(bh)
@@ -277,9 +252,7 @@ local function buffHolder(f, e, key)
         local fs = math.max(8, math.min(14, bh - 2))
         btn.bmName:SetFont(Theme.bodyBold, fs, Theme:Flags("OUTLINE"))
         btn.bmTime:SetFont(Theme.display, fs, Theme:Flags("OUTLINE"))
-        -- Name and remaining time on or off (wish 01.12.2026). Blizzard owns their shown state
-        -- (secret aspect), so Borometer hides them by alpha; without the name the time sits in
-        -- the middle ("nur die Zahl").
+        -- Name and time hidden by alpha: Blizzard owns their shown state.
         local showName, showTime = en.name ~= false, en.time ~= false
         btn.bmName:SetAlpha(showName and 1 or 0)
         btn.bmTime:SetAlpha(showTime and 1 or 0)
@@ -346,8 +319,7 @@ function OF.LayoutBars(f, o)
     end
 end
 
--- Values of the second power bar (power events and full updates); the buff bar follows a new
--- unit on the token (target, focus) by a full refresh of its container.
+-- Values of the second power bar; buff bars follow a new unit by a container refresh.
 function OF.UpdateBars(f, kind)
     local b = f.power2
     if b and b.wanted then
@@ -357,7 +329,7 @@ function OF.UpdateBars(f, kind)
         local pt = e and power2Type(u, e)
         local main = UnitPowerType(u)
         local max = pt and UnitPowerMax(u, pt)
-        -- Hidden when it would repeat the main bar or the unit has none of it (plain values only).
+        -- Hidden when it repeats the main bar or the unit has none (plain values only).
         local show = pt ~= nil and not (plain(main) and main == pt) and not (plain(max) and max <= 0)
         if show then
             b:SetMinMaxValues(0, max)
@@ -381,7 +353,7 @@ function OF.UpdateBars(f, kind)
     end
 end
 
--- Spell of the buff bar from what was typed: a spell ID, or a name the client knows.
+-- Spell from typed text: an ID or a known name.
 function OF.ResolveSpell(text)
     if type(text) ~= "string" then return nil end
     text = text:gsub("^%s+", ""):gsub("%s+$", "")
@@ -400,10 +372,9 @@ function OF.SpellLabel(id)
     return tostring(id)
 end
 
--- Element register (Elements.lua): second power bar and buff timer bars. No events of their own: the
--- power events fill the second bar (OwnFrames.lua), the timer bars are Blizzard's containers.
+-- Element register: second power bar and buff timer bars.
 OF.Elements:Register({ name = "bars", order = 110, buildOrder = 40, layoutOrder = 50, build = OF.BuildBars,
     layout = OF.LayoutBars, update = function(f) OF.UpdateBars(f, "other") end })
 
--- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+-- /boro perf site.
 ns.Perf:Site("Auren", "Zeitleisten-Knopf", function() return styleButton end, function(fn) styleButton = fn end)

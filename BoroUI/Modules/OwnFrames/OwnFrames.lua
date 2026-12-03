@@ -1,17 +1,10 @@
 local _, ns = ...
 local L = ns.L
 
--- Borometer's own unit frames (wish 30.11.2026: player, target, target of target, focus; style
--- "plain and flat"): a flat health bar in class colour (reaction for NPCs) on a dark lane, a thin
--- power bar under it, name left and health right inside the bar, level beside it.
--- Clicks: SecureUnitButtonTemplate (left = target, right = Blizzard's unit menu). Target, target
--- of target and focus show and hide with their unit through RegisterUnitWatch (secure).
--- 12.x secrets: health and power can be secret in combat. Values go straight into the bars
--- (StatusBar takes secret numbers); texts come from UnitHealthPercent with Blizzard's ScaleTo100
--- curve and AbbreviateLargeNumbers (both allowed for addons), formatted with string.format; nothing
--- is compared or computed. Class and reaction are checked with issecretvalue first.
--- Blizzard's player, target and focus frames are disabled while these are on (reparented to a
--- hidden frame, events off), out of combat at login. Switching needs a /reload.
+-- BoroUI's own unit frames (SecureUnitButtonTemplate; target, tot, focus via RegisterUnitWatch).
+-- Health and power can be secret in combat: values go straight into the bars, texts are
+-- only formatted; nothing is compared or computed. Class and reaction: issecretvalue first.
+-- Blizzard's frames are disabled out of combat at login; switching needs a /reload.
 local M = ns:NewModule("OwnFrames")
 ns.OwnFramesModule = M
 local Theme = ns.Theme
@@ -22,12 +15,10 @@ local UNITS = {
     { key = "target", unit = "target", label = "Ziel", pos = { "CENTER", "CENTER", 280, -180 } },
     { key = "tot", unit = "targettarget", label = "Ziel des Ziels", pos = { "CENTER", "CENTER", 470, -180 } },
     { key = "focus", unit = "focus", label = "Fokus", pos = { "CENTER", "CENTER", 280, -80 } },
-    -- More frames (wish 30.11.2026): pet, party 1-4, boss 1-5. Party and boss hang in a column
-    -- under one movable anchor each.
+    -- Pet, party 1-4, boss 1-5; party and boss hang in a column under one anchor each.
     { key = "pet", unit = "pet", label = "Begleiter", pos = { "CENTER", "CENTER", -280, -240 }, group = "pet" },
 }
--- The party column holds five (wish 01.12.2026: "ich und 4 weitere"): the player first, then
--- party1-4. The player's row shows only while in a group.
+-- The party column holds five: the player first (only while in a group), then party1-4.
 UNITS[#UNITS + 1] = { key = "partyself", unit = "player", label = "Gruppe: ich", group = "party", index = 1, self = true }
 for i = 1, 4 do
     UNITS[#UNITS + 1] = { key = "party" .. i, unit = "party" .. i, label = "Gruppe " .. i, group = "party", index = i + 1 }
@@ -39,7 +30,7 @@ M.UNITS = UNITS
 local GROUP_POS = { party = { "LEFT", "LEFT", 40, 80 }, boss = { "RIGHT", "RIGHT", -260, 120 } }
 
 local function frameDefaults(key)
-    -- Raid tiers (Raid.lua, 02.12.2026): tiles, with the arrangement of the groups per tier.
+    -- Raid tiers: tiles.
     if key:find("^raid") then
         -- The health text stays on: it also says "Tot", "Geist" and "Offline".
         return { width = 84, health = 40, power = 4, showName = true, showHealth = true, showLevel = false,
@@ -48,45 +39,33 @@ local function frameDefaults(key)
     end
     local small = key == "tot" or key == "pet"
     local mid = key:find("^party") or key:find("^boss")
-    -- showName/showHealth/showLevel/showPower: texts per frame (wish 30.11.2026); textSize 0 = auto.
-    -- Small frames 170 wide (02.12.2026: at 130 the round design cut names to "Na...").
+    -- Texts per frame; textSize 0 = auto.
     return { width = small and 170 or (mid and 180 or 230), health = small and 18 or (mid and 22 or 24),
         power = (key == "tot") and 0 or (small and 4 or (mid and 5 or 6)),
         showName = true, showHealth = not small, showLevel = not small and not mid, showPower = false,
         textSize = 0, layout = "split" }
 end
 local defaults = { enabled = true, text = "percent", classColor = true, style = "flat", frames = {},
-    -- Colours (wish 30.11.2026): health class | reaction | fixed | gradient; fixed colour; lane
-    -- (the empty part) comb | pitch | loss (dark red); power type | accent; bar texture.
+    -- Colours: health class | reaction | fixed | gradient; lane comb | pitch | loss; power type | accent.
     colorMode = nil, fixedColor = "jade", lane = "comb", powerColor = "type", barTexture = "flat",
-    -- Name colour (wish 02.12.2026, healer template): text | class (players in their class colour).
+    -- Name colour: text | class.
     nameColor = "text",
-    -- Textures and colours of the layers (wish 01.12.2026): shield, heal absorb, incoming heals,
-    -- background (lane). Texture keys as in Look:BarChoices; colours { r, g, b } or nil = default.
+    -- Textures and colours of shield, heal absorb, incoming heals; colours { r, g, b } or nil.
     shieldTexture = "flat", shieldStripes = true, shieldAlpha = 0.7, healAbsorbTexture = "flat",
     healTexture = "flat", laneTexture = "flat",
     pet = true, party = true, partyInRaid = false, partySelf = true, partyAlways = false, boss = true, groupGap = 8,
-    -- Party as tiles like Blizzard's raid-style party frames (wish 01.12.2026): list | tiles,
-    -- tiles side by side (horizontal) or stacked (vertical), how many per line.
+    -- Party style: list | tiles, direction, tiles per line.
     partyStyle = "list", partyDir = "horizontal", partyPerRow = 5,
-    -- Heal prediction (wish 01.12.2026): incoming heals (own and others') and heal absorbs.
+    -- Heal prediction.
     healPrediction = true,
-    -- Threat (wish 01.12.2026, "Aggro auf Einheitenfenster sehen"): a coloured edge in Blizzard's
-    -- threat colours (yellow, orange, red).
+    -- Threat edge in Blizzard's threat colours.
     threat = true,
-    -- Threat edge on target, focus, target of target and boss (the player's threat on the enemy).
-    -- Off by default (wish 02.12.2026: "Beim Zielfenster muss keine Aggro-Umrandung sein").
+    -- Threat edge on enemy frames (the player's threat); off by default.
     threatEnemy = false,
-    -- Phase A (wishes 02.12.2026, Status.lua and ClassPower.lua): tooltip on mouse over (also in
-    -- combat), "Tot"/"Geist" instead of health, symbols for resurrection, summon and phase, a light
-    -- edge on the current target and a hover edge (party, boss), Blizzard's class resources and
-    -- totems under (or above) the player frame.
+    -- Tooltip, status text and icons, target and hover edge, class resources.
     tooltip = true, tooltipCombat = true, statusText = true, statusIcons = true, targetBorder = true, hover = true,
     classPower = true, classPowerPos = "below",
-    -- Cast bars (wish 30.11.2026), Modules/OwnFrames/CastBar.lua. Since 02.12.2026 (cast bar
-    -- designer): pet and boss bars, a place per bar (at the frame or on its own), element layouts
-    -- (CastLayout.lua; the old height/icon/name/time switches are read once into the player's
-    -- layout), state colours and the flash on success.
+    -- Cast bars (CastBar.lua, CastLayout.lua).
     cast = { player = true, target = true, focus = true, pet = false, boss = true, hideBlizzardPlayer = true,
         shared = true, flash = true, layouts = {}, colors = {},
         place = {
@@ -96,12 +75,9 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
             pet = { mode = "attached", side = "below", gap = 3, width = 130 },
             boss = { mode = "attached", side = "below", gap = 3, width = 180 },
         } },
-    -- Auras under target and focus (added 30.11.2026). Count, rows and filter are Blizzard's
-    -- (its adopted container); perRow, max and onlyMine had no effect and were removed 02.12.2026.
+    -- Auras under target and focus (Blizzard's adopted container).
     auras = { target = true, focus = true, size = 22 },
-    -- BoroUI's raid frames (wish 02.12.2026, Raid.lua): a secure header per raid group, layouts
-    -- per raid size (tiers, made on first use: raid.tiers = { { id =, max = } ... }, each with its
-    -- own frames[<id>] setting), a place per tier or one for all.
+    -- Raid frames (Raid.lua): tiers, a place per tier or one for all.
     raid = { enabled = true, inParty = false, samePlace = false, previewCount = 0,
         groups = { true, true, true, true, true, true, true, true } } }
 for _, u in ipairs(UNITS) do defaults.frames[u.key] = frameDefaults(u.key) end
@@ -114,17 +90,16 @@ local function colorMode()
     return o.colorMode or (o.classColor and "class" or "reaction")
 end
 M.ColorMode = colorMode
--- Party 1-4 share one setting, boss 1-5 another. The key, the defaults and the merge are done once
--- per setting table (performance review 01.12.2026: this ran on every health and power event and
--- built a defaults table each time); Apply merges again (a setting cleared to nil gets its default).
+-- Party 1-4 share one setting, boss 1-5 another. Key, defaults and merge once per setting
+-- table; Apply merges again.
 local NORM, DEFAULTS = {}, {}
 local merged = setmetatable({}, { __mode = "k" })
--- Raid members (children of the raid headers) all read the setting of the raid tier in use.
+-- Raid members read the setting of the tier in use.
 local MEMBER, raidTier = {}, "raid20"
 function M.SetRaidTier(id) raidTier = id end
 function M.RaidTier() return raidTier end
 function M.IsRaidMember(key) return MEMBER[key] == true end
--- Party rows, raid members and raid tiers: frames of group members.
+-- Frames of group members.
 function M.IsGroupKey(key) return key:find("^party") ~= nil or key:find("^raid") ~= nil end
 function M.FrameConfig(key)
     local k = MEMBER[key] and raidTier or NORM[key]
@@ -141,15 +116,14 @@ function M.FrameConfig(key)
         f[k] = t
     end
     for dk, v in pairs(DEFAULTS[k]) do if t[dk] == nil then t[dk] = v end end
-    -- Once: small frames still on the old default width (130) take the new one.
+    -- Once: small frames on the old default width take the new one.
     if (k == "tot" or k == "pet") and not t.wide170 then
         if t.width == 130 then t.width = 170 end
         t.wide170 = true
     end
-    -- Once: the bosses get their debuffs beside the frame (BossAuras.lua, wish 02.12.2026).
+    -- Once: default boss debuffs (BossAuras.lua).
     if k == "boss" and M.SeedBossAuras then M.SeedBossAuras(t) end
-    -- Once: the group and every raid tier get their debuffs and buffs as elements, from the old
-    -- group aura settings (GroupAuras.lua, 02.12.2026).
+    -- Once: group and raid aura elements from the old settings (GroupAuras.lua).
     if (k == "party" or k:find("^raid")) and M.SeedGroupAuras then M.SeedGroupAuras(t, k ~= "party") end
     merged[t] = true
     return t
@@ -158,18 +132,17 @@ local function remerge() wipe(merged) end
 
 local frames = {}
 local syncThreatEvents  -- below, with Apply
-local preview = false  -- preview mode (M.SetPreview, below)
+local preview = false  -- preview mode
 local plain = ns.IsPlain
--- The element register (Elements.lua): what a frame is made of, and which unit event reaches what.
+-- Element register (Elements.lua).
 local El = ns.OwnFrameElements
 M.Elements = El
 
--- "dark": dark tiles with the missing health in the lane's colour (healer template, 02.12.2026).
+-- Fixed health colours.
 local FIXED = { jade = C.pos, gold = C.gold, frost = C.info, crimson = C.neg, smoke = Theme.seriesRest, dark = C.ridge }
 M.FIXED = FIXED
 local CLASS_RGB = {}
--- A frame's own health colour (frames[<key>].colorMode / .fixedColor, wish 02.12.2026: "eigene
--- Lebensfarbe je Fenster") before the one for all.
+-- A frame's own health colour before the one for all.
 local function frameMode(key)
     local o = key and M.FrameConfig(key)
     return (o and o.colorMode) or colorMode()
@@ -186,7 +159,7 @@ local function healthColor(unit, key)
         if plain(isPlayer) and isPlayer then
             local _, class = UnitClass(unit)
             if plain(class) and class then
-                -- One table per class (code review 02.12.2026: a new one on every full update).
+                -- One table per class.
                 local t = CLASS_RGB[class]
                 if t then return t end
                 local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
@@ -199,7 +172,7 @@ local function healthColor(unit, key)
         end
     end
     local r = UnitReaction(unit, "player")
-    -- The player towards themselves: no reaction from the game, friendly green instead of grey.
+    -- The player towards themselves: friendly green.
     if not ns.IsSecret(r) and r == nil and UnitIsUnit and plain(UnitIsUnit(unit, "player")) and UnitIsUnit(unit, "player") then return C.pos end
     if plain(r) then
         if r <= 3 then return C.neg elseif r == 4 then return C.amber end
@@ -216,8 +189,7 @@ local function powerColor(unit)
     local _, token = UnitPowerType(unit)
     if plain(token) then
         if POWER[token] then return POWER[token] end
-        -- Other power types: Blizzard's colour, kept once per type (02.12.2026: a new table on
-        -- every power event).
+        -- Other power types: Blizzard's colour, kept once per type.
         local c = PowerBarColor and PowerBarColor[token]
         if c and c.r then
             local t = { c.r, c.g, c.b }
@@ -228,24 +200,10 @@ local function powerColor(unit)
     return Theme.seriesRest
 end
 
--- Absorb shield (wish 30.11.2026). Values may be secret, so the engine does the maths:
---   absorb      a bar with the health maximum whose left edge sits on the end of the health fill.
---               With Blizzard's heal prediction calculator (12.x) it gets the shield clamped to the
---               missing health, so it never runs past the bar.
---   overAbsorb  overflow inside the bar: when the shield is larger than the missing health (the
---               calculator's secret "clamped" flag), the whole shield is drawn from the right edge
---               of the bar over the health, and a bright edge marks it. Shown with
---               SetAlphaFromBoolean, the only way to use a secret flag.
--- Without the calculator (older client): the shield behind the fill, cut at the bar's edge.
--- Heal prediction and absorbs (wish 01.12.2026, "Heal Prediction"), one call of Blizzard's
--- calculator per event. All amounts may be secret: they go straight into status bars, which
--- chain on their fill textures - health fill -> own incoming heals -> others' incoming heals ->
--- shield. The calculator clamps heals to the missing health and, with prediction on, the shield
--- to what is still missing after the heals, so the chain ends at the bar's edge. A heal absorb
--- (healing that will be eaten) is drawn from the end of the health fill backwards.
--- setMax: the health maximum has to be set too (full update, UNIT_MAXHEALTH). The prediction and
--- health events in between only bring new values; the maximum has its own event (performance
--- work 02.12.2026: five SetMinMaxValues per health event on every raid tile).
+-- Absorbs and heal prediction: one call of Blizzard's calculator per event. Amounts may be
+-- secret: they go straight into status bars chained on their fill textures (health ->
+-- own heals -> others' heals -> shield). The secret "clamped" flag shows the overflow
+-- through SetAlphaFromBoolean. setMax: also set the health maximum.
 local function updatePrediction(f, setMax)
     local a = f.absorb
     if not a then return end
@@ -282,18 +240,14 @@ local function updatePrediction(f, setMax)
     end
 end
 
--- What the health events need from the settings, kept on the frame (performance work
--- 02.12.2026: the setting tables were looked up on every health event): the health text's mode
--- (a frame's own, frames[<key>].text, before the one for all) and "colour by health". Read again
--- by the layout and by every full update.
+-- What the health events need from the settings, kept on the frame.
 local function readModes(f)
     f.textMode = M.FrameConfig(f.key).text or cfg().text
     f.gradient = frameMode(f.key) == "gradient"
 end
 
--- The health text. Offline above everything, then dead or ghost (Status.lua), then the health in
--- the frame's mode. Numbers may be secret: they go to the font string with their pattern
--- (SetFormattedText, the engine formats), nothing is compared or built in Lua.
+-- Health text: offline, dead or ghost, else health in the frame's mode. Numbers may be
+-- secret: SetFormattedText only.
 local function healthText(f, u)
     local fs = f.hpText
     if f.offline then fs:SetText(L("Offline")) return end
@@ -317,10 +271,9 @@ local function healthText(f, u)
     fs:SetText("")
 end
 
--- Everything that follows a new health value: gradient colour, prediction bars, texts.
+-- After a new health value: gradient colour, prediction bars, texts.
 local function healthRest(f, u, setMax)
-    -- Gradient by health: a colour curve evaluated by the engine (the colour may be secret; it
-    -- goes straight into the bar texture).
+    -- Gradient: a colour curve evaluated by the engine (the colour may be secret).
     if f.gradient and M.curve and UnitHealthPercent then
         local col = UnitHealthPercent(u, true, M.curve)
         if col and col.GetRGBA then f.health:GetStatusBarTexture():SetVertexColor(col:GetRGBA()) end
@@ -330,7 +283,7 @@ local function healthRest(f, u, setMax)
     if M.UpdateTexts then M.UpdateTexts(f, "health") end
 end
 
--- Maximum and value (full update, UNIT_MAXHEALTH, the target of target's poll).
+-- Maximum and value.
 local function updateHealth(f)
     local u = f.unit
     if not UnitExists(u) then return end
@@ -339,7 +292,7 @@ local function updateHealth(f)
     healthRest(f, u, true)
 end
 
--- UNIT_HEALTH (and UNIT_FLAGS: released as a ghost, the text says so): the value only.
+-- UNIT_HEALTH: the value only.
 local function healthValue(f)
     local u = f.unit
     if not UnitExists(u) then return end
@@ -347,7 +300,7 @@ local function healthValue(f)
     healthRest(f, u, false)
 end
 
--- UNIT_HEAL_PREDICTION and the absorb events only touch the prediction bars.
+-- Prediction and absorb events: the prediction bars only.
 local function predictionValue(f)
     if UnitExists(f.unit) then updatePrediction(f, false) end
 end
@@ -360,7 +313,7 @@ local function updatePower(f)
     if not f.power then return end
     f.power:SetMinMaxValues(0, UnitPowerMax(u))
     f.power:SetValue(UnitPower(u))
-    -- Blizzard's design: Blizzard's bar atlas per power type, untinted (Styles.lua).
+    -- Blizzard's design: its bar atlas per power type (Styles.lua).
     if not (M.PowerLook and M.PowerLook(f, u)) then
         local c = cfg().powerColor == "accent" and C.amber or powerColor(u)
         f.power:SetStatusBarColor(c[1], c[2], c[3])
@@ -370,8 +323,7 @@ local function updatePower(f)
     end
 end
 
--- UNIT_POWER_UPDATE, the most frequent unit event in a raid: the value only. The maximum and the
--- power type (colour) have their own events (UNIT_MAXPOWER, UNIT_DISPLAYPOWER -> updatePower).
+-- UNIT_POWER_UPDATE: the value only.
 local function powerValue(f)
     local u = f.unit
     if not UnitExists(u) then return end
@@ -385,14 +337,11 @@ local function powerValue(f)
     end
 end
 
--- Threat edge. Whose threat: the player's on hostile target, focus, boss and target of target;
--- the unit's own on the player, pet and party rows. Blizzard: queries with one unit token, or
--- the player against a target, are generally not secret (SecretPredicates); a secret status is
--- never compared, the edge then stays off.
+-- Threat edge: the player's threat on hostile frames, the unit's own on player, pet and
+-- party. A secret status is never compared; the edge stays off.
 local function threatUnits(f)
     local u = f.unit
-    -- f.threatSelf: player, pet, group (set once when the frame is made; the pass over all frames
-    -- did two pattern searches per frame, ten times a second in combat).
+    -- f.threatSelf: player, pet, group (set once).
     if f.threatSelf then return u, nil end
     local hostile = UnitCanAttack("player", u)
     if plain(hostile) and hostile then return "player", u end
@@ -417,7 +366,7 @@ local function updateThreat(f)
         edge:Hide()
         return
     end
-    -- Paint only on a change (the pass runs up to ten times a second in combat).
+    -- Paint only on a change.
     if f.threatLast == status and edge:IsShown() then return end
     f.threatLast = status
     local r, g, b = 1, 0, 0
@@ -425,28 +374,23 @@ local function updateThreat(f)
     local c = f.threatColor
     c[1], c[2], c[3], c[4] = r, g, b, 1
     for _, p in ipairs(edge.plates) do p:SetRing(c) end
-    -- Blizzard's design shows Blizzard's glow atlas instead of the rings (Styles.lua).
+    -- Blizzard's design: its glow atlas.
     if edge.flash then edge.flash:SetVertexColor(r, g, b, 1) end
-    -- Round design: the colour goes onto the portrait ring and the bar edges, not a square box
-    -- around the whole frame (tested 02.12.2026: the box did not fit the round frame).
+    -- Round design: the colour goes onto the portrait ring and bar edges.
     if M.RoundThreat and M.RoundThreat(f, c) then edge:Hide() return end
     edge:Show()
 end
 M.UpdateThreat = updateThreat
 
--- Range and connection (wish 01.12.2026: a far away or offline group member looked like one
--- standing beside you). Out of range the frame fades to half, offline it is grey with "Offline"
--- instead of the health. Range is known for group members only (UnitInRange); the target or
--- focus is checked when it is one. A secret answer goes to the engine (SetAlphaFromBoolean),
--- never compared.
+-- Range and connection: out of range fades, offline is grey. A secret answer goes to the
+-- engine (SetAlphaFromBoolean), never compared.
 local FAR_ALPHA = 0.45
 local function inGroup(u)
     local a, b = UnitInParty and UnitInParty(u), UnitInRaid and UnitInRaid(u)
     if ns.IsSecret(a) or ns.IsSecret(b) then return false end
     return (a and true) or (b ~= nil and true) or false
 end
--- Connection state first (02.12.2026: "Offline" stayed after reconnecting, the health text was
--- written with the old flag before updateState ran).
+-- Connection state first: the health text reads the flag.
 local function readOffline(f)
     local u = f.unit
     if f.key == "player" or not UnitExists(u) then f.offline = false return false end
@@ -454,10 +398,9 @@ local function readOffline(f)
     f.offline = (plain(online) and not online) and true or false
     return f.offline
 end
--- Range of a frame whose unit is online (the part UNIT_IN_RANGE_UPDATE needs).
+-- Range of a frame whose unit is online.
 local function applyRange(f, u)
-    -- The own row in the group is never out of range (reported 02.12.2026: the own party tile
-    -- stood half transparent; UnitInRange gives no usable answer for the player).
+    -- The own row is never out of range.
     local me = UnitIsUnit and UnitIsUnit(u, "player")
     if plain(me) and me then f:SetAlpha(1) return end
     if not (UnitInRange and (f.isGroup or inGroup(u))) then f:SetAlpha(1) return end
@@ -481,8 +424,7 @@ local function updateState(f)
     end
     applyRange(f, u)
 end
--- UNIT_IN_RANGE_UPDATE: only the alpha. Offline frames keep their look (UNIT_CONNECTION brings
--- the state back), the connection is not asked again per range event.
+-- UNIT_IN_RANGE_UPDATE: only the alpha.
 local function updateRange(f)
     local u = f.unit
     if f.offline or f.key == "player" or not UnitExists(u) then return end
@@ -490,9 +432,7 @@ local function updateRange(f)
 end
 M.UpdateState = updateState
 
--- Name in class colour (setting nameColor "class"): players only, never in Blizzard's design (its
--- own name colour, StyleBlizzard.lua); otherwise the text colour (also after switching back).
--- Class is checked with issecretvalue first.
+-- Name in class colour: players only, not in Blizzard's design. Class: issecretvalue first.
 local function paintName(f, u)
     if M.StyleFor and M.StyleFor(f.key).blizzard then return end
     local isPlayer = cfg().nameColor == "class" and UnitIsPlayer(u)
@@ -507,17 +447,15 @@ local function paintName(f, u)
     f.name:SetTextColor(C.text[1], C.text[2], C.text[3])
 end
 
-local updateAuras  -- below, with the aura buttons
+local updateAuras  -- below
 
--- The frame's own elements, in the order of the full update (Elements.lua). The other files of
--- this folder sign in theirs: Icons 90, Texts 100, Bars 110, BuffTint 120, AuraElements 130,
--- PrivateAuras 140, DispelGlow 150, Status 160, StyleBlizzard 170.
+-- The frame's own elements, in the order of the full update (Elements.lua).
 El:Register({ name = "name", order = 10, events = { UNIT_NAME_UPDATE = true },
     update = function(f)
         local u = f.unit
         f.name:SetText(UnitName(u))
         paintName(f, u)
-        -- Who stands behind the token now (the roster pass skips frames whose player stayed).
+        -- Who stands behind the token now.
         local g = UnitGUID and UnitGUID(u)
         f.guid = plain(g) and g or nil
     end })
@@ -526,13 +464,12 @@ El:Register({ name = "level", order = 20, events = { UNIT_LEVEL = true },
         local level = UnitLevel(f.unit)
         if plain(level) and level <= 0 then f.level:SetText("??") else f.level:SetText(level) end
     end })
--- Health colour: class or reaction. A late name brings the class, a new faction the reaction, a
--- reconnect takes the offline grey away.
+-- Health colour: class or reaction.
 El:Register({ name = "color", order = 30, events = { UNIT_NAME_UPDATE = true, UNIT_FACTION = true, UNIT_CONNECTION = true },
     update = function(f)
         readModes(f)
         local c = healthColor(f.unit, f.key)
-        -- Blizzard's design: its green fill stays untinted in the fixed colour mode (Styles.lua).
+        -- Blizzard's design: the green fill stays untinted in the fixed mode.
         if M.HealthTint then c = M.HealthTint(f, c) end
         f.health:SetStatusBarColor(c[1], c[2], c[3])
         if f.gradient then f.health:GetStatusBarTexture():SetVertexColor(1, 1, 1, 1) end
@@ -541,7 +478,7 @@ El:Register({ name = "portrait", order = 40, events = { UNIT_PORTRAIT_UPDATE = t
     update = function(f)
         if f.portrait and f.portrait:IsShown() and SetPortraitTexture then SetPortraitTexture(f.portrait, f.unit) end
     end })
--- Connection state first (the health text says "Offline"), then maximum, value, prediction, text.
+-- Connection state, then maximum, value, prediction, text.
 local function healthFull(f)
     readOffline(f)
     updateHealth(f)
@@ -550,13 +487,12 @@ El:Register({ name = "health", order = 50, update = healthFull,
     events = { UNIT_HEALTH = healthValue, UNIT_MAXHEALTH = updateHealth, UNIT_FLAGS = healthValue,
         UNIT_CONNECTION = healthFull, UNIT_HEAL_PREDICTION = predictionValue,
         UNIT_ABSORB_AMOUNT_CHANGED = predictionValue, UNIT_HEAL_ABSORB_AMOUNT_CHANGED = predictionValue } })
--- Power: only frames that show it (bar, power text, a power text slot, the second power bar)
--- listen at all; f.wantsPower is set by the layout.
+-- Power: only frames that show it listen (f.wantsPower from the layout).
 El:Register({ name = "power", order = 60, update = updatePower, wanted = function(f) return f.wantsPower end,
     events = { UNIT_POWER_UPDATE = powerValue, UNIT_MAXPOWER = updatePower, UNIT_DISPLAYPOWER = updatePower } })
 El:Register({ name = "auraRow", order = 70, update = function(f) updateAuras(f) end })
 El:Register({ name = "threat", order = 80, update = updateThreat, events = { UNIT_FACTION = true } })
--- Range and connection last: offline greys the bar the colour element painted.
+-- Range and connection last: offline greys the bar.
 El:Register({ name = "state", order = 180, update = updateState,
     events = { UNIT_IN_RANGE_UPDATE = updateRange, UNIT_CONNECTION = true },
     visibleOnly = { UNIT_IN_RANGE_UPDATE = true } })
@@ -566,12 +502,8 @@ El:Full("UNIT_PET")
 
 local updateAll = El.UpdateAll
 
--- Auras under target and focus. In 12.x an addon may not read the target's auras in combat at
--- all (tested 30.11.2026: "Auras cannot be accessed when secret while tainted"). Blizzard's target
--- and focus frames therefore stay alive (events on, invisible, no mouse) and their own aura
--- container (an AuraContainer widget, filled by Blizzard's code, durations and stacks included)
--- is moved under Borometer's frame. Blizzard re-anchors it in AnchorAuraContainer; a post-hook
--- puts it back. Size: the holder's scale.
+-- Auras under target and focus: addons may not read them in combat, so Blizzard's own
+-- aura container is moved under BoroUI's frame; a post-hook on AnchorAuraContainer keeps it there.
 local AURA_BASE = 21  -- size of Blizzard's target aura icons
 local function adoptAuras(f, blizz)
     if not f.auraHolder or not ns.Skin.IsWidget(blizz) or type(blizz.GetAuraContainer) ~= "function" then return end
@@ -584,11 +516,8 @@ local function adoptAuras(f, blizz)
         c:SetPoint("TOPLEFT", f.auraHolder, "TOPLEFT", 0, 0)
     end
     if type(blizz.AnchorAuraContainer) == "function" then hooksecurefunc(blizz, "AnchorAuraContainer", place) end
-    -- Blizzard's own configuration (02.12.2026): its invisible target of target frame still
-    -- counts as shown and narrows the first rows to 101 px (TargetFrame.lua, TOT_AURA_ROW_WIDTH),
-    -- and "buffs on top" mirrors the container upwards. Both make no sense under BoroUI's frame:
-    -- after each ConfigureAuraContainer the rows get the full width and grow down. Only the
-    -- container's own layout setters, with plain numbers; nothing of Blizzard's frame is changed.
+    -- After each ConfigureAuraContainer: full row width, growing down. Only the container's
+    -- own layout setters; nothing of Blizzard's frame is changed.
     local function unconstrain()
         if type(c.SetNumConstrainedFlowLayoutLines) == "function" then pcall(c.SetNumConstrainedFlowLayoutLines, c, 0) end
         if type(c.IsFlowLayoutMirroredVertically) == "function" and type(c.SetFlowLayoutMirroredVertically) == "function" then
@@ -605,37 +534,30 @@ M._adoptAuras = adoptAuras  -- tests
 updateAuras = function(f)
     if not f.auraHolder then return end
     local o = cfg().auras
-    -- Designer aura elements (AuraElements.lua) take over from Blizzard's adopted row.
+    -- Designer aura elements take over from the adopted row.
     f.auraHolder:SetShown((o[f.key] and not f.auraTakenOver) and true or false)
     f.auraHolder:SetScale(math.max(0.5, math.min(2, (o.size or AURA_BASE) / AURA_BASE)))
 end
 
--- Designs (wish 30.11.2026: portrait, glowing metal, minimal/glass, compact with class colour).
--- One setting for all four frames; each design is a set of numbers and switches read by layout.
---   pad: inner margin; head: a head line above the bar (name, level; glass also health);
---   portrait: unit portrait left of the bars; metal: the forged plate with light edge and shadow;
---   alpha: plate opacity; lane: opacity of the empty bar; powerMax: cap for the power bar height
---   (compact had 2 px; removed 01.12.2026: the power bar setting must take effect in every design).
+-- Designs: sets of numbers and switches read by layout.
+--   pad, head (head line), portrait, metal, alpha (plate), lane (opacity)
 local STYLES = {
     flat = { pad = 2, alpha = 0.9, lane = 1 },
     portrait = { pad = 3, alpha = 0.9, lane = 1, portrait = true },
     metal = { pad = 5, alpha = 1, lane = 1, head = true, metal = true, nameDisplay = true },
     glass = { pad = 2, alpha = 0.35, lane = 0.35, head = true, hpInHead = true, ring = C.hair },
     compact = { pad = 1, alpha = 0.9, lane = 1, ring = false },
-    -- Phase B (wish 02.12.2026: "Runde Frames? Blizzard Skin?"), drawn by Styles.lua:
-    --   round: a round portrait in a metal ring beside bars with round ends, no plate;
-    --   blizzard: Blizzard's frame art, bar atlases and masks in Blizzard's fixed geometry.
+    -- round and blizzard are drawn by Styles.lua.
     round = { pad = 0, alpha = 0, lane = 1, ring = false, round = true },
     blizzard = { pad = 0, alpha = 0, lane = 1, ring = false, blizzard = true },
 }
 M.STYLES = STYLES
 local function styleOf() return STYLES[cfg().style] or STYLES.flat end
--- The design of one frame: party tiles keep the flat look in round and Blizzard (a tile has no
--- portrait place, and Blizzard has no tile art).
+-- The design of one frame: party tiles stay flat in round and Blizzard.
 local function styleFor(key)
     local S = styleOf()
     if key and key:find("^raid") then
-        -- A raid tier may have its own design; tiles have no place for round or Blizzard art.
+        -- A raid tier may have its own design.
         S = STYLES[M.FrameConfig(key).style or false] or S
         if S.round or S.blizzard then return STYLES.flat end
         return S
@@ -645,12 +567,9 @@ local function styleFor(key)
 end
 M.StyleFor = styleFor
 
--- Geometry of a frame from its settings and the design: one place for the real frames and the
--- designer's preview (02.12.2026: the preview had no inner margin, head line or portrait).
--- key: a frame key, also "party" and "boss" of the designer.
--- Fields: w, h (frame), barX/barY/barW and health (health bar), powerX/powerY/powerW and power
--- (power bar, 0 = none), portrait (its column width, 0 = none) with portraitX/Y/Size, pad, head,
--- size (text), small; fixed = true when the design ignores width and heights (Blizzard).
+-- Geometry of a frame from settings and design, shared with the designer's preview.
+-- Fields: w, h, barX/barY/barW, health, powerX/powerY/powerW, power, portrait,
+-- portraitX/Y/Size, pad, head, size, small, fixed.
 function M.Geometry(key, o)
     o = o or M.FrameConfig(key)
     local S = styleFor(key)
@@ -663,8 +582,7 @@ function M.Geometry(key, o)
     local hasPower = powerH > 0 and key ~= "tot"
     local size = math.max(10, math.min(15, o.health - 8))
     if S.round then
-        -- Round: the portrait is a circle somewhat larger than the bars (they sit centred beside
-        -- it), in a 3 px metal ring; target and focus carry it on the right, like Blizzard's.
+        -- Round: the portrait circle is larger than the bars; target and focus carry it on the right.
         local sep = 2
         local barsH = o.health + (hasPower and (powerH + sep) or 0)
         local ring = 3
@@ -691,10 +609,9 @@ function M.Geometry(key, o)
         portraitX = S.pad + 1, portraitY = -S.pad - 1, portraitSize = math.max(1, pw - S.pad * 2 - 2) }
 end
 
--- Colour of the lane (the empty part of the bars), also for the round design's lanes.
+-- Lane colour.
 local LOSS = { 0.32, 0.08, 0.06 }
--- A frame's own lane (frames[<key>].lane / .laneRGB, wish 02.12.2026: "Hintergrund auch je
--- Fenster") before the one for all.
+-- A frame's own lane before the one for all.
 function M.LaneColor(key)
     local c0 = cfg()
     local o = key and M.FrameConfig(key)
@@ -703,7 +620,7 @@ function M.LaneColor(key)
         or (c0.lane == "loss" and LOSS) or C.comb
 end
 
--- Layout of one frame from its settings (out of combat: the frame is protected).
+-- Layout of one frame (out of combat: the frame is protected).
 local function layout(f)
     local o, S = M.FrameConfig(f.key), styleFor(f.key)
     local g = M.Geometry(f.key, o)
@@ -713,14 +630,12 @@ local function layout(f)
     local size = g.size
     local headH = g.head
     local pw = g.portrait
-    -- Raid members (f.managed): size and scale belong to the secure header (Raid.lua sets them out
-    -- of combat and in the header's initialConfigFunction), never to this layout.
+    -- Raid members: size and scale belong to the secure header, never to this layout.
     if not f.managed then
     f:SetSize(g.w, g.h)
-    -- Scale per frame, 50-200 % (wish 01.12.2026). Party and boss rows hang at their group's
-    -- anchor (offsets scale with them); single frames keep their centre on screen.
+    -- Scale per frame, 50-200 %; single frames keep their centre on screen.
     local scale = math.max(0.5, math.min(2, o.scale or 1))
-    -- The first layout (build, saved places already in the scaled units) only sets it.
+    -- The first layout only sets it.
     if math.abs((f:GetScale() or 1) - scale) > 0.001 then
         if not f.scaleSet or (f.def and f.def.group) then f:SetScale(scale)
         else ns.Mover:SetScaleKeepingCenter(f, "Unit_" .. f.key, scale) end
@@ -732,7 +647,7 @@ local function layout(f)
     f.metalPlate:SetShown(S.metal and true or false)
     f.plate:SetFill(C.pitch, S.alpha)
     f.plate:SetRing(S.ring == false and { 0, 0, 0, 0 } or (S.ring or C.hairStrong))
-    -- Lane (the empty part of the bars) and bar texture from the colour settings.
+    -- Lane and bar texture.
     local c0 = cfg()
     local laneC = M.LaneColor(f.key)
     local function path(key) return ns.Look and ns.Look.BarPath and ns.Look:BarPath(key) or Theme.bar end
@@ -749,8 +664,7 @@ local function layout(f)
     end
     f.health:SetStatusBarTexture(tex)
     if f.power then f.power:SetStatusBarTexture(tex) end
-    -- Shield, heal absorb and incoming heals: texture and colour (stripes: Blizzard's shield
-    -- overlay, tiled, over the fill).
+    -- Shield, heal absorb and incoming heals: texture and colour.
     local sc = type(c0.shieldRGB) == "table" and c0.shieldRGB or C.info
     local sa = c0.shieldAlpha or 0.7
     for _, b in ipairs({ f.absorb, f.overAbsorb }) do
@@ -778,13 +692,12 @@ local function layout(f)
         f.portrait:SetSize(g.portraitSize, g.portraitSize)
     end
 
-    -- Health and power from the shared geometry (all designs; Blizzard's has fixed numbers).
+    -- Health and power from the shared geometry.
     local healthH = g.health
     f.health:ClearAllPoints()
     f.health:SetPoint("TOPLEFT", g.barX, g.barY)
     f.health:SetSize(g.barW, healthH)
-    -- The absorb bar spans the health bar's width (fixed numbers: the bar holds secret values,
-    -- its size is not read back).
+    -- Fixed numbers: the bar holds secret values, its size is not read back.
     local barW = g.barW
     f.absorb:SetWidth(barW)
     f.absorb:SetHeight(healthH)
@@ -802,7 +715,7 @@ local function layout(f)
     if f.calc then
         local E = Enum.UnitDamageAbsorbClampMode
         if E and type(f.calc.SetDamageAbsorbClampMode) == "function" then
-            -- With heals in the chain the shield may only fill what the heals leave missing.
+            -- With heals in the chain the shield only fills what the heals leave missing.
             pcall(f.calc.SetDamageAbsorbClampMode, f.calc,
                 f.predict and E.MissingHealth or (E.MissingHealthWithoutIncomingHeals or E.MissingHealth))
         end
@@ -818,10 +731,8 @@ local function layout(f)
         f.power:SetSize(g.powerW, math.max(1, powerH))
     end
 
-    -- Texts: in the bar (flat, portrait, compact), the name above it (metal), all above it (glass).
-    -- Per frame (wish 30.11.2026): name, health, level and power text on/off, own size, and the
-    -- layout: split (name left, health right), reverse (health left, name right), center (name
-    -- centred, health under it in the power bar's place is not used: health beside the level).
+    -- Texts: in the bar, the name above it (metal) or all above it (glass).
+    -- Layouts: split, reverse, center.
     f.name:ClearAllPoints()
     f.level:ClearAllPoints()
     f.hpText:ClearAllPoints()
@@ -837,7 +748,7 @@ local function layout(f)
         f.name:SetPoint("RIGHT", f.health, "RIGHT", -70, 0)
         f.name:SetJustifyH("LEFT")
     elseif lay == "tile" then
-        -- Tile (raid style): name centred near the top, health centred near the bottom.
+        -- Tile: name near the top, health near the bottom.
         f.name:SetPoint("TOPLEFT", f.health, "TOPLEFT", 4, -4)
         f.name:SetPoint("TOPRIGHT", f.health, "TOPRIGHT", -4, -4)
         f.name:SetJustifyH("CENTER")
@@ -860,8 +771,7 @@ local function layout(f)
         f.name:SetPoint("RIGHT", f.health, "RIGHT", -64, 0)
         f.name:SetJustifyH("LEFT")
         f.level:SetPoint("RIGHT", f.health, "RIGHT", -6, 0)
-        -- Without the level the health text takes its place at the edge (02.12.2026: the hidden
-        -- level still held its width, a big health text stood off the edge).
+        -- Without the level the health text takes its place.
         if o.showLevel ~= false then
             f.hpText:SetPoint("RIGHT", f.level, "LEFT", -6, 0)
         else
@@ -884,12 +794,9 @@ local function layout(f)
         f.powerText:SetShown(showP and true or false)
         f.powerText:SetFont(Theme.bodyBold, math.max(8, math.min(12, powerH - 1)), Theme:Flags("OUTLINE"))
     end
-    -- The elements' layouts, in their order (Elements.lua): the round and Blizzard designs
-    -- (Styles.lua, 20), the designer's text entries (below, 30), texts 40, bars 50, buff colour 60,
-    -- aura elements 70, private auras 80, symbols 90, status 100.
+    -- The elements' layouts, in their order.
     El.Layout(f, o, g, S)
-    -- What the events need from the settings: text mode and gradient, which frames listen to
-    -- power events at all (the registrations follow).
+    -- What the events need from the settings.
     readModes(f)
     f.showsPower = (hasPower and f.powerText ~= nil) and true or false
     f.wantsPower = (hasPower or (f.power2 and f.power2.wanted) or (M.WantsPowerText and M.WantsPowerText(o)))
@@ -897,9 +804,7 @@ local function layout(f)
     El.Resync(f)
 end
 
--- Designer (docs/vorhaben/2026-12-01-einheitenfenster-designer.md): an element with its own
--- entry sits at x, y from the frame's top left, in its own size, shown or not; the frame layout
--- stays for elements without an entry. After the designs' layout (their fonts), before the rest.
+-- Designer texts: an element with an entry sits at its x, y in its own size.
 El:Register({ name = "designerTexts", order = 15, layoutOrder = 30, layout = function(f, o, g)
     local els = o.elements
     if type(els) ~= "table" then return end
@@ -908,8 +813,7 @@ El:Register({ name = "designerTexts", order = 15, layoutOrder = 30, layout = fun
         if type(e) == "table" then
             fs:ClearAllPoints()
             fs:SetPoint("TOPLEFT", f, "TOPLEFT", e.x or 0, e.y or 0)
-            -- Size, font and outline of the text (Texts.lua, OF.StyleText; "Wie alle" keeps the
-            -- layout's font, also Blizzard's in that design).
+            -- Size, font and outline of the text (Texts.lua).
             if M.StyleText then M.StyleText(fs, e) end
             if key == "name" then
                 fs:SetWidth(e.w or math.max(20, g.w - 12))
@@ -920,8 +824,7 @@ El:Register({ name = "designerTexts", order = 15, layoutOrder = 30, layout = fun
     end
 end })
 
--- (Symbols are placed by Icons.lua after the texts.)
--- The text elements of a frame the designer knows (key -> font string).
+-- The text elements of a frame (key -> font string).
 function M.TextElements(f)
     return { name = f.name, health = f.hpText, level = f.level, power = f.powerText }
 end
@@ -939,7 +842,7 @@ local function bar(parent, level)
     return b
 end
 
--- Party and boss frames hang in a column under one movable anchor per group.
+-- One movable anchor per group.
 local anchors = {}
 function M.PlaceInGroup(f, u)
     local a = anchors[u.group]
@@ -951,20 +854,19 @@ function M.PlaceInGroup(f, u)
     end
     local o = M.FrameConfig(u.key)
     a:SetSize(M.Geometry(u.key, o).w * math.max(0.5, math.min(2, o.scale or 1)), 20)
-    -- Gap: the party has its own (wish 01.12.2026), the bosses keep groupGap.
+    -- Gap: partyGap for the party, groupGap for the bosses.
     local gap = (u.group == "party" and cfg().partyGap) or cfg().groupGap or 8
-    -- The real size from layout (design paddings, head line, capped bars), not recomputed: a
-    -- recomputed height left gaps when the bars differed (tested 01.12.2026).
+    -- The real size from layout, not recomputed.
     local w, h = f:GetWidth(), f:GetHeight()
     if not w or w <= 0 then w = M.Geometry(u.key, o).w end
     if not h or h <= 0 then h = o.health + (o.power > 0 and (o.power + 1) or 0) + 4 end
-    -- Room for a cast bar at a boss frame (CastBar.lua, 02.12.2026).
+    -- Room for a cast bar at a boss frame.
     if M.GroupExtra then h = h + (M.GroupExtra(u) or 0) end
-    -- Room for the aura blocks above each party frame (AuraModel.lua, side "above").
+    -- Room for aura blocks above a party frame.
     local above = (u.group == "party" and M.AuraRoomAbove) and M.AuraRoomAbove(u.key) or 0
     f:ClearAllPoints()
     if u.group == "party" and cfg().partyStyle == "tiles" then
-        -- Tiles in lines of partyPerRow, side by side or stacked.
+        -- Tiles in lines of partyPerRow.
         local per = math.max(1, cfg().partyPerRow or 5)
         local i = u.index - 1
         local along, across = i % per, math.floor(i / per)
@@ -976,15 +878,14 @@ function M.PlaceInGroup(f, u)
     f:SetPoint("TOPLEFT", a, "TOPLEFT", 0, -(u.index - 1) * (h + gap + above) - above)
 end
 
--- Preset "Kacheln wie Blizzards Raidfenster": square-ish tiles, name centred on top, health
--- under it, debuffs inside at the bottom left, own buffs inside at the top right.
+-- Preset: tiles like Blizzard's raid frames.
 function M.ApplyTilePreset()
     local c = cfg()
     c.partyStyle = "tiles"
     local p = M.FrameConfig("party")
     p.width, p.health, p.power = 92, 46, 4
     p.layout, p.showName, p.showHealth, p.showLevel, p.textSize = "tile", true, true, false, 0
-    -- One row of three inside the tile, as many rows as before.
+    -- One row of three inside the tile.
     for kind, size in pairs({ debuffs = 16, buffs = 14 }) do
         local e = M.AuraEntry("party", kind, true)
         local rows = M.AuraRows(e, kind)
@@ -994,14 +895,13 @@ function M.ApplyTilePreset()
     M:Apply()
 end
 
--- Macro condition of a party row: a member shows while it exists, the player's own row while in
--- a group; in a raid only when "party in a raid too" is on.
+-- Macro condition of a party row.
 function M.PartyCondition(u)
-    -- BoroUI's raid frames instead of the party frames (Raid.lua, "in der Gruppe").
+    -- The raid frames stand in for the party.
     if M.Raid and M.Raid.TakesParty() then return "hide" end
     local raid = cfg().partyInRaid
     if u.self then
-        -- "Immer zeigen" (wish 01.12.2026): the own row also alone, out of any group.
+        -- "Immer zeigen": the own row also alone.
         if cfg().partyAlways then return raid and "show" or "[group:raid] hide; show" end
         return raid and "[group] show; hide" or "[group:raid] hide; [group:party] show; hide"
     end
@@ -1009,16 +909,14 @@ function M.PartyCondition(u)
         or ("[group:raid] hide; [@" .. u.unit .. ",exists] show; hide")
 end
 
--- Everything a unit button shows (bars, texts, symbols, edges). Shared by the frames built here
--- and the raid members the secure headers create (Raid.lua, M.Adopt): nothing in here is
--- protected, so it also runs on a child the header makes in combat.
+-- Everything a unit button shows. Nothing protected: also runs on a child a header makes in combat.
 local function decorate(f, u)
     f.key, f.unit, f.def = u.key, u.unit, u
-    -- Asked on every range event and threat pass: kept, not searched for in the key each time.
+    -- Kept, not searched for in the key each time.
     f.isGroup = M.IsGroupKey(u.key)
     f.threatSelf = (u.key == "player" or u.key == "pet" or f.isGroup) and true or false
     f.plate = Theme:Plate(f, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.9, ring = C.hairStrong })
-    -- Glowing metal (DESIGN.md card): lift-1 gradient, gold light edge, cast shadow.
+    -- Glowing metal plate.
     f.metalPlate = Theme:Plate(f, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong,
         lit = true, shadow = "soft" })
     f.portrait = f:CreateTexture(nil, "ARTWORK")
@@ -1028,18 +926,14 @@ local function decorate(f, u)
     local clip = CreateFrame("Frame", nil, f.health)
     clip:SetAllPoints(f.health)
     clip:SetClipsChildren(true)
-    -- Levels (wish 01.12.2026: health, shields and heal absorbs always visible, also under a buff
-    -- or debuff colour): health +1, buff colour +2 (its buttons +4), dispel colour +3 (+5),
-    -- shields and heal prediction from +20 (well above the colour layers, whose aura buttons the
-    -- container may raise; tested 01.12.2026: a magic colour hid a shield), texts +24, threat edge
-    -- +25, auras +26.
+    -- Levels: health +1, buff colour +2, dispel colour +3, shields and prediction +20,
+    -- texts +24, threat edge +25, auras +26.
     clip:SetFrameLevel(f:GetFrameLevel() + 20)
     f.absorb = CreateFrame("StatusBar", nil, clip)
     f.absorb:SetStatusBarTexture(Theme.bar)
-    -- Shield blue (C.info) at 70 %: white vanished on the priest's white class colour (tested
-    -- 30.11.2026), the earlier blue strip at the bottom edge read as the mana bar.
+    -- Shield blue at 70 %.
     f.absorb:SetStatusBarColor(C.info[1], C.info[2], C.info[3], 0.7)
-    -- Incoming heals before the shield (anchors set in layout: the chain depends on the setting).
+    -- Incoming heals before the shield (anchors set in layout).
     local function predictBar(color, alpha)
         local b = CreateFrame("StatusBar", nil, clip)
         b:SetStatusBarTexture(Theme.bar)
@@ -1050,13 +944,12 @@ local function decorate(f, u)
     f.otherHeal = predictBar(C.pos, 0.34)
     f.myHeal:SetPoint("TOPLEFT", f.health:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
     f.otherHeal:SetPoint("TOPLEFT", f.myHeal:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
-    -- Heal absorb: from the end of the health fill to the left, over the health.
+    -- Heal absorb: from the end of the health fill to the left.
     f.healAbsorb = predictBar(C.danger, 0.6)
     f.healAbsorb:SetReverseFill(true)
     f.healAbsorb:SetPoint("TOPRIGHT", f.health:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
     f.healAbsorb:SetFrameLevel(clip:GetFrameLevel() + 2)
-    -- The end of the health fill catches the light (DESIGN.md: "der Schein am Balkenende"):
-    -- a 1 px lite edge on the fill's right side.
+    -- A 1 px lite edge at the end of the health fill.
     f.spark = clip:CreateTexture(nil, "OVERLAY")
     f.spark:SetTexture(Theme.bar)
     f.spark:SetVertexColor(C.lite[1], C.lite[2], C.lite[3], 0.55)
@@ -1069,7 +962,7 @@ local function decorate(f, u)
     f.overAbsorb:SetStatusBarTexture(Theme.bar)
     f.overAbsorb:SetStatusBarColor(C.info[1], C.info[2], C.info[3], 0.6)
     f.overAbsorb:SetAlpha(0)
-    -- Stripes over the shield (Blizzard's raid frame overlay, tiled both ways).
+    -- Stripes over the shield.
     local function stripes(bar)
         local t = bar:CreateTexture(nil, "ARTWORK", nil, 2)
         t:SetTexture("Interface\\RaidFrame\\Shield-Overlay", "REPEAT", "REPEAT")
@@ -1116,10 +1009,9 @@ local function decorate(f, u)
     for _, fs in ipairs({ f.name, f.level, f.hpText }) do
         Theme:ApplyShadow(fs, Theme.outlineShadow or 1)
     end
-    -- The elements build their parts (Elements.lua): symbols (Icons.lua, 10), status symbol, target
-    -- and hover edges, tooltip (Status.lua, 20), more texts (Texts.lua, 30), more bars (Bars.lua, 40).
+    -- The elements build their parts.
     El.Build(f, text)
-    -- Threat edge: a 2 px ring just outside the frame, its own frame so it sits over the plates.
+    -- Threat edge: a 2 px ring in its own frame.
     local edge = CreateFrame("Frame", nil, f)
     edge:SetAllPoints(f)
     edge:SetFrameLevel(f:GetFrameLevel() + 25)
@@ -1131,24 +1023,22 @@ local function decorate(f, u)
     f.threatEdge, f.threatColor = edge, { 1, 0, 0, 1 }
 end
 
--- Unit events of a frame, filtered to its unit; a raid member's unit changes (WatchUnit again).
--- Which events: the ones the elements asked for (Elements.lua).
+-- Unit events of a frame, filtered to its unit (Elements.lua).
 local watchUnit = El.Watch
 M.WatchUnit = watchUnit
 local onEvent = El.OnEvent
 
--- Shown: the full update, and the events only visible frames get (range). Hidden: those go off.
+-- Shown: full update and the visible-only events. Hidden: those go off.
 local function onShow(self)
     El.WatchVisible(self, true)
     updateAll(self)
 end
 local function onHide(self) El.WatchVisible(self, false) end
 
--- Party rows and raid members, and the boss rows: the passes below walk these arrays.
+-- Party rows and raid members, and the boss rows.
 local groupFrames, bossFrames = {}, {}
 
--- A raid member: a child of a secure group header (Raid.lua) gets the same building blocks. The
--- header owns its size, place, visibility and the unit attribute; u.unit is the unit now.
+-- A raid member: the header owns size, place, visibility and the unit attribute.
 function M.Adopt(f, u)
     f.managed = true
     MEMBER[u.key] = true
@@ -1179,7 +1069,7 @@ local function build(u)
         ns.Mover:Register(f, "Unit_" .. u.key, u.pos, L(u.label))
     end
     if u.group == "party" then
-        -- Party frames: hidden in a raid unless wanted (state driver, secure).
+        -- Party frames: visibility by a secure state driver.
         RegisterStateDriver(f, "visibility", M.PartyCondition(u))
     elseif u.unit ~= "player" then
         RegisterUnitWatch(f)
@@ -1203,8 +1093,7 @@ end
 -- Blizzard's own frames off: hidden parent, events off (out of combat, at login).
 local hidden
 local function invisible(f)
-    -- Alpha 0 (kept, Blizzard sets alpha itself in places) and no mouse, so Borometer's frame
-    -- gets the clicks; events stay on, Blizzard keeps the frame's auras up to date.
+    -- Alpha 0 and no mouse; events stay on so Blizzard keeps the auras up to date.
     local busy = false
     f:SetAlpha(0)
     hooksecurefunc(f, "SetAlpha", function(self)
@@ -1230,24 +1119,21 @@ local function disableBlizzard()
     if ns.Skin.IsWidget(PlayerFrame) then
         ns.QuietEvents(PlayerFrame)
         PlayerFrame:SetParent(hidden)
-        -- Blizzard's class resources and totems come back under BoroUI's player frame (ClassPower.lua).
+        -- Class resources and totems come back under the player frame (ClassPower.lua).
         if M.ClassPower and frames.player then M.ClassPower.Adopt(frames.player, hidden) end
     end
-    -- Blizzard's party and boss frames, when Borometer shows its own (raid-style party frames
-    -- are Blizzard's raid frames and stay).
+    -- Blizzard's party and boss frames.
     if cfg().party and ns.Skin.IsWidget(PartyFrame) then
         PartyFrame:SetParent(hidden)
-        -- Like the boss frames: Edit Mode puts it back into its container (02.12.2026).
+        -- Edit Mode puts it back into its container.
         invisible(PartyFrame)
     end
     if cfg().boss and ns.Skin.IsWidget(BossTargetFrameContainer) then
         BossTargetFrameContainer:SetParent(hidden)
-        -- It is a right-managed frame: Blizzard's layout puts it back into its container, and
-        -- Edit Mode then showed Blizzard's boss frames again (tested 01.12.2026). Kept invisible,
-        -- also its Edit Mode box; BoroUI's boss frames move with /boro unlock.
+        -- Blizzard's layout puts it back into its container: kept invisible.
         invisible(BossTargetFrameContainer)
     end
-    -- Blizzard's raid frames, when BoroUI shows its own (Raid.lua); the manager stays (RaidControl).
+    -- Blizzard's raid frames (Raid.lua); the manager stays.
     if M.Raid then M.Raid.HideBlizzard(hidden, invisible) end
     for key, name in pairs({ target = "TargetFrame", focus = "FocusFrame" }) do
         local f = _G[name]
@@ -1256,18 +1142,14 @@ local function disableBlizzard()
             if frames[key] then adoptAuras(frames[key], f) end
         end
     end
-    -- The hidden frames' events off (BlizzardOff.lua): they would keep working unseen.
+    -- The hidden frames' events off (BlizzardOff.lua).
     if M.BlizzardOff then M.BlizzardOff.Sweep() end
 end
 
-M._disableBlizzard = disableBlizzard  -- for tests
+M._disableBlizzard = disableBlizzard  -- tests
 
--- Roster changes come in bursts (GROUP_ROSTER_UPDATE fires for every flag of every member): one
--- pass per burst over the group frames on screen. A frame whose player stayed the same (plain
--- GUID, compared with the one of the last full update) is left alone - its values, state and
--- symbols have their own events; only a token that now means another player (or a GUID that
--- cannot be read) gets the full update. Before 02.12.2026 every burst rebuilt all 45 group frames,
--- aura containers included.
+-- Roster changes come in bursts: one pass per burst over the group frames on screen.
+-- Only a token that means another player now (plain GUID compared) gets the full update.
 local rosterPending, bossPending = false, false
 local function rosterPass()
     rosterPending = false
@@ -1297,13 +1179,11 @@ function M._queueBoss()
     C_Timer.After(0.1, bossPass)
 end
 
--- Threat changes come often in combat (every mob, every update): gathered into one pass per
--- 0.1 s over the shown frames. Registered only while the threat edge is on (code review
--- 02.12.2026); switching it off clears the edges through Apply's updateAll.
+-- Threat changes: one pass per 0.1 s over the shown frames, only while the edge is on.
 local threatPending, threatOn = false, false
 local function threatPass()
     threatPending = false
-    -- Only frames on screen (a shown child of a hidden raid header is not).
+    -- Only frames on screen.
     for _, f in pairs(frames) do if f:IsVisible() then updateThreat(f) end end
 end
 local function queueThreat()
@@ -1322,8 +1202,7 @@ syncThreatEvents = function()
 end
 M._syncThreatEvents = function() syncThreatEvents() end  -- tests
 
--- Which setting a frame key belongs to: one of the single frames, "party", "boss" or a raid
--- tier; nil = not a frame setting (everything).
+-- The setting a frame key belongs to: a single frame, "party", "boss" or a raid tier; nil = all.
 local SINGLE = { player = true, target = true, tot = true, focus = true, pet = true }
 local function scopeOf(key)
     if type(key) ~= "string" then return nil end
@@ -1336,7 +1215,7 @@ end
 M.ScopeOf = scopeOf
 local function scopeOfFrame(f) return MEMBER[f.key] and raidTier or scopeOf(f.key) end
 
--- A setting table as a string, keys in order (for "did it change"; only on a settings click).
+-- A setting table as a string, keys in order.
 local sigParts = {}
 local function byText(a, b) return tostring(a) < tostring(b) end
 local function addSig(t, n, skip)
@@ -1364,8 +1243,7 @@ local function signature(t, skip)
     local n = addSig(t, 0, skip)
     return table.concat(sigParts, "\1", 1, n)
 end
--- What holds for every frame: all of the unit frame settings but the per-frame ones, and the
--- dispel colour (its settings are applied with the frames).
+-- What holds for every frame: the settings for all and the dispel colour.
 local function globalSignature()
     return signature(cfg(), "frames") .. "\2" .. signature(ns.Config:Get("dispelglow"))
 end
@@ -1383,8 +1261,7 @@ end
 
 local function applyNow(scope)
     local raidScope = scope and scope:find("^raid") ~= nil
-    -- Raid headers first: they size their members, the layouts below read those sizes. The
-    -- headers are only arranged again when their arrangement changed (RaidLayout.lua).
+    -- Raid headers first: they size their members.
     if M.Raid and (not scope or raidScope) then M.Raid.Layout() end
     for _, f in pairs(frames) do
         if not scope or scopeOfFrame(f) == scope then
@@ -1397,25 +1274,20 @@ local function applyNow(scope)
             M.PlaceInGroup(frames[u.key], u)
         end
     end
-    -- Party visibility (own row always, in a raid too) without a reload; not in preview. It
-    -- hangs on settings for all frames, so a change of one frame's setting leaves it alone.
+    -- Party visibility without a reload; not in preview.
     if not preview and not scope then
         for _, u in ipairs(UNITS) do
             local f = frames[u.key]
             if f and u.group == "party" then RegisterStateDriver(f, "visibility", M.PartyCondition(u)) end
         end
     end
-    -- Sizes may have changed: the dispel glow follows the frame size (only the frames in scope).
+    -- The dispel glow follows the frame size.
     if M.DispelGlow then M.DispelGlow.Apply(scope and function(f) return scopeOfFrame(f) == scope end or nil) end
     if M.ClassPower and (not scope or scope == "player") then M.ClassPower.Place() end
 end
 
--- Settings changed (page, designer, tier switch): layout and full update, out of combat.
---   Apply()      every frame (a setting for all, a profile, anything not in the settings)
---   Apply(key)   only the frames of one setting: "player", "target", "tot", "focus", "pet",
---                "party", "boss" or a raid tier (a tier not in use has no frames; its place in
---                the move mode still follows). Before 02.12.2026 every change rebuilt all of up
---                to 55 frames.
+-- Settings changed: layout and full update, out of combat.
+--   Apply() every frame; Apply(key) only the frames of one setting.
 function M:Apply(key)
     local scope = scopeOf(key)
     if scope then
@@ -1431,9 +1303,7 @@ function M:Apply(key)
     ns.Combat:Defer(applyNow, scope)
 end
 
--- Something on a settings page changed, the page does not say what: Apply for what differs from
--- the state applied last - everything when a setting for all frames changed, else only the
--- frames whose own setting changed.
+-- Apply for what differs from the state applied last.
 function M:ApplyChanged()
     if applied.global ~= globalSignature() then return self:Apply() end
     for k, t in pairs(cfg().frames) do
@@ -1441,12 +1311,8 @@ function M:ApplyChanged()
     end
 end
 
--- Preview (wish 01.12.2026: "einen Preview ermöglichen, damit man schon basteln kann"): every
--- built frame shows, with the player's values and its own label as name, so size, layout and
--- texts can be set without a target, focus, group or boss. Only out of combat: the frames are
--- secure, showing them means lifting the unit watch (target, focus, pet, boss) or the state driver
--- (party). The click attribute keeps the real unit. Ends on combat start (PLAYER_REGEN_DISABLED
--- still allows it), when the settings close, or with the button.
+-- Preview: every built frame shows with the player's values. Out of combat only (lifts
+-- the unit watch or state driver). Ends on combat start.
 local function visibilityDriver(f, u)
     if u.group == "party" then
         RegisterStateDriver(f, "visibility", M.PartyCondition(u))
@@ -1479,8 +1345,7 @@ function M.SetPreview(on)
                 f:Hide()
                 visibilityDriver(f, u)
                 updateAll(f)
-                -- Containers follow the token back even when the unit is absent now (updateAll
-                -- stops early then): buff bars, colour, aura elements, private auras, dispel.
+                -- Containers follow the token back even when the unit is absent.
                 for _, fn in ipairs({ M.UpdateTint, M.UpdateAuraElements, M.UpdatePrivate,
                     M.DispelGlow and M.DispelGlow.Refresh }) do
                     if fn then ns.Debug.Guard("OwnFrames", fn, f) end
@@ -1489,9 +1354,9 @@ function M.SetPreview(on)
             end
         end
     end
-    -- Raid members belong to their headers: sample tiles for the tier in use (Raid.lua).
+    -- Raid members: sample tiles (Raid.lua).
     if M.Raid then M.Raid.SetPreview(on) end
-    -- Boss and party anchors hang under movers; their frames follow by themselves.
+    -- Boss and party anchors hang under movers.
     if on then
         ns.Events:Register("PLAYER_REGEN_DISABLED", M, function() M.SetPreview(false) end)
     else
@@ -1515,7 +1380,7 @@ function M:OnEnable()
     for _, u in ipairs(UNITS) do
         if (not u.group or cfg()[u.group]) and not (u.self and cfg().partySelf == false) then build(u) end
     end
-    -- Gradient colour curve for "health by health": red at 0, amber at 50, jade at 100 %.
+    -- Gradient curve: red at 0, amber at 50, jade at 100 %.
     if C_CurveUtil and C_CurveUtil.CreateColorCurve and CreateColor then
         local ok, curve = pcall(C_CurveUtil.CreateColorCurve)
         if ok and curve then
@@ -1526,7 +1391,7 @@ function M:OnEnable()
         end
     end
     if M.DispelGlow then M.DispelGlow.Build() end
-    -- Raid headers and their members (Raid.lua), after the aura modules they attach to.
+    -- Raid headers, after the aura modules.
     if M.Raid then ns.Debug.Guard("OwnFrames", M.Raid.Enable) end
     disableBlizzard()
     ns.Events:Register("PLAYER_TARGET_CHANGED", self, function()
@@ -1534,20 +1399,15 @@ function M:OnEnable()
         if frames.tot then updateAll(frames.tot) end
     end)
     ns.Events:Register("PLAYER_FOCUS_CHANGED", self, function() if frames.focus then updateAll(frames.focus) end end)
-    -- The target's target changed: only for the unit "target", filtered by the client on the
-    -- frame itself (code review 02.12.2026: a global UNIT_TARGET came for every unit in a raid).
-    -- onEvent sends it to updateAll.
+    -- The target's target changed: unit event for "target" on the frame itself.
     if frames.tot then frames.tot:RegisterUnitEvent("UNIT_TARGET", "target") end
     ns.Events:Register("PLAYER_ENTERING_WORLD", self, function() for _, f in pairs(frames) do updateAll(f) end end)
-    -- Roster and boss changes come in bursts: one pass per burst (performance review 01.12.2026;
-    -- rosterPass and bossPass below, no closure per burst).
-    -- Raid members too: a token can stay while the player behind it changes.
+    -- Roster and boss changes: one pass per burst. Raid members too.
     ns.Events:Register("GROUP_ROSTER_UPDATE", self, M._queueRoster)
     ns.Events:Register("INSTANCE_ENCOUNTER_ENGAGE_UNIT", self, M._queueBoss)
     syncThreatEvents()
-    -- The target of target has no unit events of its own: a light poll, only while it shows. Each
-    -- tick only health and power; the full update (name, portrait, auras) when the unit changes:
-    -- a plain GUID compared, a secret one every fourth tick (performance review 01.12.2026).
+    -- Target of target has no unit events: a light poll while it shows. Health and power per
+    -- tick; the full update when the unit changes (a secret GUID: every fourth tick).
     local function totTick(f)
         local g = UnitGUID and UnitGUID(f.unit)
         local changed
@@ -1577,7 +1437,7 @@ function M:OnDisable()
     ns.Debug.Print("OwnFrames: Ausschalten wirkt nach /reload.")
 end
 
--- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+-- /boro perf site.
 ns.Perf:Scripts(function(f) return f.managed and "Raid" or "Unitframes" end, "OnEvent",
     function(visit) for _, f in pairs(frames) do visit(f) end end)
 ns.Perf:Site("Unitframes", "Fenster ganz neu", function() return updateAll end, function(fn) updateAll = fn end)

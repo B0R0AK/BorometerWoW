@@ -1,8 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Settings of the picked element in the cast bar designer (CastDesigner.lua, 02.12.2026): the
--- position bar (X, Y, align) under the work area and the element's own values below it.
+-- Settings of the picked element in the cast bar designer.
 local I = {}
 local D = ns.CastDesigner
 D.Inspector = I
@@ -10,7 +9,7 @@ local CL = ns.CastLayout
 local Theme = ns.Theme
 local C = Theme.color
 
-local K = ns.DesignKit    -- shared pieces of the designers (Options/DesignKit.lua)
+local K = ns.DesignKit  -- Options/DesignKit.lua
 local groups, posParts, allControls = {}, {}, {}
 local posBar, posX, posY, title, hint, widthNote, fontNote
 local function px(v) return ("%d\194\160px"):format(v) end
@@ -22,7 +21,7 @@ local function get(field) return function() local e = el() return e and e[field]
 local function set(field) return function(v) local e = el() if e then e[field] = v end end end
 local function change() D.Change() end
 
--- The same lists as in the unit frame designer (Look.lua); "Wie alle" stores nothing.
+-- "Wie alle" stores nothing.
 local function textGet(field) local e = el() return e and e[field] end
 local function textSet(field, v) local e = el() if e then e[field] = v end end
 
@@ -162,7 +161,7 @@ function I.Refresh()
         local free = CL.Place(D.Leaf()).mode == "free"
         I.width:SetShown(free)
         widthNote:SetShown(not free)
-        -- The label beside the width stepper sits at the same line; it follows the stepper.
+        -- The label follows the width stepper.
         for _, c in ipairs(groups.bar) do
             if c.GetText and c:GetText() == L("Breite") then c:SetShown(free) end
         end

@@ -1,24 +1,9 @@
 local _, ns = ...
 local L = ns.L
 
--- Cast bars at Borometer's unit frames (wish 30.11.2026; designer, places, pet and boss bars and
--- state colours since 02.12.2026). In 12.x the casts of other units are secret for addons.
--- Everything therefore goes to engine widgets:
---   bar   StatusBar:SetTimerDuration with the duration object from UnitCastingDuration /
---         UnitChannelDuration (the engine runs the bar; channels drain); the spark hangs on the
---         fill texture's edge and runs with it;
---   icon, spell name   SetTexture / SetText with the (secret) values;
---   time  a duration text binding (C_DurationUtil.CreateDurationTextBinding) on the duration;
---   uninterruptible   the secret flag through SetVertexColorFromBoolean (locked colour instead of
---         the cast or channel colour) and SetAlphaFromBoolean (the shield); only when type() says
---         it is a boolean.
--- Whether a unit casts is tested with a plain truth test on the name (allowed for non-boolean
--- secrets); interrupted channels by a truth test on interruptedBy (a GUID). Nothing is compared
--- or computed with secrets. The end states come from the events themselves (plain): STOP flashes
--- in the success colour, INTERRUPTED / FAILED hold the bar in the failed colour, then it fades
--- (an animation group, no OnUpdate). Latency (player only) needs the cast's start and end: drawn
--- only when both are plain numbers (the player's own casts).
--- Layout and places: CastLayout.lua; settings ownframes.cast.
+-- Cast bars at the unit frames. Casts of other units are secret: everything goes to engine
+-- widgets (SetTimerDuration, SetText, *FromBoolean). Secrets are only truth-tested, never
+-- compared or computed. End states come from the plain events. Layout: CastLayout.lua.
 local M = ns:NewModule("CastBar")
 ns.CastBarModule = M
 local CL = ns.CastLayout
@@ -38,7 +23,7 @@ local function cfg() return ns.Config:Get("ownframes").cast end
 local function on(c) return cfg()[CL.Norm(c.key)] and true or false end
 M.IsOn = function(key) return cfg()[CL.Norm(key)] and true or false end
 
--- Colour objects for the *FromBoolean calls, rebuilt when the settings change.
+-- Colour objects for the *FromBoolean calls.
 local colorObj = {}
 local function colorOf(state)
     local o = colorObj[state]
@@ -127,9 +112,8 @@ local function update(c)
 end
 M.Update = update
 
--- End of a cast: "done" flashes and fades, "failed" holds the bar in its colour with Blizzard's
--- word (INTERRUPTED / FAILED) and fades a little later. Only from a running bar; a failed attempt
--- of another spell while the player casts carries another (plain) cast ID and is ignored.
+-- End of a cast: "done" flashes and fades, "failed" holds the failed colour, then fades.
+-- A failed attempt with another cast ID is ignored.
 local function finish(c, state, word, castID)
     if not c:IsShown() then return end
     if state == "done" and c.state ~= "live" then return end
@@ -163,7 +147,7 @@ local function onEvent(c, event, castID, _, a4)
     if event == "UNIT_SPELLCAST_STOP" then
         finish(c, "done")
     elseif event == "UNIT_SPELLCAST_CHANNEL_STOP" then
-        -- interruptedBy: a GUID (maybe secret): truth test only.
+        -- interruptedBy may be secret: truth test only.
         if a4 then finish(c, "failed", _G.INTERRUPTED or L("Unterbrochen")) else finish(c, "done") end
     elseif event == "UNIT_SPELLCAST_EMPOWER_STOP" then
         if not ns.IsSecret(a4) and a4 == false then finish(c, "failed", _G.INTERRUPTED or L("Unterbrochen"))
@@ -178,8 +162,7 @@ local function onEvent(c, event, castID, _, a4)
 end
 M.OnEvent = onEvent
 
--- Holder of a free bar (boss: one for the column of five), registered with the move mode the
--- first time it is used.
+-- Holder of a free bar, registered with the move mode on first use.
 local DEFAULT_POS = { player = { "CENTER", "CENTER", 0, -230 }, target = { "CENTER", "CENTER", 280, -240 },
     focus = { "CENTER", "CENTER", 280, -30 }, pet = { "CENTER", "CENTER", -280, -280 }, boss = { "RIGHT", "RIGHT", -260, 300 } }
 local function holderFor(k)
@@ -194,7 +177,7 @@ local function holderFor(k)
 end
 M.Holder = function(k) return holders[k] end
 
--- Rows of the boss column in free mode (bar plus room for a large icon).
+-- Row step of the boss column in free mode.
 local function rowStep(lay)
     local h = CL.Clamp(lay.height, 4, 60, 14)
     local s = lay.icon.show and CL.Clamp(lay.icon.size, 0, 80, 0) or 0
@@ -211,7 +194,7 @@ local function place(c)
         local step = rowStep(lay)
         h:SetSize(w, k == "boss" and step * 5 or CL.Clamp(lay.height, 4, 60, 14))
         h:Show()
-        -- A free bar that is switched off keeps its place but shows no handle.
+        -- A free bar switched off shows no handle.
         ns.Mover:SetActive("CastBar_" .. k, on(c))
         c:SetParent(h)
         c:SetWidth(w)
@@ -232,14 +215,14 @@ local function place(c)
         end
     end
     CL.Apply(c, lay, w, c.unit == "player")
-    -- Auras of target and focus move under the cast bar's space when it hangs below.
+    -- Auras of target and focus move below a bar hanging under the frame.
     if f.auraHolder then
         f.auraHolder:ClearAllPoints()
         f.auraHolder:SetPoint("TOPLEFT", M.BelowFrame(c.key) or f, "BOTTOMLEFT", 0, -3)
     end
 end
 
--- The bar hanging under a unit frame (class resources and auras go below it), or nil.
+-- The bar hanging under a unit frame, or nil.
 function M.BelowFrame(key)
     local c = bars[key]
     if not c or not on(c) then return nil end
@@ -248,7 +231,7 @@ function M.BelowFrame(key)
     return c
 end
 
--- Extra room a boss row needs for a bar at it (OwnFrames.PlaceInGroup).
+-- Extra room a boss row needs for its bar.
 function M.GroupExtra(key)
     local c = bars[key]
     if not c or not on(c) then return 0 end
@@ -264,9 +247,7 @@ local EVENTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_
     "UNIT_SPELLCAST_EMPOWER_STOP" }
 
 local function binding(c)
-    -- Time left: Blizzard's duration text binding samples the (secret) duration itself. It must be
-    -- enabled to update the font string (tested 30.11.2026: without Enable the time stayed
-    -- empty). Format "1.4": a numeric rule formatter with one decimal; else the seconds formatter.
+    -- Time left: Blizzard's duration text binding; it must be enabled to update the text.
     if not (C_DurationUtil and C_DurationUtil.CreateDurationTextBinding) then return end
     local ok, b = pcall(C_DurationUtil.CreateDurationTextBinding)
     if not (ok and b) then return end
@@ -326,7 +307,7 @@ local function quietBlizzard()
     b:SetAlpha(0)
 end
 
--- Places and layouts; out of combat (the bars hang on secure unit frames).
+-- Places and layouts; out of combat (the bars hang on secure frames).
 local function applyAll()
     for _, u in ipairs(UNITS) do
         local c = bars[u.key]
@@ -348,7 +329,7 @@ local function applyAll()
     if OF and OF.ClassPower then OF.ClassPower.Place() end
 end
 
--- In combat the work waits once, however often the settings change meanwhile.
+-- In combat the work waits once.
 local queued = false
 local function applyQueued()
     queued = false
@@ -388,6 +369,6 @@ function M:OnEnable()
     self:Apply()
 end
 
--- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+-- /boro perf site.
 ns.Perf:Scripts("Unitframes", "OnEvent", function(visit) for _, c in pairs(bars) do visit(c) end end)
 ns.Perf:Field("Unitframes", "Zauberleisten:Apply", M, "Apply")

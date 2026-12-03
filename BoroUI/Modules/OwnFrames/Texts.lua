@@ -1,12 +1,7 @@
 local _, ns = ...
 
--- More texts on the unit frames, designer step 3 (docs/vorhaben/2026-12-01-einheitenfenster-designer.md):
--- three free text slots per frame (text1..text3), each an element of the designer with a chosen
--- content. Health and power can be secret in combat: the engine hands out every number ready made
--- (UnitHealth, UnitHealthMissing, UnitHealthPercent with Blizzard's ScaleTo100 curve, UnitPower,
--- UnitPowerPercent); Borometer only formats them (AbbreviateLargeNumbers, string.format,
--- concatenation - all allowed with secrets) and never compares or computes. Updated with the
--- frame's own events (health or power), no poll.
+-- Three free text slots per frame. Health and power can be secret: numbers are only
+-- formatted (allowed with secrets), never compared or computed. Event driven, no poll.
 local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 local C = Theme.color
@@ -71,7 +66,7 @@ local FORMAT = {
     end,
 }
 
--- Slot settings of a frame: designer entry (show, content, place, size).
+-- Slot settings of a frame.
 local function slot(o, key)
     local els = o.elements
     return type(els) == "table" and els[key] or nil
@@ -87,10 +82,7 @@ function OF.BuildTexts(f, parent)
     end
 end
 
--- Font and outline per text (wish 02.12.2026: "für die Texte die Schriftart und Konturen
--- auswählen"): an element entry's font (a key of Look:TextFontChoices) and outline (a key of
--- Look.OUTLINE_LIST) over the font the layout gave the text; without them ("Wie alle") the text
--- keeps the layout's font, flags and shadow, so the design "Blizzard" keeps Blizzard's fonts.
+-- Font and outline per text; without an entry the text keeps the layout's font.
 function OF.StyleText(fs, e)
     local has = type(e) == "table" and (e.size or e.font or e.outline)
     if not has and not ns.Look.Touched(fs) then return end
@@ -101,7 +93,7 @@ function OF.StyleText(fs, e)
     if type(e) == "table" and e.outline then
         Theme:ApplyOutline(fs, file, size, e.outline)
     else
-        -- The layout's flags stay; only a shadow a per-text outline changed goes back.
+        -- The layout's flags stay.
         fs:SetFont(file, size, flags or "")
         if ns.Look.Touched(fs) then Theme:ApplyOutline(fs, file, size, nil, flags or "", 1) end
     end
@@ -128,8 +120,7 @@ function OF.LayoutTexts(f, o)
     end
 end
 
--- Fills the slots; kind "health" / "power" / "other" only the matching ones (from those events,
--- "other" from the full update), nil all.
+-- Fills the slots; kind "health" / "power" / "other" only the matching ones, nil all.
 function OF.UpdateTexts(f, kind)
     if not f.texts then return end
     local o = OF.FrameConfig(f.key)
@@ -145,7 +136,7 @@ function OF.UpdateTexts(f, kind)
     end
 end
 
--- Does a frame show a power text in one of its slots (it then listens to power events)?
+-- Does a frame show a power text in a slot?
 function OF.WantsPowerText(o)
     for _, key in ipairs(SLOTS) do
         local e = slot(o, key)
@@ -154,9 +145,7 @@ function OF.WantsPowerText(o)
     return false
 end
 
--- Element register (Elements.lua): the slots that are neither health nor power (name, class,
--- level) follow the name and level events; health and power slots are filled with those values
--- (OwnFrames.lua calls UpdateTexts with the kind).
+-- Element register: the other slots follow the name and level events.
 local function updateOther(f) OF.UpdateTexts(f, "other") end
 OF.Elements:Register({ name = "texts", order = 100, buildOrder = 30, layoutOrder = 40, build = OF.BuildTexts,
     layout = OF.LayoutTexts, update = updateOther, events = { UNIT_NAME_UPDATE = true, UNIT_LEVEL = true } })

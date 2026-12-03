@@ -1,27 +1,18 @@
 local _, ns = ...
 
--- The unit frames take the colour of a dispellable debuff (wish 01.12.2026: "färben sich die
--- Fenster in die jeweilige Farbe?"). Aura data is secret in combat, so Borometer never reads it:
--- one Blizzard AuraContainer per frame holds a single aura button the size of the whole frame,
--- without an icon. Its dispel type textures - a 2 px frame and a faint wash - are coloured by
--- Blizzard's own code (CustomAuraButtonDispelTypeTextureStyle: PreserveAsset for the frame, a
--- custom colour map with alpha for the wash), and the button only exists while such a debuff
--- does. Which debuffs count (setting):
---   mine        only what the player can dispel ("HARMFUL|RAID")
---   dispellable every debuff with a dispel type (candidate filter includeDispelTypes)
--- For the player, pet and party rows (friendly units).
+-- Unit frames take the colour of a dispellable debuff. Aura data is never read: a Blizzard
+-- AuraContainer per frame holds one frame-sized button that Blizzard colours by dispel type.
+-- Settings: mine (what the player can dispel) | dispellable (any dispel type).
 local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 
 ns.Config:Register("dispelglow", { enabled = true, mode = "mine", wash = 0.22, raid = true, edge = 2,
-    -- Added 01.12.2026 (wish: "nur das Leben einfärben, man sieht nicht, wie viel Leben"): the
-    -- colour lies on the health fill only (health) or on the whole frame (frame, as before).
+    -- area: colour on the health fill (health) or the whole frame (frame).
     area = "health", healthWash = 0.6 })
 
 local function cfg() return ns.Config:Get("dispelglow") end
 local GROUP = "dispel"
--- Every BoroUI unit frame (wish 01.12.2026: "Einheitenfenster sollen auch die dispellbare
--- Umrandung bekommen"): player, pet and group, and target, focus, target of target and bosses.
+-- Every BoroUI unit frame.
 local KEYS = { player = true, pet = true, partyself = true, party1 = true, party2 = true, party3 = true, party4 = true,
     target = true, focus = true, tot = true, boss1 = true, boss2 = true, boss3 = true, boss4 = true, boss5 = true }
 local ALL_TYPES = { Magic = true, Curse = true, Poison = true, Disease = true, Bleed = true }
@@ -34,8 +25,7 @@ local function washAlpha()
     if cfg().area == "frame" then return cfg().wash or 0.22 end
     return cfg().healthWash or 0.6
 end
--- Colour of a dispel type: BoroUI's own values (Theme.dispel; owner 02.12.2026, the classic
--- colours instead of Blizzard's 12.x ones). A debuff without a type does not colour the frame.
+-- Colour of a dispel type (Theme.dispel); no type, no colour.
 local function dispelColor(name)
     local c = ns.Theme.dispel[name] or ns.Theme.dispel.Magic
     return c[1], c[2], c[3]
@@ -45,9 +35,7 @@ local function washColors()
     return ns.Theme:DispelColorMap(washAlpha()) or {}
 end
 
--- Each holder keeps its own buttons (holder.buttons: button -> its edge textures; code review
--- 02.12.2026: resize searched every button of every frame for each holder). Blizzard pools the
--- buttons per container, so a button stays with its holder.
+-- Each holder keeps its own buttons (button -> edge textures).
 local function buttonsOf(holder)
     local t = holder.buttons
     if not t then
@@ -58,7 +46,7 @@ local function buttonsOf(holder)
 end
 local function edgeSize() return math.max(1, math.min(4, cfg().edge or 2)) end
 
--- The health fill of a frame (BoroUI's f.health, Blizzard's frame.healthBar), or nil.
+-- The health fill of a frame, or nil.
 local function healthFill(f)
     local bar = f and (f.health or f.healthBar)
     if bar and type(bar.GetStatusBarTexture) == "function" then return bar:GetStatusBarTexture() end
@@ -72,13 +60,12 @@ local function build(b, w, h, fill, holder)
     if not S then return end
     local edges = {}
     buttonsOf(holder)[b] = edges
-    -- The wash: on the health fill (the life left keeps its length, only its colour changes) or
-    -- over the whole frame. Anchored, never measured: the fill's size follows secret values.
+    -- The wash: anchored, never measured (the fill's size follows secret values).
     local wash = b:CreateTexture(nil, "OVERLAY", nil, 6)
     if cfg().area ~= "frame" and fill then wash:SetAllPoints(fill) else wash:SetAllPoints(b) end
     wash:SetTexture(Theme.bar)
     b:AddDispelTypeTexture(wash, { style = S.PreserveAsset, customDispelColorMap = washColors() })
-    -- The frame: 2 px lines on the frame's edge.
+    -- 2 px lines on the frame's edge.
     for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 2 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 2 },
         { "TOPLEFT", "BOTTOMLEFT", 2, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 2, nil } }) do
         local t = b:CreateTexture(nil, "OVERLAY", nil, 7)
@@ -92,8 +79,7 @@ local function build(b, w, h, fill, holder)
     end
 end
 
--- Size of the frame and thickness of the edge follow the settings (Blizzard places the button
--- but does not size it).
+-- Size and edge thickness from the settings (Blizzard does not size the button).
 local function resize(holder, w, h)
     if not holder.container then return end
     for b, edges in pairs(buttonsOf(holder)) do
@@ -109,10 +95,8 @@ local function layoutOf(f)
     return { elementSpacing = 0, lineSpacing = 0, elementWidth = w, elementHeight = h }, w, h
 end
 
--- On demand (02.12.2026): a container only while the colouring is on and the frame is in use (a
--- raid member only with a unit). Otherwise none is built; a built one is released: hidden and
--- disabled, so Blizzard's container drops its unit events. Out of combat.
-local known = {}  -- key -> frame: every frame that may get one
+-- A container only while the colouring is on and the frame is in use. Out of combat.
+local known = {}  -- key -> frame
 local function needed(f)
     if not cfg().enabled then return false end
     if f.managed then return f.unit ~= nil and f.unit ~= "none" end
@@ -154,15 +138,13 @@ local function create(key, f)
     holder:Show()
 end
 
--- Blizzard's raid and party frames (CompactUnitFrame; wish 01.12.2026: "Raidframes auch mit
--- Debuff-Farben"): the same frame-sized button on each member frame. Blizzard moves units between
--- its frames itself; a post-hook on CompactUnitFrame_SetUnit hands the new unit to our container.
--- Only member frames by name (nameplates use the same code and are left alone). Our holder is a
--- child of Blizzard's frame; Blizzard's code and attributes are not touched.
+-- Blizzard's raid and party frames: the same button on each member frame; a post-hook on
+-- CompactUnitFrame_SetUnit hands over the new unit. Member frames by name only (not nameplates).
+-- Blizzard's code and attributes are not touched.
 local compact = setmetatable({}, { __mode = "k" })
 local MEMBER = { "^CompactRaidFrame%d", "^CompactRaidGroup%dMember%d", "^CompactPartyFrameMember%d" }
 
-local memberCache = setmetatable({}, { __mode = "k" })  -- frame -> bool (names do not change)
+local memberCache = setmetatable({}, { __mode = "k" })  -- frame -> bool
 local function isMember(frame)
     local known = memberCache[frame]
     if known ~= nil then return known end
@@ -197,9 +179,7 @@ local function attach(frame, unit)
             maxFrameCount = 1,
             layout = lay,
         })
-        -- Raid frame sizes come from the Edit Mode: the button follows, out of combat.
-        -- One waiting layout per frame however often its size changes in a fight (performance
-        -- review 03.12.2026: every change put a new closure into the queue).
+        -- The button follows the frame size, out of combat; one waiting layout per frame.
         local queued = false
         local function relayout()
             queued = false
@@ -212,7 +192,7 @@ local function attach(frame, unit)
             ns.Combat:Defer(relayout)
         end)
     elseif holder.unit ~= unit then
-        -- Only on a real change (Blizzard calls SetUnit for the same unit too).
+        -- Only on a real change.
         pcall(holder.container.SetUnit, holder.container, unit)
     end
     holder.unit = unit
@@ -225,8 +205,7 @@ local function hookCompact()
     hooked = true
     hooksecurefunc("CompactUnitFrame_SetUnit", function(frame, unit)
         if not isMember(frame) then return end
-        -- A member of Blizzard's raid frames BoroUI replaced (hidden): no colour there, and the
-        -- events Blizzard just registered for it go off again (BlizzardOff.lua).
+        -- A hidden member BoroUI replaced: no colour, its events go off again (BlizzardOff.lua).
         local BO = OF.BlizzardOff
         if BO and BO.Replaced(frame) then
             BO.Quiet(frame)
@@ -260,15 +239,13 @@ function M.Build()
     hookCompact()
 end
 
--- A raid member (Raid.lua): the same frame-sized button; M.Refresh follows its unit.
+-- A raid member (Raid.lua).
 function M.Attach(f) ns.Debug.Guard("DispelGlow", create, f.key, f) end
 
--- Settings or frame sizes changed (out of combat). match(f): only the holders of these frames
--- (OwnFrames' Apply(key): one frame's size changed, the others and Blizzard's raid frames are
--- left alone); nil = all.
+-- Settings or sizes changed (out of combat). match(f): only these frames; nil = all.
 function M.Apply(match)
     ns.Combat:Defer(function()
-        -- Switched on: the frames in use get their container now.
+        -- Switched on: frames in use get their container.
         for key, f in pairs(known) do
             if not holders[key] and needed(f) and (not match or match(f)) then ns.Debug.Guard("DispelGlow", create, key, f) end
         end
@@ -290,7 +267,7 @@ function M.Apply(match)
             local c = holder.container
             pcall(c.SetAuraGroupFilterString, c, GROUP, filter())
             pcall(c.SetAuraGroupCandidateFilters, c, GROUP, candidates())
-            -- Blizzard's raid and party frames: the same edge width as BoroUI's.
+            -- Blizzard's raid and party frames: same edge width.
             local lay, w, h = layoutOf(frame)
             pcall(c.SetAuraGroupLayout, c, GROUP, lay)
             resize(holder, w, h)
@@ -299,12 +276,11 @@ function M.Apply(match)
     end)
 end
 
--- A frame's unit token now means another unit (target, focus, target of target; preview): the
--- container looks again (Blizzard's note: UpdateAllAuras is for "target changes").
+-- The token means another unit now: the container looks again.
 function M.Refresh(f)
     if not f then return end
     local holder = holders[f.key]
-    -- A raid member got its unit, or lost it: build, bind or release (out of combat).
+    -- A raid member got or lost its unit (out of combat).
     if f.managed and known[f.key] and not InCombatLockdown() then
         local need = needed(f)
         if not holder and need then
@@ -321,15 +297,12 @@ function M.Refresh(f)
         pcall(c.SetUnit, c, f.unit)
         holder.unit = f.unit
     end
-    -- Only friends (tested 01.12.2026: the player's own Shadow Word: Pain on an enemy target
-    -- showed as a dispellable debuff). Enemies' debuffs are nothing the player dispels; the
-    -- container stays and only goes invisible, so it is back when the unit turns friendly.
+    -- Friends only; for enemies the container goes invisible.
     c:SetAlpha(M.Friendly(f.unit) and 1 or 0)
     pcall(c.UpdateAllAuras, c)
 end
 
--- A unit whose debuffs the player could dispel: not attackable. Unknown or secret answers count
--- as friendly (the frame then behaves as before).
+-- Not attackable = friendly. Unknown or secret answers count as friendly.
 function M.Friendly(unit)
     if not unit or type(UnitCanAttack) ~= "function" or not UnitExists or not UnitExists(unit) then return true end
     local ok, attack = pcall(UnitCanAttack, "player", unit)
@@ -337,8 +310,7 @@ function M.Friendly(unit)
     return not attack
 end
 
--- Preview (wish 01.12.2026: see the dispel colour while setting up, and that shields stay on top):
--- a sample in the magic colour on every frame, at the level of the real one.
+-- Preview: a sample in the magic colour on every frame.
 local samples = {}
 function M.Preview(on)
     for key, holder in pairs(holders) do
@@ -379,10 +351,10 @@ end
 M._holders = holders  -- tests
 M._compact = compact
 
--- Element register (Elements.lua): friends only, so a new faction is looked at again.
+-- Element register.
 OF.Elements:Register({ name = "dispel", order = 150, update = M.Refresh, events = { UNIT_FACTION = true } })
 
--- /boro perf (Core/Perf.lua): measured while the profiler runs, untouched otherwise.
+-- /boro perf site.
 ns.Perf:Site("Auren", "DispelGlow-Knopf", function() return build end, function(fn) build = fn end)
 ns.Perf:Site("Auren", "DispelGlow-Kachel", function() return attach end, function(fn) attach = fn end)
 ns.Perf:Field("Auren", "DispelGlow.Refresh", M, "Refresh")

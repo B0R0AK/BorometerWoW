@@ -1,14 +1,7 @@
 local _, ns = ...
 
--- Designs "Rund" and "Blizzard" of BoroUI's unit frames (phase B, wish 02.12.2026: "Kann man
--- andere Arten der Frames machen? Runde Frames? Blizzard Skin?"). OwnFrames.lua keeps the frames,
--- bars, texts and events; this file only dresses them after each layout (OF.LayoutStyle) and
--- undoes its dressing when another design is chosen, so a switch needs no /reload.
---   round:    a round portrait (circle mask) in a metal ring - a light rim and a dark gap, like
---             the round icons of the damage meter -, bars with round ends (BoroUI's round shape
---             as a nine-slice on fill and lane). Heal prediction and shields stay straight.
---   blizzard: Blizzard's frame art, bar atlases and masks in Blizzard's fixed geometry, in
---             StyleBlizzard.lua (OF.ApplyBlizzard); this file decides which one dresses a frame.
+-- Designs "Rund" and "Blizzard": dresses the frames after each layout and undoes the
+-- dressing on a switch. Blizzard: StyleBlizzard.lua.
 local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 local C = Theme.color
@@ -17,9 +10,7 @@ local plain = ns.IsPlain
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local CLAMP = "CLAMPTOBLACKADDITIVE"
 
--- ---------------------------------------------------------------------------------------------
--- Round
--- ---------------------------------------------------------------------------------------------
+-- Round ------------------------------------------------------------------------------------------
 local function slice(t, m)
     if not t then return end
     if t.SetTextureSliceMargins then t:SetTextureSliceMargins(m, m, m, m) end
@@ -71,8 +62,7 @@ local function applyRound(f, g, on)
                 lane:SetVertexColor(laneC[1], laneC[2], laneC[3], 1)
                 slice(lane, shape.margin)
             end
-            -- A fine rounded edge around each bar (wish 02.12.2026: "um die Texturen einen Rand,
-            -- damit es sauberer aussieht"), one pixel outside the lane.
+            -- A fine rounded edge around each bar.
             r.edges = r.edges or {}
             local e = r.edges[b]
             if not e then
@@ -102,8 +92,7 @@ local function applyRound(f, g, on)
     end
 end
 
--- Threat in the round design: the portrait rim and the bar edges take the threat colour (nil:
--- back to their own). Returns true when the frame is round (the square edge then stays hidden).
+-- Round design: rim and bar edges take the threat colour (nil: their own). True when round.
 function OF.RoundThreat(f, c)
     local r = f.roundParts
     if not (r and r.on) then return false end
@@ -114,7 +103,7 @@ function OF.RoundThreat(f, c)
     return true
 end
 
--- After OwnFrames' layout: dress the frame for its design, undo the other one.
+-- After the layout: dress for the design, undo the other one.
 function OF.LayoutStyle(f, o, g, S)
     local round = (S.round and g.round) and true or false
     local blizz = (S.blizzard and g.fixed) and true or false
@@ -132,10 +121,7 @@ function OF.LayoutStyle(f, o, g, S)
     if f.spark then f.spark:SetShown(not (round or blizz)) end
 end
 
--- ---------------------------------------------------------------------------------------------
--- Designer preview (Designer.lua draws plate, bars and portrait place from OF.Geometry): a round
--- portrait, Blizzard's frame art at the preview's scale, and the note on the fixed size.
--- ---------------------------------------------------------------------------------------------
+-- Designer preview: round portrait, Blizzard's art, the note on the fixed size.
 function OF.StylePreview(preview, g, scale)
     local blizz, round = g.fixed and g.spec, g.round
     if preview.plate then preview.plate:SetShown(not (blizz or round)) end
@@ -180,7 +166,6 @@ function OF.StylePreview(preview, g, scale)
     end
 end
 
--- Element register (Elements.lua): the round and Blizzard designs lay out first among the elements
--- (plates, masks, fonts), before the designer's text entries.
+-- Element register: the designs lay out before the text entries.
 OF.Elements:Register({ name = "style", order = 170, layoutOrder = 20, layout = OF.LayoutStyle,
     update = function(f) if OF.UpdateStyle then OF.UpdateStyle(f) end end })

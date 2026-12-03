@@ -1,11 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Cast bar designer (wish 02.12.2026). Built like the row designer of the damage meter: the
--- element list on the left (a dot shows or hides), the work area with grid and snapping and a
--- sample in real size x2 (the real parts from CastLayout.lua with a sample spell), a tag over the
--- picked element, a position bar (X, Y, align), undo and redo (also Ctrl+Z / Ctrl+Y), "Zurücksetzen",
--- the element's settings below (CastInspector.lua). On top: which bar, and "all like the player's".
+-- Cast bar designer: element list, work area with grid and snapping, sample, undo and redo.
 local D = {}
 ns.CastDesigner = D
 if ns.CastBarModule then ns.CastBarModule.Designer = D end
@@ -19,7 +15,7 @@ local CANVAS_W, CANVAS_H = W - X0 - PAD, 170
 D.CANVAS_W, D.X0, D.PAD, D.CANVAS_H = CANVAS_W, X0, PAD, CANVAS_H
 local GRID, SNAP = 2, 3
 local gridOn, snapOn = true, true
-local K = ns.DesignKit    -- shared pieces of the designers (Options/DesignKit.lua)
+local K = ns.DesignKit  -- Options/DesignKit.lua
 local win, canvas, sample, over, tag, undoBtn, redoBtn, grid
 local boxes, listRows = {}, {}
 local picked, leaf, probe = nil, "player", "cast"
@@ -46,7 +42,7 @@ local function resetHistory() history:Reset(CL.LayoutKey(leaf)) end
 
 local draw  -- below
 
--- Every change goes through here: into the history, onto the bars, into the sample.
+-- Every change: into the history, onto the bars, into the sample.
 local function apply(fromHistory)
     if not fromHistory then
         if history.key ~= CL.LayoutKey(leaf) or not history.last then resetHistory() end
@@ -99,7 +95,7 @@ function D.ToggleShown(key)
     apply()
 end
 
--- Offsets after snapping: within SNAP of the anchor on it; with the grid on, on the grid.
+-- Snaps an offset to the anchor or the grid.
 local function snap(v) return K.SnapOffset(v, snapOn, gridOn, SNAP, GRID) end
 D.Snap = snap
 
@@ -111,9 +107,7 @@ end
 D.Rect = rect
 local function round(v) return math.floor(v + 0.5) end
 
--- A dropped element: texts and the shield take the nearest anchor (thirds) of their reference
--- and the offset from it; the icon takes the nearer side and its offset from the docked place.
--- Coordinates of the boxes and the sample's parts share the sample's scale: real pixels.
+-- A dropped element: texts and shield take the nearest anchor, the icon the nearer side.
 function D.Drop(key)
     local b = boxes[key]
     local e = lay()[key]
@@ -195,8 +189,7 @@ local function paintSample(l, w)
     for _, k in ipairs({ "icon", "name", "time" }) do s[k]:SetShown(true) s[k]:SetAlpha(shownOf(k) and 1 or 0.3) end
 end
 
--- Grid lines aligned to the sample's top left corner (the sample is scaled: its own coordinates
--- times the scale are screen px).
+-- Grid lines from the sample's top left corner.
 local function drawGrid()
     if not (grid and sample) then return end
     local sl, st = sample:GetLeft(), sample:GetTop()
@@ -280,7 +273,7 @@ local function box(key)
     return b
 end
 
--- Grid and snapping switches (the list lives in CastInspector.lua).
+-- Grid and snapping switches.
 function D.Grid(v) if v ~= nil then gridOn = v drawGrid() end return gridOn end
 function D.Snapping(v) if v ~= nil then snapOn = v end return snapOn end
 D.listRows = listRows

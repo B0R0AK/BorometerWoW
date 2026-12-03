@@ -1,22 +1,14 @@
 local _, ns = ...
 
--- Design "Blizzard" of BoroUI's unit frames (phase B, 02.12.2026; Styles.lua calls it after each
--- layout): BoroUI's secure frames, texts, auras and designer, dressed in Blizzard's frame art, bar
--- atlases and bar masks in Blizzard's own geometry (from Blizzard_UnitFrame's PlayerFrame.xml,
--- TargetFrame.xml, PartyFrameTemplates.xml, PetFrame.xml and TargetFrame.lua: sizes and anchor
--- offsets, nothing else taken). Width and bar heights of the settings do not apply; the scale does.
--- Fonts and colours are Blizzard's (a deliberate exception, docs/ARCHITEKTUR.md, Design).
--- Secrets: classification and power type are read only when plain; nothing of the bars is read.
+-- Design "Blizzard": BoroUI's frames in Blizzard's frame art, atlases and fixed geometry.
+-- Fonts and colours are Blizzard's here (deliberate exception). Classification and power
+-- type are read only when plain.
 local OF = ns.OwnFramesModule
 local C = ns.Theme.color
 local plain = ns.IsPlain
 
--- ---------------------------------------------------------------------------------------------
--- Blizzard's geometry per kind of frame, in the coordinates of Blizzard's frame (x right, y down
--- from its top left). ox/oy: where Blizzard's frame sits in BoroUI's (the boss frame is cut to
--- its visible part: Blizzard's is 232x100 with most of it empty). Bars: { x, y, w, h }; masks:
--- { atlas, x, y [, w, h] } from the bar's top left; texts: { x, y, width } or { point, x, y }.
--- ---------------------------------------------------------------------------------------------
+-- Blizzard's geometry per frame kind (x right, y down from the top left). ox/oy: offset in
+-- BoroUI's frame. Bars { x, y, w, h }; masks { atlas, x, y [, w, h] }; texts { x, y, width }.
 local BLIZZ = {
     player = { w = 232, h = 100, prefix = "UI-HUD-UnitFrame-Player-PortraitOn", art = { "CENTER", 116, -50 },
         flash = { "CENTER", 114.5, -49 },
@@ -57,7 +49,7 @@ local function kindOf(key)
 end
 OF.BlizzardKind = kindOf
 
--- An atlas the client knows (a missing one draws nothing); without the lookup: trusted.
+-- Is the atlas known to the client?
 local known = {}
 local function atlasOK(name)
     if known[name] ~= nil then return known[name] end
@@ -73,7 +65,7 @@ function OF.BlizzardGeometry(key, o)
     if not s then return nil end
     local ox, oy = s.ox or 0, s.oy or 0
     local hp, pw, p = s.health, s.power, s.portrait
-    -- The power bar keeps its on/off switch (power 0 = off); its size is Blizzard's.
+    -- The power bar keeps its on/off switch; its size is Blizzard's.
     local hasPower = pw and key ~= "tot" and (o.power or 0) > 0
     return { w = s.w, h = s.h, pad = 0, head = 0, fixed = true, kind = kind, spec = s, ox = ox, oy = oy,
         small = key == "tot" or key == "pet", size = 10,
@@ -84,7 +76,7 @@ function OF.BlizzardGeometry(key, o)
         powerW = pw and pw[3] or 0 }
 end
 
--- A hint for the settings and the designer when the chosen design ignores sizes.
+-- Hint when the chosen design ignores sizes.
 function OF.FixedSizeNote()
     local S = OF.STYLES[ns.Config:Get("ownframes").style or "flat"]
     if S and S.blizzard then
@@ -93,10 +85,7 @@ function OF.FixedSizeNote()
 end
 
 
--- ---------------------------------------------------------------------------------------------
--- Blizzard
--- ---------------------------------------------------------------------------------------------
--- Everything drawn on the health bar's place takes the health mask (fill, lane, heals, shields).
+-- Everything on the health bar's place takes the health mask.
 local function healthMasked(f)
     local t = { f.health:GetStatusBarTexture(), f.health.lane }
     for _, b in ipairs({ f.myHeal, f.otherHeal, f.healAbsorb, f.absorb, f.overAbsorb }) do
@@ -178,7 +167,7 @@ end
 
 local function buildBlizz(f)
     local z = {}
-    -- Frame art over the portrait (it frames it), under the bars (child frames).
+    -- Frame art over the portrait, under the bars.
     z.art = f:CreateTexture(nil, "ARTWORK", nil, 3)
     z.boss = f:CreateTexture(nil, "ARTWORK", nil, 4)
     z.star = f:CreateTexture(nil, "ARTWORK", nil, 5)
@@ -186,7 +175,7 @@ local function buildBlizz(f)
     z.powerMask = f:CreateMaskTexture()
     z.portraitMask = f:CreateMaskTexture()
     z.portraitMask:SetAllPoints(f.portrait)
-    -- Blizzard's glow atlas for threat, in the threat edge frame (shown and tinted with it).
+    -- Blizzard's threat glow in the threat edge frame.
     z.flash = f.threatEdge:CreateTexture(nil, "OVERLAY")
     f.bz = z
     return z
@@ -210,8 +199,7 @@ local function applyBlizzard(f, o, g, on)
         z.flash:SetPoint(s.flash[1], f, "TOPLEFT", s.flash[2] + g.ox, s.flash[3] + g.oy)
         z.flash:SetShown(true)
         for _, p in ipairs(f.threatEdge.plates or {}) do p:SetShown(false) end
-        -- Bars: Blizzard's fill atlas. The green one in the fixed colour mode, else the white
-        -- status variant tinted by class, reaction or health (OwnFrames' colour modes).
+        -- Fill atlas: green in the fixed colour mode, else the white variant, tinted.
         z.green = OF.ColorMode() == "fixed"
         local fill = s.prefix .. "-Bar-Health" .. (z.green and "" or "-Status")
         if not atlasOK(fill) then
@@ -225,7 +213,7 @@ local function applyBlizzard(f, o, g, on)
             setMasks(healthMasked(f), z.healthMask, true)
             setMasks(powerMasked(f), z.powerMask, true)
         end
-        -- Portrait: Blizzard's mask (the player's own shape, a circle elsewhere).
+        -- Portrait mask.
         if s.portrait then
             z.portraitMask:SetAtlas(s.portraitMask)
             if not z.portraitOn then f.portrait:AddMaskTexture(z.portraitMask) z.portraitOn = true end
@@ -263,9 +251,7 @@ function OF.HealthTint(f, c)
     return c
 end
 
--- Blizzard's power atlas, as UnitFrameManaBar_UpdateType builds it: the frame's prefix and the
--- type's atlasElementName, else the type's own atlas, else mana (tinted by the alternative colour).
--- The atlas per frame prefix and power token is built once (power events come often).
+-- Blizzard's power atlas per frame prefix and power token, built once.
 local powerAtlas = {}
 function OF.PowerLook(f, u)
     local z = f.bz
@@ -289,7 +275,7 @@ function OF.PowerLook(f, u)
         if atlas and token then byToken[token] = atlas end
     end
     if not atlas then
-        -- Unknown type: Blizzard's mana bar, the colourable one with the type's own colour.
+        -- Unknown type: the mana bar in the type's own colour.
         if plain(altR) and plain(altG) and plain(altB) and altR then
             atlas, r, g, b = byToken[1], altR, altG, altB
             if not atlas then
@@ -314,9 +300,7 @@ function OF.PowerLook(f, u)
     return true
 end
 
--- Target and focus: Blizzard's art by classification (TargetFrameMixin:CheckClassification and
--- GetBossPortraitFrameData): rare frame, gold or winged gold or silver dragon, rare star. Only
--- with plain answers; a secret one keeps the plain frame.
+-- Target and focus: art by classification. Only with plain answers.
 local BOSS = {
     boss = { "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold-Winged", 8, -8 },
     rareelite = { "ui-hud-unitframe-target-portraiton-boss-rare-silver", -11, -8 },

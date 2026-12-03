@@ -1,17 +1,14 @@
 local _, ns = ...
 local L = ns.L
 
--- Size, design and copying of one unit frame's setting (wish 02.12.2026: "Layout kopieren von …"
--- for every frame, size and design also in the designer). One source for the fields: the page
--- "Unitframes" (Options/OwnFramesBlocks.lua, RaidOptions.lua) and the designer build their
--- steppers and the design choice from here.
+-- Size, design and copying of one unit frame's setting.
 local OF = ns.OwnFramesModule
 local copy = ns.Copy
 
 local function isTier(key) return OF.Raid ~= nil and OF.Raid.IsTier(key) end
 OF.IsTierKey = isTier
 
--- Designs with a short sentence each (the tiles of "Allgemein"; Options/OwnFramesBlocks.lua).
+-- Designs with a short sentence each.
 OF.DESIGNS = {
     { "flat", "Flach", "Schlichte Balken, Texte im Balken" },
     { "portrait", "Mit Porträt", "Bild der Einheit neben den Balken" },
@@ -21,12 +18,11 @@ OF.DESIGNS = {
     { "round", "Rund", "Rundes Porträt im Metallring" },
     { "blizzard", "Blizzard", "Blizzards Rahmenbilder, feste Größe" },
 }
--- A raid tier's own design; tiles have no place for round or Blizzard art.
+-- Designs of a raid tier.
 OF.TIER_DESIGNS = { { "default", "Standard" }, { "flat", "Flach" }, { "metal", "Glühendes Metall" },
     { "glass", "Glas" }, { "compact", "Kompakt" } }
 
--- Size fields: key, label, min, max, step, kind (px | pxOff | pct). Raid tiles have their own
--- names and limits (RaidOptions.lua, in its order).
+-- Size fields: key, label, min, max, step, kind (px | pxOff | pct).
 local FRAME_SIZE = {
     { "scale", "Skalierung", 0.5, 2, 0.05, "pct" },
     { "width", "Breite", 40, 600, 1, "px" },
@@ -63,8 +59,7 @@ function OF.SizeStepper(UI, parent, key, field, onChange)
     end, function(v) OF.FrameConfig(k())[field[1]] = v end, field[3], field[4], field[5], FORMAT[field[6]], onChange, opts)
 end
 
--- The design of a frame: a raid tier has its own (nil = the one for all), the other frames share
--- ownframes.style.
+-- Design choices of a frame: a raid tier has its own, the others share ownframes.style.
 function OF.DesignChoices(key)
     if isTier(key) then return OF.TIER_DESIGNS end
     local out = {}
@@ -83,14 +78,11 @@ function OF.SetDesign(key, v)
     end
 end
 
--- Fields of a frame that belong to its texts (the layout's own texts; elements are a table of
--- their own) and to its size.
+-- Fields of a frame that belong to its texts and to its size.
 OF.TEXT_FIELDS = { "showName", "showHealth", "showLevel", "showPower", "textSize", "layout", "text" }
 OF.SIZE_KEYS = { "scale", "width", "health", "power" }
 
--- Takes over another frame's layout. what: "elements" (texts, symbols, bars, auras and the text
--- switches) or "all" (also the size; between raid tiers the whole tier: design and arrangement
--- too, Raid.CopyTier). The target keeps its own table (frames hold on to it). Returns true.
+-- Takes over another frame's layout. what: "elements" | "all". The target keeps its table.
 function OF.CopyFrame(from, to, what)
     if type(from) ~= "string" or type(to) ~= "string" or from == to then return false end
     if what == "all" and isTier(from) and isTier(to) then return OF.Raid.CopyTier(from, to) end
@@ -103,8 +95,7 @@ function OF.CopyFrame(from, to, what)
     return true
 end
 
--- The fields of a frame the designer's undo keeps beside the elements: size, text switches and,
--- for the frames that share it, the common design.
+-- Fields the designer's undo keeps beside the elements.
 function OF.FrameFields(key)
     local o, out = OF.FrameConfig(key), {}
     for _, k in ipairs(OF.SIZE_KEYS) do out[k] = o[k] end
