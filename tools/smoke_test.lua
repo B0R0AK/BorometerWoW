@@ -22016,9 +22016,12 @@ test("waypoint ui: marker, sign as BoroUI card, BoroUI faces, options tinted; ho
             WP.Marker()
             assert(b.glyph and b.glyph.shown and b.glyph.texture:find("wp%-nav%.tga$") and b.glyph.parent == m.icon.real, "own arrow on the icon")
             assert(symFrame.alpha == 0 and m.icon.symbol.alpha == nil and m.icon.symbol.vcolor == nil, "Waypoint UI's symbol hidden through its frame only")
+            assert(b.plate.fill.shown == false and b.shade.shown and b.halo.shown, "own symbol stands free: no plate, dark copies behind")
+            assert(b.glyph.vcolor[1] == 1 and b.glyph.vcolor[2] == 0.82, "in the colour of the kind")
             function m.icon.symbol:GetTexture() return 12345 end
             WP.Marker()
             assert(not b.glyph.shown and symFrame.alpha == 1, "an atlas again: Waypoint UI's symbol is back")
+            assert(b.plate.fill.shown ~= false and not b.shade.shown, "a game symbol keeps the plate")
             -- The client's number of an addon texture, learned from BoroUI's own probe.
             WP.Known()[-8528] = { "wp-pin", { 1, 1, 1 } }
             function m.icon.symbol:GetTexture() return -8528 end

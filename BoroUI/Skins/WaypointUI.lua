@@ -102,7 +102,7 @@ end
 local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
 local GLYPH = { navigation = "wp-nav", tomtomarrow = "wp-nav", mappin = "wp-pin", redirect = "wp-turn",
     vignetteelite = "wp-star" }
-local GLYPH_SIZE = 0.46  -- of the ground's box
+local GLYPH_SIZE = 0.82  -- of the ground's box; the symbol stands free, without a plate
 local function glyphFor(path)
     if not (ns.IsPlain(path) and type(path) == "string") then return end
     local low = path:lower():gsub("/", "\\")
@@ -160,11 +160,20 @@ local function glyph(icon, box, b)
         if b.glyphFile then
             b.glyphFile = nil
             b.glyph:Hide()
+            b.halo:Hide()
+            b.shade:Hide()
             tf:SetAlpha(1)
         end
         return
     end
     if not b.glyph then
+        -- Two dark copies behind it keep the symbol readable on any ground.
+        b.halo = icon:CreateTexture(nil, "ARTWORK", nil, 1)
+        b.halo:SetPoint("CENTER", box, "CENTER", 0, 0)
+        b.halo:SetVertexColor(0, 0, 0, 0.5)
+        b.shade = icon:CreateTexture(nil, "ARTWORK", nil, 2)
+        b.shade:SetPoint("CENTER", box, "CENTER", 1, -2)
+        b.shade:SetVertexColor(0, 0, 0, 0.85)
         b.glyph = icon:CreateTexture(nil, "OVERLAY")
         b.glyph:SetPoint("CENTER", box, "CENTER", 0, 0)
     end
@@ -173,12 +182,17 @@ local function glyph(icon, box, b)
     if b.glyphSize ~= w then
         b.glyphSize = w
         b.glyph:SetSize(w, w)
+        b.shade:SetSize(w, w)
+        b.halo:SetSize(w + 5, w + 5)
     end
     if b.glyphFile ~= file then
         b.glyphFile = file
-        b.glyph:SetTexture(MEDIA .. file .. ".tga")
-        b.glyph:SetVertexColor(col[1], col[2], col[3], 1)
-        b.glyph:Show()
+        for _, t in ipairs({ b.glyph, b.shade, b.halo }) do
+            t:SetTexture(MEDIA .. file .. ".tga")
+            t:Show()
+        end
+        b.glyphDim = col == C.dim
+        b.glyphInk = nil
     end
     -- Waypoint UI's symbol hides through its texture frame; its texture is never written.
     tf:SetAlpha(0)
@@ -211,8 +225,20 @@ local function badge(icon)
                 ink[1], ink[2], ink[3] = r, g, bl
                 b.plate:SetRing(ink, 1)
                 b.ringed = true
+                b.bare, b.glyphInk = nil, nil
             end
         end
+    end
+    -- Own symbol: no plate, the symbol itself in the colour of the kind. A game symbol keeps the plate.
+    local bare = b.glyphFile ~= nil
+    if b.bare ~= bare then
+        b.bare = bare
+        b.plate:SetShown(not bare)
+    end
+    if bare and not b.glyphInk then
+        b.glyphInk = true
+        local c = b.ringed and b.ink or C.inkHi
+        b.glyph:SetVertexColor(c[1], c[2], c[3], b.glyphDim and 0.7 or 1)
     end
     return b
 end
