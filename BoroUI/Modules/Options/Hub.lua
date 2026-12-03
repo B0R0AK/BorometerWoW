@@ -368,6 +368,8 @@ end)
 -- The game menu can load after login on some clients.
 ns.Events:Register("ADDON_LOADED", gameMenuButton, function(_, _, name)
     if name == "Blizzard_GameMenu" then gameMenuButton() end
+    -- Once the button stands, no further addon needs to be looked at.
+    if Hub.gameMenuButton then ns.Events:Unregister("ADDON_LOADED", gameMenuButton) end
 end)
 
 -- Blizzard's addon compartment calls this global by name (TOC: AddonCompartmentFunc). It is one

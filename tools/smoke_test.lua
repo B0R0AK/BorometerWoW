@@ -23186,4 +23186,112 @@ test("perf recording: runs over the session, samples, saves at unload, goes on a
     if not ok then error(err, 0) end
 end)
 
+-- Performance review 03.12.2026 (options, world map, locale).
+test("performance: neighbour scan resumes, later map looks only on a change, coordinates line built on a change", function()
+    local MX, D, CO = ns:GetModule("MapExtras"), ns.MapData, ns:GetModule("MapExtras").Coords
+    local o = ns.Config:Get("worldmap")
+    local oldMap = C_Map
+    local ok, err = pcall(function()
+        withWorldMap(function(fx)
+            entranceStubs({})
+            D.Forget()
+            local function all() for _ = 1, 60 do S.runTimers() end end
+            -- A scan that is dropped half way goes on where it stopped.
+            local asked = 0
+            local at = C_Map.GetMapInfoAtPosition
+            C_Map.GetMapInfoAtPosition = function(...) asked = asked + 1 return at(...) end
+            local want = true
+            local got
+            assert(D.NeighborsAsync(1, function(list) got = list end, function() return want end) == false, "a new zone is scanned in slices")
+            S.runTimers()
+            local first = asked
+            assert(first > 0 and first < (D.GRID + 1) ^ 2 and not got, "first slice only: " .. first)
+            want = false
+            all()
+            assert(not got and D.Pending() == nil, "dropped")
+            local dropped = asked
+            want = true
+            D.NeighborsAsync(1, function(list) got = list end, function() return want end)
+            all()
+            assert(got, "finished after the second request")
+            assert(asked == (D.GRID + 1) ^ 2, "no row asked twice: " .. asked .. " of " .. (D.GRID + 1) ^ 2 .. " (dropped at " .. dropped .. ")")
+            C_Map.GetMapInfoAtPosition = at
+
+            -- The later looks after a signal draw only when the first drawing saw nothing or the map changed.
+            local PL = ns.MapPlaces
+            local oldData, draws = PL.DATA, 0
+            local oldRefresh = PL.Refresh
+            PL.Refresh = function() draws = draws + 1 return oldRefresh() end
+            EventRegistry:Trigger("WorldMapOnShow")
+            all()
+            assert(draws == 1, "same map, same size: one drawing, not three: " .. draws)
+            -- The first drawing sees no size: the later looks draw.
+            local cw = bzW(fx.canvas)
+            local oldW = cw.GetWidth
+            local calls = 0
+            cw.GetWidth = function(self) calls = calls + 1 if calls <= 2 then return 0 end return oldW(self) end
+            draws = 0
+            EventRegistry:Trigger("WorldMapOnShow")
+            all()
+            cw.GetWidth = oldW
+            assert(draws >= 2, "nothing seen at first: drawn again later: " .. draws)
+            -- Closed map: one drawing clears, further signals of other canvases do nothing.
+            bzW(fx.map).shown = false
+            EventRegistry:Trigger("MapCanvas.MapSet", 5)
+            all()
+            draws = 0
+            EventRegistry:Trigger("MapCanvas.MapSet", 6)
+            EventRegistry:Trigger("MapCanvas.MapSet", 7)
+            all()
+            assert(draws == 0, "closed and already cleared: nothing drawn: " .. draws)
+            bzW(fx.map).shown = true
+            EventRegistry:Trigger("WorldMapOnShow")
+            all()
+            assert(draws >= 1, "opened again: drawn")
+            PL.Refresh = oldRefresh
+            PL.DATA = oldData
+
+            -- The coordinates line: no new text while nothing moved.
+            o.coords = true
+            MX.Refresh()
+            local b = CO.Bar(fx.canvas)
+            assert(b and b.shown, "the line stands")
+            local sets = 0
+            local oldSet = b.text.SetText
+            b.text.SetText = function(self, t) sets = sets + 1 return oldSet(self, t) end
+            local formats = 0
+            local oldFormat = CO.Format
+            CO.Format = function(...) formats = formats + 1 return oldFormat(...) end
+            CO.Tick() CO.Tick() CO.Tick()
+            assert(sets == 0 and formats == 0, "nothing moved: nothing formatted: " .. sets .. "/" .. formats)
+            o.coordDecimals = 2
+            CO.Tick()
+            assert(formats == 2 and sets <= 1, "another number of decimals: built once: " .. formats .. "/" .. sets)
+            o.coordDecimals = 1
+            CO.Format = oldFormat
+            b.text.SetText = oldSet
+            bzClean("after the performance checks of the map")
+        end)
+    end)
+    C_Map = oldMap
+    o.coordDecimals = 1
+    ns.MapData.Forget()
+    if not ok then error(err, 0) end
+end)
+
+test("performance: the client's language is asked once, the search index keeps its lower case", function()
+    local oldGet = GetLocale
+    local calls = 0
+    GetLocale = function() calls = calls + 1 return oldGet and oldGet() or "enUS" end
+    for _ = 1, 20 do local _ = ns.L("an") end
+    GetLocale = oldGet
+    assert(calls <= 1, "GetLocale at most once: " .. calls)
+    local S2 = ns.Settings
+    local hits = S2:Search("map")
+    assert(#hits > 0, "the search finds something")
+    local low = 0
+    for _, e in ipairs(S2.BuildIndex and hits or {}) do if e.low then low = low + 1 end end
+    assert(low == #hits, "every hit keeps its lower case text")
+end)
+
 print(("OK %d tests"):format(passed))

@@ -11,11 +11,18 @@ ns.Config:Register("general", { language = "auto" })
 local EN = {}
 ns.LocaleEN = EN
 
+-- The client's language does not change in a session: asked once (L runs for every text shown,
+-- some of them in a timer). The setting itself is still read each time.
+local client
 local function language()
     local o = ns.Config.ready and ns.Config:Get("general")
     local pick = o and o.language or "auto"
     if pick == "de" or pick == "en" then return pick end
-    return (GetLocale and GetLocale() == "deDE") and "de" or "en"
+    if client == nil then
+        if not GetLocale then return "en" end
+        client = GetLocale() == "deDE" and "de" or "en"
+    end
+    return client
 end
 
 local L = setmetatable({}, {

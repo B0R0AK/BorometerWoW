@@ -275,7 +275,8 @@ M.WantEntrance = wantEntrance
 
 local function refreshEntrances()
     for _, m in ipairs(marks) do m:Hide() end
-    if not (wantEntrance(false) or wantEntrance(true)) then return end
+    local wantDungeon, wantRaid = wantEntrance(false), wantEntrance(true)   -- once per draw, not per entrance
+    if not (wantDungeon or wantRaid) then return end
     local map, canvas, mapID, w, h = shownMap()
     if not map or blizzardEntrancesShown(map) then return end
     local o = layer(map, canvas)
@@ -283,7 +284,7 @@ local function refreshEntrances()
     local names = cfg().entranceNames
     local i = 0
     for _, e in ipairs(M.Entrances(mapID)) do
-        if wantEntrance(e.raid) then
+        if (e.raid and wantRaid) or (not e.raid and wantDungeon) then
             i = i + 1
             local m = mark(i, o.clip)
             m.name, m.raid = e.name, e.raid
@@ -315,7 +316,13 @@ local function each(method)
 end
 M.LayerFor, M.ShownMap, M.AnchorAt, M.Place, M.Ink = layer, shownMap, anchorAt, place, ink
 
+-- What the last drawing saw: the map and the size of its canvas, or nothing (map closed, no map
+-- ID yet, canvas without a size). The later looks of soon() draw again only when this changed or
+-- the last drawing saw nothing.
+local seenMap, seenW, seenH
 local function refresh()
+    local _, _, mapID, w, h = shownMap()
+    seenMap, seenW, seenH = mapID, w, h
     refreshSigns()
     refreshEntrances()
     each("Refresh")
@@ -355,15 +362,29 @@ end
 -- One frame after a signal the canvas usually has its size and the map its ID. Not always (test in
 -- the game 03.12.2026: on first opening the marks were missing until the map was changed), so the
 -- same map is drawn again twice a little later, only while the map is open. The newest signal wins.
+-- Performance review 03.12.2026: a later look that finds the same map with the same canvas size as
+-- the drawing before it would draw the very same marks again and is left out; it draws when the
+-- drawing before saw nothing or something changed. And the signal comes from every map canvas of
+-- the game (zone map, flight map): while the world map is closed and the last drawing already saw
+-- it closed, nothing is drawn at all.
 local LATER = { 0.2, 0.6 }
-local turn = 0
+local turn, drawnOnce = 0, false
+local function mapOpen() return WorldMapFrame ~= nil and WorldMapFrame:IsShown() and true or false end
 local function soon()
     turn = turn + 1
     local mine = turn
-    C_Timer.After(0, function() if mine == turn then refresh() end end)
+    C_Timer.After(0, function()
+        if mine ~= turn then return end
+        if not mapOpen() and drawnOnce and seenMap == nil then return end
+        drawnOnce = true
+        refresh()
+    end)
     for _, t in ipairs(LATER) do
         C_Timer.After(t, function()
-            if mine == turn and WorldMapFrame and WorldMapFrame:IsShown() then refresh() end
+            if mine ~= turn or not mapOpen() then return end
+            local _, _, mapID, w, h = shownMap()
+            if mapID ~= nil and mapID == seenMap and w == seenW and h == seenH then return end
+            refresh()
         end)
     end
 end

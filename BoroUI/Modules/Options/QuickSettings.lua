@@ -216,14 +216,22 @@ local current
 -- follows (reported 02.12.2026: "alle Elemente, die ich größer gemacht habe" stood beside their
 -- handle). Many modules apply a frame later (out of combat, bundled), so the handle is placed
 -- again at once, a moment later and once more.
+-- Only the newest change plans the two later placings (performance review 03.12.2026: fast clicks
+-- on a stepper piled up two timers each).
+local followTurn = 0
 local function follow(apply)
     return function(...)
         if apply then apply(...) end
         local id = type(current) == "table" and current.id or current
         if not (id and ns.Mover and ns.Mover.Resized) then return end
         ns.Mover:Resized(id, 0, 0)
-        C_Timer.After(0.1, function() ns.Mover:Resized(id, 0, 0) end)
-        C_Timer.After(0.4, function() ns.Mover:Resized(id, 0, 0) end)
+        followTurn = followTurn + 1
+        local mine = followTurn
+        local function again()
+            if mine == followTurn then ns.Mover:Resized(id, 0, 0) end
+        end
+        C_Timer.After(0.1, again)
+        C_Timer.After(0.4, again)
     end
 end
 local anchor            -- the overlay the window stands beside

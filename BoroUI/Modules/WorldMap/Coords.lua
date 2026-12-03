@@ -82,12 +82,24 @@ P.Bar = function(canvas)   -- tests
     return o and bars[o]
 end
 
+-- A position as a whole number, one digit finer than the line shows it (-1: none). The line is
+-- built only when one of the four numbers or the number of decimals changed (performance review
+-- 03.12.2026: ten times a second the same text was put together and thrown away).
+local function grain(v, f) return type(v) == "number" and math.floor(v * f + 0.5) or -1 end
 local handle, last
+local q1, q2, q3, q4, qd
 local function tick()
     local map, canvas, mapID = M.ShownMap()
     if not map then return end
     local b = bar(M.LayerFor(map, canvas))
-    local text = L("Spieler") .. " " .. P.Format(P.Player(mapID)) .. "   " .. L("Maus") .. " " .. P.Format(P.Cursor())
+    local px, py = P.Player(mapID)
+    local cx, cy = P.Cursor()
+    local d = tonumber(cfg().coordDecimals) or 1
+    local f = 1000 * 10 ^ d
+    local a1, a2, a3, a4 = grain(px, f), grain(py, f), grain(cx, f), grain(cy, f)
+    if last and a1 == q1 and a2 == q2 and a3 == q3 and a4 == q4 and d == qd and b:IsShown() then return end
+    q1, q2, q3, q4, qd = a1, a2, a3, a4, d
+    local text = L("Spieler") .. " " .. P.Format(px, py) .. "   " .. L("Maus") .. " " .. P.Format(cx, cy)
     if text == last and b:IsShown() then return end
     last = text
     b.text:SetText(text)
