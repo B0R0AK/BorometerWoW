@@ -43,6 +43,7 @@ Skins\Lists.lua
 Skins\Window.lua
 Skins\Look.lua
 Skins\Windows.lua
+Skins\GameMenu.lua
 Skins\Tooltips.lua
 Skins\TooltipPlace.lua
 Skins\Bags.lua

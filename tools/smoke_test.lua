@@ -4392,30 +4392,48 @@ test("design: hot button gets the gold ramp, normal buttons lift-2 with a cool r
     assert(fs.font[1] == ns.Theme.body, "buttons never in Anton")
 end)
 
-test("game menu: pooled buttons styled on every InitButtons, header plate hidden", function()
+test("game menu: title inside the plate, sections as wells with lines between rows, restyled on every InitButtons", function()
     local menu = CreateFrame("Frame", "GameMenuFrame")
     menu.Border, menu.Header = w(), w()
     menu.Header.LeftBG, menu.Header.CenterBG, menu.Header.Text = w(), w(), w()
+    menu.Header.Text:SetText("Game Menu")
     menu.buttons = {}
-    local function newButton()
+    local function newButton(pad)
         local b = w("Button")
         b.Left, b.Center, b.Right = w(), w(), w()
-        function b:GetFontString() return nil end
+        b.topPadding = pad
+        local fs = S.newWidget()
+        function b:GetFontString() return fs end
         return b
     end
-    function menu:InitButtons() self.buttons[#self.buttons + 1] = newButton() end
+    -- Two rows, a section of three, the close button alone.
+    function menu:InitButtons()
+        self.buttons = { newButton(), newButton(), newButton(20), newButton(), newButton(), newButton(20) }
+    end
+    function menu:Layout() end
     S.loaded.Blizzard_GameMenu = true
     S.fire("ADDON_LOADED", "Blizzard_GameMenu")
-    assert(menu.Border.alpha == 0 and menu.Header.CenterBG.alpha == 0)
+    local GM = ns.GameMenuSkin
+    assert(menu.Border.alpha == 0 and menu.Header.alpha == 0, "Blizzard's border and header hidden")
+    assert(GM.title.text == "Game Menu" and GM.title.font[1] == ns.Theme.display, "own title in the display face")
+    assert(menu.Header.Text.text == "Game Menu", "Blizzard's text untouched")
     local bb = ns.Hub.gameMenuButton
     assert(bb and bb.parent == menu, "BoroUI button at the game menu")
     menu.shown = true
     bb.scripts.OnClick(bb)
     assert(BorometerSettings:IsShown(), "opens BoroUI's settings")
     BorometerSettings:Hide()
-    assert(menu.Header.Text.font[1] == ns.Theme.display)
     menu:InitButtons()  -- Blizzard on OnShow
+    assert(GM.groups == 3 and GM.lines == 3, "groups " .. tostring(GM.groups) .. ", lines " .. tostring(GM.lines))
     assert(menu.buttons[1].Center.alpha == 0, "red slice still visible")
+    assert(menu.buttons[1]:GetFontString().font[1] == ns.Theme.body, "rows in the text face")
+    for _, b in ipairs(menu.buttons) do
+        for k in pairs(b) do assert(not tostring(k):lower():find("boro"), "no field on Blizzard's button: " .. tostring(k)) end
+    end
+    -- A shorter menu: the spare well goes.
+    menu.buttons = { menu.buttons[1], menu.buttons[2] }
+    menu:Layout()
+    assert(GM.groups == 1 and GM.lines == 1, "one group left")
 end)
 
 test("windows: title ink survives Blizzard's SetTitleColor", function()

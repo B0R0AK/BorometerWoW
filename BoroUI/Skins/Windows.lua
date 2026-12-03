@@ -61,23 +61,6 @@ end
 
 -- The world map has its own skin without hooks: Skins/WorldMap.lua.
 
--- Game menu: its pooled buttons are refilled on every OnShow, so styled from a post-hook.
-Skin:Register("GameMenuFrame", "Blizzard_GameMenu", function()
-    local menu = GameMenuFrame
-    if not Skin.IsWidget(menu) then return end
-    Skin.Window(menu, { noTitle = true, scan = false })
-    local header = menu.Header
-    if Skin.IsWidget(header) then
-        Skin.Hide(header.LeftBG)
-        Skin.Hide(header.RightBG)
-        Skin.Hide(header.CenterBG)
-        Skin.Font(header.Text, "section", ns.Theme.color.text)
-    end
-    local function styleButtons(self)
-        for _, button in ipairs(type(self.buttons) == "table" and self.buttons or {}) do Skin.Button(button) end
-    end
-    if type(menu.InitButtons) == "function" then hooksecurefunc(menu, "InitButtons", styleButtons) end
-    styleButtons(menu)
-end)
+-- The game menu has its own skin: Skins/GameMenu.lua.
 
 -- The dialogs StaticPopup1..4 have their own skin without hooks: Skins/Popups.lua.
