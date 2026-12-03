@@ -212,9 +212,24 @@ local HANDLERS = {
 local REGION_ONLY = { ItemButton = true, CornerWidget = true, Divider = true, CategoryLabel = true,
     CategorySectionHeader = true }
 
+-- The inks: Baganator reports every item button and corner widget on its own, hundreds when a bag
+-- opens for the first time, and Parts.PaintInks sets every registered text. The kinds that come in
+-- hundreds (REGION_ONLY) register no ink themselves, so for them the inks are painted once per
+-- frame; the few others (windows, dialogs, fields) at once as before, so no text shows a frame in
+-- Blizzard's face (performance review 03.12.2026).
+local LABEL = {}
+for kind in pairs(HANDLERS) do LABEL[kind] = "Skin:Baganator:" .. kind end
+local inksPending = false
+local function inksNow()
+    inksPending = false
+    ns.Debug.Guard("Skin:Baganator", Parts.PaintInks)
+end
 local function apply(kind, region, tags)
-    ns.Debug.Guard("Skin:Baganator:" .. kind, HANDLERS[kind], region, tags)
-    Parts.PaintInks()
+    ns.Debug.Guard(LABEL[kind], HANDLERS[kind], region, tags)
+    if not REGION_ONLY[kind] then return Parts.PaintInks() end
+    if inksPending then return end
+    inksPending = true
+    C_Timer.After(0, inksNow)
 end
 
 local function onRegion(details)

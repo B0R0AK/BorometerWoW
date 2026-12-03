@@ -23,6 +23,12 @@ local AH = {}
 ns.AuctionHouseSkin = AH
 local LABEL = "AuctionHouseFrame"
 
+-- Key lists of the paint, made once (they were new tables on every paint; performance review 03.12.2026).
+local TAB_ART = { "CreateAuctionTabLeft", "CreateAuctionTabMiddle", "CreateAuctionTabRight" }
+local SELL_FIELDS = { "QuantityInput", "PriceInput", "SecondaryPriceInput", "Duration", "Deposit", "TotalPrice" }
+local AUCTION_LISTS = { "AllAuctionsList", "BidsList", "ItemList", "CommoditiesList" }
+local BUY_LABELS = { "BuyoutLabel", "BuyoutPriceLabel", "EstimatedTime" }
+
 local function bidFrame(f)
     if not usable(f) then return end
     AP.Money(f.BidAmount)
@@ -81,10 +87,10 @@ local function sell(f, card)
     if not usable(f) then return end
     AP.Quiet(f)
     AP.Well(card, f)
-    for _, key in ipairs({ "CreateAuctionTabLeft", "CreateAuctionTabMiddle", "CreateAuctionTabRight" }) do Skin.Hide(f[key]) end
+    for _, key in ipairs(TAB_ART) do Skin.Hide(f[key]) end
     Parts.Ink(f.CreateAuctionLabel, "hint", C.dimmer)
     AP.ItemDisplay(f.ItemDisplay)
-    for _, key in ipairs({ "QuantityInput", "PriceInput", "SecondaryPriceInput", "Duration", "Deposit", "TotalPrice" }) do
+    for _, key in ipairs(SELL_FIELDS) do
         AP.Aligned(f[key])
     end
     local check = f.BuyoutModeCheckButton
@@ -109,7 +115,7 @@ local function auctions(f, card)
         PS.Rows(summary.ScrollBox, AP.Row, LABEL)
     end
     AP.ItemDisplay(f.ItemDisplay)
-    for _, key in ipairs({ "AllAuctionsList", "BidsList", "ItemList", "CommoditiesList" }) do AP.List(f[key], LABEL, card) end
+    for _, key in ipairs(AUCTION_LISTS) do AP.List(f[key], LABEL, card) end
 end
 
 -- The WoW Token panels, where the client has them: frame art off, buttons as BoroUI's.
@@ -121,8 +127,8 @@ local function token(f, card)
     AP.ItemDisplay(f.ItemDisplay)
     CS.Button(f.Buyout)
     AP.Hot(f.PostButton)
-    for _, key in ipairs({ "BuyoutLabel", "BuyoutPriceLabel", "EstimatedTime" }) do Parts.Ink(f[key], "label", C.dim) end
-    for _, key in ipairs({ "CreateAuctionTabLeft", "CreateAuctionTabMiddle", "CreateAuctionTabRight" }) do Skin.Hide(f[key]) end
+    for _, key in ipairs(BUY_LABELS) do Parts.Ink(f[key], "label", C.dim) end
+    for _, key in ipairs(TAB_ART) do Skin.Hide(f[key]) end
     Parts.Ink(f.CreateAuctionLabel, "hint", C.dimmer)
     AP.Quiet(f.DummyItemList)
     Parts.ScrollBar(f.DummyScrollBar)

@@ -71,9 +71,11 @@ end
 function AP.WellOf(panel) return wells[panel] end  -- tests
 
 -- One cell of a result row: the text in BoroUI's face (the colour stays: item quality, prices).
+local CELL_TEXTS = { "Text", "ExtraInfo", "Prefix" }
+local rowCells = {}  -- reused for every row (Parts.ChildrenInto); cell() asks for no children
 local function cell(c)
     if not usable(c) then return end
-    for _, key in ipairs({ "Text", "ExtraInfo", "Prefix" }) do
+    for _, key in ipairs(CELL_TEXTS) do
         local fs = c[key]
         if isWidget(fs) and type(fs.SetFont) == "function" then fs:SetFont(Theme.body, Theme.fs.sm, Theme:Flags("")) end
     end
@@ -99,16 +101,18 @@ function AP.Row(row)
     local own = row.Text
     if isWidget(own) and type(own.SetFont) == "function" then own:SetFont(Theme.body, Theme.fs.sm, Theme:Flags("")) end
     if CS.IsTexture(row.Icon) and once(row.Icon) then row.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-    for _, c in ipairs(Parts.Children(row)) do cell(c) end
+    for _, c in ipairs(Parts.ChildrenInto(rowCells, row)) do cell(c) end
 end
 
 -- The column heads over a list: ash, the button art off, a hairline under the row of heads.
+local HEAD_ART = { "Left", "Middle", "Right" }
+local headList = {}  -- reused (Parts.ChildrenInto); nothing in the loop asks for children through it
 function AP.Heads(container)
     if not usable(container) then return end
     if once(container) then Theme:Hairline(container, container, "bottom", C.hairStrong) end
-    for _, h in ipairs(Parts.Children(container)) do
+    for _, h in ipairs(Parts.ChildrenInto(headList, container)) do
         if usable(h) and once(h) then
-            for _, key in ipairs({ "Left", "Middle", "Right" }) do Skin.Hide(h[key]) end
+            for _, key in ipairs(HEAD_ART) do Skin.Hide(h[key]) end
             CS.Strip(h, CS.IsTexture(h.Arrow) and { [h.Arrow] = true } or nil)
             Skin.Tint(h.Arrow, C.dim, true)
             if type(h.SetNormalFontObject) == "function" then

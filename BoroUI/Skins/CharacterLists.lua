@@ -159,6 +159,7 @@ end
 -- The pane beside a list (CharacterFrameSidePaneTemplate). Its Content is a layout frame: the
 -- rows in it are only painted, nothing is added.
 local CHECKS = { "AtWarCheckbox", "MakeInactiveCheckbox", "WatchFactionCheckbox", "InactiveCheckbox", "BackpackCheckbox" }
+local paneRows = {}  -- reused (Parts.ChildrenInto); nothing in the loop asks for children of a pane
 local function sidePane(p)
     if not isWidget(p) then return end
     Skin.Font(p.Title, "section", C.text)
@@ -169,7 +170,7 @@ local function sidePane(p)
         p.Divider:SetAlpha(0.35)
     end
     Parts.ScrollBar(p.DescriptionScrollBar)
-    for _, row in ipairs(Parts.Children(p.Content)) do
+    for _, row in ipairs(Parts.ChildrenInto(paneRows, p.Content)) do
         if isWidget(row.Background) then
             Skin.Hide(row.Background)
             Skin.Font(row.Label, "labelBold", C.dimmer)   -- a category inside the pane
@@ -189,6 +190,7 @@ CS.SidePane = sidePane
 
 -- The PvP tab (PVPRankFrame) and the inspect window's twin: fields in BoroUI's type, the rank in
 -- Anton, the band behind it gone. The ring of the rank progress is content and stays.
+local PVP_FIELDS = { "HonorableKillsField", "LifetimeHKsField", "TodayHKsField" }
 function CS.PvP(f)
     if not isWidget(f) then return end
     Skin.Font(f.SeasonTimerField, "hint", C.dim)
@@ -197,7 +199,7 @@ function CS.PvP(f)
         Skin.Font(m.CurrentSeasonField, "labelBold", C.dimmer)
         Skin.Font(m.CurrentRankField, "section", C.text)
         Skin.Font(m.CurrentRankProgressField, "labelBold", C.inkHi)
-        for _, key in ipairs({ "HonorableKillsField", "LifetimeHKsField", "TodayHKsField" }) do
+        for _, key in ipairs(PVP_FIELDS) do
             Skin.Font(m[key], "label", C.inkSoft)
         end
         Skin.Hide(m.Line)

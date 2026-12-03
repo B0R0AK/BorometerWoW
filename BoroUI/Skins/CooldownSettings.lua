@@ -228,9 +228,14 @@ local function item(f)
     d.empty = ns.IsPlain(atlas) and type(atlas) == "string" and atlas ~= ""
     if not d.empty then tex:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP) end
     local shape = o.shape == "round" and SHAPES.round or SHAPES.rounded
-    if d.mask then d.mask:SetTexture(shape.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
-    d.light:SetTexture(shape.fill)
-    d.dark:SetTexture(shape.fill)
+    -- The shape's files only when the shape changed: every item is painted again with every click
+    -- while the window is open (performance review 03.12.2026). d.shape is BoroUI's own note.
+    if d.shape ~= shape then
+        d.shape = shape
+        if d.mask then d.mask:SetTexture(shape.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
+        d.light:SetTexture(shape.fill)
+        d.dark:SetTexture(shape.fill)
+    end
     d.light:SetVertexColor(C.ctlEdge[1], C.ctlEdge[2], C.ctlEdge[3], 0.55)
     d.dark:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], 1)
     d.light:SetShown(o.border)
@@ -239,12 +244,13 @@ end
 
 -- Categories and sections are known by the keys of their template; other children of the
 -- content (the reorder marker, the scroll padding) are left alone.
+local catList, itemList = {}, {}  -- reused (Parts.ChildrenInto): one for each of the two depths
 local function content(holder)
     if not isWidget(holder) then return end
-    for _, cat in ipairs(Parts.Children(holder)) do
+    for _, cat in ipairs(Parts.ChildrenInto(catList, holder)) do
         if isWidget(cat) and isWidget(cat.Header) and isWidget(cat.Container) then
             head(cat.Header, not cat.Container:IsShown())
-            for _, f in ipairs(Parts.Children(cat.Container)) do
+            for _, f in ipairs(Parts.ChildrenInto(itemList, cat.Container)) do
                 if isWidget(f) then item(f) end
             end
         end
