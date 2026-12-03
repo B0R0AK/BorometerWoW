@@ -13,7 +13,7 @@ local Mover = ns.Mover
 G.LIST = {
     { key = "unit", label = "Unitframes", "^Unit_" },
     { key = "cast", label = "Zauberleisten", "^CastBar_" },
-    { key = "bars", label = "Aktionsleisten", "^ActionBar" },
+    { key = "bars", label = "Aktionsleisten", "^ActionBar", "^VehicleLeave$" },
     { key = "auras", label = "Buffs und Debuffs", "^PlayerAuras_" },
     { key = "map", label = "Karte und Tracker", "^Minimap$", "^QuestTracker$" },
     { key = "holders", label = "Blizzard-Rahmen", "^Holder_" },

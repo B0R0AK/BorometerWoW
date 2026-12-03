@@ -52,6 +52,7 @@ Skins\ActionButton.lua
 Skins\ActionText.lua
 Skins\ActionBars.lua
 Skins\Totems.lua
+Skins\VehicleLeave.lua
 Skins\Auras.lua
 Skins\Questie.lua
 Skins\ForeverWispTheme.lua

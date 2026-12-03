@@ -38,6 +38,8 @@ ns.SkinLabels = {
         MicroMenu = { "Mikromenü", "System", "Kleine Menüknöpfe unten rechts" },
         BagBar = { "Taschenleiste", "Charakter", "Taschenplätze unten rechts" },
         ActionBars = { "Aktionsleisten", "Charakter", "Knöpfe der Aktionsleisten" },
+        VehicleLeave = { "Fahrzeug verlassen", "Charakter",
+            "BoroUIs Knopf zum Aussteigen und zum Landen im Flug, mit eigenem Platz im Verschiebemodus" },
         Auras = { "Buffs und Debuffs", "Charakter", "Blizzards Buff-Symbole oben rechts" },
 
         MerchantFrame = { "Händler", "Händler & Post", "Kaufen und Verkaufen" },
