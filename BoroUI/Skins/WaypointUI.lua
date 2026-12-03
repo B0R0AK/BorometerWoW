@@ -100,7 +100,8 @@ end
 -- BoroUI's own symbols for Waypoint UI's own ones, by the file name of its texture. Game
 -- atlases (flight master, dig site, ...) stay as they are.
 local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
-local GLYPH = { navigation = "wp-nav", mappin = "wp-pin", redirect = "wp-turn", vignetteelite = "wp-star" }
+local GLYPH = { navigation = "wp-nav", tomtomarrow = "wp-nav", mappin = "wp-pin", redirect = "wp-turn",
+    vignetteelite = "wp-star" }
 local GLYPH_SIZE = 0.46  -- of the ground's box
 local function glyphFor(path)
     if not (ns.IsPlain(path) and type(path) == "string") then return end
@@ -119,7 +120,8 @@ local function glyph(icon, box, b)
     local tf = icon.ImageTexture
     local art = textureOf(tf)
     if not art or type(art.GetTexture) ~= "function" or type(tf.SetAlpha) ~= "function" then return end
-    local file, col = glyphFor(art:GetTexture())
+    local file, col = glyphFor(type(art.GetTextureFilePath) == "function" and art:GetTextureFilePath() or nil)
+    if not file then file, col = glyphFor(art:GetTexture()) end
     if not file then
         if b.glyphFile then
             b.glyphFile = nil
@@ -181,6 +183,27 @@ local function badge(icon)
     return b
 end
 function WP.Badge(icon) return badges[icon] end  -- tests
+
+-- /boro wpicon: what the three icons' symbol textures report (to find out why a symbol stays).
+function WP.Report()
+    local way, pin, nav = rawget(_G, "WUIWaypointFrame"), rawget(_G, "WUIPinpointFrame"), rawget(_G, "WUINavigatorFrame")
+    local list = { { "marker", usable(way) and way.ContextIcon }, { "sign", usable(pin) and usable(pin.Background) and pin.Background.ContextIcon },
+        { "navigator", usable(nav) and nav.ContextIcon } }
+    local function show(v) return ns.IsPlain(v) and tostring(v) or "secret" end
+    local function call(o, m) if type(o[m]) == "function" then return show(o[m](o)) end return "-" end
+    for _, e in ipairs(list) do
+        local icon = e[2]
+        local art = usable(icon) and textureOf(icon.ImageTexture)
+        if not art then
+            ns.Debug.Print(("wpicon %s: no symbol texture (skin on: %s)"):format(e[1], tostring(WP.on == true)))
+        else
+            local b = badges[icon]
+            ns.Debug.Print(("wpicon %s: path=%s texture=%s id=%s atlas=%s own=%s badge=%s"):format(e[1],
+                call(art, "GetTextureFilePath"), call(art, "GetTexture"), call(art, "GetTextureFileID"), call(art, "GetAtlas"),
+                tostring(b and b.glyphFile), tostring(b ~= nil)))
+        end
+    end
+end
 
 local function calm(tf, alpha)
     if usable(tf) and type(tf.SetAlpha) == "function" then tf:SetAlpha(alpha) end

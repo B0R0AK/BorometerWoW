@@ -61,6 +61,8 @@ SlashCmdList.BOROMETER = function(msg)
         ns.Settings:Report()
     elseif cmd == "version" then
         ns.Debug.Print(ns.L("Build %s"):format(ns.build or "?"))
+    elseif cmd == "wpicon" and ns.WaypointUISkin then
+        ns.WaypointUISkin.Report()
     elseif cmd == "perf" then
         ns.Perf.Command(a and a:lower())
     elseif cmd == "xp" and ns.XPBarOptions then
