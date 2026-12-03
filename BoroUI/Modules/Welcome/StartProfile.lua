@@ -458,6 +458,7 @@ ns.StartProfile.data = {
             GuildRegistrarFrame = true,
             HelpFrame = true,
             HelpTips = true,
+            VehicleLeave = true,
             ZoneText = true,
             ItemTextFrame = true,
             LFGParentFrame = true,

@@ -30,7 +30,7 @@ ns.Config:Register("moverOptions", { snap = true, grid = false, gridSize = 16, h
 
 -- Settings page of an element, by its id.
 local PAGES = {
-    { "^Unit_", "ownframes" }, { "^PlayerAuras_", "auras" }, { "^ActionBar", "actionbars" },
+    { "^Unit_", "ownframes" }, { "^PlayerAuras_", "auras" }, { "^ActionBar", "actionbars" }, { "^VehicleLeave$", "actionbars" },
     { "^Minimap$", "minimap" }, { "^XPBar$", "xpbar" }, { "^QuestTracker$", "questtracker" },
     { "^CastBar_", "ownframes" }, { "^RaidControl$", "blizzard" }, { "^Holder_meter$", "meter" }, { "^Holder_micromenu$", "actionbars" }, { "^Holder_chat$", "chat" }, { "^Tooltip$", "tooltips" }, { "^Holder_", "holders" },
 }

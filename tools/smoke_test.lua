@@ -23003,6 +23003,161 @@ test("zone text: BoroUI's type on Blizzard's four lines, colours untouched, miss
     Z.Apply()
 end)
 
+-- Leaving a vehicle (Skins/VehicleLeave.lua, 03.12.2026): BoroUI's own button; Blizzard's is the
+-- recording stand-in (bz), protected like in the client, built after VehicleLeaveButton.xml -----------
+test("vehicle leave: BoroUI's own button with Blizzard's condition and click; Blizzard's button parked once, out of combat, nothing written, no script, no hook; off untouched; place in the move mode; hidden nothing runs", function()
+    local V, T, M = ns.VehicleLeaveSkin, ns.Theme, ns.Mover
+    local skin = ns.Skin._byName("VehicleLeave")
+    assert(skin and skin.addon == nil and ns.Skin:IsEnabled("VehicleLeave") and not V.on and V.Parts() == nil,
+        "a switch of its own; without the client's vehicle functions nothing is built")
+    local label, group = ns.SkinLabels:Get("VehicleLeave")
+    assert(label == "Fahrzeug verlassen" and group == "Charakter" and ns.StartProfile.data.skins.enabled.VehicleLeave == true,
+        "listed, on in the start profile")
+    assert(M.PageOf(V.ID) == "actionbars" and ns.MoverGroups.Of(V.ID) == "bars", "in the move mode with the action bars")
+    -- Blizzard's button: child of MainActionBar, hidden, normal/pushed/highlight texture, protected.
+    local mainBar = bz("Frame")
+    local theirs = bzButton("Button", { system = 99, isInEditMode = false }, { "Normal", "Pushed", "Highlight" })
+    local tw = bzW(theirs)
+    tw.parent, tw.shown = mainBar, false
+    S.protect(tw)
+    local can, taxi, state, exits, landings = false, false, 1, 0, 0
+    local globals = {
+        MainMenuBarVehicleLeaveButton = theirs, LE_ACTIONBAR_STATE_MAIN = 1,
+        CanExitVehicle = function() return can end, UnitOnTaxi = function() return taxi end,
+        ActionBarController_GetCurrentActionBarState = function() return state end,
+        VehicleExit = function() exits = exits + 1 end, TaxiRequestEarlyLanding = function() landings = landings + 1 end,
+        LEAVE_VEHICLE = "Leave Vehicle", TAXI_CANCEL = "Request Stop", TAXI_CANCEL_DESCRIPTION = "Land at the next available Flight Master",
+    }
+    local tipTitle
+    local oldSetText = GameTooltip.SetText
+    GameTooltip.SetText = function(_, text) tipTitle = text end
+    local function untouched(where)
+        assert(tw.points == nil and tw.alpha == nil and tw.scale == nil and tw.w == nil and tw._mouse == nil, where .. ": no place, alpha, scale, size, mouse")
+        for _, name in ipairs({ "Normal", "Pushed", "Highlight" }) do
+            local t = bzW(theirs["Get" .. name .. "Texture"](theirs))
+            assert(t.alpha == nil and t.vcolor == nil and t.texCoord == nil and t.texture == nil, where .. ": " .. name .. " texture as Blizzard set it")
+        end
+    end
+    local function zeroTimers()
+        local n = 0
+        for _, t in ipairs(S.timers) do if t[1] == 0 and not t.cancelled then n = n + 1 end end
+        return n
+    end
+    withGlobals(globals, function()
+        -- Switched off: nothing is built, Blizzard's button stays where it is.
+        ns.Skin:SetEnabled("VehicleLeave", false)
+        skin.fn()
+        assert(not V.on and V.Parts() == nil and tw.parent == mainBar, "off: untouched")
+        untouched("off")
+        ns.Skin:SetEnabled("VehicleLeave", true)
+        -- In combat nothing protected is touched: the skin's work waits for the end of the fight.
+        S.inCombat = true
+        ns.Combat:Defer(skin.fn)
+        assert(not V.on and tw.parent == mainBar, "in combat: the skin waits")
+        S.inCombat = false
+        S.fire("PLAYER_REGEN_ENABLED")
+        local button, plate, sign, wash, parking = V.Parts()
+        assert(V.on and button and button.name == "BorometerVehicleLeave" and button.parent == UIParent and button.kind == "Button"
+            and button.template == nil, "BoroUI's own plain button (not secure: it may show and hide in combat)")
+        assert(button.w == V.SIZE and button.h == V.SIZE and plate.owner == button and #sign.blocks == 6 and sign.blocks[1].texture == T.bar,
+            "a tile of an action button's size with BoroUI's own sign")
+        assert(tw.parent == parking and parking.shown == false and parking.parent == UIParent, "Blizzard's button under a hidden frame of BoroUI")
+        untouched("on")
+        assert(button.shown == false, "nothing to leave: hidden")
+        local p = button.points and button.points[1]
+        assert(p and p[1] == "BOTTOMRIGHT" and p[2] == UIParent and p[3] == "BOTTOM" and p[4] == -258 and p[5] == 40,
+            "default place: left of bar 1")
+        -- Hidden nothing runs: no timer, no update script.
+        S.runTimers(true)
+        assert(zeroTimers() == 0 and button.scripts.OnUpdate == nil and sign.scripts.OnUpdate == nil, "no polling")
+        -- In a vehicle: shown, gold sign, amber ring.
+        can = true
+        S.fire("UNIT_ENTERED_VEHICLE", "party1")
+        assert(button.shown == false and zeroTimers() == 0, "another unit's vehicle: ignored")
+        S.fire("UNIT_ENTERED_VEHICLE", "player")
+        local gold, amber, lite, ash = T.color.gold, T.color.amber, T.color.lite, T.color.dimmer
+        assert(button.shown == true and sign.blocks[1].vcolor[1] == gold[1] and plate.ring[1].vcolor[1] == amber[1], "shown, glowing")
+        S.fire("VEHICLE_UPDATE")
+        assert(zeroTimers() == 1, "one pass a frame later however many events arrive: " .. zeroTimers())
+        S.runTimers(true)
+        -- Pointer and press: BoroUI's own states.
+        button.scripts.OnEnter(button)
+        assert(sign.blocks[1].vcolor[1] == lite[1] and wash.fill.shown == true and tipTitle == "Leave Vehicle", "under the pointer")
+        button.scripts.OnMouseDown(button)
+        assert(sign.points[1][5] == -1, "pressed: the sign sinks")
+        button.scripts.OnMouseUp(button)
+        button.scripts.OnClick(button)
+        assert(exits == 1 and landings == 0, "click: VehicleExit")
+        button.scripts.OnLeave(button)
+        assert(sign.blocks[1].vcolor[1] == gold[1] and wash.fill.shown == false and sign.points[1][5] == 0, "at rest again")
+        -- The override bar has its own leave button (Blizzard's condition on the bar state).
+        state = 2
+        S.fire("UPDATE_BONUS_ACTIONBAR")
+        assert(button.shown == false, "bar state not MAIN: hidden")
+        state = 1
+        S.fire("UPDATE_BONUS_ACTIONBAR")
+        S.runTimers(true)
+        assert(button.shown == true)
+        -- In combat: BoroUI's button follows (it is not protected); Blizzard's is not touched.
+        S.inCombat = true
+        can = false
+        S.fire("UNIT_EXITED_VEHICLE", "player")
+        assert(button.shown == false, "hidden in combat")
+        can = true
+        S.fire("UNIT_ENTERED_VEHICLE", "player")
+        S.runTimers(true)
+        assert(button.shown == true and tw.parent == parking and ns.Combat:Pending() == 0, "shown in combat, nothing queued for Blizzard's button")
+        untouched("combat")
+        S.inCombat = false
+        -- On a flight: the tooltip and the click ask for the landing; the button rests in ash.
+        taxi = true
+        button.scripts.OnEnter(button)
+        assert(tipTitle == "Request Stop", "taxi tooltip")
+        button.scripts.OnClick(button)
+        assert(landings == 1 and exits == 1 and sign.blocks[1].vcolor[1] == ash[1] and wash.fill.shown == false, "request stop: asked once, resting")
+        button.scripts.OnClick(button)
+        assert(landings == 1, "no second request while resting")
+        button.scripts.OnLeave(button)
+        S.fire("UPDATE_BONUS_ACTIONBAR")
+        S.runTimers(true)
+        assert(sign.blocks[1].vcolor[1] == gold[1], "the client's next update wakes it, as Blizzard's Enable does")
+        can, taxi = false, false
+        S.fire("UPDATE_BONUS_ACTIONBAR")
+        S.runTimers(true)
+        assert(button.shown == false)
+        -- A value that cannot be tested: the button shows rather than leaving no way out.
+        can = S.secret("canExit", "boolean")
+        S.fire("VEHICLE_UPDATE")
+        S.runTimers(true)
+        assert(button.shown == true, "secret condition: shown")
+        can = false
+        S.fire("VEHICLE_UPDATE")
+        S.runTimers(true)
+        assert(button.shown == false)
+        -- The move mode: a handle; a saved place is applied.
+        M:SetUnlocked(true)
+        local o = M._overlay(V.ID)
+        assert(o and o:IsShown(), "a handle in the move mode")
+        M:SetUnlocked(false)
+        ns.Config:Get("movers")[V.ID] = { "CENTER", "CENTER", 120, -80, 2 }
+        M:Reapply()
+        p = button.points[1]
+        assert(p[1] == "CENTER" and p[4] == 120 and p[5] == -80, "the saved place")
+        ns.Config:Get("movers")[V.ID] = nil
+        M:Reapply()
+        assert(button.points[1][1] == "BOTTOMRIGHT", "back at the default")
+        -- A second run builds nothing new.
+        skin.fn()
+        assert(select(1, V.Parts()) == button and tw.parent == parking)
+        untouched("end")
+        bzClean("vehicle leave")
+    end)
+    GameTooltip.SetText = oldSetText
+    -- Without the client's functions (after the test's globals are gone): hidden, no error.
+    V.Update()
+    assert(select(1, V.Parts()).shown == false)
+end)
+
 test("every text shown in English has a translation", function()
     -- Build what the tests did not open yet: all settings pages, the designer, the menus.
     ns.Settings.BuildIndex()
