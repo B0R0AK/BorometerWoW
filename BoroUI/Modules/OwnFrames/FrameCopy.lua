@@ -11,7 +11,7 @@ OF.IsTierKey = isTier
 -- Designs with a short sentence each.
 OF.DESIGNS = {
     { "flat", "Flach", "Schlichte Balken, Texte im Balken" },
-    { "portrait", "Mit Porträt", "Bild der Einheit neben den Balken" },
+    { "portrait", "Mit Porträt", "Bild der Einheit neben den Balken, am Ziel rechts" },
     { "metal", "Glühendes Metall", "Geschmiedete Platte, Name darüber" },
     { "glass", "Glas", "Durchscheinend, Texte über dem Balken" },
     { "compact", "Kompakt", "Schmal und ohne Rand" },

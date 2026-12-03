@@ -8777,6 +8777,9 @@ test("unit frames phase A: geometry of designs shared with the designer, aura ro
     c.style = "portrait"
     g = OF.Geometry("player")
     assert(g.portrait > 0 and g.barX > g.pad, "portrait pushes the bars right")
+    local gt = OF.Geometry("target")
+    assert(gt.mirror and gt.barX == gt.pad and gt.portraitX > gt.barX + gt.barW, "target: portrait on the right")
+    assert(gt.portraitX + gt.portraitSize == gt.w - gt.pad - 1 and gt.barW == g.barW, "same margins, same bar width")
     c.style = style
     OF:Apply()
     -- Blizzard's target frame: the invisible target of target narrows the first rows, buffs on top

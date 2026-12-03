@@ -602,11 +602,15 @@ function M.Geometry(key, o)
     local barsH = o.health + (hasPower and (powerH + 1) or 0)
     local pw = (S.portrait and not small) and (barsH + S.pad * 2 + headH) or 0
     local shift = pw > 0 and (pw - S.pad + 2) or 0
-    local barX, barY, barW = S.pad + shift, -S.pad - headH, math.max(1, o.width - S.pad * 2 - shift)
+    -- Target and focus carry the portrait on the right, facing the player's.
+    local mirror = pw > 0 and (key == "target" or key == "focus")
+    local side = math.max(1, pw - S.pad * 2 - 2)
+    local barW = math.max(1, o.width - S.pad * 2 - shift)
+    local barX, barY = mirror and S.pad or (S.pad + shift), -S.pad - headH
     return { w = o.width, h = headH + barsH + S.pad * 2, pad = S.pad, head = headH, portrait = pw,
-        power = hasPower and powerH or 0, health = o.health, size = size, small = small,
+        power = hasPower and powerH or 0, health = o.health, size = size, small = small, mirror = mirror or nil,
         barX = barX, barY = barY, barW = barW, powerX = barX, powerY = barY - o.health - 1, powerW = barW,
-        portraitX = S.pad + 1, portraitY = -S.pad - 1, portraitSize = math.max(1, pw - S.pad * 2 - 2) }
+        portraitX = mirror and (o.width - S.pad - 1 - side) or (S.pad + 1), portraitY = -S.pad - 1, portraitSize = side }
 end
 
 -- Lane colour.

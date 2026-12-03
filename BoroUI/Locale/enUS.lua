@@ -1403,7 +1403,7 @@ T["Texte, Symbole und Auren der Gruppenfenster frei anordnen; alle vier teilen s
 T["Texte, Symbole und Auren der Bossfenster frei anordnen; alle fünf teilen sich eine Einstellung"] = "Arrange the boss frames' texts, icons and auras freely; all five share one setting"
 T["Größe, Texte und Färbung darunter gelten für das gewählte Fenster"] = "Size, texts and colouring below apply to the chosen frame"
 T["Schlichte Balken, Texte im Balken"] = "Plain bars, texts in the bar"
-T["Bild der Einheit neben den Balken"] = "The unit's picture beside the bars"
+T["Bild der Einheit neben den Balken, am Ziel rechts"] = "The unit's picture beside the bars, on the right for the target"
 T["Geschmiedete Platte, Name darüber"] = "Forged plate, name above"
 T["Durchscheinend, Texte über dem Balken"] = "See-through, texts above the bar"
 T["Schmal und ohne Rand"] = "Slim and without an edge"
