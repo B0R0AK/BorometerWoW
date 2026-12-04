@@ -425,6 +425,7 @@ ns.StartProfile.data = {
             Bags = true,
             BankFrame = true,
             BugSack = true,
+            BigWigs = true,
             ChannelFrame = true,
             CharacterFrame = true,
             Chat = true,

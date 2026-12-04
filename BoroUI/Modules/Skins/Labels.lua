@@ -106,6 +106,7 @@ ns.SkinLabels = {
         ForeverWispArrow = { "ForeverWisp: Pfeil", "Addons", "Entfernung und Ziel unter dem Navigationspfeil" },
         LeatrixMaps = { "Leatrix Maps", "Addons", "Die Zusätze von Leatrix auf der Karte" },
         BugSack = { "BugSack", "Addons", "Die Fehlerliste" },
+        BigWigs = { "BigWigs", "Addons", "Leistenstil „BoroUI“, in BigWigs unter Leisten wählen" },
         Chattynator = { "Chattynator", "Addons", "Die Chatfenster von Chattynator" },
         Details = { "Details! (BoroUI-Skin)", "Addons", "Der Skin „BoroUI“ in Details' Skin-Auswahl" },
         DetailsOptions = { "Details!: Einstellungen", "Addons", "Das Einstellungsfenster von Details!" },

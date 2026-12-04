@@ -791,6 +791,32 @@ test("bugsack: window is skinned on the first open", function()
     BugSackPrevButton, BugSackNextButton, BugSackSendButton = nil, nil, nil
 end)
 
+test("bigwigs: registers a bar style with values BigWigs accepts, once", function()
+    local BW = ns.BigWigsSkin
+    assert(not BW.on, "waits for BigWigs")
+    local styles, n = {}, 0
+    BigWigsAPI = {
+        RegisterBarStyle = function(_, key, data) n = n + 1 styles[key] = data end,
+        GetBarStyle = function(_, key) return styles[key] end,
+    }
+    S.loaded.BigWigs = true
+    S.fire("ADDON_LOADED", "BigWigs")
+    local st = styles.BoroUI
+    assert(BW.on and st and st:GetStyleName() == "BoroUI", "style registered under its name")
+    -- The limits BigWigs checks before it takes a value (Plugins/Bars.lua).
+    assert(st.barSpacing >= 0 and st.barSpacing <= 20 and st.fontSizeNormal >= 10 and st.fontSizeEmphasized >= 10)
+    assert(st.fontOutline == "OUTLINE" and st.iconOffset >= 1 and st.iconZoom >= 0 and st.iconZoom <= 0.5)
+    for _, k in ipairs({ "barColor", "barEmphasized", "barBackground" }) do
+        local c = st[k]
+        assert(#c == 4, k .. " has four numbers")
+        for i = 1, 4 do assert(type(c[i]) == "number" and c[i] >= 0 and c[i] <= 1, k) end
+    end
+    assert(st.ApplyStyle == nil and st.BarStopped == nil, "data only: no function touches a bar")
+    ns.Skin._byName("BigWigs").fn()
+    assert(n == 1, "registered once")
+    BigWigsAPI = nil
+end)
+
 test("bugsack: the skin replaces no script of BugSack", function()
     local src = io.open("BoroUI/Skins/BugSack.lua") or io.open("../BoroUI/Skins/BugSack.lua")
     if src then
