@@ -121,7 +121,15 @@ test("aura containers on demand: after login no raid member has one, of no kind"
     local OF = ns.OwnFramesModule
     local R = OF.Raid
     assert(R.IsActive(), "raid frames built at login")
+    -- The tiles themselves wait for a raid (or the preview).
     local n = 0
+    for g = 1, 8 do n = n + #R.Children(g) end
+    -- A shown header always makes its first button (Blizzard: max(1, numDisplayed)).
+    assert(n <= 8 and R.Unfilled(), "one tile a header at most while solo, got " .. n)
+    S.inRaid = true
+    S.fire("GROUP_ROSTER_UPDATE")
+    assert(not R.Unfilled(), "joining a raid builds them")
+    n = 0
     for g = 1, 8 do
         for _, m in ipairs(R.Children(g)) do
             n = n + 1

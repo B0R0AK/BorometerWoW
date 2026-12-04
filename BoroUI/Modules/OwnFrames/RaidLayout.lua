@@ -170,6 +170,21 @@ local function arrangement(id, b)
 end
 function R._arrangement() return lastArrangement end  -- tests
 
+-- Are the tiles needed now: in a raid, in a party that uses them, or for the preview.
+function R.Needed()
+    if previewOn then return true end
+    if type(IsInRaid) == "function" and IsInRaid() then return true end
+    return cfg().inParty and type(IsInGroup) == "function" and IsInGroup() and true or false
+end
+-- True while a header has not built its tiles yet.
+function R.Unfilled()
+    for g = 1, GROUPS do
+        local h = R.Header(g)
+        if h and not h.filled then return true end
+    end
+    return false
+end
+
 -- The tier in use onto the headers. Out of combat. Arranged again only on a change or force.
 function R.Layout(force)
     if not R.IsActive() or InCombatLockdown() then return end
@@ -181,6 +196,8 @@ function R.Layout(force)
     R.UpdateMovers()
     local anchor = R.Anchor()
     local init = INIT:format(b.w, b.h)
+    -- The 40 tiles are built only once they are needed (a third of a second in one piece).
+    local fill = R.Needed()
     for g = 1, GROUPS do
         local h = R.Header(g)
         -- Hidden while its attributes change: one layout on show.
@@ -195,7 +212,7 @@ function R.Layout(force)
         h:ClearAllPoints()
         local p = b.pos[g]
         h:SetPoint("TOPLEFT", anchor, "TOPLEFT", p and p[1] or 0, p and p[2] or 0)
-        if not h.filled then
+        if not h.filled and fill then
             -- A negative startingIndex makes the header build all five buttons now, out of combat.
             h.filled = true
             h:SetAttribute("startingIndex", 1 - PER)

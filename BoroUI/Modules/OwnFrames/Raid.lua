@@ -297,7 +297,11 @@ end
 
 -- Roster or limit changed: another tier takes over, after combat. True when a change is on its way.
 function R.Check()
-    if not R.IsActive() or wanted() == active then return false end
+    if not R.IsActive() then return false end
+    -- Joined a group: the tiles are built now (after the fight when in one; until then the header
+    -- makes the ones it needs itself).
+    if R.Needed() and R.Unfilled() then ns.Combat:Defer(R.Layout, true) end
+    if wanted() == active then return false end
     if not switchQueued then
         switchQueued = true
         ns.Combat:Defer(switch)
