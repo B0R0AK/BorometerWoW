@@ -25060,4 +25060,38 @@ test("meter: title colour, hidden head buttons, hover veil, no place number, own
     entry.sourceName, entry.GetFormattedSourceNameText = oldName, oldFmt
 end)
 
+test("notices: raid warning lines get BoroUI's face once, colour and text untouched; the countdown bar goes flat", function()
+    local N, T = ns.NoticeSkin, ns.Theme
+    assert(ns.Skin._byName("RaidWarning") and ns.Skin._byName("Countdown"), "two switches")
+    local holder = CreateFrame("Frame")
+    local line = holder:CreateFontString()
+    line:SetFont("blizzard", 26, "")
+    line:SetText(S.secret("boss emote"))
+    line:SetTextColor(1, 0.3, 0.1)
+    local frame = { fontStringPool = { EnumerateActive = function()
+        local sent = false
+        return function() if not sent then sent = true return line end end
+    end } }
+    N.Lines(frame)
+    local file, size, flags = line:GetFont()
+    assert(file == T.bodyBold and size == 20 and flags == "OUTLINE", "BoroUI's face at Blizzard's size")
+    assert(line.tc[1] == 1 and line.tc[2] == 0.3, "Blizzard's colour stays")
+    line:SetFont("other", 30, "")
+    N.Lines(frame)
+    assert(select(1, line:GetFont()) == "other", "dressed once, the animation is left alone")
+    N.Lines({})
+    -- Countdown: border gone, amber fill, a plate on the bar, time in BoroUI's face.
+    local timer = CreateFrame("Frame")
+    local bar = CreateFrame("StatusBar", nil, timer)
+    local border = bar:CreateTexture()
+    bar.timeText = bar:CreateFontString()
+    timer.bar = bar
+    function bar:GetRegions() return border, self.timeText end
+    N.Bars({ timerList = { timer } })
+    assert(border.alpha == 0 and bar.timeText.alpha ~= 0, "border hidden, time kept")
+    assert(select(1, bar.timeText:GetFont()) == T.bodyBold, "time in the text face")
+    N.Bars({ timerList = { timer } })
+    N.Bars(nil)
+end)
+
 print(("OK %d tests"):format(passed))
