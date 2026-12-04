@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Renders the symbols of the known places on the world map (white, alpha only) as 32-bit TGA,
-128 x 128. Own drawings (gate, keep, arrow, wing, ship, portal, ankh), one family: full shapes,
+64 x 64. Own drawings (gate, keep, arrow, wing, ship, portal, ankh), one family: full shapes,
 soft corners, the same optical size. They are shown at 8 to 16 px, so no part is thinner than an
 eighth of the box. Run after changing a shape.
 With --sheet PATH it also writes a preview of all symbols on dark plates."""
@@ -12,7 +12,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-SIZE, SS = 128, 8
+SIZE, SS = 64, 8
 N = SIZE * SS
 SOFT = 0.014   # corner rounding of the family, of the box
 out = pathlib.Path(__file__).resolve().parent.parent / "BoroUI" / "Media"

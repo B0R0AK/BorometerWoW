@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Renders the symbols of the settings rail (white, alpha only) as 32-bit TGA, 128 x 128.
+"""Renders the symbols of the settings rail (white, alpha only) as 32-bit TGA, 64 x 64.
 Own drawings (gear, bars, compass, window), one family: the same stroke, round ends, the same
 optical size. Shown at 22 px, so nothing here is finer than the stroke. Run after changing a shape."""
 import math
@@ -9,7 +9,7 @@ import struct
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-SIZE, SS = 128, 8
+SIZE, SS = 64, 8
 N = SIZE * SS
 STROKE = 0.09   # of the box: 2 px at 22 px
 out = pathlib.Path(__file__).resolve().parent.parent / "BoroUI" / "Media"

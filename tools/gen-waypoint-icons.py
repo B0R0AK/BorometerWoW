@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Renders BoroUI's own symbols for the Waypoint UI skin (white, alpha only) as 32-bit TGA,
-128 x 128: arrow, pin, turn, star and the quest marks. Run after changing a shape.
+64 x 64: arrow, pin, turn, star and the quest marks. Run after changing a shape.
 With --sheet PATH it also writes a preview of all symbols on dark plates."""
 import math
 import pathlib
@@ -10,7 +10,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-SIZE, SS = 128, 8
+SIZE, SS = 64, 8
 N = SIZE * SS
 root = pathlib.Path(__file__).resolve().parent.parent / "BoroUI" / "Media"
 ANTON = root / "Fonts" / "Anton.ttf"
