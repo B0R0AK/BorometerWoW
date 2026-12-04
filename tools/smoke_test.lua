@@ -12300,6 +12300,15 @@ test("look: BoroUI's own bar textures are files that exist, in every list of bar
     end
     assert(Look:BarPath("gradient"):find("bar%-verlauf%.tga$"), "the old key shows the gradient texture")
     assert(Look:BarPath("shield"):find("Shield%-Fill") and Look:BarPath("no such bar") == Theme.bar, "Blizzard's and unknown keys as before")
+    -- BoroMedia ships inside BoroUI: its bars are choices by their LibSharedMedia name.
+    assert(BoroMedia == BorometerMedia and (BorometerMedia.dpi == 96 or BorometerMedia.dpi == 144), "BoroMedia is loaded")
+    assert(at["Borometer Glut"] and at["Borometer Glut"] > at.absorb, "BoroMedia's bars follow Blizzard's")
+    local media = Look:BarPath("Borometer Glut")
+    assert(media == BorometerMedia.statusbar["Borometer Glut"], "path from BoroMedia")
+    assert(media:find("BoroUI\\BoroMedia\\Textures\\DPI%d+\\glut%.png$"), "inside BoroUI, per tier: " .. media)
+    local file = io.open((media:gsub("^Interface\\AddOns\\", ""):gsub("\\", "/")), "rb")
+    assert(file, "the file exists")
+    file:close()
     -- Grain: off by default, then no plate differs.
     assert(ns.Config:Defaults("look").grain == false, "off by default")
     local look0 = Theme.look

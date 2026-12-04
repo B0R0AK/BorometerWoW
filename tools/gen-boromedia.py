@@ -28,10 +28,12 @@ from PIL import Image
 # For one power-of-two TGA set instead: TIERS = {144: (512, 64)} and BAR_EXT = "tga".
 TIERS = {96: (267, 33), 144: (400, 50)}
 BAR_EXT = "png"
+# Frames, spark and glows per tier, same format as the bars: name -> {tier: (width, height)}.
+EXTRA_SIZES = {"rahmen": {96: (128, 16), 144: (192, 24)}, "rahmen_rund": {96: (256, 32), 144: (384, 48)}, "funke": {96: (16, 32), 144: (24, 48)}, "ziel_glow": {96: (256, 64), 144: (384, 96)}, "bedrohung_glow": {96: (256, 64), 144: (384, 96)}, "schatten_glow": {96: (256, 64), 144: (384, 96)}}
 
 DW, DH = 400.0, 50.0   # design grid of the bars; all bar geometry below is in these units
 SS = 8                 # supersampling per axis
-ROOT = pathlib.Path(__file__).resolve().parent.parent / "BoroMedia" / "Textures"
+ROOT = pathlib.Path(__file__).resolve().parent.parent / "BoroUI" / "BoroMedia" / "Textures"
 
 # Texels per design unit of the tier being rendered; set_tier() changes them.
 SX, SY = 1.0, 1.0
@@ -534,12 +536,18 @@ def main():
         write(tier, "hintergrund", BAR_EXT, *render(lum_hintergrund, w, h, DW, DH))
         count += len(OVERLAYS) + 1
 
-    for name, fn in GLOWS.items():
-        write(out, name, "tga", *render(fn, 256, 64, 256, 64))
-    write(out, "funke", "tga", *render(funke, 16, 32, 16, 32))
-    write(out, "rahmen", "tga", *render(frame(16, corner_cut(16)), 128, 16, 128, 16))
-    write(out, "rahmen_rund", "tga", *render(frame_round(32, 12), 256, 32, 256, 32))
-    count += len(GLOWS) + 3
+    # Design grids of the extras; each tier renders them in its own size.
+    extras = dict(GLOWS)
+    extras["funke"] = funke
+    extras["rahmen"] = frame(16, corner_cut(16))
+    extras["rahmen_rund"] = frame_round(32, 12)
+    grid = {"funke": (16, 32), "rahmen": (128, 16), "rahmen_rund": (256, 32)}
+    for name, fn in extras.items():
+        gw, gh = grid.get(name, (256, 64))
+        for dpi, (w, h) in EXTRA_SIZES[name].items():
+            if dpi in TIERS:
+                write(out / ("DPI%d" % dpi), name, BAR_EXT, *render(fn, w, h, gw, gh))
+                count += 1
     print("%d textures in %s" % (count, out))
 
 

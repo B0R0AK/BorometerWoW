@@ -182,9 +182,17 @@ function Look:BarChoices()
     for _, e in ipairs(self.OWN_BARS) do out[#out + 1] = { e[1], e[2] } end
     for _, e in ipairs({ { "blizzard", "Blizzard" }, { "raid", "Blizzard Raid" }, { "shield", "Blizzard Schild" },
         { "absorb", "Blizzard Absorption" } }) do out[#out + 1] = e end
+    -- BoroMedia's bars by their LibSharedMedia name, so one setting means the same everywhere.
+    local own = BorometerMedia and BorometerMedia.statusbar or {}
+    local names = {}
+    for name in pairs(own) do names[#names + 1] = name end
+    table.sort(names)
+    for _, name in ipairs(names) do out[#out + 1] = { name, name } end
     local lsm = LibStub and LibStub("LibSharedMedia-3.0", true)
     if lsm and type(lsm.List) == "function" then
-        for _, name in ipairs(lsm:List("statusbar") or {}) do out[#out + 1] = { name, name } end
+        for _, name in ipairs(lsm:List("statusbar") or {}) do
+            if not own[name] then out[#out + 1] = { name, name } end
+        end
     end
     return out
 end
@@ -193,6 +201,8 @@ function Look:BarPath(key)
     if key == "flat" or key == nil then return Theme.bar end
     if OWN_BARS[key] then return OWN_BARS[key] end
     if BLIZZ_BARS[key] then return BLIZZ_BARS[key] end
+    local own = BorometerMedia and BorometerMedia.statusbar
+    if own and own[key] then return own[key] end
     local lsm = LibStub and LibStub("LibSharedMedia-3.0", true)
     return lsm and lsm:Fetch("statusbar", key, true) or Theme.bar
 end

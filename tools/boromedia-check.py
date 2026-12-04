@@ -2,9 +2,9 @@
 """BoroMedia: loads Media.lua under Lua 5.1 with a LibStub stand-in and checks it against the files.
 
 - with and without LibSharedMedia at load time (retry on ADDON_LOADED), for both screen tiers
-- every registered path is a file in BoroMedia/Textures, spelled exactly; no file is left unregistered
+- every registered path is a file in BoroUI/BoroMedia/Textures, spelled exactly; no file is left unregistered
 - every bar exists in each tier folder, in the size tools/gen-boromedia.py writes
-- frames, spark and glows are 32-bit TGA with power-of-two sizes
+- frames, spark and glows exist in each tier folder too, in their own sizes
 """
 import ast
 import pathlib
@@ -15,13 +15,14 @@ import sys
 from lupa import lua51
 
 root = pathlib.Path(__file__).resolve().parent.parent
-addon = root / "BoroMedia"
+addon = root / "BoroUI" / "BoroMedia"
 textures = addon / "Textures"
-PREFIX = "Interface\\AddOns\\BoroMedia\\Textures\\"
+PREFIX = "Interface\\AddOns\\BoroUI\\BoroMedia\\Textures\\"
 
 gen = (root / "tools" / "gen-boromedia.py").read_text()
 TIERS = ast.literal_eval(re.search(r"^TIERS = (\{.*\})", gen, re.M).group(1))
 BAR_EXT = ast.literal_eval(re.search(r"^BAR_EXT = (.*)$", gen, re.M).group(1))
+EXTRA_SIZES = ast.literal_eval(re.search(r"^EXTRA_SIZES = (\{.*\})$", gen, re.M).group(1))
 
 HARNESS = """
 local path, screenHeight, withLib = ...
@@ -111,9 +112,9 @@ def main():
                 rel = file[len(PREFIX):].replace("\\", "/")
                 seen.add(rel)
                 if rel not in on_disk:
-                    errors.append(f"{name}: {rel} missing in BoroMedia/Textures")
+                    errors.append(f"{name}: {rel} missing in BoroUI/BoroMedia/Textures")
     for extra in sorted(on_disk - seen):
-        errors.append(f"{extra}: in BoroMedia/Textures but not registered")
+        errors.append(f"{extra}: in BoroUI/BoroMedia/Textures but not registered")
 
     bars = None
     for dpi, want in sorted(TIERS.items()):
@@ -127,10 +128,11 @@ def main():
         for p in files:
             if p.suffix != "." + BAR_EXT:
                 errors.append(f"DPI{dpi}/{p.name}: bars are .{BAR_EXT}")
-            elif size(p) != tuple(want):
-                errors.append(f"DPI{dpi}/{p.name}: {size(p)}, expected {tuple(want)}")
+            elif size(p) != tuple(EXTRA_SIZES.get(p.stem, {}).get(dpi, want)):
+                errors.append(f"DPI{dpi}/{p.name}: {size(p)}, expected {tuple(EXTRA_SIZES.get(p.stem, {}).get(dpi, want))}")
         for p in files:
             if not p.stem.endswith("_hg") and p.stem not in ("absorb", "heilung", "hintergrund") \
+                    and p.stem not in EXTRA_SIZES \
                     and p.stem + "_hg" + p.suffix not in stems:
                 errors.append(f"DPI{dpi}/{p.name}: no matching _hg background")
     if sorted(p.name for p in textures.iterdir() if p.is_dir()) != sorted(f"DPI{d}" for d in TIERS):
@@ -138,12 +140,7 @@ def main():
     for p in sorted(textures.glob("*")):
         if p.is_dir():
             continue
-        if p.suffix != ".tga":
-            errors.append(f"{p.name}: only TGA next to the tier folders")
-            continue
-        w, h = size(p)
-        if w & (w - 1) or h & (h - 1):
-            errors.append(f"{p.name}: {w} x {h} is not a power of two")
+        errors.append(f"{p.name}: every texture belongs in a tier folder")
     if errors:
         sys.exit("\n".join(dict.fromkeys(errors)))
     print(f"boromedia ok, {len(names)} names, {len(on_disk)} files, tiers {sorted(TIERS)}")

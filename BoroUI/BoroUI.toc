@@ -37,6 +37,7 @@ Core\Slash.lua
 Media\Theme.lua
 Media\Plate.lua
 Media\Look.lua
+BoroMedia\Media.lua
 
 Skins\Common.lua
 Skins\Lists.lua

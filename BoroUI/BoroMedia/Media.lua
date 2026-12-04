@@ -1,11 +1,12 @@
--- Registers the Borometer textures with LibSharedMedia-3.0.
+-- BoroMedia: BoroUI's bar textures, frames and glows, registered with LibSharedMedia-3.0
+-- for Plater, Platynator, Details and every addon that reads it.
 -- Brings no copy of the library: Plater, SharedMedia, Details! and most UI packs embed it.
 -- If none has loaded it yet, we retry on every ADDON_LOADED until one does.
 -- The files come from tools/gen-boromedia.py. The names below are what other addons store
 -- in their settings: never rename them.
 local _, ns = ...
 
-local PATH = "Interface\\AddOns\\BoroMedia\\Textures\\"
+local PATH = "Interface\\AddOns\\BoroUI\\BoroMedia\\Textures\\"
 
 -- Bars exist once per tier (folder DPI96: 267 x 33, DPI144: 400 x 50), same file names.
 local BAR_EXT = ".png"
@@ -66,19 +67,19 @@ local backgrounds = {
     ["Borometer Kerbe Hintergrund"] = "kerbe_hg",
     ["Borometer Pfeil Hintergrund"] = "pfeil_hg",
 }
--- One size for every screen, power-of-two TGA, straight in Textures\.
+-- Per tier like the bars (spark 16 x 32 / 24 x 48, glows 256 x 64 / 384 x 96).
 -- Not backgrounds in the strict sense, but LibSharedMedia has no type for them.
 local extras = {
-    ["Borometer Funke"] = "funke.tga",
-    ["Borometer Ziel-Glühen"] = "ziel_glow.tga",
-    ["Borometer Bedrohung-Glühen"] = "bedrohung_glow.tga",
-    ["Borometer Schatten"] = "schatten_glow.tga",
+    ["Borometer Funke"] = "funke",
+    ["Borometer Ziel-Glühen"] = "ziel_glow",
+    ["Borometer Bedrohung-Glühen"] = "bedrohung_glow",
+    ["Borometer Schatten"] = "schatten_glow",
 }
--- Backdrop edge files, 8 tiles. "Rahmen": solid, corners cut diagonally.
+-- Backdrop edge files, 8 tiles, per tier (tile 16 / 24 and 32 / 48). "Rahmen": solid, corners cut diagonally.
 -- "Rahmen Rund": a line with round corners; inset the backdrop by about a quarter of the edge size.
 local borders = {
-    ["Borometer Rahmen"] = "rahmen.tga",
-    ["Borometer Rahmen Rund"] = "rahmen_rund.tga",
+    ["Borometer Rahmen"] = "rahmen",
+    ["Borometer Rahmen Rund"] = "rahmen_rund",
 }
 
 local function build(dpi)
@@ -86,8 +87,8 @@ local function build(dpi)
     local set = { statusbar = {}, background = {}, border = {} }
     for name, file in pairs(statusbars) do set.statusbar[name] = dir .. file .. BAR_EXT end
     for name, file in pairs(backgrounds) do set.background[name] = dir .. file .. BAR_EXT end
-    for name, file in pairs(extras) do set.background[name] = PATH .. file end
-    for name, file in pairs(borders) do set.border[name] = PATH .. file end
+    for name, file in pairs(extras) do set.background[name] = dir .. file .. BAR_EXT end
+    for name, file in pairs(borders) do set.border[name] = dir .. file .. BAR_EXT end
     return set
 end
 
