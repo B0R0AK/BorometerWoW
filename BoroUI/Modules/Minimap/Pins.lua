@@ -402,7 +402,10 @@ function Pins.Filter()
     if keptPasses >= Pins.KEEP or ms ~= lastScale then forgetMeasures() end
     lastScale = ms
     inPass = true
-    for pin in pairs(pinCandidates(scratch)) do
+    local set = pinCandidates(scratch)
+    local t1, n = clock and clock(), 0
+    for pin in pairs(set) do
+        n = n + 1
         local ok, err = pcall(checkPin, pin, isWide, mx, my, ms, band, isRound)
         if not ok then
             pinErrors = pinErrors + 1
@@ -411,6 +414,9 @@ function Pins.Filter()
     end
     inPass = false
     Pins.lastCost = clock and (clock() - t0) or 0
+    -- For /boro minimap pins: where a pass spends its time.
+    Pins.lastCollect, Pins.lastCount = clock and (t1 - t0) or 0, n
+    Pins.passes = (Pins.passes or 0) + 1
 end
 
 -- The poll: pins only move on the map while the player moves, the map turns or zooms, or a pin is
@@ -426,6 +432,7 @@ local function moving()
 end
 function Pins.Tick()
     if not Minimap:IsVisible() then return end
+    Pins.ticks = (Pins.ticks or 0) + 1
     sinceFull = sinceFull + Pins.TICK
     local kids = count(Minimap:GetChildren())
     local zoom = type(Minimap.GetZoom) == "function" and Minimap:GetZoom() or nil
@@ -490,6 +497,11 @@ function Pins.Report()
     end
     P(L("  %d sichtbar"):format(#shown))
     P(L("  %d Kandidaten"):format(n))
+    local hbdN = 0
+    if hbd and type(hbd.minimapPins) == "table" then for _ in pairs(hbd.minimapPins) do hbdN = hbdN + 1 end end
+    P(L("  Kinder der Karte %d, HereBeDragons-Pins %d"):format(select("#", Minimap:GetChildren()), hbdN))
+    P(L("  Letzter Durchlauf: %.2f ms (Sammeln %.2f ms, %d geprüft); %d Durchläufe in %d Takten"):format(
+        Pins.lastCost or 0, Pins.lastCollect or 0, Pins.lastCount or 0, Pins.passes or 0, Pins.ticks or 0))
     if pinErrors > 0 then P(L("  %d Fehler, zuletzt: %s"):format(pinErrors, tostring(lastPinError))) end
     local kids = { Minimap:GetChildren() }
     for m = 1, math.min(25, #kids) do
