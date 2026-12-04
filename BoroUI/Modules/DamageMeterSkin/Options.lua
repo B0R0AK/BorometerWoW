@@ -186,6 +186,19 @@ local function build()
 
     -- Area "Allgemein".
     s.area("general", "Allgemein")
+    -- The whole look in one click, at the top where it is found.
+    s.section("Design", "Ein fertiges Aussehen für Zeilen, Kopf und Fenster; danach lässt sich alles einzeln ändern")
+    s.action("Design „Details“ anwenden", 240,
+        "Wie BoroUIs Details-Profil: Zeilen ohne Symbole, flache Balken in Klassenfarbe, durchsichtiger Grund, Zahlen in Anton",
+        function()
+            DMS.RowDesigner.Preset("details")
+            Options:Refresh()
+        end)
+    s.action("Design „Streifen“ anwenden", 240, "Runde Symbole, Name und Zahl über einem schmalen Balken, das Fenster ohne Karte",
+        function()
+            DMS.RowDesigner.Preset("strip")
+            Options:Refresh()
+        end)
     s.section("Sichtbarkeit", "Wann das Meter zu sehen ist; mit der Maus darüber immer ganz")
     local function vis() if ns.MeterVisibility then ns.MeterVisibility:Apply() end Options:Refresh() end
     s.row("Zeigen", UI.Choice(f, { { "always", "Immer" }, { "combat", "Im Kampf" }, { "group", "In Gruppe" },
@@ -216,6 +229,8 @@ local function build()
     s.row("Linie darunter", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
         getter("headLine"), setter("headLine"), onChange))
     s.check("Feld um die Sitzung (Aktuell, Gesamt)", getter("sessionPill"), setter("sessionPill"), onChange)
+    s.row("Knöpfe: Deckkraft", UI.Stepper(f, getter("headButtons"), setter("headButtons"), 0.2, 1, 0.05, pct, onChange))
+    s.check("Kampfzeit zeigen", getter("timer"), setter("timer"), onChange)
     s.sub("Titel")
     s.row("Schrift", UI.Choice(f, { { "display", "Anton" }, { "body", "Textschrift" } },
         getter("titleFont"), setter("titleFont"), onChange))

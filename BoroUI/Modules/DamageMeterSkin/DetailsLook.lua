@@ -49,10 +49,17 @@ function Look.Values()
             titleFont = (type(w.attribute_text) == "table" and w.attribute_text.text_face == "BoroUI Anton") and "display" or "body",
             titleSize = type(w.attribute_text) == "table" and w.attribute_text.text_size or 13,
             chrome = "flat", cardAlpha = w.bg_alpha or 0, windowBg = "comb", border = w.fullborder_shown == true,
+            -- Details draws its head buttons a little faint and shows the fight's time.
+            headButtons = w.menu_icons_alpha or 1,
+            timer = not (type(w.attribute_text) == "table" and w.attribute_text.show_timer == false),
         },
+        -- Blizzard's own settings (Edit Mode) that belong to the look.
         blizz = {
             barHeight = ri.height or 30,
             padding = math.floor(((type(ri.space) == "table" and ri.space.between) or 2) + 0.5),
+            numbers = 2,          -- "complete": total, per second and share, like Details' three numbers
+            classColor = true,    -- without it Blizzard hands out no class colour
+            specIcon = not ri.no_icon,
         },
     }
 end
@@ -83,12 +90,11 @@ function Look.Apply()
     if BL then why = BL.Locked() end  -- nil: BoroUI may write Blizzard's layout now
     local p = ns.Debug.Print
     if not why then
-        BL.Set("barHeight", v.blizz.barHeight)
-        BL.Set("padding", v.blizz.padding)
-        p(L("Meter: Details-Look übernommen, Balkenhöhe %d und Abstand %d in Blizzards Layout."):format(
+        for key, value in pairs(v.blizz) do BL.Set(key, value) end
+        p(L("Meter: Details-Look übernommen, auch in Blizzards Layout: Balkenhöhe %d, Abstand %d, Zahlen vollständig, Klassenfarbe an, Spec-Symbol aus."):format(
             v.blizz.barHeight, v.blizz.padding))
     else
-        p(L("Meter: Details-Look übernommen. Balkenhöhe %d und Abstand %d stellst du im Edit Mode ein (oder erlaube BoroUI unter „Allgemein“, Blizzards Werte zu schreiben)."):format(
+        p(L("Meter: Details-Look übernommen. Im Edit Mode stellst du noch ein: Balkenhöhe %d, Abstand %d, Zahlen vollständig, Klassenfarbe an, Spec-Symbol aus (oder erlaube BoroUI unter „Allgemein“, Blizzards Werte zu schreiben)."):format(
             v.blizz.barHeight, v.blizz.padding))
     end
     if ns.MeterOptions then ns.MeterOptions:Refresh() end

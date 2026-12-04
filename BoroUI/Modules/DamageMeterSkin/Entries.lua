@@ -52,6 +52,8 @@ ns.Config:Register("meter", ns.MeterDetailsLook.Defaults({
     valueFont = nil, valueColor = "white",       -- valueFont nil: numberFont decides; white | gold | row
     textEdge = nil,        -- outline | thick | shadow | none (nil: from the old `outline` switch)
     headerAlpha = 0.96, titleFont = "display", sessionPill = true,
+    headButtons = 1,       -- opacity of the buttons in the head (settings, minimize, arrow)
+    timer = true,          -- show the fight's time in the head
     windowBg = "comb",     -- comb | pitch (style "flat")
     -- Window style: card | flat.
     chrome = "card",

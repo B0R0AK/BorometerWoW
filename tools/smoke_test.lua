@@ -24945,4 +24945,21 @@ test("friends list: flat rows, online names in class colour, offline dim; a secr
     FRIENDS_BUTTON_TYPE_WOW, FRIENDS_BUTTON_TYPE_BNET, LOCALIZED_CLASS_NAMES_MALE = nil, nil, nil
 end)
 
+test("meter, Details design: head buttons faint, timer on, and Blizzard's layout gets numbers, class colour and no spec icon", function()
+    local Look, BL = ns.MeterDetailsLook, ns.MeterLayout
+    local v = Look.Values()
+    assert(v.meter.headButtons == 0.85 and v.meter.timer == true, "head like Details' title bar")
+    assert(v.blizz.numbers == 2 and v.blizz.classColor == true and v.blizz.specIcon == false, "Blizzard's settings of the look")
+    local oldSet, oldLocked, wrote = BL.Set, BL.Locked, {}
+    BL.Locked = function() return nil end
+    BL.Set = function(key, value) wrote[key] = value return true end
+    local ok, err = pcall(Look.Apply)
+    BL.Set, BL.Locked = oldSet, oldLocked
+    assert(ok, err)
+    assert(wrote.barHeight == 30 and wrote.padding == 4 and wrote.numbers == 2 and wrote.classColor == true
+        and wrote.specIcon == false, "all five written when BoroUI may write")
+    local m = ns.Config:Get("meter")
+    assert(m.headButtons == 0.85 and m.timer == true, "the look's head values are stored")
+end)
+
 print(("OK %d tests"):format(passed))

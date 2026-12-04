@@ -74,6 +74,10 @@ local function applyWindow(win)
     -- Head alpha by style.
     local headA = o.header == "clear" and 0 or (card and math.min(0.5, o.headerAlpha or 0.5) or (o.headerAlpha or 0.96))
     w.headFill:SetVertexColor(p[1], p[2], p[3], headA)
+    -- Head buttons and timer: only colour and opacity are ours, Blizzard keeps size and place.
+    local d, a = C.dim, o.headButtons or 1
+    for _, tex in ipairs(w.headInks or {}) do tex:SetVertexColor(d[1], d[2], d[3], a) end
+    if w.timer then w.timer:SetTextColor(d[1], d[2], d[3], o.timer == false and 0 or 1) end
     local line = o.headLine or "hair"
     w.hair:SetShown(o.header ~= "clear" and line ~= "none")
     local lc = line == "accent" and C.gold or C.hairStrong
@@ -173,6 +177,12 @@ local function skinTitleBar(win)
     local minimize = win.MinimizeButton
     DMS.Tint(minimize:GetNormalTexture(), C.dim, true)
     DMS.Tint(minimize:GetPushedTexture(), C.amber, true)
+    -- Kept for applyWindow, which sets their opacity.
+    windows[win].timer = win.SessionTimer
+    windows[win].headInks = {}
+    for _, tex in ipairs({ win.SettingsDropdown.Icon, minimize:GetNormalTexture(), typeDropdown.Arrow }) do
+        if Skin.IsWidget(tex) then table.insert(windows[win].headInks, tex) end
+    end
     -- Card style: head buttons on control plates.
     windows[win].controls = {}
     for _, b in ipairs({ typeDropdown, win.SettingsDropdown, minimize }) do
