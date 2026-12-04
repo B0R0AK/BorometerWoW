@@ -34,7 +34,18 @@ function LC.Apply()
         texts[3] = { t.SecondsText, "label", C.text }
     end
     for _, e in ipairs(texts) do
-        Skin.Font(e[1], e[2], e[3])
+        -- Blizzard's own size stays: a smaller face would be scaled up and turn blocky.
+        local size
+        if isWidget(e[1]) and type(e[1].GetFont) == "function" then
+            local _, was = e[1]:GetFont()
+            local role = Theme.roles[e[2]]
+            if type(was) == "number" and role and was > role[2] then size = was end
+        end
+        if size and type(e[1].SetFont) == "function" then
+            Theme:SetRole(e[1], e[2], e[3], size)
+        else
+            Skin.Font(e[1], e[2], e[3])
+        end
         if isWidget(e[1]) and type(e[1].SetShadowOffset) == "function" then Theme:ApplyShadow(e[1], 1, 0.9) end
     end
     LC.done = true

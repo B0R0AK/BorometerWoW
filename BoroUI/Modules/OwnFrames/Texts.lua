@@ -89,6 +89,7 @@ function OF.StyleText(fs, e)
     local file, size, flags = fs:GetFont()
     if not file then return end
     size = (type(e) == "table" and e.size) or size
+    if type(size) ~= "number" or size < 1 then return end
     if type(e) == "table" and e.font then file = ns.Look:FontPath(e.font) end
     if type(e) == "table" and e.outline then
         Theme:ApplyOutline(fs, file, size, e.outline)

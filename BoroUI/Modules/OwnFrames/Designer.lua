@@ -202,7 +202,7 @@ end
 
 local function sizeOf(key)
     local e = entry(key)
-    if e and e.size then return e.size end
+    if e and type(e.size) == "number" and e.size >= 1 then return e.size end
     local ic = iconOf(key)
     if ic then return ic.size end
     if SLOT_INDEX[key] then return 11 end
@@ -211,7 +211,8 @@ local function sizeOf(key)
     local fs = f and OF.TextElements(f)[key]
     if fs then
         local _, size = fs:GetFont()
-        if size then return math.floor(size + 0.5) end
+        -- A text that was never laid out reports 0: SetFont refuses that.
+        if size and size >= 1 then return math.floor(size + 0.5) end
     end
     return 12
 end

@@ -820,6 +820,11 @@ local function layout(f)
     end
     f.hpText:SetFont(Theme.bodyBold, size, Theme:Flags(""))
     f.level:SetFont(Theme.display, size, Theme:Flags("OUTLINE"))
+    -- The same shadow on every frame; a per-text outline (designer) sets its own afterwards.
+    local shadow = Theme.outlineShadow or 1
+    Theme:ApplyShadow(f.name, shadow)
+    Theme:ApplyShadow(f.hpText, shadow)
+    Theme:ApplyShadow(f.level, shadow)
     f.name:SetShown(o.showName ~= false)
     f.hpText:SetShown(o.showHealth ~= false)
     f.level:SetShown(o.showLevel ~= false)
