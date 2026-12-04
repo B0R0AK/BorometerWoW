@@ -3345,6 +3345,14 @@ test("designer step 4: second power bar and buff timer bar", function()
     OF:Apply()
     assert(g.options.candidateFilters.isFromPlayerOrPlayerPet == nil, "anyone's buff")
     assert(OF.ResolveSpell(" 774 ") == 774, "spell id typed")
+    -- A name the spellbook does not know is found on a unit that has the effect.
+    local keepAuras = rawget(_G, "C_UnitAuras")
+    C_UnitAuras = { GetAuraDataBySpellName = function(unit, name, filter)
+        if unit == "target" and name == "Weakened Soul" and filter == "HARMFUL" then return { spellId = 6788 } end
+    end }
+    assert(OF.ResolveSpell("Weakened Soul") == 6788, "effect name found on the target")
+    assert(OF.ResolveSpell("No Such Thing") == nil, "unknown name stays unknown")
+    C_UnitAuras = keepAuras
     S.powerType = nil
     o.elements = nil
     OF:Apply()
@@ -3420,7 +3428,9 @@ test("timer bars: three per frame, name and time switchable, debuff kind", funct
     local b2 = f.buffbars.buffbar2.buttons[1]
     assert(b2.bmTime:GetAlpha() == 0, "time off")
     local g3 = f.buffbars.buffbar3.container.groups.buffbar
-    assert(g3.filter == "HARMFUL" and g3.options.candidateFilters.isFromPlayerOrPlayerPet and not g3.options.candidateFilters.includeSpellIDs, "friendly frame: own debuff, no spell filter")
+    -- Changed 04.12.2026 (owner's report: Forbearance showed in a Weakened Soul bar): the spell list
+    -- goes along on friendly frames too, so the bar shows that spell or nothing.
+    assert(g3.filter == "HARMFUL" and g3.options.candidateFilters.isFromPlayerOrPlayerPet and g3.options.candidateFilters.includeSpellIDs[6788], "friendly frame: own debuff of that spell")
     local p1 = f.buffbars.buffbar.points and f.buffbars.buffbar.points[1]
     local p3 = f.buffbars.buffbar3.points and f.buffbars.buffbar3.points[1]
     assert(p1 and p3 and p3[5] < p1[5], "stacked below each other")
@@ -24597,24 +24607,16 @@ test("minimap pins: standing still the poll rests (a full pass every REST second
     if not ok then error(err, 0) end
 end)
 
-test("buff bars: a debuff on a friendly frame is filtered by spell when Blizzard never keeps it secret", function()
+test("buff bars: a debuff bar with a spell always filters by it, also on friendly frames", function()
     local OF = ns.OwnFramesModule
     local e = { kind = "debuff", spell = 6788, spells = { 6788 }, spellsOf = 6788 }
-    local oldS, oldE = C_Secrets, Enum.SecrecyLevel
-    C_Secrets, Enum.SecrecyLevel = nil, nil
-    local c = OF.BuffCandidates(e, "party1")
-    assert(c.isFromPlayerOrPlayerPet and c.includeSpellIDs == nil, "unknown: the player's own debuffs, as before")
-    Enum.SecrecyLevel = { NeverSecret = 0, Secret = 2 }
-    local level = 2
-    C_Secrets = { GetSpellAuraSecrecy = function() return level end }
-    assert(OF.BuffCandidates(e, "party1").includeSpellIDs == nil, "may be secret: as before")
-    level = 0
-    c = OF.BuffCandidates(e, "party1")
-    assert(c.includeSpellIDs and c.includeSpellIDs[6788], "never secret: only this spell")
-    level = S.secret("level")
-    assert(OF.BuffCandidates(e, "party1").includeSpellIDs == nil, "a secret answer is not compared")
-    assert(OF.BuffCandidates(e, "target").includeSpellIDs[6788], "hostile frames filter by spell anyway")
-    C_Secrets, Enum.SecrecyLevel = oldS, oldE
+    for _, key in ipairs({ "party1", "player", "target" }) do
+        local c = OF.BuffCandidates(e, key)
+        assert(c.includeSpellIDs and c.includeSpellIDs[6788] and c.isFromPlayerOrPlayerPet, key .. ": the spell and the player's own")
+    end
+    e.mine = false
+    assert(OF.BuffCandidates(e, "party1").isFromPlayerOrPlayerPet == nil, "from anyone when set so")
+    assert(OF.BuffCandidates({ kind = "debuff" }, "party1").includeSpellIDs == nil, "without a spell: the player's own debuffs")
 end)
 
 test("action state: many slot changes in one frame walk the buttons once", function()

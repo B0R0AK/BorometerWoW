@@ -732,6 +732,8 @@ local function build()
     spell:SetScript("OnEnterPressed", function(self)
         local text = self:GetText() or ""
         local id = OF.ResolveSpell and OF.ResolveSpell(text)
+        -- missText/missKey: typed text that named no spell, and its bar.
+        self.missText, self.missKey = nil, nil
         if not id and not text:find("%S") and picked then
             -- Empty: no spell.
             local e = entry(picked, true)
@@ -747,7 +749,8 @@ local function build()
             apply()
             spellHint:SetText("")
         else
-            spellHint:SetText(L("Unbekannt: ID eingeben"))
+            -- Keep the typed text and the note; the refresh below would wipe both.
+            self.missText, self.missKey = text, picked
         end
         self:ClearFocus()
         redraw()
@@ -1022,12 +1025,14 @@ local function build()
         for _, part in ipairs(buffParts) do part:SetShown(isBuff) end
         if isBuff then
             local e = entry(picked)
-            if not spell:HasFocus() then spell:SetText(e and e.spell and tostring(e.spell) or "") end
+            if spell.missKey ~= picked then spell.missText = nil end
+            if not spell:HasFocus() then spell:SetText(spell.missText or (e and e.spell and tostring(e.spell)) or "") end
             local hint = e and e.spell and OF.SpellLabel and OF.SpellLabel(e.spell) or ""
-            -- Debuffs on friendly frames: no spell filter there.
-            if e and e.kind == "debuff" and friendlyKey(current) then
-                hint = L("Gruppe: zeigt deinen eigenen Debuff")
+            -- A debuff bar without a spell shows any debuff of the player.
+            if e and e.kind == "debuff" and type(e.spell) ~= "number" then
+                hint = L("Ohne Zauber: zeigt jeden eigenen Debuff")
             end
+            if spell.missText then hint = L("Name nicht gefunden: ID eingeben (oder der Effekt ist gerade auf dir oder dem Ziel)") end
             spellHint:SetText(hint)
             for _, part in ipairs({ mine, iconCheck, nameCheck, timeCheck, kindChoice, colorChoice, swatch }) do part:Refresh() end
         end

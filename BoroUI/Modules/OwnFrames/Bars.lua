@@ -209,28 +209,17 @@ end
 
 -- Test mode (/boro bars test): which part of the filter is dropped.
 OF.buffTestMode = nil
--- Friendly frames: Blizzard rejects a spell filter on debuffs there; the player's own debuff counts.
+-- Friendly frames (AuraElements.lua reads the list).
 local FRIENDLY = { player = true, pet = true, partyself = true, party1 = true, party2 = true, party3 = true, party4 = true }
 OF.FRIENDLY_FRAMES = FRIENDLY
--- Blizzard lets a spell filter through on a friendly unit's debuffs only for spells it marks as
--- never secret (Blizzard_AuraContainerUtil.lua); every other debuff is then rejected.
-local function neverSecret(set)
-    local get = C_Secrets and C_Secrets.GetSpellAuraSecrecy
-    local never = Enum and Enum.SecrecyLevel and Enum.SecrecyLevel.NeverSecret
-    if type(get) ~= "function" or never == nil then return false end
-    for sid in pairs(set) do
-        local ok, level = pcall(get, sid)
-        if not ok or not plain(level) or level ~= never then return false end
-    end
-    return next(set) ~= nil
-end
-OF.NeverSecretSpells = neverSecret
-
-local function candidates(e, frameKey)
+-- A debuff on a friendly unit: Blizzard tests the spell only for auras it marks as never secret
+-- and rejects every other aura while a spell list is set (Blizzard_AuraContainerUtil.lua). So the
+-- list always goes along: the bar shows the chosen spell or nothing, never another debuff.
+-- loose (the frame tint, BuffTint.lua): on a friendly frame any debuff of the player counts.
+local function candidates(e, frameKey, loose)
     local m = OF.buffTestMode
     if m == "all" then return nil end
-    if type(e.spell) ~= "number" then return { isFromPlayerOrPlayerPet = true } end
-    if e.kind == "debuff" and frameKey and FRIENDLY[frameKey] and not neverSecret(OF.SpellSet(e)) then
+    if type(e.spell) ~= "number" or (loose and e.kind == "debuff" and frameKey and FRIENDLY[frameKey]) then
         return { isFromPlayerOrPlayerPet = true }
     end
     local c = { includeSpellIDs = OF.SpellSet(e) }
@@ -369,6 +358,7 @@ function OF.UpdateBars(f, kind)
 end
 
 -- Spell from typed text: an ID or a known name.
+OF.NAME_UNITS = { "player", "target", "focus", "pet", "party1", "party2", "party3", "party4" }
 function OF.ResolveSpell(text)
     if type(text) ~= "string" then return nil end
     text = text:gsub("^%s+", ""):gsub("%s+$", "")
@@ -377,6 +367,18 @@ function OF.ResolveSpell(text)
     if text == "" then return nil end
     local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(text)
     if type(info) == "table" and plain(info.spellID) then return info.spellID end
+    -- The game knows names only of the player's own spells; an effect like Weakened Soul is
+    -- found while it is on one of these units.
+    local byName = C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName
+    if type(byName) ~= "function" then return nil end
+    for i = 1, #OF.NAME_UNITS do
+        for j = 1, 2 do
+            local ok, aura = pcall(byName, OF.NAME_UNITS[i], text, j == 1 and "HARMFUL" or "HELPFUL")
+            if ok and plain(aura) and type(aura) == "table" and plain(aura.spellId) and type(aura.spellId) == "number" then
+                return aura.spellId
+            end
+        end
+    end
     return nil
 end
 

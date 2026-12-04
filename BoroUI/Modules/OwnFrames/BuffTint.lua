@@ -55,7 +55,7 @@ local function build(h, b)
 end
 
 -- Buff or debuff; a debuff on a friendly frame is matched as the player's own.
-local function candidates(t, key) return OF.BuffCandidates(t, key) end
+local function candidates(t, key) return OF.BuffCandidates(t, key, true) end
 local function filterOf(t) return t.kind == "debuff" and "HARMFUL" or "HELPFUL" end
 
 local function layoutOf(f)
