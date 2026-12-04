@@ -22,6 +22,12 @@ local KINDS = {
 local MEDIA_PATH = "Interface\\AddOns\\BoroUI\\Media\\map-"
 for _, kind in pairs(KINDS) do kind[5] = MEDIA_PATH .. kind[4] .. ".tga" end
 P.KINDS = KINDS
+-- A connection whose name starts with "Zeppelin" gets the airship instead of the ship.
+local ZEPPELIN = MEDIA_PATH .. "zeppelin.tga"
+local function picture(r, kind)
+    if r[1] == "t" and type(r[4]) == "string" and r[4]:find("^Zeppelin") then return ZEPPELIN end
+    return kind[5]
+end
 
 local function cfg() return ns.Config:Get("worldmap") end
 
@@ -148,7 +154,7 @@ local function dress(b, r)
     b:SetSize(size, size)
     -- The files are 32 px: shown at 10 to 18 px they stay within the factor the game shrinks cleanly.
     b.icon:SetSize(size - 6, size - 6)
-    b.icon:SetTexture(kind[5])
+    b.icon:SetTexture(picture(r, kind))
     -- The arrow points up; the row's turn counts from "up".
     b.icon:SetRotation(r[1] == "c" and (r[6] or 0) or 0)
     local named = (r[1] == "d" or r[1] == "r" or r[1] == "b") and cfg().entranceNames and r[4]

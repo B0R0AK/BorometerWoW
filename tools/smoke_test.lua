@@ -17205,6 +17205,7 @@ test("known places: own marks per kind, switches, faction, click opens the desti
     local fh = { "f", 55, 55, "Gegenlager", "H" }
     local bt = { "t", 10, 90, "Boat to Nirgendwo", "N", 2 }
     local po = { "p", 12, 12, "Portal to Nirgendwo", "A", 2 }
+    local ze = { "t", 14, 80, "Zeppelin to Nirgendwo", "N", 2 }
     local sp = { "s", 30, 30 }
     local ok, err = pcall(function()
         assert(next(oldData) ~= nil, "the addon brings places")
@@ -17220,7 +17221,7 @@ test("known places: own marks per kind, switches, faction, click opens the desti
             C_EncounterJournal = { GetDungeonEntrancesForMap = function() return {} end }
             UnitFactionGroup = function() return "Alliance" end
             ns.MapData.Forget()
-            PL.DATA = { [1] = { dg, rd, bo, cr, fa, fh, bt, po, sp } }
+            PL.DATA = { [1] = { dg, rd, bo, cr, fa, fh, bt, po, ze, sp } }
             S.loaded.Leatrix_Maps = nil
             assert(o.travel == true and o.spirits == true, "on by default")
             MX.Refresh()
@@ -17237,6 +17238,7 @@ test("known places: own marks per kind, switches, faction, click opens the desti
             assert(pic(fa) == "flight" and not PL.Button(fh), "own faction's flight point only")
             local b = PL.Button(bt)
             assert(pic(bt) == "boat" and pic(po) == "portal", "ship and portal")
+            assert(pic(ze) == "zeppelin", "a zeppelin has its own sign: " .. tostring(pic(ze)))
             local s = PL.Button(sp)
             assert(pic(sp) == "spirit" and s.w == 16 and not s.label.shown, "spirit healer: small ankh")
             assert(not signShown(), "known crossings replace the border signs")
@@ -17278,7 +17280,7 @@ test("known places: own marks per kind, switches, faction, click opens the desti
             -- /boro map counts them.
             local said = capturePrint(function() SlashCmdList.BOROMETER("map") end)
             local hit
-            for _, line in ipairs(said) do if line:find("Known places on this map: 9", 1, true) then hit = line end end
+            for _, line in ipairs(said) do if line:find("Known places on this map: 10", 1, true) then hit = line end end
             assert(hit, "known places in /boro map")
             -- Closed map: nothing drawn.
             bzW(fx.map).shown = false

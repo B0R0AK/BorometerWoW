@@ -132,6 +132,17 @@ def boat():
     return soften(im, 0.02)
 
 
+def zeppelin():
+    """A zeppelin: a long hull with a tail fin, a small gondola hanging under it."""
+    im, d = canvas()
+    d.ellipse([p(0.08), p(0.12), p(0.99), p(0.64)], fill=255)
+    d.polygon(pts((0.01, 0.10), (0.26, 0.30), (0.26, 0.46), (0.01, 0.66)), fill=255)
+    box(d, 0.42, 0.80, 0.74, 0.94)
+    for x in (0.46, 0.64):
+        box(d, x, 0.60, x + 0.06, 0.82)
+    return soften(im, 0.02)
+
+
 def portal():
     """A portal: a heavy standing ring round a full core."""
     im, d = canvas()
@@ -152,6 +163,7 @@ def spirit():
 
 
 SHAPES = {"dungeon": dungeon, "raid": raid, "both": both, "arrow": arrow, "flight": flight, "boat": boat,
+          "zeppelin": zeppelin,
           "portal": portal, "spirit": spirit}
 
 
