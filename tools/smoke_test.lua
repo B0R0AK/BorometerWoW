@@ -830,7 +830,17 @@ test("bigwigs: the options window is dressed while open and bare again when it c
     local check = { type = "CheckBox", frame = CreateFrame("Frame"), text = frame:CreateFontString() }
     check.text:SetFont("x.ttf", 12, "")
     check.text:SetTextColor(1, 0.82, 0)
-    local tabs = { type = "TabGroup", frame = CreateFrame("Frame"), children = { check } }
+    check.checkbg, check.check = check.frame:CreateTexture(), check.frame:CreateTexture()
+    local slider = { type = "Slider", frame = CreateFrame("Frame"), slider = CreateFrame("Slider") }
+    local thumb = slider.slider:CreateTexture()
+    slider.slider.GetThumbTexture = function() return thumb end
+    for _, t in ipairs({ check.check, thumb }) do
+        function t:GetVertexColor() return 1, 1, 1, 1 end
+        function t:IsDesaturated() return false end
+    end
+    local radio = { type = "CheckBox", frame = CreateFrame("Frame"), checktype = "radio" }
+    radio.checkbg = radio.frame:CreateTexture()
+    local tabs = { type = "TabGroup", frame = CreateFrame("Frame"), children = { check, slider, radio } }
     local root = { type = "Frame", frame = frame, tabs = tabs, children = { tabs } }
     frame.obj = root
     local other = CreateFrame("Frame")
@@ -844,10 +854,16 @@ test("bigwigs: the options window is dressed while open and bare again when it c
         assert(BW.State().win and BW.State().win.root == root and BW.State().task, "window adopted, repaint running")
         assert(A.IsDressed(root) and A.IsDressed(check), "window and check box dressed")
         assert(check.text.font[1] == ns.Theme.body, "check box text in BoroUI's face")
+        local gold = ns.Theme.color.gold
+        assert(check.checkbg.alpha == 0 and A.PlateOf(check.frame, "box"), "Blizzard's box gone, BoroUI's in its place")
+        assert(check.check.vcolor and check.check.vcolor[1] == gold[1], "the tick in gold")
+        assert(A.PlateOf(slider.slider, "track") and thumb.vcolor, "slider: own track, knob tinted")
+        assert(radio.checkbg.alpha ~= 0 and not A.PlateOf(radio.frame, "box"), "a radio button keeps its round art")
         msgs.BigWigs_CloseGUI()
         assert(not BW.State().win and not BW.State().task, "nothing kept after closing")
         assert(not A.IsDressed(root) and not A.IsDressed(check), "widgets bare again (AceGUI reuses them)")
         assert(check.text.font[1] == "x.ttf", "the old font is back")
+        assert(check.checkbg.alpha == 1, "the box's art is back")
     end)
     UIParent.GetChildren = oldKids
     BigWigsLoader, BigWigsAPI = nil, nil

@@ -245,12 +245,22 @@ function types.Dropdown(w, rec)
     text(rec, w.label, "body", nil, C.inkSoft)
 end
 
--- Texts only: the box and the track keep AceGUI's own art.
+-- Check box: a dark box with a fine edge instead of Blizzard's gold frame, the tick in gold
+-- (selection). A radio button keeps AceGUI's round art.
 function types.CheckBox(w, rec)
     text(rec, w.text, "body", nil, C.text)
     text(rec, w.desc, "body", nil, C.dim)
+    local bg = w.checkbg
+    if w.checktype == "radio" or not usable(bg) or not usable(w.frame) then return end
+    alpha(rec, bg, 0)
+    -- The art fills 24 px with air around the box: the plate sits 4 px inside.
+    plate(rec, w.frame, "box", { anchor = bg, inset = 4, radius = R.control, fill = C.wellDeep, ring = C.ctlEdge,
+        keepRing = true })
+    tint(rec, w.check, C.gold)
+    alpha(rec, w.highlight, 0.35)
 end
 
+-- Slider: a dark track with a fine edge, the knob in the ink colour.
 function types.Slider(w, rec)
     text(rec, w.label, "body", nil, C.inkSoft)
     text(rec, w.lowtext, "body", nil, C.dim)
@@ -259,6 +269,12 @@ function types.Slider(w, rec)
     if usable(e) then
         backdrop(rec, e)
         plate(rec, e, "field", { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, keepRing = true })
+    end
+    local sl = w.slider
+    if usable(sl) then
+        backdrop(rec, sl)
+        plate(rec, sl, "track", { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, inset = 3, keepRing = true })
+        tint(rec, call(sl, "GetThumbTexture"), C.text)
     end
 end
 
@@ -272,6 +288,13 @@ end
 
 -- What AceGUI sets again by itself, on every paint.
 local updates = {}
+
+-- AceGUI sets the tick's saturation on every value change; grey stays the sign for "disabled".
+function updates.CheckBox(w)
+    local check = w.check
+    if w.checktype == "radio" or not usable(check) or w.disabled then return end
+    if type(check.SetVertexColor) == "function" then check:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1) end
+end
 
 -- Tabs: AceGUI disables the chosen tab and sets its font object again on every choice.
 local TAB_ART = { "Left", "Middle", "Right", "LeftDisabled", "MiddleDisabled", "RightDisabled" }
