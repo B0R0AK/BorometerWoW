@@ -419,6 +419,7 @@ ns.StartProfile.data = {
         enabled = {
             ActionBars = true,
             AddonList = true,
+            Alerts = true,
             Auras = true,
             BagBar = true,
             Baganator = true,

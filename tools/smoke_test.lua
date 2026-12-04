@@ -24877,4 +24877,36 @@ test("group dialogs: ready check and dungeon ready get a plate, the first button
     ReadyCheckListenerFrame, LFGDungeonReadyDialog = nil, nil
 end)
 
+test("alerts: dressed after Blizzard's set-up, again on every show; plate once, quality colour kept", function()
+    local AL = ns.AlertSkin
+    assert(ns.Skin._byName("Alerts") and ns.Skin:IsEnabled("Alerts"), "registered, on by default")
+    local calls = 0
+    AchievementAlertSystem = { setUpFunction = function() calls = calls + 1 end }
+    LootAlertSystem = { setUpFunction = function() end }
+    AL.Hook()
+    AL.Hook()
+    local f = CreateFrame("Frame")
+    f.Background, f.glow, f.shine = w(), w(), w()
+    f.Unlocked, f.Name = f:CreateFontString(), f:CreateFontString()
+    f.Icon = CreateFrame("Frame", nil, f)
+    f.Icon.Texture, f.Icon.Overlay, f.Icon.Bling = f.Icon:CreateTexture(), w(), w()
+    f.Shield = CreateFrame("Frame", nil, f)
+    f.Shield.Points = f.Shield:CreateFontString()
+    AchievementAlertSystem.setUpFunction(f)
+    local plate = AL.Plate(f)
+    assert(calls == 1 and plate, "Blizzard's set-up runs, then the plate")
+    assert(f.Background.alpha == 0 and f.Icon.Overlay.alpha == 0, "old art off")
+    assert(f.glow.vcolor and f.glow.vcolor[4] == 0, "glow muted against the animation")
+    assert(f.Name.font[1] == ns.Theme.bodyBold and f.Shield.Points.font[1] == ns.Theme.display, "faces")
+    AchievementAlertSystem.setUpFunction(f)
+    assert(AL.Plate(f) == plate and calls == 2, "one plate per alert")
+    local l = CreateFrame("Frame")
+    l.Background, l.ItemName = w(), l:CreateFontString()
+    l.ItemName:SetTextColor(0.1, 0.2, 0.3, 1)
+    LootAlertSystem.setUpFunction(l)
+    assert(AL.Plate(l) and l.Background.alpha == 0, "loot alert")
+    assert(l.ItemName.font[1] == ns.Theme.bodyBold and l.ItemName.tc[1] == 0.1, "quality colour stays")
+    AchievementAlertSystem, LootAlertSystem = nil, nil
+end)
+
 print(("OK %d tests"):format(passed))
