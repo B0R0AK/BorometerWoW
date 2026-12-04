@@ -18,9 +18,11 @@ local state = setmetatable({}, { __mode = "k" })  -- button -> its state regions
 local function cfg() return ns.Config:Get("actionbars") end
 
 -- Builds the regions of one styled button. Out of combat (called from the skin's pass).
+local forgetSlots
 function ST.Prepare(b)
     local p = AS.Parts(b)
     if not p or state[b] then return state[b] end
+    forgetSlots()
     local over = p.icon or b
     local s = {}
     s.range = b:CreateTexture(nil, "ARTWORK", nil, 2)
@@ -70,20 +72,43 @@ local function slotOf(b)
     if ns.IsPlain(a) and type(a) == "number" and a > 0 then return a end
 end
 
+-- slot -> its buttons. The event below comes many times a second in combat; walking every
+-- button each time was most of this file's cost. Rebuilt after ST.Sync (slots, page, stance).
+local bySlot, bySlotN = nil, 0
+forgetSlots = function() bySlot = nil end
+local function slotButtons(slot)
+    local list = AS.Buttons()
+    if not bySlot or bySlotN ~= #list then
+        bySlot, bySlotN = {}, #list
+        for i = 1, #list do
+            local b = list[i]
+            local a = state[b] and slotOf(b)
+            if a then
+                local t = bySlot[a]
+                if not t then t = {} bySlot[a] = t end
+                t[#t + 1] = b
+            end
+        end
+    end
+    return bySlot[slot]
+end
+
 -- ACTION_RANGE_CHECK_UPDATE: one slot went in or out of range.
 function ST.OnRange(slot, inRange, checks)
     if cfg().rangeTint == false then return end
     if not (ns.IsPlain(slot) and ns.IsPlain(inRange) and ns.IsPlain(checks)) then return end
     local out = checks == true and inRange == false
-    local list = AS.Buttons()
-    for i = 1, #list do
-        local b = list[i]
-        if state[b] and slotOf(b) == slot then setRange(b, out) end
+    local t = slotButtons(slot)
+    if not t then return end
+    for i = 1, #t do
+        -- The button may have changed its slot since the list was built.
+        if slotOf(t[i]) == slot then setRange(t[i], out) end
     end
 end
 
 -- Every button asked once (slots, page or target changed; setting switched).
 function ST.SyncRange()
+    bySlot = nil
     local on = cfg().rangeTint ~= false
     local fn = type(C_ActionBar) == "table" and C_ActionBar.IsActionInRange or rawget(_G, "IsActionInRange")
     local list = AS.Buttons()

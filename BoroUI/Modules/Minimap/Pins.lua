@@ -395,6 +395,8 @@ function Pins.Filter()
     local mx, my = Minimap:GetCenter()
     local ms = Minimap:GetEffectiveScale()
     local band = (Minimap:GetHeight() or 0) * keep / 2
+    local clock = type(debugprofilestop) == "function" and debugprofilestop
+    local t0 = clock and clock()
     wipe(scratch)
     keptPasses = keptPasses + 1
     if keptPasses >= Pins.KEEP or ms ~= lastScale then forgetMeasures() end
@@ -408,6 +410,7 @@ function Pins.Filter()
         end
     end
     inPass = false
+    Pins.lastCost = clock and (clock() - t0) or 0
 end
 
 -- The poll: pins only move on the map while the player moves, the map turns or zooms, or a pin is
@@ -426,11 +429,16 @@ function Pins.Tick()
     sinceFull = sinceFull + Pins.TICK
     local kids = count(Minimap:GetChildren())
     local zoom = type(Minimap.GetZoom) == "function" and Minimap:GetZoom() or nil
-    if sinceFull < Pins.REST and kids == lastKids and zoom == lastZoom and not moving() then return end
+    local changed = kids ~= lastKids or zoom ~= lastZoom
+    if sinceFull < Pins.REST and not changed and not moving() then return end
+    -- A costly pass (hundreds of pins from a quest addon) runs half as often while walking; a new
+    -- pin or a zoom is still served at once.
+    if not changed and (Pins.lastCost or 0) > Pins.SLOW_MS and sinceFull < Pins.TICK * 2 then return end
     sinceFull, lastKids, lastZoom = 0, kids, zoom
     Pins.Filter()
 end
 Pins.TICK = 0.5
+Pins.SLOW_MS = 0.5
 
 -- The poll runs only for a cropped shape.
 function Pins.Apply()

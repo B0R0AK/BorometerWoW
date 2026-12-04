@@ -8631,6 +8631,18 @@ test("action buttons: range tint, own proc ring, cooldown numbers", function()
     assert(not s8.range.shown and not s7.range.shown, "setting off: no wash")
     o.rangeTint = true
     C_ActionBar = oldC
+    -- The slot list is kept between events: a button that moved to another slot (page, stance)
+    -- no longer answers its old slot, and answers the new one after the next sync.
+    ST.SyncRange()
+    ST.OnRange(7, true, true)
+    b7.action = 9
+    ST.OnRange(7, false, true)
+    assert(not s7.range.shown, "old slot: nothing")
+    ST.SyncRange()
+    ST.OnRange(9, false, true)
+    assert(s7.range.shown, "new slot after the sync")
+    b7.action = 7
+    ST.SyncRange()
     -- Proc: Blizzard's alert decides where; "ember" shows BoroUI's ring and hides the alert by alpha.
     local alert = CreateFrame("Frame")
     alert:Show()
@@ -24587,6 +24599,7 @@ test("minimap pins: standing still the poll rests (a full pass every REST second
     function Minimap:GetChildren() return unpack(kids) end
     Minimap.shown = true
     local ok, err = pcall(function()
+        Pins.lastCost = 0
         Pins.Tick()  -- first look: the child count is new
         passes = 0
         for _ = 1, 3 do Pins.Tick() end
@@ -24602,7 +24615,21 @@ test("minimap pins: standing still the poll rests (a full pass every REST second
         assert(passes == 3, "a new child of the minimap: at once")
         Pins.Tick()
         assert(passes == 3, "and resting again")
+        -- A costly pass runs every second tick while moving; a new child still at once.
+        speed = 7
+        Pins.lastCost = Pins.SLOW_MS * 2
+        for _ = 1, 4 do Pins.Tick() end
+        passes = 0
+        for _ = 1, 4 do Pins.Tick() end
+        assert(passes == 2, "costly: every second tick, got " .. passes)
+        kids = { S.newWidget(), S.newWidget() }
+        Pins.Tick() Pins.Tick()
+        passes = 0
+        kids = { S.newWidget() }
+        Pins.Tick()
+        assert(passes == 1, "costly, but a new child at once")
     end)
+    Pins.lastCost = 0
     Pins.Filter, GetUnitSpeed, Minimap.GetChildren = real, oldSpeed, oldKids
     if not ok then error(err, 0) end
 end)
