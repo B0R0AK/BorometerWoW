@@ -162,6 +162,19 @@ def spirit():
     return soften(im)
 
 
+def leave():
+    """Leaving a vehicle: an open door frame on the left, an arrow going out to the right."""
+    im, d = canvas()
+    w = 0.1
+    line(d, 0.44, 0.14, 0.16, 0.14, w)
+    line(d, 0.16, 0.14, 0.16, 0.86, w)
+    line(d, 0.16, 0.86, 0.44, 0.86, w)
+    line(d, 0.40, 0.5, 0.88, 0.5, w)
+    line(d, 0.66, 0.28, 0.88, 0.5, w)
+    line(d, 0.66, 0.72, 0.88, 0.5, w)
+    return im
+
+
 SHAPES = {"dungeon": dungeon, "raid": raid, "both": both, "arrow": arrow, "flight": flight, "boat": boat,
           "zeppelin": zeppelin,
           "portal": portal, "spirit": spirit}
@@ -189,5 +202,6 @@ def sheet(path):
 if __name__ == "__main__":
     for name, fn in SHAPES.items():
         save("map-" + name + ".tga", fn())
+    save("leave.tga", leave())  # the button for leaving a vehicle (Skins/VehicleLeave.lua)
     if "--sheet" in sys.argv:
         sheet(sys.argv[sys.argv.index("--sheet") + 1])

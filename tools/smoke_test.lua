@@ -23909,7 +23909,7 @@ test("vehicle leave: BoroUI's own button with Blizzard's condition and click; Bl
         local button, plate, sign, wash, parking = V.Parts()
         assert(V.on and button and button.name == "BorometerVehicleLeave" and button.parent == UIParent and button.kind == "Button"
             and button.template == nil, "BoroUI's own plain button (not secure: it may show and hide in combat)")
-        assert(button.w == V.SIZE and button.h == V.SIZE and plate.owner == button and #sign.blocks == 6 and sign.blocks[1].texture == T.bar,
+        assert(button.w == V.SIZE and button.h == V.SIZE and plate.owner == button and #sign.blocks == 1 and sign.blocks[1].texture:find("leave.tga", 1, true),
             "a tile of an action button's size with BoroUI's own sign")
         assert(tw.parent == parking and parking.shown == false and parking.parent == UIParent, "Blizzard's button under a hidden frame of BoroUI")
         untouched("on")
@@ -23926,7 +23926,7 @@ test("vehicle leave: BoroUI's own button with Blizzard's condition and click; Bl
         assert(button.shown == false and zeroTimers() == 0, "another unit's vehicle: ignored")
         S.fire("UNIT_ENTERED_VEHICLE", "player")
         local gold, amber, lite, ash = T.color.gold, T.color.amber, T.color.lite, T.color.dimmer
-        assert(button.shown == true and sign.blocks[1].vcolor[1] == gold[1] and plate.ring[1].vcolor[1] == amber[1], "shown, glowing")
+        assert(button.shown == true and sign.blocks[1].vcolor[1] == gold[1] and plate.ring[1].vcolor[1] == T.color.hairStrong[1], "shown: gold sign, quiet ring")
         S.fire("VEHICLE_UPDATE")
         assert(zeroTimers() == 1, "one pass a frame later however many events arrive: " .. zeroTimers())
         S.runTimers(true)

@@ -20,13 +20,9 @@ V.DEFAULT = { "BOTTOMRIGHT", "BOTTOM", -258, 40 }
 V.EVENTS = { "UPDATE_BONUS_ACTIONBAR", "UPDATE_MULTI_CAST_ACTIONBAR", "VEHICLE_UPDATE", "PLAYER_ENTERING_WORLD" }
 -- Unit events only for the player (the client filters; in a raid they come for every member).
 V.UNIT_EVENTS = { "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE" }
--- The sign, 18 x 23 around the button's centre: { x, y, w, h } from its top left.
-local SIGN_W, SIGN_H = 18, 23
-local SIGN = {
-    { 7, 0, 4, 10 },                                                   -- stem
-    { 1, 10, 16, 2 }, { 3, 12, 12, 2 }, { 5, 14, 8, 2 }, { 7, 16, 4, 2 },  -- head
-    { 0, 21, 18, 2 },                                                  -- ground
-}
+-- The sign: one smooth picture (tools/gen-map-icons.py), white, so it takes any colour.
+local SIGN_SIZE = 22
+local SIGN_FILE = "Interface\\AddOns\\BoroUI\\Media\\leave.tga"
 
 local button, plate, wash, sign, parking
 local shown, requested, over, down = false, false, false, false
@@ -57,13 +53,14 @@ end
 V.CanLeave = canLeave
 
 local function paint()
-    local ink, ring, fill = C.gold, C.amber, Theme.grad.lift2
+    -- Quiet at rest (gold sign, fine ring); the ring only glows under the mouse.
+    local ink, ring, fill = C.gold, C.hairStrong, Theme.grad.lift1
     if requested then
-        ink, ring = C.dimmer, C.hairStrong
+        ink = C.dimmer
     elseif down then
-        ink, fill = C.lite, Theme.grad.surfOn
+        ink, ring, fill = C.lite, C.amber, Theme.grad.surfOn
     elseif over then
-        ink, fill = C.lite, Theme.grad.lift3
+        ink, ring, fill = C.lite, C.amber, Theme.grad.lift2
     end
     plate:SetFill(fill)
     plate:SetRing(ring)
@@ -138,20 +135,16 @@ local function build()
     button:SetSize(V.SIZE, V.SIZE)
     button:SetFrameStrata("MEDIUM")
     button:Hide()
-    plate = Theme:Plate(button, { radius = R.control, grad = Theme.grad.lift2, ring = C.amber, keepRing = true, lit = true })
+    plate = Theme:Plate(button, { radius = R.control, grad = Theme.grad.lift1, ring = C.hairStrong, keepRing = true })
     wash = Theme:Plate(button, { radius = R.control, fill = C.pickWash, ring = false, base = 1 })
     wash:SetShown(false)
     sign = CreateFrame("Frame", nil, button)
-    sign:SetSize(SIGN_W, SIGN_H)
+    sign:SetSize(SIGN_SIZE, SIGN_SIZE)
     sign:SetPoint("CENTER", button, "CENTER", 0, 0)
-    sign.blocks = {}
-    for i, b in ipairs(SIGN) do
-        local t = sign:CreateTexture(nil, "ARTWORK")
-        t:SetTexture(Theme.bar)
-        t:SetSize(b[3], b[4])
-        t:SetPoint("TOPLEFT", sign, "TOPLEFT", b[1], -b[2])
-        sign.blocks[i] = t
-    end
+    local picture = sign:CreateTexture(nil, "ARTWORK")
+    picture:SetTexture(SIGN_FILE)
+    picture:SetAllPoints(sign)
+    sign.blocks = { picture }
     button.searchText = L("Fahrzeug verlassen")
     button:SetScript("OnEnter", function(self)
         over = true
