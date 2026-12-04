@@ -39,20 +39,17 @@ local function item(name)
 end
 function MS.Box(f) return boxes[f] end  -- tests
 
--- Previous and next page: the round background goes, the arrow in smoke, the word beside it dim.
-local function pageButton(b)
+-- Previous and next page: the round background goes, BoroUI's sign on a plate, the word beside it dim.
+local function pageButton(b, sign)
     if not isWidget(b) then return end
     if PS.Once(b) then
         local keep = {}
         for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture" }) do
             local t = type(b[get]) == "function" and b[get](b)
-            if CS.IsTexture(t) then
-                keep[t] = true
-                if get ~= "GetHighlightTexture" then Skin.Tint(t, C.dim, true) end
-            end
+            if CS.IsTexture(t) then keep[t] = true end
         end
         CS.Strip(b, keep)
-        if type(b.GetHighlightTexture) == "function" then Parts.Wash(b:GetHighlightTexture(), 4) end
+        Skin.SignButton(b, sign, 24)
     end
     if type(b.GetRegions) == "function" then
         local n = Skin.Collect(regionScratch, b:GetRegions())
@@ -76,8 +73,8 @@ function MS.Paint()
     Parts.Dropdown(win.FilterDropdown)
     for _, name in ipairs(ICON_BUTTONS) do PS.IconButton(global(name)) end
     for _, name in ipairs(QUIET) do PS.Quiet(global(name)) end
-    pageButton(global("MerchantPrevPageButton"))
-    pageButton(global("MerchantNextPageButton"))
+    pageButton(global("MerchantPrevPageButton"), "left")
+    pageButton(global("MerchantNextPageButton"), "right")
     Parts.Ink(global("MerchantPageText"), "label", C.dim)
     for _, paint in ipairs(MS.painters) do paint(win) end
     Parts.PaintInks()

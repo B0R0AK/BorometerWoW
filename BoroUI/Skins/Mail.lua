@@ -162,8 +162,8 @@ local function inbox()
     Skin.Hide(global("InboxFrameBg"))
     for i = 1, ROWS do row(i) end
     local page = ns.MerchantSkin.PageButton
-    page(box.PrevPageButton)
-    page(box.NextPageButton)
+    page(box.PrevPageButton, "left")
+    page(box.NextPageButton, "right")
     Parts.Ink(global("InboxCurrentPage"), "label", C.dim)
     Parts.Ink(global("InboxTooMuchMailText"), "label", C.text)
     CS.Button(box.OpenAllMail)  -- quiet: the inbox has no hot button

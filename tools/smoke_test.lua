@@ -18592,7 +18592,9 @@ test("merchant skin: card, goods as equal boxes on the item frames, tabs, repair
         assert(bzW(fx.repairAll:GetPushedTexture()).alpha == 0 and bzW(fx.repairAll:GetHighlightTexture()).texture == T.bar, "pushed art off, wash")
         assert(bzW(fx.junk.Icon).alpha == nil, "Blizzard's junk button is skinned the same way")
         -- Page arrows, page text, filter, money line.
-        assert(bzW(fx.prevBg).alpha == 0 and bzW(fx.prev:GetNormalTexture()).vcolor[1] == T.color.dim[1], "page arrow in smoke, background off")
+        assert(bzW(fx.prevBg).alpha == 0 and bzW(fx.prev:GetNormalTexture()).vcolor[1] == T.color.inkSoft[1]
+            and bzW(fx.prev:GetNormalTexture()).texture:find("sign-left.tga", 1, true) and ns.Skin.SignPlate(fx.prev),
+            "page arrow: BoroUI's sign on a plate, round background off")
         assert(bzW(fx.prevWord).font[1] == T.body and bzW(fx.pageText).font[1] == T.body, "words in BoroUI's type")
         assert(bzW(fx.filter.Background).alpha == 0 and bzW(fx.filter.Text).font[1] == T.body, "filter dropdown")
         for name, q in pairs(fx.quiet) do
@@ -18714,7 +18716,8 @@ test("mail skin: card, tabs, inbox rows without border art, read and unread kept
         ML.Paint()
         assert(not st.pick.fill.shown and bzW(fx.rows[2].sender).tc[1] == C.dim[1], "closed again: a read letter")
         -- Page arrows, "open all" (quiet), the warning line.
-        assert(bzW(fx.prev:GetNormalTexture()).vcolor[1] == C.dim[1] and bzW(fx.prevWord).font[1] == T.body, "page arrow in smoke, its word in BoroUI's type")
+        assert(bzW(fx.prev:GetNormalTexture()).vcolor[1] == C.inkSoft[1] and ns.Skin.SignPlate(fx.prev)
+            and bzW(fx.prevWord).font[1] == T.body, "page arrow: BoroUI's sign on a plate, its word in BoroUI's type")
         assert(bzW(fx.openAll.Left).alpha == 0 and fx.openAll:GetNormalTexture() == nil, "open all: a quiet button, no gold in the inbox")
         assert(bzW(fx.tooMuch).tc[1] == C.text[1], "too much mail: text ink")
         bzClean("mail skin inbox")
