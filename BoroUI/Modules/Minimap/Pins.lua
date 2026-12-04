@@ -264,15 +264,35 @@ local function halfHeight(pin, k)
     return h / 2 * (k or pinScale(pin))
 end
 
+-- Scale and half height of a pin, kept for KEEP passes: they change with a setting of the pin's
+-- addon, not while the player walks, and reading both was most of a pass.
+local kOf, hOf = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+local keptPasses = 0
+Pins.KEEP = 20
+local function measure(pin)
+    local k = kOf[pin]
+    if k then return k, hOf[pin] end
+    k = pinScale(pin)
+    local h = halfHeight(pin, k)
+    kOf[pin], hOf[pin] = k, h
+    return k, h
+end
+local function forgetMeasures()
+    keptPasses = 0
+    wipe(kOf)
+    wipe(hOf)
+end
+Pins._Forget = forgetMeasures  -- tests
+
 local function outside(pin, mx, my, ms, band, isRound)
     if not pin:IsShown() and not pinOff[pin] then return false end
     -- Pins anchored CENTER on the minimap: the offset says where they are.
     local okP, p, rel, rp, ox, oy = pcall(pin.GetPoint, pin, 1)
     if okP and p == "CENTER" and rel == Minimap and rp == "CENTER" and type(oy) == "number" then
         -- The offset counts in the pin's own scale.
-        local k = pinScale(pin)
-        if isRound then return math.sqrt((ox or 0) ^ 2 + oy ^ 2) * k + halfHeight(pin, k) > band end
-        return math.abs(oy * k) + halfHeight(pin, k) > band
+        local k, half = measure(pin)
+        if isRound then return math.sqrt((ox or 0) ^ 2 + oy ^ 2) * k + half > band end
+        return math.abs(oy * k) + half > band
     end
     -- A hidden pin without a screen position stays out.
     if not my then return pinOff[pin] and true or false end
@@ -345,6 +365,7 @@ end
 
 -- Each pin on its own: one odd frame must not stop the rest.
 local scratch = {}  -- reused candidate set (no table per tick)
+local lastScale
 function Pins.Filter()
     if not Minimap:IsVisible() then return end
     pcall(hookZygorMarkers)
@@ -354,6 +375,9 @@ function Pins.Filter()
     local ms = Minimap:GetEffectiveScale()
     local band = (Minimap:GetHeight() or 0) * keep / 2
     wipe(scratch)
+    keptPasses = keptPasses + 1
+    if keptPasses >= Pins.KEEP or ms ~= lastScale then forgetMeasures() end
+    lastScale = ms
     inPass = true
     for pin in pairs(pinCandidates(scratch)) do
         local ok, err = pcall(checkPin, pin, isWide, mx, my, ms, band, isRound)
