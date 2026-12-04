@@ -82,8 +82,10 @@ local function nameOf(r)
     return r[4]
 end
 
--- Ink by what a mark is for: entrances bright, ways of travel cool, the spirit healer quiet.
-local INK = { c = "info", f = "info", t = "info", p = "info", s = "dim" }
+-- Ink by what a mark is for: entrances bright, ways of travel cool, ships and zeppelins amber
+-- (they leave the zone, the owner wanted them apart), the spirit healer quiet.
+local INK = { c = "info", f = "info", t = "amber", p = "info", s = "dim" }
+P.INK = INK
 local function paint(b, hover)
     b.plate:SetRing(hover and C.ctlEdgeHi or C.hairStrong)
     local c = hover and C.lite or C[b.row and INK[b.row[1]] or "text"] or C.text
