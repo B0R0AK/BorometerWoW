@@ -1,12 +1,23 @@
 #!/usr/bin/env python3
-"""Renders the ring textures (white, alpha only) as 32-bit TGA. Run after changing the ring geometry."""
+"""Renders BoroUI's basic shapes (white, alpha only) as 32-bit TGA: the ring and its halo, the
+nine-slice plates and rings of every corner radius, the drop shadow, the checked ring of an action
+button and the band masks of the minimap. Run after changing a geometry:
+
+    python3 tools/gen-media.py [output directory, default BoroUI/Media]
+
+Hard edges are anti-aliased from the distance to the outline (coverage = clamp(0.5 - d, 0, 1), d in
+texels). Soft falloffs end at exactly 0 on the texture's edge; a quad never shows where it stops.
+"""
 import pathlib
 import struct
+import sys
 
 import numpy as np
 
 SIZE = 256
 out = pathlib.Path(__file__).resolve().parent.parent / "BoroUI" / "Media"
+if len(sys.argv) > 1:
+    out = pathlib.Path(sys.argv[1])
 
 y, x = np.mgrid[0:SIZE, 0:SIZE]
 r = np.hypot(x - (SIZE - 1) / 2, y - (SIZE - 1) / 2) / (SIZE / 2)  # 1.0 = texture edge
@@ -31,11 +42,35 @@ inner, outer = 0.70, 0.90
 ring = smooth((r - inner) / aa + 0.5) * smooth((outer - r) / aa + 0.5)
 write_tga("ring.tga", ring)
 
-# Halo: the same ring, blurred wide, brighter toward the ring itself.
+
+
+def dithered(alpha):
+    """8-bit levels with a fine ordered noise (interleaved gradient noise) instead of plain rounding:
+    a wide, faint falloff shows no bands when drawn large or added onto a dark ground. Exact 0 and
+    exact 1 stay as they are."""
+    h, w = alpha.shape
+    yy, xx = np.mgrid[0:h, 0:w]
+    noise = np.modf(52.9829189 * np.modf(0.06711056 * xx + 0.00583715 * yy)[0])[0]
+    v = np.clip(alpha, 0.0, 1.0) * 255
+    return (np.where((v <= 0) | (v >= 255), v, np.floor(v + noise)) / 255)
+
+
+# Halo: the same ring, blurred wide, brighter toward the ring itself. Inward it fades as before;
+# outward the falloff is narrower and shifted so that it reaches exactly 0 one texel before the
+# texture's edge (the old one was still at a quarter there and was cut off over four texels).
 mid = (inner + outer) / 2
-d = np.abs(r - mid)
-halo = np.exp(-((d / 0.13) ** 2)) * smooth((0.99 - r) / 0.03)
-write_tga("glow.tga", halo)
+END = 1 - 1 / (SIZE / 2)        # the last texel ring stays clear
+WIDTH_IN, WIDTH_OUT = 0.13, 0.10
+
+
+def bell(d, width):
+    return np.exp(-((d / width) ** 2))
+
+
+floor_out = bell(END - mid, WIDTH_OUT)
+halo = np.where(r <= mid, bell(mid - r, WIDTH_IN),
+                np.clip((bell(r - mid, WIDTH_OUT) - floor_out) / (1 - floor_out), 0, 1) * (r < END))
+write_tga("glow.tga", dithered(halo) + 0.5 / 255)
 print("wrote ring.tga, glow.tga")
 
 
@@ -69,52 +104,39 @@ for radius in (5, 6, 9, 11):
     write_shape(f"ring{radius}.tga", np.clip(0.5 - d, 0, 1) * np.clip(d + 1.5, 0, 1))  # 1px ring
 
 # Soft drop shadow (DESIGN.md --cast: 0 8px 24px -12px): a blurred rounded block, 64x64, margin 24.
-d = rounded_sdf(64, 14) + 8
-write_shape("shadow.tga", np.exp(-np.maximum(d, 0) ** 2 / (2 * 7.0 ** 2)) * 0.9)
+# The block (full strength 0.9) lies 8 texels inside the texture, corner radius 14, as before. From
+# its outline the shadow falls off as a raised cosine and is exactly 0 from REACH on, so the outer
+# texel ring is clear and the quad's edge cannot show (the old Gaussian still stood at half strength
+# on the texture's edge: a dark rectangle around every plate with a shadow). No dither here: the
+# edge strips of a nine-slice are stretched along the plate, noise would become streaks, and the
+# falloff is far too steep for bands.
+REACH = 7.5
+d = np.clip((rounded_sdf(64, 14) + 8) / REACH, 0, 1)
+write_shape("shadow.tga", np.cos(d * np.pi / 2) ** 2 * 0.9 + 0.5 / 255)
 print("wrote round*/ring*.tga, shadow.tga")
 
 # Checked action button (Skins/ActionButton.lua): a square 2px ring with a short glow falling
 # inward, 32x32, slice margin 10. The client shows it as the button's checked texture, tinted gold.
-def slot_ring(size=32, edge=2.0, reach=2.5, glow=0.45):
+# The glow ends at exactly 0 at `end` (9 texels in, inside the slice margin), without a step.
+def slot_ring(size=32, edge=2.0, reach=2.5, glow=0.45, end=9.0):
     yy, xx = np.mgrid[0:size, 0:size] + 0.5
     d = np.minimum(np.minimum(xx, size - xx), np.minimum(yy, size - yy))  # px from the nearest edge
-    return np.where(d <= edge, 1.0, glow * np.exp(-(d - edge) / reach) * (d < 9))
+    floor = np.exp(-(end - edge) / reach)
+    fall = np.clip((np.exp(-(d - edge) / reach) - floor) / (1 - floor), 0, 1)
+    return np.where(d <= edge, 1.0, glow * fall)
 
 
-write_shape("slotring.tga", slot_ring())
+write_shape("slotring.tga", slot_ring() + 0.5 / 255)
 print("wrote slotring.tga")
-
-# Old addon icon (now drawn by gen-icon.py, which runs after this script and overwrites icon.tga).
-# in color: Borometer's mark is gold on pitch.
-def write_rgba(name, rgba):
-    h, w, _ = rgba.shape
-    header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, w, h, 32, 8 | 0x20)
-    (out / name).write_bytes(header + rgba[..., [2, 1, 0, 3]].tobytes())
-
-
-N = 64
-yy, xx = np.mgrid[0:N, 0:N] + 0.5
-rr = np.hypot(xx - N / 2, yy - N / 2) / (N / 2)
-icon = np.zeros((N, N, 4), np.float64)
-icon[..., :3] = np.array([0x06, 0x04, 0x02]) / 255
-bg = np.clip((0.98 - rr) / 0.03, 0, 1)
-ring_a = np.clip((rr - 0.52) / 0.04, 0, 1) * np.clip((0.80 - rr) / 0.04, 0, 1)
-gold = np.array([0xe0, 0xa6, 0x4a]) / 255
-lite = np.array([0xef, 0xc0, 0x78]) / 255
-shade = np.clip((yy / N), 0, 1)[..., None]
-col = lite * (1 - shade) + gold * shade
-icon[..., :3] = icon[..., :3] * (1 - ring_a[..., None]) + col * ring_a[..., None]
-icon[..., 3] = bg
-write_rgba("icon.tga", (np.clip(icon, 0, 1) * 255).astype(np.uint8))
-print("wrote icon.tga")
 
 # Minimap masks for wide shapes (Minimap:SetMaskTexture): opaque band in the middle, transparent
 # top and bottom, so the square map is cropped without distortion. 4:3 keeps 75 % of the height,
-# 16:9 keeps 56.25 %. 256x256, 1px anti-aliased edge.
-for name, keep in (("mask43.tga", 0.75), ("mask169.tga", 0.5625)):
+# 16:9 keeps 56.25 %, 2:1 keeps 50 %, 21:9 keeps 110 of 256 rows (Theme.minimapShape). 256x256; the
+# edges lie on texel borders, so they are sharp without a ramp.
+for name, keep in (("mask43.tga", 0.75), ("mask169.tga", 0.5625), ("mask21.tga", 0.5), ("mask219.tga", 110 / 256)):
     S2 = 256
     yy2 = np.mgrid[0:S2, 0:S2][0] + 0.5
     half = keep * S2 / 2
     a = np.clip(half - np.abs(yy2 - S2 / 2) + 0.5, 0, 1)
     write_shape(name, a)
-print("wrote mask43.tga, mask169.tga")
+print("wrote mask43.tga, mask169.tga, mask21.tga, mask219.tga")

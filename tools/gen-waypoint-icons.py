@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Renders BoroUI's own symbols for the Waypoint UI skin (white, alpha only) as 32-bit TGA,
-64 x 64: arrow, pin, turn, star and the quest marks. Run after changing a shape.
+128 x 128: arrow, pin, turn, star and the quest marks. Run after changing a shape.
 With --sheet PATH it also writes a preview of all symbols on dark plates."""
 import math
 import pathlib
@@ -8,9 +8,9 @@ import struct
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-SIZE, SS = 64, 8
+SIZE, SS = 128, 8
 N = SIZE * SS
 root = pathlib.Path(__file__).resolve().parent.parent / "BoroUI" / "Media"
 ANTON = root / "Fonts" / "Anton.ttf"
@@ -23,6 +23,11 @@ def canvas():
 
 def pts(*xy):
     return [(x * N, y * N) for x, y in xy]
+
+
+def soften(im, r=0.008):
+    """Takes the needle point off every corner: rounds by about r (of the box)."""
+    return im.filter(ImageFilter.GaussianBlur(r * N)).point(lambda v: 255 if v >= 128 else 0)
 
 
 def small(im):
@@ -42,7 +47,7 @@ def nav():
     """A course arrow: a pointed head with a notched tail."""
     im, d = canvas()
     d.polygon(pts((0.5, 0.08), (0.86, 0.90), (0.5, 0.70), (0.14, 0.90)), fill=255)
-    return im
+    return soften(im)
 
 
 def pin():
@@ -69,7 +74,7 @@ def turn():
     d.pieslice([(0.20 + w) * N, (0.26 + w) * N, (0.72 - w) * N, (0.78 - w) * N], 180, 270, fill=0)
     d.rectangle([0.45 * N, 0.26 * N, 0.60 * N, (0.26 + w) * N], fill=255)
     d.polygon(pts((0.58, 0.08), (0.90, 0.34), (0.58, 0.60)), fill=255)
-    return im
+    return soften(im)
 
 
 def star():
@@ -81,7 +86,7 @@ def star():
         a = math.radians(-90 + i * 36)
         out.append((0.5 + math.cos(a) * r, 0.53 + math.sin(a) * r))
     d.polygon(pts(*out), fill=255)
-    return im
+    return soften(im)
 
 
 def mark(ch):
@@ -101,7 +106,7 @@ def sheet(path):
     cell = 96
     im = Image.new("RGB", (cell * len(ICONS), cell), (22, 18, 14))
     for i, fn in enumerate(ICONS.values()):
-        a = Image.fromarray(small(fn()))
+        a = Image.fromarray(small(fn())).resize((64, 64), Image.LANCZOS)
         im.paste((236, 226, 208), (i * cell + 16, 16), a)
     im.save(path)
 

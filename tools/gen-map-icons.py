@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Renders the symbols of the known places on the world map (white, alpha only) as 32-bit TGA,
-64 x 64. Own drawings (gate, keep, arrow, wing, ship, portal, ankh); run after changing a shape.
+128 x 128. Own drawings (gate, keep, arrow, wing, ship, portal, ankh), one family: full shapes,
+soft corners, the same optical size. They are shown at 8 to 16 px, so no part is thinner than an
+eighth of the box. Run after changing a shape.
 With --sheet PATH it also writes a preview of all symbols on dark plates."""
 import math
 import pathlib
@@ -8,10 +10,11 @@ import struct
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
-SIZE, SS = 64, 8
+SIZE, SS = 128, 8
 N = SIZE * SS
+SOFT = 0.014   # corner rounding of the family, of the box
 out = pathlib.Path(__file__).resolve().parent.parent / "BoroUI" / "Media"
 
 
@@ -26,6 +29,26 @@ def p(v):
 
 def pts(*xy):
     return [(p(x), p(y)) for x, y in xy]
+
+
+def box(d, x0, y0, x1, y1, fill=255):
+    d.rectangle([p(x0), p(y0), p(x1), p(y1)], fill=fill)
+
+
+def disc(d, x, y, r, fill=255):
+    d.ellipse([p(x - r), p(y - r), p(x + r), p(y + r)], fill=fill)
+
+
+def line(d, x0, y0, x1, y1, w):
+    """A line with round ends."""
+    d.line(pts((x0, y0), (x1, y1)), fill=255, width=round(p(w)))
+    disc(d, x0, y0, w / 2)
+    disc(d, x1, y1, w / 2)
+
+
+def soften(im, r=SOFT):
+    """Rounds every corner by about r (of the box)."""
+    return im.filter(ImageFilter.GaussianBlur(p(r))).point(lambda v: 255 if v >= 128 else 0)
 
 
 def small(im):
@@ -49,98 +72,92 @@ def arch(d, cx, base, w, h, fill):
 
 
 def dungeon():
-    """A cave gate: a heavy arch of stone with a dark doorway and a keystone."""
+    """A cave gate: a heavy arch of even thickness on a sill, with a dark doorway."""
     im, d = canvas()
-    arch(d, 0.5, 0.84, 0.66, 0.70, 255)
-    arch(d, 0.5, 0.84, 0.34, 0.46, 0)
-    # joints of the stones
-    for a in (-60, -20, 20, 60):
-        r = math.radians(a - 90)
-        x0, y0 = 0.5 + math.cos(r) * 0.19, 0.47 + math.sin(r) * 0.19
-        x1, y1 = 0.5 + math.cos(r) * 0.36, 0.47 + math.sin(r) * 0.36
-        d.line(pts((x0, y0), (x1, y1)), fill=0, width=int(p(0.028)))
-    d.rectangle([p(0.10), p(0.84), p(0.90), p(0.90)], fill=255)
-    return im
+    arch(d, 0.5, 0.80, 0.74, 0.70, 255)
+    arch(d, 0.5, 0.80, 0.39, 0.525, 0)
+    box(d, 0.06, 0.78, 0.94, 0.90)
+    return soften(im)
 
 
 def raid():
-    """A keep: a wall with battlements, two towers and a gate."""
+    """A keep: a wall with battlements between two towers, and a gate."""
     im, d = canvas()
-    d.rectangle([p(0.24), p(0.40), p(0.76), p(0.86)], fill=255)
-    for x in (0.10, 0.70):
-        d.rectangle([p(x), p(0.26), p(x + 0.20), p(0.86)], fill=255)
-        for i in range(2):
-            d.rectangle([p(x + i * 0.13), p(0.14), p(x + i * 0.13 + 0.07), p(0.27)], fill=255)
-    for i in range(3):
-        d.rectangle([p(0.345 + i * 0.12), p(0.29), p(0.345 + i * 0.12 + 0.07), p(0.41)], fill=255)
-    arch(d, 0.5, 0.86, 0.22, 0.30, 0)
-    d.rectangle([p(0.06), p(0.86), p(0.94), p(0.91)], fill=255)
-    return im
+    box(d, 0.26, 0.43, 0.74, 0.90)
+    for x in (0.07, 0.68):
+        box(d, x, 0.26, x + 0.25, 0.90)
+        for mx in (x, x + 0.155):
+            box(d, mx, 0.11, mx + 0.095, 0.27)
+    for mx in (0.375, 0.53):
+        box(d, mx, 0.31, mx + 0.095, 0.44)
+    arch(d, 0.5, 0.90, 0.22, 0.30, 0)
+    return soften(im)
 
 
 def both():
-    """Dungeons and raids at one place: the keep with a second gate line under it."""
+    """Dungeons and raids at one place: a gatehouse over two sills."""
     im, d = canvas()
-    d.rectangle([p(0.20), p(0.34), p(0.80), p(0.70)], fill=255)
-    for i in range(4):
-        d.rectangle([p(0.20 + i * 0.1767), p(0.20), p(0.20 + i * 0.1767 + 0.07), p(0.35)], fill=255)
-    arch(d, 0.5, 0.70, 0.20, 0.24, 0)
-    d.rectangle([p(0.10), p(0.76), p(0.90), p(0.81)], fill=255)
-    d.rectangle([p(0.22), p(0.87), p(0.78), p(0.92)], fill=255)
-    return im
+    box(d, 0.17, 0.22, 0.83, 0.63)
+    for mx in (0.17, 0.42, 0.67):
+        box(d, mx, 0.08, mx + 0.16, 0.23)
+    arch(d, 0.5, 0.63, 0.24, 0.27, 0)
+    box(d, 0.07, 0.69, 0.93, 0.775)
+    box(d, 0.21, 0.835, 0.79, 0.92)
+    return soften(im)
 
 
 def arrow():
-    """A way out: a broad arrow head pointing up with a short shaft."""
+    """A way on: two chevrons pointing up. The map turns it, so it is centred on the box."""
     im, d = canvas()
-    d.polygon(pts((0.50, 0.10), (0.86, 0.52), (0.66, 0.52), (0.50, 0.33), (0.34, 0.52), (0.14, 0.52)), fill=255)
-    d.polygon(pts((0.50, 0.46), (0.74, 0.74), (0.58, 0.74), (0.50, 0.65), (0.42, 0.74), (0.26, 0.74)), fill=255)
-    d.rounded_rectangle([p(0.43), p(0.80), p(0.57), p(0.90)], radius=p(0.03), fill=255)
+    w = 0.14
+    for y in (0.185, 0.485):
+        line(d, 0.5, y, 0.17, y + 0.33, w)
+        line(d, 0.5, y, 0.83, y + 0.33, w)
     return im
 
 
 def flight():
-    """A wing: three feathers swept back from a shoulder."""
+    """A wing: a round leading edge and three feather tips stepping back to the shoulder."""
     im, d = canvas()
-    for i, (length, y) in enumerate(((0.74, 0.30), (0.58, 0.47), (0.40, 0.64))):
-        x0 = 0.14
-        d.polygon(pts((x0, y - 0.01), (x0 + length * 0.55, y - 0.11), (x0 + length, y - 0.06),
-                      (x0 + length * 0.62, y + 0.06), (x0 + 0.04, y + 0.12)), fill=255)
-    d.ellipse([p(0.08), p(0.20), p(0.30), p(0.80)], fill=255)
-    return im
+    d.polygon(pts((0.06, 0.43), (0.12, 0.27), (0.26, 0.18), (0.50, 0.15), (0.96, 0.15),
+                  (0.57, 0.37), (0.85, 0.43), (0.46, 0.61), (0.69, 0.69), (0.34, 0.85), (0.20, 0.73), (0.10, 0.57)),
+              fill=255)
+    return soften(im, 0.016)
 
 
 def boat():
-    """A ship: hull, mast and two sails."""
+    """A ship: a hull under two sails; the gap between the sails is the mast."""
     im, d = canvas()
-    d.polygon(pts((0.08, 0.64), (0.92, 0.64), (0.76, 0.86), (0.22, 0.86)), fill=255)
-    d.rectangle([p(0.475), p(0.10), p(0.525), p(0.64)], fill=255)
-    d.polygon(pts((0.56, 0.12), (0.56, 0.57), (0.88, 0.57)), fill=255)
-    d.polygon(pts((0.44, 0.22), (0.44, 0.57), (0.18, 0.57)), fill=255)
-    return im
+    d.polygon(pts((0.05, 0.67), (0.95, 0.67), (0.78, 0.89), (0.22, 0.89)), fill=255)
+    d.polygon(pts((0.545, 0.09), (0.545, 0.59), (0.90, 0.59)), fill=255)
+    d.polygon(pts((0.455, 0.23), (0.455, 0.59), (0.17, 0.59)), fill=255)
+    return soften(im)
+
+
+def oval(d, rx, ry, w, gap):
+    """An oval line round the middle of the box, open over 70 degrees at the angle gap, with round ends."""
+    steps = 720
+    for i in range(steps + 1):
+        a = math.radians(gap + 35 + i / steps * 290)
+        disc(d, 0.5 + math.cos(a) * rx, 0.5 + math.sin(a) * ry, w / 2)
 
 
 def portal():
-    """A portal: a standing ring with a swirl inside."""
+    """A portal: a standing oval, open on one side, round a full core."""
     im, d = canvas()
-    c = N / 2
-    d.ellipse([c - p(0.30), c - p(0.40), c + p(0.30), c + p(0.40)], fill=255)
-    d.ellipse([c - p(0.21), c - p(0.31), c + p(0.21), c + p(0.31)], fill=0)
-    w = int(p(0.06))
-    d.arc([c - p(0.12), c - p(0.19), c + p(0.12), c + p(0.19)], 200, 20, fill=255, width=w)
-    d.arc([c - p(0.12), c - p(0.19), c + p(0.12), c + p(0.19)], 40, 160, fill=255, width=w)
-    d.ellipse([c - p(0.035), c - p(0.035), c + p(0.035), c + p(0.035)], fill=255)
+    oval(d, 0.31, 0.385, 0.125, -45)
+    d.ellipse([p(0.5 - 0.125), p(0.5 - 0.19), p(0.5 + 0.125), p(0.5 + 0.19)], fill=255)
     return im
 
 
 def spirit():
-    """A spirit healer: an ankh."""
+    """A spirit healer: an ankh, heavy enough for the smallest mark."""
     im, d = canvas()
-    d.ellipse([p(0.32), p(0.08), p(0.68), p(0.48)], fill=255)
-    d.ellipse([p(0.41), p(0.17), p(0.59), p(0.39)], fill=0)
-    d.rounded_rectangle([p(0.44), p(0.44), p(0.56), p(0.92)], radius=p(0.02), fill=255)
-    d.rounded_rectangle([p(0.22), p(0.50), p(0.78), p(0.61)], radius=p(0.02), fill=255)
-    return im
+    d.ellipse([p(0.29), p(0.04), p(0.71), p(0.54)], fill=255)
+    d.ellipse([p(0.42), p(0.17), p(0.58), p(0.41)], fill=0)
+    box(d, 0.425, 0.48, 0.575, 0.96)
+    box(d, 0.18, 0.55, 0.82, 0.69)
+    return soften(im)
 
 
 SHAPES = {"dungeon": dungeon, "raid": raid, "both": both, "arrow": arrow, "flight": flight, "boat": boat,

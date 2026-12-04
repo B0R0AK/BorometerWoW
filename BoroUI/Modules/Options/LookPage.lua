@@ -111,5 +111,7 @@ function P.Build()
     s.row("Ecken", UI.Choice(f, { { "round", "Rund" }, { "soft", "Leicht rund" }, { "square", "Eckig" } },
         cfgGet("corners"), cfgSet("corners"), onChange))
     s.check("Rahmenlinien um Flächen", cfgGet("rings"), cfgSet("rings"), onChange)
+    s.check("Metallkörnung auf Fenstern und Karten", cfgGet("grain"), cfgSet("grain"), onChange)
+    s.note("Eine feine, gebürstete Körnung über den großen Flächen. Die Vorschau zeigt sie nicht.")
     return Head.Finish(s, f, nil)
 end

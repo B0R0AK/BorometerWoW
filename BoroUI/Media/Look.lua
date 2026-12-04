@@ -13,6 +13,7 @@ ns.Config:Register("look", {
     alpha = 1,              -- opacity of surfaces (0.4 .. 1)
     corners = "round",      -- round | soft | square
     rings = true,           -- hairline rings around surfaces
+    grain = false,          -- fine metal grain on the large surfaces
     outline = "role",       -- text outline: role (Borometer's design) | a key of Look.OUTLINE_LIST
     outlineBlizzard = false, -- the same outline on Blizzard's standard fonts
 })
@@ -161,7 +162,13 @@ function Look:FontPath(key)
     return fontPath(key) or Theme.bodyBold
 end
 
--- Bar textures: flat, Borometer's gradient, and LibSharedMedia's status bars when installed.
+-- Bar textures: flat, BoroUI's own (tools/gen-bars.py), Blizzard's, and LibSharedMedia's status
+-- bars when installed. "gradient" is the older key of "Verlauf".
+local BAR_MEDIA = "Interface\\AddOns\\BoroUI\\Media\\bar-"
+Look.OWN_BARS = { { "gradient", "Verlauf", "verlauf" }, { "glut", "Glut" }, { "glas", "Glas" }, { "stahl", "Stahl" },
+    { "streifen", "Streifen" } }
+local OWN_BARS = {}
+for _, e in ipairs(Look.OWN_BARS) do OWN_BARS[e[1]] = BAR_MEDIA .. (e[3] or e[1]) .. ".tga" end
 local BLIZZ_BARS = {
     blizzard = "Interface\\TargetingFrame\\UI-StatusBar",
     raid = "Interface\\RaidFrame\\UI-RaidFrame-HealthBar",
@@ -171,8 +178,10 @@ local BLIZZ_BARS = {
 Look.BLIZZ_BARS = BLIZZ_BARS
 
 function Look:BarChoices()
-    local out = { { "flat", "Flach" }, { "gradient", "Verlauf" }, { "blizzard", "Blizzard" }, { "raid", "Blizzard Raid" },
-        { "shield", "Blizzard Schild" }, { "absorb", "Blizzard Absorption" } }
+    local out = { { "flat", "Flach" } }
+    for _, e in ipairs(self.OWN_BARS) do out[#out + 1] = { e[1], e[2] } end
+    for _, e in ipairs({ { "blizzard", "Blizzard" }, { "raid", "Blizzard Raid" }, { "shield", "Blizzard Schild" },
+        { "absorb", "Blizzard Absorption" } }) do out[#out + 1] = e end
     local lsm = LibStub and LibStub("LibSharedMedia-3.0", true)
     if lsm and type(lsm.List) == "function" then
         for _, name in ipairs(lsm:List("statusbar") or {}) do out[#out + 1] = { name, name } end
@@ -181,7 +190,8 @@ function Look:BarChoices()
 end
 
 function Look:BarPath(key)
-    if key == "flat" or key == "gradient" or key == nil then return Theme.bar end
+    if key == "flat" or key == nil then return Theme.bar end
+    if OWN_BARS[key] then return OWN_BARS[key] end
     if BLIZZ_BARS[key] then return BLIZZ_BARS[key] end
     local lsm = LibStub and LibStub("LibSharedMedia-3.0", true)
     return lsm and lsm:Fetch("statusbar", key, true) or Theme.bar
@@ -286,6 +296,7 @@ function Look:Apply()
         alpha = math.max(0.4, math.min(1, tonumber(o.alpha) or 1)),
         corners = o.corners or "round",
         rings = o.rings ~= false,
+        grain = o.grain == true,
     }
     -- What is in use now: the settings page compares with it ("waits for /reload").
     Look.inUse = {}

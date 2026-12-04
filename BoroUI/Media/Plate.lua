@@ -8,6 +8,8 @@ Plate.__index = Plate
 
 local SUB = { shadow = -8, fill = -7, ring = -6, lit = -5 }
 local STRETCHED = Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched or 0
+-- Tiling metal grain (tools/gen-bars.py) for the look's switch "grain".
+Theme.grain = "Interface\\AddOns\\BoroUI\\Media\\plate-grain.tga"
 
 local function sliced(tex, file, margin)
     tex:SetTexture(file)
@@ -117,6 +119,18 @@ function Theme:Plate(owner, opts)
     fill:SetPoint("TOPLEFT", anchor, "TOPLEFT", inset, -inset)
     fill:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -inset, inset)
     p.fill = fill
+    -- Grain (Media/Look.lua, off by default): on windows and cards only. It shares the ring's
+    -- sublevel and stays inside the rounded corners, so the two never overlap.
+    if look and look.grain and opts.grain ~= false and (opts.radius or 0) >= self.radius.popover then
+        local g = owner:CreateTexture(nil, layer, nil, SUB.ring + base)
+        g:SetTexture(self.grain, "REPEAT", "REPEAT")
+        g:SetHorizTile(true)
+        g:SetVertTile(true)
+        local d = math.ceil(radius * 0.3) + 1
+        g:SetPoint("TOPLEFT", fill, "TOPLEFT", d, -d)
+        g:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", -d, d)
+        p.grain = g
+    end
     p:SetFill(opts.grad or opts.fill or self.color.comb, opts.alpha)
 
     if ringOpt ~= false then
@@ -153,6 +167,10 @@ function Plate:SetFill(fill, alpha)
     if k < 1 then
         local base = alpha or (type(fill[1]) == "table" and (fill[1][4] or 1)) or fill[4] or 1
         alpha = base * k
+    end
+    -- The grain is as opaque as the fill under it.
+    if self.grain then
+        self.grain:SetAlpha(alpha or (type(fill[1]) == "table" and (fill[1][4] or 1)) or fill[4] or 1)
     end
     if type(fill[1]) == "table" then
         tex:SetVertexColor(1, 1, 1, 1)
@@ -195,7 +213,7 @@ function Plate:SetRing(color, alpha)
     for _, t in ipairs(self.ring) do t:SetVertexColor(color[1], color[2], color[3], alpha or color[4] or 1) end
 end
 
-local PARTS = { "shadow", "fill", "lit" }
+local PARTS = { "shadow", "fill", "grain", "lit" }
 function Plate:SetShown(shown)
     for i = 1, #PARTS do
         local t = self[PARTS[i]]

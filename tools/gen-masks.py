@@ -6,7 +6,7 @@ Each shape gets two textures of 256x256:
                   as the pitch under the map and the card's disc (Modules/Minimap/Look.lua)
   ring<name>.tga  a hairline (about 1.25 texels) on the outer edge of the same shape: the dark
                   line around the map and the ring of the card's disc
-The 4:3 to 21:9 masks come from gen-media.py and older scripts; they are not touched here.
+The 4:3 to 21:9 masks come from gen-media.py; they are not touched here.
 Run after changing the geometry: python3 tools/gen-masks.py
 """
 import pathlib

@@ -224,7 +224,8 @@ local function paint(entry, color)
     end
     -- Fill texture on Blizzard's own fill object, so its anchors stay.
     local fill = entry.StatusBar:GetStatusBarTexture()
-    local tex = ns.Look and ns.Look:BarPath(o.barTexture) or Theme.bar
+    -- "gradient" is painted as a colour gradient below: it needs the plain texture.
+    local tex = o.barTexture ~= "gradient" and ns.Look and ns.Look:BarPath(o.barTexture) or Theme.bar
     -- Rounded ends: BoroUI's round shape as a nine-slice.
     local round = o.barRound and Theme.shape[5]
     if round then tex = round.fill end

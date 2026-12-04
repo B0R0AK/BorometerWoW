@@ -12277,6 +12277,64 @@ test("Aussehen: sample follows the chosen values, reload glows only while someth
     BorometerSettings:Hide()
 end)
 
+test("look: BoroUI's own bar textures are files that exist, in every list of bar textures; the grain lies on large plates only when switched on", function()
+    local Theme, Look, L = ns.Theme, ns.Look, ns.L
+    local function exists(path)
+        local f = io.open(root .. "/BoroUI/" .. path:match("BoroUI\\(.+)$"):gsub("\\", "/"), "rb")
+        if not f then return false end
+        local head = f:read(18)
+        f:close()
+        -- Uncompressed true colour, 32 bit.
+        return head:byte(3) == 2 and head:byte(17) == 32, head:byte(13) + head:byte(14) * 256, head:byte(15) + head:byte(16) * 256
+    end
+    local choices, at = Look:BarChoices(), {}
+    for i, c in ipairs(choices) do at[c[1]] = i end
+    assert(choices[1][1] == "flat" and Look:BarPath("flat") == Theme.bar and Look:BarPath(nil) == Theme.bar, "flat stays the white texture")
+    assert(#Look.OWN_BARS >= 5, "own textures")
+    for _, e in ipairs(Look.OWN_BARS) do
+        local path = Look:BarPath(e[1])
+        assert(path:find("BoroUI\\Media\\bar%-%l+%.tga$"), e[1] .. ": own file")
+        local ok, w, h = exists(path)
+        assert(ok and w == 256 and h == 32, e[1] .. ": 256 x 32, 32 bit")
+        assert(at[e[1]] and at[e[1]] < at.blizzard, e[1] .. ": listed before Blizzard's")
+    end
+    assert(Look:BarPath("gradient"):find("bar%-verlauf%.tga$"), "the old key shows the gradient texture")
+    assert(Look:BarPath("shield"):find("Shield%-Fill") and Look:BarPath("no such bar") == Theme.bar, "Blizzard's and unknown keys as before")
+    -- Grain: off by default, then no plate differs.
+    assert(ns.Config:Defaults("look").grain == false, "off by default")
+    local look0 = Theme.look
+    local owner = CreateFrame("Frame")
+    Theme.look = { alpha = 1, corners = "round", rings = true, grain = false }
+    assert(Theme:Plate(owner, { radius = Theme.radius.surface }).grain == nil, "switch off: no grain")
+    Theme.look = { alpha = 0.5, corners = "round", rings = true, grain = true }
+    local p = Theme:Plate(owner, { radius = Theme.radius.surface })
+    assert(p.grain and p.grain.texture == Theme.grain and exists(Theme.grain), "grain on a large plate")
+    assert(p.grain.alpha == 0.5, "as opaque as the fill")
+    p:SetFill(Theme.color.pitch, 0)
+    assert(p.grain.alpha == 0, "an invisible fill carries no grain")
+    p:SetShown(false)
+    assert(p.grain.shown == false, "hidden with the plate")
+    assert(Theme:Plate(owner, { radius = Theme.radius.control }).grain == nil, "not on controls")
+    assert(Theme:Plate(owner, { radius = Theme.radius.surface, grain = false }).grain == nil, "a plate may refuse it")
+    Theme.look = look0
+    -- The switch on the page waits for /reload like the other values.
+    local o = ns.Config:Get("look")
+    local saved = o.grain
+    Look:_Reset()
+    Look:Apply()
+    assert(Theme.look.grain == false and not ns.LookPage.Pending(), "applied: off")
+    o.grain = true
+    assert(ns.LookPage.Pending(), "the change waits for /reload")
+    Look:_Reset()
+    Look:Apply()
+    assert(Theme.look.grain == true, "on after applying")
+    o.grain = saved
+    Look:_Reset()
+    Look:Apply()
+    Look:_Reset()
+    Theme.look = look0
+end)
+
 -- The pointer leaves a button: its script and its hooks (DesignKit.Confirm calls off there).
 local function leave(b)
     if b.scripts.OnLeave then b.scripts.OnLeave(b) end

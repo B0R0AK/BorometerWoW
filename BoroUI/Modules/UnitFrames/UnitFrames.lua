@@ -141,7 +141,9 @@ local busy = false
 local function flatten(bar)
     if busy or not Skin.IsWidget(bar) then return end
     busy = true
-    bar:SetStatusBarTexture(ns.Look and ns.Look:BarPath(cfg().barTexture) or Theme.bar)
+    -- "gradient" is painted as a colour gradient below: it needs the plain texture.
+    local key = cfg().barTexture
+    bar:SetStatusBarTexture(not (key == "gradient" and style()) and ns.Look and ns.Look:BarPath(key) or Theme.bar)
     busy = false
 end
 
