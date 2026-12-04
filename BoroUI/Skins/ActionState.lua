@@ -238,8 +238,20 @@ function ST.Start()
     ns.Events:Register("ACTION_USABLE_CHANGED", owner, function(_, _, changes)
         ns.Debug.Guard("Skin:ActionState", ST.OnUsable, changes)
     end)
+    -- The game sends ACTIONBAR_SLOT_CHANGED once per slot, often dozens in one frame: one walk
+    -- over the buttons a frame later serves them all.
+    local usablePending = false
+    local function usablePass()
+        usablePending = false
+        ns.Debug.Guard("Skin:ActionState", ST.SyncUsable)
+    end
+    local function usableLater()
+        if usablePending then return end
+        usablePending = true
+        C_Timer.After(0, usablePass)
+    end
     for _, e in ipairs({ "PLAYER_REGEN_ENABLED", "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED" }) do
-        ns.Events:Register(e, owner, function() ns.Debug.Guard("Skin:ActionState", ST.SyncUsable) end)
+        ns.Events:Register(e, owner, usableLater)
     end
     ST.Sync()
     ST.SyncUsable()

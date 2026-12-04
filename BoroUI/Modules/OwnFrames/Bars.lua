@@ -212,10 +212,25 @@ OF.buffTestMode = nil
 -- Friendly frames: Blizzard rejects a spell filter on debuffs there; the player's own debuff counts.
 local FRIENDLY = { player = true, pet = true, partyself = true, party1 = true, party2 = true, party3 = true, party4 = true }
 OF.FRIENDLY_FRAMES = FRIENDLY
+-- Blizzard lets a spell filter through on a friendly unit's debuffs only for spells it marks as
+-- never secret (Blizzard_AuraContainerUtil.lua); every other debuff is then rejected.
+local function neverSecret(set)
+    local get = C_Secrets and C_Secrets.GetSpellAuraSecrecy
+    local never = Enum and Enum.SecrecyLevel and Enum.SecrecyLevel.NeverSecret
+    if type(get) ~= "function" or never == nil then return false end
+    for sid in pairs(set) do
+        local ok, level = pcall(get, sid)
+        if not ok or not plain(level) or level ~= never then return false end
+    end
+    return next(set) ~= nil
+end
+OF.NeverSecretSpells = neverSecret
+
 local function candidates(e, frameKey)
     local m = OF.buffTestMode
     if m == "all" then return nil end
-    if type(e.spell) ~= "number" or (e.kind == "debuff" and frameKey and FRIENDLY[frameKey]) then
+    if type(e.spell) ~= "number" then return { isFromPlayerOrPlayerPet = true } end
+    if e.kind == "debuff" and frameKey and FRIENDLY[frameKey] and not neverSecret(OF.SpellSet(e)) then
         return { isFromPlayerOrPlayerPet = true }
     end
     local c = { includeSpellIDs = OF.SpellSet(e) }

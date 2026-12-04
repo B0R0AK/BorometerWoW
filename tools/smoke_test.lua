@@ -24596,4 +24596,37 @@ test("minimap pins: standing still the poll rests (a full pass every REST second
     if not ok then error(err, 0) end
 end)
 
+test("buff bars: a debuff on a friendly frame is filtered by spell when Blizzard never keeps it secret", function()
+    local OF = ns.OwnFramesModule
+    local e = { kind = "debuff", spell = 6788, spells = { 6788 }, spellsOf = 6788 }
+    local oldS, oldE = C_Secrets, Enum.SecrecyLevel
+    C_Secrets, Enum.SecrecyLevel = nil, nil
+    local c = OF.BuffCandidates(e, "party1")
+    assert(c.isFromPlayerOrPlayerPet and c.includeSpellIDs == nil, "unknown: the player's own debuffs, as before")
+    Enum.SecrecyLevel = { NeverSecret = 0, Secret = 2 }
+    local level = 2
+    C_Secrets = { GetSpellAuraSecrecy = function() return level end }
+    assert(OF.BuffCandidates(e, "party1").includeSpellIDs == nil, "may be secret: as before")
+    level = 0
+    c = OF.BuffCandidates(e, "party1")
+    assert(c.includeSpellIDs and c.includeSpellIDs[6788], "never secret: only this spell")
+    level = S.secret("level")
+    assert(OF.BuffCandidates(e, "party1").includeSpellIDs == nil, "a secret answer is not compared")
+    assert(OF.BuffCandidates(e, "target").includeSpellIDs[6788], "hostile frames filter by spell anyway")
+    C_Secrets, Enum.SecrecyLevel = oldS, oldE
+end)
+
+test("action state: many slot changes in one frame walk the buttons once", function()
+    local ST = ns.ActionStateSkin
+    local real, n = ST.SyncUsable, 0
+    ST.SyncUsable = function() n = n + 1 end
+    S.runTimers()
+    n = 0
+    for slot = 1, 40 do S.fire("ACTIONBAR_SLOT_CHANGED", slot) end
+    assert(n == 0, "nothing inside the event")
+    S.runTimers()
+    ST.SyncUsable = real
+    assert(n == 1, "one pass, got " .. n)
+end)
+
 print(("OK %d tests"):format(passed))
