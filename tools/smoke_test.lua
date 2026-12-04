@@ -24962,4 +24962,49 @@ test("meter, Details design: head buttons faint, timer on, and Blizzard's layout
     assert(m.headButtons == 0.85 and m.timer == true, "the look's head values are stored")
 end)
 
+test("spec: the talent tree with the most points; a tie or no points means none (class icon)", function()
+    local Spec = ns.Spec
+    local oldS, oldT, oldClass = C_SpecializationInfo, C_Traits, UnitClass
+    local points = { 31, 20, 0 }
+    C_SpecializationInfo = { GetActiveSpecGroup = function() return 1 end,
+        GetCombatConfigIDForSpecGroup = function(g) return 700 + g end }
+    C_Traits = {
+        GetConfigInfo = function(id) return id == 701 and { treeIDs = { 1482 } } or nil end,
+        GetGroupDisplayInfoByTreeID = function() return {
+            { groupID = 11, displayName = "Arkan", icon = 101 }, { groupID = 12, displayName = "Feuer", icon = 102 },
+            { groupID = 13, displayName = "Frost", icon = 103 } } end,
+        GetGroupCurrencyInfo = function(_, ids)
+            local out = {}
+            for i, id in ipairs(ids) do out[i] = { traitNodeGroupID = id, currencyInfos = { { spent = points[i] } } } end
+            return out
+        end,
+    }
+    UnitClass = function() return "Paladin", "PALADIN" end
+    local ok, err = pcall(function()
+        Spec.Forget()
+        assert(Spec.Known() and Spec.Points() == "31/20/0", "three trees read: " .. Spec.Points())
+        assert(Spec.Get().name == "Arkan" and Spec.Icon() == 101, "most points wins")
+        assert(Spec.Role() == "healer", "first paladin tree heals")
+        assert(DMS.PlayerSpecIcon() == 101, "the meter's own row takes it")
+        points = { 5, 23, 23 }
+        assert(Spec.Icon() == 101, "kept until talents change")
+        S.fire("PLAYER_TALENT_UPDATE")
+        assert(Spec.Get() == nil and Spec.Icon() == nil and Spec.Role() == nil, "two trees lead: none")
+        assert(DMS.PlayerSpecIcon() == nil, "tie: no spec icon, the class icon stays")
+        points = { 0, 0, 0 }
+        Spec.Forget()
+        assert(Spec.Get() == nil, "no points: none")
+        points = { 0, 40, 11 }
+        Spec.Forget()
+        assert(Spec.Get().name == "Feuer" and Spec.Role() == "tank", "second tree leads")
+        -- A refused call must not break the caller.
+        C_Traits.GetConfigInfo = function() error("refused") end
+        Spec.Forget()
+        assert(Spec.Known() == false and Spec.Get() == nil, "an error reads as unknown")
+    end)
+    C_SpecializationInfo, C_Traits, UnitClass = oldS, oldT, oldClass
+    Spec.Forget()
+    if not ok then error(err, 0) end
+end)
+
 print(("OK %d tests"):format(passed))

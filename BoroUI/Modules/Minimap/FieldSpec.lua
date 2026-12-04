@@ -68,14 +68,27 @@ end
 
 F.Register({
     key = "spec", label = "Spezialisierung",
-    events = { "ACTIVE_PLAYER_SPECIALIZATION_CHANGED", "PLAYER_LOOT_SPEC_UPDATED", "PLAYER_ENTERING_WORLD" },
-    available = function() return S ~= nil and S.GetSpecialization ~= nil and S.GetSpecializationInfo ~= nil end,
+    events = { "ACTIVE_PLAYER_SPECIALIZATION_CHANGED", "PLAYER_LOOT_SPEC_UPDATED", "PLAYER_ENTERING_WORLD",
+        "TRAIT_CONFIG_UPDATED", "PLAYER_TALENT_UPDATE" },
+    available = function()
+        return ns.Spec.Known() or (S ~= nil and S.GetSpecialization ~= nil and S.GetSpecializationInfo ~= nil)
+    end,
     text = function()
+        -- Forever: the leading talent tree; with a tie only the class.
+        if ns.Spec.Known() then
+            ns.Spec.Forget()  -- the field's events arrive before or after Spec's own; read fresh
+            local tree = ns.Spec.Get()
+            return tree and tree.name or (UnitClass("player"))
+        end
         local mine, loot = current()
         if not mine then return nil end
         return loot and ("%s (%s)"):format(mine.name, loot.name) or mine.name
     end,
     tip = function(_, add)
+        if ns.Spec.Known() then
+            for _, tree in ipairs(ns.Spec.Trees()) do add(tree.name, tostring(tree.points)) end
+            return
+        end
         local mine, loot = current()
         if not mine then return end
         add(L("Aktiv"), mine.name)
@@ -83,6 +96,7 @@ F.Register({
     end,
     hint = "Klick: Spezialisierung oder Beute-Spezialisierung wechseln (nicht im Kampf)",
     click = function(def)
+        if ns.Spec.Known() then return end  -- Forever has no spec to switch to
         local b = F.buttons[def.key]
         if b then menu(def, b) end
     end,

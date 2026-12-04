@@ -32,6 +32,7 @@ Core\MoverGroups.lua
 Core\Holder.lua
 Core\EditBoxes.lua
 Core\Skin.lua
+Core\Spec.lua
 Core\Slash.lua
 
 Media\Theme.lua

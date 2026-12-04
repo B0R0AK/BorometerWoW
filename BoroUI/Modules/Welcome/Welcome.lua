@@ -326,6 +326,8 @@ end
 
 -- The role of the character's current specialisation, if the client knows one.
 function W.SuggestedRole()
+    -- Forever: the role of the talent tree with the most points.
+    if ns.Spec.Known() and ns.Spec.Role() then return ns.Spec.Role() end
     local role
     if type(GetSpecialization) == "function" and type(GetSpecializationRole) == "function" then
         local ok, i = pcall(GetSpecialization)

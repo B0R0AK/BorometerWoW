@@ -63,6 +63,8 @@ end
 
 -- The player's own spec icon.
 local function playerSpecIcon()
+    -- Forever: the talent tree with the most points; a tie gives nil and the class icon stays.
+    if ns.Spec.Known() then return ns.Spec.Icon() end
     if type(GetSpecialization) ~= "function" or type(GetSpecializationInfo) ~= "function" then return nil end
     local ok, i = pcall(GetSpecialization)
     if not ok or type(i) ~= "number" or i < 1 then return nil end
