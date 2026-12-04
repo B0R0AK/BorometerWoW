@@ -9,6 +9,10 @@ Design: Borometers `DESIGN.md` („Glühendes Metall“, Repo `B0R0AK/Borometer-
 - `docs/WORKFLOW.md` wer baut was, mit welchem Modell
 - `docs/RECHERCHE.md` geprüfter API-Stand und offene Punkte, die im Spiel getestet werden müssen
 - Skills: `wow-midnight-api`, `wow-performance`, `borometer-conventions`
+- Nachschlagen (vom Eigentümer genannt, 04.12.2026): `https://www.better-addons.com/` (Leitfaden für 12.x: Secret Values, Taint, Muster, Fallstricke), `https://wowlua.dev/api` (API-Suche für den Forever-Client `camelot`), Blizzards Forever-Quelltext `Gethe/wow-ui-source`, Branch `forever` (liegt in `.refs/wow-ui-forever`). Nur nachlesen, keinen Code übernehmen.
+
+## Stil
+Code so einfach wie möglich (Eigentümer, 04.12.2026): die kürzeste Lösung, die die harten Regeln hält; keine Abstraktion auf Vorrat. Kurze Kommentare, die erklären, warum etwas so ist (der Eigentümer lernt daran mit).
 
 ## Befehle
 - `bash tools/check.sh` Syntax, TOC-Abgleich, Headless-Smoke-Test (Lua 5.1, simulierte Secret Values). Vor jedem PR. Exit-Code prüfen.
