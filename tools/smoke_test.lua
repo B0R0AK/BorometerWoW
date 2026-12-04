@@ -24711,7 +24711,19 @@ test("minimap pins: the map's children are read into a list only when their numb
         local d = pin(5000)
         function Minimap:GetChildren() return a, b, d end
         for _ = 1, Pins.KIDS_KEEP do Pins.Filter() end
-        assert(d.alpha == 0 or d.shown == false, "an exchanged child is seen after the list expires")
+        assert(d.alpha == 0 or d.shown == false, "an exchanged child is seen after the list expires")        -- A large child (a container of pins): its children are a kept list too.
+        local box = S.newWidget()
+        box:SetSize(330, 330)
+        box.shown = true
+        local e, g = pin(5000), pin(5000)
+        function box:GetChildren() return e end
+        function Minimap:GetChildren() return box end
+        Pins._ForgetKids()
+        Pins.Filter()
+        assert(e.alpha == 0 or e.shown == false, "pin inside a container hidden")
+        function box:GetChildren() return e, g end
+        Pins.Filter()
+        assert(g.alpha == 0 or g.shown == false, "a new pin in the container is seen in the next pass")
     end)
     Minimap.GetChildren = oldKids
     Pins._ForgetKids()

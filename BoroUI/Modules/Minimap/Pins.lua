@@ -101,9 +101,24 @@ local function idle(f)
     return not f:IsShown() and not pinOff[f] and not pinHidden[f]
 end
 
-local function addSmall(out, ...)
-    for i = 1, select("#", ...) do
-        local sub = (select(i, ...))
+-- The children of a large child, kept as a list like the map's own (select(i, ...) in a loop
+-- costs the square of their number).
+local subKids = setmetatable({}, { __mode = "k" })
+local function readSub(parent, ...)
+    local n = select("#", ...)
+    local t = subKids[parent]
+    if not t or t.n ~= n or t.age >= Pins.KIDS_KEEP then
+        t = { ... }
+        t.n, t.age = n, 0
+        subKids[parent] = t
+    end
+    t.age = t.age + 1
+    return t
+end
+local function addSmall(out, parent)
+    local t = readSub(parent, parent:GetChildren())
+    for i = 1, t.n do
+        local sub = t[i]
         if not idle(sub) and small(sub) then out[sub] = true end
     end
 end
@@ -118,7 +133,7 @@ local function addCandidate(child, out)
     if small(child) then
         out[child] = true
     else
-        addSmall(out, child:GetChildren())
+        addSmall(out, child)
     end
 end
 
@@ -160,7 +175,7 @@ local function pinCandidates(out)
     for pin in pairs(pinHidden) do out[pin] = true end
     return out
 end
-function Pins._ForgetKids() kidsN = -1 end  -- tests
+function Pins._ForgetKids() kidsN = -1 wipe(subKids) end  -- tests
 
 -- A pin and its textures go to alpha 0 (an alpha animation overrides the frame's alpha);
 -- the old texture alphas come back with the pin.
