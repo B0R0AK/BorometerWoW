@@ -406,10 +406,13 @@ function M:OnEnable()
         recheck()
     end
     M._CastCheck = castCheck  -- tests
-    local watch = {}
-    local function onCast(_, _, unit) if unit == "player" then C_Timer.After(0, castCheck) end end
-    ns.Events:Register("UNIT_SPELLCAST_START", watch, onCast)
-    ns.Events:Register("UNIT_SPELLCAST_CHANNEL_START", watch, onCast)
+    -- A frame of its own, asked for the player only: registered for every unit these events
+    -- would fire for each cast of anyone nearby.
+    local watch = CreateFrame("Frame")
+    watch:RegisterUnitEvent("UNIT_SPELLCAST_START", "player")
+    watch:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "player")
+    watch:SetScript("OnEvent", function() C_Timer.After(0, castCheck) end)
+    M._castWatch = watch  -- tests
     ns.Events:Register("INSTANCE_ENCOUNTER_ENGAGE_UNIT", self, function()
         for i = 1, 5 do refresh("boss" .. i) end
     end)

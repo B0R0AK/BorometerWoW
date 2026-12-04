@@ -1620,7 +1620,7 @@ end)
 test("windows: template-less window strips own art, world map gets no fill", function()
     local cal = CreateFrame("Frame", "CalendarFrame")
     local stripped = false
-    function cal:GetNumRegions() stripped = true; return 0 end
+    function cal:GetRegions() stripped = true end  -- the regions are read in one call
     local day = CreateFrame("Button", "CalendarDayButton1")
     local hl = w()
     function day:GetHighlightTexture() return hl end
@@ -24907,6 +24907,15 @@ test("alerts: dressed after Blizzard's set-up, again on every show; plate once, 
     assert(AL.Plate(l) and l.Background.alpha == 0, "loot alert")
     assert(l.ItemName.font[1] == ns.Theme.bodyBold and l.ItemName.tc[1] == 0.1, "quality colour stays")
     AchievementAlertSystem, LootAlertSystem = nil, nil
+end)
+
+test("cast bar: the check for Blizzard's bar listens to the player's casts only", function()
+    local watch = ns:GetModule("CastBar")._castWatch
+    assert(watch, "its own frame")
+    for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START" }) do
+        local units = watch.unitEvents[e]
+        assert(units and #units == 1 and units[1] == "player", e .. " for the player only")
+    end
 end)
 
 print(("OK %d tests"):format(passed))

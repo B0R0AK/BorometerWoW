@@ -54,17 +54,18 @@ end
 
 -- Per fill: InkGold again (Blizzard resets the ink); controls are styled once per row.
 local rowControls = setmetatable({}, { __mode = "k" })
+local kids = {}
 local function refreshRow(row, settings)
     Skin.InkGold(row)
-    local n = row:GetNumChildren()
+    -- One call for all children: select(i, row:GetChildren()) in a loop asks for the whole list every time.
+    local n = Skin.Collect(kids, row:GetChildren())
     for i = 1, n do
-        local child = select(i, row:GetChildren())
-        if isWidget(child) then Skin.InkGold(child) end
+        if isWidget(kids[i]) then Skin.InkGold(kids[i]) end
     end
     if rowControls[row] then return end
     rowControls[row] = true
     for i = 1, n do
-        local child = select(i, row:GetChildren())
+        local child = kids[i]
         if isWidget(child) and child:IsObjectType("CheckButton") and Skin.CheckButton then
             local w, h = child:GetSize()
             if w and h and w <= 36 and h <= 36 then Skin.CheckButton(child) end
@@ -111,10 +112,12 @@ local function isBlizzardGold(r, g, b)
     return r and r > 0.95 and g > 0.74 and g < 0.9 and b < 0.15
 end
 
+local inkRegions = {}
 function Skin.InkGold(frame)
     if not isWidget(frame) or type(frame.GetRegions) ~= "function" then return end
-    for i = 1, frame:GetNumRegions() do
-        local r = select(i, frame:GetRegions())
+    local n = Skin.Collect(inkRegions, frame:GetRegions())
+    for i = 1, n do
+        local r = inkRegions[i]
         if isWidget(r) and type(r.IsObjectType) == "function" and r:IsObjectType("FontString") then
             local cr, cg, cb = r:GetTextColor()
             -- Colours can be secret (a window added with /bm skin add): never compare those.
