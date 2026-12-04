@@ -1,0 +1,9 @@
+## Interface: 120105, 16001
+## Title: BoroMedia
+## Notes: Leistentexturen im Borometer-Design für Plater, Platynator, Details und alle Addons mit LibSharedMedia.
+## Author: B0R0AK
+## Version: 0.2.0
+## OptionalDeps: LibSharedMedia-3.0, SharedMedia, Plater, Platynator
+## X-Website: https://github.com/B0R0AK/BorometerWoW
+
+Media.lua
