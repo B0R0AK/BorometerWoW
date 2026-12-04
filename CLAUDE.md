@@ -12,7 +12,7 @@ Design: Borometers `DESIGN.md` („Glühendes Metall“, Repo `B0R0AK/Borometer-
 - Nachschlagen (vom Eigentümer genannt, 04.12.2026): `https://www.better-addons.com/` (Leitfaden für 12.x: Secret Values, Taint, Muster, Fallstricke), `https://wowlua.dev/api` (API-Suche für den Forever-Client `camelot`), Blizzards Forever-Quelltext `Gethe/wow-ui-source`, Branch `forever` (liegt in `.refs/wow-ui-forever`). Nur nachlesen, keinen Code übernehmen.
 
 ## Stil
-Code so einfach wie möglich (Eigentümer, 04.12.2026): die kürzeste Lösung, die die harten Regeln hält; keine Abstraktion auf Vorrat. Kurze Kommentare, die erklären, warum etwas so ist (der Eigentümer lernt daran mit).
+Code so einfach wie möglich (Eigentümer, 04.12.2026): die kürzeste Lösung, die die harten Regeln hält; keine Abstraktion auf Vorrat. Kommentare auf Englisch, kurz, und so geschrieben, dass ein Neuling sie versteht und weitererklären kann (Eigentümer, 04.12.2026; er lernt daran mit): in einfachen Worten sagen, was die Stelle tut und warum sie so ist. Fachwörter von WoW (taint, secret value, hook, combat lockdown) beim ersten Auftreten in der Datei in einem Halbsatz erklären. Keine Abkürzungen und keine Verweise, die nur kennt, wer den Verlauf gelesen hat.
 
 ## Befehle
 - `bash tools/check.sh` Syntax, TOC-Abgleich, Headless-Smoke-Test (Lua 5.1, simulierte Secret Values). Vor jedem PR. Exit-Code prüfen.
