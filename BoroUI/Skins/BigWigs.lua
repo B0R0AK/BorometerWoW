@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- BigWigs: a bar style "BoroUI" through BigWigs' public interface (BigWigsAPI:RegisterBarStyle).
+-- BigWigs: its options window in BoroUI's look, and a bar style "BoroUI" through BigWigs' public interface (BigWigsAPI:RegisterBarStyle).
 -- Only data: BigWigs itself writes the values into its settings when the player picks the style
 -- (Options > Bars > Style), and every value stays adjustable there. BoroUI touches no frame of
 -- BigWigs and none of its saved settings.
@@ -9,7 +9,7 @@ local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
 
-local BW = {}
+local BW = ns.Perf.Tag({}, "Skins")
 ns.BigWigsSkin = BW
 BW.KEY = "BoroUI"
 BW.FONT, BW.BAR = "BoroUI Text", "Borometer Glanz"
@@ -58,7 +58,64 @@ local function media()
     lsm:Register("font", "BoroUI Anton", Theme.display)
 end
 
+-- The options window --------------------------------------------------------------------------
+-- An AceGUI window BigWigs keeps to itself; it announces opening and closing with its messages
+-- BigWigs_OpenGUI and BigWigs_CloseGUI. While open, AceWidgets dresses its widgets (and takes
+-- everything back on close: AceGUI hands the widgets to other addons afterwards).
+local A = ns.AceWidgets
+local isWidget = Skin.IsWidget
+local state = {}
+BW.TICK = 0.25
+
+-- BigWigs' window among the frames of UIParent: an AceGUI "Frame" that carries BigWigs' tab group.
+local function find(...)
+    for i = 1, select("#", ...) do
+        local f = (select(i, ...))
+        local w = isWidget(f) and f.obj
+        if type(w) == "table" and w.type == "Frame" and w.frame == f and type(w.tabs) == "table"
+            and w.tabs.type == "TabGroup" and f:IsShown() then
+            return w
+        end
+    end
+end
+BW._Find = find  -- tests
+
+function BW.Paint()
+    if state.win then A.Paint(state.win) end
+end
+
+local function close()
+    if state.task then ns.Scheduler:Cancel(state.task) state.task = nil end
+    ns.Events:UnregisterAll(BW)
+    if state.win then A.Strip(state.win) end
+    state.win = nil
+end
+
+local function paint() ns.Debug.Guard("Skin:BigWigs", BW.Paint) end
+local function open()
+    close()
+    local root = find(UIParent:GetChildren())
+    if not root then return end
+    state.win = A.Window(root, "BigWigs")
+    paint()
+    -- AceGUI builds a page inside the click that chose it, and scrolls lazily.
+    state.task = ns.Scheduler:Every(BW.TICK, paint, BW)
+    ns.Events:Register("GLOBAL_MOUSE_UP", BW, paint)
+end
+function BW.OnOpen() ns.Debug.Guard("Skin:BigWigs", open) end
+function BW.OnClose() ns.Debug.Guard("Skin:BigWigs", close) end
+function BW.State() return state end  -- tests
+
+local function watchOptions()
+    local loader = rawget(_G, "BigWigsLoader")
+    if type(loader) ~= "table" or type(loader.RegisterMessage) ~= "function" then return end
+    -- BigWigs' own way for other addons to listen (called with a table of ours as owner).
+    loader.RegisterMessage(BW, "BigWigs_OpenGUI", BW.OnOpen)
+    loader.RegisterMessage(BW, "BigWigs_CloseGUI", BW.OnClose)
+end
+
 Skin:Register("BigWigs", "BigWigs", function()
+    ns.Debug.Guard("Skin:BigWigs", watchOptions)
     local api = rawget(_G, "BigWigsAPI")
     if type(api) ~= "table" or type(api.RegisterBarStyle) ~= "function" then
         ns.Debug.Print(L("BigWigs: Schnittstelle für Leistenstile fehlt, Stil übersprungen."))

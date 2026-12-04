@@ -71,7 +71,6 @@ Skins\Calendar.lua
 Skins\Communities.lua
 Skins\LeatrixMaps.lua
 Skins\BugSack.lua
-Skins\BigWigs.lua
 Skins\Details.lua
 Skins\DetailsOptions.lua
 Skins\DetailsProfileData.lua
@@ -135,6 +134,7 @@ Skins\SwingTimer.lua
 Skins\BetterTimeline.lua
 Skins\QuestieOptions.lua
 Skins\AceWidgets.lua
+Skins\BigWigs.lua
 Skins\QuestieJourney.lua
 
 Modules\Options\Widgets.lua

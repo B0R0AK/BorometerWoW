@@ -817,6 +817,43 @@ test("bigwigs: registers a bar style with values BigWigs accepts, once", functio
     BigWigsAPI = nil
 end)
 
+test("bigwigs: the options window is dressed while open and bare again when it closes", function()
+    local BW, A = ns.BigWigsSkin, ns.AceWidgets
+    local msgs = {}
+    BigWigsLoader = { RegisterMessage = function(owner, msg, fn) assert(owner == BW, "own table as owner") msgs[msg] = fn end }
+    BigWigsAPI = { RegisterBarStyle = function() end, GetBarStyle = function() return true end }
+    ns.Skin._byName("BigWigs").fn()
+    assert(msgs.BigWigs_OpenGUI and msgs.BigWigs_CloseGUI, "listens to BigWigs' own messages")
+    -- An AceGUI window as BigWigs builds it: root.tabs is its tab group.
+    local frame = CreateFrame("Frame")
+    frame:Show()
+    local check = { type = "CheckBox", frame = CreateFrame("Frame"), text = frame:CreateFontString() }
+    check.text:SetFont("x.ttf", 12, "")
+    check.text:SetTextColor(1, 0.82, 0)
+    local tabs = { type = "TabGroup", frame = CreateFrame("Frame"), children = { check } }
+    local root = { type = "Frame", frame = frame, tabs = tabs, children = { tabs } }
+    frame.obj = root
+    local other = CreateFrame("Frame")
+    other:Show()
+    other.obj = { type = "Frame", frame = other }
+    assert(BW._Find(other, frame) == root, "found by its tab group, not any AceGUI window")
+    local oldKids = UIParent.GetChildren
+    function UIParent:GetChildren() return other, frame end
+    local ok, err = pcall(function()
+        msgs.BigWigs_OpenGUI()
+        assert(BW.State().win and BW.State().win.root == root and BW.State().task, "window adopted, repaint running")
+        assert(A.IsDressed(root) and A.IsDressed(check), "window and check box dressed")
+        assert(check.text.font[1] == ns.Theme.body, "check box text in BoroUI's face")
+        msgs.BigWigs_CloseGUI()
+        assert(not BW.State().win and not BW.State().task, "nothing kept after closing")
+        assert(not A.IsDressed(root) and not A.IsDressed(check), "widgets bare again (AceGUI reuses them)")
+        assert(check.text.font[1] == "x.ttf", "the old font is back")
+    end)
+    UIParent.GetChildren = oldKids
+    BigWigsLoader, BigWigsAPI = nil, nil
+    if not ok then error(err, 0) end
+end)
+
 test("bugsack: the skin replaces no script of BugSack", function()
     local src = io.open("BoroUI/Skins/BugSack.lua") or io.open("../BoroUI/Skins/BugSack.lua")
     if src then

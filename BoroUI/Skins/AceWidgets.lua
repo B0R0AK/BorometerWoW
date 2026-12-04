@@ -245,6 +245,31 @@ function types.Dropdown(w, rec)
     text(rec, w.label, "body", nil, C.inkSoft)
 end
 
+-- Texts only: the box and the track keep AceGUI's own art.
+function types.CheckBox(w, rec)
+    text(rec, w.text, "body", nil, C.text)
+    text(rec, w.desc, "body", nil, C.dim)
+end
+
+function types.Slider(w, rec)
+    text(rec, w.label, "body", nil, C.inkSoft)
+    text(rec, w.lowtext, "body", nil, C.dim)
+    text(rec, w.hightext, "body", nil, C.dim)
+    local e = w.editbox
+    if usable(e) then
+        backdrop(rec, e)
+        plate(rec, e, "field", { radius = R.control, fill = C.wellDeep, ring = C.hairStrong, keepRing = true })
+    end
+end
+
+-- A group chosen by a dropdown above it (the dropdown is a widget of its own, not a child).
+function types.DropdownGroup(w, rec)
+    well(rec, w.border)
+    text(rec, w.titletext, "bodyBold", nil, C.text)
+    local dd = w.dropdown
+    if type(dd) == "table" then text(rec, dd.label, "body", nil, C.inkSoft) end
+end
+
 -- What AceGUI sets again by itself, on every paint.
 local updates = {}
 
