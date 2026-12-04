@@ -449,6 +449,7 @@ ns.StartProfile.data = {
             ForeverDungeonJournal = true,
             ForeverWisp = true,
             FriendsFrame = true,
+            FriendsList = true,
             GameMenuFrame = true,
             GossipFrame = true,
             GuildRegistrarFrame = true,

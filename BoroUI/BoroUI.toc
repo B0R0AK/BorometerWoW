@@ -44,6 +44,7 @@ Skins\Lists.lua
 Skins\Window.lua
 Skins\Look.lua
 Skins\Windows.lua
+Skins\Friends.lua
 Skins\GameMenu.lua
 Skins\Tooltips.lua
 Skins\TooltipPlace.lua

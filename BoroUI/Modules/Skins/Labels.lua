@@ -60,8 +60,10 @@ ns.SkinLabels = {
         ProfessionsBookFrame = { "Berufsbuch (Retail)", "Sammlung & Inhalte", "Übersicht der erlernten Berufe" },
         CalendarFrame = { "Kalender", "Sammlung & Inhalte", "Das Kalenderfenster" },
 
-        FriendsFrame = { "Freunde (alt)", "Gruppe & Gilde", "Freundesliste älterer Clients" },
-        SocialUIFrame = { "Freunde", "Gruppe & Gilde", "Freundesliste und Wer-Liste" },
+        FriendsFrame = { "Freunde", "Gruppe & Gilde", "Das Fenster der Freundesliste (Forever)" },
+        FriendsList = { "Freundesliste: Zeilen", "Gruppe & Gilde",
+            "Zeilen ohne farbige Streifen, Namen in Klassenfarbe, Offline gedämpft" },
+        SocialUIFrame = { "Freunde (Retail)", "Gruppe & Gilde", "Retails neues Freundesfenster" },
         PVEFrame = { "Gruppensuche", "Gruppe & Gilde", "Dungeonbrowser und vorgefertigte Gruppen" },
         LFGParentFrame = { "Gruppensuche (Forever)", "Gruppe & Gilde", "Gruppensuche in WoW Forever" },
         RaidParentFrame = { "Schlachtzug", "Gruppe & Gilde", "Das Schlachtzugsfenster" },

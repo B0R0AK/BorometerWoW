@@ -24918,4 +24918,31 @@ test("cast bar: the check for Blizzard's bar listens to the player's casts only"
     end
 end)
 
+test("friends list: flat rows, online names in class colour, offline dim; a secret class is never a table key", function()
+    local FL, C = ns.FriendsSkin, ns.Theme.color
+    assert(ns.Skin._byName("FriendsList").addon == "Blizzard_FriendsFrame", "waits for Blizzard's friends frame")
+    local oldF, oldB = C_FriendList, C_BattleNet
+    FRIENDS_BUTTON_TYPE_WOW, FRIENDS_BUTTON_TYPE_BNET = 3, 2
+    LOCALIZED_CLASS_NAMES_MALE = { MAGE = "Magier" }
+    RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 } }
+    local rowsOf = { { connected = true, className = "Magier" }, { connected = false, className = "Magier" },
+        { connected = true, className = S.secret("Magier") } }
+    C_FriendList = { GetFriendInfoByIndex = function(i) return rowsOf[i] end }
+    local function row(id)
+        local b = CreateFrame("Button")
+        b.buttonType, b.id = 3, id
+        b.background, b.name, b.info = w(), b:CreateFontString(), b:CreateFontString()
+        b.name:SetTextColor(0.51, 0.77, 1)  -- what Blizzard set
+        FL.Row(b)
+        return b
+    end
+    local on, off, hidden = row(1), row(2), row(3)
+    assert(on.background.alpha == 0 and on.name.font[1] == ns.Theme.bodyBold, "stripe off, BoroUI's face")
+    assert(on.name.tc[1] == 0.25 and on.name.tc[3] == 0.92, "online: class colour")
+    assert(off.name.tc[1] == C.dim[1], "offline: dim")
+    assert(hidden.name.tc[1] == C.text[1], "secret class: plain text ink")
+    C_FriendList, C_BattleNet = oldF, oldB
+    FRIENDS_BUTTON_TYPE_WOW, FRIENDS_BUTTON_TYPE_BNET, LOCALIZED_CLASS_NAMES_MALE = nil, nil, nil
+end)
+
 print(("OK %d tests"):format(passed))

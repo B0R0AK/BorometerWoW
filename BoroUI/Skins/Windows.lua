@@ -7,8 +7,9 @@ local UIPANELS = "Blizzard_UIPanels_Game"
 
 -- { frame name, owner addon, options for Skin.Window }
 local WINDOWS = {
+    -- Forever shows friends in FriendsFrame; its rows are dressed in Skins/Friends.lua.
     { "FriendsFrame", "Blizzard_FriendsFrame" },
-    -- Forever shows friends in SocialUIFrame (Blizzard_SocialUI, tabs on the right side).
+    -- Retail's newer friends window (Blizzard_SocialUI does not load on Forever).
     { "SocialUIFrame", "Blizzard_SocialUI", { hide = { "TopFade", "BottomFade" } } },
     { "PVEFrame", "Blizzard_GroupFinder" },
     { "LFGParentFrame", "Blizzard_GroupFinder_VanillaStyle" },
