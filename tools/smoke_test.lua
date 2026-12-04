@@ -24894,6 +24894,7 @@ test("alerts: dressed after Blizzard's set-up, again on every show; plate once, 
     f.Shield.Points = f.Shield:CreateFontString()
     AchievementAlertSystem.setUpFunction(f)
     local plate = AL.Plate(f)
+    assert(plate.shadow == nil, "flat card: no shadow")
     assert(calls == 1 and plate, "Blizzard's set-up runs, then the plate")
     assert(f.Background.alpha == 0 and f.Icon.Overlay.alpha == 0, "old art off")
     assert(f.glow.vcolor and f.glow.vcolor[4] == 0, "glow muted against the animation")

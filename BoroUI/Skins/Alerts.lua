@@ -39,8 +39,9 @@ local function card(f, left, top, right, bottom)
     local box = CreateFrame("Frame", nil, f)
     box:SetPoint("TOPLEFT", f, "TOPLEFT", left, -top)
     box:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -right, bottom)
-    p = Theme:Plate(f, { anchor = box, radius = R.popover, grad = Theme.grad.surfTip, alpha = 1, ring = C.hairStrong,
-        lit = true, keepRing = true, shadow = true })
+    -- Flat: a dark card with a fine ring, no shadow and no light edge.
+    p = Theme:Plate(f, { anchor = box, radius = R.popover, grad = Theme.grad.lift1, alpha = 1, ring = C.hair,
+        keepRing = true })
     plates[f] = p
     return p
 end
@@ -131,7 +132,7 @@ function DRESS.money(f)
     end
     icon(f, f.Icon)
     face(f.Label, Theme.body, C.dim)
-    face(f.Amount, Theme.bodyBold, C.text)
+    face(f.Amount, Theme.display, C.gold)  -- a number: gold
 end
 
 local keep = {}
