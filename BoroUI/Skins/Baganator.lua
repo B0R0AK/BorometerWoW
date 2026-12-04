@@ -175,13 +175,25 @@ local function inset(f)
     Theme:Plate(f, { radius = R.nest, fill = C.well, ring = C.hair })
 end
 
+-- Baganator reports the MinimalSliderWithSteppers frame: the slider itself is its child, with the
+-- arrow buttons Back and Forward beside it.
+local function slider(s)
+    if not once(s) then return end
+    if usable(s.Slider) then
+        Skin.Slider(s.Slider)
+        Skin.Steppers(s.Back, s.Forward)
+    else
+        Skin.Slider(s)
+    end
+end
+
 local HANDLERS = {
     ButtonFrame = window, Dialog = dialog, ItemButton = itemButton, Button = button, IconButton = iconButton,
     SearchBox = editBox, EditBox = editBox, TabButton = tab, TopTabButton = tab, SideTabButton = sideTab,
     TrimScrollBar = function(bar) Parts.ScrollBar(bar) end, InsetFrame = inset,
     CategoryLabel = categoryLabel, CategorySectionHeader = sectionHeader, Divider = divider,
     Dropdown = function(dd) Parts.Dropdown(dd) end, DropDownWithPopout = function(dd) Parts.Dropdown(dd) end,
-    CheckBox = checkBox, Slider = function(s) if once(s) then Skin.Slider(s) end end,
+    CheckBox = checkBox, Slider = slider,
     CornerWidget = cornerWidget,
 }
 -- Regions only: safe at any time. Everything else waits for the end of combat.
