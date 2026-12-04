@@ -143,24 +143,53 @@ end
 local kids, kidsN, kidsAge = {}, -1, 0
 local viaMap = setmetatable({}, { __mode = "k" })  -- pins reached as children of the map
 Pins.KIDS_KEEP = 20
+-- True when the list was read anew.
 local function readKids(...)
     local n = select("#", ...)
     kidsAge = kidsAge + 1
-    if n == kidsN and kidsAge < Pins.KIDS_KEEP then return end
+    if n == kidsN and kidsAge < Pins.KIDS_KEEP then return false end
     kids, kidsN, kidsAge = { ... }, n, 0
     wipe(viaMap)
     for i = 1, n do viaMap[kids[i]] = true end
+    return true
 end
 
-local function addAll(out)
-    for i = 1, kidsN do addCandidate(kids[i], out) end
+-- Between two readings of the list only children that show (or that BoroUI hid) are looked at:
+-- a quest addon keeps hundreds of unused pins on the map, and asking each one "shown?" twice a
+-- second was nearly all of a pass. A pooled pin that is shown reports itself through the hooks.
+local live = setmetatable({}, { __mode = "k" })
+local watched = setmetatable({}, { __mode = "k" })
+local function wake(self) live[self] = true end
+local function wakeIf(self, on) if on then live[self] = true end end
+local function watch(child)
+    if watched[child] then return end
+    watched[child] = true
+    if type(child.Show) == "function" then hooksecurefunc(child, "Show", wake) end
+    if type(child.SetShown) == "function" then hooksecurefunc(child, "SetShown", wakeIf) end
 end
+
+local function addAll(out, full)
+    if full then
+        wipe(live)
+        for i = 1, kidsN do
+            local c = kids[i]
+            if foreignFrame(c) then
+                watch(c)
+                if not idle(c) then live[c] = true end
+            end
+        end
+    end
+    for c in pairs(live) do
+        if idle(c) then live[c] = nil else addCandidate(c, out) end
+    end
+end
+function Pins._Live() local n = 0 for _ in pairs(live) do n = n + 1 end return n end  -- report, tests
 
 local function pinCandidates(out)
     readMap()
-    readKids(Minimap:GetChildren())
+    local full = readKids(Minimap:GetChildren())
     -- One guard for the whole walk; only if a frame throws, each child gets its own.
-    if not pcall(addAll, out) then
+    if not pcall(addAll, out, full) then
         for i = 1, kidsN do pcall(addCandidate, kids[i], out) end
     end
     local hbd = LibStub and LibStub("HereBeDragons-Pins-2.0", true)
@@ -514,7 +543,7 @@ function Pins.Report()
     P(L("  %d Kandidaten"):format(n))
     local hbdN = 0
     if hbd and type(hbd.minimapPins) == "table" then for _ in pairs(hbd.minimapPins) do hbdN = hbdN + 1 end end
-    P(L("  Kinder der Karte %d, HereBeDragons-Pins %d"):format(select("#", Minimap:GetChildren()), hbdN))
+    P(L("  Kinder der Karte %d (davon im Blick %d), HereBeDragons-Pins %d"):format(select("#", Minimap:GetChildren()), Pins._Live(), hbdN))
     P(L("  Letzter Durchlauf: %.2f ms (Sammeln %.2f ms, %d geprüft); %d Durchläufe in %d Takten"):format(
         Pins.lastCost or 0, Pins.lastCollect or 0, Pins.lastCount or 0, Pins.passes or 0, Pins.ticks or 0))
     if pinErrors > 0 then P(L("  %d Fehler, zuletzt: %s"):format(pinErrors, tostring(lastPinError))) end

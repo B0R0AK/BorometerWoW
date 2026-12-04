@@ -24724,6 +24724,29 @@ test("minimap pins: the map's children are read into a list only when their numb
         function box:GetChildren() return e, g end
         Pins.Filter()
         assert(g.alpha == 0 or g.shown == false, "a new pin in the container is seen in the next pass")
+        -- Pooled pins: hidden ones are not looked at between two readings of the list; one that
+        -- its addon shows reports itself and is served in the next pass.
+        local pool = {}
+        for i = 1, 30 do
+            pool[i] = pin(5000)
+            pool[i].shown = false
+        end
+        function Minimap:GetChildren() return unpack(pool) end
+        Pins._ForgetKids()
+        Pins.Filter()
+        assert(Pins._Live() == 0, "no hidden pin watched, got " .. Pins._Live())
+        local asked = 0
+        for i = 2, 30 do
+            local real = pool[i].IsShown
+            pool[i].IsShown = function(self) asked = asked + 1 return real(self) end
+        end
+        pool[1]:Show()
+        Pins.Filter()
+        assert(pool[1].alpha == 0 or pool[1].shown == false, "the shown pin outside the band is hidden")
+        assert(asked == 0, "the other pooled pins were not asked, got " .. asked)
+        pool[2]:SetShown(true)
+        Pins.Filter()
+        assert(pool[2].alpha == 0 or pool[2].shown == false, "SetShown(true) counts too")
     end)
     Minimap.GetChildren = oldKids
     Pins._ForgetKids()
