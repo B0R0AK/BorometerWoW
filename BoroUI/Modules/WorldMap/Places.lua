@@ -82,9 +82,11 @@ local function nameOf(r)
     return r[4]
 end
 
+-- Ink by what a mark is for: entrances bright, ways of travel cool, the spirit healer quiet.
+local INK = { c = "info", f = "info", t = "info", p = "info", s = "dim" }
 local function paint(b, hover)
     b.plate:SetRing(hover and C.ctlEdgeHi or C.hairStrong)
-    local c = hover and C.lite or C.text
+    local c = hover and C.lite or C[b.row and INK[b.row[1]] or "text"] or C.text
     b.icon:SetVertexColor(c[1], c[2], c[3], 1)
 end
 
@@ -142,7 +144,8 @@ local function dress(b, r)
     local kind = KINDS[r[1]]
     local size = kind[2]
     b:SetSize(size, size)
-    b.icon:SetSize(size - 8, size - 8)
+    -- The files are 32 px: shown at 10 to 18 px they stay within the factor the game shrinks cleanly.
+    b.icon:SetSize(size - 6, size - 6)
     b.icon:SetTexture(kind[5])
     -- The arrow points up; the row's turn counts from "up".
     b.icon:SetRotation(r[1] == "c" and (r[6] or 0) or 0)

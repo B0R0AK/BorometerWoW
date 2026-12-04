@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Renders the symbols of the known places on the world map (white, alpha only) as 32-bit TGA,
-64 x 64. Own drawings (gate, keep, arrow, wing, ship, portal, ankh), one family: full shapes,
+32 x 32: the game shrinks addon textures without mip levels, so a file may be at most about twice
+the size it is shown at (12 to 18 px). Own drawings (gate, keep, arrow, wing, ship, portal, ankh), one family: full shapes,
 soft corners, the same optical size. They are shown at 8 to 16 px, so no part is thinner than an
 eighth of the box. Run after changing a shape.
 With --sheet PATH it also writes a preview of all symbols on dark plates."""
@@ -12,7 +13,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-SIZE, SS = 64, 8
+SIZE, SS = 32, 16
 N = SIZE * SS
 SOFT = 0.014   # corner rounding of the family, of the box
 out = pathlib.Path(__file__).resolve().parent.parent / "BoroUI" / "Media"
@@ -72,91 +73,80 @@ def arch(d, cx, base, w, h, fill):
 
 
 def dungeon():
-    """A cave gate: a heavy arch of even thickness on a sill, with a dark doorway."""
+    """A cave gate: one heavy arch with a dark doorway, standing on a sill."""
     im, d = canvas()
-    arch(d, 0.5, 0.80, 0.74, 0.70, 255)
-    arch(d, 0.5, 0.80, 0.39, 0.525, 0)
-    box(d, 0.06, 0.78, 0.94, 0.90)
+    arch(d, 0.5, 0.82, 0.80, 0.74, 255)
+    arch(d, 0.5, 0.82, 0.36, 0.50, 0)
+    box(d, 0.04, 0.80, 0.96, 0.93)
     return soften(im)
 
 
 def raid():
-    """A keep: a wall with battlements between two towers, and a gate."""
+    """A keep: one wall with three merlons and a gate. No towers: they closed up at 12 px."""
     im, d = canvas()
-    box(d, 0.26, 0.43, 0.74, 0.90)
-    for x in (0.07, 0.68):
-        box(d, x, 0.26, x + 0.25, 0.90)
-        for mx in (x, x + 0.155):
-            box(d, mx, 0.11, mx + 0.095, 0.27)
-    for mx in (0.375, 0.53):
-        box(d, mx, 0.31, mx + 0.095, 0.44)
-    arch(d, 0.5, 0.90, 0.22, 0.30, 0)
+    box(d, 0.10, 0.36, 0.90, 0.92)
+    for mx in (0.10, 0.39, 0.68):
+        box(d, mx, 0.10, mx + 0.22, 0.38)
+    arch(d, 0.5, 0.92, 0.30, 0.38, 0)
     return soften(im)
 
 
 def both():
-    """Dungeons and raids at one place: a gatehouse over two sills."""
+    """Dungeons and raids at one place: the keep over a sill of two steps."""
     im, d = canvas()
-    box(d, 0.17, 0.22, 0.83, 0.63)
-    for mx in (0.17, 0.42, 0.67):
-        box(d, mx, 0.08, mx + 0.16, 0.23)
-    arch(d, 0.5, 0.63, 0.24, 0.27, 0)
-    box(d, 0.07, 0.69, 0.93, 0.775)
-    box(d, 0.21, 0.835, 0.79, 0.92)
+    box(d, 0.16, 0.30, 0.84, 0.66)
+    for mx in (0.16, 0.41, 0.66):
+        box(d, mx, 0.08, mx + 0.18, 0.32)
+    arch(d, 0.5, 0.66, 0.24, 0.26, 0)
+    box(d, 0.04, 0.72, 0.96, 0.82)
+    box(d, 0.20, 0.86, 0.80, 0.95)
     return soften(im)
 
 
 def arrow():
-    """A way on: two chevrons pointing up. The map turns it, so it is centred on the box."""
+    """A way on: one heavy arrow pointing up. The map turns it, so it is centred on the box."""
     im, d = canvas()
-    w = 0.14
-    for y in (0.185, 0.485):
-        line(d, 0.5, y, 0.17, y + 0.33, w)
-        line(d, 0.5, y, 0.83, y + 0.33, w)
-    return im
+    d.polygon(pts((0.5, 0.06), (0.92, 0.52), (0.66, 0.52), (0.66, 0.94), (0.34, 0.94), (0.34, 0.52), (0.08, 0.52)),
+              fill=255)
+    return soften(im, 0.03)
 
 
 def flight():
-    """A wing: a round leading edge and three feather tips stepping back to the shoulder."""
+    """A flight point: spread wings, full shapes with two feather steps each, from one body."""
     im, d = canvas()
-    d.polygon(pts((0.06, 0.43), (0.12, 0.27), (0.26, 0.18), (0.50, 0.15), (0.96, 0.15),
-                  (0.57, 0.37), (0.85, 0.43), (0.46, 0.61), (0.69, 0.69), (0.34, 0.85), (0.20, 0.73), (0.10, 0.57)),
-              fill=255)
-    return soften(im, 0.016)
+    for sx in (-1, 1):
+        d.polygon([(p(0.5 + sx * x), p(y)) for x, y in ((0.05, 0.50), (0.16, 0.20), (0.46, 0.12), (0.40, 0.34),
+                                                        (0.30, 0.36), (0.32, 0.52), (0.20, 0.52), (0.18, 0.68),
+                                                        (0.05, 0.72))], fill=255)
+    d.polygon(pts((0.5, 0.30), (0.60, 0.56), (0.5, 0.92), (0.40, 0.56)), fill=255)
+    return soften(im, 0.02)
 
 
 def boat():
-    """A ship: a hull under two sails; the gap between the sails is the mast."""
+    """A ship: a hull under one tall sail and a small one; the gap between them is the mast."""
     im, d = canvas()
-    d.polygon(pts((0.05, 0.67), (0.95, 0.67), (0.78, 0.89), (0.22, 0.89)), fill=255)
-    d.polygon(pts((0.545, 0.09), (0.545, 0.59), (0.90, 0.59)), fill=255)
-    d.polygon(pts((0.455, 0.23), (0.455, 0.59), (0.17, 0.59)), fill=255)
-    return soften(im)
-
-
-def oval(d, rx, ry, w, gap):
-    """An oval line round the middle of the box, open over 70 degrees at the angle gap, with round ends."""
-    steps = 720
-    for i in range(steps + 1):
-        a = math.radians(gap + 35 + i / steps * 290)
-        disc(d, 0.5 + math.cos(a) * rx, 0.5 + math.sin(a) * ry, w / 2)
+    d.polygon(pts((0.03, 0.66), (0.97, 0.66), (0.78, 0.92), (0.22, 0.92)), fill=255)
+    d.polygon(pts((0.56, 0.06), (0.56, 0.58), (0.94, 0.58)), fill=255)
+    d.polygon(pts((0.44, 0.26), (0.44, 0.58), (0.14, 0.58)), fill=255)
+    return soften(im, 0.02)
 
 
 def portal():
-    """A portal: a standing oval, open on one side, round a full core."""
+    """A portal: a heavy standing ring round a full core."""
     im, d = canvas()
-    oval(d, 0.31, 0.385, 0.125, -45)
-    d.ellipse([p(0.5 - 0.125), p(0.5 - 0.19), p(0.5 + 0.125), p(0.5 + 0.19)], fill=255)
+    d.ellipse([p(0.14), p(0.05), p(0.86), p(0.95)], fill=255)
+    d.ellipse([p(0.29), p(0.21), p(0.71), p(0.79)], fill=0)
+    d.ellipse([p(0.41), p(0.36), p(0.59), p(0.64)], fill=255)
     return im
 
 
 def spirit():
     """A spirit healer: an ankh, heavy enough for the smallest mark."""
     im, d = canvas()
-    d.ellipse([p(0.29), p(0.04), p(0.71), p(0.54)], fill=255)
-    d.ellipse([p(0.42), p(0.17), p(0.58), p(0.41)], fill=0)
-    box(d, 0.425, 0.48, 0.575, 0.96)
-    box(d, 0.18, 0.55, 0.82, 0.69)
+    d.ellipse([p(0.26), p(0.03), p(0.74), p(0.53)], fill=255)
+    d.ellipse([p(0.41), p(0.17), p(0.59), p(0.40)], fill=0)
+    box(d, 0.41, 0.46, 0.59, 0.97)
+    box(d, 0.14, 0.54, 0.86, 0.71)
     return soften(im)
 
 
@@ -165,16 +155,21 @@ SHAPES = {"dungeon": dungeon, "raid": raid, "both": both, "arrow": arrow, "fligh
 
 
 def sheet(path):
-    cell, n = 96, len(SHAPES)
-    im = Image.new("RGB", (cell * n, cell * 2), (96, 78, 48))
+    """Preview: large, and at the sizes of the map (bilinear, like the game)."""
+    cell, n, zoom = 96, len(SHAPES), 4
+    im = Image.new("RGB", (cell * n, cell * 3), (96, 78, 48))
     d = ImageDraw.Draw(im)
     for i, (name, fn) in enumerate(SHAPES.items()):
-        for row, size in enumerate((64, 22)):
-            a = Image.fromarray(small(fn())).resize((size, size), Image.LANCZOS)
+        tex = Image.fromarray(small(fn()))
+        for row, size in enumerate((64, 18, 12)):
+            a = tex.resize((size, size), Image.LANCZOS if size > SIZE else Image.BILINEAR)
+            if row:
+                a = a.resize((size * zoom, size * zoom), Image.NEAREST)
+            w = a.size[0]
             cx, cy = i * cell + cell // 2, row * cell + cell // 2
-            r = int(size * 0.72)
+            r = int(w * 0.70)
             d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(12, 8, 4), outline=(120, 128, 134))
-            im.paste(Image.new("RGB", a.size, (244, 236, 225)), (cx - size // 2, cy - size // 2), a)
+            im.paste(Image.new("RGB", a.size, (244, 236, 225)), (cx - w // 2, cy - w // 2), a)
     im.save(path)
 
 
