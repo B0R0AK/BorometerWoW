@@ -105,15 +105,15 @@ function SB.Paint()
     end
     if usable(b.CategoryTabSystem) then PS.Tabs(b.CategoryTabSystem.tabs) end
     if usable(b.SearchBox) then Parts.EditBox(b.SearchBox) end
-    CS.Glyph(b.SettingsDropdown)
+    Skin.SignDropdown(b.SettingsDropdown, 22)
     for _, view in ipairs(views(b)) do
         for _, f in ipairs(Parts.Children(view)) do entry(f) end
     end
     local paging = usable(b.PagedSpellsFrame) and b.PagedSpellsFrame.PagingControls
     if usable(paging) then
         Skin.Font(paging.PageText, "label", C.inkSoft)
-        CS.Glyph(paging.PrevPageButton)
-        CS.Glyph(paging.NextPageButton)
+        Skin.SignButton(paging.PrevPageButton, "left", 24)
+        Skin.SignButton(paging.NextPageButton, "right", 24)
     end
     SB.seen = count(b)
     Parts.PaintInks()

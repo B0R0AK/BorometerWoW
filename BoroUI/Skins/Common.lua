@@ -107,6 +107,75 @@ function Skin.CloseButton(button)
     end
 end
 
+-- A small button with one smooth sign on BoroUI's plate: "left", "right", "down", "max", "min".
+-- The sign replaces Blizzard's state pictures, so the game still swaps normal, pressed and disabled itself.
+local SIGN_PATH = "Interface\\AddOns\\BoroUI\\Media\\sign-"
+local SIGN_INKS = { GetNormalTexture = "inkSoft", GetPushedTexture = "lite", GetDisabledTexture = "dimmer" }
+local SIGN_SET = { GetNormalTexture = "SetNormalTexture", GetPushedTexture = "SetPushedTexture",
+    GetDisabledTexture = "SetDisabledTexture" }
+local signPlates = setmetatable({}, { __mode = "k" })
+
+-- The plate behind the sign. No "hook" (own code after Blizzard's) is set on the button: some of
+-- these sit in windows that cast spells, where addon code must stay out.
+local function signPlate(button, box)
+    local frame = CreateFrame("Frame", nil, button)
+    frame:SetSize(box, box)
+    frame:SetPoint("CENTER", button, "CENTER", 0, 0)
+    frame:SetFrameLevel(math.max(0, (button:GetFrameLevel() or 1) - 1))
+    signPlates[button] = Theme:Plate(frame, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true })
+end
+
+-- A light veil the game shows by itself while the mouse is on the button.
+local function signHover(tex, button, box)
+    tex:SetTexture(Theme.bar)
+    tex:SetTexCoord(0, 1, 0, 1)
+    tex:SetBlendMode("ADD")
+    tex:SetVertexColor(C.text[1], C.text[2], C.text[3], 0.12)
+    tex:SetAlpha(1)
+    tex:ClearAllPoints()
+    tex:SetPoint("CENTER", button, "CENTER", 0, 0)
+    tex:SetSize(box - 2, box - 2)
+end
+
+function Skin.SignButton(button, sign, box)
+    if not isWidget(button) or type(button.SetNormalTexture) ~= "function" or not Skin.Once(button) then return end
+    box = box or 22
+    local file = SIGN_PATH .. (sign == "right" and "left" or sign) .. ".tga"
+    for get, ink in pairs(SIGN_INKS) do
+        button[SIGN_SET[get]](button, file)
+        local tex = button[get](button)
+        if isWidget(tex) then
+            local c = C[ink]
+            tex:SetVertexColor(c[1], c[2], c[3], 1)
+            -- "right" is the left chevron mirrored.
+            if sign == "right" then tex:SetTexCoord(1, 0, 0, 1) else tex:SetTexCoord(0, 1, 0, 1) end
+            tex:ClearAllPoints()
+            tex:SetPoint("CENTER", button, "CENTER", 0, 0)
+            tex:SetSize(box - 6, box - 6)
+        end
+    end
+    local glow = button:GetHighlightTexture()
+    if isWidget(glow) then signHover(glow, button, box) end
+    signPlate(button, box)
+end
+
+-- A dropdown that is only an arrow (Blizzard swaps its picture on every press): hide it, draw ours.
+function Skin.SignDropdown(button, box)
+    if not isWidget(button) or not Skin.Once(button) then return end
+    box = box or 22
+    for _, region in ipairs({ button:GetRegions() }) do
+        if isWidget(region) then region:SetAlpha(0) end
+    end
+    signPlate(button, box)
+    signHover(button:CreateTexture(nil, "HIGHLIGHT"), button, box)
+    local tex = button:CreateTexture(nil, "OVERLAY")
+    tex:SetTexture(SIGN_PATH .. "down.tga")
+    tex:SetSize(box - 6, box - 6)
+    tex:SetPoint("CENTER", button, "CENTER", 0, 0)
+    tex:SetVertexColor(C.inkSoft[1], C.inkSoft[2], C.inkSoft[3], 1)
+end
+function Skin.SignPlate(button) return signPlates[button] end  -- tests
+
 -- Maximize and minimize: quiet like close, with their own mark (open square, bar).
 function Skin.SizeButton(button, kind)
     if not Skin.Once(button) then return end

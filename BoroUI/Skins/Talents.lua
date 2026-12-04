@@ -75,8 +75,8 @@ function TL.Paint()
     CS.Window(frame, "Talents")
     local size = frame.MaximizeMinimizeButton
     if isWidget(size) then
-        CS.Glyph(size.MaximizeButton)
-        CS.Glyph(size.MinimizeButton)
+        Skin.SignButton(size.MaximizeButton, "max", 22)
+        Skin.SignButton(size.MinimizeButton, "min", 22)
     end
     if isWidget(frame.TabSystem) then PS.Tabs(frame.TabSystem.tabs) end
     talents(frame.TalentsFrame)

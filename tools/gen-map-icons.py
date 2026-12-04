@@ -175,6 +175,46 @@ def leave():
     return im
 
 
+def sign_left():
+    """Page back: a chevron pointing left. Mirrored in the game for "forward"."""
+    im, d = canvas()
+    line(d, 0.60, 0.22, 0.34, 0.5, 0.11)
+    line(d, 0.34, 0.5, 0.60, 0.78, 0.11)
+    return im
+
+
+def sign_down():
+    """Opens a menu: a chevron pointing down."""
+    im, d = canvas()
+    line(d, 0.22, 0.38, 0.5, 0.64, 0.11)
+    line(d, 0.5, 0.64, 0.78, 0.38, 0.11)
+    return im
+
+
+def sign_max():
+    """Make the window larger: an arrow up and to the right, out of a corner."""
+    im, d = canvas()
+    w = 0.1
+    line(d, 0.44, 0.56, 0.80, 0.20, w)
+    line(d, 0.52, 0.20, 0.80, 0.20, w)
+    line(d, 0.80, 0.20, 0.80, 0.48, w)
+    line(d, 0.20, 0.44, 0.20, 0.80, w)
+    line(d, 0.20, 0.80, 0.56, 0.80, w)
+    return im
+
+
+def sign_min():
+    """Make the window smaller: the same arrow pointing back into the corner."""
+    im, d = canvas()
+    w = 0.1
+    line(d, 0.80, 0.20, 0.46, 0.54, w)
+    line(d, 0.46, 0.30, 0.46, 0.54, w)
+    line(d, 0.46, 0.54, 0.70, 0.54, w)
+    line(d, 0.20, 0.44, 0.20, 0.80, w)
+    line(d, 0.20, 0.80, 0.56, 0.80, w)
+    return im
+
+
 SHAPES = {"dungeon": dungeon, "raid": raid, "both": both, "arrow": arrow, "flight": flight, "boat": boat,
           "zeppelin": zeppelin,
           "portal": portal, "spirit": spirit}
@@ -202,6 +242,8 @@ def sheet(path):
 if __name__ == "__main__":
     for name, fn in SHAPES.items():
         save("map-" + name + ".tga", fn())
+    for name, fn in {"left": sign_left, "down": sign_down, "max": sign_max, "min": sign_min}.items():
+        save("sign-" + name + ".tga", fn())  # small signs on buttons (Skin.SignButton)
     save("leave.tga", leave())  # the button for leaving a vehicle (Skins/VehicleLeave.lua)
     if "--sheet" in sys.argv:
         sheet(sys.argv[sys.argv.index("--sheet") + 1])

@@ -20966,8 +20966,10 @@ test("spellbook skin: a switch of its own, lazy with Blizzard_PlayerSpells; page
         assert(SB.EntryOf(fx.head) == "head" and bzW(fx.head.Border).alpha == 0 and bzW(fx.head.Backplate).alpha == 0, "head art invisible")
         assert(bzW(fx.head.Text).font[1] == T.display and bzW(fx.head.Text).tc[1] == T.color.dim[1], "head in Anton, smoke")
         -- Controls.
-        assert(bzW(fx.search.Left).alpha == 0 and bzW(fx.settings:GetNormalTexture()).vcolor[1] == T.color.dim[1], "search and settings arrow")
-        assert(bzW(fx.pageText).tc[1] == T.color.inkSoft[1] and bzW(fx.next:GetNormalTexture()).vcolor[1] == T.color.dim[1], "page number and arrows")
+        assert(bzW(fx.search.Left).alpha == 0 and ns.Skin.SignPlate(fx.settings), "search; the settings arrow on BoroUI's plate")
+        assert(bzW(fx.pageText).tc[1] == T.color.inkSoft[1] and bzW(fx.next:GetNormalTexture()).vcolor[1] == T.color.inkSoft[1], "page number and arrows")
+        assert(bzW(fx.next:GetNormalTexture()).texture:find("sign-left.tga", 1, true) and ns.Skin.SignPlate(fx.next),
+            "the arrow is BoroUI's smooth sign on a plate; the game still swaps the states itself")
         assert(bzW(fx.help.I).vcolor[1] == T.color.inkSoft[1] and bzW(fx.help).points == nil, "help in BoroUI's inks, where it is")
         assert(bzW(fx.book.SearchPreviewContainer.Bg).alpha == nil and bzW(fx.book.AssistedCombatRotationSpellFrame.Border).alpha == nil,
             "search preview and rotation helper untouched")
