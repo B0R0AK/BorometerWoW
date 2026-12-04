@@ -283,7 +283,7 @@ local function forbidden(what) return function() error("read of secret aspect: "
 local function tex()
     local t = S.newWidget()
     function t:SetColorTexture(r, g, b, a) self.color = { r, g, b, a } end
-    function t:SetVertexColor(r, g, b) self.vertex = { r, g, b } end
+    function t:SetVertexColor(r, g, b, a) self.vertex = { r, g, b, a } end
     function t:SetAtlas(a) self.atlas = a; self.color = nil end
     function t:SetTexture(f) self.textureSet = true; self.file = f; self.color = nil end
     function t:SetAlpha(a) self.alpha = a end
@@ -25005,6 +25005,58 @@ test("spec: the talent tree with the most points; a tie or no points means none 
     C_SpecializationInfo, C_Traits, UnitClass = oldS, oldT, oldClass
     Spec.Forget()
     if not ok then error(err, 0) end
+end)
+
+test("meter: title colour, hidden head buttons, hover veil, no place number, own settings for window 2", function()
+    local DMS = ns.DamageMeterSkin
+    local m = ns.Config:Get("meter")
+    local w = DMS.WindowRegions(dmWin)
+    -- Title colour and a hidden gear on every window.
+    m.titleColor, m.showGear = "dim", false
+    DMS.ApplyAll()
+    assert(w.title.tc[1] == C.dim[1], "title in the dim ink")
+    assert(w.headInks.gear.vertex[4] == 0 and w.headInks.minimize.vertex[4] ~= 0, "only the gear is invisible")
+    m.titleColor, m.showGear = "text", true
+    DMS.ApplyAll()
+    assert(w.title.tc[1] == C.text[1] and w.headInks.gear.vertex[4] ~= 0, "back again")
+    -- Window 2 reads its own values first, the meter's for the rest; window 1 never does.
+    local two = { GetName = function() return "DamageMeterSessionWindow2" end }
+    m.win = { [2] = { titleColor = "accent" } }
+    assert(DMS.ConfigFor(two).titleColor == "accent" and DMS.ConfigFor(two).titleSize == m.titleSize, "own value, shared rest")
+    assert(DMS.ConfigFor(dmWin).titleColor == "text", "window 1 keeps the meter's values")
+    -- The options write to the chosen window only.
+    m.win = {}
+    ns.MeterOptions._target(3)
+    ns.MeterOptions._winSet("timer")(false)
+    ns.MeterOptions._target(1)
+    assert(m.win[3].timer == false and m.timer == true, "stored for window 3 alone")
+    m.win = {}
+    -- Hover: the veil shows only while the mouse is on the row and the setting is on.
+    local entry = dmWin.rows[1]
+    local veil = DMS._deco[entry].hover
+    m.hover = true
+    S.fireHooks(entry, "OnEnter")
+    assert(veil.shown == true, "veil under the mouse")
+    S.fireHooks(entry, "OnLeave")
+    assert(veil.shown == false, "veil gone")
+    m.hover = false
+    S.fireHooks(entry, "OnEnter")
+    assert(veil.shown == false, "setting off: no veil")
+    -- No place number: Blizzard's name without its number, a secret name is passed on unread.
+    local oldName, oldFmt = entry.sourceName, entry.GetFormattedSourceNameText
+    entry.GetFormattedSourceNameText = function(self) return self.sourceName end
+    m.rank, m.row.nameMode = false, "full"
+    entry.sourceName = "Boro-Nathrezim"
+    DMS.ApplyIdentity(entry)
+    assert(rawget(entry.StatusBar.Name, "text") == "Boro-Nathrezim", "no number: " .. tostring(rawget(entry.StatusBar.Name, "text")))
+    m.row.nameMode = "first"
+    DMS.ApplyIdentity(entry)
+    assert(rawget(entry.StatusBar.Name, "text") == "Boro", "no number, first name")
+    entry.sourceName = S.secret("name")
+    DMS.ApplyIdentity(entry)
+    assert(issecretvalue(rawget(entry.StatusBar.Name, "text")), "secret name shown unread")
+    m.rank, m.row.nameMode = true, "full"
+    entry.sourceName, entry.GetFormattedSourceNameText = oldName, oldFmt
 end)
 
 print(("OK %d tests"):format(passed))

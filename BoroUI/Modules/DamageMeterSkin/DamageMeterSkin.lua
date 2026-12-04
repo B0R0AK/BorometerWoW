@@ -62,11 +62,23 @@ end
 local windows = setmetatable({}, { __mode = "k" })  -- session window -> our regions
 function DMS.WindowRegions(win) return windows[win] end
 
+-- Windows 2 and 3 may carry own head and frame settings; what they leave out comes from the meter.
+function DMS.ConfigFor(win)
+    local base = DMS.Config()
+    local name = win.GetName and win:GetName()
+    local own = (base.win or {})[tonumber(type(name) == "string" and name:match("%d$") or nil) or 1]
+    if not own then return base end
+    return setmetatable({}, { __index = function(_, key)
+        if own[key] ~= nil then return own[key] end
+        return base[key]
+    end })
+end
+
 -- Applies head and frame settings to a window.
 local function applyWindow(win)
     local w = windows[win]
     if not w then return end
-    local o = DMS.Config()
+    local o = DMS.ConfigFor(win)
     local card = o.chrome == "card"
     -- "bare": no card behind the rows, the head a band of its own.
     local bare = o.chrome == "bare"
@@ -76,13 +88,16 @@ local function applyWindow(win)
     w.headFill:SetVertexColor(p[1], p[2], p[3], headA)
     -- Head buttons and timer: only colour and opacity are ours, Blizzard keeps size and place.
     local d, a = C.dim, o.headButtons or 1
-    for _, tex in ipairs(w.headInks or {}) do tex:SetVertexColor(d[1], d[2], d[3], a) end
+    -- A hidden button is only invisible (alpha 0); it still takes clicks.
+    local hide = { gear = o.showGear == false, minimize = o.showMinimize == false }
+    for key, tex in pairs(w.headInks or {}) do tex:SetVertexColor(d[1], d[2], d[3], hide[key] and 0 or a) end
     if w.timer then w.timer:SetTextColor(d[1], d[2], d[3], o.timer == false and 0 or 1) end
     local line = o.headLine or "hair"
     w.hair:SetShown(o.header ~= "clear" and line ~= "none")
     local lc = line == "accent" and C.gold or C.hairStrong
     w.hair:SetVertexColor(lc[1], lc[2], lc[3], lc[4] or 1)
-    Theme:SetRole(w.title, "headline", C.text, o.titleSize)
+    local ink = o.titleColor == "dim" and C.dim or o.titleColor == "accent" and C.gold or C.text
+    Theme:SetRole(w.title, "headline", ink, o.titleSize)
     if o.titleFont == "body" then w.title:SetFont(Theme.bodyBold, o.titleSize, Theme:Flags("")) end
     if w.border then
         w.border:SetShown(not bare and (o.border or card))
@@ -97,7 +112,7 @@ local function applyWindow(win)
         if w.borderPlate.lit then w.borderPlate.lit:SetShown(card and w.borderPlate.fill:IsShown()) end
     end
     if w.pill then w.pill:SetShown(o.sessionPill ~= false) end
-    for _, plate in ipairs(w.controls or {}) do plate:SetShown(card or bare) end
+    for _, plate in ipairs(w.controls or {}) do plate:SetShown((card or bare) and not hide[plate.headKey or ""]) end
     if w.headPlate then w.headPlate:SetShown(bare and o.header ~= "clear") end
     if bare then w.headFill:SetVertexColor(p[1], p[2], p[3], 0) end
     if w.background then
@@ -180,8 +195,8 @@ local function skinTitleBar(win)
     -- Kept for applyWindow, which sets their opacity.
     windows[win].timer = win.SessionTimer
     windows[win].headInks = {}
-    for _, tex in ipairs({ win.SettingsDropdown.Icon, minimize:GetNormalTexture(), typeDropdown.Arrow }) do
-        if Skin.IsWidget(tex) then table.insert(windows[win].headInks, tex) end
+    for key, tex in pairs({ gear = win.SettingsDropdown.Icon, minimize = minimize:GetNormalTexture(), arrow = typeDropdown.Arrow }) do
+        if Skin.IsWidget(tex) then windows[win].headInks[key] = tex end
     end
     -- Card style: head buttons on control plates.
     windows[win].controls = {}
@@ -192,6 +207,7 @@ local function skinTitleBar(win)
             local target = b == typeDropdown and (Skin.IsWidget(typeDropdown.Arrow) and typeDropdown.Arrow) or b
             local plate = Theme:Plate(b, { anchor = target, radius = Theme.radius.control, grad = Theme.grad.lift2,
                 ring = C.ctlEdge, inset = b == typeDropdown and -2 or inset, layer = "BACKGROUND" })
+            plate.headKey = b == win.SettingsDropdown and "gear" or b == minimize and "minimize" or nil
             table.insert(windows[win].controls, plate)
             if b.HookScript then
                 b:HookScript("OnEnter", function() plate:SetFill(Theme.grad.lift3) plate:SetRing(C.ctlEdgeHi) end)

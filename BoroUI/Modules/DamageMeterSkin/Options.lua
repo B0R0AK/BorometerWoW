@@ -21,6 +21,25 @@ end
 
 local function setter(key) return function(v) cfg()[key] = v end end
 local function getter(key) return function() return cfg()[key] end end
+-- Head and frame settings go to all windows (1) or only to window 2 or 3.
+local target = 1
+local function winGet(key)
+    return function()
+        local own = (cfg().win or {})[target]
+        if own and own[key] ~= nil then return own[key] end
+        return cfg()[key]
+    end
+end
+local function winSet(key)
+    return function(v)
+        local o = cfg()
+        if target == 1 then o[key] = v return end
+        o.win = o.win or {}
+        o.win[target] = o.win[target] or {}
+        o.win[target][key] = v
+    end
+end
+Options._target, Options._winSet = function(n) target = n end, winSet  -- tests
 local pct = ns.Theme.Pct
 local function pt(v) return ("%s pt"):format((v % 1 == 0) and ("%d"):format(v) or ("%.1f"):format(v)) end
 local px = ns.Theme.Px
@@ -80,6 +99,8 @@ local function buildRows(s, f, onChange)
         { "hide", "Aus" } }, getter("iconStyle"), setter("iconStyle"), onChange))
     s.row("Eigene Zeile", UI.Choice(f, { { "off", "Aus" }, { "edge", "Goldkante" }, { "wash", "Schimmer" },
         { "both", "Beides" } }, getter("self"), setter("self"), onChange))
+    s.check("Zeile unter der Maus aufhellen", getter("hover"), setter("hover"), onChange)
+    s.check("Platz vor dem Namen zeigen (1., 2., 3.)", getter("rank"), setter("rank"), onChange)
 
     -- Fonts and outlines of names and numbers.
     s.section("Namen und Zahlen", "Schrift, Größe und Farbe; Schrift und Kontur je Text auch im Zeilen-Designer")
@@ -219,35 +240,52 @@ local function build()
 
     ns.MeterLayoutOptions.Card(s, f, "rows")
 
+    -- "Only window 2/3" stores just what differs; the rest follows all windows.
+    local WINDOWS = { { 1, "Alle Fenster" }, { 2, "Nur Fenster 2" }, { 3, "Nur Fenster 3" } }
     s.area("head", "Kopf")
     s.section("Kopf", "Die Leiste mit Art, Sitzung und Knöpfen über den Zeilen")
+    s.row("Gilt für", UI.Choice(f, WINDOWS, function() return target end, function(v) target = v end,
+        function() Options:Refresh() end))
     s.row("Zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Bei Maus darüber" } },
         getter("headMode"), setter("headMode"), vis))
     s.row("Hintergrund", UI.Choice(f, { { "dark", "Dunkel" }, { "clear", "Durchsichtig" } },
-        getter("header"), setter("header"), onChange))
-    s.row("Deckkraft", UI.Stepper(f, getter("headerAlpha"), setter("headerAlpha"), 0.2, 1, 0.05, pct, onChange))
+        winGet("header"), winSet("header"), onChange))
+    s.row("Deckkraft", UI.Stepper(f, winGet("headerAlpha"), winSet("headerAlpha"), 0.2, 1, 0.05, pct, onChange))
     s.row("Linie darunter", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
-        getter("headLine"), setter("headLine"), onChange))
-    s.check("Feld um die Sitzung (Aktuell, Gesamt)", getter("sessionPill"), setter("sessionPill"), onChange)
-    s.row("Knöpfe: Deckkraft", UI.Stepper(f, getter("headButtons"), setter("headButtons"), 0.2, 1, 0.05, pct, onChange))
-    s.check("Kampfzeit zeigen", getter("timer"), setter("timer"), onChange)
+        winGet("headLine"), winSet("headLine"), onChange))
+    s.check("Feld um die Sitzung (Aktuell, Gesamt)", winGet("sessionPill"), winSet("sessionPill"), onChange)
+    s.row("Knöpfe: Deckkraft", UI.Stepper(f, winGet("headButtons"), winSet("headButtons"), 0.2, 1, 0.05, pct, onChange))
+    s.check("Kampfzeit zeigen", winGet("timer"), winSet("timer"), onChange)
+    s.check("Zahnrad zeigen (unsichtbar bleibt es klickbar)", winGet("showGear"), winSet("showGear"), onChange)
+    s.check("Minimieren-Knopf zeigen (unsichtbar bleibt er klickbar)", winGet("showMinimize"), winSet("showMinimize"), onChange)
     s.sub("Titel")
     s.row("Schrift", UI.Choice(f, { { "display", "Anton" }, { "body", "Textschrift" } },
-        getter("titleFont"), setter("titleFont"), onChange))
-    s.row("Größe", UI.Stepper(f, getter("titleSize"), setter("titleSize"), 11, 21, 0.5, pt, onChange))
+        winGet("titleFont"), winSet("titleFont"), onChange))
+    s.row("Farbe", UI.Choice(f, { { "text", "Hell" }, { "dim", "Gedämpft" }, { "accent", "Akzent" } },
+        winGet("titleColor"), winSet("titleColor"), onChange))
+    s.row("Größe", UI.Stepper(f, winGet("titleSize"), winSet("titleSize"), 11, 21, 0.5, pt, onChange))
 
     s.area("window", "Fenster")
     s.section("Fenster", "Fläche und Rahmen um die Zeilen")
+    s.row("Gilt für", UI.Choice(f, WINDOWS, function() return target end, function(v) target = v end,
+        function() Options:Refresh() end))
     s.row("Stil", UI.Choice(f, { { "card", "BoroUI-Karte" }, { "bare", "Nur Kopf" }, { "flat", "Flach" } },
-        getter("chrome"), setter("chrome"), onChange))
-    s.row("Deckkraft", UI.Stepper(f, getter("cardAlpha"), setter("cardAlpha"), 0, 1, 0.05,
+        winGet("chrome"), winSet("chrome"), onChange))
+    s.row("Deckkraft", UI.Stepper(f, winGet("cardAlpha"), winSet("cardAlpha"), 0, 1, 0.05,
         function(v) return v <= 0 and L("Durchsichtig") or pct(v) end, onChange))
     s.row("Hintergrund", UI.Choice(f, { { "comb", "Warm" }, { "pitch", "Schwarz" } },
-        getter("windowBg"), setter("windowBg"), onChange))
+        winGet("windowBg"), winSet("windowBg"), onChange))
     s.sub("Rahmen")
-    s.check("Rahmenlinie ums Fenster", getter("border"), setter("border"), onChange)
+    s.check("Rahmenlinie ums Fenster", winGet("border"), winSet("border"), onChange)
     s.row("Farbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" } },
-        getter("borderColor"), setter("borderColor"), onChange))
+        winGet("borderColor"), winSet("borderColor"), onChange))
+
+    s.action("Fenster 2 und 3 wieder wie alle", 240, "Löscht die eigenen Kopf- und Fenstereinstellungen von Fenster 2 und 3",
+        function()
+            cfg().win = {}
+            Options:Refresh()
+            onChange()
+        end)
 
     ns.MeterLayoutOptions.Card(s, f, "window")
 

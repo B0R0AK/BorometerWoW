@@ -112,20 +112,26 @@ function DMS.ApplyIdentity(entry, force)
     -- First name only, on plain names (out of combat).
     local fs = entry.StatusBar and entry.StatusBar.Name
     if not fs then return end
-    if r.nameMode == "first" then
+    local first, noRank = r.nameMode == "first", cfg().rank == false
+    if first or noRank then
+        -- Blizzard's own text builders; pcall, because their checks may compare secret fields
+        -- ("secret values": numbers and names the game hides from addons in combat).
+        local build = noRank and entry.GetFormattedSourceNameText or entry.GetNameText
+        if type(build) ~= "function" then return end
+        local ok, text = pcall(build, entry)
+        if not ok then return end
         local src = entry.sourceName
-        if not plainStr(src) then return end
-        local short = src:match("^[^%s%-]+")
-        if not short or short == src then return end
-        -- Blizzard's text built again; pcall: its checks compare secret fields.
-        if type(entry.GetNameText) ~= "function" then return end
-        local ok, text = pcall(entry.GetNameText, entry)
-        if not (ok and plainStr(text)) then return end
-        local i, j = text:find(src, 1, true)
-        if i then
-            fs:SetText(text:sub(1, i - 1) .. short .. text:sub(j + 1))
-            named[entry] = true
+        if first and plainStr(src) and plainStr(text) then
+            local short = src:match("^[^%s%-]+")
+            local i, j = text:find(src, 1, true)
+            if short and i then text = text:sub(1, i - 1) .. short .. text:sub(j + 1) end
+        elseif not noRank then
+            return
         end
+        -- A secret text may be shown, just not read or changed.
+        if not (plainStr(text) or ns.IsSecret(text)) then return end
+        fs:SetText(text)
+        named[entry] = true
     elseif force and named[entry] then
         named[entry] = nil
         -- Taint: never call entry:UpdateName() from addon code (it writes entry.nameText);
@@ -334,7 +340,8 @@ local function sampleName()
         local n = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(SAMPLE_SPELL)
         return plainStr(n) and n or L("Zauber")
     end
-    return cfg().row.nameMode == "first" and "1. Boro" or "1. Boro-Nathrezim"
+    local name = cfg().row.nameMode == "first" and "Boro" or "Boro-Nathrezim"
+    return cfg().rank == false and name or "1. " .. name
 end
 
 local sampleMask

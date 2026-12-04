@@ -54,6 +54,11 @@ ns.Config:Register("meter", ns.MeterDetailsLook.Defaults({
     headerAlpha = 0.96, titleFont = "display", sessionPill = true,
     headButtons = 1,       -- opacity of the buttons in the head (settings, minimize, arrow)
     timer = true,          -- show the fight's time in the head
+    titleColor = "text",   -- text | dim | accent
+    showGear = true, showMinimize = true,  -- false hides the button; it still takes clicks
+    hover = false,         -- lighten the row under the mouse
+    rank = true,           -- place number before the name ("1. Name")
+    win = {},              -- [2], [3]: own head and frame settings of that window
     windowBg = "comb",     -- comb | pitch (style "flat")
     -- Window style: card | flat.
     chrome = "card",
@@ -393,6 +398,13 @@ function DMS.SkinEntry(entry)
     Theme:PixelLine(d.sheenBottom, true)
     d.sheenBottom:SetPoint("BOTTOMLEFT", fill, "BOTTOMLEFT")
     d.sheenBottom:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
+    -- A light veil over the row under the mouse. A "hook" runs our code after Blizzard's own.
+    d.hover = line(bar, "OVERLAY")
+    d.hover:SetAllPoints(entry)
+    d.hover:SetVertexColor(1, 1, 1, 0.08)
+    d.hover:Hide()
+    entry:HookScript("OnEnter", function() d.hover:SetShown(cfg().hover == true) end)
+    entry:HookScript("OnLeave", function() d.hover:Hide() end)
     deco[entry] = d
 
     -- Icon as a cropped slot with a hairline.

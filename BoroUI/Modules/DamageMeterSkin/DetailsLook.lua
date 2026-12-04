@@ -36,7 +36,7 @@ function Look.Values()
             barTexture = "flat", barRound = false, sheen = false, edge = false,
             laneColor = "comb", laneAlpha = lane,
             lightCap = 1,
-            self = "off",
+            self = "off", hover = true,
             nameFont = faceKey(nf.face), nameSize = nf.size or 13, nameColor = "text",
             valueFont = faceKey(vf.face), valueSize = vf.size or 13, valueColor = "white",
             textEdge = shadow and "shadow" or "none",
