@@ -3436,9 +3436,9 @@ test("timer bars: three per frame, name and time switchable, debuff kind", funct
     local b2 = f.buffbars.buffbar2.buttons[1]
     assert(b2.bmTime:GetAlpha() == 0, "time off")
     local g3 = f.buffbars.buffbar3.container.groups.buffbar
-    -- Changed 04.12.2026 (owner's report: Forbearance showed in a Weakened Soul bar): the spell list
-    -- goes along on friendly frames too, so the bar shows that spell or nothing.
-    assert(g3.filter == "HARMFUL" and g3.options.candidateFilters.isFromPlayerOrPlayerPet and g3.options.candidateFilters.includeSpellIDs[6788], "friendly frame: own debuff of that spell")
+    -- 04.12.2026: a spell list on a friendly frame left the bar empty in the game (Blizzard
+    -- rejects it there), so it is back to the player's own debuffs.
+    assert(g3.filter == "HARMFUL" and g3.options.candidateFilters.isFromPlayerOrPlayerPet and g3.options.candidateFilters.includeSpellIDs == nil, "friendly frame: own debuffs, no spell list")
     local p1 = f.buffbars.buffbar.points and f.buffbars.buffbar.points[1]
     local p3 = f.buffbars.buffbar3.points and f.buffbars.buffbar3.points[1]
     assert(p1 and p3 and p3[5] < p1[5], "stacked below each other")
@@ -24642,16 +24642,33 @@ test("minimap pins: standing still the poll rests (a full pass every REST second
     if not ok then error(err, 0) end
 end)
 
-test("buff bars: a debuff bar with a spell always filters by it, also on friendly frames", function()
+test("buff bars: a debuff bar filters by its spell where Blizzard allows it, else by owner and duration", function()
     local OF = ns.OwnFramesModule
     local e = { kind = "debuff", spell = 6788, spells = { 6788 }, spellsOf = 6788 }
-    for _, key in ipairs({ "party1", "player", "target" }) do
-        local c = OF.BuffCandidates(e, key)
-        assert(c.includeSpellIDs and c.includeSpellIDs[6788] and c.isFromPlayerOrPlayerPet, key .. ": the spell and the player's own")
-    end
-    e.mine = false
-    assert(OF.BuffCandidates(e, "party1").isFromPlayerOrPlayerPet == nil, "from anyone when set so")
-    assert(OF.BuffCandidates({ kind = "debuff" }, "party1").includeSpellIDs == nil, "without a spell: the player's own debuffs")
+    local keepS = rawget(_G, "C_Secrets")
+    local level = 0
+    C_Secrets = { GetSpellAuraSecrecy = function() return level end }
+    Enum.SecrecyLevel = Enum.SecrecyLevel or {}
+    local keepNever = Enum.SecrecyLevel.NeverSecret
+    Enum.SecrecyLevel.NeverSecret = 2
+    local ok, err = pcall(function()
+        local c = OF.BuffCandidates(e, "target")
+        assert(c.includeSpellIDs[6788] and c.isFromPlayerOrPlayerPet, "enemy frame: the spell")
+        -- In the game a spell list left the party bar empty (04.12.2026).
+        c = OF.BuffCandidates(e, "party1")
+        assert(c.includeSpellIDs == nil and c.isFromPlayerOrPlayerPet and c.maxDuration == nil, "party: own debuffs")
+        e.maxDur = 15
+        c = OF.BuffCandidates(e, "party1")
+        assert(c.includeSpellIDs == nil and c.maxDuration == 15, "party: narrowed by duration")
+        assert(OF.BuffCandidates(e, "target").maxDuration == 15, "the duration counts everywhere")
+        level = 2
+        assert(OF.BuffCandidates(e, "party1").includeSpellIDs[6788], "never secret: the spell on the party too")
+        level, e.mine = 0, false
+        assert(OF.BuffCandidates(e, "party1").isFromPlayerOrPlayerPet == nil, "from anyone when set so")
+        assert(OF.BuffCandidates({ kind = "debuff" }, "party1").includeSpellIDs == nil, "without a spell: the player's own debuffs")
+    end)
+    C_Secrets, Enum.SecrecyLevel.NeverSecret = keepS, keepNever
+    if not ok then error(err, 0) end
 end)
 
 test("action state: many slot changes in one frame walk the buttons once", function()

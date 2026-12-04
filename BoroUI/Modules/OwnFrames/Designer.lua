@@ -795,7 +795,21 @@ local function build()
         return e and e.color == "custom"
     end)
     swatch:SetPoint("TOPLEFT", 470, -164)
-    local buffParts = { spellLabel, spell, spellHint, mine, iconCheck, nameCheck, timeCheck, kindChoice, colorChoice, swatch }
+    -- Longest duration (0 = off): tells two debuffs apart where the spell may not be asked.
+    local durLabel = Theme:Text(inspector, nil, C.dim, "label")
+    durLabel:SetPoint("TOPLEFT", 440, -136)
+    durLabel:SetText(L("Dauer bis"))
+    local dur = UI.Stepper(inspector, function()
+        local e = picked and entry(picked)
+        return e and tonumber(e.maxDur) or 0
+    end, barSet("maxDur"), 0, 3600, 5, function(v)
+        if v <= 0 then return L("Aus") end
+        return ("%d\194\160s"):format(v)
+    end, redraw, { edit = true })
+    dur:SetPoint("TOPLEFT", 520, -132)
+    local buffParts = { spellLabel, spell, spellHint, mine, iconCheck, nameCheck, timeCheck, kindChoice, colorChoice, swatch,
+        durLabel, dur }
+    buffParts.dur = dur
 
     -- Buffs and debuffs: filter, count, per row, growth, time.
     local function auraSet(field)
@@ -1032,6 +1046,10 @@ local function build()
             if e and e.kind == "debuff" and type(e.spell) ~= "number" then
                 hint = L("Ohne Zauber: zeigt jeden eigenen Debuff")
             end
+            if e and type(e.spell) == "number" and OF.BuffSpellAllowed and not OF.BuffSpellAllowed(e, current) then
+                hint = L("%s: Blizzard lässt den Zauberfilter an Verbündeten nicht zu. Zeigt deine Debuffs; mit „Dauer bis“ eingrenzen"):format(hint)
+            end
+            buffParts.dur:Refresh()
             if spell.missText then hint = L("Name nicht gefunden: ID eingeben (oder der Effekt ist gerade auf dir oder dem Ziel)") end
             spellHint:SetText(hint)
             for _, part in ipairs({ mine, iconCheck, nameCheck, timeCheck, kindChoice, colorChoice, swatch }) do part:Refresh() end

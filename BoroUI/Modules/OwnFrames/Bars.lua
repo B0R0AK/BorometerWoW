@@ -213,20 +213,46 @@ OF.buffTestMode = nil
 local FRIENDLY = { player = true, pet = true, partyself = true, party1 = true, party2 = true, party3 = true, party4 = true }
 OF.FRIENDLY_FRAMES = FRIENDLY
 -- A debuff on a friendly unit: Blizzard tests the spell only for auras it marks as never secret
--- and rejects every other aura while a spell list is set (Blizzard_AuraContainerUtil.lua). So the
--- list always goes along: the bar shows the chosen spell or nothing, never another debuff.
+-- and rejects every other aura while a spell list is set (Blizzard_AuraContainerUtil.lua). In the
+-- game (04.12.2026) a list for Weakened Soul left the party bar empty, so there the bar falls
+-- back to "the player's debuffs", narrowed by the longest duration.
 -- loose (the frame tint, BuffTint.lua): on a friendly frame any debuff of the player counts.
+-- May the bar filter by its spell on this frame? Debuffs on friendly units only for spells
+-- Blizzard lists as never secret; with a list set every other debuff would be rejected there.
+local function spellAllowed(e, frameKey)
+    if e.kind ~= "debuff" or not (frameKey and FRIENDLY[frameKey]) then return true end
+    local fn = type(C_Secrets) == "table" and C_Secrets.GetSpellAuraSecrecy
+    local never = Enum and Enum.SecrecyLevel and Enum.SecrecyLevel.NeverSecret
+    if type(fn) ~= "function" or never == nil then return false end
+    local ok, level = pcall(fn, e.spell)
+    return ok and plain(level) and level == never
+end
+OF.BuffSpellAllowed = spellAllowed
+
+-- e.maxDur: only auras that run at most this long (an allowed filter on every unit; it tells
+-- two debuffs of the player apart where the spell may not be asked).
+local function withDuration(c, e)
+    local d = tonumber(e.maxDur)
+    if d and d > 0 then c.maxDuration = d end
+    return c
+end
+
 local function candidates(e, frameKey, loose)
     local m = OF.buffTestMode
     if m == "all" then return nil end
     if type(e.spell) ~= "number" or (loose and e.kind == "debuff" and frameKey and FRIENDLY[frameKey]) then
         return { isFromPlayerOrPlayerPet = true }
     end
+    if not spellAllowed(e, frameKey) then
+        local c = {}
+        if e.mine ~= false then c.isFromPlayerOrPlayerPet = true end
+        return withDuration(c, e)
+    end
     local c = { includeSpellIDs = OF.SpellSet(e) }
     if e.mine ~= false then c.isFromPlayerOrPlayerPet = true end
     if m == "spell" then c.isFromPlayerOrPlayerPet = nil end
     if m == "mine" then c = { isFromPlayerOrPlayerPet = true } end
-    return c
+    return withDuration(c, e)
 end
 OF.BuffCandidates = candidates
 
