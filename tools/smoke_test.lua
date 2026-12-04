@@ -25100,4 +25100,14 @@ test("notices: raid warning lines get BoroUI's face once, colour and text untouc
     N.Bars(nil)
 end)
 
+test("perf: a report while the measurement runs shows BoroUI's own memory too", function()
+    local Perf = ns.Perf
+    local oldU, oldG = UpdateAddOnMemoryUsage, GetAddOnMemoryUsage
+    UpdateAddOnMemoryUsage = function() end
+    GetAddOnMemoryUsage = function() return 4321 end
+    local lua, own = Perf.Memory()
+    assert(type(lua) == "number" and own == 4321, "the whole Lua state and BoroUI's share")
+    UpdateAddOnMemoryUsage, GetAddOnMemoryUsage = oldU, oldG
+end)
+
 print(("OK %d tests"):format(passed))

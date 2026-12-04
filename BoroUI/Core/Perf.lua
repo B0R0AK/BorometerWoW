@@ -186,6 +186,8 @@ local function memory()
     return lua, own
 end
 
+Perf.Memory = memory
+
 -- Blizzard's own CPU counter per addon; only with the CVar scriptProfile (costs frame time itself).
 local function blizzardCPU()
     if not (GetAddOnCPUUsage and UpdateAddOnCPUUsage and GetCVar) then return nil end

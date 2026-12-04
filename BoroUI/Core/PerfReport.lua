@@ -86,10 +86,8 @@ function Perf.Report()
         c.frames, c.shown, c.tiles, c.used, c.built, c.bound)
     -- Memory: the whole Lua state and, where the client counts it, BoroUI's share.
     local mem1, own1 = run.mem1, run.own1
-    if not mem1 then
-        mem1 = collectgarbage("count")
-        own1 = nil
-    end
+    -- Still running: read both now, so BoroUI's own share shows without stopping first.
+    if not mem1 then mem1, own1 = Perf.Memory() end
     if run.own0 and own1 then
         P("Speicher: Lua gesamt %+.0f KB, BoroUI %+.0f KB (jetzt %.0f KB)", mem1 - run.mem0, own1 - run.own0, own1)
     else
