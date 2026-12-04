@@ -122,24 +122,45 @@ local function addCandidate(child, out)
     end
 end
 
-local function addChildren(out, ...)
-    for i = 1, select("#", ...) do
-        pcall(addCandidate, (select(i, ...)), out)
-    end
+-- The minimap's children, kept as a list until their number changes (or KIDS_KEEP passes went by):
+-- walking the varargs with select(i, ...) costs the square of their number, and a quest addon
+-- parents hundreds of pooled pins to the map.
+local kids, kidsN, kidsAge = {}, -1, 0
+local viaMap = setmetatable({}, { __mode = "k" })  -- pins reached as children of the map
+Pins.KIDS_KEEP = 20
+local function readKids(...)
+    local n = select("#", ...)
+    kidsAge = kidsAge + 1
+    if n == kidsN and kidsAge < Pins.KIDS_KEEP then return end
+    kids, kidsN, kidsAge = { ... }, n, 0
+    wipe(viaMap)
+    for i = 1, n do viaMap[kids[i]] = true end
+end
+
+local function addAll(out)
+    for i = 1, kidsN do addCandidate(kids[i], out) end
 end
 
 local function pinCandidates(out)
     readMap()
-    addChildren(out, Minimap:GetChildren())
+    readKids(Minimap:GetChildren())
+    -- One guard for the whole walk; only if a frame throws, each child gets its own.
+    if not pcall(addAll, out) then
+        for i = 1, kidsN do pcall(addCandidate, kids[i], out) end
+    end
     local hbd = LibStub and LibStub("HereBeDragons-Pins-2.0", true)
     if hbd and type(hbd.minimapPins) == "table" then
         for pin in pairs(hbd.minimapPins) do
-            if type(pin) == "table" and pin.GetCenter and not (pin.IsShown and idle(pin)) then out[pin] = true end
+            -- Pins that are children of the map were looked at above.
+            if not viaMap[pin] and type(pin) == "table" and pin.GetCenter and not (pin.IsShown and idle(pin)) then
+                out[pin] = true
+            end
         end
     end
     for pin in pairs(pinHidden) do out[pin] = true end
     return out
 end
+function Pins._ForgetKids() kidsN = -1 end  -- tests
 
 -- A pin and its textures go to alpha 0 (an alpha animation overrides the frame's alpha);
 -- the old texture alphas come back with the pin.

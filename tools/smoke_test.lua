@@ -24557,6 +24557,7 @@ test("minimap pins: a hidden frame BoroUI did not hide is not looked at; a shown
         local idle, far = pin(false, 5000), pin(true, 5000)
         Minimap.shown = true
         function Minimap:GetChildren() return idle, far end
+        Pins._ForgetKids()  -- the list of children is kept while their number stays
         Pins.Filter()
         assert(asked == 1, "only the shown pin was measured: " .. asked)
         assert(far.alpha == 0 or far.shown == false, "the shown pin outside the band is hidden")
@@ -24627,6 +24628,41 @@ test("action state: many slot changes in one frame walk the buttons once", funct
     S.runTimers()
     ST.SyncUsable = real
     assert(n == 1, "one pass, got " .. n)
+end)
+
+test("minimap pins: the map's children are read into a list only when their number changes", function()
+    local Pins = ns.MinimapPins
+    local o = ns.Config:Get("minimap")
+    local keep = { o.square, o.shape }
+    local oldKids = Minimap.GetChildren
+    local ok, err = pcall(function()
+        o.square, o.shape = true, "169"
+        local function pin(y)
+            local p = S.newWidget()
+            p:SetSize(12, 12)
+            p.shown = true
+            p:SetPoint("CENTER", Minimap, "CENTER", 0, y)
+            return p
+        end
+        local a, b, c = pin(5000), pin(5000), pin(5000)
+        Minimap.shown = true
+        function Minimap:GetChildren() return a, b end
+        Pins._ForgetKids()
+        Pins.Filter()
+        assert((a.alpha == 0 or a.shown == false) and (b.alpha == 0 or b.shown == false), "both outside pins hidden")
+        function Minimap:GetChildren() return a, b, c end
+        Pins.Filter()
+        assert(c.alpha == 0 or c.shown == false, "a new child is seen in the next pass")
+        -- Same number, other frames: seen after KIDS_KEEP passes at the latest.
+        local d = pin(5000)
+        function Minimap:GetChildren() return a, b, d end
+        for _ = 1, Pins.KIDS_KEEP do Pins.Filter() end
+        assert(d.alpha == 0 or d.shown == false, "an exchanged child is seen after the list expires")
+    end)
+    Minimap.GetChildren = oldKids
+    Pins._ForgetKids()
+    o.square, o.shape = keep[1], keep[2]
+    if not ok then error(err, 0) end
 end)
 
 print(("OK %d tests"):format(passed))
