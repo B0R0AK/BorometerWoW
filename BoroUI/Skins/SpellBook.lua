@@ -16,18 +16,21 @@ local usable = AP.Usable
 local SB = {}
 ns.SpellBookSkin = SB
 local LABEL = "SpellBook"
+local LIFT = { C.text[1], C.text[2], C.text[3], 0.035 }
+SB.LIFT = LIFT
 
 local entries = setmetatable({}, { __mode = "k" })  -- entry -> { box = plate, placed = bool } | "head"
 local books = setmetatable({}, { __mode = "k" })    -- book -> plate
 local BOOK_ART = { "TopBar", "BookBGHalved", "BookBGLeft", "BookBGRight", "BookCornerFlipbook", "Bookmark" }
 
--- One spell: Blizzard's alphas stay its own, the backplate becomes the shimmer; styled once.
+-- One spell: Blizzard's alphas stay its own, the backplate becomes a light lift; styled once.
 local function spell(f)
     local e = entries[f]
     if not e then
         e = {}
         entries[f] = e
-        AP.Glow(f.Backplate, C.pickWash, true)
+        -- A faint light lift, no gold: Blizzard shows it at a quarter at rest and fully under the mouse.
+        AP.Glow(f.Backplate, LIFT, true)
         local text = f.TextContainer
         Skin.Font(text.Name, "body", C.text)
         Skin.Font(text.SubName, "hint", C.dim)

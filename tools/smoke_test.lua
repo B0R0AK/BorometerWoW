@@ -20946,6 +20946,7 @@ test("spellbook skin: a switch of its own, lazy with Blizzard_PlayerSpells; page
         local f, e = fx.spell1, SB.EntryOf(fx.spell1)
         local back = bzW(f.Backplate)
         assert(back.texture == T.bar and back.alpha == 0.25, "backplate: BoroUI's shimmer, its alpha stays Blizzard's (rest and pointer)")
+        assert(math.abs(back.vcolor[1] - T.color.text[1] * SB.LIFT[4] * 2) < 1e-6 and SB.LIFT[4] < 0.05, "a faint light lift, no gold wash")
         assert(back.points[1][1] == "TOPLEFT" and back.points[1][2] == f, "the shimmer spans the entry")
         local name, sub = bzW(f.TextContainer.Name), bzW(f.TextContainer.SubName)
         assert(name.font[1] == T.body and name.tc[1] == T.color.text[1] and name.alpha == nil, "name in light ink; alpha (not learned) stays Blizzard's")
