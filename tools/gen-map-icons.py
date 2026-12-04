@@ -112,13 +112,14 @@ def arrow():
 
 
 def flight():
-    """A flight point: spread wings, full shapes with two feather steps each, from one body."""
+    """A flight point: a boot (shaft, foot, toe to the right) with a wing of three feathers at the heel."""
     im, d = canvas()
-    for sx in (-1, 1):
-        d.polygon([(p(0.5 + sx * x), p(y)) for x, y in ((0.05, 0.50), (0.16, 0.20), (0.46, 0.12), (0.40, 0.34),
-                                                        (0.30, 0.36), (0.32, 0.52), (0.20, 0.52), (0.18, 0.68),
-                                                        (0.05, 0.72))], fill=255)
-    d.polygon(pts((0.5, 0.30), (0.60, 0.56), (0.5, 0.92), (0.40, 0.56)), fill=255)
+    # Boot: shaft on the right half, foot pointing right.
+    box(d, 0.50, 0.14, 0.76, 0.74)
+    d.polygon(pts((0.50, 0.58), (0.84, 0.58), (0.97, 0.72), (0.97, 0.90), (0.50, 0.90)), fill=255)
+    # Wing: feathers swept up and back from the heel, the top one longest.
+    for (x1, y1), w in (((0.05, 0.12), 0.15), ((0.07, 0.36), 0.14), ((0.14, 0.58), 0.13)):
+        line(d, 0.46, y1 + 0.20, x1, y1, w)
     return soften(im, 0.02)
 
 
