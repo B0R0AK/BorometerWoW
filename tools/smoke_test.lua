@@ -777,10 +777,27 @@ test("bugsack: window is skinned on the first open", function()
     f.NineSlice = w()
     local text = CreateFrame("EditBox", "BugSackScrollText")
     text.parent = w()
+    local prev, nxt, send = CreateFrame("Button", "BugSackPrevButton", f), CreateFrame("Button", "BugSackNextButton", f),
+        CreateFrame("Button", "BugSackSendButton", f)
+    for _, b in ipairs({ prev, nxt, send }) do b:SetSize(200, 40) end
     BugSack:OpenSack()
     assert(opened, "BugSack's own OpenSack runs")
     assert(f.NineSlice.alpha == 0, "border off after the first open")
+    -- Footer: short buttons, the action in the middle instead of stretched between the two.
+    assert(prev.w == 120 and nxt.w == 120 and prev.h == 26, "short navigation buttons")
+    assert(send.w == 170 and send.points[1][1] == "BOTTOM" and #send.points == 1, "the action centred")
+    assert(text.font and text.font[1] == ns.Theme.body, "error text in BoroUI's text face")
     BugSack, BugSackFrame, BugSackScrollText = nil, nil, nil
+    BugSackPrevButton, BugSackNextButton, BugSackSendButton = nil, nil, nil
+end)
+
+test("bugsack: the skin replaces no script of BugSack", function()
+    local src = io.open("BoroUI/Skins/BugSack.lua") or io.open("../BoroUI/Skins/BugSack.lua")
+    if src then
+        local code = src:read("*a")
+        src:close()
+        assert(not code:find("SetScript", 1, true), "no script of BugSack is replaced")
+    end
 end)
 
 test("chatspotlight: without the addon nothing is registered, painted or raised", function()
@@ -24532,6 +24549,7 @@ test("loss of control skin: Blizzard's shadow and red lines invisible, no backgr
         assert(f.AbilityName.font[1] == T.display, "name in the display face")
         local n = f.TimeLeft.NumberText
         assert(n.tc[1] == T.color.gold[1] and n.tc[2] == T.color.gold[2], "the number in gold")
+        assert(f.AbilityName.font[3] == "THICKOUTLINE, SLUG" and n.font[3] == "THICKOUTLINE, SLUG", "thick Slug outline")
         assert(f.Icon.texCoord[1] == 0.08, "icon cropped")
         for k in pairs(f) do assert(keys[k], "a field written on Blizzard's frame: " .. tostring(k)) end
         f.blackBg.alpha = 1

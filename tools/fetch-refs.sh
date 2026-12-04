@@ -10,6 +10,7 @@ clone BigWigsMods BigWigs         # Timeline-Anbindung: Plugins/Timeline.lua, Pl
 clone TheMouseNest Baganator-Example-Skin   # offizielles Beispiel zur Skin-Schnittstelle von Baganator (regionType, tags)
 clone Adaptvx Waypoint-UI          # Waypoint UI (AdaptiveX): Rahmennamen und Aufbau für Skins/WaypointUI.lua
 clone Jods-GH AbilityTimeline      # "Better Timeline" (v1.0.3): Themen-System, Rahmennamen und Aufbau für Skins/BetterTimeline.lua; keine Lizenzdatei, nichts übernehmen
+clone funkydude BugSack              # BugSack: nur Aufbau und Rahmennamen lesen (sack.lua, config.lua), nichts übernehmen; für Skins/BugSack.lua
 clone marcusowensofficial-design ForeverDungeonJournal   # Dungeonjournal für WoW Forever: nur Aufbau und Rahmennamen lesen, nichts übernehmen
 # Details! Damage Meter: nur die Skin-Schnittstelle lesen (functions/skins.lua, ChangeSkin in
 # frames/window_main.lua, classes/include_instance.lua, functions/rowtexts.lua), nichts übernehmen.

@@ -8,6 +8,7 @@ local isWidget = Skin.IsWidget
 
 local LC = {}
 ns.LossOfControlSkin = LC
+LC.OUTLINE = "THICKOUTLINE, SLUG"
 
 function LC.Apply()
     local f = rawget(_G, "LossOfControlFrame")
@@ -26,7 +27,7 @@ function LC.Apply()
     local cd = f.Cooldown
     if isWidget(cd) and type(cd.SetSwipeColor) == "function" then cd:SetSwipeColor(0, 0, 0, 0.62) end
 
-    -- Name in the display face, the number in gold, the unit quiet; a shadow carries them over the world.
+    -- Name in the display face, the number in gold, the unit quiet.
     local t = f.TimeLeft
     local texts = { { f.AbilityName, "section", C.text } }
     if isWidget(t) then
@@ -46,7 +47,15 @@ function LC.Apply()
         else
             Skin.Font(e[1], e[2], e[3])
         end
-        if isWidget(e[1]) and type(e[1].SetShadowOffset) == "function" then Theme:ApplyShadow(e[1], 1, 0.9) end
+        -- A thick Slug outline carries the text over the world (owner's wish, 04.12.2026); the
+        -- shadow goes, it would smear the outline.
+        if isWidget(e[1]) and type(e[1].GetFont) == "function" and type(e[1].SetFont) == "function" then
+            local file, now = e[1]:GetFont()
+            if type(file) == "string" and type(now) == "number" and now >= 1 then
+                ns.Look:SetFlags(e[1], file, now, LC.OUTLINE)
+            end
+            if type(e[1].SetShadowOffset) == "function" then Theme:ApplyShadow(e[1], 0) end
+        end
     end
     LC.done = true
 end
