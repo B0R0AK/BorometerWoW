@@ -2,8 +2,8 @@ local _, ns = ...
 local L = ns.L
 
 -- Known places of the old world on the world map (entrances, crossings, flight points, boats,
--- portals, spirit healers) with BoroUI's own symbols. The table at the end is used with its
--- author's permission and belongs to this file: do not move it into a file of its own.
+-- portals, spirit healers) with BoroUI's own symbols. The table at the end is the
+-- owner's own research and belongs to this file: do not move it into a file of its own.
 local M = ns:GetModule("MapExtras")
 local Theme = ns.Theme
 local C = Theme.color
