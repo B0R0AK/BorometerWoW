@@ -30,6 +30,8 @@ ns.SkinLabels = {
         TaxiFrame = { "Flugmeister", "Fenster", "Flugkarte beim Flugmeister" },
         LootFrame = { "Beute", "Fenster", "Das Beutefenster: Karte, Titel, Schließen" },
         StaticPopups = { "Dialoge", "Fenster", "Rückfragen wie „Wirklich löschen?“" },
+        GroupDialogs = { "Bereitschaftscheck", "Fenster", "Bereitschaftscheck und Rollenabfrage in Gruppe und Raid" },
+        FinderDialogs = { "Dungeonfinder-Dialoge", "Fenster", "Rollenbestätigung und „Dungeon bereit“ des Dungeonfinders" },
         Tooltips = { "Tooltips", "Fenster", "Ein und aus auf der Seite „Tooltips“", page = "tooltips" },
         ObjectiveTracker = { "Quest-Tracker", "Fenster", "Ein und aus auf der Seite „Quest-Tracker“, Bereich „Blizzards Tracker“",
             page = "questtracker", area = "blizzard" },

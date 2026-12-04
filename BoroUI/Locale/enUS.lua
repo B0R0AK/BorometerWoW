@@ -2919,3 +2919,7 @@ T["Was der Knopf über seinen Zauber zeigt"] = "What the button shows about its 
 T["Knopf rot tönen, wenn das Ziel außer Reichweite ist"] = "Tint the button red when the target is out of range"
 T["Glühen bei Procs"] = "Proc glow"
 T["Glutrand"] = "Ember edge"
+T["Bereitschaftscheck"] = "Ready check"
+T["Bereitschaftscheck und Rollenabfrage in Gruppe und Raid"] = "Ready check and role poll in party and raid"
+T["Dungeonfinder-Dialoge"] = "Dungeon finder dialogs"
+T["Rollenbestätigung und „Dungeon bereit“ des Dungeonfinders"] = "Role confirmation and \"dungeon ready\" of the dungeon finder"

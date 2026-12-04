@@ -24853,4 +24853,28 @@ test("minimap pins: the map's children are read into a list only when their numb
     if not ok then error(err, 0) end
 end)
 
+test("group dialogs: ready check and dungeon ready get a plate, the first button is the hot one", function()
+    local GD = ns.GroupDialogSkin
+    assert(ns.Skin._byName("GroupDialogs") and ns.Skin:IsEnabled("GroupDialogs"), "registered, on by default")
+    assert(ns.Skin._byName("FinderDialogs").addon == "Blizzard_GroupFinder", "the finder's dialogs wait for their addon")
+    local f = CreateFrame("Frame", "ReadyCheckListenerFrame")
+    f.NineSlice, f.Bg, f.PortraitContainer = w(), w(), w()
+    f.TitleContainer = w()
+    f.TitleContainer.TitleText = f:CreateFontString()
+    f.Text = f:CreateFontString()
+    f.YesButton, f.NoButton = CreateFrame("Button", nil, f), CreateFrame("Button", nil, f)
+    GD.ReadyCheck()
+    local plate = GD.Plate(f)
+    assert(plate and f.NineSlice.alpha == 0 and f.Bg.alpha == 0 and f.PortraitContainer.alpha == 0, "art off, plate on")
+    assert(f.TitleContainer.TitleText.font[1] == ns.Theme.display and f.Text.font[1] == ns.Theme.body, "BoroUI's faces")
+    GD.ReadyCheck()
+    assert(GD.Plate(f) == plate, "once")
+    local d = CreateFrame("Frame", "LFGDungeonReadyDialog")
+    d.Border, d.background = w(), w()
+    d.enterButton, d.leaveButton = CreateFrame("Button", nil, d), CreateFrame("Button", nil, d)
+    GD.DungeonReady()
+    assert(GD.Plate(d) and d.Border.alpha == 0 and d.background.alpha ~= 0, "border off, the dungeon picture stays")
+    ReadyCheckListenerFrame, LFGDungeonReadyDialog = nil, nil
+end)
+
 print(("OK %d tests"):format(passed))
