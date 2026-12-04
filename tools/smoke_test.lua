@@ -2741,6 +2741,24 @@ test("cast bars: the player bar steps aside when another addon switched Blizzard
     CB:Apply()
     S.runTimers()
     assert(not CB.Replaced() and CB.IsOn("player"), "back")
+    -- Second sign: the events stay, but Blizzard's bar is hidden while the player casts.
+    S.casts.player = { kind = "cast", castBarID = 1 }
+    b:Show()
+    S.fire("UNIT_SPELLCAST_START", "player")
+    S.runTimers()
+    assert(not CB.Replaced() and CB.IsOn("player"), "Blizzard's bar shows in a cast: nothing replaced")
+    b:Hide()
+    S.fire("UNIT_SPELLCAST_START", "player")
+    S.runTimers()
+    assert(CB.Replaced() and not CB.IsOn("player") and CB.IsOn("target"), "hidden in a cast: the player bar yields")
+    S.casts.player = nil
+    CB._CastCheck()
+    assert(CB.Replaced(), "no cast: nothing is read")
+    S.casts.player = { kind = "cast", castBarID = 1 }
+    b:Show()
+    CB._CastCheck()
+    assert(not CB.Replaced() and CB.IsOn("player"), "shown again: back")
+    S.casts.player = nil
 end)
 
 test("cast bars: boss bars at the boss frames with room in the column, pet bar optional", function()

@@ -24,12 +24,15 @@ local function cfg() return ns.Config:Get("ownframes").cast end
 -- (unit cleared or events unregistered). BoroUI only fades that bar, so the sign is not its own.
 -- Then BoroUI's player bar steps aside too.
 local replaced = false
+-- Second sign, read while the player casts: Blizzard's bar stays hidden (hidden, reparented or
+-- stopped by its owner). BoroUI itself only fades it, so a cast still shows it.
+local hiddenInCast = false
 function M.Replaced() return replaced end
 local function readReplaced()
     local b, now = PlayerCastingBarFrame, false
     if cfg().yield ~= false and ns.Skin.IsWidget(b) and type(b.IsEventRegistered) == "function" then
         local ok, reg = pcall(b.IsEventRegistered, b, "UNIT_SPELLCAST_START")
-        now = ok and ns.IsPlain(reg) and not reg
+        now = (ok and ns.IsPlain(reg) and not reg) or hiddenInCast
     end
     if now == replaced then return false end
     replaced = now
@@ -389,6 +392,24 @@ function M:OnEnable()
         recheck()
         C_Timer.After(3, recheck)
     end)
+    -- A frame after the player's cast began, Blizzard's bar is up unless another addon keeps it away.
+    local function castCheck()
+        local b = PlayerCastingBarFrame
+        if not ns.Skin.IsWidget(b) or type(b.IsVisible) ~= "function" then return end
+        -- type() only: the values may be secret.
+        local casting = (UnitCastingInfo and type((UnitCastingInfo("player"))) ~= "nil")
+            or (UnitChannelInfo and type((UnitChannelInfo("player"))) ~= "nil")
+        if not casting then return end
+        local seen = b:IsVisible() and true or false
+        if hiddenInCast == not seen then return end
+        hiddenInCast = not seen
+        recheck()
+    end
+    M._CastCheck = castCheck  -- tests
+    local watch = {}
+    local function onCast(_, _, unit) if unit == "player" then C_Timer.After(0, castCheck) end end
+    ns.Events:Register("UNIT_SPELLCAST_START", watch, onCast)
+    ns.Events:Register("UNIT_SPELLCAST_CHANNEL_START", watch, onCast)
     ns.Events:Register("INSTANCE_ENCOUNTER_ENGAGE_UNIT", self, function()
         for i = 1, 5 do refresh("boss" .. i) end
     end)
