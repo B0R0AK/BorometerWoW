@@ -24,6 +24,20 @@ function P.Exists()
     return ok and type(prof) == "table"
 end
 
+-- The template holds bronze; with another colour theme in use its three surface colours follow.
+local function recolor(win)
+    local look = ns.Look
+    if not (look.inUse and look.Surface(look.inUse.surface)) then return end
+    local C = ns.Theme.color
+    local function set(t, c, k)
+        if type(t) == "table" then t[1], t[2], t[3] = c[1] * k, c[2] * k, c[3] * k end
+    end
+    local row = type(win.row_info) == "table" and win.row_info or {}
+    set(row.fixed_texture_background_color, C.comb, 1)
+    set(row.overlay_color, C.comb, 1)
+    set(win.titlebar_texture_color, C.ridge, 1.25)
+end
+
 -- The template's windows; the skin's values only fill keys the template leaves open.
 function P.Windows()
     local data = ns.DetailsProfileData
@@ -43,6 +57,7 @@ function P.Windows()
                 win[k] = v
             end
         end
+        recolor(win)
         win.skin = P.NAME
         out[i] = win
     end

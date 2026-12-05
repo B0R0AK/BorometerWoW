@@ -25195,4 +25195,29 @@ test("look: colour themes for the surfaces (bronze, velvet green, black); applie
     assert(comb[1] == keep[1] and lift[1] == keep[4], "bronze restored")
 end)
 
+test("Details profile: bronze as stored; with another colour theme in use the surfaces of the windows follow", function()
+    local P, Look, C = ns.DetailsProfile, ns.Look, ns.Theme.color
+    local data = ns.DetailsProfileData.instances[1]
+    local keep = Look.inUse
+    Look.inUse = { surface = "bronze" }
+    local w = P.Windows()[1]
+    assert(w.titlebar_texture_color[1] == data.titlebar_texture_color[1]
+        and w.row_info.overlay_color[2] == data.row_info.overlay_color[2], "bronze: the template's values")
+    Look.inUse = { surface = "velvet" }
+    local comb, ridge = C.comb, C.ridge
+    local saved = { comb[1], comb[2], comb[3], ridge[1], ridge[2], ridge[3] }
+    local v = Look.Surface("velvet").color
+    comb[1], comb[2], comb[3] = v.comb[1], v.comb[2], v.comb[3]
+    ridge[1], ridge[2], ridge[3] = v.ridge[1], v.ridge[2], v.ridge[3]
+    w = P.Windows()[1]
+    assert(w.row_info.fixed_texture_background_color[2] == v.comb[2] and w.row_info.fixed_texture_background_color[4] == 1,
+        "row background in the theme, alpha kept")
+    assert(w.row_info.overlay_color[2] == v.comb[2] and w.row_info.overlay_color[4] < 0.5, "overlay too")
+    assert(w.titlebar_texture_color[2] > w.titlebar_texture_color[1] and w.titlebar_texture_color[2] == v.ridge[2] * 1.25,
+        "title bar green")
+    assert(data.titlebar_texture_color[1] > data.titlebar_texture_color[2], "the template itself stays bronze")
+    comb[1], comb[2], comb[3], ridge[1], ridge[2], ridge[3] = saved[1], saved[2], saved[3], saved[4], saved[5], saved[6]
+    Look.inUse = keep
+end)
+
 print(("OK %d tests"):format(passed))
