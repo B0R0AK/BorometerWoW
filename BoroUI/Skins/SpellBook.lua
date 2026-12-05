@@ -16,39 +16,43 @@ local usable = AP.Usable
 local SB = {}
 ns.SpellBookSkin = SB
 local LABEL = "SpellBook"
-local LIFT = { C.text[1], C.text[2], C.text[3], 0.035 }
-SB.LIFT = LIFT
+local CARD, HOVER = 0.04, 0.07  -- strength of the row card and of the veil under the mouse
 
 local entries = setmetatable({}, { __mode = "k" })  -- entry -> { box = plate, placed = bool } | "head"
 local books = setmetatable({}, { __mode = "k" })    -- book -> plate
 local BOOK_ART = { "TopBar", "BookBGHalved", "BookBGLeft", "BookBGRight", "BookCornerFlipbook", "Bookmark" }
 
--- One spell: Blizzard's alphas stay its own, the backplate becomes a light lift; styled once.
+-- One spell, styled once. Blizzard's backplate is muted: it stays lit on rows the mouse has left.
+-- BoroUI draws its own faint card, and a veil the game shows by itself under the mouse.
+local function span(tex, f)
+    tex:SetTexture(Theme.bar)
+    tex:SetPoint("TOPLEFT", f, "TOPLEFT", -6, 0)
+    tex:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+end
+
 local function spell(f)
-    local e = entries[f]
-    if not e then
-        e = {}
-        entries[f] = e
-        -- A faint light lift, no gold: Blizzard shows it at a quarter at rest and fully under the mouse.
-        AP.Glow(f.Backplate, LIFT, true)
-        local text = f.TextContainer
-        Skin.Font(text.Name, "body", C.text)
-        Skin.Font(text.SubName, "hint", C.dim)
-        Skin.Font(text.RequiredLevel, "hint", C.inkSoft)
-        local b = f.Button
-        Skin.Hide(b.BorderShadow)
-        Skin.Hide(b.Border)  -- Blizzard sets its atlas again on every update; alpha stays
-        if CS.IsTexture(b.Icon) then
-            e.box = Theme:Plate(b, { anchor = b.Icon, fill = C.pitch, ring = C.hairStrong, inset = -2, keepRing = true })
-        end
+    if entries[f] then return end
+    local e = {}
+    entries[f] = e
+    -- Vertex alpha 0 keeps it invisible whatever alpha Blizzard sets.
+    if CS.IsTexture(f.Backplate) then f.Backplate:SetVertexColor(0, 0, 0, 0) end
+    local text = f.TextContainer
+    Skin.Font(text.Name, "body", C.text)
+    Skin.Font(text.SubName, "hint", C.dim)
+    Skin.Font(text.RequiredLevel, "hint", C.inkSoft)
+    local b = f.Button
+    Skin.Hide(b.BorderShadow)
+    Skin.Hide(b.Border)  -- Blizzard sets its atlas again on every update; alpha stays
+    if CS.IsTexture(b.Icon) then
+        e.box = Theme:Plate(b, { anchor = b.Icon, fill = C.pitch, ring = C.hairStrong, inset = -2, keepRing = true })
     end
-    -- The shimmer spans the entry. Nothing is anchored in combat; the next paint does it.
-    if not e.placed and CS.IsTexture(f.Backplate) and not InCombatLockdown() then
-        e.placed = true
-        f.Backplate:ClearAllPoints()
-        f.Backplate:SetPoint("TOPLEFT", f, "TOPLEFT", -6, 0)
-        f.Backplate:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
-    end
+    e.card = b:CreateTexture(nil, "BACKGROUND", nil, -8)
+    span(e.card, f)
+    e.card:SetVertexColor(C.text[1], C.text[2], C.text[3], CARD)
+    e.hover = b:CreateTexture(nil, "HIGHLIGHT")
+    span(e.hover, f)
+    e.hover:SetBlendMode("ADD")
+    e.hover:SetVertexColor(C.text[1], C.text[2], C.text[3], HOVER)
 end
 
 -- A section head (SpellBookHeaderTemplate).

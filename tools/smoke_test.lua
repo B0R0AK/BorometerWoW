@@ -20948,9 +20948,10 @@ test("spellbook skin: a switch of its own, lazy with Blizzard_PlayerSpells; page
         -- A spell.
         local f, e = fx.spell1, SB.EntryOf(fx.spell1)
         local back = bzW(f.Backplate)
-        assert(back.texture == T.bar and back.alpha == 0.25, "backplate: BoroUI's shimmer, its alpha stays Blizzard's (rest and pointer)")
-        assert(math.abs(back.vcolor[1] - T.color.text[1] * SB.LIFT[4] * 2) < 1e-6 and SB.LIFT[4] < 0.05, "a faint light lift, no gold wash")
-        assert(back.points[1][1] == "TOPLEFT" and back.points[1][2] == f, "the shimmer spans the entry")
+        assert(back.vcolor[4] == 0 and back.alpha == 0.25 and back.points == nil,
+            "Blizzard's backplate is invisible whatever alpha it gets; never moved")
+        assert(e.card.points[1][2] == f and e.hover.points[1][2] == f and e.card.vcolor[4] < 0.06,
+            "BoroUI's own faint card and hover veil span the entry")
         local name, sub = bzW(f.TextContainer.Name), bzW(f.TextContainer.SubName)
         assert(name.font[1] == T.body and name.tc[1] == T.color.text[1] and name.alpha == nil, "name in light ink; alpha (not learned) stays Blizzard's")
         assert(sub.font[1] == T.body and sub.tc[1] == T.color.dim[1], "rank in smoke")
@@ -20984,10 +20985,9 @@ test("spellbook skin: a switch of its own, lazy with Blizzard_PlayerSpells; page
         table.insert(fx.page2, late)
         S.inCombat = true
         SB.Paint()
-        assert(SB.EntryOf(late).box and bzW(late.Backplate).texture == T.bar and bzW(late.Backplate).points == nil, "in combat: no anchor")
+        assert(SB.EntryOf(late).box and SB.EntryOf(late).card and bzW(late.Backplate).points == nil,
+            "in combat: dressed with own regions, Blizzard's backplate is not moved")
         S.inCombat = false
-        SB.Paint()
-        assert(bzW(late.Backplate).points[1][2] == late, "after combat: placed")
         bzClean("spellbook skin")
     end)
 end)
