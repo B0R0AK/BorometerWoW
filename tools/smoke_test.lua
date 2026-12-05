@@ -23377,7 +23377,7 @@ test("queue eye skin: a switch of its own; switched off, eye and hover box stay 
     bzClean("queue eye skin, off")
 end)
 
-test("queue eye skin: tile behind Blizzard's eye, eye in quiet inks, 'found' and applicants glow; state follows while visible only; nothing written, no hook, no script", function()
+test("queue eye skin: a tile with BoroUI's own eye sign, Blizzard's eye invisible, 'found' and applicants glow; state follows while visible only; nothing written, no hook, no script", function()
     local QS, T, CS = ns.QueueStatusSkin, ns.Theme, ns.CharacterSkin
     local C = T.color
     local skin = ns.Skin._byName("QueueStatus")
@@ -23405,21 +23405,21 @@ test("queue eye skin: tile behind Blizzard's eye, eye in quiet inks, 'found' and
         assert(s and s.plate.owner == fx.eye and s.plate.fill.parent == bzW(fx.eye), "the tile: regions of the Eye frame (one level under the button)")
         local p1, p2 = s.plate.fill.points[1], s.plate.fill.points[2]
         assert(p1[2] == fx.button and p1[4] == 3 and p1[5] == -3 and p2[2] == fx.button and p2[4] == -3, "inside the button's own box")
-        assert(s.plate.lit and s.wash.fill.shown == false and not s.pulse.playing, "light edge; the gold wash rests")
-        -- Blizzard's eye: quiet inks, the alert in full colour.
+        assert(not s.plate.lit and s.wash.fill.shown == false and not s.pulse.playing, "flat tile; the gold wash rests")
+        -- Blizzard's eye pictures are invisible; BoroUI's own sign stands in.
         local st = bzW(fx.eye.texture)
-        assert(st.desaturated == true and st.vcolor[1] == C.dim[1] and st.alpha == nil, "the still eye in ash")
-        for _, k in ipairs({ "EyeInitial", "EyeSearchingLoop", "EyePokeInitial", "EyePokeLoop", "EyePokeEnd" }) do
+        assert(st.vcolor[4] == 0 and st.alpha == nil, "the still eye is invisible")
+        for _, k in ipairs({ "EyeInitial", "EyeSearchingLoop", "EyeMouseOver", "EyePokeInitial", "EyePokeLoop", "EyePokeEnd",
+            "EyeFoundInitial", "EyeFoundLoop" }) do
             for _, t in ipairs(fx.art[k]) do
-                assert(bzW(t).desaturated == true and bzW(t).vcolor[1] == C.inkSoft[1], k .. " in soft ink")
+                assert(bzW(t).vcolor[4] == 0 and bzW(t).alpha == nil, k .. " is invisible")
             end
         end
-        assert(bzW(fx.art.EyeMouseOver[1]).vcolor[1] == C.text[1], "under the pointer: full ink")
-        for _, k in ipairs({ "EyeFoundInitial", "EyeFoundLoop", "GlowBackLoop" }) do
-            for _, t in ipairs(fx.art[k]) do
-                assert(bzW(t).vcolor == nil and bzW(t).desaturated == nil and bzW(t).alpha == nil, k .. " keeps Blizzard's colour")
-            end
+        for _, t in ipairs(fx.art.GlowBackLoop) do
+            assert(bzW(t).vcolor == nil and bzW(t).alpha == nil, "the glow behind keeps Blizzard's colour")
         end
+        assert(s.sign.parent == bzW(fx.eye) and s.sign.texture:find("sign%-eye%.tga") and s.sign.points[1][2] == fx.button,
+            "BoroUI's eye sign, centred on the button")
         assert(bzW(fx.highlight).vcolor == nil and bzW(fx.highlight).alpha == nil, "the applicant burst stays Blizzard's")
         -- Hidden: nothing ticks, nothing listens.
         local probe = CS.ProbeOf(fx.button)
@@ -23433,13 +23433,15 @@ test("queue eye skin: tile behind Blizzard's eye, eye in quiet inks, 'found' and
         -- Blizzard shows the eye (queued).
         bw.shown = true
         probe.scripts.OnShow(probe)
-        assert(QS.task ~= nil and s.hot == false and s.ring == C.ctlEdge and s.plate.ring[1].vcolor[1] == C.ctlEdge[1], "visible: quiet tile, neutral ring")
+        assert(QS.task ~= nil and s.hot == false and s.ring == C.hairStrong and s.plate.ring[1].vcolor[1] == C.hairStrong[1]
+            and s.sign.vcolor[1] == C.inkSoft[1], "visible: quiet tile, neutral ring, sign in soft ink")
         -- The dungeon is ready: Blizzard starts its "found" animation in the event.
         bzW(fx.eye.EyeFoundInitial).shown = true
         S.fire("LFG_PROPOSAL_SHOW")
         assert(not s.hot, "nothing in the same frame")
         S.runTimers(true)
-        assert(s.hot and s.ring == C.gold and s.plate.ring[1].vcolor[1] == C.gold[1] and s.wash.fill.shown and s.pulse.playing,
+        assert(s.hot and s.ring == C.gold and s.plate.ring[1].vcolor[1] == C.gold[1] and s.sign.vcolor[1] == C.gold[1]
+            and s.wash.fill.shown and s.pulse.playing,
             "found: gold ring and a breathing gold wash")
         bzW(fx.eye.EyeFoundInitial).shown = false
         bzW(fx.eye.EyeFoundLoop).shown = true
@@ -23451,7 +23453,7 @@ test("queue eye skin: tile behind Blizzard's eye, eye in quiet inks, 'found' and
         -- Declined or entered, without an event for BoroUI: the scheduler follows.
         bzW(fx.eye.EyeFoundLoop).shown = false
         S.update(0.21)
-        assert(not s.hot and s.ring == C.ctlEdge and s.wash.fill.shown == false and not s.pulse.playing and rings == 1, "back to quiet")
+        assert(not s.hot and s.ring == C.hairStrong and s.sign.vcolor[1] == C.inkSoft[1] and s.wash.fill.shown == false and not s.pulse.playing and rings == 1, "back to quiet")
         -- Applicants for the own group: Blizzard's Highlight is up.
         bzW(fx.highlight).shown = true
         S.update(0.21)
@@ -23460,10 +23462,10 @@ test("queue eye skin: tile behind Blizzard's eye, eye in quiet inks, 'found' and
         -- The pointer.
         bw.mouseOver = true
         S.update(0.21)
-        assert(not s.hot and s.over and s.ring == C.ctlEdgeHi, "pointer: lifted tile, brighter ring")
+        assert(not s.hot and s.over and s.ring == C.amber and s.sign.vcolor[1] == C.text[1], "pointer: lifted tile, amber ring, sign in full ink")
         bw.mouseOver = false
         S.update(0.21)
-        assert(not s.over and s.ring == C.ctlEdge, "pointer gone")
+        assert(not s.over and s.ring == C.hairStrong, "pointer gone")
         s.plate.SetRing = nil
         -- Blizzard hides the eye: the look stops.
         bw.shown = false

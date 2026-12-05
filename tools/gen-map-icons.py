@@ -175,6 +175,18 @@ def leave():
     return im
 
 
+def sign_eye():
+    """Looking for a group: an eye, two arcs and a pupil."""
+    im, d = canvas()
+    w = round(p(0.075))
+    d.arc([p(0.05), p(0.25), p(0.95), p(1.15)], 206.39, 333.61, fill=255, width=w)
+    d.arc([p(0.05), p(-0.15), p(0.95), p(0.75)], 26.39, 153.61, fill=255, width=w)
+    disc(d, 0.115, 0.5, 0.0375)
+    disc(d, 0.885, 0.5, 0.0375)
+    disc(d, 0.5, 0.5, 0.11)
+    return im
+
+
 def sign_left():
     """Page back: a chevron pointing left. Mirrored in the game for "forward"."""
     im, d = canvas()
@@ -242,7 +254,7 @@ def sheet(path):
 if __name__ == "__main__":
     for name, fn in SHAPES.items():
         save("map-" + name + ".tga", fn())
-    for name, fn in {"left": sign_left, "down": sign_down, "max": sign_max, "min": sign_min}.items():
+    for name, fn in {"left": sign_left, "down": sign_down, "max": sign_max, "min": sign_min, "eye": sign_eye}.items():
         save("sign-" + name + ".tga", fn())  # small signs on buttons (Skin.SignButton)
     save("leave.tga", leave())  # the button for leaving a vehicle (Skins/VehicleLeave.lua)
     if "--sheet" in sys.argv:

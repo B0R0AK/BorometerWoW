@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- The group finder eye and its hover box: a tile, the eye in BoroUI's inks, gold on "found".
+-- The group finder eye and its hover box: a tile with BoroUI's own eye sign, gold on "found".
 -- Hookless: no field, hook or script; the button is never anchored, sized, shown or hidden.
 -- The state is read from Blizzard's regions on the scheduler, only while visible.
 local Skin = ns.Skin
@@ -17,10 +17,11 @@ local entries = setmetatable({}, { __mode = "k" })  -- entry of the hover box ->
 local TICK = 0.2
 local INSET = 3
 
--- Animation frames of the eye that turn quiet, with their ink; the "found" frames are not listed.
-local QUIET = { EyeInitial = "inkSoft", EyeSearchingLoop = "inkSoft", EyeMouseOver = "text",
-    EyePokeInitial = "inkSoft", EyePokeLoop = "inkSoft", EyePokeEnd = "inkSoft" }
+-- Blizzard's eye pictures (a grey stone eye and its animations) all go; BoroUI draws one smooth sign.
+local ART = { "EyeInitial", "EyeSearchingLoop", "EyeMouseOver", "EyePokeInitial", "EyePokeLoop", "EyePokeEnd",
+    "EyeFoundInitial", "EyeFoundLoop" }
 local FOUND = { "EyeFoundInitial", "EyeFoundLoop" }
+local SIGN, SIGN_SIZE = "Interface\\AddOns\\BoroUI\\Media\\sign-eye.tga", 22
 local EVENTS = { "LFG_PROPOSAL_SHOW", "LFG_PROPOSAL_FAILED", "LFG_PROPOSAL_SUCCEEDED", "LFG_UPDATE",
     "LFG_LIST_APPLICANT_UPDATED", "LFG_LIST_ACTIVE_ENTRY_UPDATE", "UPDATE_BATTLEFIELD_STATUS" }
 local BOX_EVENTS = { "LFG_UPDATE", "LFG_QUEUE_STATUS_UPDATE", "LFG_ROLE_CHECK_UPDATE", "LFG_PROPOSAL_UPDATE",
@@ -35,22 +36,21 @@ local function isShown(r)
 end
 
 local scratch = {}
-local function tintRegions(frame, ink)
+-- Vertex alpha 0 keeps a picture invisible whatever Blizzard's animation does with its alpha.
+local function mute(frame)
     if not usable(frame) or type(frame.GetRegions) ~= "function" then return end
     local n = Skin.Collect(scratch, frame:GetRegions())
     for i = 1, n do
         local r = scratch[i]
-        if isWidget(r) and type(r.SetDesaturated) == "function" and type(r.SetVertexColor) == "function" then
-            Skin.Tint(r, ink, true)
-        end
+        if isWidget(r) and type(r.SetVertexColor) == "function" then r:SetVertexColor(0, 0, 0, 0) end
     end
 end
 
 local function build(button)
     local eye = button.Eye
     local s = {}
-    s.plate = Theme:Plate(eye, { anchor = button, inset = INSET, radius = R.surface, grad = Theme.grad.lift2,
-        ring = C.ctlEdge, lit = true, keepRing = true })
+    s.plate = Theme:Plate(eye, { anchor = button, inset = INSET, radius = R.surface, grad = Theme.grad.lift1,
+        ring = C.hairStrong, keepRing = true })
     -- The gold wash of the alert: a second fill over the tile, breathing through the engine.
     s.wash = Theme:Plate(eye, { anchor = button, inset = INSET, radius = R.surface, fill = C.pickWash,
         ring = false, base = 3 })
@@ -61,8 +61,12 @@ local function build(button)
     a:SetFromAlpha(0.35)
     a:SetToAlpha(1)
     a:SetDuration(0.8)
-    if isWidget(eye.texture) then Skin.Tint(eye.texture, C.dim, true) end
-    for key, ink in pairs(QUIET) do tintRegions(eye[key], C[ink]) end
+    if isWidget(eye.texture) then eye.texture:SetVertexColor(0, 0, 0, 0) end
+    for _, key in ipairs(ART) do mute(eye[key]) end
+    s.sign = eye:CreateTexture(nil, "OVERLAY")
+    s.sign:SetTexture(SIGN)
+    s.sign:SetSize(SIGN_SIZE, SIGN_SIZE)
+    s.sign:SetPoint("CENTER", button, "CENTER", 0, 0)
     looks[button] = s
     return s
 end
@@ -82,9 +86,15 @@ local function paint(button)
     end
     if over ~= s.over then
         s.over = over
-        s.plate:SetFill(over and Theme.grad.lift3 or Theme.grad.lift2)
+        s.plate:SetFill(over and Theme.grad.lift2 or Theme.grad.lift1)
     end
-    local ring = hot and C.gold or (over and C.ctlEdgeHi or C.ctlEdge)
+    -- The sign: gold when a group is found, light under the mouse, soft otherwise.
+    local ink = hot and C.gold or (over and C.text or C.inkSoft)
+    if ink ~= s.ink then
+        s.ink = ink
+        s.sign:SetVertexColor(ink[1], ink[2], ink[3], 1)
+    end
+    local ring = hot and C.gold or (over and C.amber or C.hairStrong)
     if ring ~= s.ring then
         s.ring = ring
         s.plate:SetRing(ring)
