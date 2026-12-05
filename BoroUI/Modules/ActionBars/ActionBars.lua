@@ -49,6 +49,12 @@ ns.Config:Register("actionbars", defaults)
 local function cfg() return ns.Config:Get("actionbars") end
 -- The defaults are mixed into a bar's table once per table.
 local mixed = setmetatable({}, { __mode = "k" })
+-- Blizzard shows this bar (bars 2 to 8 have a switch in the game's options).
+function M.BarShown(i)
+    local f = BARS[i] and _G[BARS[i].frame]
+    return f and f:IsShown() and true or false
+end
+
 function M.BarConfig(i)
     local b = cfg().bars
     local o = b[i]

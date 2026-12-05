@@ -17,6 +17,9 @@ function P.Rects()
     local sw, sh, us = UIParent:GetWidth(), UIParent:GetHeight(), UIParent:GetEffectiveScale()
     if not (sw and sh and us and sw > 0 and sh > 0 and us > 0) then return out end
     ns.Mover.Each(function(id, entry)
+        -- A bar that is switched off in the game's options is left out.
+        local bar = tonumber(id:match("^ActionBar(%d+)$"))
+        if bar and not ns.ActionBarsModule.BarShown(bar) then return end
         local f = entry.frame
         local left, bottom, w, h, fs = f:GetLeft(), f:GetBottom(), f:GetWidth(), f:GetHeight(), f:GetEffectiveScale()
         -- A frame without a place answers nil; a secret value (hidden from addons in combat) cannot be used.

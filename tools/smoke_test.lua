@@ -25248,6 +25248,19 @@ test("overview: elements stand where they are on screen, a click opens their pag
         assert(r.id ~= "Holder_test_nowhere", "a frame without a place is left out")
         if r.id == "Minimap" then mine = r end
     end
+    -- A bar that Blizzard does not show is not on the plan.
+    local barHolder = CreateFrame("Frame", nil, UIParent)
+    barHolder.left, barHolder.bottom, barHolder.w, barHolder.h, barHolder.shown = 10, 10, 100, 20, true
+    ns.Mover:Register(barHolder, "ActionBar7", { "CENTER", "CENTER", 0, 0 }, "Leiste 7")
+    local oldBar = MultiBar6
+    MultiBar6 = CreateFrame("Frame")
+    MultiBar6:Hide()
+    for _, r in ipairs(O.Rects()) do assert(r.id ~= "ActionBar7", "a bar switched off in the game is left out") end
+    MultiBar6:Show()
+    local seen
+    for _, r in ipairs(O.Rects()) do seen = seen or r.id == "ActionBar7" end
+    assert(seen, "a bar the game shows is on the plan")
+    MultiBar6 = oldBar
     assert(mine and mine.x == 0.75 and mine.y == 0.25 and mine.w == 0.25 and mine.h == 0.25, "shares of the screen")
     BorometerSettings:Hide()
     St:Open("overview")
