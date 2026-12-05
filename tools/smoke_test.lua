@@ -3956,11 +3956,14 @@ test("Weltkarte: the module's switch, a tile that opens the map, areas on the ma
     end
     f.SetArea("map")
     local opened = false
-    local toggle = ToggleWorldMap
-    ToggleWorldMap = function() opened = true end
+    local toggle, ask = ToggleWorldMap, C_Map.OpenWorldMap
+    local tainting = false
+    ToggleWorldMap = function() tainting = true end
+    C_Map.OpenWorldMap = function() opened = true end
     f.tiles.open.scripts.OnClick(f.tiles.open)
-    assert(opened and not BorometerSettings:IsShown(), "tile closes the settings and opens the map")
-    ToggleWorldMap = toggle
+    assert(opened and not tainting and not BorometerSettings:IsShown(),
+        "tile closes the settings and asks the client for the map; Blizzard's toggle is never called from addon code")
+    ToggleWorldMap, C_Map.OpenWorldMap = toggle, ask
     local hit = hitOn("worldmap", ns.L("Dungeoneingänge zeigen"))
     assert(hit, "search finds the entrances")
     local raids = hitOn("worldmap", ns.L("Raideingänge zeigen"))
@@ -6105,13 +6108,17 @@ test("quest tracker: auto-complete quests are handed in with a click, pop-up hin
     local complete = false
     C_QuestLog.IsComplete = function(id) return complete and id == 101 end
     C_QuestLog.GetTitleForQuestID = function(id) return "Quest " .. (id - 100) end
-    local opened
-    QuestMapFrame_OpenToQuestDetails = function(id) opened = id end
+    local opened, tainting
+    QuestMapFrame_OpenToQuestDetails = function() tainting = true end
+    local askMap, zoneOf = C_Map.OpenWorldMap, GetQuestUiMapID
+    C_Map.OpenWorldMap = function(zone) opened = zone end
+    GetQuestUiMapID = function(id) return 1317 + id end
     QT:Apply()
     local r1 = R.rows[1]
     assert(not r1.auto and not r1.edge.shown, "not finished: a normal row")
     r1.scripts.OnClick(r1, "LeftButton")
-    assert(opened == 101 and #S.q.opened == 0, "not finished: the click opens the quest")
+    assert(opened == 1418 and not tainting and #S.q.opened == 0,
+        "not finished: the click asks the client for the quest's zone; Blizzard's quest details are never opened from addon code")
     -- Finished: the row says so and the click hands it in.
     complete = true
     S.fire("QUEST_AUTOCOMPLETE", 101)
@@ -6134,7 +6141,7 @@ test("quest tracker: auto-complete quests are handed in with a click, pop-up hin
     assert(not r2.auto and r2.objs[1].text.text == ns.L("Bereit – beim Questgeber abgeben"))
     opened = nil
     r2.scripts.OnClick(r2, "LeftButton")
-    assert(opened == 102 and #S.q.opened == 1, "ready at the quest giver: the click opens the quest")
+    assert(opened == 1419 and #S.q.opened == 1, "ready at the quest giver: the click opens the quest's zone")
     -- The client's own list: an offered quest and a finished one.
     complete = false
     S.q.popups = { { 205, "OFFER" }, { 102, "COMPLETE" } }
@@ -6161,6 +6168,7 @@ test("quest tracker: auto-complete quests are handed in with a click, pop-up hin
     QT:Apply()
     assert(not R.popups[1]:IsShown(), "no hint for a quest that is gone")
     C_QuestLog.IsComplete, QuestMapFrame_OpenToQuestDetails = nil, nil
+    C_Map.OpenWorldMap, GetQuestUiMapID = askMap, zoneOf
     questStubs()
     QT:Apply()
 end)
@@ -6271,7 +6279,9 @@ test("quest tracker: right click opens a menu (no instant untrack, no abandon), 
     local removed, tracked, opened, shared, details
     C_QuestLog.RemoveQuestWatch = function(id) removed = id end
     C_SuperTrack = { SetSuperTrackedQuestID = function(id) tracked = id end, GetSuperTrackedQuestID = function() return tracked end }
-    QuestMapFrame_OpenToQuestDetails = function(id) opened = id end
+    local askMap2, zoneOf2 = C_Map.OpenWorldMap, GetQuestUiMapID
+    C_Map.OpenWorldMap = function(zone) opened = zone end
+    GetQuestUiMapID = function() return 1418 end
     QT:Apply()
     local r1 = R.rows[1]
     local function texts()
@@ -6284,7 +6294,8 @@ test("quest tracker: right click opens a menu (no instant untrack, no abandon), 
     assert(S.menu.owner == r1 and S.menu.title == "Quest 1", "menu at the row, titled with the quest")
     assert(texts() == table.concat({ ns.L("Pfeil folgt dieser Quest"), ns.L("Auf der Karte zeigen"), ns.L("Nicht mehr verfolgen") }, "|"),
         "entries without a group and without Blizzard's quest utilities: " .. texts())
-    assert(S.menuPick(ns.L("Auf der Karte zeigen")) and opened == 101, "map entry")
+    assert(S.menuPick(ns.L("Auf der Karte zeigen")) and opened == 1418, "map entry: the quest's zone")
+    C_Map.OpenWorldMap, GetQuestUiMapID = askMap2, zoneOf2
     assert(S.menuPick(ns.L("Pfeil folgt dieser Quest")) and tracked == 101, "arrow entry")
     assert(S.menuPick(ns.L("Nicht mehr verfolgen")) and removed == 101, "untrack entry")
     -- In a group with a shareable quest, with Blizzard's QuestUtil: log entry and share.
@@ -14255,7 +14266,8 @@ test("minimap comfort d and e: middle click of choice without a ping, icon size 
     MinimapCluster.Tracking.Button = CreateFrame("Button")
     MinimapCluster.Tracking.Button.OpenMenu = function() opened[#opened + 1] = "tracking" end
     ToggleCalendar = function() opened[#opened + 1] = "calendar" end
-    ToggleWorldMap = function() opened[#opened + 1] = "map" end
+    local askMap = C_Map.OpenWorldMap
+    C_Map.OpenWorldMap = function() opened[#opened + 1] = "map" end
     local p0, r0 = pinged, pingedRight
     for _, what in ipairs({ "tracking", "calendar", "map" }) do
         o.middleClick = what
@@ -14304,7 +14316,7 @@ test("minimap comfort d and e: middle click of choice without a ping, icon size 
     click(Minimap, "RightButton")
     assert(pingedRight == r0 and BorometerAddonTray:IsShown(), "right click stays the addon tray")
     BorometerAddonTray:Hide()
-    ToggleCalendar, ToggleWorldMap = nil, nil
+    ToggleCalendar, C_Map.OpenWorldMap = nil, askMap
     MinimapCluster.Tracking = oldT
     -- The icon size is a setting of its own on the page, with the note about Edit Mode.
     local hit = hitOn("minimap", "Size of the map icons")

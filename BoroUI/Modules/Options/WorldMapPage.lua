@@ -88,7 +88,7 @@ function P.Build()
             { "open", "Weltkarte öffnen", "Die Zusätze gleich auf der Karte ansehen",
                 function()
                     Head.CloseSettings()
-                    if ToggleWorldMap then ToggleWorldMap() end
+                    ns.OpenMap()
                 end },
         },
     })

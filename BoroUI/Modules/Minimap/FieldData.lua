@@ -37,7 +37,7 @@ F.Register({
     available = function() return C_Map ~= nil and C_Map.GetBestMapForUnit ~= nil and C_Map.GetPlayerMapPosition ~= nil end,
     text = function() return ns:GetModule("Minimap").CoordText() end,
     hint = "Klick: Weltkarte",
-    click = function() F.Open("ToggleWorldMap") end,
+    click = function() ns.OpenMap() end,
 })
 
 F.Register({

@@ -136,8 +136,7 @@ local function middle()
         local f = rawget(_G, "ToggleCalendar")
         if type(f) == "function" then f() end
     elseif what == "map" then
-        local f = rawget(_G, "ToggleWorldMap")
-        if type(f) == "function" then f() end
+        ns.OpenMap()
     end
     return true  -- "none" too: the click is taken, nothing pings
 end

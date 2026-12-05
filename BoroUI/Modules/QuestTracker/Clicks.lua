@@ -34,12 +34,11 @@ local function untrack(self)
     end
 end
 
+-- The quest's zone on the map. Blizzard's own "open to quest details" must not be
+-- called from addon code: it "taints" the map's pins (see ns.OpenMap).
 local function openMap(id)
-    if type(QuestMapFrame_OpenToQuestDetails) == "function" then
-        QuestMapFrame_OpenToQuestDetails(id)
-    elseif type(ToggleQuestLog) == "function" then
-        ToggleQuestLog()
-    end
+    local zone = type(GetQuestUiMapID) == "function" and GetQuestUiMapID(id) or nil
+    ns.OpenMap(ns.IsPlain(zone) and type(zone) == "number" and zone > 0 and zone or nil)
 end
 
 local function canShare(id)
