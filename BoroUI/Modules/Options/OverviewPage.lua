@@ -307,9 +307,9 @@ function P.Build()
         end
         -- Names from the top piece down: inside where the name fits and nothing covers it.
         local taken = {}
-        local function free(list, x, y, w)
+        local function free(list, x, y, w, h)
             for _, o in ipairs(list) do
-                if x < o[1] + o[3] and o[1] < x + w and y < o[2] + o[4] and o[2] < y + 12 then return false end
+                if x < o[1] + o[3] and o[1] < x + w and y < o[2] + o[4] and o[2] < y + (h or 12) then return false end
             end
             return true
         end
@@ -320,7 +320,8 @@ function P.Build()
             if not tw or tw < 1 then tw = #b.text:GetText() * 6 end
             local tx, ty = x + (w - tw) / 2, y + h / 2 - 6
             b.tw = tw
-            b.where = tw + 8 <= w and free(taken, tx, ty, tw) and "in" or nil
+            -- Stacked bars overlap by a pixel or two on the plan: only the middle of the name must be free.
+            b.where = tw + 8 <= w and free(taken, tx, ty + 3, tw, 6) and "in" or nil
             b.text:SetShown(b.where == "in")
             b.tag:Hide()
             taken[#taken + 1] = b.box

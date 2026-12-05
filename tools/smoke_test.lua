@@ -25388,4 +25388,29 @@ test("overview: names inside or beside the part, raid groups as one part, hidden
     assert(not f.glow.shown, "the frame goes with the window")
 end)
 
+-- Stacked bars are a little higher on the plan than their share and overlap: each keeps its name inside.
+test("overview: stacked bars that overlap by two pixels all carry their name inside", function()
+    local St, O = ns.Settings, ns.OverviewPage
+    local oldW = UIParent.w
+    UIParent.w = 1600
+    local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+    for i = 1, 3 do
+        local f = CreateFrame("Frame", nil, UIParent)
+        -- 12 of 390 high on the plan, drawn 14 high.
+        f.left, f.bottom, f.w, f.h, f.shown = sw * 0.3, sh * (0.2 + i * 12 / 390), sw * 0.2, sh * 12 / 390, true
+        ns.Mover:Register(f, "Holder_test_stack" .. i, { "CENTER", "CENTER", 0, 0 }, "Stapel " .. i)
+    end
+    St:Open("overview")
+    local f, n = St.Page("overview"), 0
+    for _, b in ipairs(f.pieces) do
+        if b.shown and b.id:find("^Holder_test_stack") then
+            n = n + 1
+            assert(b.text.shown and not b.tag.shown, "named inside: " .. b.id)
+        end
+    end
+    assert(n == 3, "all three stand on the plan")
+    UIParent.w = oldW
+    BorometerSettings:Hide()
+end)
+
 print(("OK %d tests"):format(passed))
