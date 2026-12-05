@@ -25138,4 +25138,22 @@ test("perf: a report while the measurement runs shows BoroUI's own memory too", 
     UpdateAddOnMemoryUsage, GetAddOnMemoryUsage = oldU, oldG
 end)
 
+test("unit frame texts: a text with its own outline gets its font in one step; a second layout changes nothing", function()
+    local OF = ns.OwnFramesModule
+    local f = BorometerUnit_player
+    local o = OF.FrameConfig("player")
+    local keep = o.elements
+    o.elements = { name = { outline = "slugthick", size = 12 } }
+    OF:Apply()
+    assert(f.name.font[2] == 12 and f.name.font[3] == "THICKOUTLINE, SLUG", "own size and outline")
+    local seen, set = {}, f.name.SetFont
+    f.name.SetFont = function(self, file, size, flags) seen[#seen + 1] = flags return set(self, file, size, flags) end
+    OF:Apply()
+    f.name.SetFont = nil
+    assert(#seen == 0, "laid out again: the font is not set to the look's outline and back (" .. #seen .. " calls)")
+    assert(f.name.font[3] == "THICKOUTLINE, SLUG", "and stays")
+    o.elements = keep
+    OF:Apply()
+end)
+
 print(("OK %d tests"):format(passed))

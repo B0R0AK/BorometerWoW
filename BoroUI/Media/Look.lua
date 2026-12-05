@@ -69,6 +69,9 @@ local BLIZZARD_FONTS = { "GameFontNormal", "GameFontHighlight", "GameFontDisable
 
 -- Sets flags on a font object or string; SLUG unknown to the client: plain outline.
 function Look:SetFlags(obj, file, size, flags)
+    -- Already this font: no second call.
+    local f0, s0, fl0 = obj:GetFont()
+    if f0 == file and s0 == size and fl0 == flags then return end
     local ok = pcall(obj.SetFont, obj, file, size, flags)
     if not ok and flags:find("SLUG") then
         local plain = flags:gsub(",?%s*SLUG", ""):gsub("^%s*,%s*", "")

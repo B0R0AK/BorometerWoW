@@ -654,6 +654,18 @@ function M.LaneColor(key)
         or (c0.lane == "loss" and LOSS) or C.comb
 end
 
+-- The layout's font of a text. A text with its own font, size or outline (designer entry `e`) gets
+-- them here at once: a second font change right after the first one did not always show in the game.
+local function baseFont(fs, e, file, size, flags)
+    if type(e) == "table" then
+        if e.font then file = ns.Look:FontPath(e.font) or file end
+        if type(e.size) == "number" and e.size >= 1 then size = e.size end
+        local spec = ns.Look.OutlineSpec(e.outline)
+        if spec then flags = spec.flags end
+    end
+    ns.Look:SetFlags(fs, file, size, flags)
+end
+
 -- Layout of one frame (out of combat: the frame is protected).
 local function layout(f)
     local o, S = M.FrameConfig(f.key), styleFor(f.key)
@@ -813,13 +825,14 @@ local function layout(f)
         end
     end
     if (o.textSize or 0) > 0 then size = o.textSize end
+    local els = type(o.elements) == "table" and o.elements or nil
     if S.nameDisplay and not small then
-        f.name:SetFont(Theme.display, size + 2, Theme:Flags("OUTLINE"))
+        baseFont(f.name, els and els.name, Theme.display, size + 2, Theme:Flags("OUTLINE"))
     else
-        f.name:SetFont(Theme.bodyBold, size, Theme:Flags(""))
+        baseFont(f.name, els and els.name, Theme.bodyBold, size, Theme:Flags(""))
     end
-    f.hpText:SetFont(Theme.bodyBold, size, Theme:Flags(""))
-    f.level:SetFont(Theme.display, size, Theme:Flags("OUTLINE"))
+    baseFont(f.hpText, els and els.health, Theme.bodyBold, size, Theme:Flags(""))
+    baseFont(f.level, els and els.level, Theme.display, size, Theme:Flags("OUTLINE"))
     -- The same shadow on every frame; a per-text outline (designer) sets its own afterwards.
     local shadow = Theme.outlineShadow or 1
     Theme:ApplyShadow(f.name, shadow)
@@ -831,7 +844,7 @@ local function layout(f)
     if f.powerText then
         local showP = o.showPower and hasPower and powerH >= 8
         f.powerText:SetShown(showP and true or false)
-        f.powerText:SetFont(Theme.bodyBold, math.max(8, math.min(12, powerH - 1)), Theme:Flags("OUTLINE"))
+        baseFont(f.powerText, els and els.power, Theme.bodyBold, math.max(8, math.min(12, powerH - 1)), Theme:Flags("OUTLINE"))
     end
     -- The elements' layouts, in their order.
     El.Layout(f, o, g, S)
