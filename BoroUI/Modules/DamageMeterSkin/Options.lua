@@ -183,7 +183,7 @@ local function build()
             { "editmode", "Edit Mode öffnen", "Blizzards eigene Einstellungen des Meters in Blizzards Fenster ändern",
                 function() Head.CloseSettings() end, macro = _G.SLASH_EDITMODE1 or "/editmode" },
             ns.BlizzardPage.MoveTile("Fenster verschieben", "Das Meter mit BoroUIs Rahmen an seinen Platz ziehen",
-                "Holder_meter", "meter", "Geht nur mit „Damage Meter von BoroUI platzieren (riskant)“ auf der Seite „Blizzard-Rahmen“"),
+                "Holder_meter", "meter", "Geht nur mit „Damage Meter von BoroUI platzieren (riskant)“ im Bereich „Fenster“"),
         }
     end
     local areas = details and { { "details", "Details" } } or Options.AREAS
@@ -290,6 +290,7 @@ local function build()
         end)
 
     ns.MeterLayoutOptions.Card(s, f, "window")
+    ns.BlizzardPage.Meter(s, f)
 
     -- Breakdown: own card and rows; nil follows the meter.
     s.area("breakdown", "Aufschlüsselung")
@@ -333,7 +334,7 @@ local function build()
     s.area("link", "Mehrere Fenster")
     s.section("Fenster koppeln", "Fenster 2 und 3 hängen an ihrem Vorgänger und ziehen mit")
     local function link() if ns.MeterLink then ns.MeterLink:Apply() end end
-    s.check("Fenster 1 unten rechts über dem Mikromenü (nur mit BoroUIs Rahmen: Blizzard-Rahmen → Damage Meter)",
+    s.check("Fenster 1 unten rechts über dem Mikromenü (nur mit „Damage Meter von BoroUI platzieren“)",
         getter("corner"), setter("corner"), onChange)
     local SIDE = { { "free", "Frei" }, { "below", "Darunter" }, { "above", "Darüber" }, { "right", "Rechts" },
         { "left", "Links" } }

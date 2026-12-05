@@ -5,7 +5,7 @@ local P = {}
 ns.ActionBarsPage = P
 
 P.AREAS = { { "buttons", "Knöpfe" }, { "texts", "Texte" }, { "bars", "Leisten" }, { "special", "Sonderleisten" },
-    { "micro", "Mikromenü" } }
+    { "micro", "Mikromenü und Taschen" } }
 P.area = "buttons"
 P.bar = 1   -- the bar shown in "Leisten"
 
@@ -19,7 +19,7 @@ P.BARS = BARS
 -- Mover ids to areas; a bar is chosen too.
 function P.AreaOf(id)
     if type(id) ~= "string" then return nil end
-    if id == "Holder_micromenu" then return "micro" end
+    if id == "Holder_micromenu" or id == "Holder_bagbar" then return "micro" end
     local i = tonumber(id:match("^ActionBar(%d+)$") or "")
     if not i then return nil end
     if i == 9 then return "special" end
@@ -210,12 +210,14 @@ function P.Build()
     s.check("Rahmenkunst um den Knopf zeigen", cfgGet("actionbars", "extraArt"), cfgSet("actionbars", "extraArt"), look)
 
     -- Mikromenü.
-    s.area("micro", "Mikromenü", { free = true })
-    s.section("Mikromenü", "Platz und Größe: „Leisten verschieben“ oder die Seite „Blizzard-Rahmen“")
+    s.area("micro", "Mikromenü und Taschen", { free = true })
+    s.section("Mikromenü", "Die kleinen Menüknöpfe für Charakter, Talente, Sammlungen und das Spielmenü")
     local function micro() if ns.Skin.ApplyMicroMenu then ns.Skin.ApplyMicroMenu() end s.refresh() end
     s.row("Stil", UI.Choice(f, { { "buttons", "Kacheln" }, { "bar", "Leiste" }, { "icons", "Nur Symbole" } },
         cfgGet("micromenu", "style"), cfgSet("micromenu", "style"), micro))
     s.check("Erst bei Maus darüber zeigen", cfgGet("micromenu", "fade"), cfgSet("micromenu", "fade"), micro)
+    ns.BlizzardPage.Micro(s, f)
+    ns.BlizzardPage.Bags(s, f)
 
     return Head.Finish(s, f, P.area)
 end

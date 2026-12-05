@@ -10,6 +10,7 @@ local C = Theme.color
 P.AREAS = {
     { "general", "Allgemein" }, { "player", "Spieler" }, { "target", "Ziel und Fokus" }, { "pet", "Begleiter" },
     { "party", "Gruppe" }, { "raid", "Raid" }, { "boss", "Boss" }, { "cast", "Zauberleisten" },
+    { "blizzard", "Blizzards Einheitenfenster" },
 }
 P.area = "general"
 local targetKey = "target"   -- the window shown in "Ziel und Fokus"
@@ -28,7 +29,7 @@ local AREA_OF = { { "^Unit_player$", "player" }, { "^Unit_classpower$", "player"
     { "^Unit_target$", "target" }, { "^Unit_tot$", "target" }, { "^Unit_focus$", "target" },
     { "^CastBar_target$", "target" }, { "^CastBar_focus$", "target" }, { "^Unit_pet$", "pet" },
     { "^CastBar_pet$", "pet" }, { "^Unit_party", "party" }, { "^Unit_raid", "raid" }, { "^Unit_boss", "boss" },
-    { "^CastBar_boss", "boss" } }
+    { "^CastBar_boss", "boss" }, { "^RaidControl$", "party" } }
 function P.AreaOf(id)
     if type(id) ~= "string" then return nil end
     for _, a in ipairs(AREA_OF) do if id:find(a[1]) then return a[2] end end
@@ -223,6 +224,7 @@ function P.Build()
     B.FrameBlock(s, f, "party")
     B.GroupAuras(s, f)
     B.BuffTint(s, f, "party")
+    ns.BlizzardPage.GroupTab(s)
 
     -- Raid (Modules/OwnFrames/RaidOptions.lua).
     s.area("raid", "Raid")
@@ -252,6 +254,14 @@ function P.Build()
     -- Zauberleisten.
     s.area("cast", "Zauberleisten")
     if CL and CL.BuildSharedOptions then CL.BuildSharedOptions(s, f) end
+
+    -- Blizzards Fenster: their skin has a page of its own, opened from here.
+    s.area("blizzard", "Blizzards Einheitenfenster", { free = true })
+    s.section("Aussehen und Platz", "Spieler, Ziel und Fokus von Blizzard, wenn BoroUIs eigene aus sind")
+    s.note("Blizzards Fenster sind nur zu sehen, solange BoroUIs eigene Einheitenfenster aus sind. Ihr Aussehen "
+        .. "im BoroUI-Look und ihr Platz stehen auf einer eigenen Seite.")
+    s.action("Blizzards Fenster einstellen", 220, "Rahmen, Balken, Texte und Platz von Blizzards Fenstern",
+        function() ns.Settings:Open("unitframes") end)
 
     f.onArea(P.area)
     return s.finish()

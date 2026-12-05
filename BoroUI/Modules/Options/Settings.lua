@@ -397,6 +397,8 @@ PAGES = {
         function() return ns.GeneralPage and ns.GeneralPage.Build() end },
     { "look", "Aussehen", "Schrift, Kontur, Akzentfarbe, Flächen (nach dem Neuladen)",
         function() return ns.LookPage and ns.LookPage.Build() end },
+    { "windows", "Fenster und Skins", "Blizzards Fenster und die anderer Addons im BoroUI-Look",
+        function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", addons = {} },
     { "profiles", "Profile", "Profil je Charakter, wechseln, kopieren, Basisprofile, Import und Export",
         function() return ns.ProfilesPage and ns.ProfilesPage.Build() end },
     { "modules", "Module", "Teile von BoroUI an- und ausschalten", function() return ns.ModulesPage and ns.ModulesPage.Build() end },
@@ -439,23 +441,17 @@ PAGES = {
         areaOf = function(id) return ns.MinimapOptions and ns.MinimapOptions.AreaOf(id) end },
     { "worldmap", "Weltkarte", "Dungeon-Eingänge und Wege in andere Gebiete",
         function() return ns.WorldMapPage and ns.WorldMapPage.Build() end, module = "MapExtras", addons = {} },
-    { header = "Fenster und Blizzard", icon = "window" },
-    { "windows", "Fenster und Skins", "Blizzards Fenster und die anderer Addons im BoroUI-Look",
-        function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", addons = {} },
     { "chat", "Chat", "Fläche, Schrift, Teile ein- und ausblenden, Eingabe",
         function() return ns.ChatPage and ns.ChatPage.Build() end, module = "Skins", addons = {},
         areaOf = function(id) return ns.ChatPage and ns.ChatPage.AreaOf(id) end },
     { "tooltips", "Tooltips", "Fläche, Schrift, Lebensbalken, Platz an der Maus oder an fester Stelle",
         function() return ns.TooltipsPage and ns.TooltipsPage.Build() end, module = "Skins", addons = {},
         areaOf = function(id) return ns.TooltipsPage and ns.TooltipsPage.AreaOf(id) end },
-    -- No module gate: the hidden parts work without it.
-    { "holders", "Blizzard-Rahmen", "Blizzards Rahmen platzieren, skalieren oder ausblenden",
-        function() return ns.BlizzardPage and ns.BlizzardPage.Build() end,
-        areaOf = function(id) return ns.BlizzardPage and ns.BlizzardPage.AreaOf(id) end },
-    -- headSwitch: no gate when the module is off, the holders work anyway.
+    -- Blizzard's own unit frames: no line in the sidebar, opened from the page "Einheitenfenster"
+    -- (under). headSwitch: no gate when the module is off, the holders work anyway.
     { "unitframes", "Blizzard-Einheitenfenster", "Spieler, Ziel und Fokus von Blizzard, wenn BoroUIs eigene aus sind",
         function() return ns.UnitFrameOptions and ns.UnitFrameOptions.Build() end,
-        module = "UnitFrames", headSwitch = true, addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
+        module = "UnitFrames", headSwitch = true, under = "ownframes", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
         areaOf = function(id) return ns.UnitFrameOptions and ns.UnitFrameOptions.AreaOf(id) end },
 }
 -- The group of each page.
@@ -479,7 +475,8 @@ Settings.PAGE_W = CONTENT_W  -- width of a page; UI.Foldify makes its cards this
 -- Old page keys that became an area of another page.
 local ALIASES = {
     skins = { "windows", "blizzard" },  -- the skin switches
-    blizzard = { "holders", "bars" },  -- hidden Blizzard parts
+    blizzard = { "actionbars", "micro" },  -- hidden Blizzard parts
+    holders = { "actionbars", "micro" },   -- the page "Blizzard-Rahmen" was shared out (05.12.2026)
 }
 Settings.ALIASES = ALIASES
 local function resolve(key)
@@ -621,7 +618,7 @@ local function showPage(key)
     local p = page(key) or PAGES[2]
     current = p[1]
     refreshNav()
-    for k, nav in pairs(navs) do nav:SetActive(k == current) end
+    for k, nav in pairs(navs) do nav:SetActive(k == (p.under or current)) end
     if showGroup then showGroup(p.group, p[1]) end
     title:SetText(L(p[2]))
     hint:SetText(L(p[3]))
@@ -1035,9 +1032,9 @@ local function build()
                 y = y - NAV_H
             end
             for _, p in ipairs(g.pages) do
-                local b = navs[p[1]]
-                local open = single or not folded[g.name]
-                b:SetShown(open)
+                local b = navs[p[1]] or over  -- a page under another has no line
+                local open = b ~= over and (single or not folded[g.name])
+                if b ~= over then b:SetShown(open) end
                 if open then
                     b:ClearAllPoints()
                     b:SetPoint("TOPLEFT", bar, "TOPLEFT", 6, y)
@@ -1053,7 +1050,7 @@ local function build()
             layoutBar()
         end)
         for _, p in ipairs(g.pages) do
-            navs[p[1]] = navButton(bar, p[2], p[1], #g.pages == 1 and g.icon or nil)
+            if not p.under then navs[p[1]] = navButton(bar, p[2], p[1], #g.pages == 1 and g.icon or nil) end
         end
     end
     Settings.rails, Settings.navs = rails, navs  -- tests
@@ -1119,9 +1116,14 @@ function Settings:Open(key, area)
     end
 end
 
--- /boro <page> [area]: opens a page by its key (no alias), the area only if the page has it.
+-- /boro <page> [area]: opens a page by its key, the area only if the page has it. An old key
+-- (alias) opens the area it became.
 function Settings.OpenPage(key, area)
-    if type(key) ~= "string" or ALIASES[key] or not page(key) then return false end
+    if type(key) ~= "string" or not page(key) then return false end
+    if ALIASES[key] then
+        Settings:Open(key)
+        return true
+    end
     Settings:Open(key)
     local f = built[current]
     if area and f and f.SetArea and f.areas then

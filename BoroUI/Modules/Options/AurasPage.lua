@@ -17,6 +17,7 @@ P.SPACING = { "Abstand", 0, 20, 1 }
 function P.AreaOf(id)
     local kind = type(id) == "string" and id:match("^PlayerAuras_(.+)$")
     if kind == "buffs" or kind == "debuffs" or kind == "highlight" then return kind end
+    if id == "Holder_buffs" or id == "Holder_debuffs" then return "general" end
 end
 
 local function cfgGet(section, key) return function() return ns.Config:Get(section)[key] end end
@@ -175,6 +176,7 @@ function P.Build()
     s.note("Rechtsklick auf einen Buff bricht ihn ab. Waffenverzauberungen stehen bei den Buffs. Änderungen am Aussehen "
         .. "wirken außerhalb des Kampfes. Ohne eigene Fenster gelten Rahmen, Zeit und Zuschnitt für Blizzards Symbole, "
         .. "Größe und Reihen dann im Edit Mode.")
+    ns.BlizzardPage.Buffs(s, f)
 
     s.area("buffs", "Buffs")
     windowArea(s, f, "buffs", applyAll)

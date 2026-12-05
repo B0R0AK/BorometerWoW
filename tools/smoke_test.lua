@@ -2738,8 +2738,8 @@ end)
 test("mover: first open stays open, right click maps to the page, snapping finds the nearest edge", function()
     local M = ns.Mover
     assert(M.PageOf("Unit_player") == "ownframes" and M.PageOf("PlayerAuras_buffs") == "auras")
-    assert(M.PageOf("ActionBar3") == "actionbars" and M.PageOf("Holder_meter") == "meter" and M.PageOf("Holder_buffs") == "holders")
-    assert(M.PageOf("RaidControl") == "blizzard", "group tab: page of the hidden Blizzard parts")
+    assert(M.PageOf("ActionBar3") == "actionbars" and M.PageOf("Holder_meter") == "meter" and M.PageOf("Holder_buffs") == "auras")
+    assert(M.PageOf("RaidControl") == "ownframes", "group tab: with the group frames")
     ns.Hub:ToggleMovers()
     assert(M:IsUnlocked(), "move mode on after the first click")
     M:SetUnlocked(false)
@@ -4189,55 +4189,52 @@ test("Fenster und Skins: skin lists by group with filter, all on/off after a que
     BorometerSettings:Hide()
 end)
 
-test("Blizzard-Rahmen: head with the module's switch, a card per frame by area, hidden parts, the risky meter", function()
-    local St, P = ns.Settings, ns.BlizzardPage
-    local f = pageCheck("holders", P, "chatmeter", { "Chat", "Damage meter (risky)" })
-    insideCards(f, "holders")
-    assert(not f.tiles.move.hot and f.tiles.editmode.macro, "move tile, Edit Mode as a secure tile")
-    -- The meter: off by default, its card says why it is risky.
-    local rows, sec = cardRows(f, "Damage meter (risky)")
-    local said = false
-    for _, it in ipairs(f.items) do
-        if it.sec == sec and it.obj.text and it.obj.text:find("secret number value") then said = true end
+test("Blizzard's frames: every part stands on the page where one looks for it (05.12.2026)", function()
+    local St = ns.Settings
+    -- The old keys open "Mikromenü und Taschen" on the action bars.
+    for _, key in ipairs({ "holders", "blizzard" }) do
+        ns.ActionBarsPage.area = "buttons"
+        St:Open(key)
+        local ab = St.Page("actionbars")
+        assert(ab and ab:IsShown() and ab.area == "micro", key .. " opens the micro menu's area")
     end
-    assert(said, "the risk is explained")
-    local meter = hitOn("holders", "Place the damage meter with BoroUI (risky)")
-    assert(meter and not ns.Holder:Config("meter").enabled, "meter not placed by default")
-    meter.obj.scripts.OnClick(meter.obj)
-    assert(ns.Holder:Config("meter").enabled, "switch writes the holder's setting")
-    meter.obj.scripts.OnClick(meter.obj)
-    assert(not ns.Holder:Config("meter").enabled, "off again")
-    -- The old page "Blizzard ausblenden": its key opens the bars, the switches hide at once.
-    St:Open("blizzard")
-    assert(St.Page("blizzard") == f and f.area == "bars", "old key opens Bars and menus")
+    local ab = St.Page("actionbars")
+    -- Hidden parts switch at once.
     local hide = ns.Config:Get("hide")
-    local caps = hitOn("holders", "Hide the gryphons/wyverns")
+    local caps = hitOn("actionbars", "Hide the gryphons/wyverns")
     local was = hide.endCaps
     caps.obj.scripts.OnClick(caps.obj)
     assert(hide.endCaps == not was, "end caps switch")
     caps.obj.scripts.OnClick(caps.obj)
     assert(hide.endCaps == was, "and back, at once")
     -- Scale of a held frame, and its move button opens the move mode.
-    local bag = cardRows(f, "Bag bar")
+    local bag = cardRows(ab, "Bag bar")
     local s0 = ns.Holder:Config("bagbar").scale
     press(bag.Scale, "+")
     assert(math.abs(ns.Holder:Config("bagbar").scale - (s0 + 0.05)) < 1e-6, "scale of the bag bar")
     ns.Holder:Config("bagbar").scale = s0
-    local move = hitOn("holders", "Move the bag bar")
+    local move = hitOn("actionbars", "Move the bag bar")
     assert(move and move.obj.hintText, "move button with its hint")
     move.obj.scripts.OnClick(move.obj)
     assert(ns.Mover:IsUnlocked(), "move mode open")
     ns.Mover:SetUnlocked(false)
-    -- Right click "Alle Einstellungen": the area of the frame.
-    assert(ns.QuickSettings.PageOf("RaidControl") == "holders" and St.AreaOf("holders", "RaidControl") == "bars")
-    assert(ns.QuickSettings.PageOf("Holder_buffs") == "holders" and St.AreaOf("holders", "Holder_buffs") == "buffs")
-    St:Open("holders", "buffs")
-    assert(f.area == "buffs", "buffs area")
-    -- The search opens the area of a hit.
-    f.SetArea("chatmeter")
-    local hit = hitOn("holders", "Hide the bag bar")
-    St:GoTo(hit)
-    assert(f.area == "bars" and hit.obj:IsShown(), "search opened the bars")
+    -- The meter: off by default, with the damage meter's window.
+    local meter = hitOn("meter", "Place the damage meter with BoroUI (risky)")
+    assert(meter and not ns.Holder:Config("meter").enabled, "meter not placed by default")
+    meter.obj.scripts.OnClick(meter.obj)
+    assert(ns.Holder:Config("meter").enabled, "switch writes the holder's setting")
+    meter.obj.scripts.OnClick(meter.obj)
+    assert(not ns.Holder:Config("meter").enabled, "off again")
+    assert(hitOn("chat", "Place the chat with BoroUI"), "the chat's place stands with the chat")
+    -- Right click "Alle Einstellungen": page and area of the frame.
+    local Q = ns.QuickSettings
+    assert(Q.PageOf("RaidControl") == "ownframes" and St.AreaOf("ownframes", "RaidControl") == "party", "group tab")
+    assert(Q.PageOf("Holder_buffs") == "auras" and St.AreaOf("auras", "Holder_buffs") == "general", "Blizzard's buffs")
+    assert(Q.PageOf("Holder_bagbar") == "actionbars" and St.AreaOf("actionbars", "Holder_bagbar") == "micro", "bag bar")
+    -- Blizzard's unit frames: no line in the sidebar, opened from "Einheitenfenster", which stays raised.
+    assert(not St.navs.unitframes and not St.navs.holders, "no lines of their own")
+    St:Open("unitframes")
+    assert(St.Page("unitframes"):IsShown() and St.navs.ownframes.active, "the page opens under Einheitenfenster")
     BorometerSettings:Hide()
 end)
 
@@ -8482,10 +8479,10 @@ test("settings overhaul: groups, moved settings on their new pages, section card
             assert(p.group, "page in a group: " .. p[1])
         end
     end
-    assert(groups == 4, "four groups")
+    assert(groups == 3, "three groups")
     -- Design revision 02.12.2026: a rail of symbols, the group's pages as a row of switches.
     St:Open("minimap")
-    assert(#St.GROUPS == 4 and St.rails["Übersicht"] and St.rails["Interface"], "one head per group")
+    assert(#St.GROUPS == 3 and St.rails["Übersicht"] and St.rails["Interface"], "one head per group")
     assert(St.rails["Interface"].icon.texture:find("nav%-bars"), "the group's symbol")
     assert(St.surface, "content on its own surface")
     St:Open("meter")
@@ -8509,8 +8506,8 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     on("IDs in Tooltips …", "tools")
     on("Rahmen verschieben", "tools")
     on("Ziehen mit", "tools")
-    on("Greifen/Wyvern ausblenden", "holders")
-    on("Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“", "holders")
+    on("Greifen/Wyvern ausblenden", "actionbars")
+    on("Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“", "ownframes")
     on("Kopfband mit den Reitern", "chat")
     on("Dungeoneingänge zeigen", "worldmap")
     on("Raideingänge zeigen", "worldmap")
@@ -12615,7 +12612,7 @@ test("Module: a row per module with sentence, state and a way to its page; filte
     end
     -- Cards by the groups of the window.
     local heads = shownHeads(f)
-    assert(heads[L("Grundlagen")] and heads[L("Interface")] and heads[L("Fenster und Blizzard")], "a card per group")
+    assert(heads[L("Grundlagen")] and heads[L("Interface")] and not heads[L("Fenster und Blizzard")], "a card per group")
     -- A switch: "after /reload" beside it, the reload glows; back: nothing waits. The state at
     -- login includes the features' own keys (ModulesPage.FEATURES), which earlier tests changed.
     for name in pairs(P.started) do P.started[name] = P.FeatureOn(name) end
@@ -24061,9 +24058,9 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
         for _, p in ipairs(g.pages) do keys[#keys + 1] = p[1] end
         names[g.name] = table.concat(keys, ",")
     end
-    assert(names.Grundlagen == "general,look,profiles,modules,tools,comfort", "Grundlagen: " .. tostring(names.Grundlagen))
-    assert(names.Interface == "ownframes,auras,actionbars,meter,cooldowns,questtracker,xpbar,minimap,worldmap", "Interface: " .. tostring(names.Interface))
-    assert(names["Fenster und Blizzard"] == "windows,chat,tooltips,holders,unitframes", "chat is a skin")
+    assert(names.Grundlagen == "general,look,windows,profiles,modules,tools,comfort", "Grundlagen: " .. tostring(names.Grundlagen))
+    assert(names.Interface == "ownframes,auras,actionbars,meter,cooldowns,questtracker,xpbar,minimap,worldmap,chat,tooltips,unitframes", "Interface: " .. tostring(names.Interface))
+    assert(not names["Fenster und Blizzard"], "the group is gone")
     for _, a in ipairs(ns.WindowsPage.AREAS) do assert(a[1] ~= "npc", "no merchant area on the windows page") end
     -- Komfort: merchant, trainer, loot, gossip; no module gate, no head.
     St:Open("comfort")
@@ -24083,11 +24080,13 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
     assert(St.Page("minimap"):IsShown() and St.Page("minimap").area == "buttons", "/boro minimap <area>")
     SlashCmdList.BOROMETER("frames")
     assert(St.Page("ownframes"):IsShown(), "old commands keep working")
+    SlashCmdList.BOROMETER("holders")
+    assert(St.Page("actionbars"):IsShown() and St.Page("actionbars").area == "micro", "/boro holders opens what it became")
     BorometerSettings:Hide()
     local listed = St.CommandKeys(ns.SlashTaken)
     local set = {}
     for _, k in ipairs(listed) do set[k] = true end
-    assert(set.comfort and set.chat and set.holders and not set.auras and not set.modules, "taken words stay commands")
+    assert(set.comfort and set.chat and set.windows and not set.auras and not set.modules, "taken words stay commands")
     local out = capturePrint(function() SlashCmdList.BOROMETER("help") end)
     local pageLines, perPage = 0, 0
     for _, l in ipairs(out) do
@@ -24187,7 +24186,7 @@ test("Paket C: move tiles select their element; a tile that needs a holder that 
     local cf = St.Page("chat")
     cf:Refresh()
     local ct = cf.tiles.move
-    assert(ct.blocked and ct.text.text:find(ns.L("Blizzard-Rahmen"), 1, true), "blocked, names the page")
+    assert(ct.blocked and ct.text.text == ns.L("Geht nur mit „Chat von BoroUI platzieren“ im Bereich „Aussehen“"), "blocked, names the switch")
     ct.scripts.OnClick(ct)
     assert(not M:IsUnlocked(), "a blocked tile does nothing")
     cfg.enabled = true
@@ -25296,12 +25295,13 @@ test("settings: the sidebar lists every page; a group folds, the open page's gro
     assert(St.navs.general.active and St.navs.general.on.fill.shown, "the open page is raised")
     assert(St.navs.overview.shown and St.navs.overview.icon and not St.rails["Übersicht"].shown, "the overview stands alone")
     assert(St.navs.minimap.shown and St.rails["Interface"].sign.text == "–", "groups start open")
-    St.rails["Interface"]:GetScript("OnClick")()
-    assert(not St.navs.minimap.shown and St.rails["Interface"].sign.text == "+", "a click folds the group")
-    local below = St.rails["Fenster und Blizzard"].points[1][5]
     St:Open("minimap")
-    assert(St.navs.minimap.shown and St.navs.minimap.active, "opening a page unfolds its group")
-    assert(St.rails["Fenster und Blizzard"].points[1][5] < below, "the groups below move down again")
+    St.rails["Grundlagen"]:GetScript("OnClick")()
+    assert(not St.navs.general.shown and St.rails["Grundlagen"].sign.text == "+", "a click folds the group")
+    local below = St.rails["Interface"].points[1][5]
+    St:Open("general")
+    assert(St.navs.general.shown and St.navs.general.active, "opening a page unfolds its group")
+    assert(St.rails["Interface"].points[1][5] < below, "the group below moves down again")
     BorometerSettings:Hide()
 end)
 

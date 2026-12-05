@@ -19,9 +19,9 @@ P.MODULES = {
     { "QuestTracker", "Quest-Tracker", "BoroUIs Quest-Tracker; aus: Blizzards Tracker (oder Questie, Kaliel's Tracker)", "questtracker" },
     { "XPBar", "Erfahrungsbalken", "Eigener Balken für Erfahrung, Ruf und Ehre", "xpbar" },
     { "Skins", "Skins", "Blizzards Fenster und die anderer Addons im BoroUI-Look, auch Chat und Taschen", "windows" },
-    { "Holders", "Blizzard-Rahmen", "Platz und Größe für Blizzards Leisten, Menüs, Buffs und Chat", "holders" },
+    { "Holders", "Blizzard-Rahmen", "Platz und Größe für Blizzards Leisten, Menüs, Buffs und Chat", "actionbars", "micro" },
     { "UnitFrames", "Skin für Blizzards Einheitenfenster", "Blizzards Spieler, Ziel und Fokus im BoroUI-Look, wenn BoroUIs eigene aus sind", "unitframes" },
-    { "RaidControl", "Raid-Steuerung", "Blizzards Gruppen-Lasche am Rand als ein Knopf", "holders", "bars" },
+    { "RaidControl", "Raid-Steuerung", "Blizzards Gruppen-Lasche am Rand als ein Knopf", "ownframes", "party" },
     { "WindowMover", "Fenster verschieben", "Blizzards Fenster mit der Maus ziehen und ihren Platz merken", "tools", "move" },
     { "UIScale", "UI-Skalierung", "Skalierung der Oberfläche, auch unter Blizzards Grenze", "general" },
 }
