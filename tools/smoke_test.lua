@@ -25319,6 +25319,10 @@ test("overview: numbers and list, raid groups as one part, hidden parts only on 
     end
     local oldRaid = IsInRaid
     IsInRaid = function() return false end
+    part("Tooltip", "Tooltip", 0.60, 0.60, 0.004, 0.004, true)
+    ns.Mover:SetActive("Tooltip", true)
+    local asks, oldAsk = 0, RequestTimePlayed
+    RequestTimePlayed = function() asks = asks + 1 end
     part("Unit_raid10", "Raid 1–10", 0.10, 0.10, 0.10, 0.10, true)
     part("Unit_raid25", "Raid 11–25", 0.20, 0.20, 0.10, 0.10, true)
     part("Unit_pet", "Begleiter", 0.50, 0.50, 0.10, 0.05, false)
@@ -25338,25 +25342,36 @@ test("overview: numbers and list, raid groups as one part, hidden parts only on 
     local function piece(id) for _, b in ipairs(f.pieces) do if b.shown and b.id == id then return b end end end
     local function item(id) for _, b in ipairs(f.items) do if b.shown and b.rect.id == id then return b end end end
     assert(not piece("Unit_pet") and item("Unit_pet").num.text == "–", "what is missing stands only in the list")
-    local mini = piece("Minimap")
-    assert(mini and mini.num.text == item("Minimap").num.text and tonumber(mini.num.text), "the same number on plan and list")
+    -- A part with room for its name is not listed; a small one gets a number on plan and list.
+    local mini, small = piece("Minimap"), piece("Tooltip")
+    assert(mini and mini.text.shown and not mini.num.shown and not item("Minimap"), "named on the plan, not in the list")
+    local line = item("Tooltip")
+    assert(small and line and not small.text.shown and tonumber(line.num.text) and small.num.text == line.num.text,
+        "the same number on plan and list")
     -- The pointer on the list line: plan, line and screen turn gold.
-    local line = item("Minimap")
     line:GetScript("OnEnter")(line)
-    assert(mini.pick.fill.shown and line.pick.fill.shown and f.glow.shown, "gold on plan, list and screen")
-    assert(math.abs(f.glow.w - mini.rect.w * sw) < 1e-6, "the frame has the size of the real part")
+    assert(small.pick.fill.shown and line.pick.fill.shown and f.glow.shown, "gold on plan, list and screen")
+    assert(math.abs(f.glow.w - small.rect.w * sw) < 1e-6, "the frame has the size of the real part")
     line:GetScript("OnLeave")(line)
-    assert(not mini.pick.fill.shown and not f.glow.shown, "gone with the pointer")
+    assert(not small.pick.fill.shown and not f.glow.shown, "gone with the pointer")
+    -- Played time: asked once, then shown beside the profile.
+    assert(asks == 1 and not f.theme.text:find("played", 1, true) and not f.theme.text:find("Spielzeit", 1, true), "asked, not known yet")
+    S.fire("TIME_PLAYED_MSG", 3 * 86400 + 5 * 3600 + 60, 100)
+    assert(f.theme.text:find("3") and f.theme.text:find("5"), "days and hours beside the profile: " .. f.theme.text)
+    f:Refresh()
+    assert(asks == 1, "not asked again")
     -- The switch brings the missing ones onto the plan.
     O.away = true
     f:Refresh()
-    assert(piece("Unit_pet") and tonumber(item("Unit_pet").num.text), "shown on demand, with a number")
+    assert(piece("Unit_pet") and piece("Unit_pet").text.shown and not item("Unit_pet"), "shown on demand; named, so not listed")
     O.away = false
+    f:Refresh()
     line = item("Unit_pet")
     line:GetScript("OnClick")(line)
     assert(St.Page("ownframes") and St.Page("ownframes"):IsShown(), "a list line opens the page too")
     UIParent.w = oldW
     IsInRaid = oldRaid
+    RequestTimePlayed = oldAsk
     BorometerSettings:Hide()
     assert(not f.glow.shown, "the frame goes with the window")
 end)

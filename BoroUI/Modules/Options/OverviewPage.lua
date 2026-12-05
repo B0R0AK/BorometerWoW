@@ -2,7 +2,7 @@ local _, ns = ...
 local L = ns.L
 
 -- Settings page "Übersicht": a plan of the player's own screen. Every element of the move mode
--- stands where it is on screen with a number; the list below names them. A click on either opens
+-- stands where it is on screen with its name; the list below names those without room for it. A click on either opens
 -- the element's settings. Last: things that wait for the player.
 local P = {}
 ns.OverviewPage = P
@@ -77,7 +77,7 @@ local COLUMNS = {
 }
 P.away = false  -- also draw what is not on screen now (until the next reload)
 
--- Sorts the elements into the columns and numbers those that stand on the plan (r.n).
+-- Sorts the elements into the columns; r.plan tells which stand on the plan.
 function P.Columns(rects)
     local cols = {}
     for i in ipairs(COLUMNS) do cols[i] = {} end
@@ -86,7 +86,6 @@ function P.Columns(rects)
         for i, c in ipairs(COLUMNS) do if r.key and c[r.key] then at = i end end
         table.insert(cols[at], r)
     end
-    local n = 0
     for _, col in ipairs(cols) do
         table.sort(col, function(a, b)
             if a.shown ~= b.shown then return a.shown end
@@ -94,15 +93,27 @@ function P.Columns(rects)
             if a.x ~= b.x then return a.x < b.x end
             return a.id < b.id
         end)
-        for _, r in ipairs(col) do
-            if r.shown or P.away then
-                n = n + 1
-                r.n = n
-            end
-        end
+        for _, r in ipairs(col) do r.plan = r.shown or P.away end
     end
     return cols
 end
+
+-- Played time of this character. The game tells it only when asked and writes it to the chat too,
+-- so it is asked once per session; from then on the clock counts along.
+local played, playedAt
+function P.Played()
+    if not played then return nil end
+    local minutes = math.floor((played + GetTime() - playedAt) / 60)
+    local days, hours = math.floor(minutes / 1440), math.floor(minutes % 1440 / 60)
+    if days > 0 then return L("%d Tage %d Std"):format(days, hours) end
+    return L("%d Std %d Min"):format(hours, minutes % 60)
+end
+ns.Events:Register("TIME_PLAYED_MSG", P, function(_, _, total)
+    if type(total) ~= "number" then return end
+    played, playedAt = total, GetTime()
+    local f = ns.Settings.Page("overview")
+    if f and f:IsShown() then f:Refresh() end
+end)
 
 -- What waits for the player: { text, sub, button, onClick, hot }.
 function P.Notices()
@@ -247,7 +258,7 @@ function P.Build()
         end
     end
 
-    local listHead = caption(f, "Teile")
+    local listHead = caption(f, "Ohne Namen im Plan")
     local colW = math.floor(width / #COLUMNS)
     local colHeads = {}
     for i, c in ipairs(COLUMNS) do colHeads[i] = caption(f, c[1]) end
@@ -255,12 +266,20 @@ function P.Build()
     local none = Theme:Text(f, nil, C.dimmer, "hint")
     none:SetText(L("Nichts offen."))
 
-    f.pieces, f.items, f.rows, f.plan, f.glow = pieces, items, rows, plan, glow  -- tests
+    local asked = false  -- the played time was asked for
+    f.pieces, f.items, f.rows, f.plan, f.glow, f.theme = pieces, items, rows, plan, glow, theme  -- tests
     function f:Refresh()
         name:SetText(ns.Config:ProfileName() or "")
         local surface = ns.Look.inUse and ns.Look.inUse.surface
         for _, e in ipairs(ns.Look.SURFACES) do
             if e[1] == (surface or "bronze") then theme:SetText(L("Profil · Farbthema %s"):format(L(e[2]))) end
+        end
+        local time = P.Played()
+        if time then
+            theme:SetText(theme:GetText() .. " · " .. L("Spielzeit %s"):format(time))
+        elseif not asked and RequestTimePlayed then
+            asked = true
+            RequestTimePlayed()
         end
         local on, all = 0, 0
         for _, m in ipairs(ns.ModulesPage.MODULES) do
@@ -285,7 +304,7 @@ function P.Build()
         local cols = P.Columns(rects)
         local used = 0
         for _, r in ipairs(rects) do
-            if r.n then
+            if r.plan then
                 used = used + 1
                 local b = pieces[used] or newPiece(plan, mark)
                 pieces[used] = b
@@ -300,7 +319,6 @@ function P.Build()
                 b.rect, b.id, b.key, b.box = r, r.id, r.key, { x, y, w, h }
                 -- An element that is not on screen now is faint.
                 b:SetAlpha(r.shown and 1 or 0.45)
-                b.num:SetText(tostring(r.n))
                 b.text:SetText(L(r.label))
                 b:Show()
             end
@@ -320,41 +338,52 @@ function P.Build()
             local x, y, w, h = b.box[1], b.box[2], b.box[3], b.box[4]
             local tw = b.text:GetStringWidth()
             if not tw or tw < 1 then tw = #b.text:GetText() * 6 end
-            local nw = #b.num:GetText() * 8
+            local nw = 16  -- room for two digits
             local ty = y + h / 2 - 6
             local named = tw + 8 <= w and free(x + (w - tw) / 2, ty, tw)
             local numbered = not named and free(x + (w - nw) / 2, ty, nw)
             b.text:SetShown(named)
             b.num:SetShown(numbered)
+            b.rect.named = named
             taken[#taken + 1] = b.box
             local sw = named and tw or (numbered and nw)
             if sw then taken[#taken + 1] = { x + (w - sw) / 2, ty, sw, 12 } end
         end
 
-        -- The list: every element by name, also those that are not on the plan.
+        -- The list: only what has no name on the plan, numbered, and what is not on the plan (a dash).
         local listTop = TOP + ph + 16
-        listHead:ClearAllPoints()
-        listHead:SetPoint("TOPLEFT", 0, -listTop)
-        local at, longest = 0, 0
+        local n, at, longest = 0, 0, 0
         for ci, col in ipairs(cols) do
+            local ri = 0
+            for _, r in ipairs(col) do
+                if not r.named then
+                    ri, at = ri + 1, at + 1
+                    if r.plan then n = n + 1 end
+                    local b = items[at] or newItem(f, colW - 10, mark)
+                    items[at] = b
+                    b:ClearAllPoints()
+                    b:SetPoint("TOPLEFT", (ci - 1) * colW - 6, -listTop - 40 - (ri - 1) * ITEM_H)
+                    b.rect = r
+                    local ink = r.plan and C.inkSoft or C.dimmer
+                    b.num:SetText(r.plan and tostring(n) or "–")
+                    b.text:SetText(L(r.label))
+                    b.text:SetTextColor(ink[1], ink[2], ink[3])
+                    b:Show()
+                    for _, piece in ipairs(pieces) do
+                        if piece.rect == r then piece.num:SetText(tostring(n)) end
+                    end
+                end
+            end
             colHeads[ci]:ClearAllPoints()
             colHeads[ci]:SetPoint("TOPLEFT", (ci - 1) * colW, -listTop - 22)
-            for ri, r in ipairs(col) do
-                at = at + 1
-                local b = items[at] or newItem(f, colW - 10, mark)
-                items[at] = b
-                b:ClearAllPoints()
-                b:SetPoint("TOPLEFT", (ci - 1) * colW - 6, -listTop - 40 - (ri - 1) * ITEM_H)
-                b.rect = r
-                local ink = r.n and C.inkSoft or C.dimmer
-                b.num:SetText(r.n and tostring(r.n) or "–")
-                b.text:SetText(L(r.label))
-                b.text:SetTextColor(ink[1], ink[2], ink[3])
-                b:Show()
-            end
-            longest = math.max(longest, #col)
+            colHeads[ci]:SetShown(ri > 0)
+            longest = math.max(longest, ri)
         end
         for i = at + 1, #items do items[i]:Hide() end
+        listHead:ClearAllPoints()
+        listHead:SetPoint("TOPLEFT", 0, -listTop)
+        listHead:SetShown(at > 0)
+        if at == 0 then listTop = listTop - 56 end
 
         local rowsTop = listTop + 40 + longest * ITEM_H + 34
         noticeHead:ClearAllPoints()
