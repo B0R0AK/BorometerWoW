@@ -2,14 +2,15 @@ local _, ns = ...
 local L = ns.L
 
 -- Settings page "Übersicht": a plan of the player's own screen. Every element of the move mode
--- stands where it is on screen; a click opens its settings. Below: things that wait for the player.
+-- stands where it is on screen with a number; the list below names them. A click on either opens
+-- the element's settings. Last: things that wait for the player.
 local P = {}
 ns.OverviewPage = P
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
 
 -- TOP: where the plan starts under status line and caption.
-local MIN_W, MIN_H, MAX_H, ROW_H, TOP = 20, 14, 380, 30, 78
+local MIN_W, MIN_H, MAX_H, ROW_H, TOP, ITEM_H = 20, 14, 380, 30, 78, 20
 
 -- Group frames stand on screen even when nobody is in them: these tell when they are empty.
 local EMPTY = {
@@ -25,10 +26,10 @@ local function onScreen(id, f)
     return true
 end
 
--- Every element as shares of the screen: { id, label, x, y, w, h, shown }, x and y from the top left.
--- Hidden ones come first, then the biggest, so shown and small ones lie on top.
+-- Every element as shares of the screen: { id, label, key, x, y, w, h, shown }, x and y from the
+-- top left; key is its settings page. The raid groups are one element.
 function P.Rects()
-    local out = {}
+    local out, raid = {}, nil
     local sw, sh, us = UIParent:GetWidth(), UIParent:GetHeight(), UIParent:GetEffectiveScale()
     if not (sw and sh and us and sw > 0 and sh > 0 and us > 0) then return out end
     ns.Mover.Each(function(id, entry)
@@ -43,9 +44,21 @@ function P.Rects()
         end
         if w <= 0 or h <= 0 then return end
         local k = fs / us
-        out[#out + 1] = { id = id, label = entry.label, x = left * k / sw, y = 1 - (bottom + h) * k / sh,
-            w = w * k / sw, h = h * k / sh, shown = onScreen(id, f) }
+        local r = { id = id, label = entry.label, key = ns.Mover.PageOf(id), x = left * k / sw,
+            y = 1 - (bottom + h) * k / sh, w = w * k / sw, h = h * k / sh, shown = onScreen(id, f) }
+        if not id:find("^Unit_raid") then
+            out[#out + 1] = r
+        elseif not raid then
+            raid, r.label = r, "Raid"
+            out[#out + 1] = r
+        else
+            -- The box around both.
+            local x1, y1 = math.max(raid.x + raid.w, r.x + r.w), math.max(raid.y + raid.h, r.y + r.h)
+            raid.x, raid.y = math.min(raid.x, r.x), math.min(raid.y, r.y)
+            raid.w, raid.h, raid.shown = x1 - raid.x, y1 - raid.y, raid.shown or r.shown
+        end
     end)
+    -- Hidden ones come first, then the biggest, so shown and small ones lie on top.
     table.sort(out, function(a, b)
         if a.shown ~= b.shown then return b.shown end
         local aa, ab = a.w * a.h, b.w * b.h
@@ -53,6 +66,42 @@ function P.Rects()
         return a.id < b.id
     end)
     return out
+end
+
+-- The list under the plan: four columns by settings page; the last takes everything else.
+local COLUMNS = {
+    { "Einheitenfenster", ownframes = true },
+    { "Leisten und Auren", actionbars = true, auras = true, xpbar = true },
+    { "Karte und Quests", minimap = true, questtracker = true },
+    { "Weitere" },
+}
+P.away = false  -- also draw what is not on screen now (until the next reload)
+
+-- Sorts the elements into the columns and numbers those that stand on the plan (r.n).
+function P.Columns(rects)
+    local cols = {}
+    for i in ipairs(COLUMNS) do cols[i] = {} end
+    for _, r in ipairs(rects) do
+        local at = #COLUMNS
+        for i, c in ipairs(COLUMNS) do if r.key and c[r.key] then at = i end end
+        table.insert(cols[at], r)
+    end
+    local n = 0
+    for _, col in ipairs(cols) do
+        table.sort(col, function(a, b)
+            if a.shown ~= b.shown then return a.shown end
+            if a.y ~= b.y then return a.y < b.y end
+            if a.x ~= b.x then return a.x < b.x end
+            return a.id < b.id
+        end)
+        for _, r in ipairs(col) do
+            if r.shown or P.away then
+                n = n + 1
+                r.n = n
+            end
+        end
+    end
+    return cols
 end
 
 -- What waits for the player: { text, sub, button, onClick, hot }.
@@ -92,26 +141,40 @@ local function caption(parent, text)
     return fs
 end
 
--- One element on the plan.
-local function newPiece(plan, hover)
+-- One element on the plan: its number, and its name where there is room.
+local function newPiece(plan, mark)
     local b = CreateFrame("Button", nil, plan)
     Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true, lit = true })
     b.pick = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = C.gold, keepRing = true, base = 1 })
     b.pick:SetShown(false)
+    b.num = Theme:Display(b, "headline", C.dim)
     b.text = Theme:Text(b, Theme.fs.micro, C.inkSoft, "labelBold")
     b.text:SetPoint("CENTER")
-    b:SetScript("OnEnter", function(self)
-        self.pick:SetShown(self.key ~= nil)
-        hover(self.label)
-    end)
-    b:SetScript("OnLeave", function(self)
-        self.pick:SetShown(false)
-        hover(nil)
-    end)
-    b:SetScript("OnClick", function(self)
-        if self.key then ns.Settings:Open(self.key, ns.Settings.AreaOf(self.key, self.id)) end
-    end)
+    b:SetScript("OnEnter", function(self) mark(self.rect) end)
+    b:SetScript("OnLeave", function() mark(nil) end)
+    b:SetScript("OnClick", function(self) P.Open(self.rect) end)
     return b
+end
+
+-- One line of the list: number and name; a dash for what is not on the plan.
+local function newItem(parent, width, mark)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(width, ITEM_H)
+    b.pick = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = C.gold, keepRing = true })
+    b.pick:SetShown(false)
+    b.num = Theme:Display(b, "headline", C.dim)
+    b.num:SetPoint("CENTER", b, "LEFT", 14, 0)
+    b.text = Theme:Text(b, nil, C.inkSoft, "label")
+    b.text:SetPoint("LEFT", 30, 0)
+    b:SetScript("OnEnter", function(self) mark(self.rect) end)
+    b:SetScript("OnLeave", function() mark(nil) end)
+    b:SetScript("OnClick", function(self) P.Open(self.rect) end)
+    return b
+end
+
+-- Opens the settings of an element.
+function P.Open(r)
+    if r and r.key then ns.Settings:Open(r.key, ns.Settings.AreaOf(r.key, r.id)) end
 end
 
 -- One notice: a mark, a sentence, a quiet second sentence, a button.
@@ -154,21 +217,43 @@ function P.Build()
 
     local head = caption(f, "Dein Bildschirm")
     head:SetPoint("TOPLEFT", 0, -TOP + 18)
-    local tip = Theme:Text(f, nil, C.dimmer, "hint")
-    tip:SetPoint("TOPRIGHT", 0, -TOP + 19)
     local plan = CreateFrame("Frame", nil, f)
     Theme:Plate(plan, { radius = R.nest, fill = C.pitch, ring = C.hairStrong, keepRing = true })
-    local function hover(label)
-        local ink = label and C.lite or C.dimmer
-        tip:SetText(L(label or "Ein Klick auf ein Teil öffnet seine Einstellungen"))
-        tip:SetTextColor(ink[1], ink[2], ink[3])
+    local away = ns.UI.Check(f, 250, "Auch zeigen, was gerade fehlt", function() return P.away end,
+        function(v) P.away = v end, function() f:Refresh() end)
+    away:SetPoint("TOPRIGHT", 0, -TOP + 24)
+
+    -- A gold frame around the real element on screen, behind this window.
+    local glow = CreateFrame("Frame", nil, UIParent)
+    glow:SetFrameStrata("HIGH")
+    Theme:Plate(glow, { radius = R.control, fill = C.tint, ring = C.gold, keepRing = true })
+    glow:Hide()
+    f:SetScript("OnHide", function() glow:Hide() end)
+
+    -- The element under the pointer turns gold on the plan, in the list and on screen.
+    local pieces, items, rows = {}, {}, {}
+    local function mark(r)
+        for _, list in ipairs({ pieces, items }) do
+            for _, b in ipairs(list) do b.pick:SetShown(r ~= nil and b.rect == r) end
+        end
+        local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+        glow:SetShown(r ~= nil and sw ~= nil and sh ~= nil)
+        if glow:IsShown() then
+            glow:ClearAllPoints()
+            glow:SetPoint("TOPLEFT", UIParent, "TOPLEFT", r.x * sw, -r.y * sh)
+            glow:SetSize(r.w * sw, r.h * sh)
+        end
     end
+
+    local listHead = caption(f, "Teile")
+    local colW = math.floor(width / #COLUMNS)
+    local colHeads = {}
+    for i, c in ipairs(COLUMNS) do colHeads[i] = caption(f, c[1]) end
     local noticeHead = caption(f, "Hinweise")
     local none = Theme:Text(f, nil, C.dimmer, "hint")
     none:SetText(L("Nichts offen."))
 
-    local pieces, rows = {}, {}
-    f.pieces, f.rows, f.plan = pieces, rows, plan  -- tests
+    f.pieces, f.items, f.rows, f.plan, f.glow = pieces, items, rows, plan, glow  -- tests
     function f:Refresh()
         name:SetText(ns.Config:ProfileName() or "")
         local surface = ns.Look.inUse and ns.Look.inUse.surface
@@ -182,7 +267,8 @@ function P.Build()
         end
         modCount:SetText(tostring(on))
         modText:SetText(L("von %d Modulen an"):format(all))
-        hover(nil)
+        away:Refresh()
+        mark(nil)
 
         -- The plan keeps the shape of the screen.
         local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
@@ -192,49 +278,82 @@ function P.Build()
         plan:SetSize(pw, ph)
         plan:ClearAllPoints()
         plan:SetPoint("TOPLEFT", math.floor((width - pw) / 2), -TOP)
-        local rowsTop = TOP + ph + 34
-        noticeHead:ClearAllPoints()
-        noticeHead:SetPoint("TOPLEFT", 0, -rowsTop + 18)
-        none:ClearAllPoints()
-        none:SetPoint("TOPLEFT", 0, -rowsTop - 4)
 
         local rects = P.Rects()
-        for i, r in ipairs(rects) do
-            local b = pieces[i] or newPiece(plan, hover)
-            pieces[i] = b
-            -- Kept inside the plan and big enough to hit.
-            local w, h = math.max(MIN_W, r.w * pw), math.max(MIN_H, r.h * ph)
-            local x = math.max(0, math.min(pw - w, r.x * pw))
-            local y = math.max(0, math.min(ph - h, r.y * ph))
-            b:SetSize(w, h)
-            b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", plan, "TOPLEFT", x, -y)
-            b:SetFrameLevel(plan:GetFrameLevel() + i)
-            b.id, b.label, b.key = r.id, r.label, ns.Mover.PageOf(r.id)
-            -- An element that is not on screen now is faint.
-            b:SetAlpha(r.shown and 1 or 0.45)
-            b.text:SetText(L(r.label))
-            b.box = { x, y, w, h }
-            b:Show()
+        local cols = P.Columns(rects)
+        local used = 0
+        for _, r in ipairs(rects) do
+            if r.n then
+                used = used + 1
+                local b = pieces[used] or newPiece(plan, mark)
+                pieces[used] = b
+                -- Kept inside the plan and big enough to hit.
+                local w, h = math.max(MIN_W, r.w * pw), math.max(MIN_H, r.h * ph)
+                local x = math.max(0, math.min(pw - w, r.x * pw))
+                local y = math.max(0, math.min(ph - h, r.y * ph))
+                b:SetSize(w, h)
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", plan, "TOPLEFT", x, -y)
+                b:SetFrameLevel(plan:GetFrameLevel() + used)
+                b.rect, b.id, b.key, b.box = r, r.id, r.key, { x, y, w, h }
+                -- An element that is not on screen now is faint.
+                b:SetAlpha(r.shown and 1 or 0.45)
+                b.num:SetText(tostring(r.n))
+                b.text:SetText(L(r.label))
+                b:Show()
+            end
         end
-        -- Names from the top piece down: a name shows only if it fits its piece and nothing covers it.
+        for i = used + 1, #pieces do pieces[i]:Hide() end
+        -- Names from the top piece down: a name shows only if it fits beside the number and nothing
+        -- covers it. Without a name the number stands in the middle.
         local taken = {}
-        for i = #rects, 1, -1 do
+        for i = used, 1, -1 do
             local b = pieces[i]
             local x, y, w, h = b.box[1], b.box[2], b.box[3], b.box[4]
             local tw = b.text:GetStringWidth()
             if not tw or tw < 1 then tw = #b.text:GetText() * 6 end
             local tx, ty = x + (w - tw) / 2, y + h / 2 - 6
-            local free = tw + 6 <= w
+            local free = tw + 44 <= w
             for _, o in ipairs(taken) do
                 if free and tx < o[1] + o[3] and o[1] < tx + tw and ty < o[2] + o[4] and o[2] < ty + 12 then free = false end
             end
             b.text:SetShown(free)
+            b.num:ClearAllPoints()
+            if free then b.num:SetPoint("LEFT", 6, 0) else b.num:SetPoint("CENTER") end
             taken[#taken + 1] = b.box
             if free then taken[#taken + 1] = { tx, ty, tw, 12 } end
         end
-        for i = #rects + 1, #pieces do pieces[i]:Hide() end
 
+        -- The list: every element by name, also those that are not on the plan.
+        local listTop = TOP + ph + 16
+        listHead:ClearAllPoints()
+        listHead:SetPoint("TOPLEFT", 0, -listTop)
+        local at, longest = 0, 0
+        for ci, col in ipairs(cols) do
+            colHeads[ci]:ClearAllPoints()
+            colHeads[ci]:SetPoint("TOPLEFT", (ci - 1) * colW, -listTop - 22)
+            for ri, r in ipairs(col) do
+                at = at + 1
+                local b = items[at] or newItem(f, colW - 10, mark)
+                items[at] = b
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", (ci - 1) * colW - 6, -listTop - 40 - (ri - 1) * ITEM_H)
+                b.rect = r
+                local ink = r.n and C.inkSoft or C.dimmer
+                b.num:SetText(r.n and tostring(r.n) or "–")
+                b.text:SetText(L(r.label))
+                b.text:SetTextColor(ink[1], ink[2], ink[3])
+                b:Show()
+            end
+            longest = math.max(longest, #col)
+        end
+        for i = at + 1, #items do items[i]:Hide() end
+
+        local rowsTop = listTop + 40 + longest * ITEM_H + 34
+        noticeHead:ClearAllPoints()
+        noticeHead:SetPoint("TOPLEFT", 0, -rowsTop + 18)
+        none:ClearAllPoints()
+        none:SetPoint("TOPLEFT", 0, -rowsTop - 4)
         local notices = P.Notices()
         for i, n in ipairs(notices) do
             local row = rows[i] or newRow(f, width)

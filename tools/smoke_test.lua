@@ -25305,4 +25305,60 @@ test("settings: the sidebar lists every page; a group folds, the open page's gro
     BorometerSettings:Hide()
 end)
 
+-- Overview, second pass (05.12.2026): numbers, a list of the parts, the raid as one, a frame on screen.
+test("overview: numbers and list, raid groups as one part, hidden parts only on demand, gold frame", function()
+    local St, O = ns.Settings, ns.OverviewPage
+    local oldW = UIParent.w
+    UIParent.w = 1600
+    local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+    local function part(id, label, x, y, w, h, shown)
+        local f = CreateFrame("Frame", nil, UIParent)
+        f.left, f.bottom, f.w, f.h, f.shown = sw * x, sh * (1 - y - h), sw * w, sh * h, shown
+        ns.Mover:Register(f, id, { "CENTER", "CENTER", 0, 0 }, label)
+        return f
+    end
+    local oldRaid = IsInRaid
+    IsInRaid = function() return false end
+    part("Unit_raid10", "Raid 1–10", 0.10, 0.10, 0.10, 0.10, true)
+    part("Unit_raid25", "Raid 11–25", 0.20, 0.20, 0.10, 0.10, true)
+    part("Unit_pet", "Begleiter", 0.50, 0.50, 0.10, 0.05, false)
+    local raid, pet, raids = nil, nil, 0
+    for _, r in ipairs(O.Rects()) do
+        if r.id:find("^Unit_raid") then raid, raids = r, raids + 1 end
+        if r.id == "Unit_pet" then pet = r end
+    end
+    assert(raids == 1 and raid.label == "Raid", "the raid groups are one part")
+    assert(math.abs(raid.x - 0.10) < 1e-9 and math.abs(raid.w - 0.20) < 1e-9 and math.abs(raid.h - 0.20) < 1e-9, "the box around all")
+    assert(pet and not pet.shown, "no pet: not on screen")
+    assert(not raid.shown, "nobody in the raid: not on screen")
+
+    O.away = false
+    St:Open("overview")
+    local f = St.Page("overview")
+    local function piece(id) for _, b in ipairs(f.pieces) do if b.shown and b.id == id then return b end end end
+    local function item(id) for _, b in ipairs(f.items) do if b.shown and b.rect.id == id then return b end end end
+    assert(not piece("Unit_pet") and item("Unit_pet").num.text == "–", "what is missing stands only in the list")
+    local mini = piece("Minimap")
+    assert(mini and mini.num.text == item("Minimap").num.text and tonumber(mini.num.text), "the same number on plan and list")
+    -- The pointer on the list line: plan, line and screen turn gold.
+    local line = item("Minimap")
+    line:GetScript("OnEnter")(line)
+    assert(mini.pick.fill.shown and line.pick.fill.shown and f.glow.shown, "gold on plan, list and screen")
+    assert(math.abs(f.glow.w - mini.rect.w * sw) < 1e-6, "the frame has the size of the real part")
+    line:GetScript("OnLeave")(line)
+    assert(not mini.pick.fill.shown and not f.glow.shown, "gone with the pointer")
+    -- The switch brings the missing ones onto the plan.
+    O.away = true
+    f:Refresh()
+    assert(piece("Unit_pet") and tonumber(item("Unit_pet").num.text), "shown on demand, with a number")
+    O.away = false
+    line = item("Unit_pet")
+    line:GetScript("OnClick")(line)
+    assert(St.Page("ownframes") and St.Page("ownframes"):IsShown(), "a list line opens the page too")
+    UIParent.w = oldW
+    IsInRaid = oldRaid
+    BorometerSettings:Hide()
+    assert(not f.glow.shown, "the frame goes with the window")
+end)
+
 print(("OK %d tests"):format(passed))
