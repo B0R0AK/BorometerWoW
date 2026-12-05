@@ -25283,6 +25283,9 @@ test("overview: elements stand where they are on screen, a click opens their pag
     local hot
     for _, n in ipairs(O.Notices()) do if n[5] then hot = n end end
     assert(hot and hot[4] == ReloadUI, "reload notice")
+    St:Open("overview")
+    local label = St.Page("overview").rows[1].button.label.text
+    assert(label and label ~= "", "the button of a notice carries its word")
     look.surface = was
     UIParent.w = oldW
     BorometerSettings:Hide()

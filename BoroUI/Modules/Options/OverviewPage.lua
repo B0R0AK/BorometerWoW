@@ -371,7 +371,7 @@ function P.Build()
             row:SetPoint("TOPLEFT", 0, -rowsTop - (i - 1) * ROW_H)
             row.text:SetText(n[1])
             row.sub:SetText(n[2] or "")
-            row.button:SetText(L(n[3]))
+            row.button.label:SetText(L(n[3]))
             row.button:SetHot(n[5] and true or false)
             row.onClick = n[4]
             local ink = n[5] and C.gold or C.hairStrong
