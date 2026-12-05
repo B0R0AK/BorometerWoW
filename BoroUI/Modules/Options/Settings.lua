@@ -429,7 +429,6 @@ PAGES = {
         areaOf = function(id) return ns.QuestTrackerPage and ns.QuestTrackerPage.AreaOf(id) end },
     { "xpbar", "Erfahrungsbalken", "Balken, Text, Modi", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end,
         module = "XPBar", addons = {}, areaOf = function(id) return ns.XPBarOptions and ns.XPBarOptions.AreaOf(id) end },
-    { header = "Karten", icon = "compass" },
     { "minimap", "Minimap", "Form und Größe, Kopfleiste, Knöpfe, Infofelder, Zoom und Sichtbarkeit",
         function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end,
         module = "Minimap", addons = { "SexyMap", "BasicMinimap", "ElvUI" },
@@ -1038,22 +1037,26 @@ local function build()
         local avail = W - RAIL - GAP - PAD * 2 + 6
         for _, g in ipairs(GROUPS) do
             rails[g.name]:SetActive(g.name == name)
-            local total = 0
-            for _, p in ipairs(g.pages) do total = total + navs[p[1]].natural end
-            -- A row wider than the surface: every switch gives up the same share.
-            local squeeze = total + 4 > avail and (total + 4 - avail) / #g.pages or 0
-            local x = 2
-            for _, p in ipairs(g.pages) do
-                local b = navs[p[1]]
-                b:SetShown(g.name == name)
-                if g.name == name then
-                    b:SetWidth(b.natural - squeeze)
+            for _, p in ipairs(g.pages) do navs[p[1]]:SetShown(g.name == name) end
+            if g.name == name then
+                -- A row wider than the surface goes on in a second one; the head grows with it.
+                local x, row, widest = 2, 0, 0
+                for _, p in ipairs(g.pages) do
+                    local b = navs[p[1]]
+                    if x > 2 and x + b.natural + 2 > avail then x, row = 2, row + 1 end
                     b:ClearAllPoints()
-                    b:SetPoint("LEFT", well, "LEFT", x, 0)
-                    x = x + b.natural - squeeze
+                    b:SetPoint("TOPLEFT", well, "TOPLEFT", x, -2 - row * NAV_H)
+                    x = x + b.natural
+                    widest = math.max(widest, x)
                 end
+                well:SetSize(widest + 2, (row + 1) * NAV_H + 4)
+                local more = row * NAV_H
+                hint:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -77 - more)
+                headLine:SetPoint("TOPLEFT", surface, "TOPLEFT", 1, -HEAD - more)
+                headLine:SetPoint("TOPRIGHT", surface, "TOPRIGHT", -1, -HEAD - more)
+                scroll:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -HEAD - 12 - more)
+                Settings.navRows = row + 1  -- tests
             end
-            if g.name == name then well:SetWidth(x + 2) end
         end
     end
 

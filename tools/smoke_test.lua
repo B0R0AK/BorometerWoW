@@ -8482,11 +8482,11 @@ test("settings overhaul: groups, moved settings on their new pages, section card
             assert(p.group, "page in a group: " .. p[1])
         end
     end
-    assert(groups == 5, "five groups")
+    assert(groups == 4, "four groups")
     -- Design revision 02.12.2026: a rail of symbols, the group's pages as a row of switches.
     St:Open("minimap")
-    assert(#St.GROUPS == 5 and St.rails["Karten"] and St.rails["Interface"], "one rail button per group")
-    assert(St.rails["Karten"].icon.texture:find("nav%-compass"), "the group's symbol")
+    assert(#St.GROUPS == 4 and St.rails["Übersicht"] and St.rails["Interface"], "one rail button per group")
+    assert(St.rails["Interface"].icon.texture:find("nav%-bars"), "the group's symbol")
     assert(St.surface, "content on its own surface")
     St:Open("meter")
     BorometerSettings:Hide()
@@ -12615,7 +12615,7 @@ test("Module: a row per module with sentence, state and a way to its page; filte
     end
     -- Cards by the groups of the window.
     local heads = shownHeads(f)
-    assert(heads[L("Grundlagen")] and heads[L("Karten")] and heads[L("Fenster und Blizzard")], "a card per group")
+    assert(heads[L("Grundlagen")] and heads[L("Interface")] and heads[L("Fenster und Blizzard")], "a card per group")
     -- A switch: "after /reload" beside it, the reload glows; back: nothing waits. The state at
     -- login includes the features' own keys (ModulesPage.FEATURES), which earlier tests changed.
     for name in pairs(P.started) do P.started[name] = P.FeatureOn(name) end
@@ -24062,8 +24062,7 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
         names[g.name] = table.concat(keys, ",")
     end
     assert(names.Grundlagen == "general,look,profiles,modules,tools,comfort", "Grundlagen: " .. tostring(names.Grundlagen))
-    assert(names.Interface == "ownframes,auras,actionbars,meter,cooldowns,questtracker,xpbar", "Interface: " .. tostring(names.Interface))
-    assert(names.Karten == "minimap,worldmap", "Karten: " .. tostring(names.Karten))
+    assert(names.Interface == "ownframes,auras,actionbars,meter,cooldowns,questtracker,xpbar,minimap,worldmap", "Interface: " .. tostring(names.Interface))
     assert(names["Fenster und Blizzard"] == "windows,chat,tooltips,holders,unitframes", "chat is a skin")
     for _, a in ipairs(ns.WindowsPage.AREAS) do assert(a[1] ~= "npc", "no merchant area on the windows page") end
     -- Komfort: merchant, trainer, loot, gossip; no module gate, no head.
@@ -25274,6 +25273,25 @@ test("overview: elements stand where they are on screen, a click opens their pag
     assert(hot and hot[4] == ReloadUI, "reload notice")
     look.surface = was
     UIParent.w = oldW
+    BorometerSettings:Hide()
+end)
+
+-- Group "Interface" with nine pages (05.12.2026): the switches go on in a second row.
+test("settings: a row of page switches too wide for the surface wraps", function()
+    local St = ns.Settings
+    St:Open("general")
+    assert(St.navRows == 1, "a short row stays one row")
+    local old = {}
+    for _, key in ipairs({ "ownframes", "auras", "actionbars", "meter", "cooldowns", "questtracker", "xpbar", "minimap", "worldmap" }) do
+        old[key] = St.navs[key].natural
+        St.navs[key].natural = 110
+    end
+    St:Open("ownframes")
+    assert(St.navRows == 2, "nine wide switches take two rows")
+    local second = St.navs.worldmap.points[1]
+    assert(second[5] == -2 - 26, "the last switch stands in the second row")
+    for key, w in pairs(old) do St.navs[key].natural = w end
+    St:Open("general")
     BorometerSettings:Hide()
 end)
 
