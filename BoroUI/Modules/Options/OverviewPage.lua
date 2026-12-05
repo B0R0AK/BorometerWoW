@@ -141,13 +141,15 @@ local function caption(parent, text)
     return fs
 end
 
--- One element on the plan: its number, and its name where there is room.
+-- One element on the plan: its name, or its number where the name has no room.
 local function newPiece(plan, mark)
     local b = CreateFrame("Button", nil, plan)
     Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true, lit = true })
     b.pick = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = C.gold, keepRing = true, base = 1 })
     b.pick:SetShown(false)
     b.num = Theme:Display(b, "headline", C.dim)
+    Theme:SetRole(b.num, "headline", C.dim, 12)
+    b.num:SetPoint("CENTER")
     b.text = Theme:Text(b, Theme.fs.micro, C.inkSoft, "labelBold")
     b.text:SetPoint("CENTER")
     b:SetScript("OnEnter", function(self) mark(self.rect) end)
@@ -304,24 +306,29 @@ function P.Build()
             end
         end
         for i = used + 1, #pieces do pieces[i]:Hide() end
-        -- Names from the top piece down: a name shows only if it fits beside the number and nothing
-        -- covers it. Without a name the number stands in the middle.
+        -- Texts from the top piece down: the name where it fits and nothing covers it, else the
+        -- number, else nothing (the list below names every part).
         local taken = {}
+        local function free(x, y, w)
+            for _, o in ipairs(taken) do
+                if x < o[1] + o[3] and o[1] < x + w and y < o[2] + o[4] and o[2] < y + 12 then return false end
+            end
+            return true
+        end
         for i = used, 1, -1 do
             local b = pieces[i]
             local x, y, w, h = b.box[1], b.box[2], b.box[3], b.box[4]
             local tw = b.text:GetStringWidth()
             if not tw or tw < 1 then tw = #b.text:GetText() * 6 end
-            local tx, ty = x + (w - tw) / 2, y + h / 2 - 6
-            local free = tw + 44 <= w
-            for _, o in ipairs(taken) do
-                if free and tx < o[1] + o[3] and o[1] < tx + tw and ty < o[2] + o[4] and o[2] < ty + 12 then free = false end
-            end
-            b.text:SetShown(free)
-            b.num:ClearAllPoints()
-            if free then b.num:SetPoint("LEFT", 6, 0) else b.num:SetPoint("CENTER") end
+            local nw = #b.num:GetText() * 8
+            local ty = y + h / 2 - 6
+            local named = tw + 8 <= w and free(x + (w - tw) / 2, ty, tw)
+            local numbered = not named and free(x + (w - nw) / 2, ty, nw)
+            b.text:SetShown(named)
+            b.num:SetShown(numbered)
             taken[#taken + 1] = b.box
-            if free then taken[#taken + 1] = { tx, ty, tw, 12 } end
+            local sw = named and tw or (numbered and nw)
+            if sw then taken[#taken + 1] = { x + (w - sw) / 2, ty, sw, 12 } end
         end
 
         -- The list: every element by name, also those that are not on the plan.
