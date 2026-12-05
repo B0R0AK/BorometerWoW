@@ -11,7 +11,7 @@ local C, R = Theme.color, Theme.radius
 local MIN_W, MIN_H, MAX_H, ROW_H = 20, 14, 380, 30
 
 -- Every element as shares of the screen: { id, label, x, y, w, h, shown }, x and y from the top left.
--- The biggest comes first, so the small ones lie on top.
+-- Hidden ones come first, then the biggest, so shown and small ones lie on top.
 function P.Rects()
     local out = {}
     local sw, sh, us = UIParent:GetWidth(), UIParent:GetHeight(), UIParent:GetEffectiveScale()
@@ -29,6 +29,7 @@ function P.Rects()
             w = w * k / sw, h = h * k / sh, shown = f:IsVisible() and true or false }
     end)
     table.sort(out, function(a, b)
+        if a.shown ~= b.shown then return b.shown end
         local aa, ab = a.w * a.h, b.w * b.h
         if aa ~= ab then return aa > ab end
         return a.id < b.id
@@ -99,7 +100,9 @@ end
 local function newRow(parent, width)
     local row = CreateFrame("Frame", nil, parent)
     row:SetSize(width, ROW_H)
-    line(row):SetPoint("TOPLEFT")
+    local top = line(row)
+    top:SetPoint("TOPLEFT")
+    top:SetPoint("TOPRIGHT")
     row.mark = row:CreateTexture(nil, "ARTWORK")
     row.mark:SetTexture(Theme.bar)
     row.mark:SetSize(2, 14)
@@ -127,7 +130,9 @@ function P.Build()
     modText:SetPoint("TOPRIGHT", 0, -7)
     local modCount = Theme:Display(f, "headline", C.gold)
     modCount:SetPoint("RIGHT", modText, "LEFT", -6, 0)
-    line(f):SetPoint("TOPLEFT", 0, -30)
+    local under = line(f)
+    under:SetPoint("TOPLEFT", 0, -30)
+    under:SetPoint("TOPRIGHT", 0, -30)
 
     local head = caption(f, "Dein Bildschirm")
     head:SetPoint("TOPLEFT", 0, -42)
@@ -188,13 +193,27 @@ function P.Build()
             b:SetPoint("TOPLEFT", plan, "TOPLEFT", x, -y)
             b:SetFrameLevel(plan:GetFrameLevel() + i)
             b.id, b.label, b.key = r.id, r.label, ns.Mover.PageOf(r.id)
-            b:SetAlpha(r.shown and 1 or 0.5)
-            local text = L(r.label)
-            b.text:SetText(text)
-            local tw = b.text:GetStringWidth()
-            if not tw or tw < 1 then tw = #text * 6 end
-            b.text:SetShown(tw + 6 <= w and h >= MIN_H)
+            -- An element that is not on screen now is a faint shape; its name shows under the pointer.
+            b:SetAlpha(r.shown and 1 or 0.35)
+            b.text:SetText(L(r.label))
+            b.box = { x, y, w, h }
             b:Show()
+        end
+        -- Names from the top piece down: a name shows only if it fits its piece and nothing covers it.
+        local taken = {}
+        for i = #rects, 1, -1 do
+            local b = pieces[i]
+            local x, y, w, h = b.box[1], b.box[2], b.box[3], b.box[4]
+            local tw = b.text:GetStringWidth()
+            if not tw or tw < 1 then tw = #b.text:GetText() * 6 end
+            local tx, ty = x + (w - tw) / 2, y + h / 2 - 6
+            local free = rects[i].shown and tw + 6 <= w
+            for _, o in ipairs(taken) do
+                if free and tx < o[1] + o[3] and o[1] < tx + tw and ty < o[2] + o[4] and o[2] < ty + 12 then free = false end
+            end
+            b.text:SetShown(free)
+            taken[#taken + 1] = b.box
+            if free then taken[#taken + 1] = { tx, ty, tw, 12 } end
         end
         for i = #rects + 1, #pieces do pieces[i]:Hide() end
 
