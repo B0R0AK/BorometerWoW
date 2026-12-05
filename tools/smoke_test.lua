@@ -4526,7 +4526,7 @@ test("design: plate builds sliced fill, ring, light edge and shadow", function()
     ns.Theme.look = look0
     made[#made], made[#made - 1] = nil, nil
     assert(p.fill.grad[1] == "VERTICAL" and p.fill.grad[3].r == ns.Theme.grad.lift1[1][1], "top color on max")
-    assert(p.ring[1].vc[1] == C.amber[1] and p.ring[1].vc[4] == 0.42, "forged: the line in the accent colour")
+    assert(p.ring[1].vc[1] == C.gold[1] and p.ring[1].vc[4] == 0.55, "forged: the line in the accent colour")
     p:SetRing(C.gold)
     assert(p.ring[1].vc[1] == C.gold[1] and p.ring[1].vc[4] == 1, "a colour that is not a neutral line stays")
     assert(p.lit.vc[1] == C.litEdge[1] and p.shadow.sub < p.fill.sub)

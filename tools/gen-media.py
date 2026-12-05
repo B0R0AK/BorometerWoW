@@ -88,11 +88,12 @@ def rounded_sdf(size, radius):
     return outside + inside - radius  # < 0 inside, in pixels
 
 
-def write_shape(name, alpha):
+def write_shape(name, alpha, light=None):
+    """`light`: brightness per texel (0..1) instead of plain white; the tint in the game multiplies it."""
     h, w = alpha.shape
     a = (np.clip(alpha, 0, 1) * 255).astype(np.uint8)
     rgba = np.zeros((h, w, 4), np.uint8)
-    rgba[..., :3] = 255
+    rgba[..., :3] = 255 if light is None else (np.clip(light, 0, 1) * 255).astype(np.uint8)[..., None]
     rgba[..., 3] = a
     header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, w, h, 32, 8 | 0x20)
     (out / name).write_bytes(header + rgba[..., [2, 1, 0, 3]].tobytes())
@@ -125,10 +126,26 @@ def forged_sdf(size, cut, seed):
     return d
 
 
+# The line of the forged shape is not one tone: it runs through darker and lighter stretches, like
+# worn metal. The waves repeat exactly over one edge strip, so the tiled edges join without a step.
+def worn_light(size, margin, seed):
+    rng = np.random.default_rng(100 + seed)
+    t = (np.arange(size) + 0.5 - margin) / (size - 2 * margin)
+
+    def wave():
+        w = np.zeros(size)
+        for cycles, amount in ((1, 0.5), (2, 0.3), (3, 0.25), (5, 0.15)):
+            w += amount * np.sin(2 * np.pi * (cycles * t + rng.uniform()))
+        return w
+
+    return np.clip(0.66 + 0.34 * (wave()[None, :] + wave()[:, None]), 0.28, 1.0)
+
+
 for radius in (5, 6, 9, 11):
     d = forged_sdf(128, radius, radius)
     write_shape(f"cut{radius}.tga", 0.5 - d)
-    write_shape(f"cutring{radius}.tga", np.clip(0.5 - d, 0, 1) * np.clip(d + 1.5, 0, 1))
+    write_shape(f"cutring{radius}.tga", np.clip(0.5 - d, 0, 1) * np.clip(d + 1.5, 0, 1),
+                worn_light(128, radius + 2, radius))
 
 # Soft drop shadow (DESIGN.md --cast: 0 8px 24px -12px): a blurred rounded block, 64x64, margin 24.
 # The block (full strength 0.9) lies 8 texels inside the texture, corner radius 14, as before. From

@@ -219,8 +219,9 @@ function Plate:SetRing(color, alpha)
     -- The forged look: the neutral grey lines turn to the accent colour.
     if Theme.look and Theme.look.corners == "cut" then
         local C = Theme.color
-        ACCENT = ACCENT or { [C.hair] = { C.amber, 0.30 }, [C.hairStrong] = { C.amber, 0.42 },
-            [C.ctlEdge] = { C.amber, 0.60 }, [C.ctlEdgeHi] = { C.gold, 0.85 } }
+        -- From the light tone of the accent: the line's picture darkens it in stretches.
+        ACCENT = ACCENT or { [C.hair] = { C.gold, 0.40 }, [C.hairStrong] = { C.gold, 0.55 },
+            [C.ctlEdge] = { C.gold, 0.75 }, [C.ctlEdgeHi] = { C.lite, 0.95 } }
         local to = ACCENT[color]
         if to then color, alpha = to[1], alpha or to[2] end
     end
