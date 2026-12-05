@@ -11,11 +11,10 @@ local STRETCHED = Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched 
 -- Tiling metal grain (tools/gen-bars.py) for the look's switch "grain".
 Theme.grain = "Interface\\AddOns\\BoroUI\\Media\\plate-grain.tga"
 
-local TILED = Enum.UITextureSliceMode and Enum.UITextureSliceMode.Tiled or 1
-local function sliced(tex, file, margin, tiled)
+local function sliced(tex, file, margin)
     tex:SetTexture(file)
     tex:SetTextureSliceMargins(margin, margin, margin, margin)
-    tex:SetTextureSliceMode(tiled and TILED or STRETCHED)
+    tex:SetTextureSliceMode(STRETCHED)
 end
 
 local function gradient(tex, top, bottom, alpha)
@@ -87,7 +86,7 @@ function Theme:Plate(owner, opts)
     opts = opts or {}
     local anchor, inset = opts.anchor or owner, opts.inset or 0
     local layer, base = opts.layer or "BACKGROUND", opts.base or 0
-    -- Global look (Media/Look.lua): corners cut (forged) | round | soft (all 5) | square, rings on/off.
+    -- Global look (Media/Look.lua): corners round | soft (all 5) | square, rings on/off.
     local look = self.look
     local radius = opts.radius or 0
     -- Quiet rings: small plates draw no ring at rest.
@@ -97,7 +96,6 @@ function Theme:Plate(owner, opts)
     local ringOpt = opts.ring
     if look and not look.rings and not opts.keepRing then ringOpt = false end
     local shape = self.shape[radius]
-    if look and look.corners == "cut" then shape = self.shapeCut[radius] end
     -- round = true: a circle instead of a rounded box (not in the square look).
     if opts.round and radius > 0 then shape = self.shape.round end
     local p = setmetatable({ owner = owner, quiet = quiet, ringOn = true }, Plate)
@@ -120,7 +118,7 @@ function Theme:Plate(owner, opts)
 
     local fill = owner:CreateTexture(nil, layer, nil, SUB.fill + base)
     if not shape then fill:SetTexture(self.bar)
-    elseif shape.margin then sliced(fill, shape.fill, shape.margin, shape.tiled)
+    elseif shape.margin then sliced(fill, shape.fill, shape.margin)
     else fill:SetTexture(shape.fill) end
     fill:SetPoint("TOPLEFT", anchor, "TOPLEFT", inset, -inset)
     fill:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -inset, inset)
@@ -142,7 +140,7 @@ function Theme:Plate(owner, opts)
     if ringOpt ~= false then
         if shape then
             local ring = owner:CreateTexture(nil, layer, nil, SUB.ring + base)
-            if shape.margin then sliced(ring, shape.ring, shape.margin, shape.tiled) else ring:SetTexture(shape.ring) end
+            if shape.margin then sliced(ring, shape.ring, shape.margin) else ring:SetTexture(shape.ring) end
             ring:SetAllPoints(fill)
             p.ring = { ring }
         else
@@ -203,7 +201,7 @@ function Plate:SetFill(fill, alpha)
     end
 end
 
-local NEUTRAL, ACCENT
+local NEUTRAL
 function Plate:SetRing(color, alpha)
     if not self.ring then return end
     if self.quiet then
@@ -215,15 +213,6 @@ function Plate:SetRing(color, alpha)
             local shown = on and (self.fill == nil or self.fill:IsShown())
             for _, t in ipairs(self.ring) do t:SetShown(shown) end
         end
-    end
-    -- The forged look: the neutral grey lines turn to the accent colour.
-    if Theme.look and Theme.look.corners == "cut" then
-        local C = Theme.color
-        -- From the light tone of the accent: the line's picture darkens it in stretches.
-        ACCENT = ACCENT or { [C.hair] = { C.gold, 0.40 }, [C.hairStrong] = { C.gold, 0.55 },
-            [C.ctlEdge] = { C.gold, 0.75 }, [C.ctlEdgeHi] = { C.lite, 0.95 } }
-        local to = ACCENT[color]
-        if to then color, alpha = to[1], alpha or to[2] end
     end
     for _, t in ipairs(self.ring) do t:SetVertexColor(color[1], color[2], color[3], alpha or color[4] or 1) end
 end

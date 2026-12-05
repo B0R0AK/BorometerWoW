@@ -88,12 +88,11 @@ def rounded_sdf(size, radius):
     return outside + inside - radius  # < 0 inside, in pixels
 
 
-def write_shape(name, alpha, light=None):
-    """`light`: brightness per texel (0..1) instead of plain white; the tint in the game multiplies it."""
+def write_shape(name, alpha):
     h, w = alpha.shape
     a = (np.clip(alpha, 0, 1) * 255).astype(np.uint8)
     rgba = np.zeros((h, w, 4), np.uint8)
-    rgba[..., :3] = 255 if light is None else (np.clip(light, 0, 1) * 255).astype(np.uint8)[..., None]
+    rgba[..., :3] = 255
     rgba[..., 3] = a
     header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, w, h, 32, 8 | 0x20)
     (out / name).write_bytes(header + rgba[..., [2, 1, 0, 3]].tobytes())
@@ -103,49 +102,6 @@ for radius in (5, 6, 9, 11):
     d = rounded_sdf(32, radius)
     write_shape(f"round{radius}.tga", 0.5 - d)                        # filled, 1px AA edge
     write_shape(f"ring{radius}.tga", np.clip(0.5 - d, 0, 1) * np.clip(d + 1.5, 0, 1))  # 1px ring
-
-# BoroUI's own shape, "forged" (look corners = "cut"): the top right corner is cut off at 45 degrees,
-# as long as the radius of the round shape; the other corners stay nearly square (radius 2). The
-# outline is slightly nibbled: small shallow bites along every edge. 128x128, so the edge strips
-# (tiled in the game, not stretched) repeat only about every 100 px. Bites stay clear of the corners.
-def forged_sdf(size, cut, seed):
-    yy, xx = np.mgrid[0:size, 0:size] + 0.5
-    d = rounded_sdf(size, 2)
-    d = np.maximum(d, (cut - ((size - xx) + yy)) / np.sqrt(2))
-    rng = np.random.default_rng(seed)
-    margin = cut + 2
-    lo, hi = margin + 5, size - margin - 5
-    for edge in range(4):
-        at = lo + (hi - lo) * (np.array([0.16, 0.52, 0.83]) + rng.uniform(-0.09, 0.09, 3))
-        for pos in at:
-            radius = rng.uniform(2.2, 3.6)          # half width of a bite, about
-            depth = rng.uniform(0.7, 1.5)           # how far it reaches into the plate
-            out_by = radius - depth                 # the circle's centre lies outside the edge
-            cx, cy = ((pos, -out_by), (size + out_by, pos), (pos, size + out_by), (-out_by, pos))[edge]
-            d = np.maximum(d, radius - np.hypot(xx - cx, yy - cy))
-    return d
-
-
-# The line of the forged shape is not one tone: it runs through darker and lighter stretches, like
-# worn metal. The waves repeat exactly over one edge strip, so the tiled edges join without a step.
-def worn_light(size, margin, seed):
-    rng = np.random.default_rng(100 + seed)
-    t = (np.arange(size) + 0.5 - margin) / (size - 2 * margin)
-
-    def wave():
-        w = np.zeros(size)
-        for cycles, amount in ((1, 0.5), (2, 0.3), (3, 0.25), (5, 0.15)):
-            w += amount * np.sin(2 * np.pi * (cycles * t + rng.uniform()))
-        return w
-
-    return np.clip(0.66 + 0.34 * (wave()[None, :] + wave()[:, None]), 0.28, 1.0)
-
-
-for radius in (5, 6, 9, 11):
-    d = forged_sdf(128, radius, radius)
-    write_shape(f"cut{radius}.tga", 0.5 - d)
-    write_shape(f"cutring{radius}.tga", np.clip(0.5 - d, 0, 1) * np.clip(d + 1.5, 0, 1),
-                worn_light(128, radius + 2, radius))
 
 # Soft drop shadow (DESIGN.md --cast: 0 8px 24px -12px): a blurred rounded block, 64x64, margin 24.
 # The block (full strength 0.9) lies 8 texels inside the texture, corner radius 14, as before. From
