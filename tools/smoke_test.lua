@@ -3715,7 +3715,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     BorometerSettings:Hide()
 end)
 
--- Pages of the group "Kampf" built like "Einheitenfenster" (02.12.2026): helpers for the tests below.
+-- Pages of the group "Interface" built like "Einheitenfenster" (02.12.2026): helpers for the tests below.
 local function pageCheck(key, P, pick, titles)
     local St = ns.Settings
     St:Open(key)
@@ -8485,7 +8485,7 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     assert(groups == 4, "four groups")
     -- Design revision 02.12.2026: a rail of symbols, the group's pages as a row of switches.
     St:Open("minimap")
-    assert(#St.GROUPS == 4 and St.rails["Karte und Welt"] and St.rails["Kampf"], "one rail button per group")
+    assert(#St.GROUPS == 4 and St.rails["Karte und Welt"] and St.rails["Interface"], "one rail button per group")
     assert(St.rails["Karte und Welt"].icon.texture:find("nav%-compass"), "the group's symbol")
     assert(St.surface, "content on its own surface")
     St:Open("meter")
@@ -16123,7 +16123,7 @@ test("cooldowns page: looks, own label and Blizzard's swing timer rows", functio
     for _, g in ipairs(St.GROUPS) do
         for _, p in ipairs(g.pages) do if p[1] == "cooldowns" then found = g.name end end
     end
-    assert(found == "Kampf", "the page stands with the fight displays")
+    assert(found == "Interface", "the page stands with the fight displays")
     St:Open("cooldowns", "swing")
     local f = St.Page("cooldowns")
     assert(f.tiles.editmode, "tile: open Edit Mode")
@@ -24062,7 +24062,7 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
         names[g.name] = table.concat(keys, ",")
     end
     assert(names.Grundlagen == "general,look,profiles,modules,tools,comfort", "Grundlagen: " .. tostring(names.Grundlagen))
-    assert(names.Kampf == "ownframes,auras,actionbars,meter,cooldowns", "Kampf: " .. tostring(names.Kampf))
+    assert(names.Interface == "ownframes,auras,actionbars,meter,cooldowns", "Interface: " .. tostring(names.Interface))
     assert(names["Karte und Welt"] == "minimap,worldmap,questtracker,xpbar", "chat left Karte und Welt")
     assert(names["Fenster und Blizzard"] == "windows,chat,tooltips,holders,unitframes", "chat is a skin")
     for _, a in ipairs(ns.WindowsPage.AREAS) do assert(a[1] ~= "npc", "no merchant area on the windows page") end

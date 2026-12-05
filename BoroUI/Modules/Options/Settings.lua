@@ -401,7 +401,7 @@ PAGES = {
     -- No module gate: the helpers at merchants and NPCs have none.
     { "comfort", "Komfort", "Händler, Lehrer, Beute und Gespräch mit NPCs",
         function() return ns.ComfortPage and ns.ComfortPage.Build() end },
-    { header = "Kampf", icon = "bars" },
+    { header = "Interface", icon = "bars" },
     { "ownframes", "Einheitenfenster", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Gruppe, Raid, Boss",
         function() return ns.OwnFramesPage and ns.OwnFramesPage.Build() end,
         module = "OwnFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
