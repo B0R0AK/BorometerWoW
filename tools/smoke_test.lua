@@ -23405,6 +23405,8 @@ test("queue eye skin: a tile with BoroUI's own eye sign, Blizzard's eye invisibl
         assert(s and s.plate.owner == fx.eye and s.plate.fill.parent == bzW(fx.eye), "the tile: regions of the Eye frame (one level under the button)")
         local p1, p2 = s.plate.fill.points[1], s.plate.fill.points[2]
         assert(p1[2] == fx.button and p1[4] == 3 and p1[5] == -3 and p2[2] == fx.button and p2[4] == -3, "inside the button's own box")
+        assert(s.plate.fill.texture:find("disc%.tga") and s.plate.ring[1].texture:find("disc%-ring%.tga")
+            and s.wash.fill.texture:find("disc%.tga"), "the tile is a circle")
         assert(not s.plate.lit and s.wash.fill.shown == false and not s.pulse.playing, "flat tile; the gold wash rests")
         -- Blizzard's eye pictures are invisible; BoroUI's own sign stands in.
         local st = bzW(fx.eye.texture)

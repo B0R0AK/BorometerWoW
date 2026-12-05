@@ -96,6 +96,8 @@ function Theme:Plate(owner, opts)
     local ringOpt = opts.ring
     if look and not look.rings and not opts.keepRing then ringOpt = false end
     local shape = self.shape[radius]
+    -- round = true: a circle instead of a rounded box (not in the square look).
+    if opts.round and radius > 0 then shape = self.shape.round end
     local p = setmetatable({ owner = owner, quiet = quiet, ringOn = true }, Plate)
 
     if opts.shadow then
@@ -115,7 +117,9 @@ function Theme:Plate(owner, opts)
     end
 
     local fill = owner:CreateTexture(nil, layer, nil, SUB.fill + base)
-    if shape then sliced(fill, shape.fill, shape.margin) else fill:SetTexture(self.bar) end
+    if not shape then fill:SetTexture(self.bar)
+    elseif shape.margin then sliced(fill, shape.fill, shape.margin)
+    else fill:SetTexture(shape.fill) end
     fill:SetPoint("TOPLEFT", anchor, "TOPLEFT", inset, -inset)
     fill:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -inset, inset)
     p.fill = fill
@@ -136,7 +140,7 @@ function Theme:Plate(owner, opts)
     if ringOpt ~= false then
         if shape then
             local ring = owner:CreateTexture(nil, layer, nil, SUB.ring + base)
-            sliced(ring, shape.ring, shape.margin)
+            if shape.margin then sliced(ring, shape.ring, shape.margin) else ring:SetTexture(shape.ring) end
             ring:SetAllPoints(fill)
             p.ring = { ring }
         else

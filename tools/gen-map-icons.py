@@ -65,6 +65,23 @@ def save(name, im):
     (out / name).write_bytes(header + bgra.tobytes())
 
 
+def save_round(name, ring):
+    """A circle that fills its box, 64 x 64: the round tile (Theme:Plate with round = true). `ring`: only the edge."""
+    size, n = 64, 64 * SS
+    im = Image.new("L", (n, n), 0)
+    d = ImageDraw.Draw(im)
+    d.ellipse([0, 0, n - 1, n - 1], fill=255)
+    if ring:
+        w = 2.5 * SS
+        d.ellipse([w, w, n - 1 - w, n - 1 - w], fill=0)
+    a = np.asarray(im.resize((size, size), Image.LANCZOS))
+    bgra = np.zeros((size, size, 4), np.uint8)
+    bgra[..., :3] = 255
+    bgra[..., 3] = a
+    header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, size, size, 32, 8 | 0x20)
+    (out / name).write_bytes(header + bgra.tobytes())
+
+
 def arch(d, cx, base, w, h, fill):
     """A doorway: a rectangle with a round top."""
     r = w / 2
@@ -257,6 +274,8 @@ if __name__ == "__main__":
         save("map-" + name + ".tga", fn())
     for name, fn in {"left": sign_left, "down": sign_down, "max": sign_max, "min": sign_min, "eye": sign_eye}.items():
         save("sign-" + name + ".tga", fn())  # small signs on buttons (Skin.SignButton)
+    save_round("disc.tga", False)
+    save_round("disc-ring.tga", True)
     save("leave.tga", leave())  # the button for leaving a vehicle (Skins/VehicleLeave.lua)
     if "--sheet" in sys.argv:
         sheet(sys.argv[sys.argv.index("--sheet") + 1])

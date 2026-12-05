@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- The group finder eye and its hover box: a tile with BoroUI's own eye sign, gold on "found".
+-- The group finder eye and its hover box: a round tile with BoroUI's own eye sign, gold on "found".
 -- Hookless: no field, hook or script; the button is never anchored, sized, shown or hidden.
 -- The state is read from Blizzard's regions on the scheduler, only while visible.
 local Skin = ns.Skin
@@ -51,11 +51,11 @@ end
 local function build(button)
     local eye = button.Eye
     local s = {}
-    s.plate = Theme:Plate(eye, { anchor = button, inset = INSET, radius = R.surface, grad = Theme.grad.lift1,
-        ring = C.hairStrong, keepRing = true })
+    s.plate = Theme:Plate(eye, { anchor = button, inset = INSET, radius = R.surface, round = true,
+        grad = Theme.grad.lift1, ring = C.hairStrong, keepRing = true })
     -- The gold wash of the alert: a second fill over the tile, breathing through the engine.
-    s.wash = Theme:Plate(eye, { anchor = button, inset = INSET, radius = R.surface, fill = C.pickWash,
-        ring = false, base = 3 })
+    s.wash = Theme:Plate(eye, { anchor = button, inset = INSET, radius = R.surface, round = true,
+        fill = C.pickWash, ring = false, base = 3 })
     s.wash:SetShown(false)
     s.pulse = s.wash.fill:CreateAnimationGroup()
     s.pulse:SetLooping("BOUNCE")
