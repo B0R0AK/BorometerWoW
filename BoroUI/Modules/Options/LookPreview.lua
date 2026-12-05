@@ -10,7 +10,7 @@ local C = Theme.color
 local R = Theme.radius
 
 local BTN_W, CHIP_W = 104, 52
-LP.CORNERS = { "round", "soft", "square" }
+LP.CORNERS = { "cut", "round", "soft", "square" }
 
 -- Bronze for the card and the active chip: Theme's own, copied before the look changes them.
 local function copy(g) return { { g[1][1], g[1][2], g[1][3] }, { g[2][1], g[2][2], g[2][3] } } end

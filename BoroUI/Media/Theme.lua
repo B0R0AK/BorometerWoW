@@ -111,6 +111,11 @@ Theme.shape = {}
 for _, r in ipairs({ 5, 6, 9, 11 }) do
     Theme.shape[r] = { fill = MEDIA .. "round" .. r .. ".tga", ring = MEDIA .. "ring" .. r .. ".tga", margin = r + 2 }
 end
+-- "Forged" (look corners = "cut"): two opposite corners cut off at 45 degrees, the same sizes.
+Theme.shapeCut = {}
+for _, r in ipairs({ 5, 6, 9, 11 }) do
+    Theme.shapeCut[r] = { fill = MEDIA .. "cut" .. r .. ".tga", ring = MEDIA .. "cutring" .. r .. ".tga", margin = r + 2 }
+end
 -- A full circle (Theme:Plate with round = true): one stretched picture, no margin.
 Theme.shape.round = { fill = MEDIA .. "disc.tga", ring = MEDIA .. "disc-ring.tga" }
 Theme.shadow = { file = MEDIA .. "shadow.tga", margin = 24 }

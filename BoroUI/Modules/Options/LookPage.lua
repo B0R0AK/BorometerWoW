@@ -112,8 +112,9 @@ function P.Build()
     s.row("Farbthema", UI.Choice(f, surfaces, cfgGet("surface"), cfgSet("surface"), onChange))
     s.note("Die Grundfarbe aller Flächen. Schrift und Akzentfarbe bleiben.")
     s.row("Deckkraft", UI.Stepper(f, cfgGet("alpha"), cfgSet("alpha"), 0.4, 1, 0.05, pct, onChange))
-    s.row("Ecken", UI.Choice(f, { { "round", "Rund" }, { "soft", "Leicht rund" }, { "square", "Eckig" } },
+    s.row("Ecken", UI.Choice(f, { { "cut", "Geschmiedet" }, { "round", "Rund" }, { "soft", "Leicht rund" }, { "square", "Eckig" } },
         cfgGet("corners"), cfgSet("corners"), onChange))
+    s.note("„Geschmiedet“ ist BoroUIs eigene Form: zwei gegenüberliegende Ecken sind schräg abgeschnitten.")
     s.check("Rahmenlinien um Flächen", cfgGet("rings"), cfgSet("rings"), onChange)
     s.check("Metallkörnung auf Fenstern und Karten", cfgGet("grain"), cfgSet("grain"), onChange)
     s.note("Eine feine, gebürstete Körnung über den großen Flächen. Die Vorschau zeigt sie nicht.")

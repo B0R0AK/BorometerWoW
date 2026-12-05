@@ -86,7 +86,7 @@ function Theme:Plate(owner, opts)
     opts = opts or {}
     local anchor, inset = opts.anchor or owner, opts.inset or 0
     local layer, base = opts.layer or "BACKGROUND", opts.base or 0
-    -- Global look (Media/Look.lua): corners round | soft (all 5) | square, rings on/off.
+    -- Global look (Media/Look.lua): corners cut (forged) | round | soft (all 5) | square, rings on/off.
     local look = self.look
     local radius = opts.radius or 0
     -- Quiet rings: small plates draw no ring at rest.
@@ -96,6 +96,7 @@ function Theme:Plate(owner, opts)
     local ringOpt = opts.ring
     if look and not look.rings and not opts.keepRing then ringOpt = false end
     local shape = self.shape[radius]
+    if look and look.corners == "cut" then shape = self.shapeCut[radius] end
     -- round = true: a circle instead of a rounded box (not in the square look).
     if opts.round and radius > 0 then shape = self.shape.round end
     local p = setmetatable({ owner = owner, quiet = quiet, ringOn = true }, Plate)

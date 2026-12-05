@@ -12,7 +12,7 @@ ns.Config:Register("look", {
     accent = "glut",        -- glut | class | frost | jade | amethyst | crimson
     surface = "bronze",     -- colour of the surfaces: bronze | velvet | black
     alpha = 1,              -- opacity of surfaces (0.4 .. 1)
-    corners = "round",      -- round | soft | square
+    corners = "cut",        -- cut (forged, BoroUI's own) | round | soft | square
     rings = true,           -- hairline rings around surfaces
     grain = false,          -- fine metal grain on the large surfaces
     outline = "role",       -- text outline: role (Borometer's design) | a key of Look.OUTLINE_LIST

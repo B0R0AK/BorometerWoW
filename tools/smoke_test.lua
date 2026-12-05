@@ -4515,7 +4515,13 @@ test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local p = ns.Theme:Plate(owner, { radius = 11, grad = ns.Theme.grad.lift1, ring = C.hairStrong, lit = true, shadow = true })
     assert(#made == 4, "shadow, fill, ring, lit: " .. #made)
     assert(p.fill.slice and p.fill.slice[1] == 13, "fill sliced with radius + 2")
-    assert(p.fill.texture:find("round11"), "rounded texture")
+    assert(p.fill.texture:find("cut11%.tga") and p.ring[1].texture:find("cutring11%.tga"), "the forged shape is the default")
+    local look0 = ns.Theme.look
+    ns.Theme.look = { alpha = 1, corners = "round", rings = true }
+    local pr = ns.Theme:Plate(owner, { radius = 11, ring = C.hairStrong })
+    assert(pr.fill.texture:find("round11%.tga") and pr.fill.slice[1] == 13, "round stays a choice")
+    ns.Theme.look = look0
+    made[#made], made[#made - 1] = nil, nil
     assert(p.fill.grad[1] == "VERTICAL" and p.fill.grad[3].r == ns.Theme.grad.lift1[1][1], "top color on max")
     assert(p.ring[1].vc[4] == C.hairStrong[4])
     assert(p.lit.vc[1] == C.litEdge[1] and p.shadow.sub < p.fill.sub)
@@ -12431,7 +12437,7 @@ test("Aussehen: sample follows the chosen values, reload glows only while someth
     assert(b.armed and o.accent == "frost", "first click only asks")
     assert(P.state.text == L("Schriften, Kontur, Akzentfarbe und Flächen gehen auf BoroUIs Vorgabe zurück."), "the question says what goes back")
     b.scripts.OnClick(b)
-    assert(not b.armed and o.accent == ns.Config:Defaults("look").accent and o.corners == "round", "second click resets")
+    assert(not b.armed and o.accent == ns.Config:Defaults("look").accent and o.corners == "cut", "second click resets")
     -- The search finds the reset button and a row.
     assert(hitOn("look", L("Auf Vorgabe zurücksetzen")), "search finds the reset")
     assert(hitOn("look", L("Überschriften und Zahlen")), "search finds a font row")

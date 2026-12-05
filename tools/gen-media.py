@@ -103,6 +103,21 @@ for radius in (5, 6, 9, 11):
     write_shape(f"round{radius}.tga", 0.5 - d)                        # filled, 1px AA edge
     write_shape(f"ring{radius}.tga", np.clip(0.5 - d, 0, 1) * np.clip(d + 1.5, 0, 1))  # 1px ring
 
+# BoroUI's own corner, "forged": the top left and bottom right corners are cut off at 45 degrees,
+# the other two stay nearly square (radius 2). The cut is as long as the radius of the round shape.
+def forged_sdf(size, cut):
+    yy, xx = np.mgrid[0:size, 0:size] + 0.5
+    box = rounded_sdf(size, 2)
+    top_left = (cut - (xx + yy)) / np.sqrt(2)
+    bottom_right = (cut - ((size - xx) + (size - yy))) / np.sqrt(2)
+    return np.maximum(box, np.maximum(top_left, bottom_right))
+
+
+for radius in (5, 6, 9, 11):
+    d = forged_sdf(32, radius)
+    write_shape(f"cut{radius}.tga", 0.5 - d)
+    write_shape(f"cutring{radius}.tga", np.clip(0.5 - d, 0, 1) * np.clip(d + 1.5, 0, 1))
+
 # Soft drop shadow (DESIGN.md --cast: 0 8px 24px -12px): a blurred rounded block, 64x64, margin 24.
 # The block (full strength 0.9) lies 8 texels inside the texture, corner radius 14, as before. From
 # its outline the shadow falls off as a raised cosine and is exactly 0 from REACH on, so the outer
