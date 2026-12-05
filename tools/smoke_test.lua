@@ -8432,12 +8432,22 @@ test("Details profile: created on the second click, through Details' profile API
     prof.marker = true
     assert(P.Create(false) == "exists" and st.profiles.BoroUI.marker and #st.applied == 1, "existing profile stays")
     b.scripts.OnClick(b)
-    assert(b.armed and b.label:GetText() == ns.L("„BoroUI“ überschreiben?"), "asks to overwrite")
+    assert(b.armed and b.label:GetText() == ns.L("„%s“ überschreiben?"):format("BoroUI"), "asks to overwrite")
     assert(#st.applied == 1, "the first click changes nothing")
     st.profiles.BoroUI.numerical_system = 3
     b.scripts.OnClick(b)
     assert(st.profiles.BoroUI.numerical_system == 1 and #st.applied == 2, "filled anew after the second click")
     assert(st.applied[2].noSave == true, "active profile: no save over the template")
+    -- Another colour theme in use: its own profile beside "BoroUI".
+    local keepUse = ns.Look.inUse
+    ns.Look.inUse = { surface = "velvet" }
+    local vname = P.Name()
+    assert(not P.Exists() and P.Create(false) == "ok" and st.profiles[vname] and st.profiles.BoroUI, "velvet: a second profile")
+    assert(st.applied[#st.applied].name == vname and st.profiles[vname].instances[1].skin == "BoroUI", "switched to it, same skin")
+    assert(P.Create(false) == "exists", "and not twice")
+    st.profiles[vname] = nil
+    table.remove(st.applied)
+    ns.Look.inUse = keepUse
     ns.Debug.Print = print0
     Details, LibStub = nil, savedStub
 end)
@@ -25195,28 +25205,31 @@ test("look: colour themes for the surfaces (bronze, velvet green, black); applie
     assert(comb[1] == keep[1] and lift[1] == keep[4], "bronze restored")
 end)
 
-test("Details profile: bronze as stored; with another colour theme in use the surfaces of the windows follow", function()
-    local P, Look, C = ns.DetailsProfile, ns.Look, ns.Theme.color
+test("Details profile: one per colour theme; bronze as stored, the others with their own name and surfaces", function()
+    local P, Look = ns.DetailsProfile, ns.Look
     local data = ns.DetailsProfileData.instances[1]
     local keep = Look.inUse
     Look.inUse = { surface = "bronze" }
+    assert(P.Theme() == "bronze" and P.Name() == "BoroUI", "bronze keeps the name BoroUI")
     local w = P.Windows()[1]
     assert(w.titlebar_texture_color[1] == data.titlebar_texture_color[1]
         and w.row_info.overlay_color[2] == data.row_info.overlay_color[2], "bronze: the template's values")
     Look.inUse = { surface = "velvet" }
-    local comb, ridge = C.comb, C.ridge
-    local saved = { comb[1], comb[2], comb[3], ridge[1], ridge[2], ridge[3] }
+    assert(P.Theme() == "velvet" and P.Name() == "BoroUI " .. ns.L("Samtgrün") and P.Name("black") == "BoroUI " .. ns.L("Schwarz"),
+        "a name per theme")
     local v = Look.Surface("velvet").color
-    comb[1], comb[2], comb[3] = v.comb[1], v.comb[2], v.comb[3]
-    ridge[1], ridge[2], ridge[3] = v.ridge[1], v.ridge[2], v.ridge[3]
     w = P.Windows()[1]
     assert(w.row_info.fixed_texture_background_color[2] == v.comb[2] and w.row_info.fixed_texture_background_color[4] == 1,
         "row background in the theme, alpha kept")
     assert(w.row_info.overlay_color[2] == v.comb[2] and w.row_info.overlay_color[4] < 0.5, "overlay too")
     assert(w.titlebar_texture_color[2] > w.titlebar_texture_color[1] and w.titlebar_texture_color[2] == v.ridge[2] * 1.25,
         "title bar green")
+    assert(w.skin == "BoroUI", "the same Details skin for every theme")
+    local k = P.Windows("black")[1].titlebar_texture_color
+    assert(math.abs(k[1] - k[2]) < 0.02, "asked for by key: black is neutral")
     assert(data.titlebar_texture_color[1] > data.titlebar_texture_color[2], "the template itself stays bronze")
-    comb[1], comb[2], comb[3], ridge[1], ridge[2], ridge[3] = saved[1], saved[2], saved[3], saved[4], saved[5], saved[6]
+    Look.inUse = { surface = "nope" }
+    assert(P.Theme() == "bronze", "an unknown theme is bronze")
     Look.inUse = keep
 end)
 

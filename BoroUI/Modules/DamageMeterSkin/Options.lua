@@ -141,15 +141,17 @@ local function buildDetails(s, f)
     -- Profile template: two clicks, the second says what happens.
     local prof
     prof = s.action("Details-Profil „BoroUI“ anlegen", 280,
-        "Alles: zweimal klicken, legt in Details das Profil „BoroUI“ an (zwei Fenster, Zahlenformat, Segmente) und schaltet darauf um",
+        "Alles: zweimal klicken, legt in Details das Profil „BoroUI“ an (zwei Fenster, Zahlenformat, Segmente) und schaltet darauf um. Je Farbthema ein eigenes Profil: mit Samtgrün „BoroUI Samtgrün“, mit Schwarz „BoroUI Schwarz“",
         run(function()
             local P = ns.DetailsProfile
             if prof.confirm.Click() then return end
+            -- One profile per colour theme; the click acts on the theme in use.
+            local name = P.Name()
             if P.Exists() then
-                prof.confirm.Arm(L("„BoroUI“ überschreiben?"), function() P.Create(true) end,
-                    L("Details hat schon ein Profil „BoroUI“: der zweite Klick füllt es neu mit der Vorlage und schaltet darauf um."))
+                prof.confirm.Arm(L("„%s“ überschreiben?"):format(name), function() P.Create(true) end,
+                    L("Details hat schon ein Profil „%s“: der zweite Klick füllt es neu mit der Vorlage und schaltet darauf um."):format(name))
             else
-                prof.confirm.Arm(L("Anlegen und umschalten?"), function() P.Create(false) end,
+                prof.confirm.Arm(L("„%s“ anlegen und umschalten?"):format(name), function() P.Create(false) end,
                     L("Details schaltet auf das neue Profil um; dein jetziges Profil bleibt gespeichert (Details, Optionen, Profile)."))
             end
         end))
