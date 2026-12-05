@@ -8485,8 +8485,8 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     assert(groups == 5, "five groups")
     -- Design revision 02.12.2026: a rail of symbols, the group's pages as a row of switches.
     St:Open("minimap")
-    assert(#St.GROUPS == 5 and St.rails["Karte und Welt"] and St.rails["Interface"], "one rail button per group")
-    assert(St.rails["Karte und Welt"].icon.texture:find("nav%-compass"), "the group's symbol")
+    assert(#St.GROUPS == 5 and St.rails["Karten"] and St.rails["Interface"], "one rail button per group")
+    assert(St.rails["Karten"].icon.texture:find("nav%-compass"), "the group's symbol")
     assert(St.surface, "content on its own surface")
     St:Open("meter")
     BorometerSettings:Hide()
@@ -12615,7 +12615,7 @@ test("Module: a row per module with sentence, state and a way to its page; filte
     end
     -- Cards by the groups of the window.
     local heads = shownHeads(f)
-    assert(heads[L("Grundlagen")] and heads[L("Karte und Welt")] and heads[L("Fenster und Blizzard")], "a card per group")
+    assert(heads[L("Grundlagen")] and heads[L("Karten")] and heads[L("Fenster und Blizzard")], "a card per group")
     -- A switch: "after /reload" beside it, the reload glows; back: nothing waits. The state at
     -- login includes the features' own keys (ModulesPage.FEATURES), which earlier tests changed.
     for name in pairs(P.started) do P.started[name] = P.FeatureOn(name) end
@@ -24062,8 +24062,8 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
         names[g.name] = table.concat(keys, ",")
     end
     assert(names.Grundlagen == "general,look,profiles,modules,tools,comfort", "Grundlagen: " .. tostring(names.Grundlagen))
-    assert(names.Interface == "ownframes,auras,actionbars,meter,cooldowns", "Interface: " .. tostring(names.Interface))
-    assert(names["Karte und Welt"] == "minimap,worldmap,questtracker,xpbar", "chat left Karte und Welt")
+    assert(names.Interface == "ownframes,auras,actionbars,meter,cooldowns,questtracker,xpbar", "Interface: " .. tostring(names.Interface))
+    assert(names.Karten == "minimap,worldmap", "Karten: " .. tostring(names.Karten))
     assert(names["Fenster und Blizzard"] == "windows,chat,tooltips,holders,unitframes", "chat is a skin")
     for _, a in ipairs(ns.WindowsPage.AREAS) do assert(a[1] ~= "npc", "no merchant area on the windows page") end
     -- Komfort: merchant, trainer, loot, gossip; no module gate, no head.
