@@ -2,15 +2,15 @@ local _, ns = ...
 local L = ns.L
 
 -- Settings page "Übersicht": a plan of the player's own screen. Every element of the move mode
--- stands where it is on screen with its name; the list below names those without room for it. A click on either opens
--- the element's settings. Last: things that wait for the player.
+-- stands where it is on screen with its name: inside when it fits, else beside it with a fine
+-- line. A click opens the element's settings. Last: things that wait for the player.
 local P = {}
 ns.OverviewPage = P
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
 
 -- TOP: where the plan starts under status line and caption.
-local MIN_W, MIN_H, MAX_H, ROW_H, TOP, ITEM_H = 20, 14, 380, 30, 78, 20
+local MIN_W, MIN_H, PLAN_H, ROW_H, TOP = 20, 14, 390, 30, 78
 
 -- Group frames stand on screen even when nobody is in them: these tell when they are empty.
 local EMPTY = {
@@ -68,35 +68,7 @@ function P.Rects()
     return out
 end
 
--- The list under the plan: four columns by settings page; the last takes everything else.
-local COLUMNS = {
-    { "Einheitenfenster", ownframes = true },
-    { "Leisten und Auren", actionbars = true, auras = true, xpbar = true },
-    { "Karte und Quests", minimap = true, questtracker = true },
-    { "Weitere" },
-}
 P.away = false  -- also draw what is not on screen now (until the next reload)
-
--- Sorts the elements into the columns; r.plan tells which stand on the plan.
-function P.Columns(rects)
-    local cols = {}
-    for i in ipairs(COLUMNS) do cols[i] = {} end
-    for _, r in ipairs(rects) do
-        local at = #COLUMNS
-        for i, c in ipairs(COLUMNS) do if r.key and c[r.key] then at = i end end
-        table.insert(cols[at], r)
-    end
-    for _, col in ipairs(cols) do
-        table.sort(col, function(a, b)
-            if a.shown ~= b.shown then return a.shown end
-            if a.y ~= b.y then return a.y < b.y end
-            if a.x ~= b.x then return a.x < b.x end
-            return a.id < b.id
-        end)
-        for _, r in ipairs(col) do r.plan = r.shown or P.away end
-    end
-    return cols
-end
 
 -- Played time of this character. The game tells it only when asked and writes it to the chat too,
 -- so it is asked once per session; from then on the clock counts along.
@@ -152,36 +124,24 @@ local function caption(parent, text)
     return fs
 end
 
--- One element on the plan: its name, or its number where the name has no room.
+-- One element on the plan. Its name stands inside, or in b.tag beside it with the line b.lead.
 local function newPiece(plan, mark)
     local b = CreateFrame("Button", nil, plan)
     Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true, lit = true })
     b.pick = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = C.gold, keepRing = true, base = 1 })
     b.pick:SetShown(false)
-    b.num = Theme:Display(b, "headline", C.dim)
-    Theme:SetRole(b.num, "headline", C.dim, 12)
-    b.num:SetPoint("CENTER")
     b.text = Theme:Text(b, Theme.fs.micro, C.inkSoft, "labelBold")
     b.text:SetPoint("CENTER")
-    b:SetScript("OnEnter", function(self) mark(self.rect) end)
-    b:SetScript("OnLeave", function() mark(nil) end)
-    b:SetScript("OnClick", function(self) P.Open(self.rect) end)
-    return b
-end
-
--- One line of the list: number and name; a dash for what is not on the plan.
-local function newItem(parent, width, mark)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetSize(width, ITEM_H)
-    b.pick = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = C.gold, keepRing = true })
-    b.pick:SetShown(false)
-    b.num = Theme:Display(b, "headline", C.dim)
-    b.num:SetPoint("CENTER", b, "LEFT", 14, 0)
-    b.text = Theme:Text(b, nil, C.inkSoft, "label")
-    b.text:SetPoint("LEFT", 30, 0)
-    b:SetScript("OnEnter", function(self) mark(self.rect) end)
-    b:SetScript("OnLeave", function() mark(nil) end)
-    b:SetScript("OnClick", function(self) P.Open(self.rect) end)
+    b.tag = CreateFrame("Button", nil, plan)
+    b.tag.text = Theme:Text(b.tag, Theme.fs.micro, C.inkSoft, "labelBold")
+    b.tag.text:SetPoint("CENTER")
+    b.lead = b.tag:CreateTexture(nil, "ARTWORK")
+    b.lead:SetTexture(Theme.bar)
+    for _, hit in ipairs({ b, b.tag }) do
+        hit:SetScript("OnEnter", function() mark(b.rect) end)
+        hit:SetScript("OnLeave", function() mark(nil) end)
+        hit:SetScript("OnClick", function() P.Open(b.rect) end)
+    end
     return b
 end
 
@@ -243,11 +203,34 @@ function P.Build()
     glow:Hide()
     f:SetScript("OnHide", function() glow:Hide() end)
 
-    -- The element under the pointer turns gold on the plan, in the list and on screen.
-    local pieces, items, rows = {}, {}, {}
+    -- A name that found no room anywhere shows up while the pointer is on its element.
+    local tip = CreateFrame("Frame", nil, plan)
+    Theme:Plate(tip, { radius = R.control, fill = C.pitch, ring = C.gold, keepRing = true })
+    tip.text = Theme:Text(tip, Theme.fs.micro, C.gold, "labelBold")
+    tip.text:SetPoint("CENTER")
+    tip:Hide()
+
+    -- The element under the pointer turns gold: on the plan with line and name, and on screen.
+    local pieces, rows = {}, {}
     local function mark(r)
-        for _, list in ipairs({ pieces, items }) do
-            for _, b in ipairs(list) do b.pick:SetShown(r ~= nil and b.rect == r) end
+        tip:Hide()
+        for _, b in ipairs(pieces) do
+            local on = r ~= nil and b.rect == r
+            b.pick:SetShown(on)
+            local ink, hair = on and C.gold or C.inkSoft, on and C.gold or C.hairStrong
+            b.tag.text:SetTextColor(ink[1], ink[2], ink[3])
+            b.lead:SetVertexColor(hair[1], hair[2], hair[3], hair[4] or 1)
+            if on and b:IsShown() and not b.where then
+                local x, y, w = b.box[1], b.box[2], b.box[3]
+                local tw = b.tw + 12
+                tip.text:SetText(b.text:GetText())
+                tip:SetSize(tw, 18)
+                tip:ClearAllPoints()
+                tip:SetPoint("TOPLEFT", plan, "TOPLEFT", math.max(0, math.min(plan:GetWidth() - tw, x + (w - tw) / 2)),
+                    -(y >= 22 and y - 22 or y + b.box[4] + 4))
+                tip:SetFrameLevel(plan:GetFrameLevel() + #pieces + 3)
+                tip:Show()
+            end
         end
         local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
         glow:SetShown(r ~= nil and sw ~= nil and sh ~= nil)
@@ -258,16 +241,12 @@ function P.Build()
         end
     end
 
-    local listHead = caption(f, "Ohne Namen im Plan")
-    local colW = math.floor(width / #COLUMNS)
-    local colHeads = {}
-    for i, c in ipairs(COLUMNS) do colHeads[i] = caption(f, c[1]) end
     local noticeHead = caption(f, "Hinweise")
     local none = Theme:Text(f, nil, C.dimmer, "hint")
     none:SetText(L("Nichts offen."))
 
     local asked = false  -- the played time was asked for
-    f.pieces, f.items, f.rows, f.plan, f.glow, f.theme = pieces, items, rows, plan, glow, theme  -- tests
+    f.pieces, f.rows, f.plan, f.glow, f.theme, f.tip = pieces, rows, plan, glow, theme, tip  -- tests
     function f:Refresh()
         name:SetText(ns.Config:ProfileName() or "")
         local surface = ns.Look.inUse and ns.Look.inUse.surface
@@ -291,20 +270,16 @@ function P.Build()
         away:Refresh()
         mark(nil)
 
-        -- The plan keeps the shape of the screen.
-        local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
-        local ratio = sw and sh and sw > 0 and sh / sw or 9 / 16
-        local pw, ph = width, math.floor(width * ratio)
-        if ph > MAX_H then pw, ph = math.floor(MAX_H / ratio), MAX_H end
+        -- The plan fills the page; it is stretched, so it is not the exact shape of the screen.
+        local pw, ph = width, PLAN_H
         plan:SetSize(pw, ph)
         plan:ClearAllPoints()
-        plan:SetPoint("TOPLEFT", math.floor((width - pw) / 2), -TOP)
+        plan:SetPoint("TOPLEFT", 0, -TOP)
 
         local rects = P.Rects()
-        local cols = P.Columns(rects)
         local used = 0
         for _, r in ipairs(rects) do
-            if r.plan then
+            if r.shown or P.away then
                 used = used + 1
                 local b = pieces[used] or newPiece(plan, mark)
                 pieces[used] = b
@@ -319,16 +294,21 @@ function P.Build()
                 b.rect, b.id, b.key, b.box = r, r.id, r.key, { x, y, w, h }
                 -- An element that is not on screen now is faint.
                 b:SetAlpha(r.shown and 1 or 0.45)
+                b.tag:SetAlpha(r.shown and 1 or 0.45)
+                b.tag:SetFrameLevel(plan:GetFrameLevel() + #rects + 1)
                 b.text:SetText(L(r.label))
+                b.tag.text:SetText(L(r.label))
                 b:Show()
             end
         end
-        for i = used + 1, #pieces do pieces[i]:Hide() end
-        -- Texts from the top piece down: the name where it fits and nothing covers it, else the
-        -- number, else nothing (the list below names every part).
+        for i = used + 1, #pieces do
+            pieces[i]:Hide()
+            pieces[i].tag:Hide()
+        end
+        -- Names from the top piece down: inside where the name fits and nothing covers it.
         local taken = {}
-        local function free(x, y, w)
-            for _, o in ipairs(taken) do
+        local function free(list, x, y, w)
+            for _, o in ipairs(list) do
                 if x < o[1] + o[3] and o[1] < x + w and y < o[2] + o[4] and o[2] < y + 12 then return false end
             end
             return true
@@ -338,54 +318,47 @@ function P.Build()
             local x, y, w, h = b.box[1], b.box[2], b.box[3], b.box[4]
             local tw = b.text:GetStringWidth()
             if not tw or tw < 1 then tw = #b.text:GetText() * 6 end
-            local nw = 16  -- room for two digits
-            local ty = y + h / 2 - 6
-            local named = tw + 8 <= w and free(x + (w - tw) / 2, ty, tw)
-            local numbered = not named and free(x + (w - nw) / 2, ty, nw)
-            b.text:SetShown(named)
-            b.num:SetShown(numbered)
-            b.rect.named = named
+            local tx, ty = x + (w - tw) / 2, y + h / 2 - 6
+            b.tw = tw
+            b.where = tw + 8 <= w and free(taken, tx, ty, tw) and "in" or nil
+            b.text:SetShown(b.where == "in")
+            b.tag:Hide()
             taken[#taken + 1] = b.box
-            local sw = named and tw or (numbered and nw)
-            if sw then taken[#taken + 1] = { x + (w - sw) / 2, ty, sw, 12 } end
+            if b.where then taken[#taken + 1] = { tx, ty, tw, 12 } end
         end
-
-        -- The list: only what has no name on the plan, numbered, and what is not on the plan (a dash).
-        local listTop = TOP + ph + 16
-        local n, at, longest = 0, 0, 0
-        for ci, col in ipairs(cols) do
-            local ri = 0
-            for _, r in ipairs(col) do
-                if not r.named then
-                    ri, at = ri + 1, at + 1
-                    if r.plan then n = n + 1 end
-                    local b = items[at] or newItem(f, colW - 10, mark)
-                    items[at] = b
-                    b:ClearAllPoints()
-                    b:SetPoint("TOPLEFT", (ci - 1) * colW - 6, -listTop - 40 - (ri - 1) * ITEM_H)
-                    b.rect = r
-                    local ink = r.plan and C.inkSoft or C.dimmer
-                    b.num:SetText(r.plan and tostring(n) or "–")
-                    b.text:SetText(L(r.label))
-                    b.text:SetTextColor(ink[1], ink[2], ink[3])
-                    b:Show()
-                    for _, piece in ipairs(pieces) do
-                        if piece.rect == r then piece.num:SetText(tostring(n)) end
+        -- The others: beside the piece, where no piece and no other name is, with a line to it.
+        -- Tried right, left, below, above, first near, then further away.
+        for i = used, 1, -1 do
+            local b = pieces[i]
+            local x, y, w, h, tw = b.box[1], b.box[2], b.box[3], b.box[4], b.tw
+            local cx, cy = x + w / 2, y + h / 2
+            for _, gap in ipairs(b.where and {} or { 10, 26 }) do
+                -- Each try: where the name goes, then where the line goes.
+                for _, c in ipairs({
+                    { x + w + gap, cy - 6, x + w, cy, gap - 3, true },
+                    { x - gap - tw, cy - 6, x - gap + 3, cy, gap - 3, true },
+                    { cx - tw / 2, y + h + gap - 4, cx, y + h, gap - 5, false },
+                    { cx - tw / 2, y - gap - 8, cx, y - gap + 5, gap - 5, false },
+                }) do
+                    local nx, ny = c[1], c[2]
+                    if not b.where and nx >= 2 and nx + tw <= pw - 2 and ny >= 2 and ny + 12 <= ph - 2
+                        and free(taken, nx - 3, ny, tw + 6) then
+                        b.where = "out"
+                        taken[#taken + 1] = { nx - 3, ny, tw + 6, 12 }
+                        b.tag:SetSize(tw + 4, 14)
+                        b.tag:ClearAllPoints()
+                        b.tag:SetPoint("TOPLEFT", plan, "TOPLEFT", nx - 2, -(ny - 1))
+                        Theme:PixelLine(b.lead, c[6])
+                        if c[6] then b.lead:SetWidth(c[5]) else b.lead:SetHeight(c[5]) end
+                        b.lead:ClearAllPoints()
+                        b.lead:SetPoint("TOPLEFT", plan, "TOPLEFT", c[3], -c[4])
+                        b.tag:Show()
                     end
                 end
             end
-            colHeads[ci]:ClearAllPoints()
-            colHeads[ci]:SetPoint("TOPLEFT", (ci - 1) * colW, -listTop - 22)
-            colHeads[ci]:SetShown(ri > 0)
-            longest = math.max(longest, ri)
         end
-        for i = at + 1, #items do items[i]:Hide() end
-        listHead:ClearAllPoints()
-        listHead:SetPoint("TOPLEFT", 0, -listTop)
-        listHead:SetShown(at > 0)
-        if at == 0 then listTop = listTop - 56 end
 
-        local rowsTop = listTop + 40 + longest * ITEM_H + 34
+        local rowsTop = TOP + ph + 34
         noticeHead:ClearAllPoints()
         noticeHead:SetPoint("TOPLEFT", 0, -rowsTop + 18)
         none:ClearAllPoints()
@@ -409,6 +382,6 @@ function P.Build()
         self:SetHeight(rowsTop + math.max(1, #notices) * ROW_H + 8)
         Settings:Relayout(self)
     end
-    f:SetHeight(MAX_H)
+    f:SetHeight(PLAN_H)
     return f
 end

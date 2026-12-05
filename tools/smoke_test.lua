@@ -25269,7 +25269,7 @@ test("overview: elements stand where they are on screen, a click opens their pag
     for _, b in ipairs(f.pieces) do if b.shown and b.id == "Minimap" then piece = b end end
     assert(piece and piece.key == "minimap", "the piece knows its page")
     local pw, ph = f.plan.w, f.plan.h
-    assert(math.abs(ph / pw - sh / sw) < 0.01, "the plan has the shape of the screen")
+    assert(pw == St.PAGE_W and ph >= 380, "the plan fills the page, whatever the shape of the screen")
     local pt = piece.points[1]
     assert(math.abs(pt[4] - 0.75 * pw) < 1 and math.abs(pt[5] + 0.25 * ph) < 1, "placed by its share")
     piece:GetScript("OnClick")(piece)
@@ -25305,8 +25305,8 @@ test("settings: the sidebar lists every page; a group folds, the open page's gro
     BorometerSettings:Hide()
 end)
 
--- Overview, second pass (05.12.2026): numbers, a list of the parts, the raid as one, a frame on screen.
-test("overview: numbers and list, raid groups as one part, hidden parts only on demand, gold frame", function()
+-- Overview: every name on the plan (inside, or beside with a line), the raid as one, a frame on screen.
+test("overview: names inside or beside the part, raid groups as one part, hidden parts only on demand, gold frame", function()
     local St, O = ns.Settings, ns.OverviewPage
     local oldW = UIParent.w
     UIParent.w = 1600
@@ -25340,20 +25340,33 @@ test("overview: numbers and list, raid groups as one part, hidden parts only on 
     St:Open("overview")
     local f = St.Page("overview")
     local function piece(id) for _, b in ipairs(f.pieces) do if b.shown and b.id == id then return b end end end
-    local function item(id) for _, b in ipairs(f.items) do if b.shown and b.rect.id == id then return b end end end
-    assert(not piece("Unit_pet") and item("Unit_pet").num.text == "–", "what is missing stands only in the list")
-    -- A part with room for its name is not listed; a small one gets a number on plan and list.
+    assert(not f.items and not piece("Unit_pet"), "no list; what is missing is not drawn")
+    -- A part with room carries its name; a small one has it beside, joined by a line.
     local mini, small = piece("Minimap"), piece("Tooltip")
-    assert(mini and mini.text.shown and not mini.num.shown and not item("Minimap"), "named on the plan, not in the list")
-    local line = item("Tooltip")
-    assert(small and line and not small.text.shown and tonumber(line.num.text) and small.num.text == line.num.text,
-        "the same number on plan and list")
-    -- The pointer on the list line: plan, line and screen turn gold.
+    assert(mini and mini.text.shown and not mini.tag.shown, "named inside")
+    assert(small and not small.text.shown and small.tag.shown and small.tag.text.text == "Tooltip", "named beside")
+    local at, box = small.tag.points[1], small.box
+    assert(at[4] >= box[1] + box[3] and small.lead.w and small.lead.w > 0, "right of the part, with a line")
+    for _, b in ipairs(f.pieces) do
+        if b.shown and b ~= small then
+            local o = b.box
+            assert(not (at[4] < o[1] + o[3] and o[1] < at[4] + small.tag.w and -at[5] < o[2] + o[4] and o[2] < -at[5] + small.tag.h),
+                "the name covers no part: " .. tostring(b.id))
+        end
+    end
+    -- The pointer on the name: part and screen turn gold.
+    local line = small.tag
     line:GetScript("OnEnter")(line)
-    assert(small.pick.fill.shown and line.pick.fill.shown and f.glow.shown, "gold on plan, list and screen")
+    assert(small.pick.fill.shown and f.glow.shown and not f.tip.shown, "gold on plan and screen")
     assert(math.abs(f.glow.w - small.rect.w * sw) < 1e-6, "the frame has the size of the real part")
     line:GetScript("OnLeave")(line)
     assert(not small.pick.fill.shown and not f.glow.shown, "gone with the pointer")
+    -- A name without any room shows up under the pointer.
+    small.where = nil
+    small:GetScript("OnEnter")(small)
+    assert(f.tip.shown and f.tip.text.text == "Tooltip", "the name under the pointer")
+    small:GetScript("OnLeave")(small)
+    assert(not f.tip.shown, "and goes again")
     -- Played time: asked once, then shown beside the profile.
     assert(asks == 1 and not f.theme.text:find("played", 1, true) and not f.theme.text:find("Spielzeit", 1, true), "asked, not known yet")
     S.fire("TIME_PLAYED_MSG", 3 * 86400 + 5 * 3600 + 60, 100)
@@ -25363,12 +25376,11 @@ test("overview: numbers and list, raid groups as one part, hidden parts only on 
     -- The switch brings the missing ones onto the plan.
     O.away = true
     f:Refresh()
-    assert(piece("Unit_pet") and piece("Unit_pet").text.shown and not item("Unit_pet"), "shown on demand; named, so not listed")
-    O.away = false
-    f:Refresh()
-    line = item("Unit_pet")
+    assert(piece("Unit_pet") and piece("Unit_pet").text.shown, "shown on demand, with its name")
+    line = piece("Tooltip").tag
     line:GetScript("OnClick")(line)
-    assert(St.Page("ownframes") and St.Page("ownframes"):IsShown(), "a list line opens the page too")
+    assert(St.Page("tooltips") and St.Page("tooltips"):IsShown(), "a name beside opens the page too")
+    O.away = false
     UIParent.w = oldW
     IsInRaid = oldRaid
     RequestTimePlayed = oldAsk
