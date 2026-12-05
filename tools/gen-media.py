@@ -103,18 +103,30 @@ for radius in (5, 6, 9, 11):
     write_shape(f"round{radius}.tga", 0.5 - d)                        # filled, 1px AA edge
     write_shape(f"ring{radius}.tga", np.clip(0.5 - d, 0, 1) * np.clip(d + 1.5, 0, 1))  # 1px ring
 
-# BoroUI's own corner, "forged": the top left and bottom right corners are cut off at 45 degrees,
-# the other two stay nearly square (radius 2). The cut is as long as the radius of the round shape.
-def forged_sdf(size, cut):
+# BoroUI's own shape, "forged" (look corners = "cut"): the top right corner is cut off at 45 degrees,
+# as long as the radius of the round shape; the other corners stay nearly square (radius 2). The
+# outline is slightly nibbled: small shallow bites along every edge. 128x128, so the edge strips
+# (tiled in the game, not stretched) repeat only about every 100 px. Bites stay clear of the corners.
+def forged_sdf(size, cut, seed):
     yy, xx = np.mgrid[0:size, 0:size] + 0.5
-    box = rounded_sdf(size, 2)
-    top_left = (cut - (xx + yy)) / np.sqrt(2)
-    bottom_right = (cut - ((size - xx) + (size - yy))) / np.sqrt(2)
-    return np.maximum(box, np.maximum(top_left, bottom_right))
+    d = rounded_sdf(size, 2)
+    d = np.maximum(d, (cut - ((size - xx) + yy)) / np.sqrt(2))
+    rng = np.random.default_rng(seed)
+    margin = cut + 2
+    lo, hi = margin + 5, size - margin - 5
+    for edge in range(4):
+        at = lo + (hi - lo) * (np.array([0.16, 0.52, 0.83]) + rng.uniform(-0.09, 0.09, 3))
+        for pos in at:
+            radius = rng.uniform(2.2, 3.6)          # half width of a bite, about
+            depth = rng.uniform(0.7, 1.5)           # how far it reaches into the plate
+            out_by = radius - depth                 # the circle's centre lies outside the edge
+            cx, cy = ((pos, -out_by), (size + out_by, pos), (pos, size + out_by), (-out_by, pos))[edge]
+            d = np.maximum(d, radius - np.hypot(xx - cx, yy - cy))
+    return d
 
 
 for radius in (5, 6, 9, 11):
-    d = forged_sdf(32, radius)
+    d = forged_sdf(128, radius, radius)
     write_shape(f"cut{radius}.tga", 0.5 - d)
     write_shape(f"cutring{radius}.tga", np.clip(0.5 - d, 0, 1) * np.clip(d + 1.5, 0, 1))
 

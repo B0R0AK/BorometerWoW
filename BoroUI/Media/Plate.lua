@@ -11,10 +11,11 @@ local STRETCHED = Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched 
 -- Tiling metal grain (tools/gen-bars.py) for the look's switch "grain".
 Theme.grain = "Interface\\AddOns\\BoroUI\\Media\\plate-grain.tga"
 
-local function sliced(tex, file, margin)
+local TILED = Enum.UITextureSliceMode and Enum.UITextureSliceMode.Tiled or 1
+local function sliced(tex, file, margin, tiled)
     tex:SetTexture(file)
     tex:SetTextureSliceMargins(margin, margin, margin, margin)
-    tex:SetTextureSliceMode(STRETCHED)
+    tex:SetTextureSliceMode(tiled and TILED or STRETCHED)
 end
 
 local function gradient(tex, top, bottom, alpha)
@@ -119,7 +120,7 @@ function Theme:Plate(owner, opts)
 
     local fill = owner:CreateTexture(nil, layer, nil, SUB.fill + base)
     if not shape then fill:SetTexture(self.bar)
-    elseif shape.margin then sliced(fill, shape.fill, shape.margin)
+    elseif shape.margin then sliced(fill, shape.fill, shape.margin, shape.tiled)
     else fill:SetTexture(shape.fill) end
     fill:SetPoint("TOPLEFT", anchor, "TOPLEFT", inset, -inset)
     fill:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -inset, inset)
@@ -141,7 +142,7 @@ function Theme:Plate(owner, opts)
     if ringOpt ~= false then
         if shape then
             local ring = owner:CreateTexture(nil, layer, nil, SUB.ring + base)
-            if shape.margin then sliced(ring, shape.ring, shape.margin) else ring:SetTexture(shape.ring) end
+            if shape.margin then sliced(ring, shape.ring, shape.margin, shape.tiled) else ring:SetTexture(shape.ring) end
             ring:SetAllPoints(fill)
             p.ring = { ring }
         else
@@ -202,7 +203,7 @@ function Plate:SetFill(fill, alpha)
     end
 end
 
-local NEUTRAL
+local NEUTRAL, ACCENT
 function Plate:SetRing(color, alpha)
     if not self.ring then return end
     if self.quiet then
@@ -214,6 +215,14 @@ function Plate:SetRing(color, alpha)
             local shown = on and (self.fill == nil or self.fill:IsShown())
             for _, t in ipairs(self.ring) do t:SetShown(shown) end
         end
+    end
+    -- The forged look: the neutral grey lines turn to the accent colour.
+    if Theme.look and Theme.look.corners == "cut" then
+        local C = Theme.color
+        ACCENT = ACCENT or { [C.hair] = { C.amber, 0.30 }, [C.hairStrong] = { C.amber, 0.42 },
+            [C.ctlEdge] = { C.amber, 0.60 }, [C.ctlEdgeHi] = { C.gold, 0.85 } }
+        local to = ACCENT[color]
+        if to then color, alpha = to[1], alpha or to[2] end
     end
     for _, t in ipairs(self.ring) do t:SetVertexColor(color[1], color[2], color[3], alpha or color[4] or 1) end
 end

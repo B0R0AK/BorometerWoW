@@ -4507,6 +4507,7 @@ test("design: plate builds sliced fill, ring, light edge and shadow", function()
         local t = S.newWidget()
         t.layer, t.sub = layer, sub
         function t:SetTextureSliceMargins(...) self.slice = { ... } end
+        function t:SetTextureSliceMode(m) self.sliceMode = m end
         function t:SetGradient(o, lo, hi) self.grad = { o, lo, hi } end
         function t:SetVertexColor(r, g, b, a) self.vc = { r, g, b, a } end
         made[#made + 1] = t
@@ -4519,11 +4520,15 @@ test("design: plate builds sliced fill, ring, light edge and shadow", function()
     local look0 = ns.Theme.look
     ns.Theme.look = { alpha = 1, corners = "round", rings = true }
     local pr = ns.Theme:Plate(owner, { radius = 11, ring = C.hairStrong })
-    assert(pr.fill.texture:find("round11%.tga") and pr.fill.slice[1] == 13, "round stays a choice")
+    assert(p.fill.sliceMode == 1 and p.ring[1].sliceMode == 1, "forged: the edges are tiled, the bites keep their size")
+    assert(pr.fill.texture:find("round11%.tga") and pr.fill.slice[1] == 13 and pr.fill.sliceMode == 0, "round stays a choice, stretched")
+    assert(pr.ring[1].vc[1] == C.hairStrong[1] and pr.ring[1].vc[4] == C.hairStrong[4], "round: the neutral line")
     ns.Theme.look = look0
     made[#made], made[#made - 1] = nil, nil
     assert(p.fill.grad[1] == "VERTICAL" and p.fill.grad[3].r == ns.Theme.grad.lift1[1][1], "top color on max")
-    assert(p.ring[1].vc[4] == C.hairStrong[4])
+    assert(p.ring[1].vc[1] == C.amber[1] and p.ring[1].vc[4] == 0.42, "forged: the line in the accent colour")
+    p:SetRing(C.gold)
+    assert(p.ring[1].vc[1] == C.gold[1] and p.ring[1].vc[4] == 1, "a colour that is not a neutral line stays")
     assert(p.lit.vc[1] == C.litEdge[1] and p.shadow.sub < p.fill.sub)
     local sq = ns.Theme:Plate(owner, { fill = C.comb, ring = C.hair })
     assert(#sq.ring == 4 and not sq.fill.slice, "square plates draw four hairlines")

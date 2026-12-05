@@ -114,7 +114,7 @@ function P.Build()
     s.row("Deckkraft", UI.Stepper(f, cfgGet("alpha"), cfgSet("alpha"), 0.4, 1, 0.05, pct, onChange))
     s.row("Ecken", UI.Choice(f, { { "cut", "Geschmiedet" }, { "round", "Rund" }, { "soft", "Leicht rund" }, { "square", "Eckig" } },
         cfgGet("corners"), cfgSet("corners"), onChange))
-    s.note("„Geschmiedet“ ist BoroUIs eigene Form: zwei gegenüberliegende Ecken sind schräg abgeschnitten.")
+    s.note("„Geschmiedet“ ist BoroUIs eigene Form: die Ecke oben rechts ist schräg abgeschnitten, der Rand leicht angeknabbert und in der Akzentfarbe.")
     s.check("Rahmenlinien um Flächen", cfgGet("rings"), cfgSet("rings"), onChange)
     s.check("Metallkörnung auf Fenstern und Karten", cfgGet("grain"), cfgSet("grain"), onChange)
     s.note("Eine feine, gebürstete Körnung über den großen Flächen. Die Vorschau zeigt sie nicht.")
