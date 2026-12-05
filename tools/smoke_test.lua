@@ -8368,7 +8368,7 @@ end
 local function profileButton()
     local f = ns.MeterOptions:Frame()
     for _, it in ipairs(f.items) do
-        if it.obj.confirm and it.obj.label:GetText() == ns.L("Details-Profil „BoroUI“ anlegen") then return it.obj end
+        if it.obj.confirm and it.obj.label:GetText() == ns.L("Details-Profil „%s“ anlegen"):format(ns.DetailsProfile.Name()) then return it.obj end
     end
 end
 
@@ -25414,6 +25414,23 @@ test("overview: stacked bars that overlap by two pixels all carry their name ins
     assert(n == 3, "all three stand on the plan")
     UIParent.w = oldW
     BorometerSettings:Hide()
+end)
+
+-- The profile button names the profile of the colour theme in use (wish of the owner, 05.12.2026).
+test("Details profile: the button carries the name of the theme's profile", function()
+    local P = ns.DetailsProfile
+    local oldTheme = P.Theme
+    P.Theme = function() return "black" end
+    local f = ns.MeterOptions:Frame()
+    local found
+    for _, it in ipairs(f.items) do
+        if it.obj.confirm and it.obj.hintText then
+            it.obj.confirm.Disarm()
+            found = found or it.obj.label:GetText() == ns.L("Details-Profil „%s“ anlegen"):format(P.Name("black"))
+        end
+    end
+    P.Theme = oldTheme
+    assert(P.Name("black") ~= P.NAME and found, "the name of the black profile stands on the button")
 end)
 
 print(("OK %d tests"):format(passed))

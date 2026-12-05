@@ -12,7 +12,8 @@ function K.Confirm(btn, label, seconds, noteFs)
     function c.Disarm()
         c.token = c.token + 1
         btn.armed, c.action = false, nil
-        btn.label:SetText(L(label))
+        -- A label that changes is given as a function.
+        btn.label:SetText(type(label) == "function" and label() or L(label))
         -- Back from the danger look (only UI.Button has a plate and SetHot).
         if c.danger and btn.plate and btn.SetHot then
             c.danger = false

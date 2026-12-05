@@ -2761,6 +2761,7 @@ T["ForeverWisp zeigt das BoroUI-Farbthema schon."] = "ForeverWisp already shows 
 T["Text erzeugt. Ins Feld klicken, Strg+C, dann in ForeverWisp einfügen."] = "Text created. Click into the field, Ctrl+C, then paste it in ForeverWisp."
 T["Import-Text für ForeverWisp erzeugen"] = "Create the import text for ForeverWisp"
 T["Details-Profil „BoroUI“ anlegen"] = "Create the Details profile \"BoroUI\""
+T["Details-Profil „%s“ anlegen"] = "Create the Details profile \"%s\""
 T["Alles: zweimal klicken, legt in Details das Profil „BoroUI“ an (zwei Fenster, Zahlenformat, Segmente) und schaltet darauf um. Je Farbthema ein eigenes Profil: mit Samtgrün „BoroUI Samtgrün“, mit Schwarz „BoroUI Schwarz“"] = "All of it: click twice, creates the profile \"BoroUI\" in Details (two windows, number format, segments) and switches to it. One profile per colour theme: \"BoroUI Velvet green\" with velvet green, \"BoroUI Black\" with black"
 T["„%s“ überschreiben?"] = "Overwrite \"%s\"?"
 T["„%s“ anlegen und umschalten?"] = "Create \"%s\" and switch?"

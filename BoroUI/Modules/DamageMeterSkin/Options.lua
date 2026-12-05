@@ -155,7 +155,11 @@ local function buildDetails(s, f)
                     L("Details schaltet auf das neue Profil um; dein jetziges Profil bleibt gespeichert (Details, Optionen, Profile)."))
             end
         end))
-    prof.confirm = ns.DesignKit.Confirm(prof, "Details-Profil „BoroUI“ anlegen", 6, prof.hintText)
+    -- The button names the profile of the colour theme in use.
+    prof.confirm = ns.DesignKit.Confirm(prof, function()
+        return L("Details-Profil „%s“ anlegen"):format(ns.DetailsProfile.Name())
+    end, 6, prof.hintText)
+    prof.confirm.Disarm()
     -- The skin's ground.
     s.row("Hintergrund", UI.Stepper(f, function() return ns.DetailsSkin and ns.DetailsSkin.Ground() or 0 end,
         function(v) if ns.DetailsSkin then ns.DetailsSkin.SetGround(v) else ns.Config:Get("detailsskin").bgAlpha = v end end,
