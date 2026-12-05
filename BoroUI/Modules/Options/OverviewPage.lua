@@ -8,7 +8,22 @@ ns.OverviewPage = P
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
 
-local MIN_W, MIN_H, MAX_H, ROW_H = 20, 14, 380, 30
+-- TOP: where the plan starts under status line and caption.
+local MIN_W, MIN_H, MAX_H, ROW_H, TOP = 20, 14, 380, 30, 78
+
+-- Group frames stand on screen even when nobody is in them: these tell when they are empty.
+local EMPTY = {
+    { "^Unit_raid", function() return not IsInRaid() end },
+    { "^Unit_party$", function() return not IsInGroup() or IsInRaid() end },
+    { "^Unit_boss$", function() return not UnitExists("boss1") end },
+}
+local function onScreen(id, f)
+    if not f:IsVisible() then return false end
+    for _, e in ipairs(EMPTY) do
+        if id:find(e[1]) and e[2]() then return false end
+    end
+    return true
+end
 
 -- Every element as shares of the screen: { id, label, x, y, w, h, shown }, x and y from the top left.
 -- Hidden ones come first, then the biggest, so shown and small ones lie on top.
@@ -29,7 +44,7 @@ function P.Rects()
         if w <= 0 or h <= 0 then return end
         local k = fs / us
         out[#out + 1] = { id = id, label = entry.label, x = left * k / sw, y = 1 - (bottom + h) * k / sh,
-            w = w * k / sw, h = h * k / sh, shown = f:IsVisible() and true or false }
+            w = w * k / sw, h = h * k / sh, shown = onScreen(id, f) }
     end)
     table.sort(out, function(a, b)
         if a.shown ~= b.shown then return b.shown end
@@ -80,10 +95,10 @@ end
 -- One element on the plan.
 local function newPiece(plan, hover)
     local b = CreateFrame("Button", nil, plan)
-    Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.hairStrong, keepRing = true })
+    Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true, lit = true })
     b.pick = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = C.gold, keepRing = true, base = 1 })
     b.pick:SetShown(false)
-    b.text = Theme:Text(b, Theme.fs.micro, C.inkSoft, "label")
+    b.text = Theme:Text(b, Theme.fs.micro, C.inkSoft, "labelBold")
     b.text:SetPoint("CENTER")
     b:SetScript("OnEnter", function(self)
         self.pick:SetShown(self.key ~= nil)
@@ -124,25 +139,25 @@ function P.Build()
     local width = Settings.PAGE_W
     local _, f = Settings.Sheet(width)
 
-    -- Status line: profile and colour theme left, modules right.
+    -- Status line: profile and colour theme left, the modules as a big number right.
     local name = Theme:Text(f, Theme.fs.md, C.text, "labelBold")
     name:SetPoint("TOPLEFT", 0, -4)
     local theme = Theme:Text(f, nil, C.dimmer, "hint")
-    theme:SetPoint("LEFT", name, "RIGHT", 10, 0)
+    theme:SetPoint("TOPLEFT", 0, -25)
     local modText = Theme:Text(f, nil, C.dimmer, "hint")
-    modText:SetPoint("TOPRIGHT", 0, -7)
-    local modCount = Theme:Display(f, "headline", C.gold)
-    modCount:SetPoint("RIGHT", modText, "LEFT", -6, 0)
+    modText:SetPoint("TOPRIGHT", 0, -22)
+    local modCount = Theme:Display(f, "verdict", C.gold)
+    modCount:SetPoint("BOTTOMRIGHT", modText, "BOTTOMLEFT", -6, -3)
     local under = line(f)
-    under:SetPoint("TOPLEFT", 0, -30)
-    under:SetPoint("TOPRIGHT", 0, -30)
+    under:SetPoint("TOPLEFT", 0, -TOP + 30)
+    under:SetPoint("TOPRIGHT", 0, -TOP + 30)
 
     local head = caption(f, "Dein Bildschirm")
-    head:SetPoint("TOPLEFT", 0, -42)
+    head:SetPoint("TOPLEFT", 0, -TOP + 18)
     local tip = Theme:Text(f, nil, C.dimmer, "hint")
-    tip:SetPoint("TOPRIGHT", 0, -41)
+    tip:SetPoint("TOPRIGHT", 0, -TOP + 19)
     local plan = CreateFrame("Frame", nil, f)
-    Theme:Plate(plan, { radius = R.nest, fill = C.well, ring = C.hair, keepRing = true })
+    Theme:Plate(plan, { radius = R.nest, fill = C.pitch, ring = C.hairStrong, keepRing = true })
     local function hover(label)
         local ink = label and C.lite or C.dimmer
         tip:SetText(L(label or "Ein Klick auf ein Teil öffnet seine Einstellungen"))
@@ -158,7 +173,7 @@ function P.Build()
         name:SetText(ns.Config:ProfileName() or "")
         local surface = ns.Look.inUse and ns.Look.inUse.surface
         for _, e in ipairs(ns.Look.SURFACES) do
-            if e[1] == (surface or "bronze") then theme:SetText(L("Farbthema %s"):format(L(e[2]))) end
+            if e[1] == (surface or "bronze") then theme:SetText(L("Profil · Farbthema %s"):format(L(e[2]))) end
         end
         local on, all = 0, 0
         for _, m in ipairs(ns.ModulesPage.MODULES) do
@@ -176,8 +191,8 @@ function P.Build()
         if ph > MAX_H then pw, ph = math.floor(MAX_H / ratio), MAX_H end
         plan:SetSize(pw, ph)
         plan:ClearAllPoints()
-        plan:SetPoint("TOPLEFT", math.floor((width - pw) / 2), -60)
-        local rowsTop = 60 + ph + 34
+        plan:SetPoint("TOPLEFT", math.floor((width - pw) / 2), -TOP)
+        local rowsTop = TOP + ph + 34
         noticeHead:ClearAllPoints()
         noticeHead:SetPoint("TOPLEFT", 0, -rowsTop + 18)
         none:ClearAllPoints()
@@ -196,8 +211,8 @@ function P.Build()
             b:SetPoint("TOPLEFT", plan, "TOPLEFT", x, -y)
             b:SetFrameLevel(plan:GetFrameLevel() + i)
             b.id, b.label, b.key = r.id, r.label, ns.Mover.PageOf(r.id)
-            -- An element that is not on screen now is a faint shape; its name shows under the pointer.
-            b:SetAlpha(r.shown and 1 or 0.35)
+            -- An element that is not on screen now is faint.
+            b:SetAlpha(r.shown and 1 or 0.45)
             b.text:SetText(L(r.label))
             b.box = { x, y, w, h }
             b:Show()
@@ -210,7 +225,7 @@ function P.Build()
             local tw = b.text:GetStringWidth()
             if not tw or tw < 1 then tw = #b.text:GetText() * 6 end
             local tx, ty = x + (w - tw) / 2, y + h / 2 - 6
-            local free = rects[i].shown and tw + 6 <= w
+            local free = tw + 6 <= w
             for _, o in ipairs(taken) do
                 if free and tx < o[1] + o[3] and o[1] < tx + tw and ty < o[2] + o[4] and o[2] < ty + 12 then free = false end
             end

@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- BoroUI's settings window: a rail of groups, page switches, a scrolling body. Pages are built
+-- BoroUI's settings window: a sidebar with groups and their pages, a scrolling body. Pages are built
 -- on first use.
 local Settings = {}
 ns.Settings = Settings
@@ -10,8 +10,9 @@ local C = Theme.color
 local R = Theme.radius
 
 -- Window size and padding.
-local W, H, PAD = 786, 700, 20
-local RAIL, TITLE, STATUS, GAP, HEAD = 58, 38, 26, 8, 98
+-- RAIL: width of the sidebar with its gap.
+local W, H, PAD = 918, 700, 20
+local RAIL, TITLE, STATUS, GAP, HEAD = 190, 38, 26, 8, 66
 local frame, title, hint, scroll, body, current
 local navs, built = {}, {}
 
@@ -615,14 +616,14 @@ local function refreshNav()
     end
 end
 
-local showGroup  -- below, with the rail
+local showGroup  -- below, with the sidebar
 local function showPage(key)
     local p = page(key) or PAGES[2]
     current = p[1]
     refreshNav()
     for k, nav in pairs(navs) do nav:SetActive(k == current) end
     if showGroup then showGroup(p.group, p[1]) end
-    title:SetText(L(p.group or ""))
+    title:SetText(L(p[2]))
     hint:SetText(L(p[3]))
     for _, f in pairs(built) do f:Hide() end
     local reason, addon = gateReason(p)
@@ -860,59 +861,64 @@ local function buildSearch(side)
     return box
 end
 
--- Page switch: the pages of a group as a row of segments (UI.Segment); gated pages in ash.
-local NAV_H = 26
-local function navButton(parent, label, key)
-    local b = ns.UI.Segment(parent, label)
+-- Sidebar row of a page: quiet text, the open page raised with a gold edge. icon: a group's symbol.
+local NAV_H, NAV_W = 24, RAIL - GAP * 2 - 12
+local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
+local function navButton(parent, label, key, icon)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(NAV_W, NAV_H)
+    b.on = Theme:Plate(b, { radius = R.control, grad = Theme.grad.surfOn, ring = C.gold, keepRing = true, lit = true })
+    b.wash = Theme:Plate(b, { radius = R.control, fill = C.tintSoft, ring = false, base = 1 })
+    b.fs = Theme:Text(b, nil, C.inkSoft, "label")
+    b.fs:SetPoint("LEFT", 28, 0)
+    b.fs:SetText(L(label))
+    if icon then
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetTexture(MEDIA .. "nav-" .. icon .. ".tga")
+        b.icon:SetSize(14, 14)
+        b.icon:SetPoint("LEFT", 8, 0)
+    end
+    local function paint()
+        local ink = b.active and C.lite or (b.hover and C.inkHi or (b.muted and C.dimmer or C.inkSoft))
+        b.on:SetShown(b.active and true or false)
+        b.wash:SetShown(b.hover and not b.active or false)
+        Theme:SetRole(b.fs, b.active and "labelBold" or "label", ink)
+        if b.icon then b.icon:SetVertexColor(ink[1], ink[2], ink[3], 1) end
+    end
+    function b:SetActive(v) self.active = v and true or false paint() end
+    function b:SetMuted(v) self.muted = v and true or false paint() end
+    b:SetScript("OnEnter", function(self) self.hover = true paint() end)
+    b:SetScript("OnLeave", function(self) self.hover = false paint() end)
     b:SetScript("OnClick", function() showPage(key) end)
-    b:SetActive(false)
+    paint()
     return b
 end
 
--- Rail button: the group's symbol, a name bubble under the pointer, a gold edge when open.
-local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
+-- Sidebar head of a group: symbol, name in capitals, a sign that tells folded from open.
 local function railButton(parent, group, onClick)
     local b = CreateFrame("Button", nil, parent)
-    b:SetSize(42, 42)
-    local on = Theme:Plate(b, { radius = R.popover, fill = C.tint, ring = false })
-    local wash = Theme:Plate(b, { radius = R.popover, fill = C.tintSoft, ring = false, base = 1 })
-    wash:SetShown(false)
+    b:SetSize(NAV_W, NAV_H)
     local icon = b:CreateTexture(nil, "ARTWORK")
     icon:SetTexture(MEDIA .. "nav-" .. group.icon .. ".tga")
-    icon:SetSize(22, 22)
-    icon:SetPoint("CENTER")
-    local edge = b:CreateTexture(nil, "ARTWORK")
-    edge:SetTexture(Theme.bar)
-    edge:SetSize(3, 16)
-    edge:SetPoint("RIGHT", b, "LEFT", -5, 0)
-    edge:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
-    local tip = CreateFrame("Frame", nil, b)
-    tip:SetFrameLevel(b:GetFrameLevel() + 40)
-    tip:SetPoint("LEFT", b, "RIGHT", 10, 0)
-    Theme:Plate(tip, { radius = R.popover, grad = Theme.grad.surfTip, ring = C.hairStrong, keepRing = true, lit = true })
-    local tfs = Theme:Text(tip, nil, C.text, "label")
-    tfs:SetPoint("CENTER")
-    tfs:SetText(L(group.name))
-    local tw = tfs.GetStringWidth and tfs:GetStringWidth() or 0
-    if not tw or tw < 8 then tw = #L(group.name) * 7 end
-    tip:SetSize(tw + 22, 26)
-    tip:Hide()
-    local active = false
+    icon:SetSize(14, 14)
+    icon:SetPoint("LEFT", 8, 0)
+    local fs = Theme:Text(b, Theme.fs.micro, C.dimmer, "labelBold")
+    fs:SetPoint("LEFT", 28, 0)
+    fs:SetText(L(group.name):upper())
+    local sign = Theme:Text(b, nil, C.dimmer, "labelBold")
+    sign:SetPoint("RIGHT", -8, 0)
     local function paint(hover)
-        local c = active and C.lite or (hover and C.inkHi or C.dim)
+        local c = hover and C.inkHi or C.dimmer
         icon:SetVertexColor(c[1], c[2], c[3], 1)
+        fs:SetTextColor(c[1], c[2], c[3])
     end
-    function b:SetActive(state)
-        active = state
-        on:SetShown(state)
-        edge:SetShown(state)
-        paint(false)
-    end
-    b:SetScript("OnEnter", function() wash:SetShown(not active) tip:Show() paint(true) end)
-    b:SetScript("OnLeave", function() wash:SetShown(false) tip:Hide() paint(false) end)
-    b:SetScript("OnClick", function() wash:SetShown(false) tip:Hide() onClick() end)
-    b.icon, b.tip = icon, tip
-    b:SetActive(false)
+    function b:SetFolded(v) sign:SetText(v and "+" or "–") end
+    b:SetScript("OnEnter", function() paint(true) end)
+    b:SetScript("OnLeave", function() paint(false) end)
+    b:SetScript("OnClick", onClick)
+    b.icon, b.sign = icon, sign
+    b:SetFolded(false)
+    paint(false)
     return b
 end
 
@@ -1001,63 +1007,60 @@ local function build()
     buildText:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -GAP - 6, STATUS / 2 + 1)
     buildText:SetText(L("Build %s"):format(ns.build or "?"))
 
-    -- Surface head: group title, page switches, hint.
+    -- Surface head: page title and hint.
     title = Theme:Display(over, "section", C.text)
     title:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -13)
-    local well = CreateFrame("Frame", nil, surface)
-    well:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD - 3, -39)
-    well:SetSize(100, NAV_H + 4)
-    well:SetFrameLevel(frame:GetFrameLevel() + 3)
-    Theme:Plate(well, { radius = R.nest, fill = C.well, ring = C.hair, keepRing = true })
     hint = Theme:Text(over, nil, C.dim, "hint")
-    hint:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -77)
+    hint:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -41)
     hint:SetPoint("RIGHT", surface, "RIGHT", -PAD, 0)
     hint:SetJustifyH("LEFT")
-    for _, g in ipairs(GROUPS) do
-        for _, p in ipairs(g.pages) do
-            local b = navButton(well, p[2], p[1])
-            b:Hide()
-            navs[p[1]] = b
+
+    -- Sidebar: every group with its pages as a list. A click on a group's name folds it; a group
+    -- with one page (the overview) is that page alone.
+    local bar = CreateFrame("Frame", nil, frame)
+    bar:SetPoint("TOPLEFT", frame, "TOPLEFT", GAP, -TITLE)
+    bar:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", RAIL - GAP, STATUS)
+    bar:SetFrameLevel(frame:GetFrameLevel() + 3)
+    Theme:Plate(bar, { radius = R.surface, fill = C.comb, ring = C.hair, keepRing = true })
+    local rails, folded = {}, {}
+    local function layoutBar()
+        local y = -8
+        for _, g in ipairs(GROUPS) do
+            local single = #g.pages == 1
+            rails[g.name]:SetShown(not single)
+            rails[g.name]:SetFolded(folded[g.name])
+            if not single then
+                rails[g.name]:ClearAllPoints()
+                rails[g.name]:SetPoint("TOPLEFT", bar, "TOPLEFT", 6, y)
+                y = y - NAV_H
+            end
+            for _, p in ipairs(g.pages) do
+                local b = navs[p[1]]
+                local open = single or not folded[g.name]
+                b:SetShown(open)
+                if open then
+                    b:ClearAllPoints()
+                    b:SetPoint("TOPLEFT", bar, "TOPLEFT", 6, y)
+                    y = y - NAV_H
+                end
+            end
+            y = y - 10
         end
     end
-
-    -- Rail: a click opens the page last seen in that group.
-    local rails, lastIn = {}, {}
-    for i, g in ipairs(GROUPS) do
-        local b = railButton(side, g, function() showPage(lastIn[g.name] or g.pages[1][1]) end)
-        b:SetPoint("TOPLEFT", frame, "TOPLEFT", (RAIL - 42) / 2, -TITLE - 4 - (i - 1) * 48)
-        rails[g.name] = b
+    for _, g in ipairs(GROUPS) do
+        rails[g.name] = railButton(bar, g, function()
+            folded[g.name] = not folded[g.name] or nil
+            layoutBar()
+        end)
+        for _, p in ipairs(g.pages) do
+            navs[p[1]] = navButton(bar, p[2], p[1], #g.pages == 1 and g.icon or nil)
+        end
     end
     Settings.rails, Settings.navs = rails, navs  -- tests
-    local shownGroup
-    showGroup = function(name, key)
-        lastIn[name] = key
-        if shownGroup == name then return end
-        shownGroup = name
-        local avail = W - RAIL - GAP - PAD * 2 + 6
-        for _, g in ipairs(GROUPS) do
-            rails[g.name]:SetActive(g.name == name)
-            for _, p in ipairs(g.pages) do navs[p[1]]:SetShown(g.name == name) end
-            if g.name == name then
-                -- A row wider than the surface goes on in a second one; the head grows with it.
-                local x, row, widest = 2, 0, 0
-                for _, p in ipairs(g.pages) do
-                    local b = navs[p[1]]
-                    if x > 2 and x + b.natural + 2 > avail then x, row = 2, row + 1 end
-                    b:ClearAllPoints()
-                    b:SetPoint("TOPLEFT", well, "TOPLEFT", x, -2 - row * NAV_H)
-                    x = x + b.natural
-                    widest = math.max(widest, x)
-                end
-                well:SetSize(widest + 2, (row + 1) * NAV_H + 4)
-                local more = row * NAV_H
-                hint:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -77 - more)
-                headLine:SetPoint("TOPLEFT", surface, "TOPLEFT", 1, -HEAD - more)
-                headLine:SetPoint("TOPRIGHT", surface, "TOPRIGHT", -1, -HEAD - more)
-                scroll:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -HEAD - 12 - more)
-                Settings.navRows = row + 1  -- tests
-            end
-        end
+    -- The group of the open page is never folded.
+    showGroup = function(name)
+        folded[name] = nil
+        layoutBar()
     end
 
     -- Scrolling body with a thin thumb.

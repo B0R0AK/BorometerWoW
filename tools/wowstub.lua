@@ -381,6 +381,7 @@ function InCombatLockdown() return S.inCombat end
 function GetRealmName() return "Realm" end
 function ReloadUI() S.reloaded = true end
 function IsInRaid() return S.inRaid and true or false end
+function IsInGroup() return S.inGroup and true or false end
 function debugprofilestop() return os.clock() * 1000 end
 function RegisterUnitWatch(f) f.watched = true end
 function RegisterStateDriver(f, state, cond) f.stateDriver = { state, cond } end

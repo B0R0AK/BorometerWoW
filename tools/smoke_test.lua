@@ -8485,7 +8485,7 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     assert(groups == 4, "four groups")
     -- Design revision 02.12.2026: a rail of symbols, the group's pages as a row of switches.
     St:Open("minimap")
-    assert(#St.GROUPS == 4 and St.rails["Übersicht"] and St.rails["Interface"], "one rail button per group")
+    assert(#St.GROUPS == 4 and St.rails["Übersicht"] and St.rails["Interface"], "one head per group")
     assert(St.rails["Interface"].icon.texture:find("nav%-bars"), "the group's symbol")
     assert(St.surface, "content on its own surface")
     St:Open("meter")
@@ -12751,7 +12751,7 @@ test("segments: choice, chips and page switch share one painter", function()
     assert(not chips.chips[1].shown and chips.chips[2].shown, "only the chosen chips")
     ns.Settings:Open("general")
     local nav = ns.Settings.navs.general
-    assert(nav and nav.h == 26 and nav.active and nav.on.fill.shown, "page switch = segment, the open page raised")
+    assert(nav and nav.active and nav.on.fill.shown, "the open page is raised in the sidebar")
     BorometerSettings:Hide()
 end)
 
@@ -25289,22 +25289,19 @@ test("overview: elements stand where they are on screen, a click opens their pag
     BorometerSettings:Hide()
 end)
 
--- Group "Interface" with nine pages (05.12.2026): the switches go on in a second row.
-test("settings: a row of page switches too wide for the surface wraps", function()
+-- Sidebar (05.12.2026): groups with their pages as a list, a click on the name folds a group.
+test("settings: the sidebar lists every page; a group folds, the open page's group opens again", function()
     local St = ns.Settings
     St:Open("general")
-    assert(St.navRows == 1, "a short row stays one row")
-    local old = {}
-    for _, key in ipairs({ "ownframes", "auras", "actionbars", "meter", "cooldowns", "questtracker", "xpbar", "minimap", "worldmap" }) do
-        old[key] = St.navs[key].natural
-        St.navs[key].natural = 110
-    end
-    St:Open("ownframes")
-    assert(St.navRows == 2, "nine wide switches take two rows")
-    local second = St.navs.worldmap.points[1]
-    assert(second[5] == -2 - 26, "the last switch stands in the second row")
-    for key, w in pairs(old) do St.navs[key].natural = w end
-    St:Open("general")
+    assert(St.navs.general.active and St.navs.general.on.fill.shown, "the open page is raised")
+    assert(St.navs.overview.shown and St.navs.overview.icon and not St.rails["Übersicht"].shown, "the overview stands alone")
+    assert(St.navs.minimap.shown and St.rails["Interface"].sign.text == "–", "groups start open")
+    St.rails["Interface"]:GetScript("OnClick")()
+    assert(not St.navs.minimap.shown and St.rails["Interface"].sign.text == "+", "a click folds the group")
+    local below = St.rails["Fenster und Blizzard"].points[1][5]
+    St:Open("minimap")
+    assert(St.navs.minimap.shown and St.navs.minimap.active, "opening a page unfolds its group")
+    assert(St.rails["Fenster und Blizzard"].points[1][5] < below, "the groups below move down again")
     BorometerSettings:Hide()
 end)
 
