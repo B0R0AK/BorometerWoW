@@ -107,6 +107,10 @@ function P.Build()
     s.note("„Klasse“ nimmt die Farbe deiner Klasse, auf jedem Charakter seine.")
 
     s.section("Flächen und Rahmen", "Karten, Fenster und Knöpfe von BoroUI")
+    local surfaces = {}
+    for _, e in ipairs(Look.SURFACES) do surfaces[#surfaces + 1] = { e[1], e[2] } end
+    s.row("Farbthema", UI.Choice(f, surfaces, cfgGet("surface"), cfgSet("surface"), onChange))
+    s.note("Die Grundfarbe aller Flächen. Schrift und Akzentfarbe bleiben.")
     s.row("Deckkraft", UI.Stepper(f, cfgGet("alpha"), cfgSet("alpha"), 0.4, 1, 0.05, pct, onChange))
     s.row("Ecken", UI.Choice(f, { { "round", "Rund" }, { "soft", "Leicht rund" }, { "square", "Eckig" } },
         cfgGet("corners"), cfgSet("corners"), onChange))

@@ -10,6 +10,7 @@ ns.Config:Register("look", {
     body = "borometer",     -- font for text: borometer (Source Sans 3) | ...
     scale = 1,              -- all Borometer font sizes (0.8 .. 1.4)
     accent = "glut",        -- glut | class | frost | jade | amethyst | crimson
+    surface = "bronze",     -- colour of the surfaces: bronze | velvet | black
     alpha = 1,              -- opacity of surfaces (0.4 .. 1)
     corners = "round",      -- round | soft | square
     rings = true,           -- hairline rings around surfaces
@@ -110,6 +111,36 @@ Look.ACCENTS = {
     { "amethyst", "Amethyst", { "d3b0ff", "a77be6", "7f52c8", "4b2a80", "6a40a8" } },
     { "crimson", "Karmin", { "ff9f8f", "e0644f", "b8402e", "701f15", "9a3022" } },
 }
+
+-- Colours of the surfaces: Theme.color keys, then Theme.grad keys as top and bottom. Bronze is Theme's own.
+Look.SURFACES = {
+    { "bronze", "Bronze" },
+    { "velvet", "Samtgrün", {
+        pitch = "040b08", comb = "0a1610", comb2 = "0e1e16", raise = "14291e", ridge = "1d3a2b", ridgeSoft = "13271d",
+        thumb = "28503b",
+    }, {
+        lift1 = { "0f2118", "0b1711" }, lift2 = { "142a1f", "0d1c14" }, lift3 = { "1a3728", "112419" },
+        surfOn = { "1d3d2c", "13281d" }, surfTip = { "10231a", "06110c" }, bar = { "0e1f17", "09140e" },
+    } },
+    { "black", "Schwarz", {
+        pitch = "050505", comb = "0d0d0e", comb2 = "131314", raise = "1b1b1d", ridge = "28282b", ridgeSoft = "19191b",
+        thumb = "38383c",
+    }, {
+        lift1 = { "141415", "0e0e0f" }, lift2 = { "1b1b1d", "121213" }, lift3 = { "252527", "18181a" },
+        surfOn = { "2a2a2d", "1b1b1d" }, surfTip = { "161617", "08080a" }, bar = { "131314", "0b0b0c" },
+    } },
+}
+-- The colours of a choice as { color = { key = rgb }, grad = { key = { top, bottom } } }; nil for bronze.
+function Look.Surface(key)
+    for _, e in ipairs(Look.SURFACES) do
+        if e[1] == key and e[3] then
+            local out = { color = {}, grad = {} }
+            for k, h in pairs(e[3]) do out.color[k] = hex(h) end
+            for k, g in pairs(e[4]) do out.grad[k] = { hex(g[1]), hex(g[2]) } end
+            return out
+        end
+    end
+end
 
 local function mix(c, t, a) return { c[1] + (t - c[1]) * a, c[2] + (t - c[2]) * a, c[3] + (t - c[3]) * a } end
 
@@ -302,6 +333,15 @@ function Look:Apply()
         setColor(Theme.grad.hot[1], rp[1]); setColor(Theme.grad.hot[2], rp[5])
         for _, k in ipairs({ "tint", "tintSoft", "pickWash", "litEdge" }) do setColor(C[k], rp[2]) end
         setColor(C.ember, rp[3])
+    end
+
+    -- Colour of the surfaces: written into Theme's own tables, so every user sees it.
+    local sf = Look.Surface(o.surface)
+    if sf then
+        for k, c in pairs(sf.color) do setColor(Theme.color[k], c) end
+        for k, g in pairs(sf.grad) do
+            setColor(Theme.grad[k][1], g[1]); setColor(Theme.grad[k][2], g[2])
+        end
     end
 
     -- Surfaces and corners are read by Theme:Plate.

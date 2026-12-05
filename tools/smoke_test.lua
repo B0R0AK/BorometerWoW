@@ -25156,4 +25156,43 @@ test("unit frame texts: a text with its own outline gets its font in one step; a
     OF:Apply()
 end)
 
+test("look: colour themes for the surfaces (bronze, velvet green, black); applied into Theme's own tables, shown in the preview", function()
+    local Look, Theme = ns.Look, ns.Theme
+    assert(Look.Surface("bronze") == nil and Look.Surface("nope") == nil, "bronze is Theme's own")
+    local names = {}
+    for _, e in ipairs(Look.SURFACES) do names[#names + 1] = e[1] end
+    assert(table.concat(names, ",") == "bronze,velvet,black", "three themes")
+    for _, key in ipairs({ "velvet", "black" }) do
+        local sf = Look.Surface(key)
+        for k in pairs(sf.color) do assert(Theme.color[k], key .. ": colour " .. k .. " exists") end
+        for k in pairs(sf.grad) do assert(Theme.grad[k] and k ~= "hot", key .. ": gradient " .. k .. " exists, never the hot button") end
+    end
+    local v, b = Look.Surface("velvet").color.comb, Look.Surface("black").color.comb
+    assert(v[2] > v[1] and v[2] > v[3], "velvet is green")
+    assert(math.abs(b[1] - b[2]) < 0.01 and b[1] < 0.08, "black is neutral and dark")
+    -- Applied: the same tables, new values; back to bronze for the tests after this one.
+    local o = ns.Config:Get("look")
+    local comb, lift = Theme.color.comb, Theme.grad.lift1[1]
+    local keep = { comb[1], comb[2], comb[3], lift[1], lift[2], lift[3] }
+    local saved = {}
+    for k, c in pairs(Theme.color) do saved[k] = { c[1], c[2], c[3] } end
+    local grads = {}
+    for k, g in pairs(Theme.grad) do grads[k] = { { g[1][1], g[1][2], g[1][3] }, { g[2][1], g[2][2], g[2][3] } } end
+    o.surface = "velvet"
+    Look:_Reset()
+    Look:Apply()
+    assert(Theme.color.comb == comb and comb[2] == v[2] and Theme.grad.lift1[1] == lift and lift[2] > lift[1], "written in place")
+    local pv = ns.LookPreview.Build(CreateFrame("Frame"), 300, 120)
+    pv:Refresh(o)
+    assert(pv.surface == "velvet", "the preview shows the theme")
+    o.surface = "bronze"
+    pv:Refresh(o)
+    assert(pv.surface == "bronze", "and bronze again")
+    for k, c in pairs(saved) do Theme.color[k][1], Theme.color[k][2], Theme.color[k][3] = c[1], c[2], c[3] end
+    for k, g in pairs(grads) do
+        for i = 1, 2 do Theme.grad[k][i][1], Theme.grad[k][i][2], Theme.grad[k][i][3] = g[i][1], g[i][2], g[i][3] end
+    end
+    assert(comb[1] == keep[1] and lift[1] == keep[4], "bronze restored")
+end)
+
 print(("OK %d tests"):format(passed))

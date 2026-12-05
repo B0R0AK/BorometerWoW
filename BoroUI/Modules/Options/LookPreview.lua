@@ -12,6 +12,10 @@ local R = Theme.radius
 local BTN_W, CHIP_W = 104, 52
 LP.CORNERS = { "round", "soft", "square" }
 
+-- Bronze for the card and the active chip: Theme's own, copied before the look changes them.
+local function copy(g) return { { g[1][1], g[1][2], g[1][3] }, { g[2][1], g[2][2], g[2][3] } } end
+LP.BASE = { lift2 = copy(Theme.grad.lift2), surfOn = copy(Theme.grad.surfOn) }
+
 -- A variant, plated as if the look had these corners.
 local function variant(holder, corners)
     local saved = Theme.look
@@ -99,6 +103,13 @@ function LP.Build(parent, width, height)
             fill(v.hot, { rp[1], rp[5] })
             if v.card.lit then v.card.lit:SetVertexColor(rp[2][1], rp[2][2], rp[2][3], 0.26) end
         end
+        -- The colour of the surfaces, before the reload.
+        local sf = Look.Surface(o.surface)
+        for _, v in pairs(self.variants) do
+            fill(v.card, sf and sf.grad.lift2 or LP.BASE.lift2)
+            fill(v.on, sf and sf.grad.surfOn or LP.BASE.surfOn)
+        end
+        self.surface = sf and o.surface or "bronze"
         self.accent = rp
         -- Type: faces, size, outline.
         local scale = math.max(0.8, math.min(1.4, tonumber(o.scale) or 1))
