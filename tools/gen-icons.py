@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Renders the symbols of the settings rail (white, alpha only) as 32-bit TGA, 64 x 64.
-Own drawings (gear, bars, compass, window), one family: the same stroke, round ends, the same
+Own drawings (gear, bars, compass, window, screen), one family: the same stroke, round ends, the same
 optical size. Shown at 22 px, so nothing here is finer than the stroke. Run after changing a shape."""
 import math
 import pathlib
@@ -109,7 +109,19 @@ def window():
     return im
 
 
+def screen():
+    """A screen with two parts on it: the overview."""
+    im, d = canvas()
+    x0, y0, x1, y1, r = 0.085, 0.16, 0.915, 0.84, 0.11
+    d.rounded_rectangle([p(x0), p(y0), p(x1), p(y1)], radius=p(r), fill=255)
+    s = STROKE
+    d.rounded_rectangle([p(x0 + s), p(y0 + s), p(x1 - s), p(y1 - s)], radius=p(r - s), fill=0)
+    d.rounded_rectangle([p(0.60), p(0.32), p(0.75), p(0.47)], radius=p(0.03), fill=255)
+    d.rounded_rectangle([p(0.32), p(0.60), p(0.68), p(0.69)], radius=p(0.03), fill=255)
+    return im
+
+
 if __name__ == "__main__":
-    for name, fn in (("gear", gear), ("bars", bars), ("compass", compass), ("window", window)):
+    for name, fn in (("gear", gear), ("bars", bars), ("compass", compass), ("window", window), ("screen", screen)):
         save("nav-%s.tga" % name, fn())
     print("wrote nav-*.tga")

@@ -98,6 +98,8 @@ function widget:SetSize(w, h) self.w, self.h = w, h end
 function widget:SetWidth(w) self.w = w end
 function widget:SetHeight(h) self.h = h end
 function widget:GetWidth() return self.w end
+function widget:GetLeft() return self.left end
+function widget:GetBottom() return self.bottom end
 function widget:GetHeight() return self.h end
 function widget:SetScale(s) self.scale = s end
 function widget:GetScale() return self.scale or 1 end

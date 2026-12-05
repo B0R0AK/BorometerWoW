@@ -403,6 +403,12 @@ local function wanted(entry)
     if Mover.Unused and Mover.Unused(entry.id) then return false end
     return true
 end
+-- Every element in use, with or without a handle: fn(id, entry).
+function Mover.Each(fn)
+    for id, entry in pairs(registered) do
+        if not entry.inactive and not (Mover.Unused and Mover.Unused(id)) then fn(id, entry) end
+    end
+end
 local function refreshOne(id, entry, all)
     local o = overlays[id]
     if unlocked and wanted(entry) then

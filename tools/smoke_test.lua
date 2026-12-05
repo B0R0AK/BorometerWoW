@@ -8482,10 +8482,10 @@ test("settings overhaul: groups, moved settings on their new pages, section card
             assert(p.group, "page in a group: " .. p[1])
         end
     end
-    assert(groups == 4, "four groups")
+    assert(groups == 5, "five groups")
     -- Design revision 02.12.2026: a rail of symbols, the group's pages as a row of switches.
     St:Open("minimap")
-    assert(#St.GROUPS == 4 and St.rails["Karte und Welt"] and St.rails["Interface"], "one rail button per group")
+    assert(#St.GROUPS == 5 and St.rails["Karte und Welt"] and St.rails["Interface"], "one rail button per group")
     assert(St.rails["Karte und Welt"].icon.texture:find("nav%-compass"), "the group's symbol")
     assert(St.surface, "content on its own surface")
     St:Open("meter")
@@ -25231,6 +25231,50 @@ test("Details profile: one per colour theme; bronze as stored, the others with t
     Look.inUse = { surface = "nope" }
     assert(P.Theme() == "bronze", "an unknown theme is bronze")
     Look.inUse = keep
+end)
+
+-- Settings page "Übersicht" (05.12.2026): the player's own screen as a plan.
+test("overview: elements stand where they are on screen, a click opens their page", function()
+    local St, O = ns.Settings, ns.OverviewPage
+    local oldW = UIParent.w
+    UIParent.w = 1600
+    local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+    local fake = CreateFrame("Frame", nil, UIParent)
+    fake.left, fake.bottom, fake.w, fake.h, fake.shown = sw * 0.75, sh * 0.5, sw * 0.25, sh * 0.25, true
+    ns.Mover:Register(fake, "Minimap", { "TOPRIGHT", "TOPRIGHT", 0, 0 }, "Minimap")
+    local nowhere = CreateFrame("Frame", nil, UIParent)
+    ns.Mover:Register(nowhere, "Holder_test_nowhere", { "CENTER", "CENTER", 0, 0 }, "Nirgends")
+    local mine
+    for _, r in ipairs(O.Rects()) do
+        assert(r.id ~= "Holder_test_nowhere", "a frame without a place is left out")
+        if r.id == "Minimap" then mine = r end
+    end
+    assert(mine and mine.x == 0.75 and mine.y == 0.25 and mine.w == 0.25 and mine.h == 0.25, "shares of the screen")
+    BorometerSettings:Hide()
+    St:Open("overview")
+    local f = St.Page("overview")
+    assert(f and f:IsShown(), "the overview opens")
+    local piece
+    for _, b in ipairs(f.pieces) do if b.shown and b.id == "Minimap" then piece = b end end
+    assert(piece and piece.key == "minimap", "the piece knows its page")
+    local pw, ph = f.plan.w, f.plan.h
+    assert(math.abs(ph / pw - sh / sw) < 0.01, "the plan has the shape of the screen")
+    local pt = piece.points[1]
+    assert(math.abs(pt[4] - 0.75 * pw) < 1 and math.abs(pt[5] + 0.25 * ph) < 1, "placed by its share")
+    piece:GetScript("OnClick")(piece)
+    assert(St.Page("minimap") and St.Page("minimap"):IsShown() or BorometerSettings:IsShown(), "the click opens the page")
+    -- Notices: a changed look waits for a reload, with the hot button.
+    local look = ns.Config:Get("look")
+    local was = look.surface
+    ns.Look.inUse = ns.Look.inUse or {}
+    for k, v in pairs(look) do ns.Look.inUse[k] = v end
+    look.surface = was == "black" and "bronze" or "black"
+    local hot
+    for _, n in ipairs(O.Notices()) do if n[5] then hot = n end end
+    assert(hot and hot[4] == ReloadUI, "reload notice")
+    look.surface = was
+    UIParent.w = oldW
+    BorometerSettings:Hide()
 end)
 
 print(("OK %d tests"):format(passed))

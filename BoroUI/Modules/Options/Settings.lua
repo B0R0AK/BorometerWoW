@@ -386,8 +386,11 @@ Settings.Sheet = sheet
 
 local CONTENT_W = W - RAIL - GAP - PAD * 2 - 14
 
--- Pages in three groups; the keys are what slash commands and movers open.
+-- Pages in groups; the keys are what slash commands and movers open.
 PAGES = {
+    { header = "Übersicht", icon = "screen" },
+    { "overview", "Übersicht", "Dein Bildschirm mit allen Teilen an ihrem Platz, und was auf dich wartet",
+        function() return ns.OverviewPage and ns.OverviewPage.Build() end },
     { header = "Grundlagen", icon = "gear" },
     { "general", "Allgemein", "Sprache, Skalierung, Größe der BoroUI-Fenster",
         function() return ns.GeneralPage and ns.GeneralPage.Build() end },
@@ -1102,7 +1105,7 @@ function Settings:Open(key, area)
     area = area or alias
     if not frame then build() end
     frame:Show()
-    showPage(key or current or "general")
+    showPage(key or current or "overview")
     local f = area and built[current]
     if f and f.SetArea then
         f.SetArea(area)
