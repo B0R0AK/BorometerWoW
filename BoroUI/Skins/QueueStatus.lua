@@ -21,7 +21,9 @@ local INSET = 3
 local ART = { "EyeInitial", "EyeSearchingLoop", "EyeMouseOver", "EyePokeInitial", "EyePokeLoop", "EyePokeEnd",
     "EyeFoundInitial", "EyeFoundLoop" }
 local FOUND = { "EyeFoundInitial", "EyeFoundLoop" }
-local SIGN, SIGN_SIZE = "Interface\\AddOns\\BoroUI\\Media\\sign-eye.tga", 22
+-- Blizzard shows one of these while the search runs.
+local SEARCH = { "EyeInitial", "EyeSearchingLoop", "EyeMouseOver", "EyePokeInitial", "EyePokeLoop", "EyePokeEnd" }
+local SIGN, SIGN_SIZE = "Interface\\AddOns\\BoroUI\\Media\\sign-eye.tga", 24
 local EVENTS = { "LFG_PROPOSAL_SHOW", "LFG_PROPOSAL_FAILED", "LFG_PROPOSAL_SUCCEEDED", "LFG_UPDATE",
     "LFG_LIST_APPLICANT_UPDATED", "LFG_LIST_ACTIVE_ENTRY_UPDATE", "UPDATE_BATTLEFIELD_STATUS" }
 local BOX_EVENTS = { "LFG_UPDATE", "LFG_QUEUE_STATUS_UPDATE", "LFG_ROLE_CHECK_UPDATE", "LFG_PROPOSAL_UPDATE",
@@ -67,6 +69,14 @@ local function build(button)
     s.sign:SetTexture(SIGN)
     s.sign:SetSize(SIGN_SIZE, SIGN_SIZE)
     s.sign:SetPoint("CENTER", button, "CENTER", 0, 0)
+    -- While searching the sign breathes slowly; the engine runs it, no code per frame.
+    s.breath = s.sign:CreateAnimationGroup()
+    s.breath:SetLooping("BOUNCE")
+    local b = s.breath:CreateAnimation("Alpha")
+    b:SetFromAlpha(1)
+    b:SetToAlpha(0.4)
+    b:SetDuration(1.4)
+    if b.SetSmoothing then b:SetSmoothing("IN_OUT") end
     looks[button] = s
     return s
 end
@@ -83,6 +93,14 @@ local function paint(button)
         s.hot = hot
         s.wash:SetShown(hot)
         if hot then s.pulse:Play() else s.pulse:Stop() end
+    end
+    local searching = false
+    if not hot then
+        for i = 1, #SEARCH do searching = searching or isShown(eye[SEARCH[i]]) end
+    end
+    if searching ~= s.searching then
+        s.searching = searching
+        if searching then s.breath:Play() else s.breath:Stop() end
     end
     if over ~= s.over then
         s.over = over

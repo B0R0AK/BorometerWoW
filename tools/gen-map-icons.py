@@ -176,14 +176,15 @@ def leave():
 
 
 def sign_eye():
-    """Looking for a group: an eye, two arcs and a pupil."""
+    """Looking for a group: a round eye, two arcs and an iris ring."""
     im, d = canvas()
-    w = round(p(0.075))
-    d.arc([p(0.05), p(0.25), p(0.95), p(1.15)], 206.39, 333.61, fill=255, width=w)
-    d.arc([p(0.05), p(-0.15), p(0.95), p(0.75)], 26.39, 153.61, fill=255, width=w)
-    disc(d, 0.115, 0.5, 0.0375)
-    disc(d, 0.885, 0.5, 0.0375)
-    disc(d, 0.5, 0.5, 0.11)
+    w = round(p(0.07))
+    d.arc([p(0.0833), p(0.2), p(0.9167), p(1.0333)], 196.26, 343.74, fill=255, width=w)
+    d.arc([p(0.0833), p(-0.0333), p(0.9167), p(0.8)], 16.26, 163.74, fill=255, width=w)
+    disc(d, 0.13, 0.5, 0.035)
+    disc(d, 0.87, 0.5, 0.035)
+    disc(d, 0.5, 0.5, 0.165)
+    disc(d, 0.5, 0.5, 0.085, fill=0)
     return im
 
 

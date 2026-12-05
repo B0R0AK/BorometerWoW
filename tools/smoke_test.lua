@@ -23435,6 +23435,16 @@ test("queue eye skin: a tile with BoroUI's own eye sign, Blizzard's eye invisibl
         probe.scripts.OnShow(probe)
         assert(QS.task ~= nil and s.hot == false and s.ring == C.hairStrong and s.plate.ring[1].vcolor[1] == C.hairStrong[1]
             and s.sign.vcolor[1] == C.inkSoft[1], "visible: quiet tile, neutral ring, sign in soft ink")
+        -- Searching: the sign breathes; it rests when Blizzard's search animation is gone.
+        assert(not s.searching and not s.breath.playing, "queued without a search animation: the sign rests")
+        bzW(fx.eye.EyeSearchingLoop).shown = true
+        S.update(0.21)
+        assert(s.searching and s.breath.playing and not s.hot, "searching: the sign breathes")
+        bzW(fx.eye.EyeSearchingLoop).shown = false
+        S.update(0.21)
+        assert(not s.searching and not s.breath.playing, "search over: the sign rests")
+        bzW(fx.eye.EyeSearchingLoop).shown = true
+        S.update(0.21)
         -- The dungeon is ready: Blizzard starts its "found" animation in the event.
         bzW(fx.eye.EyeFoundInitial).shown = true
         S.fire("LFG_PROPOSAL_SHOW")
@@ -23443,6 +23453,8 @@ test("queue eye skin: a tile with BoroUI's own eye sign, Blizzard's eye invisibl
         assert(s.hot and s.ring == C.gold and s.plate.ring[1].vcolor[1] == C.gold[1] and s.sign.vcolor[1] == C.gold[1]
             and s.wash.fill.shown and s.pulse.playing,
             "found: gold ring and a breathing gold wash")
+        assert(not s.searching and not s.breath.playing, "found: the sign stands still in gold")
+        bzW(fx.eye.EyeSearchingLoop).shown = false
         bzW(fx.eye.EyeFoundInitial).shown = false
         bzW(fx.eye.EyeFoundLoop).shown = true
         local rings, set = 0, s.plate.SetRing
