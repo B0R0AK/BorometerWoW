@@ -141,7 +141,7 @@ local function buildDetails(s, f)
     -- Profile template: two clicks, the second says what happens.
     local prof
     prof = s.action("Details-Profil „BoroUI“ anlegen", 280,
-        "Alles: zweimal klicken, legt in Details das Profil „BoroUI“ an (zwei Fenster, Zahlenformat, Segmente) und schaltet darauf um. Je Farbthema ein eigenes Profil: mit Samtgrün „BoroUI Samtgrün“, mit Schwarz „BoroUI Schwarz“",
+        "Alles: zweimal klicken, legt das Profil in Details an (zwei Fenster, Zahlenformat, Segmente) und schaltet darauf um",
         run(function()
             local P = ns.DetailsProfile
             if prof.confirm.Click() then return end
