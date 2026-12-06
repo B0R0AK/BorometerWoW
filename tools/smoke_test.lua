@@ -25433,4 +25433,67 @@ test("Details profile: the button carries the name of the theme's profile", func
     assert(P.Name("black") ~= P.NAME and found, "the name of the black profile stands on the button")
 end)
 
+-- Report of the owner (06.12.2026): the text of the experience bar vanished at the top edge.
+test("XP bar: the text changes sides when it would leave the screen, also while dragging", function()
+    local M = ns.XPBar
+    local holder, text, o = M.w.holder, M._text, ns.Config:Get("xpbar")
+    local was, oldCenter = o.textPos, holder.GetCenter
+    local screen = UIParent:GetHeight()
+    o.textPos = "above"
+    holder.bottom = screen - holder.h - 2
+    M:Apply()
+    assert(text.points[1][1] == "TOP" and text.points[1][3] == "BOTTOM", "no room above: below")
+    holder.bottom = 300
+    M:Apply()
+    assert(text.points[1][1] == "BOTTOM" and text.points[1][3] == "TOP", "room above: as chosen")
+    o.textPos = "below"
+    holder.bottom = 2
+    M:Apply()
+    assert(text.points[1][1] == "BOTTOM", "no room below: above")
+    -- A bar drawn at double size: its place counts in the screen's units.
+    o.textPos = "outside"
+    holder.effScale = 2
+    function holder:GetCenter() return 500, screen * 0.4 end
+    holder.bottom = screen * 0.4
+    M:Apply()
+    assert(text.points[1][1] == "TOP", "upper half of the screen at double size: below")
+    holder.effScale = nil
+    -- Dragged to the top edge, the text moves at once, before the drop.
+    o.textPos = "above"
+    holder.bottom = 300
+    M:Apply()
+    holder.bottom = screen - holder.h
+    ns.Mover:SetUnlocked(true)
+    local handle = ns.Mover.Overlays().XPBar
+    handle:GetScript("OnDragStart")(handle)
+    for _, f in ipairs(S.frames) do
+        local tick = f.scripts and f.scripts.OnUpdate
+        if tick and f.v and f.h then tick(f, 0.01) end
+    end
+    assert(text.points[1][1] == "TOP", "changed sides during the drag")
+    handle:GetScript("OnDragStop")(handle)
+    ns.Mover:SetUnlocked(false)
+    o.textPos, holder.bottom, holder.GetCenter = was, nil, oldCenter
+    ns.Config:Get("movers").XPBar = nil
+    M:Apply()
+end)
+
+-- Report of the owner (06.12.2026): at the top edge the name tag of a handle left the screen.
+test("move mode: the name tag goes below the handle at the top edge, inside when there is no room at all", function()
+    local screen = UIParent:GetHeight()
+    ns.Mover:SetUnlocked(true)
+    local o = ns.Mover.Overlays().XPBar
+    o.bottom, o.h = 500, 20
+    ns.Mover.PlaceTag(o)
+    assert(o.tag.points[1][1] == "BOTTOMLEFT" and o.tag.points[1][3] == "TOPLEFT", "room: above")
+    o.bottom = screen - 20
+    ns.Mover.PlaceTag(o)
+    assert(o.tag.points[1][1] == "TOPLEFT" and o.tag.points[1][3] == "BOTTOMLEFT", "top edge: below")
+    o.bottom, o.h = 0, screen
+    ns.Mover.PlaceTag(o)
+    assert(o.tag.points[1][3] == "TOPLEFT" and o.tag.points[1][5] < 0, "as high as the screen: inside")
+    o.bottom = nil
+    ns.Mover:SetUnlocked(false)
+end)
+
 print(("OK %d tests"):format(passed))

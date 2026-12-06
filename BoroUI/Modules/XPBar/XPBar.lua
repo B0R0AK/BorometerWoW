@@ -185,6 +185,9 @@ M.Update = update
 function M.Upper()
     local _, y = W.holder:GetCenter()
     local top = UIParent:GetHeight()
+    -- A scaled bar counts in its own units: both sides in the screen's units.
+    local scale, uiScale = W.holder:GetEffectiveScale(), UIParent:GetEffectiveScale()
+    if y and scale and uiScale and uiScale > 0 then y = y * scale / uiScale end
     return y and top and y > top / 2
 end
 -- Blizzard's own XP and reputation bars: their manager is hidden, its events unregistered,

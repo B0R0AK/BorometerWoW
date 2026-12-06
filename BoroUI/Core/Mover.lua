@@ -80,6 +80,11 @@ function Mover:Register(frame, id, default, label)
     ns.Combat:Defer(apply, entry)
 end
 
+-- fn runs every frame while the element is dragged in the move mode, and only then.
+function Mover:OnDrag(id, fn)
+    if registered[id] then registered[id].onDrag = fn end
+end
+
 -- A new name for a registered element.
 function Mover:SetLabel(id, label)
     local entry = registered[id]
@@ -146,6 +151,20 @@ function Mover:PinTop(id)
     ns.Config:Get("movers")[id] = { "TOP", "CENTER", pos[3], pos[4] + h / 2, pos[5] }
     ns.Combat:Defer(apply, entry)
     return true
+end
+
+-- The name tag of a handle: above it; below when the screen ends above, inside when both end.
+function Mover.PlaceTag(o)
+    local tag, top, bottom, screen = o.tag, o:GetTop(), o:GetBottom(), UIParent:GetHeight()
+    if not tag then return end
+    local side = "above"
+    if top and bottom and screen and top + 20 > screen then side = bottom - 20 < 0 and "inside" or "below" end
+    if side == o.tagSide then return end
+    o.tagSide = side
+    tag:ClearAllPoints()
+    if side == "above" then tag:SetPoint("BOTTOMLEFT", o, "TOPLEFT", 0, 2)
+    elseif side == "below" then tag:SetPoint("TOPLEFT", o, "BOTTOMLEFT", 0, -2)
+    else tag:SetPoint("TOPLEFT", o, "TOPLEFT", 2, -2) end
 end
 
 local function place(o, entry)
@@ -253,6 +272,7 @@ function Mover.Nudge(dx, dy)
     local p = pixel()
     o:ClearAllPoints()
     o:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx + dx * p, cy + dy * p)
+    Mover.PlaceTag(o)
     save(entry, o)
     ns.Combat:Defer(apply, entry)
     changed()
@@ -291,7 +311,7 @@ local function createOverlay(entry)
     o.entry = entry
     local plate = T:Plate(o, { radius = T.radius.control, fill = C.pitch, alpha = 0.55, ring = C.ctlEdge })
     local tag = CreateFrame("Frame", nil, o)
-    tag:SetPoint("BOTTOMLEFT", o, "TOPLEFT", 0, 2)
+    o.tag = tag
     local tagPlate = T:Plate(tag, { radius = T.radius.control, fill = C.pitch, alpha = 0.9, ring = C.hair })
     local label = tag:CreateFontString(nil, "OVERLAY")
     T:SetRole(label, "labelBold", C.text)
@@ -344,6 +364,7 @@ local function createOverlay(entry)
             end
         end
         ns.MoverSnap.End()
+        Mover.PlaceTag(self)
         save(entry, self)
         ns.Combat:Defer(apply, entry)
         changed()
@@ -418,6 +439,7 @@ local function refreshOne(id, entry, all)
         overlays[id] = o
         if all or fresh then place(o, entry) end
         o:Show()
+        Mover.PlaceTag(o)
     elseif o then
         if selected == o then Mover.Select(nil) end
         o:Hide()

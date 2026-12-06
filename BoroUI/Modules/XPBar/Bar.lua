@@ -61,20 +61,33 @@ local function paintFill()
     W.questMark:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 0.9)
 end
 
+-- Where the line of text goes. Above or below changes sides when the text would leave the screen.
+function M.LineSide()
+    local pos, holder = cfg().textPos, W.holder
+    if pos == "left" or pos == "right" then return pos end
+    if pos ~= "above" and pos ~= "below" then pos = M.Upper() and "below" or "above" end
+    local top, bottom, screen = holder:GetTop(), holder:GetBottom(), UIParent:GetHeight()
+    local scale, uiScale = holder:GetEffectiveScale(), UIParent:GetEffectiveScale()
+    if not (top and bottom and screen and scale and uiScale and uiScale > 0) then return pos end
+    -- The bar's edges in the screen's own units; the text needs its height and the gap.
+    local k = scale / uiScale
+    local need = ((W.line:GetStringHeight() or 0) + 6) * k
+    if need < 12 then need = 12 end
+    if pos == "above" and top * k + need > screen then return "below" end
+    if pos == "below" and bottom * k - need < 0 then return "above" end
+    return pos
+end
+
 local function placeLine()
     local line = W.line
     if not line then return end
+    local side, holder = M.LineSide(), W.holder
     line:ClearAllPoints()
-    local pos, holder = cfg().textPos, W.holder
-    if pos == "above" then line:SetPoint("BOTTOM", holder, "TOP", 0, 4) return end
-    if pos == "below" then line:SetPoint("TOP", holder, "BOTTOM", 0, -4) return end
-    if pos == "left" then line:SetPoint("RIGHT", holder, "LEFT", -6, 0) return end
-    if pos == "right" then line:SetPoint("LEFT", holder, "RIGHT", 6, 0) return end
-    if M.Upper() then
-        line:SetPoint("TOP", holder, "BOTTOM", 0, -4)
-    else
-        line:SetPoint("BOTTOM", holder, "TOP", 0, 4)
-    end
+    if side == "above" then line:SetPoint("BOTTOM", holder, "TOP", 0, 4)
+    elseif side == "below" then line:SetPoint("TOP", holder, "BOTTOM", 0, -4)
+    elseif side == "left" then line:SetPoint("RIGHT", holder, "LEFT", -6, 0)
+    else line:SetPoint("LEFT", holder, "RIGHT", 6, 0) end
+    M.lineSide = side
 end
 
 -- Which text shows now: `hover` is true while the pointer is on the bar.
@@ -215,6 +228,8 @@ function M.Build()
     ns.Mover:Register(holder, "XPBar", { "BOTTOM", "BOTTOM", 0, 6 }, "Erfahrungsbalken")
     -- After a move (Mover re-applies the point) the side of the line may change.
     hooksecurefunc(holder, "SetPoint", placeLine)
+    -- While the bar is dragged, the text changes sides as soon as it reaches the edge.
+    ns.Mover:OnDrag("XPBar", function() if M.LineSide() ~= M.lineSide then placeLine() end end)
 end
 
 local function layoutSecond(o, vert)

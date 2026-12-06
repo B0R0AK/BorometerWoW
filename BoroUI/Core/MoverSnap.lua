@@ -185,6 +185,8 @@ local function tick()
     else
         showGuides(nil, nil)
     end
+    if o.entry and o.entry.onDrag then o.entry.onDrag() end
+    Mover.PlaceTag(o)
     -- The quick settings change sides when the element reaches an edge.
     if ns.QuickSettings then ns.QuickSettings.Follow() end
 end
