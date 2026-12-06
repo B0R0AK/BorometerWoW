@@ -26,10 +26,46 @@ local function onScreen(id, f)
     return true
 end
 
+-- Action bars that touch become one element ("Leisten 1–3"): stacked bars are too thin on the
+-- plan for a name each. `bars` holds the bar elements of P.Rects; the others are dropped from `out`.
+local function joinBars(out, bars)
+    local GAP = 0.004  -- closer than this share of the screen counts as touching
+    local function touch(a, b)
+        return a.shown == b.shown and a.x < b.x + b.w + GAP and b.x < a.x + a.w + GAP
+            and a.y < b.y + b.h + GAP and b.y < a.y + a.h + GAP
+    end
+    local joined = true
+    while joined do
+        joined = false
+        for i = 1, #bars do
+            for j = #bars, i + 1, -1 do
+                local a, b = bars[i], bars[j]
+                if touch(a, b) then
+                    local x1, y1 = math.max(a.x + a.w, b.x + b.w), math.max(a.y + a.h, b.y + b.h)
+                    a.x, a.y = math.min(a.x, b.x), math.min(a.y, b.y)
+                    a.w, a.h = x1 - a.x, y1 - a.y
+                    for _, n in ipairs(b.bars) do table.insert(a.bars, n) end
+                    table.remove(bars, j)
+                    b.gone, joined = true, true
+                end
+            end
+        end
+    end
+    for i = #out, 1, -1 do if out[i].gone then table.remove(out, i) end end
+    for _, r in ipairs(bars) do
+        if #r.bars > 1 then
+            table.sort(r.bars)
+            -- "1–3" for a run without a gap, else "1, 3, 6".
+            local run = r.bars[#r.bars] - r.bars[1] == #r.bars - 1
+            r.label = L("Leisten %s"):format(run and (r.bars[1] .. "–" .. r.bars[#r.bars]) or table.concat(r.bars, ", "))
+        end
+    end
+end
+
 -- Every element as shares of the screen: { id, label, key, x, y, w, h, shown }, x and y from the
 -- top left; key is its settings page. The raid groups are one element.
 function P.Rects()
-    local out, raid = {}, nil
+    local out, raid, bars = {}, nil, {}
     local sw, sh, us = UIParent:GetWidth(), UIParent:GetHeight(), UIParent:GetEffectiveScale()
     if not (sw and sh and us and sw > 0 and sh > 0 and us > 0) then return out end
     ns.Mover.Each(function(id, entry)
@@ -46,6 +82,7 @@ function P.Rects()
         local k = fs / us
         local r = { id = id, label = entry.label, key = ns.Mover.PageOf(id), x = left * k / sw,
             y = 1 - (bottom + h) * k / sh, w = w * k / sw, h = h * k / sh, shown = onScreen(id, f) }
+        if bar then r.bars = { bar } bars[#bars + 1] = r end
         if not id:find("^Unit_raid") then
             out[#out + 1] = r
         elseif not raid then
@@ -58,6 +95,7 @@ function P.Rects()
             raid.w, raid.h, raid.shown = x1 - raid.x, y1 - raid.y, raid.shown or r.shown
         end
     end)
+    joinBars(out, bars)
     -- Hidden ones come first, then the biggest, so shown and small ones lie on top.
     table.sort(out, function(a, b)
         if a.shown ~= b.shown then return b.shown end

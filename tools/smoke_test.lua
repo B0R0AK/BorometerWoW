@@ -25502,4 +25502,30 @@ test("move mode: the name tag goes below the handle at the top edge, inside when
     ns.Mover:SetUnlocked(false)
 end)
 
+-- Picture of the owner (06.12.2026): three stacked bars are thinner on the plan than one line of text.
+test("overview: action bars that touch are one part with the numbers in its name", function()
+    local O = ns.OverviewPage
+    local oldW, oldShown = UIParent.w, ns.ActionBarsModule.BarShown
+    UIParent.w = 1600
+    ns.ActionBarsModule.BarShown = function() return true end
+    local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+    local function bar(n, x, y)
+        local f = CreateFrame("Frame", nil, UIParent)
+        f.left, f.bottom, f.w, f.h, f.shown = sw * x, sh * (1 - y - 0.02), sw * 0.12, sh * 0.02, true
+        ns.Mover:Register(f, "ActionBar" .. n, { "CENTER", "CENTER", 0, 0 }, "Leiste " .. n)
+    end
+    bar(1, 0.44, 0.96) bar(2, 0.44, 0.94) bar(3, 0.44, 0.92) bar(5, 0.80, 0.50)
+    local stack, alone
+    for _, r in ipairs(O.Rects()) do
+        if r.bars and #r.bars == 3 then stack = r end
+        if r.id == "ActionBar5" then alone = r end
+        assert(r.id ~= "ActionBar2" or r.bars and #r.bars == 3, "a joined bar is no part of its own")
+    end
+    assert(stack and stack.label == ns.L("Leisten %s"):format("1–3"), "one part named after its bars")
+    assert(math.abs(stack.y - 0.92) < 1e-9 and math.abs(stack.h - 0.06) < 1e-9, "the box around all three")
+    assert(alone and alone.label == "Leiste 5" and stack.key == "actionbars", "a bar far away stays alone; same page")
+    for n in pairs({ [1] = 1, [2] = 1, [3] = 1, [5] = 1 }) do ns.Mover:SetActive("ActionBar" .. n, false) end
+    UIParent.w, ns.ActionBarsModule.BarShown = oldW, oldShown
+end)
+
 print(("OK %d tests"):format(passed))
