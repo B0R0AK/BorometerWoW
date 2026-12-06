@@ -249,7 +249,7 @@ function P.Build()
     local gear = Theme:Display(card, "verdict", C.gold)
     gear:SetPoint("TOPRIGHT", -22, -30)
     local gearSub = Theme:Text(card, nil, C.dimmer, "hint")
-    gearSub:SetPoint("TOPRIGHT", -22, -64)
+    gearSub:SetPoint("TOPRIGHT", -22, -56)
     gearSub:SetText(L("angelegt"))
     -- One quiet line: profile, colour theme, modules.
     local theme = Theme:Text(f, nil, C.dimmer, "hint")
