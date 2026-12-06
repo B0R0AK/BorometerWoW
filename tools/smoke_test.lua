@@ -2855,6 +2855,7 @@ test("cast bars: the player bar steps aside when another addon switched Blizzard
     S.fire("UNIT_SPELLCAST_START", "player")
     S.runTimers()
     assert(CB.Replaced() and not CB.IsOn("player") and CB.IsOn("target"), "hidden in a cast: the player bar yields")
+    assert(BorometerDB.castHidden == true, "remembered for the next login, so the bar does not flash up first")
     S.casts.player = nil
     CB._CastCheck()
     assert(CB.Replaced(), "no cast: nothing is read")
@@ -2862,6 +2863,7 @@ test("cast bars: the player bar steps aside when another addon switched Blizzard
     b:Show()
     CB._CastCheck()
     assert(not CB.Replaced() and CB.IsOn("player"), "shown again: back")
+    assert(BorometerDB.castHidden == nil, "and forgotten again")
     S.casts.player = nil
 end)
 

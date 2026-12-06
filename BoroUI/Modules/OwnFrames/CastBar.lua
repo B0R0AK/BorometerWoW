@@ -403,6 +403,9 @@ function M:OnEnable()
         local seen = b:IsVisible() and true or false
         if hiddenInCast == not seen then return end
         hiddenInCast = not seen
+        -- Remembered for the next login (outside the profiles), so BoroUI's bar does not
+        -- flash up at the first cast before it steps aside.
+        if BorometerDB then BorometerDB.castHidden = hiddenInCast or nil end
         recheck()
     end
     M._CastCheck = castCheck  -- tests
@@ -413,6 +416,7 @@ function M:OnEnable()
     watch:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "player")
     watch:SetScript("OnEvent", function() C_Timer.After(0, castCheck) end)
     M._castWatch = watch  -- tests
+    hiddenInCast = BorometerDB ~= nil and BorometerDB.castHidden == true
     ns.Events:Register("INSTANCE_ENCOUNTER_ENGAGE_UNIT", self, function()
         for i = 1, 5 do refresh("boss" .. i) end
     end)
