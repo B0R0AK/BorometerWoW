@@ -25379,12 +25379,20 @@ test("overview: names inside or beside the part, raid groups as one part, hidden
     O.away = true
     f:Refresh()
     assert(piece("Unit_pet") and piece("Unit_pet").text.shown, "shown on demand, with its name")
-    -- With the switch: a column beside the narrower plan for what has no fixed place.
+    -- With the switch: a row under the plan for what has no fixed place.
     local map
     for _, b in ipairs(f.side) do if b.key == "worldmap" then map = b end end
-    assert(map and map.shown and f.plan.w < St.PAGE_W and map.points[1][4] > f.plan.w, "the column right of the plan")
+    assert(map and map.shown and f.plan.w == St.PAGE_W and -map.points[1][5] > f.plan.h, "the row under the full plan")
+    local last
     for _, b in ipairs(f.side) do
-        assert(b.key ~= "tooltips" or not b.shown, "the tooltip stands on the plan, so not in the column")
+        if b.shown then
+            assert(b.points[1][4] + b.w <= St.PAGE_W, "every entry stays on the page")
+            assert(not last or b.points[1][5] < last.points[1][5] or b.points[1][4] >= last.points[1][4] + last.w, "none on another")
+            last = b
+        end
+    end
+    for _, b in ipairs(f.side) do
+        assert(b.key ~= "tooltips" or not b.shown, "the tooltip stands on the plan, so not in the row")
     end
     map:GetScript("OnClick")(map)
     assert(St.Page("worldmap") and St.Page("worldmap"):IsShown(), "a click opens the settings")
@@ -25394,7 +25402,7 @@ test("overview: names inside or beside the part, raid groups as one part, hidden
     assert(St.Page("tooltips") and St.Page("tooltips"):IsShown(), "a name beside opens the page too")
     O.away = false
     f:Refresh()
-    assert(not f.side[1].shown and f.plan.w == St.PAGE_W, "switch off: no column, the plan wide again")
+    assert(not f.side[1].shown and f.plan.w == St.PAGE_W, "switch off: no row")
     UIParent.w = oldW
     IsInRaid = oldRaid
     BorometerSettings:Hide()

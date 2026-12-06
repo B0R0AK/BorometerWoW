@@ -106,14 +106,13 @@ function P.Rects()
     return out
 end
 
--- Things with settings but no fixed place on screen: { label, page, area }. They stand beside the
--- plan while the switch is on; one whose page already has an element on the plan is left out.
+-- Things with settings but no fixed place on screen: { label, page, area }. They stand in a row under
+-- the plan while the switch is on; one whose page already has an element on the plan is left out.
 P.OTHERS = {
     { "Weltkarte", "worldmap" }, { "Tooltip", "tooltips" },
     { "Charakter, Talente, Taschen", "windows", "blizzard" },
     { "Chat", "chat" }, { "Damage Meter", "meter" }, { "Cooldowns", "cooldowns" },
 }
-local SIDE_W = 158
 
 P.away = false  -- also draw what is not on screen now (until the next reload)
 
@@ -355,18 +354,18 @@ function P.Build()
         end
     end
 
-    -- The column beside the plan.
+    -- The row under the plan.
     local sideHead = caption(f, "Ohne festen Platz")
     local side = {}
     for i, e in ipairs(P.OTHERS) do
         local b = CreateFrame("Button", nil, f)
-        b:SetSize(SIDE_W, 26)
         Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true, lit = true })
         b.pick = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = C.gold, keepRing = true, base = 1 })
         b.pick:SetShown(false)
         b.text = Theme:Text(b, nil, C.inkSoft, "labelBold")
         b.text:SetPoint("LEFT", 10, 0)
         b.text:SetText(L(e[1]))
+        b:SetSize((b.text:GetStringWidth() or 60) + 34, 26)
         b.arrow = Theme:Text(b, nil, C.dimmer, "labelBold")
         b.arrow:SetPoint("RIGHT", -10, 0)
         b.arrow:SetText("›")
@@ -413,26 +412,27 @@ function P.Build()
         mark(nil)
 
         -- The plan fills the page; it is stretched, so it is not the exact shape of the screen.
-        -- With the switch on it leaves room for the column.
-        local pw, ph = P.away and width - SIDE_W - 12 or width, PLAN_H
+        local pw, ph = width, PLAN_H
         plan:SetSize(pw, ph)
         plan:ClearAllPoints()
         plan:SetPoint("TOPLEFT", 0, -TOP)
 
         local rects = P.Rects()
-        local onPlan, at = {}, 0
+        -- The row wraps when the page is too narrow for all of them.
+        local onPlan, x, line, rowTop = {}, 0, 0, TOP + ph + 34
         for _, r in ipairs(rects) do if r.key then onPlan[r.key] = true end end
         for _, b in ipairs(side) do
             b:SetShown(P.away and not onPlan[b.key])
             if b:IsShown() then
                 b:ClearAllPoints()
-                b:SetPoint("TOPLEFT", f, "TOPLEFT", pw + 12, -TOP - 20 - at * 30)
-                at = at + 1
+                if x > 0 and x + b:GetWidth() > width then x, line = 0, line + 1 end
+                b:SetPoint("TOPLEFT", f, "TOPLEFT", x, -rowTop - line * 30)
+                x = x + b:GetWidth() + 6
             end
         end
         sideHead:ClearAllPoints()
-        sideHead:SetPoint("TOPLEFT", pw + 12, -TOP - 2)
-        sideHead:SetShown(P.away and at > 0)
+        sideHead:SetPoint("TOPLEFT", 0, -rowTop + 18)
+        sideHead:SetShown(P.away and x > 0)
         local used = 0
         for _, r in ipairs(rects) do
             if r.shown or P.away then
@@ -515,7 +515,7 @@ function P.Build()
             end
         end
 
-        local rowsTop = TOP + ph + 34
+        local rowsTop = rowTop + (sideHead:IsShown() and (line + 1) * 30 + 30 or 0)
         noticeHead:ClearAllPoints()
         noticeHead:SetPoint("TOPLEFT", 0, -rowsTop + 18)
         none:ClearAllPoints()
