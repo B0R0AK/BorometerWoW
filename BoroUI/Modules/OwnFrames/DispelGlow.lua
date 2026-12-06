@@ -2,6 +2,8 @@ local _, ns = ...
 
 -- Unit frames take the colour of a dispellable debuff. Aura data is never read: a Blizzard
 -- AuraContainer per frame holds one frame-sized button that Blizzard colours by dispel type.
+-- The button is an aura slot: it shows the one debuff that comes first, and Blizzard builds a
+-- single button for it (an aura group builds ten at once).
 -- Settings: mine (what the player can dispel) | dispellable (any dispel type).
 local OF = ns.OwnFramesModule
 local Theme = ns.Theme
@@ -11,7 +13,7 @@ ns.Config:Register("dispelglow", { enabled = true, mode = "mine", wash = 0.22, r
     area = "health", healthWash = 0.6 })
 
 local function cfg() return ns.Config:Get("dispelglow") end
-local GROUP = "dispel"
+local SLOT = "dispel"
 -- Every BoroUI unit frame.
 local KEYS = { player = true, pet = true, partyself = true, party1 = true, party2 = true, party3 = true, party4 = true,
     target = true, focus = true, tot = true, boss1 = true, boss2 = true, boss3 = true, boss4 = true, boss5 = true }
@@ -90,9 +92,20 @@ local function resize(holder, w, h)
     end
 end
 
-local function layoutOf(f)
-    local w, h = f:GetWidth() or 100, f:GetHeight() or 20
-    return { elementSpacing = 0, lineSpacing = 0, elementWidth = w, elementHeight = h }, w, h
+local function sizeOf(f) return f:GetWidth() or 100, f:GetHeight() or 20 end
+
+-- The slot with its one button at the container's top left; a slot is not laid out by Blizzard.
+local function addSlot(c, holder, f)
+    local w, h = sizeOf(f)
+    local b = c:AddAuraSlot(SLOT, filter(), {
+        initializeFrame = function(b) ns.Debug.Guard("DispelGlow", build, b, w, h, healthFill(f), holder) end,
+        sortMethod = AuraContainerSortMethod and (AuraContainerSortMethod.UnitFrameDebuff or AuraContainerSortMethod.Expiration),
+        candidateFilters = candidates(),
+    })
+    if b then
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+    end
 end
 
 -- A container only while the colouring is on and the frame is in use. Out of combat.
@@ -126,14 +139,7 @@ local function create(key, f)
     c:SetFlowLayoutAnchorPoint("TOPLEFT")
     c:ClearAllPoints()
     c:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
-    local lay, w, h = layoutOf(f)
-    c:AddAuraGroup(GROUP, filter(), {
-        initializeFrame = function(b) ns.Debug.Guard("DispelGlow", build, b, w, h, healthFill(f), holder) end,
-        sortMethod = AuraContainerSortMethod and (AuraContainerSortMethod.UnitFrameDebuff or AuraContainerSortMethod.Expiration),
-        candidateFilters = candidates(),
-        maxFrameCount = 1,
-        layout = lay,
-    })
+    addSlot(c, holder, f)
     holder.bound = true
     holder:Show()
 end
@@ -170,21 +176,14 @@ local function attach(frame, unit)
         c:SetFlowLayoutAnchorPoint("TOPLEFT")
         c:ClearAllPoints()
         c:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
-        local lay, w, h = layoutOf(frame)
         c:SetUnit(unit)
-        c:AddAuraGroup(GROUP, filter(), {
-            initializeFrame = function(b) ns.Debug.Guard("DispelGlow", build, b, w, h, healthFill(frame), holder) end,
-            sortMethod = AuraContainerSortMethod and (AuraContainerSortMethod.UnitFrameDebuff or AuraContainerSortMethod.Expiration),
-            candidateFilters = candidates(),
-            maxFrameCount = 1,
-            layout = lay,
-        })
+        addSlot(c, holder, frame)
         -- The button follows the frame size, out of combat; one waiting layout per frame.
         local queued = false
         local function relayout()
             queued = false
             local hd = compact[frame]
-            if hd then pcall(hd.container.SetAuraGroupLayout, hd.container, GROUP, (layoutOf(frame))) end
+            if hd then resize(hd, sizeOf(frame)) end
         end
         frame:HookScript("OnSizeChanged", function()
             if queued then return end
@@ -254,23 +253,19 @@ function M.Apply(match)
             if match and not (f and match(f)) then
                 -- not in scope
             elseif f then
-                pcall(c.SetAuraGroupFilterString, c, GROUP, filter())
-                pcall(c.SetAuraGroupCandidateFilters, c, GROUP, candidates())
-                local lay, w, h = layoutOf(f)
-                pcall(c.SetAuraGroupLayout, c, GROUP, lay)
-                resize(holder, w, h)
+                pcall(c.SetAuraSlotFilterString, c, SLOT, filter())
+                pcall(c.SetAuraSlotCandidateFilters, c, SLOT, candidates())
+                resize(holder, sizeOf(f))
             end
             if not match or (f and match(f)) then setBound(holder, (f and needed(f)) and true or false) end
         end
         if match then return end
         for frame, holder in pairs(compact) do
             local c = holder.container
-            pcall(c.SetAuraGroupFilterString, c, GROUP, filter())
-            pcall(c.SetAuraGroupCandidateFilters, c, GROUP, candidates())
+            pcall(c.SetAuraSlotFilterString, c, SLOT, filter())
+            pcall(c.SetAuraSlotCandidateFilters, c, SLOT, candidates())
             -- Blizzard's raid and party frames: same edge width.
-            local lay, w, h = layoutOf(frame)
-            pcall(c.SetAuraGroupLayout, c, GROUP, lay)
-            resize(holder, w, h)
+            resize(holder, sizeOf(frame))
             holder:SetShown((cfg().enabled and cfg().raid ~= false and frame.unit ~= nil) and true or false)
         end
     end)

@@ -311,7 +311,22 @@ function container:AddAuraGroup(key, filter, options)
     self.groupOrder[#self.groupOrder + 1] = key
 end
 
+-- A slot: one button, built at once and returned.
+function container:AddAuraSlot(key, filter, options)
+    assert(type(key) == "string" and key ~= "" and not self.slots[key], "bad slot key")
+    assert(type(filter) == "string" and filter ~= "", "bad filter")
+    assert(options.maxFrameCount == nil and options.layout == nil, "a slot has no layout")
+    local b = setmetatable(S.newWidget(), auraButton)
+    b.kind, b.parent, b.display, b.displayOptions = "AuraButton", self, {}, {}
+    if options.initializeFrame then options.initializeFrame(b) end
+    self.slots[key] = { filter = filter, options = options, button = b }
+    return b
+end
+function container:SetAuraSlotFilterString(key, f) self.slots[key].filter = f end
+function container:SetAuraSlotCandidateFilters(key, f) self.slots[key].options.candidateFilters = f end
+
 function S.initAuraContainer(f)
+    f.slots = {}
     f.groups, f.groupOrder, f.fullUpdates = {}, {}, 0
     for k, v in pairs(container) do f[k] = v end
 end

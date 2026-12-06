@@ -3261,15 +3261,19 @@ test("own unit frames: frames take the dispel colour through a frame-sized aura 
     local DG = ns.OwnFramesModule.DispelGlow
     local h = DG._holders.party1
     assert(h and h.container.unit == "party1", "a container per party row")
-    local g = h.container.groups.dispel
-    assert(g.filter == "HARMFUL|RAID" and g.options.maxFrameCount == 1, "only what I can dispel, one button")
-    assert(#g.buttons[1].display.dispel == nil or g.buttons[1].display.dispel, "dispel textures handed to Blizzard")
+    local g = h.container.slots.dispel
+    assert(g and g.filter == "HARMFUL|RAID" and not h.container.groups.dispel, "an aura slot: only what I can dispel, one button")
+    assert(g.button.display.dispel, "dispel textures handed to Blizzard")
+    assert(g.button.points[1][2] == h.container and g.button.points[1][1] == "TOPLEFT", "the button sits on the container")
     ns.Config:Get("dispelglow").mode = "dispellable"
     DG.Apply()
+    assert(g.filter == "HARMFUL" and g.options.candidateFilters.includeDispelTypes.Magic, "any dispel type")
     ns.Config:Get("dispelglow").mode = "mine"
+    DG.Apply()
+    assert(g.filter == "HARMFUL|RAID" and g.options.candidateFilters == nil, "back to mine")
     assert(DG._holders.player, "player frame too")
     -- Each holder knows its own buttons; resizing touches only those (code review 02.12.2026).
-    local btn = g.buttons[1]
+    local btn = g.button
     assert(h.buttons and h.buttons[btn], "button kept by its holder")
     assert(not (DG._holders.player.buttons or {})[btn], "not by another holder")
     local f1 = ns.OwnFramesModule.GetFrame("party1")
@@ -13410,16 +13414,16 @@ test("Apply(key): only the frames of that setting are laid out; ApplyChanged fin
     reset()
     OF:Apply("target")
     assert(touched() == "target" and BorometerUnit_target.w == OF.Geometry("target").w, "target laid out with the new width")
-    -- The dispel colour's holders: only the one in scope gets its layout again.
+    -- The dispel colour's holders: only the one in scope is set again.
     local laid = {}
     local hp, ht = DG._holders.player, DG._holders.target
     if hp and ht then
-        local lp, lt = hp.container.SetAuraGroupLayout, ht.container.SetAuraGroupLayout
-        hp.container.SetAuraGroupLayout = function(...) laid.player = true return lp(...) end
-        ht.container.SetAuraGroupLayout = function(...) laid.target = true return lt(...) end
+        local lp, lt = hp.container.SetAuraSlotFilterString, ht.container.SetAuraSlotFilterString
+        hp.container.SetAuraSlotFilterString = function(...) laid.player = true return lp(...) end
+        ht.container.SetAuraSlotFilterString = function(...) laid.target = true return lt(...) end
         OF:Apply("target")
         assert(laid.target and not laid.player, "dispel holder of the target only")
-        hp.container.SetAuraGroupLayout, ht.container.SetAuraGroupLayout = nil, nil
+        hp.container.SetAuraSlotFilterString, ht.container.SetAuraSlotFilterString = nil, nil
     end
     -- ApplyChanged: nothing changed, nothing is laid out; one frame's setting, that frame; a
     -- setting for all, everything.
