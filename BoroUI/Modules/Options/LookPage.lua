@@ -86,6 +86,9 @@ function P.Build()
         cfgGet("display"), cfgSet("display"), onChange, function(k) return Look.FaceFile(k, "display") end))
     s.row("Text", UI.Dropdown(f, 240, function() return Look:FontChoices() end, cfgGet("body"), cfgSet("body"),
         onChange, fontOf))
+    s.check("Schadenszahlen über Gegnern in der Schrift für Zahlen", cfgGet("damageFont"), cfgSet("damageFont"), onChange)
+    s.note("Wirkt erst nach dem Ausloggen zur Charakterauswahl und neuem Einloggen; Neuladen reicht nicht. "
+        .. "Farbe und Bewegung der Zahlen bestimmt das Spiel.")
     s.row("Schriftgröße", UI.Stepper(f, cfgGet("scale"), cfgSet("scale"), 0.8, 1.4, 0.05, pct, onChange))
 
     -- Outline list.

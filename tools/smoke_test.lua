@@ -2735,6 +2735,31 @@ test("look: text outline for all roles and Theme:Flags, slug falls back without 
     for k, r in pairs(Theme.roles) do r[4] = saved[k] end
 end)
 
+test("look: the damage numbers take the font for numbers only with the switch", function()
+    local Theme, Look = ns.Theme, ns.Look
+    local o = ns.Config:Get("look")
+    local old, sizes, roles = DAMAGE_TEXT_FONT, {}, {}
+    local function apply()
+        -- Apply scales the sizes each time; put them back.
+        for k, v in pairs(Theme.fs) do sizes[k] = v end
+        for k, r in pairs(Theme.roles) do roles[k] = r[2] end
+        Look:_Reset()
+        Look:Apply()
+        for k, v in pairs(sizes) do Theme.fs[k] = v end
+        for k, r in pairs(Theme.roles) do r[2] = roles[k] end
+    end
+    assert(o.damageFont == false, "off by default")
+    DAMAGE_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
+    apply()
+    assert(DAMAGE_TEXT_FONT == "Fonts\\FRIZQT__.TTF", "off: the game's font stays")
+    o.damageFont = true
+    apply()
+    assert(DAMAGE_TEXT_FONT == Theme.display, "on: the font for numbers")
+    o.damageFont = false
+    apply()
+    DAMAGE_TEXT_FONT = old
+end)
+
 test("mover: first open stays open, right click maps to the page, snapping finds the nearest edge", function()
     local M = ns.Mover
     assert(M.PageOf("Unit_player") == "ownframes" and M.PageOf("PlayerAuras_buffs") == "auras")

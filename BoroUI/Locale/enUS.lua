@@ -102,6 +102,8 @@ T["Eigene Schriften anderer Addons erscheinen hier, wenn LibSharedMedia geladen 
 T["Überschriften, Zahlen"] = "Headings, numbers"
 T["Text"] = "Text"
 T["Schaden, Heilung, Valley of Trials"] = "Damage, healing, Valley of Trials"
+T["Schadenszahlen über Gegnern in der Schrift für Zahlen"] = "Damage numbers over enemies in the font for numbers"
+T["Wirkt erst nach dem Ausloggen zur Charakterauswahl und neuem Einloggen; Neuladen reicht nicht. Farbe und Bewegung der Zahlen bestimmt das Spiel."] = "Takes effect only after logging out to the character selection and back in; a reload is not enough. The game decides colour and movement of the numbers."
 T["Schriftgröße"] = "Font size"
 T["Akzentfarbe"] = "Accent colour"
 T["Gold auf Zahlen, Auswahl und dem heißen Knopf"] = "Gold on numbers, selection and the hot button"

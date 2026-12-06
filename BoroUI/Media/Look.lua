@@ -17,6 +17,7 @@ ns.Config:Register("look", {
     grain = false,          -- fine metal grain on the large surfaces
     outline = "role",       -- text outline: role (Borometer's design) | a key of Look.OUTLINE_LIST
     outlineBlizzard = false, -- the same outline on Blizzard's standard fonts
+    damageFont = false,     -- the damage numbers over enemies in the font for numbers
 })
 
 -- Outlines.
@@ -303,6 +304,8 @@ function Look:Apply()
     if display then Theme.display = display end
     if body then Theme.body, Theme.bodyBold = body, body end
     Theme.font = Theme.body
+    -- The game draws the damage numbers itself and reads this font file once, when you log in.
+    if o.damageFont then DAMAGE_TEXT_FONT = Theme.display end
     local scale = math.max(0.8, math.min(1.4, tonumber(o.scale) or 1))
     for k, v in pairs(Theme.fs) do Theme.fs[k] = v * scale end
     for k, v in pairs(Theme.fontSize) do Theme.fontSize[k] = v * scale end
