@@ -25269,7 +25269,7 @@ test("overview: elements stand where they are on screen, a click opens their pag
     for _, b in ipairs(f.pieces) do if b.shown and b.id == "Minimap" then piece = b end end
     assert(piece and piece.key == "minimap", "the piece knows its page")
     local pw, ph = f.plan.w, f.plan.h
-    assert(pw == St.PAGE_W and ph >= 380, "the plan fills the page, whatever the shape of the screen")
+    assert(pw == St.PAGE_W and ph >= 320, "the plan fills the page, whatever the shape of the screen")
     local pt = piece.points[1]
     assert(math.abs(pt[4] - 0.75 * pw) < 1 and math.abs(pt[5] + 0.25 * ph) < 1, "placed by its share")
     piece:GetScript("OnClick")(piece)
@@ -25324,8 +25324,6 @@ test("overview: names inside or beside the part, raid groups as one part, hidden
     IsInRaid = function() return false end
     part("Tooltip", "Tooltip", 0.60, 0.60, 0.004, 0.004, true)
     ns.Mover:SetActive("Tooltip", true)
-    local asks, oldAsk = 0, RequestTimePlayed
-    RequestTimePlayed = function() asks = asks + 1 end
     part("Unit_raid10", "Raid 1–10", 0.10, 0.10, 0.10, 0.10, true)
     part("Unit_raid25", "Raid 11–25", 0.20, 0.20, 0.10, 0.10, true)
     part("Unit_pet", "Begleiter", 0.50, 0.50, 0.10, 0.05, false)
@@ -25370,12 +25368,13 @@ test("overview: names inside or beside the part, raid groups as one part, hidden
     assert(f.tip.shown and f.tip.text.text == "Tooltip", "the name under the pointer")
     small:GetScript("OnLeave")(small)
     assert(not f.tip.shown, "and goes again")
-    -- Played time: asked once, then shown beside the profile.
-    assert(asks == 1 and not f.theme.text:find("played", 1, true) and not f.theme.text:find("Spielzeit", 1, true), "asked, not known yet")
-    S.fire("TIME_PLAYED_MSG", 3 * 86400 + 5 * 3600 + 60, 100)
-    assert(f.theme.text:find("3") and f.theme.text:find("5"), "days and hours beside the profile: " .. f.theme.text)
-    f:Refresh()
-    assert(asks == 1, "not asked again")
+    -- The card: the character with level, class and item level; no played time is asked for.
+    local c = O.Character()
+    assert(c.name == "Tester" and f.card.who.text == "TESTER", "the name stands on the card")
+    assert(c.level and f.card.level.text == tostring(c.level) and f.card.badge.shown, "the level on the portrait")
+    assert(c.class and f.card.class.text:find(c.class, 1, true), "the class under the name")
+    assert(not f.card.gear.text:find("%."), "the item level as a whole number")
+    assert(f.theme.text:find(ns.Config:ProfileName(), 1, true) and not O.Played, "profile line; no played time")
     -- The switch brings the missing ones onto the plan.
     O.away = true
     f:Refresh()
@@ -25386,7 +25385,6 @@ test("overview: names inside or beside the part, raid groups as one part, hidden
     O.away = false
     UIParent.w = oldW
     IsInRaid = oldRaid
-    RequestTimePlayed = oldAsk
     BorometerSettings:Hide()
     assert(not f.glow.shown, "the frame goes with the window")
 end)

@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Settings page "Übersicht": a plan of the player's own screen. Every element of the move mode
+-- Settings page "Übersicht": a card of the character, then a plan of the player's own screen. Every element of the move mode
 -- stands where it is on screen with its name: inside when it fits, else beside it with a fine
 -- line. A click opens the element's settings. Last: things that wait for the player.
 local P = {}
@@ -9,8 +9,8 @@ ns.OverviewPage = P
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
 
--- TOP: where the plan starts under status line and caption.
-local MIN_W, MIN_H, PLAN_H, ROW_H, TOP = 20, 14, 390, 30, 78
+-- TOP: where the plan starts under card, profile line and caption.
+local MIN_W, MIN_H, PLAN_H, ROW_H, TOP, CARD_H, FACE = 20, 14, 326, 30, 142, 92, 58
 
 -- Group frames stand on screen even when nobody is in them: these tell when they are empty.
 local EMPTY = {
@@ -70,22 +70,34 @@ end
 
 P.away = false  -- also draw what is not on screen now (until the next reload)
 
--- Played time of this character. The game tells it only when asked and writes it to the chat too,
--- so it is asked once per session; from then on the clock counts along.
-local played, playedAt
-function P.Played()
-    if not played then return nil end
-    local minutes = math.floor((played + GetTime() - playedAt) / 60)
-    local days, hours = math.floor(minutes / 1440), math.floor(minutes % 1440 / 60)
-    if days > 0 then return L("%d Tage %d Std"):format(days, hours) end
-    return L("%d Std %d Min"):format(hours, minutes % 60)
+-- The character for the card: { name, level, class, spec, guild, realm, itemLevel }; nil where
+-- the game does not tell. Only shown, never saved.
+function P.Character()
+    local function text(v) return ns.IsPlain(v) and type(v) == "string" and v ~= "" and v or nil end
+    local function number(v) return ns.IsPlain(v) and type(v) == "number" and v > 0 and v or nil end
+    local c = { name = text(UnitName("player")), level = number(UnitLevel("player")),
+        class = text(UnitClass("player")), guild = GetGuildInfo and text(GetGuildInfo("player")),
+        realm = GetRealmName and text(GetRealmName()) }
+    -- Forever: the talent tree with the most points. Retail: the chosen specialization.
+    local tree, S = ns.Spec.Get(), C_SpecializationInfo
+    if tree then
+        c.spec = text(tree.name)
+    elseif not ns.Spec.Known() and S and S.GetSpecialization and S.GetSpecializationInfo then
+        local index = S.GetSpecialization()
+        if number(index) then c.spec = text(select(2, S.GetSpecializationInfo(index))) end
+    end
+    if GetAverageItemLevel then
+        local _, worn = GetAverageItemLevel()
+        c.itemLevel = number(worn) and math.floor(worn) or nil
+    end
+    return c
 end
-ns.Events:Register("TIME_PLAYED_MSG", P, function(_, _, total)
-    if type(total) ~= "number" then return end
-    played, playedAt = total, GetTime()
-    local f = ns.Settings.Page("overview")
-    if f and f:IsShown() then f:Refresh() end
-end)
+
+-- Two words with a dot between; one alone when the other is missing.
+local function both(a, b)
+    if a and b then return a .. " · " .. b end
+    return a or b or ""
+end
 
 -- What waits for the player: { text, sub, button, onClick, hot }.
 function P.Notices()
@@ -175,18 +187,44 @@ function P.Build()
     local width = Settings.PAGE_W
     local _, f = Settings.Sheet(width)
 
-    -- Status line: profile and colour theme left, the modules as a big number right.
-    local name = Theme:Text(f, Theme.fs.md, C.text, "labelBold")
-    name:SetPoint("TOPLEFT", 0, -4)
+    -- The card: round portrait with the level on it, name, class, guild; right the item level.
+    local card = CreateFrame("Frame", nil, f)
+    card:SetPoint("TOPLEFT")
+    card:SetSize(width, CARD_H)
+    Theme:Plate(card, { radius = R.nest, grad = Theme.grad.lift2, ring = C.hairStrong, keepRing = true, lit = true })
+    local Art = ns.OwnFramesModule.RingArt
+    local face = card:CreateTexture(nil, "ARTWORK")
+    face:SetSize(FACE, FACE)
+    face:SetPoint("LEFT", 22, 3)
+    local circle = card:CreateMaskTexture()
+    circle:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    circle:SetAllPoints(face)
+    face:AddMaskTexture(circle)
+    local rim = Art.Texture(card, Art.RING, "ARTWORK", 2)
+    rim:SetVertexColor(C.ctlEdgeHi[1], C.ctlEdgeHi[2], C.ctlEdgeHi[3], 1)
+    Art.PlaceRing(rim, face, FACE)
+    local badge = CreateFrame("Frame", nil, card)
+    badge:SetSize(34, 17)
+    badge:SetPoint("CENTER", face, "BOTTOM", 0, 1)
+    Theme:Plate(badge, { radius = R.control, fill = C.pitch, ring = C.gold, keepRing = true })
+    local level = Theme:Display(badge, "headline", C.gold)
+    level:SetPoint("CENTER")
+    local who = Theme:Display(card, "verdict", C.text)
+    who:SetPoint("TOPLEFT", 104, -14)
+    local class = Theme:Text(card, Theme.fs.md, C.inkSoft, "label")
+    class:SetPoint("TOPLEFT", 104, -46)
+    local guild = Theme:Text(card, nil, C.dimmer, "hint")
+    guild:SetPoint("TOPLEFT", 104, -66)
+    local gearHead = caption(card, "Gegenstandsstufe")
+    gearHead:SetPoint("TOPRIGHT", -22, -14)
+    local gear = Theme:Display(card, "verdict", C.gold)
+    gear:SetPoint("TOPRIGHT", -22, -30)
+    local gearSub = Theme:Text(card, nil, C.dimmer, "hint")
+    gearSub:SetPoint("TOPRIGHT", -22, -64)
+    gearSub:SetText(L("angelegt"))
+    -- One quiet line: profile, colour theme, modules.
     local theme = Theme:Text(f, nil, C.dimmer, "hint")
-    theme:SetPoint("TOPLEFT", 0, -25)
-    local modText = Theme:Text(f, nil, C.dimmer, "hint")
-    modText:SetPoint("TOPRIGHT", 0, -22)
-    local modCount = Theme:Display(f, "verdict", C.gold)
-    modCount:SetPoint("BOTTOMRIGHT", modText, "BOTTOMLEFT", -6, -3)
-    local under = line(f)
-    under:SetPoint("TOPLEFT", 0, -TOP + 30)
-    under:SetPoint("TOPRIGHT", 0, -TOP + 30)
+    theme:SetPoint("TOPLEFT", 0, -CARD_H - 10)
 
     local head = caption(f, "Dein Bildschirm")
     head:SetPoint("TOPLEFT", 0, -TOP + 18)
@@ -245,28 +283,28 @@ function P.Build()
     local none = Theme:Text(f, nil, C.dimmer, "hint")
     none:SetText(L("Nichts offen."))
 
-    local asked = false  -- the played time was asked for
-    f.pieces, f.rows, f.plan, f.glow, f.theme, f.tip = pieces, rows, plan, glow, theme, tip  -- tests
+    f.pieces, f.rows, f.plan, f.glow, f.theme, f.tip = pieces, rows, plan, glow, theme, tip
+    f.card = { face = face, level = level, who = who, class = class, guild = guild, gear = gear, badge = badge }  -- tests
     function f:Refresh()
-        name:SetText(ns.Config:ProfileName() or "")
-        local surface = ns.Look.inUse and ns.Look.inUse.surface
-        for _, e in ipairs(ns.Look.SURFACES) do
-            if e[1] == (surface or "bronze") then theme:SetText(L("Profil · Farbthema %s"):format(L(e[2]))) end
-        end
-        local time = P.Played()
-        if time then
-            theme:SetText(theme:GetText() .. " · " .. L("Spielzeit %s"):format(time))
-        elseif not asked and RequestTimePlayed then
-            asked = true
-            RequestTimePlayed()
-        end
-        local on, all = 0, 0
+        local c = P.Character()
+        if SetPortraitTexture then SetPortraitTexture(face, "player") end
+        level:SetText(c.level and tostring(c.level) or "")
+        badge:SetShown(c.level ~= nil)
+        who:SetText((c.name or ""):upper())
+        class:SetText(both(c.spec, c.class))
+        guild:SetText(both(c.guild, c.realm))
+        gear:SetText(c.itemLevel and tostring(c.itemLevel) or "")
+        gearHead:SetShown(c.itemLevel ~= nil)
+        gearSub:SetShown(c.itemLevel ~= nil)
+
+        local on, all, colour = 0, 0, ""
         for _, m in ipairs(ns.ModulesPage.MODULES) do
             all = all + 1
             if ns.ModulesPage.FeatureOn(m[1]) then on = on + 1 end
         end
-        modCount:SetText(tostring(on))
-        modText:SetText(L("von %d Modulen an"):format(all))
+        local surface = ns.Look.inUse and ns.Look.inUse.surface or "bronze"
+        for _, e in ipairs(ns.Look.SURFACES) do if e[1] == surface then colour = L(e[2]) end end
+        theme:SetText(L("Profil %s · Farbthema %s · %d von %d Modulen an"):format(ns.Config:ProfileName() or "", colour, on, all))
         away:Refresh()
         mark(nil)
 
