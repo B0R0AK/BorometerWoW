@@ -20,7 +20,9 @@ local PAGES = {
     { "^Unit_", "ownframes" }, { "^PlayerAuras_", "auras" }, { "^ActionBar", "actionbars" }, { "^VehicleLeave$", "actionbars" },
     { "^Minimap$", "minimap" }, { "^XPBar$", "xpbar" }, { "^QuestTracker$", "questtracker" },
     { "^CastBar_", "ownframes" }, { "^RaidControl$", "ownframes" }, { "^Holder_meter$", "meter" }, { "^Holder_micromenu$", "actionbars" }, { "^Holder_chat$", "chat" }, { "^Tooltip$", "tooltips" },
-    { "^Holder_bagbar$", "actionbars" }, { "^Holder_buffs$", "auras" }, { "^Holder_debuffs$", "auras" }, { "^Holder_", "unitframes" },
+    { "^Holder_bagbar$", "actionbars" }, { "^Holder_buffs$", "auras" }, { "^Holder_debuffs$", "auras" }, { "^Holder_timers$", "windows" }, { "^Holder_petbar$", "actionbars" },
+    { "^Holder_possessbar$", "actionbars" }, { "^Holder_loot$", "windows" }, { "^Holder_durability$", "windows" }, { "^Holder_queue$", "windows" },
+    { "^Holder_control$", "windows" }, { "^Holder_", "unitframes" },
 }
 local function pageOf(id)
     for _, p in ipairs(PAGES) do if id:find(p[1]) then return p[2] end end

@@ -10143,6 +10143,56 @@ test("holder: chat stays in its parent, meter keeps Blizzard's Edit Mode box", f
     assert(meter:GetParent() ~= UIParent, "meter in its holder")
 end)
 
+test("holder: small HUD parts follow their holder without a hook or script; loot at the mouse stays free", function()
+    local H = ns.Holder
+    local loot = CreateFrame("Frame", "HolderLootTest", UIParent)
+    loot.Selection = CreateFrame("Frame", nil, loot)
+    loot:SetSize(220, 280)
+    -- An Edit Mode system: placed through the base methods.
+    local at
+    function loot:SetPointBase(_, rel) at = rel end
+    function loot:ClearAllPointsBase() at = nil end
+    function loot:SetPoint(_, rel) at = rel end
+    local scripts, writes = 0, 0
+    local hookScript = loot.HookScript
+    loot.HookScript = function(...) scripts = scripts + 1 return hookScript(...) end
+    local hsf = hooksecurefunc
+    hooksecurefunc = function(t, ...) if t == loot or t == loot.Selection then writes = writes + 1 end return hsf(t, ...) end
+    local atMouse = false
+    local h = H:Hold({ key = "loottest", frame = "HolderLootTest", label = "Loot", point = "TOPLEFT", noParent = true,
+        noHook = true, fitSize = true, events = { "LOOT_OPENED" }, pos = { "TOPLEFT", "TOPLEFT", 16, -116 },
+        free = function() return atMouse end })
+    hooksecurefunc = hsf
+    assert(h and scripts == 0 and writes == 0, "no script and no hook on the frame or its box")
+    assert(loot:GetParent() == UIParent and at == h, "stays in its parent, stands on the holder")
+    assert(loot.Selection:GetAlpha() == 0, "Blizzard's Edit Mode box is invisible")
+    -- Blizzard puts the window back when it opens; one frame later it stands on the holder again.
+    loot:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    S.fire("LOOT_OPENED")
+    S.runTimers()
+    assert(at == h, "placed again after the loot opened")
+    -- "Open loot at mouse": Blizzard's place wins.
+    atMouse = true
+    loot:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    S.fire("LOOT_OPENED")
+    S.runTimers()
+    assert(at == UIParent, "loot at the mouse is left alone")
+    -- Edit Mode opens and shows its boxes again: quiet once more.
+    loot.Selection:SetAlpha(1)
+    H:QuietBoxes()
+    assert(loot.Selection:GetAlpha() == 0, "quiet again when Edit Mode opens")
+    -- The real parts are known to the move mode's page list.
+    local M = ns.Mover
+    assert(M.PageOf("Holder_loot") == "windows" and M.PageOf("Holder_petbar") == "actionbars" and M.PageOf("Holder_timers") == "windows")
+    local known = {}
+    for _, e in ipairs(H:Entries()) do known[e.key] = e.spec end
+    for _, key in ipairs({ "loot", "durability", "queue", "control", "timers", "petbar", "possessbar" }) do
+        assert(known[key] and known[key].noHook and known[key].noParent, key .. ": held without hook, in its own parent")
+        assert(not H:Scales(key), key .. ": no scale from the holder")
+    end
+    assert(known.petbar.protected and known.possessbar.protected, "pet and possess bar wait for the end of combat")
+end)
+
 test("minimap redesign: 2:1 and 21:9 shapes, accent line, zone name fits, map scale", function()
     local o = ns.Config:Get("minimap")
     local mm = ns:GetModule("Minimap")

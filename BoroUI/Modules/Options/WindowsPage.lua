@@ -331,6 +331,16 @@ local function skinAreas(s, f)
         if g.title ~= "Addons" and g.title ~= "Weitere" then skinGroup(s, f, g, lists) end
     end
 
+    -- Small parts of Blizzard's screen that BoroUI's move mode places.
+    s.section("Platz im Verschiebemodus", "BoroUI platziert diese Teile statt Blizzards Edit Mode; wirkt nach /reload")
+    for _, e in ipairs({ { "loot", "Beutefenster" }, { "durability", "Haltbarkeit" }, { "queue", "Gruppensuche" },
+        { "control", "Kontrollverlust" }, { "timers", "Dauerbalken" }, { "petbar", "Begleiterleiste" },
+        { "possessbar", "Besessenheitsleiste" } }) do
+        s.check(e[2], function() return ns.Holder:Config(e[1]).enabled end, function(v) ns.Holder:Config(e[1]).enabled = v end)
+    end
+    s.note("Aus: Der Teil steht wieder dort, wo Blizzards Edit Mode ihn hat. „Beute an der Maus öffnen“ aus den "
+        .. "Spieloptionen hat Vorrang vor dem Platz des Beutefensters.")
+
     s.area("addons", "Andere Addons")
     if byTitle.Addons then skinGroup(s, f, byTitle.Addons, lists) end
     if ns.ForeverWispTheme and C_AddOns.IsAddOnLoaded("ForeverWisp") then ns.ForeverWispTheme.Options(s, f) end

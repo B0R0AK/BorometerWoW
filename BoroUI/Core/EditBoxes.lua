@@ -30,6 +30,11 @@ local BOXES = {
     SecondaryStatusTrackingBarContainer = function() return modOn("XPBar") and sect("xpbar", "hideBlizzard") end,
     -- Quest tracker: BoroUI's own, with Blizzard's hidden.
     ObjectiveTrackerFrame = function() return modOn("QuestTracker") and sect("questtracker", "enabled") and sect("questtracker", "hideBlizzard") end,
+    -- Tooltip at BoroUI's fixed place or at the mouse.
+    GameTooltipDefaultContainer = function()
+        local a = sect("tooltips", "anchor")
+        return a == "fixed" or a == "mouse"
+    end,
     -- Minimap in BoroUI's own frame.
     MinimapCluster = function() return ns.MinimapTakeover and ns.MinimapTakeover:Active() end,
 }

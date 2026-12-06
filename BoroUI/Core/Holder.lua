@@ -33,6 +33,7 @@ end
 local function place(e)
     local f, h = e.frame, e.holder
     if not f or not h or e.placing then return end
+    if e.free and e.free() then return end
     if locked(e) then
         if not e.waiting then
             e.waiting = true
@@ -59,6 +60,20 @@ local function quietSelection(e)
         if type(sel[method]) == "function" then hooksecurefunc(sel, method, quiet) end
     end
     quiet(sel)
+end
+
+-- Blizzard's Edit Mode boxes of the frames held without hooks: invisible, no mouse. Out of combat.
+function H:QuietBoxes()
+    ns.Combat:Defer(function()
+        for _, k in ipairs(order) do
+            local e = entries[k]
+            local sel = e.plainQuiet and e.frame and e.frame.Selection
+            if ns.Skin.IsWidget(sel) then
+                sel:SetAlpha(0)
+                if sel.EnableMouse then sel:EnableMouse(false) end
+            end
+        end
+    end)
 end
 
 function H:Apply(key)
@@ -94,7 +109,7 @@ function H:Hold(spec)
         ns.Combat:Defer(function() H:Hold(spec) end)
         return
     end
-    e.frame = f
+    e.frame, e.free = f, spec.free
     local h = e.early or CreateFrame("Frame", "BorometerHolder_" .. spec.key, UIParent)
     h:SetSize(spec.size and spec.size[1] or 200, spec.size and spec.size[2] or 60)
     h:SetFrameStrata(f:GetFrameStrata() or "LOW")
@@ -124,7 +139,7 @@ function H:Hold(spec)
     -- noParent: the frame stays where it is in Blizzard's tree; only its place follows the holder.
     if not spec.noParent then f:SetParent(h) end
     -- Blizzard lets the chat be dragged by its tab.
-    if spec.noParent and type(f.StopMovingOrSizing) == "function" then
+    if spec.ownDrag and type(f.StopMovingOrSizing) == "function" then
         hooksecurefunc(f, "StopMovingOrSizing", function() place(e) end)
     end
     if spec.noHook then
@@ -137,6 +152,10 @@ function H:Hold(spec)
         end
         ns.Events:Register("EDIT_MODE_LAYOUTS_UPDATED", e, again)
         ns.Events:Register("PLAYER_ENTERING_WORLD", e, again)
+        -- Events after which Blizzard puts the frame back: placed again one frame later.
+        for _, event in ipairs(spec.events or {}) do
+            ns.Events:Register(event, e, function() ns.Scheduler:After(0, again) end)
+        end
         if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
             EventRegistry:RegisterCallback("EditMode.Exit", again, e)
         end
@@ -144,7 +163,14 @@ function H:Hold(spec)
         hooksecurefunc(f, "SetPoint", function() place(e) end)
     end
     -- keepBox: Blizzard's Edit Mode box stays, its settings are needed; the place stays BoroUI's.
-    if not spec.keepBox then quietSelection(e) end
+    -- A frame without hooks gets none on its box either: it is made invisible when Edit Mode opens.
+    if spec.keepBox then
+    elseif spec.noHook then
+        e.plainQuiet = true
+        H:QuietBoxes()
+    else
+        quietSelection(e)
+    end
     H:Apply(spec.key)
     return h
 end
@@ -170,6 +196,12 @@ function H:Entries()
     local out = {}
     for _, k in ipairs(order) do out[#out + 1] = entries[k] end
     return out
+end
+
+-- The holder's scale reaches only a frame that is its child.
+function H:Scales(key)
+    local e = entries[key]
+    return not (e and e.spec and e.spec.noParent)
 end
 
 function H:IsHeld(key) return entries[key] and entries[key].holder ~= nil end
