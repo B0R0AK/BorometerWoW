@@ -106,6 +106,15 @@ function P.Rects()
     return out
 end
 
+-- Things with settings but no fixed place on screen: { label, page, area }. They stand beside the
+-- plan while the switch is on; one whose page already has an element on the plan is left out.
+P.OTHERS = {
+    { "Weltkarte", "worldmap" }, { "Tooltip", "tooltips" },
+    { "Charakter, Talente, Taschen", "windows", "blizzard" },
+    { "Chat", "chat" }, { "Damage Meter", "meter" }, { "Cooldowns", "cooldowns" },
+}
+local SIDE_W = 158
+
 P.away = false  -- also draw what is not on screen now (until the next reload)
 
 -- The character for the card: { name, level, class, spec, guild, realm, itemLevel, professions };
@@ -346,6 +355,28 @@ function P.Build()
         end
     end
 
+    -- The column beside the plan.
+    local sideHead = caption(f, "Ohne festen Platz")
+    local side = {}
+    for i, e in ipairs(P.OTHERS) do
+        local b = CreateFrame("Button", nil, f)
+        b:SetSize(SIDE_W, 26)
+        Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true, lit = true })
+        b.pick = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = C.gold, keepRing = true, base = 1 })
+        b.pick:SetShown(false)
+        b.text = Theme:Text(b, nil, C.inkSoft, "labelBold")
+        b.text:SetPoint("LEFT", 10, 0)
+        b.text:SetText(L(e[1]))
+        b.arrow = Theme:Text(b, nil, C.dimmer, "labelBold")
+        b.arrow:SetPoint("RIGHT", -10, 0)
+        b.arrow:SetText("›")
+        b.key = e[2]
+        b:SetScript("OnEnter", function(self) self.pick:SetShown(true) end)
+        b:SetScript("OnLeave", function(self) self.pick:SetShown(false) end)
+        b:SetScript("OnClick", function() Settings:Open(e[2], e[3]) end)
+        side[i] = b
+    end
+    f.side = side  -- tests
     local noticeHead = caption(f, "Hinweise")
     local none = Theme:Text(f, nil, C.dimmer, "hint")
     none:SetText(L("Nichts offen."))
@@ -382,12 +413,26 @@ function P.Build()
         mark(nil)
 
         -- The plan fills the page; it is stretched, so it is not the exact shape of the screen.
-        local pw, ph = width, PLAN_H
+        -- With the switch on it leaves room for the column.
+        local pw, ph = P.away and width - SIDE_W - 12 or width, PLAN_H
         plan:SetSize(pw, ph)
         plan:ClearAllPoints()
         plan:SetPoint("TOPLEFT", 0, -TOP)
 
         local rects = P.Rects()
+        local onPlan, at = {}, 0
+        for _, r in ipairs(rects) do if r.key then onPlan[r.key] = true end end
+        for _, b in ipairs(side) do
+            b:SetShown(P.away and not onPlan[b.key])
+            if b:IsShown() then
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", f, "TOPLEFT", pw + 12, -TOP - 20 - at * 30)
+                at = at + 1
+            end
+        end
+        sideHead:ClearAllPoints()
+        sideHead:SetPoint("TOPLEFT", pw + 12, -TOP - 2)
+        sideHead:SetShown(P.away and at > 0)
         local used = 0
         for _, r in ipairs(rects) do
             if r.shown or P.away then

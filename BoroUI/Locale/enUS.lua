@@ -2978,6 +2978,8 @@ T["passend zum Farbthema"] = "matching the colour theme"
 T["Gegenstandsstufe"] = "Item level"
 T["angelegt"] = "equipped"
 T["Leisten %s"] = "Bars %s"
+T["Ohne festen Platz"] = "Without a fixed place"
+T["Charakter, Talente, Taschen"] = "Character, talents, bags"
 T["Auch zeigen, was gerade fehlt"] = "Also show what is missing right now"
 T["Profil %s · Farbthema %s · %d von %d Modulen an"] = "Profile %s · colour theme %s · %d of %d modules on"
 
