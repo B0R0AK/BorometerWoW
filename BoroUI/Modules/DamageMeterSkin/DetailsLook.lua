@@ -44,7 +44,7 @@ function Look.Values()
                 bar = { mode = "full", h = 4, gap = 2 },
                 name = { point = "LEFT", x = x(name), y = 0 }, value = { point = "RIGHT", x = x(last), y = 0 },
                 iconSet = "spec", nameMode = "full" },
-            header = "dark", headerAlpha = round2(head), headLine = "none", sessionPill = false,
+            header = "theme", headerAlpha = round2(head), headLine = "none", sessionPill = false,
             -- "BoroUI Anton" is Anton's name in LibSharedMedia.
             titleFont = (type(w.attribute_text) == "table" and w.attribute_text.text_face == "BoroUI Anton") and "display" or "body",
             titleSize = type(w.attribute_text) == "table" and w.attribute_text.text_size or 13,
