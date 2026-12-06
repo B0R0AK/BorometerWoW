@@ -70,7 +70,8 @@ end
 
 P.away = false  -- also draw what is not on screen now (until the next reload)
 
--- The character for the card: { name, level, class, spec, guild, realm, itemLevel }; nil where
+-- The character for the card: { name, level, class, spec, guild, realm, itemLevel, professions };
+-- professions is a list of { name, rank } for the two main ones. A field is nil where
 -- the game does not tell. Only shown, never saved.
 function P.Character()
     local function text(v) return ns.IsPlain(v) and type(v) == "string" and v ~= "" and v or nil end
@@ -89,6 +90,17 @@ function P.Character()
     if GetAverageItemLevel then
         local _, worn = GetAverageItemLevel()
         c.itemLevel = number(worn) and math.floor(worn) or nil
+    end
+    c.professions = {}
+    if GetProfessions and GetProfessionInfo then
+        -- The game answers a number for each learned profession; the first two are the main ones.
+        local first, second = GetProfessions()
+        for _, index in ipairs({ first or false, second or false }) do
+            if number(index) then
+                local name, _, rank = GetProfessionInfo(index)
+                if text(name) then table.insert(c.professions, { name, ns.IsPlain(rank) and type(rank) == "number" and rank or nil }) end
+            end
+        end
     end
     return c
 end
@@ -215,6 +227,23 @@ function P.Build()
     class:SetPoint("TOPLEFT", 104, -46)
     local guild = Theme:Text(card, nil, C.dimmer, "hint")
     guild:SetPoint("TOPLEFT", 104, -66)
+    -- Long names end before the professions.
+    for _, fs in ipairs({ who, class, guild }) do
+        fs:SetWidth(250)
+        fs:SetJustifyH("LEFT")
+        if fs.SetWordWrap then fs:SetWordWrap(false) end
+    end
+    -- The two main professions with their skill, left of the item level.
+    local jobHead = caption(card, "Berufe")
+    jobHead:SetPoint("TOPRIGHT", -170, -14)
+    local jobs = {}
+    for i = 1, 2 do
+        local rank = Theme:Display(card, "headline", C.gold)
+        rank:SetPoint("TOPRIGHT", -170, -14 - i * 20)
+        local name = Theme:Text(card, nil, C.inkSoft, "label")
+        name:SetPoint("RIGHT", rank, "LEFT", -8, 0)
+        jobs[i] = { name = name, rank = rank }
+    end
     local gearHead = caption(card, "Gegenstandsstufe")
     gearHead:SetPoint("TOPRIGHT", -22, -14)
     local gear = Theme:Display(card, "verdict", C.gold)
@@ -284,7 +313,7 @@ function P.Build()
     none:SetText(L("Nichts offen."))
 
     f.pieces, f.rows, f.plan, f.glow, f.theme, f.tip = pieces, rows, plan, glow, theme, tip
-    f.card = { face = face, level = level, who = who, class = class, guild = guild, gear = gear, badge = badge }  -- tests
+    f.card = { jobs = jobs, face = face, level = level, who = who, class = class, guild = guild, gear = gear, badge = badge }  -- tests
     function f:Refresh()
         local c = P.Character()
         if SetPortraitTexture then SetPortraitTexture(face, "player") end
@@ -293,6 +322,12 @@ function P.Build()
         who:SetText((c.name or ""):upper())
         class:SetText(both(c.spec, c.class))
         guild:SetText(both(c.guild, c.realm))
+        jobHead:SetShown(#c.professions > 0)
+        for i, row in ipairs(jobs) do
+            local p = c.professions[i]
+            row.name:SetText(p and p[1] or "")
+            row.rank:SetText(p and p[2] and tostring(p[2]) or "")
+        end
         gear:SetText(c.itemLevel and tostring(c.itemLevel) or "")
         gearHead:SetShown(c.itemLevel ~= nil)
         gearSub:SetShown(c.itemLevel ~= nil)

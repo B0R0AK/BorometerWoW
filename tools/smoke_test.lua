@@ -25374,6 +25374,14 @@ test("overview: names inside or beside the part, raid groups as one part, hidden
     assert(c.level and f.card.level.text == tostring(c.level) and f.card.badge.shown, "the level on the portrait")
     assert(c.class and f.card.class.text:find(c.class, 1, true), "the class under the name")
     assert(not f.card.gear.text:find("%."), "the item level as a whole number")
+    -- Professions: the two main ones with their skill; a third answer of the game is not shown.
+    local oldList, oldInfo = GetProfessions, GetProfessionInfo
+    GetProfessions = function() return 4, nil, 9 end
+    GetProfessionInfo = function(i) return i == 4 and "Alchemie" or "Angeln", nil, 245 end
+    f:Refresh()
+    assert(f.card.jobs[1].name.text == "Alchemie" and f.card.jobs[1].rank.text == "245", "profession with its skill")
+    assert(f.card.jobs[2].name.text == "", "only one learned: the second line stays empty")
+    GetProfessions, GetProfessionInfo = oldList, oldInfo
     assert(f.theme.text:find(ns.Config:ProfileName(), 1, true) and not O.Played, "profile line; no played time")
     -- The switch brings the missing ones onto the plan.
     O.away = true
