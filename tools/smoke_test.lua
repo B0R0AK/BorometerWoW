@@ -9778,7 +9778,7 @@ test("base profiles: places of all three roles fit 21:9, 16:9 and 4K without ove
         ActionBar3 = 1, ActionBar9 = 1, Holder_chat = 1, Holder_micromenu = 1, Holder_bagbar = 1, Unit_raid20 = 1,
         Unit_raid30 = 1, Unit_raid40 = 1, Unit_raid = 1, CastBar_player = 1,
         -- moved in the owner's start profile of damage and tank (StartProfile.lua)
-        Minimap = 1, QuestTracker = 1, RaidControl = 1 }
+        Minimap = 1, QuestTracker = 1, RaidControl = 1, ActionBar6 = 1 }
     for role, list in pairs(W.ROLE_PLACES) do
         for id in pairs(list) do assert(known[id], role .. ": known mover id " .. id) end
     end
@@ -9800,10 +9800,10 @@ test("base profiles: places of all three roles fit 21:9, 16:9 and 4K without ove
     end
     assert(W.PRESETS.tank.data.ownframes.auras.onlyMine == false and W.PRESETS.dps.data.ownframes.auras.onlyMine == true
         and W.PRESETS.tank.data.ownframes.healPrediction == true, "tank sees all debuffs and incoming heals")
-    -- Healer: dark tiles, red missing health, names in class colour, a health text per frame.
+    -- Healer: since 06.12.2026 the owner's own profile (StartHealer.lua): tiles and names in class colour.
     local hd = W.PRESETS.healer.data.ownframes
-    assert(hd.colorMode == "fixed" and hd.fixedColor == "dark" and hd.nameColor == "class", "healer: dark, class names")
-    assert(hd.lane == "custom" and hd.laneRGB[1] == C.danger[1], "healer: missing health red from the theme")
+    assert(W.PRESETS.healer.fromStart and hd.colorMode == "class" and hd.nameColor == "class", "healer: class colours")
+    assert(W.PRESETS.healer.data.windows == nil, "healer: no personal window places")
     assert(hd.frames.player.text == "percent" and hd.frames.raid20.text == "value", "healer: health text per frame")
     assert(hd.frames.raid20.orient == "columns" and hd.frames.raid20.perLine == 4, "healer: 4 columns of 5")
     assert(W.Places("nobody", 1920, 1080) == nil, "no places without a role")
@@ -9825,8 +9825,9 @@ test("base profiles: places of all three roles fit 21:9, 16:9 and 4K without ove
         local d = W.PRESETS[role].data
         local fr = d.ownframes.frames
         local pt = fr.party
-        local s = { Unit_player = { fr.player.width, fh("player", fr.player) },
-            Unit_target = { fr.target.width, fh("target", fr.target) },
+        -- The healer's profile does not name the widths of player and target.
+        local s = { Unit_player = { fr.player.width or 230, fh("player", fr.player) },
+            Unit_target = { fr.target.width or 230, fh("target", fr.target) },
             Unit_tot = { fr.tot and fr.tot.width or 170, fr.tot and fr.tot.health and fh("tot", fr.tot) or 27 },
             Unit_focus = { fr.focus.width, fh("focus", fr.focus) }, Unit_pet = { 170, 27 },
             PlayerAuras_debuffs = { 6 * (d.playerauras.debuffs.size + 3), 2 * (d.playerauras.debuffs.size + 14) },
@@ -9858,46 +9859,22 @@ test("base profiles: places of all three roles fit 21:9, 16:9 and 4K without ove
         local ga, gb = a:find("^Unit_raid") or a == "Unit_party", b:find("^Unit_raid") or b == "Unit_party"
         return ga and gb
     end
-    local screens = { { 2596, 1082 }, { 1923, 1082 }, { 2560, 1440 }, { 3840, 1600 }, { 3840, 2160 } }
-    -- Damage and tank are the owner's own layout, placed on 2842 x 1184 (3840 x 1600): checked
+    -- All three roles are the owner's own layout, placed on 2842 x 1184 (3840 x 1600): checked
     -- there, and only that everything lies on the screen (what overlaps is the owner's choice).
-    local OWN = { 2842, 1184 }
+    local w, h = 2842, 1184
     for _, role in ipairs({ "healer", "dps", "tank" }) do
-        local SIZE = sizes(role)
-        for _, wh in ipairs(role == "healer" and screens or { OWN }) do
-            local w, h = wh[1], wh[2]
-            local m = W.Places(role, w, h)
-            local boxes, ids = {}, {}
-            for id, size in pairs(SIZE) do
-                assert(m[id] and m[id][5] == 2, role .. ": place " .. id)
-                local b = box(m[id], w, h, size)
-                assert(b.l >= -w / 2 and b.r <= w / 2 and b.b >= -h / 2 and b.t <= h / 2,
-                    ("%s %dx%d: %s on the screen"):format(role, w, h, id))
-                boxes[id], ids[#ids + 1] = b, id
-            end
-            if role == "healer" then
-                -- What hangs on the row: class resources over the player, the cast bar over the target.
-                local p, t = boxes.Unit_player, boxes.Unit_target
-                boxes.classpower = { l = p.l, r = p.r, b = p.t + 4, t = p.t + 28 }
-                boxes.targetcast = { l = t.l, r = t.r, b = t.t + 3, t = t.t + 17 }
-                ids[#ids + 1], ids[#ids + 2] = "classpower", "targetcast"
-                -- The raid centred under player and target, as wide as both (4 x 5 like the picture).
-                local r20 = boxes.Unit_raid20
-                assert(math.abs((r20.l + r20.r) / 2 - (p.l + t.r) / 2) <= 1, "healer: raid centred under the row")
-                assert(math.abs((r20.r - r20.l) - (t.r - p.l)) <= 2, "healer: raid as wide as player and target")
-                assert(boxes.Unit_raid40.r - boxes.Unit_raid40.l <= 462, "healer: 40 in the same width")
-                assert(boxes.Unit_party.t < t.b and boxes.Unit_party.l == t.l, "healer: group under the target")
-            end
-            for i = 1, (role == "healer") and #ids or 0 do
-                for j = i + 1, #ids do
-                    local a, b = boxes[ids[i]], boxes[ids[j]]
-                    local over = a.l < b.r and b.l < a.r and a.b < b.t and b.b < a.t
-                    assert(apart(ids[i], ids[j]) or not over,
-                        ("%s %dx%d: %s overlaps %s"):format(role, w, h, ids[i], ids[j]))
-                end
-            end
+        local m = W.Places(role, w, h)
+        for id, size in pairs(sizes(role)) do
+            assert(m[id] and m[id][5] == 2, role .. ": place " .. id)
+            local b = box(m[id], w, h, size)
+            assert(b.l >= -w / 2 and b.r <= w / 2 and b.b >= -h / 2 and b.t <= h / 2,
+                ("%s %dx%d: %s on the screen"):format(role, w, h, id))
         end
     end
+    -- The healer's places as the owner exported them: the same numbers on his screen.
+    local hm = W.Places("healer", w, h)
+    assert(hm.Unit_player[3] == -596 and hm.Unit_player[4] == 239 and hm.Unit_party[1] == "CENTER", "healer: player row")
+    assert(hm.QuestTracker[2] == "TOPRIGHT" and hm.Minimap[2] == "BOTTOMRIGHT" and hm.ActionBar6, "healer: corners")
     -- UseRole resolves with the UIParent of that moment (also when chosen again).
     local saved = ns.Config:ProfileName()
     local name = W.ProfileName("tank")
@@ -9920,7 +9897,7 @@ test("base profiles: places of all three roles fit 21:9, 16:9 and 4K without ove
     BorometerDB.profiles[name] = nil
     W.UseRole("healer")
     prof = BorometerDB.profiles[name]
-    assert(prof.movers.Unit_raid20[1] == "TOP" and prof.movers.CastBar_player and prof.ownframes.cast.place.player.mode == "free",
+    assert(prof.movers.Unit_raid20[1] == "CENTER" and prof.movers.CastBar_player and prof.ownframes.cast.place.player.mode == "free",
         "healer places and cast bar")
     assert(prof.ownframes.frames.raid20.width == 114 and prof.ownframes.raid.tiers[2].max == 30, "healer raid tiers")
     ns.Config:UseProfile(saved)

@@ -1393,9 +1393,9 @@ T["Nach rechts, oben"] = "Right, up"
 T["Nach links, oben"] = "Left, up"
 T["Namensfarbe"] = "Name colour"
 T["Wie alle"] = "As for all"
-T["Spieler und Ziel über der Gruppe, Gruppe und Raid als dunkle Kacheln mit Namen in Klassenfarbe und fehlendem Leben in Rot, eingehende Heilung und Schilde, entfernbare Debuffs markiert, deine HoTs auf den Kacheln."] = "Player and target above the group, group and raid as dark tiles with names in class colour and missing health in red, incoming heals and shields, dispellable debuffs marked, your HoTs on the tiles."
+T["Spieler und Ziel über der Gruppe, Gruppe und Raid als Kacheln in Klassenfarbe, eingehende Heilung und Schilde, entfernbare Debuffs markiert, deine HoTs auf den Kacheln."] = "Player and target above the group, group and raid as tiles in class colour, incoming heals and shields, removable debuffs marked, your HoTs on the tiles."
 T["Raid als Raster unter Spieler und Ziel"] = "Raid as a grid under player and target"
-T["Fehlendes Leben rot, Namen in Klassenfarbe"] = "Missing health red, names in class colour"
+T["Kacheln und Namen in Klassenfarbe"] = "Tiles and names in class colour"
 
 -- Page "Boro Frames" (redesign 02.12.2026)
 T["Boro Frames"] = "Boro Frames"

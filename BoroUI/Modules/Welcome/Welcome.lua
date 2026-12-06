@@ -81,9 +81,9 @@ W.PRESETS = {
     healer = {
         name = "Heiler",
         title = "Heiler",
-        text = "Spieler und Ziel über der Gruppe, Gruppe und Raid als dunkle Kacheln mit Namen in Klassenfarbe und fehlendem Leben in Rot, eingehende Heilung und Schilde, entfernbare Debuffs markiert, deine HoTs auf den Kacheln.",
+        text = "Spieler und Ziel über der Gruppe, Gruppe und Raid als Kacheln in Klassenfarbe, eingehende Heilung und Schilde, entfernbare Debuffs markiert, deine HoTs auf den Kacheln.",
         role = "HEALER",
-        points = { "Raid als Raster unter Spieler und Ziel", "Fehlendes Leben rot, Namen in Klassenfarbe",
+        points = { "Raid als Raster unter Spieler und Ziel", "Kacheln und Namen in Klassenfarbe",
             "Entfernbare Debuffs gefärbt", "Deine HoTs auf der Gruppe" },
         -- Debuffs and buffs of the group: the designer's aura elements, written by W.UseRole.
         auras = { debuffs = { enabled = true, size = 18, max = 3, mode = "mine" },
@@ -237,6 +237,19 @@ if START then
     of.healPrediction = true
     of.auras = type(of.auras) == "table" and of.auras or {}
     of.auras.onlyMine = false
+end
+
+-- Start profile of the healer (StartHealer.lua): its settings whole, its places over the computed ones.
+local HEAL = START and START.healer
+if HEAL then
+    local places = {}
+    for id, spec in pairs(W.HEALER_PLACES) do places[id] = spec end
+    for id, spec in pairs(HEAL.places) do places[id] = spec end
+    local preset = W.PRESETS.healer
+    preset.data = copy(HEAL.data)
+    preset.data.movers = {}
+    preset.fromStart = true
+    W.ROLE_PLACES.healer = places
 end
 
 -- Preset values over a profile, table by table; a place is replaced whole.

@@ -304,4 +304,5 @@ Modules\Options\OwnFramesPage.lua
 Modules\Options\Hub.lua
 Modules\Options\EditDock.lua
 Modules\Welcome\StartProfile.lua
+Modules\Welcome\StartHealer.lua
 Modules\Welcome\Welcome.lua
