@@ -254,7 +254,7 @@ local function build()
         function() Options:Refresh() end))
     s.row("Zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Bei Maus darüber" } },
         getter("headMode"), setter("headMode"), vis))
-    s.row("Hintergrund", UI.Choice(f, { { "dark", "Dunkel" }, { "clear", "Durchsichtig" } },
+    s.row("Hintergrund", UI.Choice(f, { { "theme", "Farbthema" }, { "dark", "Dunkel" }, { "clear", "Durchsichtig" } },
         winGet("header"), winSet("header"), onChange))
     s.row("Deckkraft", UI.Stepper(f, winGet("headerAlpha"), winSet("headerAlpha"), 0.2, 1, 0.05, pct, onChange))
     s.row("Linie darunter", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },

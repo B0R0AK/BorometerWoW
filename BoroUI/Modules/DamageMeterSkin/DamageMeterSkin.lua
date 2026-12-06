@@ -82,7 +82,8 @@ local function applyWindow(win)
     local card = o.chrome == "card"
     -- "bare": no card behind the rows, the head a band of its own.
     local bare = o.chrome == "bare"
-    local p = C.pitch
+    -- "theme": the head in the colour of the chosen colour theme instead of near black.
+    local p = o.header == "theme" and C.raise or C.pitch
     -- Head alpha by style.
     local headA = o.header == "clear" and 0 or (card and math.min(0.5, o.headerAlpha or 0.5) or (o.headerAlpha or 0.96))
     w.headFill:SetVertexColor(p[1], p[2], p[3], headA)

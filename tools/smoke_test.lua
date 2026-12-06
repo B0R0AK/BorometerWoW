@@ -5311,9 +5311,16 @@ test("dmskin: new settings (texture, lane, edge, fonts, inks, head, window) appl
     regs.headFill.SetVertexColor = function(_, _, _, _, a) headA = a end
     S.fire("PLAYER_ENTERING_WORLD")
     assert(headA == 0, "clear head after the world loads: " .. tostring(headA))
-    regs.headFill.SetVertexColor = nil
+    -- "theme" (the default) takes the colour theme's surface colour, "dark" stays near black.
+    local red
+    regs.headFill.SetVertexColor = function(_, r) red = r end
+    o.header = "theme"
+    ns.DamageMeterSkin.ApplyAll()
+    assert(red == ns.Theme.color.raise[1], "head in the theme's colour")
     o.header = "dark"
     ns.DamageMeterSkin.ApplyAll()
+    assert(red == ns.Theme.color.pitch[1], "dark head")
+    regs.headFill.SetVertexColor = nil
 end)
 
 test("skin font: a frame where a font string was expected is skipped", function()

@@ -37,7 +37,7 @@ ns.Config:Register("meter", ns.MeterDetailsLook.Defaults({
     -- The same for the breakdown's spell rows.
     spellRow = { on = false, icon = { show = true, side = "left", size = 0 }, bar = { mode = "full", h = 4, gap = 2 },
         name = { point = "LEFT", x = 4, y = 0 }, value = { point = "RIGHT", x = -4, y = 0 } },
-    header = "dark",       -- dark | clear
+    header = "theme",      -- theme | dark | clear
     titleSize = 15,
     border = true,         -- hairline ring around the window
     link = {},             -- [2], [3]: below | above | right | left | nil (Link.lua)
