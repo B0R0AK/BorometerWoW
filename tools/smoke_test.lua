@@ -2755,6 +2755,9 @@ test("look: the damage numbers take the font for numbers only with the switch", 
     o.damageFont = true
     apply()
     assert(DAMAGE_TEXT_FONT == Theme.display, "on: the font for numbers")
+    DAMAGE_TEXT_FONT = "x"
+    S.fire("ADDON_LOADED", ns.name)
+    assert(DAMAGE_TEXT_FONT == Theme.display, "already when the addon has loaded, before login")
     o.damageFont = false
     apply()
     DAMAGE_TEXT_FONT = old

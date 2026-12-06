@@ -292,6 +292,16 @@ local function setColor(target, c, a)
     if a then target[4] = a end
 end
 
+-- The game draws the damage numbers itself and reads this font file once, early at login.
+function Look.DamageFont()
+    local o = ns.Config:Get("look")
+    if o.damageFont then DAMAGE_TEXT_FONT = Look.FaceFile(o.display, "display") end
+end
+-- As early as the saved settings are there; at login it runs once more for fonts of other addons.
+ns.Events:Register("ADDON_LOADED", Look, function(_, _, addon)
+    if addon == ns.name then Look.DamageFont() end
+end)
+
 local applied = false
 function Look:Apply()
     if applied then return end
@@ -304,8 +314,7 @@ function Look:Apply()
     if display then Theme.display = display end
     if body then Theme.body, Theme.bodyBold = body, body end
     Theme.font = Theme.body
-    -- The game draws the damage numbers itself and reads this font file once, when you log in.
-    if o.damageFont then DAMAGE_TEXT_FONT = Theme.display end
+    Look.DamageFont()
     local scale = math.max(0.8, math.min(1.4, tonumber(o.scale) or 1))
     for k, v in pairs(Theme.fs) do Theme.fs[k] = v * scale end
     for k, v in pairs(Theme.fontSize) do Theme.fontSize[k] = v * scale end
