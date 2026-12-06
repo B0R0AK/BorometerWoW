@@ -25383,7 +25383,7 @@ test("overview: names inside or beside the part, raid groups as one part, hidden
     local map
     for _, b in ipairs(f.side) do if b.key == "worldmap" then map = b end end
     assert(map and map.shown and f.plan.w == St.PAGE_W and -map.points[1][5] > f.plan.h, "the row under the full plan")
-    local last
+    local withRow, last = f.h
     for _, b in ipairs(f.side) do
         if b.shown then
             assert(b.points[1][4] + b.w <= St.PAGE_W, "every entry stays on the page")
@@ -25403,6 +25403,7 @@ test("overview: names inside or beside the part, raid groups as one part, hidden
     O.away = false
     f:Refresh()
     assert(not f.side[1].shown and f.plan.w == St.PAGE_W, "switch off: no row")
+    assert(f.h == withRow, "the row costs the plan height, the page stays as long")
     UIParent.w = oldW
     IsInRaid = oldRaid
     BorometerSettings:Hide()

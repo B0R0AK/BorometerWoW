@@ -412,7 +412,8 @@ function P.Build()
         mark(nil)
 
         -- The plan fills the page; it is stretched, so it is not the exact shape of the screen.
-        local pw, ph = width, PLAN_H
+        -- With the switch on the plan is lower, so the row under it fits without scrolling.
+        local pw, ph = width, P.away and PLAN_H - 60 or PLAN_H
         plan:SetSize(pw, ph)
         plan:ClearAllPoints()
         plan:SetPoint("TOPLEFT", 0, -TOP)
