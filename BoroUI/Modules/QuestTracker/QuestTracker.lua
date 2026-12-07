@@ -265,14 +265,22 @@ function M:Apply()
     layout()
 end
 
--- Hides Blizzard's tracker; OnShow hides it again, out of combat only.
+-- Hides Blizzard's tracker again when the game shows it. In combat the game blocks hiding it
+-- (combat lockdown), so it is made invisible at once and hidden after the fight.
+local function hideAgain(t)
+    ns.HideBase(t)
+    t:SetAlpha(1)
+end
 local function hideBlizzard()
     local t = ObjectiveTrackerFrame
     if not t or not cfg().hideBlizzard then return end
     if not M.blizzHooked then
         M.blizzHooked = true
         t:HookScript("OnShow", function(self)
-            if cfg().enabled and cfg().hideBlizzard and not Mode.Wanted() then ns.Combat:Defer(ns.HideBase, self) end
+            if cfg().enabled and cfg().hideBlizzard and not Mode.Wanted() then
+                if InCombatLockdown() then self:SetAlpha(0) end
+                ns.Combat:Defer(hideAgain, self)
+            end
         end)
     end
     Mode.Sync()

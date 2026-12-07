@@ -6080,6 +6080,18 @@ test("quest tracker: the top edge stays when the tracker folds or its height cha
 end)
 
 -- Quest tracker, gaps to Blizzard's tracker (Teil 1) --------------------------------------------
+test("quest tracker: Blizzard's tracker shown in combat is invisible at once and hidden after the fight", function()
+    local t = ObjectiveTrackerFrame
+    assert(t and not t:IsShown(), "hidden while BoroUI's tracker is on")
+    S.inCombat = true
+    t:Show()
+    for _, h in ipairs(t.hooks) do if h[1] == "OnShow" then h[2](t) end end
+    assert(t:IsShown() and t:GetAlpha() == 0, "in combat: still shown for the game, but invisible")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(not t:IsShown() and t:GetAlpha() == 1, "after the fight: hidden, alpha back for the next time it is wanted")
+end)
+
 test("quest tracker: Blizzard's tracker keeps scenarios, delves and Mythic+ (switch out of combat only)", function()
     local QT, Mode = ns.QuestTrackerModule, ns.QuestTrackerMode
     local o = ns.Config:Get("questtracker")
