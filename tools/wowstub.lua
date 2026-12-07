@@ -110,7 +110,7 @@ function widget:GetName() return self.name end
 function widget:GetPoint() local p = self.points and self.points[1]; if p then return unpack(p) end end
 function widget:GetNumPoints() return #(self.points or {}) end
 function widget:SetShown(v) self.shown = v and true or false end
-function widget:GetNumChildren() return 0 end
+function widget:GetNumChildren() return select("#", self:GetChildren()) end
 function widget:GetChildren() end
 function widget:SetMaskTexture(t) self.mask = t end
 function widget:CreateMaskTexture() local r = S.newWidget(); r.parent = self; return r end

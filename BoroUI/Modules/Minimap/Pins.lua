@@ -142,12 +142,10 @@ end
 -- parents hundreds of pooled pins to the map.
 local kids, kidsN, kidsAge = {}, -1, 0
 local viaMap = setmetatable({}, { __mode = "k" })  -- pins reached as children of the map
-Pins.KIDS_KEEP = 20
+Pins.KIDS_KEEP = 120
 -- True when the list was read anew.
 local function readKids(...)
     local n = select("#", ...)
-    kidsAge = kidsAge + 1
-    if n == kidsN and kidsAge < Pins.KIDS_KEEP then return false end
     kids, kidsN, kidsAge = { ... }, n, 0
     wipe(viaMap)
     for i = 1, n do viaMap[kids[i]] = true end
@@ -187,7 +185,11 @@ function Pins._Live() local n = 0 for _ in pairs(live) do n = n + 1 end return n
 
 local function pinCandidates(out)
     readMap()
-    local full = readKids(Minimap:GetChildren())
+    -- The list is only fetched when it is read anew: handing over well above a thousand children
+    -- was nearly all of a pass.
+    local full = false
+    kidsAge = kidsAge + 1
+    if Minimap:GetNumChildren() ~= kidsN or kidsAge >= Pins.KIDS_KEEP then full = readKids(Minimap:GetChildren()) end
     -- One guard for the whole walk; only if a frame throws, each child gets its own.
     if not pcall(addAll, out, full) then
         for i = 1, kidsN do pcall(addCandidate, kids[i], out) end
@@ -467,7 +469,6 @@ end
 -- added. Standing still, a full pass runs every REST seconds only.
 Pins.REST = 2
 local sinceFull, lastKids, lastZoom = 0, -1, nil
-local function count(...) return select("#", ...) end
 local function moving()
     local speed = type(GetUnitSpeed) == "function" and GetUnitSpeed("player")
     if type(speed) ~= "number" or not ns.IsPlain(speed) or speed > 0 then return true end
@@ -478,7 +479,7 @@ function Pins.Tick()
     if not Minimap:IsVisible() then return end
     Pins.ticks = (Pins.ticks or 0) + 1
     sinceFull = sinceFull + Pins.TICK
-    local kids = count(Minimap:GetChildren())
+    local kids = Minimap:GetNumChildren()
     local zoom = type(Minimap.GetZoom) == "function" and Minimap:GetZoom() or nil
     local changed = kids ~= lastKids or zoom ~= lastZoom
     if sinceFull < Pins.REST and not changed and not moving() then return end

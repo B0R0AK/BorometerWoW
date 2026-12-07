@@ -6104,6 +6104,21 @@ test("own unit frames: class colours on health can be muted like the damage mete
     o.colorMode, UnitClass, RAID_CLASS_COLORS, UnitIsPlayer = oldMode, oldClass, oldColors, oldIs
 end)
 
+test("minimap pins: the list of the map's children is only fetched when their number changes", function()
+    local Pins = ns.MinimapPins or ns:GetModule("Minimap").Pins
+    assert(Pins and Pins.Filter, "the pin filter")
+    Pins._ForgetKids()
+    Pins.Filter()
+    local fetched = 0
+    local real, n = Minimap.GetChildren, Minimap:GetNumChildren()
+    Minimap.GetNumChildren = function() return n end
+    Minimap.GetChildren = function(...) fetched = fetched + 1 return real(...) end
+    for _ = 1, 5 do Pins.Filter() Pins.Tick() end
+    Minimap.GetChildren, Minimap.GetNumChildren = nil, nil
+    assert(fetched == 0, "same number of children: not fetched again, got " .. fetched)
+    assert(Pins.KIDS_KEEP >= 100, "the full walk is rare")
+end)
+
 test("quest tracker: Blizzard's tracker shown in combat is invisible at once and hidden after the fight", function()
     local t = ObjectiveTrackerFrame
     assert(t and not t:IsShown(), "hidden while BoroUI's tracker is on")
