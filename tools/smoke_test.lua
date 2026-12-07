@@ -6080,6 +6080,30 @@ test("quest tracker: the top edge stays when the tracker folds or its height cha
 end)
 
 -- Quest tracker, gaps to Blizzard's tracker (Teil 1) --------------------------------------------
+test("own unit frames: class colours on health can be muted like the damage meter's rows", function()
+    local OF = ns.OwnFramesModule
+    local o = ns.Config:Get("ownframes")
+    local oldMode, oldClass, oldColors = o.colorMode, UnitClass, RAID_CLASS_COLORS
+    local oldIs = UnitIsPlayer
+    UnitIsPlayer = function() return true end
+    RAID_CLASS_COLORS = { ROGUE = { r = 1, g = 0.96, b = 0.41 }, DEATHKNIGHT = { r = 0.77, g = 0.12, b = 0.23 } }
+    o.colorMode = "class"
+    UnitClass = function() return "Rogue", "ROGUE" end
+    assert(o.classMuted == false, "off by default")
+    local full = OF._healthColor("player", "player")
+    assert(full[1] == 1 and full[2] == 0.96, "off: the game's class colour")
+    o.classMuted = true
+    local c = OF._healthColor("player", "player")
+    local lum = 0.299 * c[1] + 0.587 * c[2] + 0.114 * c[3]
+    assert(math.abs(lum - 0.55) < 0.001 and math.abs(c[2] / c[1] - 0.96) < 0.001, "muted: darker, same hue")
+    UnitClass = function() return "Death Knight", "DEATHKNIGHT" end
+    assert(OF._healthColor("player", "player")[1] == 0.77, "a dark class colour stays as it is")
+    o.classMuted = false
+    UnitClass = function() return "Rogue", "ROGUE" end
+    assert(OF._healthColor("player", "player")[1] == 1, "off again: full colour")
+    o.colorMode, UnitClass, RAID_CLASS_COLORS, UnitIsPlayer = oldMode, oldClass, oldColors, oldIs
+end)
+
 test("quest tracker: Blizzard's tracker shown in combat is invisible at once and hidden after the fight", function()
     local t = ObjectiveTrackerFrame
     assert(t and not t:IsShown(), "hidden while BoroUI's tracker is on")

@@ -48,6 +48,8 @@ end
 local defaults = { enabled = true, text = "percent", classColor = true, style = "flat", frames = {},
     -- Colours: health class | reaction | fixed | gradient; lane comb | pitch | loss; power type | accent.
     colorMode = nil, fixedColor = "jade", lane = "comb", powerColor = "type", barTexture = "flat",
+    -- Class colours on health darkened like the damage meter's rows (bright classes only).
+    classMuted = false,
     -- Name colour: text | class.
     nameColor = "text",
     -- Textures and colours of shield, heal absorb, incoming heals; colours { r, g, b } or nil.
@@ -141,7 +143,9 @@ M.Elements = El
 -- Fixed health colours.
 local FIXED = { jade = C.pos, gold = C.gold, frost = C.info, crimson = C.neg, smoke = Theme.seriesRest, dark = C.ridge }
 M.FIXED = FIXED
-local CLASS_RGB = {}
+local CLASS_RGB = { [true] = {}, [false] = {} }  -- muted or not -> class -> colour
+-- The damage meter's limit for the brightness of a row (Entries.lua, lightCap).
+local CLASS_CAP = 0.55
 -- A frame's own health colour before the one for all.
 local function frameMode(key)
     local o = key and M.FrameConfig(key)
@@ -160,12 +164,15 @@ local function healthColor(unit, key)
             local _, class = UnitClass(unit)
             if plain(class) and class then
                 -- One table per class.
-                local t = CLASS_RGB[class]
+                local muted = cfg().classMuted and true or false
+                local t = CLASS_RGB[muted][class]
                 if t then return t end
                 local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
                 if c then
-                    t = { c.r, c.g, c.b }
-                    CLASS_RGB[class] = t
+                    local lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
+                    local k = muted and lum > CLASS_CAP and CLASS_CAP / lum or 1
+                    t = { c.r * k, c.g * k, c.b * k }
+                    CLASS_RGB[muted][class] = t
                     return t
                 end
             end
