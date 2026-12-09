@@ -1,9 +1,10 @@
 local _, ns = ...
 local L = ns.L
 
--- Equipment durability (DurabilityFrame): a block figure and, beside it, the weakest damaged
--- pieces with name, percent and a small bar. No background.
--- Taint: nothing written into Blizzard's table, no script, no hook.
+-- Equipment durability (DurabilityFrame): a block figure; every damaged piece carries its
+-- percent on a thin line beside the figure. No list, no background.
+-- Taint (code that touched Blizzard's data loses the right to do protected things): nothing
+-- written into Blizzard's table, no script, no hook.
 local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
@@ -18,18 +19,19 @@ D.SLOTS = { "Head", "Shoulders", "Chest", "Waist", "Legs", "Feet", "Wrists", "Ha
 local PIECES = { "Head", "Shoulders", "Chest", "Waist", "Legs", "Feet", "Wrists", "Hands", "Weapon", "Shield",
     "OffWeapon", "Ranged" }
 -- The block figure, 38 x 44 drawn at ZOOM: per slot its blocks as { x, y, w, h } from the figure's top left.
-local FIGURE_W, FIGURE_H, ZOOM = 38, 44, 1.25
--- The list: at most ROWS pieces, each ROW_W wide and ROW_H high.
-local ROWS, ROW_W, ROW_H = 3, 84, 19
--- Per slot: the number of its place on the character (for GetInventoryItemDurability), the game's
--- own name for it, and BoroUI's name when the game has none.
-local PLACE = {
-    Head = { 1, "HEADSLOT", "Kopf" }, Shoulders = { 3, "SHOULDERSLOT", "Schultern" }, Chest = { 5, "CHESTSLOT", "Brust" },
-    Waist = { 6, "WAISTSLOT", "Taille" }, Legs = { 7, "LEGSSLOT", "Beine" }, Feet = { 8, "FEETSLOT", "Füße" },
-    Wrists = { 9, "WRISTSLOT", "Handgelenke" }, Hands = { 10, "HANDSSLOT", "Hände" },
-    Weapon = { 16, "MAINHANDSLOT", "Waffe" }, Shield = { 17, "SECONDARYHANDSLOT", "Schildhand" },
-    Ranged = { 18, "RANGEDSLOT", "Distanz" },
+local FIGURE_W, FIGURE_H, ZOOM = 38, 44, 2
+-- Per slot the number of its place on the character (for GetInventoryItemDurability).
+local PLACE = { Head = 1, Shoulders = 3, Chest = 5, Waist = 6, Legs = 7, Feet = 8, Wrists = 9, Hands = 10,
+    Weapon = 16, Shield = 17, Ranged = 18 }
+-- Per slot where its percent stands: the side of the figure and the height from the figure's top.
+-- Chosen by hand so that no two numbers on one side touch.
+local MARK = {
+    Shoulders = { "LEFT", 19 }, Chest = { "LEFT", 33 }, Weapon = { "LEFT", 47 }, Legs = { "LEFT", 66 }, Feet = { "LEFT", 82 },
+    Head = { "RIGHT", 7 }, Shield = { "RIGHT", 20 }, Wrists = { "RIGHT", 31 }, Hands = { "RIGHT", 42 },
+    Waist = { "RIGHT", 53 }, Ranged = { "RIGHT", 67 },
 }
+-- The number starts GAP beside the figure; its line ends 3 before it.
+local GAP = 9
 local BLOCKS = {
     Head = { { 15, 0, 8, 7 } },
     Shoulders = { { 8, 8, 22, 3 } },
@@ -45,7 +47,7 @@ local BLOCKS = {
 }
 local EVENTS = { "UPDATE_INVENTORY_ALERTS", "UPDATE_INVENTORY_DURABILITY", "PLAYER_ENTERING_WORLD" }
 
-local card, figure, blocks, rows, more
+local card, figure, blocks, marks
 local state = {}  -- slot -> last painted status
 
 -- Durability of one place as a share, nil when the game does not tell.
@@ -82,48 +84,14 @@ local function paint()
             for _, t in ipairs(blocks[slot]) do t:SetVertexColor(c[1], c[2], c[3], a) end
         end
     end
-    -- The list: every damaged piece, the weakest first. A broken piece without a number counts as 0.
-    local list = {}
-    for index, slot in ipairs(D.SLOTS) do
-        local s = state[slot]
-        local p = share(PLACE[slot][1]) or (s == 2 and 0 or nil)
-        if s > 0 and p then list[#list + 1] = { slot = slot, p = p, s = s } end
-    end
-    table.sort(list, function(a, b)
-        if a.p ~= b.p then return a.p < b.p end
-        return a.slot < b.slot
-    end)
-    -- The list stands on the side with more room: left of the figure on the right half of the screen.
-    local x, sw = card:GetCenter(), UIParent:GetWidth()
-    local scale, uiScale = card:GetEffectiveScale(), UIParent:GetEffectiveScale()
-    local right = false
-    if IsPlain(x) and x and sw and IsPlain(scale) and scale and uiScale and uiScale > 0 then
-        right = x * scale / uiScale < sw / 2
-    end
-    for i, row in ipairs(rows) do
-        local e = list[i]
-        row:SetShown(e ~= nil)
-        if e then
-            row:ClearAllPoints()
-            if right then
-                row:SetPoint("TOPLEFT", figure, "TOPRIGHT", 8, -(i - 1) * ROW_H)
-            else
-                row:SetPoint("TOPRIGHT", figure, "TOPLEFT", -8, -(i - 1) * ROW_H)
-            end
-            local name = PLACE[e.slot]
-            row.name:SetText(type(_G[name[2]]) == "string" and _G[name[2]] or L(name[3]))
-            row.pct:SetText(("%d\194\160%%"):format(math.floor(e.p * 100 + 0.5)))
-            local c = ink(e.s)
-            row.fill:SetVertexColor(c[1], c[2], c[3], 1)
-            row.fill:SetWidth(math.max(0.01, ROW_W * e.p))
-            row.fill:SetShown(e.p > 0)
-        end
-    end
-    more:SetShown(#list > ROWS)
-    if #list > ROWS then
-        more:SetText("+" .. (#list - ROWS))
-        more:ClearAllPoints()
-        more:SetPoint("TOPRIGHT", rows[ROWS], "BOTTOMRIGHT", 0, -2)
+    -- A damaged piece shows its percent. A broken piece without a number counts as 0.
+    for _, slot in ipairs(D.SLOTS) do
+        local s, mark = state[slot], marks[slot]
+        local p = s > 0 and (share(PLACE[slot]) or (s == 2 and 0 or nil))
+        mark.text:SetShown(p and true or false)
+        mark.shade:SetShown(p and true or false)
+        mark.line:SetShown(p and true or false)
+        if p then mark.text:SetText(("%d\194\160%%"):format(math.floor(p * 100 + 0.5))) end
     end
 end
 D.Paint = paint  -- tests
@@ -176,33 +144,38 @@ local function build(f)
             blocks[slot][i] = t
         end
     end
-    rows = {}
-    for i = 1, ROWS do
-        local row = CreateFrame("Frame", nil, card)
-        row:SetSize(ROW_W, ROW_H)
-        row.name = text(row, Theme.bodyBold, 11, C.text)
-        row.name:SetPoint("TOPLEFT")
-        row.pct = text(row, Theme.display, 12, C.gold)
-        row.pct:SetPoint("TOPRIGHT")
-        row.lane = row:CreateTexture(nil, "BACKGROUND")
-        row.lane:SetTexture(Theme.bar)
-        row.lane:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], 0.85)
-        row.lane:SetSize(ROW_W, 3)
-        row.lane:SetPoint("BOTTOMLEFT", 0, 2)
-        row.fill = row:CreateTexture(nil, "ARTWORK")
-        row.fill:SetTexture(Theme.bar)
-        row.fill:SetHeight(3)
-        row.fill:SetPoint("BOTTOMLEFT", 0, 2)
-        row:Hide()
-        rows[i] = row
+    marks = {}
+    for _, slot in ipairs(D.SLOTS) do
+        local side, y = MARK[slot][1], MARK[slot][2]
+        local left = side == "LEFT"
+        -- The line runs from the outer edge of the slot's block on that side to just before the number.
+        local edge = left and FIGURE_W or 0
+        for _, b in ipairs(BLOCKS[slot]) do
+            edge = left and math.min(edge, b[1]) or math.max(edge, b[1] + b[3])
+        end
+        local length = (left and edge or FIGURE_W - edge) * ZOOM + GAP - 3
+        local mark = { text = text(card, Theme.display, 11, C.gold) }
+        mark.text:SetPoint(left and "RIGHT" or "LEFT", figure, left and "TOPLEFT" or "TOPRIGHT", left and -GAP or GAP, -y)
+        -- A dark line under the light one, so it reads on any ground.
+        for key, thick in pairs({ shade = 3, line = 1 }) do
+            local t = figure:CreateTexture(nil, "OVERLAY", nil, key == "line" and 2 or 1)
+            t:SetTexture(Theme.bar)
+            local c = key == "line" and C.dim or C.pitch
+            t:SetVertexColor(c[1], c[2], c[3], key == "line" and 1 or 0.9)
+            t:SetSize(length, thick)
+            t:SetPoint(left and "RIGHT" or "LEFT", figure, left and "TOPLEFT" or "TOPRIGHT",
+                left and edge * ZOOM or (edge - FIGURE_W) * ZOOM, -y)
+            t:Hide()
+            mark[key] = t
+        end
+        mark.text:Hide()
+        marks[slot] = mark
     end
-    more = text(card, Theme.bodyBold, 10, C.dim)
-    more:Hide()
     card.searchText = L("Haltbarkeit")
     card:SetScript("OnShow", onShow)
     card:SetScript("OnHide", onHide)
 end
-function D.Parts() return card, blocks, rows, more end  -- tests
+function D.Parts() return card, blocks, marks end  -- tests
 
 Skin:Register("Durability", "Blizzard_DurabilityFrame", function()
     local f = rawget(_G, "DurabilityFrame")
