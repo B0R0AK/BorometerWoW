@@ -246,10 +246,12 @@ local function placeZoom()
     local k = MLook.SlotSize() / 17   -- Blizzard's buttons are 17 wide
     local inset = (MLook.Rim() + 5) / math.max(0.1, Minimap:GetScale() or 1)
     inset = MLook.Corner(inset, MLook.SlotSize() * 1.5)  -- round map: inside the circle
+    -- Head on the map: the corner belongs to the boxed buttons, the zoom pair stands above them.
+    local lift = MLook.OnMap() and head and MLook.SlotSize() + 4 or 0
     if Skin.IsWidget(zout) then
         if zout.SetScale then zout:SetScale(k) end
         zout:ClearAllPoints()
-        zout:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", -inset / k, inset / k)
+        zout:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", -inset / k, (inset + lift) / k)
     end
     if Skin.IsWidget(zin) then
         if zin.SetScale then zin:SetScale(k) end
@@ -257,7 +259,7 @@ local function placeZoom()
         if Skin.IsWidget(zout) then
             zin:SetPoint("BOTTOM", zout, "TOP", 0, 1)
         else
-            zin:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", -inset / k, (inset + 20) / k)
+            zin:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", -inset / k, (inset + lift + 20) / k)
         end
     end
     MLook.Zoom(M)
@@ -440,15 +442,15 @@ local function layoutHead()
         local pad, gap = MLook.PAD, MLook.GAP
         -- Leading: the tracking button.
         local lead = Skin.IsWidget(tracking) and tracking:IsShown() and MLook.FitSlot(M, tracking) or nil
-        -- On the map the boxed buttons stand in a row in the bottom right corner, left of the zoom pair.
+        -- On the map the boxed buttons stand in a row in the bottom right corner; the zoom pair,
+        -- which only shows under the pointer, stands above them.
         local onMap, corner = MLook.OnMap(), nil
         local function toCorner(box)
             if corner then
                 place(box, "RIGHT", corner, "LEFT", -gap, 0)
             else
-                local inset = MLook.Rim() + 5
-                local zoom = o.show.zoom ~= false and MLook.SlotSize() + gap or 0
-                place(box, "BOTTOMRIGHT", border, "BOTTOMRIGHT", -inset - zoom, inset)
+                local inset = MLook.Rim() + 3
+                place(box, "BOTTOMRIGHT", border, "BOTTOMRIGHT", -inset, inset)
             end
             corner = box
         end

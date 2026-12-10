@@ -14097,7 +14097,8 @@ test("minimap gap a: instance difficulty as a field (badge, head, foot), plain v
     assert(mm.card:GetParent() == mm.back and mm.back:GetFrameLevel() < Minimap:GetFrameLevel(), "the card's surface stays under the map")
     -- The boxed buttons stand in the bottom right corner of the map.
     local cal = ML.Slot(mm, GameTimeFrame)
-    assert(cal and cal.box.points[1][1] == "BOTTOMRIGHT" and cal.box.points[1][2] == mm.border, "calendar box in the corner")
+    assert(cal and cal.box.points[1][1] == "BOTTOMRIGHT" and cal.box.points[1][2] == mm.border
+        and cal.box.points[1][4] == -(ML.Rim() + 3) and cal.box.points[1][5] == ML.Rim() + 3, "calendar box tight in the corner")
     o.headPos = "top"
     mm:Apply()
     assert(mm.head:GetFrameLevel() == mm.headLevel and mm.head.points[1][1] == "BOTTOMLEFT" and cal.box.points[1][2] ~= mm.border,
