@@ -118,7 +118,7 @@ function A.Paint(M, surf, alpha, ring)
     for key, frame in pairs({ headCard = M.head, footCard = M.foot }) do
         local p = disc and bandPlate(M, key, frame) or art[key]
         if p then
-            local on = disc and frame ~= nil
+            local on = disc and frame ~= nil and not (key == "headCard" and ns.MinimapLook.OnMap())
             p:SetShown(on)
             if on then
                 if surf == "glass" then p:SetFill(C.pitch, 0.4 * alpha) else p:SetFill(Theme.grad.lift1, alpha) end

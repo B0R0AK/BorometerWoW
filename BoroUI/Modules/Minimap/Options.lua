@@ -149,7 +149,8 @@ local function build()
     s.section("Platz und Stil", "Das Band mit Zone, Uhr und Knöpfen über oder unter der Karte")
     reloadCheck(s, "head", "Kopfleiste zeigen")
     s.needs(getter("head"))
-    s.row("Platz", UI.Choice(f, { { "top", "Über der Karte" }, { "bottom", "Unter der Karte" } },
+    s.row("Platz", UI.Choice(f, { { "top", "Über der Karte" }, { "bottom", "Unter der Karte" },
+        { "over", "Auf der Karte" } },
         getter("headPos"), setter("headPos"), apply))
     s.check("Gespiegelt (Zone rechts, Uhr und Kalender links)", getter("headMirror"), setter("headMirror"), apply)
     s.row("Höhe", UI.Stepper(f, getter("headHeight"), setter("headHeight"), 18, 40, 1, px, apply))

@@ -43,9 +43,11 @@ end
 
 -- card | head | glass | none.
 function Look.Surface() return cfg().surface or "card" end
+-- The head lies on the map instead of in a band of its own.
+function Look.OnMap() return cfg().headPos == "over" end
 function Look.OverWorld()
     local s = Look.Surface()
-    return s == "glass" or s == "none"
+    return s == "glass" or s == "none" or Look.OnMap()
 end
 
 -- Round shape?
@@ -150,7 +152,7 @@ function Look.Anchor(M)
     M.card:ClearAllPoints()
     -- The card spans the rim and the bands above and below.
     local below = cfg().headPos == "bottom"
-    local hd = M.head and M.head:IsShown() and M.head or nil
+    local hd = M.head and M.head:IsShown() and not Look.OnMap() and M.head or nil
     local ft = M.foot and M.foot:IsShown() and M.foot or nil
     local top, bottom = hd, ft
     if below then top, bottom = ft, hd end
@@ -194,7 +196,7 @@ function Look.Paint(M)
         card:SetRing(ring)
         if card.lit then card.lit:SetShown(surf == "card") end
     end
-    local hp = surf == "head" and headPlate(M, radius) or nil
+    local hp = surf == "head" and not Look.OnMap() and headPlate(M, radius) or nil
     for _, p in pairs(heads) do p:SetShown(p == hp) end
     if hp then
         hp:SetFill(Theme.grad.lift1, alpha)
@@ -205,7 +207,7 @@ function Look.Paint(M)
     -- Step: a darker band inside the card.
     if M.step then
         local hs = o.headStyle or "band"
-        local on = wantCard and hs ~= "flat"
+        local on = wantCard and hs ~= "flat" and not Look.OnMap()
         M.step:SetShown(on)
         if on then M.step:SetFill(C.pitch, (hs == "dark" and 0.85 or 0.45) * alpha) end
     end

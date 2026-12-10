@@ -24,7 +24,7 @@ ns.Config:Register("minimap", {
     shapeMode = "mask",  -- only mask
     show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true,
         diel = true, landing = true, event = true },
-    headPos = "top",        -- top | bottom (the head band above or below the map)
+    headPos = "top",        -- top | bottom (the head band above or below the map) | over (on the map)
     headMirror = false,  -- mirrors the band
     headItemScale = 1,      -- size of the button boxes (Look.SLOT)
     indicatorPos = "TOPLEFT", -- mail / crafting order indicator: a corner of the map
@@ -118,7 +118,19 @@ function M.AnchorHead()
             f:SetPoint("BOTTOMRIGHT", border, "TOPRIGHT", -rim, -rim + 1 + gap)
         end
     end
-    if head then put(head, below) end
+    local onMap = MLook.OnMap()
+    if head then
+        if onMap then
+            -- On the map: along its upper edge, above the map and its pins.
+            head:ClearAllPoints()
+            head:SetPoint("TOPLEFT", border, "TOPLEFT", rim, -rim)
+            head:SetPoint("TOPRIGHT", border, "TOPRIGHT", -rim, -rim)
+        else
+            put(head, below)
+        end
+        head:SetFrameLevel(onMap and Minimap:GetFrameLevel() + 4 or M.headLevel)
+        if ns.MinimapTakeover then ns.MinimapTakeover:AdoptHeader(head) end
+    end
     if M.foot then
         M.foot:SetHeight(HEAD())
         put(M.foot, not below)
@@ -139,7 +151,8 @@ local function buildBorder()
         head = CreateFrame("Frame", nil, takeover or MinimapCluster)
         head:SetHeight(HEAD())
         -- At the cluster's level: under the header items and the map.
-        head:SetFrameLevel((takeover or MinimapCluster):GetFrameLevel())
+        M.headLevel = (takeover or MinimapCluster):GetFrameLevel()
+        head:SetFrameLevel(M.headLevel)
         M.head = head
     end
     MLook.Build(M)
@@ -160,7 +173,10 @@ function M.EnsureFoot()
     return foot
 end
 -- Height a band takes, with its seam.
-local function bandExtra(f) return f and f:IsShown() and HEAD() + 1 + MLook.BandGap() or 0 end
+local function bandExtra(f)
+    if f == head and MLook.OnMap() then return 0 end
+    return f and f:IsShown() and HEAD() + 1 + MLook.BandGap() or 0
+end
 
 -- Head band: [tracking] zone ... clock [compartment] [calendar]. Blizzard re-anchors these in
 -- SetHeaderUnderneath, so this runs again after it.
@@ -418,7 +434,24 @@ local function layoutHead()
         local pad, gap = MLook.PAD, MLook.GAP
         -- Leading: the tracking button.
         local lead = Skin.IsWidget(tracking) and tracking:IsShown() and MLook.FitSlot(M, tracking) or nil
-        if lead then place(lead, A, head, A, -sign * pad, 0) end
+        -- On the map the boxed buttons stand in a row in the bottom right corner, left of the zoom pair.
+        local onMap, corner = MLook.OnMap(), nil
+        local function toCorner(box)
+            if corner then
+                place(box, "RIGHT", corner, "LEFT", -gap, 0)
+            else
+                local inset = MLook.Rim() + 5
+                local zoom = o.show.zoom ~= false and MLook.SlotSize() + gap or 0
+                place(box, "BOTTOMRIGHT", border, "BOTTOMRIGHT", -inset - zoom, inset)
+            end
+            corner = box
+        end
+        if lead and onMap then
+            toCorner(lead)
+            lead = nil
+        elseif lead then
+            place(lead, A, head, A, -sign * pad, 0)
+        end
         -- Trailing: from the far end inwards.
         local right
         for _, key in ipairs(M.HEAD_ORDER) do
@@ -431,9 +464,13 @@ local function layoutHead()
                 elseif frame.SetScale then
                     frame:SetScale(sc)
                 end
-                local k = anchor == frame and (frame.GetScale and frame:GetScale() or 1) or 1
-                place(anchor, B, right or head, right and A or B, sign * (right and gap or pad) / k, 0)
-                right = anchor
+                if onMap and anchor ~= frame then
+                    toCorner(anchor)
+                else
+                    local k = anchor == frame and (frame.GetScale and frame:GetScale() or 1) or 1
+                    place(anchor, B, right or head, right and A or B, sign * (right and gap or pad) / k, 0)
+                    right = anchor
+                end
             end
         end
         local zone = cluster and cluster.ZoneTextButton
