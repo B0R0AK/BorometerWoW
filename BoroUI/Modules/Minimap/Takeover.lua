@@ -7,11 +7,15 @@ local T = {}
 ns.MinimapTakeover = T
 
 local holder
+-- A frame as large as the visible band that cuts off everything of the map outside it (pins of
+-- other addons in the cropped part), so nobody has to search for them.
+local clip, clips = nil, false
 
 local function cfg() return ns.Config:Get("minimap") end
 
 function T:Active() return holder ~= nil end
 function T:Holder() return holder end
+function T:Clips() return clips end
 
 -- Lays out the card: map, kept band, head band (`head`) and foot bar (`foot`).
 function T:Layout(head, foot)
@@ -42,7 +46,29 @@ function T:Layout(head, foot)
     local below = o.headPos == "bottom"
     local top, bottom = head, foot
     if below then top, bottom = foot, head end
-    Minimap:SetPoint("CENTER", holder, "CENTER", 0, (bottom - top) / 2 / k)
+    -- Only for a wide band with a head: the round map has no straight edge to cut at, and without
+    -- a head the card's plates hang on the map and would be cut with it.
+    local round = (ns.Theme.minimapShape[o.shape] or {}).round
+    local want = o.pinClip and keep < 1 and not round and o.head and true or false
+    if want and not clip then
+        clip = CreateFrame("Frame", nil, holder)
+        clip:SetClipsChildren(true)
+    end
+    if want ~= clips then
+        clips = want
+        Minimap:SetParent(want and clip or holder)
+        Minimap:SetFrameStrata("LOW")
+        Minimap:SetFrameLevel(holder:GetFrameLevel() + 2)
+    end
+    local dy = (bottom - top) / 2 / k
+    if want then
+        clip:ClearAllPoints()
+        clip:SetPoint("CENTER", holder, "CENTER", 0, dy)
+        clip:SetSize(size + 2 * rim, size * keep + 2 * rim)
+        Minimap:SetPoint("CENTER", clip, "CENTER", 0, 0)
+    else
+        Minimap:SetPoint("CENTER", holder, "CENTER", 0, dy)
+    end
     holder:SetScale(math.max(0.5, math.min(2, o.mapScale or 1)))
     -- Keeps the whole square on screen (the game shifts its drawing otherwise).
     local extra = size * (1 - keep) / 2
