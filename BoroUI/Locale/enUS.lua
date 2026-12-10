@@ -745,8 +745,6 @@ T["Dungeoneingänge und beschriftete Nachbargebiete auf Blizzards Karte. Ein- un
 T["Weltkarte öffnen"] = "Open world map"
 T["Die Zusätze gleich auf der Karte ansehen"] = "See the additions on the map right away"
 T["Auf der Karte"] = "On the map"
-T["Breite Form: Karte am Ausschnitt abschneiden (Test)"] = "Wide shape: cut the map at the band (test)"
-T["Pins anderer Addons im abgeschnittenen Teil werden dann mit der Karte abgeschnitten, statt zweimal je Sekunde gesucht und ausgeblendet. Braucht BoroUIs Rahmen und die Kopfleiste. Knöpfe anderer Addons, die außen am Kartenrand hängen, werden mit abgeschnitten."] = "Pins of other addons in the cropped part are then cut off with the map instead of being searched for and hidden twice a second. Needs BoroUI's frame and the head bar. Buttons of other addons hanging outside on the map's edge are cut off too."
 -- World map redesign (02.12.2026): look of BoroUI's signs, the skin's entry.
 T["Namen unter den Dungeoneingängen zeigen"] = "Show names under the dungeon entrances"
 T["Aussehen der Schilder und Symbole"] = "Look of signs and symbols"

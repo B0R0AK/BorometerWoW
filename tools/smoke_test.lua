@@ -14122,22 +14122,6 @@ test("minimap gap a: instance difficulty as a field (badge, head, foot), plain v
         rawset(MinimapCluster, "Tracking", nil)
         mm:Apply()
     end
-    -- The cut at the band: the map moves into a clipping frame of the band's size, the search for pins stops.
-    local T, P = ns.MinimapTakeover, ns.MinimapPins
-    o.shape, o.square = "219", true
-    mm:Apply()
-    assert(not T:Clips() and P.Polling() and Minimap:GetParent() == holder, "off: the poll searches")
-    o.pinClip = true
-    mm:Apply()
-    local clip = Minimap:GetParent()
-    assert(T:Clips() and clip ~= holder and clip:GetParent() == holder, "the map in a clipping frame")
-    assert(math.abs(clip.h - ((o.mapSize or 220) * 110 / 256 + 2 * ML.Rim())) < 1e-6 and not P.Polling(), "as high as the band, no poll")
-    o.shape = "round"
-    mm:Apply()
-    assert(not T:Clips() and Minimap:GetParent() == holder and P.Polling(), "round: no cut, the poll is back")
-    o.shape, o.pinClip = "square", false
-    mm:Apply()
-    assert(not P.Polling() and Minimap:GetParent() == holder, "square: neither")
     -- Off: gone, the foot bar with it, no events.
     F.SetPlace("difficulty", "off")
     mm:Apply()

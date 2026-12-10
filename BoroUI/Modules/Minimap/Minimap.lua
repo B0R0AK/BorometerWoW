@@ -22,7 +22,6 @@ ns.Config:Register("minimap", {
     takeover = true, mapSize = 220, mapScale = 1,   -- Borometer's own minimap frame (Takeover.lua)
     shape = "square",  -- square | rounded | round | 43 | 169 | 21 | 219
     shapeMode = "mask",  -- only mask
-    pinClip = false,  -- the own frame cuts the map at the band instead of searching for pins outside it
     show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true,
         diel = true, landing = true, event = true },
     headPos = "top",        -- top | bottom (the head band above or below the map) | over (on the map)

@@ -23,11 +23,7 @@ local function keepShare()
 end
 -- Cropped: a wide band or the round map.
 local function round() return (Theme.minimapShape[cfg().shape] or {}).round == true end
--- Nothing to search for while the own frame cuts the map at the band (Takeover.lua).
-local function wide()
-    if ns.MinimapTakeover and ns.MinimapTakeover:Clips() then return false end
-    return cfg().square and (keepShare() < 1 or round())
-end
+local function wide() return cfg().square and (keepShare() < 1 or round()) end
 Pins.Wide = wide
 
 local function locked(f)  -- a protected frame while the game locks them
