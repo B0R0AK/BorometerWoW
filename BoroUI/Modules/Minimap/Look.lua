@@ -112,7 +112,7 @@ end
 -- One plate per radius, built when first wanted.
 local cards, heads = {}, {}
 local function cardPlate(M, radius)
-    local owner = M.head or M.border
+    local owner = M.back or M.border
     if not cards[radius] then
         cards[radius] = Theme:Plate(owner, { anchor = M.card, radius = radius, grad = Theme.grad.lift1, ring = C.hair,
             keepRing = true, lit = true })
@@ -131,7 +131,7 @@ end
 
 -- Builds the frames without a picture of their own: card box, map edge, band step.
 function Look.Build(M)
-    local owner = M.head or M.border
+    local owner = M.back or M.border
     M.card = CreateFrame("Frame", nil, owner)
     M.card:SetFrameLevel(owner:GetFrameLevel())
     -- Map edge: pitch fill under the map and a dark hairline.

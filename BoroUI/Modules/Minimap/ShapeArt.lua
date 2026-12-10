@@ -33,7 +33,7 @@ end
 -- Builds the textures under the map and the disc.
 function A.Build(M)
     if M.art then return end
-    local owner = M.head or M.border
+    local owner = M.back or M.border
     M.art = {
         edgeFill = tex(M.border, -4), edgeRing = tex(M.border, -3),
         discFill = tex(owner, -7), discRing = tex(owner, -6),

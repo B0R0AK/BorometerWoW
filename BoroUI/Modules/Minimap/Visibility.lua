@@ -112,6 +112,7 @@ function V.MouseOff() return next(off) ~= nil end  -- tests
 local function barAlpha(a)
     local M = mod()
     if M.head then M.head:SetAlpha(a) end
+    if M.back then M.back:SetAlpha(a) end
     if M.foot then M.foot:SetAlpha(a) end
     if M.head and not (ns.MinimapTakeover and ns.MinimapTakeover:Active()) and MinimapCluster then
         local c = MinimapCluster

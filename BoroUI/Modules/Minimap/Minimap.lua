@@ -153,6 +153,11 @@ local function buildBorder()
         head:SetHeight(HEAD())
         -- At the cluster's level: under the header items and the map.
         M.headLevel = (takeover or MinimapCluster):GetFrameLevel()
+        -- The card's surfaces hang on a frame of their own that stays under the map, also when the
+        -- head lies on the map.
+        M.back = CreateFrame("Frame", nil, takeover or MinimapCluster)
+        M.back:SetAllPoints(takeover or MinimapCluster)
+        M.back:SetFrameLevel(M.headLevel)
         head:SetFrameLevel(M.headLevel)
         M.head = head
     end
