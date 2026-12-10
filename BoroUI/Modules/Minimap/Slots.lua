@@ -26,8 +26,58 @@ local function hoverOff(self)
     Look.PaintSlot(s)
 end
 
+-- BoroUI's own symbol for the tracking menu and the calendar; Blizzard's picture goes to alpha 0
+-- and stays there (a hook runs after each of Blizzard's own SetAlpha calls).
+local GLYPH = "Interface\\AddOns\\BoroUI\\Media\\nav-%s.tga"
+local cleared = setmetatable({}, { __mode = "k" })
+local function keepClear(self, alpha)
+    if alpha ~= 0 then self:SetAlpha(0) end
+end
+local function clearArt(b)
+    if not Skin.IsWidget(b) then return end
+    for _, key in ipairs({ "StateTexture", "AddTexture", "Background" }) do
+        local t = b[key]
+        if Skin.IsWidget(t) and not cleared[t] then
+            cleared[t] = true
+            t:SetAlpha(0)
+            hooksecurefunc(t, "SetAlpha", keepClear)
+        end
+    end
+end
+
+-- The day of the month on the calendar sheet.
+local calendar
+local function setDay()
+    if not (calendar and calendar.day) then return end
+    local now = C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime and C_DateAndTime.GetCurrentCalendarTime()
+    local day = now and now.monthDay
+    calendar.day:SetText(ns.IsPlain(day) and day and tostring(day) or "")
+end
+
+local function addGlyph(M, s, kind)
+    -- On the head band like the plate, one layer above it.
+    s.glyph = M.head:CreateTexture(nil, "OVERLAY")
+    s.glyph:SetTexture(GLYPH:format(kind))
+    s.glyph:SetPoint("TOPLEFT", s.box, "TOPLEFT", 3, -3)
+    s.glyph:SetPoint("BOTTOMRIGHT", s.box, "BOTTOMRIGHT", -3, 3)
+    if kind == "calendar" then
+        s.day = M.head:CreateFontString(nil, "OVERLAY")
+        s.day:SetPoint("CENTER", s.box, "CENTER", 0, -2.5)
+        s.day:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+        calendar = s
+        if type(s.button.SetDate) == "function" then hooksecurefunc(s.button, "SetDate", setDay) end
+    end
+end
+
 function Look.PaintSlot(s)
     local plates = cfg().headButtons ~= "plain"
+    if s.glyph then
+        local on = s.box:IsShown() and true or false
+        local c = s.hover and C.text or C.inkSoft
+        s.glyph:SetShown(on)
+        s.glyph:SetVertexColor(c[1], c[2], c[3], 1)
+        if s.day then s.day:SetShown(on) end
+    end
     local p = s.plate
     if s.hover then
         p:SetShown(true)
@@ -52,6 +102,12 @@ function Look.Slot(M, b)
     s.plate = Theme:Plate(M.head, { anchor = box, radius = Theme.radius.control, grad = Theme.grad.lift2,
         ring = C.ctlEdge, base = 5 })
     slots[b] = s
+    local cluster = MinimapCluster
+    if b == GameTimeFrame then
+        addGlyph(M, s, "calendar")
+    elseif cluster and b == cluster.Tracking then
+        addGlyph(M, s, "search")
+    end
     -- Retail's tracking frame holds its dropdown button.
     for _, f in ipairs({ b, b.Button }) do
         if Skin.IsWidget(f) and f.HookScript then
@@ -75,6 +131,14 @@ function Look.FitSlot(M, b)
     b:ClearAllPoints()
     b:SetPoint("CENTER", s.box, "CENTER", 0, 0)
     s.box:SetShown(b:IsShown() ~= false)
+    if s.glyph then
+        clearArt(b)
+        clearArt(b.Button)
+    end
+    if s.day then
+        Theme:ApplyOutline(s.day, Theme.display, math.max(7, size * 0.42), nil, "", 1)
+        setDay()
+    end
     Look.PaintSlot(s)
     return s.box
 end

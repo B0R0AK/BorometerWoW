@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Renders the symbols of the settings rail (white, alpha only) as 32-bit TGA, 64 x 64.
-Own drawings (gear, bars, compass, window, screen), one family: the same stroke, round ends, the same
+Own drawings (gear, bars, compass, window, screen, magnifying glass, calendar sheet), one family: the same stroke, round ends, the same
 optical size. Shown at 22 px, so nothing here is finer than the stroke. Run after changing a shape."""
 import math
 import pathlib
@@ -121,7 +121,29 @@ def screen():
     return im
 
 
+def search():
+    """A magnifying glass: the minimap's tracking menu."""
+    im, d = canvas()
+    ring(d, 0.41, 0.41, 0.27, STROKE * 1.15)
+    line(d, 0.63, 0.63, 0.86, 0.86, STROKE * 1.5)
+    return im
+
+
+def calendar():
+    """A calendar sheet: a frame with a full top bar and two rings; the day number goes inside."""
+    im, d = canvas()
+    x0, y0, x1, y1, r = 0.10, 0.17, 0.90, 0.90, 0.11
+    d.rounded_rectangle([p(x0), p(y0), p(x1), p(y1)], radius=p(r), fill=255)
+    s = STROKE
+    d.rounded_rectangle([p(x0 + s), p(y0 + 0.20), p(x1 - s), p(y1 - s)], radius=p(r - s), fill=0)
+    d.rectangle([p(x0 + s), p(y0 + 0.20), p(x1 - s), p(y0 + 0.27)], fill=0)
+    for x in (0.32, 0.68):
+        line(d, x, 0.08, x, 0.22, s * 1.1)
+    return im
+
+
 if __name__ == "__main__":
-    for name, fn in (("gear", gear), ("bars", bars), ("compass", compass), ("window", window), ("screen", screen)):
+    for name, fn in (("gear", gear), ("bars", bars), ("compass", compass), ("window", window), ("screen", screen),
+                     ("search", search), ("calendar", calendar)):
         save("nav-%s.tga" % name, fn())
     print("wrote nav-*.tga")

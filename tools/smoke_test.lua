@@ -14102,6 +14102,25 @@ test("minimap gap a: instance difficulty as a field (badge, head, foot), plain v
     mm:Apply()
     assert(mm.head:GetFrameLevel() == mm.headLevel and mm.head.points[1][1] == "BOTTOMLEFT" and cal.box.points[1][2] ~= mm.border,
         "back above the map")
+    -- Own symbols for calendar and tracking: Blizzard's picture stays at alpha 0, the day stands in gold.
+    do
+        local wasTime = C_DateAndTime.GetCurrentCalendarTime
+        C_DateAndTime.GetCurrentCalendarTime = function() return { monthDay = 10 } end
+        rawset(GameTimeFrame, "StateTexture", GameTimeFrame:CreateTexture())
+        rawset(MinimapCluster, "Tracking", CreateFrame("Frame"))
+        mm:Apply()
+        local cs = ML.Slot(mm, GameTimeFrame)
+        assert(cs.glyph.texture:find("nav%-calendar%.tga$") and cs.day.text == "10" and cs.day.tc[1] == ns.Theme.color.gold[1],
+            "calendar sheet with the day in gold")
+        assert(GameTimeFrame.StateTexture.alpha == 0, "Blizzard's picture is clear")
+        GameTimeFrame.StateTexture:SetAlpha(0.2)
+        assert(GameTimeFrame.StateTexture.alpha == 0, "and stays clear when Blizzard sets it")
+        local ts = ML.Slot(mm, MinimapCluster.Tracking)
+        assert(ts and ts.glyph.texture:find("nav%-search%.tga$") and not ts.day, "magnifying glass for tracking")
+        C_DateAndTime.GetCurrentCalendarTime = wasTime
+        rawset(MinimapCluster, "Tracking", nil)
+        mm:Apply()
+    end
     -- The cut at the band: the map moves into a clipping frame of the band's size, the search for pins stops.
     local T, P = ns.MinimapTakeover, ns.MinimapPins
     o.shape, o.square = "219", true
