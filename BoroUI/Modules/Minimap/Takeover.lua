@@ -56,8 +56,11 @@ function T:Layout(head, foot)
     end
     if want ~= clips then
         clips = want
+        -- In the clipping frame the map takes its strata (the coarse drawing order) from its parent:
+        -- a frame with a strata of its own seems not to be cut by its parent.
+        if Minimap.SetFixedFrameStrata then Minimap:SetFixedFrameStrata(not want) end
         Minimap:SetParent(want and clip or holder)
-        Minimap:SetFrameStrata("LOW")
+        if not want then Minimap:SetFrameStrata("LOW") end
         Minimap:SetFrameLevel(holder:GetFrameLevel() + 2)
     end
     local dy = (bottom - top) / 2 / k
