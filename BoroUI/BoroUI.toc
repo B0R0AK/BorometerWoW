@@ -4,6 +4,8 @@
 ## Notes-deDE: BoroUI-Design für Retail und WoW Forever: Damage-Meter-Skin, Auswertung nach dem Kampf, UI-Skalierung, Fenster verschieben, Skins, XP-Balken, Minimap.
 ## Author: B0R0AK
 ## Version: 0.1.0
+## Category: Unit Frames
+## Category-deDE: Einheitenfenster
 ## SavedVariables: BorometerDB
 ## AddonCompartmentFunc: Borometer_OnAddonCompartmentClick
 ## IconTexture: Interface\AddOns\BoroUI\Media\icon
