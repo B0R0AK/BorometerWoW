@@ -870,6 +870,57 @@ test("bigwigs: the options window is dressed while open and bare again when it c
     if not ok then error(err, 0) end
 end)
 
+test("openmap: panels, windows and fonts follow OpenMap's own look calls", function()
+    local Theme = ns.Theme
+    local function typed(f, kind) rawset(f, "IsObjectType", function(_, q) return q == kind end) return f end
+    local shown
+    local menu
+    local plated, plate = {}, Theme.Plate
+    Theme.Plate = function(self, owner, opts) plated[owner] = true return plate(self, owner, opts) end
+    OpenMap = { Look = {
+        Panel = function(_, frame) frame.omBackdrop = frame.omBackdrop or CreateFrame("Frame", nil, frame) end,
+        Font = function(_, fs, size) fs:SetFont("Fonts\\FRIZQT__.TTF", size) end,
+        Window = function(_, frame)
+            local nine, close = CreateFrame("Frame", nil, frame), typed(CreateFrame("Button", nil, frame), "Button")
+            nine.TopLeftCorner = w()
+            close:SetPoint("TOPRIGHT", 1, 0)
+            local title = typed(w(), "FontString")
+            rawset(frame, "GetChildren", function() return nine, close end)
+            rawset(frame, "GetRegions", function() return title end)
+            frame.nine, frame.title = nine, title
+            return 21
+        end,
+    }, modules = { worldmap = { SetupPanel = function() menu = CreateFrame("Frame", "OpenMapMenu") end } } }
+    OpenMapAPI = { RegisterCallback = function(_, event, fn) if event == "OpenMap_Showing" then shown = fn end end }
+    S.loaded.OpenMap = true
+    S.fire("ADDON_LOADED", "OpenMap")
+    assert(ns.Skin:IsApplied("OpenMap"), "skin ran")
+    local bar = CreateFrame("Frame")
+    OpenMap.Look:Panel(bar)
+    assert(plated[bar.omBackdrop], "the dark bar gets a plate")
+    local fs = w()
+    OpenMap.Look:Font(fs, 13)
+    assert(fs.font[1] == Theme.body and fs.font[2] == 13, "BoroUI's text face at OpenMap's size")
+    local win = CreateFrame("Frame")
+    OpenMap.Look:Window(win, "News")
+    assert(win.nine.alpha == 0, "metal border off")
+    assert(plated[win], "window card")
+    OpenMap.modules.worldmap:SetupPanel()
+    assert(plated[menu], "the menu is a BoroUI window once OpenMap built it")
+    assert(type(shown) == "function", "listens for OpenMap's map coming on screen")
+    shown()
+    Theme.Plate = plate
+    OpenMap, OpenMapAPI, OpenMapMenu = nil, nil, nil
+end)
+
+test("openmap: the skin replaces no script and writes nothing to the map", function()
+    local src = io.open("BoroUI/Skins/OpenMap.lua") or io.open("../BoroUI/Skins/OpenMap.lua")
+    local code = src:read("*a")
+    src:close()
+    assert(not code:find("SetScript", 1, true), "no script is replaced")
+    assert(not code:find("WorldMapFrame%.[%w_]+%s*=") and not code:find("map%.[%w_]+%s*="), "no field on the map")
+end)
+
 test("bugsack: the skin replaces no script of BugSack", function()
     local src = io.open("BoroUI/Skins/BugSack.lua") or io.open("../BoroUI/Skins/BugSack.lua")
     if src then

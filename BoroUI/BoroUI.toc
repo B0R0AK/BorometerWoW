@@ -76,6 +76,7 @@ Skins\Calendar.lua
 Skins\Communities.lua
 Skins\LeatrixMaps.lua
 Skins\BugSack.lua
+Skins\OpenMap.lua
 Skins\Details.lua
 Skins\DetailsOptions.lua
 Skins\DetailsProfileData.lua
