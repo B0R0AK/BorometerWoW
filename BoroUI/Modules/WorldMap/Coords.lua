@@ -107,6 +107,7 @@ local function openMapShows()
     local theirs = type(mod) == "table" and type(mod.CoordsBar) == "function" and mod.CoordsBar()
     return type(theirs) == "table" and theirs:IsShown() == true
 end
+P.OpenMapShows = openMapShows
 
 -- Schedules the tick only while the map is open and the line is wanted.
 local function update()

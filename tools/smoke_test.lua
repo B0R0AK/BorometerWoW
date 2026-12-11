@@ -16698,6 +16698,8 @@ test("map coordinates: off while OpenMap shows its own in the same place", funct
         MX.Refresh()
         local bar = MX.Coords.Bar(fx.canvas)
         assert(not (bar and bar.shown) and not MX.Coords.Running(), "BoroUI's line stays off")
+        local add = ns.MapNotes.Adder(fx.canvas)
+        assert(add and add.shown and add.points[1][1] == "BOTTOMLEFT", "the note button moves out of their way")
         theirs:Hide()   -- switched off in OpenMap
         MX.Refresh()
         bar = MX.Coords.Bar(fx.canvas)

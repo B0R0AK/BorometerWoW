@@ -248,6 +248,9 @@ function N.Refresh()
     add:ClearAllPoints()
     if bar and bar:IsShown() then
         add:SetPoint("LEFT", bar, "RIGHT", 6, 0)
+    elseif M.Coords.OpenMapShows() then
+        -- OpenMap's coordinates fill the middle and right of the lower edge.
+        add:SetPoint("BOTTOMLEFT", o.clip, "BOTTOMLEFT", 6, 6)
     else
         add:SetPoint("BOTTOM", o.clip, "BOTTOM", 0, 6)
     end
