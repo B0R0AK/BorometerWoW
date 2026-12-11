@@ -155,6 +155,11 @@ local function isMember(frame)
     local known = memberCache[frame]
     if known ~= nil then return known end
     local ok = false
+    -- A forbidden frame (a nameplate's unit frame: addons may not touch it) only answers IsForbidden.
+    if type(frame.IsForbidden) == "function" and frame:IsForbidden() then
+        memberCache[frame] = false
+        return false
+    end
     local name = type(frame.GetName) == "function" and frame:GetName()
     if type(name) == "string" then
         for _, p in ipairs(MEMBER) do if name:find(p) then ok = true break end end

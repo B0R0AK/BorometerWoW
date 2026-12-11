@@ -3292,6 +3292,13 @@ test("own unit frames: frames take the dispel colour through a frame-sized aura 
     function plate:GetName() return "NamePlate1UnitFrame" end
     CompactUnitFrame_SetUnit(plate, "nameplate1")
     assert(not DG._compact[plate], "nameplates left alone")
+    -- A forbidden unit frame (nameplates in the open world) is not asked for its name.
+    local forbidden = CreateFrame("Button")
+    function forbidden:IsForbidden() return true end
+    function forbidden:GetName() error("forbidden object") end
+    CompactUnitFrame_SetUnit(forbidden, "nameplate3")
+    CompactUnitFrame_SetUnit(forbidden, "nameplate3")
+    assert(not DG._compact[forbidden], "forbidden frame: no error, nothing attached")
     -- Party always: the own row shows also alone.
     local o = ns.Config:Get("ownframes")
     o.partyAlways = true

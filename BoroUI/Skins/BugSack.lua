@@ -8,7 +8,7 @@ local C = Theme.color
 local isWidget = Skin.IsWidget
 
 -- Layout: title "BugSack" left in the band, beside it the session line (BugSack's own text), the
--- count as a gold number at the right. Below: the error text in a well, then a quiet footer with
+-- count as a gold number at the right (newer BugSack: then the search box and the send button). Below: the error text in a well, then a quiet footer with
 -- short buttons (back left, forward right, the action in the middle).
 local GAP, HEIGHT, NAV_W, MID_W, EDGE = 8, 26, 120, 170, 12
 
@@ -31,7 +31,7 @@ local function heads(window, left)
     local function shift(obj)
         for i = 1, obj:GetNumPoints() do
             local point, rel, relPoint, x, y = obj:GetPoint(i)
-            if rel == box and x == 40 and (point == "TOPLEFT" or point == "BOTTOMLEFT") then
+            if rel == box and x == 40 and (point == "TOPLEFT" or point == "BOTTOMLEFT" or point == "LEFT") then
                 obj:SetPoint(point, rel, relPoint, left, y)
             end
         end
@@ -42,6 +42,8 @@ local function heads(window, left)
             Skin.ButtonFonts(child, "label", "dim", "inkHi", "dim")
             shift(child)
         elseif isWidget(child) and child:IsObjectType("EditBox") then
+            -- The search box brings its own three-part picture.
+            for _, key in ipairs({ "Left", "Middle", "Right" }) do Skin.Hide(child[key]) end
             Theme:Plate(child, { fill = C.well, ring = C.hair, inset = 1 })
         end
     end
@@ -70,7 +72,10 @@ local function buttons(window)
     prev:ClearAllPoints()
     prev:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", EDGE, EDGE)
     for _, b in ipairs({ prev, nxt }) do b:SetSize(NAV_W, HEIGHT) end
-    for _, b in ipairs({ BugSackSendButton, BugSackWipeButton }) do
+    -- Newer BugSack: the middle button highlights the text, and "send" is a small button beside
+    -- the close button that stays where BugSack puts it.
+    local highlight = rawget(_G, "BugSackHighlightButton")
+    for _, b in ipairs({ highlight or BugSackSendButton, BugSackWipeButton }) do
         if isWidget(b) then
             b:ClearAllPoints()
             b:SetSize(MID_W, HEIGHT)
