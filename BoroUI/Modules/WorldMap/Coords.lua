@@ -100,10 +100,18 @@ local function stop()
     handle, last = nil, nil
 end
 
+-- True while the addon OpenMap shows its own coordinates in the same place; then ours stay off.
+local function openMapShows()
+    local addon = rawget(_G, "OpenMap")
+    local mod = type(addon) == "table" and type(addon.modules) == "table" and addon.modules.worldmap
+    local theirs = type(mod) == "table" and type(mod.CoordsBar) == "function" and mod.CoordsBar()
+    return type(theirs) == "table" and theirs:IsShown() == true
+end
+
 -- Schedules the tick only while the map is open and the line is wanted.
 local function update()
     local map, canvas = M.ShownMap()
-    local on = map ~= nil and cfg().coords
+    local on = map ~= nil and cfg().coords and not openMapShows()
     local o = map and M.Layer(canvas)
     if not on then
         stop()

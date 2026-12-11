@@ -16690,6 +16690,22 @@ test("cooldown settings skin: new pool items, folding and the tab follow Blizzar
 end)
 
 
+test("map coordinates: off while OpenMap shows its own in the same place", function()
+    withWorldMap(function(fx)
+        local MX = ns:GetModule("MapExtras")
+        local theirs = CreateFrame("Frame")
+        OpenMap = { modules = { worldmap = { CoordsBar = function() return theirs end } } }
+        MX.Refresh()
+        local bar = MX.Coords.Bar(fx.canvas)
+        assert(not (bar and bar.shown) and not MX.Coords.Running(), "BoroUI's line stays off")
+        theirs:Hide()   -- switched off in OpenMap
+        MX.Refresh()
+        bar = MX.Coords.Bar(fx.canvas)
+        assert(bar and bar.shown and MX.Coords.Running(), "back when OpenMap's are off")
+        OpenMap = nil
+    end)
+end)
+
 test("map coordinates: player and pointer on BoroUI's overlay, refreshed only while the map is open", function()
     withWorldMap(function(fx)
         local MX = ns:GetModule("MapExtras")
