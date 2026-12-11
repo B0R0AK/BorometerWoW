@@ -201,7 +201,7 @@ function B.General(s, f)
     s.sub("Leben")
     s.row("Lebensfarbe", UI.Choice(f, { { "class", "Klasse" }, { "reaction", "Reaktion" }, { "fixed", "Fest" },
         { "gradient", "Nach Leben" } }, function() return OF.ColorMode() end, os_("colorMode"), apply))
-    s.check("Klassenfarben gedämpft wie im Damage Meter", og("classMuted"), os_("classMuted"), apply)
+    s.check("Helle Farben deaktivieren", og("classMuted"), os_("classMuted"), apply)
     s.row("Feste Farbe", UI.Choice(f, { { "jade", "Jade" }, { "gold", "Gold" }, { "frost", "Frost" }, { "crimson", "Karmin" },
         { "smoke", "Rauch" }, { "dark", "Dunkel" } }, og("fixedColor"), os_("fixedColor"), apply))
     s.row("Balkentextur", UI.Dropdown(f, 220, function() return ns.Look:BarChoices() end, og("barTexture"),
