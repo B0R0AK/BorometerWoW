@@ -10,11 +10,12 @@ local NAMES = {
     "CharacterFrame", "PlayerSpellsFrame", "FriendsFrame", "PVEFrame", "MerchantFrame",
     "MailFrame", "GossipFrame", "QuestFrame", "QuestLogPopupDetailFrame", "TradeFrame",
     "BankFrame", "DressUpFrame", "ItemTextFrame", "TabardFrame", "GuildRegistrarFrame",
-    "PetitionFrame", "TaxiFrame", "LootFrame", "AddonList", "ChatConfigFrame", "HelpFrame",
+    "PetitionFrame", "TaxiFrame", "AddonList", "ChatConfigFrame", "HelpFrame",
     "CommunitiesFrame", "CollectionsJournal", "EncounterJournal", "AchievementFrame",
     "ProfessionsBookFrame", "ProfessionsFrame", "MacroFrame", "AuctionHouseFrame",
     "ClassTrainerFrame", "TimeManagerFrame", "CalendarFrame", "InspectFrame", "GuildBankFrame",
     "ItemSocketingFrame", "PVPUIFrame", "RaidParentFrame",
+    -- Not here: LootFrame. Edit Mode places it and switches moving off.
     -- The world map.
     "WorldMapFrame",
 }
@@ -40,6 +41,8 @@ local function onMouseDown(frame, button)
     if type(frame.IsMaximized) == "function" and frame:IsMaximized() then return end
     local check = MODIFIERS[cfg().modifier]
     if check and not check() then return end
+    -- The game can switch moving off again (Edit Mode windows); StartMoving would raise an error then.
+    if not frame:IsMovable() then return end
     frame:StartMoving()
     hooked[frame].moving = true
 end

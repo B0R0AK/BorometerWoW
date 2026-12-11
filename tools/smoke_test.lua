@@ -650,6 +650,11 @@ test("windows: drag saves, panel layout and OnShow restore, combat guard", funct
     f:ClearAllPoints(); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -80)
     S.fireHooks(f, "OnMouseUp", "LeftButton")
     local pos = ns.Config:Get("windows").pos.CharacterFrame
+    -- The game switched moving off: no StartMoving (it would raise "Frame is not movable").
+    f:SetMovable(false)
+    S.fireHooks(f, "OnMouseDown", "LeftButton")
+    assert(not f.moving, "not moved while moving is off")
+    f:SetMovable(true)
     assert(pos and pos[3] == 40 and pos[4] == -80)
     f:ClearAllPoints(); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)  -- Blizzard's layout
     ShowUIPanel(f)

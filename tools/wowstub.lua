@@ -117,6 +117,8 @@ function widget:CreateMaskTexture() local r = S.newWidget(); r.parent = self; re
 function widget:AddMaskTexture(m) self.masks = self.masks or {}; self.masks[m] = true end
 function widget:RemoveMaskTexture(m) if self.masks then self.masks[m] = nil end end
 function widget:SetColorTexture(r, g, b, a) self.color = { r, g, b, a } end
+function widget:SetMovable(on) self.movable = on end
+function widget:IsMovable() return rawget(self, "movable") == true end
 function widget:StartMoving() self.moving = true end
 function widget:StopMovingOrSizing() self.moving = false end
 function widget:GetEffectiveScale() return self.effScale or 1 end
