@@ -4615,6 +4615,16 @@ test("design: plate builds sliced fill, ring, light edge and shadow", function()
     assert(p.lit.vc[1] == C.litEdge[1] and p.shadow.sub < p.fill.sub)
     local sq = ns.Theme:Plate(owner, { fill = C.comb, ring = C.hair })
     assert(#sq.ring == 4 and not sq.fill.slice, "square plates draw four hairlines")
+    -- Test switch "sharp": pictures four times as large, drawn at a quarter, offsets made up for.
+    local look = ns.Theme.look
+    ns.Theme.look = { alpha = 1, corners = "round", rings = true, sharp = true }
+    local hi = ns.Theme:Plate(owner, { radius = 11, fill = C.comb, ring = C.hairStrong, inset = 2 })
+    assert(hi.fill.texture:find("round11x%.tga$") and hi.fill.slice[1] == 52 and hi.fill.scale == 0.25, "large picture, scaled down")
+    assert(hi.fill.points[1][4] == 8 and hi.fill.points[1][5] == -8, "inset in the texture's smaller units")
+    hi:Box(owner, -1, 3, 1, -3)
+    assert(hi.fill.points[1][4] == -4 and hi.fill.points[2][5] == -12, "Box keeps normal units")
+    assert(sq.k == 1, "square plates are untouched")
+    ns.Theme.look = look
 end)
 
 test("design: type roles, Anton only for numbers and heads, dark ink on gold has no shadow", function()

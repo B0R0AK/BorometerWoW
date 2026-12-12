@@ -120,5 +120,7 @@ function P.Build()
     s.check("Rahmenlinien um Flächen", cfgGet("rings"), cfgSet("rings"), onChange)
     s.check("Metallkörnung auf Fenstern und Karten", cfgGet("grain"), cfgSet("grain"), onChange)
     s.note("Eine feine, gebürstete Körnung über den großen Flächen. Die Vorschau zeigt sie nicht.")
+    s.check("Scharfe Ecken (Test)", cfgGet("sharp"), cfgSet("sharp"), onChange)
+    s.note("Zeichnet die runden Ecken aller Flächen aus viermal größeren Bildern. Wirkt nach /reload. Sehen Ecken damit riesig oder verschoben aus: wieder ausschalten.")
     return Head.Finish(s, f, nil)
 end

@@ -69,9 +69,7 @@ function A.Anchor(M, rim, k)
     for key, frame in pairs({ headCard = M.head, footCard = M.foot }) do
         local p = art[key]
         if p and frame then
-            p.fill:ClearAllPoints()
-            p.fill:SetPoint("TOPLEFT", frame, "TOPLEFT", -rim, rim)
-            p.fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", rim, -rim)
+            p:Box(frame, -rim, rim, rim, -rim)
         end
     end
 end

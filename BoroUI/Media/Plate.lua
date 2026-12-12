@@ -11,10 +11,16 @@ local STRETCHED = Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched 
 -- Tiling metal grain (tools/gen-bars.py) for the look's switch "grain".
 Theme.grain = "Interface\\AddOns\\BoroUI\\Media\\plate-grain.tga"
 
-local function sliced(tex, file, margin)
+-- Sharp corners (look.sharp, a test): the same shapes drawn SHARP times larger and the texture
+-- scaled down by that factor, so one texel is about one screen pixel on a large monitor.
+local SHARP = 4
+local function sliced(tex, file, margin, k)
+    k = k or 1
+    if k > 1 then file = file:gsub("%.tga$", "x.tga") end
     tex:SetTexture(file)
-    tex:SetTextureSliceMargins(margin, margin, margin, margin)
+    tex:SetTextureSliceMargins(margin * k, margin * k, margin * k, margin * k)
     tex:SetTextureSliceMode(STRETCHED)
+    if k > 1 then tex:SetScale(1 / k) end
 end
 
 local function gradient(tex, top, bottom, alpha)
@@ -98,7 +104,9 @@ function Theme:Plate(owner, opts)
     local shape = self.shape[radius]
     -- round = true: a circle instead of a rounded box (not in the square look).
     if opts.round and radius > 0 then shape = self.shape.round end
-    local p = setmetatable({ owner = owner, quiet = quiet, ringOn = true }, Plate)
+    -- Offsets of a scaled texture count in its own, smaller units: k makes up for that.
+    local k = (shape and shape.margin and look and look.sharp) and SHARP or 1
+    local p = setmetatable({ owner = owner, quiet = quiet, ringOn = true, k = k }, Plate)
 
     if opts.shadow then
         local s = owner:CreateTexture(nil, layer, nil, SUB.shadow + base)
@@ -118,10 +126,10 @@ function Theme:Plate(owner, opts)
 
     local fill = owner:CreateTexture(nil, layer, nil, SUB.fill + base)
     if not shape then fill:SetTexture(self.bar)
-    elseif shape.margin then sliced(fill, shape.fill, shape.margin)
+    elseif shape.margin then sliced(fill, shape.fill, shape.margin, k)
     else fill:SetTexture(shape.fill) end
-    fill:SetPoint("TOPLEFT", anchor, "TOPLEFT", inset, -inset)
-    fill:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -inset, inset)
+    fill:SetPoint("TOPLEFT", anchor, "TOPLEFT", inset * k, -inset * k)
+    fill:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -inset * k, inset * k)
     p.fill = fill
     -- Grain (Media/Look.lua, off by default): on windows and cards only. It shares the ring's
     -- sublevel and stays inside the rounded corners, so the two never overlap.
@@ -140,7 +148,7 @@ function Theme:Plate(owner, opts)
     if ringOpt ~= false then
         if shape then
             local ring = owner:CreateTexture(nil, layer, nil, SUB.ring + base)
-            if shape.margin then sliced(ring, shape.ring, shape.margin) else ring:SetTexture(shape.ring) end
+            if shape.margin then sliced(ring, shape.ring, shape.margin, k) else ring:SetTexture(shape.ring) end
             ring:SetAllPoints(fill)
             p.ring = { ring }
         else
@@ -199,6 +207,14 @@ function Plate:SetFill(fill, alpha)
         c.r, c.g, c.b, c.a = fill[1], fill[2], fill[3], a
         tex:SetGradient("VERTICAL", c, c)
     end
+end
+
+-- Puts the fill between two corners (ring and light edge follow it). Offsets in normal units.
+function Plate:Box(region, l, t, r, b, region2)
+    local k, fill = self.k or 1, self.fill
+    fill:ClearAllPoints()
+    fill:SetPoint("TOPLEFT", region, "TOPLEFT", (l or 0) * k, (t or 0) * k)
+    fill:SetPoint("BOTTOMRIGHT", region2 or region, "BOTTOMRIGHT", (r or 0) * k, (b or 0) * k)
 end
 
 local NEUTRAL

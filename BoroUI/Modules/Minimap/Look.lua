@@ -104,9 +104,7 @@ end
 -- Re-anchors a plate (its ring and light edge hang on the fill).
 local function fit(plate, region, l, t, r, b)
     if not plate then return end
-    plate.fill:ClearAllPoints()
-    plate.fill:SetPoint("TOPLEFT", region, "TOPLEFT", l or 0, t or 0)
-    plate.fill:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", r or 0, b or 0)
+    plate:Box(region, l, t, r, b)
 end
 
 -- One plate per radius, built when first wanted.

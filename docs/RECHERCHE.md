@@ -231,6 +231,7 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 |---|---|---|
 | D1 | Laden Anton und Boro Sans (`SetFont` mit TTF aus dem Addon-Ordner)? Umlaute, „·“, „…“, „✓“ sichtbar? Kyrillische oder asiatische Namen fallen auf leere Kästchen: dann für Spielernamen auf `STANDARD_TEXT_FONT` zurückfallen | Theme |
 | D2 | Nine-Slice (`SetTextureSliceMargins`) mit den 32-px-TGAs: Ecken scharf bei UI-Skala 0,53 bis 1,15, keine Säume? | Plate |
+| D2a | Testschalter „Scharfe Ecken“ (look.sharp): Skaliert `Texture:SetScale(0.25)` die Ränder von `SetTextureSliceMargins` mit (Ecken gleich groß wie ohne Schalter, nur schärfer)? Sitzen Flächen, Ring und Lichtkante an derselben Stelle? | Plate |
 | D3 | `SetGradient` auf geslicten Texturen: Verlauf über die ganze Fläche oder je Kachel? | Plate |
 | D4 | Schlagschatten (`shadow.tga`) unter Fenstern sichtbar, aber nicht über Nachbarfenstern | Plate |
 | D5 | Kontrast der kühlen Haarlinien (`hairStrong`) über hellen Zonen (Schnee, Wüste) | alle |

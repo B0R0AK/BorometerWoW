@@ -246,9 +246,7 @@ local function decorate(key, p)
         -- Top edge set in applyFrame: it holds the name row only while the name shows.
         function d.fitPlate(withName)
             local top = (key ~= "tot" and withName) and 18 or 4
-            plate.fill:ClearAllPoints()
-            plate.fill:SetPoint("TOPLEFT", p.healthBox, "TOPLEFT", -4, top)
-            plate.fill:SetPoint("BOTTOMRIGHT", bottom, "BOTTOMRIGHT", 4, -4)
+            plate:Box(p.healthBox, -4, top, 4, -4, bottom)
         end
         d.plate = plate
     end

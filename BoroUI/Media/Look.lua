@@ -15,6 +15,7 @@ ns.Config:Register("look", {
     corners = "round",      -- round | soft | square
     rings = true,           -- hairline rings around surfaces
     grain = false,          -- fine metal grain on the large surfaces
+    sharp = false,          -- test: corners from pictures four times as large, drawn scaled down
     outline = "role",       -- text outline: role (Borometer's design) | a key of Look.OUTLINE_LIST
     outlineBlizzard = false, -- the same outline on Blizzard's standard fonts
     damageFont = false,     -- the damage numbers over enemies in the font for numbers
@@ -362,6 +363,7 @@ function Look:Apply()
         corners = o.corners or "round",
         rings = o.rings ~= false,
         grain = o.grain == true,
+        sharp = o.sharp == true,
     }
     -- What is in use now: the settings page compares with it ("waits for /reload").
     Look.inUse = {}

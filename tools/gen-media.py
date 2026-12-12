@@ -103,6 +103,13 @@ for radius in (5, 6, 9, 11):
     write_shape(f"round{radius}.tga", 0.5 - d)                        # filled, 1px AA edge
     write_shape(f"ring{radius}.tga", np.clip(0.5 - d, 0, 1) * np.clip(d + 1.5, 0, 1))  # 1px ring
 
+# The same shapes four times as large for the look's test switch "sharp" (Media/Plate.lua draws
+# them scaled down by four): radius, ring width and slice margin all times four.
+for radius in (5, 6, 9, 11):
+    d = rounded_sdf(128, radius * 4)
+    write_shape(f"round{radius}x.tga", 0.5 - d)
+    write_shape(f"ring{radius}x.tga", np.clip(0.5 - d, 0, 1) * np.clip(d + 4.5, 0, 1))
+
 # Soft drop shadow (DESIGN.md --cast: 0 8px 24px -12px): a blurred rounded block, 64x64, margin 24.
 # The block (full strength 0.9) lies 8 texels inside the texture, corner radius 14, as before. From
 # its outline the shadow falls off as a raised cosine and is exactly 0 from REACH on, so the outer
