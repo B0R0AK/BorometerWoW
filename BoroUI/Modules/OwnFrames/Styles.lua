@@ -35,12 +35,54 @@ function Art.PlaceRing(t, portrait, d)
 end
 
 -- Round ------------------------------------------------------------------------------------------
-local function slice(t, m)
-    if not t then return end
-    if t.SetTextureSliceMargins then t:SetTextureSliceMargins(m, m, m, m) end
-    if m > 0 and t.SetTextureSliceMode then
-        t:SetTextureSliceMode(Enum and Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched or 0)
+-- Pill ends (tools/gen-media.py): a half disc per side, as a mask (a picture whose alpha cuts
+-- another texture) scaled to the bar's height, and the matching outline.
+Art.CAP = { MEDIA .. "uf-cap-left.tga", MEDIA .. "uf-cap-right.tga" }
+Art.ARC = { MEDIA .. "uf-arc-left.tga", MEDIA .. "uf-arc-right.tga" }
+local SIDE = { "LEFT", "RIGHT" }
+
+-- Masks and outline of one bar, built once.
+local function pill(b)
+    local e = { masks = {}, lines = {} }
+    for i, side in ipairs(SIDE) do
+        local m = b:CreateMaskTexture()
+        m:SetTexture(Art.CAP[i], "CLAMP", "CLAMP")  -- the solid half runs on over the rest of the bar
+        m:SetPoint(side, b, side, 0, 0)
+        e.masks[i] = m
+        local arc = Art.Texture(b, Art.ARC[i], "OVERLAY", 6)
+        arc:SetPoint(side, b, side, 0, 0)
+        e.lines[i] = arc
     end
+    for i, edge in ipairs({ "TOP", "BOTTOM" }) do
+        local t = Art.Texture(b, Theme.bar, "OVERLAY", 6)
+        t:SetPoint(edge, b, edge, 0, 0)
+        e.lines[2 + i] = t
+    end
+    return e
+end
+
+-- Sizes the ends to the bar's height: half circles at any size.
+local function fitPill(b, e)
+    local w, h = b:GetWidth(), b:GetHeight()
+    if not (plain(w) and plain(h) and h > 0) then return end
+    local side = math.min(h, w)
+    for i = 1, 2 do
+        e.masks[i]:SetSize(side, h)
+        e.lines[i]:SetSize(side, h)
+    end
+    for i = 3, 4 do e.lines[i]:SetSize(math.max(0.01, w - side), h / 16) end
+end
+
+-- Cuts fill and lane (and the shield bar over health) to the pill, or lets them go.
+local function maskBar(f, b, e, on)
+    local list = { b:GetStatusBarTexture(), b.lane }
+    if b == f.health and f.absorb then list[#list + 1] = f.absorb:GetStatusBarTexture() end
+    for _, t in ipairs(list) do
+        for _, m in ipairs(e.masks) do
+            if on then t:AddMaskTexture(m) else t:RemoveMaskTexture(m) end
+        end
+    end
+    for _, t in ipairs(e.lines) do t:SetShown(on) end
 end
 
 local function roundBars(f)
@@ -52,7 +94,6 @@ end
 local function applyRound(f, g, on)
     local r = f.roundParts
     if on then
-        local shape = Theme.shape[5]
         if not r then
             r = {}
             r.mask = f:CreateMaskTexture()
@@ -67,31 +108,24 @@ local function applyRound(f, g, on)
         r.rim:SetShown(true)
         if not r.on then f.portrait:AddMaskTexture(r.mask) end
         f.portrait:SetTexCoord(0, 1, 0, 1)
-        -- Fill and lane with round ends; the lane keeps its colour setting.
+        -- Fill and lane cut to a pill; the lane keeps its colour setting.
         local laneC = OF.LaneColor(f.key)
+        local ec = C.ctlEdge
+        r.edges = r.edges or {}
         for _, b in ipairs(roundBars(f)) do
-            b:SetStatusBarTexture(shape.fill)
-            slice(b:GetStatusBarTexture(), shape.margin)
-            local lane = b.lane
-            if lane then
-                lane:SetTexture(shape.fill)
-                lane:SetVertexColor(laneC[1], laneC[2], laneC[3], 1)
-                slice(lane, shape.margin)
+            b:SetStatusBarTexture(Theme.bar)
+            if b.lane then
+                b.lane:SetTexture(Theme.bar)
+                b.lane:SetVertexColor(laneC[1], laneC[2], laneC[3], 1)
             end
-            -- A fine rounded edge around each bar.
-            r.edges = r.edges or {}
             local e = r.edges[b]
             if not e then
-                e = b:CreateTexture(nil, "OVERLAY", nil, 6)
-                e:SetTexture(shape.ring)
-                slice(e, shape.margin)
-                e:SetPoint("TOPLEFT", b, "TOPLEFT", -1, 1)
-                e:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 1, -1)
+                e = pill(b)
                 r.edges[b] = e
             end
-            local ec = C.ctlEdge
-            e:SetVertexColor(ec[1], ec[2], ec[3], ec[4] or 1)
-            e:Show()
+            fitPill(b, e)
+            maskBar(f, b, e, true)
+            for _, t in ipairs(e.lines) do t:SetVertexColor(ec[1], ec[2], ec[3], ec[4] or 1) end
         end
         r.on = true
     elseif r and r.on then
@@ -99,9 +133,7 @@ local function applyRound(f, g, on)
         f.portrait:RemoveMaskTexture(r.mask)
         f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
         for _, b in ipairs(roundBars(f)) do
-            slice(b:GetStatusBarTexture(), 0)
-            slice(b.lane, 0)
-            if r.edges and r.edges[b] then r.edges[b]:Hide() end
+            if r.edges and r.edges[b] then maskBar(f, b, r.edges[b], false) end
         end
         r.on = false
     end
@@ -171,7 +203,9 @@ function OF.RoundThreat(f, c)
     local rim = c or C.ctlEdgeHi
     r.rim:SetVertexColor(rim[1], rim[2], rim[3], 1)
     local ec = c or C.ctlEdge
-    for _, e in pairs(r.edges or {}) do e:SetVertexColor(ec[1], ec[2], ec[3], c and 1 or (ec[4] or 1)) end
+    for _, e in pairs(r.edges or {}) do
+        for _, t in ipairs(e.lines) do t:SetVertexColor(ec[1], ec[2], ec[3], c and 1 or (ec[4] or 1)) end
+    end
     return true
 end
 

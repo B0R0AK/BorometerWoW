@@ -140,3 +140,19 @@ for name, keep in (("mask43.tga", 0.75), ("mask169.tga", 0.5625), ("mask21.tga",
     a = np.clip(half - np.abs(yy2 - S2 / 2) + 0.5, 0, 1)
     write_shape(name, a)
 print("wrote mask43.tga, mask169.tga, mask21.tga, mask219.tga")
+
+# Pill ends for the round unit-frame bars (Modules/OwnFrames/Styles.lua): a half disc on one side,
+# solid on the other, 128x128. Used as masks, each scaled to the bar's height, so the ends are true
+# half circles at any size. The arcs are the matching outline, 1/16 of the height thick.
+CAP = 128
+yy, xx = np.mgrid[0:CAP, 0:CAP] + 0.5
+dist = np.hypot(xx - CAP / 2, yy - CAP / 2)
+disc = np.clip(CAP / 2 - dist + 0.5, 0, 1)
+line = CAP / 16
+arc = disc * np.clip(dist - (CAP / 2 - line) + 0.5, 0, 1)
+left = xx < CAP / 2
+write_shape("uf-cap-left.tga", np.where(left, disc, 1.0))
+write_shape("uf-cap-right.tga", np.where(left, 1.0, disc))
+write_shape("uf-arc-left.tga", np.where(left, arc, 0.0))
+write_shape("uf-arc-right.tga", np.where(left, 0.0, arc))
+print("wrote uf-cap-*.tga, uf-arc-*.tga")

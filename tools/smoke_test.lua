@@ -9276,7 +9276,6 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     local c = ns.Config:Get("ownframes")
     local style = c.style
     local f, t, boss = BorometerUnit_player, BorometerUnit_target, BorometerUnit_boss1
-    local shape = ns.Theme.shape[5]
     -- Round: a circle portrait larger than the bars, a metal ring, round ends on fill and lane.
     c.style = "round"
     OF:Apply()
@@ -9286,8 +9285,14 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     local r = f.roundParts
     assert(r and f.portrait.masks and f.portrait.masks[r.mask], "circle mask on the portrait")
     assert(r.rim.shown and r.rim.texture == OF.RingArt.RING and r.rim.w > g.portraitSize, "smooth metal ring over the portrait's edge")
-    assert(f.health.barTexture == shape.fill and f.health:GetStatusBarTexture().slice[1] == shape.margin, "round fill")
-    assert(f.health.lane.texture == shape.fill and f.health.lane.slice[1] == shape.margin, "round lane")
+    -- Pill: fill and lane are cut by two half-disc masks as high as the bar, with an outline.
+    local pill = r.edges[f.health]
+    local fillTex = f.health:GetStatusBarTexture()
+    assert(#pill.masks == 2 and pill.masks[1].texture == OF.RingArt.CAP[1] and pill.masks[2].texture == OF.RingArt.CAP[2], "two ends")
+    assert(fillTex.masks[pill.masks[1]] and fillTex.masks[pill.masks[2]] and f.health.lane.masks[pill.masks[1]], "fill and lane cut to the pill")
+    assert(pill.masks[1].h == f.health:GetHeight() and pill.masks[1].w == f.health:GetHeight(), "ends as wide as the bar is high")
+    assert(f.absorb:GetStatusBarTexture().masks[pill.masks[2]], "shield cut too")
+    assert(pill.lines[1].shown and pill.lines[1].texture == OF.RingArt.ARC[1], "outline")
     assert(f.plate.fill.shown == false and f.spark.shown == false, "no plate, no straight light edge")
     -- Threat: the ring and the bar edges take the colour, no square box (tested 02.12.2026).
     S.threat = 3
@@ -9327,7 +9332,7 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     assert(z.powerMask.atlas == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana-Mask", "mana mask atlas")
     assert(f.portrait.masks[z.portraitMask] and z.portraitMask.atlas == "UI-HUD-UnitFrame-Player-Portrait-Mask", "portrait mask")
     assert(not f.portrait.masks[r.mask] and not r.rim.shown, "round dressing undone")
-    assert(f.health:GetStatusBarTexture().slice[1] == 0, "round slices undone")
+    assert(not f.health:GetStatusBarTexture().masks[r.edges[f.health].masks[1]] and not r.edges[f.health].lines[1].shown, "pill undone")
     assert(f.health.barTexture == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Status", "white status fill, tinted")
     assert(f.name.fontObject == GameFontNormalSmall, "Blizzard's font")
     -- Power: a secret type keeps mana; a plain one takes Blizzard's atlas for it.
