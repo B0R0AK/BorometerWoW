@@ -162,7 +162,6 @@ function P.Build()
     s.check("Goldener Rand, wenn eine Fähigkeit nutzbar wird", function() return ns.Config:Get("actionbars").readyGlow ~= false end,
         cfgSet("actionbars", "readyGlow"), function() ns.ActionStateSkin.SyncUsable() end)
     s.note("Etwa Rache nach einem Block oder Hinrichten unter 20 %: Der Rand pulsiert im Kampf ein paar Sekunden. Fehlt nur Wut oder Mana, bleibt er aus.")
-    s.section("Gut zu wissen")
     s.note("Gedrückt zeigt einen goldenen Schein, aktiv (Haltung an, automatischer Angriff) einen goldenen Rand. "
         .. "Die Tönung bei fehlendem Mana, Abklingzeit und Ladungen bleiben Blizzards. Ausgeblendete leere Plätze erscheinen, solange ein Zauber am Zeiger hängt. "
         .. "Ob leere Knöpfe überhaupt da sind, stellt Blizzards Edit Mode ein („Immer Knöpfe zeigen“).")
@@ -195,7 +194,6 @@ function P.Build()
     s.custom(UI.ChoiceTiles(f, s.inner, 4, BARS, function() return P.bar end, function(v) P.bar = v end,
         function() s.refresh() end), 120)
     barRows(s, f, function() return P.bar end, 12)
-    s.section("Gut zu wissen")
     s.note("Leiste 1 ist die Hauptleiste mit Seitenwechsel (Gestalten, Fahrzeuge). Leisten 2–8 erscheinen nur, "
         .. "wenn sie in Blizzards Edit Mode eingeschaltet sind. Anordnen geht außerhalb des Kampfes. Für Leisten, "
         .. "die BoroUI nicht anordnet, gelten Größe, Abstand und Sichtbarkeit aus dem Edit Mode.")
@@ -204,9 +202,10 @@ function P.Build()
     s.area("special", "Sonderleisten")
     s.section("Haltungsleiste", "Gestalten, Haltungen und Auren; Blizzard zeigt so viele Knöpfe, wie die Klasse hat")
     barRows(s, f, 9, 10)
-    s.section("Begleiter- und Besitzleiste", "Im selben Bild wie die Knöpfe der Leisten")
+    s.section("Weitere Leisten und Knöpfe", "Im selben Bild wie die Knöpfe der Leisten")
+    s.sub("Begleiter- und Besitzleiste")
     s.note("Platz, Größe und Abstand dieser beiden Leisten stellt Blizzards Edit Mode ein.")
-    s.section("Extra-Aktionsknopf und Zonenfähigkeit", "Der große Knopf mancher Kämpfe und Gebiete (nur Retail)")
+    s.sub("Extra-Aktionsknopf und Zonenfähigkeit")
     s.check("Rahmenkunst um den Knopf zeigen", cfgGet("actionbars", "extraArt"), cfgSet("actionbars", "extraArt"), look)
 
     -- Mikromenü.

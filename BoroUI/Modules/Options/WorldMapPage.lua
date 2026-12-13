@@ -217,10 +217,9 @@ function P.Build()
     s.action("Zu „Blizzard-Fenster“", 200, "Dort steht der Schalter des Skins „Weltkarte“ und das Aussehen aller Fenster",
         function() ns.Settings:Open("windows") end)
 
-    s.section("Gut zu wissen")
     s.note("Mit Leatrix Maps liest BoroUI dessen Schalter: was Leatrix schon zeigt (Eingänge, Übergänge), zeichnet "
         .. "BoroUI nicht noch einmal. Gelernte Punkte stammen aus dem, was Leatrix Maps auf deinem Rechner anzeigt, "
         .. "und liegen nur in deinen gespeicherten Daten. Mit Leatrix Plus zeichnet BoroUI keine Eingänge und Übergänge.")
-    s.note("Das Fenster der Karte verschieben: Seite „Werkzeuge“, Karte „Blizzard-Fenster ziehen“.")
+    s.note("Das Fenster der Karte verschieben: Seite „Verschieben“, Karte „Blizzard-Fenster ziehen“.")
     return Head.Finish(s, f, P.area)
 end

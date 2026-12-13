@@ -121,7 +121,6 @@ function P.Build()
         function() return GetCVar("autoQuestWatch") == "1" end,
         function(v) SetCVar("autoQuestWatch", v and "1" or "0") end)
     s.check("Fertige Quests aus dem Tracker nehmen", g("autoUntrackDone"), st("autoUntrackDone"), apply)
-    s.section("Bedienung")
     s.note("Klick öffnet die Quest, Umschalt+Klick lässt den Pfeil ihr folgen (bei offener Chat-Eingabe: "
         .. "Quest-Link in den Chat), Rechtsklick öffnet ein Menü, Klick auf die Stufe klappt die Quest ein.")
 

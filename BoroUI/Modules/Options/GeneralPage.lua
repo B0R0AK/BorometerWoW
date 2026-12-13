@@ -104,8 +104,9 @@ function P.Sections(s, f)
     P.now = now  -- tests
     ns.ModulesPage.Switch(s, "UIScale", "BoroUI darf die Skalierung setzen")
 
-    s.section("Größe der BoroUI-Fenster", "Minimap und Addon-Tasche, Damage Meter, Einheitenfenster, Buffs und Leisten: auf ihren Seiten oder im Edit Mode")
+    s.sub("Größe der BoroUI-Fenster")
     local function sizes() if ns.UIScale then ns.UIScale:ApplyElements() end end
     s.row("Einstellungsfenster", UI.Stepper(f, cfgGet("elementScale", "settings"), cfgSet("elementScale", "settings"),
         0.5, 2, 0.05, pct, sizes))
+    s.note("Minimap und Addon-Tasche, Damage Meter, Einheitenfenster, Buffs und Leisten: auf ihren Seiten oder im Edit Mode")
 end

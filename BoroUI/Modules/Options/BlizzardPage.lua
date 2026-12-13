@@ -158,19 +158,22 @@ function P.GroupTab(s)
     s.action("Knopf verschieben", 190, "Öffnet den Verschiebemodus mit dem Knopf ausgewählt", function() P.MoveOne("RaidControl") end)
 end
 
--- Sections for Blizzard's own buff and debuff symbols, page "Buffs und Debuffs".
+-- Card for Blizzard's own buff and debuff symbols, page "Buffs und Debuffs".
 function P.Buffs(s, f)
     local own = "BoroUIs eigene Buff-Fenster sind an; Blizzards Symbole ruhen. Platz und Größe stehen bei den eigenen Fenstern."
-    s.section("Blizzards Buffs", "Blizzards Buff-Symbole oben rechts, wenn BoroUIs eigene Fenster aus sind")
-    P.HolderRows(s, f, "buffs", { hold = "Buffs von BoroUI platzieren", move = "Buffs verschieben", replaced = own })
-    s.section("Blizzards Debuffs", "Blizzards Debuff-Symbole unter den Buffs")
-    P.HolderRows(s, f, "debuffs", { hold = "Debuffs von BoroUI platzieren", move = "Debuffs verschieben", replaced = own })
+    s.section("Blizzards Buffs und Debuffs", "Blizzards Symbole oben rechts, wenn BoroUIs eigene Fenster aus sind")
+    local spec = specOf("buffs")
+    if spec and spec.skipIf and spec.skipIf() then return s.note(own) end
+    s.sub("Buffs")
+    P.HolderRows(s, f, "buffs", {})
+    s.sub("Debuffs")
+    P.HolderRows(s, f, "debuffs", {})
 end
 
--- Section "Platz" of the page "Chat".
+-- Lines "Platz" in the last card of the chat's look.
 function P.Chat(s, f)
-    s.section("Platz", "Das Hauptfenster des Chats mit seinen angedockten Reitern")
-    P.HolderRows(s, f, "chat", { hold = "Chat von BoroUI platzieren", move = "Chat verschieben",
+    s.sub("Platz")
+    P.HolderRows(s, f, "chat", {
         replaced = "Chattynator ist geladen und zeichnet den Chat selbst; BoroUI platziert ihn nicht." })
 end
 

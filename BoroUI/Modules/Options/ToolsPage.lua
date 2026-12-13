@@ -119,7 +119,7 @@ local function moveCards(s, f)
     s.row("Rastergröße", UI.Stepper(f, function() return mo().gridSize or 16 end, function(v) mo().gridSize = v end,
         4, 64, 4, function(v) return ("%d\194\160px"):format(v) end, function() ns.Mover.UpdateGrid() end))
 
-    s.section("BoroUIs Rahmen", "Im Verschiebemodus oder im Edit Mode ziehen; ein Klick öffnet die Einstellungen daneben")
+    s.sub("BoroUIs Rahmen")
     P.resetPlaces = guarded(s, "Alle Plätze zurücksetzen", 200, "Jeder BoroUI-Rahmen geht an seinen Platz aus der Vorgabe",
         "Wirklich zurücksetzen?", "Noch einmal klicken: die Plätze aller BoroUI-Rahmen gehen verloren (im Profil bzw. Layout, das gerade gilt).",
         function() ns.Mover:ResetAll() end)

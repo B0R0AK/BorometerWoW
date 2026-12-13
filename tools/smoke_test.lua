@@ -3809,7 +3809,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     assert(f.area == "party" and hit.obj.shown, "search opened the group area")
     hit = nil
     f = uf
-    for _, e in ipairs(St:Search("show pet frame")) do if e.key == "ownframes" then hit = e end end
+    for _, e in ipairs(St:Search("show pet frame (takes")) do if e.key == "ownframes" then hit = e end end
     St:GoTo(hit)
     assert(f.area == "pet", "pet area")
     -- The same label in two areas: one hit each.
@@ -4073,7 +4073,7 @@ test("Weltkarte: the module's switch, a tile that opens the map, areas on the ma
     f.SetArea("look")
     local seen = {}
     for _, sec in ipairs(f.sections) do if sec.visible and sec.head then seen[sec.head.text] = true end end
-    for _, t in ipairs({ "Look of signs and symbols", "Size and transparency", "The map's window", "Good to know" }) do
+    for _, t in ipairs({ "Look of signs and symbols", "Size and transparency", "The map's window" }) do
         assert(seen[t], "look holds " .. t)
     end
     f.SetArea("map")
@@ -4103,7 +4103,7 @@ end)
 
 test("Quest-Tracker: head with switch and tiles, areas for look, quests, behaviour and Blizzard's tracker", function()
     local St, P = ns.Settings, ns.QuestTrackerPage
-    local f = pageCheck("questtracker", P, "quests", { "Per quest", "Selection and order", "Controls" })
+    local f = pageCheck("questtracker", P, "quests", { "Per quest", "Selection and order" })
     assert(not f.tiles.move.hot and not f.tiles.unfold.hot, "no hot tile")
     insideCards(f, "questtracker")
     -- "Alle Quests aufklappen" opens the folded quests and the tracker.
@@ -8726,14 +8726,14 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     on("Färbung durch Debuffs", "ownframes")
     -- The tools page: cards of an area stacked 12 apart, the first open, the others just their head.
     local open = ns.Config:Get("settingsopen").open
-    for _, k in ipairs({ "move/Verschiebemodus", "move/BoroUIs Rahmen", "move/Blizzards Edit Mode",
+    for _, k in ipairs({ "move/Verschiebemodus", "move/Blizzards Edit Mode",
         "move/Blizzard-Fenster ziehen" }) do open[k] = nil end
     St:Open("tools", "move")
     local f = St.Page("move")
     assert(f:IsShown() and not f.chips, "the old area opens the page Verschieben; one area, no chips")
     local secs = {}
     for _, sec in ipairs(f.sections) do if sec.area == "move" and sec.card then secs[#secs + 1] = sec end end
-    assert(#secs == 5, "five cards on Verschieben")
+    assert(#secs == 4, "four cards on Verschieben")
     local a, b = secs[1], secs[2]
     assert(a.open and a.card.h > a.headH and a.card.line.shown, "first card open, taller than its head")
     assert(not b.open and b.card.h == b.headH and not b.card.line.shown, "closed card is its head")
@@ -8743,7 +8743,7 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     assert(b.open and b.card.h > b.headH and f.h > h0, "unfolds, the page grows")
     b.btn.scripts.OnClick()
     assert(not b.open and f.h == h0, "folds again")
-    open["move/BoroUIs Rahmen"] = nil
+    open["move/Blizzards Teile"] = nil
     BorometerSettings:Hide()
 end)
 
@@ -12584,7 +12584,7 @@ test("Allgemein: cards by the thing set, reload only after a change of language,
     local f = St.Page("general")
     assert(f == St.Page("look") and f.area == "general" and f.chips, "language and scale are an area of the page Aussehen")
     local heads = shownHeads(f)
-    for _, t in ipairs({ "Sprache", "Skalierung der Oberfläche", "Größe der BoroUI-Fenster" }) do
+    for _, t in ipairs({ "Sprache", "Skalierung der Oberfläche" }) do
         assert(heads[L(t)], "card " .. t)
     end
     insideCards(f, "general")

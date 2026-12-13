@@ -59,12 +59,11 @@ end
 
 function P.Items(s)
     s.area("items", "Gegenstände", { free = true })
-    s.section("Vergleich", "Blizzards Vergleich mit dem, was du trägst")
+    s.section("Vergleich und Besitz", "Blizzards Vergleich mit dem, was du trägst, und wie viel du von einem Gegenstand hast")
     s.check("Gegenstände immer vergleichen (ohne Umschalt)", function() return ns.TipsItem.GetCompare() end,
         function(v) ns.TipsItem.SetCompare(v) end)
     s.note("Das ist Blizzards eigene Einstellung (alwaysCompareItems), sie gilt für alle Charaktere. Im Kampf "
         .. "geändert, wirkt sie nach dem Kampf.")
-    s.section("Besitz", "Wie viel du von einem Gegenstand hast")
     s.check("Anzahl in Taschen und Bank zeigen", infoGet("itemCount"), infoSet("itemCount"), tips)
     s.note("Eine Zeile „Im Besitz: 12 (Bank 30)“: Taschen und Angelegtes, dahinter Bank mit Reagenzienbank und die "
         .. "Kriegsmeuten-Bank, soweit das Spiel sie kennt.")
@@ -72,10 +71,9 @@ end
 
 function P.Auras(s)
     s.area("auras", "Auren und IDs", { free = true })
-    s.section("Auren", "Buffs und Debuffs unter der Maus")
+    s.section("Quelle und IDs", "Buffs und Debuffs unter der Maus; IDs für die Filter von Zeitleisten, Färbung und Auren")
     s.check("Quelle einer Aura zeigen („Von: Name“)", infoGet("auraSource"), infoSet("auraSource"), tips)
     s.note("Nur außerhalb von Kampf und Sperren: dort sind Auren für Addons geheim, die Zeile fehlt dann.")
-    s.section("IDs", "Für die Filter von Zeitleisten, Färbung und Auren")
     s.check("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)", function() return ns.Config:Get("spellids").tooltips end,
         function(v) ns.Config:Get("spellids").tooltips = v end)
     s.note("Eine leise Zeile unter dem Tooltip. „/boro auras“ listet Buffs und Debuffs auf dir mit ihrer ID "

@@ -172,7 +172,6 @@ function P.Build()
     -- Look of the debuff type.
     s.row("Debuff-Typ als", UI.Choice(f, ns.DispelLook.STYLES, cfgGet("dispellook", "style"), cfgSet("dispellook", "style"),
         function() ns.DispelLook.RefreshAll() s.refresh() end))
-    s.section("Gut zu wissen")
     s.note("Rechtsklick auf einen Buff bricht ihn ab. Waffenverzauberungen stehen bei den Buffs. Änderungen am Aussehen "
         .. "wirken außerhalb des Kampfes. Ohne eigene Fenster gelten Rahmen, Zeit und Zuschnitt für Blizzards Symbole, "
         .. "Größe und Reihen dann im Edit Mode.")

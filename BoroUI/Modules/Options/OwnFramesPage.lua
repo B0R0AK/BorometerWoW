@@ -156,8 +156,7 @@ function P.Build()
     -- Begleiter.
     s.area("pet", "Begleiter")
     lead(s, "pet", "Texte, Symbole und Auren des Begleiterfensters frei anordnen")
-    s.section("Begleiterfenster", "Ein- und Ausschalten wirkt nach /reload")
-    s.check("Begleiterfenster zeigen", og("pet"), os_("pet"))
+    s.check("Begleiterfenster zeigen (wirkt nach /reload)", og("pet"), os_("pet"))
     B.FrameBlock(s, f, "pet")
     B.BuffTint(s, f, "pet")
 
