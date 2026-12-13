@@ -49,6 +49,8 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
         local e = entry(true)
         e.max = v * value(e, kind, "perRow")
     end, 1, 10, 1, tostring, apply))
+    -- The count on its own: the last row may stay partly empty.
+    s.row("Höchstens", UI.Stepper(f, get("max"), set("max"), 1, 200, 1, tostring, apply, { edit = true }))
     s.row("Größe", UI.Stepper(f, get("size"), set("size"), 8, 40, 1, px, apply))
     s.row("Abstand der Symbole", UI.Stepper(f, function() return value(entry(), kind, "spacing") or 2 end, set("spacing"),
         0, 12, 1, px, apply))
@@ -75,6 +77,19 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
     end
     s.check(kind == "buffs" and "Restzeit auf den Buffs" or "Restzeit auf den Debuffs",
         function() return value(entry(), kind, "time") and true or false end, set("time"), apply)
+    s.row("Reihenfolge", UI.Choice(f, OF.AURA_SORTS, function() return value(entry(), kind, "sort") or "auto" end,
+        set("sort"), apply))
+    s.check("Reihenfolge umkehren", function() return value(entry(), kind, "reverse") and true or false end,
+        set("reverse"), apply)
+    if kind == "debuffs" then
+        -- Own debuffs first and larger (0 = off).
+        s.row("Eigene größer", UI.Stepper(f, function() return tonumber(value(entry(), kind, "ownSize")) or 0 end,
+            function(v) entry(true).ownSize = v > 0 and v or nil end, 0, 60, 1, OF.AuraOwnText, apply, { edit = true }))
+    end
+    local function isOn(field) return function() return value(entry(), kind, field) ~= false end end
+    s.check("Stapelzahl zeigen", isOn("count"), set("count"), apply)
+    s.check("Abklingwischer zeigen", isOn("swipe"), set("swipe"), apply)
+    s.check("Tooltip auch im Kampf", isOn("tipCombat"), set("tipCombat"), apply)
     -- Follow changes made in the designer.
     OF.OnAuraChanged(f, function() if f:IsVisible() then s.refresh() end end)
 end

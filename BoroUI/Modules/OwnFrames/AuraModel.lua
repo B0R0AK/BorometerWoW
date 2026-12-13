@@ -3,7 +3,7 @@ local _, ns = ...
 -- Model of the aura entries (ownframes.frames[<setting>].elements.debuffs / .buffs).
 -- Pure functions on plain settings: no frames, no aura data.
 --   show, size, spacing, perRow, max, filter, maxDur, grow, growY, side, align, x, y, time,
---   only, without
+--   only, without, sort, reverse, ownSize, count, swipe, tipCombat, cancel
 local OF = ns.OwnFramesModule
 
 OF.AURA_ELEMENTS = {
@@ -18,6 +18,11 @@ OF.AURA_FILTERS = {
         { "external", "Verteidigung von anderen" }, { "important", "Wichtige" }, { "stealable", "Raubbare" },
         { "canapply", "Die ich wirken kann" } },
 }
+-- Order of the icons; "auto" is Blizzard's unit frame order for debuffs, time left for buffs.
+OF.AURA_SORTS = { { "auto", "Standard" }, { "time", "Nach Restzeit" }, { "name", "Nach Name" },
+    { "blizzard", "Wie Blizzard" } }
+-- Text of the size of larger own debuffs (0 = off).
+function OF.AuraOwnText(v) return v <= 0 and ns.L("Aus") or ns.Theme.Px(v) end
 OF.AURA_GROW = { { "right", "Nach rechts" }, { "left", "Nach links" } }
 -- Grid directions: horizontal (grow) and vertical (growY) as one choice.
 OF.AURA_GROW_GRID = { { "right", "Nach rechts, unten" }, { "left", "Nach links, unten" },

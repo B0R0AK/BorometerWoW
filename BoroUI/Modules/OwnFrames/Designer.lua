@@ -149,6 +149,7 @@ local function apply(fromHistory, merge)
     -- The aura settings cards follow.
     if OF.AuraChanged then OF.AuraChanged(D) end
 end
+D.Apply = apply
 
 -- Place of an element: its entry, else measured on the real frame, else a default.
 local function iconOf(key)

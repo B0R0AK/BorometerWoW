@@ -295,6 +295,8 @@ function container:SetAuraGroupCandidateFilters(key, f) self.groups[key].options
 function container:SetAuraGroupLayout(key, l) self.groups[key].options.layout = l end
 function container:SetAuraGroupFilterString(key, f) self.groups[key].filter = f end
 function container:SetAuraGroupMaxFrameCount(key, n) self.groups[key].options.maxFrameCount = n end
+function container:SetAuraGroupSortMethod(key, m, d) self.groups[key].options.sortMethod, self.groups[key].options.sortDirection = m, d end
+function container:SetAuraGroupEnabled(key, on) self.groups[key].enabled = on end
 function container:SetFlowLayoutAnchorPoint(p) self.flowAnchor = p end
 function container:SetFlowLayoutGrowthDirection(h, v) self.growth = { h, v } end
 function container:SetFlowLayoutMaximumLineSize(n) self.maxLine = n end
@@ -488,7 +490,9 @@ function CreateColor(r, g, b, a)
     return c
 end
 FAILED, INTERRUPTED = "Failed", "Interrupted"
-AuraContainerSortMethod = { Default = 0, BigDefensive = 1, UnitFrameDebuff = 2, ImportantOnly = 3, Expiration = 4 }
+AuraContainerSortMethod = { Default = 0, BigDefensive = 1, UnitFrameDebuff = 2, ImportantOnly = 3, Expiration = 4,
+    ExpirationOnly = 5, Name = 6, NameOnly = 7, AuraInstanceIDOnly = 8 }
+AuraContainerSortDirection = { Normal = 0, Reverse = 1 }
 AnchorUtil = { FlowDirection = { Left = -1, Right = 1, Up = 1, Down = -1 } }
 Constants = { EncounterTimelineIconMasks = { EncounterTimelineRoleIcons = 896, EncounterTimelineOtherIcons = 127 } }
 C_StringUtil = {

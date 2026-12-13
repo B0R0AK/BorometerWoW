@@ -4527,6 +4527,69 @@ test("designer: added elements only, right click adds and removes", function()
 end)
 
 -- Wish of the owner (13.12.2026): the cast bar in the unit frame designer, to place auras clear of it.
+test("designer: more fields of an aura block set order, larger own debuffs and switches", function()
+    local OF = ns.OwnFramesModule
+    local D = OF.Designer
+    local o = OF.FrameConfig("target")
+    local old = o.elements
+    o.elements = { debuffs = { show = true, x = 10, y = -50 } }
+    local win = D._state()
+    if win then win:Hide() end
+    D.Open("target")
+    D.FlushApply()
+    local A, e = D.Auras, o.elements.debuffs
+    assert(not A.more.shown and not A.panel.shown, "nothing picked: no button")
+    D.Pick("debuffs")
+    assert(A.more.shown and not A.panel.shown and D._inspector.shown, "an aura block: the button stands in the fields")
+    A.more.scripts.OnClick(A.more)
+    assert(A.panel.shown and not D._inspector.shown and A.own.shown and not A.cancel.shown, "the panel takes the place")
+    local h = BorometerUnit_target.auraEls.debuffs
+    local c = h.container
+    local S, Dir = AuraContainerSortMethod, AuraContainerSortDirection
+    assert(c.groups.debuffs.options.sortMethod == (S.UnitFrameDebuff or S.Expiration) and not c.groups.debuffsOwn, "the usual order, one group")
+    -- Order and direction reach Blizzard's container.
+    e.sort, e.reverse = "name", true
+    D.Apply() D.FlushApply()
+    assert(c.groups.debuffs.options.sortMethod == S.Name and c.groups.debuffs.options.sortDirection == Dir.Reverse, "by name, reversed")
+    -- The count on its own.
+    assert(press(A.max, "+") and e.max == 7, "one more than a full row: " .. tostring(e.max))
+    D.FlushApply()
+    assert(c.groups.debuffs.options.maxFrameCount == 7 and OF.AuraRows(e, "debuffs") == 2, "a second, partly empty row")
+    -- Larger own debuffs: a second group, first in the row, the rest without mine.
+    e.ownSize = 30
+    D.Apply() D.FlushApply()
+    local own, rest = c.groups.debuffsOwn, c.groups.debuffs
+    assert(own and own.enabled == true and own.options.candidateFilters.isFromPlayerOrPlayerPet == true, "a group of my debuffs")
+    assert(rest.options.candidateFilters.isFromPlayerOrPlayerPet == false, "the usual group leaves mine out")
+    assert(own.options.layout.elementWidth == 30 and own.options.layout.layoutIndex == 1 and rest.options.layout.layoutIndex == 2, "larger and first")
+    assert(own.buttons[1].w == 30 and rest.buttons[1].w == 20, "the buttons have their sizes")
+    -- Not above the normal size, or with the filter "own": one group again.
+    e.ownSize = 12
+    D.Apply() D.FlushApply()
+    assert(own.enabled == false and rest.options.candidateFilters == nil, "too small: off")
+    e.ownSize, e.filter = 30, "own"
+    assert(select(2, OF.AuraGroupFilters("debuffs", e, "target")) == nil, "only mine anyway")
+    e.filter = nil
+    -- Switches.
+    local b = rest.buttons[1]
+    assert(b.bmCount.alpha ~= 0, "the stack count shows")
+    A.count.scripts.OnClick(A.count)
+    D.FlushApply()
+    assert(e.count == false and b.bmCount.alpha == 0, "stack count off")
+    -- Buffs on the player frame: the right click switch.
+    win = D._state()
+    win:Hide()
+    D.Open("player")
+    D.Pick("buffs")
+    A.more.scripts.OnClick(A.more)
+    assert(A.cancel.shown and not A.own.shown, "buffs of the player: right click, no own size")
+    A.back.scripts.OnClick(A.back)
+    assert(not A.panel.shown and D._inspector.shown and A.more.shown, "back to the usual fields")
+    D.Pick(nil)
+    o.elements = old
+    OF:ApplyChanged()
+end)
+
 test("designer: the cast bar hanging at the frame is shown at its place", function()
     local OF, CL = ns.OwnFramesModule, ns.CastLayout
     local D = OF.Designer

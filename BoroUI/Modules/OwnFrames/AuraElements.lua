@@ -81,16 +81,40 @@ local function candidates(key, e, frameKey, unit)
 end
 OF.AuraCandidates = candidates  -- tests
 
-local function sortMethod(key)
+-- Order of the icons: the entry's choice, else Blizzard's unit frame order for debuffs, time left for buffs.
+local function sortMethod(key, e)
     local S = AuraContainerSortMethod
     if not S then return 0 end
-    return key == "debuffs" and (S.UnitFrameDebuff or S.Expiration) or S.Expiration
+    local usual = key == "debuffs" and (S.UnitFrameDebuff or S.Expiration) or S.Expiration
+    local m = type(e) == "table" and e.sort
+    if m == "time" then return S.Expiration or usual end
+    if m == "name" then return S.Name or usual end
+    if m == "blizzard" then return S.Default or usual end
+    return usual
+end
+local function sortDirection(e)
+    local D = AuraContainerSortDirection
+    return D and ((type(e) == "table" and e.reverse) and D.Reverse or D.Normal) or nil
 end
 
-local function layoutOf(key, e)
-    local sz, sp = value(e, key, "size"), value(e, key, "spacing") or 2
+local function layoutOf(key, e, size)
+    local sz, sp = size or value(e, key, "size"), value(e, key, "spacing") or 2
     return { elementSpacing = sp, lineSpacing = sp, elementWidth = sz, elementHeight = sz }
 end
+
+-- Own debuffs larger: a second group of the same container, shown first.
+local OWN = "debuffsOwn"
+-- Filters of the usual group and, with larger own debuffs, of the own group and its icon size.
+local function groupFilters(key, e, frameKey, unit)
+    local c = candidates(key, e, frameKey, unit)
+    local big = key == "debuffs" and type(e) == "table" and tonumber(e.ownSize) or 0
+    if big <= value(e, key, "size") or (c and c.isFromPlayerOrPlayerPet ~= nil) then return c end
+    local rest, mine = {}, {}
+    for k, v in pairs(c or {}) do rest[k], mine[k] = v, v end
+    rest.isFromPlayerOrPlayerPet, mine.isFromPlayerOrPlayerPet = false, true
+    return rest, mine, big
+end
+OF.AuraGroupFilters = groupFilters  -- tests
 
 -- Icon look: plate, icon, swipe, stacks, optional time, dispel type edge.
 local function styleIcon(h, b)
@@ -128,7 +152,7 @@ local function styleIcon(h, b)
         ns.DispelLook.Apply(b, top, ns.DispelLook.Edges(top, b), true)
     end
     if type(b.SetTooltipAnchorPoint) == "function" then b:SetTooltipAnchorPoint("ANCHOR_BOTTOMRIGHT") end
-    b.bmIcon, b.bmCount, b.bmTime = icon, count, time
+    b.bmIcon, b.bmCount, b.bmTime, b.bmSwipe = icon, count, time, cd
     h.buttons[#h.buttons + 1] = b
     h.restyle(b)
 end
@@ -146,8 +170,16 @@ local function holderOf(f, key, e)
     -- Blizzard places the buttons but does not size them (0x0 otherwise).
     h.restyle = function(b)
         local en = h.entry
-        local sz = value(en, key, "size")
+        local sz = b.bmOwn and tonumber(en.ownSize) or value(en, key, "size")
         b:SetSize(sz, sz)
+        -- Switches of the entry: stack count, sweep over the icon, tooltip in combat.
+        b.bmCount:SetAlpha(en.count == false and 0 or 1)
+        b.bmSwipe:SetDrawSwipe(en.swipe ~= false)
+        if type(b.SetHideTooltipInCombat) == "function" then b:SetHideTooltipInCombat(en.tipCombat == false) end
+        -- Own buffs on the player frame: a right click removes them.
+        if key == "buffs" and h.unit == "player" and type(b.SetCancelAuraButtons) == "function" then
+            b:SetCancelAuraButtons(en.cancel and "RightButtonUp" or nil)
+        end
         b.bmCount:SetFont(Theme.display, math.max(8, math.floor(sz * 0.5)), Theme:Flags("OUTLINE"))
         b.bmTime:SetFont(Theme.body, math.max(7, math.floor(sz * 0.42)), Theme:Flags("OUTLINE"))
         b.bmTime:SetAlpha(value(en, key, "time") and 1 or 0)
@@ -156,13 +188,46 @@ local function holderOf(f, key, e)
     h.unit = f.unit
     c:AddAuraGroup(key, filterString(key, e), {
         initializeFrame = function(b) ns.Debug.Guard("AuraElements", styleIcon, h, b) end,
-        sortMethod = sortMethod(key),
+        sortMethod = sortMethod(key, e),
+        sortDirection = sortDirection(e),
         candidateFilters = candidates(key, e, f.key, f.unit),
         maxFrameCount = value(e, key, "max"),
         layout = layoutOf(key, e),
     })
     f.auraEls[key] = h
     return h
+end
+
+-- Brings the groups of a holder in step with its entry.
+local function syncGroups(f, h, key, e)
+    local c = h.container
+    local rest, mine, big = groupFilters(key, e, f.key, f.unit)
+    local lay, sort, dir, max = layoutOf(key, e), sortMethod(key, e), sortDirection(e), value(e, key, "max")
+    if mine then
+        local own = layoutOf(key, e, big)
+        own.layoutIndex, lay.layoutIndex, lay.groupSpacing = 1, 2, lay.elementSpacing
+        if not h.own then
+            h.own = pcall(c.AddAuraGroup, c, OWN, filterString(key, e), {
+                initializeFrame = function(b)
+                    b.bmOwn = true
+                    ns.Debug.Guard("AuraElements", styleIcon, h, b)
+                end,
+                sortMethod = sort, sortDirection = dir, candidateFilters = mine, maxFrameCount = max, layout = own,
+            })
+        else
+            pcall(c.SetAuraGroupFilterString, c, OWN, filterString(key, e))
+            pcall(c.SetAuraGroupCandidateFilters, c, OWN, mine)
+            pcall(c.SetAuraGroupMaxFrameCount, c, OWN, max)
+            pcall(c.SetAuraGroupLayout, c, OWN, own)
+            pcall(c.SetAuraGroupSortMethod, c, OWN, sort, dir)
+        end
+    end
+    if h.own then pcall(c.SetAuraGroupEnabled, c, OWN, mine ~= nil) end
+    pcall(c.SetAuraGroupFilterString, c, key, filterString(key, e))
+    pcall(c.SetAuraGroupCandidateFilters, c, key, rest)
+    pcall(c.SetAuraGroupMaxFrameCount, c, key, max)
+    pcall(c.SetAuraGroupLayout, c, key, lay)
+    pcall(c.SetAuraGroupSortMethod, c, key, sort, dir)
 end
 
 local function place(f, h, key, e, o)
@@ -238,12 +303,8 @@ function OF.LayoutAuraElements(f, o)
             end
             if h then
                 h.entry = e
-                local c = h.container
-                pcall(c.SetAuraGroupFilterString, c, key, filterString(key, e))
                 h.friendly = friendlyNow(f.key, f.unit)
-                pcall(c.SetAuraGroupCandidateFilters, c, key, candidates(key, e, f.key, f.unit))
-                pcall(c.SetAuraGroupMaxFrameCount, c, key, value(e, key, "max"))
-                pcall(c.SetAuraGroupLayout, c, key, layoutOf(key, e))
+                syncGroups(f, h, key, e)
                 place(f, h, key, e, o)
                 for _, b in ipairs(h.buttons) do ns.Debug.Guard("AuraElements", h.restyle, b) end
                 bind(f, h)
@@ -287,7 +348,9 @@ function OF.UpdateAuraElements(f)
             local fr = friendlyNow(f.key, f.unit)
             if fr ~= h.friendly and type(h.entry) == "table" and (h.entry.only ~= nil) then
                 h.friendly = fr
-                pcall(c.SetAuraGroupCandidateFilters, c, h.key, candidates(h.key, h.entry, f.key, f.unit))
+                local rest, mine = groupFilters(h.key, h.entry, f.key, f.unit)
+                pcall(c.SetAuraGroupCandidateFilters, c, h.key, rest)
+                if mine and h.own then pcall(c.SetAuraGroupCandidateFilters, c, OWN, mine) end
             end
             pcall(c.UpdateAllAuras, c)
         end
