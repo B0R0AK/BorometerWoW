@@ -180,6 +180,11 @@ local function holderOf(f, key, e)
         if key == "buffs" and h.unit == "player" and type(b.SetCancelAuraButtons) == "function" then
             b:SetCancelAuraButtons(en.cancel and "RightButtonUp" or nil)
         end
+        -- Mouse: tooltip and clicks, tooltip only (clicks reach the unit frame below), or none.
+        b:EnableMouse(en.mouse ~= "none")
+        if en.mouse ~= "none" and type(b.SetMouseClickEnabled) == "function" then
+            pcall(b.SetMouseClickEnabled, b, en.mouse ~= "tip")
+        end
         b.bmCount:SetFont(Theme.display, math.max(8, math.floor(sz * 0.5)), Theme:Flags("OUTLINE"))
         b.bmTime:SetFont(Theme.body, math.max(7, math.floor(sz * 0.42)), Theme:Flags("OUTLINE"))
         b.bmTime:SetAlpha(value(en, key, "time") and 1 or 0)

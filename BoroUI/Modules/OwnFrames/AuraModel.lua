@@ -3,7 +3,7 @@ local _, ns = ...
 -- Model of the aura entries (ownframes.frames[<setting>].elements.debuffs / .buffs).
 -- Pure functions on plain settings: no frames, no aura data.
 --   show, size, spacing, perRow, max, filter, maxDur, grow, growY, side, align, x, y, time,
---   only, without, sort, reverse, ownSize, count, swipe, tipCombat, cancel
+--   only, without, sort, reverse, ownSize, count, swipe, tipCombat, cancel, mouse
 local OF = ns.OwnFramesModule
 
 OF.AURA_ELEMENTS = {
@@ -21,6 +21,9 @@ OF.AURA_FILTERS = {
 -- Order of the icons; "auto" is Blizzard's unit frame order for debuffs, time left for buffs.
 OF.AURA_SORTS = { { "auto", "Standard" }, { "time", "Nach Restzeit" }, { "name", "Nach Name" },
     { "blizzard", "Wie Blizzard" } }
+-- What the mouse does on an icon.
+OF.AURA_MOUSE = { { "full", "Tooltip und Klick" }, { "tip", "Nur Tooltip, Klicks gehen durch" },
+    { "none", "Keine Maus" } }
 -- Text of the size of larger own debuffs (0 = off).
 function OF.AuraOwnText(v) return v <= 0 and ns.L("Aus") or ns.Theme.Px(v) end
 OF.AURA_GROW = { { "right", "Nach rechts" }, { "left", "Nach links" } }

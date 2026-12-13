@@ -4576,6 +4576,16 @@ test("designer: more fields of an aura block set order, larger own debuffs and s
     A.count.scripts.OnClick(A.count)
     D.FlushApply()
     assert(e.count == false and b.bmCount.alpha == 0, "stack count off")
+    -- Mouse: tooltip only lets clicks through, none switches the mouse off.
+    e.mouse = "tip"
+    D.Apply() D.FlushApply()
+    assert(b._mouse == true and b._mouseClick == false, "motion for the tooltip, no clicks")
+    e.mouse = "none"
+    D.Apply() D.FlushApply()
+    assert(b._mouse == false, "no mouse at all")
+    e.mouse = nil
+    D.Apply() D.FlushApply()
+    assert(b._mouse == true and b._mouseClick == true, "as before: tooltip and clicks")
     -- Buffs on the player frame: the right click switch.
     win = D._state()
     win:Hide()

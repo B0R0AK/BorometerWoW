@@ -90,6 +90,8 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
     s.check("Stapelzahl zeigen", isOn("count"), set("count"), apply)
     s.check("Abklingwischer zeigen", isOn("swipe"), set("swipe"), apply)
     s.check("Tooltip auch im Kampf", isOn("tipCombat"), set("tipCombat"), apply)
+    s.row("Maus auf den Symbolen", UI.Choice(f, OF.AURA_MOUSE, function() return value(entry(), kind, "mouse") or "full" end,
+        set("mouse"), apply))
     -- Follow changes made in the designer.
     OF.OnAuraChanged(f, function() if f:IsVisible() then s.refresh() end end)
 end
@@ -112,6 +114,7 @@ function OF.BuildRaidAuraOptions(s, f, tier)
     OF.BuildAuraRows(s, f, tier, "debuffs", { check = "Debuffs an den Raidkacheln zeigen" })
     s.sub("Buffs")
     OF.BuildAuraRows(s, f, tier, "buffs", { check = "Buffs an den Raidkacheln zeigen" })
+    s.note("Maus auf den Symbolen: „Nur Tooltip“ lässt Klicks auf die Kachel darunter durch. „Keine Maus“ lässt auch Mouseover-Makros durch, zeigt aber keinen Tooltip.")
     s.note("Jede Stufe hat ihre eigenen Auren. Ausgeschaltete Auren kosten nichts: BoroUI baut ihre Anzeige erst, wenn sie an sind und die Kachel einen Spieler zeigt.")
 end
 

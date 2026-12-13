@@ -86,16 +86,19 @@ local function build()
     local cancel = UI.Check(panel, 320, "Rechtsklick entfernt den Buff", function() return get("cancel")() and true or false end,
         set("cancel"), apply)
     cancel:SetPoint("TOPLEFT", 0, -138)
+    label("Maus", 340, -138)
+    local mouse = UI.Dropdown(panel, 250, OF.AURA_MOUSE, function() return get("mouse")() or "full" end, set("mouse"), apply)
+    mouse:SetPoint("TOPLEFT", 400, -138)
     local note = Theme:Text(panel, nil, C.dim, "label")
     note:SetPoint("TOPLEFT", 0, -174)
     note:SetWidth(inspector:GetWidth())
     note:SetJustifyH("LEFT")
     note:SetWordWrap(true)
-    note:SetText(L("„Eigene größer“ zeigt deine Debuffs zuerst und in dieser Größe; greift erst über der normalen Größe und nicht beim Filter „Von mir“. Die Höchstzahl gilt dann für beide Teile einzeln."))
+    note:SetText(L("„Eigene größer“ zeigt deine Debuffs zuerst und in dieser Größe; greift erst über der normalen Größe und nicht beim Filter „Von mir“. Die Höchstzahl gilt dann für beide Teile einzeln. Maus: „Nur Tooltip“ lässt Klicks auf das Fenster darunter durch; „Keine Maus“ auch Mouseover-Makros."))
     parts = { head = head, debuffs = { ownLabel, own }, cancel = cancel,
-        all = { sort, reverse, max, own, count, swipe, tip, cancel } }
+        all = { sort, reverse, max, own, count, swipe, tip, cancel, mouse } }
     A.more, A.panel, A.back, A.fields = more, panel, back, parts  -- tests
-    A.sort, A.reverse, A.max, A.own, A.count, A.swipe, A.tip, A.cancel = sort, reverse, max, own, count, swipe, tip, cancel
+    A.sort, A.reverse, A.max, A.own, A.count, A.swipe, A.tip, A.cancel, A.mouse = sort, reverse, max, own, count, swipe, tip, cancel, mouse
 end
 
 -- The designer redraws: follow.
