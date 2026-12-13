@@ -529,23 +529,32 @@ function P.Build()
             if r.id == P.picked then picked = r end
         end
         for i = used + 1, #pieces do pieces[i]:Hide() end
-        -- Names from the top piece down: inside where the name fits and nothing covers it.
+        -- Names from the top piece down: inside where nothing covers the name. A name that is too
+        -- long breaks into lines or is cut off; the whole name then shows under the pointer.
         local taken = {}
         for i = used, 1, -1 do
             local b = pieces[i]
             local x, y, w, h = b.box[1], b.box[2], b.box[3], b.box[4]
+            b.text:SetWidth(0)
             local tw = b.text:GetStringWidth()
             if not tw or tw < 1 then tw = #b.text:GetText() * 6 end
-            local tx, ty = x + (w - tw) / 2, y + h / 2 - 6
+            local whole = tw + 8 <= w
+            local nw = whole and tw or w - 6
+            local tx, ty = x + (w - nw) / 2, y + h / 2 - 6
             -- Stacked bars overlap by a pixel or two on the plan: only the middle of the name must be free.
-            local free = tw + 8 <= w
+            local free = whole or w >= 30
             for _, o in ipairs(taken) do
-                if tx < o[1] + o[3] and o[1] < tx + tw and ty + 3 < o[2] + o[4] and o[2] < ty + 9 then free = false end
+                if tx < o[1] + o[3] and o[1] < tx + nw and ty + 3 < o[2] + o[4] and o[2] < ty + 9 then free = false end
             end
-            b.tw, b.named = tw, free
+            if free and not whole then
+                b.text:SetWidth(nw)
+                b.text:SetWordWrap(true)
+                if b.text.SetMaxLines then b.text:SetMaxLines(math.max(1, math.floor((h - 2) / 11))) end
+            end
+            b.tw, b.named = tw, free and whole
             b.text:SetShown(free)
             taken[#taken + 1] = b.box
-            if free then taken[#taken + 1] = { tx, ty, tw, 12 } end
+            if free then taken[#taken + 1] = { tx, ty, nw, 12 } end
         end
 
         -- The picked element; it is forgotten when it has no place any more.
