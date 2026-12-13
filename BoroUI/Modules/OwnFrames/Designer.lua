@@ -266,6 +266,17 @@ local scale = 2
 local refreshInspector
 local drawBox
 
+-- Where the cast bar hangs at this frame: x, y, width, height in the frame's units, or nil when
+-- the frame has none, it is off, or it stands free on screen.
+function D.CastPlace(key, g)
+    local CB, CL = ns.CastBarModule, ns.CastLayout
+    if not (CB and CL and ns.Config:IsModuleEnabled("CastBar") and CB.IsOn(key)) then return end
+    local p = CL.Place(key)
+    if p.mode == "free" then return end
+    local h, gap = CL.Clamp(CL.Layout(key).height, 4, 60, 14), CL.Clamp(p.gap, -20, 60, 3)
+    return 0, p.side == "above" and (gap + h) or (-g.h - gap), g.w, h
+end
+
 -- Draws the enlarged frame.
 local function drawPreview()
     local o = settings()
@@ -286,6 +297,9 @@ local function drawPreview()
             end
         end
     end
+    -- The cast bar is shown too, so auras can be placed clear of it.
+    local cx, cy, cw, ch = D.CastPlace(current, g)
+    if cx then top, bottom = math.max(top, cy), math.min(bottom, cy - ch) end
     local bw, bh = right - left, top - bottom
     scale = math.max(0.6, math.min(3, (CANVAS_W - 30) / bw, (CANVAS_H - 24) / bh))
     preview:SetSize(fw * scale, h * scale)
@@ -307,6 +321,12 @@ local function drawPreview()
             preview.portrait:SetPoint("TOPLEFT", g.portraitX * scale, g.portraitY * scale)
             preview.portrait:SetSize(side * scale, side * scale)
         end
+    end
+    preview.cast:SetShown(cx ~= nil)
+    if cx then
+        preview.cast:ClearAllPoints()
+        preview.cast:SetPoint("TOPLEFT", preview, "TOPLEFT", cx * scale, cy * scale)
+        preview.cast:SetSize(cw * scale, ch * scale)
     end
     -- Round and Blizzard designs (Styles.lua).
     if OF.StylePreview then ns.Debug.Guard("Designer", OF.StylePreview, preview, g, scale) end
@@ -609,6 +629,13 @@ local function build()
     preview.power = preview:CreateTexture(nil, "ARTWORK")
     preview.power:SetTexture(Theme.bar)
     preview.power:SetVertexColor(C.power[1], C.power[2], C.power[3], 1)
+    -- The cast bar's place: not an element of this designer, only shown.
+    preview.cast = CreateFrame("Frame", nil, preview)
+    Theme:Plate(preview.cast, { radius = Theme.radius.control, fill = C.comb, ring = C.hairStrong, keepRing = true })
+    preview.cast.text = Theme:Text(preview.cast, nil, C.dimmer, "label")
+    preview.cast.text:SetPoint("CENTER")
+    preview.cast.text:SetText(L("Zauberleiste"))
+    preview.cast:Hide()
     -- Portrait place.
     preview.portrait = preview:CreateTexture(nil, "ARTWORK")
     preview.portrait:SetTexture(Theme.bar)
@@ -1668,4 +1695,4 @@ function D.Nudge(dx, dy)
 end
 
 D.Frames = frameChoices
-function D._state() return win, boxes, function(k) picked = k end end  -- tests
+function D._state() return win, boxes, function(k) picked = k end, preview end  -- tests

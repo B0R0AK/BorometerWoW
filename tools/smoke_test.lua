@@ -4526,6 +4526,41 @@ test("designer: added elements only, right click adds and removes", function()
     win:Hide()
 end)
 
+-- Wish of the owner (13.12.2026): the cast bar in the unit frame designer, to place auras clear of it.
+test("designer: the cast bar hanging at the frame is shown at its place", function()
+    local OF, CL = ns.OwnFramesModule, ns.CastLayout
+    local D = OF.Designer
+    local cast, place = CL.Config(), CL.Place("target")
+    local wasOn, wasMod = cast.target, ns.Config:IsModuleEnabled("CastBar")
+    local mode, side, gap = place.mode, place.side, place.gap
+    ns.Config:SetModuleEnabled("CastBar", true)
+    cast.target, place.mode, place.side, place.gap = true, "attached", "below", 5
+    D.Open("target")
+    local win, _, _, preview = D._state()
+    local g = OF.Geometry("target")
+    local x, y, w, h = D.CastPlace("target", g)
+    assert(x == 0 and y == -g.h - 5 and w == g.w and h == CL.Clamp(CL.Layout("target").height, 4, 60, 14), "under the frame, with its gap")
+    assert(preview.cast.shown and preview.cast.points[1][5] < 0 and preview.cast.w > 0, "drawn in the preview")
+    place.side = "above"
+    win:Hide()
+    D.Open("target")
+    assert(select(2, D.CastPlace("target", g)) == 5 + h and preview.cast.points[1][5] > 0, "above the frame")
+    place.mode = "free"
+    win:Hide()
+    D.Open("target")
+    assert(not D.CastPlace("target", g) and not preview.cast.shown, "a free bar stands elsewhere: not shown")
+    place.mode = "attached"
+    cast.target = false
+    win:Hide()
+    D.Open("target")
+    assert(not preview.cast.shown, "bar off: not shown")
+    assert(not D.CastPlace("party", OF.Geometry("party")), "no bar at the party frames")
+    cast.target, place.mode, place.side, place.gap = wasOn, mode, side, gap
+    ns.Config:SetModuleEnabled("CastBar", wasMod)
+    D.Open("player")
+    win:Hide()
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")
