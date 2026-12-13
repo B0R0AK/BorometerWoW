@@ -69,17 +69,52 @@ local function addGlyph(M, s, kind)
     end
 end
 
+-- Hidden until the pointer is on the card (Visibility.lua).
+function Look.HideSlots(hide)
+    hide = hide and true or false
+    if Look.slotsHidden == hide then return end
+    Look.slotsHidden = hide
+    for b, s in pairs(slots) do
+        if Skin.IsWidget(b) then b:SetAlpha(hide and 0 or 1) end
+        if s.button == b then Look.PaintSlot(s) end
+    end
+end
+
 function Look.PaintSlot(s)
     local plates = cfg().headButtons ~= "plain"
+    local hidden = Look.slotsHidden == true
+    -- Ring look: a round stud instead of the box.
+    local round = Look.Ring()
+    if round and not s.disc then
+        local shape = Theme.minimapShape.round
+        s.disc, s.discRing = s.plate.owner:CreateTexture(nil, "ARTWORK", nil, 1), s.plate.owner:CreateTexture(nil, "ARTWORK", nil, 2)
+        s.disc:SetTexture(shape.fill)
+        s.discRing:SetTexture(shape.ring)
+        for _, t in ipairs({ s.disc, s.discRing }) do
+            t:SetPoint("TOPLEFT", s.box, "TOPLEFT", -1, 1)
+            t:SetPoint("BOTTOMRIGHT", s.box, "BOTTOMRIGHT", 1, -1)
+        end
+    end
+    if s.disc then
+        local on = round and not hidden and s.box:IsShown() and (plates or s.hover) and true or false
+        local g = s.hover and Theme.grad.lift3 or Theme.grad.lift2
+        local e = s.hover and C.ctlEdgeHi or C.ctlEdge
+        s.disc:SetShown(on)
+        s.discRing:SetShown(on)
+        s.disc:SetGradient("VERTICAL", CreateColor(g[2][1], g[2][2], g[2][3], 1), CreateColor(g[1][1], g[1][2], g[1][3], 1))
+        s.discRing:SetVertexColor(e[1], e[2], e[3], e[4] or 1)
+    end
     if s.glyph then
-        local on = s.box:IsShown() and true or false
+        local on = s.box:IsShown() and not hidden and true or false
         local c = s.hover and C.text or C.inkSoft
         s.glyph:SetShown(on)
         s.glyph:SetVertexColor(c[1], c[2], c[3], 1)
         if s.day then s.day:SetShown(on) end
     end
     local p = s.plate
-    if s.hover then
+    if round or hidden then
+        p:SetShown(false)
+    elseif s.hover then
         p:SetShown(true)
         p:SetFill(Theme.grad.lift3)
         p:SetRing(C.ctlEdgeHi)
@@ -101,6 +136,7 @@ function Look.Slot(M, b)
     -- On the head band, below every item.
     s.plate = Theme:Plate(M.head, { anchor = box, radius = Theme.radius.control, grad = Theme.grad.lift2,
         ring = C.ctlEdge, base = 5 })
+    s.plate.owner = M.head
     slots[b] = s
     local cluster = MinimapCluster
     if b == GameTimeFrame then
@@ -163,11 +199,16 @@ function Look.StyleClock()
     local o = cfg()
     local face = ns.Look and ns.Look:FontPath(o.clockFont or "body") or Theme.body
     Look.TextEdge(t, face, o.clockSize or Theme.fs.sm, o.clockFont == "display")
-    t:SetTextColor(C.inkSoft[1], C.inkSoft[2], C.inkSoft[3])
+    -- Gold is for numbers: the clock may take it.
+    local function ink(over)
+        local c = cfg().clockColor == "gold" and (over and C.lite or C.gold) or (over and C.text or C.inkSoft)
+        t:SetTextColor(c[1], c[2], c[3])
+    end
+    ink(false)
     if not clockHooked and clock.HookScript then
         clockHooked = true
-        clock:HookScript("OnEnter", function() t:SetTextColor(C.text[1], C.text[2], C.text[3]) end)
-        clock:HookScript("OnLeave", function() t:SetTextColor(C.inkSoft[1], C.inkSoft[2], C.inkSoft[3]) end)
+        clock:HookScript("OnEnter", function() ink(true) end)
+        clock:HookScript("OnLeave", function() ink(false) end)
     end
 end
 

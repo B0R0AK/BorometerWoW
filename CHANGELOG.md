@@ -1061,3 +1061,13 @@
 - Noch nicht im Spiel geprüft.
 
 - Blizzards Meter, Look „Schmal“, nach Bild des Eigentümers (13.12.2026): Der Titel („Healing Done“) saß zu tief und ragte in die erste Zeile. Er steht jetzt mit der Kampfzeit auf einer Grundlinie an der Unterkante des Kopfes, auf Höhe von Kürzel, Zahnrad und Minimieren; seine Klickfläche rückt mit. Noch nicht im Spiel geprüft.
+
+### Minimap: vier Vorlagen (Auftrag des Eigentümers, 13.12.2026, nach der Skizze)
+- Form und Größe → „Vorlagen“: ein Klick stellt Form, Fläche, Rand, Kopf, Knöpfe und Infofelder um.
+- „Rund: Glutring“: breiter Ring (der Rand reicht jetzt bis 12 px und ist bei der runden Karte die Ringbreite) mit goldener Lichtkante, die Knöpfe als runde Nieten auf dem Ring, die Post oben links auf dem Ring, eine Plakette am unteren Kreisrand mit Zonenname und einer zweiten Zeile für Uhr und Koordinaten.
+- „Rund: Schlicht“: dünner Rand, Name und Uhr frei unter dem Kreis, ein Bogen unten in der Farbe der Gebietsart, Knöpfe erst unter der Maus.
+- „Quadrat: Platte“: Kopf mit Name und Uhr, Fuß mit Koordinaten, FPS und Latenz links und den Knöpfen rechts.
+- „Quadrat: Rahmenlos“: Name und Uhr auf der Karte, ein dunkler Schleier am oberen und unteren Rand, Koordinaten unten links, Knöpfe unten rechts ohne Kästen.
+- Neue Einstellungen: „Feld am Ring“ (Plakette, Frei), Knöpfe „Platz“ (Kopfleiste, Fußleiste), „Knöpfe nur zeigen, wenn die Maus auf der Karte ist“, Uhr „Farbe“ (Hell, Gold), „Schleier auf der Karte“.
+- Nicht gebaut: Zoom und Addon-Tasche auf dem Ring (Zoom bleibt Blizzards Paar in der Karte), Nordmarke und Striche am Ring, Wahl von Seite, Startwinkel und Abstand der Knöpfe, Plakette oben, Rechtsklick für das Aufspüren-Menü (der Rechtsklick öffnet schon die Addon-Tasche), Tooltip der Uhr mit Resets, Post im Kopf der Platte.
+- Noch nicht im Spiel geprüft.

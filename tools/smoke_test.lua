@@ -4824,7 +4824,11 @@ test("minimap: ring look, the zone's field on the circle's lower edge, only on a
     mm.AnchorHead()
     if mm.head then
         local p = mm.head.points[1]
-        assert(p[1] == "CENTER" and p[3] == "BOTTOM", "field centred on the lower edge")
+        assert(p[1] == "TOP" and p[3] == "BOTTOM" and p[5] > 0, "the plate hangs on the lower edge, reaching into the map")
+        o.ringField = "free"
+        mm.AnchorHead()
+        assert(mm.head.points[1][5] < 0 and not L.RingPlate(), "free text stands under the circle")
+        o.ringField = nil
     end
     o.shape = "square"
     assert(not L.Ring() and L.Below(), "another shape: the band below")
@@ -4841,6 +4845,56 @@ test("minimap: ring look, the zone's field on the circle's lower edge, only on a
     assert(o.shape == "square" and o.lookV == 3, "a removed shape becomes square")
     o.headPos, o.shape, o.square, o.lookV = old[1], old[2], old[3], old[4] or 2
     mm.AnchorHead()
+end)
+
+test("minimap: four ready looks, two per shape; ring width, studs, buttons in the foot, veil, hidden buttons", function()
+    local mm = ns:GetModule("Minimap")
+    local L, V = ns.MinimapLook, ns.MinimapVisibility
+    local o = ns.Config:Get("minimap")
+    local keys = { "shape", "headPos", "ringField", "surface", "rim", "buttonHover", "buttonsPos", "headButtons", "veil",
+        "coords", "accentLine", "headStyle", "zoneAlign", "square", "clockColor", "clockFont" }
+    local old, oldFields = {}, {}
+    for _, k in ipairs(keys) do old[k] = o[k] end
+    for k, v in pairs(o.fieldPos or {}) do oldFields[k] = v end
+    assert(#L.PRESETS == 4, "four looks")
+    -- Round, wide ring.
+    L.ApplyPreset("ring")
+    assert(o.shape == "round" and L.RingPlate() and L.Rim() == 10, "ring: round, plate, a ring ten wide")
+    assert(L.RingRows() and L.HeadHeight() == L.ZoneRow() + L.ROW2, "the plate has a second row for the clock")
+    assert(o.clockColor == "gold" and o.fieldPos.coords == "head", "gold clock, coordinates in the plate")
+    assert(mm.art.headCard and mm.art.headCard.shown ~= false and not mm.art.arc.shown, "plate, no arc")
+    for b, s in pairs(L.slots) do
+        if s.button == b and s.box.shown then assert(s.disc and s.disc.shown and not s.plate.shown, "round studs") end
+    end
+    -- Round, plain.
+    L.ApplyPreset("plain")
+    assert(L.Ring() and not L.RingPlate() and L.Rim() == 3 and o.buttonHover == true, "plain: free text, thin rim")
+    assert(not mm.art.headCard.shown, "no plate behind the free text")
+    assert(V.Watching(), "the pointer is watched for the buttons")
+    V.over = false
+    V.Apply()
+    assert(L.slotsHidden == true, "buttons hidden without the pointer")
+    V.over = true
+    V.Apply()
+    assert(L.slotsHidden == false, "and back under it")
+    -- Square, plate.
+    L.ApplyPreset("plate")
+    assert(o.shape == "square" and L.ButtonsInFoot() and mm.foot and mm.foot.shown, "plate: buttons in the foot bar")
+    assert(L.slotsHidden == false and o.fieldPos.fps == "foot", "buttons always, fields in the foot")
+    for b, s in pairs(L.slots) do
+        if s.button == b and s.disc then assert(not s.disc.shown, "boxes again on the square map") end
+    end
+    -- Square, bare.
+    L.ApplyPreset("bare")
+    assert(L.OnMap() and o.surface == "none" and mm.veil and mm.veil.shown, "bare: head on the map, veil")
+    assert(not L.ButtonsInFoot(), "no foot buttons on the map")
+    o.veil = false
+    mm:Apply()
+    assert(not mm.veil.shown, "veil off")
+    for _, k in ipairs(keys) do o[k] = old[k] end
+    o.fieldPos = oldFields
+    V.over = false
+    mm:Apply()
 end)
 
 test("xp bar: vertical, honour mode, second bar, text position, tooltip", function()

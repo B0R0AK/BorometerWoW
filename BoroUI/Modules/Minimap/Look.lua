@@ -23,14 +23,19 @@ local function cfg() return ns.Config:Get("minimap") end
 -- Height of the head band; at least 34 px with a second zone line.
 function Look.HeadHeight()
     local o = cfg()
+    return Look.ZoneRow() + (Look.RingRows() and Look.ROW2 or 0)
+end
+-- Height of the row with the zone name.
+function Look.ZoneRow()
+    local o = cfg()
     local h = math.max(18, math.min(40, o.headHeight or 24))
     if o.zoneSub == "line" then h = math.max(h, 34) end
     return h
 end
 
--- Rim between card edge and map, 0 to 6 px.
+-- Rim between card edge and map, 0 to 12 px; on the round map it is the ring's width.
 function Look.Rim()
-    return math.max(0, math.min(6, math.floor((cfg().rim or 3) + 0.5)))
+    return math.max(0, math.min(12, math.floor((cfg().rim or 3) + 0.5)))
 end
 
 -- Corner radius by the rim, so the square map stays inside the rounded corner.
@@ -48,6 +53,24 @@ function Look.OnMap() return cfg().headPos == "over" end
 -- "ring": round map with the zone name as a field on the circle's lower edge and the buttons on
 -- the ring. On another shape it is the band below the map.
 function Look.Ring() return cfg().headPos == "ring" and ns.MinimapShapeArt.Round() end
+-- Ring look, the zone's field: a plate hanging on the circle's lower edge, or free text under it.
+function Look.RingPlate() return Look.Ring() and cfg().ringField ~= "free" end
+-- Ring look: a second row in the field for clock and info fields.
+Look.ROW2 = 20
+function Look.RingRows()
+    if not Look.Ring() then return false end
+    if cfg().show.clock ~= false then return true end
+    local F = ns.MinimapFields
+    for _, key in ipairs(F and F.KEYS or {}) do
+        if F.Place(key) == "head" then return true end
+    end
+    return false
+end
+-- The boxed buttons stand in the foot bar instead of the head band.
+function Look.ButtonsInFoot()
+    local o = cfg()
+    return o.buttonsPos == "foot" and o.head ~= false and not Look.Ring() and not Look.OnMap()
+end
 function Look.Below() return cfg().headPos == "bottom" or cfg().headPos == "ring" end
 function Look.OverWorld()
     local s = Look.Surface()
@@ -261,10 +284,23 @@ function Look.PaintAccent(M)
     local show = c ~= nil and Skin.IsWidget(zone) and zone:IsShown() ~= false
     a:SetShown(show)
     M.accentOn = show
-    if not show then return end
+    if not show then
+        ns.MinimapShapeArt.Arc(M, nil)
+        return
+    end
     a:ClearAllPoints()
     local h = M.head:GetHeight() or 24
-    if o.zoneAlign == "center" or Look.Ring() then
+    -- Ring look: an edge on the plate's left, or without a plate an arc on the circle.
+    local arc = Look.Ring() and not Look.RingPlate()
+    ns.MinimapShapeArt.Arc(M, arc and show and c or nil)
+    if arc then
+        a:Hide()
+        return
+    end
+    if Look.Ring() then
+        a:SetSize(2, math.max(8, Look.ZoneRow() - 12))
+        a:SetPoint("TOPLEFT", M.head, "TOPLEFT", 9, -6)
+    elseif o.zoneAlign == "center" then
         a:SetSize(18, 2)
         a:SetPoint("BOTTOM", M.head, "BOTTOM", 0, Look.Ring() and 2 or 3)
     else
@@ -273,6 +309,68 @@ function Look.PaintAccent(M)
         a:SetPoint(side, zone, side, 0, 0)
     end
     a:SetVertexColor(c[1], c[2], c[3], 0.9)
+end
+
+-- Four ready looks, two per shape. A click writes these settings; everything else stays.
+Look.PRESETS = {
+    { "ring", "Rund: Glutring", "Breiter Ring, Knöpfe im Ring, Plakette mit Name, Uhr und Koordinaten" },
+    { "plain", "Rund: Schlicht", "Dünner Rand, Name und Uhr frei darunter, Knöpfe erst unter der Maus" },
+    { "plate", "Quadrat: Platte", "Eine Platte mit Kopf und Fuß, Infofelder und Knöpfe im Fuß" },
+    { "bare", "Quadrat: Rahmenlos", "Nur die Karte; Name, Uhr und Knöpfe auf einem Schleier im Bild" },
+}
+local PRESET = {
+    ring = { shape = "round", headPos = "ring", ringField = "plate", surface = "card", rim = 10, buttonHover = false,
+        buttonsPos = "head", headButtons = "plates", veil = false, coords = false,
+        fields = { coords = "head", fps = "off", latency = "off" } },
+    plain = { shape = "round", headPos = "ring", ringField = "free", surface = "card", rim = 3, buttonHover = true,
+        buttonsPos = "head", headButtons = "plates", veil = false, coords = false, accentLine = "zone",
+        fields = { coords = "off", fps = "off", latency = "off" } },
+    plate = { shape = "square", headPos = "top", surface = "card", rim = 4, headStyle = "band", buttonHover = false,
+        buttonsPos = "foot", headButtons = "plates", veil = false, coords = false, zoneAlign = "side",
+        fields = { coords = "foot", fps = "foot", latency = "foot" } },
+    bare = { shape = "square", headPos = "over", surface = "none", rim = 1, buttonHover = false,
+        buttonsPos = "head", headButtons = "plain", veil = true, coords = true, zoneAlign = "side",
+        fields = { coords = "off", fps = "off", latency = "off" } },
+}
+function Look.ApplyPreset(key)
+    local p = PRESET[key]
+    if not p then return end
+    local o = cfg()
+    for k, v in pairs(p) do
+        if k ~= "fields" then o[k] = v end
+    end
+    o.square, o.clockColor, o.clockFont = true, "gold", "display"
+    if type(o.fieldPos) ~= "table" then o.fieldPos = {} end
+    for k, v in pairs(p.fields) do o.fieldPos[k] = v end
+    local m = ns:GetModule("Minimap")
+    if m and m.Apply then m:Apply() end
+end
+
+-- A dark veil on the map's upper and lower edge, so text on the map stays readable.
+function Look.Veil(M)
+    local on = cfg().veil == true and not Look.Round()
+    if not on and not M.veil then return end
+    if not M.veil then
+        local v = CreateFrame("Frame", nil, Minimap)
+        v:SetFrameLevel(Minimap:GetFrameLevel() + 1)
+        v:SetAllPoints(Minimap)
+        if ns.MinimapPins then ns.MinimapPins.own[v] = true end  -- no addon pin
+        local clear = CreateColor(C.pitch[1], C.pitch[2], C.pitch[3], 0)
+        local dark = CreateColor(C.pitch[1], C.pitch[2], C.pitch[3], 0.85)
+        v.top, v.bottom = v:CreateTexture(nil, "ARTWORK"), v:CreateTexture(nil, "ARTWORK")
+        for _, t in ipairs({ v.top, v.bottom }) do
+            t:SetTexture(Theme.bar)
+            t:SetHeight(46)
+        end
+        v.top:SetPoint("TOPLEFT", v, "TOPLEFT", 0, 0)
+        v.top:SetPoint("TOPRIGHT", v, "TOPRIGHT", 0, 0)
+        v.top:SetGradient("VERTICAL", clear, dark)
+        v.bottom:SetPoint("BOTTOMLEFT", v, "BOTTOMLEFT", 0, 0)
+        v.bottom:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", 0, 0)
+        v.bottom:SetGradient("VERTICAL", dark, clear)
+        M.veil = v
+    end
+    M.veil:SetShown(on)
 end
 
 -- Font and outline of zone name, clock and coordinates.

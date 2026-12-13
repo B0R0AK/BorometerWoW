@@ -35,7 +35,7 @@ function A.Build(M)
     if M.art then return end
     local owner = M.back or M.border
     M.art = {
-        edgeFill = tex(M.border, -4), edgeRing = tex(M.border, -3),
+        edgeFill = tex(M.border, -4), edgeRing = tex(M.border, -3), arc = tex(M.border, -2),
         discFill = tex(owner, -7), discRing = tex(owner, -6),
     }
 end
@@ -50,6 +50,19 @@ local function bandPlate(M, key, frame)
     return M.art[key]
 end
 
+-- Ring look without a plate: an arc on the circle's lower edge in colour c, or none.
+A.ARC = 0.14
+function A.Arc(M, c)
+    local arc = M.art and M.art.arc
+    if not arc then return end
+    local s = A.Of()
+    arc:SetShown(c ~= nil and s ~= nil)
+    if c and s then
+        arc:SetTexture(s.ring)
+        arc:SetVertexColor(c[1], c[2], c[3], 1)
+    end
+end
+
 function A.Anchor(M, rim, k)
     local art = M.art
     if not art then return end
@@ -60,6 +73,12 @@ function A.Anchor(M, rim, k)
         t:SetPoint("TOPLEFT", M.border, "TOPLEFT", d, -d)
         t:SetPoint("BOTTOMRIGHT", M.border, "BOTTOMRIGHT", -d, d)
     end
+    -- The arc is the lowest seventh of the ring.
+    local high = ((M.border:GetHeight() or 0) - 2 * d) * A.ARC
+    art.arc:ClearAllPoints()
+    art.arc:SetPoint("TOPLEFT", M.border, "BOTTOMLEFT", d, d + math.max(1, high))
+    art.arc:SetPoint("BOTTOMRIGHT", M.border, "BOTTOMRIGHT", -d, d)
+    art.arc:SetTexCoord(0, 1, 1 - A.ARC, 1)
     for _, t in ipairs({ art.discFill, art.discRing }) do
         t:ClearAllPoints()
         t:SetPoint("TOPLEFT", M.border, "TOPLEFT", 0, 0)
@@ -100,9 +119,14 @@ function A.Paint(M, surf, alpha, ring)
         art.edgeFill:SetTexture(s.fill)
         art.edgeRing:SetTexture(s.ring)
         tint(art.edgeFill, C.pitch, 1)
-        -- Ring look: a fine gold line around the map.
-        local w = ns.MinimapLook.Ring() and C.gold or C.wellDeep
-        art.edgeRing:SetVertexColor(w[1], w[2], w[3], ns.MinimapLook.Ring() and 0.6 or (w[4] or 1))
+        if ns.MinimapLook.RingPlate() then
+            -- A gold light edge around the map, bright on top and faint below.
+            local g = C.gold
+            art.edgeRing:SetVertexColor(1, 1, 1, 1)
+            art.edgeRing:SetGradient("VERTICAL", CreateColor(g[1], g[2], g[3], 0.2), CreateColor(g[1], g[2], g[3], 0.9))
+        else
+            tint(art.edgeRing, C.wellDeep, C.wellDeep[4] or 1)
+        end
     end
     -- Round card: disc and band plates.
     local disc = round and (surf == "card" or surf == "glass")
@@ -111,15 +135,22 @@ function A.Paint(M, surf, alpha, ring)
     if disc then
         art.discFill:SetTexture(s.fill)
         art.discRing:SetTexture(s.ring)
-        if surf == "glass" then tint(art.discFill, C.pitch, 0.4 * alpha) else gradient(art.discFill, Theme.grad.lift1, alpha) end
+        if surf == "glass" then
+            tint(art.discFill, C.pitch, 0.4 * alpha)
+        else
+            -- The wide ring is a shade lighter, like a button.
+            gradient(art.discFill, ns.MinimapLook.RingPlate() and Theme.grad.lift2 or Theme.grad.lift1, alpha)
+        end
         art.discRing:SetVertexColor(ring[1], ring[2], ring[3], ring[4] or 1)
     end
     for key, frame in pairs({ headCard = M.head, footCard = M.foot }) do
         -- Ring look: the zone's field always has its plate.
-        local field = key == "headCard" and ns.MinimapLook.Ring()
+        local ringHead = key == "headCard" and ns.MinimapLook.Ring()
+        local field = ringHead and ns.MinimapLook.RingPlate()
         local p = (disc or field) and bandPlate(M, key, frame) or art[key]
         if p then
             local on = (disc or field) and frame ~= nil and not (key == "headCard" and ns.MinimapLook.OnMap())
+                and not (ringHead and not field)
             p:SetShown(on)
             if on then
                 if surf == "glass" and not field then p:SetFill(C.pitch, 0.4 * alpha) else p:SetFill(Theme.grad.lift1, alpha) end

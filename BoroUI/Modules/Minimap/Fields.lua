@@ -216,7 +216,7 @@ end
 function F.Layout()
     local M = mod()
     if not M.started then return end
-    local h = ns.MinimapLook.HeadHeight() - 4
+    local h = ns.MinimapLook.ZoneRow() - 4
     local headWas = headBox and headBox:IsShown() or false
     if headBox then
         local w, n = row(headBox, "head", h)
@@ -228,18 +228,26 @@ function F.Layout()
     for _, key in ipairs(F.KEYS) do
         if F.Place(key) == "foot" and buttons[key] and buttons[key].has then wantFoot = true end
     end
-    if wantFoot and not M.foot then M.EnsureFoot() end
+    -- The boxed buttons may stand in the foot bar: it shows for them too, the fields move left.
+    local ML = ns.MinimapLook
+    local buttons = ML.ButtonsInFoot()
+    if (wantFoot or buttons) and not M.foot then M.EnsureFoot() end
     if M.foot then
         if not footBox then
             footBox = CreateFrame("Frame", nil, M.foot)
-            footBox:SetPoint("CENTER", M.foot, "CENTER", 0, 0)
             F.footBox = footBox
+        end
+        footBox:ClearAllPoints()
+        if buttons then
+            footBox:SetPoint("LEFT", M.foot, "LEFT", PADX + 2, 0)
+        else
+            footBox:SetPoint("CENTER", M.foot, "CENTER", 0, 0)
         end
         local w, n = row(footBox, "foot", h)
         footBox:SetSize(math.max(1, w), h)
-        local room = (M.foot:GetWidth() or 0) - 2 * PADX
+        local room = (M.foot:GetWidth() or 0) - 2 * PADX - (buttons and 3 * (ML.SlotSize() + ML.GAP) or 0)
         footBox:SetScale((room > 0 and w > room) and math.max(0.6, room / w) or 1)
-        M.foot:SetShown(n > 0)
+        M.foot:SetShown(n > 0 or buttons)
     end
     layoutBadge()
     -- A bar that came or went: the map is laid out again.

@@ -114,7 +114,14 @@ local function build()
 
     -- Form und Größe.
     s.area("shape", "Form und Größe")
-    s.section("Form und Symbolgröße", "Breite Formen zeigen oben und unten weniger von der Karte")
+    s.section("Vorlagen", "Vier fertige Looks; ein Klick stellt Form, Fläche, Rand, Kopf, Knöpfe und Infofelder um")
+    for _, p in ipairs(ns.MinimapLook.PRESETS) do
+        s.action(p[2], 240, p[3], function()
+            ns.MinimapLook.ApplyPreset(p[1])
+            Options:Refresh()
+        end)
+    end
+    s.section("Form und Symbolgröße", "Quadrat oder Kreis")
     s.row("Form", UI.Choice(f, Options.SHAPES, getter("shape"), setter("shape"), apply))
     s.note("Rund: Kopf- und Fußleiste stehen als eigene Bänder über und unter dem Kreis, Knöpfe und Marken rücken auf den Kreis.")
     local IS, MS, SC = Options.ICON_SCALE, Options.MAP_SIZE, Options.MAP_SCALE
@@ -138,10 +145,11 @@ local function build()
     s.row("Fläche", UI.Choice(f, { { "card", "Karte" }, { "head", "Nur Kopf" }, { "glass", "Glas" },
         { "none", "Ohne" } }, getter("surface"), setter("surface"), apply))
     s.row("Deckkraft", UI.Stepper(f, getter("cardAlpha"), setter("cardAlpha"), 0.2, 1, 0.05, pct, apply))
-    s.row("Rand", UI.Stepper(f, getter("rim"), setter("rim"), 0, 6, 1, px, apply))
+    s.row("Rand", UI.Stepper(f, getter("rim"), setter("rim"), 0, 12, 1, px, apply))
+    s.check("Schleier auf der Karte (Quadrat): dunkelt den oberen und unteren Rand ab", getter("veil"), setter("veil"), apply)
     s.row("Linie", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
         getter("borderColor"), setter("borderColor"), apply))
-    s.note("Ab 3\194\160px Rand runden sich die Ecken wie beim Quest-Tracker, darunter werden sie eckig.")
+    s.note("Ab 3\194\160px Rand runden sich die Ecken wie beim Quest-Tracker, darunter werden sie eckig. Bei der runden Karte ist der Rand die Breite des Rings.")
 
     -- Kopfleiste.
     s.area("head", "Kopfleiste")
@@ -151,6 +159,8 @@ local function build()
     s.row("Platz", UI.Choice(f, { { "top", "Über der Karte" }, { "bottom", "Unter der Karte" },
         { "over", "Auf der Karte" }, { "ring", "Am Ring (runde Karte)" } },
         getter("headPos"), setter("headPos"), apply))
+    s.row("Feld am Ring", UI.Choice(f, { { "plate", "Plakette" }, { "free", "Frei" } },
+        function() return cfg().ringField or "plate" end, setter("ringField"), apply))
     s.check("Gespiegelt (Zone rechts, Uhr und Kalender links)", getter("headMirror"), setter("headMirror"), apply)
     s.row("Höhe", UI.Stepper(f, getter("headHeight"), setter("headHeight"), 18, 40, 1, px, apply))
     s.row("Band", UI.Choice(f, { { "band", "Dunkles Band" }, { "dark", "Dunkel" }, { "flat", "Ohne" } },
@@ -182,6 +192,8 @@ local function build()
         function(v) mm:SetClock("local", v) end)
     s.row("Schrift", UI.Dropdown(f, 220, fonts, getter("clockFont"), setter("clockFont"), apply, fontPreview))
     s.row("Größe", UI.Stepper(f, getter("clockSize"), setter("clockSize"), 9, 20, 0.5, pt, apply))
+    s.row("Farbe", UI.Choice(f, { { "soft", "Hell" }, { "gold", "Gold" } },
+        function() return cfg().clockColor or "soft" end, setter("clockColor"), apply))
 
     -- Knöpfe.
     s.area("buttons", "Knöpfe")
@@ -193,6 +205,9 @@ local function build()
     showCheck(s, "diel", "Tag / Nacht (Sonne, Mond)")
     s.row("Hintergrund", UI.Choice(f, { { "plates", "Kästen" }, { "plain", "Nur unter der Maus" } },
         getter("headButtons"), setter("headButtons"), apply))
+    s.row("Platz", UI.Choice(f, { { "head", "Kopfleiste" }, { "foot", "Fußleiste" } },
+        function() return cfg().buttonsPos or "head" end, setter("buttonsPos"), apply))
+    s.check("Knöpfe nur zeigen, wenn die Maus auf der Karte ist", getter("buttonHover"), setter("buttonHover"), apply)
     s.row("Größe", UI.Stepper(f, getter("headItemScale"), setter("headItemScale"), 0.6, 1.6, 0.05, pct, apply))
     s.section("Post und Handwerk", "Das Symbol für neue Post und Handwerksaufträge")
     s.row("Ecke", UI.Choice(f, CORNERS, getter("indicatorPos"), setter("indicatorPos"), apply))

@@ -147,6 +147,8 @@ function V.Apply(combat)
         barsDimmed = dim
         barAlpha(dim and 0 or 1)
     end
+    -- The boxed buttons only under the pointer.
+    ns.MinimapLook.HideSlots(o.buttonHover == true and not hidden and not V.over)
     V.Watch()
 end
 
@@ -166,7 +168,7 @@ local function check()
 end
 V.Check = check
 function V.Watch()
-    local want = (cfg().hover or "off") ~= "off" and not V.hidden
+    local want = ((cfg().hover or "off") ~= "off" or cfg().buttonHover == true) and not V.hidden
     if want and not poll then
         poll = ns.Scheduler:Every(0.2, check, V)
     elseif not want and poll then
