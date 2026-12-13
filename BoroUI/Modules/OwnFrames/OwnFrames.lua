@@ -600,9 +600,10 @@ function M.Geometry(key, o)
     local size = math.max(10, math.min(15, o.health - 8))
     if S.round then
         -- Round: the portrait circle is larger than the bars; target and focus carry it on the right.
-        -- The power bar is a tab: shorter, at least 8 high, its top tucked under the health bar.
-        local tab = hasPower and math.max(powerH, 8) or 0
-        local tuck = 3
+        -- The power bar is a tab: shorter, its top tucked under the health bar. What shows is as
+        -- high as the setting, at least 8 and at least three tenths of the health bar.
+        local tuck = 4
+        local tab = hasPower and (math.max(powerH, 8, math.floor(o.health * 0.3)) + tuck) or 0
         local barsH = o.health + (hasPower and (tab - tuck) or 0)
         local ring = 3
         local d = barsH + (small and 6 or 12)
