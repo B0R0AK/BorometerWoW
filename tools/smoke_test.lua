@@ -3297,6 +3297,37 @@ test("own unit frames: no threat edge on the target unless switched on (wish 02.
     S.canAttack, S.threat, S.unitExists.target = old, nil, nil
 end)
 
+test("own unit frames: round design shows threat on the ring, on the bar edges by choice, and keeps it over a layout", function()
+    local OF = ns.OwnFramesModule
+    local c = ns.Config:Get("ownframes")
+    local f = BorometerUnit_player
+    local oldStyle, oldRound = c.style, c.threatRound
+    c.style = "round"
+    OF:ApplyChanged()
+    local r = f.roundParts
+    assert(r and r.on, "the round design is on")
+    local line = r.edges[f.health].lines[1]
+    local usual = line.vcolor[1]
+    S.threat = 3
+    OF.UpdateThreat(f)
+    local red = f.threatColor
+    assert(not f.threatEdge.shown and r.rim.vcolor[1] == red[1] and r.rim.vcolor[2] == red[2], "the ring takes the colour, no box")
+    assert(line.vcolor[2] == red[2], "the bar edges too")
+    -- A new layout paints the usual colours; the threat colour comes back.
+    OF.LayoutStyle(f, OF.FrameConfig("player"), OF.Geometry("player"), OF.STYLES.round)
+    assert(r.rim.vcolor[2] == red[2], "still on the ring after a layout")
+    -- Ring only.
+    c.threatRound = "ring"
+    OF.UpdateThreat(f)
+    assert(r.rim.vcolor[2] == red[2] and line.vcolor[1] == usual and line.vcolor[2] ~= red[2], "only the ring")
+    S.threat = 0
+    OF.UpdateThreat(f)
+    assert(r.rim.vcolor[2] ~= red[2] or r.rim.vcolor[1] ~= red[1], "no threat: the ring's own colour")
+    S.threat = nil
+    c.style, c.threatRound = oldStyle, oldRound
+    OF:ApplyChanged()
+end)
+
 test("own unit frames: debuffs beside each party row from Blizzard's aura container", function()
     -- Since 02.12.2026 the aura elements of the setting "party" (AuraElements.lua), given by default.
     local h = BorometerUnit_party2.auraEls.debuffs

@@ -257,6 +257,9 @@ function B.General(s, f)
     s.sub("Aggro")
     s.check("Aggro als farbiger Rand (gelb, orange, rot)", og("threat"), os_("threat"), apply)
     s.check("Aggro auch an Ziel, Fokus und Boss zeigen", og("threatEnemy"), os_("threatEnemy"), apply)
+    s.row("Aggro im Design „Rund“", UI.Choice(f, { { "all", "Ring und Balkenrand" }, { "ring", "Nur Porträtring" } },
+        function() return ns.Config:Get("ownframes").threatRound or "all" end,
+        function(v) ns.Config:Get("ownframes").threatRound = v end, apply))
     s.sub("Tooltip")
     s.check("Tooltip beim Überfahren", og("tooltip"), os_("tooltip"), apply)
     s.check("Tooltip im Kampf", og("tooltipCombat"), os_("tooltipCombat"), apply)

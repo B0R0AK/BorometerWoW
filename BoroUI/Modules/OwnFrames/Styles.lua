@@ -229,6 +229,8 @@ function OF.RoundThreat(f, c)
     if not (r and r.on) then return false end
     local rim = c or ringColor()
     r.rim:SetVertexColor(rim[1], rim[2], rim[3], 1)
+    -- "Ring only" leaves the bar edges alone, unless the frame shows no portrait.
+    if c and ns.Config:Get("ownframes").threatRound == "ring" and f.portrait:IsShown() then c = nil end
     local ec = c or edgeColor()
     for _, e in pairs(r.edges or {}) do
         for _, t in ipairs(e.lines) do t:SetVertexColor(ec[1], ec[2], ec[3], c and 1 or (ec[4] or 1)) end
@@ -255,6 +257,8 @@ function OF.LayoutStyle(f, o, g, S)
     end
     -- The light edge at the end of the fill belongs to the flat bars.
     if f.spark then f.spark:SetShown(not (round or blizz)) end
+    -- The layout painted the usual colours: a threat colour that is up comes back.
+    if f.threatLast and (round or forge) then OF.RoundThreat(f, f.threatColor) end
 end
 
 -- Designer preview: round portrait, Blizzard's art, the note on the fixed size.
