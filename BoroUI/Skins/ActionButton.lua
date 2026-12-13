@@ -146,7 +146,8 @@ end
 local function showSlot(p)
     local o = cfg()
     local filled = p.icon == nil or p.icon:IsShown()
-    local on = filled or o.empty ~= "hidden" or grid
+    -- A bar can have its own choice for empty slots.
+    local on = filled or (p.bar and p.bar.empty or o.empty) ~= "hidden" or grid
     local rim = on and p.style ~= "none"
     if p.rimOn ~= rim then
         p.rimOn = rim
@@ -167,6 +168,8 @@ end
 function AS.Style(b)
     if not usable(b) then return end
     local p = parts[b] or build(b)
+    local AB = ns.ActionBarsModule
+    p.bar = AB and AB.BarOf(b) or nil
     apply(b, p)
     showSlot(p)
     return p

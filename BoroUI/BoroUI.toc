@@ -292,6 +292,7 @@ Modules\Options\ModulesPage.lua
 Modules\Options\ToolsPage.lua
 Modules\Options\AurasPage.lua
 Modules\Options\ActionBarsPreview.lua
+Modules\Options\ActionBarsPlan.lua
 Modules\Options\ActionBarsPage.lua
 Modules\Options\WorldMapPage.lua
 Modules\Options\CooldownsPage.lua

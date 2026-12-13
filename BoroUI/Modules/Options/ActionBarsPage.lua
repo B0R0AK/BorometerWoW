@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 -- Settings page "Aktionsleisten": areas Knöpfe, Texte, Leisten, Sonderleisten, Mikromenü.
 local P = {}
@@ -9,21 +10,18 @@ P.AREAS = { { "buttons", "Knöpfe" }, { "texts", "Texte" }, { "bars", "Leisten" 
 P.area = "buttons"
 P.bar = 1   -- the bar shown in "Leisten"
 
--- Bars 1-8 as tiles.
-local BARS = { { 1, "Leiste 1", "Hauptleiste mit Seitenwechsel" }, { 2, "Leiste 2", "Blizzard: unten links" },
-    { 3, "Leiste 3", "Blizzard: unten rechts" }, { 4, "Leiste 4", "Blizzard: rechts" },
-    { 5, "Leiste 5", "Blizzard: links daneben" }, { 6, "Leiste 6", "Zusatzleiste" }, { 7, "Leiste 7", "Zusatzleiste" },
-    { 8, "Leiste 8", "Zusatzleiste" } }
+-- The bars to choose from: 1 to 8, stance bar, pet bar.
+local BARS = { { 1, "1" }, { 2, "2" }, { 3, "3" }, { 4, "4" }, { 5, "5" }, { 6, "6" }, { 7, "7" }, { 8, "8" },
+    { 9, "Haltung" }, { 10, "Begleiter" } }
 P.BARS = BARS
+P.copyTo = "all"  -- target of "Übertragen"
 
 -- Mover ids to areas; a bar is chosen too.
 function P.AreaOf(id)
     if type(id) ~= "string" then return nil end
     if id == "Holder_micromenu" or id == "Holder_bagbar" then return "micro" end
     local i = tonumber(id:match("^ActionBar(%d+)$") or "")
-    if not i then return nil end
-    if i == 9 then return "special" end
-    if i >= 1 and i <= 8 then
+    if i and i >= 1 and i <= 10 then
         P.bar = i
         return "bars"
     end
@@ -40,7 +38,7 @@ local pct = ns.Theme.Pct
 -- max (nil: the bar's number of buttons), step.
 P.LIMITS = { count = { "Knöpfe", 1, nil, 1 }, columns = { "Je Reihe", 1, nil, 1 }, size = { "Größe", 20, 64, 1 },
     spacing = { "Abstand", 0, 16, 1 }, alpha = { "Deckkraft im Kampf", 0.1, 1, 0.05 } }
-function P.Most(i) return i == 9 and 10 or 12 end
+function P.Most(i) return ns.ActionBarsModule.Most(i) end
 -- A stepper of a bar value by P.LIMITS.
 function P.Stepper(parent, key, get, set, most, fmt, onChange)
     local l = P.LIMITS[key]
@@ -50,22 +48,26 @@ end
 -- Bars are arranged only with "Leisten anordnen" on.
 local function arranging() return ns.ModulesPage.FeatureOn("ActionBars") end
 
--- The rows of one bar (index: a number or a function giving it).
-local function barRows(s, f, index, most)
+-- The rows of one bar (index: a function giving the bar's number).
+local function barRows(s, f, i)
     local UI = ns.UI
-    local AB = ns.ActionBarsModule
-    local function i() return type(index) == "function" and index() or index end
+    local AB, V = ns.ActionBarsModule, ns.ActionBarVisibility
     local function g(k) return function() return AB.BarConfig(i())[k] end end
     local function st(k) return function(v) AB.BarConfig(i())[k] = v end end
     local function relayout() AB:Layout(i()) s.refresh() end
     local function visible()
-        if ns.ActionBarVisibility then ns.ActionBarVisibility.Apply(i()) end
+        V.Apply()
         s.refresh()
     end
     local function on() return arranging() and AB.BarConfig(i()).enabled and true or false end
+    -- The limit of count and columns follows the bar: its stepper asks each time.
     local function row(key, fmt, apply)
-        local c, label = P.Stepper(f, key, g(key), st(key), most, fmt, apply)
-        s.row(label, c)
+        local l = P.LIMITS[key]
+        local c = UI.Stepper(f, g(key), function(v)
+            if not l[3] then v = math.min(v, AB.Most(i())) end
+            AB.BarConfig(i())[key] = v
+        end, l[2], l[3] or 12, l[4], fmt, apply)
+        s.row(l[1], c)
     end
     s.needs(arranging)
     s.check("Diese Leiste anordnen (aus: Blizzards Platz nach /reload)", g("enabled"), st("enabled"), relayout)
@@ -75,16 +77,54 @@ local function barRows(s, f, index, most)
     row("columns", n, relayout)
     row("size", px, relayout)
     row("spacing", px, relayout)
+    s.row("Wachsen nach", UI.Choice(f, AB.GROWS, function() return AB.BarConfig(i()).grow or "right_down" end,
+        st("grow"), relayout))
     s.sub("Sichtbarkeit")
     s.needs(on)
+    s.row("Zeigen", UI.Choice(f, V.MODES, function() return V.Mode(AB.BarConfig(i())) end,
+        function(v) V.SetMode(AB.BarConfig(i()), v) end, visible))
     row("alpha", pct, visible)
     -- Out of combat: its own value once set, else the same as in combat.
     s.row("Deckkraft außerhalb Kampf", UI.Stepper(f, function()
         local o = AB.BarConfig(i())
         return o.alphaOOC or o.alpha
     end, st("alphaOOC"), 0, 1, 0.05, pct, visible))
-    s.check("Erst bei Maus darüber zeigen", g("fade"), st("fade"), visible)
+    s.row("Einblenden", UI.Stepper(f, function() return tonumber(AB.BarConfig(i()).fadeTime) or 0.2 end, st("fadeTime"),
+        0, 1, 0.05, function(v) return v <= 0 and L("Sofort") or ("%.2f\194\160s"):format(v) end, visible))
+    -- Coupled bars show together under the pointer.
+    local partners = { { 0, "Keiner" } }
+    for _, b in ipairs(BARS) do partners[#partners + 1] = b end
+    s.row("Zusammen mit", UI.Dropdown(f, 160, partners, function() return AB.BarConfig(i()).with or 0 end, function(v)
+        AB.BarConfig(i()).with = (v ~= 0 and v ~= i()) and v or nil
+    end, visible))
     s.check("Platte hinter der Leiste", g("plate"), st("plate"), visible)
+    s.check("Zeigen, solange ein Zauber am Zeiger hängt", function() return AB.BarConfig(i()).gridShow ~= false end,
+        st("gridShow"), visible)
+    s.note("„Zusammen mit“ gilt bei „Maus darüber“: Die Maus über einer der beiden Leisten zeigt beide. Ausgeblendete Knöpfe bleiben klickbar.")
+end
+
+-- Texts and empty slots of one bar: free under the gate, they belong to the look.
+local function barLook(s, f, i)
+    local UI = ns.UI
+    local AB = ns.ActionBarsModule
+    local function isOn(k) return function() return AB.BarConfig(i())[k] ~= false end end
+    local function st(k) return function(v) AB.BarConfig(i())[k] = v end end
+    local function text()
+        if ns.Skin.ApplyActionText then ns.Skin.ApplyActionText() end
+        s.refresh()
+    end
+    s.sub("Texte auf dieser Leiste")
+    s.check("Tastenbelegung", isOn("hotkey"), st("hotkey"), text)
+    s.check("Makroname", isOn("macro"), st("macro"), text)
+    s.check("Anzahl", isOn("counts"), st("counts"), text)
+    s.row("Leere Plätze", UI.Choice(f, { { "all", "Wie alle" }, { "well", "Mulde" }, { "hidden", "Ausblenden" } },
+        function() return AB.BarConfig(i()).empty or "all" end,
+        function(v) AB.BarConfig(i()).empty = v ~= "all" and v or nil end,
+        function()
+            if ns.ActionBarSkin then ns.ActionBarSkin.Apply() end
+            s.refresh()
+        end))
+    s.note("Größe, Schrift und Platz der Texte gelten für alle Leisten (Bereich „Texte“). Ein Text, der dort aus ist, bleibt aus.")
 end
 
 -- Rows of one text (key: hotkey | count | name | cd).
@@ -121,7 +161,6 @@ function P.Build()
             ns.BlizzardPage.MoveTile("Leisten verschieben", "Leisten, Haltungsleiste und Mikromenü an ihren Platz ziehen",
                 function()
                     if P.area == "micro" then return "Holder_micromenu" end
-                    if P.area == "special" then return "ActionBar9" end
                     return "ActionBar" .. (P.bar or 1)
                 end),
             -- Edit Mode through a secure tile.
@@ -190,21 +229,55 @@ function P.Build()
 
     -- Leisten.
     s.area("bars", "Leisten")
-    s.section("Leiste", "Leiste wählen; alles darunter gilt für sie")
-    s.custom(UI.ChoiceTiles(f, s.inner, 4, BARS, function() return P.bar end, function(v) P.bar = v end,
-        function() s.refresh() end), 120)
-    barRows(s, f, function() return P.bar end, 12)
-    s.note("Leiste 1 ist die Hauptleiste mit Seitenwechsel (Gestalten, Fahrzeuge). Leisten 2–8 erscheinen nur, "
-        .. "wenn sie in Blizzards Edit Mode eingeschaltet sind. Anordnen geht außerhalb des Kampfes. Für Leisten, "
-        .. "die BoroUI nicht anordnet, gelten Größe, Abstand und Sichtbarkeit aus dem Edit Mode.")
+    local function bar() return P.bar end
+    s.section("Deine Leisten", "Klick wählt eine Leiste; blasse Leisten zeigt Blizzard gerade nicht")
+    local plan = ns.ActionBarsPlan.Build(f, s.inner, bar, function(v) P.bar = v end, function() s.refresh() end)
+    s.custom(plan, (plan:GetHeight() or 200) + 8)
+    s.row("Leiste", UI.Choice(f, BARS, bar, function(v) P.bar = v end, function() s.refresh() end))
+    s.sub("Vorlagen")
+    s.needs(arranging)
+    local AB = ns.ActionBarsModule
+    local function arranged()
+        plan:Refresh()
+        s.refresh()
+    end
+    s.row("Anordnung", UI.Choice(f, AB.PRESETS, function() return nil end, function(v) AB.Preset(v) end, arranged))
+    local back = s.button("Vorlage zurücknehmen", 200, function()
+        AB.UndoPreset()
+        arranged()
+    end)
+    s.enable(back, function() return arranging() and AB.CanUndoPreset() end)
+    s.skip(32)
+    s.note("Eine Vorlage setzt für die Leisten 1 bis 5 nur Knöpfe je Reihe und Platz; Größe und Abstand bleiben. "
+        .. "„H“ ist die Haltungsleiste, „B“ die Begleiterleiste.")
+    s.section("Gewählte Leiste", "Raster, Sichtbarkeit und Texte der Leiste, die oben gewählt ist")
+    barRows(s, f, bar)
+    barLook(s, f, bar)
+    s.sub("Übertragen")
+    local targets = { { "all", "Alle Leisten 1–8" } }
+    for _, b in ipairs(BARS) do targets[#targets + 1] = { b[1], b[1] <= 8 and ("Leiste " .. b[2]) or b[2] } end
+    s.row("Übertragen auf", UI.Dropdown(f, 180, targets, function() return P.copyTo end, function(v) P.copyTo = v end))
+    s.button("Einstellungen übertragen", 220, function()
+        if P.copyTo == "all" then
+            for t = 1, 8 do AB.Copy(P.bar, t) end
+        else
+            AB.Copy(P.bar, P.copyTo)
+        end
+        AB:Layout()
+        if ns.Skin.ApplyActionText then ns.Skin.ApplyActionText() end
+        arranged()
+    end)
+    s.skip(32)
+    s.note("Überträgt Raster, Sichtbarkeit, Texte und leere Plätze der gewählten Leiste; Platz und „anordnen“ bleiben. "
+        .. "Leiste 1 ist die Hauptleiste mit Seitenwechsel. Leisten 2–8 erscheinen nur, wenn sie in Blizzards Edit Mode "
+        .. "eingeschaltet sind. Die Begleiterleiste ordnet BoroUI erst an, wenn sie hier eingeschaltet wird. "
+        .. "Anordnen geht außerhalb des Kampfes.")
 
     -- Sonderleisten.
     s.area("special", "Sonderleisten")
-    s.section("Haltungsleiste", "Gestalten, Haltungen und Auren; Blizzard zeigt so viele Knöpfe, wie die Klasse hat")
-    barRows(s, f, 9, 10)
     s.section("Weitere Leisten und Knöpfe", "Im selben Bild wie die Knöpfe der Leisten")
-    s.sub("Begleiter- und Besitzleiste")
-    s.note("Platz, Größe und Abstand dieser beiden Leisten stellt Blizzards Edit Mode ein.")
+    s.sub("Besitzleiste")
+    s.note("Platz, Größe und Abstand der Besitzleiste stellt Blizzards Edit Mode ein. Haltungs- und Begleiterleiste stehen unter „Leisten“.")
     s.sub("Extra-Aktionsknopf und Zonenfähigkeit")
     s.check("Rahmenkunst um den Knopf zeigen", cfgGet("actionbars", "extraArt"), cfgSet("actionbars", "extraArt"), look)
 

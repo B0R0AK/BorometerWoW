@@ -120,6 +120,9 @@ end
 function AT.Apply(b)
     if not isWidget(b) then return end
     local o = cfg()
+    -- A bar can switch a text off for its own buttons.
+    local AB = ns.ActionBarsModule
+    local bar = AB and AB.BarOf(b) or nil
     local overlay = b.TextOverlayContainer
     local key, count, name = b.HotKey, b.Count, b.Name
     if isWidget(overlay) then
@@ -130,18 +133,18 @@ function AT.Apply(b)
         -- Room for the whole binding.
         local w = b:GetWidth()
         if type(w) == "number" and w > 0 then key:SetSize(w, 0) end
-        key:SetAlpha(o.showHotkey ~= false and 1 or 0)
+        key:SetAlpha((o.showHotkey ~= false and not (bar and bar.hotkey == false)) and 1 or 0)
         keyText(b, key, o)
     end
     if dress(count, b, Theme.display, o, "count", C.lite) then
-        count:SetAlpha(o.showCount ~= false and 1 or 0)
+        count:SetAlpha((o.showCount ~= false and not (bar and bar.counts == false)) and 1 or 0)
     end
     if dress(name, b, Theme.body, o, "name", C.inkSoft) then
         -- One line as wide as the button.
         local w = b:GetWidth()
         if type(w) == "number" and w > 0 then name:SetSize(w, 0) end
         if type(name.SetWordWrap) == "function" then name:SetWordWrap(false) end
-        name:SetAlpha(o.showMacroName ~= false and 1 or 0)
+        name:SetAlpha((o.showMacroName ~= false and not (bar and bar.macro == false)) and 1 or 0)
     end
     -- Cooldown numbers: the engine's font string; BoroUI's switch only hides by alpha.
     local cd = isWidget(b.cooldown) and b.cooldown or b.Cooldown

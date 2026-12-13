@@ -3947,34 +3947,55 @@ test("Buffs und Debuffs: head with switch and tiles, an area per window, search 
     BorometerSettings:Hide()
 end)
 
-test("Aktionsleisten: head with switch and tiles, areas for the bars, a bar picked by tiles or mover", function()
+test("Aktionsleisten: head with switch and tiles, a plan of the bars, a bar picked by plan, choice or mover", function()
     local St, P = ns.Settings, ns.ActionBarsPage
-    local AB = ns.ActionBarsModule
-    local f = pageCheck("actionbars", P, "bars", { "Bar" })
+    local AB, V = ns.ActionBarsModule, ns.ActionBarVisibility
+    local f = pageCheck("actionbars", P, "bars", { "Your bars", "Chosen bar" })
     assert(f.tiles.move and f.tiles.editmode, "move and Edit Mode tiles")
     assert(f.tiles.editmode.template == "SecureActionButtonTemplate" and f.tiles.editmode.macro, "Edit Mode by its own command")
     assert(f.tiles.editmode.title.text == "Open Edit Mode")
-    -- Pick bar 3 by its tile: the rows below follow it.
-    local tiles
-    for _, it in ipairs(f.items) do if it.obj.tiles then tiles = it.obj end end
-    for _, t in ipairs(tiles.tiles) do
-        assert(t.points[1][4] + t:GetWidth() <= f.inner, "bar tile inside the card")
-        if t.value == 3 then t.scripts.OnClick(t) end
-    end
+    -- The plan: a box per bar, stance and pet bar too; a click picks the bar.
+    local plan
+    for _, it in ipairs(f.items) do if it.obj.pieces then plan = it.obj end end
+    assert(plan and #plan.pieces == 10 and plan.pieces[9].text.text == "H" and plan.pieces[10].text.text == "B", "ten boxes")
+    assert(plan.w <= f.inner and plan.h <= 230, "the plan fits the card")
+    plan.pieces[3].scripts.OnClick(plan.pieces[3])
     assert(P.bar == 3, "bar 3 picked")
     local size0, other = AB.BarConfig(3).size, AB.BarConfig(1).size
     assert(press(control(f, "bars", "Size"), "+"), "size stepper")
     assert(AB.BarConfig(3).size == size0 + 1 and AB.BarConfig(1).size == other, "size of bar 3 only")
     AB.BarConfig(3).size = size0
-    -- Movers: a bar opens "Leisten" with that bar, the stance bar and the micro menu their own areas.
+    -- Movers: every bar opens "Leisten" with that bar, the micro menu its own area.
     assert(St.AreaOf("actionbars", "ActionBar5") == "bars" and P.bar == 5, "bar 5 chosen")
-    assert(St.AreaOf("actionbars", "ActionBar9") == "special" and St.AreaOf("actionbars", "Holder_micromenu") == "micro")
-    St:Open("actionbars", "special")
-    assert(f.area == "special", "opened on the special bars (stance bar)")
-    -- Search: "only on mouse over" stands in bars, stance bar and micro menu.
-    local fades = 0
-    for _, e in ipairs(St:Search(ns.L("Erst bei Maus darüber zeigen"))) do if e.key == "actionbars" then fades = fades + 1 end end
-    assert(fades == 3, "one hit per area: " .. fades)
+    assert(St.AreaOf("actionbars", "ActionBar9") == "bars" and P.bar == 9, "the stance bar is a bar like the others")
+    assert(St.AreaOf("actionbars", "ActionBar10") == "bars" and P.bar == 10 and St.AreaOf("actionbars", "Holder_micromenu") == "micro")
+    -- The stance and pet bar have ten buttons at most.
+    AB.BarConfig(10).count = 10
+    press(control(f, "bars", "Buttons"), "+")
+    assert(AB.BarConfig(10).count == 10, "no eleventh pet button")
+    -- The pet bar is left to Blizzard until switched on.
+    assert(AB.BarConfig(10).enabled == false and AB.BarConfig(9).enabled == true, "pet bar off by default")
+    -- Copy: grid and visibility of a bar go to another, its place and switch stay.
+    local a, b2 = AB.BarConfig(2), AB.BarConfig(3)
+    local keep = { a.columns, a.show, a.fade, a.hotkey, b2.columns, b2.show, b2.fade, b2.hotkey, b2.enabled }
+    a.columns, a.hotkey = 6, false
+    V.SetMode(a, "combat")
+    AB.Copy(2, 3)
+    assert(b2.columns == 6 and b2.show == "combat" and b2.hotkey == false and b2.enabled == keep[9], "copied, still arranged as before")
+    AB.Copy(2, 9)
+    assert(AB.BarConfig(9).count <= 10, "a copy keeps the smaller bar's limit")
+    a.columns, a.show, a.fade, a.hotkey = keep[1], keep[2], keep[3], keep[4]
+    b2.columns, b2.show, b2.fade, b2.hotkey = keep[5], keep[6], keep[7], keep[8]
+    AB.Copy(3, 9)
+    -- A ready arrangement sets buttons per row and place, and can be taken back.
+    local movers = ns.Config:Get("movers")
+    local was1, was2, cols1 = movers.ActionBar1, movers.ActionBar2, AB.BarConfig(1).columns
+    AB.Preset("block")
+    assert(AB.BarConfig(1).columns == 6 and AB.BarConfig(2).columns == 6, "two blocks of six per row")
+    assert(movers.ActionBar1[3] < 0 and movers.ActionBar2[3] > 0 and AB.CanUndoPreset(), "side by side")
+    AB.UndoPreset()
+    assert(AB.BarConfig(1).columns == cols1 and movers.ActionBar1 == was1 and movers.ActionBar2 == was2 and not AB.CanUndoPreset(), "taken back")
+    -- Search: the texts area is found.
     local hit
     for _, e in ipairs(St:Search(ns.L("Makronamen zeigen"))) do if e.key == "actionbars" then hit = e end end
     St:GoTo(hit)
@@ -6014,8 +6035,25 @@ test("action bars: Blizzard's buttons anchored to Borometer's holders, sized and
     o.fade = true
     AB:Layout(1)
     assert(list[3].alpha == 0, "faded until mouseover")
-    o.fade = false
+    -- Coupled bars: the pointer over bar 2 shows bar 1 too.
+    local o2 = AB.BarConfig(2)
+    local was = { o2.show, o2.fade, o2.with, o.fadeTime }
+    o.fadeTime, o2.show, o2.fade, o2.with = 0, "hover", true, 1
+    AB:Layout()
+    BorometerActionBar2.mouseOver = true
+    S.update(0.11)
+    assert(list[3].alpha == 1, "shown with its partner")
+    BorometerActionBar2.mouseOver = false
+    S.update(0.11)
+    assert(list[3].alpha == 0, "and hidden with it")
+    -- A bar grows from the corner chosen.
+    o.grow = "left_up"
     AB:Layout(1)
+    assert(list[1].points[1][1] == "BOTTOMRIGHT" and list[2].points[1][4] < 0, "from the bottom right to the left")
+    o.grow = nil
+    o2.show, o2.fade, o2.with, o.fadeTime = was[1], was[2], was[3], was[4]
+    o.fade = false
+    AB:Layout()
 end)
 
 test("quest tracker: watched quests with objectives, turn-in line, secure item button, Blizzard's hidden", function()
@@ -22842,15 +22880,51 @@ do
             assert(fx.reals[7]:GetParent() ~= fx.mainReal and fx.reals[6]:GetParent() == fx.mainReal, "button 7 parked")
             assert(r1.alpha == 0 and V.Polling(), "faded, the pointer is polled")
             BorometerActionBar1.mouseOver = true
-            S.update(0.2)
-            assert(r1.alpha == 0.5, "under the pointer: the opacity out of combat")
+            S.update(0.11)
+            S.update(0.03)
+            assert(r1.alpha > 0 and r1.alpha < 0.5, "under the pointer the bar fades in: " .. tostring(r1.alpha))
+            for _ = 1, 10 do S.update(0.03) end
+            assert(r1.alpha == 0.5, "then it has the opacity out of combat")
+            -- Without a fade time the bar switches at once.
+            bar.fadeTime = 0
+            BorometerActionBar1.mouseOver = false
+            S.update(0.11)
+            assert(r1.alpha == 0, "no fade time: gone at once")
+            -- A spell on the pointer shows a hidden bar, so it can be dropped there.
+            S.fire("ACTIONBAR_SHOWGRID")
+            assert(r1.alpha == 0.5, "a spell on the pointer shows the bar")
+            S.fire("ACTIONBAR_HIDEGRID")
+            assert(r1.alpha == 0, "dropped: hidden again")
+            -- Other times to show: in combat, with a target.
+            V.SetMode(bar, "combat")
+            AB:Layout(1)
+            assert(r1.alpha == 0 and not bar.fade, "out of combat: hidden")
+            S.fire("PLAYER_REGEN_DISABLED")
+            assert(r1.alpha == 1, "in combat: shown at the opacity in combat")
+            S.fire("PLAYER_REGEN_ENABLED")
+            assert(r1.alpha == 0, "combat over: hidden")
+            V.SetMode(bar, "target")
+            AB:Layout(1)
+            S.unitExists = S.unitExists or {}
+            S.unitExists.target = true
+            S.fire("PLAYER_TARGET_CHANGED")
+            assert(r1.alpha == 0.5, "a target: shown")
+            S.unitExists.target = nil
+            S.fire("PLAYER_TARGET_CHANGED")
+            assert(r1.alpha == 0, "no target: hidden")
+            V.SetMode(bar, "hover")
+            assert(bar.fade == true and V.Mode(bar) == "hover", "the older switch follows")
+            AB:Layout(1)
+            BorometerActionBar1.mouseOver = true
+            S.update(0.11)
+            assert(r1.alpha == 0.5, "under the pointer again")
             assert(V.Plate(1).fill:IsShown(), "plate behind the bar")
             asBlizzard(function() fx.mainReal.shown = false end)   -- Blizzard hides the bar (vehicle)
             S.update(0.2)
             assert(not V.Plate(1).fill:IsShown(), "the plate follows Blizzard's bar")
             asBlizzard(function() fx.mainReal.shown = true end)
             BorometerActionBar1.mouseOver = false
-            bar.count, bar.fade, bar.plate, bar.alphaOOC = 12, false, false, nil
+            bar.count, bar.fade, bar.plate, bar.alphaOOC, bar.show, bar.fadeTime = 12, false, false, nil, nil, nil
             AB:Layout(1)
             assert(r1.alpha == 1 and fx.reals[7]:GetParent() == fx.mainReal, "back")
             assert(fx.mainSel.alpha == 0, "Blizzard's Edit Mode box of an arranged bar is quiet")
