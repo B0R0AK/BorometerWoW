@@ -138,11 +138,17 @@ local function applyRound(f, g, on)
             maskBar(f, b, e, true)
             for _, t in ipairs(e.lines) do t:SetVertexColor(ec[1], ec[2], ec[3], ec[4] or 1) end
         end
+        -- The power bar lies under the health bar, so its top is covered.
+        if f.power then
+            r.powerLevel = r.powerLevel or f.power:GetFrameLevel()
+            f.power:SetFrameLevel(math.max(0, f.health:GetFrameLevel() - 1))
+        end
         r.on = true
     elseif r and r.on then
         r.rim:SetShown(false)
         f.portrait:RemoveMaskTexture(r.mask)
         f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
+        if f.power and r.powerLevel then f.power:SetFrameLevel(r.powerLevel) end
         for _, b in ipairs(roundBars(f)) do
             if r.edges and r.edges[b] then maskBar(f, b, r.edges[b], false) end
         end

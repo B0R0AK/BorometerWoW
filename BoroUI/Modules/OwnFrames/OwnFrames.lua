@@ -600,8 +600,10 @@ function M.Geometry(key, o)
     local size = math.max(10, math.min(15, o.health - 8))
     if S.round then
         -- Round: the portrait circle is larger than the bars; target and focus carry it on the right.
-        local sep = 2
-        local barsH = o.health + (hasPower and (powerH + sep) or 0)
+        -- The power bar is a tab: shorter, at least 8 high, its top tucked under the health bar.
+        local tab = hasPower and math.max(powerH, 8) or 0
+        local tuck = 3
+        local barsH = o.health + (hasPower and (tab - tuck) or 0)
         local ring = 3
         local d = barsH + (small and 6 or 12)
         local outer = d + ring * 2
@@ -610,9 +612,13 @@ function M.Geometry(key, o)
         local barW = math.max(1, o.width - outer - gap)
         local barX = mirror and 0 or (outer + gap)
         local barY = -math.floor((outer - barsH) / 2 + 0.5)
-        return { w = o.width, h = outer, pad = 0, head = 0, portrait = outer, power = hasPower and powerH or 0,
+        -- The tab starts where the health bar's round end is over, on the portrait's side.
+        local tabW = math.max(1, math.floor(barW * 0.72))
+        local inset = math.floor(o.health / 2)
+        return { w = o.width, h = outer, pad = 0, head = 0, portrait = outer, power = tab,
             health = o.health, size = size, small = small, barX = barX, barY = barY, barW = barW,
-            powerX = barX, powerY = barY - o.health - sep, powerW = barW, round = true, mirror = mirror,
+            powerX = mirror and (barX + barW - inset - tabW) or (barX + inset), powerY = barY - o.health + tuck,
+            powerW = tabW, round = true, mirror = mirror,
             portraitX = mirror and (o.width - outer + ring) or ring, portraitY = -ring, portraitSize = d }
     end
     if S.forge then
@@ -781,7 +787,7 @@ local function layout(f)
         f.power:SetShown(hasPower)
         f.power:ClearAllPoints()
         f.power:SetPoint("TOPLEFT", g.powerX, g.powerY)
-        f.power:SetSize(g.powerW, math.max(1, powerH))
+        f.power:SetSize(g.powerW, math.max(1, g.round and g.power or powerH))
     end
 
     -- Texts: in the bar, the name above it (metal) or all above it (glass).

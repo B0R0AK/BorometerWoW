@@ -298,7 +298,7 @@ local function drawPreview()
     preview.power:SetShown(powerH > 0)
     preview.power:ClearAllPoints()
     preview.power:SetPoint("TOPLEFT", g.powerX * scale, g.powerY * scale)
-    preview.power:SetSize(g.powerW * scale, math.max(1, powerH) * scale)
+    preview.power:SetSize(g.powerW * scale, math.max(1, g.round and g.power or powerH) * scale)
     if preview.portrait then
         preview.portrait:SetShown(g.portrait > 0)
         if g.portrait > 0 then

@@ -9336,6 +9336,16 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     local r = f.roundParts
     assert(r and f.portrait.masks and f.portrait.masks[r.mask], "circle mask on the portrait")
     assert(r.rim.shown and r.rim.texture:find("uf%-ring", 1) and r.rim.w > g.portraitSize, "smooth metal ring over the portrait's edge")
+    -- The power bar is a tab: shorter than the health bar, tucked under it, drawn below it.
+    assert(g.power > 0, "the player has a power bar")
+    do
+        local tg = OF.Geometry("target")
+        assert(g.power >= 8 and f.power.h == g.power and f.power.w == g.powerW, "at least 8 high, sized from the geometry")
+        assert(g.powerW < g.barW and g.powerX > g.barX and g.powerX + g.powerW < g.barX + g.barW, "shorter, inside the bar's ends")
+        assert(g.powerY > g.barY - g.health and g.powerY < g.barY, "its top lies under the health bar")
+        assert(f.power:GetFrameLevel() < f.health:GetFrameLevel(), "drawn below the health bar")
+        assert(math.abs((tg.barX + tg.barW - tg.powerX - tg.powerW) - (g.powerX - g.barX)) < 0.01, "mirrored on the target")
+    end
     -- A small ring takes a smaller picture: a picture drawn far below its size looks jagged.
     do
         local Art, t = OF.RingArt, f:CreateTexture()
