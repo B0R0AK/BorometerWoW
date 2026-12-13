@@ -1053,3 +1053,4 @@
 - Neue Wahl bei „Platz“: „Am Ring (runde Karte)“. Der Zonenname steht als eigenes Feld mittig am unteren Rand des Kreises, Aufspüren und die Knöpfe mit Kasten (Kalender, Post, …) sitzen rechts auf dem Ring, die übrigen Teile (Uhr) stehen unter dem Feld. Der Kreis bekommt eine feine Goldlinie. Bei einer anderen Kartenform wirkt die Wahl wie „Unter der Karte“.
 - Profile mit runder Karte und Kopf „Über der Karte“ übernehmen den Look einmalig; die Wahl „Platz“ stellt zurück.
 - Noch nicht im Spiel geprüft.
+- Look „Ring“, nach Bild des Eigentümers (13.12.2026): Der Zonenname steht 2 Pixel höher und die Zustandslinie 1 Pixel tiefer, damit die Linie den Namen nicht mehr berührt. Noch nicht im Spiel geprüft.

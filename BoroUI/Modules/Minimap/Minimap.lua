@@ -538,7 +538,8 @@ local function layoutHead()
             MinimapZoneText:SetWordWrap(false)
             if ring then
                 -- The field is the zone's alone.
-                MinimapZoneText:SetPoint("CENTER", head, "CENTER", 0, dy)
+                -- A little up: the state line under the name needs room.
+                MinimapZoneText:SetPoint("CENTER", head, "CENTER", 0, dy + 2)
                 MinimapZoneText:SetWidth(math.max(60, (head:GetWidth() or 0) - 16))
                 MinimapZoneText:SetJustifyH("CENTER")
                 Zone.Layout("CENTER")

@@ -264,7 +264,7 @@ function Look.PaintAccent(M)
     local h = M.head:GetHeight() or 24
     if o.zoneAlign == "center" or Look.Ring() then
         a:SetSize(18, 2)
-        a:SetPoint("BOTTOM", M.head, "BOTTOM", 0, 3)
+        a:SetPoint("BOTTOM", M.head, "BOTTOM", 0, Look.Ring() and 2 or 3)
     else
         local side = o.headMirror and "RIGHT" or "LEFT"
         a:SetSize(2, math.max(8, h - 10))
