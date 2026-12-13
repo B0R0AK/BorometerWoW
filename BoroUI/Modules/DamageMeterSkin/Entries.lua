@@ -308,7 +308,8 @@ local function paint(entry, color)
         d.lifted = lifted
     end
     lifted[1], lifted[2], lifted[3] = c[1] + (1 - c[1]) * 0.35, c[2] + (1 - c[2]) * 0.35, c[3] + (1 - c[3]) * 0.35
-    local nameInk = goldEdge and C.lite or (o.nameColor == "row" and lifted) or C.text
+    -- Names in the row colour keep it on the own row too.
+    local nameInk = (o.nameColor == "row" and lifted) or (goldEdge and C.lite) or C.text
     -- Font and outline per text from the row designer; never touches text or values.
     local lay = DMS.LayoutOf and DMS.LayoutOf(entry)
     local ne, ve = lay and lay.name, lay and lay.value

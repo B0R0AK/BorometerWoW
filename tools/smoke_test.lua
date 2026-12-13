@@ -422,7 +422,7 @@ end)
 
 test("meter: a profile takes the look 'Schmal' once; the template sets it again on click", function()
     local m = ns.Config:Get("meter")
-    assert(m.lookVersion == 3, "taken on the first load")
+    assert(m.lookVersion == 4, "taken on the first load")
     assert(m.spellRow.on and m.spellRow.name.fromBar and m.bdBg == "pitch", "the breakdown belongs to the look")
     for k, v in pairs(DMS.LEAN) do
         if type(v) ~= "table" then assert(m[k] == v, "look sets " .. k) end
@@ -25841,6 +25841,16 @@ test("meter: title colour, hidden head buttons, hover veil, no place number, own
     assert(not w.glyphs.gear.shown and w.glyphs.minimize.shown, "a hidden gear has no sign")
     m.headIcons, m.showGear = nil, true
     DMS.ApplyAll()
+    -- Low head: buttons and session letter on one line just above the rows; title flush left.
+    m.headLow, m.showArrow = true, false
+    DMS.ApplyAll()
+    assert(dmWin.MinimizeButton.points[1][1] == "BOTTOMRIGHT", "minimize at the head's bottom")
+    assert(dmWin.SessionDropdown.points[1][5] == 0 and dmWin.SettingsDropdown.points[1][5] == 0, "letter level with the gear")
+    assert(w.title.points[1][2] == dmWin.DamageMeterTypeDropdown and #w.title.points == 1, "title starts at the left edge")
+    m.headLow, m.showArrow = nil, true
+    DMS.ApplyAll()
+    assert(dmWin.MinimizeButton.points[1][1] == "TOPRIGHT" and dmWin.SessionDropdown.points[1][5] == 3, "Blizzard's places again")
+    assert(#w.title.points == 2, "title after the arrow again")
     assert(not w.glyphs.gear.shown and w.headInks.gear.vertex[4] ~= 0, "Blizzard's art again")
     -- Window 2 reads its own values first, the meter's for the rest; window 1 never does.
     local two = { GetName = function() return "DamageMeterSessionWindow2" end }

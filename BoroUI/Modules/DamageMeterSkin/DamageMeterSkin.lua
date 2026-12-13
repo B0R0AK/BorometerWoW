@@ -74,11 +74,43 @@ function DMS.ConfigFor(win)
     end })
 end
 
+-- Places the head's parts. "low": everything sits just above the rows, the session letter level
+-- with the buttons. Without the arrow the title starts at the left edge, on the arrow's click area.
+local function placeHead(win, o)
+    local header, timer, minimize = win.Header, win.SessionTimer, win.MinimizeButton
+    local settings, session, title = win.SettingsDropdown, win.SessionDropdown, win.DamageMeterTypeDropdown.TypeName
+    local low = o.headLow == true
+    timer:ClearAllPoints()
+    minimize:ClearAllPoints()
+    settings:ClearAllPoints()
+    session:ClearAllPoints()
+    if low then
+        timer:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 1, 4)
+        minimize:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", -3, 1)
+        settings:SetPoint("RIGHT", minimize, "LEFT", -2, 0)
+        session:SetPoint("RIGHT", settings, "LEFT", -2, 0)
+    else
+        -- Blizzard's own places.
+        timer:SetPoint("TOPLEFT", header, "TOPLEFT", 1, -9)
+        minimize:SetPoint("TOPRIGHT", header, "TOPRIGHT", -3, -5)
+        settings:SetPoint("RIGHT", minimize, "LEFT", -2, -2)
+        session:SetPoint("RIGHT", settings, "LEFT", -2, 3)
+    end
+    title:ClearAllPoints()
+    if o.showArrow == false then
+        title:SetPoint("LEFT", win.DamageMeterTypeDropdown, "LEFT", 2, 0)
+    else
+        title:SetPoint("LEFT", win.DamageMeterTypeDropdown.Arrow, "RIGHT", 0, 3)
+        title:SetPoint("RIGHT", session, "LEFT", -5, 0)
+    end
+end
+
 -- Applies head and frame settings to a window.
 local function applyWindow(win)
     local w = windows[win]
     if not w then return end
     local o = DMS.ConfigFor(win)
+    placeHead(win, o)
     local card = o.chrome == "card"
     -- "bare": no card behind the rows, the head a band of its own.
     local bare = o.chrome == "bare"
@@ -110,6 +142,12 @@ local function applyWindow(win)
     local ink = o.titleColor == "dim" and C.dim or o.titleColor == "accent" and C.gold or C.text
     Theme:SetRole(w.title, "headline", ink, o.titleSize)
     if o.titleFont == "body" then w.title:SetFont(Theme.bodyBold, o.titleSize, Theme:Flags("")) end
+    -- An own outline for the head's texts (title, session letter, time).
+    if o.headEdge then
+        Theme:ApplyOutline(w.title, o.titleFont == "body" and Theme.bodyBold or Theme.display, o.titleSize, o.headEdge)
+        Theme:ApplyOutline(w.session, Theme.bodyBold, 12, o.headEdge)
+        Theme:ApplyOutline(w.timer, Theme.body, 11, o.headEdge)
+    end
     if w.border then
         w.border:SetShown(not bare and (o.border or card))
         local ring = o.borderColor == "accent" and C.gold or C.hairStrong
@@ -191,6 +229,7 @@ local function skinTitleBar(win)
     windows[win].headFill, windows[win].hair, windows[win].title = fill, hair, typeDropdown.TypeName
     windows[win].headPlate = headPlate
     DMS.Font(sessionDropdown.SessionName, "label", C.inkSoft)
+    windows[win].session = sessionDropdown.SessionName
     DMS.Tint(typeDropdown.Arrow, C.dim, true)
 
     -- The dropdown re-sets its atlas on every state; alpha survives that.
@@ -321,7 +360,8 @@ end
 DMS.LEAN = {
     colorMode = "class", fill = 0.45, lightCap = 0.3, barTexture = "flat", barRound = false, sheen = false,
     edge = true, edgeWidth = 3, laneColor = "pitch", laneAlpha = 0.6, self = "edge", hover = true, rank = true,
-    nameFont = "body", nameColor = "text", valueColor = "gold", textEdge = "shadow",
+    nameFont = "body", nameColor = "row", valueColor = "gold", textEdge = "slugthick", headEdge = "slugthick",
+    headLow = true,
     header = "theme", headerAlpha = 0, headLine = "hair", sessionPill = false, showArrow = false, headIcons = "own",
     titleFont = "body", titleSize = 12, titleColor = "dim", headButtons = 0.8, timer = true,
     chrome = "flat", cardAlpha = 0, border = false,
@@ -333,8 +373,12 @@ DMS.LEAN = {
         name = { point = "LEFT", x = 6, y = 0, fromBar = true }, value = { point = "RIGHT", x = -6, y = 0 } },
     bdBg = "pitch", breakdownAlpha = 0.8, bdBorder = "hair", bdShadow = false,
 }
--- What the look gained after its first version.
-local LEAN_LATER = { "headIcons", "lightCap", "spellRow", "bdBg", "breakdownAlpha", "bdBorder", "bdShadow" }
+-- What the look gained after the version named.
+local LEAN_LATER = {
+    [2] = { "headIcons", "lightCap", "spellRow", "bdBg", "breakdownAlpha", "bdBorder", "bdShadow" },
+    [3] = { "headLow", "nameColor", "textEdge", "headEdge" },
+}
+local LOOK_VERSION = 4
 
 function DMS.ApplyLean(keys)
     local o = DMS.Config()
@@ -345,7 +389,7 @@ function DMS.ApplyLean(keys)
     if not keys then
         for k, v in pairs(DMS.LEAN) do o[k] = type(v) == "table" and ns.Copy(v) or v end
     end
-    o.lookVersion = 3
+    o.lookVersion = LOOK_VERSION
 end
 
 local registered = false
@@ -357,10 +401,13 @@ function M:OnEnable()
     local o = DMS.Config()
     if not o.lookVersion then
         DMS.ApplyLean()
-    elseif o.lookVersion == 2 then
+    elseif o.lookVersion < LOOK_VERSION then
         -- A profile already in the look takes its later parts once; other looks stay.
-        if o.showArrow == false then DMS.ApplyLean(LEAN_LATER) end
-        o.lookVersion = 3
+        local lean = o.showArrow == false
+        for v = o.lookVersion, LOOK_VERSION - 1 do
+            if lean and LEAN_LATER[v] then DMS.ApplyLean(LEAN_LATER[v]) end
+        end
+        o.lookVersion = LOOK_VERSION
     end
     -- Runs once Blizzard_DamageMeter is loaded.
     Skin:Register("DamageMeter", BLIZZARD_ADDON, apply)
