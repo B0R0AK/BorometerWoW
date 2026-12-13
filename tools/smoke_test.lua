@@ -9281,7 +9281,7 @@ test("unit frames: marks on the portrait ring by classification, the rest halo",
     c.style = "forge"
     OF:Apply()
     local k, g = t.crest, OF.Geometry("target")
-    assert(k and k.outer.shown and k.outer.texture == OF.RingArt.OUTER and not k.star.shown and not k.halo.shown, "elite: a second ring")
+    assert(k and k.outer.shown and k.outer.texture:find("uf%-ring%-outer", 1) and not k.star.shown and not k.halo.shown, "elite: a second ring")
     assert(k.outer.w > t.forgeParts.rim.w and k.outer.points[1][2] == t.portrait, "around the portrait ring")
     assert(not f.crest.outer.shown and not BorometerUnit_tot.crest, "nothing on the player, nothing on small frames")
     cl = "rare"
@@ -9335,7 +9335,19 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     assert(f.h == g.h and f.portrait.shown, "frame height from the geometry, portrait shown")
     local r = f.roundParts
     assert(r and f.portrait.masks and f.portrait.masks[r.mask], "circle mask on the portrait")
-    assert(r.rim.shown and r.rim.texture == OF.RingArt.RING and r.rim.w > g.portraitSize, "smooth metal ring over the portrait's edge")
+    assert(r.rim.shown and r.rim.texture:find("uf%-ring", 1) and r.rim.w > g.portraitSize, "smooth metal ring over the portrait's edge")
+    -- A small ring takes a smaller picture: a picture drawn far below its size looks jagged.
+    do
+        local Art, t = OF.RingArt, f:CreateTexture()
+        local _, screen = GetPhysicalScreenSize()
+        local unit = screen / 768 * t:GetEffectiveScale()  -- real pixels per unit
+        Art.Sized(t, Art.RING, 300 / unit)
+        assert(t.texture == Art.RING, "big: the full picture")
+        Art.Sized(t, Art.RING, 100 / unit)
+        assert(t.texture:find("uf%-ring%-128%.tga$"), "middle: 128")
+        Art.Sized(t, Art.OUTER, 40 / unit)
+        assert(t.texture:find("uf%-ring%-outer%-64%.tga$"), "small: 64")
+    end
     -- Pill: fill and lane are cut by two half-disc masks as high as the bar, with an outline.
     local pill = r.edges[f.health]
     local fillTex = f.health:GetStatusBarTexture()

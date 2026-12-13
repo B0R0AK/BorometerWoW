@@ -26,9 +26,20 @@ function Art.Texture(f, file, layer, sub)
     if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
     return t
 end
+-- Picks the ring picture for a ring drawn `side` wide: the full one (256 pixels) or a smaller
+-- copy (128, 64). A picture drawn far smaller than it is looks jagged.
+function Art.Sized(t, file, side)
+    local _, screen = GetPhysicalScreenSize()
+    local scale = t:GetEffectiveScale()
+    -- Width on the monitor in real pixels.
+    local px = plain(scale) and plain(screen) and scale and screen and side * scale * screen / 768 or 256
+    local small = px <= 64 and 64 or px <= 128 and 128 or nil
+    t:SetTexture(small and (file:gsub("%.tga$", "-" .. small .. ".tga")) or file)
+end
 -- The ring around a portrait of diameter d.
 function Art.PlaceRing(t, portrait, d)
     local side = Art.Side(d * Art.GROW)
+    Art.Sized(t, Art.RING, side)
     t:SetSize(side, side)
     t:ClearAllPoints()
     t:SetPoint("CENTER", portrait, "CENTER", 0, 0)

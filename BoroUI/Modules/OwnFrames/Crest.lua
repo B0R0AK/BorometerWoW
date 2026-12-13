@@ -101,6 +101,7 @@ function K.Layout(f, o, g, S)
         tex:ClearAllPoints()
         tex:SetPoint("CENTER", f.portrait, "CENTER", 0, 0)
     end
+    Art.Sized(k.outer, Art.OUTER, Art.Side(ring * K.OUTER))
     center(k.outer, Art.Side(ring * K.OUTER))
     -- The halo starts at the outermost ring; its ring lies at a fifth of the texture.
     center(k.halo, ring * (wants(f.key) and K.OUTER or 1) * 2.5)

@@ -34,6 +34,20 @@ def save(name, lum, alpha):
     (root / name).write_bytes(header + bgra.tobytes())
 
 
+def save_small(name, lum, alpha):
+    """Smaller copies (128, 64) for small portraits: a texture drawn far below its size turns
+    jagged, the game keeps no smaller steps of a TGA. Colour is averaged weighted by alpha."""
+    for size in (128, 64):
+        k = SIZE // size
+        a = alpha.reshape(size, k, size, k).mean(axis=(1, 3))
+        l = (lum * alpha).reshape(size, k, size, k).mean(axis=(1, 3)) / np.maximum(a, 1e-6)
+        bgra = np.zeros((size, size, 4), np.uint8)
+        bgra[..., :3] = (np.clip(l, 0, 1) * 255).astype(np.uint8)[..., None]
+        bgra[..., 3] = (np.clip(a, 0, 1) * 255).astype(np.uint8)
+        header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, size, size, 32, 8 | 0x20)
+        (root / name.replace(".tga", "-%d.tga" % size)).write_bytes(header + bgra.tobytes())
+
+
 def band(outer, steel, inner):
     """A steel band from outer to steel, a dark band from steel to inner."""
     alpha = inside(outer) - inside(inner)
@@ -63,8 +77,9 @@ def halo():
 
 
 def main():
-    save("uf-ring.tga", *band(1.0, 0.95, 0.86))
-    save("uf-ring-outer.tga", *band(1.0, 0.955, 0.86))
+    for name, shape in (("uf-ring.tga", band(1.0, 0.95, 0.86)), ("uf-ring-outer.tga", band(1.0, 0.955, 0.86))):
+        save(name, *shape)
+        save_small(name, *shape)
     disc_l, _ = band(1.0, 0.89, 0.0)
     save("uf-disc.tga", disc_l, inside(1.0))
     save("uf-star.tga", *star())
