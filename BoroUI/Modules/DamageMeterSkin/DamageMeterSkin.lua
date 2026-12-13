@@ -91,7 +91,17 @@ local function applyWindow(win)
     local d, a = C.dim, o.headButtons or 1
     -- A hidden button is only invisible (alpha 0); it still takes clicks.
     local hide = { gear = o.showGear == false, minimize = o.showMinimize == false, arrow = o.showArrow == false }
-    for key, tex in pairs(w.headInks or {}) do tex:SetVertexColor(d[1], d[2], d[3], hide[key] and 0 or a) end
+    -- "own": BoroUI's plain signs instead of Blizzard's boxed button art.
+    local own = o.headIcons == "own"
+    for key, tex in pairs(w.headInks or {}) do
+        local covered = own and w.glyphs and w.glyphs[key]
+        tex:SetVertexColor(d[1], d[2], d[3], (hide[key] or covered) and 0 or a)
+    end
+    for key, glyph in pairs(w.glyphs or {}) do
+        glyph:SetShown(own and not hide[key])
+        glyph:SetVertexColor(d[1], d[2], d[3], a)
+    end
+    if w.minimizeGlow then w.minimizeGlow:SetAlpha(own and 0 or 1) end
     if w.timer then w.timer:SetTextColor(d[1], d[2], d[3], o.timer == false and 0 or 1) end
     local line = o.headLine or "hair"
     w.hair:SetShown(o.header ~= "clear" and line ~= "none")
@@ -199,6 +209,22 @@ local function skinTitleBar(win)
     for key, tex in pairs({ gear = win.SettingsDropdown.Icon, minimize = minimize:GetNormalTexture(), arrow = typeDropdown.Arrow }) do
         if Skin.IsWidget(tex) then windows[win].headInks[key] = tex end
     end
+    -- Own signs for gear and minimize; they light up under the mouse.
+    local function glyph(button, file, width, height)
+        local t = button:CreateTexture(nil, "OVERLAY")
+        if file then t:SetTexture(file) else t:SetTexture(Theme.bar) end
+        t:SetSize(width, height)
+        t:SetPoint("CENTER", button, "CENTER", 0, 0)
+        t:Hide()
+        button:HookScript("OnEnter", function() t:SetVertexColor(C.text[1], C.text[2], C.text[3], 1) end)
+        button:HookScript("OnLeave", function() applyWindow(win) end)
+        return t
+    end
+    windows[win].glyphs = {
+        gear = glyph(win.SettingsDropdown, "Interface\\AddOns\\BoroUI\\Media\\nav-gear.tga", 14, 14),
+        minimize = glyph(minimize, nil, 10, 2),
+    }
+    windows[win].minimizeGlow = minimize:GetHighlightTexture()
     -- Card style: head buttons on control plates.
     windows[win].controls = {}
     for _, b in ipairs({ typeDropdown, win.SettingsDropdown, minimize }) do
@@ -296,8 +322,8 @@ DMS.LEAN = {
     colorMode = "class", fill = 0.45, lightCap = 0.45, barTexture = "flat", barRound = false, sheen = false,
     edge = true, edgeWidth = 3, laneColor = "pitch", laneAlpha = 0.6, self = "edge", hover = true, rank = true,
     nameFont = "body", nameColor = "text", valueColor = "gold", textEdge = "shadow",
-    header = "theme", headerAlpha = 0, headLine = "hair", sessionPill = false, showArrow = false,
-    titleFont = "body", titleSize = 12, titleColor = "dim", headButtons = 0.6, timer = true,
+    header = "theme", headerAlpha = 0, headLine = "hair", sessionPill = false, showArrow = false, headIcons = "own",
+    titleFont = "body", titleSize = 12, titleColor = "dim", headButtons = 0.8, timer = true,
     chrome = "flat", cardAlpha = 0, border = false,
     row = { on = true, icon = { show = false, side = "left", size = 0 }, bar = { mode = "full", h = 4, gap = 2 },
         name = { point = "LEFT", x = 8, y = 0 }, value = { point = "RIGHT", x = -6, y = 0 },
@@ -316,7 +342,10 @@ function M:OnEnable()
     if registered then return end
     registered = true
     -- Profiles from before this look take it once.
-    if DMS.Config().lookVersion ~= 2 then DMS.ApplyLean() end
+    local o = DMS.Config()
+    if o.lookVersion ~= 2 then DMS.ApplyLean() end
+    -- The look's own head signs came a little later: add them once.
+    if o.lookVersion == 2 and o.headIcons == nil and o.showArrow == false then o.headIcons = "own" end
     -- Runs once Blizzard_DamageMeter is loaded.
     Skin:Register("DamageMeter", BLIZZARD_ADDON, apply)
 end

@@ -1036,3 +1036,4 @@
 - Neuer Schalter „Pfeil vor dem Titel zeigen“ (Kopf).
 - Jedes Profil übernimmt den Look einmalig beim nächsten Laden; die Basisprofile Tank, DPS und Heiler behalten ihren eigenen.
 - Noch nicht im Spiel geprüft.
+- Blizzards Meter, Look „Schmal“ nach Bild des Eigentümers (13.12.2026): (1) Zahnrad und Minimieren als schlichte eigene Zeichen statt Blizzards Knöpfen im dunklen Kasten (Kopf → „Knöpfe: Zeichen“: Blizzard oder Schlicht; „Schmal“ wählt Schlicht), heller unter der Maus. (2) Eine Zeile ohne eigene Klassenfarbe (weiß oder grau) und die eigene Zeile in Kreaturfarbe nehmen die Akzentfarbe statt Grau. Noch nicht im Spiel geprüft.

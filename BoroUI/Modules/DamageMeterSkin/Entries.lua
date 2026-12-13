@@ -159,6 +159,11 @@ end
 -- amber, enemies stay red.
 local plain = ns.IsPlain
 
+local function isSelf(entry)
+    local v = entry.isLocalPlayer
+    return plain(v) and v == true
+end
+
 local function pick(entry, color)
     if color == DAMAGE_METER_STATUS_BAR_ENEMY_COLOR then return C.neg end
     local mode = settingsOf(entry).colorMode
@@ -170,20 +175,18 @@ local function pick(entry, color)
         return Theme.seriesRest
     end
     if mode == "amber" then return C.amber end
-    if color == DAMAGE_METER_STATUS_BAR_CREATURE_COLOR then return Theme.seriesRest end
+    -- The own row is never grey.
+    if color == DAMAGE_METER_STATUS_BAR_CREATURE_COLOR then return isSelf(entry) and C.amber or Theme.seriesRest end
     if not entry.isClassColorDesired or color == DAMAGE_METER_STATUS_BAR_DEFAULT_COLOR or not color then
         return C.amber
     end
     local r, g, b = color:GetRGB()
+    -- A class without a colour of its own (white or grey) takes the accent.
+    if math.max(r, g, b) - math.min(r, g, b) < 0.1 then return C.amber end
     return { r, g, b }
 end
 
 local deco = setmetatable({}, { __mode = "k" })  -- entry -> our regions
-
-local function isSelf(entry)
-    local v = entry.isLocalPlayer
-    return plain(v) and v == true
-end
 
 local function line(bar, layer)
     local t = bar:CreateTexture(nil, layer)

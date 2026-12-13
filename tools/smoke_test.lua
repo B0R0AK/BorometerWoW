@@ -25830,6 +25830,17 @@ test("meter: title colour, hidden head buttons, hover veil, no place number, own
     m.titleColor, m.showGear = "text", true
     DMS.ApplyAll()
     assert(w.title.tc[1] == C.text[1] and w.headInks.gear.vertex[4] ~= 0, "back again")
+    -- Plain signs cover Blizzard's button art; a hidden button hides its sign too.
+    m.headIcons = "own"
+    DMS.ApplyAll()
+    assert(w.glyphs.gear.shown and w.glyphs.minimize.shown, "own signs")
+    assert(w.headInks.gear.vertex[4] == 0 and w.headInks.minimize.vertex[4] == 0, "Blizzard's art is invisible under them")
+    m.showGear = false
+    DMS.ApplyAll()
+    assert(not w.glyphs.gear.shown and w.glyphs.minimize.shown, "a hidden gear has no sign")
+    m.headIcons, m.showGear = nil, true
+    DMS.ApplyAll()
+    assert(not w.glyphs.gear.shown and w.headInks.gear.vertex[4] ~= 0, "Blizzard's art again")
     -- Window 2 reads its own values first, the meter's for the rest; window 1 never does.
     local two = { GetName = function() return "DamageMeterSessionWindow2" end }
     m.win = { [2] = { titleColor = "accent" } }

@@ -267,6 +267,8 @@ local function build()
         winGet("headLine"), winSet("headLine"), onChange))
     s.check("Feld um die Sitzung (Aktuell, Gesamt)", winGet("sessionPill"), winSet("sessionPill"), onChange)
     s.row("Knöpfe: Deckkraft", UI.Stepper(f, winGet("headButtons"), winSet("headButtons"), 0.2, 1, 0.05, pct, onChange))
+    s.row("Knöpfe: Zeichen", UI.Choice(f, { { "blizzard", "Blizzard" }, { "own", "Schlicht" } },
+        function() return winGet("headIcons")() or "blizzard" end, winSet("headIcons"), onChange))
     s.check("Kampfzeit zeigen", winGet("timer"), winSet("timer"), onChange)
     s.check("Pfeil vor dem Titel zeigen (unsichtbar bleibt er klickbar)", winGet("showArrow"), winSet("showArrow"), onChange)
     s.check("Zahnrad zeigen (unsichtbar bleibt es klickbar)", winGet("showGear"), winSet("showGear"), onChange)
