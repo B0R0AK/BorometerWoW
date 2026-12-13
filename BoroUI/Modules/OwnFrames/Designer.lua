@@ -250,8 +250,8 @@ end
 local function extent(el)
     local e = entry(el.key)
     if el.aura then
-        local sz, per, max = OF.AuraValue(e, el.key, "size"), OF.AuraValue(e, el.key, "perRow"), OF.AuraValue(e, el.key, "max")
-        return per * (sz + 2), math.max(1, math.ceil(max / math.max(1, per))) * (sz + 2)
+        local w, _, h = OF.AuraBlock(e, el.key)
+        return w, h
     elseif el.bar then
         return barSize(el.key)
     elseif el.icon then
@@ -349,7 +349,9 @@ drawBox = function(el)
             local e = entry(el.key)
             local sz, per, max = OF.AuraValue(e, el.key, "size"), OF.AuraValue(e, el.key, "perRow"), OF.AuraValue(e, el.key, "max")
             local rows = math.max(1, math.ceil(max / math.max(1, per)))
-            b:SetSize(math.max(12, per * (sz + 2) * scale), math.max(12, rows * (sz + 2) * scale))
+            -- Private auras keep their fixed gap of 2.
+            local sp = el.private and 2 or (OF.AuraValue(e, el.key, "spacing") or 2)
+            b:SetSize(math.max(12, per * (sz + sp) * scale), math.max(12, rows * (sz + sp) * scale))
             b.fill:Show()
             local col = el.key == "debuffs" and C.neg or C.info
             b.fill:SetColorTexture(col[1], col[2], col[3], 0.35)
@@ -490,6 +492,8 @@ local function box(el)
             e.x = math.floor((bl - pl) / scale + 0.5)
             e.y = math.floor((bt - pt) / scale + 0.5)
             if D.Snap then e.x, e.y = D.Snap(el.key, e.x, e.y, self) end
+            -- A dragged aura block has a free place: it follows no side any more.
+            if AURA[el.key] then e.side = nil end
             if e.show == nil then e.show = shownOf(el.key) end
             if BAR[el.key] then
                 e.w, e.h = barSize(el.key)
@@ -886,6 +890,30 @@ local function build()
         auraSet("max")(v * (auraGet("perRow")() or 6))
     end, 1, 10, 1, function(v) return ("%d"):format(v) end, redraw, { edit = true })
     rowsStep:SetPoint("TOPLEFT", 280, -132)
+    -- Gap between the icons.
+    local gapLabel = Theme:Text(inspector, nil, C.dim, "label")
+    gapLabel:SetPoint("TOPLEFT", 430, -136)
+    gapLabel:SetText(L("Abstand"))
+    local gapStep = UI.Stepper(inspector, function() return auraGet("spacing")() or 2 end, auraSet("spacing"), 0, 12, 1,
+        Theme.Px, redraw)
+    gapStep:SetPoint("TOPLEFT", 500, -132)
+    -- Free place, or a side of the frame the block follows.
+    local sidePick = UI.Dropdown(inspector, 150, OF.AURA_SIDES_FREE, function()
+        local e = picked and entry(picked)
+        return e and not e.x and e.side or "free"
+    end, function(v)
+        if not picked then return end
+        local e = entry(picked, true)
+        if e.show == nil then e.show = true end
+        if v == "free" then
+            if not e.x then e.x, e.y = placeOf(picked) end
+            e.side = nil
+        else
+            OF.SetAuraSide(e, picked, v)
+        end
+        apply()
+    end, redraw)
+    sidePick:SetPoint("TOPLEFT", 508, -96)
     -- Growth direction.
     local grow = UI.Dropdown(inspector, 200, OF.AURA_GROW_GRID or OF.AURA_GROW or {}, function()
         local e = picked and entry(picked)
@@ -950,7 +978,8 @@ local function build()
     local onlyLabel, onlyBox = listInput("only", "Nur", 0)
     local withoutLabel, withoutBox = listInput("without", "Ohne", 290)
     local auraParts = { filterLabel, perLabel, per, rowsLabel, rowsStep, grow, timeAura, onlyLabel, onlyBox, withoutLabel,
-        withoutBox, onlyBox.hintFs, withoutBox.hintFs }
+        withoutBox, onlyBox.hintFs, withoutBox.hintFs, gapLabel, gapStep, sidePick }
+    D._auraGap, D._auraSide = gapStep, sidePick  -- read by refreshInspector (upvalue limit) and tests
     local buffOnly = { maxLabel, maxDur }
 
     -- Content of a free text slot.
@@ -1092,7 +1121,7 @@ local function build()
         if isAura and picked == "private" then
             -- Private auras: only size, count and per line.
             for _, part in ipairs({ filterLabel, grow, timeAura, onlyLabel, onlyBox, withoutLabel, withoutBox,
-                onlyBox.hintFs, withoutBox.hintFs }) do part:SetShown(false) end
+                onlyBox.hintFs, withoutBox.hintFs, auraParts[14], auraParts[15], auraParts[16] }) do part:SetShown(false) end
         end
         for key, ch in pairs(auraFilters) do
             ch:SetShown(isAura and picked == key)
@@ -1102,17 +1131,18 @@ local function build()
         if isAura and picked == "buffs" then maxDur:Refresh() end
         if isAura then
             per:Refresh() rowsStep:Refresh() grow:Refresh() timeAura:Refresh() anyStyle = true
+            D._auraGap:Refresh() D._auraSide:Refresh()
             local e = entry(picked)
             for _, box in ipairs({ onlyBox, withoutBox }) do
                 if not box:HasFocus() then box:SetText(listText(e and e[box.field])) end
                 box.hintFs:SetText("")
             end
             if picked == "debuffs" and friendlyKey(current) then
-                onlyBox.hintFs:SetText(L("Auf Gruppe und dir lässt das Spiel „Nur“ bei Debuffs nicht zu"))
+                onlyBox.hintFs:SetText(L("Auf Gruppe und dir lässt das Spiel „Nur“ und „Ohne“ bei Debuffs nicht zu"))
             elseif picked ~= "private" and (current == "target" or current == "focus" or current == "tot" or current == "boss") then
                 -- Decided at run time by the unit's side.
-                onlyBox.hintFs:SetText(L(picked == "buffs" and "„Nur“ wirkt bei Buffs nur auf freundlichen Einheiten"
-                    or "„Nur“ wirkt bei Debuffs nur auf feindlichen Einheiten"))
+                onlyBox.hintFs:SetText(L(picked == "buffs" and "„Nur“ und „Ohne“ wirken bei Buffs nur auf freundlichen Einheiten"
+                    or "„Nur“ und „Ohne“ wirken bei Debuffs nur auf feindlichen Einheiten"))
             end
         end
         local isSlot = has and SLOT_INDEX[picked] ~= nil

@@ -44,12 +44,14 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
         local r = rows()
         local e = entry(true)
         e.perRow, e.max = v, v * r
-    end, 1, 12, 1, tostring, apply))
+    end, 1, 20, 1, tostring, apply))
     s.row("Reihen", UI.Stepper(f, rows, function(v)
         local e = entry(true)
         e.max = v * value(e, kind, "perRow")
-    end, 1, 4, 1, tostring, apply))
-    s.row("Größe", UI.Stepper(f, get("size"), set("size"), 10, 40, 1, px, apply))
+    end, 1, 10, 1, tostring, apply))
+    s.row("Größe", UI.Stepper(f, get("size"), set("size"), 8, 40, 1, px, apply))
+    s.row("Abstand der Symbole", UI.Stepper(f, function() return value(entry(), kind, "spacing") or 2 end, set("spacing"),
+        0, 12, 1, px, apply))
     -- A free designer place shows as no side.
     s.row("An der Seite", UI.Choice(f, opts.sides or OF.AURA_SIDES, function()
         local e = entry()

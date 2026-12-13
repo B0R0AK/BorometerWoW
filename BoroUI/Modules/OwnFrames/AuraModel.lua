@@ -11,13 +11,16 @@ OF.AURA_ELEMENTS = {
     { key = "buffs", label = "Buffs" },
 }
 OF.AURA_FILTERS = {
-    debuffs = { { "all", "Alle" }, { "dispellable", "Entfernbare" }, { "mine", "Meine Klasse" }, { "own", "Von mir" } },
-    buffs = { { "all", "Alle" }, { "own", "Von mir" }, { "timed", "Mit Dauer" } },
+    debuffs = { { "all", "Alle" }, { "dispellable", "Entfernbare" }, { "mine", "Von mir entfernbar" }, { "own", "Von mir" } },
+    buffs = { { "all", "Alle" }, { "own", "Von mir, mit Dauer" }, { "timed", "Mit Dauer" } },
 }
 OF.AURA_GROW = { { "right", "Nach rechts" }, { "left", "Nach links" } }
 -- Grid directions: horizontal (grow) and vertical (growY) as one choice.
 OF.AURA_GROW_GRID = { { "right", "Nach rechts, unten" }, { "left", "Nach links, unten" },
     { "right_up", "Nach rechts, oben" }, { "left_up", "Nach links, oben" } }
+-- The designer's list: a free place first.
+OF.AURA_SIDES_FREE = { { "free", "Frei platziert" }, { "right", "Rechts vom Fenster" }, { "left", "Links vom Fenster" },
+    { "inside", "Im Fenster" }, { "above", "Über dem Fenster" } }
 OF.AURA_SIDES = { { "right", "Rechts" }, { "left", "Links" }, { "inside", "Innen" }, { "above", "Oben" } }
 
 -- Defaults: debuffs under the frame on the left, buffs under them.

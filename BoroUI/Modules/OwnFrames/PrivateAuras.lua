@@ -39,7 +39,8 @@ local function build(f, o)
     local w, hh = f:GetWidth() or o.width, f:GetHeight() or o.health
     local x, y = OF.AuraDefault("private", w, hh)
     if type(e) == "table" and e.x then x, y = e.x, e.y end
-    per = math.max(1, per)
+    -- Each icon is one anchor in the game; how many it allows is not known, ten is plenty.
+    per, max = math.max(1, per), math.min(max, 10)
     -- Anchors are only set again when their signature changed. Out of combat.
     local sig = ("%s:%s:%s:%s:%s:%s:%s:%s"):format(tostring(f.unit), size, max, per, x, y, w, hh)
     if h.sig == sig and #h.ids > 0 then

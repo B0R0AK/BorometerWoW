@@ -4591,6 +4591,46 @@ test("designer: the cast bar hanging at the frame is shown at its place", functi
     win:Hide()
 end)
 
+-- Review of the designer (13.12.2026): gap between the icons and a side for every frame.
+test("designer: an aura block has a gap setting and can follow a side of the frame", function()
+    local OF = ns.OwnFramesModule
+    local D = OF.Designer
+    local o = OF.FrameConfig("target")
+    local old = o.elements
+    o.elements = { debuffs = { show = true, x = 10, y = -50 } }
+    D.Open("target")
+    local win, boxes = D._state()
+    D.Pick("debuffs")
+    local e = o.elements.debuffs
+    local box = boxes.debuffs
+    assert(D._auraGap.shown and D._auraSide.shown, "gap and side stand in the fields")
+    local narrow = box.w
+    assert(press(D._auraGap, "+"), "the plus of the stepper")
+    assert(e.spacing == 3 and box.w > narrow, "a wider gap, and the preview grows with it: " .. tostring(e.spacing))
+    assert(select(1, OF.AuraBlock(e, "debuffs")) == OF.AuraValue(e, "debuffs", "perRow") * (OF.AuraValue(e, "debuffs", "size") + 3), "the block is as wide as the real one")
+    -- A side: the free place is dropped; "free" keeps the place the block has then.
+    OF.SetAuraSide(e, "debuffs", "right")
+    D.Pick("debuffs")
+    assert(e.side == "right" and not e.x and box.points[1][4] > 0, "right of the frame")
+    local g = OF.Geometry("target")
+    assert(box.points[1][4] >= g.w * D.Scale(), "outside the frame's right edge")
+    -- Dragged, the block is free again.
+    local preview = select(4, D._state())
+    local oldL, oldT, pL, pT = box.GetLeft, box.GetTop, preview.GetLeft, preview.GetTop
+    preview.GetLeft, preview.GetTop = function() return 100 end, function() return 500 end
+    box.GetLeft, box.GetTop = function() return 300 end, function() return 480 end
+    box:GetScript("OnMouseDown")(box, "LeftButton")
+    box.GetLeft = function() return 340 end
+    box:GetScript("OnMouseUp")(box, "LeftButton")
+    box.GetLeft, box.GetTop, preview.GetLeft, preview.GetTop = oldL, oldT, pL, pT
+    assert(e.x and e.side == nil, "a dragged block follows no side")
+    assert(OF.AURA_FILTERS.debuffs[3][2] == "Von mir entfernbar" and OF.AURA_FILTERS.buffs[2][2] == "Von mir, mit Dauer", "labels say what the filter does")
+    o.elements = old
+    OF:Apply()
+    D.Open("player")
+    win:Hide()
+end)
+
 test("minimap: head band below, combat fade on the holder", function()
     local mm = ns:GetModule("Minimap")
     local o = ns.Config:Get("minimap")
