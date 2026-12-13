@@ -6060,6 +6060,27 @@ test("action bars: Blizzard's buttons anchored to Borometer's holders, sized and
     AB:Layout()
 end)
 
+test("quest tracker: calm look and 'Abgeben' are the defaults; an older profile takes them once", function()
+    local QT = ns.QuestTrackerModule
+    local o = ns.Config:Get("questtracker")
+    assert(o.calm == true and o.doneLast == true and o.dividers == false and o.progressBars == false
+        and o.hideFinished == true and o.titleColor == false, "the calm look by default")
+    -- A profile from before: its switches are set once, then they belong to the player.
+    o.lookVersion, o.titleColor, o.dividers, o.progressBars, o.hideFinished = nil, true, true, true, false
+    QT.Migrate()
+    assert(o.lookVersion == 2 and not o.titleColor and not o.dividers and not o.progressBars and o.hideFinished, "taken over")
+    o.dividers = true
+    QT.Migrate()
+    assert(o.dividers == true, "not a second time")
+    o.dividers = false
+end)
+
+-- The tests below check the older look, which the switches still give; the calm look has its own test.
+do
+    local o = ns.Config:Get("questtracker")
+    o.calm, o.doneLast, o.titleColor, o.dividers, o.progressBars, o.hideFinished = false, false, true, true, true, false
+end
+
 test("quest tracker: watched quests with objectives, turn-in line, secure item button, Blizzard's hidden", function()
     C_QuestLog = C_QuestLog or {}
     C_QuestLog.GetNumQuestWatches = function() return 2 end
@@ -25157,6 +25178,61 @@ test("junk: J.Any answers like the list, without building it", function()
     withNpcApi({ [0] = { { id = 2, q = 1, price = 100 }, { id = 4, q = 0, price = 0 } } }, function()
         assert(J.Any() == false and #J.Scan() == 0, "nothing to sell")
     end)
+end)
+
+test("quest tracker, calm look: bare level, no bullets, gold counters, a ready quest is one line with a check, ready quests at the end", function()
+    local QT, R = ns.QuestTrackerModule, ns.QuestTrackerRows
+    local o = ns.Config:Get("questtracker")
+    local C = ns.Theme.color
+    local keep = { o.calm, o.doneLast, o.titleColor, o.dividers, o.progressBars, o.hideFinished, o.group }
+    local old = { C_QuestLog.GetNumQuestWatches, C_QuestLog.GetQuestIDForQuestWatchIndex, C_QuestLog.GetLogIndexForQuestID,
+        C_QuestLog.GetInfo, C_QuestLog.ReadyForTurnIn, C_QuestLog.GetQuestObjectives, GetQuestDifficultyColor }
+    C_QuestLog.GetNumQuestWatches = function() return 3 end
+    C_QuestLog.GetQuestIDForQuestWatchIndex = function(i) return 900 + i end
+    C_QuestLog.GetLogIndexForQuestID = function(id) return id - 900 end
+    C_QuestLog.GetInfo = function(i) return { title = "Quest " .. i, level = 40 + i } end
+    C_QuestLog.ReadyForTurnIn = function(id) return id == 901 end
+    C_QuestLog.GetQuestObjectives = function()
+        return { { text = "5/5 Wolves", finished = true }, { text = "2/8 Claws", finished = false, numFulfilled = 2, numRequired = 8 } }
+    end
+    local oldItem = GetQuestLogSpecialItemInfo
+    GetQuestLogSpecialItemInfo = function() return nil end
+    -- Quest 2 is of normal difficulty (yellow), quest 3 is hard (orange).
+    GetQuestDifficultyColor = function(level) return level == 43 and { r = 1, g = 0.5, b = 0.25 } or { r = 1, g = 0.82, b = 0 } end
+    o.calm, o.doneLast, o.titleColor, o.dividers, o.progressBars, o.hideFinished, o.group = true, true, false, false, false, true, "none"
+    QT:Apply()
+    local rows = {}
+    for _, r in ipairs(R.rows) do if r.shown and r.questID then rows[#rows + 1] = r end end
+    assert(#rows == 3 and rows[1].questID == 902 and rows[2].questID == 903 and rows[3].questID == 901, "the ready quest stands last")
+    local head
+    for _, h in ipairs(R.heads) do if h.shown and h.text.text == ("Hand in"):upper() then head = h end end
+    assert(head and head.note.text == "1", "under its own head with the count")
+    local open, hard, ready = rows[1], rows[2], rows[3]
+    -- An open quest: light title, bare level number, one open objective without bullet, gold counter.
+    assert(open.title.tc[1] == C.text[1] and open.title.tc[2] == C.text[2], "the title in the text ink")
+    assert(not open.pill.plate.fill.shown and open.pill.text.tc[1] == C.dim[1], "bare level, quiet at normal difficulty")
+    assert(hard.pill.text.tc[2] == 0.5, "a hard quest keeps its colour on the level")
+    local shown = {}
+    for _, l in ipairs(open.objs) do if l.text.shown then shown[#shown + 1] = l end end
+    assert(#shown == 1 and shown[1].text.text == "Claws" and not shown[1].mark.shown, "only the open objective, no bullet")
+    assert(shown[1].count.text == "2/8" and shown[1].count.tc[1] == C.gold[1] and not shown[1].spur.shown, "gold counter, no track")
+    assert(shown[1].text.points[1][4] == open.title.points[1][4], "the objective starts under the title")
+    assert(not open.edge.shown and not open.rule.shown and not open.done.shown, "no edge, no line, no check")
+    -- The ready quest: a check right of the title, nothing under it.
+    assert(ready.done.shown and not ready.edge.shown, "a check, no edge")
+    for _, l in ipairs(ready.objs) do assert(not l.text.shown, "no sentence under a ready quest") end
+    assert(ready.h < open.h, "one line high")
+    -- Switched off, ready quests stay in their place.
+    o.doneLast = false
+    QT:Apply()
+    rows = {}
+    for _, r in ipairs(R.rows) do if r.shown and r.questID then rows[#rows + 1] = r end end
+    assert(rows[1].questID == 901, "as watched")
+    o.calm, o.doneLast, o.titleColor, o.dividers, o.progressBars, o.hideFinished, o.group = keep[1], keep[2], keep[3], keep[4], keep[5], keep[6], keep[7]
+    C_QuestLog.GetNumQuestWatches, C_QuestLog.GetQuestIDForQuestWatchIndex, C_QuestLog.GetLogIndexForQuestID,
+        C_QuestLog.GetInfo, C_QuestLog.ReadyForTurnIn, C_QuestLog.GetQuestObjectives, GetQuestDifficultyColor = old[1], old[2], old[3], old[4], old[5], old[6], old[7]
+    GetQuestLogSpecialItemInfo = oldItem
+    QT:Apply()
 end)
 
 test("quest tracker: a row text gets its font once, again only when face, size or outline change", function()

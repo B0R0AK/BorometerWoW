@@ -90,6 +90,8 @@ function P.Build()
     -- Quests.
     s.area("quests", "Quests")
     s.section("Je Quest", "Was jede Zeile des Trackers zeigt")
+    s.check("Ruhiges Aussehen: Stufe ohne Plakette, keine Punkte, fertige Quest als eine Zeile mit Haken", g("calm"), st("calm"), apply)
+    s.check("Abgabebereite Quests gesammelt am Ende („Abgeben“)", g("doneLast"), st("doneLast"), apply)
     s.check("Stufe als Plakette vor dem Titel", g("showLevel"), st("showLevel"), apply)
     s.check("Stufe in Schwierigkeitsfarbe", g("difficultyColor"), st("difficultyColor"), apply)
     s.check("Questname in Schwierigkeitsfarbe", g("titleColor"), st("titleColor"), apply)

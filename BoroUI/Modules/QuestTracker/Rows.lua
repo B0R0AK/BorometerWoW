@@ -107,6 +107,11 @@ function R.Row(i, parent)
         -- Note right of the title.
         r.note = Theme:Text(r, nil, C.dim, "label")
         r.note:SetJustifyH("RIGHT")
+        -- Check right of the title: the quest is ready to hand in (calm look).
+        r.done = Theme:Text(r, nil, C.gold, "labelBold")
+        r.done:SetText("✓")
+        r.done:SetJustifyH("RIGHT")
+        r.done:Hide()
         r.objs = {}
         r:SetScript("OnEnter", R.onEnter)
         r:SetScript("OnLeave", R.onLeave)
@@ -180,8 +185,10 @@ local function line(markText, markInk, text, textInk, bold, count, countInk, hav
     l.mark:SetText(markText)
     l.mark:ClearAllPoints()
     l.mark:SetPoint("TOPLEFT", r, "TOPLEFT", ox, top)
-    l.mark:Show()
-    local tx = ox + R.MARK
+    -- Calm look: no bullet, the text starts where the mark would stand.
+    local marked = not P.calm or markText ~= "•"
+    l.mark:SetShown(marked)
+    local tx = ox + (marked and R.MARK or 0)
     -- The counter first: its column is as wide as its text.
     local cw = 0
     if count then
@@ -244,8 +251,9 @@ function R.Quest(r, q, o, ctx)
     r.sub, r.objList = q.sub, extra and q.objectives or nil
     for _, l in ipairs(r.objs) do hideObjective(l) end
 
-    -- State edge colour.
-    local edge = selected and C.gold or (ctx.ready and C.amber) or nil
+    local calm = o.calm ~= false
+    -- State edge colour; the calm look marks a ready quest with a check instead.
+    local edge = selected and C.gold or (ctx.ready and not calm and C.amber) or nil
     if edge then
         r.edge:SetVertexColor(edge[1], edge[2], edge[3], 1)
         r.edge:Show()
@@ -280,6 +288,9 @@ function R.Quest(r, q, o, ctx)
         r.pill:SetWidth(R.PILL + (plus ~= "" and 6 or 0))
         r.pill.text:SetText(level .. plus)
         local c = o.difficultyColor and diff
+        -- Calm look: the bare number; coloured only when the quest is not of normal difficulty (yellow).
+        r.pill.plate:SetShown(not calm)
+        if calm and c and c.r > 0.9 and c.g > 0.75 and c.b < 0.2 then c = nil end
         if c then
             r.pill.text:SetTextColor(c.r, c.g, c.b)
         else
@@ -295,7 +306,10 @@ function R.Quest(r, q, o, ctx)
     local tagX = tagFile and x or nil
     if tagFile then x = x + tSize + 3 + 4 end
     local itemW = 0  -- the item button stands under the level plate (Items.lua)
-    local right = pad + itemW + (folded and 14 or 0)
+    -- A ready quest that is handed in at the quest giver: one line with a check.
+    local check = calm and ctx.ready and not ctx.auto
+    r.done:SetShown(check and true or false)
+    local right = pad + itemW + (folded and 14 or 0) + (check and 16 or 0)
     local note = q.note
     if note then
         R.Font(r.note, Theme.body, o.lineSize, o.lineFont, o.lineEdge)
@@ -334,6 +348,11 @@ function R.Quest(r, q, o, ctx)
     t:SetPoint("TOPLEFT", r, "TOPLEFT", x, y - math.floor(d.title / 2))
     t:SetWidth(w - x - right)
     t:SetText(info.title or "")
+    if check then
+        R.Font(r.done, Theme.bodyBold, tSize, nil, o.titleEdge)
+        r.done:ClearAllPoints()
+        r.done:SetPoint("TOPRIGHT", r, "TOPRIGHT", -(pad + (folded and 14 or 0)), y - math.floor(d.title / 2))
+    end
     if folded then
         R.Font(r.fold, Theme.bodyBold, tSize, nil, o.titleEdge)
         r.fold:ClearAllPoints()
@@ -351,10 +370,14 @@ function R.Quest(r, q, o, ctx)
         P.r, P.d, P.w, P.lSize, P.wrap, P.selected = r, d, w, o.lineSize, wrap, selected
         P.font, P.edge = o.lineFont, o.lineEdge
         -- With an item button and no level plate, the objectives step aside for it.
-        local ox = showPill and x or (x + 12)
+        local ox = (showPill or calm) and x or (x + 12)
+        P.calm = calm
+        local soft, countInk = calm and C.dim or C.inkSoft, (calm or selected) and C.gold or C.text
         if ctx.item and ox < pad + R.ITEM + 6 then ox = pad + R.ITEM + 6 end
         P.ox, P.n, P.y = ox, 0, y
-        if ctx.ready then
+        if check then
+            -- Nothing under the title: the check says it.
+        elseif ctx.ready then
             -- An auto-complete quest is handed in with a click on the row.
             line("✓", C.lite, ctx.auto and L("Fertig – klicken zum Abgeben") or L("Bereit – beim Questgeber abgeben"),
                 C.lite, true)
@@ -368,13 +391,13 @@ function R.Quest(r, q, o, ctx)
                     if pct == nil and not extra then pct = ns.QuestTrackerData.Percent(id) end
                     if pct == nil and obj.count then
                         -- A secret percent: shown as it is, no track.
-                        line("•", C.dimmer, type(text) == "string" and text ~= "" and text or L("Fortschritt"), C.inkSoft,
-                            false, obj.count, selected and C.gold or C.text)
+                        line("•", C.dimmer, type(text) == "string" and text ~= "" and text or L("Fortschritt"), soft,
+                            false, obj.count, countInk)
                     elseif pct then
                         local label = type(text) == "string" and text ~= "" and text or L("Fortschritt")
                         local bar = o.progressBars ~= false
-                        line("•", C.dimmer, label, C.inkSoft, false, ("%d\194\160%%"):format(pct),
-                            selected and C.gold or C.text, bar and pct or nil, bar and 100 or nil)
+                        line("•", C.dimmer, label, soft, false, ("%d\194\160%%"):format(pct),
+                            countInk, bar and pct or nil, bar and 100 or nil)
                     end
                 elseif type(text) == "string" and text ~= "" and not (o.hideFinished and obj.finished) then
                     local label, count = text, obj.count
@@ -384,7 +407,7 @@ function R.Quest(r, q, o, ctx)
                         line("✓", C.dimmer, label, C.dimmer, false, count, C.dimmer)
                     else
                         local bar = o.progressBars ~= false and have and need and need > 1
-                        line("•", C.dimmer, label, C.inkSoft, false, count, selected and C.gold or C.text,
+                        line("•", C.dimmer, label, soft, false, count, countInk,
                             bar and have or nil, bar and need or nil)
                     end
                 end

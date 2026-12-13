@@ -14,14 +14,16 @@ ns.Config:Register("questtracker", {
     glass = true, glassAlpha = 0.5,          -- kept for old profiles; `background` decides now
     headSize = 15, titleSize = 13, lineSize = 12,
     difficultyColor = true, collapsed = false, yieldToQuestie = true,
-    titleColor = true,       -- the quest's title in its difficulty colour
+    calm = true,             -- calm look: level without plate, no bullets, a finished quest is one line with a check
+    doneLast = true,         -- quests ready to hand in stand together at the end ("Abgeben")
+    titleColor = false,      -- the quest's title in its difficulty colour
     tagIcon = true,          -- symbol before the title of dungeon and raid quests, "+" at the level of group quests
-    dividers = true,         -- hairline between the quests of a section
+    dividers = false,        -- hairline between the quests of a section
     background = "card",     -- card | glass | head (only the head band has a plate) | none
     bgAlpha = 0.85,
     showLevel = true,        -- the level plate before the title
-    progressBars = true,     -- thin tracks under objectives with a count (3/8)
-    hideFinished = false,    -- finished objectives left out
+    progressBars = false,    -- thin tracks under objectives with a count (3/8)
+    hideFinished = true,     -- finished objectives left out
     onlyZone = false,        -- only quests on the current map
     sort = "watch",          -- watch (Blizzard's order) | level | distance
     combat = "show",         -- show | fade | hide
@@ -48,6 +50,14 @@ ns.Config:Register("questtracker", {
 })
 
 local function cfg() return ns.Config:Get("questtracker") end
+
+-- Profiles from before the calm look take its values once; every switch can be set back.
+function M.Migrate()
+    local o = cfg()
+    if o.lookVersion == 2 then return end
+    o.lookVersion = 2
+    o.titleColor, o.dividers, o.progressBars, o.hideFinished = false, false, false, true
+end
 
 local Rows, Data, Items, Mode, Card = ns.QuestTrackerRows, ns.QuestTrackerData, ns.QuestTrackerItems,
     ns.QuestTrackerMode, ns.QuestTrackerCard
@@ -336,6 +346,7 @@ end
 
 function M:OnEnable()
     if frame or not cfg().enabled then return end
+    M.Migrate()
     build()
     for _, e in ipairs(EVENTS) do ns.Events:Register(e, self, requestLayout) end
     ns.Events:Register("PLAYER_REGEN_ENABLED", self, function()

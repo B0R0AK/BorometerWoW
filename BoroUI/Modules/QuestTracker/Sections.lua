@@ -64,10 +64,30 @@ local function zoneSection(q)
     return section("zone:" .. name, name)
 end
 
+-- Is the quest ready to hand in? A secret answer (hidden from addons in combat) counts as no.
+local function ready(q)
+    if q.kind ~= "quest" then return false end
+    if D.AutoComplete(q) then return true end
+    local r = C_QuestLog.ReadyForTurnIn and C_QuestLog.ReadyForTurnIn(q.id)
+    return ns.IsPlain(r) and r and true or false
+end
+
+local open, done = {}, {}
+
 function D.Sections(o, list)
     for i = #sections, 1, -1 do sections[i] = nil end
     wipe(byKey)
     used = 0
+    -- Quests ready to hand in leave the list here and come back as their own section.
+    wipe(open)
+    wipe(done)
+    if o.doneLast ~= false then
+        for _, q in ipairs(list) do
+            local t = ready(q) and done or open
+            t[#t + 1] = q
+        end
+        list = open
+    end
     -- The own scenario block first.
     local sc = D.Scenario and D.Scenario(o)
     if sc then
@@ -92,6 +112,10 @@ function D.Sections(o, list)
     elseif #list > 0 then
         local s = section("quests", nil)
         for _, q in ipairs(list) do push(s, q) end
+    end
+    if #done > 0 then
+        local s = section("ready", L("Abgeben"), ("%d"):format(#done))
+        for _, q in ipairs(done) do push(s, q) end
     end
     local world, bonus = D.Tasks(o)
     if #world > 0 then
