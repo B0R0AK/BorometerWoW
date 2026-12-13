@@ -55,7 +55,7 @@ ns.Config:Register("meter", ns.MeterDetailsLook.Defaults({
     headButtons = 1,       -- opacity of the buttons in the head (settings, minimize, arrow)
     timer = true,          -- show the fight's time in the head
     titleColor = "text",   -- text | dim | accent
-    showGear = true, showMinimize = true,  -- false hides the button; it still takes clicks
+    showGear = true, showMinimize = true, showArrow = true,  -- false hides the button; it still takes clicks
     hover = false,         -- lighten the row under the mouse
     rank = true,           -- place number before the name ("1. Name")
     win = {},              -- [2], [3]: own head and frame settings of that window

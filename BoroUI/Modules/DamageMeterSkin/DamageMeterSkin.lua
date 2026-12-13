@@ -90,7 +90,7 @@ local function applyWindow(win)
     -- Head buttons and timer: only colour and opacity are ours, Blizzard keeps size and place.
     local d, a = C.dim, o.headButtons or 1
     -- A hidden button is only invisible (alpha 0); it still takes clicks.
-    local hide = { gear = o.showGear == false, minimize = o.showMinimize == false }
+    local hide = { gear = o.showGear == false, minimize = o.showMinimize == false, arrow = o.showArrow == false }
     for key, tex in pairs(w.headInks or {}) do tex:SetVertexColor(d[1], d[2], d[3], hide[key] and 0 or a) end
     if w.timer then w.timer:SetTextColor(d[1], d[2], d[3], o.timer == false and 0 or 1) end
     local line = o.headLine or "hair"
@@ -208,7 +208,7 @@ local function skinTitleBar(win)
             local target = b == typeDropdown and (Skin.IsWidget(typeDropdown.Arrow) and typeDropdown.Arrow) or b
             local plate = Theme:Plate(b, { anchor = target, radius = Theme.radius.control, grad = Theme.grad.lift2,
                 ring = C.ctlEdge, inset = b == typeDropdown and -2 or inset, layer = "BACKGROUND" })
-            plate.headKey = b == win.SettingsDropdown and "gear" or b == minimize and "minimize" or nil
+            plate.headKey = b == win.SettingsDropdown and "gear" or b == minimize and "minimize" or "arrow"
             table.insert(windows[win].controls, plate)
             if b.HookScript then
                 b:HookScript("OnEnter", function() plate:SetFill(Theme.grad.lift3) plate:SetRing(C.ctlEdgeHi) end)
@@ -291,11 +291,32 @@ local function apply()
     end
 end
 
+-- Look "Schmal": no head block, muted fills with a colour edge, gold numbers.
+DMS.LEAN = {
+    colorMode = "class", fill = 0.45, lightCap = 0.45, barTexture = "flat", barRound = false, sheen = false,
+    edge = true, edgeWidth = 3, laneColor = "pitch", laneAlpha = 0.6, self = "edge", hover = true, rank = true,
+    nameFont = "body", nameColor = "text", valueColor = "gold", textEdge = "shadow",
+    header = "theme", headerAlpha = 0, headLine = "hair", sessionPill = false, showArrow = false,
+    titleFont = "body", titleSize = 12, titleColor = "dim", headButtons = 0.6, timer = true,
+    chrome = "flat", cardAlpha = 0, border = false,
+    row = { on = true, icon = { show = false, side = "left", size = 0 }, bar = { mode = "full", h = 4, gap = 2 },
+        name = { point = "LEFT", x = 8, y = 0 }, value = { point = "RIGHT", x = -6, y = 0 },
+        iconSet = "spec", nameMode = "full" },
+}
+
+function DMS.ApplyLean()
+    local o = DMS.Config()
+    for k, v in pairs(DMS.LEAN) do o[k] = type(v) == "table" and ns.Copy(v) or v end
+    o.lookVersion = 2
+end
+
 local registered = false
 
 function M:OnEnable()
     if registered then return end
     registered = true
+    -- Profiles from before this look take it once.
+    if DMS.Config().lookVersion ~= 2 then DMS.ApplyLean() end
     -- Runs once Blizzard_DamageMeter is loaded.
     Skin:Register("DamageMeter", BLIZZARD_ADDON, apply)
 end

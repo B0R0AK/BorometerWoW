@@ -29,6 +29,7 @@ ns.StartProfile.healer.data = {
     },
     look = { outlineV = 2 },
     meter = {
+        lookVersion = 2,  -- keeps this look: the meter's one-time new look skips it
         barRound = true,
         border = true,
         cardAlpha = 1,

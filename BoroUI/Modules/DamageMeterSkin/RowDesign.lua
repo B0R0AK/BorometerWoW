@@ -556,12 +556,20 @@ function D.Redo()
     if refresh then refresh() end
 end
 
--- Templates: "Streifen" and "Details".
+-- Templates: "Streifen", "Details" and "Schmal".
 function D.Preset(which)
     if which == "details" then
         view = "row"
         if ns.MeterDetailsLook then ns.MeterDetailsLook.Apply() end
         apply()
+        if refresh then refresh() end
+        return
+    end
+    if which == "lean" then
+        view = "row"
+        DMS.ApplyLean()
+        apply()
+        if DMS.ApplyAll then DMS.ApplyAll() end
         if refresh then refresh() end
         return
     end

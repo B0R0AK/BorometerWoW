@@ -395,6 +395,9 @@ local METER_BEFORE = {
 }
 local function meterBefore()
     local m = ns.Config:Get("meter")
+    -- First undo the look "Schmal", which a profile takes once on its first load.
+    local d = ns.Config:Defaults("meter")
+    for k in pairs(DMS.LEAN) do m[k] = type(d[k]) == "table" and ns.Copy(d[k]) or d[k] end
     for k, v in pairs(METER_BEFORE) do m[k] = type(v) == "table" and ns.Copy(v) or v end
     m.valueFont, m.textEdge = nil, nil
 end
@@ -415,8 +418,22 @@ test("meter: new profiles start in the Details look, read from the Details profi
     assert(d.textEdge == nil and d.outline == "shadow" and DMS.TextEdge(d) == "shadow", "thin shadow, as Details' texts")
     local v = ns.MeterDetailsLook.Values()
     assert(v.blizz.barHeight == 30 and v.blizz.barHeight == ri.height and v.blizz.padding == 4, "row height and spacing")
+end)
+
+test("meter: a profile takes the look 'Schmal' once; the template sets it again on click", function()
     local m = ns.Config:Get("meter")
-    assert(m.fill == 0.58 and m.row.on and m.outline == "shadow", "this fresh profile took the look")
+    assert(m.lookVersion == 2, "taken on the first load")
+    for k, v in pairs(DMS.LEAN) do
+        if type(v) ~= "table" then assert(m[k] == v, "look sets " .. k) end
+    end
+    assert(m.row.on and m.row.icon.show == false and m.row.name.x == 8, "rows without symbol")
+    assert(m.row ~= DMS.LEAN.row, "the profile holds its own copy")
+    -- Changed by hand, it stays: the look is not laid over a second time.
+    m.fill, m.valueColor = 0.8, "white"
+    ns:GetModule("DamageMeterSkin"):OnEnable()
+    assert(m.fill == 0.8 and m.valueColor == "white", "not applied twice")
+    DMS.RowDesigner.Preset("lean")
+    assert(m.fill == 0.45 and m.valueColor == "gold" and m.showArrow == false, "the template brings it back")
 end)
 
 meterBefore()

@@ -64,6 +64,12 @@ local function buildRows(s, f, onChange)
             DMS.RowDesigner.Preset("strip")
             Options:Refresh()
         end)
+    s.action("Vorlage „Schmal“ anwenden", 240,
+        "Kein Kopfblock, gedämpfte Balken mit Farbkante, goldene Zahlen, durchsichtig; ersetzt Zeilen, Kopf und Fenster",
+        function()
+            DMS.RowDesigner.Preset("lean")
+            Options:Refresh()
+        end)
     -- Details look as a template on click.
     s.action("Vorlage „Details“ anwenden", 240,
         "Wie BoroUIs Vorgabe für Details: ohne Symbole, flache Balken, durchsichtig, Kopf und Schriften wie in Details; ersetzt Zeilen, Kopf und Fenster",
@@ -262,6 +268,7 @@ local function build()
     s.check("Feld um die Sitzung (Aktuell, Gesamt)", winGet("sessionPill"), winSet("sessionPill"), onChange)
     s.row("Knöpfe: Deckkraft", UI.Stepper(f, winGet("headButtons"), winSet("headButtons"), 0.2, 1, 0.05, pct, onChange))
     s.check("Kampfzeit zeigen", winGet("timer"), winSet("timer"), onChange)
+    s.check("Pfeil vor dem Titel zeigen (unsichtbar bleibt er klickbar)", winGet("showArrow"), winSet("showArrow"), onChange)
     s.check("Zahnrad zeigen (unsichtbar bleibt es klickbar)", winGet("showGear"), winSet("showGear"), onChange)
     s.check("Minimieren-Knopf zeigen (unsichtbar bleibt er klickbar)", winGet("showMinimize"), winSet("showMinimize"), onChange)
     s.sub("Titel")
