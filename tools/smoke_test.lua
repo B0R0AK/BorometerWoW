@@ -9353,8 +9353,17 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
         c.barEdge = "dark"
         OF:Apply()
         assert(edge.vcolor[1] == ns.Theme.color.pitch[1], "dark by the setting")
-        c.barEdge = nil
+        -- A picked colour, and the same for the portrait ring.
+        c.barEdge, c.barEdgeRGB, c.ringEdge = "custom", { 0.2, 0.4, 0.6 }, "dark"
         OF:Apply()
+        assert(edge.vcolor[1] == 0.2 and edge.vcolor[3] == 0.6, "the picked colour on the bar's edge")
+        assert(r.rim.vcolor[1] == ns.Theme.color.pitch[1], "the ring dark")
+        c.ringEdge, c.ringEdgeRGB = "custom", { 0.9, 0.1, 0.1 }
+        OF:Apply()
+        assert(r.rim.vcolor[1] == 0.9, "the picked colour on the ring")
+        c.barEdge, c.barEdgeRGB, c.ringEdge, c.ringEdgeRGB = nil, nil, nil, nil
+        OF:Apply()
+        assert(r.rim.vcolor[1] == ns.Theme.color.ctlEdgeHi[1], "light again")
     end
     -- A small ring takes a smaller picture: a picture drawn far below its size looks jagged.
     do

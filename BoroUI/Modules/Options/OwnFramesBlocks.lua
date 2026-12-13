@@ -212,8 +212,17 @@ function B.General(s, f)
     s.row("", swatch("laneRGB", function() ns.Config:Get("ownframes").lane = "custom" end))
     s.row("Hintergrundtextur", UI.Dropdown(f, 220, function() return ns.Look:BarChoices() end, og("laneTexture"),
         os_("laneTexture"), apply))
-    s.row("Rand der Balken (Design „Rund“)", UI.Choice(f, { { "light", "Hell" }, { "dark", "Dunkel" } },
-        function() return ns.Config:Get("ownframes").barEdge or "light" end, os_("barEdge"), apply))
+    -- Outlines of the designs with a round portrait: light, dark, or a picked colour.
+    s.sub("Ränder (Designs „Rund“ und „Schmiede“)")
+    for _, e in ipairs({ { "barEdge", "Rand der Balken" }, { "ringEdge", "Porträtring" } }) do
+        local field = e[1]
+        s.row(e[2], UI.Choice(f, { { "light", "Hell" }, { "dark", "Dunkel" } },
+            function() return ns.Config:Get("ownframes")[field] or "light" end, os_(field), apply))
+        local function o() return ns.Config:Get("ownframes") end
+        s.row("", UI.ColorSwatch(f, function() return o()[field .. "RGB"] end, function(rgb)
+            o()[field .. "RGB"], o()[field] = rgb, "custom"
+        end, function() apply() end, function() return o()[field] == "custom" end))
+    end
     s.sub("Kraft und Name")
     s.row("Kraftfarbe", UI.Choice(f, { { "type", "Nach Art" }, { "accent", "Akzent" } }, og("powerColor"), os_("powerColor"), apply))
     s.row("Namensfarbe", UI.Choice(f, { { "text", "Hell" }, { "class", "Klasse" } }, og("nameColor"), os_("nameColor"), apply))

@@ -96,10 +96,14 @@ local function maskBar(f, b, e, on)
     for _, t in ipairs(e.lines) do t:SetShown(on) end
 end
 
--- Colour of the bars' outline: light steel, or dark by the setting.
-local function edgeColor()
-    return ns.Config:Get("ownframes").barEdge == "dark" and C.pitch or C.ctlEdge
+-- Colour of an outline by its setting: "dark", "custom" with a picked colour, else the light steel.
+local function edgeOf(field, light)
+    local o = ns.Config:Get("ownframes")
+    if o[field] == "custom" and type(o[field .. "RGB"]) == "table" then return o[field .. "RGB"] end
+    return o[field] == "dark" and C.pitch or light
 end
+local function edgeColor() return edgeOf("barEdge", C.ctlEdge) end
+local function ringColor() return edgeOf("ringEdge", C.ctlEdgeHi) end
 
 local function roundBars(f)
     local list = { f.health }
@@ -118,7 +122,7 @@ local function applyRound(f, g, on)
             r.rim = Art.Texture(f, Art.RING, "ARTWORK", 2)
             f.roundParts = r
         end
-        local rim = C.ctlEdgeHi
+        local rim = ringColor()
         r.rim:SetVertexColor(rim[1], rim[2], rim[3], 1)
         Art.PlaceRing(r.rim, f.portrait, g.portraitSize)
         r.rim:SetShown(true)
@@ -183,10 +187,11 @@ local function applyForge(f, o, g, on)
         r.box:SetPoint("TOPLEFT", f, "TOPLEFT", g.bodyX, g.bodyY)
         r.box:SetSize(g.bodyW, g.bodyH)
         r.plate:SetShown(true)
-        r.rim:SetVertexColor(C.ctlEdgeHi[1], C.ctlEdgeHi[2], C.ctlEdgeHi[3], 1)
+        local rc = ringColor()
+        r.rim:SetVertexColor(rc[1], rc[2], rc[3], 1)
         Art.PlaceRing(r.rim, f.portrait, g.portraitSize)
         r.rim:SetShown(true)
-        r.lvRim:SetVertexColor(C.ctlEdgeHi[1], C.ctlEdgeHi[2], C.ctlEdgeHi[3], 1)
+        r.lvRim:SetVertexColor(rc[1], rc[2], rc[3], 1)
         if not r.on then f.portrait:AddMaskTexture(r.mask) end
         f.portrait:SetTexCoord(0, 1, 0, 1)
         -- The level sits in the disc, unless the designer placed it or it is off.
@@ -216,13 +221,13 @@ end
 function OF.RoundThreat(f, c)
     local fg = f.forgeParts
     if fg and fg.on then
-        local rim = c or C.ctlEdgeHi
+        local rim = c or ringColor()
         fg.rim:SetVertexColor(rim[1], rim[2], rim[3], 1)
         return true
     end
     local r = f.roundParts
     if not (r and r.on) then return false end
-    local rim = c or C.ctlEdgeHi
+    local rim = c or ringColor()
     r.rim:SetVertexColor(rim[1], rim[2], rim[3], 1)
     local ec = c or edgeColor()
     for _, e in pairs(r.edges or {}) do
