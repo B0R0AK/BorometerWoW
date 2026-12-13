@@ -100,8 +100,9 @@ function A.Paint(M, surf, alpha, ring)
         art.edgeFill:SetTexture(s.fill)
         art.edgeRing:SetTexture(s.ring)
         tint(art.edgeFill, C.pitch, 1)
-        local w = C.wellDeep
-        art.edgeRing:SetVertexColor(w[1], w[2], w[3], w[4] or 1)
+        -- Ring look: a fine gold line around the map.
+        local w = ns.MinimapLook.Ring() and C.gold or C.wellDeep
+        art.edgeRing:SetVertexColor(w[1], w[2], w[3], ns.MinimapLook.Ring() and 0.6 or (w[4] or 1))
     end
     -- Round card: disc and band plates.
     local disc = round and (surf == "card" or surf == "glass")
@@ -114,12 +115,14 @@ function A.Paint(M, surf, alpha, ring)
         art.discRing:SetVertexColor(ring[1], ring[2], ring[3], ring[4] or 1)
     end
     for key, frame in pairs({ headCard = M.head, footCard = M.foot }) do
-        local p = disc and bandPlate(M, key, frame) or art[key]
+        -- Ring look: the zone's field always has its plate.
+        local field = key == "headCard" and ns.MinimapLook.Ring()
+        local p = (disc or field) and bandPlate(M, key, frame) or art[key]
         if p then
-            local on = disc and frame ~= nil and not (key == "headCard" and ns.MinimapLook.OnMap())
+            local on = (disc or field) and frame ~= nil and not (key == "headCard" and ns.MinimapLook.OnMap())
             p:SetShown(on)
             if on then
-                if surf == "glass" then p:SetFill(C.pitch, 0.4 * alpha) else p:SetFill(Theme.grad.lift1, alpha) end
+                if surf == "glass" and not field then p:SetFill(C.pitch, 0.4 * alpha) else p:SetFill(Theme.grad.lift1, alpha) end
                 p:SetRing(ring)
                 if p.lit then p.lit:SetShown(surf == "card") end
             end

@@ -743,6 +743,7 @@ T["Zusätze auf der Weltkarte"] = "Additions on the world map"
 T["Dungeoneingänge und beschriftete Nachbargebiete auf Blizzards Karte. Ein- und Ausschalten wirkt nach /reload."] = "Dungeon entrances and labelled neighbouring zones on Blizzard's map. Turning it on or off works after /reload."
 T["Weltkarte öffnen"] = "Open world map"
 T["Die Zusätze gleich auf der Karte ansehen"] = "See the additions on the map right away"
+T["Am Ring (runde Karte)"] = "On the ring (round map)"
 T["Auf der Karte"] = "On the map"
 -- World map redesign (02.12.2026): look of BoroUI's signs, the skin's entry.
 T["Namen unter den Dungeoneingängen zeigen"] = "Show names under the dungeon entrances"

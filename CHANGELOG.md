@@ -1048,3 +1048,8 @@
 - Reiter: als Wörter in einer Reihe unter dem Fenster statt als Bildknöpfe an der Seite (Wahl „Reiter des Fensters“).
 - Nicht gebaut: Kacheln für Leben und Mana (oben rechts sitzen Blizzards drei Knöpfe, die Liste verlöre vier Zeilen), Gold statt Grün bei erhöhten Werten (die Farbe steckt in Blizzards Text).
 - Noch nicht im Spiel geprüft.
+
+### Minimap, Look „Ring“ (Auftrag des Eigentümers, 13.12.2026, Variante A der Skizze)
+- Neue Wahl bei „Platz“: „Am Ring (runde Karte)“. Der Zonenname steht als eigenes Feld mittig am unteren Rand des Kreises, Aufspüren und die Knöpfe mit Kasten (Kalender, Post, …) sitzen rechts auf dem Ring, die übrigen Teile (Uhr) stehen unter dem Feld. Der Kreis bekommt eine feine Goldlinie. Bei einer anderen Kartenform wirkt die Wahl wie „Unter der Karte“.
+- Profile mit runder Karte und Kopf „Über der Karte“ übernehmen den Look einmalig; die Wahl „Platz“ stellt zurück.
+- Noch nicht im Spiel geprüft.

@@ -39,7 +39,7 @@ function T:Layout(head, foot)
     holder:SetSize(size + 2 * rim, size * keep + 2 * rim + head + foot)
     Minimap:ClearAllPoints()
     -- Head band above or below, the foot bar on the other side.
-    local below = o.headPos == "bottom"
+    local below = o.headPos == "bottom" or o.headPos == "ring"
     local top, bottom = head, foot
     if below then top, bottom = foot, head end
     Minimap:SetPoint("CENTER", holder, "CENTER", 0, (bottom - top) / 2 / k)

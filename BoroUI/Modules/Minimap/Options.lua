@@ -150,7 +150,7 @@ local function build()
     reloadCheck(s, "head", "Kopfleiste zeigen")
     s.needs(getter("head"))
     s.row("Platz", UI.Choice(f, { { "top", "Über der Karte" }, { "bottom", "Unter der Karte" },
-        { "over", "Auf der Karte" } },
+        { "over", "Auf der Karte" }, { "ring", "Am Ring (runde Karte)" } },
         getter("headPos"), setter("headPos"), apply))
     s.check("Gespiegelt (Zone rechts, Uhr und Kalender links)", getter("headMirror"), setter("headMirror"), apply)
     s.row("Höhe", UI.Stepper(f, getter("headHeight"), setter("headHeight"), 18, 40, 1, px, apply))

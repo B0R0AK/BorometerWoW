@@ -4814,6 +4814,31 @@ test("minimap: head band below, combat fade on the holder", function()
     o.combatMode = "none"
 end)
 
+test("minimap: ring look, the zone's field on the circle's lower edge, only on a round map, taken once", function()
+    local mm = ns:GetModule("Minimap")
+    local L = ns.MinimapLook
+    local o = ns.Config:Get("minimap")
+    local old = { o.headPos, o.shape, o.square, o.lookV }
+    o.square, o.shape, o.headPos = true, "round", "ring"
+    assert(L.Ring() and L.Below(), "round map: ring look")
+    mm.AnchorHead()
+    if mm.head then
+        local p = mm.head.points[1]
+        assert(p[1] == "CENTER" and p[3] == "BOTTOM", "field centred on the lower edge")
+    end
+    o.shape = "square"
+    assert(not L.Ring() and L.Below(), "another shape: the band below")
+    -- A round map with the band above takes the look once, later choices stay.
+    o.shape, o.headPos, o.lookV = "round", "top", 1
+    L.Migrate(o)
+    assert(o.headPos == "ring" and o.lookV == 2, "taken once")
+    o.headPos = "top"
+    L.Migrate(o)
+    assert(o.headPos == "top", "the owner's later choice stays")
+    o.headPos, o.shape, o.square, o.lookV = old[1], old[2], old[3], old[4] or 2
+    mm.AnchorHead()
+end)
+
 test("xp bar: vertical, honour mode, second bar, text position, tooltip", function()
     local X = ns:GetModule("XPBar")
     local o = ns.Config:Get("xpbar")

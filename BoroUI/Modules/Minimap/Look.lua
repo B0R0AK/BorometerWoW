@@ -45,6 +45,10 @@ end
 function Look.Surface() return cfg().surface or "card" end
 -- The head lies on the map instead of in a band of its own.
 function Look.OnMap() return cfg().headPos == "over" end
+-- "ring": round map with the zone name as a field on the circle's lower edge and the buttons on
+-- the ring. On another shape it is the band below the map.
+function Look.Ring() return cfg().headPos == "ring" and ns.MinimapShapeArt.Round() end
+function Look.Below() return cfg().headPos == "bottom" or cfg().headPos == "ring" end
 function Look.OverWorld()
     local s = Look.Surface()
     return s == "glass" or s == "none" or Look.OnMap()
@@ -91,14 +95,19 @@ end
 
 -- Moves old profile defaults to the new ones, once per profile.
 function Look.Migrate(o)
-    if (o.lookV or 0) >= 1 then return end
-    if o.zoneColor == "pvp" then o.zoneColor = "text" end
-    if o.accentLine == "gold" then o.accentLine = "zone" end
-    if o.headStyle == "glass" then
-        o.surface = "glass"
-        o.headStyle = "band"
+    if (o.lookV or 0) < 1 then
+        if o.zoneColor == "pvp" then o.zoneColor = "text" end
+        if o.accentLine == "gold" then o.accentLine = "zone" end
+        if o.headStyle == "glass" then
+            o.surface = "glass"
+            o.headStyle = "band"
+        end
     end
-    o.lookV = 1
+    -- A round map with the band above takes the ring look once.
+    if (o.lookV or 0) < 2 and o.square and o.shape == "round" and (o.headPos or "top") == "top" then
+        o.headPos = "ring"
+    end
+    o.lookV = 2
 end
 
 -- Re-anchors a plate (its ring and light edge hang on the fill).
@@ -149,8 +158,8 @@ function Look.Anchor(M)
     local rim = Look.Rim()
     M.card:ClearAllPoints()
     -- The card spans the rim and the bands above and below.
-    local below = cfg().headPos == "bottom"
-    local hd = M.head and M.head:IsShown() and not Look.OnMap() and M.head or nil
+    local below = Look.Below()
+    local hd = M.head and M.head:IsShown() and not Look.OnMap() and not Look.Ring() and M.head or nil
     local ft = M.foot and M.foot:IsShown() and M.foot or nil
     local top, bottom = hd, ft
     if below then top, bottom = ft, hd end
@@ -194,7 +203,7 @@ function Look.Paint(M)
         card:SetRing(ring)
         if card.lit then card.lit:SetShown(surf == "card") end
     end
-    local hp = surf == "head" and not Look.OnMap() and headPlate(M, radius) or nil
+    local hp = surf == "head" and not Look.OnMap() and not Look.Ring() and headPlate(M, radius) or nil
     for _, p in pairs(heads) do p:SetShown(p == hp) end
     if hp then
         hp:SetFill(Theme.grad.lift1, alpha)
@@ -205,7 +214,7 @@ function Look.Paint(M)
     -- Step: a darker band inside the card.
     if M.step then
         local hs = o.headStyle or "band"
-        local on = wantCard and hs ~= "flat" and not Look.OnMap()
+        local on = wantCard and hs ~= "flat" and not Look.OnMap() and not Look.Ring()
         M.step:SetShown(on)
         if on then M.step:SetFill(C.pitch, (hs == "dark" and 0.85 or 0.45) * alpha) end
     end
@@ -253,7 +262,7 @@ function Look.PaintAccent(M)
     if not show then return end
     a:ClearAllPoints()
     local h = M.head:GetHeight() or 24
-    if o.zoneAlign == "center" then
+    if o.zoneAlign == "center" or Look.Ring() then
         a:SetSize(18, 2)
         a:SetPoint("BOTTOM", M.head, "BOTTOM", 0, 3)
     else
