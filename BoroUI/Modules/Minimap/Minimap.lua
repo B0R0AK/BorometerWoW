@@ -20,7 +20,7 @@ ns.Config:Register("minimap", {
     coords = false,
     trayColumns = 5, traySize = 30,
     takeover = true, mapSize = 220, mapScale = 1,   -- Borometer's own minimap frame (Takeover.lua)
-    shape = "square",  -- square | rounded | round | 43 | 169 | 21 | 219
+    shape = "square",  -- square | round
     shapeMode = "mask",  -- only mask
     show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true,
         diel = true, landing = true, event = true },

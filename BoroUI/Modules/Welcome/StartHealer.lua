@@ -62,7 +62,6 @@ ns.StartProfile.healer.data = {
         mapScale = 1.1,
         mapSize = 330,
         middleClick = "ping",
-        shape = "169",
         show = { compartment = false },
     },
     ownframes = {

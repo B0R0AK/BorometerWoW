@@ -107,7 +107,9 @@ function Look.Migrate(o)
     if (o.lookV or 0) < 2 and o.square and o.shape == "round" and (o.headPos or "top") == "top" then
         o.headPos = "ring"
     end
-    o.lookV = 2
+    -- Only square and round are left: a profile with another shape becomes square.
+    if (o.lookV or 0) < 3 and o.shape ~= "round" then o.shape = "square" end
+    o.lookV = 3
 end
 
 -- Re-anchors a plate (its ring and light edge hang on the fill).

@@ -11,8 +11,7 @@ Options.area = "shape"
 local page
 
 -- Shared with the quick settings (QuickSettings.lua): the shapes and label, min, max, step.
-Options.SHAPES = { { "square", "Quadrat" }, { "rounded", "Abgerundet" }, { "round", "Rund" },
-    { "43", "4:3" }, { "169", "16:9" }, { "21", "2:1" }, { "219", "21:9" } }
+Options.SHAPES = { { "square", "Quadrat" }, { "round", "Rund" } }
 Options.ICON_SCALE = { "Größe der Kartensymbole", 0.5, 2, 0.05 }
 Options.MAP_SIZE = { "Größe", 120, 480, 10 }  -- short, like the other cards of the page
 Options.MAP_SCALE = { "Skalierung", 0.5, 2, 0.05 }

@@ -4831,10 +4831,14 @@ test("minimap: ring look, the zone's field on the circle's lower edge, only on a
     -- A round map with the band above takes the look once, later choices stay.
     o.shape, o.headPos, o.lookV = "round", "top", 1
     L.Migrate(o)
-    assert(o.headPos == "ring" and o.lookV == 2, "taken once")
+    assert(o.headPos == "ring" and o.lookV == 3, "taken once")
     o.headPos = "top"
     L.Migrate(o)
     assert(o.headPos == "top", "the owner's later choice stays")
+    -- Only square and round are left: another shape becomes square once.
+    o.shape, o.lookV = "169", 2
+    L.Migrate(o)
+    assert(o.shape == "square" and o.lookV == 3, "a removed shape becomes square")
     o.headPos, o.shape, o.square, o.lookV = old[1], old[2], old[3], old[4] or 2
     mm.AnchorHead()
 end)
@@ -13474,7 +13478,7 @@ test("quick settings take label, limits and choices from the page", function()
     end
     local MO = ns.MinimapOptions
     local shape = row("Minimap", "Form")
-    assert(shape and shape.choices == MO.SHAPES and #shape.choices == 7, "all shapes, rounded and round too")
+    assert(shape and shape.choices == MO.SHAPES and #shape.choices == 2, "square and round, nothing else")
     local icons = row("Minimap", MO.ICON_SCALE[1])
     assert(icons and icons.min == 0.5 and icons.max == 2, "symbol size 50-200 %")
     local XO = ns.XPBarOptions
@@ -24918,7 +24922,7 @@ test("Paket C: search finds area names and choice values, at most twelve hits; d
     St:GoTo(area)
     assert(St.Page("minimap").area == "fields", "the hit opens the area")
     local shape
-    for _, e in ipairs(St:Search("16:9")) do if e.key == "minimap" and e.text == ns.L("Form") then shape = e end end
+    for _, e in ipairs(St:Search(ns.L("Quadrat"))) do if e.key == "minimap" and e.text == ns.L("Form") then shape = e end end
     assert(shape, "a choice value finds its row")
     local glass
     for _, e in ipairs(St:Search(ns.L("Glas"))) do if e.key == "minimap" then glass = e end end

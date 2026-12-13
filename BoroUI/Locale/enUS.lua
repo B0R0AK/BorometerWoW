@@ -205,7 +205,7 @@ T["Größe, Balkenhöhe, Abstand, Transparenz, Klassenfarbe, Spec-Icon und Textg
 -- Minimap
 T["Minimap"] = "Minimap"
 T["Form und Knöpfe"] = "Shape and buttons"
-T["Form (Quadrat, 4:3, 16:9) und Knöpfe"] = "Shape (square, 4:3, 16:9) and buttons"
+T["Form (Quadrat, Rund) und Knöpfe"] = "Shape (square, round) and buttons"
 T["Form"] = "Shape"
 T["Form und Symbolgröße"] = "Shape and icon size"
 T["Quadrat"] = "Square"
