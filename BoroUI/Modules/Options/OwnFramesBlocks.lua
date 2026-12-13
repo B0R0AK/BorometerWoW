@@ -212,6 +212,8 @@ function B.General(s, f)
     s.row("", swatch("laneRGB", function() ns.Config:Get("ownframes").lane = "custom" end))
     s.row("Hintergrundtextur", UI.Dropdown(f, 220, function() return ns.Look:BarChoices() end, og("laneTexture"),
         os_("laneTexture"), apply))
+    s.row("Rand der Balken (Design „Rund“)", UI.Choice(f, { { "light", "Hell" }, { "dark", "Dunkel" } },
+        function() return ns.Config:Get("ownframes").barEdge or "light" end, os_("barEdge"), apply))
     s.sub("Kraft und Name")
     s.row("Kraftfarbe", UI.Choice(f, { { "type", "Nach Art" }, { "accent", "Akzent" } }, og("powerColor"), os_("powerColor"), apply))
     s.row("Namensfarbe", UI.Choice(f, { { "text", "Hell" }, { "class", "Klasse" } }, og("nameColor"), os_("nameColor"), apply))

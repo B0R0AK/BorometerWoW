@@ -9346,6 +9346,16 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
         assert(f.power:GetFrameLevel() < f.health:GetFrameLevel(), "drawn below the health bar")
         assert(math.abs((tg.barX + tg.barW - tg.powerX - tg.powerW) - (g.powerX - g.barX)) < 0.01, "mirrored on the target")
     end
+    -- The outline of the bars is light, or dark by the setting.
+    do
+        local edge = r.edges[f.health].lines[1]
+        assert(edge.vcolor[1] == ns.Theme.color.ctlEdge[1], "light at first")
+        c.barEdge = "dark"
+        OF:Apply()
+        assert(edge.vcolor[1] == ns.Theme.color.pitch[1], "dark by the setting")
+        c.barEdge = nil
+        OF:Apply()
+    end
     -- A small ring takes a smaller picture: a picture drawn far below its size looks jagged.
     do
         local Art, t = OF.RingArt, f:CreateTexture()

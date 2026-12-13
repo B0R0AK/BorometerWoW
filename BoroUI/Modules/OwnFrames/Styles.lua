@@ -96,6 +96,11 @@ local function maskBar(f, b, e, on)
     for _, t in ipairs(e.lines) do t:SetShown(on) end
 end
 
+-- Colour of the bars' outline: light steel, or dark by the setting.
+local function edgeColor()
+    return ns.Config:Get("ownframes").barEdge == "dark" and C.pitch or C.ctlEdge
+end
+
 local function roundBars(f)
     local list = { f.health }
     if f.power then list[2] = f.power end
@@ -121,7 +126,7 @@ local function applyRound(f, g, on)
         f.portrait:SetTexCoord(0, 1, 0, 1)
         -- Fill and lane cut to a pill; the lane keeps its colour setting.
         local laneC = OF.LaneColor(f.key)
-        local ec = C.ctlEdge
+        local ec = edgeColor()
         r.edges = r.edges or {}
         for _, b in ipairs(roundBars(f)) do
             b:SetStatusBarTexture(Theme.bar)
@@ -219,7 +224,7 @@ function OF.RoundThreat(f, c)
     if not (r and r.on) then return false end
     local rim = c or C.ctlEdgeHi
     r.rim:SetVertexColor(rim[1], rim[2], rim[3], 1)
-    local ec = c or C.ctlEdge
+    local ec = c or edgeColor()
     for _, e in pairs(r.edges or {}) do
         for _, t in ipairs(e.lines) do t:SetVertexColor(ec[1], ec[2], ec[3], c and 1 or (ec[4] or 1)) end
     end
