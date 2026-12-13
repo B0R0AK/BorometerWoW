@@ -4307,7 +4307,7 @@ test("Fenster und Skins: skin lists by group with filter, all on/off after a que
     row.forget.scripts.OnClick(row.forget)
     assert(custom.SomeAddonFrame == nil and not row:IsShown(), "forgotten")
     -- The Edit Mode skin is switched on the tools page.
-    assert(hitOn("tools", "Blizzard's Edit Mode in BoroUI's look"), "Edit Mode skin on the tools page")
+    assert(hitOn("move", "Blizzard's Edit Mode in BoroUI's look"), "Edit Mode skin on the page Verschieben")
     BorometerSettings:Hide()
 end)
 
@@ -4329,25 +4329,40 @@ test("Blizzard's frames: every part stands on the page where one looks for it (0
     assert(hide.endCaps == not was, "end caps switch")
     caps.obj.scripts.OnClick(caps.obj)
     assert(hide.endCaps == was, "and back, at once")
-    -- Scale of a held frame, and its move button opens the move mode.
-    local bag = cardRows(ab, "Bag bar")
+    -- Who places a held frame, its scale and its move button: one list on the page "Verschieben"
+    -- (13.12.2026); the part's own page keeps a line that leads there.
+    local link = hitOn("actionbars", "Place and scale …")
+    assert(link and link.obj.hintText.text:find("Move"), "the bag bar's page names who places it and where to change that")
+    link.obj.scripts.OnClick(link.obj)
+    local mv = St.Page("move")
+    assert(mv and mv:IsShown(), "the line opens the page Verschieben")
+    local rows = {}
+    for _, row in ipairs(ns.ToolsPage.parts.rows) do rows[row.key] = row end
+    for _, part in ipairs(ns.BlizzardPage.PARTS) do
+        assert(rows[part[1]] and (rows[part[1]].scale ~= nil) == (part[3] == true), "a row per part: " .. part[1])
+    end
     local s0 = ns.Holder:Config("bagbar").scale
-    press(bag.Scale, "+")
+    press(rows.bagbar.scale, "+")
     assert(math.abs(ns.Holder:Config("bagbar").scale - (s0 + 0.05)) < 1e-6, "scale of the bag bar")
     ns.Holder:Config("bagbar").scale = s0
-    local move = hitOn("actionbars", "Move the bag bar")
-    assert(move and move.obj.hintText, "move button with its hint")
-    move.obj.scripts.OnClick(move.obj)
+    -- The meter: off by default; its switch writes the holder's setting, its move button waits.
+    local meter = rows.meter.check
+    assert(not ns.Holder:Config("meter").enabled and rows.meter.move.disabled, "meter not placed by default: nothing to move")
+    meter.scripts.OnClick(meter)
+    assert(ns.Holder:Config("meter").enabled, "switch writes the holder's setting")
+    meter.scripts.OnClick(meter)
+    assert(not ns.Holder:Config("meter").enabled, "off again")
+    -- A placed part: its button opens the move mode.
+    local on = ns.Holder:Config("bagbar").enabled
+    ns.Holder:Config("bagbar").enabled = true
+    mv:Refresh()
+    assert(not rows.bagbar.move.disabled, "a placed part can be moved")
+    rows.bagbar.move.scripts.OnClick(rows.bagbar.move)
     assert(ns.Mover:IsUnlocked(), "move mode open")
     ns.Mover:SetUnlocked(false)
-    -- The meter: off by default, with the damage meter's window.
-    local meter = hitOn("meter", "Place the damage meter with BoroUI (risky)")
-    assert(meter and not ns.Holder:Config("meter").enabled, "meter not placed by default")
-    meter.obj.scripts.OnClick(meter.obj)
-    assert(ns.Holder:Config("meter").enabled, "switch writes the holder's setting")
-    meter.obj.scripts.OnClick(meter.obj)
-    assert(not ns.Holder:Config("meter").enabled, "off again")
-    assert(hitOn("chat", "Place the chat with BoroUI"), "the chat's place stands with the chat")
+    ns.Holder:Config("bagbar").enabled = on
+    assert(hitOn("chat", "Place and scale …") and hitOn("move", "Chat"), "the chat's page leads to the list")
+    assert(St.Resolve("tools", "move") == "move", "the old area of Werkzeuge is the page now")
     -- Right click "Alle Einstellungen": page and area of the frame.
     local Q = ns.QuickSettings
     assert(Q.PageOf("RaidControl") == "groupframes" and St.AreaOf("groupframes", "RaidControl") == "party", "group tab")
@@ -4389,7 +4404,7 @@ test("Blizzard-Einheitenfenster: head names the own frames, a card per frame wit
     local seen = {}
     for _, sec in ipairs(f.sections) do if sec.head and sec.area == "frames" then seen[sec.head.text] = true end end
     for _, t in ipairs({ "All four frames", "Player", "Target", "Target of target", "Focus" }) do assert(seen[t], "card " .. t) end
-    local place = hitOn("unitframes", "Place the player frame with BoroUI")
+    local place = hitOn("unitframes", "Place and scale …")
     local replaced = false
     for _, it in ipairs(f.items) do
         if it.obj.text == "BoroUI's own unit frames replace this frame; place and size are set there." then replaced = true end
@@ -8694,8 +8709,8 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     -- Moved to the page "Tooltips" (02.12.2026); "Werkzeuge" keeps a button that leads there.
     on("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)", "tooltips")
     on("IDs in Tooltips …", "tools")
-    on("Rahmen verschieben", "tools")
-    on("Ziehen mit", "tools")
+    on("Rahmen verschieben", "move")
+    on("Ziehen mit", "move")
     on("Greifen/Wyvern ausblenden", "actionbars")
     on("Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“", "groupframes")
     on("Kopfband mit den Reitern", "chat")
@@ -8705,7 +8720,7 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     on("Quest- und Gesprächsfenster", "windows")
     -- Paket C (03.12.2026): the move mode's switches on "Werkzeuge", the tray's scale at the tray,
     -- merchants and gossip on "Komfort", debuff colouring under the unit frames' "Allgemein".
-    for _, t in ipairs({ "Plätze je Layout", "Einrasten", "Raster", "Rastergröße" }) do on(t, "tools") end
+    for _, t in ipairs({ "Plätze je Layout", "Einrasten", "Raster", "Rastergröße" }) do on(t, "move") end
     on("Skalierung der Tasche", "minimap")
     on("Automatisch reparieren", "comfort")
     on("Färbung durch Debuffs", "ownframes")
@@ -8714,10 +8729,11 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     for _, k in ipairs({ "move/Verschiebemodus", "move/BoroUIs Rahmen", "move/Blizzards Edit Mode",
         "move/Blizzard-Fenster ziehen" }) do open[k] = nil end
     St:Open("tools", "move")
-    local f = St.Page("tools")
+    local f = St.Page("move")
+    assert(f:IsShown() and not f.chips, "the old area opens the page Verschieben; one area, no chips")
     local secs = {}
     for _, sec in ipairs(f.sections) do if sec.area == "move" and sec.card then secs[#secs + 1] = sec end end
-    assert(#secs == 4, "four cards in Rahmen und Fenster")
+    assert(#secs == 5, "five cards on Verschieben")
     local a, b = secs[1], secs[2]
     assert(a.open and a.card.h > a.headH and a.card.line.shown, "first card open, taller than its head")
     assert(not b.open and b.card.h == b.headH and not b.card.line.shown, "closed card is its head")
@@ -10337,7 +10353,7 @@ test("holder: small HUD parts follow their holder without a hook or script; loot
     assert(loot.Selection:GetAlpha() == 0, "quiet again when Edit Mode opens")
     -- The real parts are known to the move mode's page list.
     local M = ns.Mover
-    assert(M.PageOf("Holder_loot") == "windows" and M.PageOf("Holder_petbar") == "actionbars" and M.PageOf("Holder_timers") == "windows")
+    assert(M.PageOf("Holder_loot") == "move" and M.PageOf("Holder_petbar") == "actionbars" and M.PageOf("Holder_timers") == "move")
     local known = {}
     for _, e in ipairs(H:Entries()) do known[e.key] = e.spec end
     for _, key in ipairs({ "loot", "durability", "queue", "control", "timers", "petbar", "possessbar" }) do
@@ -13133,22 +13149,26 @@ end
 
 test("Werkzeuge: tiles for the two ways to arrange, resets ask first, the command list, diagnosis runs the commands", function()
     local St, P, L = ns.Settings, ns.ToolsPage, ns.L
-    St:Open("tools")
-    local f = St.Page("tools")
-    assert(not f.switch, "no module switch")
+    -- The two ways to arrange are tiles of the page "Verschieben" (13.12.2026).
+    St:Open("move")
+    local mv = St.Page("move")
+    assert(not mv.switch, "no module switch")
     local hot = 0
-    for _, t in ipairs(f.tiles) do
+    for _, t in ipairs(mv.tiles) do
         if t.hot then hot = hot + 1 end
         assert(t.title.text ~= "" and t.text.text ~= "", "tile with title and sentence")
     end
-    assert(f.tiles.move and f.tiles.editmode and f.tiles.editmode.macro and hot == 0, "move and Edit Mode tiles, none hot")
-    assert(#f.chips.chips == 3, "three areas")
+    assert(mv.tiles.move and mv.tiles.editmode and mv.tiles.editmode.macro and hot == 0, "move and Edit Mode tiles, none hot")
+    insideCards(mv, "move")
+    St:Open("tools")
+    local f = St.Page("tools")
+    assert(#f.tiles == 0 and #f.chips.chips == 2, "Werkzeuge: no tiles, two areas")
     for _, a in ipairs(P.AREAS) do
         f.SetArea(a[1])
         insideCards(f, "tools " .. a[1])
     end
     -- Resetting all places asks first and says what goes.
-    f.SetArea("move")
+    St:Open("move")
     local reset0, resets = ns.Mover.ResetAll, 0
     ns.Mover.ResetAll = function() resets = resets + 1 end
     local b = P.resetPlaces
@@ -13165,6 +13185,7 @@ test("Werkzeuge: tiles for the two ways to arrange, resets ask first, the comman
     leave(fb)
     assert(not fb.armed, "called off")
     -- The commands: every one listed, the new diagnosis commands too.
+    St:Open("tools")
     f.SetArea("help")
     local listed = {}
     for _, r in ipairs(P.commandList.rows) do listed[r.cmd.text] = r end
@@ -13180,7 +13201,7 @@ test("Werkzeuge: tiles for the two ways to arrange, resets ask first, the comman
     assert(ran == "meterlayout", "meterlayout ran")
     SlashCmdList.BOROMETER = slash0
     -- The search finds a command and opens its area.
-    f.SetArea("move")
+    f.SetArea("modules")
     local hit = hitOn("tools", "/boro layouts")
     St:GoTo(hit)
     assert(f.area == "help" and hit.obj:IsShown(), "search opened Befehle und Diagnose")
@@ -15566,7 +15587,7 @@ test("Weltkarte page: look of the signs, size, outline and the way to the skin's
     assert(o.entranceNames == false, "names off")
     names.obj.scripts.OnClick(names.obj)
     assert(o.entranceNames == true, "names on again")
-    local link = hitOn("worldmap", 'To "Windows and skins"')
+    local link = hitOn("worldmap", 'To "Blizzard windows"')
     assert(link, "the skin's switch is on Fenster und Skins; the page leads there")
     link.obj.scripts.OnClick(link.obj)
     assert(ns.Settings.Page("windows"), "opens Fenster und Skins")
@@ -24363,7 +24384,7 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
     assert(names.Kampf == "ownframes,groupframes,castbars,auras,actionbars,cooldowns,meter,unitframes", "Kampf: " .. tostring(names.Kampf))
     assert(names["Karte und Quests"] == "minimap,worldmap,questtracker", "Karte und Quests: " .. tostring(names["Karte und Quests"]))
     assert(names["Oberfläche"] == "chat,tooltips,xpbar,windows,comfort", "Oberfläche: " .. tostring(names["Oberfläche"]))
-    assert(names.Aussehen == "look" and names.Profile == "profiles" and names.Werkzeuge == "tools", "three pages stand alone")
+    assert(names.Aussehen == "look" and names.Profile == "profiles" and names.System == "move,tools", "two pages stand alone; moving and tools are the system group")
     assert(not names.Grundlagen and not names.Interface, "the old groups are gone")
     local page, area = St.Resolve("general")
     assert(page == "look" and area == "general", "Allgemein is an area of Aussehen")
@@ -24495,7 +24516,7 @@ test("Paket C: move tiles select their element; a tile that needs a holder that 
     local cf = St.Page("chat")
     cf:Refresh()
     local ct = cf.tiles.move
-    assert(ct.blocked and ct.text.text == ns.L("Geht nur mit „Chat von BoroUI platzieren“ im Bereich „Aussehen“"), "blocked, names the switch")
+    assert(ct.blocked and ct.text.text == ns.L("Geht nur, wenn BoroUI den Chat platziert (Seite „Verschieben“)"), "blocked, names where to switch")
     ct.scripts.OnClick(ct)
     assert(not M:IsUnlocked(), "a blocked tile does nothing")
     cfg.enabled = true

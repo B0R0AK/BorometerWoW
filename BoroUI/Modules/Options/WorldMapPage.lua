@@ -214,7 +214,7 @@ function P.Build()
     s.section("Fenster der Karte")
     s.note("Platte, Titelband, Navigationsleiste und Knöpfe an der Karte gehören zum Skin „Weltkarte“, das Questlog "
         .. "daneben zum Skin „Questlog“. Ein- und Ausschalten wirkt nach /reload.")
-    s.action("Zu „Fenster und Skins“", 200, "Dort steht der Schalter des Skins „Weltkarte“ und das Aussehen aller Fenster",
+    s.action("Zu „Blizzard-Fenster“", 200, "Dort steht der Schalter des Skins „Weltkarte“ und das Aussehen aller Fenster",
         function() ns.Settings:Open("windows") end)
 
     s.section("Gut zu wissen")

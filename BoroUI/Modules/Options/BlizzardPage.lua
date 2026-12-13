@@ -1,8 +1,9 @@
 local _, ns = ...
 local L = ns.L
 
--- Blizzard's frames that BoroUI places in holders, and the parts it hides. Until 05.12.2026 a page
--- of its own; now every part is a section of the page where one looks for it (P.Micro, P.Bags, …).
+-- Blizzard's frames that BoroUI places in holders, and the parts it hides. The switches of all
+-- holders are one list on the page "Verschieben" (P.PartsList); what a part hides stands on the
+-- page where one looks for it (P.Micro, P.Bags, …), with a line that leads to the list.
 local P = {}
 ns.BlizzardPage = P
 
@@ -45,29 +46,81 @@ function P.MoveTile(title, text, id, holder, reason)
     end, blocked = holder and blocked or nil }
 end
 
--- Rows of one held frame: switch (after /reload), scale, move. o: hold, move, replaced,
--- link = { "Knopf", page, area }.
+-- Every part of Blizzard's screen that BoroUI can place: holder key, name, has a scale.
+P.PARTS = { { "micromenu", "Mikromenü", true }, { "bagbar", "Taschenleiste", true }, { "chat", "Chat", true },
+    { "buffs", "Blizzards Buffs", true }, { "debuffs", "Blizzards Debuffs", true },
+    { "player", "Blizzards Spielerfenster", true }, { "target", "Blizzards Zielfenster", true },
+    { "focus", "Blizzards Fokusfenster", true }, { "petbar", "Begleiterleiste" }, { "possessbar", "Besessenheitsleiste" },
+    { "loot", "Beutefenster" }, { "durability", "Haltbarkeit" }, { "queue", "Gruppensuche" },
+    { "control", "Kontrollverlust" }, { "timers", "Dauerbalken" }, { "meter", "Damage Meter (riskant)", true } }
+
+local function holderCfg(key)
+    local spec = specOf(key)
+    return ns.Holder:Config(key, spec and spec.default)
+end
+
+-- On the page of a held frame: one line that says who places it and leads to the page "Verschieben".
+-- o.replaced: the note while BoroUI's own part stands in for the frame.
 function P.HolderRows(s, f, key, o)
-    local H, UI = ns.Holder, ns.UI
-    if not ns.Config:IsModuleEnabled("Holders") then
-        s.note("Das Modul „Blizzard-Rahmen“ ist aus: BoroUI platziert diesen Rahmen nicht.")
-        s.action("Module öffnen", 190, "Dort lässt es sich einschalten (wirkt nach /reload)", function() ns.Settings:Open("modules") end)
-        return
-    end
     local spec = specOf(key)
     if spec and spec.skipIf and spec.skipIf() then
         s.note(o.replaced or "Diesen Rahmen ersetzt gerade BoroUI selbst; Platz und Größe stehen dort.")
         return
     end
-    local default = spec and spec.default
-    if P.started[key] == nil then P.started[key] = H:Config(key, default).enabled end
-    local check = s.check(o.hold, function() return H:Config(key, default).enabled end,
-        function(v) H:Config(key, default).enabled = v end)
-    check.Refresh0 = check.Refresh
-    function check:Refresh() self:Refresh0(H:Config(key, default).enabled ~= P.started[key] and L("nach /reload") or nil) end
-    s.row("Skalierung", UI.Stepper(f, function() return H:Config(key, default).scale end,
-        function(v) H:Config(key, default).scale = v end, 0.4, 2.5, 0.05, pct, function() H:Apply(key) s.refresh() end))
-    s.action(o.move, 190, "Öffnet den Verschiebemodus mit diesem Rahmen ausgewählt", function() P.MoveOne("Holder_" .. key) end)
+    local b = s.action("Platz und Skalierung …", 190, "", function() ns.Settings:Open("move") end)
+    function b:Refresh()
+        self.hintText:SetText(L(P.HolderOn(key) and "BoroUI platziert diesen Teil; umstellen auf der Seite „Verschieben“"
+            or "Blizzards Edit Mode platziert diesen Teil; umstellen auf der Seite „Verschieben“"))
+    end
+    s.watch(b)
+    b:Refresh()
+end
+
+local PART_ROW = 32
+-- The list on the page "Verschieben": per part its switch (after /reload), scale and move button.
+function P.PartsList(s, f)
+    local UI = ns.UI
+    local box = CreateFrame("Frame", nil, f)
+    box:SetSize(s.inner, #P.PARTS * PART_ROW)
+    box.rows = {}
+    for i, part in ipairs(P.PARTS) do
+        local key = part[1]
+        local row = CreateFrame("Frame", nil, box)
+        row:SetSize(s.inner, PART_ROW)
+        row:SetPoint("TOPLEFT", 0, -(i - 1) * PART_ROW)
+        local cfg = function() return holderCfg(key) end
+        if P.started[key] == nil then P.started[key] = cfg().enabled end
+        local check = UI.Check(row, 330, part[2], function() return cfg().enabled end, function(v) cfg().enabled = v end,
+            function() s.refresh() end)
+        check:SetPoint("LEFT", 0, 0)
+        check.Refresh0 = check.Refresh
+        function check:Refresh()
+            -- BoroUI's own part stands in for the frame: nothing to place.
+            local spec = specOf(key)
+            local replaced = spec and spec.skipIf and spec.skipIf()
+            self:SetEnabled(not replaced and ns.Config:IsModuleEnabled("Holders"))
+            self:Refresh0(replaced and L("ersetzt BoroUI selbst") or (cfg().enabled ~= P.started[key] and L("nach /reload") or nil))
+        end
+        if part[3] then
+            row.scale = UI.Stepper(row, function() return cfg().scale end, function(v) cfg().scale = v end, 0.4, 2.5, 0.05,
+                pct, function() ns.Holder:Apply(key) s.refresh() end)
+            row.scale:SetPoint("LEFT", 350, 0)
+        end
+        row.move = UI.Button(row, "Verschieben", 130, function() P.MoveOne("Holder_" .. key) end)
+        row.move:SetPoint("RIGHT", 0, 0)
+        row.key, row.check = key, check
+        box.rows[i] = row
+        s.search(part[2], check)
+    end
+    function box:Refresh()
+        for _, row in ipairs(self.rows) do
+            row.check:Refresh()
+            if row.scale then row.scale:Refresh() end
+            -- Only a part BoroUI places has a handle in the move mode.
+            row.move:SetEnabled(P.HolderOn(row.key))
+        end
+    end
+    return box, #P.PARTS * PART_ROW + 4
 end
 
 local function hidden(s)

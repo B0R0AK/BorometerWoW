@@ -109,7 +109,7 @@ function FT.Hint()
     local cfg = ns.Config:Get("foreverwisp")
     if not cfg or cfg.hinted or FT.IsActive() then return false end
     cfg.hinted = true
-    ns.Debug.Print("ForeverWisp: Die Farben im BoroUI-Ton gibt es als Import-Text unter /boro, Fenster und Skins, Andere Addons.")
+    ns.Debug.Print("ForeverWisp: Die Farben im BoroUI-Ton gibt es als Import-Text unter /boro, Blizzard-Fenster, Andere Addons.")
     return true
 end
 

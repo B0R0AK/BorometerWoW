@@ -187,7 +187,7 @@ local function build()
             { "editmode", "Edit Mode öffnen", "Blizzards eigene Einstellungen des Meters in Blizzards Fenster ändern",
                 function() Head.CloseSettings() end, macro = _G.SLASH_EDITMODE1 or "/editmode" },
             ns.BlizzardPage.MoveTile("Fenster verschieben", "Das Meter mit BoroUIs Rahmen an seinen Platz ziehen",
-                "Holder_meter", "meter", "Geht nur mit „Damage Meter von BoroUI platzieren (riskant)“ im Bereich „Fenster“"),
+                "Holder_meter", "meter", "Geht nur, wenn BoroUI das Damage Meter platziert (Seite „Verschieben“)"),
         }
     end
     local areas = details and { { "details", "Details" } } or Options.AREAS

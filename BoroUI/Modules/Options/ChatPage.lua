@@ -49,7 +49,7 @@ function P.Build()
             hint = "Blizzards Chatfenster, Reiter und Eingabe in BoroUIs Aussehen. Ein- und Ausschalten wirkt nach /reload." },
         tiles = {
             ns.BlizzardPage.MoveTile("Chat verschieben", "Den Chat an seinen Platz ziehen; die Größe bleibt Blizzards Griff unten rechts",
-                "Holder_chat", "chat", "Geht nur mit „Chat von BoroUI platzieren“ im Bereich „Aussehen“"),
+                "Holder_chat", "chat", "Geht nur, wenn BoroUI den Chat platziert (Seite „Verschieben“)"),
         },
     })
 
@@ -155,7 +155,7 @@ function P.Build()
     s.note("Kurze Kanalnamen und eigene Farben je Nachricht bietet BoroUI nicht an: dafür müsste es Nachrichten "
         .. "umschreiben, und die können in 12.x geheim sein. Mit Chattynator bleibt der Chat dessen eigener; "
         .. "Fläche, Deckkraft und Stil der Eingabe von dieser Seite gelten auch für seine Fenster. "
-        .. "„Chat verschieben“ gilt nur, solange „Chat von BoroUI platzieren“ an ist.")
+        .. "„Chat verschieben“ gilt nur, solange BoroUI den Chat platziert (Seite „Verschieben“).")
 
     return Head.Finish(s, f, P.area)
 end

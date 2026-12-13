@@ -166,7 +166,7 @@ function P.Build()
     s.area("blizzard", "Blizzards Tracker", { free = true })
     s.section("Blizzards Tracker", "Aussehen, wenn der eigene Tracker aus ist oder Questies Vorrang hat")
     local function tracker() if ns.Skin.ApplyTracker then ns.Skin.ApplyTracker() end end
-    -- The skin's own switch (also listed on the page "Fenster und Skins").
+    -- The skin's own switch (also listed on the page "Blizzard-Fenster").
     local Skin = ns.Skin
     local skinStart = Skin:IsEnabled("ObjectiveTracker")
     local function skinOn() return Skin:IsEnabled("ObjectiveTracker") end

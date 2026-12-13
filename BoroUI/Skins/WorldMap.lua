@@ -276,7 +276,7 @@ function WM.Paint()
     if not isWidget(map) then return end
     local o = card(map)
     if not o.entry and Skin.RegisterWindow then
-        -- Look per window (opacity, ring, title size) from the page "Fenster und Skins".
+        -- Look per window (opacity, ring, title size) from the page "Blizzard-Fenster".
         o.entry = Skin.RegisterWindow("WorldMap", map, o.plate, nil, false)
     end
     border(map, o)

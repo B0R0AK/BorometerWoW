@@ -456,14 +456,16 @@ PAGES = {
         areaOf = function(id) return ns.TooltipsPage and ns.TooltipsPage.AreaOf(id) end },
     { "xpbar", "Erfahrungsbalken", "Balken, Text, Modi", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end,
         module = "XPBar", toggle = true, addons = {}, areaOf = function(id) return ns.XPBarOptions and ns.XPBarOptions.AreaOf(id) end },
-    { "windows", "Fenster und Skins", "Blizzards Fenster und die anderer Addons im BoroUI-Look",
+    { "windows", "Blizzard-Fenster", "Blizzards Fenster und die anderer Addons im BoroUI-Look",
         function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", toggle = true, addons = {} },
     -- No module gate: the helpers at merchants and NPCs have none.
     { "comfort", "Komfort", "Händler, Lehrer, Beute und Gespräch mit NPCs",
         function() return ns.ComfortPage and ns.ComfortPage.Build() end },
-    { header = "Werkzeuge", icon = "gear" },
-    { "tools", "Werkzeuge", "Rahmen verschieben, Module schalten, Befehle, Diagnose",
-        function() return ns.ToolsPage and ns.ToolsPage.Build() end },
+    { header = "System", icon = "gear" },
+    { "move", "Verschieben", "Rahmen verschieben, Blizzards Teile platzieren, Fenster ziehen",
+        function() return ns.ToolsPage and ns.ToolsPage.BuildMove() end },
+    { "tools", "Werkzeuge", "Module schalten, Befehle, Diagnose, Experimente",
+        function() return ns.ToolsPage and ns.ToolsPage.Build() end, moved = { move = { "move" } } },
 }
 -- The group of each page.
 local GROUPS = {}
@@ -1097,9 +1099,12 @@ local function build()
     Theme:Plate(bar, { radius = R.surface, fill = C.comb, ring = C.hair, keepRing = true })
     local rails, folded = {}, {}
     local function layoutBar()
-        local y = -8
+        local y, lastSingle = -8, false
         for _, g in ipairs(GROUPS) do
             local single = #g.pages == 1
+            -- Pages that stand alone follow each other closely.
+            if single and lastSingle then y = y + 6 end
+            lastSingle = single
             rails[g.name]:SetShown(not single)
             rails[g.name]:SetFolded(folded[g.name])
             if not single then
@@ -1117,7 +1122,7 @@ local function build()
                     y = y - NAV_H
                 end
             end
-            y = y - 10
+            y = y - 8
         end
     end
     for _, g in ipairs(GROUPS) do

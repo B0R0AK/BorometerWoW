@@ -1,12 +1,13 @@
 local _, ns = ...
 local L = ns.L
 
--- Settings page "Werkzeuge": areas "Rahmen und Fenster", "Module" (ModulesPage.lua) and "Befehle und Diagnose".
+-- Settings pages "Verschieben" (move mode, Blizzard's parts, dragging windows) and "Werkzeuge" with the
+-- areas "Module" (ModulesPage.lua) and "Befehle und Diagnose".
 local P = {}
 ns.ToolsPage = P
 
-P.AREAS = { { "move", "Rahmen und Fenster" }, { "modules", "Module" }, { "help", "Befehle und Diagnose" } }
-P.area = "move"
+P.AREAS = { { "modules", "Module" }, { "help", "Befehle und Diagnose" } }
+P.area = "modules"
 
 local function cfgGet(section, key) return function() return ns.Config:Get(section)[key] end end
 local function cfgSet(section, key) return function(v) ns.Config:Get(section)[key] = v end end
@@ -101,9 +102,10 @@ local function commandList(s, f)
     return box
 end
 
-local function moveArea(s, f)
+local function moveCards(s, f)
     local UI = ns.UI
-    s.area("move", "Rahmen und Fenster")
+    -- One area: the cards keep the fold state they had on the page "Werkzeuge".
+    s.area("move", "Verschieben")
     -- The move bar's and the Edit Mode panel's switches, same state (Hub.lua, EditDock.lua).
     local function mo() return ns.Config:Get("moverOptions") end
     s.section("Verschiebemodus", "Dieselben Schalter wie in der Leiste des Verschiebemodus und unter Blizzards Edit Mode")
@@ -118,10 +120,19 @@ local function moveArea(s, f)
         4, 64, 4, function(v) return ("%d\194\160px"):format(v) end, function() ns.Mover.UpdateGrid() end))
 
     s.section("BoroUIs Rahmen", "Im Verschiebemodus oder im Edit Mode ziehen; ein Klick öffnet die Einstellungen daneben")
-    ns.ModulesPage.Switch(s, "Holders", "Griffe auch für Blizzards Leisten, Menüs, Buffs und Chat")
     P.resetPlaces = guarded(s, "Alle Plätze zurücksetzen", 200, "Jeder BoroUI-Rahmen geht an seinen Platz aus der Vorgabe",
         "Wirklich zurücksetzen?", "Noch einmal klicken: die Plätze aller BoroUI-Rahmen gehen verloren (im Profil bzw. Layout, das gerade gilt).",
         function() ns.Mover:ResetAll() end)
+
+    -- Every part of Blizzard's screen that BoroUI can place instead of the Edit Mode.
+    s.section("Blizzards Teile", "BoroUI platziert sie statt Blizzards Edit Mode; Ein- und Ausschalten wirkt nach /reload")
+    ns.ModulesPage.Switch(s, "Holders", "BoroUI darf Blizzards Teile platzieren")
+    local parts, partsH = ns.BlizzardPage.PartsList(s, f)
+    s.custom(parts, partsH)
+    P.parts = parts  -- tests
+    s.note("Aus: Der Teil steht wieder dort, wo Blizzards Edit Mode ihn hat. „Beute an der Maus öffnen“ aus den "
+        .. "Spieloptionen hat Vorrang vor dem Platz des Beutefensters. Das Damage Meter bleibt besser aus: von BoroUI "
+        .. "platziert kamen im Kampf Fehler aus Blizzards Meter-Code.")
 
     -- The Edit Mode skin's switch.
     s.section("Blizzards Edit Mode", "Blizzards Fenster zum Anordnen; BoroUI hängt sein Feld darunter")
@@ -177,11 +188,11 @@ local function helpArea(s, f)
     s.note("Zeichnet die runden Ecken aller Flächen aus viermal größeren Bildern. Wirkt nach /reload. Sehen Ecken damit riesig oder verschoben aus: wieder ausschalten.")
 end
 
-function P.Build()
+-- Page "Verschieben".
+function P.BuildMove()
     local Head = ns.PageHead
     local s, f = Head.Sheet({
-        page = "tools", areas = P.AREAS,
-        get = function() return P.area end, set = function(k) P.area = k end,
+        page = "move",
         tiles = {
             { "move", "Rahmen verschieben", "BoroUIs Rahmen mit der Maus an ihren Platz ziehen",
                 function() if ns.Hub then ns.Hub:ToggleMovers() end end },
@@ -189,7 +200,14 @@ function P.Build()
                 function() Head.CloseSettings() end, macro = _G.SLASH_EDITMODE1 or "/editmode" },
         },
     })
-    moveArea(s, f)
+    moveCards(s, f)
+    return Head.Finish(s, f, "move")
+end
+
+function P.Build()
+    local Head = ns.PageHead
+    local s, f = Head.Sheet({ page = "tools", areas = P.AREAS,
+        get = function() return P.area end, set = function(k) P.area = k end })
     s.area("modules", "Module")
     ns.ModulesPage.Sections(s, f)
     helpArea(s, f)

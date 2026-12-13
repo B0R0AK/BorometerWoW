@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- Display names, groups and one sentence per skin for the page "Fenster und Skins".
+-- Display names, groups and one sentence per skin for the page "Blizzard-Fenster".
 ns.SkinLabels = {
     groups = { "Charakter", "Fenster", "Händler & Post", "Sammlung & Inhalte", "Gruppe & Gilde",
         "System", "Addons", "Weitere" },
