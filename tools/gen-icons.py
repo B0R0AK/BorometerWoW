@@ -142,8 +142,24 @@ def calendar():
     return im
 
 
+def look():
+    """A circle, one half full: light and dark, the look."""
+    im, d = canvas()
+    ring(d, 0.5, 0.5, 0.36)
+    d.pieslice([p(0.14), p(0.14), p(0.86), p(0.86)], 90, 270, fill=255)
+    return im
+
+
+def profile():
+    """A head over shoulders: a profile."""
+    im, d = canvas()
+    disc(d, 0.5, 0.32, 0.17)
+    d.pieslice([p(0.16), p(0.56), p(0.84), p(1.24)], 180, 360, fill=255)
+    return im
+
+
 if __name__ == "__main__":
     for name, fn in (("gear", gear), ("bars", bars), ("compass", compass), ("window", window), ("screen", screen),
-                     ("search", search), ("calendar", calendar)):
+                     ("search", search), ("calendar", calendar), ("look", look), ("profile", profile)):
         save("nav-%s.tga" % name, fn())
     print("wrote nav-*.tga")

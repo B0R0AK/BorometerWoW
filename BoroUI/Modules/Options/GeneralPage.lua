@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Settings page "Allgemein": language, interface scale, size of BoroUI's windows.
+-- Area "Sprache und Skalierung" of the page "Aussehen": language, interface scale, size of BoroUI's windows.
 local P = {}
 ns.GeneralPage = P
 
@@ -18,9 +18,9 @@ function P.PixelScale(factor)
     return v
 end
 
-function P.Build()
-    local UI, Head = ns.UI, ns.PageHead
-    local s, f = Head.Sheet({ page = "general" })
+-- Adds the cards to the sheet s of the page f.
+function P.Sections(s, f)
+    local UI = ns.UI
 
     -- Language: after /reload.
     s.section("Sprache", "Wirkt nach dem Neuladen")
@@ -102,10 +102,10 @@ function P.Build()
     end
     s.watch(now)
     P.now = now  -- tests
+    ns.ModulesPage.Switch(s, "UIScale", "BoroUI darf die Skalierung setzen")
 
     s.section("Größe der BoroUI-Fenster", "Minimap und Addon-Tasche, Damage Meter, Einheitenfenster, Buffs und Leisten: auf ihren Seiten oder im Edit Mode")
     local function sizes() if ns.UIScale then ns.UIScale:ApplyElements() end end
     s.row("Einstellungsfenster", UI.Stepper(f, cfgGet("elementScale", "settings"), cfgSet("elementScale", "settings"),
         0.5, 2, 0.05, pct, sizes))
-    return Head.Finish(s, f, nil)
 end

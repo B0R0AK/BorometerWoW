@@ -1,8 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Settings page "Module": a row per module with switch, state and a button to its settings.
--- A module that is off does not start at the next login.
+-- Area "Module" of the page "Werkzeuge": a row per module with switch, state and a button to its
+-- settings. A module that is off does not start at the next login.
 local P = {}
 ns.ModulesPage = P
 
@@ -23,7 +23,7 @@ P.MODULES = {
     { "UnitFrames", "Skin für Blizzards Einheitenfenster", "Blizzards Spieler, Ziel und Fokus im BoroUI-Look, wenn BoroUIs eigene aus sind", "unitframes" },
     { "RaidControl", "Raid-Steuerung", "Blizzards Gruppen-Lasche am Rand als ein Knopf", "ownframes", "party" },
     { "WindowMover", "Fenster verschieben", "Blizzards Fenster mit der Maus ziehen und ihren Platz merken", "tools", "move" },
-    { "UIScale", "UI-Skalierung", "Skalierung der Oberfläche, auch unter Blizzards Grenze", "general" },
+    { "UIScale", "UI-Skalierung", "Skalierung der Oberfläche, auch unter Blizzards Grenze", "look", "general" },
 }
 -- Features with a module switch and a key of their own: both switches show one state, on
 -- only when both are on. Off writes the key (no live disable); on writes both.
@@ -32,6 +32,7 @@ P.FEATURES = {
     PlayerAuras = { "playerauras", "enabled" },
     QuestTracker = { "questtracker", "enabled" },
     ActionBars = { "actionbars", "takeover" },
+    RaidControl = { "raidcontrol", "enabled" },
 }
 function P.FeatureOn(name)
     if not ns.Config:IsModuleEnabled(name) then return false end
@@ -149,10 +150,20 @@ local function moduleList(s, f, list, onChange)
     return box, full
 end
 
-function P.Build()
-    local UI, Head, Theme, Cfg = ns.UI, ns.PageHead, ns.Theme, ns.Config
+-- A module's switch on the page it belongs to, with the note that it waits for a reload.
+function P.Switch(s, name, label)
+    if not ns.modules[name] then return end
+    if P.started[name] == nil then P.started[name] = P.FeatureOn(name) end
+    local c = s.check(label, function() return P.FeatureOn(name) end, function(v) P.SetFeature(name, v) end)
+    c.Refresh0 = c.Refresh
+    function c:Refresh() self:Refresh0(P.FeatureOn(name) ~= P.started[name] and L("nach /reload") or nil) end
+    return c
+end
+
+-- Adds the cards to the sheet s of the page f.
+function P.Sections(s, f)
+    local UI, Theme, Cfg = ns.UI, ns.Theme, ns.Config
     local C = Theme.color
-    local s, f = Head.Sheet({ page = "modules" })
 
     -- Modules grouped like the settings window; unknown ones go to "Weitere".
     local byGroup, known = {}, {}
@@ -170,7 +181,7 @@ function P.Build()
     table.sort(rest)
     for _, name in ipairs(rest) do
         byGroup.Weitere = byGroup.Weitere or {}
-        table.insert(byGroup.Weitere, { name, name, "", "modules" })
+        table.insert(byGroup.Weitere, { name, name, "", "tools", "modules" })
     end
     for _, list in pairs(byGroup) do
         for _, m in ipairs(list) do
@@ -231,11 +242,4 @@ function P.Build()
         filter:SetText("")
         apply()
     end
-    local done = Head.Finish(s, f, nil)
-    local reveal = f.RevealObj
-    function f.RevealObj(obj)
-        P.ClearFilter()
-        reveal(obj)
-    end
-    return done
 end

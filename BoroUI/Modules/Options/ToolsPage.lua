@@ -1,11 +1,11 @@
 local _, ns = ...
 local L = ns.L
 
--- Settings page "Werkzeuge": areas "Rahmen und Fenster" and "Befehle und Diagnose".
+-- Settings page "Werkzeuge": areas "Rahmen und Fenster", "Module" (ModulesPage.lua) and "Befehle und Diagnose".
 local P = {}
 ns.ToolsPage = P
 
-P.AREAS = { { "move", "Rahmen und Fenster" }, { "help", "Befehle und Diagnose" } }
+P.AREAS = { { "move", "Rahmen und Fenster" }, { "modules", "Module" }, { "help", "Befehle und Diagnose" } }
 P.area = "move"
 
 local function cfgGet(section, key) return function() return ns.Config:Get(section)[key] end end
@@ -118,6 +118,7 @@ local function moveArea(s, f)
         4, 64, 4, function(v) return ("%d\194\160px"):format(v) end, function() ns.Mover.UpdateGrid() end))
 
     s.section("BoroUIs Rahmen", "Im Verschiebemodus oder im Edit Mode ziehen; ein Klick öffnet die Einstellungen daneben")
+    ns.ModulesPage.Switch(s, "Holders", "Griffe auch für Blizzards Leisten, Menüs, Buffs und Chat")
     P.resetPlaces = guarded(s, "Alle Plätze zurücksetzen", 200, "Jeder BoroUI-Rahmen geht an seinen Platz aus der Vorgabe",
         "Wirklich zurücksetzen?", "Noch einmal klicken: die Plätze aller BoroUI-Rahmen gehen verloren (im Profil bzw. Layout, das gerade gilt).",
         function() ns.Mover:ResetAll() end)
@@ -134,6 +135,7 @@ local function moveArea(s, f)
 
     -- Dragging Blizzard's windows.
     s.section("Blizzard-Fenster ziehen", "Charakter, Taschen, Weltkarte und andere Fenster mit der Maus verschieben")
+    ns.ModulesPage.Switch(s, "WindowMover", "Blizzards Fenster lassen sich ziehen")
     s.row("Ziehen mit", UI.Choice(f, { { "none", "Maus allein" }, { "shift", "Umschalt" }, { "ctrl", "Strg" },
         { "alt", "Alt" } }, cfgGet("windows", "modifier"), cfgSet("windows", "modifier"), function() s.refresh() end))
     s.check("Platz der Fenster merken", cfgGet("windows", "remember"), cfgSet("windows", "remember"))
@@ -164,6 +166,15 @@ local function helpArea(s, f)
         local cmd = d[2]
         P.diag[cmd] = s.action(d[1], 200, d[3], function() P.Run(cmd) end)
     end
+
+    -- Switches that are only here to try something out.
+    s.section("Experimente", "Zum Ausprobieren; kann wieder verschwinden")
+    local look = ns.Config:Get("look")
+    local start = look.sharp
+    local sharp = s.check("Scharfe Ecken (Test)", function() return look.sharp end, function(v) look.sharp = v end)
+    sharp.Refresh0 = sharp.Refresh
+    function sharp:Refresh() self:Refresh0(look.sharp ~= start and L("nach /reload") or nil) end
+    s.note("Zeichnet die runden Ecken aller Flächen aus viermal größeren Bildern. Wirkt nach /reload. Sehen Ecken damit riesig oder verschoben aus: wieder ausschalten.")
 end
 
 function P.Build()
@@ -179,6 +190,15 @@ function P.Build()
         },
     })
     moveArea(s, f)
+    s.area("modules", "Module")
+    ns.ModulesPage.Sections(s, f)
     helpArea(s, f)
-    return Head.Finish(s, f, P.area)
+    local done = Head.Finish(s, f, P.area)
+    -- A search hit among the modules: the filter must not hide it.
+    local reveal = f.RevealObj
+    function f.RevealObj(obj)
+        ns.ModulesPage.ClearFilter()
+        reveal(obj)
+    end
+    return done
 end

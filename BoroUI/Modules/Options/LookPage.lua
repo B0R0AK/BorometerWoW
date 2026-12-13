@@ -2,9 +2,12 @@ local _, ns = ...
 local L = ns.L
 
 -- Settings page "Aussehen": fonts, outline, accent, surfaces. Applied at login, so changes
--- show after /reload; a sample shows them now.
+-- show after /reload; a sample shows them now. Second area: language and scale (GeneralPage.lua).
 local P = {}
 ns.LookPage = P
+
+P.AREAS = { { "look", "Schrift und Flächen" }, { "general", "Sprache und Skalierung" } }
+P.area = "look"
 
 local function cfgGet(key) return function() return ns.Config:Get("look")[key] end end
 local function cfgSet(key) return function(v) ns.Config:Get("look")[key] = v end end
@@ -30,8 +33,10 @@ function P.Build()
         P.start = {}
         for k, v in pairs(o) do P.start[k] = v end
     end
-    local s, f = Head.Sheet({ page = "look" })
+    local s, f = Head.Sheet({ page = "look", areas = P.AREAS,
+        get = function() return P.area end, set = function(k) P.area = k end })
     local function onChange() s.refresh() end
+    s.area("look", "Schrift und Flächen")
 
     -- Sample and state.
     s.bare()
@@ -120,7 +125,7 @@ function P.Build()
     s.check("Rahmenlinien um Flächen", cfgGet("rings"), cfgSet("rings"), onChange)
     s.check("Metallkörnung auf Fenstern und Karten", cfgGet("grain"), cfgSet("grain"), onChange)
     s.note("Eine feine, gebürstete Körnung über den großen Flächen. Die Vorschau zeigt sie nicht.")
-    s.check("Scharfe Ecken (Test)", cfgGet("sharp"), cfgSet("sharp"), onChange)
-    s.note("Zeichnet die runden Ecken aller Flächen aus viermal größeren Bildern. Wirkt nach /reload. Sehen Ecken damit riesig oder verschoben aus: wieder ausschalten.")
-    return Head.Finish(s, f, nil)
+    s.area("general", "Sprache und Skalierung")
+    ns.GeneralPage.Sections(s, f)
+    return Head.Finish(s, f, P.area)
 end
