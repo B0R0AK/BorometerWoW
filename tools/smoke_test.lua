@@ -2823,7 +2823,7 @@ test("mover: first open stays open, right click maps to the page, snapping finds
     local M = ns.Mover
     assert(M.PageOf("Unit_player") == "ownframes" and M.PageOf("PlayerAuras_buffs") == "auras")
     assert(M.PageOf("ActionBar3") == "actionbars" and M.PageOf("Holder_meter") == "meter" and M.PageOf("Holder_buffs") == "auras")
-    assert(M.PageOf("RaidControl") == "ownframes", "group tab: with the group frames")
+    assert(M.PageOf("RaidControl") == "groupframes" and M.PageOf("Unit_party") == "groupframes" and M.PageOf("CastBar_focus") == "castbars", "group tab: with the group frames")
     ns.Hub:ToggleMovers()
     assert(M:IsUnlocked(), "move mode on after the first click")
     M:SetUnlocked(false)
@@ -2892,7 +2892,7 @@ test("cast bars: at the frame below or above, on their own with a mover, back wi
     local rows = ns.QuickSettings.RowsFor("CastBar_player")
     assert(#rows == 4 and rows[1].label == "Breite" and rows[3].kind == "choice" and rows[4].kind == "button",
         "quick settings: width, height, place, designer")
-    assert(ns.QuickSettings.PageOf("CastBar_player") == "ownframes", "all settings: the unit frame page")
+    assert(ns.QuickSettings.PageOf("CastBar_player") == "castbars", "all settings: the page of the cast bars")
     rows[1].set(260)
     rows[1].apply()
     assert(c.w == 260, "width from the quick settings")
@@ -3748,10 +3748,21 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     assert(f.tiles.preview.state.text == "Off", "preview off")
     -- Areas by window: one chip each, only the chosen area's cards show.
     assert(#f.chips.chips == #P.AREAS and #f.areas == #P.AREAS, "a chip per area")
+    for _, a in ipairs(P.AREAS) do assert(a[1] ~= "party" and a[1] ~= "raid" and a[1] ~= "cast", "moved to pages of their own") end
+    -- Group and raid: a page of their own with the same head; old links to the area lead there.
+    St:Open("ownframes", "raid")
+    local uf = f
+    f = St.Page("groupframes")
+    assert(f and f:IsShown() and f.area == "raid" and not uf:IsShown(), "the old area opens the new page")
+    assert(f.tiles.designer.hot and f.tiles.preview and f.tiles.move and not f.switch, "same tiles, no second main switch")
+    assert(#f.chips.chips == 2, "two areas: group and raid")
+    OF.SetPreview(true)
+    assert(f.tiles.preview.state.text == "On" and uf.tiles.preview.state.text == "On", "both preview tiles show one state")
+    OF.SetPreview(false)
     for _, c in ipairs(f.chips.chips) do
         if c.key == "party" then c.scripts.OnClick(c) end
     end
-    assert(f.area == "party" and P.area == "party", "chip opens the group")
+    assert(f.area == "party" and P.groupArea == "party", "chip opens the group")
     local titles = {}
     for _, sec in ipairs(f.sections) do
         if sec.area == "party" then
@@ -3768,14 +3779,14 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     -- Debuff colouring applies to all frames: one card under "Allgemein", no longer under "Gruppe" (Paket C).
     assert(not titles["Debuffs"] and not titles["Colour by debuffs"], "dispel colouring left the group area")
     local general = {}
-    for _, sec in ipairs(f.sections) do
+    for _, sec in ipairs(uf.sections) do
         if sec.area == "general" and sec.head then general[sec.head.text] = true end
     end
     assert(general["Debuffs"] and general["Only in the designer"], "general holds Debuffs and Only in the designer")
     -- Every window area but general, raid and cast bars has its own size card and designer.
     for _, a in ipairs({ "player", "target", "pet", "party", "boss" }) do
         local size, lead = false, false
-        for _, sec in ipairs(f.sections) do
+        for _, sec in ipairs(a == "party" and f.sections or uf.sections) do
             if sec.area == a and sec.key == a .. "/Größe, Texte und Farben" then size = true end
             if sec.area == a and sec.bare then lead = true end
         end
@@ -3790,13 +3801,14 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     local win = OF.Designer._state()
     if win then win:Hide() end
     -- Search: a hit in another area shows that area and unfolds its card.
-    f.SetArea("general")
+    f.SetArea("raid")
     local hit
-    for _, e in ipairs(St:Search("set up tiles")) do if e.key == "ownframes" then hit = e end end
+    for _, e in ipairs(St:Search("set up tiles")) do if e.key == "groupframes" then hit = e end end
     assert(hit and hit.page:find("Group"), "hit names its area: " .. tostring(hit and hit.page))
     St:GoTo(hit)
     assert(f.area == "party" and hit.obj.shown, "search opened the group area")
     hit = nil
+    f = uf
     for _, e in ipairs(St:Search("show pet frame")) do if e.key == "ownframes" then hit = e end end
     St:GoTo(hit)
     assert(f.area == "pet", "pet area")
@@ -3807,7 +3819,20 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     -- Opening the page for a mover: its area.
     St:Open("ownframes", "boss")
     assert(f.area == "boss", "opened on the boss area")
-    assert(P.AreaOf("Unit_party") == "party" and P.AreaOf("CastBar_focus") == "target" and P.AreaOf("Unit_raid30") == "raid")
+    assert(P.AreaOf("Unit_party") == "party" and P.AreaOf("Unit_focus") == "target" and P.AreaOf("Unit_raid30") == "raid")
+    -- Cast bars: a page of their own, one card for what all share and one per window.
+    St:Open("ownframes", "cast")
+    local cb = St.Page("castbars")
+    assert(cb and cb:IsShown() and cb.tiles.designer.hot and St.navs.castbars.toggle, "the cast bars' page, with a switch at its line")
+    local cards = {}
+    for _, sec in ipairs(cb.sections) do if sec.head then cards[sec.head.text] = true end end
+    for _, t in ipairs({ "Für alle Zauberleisten", "Zauberleiste des Spielers", "Zauberleisten an Ziel und Fokus",
+        "Zauberleiste des Begleiters", "Zauberleisten der Bosse" }) do
+        assert(cards[ns.L(t)], "card " .. t)
+    end
+    for _, sec in ipairs(uf.sections) do
+        assert(not (sec.head and sec.head.text == ns.L("Zauberleiste")), "no cast bar card left on the unit frames' page")
+    end
     f.SetArea("general")
     BorometerSettings:Hide()
 end)
@@ -4325,7 +4350,7 @@ test("Blizzard's frames: every part stands on the page where one looks for it (0
     assert(hitOn("chat", "Place the chat with BoroUI"), "the chat's place stands with the chat")
     -- Right click "Alle Einstellungen": page and area of the frame.
     local Q = ns.QuickSettings
-    assert(Q.PageOf("RaidControl") == "ownframes" and St.AreaOf("ownframes", "RaidControl") == "party", "group tab")
+    assert(Q.PageOf("RaidControl") == "groupframes" and St.AreaOf("groupframes", "RaidControl") == "party", "group tab")
     assert(Q.PageOf("Holder_buffs") == "auras" and St.AreaOf("auras", "Holder_buffs") == "general", "Blizzard's buffs")
     assert(Q.PageOf("Holder_bagbar") == "actionbars" and St.AreaOf("actionbars", "Holder_bagbar") == "micro", "bag bar")
     -- Blizzard's unit frames: no line in the sidebar, opened from "Einheitenfenster", which stays raised.
@@ -8672,7 +8697,7 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     on("Rahmen verschieben", "tools")
     on("Ziehen mit", "tools")
     on("Greifen/Wyvern ausblenden", "actionbars")
-    on("Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“", "ownframes")
+    on("Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“", "groupframes")
     on("Kopfband mit den Reitern", "chat")
     on("Dungeoneingänge zeigen", "worldmap")
     on("Raideingänge zeigen", "worldmap")
@@ -11029,7 +11054,7 @@ test("raid: a place per tier or one for all, quick settings, mover label", funct
     local c = ns.Config:Get("ownframes").raid
     assert(BorometerUnitGroup_raid20 and BorometerUnitGroup_raid30 and BorometerUnitGroup_raid40 and BorometerUnitGroup_raid,
         "an anchor per tier and a shared one")
-    assert(Mover.PageOf("Unit_raid30") == "ownframes")
+    assert(Mover.PageOf("Unit_raid30") == "groupframes")
     Mover:SetUnlocked(true)
     assert(Mover._overlay("Unit_raid20") and Mover._overlay("Unit_raid20").shown and Mover._overlay("Unit_raid40").shown,
         "every tier has its own place in the move mode")
@@ -12830,7 +12855,7 @@ test("Module: a row per module with sentence, state and a way to its page; filte
     f:Refresh()
     -- The button opens the module's page (and area).
     rows.CastBar.open.scripts.OnClick(rows.CastBar.open)
-    assert(St.Page("ownframes") and St.Page("ownframes"):IsShown() and St.Page("ownframes").area == "cast", "cast bars open on their area")
+    assert(St.Page("castbars") and St.Page("castbars"):IsShown(), "cast bars open on their page")
     St:Open("modules")
     -- The filter narrows the rows; the search clears it and finds a module.
     P.filterBox:SetText("quest")
@@ -24335,7 +24360,7 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
         names[g.name] = table.concat(keys, ",")
     end
     -- Regrouped by what you do in the game (13.12.2026); "Allgemein" and "Module" became areas.
-    assert(names.Kampf == "ownframes,auras,actionbars,cooldowns,meter,unitframes", "Kampf: " .. tostring(names.Kampf))
+    assert(names.Kampf == "ownframes,groupframes,castbars,auras,actionbars,cooldowns,meter,unitframes", "Kampf: " .. tostring(names.Kampf))
     assert(names["Karte und Quests"] == "minimap,worldmap,questtracker", "Karte und Quests: " .. tostring(names["Karte und Quests"]))
     assert(names["Oberfläche"] == "chat,tooltips,xpbar,windows,comfort", "Oberfläche: " .. tostring(names["Oberfläche"]))
     assert(names.Aussehen == "look" and names.Profile == "profiles" and names.Werkzeuge == "tools", "three pages stand alone")

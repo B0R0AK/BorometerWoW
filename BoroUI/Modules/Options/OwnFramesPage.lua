@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Settings page "Einheitenfenster": main switch, three action tiles, area chips; one area per window.
+-- Settings pages "Einheitenfenster" (one area per window), "Gruppe und Raid" and "Zauberleisten".
 local P = {}
 ns.OwnFramesPage = P
 local Theme = ns.Theme
@@ -9,10 +9,10 @@ local C = Theme.color
 
 P.AREAS = {
     { "general", "Allgemein" }, { "player", "Spieler" }, { "target", "Ziel und Fokus" }, { "pet", "Begleiter" },
-    { "party", "Gruppe" }, { "raid", "Raid" }, { "boss", "Boss" }, { "cast", "Zauberleisten" },
-    { "blizzard", "Blizzards Einheitenfenster" },
+    { "boss", "Boss" }, { "blizzard", "Blizzards Einheitenfenster" },
 }
-P.area = "general"
+P.GROUP_AREAS = { { "party", "Gruppe" }, { "raid", "Raid" } }
+P.area, P.groupArea = "general", "party"
 local targetKey = "target"   -- the window shown in "Ziel und Fokus"
 local castKey = "target"     -- its cast bar (the target of target has none)
 local raidTier               -- getter of the tier chosen in "Raid" (RaidOptions.lua)
@@ -25,11 +25,9 @@ local OPEN = { player = "Designer für Spieler öffnen", target = "Designer für
     party = "Designer für Gruppe öffnen", boss = "Designer für Boss öffnen" }
 
 -- Mover ids to areas.
-local AREA_OF = { { "^Unit_player$", "player" }, { "^Unit_classpower$", "player" }, { "^CastBar_player$", "player" },
-    { "^Unit_target$", "target" }, { "^Unit_tot$", "target" }, { "^Unit_focus$", "target" },
-    { "^CastBar_target$", "target" }, { "^CastBar_focus$", "target" }, { "^Unit_pet$", "pet" },
-    { "^CastBar_pet$", "pet" }, { "^Unit_party", "party" }, { "^Unit_raid", "raid" }, { "^Unit_boss", "boss" },
-    { "^CastBar_boss", "boss" }, { "^RaidControl$", "party" } }
+local AREA_OF = { { "^Unit_player$", "player" }, { "^Unit_classpower$", "player" },
+    { "^Unit_target$", "target" }, { "^Unit_tot$", "target" }, { "^Unit_focus$", "target" }, { "^Unit_pet$", "pet" },
+    { "^Unit_party", "party" }, { "^Unit_raid", "raid" }, { "^Unit_boss", "boss" }, { "^RaidControl$", "party" } }
 function P.AreaOf(id)
     if type(id) ~= "string" then return nil end
     for _, a in ipairs(AREA_OF) do if id:find(a[1]) then return a[2] end end
@@ -66,78 +64,55 @@ local function lead(s, key, text)
     return s.action(OPEN[key], 250, text, function() P.OpenDesigner(key) end)
 end
 
-local HEAD_GAP, TILE_H = 10, 68
-
 -- Place of the class resources; shared with the quick settings (QuickSettings.lua).
 P.CLASSPOWER_POS = { "Platz", { { "below", "Unter dem Spielerfenster" }, { "above", "Über dem Spielerfenster" },
     { "free", "Frei" } } }
 
--- One state with the switch on the page "Module" (ModulesPage.FEATURES).
+-- One state with the switch in the list of modules (ModulesPage.FEATURES).
 local function featureOn() return ns.ModulesPage.FeatureOn("OwnFrames") end
+local function og(k) return function() return ns.Config:Get("ownframes")[k] end end
+local function os_(k) return function(v) ns.Config:Get("ownframes")[k] = v end end
+local px = function(v) return ("%d\194\160px"):format(v) end
 
-function P.Build()
-    local Settings, UI = ns.Settings, ns.UI
+-- Head of both pages with unit frames: designer, preview, move; get() names the open area.
+local previews = {}
+local function sheet(page, areas, get, set, switch)
     local OF = ns.OwnFramesModule
-    local B = ns.OwnFramesBlocks
-    local CL = ns.CastLayout
-    local width = Settings.PAGE_W
-    local start = featureOn()
-
-    -- The chips first, to know the head's height.
-    local chips = UI.Chips(UIParent, width, P.AREAS, function() return P.area end, function(k)
-        local page = Settings.Page("ownframes")
-        if page and page.SetArea then page.SetArea(k) end
-    end)
-    local chipsY = -(28 + 22 + TILE_H + 16)
-    local headH = -chipsY + (chips:GetHeight() or 32) + 14
-    local s, f = Settings.Sheet(width, { top = headH, area = P.area })
-    chips:SetParent(f)
-    chips:SetPoint("TOPLEFT", f, "TOPLEFT", 0, chipsY)
-
-    -- Main switch.
-    local function apply() OF:ApplyChanged() s.refresh() end
-    local on = UI.Check(f, 420, "Eigene Einheitenfenster (Blizzards aus)", featureOn,
-        function(v) ns.ModulesPage.SetFeature("OwnFrames", v) end, function() s.refresh() end)
-    on:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -2)
-    on.Refresh0 = on.Refresh
-    function on:Refresh() self:Refresh0(featureOn() ~= start and L("nach /reload") or nil) end
-    s.watch(on)
-    s.search("Eigene Einheitenfenster (Blizzards aus)", on)
-    local onHint = Theme:Text(f, nil, C.dimmer, "hint")
-    onHint:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -26)
-    onHint:SetText(L("Spieler, Ziel, Fokus, Begleiter, Gruppe, Raid und Boss. Ein- und Ausschalten wirkt nach /reload."))
-
-    -- Action tiles.
-    local tw = math.floor((width - 2 * HEAD_GAP) / 3)
-    local designer = UI.ActionTile(f, tw, TILE_H, "Designer", "Texte, Symbole und Auren je Fenster frei anordnen",
-        function() P.OpenDesigner(areaFrame(P.area)) end, { hot = true })
-    designer:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -50)
-    local preview = UI.ActionTile(f, tw, TILE_H, "Vorschau", "Alle Fenster mit Beispielwerten zeigen, bis zum Kampf",
-        function() if OF.SetPreview then OF.SetPreview(not OF.IsPreview()) end end)
-    preview:SetPoint("TOPLEFT", designer, "TOPRIGHT", HEAD_GAP, 0)
-    local move = UI.ActionTile(f, tw, TILE_H, "Fenster verschieben", "Fenster, Zauberleisten und Ressourcen an ihren Platz ziehen",
-        function() ns.BlizzardPage.MoveOne(P.MoverOf(P.area)) end)
-    move:SetPoint("TOPLEFT", preview, "TOPRIGHT", HEAD_GAP, 0)
-    f.tiles = { designer = designer, preview = preview, move = move }
-    f.chips = chips
-    for _, t in ipairs({ designer, preview, move }) do s.search(t.searchText, t, t.searchHint) end
-    local function previewState()
-        local shown = OF.IsPreview and OF.IsPreview() and true or false
-        preview:SetOn(shown, shown and "An" or "Aus")
-    end
-    OF.onPreview = previewState
-    previewState()
+    local s, f
     local function designerText()
-        local k = areaFrame(P.area)
+        local k = areaFrame(get())
         local name = k and (NAMES[k] or (OF.Raid and OF.Raid.IsTier(k) and "Raid")) or nil
-        designer.text:SetText(name and L("Texte, Symbole und Auren für „%s“ frei anordnen"):format(L(name))
+        f.tiles.designer.text:SetText(name and L("Texte, Symbole und Auren für „%s“ frei anordnen"):format(L(name))
             or L("Texte, Symbole und Auren je Fenster frei anordnen"))
     end
-    f.onArea = function(k)
-        P.area = k
-        chips:Refresh()
-        designerText()
+    s, f = ns.PageHead.Sheet({ page = page, areas = areas, get = get, set = set, switch = switch, onArea = designerText,
+        tiles = {
+            { "designer", "Designer", "Texte, Symbole und Auren je Fenster frei anordnen",
+                function() P.OpenDesigner(areaFrame(get())) end, hot = true },
+            { "preview", "Vorschau", "Alle Fenster mit Beispielwerten zeigen, bis zum Kampf",
+                function() if OF.SetPreview then OF.SetPreview(not OF.IsPreview()) end end },
+            { "move", "Fenster verschieben", "Fenster, Zauberleisten und Ressourcen an ihren Platz ziehen",
+                function() ns.BlizzardPage.MoveOne(P.MoverOf(get())) end },
+        } })
+    -- Every preview tile shows the same state.
+    previews[#previews + 1] = f.tiles.preview
+    OF.onPreview = function()
+        local shown = OF.IsPreview and OF.IsPreview() and true or false
+        for _, t in ipairs(previews) do t:SetOn(shown, shown and "An" or "Aus") end
     end
+    OF.onPreview()
+    return s, f, designerText
+end
+
+function P.Build()
+    local UI = ns.UI
+    local OF = ns.OwnFramesModule
+    local B = ns.OwnFramesBlocks
+    local s, f, designerText = sheet("ownframes", P.AREAS, function() return P.area end, function(k) P.area = k end,
+        { label = "Eigene Einheitenfenster (Blizzards aus)", get = featureOn,
+            set = function(v) ns.ModulesPage.SetFeature("OwnFrames", v) end,
+            hint = "Spieler, Ziel, Fokus, Begleiter, Gruppe, Raid und Boss. Ein- und Ausschalten wirkt nach /reload." })
+    local function apply() OF:ApplyChanged() s.refresh() end
 
     -- Allgemein.
     s.area("general", "Allgemein")
@@ -152,24 +127,18 @@ function P.Build()
     -- Class resources and totems under the player frame.
     s.section("Klassenressourcen", "Blizzards Leisten (Combopunkte, Runen, Heilige Kraft, Totems …) am Spielerfenster")
     local function cpApply() if OF.ClassPower then OF.ClassPower.Apply() end s.refresh() end
-    s.check("Klassenressourcen und Totems zeigen", function() return ns.Config:Get("ownframes").classPower end,
-        function(v) ns.Config:Get("ownframes").classPower = v end, cpApply)
+    s.check("Klassenressourcen und Totems zeigen", og("classPower"), os_("classPower"), cpApply)
     s.needs(function() return ns.Config:Get("ownframes").classPower ~= false end)
     -- "Frei": a place of its own in the move mode.
-    s.row(P.CLASSPOWER_POS[1], UI.Choice(f, P.CLASSPOWER_POS[2], function() return ns.Config:Get("ownframes").classPowerPos end,
-        function(v) ns.Config:Get("ownframes").classPowerPos = v end, cpApply))
+    s.row(P.CLASSPOWER_POS[1], UI.Choice(f, P.CLASSPOWER_POS[2], og("classPowerPos"), os_("classPowerPos"), cpApply))
     s.note("„Frei“: die Leisten bekommen im Verschiebemodus einen eigenen Platz, z. B. zwischen Spieler- und Zielfenster.")
-    if CL and CL.BuildBarCard then CL.BuildBarCard(s, f, "player") end
     B.BuffTint(s, f, "player")
 
     -- Ziel und Fokus.
     s.area("target", "Ziel und Fokus")
     s.bare()
     s.row("Fenster", UI.Choice(f, { { "target", "Ziel" }, { "tot", "Ziel des Ziels" }, { "focus", "Fokus" } },
-        function() return targetKey end, function(v)
-            targetKey = v
-            if v ~= "tot" then castKey = v end
-        end, function() s.refresh() designerText() end))
+        function() return targetKey end, function(v) targetKey = v end, function() s.refresh() designerText() end))
     local tfDesigner = s.action(OPEN.target, 250, "Größe, Texte und Färbung darunter gelten für das gewählte Fenster",
         function() P.OpenDesigner(targetKey) end)
     function tfDesigner:Refresh() self.label:SetText(L(OPEN[targetKey])) end
@@ -181,30 +150,50 @@ function P.Build()
     s.check("Am Ziel zeigen", ag("target"), as("target"), apply)
     s.check("Am Fokus zeigen", ag("focus"), as("focus"), apply)
     s.needs(function() return ag("target")() or ag("focus")() end)
-    s.row("Symbolgröße", UI.Stepper(f, ag("size"), as("size"), 14, 40, 1, function(v) return ("%d\194\160px"):format(v) end,
-        apply))
-    if CL and CL.BuildBarCard then
-        CL.BuildBarCard(s, f, function() return castKey end, { title = "Zauberleisten an Ziel und Fokus",
-            choose = { "Leiste", UI.Choice(f, { { "target", "Ziel" }, { "focus", "Fokus" } }, function() return castKey end,
-                function(v) castKey = v end, function() s.refresh() end) } })
-    end
+    s.row("Symbolgröße", UI.Stepper(f, ag("size"), as("size"), 14, 40, 1, px, apply))
     B.BuffTint(s, f, function() return targetKey end)
 
     -- Begleiter.
     s.area("pet", "Begleiter")
     lead(s, "pet", "Texte, Symbole und Auren des Begleiterfensters frei anordnen")
     s.section("Begleiterfenster", "Ein- und Ausschalten wirkt nach /reload")
-    s.check("Begleiterfenster zeigen", function() return ns.Config:Get("ownframes").pet end,
-        function(v) ns.Config:Get("ownframes").pet = v end)
+    s.check("Begleiterfenster zeigen", og("pet"), os_("pet"))
     B.FrameBlock(s, f, "pet")
-    if CL and CL.BuildBarCard then CL.BuildBarCard(s, f, "pet") end
     B.BuffTint(s, f, "pet")
+
+    -- Boss.
+    s.area("boss", "Boss")
+    lead(s, "boss", "Texte, Symbole und Auren der Bossfenster frei anordnen; alle fünf teilen sich eine Einstellung")
+    s.section("Bossfenster", "Ein- und Ausschalten wirkt nach /reload")
+    s.check("Bossfenster zeigen (1–5)", og("boss"), os_("boss"))
+    s.needs(og("boss"))
+    s.row("Abstand der Bossfenster", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 60, 1, px, apply, { edit = true }))
+    B.FrameBlock(s, f, "boss")
+    -- Debuffs beside the boss frames.
+    if OF.BuildBossAuraOptions then OF.BuildBossAuraOptions(s, f) end
+    B.BuffTint(s, f, "boss")
+
+    -- Blizzards Fenster: their skin has a page of its own, opened from here.
+    s.area("blizzard", "Blizzards Einheitenfenster", { free = true })
+    s.section("Aussehen und Platz", "Spieler, Ziel und Fokus von Blizzard, wenn BoroUIs eigene aus sind")
+    s.note("Blizzards Fenster sind nur zu sehen, solange BoroUIs eigene Einheitenfenster aus sind. Ihr Aussehen "
+        .. "im BoroUI-Look und ihr Platz stehen auf einer eigenen Seite.")
+    s.action("Blizzards Fenster einstellen", 220, "Rahmen, Balken, Texte und Platz von Blizzards Fenstern",
+        function() ns.Settings:Open("unitframes") end)
+    return ns.PageHead.Finish(s, f, P.area)
+end
+
+-- Page "Gruppe und Raid".
+function P.BuildGroup()
+    local UI = ns.UI
+    local OF = ns.OwnFramesModule
+    local B = ns.OwnFramesBlocks
+    local s, f = sheet("groupframes", P.GROUP_AREAS, function() return P.groupArea end, function(k) P.groupArea = k end)
+    local function apply() OF:ApplyChanged() s.refresh() end
 
     -- Gruppe.
     s.area("party", "Gruppe")
     lead(s, "party", "Texte, Symbole und Auren der Gruppenfenster frei anordnen; alle vier teilen sich eine Einstellung")
-    local function og(k) return function() return ns.Config:Get("ownframes")[k] end end
-    local function os_(k) return function(v) ns.Config:Get("ownframes")[k] = v end end
     s.section("Gruppenfenster", "Ein- und Ausschalten wirkt nach /reload")
     s.check("Gruppenfenster zeigen (ich und 1–4)", og("party"), os_("party"))
     s.skip(0)  -- the master alone on its line
@@ -218,7 +207,7 @@ function P.Build()
         og("partyDir"), os_("partyDir"), apply))
     s.row("Je Reihe", UI.Stepper(f, og("partyPerRow"), os_("partyPerRow"), 1, 5, 1, tostring, apply))
     s.row("Abstand", UI.Stepper(f, function() local o = ns.Config:Get("ownframes") return o.partyGap or o.groupGap or 8 end,
-        os_("partyGap"), 0, 60, 1, function(v) return ("%d\194\160px"):format(v) end, apply, { edit = true }))
+        os_("partyGap"), 0, 60, 1, px, apply, { edit = true }))
     s.action("Kacheln wie Blizzards Raidfenster einrichten", 300, "Kacheln, Größe und Texte wie Blizzards Gruppenkacheln",
         function() OF.ApplyTilePreset() s.refresh() end)
     B.FrameBlock(s, f, "party")
@@ -230,39 +219,32 @@ function P.Build()
     s.area("raid", "Raid")
     if OF.Raid and OF.Raid.BuildOptions then
         s.bare()
-        s.note("Größe, Design und Anordnung je Raidgröße. Den Designer einer Stufe öffnet ihr Knopf unter „Stufen nach Raidgröße“; die Färbung durch Debuffs steht unter „Allgemein“.")
+        s.note("Größe, Design und Anordnung je Raidgröße. Den Designer einer Stufe öffnet ihr Knopf unter „Stufen nach Raidgröße“; die Färbung durch Debuffs steht auf der Seite „Einheitenfenster“ unter „Allgemein“.")
         raidTier = OF.Raid.BuildOptions(s, f)
         -- Auras of the chosen tier.
         if raidTier and OF.BuildRaidAuraOptions then OF.BuildRaidAuraOptions(s, f, raidTier) end
         if raidTier then B.BuffTint(s, f, raidTier) end
     end
+    return ns.PageHead.Finish(s, f, P.groupArea)
+end
 
-    -- Boss.
-    s.area("boss", "Boss")
-    lead(s, "boss", "Texte, Symbole und Auren der Bossfenster frei anordnen; alle fünf teilen sich eine Einstellung")
-    s.section("Bossfenster", "Ein- und Ausschalten wirkt nach /reload")
-    s.check("Bossfenster zeigen (1–5)", og("boss"), os_("boss"))
-    s.needs(og("boss"))
-    s.row("Abstand der Bossfenster", UI.Stepper(f, og("groupGap"), os_("groupGap"), 0, 60, 1,
-        function(v) return ("%d\194\160px"):format(v) end, apply, { edit = true }))
-    B.FrameBlock(s, f, "boss")
-    -- Debuffs beside the boss frames.
-    if OF.BuildBossAuraOptions then OF.BuildBossAuraOptions(s, f) end
-    if CL and CL.BuildBarCard then CL.BuildBarCard(s, f, "boss") end
-    B.BuffTint(s, f, "boss")
-
-    -- Zauberleisten.
-    s.area("cast", "Zauberleisten")
-    if CL and CL.BuildSharedOptions then CL.BuildSharedOptions(s, f) end
-
-    -- Blizzards Fenster: their skin has a page of its own, opened from here.
-    s.area("blizzard", "Blizzards Einheitenfenster", { free = true })
-    s.section("Aussehen und Platz", "Spieler, Ziel und Fokus von Blizzard, wenn BoroUIs eigene aus sind")
-    s.note("Blizzards Fenster sind nur zu sehen, solange BoroUIs eigene Einheitenfenster aus sind. Ihr Aussehen "
-        .. "im BoroUI-Look und ihr Platz stehen auf einer eigenen Seite.")
-    s.action("Blizzards Fenster einstellen", 220, "Rahmen, Balken, Texte und Platz von Blizzards Fenstern",
-        function() ns.Settings:Open("unitframes") end)
-
-    f.onArea(P.area)
-    return s.finish()
+-- Page "Zauberleisten": what all bars share, then a card per window.
+function P.BuildCast()
+    local UI, CL = ns.UI, ns.CastLayout
+    local s, f = ns.PageHead.Sheet({ page = "castbars", tiles = {
+        { "designer", "Designer", "Höhe, Symbol, Name, Restzeit, Funke und Latenz frei gestalten",
+            function() if ns.CastDesigner then ns.CastDesigner.Open("player") end end, hot = true },
+        { "move", "Leisten verschieben", "Eigenständige Zauberleisten an ihren Platz ziehen",
+            function() ns.BlizzardPage.MoveOne("CastBar_player") end },
+    } })
+    if CL and CL.BuildSharedOptions then
+        CL.BuildSharedOptions(s, f)
+        CL.BuildBarCard(s, f, "player", { title = "Zauberleiste des Spielers" })
+        CL.BuildBarCard(s, f, function() return castKey end, { title = "Zauberleisten an Ziel und Fokus",
+            choose = { "Leiste", UI.Choice(f, { { "target", "Ziel" }, { "focus", "Fokus" } }, function() return castKey end,
+                function(v) castKey = v end, function() s.refresh() end) } })
+        CL.BuildBarCard(s, f, "pet", { title = "Zauberleiste des Begleiters" })
+        CL.BuildBarCard(s, f, "boss", { title = "Zauberleisten der Bosse" })
+    end
+    return ns.PageHead.Finish(s, f, nil)
 end

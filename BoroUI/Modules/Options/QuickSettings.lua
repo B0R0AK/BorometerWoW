@@ -26,12 +26,12 @@ end
 
 -- Settings page of an element; moved pages are named before the move mode's own list.
 local MOVED = { Holder_player = "unitframes", Holder_target = "unitframes", Holder_focus = "unitframes",
-    RaidControl = "ownframes" }
+    RaidControl = "groupframes" }
 local function pageOf(id)
     if MOVED[id] then return MOVED[id] end
     local key = ns.Mover.PageOf and ns.Mover.PageOf(id)
     if key then return key end
-    if id:find("^CastBar_") then return "ownframes" end
+    if id:find("^CastBar_") then return "castbars" end
 end
 Q.PageOf = pageOf
 

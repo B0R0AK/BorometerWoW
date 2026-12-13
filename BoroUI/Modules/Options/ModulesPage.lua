@@ -9,7 +9,7 @@ ns.ModulesPage = P
 -- name, label, sentence, page, area.
 P.MODULES = {
     { "OwnFrames", "Einheitenfenster (BoroUI)", "Spieler, Ziel, Fokus, Gruppe, Raid und Boss als BoroUI-Fenster; aus: Blizzards Fenster", "ownframes" },
-    { "CastBar", "Zauberleisten", "Zauberleisten an BoroUIs Einheitenfenstern", "ownframes", "cast" },
+    { "CastBar", "Zauberleisten", "Zauberleisten an BoroUIs Einheitenfenstern", "castbars" },
     { "PlayerAuras", "Buffs und Debuffs", "Eigene Fenster für deine Buffs und Debuffs; aus: Blizzards Buff-Leiste", "auras" },
     { "ActionBars", "Aktionsleisten anordnen", "BoroUI ordnet Blizzards Leisten an; aus: Blizzard ordnet sie, Knöpfe, Texte und Mikromenü bleiben im BoroUI-Look", "actionbars" },
     { "DamageMeterSkin", "Damage-Meter-Skin", "Blizzards Damage Meter im BoroUI-Design", "meter" },
@@ -21,7 +21,7 @@ P.MODULES = {
     { "Skins", "Skins", "Blizzards Fenster und die anderer Addons im BoroUI-Look, auch Chat und Taschen", "windows" },
     { "Holders", "Blizzard-Rahmen", "Platz und Größe für Blizzards Leisten, Menüs, Buffs und Chat", "actionbars", "micro" },
     { "UnitFrames", "Skin für Blizzards Einheitenfenster", "Blizzards Spieler, Ziel und Fokus im BoroUI-Look, wenn BoroUIs eigene aus sind", "unitframes" },
-    { "RaidControl", "Raid-Steuerung", "Blizzards Gruppen-Lasche am Rand als ein Knopf", "ownframes", "party" },
+    { "RaidControl", "Raid-Steuerung", "Blizzards Gruppen-Lasche am Rand als ein Knopf", "groupframes", "party" },
     { "WindowMover", "Fenster verschieben", "Blizzards Fenster mit der Maus ziehen und ihren Platz merken", "tools", "move" },
     { "UIScale", "UI-Skalierung", "Skalierung der Oberfläche, auch unter Blizzards Grenze", "look", "general" },
 }

@@ -400,10 +400,19 @@ PAGES = {
     { "profiles", "Profile", "Profil je Charakter, wechseln, kopieren, Basisprofile, Import und Export",
         function() return ns.ProfilesPage and ns.ProfilesPage.Build() end },
     { header = "Kampf", icon = "bars" },
-    { "ownframes", "Einheitenfenster", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Gruppe, Raid, Boss",
+    -- moved: areas that became pages of their own; old links still find them.
+    { "ownframes", "Einheitenfenster", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Boss",
         function() return ns.OwnFramesPage and ns.OwnFramesPage.Build() end,
         module = "OwnFrames", toggle = true, addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
+        moved = { party = { "groupframes", "party" }, raid = { "groupframes", "raid" }, cast = { "castbars" } },
         areaOf = function(id) return ns.OwnFramesPage and ns.OwnFramesPage.AreaOf(id) end },
+    { "groupframes", "Gruppe und Raid", "Gruppenfenster, Raidfenster je Raidgröße, ihre Auren und die Raid-Steuerung",
+        function() return ns.OwnFramesPage and ns.OwnFramesPage.BuildGroup() end,
+        module = "OwnFrames", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
+        areaOf = function(id) return ns.OwnFramesPage and ns.OwnFramesPage.AreaOf(id) end },
+    { "castbars", "Zauberleisten", "Zauberleisten an BoroUIs Einheitenfenstern: zeigen, Platz und Aussehen",
+        function() return ns.OwnFramesPage and ns.OwnFramesPage.BuildCast() end,
+        module = "CastBar", toggle = true, addons = {} },
     { "auras", "Buffs und Debuffs", "Eigene Fenster: Raster, Zeit, Sortierung, Filter",
         function() return ns.AurasPage and ns.AurasPage.Build() end,
         module = "PlayerAuras", toggle = true, addons = { "ElvUI" }, areaOf = function(id) return ns.AurasPage and ns.AurasPage.AreaOf(id) end },
@@ -483,9 +492,14 @@ local ALIASES = {
     modules = { "tools", "modules" },      -- the list of all modules
 }
 Settings.ALIASES = ALIASES
-local function resolve(key)
+local function resolve(key, area)
     local a = key and ALIASES[key]
     if a then return a[1], a[2] end
+    -- An area that became a page of its own.
+    for _, p in ipairs(PAGES) do
+        local m = p[1] == key and p.moved and p.moved[area]
+        if m then return m[1], m[2], true end
+    end
     return key, nil
 end
 Settings.Resolve = resolve
@@ -1168,9 +1182,9 @@ end
 
 -- Opens a page; area: an area of it.
 function Settings:Open(key, area)
-    local alias
-    key, alias = resolve(key)
-    area = area or alias
+    local alias, moved
+    key, alias, moved = resolve(key, area)
+    if moved then area = alias else area = area or alias end
     if not frame then build() end
     frame:Show()
     showPage(key or current or "overview")
@@ -1189,6 +1203,8 @@ function Settings.OpenPage(key, area)
         Settings:Open(key)
         return true
     end
+    local k, a, moved = resolve(key, area)
+    if moved then key, area = k, a end
     Settings:Open(key)
     local f = built[current]
     if area and f and f.SetArea and f.areas then

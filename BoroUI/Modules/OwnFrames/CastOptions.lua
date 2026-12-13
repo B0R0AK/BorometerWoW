@@ -69,8 +69,6 @@ function CL.BuildSharedOptions(s, f)
     s.check("Kurz aufleuchten, wenn ein Zauber gelingt", function() return cast().flash ~= false end, cs("flash"), ap)
     s.action("Zauberleisten gestalten", 190, "Öffnet den Zauberleisten-Designer mit der Leiste des Spielers",
         function() if ns.CastDesigner then ns.CastDesigner.Open("player") end end)
-    s.sub("Zauberleiste je Fenster")
-    s.note("Zeigen, Platz und Abstand stehen im Bereich des Fensters: Spieler, Ziel und Fokus, Begleiter, Boss.")
 
     s.section("Farben der Zauberleisten", "Je Zustand; nur das Spiel kennt im Kampf den Zustand, die Farbe setzt es selbst")
     local function color(state)
