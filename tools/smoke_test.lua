@@ -25562,7 +25562,7 @@ test("Details profile: one per colour theme; bronze as stored, the others with t
 end)
 
 -- Settings page "Übersicht" (05.12.2026): the player's own screen as a plan.
-test("overview: elements stand where they are on screen, a click opens their page", function()
+test("overview: elements stand where they are on screen; a click picks one, a double click opens its page", function()
     local St, O = ns.Settings, ns.OverviewPage
     local oldW = UIParent.w
     UIParent.w = 1600
@@ -25599,11 +25599,73 @@ test("overview: elements stand where they are on screen, a click opens their pag
     for _, b in ipairs(f.pieces) do if b.shown and b.id == "Minimap" then piece = b end end
     assert(piece and piece.key == "minimap", "the piece knows its page")
     local pw, ph = f.plan.w, f.plan.h
-    assert(pw == St.PAGE_W and ph >= 320, "the plan fills the page, whatever the shape of the screen")
+    assert(pw == St.PAGE_W and ph == math.floor(pw * sh / sw), "the plan has the shape of the screen")
     local pt = piece.points[1]
     assert(math.abs(pt[4] - 0.75 * pw) < 1 and math.abs(pt[5] + 0.25 * ph) < 1, "placed by its share")
+    -- A click picks: the line under the plan names the part and offers its buttons.
+    local sel = f.sel
+    assert(not sel.rect and not sel.open.shown and not sel.move.shown, "nothing picked at first")
     piece:GetScript("OnClick")(piece)
-    assert(St.Page("minimap") and St.Page("minimap"):IsShown() or BorometerSettings:IsShown(), "the click opens the page")
+    assert(f:IsShown() and O.picked == "Minimap" and sel.rect.id == "Minimap", "the click picks, the page stays")
+    assert(sel.name.text == "Minimap" and sel.sub.text:find("400 × ", 1, true), "name and size on screen: " .. sel.sub.text)
+    assert(sel.open.shown and sel.move.shown and not sel.designer.shown, "settings and move; no designer for the minimap")
+    assert(piece.pick.fill.shown and f.glow.shown, "the picked part is gold on plan and screen")
+    -- Its switch is the one of the sidebar.
+    local entry = St.PageEntry("minimap")
+    local was = St.ToggleOn(entry)
+    assert(sel.switch.shown and sel.switch.on == was, "the switch shows the part's state")
+    sel.switch.scripts.OnClick(sel.switch)
+    assert(St.ToggleOn(entry) == not was and St.navs.minimap.toggle.on == not was, "one state with the sidebar")
+    -- A part that is turned off has no place any more: the grid below turns it on again.
+    assert(not sel.rect and not O.picked, "turned off: it left the plan, nothing is picked")
+    St.SetToggle(entry, was)
+    St.RefreshNav()
+    f:Refresh()
+    -- A unit frame offers its designer.
+    local unit = CreateFrame("Frame", nil, UIParent)
+    unit.left, unit.bottom, unit.w, unit.h, unit.shown = sw * 0.2, sh * 0.3, sw * 0.1, sh * 0.05, true
+    ns.Mover:Register(unit, "Unit_player", { "CENTER", "CENTER", 0, 0 }, "Spieler")
+    O.picked = "Unit_player"
+    f:Refresh()
+    assert(sel.rect and sel.designer.shown, "a unit frame has a designer")
+    ns.Mover:SetActive("Unit_player", false)
+    f:Refresh()
+    assert(not O.picked and not sel.rect and not f.glow.shown, "a part that left the plan is forgotten")
+    -- The group chips: parts of other groups step back.
+    local chip
+    for _, b in ipairs(f.chips.chips) do if b.key == "Kampf" then chip = b end end
+    assert(chip and #f.chips.chips == 4, "all, and the three groups of the sidebar")
+    chip:GetScript("OnClick")(chip)
+    for _, b in ipairs(f.pieces) do if b.shown and b.id == "Minimap" then piece = b end end
+    assert(O.filter == "Kampf" and piece.alpha and piece.alpha < 0.5, "the minimap is no part of combat: faint")
+    O.filter = "all"
+    f:Refresh()
+    -- The grid: every part with a switch, one state with the sidebar; the name opens the page.
+    local cell
+    for _, c in ipairs(f.cells) do
+        assert(St.navs[c.key] and St.navs[c.key].toggle, "only parts with a switch in the sidebar: " .. c.key)
+        if c.key == "xpbar" then cell = c end
+    end
+    for key in pairs(St.toggleStart) do St.toggleStart[key] = St.ToggleOn(St.PageEntry(key)) end
+    -- Earlier tests changed the look: the one in use is the one now.
+    ns.Look.inUse = ns.Look.inUse or {}
+    for k, v in pairs(ns.Config:Get("look")) do ns.Look.inUse[k] = v end
+    f:Refresh()
+    local xp = St.ToggleOn(St.PageEntry("xpbar"))
+    assert(cell and cell.switch.on == xp and not f.tiles.reload.state.shown, "the cell shows the state; nothing waits")
+    cell.switch.scripts.OnClick(cell.switch)
+    assert(St.ToggleOn(St.PageEntry("xpbar")) == not xp and St.navs.xpbar.toggle.on == not xp, "flipped, sidebar too")
+    assert(cell.state.text:find("/reload", 1, true) and f.tiles.reload.state.shown, "it waits for a reload, the tile says so")
+    cell.switch.scripts.OnClick(cell.switch)
+    assert(not cell.state.text:find("/reload", 1, true) and not f.tiles.reload.state.shown, "back: nothing waits")
+    assert(f.tiles.move.hot and not f.tiles.reload.hot and f.tiles.editmode and f.tiles.preview, "four tiles, one hot")
+    cell:GetScript("OnClick")(cell)
+    assert(St.Page("xpbar") and St.Page("xpbar"):IsShown(), "the name opens the page")
+    St:Open("overview")
+    for _, b in ipairs(f.pieces) do if b.shown and b.id == "Minimap" then piece = b end end
+    piece:GetScript("OnDoubleClick")(piece)
+    assert(St.Page("minimap") and St.Page("minimap"):IsShown() and not f:IsShown(), "the double click opens the page")
+    O.picked = nil
     -- Notices: a changed look waits for a reload, with the hot button.
     local look = ns.Config:Get("look")
     local was = look.surface
@@ -25676,7 +25738,7 @@ test("settings: the sidebar lists every page; a group folds, the open page's gro
 end)
 
 -- Overview: every name on the plan (inside, or beside with a line), the raid as one, a frame on screen.
-test("overview: names inside or beside the part, raid groups as one part, hidden parts only on demand, gold frame", function()
+test("overview: names inside or under the pointer, raid groups as one part, hidden parts only on demand, gold frame", function()
     local St, O = ns.Settings, ns.OverviewPage
     local oldW = UIParent.w
     UIParent.w = 1600
@@ -25709,76 +25771,38 @@ test("overview: names inside or beside the part, raid groups as one part, hidden
     local f = St.Page("overview")
     local function piece(id) for _, b in ipairs(f.pieces) do if b.shown and b.id == id then return b end end end
     assert(not f.items and not piece("Unit_pet"), "no list; what is missing is not drawn")
-    -- A part with room carries its name; a small one has it beside, joined by a line.
+    -- A part with room carries its name; a small one shows it under the pointer.
     local mini, small = piece("Minimap"), piece("Tooltip")
-    assert(mini and mini.text.shown and not mini.tag.shown, "named inside")
-    assert(small and not small.text.shown and small.tag.shown and small.tag.text.text == "Tooltip", "named beside")
-    local at, box = small.tag.points[1], small.box
-    assert(at[4] >= box[1] + box[3] and small.lead.w and small.lead.w > 0, "right of the part, with a line")
-    for _, b in ipairs(f.pieces) do
-        if b.shown and b ~= small then
-            local o = b.box
-            assert(not (at[4] < o[1] + o[3] and o[1] < at[4] + small.tag.w and -at[5] < o[2] + o[4] and o[2] < -at[5] + small.tag.h),
-                "the name covers no part: " .. tostring(b.id))
-        end
-    end
-    -- The pointer on the name: part and screen turn gold.
-    local line = small.tag
-    line:GetScript("OnEnter")(line)
-    assert(small.pick.fill.shown and f.glow.shown and not f.tip.shown, "gold on plan and screen")
-    assert(math.abs(f.glow.w - small.rect.w * sw) < 1e-6, "the frame has the size of the real part")
-    line:GetScript("OnLeave")(line)
-    assert(not small.pick.fill.shown and not f.glow.shown, "gone with the pointer")
-    -- A name without any room shows up under the pointer.
-    small.where = nil
+    assert(mini and mini.text.shown and not mini.tag, "named inside; no names beside the parts")
+    assert(small and not small.text.shown, "no room: no name")
     small:GetScript("OnEnter")(small)
+    assert(small.pick.fill.shown and f.glow.shown, "gold on plan and screen")
+    assert(math.abs(f.glow.w - small.rect.w * sw) < 1e-6, "the frame has the size of the real part")
     assert(f.tip.shown and f.tip.text.text == "Tooltip", "the name under the pointer")
     small:GetScript("OnLeave")(small)
-    assert(not f.tip.shown, "and goes again")
+    assert(not small.pick.fill.shown and not f.glow.shown and not f.tip.shown, "gone with the pointer")
+    mini:GetScript("OnEnter")(mini)
+    assert(not f.tip.shown, "a part with its name inside needs none")
+    mini:GetScript("OnLeave")(mini)
     -- The card: the character with level, class and item level; no played time is asked for.
     local c = O.Character()
     assert(c.name == "Tester" and f.card.who.text == "TESTER", "the name stands on the card")
     assert(c.level and f.card.level.text == tostring(c.level) and f.card.badge.shown, "the level on the portrait")
     assert(c.class and f.card.class.text:find(c.class, 1, true), "the class under the name")
     assert(not f.card.gear.text:find("%."), "the item level as a whole number")
-    -- Professions: the two main ones with their skill; a third answer of the game is not shown.
-    local oldList, oldInfo = GetProfessions, GetProfessionInfo
-    GetProfessions = function() return 4, nil, 9 end
-    GetProfessionInfo = function(i) return i == 4 and "Alchemie" or "Angeln", nil, 245 end
-    f:Refresh()
-    assert(f.card.jobs[1].name.text == "Alchemie" and f.card.jobs[1].rank.text == "245", "profession with its skill")
-    assert(f.card.jobs[2].name.text == "", "only one learned: the second line stays empty")
-    GetProfessions, GetProfessionInfo = oldList, oldInfo
-    assert(f.theme.text:find(ns.Config:ProfileName(), 1, true) and not O.Played, "profile line; no played time")
+    assert(not f.card.jobs and not O.Played, "no professions, no played time")
+    -- The profile of the character stands on the card; the line beside counts the parts.
+    assert(f.card.profile.label.text == ns.Config:ProfileName(), "the profile in the dropdown: " .. tostring(f.card.profile.label.text))
+    assert(f.theme.text:find(tostring(#f.cells), 1, true), "the line counts the parts")
     -- The switch brings the missing ones onto the plan.
+    local before = f.h
     O.away = true
     f:Refresh()
-    assert(piece("Unit_pet") and piece("Unit_pet").text.shown, "shown on demand, with its name")
-    -- With the switch: a row under the plan for what has no fixed place.
-    local map
-    for _, b in ipairs(f.side) do if b.key == "worldmap" then map = b end end
-    assert(map and map.shown and f.plan.w == St.PAGE_W and -map.points[1][5] > f.plan.h, "the row under the full plan")
-    local withRow, last = f.h
-    for _, b in ipairs(f.side) do
-        if b.shown then
-            assert(b.points[1][4] + b.w <= St.PAGE_W, "every entry stays on the page")
-            assert(not last or b.points[1][5] < last.points[1][5] or b.points[1][4] >= last.points[1][4] + last.w, "none on another")
-            last = b
-        end
-    end
-    for _, b in ipairs(f.side) do
-        assert(b.key ~= "tooltips" or not b.shown, "the tooltip stands on the plan, so not in the row")
-    end
-    map:GetScript("OnClick")(map)
-    assert(St.Page("worldmap") and St.Page("worldmap"):IsShown(), "a click opens the settings")
-    St:Open("overview")
-    line = piece("Tooltip").tag
-    line:GetScript("OnClick")(line)
-    assert(St.Page("tooltips") and St.Page("tooltips"):IsShown(), "a name beside opens the page too")
+    assert(piece("Unit_pet") and piece("Unit_pet").text.shown and piece("Unit_pet").alpha < 0.5, "shown on demand, faint, with its name")
+    assert(not f.side and f.h == before, "no row under the plan; the page stays as long")
     O.away = false
     f:Refresh()
-    assert(not f.side[1].shown and f.plan.w == St.PAGE_W, "switch off: no row")
-    assert(f.h == withRow, "the row costs the plan height, the page stays as long")
+    assert(not piece("Unit_pet"), "switch off: gone again")
     UIParent.w = oldW
     IsInRaid = oldRaid
     BorometerSettings:Hide()
@@ -25802,7 +25826,7 @@ test("overview: stacked bars that overlap by two pixels all carry their name ins
     for _, b in ipairs(f.pieces) do
         if b.shown and b.id:find("^Holder_test_stack") then
             n = n + 1
-            assert(b.text.shown and not b.tag.shown, "named inside: " .. b.id)
+            assert(b.text.shown, "named inside: " .. b.id)
         end
     end
     assert(n == 3, "all three stand on the plan")

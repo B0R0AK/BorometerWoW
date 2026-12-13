@@ -659,6 +659,8 @@ local function refreshNav()
     if reloadButton then reloadButton:SetHot(Settings.TogglePending()) end
 end
 
+Settings.RefreshNav = refreshNav  -- the overview has the same switches
+
 local showGroup  -- below, with the sidebar
 local function showPage(key)
     local p = page(key) or PAGES[2]
