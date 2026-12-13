@@ -319,7 +319,7 @@ end
 
 -- Look "Schmal": no head block, muted fills with a colour edge, gold numbers.
 DMS.LEAN = {
-    colorMode = "class", fill = 0.45, lightCap = 0.45, barTexture = "flat", barRound = false, sheen = false,
+    colorMode = "class", fill = 0.45, lightCap = 0.3, barTexture = "flat", barRound = false, sheen = false,
     edge = true, edgeWidth = 3, laneColor = "pitch", laneAlpha = 0.6, self = "edge", hover = true, rank = true,
     nameFont = "body", nameColor = "text", valueColor = "gold", textEdge = "shadow",
     header = "theme", headerAlpha = 0, headLine = "hair", sessionPill = false, showArrow = false, headIcons = "own",
@@ -328,12 +328,24 @@ DMS.LEAN = {
     row = { on = true, icon = { show = false, side = "left", size = 0 }, bar = { mode = "full", h = 4, gap = 2 },
         name = { point = "LEFT", x = 8, y = 0 }, value = { point = "RIGHT", x = -6, y = 0 },
         iconSet = "spec", nameMode = "full" },
+    -- The breakdown (spell list): a dark clear card, the texts clear of the symbols.
+    spellRow = { on = true, icon = { show = true, side = "left", size = 0 }, bar = { mode = "full", h = 4, gap = 2 },
+        name = { point = "LEFT", x = 6, y = 0, fromBar = true }, value = { point = "RIGHT", x = -6, y = 0 } },
+    bdBg = "pitch", breakdownAlpha = 0.8, bdBorder = "hair", bdShadow = false,
 }
+-- What the look gained after its first version.
+local LEAN_LATER = { "headIcons", "lightCap", "spellRow", "bdBg", "breakdownAlpha", "bdBorder", "bdShadow" }
 
-function DMS.ApplyLean()
+function DMS.ApplyLean(keys)
     local o = DMS.Config()
-    for k, v in pairs(DMS.LEAN) do o[k] = type(v) == "table" and ns.Copy(v) or v end
-    o.lookVersion = 2
+    for _, k in ipairs(keys or {}) do
+        local v = DMS.LEAN[k]
+        o[k] = type(v) == "table" and ns.Copy(v) or v
+    end
+    if not keys then
+        for k, v in pairs(DMS.LEAN) do o[k] = type(v) == "table" and ns.Copy(v) or v end
+    end
+    o.lookVersion = 3
 end
 
 local registered = false
@@ -343,9 +355,13 @@ function M:OnEnable()
     registered = true
     -- Profiles from before this look take it once.
     local o = DMS.Config()
-    if o.lookVersion ~= 2 then DMS.ApplyLean() end
-    -- The look's own head signs came a little later: add them once.
-    if o.lookVersion == 2 and o.headIcons == nil and o.showArrow == false then o.headIcons = "own" end
+    if not o.lookVersion then
+        DMS.ApplyLean()
+    elseif o.lookVersion == 2 then
+        -- A profile already in the look takes its later parts once; other looks stay.
+        if o.showArrow == false then DMS.ApplyLean(LEAN_LATER) end
+        o.lookVersion = 3
+    end
     -- Runs once Blizzard_DamageMeter is loaded.
     Skin:Register("DamageMeter", BLIZZARD_ADDON, apply)
 end

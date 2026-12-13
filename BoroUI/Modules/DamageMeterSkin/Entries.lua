@@ -181,8 +181,6 @@ local function pick(entry, color)
         return C.amber
     end
     local r, g, b = color:GetRGB()
-    -- A class without a colour of its own (white or grey) takes the accent.
-    if math.max(r, g, b) - math.min(r, g, b) < 0.1 then return C.amber end
     return { r, g, b }
 end
 

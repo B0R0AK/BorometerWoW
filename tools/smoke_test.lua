@@ -422,7 +422,8 @@ end)
 
 test("meter: a profile takes the look 'Schmal' once; the template sets it again on click", function()
     local m = ns.Config:Get("meter")
-    assert(m.lookVersion == 2, "taken on the first load")
+    assert(m.lookVersion == 3, "taken on the first load")
+    assert(m.spellRow.on and m.spellRow.name.fromBar and m.bdBg == "pitch", "the breakdown belongs to the look")
     for k, v in pairs(DMS.LEAN) do
         if type(v) ~= "table" then assert(m[k] == v, "look sets " .. k) end
     end

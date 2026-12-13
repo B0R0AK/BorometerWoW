@@ -88,7 +88,7 @@ local function buildRows(s, f, onChange)
     end
     s.row("Textur", UI.Dropdown(f, 220, barChoices, getter("barTexture"), setter("barTexture"), onChange))
     s.row("Füllung", UI.Stepper(f, getter("fill"), setter("fill"), 0.3, 1, 0.05, pct, onChange))
-    s.row("Helle Farben dämpfen", UI.Stepper(f, getter("lightCap"), setter("lightCap"), 0.4, 1, 0.05,
+    s.row("Helle Farben dämpfen", UI.Stepper(f, getter("lightCap"), setter("lightCap"), 0.2, 1, 0.05,
         function(v) return v >= 1 and L("Aus") or pct(v) end, onChange))
     s.check("Metallglanz auf der Füllung", getter("sheen"), setter("sheen"), onChange)
     s.check("Runde Balken", getter("barRound"), setter("barRound"), onChange)
