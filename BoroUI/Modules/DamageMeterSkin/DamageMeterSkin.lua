@@ -96,9 +96,20 @@ local function placeHead(win, o)
         settings:SetPoint("RIGHT", minimize, "LEFT", -2, -2)
         session:SetPoint("RIGHT", settings, "LEFT", -2, 3)
     end
+    -- The title's button hangs on the timer; low, it stands on the head's lower edge with it.
+    local dropdown = win.DamageMeterTypeDropdown
+    dropdown:ClearAllPoints()
+    if low then
+        dropdown:SetPoint("BOTTOMLEFT", timer, "BOTTOMRIGHT", 0, -4)
+    else
+        dropdown:SetPoint("TOPLEFT", timer, "TOPRIGHT", 0, 6)
+    end
     title:ClearAllPoints()
-    if o.showArrow == false then
-        title:SetPoint("LEFT", win.DamageMeterTypeDropdown, "LEFT", 2, 0)
+    if low and o.showArrow == false then
+        -- On the timer's baseline, whatever the button's height is.
+        title:SetPoint("BOTTOMLEFT", timer, "BOTTOMRIGHT", 2, 0)
+    elseif o.showArrow == false then
+        title:SetPoint("LEFT", dropdown, "LEFT", 2, 0)
     else
         title:SetPoint("LEFT", win.DamageMeterTypeDropdown.Arrow, "RIGHT", 0, 3)
         title:SetPoint("RIGHT", session, "LEFT", -5, 0)

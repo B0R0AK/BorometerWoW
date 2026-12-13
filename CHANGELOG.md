@@ -1059,3 +1059,5 @@
 - Die Formen „Abgerundet“, 4:3, 16:9, 2:1 und 21:9 stehen nicht mehr zur Wahl (Seite und Schnelleinstellungen). Ein Profil mit einer dieser Formen wird einmalig zum Quadrat; das Startprofil „Heiler“ beginnt mit dem Quadrat.
 - Der Code für den Zuschnitt breiter Formen liegt noch im Addon und wird mit dem Umbau der Karte entfernt.
 - Noch nicht im Spiel geprüft.
+
+- Blizzards Meter, Look „Schmal“, nach Bild des Eigentümers (13.12.2026): Der Titel („Healing Done“) saß zu tief und ragte in die erste Zeile. Er steht jetzt mit der Kampfzeit auf einer Grundlinie an der Unterkante des Kopfes, auf Höhe von Kürzel, Zahnrad und Minimieren; seine Klickfläche rückt mit. Noch nicht im Spiel geprüft.

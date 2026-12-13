@@ -25949,7 +25949,9 @@ test("meter: title colour, hidden head buttons, hover veil, no place number, own
     DMS.ApplyAll()
     assert(dmWin.MinimizeButton.points[1][1] == "BOTTOMRIGHT", "minimize at the head's bottom")
     assert(dmWin.SessionDropdown.points[1][5] == 0 and dmWin.SettingsDropdown.points[1][5] == 0, "letter level with the gear")
-    assert(w.title.points[1][2] == dmWin.DamageMeterTypeDropdown and #w.title.points == 1, "title starts at the left edge")
+    assert(w.title.points[1][1] == "BOTTOMLEFT" and w.title.points[1][2] == dmWin.SessionTimer and #w.title.points == 1,
+        "title flush left, on the timer's baseline")
+    assert(dmWin.DamageMeterTypeDropdown.points[1][1] == "BOTTOMLEFT", "the title's button comes down with it")
     m.headLow, m.showArrow = nil, true
     DMS.ApplyAll()
     assert(dmWin.MinimizeButton.points[1][1] == "TOPRIGHT" and dmWin.SessionDropdown.points[1][5] == 3, "Blizzard's places again")
