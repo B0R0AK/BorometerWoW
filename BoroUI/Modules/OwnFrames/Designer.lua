@@ -868,6 +868,8 @@ local function build()
         local ch = UI.Choice(inspector, list, function() return OF.AuraValue(entry(key), key, "filter") end,
             auraSet("filter"), redraw)
         ch:SetPoint("TOPLEFT", 60, -96)
+        -- Too many for a row of buttons: a dropdown.
+        ch:FitTo(240)
         auraFilters[key] = ch
     end
     -- Icons per row and rows.

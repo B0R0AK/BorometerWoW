@@ -11,8 +11,12 @@ OF.AURA_ELEMENTS = {
     { key = "buffs", label = "Buffs" },
 }
 OF.AURA_FILTERS = {
-    debuffs = { { "all", "Alle" }, { "dispellable", "Entfernbare" }, { "mine", "Von mir entfernbar" }, { "own", "Von mir" } },
-    buffs = { { "all", "Alle" }, { "own", "Von mir, mit Dauer" }, { "timed", "Mit Dauer" } },
+    debuffs = { { "all", "Alle" }, { "dispellable", "Entfernbare" }, { "mine", "Von mir entfernbar" }, { "own", "Von mir" },
+        { "groupdispel", "Von der Gruppe entfernbar" }, { "cc", "Kontrollverlust" }, { "boss", "Boss-Auren" } },
+    buffs = { { "all", "Alle" }, { "own", "Von mir, mit Dauer" }, { "timed", "Mit Dauer" },
+        { "hots", "Meine Heilungen über Zeit" }, { "defensive", "Große Verteidigung" },
+        { "external", "Verteidigung von anderen" }, { "important", "Wichtige" }, { "stealable", "Raubbare" },
+        { "canapply", "Die ich wirken kann" } },
 }
 OF.AURA_GROW = { { "right", "Nach rechts" }, { "left", "Nach links" } }
 -- Grid directions: horizontal (grow) and vertical (growY) as one choice.

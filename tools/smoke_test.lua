@@ -4624,6 +4624,23 @@ test("designer: an aura block has a gap setting and can follow a side of the fra
     box:GetScript("OnMouseUp")(box, "LeftButton")
     box.GetLeft, box.GetTop, preview.GetLeft, preview.GetTop = oldL, oldT, pL, pT
     assert(e.x and e.side == nil, "a dragged block follows no side")
+    -- More filters: the game's own filter words, or a yes/no mark of the aura.
+    local fs, cand = OF.AuraFilterString, OF.AuraCandidates
+    assert(fs("debuffs", { filter = "cc" }) == "HARMFUL|CROWD_CONTROL" and fs("debuffs", { filter = "groupdispel" }) == "HARMFUL|RAID_PLAYER_DISPELLABLE", "debuff words")
+    assert(fs("buffs", { filter = "hots" }) == "HELPFUL|PLAYER|RAID_IN_COMBAT" and fs("buffs", { filter = "defensive" }) == "HELPFUL|BIG_DEFENSIVE"
+        and fs("buffs", { filter = "external" }) == "HELPFUL|EXTERNAL_DEFENSIVE" and fs("buffs", { filter = "canapply" }) == "HELPFUL|RAID"
+        and fs("buffs", { filter = "important" }) == "HELPFUL|IMPORTANT", "buff words")
+    assert(fs("buffs", { filter = "all" }) == "HELPFUL" and fs("debuffs", { filter = "boss" }) == "HARMFUL", "no word: the base")
+    assert(cand("debuffs", { filter = "boss" }, "target").isBossAura == true and cand("buffs", { filter = "stealable" }, "target").isStealable == true, "marks")
+    assert(cand("buffs", { filter = "hots" }, "party") == nil, "a word needs no mark")
+    for kind, list in pairs(OF.AURA_FILTERS) do
+        for _, c in ipairs(list) do assert(type(fs(kind, { filter = c[1] })) == "string", c[1]) end
+    end
+    -- A client without a word falls back to all.
+    local oldUtil = AuraUtil
+    AuraUtil = { IsValidFilterString = function() return false end }
+    assert(fs("debuffs", { filter = "cc" }) == "HARMFUL", "unknown word: all")
+    AuraUtil = oldUtil
     assert(OF.AURA_FILTERS.debuffs[3][2] == "Von mir entfernbar" and OF.AURA_FILTERS.buffs[2][2] == "Von mir, mit Dauer", "labels say what the filter does")
     o.elements = old
     OF:Apply()

@@ -9,10 +9,22 @@ local C = Theme.color
 local ALL_TYPES = { Magic = true, Curse = true, Poison = true, Disease = true, Bleed = true }
 local value, rowsOf = OF.AuraValue, OF.AuraRows
 
+-- Filter words the game itself checks (AuraUtil.AuraFilters), joined to the base word.
+local WORDS = {
+    debuffs = { mine = "RAID", groupdispel = "RAID_PLAYER_DISPELLABLE", cc = "CROWD_CONTROL" },
+    buffs = { hots = "PLAYER|RAID_IN_COMBAT", defensive = "BIG_DEFENSIVE", external = "EXTERNAL_DEFENSIVE",
+        important = "IMPORTANT", canapply = "RAID" },
+}
 local function filterString(key, e)
-    if key == "buffs" then return "HELPFUL" end
-    return value(e, key, "filter") == "mine" and "HARMFUL|RAID" or "HARMFUL"
+    local base = key == "buffs" and "HELPFUL" or "HARMFUL"
+    local word = WORDS[key][value(e, key, "filter")]
+    if not word then return base end
+    local s = base .. "|" .. word
+    -- A client that does not know a word shows all rather than nothing.
+    if AuraUtil and AuraUtil.IsValidFilterString and not AuraUtil.IsValidFilterString(s) then return base end
+    return s
 end
+OF.AuraFilterString = filterString  -- tests
 
 -- Spell lists of an entry (only / without) as ID sets.
 local function spellSet(list)
@@ -40,10 +52,12 @@ local function candidates(key, e, frameKey, unit)
     local c
     if key == "debuffs" then
         if m == "dispellable" then c = { includeDispelTypes = ALL_TYPES }
-        elseif m == "own" then c = { isFromPlayerOrPlayerPet = true } end
+        elseif m == "own" then c = { isFromPlayerOrPlayerPet = true }
+        elseif m == "boss" then c = { isBossAura = true } end
     else
         if m == "own" then c = { isFromPlayerOrPlayerPet = true, maxDuration = 86400 }
-        elseif m == "timed" then c = { maxDuration = 86400 } end
+        elseif m == "timed" then c = { maxDuration = 86400 }
+        elseif m == "stealable" then c = { isStealable = true } end
         -- Longest duration shown, 0 = off.
         local md = type(e) == "table" and tonumber(e.maxDur) or 0
         if md and md > 0 then
