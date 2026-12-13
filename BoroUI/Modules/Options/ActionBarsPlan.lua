@@ -9,7 +9,7 @@ local C, R = Theme.color, Theme.radius
 
 -- Short names on the boxes.
 PL.NAMES = { "1", "2", "3", "4", "5", "6", "7", "8", "H", "B" }
-local MAX_H = 230
+local MAX_H = 300
 
 -- Place of bar i as parts of the screen (x, y from the top left, w, h); nil without a place.
 function PL.Rect(i)
@@ -45,8 +45,9 @@ function PL.Build(parent, width, get, set, onChange)
         Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true })
         b.pick = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = C.gold, keepRing = true, base = 1 })
         b.text = Theme:Text(b, Theme.fs.micro, C.inkSoft, "labelBold")
-        b.text:SetPoint("CENTER")
         b.text:SetText(PL.NAMES[i])
+        -- A thin box is easier to hit with some room around it.
+        b:SetHitRectInsets(-2, -2, -2, -2)
         b.bar = i
         b:SetScript("OnClick", function()
             set(i)
@@ -61,7 +62,22 @@ function PL.Build(parent, width, get, set, onChange)
             if x then
                 b:ClearAllPoints()
                 b:SetPoint("TOPLEFT", self, "TOPLEFT", x * w, -y * h)
-                b:SetSize(math.max(8, pw * w), math.max(8, ph * h))
+                local bw, bh = math.max(4, pw * w), math.max(4, ph * h)
+                b:SetSize(bw, bh)
+                -- The name stands in the box when it fits, else left of a flat bar or above a narrow one.
+                b.text:ClearAllPoints()
+                if bw >= 14 and bh >= 14 then
+                    b.text:SetPoint("CENTER")
+                elseif bw >= bh then
+                    -- Stacked bars: the names take turns left and right, so they do not run together.
+                    if i % 2 == 1 then
+                        b.text:SetPoint("RIGHT", b, "LEFT", -4, 0)
+                    else
+                        b.text:SetPoint("LEFT", b, "RIGHT", 4, 0)
+                    end
+                else
+                    b.text:SetPoint("BOTTOM", b, "TOP", 0, 3)
+                end
                 local picked = get() == i
                 b.pick:SetShown(picked)
                 -- A bar Blizzard does not show right now stands back.

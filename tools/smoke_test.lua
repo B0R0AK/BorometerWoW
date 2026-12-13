@@ -3958,7 +3958,11 @@ test("Aktionsleisten: head with switch and tiles, a plan of the bars, a bar pick
     local plan
     for _, it in ipairs(f.items) do if it.obj.pieces then plan = it.obj end end
     assert(plan and #plan.pieces == 10 and plan.pieces[9].text.text == "H" and plan.pieces[10].text.text == "B", "ten boxes")
-    assert(plan.w <= f.inner and plan.h <= 230, "the plan fits the card")
+    assert(plan.w <= f.inner and plan.h <= 300, "the plan fits the card")
+    -- The arrangements are four buttons, not a list that shows no value.
+    local presets
+    for _, it in ipairs(f.items) do if it.obj.buttons and #it.obj.buttons == 4 then presets = it.obj end end
+    assert(presets and presets.buttons[4].points[1][4] + presets.buttons[4]:GetWidth() <= f.inner, "four buttons inside the card")
     plan.pieces[3].scripts.OnClick(plan.pieces[3])
     assert(P.bar == 3, "bar 3 picked")
     local size0, other = AB.BarConfig(3).size, AB.BarConfig(1).size

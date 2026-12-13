@@ -241,7 +241,21 @@ function P.Build()
         plan:Refresh()
         s.refresh()
     end
-    s.row("Anordnung", UI.Choice(f, AB.PRESETS, function() return nil end, function(v) AB.Preset(v) end, arranged))
+    -- One button per arrangement, side by side.
+    local presets = CreateFrame("Frame", nil, f)
+    presets:SetSize(s.inner, 24)
+    presets.buttons = {}
+    local bw = math.floor((s.inner - 3 * 8) / 4)
+    for n, pr in ipairs(AB.PRESETS) do
+        local b = UI.Button(presets, pr[2], bw, function()
+            if not arranging() then return end
+            AB.Preset(pr[1])
+            arranged()
+        end)
+        b:SetPoint("TOPLEFT", presets, "TOPLEFT", (n - 1) * (bw + 8), 0)
+        presets.buttons[n] = b
+    end
+    s.custom(presets, 32)
     local back = s.button("Vorlage zurücknehmen", 200, function()
         AB.UndoPreset()
         arranged()
