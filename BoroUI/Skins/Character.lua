@@ -180,9 +180,76 @@ function CS.SideTab(tab, chosen)
 end
 function CS.TabState(tab) return tabs[tab] end  -- tests
 
-function CS.Rail(holder)
+local rails = setmetatable({}, { __mode = "k" })  -- holder -> true while its tabs stand below the window
+
+-- Tabs as words in a row under the window instead of picture buttons at its side. Blizzard lays the
+-- tabs out again now and then, so every paint places them.
+local function railBelow(holder, win)
+    rails[holder] = true
+    holder:ClearAllPoints()
+    holder:SetPoint("TOPLEFT", win, "BOTTOMLEFT", 6, -3)
+    local prev
+    for _, tab in ipairs(holder.Tabs) do
+        local t = tabs[tab]
+        if t and free(tab) then
+            if not t.label then
+                t.label = Theme:Text(tab, nil, C.dim, "label")
+                t.label:SetPoint("CENTER", tab, "CENTER", 0, 0)
+                t.width, t.height = tab:GetSize()
+            end
+            local text = tab.tooltipText
+            t.label:SetText(ns.IsPlain(text) and type(text) == "string" and text or "")
+            t.label:Show()
+            local ink = t.chosen and C.text or C.dim
+            t.label:SetTextColor(ink[1], ink[2], ink[3], 1)
+            Skin.Hide(tab.Icon)
+            local w = t.label:GetStringWidth()
+            tab:SetSize((type(w) == "number" and w or 60) + 20, 26)
+            t.mark:ClearAllPoints()
+            t.mark:SetSize(16, 2)
+            t.mark:SetPoint("BOTTOM", tab, "BOTTOM", 0, 3)
+            if tab:IsShown() then
+                tab:ClearAllPoints()
+                if prev then tab:SetPoint("LEFT", prev, "RIGHT", 2, 0) else tab:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0) end
+                prev = tab
+            end
+        end
+    end
+end
+
+-- Back to Blizzard's places at the side.
+local function railSide(holder, win)
+    rails[holder] = nil
+    holder:ClearAllPoints()
+    holder:SetPoint("TOPLEFT", win, "TOPRIGHT", 0, -30)
+    local prev
+    for _, tab in ipairs(holder.Tabs) do
+        local t = tabs[tab]
+        if t and t.label and free(tab) then
+            t.label:Hide()
+            if isWidget(tab.Icon) then tab.Icon:SetAlpha(1) end
+            if type(t.width) == "number" and type(t.height) == "number" then tab:SetSize(t.width, t.height) end
+            t.mark:ClearAllPoints()
+            t.mark:SetSize(3, 16)
+            t.mark:SetPoint("LEFT", tab, "LEFT", 1, 0)
+            if tab:IsShown() then
+                tab:ClearAllPoints()
+                if prev then tab:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -2) else tab:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0) end
+                prev = tab
+            end
+        end
+    end
+end
+
+function CS.Rail(holder, win)
     if not isWidget(holder) or type(holder.Tabs) ~= "table" then return end
     for _, tab in ipairs(holder.Tabs) do CS.SideTab(tab) end
+    if not (isWidget(win) and free(holder)) then return end
+    if ns.CharacterSlots.Config().tabs == "bottom" then
+        railBelow(holder, win)
+    elseif rails[holder] then
+        railSide(holder, win)
+    end
 end
 
 -- The two halves of the window: stone and parchment go, a hairline parts them.
@@ -214,7 +281,7 @@ function CS.Paint()
     local o = CS.Window(win, "CharacterFrame")
     hosts(win, o)
     CS.Glyph(win.RightPaneToggleButton or rawget(_G, "CharacterFrameRightPaneToggleButton"))
-    CS.Rail(win.ModeTabs)
+    CS.Rail(win.ModeTabs, win)
     for _, paint in ipairs(CS.painters) do paint(win, o) end
     Parts.PaintInks()
 end

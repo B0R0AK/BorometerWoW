@@ -27,9 +27,17 @@ function O.Build(s, f)
         function(v) return ("%d\194\160%%"):format(v) end, apply))
     s.note("Eine feine Spur am Fuß des Platzes zeigt, wie viel Haltbarkeit bleibt. „Unter Schwelle“ zeigt sie erst, "
         .. "wenn ein Teil darunter fällt. Unter 20 % wird sie rot und nennt die Zahl, auch über der Schwelle.")
-    s.check("Gegenstandsstufe und Haltbarkeit im Kopf des Charakter-Reiters", get("average"), set("average"), apply)
+    s.check("Name und Stufe neben dem Ausrüstungsplatz", get("names"), set("names"), apply)
+    s.check("Verzauberung neben dem Platz nennen", get("enchants"), set("enchants"), apply)
+    s.note("Die Stufe steht dann neben dem Platz statt auf dem Symbol. Liegt sie deutlich unter deinem Schnitt, "
+        .. "ist sie bernsteinfarben.")
+    s.row("Reiter des Fensters", UI.Choice(f, { { "bottom", "Unten als Text" }, { "side", "Seitlich als Bild" } },
+        get("tabs"), set("tabs"), apply))
+    s.check("Rollbalken der Werteliste zeigen", get("statsBar"), set("statsBar"), apply)
+    s.check("Gegenstandsstufe, Haltbarkeit und Reparaturkosten im Kopf des Charakter-Reiters", get("average"), set("average"), apply)
     s.check("Leiste der Ausrüstungssets unter den Waffen", get("setBar"), set("setBar"), apply)
-    s.note("Ein Klick auf ein Set legt es an, das angelegte trägt den goldenen Rand. Im Kampf wechselt BoroUI kein Set.")
+    s.note("Ein Klick auf ein Set legt es an, das angelegte trägt den goldenen Rand. „+“ speichert die angelegte "
+        .. "Ausrüstung als neues Set. Im Kampf wechselt BoroUI kein Set.")
     s.check("Betrachten-Fenster: Qualitätsrahmen, Stufe je Platz und Durchschnitt", get("inspect"), set("inspect"), apply)
     s.row("Kontur der Zahlen", UI.Dropdown(f, 200, function() return ns.Look:OutlineChoices(true) end,
         get("textEdge"), set("textEdge"), apply))

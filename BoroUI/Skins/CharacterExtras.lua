@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- BoroUI's additions to the character tab: average item level and durability in the head, the equipment set bar.
+-- BoroUI's additions to the character tab: item level, durability and repair cost in the head, the equipment set bar.
 -- Own unprotected frames, may change in combat; equipping is never tried in combat.
 local Skin = ns.Skin
 local Theme = ns.Theme
@@ -36,27 +36,41 @@ end
 
 local function percent(p) return ("%d\194\160%%"):format(math.floor(p * 100 + 0.5)) end
 
+-- Copper as "1g 20s": the two biggest parts.
+local function money(copper)
+    local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+    local parts = {}
+    if g > 0 then parts[#parts + 1] = g .. (rawget(_G, "GOLD_AMOUNT_SYMBOL") or "g") end
+    if s > 0 then parts[#parts + 1] = s .. (rawget(_G, "SILVER_AMOUNT_SYMBOL") or "s") end
+    if c > 0 and #parts < 2 then parts[#parts + 1] = c .. (rawget(_G, "COPPER_AMOUNT_SYMBOL") or "c") end
+    return (parts[1] or "0") .. (parts[2] and " " .. parts[2] or "")
+end
+X.Money = money
+
+-- A small field in the head: quiet label, value in Anton.
+local function chip(h, text, ink)
+    local c = CreateFrame("Frame", nil, h)
+    c:SetHeight(24)
+    Theme:Plate(c, { radius = Theme.radius.control, fill = C.well, ring = C.hair })
+    c.label = Theme:Text(c, nil, C.dimmer, "hint")
+    c.label:SetPoint("LEFT", c, "LEFT", 8, 0)
+    c.label:SetText(text)
+    c.value = Theme:Text(c, nil, ink, "headline")
+    c.value:SetPoint("LEFT", c.label, "RIGHT", 6, -1)
+    return c
+end
+
 local function buildHead(parent, strip)
     local h = CreateFrame("Frame", nil, parent)
-    -- Dropped with Blizzard's level line (CharacterDoll.lua).
     local drop = (ns.CharacterSkin and ns.CharacterSkin.HEAD_DROP) or -7
     h:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, drop + 2)
     h:SetPoint("BOTTOMRIGHT", strip, "BOTTOMRIGHT", 0, drop + 2)
-    h.level = Theme:Text(h, Theme.fs.xl, C.gold, "section")
-    h.level:SetPoint("LEFT", h, "LEFT", 24, -1)
-    h.levelLabel = Theme:Text(h, nil, C.dimmer, "hint")
-    h.levelLabel:SetPoint("LEFT", h.level, "RIGHT", 5, -2)
-    h.levelLabel:SetText(L("GS"))
-    h.dura = Theme:Text(h, nil, C.inkSoft, "headline")
-    h.dura:SetPoint("RIGHT", h, "RIGHT", -42, -1)
-    h.duraLabel = Theme:Text(h, nil, C.dimmer, "hint")
-    h.duraLabel:SetPoint("RIGHT", h.dura, "LEFT", -5, -1)
-    h.duraLabel:SetText(L("Haltbarkeit"))
+    h.chips = { chip(h, L("GS"), C.gold), chip(h, L("Haltbarkeit"), C.inkSoft), chip(h, L("Reparatur"), C.inkSoft) }
+    h.level, h.levelLabel = h.chips[1].value, h.chips[1].label
+    h.dura, h.duraLabel = h.chips[2].value, h.chips[2].label
+    h.repair = h.chips[3].value
     -- Tooltip of the item level (worn and best in the bags).
-    local hit = CreateFrame("Frame", nil, h)
-    hit:SetPoint("TOPLEFT", h, "TOPLEFT", 16, 0)
-    hit:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", 16, 0)
-    hit:SetWidth(90)
+    local hit = h.chips[1]
     hit:EnableMouse(true)
     hit:SetScript("OnEnter", function(self)
         local worn, overall = X.AverageItemLevel()
@@ -74,6 +88,22 @@ local function buildHead(parent, strip)
     return h
 end
 
+-- Shown fields in a row from the left, each as wide as its texts.
+local function layoutHead(h)
+    local prev
+    for _, c in ipairs(h.chips) do
+        local on = (c.value:GetText() or "") ~= ""
+        c:SetShown(on)
+        if on then
+            local lw, vw = c.label:GetStringWidth(), c.value:GetStringWidth()
+            c:SetWidth((type(lw) == "number" and lw or 40) + (type(vw) == "number" and vw or 30) + 22)
+            c:ClearAllPoints()
+            if prev then c:SetPoint("LEFT", prev, "RIGHT", 6, 0) else c:SetPoint("LEFT", h, "LEFT", 14, 0) end
+            prev = c
+        end
+    end
+end
+
 local function paintHead(doll)
     local strip = doll.TopBackgroundStripHost
     local o = SL.Config()
@@ -85,17 +115,17 @@ local function paintHead(doll)
     end
     local worn = o.average and X.AverageItemLevel()
     head.level:SetText(worn and tostring(worn) or "")
-    head.levelLabel:SetShown(worn and true or false)
-    head.hit:SetShown(worn and true or false)
     local total, low = nil, nil
     if o.average and o.durability ~= "off" then total, low = SL.Durability() end
     head.dura:SetText(total and percent(total) or "")
-    head.duraLabel:SetShown(total and true or false)
     if total then
         -- Red when a piece is about to break, however the rest stands.
         local ink = (low and low < SL.ALARM) and C.neg or C.inkSoft
         head.dura:SetTextColor(ink[1], ink[2], ink[3], 1)
     end
+    local cost = o.average and ns.CharacterInfo and ns.CharacterInfo.RepairCost()
+    head.repair:SetText(cost and money(cost) or "")
+    layoutHead(head)
 end
 
 -- Equipment sets -------------------------------------------------------------------------------
@@ -137,26 +167,58 @@ function X.UseSet(id)
     return true
 end
 
+-- A new set from the worn gear, named "Set 3"; Blizzard's set list renames it.
+function X.NewSet()
+    if not X.SetsAvailable() or type(C_EquipmentSet.CreateEquipmentSet) ~= "function" then return false end
+    if InCombatLockdown() then
+        message(L("Ausrüstungssets lassen sich im Kampf nicht wechseln."))
+        return false
+    end
+    local icon = type(GetInventoryItemTexture) == "function"
+        and (GetInventoryItemTexture("player", 16) or GetInventoryItemTexture("player", 5))
+    C_EquipmentSet.CreateEquipmentSet(L("Set %d"):format(#X.Sets() + 1), IsPlain(icon) and icon or 134400)
+    return true
+end
+
+-- Writes the worn gear into an existing set.
+function X.SaveSet(id)
+    if not X.SetsAvailable() or id == nil or type(C_EquipmentSet.SaveEquipmentSet) ~= "function" then return false end
+    if InCombatLockdown() then return false end
+    C_EquipmentSet.SaveEquipmentSet(id)
+    return true
+end
+
 local function setButton(i)
     local b = buttons[i]
     if b then return b end
     b = CreateFrame("Button", nil, bar)
     b:SetSize(SIZE, SIZE)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b.plate = Theme:Plate(b, { fill = C.pitch, ring = C.hairStrong, inset = -1, keepRing = true })
     b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetAllPoints(b)
+    b.icon:SetSize(SIZE, SIZE)
+    b.icon:SetPoint("LEFT", b, "LEFT", 0, 0)
     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.label = Theme:Text(b, nil, C.dim, "label")
+    b.label:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetTexture(Theme.bar)
     hl:SetAllPoints(b)
     hl:SetVertexColor(C.pickWash[1], C.pickWash[2], C.pickWash[3], 0.3)
-    b:SetScript("OnClick", function(self) if X.UseSet(self.setID) then ns.CharacterSkin.Later() end end)
+    b:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then
+            if IsShiftKeyDown() and X.SaveSet(self.setID) then ns.CharacterSkin.Later() end
+            return
+        end
+        if X.UseSet(self.setID) then ns.CharacterSkin.Later() end
+    end)
     b:SetScript("OnEnter", function(self)
         if not GameTooltip then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(self.setName or "", C.text[1], C.text[2], C.text[3])
         local hint = self.worn and L("Angelegt") or (InCombatLockdown() and L("Im Kampf nicht möglich") or L("Klicken zum Anlegen"))
         GameTooltip:AddLine(hint, C.dim[1], C.dim[2], C.dim[3])
+        GameTooltip:AddLine(L("Umschalt-Rechtsklick: die angelegte Ausrüstung in diesem Set speichern"), C.dimmer[1], C.dimmer[2], C.dimmer[3])
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -164,10 +226,12 @@ local function setButton(i)
     return b
 end
 
+local MAX_BAR = 360  -- wider than this, the names go and only the icons stay
+
 local function paintSets(win, doll)
     local o = SL.Config()
-    local sets = o.setBar and X.Sets() or {}
-    if #sets == 0 then
+    local sets = (o.setBar and X.SetsAvailable()) and X.Sets() or nil
+    if not sets then
         if bar then bar:Hide() end
         return
     end
@@ -177,30 +241,57 @@ local function paintSets(win, doll)
         bar:SetHeight(SIZE)
         local left = isWidget(win.LeftPaneHost) and win.LeftPaneHost or doll
         bar:SetPoint("BOTTOM", left, "BOTTOM", 0, 5)
-        bar.name = Theme:Text(bar, nil, C.dimmer, "hint")
-        bar.name:SetPoint("LEFT", bar, "RIGHT", 8, 0)
-        bar.name:SetJustifyH("LEFT")
+        -- "+": the worn gear as a new set.
+        local add = CreateFrame("Button", nil, bar)
+        add:SetSize(SIZE, SIZE)
+        Theme:Plate(add, { fill = C.pitch, ring = C.hairStrong, inset = -1, keepRing = true })
+        add.text = Theme:Text(add, nil, C.dim, "labelBold")
+        add.text:SetPoint("CENTER", add, "CENTER", 0, 0)
+        add.text:SetText("+")
+        add:SetScript("OnClick", function() if X.NewSet() then ns.CharacterSkin.Later() end end)
+        add:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(L("Angelegte Ausrüstung als neues Set speichern"), C.text[1], C.text[2], C.text[3])
+            GameTooltip:Show()
+        end)
+        add:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        bar.add = add
         X.bar = bar
     end
-    local width = #sets * SIZE + (#sets - 1) * GAP
-    bar:SetWidth(width)
-    bar.name:SetWidth(math.max(40, 190 - width / 2))
     local combat = InCombatLockdown() and true or false
-    local wornName
+    -- First the widths with names; too wide, the names go.
+    local widths, total = {}, SIZE
     for i, set in ipairs(sets) do
         local b = setButton(i)
+        b.label:SetText(set.name)
+        local w = b.label:GetStringWidth()
+        widths[i] = SIZE + 6 + (type(w) == "number" and w or 40) + 8
+        total = total + widths[i] + GAP
+    end
+    local named = total <= MAX_BAR
+    local x = 0
+    for i, set in ipairs(sets) do
+        local b = buttons[i]
         b.setID, b.setName, b.worn = set.id, set.name, set.worn
         b.icon:SetTexture(set.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
         b.icon:SetDesaturated(combat)
         b:SetAlpha(combat and 0.55 or 1)
         b.plate:SetRing(set.worn and C.gold or C.hairStrong)   -- gold marks the choice
+        local ink = set.worn and C.text or C.dim
+        b.label:SetTextColor(ink[1], ink[2], ink[3], 1)
+        b.label:SetShown(named)
+        b:SetWidth(named and widths[i] or SIZE)
         b:ClearAllPoints()
-        b:SetPoint("LEFT", bar, "LEFT", (i - 1) * (SIZE + GAP), 0)
+        b:SetPoint("LEFT", bar, "LEFT", x, 0)
         b:Show()
-        if set.worn then wornName = set.name end
+        x = x + (named and widths[i] or SIZE) + GAP
     end
     for i = #sets + 1, #buttons do buttons[i]:Hide() end
-    bar.name:SetText(wornName or "")
+    bar.add:ClearAllPoints()
+    bar.add:SetPoint("LEFT", bar, "LEFT", x, 0)
+    bar.add:SetAlpha(combat and 0.55 or 1)
+    bar:SetWidth(x + SIZE)
     bar:Show()
 end
 function X.Buttons() return buttons end  -- tests
@@ -208,5 +299,6 @@ function X.Buttons() return buttons end  -- tests
 function X.Paint(win, doll)
     paintHead(doll)
     paintSets(win, doll)
+    if ns.CharacterInfo then ns.CharacterInfo.Paint(doll) end
     SL.Refresh("player")  -- durability and levels follow the gear events of the open window
 end

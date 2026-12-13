@@ -101,6 +101,7 @@ Skins\Character.lua
 Skins\CharacterLists.lua
 Skins\CharacterDoll.lua
 Skins\CharacterExtras.lua
+Skins\CharacterInfo.lua
 Skins\Inspect.lua
 Skins\Panels.lua
 Skins\QueueStatus.lua

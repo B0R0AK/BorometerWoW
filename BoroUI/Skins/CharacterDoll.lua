@@ -64,8 +64,11 @@ local function statRow(row)
         Skin.Font(row.Title, "labelBold", C.dimmer)
         return
     end
-    -- Blizzard shows the stripe on every second row; its alpha stays 0.
-    Skin.Hide(row.Background)
+    -- Blizzard shows the stripe on every second row; here it is a faint light tone.
+    if isTexture(row.Background) then
+        row.Background:SetColorTexture(C.text[1], C.text[2], C.text[3], 1)
+        row.Background:SetAlpha(0.04)
+    end
     Skin.Font(row.Label, "label", C.dim)
     Skin.Font(row.Value, "labelBold", C.inkHi)
 end
@@ -82,6 +85,8 @@ local function statsScroll(holder)
         CS.Strip(holder, keep)  -- inside frame and the rule under the list
     end
     Parts.ScrollBar(holder.ScrollBar)
+    -- Hidden, the list still rolls with the mouse wheel.
+    if free(holder.ScrollBar) then holder.ScrollBar:SetAlpha(SL.Config().statsBar and 1 or 0) end
     CS.Rows(holder.ScrollBox, statRow)
 end
 
@@ -200,15 +205,14 @@ CS.painters[#CS.painters + 1] = function(win)
     -- "Level 44 Priest": quiet running text; the class colour stays.
     Skin.Font(rawget(_G, "CharacterLevelText"), "label", C.inkSoft)
     Skin.Font(rawget(_G, "PetCharacterLevelText"), "label", C.inkSoft)
-    -- A little lower, under the title band; Blizzard places it again, so every paint does this.
-    local host = rawget(_G, "PaperDollFrame")
-    host = isWidget(host) and host.TopBackgroundStripHost
-    if isWidget(host) then
+    -- Up into the title band, right above the left half; Blizzard places it again, so every paint does this.
+    local left = win.LeftPaneHost
+    if isWidget(left) then
         for _, name in ipairs({ "CharacterLevelText", "PetCharacterLevelText" }) do
             local fs = rawget(_G, name)
             if isWidget(fs) and not (fs.IsProtected and fs:IsProtected()) then
                 fs:ClearAllPoints()
-                fs:SetPoint("CENTER", host, "CENTER", 0, CS.HEAD_DROP)
+                fs:SetPoint("RIGHT", left, "TOPRIGHT", -40, 8)
             end
         end
     end

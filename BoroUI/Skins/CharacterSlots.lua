@@ -12,9 +12,10 @@ local IsPlain = ns.IsPlain
 local SL = {}
 ns.CharacterSlots = SL
 
--- durability = "low" | "always" | "off"; average; setBar; inspect; textEdge.
+-- durability = "low" | "always" | "off"; names: item name and level beside the slot; tabs = "bottom" | "side".
 ns.Config:Register("character", { qualityRing = true, itemLevel = true, durability = "low", durabilityLow = 0.5,
-    average = true, setBar = true, inspect = true, textEdge = "all" })
+    average = true, setBar = true, inspect = true, textEdge = "all", names = true, enchants = true,
+    tabs = "bottom", statsBar = false })
 local function cfg() return ns.Config:Get("character") end
 SL.Config = cfg
 
@@ -90,6 +91,8 @@ local function itemLevel(unit, id)
     if C_Item and C_Item.GetDetailedItemLevelInfo then return (C_Item.GetDetailedItemLevelInfo(link)) end
     return nil
 end
+
+SL.ItemLevel = itemLevel
 
 -- Share of durability left, 0..1; nil without durability.
 function SL.DurabilityOf(id)
@@ -170,6 +173,9 @@ function SL.Update(button)
     ring(button, quality, on and o.qualityRing)
     local fs = number(button, "level", "BOTTOMRIGHT", -2, unit == "player" and 5 or 2)
     local level = who and on and o.itemLevel and itemLevel(who, id)
+    -- With the labels beside the slots the number moves there.
+    local info = ns.CharacterInfo
+    if unit == "player" and info and info.active and info.SIDE[id] then level = nil end
     edge(fs, C.lite)
     fs:SetText(IsPlain(level) and type(level) == "number" and level > 1 and tostring(math.floor(level)) or "")
     if unit == "player" then durability(button, id) end

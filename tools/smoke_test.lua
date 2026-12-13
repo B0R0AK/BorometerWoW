@@ -15967,6 +15967,14 @@ local function withCharacter(fn)
 end
 local function near(a, b) return type(a) == "number" and math.abs(a - b) < 1e-6 end
 
+-- The tests that follow were written for the level on the slot and the tab rail at the side; they
+-- test those mechanics. The labels beside the slots and the tabs below have tests of their own.
+do
+    local o = ns.Config:Get("character")
+    assert(o.names == true and o.tabs == "bottom", "defaults: labels beside the slots, tabs below")
+    o.names, o.tabs = false, "side"
+end
+
 test("character window (Forever): card, title, rail, slots, model and stats; nothing written into Blizzard's tables", function()
     withCharacter(function(fx)
         local CS, T = ns.CharacterSkin, ns.Theme
@@ -16014,7 +16022,7 @@ test("character window (Forever): card, title, rail, slots, model and stats; not
         -- A row Blizzard fills while scrolling (no click): the ScrollBox's own callback paints it.
         local late = bz("Frame", { Background = bzTex(), Label = bz("FontString"), Value = bz("FontString") })
         fx.callbacks[fx.boxes.stats](nil, late)
-        assert(bzW(late.Background).alpha == 0 and bzW(late.Value).font[1] == T.bodyBold, "row from the pool")
+        assert(near(bzW(late.Background).alpha, 0.04) and bzW(late.Value).font[1] == T.bodyBold, "row from the pool, its stripe a faint tone")
         -- Side bar: clear buttons, the shown pane in gold.
         local CSb = CS.SidebarState
         assert(bzW(fx.sideTabs[1].art).alpha == 0 and bzW(fx.sideTabs[1].tab.Icon).alpha == nil)
@@ -16200,11 +16208,11 @@ test("character sets: a click equips out of combat, never in combat; the worn se
         local b = X.Buttons()
         assert(X.bar.shown and b[1].shown and b[2].shown and b[1].setID == 3 and b[2].icon.texture == 134, "a button per set")
         assert(b[1].plate.ring[1].vcolor[1] == Cc.gold[1] and b[2].plate.ring[1].vcolor[1] ~= Cc.gold[1], "gold marks the worn set")
-        assert(X.bar.name.text == "Tank", "its name beside the bar")
+        assert(b[1].label.text == "Tank" and b[1].label.tc[1] == Cc.text[1] and b[2].label.tc[1] == Cc.dim[1], "names on the buttons")
         b[2].scripts.OnClick(b[2])
         assert(#S.gear.used == 1 and S.gear.used[1] == 7, "UseEquipmentSet with the set's id")
         S.runTimers(true)
-        assert(b[2].plate.ring[1].vcolor[1] == Cc.gold[1] and X.bar.name.text == "Feuer", "the mark follows")
+        assert(b[2].plate.ring[1].vcolor[1] == Cc.gold[1] and b[2].label.tc[1] == Cc.text[1], "the mark follows")
         -- In combat: a message, no try.
         S.inCombat = true
         X.lastMessage = nil
@@ -16304,6 +16312,71 @@ test("inspect window: the character window's look; levels only after INSPECT_REA
     end)
 end)
 
+test("character tab: name, level and enchant beside the slot, repair cost in the head, tabs below, a new set", function()
+    withCharacter(function(fx)
+        local CS, SL, X, I = ns.CharacterSkin, ns.CharacterSlots, ns.CharacterExtras, ns.CharacterInfo
+        local Cc = ns.Theme.color
+        local o = ns.Config:Get("character")
+        S.gearReset()
+        local durWas, tipWas = S.info.dur, rawget(_G, "C_TooltipInfo")
+        S.gear.ids.player = { [1] = 11, [5] = 77 }
+        S.gear.links.player = { [1] = "|cff0070dd|Hitem:11|h[Helm of Narv]|h|r", [5] = "|Hitem:77|h[Silk Leggings]|h" }
+        S.gear.quality.player = { [1] = 3, [5] = 1 }
+        S.gear.levels = { [1] = 62, [5] = 40 }
+        S.info.dur = { [1] = { 90, 100 }, [5] = { 30, 100 } }
+        local asked = 0
+        C_TooltipInfo = { GetInventoryItem = function(_, id)
+            asked = asked + 1
+            if id == 1 then return { lines = { { type = 15, leftText = "Enchanted: +8 Intellect" } } } end
+            return { repairCost = 12050, lines = {} }
+        end }
+        o.names, o.tabs = true, "bottom"
+        CS.Paint()
+        local head, legs = I.Label(1), I.Label(5)
+        assert(head.name.text == "Helm of Narv" and head.name.tc[3] == ITEM_QUALITY_COLORS[3].b, "name in the quality colour")
+        assert(head.level.text == "62" and head.level.tc[1] == Cc.gold[1] and head.extra.text == "+8 Intellect", "level gold, enchant without its first word")
+        assert(legs.level.text == "40" and legs.low and legs.level.tc[1] == Cc.amber[1], "clearly under the average of 60: amber")
+        assert(legs.extra.text == "30\194\160%", "low durability beside the level")
+        assert(SL.Deco(fx.slots.Head).level.text == "", "the number left the icon")
+        assert(head.name.points[1][1] == "TOPLEFT" and head.name.points[1][3] == "TOPRIGHT", "the label starts at the slot's right edge")
+        -- An empty slot says so.
+        S.gear.links.player[5] = nil
+        CS.Paint()
+        assert(legs.name.text == "empty" and legs.level.text == "", "empty slot")
+        S.gear.links.player[5] = "|Hitem:77|h[Silk Leggings]|h"
+        CS.Paint()
+        -- Repair cost: the sum of the tooltips, in the head; the tooltips are read once per item state.
+        assert(X.head.repair.text == "1g 20s" and X.head.chips[3].shown, tostring(X.head.repair.text))
+        local n = asked
+        CS.Paint()
+        assert(asked == n, "nothing read again while gear and durability stand")
+        -- Tabs: a row of words under the window.
+        local holder = fx.window.ModeTabs
+        assert(bzW(holder).points[1][1] == "TOPLEFT" and bzW(holder).points[1][3] == "BOTTOMLEFT", "the rail hangs under the window")
+        assert(bzW(fx.tabs[2]).points[1][1] == "LEFT" and bzW(fx.tabs[2]).h == 26 and CS.TabState(fx.tabs[2]).label.shown ~= false, "tabs side by side with a label")
+        o.tabs = "side"
+        CS.Paint()
+        assert(bzW(holder).points[1][3] == "TOPRIGHT" and bzW(fx.tabs[2]).points[1][1] == "TOPLEFT" and CS.TabState(fx.tabs[2]).label.shown == false, "and back at the side")
+        -- Off: the number is on the icon again.
+        o.names = false
+        CS.Paint()
+        assert(I.frame.shown == false and SL.Deco(fx.slots.Head).level.text == "62", "labels off")
+        -- "+" makes a set of the worn gear, never in combat.
+        local made
+        C_EquipmentSet.CreateEquipmentSet = function(name) made = name end
+        S.gear.sets = { { id = 3, name = "Tank", icon = 133, worn = true } }
+        CS.Paint()
+        S.inCombat = true
+        assert(X.NewSet() == false and made == nil, "not in combat")
+        S.inCombat = false
+        X.bar.add.scripts.OnClick(X.bar.add)
+        assert(made == "Set 2", "named after its place")
+        C_EquipmentSet.CreateEquipmentSet = nil
+        C_TooltipInfo, S.info.dur = tipWas, durWas
+        S.gearReset()
+    end)
+end)
+
 test("Fenster: the card Charakterfenster names every switch, the search finds them", function()
     local St = ns.Settings
     St:Open("windows", "look")
@@ -16312,7 +16385,8 @@ test("Fenster: the card Charakterfenster names every switch, the search finds th
     assert(rows["Durability per slot"] and rows["Durability threshold"] and rows["Outline of the numbers"],
         "rows of the card")
     for _, text in ipairs({ "Equipment border in quality colour", "Item level on equipment",
-        "Durability per slot", "Item level and durability in the head of the character tab",
+        "Durability per slot", "Item level, durability and repair cost in the head of the character tab",
+        "Name and level beside the equipment slot", "Tabs of the window", "Show the scroll bar of the stats list",
         "Bar of the equipment sets below the weapons", "Inspect window: quality border, level on each slot and the average" }) do
         assert(hitOn("windows", text), "search finds: " .. text)
     end
