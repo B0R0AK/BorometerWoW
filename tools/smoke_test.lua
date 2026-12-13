@@ -4555,6 +4555,36 @@ test("designer: the cast bar hanging at the frame is shown at its place", functi
     D.Open("target")
     assert(not preview.cast.shown, "bar off: not shown")
     assert(not D.CastPlace("party", OF.Geometry("party")), "no bar at the party frames")
+    -- The cast bar is an element: a row in the list, picked by a click, with its own fields.
+    cast.target = true
+    win:Hide()
+    D.Open("target")
+    local E = D.Cast
+    assert(E.row.shown and E.row.dotOn.shown and not E.panel.shown and D._inspector.shown, "a row in the list; nothing picked yet")
+    E.row:GetScript("OnClick")(E.row)
+    assert(E.picked and E.panel.shown and not D._inspector.shown and E.row.sel.fill.shown, "picked: its fields take the place")
+    assert(E.gap.shown and not E.width.shown and not E.move.shown, "at the frame: the gap, no width")
+    -- Dropped above the frame, 7 away; then below.
+    E.Drop(7 + h, h, g.h)
+    assert(place.mode == "attached" and place.side == "above" and place.gap == 7, "dropped above")
+    E.Drop(-g.h - 9, h, g.h)
+    assert(place.side == "below" and place.gap == 9, "dropped below")
+    -- Standalone: the bar leaves the preview, the fields offer width and the move mode.
+    local function choose(v)
+        for _, b in ipairs(E.place.items) do if b.value == v then b:GetScript("OnClick")(b) end end
+    end
+    choose("free")
+    assert(place.mode == "free" and not preview.cast.shown and E.width.shown and E.move.shown and not E.gap.shown, "standalone")
+    choose("below")
+    -- The dot switches the bar off; a picked element of the frame brings its fields back.
+    E.row.dot:GetScript("OnClick")(E.row.dot)
+    assert(cast.target == false and not E.row.dotOn.shown and not preview.cast.shown and not E.gap.shown, "off by the dot")
+    D.Pick("name")
+    assert(not E.picked and not E.panel.shown and D._inspector.shown, "another element: the usual fields")
+    D.Pick(nil)
+    win:Hide()
+    D.Open("party")
+    assert(not E.row.shown, "no row at the party frames")
     cast.target, place.mode, place.side, place.gap = wasOn, mode, side, gap
     ns.Config:SetModuleEnabled("CastBar", wasMod)
     D.Open("player")

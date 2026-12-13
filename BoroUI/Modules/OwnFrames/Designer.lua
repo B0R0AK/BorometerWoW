@@ -428,6 +428,10 @@ local function pick(key)
     refreshInspector()
 end
 
+D.Pick = pick
+function D.Picked() return picked end
+function D.Scale() return scale end
+
 local function box(el)
     local b = CreateFrame("Button", nil, preview)
     b:SetMovable(true)
@@ -631,7 +635,8 @@ local function build()
     preview.power:SetVertexColor(C.power[1], C.power[2], C.power[3], 1)
     -- The cast bar's place: not an element of this designer, only shown.
     preview.cast = CreateFrame("Frame", nil, preview)
-    Theme:Plate(preview.cast, { radius = Theme.radius.control, fill = C.comb, ring = C.hairStrong, keepRing = true })
+    preview.cast.plate = Theme:Plate(preview.cast, { radius = Theme.radius.control, fill = C.comb, ring = C.hairStrong,
+        keepRing = true })
     preview.cast.text = Theme:Text(preview.cast, nil, C.dimmer, "label")
     preview.cast.text:SetPoint("CENTER")
     preview.cast.text:SetText(L("Zauberleiste"))
@@ -659,6 +664,7 @@ local function build()
     inspector = CreateFrame("Frame", nil, win)
     inspector:SetPoint("TOPLEFT", X0, y)
     inspector:SetSize(CANVAS_W, 280)
+    D._inspector = inspector  -- DesignerCast.lua shows its own fields in this place
     local title = UI.FieldHead(inspector, "Element")
     title:SetPoint("TOPLEFT", 0, 0)
     local none = Theme:Text(inspector, nil, C.dim, "label")
@@ -1580,6 +1586,7 @@ function D.BuildTools(UI, X0, topY, barY, listTop)
     list:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, listTop)
     list:SetSize(LIST_W, CANVAS_H + 8 + 44 + 280)
     Theme:Plate(list, { radius = Theme.radius.nest, fill = C.wellDeep, ring = C.hair, keepRing = true })
+    D._list = list  -- DesignerCast.lua adds the cast bar's row
     local head = UI.FieldHead(list, "Elemente")
     head:SetPoint("TOPLEFT", 10, -8)
     local add = UI.Button(list, "+ Hinzufügen", LIST_W - 20, function(self) D.AddMenu(self) end)
