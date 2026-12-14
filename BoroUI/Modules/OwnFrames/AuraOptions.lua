@@ -38,7 +38,31 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
         local e = entry()
         return e ~= nil and e.show ~= false
     end, set("show"), apply)
-    s.row("Welche", UI.Choice(f, opts.filters or OF.AURA_FILTERS[kind], get("filter"), set("filter"), apply))
+    local filters = opts.filters or OF.AURA_FILTERS[kind]
+    s.row("Welche", UI.Choice(f, filters, get("filter"), set("filter"), apply))
+    -- Further filters shown as well: every filter but "all" and the main one, several at once.
+    local extra = {}
+    for _, choice in ipairs(filters) do
+        if choice[1] ~= "all" then extra[#extra + 1] = choice end
+    end
+    local also = UI.Chips(f, 430, extra, nil, function(name)
+        local e = entry(true)
+        e.more = type(e.more) == "table" and e.more or {}
+        e.more[name] = not e.more[name] or nil
+        if not next(e.more) then e.more = nil end
+        apply()
+    end)
+    function also:Refresh()
+        local e = entry()
+        local main, more = value(e, kind, "filter"), e and type(e.more) == "table" and e.more or {}
+        local keys = {}
+        for _, chip in ipairs(self.chips) do
+            keys[chip.key] = main ~= "all" and chip.key ~= main
+            chip:SetActive(more[chip.key] == true)
+        end
+        self:Only(keys)
+    end
+    s.row("Dazu auch", also, kind == "buffs" and 92 or 64)
     -- Icons per row and rows.
     s.row("Je Reihe", UI.Stepper(f, get("perRow"), function(v)
         local r = rows()
@@ -103,17 +127,21 @@ function OF.BuildGroupAuraOptions(s, f)
     OF.BuildAuraRows(s, f, "party", "debuffs", { check = "Debuffs an der Gruppe zeigen" })
     s.sub("Buffs")
     OF.BuildAuraRows(s, f, "party", "buffs", { check = "Buffs an der Gruppe zeigen" })
+    s.note("„Dazu auch“ zeigt weitere Filter im selben Block, z. B. Entfernbare und dazu Boss-Auren. „Höchstens“ gilt dann je Filter; überschneiden sich zwei Filter, kann ein Symbol doppelt stehen. Mit mehreren Filtern gibt es keine größeren eigenen Debuffs.")
     s.note("„Buffs bis“ blendet längere Buffs aus, z. B. 60 s: HoTs und Schaden-Cooldowns bleiben, Mal der Wildnis oder Seelenstärke verschwinden. Aus = keine Grenze.")
     s.note("„Oben“ setzt den Block über das Gruppenfenster oder die Kachel; die Gruppe rückt dafür auseinander. „Innen“ füllt aus der Ecke, die „Wachsen nach“ vorgibt. Im Designer (Fenster „Gruppe“) lässt sich jeder Block frei ziehen und nach Zaubern filtern; „Seite“ setzt ihn wieder ans Fenster.")
 end
 
 -- Card of a raid tier (tier: getter of the tier chosen on the page).
-function OF.BuildRaidAuraOptions(s, f, tier)
+-- pick: adds the row that chooses the tier, right under the card's head.
+function OF.BuildRaidAuraOptions(s, f, tier, pick)
     s.section("Auren an den Raidkacheln", "Debuffs und Buffs der gewählten Stufe; dieselben Elemente wie im Designer")
+    if pick then pick() end
     s.sub("Debuffs")
     OF.BuildAuraRows(s, f, tier, "debuffs", { check = "Debuffs an den Raidkacheln zeigen" })
     s.sub("Buffs")
     OF.BuildAuraRows(s, f, tier, "buffs", { check = "Buffs an den Raidkacheln zeigen" })
+    s.note("„Dazu auch“ zeigt weitere Filter im selben Block, z. B. Entfernbare und dazu Boss-Auren. „Höchstens“ gilt dann je Filter; überschneiden sich zwei Filter, kann ein Symbol doppelt stehen.")
     s.note("Maus auf den Symbolen: „Nur Tooltip“ lässt Klicks auf die Kachel darunter durch. „Keine Maus“ lässt auch Mouseover-Makros durch, zeigt aber keinen Tooltip.")
     s.note("Jede Stufe hat ihre eigenen Auren. Ausgeschaltete Auren kosten nichts: BoroUI baut ihre Anzeige erst, wenn sie an sind und die Kachel einen Spieler zeigt.")
 end

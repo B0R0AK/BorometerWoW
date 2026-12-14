@@ -3804,7 +3804,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     f = St.Page("groupframes")
     assert(f and f:IsShown() and f.area == "raid" and not uf:IsShown(), "the old area opens the new page")
     assert(f.tiles.designer.hot and f.tiles.preview and f.tiles.move and not f.switch, "same tiles, no second main switch")
-    assert(#f.chips.chips == 2, "two areas: group and raid")
+    assert(#f.chips.chips == 3, "three areas: group, raid, auras and filters")
     OF.SetPreview(true)
     assert(f.tiles.preview.state.text == "On" and uf.tiles.preview.state.text == "On", "both preview tiles show one state")
     OF.SetPreview(false)
@@ -3822,9 +3822,15 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
         end
     end
     -- Everything of the group in one area.
-    for _, t in ipairs({ "Group frames", "Size, texts and colours", "Auras on the group", "Colour by a buff" }) do
+    for _, t in ipairs({ "Group frames", "Size, texts and colours", "Colour by a buff" }) do
         assert(titles[t], "group area holds " .. t)
     end
+    -- The auras of group and raid stand in an area of their own, easy to find.
+    local auras = {}
+    for _, sec in ipairs(f.sections) do
+        if sec.area == "auras" and sec.head then auras[sec.head.text] = true end
+    end
+    assert(auras["Auras on the group"] and auras["Auras on the raid tiles"] and not titles["Auras on the group"], "aura cards in their area")
     -- Debuff colouring applies to all frames: one card under "Allgemein", no longer under "Gruppe" (Paket C).
     assert(not titles["Debuffs"] and not titles["Colour by debuffs"], "dispel colouring left the group area")
     local general = {}
@@ -4785,6 +4791,35 @@ test("designer: an aura block has a gap setting and can follow a side of the fra
     for kind, list in pairs(OF.AURA_FILTERS) do
         for _, c in ipairs(list) do assert(type(fs(kind, { filter = c[1] })) == "string", c[1]) end
     end
+    -- Several filters at once: one group each; an earlier group's auras stay out of the later ones.
+    local list, plans = OF.AuraFilterList, OF.AuraPlans
+    assert(#list("debuffs", { filter = "all", more = { boss = true } }) == 1 and #list("debuffs", { filter = "cc" }) == 1, "all holds everything; one filter alone")
+    local two = list("debuffs", { filter = "cc", more = { boss = true, dispellable = true, mine = true } })
+    assert(#two == 3 and two[1] == "dispellable" and two[2] == "cc" and two[3] == "boss", "list order; the smaller filter is left out: " .. table.concat(two, ","))
+    assert(#list("buffs", { filter = "own", more = { hots = true, defensive = true } }) == 2, "my buffs hold my heals over time")
+    local pl = plans("debuffs", { filter = "cc", more = { boss = true, dispellable = true } }, "party")
+    assert(#pl == 3 and pl[1].cand.includeDispelTypes and pl[1].filter == "HARMFUL", "filters with an opposite first")
+    assert(pl[2].cand.isBossAura == true and pl[2].cand.excludeDispelTypes and not pl[2].cand.includeDispelTypes, "boss auras without the dispellable ones")
+    assert(pl[3].filter == "HARMFUL|CROWD_CONTROL" and pl[3].cand.isBossAura == false and pl[3].cand.excludeDispelTypes, "the word group leaves both out")
+    assert(#plans("buffs", { filter = "hots" }, "party") == 1 and plans("buffs", { filter = "hots" }, "party")[1].cand == nil, "one filter: as before")
+    -- The container gets a group per filter, in one row; an unticked filter switches its group off.
+    local pf = OF.Frames().party1 or OF.Frames().player
+    local pe = OF.AuraEntry(pf.key, "buffs", true)
+    local keep = { pe.show, pe.filter, pe.more }
+    pe.show, pe.filter, pe.more = true, "hots", { defensive = true, external = true }
+    OF:Apply()
+    local pc = pf.auraEls.buffs.container
+    assert(pc.groups.buffs.filter == "HELPFUL|PLAYER|RAID_IN_COMBAT" and pc.groups.buffs.options.layout.layoutIndex == 1, "first filter in the usual group")
+    assert(pc.groups.buffs2.filter == "HELPFUL|BIG_DEFENSIVE" and pc.groups.buffs2.enabled == true and pc.groups.buffs2.options.layout.layoutIndex == 2, "second group behind it")
+    assert(pc.groups.buffs3.filter == "HELPFUL|EXTERNAL_DEFENSIVE" and pc.groups.buffs3.options.layout.groupSpacing == 2, "third group, same spacing")
+    pe.more = { defensive = true }
+    OF:Apply()
+    assert(pc.groups.buffs2.enabled == true and pc.groups.buffs3.enabled == false, "an unticked filter: its group is off")
+    pe.more = nil
+    OF:Apply()
+    assert(pc.groups.buffs2.enabled == false and pc.groups.buffs.options.layout.layoutIndex == nil, "one filter again")
+    pe.show, pe.filter, pe.more = keep[1], keep[2], keep[3]
+    OF:Apply()
     -- A client without a word falls back to all.
     local oldUtil = AuraUtil
     AuraUtil = { IsValidFilterString = function() return false end }
@@ -11404,10 +11439,11 @@ test("aura cards: the settings page and the designer edit the same entry", funct
         last = { get = get, set = set, apply = onChange, choices = choices }
         return oldC(p, choices, get, set, onChange)
     end
+    local rowOf = {}
     local page = CreateFrame("Frame", nil, UIParent)
     local s = { section = function() end, note = function() end, sub = function(t) sub = t end,
         refresh = function() refreshed = refreshed + 1 end,
-        row = function(label, control) caps[sub .. "/" .. label] = last return control end,
+        row = function(label, control) caps[sub .. "/" .. label] = last rowOf[sub .. "/" .. label] = control return control end,
         check = function(label, get, set, onChange) caps[sub .. "/" .. label] = { get = get, set = set, apply = onChange } end }
     OF.BuildGroupAuraOptions(s, page)
     UI.Stepper, UI.Choice = oldS, oldC
@@ -11415,6 +11451,21 @@ test("aura cards: the settings page and the designer edit the same entry", funct
         assert(caps["Debuffs/" .. label] and caps["Buffs/" .. label], "row " .. label .. " for both kinds")
     end
     assert(caps["Buffs/Buffs bis"] and not caps["Debuffs/Buffs bis"], "longest duration for buffs only")
+    -- "Dazu auch": chips for further filters, several at once; the main filter has no chip.
+    local also, pe = rowOf["Debuffs/Dazu auch"], OF.AuraEntry("party", "debuffs", true)
+    local keepF, keepM = pe.filter, pe.more
+    pe.filter, pe.more = "dispellable", nil
+    also:Refresh()
+    local chip = {}
+    for _, c in ipairs(also.chips) do chip[c.key] = c end
+    assert(not chip.all and chip.dispellable.shown == false and chip.boss.shown ~= false, "no chip for all or the main filter")
+    chip.boss.scripts.OnClick(chip.boss)
+    chip.cc.scripts.OnClick(chip.cc)
+    assert(pe.more.boss and pe.more.cc and #OF.AuraFilterList("debuffs", pe) == 3, "two more filters ticked")
+    chip.boss.scripts.OnClick(chip.boss)
+    chip.cc.scripts.OnClick(chip.cc)
+    assert(pe.more == nil, "unticked again: nothing stored")
+    pe.filter, pe.more = keepF, keepM
     local function use(key, v)
         caps[key].set(v)
         caps[key].apply()

@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Cards "Raidfenster" and "Stufen nach Raidgröße". Returns the getter of the chosen tier.
+-- Cards "Raidfenster" and "Stufen nach Raidgröße". Returns getter and setter of the chosen tier.
 local OF = ns.OwnFramesModule
 local R = OF.Raid
 
@@ -89,5 +89,5 @@ function R.BuildOptions(s, f)
     end, 228)
     s.skip(34)
     s.note("Die Stufe richtet sich nach der Zahl der Spieler im Raid. Texte, Symbole, Auren und Färbung jeder Stufe setzt der Designer; dort lässt sich auch das Layout einer anderen Stufe übernehmen. Jede Stufe hat ihren eigenen Platz im Verschiebemodus, außer bei „Gleicher Platz“.")
-    return sel
+    return sel, function(v) selected = v end
 end

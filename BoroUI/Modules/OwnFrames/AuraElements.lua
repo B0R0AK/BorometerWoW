@@ -15,9 +15,10 @@ local WORDS = {
     buffs = { hots = "PLAYER|RAID_IN_COMBAT", defensive = "BIG_DEFENSIVE", external = "EXTERNAL_DEFENSIVE",
         important = "IMPORTANT", canapply = "RAID" },
 }
-local function filterString(key, e)
+-- name: one filter of the entry; without it the entry's main filter.
+local function filterString(key, e, name)
     local base = key == "buffs" and "HELPFUL" or "HARMFUL"
-    local word = WORDS[key][value(e, key, "filter")]
+    local word = WORDS[key][name or value(e, key, "filter")]
     if not word then return base end
     local s = base .. "|" .. word
     -- A client that does not know a word shows all rather than nothing.
@@ -47,8 +48,8 @@ local function friendlyNow(frameKey, unit)
     return (OF.FRIENDLY_FRAMES and frameKey and OF.FRIENDLY_FRAMES[frameKey]) and true or false
 end
 
-local function candidates(key, e, frameKey, unit)
-    local m = value(e, key, "filter")
+local function candidates(key, e, frameKey, unit, name)
+    local m = name or value(e, key, "filter")
     local c
     if key == "debuffs" then
         if m == "dispellable" then c = { includeDispelTypes = ALL_TYPES }
@@ -80,6 +81,33 @@ local function candidates(key, e, frameKey, unit)
     return c
 end
 OF.AuraCandidates = candidates  -- tests
+
+-- The opposite of a filter, where the game can say it. It keeps an aura an earlier group
+-- shows out of the later groups, so no icon stands twice.
+local NOT = {
+    debuffs = { dispellable = { excludeDispelTypes = ALL_TYPES }, own = { isFromPlayerOrPlayerPet = false },
+        boss = { isBossAura = false } },
+    buffs = { own = { isFromPlayerOrPlayerPet = false }, stealable = { isStealable = false } },
+}
+-- Several filters at once: one group each, as { filter = string, cand = table or nil }.
+-- Filters with an opposite come first.
+local function plans(key, e, frameKey, unit)
+    local names, order = OF.AuraFilterList(key, e), {}
+    for _, n in ipairs(names) do if NOT[key][n] then order[#order + 1] = n end end
+    for _, n in ipairs(names) do if not NOT[key][n] then order[#order + 1] = n end end
+    local list, before = {}, {}
+    for i, n in ipairs(order) do
+        local c = candidates(key, e, frameKey, unit, n)
+        if next(before) then
+            c = c or {}
+            for k, v in pairs(before) do c[k] = v end
+        end
+        list[i] = { filter = filterString(key, e, n), cand = c }
+        for k, v in pairs(NOT[key][n] or {}) do before[k] = v end
+    end
+    return list
+end
+OF.AuraPlans = plans  -- tests
 
 -- Order of the icons: the entry's choice, else Blizzard's unit frame order for debuffs, time left for buffs.
 local function sortMethod(key, e)
@@ -191,11 +219,12 @@ local function holderOf(f, key, e)
     end
     c:SetUnit(f.unit)
     h.unit = f.unit
-    c:AddAuraGroup(key, filterString(key, e), {
+    local first = plans(key, e, f.key, f.unit)[1]
+    c:AddAuraGroup(key, first.filter, {
         initializeFrame = function(b) ns.Debug.Guard("AuraElements", styleIcon, h, b) end,
         sortMethod = sortMethod(key, e),
         sortDirection = sortDirection(e),
-        candidateFilters = candidates(key, e, f.key, f.unit),
+        candidateFilters = first.cand,
         maxFrameCount = value(e, key, "max"),
         layout = layoutOf(key, e),
     })
@@ -203,36 +232,54 @@ local function holderOf(f, key, e)
     return h
 end
 
+-- Adds a group to the container, or brings an existing one (made) in step.
+local function group(h, name, made, own, filter, cand, max, lay, sort, dir)
+    local c = h.container
+    if not made then
+        return pcall(c.AddAuraGroup, c, name, filter, {
+            initializeFrame = function(b)
+                b.bmOwn = own
+                ns.Debug.Guard("AuraElements", styleIcon, h, b)
+            end,
+            sortMethod = sort, sortDirection = dir, candidateFilters = cand, maxFrameCount = max, layout = lay,
+        })
+    end
+    pcall(c.SetAuraGroupFilterString, c, name, filter)
+    pcall(c.SetAuraGroupCandidateFilters, c, name, cand)
+    pcall(c.SetAuraGroupMaxFrameCount, c, name, max)
+    pcall(c.SetAuraGroupLayout, c, name, lay)
+    pcall(c.SetAuraGroupSortMethod, c, name, sort, dir)
+    return true
+end
+
 -- Brings the groups of a holder in step with its entry.
 local function syncGroups(f, h, key, e)
     local c = h.container
+    local list = plans(key, e, f.key, f.unit)
     local rest, mine, big = groupFilters(key, e, f.key, f.unit)
+    -- Several filters: the first one in the usual group, no larger own debuffs.
+    if #list > 1 then rest, mine = list[1].cand, nil end
     local lay, sort, dir, max = layoutOf(key, e), sortMethod(key, e), sortDirection(e), value(e, key, "max")
     if mine then
         local own = layoutOf(key, e, big)
         own.layoutIndex, lay.layoutIndex, lay.groupSpacing = 1, 2, lay.elementSpacing
-        if not h.own then
-            h.own = pcall(c.AddAuraGroup, c, OWN, filterString(key, e), {
-                initializeFrame = function(b)
-                    b.bmOwn = true
-                    ns.Debug.Guard("AuraElements", styleIcon, h, b)
-                end,
-                sortMethod = sort, sortDirection = dir, candidateFilters = mine, maxFrameCount = max, layout = own,
-            })
-        else
-            pcall(c.SetAuraGroupFilterString, c, OWN, filterString(key, e))
-            pcall(c.SetAuraGroupCandidateFilters, c, OWN, mine)
-            pcall(c.SetAuraGroupMaxFrameCount, c, OWN, max)
-            pcall(c.SetAuraGroupLayout, c, OWN, own)
-            pcall(c.SetAuraGroupSortMethod, c, OWN, sort, dir)
-        end
+        h.own = group(h, OWN, h.own, true, list[1].filter, mine, max, own, sort, dir)
     end
     if h.own then pcall(c.SetAuraGroupEnabled, c, OWN, mine ~= nil) end
-    pcall(c.SetAuraGroupFilterString, c, key, filterString(key, e))
-    pcall(c.SetAuraGroupCandidateFilters, c, key, rest)
-    pcall(c.SetAuraGroupMaxFrameCount, c, key, max)
-    pcall(c.SetAuraGroupLayout, c, key, lay)
-    pcall(c.SetAuraGroupSortMethod, c, key, sort, dir)
+    if #list > 1 then lay.layoutIndex = 1 end
+    group(h, key, true, nil, list[1].filter, rest, max, lay, sort, dir)
+    -- One more group per further filter, in a row behind the first; unused ones are switched off.
+    h.more = h.more or 1
+    for i = 2, math.max(#list, h.more) do
+        local p = list[i]
+        if p then
+            local l = layoutOf(key, e)
+            l.layoutIndex, l.groupSpacing = i, l.elementSpacing
+            if not group(h, key .. i, i <= h.more, nil, p.filter, p.cand, max, l, sort, dir) then break end
+            h.more = math.max(h.more, i)
+        end
+        pcall(c.SetAuraGroupEnabled, c, key .. i, p ~= nil)
+    end
 end
 
 local function place(f, h, key, e, o)
@@ -353,9 +400,12 @@ function OF.UpdateAuraElements(f)
             local fr = friendlyNow(f.key, f.unit)
             if fr ~= h.friendly and type(h.entry) == "table" and (h.entry.only ~= nil) then
                 h.friendly = fr
+                local list = plans(h.key, h.entry, f.key, f.unit)
                 local rest, mine = groupFilters(h.key, h.entry, f.key, f.unit)
+                if #list > 1 then rest, mine = list[1].cand, nil end
                 pcall(c.SetAuraGroupCandidateFilters, c, h.key, rest)
                 if mine and h.own then pcall(c.SetAuraGroupCandidateFilters, c, OWN, mine) end
+                for i = 2, #list do pcall(c.SetAuraGroupCandidateFilters, c, h.key .. i, list[i].cand) end
             end
             pcall(c.UpdateAllAuras, c)
         end

@@ -3,7 +3,7 @@ local _, ns = ...
 -- Model of the aura entries (ownframes.frames[<setting>].elements.debuffs / .buffs).
 -- Pure functions on plain settings: no frames, no aura data.
 --   show, size, spacing, perRow, max, filter, maxDur, grow, growY, side, align, x, y, time,
---   only, without, sort, reverse, ownSize, count, swipe, tipCombat, cancel, mouse
+--   more (further filters shown as well, { name = true }), only, without, sort, reverse, ownSize, count, swipe, tipCombat, cancel, mouse
 local OF = ns.OwnFramesModule
 
 OF.AURA_ELEMENTS = {
@@ -55,6 +55,29 @@ local function value(e, key, field)
     return DEF[key][field]
 end
 OF.AuraValue = value
+
+-- A filter that holds another one: with both ticked, the smaller one is left out.
+local HOLDS = {
+    debuffs = { dispellable = { mine = true, groupdispel = true }, groupdispel = { mine = true } },
+    buffs = { timed = { own = true, hots = true }, own = { hots = true } },
+}
+-- Filters of an entry in the order of the list: its main filter and the ones in "more".
+function OF.AuraFilterList(key, e)
+    local main = value(e, key, "filter")
+    local more = type(e) == "table" and type(e.more) == "table" and e.more or nil
+    if main == "all" or not more or more.all then return { more and more.all and "all" or main } end
+    local on = { [main] = true }
+    for name, yes in pairs(more) do if yes then on[name] = true end end
+    local list = {}
+    for _, choice in ipairs(OF.AURA_FILTERS[key]) do
+        local name, held = choice[1], false
+        for big, small in pairs(HOLDS[key]) do
+            if on[big] and small[name] then held = true end
+        end
+        if on[name] and not held then list[#list + 1] = name end
+    end
+    return list
+end
 
 -- Rows of an element: as many as its count needs at its icons per row.
 local function rowsOf(e, key)

@@ -11,11 +11,11 @@ P.AREAS = {
     { "general", "Allgemein" }, { "player", "Spieler" }, { "target", "Ziel und Fokus" }, { "pet", "Begleiter" },
     { "boss", "Boss" }, { "blizzard", "Blizzards Einheitenfenster" },
 }
-P.GROUP_AREAS = { { "party", "Gruppe" }, { "raid", "Raid" } }
+P.GROUP_AREAS = { { "party", "Gruppe" }, { "raid", "Raid" }, { "auras", "Auren und Filter" } }
 P.area, P.groupArea = "general", "party"
 local targetKey = "target"   -- the window shown in "Ziel und Fokus"
 local castKey = "target"     -- its cast bar (the target of target has none)
-local raidTier               -- getter of the tier chosen in "Raid" (RaidOptions.lua)
+local raidTier, setTier      -- getter and setter of the tier chosen in "Raid" (RaidOptions.lua)
 local NAMES = { player = "Spieler", target = "Ziel", tot = "Ziel des Ziels", focus = "Fokus", pet = "Begleiter",
     party = "Gruppe", boss = "Boss" }
 
@@ -210,7 +210,6 @@ function P.BuildGroup()
     s.action("Kacheln wie Blizzards Raidfenster einrichten", 300, "Kacheln, Größe und Texte wie Blizzards Gruppenkacheln",
         function() OF.ApplyTilePreset() s.refresh() end)
     B.FrameBlock(s, f, "party")
-    B.GroupAuras(s, f)
     B.BuffTint(s, f, "party")
     ns.BlizzardPage.GroupTab(s)
 
@@ -218,11 +217,18 @@ function P.BuildGroup()
     s.area("raid", "Raid")
     if OF.Raid and OF.Raid.BuildOptions then
         s.bare()
-        s.note("Größe, Design und Anordnung je Raidgröße. Den Designer einer Stufe öffnet ihr Knopf unter „Stufen nach Raidgröße“; die Färbung durch Debuffs steht auf der Seite „Einheitenfenster“ unter „Allgemein“.")
-        raidTier = OF.Raid.BuildOptions(s, f)
-        -- Auras of the chosen tier.
-        if raidTier and OF.BuildRaidAuraOptions then OF.BuildRaidAuraOptions(s, f, raidTier) end
+        s.note("Größe, Design und Anordnung je Raidgröße. Den Designer einer Stufe öffnet ihr Knopf unter „Stufen nach Raidgröße“; die Färbung durch Debuffs steht auf der Seite „Einheitenfenster“ unter „Allgemein“. Buffs, Debuffs und ihre Filter stehen im Bereich „Auren und Filter“.")
+        raidTier, setTier = OF.Raid.BuildOptions(s, f)
         if raidTier then B.BuffTint(s, f, raidTier) end
+    end
+
+    -- Auren und Filter: the buffs and debuffs of the party rows and of a raid tier.
+    s.area("auras", "Auren und Filter")
+    B.GroupAuras(s, f)
+    if raidTier and OF.BuildRaidAuraOptions then
+        OF.BuildRaidAuraOptions(s, f, raidTier, function()
+            s.row("Stufe bearbeiten", UI.Dropdown(f, 220, OF.Raid.Choices, raidTier, setTier, function() s.refresh() end))
+        end)
     end
     return ns.PageHead.Finish(s, f, P.groupArea)
 end
