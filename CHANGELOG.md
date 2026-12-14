@@ -1071,3 +1071,4 @@
 - Neue Einstellungen: „Feld am Ring“ (Plakette, Frei), Knöpfe „Platz“ (Kopfleiste, Fußleiste), „Knöpfe nur zeigen, wenn die Maus auf der Karte ist“, Uhr „Farbe“ (Hell, Gold), „Schleier auf der Karte“.
 - Nicht gebaut: Zoom und Addon-Tasche auf dem Ring (Zoom bleibt Blizzards Paar in der Karte), Nordmarke und Striche am Ring, Wahl von Seite, Startwinkel und Abstand der Knöpfe, Plakette oben, Rechtsklick für das Aufspüren-Menü (der Rechtsklick öffnet schon die Addon-Tasche), Tooltip der Uhr mit Resets, Post im Kopf der Platte.
 - Noch nicht im Spiel geprüft.
+- Minimap, nach Bild des Eigentümers (14.12.2026): Bei runder Karte lag mit Platz „Auf der Karte“ das Band quer über dem Kreis, Name, Koordinaten und Uhr ragten heraus, die Knöpfe standen neben dem Kreis. Die Wahl wirkt bei runder Karte jetzt wie „Am Ring“. Noch nicht im Spiel geprüft.

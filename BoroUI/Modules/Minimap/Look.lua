@@ -49,10 +49,15 @@ end
 -- card | head | glass | none.
 function Look.Surface() return cfg().surface or "card" end
 -- The head lies on the map instead of in a band of its own.
-function Look.OnMap() return cfg().headPos == "over" end
+-- Only on the square map: a band along the upper edge does not fit into a circle.
+function Look.OnMap() return cfg().headPos == "over" and not ns.MinimapShapeArt.Round() end
 -- "ring": round map with the zone name as a field on the circle's lower edge and the buttons on
 -- the ring. On another shape it is the band below the map.
-function Look.Ring() return cfg().headPos == "ring" and ns.MinimapShapeArt.Round() end
+-- "over" on the round map is the ring look too.
+function Look.Ring()
+    local pos = cfg().headPos
+    return (pos == "ring" or pos == "over") and ns.MinimapShapeArt.Round()
+end
 -- Ring look, the zone's field: a plate hanging on the circle's lower edge, or free text under it.
 function Look.RingPlate() return Look.Ring() and cfg().ringField ~= "free" end
 -- Ring look: a second row in the field for clock and info fields.
@@ -71,7 +76,7 @@ function Look.ButtonsInFoot()
     local o = cfg()
     return o.buttonsPos == "foot" and o.head ~= false and not Look.Ring() and not Look.OnMap()
 end
-function Look.Below() return cfg().headPos == "bottom" or cfg().headPos == "ring" end
+function Look.Below() return cfg().headPos == "bottom" or cfg().headPos == "ring" or Look.Ring() end
 function Look.OverWorld()
     local s = Look.Surface()
     return s == "glass" or s == "none" or Look.OnMap()

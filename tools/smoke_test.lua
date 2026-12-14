@@ -4830,6 +4830,9 @@ test("minimap: ring look, the zone's field on the circle's lower edge, only on a
         assert(mm.head.points[1][5] < 0 and not L.RingPlate(), "free text stands under the circle")
         o.ringField = nil
     end
+    o.headPos = "over"
+    assert(L.Ring() and not L.OnMap(), "round map: 'on the map' is the ring look, no band across the circle")
+    o.headPos = "ring"
     o.shape = "square"
     assert(not L.Ring() and L.Below(), "another shape: the band below")
     -- A round map with the band above takes the look once, later choices stay.
