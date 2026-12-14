@@ -1091,3 +1091,4 @@
 - Nicht gebaut: das Glühen um die Post (das Symbol bleibt Blizzards).
 - Noch nicht im Spiel geprüft.
 - Minimap (Auftrag des Eigentümers, 14.12.2026): Glühen um die Post. Ein bernsteinfarbener Lichtring (`glow.tga`, additiv) liegt um das Postsymbol, solange Post da ist, in jeder Lage des Symbols (Ecke, Ring, Kopfleiste); Handwerksaufträge allein glühen nicht. Schalter „Glühen um die Post“ unter Knöpfe → Post und Handwerk. Noch nicht im Spiel geprüft.
+- Aktionsleisten, „Deine Leisten“: Statt des kleinen Bildschirmplans (die Leisten waren darin nur dünne Striche) steht jetzt eine Reihe Kacheln, eine je Leiste (1–8, Haltung, Begleiter). Klick wählt die Leiste, die gewählte ist golden, blasse zeigt Blizzard gerade nicht. Die Auswahlzeile „Leiste“ darunter entfällt, die Kacheln ersetzen sie. Noch nicht im Spiel geprüft.

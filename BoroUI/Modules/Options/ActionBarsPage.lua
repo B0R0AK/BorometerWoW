@@ -231,9 +231,10 @@ function P.Build()
     s.area("bars", "Leisten")
     local function bar() return P.bar end
     s.section("Deine Leisten", "Klick wählt eine Leiste; blasse Leisten zeigt Blizzard gerade nicht")
-    local plan = ns.ActionBarsPlan.Build(f, s.inner, bar, function(v) P.bar = v end, function() s.refresh() end)
-    s.custom(plan, (plan:GetHeight() or 200) + 8)
-    s.row("Leiste", UI.Choice(f, BARS, bar, function(v) P.bar = v end, function() s.refresh() end))
+    local names = {}
+    for i, entry in ipairs(BARS) do names[i] = entry[2] end
+    local plan = ns.ActionBarsPlan.Build(f, s.inner, names, bar, function(v) P.bar = v end, function() s.refresh() end)
+    s.custom(plan, 38)
     s.sub("Vorlagen")
     s.needs(arranging)
     local AB = ns.ActionBarsModule

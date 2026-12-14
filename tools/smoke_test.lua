@@ -3965,7 +3965,7 @@ test("Buffs und Debuffs: head with switch and tiles, an area per window, search 
     BorometerSettings:Hide()
 end)
 
-test("Aktionsleisten: head with switch and tiles, a plan of the bars, a bar picked by plan, choice or mover", function()
+test("Aktionsleisten: head with switch and tiles, a tile per bar, a bar picked by tile or mover", function()
     local St, P = ns.Settings, ns.ActionBarsPage
     local AB, V = ns.ActionBarsModule, ns.ActionBarVisibility
     local f = pageCheck("actionbars", P, "bars", { "Your bars", "Chosen bar" })
@@ -3975,8 +3975,10 @@ test("Aktionsleisten: head with switch and tiles, a plan of the bars, a bar pick
     -- The plan: a box per bar, stance and pet bar too; a click picks the bar.
     local plan
     for _, it in ipairs(f.items) do if it.obj.pieces then plan = it.obj end end
-    assert(plan and #plan.pieces == 10 and plan.pieces[9].text.text == "H" and plan.pieces[10].text.text == "B", "ten boxes")
-    assert(plan.w <= f.inner and plan.h <= 300, "the plan fits the card")
+    assert(plan and #plan.pieces == 10 and plan.pieces[9].text.text == "Stance" and plan.pieces[10].text.text == "Pet", "ten tiles")
+    local last = plan.pieces[10]
+    assert(plan.w <= f.inner and last.points[1][4] + last.w <= plan.w, "the row fits the card")
+    assert(plan.pieces[1].w >= 30 and last.w == plan.pieces[1].w * 2, "tiles wide enough to read, words get double room")
     -- The arrangements are four buttons, not a list that shows no value.
     local presets
     for _, it in ipairs(f.items) do if it.obj.buttons and #it.obj.buttons == 4 then presets = it.obj end end
