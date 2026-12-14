@@ -36,6 +36,7 @@ function A.Build(M)
     local owner = M.back or M.border
     M.art = {
         edgeFill = tex(M.border, -4), edgeRing = tex(M.border, -3), arc = tex(M.border, -2),
+        tickL = tex(M.border, -2), tickR = tex(M.border, -2),
         discFill = tex(owner, -7), discRing = tex(owner, -6),
     }
 end
@@ -79,6 +80,13 @@ function A.Anchor(M, rim, k)
     art.arc:SetPoint("TOPLEFT", M.border, "BOTTOMLEFT", d, d + math.max(1, high))
     art.arc:SetPoint("BOTTOMRIGHT", M.border, "BOTTOMRIGHT", -d, d)
     art.arc:SetTexCoord(0, 1, 1 - A.ARC, 1)
+    -- Two short marks on the ring, west and east.
+    local long = math.max(1, (rim - 5) / k)
+    for t, side in pairs({ [art.tickL] = "LEFT", [art.tickR] = "RIGHT" }) do
+        t:ClearAllPoints()
+        t:SetSize(long, 1)
+        t:SetPoint(side, M.border, side, side == "LEFT" and 2.5 / k or -2.5 / k, 0)
+    end
     for _, t in ipairs({ art.discFill, art.discRing }) do
         t:ClearAllPoints()
         t:SetPoint("TOPLEFT", M.border, "TOPLEFT", 0, 0)
@@ -119,14 +127,26 @@ function A.Paint(M, surf, alpha, ring)
         art.edgeFill:SetTexture(s.fill)
         art.edgeRing:SetTexture(s.ring)
         tint(art.edgeFill, C.pitch, 1)
-        if ns.MinimapLook.RingPlate() then
-            -- A gold light edge around the map, bright on top and faint below.
-            local g = C.gold
+        local line = ns.MinimapLook.RingPlate() and (cfg().ringLine or "gold") or "fine"
+        local g = C.gold
+        if line == "class" then
+            local _, class = UnitClass("player")
+            local cc = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+            if cc then g = { cc.r, cc.g, cc.b } end
+        end
+        if line == "gold" or line == "class" then
+            -- A light edge around the map, bright on top and faint below.
             art.edgeRing:SetVertexColor(1, 1, 1, 1)
             art.edgeRing:SetGradient("VERTICAL", CreateColor(g[1], g[2], g[3], 0.2), CreateColor(g[1], g[2], g[3], 0.9))
         else
-            tint(art.edgeRing, C.wellDeep, C.wellDeep[4] or 1)
+            tint(art.edgeRing, C.wellDeep, line == "off" and 0 or (C.wellDeep[4] or 1))
         end
+    end
+    local ticks = ns.MinimapLook.RingPlate() and cfg().ringTicks ~= false and ns.MinimapLook.Rim() >= 7
+    for _, t in ipairs({ art.tickL, art.tickR }) do
+        t:SetShown(ticks)
+        t:SetTexture(Theme.bar)
+        t:SetVertexColor(C.dim[1], C.dim[2], C.dim[3], 0.6)
     end
     -- Round card: disc and band plates.
     local disc = round and (surf == "card" or surf == "glass")

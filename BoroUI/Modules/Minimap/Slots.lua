@@ -69,20 +69,28 @@ local function addGlyph(M, s, kind)
     end
 end
 
--- Hidden until the pointer is on the card (Visibility.lua).
-function Look.HideSlots(hide)
-    hide = hide and true or false
-    if Look.slotsHidden == hide then return end
-    Look.slotsHidden = hide
+-- Buttons set to "under the pointer" hide while the pointer is away from the card (Visibility.lua).
+function Look.HideSlots(away)
+    away = away and true or false
+    Look.slotsHidden = away and cfg().buttonHover == true
     for b, s in pairs(slots) do
+        local hide = away and Look.ButtonMode(s.key) == "hover"
         if Skin.IsWidget(b) then b:SetAlpha(hide and 0 or 1) end
-        if s.button == b then Look.PaintSlot(s) end
     end
+    for b, s in pairs(slots) do
+        local hide = away and Look.ButtonMode(s.key) == "hover"
+        if s.button == b and (s.hidden or false) ~= hide then
+            s.hidden = hide
+            Look.PaintSlot(s)
+        end
+    end
+    local boro = ns.MinimapButton and ns.MinimapButton.Frame and ns.MinimapButton:Frame()
+    if boro and boro:GetParent() == Minimap then boro:SetAlpha(away and Look.ButtonMode("boro") == "hover" and 0 or 1) end
 end
 
 function Look.PaintSlot(s)
     local plates = cfg().headButtons ~= "plain"
-    local hidden = Look.slotsHidden == true
+    local hidden = s.hidden == true
     -- Ring look: a round stud instead of the box.
     local round = Look.Ring()
     if round and not s.disc then
@@ -139,9 +147,12 @@ function Look.Slot(M, b)
     s.plate.owner = M.head
     slots[b] = s
     local cluster = MinimapCluster
+    s.key = "compartment"
     if b == GameTimeFrame then
+        s.key = "calendar"
         addGlyph(M, s, "calendar")
     elseif cluster and b == cluster.Tracking then
+        s.key = "tracking"
         addGlyph(M, s, "search")
     end
     -- Retail's tracking frame holds its dropdown button.
@@ -206,6 +217,25 @@ function Look.StyleClock()
     end
     ink(false)
     if not clockHooked and clock.HookScript then
+        -- Under Blizzard's own lines: the resets. Right click opens the calendar.
+        clock:HookScript("OnEnter", function()
+            if not (GameTooltip and GameTooltip.AddDoubleLine and C_DateAndTime) then return end
+            local F = ns.MinimapFields
+            for _, r in ipairs({ { "Tages-Reset in", C_DateAndTime.GetSecondsUntilDailyReset },
+                { "Wochen-Reset in", C_DateAndTime.GetSecondsUntilWeeklyReset } }) do
+                local sec = type(r[2]) == "function" and r[2]() or nil
+                if ns.IsPlain(sec) and type(sec) == "number" and sec >= 0 and F and F.Span then
+                    GameTooltip:AddDoubleLine(ns.L(r[1]), F.Span(sec), C.inkSoft[1], C.inkSoft[2], C.inkSoft[3],
+                        C.gold[1], C.gold[2], C.gold[3])
+                end
+            end
+            Theme:TipLine(GameTooltip, ns.L("Rechtsklick: Kalender"))
+            GameTooltip:Show()
+        end)
+        clock:HookScript("OnMouseUp", function(_, button)
+            local f = rawget(_G, "ToggleCalendar")
+            if button == "RightButton" and type(f) == "function" then f() end
+        end)
         clockHooked = true
         clock:HookScript("OnEnter", function() ink(true) end)
         clock:HookScript("OnLeave", function() ink(false) end)
@@ -229,9 +259,34 @@ function Look.Zoom(M)
         end
         M.zoomPill = pill
     end
+    -- Ring look: a round stud behind each button instead of the shared plate.
+    local ring = Look.RingPlate()
+    if ring and not pill.discs then
+        local shape = Theme.minimapShape.round
+        local g, e = Theme.grad.lift2, C.ctlEdge
+        pill.discs = {}
+        for _, b in ipairs({ zin, zout }) do
+            local fill, edge = pill:CreateTexture(nil, "ARTWORK", nil, 1), pill:CreateTexture(nil, "ARTWORK", nil, 2)
+            fill:SetTexture(shape.fill)
+            fill:SetGradient("VERTICAL", CreateColor(g[2][1], g[2][2], g[2][3], 1), CreateColor(g[1][1], g[1][2], g[1][3], 1))
+            edge:SetTexture(shape.ring)
+            edge:SetVertexColor(e[1], e[2], e[3], e[4] or 1)
+            for _, t in ipairs({ fill, edge }) do
+                t:SetPoint("TOPLEFT", b, "TOPLEFT", -3, 3)
+                t:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 3, -3)
+                pill.discs[#pill.discs + 1] = t
+            end
+        end
+    end
+    for _, t in ipairs(pill.discs or {}) do t:SetShown(ring) end
+    M.zoomPlate:SetShown(not ring)
     pill:ClearAllPoints()
-    pill:SetPoint("TOPLEFT", zin, "TOPLEFT", -2, 2)
-    pill:SetPoint("BOTTOMRIGHT", zout, "BOTTOMRIGHT", 2, -2)
+    if ring then
+        pill:SetAllPoints(Minimap)
+    else
+        pill:SetPoint("TOPLEFT", zin, "TOPLEFT", -2, 2)
+        pill:SetPoint("BOTTOMRIGHT", zout, "BOTTOMRIGHT", 2, -2)
+    end
     pill:SetShown(zin:IsShown() ~= false or zout:IsShown() ~= false)
 end
 

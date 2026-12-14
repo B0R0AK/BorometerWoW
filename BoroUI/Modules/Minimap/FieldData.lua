@@ -162,7 +162,10 @@ F.Register({
 })
 
 -- "2 T 4 h", "5 h 12 m", "7 m".
-local function span(sec)
+local span
+-- Seconds as "2 h 10 min"; the clock's tooltip uses it too.
+function F.Span(sec) return span(sec) end
+function span(sec)
     local d, h, m = math.floor(sec / 86400), math.floor(sec / 3600) % 24, math.floor(sec / 60) % 60
     -- non-breaking space between a number and its unit
     local function nb(t) return (t:gsub("(%d) (%a)", "%1\194\160%2")) end

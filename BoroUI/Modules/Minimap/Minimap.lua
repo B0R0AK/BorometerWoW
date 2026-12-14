@@ -23,6 +23,17 @@ ns.Config:Register("minimap", {
     shape = "square",  -- square | round
     show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true,
         diel = true, landing = true, event = true },
+    ringFieldPos = "bottom",  -- ring look: the field on the circle's lower or upper edge (bottom | top)
+    ringFieldWidth = 0.68,  -- its width as a share of the map
+    ringRow2 = true,        -- a second row in the field for clock and info fields
+    ringSide = "right",     -- the side of the ring the buttons stand on (right | left)
+    ringStart = 52,         -- angle of the first button, degrees above the horizontal
+    ringGap = 4,            -- px between two buttons on the ring
+    ringLine = "gold",      -- light edge of the wide ring: gold | class | fine | off
+    ringTicks = true,       -- short marks west and east on the wide ring
+    northAlways = false,    -- the north mark shows also while the map does not turn
+    buttonMode = {},        -- key (tracking, calendar, compartment, boro) -> "hover"
+    rightClick = "tray",    -- tray | tracking | micro | calendar | map | none
     ringField = "plate",    -- ring look: plate (on the circle's edge) | free (text under the circle)
     buttonsPos = "head",    -- head | foot: where the boxed buttons stand
     buttonHover = false,    -- the boxed buttons show only under the pointer
@@ -130,8 +141,14 @@ function M.AnchorHead()
         elseif ring then
             -- A plate hanging on the circle's lower edge, or free text under the circle.
             head:ClearAllPoints()
-            head:SetPoint("TOP", border, "BOTTOM", 0, MLook.RingPlate() and rim + M.RING_HANG or -4)
-            head:SetWidth((Minimap:GetWidth() or 200) * (Minimap:GetScale() or 1) * 0.68)
+            local hang = MLook.RingPlate() and rim + M.RING_HANG or -4
+            if MLook.RingTop() then
+                head:SetPoint("BOTTOM", border, "TOP", 0, -hang)
+            else
+                head:SetPoint("TOP", border, "BOTTOM", 0, hang)
+            end
+            local share = math.max(0.5, math.min(0.9, ns.Config:Get("minimap").ringFieldWidth or 0.68))
+            head:SetWidth((Minimap:GetWidth() or 200) * (Minimap:GetScale() or 1) * share)
         else
             put(head, below)
         end
@@ -256,6 +273,18 @@ local function placeZoom()
     if not border then return end
     local zin, zout = Minimap.ZoomIn, Minimap.ZoomOut
     local k = MLook.SlotSize() / 17   -- Blizzard's buttons are 17 wide
+    if MLook.RingPlate() then
+        -- On the ring, below the middle on the buttons' side.
+        local step = MLook.RingStep()
+        for i, b in ipairs({ zin, zout }) do
+            if Skin.IsWidget(b) then
+                if b.SetScale then b:SetScale(k * 0.8) end
+                MLook.OnRing(b, -24 - step * (i - 1))
+            end
+        end
+        MLook.Zoom(M)
+        return
+    end
     local inset = (MLook.Rim() + 5) / math.max(0.1, Minimap:GetScale() or 1)
     inset = MLook.Corner(inset, MLook.SlotSize() * 1.5)  -- round map: inside the circle
     -- Head on the map: the corner belongs to the boxed buttons, the zoom pair stands above them.
@@ -433,22 +462,18 @@ local function layoutHead()
         -- Ring look: boxed buttons sit on the ring, from the top right downwards; the rest hangs
         -- under the zone's field.
         local ring, onRing, under = MLook.Ring(), 0, nil
-        -- Middle of the ring, and the angle one button takes on it.
-        local ringR = ((border:GetWidth() or 0) > 0 and border:GetWidth() or (Minimap:GetWidth() or 200) + 6) / 2
-            - MLook.Rim() / 2
-        local ringStep = math.deg((MLook.SlotSize() + 4) / math.max(40, ringR))
+        local ringStep = MLook.RingStep()
         local function onCircle(f, angle)
-            local k = (border:GetEffectiveScale() or 1) / math.max(0.01, f:GetEffectiveScale() or 1)
-            angle = math.rad(angle)
-            place(f, "CENTER", border, "CENTER", math.cos(angle) * ringR * k, math.sin(angle) * ringR * k)
+            MLook.OnRing(f, angle)
             f:SetFrameLevel(Minimap:GetFrameLevel() + 5)
         end
         local function toRing(box)
-            onCircle(box, 52 - ringStep * onRing)
+            onCircle(box, (o.ringStart or 52) - ringStep * onRing)
             onRing = onRing + 1
         end
         -- Second row of the field: the first item left of the middle, the next ones right of it.
-        local rowY = MLook.ROW2 / 2 + 1
+        -- Without a second row they hang under the field.
+        local rowY = MLook.RingRows() and MLook.ROW2 / 2 + 1 or -(MLook.ROW2 / 2 + 2)
         local function toUnder(frame, count)
             local k = frame.GetScale and frame:GetScale() or 1
             if under then
@@ -522,6 +547,9 @@ local function layoutHead()
                 end
             end
         end
+        -- The mail symbol in the head band stands before the clock and the buttons; the zone name ends at it.
+        local mail, mailAt = cluster and cluster.IndicatorFrame, right
+        if Skin.IsWidget(mail) and o.indicatorPos == "head" and not ring and not onMap then right = mail end
         local zone = cluster and cluster.ZoneTextButton
         if Skin.IsWidget(zone) then
             zone:ClearAllPoints()
@@ -542,14 +570,21 @@ local function layoutHead()
             local inset = MLook.Corner(MLook.Rim() + 6, MLook.SlotSize())
             ind:ClearAllPoints()
             if ring then
-                -- On the ring, top left.
+                -- On the ring, opposite the buttons.
                 onCircle(ind, 128)
+            elseif c == "head" and not onMap then
+                -- In the head band: placed above, before the zone name took its room.
+                place(ind, B, mailAt or head, mailAt and A or B, sign * (mailAt and gap + 2 or pad), 0)
+            elseif c == "head" then
+                place(ind, "TOPLEFT", border, "TOPLEFT", inset, -(inset + HEAD()))
             else
                 -- Corner of the visible card, not of the square map.
                 ind:SetPoint(c, border or Minimap, c, c:find("LEFT") and inset or -inset, c:find("TOP") and -inset or inset)
             end
             ind:SetFrameLevel(Minimap:GetFrameLevel() + 5)
             MLook.Indicator(M, ind)
+            -- In the head band the symbol stands without its dark badge.
+            if M.badge and c == "head" and not ring and not onMap then M.badge:Hide() end
         end
         -- Zone text spans the button, so it truncates instead of running under the clock.
         if Skin.IsWidget(MinimapZoneText) and Skin.IsWidget(zone) then

@@ -59,7 +59,10 @@ end
 local function extent()
     local w, h = Minimap:GetWidth() or 0, Minimap:GetHeight() or 0
     local shape = Theme.minimapShape[cfg().shape] or Theme.minimapShape.square
-    return w / 2 - INSET, h / 2 - INSET, cfg().square and shape.round == true
+    -- On the wide ring the mark stands in the ring instead of on the map.
+    local L = ns.MinimapLook
+    local d = (L and L.RingPlate()) and L.Rim() / 2 or -INSET
+    return w / 2 + d, h / 2 + d, cfg().square and shape.round == true
 end
 
 -- The mark's offset from the centre for a facing.
@@ -96,6 +99,10 @@ end
 local function wanted()
     return mod().started and cfg().north ~= false and N.Rotating() and Minimap:IsVisible() and true or false
 end
+-- The mark at rest on top: the map does not turn, the player wants it anyway.
+local function resting()
+    return mod().started and cfg().north ~= false and cfg().northAlways == true and not N.Rotating() and true or false
+end
 
 -- Starts or stops the tick.
 function N.Watch()
@@ -109,7 +116,16 @@ function N.Watch()
             ns.Scheduler:Cancel(ticker)
             ticker = nil
         end
-        if mark then mark:Hide() end
+        if resting() and build() then
+            local hw, hh, round = extent()
+            local x, y = N.Offset(0, hw, hh, round)
+            mark:ClearAllPoints()
+            mark:SetPoint("CENTER", Minimap, "CENTER", x, y)
+            mark:Show()
+            lastFacing = nil
+        elseif mark then
+            mark:Hide()
+        end
     end
 end
 function N.Ticking() return ticker ~= nil end

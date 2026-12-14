@@ -1079,3 +1079,14 @@
 - `Theme.minimapShape.rounded` bleibt, weil die Abklingzeit-Symbole seine Maske nutzen.
 - Tests: Die Prüfungen der breiten Formen und des abgerundeten Quadrats sind entfernt oder auf die runde Karte umgestellt; neu ist die Prüfung, dass eine unbekannte Form als Quadrat gilt.
 - Noch nicht im Spiel geprüft.
+
+### Minimap: die fehlenden Punkte der Skizze (Auftrag des Eigentümers, 14.12.2026)
+- Breiter Ring („Rund: Glutring“): Zoom-Paar und BoroUI-Knopf sitzen als runde Nieten auf dem Ring (Zoom wie bei Blizzard erst unter der Maus), zwei kurze Striche im Westen und Osten, die Nordmarke steht im Ring. Die Vorlage schaltet „Nordmarke auch zeigen, wenn die Karte sich nicht dreht“ ein.
+- Knöpfe auf dem Ring: Seite (rechts, links), Winkel des ersten Knopfs und Abstand wählbar.
+- Feld am Ring: Platz unten oder oben (oben rücken die Knöpfe unter die Mitte), Breite 50 bis 90 %, zweite Zeile abschaltbar. Lichtkante am Ring: Gold, Klasse, Fein, Aus.
+- Je Knopf (Lupe, Kalender, Addon-Fach): Immer, Unter der Maus oder Nie; der BoroUI-Knopf: Immer oder Unter der Maus.
+- Rechtsklick auf die Karte wählbar (Addon-Tasche wie bisher, Verfolgung, Mikromenü, Kalender, Weltkarte, Nichts).
+- Uhr: Der Tooltip nennt unter Blizzards Zeilen den Tages- und den Wochen-Reset; ein Rechtsklick öffnet den Kalender (der Linksklick bleibt Blizzards).
+- Post: neue Wahl „Kopfleiste“ (vor Uhr und Knöpfen, ohne dunkles Feld); die Vorlagen „Quadrat: Platte“ und „Quadrat: Rahmenlos“ nutzen sie. Der Schleier bekommt eine feine Goldlinie am oberen Rand.
+- Nicht gebaut: das Glühen um die Post (das Symbol bleibt Blizzards).
+- Noch nicht im Spiel geprüft.

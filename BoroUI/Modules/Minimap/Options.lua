@@ -162,6 +162,14 @@ local function build()
     s.note("Runde Karte: „Auf der Karte“ wirkt wie „Am Ring“, weil ein Band am oberen Rand nicht in den Kreis passt.")
     s.row("Feld am Ring", UI.Choice(f, { { "plate", "Plakette" }, { "free", "Frei" } },
         function() return cfg().ringField or "plate" end, setter("ringField"), apply))
+    s.row("Feld: Platz", UI.Choice(f, { { "bottom", "Unten" }, { "top", "Oben" } },
+        function() return cfg().ringFieldPos or "bottom" end, setter("ringFieldPos"), apply))
+    s.row("Feld: Breite", UI.Stepper(f, function() return cfg().ringFieldWidth or 0.68 end, setter("ringFieldWidth"),
+        0.5, 0.9, 0.02, pct, apply))
+    s.check("Feld: zweite Zeile für Uhr und Infofelder", function() return cfg().ringRow2 ~= false end, setter("ringRow2"), apply)
+    s.row("Lichtkante am Ring", UI.Choice(f, { { "gold", "Gold" }, { "class", "Klasse" }, { "fine", "Fein" }, { "off", "Aus" } },
+        function() return cfg().ringLine or "gold" end, setter("ringLine"), apply))
+    s.check("Striche am Ring (West und Ost)", function() return cfg().ringTicks ~= false end, setter("ringTicks"), apply)
     s.check("Gespiegelt (Zone rechts, Uhr und Kalender links)", getter("headMirror"), setter("headMirror"), apply)
     s.row("Höhe", UI.Stepper(f, getter("headHeight"), setter("headHeight"), 18, 40, 1, px, apply))
     s.row("Band", UI.Choice(f, { { "band", "Dunkles Band" }, { "dark", "Dunkel" }, { "flat", "Ohne" } },
@@ -199,19 +207,48 @@ local function build()
     -- Knöpfe.
     s.area("buttons", "Knöpfe")
     s.section("Knöpfe in der Kopfleiste", "Welche von Blizzards Knöpfen die Leiste zeigt")
-    showCheck(s, "tracking", "Lupe (Verfolgung)")
-    showCheck(s, "calendar", "Kalender")
-    showCheck(s, "compartment", "Addon-Fach (Zahl)")
+    -- Always, only under the pointer, or never.
+    local WHEN = { { "always", "Immer" }, { "hover", "Unter der Maus" }, { "never", "Nie" } }
+    local function when(key, label)
+        s.row(label, UI.Choice(f, WHEN, function()
+            if cfg().show[key] == false then return "never" end
+            return type(cfg().buttonMode) == "table" and cfg().buttonMode[key] == "hover" and "hover" or "always"
+        end, function(v)
+            local o = cfg()
+            if type(o.buttonMode) ~= "table" then o.buttonMode = {} end
+            o.show[key] = v ~= "never"
+            o.buttonMode[key] = v == "hover" and "hover" or nil
+        end, apply))
+    end
+    when("tracking", "Lupe (Verfolgung)")
+    when("calendar", "Kalender")
+    when("compartment", "Addon-Fach (Zahl)")
+    s.row("BoroUI-Knopf", UI.Choice(f, { WHEN[1], WHEN[2] }, function()
+        return type(cfg().buttonMode) == "table" and cfg().buttonMode.boro == "hover" and "hover" or "always"
+    end, function(v)
+        local o = cfg()
+        if type(o.buttonMode) ~= "table" then o.buttonMode = {} end
+        o.buttonMode.boro = v == "hover" and "hover" or nil
+    end, apply))
     showCheck(s, "zoom", "Zoom-Knöpfe (+ / –)")
     showCheck(s, "diel", "Tag / Nacht (Sonne, Mond)")
     s.row("Hintergrund", UI.Choice(f, { { "plates", "Kästen" }, { "plain", "Nur unter der Maus" } },
         getter("headButtons"), setter("headButtons"), apply))
     s.row("Platz", UI.Choice(f, { { "head", "Kopfleiste" }, { "foot", "Fußleiste" } },
         function() return cfg().buttonsPos or "head" end, setter("buttonsPos"), apply))
-    s.check("Knöpfe nur zeigen, wenn die Maus auf der Karte ist", getter("buttonHover"), setter("buttonHover"), apply)
+    s.check("Alle Knöpfe nur zeigen, wenn die Maus auf der Karte ist", getter("buttonHover"), setter("buttonHover"), apply)
+    s.section("Knöpfe auf dem Ring", "Runde Karte mit Platz „Am Ring“: wo die Knöpfe auf dem Ring stehen")
+    s.row("Seite", UI.Choice(f, { { "right", "Rechts" }, { "left", "Links" } },
+        function() return cfg().ringSide or "right" end, setter("ringSide"), apply))
+    s.row("Erster Knopf", UI.Stepper(f, function() return cfg().ringStart or 52 end, setter("ringStart"), 10, 80, 2,
+        function(v) return ("%d\194\176"):format(v) end, apply))
+    s.row("Abstand", UI.Stepper(f, function() return cfg().ringGap or 4 end, setter("ringGap"), 0, 16, 1, px, apply))
+    s.note("Zoom und BoroUI-Knopf sitzen beim breiten Ring (Feld „Plakette“) ebenfalls auf dem Ring; der Zoom erscheint wie bei Blizzard erst unter der Maus.")
     s.row("Größe", UI.Stepper(f, getter("headItemScale"), setter("headItemScale"), 0.6, 1.6, 0.05, pct, apply))
     s.section("Post und Handwerk", "Das Symbol für neue Post und Handwerksaufträge")
-    s.row("Ecke", UI.Choice(f, CORNERS, getter("indicatorPos"), setter("indicatorPos"), apply))
+    s.row("Ecke", UI.Choice(f, { CORNERS[1], CORNERS[2], CORNERS[3], CORNERS[4], { "head", "Kopfleiste" } },
+        getter("indicatorPos"), setter("indicatorPos"), apply))
+    s.note("Am Ring sitzt das Symbol immer auf dem Ring, gegenüber den Knöpfen.")
     -- Expansion and event button.
     s.section("Erweiterung und Ereignis", "Blizzards Knöpfe für die Erweiterungsübersicht und laufende Ereignisse")
     showCheck(s, "landing", "Erweiterungsknopf zeigen")
@@ -289,6 +326,7 @@ local function build()
     s.row("Karte drehen", UI.Choice(f, { { "edit", "Wie im Edit Mode" }, { "on", "Drehen" }, { "off", "Norden oben" } },
         function() return cfg().rotate or "edit" end, setter("rotate"), north))
     s.check("Nordmarke am Rand", function() return cfg().north ~= false end, setter("north"), north)
+    s.check("Nordmarke auch zeigen, wenn die Karte sich nicht dreht", getter("northAlways"), setter("northAlways"), north)
     s.note("„Drehen“ und „Norden oben“ setzt BoroUI außerhalb des Kampfes und nach jedem Edit Mode wieder; „Wie im Edit Mode“ lässt Blizzards Einstellung gelten. Die Nordmarke wandert mit, solange die Karte sich dreht; in Instanzen nennt das Spiel keine Blickrichtung, dann fehlt sie.")
     -- Who pinged.
     s.section("Pings", "Wer auf die Karte gepingt hat")
@@ -300,6 +338,9 @@ local function build()
     s.section("Klicks auf die Karte", "Rechtsklick öffnet die Addon-Tasche; der Mittelklick öffnet das Mikromenü mit BoroUI oder ist frei wählbar")
     s.row("Mittelklick", UI.Choice(f, { { "micro", "Mikromenü" }, { "ping", "Ping" }, { "tracking", "Verfolgung" }, { "calendar", "Kalender" },
         { "map", "Weltkarte" }, { "none", "Nichts" } }, getter("middleClick"), setter("middleClick"), apply))
+    s.row("Rechtsklick", UI.Choice(f, { { "tray", "Addon-Tasche" }, { "tracking", "Verfolgung" }, { "micro", "Mikromenü" },
+        { "calendar", "Kalender" }, { "map", "Weltkarte" }, { "none", "Nichts" } },
+        function() return cfg().rightClick or "tray" end, setter("rightClick"), apply))
     s.section("Kampf und Instanzen", "Die Karte abdunkeln oder ausblenden; ausgeblendet nimmt sie auch keine Klicks an")
     local function situ() if mm.SituationAlpha then mm.SituationAlpha() end end
     local MODES = { { "none", "Normal" }, { "fade", "Abdunkeln" }, { "hide", "Ausblenden" } }

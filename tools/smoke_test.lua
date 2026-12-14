@@ -4855,7 +4855,7 @@ test("minimap: four ready looks, two per shape; ring width, studs, buttons in th
     local L, V = ns.MinimapLook, ns.MinimapVisibility
     local o = ns.Config:Get("minimap")
     local keys = { "shape", "headPos", "ringField", "surface", "rim", "buttonHover", "buttonsPos", "headButtons", "veil",
-        "coords", "accentLine", "headStyle", "zoneAlign", "square", "clockColor", "clockFont" }
+        "coords", "accentLine", "headStyle", "zoneAlign", "square", "clockColor", "clockFont", "northAlways", "indicatorPos" }
     local old, oldFields = {}, {}
     for _, k in ipairs(keys) do old[k] = o[k] end
     for k, v in pairs(o.fieldPos or {}) do oldFields[k] = v end
@@ -4891,11 +4891,83 @@ test("minimap: four ready looks, two per shape; ring width, studs, buttons in th
     L.ApplyPreset("bare")
     assert(L.OnMap() and o.surface == "none" and mm.veil and mm.veil.shown, "bare: head on the map, veil")
     assert(not L.ButtonsInFoot(), "no foot buttons on the map")
+    assert(mm.veil.line.shown ~= false and o.indicatorPos == "head", "a gold line on top, the mail symbol in the head")
     o.veil = false
     mm:Apply()
     assert(not mm.veil.shown, "veil off")
     for _, k in ipairs(keys) do o[k] = old[k] end
     o.fieldPos = oldFields
+    V.over = false
+    mm:Apply()
+end)
+
+test("minimap ring: side, start and gap of the buttons, field on top, light edge, ticks, north at rest, one button on hover, right click", function()
+    local mm = ns:GetModule("Minimap")
+    local L, V, N, X = ns.MinimapLook, ns.MinimapVisibility, ns.MinimapNorth, ns.MinimapExtras
+    local o = ns.Config:Get("minimap")
+    local keys = { "shape", "headPos", "ringField", "surface", "rim", "square", "ringSide", "ringStart", "ringGap", "ringFieldPos",
+        "ringFieldWidth", "ringRow2", "ringLine", "ringTicks", "northAlways", "buttonHover", "rightClick" }
+    local old = {}
+    for _, k in ipairs(keys) do old[k] = o[k] end
+    local oldMode = o.buttonMode
+    o.square, o.shape, o.headPos, o.ringField, o.surface, o.rim = true, "round", "ring", "plate", "card", 10
+    o.buttonHover = false
+    -- Angles: mirrored for the left side and for a field on top.
+    assert(L.RingAngle(52) == 52, "right side")
+    o.ringSide = "left"
+    assert(L.RingAngle(52) == 128, "left side: mirrored")
+    o.ringSide, o.ringFieldPos = "right", "top"
+    assert(L.RingAngle(52) == -52 and L.RingTop() and not L.Below(), "field on top: the buttons below the middle")
+    mm.AnchorHead()
+    if mm.head then assert(mm.head.points[1][1] == "BOTTOM" and mm.head.points[1][3] == "TOP", "the field hangs on the upper edge") end
+    o.ringFieldPos = "bottom"
+    local wide = L.RingStep()
+    o.ringGap = 12
+    assert(L.RingStep() > wide, "a wider gap is a larger angle")
+    o.ringGap = 4
+    -- Second row off: the field is one row high.
+    o.ringRow2 = false
+    assert(not L.RingRows() and L.HeadHeight() == L.ZoneRow(), "one row")
+    o.ringRow2 = true
+    -- Light edge and ticks.
+    mm:Apply()
+    assert(mm.art.tickL.shown and mm.art.tickR.shown, "ticks on the wide ring")
+    o.ringTicks, o.ringLine = false, "off"
+    mm:Apply()
+    assert(not mm.art.tickL.shown, "ticks off")
+    o.ringTicks, o.ringLine = true, "gold"
+    -- North mark at rest.
+    o.northAlways = true
+    N.Watch()
+    local mark = N.Mark()
+    assert(mark and mark:IsShown() and not N.Ticking(), "north shown without a tick while the map rests")
+    assert(mark.points[1][4] == 0 and mark.points[1][5] > 0, "straight up, on the ring")
+    o.northAlways = false
+    N.Watch()
+    assert(not mark:IsShown(), "off again")
+    -- One button only under the pointer.
+    o.buttonMode = { calendar = "hover" }
+    assert(L.ButtonMode("calendar") == "hover" and L.ButtonMode("tracking") == "always", "per button")
+    V.over = false
+    V.Apply()
+    assert(V.Watching(), "the pointer is watched for one button")
+    for b, s in pairs(L.slots) do
+        if s.button == b then assert((s.hidden == true) == (s.key == "calendar"), "only the calendar hides: " .. tostring(s.key)) end
+    end
+    V.over = true
+    V.Apply()
+    for b, s in pairs(L.slots) do
+        if s.button == b then assert(not s.hidden, "back under the pointer") end
+    end
+    o.buttonMode = oldMode
+    -- Right click: another action than the tray.
+    o.rightClick = "calendar"
+    local opened = 0
+    local oldCal = ToggleCalendar
+    ToggleCalendar = function() opened = opened + 1 end
+    assert(X.Middle("calendar") == true and opened == 1, "the chosen action runs")
+    ToggleCalendar = oldCal
+    for _, k in ipairs(keys) do o[k] = old[k] end
     V.over = false
     mm:Apply()
 end)

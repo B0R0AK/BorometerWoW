@@ -122,8 +122,8 @@ end
 
 -- Clicks: the map's OnMouseUp is replaced only when BoroUI needs a button (a hook still pinged).
 -- Minimap is not protected.
-local function middle()
-    local what = cfg().middleClick or "micro"
+local function middle(what)
+    what = what or cfg().middleClick or "micro"
     if what == "ping" then return false end
     if what == "micro" then
         X.MicroMenu(Minimap)
@@ -147,11 +147,14 @@ function X.HookClicks()
     if clicks or not Minimap then return end
     local Tray = ns.MinimapTray
     local tray = Tray and Tray.Ready and Tray:Ready()
-    if not tray and (cfg().middleClick or "micro") == "ping" then return end
+    if not tray and (cfg().middleClick or "micro") == "ping" and (cfg().rightClick or "tray") == "tray" then return end
     clicks = true
     local blizzard = Minimap:GetScript("OnMouseUp")
     Minimap:SetScript("OnMouseUp", function(self, button, ...)
-        if button == "RightButton" and Tray and Tray.Ready and Tray:Ready() then
+        local right = cfg().rightClick or "tray"
+        if button == "RightButton" and right ~= "tray" then
+            middle(right)
+        elseif button == "RightButton" and Tray and Tray.Ready and Tray:Ready() then
             Tray:Toggle()
         elseif button == "MiddleButton" and middle() then
             return

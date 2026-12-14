@@ -63,7 +63,7 @@ function Look.RingPlate() return Look.Ring() and cfg().ringField ~= "free" end
 -- Ring look: a second row in the field for clock and info fields.
 Look.ROW2 = 20
 function Look.RingRows()
-    if not Look.Ring() then return false end
+    if not Look.Ring() or cfg().ringRow2 == false then return false end
     if cfg().show.clock ~= false then return true end
     local F = ns.MinimapFields
     for _, key in ipairs(F and F.KEYS or {}) do
@@ -76,7 +76,38 @@ function Look.ButtonsInFoot()
     local o = cfg()
     return o.buttonsPos == "foot" and o.head ~= false and not Look.Ring() and not Look.OnMap()
 end
-function Look.Below() return cfg().headPos == "bottom" or cfg().headPos == "ring" or Look.Ring() end
+function Look.Below()
+    if Look.Ring() then return not Look.RingTop() end
+    return cfg().headPos == "bottom" or cfg().headPos == "ring"
+end
+-- Ring look: the field stands on the circle's upper edge instead of the lower one.
+function Look.RingTop() return cfg().ringFieldPos == "top" end
+-- Ring look: an angle (degrees, 0 = right, 90 = top) for the chosen side; the buttons keep clear of the field.
+function Look.RingAngle(a)
+    if Look.RingTop() then a = -a end
+    if cfg().ringSide == "left" then a = 180 - a end
+    return a
+end
+-- Ring look: the angle one button takes on the ring.
+function Look.RingStep()
+    local r = (Minimap:GetWidth() or 200) / 2 + Look.Rim() / 2
+    return math.deg((Look.SlotSize() + (cfg().ringGap or 4)) / math.max(40, r))
+end
+-- Puts a frame's centre on the middle of the ring.
+function Look.OnRing(f, angle)
+    if not Skin.IsWidget(f) then return end
+    local r = (Minimap:GetWidth() or 200) / 2 + Look.Rim() / 2
+    local k = (Minimap:GetEffectiveScale() or 1) / math.max(0.01, f:GetEffectiveScale() or 1)
+    angle = math.rad(Look.RingAngle(angle))
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * r * k, math.sin(angle) * r * k)
+end
+-- always | hover (only while the pointer is on the card) for a boxed button.
+function Look.ButtonMode(key)
+    local o = cfg()
+    if o.buttonHover == true then return "hover" end
+    return type(o.buttonMode) == "table" and o.buttonMode[key] == "hover" and "hover" or "always"
+end
 function Look.OverWorld()
     local s = Look.Surface()
     return s == "glass" or s == "none" or Look.OnMap()
@@ -325,15 +356,18 @@ Look.PRESETS = {
 }
 local PRESET = {
     ring = { shape = "round", headPos = "ring", ringField = "plate", surface = "card", rim = 10, buttonHover = false,
+        northAlways = true,
         buttonsPos = "head", headButtons = "plates", veil = false, coords = false,
         fields = { coords = "head", fps = "off", latency = "off" } },
     plain = { shape = "round", headPos = "ring", ringField = "free", surface = "card", rim = 3, buttonHover = true,
         buttonsPos = "head", headButtons = "plates", veil = false, coords = false, accentLine = "zone",
         fields = { coords = "off", fps = "off", latency = "off" } },
     plate = { shape = "square", headPos = "top", surface = "card", rim = 4, headStyle = "band", buttonHover = false,
+        indicatorPos = "head",
         buttonsPos = "foot", headButtons = "plates", veil = false, coords = false, zoneAlign = "side",
         fields = { coords = "foot", fps = "foot", latency = "foot" } },
     bare = { shape = "square", headPos = "over", surface = "none", rim = 1, buttonHover = false,
+        indicatorPos = "head",
         buttonsPos = "head", headButtons = "plain", veil = true, coords = true, zoneAlign = "side",
         fields = { coords = "off", fps = "off", latency = "off" } },
 }
@@ -373,6 +407,13 @@ function Look.Veil(M)
         v.bottom:SetPoint("BOTTOMLEFT", v, "BOTTOMLEFT", 0, 0)
         v.bottom:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", 0, 0)
         v.bottom:SetGradient("VERTICAL", dark, clear)
+        -- A fine gold line on the upper edge.
+        v.line = v:CreateTexture(nil, "OVERLAY")
+        v.line:SetTexture(Theme.bar)
+        v.line:SetHeight(1)
+        v.line:SetPoint("TOPLEFT", v, "TOPLEFT", 0, 0)
+        v.line:SetPoint("TOPRIGHT", v, "TOPRIGHT", 0, 0)
+        v.line:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.65)
         M.veil = v
     end
     M.veil:SetShown(on)

@@ -19,6 +19,9 @@ local function place()
     button:ClearAllPoints()
     if type(pos) == "table" and pos.x and pos.y then
         button:SetPoint("CENTER", Minimap, "CENTER", pos.x, pos.y)
+    elseif ns.MinimapLook and ns.MinimapLook.RingPlate() then
+        -- On the wide ring, low on the side opposite the buttons.
+        ns.MinimapLook.OnRing(button, 204)
     else
         -- Left edge, middle: inside the circle of the round map too.
         button:SetPoint("LEFT", Minimap, "LEFT", 6, 0)
@@ -95,8 +98,12 @@ end
 
 -- After a change of the box size (headItemScale).
 function Button:Resize()
-    if button and button:GetParent() == Minimap then button:SetSize(size(), size()) end
+    if button and button:GetParent() == Minimap then
+        button:SetSize(size(), size())
+        place()
+    end
 end
+function Button:Frame() return button end
 
 function Button:Reset()
     cfg().buttonPos = nil
