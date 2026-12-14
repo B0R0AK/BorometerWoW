@@ -21,7 +21,6 @@ ns.Config:Register("minimap", {
     trayColumns = 5, traySize = 30,
     takeover = true, mapSize = 220, mapScale = 1,   -- Borometer's own minimap frame (Takeover.lua)
     shape = "square",  -- square | round
-    shapeMode = "mask",  -- only mask
     show = { zone = true, clock = true, calendar = true, tracking = true, compartment = true, zoom = true,
         diel = true, landing = true, event = true },
     ringField = "plate",    -- ring look: plate (on the circle's edge) | free (text under the circle)
@@ -82,14 +81,9 @@ local function shape()
     return Theme.minimapShape[ns.Config:Get("minimap").shape] or Theme.minimapShape.square
 end
 
--- Always the mask: the game leaves an empty stripe on a non-square minimap.
-local function sizeMode()
-    return false
-end
-
 local function mask()
     if ns.Config:Get("minimap").square then
-        Minimap:SetMaskTexture(sizeMode() and Theme.bar or shape().mask)
+        Minimap:SetMaskTexture(shape().mask)
         -- Blob rings are made for the round map and not cut by the mask: off.
         for _, method in ipairs({ "SetQuestBlobRingScalar", "SetTaskBlobRingScalar", "SetArchBlobRingScalar" }) do
             if type(Minimap[method]) == "function" then Minimap[method](Minimap, 0) end
@@ -211,7 +205,6 @@ local function place(frame, ...)
     frame:SetPoint(...)
 end
 
--- Crop for wide shapes: rim, head band and click area follow the visible band.
 local baseSize  -- the square size Blizzard gave the minimap
 
 -- Day/night sun (Forever): into the top right corner of the rim.
@@ -318,24 +311,7 @@ local function fitClamp()
 end
 M.FitClamp = fitClamp
 
--- Quest arrows at the edge: SetMinimapInsetInfo pulls them into the visible band on wide
--- shapes. Blizzard sets its own range for the landing page; hooks put ours back.
-local ARROW_MARGIN = 0.06  -- the arrow's own size, as share of the radius
-local insetBusy = false
-local function arrowInset()
-    if not (C_Minimap and C_Minimap.SetMinimapInsetInfo) or insetBusy then return end
-    insetBusy = true
-    local keep = shape().keep
-    if ns.Config:Get("minimap").square and keep < 1 then
-        C_Minimap.SetMinimapInsetInfo(0, 2 * math.pi, keep - ARROW_MARGIN)
-    elseif C_Minimap.ClearMinimapInsetInfo then
-        C_Minimap.ClearMinimapInsetInfo()
-    end
-    insetBusy = false
-end
-M.ArrowInset = arrowInset
-
--- Addon pins outside the visible band: Pins.lua.
+-- Addon pins outside the circle: Pins.lua.
 local Pins = ns.MinimapPins
 M.FilterPins = Pins.Filter
 function M:ReportPins() Pins.Report() end
@@ -350,21 +326,12 @@ local function applyShape()
             baseSize = Minimap:GetWidth()
         end
         baseSize = baseSize or Minimap:GetWidth()
-        local keep = shape().keep
-        local crop = 0
-        if sizeMode() and baseSize then
-            -- Test method: a lower minimap.
-            Minimap:SetSize(baseSize, baseSize * keep)
-        else
-            if baseSize then Minimap:SetSize(baseSize, baseSize) end
-            crop = (Minimap:GetHeight() or 0) * (1 - keep) / 2
-        end
+        if baseSize then Minimap:SetSize(baseSize, baseSize) end
         border:ClearAllPoints()
         -- The rim keeps its width when the map is scaled.
         local e = MLook.Rim() / math.max(0.1, Minimap:GetScale() or 1)
-        border:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -e, e - crop)
-        border:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", e, -e + crop)
-        Minimap:SetHitRectInsets(0, 0, crop, crop)
+        border:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -e, e)
+        border:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", e, -e)
         M.AnchorHead()
         mask()
         placeDiel()
@@ -374,7 +341,6 @@ local function applyShape()
         X.IconScale()
         X.Hybrid()
         X.PlaceButtons()
-        arrowInset()
         Pins.Apply()
         fitClamp()
         if C_Timer then C_Timer.After(0, function() ns.Combat:Defer(fitClamp) end) end
@@ -894,10 +860,6 @@ function M:OnEnable()
     if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
         EventRegistry:RegisterCallback("EditMode.Enter", function() ns.Combat:Defer(fitClamp) end, M)
     end
-    if C_Minimap and C_Minimap.SetMinimapInsetInfo then
-        hooksecurefunc(C_Minimap, "SetMinimapInsetInfo", arrowInset)
-        if C_Minimap.ClearMinimapInsetInfo then hooksecurefunc(C_Minimap, "ClearMinimapInsetInfo", arrowInset) end
-    end
     if type(MinimapCluster.UpdateClampOffsets) == "function" then
         hooksecurefunc(MinimapCluster, "UpdateClampOffsets", clampInsets)
     end
@@ -931,8 +893,7 @@ function M:Report()
         return ("%.0f,%.0f %.0fx%.0f s%.2f"):format(f:GetLeft(), f:GetBottom(), f:GetWidth(), f:GetHeight(),
             f:GetEffectiveScale())
     end
-    P(L("Minimap: Form %s, Methode %s, quadratisch %s, Basis %s"):format(tostring(o.shape),
-        tostring(o.shapeMode), tostring(o.square), tostring(baseSize)))
+    P(L("Minimap: Form %s, quadratisch %s, Basis %s"):format(tostring(o.shape), tostring(o.square), tostring(baseSize)))
     P("  Minimap " .. rect(Minimap) .. ", Rand " .. rect(border) .. ", Kopf " .. rect(head))
     local box = MinimapCluster and MinimapCluster.MinimapContainer
     P("  Behälter " .. rect(box) .. ", Cluster " .. rect(MinimapCluster) .. ", Auswahl "

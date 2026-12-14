@@ -1072,3 +1072,10 @@
 - Nicht gebaut: Zoom und Addon-Tasche auf dem Ring (Zoom bleibt Blizzards Paar in der Karte), Nordmarke und Striche am Ring, Wahl von Seite, Startwinkel und Abstand der Knöpfe, Plakette oben, Rechtsklick für das Aufspüren-Menü (der Rechtsklick öffnet schon die Addon-Tasche), Tooltip der Uhr mit Resets, Post im Kopf der Platte.
 - Noch nicht im Spiel geprüft.
 - Minimap, nach Bild des Eigentümers (14.12.2026): Bei runder Karte lag mit Platz „Auf der Karte“ das Band quer über dem Kreis, Name, Koordinaten und Uhr ragten heraus, die Knöpfe standen neben dem Kreis. Die Wahl wirkt bei runder Karte jetzt wie „Am Ring“. Noch nicht im Spiel geprüft.
+
+### Minimap: Code der entfernten Formen aufgeräumt (Auftrag des Eigentümers, 14.12.2026)
+- Entfernt: Zuschnitt der Karte auf einen Streifen, die verkleinerte Klickfläche, der Einzug der Questpfeile (`SetMinimapInsetInfo` samt Hooks), die Testmethode „Größe“ (`shapeMode`), der Streifenanteil `keep` in `Theme.minimapShape`, die vier Masken `mask43/169/21/219.tga` und ihr Abschnitt in `tools/gen-media.py`.
+- Der Pin-Filter prüft nur noch den Kreis der runden Karte; beim Quadrat läuft er wie bisher gar nicht.
+- `Theme.minimapShape.rounded` bleibt, weil die Abklingzeit-Symbole seine Maske nutzen.
+- Tests: Die Prüfungen der breiten Formen und des abgerundeten Quadrats sind entfernt oder auf die runde Karte umgestellt; neu ist die Prüfung, dass eine unbekannte Form als Quadrat gilt.
+- Noch nicht im Spiel geprüft.

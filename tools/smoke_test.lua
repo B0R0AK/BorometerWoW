@@ -5372,35 +5372,26 @@ test("bag bar: slots as marks, frame art gone; can be hidden and stays hidden", 
     assert(bar.shown)
 end)
 
-test("minimap options: wide shape crops via mask and hit rect, switches hide and restore", function()
+test("minimap options: the shape's mask stays after Blizzard's update, switches hide and restore", function()
     function Minimap:GetHeight() return 200 end
-    local insets
-    function Minimap:SetHitRectInsets(l, r, t, b) insets = { l, r, t, b } end
     SlashCmdList.BOROMETER("minimap")
     SlashCmdList.BOROMETER("minimap debug")
-    local inset
-    C_Minimap = C_Minimap or {}
-    C_Minimap.SetMinimapInsetInfo = function(a, b, c) inset = { a, b, c } end
-    C_Minimap.ClearMinimapInsetInfo = function() inset = "clear" end
     local o = ns.Config:Get("minimap")
-    o.shape = "169"
+    o.shape = "round"
     ns:GetModule("Minimap"):Apply()
-    assert(Minimap.mask == ns.Theme.minimapShape["169"].mask, "16:9 mask")
-    assert(math.abs(insets[3] - 200 * (1 - 0.5625) / 2) < 1e-6, "clicks in the cropped stripe do not ping")
-    assert(type(inset) == "table" and inset[1] == 0 and inset[2] > 6.28 and inset[3] < 0.5625, "quest arrows inside the band")
+    assert(Minimap.mask == ns.Theme.minimapShape.round.mask, "round mask")
     MinimapCluster:UpdateMinimapConfig()
-    assert(Minimap.mask == ns.Theme.minimapShape["169"].mask, "mask kept after Blizzard's update")
-    o.shapeMode = "size"
+    assert(Minimap.mask == ns.Theme.minimapShape.round.mask, "mask kept after Blizzard's update")
+    -- A shape that is gone (an old profile, 16:9) is the square.
+    o.shape = "169"
     local size
     function Minimap:GetWidth() return 200 end
     function Minimap:SetSize(w, h) size = { w, h } end
     ns:GetModule("Minimap"):Apply()
-    assert(size and size[2] == 200 and Minimap.mask == ns.Theme.minimapShape["169"].mask, "old size setting: mask")
-    o.shapeMode = "mask"
+    assert(size and size[2] == 200 and Minimap.mask == ns.Theme.bar, "an unknown shape is the square, the map stays square")
     o.shape = "square"
     ns:GetModule("Minimap"):Apply()
-    assert(Minimap.mask == ns.Theme.bar and insets[3] == 0 and size[2] == 200, "back to a square")
-    assert(inset == "clear", "square: Blizzard's arrows")
+    assert(Minimap.mask == ns.Theme.bar and size[2] == 200, "square")
     local sel = CreateFrame("Frame")
     MinimapCluster.Selection = sel
     local insets
@@ -5413,7 +5404,6 @@ test("minimap options: wide shape crops via mask and hit rect, switches hide and
     function sel:GetRight() return 280 end
     function sel:GetTop() return 360 end
     function sel:GetBottom() return 200 end
-    o.shape = "169"
     ns:GetModule("Minimap"):Apply()
     local mm = ns:GetModule("Minimap")
     if ns.MinimapTakeover:Active() then
@@ -5818,7 +5808,7 @@ test("unit frames: health text setting, NPC accent, gradient, plate, texts hidde
     SlashCmdList.BOROMETER("frames")
 end)
 
-test("minimap: addon pins outside the wide band are hidden, inside shown again", function()
+test("minimap: addon pins outside the round map's circle are hidden, inside shown again", function()
     local o = ns.Config:Get("minimap")
     local oldShape, oldGC = o.shape, Minimap.GetChildren
     function Minimap:GetHeight() return 200 end
@@ -5829,28 +5819,28 @@ test("minimap: addon pins outside the wide band are hidden, inside shown again",
     function pin:GetWidth() return 16 end
     function pin:GetHeight() return 16 end
     function pin:IsShown() return true end
-    local y = 190
+    local y = 195
     function pin:GetCenter() return 100, y end
     local big = CreateFrame("Frame")
     function big:GetWidth() return 300 end
     function big:GetHeight() return 300 end
     function big:GetCenter() return 100, 190 end
     function Minimap:GetChildren() return pin, big end
-    o.shape = "169"
+    o.shape = "round"
     local mm = ns:GetModule("Minimap")
     mm:Apply()
     mm.FilterPins()
-    assert(pin.alpha == 0, "pin in the cropped stripe hidden")
+    assert(pin.alpha == 0, "pin outside the circle hidden")
     assert(big.alpha ~= 0, "large frames untouched")
     y = 120
     mm.FilterPins()
-    assert(pin.alpha == 1, "pin inside the band shown again")
+    assert(pin.alpha == 1, "pin inside the circle shown again")
     -- a pin inside a large foreign container, its owner setting alpha again
     local inner = CreateFrame("Frame")
     function inner:GetWidth() return 20 end
     function inner:GetHeight() return 20 end
     function inner:IsShown() return true end
-    function inner:GetCenter() return 100, 10 end
+    function inner:GetCenter() return 100, 4 end
     function big:GetChildren() return inner end
     local tex = CreateFrame("Frame")
     tex.alpha = 0.8
@@ -10797,15 +10787,9 @@ test("holder: small HUD parts follow their holder without a hook or script; loot
     assert(known.petbar.protected and known.possessbar.protected, "pet and possess bar wait for the end of combat")
 end)
 
-test("minimap redesign: 2:1 and 21:9 shapes, accent line, zone name fits, map scale", function()
+test("minimap redesign: accent line, zone name fits, map scale", function()
     local o = ns.Config:Get("minimap")
     local mm = ns:GetModule("Minimap")
-    o.shape = "219"
-    mm:Apply()
-    assert(Minimap.mask == ns.Theme.minimapShape["219"].mask, "21:9 mask")
-    o.shape = "21"
-    mm:Apply()
-    assert(Minimap.mask == ns.Theme.minimapShape["21"].mask, "2:1 mask")
     o.shape = "square"
     o.accentLine = "gold"
     mm:Apply()
@@ -10828,13 +10812,13 @@ test("minimap redesign: 2:1 and 21:9 shapes, accent line, zone name fits, map sc
     mm:Apply()
 end)
 
-test("minimap card: every shape keeps mask, rim and edge; surfaces, corners, migration", function()
+test("minimap card: mask, rim and edge of the square; surfaces, corners, migration", function()
     local o = ns.Config:Get("minimap")
     local mm = ns:GetModule("Minimap")
     local ML = ns.MinimapLook
-    -- Every shape: its mask, the rim around the visible band, the map's edge on the rim, the card's
+    -- The square: its mask, the rim around the map, the map's edge on the rim, the card's
     -- box over rim and head band, the head band inset by the rim.
-    for _, key in ipairs({ "square", "43", "169", "21", "219" }) do
+    for _, key in ipairs({ "square" }) do
         o.shape = key
         mm:Apply()
         assert(Minimap.mask == ns.Theme.minimapShape[key].mask, key .. ": mask")
@@ -14309,7 +14293,7 @@ test("minimap review 2: the module stands back for another minimap addon, gate a
     mm.started, mm.yielded = true, nil
 end)
 
-test("minimap review 4 and 6: protected pins, filter only for cropped shapes and a visible map", function()
+test("minimap review 4 and 6: protected pins, filter only for the round map and a visible map", function()
     local o, mm, Pins = ns.Config:Get("minimap"), ns:GetModule("Minimap"), ns.MinimapPins
     local oldShape, oldGC, oldVis = o.shape, Minimap.GetChildren, Minimap.IsVisible
     function Minimap:GetHeight() return 200 end
@@ -14330,9 +14314,9 @@ test("minimap review 4 and 6: protected pins, filter only for cropped shapes and
     o.shape = "square"
     mm:Apply()
     assert(not Pins.Polling(), "square map: no poll")
-    o.shape = "169"
+    o.shape = "round"
     mm:Apply()
-    assert(Pins.Polling(), "cropped shape: the poll runs")
+    assert(Pins.Polling(), "round map: the poll runs")
     -- In combat a protected pin is not touched at all; the free one is hidden as before.
     S.inCombat = true
     Pins.Filter()
@@ -14439,9 +14423,9 @@ test("minimap review 7 to 10: icon size after Edit Mode, hybrid mask, clock, one
     assert(HybridMinimap.CircleMask.texture == ns.Theme.minimapShape[o.shape].mask, "hybrid map masked like the map")
     assert(next(HybridMinimap.MapCanvas) == nil, "nothing written into Blizzard's canvas")
     local shape0 = o.shape
-    o.shape = "43"
+    o.shape = "round"
     mm:Apply()
-    assert(HybridMinimap.CircleMask.texture == ns.Theme.minimapShape["43"].mask, "mask follows the shape")
+    assert(HybridMinimap.CircleMask.texture == ns.Theme.minimapShape.round.mask, "mask follows the shape")
     o.shape = shape0
     mm:Apply()
     HybridMinimap = oldH
@@ -15275,13 +15259,6 @@ test("minimap paket 3, 3: turning map by choice, north mark on the visible edge,
     N.Update()
     x, y = at()
     assert(math.abs(x - 91) < 0.01 and math.abs(y - 91) < 0.01, "square: along the edge into the corner")
-    -- A cropped shape: the visible band's edge.
-    o.shape = "169"
-    facing = 0.001
-    N.Update()
-    x, y = at()
-    assert(math.abs(y - (200 * 0.5625 / 2 - 9)) < 0.5, "16:9: on the band's edge")
-    o.shape = "square"
     -- No facing (instances) or a secret one: the mark hides, nothing raises.
     facing = nil
     N.Update()
@@ -15327,7 +15304,7 @@ test("minimap paket 3, 3: turning map by choice, north mark on the visible edge,
     assert(hitOn("minimap", "Rotate map") and hitOn("minimap", "North mark on the edge"), "settings found")
 end)
 
-test("minimap paket 3, 4: round map and rounded square, masks, edge, round card with bands, corners, pins", function()
+test("minimap paket 3, 4: round map, masks, edge, round card with bands, corners, pins", function()
     local o, mm, ML, A = ns.Config:Get("minimap"), ns:GetModule("Minimap"), ns.MinimapLook, ns.MinimapShapeArt
     -- The masks from tools/gen-masks.py: 256x256, 32 bit, filled inside, clear outside.
     local function alphaAt(file, x, y)
@@ -15388,15 +15365,6 @@ test("minimap paket 3, 4: round map and rounded square, masks, edge, round card 
     assert(ns.MinimapPins.Polling(), "the filter runs for the round map")
     ns.MinimapPins.Filter()
     assert(inCorner.alpha == 0 and onTop.alpha ~= 0, "outside the circle hidden, inside kept")
-    -- Rounded square: its own edge, the rectangular card, SQUARE for button libraries, no gap.
-    o.shape = "rounded"
-    mm:Apply()
-    assert(Minimap.mask == ns.Theme.minimapShape.rounded.mask and GetMinimapShape() == "SQUARE", "rounded mask, SQUARE")
-    assert(mm.art.edgeRing.texture == ns.Theme.minimapShape.rounded.ring and mm.mapEdge.fill.shown == false, "rounded edge")
-    assert(mm.cardPlate and mm.art.discFill.shown == false and mm.art.headCard.fill.shown == false, "rectangular card")
-    assert(mm.head.points[1][5] == -2 and ML.Corner(7, 30) == 7, "no gap, corners as before")
-    ns.MinimapPins.Filter()
-    assert(inCorner.alpha ~= 0, "rounded square: no circle filter")
     -- Back to the square: as before.
     o.shape = "square"
     mm:Apply()
@@ -25636,14 +25604,14 @@ test("perf: every scheduler task is also counted under the place that registered
     if not ok then error(err, 0) end
 end)
 
-test("minimap pins: a hidden frame BoroUI did not hide is not looked at; a shown one outside the band still goes", function()
+test("minimap pins: a hidden frame BoroUI did not hide is not looked at; a shown one outside the circle still goes", function()
     local Pins = ns.MinimapPins
     local o = ns.Config:Get("minimap")
     local keep = { o.square, o.shape }
     local oldKids = Minimap.GetChildren
     local ok, err = pcall(function()
-        o.square, o.shape = true, "169"
-        assert(Pins.Wide(), "a cropped shape")
+        o.square, o.shape = true, "round"
+        assert(Pins.Wide(), "the round map")
         local asked = 0
         local function pin(shown, y)
             local p = S.newWidget()
@@ -25760,7 +25728,7 @@ test("minimap pins: the map's children are read into a list only when their numb
     local keep = { o.square, o.shape }
     local oldKids = Minimap.GetChildren
     local ok, err = pcall(function()
-        o.square, o.shape = true, "169"
+        o.square, o.shape = true, "round"
         local function pin(y)
             local p = S.newWidget()
             p:SetSize(12, 12)

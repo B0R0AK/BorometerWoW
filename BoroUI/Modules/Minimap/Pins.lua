@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Addon pins on a wide or round minimap: a light poll hides pins outside the visible band
+-- Addon pins on the round minimap: a light poll hides pins outside the circle
 -- (alpha 0) and gives them back inside. Only frames this hid are touched.
 -- Protected frames: never Hide/Show, only alpha, nothing in combat.
 local Pins = {}
@@ -18,12 +18,8 @@ local OWN = { "^Minimap", "^Borometer", "^LibDBIcon", "^GameTime", "^TimeManager
     "^ExpansionLandingPage", "^AddonCompartment" }
 
 local function cfg() return ns.Config:Get("minimap") end
-local function keepShare()
-    return (Theme.minimapShape[cfg().shape] or Theme.minimapShape.square).keep
-end
--- Cropped: a wide band or the round map.
-local function round() return (Theme.minimapShape[cfg().shape] or {}).round == true end
-local function wide() return cfg().square and (keepShare() < 1 or round()) end
+-- Cropped: the round map cuts the square map's corners.
+local function wide() return cfg().square and (Theme.minimapShape[cfg().shape] or {}).round == true end
 Pins.Wide = wide
 
 local function locked(f)  -- a protected frame while the game locks them
@@ -351,35 +347,34 @@ local function forgetMeasures()
 end
 Pins._Forget = forgetMeasures  -- tests
 
-local function outside(pin, mx, my, ms, band, isRound)
+-- Is the pin outside the circle of radius `band`?
+local function outside(pin, mx, my, ms, band)
     if not pin:IsShown() and not pinOff[pin] then return false end
     -- Pins anchored CENTER on the minimap: the offset says where they are.
     local okP, p, rel, rp, ox, oy = pcall(pin.GetPoint, pin, 1)
     if okP and p == "CENTER" and rel == Minimap and rp == "CENTER" and type(oy) == "number" then
         -- The offset counts in the pin's own scale.
         local k, half = measure(pin)
-        if isRound then return math.sqrt((ox or 0) ^ 2 + oy ^ 2) * k + half > band end
-        return math.abs(oy * k) + half > band
+        return math.sqrt((ox or 0) ^ 2 + oy ^ 2) * k + half > band
     end
     -- A hidden pin without a screen position stays out.
     if not my then return pinOff[pin] and true or false end
     local cx, cy = pin:GetCenter()
     if not cy then return pinOff[pin] and true or false end
     local k = pin:GetEffectiveScale() / ms
-    if isRound and cx and mx then return math.sqrt((cx * k - mx) ^ 2 + (cy * k - my) ^ 2) + halfHeight(pin) > band end
-    return math.abs(cy * k - my) + halfHeight(pin) > band
+    if not (cx and mx) then return pinOff[pin] and true or false end
+    return math.sqrt((cx * k - mx) ^ 2 + (cy * k - my) ^ 2) + halfHeight(pin) > band
 end
 
 local pinErrors, lastPinError = 0, nil
 
--- Zygor's waypoint arrow: pulled towards the centre into the visible band, not hidden.
+-- Zygor's waypoint arrow: pulled towards the centre into the circle, not hidden.
 local zgvBusy, zgvHooked = false, setmetatable({}, { __mode = "k" })
 local function clampZygorMarker(self, point, rel, relPoint, x, y)
     if zgvBusy or point ~= "CENTER" or rel ~= Minimap or type(x) ~= "number" or type(y) ~= "number" then return end
     if not wide() or locked(self) then return end
-    local band = (Minimap:GetHeight() or 0) * keepShare() / 2 - 8
-    -- Round: pulled in to the circle.
-    local ys = round() and math.sqrt(x * x + y * y) * pinScale(self) or math.abs(y * pinScale(self))
+    local band = (Minimap:GetHeight() or 0) / 2 - 8
+    local ys = math.sqrt(x * x + y * y) * pinScale(self)
     if band <= 0 or ys <= band then return end
     local k = band / ys
     zgvBusy = true
@@ -395,7 +390,7 @@ local function hookZygor(m)
     if ok then clampZygorMarker(m, p, rel, rp, x, y) end
 end
 
-local function checkPin(pin, isWide, mx, my, ms, band, isRound)
+local function checkPin(pin, isWide, mx, my, ms, band)
     -- A protected pin in combat is left alone.
     if locked(pin) then return end
     if isZygorMarker(pin) then
@@ -403,7 +398,7 @@ local function checkPin(pin, isWide, mx, my, ms, band, isRound)
         if pinHidden[pin] then showPin(pin) end
         return
     end
-    local out = isWide and outside(pin, mx, my, ms, band, isRound) or false
+    local out = isWide and outside(pin, mx, my, ms, band) or false
     if out then
         -- A pin BoroUI hid with Hide() and that is still hidden needs nothing more; one that only went
         -- to alpha 0 is looked at every tick (regions the owner added since go out too).
@@ -436,11 +431,10 @@ local lastScale
 function Pins.Filter()
     if not Minimap:IsVisible() then return end
     pcall(hookZygorMarkers)
-    local keep = keepShare()
-    local isWide, isRound = wide(), round()
+    local isWide = wide()
     local mx, my = Minimap:GetCenter()
     local ms = Minimap:GetEffectiveScale()
-    local band = (Minimap:GetHeight() or 0) * keep / 2
+    local band = (Minimap:GetHeight() or 0) / 2
     local clock = type(debugprofilestop) == "function" and debugprofilestop
     local t0 = clock and clock()
     wipe(scratch)
@@ -452,7 +446,7 @@ function Pins.Filter()
     local t1, n = clock and clock(), 0
     for pin in pairs(set) do
         n = n + 1
-        local ok, err = pcall(checkPin, pin, isWide, mx, my, ms, band, isRound)
+        local ok, err = pcall(checkPin, pin, isWide, mx, my, ms, band)
         if not ok then
             pinErrors = pinErrors + 1
             lastPinError = err
@@ -492,7 +486,7 @@ end
 Pins.TICK = 0.5
 Pins.SLOW_MS = 0.5
 
--- The poll runs only for a cropped shape.
+-- The poll runs only for the round map.
 function Pins.Apply()
     local isWide = wide()
     if isWide and not pinPoll then
@@ -510,7 +504,7 @@ function Pins.Report()
     local P = ns.Debug.Print
     local _, my = Minimap:GetCenter()
     local ms = Minimap:GetEffectiveScale()
-    local band = (Minimap:GetHeight() or 0) * keepShare() / 2
+    local band = (Minimap:GetHeight() or 0) / 2
     local hbd = LibStub and LibStub("HereBeDragons-Pins-2.0", true)
     P(L("Minimap-Pins: Band %.0f, HereBeDragons %s, Filter %s"):format(band, hbd and "ja" or "nein",
         pinPoll and "an" or "aus"))

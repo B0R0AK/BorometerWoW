@@ -20,7 +20,7 @@ local function place()
     if type(pos) == "table" and pos.x and pos.y then
         button:SetPoint("CENTER", Minimap, "CENTER", pos.x, pos.y)
     else
-        -- Left edge, middle: never cut by a wide shape.
+        -- Left edge, middle: inside the circle of the round map too.
         button:SetPoint("LEFT", Minimap, "LEFT", 6, 0)
     end
 end

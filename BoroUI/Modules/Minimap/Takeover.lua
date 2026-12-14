@@ -18,8 +18,6 @@ function T:Layout(head, foot)
     if not holder then return end
     local o = cfg()
     local size = math.max(120, math.min(480, o.mapSize or 220))
-    local keep = (ns.Theme.minimapShape[o.shape] or ns.Theme.minimapShape.square).keep
-    if not o.square then keep = 1 end
     head, foot = head or 0, foot or 0
     -- The map keeps scale 1 (an old profile's scale is undone).
     local k = 1
@@ -36,7 +34,7 @@ function T:Layout(head, foot)
     end
     -- Card: map, rim and head band.
     local rim = ns.MinimapLook and ns.MinimapLook.Rim() or 3
-    holder:SetSize(size + 2 * rim, size * keep + 2 * rim + head + foot)
+    holder:SetSize(size + 2 * rim, size + 2 * rim + head + foot)
     Minimap:ClearAllPoints()
     -- Head band above or below, the foot bar on the other side.
     local below = ns.MinimapLook.Below()
@@ -44,9 +42,7 @@ function T:Layout(head, foot)
     if below then top, bottom = foot, head end
     Minimap:SetPoint("CENTER", holder, "CENTER", 0, (bottom - top) / 2 / k)
     holder:SetScale(math.max(0.5, math.min(2, o.mapScale or 1)))
-    -- Keeps the whole square on screen (the game shifts its drawing otherwise).
-    local extra = size * (1 - keep) / 2
-    holder:SetClampRectInsets(0, 0, math.max(0, extra - top), -math.max(0, extra - bottom))
+    holder:SetClampRectInsets(0, 0, 0, 0)
 end
 
 -- Reparents the map and the header items once; returns the holder or nil.

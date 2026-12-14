@@ -114,18 +114,13 @@ end
 -- A full circle (Theme:Plate with round = true): one stretched picture, no margin.
 Theme.shape.round = { fill = MEDIA .. "disc.tga", ring = MEDIA .. "disc-ring.tga" }
 Theme.shadow = { file = MEDIA .. "shadow.tga", margin = 24 }
--- Minimap shapes: mask texture and the share of the height that stays visible.
+-- Minimap shapes: the mask texture, and for the round map its fill and ring. "rounded" (a square
+-- with a slight radius) is the mask of the cooldown icons.
 Theme.minimapShape = {
-    square = { mask = Theme.bar, keep = 1 },
-    ["43"] = { mask = MEDIA .. "mask43.tga", keep = 0.75 },
-    ["169"] = { mask = MEDIA .. "mask169.tga", keep = 0.5625 },
-    -- 2:1 and 21:9
-    ["21"] = { mask = MEDIA .. "mask21.tga", keep = 0.5 },
-    ["219"] = { mask = MEDIA .. "mask219.tga", keep = 110 / 256 },
-    -- round and the rounded square
-    round = { mask = MEDIA .. "maskround.tga", keep = 1, round = true,
+    square = { mask = Theme.bar },
+    round = { mask = MEDIA .. "maskround.tga", round = true,
         fill = MEDIA .. "maskround.tga", ring = MEDIA .. "ringround.tga" },
-    rounded = { mask = MEDIA .. "maskrounded.tga", keep = 1,
+    rounded = { mask = MEDIA .. "maskrounded.tga",
         fill = MEDIA .. "maskrounded.tga", ring = MEDIA .. "ringrounded.tga" },
 }
 

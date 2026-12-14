@@ -59,8 +59,7 @@ end
 local function extent()
     local w, h = Minimap:GetWidth() or 0, Minimap:GetHeight() or 0
     local shape = Theme.minimapShape[cfg().shape] or Theme.minimapShape.square
-    local keep = cfg().square and shape.keep or 1
-    return w / 2 - INSET, h * keep / 2 - INSET, cfg().square and shape.round == true
+    return w / 2 - INSET, h / 2 - INSET, cfg().square and shape.round == true
 end
 
 -- The mark's offset from the centre for a facing.

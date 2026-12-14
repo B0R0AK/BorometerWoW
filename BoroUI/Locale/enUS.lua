@@ -395,7 +395,7 @@ T["Dungeon Journal (Forever)"] = "Dungeon Journal (Forever)"
 T["Questie"] = "Questie"
 
 -- Diagnostics (/bm minimap debug, /bm tray, /bm settings debug)
-T["Minimap: Form %s, Methode %s, quadratisch %s, Basis %s"] = "Minimap: shape %s, method %s, square %s, base %s"
+T["Minimap: Form %s, quadratisch %s, Basis %s"] = "Minimap: shape %s, square %s, base %s"
 T["  Rand-Anker oben %s %.1f, Form %s"] = "  rim anchor top %s %.1f, shape %s"
 T["  %s: %s, %s/%d, Alpha %.2f, Eltern %s, Anker %s an %s"] = "  %s: %s, %s/%d, alpha %.2f, parent %s, anchor %s on %s"
 T["  Fenster oben %.0f, Inhalt oben %.0f, Seite oben %s, geklemmt: Fenster %s, Seite %s, Skala %.3f"] = "  window top %.0f, content top %.0f, page top %s, clamped: window %s, page %s, scale %.3f"

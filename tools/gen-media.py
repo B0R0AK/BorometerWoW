@@ -136,18 +136,6 @@ def slot_ring(size=32, edge=2.0, reach=2.5, glow=0.45, end=9.0):
 write_shape("slotring.tga", slot_ring() + 0.5 / 255)
 print("wrote slotring.tga")
 
-# Minimap masks for wide shapes (Minimap:SetMaskTexture): opaque band in the middle, transparent
-# top and bottom, so the square map is cropped without distortion. 4:3 keeps 75 % of the height,
-# 16:9 keeps 56.25 %, 2:1 keeps 50 %, 21:9 keeps 110 of 256 rows (Theme.minimapShape). 256x256; the
-# edges lie on texel borders, so they are sharp without a ramp.
-for name, keep in (("mask43.tga", 0.75), ("mask169.tga", 0.5625), ("mask21.tga", 0.5), ("mask219.tga", 110 / 256)):
-    S2 = 256
-    yy2 = np.mgrid[0:S2, 0:S2][0] + 0.5
-    half = keep * S2 / 2
-    a = np.clip(half - np.abs(yy2 - S2 / 2) + 0.5, 0, 1)
-    write_shape(name, a)
-print("wrote mask43.tga, mask169.tga, mask21.tga, mask219.tga")
-
 # Pill ends for the round unit-frame bars (Modules/OwnFrames/Styles.lua): a half disc on one side,
 # solid on the other, 128x128. Used as masks, each scaled to the bar's height, so the ends are true
 # half circles at any size. The arcs are the matching outline, 1/16 of the height thick.
