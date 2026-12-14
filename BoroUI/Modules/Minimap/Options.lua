@@ -248,6 +248,7 @@ local function build()
     s.section("Post und Handwerk", "Das Symbol für neue Post und Handwerksaufträge")
     s.row("Ecke", UI.Choice(f, { CORNERS[1], CORNERS[2], CORNERS[3], CORNERS[4], { "head", "Kopfleiste" } },
         getter("indicatorPos"), setter("indicatorPos"), apply))
+    s.check("Glühen um die Post", function() return cfg().mailGlow ~= false end, setter("mailGlow"), apply)
     s.note("Am Ring sitzt das Symbol immer auf dem Ring, gegenüber den Knöpfen.")
     -- Expansion and event button.
     s.section("Erweiterung und Ereignis", "Blizzards Knöpfe für die Erweiterungsübersicht und laufende Ereignisse")

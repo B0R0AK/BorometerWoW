@@ -11069,8 +11069,14 @@ test("minimap card: buttons in equal boxes with hover, zone edge, mail badge, tr
     assert(mm.badge and not mm.badge.shown, "no mail, no badge")
     ind.MailFrame:Show()
     assert(mm.badge.shown, "mail: badge")
+    -- An ember halo around the symbol while mail waits; a switch turns it off.
+    assert(mm.mailGlow.shown and mm.mailGlow.tex.texture == ns.Theme.glow, "mail glows")
+    o.mailGlow = false
+    ML.SyncBadge()
+    assert(not mm.mailGlow.shown and mm.badge.shown, "glow switched off, the badge stays")
+    o.mailGlow = nil
     ind.MailFrame:Hide()
-    assert(not mm.badge.shown, "badge gone with the mail")
+    assert(not mm.badge.shown and not mm.mailGlow.shown, "badge and glow gone with the mail")
     MinimapCluster.IndicatorFrame = oldInd
     -- The tray opens flush at the card's side, top edges level.
     local tray = BorometerAddonTray

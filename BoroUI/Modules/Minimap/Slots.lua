@@ -290,10 +290,12 @@ function Look.Zoom(M)
     pill:SetShown(zin:IsShown() ~= false or zout:IsShown() ~= false)
 end
 
--- Mail and crafting orders: a dark badge behind Blizzard's symbol.
-local badge
-function Look.Indicator(M, ind)
+-- Mail and crafting orders: a dark badge behind Blizzard's symbol and, for mail, an ember halo
+-- around it. `plain`: no badge (the symbol stands in the head band).
+local badge, noBadge
+function Look.Indicator(M, ind, plain)
     if not Skin.IsWidget(ind) then return end
+    noBadge = plain == true
     if not badge then
         badge = CreateFrame("Frame", nil, Minimap)
         badge:SetFrameLevel(Minimap:GetFrameLevel() + 4)
@@ -303,8 +305,20 @@ function Look.Indicator(M, ind)
         local function sync()
             local any = false
             for _, k in ipairs(kids) do if Skin.IsWidget(k) and k:IsShown() then any = true end end
-            badge:SetShown(any)
+            badge:SetShown(any and not noBadge)
+            local mail = Skin.IsWidget(ind.MailFrame) and ind.MailFrame:IsShown() and true or false
+            M.mailGlow:SetShown(mail and cfg().mailGlow ~= false)
         end
+        -- The halo has a frame of its own: it stays when the badge is off.
+        local glow = CreateFrame("Frame", nil, Minimap)
+        glow:SetFrameLevel(Minimap:GetFrameLevel() + 4)
+        if ns.MinimapPins then ns.MinimapPins.own[glow] = true end  -- no addon pin
+        glow.tex = glow:CreateTexture(nil, "ARTWORK")
+        glow.tex:SetAllPoints()
+        glow.tex:SetTexture(Theme.glow)
+        glow.tex:SetBlendMode("ADD")
+        glow.tex:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 0.9)
+        M.mailGlow = glow
         for _, k in ipairs(kids) do
             if Skin.IsWidget(k) and k.HookScript then
                 k:HookScript("OnShow", sync)
@@ -316,5 +330,10 @@ function Look.Indicator(M, ind)
     badge:ClearAllPoints()
     badge:SetPoint("TOPLEFT", ind, "TOPLEFT", -3, 3)
     badge:SetPoint("BOTTOMRIGHT", ind, "BOTTOMRIGHT", 3, -3)
+    -- The texture's bright ring lies at three quarters of its radius: it surrounds the symbol.
+    local side = math.max(ind:GetWidth() or 0, ind:GetHeight() or 0, 14) * 1.9
+    M.mailGlow:ClearAllPoints()
+    M.mailGlow:SetPoint("CENTER", ind, "CENTER", 0, 0)
+    M.mailGlow:SetSize(side, side)
     Look.SyncBadge()
 end

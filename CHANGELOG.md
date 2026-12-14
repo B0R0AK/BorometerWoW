@@ -1090,3 +1090,4 @@
 - Post: neue Wahl „Kopfleiste“ (vor Uhr und Knöpfen, ohne dunkles Feld); die Vorlagen „Quadrat: Platte“ und „Quadrat: Rahmenlos“ nutzen sie. Der Schleier bekommt eine feine Goldlinie am oberen Rand.
 - Nicht gebaut: das Glühen um die Post (das Symbol bleibt Blizzards).
 - Noch nicht im Spiel geprüft.
+- Minimap (Auftrag des Eigentümers, 14.12.2026): Glühen um die Post. Ein bernsteinfarbener Lichtring (`glow.tga`, additiv) liegt um das Postsymbol, solange Post da ist, in jeder Lage des Symbols (Ecke, Ring, Kopfleiste); Handwerksaufträge allein glühen nicht. Schalter „Glühen um die Post“ unter Knöpfe → Post und Handwerk. Noch nicht im Spiel geprüft.
