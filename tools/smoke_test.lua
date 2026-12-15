@@ -26108,6 +26108,9 @@ test("meter: title colour, hidden head buttons, hover veil, no place number, own
     assert(w.title.points[1][1] == "BOTTOMLEFT" and w.title.points[1][2] == dmWin.SessionTimer and #w.title.points == 1,
         "title flush left, on the timer's baseline")
     assert(dmWin.DamageMeterTypeDropdown.points[1][1] == "BOTTOMLEFT", "the title's button comes down with it")
+    -- The session letter is not tied to its narrow button: an outline cannot cut it away.
+    local letter = dmWin.SessionDropdown.SessionName
+    assert(#letter.points == 1 and letter.points[1][1] == "CENTER" and letter.points[1][2] == dmWin.SessionDropdown, "letter free on the button's middle")
     m.headLow, m.showArrow = nil, true
     DMS.ApplyAll()
     assert(dmWin.MinimizeButton.points[1][1] == "TOPRIGHT" and dmWin.SessionDropdown.points[1][5] == 3, "Blizzard's places again")

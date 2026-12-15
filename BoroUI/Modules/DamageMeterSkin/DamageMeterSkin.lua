@@ -96,6 +96,11 @@ local function placeHead(win, o)
         settings:SetPoint("RIGHT", minimize, "LEFT", -2, -2)
         session:SetPoint("RIGHT", settings, "LEFT", -2, 3)
     end
+    -- The session letter (C, O) stands free on its button's middle. Tied to the button's 18 px
+    -- it is cut away as soon as an outline makes it wider.
+    local letter = session.SessionName
+    letter:ClearAllPoints()
+    letter:SetPoint("CENTER", session, "CENTER", 0, 0)
     -- The title's button hangs on the timer; low, it stands on the head's lower edge with it.
     local dropdown = win.DamageMeterTypeDropdown
     dropdown:ClearAllPoints()
