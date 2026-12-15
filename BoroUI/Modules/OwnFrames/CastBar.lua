@@ -44,14 +44,15 @@ local function wanted(key) return cfg()[CL.Norm(key)] and not (replaced and key 
 local function on(c) return wanted(c.key) end
 M.IsOn = wanted
 
--- Colour objects for the *FromBoolean calls.
+-- Colour objects for the *FromBoolean calls; alpha below 1 for the veil over the health bar.
 local colorObj = {}
-local function colorOf(state)
-    local o = colorObj[state]
+local function colorOf(state, alpha)
+    local id = state .. alpha
+    local o = colorObj[id]
     if not o and CreateColor then
         local c = CL.Color(state)
-        o = CreateColor(c[1], c[2], c[3], 1)
-        colorObj[state] = o
+        o = CreateColor(c[1], c[2], c[3], alpha)
+        colorObj[id] = o
     end
     return o
 end
@@ -118,13 +119,14 @@ local function update(c)
     end
     local fill = c.bar:GetStatusBarTexture()
     local base = channel and "channel" or "cast"
-    local locked, normal = colorOf("locked"), colorOf(base)
+    local alpha = c.veil and CL.VEIL_ALPHA or 1
+    local locked, normal = colorOf("locked", alpha), colorOf(base, alpha)
     if type(notInt) == "boolean" and locked and normal then
         fill:SetVertexColorFromBoolean(notInt, locked, normal)
         if c.shield.on then c.shield:SetAlphaFromBoolean(notInt, 1, 0) end
     else
         local col = CL.Color(base)
-        fill:SetVertexColor(col[1], col[2], col[3], 1)
+        fill:SetVertexColor(col[1], col[2], col[3], alpha)
         c.shield:SetAlpha(0)
     end
     c.spark:SetShown(c.spark.on)
@@ -146,7 +148,8 @@ local function finish(c, state, word, castID)
     local col = CL.Color(state)
     local show = state == "failed" or cfg().flash ~= false
     c.flash:SetVertexColor(col[1], col[2], col[3], 1)
-    c.flash:SetAlpha(state == "failed" and 1 or 0.8)
+    -- Over the health bar the flash stays light.
+    c.flash:SetAlpha((state == "failed" and 1 or 0.8) * (c.veil and 0.5 or 1))
     c.flash:SetShown(show)
     if state == "failed" then
         c.name:SetText(word or "")
@@ -210,7 +213,17 @@ local function place(c)
     local p, lay = CL.Place(k), CL.Layout(k)
     local w = CL.Width(k, f)
     c:ClearAllPoints()
-    if p.mode == "free" then
+    -- "Lichtkante": the bar lies on the health bar, above it and below the frame's texts.
+    c.veil = p.mode ~= "free" and p.side == "veil" and f.health ~= nil
+    if c.veil then
+        if holders[k] then
+            holders[k]:Hide()
+            ns.Mover:SetActive("CastBar_" .. k, false)
+        end
+        c:SetParent(f)
+        c:SetPoint("TOPLEFT", f.health, "TOPLEFT", 0, 0)
+        c:SetPoint("BOTTOMRIGHT", f.health, "BOTTOMRIGHT", 0, 0)
+    elseif p.mode == "free" then
         local h = holderFor(k)
         local step = rowStep(lay)
         h:SetSize(w, k == "boss" and step * 5 or CL.Clamp(lay.height, 4, 60, 14))
@@ -235,7 +248,17 @@ local function place(c)
             c:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, -gap)
         end
     end
-    CL.Apply(c, lay, w, c.unit == "player")
+    local level = c:GetParent():GetFrameLevel() + (c.veil and 4 or 1)
+    c:SetFrameLevel(level)
+    c.bar:SetFrameLevel(level + 1)
+    c.top:SetFrameLevel(level + 3)
+    if c.veil then
+        local OF = ns.OwnFramesModule
+        local g = OF.Geometry(k)
+        CL.ApplyVeil(c, lay, w, math.max(12, g.h - (g.power or 0)))
+    else
+        CL.Apply(c, lay, w, c.unit == "player")
+    end
     -- Auras of target and focus move below a bar hanging under the frame.
     if f.auraHolder then
         f.auraHolder:ClearAllPoints()
@@ -248,7 +271,7 @@ function M.BelowFrame(key)
     local c = bars[key]
     if not c or not on(c) then return nil end
     local p = CL.Place(key)
-    if p.mode == "free" or p.side == "above" then return nil end
+    if p.mode == "free" or p.side == "above" or p.side == "veil" then return nil end
     return c
 end
 
@@ -257,7 +280,7 @@ function M.GroupExtra(key)
     local c = bars[key]
     if not c or not on(c) then return 0 end
     local p = CL.Place(key)
-    if p.mode == "free" then return 0 end
+    if p.mode == "free" or p.side == "veil" then return 0 end
     return CL.Clamp(CL.Layout(key).height, 4, 60, 14) + CL.Clamp(p.gap, -20, 60, 3)
 end
 

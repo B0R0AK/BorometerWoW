@@ -11,16 +11,18 @@ local function apply(s)
     if s then s.refresh() end
 end
 
--- One choice for mode and side: below | above | free.
+-- One choice for mode and side: below | above | veil | free.
 function CL.PlaceChoice(key)
     local p = CL.Place(key)
-    return p.mode == "free" and "free" or (p.side == "above" and "above" or "below")
+    if p.mode == "free" then return "free" end
+    return (p.side == "above" or p.side == "veil") and p.side or "below"
 end
 function CL.SetPlaceChoice(key, v)
     local p = CL.Place(key)
     if v == "free" then p.mode = "free" else p.mode, p.side = "attached", v end
 end
-CL.PLACE_CHOICES = { { "below", "Unter dem Fenster" }, { "above", "Über dem Fenster" }, { "free", "Eigenständig" } }
+CL.PLACE_CHOICES = { { "below", "Unter dem Fenster" }, { "above", "Über dem Fenster" },
+    { "veil", "Im Fenster (Lichtkante)" }, { "free", "Eigenständig" } }
 
 -- Card for one window's bar; key: a bar key or a getter.
 function CL.BuildBarCard(s, f, key, opts)
@@ -47,7 +49,7 @@ function CL.BuildBarCard(s, f, key, opts)
     s.needs(shown)
     s.row("Platz", UI.Choice(f, CL.PLACE_CHOICES, function() return CL.PlaceChoice(k()) end,
         function(v) CL.SetPlaceChoice(k(), v) end, ap))
-    s.needs(function() return shown() and CL.PlaceChoice(k()) ~= "free" end)
+    s.needs(function() return shown() and CL.PlaceChoice(k()) ~= "free" and CL.PlaceChoice(k()) ~= "veil" end)
     s.row("Abstand zum Fenster", UI.Stepper(f, function() return CL.Place(k()).gap end,
         function(v) CL.Place(k()).gap = v end, -20, 60, 1, px, ap, { edit = true }))
     s.needs(function() return shown() and CL.PlaceChoice(k()) == "free" end)
@@ -56,6 +58,7 @@ function CL.BuildBarCard(s, f, key, opts)
     s.needs(nil)
     s.action("Zauberleiste gestalten", 190, "Höhe, Symbol, Name, Restzeit, Funke und Latenz im Zauberleisten-Designer",
         function() if ns.CastDesigner then ns.CastDesigner.Open(k()) end end)
+    s.note("Im Fenster (Lichtkante): der Lebensbalken selbst ist die Leiste. Ein heller Schleier mit Lichtkante läuft darüber, grau, wenn der Zauber nicht unterbrechbar ist; Symbol, Zauber und Restzeit stehen unten links. Höhe und Plätze aus dem Designer gelten hier nicht.")
     s.note("Eigenständig: die Leiste bekommt einen eigenen Platz im Verschiebemodus (Rechtsklick: Breite, Höhe, Platz). Umstellen wirkt sofort, im Kampf erst danach.")
 end
 

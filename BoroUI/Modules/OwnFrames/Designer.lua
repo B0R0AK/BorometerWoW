@@ -274,6 +274,8 @@ function D.CastPlace(key, g)
     if not (CB and CL and ns.Config:IsModuleEnabled("CastBar") and CB.IsOn(key)) then return end
     local p = CL.Place(key)
     if p.mode == "free" then return end
+    -- "Lichtkante": on the health bar.
+    if p.side == "veil" then return 0, 0, g.w, g.h - (g.power or 0) end
     local h, gap = CL.Clamp(CL.Layout(key).height, 4, 60, 14), CL.Clamp(p.gap, -20, 60, 3)
     return 0, p.side == "above" and (gap + h) or (-g.h - gap), g.w, h
 end

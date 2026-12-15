@@ -3013,6 +3013,41 @@ test("cast bars: boss bars at the boss frames with room in the column, pet bar o
     CB:Apply()
 end)
 
+test("cast bars: place \"Lichtkante\", the health bar is the bar, a veil with a bright edge", function()
+    local CB, CL = ns.CastBarModule, ns.CastLayout
+    local c, f = BorometerCast_target, BorometerUnit_target
+    local p = CL.Place("target")
+    local mode, side = p.mode, p.side
+    CL.SetPlaceChoice("target", "veil")
+    assert(CL.PlaceChoice("target") == "veil" and p.mode == "attached", "a place at the frame")
+    CB:Apply()
+    assert(c.veil and c:GetParent() == f and c.points[1][2] == f.health, "on the health bar")
+    assert(c:GetFrameLevel() == f:GetFrameLevel() + 4 and c.top:GetFrameLevel() < f:GetFrameLevel() + 20, "above the health bar, below the frame's texts")
+    assert(c.lane.alpha == 0 and c.spark.on and c.spark.w == 2, "no lane of its own, the edge always shows")
+    assert(c.icon.points[1][1] == "BOTTOMLEFT" and c.time.points[1][2] == c.name, "symbol, spell and time at the lower left")
+    assert(CB.BelowFrame("target") == nil and CB.GroupExtra("boss1") >= 0, "no room taken under the frame")
+    -- The fill is a veil: the colours go to the engine with the veil's alpha.
+    S.unitExists = { target = true }
+    S.casts.target = { kind = "cast" }
+    CB.Update(c)
+    local cb = c.bar:GetStatusBarTexture().colorBool
+    assert(cb and issecretvalue(cb[1]) and cb[2].a == CL.VEIL_ALPHA and cb[3].a == CL.VEIL_ALPHA, "veil alpha on both state colours")
+    assert(cb[2].r == CL.Color("locked")[1], "grey when not interruptible")
+    CB.Finish(c, "done")
+    assert(c.flash.alpha == 0.4, "a light flash over the health bar")
+    c.fade:GetScript("OnFinished")(c.fade)
+    S.casts.target = nil
+    -- Back under the frame: lane and full colours again.
+    p.mode, p.side = mode, side
+    CB:Apply()
+    assert(not c.veil and c.lane.alpha == 1 and c.points[1][2] == f, "the usual bar again")
+    S.casts.target = { kind = "cast" }
+    CB.Update(c)
+    assert(c.bar:GetStatusBarTexture().colorBool[3].a == 1, "full colour again")
+    S.casts.target = nil
+    CB.Update(c)
+end)
+
 test("cast bars: state colours through the engine, interrupted and done flash, latency only when plain", function()
     local CB, CL = ns.CastBarModule, ns.CastLayout
     local c = BorometerCast_target

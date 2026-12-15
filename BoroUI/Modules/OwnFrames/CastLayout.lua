@@ -175,6 +175,8 @@ end
 -- back from the bar (secret once it runs a secret duration). Returns the bar's width.
 function CL.Apply(c, lay, w, isPlayer)
     local h = clamp(lay.height, 4, 60, 14)
+    c.plate:SetShown(true)
+    c.lane:SetAlpha(1)
     c:SetHeight(h)
     local ic = lay.icon
     local s = clamp(ic.size, 0, 80, 0)
@@ -224,6 +226,52 @@ function CL.Apply(c, lay, w, isPlayer)
     c.latency.on = isPlayer and lay.latency.show and true or false
     if not c.latency.on then c.latency:Hide() end
     return barW
+end
+
+-- Place "Lichtkante": the unit frame's health bar is the cast bar. A light veil with a bright
+-- edge runs over it; symbol, spell and time stand at its lower left. h: height of the health bar.
+CL.VEIL_ALPHA = 0.4
+function CL.ApplyVeil(c, lay, w, h)
+    c.plate:SetShown(false)
+    c.lane:SetAlpha(0)
+    c.bar:ClearAllPoints()
+    c.bar:SetAllPoints(c)
+    c.bar:SetStatusBarTexture(Theme.bar)
+    c.barW = w
+    c.spark:ClearAllPoints()
+    c.spark:SetPoint("CENTER", c.bar:GetStatusBarTexture(), "RIGHT", 0, 0)
+    c.spark:SetSize(2, h)
+    c.spark.on = true
+    local ic = lay.icon
+    local s = math.max(12, math.min(20, math.floor(h * 0.4)))
+    c.icon:SetShown(ic.show and true or false)
+    c.icon:SetSize(s, s)
+    c.icon:ClearAllPoints()
+    c.icon:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 5, 4)
+    -- Spell after the symbol, time after the spell: the right side stays free for the health number.
+    setFont(c.name, lay.name, s, "", "body", 1)
+    c.name:ClearAllPoints()
+    c.name:SetPoint("LEFT", c, "BOTTOMLEFT", ic.show and (s + 10) or 6, 4 + s / 2)
+    c.name:SetJustifyH("LEFT")
+    c.name:SetWidth(0)  -- as wide as its text
+    c.name:SetShown(lay.name.show and true or false)
+    setFont(c.time, lay.time, s, "OUTLINE", "display", 0)
+    c.time:ClearAllPoints()
+    if lay.name.show then
+        c.time:SetPoint("LEFT", c.name, "RIGHT", 8, 0)
+    else
+        c.time:SetPoint("LEFT", c, "BOTTOMLEFT", ic.show and (s + 10) or 6, 4 + s / 2)
+    end
+    c.time:SetJustifyH("LEFT")
+    c.time:SetShown(lay.time.show and true or false)
+    -- The shield on the symbol; without a symbol the grey veil alone says "not interruptible".
+    c.shield:SetSize(s + 6, (s + 6) * 1.14)
+    c.shield:ClearAllPoints()
+    c.shield:SetPoint("CENTER", c.icon, "CENTER", 0, 0)
+    c.shield.on = lay.shield.show and ic.show and true or false
+    if not c.shield.on then c.shield:SetAlpha(0) end
+    c.latency.on = false
+    c.latency:Hide()
 end
 
 -- Full width of a bar: its own in free mode, else the frame's.
