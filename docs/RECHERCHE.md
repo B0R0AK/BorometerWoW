@@ -1267,3 +1267,28 @@ Belegt aus dem Quelltext (`.refs/wow-ui-forever`, Retail dateigleich): Aufbau, E
 9. Edit Mode öffnen, Layout wechseln und speichern, danach in ein Fahrzeug: kein Fehler, kein Taint (`/console taintLog 1`), die Totemleiste (Forever) und die Begleiterleiste stehen richtig. Annahme: Dass Blizzards `OnShow` unter dem versteckten Elternrahmen nicht mehr läuft, stört die übrigen unteren Leisten nicht.
 10. Bild: Kachel so groß wie ein Aktionsknopf (38), Zeichen lesbar, Bernsteinkante nicht zu laut neben den Leisten; unter dem Mauszeiger heller, gedrückt sinkt das Zeichen. Bei geänderter Knopfgröße der Leisten bleibt der Knopf 38 groß (keine Einstellung gebaut).
 11. Retail: derselbe Ablauf (Knopf und Quelltext sind dateigleich); dort stapelt Blizzard die Leisten anders, für BoroUIs Knopf ohne Belang.
+
+## Einheitenfenster: Lücken gegenüber Blizzards Fenstern (16.12.2026)
+
+Gelesen: `.refs/wow-ui-forever/Interface/AddOns/Blizzard_UnitFrame/` (M = `Mainline/`, C = `Camelot/`) und die Secret-Flags je Funktion in `Blizzard_APIDocumentationGenerated`. Wie sich die Flags im Kampf auswirken, ist nicht im Spiel geprüft; die Aufwände sind geschätzt. Nichts davon ist gebaut.
+
+| Funktion | Blizzard-Quelle | BoroUI | API, Ereignisse | Secret-Risiko | Aufwand |
+|---|---|---|---|---|---|
+| Fahrzeug-Tausch (Spielerfenster zeigt das Fahrzeug) | M/PlayerFrame.lua:169-188, M/PetFrame.lua:97-109 | fehlt | `UnitHasVehicleUI`, `UNIT_ENTERED/EXITED_VEHICLE` | kein Flag; Attribute nur außerhalb des Kampfes | mittel |
+| Alternative Kraftleiste (Boss, Quest) | M/UnitPowerBarAlt.lua:31-41 | fehlt | `GetUnitPowerBarInfo`, `UNIT_POWER_BAR_SHOW/HIDE` | Wert nur an die StatusBar reichen | mittel |
+| AFK, DND am Namen oder Lebenstext | M/TargetFrame.lua:109 | fehlt | `UnitIsAFK`, `UnitIsDND`, `PLAYER_FLAGS_CHANGED` | `SecretInChatMessagingLockdown` | klein |
+| Zusatz-Mana (Gestaltwandler) | M/AlternatePowerBar.lua | ungeprüft, ob der umgehängte Container sie mitbringt | `UnitPower("player", Mana)`, `UNIT_DISPLAYPOWER` | `SecretWhenUnitPowerRestricted` | klein bis mittel |
+| PvP-Symbol und PvP-Timer | M/PlayerFrame.lua:349-375, C/UnitFramePvPIndicatorStyle.lua | fehlt | `UnitIsPVP`, `UnitFactionGroup`, `GetPVPTimer`, `PLAYER_PVP_FLAG_CHANGED` | `UnitIsPVP`: Identitätssperre | klein |
+| Aggro in Prozent | M/UnitFrame.lua:1028-1046 | nur Randfarbe | `UnitDetailedThreatSituation`, `UNIT_THREAT_LIST_UPDATE` | `SecretWhenUnitThreatValuesRestricted`; als Addon nur formatiert anzeigbar (ungeprüft) | mittel |
+| Verlust des Maximallebens | Shared/UnitFrame.lua:25-53 | fehlt | `GetUnitTotalModifiedMaxHealthPercent` | Ereignis mit geheimen Werten | mittel |
+| Manakosten-Vorschau beim Zaubern | M/UnitFrame.lua:360-385 | fehlt | `C_Spell.GetSpellPowerCost`, Zauberereignisse | Kosten ohne Flag | mittel |
+| „Unbewusst“ statt „Tot“ | M/TargetFrame.lua:475-481 | fehlt | `UnitIsUnconscious` | kein Flag | klein |
+| Assistent, LFG-Führer, „in anderer Gruppe“ | M/TargetFrame.lua:272-280, M/PartyMemberFrame.lua:526 | nur Leiter | `UnitIsGroupAssistant`, `UnitInOtherParty` | Identitätssperre | klein |
+| Raidgruppen-Nummer am Spieler | M/PlayerFrame.lua:533-555 | fehlt | `GetRaidRosterInfo` | unbekannt | klein |
+| Begleiter der Gruppe, Fokus-Ziel | M/PartyMemberFrame.lua:489 | fehlt | Einheiten `partypetN`, `focustarget` | wie die übrigen Fenster | mittel |
+| Niedriges Leben: Porträt pulsiert | M/TargetFrame.lua:598-621 | fehlt | Lebensprozent | nur über Farbkurve (`C_CurveUtil`) | mittel |
+| Animierter Lebensverlust | M/UnitFrame.lua:668-778 | fehlt | Differenz zweier Lebenswerte | Rechnen mit geheimem Leben geht nicht | groß |
+| Trefferzahl am Porträt | M/PlayerFrame.lua:121-123 | fehlt | `UNIT_COMBAT` | Betrag geheim, nur unverändert anzeigen | klein, wenig Nutzen |
+| „Begleiter greift an“ | M/PetFrame.lua:118-122 | fehlt | `PET_ATTACK_START/STOP` | keins | klein |
+
+In Forever lädt Blizzard von den Klassenressourcen nur Kombopunkte und Totems (TOC `ExcludeLoadGameType camelot` für Runen, Seelensplitter, Chi und die übrigen). Reihenfolge nach Nutzen: Fahrzeug-Tausch (ohne ihn zeigt das Spielerfenster im Fahrzeug das falsche Leben), alternative Kraftleiste, AFK/DND und Unbewusst, PvP-Symbol und Gruppenzeichen, Zusatz-Mana und Manakosten.
