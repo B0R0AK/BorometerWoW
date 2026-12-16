@@ -1,6 +1,7 @@
 local _, ns = ...
 
--- Symbols on the unit frames: role, leader, raid target, ready check, combat, resting.
+-- Symbols on the unit frames: role, leader, raid target, ready check, combat, resting, PvP,
+-- assistant, in another group.
 -- A secret value hides the symbol. Event driven, no poll.
 local OF = ns.OwnFramesModule
 local plain = ns.IsPlain
@@ -18,6 +19,12 @@ local ICONS = {
         default = function() return false end },
     { key = "resting", label = "Ausruhen", size = 14, right = true, y = -2,
         default = function() return false end },
+    { key = "pvp", label = "PvP", size = 16, right = true, y = 9,
+        default = function() return false end },
+    { key = "assist", label = "Assistent", size = 12, x = 26, y = 7,
+        default = function() return false end },
+    { key = "otherparty", label = "In anderer Gruppe", size = 16, middle = true,
+        default = function() return false end },
 }
 OF.ICONS = ICONS
 
@@ -33,6 +40,7 @@ OF.ICON_STYLES = {
     combat = { { "hud", "Schwerter" }, { "classic", "Klassisch" }, { "ember", "Glutpunkt" } },
     resting = { { "hud", "Modern" }, { "classic", "Klassisch" }, { "letter", "Buchstabe" } },
     ready = { { "mark", "Mit Schatten" }, { "raid", "Klein" }, { "letter", "Zeichen" } },
+    pvp = { { "hud", "Wappen" }, { "circle", "Rund" } },
 }
 local function styleOf(f, key)
     local o = OF.FrameConfig(f.key)
@@ -164,6 +172,16 @@ local function buildLook(key, style, value)
         if style == "classic" then return { file = STATE_FILE, coords = { 0, 0.5, 0, 0.421875 } }
         elseif style == "letter" then return { letter = "Zz" } end
         return { atlas = "UI-HUD-UnitFrame-Player-Rest-Flipbook", coords = { 0, 0.1666, 0, 0.1666 } }
+    elseif key == "pvp" then
+        -- value: "ffa", "Horde" or "Alliance".
+        if value == "ffa" then return { atlas = "UI-HUD-UnitFrame-Player-PVP-FFAIcon" } end
+        local side = value or "Horde"
+        if style == "circle" then return { atlas = "UI-HUD-UnitFrame-SmallCircle-" .. side } end
+        return { atlas = "UI-HUD-UnitFrame-Player-PVP-" .. side .. "Icon" }
+    elseif key == "assist" then
+        return { file = "Interface\\GroupFrame\\UI-Group-AssistantIcon" }
+    elseif key == "otherparty" then
+        return { atlas = "groupfinder-eye-single" }
     end
 end
 -- Looks are built once per symbol, style and value; read only.
@@ -239,8 +257,28 @@ local function setResting(t, u, f)
     if plain(r) and r then return show(f, "resting") end
 end
 
+-- Free for all first, then the faction while flagged.
+local function setPvp(t, u, f)
+    local ffa = UnitIsPVPFreeForAll and UnitIsPVPFreeForAll(u)
+    if plain(ffa) and ffa then return show(f, "pvp", "ffa") end
+    local pvp = UnitIsPVP and UnitIsPVP(u)
+    if not (plain(pvp) and pvp) then return end
+    local side = UnitFactionGroup and UnitFactionGroup(u)
+    if plain(side) and (side == "Horde" or side == "Alliance") then return show(f, "pvp", side) end
+end
+
+local function setAssist(t, u, f)
+    local a = UnitIsGroupAssistant and UnitIsGroupAssistant(u)
+    if plain(a) and a then return show(f, "assist") end
+end
+
+local function setOtherParty(t, u, f)
+    local o = UnitInOtherParty and UnitInOtherParty(u)
+    if plain(o) and o then return show(f, "otherparty") end
+end
+
 local SETTERS = { role = setRole, leader = setLeader, raidtarget = setRaidTarget, ready = setReady,
-    combat = setCombat, resting = setResting }
+    combat = setCombat, resting = setResting, pvp = setPvp, assist = setAssist, otherparty = setOtherParty }
 
 -- Shows the symbols that are wanted and apply.
 function OF.UpdateIcons(f)
@@ -257,7 +295,7 @@ function OF.UpdateIcons(f)
         end
         -- Designer preview: samples.
         if not res and preview and wanted(f, ic) then
-            local sample = { role = "HEALER" }
+            local sample = { role = "HEALER", pvp = "Horde" }
             if ic.key == "raidtarget" then res = setRaidTarget(t, "player") or (function()
                     t:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
                     if SetRaidTargetIconTexture then SetRaidTargetIconTexture(t, 8) end
@@ -301,6 +339,17 @@ ns.Events:Register("READY_CHECK_FINISHED", {}, function() C_Timer.After(6, queue
 -- Element register.
 OF.Elements:Register({ name = "icons", order = 90, buildOrder = 10, layoutOrder = 90, build = OF.BuildIcons,
     layout = OF.LayoutIcons, update = OF.UpdateIcons, events = { UNIT_FLAGS = true, UNIT_PHASE = true } })
+
+-- PvP and other group: their unit events only on frames that show one of the two.
+local unitIcons = {}
+for _, ic in ipairs(ICONS) do
+    if ic.key == "pvp" or ic.key == "otherparty" then unitIcons[#unitIcons + 1] = ic end
+end
+local function wantsUnitIcons(f)
+    return wanted(f, unitIcons[1]) or wanted(f, unitIcons[2])
+end
+OF.Elements:Register({ name = "unitIcons", order = 91, wanted = wantsUnitIcons,
+    events = { UNIT_FACTION = OF.UpdateIcons, UNIT_OTHER_PARTY_CHANGED = OF.UpdateIcons } })
 
 -- /boro perf site.
 ns.Perf.Tag(owner, "Unitframes")

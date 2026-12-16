@@ -14186,7 +14186,7 @@ test("elements: a unit event reaches only the elements that asked for it", funct
     assert(names("UNIT_PORTRAIT_UPDATE") == "portrait", names("UNIT_PORTRAIT_UPDATE"))
     assert(names("UNIT_POWER_UPDATE") == "power,altpower" and names("UNIT_IN_RANGE_UPDATE") == "state", "power and range")
     assert(names("UNIT_FLAGS") == "health,icons,status", names("UNIT_FLAGS"))
-    assert(names("UNIT_FACTION") == "color,threat,auraElements,dispel,style", names("UNIT_FACTION"))
+    assert(names("UNIT_FACTION") == "color,threat,unitIcons,auraElements,dispel,style", names("UNIT_FACTION"))
     assert(El.IsFull("UNIT_TARGET") and El.IsFull("UNIT_PET") and not El.IsFull("UNIT_NAME_UPDATE"), "full updates only for a new unit")
     -- The full update runs the elements in the order the hooks had.
     local order = {}
@@ -27003,6 +27003,50 @@ test("unit frames: AFK, DND and unconscious in the health text, behind their own
     o.statusAway = false
     on(p, "PLAYER_FLAGS_CHANGED", "party1")
     p.shown = pShown
+    S.unitExists = before
+end)
+
+test("unit frames: PvP, assistant and other group symbols, off until switched on", function()
+    local OF = ns.OwnFramesModule
+    local f = OF.GetFrame("party1")
+    local before, shown = S.unitExists, f.shown
+    S.unitExists = { party1 = true }
+    f.shown = true
+    for _, k in ipairs({ "pvp", "assist", "otherparty" }) do
+        assert(f.icons[k], k .. " built")
+        assert(not OF.IconWanted(f, (function() for _, ic in ipairs(OF.ICONS) do if ic.key == k then return ic end end end)()),
+            k .. " off by default")
+    end
+    S.pvp, S.assist, S.otherParty = true, true, true
+    OF.UpdateIcons(f)
+    assert(not f.icons.pvp.shown and not f.icons.assist.shown and not f.icons.otherparty.shown, "nothing without a click")
+    assert(not f.events.UNIT_OTHER_PARTY_CHANGED, "no other group event while both symbols are off")
+    local o = OF.FrameConfig("party")
+    o.elements = { pvp = { show = true }, assist = { show = true }, otherparty = { show = true } }
+    OF:Apply()
+    assert(f.unitEvents.UNIT_FACTION[1] == "party1" and f.unitEvents.UNIT_OTHER_PARTY_CHANGED[1] == "party1",
+        "faction and other group events for the frame's unit")
+    OF.UpdateIcons(f)
+    assert(f.icons.pvp.shown and f.icons.pvp.atlas == "UI-HUD-UnitFrame-Player-PVP-HordeIcon", "PvP: faction crest")
+    assert(f.icons.assist.shown and f.icons.assist.texture:find("AssistantIcon"), "assistant")
+    assert(f.icons.otherparty.shown and f.icons.otherparty.atlas == "groupfinder-eye-single", "in another group")
+    S.ffa = true
+    OF.UpdateIcons(f)
+    assert(f.icons.pvp.atlas == "UI-HUD-UnitFrame-Player-PVP-FFAIcon", "free for all first")
+    o.elements.pvp.style = "circle"
+    S.ffa = nil
+    OF.UpdateIcons(f)
+    assert(f.icons.pvp.atlas == "UI-HUD-UnitFrame-SmallCircle-Horde", "round style")
+    S.otherParty = false
+    f:GetScript("OnEvent")(f, "UNIT_OTHER_PARTY_CHANGED", "party1")
+    assert(not f.icons.otherparty.shown, "back in this group")
+    S.pvp, S.assist = nil, nil
+    OF.UpdateIcons(f)
+    assert(not f.icons.pvp.shown and not f.icons.assist.shown, "secret answers hide the symbols")
+    o.elements = nil
+    OF:Apply()
+    assert(not f.events.UNIT_OTHER_PARTY_CHANGED, "events off again")
+    f.shown = shown
     S.unitExists = before
 end)
 

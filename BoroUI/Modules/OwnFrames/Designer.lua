@@ -23,7 +23,8 @@ local ELEMENTS = {
 -- Symbols (Icons.lua).
 local ICON_SAMPLE = { role = "roleicon-tiny-healer", leader = "UI-HUD-UnitFrame-Player-Group-LeaderIcon",
     raidtarget = "raid", ready = "ready", combat = "UI-HUD-UnitFrame-Player-CombatIcon",
-    resting = "UI-HUD-UnitFrame-Player-Rest-Flipbook" }
+    resting = "UI-HUD-UnitFrame-Player-Rest-Flipbook", pvp = "UI-HUD-UnitFrame-Player-PVP-HordeIcon",
+    assist = "Interface\\GroupFrame\\UI-Group-AssistantIcon", otherparty = "groupfinder-eye-single" }
 for _, ic in ipairs(OF.ICONS or {}) do
     ELEMENTS[#ELEMENTS + 1] = { key = ic.key, label = ic.label, icon = ic }
 end
@@ -382,7 +383,7 @@ drawBox = function(el)
             if styles and OF.IconLook then
                 local e = entry(el.key)
                 local style = (e and e.style) or styles[1][1]
-                local sample = ({ role = "HEALER", ready = "ready" })[el.key]
+                local sample = ({ role = "HEALER", ready = "ready", pvp = "Horde" })[el.key]
                 local look = OF.IconLook(el.key, style, sample)
                 b.tex:SetTexCoord(0, 1, 0, 1)
                 b.tex:SetVertexColor(1, 1, 1, 1)
@@ -466,6 +467,8 @@ local function box(el)
             if SetRaidTargetIconTexture then SetRaidTargetIconTexture(b.tex, 8) end
         elseif a == "ready" then
             b.tex:SetAtlas("UI-LFG-ReadyMark")
+        elseif a and a:find("\\", 1, true) then
+            b.tex:SetTexture(a)
         else
             b.tex:SetAtlas(a)
             if el.key == "resting" then b.tex:SetTexCoord(0, 0.1666, 0, 0.1666) end

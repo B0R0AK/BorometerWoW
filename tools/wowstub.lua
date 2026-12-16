@@ -573,9 +573,10 @@ function UnitGetIncomingHeals() return S.secret("incheal") end
 function GetRaidTargetIndex() if S.raidIndex ~= nil then return S.raidIndex or nil end return S.secret("raidindex") end
 function UnitGroupRolesAssigned() return S.secret("role") end
 function UnitIsGroupLeader() return S.secret("leader", "boolean") end
-function UnitIsGroupAssistant() return S.secret("assist", "boolean") end
-function UnitIsPVP() return S.secret("pvp", "boolean") end
-function UnitIsPVPFreeForAll() return S.secret("ffa") end
+function UnitIsGroupAssistant() if S.assist ~= nil then return S.assist end return S.secret("assist", "boolean") end
+function UnitIsPVP() if S.pvp ~= nil then return S.pvp end return S.secret("pvp", "boolean") end
+function UnitIsPVPFreeForAll() if S.ffa ~= nil then return S.ffa end return S.secret("ffa") end
+function UnitInOtherParty() return S.otherParty or false end
 function UnitFactionGroup() return "Horde", "Horde" end
 function GetUnitPowerBarInfo(unit) return S.altBar and S.altBar[unit] or nil end
 function UnitIsAFK() return S.afk or false end
