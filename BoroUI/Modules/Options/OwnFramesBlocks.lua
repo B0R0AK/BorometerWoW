@@ -233,6 +233,7 @@ function B.General(s, f)
     s.sub("Kraft und Name")
     s.row("Kraftfarbe", UI.Choice(f, { { "type", "Nach Art" }, { "accent", "Akzent" } }, og("powerColor"), os_("powerColor"), apply))
     s.row("Namensfarbe", UI.Choice(f, { { "text", "Hell" }, { "class", "Klasse" } }, og("nameColor"), os_("nameColor"), apply))
+    s.check("Kosten des Zaubers am Kraftbalken des Spielers zeigen", og("manaCost"), os_("manaCost"), apply)
 
     -- Shields and healing.
     s.section("Schilde und Heilung", "Absorbschild, Heilabsorption und eingehende Heilung; gilt für alle Fenster")

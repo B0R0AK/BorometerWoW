@@ -67,6 +67,8 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     -- Tooltip, status text and icons, target and hover edge, class resources.
     tooltip = true, tooltipCombat = true, statusText = true, statusAway = false, statusIcons = true, targetBorder = true, hover = true,
     classPower = true, classPowerPos = "below",
+    -- Mana cost preview on the player's power bar while casting (ManaCost.lua).
+    manaCost = true,
     -- Cast bars (CastBar.lua, CastLayout.lua).
     cast = { player = true, target = true, focus = true, pet = false, boss = true, hideBlizzardPlayer = true,
         shared = true, flash = true, layouts = {}, colors = {},

@@ -82,6 +82,7 @@ function widget:SetFormattedText(f, ...)
 end
 function widget:SetValue(v) self.value = v end
 function widget:SetMinMaxValues(a, b) self.min, self.max = a, b end
+function widget:SetReverseFill(v) self.reverse = v end
 function widget:SetTexture(t) self.texture = t end
 function widget:SetRotation(r) self.rotation = r end
 function widget:SetAlpha(a) self.alpha = a end

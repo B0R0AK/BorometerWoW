@@ -14194,7 +14194,7 @@ test("elements: a unit event reaches only the elements that asked for it", funct
     table.sort(order, function(a, b) return a.order < b.order end)
     local got = {}
     for i, d in ipairs(order) do got[i] = d.name end
-    assert(table.concat(got, ",") == "name,level,color,portrait,health,power,auraRow,threat,icons,texts,bars,altpower,tint,"
+    assert(table.concat(got, ",") == "name,level,color,portrait,health,power,manaCost,auraRow,threat,icons,texts,bars,altpower,tint,"
         .. "auraElements,private,dispel,status,style,crest,state", table.concat(got, ","))
 
     local t = BorometerUnit_target
@@ -27048,6 +27048,51 @@ test("unit frames: PvP, assistant and other group symbols, off until switched on
     assert(not f.events.UNIT_OTHER_PARTY_CHANGED, "events off again")
     f.shown = shown
     S.unitExists = before
+end)
+
+test("unit frames: the cost of the running cast lights up the end of the player's power fill", function()
+    local OF = ns.OwnFramesModule
+    local o = ns.Config:Get("ownframes")
+    local f = BorometerUnit_player
+    local b = f.manaCost
+    assert(b and b.reverse and not b.shown, "a backwards bar, hidden at rest")
+    assert(not BorometerUnit_target.manaCost, "player frame only")
+    assert(o.manaCost == true, "on by default")
+    assert(f.unitEvents.UNIT_SPELLCAST_START[1] == "player" and f.unitEvents.UNIT_SPELLCAST_SUCCEEDED[1] == "player",
+        "cast events of the player only")
+    local p = b.points[1]
+    assert(p[1] == "TOPRIGHT" and p[2] == f.power:GetStatusBarTexture() and p[3] == "TOPRIGHT", "at the end of the fill")
+    local keepInfo, keepSpell, keepType = UnitCastingInfo, rawget(_G, "C_Spell"), S.powerType
+    local casting = 133
+    UnitCastingInfo = function(u) if casting then return "n", "d", 1, 0, 1, false, "g", false, casting end end
+    local cost = S.secret("cost")
+    C_Spell = { GetSpellPowerCost = function(id) if id == 133 then return { { type = 3, cost = 9 }, { type = 0, cost = cost } } end end }
+    S.powerType = 0
+    local on = f:GetScript("OnEvent")
+    on(f, "UNIT_SPELLCAST_START", "player")
+    assert(b.shown and b.value == cost and issecretvalue(b.max), "cost of the bar's power, unchanged into the bar")
+    on(f, "UNIT_SPELLCAST_SUCCEEDED", "player")
+    assert(b.shown, "still casting: stays")
+    casting = nil
+    on(f, "UNIT_SPELLCAST_STOP", "player")
+    assert(not b.shown, "cast over: hidden")
+    casting = 133
+    S.powerType = 1
+    on(f, "UNIT_SPELLCAST_START", "player")
+    assert(not b.shown, "no cost in the shown power")
+    S.powerType = 0
+    casting = S.secret("spell")
+    on(f, "UNIT_SPELLCAST_START", "player")
+    assert(not b.shown, "secret spell: not looked up")
+    casting = 133
+    o.manaCost = false
+    OF:Apply()
+    assert(not f.events.UNIT_SPELLCAST_START, "switched off: no cast events")
+    on(f, "UNIT_SPELLCAST_START", "player")
+    assert(not b.shown, "switched off")
+    o.manaCost = true
+    OF:Apply()
+    UnitCastingInfo, C_Spell, S.powerType = keepInfo, keepSpell, keepType
 end)
 
 print(("OK %d tests"):format(passed))
