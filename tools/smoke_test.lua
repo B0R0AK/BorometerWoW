@@ -9856,7 +9856,7 @@ test("unit frames: round stays modest, narrow frames drop the portrait, muted bo
     local t = OF.Geometry("tot")
     local f = BorometerUnit_tot
     assert(t.bare and t.portrait == 0 and t.barW == 40 and t.barX == 0, "too narrow: the bar alone, full width")
-    assert(not f.portrait.shown and not f.roundParts.rim.shown and f.roundParts.edges[f.health].cut[1] and f.roundParts.edges[f.health].cut[2], "no ring, round at both ends")
+    assert(not f.portrait.shown and not f.roundParts.rim.shown and f.health:GetStatusBarTexture().masks[f.roundParts.edges[f.health].masks[1]] and f.health:GetStatusBarTexture().masks[f.roundParts.edges[f.health].masks[2]], "no ring, round at both ends")
     o.width = w
     OF:Apply()
     assert(not OF.Geometry("tot").bare and f.roundParts.rim.shown, "wide enough again: the portrait is back")
@@ -10097,7 +10097,14 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     assert(pill.lines[2].shown and not pill.lines[1].shown and pill.lines[1].texture:find("uf%-arc%-left"), "outline, none at the flat end")
     assert(pill.lines[3].points[1][1] == "TOPLEFT", "straight edge runs from the flat end")
     assert(r.lvRim.shown and f.level.points[1][2] == r.lvRim and f.name.points[1][1] == "BOTTOMLEFT" and g.head > 0, "level in its disc, name above the bar")
-    assert(BorometerUnit_target.name.points[1][1] == "BOTTOMRIGHT" and r.edges[f.health].cut[2], "target mirrored")
+    do
+        local t = BorometerUnit_target
+        local te = t.roundParts.edges[t.health]
+        local tf = t.health:GetStatusBarTexture()
+        assert(t.name.points[1][1] == "BOTTOMRIGHT" and tf.masks[te.masks[1]] and not tf.masks[te.masks[2]], "target mirrored")
+        assert(f.myHeal:GetStatusBarTexture().masks[pill.masks[2]] and f.health.shade[1].masks[pill.masks[2]], "incoming heals and the depth cut too")
+        assert(pill.masks[2].w == math.min(g.health, g.barW) and pill.masks[2].h == g.health, "sized from the layout's numbers")
+    end
     assert(f.plate.fill.shown == false and f.spark.shown == false, "no plate, no straight light edge")
     -- Threat: the ring and the bar edges take the colour, no square box (tested 02.12.2026).
     S.threat = 3

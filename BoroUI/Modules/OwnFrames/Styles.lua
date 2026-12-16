@@ -84,9 +84,10 @@ end
 
 -- Sizes the ends to the bar's height: half circles at any size. `near` (1 left, 2 right) is an
 -- end that stays flat.
-local function fitPill(b, e, near)
-    local w, h = b:GetWidth(), b:GetHeight()
-    if not (plain(w) and plain(h) and h > 0) then return end
+local function fitPill(b, e, near, w, h)
+    -- Width and height come from the layout's numbers: a bar that holds secret values may
+    -- not tell its own size.
+    if not (w and h and h > 0) then return end
     local side = math.min(h, w)
     for i = 1, 2 do
         e.masks[i]:SetTexture(Art.CapFile(b, Art.CAP[i], h), "CLAMP", "CLAMP")
@@ -107,22 +108,22 @@ end
 local function maskBar(f, b, e, on, near)
     local list = { b:GetStatusBarTexture(), b.lane }
     if b == f.health and f.absorb then
-        -- The shield, also the part beyond full health, and its stripes.
-        list[#list + 1] = f.absorb:GetStatusBarTexture()
-        list[#list + 1] = f.overAbsorb:GetStatusBarTexture()
-        list[#list + 1] = f.stripes
-        list[#list + 1] = f.overStripes
-        list[#list + 1] = f.overEdge
+        -- Shield (also beyond full health) with its stripes, incoming heals, the light edge.
+        for _, bar in ipairs({ f.absorb, f.overAbsorb, f.myHeal, f.otherHeal, f.healAbsorb }) do
+            list[#list + 1] = bar:GetStatusBarTexture()
+        end
+        for _, t in ipairs({ f.stripes, f.overStripes, f.overEdge, f.spark }) do list[#list + 1] = t end
     end
     for _, t in ipairs(b.shade or {}) do list[#list + 1] = t end
-    e.cut = e.cut or {}
+    -- Kept per texture: one made later (the depth, switched on afterwards) is cut too.
+    e.cut = e.cut or { {}, {} }
     for i, m in ipairs(e.masks) do
         local want = on and i ~= near
-        if want ~= (e.cut[i] or false) then
-            for _, t in ipairs(list) do
+        for _, t in ipairs(list) do
+            if want ~= (e.cut[i][t] or false) then
                 if want then t:AddMaskTexture(m) else t:RemoveMaskTexture(m) end
+                e.cut[i][t] = want or nil
             end
-            e.cut[i] = want
         end
     end
     for i, t in ipairs(e.lines) do t:SetShown(on and i ~= near) end
@@ -188,7 +189,7 @@ local function applyRound(f, o, g, on)
                 r.edges[b] = e
             end
             local near = not g.bare and (g.mirror and 2 or 1) or nil
-            fitPill(b, e, near)
+            fitPill(b, e, near, b == f.health and g.barW or g.powerW, b == f.health and g.health or g.power)
             maskBar(f, b, e, true, near)
             for _, t in ipairs(e.lines) do t:SetVertexColor(ec[1], ec[2], ec[3], ec[4] or 1) end
         end
@@ -227,7 +228,7 @@ end
 
 -- Glass: both ends of the bars round, with a thin light outline.
 local GLASS_EDGE = { 1, 1, 1, 0.3 }
-local function applyGlass(f, on)
+local function applyGlass(f, g, on)
     local p = f.glassParts
     if not on and not (p and p.on) then return end
     if not p then
@@ -241,7 +242,7 @@ local function applyGlass(f, on)
             p.edges[b] = e
             for _, t in ipairs(e.lines) do t:SetVertexColor(GLASS_EDGE[1], GLASS_EDGE[2], GLASS_EDGE[3], GLASS_EDGE[4]) end
         end
-        if on then fitPill(b, e) end
+        if on then fitPill(b, e, nil, b == f.health and g.barW or g.powerW, b == f.health and g.health or g.power) end
         maskBar(f, b, e, on)
     end
     p.on = on
@@ -269,7 +270,7 @@ function OF.LayoutStyle(f, o, g, S)
     -- Undo first, then dress: both touch the portrait's mask and crop.
     local glass = (g.pill and not round and not blizz) and true or false
     if not round then applyRound(f, o, g, false) end
-    applyGlass(f, glass)
+    applyGlass(f, g, glass)
     if not blizz and OF.ApplyBlizzard then OF.ApplyBlizzard(f, o, g, false) end
     if round then applyRound(f, o, g, true) end
     if blizz then OF.ApplyBlizzard(f, o, g, true) end

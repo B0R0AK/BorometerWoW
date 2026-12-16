@@ -111,6 +111,7 @@ end
 function OF.LayoutTexts(f, o)
     if not f.texts then return end
     local h = f:GetHeight() or o.health
+    local any = false
     for i, key in ipairs(SLOTS) do
         local fs, e = f.texts[key], slot(o, key)
         local x, y = OF.TextDefault(i, f:GetWidth() or o.width, h, f.key)
@@ -120,13 +121,17 @@ function OF.LayoutTexts(f, o)
         local t = type(e) == "table" and e or nil
         local file = t and t.font and ns.Look:FontPath(t.font) or Theme.bodyBold
         Theme:ApplyOutline(fs, file, t and t.size or 11, t and t.outline, "", 1)
-        fs:SetShown(type(e) == "table" and e.show == true and e.content ~= nil)
+        local on = type(e) == "table" and e.show == true and e.content ~= nil
+        fs:SetShown(on)
+        any = any or on
     end
+    -- Kept for the events: a frame without free texts skips them.
+    f.textsOn = any
 end
 
 -- Fills the slots; kind "health" / "power" / "other" only the matching ones, nil all.
 function OF.UpdateTexts(f, kind)
-    if not f.texts then return end
+    if not f.texts or f.textsOn == false then return end
     local o = OF.FrameConfig(f.key)
     local u = f.unit
     for _, key in ipairs(SLOTS) do
