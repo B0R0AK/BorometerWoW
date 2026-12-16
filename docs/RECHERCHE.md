@@ -1270,7 +1270,7 @@ Belegt aus dem Quelltext (`.refs/wow-ui-forever`, Retail dateigleich): Aufbau, E
 
 ## Einheitenfenster: Lücken gegenüber Blizzards Fenstern (16.12.2026)
 
-Gelesen: `.refs/wow-ui-forever/Interface/AddOns/Blizzard_UnitFrame/` (M = `Mainline/`, C = `Camelot/`) und die Secret-Flags je Funktion in `Blizzard_APIDocumentationGenerated`. Wie sich die Flags im Kampf auswirken, ist nicht im Spiel geprüft; die Aufwände sind geschätzt. Nichts davon ist gebaut.
+Gelesen: `.refs/wow-ui-forever/Interface/AddOns/Blizzard_UnitFrame/` (M = `Mainline/`, C = `Camelot/`) und die Secret-Flags je Funktion in `Blizzard_APIDocumentationGenerated`. Wie sich die Flags im Kampf auswirken, ist nicht im Spiel geprüft; die Aufwände sind geschätzt. Gebaut am 16.12.2026 (ungeprüft im Spiel): Fahrzeug-Tausch, alternative Kraftleiste, AFK/DND/Unbewusst, Symbole für PvP, Assistent und andere Gruppe, Zauberkosten-Vorschau; der PvP-Timer nicht.
 
 | Funktion | Blizzard-Quelle | BoroUI | API, Ereignisse | Secret-Risiko | Aufwand |
 |---|---|---|---|---|---|
