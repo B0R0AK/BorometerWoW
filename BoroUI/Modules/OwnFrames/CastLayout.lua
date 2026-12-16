@@ -231,7 +231,8 @@ end
 -- Place "Lichtkante": the unit frame's health bar is the cast bar. A light veil with a bright
 -- edge runs over it; symbol, spell and time stand at its lower left. h: height of the health bar.
 CL.VEIL_ALPHA = 0.4
-function CL.ApplyVeil(c, lay, w, h)
+function CL.ApplyVeil(c, lay, w, h, pad, padR)
+    pad, padR = pad or 0, padR or 0
     c.plate:SetShown(false)
     c.lane:SetAlpha(0)
     c.bar:ClearAllPoints()
@@ -247,23 +248,26 @@ function CL.ApplyVeil(c, lay, w, h)
     c.icon:SetShown(ic.show and true or false)
     c.icon:SetSize(s, s)
     c.icon:ClearAllPoints()
-    c.icon:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 5, 4)
-    -- Spell after the symbol, time after the spell: the right side stays free for the health number.
-    setFont(c.name, lay.name, s, "", "body", 1)
-    c.name:ClearAllPoints()
-    c.name:SetPoint("LEFT", c, "BOTTOMLEFT", ic.show and (s + 10) or 6, 4 + s / 2)
-    c.name:SetJustifyH("LEFT")
-    c.name:SetWidth(0)  -- as wide as its text
-    c.name:SetShown(lay.name.show and true or false)
+    c.icon:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 5 + pad, 4)
+    -- Spell after the symbol, the time at the far end; a long spell name is cut off before it.
+    local y = 4 + s / 2
     setFont(c.time, lay.time, s, "OUTLINE", "display", 0)
     c.time:ClearAllPoints()
-    if lay.name.show then
-        c.time:SetPoint("LEFT", c.name, "RIGHT", 8, 0)
-    else
-        c.time:SetPoint("LEFT", c, "BOTTOMLEFT", ic.show and (s + 10) or 6, 4 + s / 2)
-    end
-    c.time:SetJustifyH("LEFT")
+    c.time:SetPoint("RIGHT", c, "BOTTOMRIGHT", -6 - padR, y)
+    c.time:SetJustifyH("RIGHT")
     c.time:SetShown(lay.time.show and true or false)
+    setFont(c.name, lay.name, s, "", "body", 1)
+    c.name:ClearAllPoints()
+    c.name:SetPoint("LEFT", c, "BOTTOMLEFT", pad + (ic.show and (s + 10) or 6), y)
+    if lay.time.show then
+        c.name:SetPoint("RIGHT", c.time, "LEFT", -6, 0)
+    else
+        c.name:SetPoint("RIGHT", c, "BOTTOMRIGHT", -6 - padR, y)
+    end
+    c.name:SetJustifyH("LEFT")
+    c.name:SetWidth(0)  -- the two points set the width
+    c.name:SetWordWrap(false)
+    c.name:SetShown(lay.name.show and true or false)
     -- The shield on the symbol; without a symbol the grey veil alone says "not interruptible".
     c.shield:SetSize(s + 6, (s + 6) * 1.14)
     c.shield:ClearAllPoints()

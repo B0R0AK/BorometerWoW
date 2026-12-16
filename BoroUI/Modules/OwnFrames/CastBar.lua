@@ -44,6 +44,32 @@ local function wanted(key) return cfg()[CL.Norm(key)] and not (replaced and key 
 local function on(c) return wanted(c.key) end
 M.IsOn = wanted
 
+-- Round ends for the veil, where the health bar under it is round. A mask is a picture whose
+-- alpha cuts another texture.
+local function veilCaps(c, h, left, right)
+    if not c.caps then
+        if not (left or right) then return end
+        local Art = ns.OwnFramesModule.RingArt
+        c.caps, c.capOn = {}, {}
+        for i, side in ipairs({ "LEFT", "RIGHT" }) do
+            local m = c:CreateMaskTexture()
+            m:SetTexture(Art.CAP[i], "CLAMP", "CLAMP")
+            m:SetPoint(side, c, side, 0, 0)
+            c.caps[i] = m
+        end
+    end
+    for i, want in ipairs({ left and true or false, right and true or false }) do
+        local m = c.caps[i]
+        m:SetSize(h, h)
+        if want ~= (c.capOn[i] or false) then
+            for _, t in ipairs({ c.bar:GetStatusBarTexture(), c.flash }) do
+                if want then t:AddMaskTexture(m) else t:RemoveMaskTexture(m) end
+            end
+            c.capOn[i] = want
+        end
+    end
+end
+
 -- Colour objects for the *FromBoolean calls; alpha below 1 for the veil over the health bar.
 local colorObj = {}
 local function colorOf(state, alpha)
@@ -221,13 +247,8 @@ local function place(c)
             ns.Mover:SetActive("CastBar_" .. k, false)
         end
         c:SetParent(f)
-        -- A round end of the health bar stays free: the veil is a box and would stick out.
-        local g = ns.OwnFramesModule.Geometry(k)
-        local cap = (g.round or g.pill) and math.floor(g.health / 2) or 0
-        local left = (g.pill or g.bare or g.mirror) and cap or 0
-        local right = (g.pill or g.bare or not g.mirror) and cap or 0
-        c:SetPoint("TOPLEFT", f.health, "TOPLEFT", left, 0)
-        c:SetPoint("BOTTOMRIGHT", f.health, "BOTTOMRIGHT", -right, 0)
+        c:SetPoint("TOPLEFT", f.health, "TOPLEFT", 0, 0)
+        c:SetPoint("BOTTOMRIGHT", f.health, "BOTTOMRIGHT", 0, 0)
         -- The frame's health text would lie under the spell's name: it rests while the veil shows.
         if not c.veilHook then
             c.veilHook = true
@@ -266,8 +287,14 @@ local function place(c)
     if c.veil then
         local OF = ns.OwnFramesModule
         local g = OF.Geometry(k)
-        CL.ApplyVeil(c, lay, w, math.max(12, g.round and g.health or (g.h - (g.power or 0))))
+        local left = g.pill or g.bare or (g.round and g.mirror)
+        local right = g.pill or g.bare or (g.round and not g.mirror)
+        -- Symbol and name start after the round end.
+        CL.ApplyVeil(c, lay, w, math.max(12, g.round and g.health or (g.h - (g.power or 0))),
+            left and math.floor(g.health * 0.3) or 0, right and math.floor(g.health * 0.3) or 0)
+        veilCaps(c, g.health, left, right)
     else
+        veilCaps(c, 1, false, false)
         CL.Apply(c, lay, w, c.unit == "player")
     end
     -- Auras of target and focus move below a bar hanging under the frame.

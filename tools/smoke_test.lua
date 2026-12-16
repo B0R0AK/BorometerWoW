@@ -3086,7 +3086,7 @@ test("cast bars: place \"Lichtkante\", the health bar is the bar, a veil with a 
     assert(c.veil and c:GetParent() == f and c.points[1][2] == f.health, "on the health bar")
     assert(c:GetFrameLevel() == f:GetFrameLevel() + 4 and c.top:GetFrameLevel() < f:GetFrameLevel() + 20, "above the health bar, below the frame's texts")
     assert(c.lane.alpha == 0 and c.spark.on and c.spark.w == 2, "no lane of its own, the edge always shows")
-    assert(c.icon.points[1][1] == "BOTTOMLEFT" and c.time.points[1][2] == c.name, "symbol, spell and time at the lower left")
+    assert(c.icon.points[1][1] == "BOTTOMLEFT" and c.time.points[1][1] == "RIGHT" and c.name.points[2][2] == c.time, "symbol and spell at the lower left, the time at the far end, a long name cut before it")
     assert(CB.BelowFrame("target") == nil and CB.GroupExtra("boss1") >= 0, "no room taken under the frame")
     -- The fill is a veil: the colours go to the engine with the veil's alpha.
     S.unitExists = { target = true }
@@ -3099,6 +3099,22 @@ test("cast bars: place \"Lichtkante\", the health bar is the bar, a veil with a 
     assert(c.flash.alpha == 0.4, "a light flash over the health bar")
     c.fade:GetScript("OnFinished")(c.fade)
     S.casts.target = nil
+    -- On a round health bar the veil is round too: masks on its fill, the symbol set in.
+    do
+        local oc = ns.Config:Get("ownframes")
+        local style = oc.style
+        oc.style = "round"
+        ns.OwnFramesModule:Apply()
+        ns.CastBarModule:Apply()
+        local fill = c.bar:GetStatusBarTexture()
+        assert(c.points[1][4] == 0 and c.points[2][4] == 0, "the veil covers the whole health bar")
+        assert(fill.masks[c.caps[1]] and not fill.masks[c.caps[2]] and c.flash.masks[c.caps[1]], "target: round at the left end only")
+        assert(c.caps[1].h == f.health:GetHeight() and c.icon.points[1][4] > 5, "cap as high as the bar, symbol after it")
+        oc.style = style
+        ns.OwnFramesModule:Apply()
+        ns.CastBarModule:Apply()
+        assert(not fill.masks[c.caps[1]] and c.icon.points[1][4] == 5, "square again")
+    end
     -- Back under the frame: lane and full colours again.
     p.mode, p.side = mode, side
     CB:Apply()
