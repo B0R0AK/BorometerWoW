@@ -2926,6 +2926,25 @@ test("cast bars: at the frame below or above, on their own with a mover, back wi
     p.width = 230
 end)
 
+test("cast bars: Blizzard's bar stays unseen after an interrupt", function()
+    local CB = ns.CastBarModule
+    local b = PlayerCastingBarFrame
+    local o = ns.Config:Get("ownframes").cast
+    assert(not CB.Replaced() and o.player and o.hideBlizzardPlayer, "BoroUI's bar is on, Blizzard's hidden")
+    CB:Apply()
+    b:Show()
+    b.HoldFadeOutAnim:Play()  -- Blizzard plays this on an interrupt; it would lift the alpha to 1
+    assert(not b.HoldFadeOutAnim:IsPlaying() and not b.shown and b.alpha == 0, "animation stopped, bar hidden")
+    o.hideBlizzardPlayer = false
+    CB:Apply()
+    b:Show()
+    b.HoldFadeOutAnim:Play()
+    assert(b.HoldFadeOutAnim:IsPlaying() and b.shown and b.alpha == 1, "setting off: Blizzard's bar is left alone")
+    b.HoldFadeOutAnim:Stop()
+    o.hideBlizzardPlayer = true
+    CB:Apply()
+end)
+
 test("cast bars: the player bar steps aside when another addon switched Blizzard's bar off", function()
     local CB = ns.CastBarModule
     local o = ns.Config:Get("ownframes").cast

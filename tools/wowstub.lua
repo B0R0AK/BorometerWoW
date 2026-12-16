@@ -566,6 +566,7 @@ PlayerCastingBarFrame = CreateFrame("StatusBar", "PlayerCastingBarFrame")
 PlayerCastingBarFrame.unit = "player"
 PlayerCastingBarFrame:RegisterEvent("UNIT_SPELLCAST_START")  -- Blizzard's bar listens for casts
 function PlayerCastingBarFrame:SetUnit(unit) self.unit = unit end
+PlayerCastingBarFrame.HoldFadeOutAnim = PlayerCastingBarFrame:CreateAnimationGroup()
 -- Frame extras (V04). Identity-restricted flags and incoming heals are secret, like on an instance map.
 function UnitGetIncomingHeals() return S.secret("incheal") end
 function GetRaidTargetIndex() if S.raidIndex ~= nil then return S.raidIndex or nil end return S.secret("raidindex") end

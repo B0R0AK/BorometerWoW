@@ -337,17 +337,29 @@ local function build(u, f)
 end
 
 -- Blizzard's own player cast bar would show twice.
+local quiet = false
 local function quietBlizzard()
     local b = PlayerCastingBarFrame
-    if not ns.Skin.IsWidget(b) or b.bmQuiet then return end
-    b.bmQuiet = true
+    if not ns.Skin.IsWidget(b) or quiet then return end
+    quiet = true
+    local function on() return not replaced and cfg().player and cfg().hideBlizzardPlayer end
     local busy = false
+    -- hooksecurefunc runs our code after Blizzard's without replacing it.
     hooksecurefunc(b, "SetAlpha", function(self)
-        if busy or replaced or not (cfg().player and cfg().hideBlizzardPlayer) then return end
+        if busy or not on() then return end
         busy = true
         self:SetAlpha(0)
         busy = false
     end)
+    -- After an interrupt this animation shows the bar for a second without calling SetAlpha.
+    local hold = b.HoldFadeOutAnim
+    if ns.Skin.IsWidget(hold) and hold.Play and hold.Stop then
+        hooksecurefunc(hold, "Play", function(self)
+            if not on() then return end
+            self:Stop()
+            b:Hide()  -- what the animation does when it ends
+        end)
+    end
     b:SetAlpha(0)
 end
 
@@ -389,7 +401,7 @@ function M:Apply()
     readReplaced()
     if replaced then  -- the other addon decides about Blizzard's bar
     elseif cfg().player and cfg().hideBlizzardPlayer then quietBlizzard()
-    elseif ns.Skin.IsWidget(PlayerCastingBarFrame) and PlayerCastingBarFrame.bmQuiet then PlayerCastingBarFrame:SetAlpha(1) end
+    elseif quiet then PlayerCastingBarFrame:SetAlpha(1) end
     if M.Designer and M.Designer.Refresh then M.Designer.Refresh() end
 end
 
