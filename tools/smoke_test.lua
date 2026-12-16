@@ -9845,6 +9845,31 @@ test("unit frames: design glass has round bars without a plate, compact a dark e
     OF:Apply()
 end)
 
+test("unit frames: round bar ends cut the debuff colour too, no square edge around the ring", function()
+    local OF = ns.OwnFramesModule
+    local DG = OF.DispelGlow
+    local c = ns.Config:Get("ownframes")
+    local style = c.style
+    c.style = "round"
+    OF:Apply()
+    DG.Preview(true)
+    local f = BorometerUnit_player
+    local wash = DG._holders.player.sample
+    local far = f.roundParts.edges[f.health].masks[2]
+    assert(wash and wash.masks[far], "the sample is cut like the health bar")
+    DG.Apply()
+    DG.Preview(true)
+    local edge = DG._samples.player.edges[3]
+    assert(edge.w < 0.01, "the square edge is gone")
+    c.style = "flat"
+    OF:Apply()
+    DG.Preview(true)
+    assert(not wash.masks[far] and edge.w >= 1, "flat design: nothing cut, the edge is back")
+    DG.Preview(false)
+    c.style = style
+    OF:Apply()
+end)
+
 test("unit frames: round stays modest, narrow frames drop the portrait", function()
     local OF = ns.OwnFramesModule
     local c = ns.Config:Get("ownframes")

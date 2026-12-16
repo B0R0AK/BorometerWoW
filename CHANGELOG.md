@@ -1113,3 +1113,5 @@
 - Einheitenfenster, Zauberkosten (Auftrag des Eigentümers, 16.12.2026): Während der Spieler zaubert, leuchtet das Ende der Kraftfüllung im Spielerfenster so weit auf, wie der Zauber kostet (wie bei Blizzard, Kosten aus `C_Spell.GetSpellPowerCost` in der Kraft, die der Balken zeigt). Schalter „Kosten des Zaubers am Kraftbalken des Spielers zeigen“ unter „Kraft und Name“, Standard an. Mana neben einer anderen Hauptkraft (Druide in Gestalt, Schattenpriester) zeigt schon das Designer-Element „Zweite Kraft“ mit der Art „Mana“; es blendet sich aus, solange die Hauptleiste selbst Mana zeigt. Noch nicht im Spiel geprüft.
 
 - Einheitenfenster: „Helle Farben deaktivieren“ dunkelt auch das Weiß des Priesters wieder voll ab (wie die anderen Klassen, Helligkeit 0,55 statt 0,75). Noch nicht im Spiel geprüft.
+
+- Einheitenfenster, Farbe entfernbarer Debuffs: In Designs mit runden Balkenenden (Rund, Glas) folgt die Einfärbung jetzt der runden Form des Lebensbalkens, und der eckige Rahmen um das ganze Fenster entfällt dort. Gilt auch für die Vorschau bei offenem Menü. Noch nicht im Spiel geprüft.

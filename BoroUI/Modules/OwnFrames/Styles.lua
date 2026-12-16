@@ -114,6 +114,12 @@ local function maskBar(f, b, e, on, near)
         end
         for _, t in ipairs({ f.stripes, f.overStripes, f.overEdge, f.spark }) do list[#list + 1] = t end
     end
+    if b == f.health then
+        -- The colour of a debuff the player can remove (DispelGlow.lua).
+        for _, t in ipairs(OF.DispelGlow and OF.DispelGlow.Washes(f) or {}) do list[#list + 1] = t end
+        e.on, e.near = on, near
+        if on then f.healthCut = e end
+    end
     for _, t in ipairs(b.shade or {}) do list[#list + 1] = t end
     -- Kept per texture: one made later (the depth, switched on afterwards) is cut too.
     e.cut = e.cut or { {}, {} }
@@ -142,6 +148,12 @@ local function roundBars(f)
     local list = { f.health }
     if f.power then list[2] = f.power end
     return list
+end
+
+-- Cuts the health bar's textures again (one was made later).
+function OF.CutHealth(f)
+    local e = f.healthCut
+    if e then maskBar(f, f.health, e, e.on, e.near) end
 end
 
 local function applyRound(f, o, g, on)

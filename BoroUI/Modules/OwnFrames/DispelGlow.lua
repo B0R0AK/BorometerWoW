@@ -46,7 +46,12 @@ local function buttonsOf(holder)
     end
     return t
 end
-local function edgeSize() return math.max(1, math.min(4, cfg().edge or 2)) end
+-- A frame with round bar ends gets no square edge: the lines shrink to nothing.
+local function edgeSize(holder)
+    local cut = holder and holder.frame and holder.frame.healthCut
+    if cut and cut.on then return 0.001 end
+    return math.max(1, math.min(4, cfg().edge or 2))
+end
 
 -- The health fill of a frame, or nil.
 local function healthFill(f)
@@ -67,6 +72,9 @@ local function build(b, w, h, fill, holder)
     if cfg().area ~= "frame" and fill then wash:SetAllPoints(fill) else wash:SetAllPoints(b) end
     wash:SetTexture(Theme.bar)
     b:AddDispelTypeTexture(wash, { style = S.PreserveAsset, customDispelColorMap = washColors() })
+    -- Round bar ends cut the wash too (Styles.lua).
+    edges.wash = wash
+    if holder.frame and OF.CutHealth then OF.CutHealth(holder.frame) end
     -- 2 px lines on the frame's edge.
     for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 2 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 2 },
         { "TOPLEFT", "BOTTOMLEFT", 2, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 2, nil } }) do
@@ -74,7 +82,7 @@ local function build(b, w, h, fill, holder)
         t:SetTexture(Theme.bar)
         t:SetPoint(e[1], b, e[1], 0, 0)
         t:SetPoint(e[2], b, e[2], 0, 0)
-        if e[3] then t:SetWidth(edgeSize()) else t:SetHeight(edgeSize()) end
+        if e[3] then t:SetWidth(edgeSize(holder)) else t:SetHeight(edgeSize(holder)) end
         t.vertical = e[3] ~= nil
         edges[#edges + 1] = t
         b:AddDispelTypeTexture(t, { style = S.PreserveAsset })
@@ -87,7 +95,7 @@ local function resize(holder, w, h)
     for b, edges in pairs(buttonsOf(holder)) do
         b:SetSize(w, h)
         for _, t in ipairs(edges) do
-            if t.vertical then t:SetWidth(edgeSize()) else t:SetHeight(edgeSize()) end
+            if t.vertical then t:SetWidth(edgeSize(holder)) else t:SetHeight(edgeSize(holder)) end
         end
     end
 end
@@ -131,6 +139,7 @@ local function create(key, f)
     holder:SetAllPoints(f)
     holder:SetFrameLevel(f:GetFrameLevel() + 3)  -- over the buff colour, under shields and texts
     holder.unit = f:GetAttribute("unit") or f.unit
+    holder.frame = f
     local ok, c = pcall(CreateFrame, "AuraContainer", nil, holder, "CustomAuraContainerTemplate")
     if not ok or not c then return end
     holder.container = c
@@ -233,6 +242,13 @@ end
 local M = {}
 OF.DispelGlow = M
 M.Color = dispelColor  -- tests
+-- The wash textures of a frame (Styles.lua cuts them like the health bar).
+function M.Washes(f)
+    local holder = holders[f.key]
+    local out = { holder and holder.sample }
+    for _, edges in pairs(holder and holder.buttons or {}) do out[#out + 1] = edges.wash end
+    return out
+end
 M.WashColors = washColors  -- tests
 
 function M.Build()
@@ -336,10 +352,12 @@ function M.Preview(on)
                     s.edges[#s.edges + 1] = t
                 end
                 samples[key] = s
+                holder.sample = s.wash
+                if holder.frame and OF.CutHealth then OF.CutHealth(holder.frame) end
             end
             s.wash:SetAlpha(washAlpha())
             for _, t in ipairs(s.edges) do
-                if t.vertical then t:SetWidth(edgeSize()) else t:SetHeight(edgeSize()) end
+                if t.vertical then t:SetWidth(edgeSize(holder)) else t:SetHeight(edgeSize(holder)) end
             end
             s:Show()
         elseif s then
@@ -349,6 +367,7 @@ function M.Preview(on)
 end
 
 M._holders = holders  -- tests
+M._samples = samples  -- tests
 M._compact = compact
 
 -- Element register.
