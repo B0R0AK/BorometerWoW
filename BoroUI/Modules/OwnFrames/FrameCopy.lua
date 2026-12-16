@@ -12,16 +12,52 @@ OF.IsTierKey = isTier
 OF.DESIGNS = {
     { "flat", "Flach", "Schlichte Balken, Texte im Balken" },
     { "portrait", "Mit Porträt", "Bild der Einheit neben den Balken, am Ziel rechts" },
-    { "metal", "Glühendes Metall", "Geschmiedete Platte, Name darüber" },
     { "glass", "Glas", "Durchscheinend, Texte über dem Balken" },
     { "compact", "Kompakt", "Schmal und ohne Rand" },
     { "round", "Rund", "Rundes Porträt im Metallring" },
-    { "forge", "Schmiede", "Blizzards Aufbau im BoroUI-Stil, frei in der Größe" },
     { "blizzard", "Blizzard", "Blizzards Rahmenbilder, feste Größe" },
 }
 -- Designs of a raid tier.
-OF.TIER_DESIGNS = { { "default", "Standard" }, { "flat", "Flach" }, { "metal", "Glühendes Metall" },
+OF.TIER_DESIGNS = { { "default", "Standard" }, { "flat", "Flach" },
     { "glass", "Glas" }, { "compact", "Kompakt" } }
+
+-- Texts moved in the designer sit at fixed spots of one design; another design has other bars.
+local TEXT_KEYS = { "name", "health", "level", "power" }
+local function eachFrame(fn)
+    for _, o in pairs(ns.Config:Get("ownframes").frames) do
+        if type(o) == "table" then fn(o) end
+    end
+end
+-- Picks a design: each frame's moved texts stay with the old design and come back with it.
+function OF.PickDesign(name)
+    local c = ns.Config:Get("ownframes")
+    local old = OF.GONE_STYLES[c.style] or c.style
+    if name ~= old then
+        eachFrame(function(o)
+            local els = type(o.elements) == "table" and o.elements or {}
+            local kept, back = {}, type(o.textPlaces) == "table" and o.textPlaces[name] or {}
+            for _, k in ipairs(TEXT_KEYS) do
+                kept[k] = els[k]
+                els[k] = back[k]
+            end
+            if next(kept) or next(back) then
+                o.textPlaces = type(o.textPlaces) == "table" and o.textPlaces or {}
+                o.textPlaces[old] = next(kept) and kept or nil
+                o.textPlaces[name] = nil
+                o.elements = els
+            end
+        end)
+    end
+    c.style = name
+end
+-- Puts every moved text back on the design's own spot.
+function OF.ResetTextPlaces()
+    eachFrame(function(o)
+        if type(o.elements) == "table" then
+            for _, k in ipairs(TEXT_KEYS) do o.elements[k] = nil end
+        end
+    end)
+end
 
 -- Size fields: key, label, min, max, step, kind (px | pxOff | pct).
 local FRAME_SIZE = {
@@ -69,13 +105,13 @@ function OF.DesignChoices(key)
 end
 function OF.DesignOf(key)
     if isTier(key) then return OF.FrameConfig(key).style or "default" end
-    return ns.Config:Get("ownframes").style or "flat"
+    return OF.DesignName()
 end
 function OF.SetDesign(key, v)
     if isTier(key) then
         OF.FrameConfig(key).style = v ~= "default" and v or nil
     else
-        ns.Config:Get("ownframes").style = v
+        OF.PickDesign(v)
     end
 end
 

@@ -165,66 +165,8 @@ local function applyRound(f, g, on)
     end
 end
 
--- Forge -------------------------------------------------------------------------------------------
-local function applyForge(f, o, g, on)
-    local r = f.forgeParts
-    if on then
-        if not r then
-            r = {}
-            r.box = f:CreateTexture(nil, "BACKGROUND")
-            r.box:SetColorTexture(0, 0, 0, 0)
-            r.plate = Theme:Plate(f, { anchor = r.box, radius = Theme.radius.popover, grad = Theme.grad.lift1,
-                ring = C.hairStrong, lit = true, shadow = "soft" })
-            r.mask = f:CreateMaskTexture()
-            r.mask:SetTexture(CIRCLE, CLAMP, CLAMP)
-            r.mask:SetAllPoints(f.portrait)
-            r.rim = Art.Texture(f, Art.RING, "ARTWORK", 2)
-            -- Level disc on the portrait's outer lower corner.
-            r.lvRim = Art.Texture(f, Art.DISC, "OVERLAY", 1)
-            f.forgeParts = r
-        end
-        r.box:ClearAllPoints()
-        r.box:SetPoint("TOPLEFT", f, "TOPLEFT", g.bodyX, g.bodyY)
-        r.box:SetSize(g.bodyW, g.bodyH)
-        r.plate:SetShown(true)
-        local rc = ringColor()
-        r.rim:SetVertexColor(rc[1], rc[2], rc[3], 1)
-        Art.PlaceRing(r.rim, f.portrait, g.portraitSize)
-        r.rim:SetShown(true)
-        r.lvRim:SetVertexColor(rc[1], rc[2], rc[3], 1)
-        if not r.on then f.portrait:AddMaskTexture(r.mask) end
-        f.portrait:SetTexCoord(0, 1, 0, 1)
-        -- The level sits in the disc, unless the designer placed it or it is off.
-        local placed = type(o.elements) == "table" and type(o.elements.level) == "table"
-        local lv = not g.small and o.showLevel ~= false and not placed
-        r.lvRim:SetShown(lv)
-        if lv then
-            local side, off = Art.Side(g.size + 12), math.floor(g.portraitSize * 0.14 + 0.5)
-            r.lvRim:SetSize(side, side)
-            r.lvRim:ClearAllPoints()
-            r.lvRim:SetPoint("CENTER", f.portrait, g.mirror and "BOTTOMRIGHT" or "BOTTOMLEFT", g.mirror and -off or off, off)
-            f.level:ClearAllPoints()
-            f.level:SetPoint("CENTER", r.lvRim, "CENTER", 0, 0)
-        end
-        r.on = true
-    elseif r and r.on then
-        r.plate:SetShown(false)
-        r.rim:SetShown(false)
-        r.lvRim:SetShown(false)
-        f.portrait:RemoveMaskTexture(r.mask)
-        f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
-        r.on = false
-    end
-end
-
 -- Round design: rim and bar edges take the threat colour (nil: their own). True when round.
 function OF.RoundThreat(f, c)
-    local fg = f.forgeParts
-    if fg and fg.on then
-        local rim = c or ringColor()
-        fg.rim:SetVertexColor(rim[1], rim[2], rim[3], 1)
-        return true
-    end
     local r = f.roundParts
     if not (r and r.on) then return false end
     local rim = c or ringColor()
@@ -243,40 +185,24 @@ function OF.LayoutStyle(f, o, g, S)
     local round = (S.round and g.round) and true or false
     local blizz = (S.blizzard and g.fixed) and true or false
     -- Undo first, then dress: both touch the portrait's mask and crop.
-    local forge = (S.forge and g.forge) and true or false
-    if not forge then applyForge(f, o, g, false) end
     if not round then applyRound(f, g, false) end
     if not blizz and OF.ApplyBlizzard then OF.ApplyBlizzard(f, o, g, false) end
     if round then applyRound(f, g, true) end
     if blizz then OF.ApplyBlizzard(f, o, g, true) end
-    if forge then applyForge(f, o, g, true) end
-    if round or blizz or forge then
+    if round or blizz then
         f.plate:SetShown(false)
-        f.metalPlate:SetShown(false)
         f.portraitPlate:SetShown(false)
     end
     -- The light edge at the end of the fill belongs to the flat bars.
     if f.spark then f.spark:SetShown(not (round or blizz)) end
     -- The layout painted the usual colours: a threat colour that is up comes back.
-    if f.threatLast and (round or forge) then OF.RoundThreat(f, f.threatColor) end
+    if f.threatLast and round then OF.RoundThreat(f, f.threatColor) end
 end
 
 -- Designer preview: round portrait, Blizzard's art, the note on the fixed size.
 function OF.StylePreview(preview, g, scale)
-    local blizz, round = g.fixed and g.spec, g.round or g.forge
+    local blizz, round = g.fixed and g.spec, g.round
     if preview.plate then preview.plate:SetShown(not (blizz or round)) end
-    if g.forge and not preview.body then
-        preview.body = preview:CreateTexture(nil, "BACKGROUND")
-        preview.body:SetColorTexture(C.comb2[1], C.comb2[2], C.comb2[3], 1)
-    end
-    if preview.body then
-        preview.body:SetShown(g.forge and true or false)
-        if g.forge then
-            preview.body:ClearAllPoints()
-            preview.body:SetPoint("TOPLEFT", preview, "TOPLEFT", g.bodyX * scale, g.bodyY * scale)
-            preview.body:SetSize(g.bodyW * scale, g.bodyH * scale)
-        end
-    end
     local port = preview.portrait
     if port and not preview.circle and preview.CreateMaskTexture then
         preview.circle = preview:CreateMaskTexture()

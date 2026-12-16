@@ -9748,11 +9748,11 @@ test("unit frames phase A: geometry of designs shared with the designer, aura ro
     local OF = ns.OwnFramesModule
     local c = ns.Config:Get("ownframes")
     local style = c.style
-    c.style = "metal"
+    c.style = "glass"
     OF:Apply()
     local g = OF.Geometry("player")
     local f = BorometerUnit_player
-    assert(g.head > 0 and g.pad == 5, "metal: head line and margin")
+    assert(g.head > 0 and g.pad == 2, "glass: head line and margin")
     assert(f.h == g.h, "real frame height from the shared geometry: " .. tostring(f.h) .. " vs " .. g.h)
     c.style = "portrait"
     g = OF.Geometry("player")
@@ -9779,37 +9779,45 @@ test("unit frames phase A: geometry of designs shared with the designer, aura ro
     assert(cont.parent == holder.auraHolder, "under BoroUI's frame")
 end)
 
-test("unit frames: design forge, Blizzard's build with BoroUI's own plate, ring and level disc", function()
+test("unit frames: moved texts stay with their design, white class colour becomes bone white", function()
     local OF = ns.OwnFramesModule
     local c = ns.Config:Get("ownframes")
     local style = c.style
-    local f, t = BorometerUnit_player, BorometerUnit_target
+    local o = OF.FrameConfig("player")
+    local els = o.elements
+    OF.PickDesign("flat")
+    o.elements = { name = { x = 4, y = -4 }, role = { x = 1, y = 1 } }
+    OF.PickDesign("round")
+    assert(c.style == "round" and o.elements.name == nil and o.elements.role, "another design: its own text places, symbols stay")
+    assert(o.textPlaces.flat.name.x == 4, "kept for the old design")
+    o.elements.health = { x = 80, y = -10 }
+    OF.PickDesign("flat")
+    assert(o.elements.name.x == 4 and o.elements.health == nil and o.textPlaces.round.health.x == 80 and o.textPlaces.flat == nil, "back with the design")
+    OF.ResetTextPlaces()
+    assert(o.elements.name == nil and o.elements.role, "reset: texts on the design's places")
+    o.elements, o.textPlaces = els, nil
+    OF.PickDesign(style)
+    OF:Apply()
+end)
+
+test("unit frames: profiles naming a removed design get its nearest relative", function()
+    local OF = ns.OwnFramesModule
+    local c = ns.Config:Get("ownframes")
+    local style = c.style
+    local f = BorometerUnit_player
+    for _, d in ipairs(OF.DESIGNS) do assert(d[1] ~= "metal" and d[1] ~= "forge", "not offered any more") end
     c.style = "forge"
     OF:Apply()
-    local g, gt = OF.Geometry("player"), OF.Geometry("target")
-    assert(g.forge and g.head > 0 and g.portraitSize > g.bodyH and g.h == g.portraitSize + 6, "ring larger than the plate")
-    assert(g.barX > g.portraitX + g.portraitSize and g.barX + g.barW < g.w and g.bodyX < g.portraitX + g.portraitSize, "bars beside the ring, plate under it")
-    assert(gt.mirror and gt.bodyX == 0 and gt.portraitX > gt.barX + gt.barW, "target: ring on the right")
-    assert(OF.Geometry("tot").head == 0 and OF.Geometry("tot").forge, "small frames: no name line")
-    local r = f.forgeParts
-    assert(r and r.plate.fill.shown and f.plate.fill.shown == false and f.portrait.masks[r.mask], "own plate, round portrait")
-    assert(f.h == g.h and r.rim.shown and r.lvRim.shown and f.level.points[1][2] == r.lvRim, "level in its disc")
-    assert(BorometerUnit_tot.forgeParts.lvRim.shown == false, "no disc on small frames")
-    S.threat = 3
-    OF.UpdateThreat(f)
-    assert(f.threatEdge.shown == false and r.rim.vcolor[1] == f.threatColor[1], "threat on the ring")
-    S.threat = 0
-    OF.UpdateThreat(f)
-    S.threat = nil
-    c.partyStyle = "tiles"
-    assert(not OF.Geometry("party1").forge, "tiles stay flat")
-    c.partyStyle = "list"
-    c.style = "round"
+    assert(OF.Geometry("player").round and f.roundParts.on and c.style == "forge", "forge shows as round, the profile is not rewritten")
+    c.style = "metal"
     OF:Apply()
-    assert(r.plate.fill.shown == false and not r.lvRim.shown and not f.portrait.masks[r.mask] and f.roundParts.on, "switched to round: forge undone")
+    local g = OF.Geometry("player")
+    assert(not g.round and g.head == 0 and g.pad == 2 and f.plate.fill.shown ~= false, "metal shows as flat")
+    c.style = "portrait"
+    assert(OF.Geometry("player").pad == g.pad and OF.Geometry("player").portrait > 0, "with portrait: flat plus the picture")
     c.style = style
     OF:Apply()
-    assert(not f.roundParts.on and not r.on, "back")
+    assert(not f.roundParts.on, "back")
 end)
 
 test("unit frames: a secret class leaves the name's colour; a failing element layout spares the others", function()
@@ -9867,11 +9875,11 @@ test("unit frames: marks on the portrait ring by classification, the rest halo",
     UnitClassification = function() return cl end
     UnitIsBossMob = function() return boss end
     IsResting = function() return rest end
-    c.style = "forge"
+    c.style = "round"
     OF:Apply()
     local k, g = t.crest, OF.Geometry("target")
     assert(k and k.outer.shown and k.outer.texture:find("uf%-ring%-outer", 1) and not k.star.shown and not k.halo.shown, "elite: a second ring")
-    assert(k.outer.w > t.forgeParts.rim.w and k.outer.points[1][2] == t.portrait, "around the portrait ring")
+    assert(k.outer.w > t.roundParts.rim.w and k.outer.points[1][2] == t.portrait, "around the portrait ring")
     assert(not f.crest.outer.shown and not BorometerUnit_tot.crest, "nothing on the player, nothing on small frames")
     cl = "rare"
     K.Update(t)

@@ -146,6 +146,7 @@ M.FIXED = FIXED
 local CLASS_RGB = { [true] = {}, [false] = {} }  -- muted or not -> class -> colour
 -- The damage meter's limit for the brightness of a row (Entries.lua, lightCap).
 local CLASS_CAP = 0.55
+local BONE = { r = 0.93, g = 0.89, b = 0.80 }
 -- A frame's own health colour before the one for all.
 local function frameMode(key)
     local o = key and M.FrameConfig(key)
@@ -169,6 +170,8 @@ local function healthColor(unit, key)
                 if t then return t end
                 local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
                 if c then
+                    -- Pure white (priest) reads as an empty bar: a warm bone white instead.
+                    if c.r > 0.95 and c.g > 0.95 and c.b > 0.95 then c = BONE end
                     local lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
                     local k = muted and lum > CLASS_CAP and CLASS_CAP / lum or 1
                     t = { c.r * k, c.g * k, c.b * k }
@@ -555,31 +558,39 @@ updateAuras = function(f)
 end
 
 -- Designs: sets of numbers and switches read by layout.
---   pad, head (head line), portrait, metal, alpha (plate), lane (opacity)
+--   pad, head (head line), portrait, alpha (plate), lane (opacity)
 local STYLES = {
     flat = { pad = 2, alpha = 0.9, lane = 1 },
-    portrait = { pad = 3, alpha = 0.9, lane = 1, portrait = true },
-    metal = { pad = 5, alpha = 1, lane = 1, head = true, metal = true, nameDisplay = true },
+    portrait = { pad = 2, alpha = 0.9, lane = 1, portrait = true },
     glass = { pad = 2, alpha = 0.35, lane = 0.35, head = true, hpInHead = true, ring = C.hair },
     compact = { pad = 1, alpha = 0.9, lane = 1, ring = false },
     -- round and blizzard are drawn by Styles.lua.
     round = { pad = 0, alpha = 0, lane = 1, ring = false, round = true },
     blizzard = { pad = 0, alpha = 0, lane = 1, ring = false, blizzard = true },
-    -- Blizzard's build in BoroUI's look: portrait ring, plate, level disc (Styles.lua).
-    forge = { pad = 0, alpha = 0, lane = 1, ring = false, forge = true },
 }
 M.STYLES = STYLES
-local function styleOf() return STYLES[cfg().style] or STYLES.flat end
+-- Two designs are gone; a profile that still names one gets its nearest relative.
+local GONE = { metal = "flat", forge = "round" }
+M.GONE_STYLES = GONE
+function M.DesignName()
+    local s = cfg().style
+    return STYLES[GONE[s] or s] and (GONE[s] or s) or "flat"
+end
+local function styleOf()
+    local s = cfg().style
+    return STYLES[GONE[s] or s] or STYLES.flat
+end
 -- The design of one frame: party tiles stay flat in round and Blizzard.
 local function styleFor(key)
     local S = styleOf()
     if key and key:find("^raid") then
         -- A raid tier may have its own design.
-        S = STYLES[M.FrameConfig(key).style or false] or S
-        if S.round or S.blizzard or S.forge then return STYLES.flat end
+        local s = M.FrameConfig(key).style or false
+        S = STYLES[GONE[s] or s] or S
+        if S.round or S.blizzard then return STYLES.flat end
         return S
     end
-    if (S.round or S.blizzard or S.forge) and key and key:find("^party") and cfg().partyStyle == "tiles" then return STYLES.flat end
+    if (S.round or S.blizzard) and key and key:find("^party") and cfg().partyStyle == "tiles" then return STYLES.flat end
     return S
 end
 M.StyleFor = styleFor
@@ -621,26 +632,6 @@ function M.Geometry(key, o)
             powerX = mirror and (barX + barW - inset - tabW) or (barX + inset), powerY = barY - o.health + tuck,
             powerW = tabW, round = true, mirror = mirror,
             portraitX = mirror and (o.width - outer + ring) or ring, portraitY = -ring, portraitSize = d }
-    end
-    if S.forge then
-        -- Forge: a plate with name line and bars, a larger portrait ring on its end.
-        local pad, ring = small and 3 or 5, 3
-        local headH = small and 0 or (size + 8)
-        local barsH = o.health + (hasPower and (powerH + 1) or 0)
-        local bodyH = headH + barsH + pad * 2
-        local d = bodyH + (small and 4 or 10)
-        local outer = d + ring * 2
-        local half = math.floor(outer / 2)
-        local mirror = key == "target" or key == "focus"
-        local barW = math.max(1, o.width - outer - 4 - pad)
-        local barX = mirror and pad or (outer + 4)
-        local bodyY = -math.floor((outer - bodyH) / 2 + 0.5)
-        local barY = bodyY - pad - headH
-        return { w = o.width, h = outer, pad = 0, head = headH, portrait = outer, power = hasPower and powerH or 0,
-            health = o.health, size = size, small = small, barX = barX, barY = barY, barW = barW,
-            powerX = barX, powerY = barY - o.health - 1, powerW = barW, forge = true, mirror = mirror,
-            portraitX = mirror and (o.width - outer + ring) or ring, portraitY = -ring, portraitSize = d,
-            bodyX = mirror and 0 or half, bodyY = bodyY, bodyW = math.max(1, o.width - half), bodyH = bodyH }
     end
     local headH = (S.head and not small) and (size + 8) or 0
     local barsH = o.health + (hasPower and (powerH + 1) or 0)
@@ -703,8 +694,7 @@ local function layout(f)
     f.scaleSet = true
     end
 
-    f.plate:SetShown(not S.metal)
-    f.metalPlate:SetShown(S.metal and true or false)
+    f.plate:SetShown(true)
     f.plate:SetFill(C.pitch, S.alpha)
     f.plate:SetRing(S.ring == false and { 0, 0, 0, 0 } or (S.ring or C.hairStrong))
     -- Lane and bar texture.
@@ -791,7 +781,7 @@ local function layout(f)
         f.power:SetSize(g.powerW, math.max(1, g.round and g.power or powerH))
     end
 
-    -- Texts: in the bar, the name above it (metal) or all above it (glass).
+    -- Texts: in the bar, or all above it (glass).
     -- Layouts: split, reverse, center.
     f.name:ClearAllPoints()
     f.level:ClearAllPoints()
@@ -840,11 +830,7 @@ local function layout(f)
     end
     if (o.textSize or 0) > 0 then size = o.textSize end
     local els = type(o.elements) == "table" and o.elements or nil
-    if S.nameDisplay and not small then
-        baseFont(f.name, els and els.name, Theme.display, size + 2, Theme:Flags("OUTLINE"))
-    else
-        baseFont(f.name, els and els.name, Theme.bodyBold, size, Theme:Flags(""))
-    end
+    baseFont(f.name, els and els.name, Theme.bodyBold, size, Theme:Flags(""))
     baseFont(f.hpText, els and els.health, Theme.bodyBold, size, Theme:Flags(""))
     baseFont(f.level, els and els.level, Theme.display, size, Theme:Flags("OUTLINE"))
     -- The same shadow on every frame; a per-text outline (designer) sets its own afterwards.
@@ -982,9 +968,6 @@ local function decorate(f, u)
     f.isGroup = M.IsGroupKey(u.key)
     f.threatSelf = (u.key == "player" or u.key == "pet" or f.isGroup) and true or false
     f.plate = Theme:Plate(f, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.9, ring = C.hairStrong })
-    -- Glowing metal plate.
-    f.metalPlate = Theme:Plate(f, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hairStrong,
-        lit = true, shadow = "soft" })
     f.portrait = f:CreateTexture(nil, "ARTWORK")
     f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
     f.portraitPlate = Theme:Plate(f, { anchor = f.portrait, inset = -1, fill = C.comb, ring = C.hairStrong })

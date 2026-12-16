@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- Marks on the portrait ring of the designs "Schmiede" and "Rund", made of the ring itself:
+-- Marks on the portrait ring of the design "Rund", made of the ring itself:
 -- a second ring for elite units, a star for rare ones, a steady glow for a boss, and a
 -- breathing halo while the player rests. No attachments; own textures only.
 local OF = ns.OwnFramesModule
@@ -83,7 +83,7 @@ end
 
 -- After the designs' layout: everything follows the portrait ring.
 function K.Layout(f, o, g, S)
-    local ring = (S.forge and g.forge) or (S.round and g.round)
+    local ring = S.round and g.round
     local k = f.crest
     if not ring or g.small then
         if k then

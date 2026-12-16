@@ -183,10 +183,15 @@ function B.General(s, f)
     local function os_(k) return cfgSet("ownframes", k) end
 
     s.section("Design", "Gilt für alle Fenster; der Raid hat ein Design je Stufe")
-    s.custom(UI.ChoiceTiles(f, s.inner, 4, B.DESIGNS, og("style"), os_("style"), apply), 120)
+    s.custom(UI.ChoiceTiles(f, s.inner, 4, B.DESIGNS, function() return OF.DesignName() end, OF.PickDesign, apply), 120)
+    s.note("Im Designer verschobene Texte gehören zu dem Design, in dem du sie verschoben hast; ein anderes Design zeigt seine eigenen Plätze.")
+    s.action("Textplätze zurücksetzen", 200, "Setzt Name, Leben, Stufe und Ressource aller Fenster auf die Plätze des Designs", function()
+        OF.ResetTextPlaces()
+        apply()
+    end)
     s.check("Kennzeichen am Porträtring bei Elite, Selten und Boss", function() return ns.Config:Get("ownframes").crest ~= false end, os_("crest"), apply)
     s.check("Ruhe-Glühen am eigenen Porträt", function() return ns.Config:Get("ownframes").restGlow ~= false end, os_("restGlow"), apply)
-    s.note("Elite trägt einen zweiten Ring, Selten einen Stern, der Boss glüht. Nur in den Designs „Schmiede“ und „Rund“.")
+    s.note("Elite trägt einen zweiten Ring, Selten einen Stern, der Boss glüht. Nur im Design „Rund“.")
     s.row("Lebenstext", UI.Choice(f, { { "percent", "Prozent" }, { "value", "Zahl" }, { "both", "Beides" },
         { "none", "Aus" } }, og("text"), os_("text"), apply))
     s.note("Der Lebenstext gilt für alle Fenster, die unter „Größe, Texte und Farben“ „Wie alle“ haben.")
@@ -213,7 +218,7 @@ function B.General(s, f)
     s.row("Hintergrundtextur", UI.Dropdown(f, 220, function() return ns.Look:BarChoices() end, og("laneTexture"),
         os_("laneTexture"), apply))
     -- Outlines of the designs with a round portrait: light, dark, or a picked colour.
-    s.sub("Ränder (Designs „Rund“ und „Schmiede“)")
+    s.sub("Ränder (Design „Rund“)")
     for _, e in ipairs({ { "barEdge", "Rand der Balken" }, { "ringEdge", "Porträtring" } }) do
         local field = e[1]
         s.row(e[2], UI.Choice(f, { { "light", "Hell" }, { "dark", "Dunkel" } },
