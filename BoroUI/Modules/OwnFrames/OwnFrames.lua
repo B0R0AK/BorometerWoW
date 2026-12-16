@@ -688,6 +688,33 @@ local function baseFont(fs, e, file, size, flags)
     ns.Look:SetFlags(fs, file, size, flags)
 end
 
+-- Depth on a bar: the fill lighter at the top and darker at the bottom, the empty lane
+-- shaded under its upper edge. Three plain textures with a gradient; no art file.
+local function shade(b, on)
+    local s = b.shade
+    if not s then
+        if not on then return end
+        s = { b:CreateTexture(nil, "ARTWORK", nil, 2), b:CreateTexture(nil, "ARTWORK", nil, 2),
+            b:CreateTexture(nil, "BACKGROUND", nil, 1) }
+        for _, t in ipairs(s) do t:SetColorTexture(1, 1, 1, 1) end
+        s[1]:SetGradient("VERTICAL", CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, 0.24))
+        s[2]:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.32), CreateColor(0, 0, 0, 0))
+        s[3]:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0.45))
+        s[3]:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+        s[3]:SetPoint("BOTTOMRIGHT", b, "RIGHT", 0, 0)
+        b.shade = s
+    end
+    -- They follow the fill, so only the filled part shines.
+    local fill = b:GetStatusBarTexture()
+    s[1]:ClearAllPoints()
+    s[1]:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
+    s[1]:SetPoint("BOTTOMRIGHT", fill, "RIGHT", 0, 0)
+    s[2]:ClearAllPoints()
+    s[2]:SetPoint("TOPLEFT", fill, "LEFT", 0, 0)
+    s[2]:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
+    for _, t in ipairs(s) do t:SetShown(on) end
+end
+
 -- Layout of one frame (out of combat: the frame is protected).
 local function layout(f)
     local o, S = M.FrameConfig(f.key), styleFor(f.key)
@@ -731,6 +758,10 @@ local function layout(f)
     end
     f.health:SetStatusBarTexture(tex)
     if f.power then f.power:SetStatusBarTexture(tex) end
+    -- Blizzard's own bar art is shaded already.
+    local deep = c0.barShade ~= false and not (S.blizzard and g.fixed)
+    shade(f.health, deep)
+    if f.power then shade(f.power, deep) end
     -- Shield, heal absorb and incoming heals: texture and colour.
     local sc = type(c0.shieldRGB) == "table" and c0.shieldRGB or C.info
     local sa = c0.shieldAlpha or 0.7

@@ -211,6 +211,7 @@ function B.General(s, f)
         { "smoke", "Rauch" }, { "dark", "Dunkel" } }, og("fixedColor"), os_("fixedColor"), apply))
     s.row("Balkentextur", UI.Dropdown(f, 220, function() return ns.Look:BarChoices() end, og("barTexture"),
         os_("barTexture"), apply))
+    s.check("Balken mit Tiefe (Licht oben, Schatten unten)", function() return ns.Config:Get("ownframes").barShade ~= false end, os_("barShade"), apply)
     s.sub("Hintergrund")
     s.row("Hintergrund", UI.Choice(f, { { "comb", "Dunkel" }, { "pitch", "Schwarz" }, { "loss", "Verlust (rot)" } },
         og("lane"), os_("lane"), apply))

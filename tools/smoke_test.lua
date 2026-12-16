@@ -9855,6 +9855,33 @@ test("unit frames: round stays modest, narrow frames drop the portrait, muted bo
     OF:Apply()
 end)
 
+test("unit frames: bars have depth, the round design casts shadows", function()
+    local OF = ns.OwnFramesModule
+    local c = ns.Config:Get("ownframes")
+    local style = c.style
+    local f = BorometerUnit_player
+    c.style = "flat"
+    OF:Apply()
+    local s = f.health.shade
+    local fill = f.health:GetStatusBarTexture()
+    assert(s and s[1].shown and s[1].gradient and s[1].points[1][2] == fill and s[2].points[2][2] == fill, "light and shade follow the fill")
+    assert(s[3].shown and s[3].points[1][2] == f.health and f.power.shade[1].shown, "lane shaded under its upper edge, power bar too")
+    c.barShade = false
+    OF:Apply()
+    assert(not s[1].shown and not s[3].shown, "off by the setting")
+    c.barShade = nil
+    c.style = "round"
+    OF:Apply()
+    local r = f.roundParts
+    assert(s[1].shown and s[1].masks[r.edges[f.health].masks[2]], "depth cut to the round end")
+    assert(r.shadow.shown and r.shadow.points[1][2] == f.portrait and r.shadow.vcolor[1] == 0 and r.barShadow.shadow.shown ~= false, "shadows under ring and bar")
+    c.style = "blizzard"
+    OF:Apply()
+    assert(not s[1].shown and not r.shadow.shown, "Blizzard's art keeps its own shading")
+    c.style = style
+    OF:Apply()
+end)
+
 test("unit frames: profiles naming a removed design get its nearest relative", function()
     local OF = ns.OwnFramesModule
     local c = ns.Config:Get("ownframes")

@@ -94,6 +94,7 @@ end
 local function maskBar(f, b, e, on, near)
     local list = { b:GetStatusBarTexture(), b.lane }
     if b == f.health and f.absorb then list[#list + 1] = f.absorb:GetStatusBarTexture() end
+    for _, t in ipairs(b.shade or {}) do list[#list + 1] = t end
     e.cut = e.cut or {}
     for i, m in ipairs(e.masks) do
         local want = on and i ~= near
@@ -133,12 +134,24 @@ local function applyRound(f, o, g, on)
             r.rim = Art.Texture(f, Art.RING, "ARTWORK", 2)
             -- Level disc on the portrait's outer lower corner.
             r.lvRim = Art.Texture(f, Art.DISC, "OVERLAY", 1)
+            -- Soft shadows on the ground: a dark halo under the ring, a plate's shadow under the bar.
+            r.shadow = Art.Texture(f, Art.HALO, "BACKGROUND", -8)
+            r.shadow:SetVertexColor(0, 0, 0, 0.6)
+            r.barShadow = Theme:Plate(f, { anchor = f.health, shadow = "soft", fill = C.pitch, alpha = 0, ring = false })
             f.roundParts = r
         end
         local rim = ringColor()
         r.rim:SetVertexColor(rim[1], rim[2], rim[3], 1)
         if not g.bare then Art.PlaceRing(r.rim, f.portrait, g.portraitSize) end
         r.rim:SetShown(not g.bare)
+        r.shadow:SetShown(not g.bare)
+        if not g.bare then
+            local side = Art.Side(g.portraitSize * Art.GROW) * 2.5
+            r.shadow:SetSize(side, side)
+            r.shadow:ClearAllPoints()
+            r.shadow:SetPoint("CENTER", f.portrait, "CENTER", 0, -2)
+        end
+        r.barShadow:SetShown(true)
         if not r.on then f.portrait:AddMaskTexture(r.mask) end
         f.portrait:SetTexCoord(0, 1, 0, 1)
         -- Fill and lane cut to a pill; the lane keeps its colour setting.
@@ -183,6 +196,8 @@ local function applyRound(f, o, g, on)
     elseif r and r.on then
         r.rim:SetShown(false)
         r.lvRim:SetShown(false)
+        r.shadow:SetShown(false)
+        r.barShadow:SetShown(false)
         f.portrait:RemoveMaskTexture(r.mask)
         f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
         if f.power and r.powerLevel then f.power:SetFrameLevel(r.powerLevel) end
