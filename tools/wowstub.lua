@@ -168,7 +168,7 @@ function widget:Stop() self.playing = false end
 function widget:IsPlaying() return self.playing == true end
 
 function S.newWidget()
-    return setmetatable({ scripts = {}, hooks = {}, events = {}, unitEvents = {}, attr = {}, shown = true, watched = false }, widget)
+    return setmetatable({ scripts = {}, hooks = {}, events = {}, unitEvents = {}, attr = {}, shown = true, unitWatch = false }, widget)
 end
 
 function CreateFrame(kind, name, parent, template)
@@ -407,7 +407,8 @@ function ReloadUI() S.reloaded = true end
 function IsInRaid() return S.inRaid and true or false end
 function IsInGroup() return S.inGroup and true or false end
 function debugprofilestop() return os.clock() * 1000 end
-function RegisterUnitWatch(f) f.watched = true end
+-- Own field: the addon keeps its watched unit in f.watched.
+function RegisterUnitWatch(f) f.unitWatch = true end
 function RegisterStateDriver(f, state, cond) f.stateDriver = { state, cond } end
 SlashCmdList = {}
 function CreateFont(name)
@@ -576,6 +577,7 @@ function UnitIsGroupAssistant() return S.secret("assist", "boolean") end
 function UnitIsPVP() return S.secret("pvp", "boolean") end
 function UnitIsPVPFreeForAll() return S.secret("ffa") end
 function UnitFactionGroup() return "Horde", "Horde" end
+function GetUnitPowerBarInfo(unit) return S.altBar and S.altBar[unit] or nil end
 function UnitHasVehicleUI(unit) return unit == "player" and S.vehicle or false end
 function UnitIsDeadOrGhost() if S.dead == "secret" then return S.secret("dead") end return S.dead or false end
 function UnitIsConnected() return S.online ~= false end

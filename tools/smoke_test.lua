@@ -3356,16 +3356,16 @@ end)
 
 test("own unit frames: preview shows every frame with player values, ends with combat", function()
     local OF = ns.OwnFramesModule
-    UnregisterUnitWatch = function(f) f.watched = false end
+    UnregisterUnitWatch = function(f) f.unitWatch = false end
     UnregisterStateDriver = function(f) f.stateDriver = nil end
     local boss = BorometerUnit_boss3
     assert(OF.SetPreview(true), "preview starts out of combat")
-    assert(boss.shown and boss.unit == "player" and not boss.watched, "boss frame shows with player values")
+    assert(boss.shown and boss.unit == "player" and not boss.unitWatch, "boss frame shows with player values")
     assert(BorometerUnit_party1.stateDriver == nil, "party driver lifted")
     assert(BorometerUnit_target.name.text, "target frame named")
     S.fire("PLAYER_REGEN_DISABLED")
     assert(not OF.IsPreview(), "combat ends the preview")
-    assert(boss.unit == "boss3" and boss.watched and boss.shown == false, "boss frame back on its unit watch")
+    assert(boss.unit == "boss3" and boss.unitWatch and boss.shown == false, "boss frame back on its unit watch")
     assert(BorometerUnit_party1.stateDriver, "party driver back")
 end)
 
@@ -8160,7 +8160,7 @@ end)
 test("own unit frames: secure buttons, values straight into the bars, secret health passes", function()
     local f = BorometerUnit_player
     assert(f and f:GetAttribute("unit") == "player" and f:GetAttribute("*type2") == "togglemenu", "secure unit button")
-    assert(BorometerUnit_target and BorometerUnit_target.watched, "target shows with its unit")
+    assert(BorometerUnit_target and BorometerUnit_target.unitWatch, "target shows with its unit")
     UnitHealth = function() return S.secret("hp") end
     UnitHealthMax = function() return S.secret("hpmax") end
     f:GetScript("OnEvent")(f, "UNIT_HEALTH", "player")
@@ -14184,7 +14184,7 @@ test("elements: a unit event reaches only the elements that asked for it", funct
     assert(names("UNIT_LEVEL") == "level,texts,style", names("UNIT_LEVEL"))
     assert(names("UNIT_CONNECTION") == "color,health,state", names("UNIT_CONNECTION"))
     assert(names("UNIT_PORTRAIT_UPDATE") == "portrait", names("UNIT_PORTRAIT_UPDATE"))
-    assert(names("UNIT_POWER_UPDATE") == "power" and names("UNIT_IN_RANGE_UPDATE") == "state", "power and range")
+    assert(names("UNIT_POWER_UPDATE") == "power,altpower" and names("UNIT_IN_RANGE_UPDATE") == "state", "power and range")
     assert(names("UNIT_FLAGS") == "health,icons,status", names("UNIT_FLAGS"))
     assert(names("UNIT_FACTION") == "color,threat,auraElements,dispel,style", names("UNIT_FACTION"))
     assert(El.IsFull("UNIT_TARGET") and El.IsFull("UNIT_PET") and not El.IsFull("UNIT_NAME_UPDATE"), "full updates only for a new unit")
@@ -14194,7 +14194,7 @@ test("elements: a unit event reaches only the elements that asked for it", funct
     table.sort(order, function(a, b) return a.order < b.order end)
     local got = {}
     for i, d in ipairs(order) do got[i] = d.name end
-    assert(table.concat(got, ",") == "name,level,color,portrait,health,power,auraRow,threat,icons,texts,bars,tint,"
+    assert(table.concat(got, ",") == "name,level,color,portrait,health,power,auraRow,threat,icons,texts,bars,altpower,tint,"
         .. "auraElements,private,dispel,status,style,crest,state", table.concat(got, ","))
 
     local t = BorometerUnit_target
@@ -26928,6 +26928,44 @@ test("unit frames: in a vehicle the player frame shows the vehicle, the pet fram
         for _, m in ipairs(names) do f[m] = nil end
     end
     pet.shown = petShown
+    S.unitExists = before
+end)
+
+test("unit frames: alternative power bar under the frame while the unit has one", function()
+    local OF = ns.OwnFramesModule
+    local f = BorometerUnit_target
+    local b = f.altpower
+    assert(b and not b.shown, "built, hidden without a designer entry")
+    assert(not f.events.UNIT_POWER_BAR_SHOW, "no event while it is off")
+    local o = OF.FrameConfig("target")
+    o.elements = { altpower = { show = true } }
+    local before = S.unitExists
+    S.unitExists = { target = true }
+    local shown = f.shown
+    f.shown = true
+    OF:Apply()
+    assert(f.unitEvents.UNIT_POWER_BAR_SHOW[1] == "target", "bar events for the frame's unit only")
+    assert(not b.shown, "the unit has no bar: hidden")
+    S.altBar = { target = { minPower = 0, hideFromOthers = false } }
+    f:GetScript("OnEvent")(f, "UNIT_POWER_BAR_SHOW", "target")
+    assert(b.shown and issecretvalue(b.max) and issecretvalue(b.value), "secret values straight into the bar")
+    assert(b.points[#b.points][5] == -(f:GetHeight() + 6), "under the frame")
+    b.value = nil
+    f:GetScript("OnEvent")(f, "UNIT_POWER_UPDATE", "target")
+    assert(issecretvalue(b.value), "a power event moves the value")
+    S.altBar.target.hideFromOthers = true
+    f:GetScript("OnEvent")(f, "UNIT_POWER_BAR_SHOW", "target")
+    assert(not b.shown, "a bar for its owner only stays hidden on others")
+    S.altBar.target = { minPower = 0, hideFromOthers = S.secret("hide", "boolean") }
+    f:GetScript("OnEvent")(f, "UNIT_POWER_BAR_SHOW", "target")
+    assert(not b.shown, "secret flag: not tested, hidden")
+    S.altBar = nil
+    f:GetScript("OnEvent")(f, "UNIT_POWER_BAR_HIDE", "target")
+    assert(not b.shown, "bar gone")
+    o.elements = nil
+    OF:Apply()
+    assert(not b.shown and not f.events.UNIT_POWER_BAR_SHOW, "off again")
+    f.shown = shown
     S.unitExists = before
 end)
 

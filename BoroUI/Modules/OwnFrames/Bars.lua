@@ -38,6 +38,7 @@ local CLASS_POWER = { ROGUE = PT.ComboPoints, DRUID = PT.ComboPoints, PALADIN = 
 -- Default place and size: under the frame, as wide as it.
 function OF.BarDefault(key, w, h)
     if key == "power2" then return 0, -(h + 1), w, 4 end
+    if key == "altpower" then return 0, -(h + 6), w, 6 end
     local i = OF.BUFFBARS[key] or 1
     return 0, -(h + 6 + (i - 1) * 14), w, 12
 end
