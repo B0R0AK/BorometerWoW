@@ -35,6 +35,7 @@ Core\Holder.lua
 Core\EditBoxes.lua
 Core\Skin.lua
 Core\Spec.lua
+Core\SpecProfile.lua
 Core\Slash.lua
 
 Media\Theme.lua

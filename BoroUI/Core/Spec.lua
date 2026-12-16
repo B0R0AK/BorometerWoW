@@ -93,3 +93,22 @@ for _, event in ipairs({ "TRAIT_CONFIG_UPDATED", "ACTIVE_COMBAT_CONFIG_CHANGED",
     "PLAYER_ENTERING_WORLD" }) do
     ns.Events:Register(event, Spec, forget)
 end
+
+-- The number of the active specialization: the talent set on Forever (dual spec: 1 or 2),
+-- the chosen specialization on Retail. nil while the game cannot tell.
+function Spec.Slot()
+    local S = C_SpecializationInfo
+    if not S then return nil end
+    local get = Spec.Known() and S.GetActiveSpecGroup or S.GetSpecialization
+    local ok, n = pcall(get or error)
+    return ok and plain(n, "number") and n > 0 and n or nil
+end
+
+-- How many specializations a profile can be set for.
+function Spec.Slots()
+    if Spec.Known() then return 2 end
+    local S = C_SpecializationInfo
+    local get = (S and S.GetNumSpecializations) or rawget(_G, "GetNumSpecializations")
+    local ok, n = pcall(get or error)
+    return ok and plain(n, "number") and n > 0 and math.min(n, 4) or 2
+end

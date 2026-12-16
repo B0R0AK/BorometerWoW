@@ -3013,6 +3013,49 @@ test("cast bars: boss bars at the boss frames with room in the column, pet bar o
     CB:Apply()
 end)
 
+test("profiles: a profile per specialization, a switch points at it and offers a reload", function()
+    local Cfg, Spec, SP = ns.Config, ns.Spec, ns.SpecProfile
+    local cur = Cfg:ProfileName()
+    assert(Spec.Slot() == (S.spec or 1) and Spec.Slots() >= 2, "the active specialization and how many there are")
+    assert(Cfg:SpecWants() == nil, "nothing set: nothing asked for")
+    assert(Cfg:DuplicateProfile(cur, "Heiler") and Cfg:DuplicateProfile(cur, "Schatten"), "two profiles")
+    assert(not Cfg:SetSpecProfile(2, "Gibt es nicht"), "only profiles that exist")
+    assert(Cfg:SetSpecProfile(1, cur) and Cfg:SetSpecProfile(2, "Schatten"), "a profile per specialization")
+    SP.Follow()
+    assert(Cfg:ProfileName() == cur, "the active specialization already runs its profile")
+    -- The specialization changes: the character points at the other profile, a window offers the reload.
+    local old, asked = S.spec, 0
+    local oldAsk = ns.UI.AskReload
+    local win = { Hide = function(self) self.hidden = true end }
+    ns.UI.AskReload = function(text)
+        asked = asked + 1
+        win.text, win.hidden = text, false
+        return win
+    end
+    S.spec = 2
+    local onEvent = SP._frame:GetScript("OnEvent")
+    onEvent(SP._frame, "PLAYER_SPECIALIZATION_CHANGED", "party1")
+    assert(asked == 0 and Cfg:ProfileName() == cur, "another player's change is ignored")
+    onEvent(SP._frame, "PLAYER_SPECIALIZATION_CHANGED", "player")
+    assert(Cfg:ProfileName() == "Schatten" and asked == 1 and win.text:find("Schatten", 1, true), "pointed at the profile, reload offered")
+    -- Back before reloading: the running profile is right again, the window goes.
+    S.spec = 1
+    onEvent(SP._frame, "ACTIVE_TALENT_GROUP_CHANGED")
+    assert(Cfg:ProfileName() == cur and asked == 1 and win.hidden, "back: no reload needed")
+    -- A profile picked by hand becomes the active specialization's profile.
+    assert(Cfg:UseProfile("Heiler") and Cfg:SpecProfile(1) == "Heiler" and Cfg:SpecProfile(2) == "Schatten", "hand pick kept for this specialization")
+    -- Renaming follows; a profile a specialization uses cannot be deleted.
+    assert(Cfg:RenameProfile("Schatten", "Shadow") and Cfg:SpecProfile(2) == "Shadow", "rename follows")
+    local ok, why = Cfg:DeleteProfile("Shadow")
+    assert(not ok and why == "used", "in use by a specialization")
+    -- Cleared again: nothing asked for, the profiles can go.
+    Cfg:SetSpecProfile(1, nil)
+    Cfg:SetSpecProfile(2, nil)
+    assert(Cfg:UseProfile(cur) and Cfg:SpecWants() == nil and Cfg:SpecProfile(1) == nil, "no profile per specialization again")
+    assert(Cfg:DeleteProfile("Shadow") and Cfg:DeleteProfile("Heiler"), "cleaned up")
+    ns.UI.AskReload, S.spec = oldAsk, old
+end)
+
 test("cast bars: place \"Lichtkante\", the health bar is the bar, a veil with a bright edge", function()
     local CB, CL = ns.CastBarModule, ns.CastLayout
     local c, f = BorometerCast_target, BorometerUnit_target

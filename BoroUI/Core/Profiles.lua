@@ -37,11 +37,44 @@ local function validName(name)
 end
 Config.ValidProfileName = validName
 
+-- A profile per specialization, kept per character: specProfiles[character][slot] = profile name.
+-- slot: the number of the specialization (Core/Spec.lua, Spec.Slot).
+local function specMap(make)
+    local d = db()
+    if make then d.specProfiles = d.specProfiles or {} end
+    local all = d.specProfiles
+    if not all then return nil end
+    if make then all[ns.charKey] = all[ns.charKey] or {} end
+    return all[ns.charKey]
+end
+function Config:SpecProfile(slot)
+    local map = specMap()
+    return map and map[slot] or nil
+end
+-- name nil: this specialization has no profile of its own again.
+function Config:SetSpecProfile(slot, name)
+    if name ~= nil and not db().profiles[name] then return false end
+    specMap(true)[slot] = name
+    return true
+end
+-- The profile the active specialization asks for, or nil when it asks for none (or a deleted one).
+function Config:SpecWants()
+    local slot = ns.Spec and ns.Spec.Slot()
+    local want = slot and self:SpecProfile(slot)
+    return want and db().profiles[want] and want or nil
+end
+-- A profile picked by hand is also the profile of the active specialization, if that has one.
+local function keepSpec(name)
+    local slot = ns.Spec and ns.Spec.Slot()
+    if slot and Config:SpecProfile(slot) then specMap(true)[slot] = name end
+end
+
 -- Point this character at another profile (made empty if new); takes effect after a reload.
 function Config:UseProfile(name)
     if not validName(name) then return false end
     db().profiles[name] = db().profiles[name] or {}
     db().profileKeys[ns.charKey] = name
+    keepSpec(name)
     return true
 end
 
@@ -71,6 +104,11 @@ function Config:RenameProfile(old, new)
     for char, used in pairs(db().profileKeys) do
         if used == old then db().profileKeys[char] = new end
     end
+    for _, map in pairs(db().specProfiles or {}) do
+        for slot, used in pairs(map) do
+            if used == old then map[slot] = new end
+        end
+    end
     return true
 end
 
@@ -88,6 +126,12 @@ function Config:DeleteProfile(name)
     if not db().profiles[name] or name == self:ProfileName() then return false end
     for _, used in pairs(db().profileKeys) do
         if used == name then return false, "used" end
+    end
+    -- A profile a specialization is set to counts as used too.
+    for _, map in pairs(db().specProfiles or {}) do
+        for _, used in pairs(map) do
+            if used == name then return false, "used" end
+        end
     end
     db().profiles[name] = nil
     return true
@@ -238,5 +282,6 @@ function Config:ImportProfile(text, name)
     if not p then return false, why end
     db().profiles[name] = p
     db().profileKeys[ns.charKey] = name
+    keepSpec(name)
     return true
 end

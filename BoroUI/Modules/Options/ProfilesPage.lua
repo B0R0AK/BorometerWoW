@@ -12,7 +12,7 @@ P.area = "this"
 P.other = nil  -- the profile picked under "Wechseln und kopieren"
 
 local REASONS = { name = "Bitte einen Namen angeben (höchstens 40 Zeichen).",
-    exists = "Diesen Namen gibt es schon.", used = "Ein anderer Charakter nutzt dieses Profil.",
+    exists = "Diesen Namen gibt es schon.", used = "Ein anderer Charakter oder eine Spezialisierung nutzt dieses Profil.",
     empty = "Kein Text eingefügt.", size = "Der Text ist zu lang.", prefix = "Das ist kein BoroUI-Profil (BORO1:…).",
     broken = "Der Text ist beschädigt oder unvollständig.", noencoder = "Dieser Client kann keine Profile kodieren.",
     encode = "Export fehlgeschlagen.", missing = "Dieses Profil gibt es nicht mehr." }
@@ -209,6 +209,27 @@ local function othersArea(s, f)
         end)
     msg = s.note("")
     P.othersMsg, P.pick, P.nameBar = msg, pick, bar  -- tests
+
+    -- A profile per specialization of this character.
+    s.section("Profil je Spezialisierung", "Beim Wechsel der Spezialisierung bietet BoroUI an, mit dem gewählten Profil neu zu laden")
+    valueRow(s, f, "Gerade aktiv", C.inkSoft, function()
+        local slot = ns.Spec.Slot()
+        return slot and L("Spezialisierung %d"):format(slot) or L("Unbekannt")
+    end)
+    P.specRows = {}
+    for slot = 1, ns.Spec.Slots() do
+        P.specRows[slot] = s.row(L("Spezialisierung %d"):format(slot), UI.Dropdown(f, 240, function()
+            local out = { { "-", "Kein eigenes Profil" } }
+            for _, n in ipairs(Cfg:ProfileList()) do out[#out + 1] = { n, n } end
+            return out
+        end, function() return Cfg:SpecProfile(slot) or "-" end, function(v)
+            Cfg:SetSpecProfile(slot, v ~= "-" and v or nil)
+        end, function()
+            ns.SpecProfile.Follow()
+            s.refresh()
+        end))
+    end
+    s.note("Die Zuordnung gilt nur für diesen Charakter. Ein Profil wirkt erst nach dem Neuladen, darum fragt BoroUI nach dem Wechsel der Spezialisierung nach, statt mitten im Spiel umzubauen. Wechselst du das Profil von Hand, gilt es auch für die gerade aktive Spezialisierung. Welche Zauber auf den Leisten liegen, tauscht das Spiel selbst.")
 end
 
 -- Base profiles: a tile per role; the first click asks.
