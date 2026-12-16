@@ -51,6 +51,16 @@ end
 Art.CAP = { MEDIA .. "uf-cap-left.tga", MEDIA .. "uf-cap-right.tga" }
 Art.ARC = { MEDIA .. "uf-arc-left.tga", MEDIA .. "uf-arc-right.tga" }
 local SIDE = { "LEFT", "RIGHT" }
+Art.SHADOW, Art.SHADOW_EDGE = MEDIA .. "uf-shadow.tga", 0.7
+-- The copy of a cap picture (128, 64 or 32 pixels) nearest to a bar `h` high on the monitor:
+-- a picture drawn far smaller than it is looks jagged.
+function Art.CapFile(region, file, h)
+    local _, screen = GetPhysicalScreenSize()
+    local scale = region:GetEffectiveScale()
+    local px = plain(scale) and plain(screen) and scale and screen and h * scale * screen / 768 or 128
+    local tag = px <= 40 and "-32" or px <= 80 and "-64" or nil
+    return tag and (file:gsub("%.tga$", tag .. ".tga")) or file
+end
 
 -- Masks and outline of one bar, built once.
 local function pill(b)
@@ -79,7 +89,9 @@ local function fitPill(b, e, near)
     if not (plain(w) and plain(h) and h > 0) then return end
     local side = math.min(h, w)
     for i = 1, 2 do
+        e.masks[i]:SetTexture(Art.CapFile(b, Art.CAP[i], h), "CLAMP", "CLAMP")
         e.masks[i]:SetSize(side, h)
+        e.lines[i]:SetTexture(Art.CapFile(b, Art.ARC[i], h))
         e.lines[i]:SetSize(side, h)
     end
     for i, edge in ipairs({ "TOP", "BOTTOM" }) do
@@ -142,9 +154,9 @@ local function applyRound(f, o, g, on)
             r.rim = Art.Texture(f, Art.RING, "ARTWORK", 2)
             -- Level disc on the portrait's outer lower corner.
             r.lvRim = Art.Texture(f, Art.DISC, "OVERLAY", 1)
-            -- A soft dark halo under the ring.
-            r.shadow = Art.Texture(f, Art.HALO, "BACKGROUND", -8)
-            r.shadow:SetVertexColor(0, 0, 0, 0.35)
+            -- A soft shadow under the ring.
+            r.shadow = Art.Texture(f, Art.SHADOW, "BACKGROUND", -8)
+            r.shadow:SetVertexColor(0, 0, 0, 1)
             f.roundParts = r
         end
         local rim = ringColor()
@@ -153,7 +165,7 @@ local function applyRound(f, o, g, on)
         r.rim:SetShown(not g.bare)
         r.shadow:SetShown(not g.bare)
         if not g.bare then
-            local side = Art.Side(g.portraitSize * Art.GROW) * 2.5
+            local side = g.portraitSize * Art.GROW / Art.SHADOW_EDGE
             r.shadow:SetSize(side, side)
             r.shadow:ClearAllPoints()
             r.shadow:SetPoint("CENTER", f.portrait, "CENTER", 0, -2)

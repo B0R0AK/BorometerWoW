@@ -9893,7 +9893,7 @@ test("unit frames: bars have depth, the round design casts shadows", function()
     OF:Apply()
     local r = f.roundParts
     assert(s[1].shown and s[1].masks[r.edges[f.health].masks[2]], "depth cut to the round end")
-    assert(r.shadow.shown and r.shadow.points[1][2] == f.portrait and r.shadow.vcolor[1] == 0, "shadow under the ring")
+    assert(r.shadow.shown and r.shadow.points[1][2] == f.portrait and r.shadow.vcolor[1] == 0 and r.shadow.texture == OF.RingArt.SHADOW, "shadow under the ring")
     local e = r.edges[f.health]
     assert(math.abs(e.lines[3].w - (f.health:GetWidth() - f.health:GetHeight() / 2)) < 0.01, "the straight edge reaches the round end, no gap")
     assert(math.abs(f.scale - OF.ScaleOf(OF.FrameConfig("player"))) < 0.001 and OF.ScaleOf({ scale = 1 }) == 0.85, "all frames a little smaller by default")
@@ -10085,11 +10085,16 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     -- Pill: fill and lane are cut by two half-disc masks as high as the bar, with an outline.
     local pill = r.edges[f.health]
     local fillTex = f.health:GetStatusBarTexture()
-    assert(#pill.masks == 2 and pill.masks[1].texture == OF.RingArt.CAP[1] and pill.masks[2].texture == OF.RingArt.CAP[2], "two ends")
+    assert(#pill.masks == 2 and pill.masks[1].texture:find("uf%-cap%-left") and pill.masks[2].texture:find("uf%-cap%-right"), "two ends")
+    do
+        local Art, unit = OF.RingArt, 768 / select(2, GetPhysicalScreenSize()) / f.health:GetEffectiveScale()
+        assert(Art.CapFile(f.health, Art.CAP[1], 30 * unit):find("%-32%.tga$") and Art.CapFile(f.health, Art.CAP[1], 60 * unit):find("%-64%.tga$")
+            and Art.CapFile(f.health, Art.CAP[1], 100 * unit) == Art.CAP[1], "the cap picture nearest to the bar's height on the monitor")
+    end
     assert(not fillTex.masks[pill.masks[1]] and fillTex.masks[pill.masks[2]] and f.health.lane.masks[pill.masks[2]], "fill and lane cut round at the far end, flat at the ring")
     assert(pill.masks[1].h == f.health:GetHeight() and pill.masks[1].w == f.health:GetHeight(), "ends as wide as the bar is high")
     assert(f.absorb:GetStatusBarTexture().masks[pill.masks[2]], "shield cut too")
-    assert(pill.lines[2].shown and not pill.lines[1].shown and pill.lines[1].texture == OF.RingArt.ARC[1], "outline, none at the flat end")
+    assert(pill.lines[2].shown and not pill.lines[1].shown and pill.lines[1].texture:find("uf%-arc%-left"), "outline, none at the flat end")
     assert(pill.lines[3].points[1][1] == "TOPLEFT", "straight edge runs from the flat end")
     assert(r.lvRim.shown and f.level.points[1][2] == r.lvRim and f.name.points[1][1] == "BOTTOMLEFT" and g.head > 0, "level in its disc, name above the bar")
     assert(BorometerUnit_target.name.points[1][1] == "BOTTOMRIGHT" and r.edges[f.health].cut[2], "target mirrored")

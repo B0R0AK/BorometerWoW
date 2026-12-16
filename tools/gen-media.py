@@ -137,17 +137,27 @@ write_shape("slotring.tga", slot_ring() + 0.5 / 255)
 print("wrote slotring.tga")
 
 # Pill ends for the round unit-frame bars (Modules/OwnFrames/Styles.lua): a half disc on one side,
-# solid on the other, 128x128. Used as masks, each scaled to the bar's height, so the ends are true
-# half circles at any size. The arcs are the matching outline, 1/16 of the height thick.
-CAP = 128
-yy, xx = np.mgrid[0:CAP, 0:CAP] + 0.5
-dist = np.hypot(xx - CAP / 2, yy - CAP / 2)
-disc = np.clip(CAP / 2 - dist + 0.5, 0, 1)
-line = CAP / 16
-arc = disc * np.clip(dist - (CAP / 2 - line) + 0.5, 0, 1)
-left = xx < CAP / 2
-write_shape("uf-cap-left.tga", np.where(left, disc, 1.0))
-write_shape("uf-cap-right.tga", np.where(left, 1.0, disc))
-write_shape("uf-arc-left.tga", np.where(left, arc, 0.0))
-write_shape("uf-arc-right.tga", np.where(left, 0.0, arc))
-print("wrote uf-cap-*.tga, uf-arc-*.tga")
+# solid on the other. Used as masks, each scaled to the bar's height, so the ends are true half
+# circles at any size. The arcs are the matching outline, 1/16 of the height thick.
+# Three sizes (128, 64, 32): a picture drawn far smaller than it is looks jagged, so the addon picks
+# the copy nearest to the bar's height on the monitor.
+for CAP, tag in ((128, ""), (64, "-64"), (32, "-32")):
+    yy, xx = np.mgrid[0:CAP, 0:CAP] + 0.5
+    dist = np.hypot(xx - CAP / 2, yy - CAP / 2)
+    disc = np.clip(CAP / 2 - dist + 0.5, 0, 1)
+    line = CAP / 16
+    arc = disc * np.clip(dist - (CAP / 2 - line) + 0.5, 0, 1)
+    left = xx < CAP / 2
+    write_shape("uf-cap-left%s.tga" % tag, np.where(left, disc, 1.0))
+    write_shape("uf-cap-right%s.tga" % tag, np.where(left, 1.0, disc))
+    write_shape("uf-arc-left%s.tga" % tag, np.where(left, arc, 0.0))
+    write_shape("uf-arc-right%s.tga" % tag, np.where(left, 0.0, arc))
+
+# Shadow under the round portrait ring: dark under the ring, fading out softly. The ring's outer
+# edge lies at SHADOW_EDGE of the half texture.
+SHADOW_EDGE = 0.7
+yy, xx = np.mgrid[0:128, 0:128] + 0.5
+r = np.hypot(xx - 64, yy - 64) / 64
+fall = np.clip((1 - r) / (1 - SHADOW_EDGE), 0, 1)
+write_shape("uf-shadow.tga", (fall * fall * (3 - 2 * fall)) * 0.8)
+print("wrote uf-cap-*.tga, uf-arc-*.tga, uf-shadow.tga")

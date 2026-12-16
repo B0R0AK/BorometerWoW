@@ -60,6 +60,7 @@ local function veilCaps(c, h, left, right)
     end
     for i, want in ipairs({ left and true or false, right and true or false }) do
         local m = c.caps[i]
+        m:SetTexture(ns.OwnFramesModule.RingArt.CapFile(c, ns.OwnFramesModule.RingArt.CAP[i], h), "CLAMP", "CLAMP")
         m:SetSize(h, h)
         if want ~= (c.capOn[i] or false) then
             for _, t in ipairs({ c.bar:GetStatusBarTexture(), c.flash }) do
