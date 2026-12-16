@@ -221,8 +221,19 @@ local function place(c)
             ns.Mover:SetActive("CastBar_" .. k, false)
         end
         c:SetParent(f)
-        c:SetPoint("TOPLEFT", f.health, "TOPLEFT", 0, 0)
-        c:SetPoint("BOTTOMRIGHT", f.health, "BOTTOMRIGHT", 0, 0)
+        -- A round end of the health bar stays free: the veil is a box and would stick out.
+        local g = ns.OwnFramesModule.Geometry(k)
+        local cap = (g.round or g.pill) and math.floor(g.health / 2) or 0
+        local left = (g.pill or g.bare or g.mirror) and cap or 0
+        local right = (g.pill or g.bare or not g.mirror) and cap or 0
+        c:SetPoint("TOPLEFT", f.health, "TOPLEFT", left, 0)
+        c:SetPoint("BOTTOMRIGHT", f.health, "BOTTOMRIGHT", -right, 0)
+        -- The frame's health text would lie under the spell's name: it rests while the veil shows.
+        if not c.veilHook then
+            c.veilHook = true
+            c:HookScript("OnShow", function(self) if self.veil then f.hpText:SetAlpha(0) end end)
+            c:HookScript("OnHide", function() f.hpText:SetAlpha(1) end)
+        end
     elseif p.mode == "free" then
         local h = holderFor(k)
         local step = rowStep(lay)
@@ -255,7 +266,7 @@ local function place(c)
     if c.veil then
         local OF = ns.OwnFramesModule
         local g = OF.Geometry(k)
-        CL.ApplyVeil(c, lay, w, math.max(12, g.h - (g.power or 0)))
+        CL.ApplyVeil(c, lay, w, math.max(12, g.round and g.health or (g.h - (g.power or 0))))
     else
         CL.Apply(c, lay, w, c.unit == "player")
     end

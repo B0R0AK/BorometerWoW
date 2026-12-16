@@ -3622,6 +3622,8 @@ end)
 test("unit frame scale 50-200 %, centre kept; px values typed into the stepper", function()
     local OF = ns.OwnFramesModule
     local f = BorometerUnit_player
+    ns.Config:Get("ownframes").allScale = 1
+    OF:Apply()
     ns.Config:Get("movers").Unit_player = { "CENTER", "CENTER", 30, 60, 2 }
     OF.FrameConfig("player").scale = 1.5
     OF:Apply()
@@ -9860,7 +9862,8 @@ test("unit frames: bars have depth, the round design casts shadows", function()
     local c = ns.Config:Get("ownframes")
     local style = c.style
     local f = BorometerUnit_player
-    c.style = "flat"
+    local all = c.allScale
+    c.style, c.allScale = "flat", nil
     OF:Apply()
     local s = f.health.shade
     local fill = f.health:GetStatusBarTexture()
@@ -9874,7 +9877,14 @@ test("unit frames: bars have depth, the round design casts shadows", function()
     OF:Apply()
     local r = f.roundParts
     assert(s[1].shown and s[1].masks[r.edges[f.health].masks[2]], "depth cut to the round end")
-    assert(r.shadow.shown and r.shadow.points[1][2] == f.portrait and r.shadow.vcolor[1] == 0 and r.barShadow.shadow.shown ~= false, "shadows under ring and bar")
+    assert(r.shadow.shown and r.shadow.points[1][2] == f.portrait and r.shadow.vcolor[1] == 0, "shadow under the ring")
+    local e = r.edges[f.health]
+    assert(math.abs(e.lines[3].w - (f.health:GetWidth() - f.health:GetHeight() / 2)) < 0.01, "the straight edge reaches the round end, no gap")
+    assert(math.abs(f.scale - OF.ScaleOf(OF.FrameConfig("player"))) < 0.001 and OF.ScaleOf({ scale = 1 }) == 0.85, "all frames a little smaller by default")
+    c.allScale = 1
+    assert(OF.ScaleOf({ scale = 1 }) == 1, "size of all frames by the setting")
+    assert(f.absorb and f.overStripes.masks[e.masks[2]] and f.overEdge.masks[e.masks[2]], "shield beyond full health cut to the round end")
+    c.allScale = all
     c.style = "blizzard"
     OF:Apply()
     assert(not s[1].shown and not r.shadow.shown, "Blizzard's art keeps its own shading")

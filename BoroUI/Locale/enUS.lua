@@ -3199,3 +3199,4 @@ T["Im Designer verschobene Texte gehören zu dem Design, in dem du sie verschobe
 T["Textplätze zurücksetzen"] = "Reset text places"
 T["Setzt Name, Leben, Stufe und Ressource aller Fenster auf die Plätze des Designs"] = "Puts name, health, level and resource of every frame back on the design's places"
 T["Balken mit Tiefe (Licht oben, Schatten unten)"] = "Bars with depth (light on top, shade below)"
+T["Größe aller Fenster"] = "Size of all frames"

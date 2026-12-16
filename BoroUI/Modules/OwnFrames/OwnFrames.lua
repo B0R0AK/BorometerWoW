@@ -688,6 +688,12 @@ local function baseFont(fs, e, file, size, flags)
     ns.Look:SetFlags(fs, file, size, flags)
 end
 
+-- Scale of one frame: its own setting times the size of all frames.
+function M.ScaleOf(o)
+    local all = math.max(0.5, math.min(1.5, cfg().allScale or 0.85))
+    return math.max(0.5, math.min(2, o.scale or 1)) * all
+end
+
 -- Depth on a bar: the fill lighter at the top and darker at the bottom, the empty lane
 -- shaded under its upper edge. Three plain textures with a gradient; no art file.
 local function shade(b, on)
@@ -729,7 +735,7 @@ local function layout(f)
     if not f.managed then
     f:SetSize(g.w, g.h)
     -- Scale per frame, 50-200 %; single frames keep their centre on screen.
-    local scale = math.max(0.5, math.min(2, o.scale or 1))
+    local scale = M.ScaleOf(o)
     -- The first layout only sets it.
     if math.abs((f:GetScale() or 1) - scale) > 0.001 then
         if not f.scaleSet or (f.def and f.def.group) then f:SetScale(scale)
@@ -962,7 +968,7 @@ function M.PlaceInGroup(f, u)
         ns.Mover:Register(a, "Unit_" .. u.group, GROUP_POS[u.group], L(u.group == "party" and "Gruppe" or "Boss"))
     end
     local o = M.FrameConfig(u.key)
-    a:SetSize(M.Geometry(u.key, o).w * math.max(0.5, math.min(2, o.scale or 1)), 20)
+    a:SetSize(M.Geometry(u.key, o).w * M.ScaleOf(o), 20)
     -- Gap: partyGap for the party, groupGap for the bosses.
     local gap = (u.group == "party" and cfg().partyGap) or cfg().groupGap or 8
     -- The real size from layout, not recomputed.

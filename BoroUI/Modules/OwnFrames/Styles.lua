@@ -84,7 +84,8 @@ local function fitPill(b, e, near)
     end
     for i, edge in ipairs({ "TOP", "BOTTOM" }) do
         local t = e.lines[2 + i]
-        t:SetSize(math.max(0.01, w - side), h / 16)
+        -- A round end is half as wide as the bar is high.
+        t:SetSize(math.max(0.01, w - (near and side / 2 or side)), h / 16)
         t:ClearAllPoints()
         if near then t:SetPoint(edge .. SIDE[near], b, edge .. SIDE[near], 0, 0) else t:SetPoint(edge, b, edge, 0, 0) end
     end
@@ -93,7 +94,14 @@ end
 -- Cuts fill and lane (and the shield bar over health) to the pill, or lets them go.
 local function maskBar(f, b, e, on, near)
     local list = { b:GetStatusBarTexture(), b.lane }
-    if b == f.health and f.absorb then list[#list + 1] = f.absorb:GetStatusBarTexture() end
+    if b == f.health and f.absorb then
+        -- The shield, also the part beyond full health, and its stripes.
+        list[#list + 1] = f.absorb:GetStatusBarTexture()
+        list[#list + 1] = f.overAbsorb:GetStatusBarTexture()
+        list[#list + 1] = f.stripes
+        list[#list + 1] = f.overStripes
+        list[#list + 1] = f.overEdge
+    end
     for _, t in ipairs(b.shade or {}) do list[#list + 1] = t end
     e.cut = e.cut or {}
     for i, m in ipairs(e.masks) do
@@ -134,10 +142,9 @@ local function applyRound(f, o, g, on)
             r.rim = Art.Texture(f, Art.RING, "ARTWORK", 2)
             -- Level disc on the portrait's outer lower corner.
             r.lvRim = Art.Texture(f, Art.DISC, "OVERLAY", 1)
-            -- Soft shadows on the ground: a dark halo under the ring, a plate's shadow under the bar.
+            -- A soft dark halo under the ring.
             r.shadow = Art.Texture(f, Art.HALO, "BACKGROUND", -8)
-            r.shadow:SetVertexColor(0, 0, 0, 0.6)
-            r.barShadow = Theme:Plate(f, { anchor = f.health, shadow = "soft", fill = C.pitch, alpha = 0, ring = false })
+            r.shadow:SetVertexColor(0, 0, 0, 0.35)
             f.roundParts = r
         end
         local rim = ringColor()
@@ -151,7 +158,6 @@ local function applyRound(f, o, g, on)
             r.shadow:ClearAllPoints()
             r.shadow:SetPoint("CENTER", f.portrait, "CENTER", 0, -2)
         end
-        r.barShadow:SetShown(true)
         if not r.on then f.portrait:AddMaskTexture(r.mask) end
         f.portrait:SetTexCoord(0, 1, 0, 1)
         -- Fill and lane cut to a pill; the lane keeps its colour setting.
@@ -197,7 +203,6 @@ local function applyRound(f, o, g, on)
         r.rim:SetShown(false)
         r.lvRim:SetShown(false)
         r.shadow:SetShown(false)
-        r.barShadow:SetShown(false)
         f.portrait:RemoveMaskTexture(r.mask)
         f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
         if f.power and r.powerLevel then f.power:SetFrameLevel(r.powerLevel) end
