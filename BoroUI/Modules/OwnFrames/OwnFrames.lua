@@ -175,9 +175,7 @@ local function healthColor(unit, key)
                     -- Pure white (priest) reads as an empty bar: a warm bone white instead.
                     if c.r > 0.95 and c.g > 0.95 and c.b > 0.95 then c = BONE end
                     local lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
-                    -- Muted bone white would turn grey: it keeps more light.
-                    local cap = c == BONE and 0.75 or CLASS_CAP
-                    local k = muted and lum > cap and cap / lum or 1
+                    local k = muted and lum > CLASS_CAP and CLASS_CAP / lum or 1
                     t = { c.r * k, c.g * k, c.b * k }
                     CLASS_RGB[muted][class] = t
                     return t

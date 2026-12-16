@@ -6818,6 +6818,10 @@ test("own unit frames: class colours on health can be muted like the damage mete
     assert(math.abs(lum - 0.55) < 0.001 and math.abs(c[2] / c[1] - 0.96) < 0.001, "muted: darker, same hue")
     UnitClass = function() return "Death Knight", "DEATHKNIGHT" end
     assert(OF._healthColor("player", "player")[1] == 0.77, "a dark class colour stays as it is")
+    RAID_CLASS_COLORS.PRIEST = { r = 1, g = 1, b = 1 }
+    UnitClass = function() return "Priest", "PRIEST" end
+    c = OF._healthColor("player", "player")
+    assert(math.abs(0.299 * c[1] + 0.587 * c[2] + 0.114 * c[3] - 0.55) < 0.001, "muted: the priest's white is as dark as the others")
     o.classMuted = false
     UnitClass = function() return "Rogue", "ROGUE" end
     assert(OF._healthColor("player", "player")[1] == 1, "off again: full colour")
@@ -9841,7 +9845,7 @@ test("unit frames: design glass has round bars without a plate, compact a dark e
     OF:Apply()
 end)
 
-test("unit frames: round stays modest, narrow frames drop the portrait, muted bone white is not grey", function()
+test("unit frames: round stays modest, narrow frames drop the portrait", function()
     local OF = ns.OwnFramesModule
     local c = ns.Config:Get("ownframes")
     local style = c.style
