@@ -9800,6 +9800,29 @@ test("unit frames: moved texts stay with their design, white class colour become
     OF:Apply()
 end)
 
+test("unit frames: design glass has round bars without a plate, compact a dark edge", function()
+    local OF = ns.OwnFramesModule
+    local c = ns.Config:Get("ownframes")
+    local style = c.style
+    local f = BorometerUnit_player
+    c.style = "glass"
+    OF:Apply()
+    local g = OF.Geometry("player")
+    local p = f.glassParts
+    local e = p.edges[f.health]
+    local fill = f.health:GetStatusBarTexture()
+    assert(g.pill and p.on and fill.masks[e.masks[1]] and fill.masks[e.masks[2]] and e.lines[1].shown, "both ends round, outlined")
+    assert(e.lines[1].vcolor[4] == 0.3 and g.size >= 13, "thin light outline, texts above do not shrink")
+    assert(g.powerX == g.barX + 8 and g.powerW == g.barW - 16 and g.powerY == g.barY - g.health - 3, "power shorter, set in, with a gap")
+    assert(f.name.points[1][1] == "BOTTOMLEFT" and f.hpText.points[1][1] == "BOTTOMRIGHT", "name and health above the bar")
+    c.style = "compact"
+    OF:Apply()
+    assert(not p.on and not fill.masks[e.masks[1]] and not e.lines[1].shown, "glass undone")
+    assert(OF.STYLES.compact.ring[4] == 1 and not OF.Geometry("player").pill, "compact: a dark edge")
+    c.style = style
+    OF:Apply()
+end)
+
 test("unit frames: profiles naming a removed design get its nearest relative", function()
     local OF = ns.OwnFramesModule
     local c = ns.Config:Get("ownframes")
@@ -9938,7 +9961,7 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     do
         local tg = OF.Geometry("target")
         assert(g.power >= 8 and f.power.h == g.power and f.power.w == g.powerW, "at least 8 high, sized from the geometry")
-        assert(g.powerW < g.barW and g.powerX > g.barX and g.powerX + g.powerW < g.barX + g.barW, "shorter, inside the bar's ends")
+        assert(g.powerW < g.barW and g.powerX == g.barX and g.barX == g.portrait - 1, "shorter, both bars begin at the ring")
         assert(g.powerY > g.barY - g.health and g.powerY < g.barY, "its top lies under the health bar")
         assert(f.power:GetFrameLevel() < f.health:GetFrameLevel(), "drawn below the health bar")
         assert(math.abs((tg.barX + tg.barW - tg.powerX - tg.powerW) - (g.powerX - g.barX)) < 0.01, "mirrored on the target")
@@ -9978,10 +10001,13 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     local pill = r.edges[f.health]
     local fillTex = f.health:GetStatusBarTexture()
     assert(#pill.masks == 2 and pill.masks[1].texture == OF.RingArt.CAP[1] and pill.masks[2].texture == OF.RingArt.CAP[2], "two ends")
-    assert(fillTex.masks[pill.masks[1]] and fillTex.masks[pill.masks[2]] and f.health.lane.masks[pill.masks[1]], "fill and lane cut to the pill")
+    assert(not fillTex.masks[pill.masks[1]] and fillTex.masks[pill.masks[2]] and f.health.lane.masks[pill.masks[2]], "fill and lane cut round at the far end, flat at the ring")
     assert(pill.masks[1].h == f.health:GetHeight() and pill.masks[1].w == f.health:GetHeight(), "ends as wide as the bar is high")
     assert(f.absorb:GetStatusBarTexture().masks[pill.masks[2]], "shield cut too")
-    assert(pill.lines[1].shown and pill.lines[1].texture == OF.RingArt.ARC[1], "outline")
+    assert(pill.lines[2].shown and not pill.lines[1].shown and pill.lines[1].texture == OF.RingArt.ARC[1], "outline, none at the flat end")
+    assert(pill.lines[3].points[1][1] == "TOPLEFT", "straight edge runs from the flat end")
+    assert(r.lvRim.shown and f.level.points[1][2] == r.lvRim and f.name.points[1][1] == "BOTTOMLEFT" and g.head > 0, "level in its disc, name above the bar")
+    assert(BorometerUnit_target.name.points[1][1] == "BOTTOMRIGHT" and r.edges[f.health].cut[2], "target mirrored")
     assert(f.plate.fill.shown == false and f.spark.shown == false, "no plate, no straight light edge")
     -- Threat: the ring and the bar edges take the colour, no square box (tested 02.12.2026).
     S.threat = 3
@@ -10021,9 +10047,9 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     assert(z.powerMask.atlas == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana-Mask", "mana mask atlas")
     assert(f.portrait.masks[z.portraitMask] and z.portraitMask.atlas == "UI-HUD-UnitFrame-Player-Portrait-Mask", "portrait mask")
     assert(not f.portrait.masks[r.mask] and not r.rim.shown, "round dressing undone")
-    assert(not f.health:GetStatusBarTexture().masks[r.edges[f.health].masks[1]] and not r.edges[f.health].lines[1].shown, "pill undone")
+    assert(not f.health:GetStatusBarTexture().masks[r.edges[f.health].masks[2]] and not r.edges[f.health].lines[2].shown and not r.lvRim.shown, "pill undone")
     assert(f.health.barTexture == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Status", "white status fill, tinted")
-    assert(f.name.fontObject == GameFontNormalSmall, "Blizzard's font")
+    assert(f.name.fontObject == nil and f.hpText.points[1][1] == "CENTER", "BoroUI's font stays, health centred in the bar")
     -- Power: a secret type keeps mana; a plain one takes Blizzard's atlas for it.
     assert(f.power.barTexture == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana", "secret power type: mana atlas")
     local oldType, oldRage = UnitPowerType, PowerBarColor.RAGE

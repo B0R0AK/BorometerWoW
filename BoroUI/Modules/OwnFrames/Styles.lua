@@ -72,8 +72,9 @@ local function pill(b)
     return e
 end
 
--- Sizes the ends to the bar's height: half circles at any size.
-local function fitPill(b, e)
+-- Sizes the ends to the bar's height: half circles at any size. `near` (1 left, 2 right) is an
+-- end that stays flat.
+local function fitPill(b, e, near)
     local w, h = b:GetWidth(), b:GetHeight()
     if not (plain(w) and plain(h) and h > 0) then return end
     local side = math.min(h, w)
@@ -81,19 +82,29 @@ local function fitPill(b, e)
         e.masks[i]:SetSize(side, h)
         e.lines[i]:SetSize(side, h)
     end
-    for i = 3, 4 do e.lines[i]:SetSize(math.max(0.01, w - side), h / 16) end
+    for i, edge in ipairs({ "TOP", "BOTTOM" }) do
+        local t = e.lines[2 + i]
+        t:SetSize(math.max(0.01, w - side), h / 16)
+        t:ClearAllPoints()
+        if near then t:SetPoint(edge .. SIDE[near], b, edge .. SIDE[near], 0, 0) else t:SetPoint(edge, b, edge, 0, 0) end
+    end
 end
 
 -- Cuts fill and lane (and the shield bar over health) to the pill, or lets them go.
-local function maskBar(f, b, e, on)
+local function maskBar(f, b, e, on, near)
     local list = { b:GetStatusBarTexture(), b.lane }
     if b == f.health and f.absorb then list[#list + 1] = f.absorb:GetStatusBarTexture() end
-    for _, t in ipairs(list) do
-        for _, m in ipairs(e.masks) do
-            if on then t:AddMaskTexture(m) else t:RemoveMaskTexture(m) end
+    e.cut = e.cut or {}
+    for i, m in ipairs(e.masks) do
+        local want = on and i ~= near
+        if want ~= (e.cut[i] or false) then
+            for _, t in ipairs(list) do
+                if want then t:AddMaskTexture(m) else t:RemoveMaskTexture(m) end
+            end
+            e.cut[i] = want
         end
     end
-    for _, t in ipairs(e.lines) do t:SetShown(on) end
+    for i, t in ipairs(e.lines) do t:SetShown(on and i ~= near) end
 end
 
 -- Colour of an outline by its setting: "dark", "custom" with a picked colour, else the light steel.
@@ -111,7 +122,7 @@ local function roundBars(f)
     return list
 end
 
-local function applyRound(f, g, on)
+local function applyRound(f, o, g, on)
     local r = f.roundParts
     if on then
         if not r then
@@ -120,6 +131,8 @@ local function applyRound(f, g, on)
             r.mask:SetTexture(CIRCLE, CLAMP, CLAMP)
             r.mask:SetAllPoints(f.portrait)
             r.rim = Art.Texture(f, Art.RING, "ARTWORK", 2)
+            -- Level disc on the portrait's outer lower corner.
+            r.lvRim = Art.Texture(f, Art.DISC, "OVERLAY", 1)
             f.roundParts = r
         end
         local rim = ringColor()
@@ -143,9 +156,23 @@ local function applyRound(f, g, on)
                 e = pill(b)
                 r.edges[b] = e
             end
-            fitPill(b, e)
-            maskBar(f, b, e, true)
+            local near = g.mirror and 2 or 1
+            fitPill(b, e, near)
+            maskBar(f, b, e, true, near)
             for _, t in ipairs(e.lines) do t:SetVertexColor(ec[1], ec[2], ec[3], ec[4] or 1) end
+        end
+        -- The level sits in the disc, unless the designer placed it or it is off.
+        local placed = type(o.elements) == "table" and type(o.elements.level) == "table"
+        local lv = not g.small and o.showLevel ~= false and not placed
+        r.lvRim:SetShown(lv)
+        if lv then
+            local side, off = Art.Side(g.size + 12), math.floor(g.portraitSize * 0.14 + 0.5)
+            r.lvRim:SetVertexColor(rim[1], rim[2], rim[3], 1)
+            r.lvRim:SetSize(side, side)
+            r.lvRim:ClearAllPoints()
+            r.lvRim:SetPoint("CENTER", f.portrait, g.mirror and "BOTTOMRIGHT" or "BOTTOMLEFT", g.mirror and -off or off, off)
+            f.level:ClearAllPoints()
+            f.level:SetPoint("CENTER", r.lvRim, "CENTER", 0, 0)
         end
         -- The power bar lies under the health bar, so its top is covered.
         if f.power then
@@ -155,6 +182,7 @@ local function applyRound(f, g, on)
         r.on = true
     elseif r and r.on then
         r.rim:SetShown(false)
+        r.lvRim:SetShown(false)
         f.portrait:RemoveMaskTexture(r.mask)
         f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
         if f.power and r.powerLevel then f.power:SetFrameLevel(r.powerLevel) end
@@ -163,6 +191,28 @@ local function applyRound(f, g, on)
         end
         r.on = false
     end
+end
+
+-- Glass: both ends of the bars round, with a thin light outline.
+local GLASS_EDGE = { 1, 1, 1, 0.3 }
+local function applyGlass(f, on)
+    local p = f.glassParts
+    if not on and not (p and p.on) then return end
+    if not p then
+        p = { edges = {} }
+        f.glassParts = p
+    end
+    for _, b in ipairs(roundBars(f)) do
+        local e = p.edges[b]
+        if not e then
+            e = pill(b)
+            p.edges[b] = e
+            for _, t in ipairs(e.lines) do t:SetVertexColor(GLASS_EDGE[1], GLASS_EDGE[2], GLASS_EDGE[3], GLASS_EDGE[4]) end
+        end
+        if on then fitPill(b, e) end
+        maskBar(f, b, e, on)
+    end
+    p.on = on
 end
 
 -- Round design: rim and bar edges take the threat colour (nil: their own). True when round.
@@ -185,9 +235,11 @@ function OF.LayoutStyle(f, o, g, S)
     local round = (S.round and g.round) and true or false
     local blizz = (S.blizzard and g.fixed) and true or false
     -- Undo first, then dress: both touch the portrait's mask and crop.
-    if not round then applyRound(f, g, false) end
+    local glass = (g.pill and not round and not blizz) and true or false
+    if not round then applyRound(f, o, g, false) end
+    applyGlass(f, glass)
     if not blizz and OF.ApplyBlizzard then OF.ApplyBlizzard(f, o, g, false) end
-    if round then applyRound(f, g, true) end
+    if round then applyRound(f, o, g, true) end
     if blizz then OF.ApplyBlizzard(f, o, g, true) end
     if round or blizz then
         f.plate:SetShown(false)

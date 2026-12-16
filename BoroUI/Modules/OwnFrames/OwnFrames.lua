@@ -562,8 +562,9 @@ end
 local STYLES = {
     flat = { pad = 2, alpha = 0.9, lane = 1 },
     portrait = { pad = 2, alpha = 0.9, lane = 1, portrait = true },
-    glass = { pad = 2, alpha = 0.35, lane = 0.35, head = true, hpInHead = true, ring = C.hair },
-    compact = { pad = 1, alpha = 0.9, lane = 1, ring = false },
+    -- glass: no plate, round bar ends (Styles.lua), the power bar shorter than the health bar.
+    glass = { pad = 2, alpha = 0, lane = 0.35, head = true, hpInHead = true, ring = false, pill = true, powerInset = 8 },
+    compact = { pad = 1, alpha = 0.9, lane = 1, ring = { 0, 0, 0, 1 } },
     -- round and blizzard are drawn by Styles.lua.
     round = { pad = 0, alpha = 0, lane = 1, ring = false, round = true },
     blizzard = { pad = 0, alpha = 0, lane = 1, ring = false, blizzard = true },
@@ -616,25 +617,28 @@ function M.Geometry(key, o)
         local tuck = 4
         local tab = hasPower and (math.max(powerH, 8, math.floor(o.health * 0.3)) + tuck) or 0
         local barsH = o.health + (hasPower and (tab - tuck) or 0)
+        -- The name stands above the health bar, inside the ring's height.
+        local headH = size + (small and 4 or 6)
         local ring = 3
-        local d = barsH + (small and 6 or 12)
+        local d = barsH + headH * 2 - 6
         local outer = d + ring * 2
         local mirror = key == "target" or key == "focus"
-        local gap = 5
-        local barW = math.max(1, o.width - outer - gap)
-        local barX = mirror and 0 or (outer + gap)
+        -- The bars begin at the ring, flat; their far end is round.
+        local barW = math.max(1, o.width - outer + 1)
+        local barX = mirror and 0 or (outer - 1)
         local barY = -math.floor((outer - barsH) / 2 + 0.5)
-        -- The tab starts where the health bar's round end is over, on the portrait's side.
-        local tabW = math.max(1, math.floor(barW * 0.72))
-        local inset = math.floor(o.health / 2)
-        return { w = o.width, h = outer, pad = 0, head = 0, portrait = outer, power = tab,
+        local tabW = math.max(1, math.floor(barW * 0.8))
+        return { w = o.width, h = outer, pad = 0, head = headH, portrait = outer, power = tab,
             health = o.health, size = size, small = small, barX = barX, barY = barY, barW = barW,
-            powerX = mirror and (barX + barW - inset - tabW) or (barX + inset), powerY = barY - o.health + tuck,
+            powerX = mirror and (barX + barW - tabW) or barX, powerY = barY - o.health + tuck,
             powerW = tabW, round = true, mirror = mirror,
             portraitX = mirror and (o.width - outer + ring) or ring, portraitY = -ring, portraitSize = d }
     end
+    -- Texts above the bar do not shrink with a thin bar.
+    if S.head and not small then size = math.max(size, 13) end
     local headH = (S.head and not small) and (size + 8) or 0
-    local barsH = o.health + (hasPower and (powerH + 1) or 0)
+    local gap, inset = S.pill and 3 or 1, S.powerInset or 0
+    local barsH = o.health + (hasPower and (powerH + gap) or 0)
     local pw = (S.portrait and not small) and (barsH + S.pad * 2 + headH) or 0
     local shift = pw > 0 and (pw - S.pad + 2) or 0
     -- Target and focus carry the portrait on the right, facing the player's.
@@ -644,7 +648,8 @@ function M.Geometry(key, o)
     local barX, barY = mirror and S.pad or (S.pad + shift), -S.pad - headH
     return { w = o.width, h = headH + barsH + S.pad * 2, pad = S.pad, head = headH, portrait = pw,
         power = hasPower and powerH or 0, health = o.health, size = size, small = small, mirror = mirror or nil,
-        barX = barX, barY = barY, barW = barW, powerX = barX, powerY = barY - o.health - 1, powerW = barW,
+        barX = barX, barY = barY, barW = barW, pill = S.pill,
+        powerX = barX + inset, powerY = barY - o.health - gap, powerW = math.max(1, barW - inset * 2),
         portraitX = mirror and (o.width - S.pad - 1 - side) or (S.pad + 1), portraitY = -S.pad - 1, portraitSize = side }
 end
 
@@ -787,7 +792,16 @@ local function layout(f)
     f.level:ClearAllPoints()
     f.hpText:ClearAllPoints()
     local lay = o.layout or "split"
-    if headH > 0 then
+    if headH > 0 and g.round then
+        -- Round: name above the bar on the portrait's side, health in the bar at its round end.
+        local near, far = g.mirror and "RIGHT" or "LEFT", g.mirror and "LEFT" or "RIGHT"
+        local sign = g.mirror and -1 or 1
+        f.name:SetPoint("BOTTOM" .. near, f.health, "TOP" .. near, 5 * sign, 3)
+        f.name:SetPoint(far, f.health, far, -4 * sign, 0)
+        f.name:SetJustifyH(near)
+        f.level:SetPoint(near, f.name, far, 6 * sign, 0)
+        f.hpText:SetPoint(far, f.health, far, -math.max(6, math.floor(healthH / 2)) * sign, 0)
+    elseif headH > 0 then
         f.name:SetPoint("BOTTOMLEFT", f.health, "TOPLEFT", 1, 3)
         f.level:SetPoint("LEFT", f.name, "RIGHT", 6, 0)
         if S.hpInHead then

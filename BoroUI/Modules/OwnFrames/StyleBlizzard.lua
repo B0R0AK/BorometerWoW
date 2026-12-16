@@ -167,10 +167,6 @@ local function normalColor()
     return 1, 0.82, 0
 end
 
-local function fontObject(fs, obj)
-    if fs and obj and fs.SetFontObject then fs:SetFontObject(obj) end
-end
-
 local function at(fs, f, point, x, y, g)
     fs:ClearAllPoints()
     fs:SetPoint(point, f, "TOPLEFT", x + g.ox, y + g.oy)
@@ -180,19 +176,16 @@ local function blizzTexts(f, g, z)
     local s = g.spec
     local nr, ng, nb = normalColor()
     local n = s.name
-    fontObject(f.name, GameFontNormalSmall)
     f.name:SetTextColor(nr, ng, nb)
     at(f.name, f, "TOPLEFT", n[1], n[2], g)
     f.name:SetWidth(n[3])
     f.name:SetHeight(n[4])
     f.name:SetJustifyH(n[5])
-    fontObject(f.hpText, TextStatusBarText)
     f.hpText:SetTextColor(1, 1, 1)
     f.hpText:ClearAllPoints()
     f.hpText:SetPoint("CENTER", f.health, "CENTER", 0, 0)
     local circle = false
     if s.level or s.levelCircle then
-        fontObject(f.level, _G[s.levelFont or "GameNormalNumberFont"])
         if s.levelWhite then f.level:SetTextColor(1, 1, 1) else f.level:SetTextColor(nr, ng, nb) end
         f.level:ClearAllPoints()
         if s.levelCircle then
@@ -212,7 +205,6 @@ local function blizzTexts(f, g, z)
     end
     z.circle:SetShown(circle)
     if f.powerText then
-        fontObject(f.powerText, TextStatusBarText)
         f.powerText:SetTextColor(1, 1, 1)
         f.powerText:ClearAllPoints()
         f.powerText:SetPoint("CENTER", f.power, "CENTER", s.ptx or 0, 0)
