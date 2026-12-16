@@ -26969,4 +26969,41 @@ test("unit frames: alternative power bar under the frame while the unit has one"
     S.unitExists = before
 end)
 
+test("unit frames: AFK, DND and unconscious in the health text, behind their own switch", function()
+    local OF = ns.OwnFramesModule
+    local o = ns.Config:Get("ownframes")
+    local p = OF.GetFrame("party1")
+    local before, pShown = S.unitExists, p.shown
+    S.unitExists = { party1 = true }
+    p.shown = true
+    local on = p:GetScript("OnEvent")
+    assert(o.statusAway == false, "off by default: stored profiles look the same")
+    assert(p.unitEvents.PLAYER_FLAGS_CHANGED and p.unitEvents.PLAYER_FLAGS_CHANGED[1] == "party1", "flag event for the frame's unit")
+    S.afk = true
+    on(p, "PLAYER_FLAGS_CHANGED", "party1")
+    assert(p.hpText:GetText() ~= ns.L("AFK"), "switch off: no AFK")
+    o.statusAway = true
+    on(p, "PLAYER_FLAGS_CHANGED", "party1")
+    assert(p.hpText:GetText() == ns.L("AFK"), "AFK")
+    S.afk = false
+    S.dnd = true
+    on(p, "PLAYER_FLAGS_CHANGED", "party1")
+    assert(p.hpText:GetText() == ns.L("DND"), "DND")
+    S.dead = true
+    on(p, "UNIT_HEALTH", "party1")
+    assert(p.hpText:GetText() == ns.L("Tot"), "dead before away")
+    S.unconscious = true
+    on(p, "UNIT_FLAGS", "party1")
+    assert(p.hpText:GetText() == ns.L("Unbewusst"), "unconscious instead of dead, like Blizzard")
+    S.dead, S.unconscious = nil, nil
+    S.dnd = S.secret("dnd", "boolean")
+    on(p, "PLAYER_FLAGS_CHANGED", "party1")
+    assert(p.hpText:GetText() ~= ns.L("DND"), "secret answer not tested")
+    S.dnd = nil
+    o.statusAway = false
+    on(p, "PLAYER_FLAGS_CHANGED", "party1")
+    p.shown = pShown
+    S.unitExists = before
+end)
+
 print(("OK %d tests"):format(passed))

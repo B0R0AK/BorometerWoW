@@ -65,7 +65,7 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     -- Threat edge on enemy frames (the player's threat); off by default.
     threatEnemy = false,
     -- Tooltip, status text and icons, target and hover edge, class resources.
-    tooltip = true, tooltipCombat = true, statusText = true, statusIcons = true, targetBorder = true, hover = true,
+    tooltip = true, tooltipCombat = true, statusText = true, statusAway = false, statusIcons = true, targetBorder = true, hover = true,
     classPower = true, classPowerPos = "below",
     -- Cast bars (CastBar.lua, CastLayout.lua).
     cast = { player = true, target = true, focus = true, pet = false, boss = true, hideBlizzardPlayer = true,
@@ -505,7 +505,7 @@ local function healthFull(f)
 end
 El:Register({ name = "health", order = 50, update = healthFull,
     events = { UNIT_HEALTH = healthValue, UNIT_MAXHEALTH = updateHealth, UNIT_FLAGS = healthValue,
-        UNIT_CONNECTION = healthFull, UNIT_HEAL_PREDICTION = predictionValue,
+        PLAYER_FLAGS_CHANGED = healthValue, UNIT_CONNECTION = healthFull, UNIT_HEAL_PREDICTION = predictionValue,
         UNIT_ABSORB_AMOUNT_CHANGED = predictionValue, UNIT_HEAL_ABSORB_AMOUNT_CHANGED = predictionValue } })
 -- Power: only frames that show it listen (f.wantsPower from the layout).
 El:Register({ name = "power", order = 60, update = updatePower, wanted = function(f) return f.wantsPower end,

@@ -578,6 +578,9 @@ function UnitIsPVP() return S.secret("pvp", "boolean") end
 function UnitIsPVPFreeForAll() return S.secret("ffa") end
 function UnitFactionGroup() return "Horde", "Horde" end
 function GetUnitPowerBarInfo(unit) return S.altBar and S.altBar[unit] or nil end
+function UnitIsAFK() return S.afk or false end
+function UnitIsDND() return S.dnd or false end
+function UnitIsUnconscious() return S.unconscious or false end
 function UnitHasVehicleUI(unit) return unit == "player" and S.vehicle or false end
 function UnitIsDeadOrGhost() if S.dead == "secret" then return S.secret("dead") end return S.dead or false end
 function UnitIsConnected() return S.online ~= false end

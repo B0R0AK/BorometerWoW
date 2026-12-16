@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- State on the unit frames: tooltip, "Tot"/"Geist" text, status icon (resurrection, summon,
+-- State on the unit frames: tooltip, "Tot"/"Geist" and away text, status icon (resurrection, summon,
 -- phase), target ring, hover ring. Answers are only tested when plain; a secret boolean
 -- goes to the engine (SetAlphaFromBoolean). Event driven, no poll.
 local OF = ns.OwnFramesModule
@@ -14,15 +14,24 @@ local function isGroup(key) return OF.IsGroupKey(key) end
 local function isBoss(key) return key:find("^boss") ~= nil end
 local function wantsIcon(key) return isGroup(key) or key == "target" or key == "focus" end
 
--- "Tot" or "Geist" for the health text, or nil.
+-- Is a maybe secret answer plainly true?
+local function yes(fn, u)
+    local v = fn and fn(u)
+    return plain(v) and v == true
+end
+
+-- "Tot", "Geist", "Unbewusst", "AFK" or "DND" for the health text, or nil.
 function OF.StatusText(f)
-    if cfg().statusText == false then return nil end
-    local u = f.unit
-    local dead = UnitIsDeadOrGhost and UnitIsDeadOrGhost(u)
-    if not plain(dead) or not dead then return nil end
-    local ghost = UnitIsGhost and UnitIsGhost(u)
-    if plain(ghost) and ghost then return L("Geist") end
-    return L("Tot")
+    local o, u = cfg(), f.unit
+    local away = o.statusAway == true
+    if away and yes(UnitIsUnconscious, u) then return L("Unbewusst") end
+    if o.statusText ~= false and yes(UnitIsDeadOrGhost, u) then
+        return yes(UnitIsGhost, u) and L("Geist") or L("Tot")
+    end
+    if not away then return nil end
+    if yes(UnitIsAFK, u) then return L("AFK") end
+    if yes(UnitIsDND, u) then return L("DND") end
+    return nil
 end
 
 -- A maybe secret boolean onto a region's alpha. Returns false when it is plain false.

@@ -272,6 +272,7 @@ function B.General(s, f)
     s.check("Tooltip im Kampf", og("tooltipCombat"), os_("tooltipCombat"), apply)
     s.sub("Zustand")
     s.check("„Tot“ und „Geist“ statt Leben", og("statusText"), os_("statusText"), apply)
+    s.check("AFK, DND und „Unbewusst“ statt Leben", og("statusAway"), os_("statusAway"), apply)
     s.check("Symbole für Wiederbelebung, Beschwörung und andere Phase (Gruppe, Ziel, Fokus)", og("statusIcons"),
         os_("statusIcons"), apply)
     s.check("Aktuelles Ziel in Gruppe und Boss hell umranden", og("targetBorder"), os_("targetBorder"), apply)
