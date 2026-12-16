@@ -1172,6 +1172,8 @@ local function build(u)
     f:SetAttribute("unit", u.unit)
     f:SetAttribute("*type1", "target")
     f:SetAttribute("*type2", "togglemenu")
+    -- In a vehicle the click targets the vehicle (player frame) or the player (pet frame).
+    if u.key == "player" or u.key == "pet" then f:SetAttribute("toggleForVehicle", true) end
     f:RegisterForClicks("AnyUp")
     decorate(f, u)
     layout(f)
@@ -1468,6 +1470,8 @@ function M.SetPreview(on)
     end
     -- Raid members: sample tiles (Raid.lua).
     if M.Raid then M.Raid.SetPreview(on) end
+    -- Back from the samples while in a vehicle: the swapped units again (Vehicle.lua).
+    if not on and M.SyncVehicle then M.SyncVehicle() end
     -- Boss and party anchors hang under movers.
     if on then
         ns.Events:Register("PLAYER_REGEN_DISABLED", M, function() M.SetPreview(false) end)

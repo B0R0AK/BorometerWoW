@@ -26892,4 +26892,43 @@ test("overview: action bars that touch are one part with the numbers in its name
     UIParent.w, ns.ActionBarsModule.BarShown = oldW, oldShown
 end)
 
+test("unit frames: in a vehicle the player frame shows the vehicle, the pet frame the player", function()
+    local OF = ns.OwnFramesModule
+    local pl, pet = BorometerUnit_player, BorometerUnit_pet
+    assert(pl.attr.toggleForVehicle == true and pet.attr.toggleForVehicle == true, "clicks follow the vehicle (secure attribute)")
+    assert(OF._vehicleWatch.unitEvents.UNIT_ENTERED_VEHICLE[1] == "player"
+        and OF._vehicleWatch.unitEvents.UNIT_EXITED_VEHICLE[1] == "player", "the player's vehicle events only")
+    local before = S.unitExists
+    S.unitExists = { pet = true, vehicle = true }
+    local petShown = pet.shown
+    pet.shown = true
+    -- In combat: no secure change, nothing queued; the frames still swap.
+    local names = { "SetAttribute", "SetSize", "SetWidth", "SetHeight", "SetPoint", "ClearAllPoints", "Show", "Hide",
+        "SetShown", "SetScale", "SetParent" }
+    S.protect(pl) S.protect(pet)
+    S.inCombat = true
+    S.vehicle = true
+    S.fire("UNIT_ENTERED_VEHICLE", "party1")
+    assert(pl.unit == "player", "another unit's vehicle: nothing")
+    S.fire("UNIT_ENTERED_VEHICLE", "player")
+    assert(pl.unit == "vehicle" and pet.unit == "player", "swapped")
+    assert(pl.unitEvents.UNIT_HEALTH[1] == "vehicle" and pet.unitEvents.UNIT_HEALTH[1] == "player", "events follow the shown unit")
+    assert(ns.Combat:Pending() == 0, "nothing waits for the end of combat")
+    S.vehicle = false
+    S.fire("UNIT_EXITED_VEHICLE", "player")
+    assert(pl.unit == "player" and pet.unit == "pet" and pl.unitEvents.UNIT_HEALTH[1] == "player", "back")
+    -- A secret answer: no swap.
+    S.vehicle = S.secret("vehicleui", "boolean")
+    S.fire("UNIT_ENTERED_VEHICLE", "player")
+    assert(pl.unit == "player", "secret answer not tested")
+    S.inCombat = false
+    S.vehicle = nil
+    for _, f in ipairs({ pl, pet }) do
+        f.protected = nil
+        for _, m in ipairs(names) do f[m] = nil end
+    end
+    pet.shown = petShown
+    S.unitExists = before
+end)
+
 print(("OK %d tests"):format(passed))
