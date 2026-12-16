@@ -10,6 +10,7 @@ local C = Theme.color
 -- Layout: element list, work area with grid and snapping, position bar, undo and redo.
 local W, LIST_W, CANVAS_W, CANVAS_H, PAD = 900, 190, 658, 250, 20
 local GRID = 4  -- frame units between grid lines
+local PAD = 3   -- pixels between a text or symbol and the frame drawn around it
 local SNAP = 3  -- snap distance in frame units
 local FRAMES = { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel des Ziels" }, { "focus", "Fokus" },
     { "pet", "Begleiter" }, { "party", "Gruppe" }, { "boss", "Boss" } }
@@ -374,7 +375,7 @@ drawBox = function(el)
             b.text:SetText(label)
         elseif el.icon then
             local px = sizeOf(el.key) * scale
-            b:SetSize(px + 4, px + 4)
+            b:SetSize(px, px)
             b.tex:SetSize(px, px)
             -- The sample in the chosen style.
             local styles = OF.ICON_STYLES and OF.ICON_STYLES[el.key]
@@ -405,16 +406,13 @@ drawBox = function(el)
                 local e = entry(el.key)
                 b.text:SetText(e and e.content and OF.TextSample(e.content) or L(el.label))
             end
-            -- The chosen font and outline in the sample.
+            -- Font and outline as on the real text (Texts.lua), so the sample is as wide and as high.
             local e = entry(el.key)
             local file = e and e.font and ns.Look:FontPath(e.font) or Theme.bodyBold
-            if e and e.outline then
-                Theme:ApplyOutline(b.text, file, sizeOf(el.key) * scale, e.outline)
-            else
-                b.text:SetFont(file, sizeOf(el.key) * scale, "")
-                if ns.Look.Touched(b.text) then Theme:ApplyOutline(b.text, file, sizeOf(el.key) * scale, nil, "", 0) end
-            end
-            b:SetSize(math.max(20, (b.text:GetStringWidth() or 30) + 6), sizeOf(el.key) * scale + 6)
+            local px = sizeOf(el.key) * scale
+            Theme:ApplyOutline(b.text, file, px, e and e.outline, "", 1)
+            local th = b.text:GetStringHeight()
+            b:SetSize(math.max(8, b.text:GetStringWidth() or 30), (th and th > 0) and th or px)
         end
         b:SetAlpha(shownOf(el.key) and 1 or 0.35)
         b.plate:SetRing(picked == el.key and C.gold or C.ctlEdge)
@@ -442,10 +440,15 @@ local function box(el)
     b:SetMovable(true)
     b:SetClampedToScreen(true)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b.plate = Theme:Plate(b, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.55, ring = C.ctlEdge, keepRing = true })
+    -- Texts and symbols: the box is exactly as large as its content and starts where the real
+    -- element starts; the frame around it lies outside (PAD), so it shifts nothing.
+    local exact = not (el.bar or el.aura)
+    b.plate = Theme:Plate(b, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.55, ring = C.ctlEdge, keepRing = true,
+        inset = exact and -PAD or 0 })
     b.text = b:CreateFontString(nil, "OVERLAY")
     b.text:SetFont(Theme.bodyBold, 12, "")
-    b.text:SetPoint("CENTER")
+    -- A text grows from its top left corner, like the real one; a symbol's letter stays centred.
+    if exact and not el.icon then b.text:SetPoint("TOPLEFT") else b.text:SetPoint("CENTER") end
     b.text:SetText(el.sample or "")
     b.text:SetTextColor(C.text[1], C.text[2], C.text[3])
     if el.bar or el.aura then

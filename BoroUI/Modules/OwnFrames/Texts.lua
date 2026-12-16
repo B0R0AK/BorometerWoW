@@ -15,8 +15,9 @@ OF.TEXT_CONTENTS = {
     { "power_value", "Kraft" }, { "power_percent", "Kraft %" }, { "name", "Name" }, { "name_short", "Name kurz" },
     { "class", "Klasse" }, { "level_class", "Stufe Klasse" },
 }
-local SAMPLES = { hp_value = "12.3K", hp_percent = "86\194\160%", hp_missing = "-1.7K", hp_both = "12.3K · 86\194\160%",
-    power_value = "4.2K", power_percent = "72\194\160%", name = "Name", name_short = "Nam", class = "Priest",
+-- Samples for the designer: the longest usual text, so nothing runs over an edge later.
+local SAMPLES = { hp_value = "12.3K", hp_percent = "100\194\160%", hp_missing = "-1.7K", hp_both = "12.3K · 100\194\160%",
+    power_value = "4.2K", power_percent = "100\194\160%", name = "Name", name_short = "Nam", class = "Priest",
     level_class = "60 Priest" }
 OF.TextSample = function(content) return SAMPLES[content] or "Text" end
 
