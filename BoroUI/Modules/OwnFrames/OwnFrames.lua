@@ -173,7 +173,9 @@ local function healthColor(unit, key)
                     -- Pure white (priest) reads as an empty bar: a warm bone white instead.
                     if c.r > 0.95 and c.g > 0.95 and c.b > 0.95 then c = BONE end
                     local lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
-                    local k = muted and lum > CLASS_CAP and CLASS_CAP / lum or 1
+                    -- Muted bone white would turn grey: it keeps more light.
+                    local cap = c == BONE and 0.75 or CLASS_CAP
+                    local k = muted and lum > cap and cap / lum or 1
                     t = { c.r * k, c.g * k, c.b * k }
                     CLASS_RGB[muted][class] = t
                     return t
@@ -617,12 +619,22 @@ function M.Geometry(key, o)
         local tuck = 4
         local tab = hasPower and (math.max(powerH, 8, math.floor(o.health * 0.3)) + tuck) or 0
         local barsH = o.health + (hasPower and (tab - tuck) or 0)
-        -- The name stands above the health bar, inside the ring's height.
+        -- The name stands above the health bar and may reach over the frame's top.
         local headH = size + (small and 4 or 6)
         local ring = 3
-        local d = barsH + headH * 2 - 6
+        local d = barsH + (small and 6 or 12)
         local outer = d + ring * 2
         local mirror = key == "target" or key == "focus"
+        local tabW0 = math.max(1, math.floor(o.width * 0.72))
+        -- Too narrow for a portrait and a bar: the bar alone, round at both ends.
+        if o.width < outer + 30 then
+            local inset = math.floor(o.health / 2)
+            return { w = o.width, h = headH + barsH, pad = 0, head = headH, portrait = 0, power = tab,
+                health = o.health, size = size, small = small, barX = 0, barY = -headH, barW = o.width,
+                powerX = mirror and (o.width - inset - tabW0) or inset, powerY = -headH - o.health + tuck,
+                powerW = math.max(1, math.min(tabW0, o.width - inset * 2)), round = true, bare = true, mirror = mirror,
+                portraitX = 0, portraitY = 0, portraitSize = 0 }
+        end
         -- The bars begin at the ring, flat; their far end is round.
         local barW = math.max(1, o.width - outer + 1)
         local barX = mirror and 0 or (outer - 1)

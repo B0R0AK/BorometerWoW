@@ -9823,6 +9823,38 @@ test("unit frames: design glass has round bars without a plate, compact a dark e
     OF:Apply()
 end)
 
+test("unit frames: round stays modest, narrow frames drop the portrait, muted bone white is not grey", function()
+    local OF = ns.OwnFramesModule
+    local c = ns.Config:Get("ownframes")
+    local style = c.style
+    c.style = "round"
+    local g = OF.Geometry("player")
+    local barsH = g.health + g.power - 4
+    assert(g.portraitSize == barsH + 12 and g.h == g.portraitSize + 6, "the ring is only a little larger than the bars")
+    local o = OF.FrameConfig("tot")
+    local w = o.width
+    o.width = 40
+    OF:Apply()
+    local t = OF.Geometry("tot")
+    local f = BorometerUnit_tot
+    assert(t.bare and t.portrait == 0 and t.barW == 40 and t.barX == 0, "too narrow: the bar alone, full width")
+    assert(not f.portrait.shown and not f.roundParts.rim.shown and f.roundParts.edges[f.health].cut[1] and f.roundParts.edges[f.health].cut[2], "no ring, round at both ends")
+    o.width = w
+    OF:Apply()
+    assert(not OF.Geometry("tot").bare and f.roundParts.rim.shown, "wide enough again: the portrait is back")
+    -- Free texts: beside the portrait by default, moved away with the design.
+    local x = OF.TextDefault(1, g.w, g.h, "player")
+    assert(x == g.barX + 6 and OF.TextDefault(1, g.w, g.h, "target") == 6, "free text starts at the bars, not on the portrait")
+    local p = OF.FrameConfig("player")
+    local els = p.elements
+    p.elements = { text1 = { show = true, content = "health", x = 2, y = -2 } }
+    OF.ResetTextPlaces()
+    assert(p.elements.text1.content == "health" and p.elements.text1.x == nil, "reset: the free text stays, its place goes")
+    p.elements = els
+    c.style = style
+    OF:Apply()
+end)
+
 test("unit frames: profiles naming a removed design get its nearest relative", function()
     local OF = ns.OwnFramesModule
     local c = ns.Config:Get("ownframes")

@@ -174,7 +174,7 @@ local function placeOf(key)
     if e and e.x then return e.x, e.y end
     local ic = iconOf(key)
     if ic then return OF.IconDefault(ic, frameWidth(), frameHeight(settings())) end
-    if SLOT_INDEX[key] then return OF.TextDefault(SLOT_INDEX[key], frameWidth(), frameHeight(settings())) end
+    if SLOT_INDEX[key] then return OF.TextDefault(SLOT_INDEX[key], frameWidth(), frameHeight(settings()), current) end
     if BAR[key] then
         local x, y = OF.BarDefault(key, frameWidth(), frameHeight(settings()))
         return x, y

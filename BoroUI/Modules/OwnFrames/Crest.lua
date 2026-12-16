@@ -85,7 +85,7 @@ end
 function K.Layout(f, o, g, S)
     local ring = S.round and g.round
     local k = f.crest
-    if not ring or g.small then
+    if not ring or g.small or g.bare then
         if k then
             k.on = false
             K.Update(f)

@@ -137,8 +137,8 @@ local function applyRound(f, o, g, on)
         end
         local rim = ringColor()
         r.rim:SetVertexColor(rim[1], rim[2], rim[3], 1)
-        Art.PlaceRing(r.rim, f.portrait, g.portraitSize)
-        r.rim:SetShown(true)
+        if not g.bare then Art.PlaceRing(r.rim, f.portrait, g.portraitSize) end
+        r.rim:SetShown(not g.bare)
         if not r.on then f.portrait:AddMaskTexture(r.mask) end
         f.portrait:SetTexCoord(0, 1, 0, 1)
         -- Fill and lane cut to a pill; the lane keeps its colour setting.
@@ -156,14 +156,14 @@ local function applyRound(f, o, g, on)
                 e = pill(b)
                 r.edges[b] = e
             end
-            local near = g.mirror and 2 or 1
+            local near = not g.bare and (g.mirror and 2 or 1) or nil
             fitPill(b, e, near)
             maskBar(f, b, e, true, near)
             for _, t in ipairs(e.lines) do t:SetVertexColor(ec[1], ec[2], ec[3], ec[4] or 1) end
         end
         -- The level sits in the disc, unless the designer placed it or it is off.
         local placed = type(o.elements) == "table" and type(o.elements.level) == "table"
-        local lv = not g.small and o.showLevel ~= false and not placed
+        local lv = not g.small and not g.bare and o.showLevel ~= false and not placed
         r.lvRim:SetShown(lv)
         if lv then
             local side, off = Art.Side(g.size + 12), math.floor(g.portraitSize * 0.14 + 0.5)

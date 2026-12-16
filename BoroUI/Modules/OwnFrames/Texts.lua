@@ -101,9 +101,11 @@ function OF.StyleText(fs, e)
     end
 end
 
--- Default place of a slot: stacked from the frame's bottom left.
-function OF.TextDefault(index, w, h)
-    return 6, -math.max(4, h - 14 * index)
+-- Default place of a slot: stacked from the frame's bottom left, beside a portrait on the left.
+function OF.TextDefault(index, w, h, key)
+    local g = key and OF.Geometry(key)
+    local x = (g and g.portrait > 0 and not g.mirror) and g.barX or 0
+    return x + 6, -math.max(4, h - 14 * index)
 end
 
 function OF.LayoutTexts(f, o)
@@ -111,7 +113,7 @@ function OF.LayoutTexts(f, o)
     local h = f:GetHeight() or o.health
     for i, key in ipairs(SLOTS) do
         local fs, e = f.texts[key], slot(o, key)
-        local x, y = OF.TextDefault(i, f:GetWidth() or o.width, h)
+        local x, y = OF.TextDefault(i, f:GetWidth() or o.width, h, f.key)
         if type(e) == "table" and e.x then x, y = e.x, e.y end
         fs:ClearAllPoints()
         fs:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)

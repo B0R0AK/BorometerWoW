@@ -22,7 +22,7 @@ OF.TIER_DESIGNS = { { "default", "Standard" }, { "flat", "Flach" },
     { "glass", "Glas" }, { "compact", "Kompakt" } }
 
 -- Texts moved in the designer sit at fixed spots of one design; another design has other bars.
-local TEXT_KEYS = { "name", "health", "level", "power" }
+local TEXT_KEYS = { "name", "health", "level", "power", "text1", "text2", "text3" }  -- the last three: free texts
 local function eachFrame(fn)
     for _, o in pairs(ns.Config:Get("ownframes").frames) do
         if type(o) == "table" then fn(o) end
@@ -54,7 +54,11 @@ end
 function OF.ResetTextPlaces()
     eachFrame(function(o)
         if type(o.elements) == "table" then
-            for _, k in ipairs(TEXT_KEYS) do o.elements[k] = nil end
+            for i, k in ipairs(TEXT_KEYS) do
+                local e = o.elements[k]
+                -- A free text keeps what it says and loses only its place.
+                if i > 4 and type(e) == "table" then e.x, e.y = nil, nil else o.elements[k] = nil end
+            end
         end
     end)
 end
