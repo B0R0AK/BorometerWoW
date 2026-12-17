@@ -108,9 +108,9 @@ end
 Art.BODY = { MEDIA .. "uf-body-left.tga", MEDIA .. "uf-body-right.tga" }
 
 -- Masks for the whole body, `h` high from the health bar's top, and its edge: one dark block
--- behind both bars, a little larger, so the edge has no seams. The block runs on under the
--- portrait; the end at the ring (`near`) stays flat.
-local function fitBody(f, b, e, near, w, h, reach)
+-- behind both bars, a little larger, so the edge has no seams. The end at the ring (`near`)
+-- stays flat and has no edge.
+local function fitBody(f, b, e, near, w, h)
     for i = 1, 2 do
         e.masks[i]:SetTexture(Art.CapFile(b, Art.BODY[i], h), "CLAMP", "CLAMP")
         e.masks[i]:SetSize(h, h)
@@ -127,7 +127,7 @@ local function fitBody(f, b, e, near, w, h, reach)
     local out = far == 2 and 1 or -1
     e.back:ClearAllPoints()
     e.back:SetPoint("TOP" .. SIDE[far], b, "TOP" .. SIDE[far], out, 1)
-    e.back:SetSize(w + 1 + reach, h + 2)
+    e.back:SetSize(w + 1, h + 2)
     e.backMask:SetTexture(Art.CapFile(b, Art.BODY[far], h + 2), "CLAMP", "CLAMP")
     e.backMask:SetSize(h + 2, h + 2)
     e.backMask:ClearAllPoints()
@@ -242,7 +242,7 @@ local function applyRound(f, o, g, on)
                 r.body = r.body or { masks = { b:CreateMaskTexture(), b:CreateMaskTexture() }, lines = {} }
                 e = r.body
                 if b == f.health then
-                    fitBody(f, b, e, near, g.barW, g.body, g.portraitSize / 2)
+                    fitBody(f, b, e, near, g.barW, g.body)
                     e.back:SetVertexColor(ec[1], ec[2], ec[3], ec[4] or 1)
                 end
                 maskBar(f, b, e, true, near)

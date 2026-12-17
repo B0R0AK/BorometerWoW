@@ -10131,7 +10131,7 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     assert(not fillTex.masks[pill.masks[1]] and fillTex.masks[pill.masks[2]] and f.health.lane.masks[pill.masks[2]], "fill and lane cut round at the far end, flat at the ring")
     assert(pill.masks[1].h == g.body and pill.masks[1].w == g.body and pill.masks[2].points[1][1] == "TOPRIGHT", "ends as high as both bars, from the health bar's top")
     assert(f.absorb:GetStatusBarTexture().masks[pill.masks[2]], "shield cut too")
-    assert(pill.back.points[1][1] == "TOPRIGHT" and pill.back.points[1][4] == 1 and pill.back.w > g.barW + 1, "the edge block ends at the far end and runs on under the portrait")
+    assert(pill.back.points[1][1] == "TOPRIGHT" and pill.back.points[1][4] == 1 and pill.back.w == g.barW + 1, "the edge block ends at the far end and at the ring")
     assert(r.lvRim.shown and f.level.points[1][2] == r.lvRim and f.name.points[1][1] == "BOTTOMLEFT" and g.head > 0, "level in its disc, name above the bar")
     do
         local t = BorometerUnit_target
