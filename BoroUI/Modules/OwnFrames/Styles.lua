@@ -104,6 +104,40 @@ local function fitPill(b, e, near, w, h)
     end
 end
 
+-- Body ends (tools/gen-media.py): health and power bar as one block with rounded corners.
+Art.BODY = { MEDIA .. "uf-body-left.tga", MEDIA .. "uf-body-right.tga" }
+Art.BODYARC = { MEDIA .. "uf-bodyarc-left.tga", MEDIA .. "uf-bodyarc-right.tga" }
+
+-- Sizes masks and outline to the whole body, `h` high from the health bar's top. The end at the
+-- ring (`near`) stays flat.
+local function fitBody(b, e, near, w, h, own)
+    for i = 1, 2 do
+        for _, t in ipairs({ e.masks[i], e.lines[i] }) do
+            t:SetSize(h, h)
+            t:ClearAllPoints()
+            t:SetPoint("TOP" .. SIDE[i], b, "TOP" .. SIDE[i], 0, 0)
+        end
+        e.masks[i]:SetTexture(Art.CapFile(b, Art.BODY[i], h), "CLAMP", "CLAMP")
+        e.lines[i]:SetTexture(Art.CapFile(b, Art.BODYARC[i], h))
+    end
+    for i, edge in ipairs({ "TOP", "BOTTOM" }) do
+        local t = e.lines[2 + i]
+        t:SetSize(math.max(0.01, w - h / 2), h / 24)
+        t:ClearAllPoints()
+        t:SetPoint(edge .. SIDE[near], b, edge .. SIDE[near], 0, i == 2 and (own - h) or 0)
+    end
+    -- The dark line between the two bars.
+    if not e.gap then
+        e.gap = b:CreateTexture(nil, "BACKGROUND")
+        e.gap:SetColorTexture(C.pitch[1], C.pitch[2], C.pitch[3], 1)
+        e.gap:AddMaskTexture(e.masks[1])
+        e.gap:AddMaskTexture(e.masks[2])
+    end
+    e.gap:ClearAllPoints()
+    e.gap:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, 0)
+    e.gap:SetSize(w, 1)
+end
+
 -- Cuts fill and lane (and the shield bar over health) to the pill, or lets them go.
 local function maskBar(f, b, e, on, near)
     local list = { b:GetStatusBarTexture(), b.lane }
@@ -133,6 +167,7 @@ local function maskBar(f, b, e, on, near)
         end
     end
     for i, t in ipairs(e.lines) do t:SetShown(on and i ~= near) end
+    if e.gap then e.gap:SetShown(on and f.power ~= nil and f.power:IsShown()) end
 end
 
 -- Colour of an outline by its setting: "dark", "custom" with a picked colour, else the light steel.
@@ -195,14 +230,22 @@ local function applyRound(f, o, g, on)
                 b.lane:SetTexture(Theme.bar)
                 b.lane:SetVertexColor(laneC[1], laneC[2], laneC[3], 1)
             end
-            local e = r.edges[b]
-            if not e then
-                e = pill(b)
+            -- With a portrait both bars share the body's ends; without one each bar is a pill.
+            local own, e = r.edges[b]
+            if g.bare then
+                if r.body then maskBar(f, b, r.body, false) end
+                e = own or pill(b)
                 r.edges[b] = e
+                fitPill(b, e, nil, b == f.health and g.barW or g.powerW, b == f.health and g.health or g.power)
+                maskBar(f, b, e, true)
+            else
+                if own then maskBar(f, b, own, false) end
+                local near = g.mirror and 2 or 1
+                r.body = r.body or pill(f.health)
+                e = r.body
+                if b == f.health then fitBody(b, e, near, g.barW, g.body, g.health) end
+                maskBar(f, b, e, true, near)
             end
-            local near = not g.bare and (g.mirror and 2 or 1) or nil
-            fitPill(b, e, near, b == f.health and g.barW or g.powerW, b == f.health and g.health or g.power)
-            maskBar(f, b, e, true, near)
             for _, t in ipairs(e.lines) do t:SetVertexColor(ec[1], ec[2], ec[3], ec[4] or 1) end
         end
         -- The level sits in the disc, unless the designer placed it or it is off.
@@ -218,7 +261,7 @@ local function applyRound(f, o, g, on)
             f.level:ClearAllPoints()
             f.level:SetPoint("CENTER", r.lvRim, "CENTER", 0, 0)
         end
-        -- The power bar lies under the health bar, so its top is covered.
+        -- The power bar lies under the health bar, so a tucked top is covered.
         if f.power then
             r.powerLevel = r.powerLevel or f.power:GetFrameLevel()
             f.power:SetFrameLevel(math.max(0, f.health:GetFrameLevel() - 1))
@@ -233,6 +276,7 @@ local function applyRound(f, o, g, on)
         if f.power and r.powerLevel then f.power:SetFrameLevel(r.powerLevel) end
         for _, b in ipairs(roundBars(f)) do
             if r.edges and r.edges[b] then maskBar(f, b, r.edges[b], false) end
+            if r.body then maskBar(f, b, r.body, false) end
         end
         r.on = false
     end
@@ -266,10 +310,14 @@ function OF.RoundThreat(f, c)
     if not (r and r.on) then return false end
     local rim = c or ringColor()
     r.rim:SetVertexColor(rim[1], rim[2], rim[3], 1)
-    -- "Ring only" leaves the bar edges alone, unless the frame shows no portrait.
-    if c and ns.Config:Get("ownframes").threatRound == "ring" and f.portrait:IsShown() then c = nil end
+    -- The shadow under the ring turns into a glow in the threat colour.
+    if c then r.shadow:SetVertexColor(c[1], c[2], c[3], 1) else r.shadow:SetVertexColor(0, 0, 0, 1) end
+    -- The bar edges stay calm unless asked for, or the frame shows no portrait.
+    if c and ns.Config:Get("ownframes").threatRound ~= "all" and f.portrait:IsShown() then c = nil end
     local ec = c or edgeColor()
-    for _, e in pairs(r.edges or {}) do
+    local sets = { r.body }
+    for _, e in pairs(r.edges or {}) do sets[#sets + 1] = e end
+    for _, e in ipairs(sets) do
         for _, t in ipairs(e.lines) do t:SetVertexColor(ec[1], ec[2], ec[3], c and 1 or (ec[4] or 1)) end
     end
     return true
@@ -290,8 +338,8 @@ function OF.LayoutStyle(f, o, g, S)
         f.plate:SetShown(false)
         f.portraitPlate:SetShown(false)
     end
-    -- The light edge at the end of the fill belongs to the flat bars.
-    if f.spark then f.spark:SetShown(not (round or blizz)) end
+    -- The light edge at the end of the fill; Blizzard's bars have none.
+    if f.spark then f.spark:SetShown(not blizz) end
     -- The layout painted the usual colours: a threat colour that is up comes back.
     if f.threatLast and round then OF.RoundThreat(f, f.threatColor) end
 end

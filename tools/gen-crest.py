@@ -55,6 +55,19 @@ def band(outer, steel, inner):
     return DARK + (1 - DARK) * np.where(alpha > 0, s / np.maximum(alpha, 1e-6), 0), alpha
 
 
+def ring(outer, steel, inner):
+    """The portrait ring: a dark hairline, a steel band lit from above, a dark inner band, and
+    a shadow that falls from the ring into the picture, strongest at the top."""
+    hair = outer - 0.02
+    alpha = inside(outer) - inside(inner)
+    s = inside(hair) - inside(steel)
+    y = (yy + 0.5) / SIZE  # 0 top, 1 bottom
+    light = 1.0 - 0.6 * np.clip((y - 0.15) / 0.7, 0, 1)
+    lum = DARK + (light - DARK) * np.where(alpha > 0, s / np.maximum(alpha, 1e-6), 0)
+    depth = np.clip((R - (inner - 0.34)) / 0.34, 0, 1) ** 2 * (0.75 - 0.5 * y) * inside(inner)
+    return lum * alpha / np.maximum(alpha + depth, 1e-6), np.clip(alpha + depth, 0, 1)
+
+
 def star():
     ss = 8
     n = SIZE * ss
@@ -77,7 +90,7 @@ def halo():
 
 
 def main():
-    for name, shape in (("uf-ring.tga", band(1.0, 0.95, 0.86)), ("uf-ring-outer.tga", band(1.0, 0.955, 0.86))):
+    for name, shape in (("uf-ring.tga", ring(1.0, 0.9, 0.85)), ("uf-ring-outer.tga", band(1.0, 0.955, 0.86))):
         save(name, *shape)
         save_small(name, *shape)
     disc_l, _ = band(1.0, 0.89, 0.0)

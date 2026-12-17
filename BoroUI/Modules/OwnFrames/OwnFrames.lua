@@ -614,11 +614,14 @@ function M.Geometry(key, o)
     local size = math.max(10, math.min(15, o.health - 8))
     if S.round then
         -- Round: the portrait circle is larger than the bars; target and focus carry it on the right.
-        -- The power bar is a tab: shorter, its top tucked under the health bar. What shows is as
-        -- high as the setting, at least 8 and at least three tenths of the health bar.
+        -- Health and power share one body: the power bar lies right under the health bar, as wide,
+        -- one pixel apart. A frame too narrow for a portrait keeps the older tab: shorter, its top
+        -- tucked under the health bar.
         local tuck = 4
         local tab = hasPower and (math.max(powerH, 8, math.floor(o.health * 0.3)) + tuck) or 0
-        local barsH = o.health + (hasPower and (tab - tuck) or 0)
+        local strip = hasPower and math.max(powerH, 5) or 0
+        local narrow = o.width < o.health + (tab - (hasPower and tuck or 0)) + (small and 6 or 12) + 36
+        local barsH = narrow and (o.health + (hasPower and (tab - tuck) or 0)) or (o.health + (hasPower and (strip + 1) or 0))
         -- The name stands above the health bar and may reach over the frame's top.
         local headH = size + (small and 4 or 6)
         local ring = 3
@@ -627,7 +630,7 @@ function M.Geometry(key, o)
         local mirror = key == "target" or key == "focus"
         local tabW0 = math.max(1, math.floor(o.width * 0.72))
         -- Too narrow for a portrait and a bar: the bar alone, round at both ends.
-        if o.width < outer + 30 then
+        if narrow then
             local inset = math.floor(o.health / 2)
             return { w = o.width, h = headH + barsH, pad = 0, head = headH, portrait = 0, power = tab,
                 health = o.health, size = size, small = small, barX = 0, barY = -headH, barW = o.width,
@@ -639,11 +642,9 @@ function M.Geometry(key, o)
         local barW = math.max(1, o.width - outer + 1)
         local barX = mirror and 0 or (outer - 1)
         local barY = -math.floor((outer - barsH) / 2 + 0.5)
-        local tabW = math.max(1, math.floor(barW * 0.8))
-        return { w = o.width, h = outer, pad = 0, head = headH, portrait = outer, power = tab,
+        return { w = o.width, h = outer, pad = 0, head = headH, portrait = outer, power = strip,
             health = o.health, size = size, small = small, barX = barX, barY = barY, barW = barW,
-            powerX = mirror and (barX + barW - tabW) or barX, powerY = barY - o.health + tuck,
-            powerW = tabW, round = true, mirror = mirror,
+            powerX = barX, powerY = barY - o.health - 1, powerW = barW, body = barsH, round = true, mirror = mirror,
             portraitX = mirror and (o.width - outer + ring) or ring, portraitY = -ring, portraitSize = d }
     end
     -- Texts above the bar do not shrink with a thin bar.
@@ -705,9 +706,13 @@ local function shade(b, on)
         for _, t in ipairs(s) do t:SetColorTexture(1, 1, 1, 1) end
         s[1]:SetGradient("VERTICAL", CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, 0.24))
         s[2]:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.32), CreateColor(0, 0, 0, 0))
-        s[3]:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0.45))
+        s[3]:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0.6))
         s[3]:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
         s[3]:SetPoint("BOTTOMRIGHT", b, "RIGHT", 0, 0)
+        -- A thin light line along the top of the fill.
+        s[4] = b:CreateTexture(nil, "ARTWORK", nil, 3)
+        s[4]:SetColorTexture(1, 1, 1, 0.28)
+        s[4]:SetHeight(1)
         b.shade = s
     end
     -- They follow the fill, so only the filled part shines.
@@ -718,6 +723,9 @@ local function shade(b, on)
     s[2]:ClearAllPoints()
     s[2]:SetPoint("TOPLEFT", fill, "LEFT", 0, 0)
     s[2]:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
+    s[4]:ClearAllPoints()
+    s[4]:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
+    s[4]:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, 0)
     for _, t in ipairs(s) do t:SetShown(on) end
 end
 
@@ -765,7 +773,8 @@ local function layout(f)
     f.health:SetStatusBarTexture(tex)
     if f.power then f.power:SetStatusBarTexture(tex) end
     -- Blizzard's own bar art is shaded already.
-    local deep = c0.barShade ~= false and not (S.blizzard and g.fixed)
+    -- The round design always has it.
+    local deep = (g.round or c0.barShade ~= false) and not (S.blizzard and g.fixed)
     shade(f.health, deep)
     if f.power then shade(f.power, deep) end
     -- Shield, heal absorb and incoming heals: texture and colour.

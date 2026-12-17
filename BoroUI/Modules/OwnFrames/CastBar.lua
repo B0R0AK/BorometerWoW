@@ -46,22 +46,26 @@ M.IsOn = wanted
 
 -- Round ends for the veil, where the health bar under it is round. A mask is a picture whose
 -- alpha cuts another texture.
-local function veilCaps(c, h, left, right)
+-- `body`: the height of health and power bar as one block (round design), whose corners the veil follows.
+local function veilCaps(c, h, left, right, body)
     if not c.caps then
         if not (left or right) then return end
         local Art = ns.OwnFramesModule.RingArt
         c.caps, c.capOn = {}, {}
         for i, side in ipairs({ "LEFT", "RIGHT" }) do
             local m = c:CreateMaskTexture()
-            m:SetTexture(Art.CAP[i], "CLAMP", "CLAMP")
-            m:SetPoint(side, c, side, 0, 0)
             c.caps[i] = m
         end
     end
+    local Art = ns.OwnFramesModule.RingArt
+    local side, top = { "LEFT", "RIGHT" }, body and "TOP" or ""
+    h = body or h
     for i, want in ipairs({ left and true or false, right and true or false }) do
         local m = c.caps[i]
-        m:SetTexture(ns.OwnFramesModule.RingArt.CapFile(c, ns.OwnFramesModule.RingArt.CAP[i], h), "CLAMP", "CLAMP")
+        m:SetTexture(Art.CapFile(c, (body and Art.BODY or Art.CAP)[i], h), "CLAMP", "CLAMP")
         m:SetSize(h, h)
+        m:ClearAllPoints()
+        m:SetPoint(top .. side[i], c, top .. side[i], 0, 0)
         if want ~= (c.capOn[i] or false) then
             for _, t in ipairs({ c.bar:GetStatusBarTexture(), c.flash, c.spark }) do
                 if want then t:AddMaskTexture(m) else t:RemoveMaskTexture(m) end
@@ -293,7 +297,7 @@ local function place(c)
         -- Symbol and name start after the round end.
         CL.ApplyVeil(c, lay, w, math.max(12, g.round and g.health or (g.h - (g.power or 0))),
             left and math.floor(g.health * 0.3) or 0, right and math.floor(g.health * 0.3) or 0)
-        veilCaps(c, g.health, left, right)
+        veilCaps(c, g.health, left, right, g.body)
     else
         veilCaps(c, 1, false, false)
         CL.Apply(c, lay, w, c.unit == "player")

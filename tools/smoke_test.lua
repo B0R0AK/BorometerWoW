@@ -3109,7 +3109,8 @@ test("cast bars: place \"Lichtkante\", the health bar is the bar, a veil with a 
         local fill = c.bar:GetStatusBarTexture()
         assert(c.points[1][4] == 0 and c.points[2][4] == 0, "the veil covers the whole health bar")
         assert(fill.masks[c.caps[1]] and not fill.masks[c.caps[2]] and c.flash.masks[c.caps[1]], "target: round at the left end only")
-        assert(c.caps[1].h == f.health:GetHeight() and c.icon.points[1][4] > 5, "cap as high as the bar, symbol after it")
+        local body = ns.OwnFramesModule.Geometry("target").body
+        assert(c.caps[1].h == body and c.caps[1].texture:find("uf%-body%-left") and c.caps[1].points[1][1] == "TOPLEFT" and c.icon.points[1][4] > 5, "cap follows the body's corner, symbol after it")
         oc.style = style
         ns.OwnFramesModule:Apply()
         ns.CastBarModule:Apply()
@@ -3437,23 +3438,26 @@ test("own unit frames: round design shows threat on the ring, on the bar edges b
     OF:ApplyChanged()
     local r = f.roundParts
     assert(r and r.on, "the round design is on")
-    local line = r.edges[f.health].lines[1]
+    local line = r.body.lines[1]
     local usual = line.vcolor[1]
+    c.threatRound = "all"
     S.threat = 3
     OF.UpdateThreat(f)
     local red = f.threatColor
     assert(not f.threatEdge.shown and r.rim.vcolor[1] == red[1] and r.rim.vcolor[2] == red[2], "the ring takes the colour, no box")
-    assert(line.vcolor[2] == red[2], "the bar edges too")
+    assert(r.shadow.vcolor[1] == red[1] and r.shadow.vcolor[2] == red[2], "the shadow under the ring glows")
+    assert(line.vcolor[2] == red[2], "the bar edges too, when asked for")
     -- A new layout paints the usual colours; the threat colour comes back.
     OF.LayoutStyle(f, OF.FrameConfig("player"), OF.Geometry("player"), OF.STYLES.round)
     assert(r.rim.vcolor[2] == red[2], "still on the ring after a layout")
-    -- Ring only.
-    c.threatRound = "ring"
+    -- Ring only: the default.
+    c.threatRound = nil
     OF.UpdateThreat(f)
     assert(r.rim.vcolor[2] == red[2] and line.vcolor[1] == usual and line.vcolor[2] ~= red[2], "only the ring")
     S.threat = 0
     OF.UpdateThreat(f)
     assert(r.rim.vcolor[2] ~= red[2] or r.rim.vcolor[1] ~= red[1], "no threat: the ring's own colour")
+    assert(r.shadow.vcolor[1] == 0, "the shadow is dark again")
     S.threat = nil
     c.style, c.threatRound = oldStyle, oldRound
     OF:ApplyChanged()
@@ -9855,7 +9859,7 @@ test("unit frames: round bar ends cut the debuff colour too, no square edge arou
     DG.Preview(true)
     local f = BorometerUnit_player
     local wash = DG._holders.player.sample
-    local far = f.roundParts.edges[f.health].masks[2]
+    local far = f.roundParts.body.masks[2]
     assert(wash and wash.masks[far], "the sample is cut like the health bar")
     DG.Apply()
     DG.Preview(true)
@@ -9876,8 +9880,8 @@ test("unit frames: round stays modest, narrow frames drop the portrait", functio
     local style = c.style
     c.style = "round"
     local g = OF.Geometry("player")
-    local barsH = g.health + g.power - 4
-    assert(g.portraitSize == barsH + 12 and g.h == g.portraitSize + 6, "the ring is only a little larger than the bars")
+    local barsH = g.health + g.power + 1
+    assert(g.body == barsH and g.portraitSize == barsH + 12 and g.h == g.portraitSize + 6, "the ring is only a little larger than the bars")
     local o = OF.FrameConfig("tot")
     local w = o.width
     o.width = 40
@@ -9921,10 +9925,10 @@ test("unit frames: bars have depth, the round design casts shadows", function()
     c.style = "round"
     OF:Apply()
     local r = f.roundParts
-    assert(s[1].shown and s[1].masks[r.edges[f.health].masks[2]], "depth cut to the round end")
+    assert(s[1].shown and s[1].masks[r.body.masks[2]], "depth cut to the round end")
     assert(r.shadow.shown and r.shadow.points[1][2] == f.portrait and r.shadow.vcolor[1] == 0 and r.shadow.texture == OF.RingArt.SHADOW, "shadow under the ring")
-    local e = r.edges[f.health]
-    assert(math.abs(e.lines[3].w - (f.health:GetWidth() - f.health:GetHeight() / 2)) < 0.01, "the straight edge reaches the round end, no gap")
+    local e = r.body
+    assert(math.abs(e.lines[3].w - (f.health:GetWidth() - OF.Geometry("player").body / 2)) < 0.01, "the straight edge reaches the round end, no gap")
     assert(math.abs(f.scale - OF.ScaleOf(OF.FrameConfig("player"))) < 0.001 and OF.ScaleOf({ scale = 1 }) == 0.85, "all frames a little smaller by default")
     c.allScale = 1
     assert(OF.ScaleOf({ scale = 1 }) == 1, "size of all frames by the setting")
@@ -10070,19 +10074,18 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     local r = f.roundParts
     assert(r and f.portrait.masks and f.portrait.masks[r.mask], "circle mask on the portrait")
     assert(r.rim.shown and r.rim.texture:find("uf%-ring", 1) and r.rim.w > g.portraitSize, "smooth metal ring over the portrait's edge")
-    -- The power bar is a tab: shorter than the health bar, tucked under it, drawn below it.
+    -- Health and power share one body: the power bar lies under the health bar, as wide.
     assert(g.power > 0, "the player has a power bar")
     do
         local tg = OF.Geometry("target")
-        assert(g.power >= 8 and f.power.h == g.power and f.power.w == g.powerW, "at least 8 high, sized from the geometry")
-        assert(g.powerW < g.barW and g.powerX == g.barX and g.barX == g.portrait - 1, "shorter, both bars begin at the ring")
-        assert(g.powerY > g.barY - g.health and g.powerY < g.barY, "its top lies under the health bar")
-        assert(f.power:GetFrameLevel() < f.health:GetFrameLevel(), "drawn below the health bar")
-        assert(math.abs((tg.barX + tg.barW - tg.powerX - tg.powerW) - (g.powerX - g.barX)) < 0.01, "mirrored on the target")
+        assert(g.power >= 5 and f.power.h == g.power and f.power.w == g.powerW, "at least 5 high, sized from the geometry")
+        assert(g.powerW == g.barW and g.powerX == g.barX and g.barX == g.portrait - 1, "as wide, both bars begin at the ring")
+        assert(g.powerY == g.barY - g.health - 1 and g.body == g.health + 1 + g.power, "one pixel under the health bar")
+        assert(tg.powerX == tg.barX and tg.powerW == tg.barW, "the same on the target")
     end
     -- The outline of the bars is light, or dark by the setting.
     do
-        local edge = r.edges[f.health].lines[1]
+        local edge = r.body.lines[1]
         assert(edge.vcolor[1] == ns.Theme.color.ctlEdge[1], "light at first")
         c.barEdge = "dark"
         OF:Apply()
@@ -10111,30 +10114,31 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
         Art.Sized(t, Art.OUTER, 40 / unit)
         assert(t.texture:find("uf%-ring%-outer%-64%.tga$"), "small: 64")
     end
-    -- Pill: fill and lane are cut by two half-disc masks as high as the bar, with an outline.
-    local pill = r.edges[f.health]
+    -- Body: fill and lane of both bars are cut by one mask as high as both, with an outline.
+    local pill = r.body
     local fillTex = f.health:GetStatusBarTexture()
-    assert(#pill.masks == 2 and pill.masks[1].texture:find("uf%-cap%-left") and pill.masks[2].texture:find("uf%-cap%-right"), "two ends")
+    assert(#pill.masks == 2 and pill.masks[1].texture:find("uf%-body%-left") and pill.masks[2].texture:find("uf%-body%-right"), "two ends")
+    assert(f.power:GetStatusBarTexture().masks[pill.masks[2]] and pill.gap.shown and pill.gap.points[1][2] == f.health, "the power bar is cut by the same end, a dark line between")
     do
         local Art, unit = OF.RingArt, 768 / select(2, GetPhysicalScreenSize()) / f.health:GetEffectiveScale()
         assert(Art.CapFile(f.health, Art.CAP[1], 30 * unit):find("%-32%.tga$") and Art.CapFile(f.health, Art.CAP[1], 60 * unit):find("%-64%.tga$")
             and Art.CapFile(f.health, Art.CAP[1], 100 * unit) == Art.CAP[1], "the cap picture nearest to the bar's height on the monitor")
     end
     assert(not fillTex.masks[pill.masks[1]] and fillTex.masks[pill.masks[2]] and f.health.lane.masks[pill.masks[2]], "fill and lane cut round at the far end, flat at the ring")
-    assert(pill.masks[1].h == f.health:GetHeight() and pill.masks[1].w == f.health:GetHeight(), "ends as wide as the bar is high")
+    assert(pill.masks[1].h == g.body and pill.masks[1].w == g.body and pill.masks[2].points[1][1] == "TOPRIGHT", "ends as high as both bars, from the health bar's top")
     assert(f.absorb:GetStatusBarTexture().masks[pill.masks[2]], "shield cut too")
-    assert(pill.lines[2].shown and not pill.lines[1].shown and pill.lines[1].texture:find("uf%-arc%-left"), "outline, none at the flat end")
+    assert(pill.lines[2].shown and not pill.lines[1].shown and pill.lines[1].texture:find("uf%-bodyarc%-left"), "outline, none at the flat end")
     assert(pill.lines[3].points[1][1] == "TOPLEFT", "straight edge runs from the flat end")
     assert(r.lvRim.shown and f.level.points[1][2] == r.lvRim and f.name.points[1][1] == "BOTTOMLEFT" and g.head > 0, "level in its disc, name above the bar")
     do
         local t = BorometerUnit_target
-        local te = t.roundParts.edges[t.health]
+        local te = t.roundParts.body
         local tf = t.health:GetStatusBarTexture()
         assert(t.name.points[1][1] == "BOTTOMRIGHT" and tf.masks[te.masks[1]] and not tf.masks[te.masks[2]], "target mirrored")
         assert(f.myHeal:GetStatusBarTexture().masks[pill.masks[2]] and f.health.shade[1].masks[pill.masks[2]], "incoming heals and the depth cut too")
-        assert(pill.masks[2].w == math.min(g.health, g.barW) and pill.masks[2].h == g.health, "sized from the layout's numbers")
+        assert(pill.lines[4].points[1][5] == g.health - g.body, "the lower edge lies under the power bar")
     end
-    assert(f.plate.fill.shown == false and f.spark.shown == false, "no plate, no straight light edge")
+    assert(f.plate.fill.shown == false and f.spark.shown and f.spark.masks[pill.masks[2]], "no plate, the light edge at the fill's end is cut too")
     -- Threat: the ring and the bar edges take the colour, no square box (tested 02.12.2026).
     S.threat = 3
     OF.UpdateThreat(f)
@@ -10173,7 +10177,7 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     assert(z.powerMask.atlas == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana-Mask", "mana mask atlas")
     assert(f.portrait.masks[z.portraitMask] and z.portraitMask.atlas == "UI-HUD-UnitFrame-Player-Portrait-Mask", "portrait mask")
     assert(not f.portrait.masks[r.mask] and not r.rim.shown, "round dressing undone")
-    assert(not f.health:GetStatusBarTexture().masks[r.edges[f.health].masks[2]] and not r.edges[f.health].lines[2].shown and not r.lvRim.shown, "pill undone")
+    assert(not f.health:GetStatusBarTexture().masks[r.body.masks[2]] and not r.body.lines[2].shown and not r.body.gap.shown and not r.lvRim.shown, "body undone")
     assert(f.health.barTexture == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Status", "white status fill, tinted")
     assert(f.name.fontObject == nil and f.hpText.points[1][1] == "CENTER", "BoroUI's font stays, health centred in the bar")
     -- Power: a secret type keeps mana; a plain one takes Blizzard's atlas for it.
