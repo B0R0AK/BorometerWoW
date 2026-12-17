@@ -19303,6 +19303,61 @@ test("tooltip contents: own guild stands out, rank on request; faction and PvP l
     PVP = oldPVP
 end)
 
+test("tooltip contents: quest items say which quest needs them", function()
+    assert(info.questItem == true, "on by default")
+    local oldQ, oldName, oldInstant, oldSpecial, oldB, oldMark = C_QuestLog, C_Item.GetItemNameByID, C_Item.GetItemInfoInstant, GetQuestLogSpecialItemInfo, C_Container, ITEM_STARTS_QUEST
+    local names = { [20] = "Wolf Pelt", [21] = "Old Key", [22] = "Signal Horn", [23] = "Torn Letter", [24] = "Iron Ore" }
+    local reads = 0
+    C_QuestLog = {
+        GetNumQuestLogEntries = function() reads = reads + 1 return 3 end,
+        GetInfo = function(i) return ({ { isHeader = true, title = "Zone" }, { questID = 7, title = "Wolf Hunt" }, { questID = 8, title = "The Call" } })[i] end,
+        GetQuestObjectives = function(id)
+            return id == 7 and { { type = "item", text = "Wolf Pelt: 3/8", numFulfilled = 3, numRequired = 8 }, { type = "monster", text = "Old Key keeper slain" } } or {}
+        end,
+        IsQuestFlaggedCompleted = function(id) return id == 99 end,
+        IsOnQuest = function(id) return id == 8 end,
+    }
+    GetQuestLogSpecialItemInfo = function(i) if i == 3 then return "|cffffffff|Hitem:22::::|h[Signal Horn]|h|r" end end
+    C_Item.GetItemNameByID = function(id) return names[id] end
+    C_Item.GetItemInfoInstant = function(id) return id, "", "", "", 1, id == 24 and 7 or 12, 0 end
+    local startQuest = 99
+    C_Container = { GetContainerNumSlots = function(bag) return bag == 0 and 2 or 0 end,
+        GetContainerItemID = function(_, slot) return slot == 2 and 23 or 1 end,
+        GetContainerItemQuestInfo = function() return { questID = startQuest } end }
+    ITEM_STARTS_QUEST = "This Item Begins a Quest"
+    S.fire("QUEST_LOG_UPDATE")
+    local function item(id, extra) return { type = TT.Item, id = id, lines = { { type = LT.None, leftText = "Ding" }, extra } } end
+    tips({}, {}, function(tip)
+        S.tipBuild(tip, item(20))
+        local l = tip.lines[#tip.lines]
+        assert(l.left == ns.L("Benötigt für") and l.right == "Wolf Hunt (3/8)", "an objective: quest and count, got " .. tostring(l.right))
+        S.tipBuild(tip, item(22))
+        assert(tip.lines[#tip.lines].right == "The Call", "the item a quest lets the player use")
+        S.tipBuild(tip, item(21))
+        assert(tip.lines[#tip.lines].left == ns.L("Keine aktive Quest braucht das"), "a quest item no quest asks for; other objectives do not count")
+        S.tipBuild(tip, item(24))
+        assert(#tip.lines == 1, "not a quest item and not asked for: no line")
+        local begins = { type = LT.None, leftText = ITEM_STARTS_QUEST }
+        S.tipBuild(tip, item(23, begins))
+        assert(tip.lines[#tip.lines].right == ns.L("schon abgeschlossen"), "starts a quest that is done")
+        startQuest = 8
+        S.tipBuild(tip, item(23, begins))
+        assert(tip.lines[#tip.lines].right == ns.L("läuft schon"), "starts a quest in the log")
+        startQuest = 5
+        S.tipBuild(tip, item(23, begins))
+        assert(tip.lines[#tip.lines].right == ns.L("noch nicht angenommen"), "starts a quest not accepted yet")
+        assert(reads == 1, "the log is read once, not per tooltip")
+        S.tipBuild(tip, item(S.secret("id")))
+        assert(#tip.lines == 1, "secret id: no line")
+        info.questItem = false
+        S.tipBuild(tip, item(20))
+        assert(#tip.lines == 1, "off by the setting")
+        info.questItem = true
+    end)
+    C_QuestLog, C_Item.GetItemNameByID, C_Item.GetItemInfoInstant, GetQuestLogSpecialItemInfo, C_Container, ITEM_STARTS_QUEST = oldQ, oldName, oldInstant, oldSpecial, oldB, oldMark
+    S.fire("QUEST_LOG_UPDATE")
+end)
+
 test("tooltip contents: count of an item in bags, bank and warband bank", function()
     local C = ns.Theme.color
     assert(info.itemCount == true, "on by default")

@@ -25,6 +25,7 @@ local function owner(tooltip)
     if tooltip == nil or not Tips.Usable(tooltip) then return false end
     return tooltip == rawget(_G, "GameTooltip") or tooltip == rawget(_G, "ItemRefTooltip")
 end
+TI.Owner = owner
 
 -- bags (with worn), bank (with reagent bank), warband bank; nil when the client has no count.
 function TI.Counts(id)

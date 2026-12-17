@@ -1131,3 +1131,5 @@
 - Einheitenfenster, Design „Rund“: Die Balken beginnen jetzt unter dem Porträtring (Auftrag des Eigentümers, 17.12.2026). Porträt, Ring, Stufenscheibe und die Zeichen am Ring liegen dafür auf einer eigenen Ebene über den Balken; der Name rückt um dasselbe Stück vom Ring weg. Noch nicht im Spiel geprüft.
 
 - Zauberleiste „Lichtkante“ im Design „Rund“: Symbol und Name (am Ziel die Restzeit) beginnen erst hinter dem Stück, das unter dem Porträtring liegt. Noch nicht im Spiel geprüft.
+
+- Tooltips, Questgegenstände (Auftrag des Eigentümers, 17.12.2026): Eine Zeile sagt, welche aktive Quest den Gegenstand braucht („Benötigt für: Quest (3/8)“, auch für den benutzbaren Gegenstand einer Quest), bei Gegenständen, die eine Quest starten, ob diese schon läuft, abgeschlossen oder noch nicht angenommen ist, und bei Questgegenständen ohne Treffer „Keine aktive Quest braucht das“. Abgleich über den Namen im Text der Questziele; das Questlog wird nur nach einer Änderung neu gelesen. Schalter unter „Tooltips“, Standard an. BoroUI löscht nichts. Noch nicht im Spiel geprüft.

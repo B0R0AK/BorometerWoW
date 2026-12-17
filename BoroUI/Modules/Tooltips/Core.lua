@@ -17,6 +17,7 @@ ns.Config:Register("tipinfo", {
     guildRank = false,      -- rank behind the guild
     faction = "show",       -- faction and PvP line: show | dim | hide
     itemCount = true,       -- "Im Besitz: 12 (Bank 30)"
+    questItem = true,       -- "Benötigt für: <Quest> (3/8)"
     auraSource = true,      -- "Von: <Name>"
     mount = true,           -- "Reittier: <Name>"
     targetedBy = false,     -- "Im Ziel von: <Namen>"

@@ -67,6 +67,9 @@ function P.Items(s)
     s.check("Anzahl in Taschen und Bank zeigen", infoGet("itemCount"), infoSet("itemCount"), tips)
     s.note("Eine Zeile „Im Besitz: 12 (Bank 30)“: Taschen und Angelegtes, dahinter Bank mit Reagenzienbank und die "
         .. "Kriegsmeuten-Bank, soweit das Spiel sie kennt.")
+    s.check("Bei Questgegenständen zeigen, welche Quest sie braucht", infoGet("questItem"), infoSet("questItem"), tips)
+    s.note("„Benötigt für: Quest (3/8)“ oder „Keine aktive Quest braucht das“. Ein Hinweis aus dem Questlog, keine "
+        .. "Garantie: Ein Gegenstand kann zu einer Quest gehören, die du noch nicht angenommen hast.")
 end
 
 function P.Auras(s)
