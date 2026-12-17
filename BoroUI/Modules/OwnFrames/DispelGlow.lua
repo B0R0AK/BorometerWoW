@@ -10,7 +10,7 @@ local Theme = ns.Theme
 
 ns.Config:Register("dispelglow", { enabled = true, mode = "mine", wash = 0.22, raid = true, edge = 2,
     -- area: colour on the health fill (health) or the whole frame (frame).
-    area = "health", healthWash = 0.6 })
+    area = "health", healthWash = 0.4 })
 
 local function cfg() return ns.Config:Get("dispelglow") end
 local SLOT = "dispel"
@@ -25,7 +25,7 @@ local function candidates() return cfg().mode == "dispellable" and { includeDisp
 
 local function washAlpha()
     if cfg().area == "frame" then return cfg().wash or 0.22 end
-    return cfg().healthWash or 0.6
+    return cfg().healthWash or 0.4
 end
 -- Colour of a dispel type (Theme.dispel); no type, no colour.
 local function dispelColor(name)

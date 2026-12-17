@@ -1115,3 +1115,5 @@
 - Einheitenfenster: „Helle Farben deaktivieren“ dunkelt auch das Weiß des Priesters wieder voll ab (wie die anderen Klassen, Helligkeit 0,55 statt 0,75). Noch nicht im Spiel geprüft.
 
 - Einheitenfenster, Farbe entfernbarer Debuffs: In Designs mit runden Balkenenden (Rund, Glas) folgt die Einfärbung jetzt der runden Form des Lebensbalkens, und der eckige Rahmen um das ganze Fenster entfällt dort. Gilt auch für die Vorschau bei offenem Menü. Noch nicht im Spiel geprüft.
+
+- Einheitenfenster, Farbe entfernbarer Debuffs: Der Standard der Deckkraft auf der Lebensfüllung sinkt von 60 % auf 40 % (Auftrag des Eigentümers, 17.12.2026), damit die Balkenfarbe durchscheint. Die Heiler-Startprofile behalten ihre 65 %. Noch nicht im Spiel geprüft.

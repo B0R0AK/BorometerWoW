@@ -149,7 +149,7 @@ function B.DispelGlow(s, f)
     local function washKey() return ns.Config:Get("dispelglow").area == "frame" and "wash" or "healthWash" end
     s.row("Deckkraft der Farbe", UI.Stepper(f, function()
         local o = ns.Config:Get("dispelglow")
-        return o[washKey()] or (washKey() == "wash" and 0.22 or 0.6)
+        return o[washKey()] or (washKey() == "wash" and 0.22 or 0.4)
     end, function(v) ns.Config:Get("dispelglow")[washKey()] = v end, 0, 1, 0.02, pct, apply))
     s.note("Auf dem Lebensbalken färbt sich nur das verbleibende Leben, seine Länge bleibt lesbar. In der Vorschau zeigen die Fenster eine Magie-Probe; Schilde liegen darüber. Fläche und Deckkraft wirken nach /reload.")
     -- The look of the type on aura icons also styles the own buff windows: it stays on their page.
