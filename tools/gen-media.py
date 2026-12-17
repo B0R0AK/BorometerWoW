@@ -154,18 +154,13 @@ for CAP, tag in ((128, ""), (64, "-64"), (32, "-32")):
     write_shape("uf-arc-right%s.tga" % tag, np.where(left, 0.0, arc))
 
 # Body ends for the round design: health and power bar share one rounded block. Like the caps, but
-# with corners of three tenths of the height instead of a half circle; the outline is 1/24 thick.
+# with corners of three tenths of the height instead of a half circle. Used as masks only.
 for CAP, tag in ((128, ""), (64, "-64"), (32, "-32")):
     yy, xx = np.mgrid[0:CAP, 0:CAP] + 0.5
-    rad, line = CAP * 0.3, CAP / 24
-    def block(x):
-        d = np.hypot(np.maximum(x - (CAP - rad), 0), np.maximum(np.abs(yy - CAP / 2) - (CAP / 2 - rad), 0)) - rad
-        fill = np.clip(0.5 - d, 0, 1)
-        return fill, np.where(x >= CAP / 2, fill * np.clip(d + line + 0.5, 0, 1), 0.0)
+    rad = CAP * 0.3
     for side, x in (("right", xx), ("left", CAP - xx)):
-        fill, edge = block(x)
-        write_shape("uf-body-%s%s.tga" % (side, tag), fill)
-        write_shape("uf-bodyarc-%s%s.tga" % (side, tag), edge)
+        d = np.hypot(np.maximum(x - (CAP - rad), 0), np.maximum(np.abs(yy - CAP / 2) - (CAP / 2 - rad), 0)) - rad
+        write_shape("uf-body-%s%s.tga" % (side, tag), np.clip(0.5 - d, 0, 1))
 
 # Shadow under the round portrait ring: dark under the ring, fading out softly. The ring's outer
 # edge lies at SHADOW_EDGE of the half texture.

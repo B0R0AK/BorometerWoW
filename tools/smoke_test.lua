@@ -3438,7 +3438,7 @@ test("own unit frames: round design shows threat on the ring, on the bar edges b
     OF:ApplyChanged()
     local r = f.roundParts
     assert(r and r.on, "the round design is on")
-    local line = r.body.lines[1]
+    local line = r.body.back
     local usual = line.vcolor[1]
     c.threatRound = "all"
     S.threat = 3
@@ -3457,7 +3457,7 @@ test("own unit frames: round design shows threat on the ring, on the bar edges b
     S.threat = 0
     OF.UpdateThreat(f)
     assert(r.rim.vcolor[2] ~= red[2] or r.rim.vcolor[1] ~= red[1], "no threat: the ring's own colour")
-    assert(r.shadow.vcolor[1] == 0, "the shadow is dark again")
+    assert(r.shadow.vcolor[1] == 0 and r.shadow.vcolor[4] == 0.4, "the shadow is dark and soft again")
     S.threat = nil
     c.style, c.threatRound = oldStyle, oldRound
     OF:ApplyChanged()
@@ -9928,7 +9928,7 @@ test("unit frames: bars have depth, the round design casts shadows", function()
     assert(s[1].shown and s[1].masks[r.body.masks[2]], "depth cut to the round end")
     assert(r.shadow.shown and r.shadow.points[1][2] == f.portrait and r.shadow.vcolor[1] == 0 and r.shadow.texture == OF.RingArt.SHADOW, "shadow under the ring")
     local e = r.body
-    assert(math.abs(e.lines[3].w - (f.health:GetWidth() - OF.Geometry("player").body / 2)) < 0.01, "the straight edge reaches the round end, no gap")
+    assert(e.back.shown and e.back.h == OF.Geometry("player").body + 2 and e.back.masks[e.backMask] and e.backMask.h == e.back.h, "the edge is one block behind both bars, a little larger")
     assert(math.abs(f.scale - OF.ScaleOf(OF.FrameConfig("player"))) < 0.001 and OF.ScaleOf({ scale = 1 }) == 0.85, "all frames a little smaller by default")
     c.allScale = 1
     assert(OF.ScaleOf({ scale = 1 }) == 1, "size of all frames by the setting")
@@ -10085,7 +10085,7 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     end
     -- The outline of the bars is light, or dark by the setting.
     do
-        local edge = r.body.lines[1]
+        local edge = r.body.back
         assert(edge.vcolor[1] == ns.Theme.color.ctlEdge[1], "light at first")
         c.barEdge = "dark"
         OF:Apply()
@@ -10118,7 +10118,7 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     local pill = r.body
     local fillTex = f.health:GetStatusBarTexture()
     assert(#pill.masks == 2 and pill.masks[1].texture:find("uf%-body%-left") and pill.masks[2].texture:find("uf%-body%-right"), "two ends")
-    assert(f.power:GetStatusBarTexture().masks[pill.masks[2]] and pill.gap.shown and pill.gap.points[1][2] == f.health, "the power bar is cut by the same end, a dark line between")
+    assert(f.power:GetStatusBarTexture().masks[pill.masks[2]], "the power bar is cut by the same end")
     do
         local Art, unit = OF.RingArt, 768 / select(2, GetPhysicalScreenSize()) / f.health:GetEffectiveScale()
         assert(Art.CapFile(f.health, Art.CAP[1], 30 * unit):find("%-32%.tga$") and Art.CapFile(f.health, Art.CAP[1], 60 * unit):find("%-64%.tga$")
@@ -10127,8 +10127,7 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     assert(not fillTex.masks[pill.masks[1]] and fillTex.masks[pill.masks[2]] and f.health.lane.masks[pill.masks[2]], "fill and lane cut round at the far end, flat at the ring")
     assert(pill.masks[1].h == g.body and pill.masks[1].w == g.body and pill.masks[2].points[1][1] == "TOPRIGHT", "ends as high as both bars, from the health bar's top")
     assert(f.absorb:GetStatusBarTexture().masks[pill.masks[2]], "shield cut too")
-    assert(pill.lines[2].shown and not pill.lines[1].shown and pill.lines[1].texture:find("uf%-bodyarc%-left"), "outline, none at the flat end")
-    assert(pill.lines[3].points[1][1] == "TOPLEFT", "straight edge runs from the flat end")
+    assert(pill.back.points[1][1] == "TOPRIGHT" and pill.back.points[1][4] == 1 and pill.back.w > g.barW + 1, "the edge block ends at the far end and runs on under the portrait")
     assert(r.lvRim.shown and f.level.points[1][2] == r.lvRim and f.name.points[1][1] == "BOTTOMLEFT" and g.head > 0, "level in its disc, name above the bar")
     do
         local t = BorometerUnit_target
@@ -10136,7 +10135,7 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
         local tf = t.health:GetStatusBarTexture()
         assert(t.name.points[1][1] == "BOTTOMRIGHT" and tf.masks[te.masks[1]] and not tf.masks[te.masks[2]], "target mirrored")
         assert(f.myHeal:GetStatusBarTexture().masks[pill.masks[2]] and f.health.shade[1].masks[pill.masks[2]], "incoming heals and the depth cut too")
-        assert(pill.lines[4].points[1][5] == g.health - g.body, "the lower edge lies under the power bar")
+        assert(te.back.points[1][1] == "TOPLEFT" and te.back.points[1][4] == -1, "the target's edge block is mirrored")
     end
     assert(f.plate.fill.shown == false and f.spark.shown and f.spark.masks[pill.masks[2]], "no plate, the light edge at the fill's end is cut too")
     -- Threat: the ring and the bar edges take the colour, no square box (tested 02.12.2026).
@@ -10177,7 +10176,7 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     assert(z.powerMask.atlas == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana-Mask", "mana mask atlas")
     assert(f.portrait.masks[z.portraitMask] and z.portraitMask.atlas == "UI-HUD-UnitFrame-Player-Portrait-Mask", "portrait mask")
     assert(not f.portrait.masks[r.mask] and not r.rim.shown, "round dressing undone")
-    assert(not f.health:GetStatusBarTexture().masks[r.body.masks[2]] and not r.body.lines[2].shown and not r.body.gap.shown and not r.lvRim.shown, "body undone")
+    assert(not f.health:GetStatusBarTexture().masks[r.body.masks[2]] and not r.body.back.shown and not r.lvRim.shown, "body undone")
     assert(f.health.barTexture == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Status", "white status fill, tinted")
     assert(f.name.fontObject == nil and f.hpText.points[1][1] == "CENTER", "BoroUI's font stays, health centred in the bar")
     -- Power: a secret type keeps mana; a plain one takes Blizzard's atlas for it.

@@ -106,36 +106,32 @@ end
 
 -- Body ends (tools/gen-media.py): health and power bar as one block with rounded corners.
 Art.BODY = { MEDIA .. "uf-body-left.tga", MEDIA .. "uf-body-right.tga" }
-Art.BODYARC = { MEDIA .. "uf-bodyarc-left.tga", MEDIA .. "uf-bodyarc-right.tga" }
 
--- Sizes masks and outline to the whole body, `h` high from the health bar's top. The end at the
--- ring (`near`) stays flat.
-local function fitBody(b, e, near, w, h, own)
+-- Masks for the whole body, `h` high from the health bar's top, and its edge: one dark block
+-- behind both bars, a little larger, so the edge has no seams. The block runs on under the
+-- portrait; the end at the ring (`near`) stays flat.
+local function fitBody(f, b, e, near, w, h, reach)
     for i = 1, 2 do
-        for _, t in ipairs({ e.masks[i], e.lines[i] }) do
-            t:SetSize(h, h)
-            t:ClearAllPoints()
-            t:SetPoint("TOP" .. SIDE[i], b, "TOP" .. SIDE[i], 0, 0)
-        end
         e.masks[i]:SetTexture(Art.CapFile(b, Art.BODY[i], h), "CLAMP", "CLAMP")
-        e.lines[i]:SetTexture(Art.CapFile(b, Art.BODYARC[i], h))
+        e.masks[i]:SetSize(h, h)
+        e.masks[i]:ClearAllPoints()
+        e.masks[i]:SetPoint("TOP" .. SIDE[i], b, "TOP" .. SIDE[i], 0, 0)
     end
-    for i, edge in ipairs({ "TOP", "BOTTOM" }) do
-        local t = e.lines[2 + i]
-        t:SetSize(math.max(0.01, w - h / 2), h / 24)
-        t:ClearAllPoints()
-        t:SetPoint(edge .. SIDE[near], b, edge .. SIDE[near], 0, i == 2 and (own - h) or 0)
+    local far = 3 - near
+    if not e.back then
+        e.back = f:CreateTexture(nil, "BACKGROUND", nil, 1)
+        e.back:SetTexture(Theme.bar)
+        e.backMask = f:CreateMaskTexture()
+        e.back:AddMaskTexture(e.backMask)
     end
-    -- The dark line between the two bars.
-    if not e.gap then
-        e.gap = b:CreateTexture(nil, "BACKGROUND")
-        e.gap:SetColorTexture(C.pitch[1], C.pitch[2], C.pitch[3], 1)
-        e.gap:AddMaskTexture(e.masks[1])
-        e.gap:AddMaskTexture(e.masks[2])
-    end
-    e.gap:ClearAllPoints()
-    e.gap:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, 0)
-    e.gap:SetSize(w, 1)
+    local out = far == 2 and 1 or -1
+    e.back:ClearAllPoints()
+    e.back:SetPoint("TOP" .. SIDE[far], b, "TOP" .. SIDE[far], out, 1)
+    e.back:SetSize(w + 1 + reach, h + 2)
+    e.backMask:SetTexture(Art.CapFile(b, Art.BODY[far], h + 2), "CLAMP", "CLAMP")
+    e.backMask:SetSize(h + 2, h + 2)
+    e.backMask:ClearAllPoints()
+    e.backMask:SetPoint("TOP" .. SIDE[far], e.back, "TOP" .. SIDE[far], 0, 0)
 end
 
 -- Cuts fill and lane (and the shield bar over health) to the pill, or lets them go.
@@ -167,7 +163,7 @@ local function maskBar(f, b, e, on, near)
         end
     end
     for i, t in ipairs(e.lines) do t:SetShown(on and i ~= near) end
-    if e.gap then e.gap:SetShown(on and f.power ~= nil and f.power:IsShown()) end
+    if e.back then e.back:SetShown(on) end
 end
 
 -- Colour of an outline by its setting: "dark", "custom" with a picked colour, else the light steel.
@@ -191,6 +187,8 @@ function OF.CutHealth(f)
     if e then maskBar(f, f.health, e, e.on, e.near) end
 end
 
+-- Strength of the shadow under the portrait ring.
+local SHADE = 0.4
 local function applyRound(f, o, g, on)
     local r = f.roundParts
     if on then
@@ -204,7 +202,7 @@ local function applyRound(f, o, g, on)
             r.lvRim = Art.Texture(f, Art.DISC, "OVERLAY", 1)
             -- A soft shadow under the ring.
             r.shadow = Art.Texture(f, Art.SHADOW, "BACKGROUND", -8)
-            r.shadow:SetVertexColor(0, 0, 0, 1)
+            r.shadow:SetVertexColor(0, 0, 0, SHADE)
             f.roundParts = r
         end
         local rim = ringColor()
@@ -241,9 +239,12 @@ local function applyRound(f, o, g, on)
             else
                 if own then maskBar(f, b, own, false) end
                 local near = g.mirror and 2 or 1
-                r.body = r.body or pill(f.health)
+                r.body = r.body or { masks = { b:CreateMaskTexture(), b:CreateMaskTexture() }, lines = {} }
                 e = r.body
-                if b == f.health then fitBody(b, e, near, g.barW, g.body, g.health) end
+                if b == f.health then
+                    fitBody(f, b, e, near, g.barW, g.body, g.portraitSize / 2)
+                    e.back:SetVertexColor(ec[1], ec[2], ec[3], ec[4] or 1)
+                end
                 maskBar(f, b, e, true, near)
             end
             for _, t in ipairs(e.lines) do t:SetVertexColor(ec[1], ec[2], ec[3], ec[4] or 1) end
@@ -311,7 +312,7 @@ function OF.RoundThreat(f, c)
     local rim = c or ringColor()
     r.rim:SetVertexColor(rim[1], rim[2], rim[3], 1)
     -- The shadow under the ring turns into a glow in the threat colour.
-    if c then r.shadow:SetVertexColor(c[1], c[2], c[3], 1) else r.shadow:SetVertexColor(0, 0, 0, 1) end
+    if c then r.shadow:SetVertexColor(c[1], c[2], c[3], 1) else r.shadow:SetVertexColor(0, 0, 0, SHADE) end
     -- The bar edges stay calm unless asked for, or the frame shows no portrait.
     if c and ns.Config:Get("ownframes").threatRound ~= "all" and f.portrait:IsShown() then c = nil end
     local ec = c or edgeColor()
@@ -319,6 +320,7 @@ function OF.RoundThreat(f, c)
     for _, e in pairs(r.edges or {}) do sets[#sets + 1] = e end
     for _, e in ipairs(sets) do
         for _, t in ipairs(e.lines) do t:SetVertexColor(ec[1], ec[2], ec[3], c and 1 or (ec[4] or 1)) end
+        if e.back then e.back:SetVertexColor(ec[1], ec[2], ec[3], c and 1 or (ec[4] or 1)) end
     end
     return true
 end
