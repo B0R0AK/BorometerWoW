@@ -753,6 +753,8 @@ local function layout(f)
     end
 
     f.plate:SetShown(true)
+    -- A plate that is not painted casts no shadow.
+    if f.plate.shadow then f.plate.shadow:SetShown(S.alpha > 0) end
     f.plate:SetFill(C.pitch, S.alpha)
     f.plate:SetRing(S.ring == false and { 0, 0, 0, 0 } or (S.ring or C.hairStrong))
     -- Lane and bar texture.
@@ -773,8 +775,7 @@ local function layout(f)
     f.health:SetStatusBarTexture(tex)
     if f.power then f.power:SetStatusBarTexture(tex) end
     -- Blizzard's own bar art is shaded already.
-    -- The round design always has it.
-    local deep = (g.round or c0.barShade ~= false) and not (S.blizzard and g.fixed)
+    local deep = not (S.blizzard and g.fixed)
     shade(f.health, deep)
     if f.power then shade(f.power, deep) end
     -- Shield, heal absorb and incoming heals: texture and colour.
@@ -804,6 +805,20 @@ local function layout(f)
         f.portrait:SetPoint("TOPLEFT", g.portraitX, g.portraitY)
         f.portrait:SetSize(g.portraitSize, g.portraitSize)
     end
+    -- The square portrait sits a little deeper: shaded at its top and bottom edge.
+    local sunk = pw > 0 and not (g.round or g.fixed)
+    if sunk and not f.portraitShade then
+        local top, bottom = f:CreateTexture(nil, "ARTWORK", nil, 1), f:CreateTexture(nil, "ARTWORK", nil, 1)
+        for _, t in ipairs({ top, bottom }) do t:SetColorTexture(1, 1, 1, 1) end
+        top:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0.5))
+        top:SetPoint("TOPLEFT", f.portrait, "TOPLEFT", 0, 0)
+        top:SetPoint("BOTTOMRIGHT", f.portrait, "RIGHT", 0, 0)
+        bottom:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.3), CreateColor(0, 0, 0, 0))
+        bottom:SetPoint("TOPLEFT", f.portrait, "LEFT", 0, 0)
+        bottom:SetPoint("BOTTOMRIGHT", f.portrait, "BOTTOMRIGHT", 0, 0)
+        f.portraitShade = { top, bottom }
+    end
+    for _, t in ipairs(f.portraitShade or {}) do t:SetShown(sunk) end
 
     -- Health and power from the shared geometry.
     local healthH = g.health
@@ -1039,7 +1054,9 @@ local function decorate(f, u)
     -- Kept, not searched for in the key each time.
     f.isGroup = M.IsGroupKey(u.key)
     f.threatSelf = (u.key == "player" or u.key == "pet" or f.isGroup) and true or false
-    f.plate = Theme:Plate(f, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.9, ring = C.hairStrong })
+    -- A soft shadow under single frames; group tiles stand too close for one.
+    f.plate = Theme:Plate(f, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.9, ring = C.hairStrong,
+        shadow = not (f.isGroup or f.managed) and "soft" or nil })
     f.portrait = f:CreateTexture(nil, "ARTWORK")
     f.portrait:SetTexCoord(0.12, 0.88, 0.12, 0.88)
     f.portraitPlate = Theme:Plate(f, { anchor = f.portrait, inset = -1, fill = C.comb, ring = C.hairStrong })

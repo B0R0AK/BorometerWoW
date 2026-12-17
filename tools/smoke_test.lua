@@ -9918,14 +9918,18 @@ test("unit frames: bars have depth, the round design casts shadows", function()
     local fill = f.health:GetStatusBarTexture()
     assert(s and s[1].shown and s[1].gradient and s[1].points[1][2] == fill and s[2].points[2][2] == fill, "light and shade follow the fill")
     assert(s[3].shown and s[3].points[1][2] == f.health and f.power.shade[1].shown, "lane shaded under its upper edge, power bar too")
-    c.barShade = false
+    assert(f.plate.shadow.shown and not BorometerUnit_party1.plate.shadow, "a soft shadow under the plate, none under group tiles")
+    c.style = "glass"
     OF:Apply()
-    assert(not s[1].shown and not s[3].shown, "off by the setting")
-    c.barShade = nil
+    assert(s[1].shown and not f.plate.shadow.shown, "glass: depth too, no shadow without a plate")
+    c.style = "portrait"
+    OF:Apply()
+    assert(f.portraitShade[1].shown and f.portraitShade[1].points[1][2] == f.portrait, "portrait: shaded at its edge")
     c.style = "round"
     OF:Apply()
     local r = f.roundParts
     assert(s[1].shown and s[1].masks[r.body.masks[2]], "depth cut to the round end")
+    assert(not f.portraitShade[1].shown and not f.plate.shadow.shown, "round: its own ring and shadow instead")
     assert(r.shadow.shown and r.shadow.points[1][2] == f.portrait and r.shadow.vcolor[1] == 0 and r.shadow.texture == OF.RingArt.SHADOW, "shadow under the ring")
     local e = r.body
     assert(e.back.shown and e.back.h == OF.Geometry("player").body + 2 and e.back.masks[e.backMask] and e.backMask.h == e.back.h, "the edge is one block behind both bars, a little larger")
