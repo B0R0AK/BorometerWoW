@@ -1127,3 +1127,5 @@
 - Einheitenfenster, Design „Rund“: Der Schatten unter dem Porträtring ist ganz entfernt (Auftrag des Eigentümers, 17.12.2026); die Glut bei Aggro bleibt. Noch nicht im Spiel geprüft.
 
 - Einheitenfenster, Design „Rund“: Der dunkle Randblock endet am Ring und läuft nicht mehr unter das Porträt (Auftrag des Eigentümers, 17.12.2026); die schwarzen Keile zwischen Ring und Balken entfallen. Noch nicht im Spiel geprüft.
+
+- Einheitenfenster, Design „Rund“: Die Balken beginnen jetzt unter dem Porträtring (Auftrag des Eigentümers, 17.12.2026). Porträt, Ring, Stufenscheibe und die Zeichen am Ring liegen dafür auf einer eigenen Ebene über den Balken; der Name rückt um dasselbe Stück vom Ring weg. Noch nicht im Spiel geprüft.

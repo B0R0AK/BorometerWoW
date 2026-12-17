@@ -9895,7 +9895,7 @@ test("unit frames: round stays modest, narrow frames drop the portrait", functio
     assert(not OF.Geometry("tot").bare and f.roundParts.rim.shown, "wide enough again: the portrait is back")
     -- Free texts: beside the portrait by default, moved away with the design.
     local x = OF.TextDefault(1, g.w, g.h, "player")
-    assert(x == g.barX + 6 and OF.TextDefault(1, g.w, g.h, "target") == 6, "free text starts at the bars, not on the portrait")
+    assert(g.under > 2 and x == g.barX + g.under + 6 and OF.TextDefault(1, g.w, g.h, "target") == 6, "free text starts at the bars, not on the portrait")
     local p = OF.FrameConfig("player")
     local els = p.elements
     p.elements = { text1 = { show = true, content = "health", x = 2, y = -2 } }
@@ -10083,7 +10083,8 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     do
         local tg = OF.Geometry("target")
         assert(g.power >= 5 and f.power.h == g.power and f.power.w == g.powerW, "at least 5 high, sized from the geometry")
-        assert(g.powerW == g.barW and g.powerX == g.barX and g.barX == g.portrait - 1, "as wide, both bars begin at the ring")
+        assert(g.powerW == g.barW and g.powerX == g.barX and g.barX == g.portrait - 1 - g.under, "as wide, both bars begin under the ring")
+        assert(r.top.shown and r.top:GetFrameLevel() > f.health:GetFrameLevel() and f.portrait.parent == r.top and r.rim.parent == r.top, "portrait and ring lie on a frame above the bars")
         assert(g.powerY == g.barY - g.health - 1 and g.body == g.health + 1 + g.power, "one pixel under the health bar")
         assert(tg.powerX == tg.barX and tg.powerW == tg.barW, "the same on the target")
     end
@@ -10180,6 +10181,7 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     assert(z.powerMask.atlas == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana-Mask", "mana mask atlas")
     assert(f.portrait.masks[z.portraitMask] and z.portraitMask.atlas == "UI-HUD-UnitFrame-Player-Portrait-Mask", "portrait mask")
     assert(not f.portrait.masks[r.mask] and not r.rim.shown, "round dressing undone")
+    assert(f.portrait.parent == f and not r.top.shown, "the portrait is back on the frame")
     assert(not f.health:GetStatusBarTexture().masks[r.body.masks[2]] and not r.body.back.shown and not r.lvRim.shown, "body undone")
     assert(f.health.barTexture == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Status", "white status fill, tinted")
     assert(f.name.fontObject == nil and f.hpText.points[1][1] == "CENTER", "BoroUI's font stays, health centred in the bar")

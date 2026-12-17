@@ -638,13 +638,16 @@ function M.Geometry(key, o)
                 powerW = math.max(1, math.min(tabW0, o.width - inset * 2)), round = true, bare = true, mirror = mirror,
                 portraitX = 0, portraitY = 0, portraitSize = 0 }
         end
-        -- The bars begin at the ring, flat; their far end is round.
-        local barW = math.max(1, o.width - outer + 1)
-        local barX = mirror and 0 or (outer - 1)
+        -- The bars begin under the ring, flat; their far end is round. `under` is how far the
+        -- ring's curve covers the corners of that flat end.
+        local rr = d * 0.545
+        local under = math.ceil(rr - math.sqrt(math.max(0, rr * rr - barsH * barsH / 4))) + 2
+        local barW = math.max(1, o.width - outer + 1 + under)
+        local barX = mirror and 0 or (outer - 1 - under)
         local barY = -math.floor((outer - barsH) / 2 + 0.5)
         return { w = o.width, h = outer, pad = 0, head = headH, portrait = outer, power = strip,
             health = o.health, size = size, small = small, barX = barX, barY = barY, barW = barW,
-            powerX = barX, powerY = barY - o.health - 1, powerW = barW, body = barsH, round = true, mirror = mirror,
+            powerX = barX, powerY = barY - o.health - 1, powerW = barW, body = barsH, under = under, round = true, mirror = mirror,
             portraitX = mirror and (o.width - outer + ring) or ring, portraitY = -ring, portraitSize = d }
     end
     -- Texts above the bar do not shrink with a thin bar.
@@ -869,7 +872,7 @@ local function layout(f)
         -- Round: name above the bar on the portrait's side, health in the bar at its round end.
         local near, far = g.mirror and "RIGHT" or "LEFT", g.mirror and "LEFT" or "RIGHT"
         local sign = g.mirror and -1 or 1
-        f.name:SetPoint("BOTTOM" .. near, f.health, "TOP" .. near, 5 * sign, 3)
+        f.name:SetPoint("BOTTOM" .. near, f.health, "TOP" .. near, (5 + (g.under or 0)) * sign, 3)
         f.name:SetPoint(far, f.health, far, -4 * sign, 0)
         f.name:SetJustifyH(near)
         f.level:SetPoint(near, f.name, far, 6 * sign, 0)

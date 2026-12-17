@@ -104,7 +104,7 @@ end
 -- Default place of a slot: stacked from the frame's bottom left, beside a portrait on the left.
 function OF.TextDefault(index, w, h, key)
     local g = key and OF.Geometry(key)
-    local x = (g and g.portrait > 0 and not g.mirror) and g.barX or 0
+    local x = (g and g.portrait > 0 and not g.mirror) and (g.barX + (g.under or 0)) or 0
     return x + 6, -math.max(4, h - 14 * index)
 end
 

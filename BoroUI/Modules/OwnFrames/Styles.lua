@@ -203,8 +203,15 @@ local function applyRound(f, o, g, on)
             -- A soft shadow under the ring.
             r.shadow = Art.Texture(f, Art.SHADOW, "BACKGROUND", -8)
             r.shadow:SetVertexColor(0, 0, 0, SHADE)
+            -- Child frames draw over their parent's textures. Portrait and ring move onto a frame
+            -- above the bars, so the bars can begin under the ring.
+            r.top = CreateFrame("Frame", nil, f)
+            r.top:SetAllPoints(f)
             f.roundParts = r
         end
+        r.top:SetFrameLevel(f:GetFrameLevel() + 23)  -- over shields (+20 to +22), under texts (+24)
+        r.top:Show()
+        for _, t in ipairs({ f.portrait, r.rim, r.lvRim }) do t:SetParent(r.top) end
         local rim = ringColor()
         r.rim:SetVertexColor(rim[1], rim[2], rim[3], 1)
         if not g.bare then Art.PlaceRing(r.rim, f.portrait, g.portraitSize) end
@@ -269,6 +276,8 @@ local function applyRound(f, o, g, on)
         end
         r.on = true
     elseif r and r.on then
+        r.top:Hide()
+        for _, t in ipairs({ f.portrait, r.rim, r.lvRim }) do t:SetParent(f) end
         r.rim:SetShown(false)
         r.lvRim:SetShown(false)
         r.shadow:SetShown(false)

@@ -94,6 +94,12 @@ function K.Layout(f, o, g, S)
     end
     k = k or build(f)
     k.on = true
+    -- With the ring, on the frame above the bars (Styles.lua).
+    local top = f.roundParts and f.roundParts.top
+    if top then
+        k.outer:SetParent(top)
+        k.star:SetParent(top)
+    end
     local d = g.portraitSize
     local ring = d * Art.GROW  -- the ring's outer diameter
     local function center(tex, side)
