@@ -294,9 +294,10 @@ local function place(c)
         local g = OF.Geometry(k)
         local left = g.pill or g.bare or (g.round and g.mirror)
         local right = g.pill or g.bare or (g.round and not g.mirror)
-        -- Symbol and name start after the round end.
+        -- Room at an end: for a round end, or for the part of the bar that lies under the portrait ring.
+        local function pad(round, atRing) return round and math.floor(g.health * 0.3) or (atRing and g.under or 0) end
         CL.ApplyVeil(c, lay, w, math.max(12, g.round and g.health or (g.h - (g.power or 0))),
-            left and math.floor(g.health * 0.3) or 0, right and math.floor(g.health * 0.3) or 0)
+            pad(left, not g.mirror), pad(right, g.mirror))
         veilCaps(c, g.health, left, right, g.body)
     else
         veilCaps(c, 1, false, false)

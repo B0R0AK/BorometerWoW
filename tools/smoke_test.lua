@@ -3111,6 +3111,7 @@ test("cast bars: place \"Lichtkante\", the health bar is the bar, a veil with a 
         assert(fill.masks[c.caps[1]] and not fill.masks[c.caps[2]] and c.flash.masks[c.caps[1]], "target: round at the left end only")
         local body = ns.OwnFramesModule.Geometry("target").body
         assert(c.caps[1].h == body and c.caps[1].texture:find("uf%-body%-left") and c.caps[1].points[1][1] == "TOPLEFT" and c.icon.points[1][4] > 5, "cap follows the body's corner, symbol after it")
+        assert(c.time.points[1][4] == -6 - ns.OwnFramesModule.Geometry("target").under, "target: the time ends before the ring")
         oc.style = style
         ns.OwnFramesModule:Apply()
         ns.CastBarModule:Apply()
