@@ -15978,6 +15978,24 @@ test("world map skin: BoroUI's card under the map, quiet window buttons, nothing
     end)
 end)
 
+test("world map skin: stands down beside UnrealWorld, which builds its own map window", function()
+    withWorldMap(function(fx)
+        local WM, MX = ns.WorldMapSkin, ns:GetModule("MapExtras")
+        local c, mw, o = WM.Card(fx.map), bzW(fx.map), ns.Config:Get("worldmap")
+        assert(c and c.frame.shown, "fixture: the card is there")
+        UnrealWorldAPI = {}
+        WM.Paint()
+        local hidden = not c.frame.shown
+        o.smallScale, mw.scale = 0.8, 1
+        MX.Window.Apply()
+        local scale = mw.scale
+        UnrealWorldAPI, o.smallScale = nil, 1
+        c.frame:Show()
+        assert(hidden, "BoroUI's card is hidden")
+        assert(scale == 1, "the map's scale is left to UnrealWorld")
+    end)
+end)
+
 test("world map skin: navigation and map buttons as quiet plates, gold only for the choice", function()
     withWorldMap(function(fx)
         local WM, T = ns.WorldMapSkin, ns.Theme

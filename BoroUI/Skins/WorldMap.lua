@@ -271,9 +271,16 @@ local function buttons(map)
     end
 end
 
+-- UnrealWorld (another addon) builds its own window on the map: two skins there would fight.
+function WM.Foreign() return rawget(_G, "UnrealWorldAPI") ~= nil end
+
 function WM.Paint()
     local map = rawget(_G, "WorldMapFrame")
     if not isWidget(map) then return end
+    if WM.Foreign() then
+        if cards[map] then cards[map].frame:Hide() end
+        return
+    end
     local o = card(map)
     if not o.entry and Skin.RegisterWindow then
         -- Look per window (opacity, ring, title size) from the page "Blizzard-Fenster".
@@ -333,7 +340,7 @@ Skin:Register("WorldMap", "Blizzard_WorldMap", function()
     local map = rawget(_G, "WorldMapFrame")
     if not isWidget(map) then return end
     WM.on = true
-    WM.Paint()
+    -- Painted when the map opens, not here: by then every addon is loaded (see WM.Foreign).
     if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
         EventRegistry:RegisterCallback("WorldMapOnShow", open, WM)
         EventRegistry:RegisterCallback("WorldMapOnHide", close, WM)

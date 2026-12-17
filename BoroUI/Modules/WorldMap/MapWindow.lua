@@ -20,7 +20,8 @@ function P.Forget() ours = false end   -- tests
 local apply
 apply = function()
     local map = rawget(_G, "WorldMapFrame")
-    if not ns.Skin.IsWidget(map) or M.Leatrix() then return end
+    -- Leatrix Maps and UnrealWorld size the map themselves.
+    if not ns.Skin.IsWidget(map) or M.Leatrix() or rawget(_G, "UnrealWorldAPI") then return end
     local small = P.Wanted()
     if small == 1 and not ours then return end
     local maximized = type(map.IsMaximized) == "function" and map:IsMaximized() and true or false
