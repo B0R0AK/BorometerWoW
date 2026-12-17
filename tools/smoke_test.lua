@@ -3457,7 +3457,7 @@ test("own unit frames: round design shows threat on the ring, on the bar edges b
     S.threat = 0
     OF.UpdateThreat(f)
     assert(r.rim.vcolor[2] ~= red[2] or r.rim.vcolor[1] ~= red[1], "no threat: the ring's own colour")
-    assert(r.shadow.vcolor[1] == 0 and r.shadow.vcolor[4] == 0.4, "the shadow is dark and soft again")
+    assert(r.shadow.vcolor[1] == 0 and r.shadow.vcolor[4] == 0, "the glow is gone again")
     S.threat = nil
     c.style, c.threatRound = oldStyle, oldRound
     OF:ApplyChanged()

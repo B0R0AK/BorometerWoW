@@ -187,8 +187,8 @@ function OF.CutHealth(f)
     if e then maskBar(f, f.health, e, e.on, e.near) end
 end
 
--- Strength of the shadow under the portrait ring.
-local SHADE = 0.4
+-- The ring casts no shadow; the texture only glows on threat.
+local SHADE = 0
 local function applyRound(f, o, g, on)
     local r = f.roundParts
     if on then

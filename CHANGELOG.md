@@ -1123,3 +1123,5 @@
 - Einheitenfenster, Design „Rund“: Der Rand des Körpers ist nicht mehr aus Bögen und Linien zusammengesetzt, sondern ein dunkler Block hinter beiden Balken, rundum einen Punkt größer (keine Nähte, überall gleich dick; er füllt auch die Linie zwischen den Balken). Der Schatten unter dem Porträtring ist deutlich schwächer (40 %). Noch nicht im Spiel geprüft.
 
 - Einheitenfenster, Qualität der übrigen Designs (Auftrag des Eigentümers, 17.12.2026): Die Tiefe der Balken (Schatten in der leeren Spur, Füllung oben heller und unten dunkler, Lichtlinie oben) gehört jetzt zu jedem Design außer „Blizzard“; der Schalter „Balken mit Tiefe“ entfällt. Flach, Porträt und Kompakt bekommen einen weichen Schatten unter der Platte (nicht an Gruppen- und Raidkacheln, die zu dicht stehen). Im Design „Porträt“ ist das eckige Porträt oben und unten abgeschattet und wirkt eingelassen. Noch nicht im Spiel geprüft.
+
+- Einheitenfenster, Design „Rund“: Der Schatten unter dem Porträtring ist ganz entfernt (Auftrag des Eigentümers, 17.12.2026); die Glut bei Aggro bleibt. Noch nicht im Spiel geprüft.
