@@ -1,29 +1,18 @@
 # Gives UnrealWorld's look "Black" the colours of BoroUI.
-# It replaces one colour table in UnrealWorld\Ui.lua and keeps a backup beside it.
+# It changes a few lines in UnrealWorld\Ui.lua and Window.lua and keeps a backup beside each file.
 # Run apply.cmd (double click) with the game closed; run it again after every UnrealWorld update.
 # Undo: apply.cmd -Restore
 param([string]$Path, [switch]$Restore)
 
 $ErrorActionPreference = "Stop"
-if (-not $Path) { $Path = Join-Path $PSScriptRoot "..\..\..\UnrealWorld\Ui.lua" }
-if (-not (Test-Path -LiteralPath $Path)) {
-    Write-Host "UnrealWorld\Ui.lua not found at: $Path"
-    Write-Host "Start again with the file's place: apply.cmd -Path ""C:\...\Interface\AddOns\UnrealWorld\Ui.lua"""
+if (-not $Path) { $Path = Join-Path $PSScriptRoot "..\..\..\UnrealWorld" }
+if (-not (Test-Path -LiteralPath (Join-Path $Path "Ui.lua"))) {
+    Write-Host "UnrealWorld not found at: $Path"
+    Write-Host "Start again with its folder: apply.cmd -Path ""C:\...\Interface\AddOns\UnrealWorld"""
     exit 1
 }
-$Path = (Resolve-Path -LiteralPath $Path).Path
-$backup = "$Path.before-boroui"
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-
-if ($Restore) {
-    if (-not (Test-Path -LiteralPath $backup)) { Write-Host "No backup found: $backup"; exit 1 }
-    Copy-Item -LiteralPath $backup -Destination $Path -Force
-    Write-Host "UnrealWorld's own colours are back."
-    exit 0
-}
-
-$text = [System.IO.File]::ReadAllText($Path, $utf8)
-if ($text.Contains("BoroUI colours")) { Write-Host "Already done, nothing changed."; exit 0 }
+$mark = "BoroUI colours"
 
 # The table of the look "Black": UnrealWorld's warm colour on the left, BoroUI's on the right.
 $table = @'
@@ -37,19 +26,56 @@ local BLACK = { -- BoroUI colours (BoroUI\Extras\UnrealWorldLook)
 	["5a4628"] = "4f3a1c", ["3a2f20"] = "2c1f0f",
 	["17120a"] = "17100a", ["7d5f2f"] = "4f4b47", ["d8b063"] = "e0a64a", ["4d3614"] = "3d2c16", ["ffd200"] = "e0a64a", ["8e0000"] = "2c1f0f",
 	["f1e6cf"] = "f4ece1", ["b4a587"] = "b3a189", ["8d8069"] = "a08d74",
-	["ffd36b"] = "e0a64a", ["c99a45"] = "c8791e", ["ffd278"] = "e0a64a", ["fff0c4"] = "efc078", ["9e8559"] = "8a5314",
+	["ffd36b"] = "e0a64a", ["c99a45"] = "d9cdbb", ["ffd278"] = "e0a64a", ["fff0c4"] = "efc078", ["9e8559"] = "8a5314",
 }
 '@
 $table = $table.TrimEnd() -replace "`r", ""
-if ($text.Contains("`r`n")) { $table = $table -replace "`n", "`r`n" }
 
-$find = New-Object System.Text.RegularExpressions.Regex('local BLACK = \{.*?\n\}', [System.Text.RegularExpressions.RegexOptions]::Singleline)
-if ($find.Matches($text).Count -ne 1) {
-    Write-Host "This version of UnrealWorld is built differently; nothing changed."
-    exit 1
+# Each change: file, what it is, the text to find (a pattern when "regex" is set), the new text.
+$changes = @(
+    @{ file = "Ui.lua"; what = "colour table"; regex = $true; find = 'local BLACK = \{.*?\n\}'; put = $table },
+    @{ file = "Ui.lua"; what = "title and foot bar"
+       find = 'return { 0.02, 0.02, 0.02 }, { 0.05, 0.05, 0.05 } end'
+       put = 'return { 0.09, 0.063, 0.039 }, { 0.125, 0.09, 0.047 } end' },
+    @{ file = "Window.lua"; what = "map title"
+       find = 'if Black() then local c = ns.U.MAP_SIGN t:SetTextColor'
+       put = 'if Black() then local c = ns.U.C.ink t:SetTextColor' }
+)
+
+$files = @{}
+foreach ($c in $changes) { $files[$c.file] = $true }
+foreach ($name in @($files.Keys)) {
+    $file = Join-Path $Path $name
+    $backup = "$file.before-boroui"
+    if ($Restore) {
+        if (Test-Path -LiteralPath $backup) { Copy-Item -LiteralPath $backup -Destination $file -Force; Write-Host "${name}: back to UnrealWorld's own." }
+        continue
+    }
+    $text = [System.IO.File]::ReadAllText($file, $utf8)
+    if ($text.Contains($mark)) {
+        # Changed by an earlier run: start again from the backup.
+        if (-not (Test-Path -LiteralPath $backup)) { Write-Host "${name}: changed before, but its backup is gone. Reinstall UnrealWorld, then run this again."; exit 1 }
+        $text = [System.IO.File]::ReadAllText($backup, $utf8)
+    } else {
+        Copy-Item -LiteralPath $file -Destination $backup -Force
+    }
+    $crlf = $text.Contains("`r`n")
+    $done = 0
+    foreach ($c in $changes) {
+        if ($c.file -ne $name) { continue }
+        $pattern = $c.find
+        if (-not $c.regex) { $pattern = [System.Text.RegularExpressions.Regex]::Escape($pattern) }
+        $find = New-Object System.Text.RegularExpressions.Regex($pattern, [System.Text.RegularExpressions.RegexOptions]::Singleline)
+        if ($find.Matches($text).Count -ne 1) { Write-Host "${name}: $($c.what) not found in this version, left as it is."; continue }
+        $put = $c.put
+        if ($crlf) { $put = $put -replace "`n", "`r`n" }
+        $text = $find.Replace($text, [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $put }, 1)
+        $done++
+    }
+    if ($done -eq 0) { continue }
+    # The mark tells the next run that this file is changed.
+    if (-not $text.Contains($mark)) { $text = $text.TrimEnd() + $(if ($crlf) { "`r`n" } else { "`n" }) + "-- $mark" + $(if ($crlf) { "`r`n" } else { "`n" }) }
+    [System.IO.File]::WriteAllText($file, $text, $utf8)
+    Write-Host "${name}: $done change(s) written. Backup: $backup"
 }
-Copy-Item -LiteralPath $Path -Destination $backup -Force
-$new = $find.Replace($text, [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $table }, 1)
-[System.IO.File]::WriteAllText($Path, $new, $utf8)
-Write-Host "Done. Backup: $backup"
-Write-Host "In the game: /uw s, then pick the look ""Black"" (or /reload if it is picked already)."
+if (-not $Restore) { Write-Host "In the game: /uw s, then pick the look ""Black"" (or /reload if it is picked already)." }
