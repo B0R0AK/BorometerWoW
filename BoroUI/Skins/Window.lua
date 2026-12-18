@@ -17,25 +17,18 @@ local ART_KEYS = { "Bg", "TopTileStreaks", "TitleBg", "InsetBg",
 local CLOSE_KEYS = { "CloseButton", "ClosePanelButton" }
 local MAX_DEPTH = 4
 
--- Head of a window: the title on a pitch band, a hairline under it.
--- The band is a clipping frame holding a plate of the window's size, at the window's level.
-local function headLine(frame, height)
-    local spacer = frame:CreateTexture(nil, "BACKGROUND", nil, -4)
-    spacer:SetPoint("TOPLEFT", 1, -1)
-    spacer:SetPoint("TOPRIGHT", -1, -1)
-    spacer:SetHeight(height)
-    spacer:SetAlpha(0)
-    local band = CreateFrame("Frame", nil, frame)
-    band:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    band:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-    band:SetHeight(height + 1)
-    band:SetClipsChildren(true)
-    band:SetFrameLevel(frame:GetFrameLevel())
-    local inner = CreateFrame("Frame", nil, band)
-    inner:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    inner:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    Theme:Plate(inner, { radius = Theme.radius.surface, fill = C.pitch, alpha = 0.62, ring = false, keepRing = true })
-    Theme:Hairline(frame, spacer, "bottom", C.hairStrong)
+-- Head of a window: no band, no line; a short amber stroke under the title.
+local function headMark(frame, title, left)
+    local mark = frame:CreateTexture(nil, "ARTWORK")
+    mark:SetTexture(Theme.bar)
+    mark:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 1)
+    mark:SetSize(28, 2)
+    if left then
+        mark:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+    else
+        mark:SetPoint("TOP", title, "BOTTOM", 0, -2)
+    end
+    return mark
 end
 
 local function has(obj, key) return isWidget(obj[key]) end
@@ -180,8 +173,6 @@ function Skin.Window(frame, opts)
         plate = Theme:Plate(frame, { radius = Theme.radius.surface, grad = Theme.grad.lift1, alpha = opts.fillAlpha,
             ring = C.hairStrong, lit = true })
     end
-    if not opts.noTitle then headLine(frame, opts.titleHeight or 24) end
-
     local name = frame:GetName()
     local title = opts.title
         or (has(frame, "TitleContainer") and frame.TitleContainer.TitleText)
@@ -192,6 +183,10 @@ function Skin.Window(frame, opts)
     if entry and opts.titleRole then entry.titleRole = opts.titleRole end
     local function titleInk() Skin.TitleFont(title, entry) end
     titleInk()
+    if isWidget(title) and not opts.noTitle then
+        local mark = headMark(frame, title, opts.titleLeft ~= false and type(title.ClearAllPoints) == "function")
+        if entry then entry.headMark = mark end
+    end
     -- The title stands left in its band.
     if isWidget(title) and opts.titleLeft ~= false and not opts.noTitle and type(title.ClearAllPoints) == "function" then
         local h = opts.titleHeight or 24

@@ -71,6 +71,7 @@ function Skin.ApplyAllLooks()
 end
 
 -- Names of the skinned windows seen so far (for the settings page), in first-seen order.
+function Skin.WindowEntry(name) return windows[name] end  -- tests
 function Skin.WindowNames()
     local out = {}
     for _, n in ipairs(order) do out[#out + 1] = n end

@@ -68,7 +68,7 @@ end
 
 -- Field (DESIGN.md "Feld"): comb, square, hairline edge.
 function Skin.Field(owner, anchor, inset)
-    return Theme:Plate(owner, { anchor = anchor, inset = inset, fill = C.comb, ring = C.hair })
+    return Theme:Plate(owner, { anchor = anchor, inset = inset, fill = C.pitch, alpha = 0.42, ring = false })
 end
 
 -- Close button: the red atlas becomes a quiet glyph in smoke, bright under the pointer.

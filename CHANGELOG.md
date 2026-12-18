@@ -1185,3 +1185,13 @@
 - Zauberleisten- und Zeilen-Designer wie der Einheitenfenster-Designer (Auftrag des Eigentümers, 18.12.2026). In beiden steht die Bedienung jetzt in der Kopfzeile neben dem Titel (Zauberleisten: Auswahl der Leiste als Aufklappliste, „Alle wie die des Spielers“, Rückgängig, Wiederholen, Zurücksetzen; Zeilen: Meter oder Aufschlüsselung, die zwei Vorlagen, Rückgängig, Wiederholen), die Zeile darunter entfällt. Die Vorschau ist je 40 Pixel höher (210 statt 170, 190 statt 150), die Elementliste ebenso; die Fenster bleiben gleich hoch. Der Hinweissatz steht klein unten links in der Vorschau. Knöpfe in der Kopfzeile sind etwas schmaler. Noch nicht im Spiel geprüft.
 
 - Zauberleiste: Ticks bei kanalisierten Zaubern (Auftrag des Eigentümers nach Skizze, Variante A, 18.12.2026). Nur an der Leiste des Spielers: ein feiner dunkler Strich je Tick über die ganze Höhe der Leiste. Die Leiste leert sich beim Kanalisieren von rechts nach links; ein gefallener Tick steht dann auf der dunklen Spur und tritt zurück. Das Spiel nennt die Zahl der Ticks nicht: BoroUI nimmt einen Tick je Sekunde an (aus Beginn und Ende des Zaubers, nur wenn beide lesbar sind; geheime Werte werden nicht gerechnet, dann gibt es keine Striche). Für Zauber, bei denen das nicht stimmt, gibt es auf der Seite „Zauberleisten“ unter „Für alle Zauberleisten“ das Feld „Ticks je Zauber“ (`Zauber-ID=Ticks`, mehrere mit Komma) und den Schalter „Ticks bei kanalisierten Zaubern“, Standard an. Farbe und Dicke der Striche sind fest. Noch nicht im Spiel geprüft, vor allem: ob Beginn, Ende und Zauber-ID des eigenen Kanals im Kampf lesbar sind.
+
+## Skins der Blizzard-Fenster im Aussehen „Schmiede“: gemeinsame Teile
+
+- Kopf: das dunkle Band und die Linie unter dem Titel sind weg. Der Titel steht frei, darunter ein kurzer Strich in Bernstein. Der Text des Titels bleibt, wie Blizzard ihn schreibt.
+- Flächen und Einsätze: ruhige dunkle Fläche ohne Rand statt Kasten mit Haarlinie.
+- Reiter: der offene Reiter hat keinen Goldrand mehr, sondern ein ruhiges Feld und einen goldenen Strich unter dem Text.
+- Zwischenköpfe in Listen (Lehrer, Berufe): Titelschrift mit kurzem Bernsteinstrich statt grauer Schrift mit Linie.
+- Die Fenster behalten ihren Rand, Knöpfe ihren Rahmen. Zeilenbänder, Auswahl und Qualitätsstrich folgen Fenster für Fenster.
+
+Noch nicht im Spiel geprüft.

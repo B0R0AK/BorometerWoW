@@ -6299,6 +6299,20 @@ test("xpbar: the note on an XP gain adds up and can be switched off", function()
     ag.playing = false
 end)
 
+test("window skins: the head has no band, an amber stroke stands under the title; fields draw no ring", function()
+    local Skin = ns.Skin
+    local f = CreateFrame("Frame", "BorometerTestHeadWindow")
+    f.TitleText = f:CreateFontString()
+    Skin.current = "TestHeadWindow"
+    Skin.Window(f)
+    Skin.current = nil
+    local mark = Skin.WindowEntry("TestHeadWindow").headMark
+    assert(mark and mark.w == 28 and mark.h == 2 and mark.vcolor[1] == ns.Theme.color.amber[1], "amber stroke")
+    assert(mark.points[1][2] == f.TitleText and mark.points[1][3] == "BOTTOMLEFT", "under the title, left")
+    local field = Skin.Field(CreateFrame("Frame"))
+    assert(field.ring == nil, "a field is a quiet surface without an edge")
+end)
+
 test("window skins: look per window, dark quest text, new controls recognised", function()
     local Skin = ns.Skin
     local f = CreateFrame("Frame", "BorometerTestWindow")
@@ -20579,6 +20593,9 @@ test("guild bank skin: lazy with Blizzard_GuildBankUI, own switch; card, 98 plac
         for i, tab in ipairs(fx.tabs) do
             assert(PS.TabState(tab).chosen == (i == 1) and PS.TabState(tab).on.fill.shown == (i == 1) and bzW(tab.Left).alpha == 0,
                 "tab " .. i .. ": plate on the chosen one only")
+            local st = PS.TabState(tab)
+            assert(st.on.ring == nil and st.mark.shown == (i == 1) and st.mark.vcolor[1] == T.color.gold[1],
+                "tab " .. i .. ": no ring, a gold stroke under the chosen one")
         end
         -- Head: search, the tab's name, the limit.
         assert(bzW(fx.search.Left).alpha == 0 and bzW(fx.search).font[1] == T.body and bzW(fx.search.searchIcon).vcolor[1] == C.dim[1], "search box as a field")
@@ -21180,7 +21197,7 @@ test("trainer skin: card, quiet rows with the name measured in BoroUI's face, as
         -- A category head.
         local h = fx.head
         assert(TS.RowKind(h) == "head" and bzW(h.LeftPiece).alpha == 0 and bzW(h.CenterPiece).alpha == 0, "head art invisible")
-        assert(bzW(h.Label).font[1] == T.body and bzW(h.Label).tc[1] == T.color.dimmer[1], "head in ash")
+        assert(bzW(h.Label).font[1] == T.display and bzW(h.Label).tc[1] == T.color.inkSoft[1], "head in the section face")
         assert(bzW(h.CollapseIcon).vcolor[1] == T.color.dim[1], "fold sign in smoke")
         -- Controls.
         assert(bzW(fx.train.Left).alpha == 0 and fx.train:GetNormalTexture() ~= nil, "Train: the hot button (gold as its enabled state)")
@@ -21217,7 +21234,7 @@ test("trainer skin: Blizzard's fills and clicks repaint a frame later; closed, n
         S.fire("TRAINER_SERVICE_INFO_NAME_UPDATE")
         S.runTimers(true)
         assert(paints == 3, "two events, one paint")
-        assert(bzW(fx.head.Label).font[1] == T.body, "head back in BoroUI's type")
+        assert(bzW(fx.head.Label).font[1] == T.display, "head back in BoroUI's type")
         npcShow(fx.win, false)
         S.fire("TRAINER_UPDATE")
         S.fire("GLOBAL_MOUSE_DOWN")
@@ -22709,7 +22726,7 @@ test("professions crafting skin: a switch of its own, painter of the window; lis
         assert(label.font[1] == T.body and label.tc[1] == 1 and label.vcolor == nil, "name in BoroUI's face, Blizzard's colour")
         assert(label.w == 80, "short name: its own width")
         assert(bzW(c.row2.Label).w == 272 - (17 + 0 + 10 + 26), "long name with a lock: what the row leaves (count hidden)")
-        assert(bzW(c.dividerArt[1]).alpha == 0 and bzW(c.div.Label).tc[1] == T.color.dimmer[1], "divider: head in ash")
+        assert(bzW(c.dividerArt[1]).alpha == 0 and bzW(c.div.Label).tc[1] == T.color.inkSoft[1], "divider: head in the section face")
         -- A row Blizzard fills later comes through the ScrollBox's own callback.
         assert(#callbacks[c.box] == 1, "one callback on the list")
         local late = c.recipe("Late", 50)

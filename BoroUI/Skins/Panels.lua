@@ -107,9 +107,14 @@ function PS.Tab(tab, metrics, shape)
             t.off = Theme:Plate(tab, { radius = R.nest, grad = Theme.grad.lift1, ring = false, inset = 2,
                 anchor = anchor })
         end
-        -- The open tab: a raised plate with a soft gold edge.
-        t.on = Theme:Plate(tab, { radius = R.nest, grad = Theme.grad.surfOn, ring = C.litEdge, keepRing = true, inset = 2,
-            anchor = anchor })
+        -- The open tab: a quiet field with a gold stroke under the text.
+        t.on = Theme:Plate(tab, { radius = R.nest, fill = C.pitch, alpha = 0.42, ring = false, inset = 2, anchor = anchor })
+        t.mark = tab:CreateTexture(nil, "ARTWORK")
+        t.mark:SetTexture(Theme.bar)
+        t.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+        t.mark:SetHeight(2)
+        t.mark:SetPoint("BOTTOMLEFT", anchor or tab, "BOTTOMLEFT", 10, 5)
+        t.mark:SetPoint("BOTTOMRIGHT", anchor or tab, "BOTTOMRIGHT", -10, 5)
         tabs[tab] = t
     end
     local active = tab.LeftActive
@@ -120,6 +125,7 @@ function PS.Tab(tab, metrics, shape)
         chosen = type(tab.IsEnabled) == "function" and tab:IsEnabled() == false
     end
     t.on:SetShown(chosen)
+    t.mark:SetShown(chosen)
     if t.off then t.off:SetShown(not chosen) end
     t.chosen = chosen
     t.locked = not chosen and type(tab.IsEnabled) == "function" and tab:IsEnabled() == false
@@ -188,11 +194,19 @@ function PS.Quiet(f)
     Skin.Hide(f.Bg)
 end
 
--- A head in ash with a hairline under it (DESIGN.md, Kopfzeile eines Bereichs).
+-- A head inside a window: the section face with a short amber stroke under it.
 function PS.Head(owner, fs)
     if not isWidget(fs) then return end
-    Skin.Font(fs, "hint", C.dimmer)
-    if isWidget(owner) and PS.Once(fs) then Theme:Hairline(owner, owner, "bottom", C.hairStrong) end
+    Skin.Font(fs, "section", C.inkSoft)
+    -- These heads sit in list rows: smaller than a window's title.
+    if type(fs.SetFont) == "function" then fs:SetFont(Theme.display, Theme.fs.sm, Theme:Flags("")) end
+    if isWidget(owner) and PS.Once(fs) then
+        local mark = owner:CreateTexture(nil, "BORDER")
+        mark:SetTexture(Theme.bar)
+        mark:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 1)
+        mark:SetSize(28, 2)
+        mark:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -1)
+    end
 end
 
 -- A money frame's amount in gold; only the white font object is replaced (red stays).
