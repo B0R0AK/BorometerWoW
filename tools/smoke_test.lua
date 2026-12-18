@@ -21250,6 +21250,12 @@ test("talent skin (Camelot): card, tree heads, bars; the dual spec switch keeps 
             assert(a1.off and a2.off, "a quiet plate for the spec that is not chosen")
             assert(a1.on.fill:IsShown() ~= a1.off.fill:IsShown() and a2.on.fill:IsShown() ~= a2.off.fill:IsShown(),
                 "one of the two plates per tab")
+            local hover = fx.primary.MiddleHighlight
+            if hover then
+                local pts = bzW(hover).points
+                assert(pts[1][2] ~= fx.primary and pts[1][2].parent == fx.primary and pts[1][4] == 3,
+                    "the hover wash lies inside the moved plate, not on the whole tab")
+            end
         end
         local p, s2 = bzW(fx.primary), bzW(fx.secondary)
         local lite, dim, dimmer = PS.FontCopy("GameFontNormal", "lite"), PS.FontCopy("GameFontNormal", "dim"), PS.FontCopy("GameFontNormal", "dimmer")

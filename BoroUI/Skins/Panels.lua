@@ -88,12 +88,19 @@ function PS.Tab(tab, metrics, shape)
     local t = tabs[tab]
     if not t then
         for _, key in ipairs(TAB_ART) do Skin.Hide(tab[key]) end
-        if CS.IsTexture(tab.MiddleHighlight) then Parts.Wash(tab.MiddleHighlight, 3) end
+        local hover = CS.IsTexture(tab.MiddleHighlight) and tab.MiddleHighlight
+        if hover then Parts.Wash(hover, 3) end
         local anchor
         if shape then
             anchor = CreateFrame("Frame", nil, tab)
             anchor:SetPoint("TOPLEFT", tab, "TOPLEFT", shape.side or 0, -(shape.top or 0))
             anchor:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -(shape.side or 0), shape.bottom or 0)
+            -- The hover wash stays inside the moved plate, not on the whole tab.
+            if hover then
+                hover:ClearAllPoints()
+                hover:SetPoint("TOPLEFT", anchor, "TOPLEFT", 3, -3)
+                hover:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -3, 3)
+            end
         end
         t = {}
         if shape and shape.rest then
