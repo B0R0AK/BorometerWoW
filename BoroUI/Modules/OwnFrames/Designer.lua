@@ -536,7 +536,9 @@ function D.BuildFramePanel(UI, inspector)
         local set = {}
         local fields = mode == "tier" and OF.SizeFields((OF.Raid and OF.Raid.Tiers()[1] or {}).id or "raid20")
             or OF.SizeFields("player")
-        for i, field in ipairs(fields) do
+        local shown = {}
+        for _, field in ipairs(fields) do if not field.pageOnly then shown[#shown + 1] = field end end
+        for i, field in ipairs(shown) do
             local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
             local lb = Theme:Text(inspector, nil, C.dim, "label")
             lb:SetPoint("TOPLEFT", col * 330, -64 - row * 36)

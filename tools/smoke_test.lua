@@ -9948,6 +9948,49 @@ test("unit frames: bars have depth, the round design casts shadows", function()
     OF:Apply()
 end)
 
+test("round design: hover and target edge follow the ring instead of a square", function()
+    local OF = ns.OwnFramesModule
+    local c = ns.Config:Get("ownframes")
+    local style, partyStyle = c.style, c.partyStyle
+    c.style, c.partyStyle = "round", "list"
+    local pc = OF.FrameConfig("party")
+    local w, h = pc.width, pc.health
+    pc.width, pc.health = 200, 30
+    OF:Apply()
+    local p = BorometerUnit_party1
+    local r = p.roundParts
+    assert(r and r.on and not OF.Geometry("party1").bare, "party frame round with a portrait")
+    local own = { r.rim.vcolor[1], r.rim.vcolor[2], r.rim.vcolor[3] }
+    OF._statusEnter(p)
+    local hi = ns.Theme.color.inkHi
+    assert(not p.hoverRing:IsShown() and r.rim.vcolor[1] == hi[1] and r.body.back.vcolor[1] == hi[1], "hover: ring and bar edge light up, no square")
+    OF._statusLeave(p)
+    assert(r.rim.vcolor[1] == own[1] and r.rim.vcolor[2] == own[2] and r.rim.vcolor[3] == own[3], "leave: the ring's own colour again")
+    -- A portrait size of its own: the bar gets lower, the portrait keeps its size.
+    local auto = OF.Geometry("party1").portraitSize
+    pc.portraitSize = 44
+    pc.health = 16
+    local g = OF.Geometry("party1")
+    assert(auto < 44 + 6 and g.portraitSize == 44 and g.health == 16 and not g.bare, "low bar, the portrait as set")
+    assert(-g.barY > 8, "the bars sit in the middle of the larger ring")
+    pc.portraitSize = 4
+    assert(OF.Geometry("party1").portraitSize >= OF.Geometry("party1").body + 2, "never smaller than the bars")
+    pc.portraitSize, pc.health = nil, 30
+    assert(OF.Geometry("party1").portraitSize == auto, "0 or unset: it follows the bars")
+    local tr = p.targetRing
+    assert(tr.rim and tr.rim.shown and tr.rim.points[1][2] == p.portrait and not tr.plate.ring[1].shown, "target: a light ring around the portrait")
+    assert(tr.rim.parent == tr, "the ring fades with the frame that takes the (maybe secret) answer")
+    c.style = "flat"
+    OF:Apply()
+    assert(not tr.rim.shown and tr.plate.ring[1].shown, "flat: the square edge again")
+    OF._statusEnter(p)
+    assert(p.hoverRing:IsShown(), "flat: the square hover edge")
+    OF._statusLeave(p)
+    c.style, c.partyStyle = style, partyStyle
+    pc.width, pc.health = w, h
+    OF:Apply()
+end)
+
 test("unit frames: profiles naming a removed design get its nearest relative", function()
     local OF = ns.OwnFramesModule
     local c = ns.Config:Get("ownframes")

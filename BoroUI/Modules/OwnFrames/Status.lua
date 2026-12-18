@@ -98,7 +98,10 @@ end
 
 local function onEnter(self)
     local o = cfg()
-    if self.hoverRing and o.hover ~= false then self.hoverRing:Show() end
+    -- Design "Rund": the ring and the bar edges light up instead of a square edge.
+    if self.hoverRing and o.hover ~= false and not (OF.RoundHover and OF.RoundHover(self, true)) then
+        self.hoverRing:Show()
+    end
     if o.tooltip == false or not GameTooltip then return end
     if InCombatLockdown() and o.tooltipCombat == false then return end
     if not UnitExists(self.unit) then return end
@@ -113,7 +116,10 @@ local function onEnter(self)
 end
 
 local function onLeave(self)
-    if self.hoverRing then self.hoverRing:Hide() end
+    if self.hoverRing then
+        self.hoverRing:Hide()
+        if OF.RoundHover then OF.RoundHover(self, false) end
+    end
     if self.tooltipShown then
         self.tooltipShown = nil
         GameTooltip:Hide()
@@ -125,7 +131,7 @@ local function ring(f, color, level)
     local r = CreateFrame("Frame", nil, f)
     r:SetAllPoints(f)
     r:SetFrameLevel(f:GetFrameLevel() + level)
-    Theme:Plate(r, { radius = Theme.radius.control, fill = C.comb, alpha = 0, ring = color, keepRing = true })
+    r.plate = Theme:Plate(r, { radius = Theme.radius.control, fill = C.comb, alpha = 0, ring = color, keepRing = true })
     return r
 end
 

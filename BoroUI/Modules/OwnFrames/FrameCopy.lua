@@ -63,12 +63,15 @@ function OF.ResetTextPlaces()
     end)
 end
 
--- Size fields: key, label, min, max, step, kind (px | pxOff | pct).
+-- Size fields: key, label, min, max, step, kind (px | pxOff | pxAuto | pct). pageOnly: not in the
+-- designer, which has room for four.
 local FRAME_SIZE = {
     { "scale", "Skalierung", 0.5, 2, 0.05, "pct" },
     { "width", "Breite", 40, 600, 1, "px" },
     { "health", "Lebensbalken", 6, 120, 1, "px" },
     { "power", "Kraftbalken", 0, 40, 1, "pxOff" },
+    -- Design "Rund": 0 lets the portrait follow the height of the bars.
+    { "portraitSize", "Porträt (Design „Rund“)", 0, 160, 1, "pxAuto", pageOnly = true },
 }
 local TIER_SIZE = {
     { "width", "Kachelbreite", 30, 300, 1, "px" },
@@ -82,6 +85,7 @@ local px = ns.Theme.Px
 local FORMAT = {
     px = px,
     pxOff = function(v) return v == 0 and L("Aus") or px(v) end,
+    pxAuto = function(v) return v == 0 and L("Automatisch") or px(v) end,
     pct = function(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end,
 }
 
@@ -96,6 +100,7 @@ function OF.SizeStepper(UI, parent, key, field, onChange)
     return UI.Stepper(parent, function()
         local v = OF.FrameConfig(k())[field[1]]
         if v == nil and field[1] == "scale" then return 1 end
+        if v == nil and field[1] == "portraitSize" then return 0 end
         return v
     end, function(v) OF.FrameConfig(k())[field[1]] = v end, field[3], field[4], field[5], FORMAT[field[6]], onChange, opts)
 end
@@ -121,7 +126,7 @@ end
 
 -- Fields of a frame that belong to its texts and to its size.
 OF.TEXT_FIELDS = { "showName", "showHealth", "showLevel", "showPower", "textSize", "layout", "text" }
-OF.SIZE_KEYS = { "scale", "width", "health", "power" }
+OF.SIZE_KEYS = { "scale", "width", "health", "power", "portraitSize" }
 
 -- Takes over another frame's layout. what: "elements" | "all". The target keeps its table.
 function OF.CopyFrame(from, to, what)

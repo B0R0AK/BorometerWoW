@@ -626,7 +626,9 @@ function M.Geometry(key, o)
         -- The name stands above the health bar and may reach over the frame's top.
         local headH = size + (small and 4 or 6)
         local ring = 3
-        local d = barsH + (small and 6 or 12)
+        -- The portrait follows the bars, or keeps the size set for it (never smaller than the bars).
+        local own = tonumber(o.portraitSize) or 0
+        local d = own > 0 and math.max(own, barsH + 2) or (barsH + (small and 6 or 12))
         local outer = d + ring * 2
         local mirror = key == "target" or key == "focus"
         local tabW0 = math.max(1, math.floor(o.width * 0.72))

@@ -279,8 +279,28 @@ local function applyRound(f, o, g, on)
         if f.key == "target" and OF.ClassPower then
             OF.ClassPower.Ring(r.top, f.portrait, g.portraitSize * Art.GROW, not g.bare, g.mirror)
         end
+        -- The target edge of a group or boss frame: a light ring around the portrait instead of
+        -- the square edge. Its frame keeps taking the alpha, so a secret answer still works.
+        local tr = f.targetRing
+        if tr then
+            if not tr.rim then
+                tr.rim = Art.Texture(tr, Art.RING, "OVERLAY", 3)
+                tr.rim:SetVertexColor(C.lite[1], C.lite[2], C.lite[3], 1)
+            end
+            tr.level = tr.level or tr:GetFrameLevel()
+            tr:SetFrameLevel(r.top:GetFrameLevel() + 1)
+            tr.plate:SetShown(g.bare and true or false)
+            tr.rim:SetShown(not g.bare)
+            if not g.bare then Art.PlaceRing(tr.rim, f.portrait, g.portraitSize) end
+        end
         r.on = true
     elseif r and r.on then
+        local tr = f.targetRing
+        if tr and tr.rim then
+            tr.rim:Hide()
+            tr.plate:SetShown(true)
+            tr:SetFrameLevel(tr.level)
+        end
         if f.key == "target" and OF.ClassPower then OF.ClassPower.Ring(r.top, f.portrait, 0, false) end
         r.top:Hide()
         for _, t in ipairs({ f.portrait, r.rim, r.lvRim }) do t:SetParent(f) end
@@ -336,6 +356,26 @@ function OF.RoundThreat(f, c)
     for _, e in ipairs(sets) do
         for _, t in ipairs(e.lines) do t:SetVertexColor(ec[1], ec[2], ec[3], c and 1 or (ec[4] or 1)) end
         if e.back then e.back:SetVertexColor(ec[1], ec[2], ec[3], c and 1 or (ec[4] or 1)) end
+    end
+    return true
+end
+
+-- Round design: the pointer over a frame lights its ring and bar edges; leaving gives them back
+-- their own colour or the threat colour. True when round.
+function OF.RoundHover(f, on)
+    local r = f.roundParts
+    if not (r and r.on) then return false end
+    if not on then
+        OF.RoundThreat(f, f.threatLast and f.threatColor or nil)
+        return true
+    end
+    local c = C.inkHi
+    r.rim:SetVertexColor(c[1], c[2], c[3], 1)
+    local sets = { r.body }
+    for _, e in pairs(r.edges or {}) do sets[#sets + 1] = e end
+    for _, e in ipairs(sets) do
+        for _, t in ipairs(e.lines) do t:SetVertexColor(c[1], c[2], c[3], 1) end
+        if e.back then e.back:SetVertexColor(c[1], c[2], c[3], 1) end
     end
     return true
 end
