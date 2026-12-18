@@ -16,10 +16,6 @@ Options.ICON_SCALE = { "Größe der Kartensymbole", 0.5, 2, 0.05 }
 Options.MAP_SIZE = { "Breite", 120, 480, 10 }  -- short, like the other cards of the page
 Options.MAP_HEIGHT = { "Höhe", 120, 480, 10 }
 Options.MAP_SCALE = { "Skalierung", 0.5, 2, 0.05 }
--- The elements that take an offset (Minimap.lua, M.OFFSET_KEYS).
-Options.OFFSET_NAMES = { { "zone", "Zonenname" }, { "clock", "Uhr" }, { "coords", "Koordinaten" },
-    { "north", "Nordmarke" }, { "tracking", "Knopf: Verfolgung" }, { "calendar", "Knopf: Kalender" },
-    { "compartment", "Knopf: Addons" }, { "zoom", "Zoom" }, { "mail", "Post" } }
 
 local function cfg() return ns.Config:Get("minimap") end
 local function apply()
@@ -167,33 +163,21 @@ local function build()
         getter("borderColor"), setter("borderColor"), apply))
     s.note("Ab 3\194\160px Rand runden sich die Ecken wie beim Quest-Tracker, darunter werden sie eckig. Bei der runden Karte ist der Rand die Breite des Rings.")
 
-    -- The player's own offset per element.
-    s.section("Versatz", "Einzelne Elemente der Karte um ein paar Pixel verschieben")
-    local picked = "zone"
-    local function offsetOf(axis)
-        return function()
-            local t = cfg().offsets and cfg().offsets[picked]
-            return t and t[axis] or 0
+    -- The player's own offset of one element, as two rows where the element has its settings.
+    local function offsetRows(key, labelX, labelY, changed)
+        for _, row in ipairs({ { "x", labelX }, { "y", labelY } }) do
+            local axis = row[1]
+            s.row(row[2], UI.Stepper(f, function()
+                local t = cfg().offsets and cfg().offsets[key]
+                return t and t[axis] or 0
+            end, function(v)
+                local o = cfg()
+                o.offsets = o.offsets or {}
+                o.offsets[key] = o.offsets[key] or { x = 0, y = 0 }
+                o.offsets[key][axis] = v
+            end, -200, 200, 1, px, changed or apply))
         end
     end
-    local function setOffset(axis)
-        return function(v)
-            local o = cfg()
-            o.offsets = o.offsets or {}
-            o.offsets[picked] = o.offsets[picked] or { x = 0, y = 0 }
-            o.offsets[picked][axis] = v
-        end
-    end
-    s.row("Element", UI.Dropdown(f, 220, Options.OFFSET_NAMES, function() return picked end,
-        function(v) picked = v end, function() Options:Refresh() end))
-    s.row("Nach rechts", UI.Stepper(f, offsetOf("x"), setOffset("x"), -200, 200, 1, px, apply))
-    s.row("Nach oben", UI.Stepper(f, offsetOf("y"), setOffset("y"), -200, 200, 1, px, apply))
-    s.action("Versatz zurücksetzen", 190, "Setzt den Versatz des gewählten Elements auf 0", function()
-        if cfg().offsets then cfg().offsets[picked] = nil end
-        apply()
-        Options:Refresh()
-    end)
-    s.note("Negative Werte verschieben nach links und nach unten. Knöpfe am Ring der runden Karte folgen dem Versatz nicht.")
 
     -- Kopfleiste.
     s.area("head", "Kopfleiste")
@@ -235,6 +219,7 @@ local function build()
         { "accent", "Akzent" } }, getter("zoneColor"), setter("zoneColor"), apply))
     s.row("Unterzone", UI.Choice(f, { { "off", "Wie Blizzard" }, { "line", "Zweite Zeile" }, { "tip", "Nur im Tooltip" } },
         getter("zoneSub"), setter("zoneSub"), apply))
+    offsetRows("zone", "Versatz X (waagerecht)", "Versatz Y (senkrecht)")
     s.note("Zweite Zeile und Tooltip zeigen oben das Gebiet, in Instanzen deren Namen; die zweite Zeile braucht eine Kopfleiste von mindestens 34\194\160px.")
     s.section("Uhr")
     local mm = ns:GetModule("Minimap")
@@ -248,6 +233,7 @@ local function build()
     s.row("Größe", UI.Stepper(f, getter("clockSize"), setter("clockSize"), 9, 20, 0.5, pt, apply))
     s.row("Farbe", UI.Choice(f, { { "soft", "Hell" }, { "gold", "Gold" } },
         function() return cfg().clockColor or "soft" end, setter("clockColor"), apply))
+    offsetRows("clock", "Versatz X (waagerecht)", "Versatz Y (senkrecht)")
 
     -- Knöpfe.
     s.area("buttons", "Knöpfe")
@@ -282,6 +268,12 @@ local function build()
     s.row("Platz", UI.Choice(f, { { "head", "Kopfleiste" }, { "foot", "Fußleiste" } },
         function() return cfg().buttonsPos or "head" end, setter("buttonsPos"), apply))
     s.check("Alle Knöpfe nur zeigen, wenn die Maus auf der Karte ist", getter("buttonHover"), setter("buttonHover"), apply)
+    s.sub("Versatz der Knöpfe")
+    offsetRows("tracking", "Lupe: Versatz X", "Lupe: Versatz Y")
+    offsetRows("calendar", "Kalender: Versatz X", "Kalender: Versatz Y")
+    offsetRows("compartment", "Addon-Fach: Versatz X", "Addon-Fach: Versatz Y")
+    offsetRows("zoom", "Zoom-Knöpfe: Versatz X", "Zoom-Knöpfe: Versatz Y")
+    s.note("X verschiebt waagerecht (negativ nach links), Y senkrecht (negativ nach unten). Knöpfe am Ring der runden Karte folgen dem Versatz nicht.")
     s.section("Knöpfe auf dem Ring", "Runde Karte mit Platz „Am Ring“: wo die Knöpfe auf dem Ring stehen")
     s.row("Seite", UI.Choice(f, { { "right", "Rechts" }, { "left", "Links" } },
         function() return cfg().ringSide or "right" end, setter("ringSide"), apply))
@@ -294,6 +286,7 @@ local function build()
     s.row("Ecke", UI.Choice(f, { CORNERS[1], CORNERS[2], CORNERS[3], CORNERS[4], { "head", "Kopfleiste" } },
         getter("indicatorPos"), setter("indicatorPos"), apply))
     s.check("Glühen um die Post", function() return cfg().mailGlow ~= false end, setter("mailGlow"), apply)
+    offsetRows("mail", "Versatz X (waagerecht)", "Versatz Y (senkrecht)")
     s.note("Am Ring sitzt das Symbol immer auf dem Ring, gegenüber den Knöpfen.")
     -- Expansion and event button.
     s.section("Erweiterung und Ereignis", "Blizzards Knöpfe für die Erweiterungsübersicht und laufende Ereignisse")
@@ -366,6 +359,9 @@ local function build()
         function(v) return v == 0 and L("Aus") or ("%d\194\160s"):format(v) end, apply))
     s.check("Zoomen mit dem Mausrad", getter("wheelZoom"), setter("wheelZoom"), apply)
     s.check("Koordinaten unten auf der Karte", getter("coords"), setter("coords"), apply)
+    s.needs(getter("coords"))
+    offsetRows("coords", "Koordinaten: Versatz X", "Koordinaten: Versatz Y")
+    s.needs(nil)
     -- Turning map and north mark.
     s.section("Drehung", "Die Karte mit dem Blick drehen oder Norden oben halten")
     local function north() if ns.MinimapNorth then ns.MinimapNorth.Apply() end end
@@ -373,6 +369,7 @@ local function build()
         function() return cfg().rotate or "edit" end, setter("rotate"), north))
     s.check("Nordmarke am Rand", function() return cfg().north ~= false end, setter("north"), north)
     s.check("Nordmarke auch zeigen, wenn die Karte sich nicht dreht", getter("northAlways"), setter("northAlways"), north)
+    offsetRows("north", "Nordmarke: Versatz X", "Nordmarke: Versatz Y", north)
     s.note("„Drehen“ und „Norden oben“ setzt BoroUI außerhalb des Kampfes und nach jedem Edit Mode wieder; „Wie im Edit Mode“ lässt Blizzards Einstellung gelten. Die Nordmarke wandert mit, solange die Karte sich dreht; in Instanzen nennt das Spiel keine Blickrichtung, dann fehlt sie.")
     -- Who pinged.
     s.section("Pings", "Wer auf die Karte gepingt hat")

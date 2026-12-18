@@ -1331,3 +1331,10 @@ Noch nicht im Spiel geprüft.
 - Knöpfe am Ring der runden Karte folgen dem Versatz nicht.
 
 Noch nicht im Spiel geprüft.
+
+## Minimap: Versatz steht beim jeweiligen Element, als X und Y
+
+- Der eigene Abschnitt „Versatz“ entfällt. Die beiden Zeilen stehen jetzt dort, wo das Element seine Einstellungen hat: Zonenname, Uhr und Post in ihren Abschnitten, die Knöpfe (Lupe, Kalender, Addon-Fach, Zoom) unter „Versatz der Knöpfe“, Koordinaten und Nordmarke im Bereich „Zoom und Sichtbarkeit“.
+- Die Zeilen heißen „Versatz X (waagerecht)“ und „Versatz Y (senkrecht)“.
+
+Noch nicht im Spiel geprüft.

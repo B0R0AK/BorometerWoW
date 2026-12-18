@@ -576,6 +576,15 @@ test("minimap: an offset moves one element only; neighbours and the zone's room 
     mm:Apply()
     ns.Events:Flush()
     assert(pts(clock)[1][1] == c0[1][1], "back without the offset")
+    -- The rows stand with their elements, named X and Y.
+    local St, found = ns.Settings, {}
+    St:Open("minimap", "head")
+    for _, e in ipairs(St.BuildIndex()) do if e.key == "minimap" then found[e.text] = (found[e.text] or 0) + 1 end end
+    BorometerSettings:Hide()
+    assert(found["X offset (horizontal)"] == 3 and found["Y offset (vertical)"] == 3, "zone name, clock and mail")
+    for _, name in ipairs({ "Magnifier", "Calendar", "Addon compartment", "Zoom buttons", "Coordinates", "North mark" }) do
+        assert(found[name .. ": X offset"] and found[name .. ": Y offset"], name .. " has its two rows")
+    end
     TimeManagerClockButton = hadClock
 end)
 
