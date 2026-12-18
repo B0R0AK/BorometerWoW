@@ -39,7 +39,7 @@ end
 -- is; pip 3 is full from 3 points on. Nothing is compared or counted here.
 local PIPS, PIP_H, PIP_GAP = 5, 6, 3
 local combo  -- the row under the frame
-local ring   -- the segments at the portrait ring (design "Rund")
+local ring   -- the segments at the target's portrait ring (design "Rund")
 local watch  -- one frame for the events of both
 local function comboWanted()
     local _, class = UnitClass("player")
@@ -75,12 +75,14 @@ local function comboWatch()
     watch:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
 end
 
--- Segments at the portrait ring: five arc pieces outside the ring, each a bar over the whole
--- square with its own picture (tools/gen-combo.py), full or empty as a whole.
--- d: outer diameter of the ring. RADIUS: where the arc lies in its picture (part of the half).
-local SEG_FILE = "Interface\\AddOns\\BoroUI\\Media\\uf-combo-%s.tga"
-local SEG_RADIUS, SEG_OUT = 0.80, 3.5
-function M.Ring(parent, portrait, d, on)
+-- Segments at the target's portrait ring: five arc pieces outside the ring, each a bar over the
+-- whole square with its own picture (tools/gen-combo.py), full or empty as a whole.
+-- d: outer diameter of the ring; mirror: the portrait is on the right, the arc goes to the right.
+-- RADIUS: where the arc lies in its picture (part of the half). ELITE: room for the second ring
+-- an elite or boss carries (Crest.lua).
+local SEG_FILE = "Interface\\AddOns\\BoroUI\\Media\\uf-combo-%s%s.tga"
+local SEG_RADIUS, SEG_OUT, SEG_ELITE = 0.80, 3.5, 1.13
+function M.Ring(parent, portrait, d, on, mirror)
     if not comboHere() then return end
     if not ring then
         if not on then return end
@@ -103,18 +105,19 @@ function M.Ring(parent, portrait, d, on)
     end
     ring.active = on and true or false
     if on then
-        local side = (d / 2 + SEG_OUT) * 2 / SEG_RADIUS
+        local side = (d * SEG_ELITE / 2 + SEG_OUT) * 2 / SEG_RADIUS
+        local set = mirror and "r-" or ""
         local Art = OF.RingArt
         ring:SetParent(parent)
         ring:SetFrameLevel(parent:GetFrameLevel() + 1)
         ring:ClearAllPoints()
         ring:SetPoint("CENTER", portrait, "CENTER", 0, 0)
         ring:SetSize(side, side)
-        ring.back:SetTexture(Art.SizedFile(ring, SEG_FILE:format("back"), side))
-        ring.rest:SetTexture(Art.SizedFile(ring, SEG_FILE:format("all"), side))
+        ring.back:SetTexture(Art.SizedFile(ring, SEG_FILE:format(set, "back"), side))
+        ring.rest:SetTexture(Art.SizedFile(ring, SEG_FILE:format(set, "all"), side))
         local C = ns.Theme.color
         for i, seg in ipairs(ring.segs) do
-            seg:SetStatusBarTexture(Art.SizedFile(ring, SEG_FILE:format(i), side))
+            seg:SetStatusBarTexture(Art.SizedFile(ring, SEG_FILE:format(set, i), side))
             seg:SetStatusBarColor(C.gold[1], C.gold[2], C.gold[3])
             -- A smooth picture: not snapped to the pixel grid.
             local t = seg.GetStatusBarTexture and seg:GetStatusBarTexture()

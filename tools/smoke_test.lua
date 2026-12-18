@@ -10655,8 +10655,9 @@ test("combo points (Forever): own row under the player frame, the count goes to 
     -- Design "Rund": five segments at the portrait ring take the row's place.
     S.unitExists.target = true
     local top, portrait = CreateFrame("Frame"), CreateFrame("Frame")
-    CP.Ring(top, portrait, 66, true)
+    CP.Ring(top, portrait, 66, true, true)
     local _, ring = CP.Combo()
+    assert(ring.back.texture:find("uf%-combo%-r%-back"), "portrait on the right: the arc on the right")
     assert(ring and #ring.segs == 5 and ring:IsShown() and not row:IsShown(), "segments shown, the row hidden")
     assert(ring.points[1][2] == portrait and ring.w > 66, "around the portrait, outside its ring")
     for i, seg in ipairs(ring.segs) do

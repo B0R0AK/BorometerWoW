@@ -275,13 +275,13 @@ local function applyRound(f, o, g, on)
             r.powerLevel = r.powerLevel or f.power:GetFrameLevel()
             f.power:SetFrameLevel(math.max(0, f.health:GetFrameLevel() - 1))
         end
-        -- Combo points as segments at the player's ring (ClassPower.lua).
-        if f.key == "player" and OF.ClassPower then
-            OF.ClassPower.Ring(r.top, f.portrait, g.portraitSize * Art.GROW, not g.bare and not g.mirror)
+        -- Combo points as segments at the target's ring (ClassPower.lua).
+        if f.key == "target" and OF.ClassPower then
+            OF.ClassPower.Ring(r.top, f.portrait, g.portraitSize * Art.GROW, not g.bare, g.mirror)
         end
         r.on = true
     elseif r and r.on then
-        if f.key == "player" and OF.ClassPower then OF.ClassPower.Ring(r.top, f.portrait, 0, false) end
+        if f.key == "target" and OF.ClassPower then OF.ClassPower.Ring(r.top, f.portrait, 0, false) end
         r.top:Hide()
         for _, t in ipairs({ f.portrait, r.rim, r.lvRim }) do t:SetParent(f) end
         r.rim:SetShown(false)

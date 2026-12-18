@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Renders the combo point segments at the player's portrait ring (design "Rund") as 32-bit TGA,
+"""Renders the combo point segments at the target's portrait ring (design "Rund") as 32-bit TGA,
 white with alpha only: a dark backing arc, all five pieces at once (the unlit state) and each piece
 alone (lit). Three sizes (256, 128, 64): a picture drawn far smaller than it is looks jagged.
+Two sets: the arc on the upper left (portrait on the left of its bars) and, as "-r", mirrored to the
+upper right (portrait on the right, the usual target frame).
 
     python3 tools/gen-combo.py [output directory, default BoroUI/Media]
 
 Angles in degrees, clockwise from east as on screen. The arc runs from a little below west up to a
-little past north, so the level disc at the lower corner stays free. Radii as parts of the half
+little past north, so the level disc at the lower corner stays free and the star of a rare enemy
+(at 45 degrees on the ring itself) is only touched. Radii as parts of the half
 texture; BoroUI/Modules/OwnFrames/ClassPower.lua places the arc by RADIUS.
 """
 import pathlib
@@ -24,6 +27,11 @@ RADIUS, THICK, BACK = 0.80, 0.07, 0.13
 
 
 def write_tga(name, alpha, size):
+    write_one(name, alpha, size)
+    write_one(name.replace("uf-combo-", "uf-combo-r-"), np.fliplr(alpha), size)
+
+
+def write_one(name, alpha, size):
     rgba = np.zeros((size, size, 4), np.uint8)
     rgba[..., :3] = 255
     rgba[..., 3] = (np.clip(alpha, 0, 1) * 255).astype(np.uint8)
