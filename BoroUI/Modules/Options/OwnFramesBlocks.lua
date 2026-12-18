@@ -183,7 +183,8 @@ function B.General(s, f)
     local function os_(k) return cfgSet("ownframes", k) end
 
     s.section("Design", "Gilt für alle Fenster; der Raid hat ein Design je Stufe")
-    s.custom(UI.ChoiceTiles(f, s.inner, 4, B.DESIGNS, function() return OF.DesignName() end, OF.PickDesign, apply), 120)
+    local designs = UI.ChoiceTiles(f, s.inner, 4, B.DESIGNS, function() return OF.DesignName() end, OF.PickDesign, apply)
+    s.custom(designs, designs:GetHeight() + 8)
     s.note("Im Designer verschobene Texte gehören zu dem Design, in dem du sie verschoben hast; ein anderes Design zeigt seine eigenen Plätze.")
     s.action("Textplätze zurücksetzen", 200, "Setzt Name, Leben, Stufe und Ressource aller Fenster auf die Plätze des Designs", function()
         OF.ResetTextPlaces()

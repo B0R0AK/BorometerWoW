@@ -89,7 +89,8 @@ end
 -- Choice tiles in `cols` columns. choices = { { value, "Name", "Satz" }, ... }.
 function UI.ChoiceTiles(parent, width, cols, choices, get, set, onChange)
     local grid = CreateFrame("Frame", nil, parent)
-    local GAP, TH = 8, 52
+    -- High enough for a name and three lines of text.
+    local GAP, TH = 8, 64
     local tw = math.floor((width - (cols - 1) * GAP) / cols)
     local tiles = {}
     for i, c in ipairs(choices) do
@@ -129,7 +130,6 @@ function UI.ChoiceTiles(parent, width, cols, choices, get, set, onChange)
             local active = b.value == v
             b.active = active
             b.plate:SetFill(active and Theme.grad.surfOn or C.well)
-            b.plate:SetRing(active and C.gold or C.hair, active and 0.85 or nil)
             Theme:SetRole(b.name, "labelBold", active and C.lite or C.text)
         end
     end
