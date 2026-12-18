@@ -104,7 +104,7 @@ function P.Build()
     })
 
     s.area("look", "Aussehen")
-    s.section("Fläche", "Die Platte hinter dem Text; Blizzards Rahmen ist unsichtbar")
+    s.section("Hintergrund", "Die Platte hinter dem Text; Blizzards Rahmen ist unsichtbar")
     s.row("Deckkraft", UI.Stepper(f, cfgGet("alpha"), cfgSet("alpha"), 0.4, 1, 0.05, pct, apply))
     s.row("Größe der Tooltips", UI.Stepper(f, cfgGet("scale"), cfgSet("scale"), 0.6, 1.6, 0.05, pct, apply))
     s.row("Farbe am Rand", UI.Choice(f, { { "quiet", "Leise Kante" }, { "off", "Aus" } },
@@ -113,7 +113,7 @@ function P.Build()
         .. "Klassen- oder Reaktionsfarbe. Gibt das Spiel den Wert gerade nicht frei (im Kampf, in Instanzen), bleibt "
         .. "der Ring neutral. Die Größe gilt für den Tooltip, die Vergleichs-Tooltips und angeklickte Links.")
     s.section("Schrift", "Textschrift für alle Zeilen, die Kopfzeile etwas größer und halbfett")
-    s.check("BoroUI-Schrift in Tooltips (Ausschalten wirkt nach dem Neuladen)", cfgGet("font"), cfgSet("font"), apply)
+    s.check("BoroUI-Schrift in Tooltips (Ausschalten wirkt nach /reload)", cfgGet("font"), cfgSet("font"), apply)
     s.needs(cfgGet("font"))
     s.row("Schriftgröße", UI.Stepper(f, cfgGet("size"), cfgSet("size"), 10, 18, 1,
         function(v) return ("%d pt"):format(v) end, apply))

@@ -126,7 +126,7 @@ local function windowArea(s, f, kind, apply, master)
     s.check("Kurz vor Ablauf golden pulsieren", g("expiry"), st("expiry"), apply)
 
     sec("Fläche", "Eine dunkle Fläche hinter dem Fenster, Einblenden mit der Maus")
-    s.check("Fläche hinter dem Fenster", g("bg"), st("bg"), apply)
+    s.check("Hintergrund hinter dem Fenster", g("bg"), st("bg"), apply)
     s.needs(on("bg"))
     s.row("Deckkraft", UI.Stepper(f, g("bgAlpha"), st("bgAlpha"), 0.1, 1, 0.05, pct, apply))
     s.needs(master)
@@ -164,7 +164,7 @@ function P.Build()
     -- Allgemein: also styles Blizzard's icons, so free under the gate.
     s.area("general", "Allgemein", { free = true })
     s.section("Rahmen und Zeit", "Für alle Fenster; ohne eigene Fenster auch für Blizzards Symbole")
-    s.row("Rahmenfarbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
+    s.row("Rand", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
         cfgGet("auralook", "border"), cfgSet("auralook", "border"), applyAll))
     s.row("Farbe der Zeit", UI.Choice(f, { { "soft", "Hell" }, { "accent", "Akzent" }, { "white", "Weiß" } },
         cfgGet("auralook", "durationColor"), cfgSet("auralook", "durationColor"), applyAll))

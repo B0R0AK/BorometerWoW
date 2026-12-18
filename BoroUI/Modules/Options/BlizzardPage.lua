@@ -184,8 +184,7 @@ end
 -- Section "Platz" of the page "Damage Meter".
 function P.Meter(s, f)
     s.section("Platz (riskant)", "Aus ist die Vorgabe; Platz und Größe stellt Blizzards Edit Mode ein")
-    s.note("Von BoroUI platziert lief Blizzards Meter-Code mit BoroUIs Spur („tainted“): im Edit Mode und in den "
-        .. "Zeilen kamen Fehler wie „attempt to compare … (a secret number value)“, weil Blizzard im Kampf geheime "
-        .. "Werte vergleicht. Deshalb steht der Schalter seit dem 01.12.2026 aus. Einschalten nur zum Ausprobieren.")
+    s.note("Platziert BoroUI das Meter, stört das Blizzards eigenen Code: im Kampf kamen dann Fehlermeldungen im Meter "
+        .. "und im Edit Mode. Deshalb ist der Schalter aus. Einschalten nur zum Ausprobieren.")
     P.HolderRows(s, f, "meter", { hold = "Damage Meter von BoroUI platzieren (riskant)", move = "Meter verschieben" })
 end

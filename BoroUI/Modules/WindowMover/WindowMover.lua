@@ -103,7 +103,7 @@ end
 local started = false
 
 function M:OnDisable()
-    ns.Debug.Print("WindowMover: Deaktivieren wirkt nach /reload.")
+    ns.Debug.Print("WindowMover: Ausschalten wirkt nach /reload.")
 end
 
 function M:OnEnable()

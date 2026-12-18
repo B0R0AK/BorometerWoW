@@ -229,7 +229,7 @@ local function othersArea(s, f)
             s.refresh()
         end))
     end
-    s.note("Die Zuordnung gilt nur für diesen Charakter. Ein Profil wirkt erst nach dem Neuladen, darum fragt BoroUI nach dem Wechsel der Spezialisierung nach, statt mitten im Spiel umzubauen. Wechselst du das Profil von Hand, gilt es auch für die gerade aktive Spezialisierung. Welche Zauber auf den Leisten liegen, tauscht das Spiel selbst.")
+    s.note("Die Zuordnung gilt nur für diesen Charakter. Ein Profil wirkt erst nach /reload, darum fragt BoroUI nach dem Wechsel der Spezialisierung nach, statt mitten im Spiel umzubauen. Wechselst du das Profil von Hand, gilt es auch für die gerade aktive Spezialisierung. Welche Zauber auf den Leisten liegen, tauscht das Spiel selbst.")
 end
 
 -- Base profiles: a tile per role; the first click asks.

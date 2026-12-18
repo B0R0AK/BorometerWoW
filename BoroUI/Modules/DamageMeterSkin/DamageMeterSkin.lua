@@ -430,5 +430,5 @@ function M:OnEnable()
 end
 
 function M:OnDisable()
-    ns.Debug.Print("DamageMeterSkin: Deaktivieren wirkt nach /reload.")
+    ns.Debug.Print("DamageMeterSkin: Ausschalten wirkt nach /reload.")
 end

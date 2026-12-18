@@ -124,9 +124,9 @@ function Options.Build()
     s.row("Farbe", UI.Choice(f, { { "text", "Hell" }, { "class", "Klasse" }, { "accent", "Akzent" } },
         getter("nameColor"), setter("nameColor"), onChange))
 
-    s.section("Platte, Rand und Stufe", "Die Platte hinter den Balken (mit dem BoroUI-Rahmen)")
+    s.section("Hintergrund, Rand und Stufe", "Die Platte hinter den Balken (mit dem BoroUI-Rahmen)")
     s.row("Deckkraft", UI.Stepper(f, getter("plateAlpha"), setter("plateAlpha"), 0.2, 1, 0.05, pct, onChange))
-    s.row("Rahmenfarbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
+    s.row("Rand", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
         getter("borderColor"), setter("borderColor"), onChange))
     s.check("Stufe als Abzeichen", getter("badge"), setter("badge"), onChange)
     s.note("Textur, Farben, Schriften und Rahmen gelten mit dem BoroUI-Rahmen.")

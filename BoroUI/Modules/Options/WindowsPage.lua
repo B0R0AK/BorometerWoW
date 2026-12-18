@@ -25,7 +25,7 @@ local function lookArea(s, f)
 
     s.section("Alle Blizzard-Fenster", "Fläche, Rand und Titel jedes Fensters mit BoroUI-Skin")
     s.row("Deckkraft", UI.Stepper(f, cfgGet("skinLook", "alpha"), cfgSet("skinLook", "alpha"), 0.3, 1, 0.05, pct, applyLook))
-    s.row("Rahmenfarbe", UI.Choice(f, BORDER, cfgGet("skinLook", "border"), cfgSet("skinLook", "border"), applyLook))
+    s.row("Rand", UI.Choice(f, BORDER, cfgGet("skinLook", "border"), cfgSet("skinLook", "border"), applyLook))
     s.row("Titelgröße", UI.Stepper(f, cfgGet("skinLook", "titleSize"), cfgSet("skinLook", "titleSize"), 12, 24, 0.5, pt,
         applyLook))
     s.row("Kontrast", UI.Choice(f, { { "normal", "Normal" }, { "high", "Hoch" } },
@@ -66,7 +66,7 @@ local function lookArea(s, f)
     end, function() return current() or "-" end, function(v) if v ~= "-" then P.window = v end end,
         function() s.refresh() end))
     s.row("Deckkraft", UI.Stepper(f, get("alpha"), set("alpha"), 0.3, 1, 0.05, pct, applyLook))
-    s.row("Rahmenfarbe", UI.Choice(f, BORDER, get("border"), set("border"), applyLook))
+    s.row("Rand", UI.Choice(f, BORDER, get("border"), set("border"), applyLook))
     s.row("Titelgröße", UI.Stepper(f, get("titleSize"), set("titleSize"), 12, 24, 0.5, pt, applyLook))
     s.action("Eigene Werte löschen", 170, "Das Fenster folgt wieder „Alle Blizzard-Fenster“", function()
         local n = current()
@@ -87,16 +87,16 @@ local function lookArea(s, f)
     s.watch(state)
 
     s.section("Gegenstände", "Taschen, Bank, Händler, Post, Beute")
-    s.check("Qualität als Strich unter dem Symbol (statt farbigem Rahmen; wirkt nach dem Neuladen)",
+    s.check("Qualität als Strich unter dem Symbol (statt farbigem Rahmen; wirkt nach /reload)",
         cfgGet("skinLook", "qualityStroke"), cfgSet("skinLook", "qualityStroke"))
 
     s.section("Quest- und Gesprächsfenster", "Questtext, Gespräche mit NPCs, Bücher und Briefe")
     s.check("Dunkel mit heller Schrift (statt Pergament)", cfgGet("skinLook", "questDark"), cfgSet("skinLook", "questDark"),
         function() Skin.ApplyQuestDark() end)
-    s.check("BoroUI-Schrift in Questtexten (Ausschalten wirkt nach dem Neuladen)", cfgGet("skinLook", "questFont"),
+    s.check("BoroUI-Schrift in Questtexten (Ausschalten wirkt nach /reload)", cfgGet("skinLook", "questFont"),
         cfgSet("skinLook", "questFont"), function() Skin.ApplyQuestFonts() end)
     s.note("Nutzt Blizzards Barrierefreiheits-Einstellung „Questtext-Kontrast“; ausgeschaltet kehrt dein alter Wert zurück. "
-        .. "Fenster, die schon offen waren, zeigen den Hintergrund nach dem Neuladen richtig.")
+        .. "Fenster, die schon offen waren, zeigen den Hintergrund nach /reload richtig.")
 end
 
 -- The skins of one group in two columns; rows that do not match the filter hide.

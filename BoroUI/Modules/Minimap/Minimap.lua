@@ -939,5 +939,5 @@ function M:Report()
 end
 
 function M:OnDisable()
-    ns.Debug.Print("Minimap: Deaktivieren wirkt nach /reload.")
+    ns.Debug.Print("Minimap: Ausschalten wirkt nach /reload.")
 end

@@ -11,7 +11,7 @@ local AS = {}
 ns.ActionButtonSkin = AS
 AS.RING = "Interface\\AddOns\\BoroUI\\Media\\slotring.tga"
 AS.FRAMES = { { "metal", "Metallkante" }, { "hair", "Feine Linie" }, { "none", "Ohne" } }
-AS.EMPTY = { { "well", "Mulde" }, { "hidden", "Ausblenden" } }
+AS.EMPTY = { { "well", "Dunkles Feld" }, { "hidden", "Ausblenden" } }
 -- Edge width in interface pixels, per frame style.
 local EDGE = { metal = 2, hair = 1, none = 0 }
 local CROP = 0.08

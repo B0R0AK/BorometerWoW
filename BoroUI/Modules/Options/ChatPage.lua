@@ -55,18 +55,18 @@ function P.Build()
 
     -- Aussehen.
     s.area("look", "Aussehen")
-    s.section("Fläche", "Was hinter den Nachrichten liegt")
+    s.section("Hintergrund", "Was hinter den Nachrichten liegt")
     s.row("Hintergrund", UI.Choice(f, { { "card", "BoroUI-Karte" }, { "head", "Nur Kopf" }, { "fade", "Verlauf" },
         { "none", "Ohne" } }, cfgGet("surface"), cfgSet("surface"), chat))
     s.note("„Verlauf“: dunkel unter den unteren Zeilen, nach oben auslaufend, ohne Kasten. „Nur Kopf“: nur die "
         .. "Reiterzeile hat eine Platte. „Ohne“: der Text steht frei über der Welt, die Kontur hält ihn lesbar.")
     s.row("Deckkraft", UI.Stepper(f, cfgGet("alpha"), cfgSet("alpha"), 0, 1, 0.05, pct, chat))
-    s.row("Fläche zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Maus darüber" } },
+    s.row("Hintergrund zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Maus darüber" } },
         cfgGet("surfaceShow"), cfgSet("surfaceShow"), chat))
     s.check("Kopfband mit den Reitern", cfgGet("head"), cfgSet("head"), chat)
     s.note("Das Kopfband gilt für die BoroUI-Karte: die Reiterzeile als dunkleres Band oben in der Karte.")
     s.section("Schrift", "Schriftart, Kontur und Größe der Nachrichten")
-    s.check("BoroUI-Schrift (Ausschalten wirkt nach dem Neuladen)", cfgGet("font"), cfgSet("font"), chat)
+    s.check("BoroUI-Schrift (Ausschalten wirkt nach /reload)", cfgGet("font"), cfgSet("font"), chat)
     s.needs(function() return ns.Config:Get("chatskin").font ~= false end)
     local function textGet(field)
         local v = ns.Config:Get("chatskin")[field == "font" and "face" or "edge"]

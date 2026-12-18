@@ -209,7 +209,7 @@ function P.Sections(s, f)
     end
     s.custom(top, 36)
     s.note("Aus heißt: BoroUI lässt diesen Teil in Ruhe; es gilt Blizzards Standard oder ein anderes Addon. "
-        .. "Ein- und Ausschalten wirkt nach dem Neuladen.")
+        .. "Ein- und Ausschalten wirkt nach /reload.")
     P.filterBox, P.reload, P.state = filter, reload, state  -- tests
 
     local lists = {}

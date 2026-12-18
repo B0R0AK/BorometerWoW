@@ -3,7 +3,7 @@ local L = ns.L
 
 -- Settings page "Übersicht": the plan of the player's own screen fills the page. A click on a
 -- part opens a small card at the part (settings, designer, move), a double click opens its
--- settings. Above the plan: the profile and what waits. Under it: three buttons and the filter.
+-- settings. Above the plan: the profile and what waits. Under it: three buttons, then the filter.
 local P = {}
 ns.OverviewPage = P
 local Theme = ns.Theme
@@ -190,7 +190,7 @@ end
 -- One element on the plan; its name stands inside when it fits.
 local function newPiece(plan, mark, pick)
     local b = CreateFrame("Button", nil, plan)
-    Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = false })
+    Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift3, ring = C.ctlEdge, keepRing = true })
     b.pick = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = C.gold, keepRing = true, base = 1 })
     b.pick:SetShown(false)
     b.text = Theme:Text(b, Theme.fs.micro, C.inkSoft, "labelBold")
@@ -268,9 +268,9 @@ function P.Build()
     local plan = CreateFrame("Frame", nil, f)
     Theme:Plate(plan, { radius = R.nest, fill = C.wellDeep, ring = false })
     for _, across in ipairs({ true, false }) do
-        local t = plan:CreateTexture(nil, "ARTWORK")
+        local t = plan:CreateTexture(nil, "BACKGROUND", nil, 1)
         t:SetTexture(Theme.bar)
-        t:SetVertexColor(C.hair[1], C.hair[2], C.hair[3], 0.5)
+        t:SetVertexColor(C.hair[1], C.hair[2], C.hair[3], 0.16)
         Theme:PixelLine(t, across)
         if across then
             t:SetPoint("LEFT", 6, 0)
@@ -306,9 +306,6 @@ function P.Build()
     local chips = UI.Chips(f, 420, items, function() return P.filter end, function(v) P.filter = v refresh() end)
     local hint = Theme:Text(f, nil, C.dimmer, "hint")
     hint:SetText(L("Ein Klick wählt ein Teil, ein zweiter schließt die Karte, ein Doppelklick öffnet seine Einstellungen."))
-    hint:SetWidth(width - 270)
-    hint:SetJustifyH("LEFT")
-    if hint.SetWordWrap then hint:SetWordWrap(false) end
     local away = UI.Check(f, 250, "Auch zeigen, was gerade fehlt", function() return P.away end,
         function(v) P.away = v end, refresh)
 
@@ -543,14 +540,16 @@ function P.Build()
             b:ClearAllPoints()
             b:SetPoint("TOPLEFT", b.x, -y)
         end
-        chips:ClearAllPoints()
-        chips:SetPoint("TOPRIGHT", 0, -y - 2)
-        y = y + TILE_H + 10
-        hint:ClearAllPoints()
-        hint:SetPoint("TOPLEFT", 0, -y - 5)
         away:ClearAllPoints()
-        away:SetPoint("TOPRIGHT", 0, -y)
-        y = y + 30
+        away:SetPoint("TOPRIGHT", 0, -y - 2)
+        -- The filter has a line of its own: its chips are as wide as their words.
+        y = y + TILE_H + 10
+        chips:ClearAllPoints()
+        chips:SetPoint("TOPLEFT", 0, -y)
+        y = y + 34
+        hint:ClearAllPoints()
+        hint:SetPoint("TOPLEFT", 0, -y)
+        y = y + 24
 
         for i = 2, #notices do
             local n = notices[i]

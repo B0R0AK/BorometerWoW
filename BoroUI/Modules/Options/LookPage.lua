@@ -52,7 +52,7 @@ function P.Build()
     expl:SetWidth(sideW)
     expl:SetJustifyH("LEFT")
     expl:SetWordWrap(true)
-    expl:SetText(L("So sieht BoroUI mit diesen Werten aus. Die ganze Oberfläche folgt nach dem Neuladen."))
+    expl:SetText(L("So sieht BoroUI mit diesen Werten aus. Die ganze Oberfläche folgt nach /reload."))
     local state = Theme:Text(head, nil, C.inkSoft, "label")
     state:SetPoint("TOPLEFT", head, "TOPLEFT", SIDE_X, -58)
     state:SetWidth(sideW)
@@ -79,7 +79,7 @@ function P.Build()
         state:SetText(L(waiting and "Änderungen warten auf /reload." or "Alles wirkt schon."))
     end
     s.custom(head, HEAD_H + 6)
-    s.search("Vorschau", head, "So sieht BoroUI mit diesen Werten aus. Die ganze Oberfläche folgt nach dem Neuladen.")
+    s.search("Vorschau", head, "So sieht BoroUI mit diesen Werten aus. Die ganze Oberfläche folgt nach /reload.")
     s.search("Auf Vorgabe zurücksetzen", reset)
     P.preview, P.reload, P.reset, P.state = pv, reload, reset, state  -- tests
 

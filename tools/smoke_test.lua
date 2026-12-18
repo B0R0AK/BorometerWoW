@@ -4254,7 +4254,7 @@ test("Minimap: page on the sheet, head with switch and tiles, areas by part of t
     St:GoTo(hit)
     assert(f.area == "zoom", "search opened zoom and visibility")
     -- The card's surface and rim with the shape, the state edge and the outline with the header.
-    for text, area in pairs({ Surface = "shape", Border = "shape", ["State edge"] = "head",
+    for text, area in pairs({ Background = "shape", Border = "shape", ["Coloured line on the head"] = "head",
         ["Outline of the texts"] = "head" }) do
         hit = hitOn("minimap", text)
         assert(hit, "found: " .. text)
@@ -4428,7 +4428,7 @@ test("Fenster und Skins: head with the skins' switch and a tile, look of all win
     P.window = "WindowsPageTest"
     local o = ns.Config:Get("skinLook")
     local rows = cardRows(f, "One window on its own")
-    assert(rows.Opacity and rows["Border colour"] and rows["Title size"], "rows of the one window")
+    assert(rows.Opacity and rows["Border"] and rows["Title size"], "rows of the one window")
     press(rows.Opacity, "–")
     assert(o.per.WindowsPageTest and math.abs(o.per.WindowsPageTest.alpha - (o.alpha - 0.05)) < 1e-6, "own opacity, the others unchanged")
     local clear
@@ -4579,7 +4579,7 @@ end)
 
 test("Blizzard-Einheitenfenster: head names the own frames, a card per frame with its place, look with the shared pickers", function()
     local St, P = ns.Settings, ns.UnitFrameOptions
-    local f = pageCheck("unitframes", P, "look", { "Bars", "Health text", "Names", "Plate, edge and level" })
+    local f = pageCheck("unitframes", P, "look", { "Bars", "Health text", "Names", "Background, border and level" })
     insideCards(f, "unitframes")
     -- Own unit frames on (the default): the head says the page waits and leads to them.
     assert(f.ownOn == P.OwnOn(), "built with the own frames' state")
@@ -7561,7 +7561,7 @@ test("quest tracker: background 'Nur Kopf' gives only the head band a plate", fu
     assert(ui.card:IsShown() and not ui.headOnly:IsShown(), "glass: the whole surface")
     o.background, o.bgAlpha = "card", 0.85
     QT.Sections = sections
-    local page = pageCheck("questtracker", ns.QuestTrackerPage, "look", { "Surface" })
+    local page = pageCheck("questtracker", ns.QuestTrackerPage, "look", { "Background" })
     assert(hitOn("questtracker", ns.L("Hintergrund")), "the choice is on the page")
     BorometerSettings:Hide()
     QT:Apply()

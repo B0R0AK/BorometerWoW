@@ -141,8 +141,8 @@ local function build()
     s.note("Die Zonenkarte öffnet Blizzard mit der Taste „Zonenkarte“ (Tastaturbelegung, Oberfläche); BoroUI hängt sie dann an und setzt sie beim Abschalten an ihren alten Platz zurück. Im Kampf wartet die Änderung bis nach dem Kampf.")
     s.note("Frei verschieben: Rechtsklick auf den Reiter über der Zonenkarte, „Zonenkarte sperren“ abwählen, dann am Reiter ziehen. BoroUI ändert Blizzards Sperre nicht selbst.")
     -- Surface and rim.
-    s.section("Fläche und Rand", "Karte und Kopfleiste als eine Fläche, wie Quest-Tracker und Chat")
-    s.row("Fläche", UI.Choice(f, { { "card", "Karte" }, { "head", "Nur Kopf" }, { "glass", "Glas" },
+    s.section("Hintergrund und Rand", "Karte und Kopfleiste als eine Fläche, wie Quest-Tracker und Chat")
+    s.row("Hintergrund", UI.Choice(f, { { "card", "Ganz" }, { "head", "Nur Kopf" }, { "glass", "Glas" },
         { "none", "Ohne" } }, getter("surface"), setter("surface"), apply))
     s.row("Deckkraft", UI.Stepper(f, getter("cardAlpha"), setter("cardAlpha"), 0.2, 1, 0.05, pct, apply))
     s.row("Rand", UI.Stepper(f, getter("rim"), setter("rim"), 0, 12, 1, px, apply))
@@ -160,21 +160,22 @@ local function build()
         { "over", "Auf der Karte" }, { "ring", "Am Ring (runde Karte)" } },
         getter("headPos"), setter("headPos"), apply))
     s.note("Runde Karte: „Auf der Karte“ wirkt wie „Am Ring“, weil ein Band am oberen Rand nicht in den Kreis passt.")
-    s.row("Feld am Ring", UI.Choice(f, { { "plate", "Plakette" }, { "free", "Frei" } },
+    s.note("Das Textfeld trägt Zonenname, Uhr und Infofelder an der runden Karte.")
+    s.row("Textfeld am Ring", UI.Choice(f, { { "plate", "Plakette" }, { "free", "Frei" } },
         function() return cfg().ringField or "plate" end, setter("ringField"), apply))
-    s.row("Feld: Platz", UI.Choice(f, { { "bottom", "Unten" }, { "top", "Oben" } },
+    s.row("Textfeld: Platz", UI.Choice(f, { { "bottom", "Unten" }, { "top", "Oben" } },
         function() return cfg().ringFieldPos or "bottom" end, setter("ringFieldPos"), apply))
-    s.row("Feld: Breite", UI.Stepper(f, function() return cfg().ringFieldWidth or 0.68 end, setter("ringFieldWidth"),
+    s.row("Textfeld: Breite", UI.Stepper(f, function() return cfg().ringFieldWidth or 0.68 end, setter("ringFieldWidth"),
         0.5, 0.9, 0.02, pct, apply))
-    s.check("Feld: zweite Zeile für Uhr und Infofelder", function() return cfg().ringRow2 ~= false end, setter("ringRow2"), apply)
-    s.row("Lichtkante am Ring", UI.Choice(f, { { "gold", "Gold" }, { "class", "Klasse" }, { "fine", "Fein" }, { "off", "Aus" } },
+    s.check("Textfeld: zweite Zeile für Uhr und Infofelder", function() return cfg().ringRow2 ~= false end, setter("ringRow2"), apply)
+    s.row("Farbige Linie am Ring", UI.Choice(f, { { "gold", "Gold" }, { "class", "Klasse" }, { "fine", "Fein" }, { "off", "Aus" } },
         function() return cfg().ringLine or "gold" end, setter("ringLine"), apply))
     s.check("Striche am Ring (West und Ost)", function() return cfg().ringTicks ~= false end, setter("ringTicks"), apply)
     s.check("Gespiegelt (Zone rechts, Uhr und Kalender links)", getter("headMirror"), setter("headMirror"), apply)
     s.row("Höhe", UI.Stepper(f, getter("headHeight"), setter("headHeight"), 18, 40, 1, px, apply))
-    s.row("Band", UI.Choice(f, { { "band", "Dunkles Band" }, { "dark", "Dunkel" }, { "flat", "Ohne" } },
+    s.row("Hintergrund des Kopfs", UI.Choice(f, { { "band", "Dunkles Band" }, { "dark", "Dunkel" }, { "flat", "Ohne" } },
         getter("headStyle"), setter("headStyle"), apply))
-    s.row("Zustandskante", UI.Choice(f, { { "zone", "Gebietsart" }, { "class", "Klasse" }, { "gold", "Gold" },
+    s.row("Farbige Linie am Kopf", UI.Choice(f, { { "zone", "Gebietsart" }, { "class", "Klasse" }, { "gold", "Gold" },
         { "none", "Aus" } }, getter("accentLine"), setter("accentLine"), apply))
     s.row("Kontur der Texte", UI.Dropdown(f, 220, function() return ns.Look:OutlineChoices(true) end,
         getter("textEdge"), setter("textEdge"), apply))

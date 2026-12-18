@@ -258,7 +258,7 @@ local function build()
     s.section("Kopf", "Die Leiste mit Art, Sitzung und Knöpfen über den Zeilen")
     s.row("Gilt für", UI.Choice(f, WINDOWS, function() return target end, function(v) target = v end,
         function() Options:Refresh() end))
-    s.row("Zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Bei Maus darüber" } },
+    s.row("Zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Maus darüber" } },
         getter("headMode"), setter("headMode"), vis))
     s.row("Hintergrund", UI.Choice(f, { { "theme", "Farbthema" }, { "dark", "Dunkel" }, { "clear", "Durchsichtig" } },
         winGet("header"), winSet("header"), onChange))
@@ -312,7 +312,7 @@ local function build()
         return function() local v = cfg()[key] if v == nil then return meterKey and cfg()[meterKey] or "meter" end return v end,
             function(v) cfg()[key] = (v ~= "meter") and v or nil end
     end
-    s.row("Fläche", UI.Choice(f, { { "card", "Metall" }, { "comb", "Warm" }, { "pitch", "Schwarz" } },
+    s.row("Hintergrund", UI.Choice(f, { { "card", "Metall" }, { "comb", "Warm" }, { "pitch", "Schwarz" } },
         getter("bdBg"), setter("bdBg"), onChange))
     s.row("Deckkraft", UI.Stepper(f, getter("breakdownAlpha"), setter("breakdownAlpha"), 0.3, 1, 0.05, pct, onChange))
     s.row("Rand", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },

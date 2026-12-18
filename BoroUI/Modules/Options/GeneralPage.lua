@@ -23,7 +23,7 @@ function P.Sections(s, f)
     local UI = ns.UI
 
     -- Language: after /reload.
-    s.section("Sprache", "Wirkt nach dem Neuladen")
+    s.section("Sprache", "Wirkt nach /reload")
     local startLang = ns.Config:Get("general").language
     local reloadLang
     local lang = s.row("Texte von BoroUI", UI.Choice(f, { { "auto", "Wie das Spiel" }, { "de", "Deutsch" },

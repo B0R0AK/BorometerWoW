@@ -57,9 +57,9 @@ local function build()
     end, getter("texture"), setter("texture"), apply))
     s.row("Teilstriche", UI.Choice(f, { { 0, "Keine" }, { 10, "10" }, { 20, "20" } }, getter("ticks"), setter("ticks"), apply))
     s.check("Glühen am Ende der Füllung", getter("glow"), setter("glow"), apply)
-    s.sub("Fläche und Rahmen")
+    s.sub("Hintergrund und Rahmen")
     s.row("Deckkraft", UI.Stepper(f, getter("plateAlpha"), setter("plateAlpha"), 0.2, 1, 0.05, pct, apply))
-    s.row("Rahmenfarbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
+    s.row("Rand", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
         getter("borderColor"), setter("borderColor"), apply))
     -- What lies behind the fill: rested XP, quest XP ready to turn in, every quest.
     s.section("Abschnitte hinter der Füllung", "Was noch kommt, in eigenen, ruhigen Tönen")
@@ -77,7 +77,7 @@ local function build()
     -- Text: when and where, the parts, the type, the colours.
     s.area("text", "Text")
     s.section("Anzeige", "Wann und wo der Text steht")
-    s.row("Zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Bei Maus darüber" }, { "off", "Aus" } },
+    s.row("Zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Maus darüber" }, { "off", "Aus" } },
         getter("text"), setter("text"), apply))
     s.needs(function() return cfg().text ~= "off" end)
     s.row("Platz", UI.Dropdown(f, 220, { { "inside", "Im Balken" }, { "outside", "Daneben (zur Bildschirmmitte)" },

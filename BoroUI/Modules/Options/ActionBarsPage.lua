@@ -97,7 +97,7 @@ local function barRows(s, f, i)
     s.row("Zusammen mit", UI.Dropdown(f, 160, partners, function() return AB.BarConfig(i()).with or 0 end, function(v)
         AB.BarConfig(i()).with = (v ~= 0 and v ~= i()) and v or nil
     end, visible))
-    s.check("Platte hinter der Leiste", g("plate"), st("plate"), visible)
+    s.check("Hintergrund hinter der Leiste", g("plate"), st("plate"), visible)
     s.check("Zeigen, solange ein Zauber am Zeiger hängt", function() return AB.BarConfig(i()).gridShow ~= false end,
         st("gridShow"), visible)
     s.note("„Zusammen mit“ gilt bei „Maus darüber“: Die Maus über einer der beiden Leisten zeigt beide. Ausgeblendete Knöpfe bleiben klickbar.")
@@ -117,7 +117,7 @@ local function barLook(s, f, i)
     s.check("Tastenbelegung", isOn("hotkey"), st("hotkey"), text)
     s.check("Makroname", isOn("macro"), st("macro"), text)
     s.check("Anzahl", isOn("counts"), st("counts"), text)
-    s.row("Leere Plätze", UI.Choice(f, { { "all", "Wie alle" }, { "well", "Mulde" }, { "hidden", "Ausblenden" } },
+    s.row("Leere Plätze", UI.Choice(f, { { "all", "Wie alle" }, { "well", "Dunkles Feld" }, { "hidden", "Ausblenden" } },
         function() return AB.BarConfig(i()).empty or "all" end,
         function(v) AB.BarConfig(i()).empty = v ~= "all" and v or nil end,
         function()

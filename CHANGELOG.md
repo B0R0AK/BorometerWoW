@@ -1234,3 +1234,23 @@ Noch nicht im Spiel geprüft.
 - Entfallen: die Charakterkarte (Porträt, Name, Gegenstandsstufe), die Kachel „Neu laden“ und der leere Abschnitt „Hinweise“.
 
 Noch nicht im Spiel geprüft.
+
+## Einstellungen: einheitliche Wörter
+
+- Neuladen heißt überall „/reload“ („wirkt nach /reload“ statt „nach dem Neuladen“); Chatmeldungen sagen „Ausschalten“ statt „Deaktivieren“.
+- „Maus darüber“ heißt als Auswahl überall gleich (vorher auch „Bei Maus darüber“).
+- Was hinter einem Teil liegt, heißt „Hintergrund“ (vorher auch Fläche, Platte, Band): Minimap, Chat, Tooltips, Quest-Tracker, Buffs, Aktionsleisten, Einheitenfenster, Damage Meter, Erfahrungsbalken.
+- „Rahmenfarbe: Fein / Akzent / Ohne“ heißt „Rand“.
+- Minimap: „Zustandskante“ heißt „Farbige Linie am Kopf“, „Lichtkante am Ring“ heißt „Farbige Linie am Ring“, „Feld am Ring“ heißt „Textfeld am Ring“ mit einem Satz, was es trägt. Die Auswahl „Karte“ beim Hintergrund heißt „Ganz“.
+- Aktionsleisten: leere Plätze als „Dunkles Feld“ statt „Mulde“.
+- Damage Meter: die Notiz zum riskanten Platz ohne Fachwörter, Fehlertext und Datum.
+- Englisch: „Teile“ ist übersetzt, „Gilt bis Spielerzahl“ lautet „Up to this many players“.
+- Gespeicherte Werte ändern sich nicht.
+
+## Übersicht: Korrekturen nach dem ersten Bild
+
+- Der Filter nach Gruppe steht in einer eigenen Zeile und liegt nicht mehr auf den Knöpfen.
+- Die Teile im Plan sind heller und haben wieder einen feinen Rand; das Achsenkreuz ist deutlich schwächer und läuft nicht mehr durch die Namen.
+- Der Hinweissatz steht in einer eigenen Zeile und wird nicht mehr abgeschnitten.
+
+Noch nicht im Spiel geprüft.
