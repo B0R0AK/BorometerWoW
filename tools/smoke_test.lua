@@ -27458,6 +27458,10 @@ test("designer windows follow the settings' look: title in capitals, no line, li
     D.Open("player")
     local card = D._list.card
     assert(card and card.ring == nil, "the element list is a card without an edge")
+    local win = D._list.parent
+    assert(win.h == -D._list.points[1][5] + D._list.h + 20, "the window ends one margin below the list: " .. tostring(win.h))
+    local ip = D._inspector.points[1]
+    assert((type(ip[2]) == "number" and ip[2] or ip[4]) + D._inspector.w == win.w - 20, "the fields end one margin before the right edge")
 end)
 
 print(("OK %d tests"):format(passed))

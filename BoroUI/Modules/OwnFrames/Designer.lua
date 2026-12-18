@@ -1640,6 +1640,8 @@ function D.BuildTools(UI, X0, topY, barY, listTop)
     local list = CreateFrame("Frame", nil, win)
     list:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, listTop)
     list:SetSize(LIST_W, CANVAS_H + 8 + 44 + 280)
+    -- The window ends one margin below the list and the fields: no empty strip at the bottom.
+    win:SetHeight(-listTop + list:GetHeight() + PAD)
     list.card = Theme:Plate(list, { radius = Theme.radius.nest, fill = C.pitch, alpha = 0.42, ring = false })
     D._list = list  -- DesignerCast.lua adds the cast bar's row
     local head = UI.FieldHead(list, "Elemente")
