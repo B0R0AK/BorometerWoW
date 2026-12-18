@@ -109,10 +109,14 @@ local function openMapShows()
 end
 P.OpenMapShows = openMapShows
 
+-- The addon UnrealWorld shows its own coordinates and keeps a button in the middle of the lower edge.
+local function unrealWorld() return rawget(_G, "UnrealWorldAPI") ~= nil end
+P.UnrealWorld = unrealWorld
+
 -- Schedules the tick only while the map is open and the line is wanted.
 local function update()
     local map, canvas = M.ShownMap()
-    local on = map ~= nil and cfg().coords and not openMapShows()
+    local on = map ~= nil and cfg().coords and not openMapShows() and not unrealWorld()
     local o = map and M.Layer(canvas)
     if not on then
         stop()

@@ -246,7 +246,10 @@ function N.Refresh()
     local add = adder(o)
     local bar = M.Coords.Bar(canvas)
     add:ClearAllPoints()
-    if bar and bar:IsShown() then
+    if M.Coords.UnrealWorld() then
+        -- UnrealWorld fills the lower edge; the upper middle is free.
+        add:SetPoint("TOP", o.clip, "TOP", 0, -6)
+    elseif bar and bar:IsShown() then
         add:SetPoint("LEFT", bar, "RIGHT", 6, 0)
     elseif M.Coords.OpenMapShows() then
         -- OpenMap's coordinates fill the middle and right of the lower edge.

@@ -17648,6 +17648,25 @@ test("cooldown settings skin: new pool items, folding and the tab follow Blizzar
 end)
 
 
+test("map coordinates: off beside UnrealWorld, the note button moves to the upper edge", function()
+    withWorldMap(function(fx)
+        local MX = ns:GetModule("MapExtras")
+        UnrealWorldAPI = {}
+        local ok, err = pcall(function()
+            MX.Refresh()
+            local bar = MX.Coords.Bar(fx.canvas)
+            assert(not (bar and bar.shown) and not MX.Coords.Running(), "BoroUI's line stays off")
+            local add = ns.MapNotes.Adder(fx.canvas)
+            assert(add and add.shown and add.points[1][1] == "TOP", "the note button leaves the lower edge")
+        end)
+        UnrealWorldAPI = nil
+        MX.Refresh()
+        if not ok then error(err, 0) end
+        local bar = MX.Coords.Bar(fx.canvas)
+        assert(bar and bar.shown, "back without UnrealWorld")
+    end)
+end)
+
 test("map coordinates: off while OpenMap shows its own in the same place", function()
     withWorldMap(function(fx)
         local MX = ns:GetModule("MapExtras")
