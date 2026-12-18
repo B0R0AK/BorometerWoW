@@ -1092,6 +1092,9 @@ local function build()
         sizeLabel:SetShown(has)
         size:SetShown(has)
         reset:SetShown(has)
+        -- Nothing picked: the frame's own fields stand in the button's row, it moves below them.
+        D._resetAll:ClearAllPoints()
+        D._resetAll:SetPoint("TOPLEFT", has and 190 or 0, has and -64 or -172)
         title:SetText(has and L(LABELS[picked] or picked) or L("Element"))
         if has then
             show:Refresh()
@@ -1189,7 +1192,7 @@ local function build()
         for _, part in ipairs(textParts) do part:SetShown(isText) end
         if isText then fontPick:Refresh() outlinePick:Refresh() end
         note:ClearAllPoints()
-        note:SetPoint("TOPLEFT", 0, (not has and -176) or (isAura and -244) or (isBuff and -200) or (isText and (ty - 38))
+        note:SetPoint("TOPLEFT", 0, (not has and -208) or (isAura and -244) or (isBuff and -200) or (isText and (ty - 38))
             or (anyStyle and -134 or -98))
     end
 

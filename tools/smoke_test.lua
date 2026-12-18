@@ -27458,6 +27458,12 @@ test("designer windows follow the settings' look: title in capitals, no line, li
     D.Open("player")
     local card = D._list.card
     assert(card and card.ring == nil, "the element list is a card without an edge")
+    -- Nothing picked: the reset button stands below the frame's fields, not on them.
+    D.Pick(nil)
+    assert(D._resetAll.points[1][2] == 0 and D._resetAll.points[1][3] == -172, "reset below the frame's fields")
+    D.Pick("name")
+    assert(D._resetAll.points[1][2] == 190 and D._resetAll.points[1][3] == -64, "an element picked: beside its own reset")
+    D.Pick(nil)
     local win = D._list.parent
     assert(win.h == -D._list.points[1][5] + D._list.h + 20, "the window ends one margin below the list: " .. tostring(win.h))
     local ip = D._inspector.points[1]
