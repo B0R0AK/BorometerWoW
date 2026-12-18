@@ -16,6 +16,10 @@ Options.ICON_SCALE = { "Größe der Kartensymbole", 0.5, 2, 0.05 }
 Options.MAP_SIZE = { "Breite", 120, 480, 10 }  -- short, like the other cards of the page
 Options.MAP_HEIGHT = { "Höhe", 120, 480, 10 }
 Options.MAP_SCALE = { "Skalierung", 0.5, 2, 0.05 }
+-- The elements that take an offset (Minimap.lua, M.OFFSET_KEYS).
+Options.OFFSET_NAMES = { { "zone", "Zonenname" }, { "clock", "Uhr" }, { "coords", "Koordinaten" },
+    { "north", "Nordmarke" }, { "tracking", "Knopf: Verfolgung" }, { "calendar", "Knopf: Kalender" },
+    { "compartment", "Knopf: Addons" }, { "zoom", "Zoom" }, { "mail", "Post" } }
 
 local function cfg() return ns.Config:Get("minimap") end
 local function apply()
@@ -162,6 +166,34 @@ local function build()
     s.row("Linie", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
         getter("borderColor"), setter("borderColor"), apply))
     s.note("Ab 3\194\160px Rand runden sich die Ecken wie beim Quest-Tracker, darunter werden sie eckig. Bei der runden Karte ist der Rand die Breite des Rings.")
+
+    -- The player's own offset per element.
+    s.section("Versatz", "Einzelne Elemente der Karte um ein paar Pixel verschieben")
+    local picked = "zone"
+    local function offsetOf(axis)
+        return function()
+            local t = cfg().offsets and cfg().offsets[picked]
+            return t and t[axis] or 0
+        end
+    end
+    local function setOffset(axis)
+        return function(v)
+            local o = cfg()
+            o.offsets = o.offsets or {}
+            o.offsets[picked] = o.offsets[picked] or { x = 0, y = 0 }
+            o.offsets[picked][axis] = v
+        end
+    end
+    s.row("Element", UI.Dropdown(f, 220, Options.OFFSET_NAMES, function() return picked end,
+        function(v) picked = v end, function() Options:Refresh() end))
+    s.row("Nach rechts", UI.Stepper(f, offsetOf("x"), setOffset("x"), -200, 200, 1, px, apply))
+    s.row("Nach oben", UI.Stepper(f, offsetOf("y"), setOffset("y"), -200, 200, 1, px, apply))
+    s.action("Versatz zurücksetzen", 190, "Setzt den Versatz des gewählten Elements auf 0", function()
+        if cfg().offsets then cfg().offsets[picked] = nil end
+        apply()
+        Options:Refresh()
+    end)
+    s.note("Negative Werte verschieben nach links und nach unten. Knöpfe am Ring der runden Karte folgen dem Versatz nicht.")
 
     -- Kopfleiste.
     s.area("head", "Kopfleiste")

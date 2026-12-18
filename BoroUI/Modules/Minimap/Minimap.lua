@@ -217,10 +217,27 @@ end
 
 -- Head band: [tracking] zone ... clock [compartment] [calendar]. Blizzard re-anchors these in
 -- SetHeaderUnderneath, so this runs again after it.
-local function place(frame, ...)
+-- The player's own offset per element (settings, "Versatz"): key -> { x, y }.
+M.OFFSET_KEYS = { "zone", "clock", "coords", "north", "tracking", "calendar", "compartment", "zoom", "mail" }
+function M.Offset(key)
+    local all = ns.Config:Get("minimap").offsets
+    local t = all and all[key]
+    return t and t.x or 0, t and t.y or 0
+end
+-- Which element a placed frame is. An offset moves this frame only: a frame anchored to it
+-- takes the offset out again.
+local nudge = setmetatable({}, { __mode = "k" })
+local function nudgeOf(frame)
+    local key = frame and nudge[frame]
+    if key then return M.Offset(key) end
+    return 0, 0
+end
+local function place(frame, point, rel, relPoint, x, y)
     if not Skin.IsWidget(frame) then return end
+    local dx, dy = nudgeOf(frame)
+    local rx, ry = nudgeOf(rel)
     frame:ClearAllPoints()
-    frame:SetPoint(...)
+    frame:SetPoint(point, rel, relPoint, (x or 0) + dx - rx, (y or 0) + dy - ry)
 end
 
 local baseSize  -- the square size Blizzard gave the minimap
@@ -290,10 +307,11 @@ local function placeZoom()
     inset = MLook.Corner(inset, MLook.SlotSize() * 1.5)  -- round map: inside the circle
     -- Head on the map: the corner belongs to the boxed buttons, the zoom pair stands above them.
     local lift = MLook.OnMap() and head and MLook.SlotSize() + 4 or 0
+    local zx, zy = M.Offset("zoom")
     if Skin.IsWidget(zout) then
         if zout.SetScale then zout:SetScale(k) end
         zout:ClearAllPoints()
-        zout:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", -inset / k, (inset + lift) / k)
+        zout:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", (zx - inset) / k, (zy + inset + lift) / k)
     end
     if Skin.IsWidget(zin) then
         if zin.SetScale then zin:SetScale(k) end
@@ -301,7 +319,7 @@ local function placeZoom()
         if Skin.IsWidget(zout) then
             zin:SetPoint("BOTTOM", zout, "TOP", 0, 1)
         else
-            zin:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", -inset / k, (inset + lift + 20) / k)
+            zin:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", (zx - inset) / k, (zy + inset + lift + 20) / k)
         end
     end
     MLook.Zoom(M)
@@ -458,6 +476,7 @@ local function layoutHead()
         local pad, gap = MLook.PAD, MLook.GAP
         -- Leading: the tracking button.
         local lead = Skin.IsWidget(tracking) and tracking:IsShown() and MLook.FitSlot(M, tracking) or nil
+        if lead then nudge[lead] = "tracking" end
         -- On the map the boxed buttons stand in a row in the bottom right corner; the zoom pair,
         -- which only shows under the pointer, stands above them.
         local onMap, corner = MLook.OnMap(), nil
@@ -536,6 +555,7 @@ local function layoutHead()
                 elseif frame.SetScale then
                     frame:SetScale(sc)
                 end
+                nudge[anchor] = key
                 if ring then
                     if anchor ~= frame then toRing(anchor) else toUnder(frame, plain) end
                 elseif inFoot and anchor ~= frame then
@@ -551,6 +571,7 @@ local function layoutHead()
         end
         -- The mail symbol in the head band stands before the clock and the buttons; the zone name ends at it.
         local mail, mailAt = cluster and cluster.IndicatorFrame, right
+        if Skin.IsWidget(mail) then nudge[mail] = "mail" end
         if Skin.IsWidget(mail) and o.indicatorPos == "head" and not ring and not onMap then right = mail end
         local zone = cluster and cluster.ZoneTextButton
         if Skin.IsWidget(zone) then
@@ -560,8 +581,11 @@ local function layoutHead()
                 zone:SetPoint("TOPLEFT", head, "TOPLEFT", 4, -1)
                 zone:SetPoint("TOPRIGHT", head, "TOPRIGHT", -4, -1)
             else
-                zone:SetPoint(A, lead or head, lead and B or A, -sign * (lead and 5 or pad + 2), 0)
-                zone:SetPoint(B, right or head, right and A or B, sign * 5, 0)
+                -- The zone's room does not follow the offsets of its neighbours.
+                local lx, ly = nudgeOf(lead)
+                local rx, ry = nudgeOf(right)
+                zone:SetPoint(A, lead or head, lead and B or A, -sign * (lead and 5 or pad + 2) - lx, -ly)
+                zone:SetPoint(B, right or head, right and A or B, sign * 5 - rx, -ry)
             end
             zone:SetHeight(MLook.ZoneRow() - 2)
         end
@@ -581,7 +605,9 @@ local function layoutHead()
                 place(ind, "TOPLEFT", border, "TOPLEFT", inset, -(inset + HEAD()))
             else
                 -- Corner of the visible card, not of the square map.
-                ind:SetPoint(c, border or Minimap, c, c:find("LEFT") and inset or -inset, c:find("TOP") and -inset or inset)
+                local mx, my = M.Offset("mail")
+                ind:SetPoint(c, border or Minimap, c, (c:find("LEFT") and inset or -inset) + mx,
+                    (c:find("TOP") and -inset or inset) + my)
             end
             ind:SetFrameLevel(Minimap:GetFrameLevel() + 5)
             -- In the head band the symbol stands without its dark badge.
@@ -593,11 +619,12 @@ local function layoutHead()
             -- A second line moves the name up.
             local Zone = ns.MinimapZone
             local dy = Zone.Offset()
+            local zx, zy = M.Offset("zone")
             MinimapZoneText:SetHeight(dy > 0 and (o.zoneSize or 15) + 2 or MLook.ZoneRow() - 4)
             MinimapZoneText:SetWordWrap(false)
             if ring then
                 -- The upper row is the zone's alone.
-                MinimapZoneText:SetPoint("CENTER", head, "TOP", 0, dy - MLook.ZoneRow() / 2)
+                MinimapZoneText:SetPoint("CENTER", head, "TOP", zx, dy + zy - MLook.ZoneRow() / 2)
                 MinimapZoneText:SetWidth(math.max(60, (head:GetWidth() or 0) - 28))
                 MinimapZoneText:SetJustifyH("CENTER")
                 Zone.Layout("CENTER")
@@ -616,15 +643,15 @@ local function layoutHead()
                     end
                 end
                 if reserve <= 0 or reserve > w / 2 then reserve = 80 end
-                MinimapZoneText:SetPoint("CENTER", head, "CENTER", 0, dy)
+                MinimapZoneText:SetPoint("CENTER", head, "CENTER", zx, dy + zy)
                 MinimapZoneText:SetWidth(math.max(60, w - 2 * (reserve + 4)))
                 MinimapZoneText:SetJustifyH("CENTER")
                 Zone.Layout("CENTER")
             else
                 -- Room for the state edge.
                 local edge = MLook.AccentColor() and 8 or 2
-                MinimapZoneText:SetPoint("LEFT", zone, "LEFT", mirror and 2 or edge, dy)
-                MinimapZoneText:SetPoint("RIGHT", zone, "RIGHT", mirror and -edge or -2, dy)
+                MinimapZoneText:SetPoint("LEFT", zone, "LEFT", (mirror and 2 or edge) + zx, dy + zy)
+                MinimapZoneText:SetPoint("RIGHT", zone, "RIGHT", (mirror and -edge or -2) + zx, dy + zy)
                 MinimapZoneText:SetJustifyH(mirror and "RIGHT" or "LEFT")
                 Zone.Layout(mirror and "RIGHT" or "LEFT")
             end
@@ -809,10 +836,11 @@ applyCoords = function()
     if coordsText then
         -- With the veil the corner is free: the boxed buttons stand on the right.
         coordsText:ClearAllPoints()
+        local cx, cy = M.Offset("coords")
         if ns.Config:Get("minimap").veil and not MLook.Round() then
-            coordsText:SetPoint("BOTTOMLEFT", border, "BOTTOMLEFT", 8, 8)
+            coordsText:SetPoint("BOTTOMLEFT", border, "BOTTOMLEFT", 8 + cx, 8 + cy)
         else
-            coordsText:SetPoint("BOTTOM", border, "BOTTOM", 0, 8)
+            coordsText:SetPoint("BOTTOM", border, "BOTTOM", cx, 8 + cy)
         end
     end
     -- Over the map: strong shadow.

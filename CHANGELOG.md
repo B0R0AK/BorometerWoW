@@ -1322,3 +1322,12 @@ Noch nicht im Spiel geprüft.
 - Der lange Titel wurde kleiner gesetzt, aber jedes Neuzeichnen des Fensters stellte die volle Größe wieder her. Die kleinere Größe bleibt jetzt erhalten.
 
 Noch nicht im Spiel geprüft.
+
+## Minimap: Versatz für einzelne Elemente
+
+- Neuer Abschnitt „Versatz“ auf der Minimap-Seite: Element wählen, dann „Nach rechts“ und „Nach oben“ in Pixeln (je −200 bis 200). „Versatz zurücksetzen“ stellt das gewählte Element auf 0.
+- Elemente: Zonenname, Uhr, Koordinaten, Nordmarke, die Knöpfe Verfolgung, Kalender und Addons, Zoom, Post.
+- Jedes Element bewegt sich allein; Nachbarn und der Platz des Zonennamens bleiben stehen.
+- Knöpfe am Ring der runden Karte folgen dem Versatz nicht.
+
+Noch nicht im Spiel geprüft.

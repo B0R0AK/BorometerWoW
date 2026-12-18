@@ -543,6 +543,42 @@ test("config: migration 2 clears the old ring autoShow", function()
     ns.Config._init()
 end)
 
+test("minimap: an offset moves one element only; neighbours and the zone's room stay", function()
+    local mm, o = ns:GetModule("Minimap"), ns.Config:Get("minimap")
+    local was = o.offsets
+    local hadClock = TimeManagerClockButton
+    TimeManagerClockButton = hadClock or CreateFrame("Button")
+    o.offsets = nil
+    mm:Apply()
+    ns.Events:Flush()
+    local function pts(f)
+        local out = {}
+        for i, p in ipairs(f.points or {}) do out[i] = { p[#p - 1], p[#p] } end
+        return out
+    end
+    local clock, text = TimeManagerClockButton, MinimapZoneText
+    local zoneButton = MinimapCluster.ZoneTextButton
+    local c0, t0, z0 = pts(clock), text and pts(text) or {}, pts(zoneButton)
+    assert(mm.Offset("clock") == 0 and select(2, mm.Offset("clock")) == 0, "no offset by default")
+    o.offsets = { clock = { x = -7, y = 3 }, zone = { x = 5, y = -2 } }
+    mm:Apply()
+    ns.Events:Flush()
+    local c1, t1, z1 = pts(clock), text and pts(text) or {}, pts(zoneButton)
+    assert(c1[1][1] == c0[1][1] - 7 and c1[1][2] == c0[1][2] + 3, "the clock moved by its offset")
+    for i in ipairs(t0) do
+        assert(t1[i][1] == t0[i][1] + 5 and t1[i][2] == t0[i][2] - 2, "the zone name moved by its offset")
+    end
+    for i in ipairs(z0) do
+        local rel = zoneButton.points[i][2]
+        if rel ~= clock then assert(z1[i][1] == z0[i][1] and z1[i][2] == z0[i][2], "the zone's room did not move") end
+    end
+    o.offsets = was
+    mm:Apply()
+    ns.Events:Flush()
+    assert(pts(clock)[1][1] == c0[1][1], "back without the offset")
+    TimeManagerClockButton = hadClock
+end)
+
 test("minimap: free width and height; rounded corners take the mask of the nearest side ratio", function()
     local T, Th = ns.MinimapTakeover, ns.Theme
     local o = ns.Config:Get("minimap")
@@ -11462,6 +11498,19 @@ test("minimap card: mask, rim and edge of the square; surfaces, corners, migrati
     o.textEdge = "thick"
     mm:Apply()
     assert(MinimapZoneText.font[3] == "THICKOUTLINE", "zone name: chosen outline")
+    -- The zone name's own offset.
+    ns.Events:Flush()
+    local zp = MinimapZoneText.points and MinimapZoneText.points[1]
+    if zp then
+        local x0, y0 = zp[#zp - 1], zp[#zp]
+        o.offsets = { zone = { x = 5, y = -2 } }
+        mm:Apply()
+        ns.Events:Flush()
+        zp = MinimapZoneText.points[1]
+        assert(zp[#zp - 1] == x0 + 5 and zp[#zp] == y0 - 2, "the zone name moved by its offset")
+        o.offsets = nil
+        mm:Apply()
+    end
     o.textEdge = "all"
     o.surface = "none"
     mm:Apply()

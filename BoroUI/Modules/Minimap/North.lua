@@ -92,6 +92,8 @@ function N.Update()
     lastFacing = facing
     local hw, hh, round = extent()
     local x, y = N.Offset(facing, hw, hh, round)
+    local nx, ny = mod().Offset("north")
+    x, y = x + nx, y + ny
     mark:ClearAllPoints()
     mark:SetPoint("CENTER", Minimap, "CENTER", x, y)
 end
@@ -119,6 +121,8 @@ function N.Watch()
         if resting() and build() then
             local hw, hh, round = extent()
             local x, y = N.Offset(0, hw, hh, round)
+            local nx, ny = mod().Offset("north")
+            x, y = x + nx, y + ny
             mark:ClearAllPoints()
             mark:SetPoint("CENTER", Minimap, "CENTER", x, y)
             mark:Show()
