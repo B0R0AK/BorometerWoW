@@ -8,7 +8,7 @@ local Theme = ns.Theme
 local C = Theme.color
 
 -- Layout: element list, work area with grid and snapping, position bar, undo and redo.
-local W, LIST_W, CANVAS_W, CANVAS_H, PAD = 900, 190, 658, 250, 20
+local W, LIST_W, CANVAS_W, CANVAS_H, PAD = 900, 190, 658, 330, 20
 local GRID = 4  -- frame units between grid lines
 local BOX_PAD = 3   -- pixels between a text or symbol and the frame drawn around it
 local SNAP = 3  -- snap distance in frame units
@@ -584,7 +584,7 @@ end
 
 local function build()
     local UI = ns.UI
-    win = UI.Dialog("Designer", "Ziehen, anklicken, einstellen; Rechtsklick fügt hinzu oder entfernt", W, 760, true)
+    win = UI.Dialog("Designer", nil, W, 760, true)
     -- Keys: arrows, undo and redo, Delete, Tab.
     K.Keys(win, { nudge = function(dx, dy) return D.Nudge(dx, dy) end, undo = function() D.Undo() end,
         redo = function() D.Redo() end,
@@ -597,7 +597,8 @@ local function build()
     -- Above the settings window.
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetToplevel(true)
-    local y = -58
+    -- Frame choice, copy, undo and redo stand in the head beside the title: more height for the preview.
+    local y = -12
     -- Frame dropdown.
     local which, copyBtn, newBtn
     local function shown()
@@ -606,22 +607,22 @@ local function build()
         drawPreview()
         refreshInspector()
     end
-    which = UI.Dropdown(win, 220, frameChoices, function() return current end, function(v)
+    which = UI.Dropdown(win, 160, frameChoices, function() return current end, function(v)
         current = v
         picked = nil
         resetHistory()
     end, shown)
-    which:SetPoint("TOPLEFT", PAD, y)
+    which:SetPoint("TOPLEFT", 120, y)
     -- "Kopieren von …": a menu picks frame and scope, the button asks once more.
-    copyBtn = UI.Button(win, "Kopieren von …", 230, function(self)
+    copyBtn = UI.Button(win, "Kopieren von …", 180, function(self)
         if D._copyAsk.Click() then return end
         D.CopyMenu(self)
     end)
     copyBtn:SetPoint("LEFT", which, "RIGHT", 8, 0)
     D._copyAsk = ns.DesignKit.Confirm(copyBtn, "Kopieren von …", 8)
     D._copyBtn = copyBtn  -- tests
-    newBtn = UI.Button(win, "Neue Stufe als Kopie", 170, function() D.NewTierCopy() end)
-    newBtn:SetPoint("LEFT", copyBtn, "RIGHT", 8, 0)
+    newBtn = UI.Button(win, "Neue Stufe als Kopie", 160, function() D.NewTierCopy() end)
+    newBtn:SetPoint("LEFT", copyBtn, "RIGHT", 6, 0)
     selectFrame = function(key)
         current = key
         picked = nil
@@ -631,13 +632,18 @@ local function build()
     end
     D.SelectFrame = selectFrame
     local topY = y
-    y = y - 40
+    y = -56
     local X0 = PAD + LIST_W + 12  -- left edge of the work area
 
     canvas = CreateFrame("Frame", nil, win)
     canvas:SetPoint("TOPLEFT", X0, y)
     canvas:SetSize(CANVAS_W, CANVAS_H)
     canvas.well = Theme:Plate(canvas, { radius = Theme.radius.nest, fill = C.wellDeep, ring = false })
+    -- How the preview works, in its lower left corner.
+    canvas.hint = Theme:Text(canvas, nil, C.dimmer, "hint")
+    canvas.hint:SetPoint("BOTTOMLEFT", 10, 8)
+    canvas.hint:SetText(L("Ziehen, anklicken, einstellen; Rechtsklick fügt hinzu oder entfernt"))
+    D._canvas = canvas  -- tests
     grid = K.Grid(canvas, CANVAS_W, CANVAS_H)
     preview = CreateFrame("Frame", nil, canvas)
     preview:SetPoint("CENTER")
@@ -1635,7 +1641,8 @@ end
 function D.BuildTools(UI, X0, topY, barY, listTop)
     -- Undo and redo buttons.
     redoBtn = UI.Button(win, "Wiederholen", 104, function() D.Redo() end)
-    redoBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, topY)
+    -- Left of the close button.
+    redoBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD - 28, topY)
     undoBtn = UI.Button(win, "Rückgängig", 104, function() D.Undo() end)
     undoBtn:SetPoint("RIGHT", redoBtn, "LEFT", -6, 0)
 

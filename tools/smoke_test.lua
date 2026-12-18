@@ -27465,6 +27465,8 @@ test("designer windows follow the settings' look: title in capitals, no line, li
     assert(D._resetAll.points[1][2] == 190 and D._resetAll.points[1][3] == -64, "an element picked: beside its own reset")
     D.Pick(nil)
     local win = D._list.parent
+    assert(D._canvas.h == 330 and D._canvas.hint.text ~= "", "the higher preview carries the hint")
+    assert(D._copyBtn.parent == win and D._list.points[1][5] == -56, "frame choice and copy stand in the head, the list right below")
     assert(win.h == -D._list.points[1][5] + D._list.h + 20, "the window ends one margin below the list: " .. tostring(win.h))
     local ip = D._inspector.points[1]
     assert((type(ip[2]) == "number" and ip[2] or ip[4]) + D._inspector.w == win.w - 20, "the fields end one margin before the right edge")
