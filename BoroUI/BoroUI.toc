@@ -192,7 +192,6 @@ Modules\Auras\DispelLook.lua
 Modules\OwnFrames\Elements.lua
 Modules\OwnFrames\OwnFrames.lua
 Modules\OwnFrames\Styles.lua
-Modules\OwnFrames\StyleBlizzard.lua
 Modules\OwnFrames\Crest.lua
 Modules\OwnFrames\CastLayout.lua
 Modules\OwnFrames\CastBar.lua

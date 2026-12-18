@@ -1301,7 +1301,6 @@ T["Segmente und Punkte sitzen außen am Porträtring des Zielfensters (Design �
 T["Unter dem Spielerfenster"] = "Below the player frame"
 T["Über dem Spielerfenster"] = "Above the player frame"
 T["Spieler, Ziel, Ziel des Ziels, Fokus: sieben Designs, Klassenfarbe, Absorbschild"] = "Player, target, target of target, focus: seven designs, class colour, absorb shield"
-T["Design Blizzard: feste Größe wie Blizzards Fenster; Breite, Lebens- und Kraftbalken wirken hier nicht, die Skalierung schon."] = "Design Blizzard: fixed size like Blizzard's frames; width, health and power bar do not apply here, the scale does."
 
 -- Cast bar designer, places and colours (02.12.2026)
 T["Unterbrechbar"] = "Interruptible"

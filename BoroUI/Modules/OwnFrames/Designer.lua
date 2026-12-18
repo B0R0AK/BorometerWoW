@@ -576,8 +576,7 @@ function D.BuildFramePanel(UI, inspector)
         for _, part in ipairs(frameParts) do part:SetShown(not has) end
         if not has then
             design:Refresh()
-            local fixed = OF.FixedSizeNote and OF.FixedSizeNote()
-            designHint:SetText(fixed and L(fixed) or L(tier and "Design dieser Stufe" or "Gilt für alle Fenster außer den Raid-Stufen"))
+            designHint:SetText(L(tier and "Design dieser Stufe" or "Gilt für alle Fenster außer den Raid-Stufen"))
         end
     end
 end

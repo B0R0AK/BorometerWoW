@@ -1254,3 +1254,11 @@ Noch nicht im Spiel geprüft.
 - Der Hinweissatz steht in einer eigenen Zeile und wird nicht mehr abgeschnitten.
 
 Noch nicht im Spiel geprüft.
+
+## Einheitenfenster: Designs Glas, Kompakt und Blizzard entfernt
+
+- Zur Wahl stehen noch „Flach“, „Mit Porträt“ und „Rund“; die Raid-Stufen bieten „Standard“ und „Flach“.
+- Ein Profil, das eines der drei entfernten Designs gespeichert hat, zeigt jetzt „Flach“. Der gespeicherte Wert bleibt stehen, bis du ein anderes Design wählst.
+- Der Zeichencode der drei Designs ist weg (eine Datei mit rund 500 Zeilen, dazu die Sonderfälle im Aufbau der Fenster und in der Vorschau des Designers). Der Hinweis „Design Blizzard: feste Größe …“ entfällt.
+
+Noch nicht im Spiel geprüft.

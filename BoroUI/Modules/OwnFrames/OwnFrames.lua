@@ -326,11 +326,8 @@ local function updatePower(f)
     if not f.power then return end
     f.power:SetMinMaxValues(0, UnitPowerMax(u))
     f.power:SetValue(UnitPower(u))
-    -- Blizzard's design: its bar atlas per power type (Styles.lua).
-    if not (M.PowerLook and M.PowerLook(f, u)) then
-        local c = cfg().powerColor == "accent" and C.amber or powerColor(u)
-        f.power:SetStatusBarColor(c[1], c[2], c[3])
-    end
+    local c = cfg().powerColor == "accent" and C.amber or powerColor(u)
+    f.power:SetStatusBarColor(c[1], c[2], c[3])
     if f.powerText and f.powerText:IsShown() then
         f.powerText:SetText(AbbreviateLargeNumbers and AbbreviateLargeNumbers(UnitPower(u)) or "")
     end
@@ -387,8 +384,6 @@ local function updateThreat(f)
     local c = f.threatColor
     c[1], c[2], c[3], c[4] = r, g, b, 1
     for _, p in ipairs(edge.plates) do p:SetRing(c) end
-    -- Blizzard's design: its glow atlas.
-    if edge.flash then edge.flash:SetVertexColor(r, g, b, 1) end
     -- Round design: the colour goes onto the portrait ring and bar edges.
     if M.RoundThreat and M.RoundThreat(f, c) then edge:Hide() return end
     edge:Show()
@@ -445,9 +440,8 @@ local function updateRange(f)
 end
 M.UpdateState = updateState
 
--- Name in class colour: players only, not in Blizzard's design. Class: issecretvalue first.
+-- Name in class colour: players only. Class: issecretvalue first.
 local function paintName(f, u, guid, hidden)
-    if M.StyleFor and M.StyleFor(f.key).blizzard then return end
     local isPlayer = cfg().nameColor == "class" and UnitIsPlayer(u)
     -- A secret answer (combat) says nothing: the same unit keeps the colour it has.
     -- With a secret GUID only frames whose unit does not change in combat (player, group).
@@ -490,8 +484,6 @@ El:Register({ name = "color", order = 30, events = { UNIT_NAME_UPDATE = true, UN
     update = function(f)
         readModes(f)
         local c = healthColor(f.unit, f.key)
-        -- Blizzard's design: the green fill stays untinted in the fixed mode.
-        if M.HealthTint then c = M.HealthTint(f, c) end
         f.health:SetStatusBarColor(c[1], c[2], c[3])
         if f.gradient then f.health:GetStatusBarTexture():SetVertexColor(1, 1, 1, 1) end
     end })
@@ -561,20 +553,16 @@ updateAuras = function(f)
 end
 
 -- Designs: sets of numbers and switches read by layout.
---   pad, head (head line), portrait, alpha (plate), lane (opacity)
+--   pad, portrait, alpha (plate), lane (opacity)
 local STYLES = {
     flat = { pad = 2, alpha = 0.9, lane = 1 },
     portrait = { pad = 2, alpha = 0.9, lane = 1, portrait = true },
-    -- glass: no plate, round bar ends (Styles.lua), the power bar shorter than the health bar.
-    glass = { pad = 2, alpha = 0, lane = 0.35, head = true, hpInHead = true, ring = false, pill = true, powerInset = 8 },
-    compact = { pad = 1, alpha = 0.9, lane = 1, ring = { 0, 0, 0, 1 } },
-    -- round and blizzard are drawn by Styles.lua.
+    -- round is drawn by Styles.lua.
     round = { pad = 0, alpha = 0, lane = 1, ring = false, round = true },
-    blizzard = { pad = 0, alpha = 0, lane = 1, ring = false, blizzard = true },
 }
 M.STYLES = STYLES
--- Two designs are gone; a profile that still names one gets its nearest relative.
-local GONE = { metal = "flat", forge = "round" }
+-- Designs that are gone; a profile that still names one gets its nearest relative.
+local GONE = { metal = "flat", forge = "round", glass = "flat", compact = "flat", blizzard = "flat" }
 M.GONE_STYLES = GONE
 function M.DesignName()
     local s = cfg().style
@@ -584,31 +572,27 @@ local function styleOf()
     local s = cfg().style
     return STYLES[GONE[s] or s] or STYLES.flat
 end
--- The design of one frame: party tiles stay flat in round and Blizzard.
+-- The design of one frame: raid and party tiles stay flat in round.
 local function styleFor(key)
     local S = styleOf()
     if key and key:find("^raid") then
         -- A raid tier may have its own design.
         local s = M.FrameConfig(key).style or false
         S = STYLES[GONE[s] or s] or S
-        if S.round or S.blizzard then return STYLES.flat end
+        if S.round then return STYLES.flat end
         return S
     end
-    if (S.round or S.blizzard) and key and key:find("^party") and cfg().partyStyle == "tiles" then return STYLES.flat end
+    if S.round and key and key:find("^party") and cfg().partyStyle == "tiles" then return STYLES.flat end
     return S
 end
 M.StyleFor = styleFor
 
 -- Geometry of a frame from settings and design, shared with the designer's preview.
 -- Fields: w, h, barX/barY/barW, health, powerX/powerY/powerW, power, portrait,
--- portraitX/Y/Size, pad, head, size, small, fixed.
+-- portraitX/Y/Size, pad, head, size, small.
 function M.Geometry(key, o)
     o = o or M.FrameConfig(key)
     local S = styleFor(key)
-    if S.blizzard and M.BlizzardGeometry then
-        local g = M.BlizzardGeometry(key, o)
-        if g then return g end
-    end
     local small = key == "tot" or key == "pet"
     local powerH = o.power > 0 and math.min(o.power, S.powerMax or o.power) or 0
     local hasPower = powerH > 0 and key ~= "tot"
@@ -653,22 +637,18 @@ function M.Geometry(key, o)
             powerX = barX, powerY = barY - o.health - 1, powerW = barW, body = barsH, under = under, round = true, mirror = mirror,
             portraitX = mirror and (o.width - outer + ring) or ring, portraitY = -ring, portraitSize = d }
     end
-    -- Texts above the bar do not shrink with a thin bar.
-    if S.head and not small then size = math.max(size, 13) end
-    local headH = (S.head and not small) and (size + 8) or 0
-    local gap, inset = S.pill and 3 or 1, S.powerInset or 0
-    local barsH = o.health + (hasPower and (powerH + gap) or 0)
-    local pw = (S.portrait and not small) and (barsH + S.pad * 2 + headH) or 0
+    local barsH = o.health + (hasPower and (powerH + 1) or 0)
+    local pw = (S.portrait and not small) and (barsH + S.pad * 2) or 0
     local shift = pw > 0 and (pw - S.pad + 2) or 0
     -- Target and focus carry the portrait on the right, facing the player's.
     local mirror = pw > 0 and (key == "target" or key == "focus")
     local side = math.max(1, pw - S.pad * 2 - 2)
     local barW = math.max(1, o.width - S.pad * 2 - shift)
-    local barX, barY = mirror and S.pad or (S.pad + shift), -S.pad - headH
-    return { w = o.width, h = headH + barsH + S.pad * 2, pad = S.pad, head = headH, portrait = pw,
+    local barX, barY = mirror and S.pad or (S.pad + shift), -S.pad
+    return { w = o.width, h = barsH + S.pad * 2, pad = S.pad, head = 0, portrait = pw,
         power = hasPower and powerH or 0, health = o.health, size = size, small = small, mirror = mirror or nil,
-        barX = barX, barY = barY, barW = barW, pill = S.pill,
-        powerX = barX + inset, powerY = barY - o.health - gap, powerW = math.max(1, barW - inset * 2),
+        barX = barX, barY = barY, barW = barW,
+        powerX = barX, powerY = barY - o.health - 1, powerW = barW,
         portraitX = mirror and (o.width - S.pad - 1 - side) or (S.pad + 1), portraitY = -S.pad - 1, portraitSize = side }
 end
 
@@ -762,7 +742,7 @@ local function layout(f)
     -- A plate that is not painted casts no shadow.
     if f.plate.shadow then f.plate.shadow:SetShown(S.alpha > 0) end
     f.plate:SetFill(C.pitch, S.alpha)
-    f.plate:SetRing(S.ring == false and { 0, 0, 0, 0 } or (S.ring or C.hairStrong))
+    f.plate:SetRing(S.ring == false and { 0, 0, 0, 0 } or C.hairStrong)
     -- Lane and bar texture.
     local c0 = cfg()
     local laneC = M.LaneColor(f.key)
@@ -780,10 +760,8 @@ local function layout(f)
     end
     f.health:SetStatusBarTexture(tex)
     if f.power then f.power:SetStatusBarTexture(tex) end
-    -- Blizzard's own bar art is shaded already.
-    local deep = not (S.blizzard and g.fixed)
-    shade(f.health, deep)
-    if f.power then shade(f.power, deep) end
+    shade(f.health, true)
+    if f.power then shade(f.power, true) end
     -- Shield, heal absorb and incoming heals: texture and colour.
     local sc = type(c0.shieldRGB) == "table" and c0.shieldRGB or C.info
     local sa = c0.shieldAlpha or 0.7
@@ -812,7 +790,7 @@ local function layout(f)
         f.portrait:SetSize(g.portraitSize, g.portraitSize)
     end
     -- The square portrait sits a little deeper: shaded at its top and bottom edge.
-    local sunk = pw > 0 and not (g.round or g.fixed)
+    local sunk = pw > 0 and not g.round
     if sunk and not f.portraitShade then
         local top, bottom = f:CreateTexture(nil, "ARTWORK", nil, 1), f:CreateTexture(nil, "ARTWORK", nil, 1)
         for _, t in ipairs({ top, bottom }) do t:SetColorTexture(1, 1, 1, 1) end
@@ -865,7 +843,7 @@ local function layout(f)
         f.power:SetSize(g.powerW, math.max(1, g.round and g.power or powerH))
     end
 
-    -- Texts: in the bar, or all above it (glass).
+    -- Texts: in the bar, or the name above it (round).
     -- Layouts: split, reverse, center.
     f.name:ClearAllPoints()
     f.level:ClearAllPoints()
@@ -880,16 +858,6 @@ local function layout(f)
         f.name:SetJustifyH(near)
         f.level:SetPoint(near, f.name, far, 6 * sign, 0)
         f.hpText:SetPoint(far, f.health, far, -math.max(6, math.floor(healthH / 2)) * sign, 0)
-    elseif headH > 0 then
-        f.name:SetPoint("BOTTOMLEFT", f.health, "TOPLEFT", 1, 3)
-        f.level:SetPoint("LEFT", f.name, "RIGHT", 6, 0)
-        if S.hpInHead then
-            f.hpText:SetPoint("BOTTOMRIGHT", f.health, "TOPRIGHT", -1, 3)
-        else
-            f.hpText:SetPoint("RIGHT", f.health, "RIGHT", -6, 0)
-        end
-        f.name:SetPoint("RIGHT", f.health, "RIGHT", -70, 0)
-        f.name:SetJustifyH("LEFT")
     elseif lay == "tile" then
         -- Tile: name near the top, health near the bottom.
         f.name:SetPoint("TOPLEFT", f.health, "TOPLEFT", 4, -4)

@@ -3678,11 +3678,11 @@ end)
 test("party: own gap, rows follow the real frame height, power bar not capped", function()
     local OF = ns.OwnFramesModule
     local c = ns.Config:Get("ownframes")
-    c.style, c.partyGap = "compact", 20
+    c.style, c.partyGap = "flat", 20
     OF.FrameConfig("party").power = 12
     OF:Apply()
     local f = BorometerUnit_party1
-    assert(f.power:GetHeight() == 12, "compact keeps the set power height")
+    assert(f.power:GetHeight() == 12, "the set power height is kept")
     local p = f.points and f.points[1]
     assert(p and p[5] == -(f:GetHeight() + 20), "row below the own row by its height and the party gap")
     c.style, c.partyGap = "flat", nil
@@ -9842,11 +9842,11 @@ test("unit frames phase A: geometry of designs shared with the designer, aura ro
     local OF = ns.OwnFramesModule
     local c = ns.Config:Get("ownframes")
     local style = c.style
-    c.style = "glass"
+    c.style = "flat"
     OF:Apply()
     local g = OF.Geometry("player")
     local f = BorometerUnit_player
-    assert(g.head > 0 and g.pad == 2, "glass: head line and margin")
+    assert(g.head == 0 and g.pad == 2, "flat: no head line, a margin")
     assert(f.h == g.h, "real frame height from the shared geometry: " .. tostring(f.h) .. " vs " .. g.h)
     c.style = "portrait"
     g = OF.Geometry("player")
@@ -9894,25 +9894,28 @@ test("unit frames: moved texts stay with their design, white class colour become
     OF:Apply()
 end)
 
-test("unit frames: design glass has round bars without a plate, compact a dark edge", function()
+test("unit frames: designs glass, compact and Blizzard are gone, old profiles show flat", function()
     local OF = ns.OwnFramesModule
     local c = ns.Config:Get("ownframes")
     local style = c.style
     local f = BorometerUnit_player
-    c.style = "glass"
+    for _, list in ipairs({ OF.DESIGNS, OF.TIER_DESIGNS }) do
+        for _, d in ipairs(list) do
+            assert(d[1] ~= "glass" and d[1] ~= "compact" and d[1] ~= "blizzard", "not offered any more: " .. d[1])
+        end
+    end
+    c.style = "flat"
     OF:Apply()
-    local g = OF.Geometry("player")
-    local p = f.glassParts
-    local e = p.edges[f.health]
-    local fill = f.health:GetStatusBarTexture()
-    assert(g.pill and p.on and fill.masks[e.masks[1]] and fill.masks[e.masks[2]] and e.lines[1].shown, "both ends round, outlined")
-    assert(e.lines[1].vcolor[4] == 0.3 and g.size >= 13, "thin light outline, texts above do not shrink")
-    assert(g.powerX == g.barX + 8 and g.powerW == g.barW - 16 and g.powerY == g.barY - g.health - 3, "power shorter, set in, with a gap")
-    assert(f.name.points[1][1] == "BOTTOMLEFT" and f.hpText.points[1][1] == "BOTTOMRIGHT", "name and health above the bar")
-    c.style = "compact"
-    OF:Apply()
-    assert(not p.on and not fill.masks[e.masks[1]] and not e.lines[1].shown, "glass undone")
-    assert(OF.STYLES.compact.ring[4] == 1 and not OF.Geometry("player").pill, "compact: a dark edge")
+    local flat = OF.Geometry("player")
+    for _, old in ipairs({ "glass", "compact", "blizzard" }) do
+        assert(OF.STYLES[old] == nil, "no drawing left for " .. old)
+        c.style = old
+        OF:Apply()
+        local g = OF.Geometry("player")
+        assert(OF.DesignName() == "flat" and c.style == old, old .. " shows as flat, the profile is not rewritten")
+        assert(g.w == flat.w and g.h == flat.h and g.pad == 2 and g.head == 0 and f.h == flat.h, old .. ": flat's size")
+        assert(f.plate.fill.shown ~= false and f.hpText.points[1][1] == "RIGHT", old .. ": plate and texts in the bar")
+    end
     c.style = style
     OF:Apply()
 end)
@@ -9987,9 +9990,6 @@ test("unit frames: bars have depth, the round design casts shadows", function()
     assert(s and s[1].shown and s[1].gradient and s[1].points[1][2] == fill and s[2].points[2][2] == fill, "light and shade follow the fill")
     assert(s[3].shown and s[3].points[1][2] == f.health and f.power.shade[1].shown, "lane shaded under its upper edge, power bar too")
     assert(f.plate.shadow.shown and not BorometerUnit_party1.plate.shadow, "a soft shadow under the plate, none under group tiles")
-    c.style = "glass"
-    OF:Apply()
-    assert(s[1].shown and not f.plate.shadow.shown, "glass: depth too, no shadow without a plate")
     c.style = "portrait"
     OF:Apply()
     assert(f.portraitShade[1].shown and f.portraitShade[1].points[1][2] == f.portrait, "portrait: shaded at its edge")
@@ -10006,9 +10006,6 @@ test("unit frames: bars have depth, the round design casts shadows", function()
     assert(OF.ScaleOf({ scale = 1 }) == 1, "size of all frames by the setting")
     assert(f.absorb and f.overStripes.masks[e.masks[2]] and f.overEdge.masks[e.masks[2]], "shield beyond full health cut to the round end")
     c.allScale = all
-    c.style = "blizzard"
-    OF:Apply()
-    assert(not s[1].shown and not r.shadow.shown, "Blizzard's art keeps its own shading")
     c.style = style
     OF:Apply()
 end)
@@ -10175,7 +10172,7 @@ test("unit frames: marks on the portrait ring by classification, the rest halo",
     OF:Apply()
 end)
 
-test("unit frames phase B: designs round and Blizzard, switched there and back without a reload", function()
+test("unit frames phase B: design round, switched there and back without a reload", function()
     local OF = ns.OwnFramesModule
     local c = ns.Config:Get("ownframes")
     local style = c.style
@@ -10273,92 +10270,25 @@ test("unit frames phase B: designs round and Blizzard, switched there and back w
     c.partyStyle = "list"
     assert(OF.Geometry("party1").round, "the party list is round")
 
-    -- Blizzard: fixed geometry, Blizzard's art, bar atlases and masks.
-    c.style = "blizzard"
-    local fp = OF.FrameConfig("player")
-    local w0 = fp.width
-    fp.width = 400
-    OF:Apply()
-    g = OF.Geometry("player")
-    assert(g.fixed and g.w == 232 and g.h == 100, "Blizzard's player size")
-    assert(f.w == 232 and f.h == 100, "width setting ignored: " .. tostring(f.w))
-    fp.width = w0
-    local z = f.bz
-    assert(z and z.on and z.art.shown and z.art.atlas == "UI-HUD-UnitFrame-Player-PortraitOn", "player frame art")
-    assert(z.healthMask.atlas == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Mask", "health mask atlas")
-    assert(f.health:GetStatusBarTexture().masks[z.healthMask] and f.health.lane.masks[z.healthMask], "health fill and lane masked")
-    assert(f.absorb:GetStatusBarTexture().masks[z.healthMask], "shield masked too")
-    assert(f.power:GetStatusBarTexture().masks[z.powerMask], "power masked")
-    assert(z.powerMask.atlas == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana-Mask", "mana mask atlas")
-    assert(f.portrait.masks[z.portraitMask] and z.portraitMask.atlas == "UI-HUD-UnitFrame-Player-Portrait-Mask", "portrait mask")
-    assert(not f.portrait.masks[r.mask] and not r.rim.shown, "round dressing undone")
-    assert(f.portrait.parent == f and not r.top.shown, "the portrait is back on the frame")
-    assert(not f.health:GetStatusBarTexture().masks[r.body.masks[2]] and not r.body.back.shown and not r.lvRim.shown, "body undone")
-    assert(f.health.barTexture == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Status", "white status fill, tinted")
-    assert(f.name.fontObject == nil and f.hpText.points[1][1] == "CENTER", "BoroUI's font stays, health centred in the bar")
-    -- Power: a secret type keeps mana; a plain one takes Blizzard's atlas for it.
-    assert(f.power.barTexture == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana", "secret power type: mana atlas")
-    local oldType, oldRage = UnitPowerType, PowerBarColor.RAGE
-    UnitPowerType = function() return 1, "RAGE" end
-    PowerBarColor.RAGE = { r = 1, g = 0, b = 0, atlasElementName = "Rage" }
-    OF.PowerLook(f, "player")
-    assert(f.power.barTexture == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Rage" and f.power.color[1] == 1
-        and f.power.color[2] == 1, "rage atlas, untinted")
-    UnitPowerType, PowerBarColor.RAGE = oldType, oldRage
-    -- Fixed colour mode: Blizzard's green fill, white tint.
-    c.colorMode = "fixed"
-    OF:Apply()
-    assert(f.health.barTexture == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health" and f.health.color[2] == 1, "green fill")
-    c.colorMode = nil
-    OF:Apply()
-    -- Target: its own art, circle mask, classification (the stub says elite) puts the gold dragon on.
-    local tz = t.bz
-    assert(tz.art.atlas == "UI-HUD-UnitFrame-Target-PortraitOn" and tz.portraitMask.atlas == "CircleMask", "target art")
-    OF.UpdateStyle(t)
-    assert(tz.boss.shown and tz.boss.atlas == "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold", "elite: gold frame")
-    local oldClass = UnitClassification
-    UnitClassification = function() return S.secret("class") end
-    OF.UpdateStyle(t)  -- must not compare the secret
-    assert(not tz.boss.shown and tz.art.atlas == "UI-HUD-UnitFrame-Target-PortraitOn", "secret: plain frame")
-    UnitClassification = function() return "rare" end
-    OF.UpdateStyle(t)
-    assert(tz.art.atlas == "UI-HUD-UnitFrame-Target-Rare-PortraitOn" and tz.star.shown, "rare frame and star")
-    UnitClassification = oldClass
-    -- Boss: cut to its visible part, no portrait; target of target: Blizzard's small frame.
-    assert(boss.w == 150 and boss.h == 60 and boss.portrait.shown == false, "boss without portrait")
-    assert(boss.bz.art.atlas == "UI-HUD-UnitFrame-Target-Boss-Small-PortraitOff", "boss art")
-    assert(BorometerUnit_tot.w == 120 and BorometerUnit_tot.bz.art.atlas == "UI-HUD-UnitFrame-TargetofTarget-PortraitOn", "tot art")
-    assert(BorometerUnit_party1.bz.art.atlas == "UI-HUD-UnitFrame-Party-PortraitOn", "party art")
-    -- Threat: Blizzard's glow atlas instead of the rings.
-    S.threat = 3
-    OF.UpdateThreat(f)
-    assert(f.threatEdge.shown and z.flash.shown and z.flash.atlas == "UI-HUD-UnitFrame-Player-PortraitOn-InCombat", "threat glow")
-    S.threat = nil
-    OF.UpdateThreat(f)
-    -- Preview and designer preview draw without errors; the note on the fixed size shows.
-    assert(OF.SetPreview(true), "preview in Blizzard's design")
-    assert(boss.shown and boss.bz.on, "boss shows in the preview")
+    -- Preview and designer preview draw without errors.
+    assert(OF.SetPreview(true), "preview in the round design")
     OF.SetPreview(false)
-    local canvas = CreateFrame("Frame")
-    local pv = CreateFrame("Frame", nil, canvas)
+    local pv = CreateFrame("Frame", nil, CreateFrame("Frame"))
     pv.portrait = pv:CreateTexture()
     OF.StylePreview(pv, OF.Geometry("player"), 2)
-    assert(pv.art.shown and pv.art.atlas == "UI-HUD-UnitFrame-Player-PortraitOn", "designer: Blizzard's art")
-    assert(pv.note.shown and (pv.note.text:find("feste Größe") or pv.note.text:find("fixed size")), "designer: fixed size note")
+    assert(pv.portrait.masks[pv.circle], "designer: round portrait")
     OF.Designer.Open()
-    local win = OF.Designer._state()
-    win:Hide()
+    OF.Designer._state():Hide()
 
-    -- Back to flat: everything of both designs undone.
+    -- Back to flat: the round dressing undone.
     c.style = style
     OF:Apply()
-    assert(not z.on and not z.art.shown and not z.flash.shown, "Blizzard's art gone")
-    assert(not f.health:GetStatusBarTexture().masks[z.healthMask] and not f.portrait.masks[z.portraitMask], "masks removed")
+    assert(not f.portrait.masks[r.mask] and not r.rim.shown and f.portrait.parent == f and not r.top.shown, "round dressing undone")
+    assert(not f.health:GetStatusBarTexture().masks[r.body.masks[2]] and not r.body.back.shown and not r.lvRim.shown, "body undone")
     assert(f.plate.fill.shown ~= false and f.spark.shown, "plate and light edge back")
     assert(f.w == OF.FrameConfig("player").width, "width setting again")
-    assert(f.name.tc[1] == ns.Theme.color.text[1], "BoroUI's name colour back")
     OF.StylePreview(pv, OF.Geometry("player"), 2)
-    assert(not pv.art.shown and not pv.note.shown, "designer note gone")
+    assert(not pv.portrait.masks[pv.circle], "designer: square portrait again")
 end)
 
 test("unit frames phase A: offline clears on reconnect, group aura size live, timer bar without spell", function()
@@ -14433,12 +14363,12 @@ test("elements: a unit event reaches only the elements that asked for it", funct
     local function names(event) return table.concat(El.Listeners(event), ",") end
     assert(names("UNIT_HEALTH") == "health", names("UNIT_HEALTH"))
     assert(names("UNIT_NAME_UPDATE") == "name,color,texts", names("UNIT_NAME_UPDATE"))
-    assert(names("UNIT_LEVEL") == "level,texts,style", names("UNIT_LEVEL"))
+    assert(names("UNIT_LEVEL") == "level,texts", names("UNIT_LEVEL"))
     assert(names("UNIT_CONNECTION") == "color,health,state", names("UNIT_CONNECTION"))
     assert(names("UNIT_PORTRAIT_UPDATE") == "portrait", names("UNIT_PORTRAIT_UPDATE"))
     assert(names("UNIT_POWER_UPDATE") == "power,altpower" and names("UNIT_IN_RANGE_UPDATE") == "state", "power and range")
     assert(names("UNIT_FLAGS") == "health,icons,status", names("UNIT_FLAGS"))
-    assert(names("UNIT_FACTION") == "color,threat,unitIcons,auraElements,dispel,style", names("UNIT_FACTION"))
+    assert(names("UNIT_FACTION") == "color,threat,unitIcons,auraElements,dispel", names("UNIT_FACTION"))
     assert(El.IsFull("UNIT_TARGET") and El.IsFull("UNIT_PET") and not El.IsFull("UNIT_NAME_UPDATE"), "full updates only for a new unit")
     -- The full update runs the elements in the order the hooks had.
     local order = {}
@@ -14447,7 +14377,7 @@ test("elements: a unit event reaches only the elements that asked for it", funct
     local got = {}
     for i, d in ipairs(order) do got[i] = d.name end
     assert(table.concat(got, ",") == "name,level,color,portrait,health,power,manaCost,auraRow,threat,icons,texts,bars,altpower,tint,"
-        .. "auraElements,private,dispel,status,style,crest,state", table.concat(got, ","))
+        .. "auraElements,private,dispel,status,crest,state", table.concat(got, ","))
 
     local t = BorometerUnit_target
     local before, wasShown = S.unitExists, t.shown

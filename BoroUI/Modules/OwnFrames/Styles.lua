@@ -1,7 +1,6 @@
 local _, ns = ...
 
--- Designs "Rund" and "Blizzard": dresses the frames after each layout and undoes the
--- dressing on a switch. Blizzard: StyleBlizzard.lua.
+-- Design "Rund": dresses the frames after each layout and undoes the dressing on a switch.
 local OF = ns.OwnFramesModule
 local Theme = ns.Theme
 local C = Theme.color
@@ -318,28 +317,6 @@ local function applyRound(f, o, g, on)
     end
 end
 
--- Glass: both ends of the bars round, with a thin light outline.
-local GLASS_EDGE = { 1, 1, 1, 0.3 }
-local function applyGlass(f, g, on)
-    local p = f.glassParts
-    if not on and not (p and p.on) then return end
-    if not p then
-        p = { edges = {} }
-        f.glassParts = p
-    end
-    for _, b in ipairs(roundBars(f)) do
-        local e = p.edges[b]
-        if not e then
-            e = pill(b)
-            p.edges[b] = e
-            for _, t in ipairs(e.lines) do t:SetVertexColor(GLASS_EDGE[1], GLASS_EDGE[2], GLASS_EDGE[3], GLASS_EDGE[4]) end
-        end
-        if on then fitPill(b, e, nil, b == f.health and g.barW or g.powerW, b == f.health and g.health or g.power) end
-        maskBar(f, b, e, on)
-    end
-    p.on = on
-end
-
 -- Round design: rim and bar edges take the threat colour (nil: their own). True when round.
 function OF.RoundThreat(f, c)
     local r = f.roundParts
@@ -380,73 +357,33 @@ function OF.RoundHover(f, on)
     return true
 end
 
--- After the layout: dress for the design, undo the other one.
+-- After the layout: dress for the round design, or undo it.
 function OF.LayoutStyle(f, o, g, S)
     local round = (S.round and g.round) and true or false
-    local blizz = (S.blizzard and g.fixed) and true or false
-    -- Undo first, then dress: both touch the portrait's mask and crop.
-    local glass = (g.pill and not round and not blizz) and true or false
-    if not round then applyRound(f, o, g, false) end
-    applyGlass(f, g, glass)
-    if not blizz and OF.ApplyBlizzard then OF.ApplyBlizzard(f, o, g, false) end
-    if round then applyRound(f, o, g, true) end
-    if blizz then OF.ApplyBlizzard(f, o, g, true) end
-    if round or blizz then
+    applyRound(f, o, g, round)
+    if round then
         f.plate:SetShown(false)
         f.portraitPlate:SetShown(false)
     end
-    -- The light edge at the end of the fill; Blizzard's bars have none.
-    if f.spark then f.spark:SetShown(not blizz) end
     -- The layout painted the usual colours: a threat colour that is up comes back.
     if f.threatLast and round then OF.RoundThreat(f, f.threatColor) end
 end
 
--- Designer preview: round portrait, Blizzard's art, the note on the fixed size.
-function OF.StylePreview(preview, g, scale)
-    local blizz, round = g.fixed and g.spec, g.round
-    if preview.plate then preview.plate:SetShown(not (blizz or round)) end
+-- Designer preview: the round portrait.
+function OF.StylePreview(preview, g)
+    local round = g.round and true or false
+    if preview.plate then preview.plate:SetShown(not round) end
     local port = preview.portrait
     if port and not preview.circle and preview.CreateMaskTexture then
         preview.circle = preview:CreateMaskTexture()
         preview.circle:SetTexture(CIRCLE, CLAMP, CLAMP)
         preview.circle:SetAllPoints(port)
     end
-    if port and preview.circle then
-        local want = (blizz or round) and true or false
-        if want ~= preview.circleOn then
-            if want then port:AddMaskTexture(preview.circle) else port:RemoveMaskTexture(preview.circle) end
-            preview.circleOn = want
-        end
-    end
-    if blizz and not preview.art then
-        preview.art = preview:CreateTexture(nil, "BORDER")
-    end
-    if preview.art then
-        preview.art:SetShown(blizz and true or false)
-        if blizz then
-            local s = g.spec
-            preview.art:SetAtlas(s.prefix, true)
-            local w, h = preview.art:GetWidth(), preview.art:GetHeight()
-            if plain(w) and plain(h) and w and h and w > 0 and h > 0 then preview.art:SetSize(w * scale, h * scale) end
-            preview.art:ClearAllPoints()
-            preview.art:SetPoint(s.art[1], preview, "TOPLEFT", (s.art[2] + g.ox) * scale, (s.art[3] + g.oy) * scale)
-        end
-    end
-    local canvas = preview:GetParent()
-    if canvas and not preview.note then
-        preview.note = Theme:Text(canvas, nil, C.dimmer, "hint")
-        preview.note:SetPoint("BOTTOMLEFT", canvas, "BOTTOMLEFT", 10, 8)
-        preview.note:SetPoint("RIGHT", canvas, "RIGHT", -10, 0)
-        preview.note:SetJustifyH("LEFT")
-    end
-    if preview.note then
-        local note = OF.FixedSizeNote()
-        preview.note:SetText(note and ns.L(note) or "")
-        preview.note:SetShown(note ~= nil)
+    if port and preview.circle and round ~= preview.circleOn then
+        if round then port:AddMaskTexture(preview.circle) else port:RemoveMaskTexture(preview.circle) end
+        preview.circleOn = round
     end
 end
 
--- Element register: the designs lay out before the text entries.
-OF.Elements:Register({ name = "style", order = 170, layoutOrder = 20, layout = OF.LayoutStyle,
-    update = function(f) if OF.UpdateStyle then OF.UpdateStyle(f) end end,
-    events = { UNIT_FACTION = true, UNIT_CLASSIFICATION_CHANGED = true, UNIT_LEVEL = true } })
+-- Element register: the design lays out before the text entries.
+OF.Elements:Register({ name = "style", order = 170, layoutOrder = 20, layout = OF.LayoutStyle })

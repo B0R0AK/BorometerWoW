@@ -31,13 +31,6 @@ function B.FrameBlock(s, f, key)
     for _, field in ipairs(OF.SizeFields(keyOf(key))) do
         s.row(field[2], OF.SizeStepper(UI, f, function() return keyOf(key) end, field, apply))
     end
-    -- Design "Blizzard" has fixed sizes; the note says so.
-    local fixed = s.note("")
-    function fixed:Refresh()
-        local note = OF.FixedSizeNote and OF.FixedSizeNote()
-        self:SetText(note and L(note) or "")
-    end
-    s.watch(fixed)
     s.sub("Texte")
     s.check("Name", fg("showName"), fs_("showName"), apply)
     s.check("Leben als Text", fg("showHealth"), fs_("showHealth"), apply)

@@ -12,14 +12,10 @@ OF.IsTierKey = isTier
 OF.DESIGNS = {
     { "flat", "Flach", "Schlichte Balken, Texte im Balken" },
     { "portrait", "Mit Porträt", "Bild der Einheit neben den Balken, am Ziel rechts" },
-    { "glass", "Glas", "Durchscheinend, Texte über dem Balken" },
-    { "compact", "Kompakt", "Schmal und ohne Rand" },
     { "round", "Rund", "Rundes Porträt im Metallring" },
-    { "blizzard", "Blizzard", "Blizzards Rahmenbilder, feste Größe" },
 }
 -- Designs of a raid tier.
-OF.TIER_DESIGNS = { { "default", "Standard" }, { "flat", "Flach" },
-    { "glass", "Glas" }, { "compact", "Kompakt" } }
+OF.TIER_DESIGNS = { { "default", "Standard" }, { "flat", "Flach" } }
 
 -- Texts moved in the designer sit at fixed spots of one design; another design has other bars.
 local TEXT_KEYS = { "name", "health", "level", "power", "text1", "text2", "text3" }  -- the last three: free texts

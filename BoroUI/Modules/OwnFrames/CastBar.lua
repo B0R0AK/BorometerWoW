@@ -335,8 +335,8 @@ local function place(c)
     if c.veil then
         local OF = ns.OwnFramesModule
         local g = OF.Geometry(k)
-        local left = g.pill or g.bare or (g.round and g.mirror)
-        local right = g.pill or g.bare or (g.round and not g.mirror)
+        local left = g.bare or (g.round and g.mirror)
+        local right = g.bare or (g.round and not g.mirror)
         -- Room at an end: for a round end, or for the part of the bar that lies under the portrait ring.
         local function pad(round, atRing) return round and math.floor(g.health * 0.3) or (atRing and g.under or 0) end
         CL.ApplyVeil(c, lay, w, math.max(12, g.round and g.health or (g.h - (g.power or 0))),
