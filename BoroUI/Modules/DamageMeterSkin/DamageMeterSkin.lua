@@ -284,7 +284,9 @@ local function skinTitleBar(win)
     windows[win].controls = {}
     for _, b in ipairs({ typeDropdown, win.SettingsDropdown, minimize }) do
         if Skin.IsWidget(b) then
-            local wdt = b:GetWidth() or 0
+            -- A size can be a secret value (hidden from addons in combat, comparing it is an error).
+            local wdt = b:GetWidth()
+            if not ns.IsPlain(wdt) or type(wdt) ~= "number" then wdt = 0 end
             local inset = wdt > 26 and math.floor((wdt - 22) / 2) or 0
             local target = b == typeDropdown and (Skin.IsWidget(typeDropdown.Arrow) and typeDropdown.Arrow) or b
             local plate = Theme:Plate(b, { anchor = target, radius = Theme.radius.control, grad = Theme.grad.lift2,

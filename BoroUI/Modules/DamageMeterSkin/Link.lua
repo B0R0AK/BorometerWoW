@@ -25,6 +25,9 @@ function Link:Place(i)
     local s, gap = SIDES[side], cfg().linkGap or 0
     placing = true
     local h, wd = w:GetHeight(), w:GetWidth()
+    -- A secret size (hidden from addons in combat) cannot be compared: treat it as unknown.
+    if not ns.IsPlain(h) then h = nil end
+    if not ns.IsPlain(wd) then wd = nil end
     w:ClearAllPoints()
     w:SetPoint(s[1], prev, s[2], s[5] * gap, s[6] * gap)
     w:SetPoint(s[3], prev, s[4], s[5] * gap, s[6] * gap)

@@ -523,6 +523,17 @@ test("dmskin: secondary windows and spell rows created later", function()
     assert(DMS._hooked[spell] and hookCount[spell] == 4)
 end)
 
+test("dmskin: a new window whose button sizes are secret is skinned without comparing them", function()
+    local win = sessionWindow("DamageMeterSessionWindow4")
+    local function secretSize() return S.secret(40, "number") end
+    win.GetWidth, win.GetHeight = secretSize, secretSize
+    for _, b in ipairs({ win.DamageMeterTypeDropdown, win.SettingsDropdown, win.MinimizeButton }) do
+        if type(b) == "table" then b.GetWidth, b.GetHeight = secretSize, secretSize end
+    end
+    DamageMeter:SetupSessionWindow(4, { sessionWindow = win })
+    assert(DMS._hooked[win.rows[1]], "the window is skinned")
+end)
+
 test("config: migration 2 clears the old ring autoShow", function()
     local db = { profiles = { Old = { ring = { autoShow = true, type = "damage" } } }, version = 1 }
     BorometerDB, saved = db, BorometerDB

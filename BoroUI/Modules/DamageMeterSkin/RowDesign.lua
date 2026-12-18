@@ -188,8 +188,8 @@ function DMS.ApplyRowDesign(entry)
     designed[entry] = true
     local bar = entry.StatusBar
     if not bar then return end
-    local h = entry:GetHeight() or 20
-    if h < 4 then h = 20 end  -- not laid out yet; SetBarHeight brings the real one
+    local h = entry:GetHeight()
+    if not ns.IsPlain(h) or type(h) ~= "number" or h < 4 then h = 20 end  -- not laid out yet; SetBarHeight brings the real one
     -- Remember the real row size for the designer's sample.
     local kind = (DMS.IsSpellRow and DMS.IsSpellRow(entry)) and "spellRow" or "row"
     local real = DMS.RealRow[kind]
@@ -197,7 +197,7 @@ function DMS.ApplyRowDesign(entry)
     local okScale, ts = false, nil
     if bar.Name and type(bar.Name.GetTextScale) == "function" then okScale, ts = pcall(bar.Name.GetTextScale, bar.Name) end
     real.h = h
-    if type(w) == "number" and w > 40 then real.w = w end
+    if ns.IsPlain(w) and type(w) == "number" and w > 40 then real.w = w end
     if okScale and type(ts) == "number" and not ns.IsSecret(ts) and ts > 0 then real.scale = ts end
     -- Icon.
     local iconFrame = ns.Skin.IsWidget(entry.Icon) and entry.Icon or nil

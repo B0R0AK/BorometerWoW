@@ -1297,3 +1297,9 @@ Noch nicht im Spiel geprüft.
 - Die Zeile „Höhe“ ist bei der runden Karte ausgegraut und wird wieder frei, sobald die Form wechselt.
 
 Noch nicht im Spiel geprüft.
+
+## Meter: Fehler beim Öffnen eines weiteren Fensters im Kampf behoben
+
+- Ein zweites Meter-Fenster im Kampf zu öffnen warf einen Fehler („attempt to compare local 'wdt'“): die Breite der Kopfknöpfe ist dann geheim. BoroUI vergleicht geheime Größen nicht mehr, auch nicht beim Andocken der Fenster und beim Zeilendesign.
+
+Noch nicht im Spiel geprüft.
