@@ -103,14 +103,17 @@ local function onEnter(self)
         self.hoverRing:Show()
     end
     if o.tooltip == false or not GameTooltip then return end
-    if InCombatLockdown() and o.tooltipCombat == false then return end
+    if InCombatLockdown() and o.tooltipCombat == false and not IsShiftKeyDown() then return end
     if not UnitExists(self.unit) then return end
     if GameTooltip_SetDefaultAnchor then
         GameTooltip_SetDefaultAnchor(GameTooltip, self)
     else
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
     end
+    -- Tells the tooltip skin that this tooltip is a unit frame's, not one from the world.
+    OF.showingTip = true
     GameTooltip:SetUnit(self.unit)
+    OF.showingTip = nil
     GameTooltip:Show()
     self.tooltipShown = true
 end

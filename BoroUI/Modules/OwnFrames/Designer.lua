@@ -526,10 +526,12 @@ end
 -- Nothing picked: size and design of the frame. Returns the panel's refresh.
 function D.BuildFramePanel(UI, inspector)
     local sizeSets = {}
+    local setHint
     local function frameChanged(field)
         return function()
             apply(false, "frame:" .. current .. ":" .. field)
             ns.Debug.Guard("Designer", drawPreview)
+            setHint()
         end
     end
     for _, mode in ipairs({ "frame", "tier" }) do
@@ -542,7 +544,7 @@ function D.BuildFramePanel(UI, inspector)
             local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
             local lb = Theme:Text(inspector, nil, C.dim, "label")
             lb:SetPoint("TOPLEFT", col * 330, -64 - row * 36)
-            lb:SetText(L(field[2]))
+            lb:SetText(L(field.short or field[2]))
             local st = OF.SizeStepper(UI, inspector, function() return current end, field, frameChanged(field[1]))
             st:SetPoint("TOPLEFT", col * 330 + 110, -60 - row * 36)
             set[#set + 1] = lb
@@ -563,6 +565,12 @@ function D.BuildFramePanel(UI, inspector)
     designHint:SetJustifyH("LEFT")
     designHint:SetWordWrap(true)
     local frameParts = { designLabel, design, designHint }
+    -- The hint also says what the two sizes come to.
+    function setHint()
+        local size = OF.SizeResult(current)
+        designHint:SetText((size and (size .. "\n") or "")
+            .. L(isTier(current) and "Design dieser Stufe" or "Design: gilt für alle Fenster außer den Raid-Stufen"))
+    end
     D._frameFields = { sets = sizeSets, design = design }  -- tests
     return function(has)
         local tier = isTier(current)
@@ -576,7 +584,7 @@ function D.BuildFramePanel(UI, inspector)
         for _, part in ipairs(frameParts) do part:SetShown(not has) end
         if not has then
             design:Refresh()
-            designHint:SetText(L(tier and "Design dieser Stufe" or "Gilt für alle Fenster außer den Raid-Stufen"))
+            setHint()
         end
     end
 end

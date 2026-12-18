@@ -968,7 +968,7 @@ function M.PlaceInGroup(f, u)
     local o = M.FrameConfig(u.key)
     a:SetSize(M.Geometry(u.key, o).w * M.ScaleOf(o), 20)
     -- Gap: partyGap for the party, groupGap for the bosses.
-    local gap = (u.group == "party" and cfg().partyGap) or cfg().groupGap or 8
+    local gap = u.group == "party" and (cfg().partyGap or 8) or cfg().groupGap or 8
     -- The real size from layout, not recomputed.
     local w, h = f:GetWidth(), f:GetHeight()
     if not w or w <= 0 then w = M.Geometry(u.key, o).w end

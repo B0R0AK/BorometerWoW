@@ -60,9 +60,9 @@ function OF.ResetTextPlaces()
 end
 
 -- Size fields: key, label, min, max, step, kind (px | pxOff | pxAuto | pct). pageOnly: not in the
--- designer, which has room for four.
+-- designer, which has room for four. short: the label in the designer's narrow column.
 local FRAME_SIZE = {
-    { "scale", "Skalierung", 0.5, 2, 0.05, "pct" },
+    { "scale", "Größe dieses Fensters", 0.5, 2, 0.05, "pct", short = "Größe" },
     { "width", "Breite", 40, 600, 1, "px" },
     { "health", "Lebensbalken", 6, 120, 1, "px" },
     { "power", "Kraftbalken", 0, 40, 1, "pxOff" },
@@ -84,6 +84,14 @@ local FORMAT = {
     pxAuto = function(v) return v == 0 and L("Automatisch") or px(v) end,
     pct = function(v) return ("%d\194\160%%"):format(math.floor(v * 100 + 0.5)) end,
 }
+
+-- "120 % × all frames 85 % = 102 %": the size of a frame and the size of all frames multiply.
+function OF.SizeResult(key)
+    if isTier(key) then return nil end
+    local o = OF.FrameConfig(key)
+    return L("Ergebnis: %s × alle Einheitenfenster %s = %s"):format(FORMAT.pct(math.max(0.5, math.min(2, o.scale or 1))),
+        FORMAT.pct(OF.ScaleOf({ scale = 1 })), FORMAT.pct(OF.ScaleOf(o)))
+end
 
 -- A stepper for one size field; key is a frame key or a function giving one.
 function OF.SizeStepper(UI, parent, key, field, onChange)

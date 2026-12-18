@@ -527,9 +527,69 @@ test("config: migration 2 clears the old ring autoShow", function()
     local db = { profiles = { Old = { ring = { autoShow = true, type = "damage" } } }, version = 1 }
     BorometerDB, saved = db, BorometerDB
     ns.Config._init()
-    assert(db.version == 3 and db.profiles.Old.ring.autoShow == nil, "old autoShow kept")
+    assert(db.version == 4 and db.profiles.Old.ring.autoShow == nil, "old autoShow kept")
     BorometerDB = saved
     ns.Config._init()
+end)
+
+test("config: migration 4 gives the party the gap it showed, the boss gap no longer moves the party", function()
+    local db = { version = 3, profiles = {
+        Wide = { ownframes = { groupGap = 20 } },
+        Own = { ownframes = { groupGap = 20, partyGap = 4 } },
+        Plain = { ownframes = {} },
+    } }
+    local saved = BorometerDB
+    BorometerDB = db
+    ns.Config._init()
+    assert(db.version == 4 and db.profiles.Wide.ownframes.partyGap == 20, "the party keeps the gap it followed")
+    assert(db.profiles.Own.ownframes.partyGap == 4 and db.profiles.Plain.ownframes.partyGap == nil, "own and unset values stay")
+    BorometerDB = saved
+    ns.Config._init()
+    -- Live: a new boss gap leaves the party's rows where they are.
+    local OF = ns.OwnFramesModule
+    local c = ns.Config:Get("ownframes")
+    local gg, pg = c.groupGap, c.partyGap
+    c.partyGap = nil
+    OF:Apply()
+    local f = BorometerUnit_party1
+    local before = f.points[1][5]
+    c.groupGap = 40
+    OF:Apply()
+    assert(f.points[1][5] == before, "party row unmoved: " .. tostring(f.points[1][5]) .. " vs " .. tostring(before))
+    c.groupGap, c.partyGap = gg, pg
+    OF:Apply()
+end)
+
+test("unit frames: the size line multiplies both sizes; the combat tooltip switch lives on the page Tooltips", function()
+    local OF = ns.OwnFramesModule
+    local c = ns.Config:Get("ownframes")
+    local o = OF.FrameConfig("player")
+    local scale, all, tc = o.scale, c.allScale, c.tooltipCombat
+    o.scale, c.allScale = 1.2, 0.85
+    local line = OF.SizeResult("player")
+    assert(line:find("120") and line:find("85") and line:find("102"), line)
+    assert(OF.SizeResult("raid20") == nil, "raid tiers have their own scale")
+    o.scale, c.allScale = scale, all
+    -- The switch on the page Tooltips is the unit frames' own value, turned round.
+    local St = ns.Settings
+    St:Open("tooltips", "place")
+    local check
+    for _, e in ipairs(St:Search("BoroUI's unit frames")) do if e.key == "tooltips" then check = e.obj end end
+    assert(check, "switch found on the page Tooltips")
+    c.tooltipCombat = false
+    -- Hiding unit tooltips in the world does not reach a unit frame's tooltip.
+    local T = ns.Config:Get("tooltips")
+    local hide = T.combatHide
+    T.combatHide = true
+    S.inCombat = true
+    local P = ns.TooltipSkin.Place
+    assert(P.HideUnit(GameTooltip) == true, "world unit hidden in combat")
+    OF.showingTip = true
+    assert(P.HideUnit(GameTooltip) == nil, "a unit frame's tooltip is not the world switch's business")
+    OF.showingTip = nil
+    S.inCombat = nil
+    T.combatHide, c.tooltipCombat = hide, tc
+    BorometerSettings:Hide()
 end)
 
 test("config: migration 3 turns the group aura settings of every profile into aura elements", function()
@@ -545,7 +605,7 @@ test("config: migration 3 turns the group aura settings of every profile into au
     local saved = BorometerDB
     BorometerDB = db
     ns.Config._init()
-    assert(db.version == 3, "version 3")
+    assert(db.version == 4, "all migrations ran")
     local f = db.profiles.Healer.ownframes.frames
     local d, b = f.party.elements.debuffs, f.party.elements.buffs
     assert(f.party.groupAuras and d.show and d.perRow == 3 and d.max == 6 and d.size == 18 and d.filter == "mine", "debuffs")
@@ -13331,7 +13391,7 @@ test("meter layout: the page shows the twelve values of Blizzard's active layout
     St:GoTo(hit)
     assert(f.area == "rows" and hit.obj:IsShown(), "and opens it")
     hit = nil
-    for _, e in ipairs(St:Search("Change Blizzard's meter settings from BoroUI")) do if e.key == "meter" then hit = e end end
+    for _, e in ipairs(St:Search("Values: BoroUI writes into Blizzard's layout")) do if e.key == "meter" then hit = e end end
     assert(hit and hit.page:find("General"), "the switch is found")
     assert(#E.saved == 0 and #E.setActive == 0 and #E.added == 0, "reading never writes")
     SlashCmdList.BOROMETER("meterlayout")
@@ -19162,7 +19222,7 @@ test("tooltips: comparison and clicked-link tooltips in the same plate; scale; t
     local where = {}
     for _, e in ipairs(St.BuildIndex()) do if not e.isPage then where[e.text] = where[e.text] or e.key end end
     for _, german in ipairs({ "Farbe am Rand", "Größe der Tooltips", "Abstand zur Maus", "Tooltips im BoroUI-Look",
-        "Tooltips von Einheiten im Kampf ausblenden (Umschalt zeigt sie)", "Tooltip-Platz setzen" }) do
+        "Einheiten in der Welt", "Einheitenfenstern von BoroUI", "Tooltip-Platz setzen" }) do
         assert(where[ns.L(german)] == "tooltips", german .. " found on " .. tostring(where[ns.L(german)]))
     end
     -- One switch per feature: the list on "Fenster und Skins" links to this page instead.
@@ -19897,7 +19957,7 @@ test("tooltip contents: who in the group targets the unit, once per build, +N fr
 end)
 
 tipCase.labels = { "Spielernamen in Klassenfarbe", "Ziel der Einheit zeigen", "Gegenstände immer vergleichen (ohne Umschalt)",
-    "Auch Welt-Objekte im Kampf ausblenden (Briefkasten, Kisten, Erze)", "IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)",
+    "Welt-Objekten (Briefkasten, Kisten, Erze)", "IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)",
     "Titel im Namen zeigen", "Realm im Namen", "Eigene Gilde hervorheben", "Gildenrang zeigen", "Fraktions- und PvP-Zeile",
     "Anzahl in Taschen und Bank zeigen", "Quelle einer Aura zeigen („Von: Name“)", "Leben in Prozent unter dem Tooltip",
     "Reittier aufgesessener Spieler zeigen", "Zeigen, wer aus der Gruppe die Einheit im Ziel hat" }

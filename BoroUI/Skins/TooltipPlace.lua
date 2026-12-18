@@ -38,6 +38,8 @@ end
 -- true ends Blizzard's processing of this unit tooltip. Shift shows it anyway.
 function P.HideUnit(tooltip)
     if tooltip ~= rawget(_G, "GameTooltip") then return end
+    -- BoroUI's unit frames have their own switch (Status.lua).
+    if ns.OwnFramesModule and ns.OwnFramesModule.showingTip then return end
     if cfg().combatHide and InCombatLockdown() and not IsShiftKeyDown() then return true end
 end
 

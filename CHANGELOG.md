@@ -1262,3 +1262,12 @@ Noch nicht im Spiel geprüft.
 - Der Zeichencode der drei Designs ist weg (eine Datei mit rund 500 Zeilen, dazu die Sonderfälle im Aufbau der Fenster und in der Vorschau des Designers). Der Hinweis „Design Blizzard: feste Größe …“ entfällt.
 
 Noch nicht im Spiel geprüft.
+
+## Prüfbericht: die vier Punkte „doppelt oder im Streit“
+
+- Tooltips im Kampf: Die drei Schalter stehen jetzt zusammen unter Tooltips › Platz › Im Kampf (Einheiten in der Welt, Einheitenfenster von BoroUI, Welt-Objekte). Jeder gilt nur für seine Sache; „Einheiten in der Welt“ blendet den Tooltip eines Einheitenfensters nicht mehr mit aus. Umschalt zeigt jetzt auch den Tooltip am Einheitenfenster. Bei den Einheitenfenstern steht ein Knopf, der dorthin führt.
+- Abstand der Bossfenster: Er verschiebt die Gruppe nicht mehr mit. Profile, deren Gruppe dem Boss-Abstand gefolgt ist, bekommen diesen Wert einmalig als eigenen Gruppenabstand, damit sich nichts verschiebt.
+- Größe der Einheitenfenster: „Größe aller Einheitenfenster“ und „Größe dieses Fensters“ statt zweimal „Skalierung“; darunter und im Designer steht das Ergebnis, zum Beispiel „120 % × alle Einheitenfenster 85 % = 102 %“.
+- Damage Meter: „Platz“ und „Werte“ stehen zusammen unter Allgemein › Zum Ausprobieren, je mit einem Satz wofür und einer gemeinsamen kurzen Warnung. Der Abschnitt „Platz“ unter Fenster erscheint nur noch, wenn BoroUI das Meter platziert.
+
+Noch nicht im Spiel geprüft.

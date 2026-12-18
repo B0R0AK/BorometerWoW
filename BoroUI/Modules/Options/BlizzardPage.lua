@@ -181,10 +181,21 @@ function P.Chat(s, f)
         replaced = "Chattynator ist geladen und zeichnet den Chat selbst; BoroUI platziert ihn nicht." })
 end
 
--- Section "Platz" of the page "Damage Meter".
+-- Section "Platz" of the page "Damage Meter": only while BoroUI places the meter.
 function P.Meter(s, f)
-    s.section("Platz (riskant)", "Aus ist die Vorgabe; Platz und Größe stellt Blizzards Edit Mode ein")
-    s.note("Platziert BoroUI das Meter, stört das Blizzards eigenen Code: im Kampf kamen dann Fehlermeldungen im Meter "
-        .. "und im Edit Mode. Deshalb ist der Schalter aus. Einschalten nur zum Ausprobieren.")
-    P.HolderRows(s, f, "meter", { hold = "Damage Meter von BoroUI platzieren (riskant)", move = "Meter verschieben" })
+    s.section("Platz", "BoroUI platziert das Meter; der Schalter steht unter „Allgemein“")
+    s.needs(function() return P.HolderOn("meter") end)
+    P.HolderRows(s, f, "meter", {})
+    s.needs(nil)
+end
+
+-- The switch that lets BoroUI place the meter, on the page "Damage Meter".
+function P.MeterSwitch(s)
+    local function cfg() return holderCfg("meter") end
+    if P.started.meter == nil then P.started.meter = cfg().enabled end
+    local check = s.check("Platz: BoroUI verschiebt das Meter (wirkt nach /reload)", function() return cfg().enabled end,
+        function(v) cfg().enabled = v end, function() s.refresh() end)
+    s.enable(check, function() return ns.Config:IsModuleEnabled("Holders") end)
+    s.note("Wofür: das Meter frei setzen, ohne den Edit Mode zu öffnen.")
+    return check
 end

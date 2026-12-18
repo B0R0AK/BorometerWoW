@@ -212,7 +212,7 @@ function P.BuildGroup()
     s.row("Kacheln", UI.Choice(f, { { "horizontal", "Nebeneinander" }, { "vertical", "Untereinander" } },
         og("partyDir"), os_("partyDir"), apply))
     s.row("Je Reihe", UI.Stepper(f, og("partyPerRow"), os_("partyPerRow"), 1, 5, 1, tostring, apply))
-    s.row("Abstand", UI.Stepper(f, function() local o = ns.Config:Get("ownframes") return o.partyGap or o.groupGap or 8 end,
+    s.row("Abstand", UI.Stepper(f, function() return ns.Config:Get("ownframes").partyGap or 8 end,
         os_("partyGap"), 0, 60, 1, px, apply, { edit = true }))
     s.action("Kacheln wie Blizzards Raidfenster einrichten", 300, "Kacheln, Größe und Texte wie Blizzards Gruppenkacheln",
         function() OF.ApplyTilePreset() s.refresh() end)

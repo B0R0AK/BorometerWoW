@@ -142,12 +142,15 @@ function P.Build()
     s.note("„Wie Blizzard“: unten rechts, verschiebbar in Blizzards Edit Mode. „An fester Stelle“: der Griff "
         .. "„Tooltip“ im Verschiebemodus; der Tooltip wächst von dort in den Schirm hinein. Tooltips, die an "
         .. "ihrem Knopf hängen (Taschen, Menüs, Minimap), bleiben dort.")
-    s.section("Im Kampf", "Weniger Tooltips, wenn es eng wird")
-    s.check("Tooltips von Einheiten im Kampf ausblenden (Umschalt zeigt sie)", cfgGet("combatHide"), cfgSet("combatHide"), apply)
-    s.check("Auch Welt-Objekte im Kampf ausblenden (Briefkasten, Kisten, Erze)", cfgGet("combatHideObjects"),
-        cfgSet("combatHideObjects"), apply)
-    s.note("Gilt für Einheiten (Welt, Einheitenfenster) und auf Wunsch für Objekte in der Welt. Zauber und Gegenstände "
-        .. "bleiben: ihr Tooltip lässt sich nicht sauber von dem im Zauberbuch oder in der Tasche unterscheiden.")
+    s.section("Im Kampf", "Umschalt zeigt sie trotzdem")
+    s.sub("Im Kampf ausblenden bei")
+    s.check("Einheiten in der Welt", cfgGet("combatHide"), cfgSet("combatHide"), apply)
+    -- Stored with BoroUI's unit frames, as "show in combat".
+    s.check("Einheitenfenstern von BoroUI", function() return ns.Config:Get("ownframes").tooltipCombat == false end,
+        function(v) ns.Config:Get("ownframes").tooltipCombat = not v end, apply)
+    s.check("Welt-Objekten (Briefkasten, Kisten, Erze)", cfgGet("combatHideObjects"), cfgSet("combatHideObjects"), apply)
+    s.note("Jeder Schalter gilt nur für seine Sache. Zauber und Gegenstände bleiben: ihr Tooltip lässt sich nicht "
+        .. "sauber von dem im Zauberbuch oder in der Tasche unterscheiden.")
 
     P.Units(s, f)
     P.More(s)

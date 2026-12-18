@@ -4,7 +4,7 @@ local _, ns = ...
 local Config = {}
 ns.Config = Config
 
-local DB_VERSION = 3
+local DB_VERSION = 4
 local defaults = {}
 local db, profile
 
@@ -33,6 +33,13 @@ local migrations = {
         if not (OF and OF.MigrateGroupAuras) then return end
         for _, p in pairs(db.profiles or {}) do
             if type(p) == "table" then ns.Debug.Guard("Config", OF.MigrateGroupAuras, p) end
+        end
+    end,
+    -- 4: the party's gap no longer follows the boss frames' gap; a party that did keeps its place.
+    [4] = function(db)
+        for _, p in pairs(db.profiles or {}) do
+            local o = type(p) == "table" and p.ownframes
+            if type(o) == "table" and o.partyGap == nil and type(o.groupGap) == "number" then o.partyGap = o.groupGap end
         end
     end,
 }

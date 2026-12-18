@@ -83,14 +83,14 @@ function LO.General(s, f)
         .. "Sichtbarkeit, Spec-Symbol, Klassenfarbe) stehen unter „Fenster“ und „Zeilen“. BoroUI zeigt dort immer, was "
         .. "Blizzards aktives Edit-Mode-Layout enthält.")
     f.blizz = f.blizz or {}
-    f.blizz.write = s.check("Blizzards Meter-Einstellungen von BoroUI aus ändern",
+    s.sub("Zum Ausprobieren (beide aus ist die Vorgabe)")
+    f.blizz.place = ns.BlizzardPage.MeterSwitch(s)
+    f.blizz.write = s.check("Werte: BoroUI schreibt in Blizzards Layout",
         function() return BL.WriteOn() end,
         function(v) ns.Config:Get("meter").blizzWrite = v and true or false end)
-    s.note("Vorgabe aus: dann ändert sie nur der Edit Mode. Eingeschaltet schreibt BoroUI die Werte in Blizzards aktives "
-        .. "Layout, Blizzard wendet es selbst an. Nur außerhalb des Kampfes, nicht bei offenem Edit Mode, ohne Rückgängig. "
-        .. "Aus, weil erst das Spiel zeigt, ob Blizzards Meter danach im Kampf ohne Fehler läuft. Zum Testen: einschalten, "
-        .. "einen Wert ändern, kämpfen; meldet das Meter einen Fehler, /reload und wieder ausschalten. /boro meterlayout "
-        .. "zeigt, was BoroUI liest.")
+    s.note("Wofür: Balkenhöhe, Abstand und Zahlen hier statt im Edit Mode ändern. Nur außerhalb des Kampfes, ohne Rückgängig.")
+    s.note("Beides greift in Blizzards eigenen Code ein. Meldet das Meter im Kampf einen Fehler: /reload und den "
+        .. "Schalter wieder ausschalten. /boro meterlayout zeigt, was BoroUI liest.")
     f.blizz.generalStatus = status(s)
     local own
     own = s.action("Eigenes Layout anlegen", 220,
