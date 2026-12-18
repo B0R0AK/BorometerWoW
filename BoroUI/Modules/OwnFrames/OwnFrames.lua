@@ -66,7 +66,8 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     threatEnemy = false,
     -- Tooltip, status text and icons, target and hover edge, class resources.
     tooltip = true, tooltipCombat = true, statusText = true, statusAway = false, statusIcons = true, targetBorder = true, hover = true,
-    classPower = true, classPowerPos = "below", comboRing = true,
+    classPower = true, classPowerPos = "below", comboAt = "segments",  -- combo points at the target's ring: segments | dots | row (at the player)
+   
     -- Mana cost preview on the player's power bar while casting (ManaCost.lua).
     manaCost = true,
     -- Cast bars (CastBar.lua, CastLayout.lua).

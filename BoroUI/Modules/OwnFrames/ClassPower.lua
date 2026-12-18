@@ -51,14 +51,22 @@ local function comboUpdate()
     local o = cfg()
     local show = o.classPower ~= false and comboWanted() and UnitExists("target") and true or false
     -- At the ring when the design has one, else in the row.
-    local atRing = ring ~= nil and ring.active and o.comboRing ~= false
+    local style = o.comboAt or "segments"
+    local atRing = ring ~= nil and ring.active and style ~= "row"
     if combo then combo:SetShown(show and not atRing) end
-    if ring then ring:SetShown(show and atRing) end
+    if ring then
+        ring:SetShown(show and atRing)
+        ring.arc:SetShown(style == "segments")
+        ring.round:SetShown(style == "dots")
+    end
     if not show then return end
     local points = GetComboPoints("player", "target")
     for i = 1, PIPS do
         if combo then combo.pips[i]:SetValue(points) end
-        if ring then ring.segs[i]:SetValue(points) end
+        if ring then
+            ring.segs[i]:SetValue(points)
+            ring.dots[i]:SetValue(points)
+        end
     end
 end
 -- Only where Blizzard keeps the points on the target frame (Forever); Retail has its own bar.
@@ -80,6 +88,8 @@ end
 -- d: outer diameter of the ring; mirror: the portrait is on the right, the arc goes to the right.
 -- RADIUS: where the arc lies in its picture (part of the half). ELITE: room for the second ring
 -- an elite or boss carries (Crest.lua).
+-- The second look: five round dots on the same arc, each a small bar with a disc as its picture.
+local DOT, DOT_BACK, DOT_OUT, DOT_FROM, DOT_STEP = 9, 13, 8, 15, -30  -- degrees, clockwise from east
 local SEG_FILE = "Interface\\AddOns\\BoroUI\\Media\\uf-combo-%s%s.tga"
 local SEG_RADIUS, SEG_OUT, SEG_ELITE = 0.80, 3.5, 1.13
 function M.Ring(parent, portrait, d, on, mirror)
@@ -88,18 +98,39 @@ function M.Ring(parent, portrait, d, on, mirror)
         if not on then return end
         local C = ns.Theme.color
         ring = CreateFrame("Frame", "BorometerComboRing", parent)
-        ring.back = ring:CreateTexture(nil, "BACKGROUND")
+        ring.arc = CreateFrame("Frame", nil, ring)
+        ring.arc:SetAllPoints(ring)
+        ring.back = ring.arc:CreateTexture(nil, "BACKGROUND")
         ring.back:SetAllPoints(ring)
         ring.back:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], 0.9)
-        ring.rest = ring:CreateTexture(nil, "BORDER")
+        ring.rest = ring.arc:CreateTexture(nil, "BORDER")
         ring.rest:SetAllPoints(ring)
         ring.rest:SetVertexColor(C.ridge[1], C.ridge[2], C.ridge[3], 1)
-        ring.segs = {}
+        ring.round = CreateFrame("Frame", nil, ring)
+        ring.round:SetAllPoints(ring)
+        ring.segs, ring.dots = {}, {}
+        local disc = ns.Theme.shape.round.fill
         for i = 1, PIPS do
-            local seg = CreateFrame("StatusBar", nil, ring)
+            local seg = CreateFrame("StatusBar", nil, ring.arc)
             seg:SetAllPoints(ring)
             seg:SetMinMaxValues(i - 1, i)
             ring.segs[i] = seg
+            local dot = CreateFrame("StatusBar", nil, ring.round)
+            dot:SetSize(DOT, DOT)
+            dot:SetMinMaxValues(i - 1, i)
+            dot:SetStatusBarTexture(disc)
+            dot:SetStatusBarColor(C.gold[1], C.gold[2], C.gold[3])
+            -- Under the gold: a dark disc as the edge and a bronze one as the empty dot.
+            dot.back = ring.round:CreateTexture(nil, "BACKGROUND")
+            dot.back:SetTexture(disc)
+            dot.back:SetSize(DOT_BACK, DOT_BACK)
+            dot.back:SetPoint("CENTER", dot, "CENTER", 0, 0)
+            dot.back:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], 0.95)
+            dot.rest = ring.round:CreateTexture(nil, "BORDER")
+            dot.rest:SetTexture(disc)
+            dot.rest:SetAllPoints(dot)
+            dot.rest:SetVertexColor(C.ridge[1], C.ridge[2], C.ridge[3], 1)
+            ring.dots[i] = dot
         end
         comboWatch()
     end
@@ -125,6 +156,13 @@ function M.Ring(parent, portrait, d, on, mirror)
                 t:SetSnapToPixelGrid(false)
                 t:SetTexelSnappingBias(0)
             end
+        end
+        -- The dots on a circle around the portrait, from a little below the side up past the top.
+        local reach = d * SEG_ELITE / 2 + DOT_OUT
+        for i, dot in ipairs(ring.dots) do
+            local a = math.rad(DOT_FROM + (i - 1) * DOT_STEP)
+            dot:ClearAllPoints()
+            dot:SetPoint("CENTER", ring, "CENTER", math.cos(a) * reach * (mirror and 1 or -1), -math.sin(a) * reach)
         end
     end
     comboUpdate()

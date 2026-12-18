@@ -10658,16 +10658,25 @@ test("combo points (Forever): own row under the player frame, the count goes to 
     CP.Ring(top, portrait, 66, true, true)
     local _, ring = CP.Combo()
     assert(ring.back.texture:find("uf%-combo%-r%-back"), "portrait on the right: the arc on the right")
-    assert(ring and #ring.segs == 5 and ring:IsShown() and not row:IsShown(), "segments shown, the row hidden")
+    assert(ring and #ring.segs == 5 and ring:IsShown() and ring.arc:IsShown() and not ring.round:IsShown() and not row:IsShown(), "segments shown, the row hidden")
     assert(ring.points[1][2] == portrait and ring.w > 66, "around the portrait, outside its ring")
     for i, seg in ipairs(ring.segs) do
         assert(seg.min == i - 1 and seg.max == i and rawequal(seg.value, points), "segment " .. i .. " takes the secret count")
     end
     local o = ns.Config:Get("ownframes")
-    o.comboRing = false
+    -- The second look: round dots on the same arc, right of a portrait on the right.
+    o.comboAt = "dots"
+    CP.Apply()
+    assert(ring:IsShown() and ring.round:IsShown() and not ring.arc:IsShown(), "dots in place of the segments")
+    for i, dot in ipairs(ring.dots) do
+        assert(dot.min == i - 1 and dot.max == i and rawequal(dot.value, points), "dot " .. i .. " takes the secret count")
+        assert(i == 5 or dot.points[1][4] > 0, "right of the portrait (the last one just past the top)")
+    end
+    assert(ring.dots[1].points[1][5] < 0 and ring.dots[5].points[1][5] > ring.dots[1].points[1][5], "from below the side upwards")
+    o.comboAt = "row"
     CP.Apply()
     assert(row:IsShown() and not ring:IsShown(), "switch off: the row again")
-    o.comboRing = true
+    o.comboAt = "segments"
     CP.Ring(top, portrait, 0, false)
     assert(row:IsShown() and not ring:IsShown(), "another design: the row again")
     -- A mage has none.
