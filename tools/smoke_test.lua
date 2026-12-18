@@ -10622,6 +10622,43 @@ test("unit frames phase A: Blizzard's class resources and totems move under Boro
     PlayerFrame, PetFrame, RuneFrame, PlayerBottomManagedFrameContainer = oldPlayer, oldPet, nil, nil
 end)
 
+test("combo points (Forever): own row under the player frame, the count goes to the bars unread", function()
+    local OF = ns.OwnFramesModule
+    local CP = OF.ClassPower
+    assert(CP.Combo() == nil, "Retail: no row, Blizzard's bar is in the container")
+    -- Forever: Blizzard's combo frame exists (on its hidden target frame).
+    local oldClass, oldCombo = UnitClass, GetComboPoints
+    ComboFrame = CreateFrame("Frame")
+    local points = S.secret(3, "number")
+    GetComboPoints = function() return points end
+    UnitClass = function() return "Rogue", "ROGUE" end
+    local oldPlayer = PlayerFrame
+    PlayerFrame = CreateFrame("Frame")
+    PlayerBottomManagedFrameContainer = select(2, CP._state()) or CreateFrame("Frame", nil, PlayerFrame)
+    -- A second adopt is a no-op in the addon; the row is built through the same path.
+    CP.BuildCombo()
+    local row = CP.Combo()
+    assert(row and #row.pips == 5 and row:GetParent() == CP._state(), "five pips on the holder")
+    S.unitExists = S.unitExists or {}
+    S.unitExists.target = true
+    row.scripts.OnEvent(row, "PLAYER_TARGET_CHANGED")
+    assert(row:IsShown(), "shown with a target")
+    for i, pip in ipairs(row.pips) do
+        assert(pip.min == i - 1 and pip.max == i, "pip " .. i .. " fills between " .. (i - 1) .. " and " .. i)
+        assert(rawequal(pip.value, points), "the secret count reaches the bar as it is")
+    end
+    S.unitExists.target = nil
+    row.scripts.OnEvent(row, "PLAYER_TARGET_CHANGED")
+    assert(not row:IsShown(), "no target: hidden")
+    -- A mage has none.
+    S.unitExists.target = true
+    UnitClass = function() return "Mage", "MAGE" end
+    row.scripts.OnEvent(row, "PLAYER_TARGET_CHANGED")
+    assert(not row:IsShown(), "a class without combo points: hidden")
+    S.unitExists.target = nil
+    UnitClass, GetComboPoints, ComboFrame, PlayerFrame, PlayerBottomManagedFrameContainer = oldClass, oldCombo, nil, oldPlayer, nil
+end)
+
 test("class resources: free place of their own in the move mode, back at the frame", function()
     local OF = ns.OwnFramesModule
     local CP = OF.ClassPower
