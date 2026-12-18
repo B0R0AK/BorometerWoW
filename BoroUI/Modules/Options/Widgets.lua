@@ -444,14 +444,14 @@ function UI.Dialog(title, hint, width, height, root)
     head:SetPoint("TOPLEFT")
     head:SetPoint("TOPRIGHT")
     head:SetHeight(46)
-    f.headLine = Theme:Hairline(f, head, "bottom", C.hair)
     local word = Theme:Display(head, "wordmark", C.dim)
     word:SetPoint("TOPLEFT", 16, -8)
     word:SetText("BoroUI")
     f.head = head
     local t = Theme:Display(head, "section", C.text)
     t:SetPoint("TOPLEFT", word, "BOTTOMLEFT", 0, -1)
-    t:SetText(L(title))
+    t:SetText(Theme.Upper(L(title)))
+    f.titleText = t  -- tests
     if hint then
         local h = Theme:Text(head, nil, C.dim, "hint")
         h:SetPoint("BOTTOMLEFT", t, "BOTTOMRIGHT", 8, 2)

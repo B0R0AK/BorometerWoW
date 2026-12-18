@@ -52,7 +52,7 @@ function I.BuildList(win, UI, PAD, LIST_W)
     local list = CreateFrame("Frame", nil, win)
     list:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -96)
     list:SetSize(LIST_W, 470)
-    Theme:Plate(list, { radius = Theme.radius.nest, fill = C.wellDeep, ring = C.hair, keepRing = true })
+    list.card = Theme:Plate(list, { radius = Theme.radius.nest, fill = C.pitch, alpha = 0.42, ring = false })
     local head = UI.FieldHead(list, "Elemente")
     head:SetPoint("TOPLEFT", 10, -8)
     for i, el in ipairs(D.ELEMENTS) do

@@ -27448,4 +27448,15 @@ test("settings look: heads in capitals with a stroke, switches, banded rows, a g
     end
 end)
 
+test("designer windows follow the settings' look: title in capitals, no line, lists and stage without an edge", function()
+    local UI, C = ns.UI, ns.Theme.color
+    local d = UI.Dialog("Designer", "Hinweis", 400, 300, true)
+    assert(d.titleText.text == "DESIGNER" and d.headLine == nil, "title in capitals, no line under the head")
+    assert(d.plate, "the window keeps its plate with the edge")
+    local D = ns.OwnFramesModule.Designer
+    D.Open("player")
+    local card = D._list.card
+    assert(card and card.ring == nil, "the element list is a card without an edge")
+end)
+
 print(("OK %d tests"):format(passed))
