@@ -18,6 +18,11 @@ end
 local function choice(label, choices, get, set, apply)
     return { kind = "choice", label = label, choices = choices, get = get, set = set, apply = apply }
 end
+-- Greys a row out while `pred` says no.
+local function when(row, pred)
+    row.when = pred
+    return row
+end
 local function button(label, onClick) return { kind = "button", label = label, onClick = onClick } end
 -- A stepper from a page's shared definition { label, min, max, step }.
 local function shared(def, get, set, fmt, apply, max)
@@ -142,7 +147,9 @@ local KINDS = {
         return {
             choice("Form", MO.SHAPES, g("shape"), s("shape"), apply),
             shared(MO.MAP_SIZE, g("mapSize"), s("mapSize"), px, apply),
-            shared(MO.MAP_HEIGHT, function() return select(2, ns.MinimapTakeover.Size()) end, s("mapHeight"), px, apply),
+            -- The round map has no height of its own: `when` greys the row out.
+            when(shared(MO.MAP_HEIGHT, function() return select(2, ns.MinimapTakeover.Size()) end, s("mapHeight"), px, apply),
+                function() return ns.Config:Get("minimap").shape ~= "round" end),
             shared(MO.ICON_SCALE, g("iconScale"), s("iconScale"), pct, apply),
             shared(MO.MAP_SCALE, g("mapScale"), s("mapScale"), pct, apply),
         }
@@ -208,6 +215,16 @@ function Q.RowsFor(id)
 end
 
 local win, body, title, built = nil, nil, nil, {}
+-- Rows with a condition: { control, label, pred }, checked again after every change.
+local gated = {}
+local function gate()
+    for _, g in ipairs(gated) do
+        local on = g[3]() and true or false
+        g[1]:SetEnabled(on)
+        local ink = on and C.inkSoft or C.dimmer
+        g[2]:SetTextColor(ink[1], ink[2], ink[3])
+    end
+end
 local current
 -- After a change the element may have another size: its handle follows at once and twice
 -- later. Only the newest change plans the later placings.
@@ -215,6 +232,7 @@ local followTurn = 0
 local function follow(apply)
     return function(...)
         if apply then apply(...) end
+        gate()
         local id = type(current) == "table" and current.id or current
         if not (id and ns.Mover and ns.Mover.Resized) then return end
         ns.Mover:Resized(id, 0, 0)
@@ -331,6 +349,7 @@ function Q.Open(o)
     current = o.entry
     for _, c in ipairs(built) do c:Hide() end
     wipe(built)
+    wipe(gated)
     title:SetText(L(o.entry.label))
     local y = -6
     for _, r in ipairs(Q.RowsFor(o.entry.id)) do
@@ -351,6 +370,7 @@ function Q.Open(o)
         end
         control:SetPoint("TOPLEFT", r.kind == "button" and 14 or 130, y)
         if control.Refresh then control:Refresh() end
+        if r.when then gated[#gated + 1] = { control, label, r.when } end
         built[#built + 1] = control
         y = y - 32
     end
@@ -361,6 +381,7 @@ function Q.Open(o)
         built[#built + 1] = note
         y = y - 24
     end
+    gate()
     win.all:ClearAllPoints()
     win.all:SetPoint("TOPLEFT", body, "TOPLEFT", 14, y - 8)
     win.reset:ClearAllPoints()

@@ -14154,6 +14154,14 @@ test("quick settings take label, limits and choices from the page", function()
     local MO = ns.MinimapOptions
     local shape = row("Minimap", "Form")
     assert(shape and shape.choices == MO.SHAPES and #shape.choices == 3, "square, rounded and round")
+    -- The height is greyed out for the round map.
+    local high, mo = row("Minimap", MO.MAP_HEIGHT[1]), ns.Config:Get("minimap")
+    local was = mo.shape
+    mo.shape = "round"
+    assert(high and high.when and high.when() == false, "round: no height")
+    mo.shape = "rounded"
+    assert(high.when() == true and row("Minimap", MO.MAP_SIZE[1]).when == nil, "else free; the width is always free")
+    mo.shape = was
     local icons = row("Minimap", MO.ICON_SCALE[1])
     assert(icons and icons.min == 0.5 and icons.max == 2, "symbol size 50-200 %")
     local XO = ns.XPBarOptions

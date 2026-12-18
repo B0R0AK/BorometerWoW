@@ -1291,3 +1291,9 @@ Noch nicht im Spiel geprüft.
 - Gilt nur mit „Minimap in BoroUIs Rahmen“.
 
 Noch nicht im Spiel geprüft.
+
+## Schnelleinstellungen: Höhe der Minimap bei Rund ausgegraut
+
+- Die Zeile „Höhe“ ist bei der runden Karte ausgegraut und wird wieder frei, sobald die Form wechselt.
+
+Noch nicht im Spiel geprüft.
