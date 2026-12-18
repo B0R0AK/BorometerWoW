@@ -10641,20 +10641,38 @@ test("combo points (Forever): own row under the player frame, the count goes to 
     assert(row and #row.pips == 5 and row:GetParent() == CP._state(), "five pips on the holder")
     S.unitExists = S.unitExists or {}
     S.unitExists.target = true
-    row.scripts.OnEvent(row, "PLAYER_TARGET_CHANGED")
+    select(3, CP.Combo()).scripts.OnEvent(nil, "PLAYER_TARGET_CHANGED")
     assert(row:IsShown(), "shown with a target")
     for i, pip in ipairs(row.pips) do
         assert(pip.min == i - 1 and pip.max == i, "pip " .. i .. " fills between " .. (i - 1) .. " and " .. i)
         assert(rawequal(pip.value, points), "the secret count reaches the bar as it is")
     end
+    local _, _, watch = CP.Combo()
+    local function fire() watch.scripts.OnEvent(watch, "PLAYER_TARGET_CHANGED") end
     S.unitExists.target = nil
-    row.scripts.OnEvent(row, "PLAYER_TARGET_CHANGED")
+    fire()
     assert(not row:IsShown(), "no target: hidden")
-    -- A mage has none.
+    -- Design "Rund": five segments at the portrait ring take the row's place.
     S.unitExists.target = true
+    local top, portrait = CreateFrame("Frame"), CreateFrame("Frame")
+    CP.Ring(top, portrait, 66, true)
+    local _, ring = CP.Combo()
+    assert(ring and #ring.segs == 5 and ring:IsShown() and not row:IsShown(), "segments shown, the row hidden")
+    assert(ring.points[1][2] == portrait and ring.w > 66, "around the portrait, outside its ring")
+    for i, seg in ipairs(ring.segs) do
+        assert(seg.min == i - 1 and seg.max == i and rawequal(seg.value, points), "segment " .. i .. " takes the secret count")
+    end
+    local o = ns.Config:Get("ownframes")
+    o.comboRing = false
+    CP.Apply()
+    assert(row:IsShown() and not ring:IsShown(), "switch off: the row again")
+    o.comboRing = true
+    CP.Ring(top, portrait, 0, false)
+    assert(row:IsShown() and not ring:IsShown(), "another design: the row again")
+    -- A mage has none.
     UnitClass = function() return "Mage", "MAGE" end
-    row.scripts.OnEvent(row, "PLAYER_TARGET_CHANGED")
-    assert(not row:IsShown(), "a class without combo points: hidden")
+    fire()
+    assert(not row:IsShown() and not ring:IsShown(), "a class without combo points: hidden")
     S.unitExists.target = nil
     UnitClass, GetComboPoints, ComboFrame, PlayerFrame, PlayerBottomManagedFrameContainer = oldClass, oldCombo, nil, oldPlayer, nil
 end)

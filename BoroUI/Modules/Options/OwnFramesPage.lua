@@ -132,6 +132,11 @@ function P.Build()
     -- "Frei": a place of its own in the move mode.
     s.row(P.CLASSPOWER_POS[1], UI.Choice(f, P.CLASSPOWER_POS[2], og("classPowerPos"), os_("classPowerPos"), cpApply))
     s.note("„Frei“: die Leisten bekommen im Verschiebemodus einen eigenen Platz, z. B. zwischen Spieler- und Zielfenster.")
+    -- Forever only: there Blizzard has the combo points on its target frame.
+    if rawget(_G, "ComboFrame") then
+        s.check("Combopunkte am Porträtring (Design „Rund“)", og("comboRing"), os_("comboRing"), cpApply)
+        s.note("Fünf Bogenstücke außen am Ring deines Porträts. Aus oder in einem anderen Design: eine Reihe an der Stelle der Klassenressourcen.")
+    end
     B.BuffTint(s, f, "player")
 
     -- Ziel und Fokus.

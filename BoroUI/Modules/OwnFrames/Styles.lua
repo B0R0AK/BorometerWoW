@@ -28,14 +28,15 @@ function Art.Texture(f, file, layer, sub)
 end
 -- Picks the ring picture for a ring drawn `side` wide: the full one (256 pixels) or a smaller
 -- copy (128, 64). A picture drawn far smaller than it is looks jagged.
-function Art.Sized(t, file, side)
+function Art.SizedFile(region, file, side)
     local _, screen = GetPhysicalScreenSize()
-    local scale = t:GetEffectiveScale()
+    local scale = region:GetEffectiveScale()
     -- Width on the monitor in real pixels.
     local px = plain(scale) and plain(screen) and scale and screen and side * scale * screen / 768 or 256
     local small = px <= 64 and 64 or px <= 128 and 128 or nil
-    t:SetTexture(small and (file:gsub("%.tga$", "-" .. small .. ".tga")) or file)
+    return small and (file:gsub("%.tga$", "-" .. small .. ".tga")) or file
 end
+function Art.Sized(t, file, side) t:SetTexture(Art.SizedFile(t, file, side)) end
 -- The ring around a portrait of diameter d.
 function Art.PlaceRing(t, portrait, d)
     local side = Art.Side(d * Art.GROW)
@@ -274,8 +275,13 @@ local function applyRound(f, o, g, on)
             r.powerLevel = r.powerLevel or f.power:GetFrameLevel()
             f.power:SetFrameLevel(math.max(0, f.health:GetFrameLevel() - 1))
         end
+        -- Combo points as segments at the player's ring (ClassPower.lua).
+        if f.key == "player" and OF.ClassPower then
+            OF.ClassPower.Ring(r.top, f.portrait, g.portraitSize * Art.GROW, not g.bare and not g.mirror)
+        end
         r.on = true
     elseif r and r.on then
+        if f.key == "player" and OF.ClassPower then OF.ClassPower.Ring(r.top, f.portrait, 0, false) end
         r.top:Hide()
         for _, t in ipairs({ f.portrait, r.rim, r.lvRim }) do t:SetParent(f) end
         r.rim:SetShown(false)

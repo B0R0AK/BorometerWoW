@@ -38,7 +38,9 @@ end
 -- addons may show but not read in combat): each pip is a small bar that takes the count as it
 -- is; pip 3 is full from 3 points on. Nothing is compared or counted here.
 local PIPS, PIP_H, PIP_GAP = 5, 6, 3
-local combo
+local combo  -- the row under the frame
+local ring   -- the segments at the portrait ring (design "Rund")
+local watch  -- one frame for the events of both
 local function comboWanted()
     local _, class = UnitClass("player")
     if class == "ROGUE" then return true end
@@ -46,16 +48,87 @@ local function comboWanted()
     return class == "DRUID" and UnitPowerType("player") == (Enum.PowerType.Energy or 3)
 end
 local function comboUpdate()
-    if not combo then return end
-    local show = comboWanted() and UnitExists("target") and true or false
-    combo:SetShown(show)
+    local o = cfg()
+    local show = o.classPower ~= false and comboWanted() and UnitExists("target") and true or false
+    -- At the ring when the design has one, else in the row.
+    local atRing = ring ~= nil and ring.active and o.comboRing ~= false
+    if combo then combo:SetShown(show and not atRing) end
+    if ring then ring:SetShown(show and atRing) end
     if not show then return end
     local points = GetComboPoints("player", "target")
-    for i = 1, PIPS do combo.pips[i]:SetValue(points) end
+    for i = 1, PIPS do
+        if combo then combo.pips[i]:SetValue(points) end
+        if ring then ring.segs[i]:SetValue(points) end
+    end
 end
+-- Only where Blizzard keeps the points on the target frame (Forever); Retail has its own bar.
+local function comboHere() return rawget(_G, "ComboFrame") ~= nil and type(GetComboPoints) == "function" end
+local function comboWatch()
+    if watch then return end
+    watch = CreateFrame("Frame")
+    watch:SetScript("OnEvent", comboUpdate)
+    watch:RegisterEvent("PLAYER_TARGET_CHANGED")
+    watch:RegisterEvent("PLAYER_ENTERING_WORLD")
+    -- Points moved to a new target keep their count, so no power event fires.
+    pcall(watch.RegisterEvent, watch, "COMBO_TARGET_CHANGED")
+    watch:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
+    watch:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
+end
+
+-- Segments at the portrait ring: five arc pieces outside the ring, each a bar over the whole
+-- square with its own picture (tools/gen-combo.py), full or empty as a whole.
+-- d: outer diameter of the ring. RADIUS: where the arc lies in its picture (part of the half).
+local SEG_FILE = "Interface\\AddOns\\BoroUI\\Media\\uf-combo-%s.tga"
+local SEG_RADIUS, SEG_OUT = 0.80, 3.5
+function M.Ring(parent, portrait, d, on)
+    if not comboHere() then return end
+    if not ring then
+        if not on then return end
+        local C = ns.Theme.color
+        ring = CreateFrame("Frame", "BorometerComboRing", parent)
+        ring.back = ring:CreateTexture(nil, "BACKGROUND")
+        ring.back:SetAllPoints(ring)
+        ring.back:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], 0.9)
+        ring.rest = ring:CreateTexture(nil, "BORDER")
+        ring.rest:SetAllPoints(ring)
+        ring.rest:SetVertexColor(C.ridge[1], C.ridge[2], C.ridge[3], 1)
+        ring.segs = {}
+        for i = 1, PIPS do
+            local seg = CreateFrame("StatusBar", nil, ring)
+            seg:SetAllPoints(ring)
+            seg:SetMinMaxValues(i - 1, i)
+            ring.segs[i] = seg
+        end
+        comboWatch()
+    end
+    ring.active = on and true or false
+    if on then
+        local side = (d / 2 + SEG_OUT) * 2 / SEG_RADIUS
+        local Art = OF.RingArt
+        ring:SetParent(parent)
+        ring:SetFrameLevel(parent:GetFrameLevel() + 1)
+        ring:ClearAllPoints()
+        ring:SetPoint("CENTER", portrait, "CENTER", 0, 0)
+        ring:SetSize(side, side)
+        ring.back:SetTexture(Art.SizedFile(ring, SEG_FILE:format("back"), side))
+        ring.rest:SetTexture(Art.SizedFile(ring, SEG_FILE:format("all"), side))
+        local C = ns.Theme.color
+        for i, seg in ipairs(ring.segs) do
+            seg:SetStatusBarTexture(Art.SizedFile(ring, SEG_FILE:format(i), side))
+            seg:SetStatusBarColor(C.gold[1], C.gold[2], C.gold[3])
+            -- A smooth picture: not snapped to the pixel grid.
+            local t = seg.GetStatusBarTexture and seg:GetStatusBarTexture()
+            if t and t.SetSnapToPixelGrid then
+                t:SetSnapToPixelGrid(false)
+                t:SetTexelSnappingBias(0)
+            end
+        end
+    end
+    comboUpdate()
+end
+
 local function comboBuild()
-    -- Only where Blizzard keeps the points on the target frame (Forever); Retail has its own bar.
-    if combo or not rawget(_G, "ComboFrame") or type(GetComboPoints) ~= "function" then return end
+    if combo or not comboHere() then return end
     local Theme, C = ns.Theme, ns.Theme.color
     combo = CreateFrame("Frame", "BorometerComboPoints", holder)
     combo.pips = {}
@@ -67,13 +140,7 @@ local function comboBuild()
         pip:SetMinMaxValues(i - 1, i)
         combo.pips[i] = pip
     end
-    combo:SetScript("OnEvent", comboUpdate)
-    combo:RegisterEvent("PLAYER_TARGET_CHANGED")
-    combo:RegisterEvent("PLAYER_ENTERING_WORLD")
-    -- Points moved to a new target keep their count, so no power event fires.
-    pcall(combo.RegisterEvent, combo, "COMBO_TARGET_CHANGED")
-    combo:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
-    combo:RegisterUnitEvent("UNIT_DISPLAYPOWER", "player")
+    comboWatch()
 end
 local function comboPlace(w, above)
     if not combo then return end
@@ -88,7 +155,7 @@ local function comboPlace(w, above)
     end
     comboUpdate()
 end
-M.Combo = function() return combo end  -- tests
+M.Combo = function() return combo, ring, watch end  -- tests
 
 -- Puts holder and container in place.
 local function place()
@@ -162,6 +229,7 @@ end
 
 function M.Apply()
     ns.Combat:Defer(place)
+    comboUpdate()
 end
 
 M._state = function() return holder, container, anchor end  -- tests
