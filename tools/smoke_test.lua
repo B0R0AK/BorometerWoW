@@ -4743,6 +4743,10 @@ test("designer: more fields of an aura block set order, larger own debuffs and s
     assert(not A.more.shown and not A.panel.shown, "nothing picked: no button")
     D.Pick("debuffs")
     assert(A.more.shown and not A.panel.shown and D._inspector.shown, "an aura block: the button stands in the fields")
+    assert(D._filterHelp.shown and D._filterHelp.text ~= "", "a sentence beside the filter says what it shows")
+    D.Pick("name")
+    assert(not D._filterHelp.shown, "no filter sentence on an element that is no aura block")
+    D.Pick("debuffs")
     A.more.scripts.OnClick(A.more)
     assert(A.panel.shown and not D._inspector.shown and A.own.shown and not A.cancel.shown, "the panel takes the place")
     local h = BorometerUnit_target.auraEls.debuffs

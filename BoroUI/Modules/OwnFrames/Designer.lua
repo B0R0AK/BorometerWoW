@@ -10,7 +10,7 @@ local C = Theme.color
 -- Layout: element list, work area with grid and snapping, position bar, undo and redo.
 local W, LIST_W, CANVAS_W, CANVAS_H, PAD = 900, 190, 658, 250, 20
 local GRID = 4  -- frame units between grid lines
-local PAD = 3   -- pixels between a text or symbol and the frame drawn around it
+local BOX_PAD = 3   -- pixels between a text or symbol and the frame drawn around it
 local SNAP = 3  -- snap distance in frame units
 local FRAMES = { { "player", "Spieler" }, { "target", "Ziel" }, { "tot", "Ziel des Ziels" }, { "focus", "Fokus" },
     { "pet", "Begleiter" }, { "party", "Gruppe" }, { "boss", "Boss" } }
@@ -442,10 +442,10 @@ local function box(el)
     b:SetClampedToScreen(true)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     -- Texts and symbols: the box is exactly as large as its content and starts where the real
-    -- element starts; the frame around it lies outside (PAD), so it shifts nothing.
+    -- element starts; the frame around it lies outside (BOX_PAD), so it shifts nothing.
     local exact = not (el.bar or el.aura)
     b.plate = Theme:Plate(b, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.55, ring = C.ctlEdge, keepRing = true,
-        inset = exact and -PAD or 0 })
+        inset = exact and -BOX_PAD or 0 })
     b.text = b:CreateFontString(nil, "OVERLAY")
     b.text:SetFont(Theme.bodyBold, 12, "")
     -- A text grows from its top left corner, like the real one; a symbol's letter stays centred.
@@ -891,6 +891,7 @@ local function build()
     filterHelp:SetWordWrap(true)
     if filterHelp.SetMaxLines then filterHelp:SetMaxLines(3) end
     filterLabel.help = filterHelp
+    D._filterHelp = filterHelp  -- tests
     -- Icons per row and rows.
     local function auraRows() return picked and AURA[picked] and OF.AuraRows(entry(picked), picked) or 1 end
     local perLabel = Theme:Text(inspector, nil, C.dim, "label")
@@ -1148,7 +1149,7 @@ local function build()
             ch:SetShown(isAura and picked == key)
             if isAura and picked == key then ch:Refresh() end
         end
-        local help = isAura and OF.AURA_FILTER_HELP[picked]
+        local help = isAura and OF.AURA_FILTER_HELP[picked] or nil
         filterLabel.help:SetShown(help ~= nil)
         if help then filterLabel.help:SetText(L(help[OF.AuraValue(entry(picked), picked, "filter")] or "")) end
         for _, part in ipairs(buffOnly) do part:SetShown(isAura and picked == "buffs") end
