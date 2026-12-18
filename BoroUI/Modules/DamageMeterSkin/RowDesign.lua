@@ -280,7 +280,7 @@ local picked
 local SAMPLE_W, SAMPLE_H, SCALE = 260, 24, 2
 local W, PAD, LIST_W = 900, 20, 190
 local X0 = PAD + LIST_W + 12
-local CANVAS_W, CANVAS_H = W - X0 - PAD, 150
+local CANVAS_W, CANVAS_H = W - X0 - PAD, 190
 local GRID, SNAP = 2, 3   -- row px between grid lines; px within which a text snaps to its anchor
 local gridOn, snapOn = true, true
 local K = ns.DesignKit    -- shared pieces of the designers (Options/DesignKit.lua)
@@ -613,8 +613,8 @@ end
 
 local function buildList(UI)
     local list = CreateFrame("Frame", nil, win)
-    list:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -96)
-    list:SetSize(LIST_W, 470)
+    list:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -56)
+    list:SetSize(LIST_W, 510)
     list.card = Theme:Plate(list, { radius = Theme.radius.nest, fill = C.pitch, alpha = 0.42, ring = false })
     local head = UI.FieldHead(list, "Elemente")
     head:SetPoint("TOPLEFT", 10, -8)
@@ -649,7 +649,7 @@ local function buildPosBar()
     local function getPos(axis)
         return function() return (picked == "name" or picked == "value") and (row()[picked][axis] or 0) or 0 end
     end
-    posBar = K.PosBar(win, X0, -96 - CANVAS_H - 8, CANVAS_W, { getX = getPos("x"), setX = setPos("x"),
+    posBar = K.PosBar(win, X0, -56 - CANVAS_H - 8, CANVAS_W, { getX = getPos("x"), setX = setPos("x"),
         getY = getPos("y"), setY = setPos("y"), xMin = -200, xMax = 200, yMin = -40, yMax = 40, hintRight = true,
         align = function(where) D.Align(where) end })
     posX, posY = posBar.posX, posBar.posY
@@ -657,7 +657,7 @@ end
 
 local function build()
     local UI = ns.UI
-    win = UI.Dialog("Zeilen-Designer", "Damage Meter: Symbol, Balken, Name und Wert einer Zeile anordnen", W, 600, true)
+    win = UI.Dialog("Zeilen-Designer", nil, W, 600, true)
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetToplevel(true)
     -- Keys: arrows, undo, redo.
@@ -671,23 +671,29 @@ local function build()
             drawSample()
             refresh()
         end)
-    which:SetPoint("TOPLEFT", PAD, -58)
-    -- Undo and redo.
-    redoBtn = UI.Button(win, "Wiederholen", 104, function() D.Redo() end)
-    redoBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -58)
-    undoBtn = UI.Button(win, "Rückgängig", 104, function() D.Undo() end)
+    -- Choice, presets, undo and redo stand in the head beside the title: more height for the preview.
+    which:FitTo(210)
+    which:SetPoint("LEFT", win.titleText, "RIGHT", 14, 3)
+    -- Undo and redo, left of the close button.
+    redoBtn = UI.Button(win, "Wiederholen", 96, function() D.Redo() end)
+    redoBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD - 28, -12)
+    undoBtn = UI.Button(win, "Rückgängig", 96, function() D.Undo() end)
     undoBtn:SetPoint("RIGHT", redoBtn, "LEFT", -6, 0)
-    local strip = UI.Button(win, "Vorlage „Streifen“", 150, function() D.Preset("strip") end)
-    strip:SetPoint("RIGHT", undoBtn, "LEFT", -12, 0)
-    local details = UI.Button(win, "Vorlage „Details“", 150, function() D.Preset("details") end)
+    local strip = UI.Button(win, "Vorlage „Streifen“", 130, function() D.Preset("strip") end)
+    strip:SetPoint("RIGHT", undoBtn, "LEFT", -10, 0)
+    local details = UI.Button(win, "Vorlage „Details“", 130, function() D.Preset("details") end)
     details:SetPoint("RIGHT", strip, "LEFT", -6, 0)
 
     buildList(UI)
     canvas = CreateFrame("Frame", nil, win)
-    canvas:SetPoint("TOPLEFT", X0, -96)
+    canvas:SetPoint("TOPLEFT", X0, -56)
     canvas:SetSize(CANVAS_W, CANVAS_H)
     canvas:SetClipsChildren(true)
     canvas.well = Theme:Plate(canvas, { radius = Theme.radius.nest, fill = C.wellDeep, ring = false })
+    -- How the preview works, in its lower left corner.
+    canvas.hint = Theme:Text(canvas, nil, C.dimmer, "hint")
+    canvas.hint:SetPoint("BOTTOMLEFT", 10, 8)
+    canvas.hint:SetText(L("Damage Meter: Symbol, Balken, Name und Wert einer Zeile anordnen"))
     grid = K.Grid(canvas, CANVAS_W, CANVAS_H)
     sample = CreateFrame("Frame", nil, canvas)
     sample:SetPoint("CENTER")
@@ -736,7 +742,7 @@ local function build()
 
     -- Settings of the picked element.
     inspector = CreateFrame("Frame", nil, win)
-    inspector:SetPoint("TOPLEFT", X0, -96 - CANVAS_H - 56)
+    inspector:SetPoint("TOPLEFT", X0, -56 - CANVAS_H - 56)
     inspector:SetSize(CANVAS_W, 260)
     local on = UI.Check(inspector, 440, "Eigenes Zeilenlayout (aus: Blizzards Anordnung)", function() return row().on end,
         function(v) row().on = v end, function() apply() refresh() end)

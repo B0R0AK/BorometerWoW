@@ -11,7 +11,7 @@ local C = Theme.color
 
 local W, PAD, LIST_W = 960, 20, 190
 local X0 = PAD + LIST_W + 12
-local CANVAS_W, CANVAS_H = W - X0 - PAD, 170
+local CANVAS_W, CANVAS_H = W - X0 - PAD, 210
 D.CANVAS_W, D.X0, D.PAD, D.CANVAS_H = CANVAS_W, X0, PAD, CANVAS_H
 local GRID, SNAP = 2, 3
 local gridOn, snapOn = true, true
@@ -280,7 +280,7 @@ D.listRows = listRows
 
 local function build()
     local UI = ns.UI
-    win = UI.Dialog("Zauberleisten-Designer", "Symbol, Name, Restzeit, Funke und Schild anordnen", W, 620, true)
+    win = UI.Dialog("Zauberleisten-Designer", nil, W, 620, true)
     win:SetFrameStrata("FULLSCREEN_DIALOG")
     win:SetToplevel(true)
     -- Arrow keys, Ctrl+Z / Ctrl+Y undo and redo.
@@ -289,22 +289,29 @@ local function build()
     local choices = {}
     for _, k in ipairs(CL.KEYS) do choices[#choices + 1] = { k, CL.LABELS[k] } end
     local which = UI.Choice(win, choices, function() return leaf end, D.SetLeaf)
-    which:SetPoint("TOPLEFT", PAD, -58)
-    local shared = UI.Check(win, 230, "Alle wie die des Spielers", function() return CL.Config().shared ~= false end,
+    -- Choice, switch, undo, redo and reset stand in the head beside the title: more height for the preview.
+    which:FitTo(150)
+    which:SetPoint("LEFT", win.titleText, "RIGHT", 14, 3)
+    local shared = UI.Check(win, 200, "Alle wie die des Spielers", function() return CL.Config().shared ~= false end,
         function(v) CL.Config().shared = v end, function() D.SetLeaf(leaf) apply(true) end)
-    shared:SetPoint("LEFT", which, "RIGHT", 14, 0)
-    local reset = UI.Button(win, "Zurücksetzen", 120, function() D.Reset() end)
-    reset:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -58)
-    redoBtn = UI.Button(win, "Wiederholen", 104, function() D.Redo() end)
-    redoBtn:SetPoint("RIGHT", reset, "LEFT", -12, 0)
-    undoBtn = UI.Button(win, "Rückgängig", 104, function() D.Undo() end)
+    shared:SetPoint("LEFT", which, "RIGHT", 10, 0)
+    local reset = UI.Button(win, "Zurücksetzen", 104, function() D.Reset() end)
+    -- Left of the close button.
+    reset:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD - 28, -12)
+    redoBtn = UI.Button(win, "Wiederholen", 96, function() D.Redo() end)
+    redoBtn:SetPoint("RIGHT", reset, "LEFT", -8, 0)
+    undoBtn = UI.Button(win, "Rückgängig", 96, function() D.Undo() end)
     undoBtn:SetPoint("RIGHT", redoBtn, "LEFT", -6, 0)
     if D.Inspector then D.Inspector.BuildList(win, UI, PAD, LIST_W) end
     canvas = CreateFrame("Frame", nil, win)
-    canvas:SetPoint("TOPLEFT", X0, -96)
+    canvas:SetPoint("TOPLEFT", X0, -56)
     canvas:SetSize(CANVAS_W, CANVAS_H)
     canvas:SetClipsChildren(true)
     canvas.well = Theme:Plate(canvas, { radius = Theme.radius.nest, fill = C.wellDeep, ring = false })
+    -- How the preview works, in its lower left corner.
+    canvas.hint = Theme:Text(canvas, nil, C.dimmer, "hint")
+    canvas.hint:SetPoint("BOTTOMLEFT", 10, 8)
+    canvas.hint:SetText(L("Symbol, Name, Restzeit, Funke und Schild anordnen"))
     grid = K.Grid(canvas, CANVAS_W, CANVAS_H)
     sample = CreateFrame("Frame", nil, canvas)
     sample:SetPoint("CENTER")

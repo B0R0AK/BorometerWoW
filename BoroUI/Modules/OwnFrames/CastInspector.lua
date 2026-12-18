@@ -41,7 +41,7 @@ local function add(group, control, x, y, label)
 end
 
 local function buildPosBar(win)
-    posBar = K.PosBar(win, D.X0, -96 - D.CANVAS_H - 8, D.CANVAS_W, { getX = get("x"), setX = set("x"),
+    posBar = K.PosBar(win, D.X0, -56 - D.CANVAS_H - 8, D.CANVAS_W, { getX = get("x"), setX = set("x"),
         getY = get("y"), setY = set("y"), xMin = -300, xMax = 300, yMin = -100, yMax = 100, onChange = change,
         hintRight = true, align = function(where) D.Align(where) end })
     posParts, posX, posY = posBar.parts, posBar.posX, posBar.posY
@@ -50,8 +50,8 @@ end
 -- Element list on the left: a dot shows or hides, a click picks.
 function I.BuildList(win, UI, PAD, LIST_W)
     local list = CreateFrame("Frame", nil, win)
-    list:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -96)
-    list:SetSize(LIST_W, 470)
+    list:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -56)
+    list:SetSize(LIST_W, 510)
     list.card = Theme:Plate(list, { radius = Theme.radius.nest, fill = C.pitch, alpha = 0.42, ring = false })
     local head = UI.FieldHead(list, "Elemente")
     head:SetPoint("TOPLEFT", 10, -8)
@@ -71,7 +71,7 @@ end
 function I.Build(win, UI)
     buildPosBar(win)
     local panel = CreateFrame("Frame", nil, win)
-    panel:SetPoint("TOPLEFT", D.X0, -96 - D.CANVAS_H - 56)
+    panel:SetPoint("TOPLEFT", D.X0, -56 - D.CANVAS_H - 56)
     panel:SetSize(D.CANVAS_W, 280)
     I.panel = panel
     title = UI.FieldHead(panel, "Element")

@@ -27464,6 +27464,11 @@ test("designer windows follow the settings' look: title in capitals, no line, li
     D.Pick("name")
     assert(D._resetAll.points[1][2] == 190 and D._resetAll.points[1][3] == -64, "an element picked: beside its own reset")
     D.Pick(nil)
+    -- The cast bar designer has the same head row and a higher preview.
+    local CD = ns.CastDesigner
+    CD.Open("player")
+    assert(CD.canvas.h == 210 and CD.canvas.hint.text ~= "" and CD.canvas.points[1][3] == -56, "cast bar designer: preview right below the head")
+    CD.win:Hide()
     local win = D._list.parent
     assert(D._canvas.h == 330 and D._canvas.hint.text ~= "", "the higher preview carries the hint")
     assert(D._copyBtn.parent == win and D._list.points[1][5] == -56, "frame choice and copy stand in the head, the list right below")
