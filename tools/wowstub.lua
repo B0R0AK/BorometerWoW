@@ -164,6 +164,7 @@ function widget:IsMouseEnabled() return self._mouse ~= false end
 function widget:IsMouseWheelEnabled() return self.wheel == true end
 -- Measured text (nil like an unloaded font unless a test sets S.stringWidth / S.stringHeight).
 function widget:GetStringWidth() if S.stringWidth then return S.stringWidth(self) end end
+widget.GetUnboundedStringWidth = widget.GetStringWidth
 function widget:GetStringHeight() if S.stringHeight then return S.stringHeight(self) end end
 function widget:Play() self.playing = true end
 function widget:Stop() self.playing = false end

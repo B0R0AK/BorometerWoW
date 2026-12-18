@@ -22,7 +22,7 @@ local ART = { "Bg", "TopTileStreaks", "TitleBg", "BotLeftCorner", "BotRightCorne
 local WINDOW_NAME = { backpack = "Baganator" }  -- look per window (page "Fenster"): the bags
 local extras = setmetatable({}, { __mode = "k" })    -- region -> BoroUI's own textures on it (tests)
 BG.Extras = extras
-local FOOT, MARK_W = 34, 28
+local MARK_W = 28
 
 local function once(obj)
     if seen[obj] then return false end
@@ -63,22 +63,28 @@ local function placeTitle(frame, title)
     local views, right = frame.TopButtons, frame.CustomiseButton
     local last = type(views) == "table" and views[#views]
     if not (usable(last) and usable(right) and type(title.ClearAllPoints) == "function") then return end
-    title:ClearAllPoints()
-    title:SetPoint("LEFT", last, "RIGHT", 12, 0)
-    title:SetPoint("RIGHT", right, "LEFT", -70, 0)
-    if type(title.SetJustifyH) == "function" then title:SetJustifyH("LEFT") end
-    if type(title.SetWordWrap) == "function" then title:SetWordWrap(false) end
+    local function place()
+        title:ClearAllPoints()
+        title:SetPoint("LEFT", last, "RIGHT", 12, 0)
+        title:SetPoint("RIGHT", right, "LEFT", -70, 0)
+        if type(title.SetJustifyH) == "function" then title:SetJustifyH("LEFT") end
+        if type(title.SetWordWrap) == "function" then title:SetWordWrap(false) end
+    end
+    place()
     -- A long title (a character's full name) takes a smaller size until it fits between the buttons.
     -- Checked each time the window opens, through a frame of our own: no hook on Baganator's.
     local file, full, flags = title:GetFont()
-    if type(full) ~= "number" or type(title.GetStringWidth) ~= "function" then return end
+    -- The full width of the text; GetStringWidth can answer the width it was cut to.
+    local measure = title.GetUnboundedStringWidth or title.GetStringWidth
+    if type(full) ~= "number" or type(measure) ~= "function" then return end
     local function fit()
+        place()
         local from, to = last:GetRight(), right:GetLeft()
         if not (ns.IsPlain(from) and ns.IsPlain(to)) then return end
-        local room, size = to - 70 - from - 12, full
+        local room, size = to - 70 - from - 12 - 4, full
         title:SetFont(file, size, flags)
         while size > TITLE_MIN do
-            local wide = title:GetStringWidth()
+            local wide = measure(title)
             if not ns.IsPlain(wide) or wide <= room then break end
             size = size - 1
             title:SetFont(file, size, flags)
@@ -87,17 +93,6 @@ local function placeTitle(frame, title)
     local watch = CreateFrame("Frame", nil, frame)
     watch:SetScript("OnShow", function() C_Timer.After(0, fit) end)
     fit()
-end
-
--- A darker band along the foot of a bag window, under money and currencies.
-local function footBand(frame)
-    if type(frame.CreateTexture) ~= "function" then return end
-    local band = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
-    band:SetColorTexture(C.wellDeep[1], C.wellDeep[2], C.wellDeep[3], 0.6)
-    band:SetPoint("BOTTOMLEFT", 1, 1)
-    band:SetPoint("BOTTOMRIGHT", -1, 1)
-    band:SetHeight(FOOT)
-    extras[frame] = { foot = band }
 end
 
 -- One of Baganator's windows.
@@ -113,7 +108,6 @@ local function window(frame, tags)
     CS.Window(frame, name)
     if first then
         if isWidget(title) then placeTitle(frame, title) end
-        if tags.backpack or tags.bank or tags.guild then footBand(frame) end
     end
     if not watchers[frame] then
         local w = PS.Watcher("Baganator", paintTabs)

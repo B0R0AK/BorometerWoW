@@ -1309,3 +1309,10 @@ Noch nicht im Spiel geprüft.
 - Ein langer Titel (voller Charaktername) lag unter dem dritten Ansichtsknopf. Er nimmt jetzt eine kleinere Schriftgröße (bis 11), bis er zwischen die Knöpfe links und rechts passt. Geprüft wird bei jedem Öffnen des Fensters.
 
 Noch nicht im Spiel geprüft.
+
+## Taschen (Baganator): Fußband entfernt, Titel wird richtig gemessen
+
+- Das dunkle Band am Fuß der Taschen, der Bank und der Gildenbank ist entfernt.
+- Der lange Titel schrumpfte nicht: BoroUI hat die schon gekürzte Breite gemessen. Jetzt zählt die volle Textbreite, und der Titel wird bei jedem Öffnen neu gesetzt.
+
+Noch nicht im Spiel geprüft.

@@ -22341,12 +22341,12 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         assert(bzW(fx.art.Bg).texture == nil, "an emptied texture stays invisible whatever its alpha")
         local title = bzW(fx.title)
         assert(title.font[1] == T.display and title.points == nil, "title in Anton; without view buttons where Baganator put it")
-        local foot = BG.Extras[fx.win].foot
-        assert(foot.h == 34 and foot.points[1][1] == "BOTTOMLEFT", "a darker band along the foot of the bags")
+        assert(BG.Extras[fx.win] == nil, "no band along the foot of the bags")
         -- With Baganator's buttons in the head the title stands between them, not under them.
         -- Room for the title: 400 - 70 - 100 - 12 = 218; the text is 15 wide per point of size.
         bzW(fx.views[3]).left, bzW(fx.views[3]).w, bzW(fx.customise).left = 70, 30, 400
         local raw = bzW(fx.bags.TitleContainer.TitleText)
+        -- 14 points fit the room less its 4 of safety.
         S.stringWidth = function(w) return w == raw and w.font[2] * 15 or nil end
         fx.report("ButtonFrame", fx.bags, { "backpack" })
         S.stringWidth = nil
