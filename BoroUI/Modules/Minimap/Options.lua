@@ -11,9 +11,10 @@ Options.area = "shape"
 local page
 
 -- Shared with the quick settings (QuickSettings.lua): the shapes and label, min, max, step.
-Options.SHAPES = { { "square", "Quadrat" }, { "round", "Rund" } }
+Options.SHAPES = { { "square", "Eckig" }, { "rounded", "Abgerundet" }, { "round", "Rund" } }
 Options.ICON_SCALE = { "Größe der Kartensymbole", 0.5, 2, 0.05 }
-Options.MAP_SIZE = { "Größe", 120, 480, 10 }  -- short, like the other cards of the page
+Options.MAP_SIZE = { "Breite", 120, 480, 10 }  -- short, like the other cards of the page
+Options.MAP_HEIGHT = { "Höhe", 120, 480, 10 }
 Options.MAP_SCALE = { "Skalierung", 0.5, 2, 0.05 }
 
 local function cfg() return ns.Config:Get("minimap") end
@@ -121,8 +122,8 @@ local function build()
             Options:Refresh()
         end)
     end
-    s.section("Form und Symbolgröße", "Quadrat oder Kreis")
-    s.row("Form", UI.Choice(f, Options.SHAPES, getter("shape"), setter("shape"), apply))
+    s.section("Form und Symbolgröße", "Eckig, mit runden Ecken oder als Kreis")
+    s.row("Form", UI.Choice(f, Options.SHAPES, getter("shape"), setter("shape"), function() apply() Options:Refresh() end))
     s.note("Rund: Kopf- und Fußleiste stehen als eigene Bänder über und unter dem Kreis, Knöpfe und Marken rücken auf den Kreis.")
     local IS, MS, SC = Options.ICON_SCALE, Options.MAP_SIZE, Options.MAP_SCALE
     s.row(IS[1], UI.Stepper(f, getter("iconScale"), setter("iconScale"), IS[2], IS[3], IS[4], pct, apply))
@@ -131,6 +132,17 @@ local function build()
     reloadCheck(s, "takeover", "Minimap in BoroUIs Rahmen")
     s.needs(getter("takeover"))
     s.row(MS[1], UI.Stepper(f, getter("mapSize"), setter("mapSize"), MS[2], MS[3], MS[4], px, apply))
+    -- The height follows the width until it is set; the round map has no height of its own.
+    local MH = Options.MAP_HEIGHT
+    local function free() return cfg().shape ~= "round" end
+    s.enable(s.row(MH[1], UI.Stepper(f, function() return select(2, ns.MinimapTakeover.Size()) end, setter("mapHeight"),
+        MH[2], MH[3], MH[4], px, apply)), free)
+    s.enable(s.action("Höhe wie Breite", 190, "Die Karte wird wieder so hoch wie breit", function()
+        cfg().mapHeight = nil
+        apply()
+        Options:Refresh()
+    end), free)
+    s.note("Rund ist immer so hoch wie breit. Mit runden Ecken ist die lange Seite höchstens 2,5-mal so lang wie die kurze.")
     s.row(SC[1], UI.Stepper(f, getter("mapScale"), setter("mapScale"), SC[2], SC[3], SC[4], pct, apply))
     s.note("Ohne eigenen Rahmen bestimmt Blizzards Edit Mode Größe und Platz der Karte.")
     -- Zone map at the card.
@@ -146,7 +158,7 @@ local function build()
         { "none", "Ohne" } }, getter("surface"), setter("surface"), apply))
     s.row("Deckkraft", UI.Stepper(f, getter("cardAlpha"), setter("cardAlpha"), 0.2, 1, 0.05, pct, apply))
     s.row("Rand", UI.Stepper(f, getter("rim"), setter("rim"), 0, 12, 1, px, apply))
-    s.check("Schleier auf der Karte (Quadrat): dunkelt den oberen und unteren Rand ab", getter("veil"), setter("veil"), apply)
+    s.check("Schleier auf der Karte (nicht bei Rund): dunkelt den oberen und unteren Rand ab", getter("veil"), setter("veil"), apply)
     s.row("Linie", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
         getter("borderColor"), setter("borderColor"), apply))
     s.note("Ab 3\194\160px Rand runden sich die Ecken wie beim Quest-Tracker, darunter werden sie eckig. Bei der runden Karte ist der Rand die Breite des Rings.")

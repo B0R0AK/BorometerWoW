@@ -6,7 +6,8 @@ Each shape gets two textures of 256x256:
                   as the pitch under the map and the card's disc (Modules/Minimap/Look.lua)
   ring<name>.tga  a hairline (about 1.25 texels) on the outer edge of the same shape: the dark
                   line around the map and the ring of the card's disc
-The 4:3 to 21:9 masks come from gen-media.py; they are not touched here.
+A map that is wider or taller than a square gets its own pair per side ratio (ASPECTS), 256x128 or
+128x256, so the corners stay round when the engine stretches the texture over the map.
 Run after changing the geometry: python3 tools/gen-masks.py
 """
 import pathlib
@@ -49,3 +50,43 @@ for name, d in (("round", circle_sdf()), ("rounded", rounded_sdf(SIZE * ROUNDED_
     write(f"mask{name}.tga", 0.5 - d)
     write(f"ring{name}.tga", np.clip(0.5 - d, 0, 1) * np.clip(d + RING + 0.5, 0, 1))
 print("wrote maskround/ringround.tga, maskrounded/ringrounded.tga")
+
+# Rounded rectangles: the texture is stretched over the map, so the shape is drawn in the map's own
+# proportions (short side 128 units) and sampled into 256x128 texels. Theme.lua lists the same ratios.
+ASPECTS = (1.25, 1.6, 2.0, 2.5)
+SHORT, LONG = 128, 256
+
+
+def write_rect(name, alpha, wide):
+    a = (np.clip(alpha, 0, 1) * 255).astype(np.uint8)
+    if not wide:
+        a = a.T
+    h, w = a.shape
+    rgba = np.zeros((h, w, 4), np.uint8)
+    rgba[..., :3] = 255
+    rgba[..., 3] = a
+    header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, w, h, 32, 8 | 0x20)
+    (out / name).write_bytes(header + rgba[..., [2, 1, 0, 3]].tobytes())
+
+
+def coverage(ratio, ring):
+    """Alpha of the rounded rectangle (or its hairline), averaged over 4x4 samples per texel."""
+    n = 4
+    ys, xs = np.mgrid[0:SHORT * n, 0:LONG * n] + 0.5
+    x, y = xs / n * (SHORT * ratio / LONG), ys / n          # units: short side = 128
+    hw, hh, r = SHORT * ratio / 2, SHORT / 2, SHORT * ROUNDED_RADIUS
+    qx, qy = np.abs(x - hw) - (hw - r), np.abs(y - hh) - (hh - r)
+    d = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r
+    a = np.clip(0.5 - d, 0, 1)
+    if ring:
+        a = a * np.clip(d + RING * SHORT / SIZE + 0.5, 0, 1)
+    return a.reshape(SHORT, n, LONG, n).mean(axis=(1, 3))
+
+
+for ratio in ASPECTS:
+    tag = f"{round(ratio * 100)}"
+    for wide in (True, False):
+        side = "w" if wide else "h"
+        write_rect(f"maskrounded-{side}{tag}.tga", coverage(ratio, False), wide)
+        write_rect(f"ringrounded-{side}{tag}.tga", coverage(ratio, True), wide)
+print("wrote maskrounded-/ringrounded- for", ASPECTS)

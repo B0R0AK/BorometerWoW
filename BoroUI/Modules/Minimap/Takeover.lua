@@ -13,19 +13,35 @@ local function cfg() return ns.Config:Get("minimap") end
 function T:Active() return holder ~= nil end
 function T:Holder() return holder end
 
+-- Width and height of the map from the settings. The round map is always as high as wide; a map
+-- with rounded corners is at most 2.5 times as long as short (the last mask made for it).
+T.MIN, T.MAX, T.MAX_RATIO = 120, 480, 2.5
+function T.Size(o)
+    o = o or cfg()
+    local w = math.max(T.MIN, math.min(T.MAX, o.mapSize or 220))
+    local h = math.max(T.MIN, math.min(T.MAX, o.mapHeight or w))
+    if o.shape == "round" then return w, w end
+    if o.shape == "rounded" then
+        h = math.max(math.ceil(w / T.MAX_RATIO), math.min(math.floor(w * T.MAX_RATIO), h))
+    end
+    return w, h
+end
+
 -- Lays out the card: map, kept band, head band (`head`) and foot bar (`foot`).
 function T:Layout(head, foot)
     if not holder then return end
     local o = cfg()
-    local size = math.max(120, math.min(480, o.mapSize or 220))
+    local size, high = T.Size(o)
     head, foot = head or 0, foot or 0
     -- The map keeps scale 1 (an old profile's scale is undone).
     local k = 1
     Minimap:SetScale(k)
-    local oldW = Minimap:GetWidth()
-    Minimap:SetSize(size, size)
+    local oldW, oldH = Minimap:GetWidth(), Minimap:GetHeight()
+    Minimap:SetSize(size, high)
     -- The engine draws the old size until the zoom changes: one step away and back.
-    if type(oldW) == "number" and math.abs(oldW - size) > 0.5 and Minimap.GetZoom and Minimap.SetZoom then
+    local changed = type(oldW) == "number" and type(oldH) == "number"
+        and (math.abs(oldW - size) > 0.5 or math.abs(oldH - high) > 0.5)
+    if changed and Minimap.GetZoom and Minimap.SetZoom then
         local z = Minimap:GetZoom()
         if type(z) == "number" then
             Minimap:SetZoom(z > 0 and z - 1 or z + 1)
@@ -34,7 +50,7 @@ function T:Layout(head, foot)
     end
     -- Card: map, rim and head band.
     local rim = ns.MinimapLook and ns.MinimapLook.Rim() or 3
-    holder:SetSize(size + 2 * rim, size + 2 * rim + head + foot)
+    holder:SetSize(size + 2 * rim, high + 2 * rim + head + foot)
     Minimap:ClearAllPoints()
     -- Head band above or below, the foot bar on the other side.
     local below = ns.MinimapLook.Below()

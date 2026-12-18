@@ -532,6 +532,38 @@ test("config: migration 2 clears the old ring autoShow", function()
     ns.Config._init()
 end)
 
+test("minimap: free width and height; rounded corners take the mask of the nearest side ratio", function()
+    local T, Th = ns.MinimapTakeover, ns.Theme
+    local o = ns.Config:Get("minimap")
+    local shape, w, h = o.shape, o.mapSize, o.mapHeight
+    o.shape, o.mapSize, o.mapHeight = "square", 300, nil
+    local a, b = T.Size()
+    assert(a == 300 and b == 300, "the height follows the width until it is set")
+    o.mapHeight = 150
+    a, b = T.Size()
+    assert(a == 300 and b == 150, "wide map")
+    o.shape = "round"
+    a, b = T.Size()
+    assert(a == 300 and b == 300, "the round map stays as high as wide")
+    o.shape, o.mapSize, o.mapHeight = "rounded", 480, 120
+    a, b = T.Size()
+    assert(a == 480 and b == 192, "rounded: the long side at most 2.5 times the short one, got " .. tostring(b))
+    -- Masks: square within reach of 1:1, else the nearest ratio, wide or tall.
+    assert(Th:MapShape("rounded", 220, 220) == Th.minimapShape.rounded and Th:MapShape("rounded", 220, 200) == Th.minimapShape.rounded, "square mask")
+    assert(Th:MapShape("rounded", 300, 150).mask:find("maskrounded%-w200%.tga$"), "2:1 wide")
+    assert(Th:MapShape("rounded", 150, 240).ring:find("ringrounded%-h160%.tga$"), "1.6:1 tall")
+    assert(Th:MapShape("rounded", 480, 120).mask:find("w250"), "beyond the last ratio: the last mask")
+    assert(Th:MapShape("square", 300, 150) == Th.minimapShape.square and Th:MapShape("round", 300, 300).round, "other shapes keep theirs")
+    -- The page: height row and the button back to a square.
+    local St = ns.Settings
+    St:Open("minimap", "shape")
+    local found = {}
+    for _, e in ipairs(St.BuildIndex()) do if e.key == "minimap" then found[e.text] = true end end
+    assert(found["Height"] and found["Width"] and found["Height like width"], "width, height and the reset on the page")
+    BorometerSettings:Hide()
+    o.shape, o.mapSize, o.mapHeight = shape, w, h
+end)
+
 test("config: migration 4 gives the party the gap it showed, the boss gap no longer moves the party", function()
     local db = { version = 3, profiles = {
         Wide = { ownframes = { groupGap = 20 } },
@@ -4293,7 +4325,7 @@ test("Minimap: page on the sheet, head with switch and tiles, areas by part of t
     -- Short labels: "Größe" in the card of the zone name, the own frame and the tray.
     f.SetArea("shape")
     local size0 = o.mapSize
-    assert(press(control(f, "shape", "Size"), "+"), "map size stepper")
+    assert(press(control(f, "shape", "Width"), "+"), "map size stepper")
     assert(o.mapSize == size0 + 10, "map size changed")
     o.mapSize = size0
     -- A switch of Blizzard's head items.
@@ -5681,10 +5713,10 @@ test("minimap options: the shape's mask stays after Blizzard's update, switches 
     function Minimap:GetWidth() return 200 end
     function Minimap:SetSize(w, h) size = { w, h } end
     ns:GetModule("Minimap"):Apply()
-    assert(size and size[2] == 200 and Minimap.mask == ns.Theme.bar, "an unknown shape is the square, the map stays square")
+    assert(size and size[1] == size[2] and Minimap.mask == ns.Theme.bar, "an unknown shape is the square, the map stays square")
     o.shape = "square"
     ns:GetModule("Minimap"):Apply()
-    assert(Minimap.mask == ns.Theme.bar and size[2] == 200, "square")
+    assert(Minimap.mask == ns.Theme.bar and size[1] == size[2], "square")
     local sel = CreateFrame("Frame")
     MinimapCluster.Selection = sel
     local insets
@@ -14121,7 +14153,7 @@ test("quick settings take label, limits and choices from the page", function()
     end
     local MO = ns.MinimapOptions
     local shape = row("Minimap", "Form")
-    assert(shape and shape.choices == MO.SHAPES and #shape.choices == 2, "square and round, nothing else")
+    assert(shape and shape.choices == MO.SHAPES and #shape.choices == 3, "square, rounded and round")
     local icons = row("Minimap", MO.ICON_SCALE[1])
     assert(icons and icons.min == 0.5 and icons.max == 2, "symbol size 50-200 %")
     local XO = ns.XPBarOptions

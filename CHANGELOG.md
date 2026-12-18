@@ -1281,3 +1281,13 @@ Noch nicht im Spiel geprüft.
 - Nicht gebaut, weil Baganators Schnittstelle es nicht hergibt: die Anzahl je Abschnitt, „Frei 6 von 48“, eine durchgehende Fläche je Abschnitt und Gold auf dem Geldbetrag.
 
 Noch nicht im Spiel geprüft.
+
+## Minimap: Breite und Höhe frei, auch mit runden Ecken
+
+- Die Karte im eigenen Rahmen hat jetzt eine Breite und eine Höhe (je 120 bis 480). „Höhe wie Breite“ macht sie wieder quadratisch. Die Höhe steht auch in den Schnelleinstellungen.
+- Die Form „Abgerundet“ ist zurück. Formen heißen jetzt Eckig, Abgerundet und Rund.
+- Abgerundet: die lange Seite ist höchstens 2,5-mal so lang wie die kurze. Für vier Seitenverhältnisse gibt es eigene Masken, damit die Ecken rund bleiben (rund 2 MB mehr Mediendateien).
+- Rund bleibt immer so hoch wie breit.
+- Gilt nur mit „Minimap in BoroUIs Rahmen“.
+
+Noch nicht im Spiel geprüft.

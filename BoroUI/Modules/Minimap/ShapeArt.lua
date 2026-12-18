@@ -10,7 +10,7 @@ local C = Theme.color
 local function cfg() return ns.Config:Get("minimap") end
 local function shape()
     local o = cfg()
-    return o.square and Theme.minimapShape[o.shape] or nil
+    return o.square and Theme:MapShape(o.shape, Minimap:GetWidth(), Minimap:GetHeight()) or nil
 end
 
 -- The shape's art (fill and ring) or nil for the plain rectangle.

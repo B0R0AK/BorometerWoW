@@ -351,8 +351,8 @@ end
 Look.PRESETS = {
     { "ring", "Rund: Glutring", "Breiter Ring, Knöpfe im Ring, Plakette mit Name, Uhr und Koordinaten" },
     { "plain", "Rund: Schlicht", "Dünner Rand, Name und Uhr frei darunter, Knöpfe erst unter der Maus" },
-    { "plate", "Quadrat: Platte", "Eine Platte mit Kopf und Fuß, Infofelder und Knöpfe im Fuß" },
-    { "bare", "Quadrat: Rahmenlos", "Nur die Karte; Name, Uhr und Knöpfe auf einem Schleier im Bild" },
+    { "plate", "Eckig: Platte", "Eine Platte mit Kopf und Fuß, Infofelder und Knöpfe im Fuß" },
+    { "bare", "Eckig: Rahmenlos", "Nur die Karte; Name, Uhr und Knöpfe auf einem Schleier im Bild" },
 }
 local PRESET = {
     ring = { shape = "round", headPos = "ring", ringField = "plate", surface = "card", rim = 10, buttonHover = false,

@@ -90,7 +90,7 @@ local border
 local styleHeader, styleClock, styleCard, applyCoords
 
 local function shape()
-    return Theme.minimapShape[ns.Config:Get("minimap").shape] or Theme.minimapShape.square
+    return Theme:MapShape(ns.Config:Get("minimap").shape, Minimap:GetWidth(), Minimap:GetHeight())
 end
 
 local function mask()
@@ -353,10 +353,11 @@ local function applyShape()
         if T and T:Active() then
             -- Bands and seams above and below the map.
             T:Layout(bandExtra(head), bandExtra(M.foot))
-            baseSize = Minimap:GetWidth()
+        else
+            -- In Blizzard's own frame the map stays the square Blizzard made it.
+            baseSize = baseSize or Minimap:GetWidth()
+            if baseSize then Minimap:SetSize(baseSize, baseSize) end
         end
-        baseSize = baseSize or Minimap:GetWidth()
-        if baseSize then Minimap:SetSize(baseSize, baseSize) end
         border:ClearAllPoints()
         -- The rim keeps its width when the map is scaled.
         local e = MLook.Rim() / math.max(0.1, Minimap:GetScale() or 1)

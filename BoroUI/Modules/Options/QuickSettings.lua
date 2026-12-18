@@ -142,6 +142,7 @@ local KINDS = {
         return {
             choice("Form", MO.SHAPES, g("shape"), s("shape"), apply),
             shared(MO.MAP_SIZE, g("mapSize"), s("mapSize"), px, apply),
+            shared(MO.MAP_HEIGHT, function() return select(2, ns.MinimapTakeover.Size()) end, s("mapHeight"), px, apply),
             shared(MO.ICON_SCALE, g("iconScale"), s("iconScale"), pct, apply),
             shared(MO.MAP_SCALE, g("mapScale"), s("mapScale"), pct, apply),
         }
