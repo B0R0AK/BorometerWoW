@@ -1195,3 +1195,11 @@
 - Die Fenster behalten ihren Rand, Knöpfe ihren Rahmen. Zeilenbänder, Auswahl und Qualitätsstrich folgen Fenster für Fenster.
 
 Noch nicht im Spiel geprüft.
+
+## Skins: Zeilenbänder und Auswahl
+
+- Zeilenbänder: jede zweite Zeile einer Liste liegt auf einem schwachen Band (Auktionshaus, Lehrer, Berufe und alle Listen, die der allgemeine Fensterskin erfasst). Raster aus Kästchen und Blizzards Einstellungsfenster bleiben ohne Band.
+- Auswahl: die gewählte Zeile trägt zum Goldfeld einen 3 Pixel breiten Goldstrich am linken Rand (Auktionshaus samt Kategorien, Lehrer, Rezeptliste der Berufe). Der Strich liest bei jedem Neuzeichnen, ob Blizzards Auswahl sichtbar ist; nichts von Blizzard wird dafür verändert.
+- Listen des allgemeinen Fensterskins behalten das Goldfeld ohne Strich: dort zeichnet BoroUI nach einem Klick nicht neu, der Strich bliebe stehen.
+
+Noch nicht im Spiel geprüft.

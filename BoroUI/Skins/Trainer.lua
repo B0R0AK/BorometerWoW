@@ -59,7 +59,11 @@ end
 local function anyRow(row)
     if not isWidget(row) then return end
     if isWidget(row.Label) and isWidget(row.LeftPiece) then headRow(row)
-    elseif isWidget(row.name) and isWidget(row.icon) then skillRow(row) end
+    elseif isWidget(row.name) and isWidget(row.icon) then
+        Skin.RowBand(row)
+        skillRow(row)
+        Skin.PickMark(row, row.selectedTex)
+    end
 end
 TS.Row = anyRow
 function TS.RowKind(row) return rows[row] end  -- tests

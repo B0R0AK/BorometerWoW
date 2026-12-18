@@ -96,7 +96,11 @@ end
 
 local function listRow(row)
     if not usable(row) then return end
-    if isWidget(row.SelectedOverlay) or isWidget(row.SkillUps) then return recipe(row) end
+    if isWidget(row.SelectedOverlay) or isWidget(row.SkillUps) then
+        Skin.RowBand(row)
+        recipe(row)
+        return Skin.PickMark(row, row.SelectedOverlay)
+    end
     if isWidget(row.CollapseButton) then return category(row) end
     if isWidget(row.Label) then return divider(row) end
 end

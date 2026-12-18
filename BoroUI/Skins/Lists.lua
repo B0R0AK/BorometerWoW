@@ -39,6 +39,44 @@ local function rowHighlight(row)
     own(row)
 end
 
+-- A faint band on every second row of a list, so the eye stays in its line.
+-- Blizzard numbers the rows of a ScrollBox (its scrolling list); cells of a grid are left alone.
+local bands = setmetatable({}, { __mode = "k" })
+function Skin.RowBand(row)
+    if not isWidget(row) or type(row.GetOrderIndex) ~= "function" or type(row.CreateTexture) ~= "function" then return end
+    local i, w, h = row:GetOrderIndex(), row:GetWidth(), row:GetHeight()
+    if type(i) ~= "number" or type(w) ~= "number" or type(h) ~= "number" or w < h * 3 then return end
+    local band = bands[row]
+    if not band then
+        band = row:CreateTexture(nil, "BACKGROUND", nil, -8)
+        band:SetTexture(Theme.bar)
+        band:SetVertexColor(1, 1, 1, 0.035)
+        band:SetAllPoints(row)
+        bands[row] = band
+    end
+    band:SetShown(i % 2 == 0)
+end
+function Skin.RowBandOf(row) return bands[row] end  -- tests
+
+-- The chosen row: a gold stroke at its left edge. Call it on every paint:
+-- it reads whether Blizzard's selection texture shows, nothing of Blizzard's is hooked.
+local marks = setmetatable({}, { __mode = "k" })
+function Skin.PickMark(row, sel)
+    if not isTexture(sel) or not isWidget(row) or type(row.CreateTexture) ~= "function" then return end
+    local mark = marks[sel]
+    if not mark then
+        mark = row:CreateTexture(nil, "ARTWORK")
+        mark:SetTexture(Theme.bar)
+        mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+        mark:SetWidth(3)
+        mark:SetPoint("TOPLEFT", sel, "TOPLEFT")
+        mark:SetPoint("BOTTOMLEFT", sel, "BOTTOMLEFT")
+        marks[sel] = mark
+    end
+    mark:SetShown(sel:IsShown() and true or false)
+end
+function Skin.PickMarkOf(sel) return marks[sel] end  -- tests
+
 function Skin.ListRow(row)
     if not isWidget(row) or rows[row] then return end
     rows[row] = true
@@ -57,6 +95,7 @@ local rowControls = setmetatable({}, { __mode = "k" })
 local kids = {}
 local function refreshRow(row, settings)
     Skin.InkGold(row)
+    if not settings then Skin.RowBand(row) end
     -- One call for all children: select(i, row:GetChildren()) in a loop asks for the whole list every time.
     local n = Skin.Collect(kids, row:GetChildren())
     for i = 1, n do

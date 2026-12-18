@@ -90,6 +90,9 @@ function AP.Row(row)
         glow(row.Highlight, C.pickWash, true)
         glow(row.Selected, C.tint, true)
     end
+    Skin.PickMark(row, row.SelectedHighlight)
+    Skin.PickMark(row, row.Selected)
+    Skin.RowBand(row)
     local own = row.Text
     if isWidget(own) and type(own.SetFont) == "function" then own:SetFont(Theme.body, Theme.fs.sm, Theme:Flags("")) end
     if CS.IsTexture(row.Icon) and once(row.Icon) then row.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
@@ -126,6 +129,7 @@ function AP.Category(b)
         glow(b.SelectedTexture, C.tint)
         Skin.Tint(b.Lines, C.dimmer, true)
     end
+    Skin.PickMark(b, b.SelectedTexture)
     if type(b.SetNormalFontObject) ~= "function" then return end
     local sel = b.SelectedTexture
     local chosen = isWidget(sel) and type(sel.IsShown) == "function" and sel:IsShown()

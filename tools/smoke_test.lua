@@ -6313,6 +6313,33 @@ test("window skins: the head has no band, an amber stroke stands under the title
     assert(field.ring == nil, "a field is a quiet surface without an edge")
 end)
 
+test("list rows: a band on every second row, never on grid cells; a gold stroke follows Blizzard's selection without a hook", function()
+    local Skin = ns.Skin
+    local function row(i, w, h)
+        local r = S.newWidget()
+        r:SetSize(w, h)
+        function r:GetOrderIndex() return i end
+        return r
+    end
+    local r1, r2, cell = row(1, 300, 20), row(2, 300, 20), row(2, 40, 40)
+    Skin.RowBand(r1) Skin.RowBand(r2) Skin.RowBand(cell)
+    assert(Skin.RowBandOf(r1).shown == false and Skin.RowBandOf(r2).shown == true, "every second row")
+    assert(Skin.RowBandOf(cell) == nil, "a square cell of a grid gets none")
+    local band = Skin.RowBandOf(r2)
+    function r2:GetOrderIndex() return 3 end
+    Skin.RowBand(r2)
+    assert(Skin.RowBandOf(r2) == band and band.shown == false, "a row filled again follows its new place")
+    local sel = S.newWidget()
+    function sel:IsObjectType(k) return k == "Texture" end
+    sel:Hide()
+    Skin.PickMark(r1, sel)
+    local mark = Skin.PickMarkOf(sel)
+    assert(mark.shown == false and mark.w == 3 and mark.vcolor[1] == ns.Theme.color.gold[1], "gold stroke, hidden without a choice")
+    sel:Show()
+    Skin.PickMark(r1, sel)
+    assert(Skin.PickMarkOf(sel) == mark and mark.shown == true and rawget(sel, "Show") == nil, "shown with the choice, nothing hooked")
+end)
+
 test("window skins: look per window, dark quest text, new controls recognised", function()
     local Skin = ns.Skin
     local f = CreateFrame("Frame", "BorometerTestWindow")
