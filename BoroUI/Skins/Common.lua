@@ -408,7 +408,34 @@ function Skin.EditBox(box)
     box:HookScript("OnEditFocusLost", function() plate:SetRing(C.hairStrong) end)
 end
 
--- Item slots: slot art off, a dark mark, cropped icon; the quality border stays Blizzard's.
+-- Quality as a short stroke at the foot of a symbol instead of a coloured frame (setting skinLook.qualityStroke).
+function Skin.QualityAsStroke()
+    local look = ns.Config:Get("skinLook")
+    return not look or look.qualityStroke ~= false
+end
+
+-- BoroUI's own stroke, for symbols whose quality colour a skin reads itself. No colour hides it.
+local strokes = setmetatable({}, { __mode = "k" })
+function Skin.QualityStroke(owner, color)
+    local s = strokes[owner]
+    if not color then
+        if s then s:Hide() end
+        return
+    end
+    if not s then
+        s = owner:CreateTexture(nil, "OVERLAY")
+        s:SetTexture(Theme.bar)
+        s:SetHeight(3)
+        s:SetPoint("BOTTOMLEFT", owner, "BOTTOMLEFT", 2, 1)
+        s:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", -2, 1)
+        strokes[owner] = s
+    end
+    s:SetVertexColor(color[1], color[2], color[3], 1)
+    s:Show()
+end
+function Skin.QualityStrokeOf(owner) return strokes[owner] end  -- tests
+
+-- Item slots: slot art off, a dark mark, cropped icon.
 -- Plates are kept by button so skins can colour the ring later.
 Skin.slotPlates = setmetatable({}, { __mode = "k" })
 
@@ -420,6 +447,16 @@ function Skin.ItemSlot(button)
     Skin.Hide(button:GetNormalTexture())
     local icon = isWidget(button.icon) and button.icon or button.Icon
     if isWidget(icon) then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    -- Blizzard's quality frame becomes the stroke: it keeps colouring, showing and hiding it;
+    -- only its place and the piece of the picture it shows (the frame's lower edge) are ours.
+    local border = button.IconBorder
+    if Skin.QualityAsStroke() and isWidget(border) and type(border.ClearAllPoints) == "function" then
+        border:ClearAllPoints()
+        border:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 2, 1)
+        border:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 1)
+        border:SetHeight(3)
+        border:SetTexCoord(0.3, 0.7, 0.95, 0.98)
+    end
     local plate = Theme:Plate(button, { fill = C.pitch, ring = C.hairStrong, inset = -1, keepRing = true })
     Skin.slotPlates[button] = plate
     return plate

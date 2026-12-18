@@ -5,7 +5,7 @@ local Skin = ns.Skin
 local Theme = ns.Theme
 local C = Theme.color
 
-ns.Config:Register("skinLook", { alpha = 1, border = "hair", titleSize = 17, questDark = true, per = {},
+ns.Config:Register("skinLook", { alpha = 1, border = "hair", titleSize = 17, questDark = true, qualityStroke = true, per = {},
     prevContrast = nil, questFont = true, contrast = "normal" })
 
 local function cfg() return ns.Config:Get("skinLook") end

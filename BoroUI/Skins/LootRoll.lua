@@ -68,10 +68,13 @@ local function paint(f)
     if p.slot then
         local r, g, b
         if isWidget(f.Border) and type(f.Border.GetVertexColor) == "function" then r, g, b = f.Border:GetVertexColor() end
+        local stroke, owner = Skin.QualityAsStroke(), isWidget(f.IconFrame) and f.IconFrame
         if ns.IsPlain(r) and ns.IsPlain(g) and ns.IsPlain(b) and not (r > 0.95 and g > 0.95 and b > 0.95) then
-            p.slot:SetRing({ r, g, b, 1 })
+            p.slot:SetRing(stroke and owner and C.hairStrong or { r, g, b, 1 })
+            if owner then Skin.QualityStroke(owner, stroke and { r, g, b } or nil) end
         else
             p.slot:SetRing(C.hairStrong)
+            if owner then Skin.QualityStroke(owner, nil) end
         end
     end
 end

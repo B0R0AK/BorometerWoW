@@ -3265,3 +3265,5 @@ T["Ticks bei kanalisierten Zaubern (nur deine Leiste)"] = "Ticks on channelled s
 T["Ticks je Zauber"] = "Ticks per spell"
 T["z. B. 15407=3, 5143=5"] = "e.g. 15407=3, 5143=5"
 T["Ein Strich je Tick auf deiner Leiste, während du kanalisierst. Das Spiel verrät die Zahl der Ticks nicht: BoroUI nimmt einen Tick je Sekunde an. Stimmt das bei einem Zauber nicht, trag ihn hier ein: Zauber-ID, Gleichheitszeichen, Zahl der Ticks, mehrere mit Komma. Die ID steht im Tooltip des Zaubers (Seite „Tooltips“, „IDs in Tooltips zeigen“)."] = "A stroke per tick on your bar while you channel. The game does not tell the number of ticks: BoroUI assumes one tick a second. Where that is wrong for a spell, enter it here: spell ID, equals sign, number of ticks, several with commas. The ID is in the spell's tooltip (page \"Tooltips\", \"Show IDs in tooltips\")."
+T["Taschen, Bank, Händler, Post, Beute"] = "Bags, bank, merchant, mail, loot"
+T["Qualität als Strich unter dem Symbol (statt farbigem Rahmen; wirkt nach dem Neuladen)"] = "Quality as a stroke under the icon (instead of a coloured frame; applies after a reload)"

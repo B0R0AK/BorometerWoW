@@ -6340,6 +6340,26 @@ test("list rows: a band on every second row, never on grid cells; a gold stroke 
     assert(Skin.PickMarkOf(sel) == mark and mark.shown == true and rawget(sel, "Show") == nil, "shown with the choice, nothing hooked")
 end)
 
+test("item slots: Blizzard's quality frame becomes a stroke at the symbol's foot; the switch leaves it alone", function()
+    local Skin = ns.Skin
+    local function slot()
+        local b = S.newWidget()
+        b.IconBorder, b.icon = S.newWidget(), S.newWidget()
+        function b:GetNormalTexture() end
+        return b
+    end
+    local b = slot()
+    Skin.ItemSlot(b)
+    local border = b.IconBorder
+    assert(border.h == 3 and border.points[1][1] == "BOTTOMLEFT" and border.points[1][2] == b, "a strip at the foot")
+    assert(border.vcolor == nil and border.alpha == nil and border.shown ~= false, "colour and show stay Blizzard's")
+    ns.Config:Get("skinLook").qualityStroke = false
+    local c = slot()
+    Skin.ItemSlot(c)
+    assert(c.IconBorder.points == nil and c.IconBorder.h == nil, "off: Blizzard's frame as it was")
+    ns.Config:Get("skinLook").qualityStroke = true
+end)
+
 test("window skins: look per window, dark quest text, new controls recognised", function()
     local Skin = ns.Skin
     local f = CreateFrame("Frame", "BorometerTestWindow")
@@ -21308,11 +21328,12 @@ test("loot skin: window card and rows through one way only; quality on the icon 
         end
         local hl = bzW(r.HighlightNameFrame)
         assert(hl.texture == T.bar and hl.alpha == T.color.pickWash[4] and hl.shown == false, "Blizzard's hover texture is the wash; shown by Blizzard only")
-        assert(p.slot and p.slot.ring[1].vcolor[2] == 0.44 and p.quality, "quality colour on the icon ring")
+        assert(p.slot and ns.Skin.QualityStrokeOf(r.Item).vcolor[2] == 0.44 and ns.Skin.QualityStrokeOf(r.Item).h == 3 and p.quality, "quality colour as a stroke at the symbol's foot")
+        assert(p.slot.ring[1].vcolor[1] == T.color.hairStrong[1], "the ring stays quiet")
         assert(bzW(r.Item.IconBorder).alpha == 0 and math.abs(bzW(r.Item.icon).texCoord[1] - 0.08) < 1e-9, "symbol in a box, cropped")
         assert(bzW(r.Text).font[1] == T.bodyBold and bzW(r.Text).tc[1] == 1 and bzW(r.Text).vcolor == nil, "name semibold; its quality colour is Blizzard's vertex colour")
         assert(bzW(r.QualityText).font[1] == T.body and bzW(r.Item.Count).font == nil, "quality word quiet; the count is Blizzard's")
-        assert(not LS.RowState(fx.common).quality, "common white: the quiet ring")
+        assert(not LS.RowState(fx.common).quality and ns.Skin.QualityStrokeOf(fx.common.Item) == nil, "common white: no stroke")
         assert(LS.RowState(fx.money) and LS.RowState(fx.empty) == nil, "money rows too; the empty element is left alone")
         assert(bzW(r).points == nil and bzW(r).h == nil, "row size and place untouched (46 per row is Blizzard's sum)")
         -- Blizzard reuses the row for another item: LOOT_SLOT_CHANGED, painted a frame later.
@@ -21321,7 +21342,13 @@ test("loot skin: window card and rows through one way only; quality on the icon 
         bzW(r.NameFrame).vcolor = { 0.64, 0.21, 0.93 }
         S.fire("LOOT_SLOT_CHANGED", 1)
         S.runTimers(true)
-        assert(p.slot.ring[1].vcolor[1] == 0.64, "ring follows the new quality")
+        assert(ns.Skin.QualityStrokeOf(r.Item).vcolor[1] == 0.64, "stroke follows the new quality")
+        -- The switch off: the colour is on the ring again.
+        ns.Config:Get("skinLook").qualityStroke = false
+        LS.Paint()
+        assert(p.slot.ring[1].vcolor[1] == 0.64 and ns.Skin.QualityStrokeOf(r.Item).shown == false, "off: the coloured ring")
+        ns.Config:Get("skinLook").qualityStroke = true
+        LS.Paint()
         -- A row filled while scrolling.
         local late = fx.item(1, 0.5, 0)
         callbacks[fx.box][1](nil, late)
@@ -21361,7 +21388,7 @@ test("loot roll skin: card under Blizzard's timer, quality ring, timer as a fine
         local p = RS.State(f)
         assert(p and p.card.parent == f and p.card._frameLevel == 10, "card: BoroUI's own frame, two levels under the roll frame (timer: one)")
         assert(bzW(f.Background).alpha == 0 and bzW(f.Border).alpha == 0 and bzW(f.IconFrame.Border).alpha == 0, "toast art invisible")
-        assert(p.slot and p.slot.owner == f.IconFrame and p.slot.ring[1].vcolor[1] == 0.64, "symbol in a box, ring in the quality colour")
+        assert(p.slot and p.slot.owner == f.IconFrame and ns.Skin.QualityStrokeOf(f.IconFrame).vcolor[1] == 0.64, "symbol in a box, quality as a stroke")
         assert(math.abs(bzW(f.IconFrame.Icon).texCoord[1] - 0.08) < 1e-9, "symbol cropped")
         assert(bzW(f.Name).font[1] == T.bodyBold and bzW(f.Name).vcolor == nil, "name semibold; its quality colour stays Blizzard's")
         local timer = bzW(f.Timer)
@@ -21379,7 +21406,7 @@ test("loot roll skin: card under Blizzard's timer, quality ring, timer as a fine
         bzW(f)._frameLevel = 20
         S.fire("START_LOOT_ROLL", 7, 60000)
         S.runTimers(true)
-        assert(p.slot.ring[1].vcolor[2] == 0.44 and p.card._frameLevel == 18, "ring and level follow")
+        assert(ns.Skin.QualityStrokeOf(f.IconFrame).vcolor[2] == 0.44 and p.card._frameLevel == 18, "stroke and level follow")
         -- A second roll; the first one ends: still listening. The last one ends: nothing listens.
         npcShow(f2, true)
         assert(RS.State(f2), "second roll frame painted on its show")

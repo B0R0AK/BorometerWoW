@@ -1203,3 +1203,12 @@ Noch nicht im Spiel geprüft.
 - Listen des allgemeinen Fensterskins behalten das Goldfeld ohne Strich: dort zeichnet BoroUI nach einem Klick nicht neu, der Strich bliebe stehen.
 
 Noch nicht im Spiel geprüft.
+
+## Skins: Qualität als Strich unter dem Symbol
+
+- Gegenstandsplätze (Taschen, Bank, Gildenbank, Händler, Post, Handel, Berufe): Blizzards farbiger Qualitätsrahmen wird zu einem 3 Pixel hohen Strich am Fuß des Symbols. Farbe, Zeigen und Verstecken bleiben bei Blizzard; BoroUI ändert nur Platz und Bildausschnitt.
+- Beutefenster und Würfelfenster: die Qualitätsfarbe steht als Strich am Fuß des Symbols statt auf dem Ring; der Ring bleibt ruhig.
+- Neuer Schalter unter „Fenster und Skins“, Bereich „Gegenstände“: „Qualität als Strich unter dem Symbol“. Ausgeschaltet bleibt alles wie zuvor (wirkt nach dem Neuladen).
+- Das Charakterfenster behält seine eigene Einstellung (Ring oder Balken im Aussehen „Bühne“).
+
+Noch nicht im Spiel geprüft. Offen: ob der Ausschnitt aus Blizzards Rahmenbild als satter Strich erscheint.

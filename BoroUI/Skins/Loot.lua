@@ -23,11 +23,14 @@ local function quality(row, p)
         r, g, b = row.NameFrame:GetVertexColor()
     end
     -- Common white reads as "no quality": the quiet ring then.
+    local stroke = Skin.QualityAsStroke()
     if ns.IsPlain(r) and ns.IsPlain(g) and ns.IsPlain(b) and not (r > 0.95 and g > 0.95 and b > 0.95) then
-        p.slot:SetRing({ r, g, b, 1 })
+        p.slot:SetRing(stroke and C.hairStrong or { r, g, b, 1 })
+        Skin.QualityStroke(row.Item, stroke and { r, g, b } or nil)
         p.quality = true
     else
         p.slot:SetRing(C.hairStrong)
+        Skin.QualityStroke(row.Item, nil)
         p.quality = false
     end
 end

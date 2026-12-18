@@ -86,6 +86,10 @@ local function lookArea(s, f)
     end
     s.watch(state)
 
+    s.section("Gegenstände", "Taschen, Bank, Händler, Post, Beute")
+    s.check("Qualität als Strich unter dem Symbol (statt farbigem Rahmen; wirkt nach dem Neuladen)",
+        cfgGet("skinLook", "qualityStroke"), cfgSet("skinLook", "qualityStroke"))
+
     s.section("Quest- und Gesprächsfenster", "Questtext, Gespräche mit NPCs, Bücher und Briefe")
     s.check("Dunkel mit heller Schrift (statt Pergament)", cfgGet("skinLook", "questDark"), cfgSet("skinLook", "questDark"),
         function() Skin.ApplyQuestDark() end)
