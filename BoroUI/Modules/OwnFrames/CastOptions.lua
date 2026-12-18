@@ -70,6 +70,31 @@ function CL.BuildSharedOptions(s, f)
     s.section("Für alle Zauberleisten", "Zauber anderer laufen über Blizzards Zeitobjekte, auch im Kampf")
     s.check("Alle Zauberleisten sehen aus wie die des Spielers", function() return cast().shared ~= false end, cs("shared"), ap)
     s.check("Kurz aufleuchten, wenn ein Zauber gelingt", function() return cast().flash ~= false end, cs("flash"), ap)
+    s.check("Ticks bei kanalisierten Zaubern (nur deine Leiste)", function() return cast().ticks ~= false end, cs("ticks"), ap)
+    -- The player's own list: "spell ID = ticks", separated by commas.
+    local function listText()
+        local ids, parts = {}, {}
+        for id in pairs(cast().tickSpells or {}) do ids[#ids + 1] = id end
+        table.sort(ids)
+        for _, id in ipairs(ids) do parts[#parts + 1] = id .. "=" .. cast().tickSpells[id] end
+        return table.concat(parts, ", ")
+    end
+    local box = UI.Input(f, 300, "z. B. 15407=3, 5143=5")
+    local function read()
+        local list = {}
+        for id, n in box:GetText():gmatch("(%d+)%s*=%s*(%d+)") do list[tonumber(id)] = tonumber(n) end
+        cast().tickSpells = list
+        box:SetText(listText())
+        ap()
+    end
+    box:HookScript("OnEnterPressed", read)
+    box:HookScript("OnEditFocusLost", read)
+    function box:Refresh() if not self:HasFocus() then self:SetText(listText()) end end
+    s.needs(function() return cast().ticks ~= false end)
+    s.row("Ticks je Zauber", box)
+    s.needs(nil)
+    f.tickBox = box  -- tests
+    s.note("Ein Strich je Tick auf deiner Leiste, während du kanalisierst. Das Spiel verrät die Zahl der Ticks nicht: BoroUI nimmt einen Tick je Sekunde an. Stimmt das bei einem Zauber nicht, trag ihn hier ein: Zauber-ID, Gleichheitszeichen, Zahl der Ticks, mehrere mit Komma. Die ID steht im Tooltip des Zaubers (Seite „Tooltips“, „IDs in Tooltips zeigen“).")
     s.action("Zauberleisten gestalten", 190, "Öffnet den Zauberleisten-Designer mit der Leiste des Spielers",
         function() if ns.CastDesigner then ns.CastDesigner.Open("player") end end)
 

@@ -88,8 +88,49 @@ local function colorOf(state, alpha)
     return o
 end
 
+-- Ticks of a channelled spell on the player's bar: thin strokes where the spell takes effect.
+-- A channel empties the bar from right to left, so a tick that has fallen stands on the dark track.
+-- The count comes from the player's own list (spell ID -> ticks), else it is one tick a second.
+local function tickCount(spellID, s, e)
+    local own = cfg().tickSpells
+    local n = type(own) == "table" and plain(spellID) and own[spellID]
+    if not n and plain(s) and plain(e) and type(s) == "number" and type(e) == "number" then
+        n = math.floor((e - s) / 1000 + 0.5)
+    end
+    n = tonumber(n) or 0
+    return n >= 2 and math.min(n, 20) or 0
+end
+M.TickCount = tickCount  -- tests
+local function ticks(c, channel)
+    local n = 0
+    if channel and c.key == "player" and cfg().ticks ~= false then
+        local _, _, _, s, e, _, _, spellID = UnitChannelInfo(c.unit)
+        n = tickCount(spellID, s, e)
+    end
+    c.ticks = c.ticks or {}
+    local ink = Theme.color.pitch
+    for i = 1, math.max(n - 1, #c.ticks) do
+        local t = c.ticks[i]
+        if not t then
+            t = c.top:CreateTexture(nil, "BORDER")
+            t:SetTexture(Theme.bar)
+            t:SetVertexColor(ink[1], ink[2], ink[3], 0.7)
+            t:SetWidth(2)
+            c.ticks[i] = t
+        end
+        t:SetShown(i < n)
+        if i < n then
+            local x = (c.barW or 100) * i / n
+            t:ClearAllPoints()
+            t:SetPoint("TOP", c.bar, "TOPLEFT", x, 0)
+            t:SetPoint("BOTTOM", c.bar, "BOTTOMLEFT", x, 0)
+        end
+    end
+end
+
 local function hide(c)
     if c.fade then c.fade:Stop() end
+    ticks(c, false)
     c.state = nil
     c:SetAlpha(1)
     c.flash:Hide()
@@ -162,6 +203,7 @@ local function update(c)
     end
     c.spark:SetShown(c.spark.on)
     latency(c, channel)
+    ticks(c, channel)
     c:Show()
 end
 M.Update = update
@@ -176,6 +218,7 @@ local function finish(c, state, word, castID)
     c.state = state
     c.spark:Hide()
     c.latency:Hide()
+    ticks(c, false)
     local col = CL.Color(state)
     local show = state == "failed" or cfg().flash ~= false
     c.flash:SetVertexColor(col[1], col[2], col[3], 1)

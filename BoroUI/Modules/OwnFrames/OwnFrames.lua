@@ -72,7 +72,7 @@ local defaults = { enabled = true, text = "percent", classColor = true, style = 
     manaCost = true,
     -- Cast bars (CastBar.lua, CastLayout.lua).
     cast = { player = true, target = true, focus = true, pet = false, boss = true, hideBlizzardPlayer = true,
-        shared = true, flash = true, layouts = {}, colors = {},
+        shared = true, flash = true, ticks = true, tickSpells = {}, layouts = {}, colors = {},
         place = {
             player = { mode = "attached", side = "below", gap = 3, width = 230 },
             target = { mode = "attached", side = "below", gap = 3, width = 230 },

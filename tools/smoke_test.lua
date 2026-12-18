@@ -27477,4 +27477,48 @@ test("designer windows follow the settings' look: title in capitals, no line, li
     assert((type(ip[2]) == "number" and ip[2] or ip[4]) + D._inspector.w == win.w - 20, "the fields end one margin before the right edge")
 end)
 
+test("cast bar: ticks on the player's channel, one a second or from the own list, none on secret values", function()
+    local CB = ns.CastBarModule
+    local c = BorometerCast_player
+    assert(c, "player cast bar built")
+    local cast = ns.Config:Get("ownframes").cast
+    local oldExists, oldCast, oldChan, oldDur = UnitExists, UnitCastingInfo, UnitChannelInfo, UnitChannelDuration
+    UnitExists = function() return true end
+    UnitCastingInfo = function() return nil end
+    UnitChannelDuration = function() return nil end
+    local function shown()
+        local n = 0
+        for _, t in ipairs(c.ticks or {}) do if t.shown then n = n + 1 end end
+        return n
+    end
+    -- Five seconds, no entry: five ticks, four strokes at even steps.
+    UnitChannelInfo = function() return "Channel", "Channel", 1, 1000, 6000, false, false, 777 end
+    cast.ticks, cast.tickSpells = true, {}
+    c.barW = 200
+    CB.Update(c)
+    assert(shown() == 4 and c.ticks[1].points[1][4] == 40 and c.ticks[4].points[1][4] == 160, "four strokes, 40 apart")
+    -- The own list wins.
+    cast.tickSpells = { [777] = 3 }
+    CB.Update(c)
+    assert(shown() == 2, "three ticks from the list: two strokes")
+    -- Secret values: nothing is computed, no strokes.
+    UnitChannelInfo = function() return "Channel", "Channel", 1, S.secret(1000, "number"), S.secret(6000, "number"), false, false, S.secret(777, "number") end
+    CB.Update(c)
+    assert(shown() == 0, "secret times and spell: no strokes")
+    -- Switch off; a cast that is no channel; the end of the channel.
+    UnitChannelInfo = function() return "Channel", "Channel", 1, 1000, 6000, false, false, 777 end
+    cast.ticks = false
+    CB.Update(c)
+    assert(shown() == 0, "switched off")
+    cast.ticks = true
+    CB.Update(c)
+    assert(shown() == 2)
+    CB.Finish(c, "done")
+    assert(shown() == 0, "gone when the channel ends")
+    assert(CB.TickCount(1, 0, 900) == 0 and CB.TickCount(1, 0, 60000) == 20, "a single tick draws nothing; twenty at most")
+    cast.tickSpells = {}
+    UnitExists, UnitCastingInfo, UnitChannelInfo, UnitChannelDuration = oldExists, oldCast, oldChan, oldDur
+    CB.Update(c)
+end)
+
 print(("OK %d tests"):format(passed))
