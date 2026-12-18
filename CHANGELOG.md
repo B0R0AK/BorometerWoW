@@ -1271,3 +1271,13 @@ Noch nicht im Spiel geprüft.
 - Damage Meter: „Platz“ und „Werte“ stehen zusammen unter Allgemein › Zum Ausprobieren, je mit einem Satz wofür und einer gemeinsamen kurzen Warnung. Der Abschnitt „Platz“ unter Fenster erscheint nur noch, wenn BoroUI das Meter platziert.
 
 Noch nicht im Spiel geprüft.
+
+## Taschen (Baganator): Skin im Aussehen „Schmiede“
+
+- Der Titel steht links neben den drei Ansichten und endet vor den Knöpfen rechts; er liegt nicht mehr unter den Knöpfen.
+- Abschnittsköpfe in der Überschriftenschrift auf einem dunklen Band über die ganze Breite, mit Bernsteinstrich. Die Trennlinien zwischen den Abschnitten entfallen.
+- Eckzahlen (zum Beispiel Gegenstandsstufe) in der Zahlenschrift mit Schatten statt Kontur.
+- Ein dunkleres Band am Fuß der Taschen, der Bank und der Gildenbank.
+- Nicht gebaut, weil Baganators Schnittstelle es nicht hergibt: die Anzahl je Abschnitt, „Frei 6 von 48“, eine durchgehende Fläche je Abschnitt und Gold auf dem Geldbetrag.
+
+Noch nicht im Spiel geprüft.

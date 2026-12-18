@@ -1768,6 +1768,10 @@ function S.baganator(mk, current)
     mk.art(fx.win.NineSlice, fx.nine)
     for _, r in ipairs({ fx.art.Bg, fx.art.TopTileStreaks, fx.art.TitleBg, fx.nine[1], fx.nine[2] }) do mk.w(r).texture = "art" end
     fx.title, fx.close = fx.win.TitleContainer.TitleText, fx.win.CloseButton
+    -- A bag window with Baganator's view buttons on the left and its settings button on the right.
+    fx.views = { mk.button("Button"), mk.button("Button"), mk.button("Button") }
+    fx.customise = mk.button("Button")
+    fx.bags = k.window({ TopButtons = fx.views, CustomiseButton = fx.customise })
     -- An item place: Blizzard's protected container button with Baganator's empty-slot art.
     fx.item = mk.button("ItemButton", { icon = mk.tex(), IconBorder = mk.tex(), SlotBackground = mk.tex() }, { "Normal" })
     mk.w(fx.item).protected = true

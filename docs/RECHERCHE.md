@@ -1292,3 +1292,13 @@ Gelesen: `.refs/wow-ui-forever/Interface/AddOns/Blizzard_UnitFrame/` (M = `Mainl
 | „Begleiter greift an“ | M/PetFrame.lua:118-122 | fehlt | `PET_ATTACK_START/STOP` | keins | klein |
 
 In Forever lädt Blizzard von den Klassenressourcen nur Kombopunkte und Totems (TOC `ExcludeLoadGameType camelot` für Runen, Seelensplitter, Chi und die übrigen). Reihenfolge nach Nutzen: Fahrzeug-Tausch (ohne ihn zeigt das Spielerfenster im Fahrzeug das falsche Leben), alternative Kraftleiste, AFK/DND und Unbewusst, PvP-Symbol und Gruppenzeichen, Zusatz-Mana und Manakosten.
+
+## Baganator-Skin „Schmiede“ und Minimap-Format (18.12.2026): belegt und im Spiel prüfen
+
+**Belegt aus Quelltext (nur nachgelesen)**
+- Baganator (Kopie in `.refs/MiliUI/AddOns/Baganator`): Das Taschenfenster trägt `TopButtons` (Ansichten, links oben, aneinandergereiht) und `CustomiseButton` (rechts oben, links davon Sortieren und Übertragen). `SetTitle` setzt nur den Text. Abschnittsköpfe sind Knöpfe aus einem Pool im `Container`, Trennlinien eigene Rahmen mit `.Divider`. Anzahl je Abschnitt und freie Plätze meldet die Skin-Schnittstelle nicht.
+- OpenMap-MiniMap (`.refs/OpenMapMinimap`, `Tracking.lua`): setzt Blizzards `Minimap` mit `SetSize(breite, höhe)` auf nicht quadratische Maße, mit einer eckigen Maske, und stößt danach mit `SetScale(1.001)`/`SetScale(1)` ein Neuzeichnen an. Die Karte ist also nicht auf ein Quadrat festgelegt.
+
+**Offen / im Spiel prüfen**
+1. Baganator: Steht der Titel links neben den Ansichten und endet vor den Knöpfen rechts (gekürzt mit „…“)? Liegt das Band der Abschnittsköpfe über die ganze Breite, ohne Symbole zu verdecken? Passt das Fußband (34 hoch) unter Geld und Währungen? Sind die Eckzahlen in Anton mit Schatten lesbar?
+2. Minimap: Zeigt `Minimap:SetSize` mit ungleicher Breite und Höhe in BoroUIs Aufbau die Karte unverzerrt und vollständig?

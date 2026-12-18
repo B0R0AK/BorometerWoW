@@ -22289,7 +22289,14 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         fx.art.Bg:SetAlpha(0.7)  -- Baganator's transparency setting
         assert(bzW(fx.art.Bg).texture == nil, "an emptied texture stays invisible whatever its alpha")
         local title = bzW(fx.title)
-        assert(title.font[1] == T.display and title.points == nil, "title in Anton, where Baganator put it")
+        assert(title.font[1] == T.display and title.points == nil, "title in Anton; without view buttons where Baganator put it")
+        local foot = BG.Extras[fx.win].foot
+        assert(foot.h == 34 and foot.points[1][1] == "BOTTOMLEFT", "a darker band along the foot of the bags")
+        -- With Baganator's buttons in the head the title stands between them, not under them.
+        fx.report("ButtonFrame", fx.bags, { "backpack" })
+        local t2 = bzW(fx.bags.TitleContainer.TitleText)
+        assert(t2.points[1][1] == "LEFT" and t2.points[1][2] == fx.views[3] and t2.points[1][3] == "RIGHT", "title beside the last view button")
+        assert(t2.points[2][1] == "RIGHT" and t2.points[2][2] == fx.customise and t2.points[2][4] < 0, "and it ends before the buttons on the right")
         assert(bzW(fx.close:GetNormalTexture()).alpha == 0, "close without the red art")
         -- Item place: one box, empty-slot art off, quality border and clicks untouched.
         fx.report("ItemButton", fx.item)
@@ -22316,11 +22323,16 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         fx.report("CategorySectionHeader", fx.head)
         fx.report("Divider", fx.divider)
         assert(bzW(fx.label).normalFont == T:FontObject("hint", "dim"), "category name in ash")
-        assert(bzW(fx.head).normalFont == T:FontObject("labelBold", "inkSoft") and bzW(fx.head.arrow).vcolor[1] == T.color.dim[1], "section head")
-        assert(bzW(fx.divider).texture == T.bar and bzW(fx.divider).h == 1, "divider is a hairline")
+        assert(bzW(fx.head).normalFont == T:FontObject("headline", "text") and bzW(fx.head.arrow).vcolor[1] == T.color.dim[1], "section head in the heading face")
+        local hx = BG.Extras[fx.head]
+        assert(hx.mark.w == 28 and hx.mark.h == 2 and hx.mark.color[1] == T.color.amber[1], "amber stroke under the section head")
+        assert(hx.band.color[4] == 0.42 and #hx.band.points == 4, "the head lies on a dark band")
+        fx.report("CategorySectionHeader", fx.head)
+        assert(BG.Extras[fx.head] == hx, "a head reported again keeps its one band")
+        assert(bzW(fx.divider).texture == nil and bzW(fx.divider).alpha == 0, "Baganator's divider is gone")
         fx.report("CornerWidget", fx.corner, { "item_level" })
         local corner = bzW(fx.corner)
-        assert(corner.font[1] == T.bodyBold and corner.font[2] == 12 and corner.tc[1] == 0.64, "corner text: BoroUI's face, Baganator's size and colour")
+        assert(corner.font[1] == T.display and corner.font[2] == 12 and corner.font[3] == "" and corner.tc[1] == 0.64, "corner text: number face without contour, Baganator's size and colour")
         fx.report("Dialog", fx.dialog)
         assert(bzW(fx.dialogBg).alpha == 0 and bzW(fx.dialog.text).font[1] == T.body, "dialog")
         -- Forbidden regions, unknown kinds and garbage are passed over.
@@ -26236,7 +26248,7 @@ test("perf skins a-l: baganator paints the inks once per frame for its many smal
         BG.OnRegion({ regionType = "CornerWidget", region = fx.corner, tags = { "item_level" } })
         BG.OnRegion({ regionType = "Divider", region = fx.divider })
         BG.OnRegion({ regionType = "CategoryLabel", region = fx.label })
-        assert(ns.Skin.slotPlates[fx.item] and bzW(fx.corner).font[1] == ns.Theme.bodyBold, "the regions themselves are styled at once")
+        assert(ns.Skin.slotPlates[fx.item] and bzW(fx.corner).font[1] == ns.Theme.display, "the regions themselves are styled at once")
         assert(count == 0, "no ink pass per region, got " .. count)
         S.runTimers(true)
         assert(count == 1, "one ink pass for the frame, got " .. count)

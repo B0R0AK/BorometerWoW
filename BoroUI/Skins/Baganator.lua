@@ -20,6 +20,9 @@ local watchers = setmetatable({}, { __mode = "k" })  -- window -> watcher
 local ART = { "Bg", "TopTileStreaks", "TitleBg", "BotLeftCorner", "BotRightCorner", "BottomBorder",
     "LeftBorder", "RightBorder", "TopRightCorner", "TopLeftCorner", "TopBorder" }
 local WINDOW_NAME = { backpack = "Baganator" }  -- look per window (page "Fenster"): the bags
+local extras = setmetatable({}, { __mode = "k" })    -- region -> BoroUI's own textures on it (tests)
+BG.Extras = extras
+local FOOT, MARK_W = 34, 28
 
 local function once(obj)
     if seen[obj] then return false end
@@ -53,16 +56,45 @@ local function paintTabs()
 end
 BG.Paint = paintTabs
 
--- One of Baganator's windows. The title stays where Baganator puts it.
+-- The title moves out from under the symbol buttons: left, beside the last of the view buttons,
+-- and ends before the buttons on the right. Without those buttons it stays where Baganator puts it.
+local function placeTitle(frame, title)
+    local views, right = frame.TopButtons, frame.CustomiseButton
+    local last = type(views) == "table" and views[#views]
+    if not (usable(last) and usable(right) and type(title.ClearAllPoints) == "function") then return end
+    title:ClearAllPoints()
+    title:SetPoint("LEFT", last, "RIGHT", 12, 0)
+    title:SetPoint("RIGHT", right, "LEFT", -70, 0)
+    if type(title.SetJustifyH) == "function" then title:SetJustifyH("LEFT") end
+    if type(title.SetWordWrap) == "function" then title:SetWordWrap(false) end
+end
+
+-- A darker band along the foot of a bag window, under money and currencies.
+local function footBand(frame)
+    if type(frame.CreateTexture) ~= "function" then return end
+    local band = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    band:SetColorTexture(C.wellDeep[1], C.wellDeep[2], C.wellDeep[3], 0.6)
+    band:SetPoint("BOTTOMLEFT", 1, 1)
+    band:SetPoint("BOTTOMRIGHT", -1, 1)
+    band:SetHeight(FOOT)
+    extras[frame] = { foot = band }
+end
+
+-- One of Baganator's windows.
 local function window(frame, tags)
-    if once(frame) then
+    local first = once(frame)
+    local title = isWidget(frame.TitleContainer) and frame.TitleContainer.TitleText or frame.TitleText
+    if first then
         emptyArt(frame)
-        local title = isWidget(frame.TitleContainer) and frame.TitleContainer.TitleText or frame.TitleText
         CS.Once(title)
     end
     local name
     for tag in pairs(tags) do name = name or WINDOW_NAME[tag] end
     CS.Window(frame, name)
+    if first then
+        if isWidget(title) then placeTitle(frame, title) end
+        if tags.backpack or tags.bank or tags.guild then footBand(frame) end
+    end
     if not watchers[frame] then
         local w = PS.Watcher("Baganator", paintTabs)
         watchers[frame] = w
@@ -137,34 +169,45 @@ local function categoryLabel(b)
     if type(b.SetHighlightFontObject) == "function" then b:SetHighlightFontObject(Theme:FontObject("hint", "text")) end
 end
 
--- A section head of the category view.
+-- A section head of the category view: heading face on a dark band as wide as the bag, with the
+-- amber stroke every BoroUI head has.
 local function sectionHeader(b)
     if type(b.SetNormalFontObject) == "function" then
-        b:SetNormalFontObject(Theme:FontObject("labelBold", "inkSoft"))
+        b:SetNormalFontObject(Theme:FontObject("headline", "text"))
         if type(b.SetHighlightFontObject) == "function" then
-            b:SetHighlightFontObject(Theme:FontObject("labelBold", "lite"))
+            b:SetHighlightFontObject(Theme:FontObject("headline", "lite"))
         end
     end
     if CS.IsTexture(b.arrow) then Skin.Tint(b.arrow, C.dim, true) end
+    if extras[b] or type(b.CreateTexture) ~= "function" then return end
+    local band, mark = b:CreateTexture(nil, "BACKGROUND"), b:CreateTexture(nil, "ARTWORK")
+    band:SetColorTexture(C.pitch[1], C.pitch[2], C.pitch[3], 0.42)
+    local wide = type(b.GetParent) == "function" and b:GetParent()
+    wide = usable(wide) and wide or b
+    band:SetPoint("TOP", b, "TOP", 0, 2)
+    band:SetPoint("BOTTOM", b, "BOTTOM", 0, -3)
+    band:SetPoint("LEFT", wide, "LEFT", 0, 0)
+    band:SetPoint("RIGHT", wide, "RIGHT", 0, 0)
+    mark:SetColorTexture(C.amber[1], C.amber[2], C.amber[3], 1)
+    mark:SetSize(MARK_W, 2)
+    mark:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, -3)
+    extras[b] = { band = band, mark = mark }
 end
 
+-- The bands of the section heads part the sections; Baganator's line between them goes.
 local function divider(tex)
-    local h = C.hairStrong
-    tex:SetTexture(Theme.bar)
-    tex:SetTexCoord(0, 1, 0, 1)
-    tex:SetVertexColor(h[1], h[2], h[3], h[4] or 1)
-    tex:ClearAllPoints()
-    tex:SetPoint("TOPLEFT", 0, -1)
-    tex:SetPoint("TOPRIGHT", 0, -1)
-    tex:SetHeight(1)
+    tex:SetTexture(nil)
+    tex:SetAlpha(0)
 end
 
--- Corner texts: BoroUI's number face in Baganator's size; the colour is not touched.
+-- Corner texts: BoroUI's number face in Baganator's size, with a shadow instead of a contour;
+-- the colour is not touched.
 local function cornerWidget(region)
     if type(region.GetFont) ~= "function" or type(region.SetFont) ~= "function" then return end
-    local _, size, flags = region:GetFont()
+    local _, size = region:GetFont()
     if ns.IsPlain(size) and type(size) == "number" and size > 0 then
-        region:SetFont(Theme.bodyBold, size, type(flags) == "string" and flags or "OUTLINE")
+        region:SetFont(Theme.display, size, "")
+        Theme:ApplyShadow(region, 2)
     end
 end
 
