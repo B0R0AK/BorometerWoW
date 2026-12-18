@@ -10,7 +10,7 @@ local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
 
 local MIN_W, MIN_H, MAX_PLAN_H, ROW_H, CARD_H, FACE = 20, 14, 420, 30, 92, 58
-local TILE_TOP, TILE_H, PLAN_TOP, PICK_H, CELL_H, COLS = 102, 62, 234, 52, 40, 3
+local TILE_TOP, TILE_H, PLAN_TOP, PICK_H = 102, 62, 234, 52
 
 -- Group frames stand on screen even when nobody is in them: these tell when they are empty.
 local EMPTY = {
@@ -420,31 +420,6 @@ function P.Build()
         refresh()
     end
 
-    -- Every part of BoroUI that can be turned off, with its switch; the name opens its page.
-    local partHead = caption(f, "Teile von BoroUI")
-    local cells = {}
-    local cellW = math.floor((width - (COLS - 1) * 8) / COLS)
-    for _, p in ipairs(Settings.PAGES) do
-        if p.toggle and not p.under and not (p.hide and p.hide()) then
-            local cell = CreateFrame("Button", nil, f)
-            cell:SetSize(cellW, CELL_H)
-            Theme:Plate(cell, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true, lit = true })
-            cell.wash = Theme:Plate(cell, { radius = R.control, fill = C.tint, ring = false, base = 1 })
-            cell.wash:SetShown(false)
-            cell.name = Theme:Text(cell, nil, C.text, "labelBold")
-            cell.name:SetPoint("TOPLEFT", 12, -6)
-            cell.name:SetText(L(p[2]))
-            cell.state = Theme:Text(cell, Theme.fs.micro, C.dimmer, "hint")
-            cell.state:SetPoint("TOPLEFT", 12, -22)
-            cell.switch = newSwitch(cell, function() return Settings.ToggleOn(p) end, function(on) flip(p, on) end)
-            cell.switch:SetPoint("RIGHT", -10, 0)
-            cell.key, cell.page = p[1], p
-            cell:SetScript("OnEnter", function(self) self.wash:SetShown(true) end)
-            cell:SetScript("OnLeave", function(self) self.wash:SetShown(false) end)
-            cell:SetScript("OnClick", function() Settings:Open(p[1]) end)
-            cells[#cells + 1] = cell
-        end
-    end
     local noticeHead = caption(f, "Hinweise")
     local none = Theme:Text(f, nil, C.dimmer, "hint")
     none:SetText(L("Nichts offen."))
@@ -452,7 +427,7 @@ function P.Build()
     f.pieces, f.rows, f.plan, f.glow, f.theme, f.tip = pieces, rows, plan, glow, theme, tip  -- tests
     f.card = { face = face, level = level, who = who, class = class, guild = guild, gear = gear, badge = badge,
         profile = profile }
-    f.tiles, f.chips, f.sel, f.cells = tiles, chips, sel, cells
+    f.tiles, f.chips, f.sel = tiles, chips, sel
     function f:Refresh()
         local c = P.Character()
         if SetPortraitTexture then SetPortraitTexture(face, "player") end
@@ -465,27 +440,17 @@ function P.Build()
         gearHead:SetShown(c.itemLevel ~= nil)
         profile:Refresh()
 
-        -- The grid of parts, and how many of them are on.
-        local on, colour = 0, ""
-        for i, cell in ipairs(cells) do
-            local p = cell.page
-            local isOn = Settings.ToggleOn(p)
-            if isOn then on = on + 1 end
-            cell.switch:Paint()
-            local reason, addon = Settings.GateReason(p)
-            local word = isOn and L("An") or L("Aus")
-            if reason == "addon" then
-                word = L("%s übernimmt"):format(Settings.AddonTitle(addon))
-            elseif Settings.toggleStart[p[1]] ~= nil and Settings.toggleStart[p[1]] ~= isOn then
-                word = L("%s, nach /reload"):format(word)
+        -- How many parts with a switch are on (the switches stand in the sidebar).
+        local on, parts, colour = 0, 0, ""
+        for _, p in ipairs(Settings.PAGES) do
+            if p.toggle and not p.under and not (p.hide and p.hide()) then
+                parts = parts + 1
+                if Settings.ToggleOn(p) then on = on + 1 end
             end
-            cell.state:SetText(word)
-            Theme:SetRole(cell.name, "labelBold", isOn and C.text or C.dimmer)
-            cell.col, cell.line = (i - 1) % COLS, math.floor((i - 1) / COLS)
         end
         local surface = ns.Look.inUse and ns.Look.inUse.surface or "bronze"
         for _, e in ipairs(ns.Look.SURFACES) do if e[1] == surface then colour = L(e[2]) end end
-        theme:SetText(L("Farbthema %s · %d von %d Teilen an"):format(colour, on, #cells))
+        theme:SetText(L("Farbthema %s · %d von %d Teilen an"):format(colour, on, parts))
 
         local shown = OF.IsPreview and OF.IsPreview() and true or false
         tiles.preview:SetOn(shown, shown and "An" or "Aus")
@@ -577,7 +542,7 @@ function P.Build()
         if picked then
             sel.name:SetText(L(picked.label))
             local size = sw and sh and ("%d × %d\194\160px"):format(picked.w * sw + 0.5, picked.h * sh + 0.5) or nil
-            sel.sub:SetText(both(both(groupOf(picked.key), p and L(p[2])), size))
+            sel.sub:SetText(both(both(L(groupOf(picked.key) or ""), p and L(p[2])), size))
         else
             sel.name:SetText(L("Kein Teil gewählt"))
             sel.sub:SetText(L("Ein Klick auf den Plan wählt ein Teil, ein Doppelklick öffnet seine Einstellungen."))
@@ -586,13 +551,7 @@ function P.Build()
         mark(nil)
 
         y = y + PICK_H + 30
-        partHead:ClearAllPoints()
-        partHead:SetPoint("TOPLEFT", 0, -y + 18)
-        for _, cell in ipairs(cells) do
-            cell:ClearAllPoints()
-            cell:SetPoint("TOPLEFT", cell.col * (cellW + 8), -y - cell.line * (CELL_H + 6))
-        end
-        local rowsTop = y + math.ceil(#cells / COLS) * (CELL_H + 6) + 28
+        local rowsTop = y
         noticeHead:ClearAllPoints()
         noticeHead:SetPoint("TOPLEFT", 0, -rowsTop + 18)
         none:ClearAllPoints()

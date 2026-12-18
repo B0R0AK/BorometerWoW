@@ -16537,7 +16537,7 @@ test("Weltkarte page: look of the signs, size, outline and the way to the skin's
     assert(o.entranceNames == false, "names off")
     names.obj.scripts.OnClick(names.obj)
     assert(o.entranceNames == true, "names on again")
-    local link = hitOn("worldmap", 'To "Windows and skins"')
+    local link = hitOn("worldmap", 'To "Window skins"')
     assert(link, "the skin's switch is on Fenster und Skins; the page leads there")
     link.obj.scripts.OnClick(link.obj)
     assert(ns.Settings.Page("windows"), "opens Fenster und Skins")
@@ -26917,27 +26917,22 @@ test("overview: elements stand where they are on screen; a click picks one, a do
     assert(O.filter == "Fenster und Leisten" and piece.alpha and piece.alpha < 0.5, "the minimap is no part of combat: faint")
     O.filter = "all"
     f:Refresh()
-    -- The grid: every part with a switch, one state with the sidebar; the name opens the page.
-    local cell
-    for _, c in ipairs(f.cells) do
-        assert(St.navs[c.key] and St.navs[c.key].toggle, "only parts with a switch in the sidebar: " .. c.key)
-        if c.key == "xpbar" then cell = c end
-    end
+    -- No grid of parts: the switches stand in the sidebar; a flip there makes the reload tile wait.
+    assert(not f.cells, "no second set of switches on the overview")
     for key in pairs(St.toggleStart) do St.toggleStart[key] = St.ToggleOn(St.PageEntry(key)) end
     -- Earlier tests changed the look: the one in use is the one now.
     ns.Look.inUse = ns.Look.inUse or {}
     for k, v in pairs(ns.Config:Get("look")) do ns.Look.inUse[k] = v end
     f:Refresh()
-    local xp = St.ToggleOn(St.PageEntry("xpbar"))
-    assert(cell and cell.switch.on == xp and not f.tiles.reload.state.shown, "the cell shows the state; nothing waits")
-    cell.switch.scripts.OnClick(cell.switch)
-    assert(St.ToggleOn(St.PageEntry("xpbar")) == not xp and St.navs.xpbar.toggle.on == not xp, "flipped, sidebar too")
-    assert(cell.state.text:find("/reload", 1, true) and f.tiles.reload.state.shown, "it waits for a reload, the tile says so")
-    cell.switch.scripts.OnClick(cell.switch)
-    assert(not cell.state.text:find("/reload", 1, true) and not f.tiles.reload.state.shown, "back: nothing waits")
+    local xp, sw = St.ToggleOn(St.PageEntry("xpbar")), St.navs.xpbar.toggle
+    assert(not f.tiles.reload.state.shown, "nothing waits")
+    sw.scripts.OnClick(sw)
+    f:Refresh()
+    assert(St.ToggleOn(St.PageEntry("xpbar")) == not xp and f.tiles.reload.state.shown, "flipped in the sidebar: the tile waits for a reload")
+    sw.scripts.OnClick(sw)
+    f:Refresh()
+    assert(not f.tiles.reload.state.shown, "back: nothing waits")
     assert(f.tiles.move.hot and not f.tiles.reload.hot and f.tiles.editmode and f.tiles.preview, "four tiles, one hot")
-    cell:GetScript("OnClick")(cell)
-    assert(St.Page("xpbar") and St.Page("xpbar"):IsShown(), "the name opens the page")
     St:Open("overview")
     for _, b in ipairs(f.pieces) do if b.shown and b.id == "Minimap" then piece = b end end
     piece:GetScript("OnDoubleClick")(piece)
@@ -27070,7 +27065,9 @@ test("overview: names inside or under the pointer, raid groups as one part, hidd
     assert(not f.card.jobs and not O.Played, "no professions, no played time")
     -- The profile of the character stands on the card; the line beside counts the parts.
     assert(f.card.profile.label.text == ns.Config:ProfileName(), "the profile in the dropdown: " .. tostring(f.card.profile.label.text))
-    assert(f.theme.text:find(tostring(#f.cells), 1, true), "the line counts the parts")
+    local parts = 0
+    for _, b in pairs(St.navs) do if b.toggle then parts = parts + 1 end end
+    assert(f.theme.text:find(tostring(parts), 1, true), "the line counts the parts with a switch")
     -- The switch brings the missing ones onto the plan.
     local before = f.h
     O.away = true

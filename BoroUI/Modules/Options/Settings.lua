@@ -949,6 +949,10 @@ local function navButton(parent, label, key, icon)
     b.wash = Theme:Plate(b, { radius = R.control, fill = C.tintSoft, ring = false, base = 1 })
     b.fs = Theme:Text(b, nil, C.inkSoft, "label")
     b.fs:SetPoint("LEFT", 28, 0)
+    -- One line that ends before the switch.
+    b.fs:SetWidth(NAV_W - 28 - 34)
+    b.fs:SetJustifyH("LEFT")
+    b.fs:SetWordWrap(false)
     b.fs:SetText(L(label))
     if icon then
         b.icon = b:CreateTexture(nil, "ARTWORK")
