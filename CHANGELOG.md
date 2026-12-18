@@ -1354,3 +1354,4 @@ Noch nicht im Spiel geprüft.
 - Der Titel stand mittig statt links neben den Ansichtsknöpfen, weil das Neuzeichnen seine Ausrichtung zurücksetzte. Er hat jetzt nur noch einen Anker links und beginnt dort.
 
 Noch nicht im Spiel geprüft.
+- Charakterfenster (Forever): Trefferchance, Tempo und Waffenkunde stehen auch bei 0 in der Werteliste (Blizzard blendet sie sonst aus). Schalter „Trefferchance, Tempo und Waffenkunde auch bei 0 zeigen“ auf der Seite Charakterfenster, an. Im Kampf bleibt Blizzards eigene Liste, die Zeilen kommen danach zurück. Noch nicht im Spiel geprüft.

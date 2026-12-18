@@ -16,7 +16,7 @@ ns.CharacterSlots = SL
 -- durability = "low" | "always" | "off"; names: item name and level beside the slot; tabs = "bottom" | "side".
 ns.Config:Register("character", { qualityRing = true, itemLevel = true, durability = "low", durabilityLow = 0.5,
     average = true, setBar = true, inspect = true, textEdge = "all", names = true, enchants = true,
-    tabs = "bottom", statsBar = false, stage = true })
+    tabs = "bottom", statsBar = false, stage = true, zeroStats = true })
 local function cfg() return ns.Config:Get("character") end
 SL.Config = cfg
 
