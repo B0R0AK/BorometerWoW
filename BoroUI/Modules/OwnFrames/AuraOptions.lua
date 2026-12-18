@@ -19,6 +19,87 @@ function OF.AuraChanged(from)
     end
 end
 
+-- The filters of one aura kind as a list: a switch and a plain sentence per filter, suggestions
+-- on top, and a line that says what shows now. entry(make): the aura entry; presets: false = none.
+local ROW_H = 40
+function OF.AuraFilterPicker(parent, width, kind, entry, apply, presets)
+    local UI, Theme, C = ns.UI, ns.Theme, ns.Theme.color
+    local filters, help = OF.AURA_FILTERS[kind], OF.AURA_FILTER_HELP[kind]
+    local labelOf = {}
+    for _, choice in ipairs(filters) do labelOf[choice[1]] = L(choice[2]) end
+    local box = CreateFrame("Frame", nil, parent)
+    local function store(set)
+        OF.SetAuraFilters(kind, entry(true), set)
+        apply()
+    end
+    local y = 0
+    box.presets = {}
+    if presets ~= false then
+        local cap = Theme:Text(box, nil, C.dim, "label")
+        cap:SetPoint("TOPLEFT", 0, -5)
+        cap:SetText(L("Vorschlag"))
+        local x = 80
+        for _, p in ipairs(presets or OF.AURA_PRESETS[kind]) do
+            local b = UI.Button(box, p[1], 124, function()
+                local set = {}
+                for _, name in ipairs(p[2]) do set[name] = true end
+                store(set)
+            end)
+            b:SetPoint("TOPLEFT", x, 0)
+            box.presets[#box.presets + 1] = b
+            x = x + 130
+        end
+        y = -32
+    end
+    -- What shows now, in the words of the list.
+    local now = Theme:Text(box, nil, C.text, "label")
+    now:SetPoint("TOPLEFT", 0, y - 2)
+    now:SetWidth(width)
+    now:SetJustifyH("LEFT")
+    now:SetWordWrap(false)
+    box.now = now
+    y = y - 26
+    box.rows = {}
+    for _, choice in ipairs(filters) do
+        local name = choice[1]
+        local row = UI.Check(box, width, choice[2], function() return OF.AuraFilterSet(kind, entry())[name] == true end,
+            function(on)
+                -- "Alle" stands alone; the last filter switched off leaves "Alle".
+                local set = name == "all" and {} or OF.AuraFilterSet(kind, entry())
+                set.all = nil
+                set[name] = on or nil
+                if name == "all" or not next(set) then set = { all = true } end
+                store(set)
+            end)
+        row:SetPoint("TOPLEFT", 0, y)
+        local hint = Theme:Text(box, nil, C.dimmer, "hint")
+        hint:SetPoint("TOPLEFT", 34, y - 21)
+        hint:SetWidth(width - 34)
+        hint:SetJustifyH("LEFT")
+        hint:SetWordWrap(false)
+        hint:SetText(L(help[name]))
+        row.hint, row.key, row.german = hint, name, choice[2]
+        box.rows[#box.rows + 1] = row
+        y = y - ROW_H
+    end
+    box:SetSize(width, -y)
+    function box:Refresh()
+        local set = OF.AuraFilterSet(kind, entry())
+        for _, row in ipairs(self.rows) do
+            -- A filter that a bigger ticked one holds adds nothing: say so beside it.
+            local inside
+            for big, small in pairs(OF.AURA_HOLDS[kind]) do
+                if set[big] and set[row.key] and small[row.key] then inside = labelOf[big] end
+            end
+            row:Refresh(inside and L("steckt schon in „%s“"):format(inside) or nil)
+        end
+        local names = {}
+        for _, name in ipairs(OF.AuraFilterList(kind, entry())) do names[#names + 1] = labelOf[name] end
+        now:SetText(L("Gezeigt wird: %s"):format(table.concat(names, " + ")))
+    end
+    return box
+end
+
 -- Rows of one aura kind on a sheet. key: frame setting or a getter; opts: check, filters, sides.
 function OF.BuildAuraRows(s, f, key, kind, opts)
     local UI = ns.UI
@@ -38,31 +119,12 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
         local e = entry()
         return e ~= nil and e.show ~= false
     end, set("show"), apply)
-    local filters = opts.filters or OF.AURA_FILTERS[kind]
-    s.row("Welche", UI.Choice(f, filters, get("filter"), set("filter"), apply))
-    -- Further filters shown as well: every filter but "all" and the main one, several at once.
-    local extra = {}
-    for _, choice in ipairs(filters) do
-        if choice[1] ~= "all" then extra[#extra + 1] = choice end
+    -- Which auras show: the list of filters, several at once.
+    local pick = OF.AuraFilterPicker(f, s.inner or 560, kind, entry, apply, opts.presets)
+    s.custom(pick, pick:GetHeight() + 8)
+    for _, row in ipairs(pick.rows) do
+        if s.search then s.search(row.german, row) end
     end
-    local also = UI.Chips(f, 430, extra, nil, function(name)
-        local e = entry(true)
-        e.more = type(e.more) == "table" and e.more or {}
-        e.more[name] = not e.more[name] or nil
-        if not next(e.more) then e.more = nil end
-        apply()
-    end)
-    function also:Refresh()
-        local e = entry()
-        local main, more = value(e, kind, "filter"), e and type(e.more) == "table" and e.more or {}
-        local keys = {}
-        for _, chip in ipairs(self.chips) do
-            keys[chip.key] = main ~= "all" and chip.key ~= main
-            chip:SetActive(more[chip.key] == true)
-        end
-        self:Only(keys)
-    end
-    s.row("Dazu auch", also, kind == "buffs" and 92 or 64)
     -- Icons per row and rows.
     s.row("Je Reihe", UI.Stepper(f, get("perRow"), function(v)
         local r = rows()
@@ -127,7 +189,7 @@ function OF.BuildGroupAuraOptions(s, f)
     OF.BuildAuraRows(s, f, "party", "debuffs", { check = "Debuffs an der Gruppe zeigen" })
     s.sub("Buffs")
     OF.BuildAuraRows(s, f, "party", "buffs", { check = "Buffs an der Gruppe zeigen" })
-    s.note("„Dazu auch“ zeigt weitere Filter im selben Block, z. B. Entfernbare und dazu Boss-Auren. „Höchstens“ gilt dann je Filter; überschneiden sich zwei Filter, kann ein Symbol doppelt stehen. Mit mehreren Filtern gibt es keine größeren eigenen Debuffs.")
+    s.note("Mehrere Filter zugleich stehen im selben Block hintereinander. „Höchstens“ gilt dann je Filter; überschneiden sich zwei Filter, kann ein Symbol doppelt stehen. Mit mehreren Filtern gibt es keine größeren eigenen Debuffs.")
     s.note("„Buffs bis“ blendet längere Buffs aus, z. B. 60 s: HoTs und Schaden-Cooldowns bleiben, Mal der Wildnis oder Seelenstärke verschwinden. Aus = keine Grenze.")
     s.note("„Oben“ setzt den Block über das Gruppenfenster oder die Kachel; die Gruppe rückt dafür auseinander. „Innen“ füllt aus der Ecke, die „Wachsen nach“ vorgibt. Im Designer (Fenster „Gruppe“) lässt sich jeder Block frei ziehen und nach Zaubern filtern; „Seite“ setzt ihn wieder ans Fenster.")
 end
@@ -141,7 +203,7 @@ function OF.BuildRaidAuraOptions(s, f, tier, pick)
     OF.BuildAuraRows(s, f, tier, "debuffs", { check = "Debuffs an den Raidkacheln zeigen" })
     s.sub("Buffs")
     OF.BuildAuraRows(s, f, tier, "buffs", { check = "Buffs an den Raidkacheln zeigen" })
-    s.note("„Dazu auch“ zeigt weitere Filter im selben Block, z. B. Entfernbare und dazu Boss-Auren. „Höchstens“ gilt dann je Filter; überschneiden sich zwei Filter, kann ein Symbol doppelt stehen.")
+    s.note("Mehrere Filter zugleich stehen im selben Block hintereinander. „Höchstens“ gilt dann je Filter; überschneiden sich zwei Filter, kann ein Symbol doppelt stehen.")
     s.note("Maus auf den Symbolen: „Nur Tooltip“ lässt Klicks auf die Kachel darunter durch. „Keine Maus“ lässt auch Mouseover-Makros durch, zeigt aber keinen Tooltip.")
     s.note("Jede Stufe hat ihre eigenen Auren. Ausgeschaltete Auren kosten nichts: BoroUI baut ihre Anzeige erst, wenn sie an sind und die Kachel einen Spieler zeigt.")
 end
@@ -150,6 +212,7 @@ end
 function OF.BuildBossAuraOptions(s, f)
     s.section("Auren an den Bossen", "Deine Debuffs neben jedem Bossfenster, in Reihen; im Designer frei setzbar")
     OF.BuildAuraRows(s, f, "boss", "debuffs", { check = "Debuffs an den Bossen zeigen",
-        sides = { { "left", "Links" }, { "right", "Rechts" } } })
+        sides = { { "left", "Links" }, { "right", "Rechts" } },
+        presets = { { "Nur meine", { "own" } }, { "Alles", { "all" } } } })
     s.note("Blizzard zeigt die Auren der Bosse auch im Kampf, BoroUI gibt nur Form und Platz vor. Im Designer (Fenster „Boss“) lässt sich der Block frei ziehen und filtern; „Seite“ setzt ihn wieder neben das Fenster.")
 end

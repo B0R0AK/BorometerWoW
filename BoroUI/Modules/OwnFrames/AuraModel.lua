@@ -18,6 +18,35 @@ OF.AURA_FILTERS = {
         { "external", "Verteidigung von anderen" }, { "important", "Wichtige" }, { "stealable", "Raubbare" },
         { "canapply", "Die ich wirken kann" } },
 }
+-- One plain sentence per filter: what it shows and who it is for.
+OF.AURA_FILTER_HELP = {
+    debuffs = {
+        all = "Jeder Debuff auf dem Spieler. Zeigt nichts zu wenig, wird aber schnell voll.",
+        dispellable = "Magie, Fluch, Gift, Krankheit und Blutung: alles, was irgendeine Klasse entfernen kann.",
+        mine = "Nur was du mit deiner Klasse entfernen kannst. Für Heiler meist die beste Wahl.",
+        own = "Debuffs von dir oder deinem Begleiter. Sinnvoll an Gegnern: deine Schadenszauber über Zeit.",
+        groupdispel = "Was ein Spieler entfernen kann, auch wenn du selbst es nicht kannst.",
+        cc = "Betäubung, Furcht, Verwandlung und Ähnliches: der Spieler kann gerade nicht handeln.",
+        boss = "Debuffs, die ein Boss gewirkt hat. Meist die, auf die es im Kampf ankommt.",
+    },
+    buffs = {
+        all = "Jeder Buff, auch dauerhafte wie Haltungen oder Essen. Wird schnell voll.",
+        own = "Buffs von dir oder deinem Begleiter, die ablaufen. Dauerhafte fehlen.",
+        timed = "Alle Buffs, die ablaufen, egal von wem. Dauerhafte fehlen.",
+        hots = "Deine Buffs, die Blizzards Raidfenster im Kampf zeigt: vor allem Heilungen über Zeit.",
+        defensive = "Starke eigene Schutzzauber des Spielers, z. B. Schildwall oder Eisblock.",
+        external = "Schutzzauber, die ein anderer auf den Spieler gewirkt hat, z. B. Schmerzunterdrückung.",
+        important = "Was Blizzard selbst als wichtig markiert hat. Die Liste pflegt Blizzard.",
+        stealable = "Buffs, die sich stehlen oder bannen lassen. Sinnvoll an Gegnern.",
+        canapply = "Buffs, die deine Klasse selbst verteilen kann, z. B. dein Gruppenbuff.",
+    },
+}
+-- Suggestions: one click ticks these filters.
+OF.AURA_PRESETS = {
+    debuffs = { { "Heiler", { "mine", "boss" } }, { "Das Wichtige", { "dispellable", "cc", "boss" } }, { "Alles", { "all" } } },
+    buffs = { { "Heiler", { "hots", "defensive", "external" } }, { "Nur Schutz", { "defensive", "external" } },
+        { "Alles mit Dauer", { "timed" } } },
+}
 -- Order of the icons; "auto" is Blizzard's unit frame order for debuffs, time left for buffs.
 OF.AURA_SORTS = { { "auto", "Standard" }, { "time", "Nach Restzeit" }, { "name", "Nach Name" },
     { "blizzard", "Wie Blizzard" } }
@@ -61,6 +90,33 @@ local HOLDS = {
     debuffs = { dispellable = { mine = true, groupdispel = true }, groupdispel = { mine = true } },
     buffs = { timed = { own = true, hots = true }, own = { hots = true } },
 }
+OF.AURA_HOLDS = HOLDS
+-- Every ticked filter of an entry as a set, also the ones another filter holds.
+function OF.AuraFilterSet(key, e)
+    local main = value(e, key, "filter")
+    local more = type(e) == "table" and type(e.more) == "table" and e.more or {}
+    if main == "all" or more.all then return { all = true } end
+    local set = { [main] = true }
+    for name, yes in pairs(more) do if yes then set[name] = true end end
+    return set
+end
+-- Stores a set of filters: the first of the list is the main filter, the others go to "more".
+function OF.SetAuraFilters(key, e, set)
+    local main
+    e.more = nil
+    for _, choice in ipairs(OF.AURA_FILTERS[key]) do
+        local name = choice[1]
+        if set[name] and name ~= "all" and not set.all then
+            if main then
+                e.more = e.more or {}
+                e.more[name] = true
+            else
+                main = name
+            end
+        end
+    end
+    e.filter = main or "all"
+end
 -- Filters of an entry in the order of the list: its main filter and the ones in "more".
 function OF.AuraFilterList(key, e)
     local main = value(e, key, "filter")

@@ -883,6 +883,14 @@ local function build()
         ch:FitTo(240)
         auraFilters[key] = ch
     end
+    -- One sentence beside the choice: what the picked filter shows.
+    local filterHelp = Theme:Text(inspector, nil, C.dimmer, "hint")
+    filterHelp:SetPoint("TOPLEFT", 310, -93)
+    filterHelp:SetWidth(190)
+    filterHelp:SetJustifyH("LEFT")
+    filterHelp:SetWordWrap(true)
+    if filterHelp.SetMaxLines then filterHelp:SetMaxLines(3) end
+    filterLabel.help = filterHelp
     -- Icons per row and rows.
     local function auraRows() return picked and AURA[picked] and OF.AuraRows(entry(picked), picked) or 1 end
     local perLabel = Theme:Text(inspector, nil, C.dim, "label")
@@ -1140,6 +1148,9 @@ local function build()
             ch:SetShown(isAura and picked == key)
             if isAura and picked == key then ch:Refresh() end
         end
+        local help = isAura and OF.AURA_FILTER_HELP[picked]
+        filterLabel.help:SetShown(help ~= nil)
+        if help then filterLabel.help:SetText(L(help[OF.AuraValue(entry(picked), picked, "filter")] or "")) end
         for _, part in ipairs(buffOnly) do part:SetShown(isAura and picked == "buffs") end
         if isAura and picked == "buffs" then maxDur:Refresh() end
         if isAura then

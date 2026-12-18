@@ -11821,27 +11821,50 @@ test("aura cards: the settings page and the designer edit the same entry", funct
     local s = { section = function() end, note = function() end, sub = function(t) sub = t end,
         refresh = function() refreshed = refreshed + 1 end,
         row = function(label, control) caps[sub .. "/" .. label] = last rowOf[sub .. "/" .. label] = control return control end,
-        check = function(label, get, set, onChange) caps[sub .. "/" .. label] = { get = get, set = set, apply = onChange } end }
+        check = function(label, get, set, onChange) caps[sub .. "/" .. label] = { get = get, set = set, apply = onChange } end,
+        custom = function(obj) rowOf[sub .. "/filters"] = obj return obj end }
     OF.BuildGroupAuraOptions(s, page)
     UI.Stepper, UI.Choice = oldS, oldC
-    for _, label in ipairs({ "Je Reihe", "Reihen", "Größe", "An der Seite", "Wachsen nach", "Welche" }) do
+    for _, label in ipairs({ "Je Reihe", "Reihen", "Größe", "An der Seite", "Wachsen nach" }) do
         assert(caps["Debuffs/" .. label] and caps["Buffs/" .. label], "row " .. label .. " for both kinds")
     end
     assert(caps["Buffs/Buffs bis"] and not caps["Debuffs/Buffs bis"], "longest duration for buffs only")
-    -- "Dazu auch": chips for further filters, several at once; the main filter has no chip.
-    local also, pe = rowOf["Debuffs/Dazu auch"], OF.AuraEntry("party", "debuffs", true)
+    -- The filters: a switch with a sentence per filter, several at once, suggestions on top.
+    local pick, pe = rowOf["Debuffs/filters"], OF.AuraEntry("party", "debuffs", true)
+    assert(pick and rowOf["Buffs/filters"] and #pick.rows == #OF.AURA_FILTERS.debuffs and #pick.presets == 3, "a list per kind")
     local keepF, keepM = pe.filter, pe.more
     pe.filter, pe.more = "dispellable", nil
-    also:Refresh()
-    local chip = {}
-    for _, c in ipairs(also.chips) do chip[c.key] = c end
-    assert(not chip.all and chip.dispellable.shown == false and chip.boss.shown ~= false, "no chip for all or the main filter")
-    chip.boss.scripts.OnClick(chip.boss)
-    chip.cc.scripts.OnClick(chip.cc)
-    assert(pe.more.boss and pe.more.cc and #OF.AuraFilterList("debuffs", pe) == 3, "two more filters ticked")
-    chip.boss.scripts.OnClick(chip.boss)
-    chip.cc.scripts.OnClick(chip.cc)
-    assert(pe.more == nil, "unticked again: nothing stored")
+    pick:Refresh()
+    local sw = {}
+    for _, r in ipairs(pick.rows) do
+        sw[r.key] = r
+        assert(r.hint.text ~= "" and r.hint.text ~= r.label.text, "a sentence under " .. r.key)
+    end
+    assert(sw.dispellable.checked and not sw.all.checked and not sw.boss.checked, "the stored filter is the one switched on")
+    assert(pick.now.text == "Shown: Dispellable", "the line says what shows: " .. tostring(pick.now.text))
+    sw.boss.scripts.OnClick(sw.boss)
+    sw.cc.scripts.OnClick(sw.cc)
+    assert(pe.filter == "dispellable" and pe.more.boss and pe.more.cc and #OF.AuraFilterList("debuffs", pe) == 3, "two more filters ticked")
+    -- A filter inside a bigger one says so and is left out of what shows.
+    sw.mine.scripts.OnClick(sw.mine)
+    pick:Refresh()
+    assert(sw.mine.checked and sw.mine.note.text:find("Dispellable", 1, true) and #OF.AuraFilterList("debuffs", pe) == 3, "held by the bigger filter")
+    sw.mine.scripts.OnClick(sw.mine)
+    sw.boss.scripts.OnClick(sw.boss)
+    sw.cc.scripts.OnClick(sw.cc)
+    assert(pe.filter == "dispellable" and pe.more == nil, "unticked again: nothing stored")
+    -- The last filter switched off leaves "all"; "all" stands alone; a filter ticked takes "all" away.
+    sw.dispellable.scripts.OnClick(sw.dispellable)
+    pick:Refresh()
+    assert(pe.filter == "all" and sw.all.checked, "nothing ticked: all")
+    sw.cc.scripts.OnClick(sw.cc)
+    pick:Refresh()
+    assert(pe.filter == "cc" and not sw.all.checked, "a filter replaces all")
+    sw.all.scripts.OnClick(sw.all)
+    assert(pe.filter == "all" and pe.more == nil, "all stands alone")
+    -- A suggestion ticks its filters in one click.
+    pick.presets[1].scripts.OnClick(pick.presets[1])
+    assert(pe.filter == "mine" and pe.more.boss and not pe.more.cc, "healer: what I can remove, and boss auras")
     pe.filter, pe.more = keepF, keepM
     local function use(key, v)
         caps[key].set(v)
