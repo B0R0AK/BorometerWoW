@@ -16463,6 +16463,8 @@ test("character window (Forever): card, title, rail, slots, model and stats; not
         assert(bzW(win.CloseButton:GetNormalTexture()).alpha == 0, "close: Blizzard's red button is gone")
         for _, t in ipairs(fx.hostArt) do assert(bzW(t).alpha == 0, "stone and parchment of the halves are gone") end
         assert(card.split and card.split.shown ~= false, "a hairline parts the halves")
+        assert(card.split.points[1][5] <= -14 and card.split.gradient and card.splitLow.gradient,
+            "it starts under the title band and fades out at both ends")
         -- The rail: quiet plates, gold for the choice, read from Blizzard's SelectedTexture.
         assert(bzW(fx.tabs[1].Background).alpha == 0 and bzW(fx.tabs[1].SelectedTexture).alpha == 0)
         assert(CS.TabState(fx.tabs[1]).chosen == true and CS.TabState(fx.tabs[3]).chosen == false)
@@ -16804,6 +16806,7 @@ test("character window, look Buehne: no ring, quality bar and level field on the
             assert(not ns.CharacterInfo.active, "no names beside the slots: the tooltip carries them")
             local glow = CS.ModelGlow(fx.model)
             assert(glow and glow.shown and glow.texture == T.glow, "a light behind the figure")
+            assert(bzW(fx.model.BackgroundTopLeft).alpha == 0, "Blizzard's four-part backdrop is gone: its seams showed as a cross")
             -- Rows as Blizzard fills them: two attributes and a plain stat.
             local function row(name, value)
                 local r = bz("Frame", { Background = bzTex(), Label = bz("FontString"), Value = bz("FontString"), numericValue = value })

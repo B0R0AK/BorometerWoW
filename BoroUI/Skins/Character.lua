@@ -11,6 +11,7 @@ local Parts = ns.EditModeSkin.Parts
 
 local CS = {}
 ns.CharacterSkin = CS
+local SPLIT_GAP = 14  -- the line between the halves ends this far from band and foot
 CS.HEAD_DROP = -7  -- level line and BoroUI's head row, from the centre of the strip under the title band
 
 local BAND = 24
@@ -266,12 +267,30 @@ local function hosts(win, o)
     local right = win.RightPaneHost
     if isWidget(right) and type(right.IsShown) == "function" then
         if not o.split then
+            -- Two halves of one line; each fades out towards its end, so nothing meets the title band.
             o.split = Theme:Hairline(o.frame, o.frame, "right", C.hairStrong)
-            o.split:ClearAllPoints()
-            o.split:SetPoint("TOPLEFT", right, "TOPLEFT", 0, -1)
-            o.split:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 0, 1)
+            o.splitLow = Theme:Hairline(o.frame, o.frame, "right", C.hairStrong)
+            if CreateColor and o.split.SetGradient then
+                local c = C.hairStrong
+                local full, clear = CreateColor(c[1], c[2], c[3], (c[4] or 1) * 1.6), CreateColor(c[1], c[2], c[3], 0)
+                for _, t in ipairs({ o.split, o.splitLow }) do t:SetVertexColor(1, 1, 1, 1) end
+                o.split:SetGradient("VERTICAL", full, clear)
+                o.splitLow:SetGradient("VERTICAL", clear, full)
+            end
         end
-        o.split:SetShown(right:IsShown() and true or false)
+        -- From a little under the title band to a little over the foot, parted in the middle.
+        local top, bandFoot = right:GetTop(), o.band:GetBottom()
+        local plain = ns.IsPlain(top) and ns.IsPlain(bandFoot) and type(top) == "number" and type(bandFoot) == "number"
+        local drop = plain and math.max(0, top - bandFoot) + SPLIT_GAP or SPLIT_GAP
+        o.split:ClearAllPoints()
+        o.split:SetPoint("TOPLEFT", right, "TOPLEFT", 0, -drop)
+        o.split:SetPoint("BOTTOMLEFT", right, "LEFT", 0, 0)
+        o.splitLow:ClearAllPoints()
+        o.splitLow:SetPoint("TOPLEFT", right, "LEFT", 0, 0)
+        o.splitLow:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 0, SPLIT_GAP)
+        local on = right:IsShown() and true or false
+        o.split:SetShown(on)
+        o.splitLow:SetShown(on)
     end
 end
 

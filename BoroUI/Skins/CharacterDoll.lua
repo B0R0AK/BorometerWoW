@@ -39,11 +39,13 @@ local BACKGROUNDS = { "BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotL
 -- The model stands on pitch; the race backdrop stays as a faint tone.
 function CS.Model(scene)
     if not isWidget(scene) then return end
-    if glows[scene] then glows[scene]:SetShown(SL.Config().stage and true or false) end
-    if not once(scene) then return end
+    local stage = SL.Config().stage and true or false
+    if glows[scene] then glows[scene]:SetShown(stage) end
+    -- Blizzard's backdrop is four pictures whose seams show as a cross; "Bühne" has its own light instead.
     for _, key in ipairs(BACKGROUNDS) do
-        if isWidget(scene[key]) then scene[key]:SetAlpha(0.12) end
+        if isWidget(scene[key]) then scene[key]:SetAlpha(stage and 0 or 0.12) end
     end
+    if not once(scene) then return end
     Skin.Hide(scene.BackgroundOverlay)
     Theme:Plate(scene, { fill = C.pitch, alpha = 0.9, ring = C.hair })
     -- The look "Bühne": a warm light behind the figure.
