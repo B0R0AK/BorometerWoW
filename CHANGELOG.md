@@ -1347,3 +1347,10 @@ Noch nicht im Spiel geprüft.
 - 68 kleine Maskendateien kommen dazu (rund 2,3 MB).
 
 Noch nicht im Spiel geprüft.
+
+## Taschen (Baganator): Knöpfe im Kopf auf einer Höhe, Titel links
+
+- Die Ansichtsknöpfe links standen höher als die Knöpfe rechts: die rechten hängen am Schließen-Knopf, den BoroUI etwas nach unten setzt. Die linken folgen jetzt auf dieselbe Höhe.
+- Der Titel stand mittig statt links neben den Ansichtsknöpfen, weil das Neuzeichnen seine Ausrichtung zurücksetzte. Er hat jetzt nur noch einen Anker links und beginnt dort.
+
+Noch nicht im Spiel geprüft.

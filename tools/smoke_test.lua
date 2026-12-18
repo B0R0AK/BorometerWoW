@@ -22436,6 +22436,11 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         -- With Baganator's buttons in the head the title stands between them, not under them.
         -- Room for the title: 400 - 70 - 100 - 12 = 218; the text is 15 wide per point of size.
         bzW(fx.views[3]).left, bzW(fx.views[3]).w, bzW(fx.customise).left = 70, 30, 400
+        -- The first view button stands 6 higher than the buttons on the right.
+        local y0 = -1
+        fx.views[1]:SetPoint("TOPLEFT", fx.bags, "TOPLEFT", 2, y0)
+        bzW(fx.views[1]).bottom, bzW(fx.views[1]).h = 106, 24
+        bzW(fx.customise).bottom, bzW(fx.customise).h = 100, 24
         local raw = bzW(fx.bags.TitleContainer.TitleText)
         -- 14 points fit the room less its 4 of safety.
         S.stringWidth = function(w) return w == raw and w.font[2] * 15 or nil end
@@ -22446,7 +22451,11 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         ns.Skin.TitleFont(fx.bags.TitleContainer.TitleText, nil)
         assert(t2.font[2] == 14, "and a later repaint of the window keeps the smaller size")
         assert(t2.points[1][1] == "LEFT" and t2.points[1][2] == fx.views[3] and t2.points[1][3] == "RIGHT", "title beside the last view button")
-        assert(t2.points[2][1] == "RIGHT" and t2.points[2][2] == fx.customise and t2.points[2][4] < 0, "and it ends before the buttons on the right")
+        assert(#t2.points == 1, "one anchor: the text starts on the left whatever its alignment")
+        local v1 = bzW(fx.views[1])
+        -- The client replaces a point of the same name; the stub lists the new one after it.
+        assert(v1.points[#v1.points][1] == "TOPLEFT" and v1.points[#v1.points][5] == y0 - 6,
+            "the view buttons come down to the height of the buttons on the right")
         assert(bzW(fx.close:GetNormalTexture()).alpha == 0, "close without the red art")
         -- Item place: one box, empty-slot art off, quality border and clicks untouched.
         fx.report("ItemButton", fx.item)

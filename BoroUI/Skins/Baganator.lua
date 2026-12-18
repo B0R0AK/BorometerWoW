@@ -57,18 +57,32 @@ end
 BG.Paint = paintTabs
 
 -- The title moves out from under the symbol buttons: left, beside the last of the view buttons,
--- and ends before the buttons on the right. Without those buttons it stays where Baganator puts it.
+-- and shrinks until it ends before the buttons on the right. Without those buttons it stays where
+-- Baganator puts it.
 local TITLE_MIN = 11
 local function placeTitle(frame, title, name)
     local views, right = frame.TopButtons, frame.CustomiseButton
     local last = type(views) == "table" and views[#views]
     if not (usable(last) and usable(right) and type(title.ClearAllPoints) == "function") then return end
+    -- One anchor on the left: the text starts there whatever its alignment is set to later.
     local function place()
         title:ClearAllPoints()
         title:SetPoint("LEFT", last, "RIGHT", 12, 0)
-        title:SetPoint("RIGHT", right, "LEFT", -70, 0)
-        if type(title.SetJustifyH) == "function" then title:SetJustifyH("LEFT") end
         if type(title.SetWordWrap) == "function" then title:SetWordWrap(false) end
+    end
+    -- Baganator hangs the buttons on the right on the close button, the view buttons on the
+    -- window's edge; BoroUI moves the close button, so the two rows stand at different heights.
+    -- The view buttons follow the right ones. Not in combat (combat lockdown: frames that carry
+    -- protected buttons must not be moved then).
+    local function level()
+        local first = views[1]
+        if not usable(first) or InCombatLockdown() then return end
+        local t1, b1, t2, b2 = first:GetTop(), first:GetBottom(), right:GetTop(), right:GetBottom()
+        if not (ns.IsPlain(t1) and ns.IsPlain(b1) and ns.IsPlain(t2) and ns.IsPlain(b2)) then return end
+        local shift = (t2 + b2) / 2 - (t1 + b1) / 2
+        if math.abs(shift) < 0.5 then return end
+        local point, rel, relPoint, x, y = first:GetPoint(1)
+        if point and type(y) == "number" then first:SetPoint(point, rel, relPoint, x, y + shift) end
     end
     place()
     -- A long title (a character's full name) takes a smaller size until it fits between the buttons.
@@ -78,6 +92,7 @@ local function placeTitle(frame, title, name)
     local measure = title.GetUnboundedStringWidth or title.GetStringWidth
     if type(file) ~= "string" or type(measure) ~= "function" then return end
     local function fit()
+        level()
         place()
         local from, to = last:GetRight(), right:GetLeft()
         if not (ns.IsPlain(from) and ns.IsPlain(to)) then return end
