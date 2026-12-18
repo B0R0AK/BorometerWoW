@@ -406,17 +406,24 @@ local CONTENT_W = W - RAIL - GAP - PAD * 2 - 14
 
 -- Pages in groups; the keys are what slash commands and movers open. toggle: the page's line in the
 -- sidebar has a switch, for the page's module (true) or for one skin (its name).
+-- screen: the group's pages have parts on the screen (a filter of the overview's plan).
 PAGES = {
-    { header = "Übersicht", icon = "screen" },
+    { header = "Start", icon = "screen" },
     { "overview", "Übersicht", "Dein Bildschirm mit allen Teilen an ihrem Platz, und was auf dich wartet",
         function() return ns.OverviewPage and ns.OverviewPage.Build() end },
-    { header = "Aussehen", icon = "look" },
-    { "look", "Aussehen", "Schrift, Farben und Flächen; Sprache und Skalierung",
-        function() return ns.LookPage and ns.LookPage.Build() end },
-    { header = "Profile", icon = "profile" },
     { "profiles", "Profile", "Profil je Charakter, wechseln, kopieren, Basisprofile, Import und Export",
         function() return ns.ProfilesPage and ns.ProfilesPage.Build() end },
-    { header = "Kampf", icon = "bars" },
+    { "modules", "Module", "Jeden Teil von BoroUI ein- und ausschalten",
+        function() return ns.ToolsPage and ns.ToolsPage.BuildModules() end },
+    { header = "Aussehen", icon = "look" },
+    -- moved: areas that became pages of their own; old links still find them.
+    { "look", "Schrift und Farben", "Schrift, Kontur, Akzentfarbe, Flächen und Rahmen",
+        function() return ns.LookPage and ns.LookPage.Build() end, moved = { general = { "general" } } },
+    { "windows", "Fenster und Skins", "Blizzards Fenster und die anderer Addons im BoroUI-Look",
+        function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", toggle = true, addons = {} },
+    { "character", "Charakterfenster", "Ausrüstungsplätze, Kopf des Charakter-Reiters und das Betrachten-Fenster",
+        function() return ns.CharacterOptions and ns.CharacterOptions.Page() end },
+    { header = "Fenster und Leisten", icon = "bars", screen = true },
     -- moved: areas that became pages of their own; old links still find them.
     { "ownframes", "Einheitenfenster", "BoroUIs Einheitenfenster: Spieler, Ziel, Fokus, Begleiter, Boss",
         function() return ns.OwnFramesPage and ns.OwnFramesPage.Build() end,
@@ -438,19 +445,26 @@ PAGES = {
         -- headSwitch: "Leisten anordnen" is the module's switch; the skin parts work without it.
         module = "ActionBars", headSwitch = true, addons = { "Bartender4", "Dominos", "ElvUI" },
         areaOf = function(id) return ns.ActionBarsPage and ns.ActionBarsPage.AreaOf(id) end },
-    { "cooldowns", "Abklingzeiten", "Blizzards Cooldown Manager und Swingtimer: Symbole, Balken, Schrift",
-        function() return ns.CooldownsPage and ns.CooldownsPage.Build() end, module = "Skins", toggle = "CooldownManager", addons = {} },
+    { "cooldowns", "Abklingzeiten", "Blizzards Cooldown Manager: Symbole, Balken, Schrift",
+        function() return ns.CooldownsPage and ns.CooldownsPage.Build() end, module = "Skins", toggle = "CooldownManager", addons = {},
+        moved = { swing = { "swing" } } },
+    -- hide: no line in the sidebar where the client has no swing timer (it exists in WoW Forever only).
+    { "swing", "Swingtimer", "Blizzards Schlagbalken: Haupthand, Nebenhand, Distanz",
+        function() return ns.CooldownsPage and ns.CooldownsPage.BuildSwing() end, module = "Skins", toggle = "SwingTimer", addons = {},
+        hide = function() return not (ns.SwingSkin and ns.SwingSkin.Available()) end },
     { "meter", "Damage Meter", "Darstellung des Blizzard-Meters, Fenster koppeln",
         function() return ns.MeterOptions and ns.MeterOptions:Frame() end ,
         module = "DamageMeterSkin", toggle = true, addons = {},
         areaOf = function(id) return ns.MeterOptions and ns.MeterOptions.AreaOf(id) end },
+    { "xpbar", "Erfahrungsbalken", "Balken, Text, Modi", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end,
+        module = "XPBar", toggle = true, addons = {}, areaOf = function(id) return ns.XPBarOptions and ns.XPBarOptions.AreaOf(id) end },
     -- Blizzard's own unit frames: no line in the sidebar, opened from the page "Einheitenfenster"
     -- (under). headSwitch: no gate when the module is off, the holders work anyway.
     { "unitframes", "Blizzard-Einheitenfenster", "Spieler, Ziel und Fokus von Blizzard, wenn BoroUIs eigene aus sind",
         function() return ns.UnitFrameOptions and ns.UnitFrameOptions.Build() end,
         module = "UnitFrames", headSwitch = true, under = "ownframes", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
         areaOf = function(id) return ns.UnitFrameOptions and ns.UnitFrameOptions.AreaOf(id) end },
-    { header = "Karte und Quests", icon = "compass" },
+    { header = "Karte und Quests", icon = "compass", screen = true },
     { "minimap", "Minimap", "Form und Größe, Kopfleiste, Knöpfe, Infofelder, Zoom und Sichtbarkeit",
         function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end,
         module = "Minimap", toggle = true, addons = { "SexyMap", "BasicMinimap", "ElvUI" },
@@ -464,25 +478,23 @@ PAGES = {
         function() return ns.QuestTrackerPage and ns.QuestTrackerPage.Build() end,
         module = "QuestTracker", toggle = true, addons = { "Questie", "!KalielsTracker", "KalielsTracker" },
         areaOf = function(id) return ns.QuestTrackerPage and ns.QuestTrackerPage.AreaOf(id) end },
-    { header = "Oberfläche", icon = "window" },
+    { header = "Chat und Hilfen", icon = "window", screen = true },
     { "chat", "Chat", "Fläche, Schrift, Teile ein- und ausblenden, Eingabe",
         function() return ns.ChatPage and ns.ChatPage.Build() end, module = "Skins", toggle = "Chat", addons = {},
         areaOf = function(id) return ns.ChatPage and ns.ChatPage.AreaOf(id) end },
     { "tooltips", "Tooltips", "Fläche, Schrift, Lebensbalken, Platz an der Maus oder an fester Stelle",
         function() return ns.TooltipsPage and ns.TooltipsPage.Build() end, module = "Skins", toggle = "Tooltips", addons = {},
         areaOf = function(id) return ns.TooltipsPage and ns.TooltipsPage.AreaOf(id) end },
-    { "xpbar", "Erfahrungsbalken", "Balken, Text, Modi", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end,
-        module = "XPBar", toggle = true, addons = {}, areaOf = function(id) return ns.XPBarOptions and ns.XPBarOptions.AreaOf(id) end },
-    { "windows", "Blizzard-Fenster", "Blizzards Fenster und die anderer Addons im BoroUI-Look",
-        function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", toggle = true, addons = {} },
     -- No module gate: the helpers at merchants and NPCs have none.
-    { "comfort", "Komfort", "Händler, Lehrer, Beute und Gespräch mit NPCs",
+    { "comfort", "Händler und Automatik", "Händler, Lehrer, Beute und Gespräch mit NPCs",
         function() return ns.ComfortPage and ns.ComfortPage.Build() end },
     { header = "System", icon = "gear" },
+    { "general", "Allgemein", "Sprache, Skalierung der Oberfläche, Größe dieses Fensters",
+        function() return ns.GeneralPage and ns.GeneralPage.Build() end },
     { "move", "Verschieben", "Rahmen verschieben, Blizzards Teile platzieren, Fenster ziehen",
         function() return ns.ToolsPage and ns.ToolsPage.BuildMove() end },
-    { "tools", "Werkzeuge", "Module schalten, Befehle, Diagnose, Experimente",
-        function() return ns.ToolsPage and ns.ToolsPage.Build() end, moved = { move = { "move" } } },
+    { "tools", "Befehle und Diagnose", "Zauber-IDs, Befehle, Diagnose, Experimente",
+        function() return ns.ToolsPage and ns.ToolsPage.Build() end, moved = { move = { "move" }, modules = { "modules" } } },
 }
 -- The group of each page.
 local GROUPS = {}
@@ -490,7 +502,7 @@ do
     local group
     for _, p in ipairs(PAGES) do
         if p.header then
-            group = { name = p.header, icon = p.icon, pages = {} }
+            group = { name = p.header, icon = p.icon, screen = p.screen, pages = {} }
             GROUPS[#GROUPS + 1] = group
         else
             p.group = group.name
@@ -507,8 +519,6 @@ local ALIASES = {
     skins = { "windows", "blizzard" },  -- the skin switches
     blizzard = { "actionbars", "micro" },  -- hidden Blizzard parts
     holders = { "actionbars", "micro" },   -- the page "Blizzard-Rahmen" was shared out (05.12.2026)
-    general = { "look", "general" },       -- language and scale
-    modules = { "tools", "modules" },      -- the list of all modules
 }
 Settings.ALIASES = ALIASES
 local function resolve(key, area)
@@ -924,7 +934,7 @@ local function buildSearch(side)
 end
 
 -- Sidebar row of a page: quiet text, the open page on a gold field. icon: a group's symbol.
-local NAV_H, NAV_W = 24, RAIL - GAP * 2 - 12
+local NAV_H, NAV_W = 20, RAIL - GAP * 2 - 12
 local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
 local function navButton(parent, label, key, icon)
     local b = CreateFrame("Button", nil, parent)
@@ -1139,7 +1149,7 @@ local function build()
                     y = y - NAV_H
                 end
             end
-            y = y - 8
+            y = y - 4
         end
     end
     for _, g in ipairs(GROUPS) do
@@ -1148,7 +1158,7 @@ local function build()
             layoutBar()
         end)
         for _, p in ipairs(g.pages) do
-            if not p.under then
+            if not p.under and not (p.hide and p.hide()) then
                 navs[p[1]] = navButton(bar, p[2], p[1], #g.pages == 1 and g.icon or nil)
                 if p.toggle then navToggle(navs[p[1]], p) end
             end

@@ -78,7 +78,7 @@ function P.Build()
     s.row("Größe", UI.Stepper(f, cfgGet("size"), cfgSet("size"), 0, 24, 1, function(v)
         return v == 0 and ns.L("Wie im Reiter-Menü") or ("%d pt"):format(v)
     end, chat))
-    s.note("„Wie alle“ nimmt BoroUIs Textschrift und die Kontur aus „Aussehen“. Über heller Welt hilft eine "
+    s.note("„Wie alle“ nimmt BoroUIs Textschrift und die Kontur aus „Schrift und Farben“. Über heller Welt hilft eine "
         .. "Kontur oder ein dicker Schatten. Größe „Wie im Reiter-Menü“: Blizzards Größe je Fenster (Rechtsklick "
         .. "auf den Reiter → Schriftgröße).")
 

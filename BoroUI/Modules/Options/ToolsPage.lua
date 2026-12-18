@@ -6,8 +6,6 @@ local L = ns.L
 local P = {}
 ns.ToolsPage = P
 
-P.AREAS = { { "modules", "Module" }, { "help", "Befehle und Diagnose" } }
-P.area = "modules"
 
 local function cfgGet(section, key) return function() return ns.Config:Get(section)[key] end end
 local function cfgSet(section, key) return function(v) ns.Config:Get(section)[key] = v end end
@@ -204,14 +202,21 @@ function P.BuildMove()
     return Head.Finish(s, f, "move")
 end
 
+-- Page "Befehle und Diagnose".
 function P.Build()
     local Head = ns.PageHead
-    local s, f = Head.Sheet({ page = "tools", areas = P.AREAS,
-        get = function() return P.area end, set = function(k) P.area = k end })
+    local s, f = Head.Sheet({ page = "tools" })
+    helpArea(s, f)
+    return Head.Finish(s, f, "help")
+end
+
+-- Page "Module".
+function P.BuildModules()
+    local Head = ns.PageHead
+    local s, f = Head.Sheet({ page = "modules" })
     s.area("modules", "Module")
     ns.ModulesPage.Sections(s, f)
-    helpArea(s, f)
-    local done = Head.Finish(s, f, P.area)
+    local done = Head.Finish(s, f, "modules")
     -- A search hit among the modules: the filter must not hide it.
     local reveal = f.RevealObj
     function f.RevealObj(obj)

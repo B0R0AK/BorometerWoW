@@ -6,7 +6,7 @@ local L = ns.L
 local P = {}
 ns.CooldownsPage = P
 
-P.AREAS = { { "icons", "Symbole" }, { "bars", "Buff-Balken" }, { "swing", "Swingtimer" } }
+P.AREAS = { { "icons", "Symbole" }, { "bars", "Buff-Balken" } }
 P.area = "icons"
 P.bar = "main"   -- the swing timer bar whose Blizzard settings show
 
@@ -103,7 +103,7 @@ local function swing(s, f)
     f.swing = {}
     s.area("swing", "Swingtimer")
     -- Its own switch first: the head switch is the Cooldown Manager's only.
-    s.section("Swingtimer", "Eigener Schalter, unabhängig vom Cooldown Manager oben")
+    s.section("Swingtimer", "Eigener Schalter, unabhängig vom Cooldown Manager")
     f.swing.skin = skinCheck(s, "SwingTimer", "Blizzards Swingtimer im BoroUI-Look")
     s.note("Blizzards Schlagbalken in WoW Forever: Haupthand, Nebenhand, Distanz. Ein- und Ausschalten wirkt nach /reload.")
     if not SW.Available() then
@@ -188,14 +188,27 @@ function P.Build()
         switch = { label = "Blizzards Cooldown Manager im BoroUI-Look",
             get = function() return Skin:IsEnabled("CooldownManager") end,
             set = function(v) Skin:SetEnabled("CooldownManager", v) end,
-            hint = "Symbole und Balken von Blizzards Abklingzeiten-Anzeige. Ein- und Ausschalten wirkt nach /reload. Der Swingtimer hat seinen eigenen Schalter (Bereich „Swingtimer“)." },
+            hint = "Symbole und Balken von Blizzards Abklingzeiten-Anzeige. Ein- und Ausschalten wirkt nach /reload." },
         tiles = tiles,
     })
     icons(s, f)
     bars(s, f)
+    return Head.Finish(s, f, P.area)
+end
+
+-- Page "Swingtimer".
+function P.BuildSwing()
+    local Head = ns.PageHead
+    local s, f = Head.Sheet({
+        page = "swing",
+        tiles = {
+            { "editmode", "Edit Mode öffnen", "Platz und Größe der Schlagbalken; der Swingtimer zeigt sich dort",
+                function() Head.CloseSettings() end, macro = _G.SLASH_EDITMODE1 or "/editmode" },
+        },
+    })
     swing(s, f)
     P.frame = f
-    return Head.Finish(s, f, P.area)
+    return Head.Finish(s, f, "swing")
 end
 
 -- Layout, combat or Edit Mode changed: the open page follows.

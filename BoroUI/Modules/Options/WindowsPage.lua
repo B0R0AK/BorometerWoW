@@ -93,8 +93,6 @@ local function lookArea(s, f)
         cfgSet("skinLook", "questFont"), function() Skin.ApplyQuestFonts() end)
     s.note("Nutzt Blizzards Barrierefreiheits-Einstellung „Questtext-Kontrast“; ausgeschaltet kehrt dein alter Wert zurück. "
         .. "Fenster, die schon offen waren, zeigen den Hintergrund nach dem Neuladen richtig.")
-
-    ns.CharacterOptions.Build(s, f)
 end
 
 -- The skins of one group in two columns; rows that do not match the filter hide.

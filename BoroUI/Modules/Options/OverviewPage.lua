@@ -189,7 +189,7 @@ function P.DesignerOf(id)
     if cast and ns.CastDesigner then return function() ns.CastDesigner.Open(cast) end end
 end
 
--- Sidebar group of a page key: "Kampf", "Oberfläche", ...
+-- Sidebar group of a page key: "Fenster und Leisten", "Karte und Quests", ...
 local function groupOf(key)
     for _, g in ipairs(ns.Settings.GROUPS) do
         for _, p in ipairs(g.pages) do if p[1] == key then return g.name end end
@@ -339,7 +339,7 @@ function P.Build()
     head:SetPoint("TOPLEFT", 0, -TILE_TOP - TILE_H - 14)
     local items = { { "all", "Alle" } }
     for _, g in ipairs(Settings.GROUPS) do
-        if #g.pages > 1 and g.name ~= "System" then items[#items + 1] = { g.name, g.name } end
+        if g.screen then items[#items + 1] = { g.name, g.name } end
     end
     local chips = UI.Chips(f, 400, items, function() return P.filter end, function(v) P.filter = v refresh() end)
     chips:SetPoint("TOPLEFT", 0, -PLAN_TOP + 38)
@@ -425,7 +425,7 @@ function P.Build()
     local cells = {}
     local cellW = math.floor((width - (COLS - 1) * 8) / COLS)
     for _, p in ipairs(Settings.PAGES) do
-        if p.toggle and not p.under then
+        if p.toggle and not p.under and not (p.hide and p.hide()) then
             local cell = CreateFrame("Button", nil, f)
             cell:SetSize(cellW, CELL_H)
             Theme:Plate(cell, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true, lit = true })

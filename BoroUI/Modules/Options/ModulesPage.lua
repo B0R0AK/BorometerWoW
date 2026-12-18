@@ -23,7 +23,7 @@ P.MODULES = {
     { "UnitFrames", "Skin für Blizzards Einheitenfenster", "Blizzards Spieler, Ziel und Fokus im BoroUI-Look, wenn BoroUIs eigene aus sind", "unitframes" },
     { "RaidControl", "Raid-Steuerung", "Blizzards Gruppen-Lasche am Rand als ein Knopf", "groupframes", "party" },
     { "WindowMover", "Fenster verschieben", "Blizzards Fenster mit der Maus ziehen und ihren Platz merken", "move" },
-    { "UIScale", "UI-Skalierung", "Skalierung der Oberfläche, auch unter Blizzards Grenze", "look", "general" },
+    { "UIScale", "UI-Skalierung", "Skalierung der Oberfläche, auch unter Blizzards Grenze", "general" },
 }
 -- Features with a module switch and a key of their own: both switches show one state, on
 -- only when both are on. Off writes the key (no live disable); on writes both.
@@ -181,7 +181,7 @@ function P.Sections(s, f)
     table.sort(rest)
     for _, name in ipairs(rest) do
         byGroup.Weitere = byGroup.Weitere or {}
-        table.insert(byGroup.Weitere, { name, name, "", "tools", "modules" })
+        table.insert(byGroup.Weitere, { name, name, "", "modules" })
     end
     for _, list in pairs(byGroup) do
         for _, m in ipairs(list) do

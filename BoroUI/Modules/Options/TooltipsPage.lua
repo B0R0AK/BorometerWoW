@@ -80,7 +80,7 @@ function P.Auras(s)
     s.check("IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)", function() return ns.Config:Get("spellids").tooltips end,
         function(v) ns.Config:Get("spellids").tooltips = v end)
     s.note("Eine leise Zeile unter dem Tooltip. „/boro auras“ listet Buffs und Debuffs auf dir mit ihrer ID "
-        .. "(Seite „Werkzeuge“).")
+        .. "(Seite „Befehle und Diagnose“).")
 end
 
 function P.Build()
@@ -121,7 +121,7 @@ function P.Build()
     local function textSet(_, v) ns.Config:Get("tooltips").outline = v or "all" end
     s.row("Kontur", K.OutlinePicker(f, 220, textGet, textSet, apply))
     s.note("Die Größe gilt für die Fließzeilen; die Kopfzeile ist 2 pt größer, Kleingedrucktes 2 pt kleiner. „Wie alle“ "
-        .. "nimmt die Kontur aus „Aussehen“. Die Farben der Zeilen bleiben Blizzards: sie tragen Bedeutung "
+        .. "nimmt die Kontur aus „Schrift und Farben“. Die Farben der Zeilen bleiben Blizzards: sie tragen Bedeutung "
         .. "(Qualität, Werte, Voraussetzungen).")
     s.section("Lebensbalken", "Der Balken am Tooltip einer Einheit")
     s.row("Lebensbalken", UI.Choice(f, { { "track", "Spur in der Platte" }, { "below", "Unter dem Tooltip" },

@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Area "Sprache und Skalierung" of the page "Aussehen": language, interface scale, size of BoroUI's windows.
+-- Page "Allgemein": language, interface scale, size of BoroUI's windows.
 local P = {}
 ns.GeneralPage = P
 
@@ -109,4 +109,11 @@ function P.Sections(s, f)
     s.row("Einstellungsfenster", UI.Stepper(f, cfgGet("elementScale", "settings"), cfgSet("elementScale", "settings"),
         0.5, 2, 0.05, pct, sizes))
     s.note("Minimap und Addon-Tasche, Damage Meter, Einheitenfenster, Buffs und Leisten: auf ihren Seiten oder im Edit Mode")
+end
+
+function P.Build()
+    local s, f = ns.PageHead.Sheet({ page = "general" })
+    s.area("general", "Allgemein")
+    P.Sections(s, f)
+    return ns.PageHead.Finish(s, f, "general")
 end

@@ -6,7 +6,6 @@ local L = ns.L
 local P = {}
 ns.LookPage = P
 
-P.AREAS = { { "look", "Schrift und Flächen" }, { "general", "Sprache und Skalierung" } }
 P.area = "look"
 
 local function cfgGet(key) return function() return ns.Config:Get("look")[key] end end
@@ -33,8 +32,7 @@ function P.Build()
         P.start = {}
         for k, v in pairs(o) do P.start[k] = v end
     end
-    local s, f = Head.Sheet({ page = "look", areas = P.AREAS,
-        get = function() return P.area end, set = function(k) P.area = k end })
+    local s, f = Head.Sheet({ page = "look" })
     local function onChange() s.refresh() end
     s.area("look", "Schrift und Flächen")
 
@@ -125,7 +123,5 @@ function P.Build()
     s.check("Rahmenlinien um Flächen", cfgGet("rings"), cfgSet("rings"), onChange)
     s.check("Metallkörnung auf Fenstern und Karten", cfgGet("grain"), cfgSet("grain"), onChange)
     s.note("Eine feine, gebürstete Körnung über den großen Flächen. Die Vorschau zeigt sie nicht.")
-    s.area("general", "Sprache und Skalierung")
-    ns.GeneralPage.Sections(s, f)
-    return Head.Finish(s, f, P.area)
+    return Head.Finish(s, f, "look")
 end

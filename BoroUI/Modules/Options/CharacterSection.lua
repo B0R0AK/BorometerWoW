@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- Card "Charakterfenster" of the page "Fenster": extras on slots, head and inspect window.
+-- Page "Charakterfenster": extras on slots, head and inspect window.
 local O = {}
 ns.CharacterOptions = O
 
@@ -8,6 +8,23 @@ local function get(key) return function() return ns.Config:Get("character")[key]
 local function set(key) return function(v) ns.Config:Get("character")[key] = v end end
 
 O.DURABILITY = { { "low", "Unter Schwelle" }, { "always", "Immer" }, { "off", "Aus" } }
+
+function O.Page()
+    local Head = ns.PageHead
+    local s, f = Head.Sheet({
+        page = "character",
+        tiles = {
+            { "open", "Charakterfenster öffnen", "Das Aussehen gleich am Fenster ansehen",
+                function()
+                    Head.CloseSettings()
+                    if ToggleCharacter then ns.Combat:Defer(ToggleCharacter, "PaperDollFrame") end
+                end },
+        },
+    })
+    s.area("character", "Charakterfenster")
+    O.Build(s, f)
+    return Head.Finish(s, f, "character")
+end
 
 function O.Build(s, f)
     local UI, Skin = ns.UI, ns.Skin

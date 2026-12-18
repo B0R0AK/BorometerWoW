@@ -4419,7 +4419,7 @@ test("Fenster und Skins: head with the skins' switch and a tile, look of all win
     insideCards(f, "windows")
     local seen = {}
     for _, sec in ipairs(f.sections) do if sec.head and sec.area == "look" then seen[sec.head.searchText] = true end end
-    for _, t in ipairs({ "All Blizzard windows", "One window on its own", "Quest and gossip windows", "Character window" }) do
+    for _, t in ipairs({ "All Blizzard windows", "One window on its own", "Quest and gossip windows" }) do
         assert(seen[t], "card " .. t)
     end
     -- One window on its own: a change gives it values of its own, "Clear own values" takes them away.
@@ -9302,11 +9302,11 @@ test("settings overhaul: groups, moved settings on their new pages, section card
             assert(p.group, "page in a group: " .. p[1])
         end
     end
-    assert(groups == 7, "seven groups")
+    assert(groups == 6, "six groups")
     -- Design revision 02.12.2026: a rail of symbols, the group's pages as a row of switches.
     St:Open("minimap")
-    assert(#St.GROUPS == 7 and St.rails["Übersicht"] and St.rails["Kampf"], "one head per group")
-    assert(St.rails["Kampf"].icon.texture:find("nav%-bars"), "the group's symbol")
+    assert(#St.GROUPS == 6 and St.rails["Start"] and St.rails["Fenster und Leisten"], "one head per group")
+    assert(St.rails["Fenster und Leisten"].icon.texture:find("nav%-bars"), "the group's symbol")
     assert(St.surface, "content on its own surface")
     St:Open("meter")
     BorometerSettings:Hide()
@@ -9334,7 +9334,7 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     on("Kopfband mit den Reitern", "chat")
     on("Dungeoneingänge zeigen", "worldmap")
     on("Raideingänge zeigen", "worldmap")
-    on("Größe der BoroUI-Fenster", "look")
+    on("Größe der BoroUI-Fenster", "general")
     on("Quest- und Gesprächsfenster", "windows")
     -- Paket C (03.12.2026): the move mode's switches on "Werkzeuge", the tray's scale at the tray,
     -- merchants and gossip on "Komfort", debuff colouring under the unit frames' "Allgemein".
@@ -13508,7 +13508,7 @@ test("Allgemein: cards by the thing set, reload only after a change of language,
     local St, P, L = ns.Settings, ns.GeneralPage, ns.L
     St:Open("general")
     local f = St.Page("general")
-    assert(f == St.Page("look") and f.area == "general" and f.chips, "language and scale are an area of the page Aussehen")
+    assert(f ~= St.Page("look") and not f.chips, "language and scale are a page of their own")
     local heads = shownHeads(f)
     for _, t in ipairs({ "Sprache", "Skalierung der Oberfläche" }) do
         assert(heads[L(t)], "card " .. t)
@@ -13545,7 +13545,7 @@ test("Allgemein: cards by the thing set, reload only after a change of language,
     S.screenHeight = h0
     u.mode, u.value = mode, value
     -- The search finds a row and opens its card.
-    local hit = hitOn("look", L("Schnell wählen"))
+    local hit = hitOn("general", L("Schnell wählen"))
     assert(hit, "search finds the quick picks")
     St:GoTo(hit)
     assert(hit.obj:IsShown(), "shown after the search")
@@ -13762,7 +13762,7 @@ test("Module: a row per module with sentence, state and a way to its page; filte
     local St, P, L, Cfg = ns.Settings, ns.ModulesPage, ns.L, ns.Config
     St:Open("modules")
     local f = St.Page("modules")
-    assert(f == St.Page("tools") and f.area == "modules", "the modules are an area of the page Werkzeuge")
+    assert(f ~= St.Page("tools") and not f.chips, "the modules are a page of their own")
     -- Every known module has its row, with a sentence and a page that exists.
     local rows = {}
     for _, box in ipairs(P.lists) do for _, r in ipairs(box.rows) do rows[r.module[1]] = r end end
@@ -13776,7 +13776,7 @@ test("Module: a row per module with sentence, state and a way to its page; filte
     end
     -- Cards by the groups of the window.
     local heads = shownHeads(f)
-    assert(heads[L("Kampf")] and heads[L("Oberfläche")] and not heads[L("Grundlagen")], "a card per group")
+    assert(heads[L("Fenster und Leisten")] and heads[L("Aussehen")] and not heads[L("Kampf")], "a card per group")
     -- A switch: "after /reload" beside it, the reload glows; back: nothing waits. The state at
     -- login includes the features' own keys (ModulesPage.FEATURES), which earlier tests changed.
     for name in pairs(P.started) do P.started[name] = P.FeatureOn(name) end
@@ -13805,7 +13805,7 @@ test("Module: a row per module with sentence, state and a way to its page; filte
     local shown = 0
     for _, box in ipairs(P.lists) do shown = shown + box.matches end
     assert(shown >= 1 and shown < 6, "filtered: " .. shown)
-    local hit = hitOn("tools", L("Erfahrungsbalken"))
+    local hit = hitOn("modules", L("Erfahrungsbalken"))
     St:GoTo(hit)
     assert(P.filter == "" and hit.obj:IsShown(), "search clears the filter and shows the row")
     BorometerSettings:Hide()
@@ -13911,7 +13911,7 @@ test("segments: choice, chips and page switch share one painter", function()
     chips:Only({ y = true })
     assert(not chips.chips[1].shown and chips.chips[2].shown, "only the chosen chips")
     ns.Settings:Open("general")
-    local nav = ns.Settings.navs.look
+    local nav = ns.Settings.navs.general
     assert(nav and nav.active and nav.on.fill.shown, "the open page is raised in the sidebar")
     BorometerSettings:Hide()
 end)
@@ -14088,11 +14088,10 @@ test("Werkzeuge: tiles for the two ways to arrange, resets ask first, the comman
     insideCards(mv, "move")
     St:Open("tools")
     local f = St.Page("tools")
-    assert(#f.tiles == 0 and #f.chips.chips == 2, "Werkzeuge: no tiles, two areas")
-    for _, a in ipairs(P.AREAS) do
-        f.SetArea(a[1])
-        insideCards(f, "tools " .. a[1])
-    end
+    assert(#f.tiles == 0 and not f.chips, "Befehle und Diagnose: no tiles, one area")
+    insideCards(f, "tools")
+    St:Open("modules")
+    insideCards(St.Page("modules"), "modules")
     -- Resetting all places asks first and says what goes.
     St:Open("move")
     local reset0, resets = ns.Mover.ResetAll, 0
@@ -16515,7 +16514,7 @@ test("Weltkarte page: look of the signs, size, outline and the way to the skin's
     assert(o.entranceNames == false, "names off")
     names.obj.scripts.OnClick(names.obj)
     assert(o.entranceNames == true, "names on again")
-    local link = hitOn("worldmap", 'To "Blizzard windows"')
+    local link = hitOn("worldmap", 'To "Windows and skins"')
     assert(link, "the skin's switch is on Fenster und Skins; the page leads there")
     link.obj.scripts.OnClick(link.obj)
     assert(ns.Settings.Page("windows"), "opens Fenster und Skins")
@@ -17007,10 +17006,11 @@ test("character tab: name, level and enchant beside the slot, repair cost in the
     end)
 end)
 
-test("Fenster: the card Charakterfenster names every switch, the search finds them", function()
+test("Charakterfenster: the page names every switch, the search finds them", function()
     local St = ns.Settings
-    St:Open("windows", "look")
-    local f = St.Page("windows")
+    St:Open("character")
+    local f = St.Page("character")
+    assert(f.tiles.open and St.navs.character, "a page of its own with the tile that opens the window")
     local rows = cardRows(f, "Character window")
     assert(rows["Durability per slot"] and rows["Durability threshold"] and rows["Outline of the numbers"],
         "rows of the card")
@@ -17018,7 +17018,7 @@ test("Fenster: the card Charakterfenster names every switch, the search finds th
         "Durability per slot", "Item level, durability and repair cost in the head of the character tab",
         "Name and level beside the equipment slot", "Tabs of the window", "Show the scroll bar of the stats list",
         "Bar of the equipment sets below the weapons", "Inspect window: quality border, level on each slot and the average" }) do
-        assert(hitOn("windows", text), "search finds: " .. text)
+        assert(hitOn("character", text), "search finds: " .. text)
     end
     local o = ns.Config:Get("character")
     local was = o.durabilityLow
@@ -17220,9 +17220,8 @@ end)
 local swingFx
 test("swing timer skin: rail, texture, colour and type on Blizzard's bars, nothing written, no time read", function()
     local SW, T = ns.SwingSkin, ns.Theme
-    -- The skins page links to the switch on the page "Abklingzeiten" (one switch per feature).
-    assert(ns.SkinLabels.skins.SwingTimer and ns.SkinLabels.skins.SwingTimer.page == "cooldowns"
-        and ns.SkinLabels.skins.SwingTimer.area == "swing", "the skins page links to its switch")
+    -- The skins page links to the switch on the page "Swingtimer" (one switch per feature).
+    assert(ns.SkinLabels.skins.SwingTimer and ns.SkinLabels.skins.SwingTimer.page == "swing", "the skins page links to its switch")
     assert(not SW.Available() and not SW.IsOn(), "Retail: no swing timer, the skin does not run")
     SW.Apply()
     swingFx = { main = CT.swingBar("Main Hand"), off = CT.swingBar("Off Hand"), ranged = CT.swingBar("Ranged") }
@@ -17451,9 +17450,11 @@ test("cooldowns page: looks, own label and Blizzard's swing timer rows", functio
     for _, g in ipairs(St.GROUPS) do
         for _, p in ipairs(g.pages) do if p[1] == "cooldowns" then found = g.name end end
     end
-    assert(found == "Kampf", "the page stands with the fight displays")
+    assert(found == "Fenster und Leisten", "the page stands with the fight displays")
+    -- The old area leads to the page "Swingtimer".
     St:Open("cooldowns", "swing")
-    local f = St.Page("cooldowns")
+    local f = St.Page("swing")
+    assert(f:IsShown() and not f.chips, "the swing timer is a page of its own")
     assert(f.tiles.editmode, "tile: open Edit Mode")
     assert(f.swing.width.input.text == "426\194\160px" and f.swing.height.input.text == "30\194\160px", "Blizzard's rows of the main hand bar")
     assert(f.swing.status.text:find("Raid") and f.swing.width.alpha == 0.45, "locked while the switch is off")
@@ -25548,16 +25549,20 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
         for _, p in ipairs(g.pages) do keys[#keys + 1] = p[1] end
         names[g.name] = table.concat(keys, ",")
     end
-    -- Regrouped by what you do in the game (13.12.2026); "Allgemein" and "Module" became areas.
-    assert(names.Kampf == "ownframes,groupframes,castbars,auras,actionbars,cooldowns,meter,unitframes", "Kampf: " .. tostring(names.Kampf))
+    -- Six groups; what was an area of another page (Module, Allgemein, Charakterfenster, Swingtimer) is a page.
+    assert(names.Start == "overview,profiles,modules", "Start: " .. tostring(names.Start))
+    assert(names.Aussehen == "look,windows,character", "Aussehen: " .. tostring(names.Aussehen))
+    assert(names["Fenster und Leisten"] == "ownframes,groupframes,castbars,auras,actionbars,cooldowns,swing,meter,xpbar,unitframes",
+        "Fenster und Leisten: " .. tostring(names["Fenster und Leisten"]))
     assert(names["Karte und Quests"] == "minimap,worldmap,questtracker", "Karte und Quests: " .. tostring(names["Karte und Quests"]))
-    assert(names["Oberfläche"] == "chat,tooltips,xpbar,windows,comfort", "Oberfläche: " .. tostring(names["Oberfläche"]))
-    assert(names.Aussehen == "look" and names.Profile == "profiles" and names.System == "move,tools", "two pages stand alone; moving and tools are the system group")
-    assert(not names.Grundlagen and not names.Interface, "the old groups are gone")
-    local page, area = St.Resolve("general")
-    assert(page == "look" and area == "general", "Allgemein is an area of Aussehen")
-    page, area = St.Resolve("modules")
-    assert(page == "tools" and area == "modules", "Module is an area of Werkzeuge")
+    assert(names["Chat und Hilfen"] == "chat,tooltips,comfort", "Chat und Hilfen: " .. tostring(names["Chat und Hilfen"]))
+    assert(names.System == "general,move,tools", "System: " .. tostring(names.System))
+    assert(not names.Kampf and not names["Oberfläche"], "the old groups are gone")
+    -- Old links to the areas find the new pages.
+    local page, area = St.Resolve("look", "general")
+    assert(page == "general" and area == nil, "the old area Allgemein leads to its page")
+    page, area = St.Resolve("tools", "modules")
+    assert(page == "modules" and area == nil, "the old area Module leads to its page")
     assert(not names["Fenster und Blizzard"], "the group is gone")
     for _, a in ipairs(ns.WindowsPage.AREAS) do assert(a[1] ~= "npc", "no merchant area on the windows page") end
     -- Komfort: merchant, trainer, loot, gossip; no module gate, no head.
@@ -25655,7 +25660,7 @@ test("Paket C: move mode card on Werkzeuge shares the move bar's state; renamed 
     assert(mm[ns.L("Zoom und Koordinaten")] and mm[ns.L("Drehung")] and mm[ns.L("Pings")], "zoom, rotation, pings")
     assert(mm[ns.L("Form und Symbolgröße")] and not mm[ns.L("Form")], "shape card names the symbol size")
     St:Open("cooldowns", "swing")
-    local cdf, first = St.Page("cooldowns"), nil
+    local cdf, first = St.Page("swing"), nil
     for _, it in ipairs(cdf.items) do
         if not first and it.sec and it.sec.area == "swing" and it.obj.SetEnabled then first = it.obj end
     end
@@ -26882,11 +26887,11 @@ test("overview: elements stand where they are on screen; a click picks one, a do
     assert(not O.picked and not sel.rect and not f.glow.shown, "a part that left the plan is forgotten")
     -- The group chips: parts of other groups step back.
     local chip
-    for _, b in ipairs(f.chips.chips) do if b.key == "Kampf" then chip = b end end
+    for _, b in ipairs(f.chips.chips) do if b.key == "Fenster und Leisten" then chip = b end end
     assert(chip and #f.chips.chips == 4, "all, and the three groups of the sidebar")
     chip:GetScript("OnClick")(chip)
     for _, b in ipairs(f.pieces) do if b.shown and b.id == "Minimap" then piece = b end end
-    assert(O.filter == "Kampf" and piece.alpha and piece.alpha < 0.5, "the minimap is no part of combat: faint")
+    assert(O.filter == "Fenster und Leisten" and piece.alpha and piece.alpha < 0.5, "the minimap is no part of combat: faint")
     O.filter = "all"
     f:Refresh()
     -- The grid: every part with a switch, one state with the sidebar; the name opens the page.
@@ -26968,13 +26973,12 @@ test("settings: the sidebar lists every page; a group folds, the open page's gro
     local St = ns.Settings
     St:Open("ownframes")
     assert(St.navs.ownframes.active and St.navs.ownframes.on.fill.shown, "the open page is raised")
-    assert(St.navs.overview.shown and St.navs.overview.icon and not St.rails["Übersicht"].shown, "the overview stands alone")
-    assert(St.navs.look.icon.texture:find("nav%-look") and St.navs.profiles.icon.texture:find("nav%-profile")
-        and not St.rails["Aussehen"].shown, "look and profiles stand alone with a symbol of their own")
+    assert(St.navs.overview.shown and St.rails["Start"].shown, "the overview in the group Start")
+    assert(St.navs.modules.shown and St.navs.character.shown and St.navs.general.shown, "the pages that were areas have lines of their own")
     assert(St.navs.minimap.shown and St.rails["Karte und Quests"].sign.text == "–", "groups start open")
     St:Open("minimap")
-    St.rails["Kampf"]:GetScript("OnClick")()
-    assert(not St.navs.ownframes.shown and St.rails["Kampf"].sign.text == "+", "a click folds the group")
+    St.rails["Fenster und Leisten"]:GetScript("OnClick")()
+    assert(not St.navs.ownframes.shown and St.rails["Fenster und Leisten"].sign.text == "+", "a click folds the group")
     local below = St.rails["Karte und Quests"].points[1][5]
     St:Open("ownframes")
     assert(St.navs.ownframes.shown and St.navs.ownframes.active, "opening a page unfolds its group")
@@ -26982,7 +26986,8 @@ test("settings: the sidebar lists every page; a group folds, the open page's gro
     -- The whole list fits the sidebar.
     local low = 0
     for _, b in pairs(St.navs) do if b.shown then low = math.min(low, b.points[1][5]) end end
-    assert(-low + 24 <= 700 - 38 - 26, "the last line is inside the window: " .. low)
+    -- Room for one more line: the swing timer has one in WoW Forever only.
+    assert(-low + 2 * 20 <= 700 - 38 - 26, "the last line is inside the window: " .. low)
     BorometerSettings:Hide()
 end)
 
