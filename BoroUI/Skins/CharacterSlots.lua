@@ -12,10 +12,11 @@ local IsPlain = ns.IsPlain
 local SL = {}
 ns.CharacterSlots = SL
 
+-- stage: the look "Bühne" (no ring, a quality bar under the symbol, the level on it, no names beside it).
 -- durability = "low" | "always" | "off"; names: item name and level beside the slot; tabs = "bottom" | "side".
 ns.Config:Register("character", { qualityRing = true, itemLevel = true, durability = "low", durabilityLow = 0.5,
     average = true, setBar = true, inspect = true, textEdge = "all", names = true, enchants = true,
-    tabs = "bottom", statsBar = false })
+    tabs = "bottom", statsBar = false, stage = true })
 local function cfg() return ns.Config:Get("character") end
 SL.Config = cfg
 
@@ -69,6 +70,43 @@ local function ring(button, quality, on)
         end
     end
     plate:SetRing(color)
+end
+
+-- The look "Bühne": no coloured ring, a short bar in the quality colour under the symbol.
+local function qualityBar(button, quality, on)
+    local d = deco[button]
+    local q = on and IsPlain(quality) and type(quality) == "number" and quality >= 1
+        and type(ITEM_QUALITY_COLORS) == "table" and ITEM_QUALITY_COLORS[quality]
+    if not q then
+        if d.bar then d.bar:Hide() end
+        return
+    end
+    if not d.bar then
+        d.bar = button:CreateTexture(nil, "OVERLAY")
+        d.bar:SetTexture(Theme.bar)
+        d.bar:SetHeight(2)
+        d.bar:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 5, -3)
+        d.bar:SetPoint("TOPRIGHT", button, "BOTTOMRIGHT", -5, -3)
+    end
+    d.bar:SetVertexColor(q.r, q.g, q.b, 1)
+    d.bar:Show()
+end
+
+-- A dark field under the level, so the number reads on any symbol.
+local function levelField(button, fs, on)
+    local d = deco[button]
+    if not on then
+        if d.field then d.field:Hide() end
+        return
+    end
+    if not d.field then
+        d.field = button:CreateTexture(nil, "OVERLAY", nil, 4)
+        d.field:SetTexture(Theme.bar)
+        d.field:SetVertexColor(0, 0, 0, 0.78)
+        d.field:SetPoint("TOPLEFT", fs, "TOPLEFT", -3, 2)
+        d.field:SetPoint("BOTTOMRIGHT", fs, "BOTTOMRIGHT", 2, -2)
+    end
+    d.field:Show()
 end
 
 -- Item level of the player's slot or of an inspected unit's slot (nil while not loaded).
@@ -170,14 +208,19 @@ function SL.Update(button)
     local who = unit == "inspect" and SL.InspectUnit and SL.InspectUnit() or (unit == "player" and "player" or nil)
     local on = unit == "player" or o.inspect
     local quality = who and on and GetInventoryItemQuality(who, id)
-    ring(button, quality, on and o.qualityRing)
+    local stage = o.stage and unit == "player"
+    ring(button, quality, on and o.qualityRing and not stage)
+    if stage and isWidget(button.IconBorder) then button.IconBorder:SetAlpha(0) end
+    qualityBar(button, quality, stage)
     local fs = number(button, "level", "BOTTOMRIGHT", -2, unit == "player" and 5 or 2)
     local level = who and on and o.itemLevel and itemLevel(who, id)
     -- With the labels beside the slots the number moves there.
     local info = ns.CharacterInfo
     if unit == "player" and info and info.active and info.SIDE[id] then level = nil end
-    edge(fs, C.lite)
-    fs:SetText(IsPlain(level) and type(level) == "number" and level > 1 and tostring(math.floor(level)) or "")
+    edge(fs, stage and C.gold or C.lite)
+    local shown = IsPlain(level) and type(level) == "number" and level > 1
+    fs:SetText(shown and tostring(math.floor(level)) or "")
+    levelField(button, fs, stage and shown)
     if unit == "player" then durability(button, id) end
 end
 

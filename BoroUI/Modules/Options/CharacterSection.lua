@@ -18,6 +18,10 @@ function O.Build(s, f)
         s.refresh()
     end
     s.section("Charakterfenster", "Ausrüstungsplätze, Kopf des Charakter-Reiters und das Betrachten-Fenster")
+    s.check("Design „Bühne“", get("stage"), set("stage"), apply)
+    s.note("Die Figur ist die Hauptsache: Plätze ohne farbigen Rahmen, die Qualität als Strich unter dem Symbol, die "
+        .. "Stufe auf dem Symbol, der Name beim Überfahren. Werte als dunkle Kacheln, die Attribute mit einem Balken "
+        .. "zum Vergleich. Aus: der bisherige Aufbau mit den Schaltern darunter.")
     s.check("Rahmen der Ausrüstung in Qualitätsfarbe", get("qualityRing"), set("qualityRing"), apply)
     s.check("Gegenstandsstufe auf der Ausrüstung", get("itemLevel"), set("itemLevel"), apply)
     s.row("Haltbarkeit je Ausrüstungsplatz", UI.Choice(f, O.DURABILITY, get("durability"), set("durability"), apply))

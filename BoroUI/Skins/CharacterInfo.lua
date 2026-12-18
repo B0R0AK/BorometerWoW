@@ -120,7 +120,7 @@ end
 
 function I.Paint(doll)
     local o = SL.Config()
-    I.active = o.names ~= false
+    I.active = o.names ~= false and not o.stage   -- in the look "Bühne" the name comes with the tooltip
     if not I.active then
         if frame then frame:Hide() end
         return

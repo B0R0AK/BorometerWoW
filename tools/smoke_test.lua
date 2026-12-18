@@ -6318,6 +6318,8 @@ test("window skins: look per window, dark quest text, new controls recognised", 
     BorometerSettings:Hide()
 end)
 
+-- The tests below describe the look before "Bühne"; that look has its own test further down.
+ns.Config:Get("character").stage = false
 test("character: quality ring and item level on the slots", function()
     local b = CreateFrame("Button", "CharacterTestSlot")
     function b:GetID() return 16 end
@@ -16779,6 +16781,53 @@ test("inspect window: the character window's look; levels only after INSPECT_REA
         bzClean("inspect window")
         UnitGUID = oldGUID
         S.gearReset()
+    end)
+end)
+
+test("character window, look Buehne: no ring, quality bar and level field on the slot, stat tiles with attribute bars", function()
+    withCharacter(function(fx)
+        local CS, SL, T = ns.CharacterSkin, ns.CharacterSlots, ns.Theme
+        local o = ns.Config:Get("character")
+        local was = { o.stage, o.names, GetInventoryItemQuality, ITEM_QUALITY_COLORS }
+        o.stage, o.names = true, true
+        GetInventoryItemQuality = function() return 3 end
+        ITEM_QUALITY_COLORS = { [3] = { r = 0, g = 0.44, b = 0.87 } }
+        local ok, err = pcall(function()
+            CS.Paint()
+            S.runTimers(true)
+            local head = fx.slots.Head
+            SL.Update(head)
+            local d = SL.Deco(head)
+            assert(d.bar and d.bar.shown and d.bar.vcolor[3] == 0.87 and d.bar.points[1][2] == head and d.bar.points[1][3] == "BOTTOMLEFT",
+                "the quality is a bar under the symbol")
+            assert(ns.Skin.slotPlates[head].ring[1].vcolor[1] == T.color.hairStrong[1], "no ring in the quality colour")
+            assert(not ns.CharacterInfo.active, "no names beside the slots: the tooltip carries them")
+            local glow = CS.ModelGlow(fx.model)
+            assert(glow and glow.shown and glow.texture == T.glow, "a light behind the figure")
+            -- Rows as Blizzard fills them: two attributes and a plain stat.
+            local function row(name, value)
+                local r = bz("Frame", { Background = bzTex(), Label = bz("FontString"), Value = bz("FontString"), numericValue = value })
+                bzW(r).GetElementData = function() return { name = name } end
+                return r
+            end
+            local int, str, speed = row("INTELLECT", 227), row("STRENGTH", 32), row("MOVESPEED", 160)
+            for _, r in ipairs({ int, str, speed }) do fx.callbacks[fx.boxes.stats](nil, r) end
+            local ti, ts, tp = CS.StatTile(int), CS.StatTile(str), CS.StatTile(speed)
+            assert(ti and ti.plate.fill.shown and bzW(int.Background).alpha == 0, "a dark tile instead of Blizzard's stripe")
+            assert(bzW(int.Value).font[1] == T.display, "the value in Anton")
+            assert(ti.fill.shown and ti.share == 1 and near(ts.share, 32 / 227), "attribute bars compare the attributes")
+            assert(tp.plate.fill.shown and not tp.fill.shown, "other stats: a tile without a bar")
+            -- Off again: the former look.
+            o.stage = false
+            CS.Paint()
+            S.runTimers(true)
+            fx.callbacks[fx.boxes.stats](nil, int)
+            SL.Update(head)
+            assert(not d.bar.shown and not glow.shown and not ti.plate.fill.shown and not ti.fill.shown, "all of it goes with the switch")
+            assert(near(bzW(int.Background).alpha, 0.04), "Blizzard's stripe as a faint tone again")
+        end)
+        o.stage, o.names, GetInventoryItemQuality, ITEM_QUALITY_COLORS = was[1], was[2], was[3], was[4]
+        if not ok then error(err, 0) end
     end)
 end)
 

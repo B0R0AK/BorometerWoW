@@ -11,6 +11,8 @@ local CS = ns.CharacterSkin
 local SL = ns.CharacterSlots
 local once, isTexture, free = CS.Once, CS.IsTexture, CS.Free
 
+local headLines = setmetatable({}, { __mode = "k" })  -- category head -> its rule
+local glows = setmetatable({}, { __mode = "k" })     -- model scene -> the light behind the figure
 local sideTabs = setmetatable({}, { __mode = "k" })  -- side bar tab -> { plate, mark }
 
 -- Slot art without a key: background textures other than the icon. Done before BoroUI's plate is laid.
@@ -36,17 +38,75 @@ end
 local BACKGROUNDS = { "BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotLeft", "BackgroundBotRight" }
 -- The model stands on pitch; the race backdrop stays as a faint tone.
 function CS.Model(scene)
-    if not isWidget(scene) or not once(scene) then return end
+    if not isWidget(scene) then return end
+    if glows[scene] then glows[scene]:SetShown(SL.Config().stage and true or false) end
+    if not once(scene) then return end
     for _, key in ipairs(BACKGROUNDS) do
         if isWidget(scene[key]) then scene[key]:SetAlpha(0.12) end
     end
     Skin.Hide(scene.BackgroundOverlay)
     Theme:Plate(scene, { fill = C.pitch, alpha = 0.9, ring = C.hair })
+    -- The look "Bühne": a warm light behind the figure.
+    local glow = scene:CreateTexture(nil, "BACKGROUND", nil, 2)
+    glow:SetTexture(Theme.glow)
+    glow:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 1)
+    glow:SetAlpha(0.22)
+    glow:SetBlendMode("ADD")
+    glow:SetPoint("TOPLEFT", scene, "TOPLEFT", 10, -40)
+    glow:SetPoint("BOTTOMRIGHT", scene, "BOTTOMRIGHT", -10, -20)
+    glow:SetShown(SL.Config().stage and true or false)
+    glows[scene] = glow
     local cf = scene.ControlFrame or scene.controlFrame
     if isWidget(cf) then
         for _, child in ipairs(Parts.Children(cf)) do CS.Glyph(child) end
     end
 end
+
+-- The look "Bühne": each stat row is a dark tile; the five attributes carry a bar that compares them.
+local ATTRIBUTES = { STRENGTH = true, AGILITY = true, STAMINA = true, INTELLECT = true, SPIRIT = true }
+local tiles = setmetatable({}, { __mode = "k" })   -- row -> { plate, track, fill }
+local attributeMax = 0
+
+-- The attribute's value Blizzard wrote on the row, nil for other rows or while it is hidden from addons.
+local function attribute(row)
+    local data = type(row.GetElementData) == "function" and row:GetElementData()
+    if type(data) ~= "table" or not ATTRIBUTES[data.name] then return nil end
+    local v = row.numericValue
+    return ns.IsPlain(v) and type(v) == "number" and v > 0 and v or nil
+end
+
+local function tile(row, on)
+    local t = tiles[row]
+    if not t then
+        if not on then return end
+        t = { plate = Theme:Plate(row, { radius = R.nest, fill = C.pitch, alpha = 0.55, ring = false, inset = 1 }) }
+        t.track = row:CreateTexture(nil, "ARTWORK")
+        t.track:SetTexture(Theme.bar)
+        t.track:SetVertexColor(1, 1, 1, 0.07)
+        t.track:SetHeight(2)
+        t.track:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 8, 3)
+        t.track:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -8, 3)
+        t.fill = row:CreateTexture(nil, "ARTWORK", nil, 1)
+        t.fill:SetTexture(Theme.bar)
+        t.fill:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 1)
+        t.fill:SetHeight(2)
+        t.fill:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 8, 3)
+        tiles[row] = t
+    end
+    t.plate:SetShown(on)
+    local v = on and attribute(row)
+    if v then
+        attributeMax = math.max(attributeMax, v)
+        local w = row:GetWidth()
+        w = (type(w) == "number" and w > 20) and w or 187
+        t.fill:SetWidth(math.max(1, (w - 16) * v / attributeMax))
+    end
+    t.track:SetShown(v ~= nil and v ~= false)
+    t.fill:SetShown(v ~= nil and v ~= false)
+    t.share = v and v / attributeMax or nil   -- tests
+end
+function CS.StatTile(row) return tiles[row] end   -- tests
+function CS.ModelGlow(scene) return glows[scene] end
 
 -- Stat rows and category heads are ScrollBox elements, reused by Blizzard.
 local function statRow(row)
@@ -59,18 +119,22 @@ local function statRow(row)
                 row.Title:SetPoint("LEFT", row, "LEFT", 8, 0)
                 row.Title:SetJustifyH("LEFT")
             end
-            CS.RowLine(row, -11)
+            headLines[row] = CS.RowLine(row, -11)
         end
+        -- The look "Bühne" has no rule under a head: the tiles part the groups.
+        if headLines[row] then headLines[row]:SetShown(not SL.Config().stage) end
         Skin.Font(row.Title, "labelBold", C.dimmer)
         return
     end
-    -- Blizzard shows the stripe on every second row; here it is a faint light tone.
+    local stage = SL.Config().stage
+    -- Blizzard shows the stripe on every second row; here it is a faint light tone, or nothing under a tile.
     if isTexture(row.Background) then
         row.Background:SetColorTexture(C.text[1], C.text[2], C.text[3], 1)
-        row.Background:SetAlpha(0.04)
+        row.Background:SetAlpha(stage and 0 or 0.04)
     end
-    Skin.Font(row.Label, "label", C.dim)
-    Skin.Font(row.Value, "labelBold", C.inkHi)
+    tile(row, stage)
+    Skin.Font(row.Label, "label", stage and C.inkSoft or C.dim)
+    Skin.Font(row.Value, stage and "headline" or "labelBold", C.inkHi)
 end
 CS.StatRow = statRow
 
@@ -87,6 +151,12 @@ local function statsScroll(holder)
     Parts.ScrollBar(holder.ScrollBar)
     -- Hidden, the list still rolls with the mouse wheel.
     if free(holder.ScrollBar) then holder.ScrollBar:SetAlpha(SL.Config().statsBar and 1 or 0) end
+    -- The largest attribute first, so every bar is measured against it.
+    attributeMax = 0
+    local box = holder.ScrollBox
+    if isWidget(box) and type(box.ForEachFrame) == "function" and type(box.GetView) == "function" and box:GetView() then
+        box:ForEachFrame(function(row) attributeMax = math.max(attributeMax, attribute(row) or 0) end)
+    end
     CS.Rows(holder.ScrollBox, statRow)
 end
 
