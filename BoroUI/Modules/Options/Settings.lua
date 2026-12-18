@@ -189,6 +189,7 @@ local function sheet(width, opts)
         fs:SetText(L(label))
         -- Stay inside the label column, one line.
         fs:SetWidth(LABEL_W - 8)
+        fs:SetJustifyH("LEFT")
         fs:SetWordWrap(false)
         if label ~= "" then search(L(label), fs, choiceWords(control)) end
         -- A choice wider than its room becomes a dropdown.
@@ -965,18 +966,21 @@ end
 -- The switch at the right end of a sidebar row: turns the page's part of BoroUI on and off.
 local function navToggle(b, p)
     local t = CreateFrame("Button", nil, b)
-    t:SetSize(22, 12)
+    t:SetSize(24, 14)
     t:SetPoint("RIGHT", -6, 0)
-    Theme:Plate(t, { radius = R.control, fill = C.wellDeep, ring = C.ctlEdge, keepRing = true })
-    local knob = t:CreateTexture(nil, "OVERLAY")
-    knob:SetTexture(Theme.bar)
-    knob:SetSize(8, 6)
+    -- The same small switch as in the pages: a gold wash and a round knob while it is on.
+    local off = Theme:Plate(t, { radius = R.control, fill = C.wellDeep, ring = C.ctlEdge, keepRing = true })
+    local wash = Theme:Plate(t, { radius = R.control, fill = C.gold, alpha = 0.28, ring = false, base = 1 })
+    local knob = CreateFrame("Frame", nil, t)
+    knob:SetSize(10, 10)
+    local dot = Theme:Plate(knob, { radius = R.control, round = true, fill = C.dimmer, ring = false })
     function t:Paint()
         local on = toggleOn(p)
-        local c = on and C.gold or C.dimmer
         knob:ClearAllPoints()
-        knob:SetPoint(on and "RIGHT" or "LEFT", on and -3 or 3, 0)
-        knob:SetVertexColor(c[1], c[2], c[3], 1)
+        knob:SetPoint(on and "RIGHT" or "LEFT", on and -2 or 2, 0)
+        dot:SetFill(on and C.gold or C.dimmer)
+        wash:SetShown(on)
+        off:SetRing(on and C.gold or C.ctlEdge, on and 0.4 or nil)
         self.on = on
     end
     t:SetScript("OnClick", function()
