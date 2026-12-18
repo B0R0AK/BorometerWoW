@@ -1223,3 +1223,14 @@ Noch nicht im Spiel geprüft. Offen: ob der Ausschnitt aus Blizzards Rahmenbild 
 - Gespeicherte Werte ändern sich nicht.
 
 Noch nicht im Spiel geprüft.
+
+## Übersicht neu: „Bühne“
+
+- Der Plan deines Bildschirms füllt die Seite, mit feinem Achsenkreuz und ohne Rahmen.
+- Ein Klick auf ein Teil öffnet eine kleine Karte direkt am Teil: Name, Seite, Größe, Schalter, Einstellungen, Designer, Verschieben. Ein zweiter Klick schließt sie, ein Doppelklick öffnet die Einstellungen.
+- Namen, die nicht ins Teil passen, stehen daneben, wo der Plan frei ist; sonst erscheinen sie unter dem Mauszeiger.
+- Kopf: Profilwahl und Statuszeile. Rechts steht ein Hinweis mit Knopf, nur wenn etwas wartet (zum Beispiel „Neu laden“); weitere Hinweise stehen unter der Seite.
+- Unter dem Plan: „Rahmen verschieben“ als einziger goldener Knopf, „Vorschau“ und „Edit Mode“ ruhig, rechts der Filter nach Gruppe.
+- Entfallen: die Charakterkarte (Porträt, Name, Gegenstandsstufe), die Kachel „Neu laden“ und der leere Abschnitt „Hinweise“.
+
+Noch nicht im Spiel geprüft.

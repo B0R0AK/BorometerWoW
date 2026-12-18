@@ -1,16 +1,16 @@
 local _, ns = ...
 local L = ns.L
 
--- Settings page "Übersicht": the character with the profile, four big buttons, a plan of the
--- player's own screen in the screen's shape, and a switch for every part of BoroUI. A click on
--- the plan picks an element, a double click opens its settings.
+-- Settings page "Übersicht": the plan of the player's own screen fills the page. A click on a
+-- part opens a small card at the part (settings, designer, move), a double click opens its
+-- settings. Above the plan: the profile and what waits. Under it: three buttons and the filter.
 local P = {}
 ns.OverviewPage = P
 local Theme = ns.Theme
 local C, R = Theme.color, Theme.radius
 
-local MIN_W, MIN_H, MAX_PLAN_H, ROW_H, CARD_H, FACE = 20, 14, 420, 30, 92, 58
-local TILE_TOP, TILE_H, PLAN_TOP, PICK_H = 102, 62, 234, 52
+local MIN_W, MIN_H, MAX_PLAN_H, ROW_H = 20, 14, 420, 30
+local PLAN_TOP, TILE_H, CARD_W, CARD_H = 44, 30, 310, 92
 
 -- Group frames stand on screen even when nobody is in them: these tell when they are empty.
 local EMPTY = {
@@ -110,29 +110,6 @@ P.away = false   -- also draw what is not on screen now (until the next reload)
 P.filter = "all" -- the group of the sidebar whose elements stand out on the plan
 P.picked = nil   -- id of the picked element
 
--- The character for the card: { name, level, class, spec, guild, realm, itemLevel }. A field is
--- nil where the game does not tell. Only shown, never saved.
-function P.Character()
-    local function text(v) return ns.IsPlain(v) and type(v) == "string" and v ~= "" and v or nil end
-    local function number(v) return ns.IsPlain(v) and type(v) == "number" and v > 0 and v or nil end
-    local c = { name = text(UnitName("player")), level = number(UnitLevel("player")),
-        class = text(UnitClass("player")), guild = GetGuildInfo and text(GetGuildInfo("player")),
-        realm = GetRealmName and text(GetRealmName()) }
-    -- Forever: the talent tree with the most points. Retail: the chosen specialization.
-    local tree, S = ns.Spec.Get(), C_SpecializationInfo
-    if tree then
-        c.spec = text(tree.name)
-    elseif not ns.Spec.Known() and S and S.GetSpecialization and S.GetSpecializationInfo then
-        local index = S.GetSpecialization()
-        if number(index) then c.spec = text(select(2, S.GetSpecializationInfo(index))) end
-    end
-    if GetAverageItemLevel then
-        local _, worn = GetAverageItemLevel()
-        c.itemLevel = number(worn) and math.floor(worn) or nil
-    end
-    return c
-end
-
 -- Two words with a dot between; one alone when the other is missing.
 local function both(a, b)
     if a and b then return a .. " · " .. b end
@@ -143,7 +120,7 @@ end
 function P.Notices()
     local St, out = ns.Settings, {}
     local look, mods = ns.LookPage, ns.ModulesPage
-    if (look and look.Pending()) or (mods and mods.Pending()) then
+    if St.TogglePending() or (look and look.Pending()) or (mods and mods.Pending()) then
         out[#out + 1] = { L("Änderungen warten auf /reload"), L("Aussehen oder Module"), "Neu laden", ReloadUI, true }
     end
     for _, p in ipairs(St.PAGES) do
@@ -168,12 +145,6 @@ local function line(owner)
     t:SetVertexColor(C.hair[1], C.hair[2], C.hair[3], C.hair[4] or 1)
     Theme:PixelLine(t, true)
     return t
-end
-
-local function caption(parent, text)
-    local fs = Theme:Text(parent, Theme.fs.micro, C.dimmer, "labelBold")
-    fs:SetText(L(text):upper())
-    return fs
 end
 
 -- Opens the settings of an element.
@@ -219,7 +190,7 @@ end
 -- One element on the plan; its name stands inside when it fits.
 local function newPiece(plan, mark, pick)
     local b = CreateFrame("Button", nil, plan)
-    Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = C.ctlEdge, keepRing = true, lit = true })
+    Theme:Plate(b, { radius = R.control, grad = Theme.grad.lift2, ring = false })
     b.pick = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = C.gold, keepRing = true, base = 1 })
     b.pick:SetShown(false)
     b.text = Theme:Text(b, Theme.fs.micro, C.inkSoft, "labelBold")
@@ -257,45 +228,12 @@ function P.Build()
     local _, f = Settings.Sheet(width)
     local refresh = function() f:Refresh() end
 
-    -- The card: round portrait with the level on it, name, class, guild; right profile and item level.
-    local card = CreateFrame("Frame", nil, f)
-    card:SetPoint("TOPLEFT")
-    card:SetSize(width, CARD_H)
-    Theme:Plate(card, { radius = R.nest, grad = Theme.grad.lift2, ring = C.hairStrong, keepRing = true, lit = true })
-    local Art = ns.OwnFramesModule.RingArt
-    local face = card:CreateTexture(nil, "ARTWORK")
-    face:SetSize(FACE, FACE)
-    face:SetPoint("LEFT", 22, 3)
-    local circle = card:CreateMaskTexture()
-    circle:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-    circle:SetAllPoints(face)
-    face:AddMaskTexture(circle)
-    local rim = Art.Texture(card, Art.RING, "ARTWORK", 2)
-    rim:SetVertexColor(C.ctlEdgeHi[1], C.ctlEdgeHi[2], C.ctlEdgeHi[3], 1)
-    Art.PlaceRing(rim, face, FACE)
-    local badge = CreateFrame("Frame", nil, card)
-    badge:SetSize(34, 17)
-    badge:SetPoint("CENTER", face, "BOTTOM", 0, 1)
-    Theme:Plate(badge, { radius = R.control, fill = C.pitch, ring = C.gold, keepRing = true })
-    local level = Theme:Display(badge, "headline", C.gold)
-    level:SetPoint("CENTER")
-    local who = Theme:Display(card, "verdict", C.text)
-    who:SetPoint("TOPLEFT", 104, -14)
-    local class = Theme:Text(card, Theme.fs.md, C.inkSoft, "label")
-    class:SetPoint("TOPLEFT", 104, -46)
-    local guild = Theme:Text(card, nil, C.dimmer, "hint")
-    guild:SetPoint("TOPLEFT", 104, -66)
-    -- Long names end before the profile.
-    for _, fs in ipairs({ who, class, guild }) do
-        fs:SetWidth(250)
-        fs:SetJustifyH("LEFT")
-        if fs.SetWordWrap then fs:SetWordWrap(false) end
-    end
-    -- The profile of this character; another one is used after a reload.
+    -- Head: the profile of this character (another one is used after a reload) and a line of state.
     local Cfg = ns.Config
-    local profileHead = caption(card, "Profil")
-    profileHead:SetPoint("TOPLEFT", 380, -14)
-    local profile = UI.Dropdown(card, 150, function()
+    local profileHead = Theme:Text(f, nil, C.dimmer, "hint")
+    profileHead:SetPoint("TOPLEFT", 0, -10)
+    profileHead:SetText(L("Profil"))
+    local profile = UI.Dropdown(f, 150, function()
         local out = {}
         for _, n in ipairs(Cfg:ProfileList()) do out[#out + 1] = { n, n } end
         return out
@@ -304,50 +242,75 @@ function P.Build()
             UI.AskReload("Das Profil ist gewechselt. Damit es wirkt, muss die Oberfläche neu geladen werden.")
         end
     end, refresh)
-    profile:SetPoint("TOPLEFT", 380, -30)
-    local theme = Theme:Text(card, nil, C.dimmer, "hint")
-    theme:SetPoint("TOPLEFT", 380, -66)
-    local gearHead = caption(card, "Gegenstandsstufe")
-    gearHead:SetPoint("TOPRIGHT", -22, -14)
-    local gear = Theme:Display(card, "verdict", C.gold)
-    gear:SetPoint("TOPRIGHT", -22, -30)
+    profile:SetPoint("TOPLEFT", 48, -4)
+    local theme = Theme:Text(f, nil, C.dimmer, "hint")
+    theme:SetPoint("TOPLEFT", 212, -10)
+    theme:SetJustifyH("LEFT")
+    if theme.SetWordWrap then theme:SetWordWrap(false) end
 
-    -- Four big buttons.
+    -- What waits stands at the right of the head, only while something waits.
+    local notice = CreateFrame("Frame", nil, f)
+    notice:SetHeight(28)
+    notice:SetPoint("TOPRIGHT", 0, -2)
+    Theme:Plate(notice, { radius = R.nest, fill = C.tint, ring = false })
+    notice.dot = notice:CreateTexture(nil, "ARTWORK")
+    notice.dot:SetTexture(Theme.bar)
+    notice.dot:SetSize(6, 6)
+    notice.dot:SetPoint("LEFT", 10, 0)
+    notice.dot:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 1)
+    notice.text = Theme:Text(notice, nil, C.text, "label")
+    notice.text:SetPoint("LEFT", 24, 0)
+    notice.button = UI.Button(notice, "", 96, function() if notice.onClick then notice.onClick() end end)
+    notice.button:SetPoint("RIGHT", -2, 0)
+
+    -- The plan: the screen in its shape, a faint cross through its middle.
     local OF = ns.OwnFramesModule
-    local function pending()
-        local look, mods = ns.LookPage, ns.ModulesPage
-        return Settings.TogglePending() or (look and look.Pending()) or (mods and mods.Pending()) or false
+    local plan = CreateFrame("Frame", nil, f)
+    Theme:Plate(plan, { radius = R.nest, fill = C.wellDeep, ring = false })
+    for _, across in ipairs({ true, false }) do
+        local t = plan:CreateTexture(nil, "ARTWORK")
+        t:SetTexture(Theme.bar)
+        t:SetVertexColor(C.hair[1], C.hair[2], C.hair[3], 0.5)
+        Theme:PixelLine(t, across)
+        if across then
+            t:SetPoint("LEFT", 6, 0)
+            t:SetPoint("RIGHT", -6, 0)
+        else
+            t:SetPoint("TOP", 0, -6)
+            t:SetPoint("BOTTOM", 0, 6)
+        end
     end
-    local tileW = math.floor((width - 3 * 8) / 4)
+
+    -- Under the plan: one hot button, two quiet ones, the filter by group.
     local tiles = {}
-    for i, t in ipairs({
-        { "move", "Rahmen verschieben", "Alles mit der Maus an seinen Platz ziehen",
-            function() if ns.Hub then ns.Hub:ToggleMovers() end end, { hot = true } },
-        { "preview", "Vorschau", "Einheitenfenster mit Beispielwerten zeigen",
-            function() if OF.SetPreview then OF.SetPreview(not OF.IsPreview()) end refresh() end },
-        { "editmode", "Edit Mode", "Blizzards Rahmen anordnen",
-            function() ns.PageHead.CloseSettings() end, { macro = _G.SLASH_EDITMODE1 or "/editmode" } },
-        { "reload", "Neu laden", "Lädt die Oberfläche neu", ReloadUI },
+    local x = 0
+    for _, t in ipairs({
+        { "move", "Rahmen verschieben", 170, function() if ns.Hub then ns.Hub:ToggleMovers() end end, { hot = true } },
+        { "preview", "Vorschau", 150, function() if OF.SetPreview then OF.SetPreview(not OF.IsPreview()) end refresh() end },
+        { "editmode", "Edit Mode", 110, function() ns.PageHead.CloseSettings() end,
+            { macro = _G.SLASH_EDITMODE1 or "/editmode" } },
     }) do
-        local b = UI.ActionTile(f, tileW, TILE_H, t[2], t[3], t[4], t[5])
-        b:SetPoint("TOPLEFT", (i - 1) * (tileW + 8), -TILE_TOP)
+        local b = UI.ActionTile(f, t[3], TILE_H, t[2], "", t[4], t[5])
+        b.title:ClearAllPoints()
+        b.title:SetPoint("LEFT", 14, 0)
+        b.state:ClearAllPoints()
+        b.state:SetPoint("RIGHT", -12, 0)
+        b.x = x
+        x = x + t[3] + 8
         tiles[t[1]] = b
     end
-
-    -- The plan with its filter.
-    local head = caption(f, "Dein Bildschirm")
-    head:SetPoint("TOPLEFT", 0, -TILE_TOP - TILE_H - 14)
     local items = { { "all", "Alle" } }
     for _, g in ipairs(Settings.GROUPS) do
         if g.screen then items[#items + 1] = { g.name, g.name } end
     end
-    local chips = UI.Chips(f, 400, items, function() return P.filter end, function(v) P.filter = v refresh() end)
-    chips:SetPoint("TOPLEFT", 0, -PLAN_TOP + 38)
+    local chips = UI.Chips(f, 420, items, function() return P.filter end, function(v) P.filter = v refresh() end)
+    local hint = Theme:Text(f, nil, C.dimmer, "hint")
+    hint:SetText(L("Ein Klick wählt ein Teil, ein zweiter schließt die Karte, ein Doppelklick öffnet seine Einstellungen."))
+    hint:SetWidth(width - 270)
+    hint:SetJustifyH("LEFT")
+    if hint.SetWordWrap then hint:SetWordWrap(false) end
     local away = UI.Check(f, 250, "Auch zeigen, was gerade fehlt", function() return P.away end,
         function(v) P.away = v end, refresh)
-    away:SetPoint("TOPRIGHT", 0, -PLAN_TOP + 32)
-    local plan = CreateFrame("Frame", nil, f)
-    Theme:Plate(plan, { radius = R.nest, fill = C.pitch, ring = C.hairStrong, keepRing = true })
 
     -- A gold frame around the real element on screen, behind this window.
     local glow = CreateFrame("Frame", nil, UIParent)
@@ -374,13 +337,13 @@ function P.Build()
             b.pick:SetShown(on)
             if on and (hover or not lit) then lit = b.rect end
             if hover and not b.named then
-                local x, y, w = b.box[1], b.box[2], b.box[3]
+                local bx, by, bw = b.box[1], b.box[2], b.box[3]
                 local tw = b.tw + 12
                 tip.text:SetText(b.text:GetText())
                 tip:SetSize(tw, 18)
                 tip:ClearAllPoints()
-                tip:SetPoint("TOPLEFT", plan, "TOPLEFT", math.max(0, math.min(plan:GetWidth() - tw, x + (w - tw) / 2)),
-                    -(y >= 22 and y - 22 or y + b.box[4] + 4))
+                tip:SetPoint("TOPLEFT", plan, "TOPLEFT", math.max(0, math.min(plan:GetWidth() - tw, bx + (bw - tw) / 2)),
+                    -(by >= 22 and by - 22 or by + b.box[4] + 4))
                 tip:SetFrameLevel(plan:GetFrameLevel() + #pieces + 3)
                 tip:Show()
             end
@@ -394,52 +357,40 @@ function P.Build()
         end
     end
 
-    -- The line under the plan: the picked element with its switch and its buttons.
-    local sel = CreateFrame("Frame", nil, f)
-    sel:SetSize(width, PICK_H)
-    Theme:Plate(sel, { radius = R.nest, grad = Theme.grad.lift2, ring = C.hairStrong, keepRing = true, lit = true })
-    sel.name = Theme:Text(sel, Theme.fs.md, C.text, "labelBold")
+    -- The card of the picked element stands on the plan, beside the element.
+    local sel = CreateFrame("Frame", nil, plan)
+    sel:SetSize(CARD_W, CARD_H)
+    sel:EnableMouse(true)  -- clicks on the card do not reach the parts under it
+    Theme:Plate(sel, { radius = R.nest, fill = C.comb, ring = C.hairStrong, keepRing = true })
+    sel.name = Theme:Text(sel, nil, C.text, "section")
     sel.name:SetPoint("TOPLEFT", 14, -9)
     sel.sub = Theme:Text(sel, nil, C.dimmer, "hint")
-    sel.sub:SetPoint("TOPLEFT", 14, -29)
+    sel.sub:SetPoint("TOPLEFT", 14, -35)
     local function selPage() return sel.rect and Settings.PageEntry(sel.rect.key) end
     local function flip(p, on)
         Settings.SetToggle(p, on)
         Settings.RefreshNav()
         refresh()
     end
-    sel.move = UI.Button(sel, "Verschieben", 100, function() ns.BlizzardPage.MoveOne(sel.rect.id) end)
-    sel.move:SetPoint("RIGHT", -12, 0)
-    sel.designer = UI.Button(sel, "Designer", 90, function() P.DesignerOf(sel.rect.id)() end)
-    sel.designer:SetPoint("RIGHT", sel.move, "LEFT", -6, 0)
-    sel.open = UI.Button(sel, "Einstellungen", 110, function() P.Open(sel.rect) end)
+    sel.open = UI.Button(sel, "Einstellungen", 104, function() P.Open(sel.rect) end)
+    sel.open:SetPoint("BOTTOMLEFT", 12, 10)
+    sel.designer = UI.Button(sel, "Designer", 84, function() P.DesignerOf(sel.rect.id)() end)
+    sel.designer:SetPoint("LEFT", sel.open, "RIGHT", 6, 0)
+    sel.move = UI.Button(sel, "Verschieben", 96, function() ns.BlizzardPage.MoveOne(sel.rect.id) end)
     sel.switch = newSwitch(sel, function() local p = selPage() return p and Settings.ToggleOn(p) end,
         function(on) if selPage() then flip(selPage(), on) end end)
+    sel.switch:SetPoint("TOPRIGHT", -12, -12)
+    -- A click on the picked element closes its card again.
     local function pick(r)
-        P.picked = r and r.id or nil
+        local id = r and r.id or nil
+        P.picked = id ~= P.picked and id or nil
         refresh()
     end
 
-    local noticeHead = caption(f, "Hinweise")
-    local none = Theme:Text(f, nil, C.dimmer, "hint")
-    none:SetText(L("Nichts offen."))
-
     f.pieces, f.rows, f.plan, f.glow, f.theme, f.tip = pieces, rows, plan, glow, theme, tip  -- tests
-    f.card = { face = face, level = level, who = who, class = class, guild = guild, gear = gear, badge = badge,
-        profile = profile }
-    f.tiles, f.chips, f.sel = tiles, chips, sel
+    f.profile, f.notice, f.tiles, f.chips, f.sel = profile, notice, tiles, chips, sel
     function f:Refresh()
-        local c = P.Character()
-        if SetPortraitTexture then SetPortraitTexture(face, "player") end
-        level:SetText(c.level and tostring(c.level) or "")
-        badge:SetShown(c.level ~= nil)
-        who:SetText((c.name or ""):upper())
-        class:SetText(both(c.spec, c.class))
-        guild:SetText(both(c.guild, c.realm))
-        gear:SetText(c.itemLevel and tostring(c.itemLevel) or "")
-        gearHead:SetShown(c.itemLevel ~= nil)
         profile:Refresh()
-
         -- How many parts with a switch are on (the switches stand in the sidebar).
         local on, parts, colour = 0, 0, ""
         for _, p in ipairs(Settings.PAGES) do
@@ -452,11 +403,22 @@ function P.Build()
         for _, e in ipairs(ns.Look.SURFACES) do if e[1] == surface then colour = L(e[2]) end end
         theme:SetText(L("Farbthema %s · %d von %d Teilen an"):format(colour, on, parts))
 
+        -- The first notice in the head; more of them as lines under the page.
+        local notices = P.Notices()
+        local first = notices[1]
+        notice:SetShown(first ~= nil)
+        if first then
+            notice.text:SetText(first[1])
+            notice.button.label:SetText(L(first[3]))
+            notice.onClick = first[4]
+            local tw = notice.text:GetStringWidth()
+            if not tw or tw < 1 then tw = #first[1] * 6 end
+            notice:SetWidth(math.min(width - 420, 24 + tw + 12 + 96 + 2))
+        end
+        theme:SetWidth(math.max(60, width - 212 - (first and notice:GetWidth() + 12 or 0)))
+
         local shown = OF.IsPreview and OF.IsPreview() and true or false
         tiles.preview:SetOn(shown, shown and "An" or "Aus")
-        local waits = pending()
-        tiles.reload:SetOn(waits, waits and "wartet" or nil)
-        tiles.reload.state:SetShown(waits)
         chips:Refresh()
         away:Refresh()
 
@@ -469,7 +431,7 @@ function P.Build()
         plan:SetPoint("TOPLEFT", math.floor((width - pw) / 2), -PLAN_TOP)
 
         local rects = P.Rects()
-        local used, picked = 0, nil
+        local used, picked, pickedPiece = 0, nil, nil
         for _, r in ipairs(rects) do
             if r.shown or P.away then
                 used = used + 1
@@ -477,90 +439,124 @@ function P.Build()
                 pieces[used] = b
                 -- Kept inside the plan and big enough to hit.
                 local w, h = math.max(MIN_W, r.w * pw), math.max(MIN_H, r.h * ph)
-                local x = math.max(0, math.min(pw - w, r.x * pw))
-                local y = math.max(0, math.min(ph - h, r.y * ph))
+                local bx = math.max(0, math.min(pw - w, r.x * pw))
+                local by = math.max(0, math.min(ph - h, r.y * ph))
                 b:SetSize(w, h)
                 b:ClearAllPoints()
-                b:SetPoint("TOPLEFT", plan, "TOPLEFT", x, -y)
+                b:SetPoint("TOPLEFT", plan, "TOPLEFT", bx, -by)
                 b:SetFrameLevel(plan:GetFrameLevel() + used)
-                b.rect, b.id, b.key, b.box = r, r.id, r.key, { x, y, w, h }
+                b.rect, b.id, b.key, b.box = r, r.id, r.key, { bx, by, w, h }
                 -- Faint: not on screen now, or not in the chosen group.
                 local inGroup = P.filter == "all" or groupOf(r.key) == P.filter
                 b:SetAlpha((inGroup and 1 or 0.3) * (r.shown and 1 or 0.45))
                 b.text:SetText(L(r.label))
                 b:Show()
+                if r.id == P.picked then pickedPiece = b end
             end
             -- Stays picked while hidden, so its switch can turn it on again.
             if r.id == P.picked then picked = r end
         end
         for i = used + 1, #pieces do pieces[i]:Hide() end
-        -- Names from the top piece down: inside where nothing covers the name. A name that is too
-        -- long breaks into lines or is cut off; the whole name then shows under the pointer.
-        local taken = {}
+        -- Names from the top piece down: inside where the whole name fits and nothing covers it,
+        -- else beside the piece where the plan is free, else broken into lines inside. A name
+        -- that found no place shows under the pointer.
+        local taken, busy = {}, {}
+        for i = 1, used do busy[i] = pieces[i].box end
+        local function clear(tx, ty, tw)
+            if tx < 0 or tx + tw > pw then return false end
+            for _, o in ipairs(busy) do
+                if tx < o[1] + o[3] and o[1] < tx + tw and ty < o[2] + o[4] and o[2] < ty + 12 then return false end
+            end
+            return true
+        end
         for i = used, 1, -1 do
             local b = pieces[i]
-            local x, y, w, h = b.box[1], b.box[2], b.box[3], b.box[4]
+            local bx, by, w, h = b.box[1], b.box[2], b.box[3], b.box[4]
             b.text:SetWidth(0)
+            b.text:ClearAllPoints()
+            b.text:SetPoint("CENTER")
+            Theme:SetRole(b.text, "labelBold", C.inkSoft, Theme.fs.micro)
             local tw = b.text:GetStringWidth()
             if not tw or tw < 1 then tw = #b.text:GetText() * 6 end
             local whole = tw + 8 <= w
             local nw = whole and tw or w - 6
-            local tx, ty = x + (w - nw) / 2, y + h / 2 - 6
+            local tx, ty = bx + (w - nw) / 2, by + h / 2 - 6
             -- Stacked bars overlap by a pixel or two on the plan: only the middle of the name must be free.
             local free = whole or w >= 30
             for _, o in ipairs(taken) do
                 if tx < o[1] + o[3] and o[1] < tx + nw and ty + 3 < o[2] + o[4] and o[2] < ty + 9 then free = false end
             end
-            if free and not whole then
+            local beside = false
+            if not (free and whole) then
+                local side = clear(bx + w + 5, ty, tw) and "right" or (clear(bx - 5 - tw, ty, tw) and "left") or nil
+                if side then
+                    beside, free = true, true
+                    b.text:ClearAllPoints()
+                    if side == "right" then b.text:SetPoint("LEFT", b, "RIGHT", 5, 0)
+                    else b.text:SetPoint("RIGHT", b, "LEFT", -5, 0) end
+                    Theme:SetRole(b.text, "label", C.dim, Theme.fs.micro)
+                    busy[#busy + 1] = { side == "right" and bx + w + 5 or bx - 5 - tw, ty, tw, 12 }
+                end
+            end
+            if free and not whole and not beside then
                 b.text:SetWidth(nw)
                 b.text:SetWordWrap(true)
                 if b.text.SetMaxLines then b.text:SetMaxLines(math.max(1, math.floor((h - 2) / 11))) end
             end
-            b.tw, b.named = tw, free and whole
+            b.tw, b.named, b.beside = tw, free and (whole or beside), beside
             b.text:SetShown(free)
             taken[#taken + 1] = b.box
-            if free then taken[#taken + 1] = { tx, ty, nw, 12 } end
+            if free and not beside then taken[#taken + 1] = { tx, ty, nw, 12 } end
         end
 
         -- The picked element; it is forgotten when it has no place any more.
         P.picked = picked and picked.id or nil
         sel.rect = picked
-        local y = PLAN_TOP + ph + 8
-        sel:ClearAllPoints()
-        sel:SetPoint("TOPLEFT", 0, -y)
         local p = selPage()
         local design = picked and P.DesignerOf(picked.id) ~= nil
+        sel:SetShown(picked ~= nil)
+        sel.open:SetShown(picked ~= nil)
         sel.move:SetShown(picked ~= nil)
         sel.designer:SetShown(design or false)
-        sel.open:SetShown(picked ~= nil)
-        sel.open:ClearAllPoints()
-        sel.open:SetPoint("RIGHT", design and sel.designer or sel.move, "LEFT", -6, 0)
+        sel.move:ClearAllPoints()
+        sel.move:SetPoint("LEFT", design and sel.designer or sel.open, "RIGHT", 6, 0)
         sel.switch:SetShown(p ~= nil and p.toggle ~= nil)
-        sel.switch:ClearAllPoints()
-        sel.switch:SetPoint("RIGHT", sel.open, "LEFT", -12, 0)
         sel.switch:Paint()
         if picked then
-            sel.name:SetText(L(picked.label))
+            sel.name:SetText(Theme.Upper(L(picked.label)))
             local size = sw and sh and ("%d × %d\194\160px"):format(picked.w * sw + 0.5, picked.h * sh + 0.5) or nil
-            sel.sub:SetText(both(both(L(groupOf(picked.key) or ""), p and L(p[2])), size))
-        else
-            sel.name:SetText(L("Kein Teil gewählt"))
-            sel.sub:SetText(L("Ein Klick auf den Plan wählt ein Teil, ein Doppelklick öffnet seine Einstellungen."))
+            sel.sub:SetText(both(p and L(p[2]), size))
+            -- Right of the element where there is room, else left; kept inside the plan.
+            local box = pickedPiece and pickedPiece.box or { picked.x * pw, picked.y * ph, picked.w * pw, picked.h * ph }
+            local cx = box[1] + box[3] + 10
+            if cx + CARD_W > pw - 4 then cx = box[1] - CARD_W - 10 end
+            cx = math.max(4, math.min(pw - CARD_W - 4, cx))
+            local cy = math.max(4, math.min(ph - CARD_H - 4, box[2] + box[4] / 2 - CARD_H / 2))
+            sel:ClearAllPoints()
+            sel:SetPoint("TOPLEFT", plan, "TOPLEFT", cx, -cy)
+            sel:SetFrameLevel(plan:GetFrameLevel() + used + 6)
         end
-        Theme:SetRole(sel.name, "labelBold", picked and C.text or C.dimmer, Theme.fs.md)
         mark(nil)
 
-        y = y + PICK_H + 30
-        local rowsTop = y
-        noticeHead:ClearAllPoints()
-        noticeHead:SetPoint("TOPLEFT", 0, -rowsTop + 18)
-        none:ClearAllPoints()
-        none:SetPoint("TOPLEFT", 0, -rowsTop - 4)
-        local notices = P.Notices()
-        for i, n in ipairs(notices) do
-            local row = rows[i] or newRow(f, width)
-            rows[i] = row
-            row:SetPoint("TOPLEFT", 0, -rowsTop - (i - 1) * ROW_H)
+        local y = PLAN_TOP + ph + 12
+        for _, b in pairs(tiles) do
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", b.x, -y)
+        end
+        chips:ClearAllPoints()
+        chips:SetPoint("TOPRIGHT", 0, -y - 2)
+        y = y + TILE_H + 10
+        hint:ClearAllPoints()
+        hint:SetPoint("TOPLEFT", 0, -y - 5)
+        away:ClearAllPoints()
+        away:SetPoint("TOPRIGHT", 0, -y)
+        y = y + 30
+
+        for i = 2, #notices do
+            local n = notices[i]
+            local row = rows[i - 1] or newRow(f, width)
+            rows[i - 1] = row
+            row:SetPoint("TOPLEFT", 0, -y - (i - 2) * ROW_H)
             row.text:SetText(n[1])
             row.sub:SetText(n[2] or "")
             row.button.label:SetText(L(n[3]))
@@ -570,9 +566,8 @@ function P.Build()
             row.mark:SetVertexColor(ink[1], ink[2], ink[3], ink[4] or 1)
             row:Show()
         end
-        for i = #notices + 1, #rows do rows[i]:Hide() end
-        none:SetShown(#notices == 0)
-        self:SetHeight(rowsTop + math.max(1, #notices) * ROW_H + 8)
+        for i = math.max(1, #notices), #rows do rows[i]:Hide() end
+        self:SetHeight(y + math.max(0, #notices - 1) * ROW_H + 8)
         Settings:Relayout(self)
     end
     f:SetHeight(PLAN_TOP + 300)
