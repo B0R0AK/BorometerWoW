@@ -3309,7 +3309,7 @@ T["Beides greift in Blizzards eigenen Code ein. Meldet das Meter im Kampf einen 
 T["Eckig, mit runden Ecken oder als Kreis"] = "Square, with rounded corners or as a circle"
 T["Höhe wie Breite"] = "Height like width"
 T["Die Karte wird wieder so hoch wie breit"] = "The map is as high as it is wide again"
-T["Rund ist immer so hoch wie breit. Mit runden Ecken ist die lange Seite höchstens 2,5-mal so lang wie die kurze."] = "Round is always as high as wide. With rounded corners the long side is at most 2.5 times the short one."
+T["Rund ist immer so hoch wie breit. Sonst ist die lange Seite höchstens 2,5-mal so lang wie die kurze; mit runden Ecken gibt es fünf feste Seitenverhältnisse."] = "Round is always as high as wide. Otherwise the long side is at most 2.5 times the short one; with rounded corners there are five fixed side ratios."
 
 T["Versatz X (waagerecht)"] = "X offset (horizontal)"
 T["Versatz Y (senkrecht)"] = "Y offset (vertical)"

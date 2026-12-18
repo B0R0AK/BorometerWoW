@@ -90,7 +90,7 @@ local border
 local styleHeader, styleClock, styleCard, applyCoords
 
 local function shape()
-    return Theme:MapShape(ns.Config:Get("minimap").shape, Minimap:GetWidth(), Minimap:GetHeight())
+    return Theme:MapShape(ns.Config:Get("minimap").shape, ns.MinimapTakeover.ViewSize())
 end
 
 local function mask()
@@ -149,7 +149,7 @@ function M.AnchorHead()
                 head:SetPoint("TOP", border, "BOTTOM", 0, hang)
             end
             local share = math.max(0.5, math.min(0.9, ns.Config:Get("minimap").ringFieldWidth or 0.68))
-            head:SetWidth((Minimap:GetWidth() or 200) * (Minimap:GetScale() or 1) * share)
+            head:SetWidth((ns.MinimapTakeover.ViewSize() or 200) * (Minimap:GetScale() or 1) * share)
         else
             put(head, below)
         end
@@ -167,8 +167,8 @@ end
 
 local function buildBorder()
     border = CreateFrame("Frame", nil, Minimap)
-    border:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -3, 3)
-    border:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 3, -3)
+    border:SetPoint("TOPLEFT", ns.MinimapTakeover.View(), "TOPLEFT", -3, 3)
+    border:SetPoint("BOTTOMRIGHT", ns.MinimapTakeover.View(), "BOTTOMRIGHT", 3, -3)
     -- Below the map: only the map's edge shows.
     border:SetFrameLevel(math.max(0, Minimap:GetFrameLevel() - 1))
     M.border = border
@@ -336,7 +336,8 @@ local function clampInsets()
     local cl, cr, ct, cb = cluster:GetLeft(), cluster:GetRight(), cluster:GetTop(), cluster:GetBottom()
     local sl, sr, st, sb = sel:GetLeft(), sel:GetRight(), sel:GetTop(), sel:GetBottom()
     if not (cl and cr and ct and cb and sl and sr and st and sb) then return end
-    local ml, mr, mt, mb = Minimap:GetLeft(), Minimap:GetRight(), Minimap:GetTop(), Minimap:GetBottom()
+    local mv = ns.MinimapTakeover.View()
+    local ml, mr, mt, mb = mv:GetLeft(), mv:GetRight(), mv:GetTop(), mv:GetBottom()
     if ml and mr and mt and mb then
         local k = Minimap:GetEffectiveScale() / cluster:GetEffectiveScale()
         sl, sr = math.min(sl, ml * k), math.max(sr, mr * k)
@@ -379,8 +380,9 @@ local function applyShape()
         border:ClearAllPoints()
         -- The rim keeps its width when the map is scaled.
         local e = MLook.Rim() / math.max(0.1, Minimap:GetScale() or 1)
-        border:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -e, e)
-        border:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", e, -e)
+        local view = ns.MinimapTakeover.View()
+        border:SetPoint("TOPLEFT", view, "TOPLEFT", -e, e)
+        border:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", e, -e)
         M.AnchorHead()
         mask()
         placeDiel()

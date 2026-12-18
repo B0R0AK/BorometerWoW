@@ -31,7 +31,7 @@ function X.Hybrid()
     if not Skin.IsWidget(m) or type(m.SetTexture) ~= "function" then return end
     local o = cfg()
     if o.square then
-        local shape = Theme:MapShape(o.shape, Minimap:GetWidth(), Minimap:GetHeight())
+        local shape = Theme:MapShape(o.shape, ns.MinimapTakeover.ViewSize())
         m:SetTexture(shape.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
         hybridOurs = true
     elseif hybridOurs then

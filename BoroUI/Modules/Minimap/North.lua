@@ -57,7 +57,8 @@ end
 
 -- Half the visible map and whether it is round.
 local function extent()
-    local w, h = Minimap:GetWidth() or 0, Minimap:GetHeight() or 0
+    local w, h = ns.MinimapTakeover.ViewSize()
+    w, h = w or 0, h or 0
     local shape = Theme.minimapShape[cfg().shape] or Theme.minimapShape.square
     -- On the wide ring the mark stands in the ring instead of on the map.
     local L = ns.MinimapLook

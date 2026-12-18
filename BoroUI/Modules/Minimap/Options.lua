@@ -142,7 +142,7 @@ local function build()
         apply()
         Options:Refresh()
     end), free)
-    s.note("Rund ist immer so hoch wie breit. Mit runden Ecken ist die lange Seite höchstens 2,5-mal so lang wie die kurze.")
+    s.note("Rund ist immer so hoch wie breit. Sonst ist die lange Seite höchstens 2,5-mal so lang wie die kurze; mit runden Ecken gibt es fünf feste Seitenverhältnisse.")
     s.row(SC[1], UI.Stepper(f, getter("mapScale"), setter("mapScale"), SC[2], SC[3], SC[4], pct, apply))
     s.note("Ohne eigenen Rahmen bestimmt Blizzards Edit Mode Größe und Platz der Karte.")
     -- Zone map at the card.

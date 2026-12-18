@@ -13,18 +13,44 @@ local function cfg() return ns.Config:Get("minimap") end
 function T:Active() return holder ~= nil end
 function T:Holder() return holder end
 
--- Width and height of the map from the settings. The round map is always as high as wide; a map
--- with rounded corners is at most 2.5 times as long as short (the last mask made for it).
-T.MIN, T.MAX, T.MAX_RATIO = 120, 480, 2.5
+-- Width and height of the visible map from the settings. The round map is always as high as wide.
+-- Other formats snap to the masks there are (Theme:MapShape): eckig in steps of 2 percent of the
+-- long side, rounded to one of five side ratios; the long side is at most 2.5 times the short one.
+T.MIN, T.MAX = 120, 480
+local function clamp(v) return math.max(T.MIN, math.min(T.MAX, v)) end
 function T.Size(o)
     o = o or cfg()
-    local w = math.max(T.MIN, math.min(T.MAX, o.mapSize or 220))
-    local h = math.max(T.MIN, math.min(T.MAX, o.mapHeight or w))
-    if o.shape == "round" then return w, w end
+    local w = clamp(o.mapSize or 220)
+    local h = clamp(o.mapHeight or w)
+    -- Only a map BoroUI shapes (it sets the mask) can be cut to a format.
+    if o.shape == "round" or h == w or not o.square then return w, w end
+    local Theme = ns.Theme
+    local tall = h > w
+    local share = math.min(w, h) / math.max(w, h)   -- short side as a share of the long one
     if o.shape == "rounded" then
-        h = math.max(math.ceil(w / T.MAX_RATIO), math.min(math.floor(w * T.MAX_RATIO), h))
+        -- The nearest ratio whose height still fits the limits.
+        local best, gap
+        for _, a in ipairs({ 100, unpack(Theme.MAP_ASPECTS) }) do
+            local high = tall and w * a / 100 or w * 100 / a
+            local d = math.abs(100 / a - share)
+            if high >= T.MIN and high <= T.MAX and (not gap or d < gap) then best, gap = high, d end
+        end
+        return w, math.floor((best or w) + 0.5)
     end
-    return w, h
+    local step = Theme.MAP_CROP_STEP
+    local pp = math.max(Theme.MAP_CROP_MIN, math.floor(share * 100 / step + 0.5) * step)
+    -- A tall map on a wide base may not fit: then the next format that does.
+    while tall and w * 100 / pp > T.MAX and pp < 100 do pp = pp + step end
+    return w, math.floor((tall and w * 100 / pp or w * pp / 100) + 0.5)
+end
+
+-- The visible map: a frame over the middle of the square map frame. Everything that stands at the
+-- map's edge hangs on it. Without BoroUI's own frame it is the map itself.
+local view
+function T.View() return view or Minimap end
+function T.ViewSize()
+    if holder then return T.Size() end
+    return Minimap:GetWidth(), Minimap:GetHeight()
 end
 
 -- Lays out the card: map, kept band, head band (`head`) and foot bar (`foot`).
@@ -36,18 +62,29 @@ function T:Layout(head, foot)
     -- The map keeps scale 1 (an old profile's scale is undone).
     local k = 1
     Minimap:SetScale(k)
-    local oldW, oldH = Minimap:GetWidth(), Minimap:GetHeight()
-    Minimap:SetSize(size, high)
+    -- The map frame is a square as long as the longer side; a mask cuts it to the format
+    -- (Minimap.lua). A frame that is not square shows the terrain off centre.
+    local side = math.max(size, high)
+    local old = Minimap:GetWidth()
+    Minimap:SetSize(side, side)
     -- The engine draws the old size until the zoom changes: one step away and back.
-    local changed = type(oldW) == "number" and type(oldH) == "number"
-        and (math.abs(oldW - size) > 0.5 or math.abs(oldH - high) > 0.5)
-    if changed and Minimap.GetZoom and Minimap.SetZoom then
+    if type(old) == "number" and math.abs(old - side) > 0.5 and Minimap.GetZoom and Minimap.SetZoom then
         local z = Minimap:GetZoom()
         if type(z) == "number" then
             Minimap:SetZoom(z > 0 and z - 1 or z + 1)
             Minimap:SetZoom(z)
         end
     end
+    -- The hidden parts of the square take no mouse.
+    if Minimap.SetHitRectInsets then
+        local dx, dy = (side - size) / 2, (side - high) / 2
+        Minimap:SetHitRectInsets(dx, dx, dy, dy)
+    end
+    if not view then
+        view = CreateFrame("Frame", nil, Minimap)
+        view:SetPoint("CENTER", Minimap, "CENTER", 0, 0)
+    end
+    view:SetSize(size, high)
     -- Card: map, rim and head band.
     local rim = ns.MinimapLook and ns.MinimapLook.Rim() or 3
     holder:SetSize(size + 2 * rim, high + 2 * rim + head + foot)

@@ -123,26 +123,39 @@ Theme.minimapShape = {
     rounded = { mask = MEDIA .. "maskrounded.tga",
         fill = MEDIA .. "maskrounded.tga", ring = MEDIA .. "ringrounded.tga" },
 }
--- A rounded map that is wider or taller than a square: the engine stretches one texture over the
--- map, so each side ratio has its own mask and ring (tools/gen-masks.py) to keep the corners round.
+-- A map that is wider or taller than a square: the map frame stays square (the engine draws the
+-- terrain off centre otherwise) and a mask cuts it to the format (tools/gen-masks.py).
+-- Eckig: a band, the short side 40 to 98 percent of the long one in steps of 2.
+-- Rounded: one mask per side ratio, with fill and ring for the art over the visible map.
 Theme.MAP_ASPECTS = { 125, 160, 200, 250 }  -- long side to short side, in percent
-local stretched = {}
--- The shape of a map w wide and h high: for "rounded" the textures nearest to its side ratio.
+Theme.MAP_CROP_MIN, Theme.MAP_CROP_STEP = 40, 2
+local cut = {}
+-- The shape of a visible map w wide and h high: `mask` goes on the square map frame.
 function Theme:MapShape(key, w, h)
     local s = self.minimapShape[key] or self.minimapShape.square
-    if key ~= "rounded" or type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then return s end
-    local ratio = math.max(w, h) / math.min(w, h) * 100
-    local best, gap = nil, ratio - 100
-    for _, a in ipairs(self.MAP_ASPECTS) do
-        if math.abs(ratio - a) < gap then best, gap = a, math.abs(ratio - a) end
+    if s.round or type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then return s end
+    local side = w > h and "w" or "h"
+    local tag
+    if key == "rounded" then
+        local ratio = math.max(w, h) / math.min(w, h) * 100
+        local best, gap = nil, ratio - 100
+        for _, a in ipairs(self.MAP_ASPECTS) do
+            if math.abs(ratio - a) < gap then best, gap = a, math.abs(ratio - a) end
+        end
+        if not best then return s end
+        tag = "rounded-" .. side .. best
+        if not cut[tag] then
+            cut[tag] = { mask = MEDIA .. "crop" .. tag .. ".tga", fill = MEDIA .. "mask" .. tag .. ".tga",
+                ring = MEDIA .. "ring" .. tag .. ".tga" }
+        end
+    else
+        local step = self.MAP_CROP_STEP
+        local pp = math.floor(math.min(w, h) / math.max(w, h) * 100 / step + 0.5) * step
+        if pp >= 100 then return s end
+        tag = side .. math.max(self.MAP_CROP_MIN, pp)
+        if not cut[tag] then cut[tag] = { mask = MEDIA .. "crop-" .. tag .. ".tga" } end
     end
-    if not best then return s end
-    local tag = (w > h and "w" or "h") .. best
-    if not stretched[tag] then
-        local mask = MEDIA .. "maskrounded-" .. tag .. ".tga"
-        stretched[tag] = { mask = mask, fill = mask, ring = MEDIA .. "ringrounded-" .. tag .. ".tga" }
-    end
-    return stretched[tag]
+    return cut[tag]
 end
 
 -- Applies a type role to a FontString: font, size, ink, contour and the dark shadow every text has.

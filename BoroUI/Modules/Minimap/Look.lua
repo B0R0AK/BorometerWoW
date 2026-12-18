@@ -392,7 +392,7 @@ function Look.Veil(M)
     if not M.veil then
         local v = CreateFrame("Frame", nil, Minimap)
         v:SetFrameLevel(Minimap:GetFrameLevel() + 1)
-        v:SetAllPoints(Minimap)
+        v:SetAllPoints(ns.MinimapTakeover.View())
         if ns.MinimapPins then ns.MinimapPins.own[v] = true end  -- no addon pin
         local clear = CreateColor(C.pitch[1], C.pitch[2], C.pitch[3], 0)
         local dark = CreateColor(C.pitch[1], C.pitch[2], C.pitch[3], 0.85)

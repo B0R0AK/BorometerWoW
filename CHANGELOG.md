@@ -1338,3 +1338,12 @@ Noch nicht im Spiel geprüft.
 - Die Zeilen heißen „Versatz X (waagerecht)“ und „Versatz Y (senkrecht)“.
 
 Noch nicht im Spiel geprüft.
+
+## Minimap: Gelände stimmt wieder bei ungleicher Breite und Höhe
+
+- Im Spiel gesehen: Bei ungleicher Breite und Höhe stand das Gelände je nach Zoomstufe neben dem Spielerpfeil. Blizzards Karte bleibt jetzt intern ein Quadrat und wird mit einer Maske auf das Format beschnitten.
+- Die Höhe rastet dabei ein: eckig in Schritten von 2 % der langen Seite, mit runden Ecken auf fünf feste Seitenverhältnisse (1, 1,25, 1,6, 2, 2,5). Die lange Seite ist höchstens 2,5-mal so lang wie die kurze.
+- Marken fremder Addons außerhalb des sichtbaren Rechtecks werden ausgeblendet; die verdeckten Teile der Karte nehmen keine Maus.
+- 68 kleine Maskendateien kommen dazu (rund 2,3 MB).
+
+Noch nicht im Spiel geprüft.

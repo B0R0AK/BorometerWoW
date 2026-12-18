@@ -604,12 +604,41 @@ test("minimap: free width and height; rounded corners take the mask of the neare
     o.shape, o.mapSize, o.mapHeight = "rounded", 480, 120
     a, b = T.Size()
     assert(a == 480 and b == 192, "rounded: the long side at most 2.5 times the short one, got " .. tostring(b))
-    -- Masks: square within reach of 1:1, else the nearest ratio, wide or tall.
+    o.shape, o.mapSize, o.mapHeight = "rounded", 300, 170
+    a, b = T.Size()
+    assert(b == 188, "rounded snaps to a side ratio there is a mask for (1.6), got " .. tostring(b))
+    o.shape, o.mapSize, o.mapHeight = "square", 300, 155
+    a, b = T.Size()
+    assert(b == 156, "eckig snaps to steps of 2 percent of the long side, got " .. tostring(b))
+    o.mapSize, o.mapHeight = 200, 480
+    a, b = T.Size()
+    assert(a == 200 and b == 476, "a tall map: the height is the long side, got " .. tostring(b))
+    -- The map frame stays a square as long as the longer side; a frame over its middle is the
+    -- visible map, and the hidden parts take no mouse.
+    if T:Active() then
+        o.mapSize, o.mapHeight = 300, 150
+        local size, insets
+        local setSize, setInsets = Minimap.SetSize, Minimap.SetHitRectInsets
+        function Minimap:SetSize(x, y) size = { x, y } end
+        function Minimap:SetHitRectInsets(...) insets = { ... } end
+        T:Layout(0, 0)
+        Minimap.SetSize, Minimap.SetHitRectInsets = setSize, setInsets
+        assert(size[1] == 300 and size[2] == 300, "the map frame is square")
+        assert(insets[1] == 0 and insets[3] == 75 and insets[4] == 75, "no mouse on the hidden parts above and below")
+        local view = T.View()
+        assert(view ~= Minimap and view.w == 300 and view.h == 150 and view.points[1][2] == Minimap, "the visible map")
+        local vw, vh = T.ViewSize()
+        assert(vw == 300 and vh == 150, "its size")
+    end
+    -- Masks on the square frame: a band for eckig, a rounded rectangle per side ratio.
     assert(Th:MapShape("rounded", 220, 220) == Th.minimapShape.rounded and Th:MapShape("rounded", 220, 200) == Th.minimapShape.rounded, "square mask")
-    assert(Th:MapShape("rounded", 300, 150).mask:find("maskrounded%-w200%.tga$"), "2:1 wide")
+    local r = Th:MapShape("rounded", 300, 150)
+    assert(r.mask:find("croprounded%-w200%.tga$") and r.fill:find("maskrounded%-w200%.tga$"), "2:1 wide: cut mask, art in the format")
     assert(Th:MapShape("rounded", 150, 240).ring:find("ringrounded%-h160%.tga$"), "1.6:1 tall")
     assert(Th:MapShape("rounded", 480, 120).mask:find("w250"), "beyond the last ratio: the last mask")
-    assert(Th:MapShape("square", 300, 150) == Th.minimapShape.square and Th:MapShape("round", 300, 300).round, "other shapes keep theirs")
+    assert(Th:MapShape("square", 300, 150).mask:find("crop%-w50%.tga$") and Th:MapShape("square", 150, 240).mask:find("crop%-h62%.tga$"),
+        "eckig: a band over the middle")
+    assert(Th:MapShape("square", 300, 300) == Th.minimapShape.square and Th:MapShape("round", 300, 300).round, "square and round keep theirs")
     -- The page: height row and the button back to a square.
     local St = ns.Settings
     St:Open("minimap", "shape")
@@ -11452,7 +11481,7 @@ test("minimap card: mask, rim and edge of the square; surfaces, corners, migrati
         mm:Apply()
         assert(Minimap.mask == ns.Theme.minimapShape[key].mask, key .. ": mask")
         local bp = mm.border.points
-        assert(bp and bp[1][2] == Minimap and bp[1][1] == "TOPLEFT" and bp[2][1] == "BOTTOMRIGHT", key .. ": rim on the map")
+        assert(bp and bp[1][2] == ns.MinimapTakeover.View() and bp[1][1] == "TOPLEFT" and bp[2][1] == "BOTTOMRIGHT", key .. ": rim on the visible map")
         local ep = mm.mapEdge.fill.points
         assert(ep[1][2] == mm.border and ep[1][4] == 2 and ep[2][4] == -2, key .. ": edge one pixel outside the map")
         assert(mm.mapEdge.ring and #mm.mapEdge.ring == 4, key .. ": dark hairline around the map")
@@ -15943,6 +15972,9 @@ end)
 test("minimap paket 3, 3: turning map by choice, north mark on the visible edge, tick only while turning", function()
     local o, N = ns.Config:Get("minimap"), ns.MinimapNorth
     local oldW, oldH, oldV = Minimap.GetWidth, Minimap.GetHeight, Minimap.IsVisible
+    -- The visible map is 200 x 200 (in BoroUI's own frame the settings say so).
+    local oldSize, oldHigh = o.mapSize, o.mapHeight
+    o.mapSize, o.mapHeight = 200, nil
     function Minimap:IsVisible() return self.shown end
     function Minimap:GetWidth() return 200 end
     function Minimap:GetHeight() return 200 end
@@ -16010,6 +16042,7 @@ test("minimap paket 3, 3: turning map by choice, north mark on the visible edge,
     N.Apply()
     assert(not N.Ticking())
     GetPlayerFacing = nil
+    o.mapSize, o.mapHeight = oldSize, oldHigh
     Minimap.GetWidth, Minimap.GetHeight, Minimap.IsVisible = oldW, oldH, oldV
     assert(hitOn("minimap", "Rotate map") and hitOn("minimap", "North mark on the edge"), "settings found")
 end)
@@ -26527,6 +26560,39 @@ test("minimap pins: a hidden frame BoroUI did not hide is not looked at; a shown
     end)
     Minimap.GetChildren = oldKids
     o.square, o.shape = keep[1], keep[2]
+    if not ok then error(err, 0) end
+end)
+
+test("minimap pins: on a map cut to a format the pins outside the visible rectangle are hidden", function()
+    local Pins, T = ns.MinimapPins, ns.MinimapTakeover
+    if not T:Active() then return end
+    local o = ns.Config:Get("minimap")
+    local keep = { o.square, o.shape, o.mapSize, o.mapHeight }
+    local oldKids = Minimap.GetChildren
+    local ok, err = pcall(function()
+        o.square, o.shape, o.mapSize, o.mapHeight = true, "square", 300, 150   -- visible: 300 x 150
+        local function pin(x, y)
+            local p = S.newWidget()
+            p:SetSize(12, 12)
+            p.shown = true
+            p:SetPoint("CENTER", Minimap, "CENTER", x, y)
+            return p
+        end
+        local inside, above, beside = pin(140, 70), pin(0, 100), pin(160, 0)
+        function Minimap:GetChildren() return inside, above, beside end
+        Pins._ForgetKids()
+        Pins.Filter()
+        assert(inside.alpha ~= 0 and inside.shown ~= false, "a pin inside the rectangle stays")
+        assert(above.alpha == 0 or above.shown == false, "a pin above the visible map is hidden")
+        assert(beside.alpha == 0 or beside.shown == false, "a pin beside the visible map is hidden")
+        -- Back to a square: the pins come back.
+        o.mapHeight = nil
+        Pins.Filter()
+        assert(above.alpha ~= 0 and above.shown ~= false, "square again: the pin shows")
+    end)
+    Minimap.GetChildren = oldKids
+    o.square, o.shape, o.mapSize, o.mapHeight = keep[1], keep[2], keep[3], keep[4]
+    Pins._ForgetKids()
     if not ok then error(err, 0) end
 end)
 
