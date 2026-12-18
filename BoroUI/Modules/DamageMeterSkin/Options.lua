@@ -347,8 +347,9 @@ local function build()
     s.area("link", "Mehrere Fenster")
     s.section("Fenster koppeln", "Fenster 2 und 3 hängen an ihrem Vorgänger und ziehen mit")
     local function link() if ns.MeterLink then ns.MeterLink:Apply() end end
-    s.check("Fenster 1 unten rechts über dem Mikromenü (nur mit „Damage Meter von BoroUI platzieren“)",
-        getter("corner"), setter("corner"), onChange)
+    -- Works only while BoroUI places the meter: dimmed otherwise.
+    s.enable(s.check("Fenster 1 unten rechts über dem Mikromenü (nur mit „Damage Meter von BoroUI platzieren“)",
+        getter("corner"), setter("corner"), onChange), function() return ns.BlizzardPage.HolderOn("meter") end)
     local SIDE = { { "free", "Frei" }, { "below", "Darunter" }, { "above", "Darüber" }, { "right", "Rechts" },
         { "left", "Links" } }
     for i = 2, 3 do

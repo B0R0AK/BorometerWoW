@@ -117,13 +117,14 @@ function P.Build()
     -- Allgemein.
     s.area("general", "Allgemein")
     B.General(s, f)
-    B.DispelGlow(s, f)
     B.DesignerOnly(s, f, function() P.OpenDesigner(areaFrame(P.area)) end)
 
     -- Spieler.
     s.area("player", "Spieler")
     lead(s, "player", "Texte, Symbole und Auren des Spielerfensters frei anordnen")
     B.FrameBlock(s, f, "player")
+    s.section("Kraftbalken", "Nur am Spielerfenster")
+    s.check("Kosten des Zaubers am Kraftbalken des Spielers zeigen", og("manaCost"), os_("manaCost"), apply)
     -- Class resources and totems under the player frame.
     s.section("Klassenressourcen", "Blizzards Leisten (Combopunkte, Runen, Heilige Kraft, Totems …) am Spielerfenster")
     local function cpApply() if OF.ClassPower then OF.ClassPower.Apply() end s.refresh() end
@@ -223,13 +224,14 @@ function P.BuildGroup()
     s.area("raid", "Raid")
     if OF.Raid and OF.Raid.BuildOptions then
         s.bare()
-        s.note("Größe, Design und Anordnung je Raidgröße. Den Designer einer Stufe öffnet ihr Knopf unter „Stufen nach Raidgröße“; die Färbung durch Debuffs steht auf der Seite „Einheitenfenster“ unter „Allgemein“. Buffs, Debuffs und ihre Filter stehen im Bereich „Auren und Filter“.")
+        s.note("Größe, Design und Anordnung je Raidgröße. Den Designer einer Stufe öffnet ihr Knopf unter „Stufen nach Raidgröße“; Buffs, Debuffs, ihre Filter und die Färbung durch Debuffs stehen im Bereich „Auren und Filter“.")
         raidTier, setTier = OF.Raid.BuildOptions(s, f)
         if raidTier then B.BuffTint(s, f, raidTier) end
     end
 
     -- Auren und Filter: the buffs and debuffs of the party rows and of a raid tier.
     s.area("auras", "Auren und Filter")
+    B.DispelGlow(s, f)
     B.GroupAuras(s, f)
     if raidTier and OF.BuildRaidAuraOptions then
         OF.BuildRaidAuraOptions(s, f, raidTier, function()

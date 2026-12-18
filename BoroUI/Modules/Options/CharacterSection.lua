@@ -39,7 +39,9 @@ function O.Build(s, f)
     s.note("Die Figur ist die Hauptsache: Plätze ohne farbigen Rahmen, die Qualität als Strich unter dem Symbol, die "
         .. "Stufe auf dem Symbol, der Name beim Überfahren. Werte als dunkle Kacheln, die Attribute mit einem Balken "
         .. "zum Vergleich. Aus: der bisherige Aufbau mit den Schaltern darunter.")
-    s.check("Rahmen der Ausrüstung in Qualitätsfarbe", get("qualityRing"), set("qualityRing"), apply)
+    -- The look "Bühne" replaces the ring and the names: their switches are dimmed while it is on.
+    local function classic() return not get("stage")() end
+    s.enable(s.check("Rahmen der Ausrüstung in Qualitätsfarbe", get("qualityRing"), set("qualityRing"), apply), classic)
     s.check("Gegenstandsstufe auf der Ausrüstung", get("itemLevel"), set("itemLevel"), apply)
     s.row("Haltbarkeit je Ausrüstungsplatz", UI.Choice(f, O.DURABILITY, get("durability"), set("durability"), apply))
     s.row("Schwelle der Haltbarkeit", UI.Stepper(f,
@@ -48,7 +50,7 @@ function O.Build(s, f)
         function(v) return ("%d\194\160%%"):format(v) end, apply))
     s.note("Eine feine Spur am Fuß des Platzes zeigt, wie viel Haltbarkeit bleibt. „Unter Schwelle“ zeigt sie erst, "
         .. "wenn ein Teil darunter fällt. Unter 20 % wird sie rot und nennt die Zahl, auch über der Schwelle.")
-    s.check("Name und Stufe neben dem Ausrüstungsplatz", get("names"), set("names"), apply)
+    s.enable(s.check("Name und Stufe neben dem Ausrüstungsplatz", get("names"), set("names"), apply), classic)
     s.check("Verzauberung neben dem Platz nennen", get("enchants"), set("enchants"), apply)
     s.note("Die Stufe steht dann neben dem Platz statt auf dem Symbol. Liegt sie deutlich unter deinem Schnitt, "
         .. "ist sie bernsteinfarben.")

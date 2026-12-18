@@ -1212,3 +1212,14 @@ Noch nicht im Spiel geprüft.
 - Das Charakterfenster behält seine eigene Einstellung (Ring oder Balken im Aussehen „Bühne“).
 
 Noch nicht im Spiel geprüft. Offen: ob der Ausschnitt aus Blizzards Rahmenbild als satter Strich erscheint.
+
+## Einstellungen: wirkungslose Schalter ausgegraut, drei Einstellungen umgezogen
+
+- Charakterfenster: mit dem Design „Bühne“ sind „Rahmen der Ausrüstung in Qualitätsfarbe“ und „Name und Stufe neben dem Ausrüstungsplatz“ ausgegraut.
+- Damage Meter: „Fenster 1 unten rechts über dem Mikromenü“ ist ausgegraut, solange BoroUI das Meter nicht platziert.
+- „Greifen an der Aktionsleiste“ steht jetzt unter Aktionsleisten › Knöpfe statt unter „Mikromenü und Taschen“.
+- „Färbung durch Debuffs“ steht jetzt unter Gruppe und Raid › Auren und Filter statt unter Einheitenfenster › Allgemein. Sie gilt weiter für alle Fenster.
+- „Kosten des Zaubers am Kraftbalken“ steht jetzt unter Einheitenfenster › Spieler in einem eigenen Abschnitt „Kraftbalken“.
+- Gespeicherte Werte ändern sich nicht.
+
+Noch nicht im Spiel geprüft.

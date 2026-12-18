@@ -206,6 +206,8 @@ function P.Build()
         .. "Ob leere Knöpfe überhaupt da sind, stellt Blizzards Edit Mode ein („Immer Knöpfe zeigen“).")
 
     -- Texte.
+    ns.BlizzardPage.EndCaps(s)
+
     s.area("texts", "Texte", { free = true })
     s.section("Tastenbelegung", "Oben rechts auf dem Knopf; rot außer Reichweite")
     preview()

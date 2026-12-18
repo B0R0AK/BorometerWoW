@@ -3951,13 +3951,13 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
         if sec.area == "auras" and sec.head then auras[sec.head.searchText] = true end
     end
     assert(auras["Auras on the group"] and auras["Auras on the raid tiles"] and not titles["Auras on the group"], "aura cards in their area")
-    -- Debuff colouring applies to all frames: one card under "Allgemein", no longer under "Gruppe" (Paket C).
-    assert(not titles["Debuffs"] and not titles["Colour by debuffs"], "dispel colouring left the group area")
+    -- Debuff colouring stands with the auras of group and raid, where it is used most.
+    assert(not titles["Colour by debuffs"] and auras["Colour by debuffs"], "dispel colouring in the aura area")
     local general = {}
     for _, sec in ipairs(uf.sections) do
         if sec.area == "general" and sec.head then general[sec.head.searchText] = true end
     end
-    assert(general["Debuffs"] and general["Only in the designer"], "general holds Debuffs and Only in the designer")
+    assert(not general["Colour by debuffs"] and general["Only in the designer"], "general holds Only in the designer, no debuff colouring")
     -- Every window area but general, raid and cast bars has its own size card and designer.
     for _, a in ipairs({ "player", "target", "pet", "party", "boss" }) do
         local size, lead = false, false
@@ -9406,7 +9406,7 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     for _, t in ipairs({ "Plätze je Layout", "Einrasten", "Raster", "Rastergröße" }) do on(t, "move") end
     on("Skalierung der Tasche", "minimap")
     on("Automatisch reparieren", "comfort")
-    on("Färbung durch Debuffs", "ownframes")
+    on("Färbung durch Debuffs", "groupframes")
     -- The tools page: cards of an area stacked 12 apart, the first open, the others just their head.
     local open = ns.Config:Get("settingsopen").open
     for _, k in ipairs({ "move/Verschiebemodus", "move/Blizzards Edit Mode",
@@ -13919,6 +13919,22 @@ local function checkOf(f, area, label)
         end
     end
 end
+
+test("character page: the look \"Bühne\" dims the switches it replaces", function()
+    local o = ns.Config:Get("character")
+    local was = o.stage
+    o.stage = false
+    local f = ns.CharacterOptions.Page()
+    f:Refresh()
+    local ring = checkOf(f, "character", "Rahmen der Ausrüstung in Qualitätsfarbe")
+    local names = checkOf(f, "character", "Name und Stufe neben dem Ausrüstungsplatz")
+    local level = checkOf(f, "character", "Gegenstandsstufe auf der Ausrüstung")
+    assert(ring and names and level and not ring.disabled and not names.disabled, "classic look: both switches work")
+    o.stage = true
+    f:Refresh()
+    assert(ring.disabled and names.disabled and not level.disabled, "Bühne: ring and names dimmed, the level stays")
+    o.stage = was
+end)
 
 test("controls: disabled look, hover without gold, pressed label, one ink for a check", function()
     local UI, C = ns.UI, ns.Theme.color

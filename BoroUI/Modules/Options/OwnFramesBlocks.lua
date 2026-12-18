@@ -134,8 +134,7 @@ function B.DispelGlow(s, f)
     local function dg(k) return cfgGet("dispelglow", k) end
     local function ds(k) return cfgSet("dispelglow", k) end
     local function apply() if OF.DispelGlow then OF.DispelGlow.Apply() end s.refresh() end
-    s.section("Debuffs", "Färbung durch entfernbare Debuffs; gilt für alle Fenster, auch Gruppe und Raid")
-    s.sub("Färbung durch Debuffs")
+    s.section("Färbung durch Debuffs", "Entfernbare Debuffs färben das Fenster; gilt für alle Fenster, auch Spieler und Ziel")
     s.check("Fenster färben sich nach entfernbarem Debuff", dg("enabled"), ds("enabled"), apply)
     s.needs(dg("enabled"))
     s.row("Färben bei", UI.Choice(f, { { "mine", "Nur meine Klasse" }, { "dispellable", "Alle entfernbaren" } },
@@ -233,7 +232,6 @@ function B.General(s, f)
     s.sub("Kraft und Name")
     s.row("Kraftfarbe", UI.Choice(f, { { "type", "Nach Art" }, { "accent", "Akzent" } }, og("powerColor"), os_("powerColor"), apply))
     s.row("Namensfarbe", UI.Choice(f, { { "text", "Hell" }, { "class", "Klasse" } }, og("nameColor"), os_("nameColor"), apply))
-    s.check("Kosten des Zaubers am Kraftbalken des Spielers zeigen", og("manaCost"), os_("manaCost"), apply)
 
     -- Shields and healing.
     s.section("Schilde und Heilung", "Absorbschild, Heilabsorption und eingehende Heilung; gilt für alle Fenster")

@@ -135,12 +135,16 @@ function P.Micro(s, f)
     P.HolderRows(s, f, "micromenu", { hold = "Mikromenü von BoroUI platzieren", move = "Mikromenü verschieben" })
 end
 
--- Sections "Taschenleiste" and "Greifen" of the page "Aktionsleisten".
+-- Section "Taschenleiste" of the page "Aktionsleisten".
 function P.Bags(s, f)
     s.section("Taschenleiste", "Rucksack und Taschenplätze neben dem Mikromenü")
     s.check("Taschenleiste ausblenden", cfgGet("hide", "bagBar"), cfgSet("hide", "bagBar"), hidden(s))
     s.note("Taschen öffnen weiter mit der Taste B. Haken raus: die Leiste ist sofort wieder da.")
     P.HolderRows(s, f, "bagbar", { hold = "Taschenleiste von BoroUI platzieren", move = "Taschenleiste verschieben" })
+end
+
+-- Section "Greifen" of the page "Aktionsleisten", beside the look of the bars.
+function P.EndCaps(s)
     s.section("Greifen an der Aktionsleiste", "Die Wappentiere links und rechts der Hauptleiste")
     s.check("Greifen/Wyvern ausblenden", cfgGet("hide", "endCaps"), cfgSet("hide", "endCaps"), hidden(s))
     s.note("Wirkt sofort; Haken raus holt sie zurück.")
