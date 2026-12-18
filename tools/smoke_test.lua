@@ -22344,8 +22344,14 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         local foot = BG.Extras[fx.win].foot
         assert(foot.h == 34 and foot.points[1][1] == "BOTTOMLEFT", "a darker band along the foot of the bags")
         -- With Baganator's buttons in the head the title stands between them, not under them.
+        -- Room for the title: 400 - 70 - 100 - 12 = 218; the text is 15 wide per point of size.
+        bzW(fx.views[3]).left, bzW(fx.views[3]).w, bzW(fx.customise).left = 70, 30, 400
+        local raw = bzW(fx.bags.TitleContainer.TitleText)
+        S.stringWidth = function(w) return w == raw and w.font[2] * 15 or nil end
         fx.report("ButtonFrame", fx.bags, { "backpack" })
+        S.stringWidth = nil
         local t2 = bzW(fx.bags.TitleContainer.TitleText)
+        assert(t2.font[2] == 14, "a long title shrinks until it fits between the buttons, got " .. tostring(t2.font[2]))
         assert(t2.points[1][1] == "LEFT" and t2.points[1][2] == fx.views[3] and t2.points[1][3] == "RIGHT", "title beside the last view button")
         assert(t2.points[2][1] == "RIGHT" and t2.points[2][2] == fx.customise and t2.points[2][4] < 0, "and it ends before the buttons on the right")
         assert(bzW(fx.close:GetNormalTexture()).alpha == 0, "close without the red art")

@@ -100,6 +100,7 @@ function widget:SetWidth(w) self.w = w end
 function widget:SetHeight(h) self.h = h end
 function widget:GetWidth() return self.w end
 function widget:GetLeft() return self.left end
+function widget:GetRight() return self.left and self.w and self.left + self.w end
 function widget:GetBottom() return self.bottom end
 function widget:GetTop() return self.bottom and self.h and self.bottom + self.h end
 function widget:GetHeight() return self.h end

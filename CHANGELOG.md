@@ -1303,3 +1303,9 @@ Noch nicht im Spiel geprüft.
 - Ein zweites Meter-Fenster im Kampf zu öffnen warf einen Fehler („attempt to compare local 'wdt'“): die Breite der Kopfknöpfe ist dann geheim. BoroUI vergleicht geheime Größen nicht mehr, auch nicht beim Andocken der Fenster und beim Zeilendesign.
 
 Noch nicht im Spiel geprüft.
+
+## Taschen (Baganator): langer Titel passt zwischen die Knöpfe
+
+- Ein langer Titel (voller Charaktername) lag unter dem dritten Ansichtsknopf. Er nimmt jetzt eine kleinere Schriftgröße (bis 11), bis er zwischen die Knöpfe links und rechts passt. Geprüft wird bei jedem Öffnen des Fensters.
+
+Noch nicht im Spiel geprüft.

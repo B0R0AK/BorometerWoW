@@ -58,6 +58,7 @@ BG.Paint = paintTabs
 
 -- The title moves out from under the symbol buttons: left, beside the last of the view buttons,
 -- and ends before the buttons on the right. Without those buttons it stays where Baganator puts it.
+local TITLE_MIN = 11
 local function placeTitle(frame, title)
     local views, right = frame.TopButtons, frame.CustomiseButton
     local last = type(views) == "table" and views[#views]
@@ -67,6 +68,25 @@ local function placeTitle(frame, title)
     title:SetPoint("RIGHT", right, "LEFT", -70, 0)
     if type(title.SetJustifyH) == "function" then title:SetJustifyH("LEFT") end
     if type(title.SetWordWrap) == "function" then title:SetWordWrap(false) end
+    -- A long title (a character's full name) takes a smaller size until it fits between the buttons.
+    -- Checked each time the window opens, through a frame of our own: no hook on Baganator's.
+    local file, full, flags = title:GetFont()
+    if type(full) ~= "number" or type(title.GetStringWidth) ~= "function" then return end
+    local function fit()
+        local from, to = last:GetRight(), right:GetLeft()
+        if not (ns.IsPlain(from) and ns.IsPlain(to)) then return end
+        local room, size = to - 70 - from - 12, full
+        title:SetFont(file, size, flags)
+        while size > TITLE_MIN do
+            local wide = title:GetStringWidth()
+            if not ns.IsPlain(wide) or wide <= room then break end
+            size = size - 1
+            title:SetFont(file, size, flags)
+        end
+    end
+    local watch = CreateFrame("Frame", nil, frame)
+    watch:SetScript("OnShow", function() C_Timer.After(0, fit) end)
+    fit()
 end
 
 -- A darker band along the foot of a bag window, under money and currencies.
