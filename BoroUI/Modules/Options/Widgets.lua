@@ -172,36 +172,16 @@ end
 function UI.Check(parent, width, label, get, set, onChange)
     local t = CreateFrame("Button", nil, parent)
     t:SetSize(width, 22)
+    -- A small switch: the knob sits right and glows while it is on.
     local box = CreateFrame("Frame", nil, t)
-    box:SetSize(14, 14)
+    box:SetSize(26, 14)
     box:SetPoint("LEFT", 0, 0)
-    -- keepRing: an unchecked box keeps its edge.
+    -- keepRing: a switch that is off keeps its edge.
     local off = Theme:Plate(box, { radius = R.control, fill = C.wellDeep, ring = C.ctlEdge, keepRing = true })
-    local on = Theme:Plate(box, { radius = R.control, grad = Theme.grad.hot, ring = false, base = 1 })
-    -- Checked: a fine gold edge and a drawn check mark.
-    local check = CreateFrame("Frame", nil, box)
-    check:SetAllPoints(box)
-    -- Blizzard's check mark atlas where the client has it; the strokes are the fallback.
-    local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("common-icon-checkmark")
-    if atlas then
-        local tx = check:CreateTexture(nil, "OVERLAY")
-        tx:SetAtlas("common-icon-checkmark")
-        tx:SetSize(12, 12)
-        tx:SetPoint("CENTER", 0, 0)
-        tx:SetDesaturated(true)
-        tx:SetVertexColor(C.lite[1], C.lite[2], C.lite[3], 1)
-    end
-    for _, st in ipairs(atlas and {} or { { 4.2, -2.4, -0.6, -48 }, { 8, 1.4, 0.6, 52 } }) do
-        local tx = check:CreateTexture(nil, "OVERLAY")
-        tx:SetTexture(Theme.bar)
-        tx:SetSize(st[1], 1.8)
-        tx:SetPoint("CENTER", st[2], st[3])
-        tx:SetRotation(math.rad(st[4]))
-        -- Rotated strokes are not snapped to the pixel grid.
-        if tx.SetSnapToPixelGrid then tx:SetSnapToPixelGrid(false) end
-        if tx.SetTexelSnappingBias then tx:SetTexelSnappingBias(0) end
-        tx:SetVertexColor(C.lite[1], C.lite[2], C.lite[3], 1)
-    end
+    local on = Theme:Plate(box, { radius = R.control, fill = C.gold, alpha = 0.28, ring = false, base = 1 })
+    local knob = CreateFrame("Frame", nil, box)
+    knob:SetSize(10, 10)
+    local dot = Theme:Plate(knob, { radius = R.control, round = true, fill = C.dimmer, ring = false })
     -- One ink checked or not, like the row labels; ash only when disabled.
     local fs = Theme:Text(t, nil, C.inkSoft, "label")
     fs:SetPoint("LEFT", box, "RIGHT", 8, 0)
@@ -213,9 +193,11 @@ function UI.Check(parent, width, label, get, set, onChange)
     t.note = note
     function t:Refresh(noteText)
         local state = get() and true or false
-        on:SetShown(false)
-        check:SetShown(state)
-        off:SetRing(state and C.gold or C.ctlEdge, state and 0.75 or nil)
+        on:SetShown(state)
+        knob:ClearAllPoints()
+        knob:SetPoint(state and "RIGHT" or "LEFT", state and -2 or 2, 0)
+        dot:SetFill(state and C.gold or C.dimmer)
+        off:SetRing(state and C.gold or C.ctlEdge, state and 0.4 or nil)
         t.checked = state
         Theme:SetRole(fs, "label", t.disabled and C.dimmer or C.inkSoft)
         note:SetText(L(noteText or ""))
@@ -233,7 +215,8 @@ function UI.Check(parent, width, label, get, set, onChange)
         if t.changed then t.changed() end
     end)
     t:SetScript("OnEnter", function() off:SetRing(C.ctlEdgeHi) end)
-    t:SetScript("OnLeave", function() off:SetRing(t.checked and C.gold or C.ctlEdge, t.checked and 0.75 or nil) end)
+    t:SetScript("OnLeave", function() off:SetRing(t.checked and C.gold or C.ctlEdge, t.checked and 0.4 or nil) end)
+    t.box, t.knob = box, knob  -- tests
     return t
 end
 
@@ -705,15 +688,26 @@ function UI.Dropdown(parent, width, choices, get, set, onChange, font)
     return b
 end
 
--- Field head with an optional hint.
+-- Section head: capitals in the display font, a short glowing stroke under it, an optional hint.
 function UI.FieldHead(parent, text, hint)
-    local fs = Theme:Text(parent, Theme.fs.md, C.text, "labelBold")
-    fs:SetText(L(text))
+    local fs = Theme:Text(parent, nil, C.text, "section")
+    fs:SetText(Theme.Upper(L(text)))
     fs.foldKey = text  -- UI.Foldify finds section heads by this
     fs.searchText, fs.searchHint = L(text), hint and L(hint) or nil  -- the settings search
+    local rule = parent:CreateTexture(nil, "ARTWORK")
+    rule:SetTexture(Theme.bar)
+    rule:SetSize(28, 2)
+    rule:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -2)
+    rule:SetVertexColor(C.amber[1], C.amber[2], C.amber[3], 1)
+    fs.rule = rule
+    -- The stroke shows and hides with its head.
+    local show, hide = fs.Show, fs.Hide
+    function fs:Show() show(self) rule:Show() end
+    function fs:Hide() hide(self) rule:Hide() end
+    function fs:SetShown(v) if v then self:Show() else self:Hide() end end
     if hint then
         local h = Theme:Text(parent, nil, C.dim, "hint")
-        h:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -2)
+        h:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -7)
         h:SetText(L(hint))
         fs.hint = h
     end
@@ -822,30 +816,19 @@ function UI.TextArea(parent, width, height)
     return holder
 end
 
--- Section card: card.plate lies on `parent`, band, head and chevron on card.inner.
--- card:Layout(x, y, w, h, open) places it; closed it is just its head.
+-- Section card: a soft dark plate without an edge; the head and its chevron lie on card.inner.
+-- card:Layout(x, y, w, h) places it; closed it is just its head.
 function UI.SectionCard(parent, headH)
     local card = CreateFrame("Frame", nil, parent)
     card:SetSize(10, headH)
-    card.plate = Theme:Plate(parent, { anchor = card, radius = R.popover, grad = Theme.grad.lift2,
-        ring = C.hair, keepRing = true })
+    card.plate = Theme:Plate(parent, { anchor = card, radius = R.popover, fill = C.pitch, alpha = 0.42, ring = false })
     local band = CreateFrame("Frame", nil, parent)
     band:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
     band:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, 0)
     band:SetHeight(headH)
-    band:SetClipsChildren(true)
     local inner = CreateFrame("Frame", nil, band)
     inner:SetAllPoints(card)
-    -- No light edge in the band.
-    Theme:Plate(inner, { radius = R.popover, fill = C.pitch, alpha = 0.22, ring = false, inset = 1 })
-    local line = inner:CreateTexture(nil, "ARTWORK")
-    line:SetTexture(Theme.bar)
-    local c = C.hair
-    line:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
-    line:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT", 1, 0)
-    line:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT", -1, 0)
-    Theme:PixelLine(line, true)
-    card.band, card.inner, card.line = band, inner, line
+    card.band, card.inner = band, inner
     -- Plate and band are shown and hidden with the card.
     function card:SetVisible(v)
         v = v and true or false
@@ -853,11 +836,10 @@ function UI.SectionCard(parent, headH)
         band:SetShown(v)
         self.plate:SetShown(v)
     end
-    function card:Layout(x, y, w, h, open)
+    function card:Layout(x, y, w, h)
         self:ClearAllPoints()
         self:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
         self:SetSize(w, h)
-        line:SetShown(open and true or false)
     end
     return card
 end
@@ -969,7 +951,7 @@ function UI.Foldify(page)
             local openH = h.y - h.y1 + h.headH - 10
             h.card:Layout(0, top, width, h.open and openH or h.headH, h.open)
             h.head:ClearAllPoints()
-            h.head:SetPoint("TOPLEFT", h.card, "TOPLEFT", h.x + 14, -8)
+            h.head:SetPoint("TOPLEFT", h.card, "TOPLEFT", h.x + 14, -6)
             h.arrow:SetOpen(h.open)
             top = top - (h.open and openH or h.headH) - GAP
         end

@@ -142,6 +142,12 @@ function Theme:ApplyShadow(fs, level, alpha)
     end
 end
 
+-- Capitals for heads. Lua's upper() skips German letters, so those are swapped first.
+local UPPER = { ["ä"] = "Ä", ["ö"] = "Ö", ["ü"] = "Ü", ["ß"] = "SS" }
+function Theme.Upper(text)
+    return (tostring(text):gsub("\195[\164\182\188\159]", UPPER):upper())
+end
+
 function Theme:SetRole(fs, role, color, size)
     local r = self.roles[role] or self.roles.label
     local onGold = color == self.color.inkOnGold

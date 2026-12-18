@@ -215,7 +215,17 @@ function K.ListRow(list, o)
     local Theme, C = ns.Theme, ns.Theme.color
     local r = CreateFrame("Button", nil, list)
     r:SetHeight(o.height or 22)
-    r.sel = Theme:Plate(r, { radius = Theme.radius.control, fill = C.pickWash, ring = C.gold })
+    -- The picked row: a quiet gold field with a short stroke at its left.
+    r.sel = Theme:Plate(r, { radius = Theme.radius.control, fill = C.pickWash, ring = false })
+    local mark = r:CreateTexture(nil, "ARTWORK")
+    mark:SetTexture(Theme.bar)
+    mark:SetPoint("TOPLEFT", 0, -4)
+    mark:SetPoint("BOTTOMLEFT", 0, 4)
+    mark:SetWidth(3)
+    mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+    r.sel.mark = mark
+    local setShown = r.sel.SetShown
+    function r.sel:SetShown(v) setShown(self, v) mark:SetShown(v and true or false) end
     if o.hover then
         r.hover = Theme:Plate(r, { radius = Theme.radius.control, fill = C.pickWash, ring = false })
         r.hover:SetShown(false)
@@ -274,7 +284,7 @@ function K.PosBar(parent, x, y, w, o)
     local bar = CreateFrame("Frame", nil, parent)
     bar:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     bar:SetSize(w, 36)
-    Theme:Plate(bar, { radius = Theme.radius.nest, fill = C.wellDeep, ring = C.hair, keepRing = true })
+    Theme:Plate(bar, { radius = Theme.radius.nest, fill = C.wellDeep, ring = false })
     bar.parts, bar.align = {}, {}
     local function part(p) bar.parts[#bar.parts + 1] = p return p end
     bar.hint = Theme:Text(bar, nil, C.dim, "hint")

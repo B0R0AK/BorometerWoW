@@ -97,7 +97,7 @@ function UI.ChoiceTiles(parent, width, cols, choices, get, set, onChange)
         b:SetSize(tw, TH)
         local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
         b:SetPoint("TOPLEFT", grid, "TOPLEFT", col * (tw + GAP), -row * (TH + GAP))
-        b.plate = Theme:Plate(b, { radius = R.nest, fill = C.well, ring = C.hair, keepRing = true })
+        b.plate = Theme:Plate(b, { radius = R.nest, fill = C.well, ring = false })
         b.wash = Theme:Plate(b, { radius = R.nest, fill = C.pickWash, ring = false, base = 1 })
         b.wash:SetShown(false)
         b.name = Theme:Text(b, nil, C.text, "labelBold")
@@ -140,7 +140,7 @@ end
 -- open area, set(key). row:Only(keys) shows only those chips (nil: all).
 function UI.Chips(parent, width, items, get, set)
     local row = CreateFrame("Frame", nil, parent)
-    Theme:Plate(row, { radius = R.nest, fill = C.well, ring = C.hair, keepRing = true })
+    Theme:Plate(row, { radius = R.nest, fill = C.well, ring = false })
     local H, PADX = UI.SEG_H, 3
     local chips = {}
     for _, it in ipairs(items) do

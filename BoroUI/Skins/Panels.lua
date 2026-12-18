@@ -104,10 +104,11 @@ function PS.Tab(tab, metrics, shape)
         end
         t = {}
         if shape and shape.rest then
-            t.off = Theme:Plate(tab, { radius = R.nest, grad = Theme.grad.lift1, ring = C.hair, inset = 2,
+            t.off = Theme:Plate(tab, { radius = R.nest, grad = Theme.grad.lift1, ring = false, inset = 2,
                 anchor = anchor })
         end
-        t.on = Theme:Plate(tab, { radius = R.nest, grad = Theme.grad.surfOn, ring = C.ctlEdge, inset = 2,
+        -- The open tab: a raised plate with a soft gold edge.
+        t.on = Theme:Plate(tab, { radius = R.nest, grad = Theme.grad.surfOn, ring = C.litEdge, keepRing = true, inset = 2,
             anchor = anchor })
         tabs[tab] = t
     end

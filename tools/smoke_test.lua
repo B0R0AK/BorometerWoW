@@ -1670,7 +1670,7 @@ test("skins page: groups fold out, closed groups show only their head with a cou
     local g = P.groups[1]
     assert(g and #g.grid.cells > 0 and g.bar, "groups built")
     local sec
-    for _, x in ipairs(f.sections) do if x.head and x.head.text == ns.L(g.title) then sec = x end end
+    for _, x in ipairs(f.sections) do if x.head and x.head.searchText == ns.L(g.title) then sec = x end end
     local open = ns.Config:Get("settingsopen").open
     open[sec.key] = false
     f.Relayout()
@@ -3936,7 +3936,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     for _, sec in ipairs(f.sections) do
         if sec.area == "party" then
             assert(sec.visible and (sec.bare or sec.card.shown), "group card shown")
-            if sec.head then titles[sec.head.text] = true end
+            if sec.head then titles[sec.head.searchText] = true end
         else
             assert(not sec.visible and (sec.bare or not sec.card.shown), "other areas hidden: " .. tostring(sec.key))
         end
@@ -3948,14 +3948,14 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     -- The auras of group and raid stand in an area of their own, easy to find.
     local auras = {}
     for _, sec in ipairs(f.sections) do
-        if sec.area == "auras" and sec.head then auras[sec.head.text] = true end
+        if sec.area == "auras" and sec.head then auras[sec.head.searchText] = true end
     end
     assert(auras["Auras on the group"] and auras["Auras on the raid tiles"] and not titles["Auras on the group"], "aura cards in their area")
     -- Debuff colouring applies to all frames: one card under "Allgemein", no longer under "Gruppe" (Paket C).
     assert(not titles["Debuffs"] and not titles["Colour by debuffs"], "dispel colouring left the group area")
     local general = {}
     for _, sec in ipairs(uf.sections) do
-        if sec.area == "general" and sec.head then general[sec.head.text] = true end
+        if sec.area == "general" and sec.head then general[sec.head.searchText] = true end
     end
     assert(general["Debuffs"] and general["Only in the designer"], "general holds Debuffs and Only in the designer")
     -- Every window area but general, raid and cast bars has its own size card and designer.
@@ -4000,13 +4000,13 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     local cb = St.Page("castbars")
     assert(cb and cb:IsShown() and cb.tiles.designer.hot and St.navs.castbars.toggle, "the cast bars' page, with a switch at its line")
     local cards = {}
-    for _, sec in ipairs(cb.sections) do if sec.head then cards[sec.head.text] = true end end
+    for _, sec in ipairs(cb.sections) do if sec.head then cards[sec.head.searchText] = true end end
     for _, t in ipairs({ "Für alle Zauberleisten", "Zauberleiste des Spielers", "Zauberleisten an Ziel und Fokus",
         "Zauberleiste des Begleiters", "Zauberleisten der Bosse" }) do
         assert(cards[ns.L(t)], "card " .. t)
     end
     for _, sec in ipairs(uf.sections) do
-        assert(not (sec.head and sec.head.text == ns.L("Zauberleiste")), "no cast bar card left on the unit frames' page")
+        assert(not (sec.head and sec.head.searchText == ns.L("Zauberleiste")), "no cast bar card left on the unit frames' page")
     end
     f.SetArea("general")
     BorometerSettings:Hide()
@@ -4033,7 +4033,7 @@ local function pageCheck(key, P, pick, titles)
     for _, sec in ipairs(f.sections) do
         if sec.area == pick then
             assert(sec.visible and (sec.bare or sec.card.shown), key .. ": card of the area shown")
-            if sec.head then seen[sec.head.text] = true end
+            if sec.head then seen[sec.head.searchText] = true end
         else
             assert(not sec.visible and (sec.bare or not sec.card.shown), key .. ": other areas hidden: " .. tostring(sec.key))
         end
@@ -4274,7 +4274,7 @@ test("Weltkarte: the module's switch, a tile that opens the map, areas on the ma
     insideCards(f, "worldmap")
     f.SetArea("look")
     local seen = {}
-    for _, sec in ipairs(f.sections) do if sec.visible and sec.head then seen[sec.head.text] = true end end
+    for _, sec in ipairs(f.sections) do if sec.visible and sec.head then seen[sec.head.searchText] = true end end
     for _, t in ipairs({ "Look of signs and symbols", "Size and transparency", "The map's window" }) do
         assert(seen[t], "look holds " .. t)
     end
@@ -4393,7 +4393,7 @@ end)
 local function cardRows(f, head)
     local out, sec = {}, nil
     for _, it in ipairs(f.items) do
-        if it.sec and it.sec.head and it.sec.head.text == head then sec = it.sec break end
+        if it.sec and it.sec.head and it.sec.head.searchText == head then sec = it.sec break end
     end
     for i, it in ipairs(f.items) do
         if it.sec == sec and it.obj.text and f.items[i + 1] and f.items[i + 1].sec == sec then
@@ -4418,7 +4418,7 @@ test("Fenster und Skins: head with the skins' switch and a tile, look of all win
     St:Open("windows", "look")
     insideCards(f, "windows")
     local seen = {}
-    for _, sec in ipairs(f.sections) do if sec.head and sec.area == "look" then seen[sec.head.text] = true end end
+    for _, sec in ipairs(f.sections) do if sec.head and sec.area == "look" then seen[sec.head.searchText] = true end end
     for _, t in ipairs({ "All Blizzard windows", "One window on its own", "Quest and gossip windows", "Character window" }) do
         assert(seen[t], "card " .. t)
     end
@@ -4604,7 +4604,7 @@ test("Blizzard-Einheitenfenster: head names the own frames, a card per frame wit
     -- A card per frame; player, target and focus with place and scale.
     f.SetArea("frames")
     local seen = {}
-    for _, sec in ipairs(f.sections) do if sec.head and sec.area == "frames" then seen[sec.head.text] = true end end
+    for _, sec in ipairs(f.sections) do if sec.head and sec.area == "frames" then seen[sec.head.searchText] = true end end
     for _, t in ipairs({ "All four frames", "Player", "Target", "Target of target", "Focus" }) do assert(seen[t], "card " .. t) end
     local place = hitOn("unitframes", "Place and scale …")
     local replaced = false
@@ -4639,7 +4639,7 @@ test("Erfahrungsbalken: page on the sheet, areas bar, text and modes, outline fr
     assert(f.area == "text" and P.area == "text", "chip opens the text")
     local seen = {}
     for _, sec in ipairs(f.sections) do
-        if sec.area == "text" and sec.head then seen[sec.head.text] = sec.visible end
+        if sec.area == "text" and sec.head then seen[sec.head.searchText] = sec.visible end
         if sec.area ~= "text" then assert(not sec.visible, "other areas hidden") end
     end
     assert(seen["Display"] ~= nil and seen["Font"] and seen["Colours and numbers"], "text area cards")
@@ -9353,8 +9353,8 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     for _, sec in ipairs(f.sections) do if sec.area == "move" and sec.card then secs[#secs + 1] = sec end end
     assert(#secs == 4, "four cards on Verschieben")
     local a, b = secs[1], secs[2]
-    assert(a.open and a.card.h > a.headH and a.card.line.shown, "first card open, taller than its head")
-    assert(not b.open and b.card.h == b.headH and not b.card.line.shown, "closed card is its head")
+    assert(a.open and a.card.h > a.headH and a.head.rule.shown ~= false and not a.card.plate.ring, "first card open, taller than its head")
+    assert(not b.open and b.card.h == b.headH, "closed card is its head")
     assert(b.card.points[1][5] == a.card.points[1][5] - a.card.h - 12, "cards 12 apart")
     local h0 = f.h
     b.btn.scripts.OnClick()
@@ -13391,7 +13391,7 @@ end)
 local function shownHeads(f)
     local out = {}
     for _, sec in ipairs(f.sections) do
-        if sec.head and sec.visible then out[sec.head.text] = sec end
+        if sec.head and sec.visible then out[sec.head.searchText] = sec end
     end
     return out
 end
@@ -25456,7 +25456,7 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
     St:Open("comfort")
     local cf = St.Page("comfort")
     local heads = {}
-    for _, sec in ipairs(cf.sections) do if sec.head then heads[sec.head.text] = true end end
+    for _, sec in ipairs(cf.sections) do if sec.head then heads[sec.head.searchText] = true end end
     for _, t in ipairs({ "Händler", "Lehrer", "Beute", "Gespräch" }) do assert(heads[ns.L(t)], "Komfort holds " .. t) end
     assert(not cf.switch and #cf.tiles == 0 and St.GateReason(St.PageEntry("comfort")) == nil, "no gate, no head")
     -- Every page key that is no command of its own opens its page, an area only if the page has it.
@@ -25543,7 +25543,7 @@ test("Paket C: move mode card on Werkzeuge shares the move bar's state; renamed 
     -- Cards named for what they hold.
     St:Open("minimap", "zoom")
     local mm = {}
-    for _, sec in ipairs(St.Page("minimap").sections) do if sec.head then mm[sec.head.text] = sec end end
+    for _, sec in ipairs(St.Page("minimap").sections) do if sec.head then mm[sec.head.searchText] = sec end end
     assert(mm[ns.L("Zoom und Koordinaten")] and mm[ns.L("Drehung")] and mm[ns.L("Pings")], "zoom, rotation, pings")
     assert(mm[ns.L("Form und Symbolgröße")] and not mm[ns.L("Form")], "shape card names the symbol size")
     St:Open("cooldowns", "swing")
@@ -27282,6 +27282,34 @@ test("unit frames: the cost of the running cast lights up the end of the player'
     o.manaCost = true
     OF:Apply()
     UnitCastingInfo, C_Spell, S.powerType = keepInfo, keepSpell, keepType
+end)
+
+test("settings look: heads in capitals with a stroke, switches, banded rows, a gold field in the sidebar", function()
+    local UI, Theme = ns.UI, ns.Theme
+    assert(Theme.Upper("Größe für Öl") == "GRÖSSE FÜR ÖL", "capitals know the German letters")
+    local h = UI.FieldHead(CreateFrame("Frame"), "Zzz größer")
+    assert(h.text == "ZZZ GRÖSSER" and h.searchText == "Zzz größer", "head in capitals, the search keeps the plain name")
+    assert(h.rule and h.rule.w == 28 and h.rule.vcolor[1] == Theme.color.amber[1], "a short glowing stroke")
+    h:Hide()
+    assert(not h.rule.shown, "the stroke hides with its head")
+    h:SetShown(true)
+    assert(h.rule.shown, "and comes back")
+    local on = false
+    local c = UI.Check(CreateFrame("Frame"), 200, "Zzz", function() return on end, function(v) on = v end)
+    c:Refresh()
+    assert(c.box.w == 26 and not c.checked, "a switch, off")
+    c.scripts.OnClick()
+    c:Refresh()
+    assert(c.checked and c.knob.points[1][1] == "RIGHT", "on: the knob sits right")
+    ns.Settings:Open("look")
+    local f = ns.Settings.Page("look")
+    assert(#f.stripes > 0, "every second row lies on a band")
+    for _, sec in ipairs(f.sections) do
+        if sec.card then assert(not sec.card.plate.ring, "cards have no edge") end
+    end
+    for key, nav in pairs(ns.Settings.navs) do
+        assert((nav.mark.shown and true or false) == (key == "look"), "only the open page carries the gold stroke: " .. key)
+    end
 end)
 
 print(("OK %d tests"):format(passed))

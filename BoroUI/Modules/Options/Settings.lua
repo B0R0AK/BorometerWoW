@@ -73,6 +73,18 @@ local function sheet(width, opts)
         items[#items + 1] = { obj = obj, x = x, y = yy, sec = cur }
         return obj
     end
+    -- Every second row of a card lies on a faint band, so the eye stays in its line.
+    local stripes = {}
+    local function stripe(yy, height)
+        if not cur or cur.bare then return end
+        cur.rows = (cur.rows or 0) + 1
+        if cur.rows % 2 == 0 then return end
+        local band = f:CreateTexture(nil, "BORDER")
+        band:SetTexture(Theme.bar)
+        band:SetVertexColor(1, 1, 1, 0.035)
+        band:SetSize(inner + 16, height)
+        stripes[#stripes + 1] = { obj = band, x = -8, y = yy, sec = cur }
+    end
     local function isOpen(sec)
         if sec.bare then return true end
         local o = ns.Config:Get("settingsopen").open
@@ -130,7 +142,7 @@ local function sheet(width, opts)
         local headH = note and 46 or 30
         local card = ns.UI.SectionCard(f, headH)
         local h = ns.UI.FieldHead(card.inner, text, note)
-        h:SetPoint("TOPLEFT", card, "TOPLEFT", CARD_PX + 14, -8)
+        h:SetPoint("TOPLEFT", card, "TOPLEFT", CARD_PX + 14, -6)
         local first = not areaFirst[curArea or false]
         areaFirst[curArea or false] = true
         local sec = { card = card, head = h, y0 = cardTop, headH = headH, index = #sections + 1,
@@ -150,11 +162,11 @@ local function sheet(width, opts)
         end)
         btn:SetScript("OnEnter", function()
             arrow:SetTextColor(C.inkHi[1], C.inkHi[2], C.inkHi[3])
-            Theme:SetRole(h, "labelBold", C.inkHi, Theme.fs.md)
+            Theme:SetRole(h, "section", C.inkHi)
         end)
         btn:SetScript("OnLeave", function()
             arrow:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
-            Theme:SetRole(h, "labelBold", C.text, Theme.fs.md)
+            Theme:SetRole(h, "section", C.text)
         end)
         sec.btn = btn
         y = cardTop - headH - CARD_TOP
@@ -183,6 +195,7 @@ local function sheet(width, opts)
         if control.FitTo then control:FitTo(inner - LABEL_W) end
         -- The label on the middle of a taller control (a choice's well).
         local ch = tonumber(control:GetHeight()) or 24
+        stripe(y + 4, height or 32)
         track(fs, 0, y - 5 - math.max(0, math.floor((ch - 24) / 2)))
         track(control, LABEL_W, y)
         if control.Refresh then controls[#controls + 1] = control end
@@ -203,6 +216,7 @@ local function sheet(width, opts)
             track(c, half, pending)
             pending = nil
         else
+            stripe(y + 2, 26)
             track(c, 0, y)
             pending = short(label) and y or nil
             y = y - 26
@@ -305,7 +319,7 @@ local function sheet(width, opts)
                 top = top - h - CARD_GAP
             end
         end
-        for _, it in ipairs(items) do
+        local function place(it)
             local sec = it.sec
             local obj = it.obj
             if sec and not (sec.visible and sec.open) then
@@ -324,6 +338,8 @@ local function sheet(width, opts)
                 end
             end
         end
+        for _, it in ipairs(items) do place(it) end
+        for _, it in ipairs(stripes) do place(it) end
         f:SetHeight(-(top + CARD_GAP) + 10)
         if ns.Settings and ns.Settings.Relayout then ns.Settings:Relayout(f) end
     end
@@ -375,7 +391,7 @@ local function sheet(width, opts)
     function api.finish()
         close()
         f.Refresh = api.refresh
-        f.sections, f.items, f.inner, f.cardPX = sections, items, inner, CARD_PX  -- tests
+        f.sections, f.items, f.inner, f.cardPX, f.stripes = sections, items, inner, CARD_PX, stripes  -- tests
         f.Relayout = relayout
         relayout()
         api.refresh()
@@ -668,7 +684,7 @@ local function showPage(key)
     refreshNav()
     for k, nav in pairs(navs) do nav:SetActive(k == (p.under or current)) end
     if showGroup then showGroup(p.group, p[1]) end
-    title:SetText(L(p[2]))
+    title:SetText(Theme.Upper(L(p[2])))
     hint:SetText(L(p[3]))
     for _, f in pairs(built) do f:Hide() end
     local reason, addon = gateReason(p)
@@ -906,13 +922,19 @@ local function buildSearch(side)
     return box
 end
 
--- Sidebar row of a page: quiet text, the open page raised with a gold edge. icon: a group's symbol.
+-- Sidebar row of a page: quiet text, the open page on a gold field. icon: a group's symbol.
 local NAV_H, NAV_W = 24, RAIL - GAP * 2 - 12
 local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
 local function navButton(parent, label, key, icon)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(NAV_W, NAV_H)
-    b.on = Theme:Plate(b, { radius = R.control, grad = Theme.grad.surfOn, ring = C.gold, keepRing = true, lit = true })
+    -- The open page: a quiet gold field with a short stroke at its left.
+    b.on = Theme:Plate(b, { radius = R.control, fill = C.tint, ring = false })
+    b.mark = b:CreateTexture(nil, "ARTWORK")
+    b.mark:SetTexture(Theme.bar)
+    b.mark:SetSize(3, NAV_H - 10)
+    b.mark:SetPoint("LEFT", 0, 0)
+    b.mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
     b.wash = Theme:Plate(b, { radius = R.control, fill = C.tintSoft, ring = false, base = 1 })
     b.fs = Theme:Text(b, nil, C.inkSoft, "label")
     b.fs:SetPoint("LEFT", 28, 0)
@@ -926,6 +948,7 @@ local function navButton(parent, label, key, icon)
     local function paint()
         local ink = b.active and C.lite or (b.hover and C.inkHi or (b.muted and C.dimmer or C.inkSoft))
         b.on:SetShown(b.active and true or false)
+        b.mark:SetShown(b.active and true or false)
         b.wash:SetShown(b.hover and not b.active or false)
         Theme:SetRole(b.fs, b.active and "labelBold" or "label", ink)
         if b.icon then b.icon:SetVertexColor(ink[1], ink[2], ink[3], 1) end
@@ -980,7 +1003,7 @@ local function railButton(parent, group, onClick)
     icon:SetPoint("LEFT", 8, 0)
     local fs = Theme:Text(b, Theme.fs.micro, C.dimmer, "labelBold")
     fs:SetPoint("LEFT", 28, 0)
-    fs:SetText(L(group.name):upper())
+    fs:SetText(Theme.Upper(L(group.name)))
     local sign = Theme:Text(b, nil, C.dimmer, "labelBold")
     sign:SetPoint("RIGHT", -8, 0)
     local function paint(hover)
@@ -996,15 +1019,6 @@ local function railButton(parent, group, onClick)
     b:SetFolded(false)
     paint(false)
     return b
-end
-
-local function pixelLine(owner, horizontal)
-    local t = owner:CreateTexture(nil, "ARTWORK")
-    t:SetTexture(Theme.bar)
-    local c = C.hairStrong
-    t:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
-    Theme:PixelLine(t, horizontal)
-    return t
 end
 
 local function build()
@@ -1047,17 +1061,13 @@ local function build()
     surface:SetPoint("TOPLEFT", frame, "TOPLEFT", RAIL, -TITLE)
     surface:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -GAP, STATUS)
     surface:SetFrameLevel(frame:GetFrameLevel() + 1)
-    Theme:Plate(surface, { radius = R.surface, grad = Theme.grad.lift1, ring = C.hair, keepRing = true, lit = true })
+    Theme:Plate(surface, { radius = R.surface, grad = Theme.grad.lift1, ring = false })
     Settings.surface = surface
 
     -- `over` carries everything drawn above the surface; it takes no mouse.
     local over = CreateFrame("Frame", nil, frame)
     over:SetAllPoints(frame)
     over:SetFrameLevel(frame:GetFrameLevel() + 3)
-    local headLine = pixelLine(over, true)
-    headLine:SetVertexColor(C.hair[1], C.hair[2], C.hair[3], C.hair[4] or 1)
-    headLine:SetPoint("TOPLEFT", surface, "TOPLEFT", 1, -HEAD)
-    headLine:SetPoint("TOPRIGHT", surface, "TOPRIGHT", -1, -HEAD)
 
     -- Title bar: word mark, search, reload, Edit Mode, close.
     local side = CreateFrame("Frame", nil, frame)
@@ -1086,7 +1096,8 @@ local function build()
 
     -- Surface head: page title and hint.
     title = Theme:Display(over, "section", C.text)
-    title:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -13)
+    Theme:SetRole(title, "section", C.text, Theme.fs.xl)
+    title:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -11)
     hint = Theme:Text(over, nil, C.dim, "hint")
     hint:SetPoint("TOPLEFT", surface, "TOPLEFT", PAD, -41)
     hint:SetPoint("RIGHT", surface, "RIGHT", -PAD, 0)
@@ -1098,7 +1109,7 @@ local function build()
     bar:SetPoint("TOPLEFT", frame, "TOPLEFT", GAP, -TITLE)
     bar:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", RAIL - GAP, STATUS)
     bar:SetFrameLevel(frame:GetFrameLevel() + 3)
-    Theme:Plate(bar, { radius = R.surface, fill = C.comb, ring = C.hair, keepRing = true })
+    Theme:Plate(bar, { radius = R.surface, fill = C.comb, ring = false })
     local rails, folded = {}, {}
     local function layoutBar()
         local y, lastSingle = -8, false
