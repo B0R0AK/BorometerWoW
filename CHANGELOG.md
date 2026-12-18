@@ -1316,3 +1316,9 @@ Noch nicht im Spiel geprüft.
 - Der lange Titel schrumpfte nicht: BoroUI hat die schon gekürzte Breite gemessen. Jetzt zählt die volle Textbreite, und der Titel wird bei jedem Öffnen neu gesetzt.
 
 Noch nicht im Spiel geprüft.
+
+## Taschen (Baganator): kleinere Titelschrift bleibt nach dem Neuzeichnen
+
+- Der lange Titel wurde kleiner gesetzt, aber jedes Neuzeichnen des Fensters stellte die volle Größe wieder her. Die kleinere Größe bleibt jetzt erhalten.
+
+Noch nicht im Spiel geprüft.

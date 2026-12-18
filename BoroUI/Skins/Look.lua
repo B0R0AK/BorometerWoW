@@ -42,6 +42,8 @@ local function ringColor(mode)
     return C.hairStrong
 end
 
+-- A title that must fit a narrow place: its largest size, kept through every repaint.
+Skin.titleCap = setmetatable({}, { __mode = "k" })
 function Skin.TitleFont(title, entry)
     if not Skin.IsWidget(title) then return end
     -- A window whose title carries running text keeps the text face.
@@ -50,6 +52,7 @@ function Skin.TitleFont(title, entry)
         return
     end
     local size = entry and Skin.LookValue(entry.name, "titleSize") or 17
+    size = math.min(size, Skin.titleCap[title] or size)
     Skin.Font(title, "section", C.text)
     if type(title.SetFont) == "function" then title:SetFont(Theme.display, size, Theme:Flags("")) end
 end

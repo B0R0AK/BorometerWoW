@@ -59,7 +59,7 @@ BG.Paint = paintTabs
 -- The title moves out from under the symbol buttons: left, beside the last of the view buttons,
 -- and ends before the buttons on the right. Without those buttons it stays where Baganator puts it.
 local TITLE_MIN = 11
-local function placeTitle(frame, title)
+local function placeTitle(frame, title, name)
     local views, right = frame.TopButtons, frame.CustomiseButton
     local last = type(views) == "table" and views[#views]
     if not (usable(last) and usable(right) and type(title.ClearAllPoints) == "function") then return end
@@ -73,15 +73,16 @@ local function placeTitle(frame, title)
     place()
     -- A long title (a character's full name) takes a smaller size until it fits between the buttons.
     -- Checked each time the window opens, through a frame of our own: no hook on Baganator's.
-    local file, full, flags = title:GetFont()
+    local file, _, flags = title:GetFont()
     -- The full width of the text; GetStringWidth can answer the width it was cut to.
     local measure = title.GetUnboundedStringWidth or title.GetStringWidth
-    if type(full) ~= "number" or type(measure) ~= "function" then return end
+    if type(file) ~= "string" or type(measure) ~= "function" then return end
     local function fit()
         place()
         local from, to = last:GetRight(), right:GetLeft()
         if not (ns.IsPlain(from) and ns.IsPlain(to)) then return end
-        local room, size = to - 70 - from - 12 - 4, full
+        -- Start from the size of the window's look; the result holds through later repaints.
+        local room, size = to - 70 - from - 12 - 4, Skin.LookValue(name, "titleSize") or 17
         title:SetFont(file, size, flags)
         while size > TITLE_MIN do
             local wide = measure(title)
@@ -89,6 +90,7 @@ local function placeTitle(frame, title)
             size = size - 1
             title:SetFont(file, size, flags)
         end
+        Skin.titleCap[title] = size
     end
     local watch = CreateFrame("Frame", nil, frame)
     watch:SetScript("OnShow", function() C_Timer.After(0, fit) end)
@@ -107,7 +109,7 @@ local function window(frame, tags)
     for tag in pairs(tags) do name = name or WINDOW_NAME[tag] end
     CS.Window(frame, name)
     if first then
-        if isWidget(title) then placeTitle(frame, title) end
+        if isWidget(title) then placeTitle(frame, title, name) end
     end
     if not watchers[frame] then
         local w = PS.Watcher("Baganator", paintTabs)

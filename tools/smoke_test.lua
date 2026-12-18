@@ -22352,6 +22352,8 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         S.stringWidth = nil
         local t2 = bzW(fx.bags.TitleContainer.TitleText)
         assert(t2.font[2] == 14, "a long title shrinks until it fits between the buttons, got " .. tostring(t2.font[2]))
+        ns.Skin.TitleFont(fx.bags.TitleContainer.TitleText, nil)
+        assert(t2.font[2] == 14, "and a later repaint of the window keeps the smaller size")
         assert(t2.points[1][1] == "LEFT" and t2.points[1][2] == fx.views[3] and t2.points[1][3] == "RIGHT", "title beside the last view button")
         assert(t2.points[2][1] == "RIGHT" and t2.points[2][2] == fx.customise and t2.points[2][4] < 0, "and it ends before the buttons on the right")
         assert(bzW(fx.close:GetNormalTexture()).alpha == 0, "close without the red art")
