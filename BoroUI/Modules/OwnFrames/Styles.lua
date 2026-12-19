@@ -106,13 +106,17 @@ end
 
 -- Body ends (tools/gen-media.py): health and power bar as one block with rounded corners.
 Art.BODY = { MEDIA .. "uf-body-left.tga", MEDIA .. "uf-body-right.tga" }
+-- The pictures for the body's far end by the setting: soft corners, or a full half circle.
+function Art.Body()
+    return ns.Config:Get("ownframes").barEnds == "full" and Art.CAP or Art.BODY
+end
 
 -- Masks for the whole body, `h` high from the health bar's top, and its edge: one dark block
 -- behind both bars, a little larger, so the edge has no seams. The end at the ring (`near`)
 -- stays flat and has no edge.
 local function fitBody(f, b, e, near, w, h)
     for i = 1, 2 do
-        e.masks[i]:SetTexture(Art.CapFile(b, Art.BODY[i], h), "CLAMP", "CLAMP")
+        e.masks[i]:SetTexture(Art.CapFile(b, Art.Body()[i], h), "CLAMP", "CLAMP")
         e.masks[i]:SetSize(h, h)
         e.masks[i]:ClearAllPoints()
         e.masks[i]:SetPoint("TOP" .. SIDE[i], b, "TOP" .. SIDE[i], 0, 0)
@@ -128,7 +132,7 @@ local function fitBody(f, b, e, near, w, h)
     e.back:ClearAllPoints()
     e.back:SetPoint("TOP" .. SIDE[far], b, "TOP" .. SIDE[far], out, 1)
     e.back:SetSize(w + 1, h + 2)
-    e.backMask:SetTexture(Art.CapFile(b, Art.BODY[far], h + 2), "CLAMP", "CLAMP")
+    e.backMask:SetTexture(Art.CapFile(b, Art.Body()[far], h + 2), "CLAMP", "CLAMP")
     e.backMask:SetSize(h + 2, h + 2)
     e.backMask:ClearAllPoints()
     e.backMask:SetPoint("TOP" .. SIDE[far], e.back, "TOP" .. SIDE[far], 0, 0)

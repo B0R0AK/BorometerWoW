@@ -62,7 +62,7 @@ local function veilCaps(c, h, left, right, body)
     h = body or h
     for i, want in ipairs({ left and true or false, right and true or false }) do
         local m = c.caps[i]
-        m:SetTexture(Art.CapFile(c, (body and Art.BODY or Art.CAP)[i], h), "CLAMP", "CLAMP")
+        m:SetTexture(Art.CapFile(c, (body and Art.Body() or Art.CAP)[i], h), "CLAMP", "CLAMP")
         m:SetSize(h, h)
         m:ClearAllPoints()
         m:SetPoint(top .. side[i], c, top .. side[i], 0, 0)

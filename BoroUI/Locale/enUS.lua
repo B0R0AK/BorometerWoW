@@ -3371,3 +3371,5 @@ T["Fläche unter dem Feed"] = "Surface under the feed"
 T["%s EP/Std"] = "%s XP/h"
 
 T["Auch Blizzards Chatfenster"] = "Blizzard's chat windows too"
+T["Balkenende"] = "Bar end"
+T["Ganz rund"] = "Fully round"

@@ -218,6 +218,8 @@ function B.General(s, f)
         os_("laneTexture"), apply))
     -- Outlines of the designs with a round portrait: light, dark, or a picked colour.
     s.sub("Ränder (Design „Rund“)")
+    s.row("Balkenende", UI.Choice(f, { { "soft", "Leicht rund" }, { "full", "Ganz rund" } },
+        function() return ns.Config:Get("ownframes").barEnds or "soft" end, os_("barEnds"), apply))
     for _, e in ipairs({ { "barEdge", "Rand der Balken" }, { "ringEdge", "Porträtring" } }) do
         local field = e[1]
         s.row(e[2], UI.Choice(f, { { "light", "Hell" }, { "dark", "Dunkel" } },

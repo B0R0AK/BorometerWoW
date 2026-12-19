@@ -27955,6 +27955,21 @@ test("own frames, round: a narrow frame keeps its portrait when the player set a
     c.style = was
 end)
 
+test("own frames, round: the bar's far end is soft by default and a full half circle on request", function()
+    local OF = ns.OwnFramesModule
+    local c = ns.Config:Get("ownframes")
+    local style, ends = c.style, c.barEnds
+    c.style = "round"
+    OF:Apply()
+    local body = BorometerUnit_player.roundParts.body
+    assert(body.masks[2].texture:find("uf%-body%-right") and body.backMask.texture:find("uf%-body%-right"), "soft corners by default")
+    c.barEnds = "full"
+    OF:Apply()
+    assert(body.masks[2].texture:find("uf%-cap%-right") and body.backMask.texture:find("uf%-cap%-right"), "a half circle, the edge behind it too")
+    c.style, c.barEnds = style, ends
+    OF:Apply()
+end)
+
 test("info bar: off by default; the chosen fields side by side with lines between, a click reads again, secrets stay out", function()
     local IB = ns.InfoBar
     local o = ns.Config:Get("infobar")

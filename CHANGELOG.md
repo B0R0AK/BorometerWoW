@@ -1409,3 +1409,9 @@ Noch nicht im Spiel geprüft.
 - Quest-Tracker: setzt ein anderes Addon den Pfeil des Spiels immer wieder auf dieselbe Quest, baut der Tracker sein Layout nicht mehr jedes Mal neu (in einer Messung kamen rund 10 000 solcher Meldungen in zwei Stunden).
 
 Noch nicht im Spiel geprüft.
+
+## Einheitenfenster „Rund“: Balkenende ganz rund
+
+- Neue Auswahl „Balkenende“ (Einheitenfenster → Farben → Ränder, Design „Rund“): „Leicht rund“ wie bisher (Vorgabe) oder „Ganz rund“, ein voller Halbkreis am freien Ende der Balken. Gilt auch für die Zauberleiste, die an den Balken hängt.
+
+Noch nicht im Spiel geprüft.
