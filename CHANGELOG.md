@@ -1355,3 +1355,10 @@ Noch nicht im Spiel geprüft.
 
 Noch nicht im Spiel geprüft.
 - Charakterfenster (Forever): Trefferchance, Tempo und Waffenkunde stehen auch bei 0 in der Werteliste (Blizzard blendet sie sonst aus). Schalter „Trefferchance, Tempo und Waffenkunde auch bei 0 zeigen“ auf der Seite Charakterfenster, an. Im Kampf bleibt Blizzards eigene Liste, die Zeilen kommen danach zurück. Noch nicht im Spiel geprüft.
+
+## Testlook „Schiefer“
+
+- Neues Farbthema „Schiefer“ (Aussehen → Flächen und Rahmen): neutrales Grau, flache Flächen ohne Verlauf, kühle Textfarben. Klassen- und Qualitätsfarben heben sich davon stärker ab als vom Bronze.
+- Knopf „Testprofil anlegen und laden“ auf derselben Seite: kopiert das aktuelle Profil nach „Schiefer“, stellt darin das Farbthema, eckige Ecken und ein HUD fast ohne Platten ein (Chat und Quest-Tracker ohne Fläche, Minimap „Eckig: Rahmenlos“, Aktionsknöpfe mit feiner Linie und engerem Abstand, schmaler Erfahrungsbalken, Meter-Zahlen in der Textschrift) und lädt neu. Das bisherige Profil bleibt unverändert.
+
+Noch nicht im Spiel geprüft.

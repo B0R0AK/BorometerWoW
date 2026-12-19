@@ -23,6 +23,24 @@ function P.Pending()
     return false
 end
 
+-- The test look "Schiefer": what it changes on top of a copy of the current profile.
+P.TEST_NAME = "Schiefer"
+function P.TestData()
+    local bars = {}
+    for i = 1, 8 do bars[i] = { spacing = 2 } end
+    return {
+        look = { surface = "slate", corners = "square", grain = false, rings = true },
+        chatskin = { surface = "none" },
+        questtracker = { background = "none" },
+        tracker = { glass = false },
+        minimap = ns.MinimapLook and ns.MinimapLook.PresetData("bare") or nil,
+        meter = { numberFont = "body", sheen = false },
+        actionbars = { frame = "hair", bars = bars },
+        xpbar = { height = 8, textPos = "above" },
+        ownframes = { style = "flat", barTexture = "flat" },
+    }
+end
+
 function P.Build()
     local UI, Head, Look, K = ns.UI, ns.PageHead, ns.Look, ns.DesignKit
     local Theme = ns.Theme
@@ -123,5 +141,12 @@ function P.Build()
     s.check("Rahmenlinien um Flächen", cfgGet("rings"), cfgSet("rings"), onChange)
     s.check("Metallkörnung auf Fenstern und Karten", cfgGet("grain"), cfgSet("grain"), onChange)
     s.note("Eine feine, gebürstete Körnung über den großen Flächen. Die Vorschau zeigt sie nicht.")
+
+    s.section("Testlook „Schiefer“", "Graue, flache Flächen und ein HUD fast ohne Platten, als eigenes Profil")
+    s.action("Testprofil anlegen und laden", 240, "Kopiert dein Profil nach „Schiefer“ und lädt die Oberfläche neu", function()
+        if InCombatLockdown() then return end
+        if ns.Config:ProfileWith(P.TEST_NAME, P.TestData()) then ReloadUI() end
+    end)
+    s.note("Dein jetziges Profil bleibt, wie es ist. Zurück geht es auf der Seite Profile: dort dein altes Profil wählen.")
     return Head.Finish(s, f, "look")
 end
