@@ -360,7 +360,7 @@ local function build()
 end
 
 local EVENTS = { "QUEST_WATCH_LIST_CHANGED", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED",
-    "QUEST_TURNED_IN", "PLAYER_ENTERING_WORLD", "SUPER_TRACKING_CHANGED",
+    "QUEST_TURNED_IN", "PLAYER_ENTERING_WORLD",
     -- Zone events for "only this zone".
     "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS" }
 
@@ -382,6 +382,10 @@ function M:OnEnable()
     M.Migrate()
     build()
     for _, e in ipairs(EVENTS) do ns.Events:Register(e, self, requestLayout) end
+    -- Other addons set the game's arrow again and again: only a new quest under it is drawn.
+    ns.Events:Register("SUPER_TRACKING_CHANGED", self, function()
+        if superTracked() ~= ctx.tracked then requestLayout() end
+    end)
     ns.Events:Register("PLAYER_REGEN_ENABLED", self, function()
         setCombat(false)
         layout()  -- buttons hidden for the fight come back, a frozen layout catches up

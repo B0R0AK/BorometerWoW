@@ -1406,5 +1406,6 @@ Noch nicht im Spiel geprüft.
 
 - Ruhemodus: Blizzards Chatfenster werden mitgedimmt (neuer Schalter „Auch Blizzards Chatfenster“, Vorgabe an).
 - Zehn doppelte Einträge in der englischen Übersetzung entfernt. Sichtbar ändert sich nur „Hell“: es heißt im englischen Client jetzt überall „Light“ statt „Bright“.
+- Quest-Tracker: setzt ein anderes Addon den Pfeil des Spiels immer wieder auf dieselbe Quest, baut der Tracker sein Layout nicht mehr jedes Mal neu (in einer Messung kamen rund 10 000 solcher Meldungen in zwei Stunden).
 
 Noch nicht im Spiel geprüft.

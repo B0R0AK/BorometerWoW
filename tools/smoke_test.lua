@@ -26404,6 +26404,19 @@ test("quest tracker looks: 'Fokus' shows the next quest in full and the others i
     secret = true
     list = rows()
     assert(list[3].note.text == "1/2" and list[3].sumSpur.w == list[3].sumLane.w / 2, "only the finished share")
+    -- The arrow set again on the same quest asks for no new layout; a new quest does.
+    local function first()
+        for _, r in ipairs(R.rows) do if r.shown and r.questID then return r end end
+    end
+    S.runTimers()
+    first().title:SetText("MARK")
+    S.fire("SUPER_TRACKING_CHANGED")
+    S.runTimers()
+    assert(first().title.text == "MARK", "same quest: nothing drawn again")
+    C_SuperTrack.GetSuperTrackedQuestID = function() return 902 end
+    S.fire("SUPER_TRACKING_CHANGED")
+    S.runTimers()
+    assert(first().questID == 902 and first().title.text ~= "MARK", "a new quest under the arrow: drawn again")
     secret = false
     C_SuperTrack.GetSuperTrackedQuestID = function() return 0 end
 
