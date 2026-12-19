@@ -371,6 +371,18 @@ local PRESET = {
         buttonsPos = "head", headButtons = "plain", veil = true, coords = true, zoneAlign = "side",
         fields = { coords = "off", fps = "off", latency = "off" } },
 }
+-- The settings a preset writes, as one table (for a profile made from it).
+function Look.PresetData(key)
+    local p = PRESET[key]
+    if not p then return nil end
+    local out = { square = true, clockColor = "gold", clockFont = "display", fieldPos = {} }
+    for k, v in pairs(p) do
+        if k ~= "fields" then out[k] = v end
+    end
+    for k, v in pairs(p.fields) do out.fieldPos[k] = v end
+    return out
+end
+
 function Look.ApplyPreset(key)
     local p = PRESET[key]
     if not p then return end

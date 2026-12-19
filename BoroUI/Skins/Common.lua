@@ -288,11 +288,13 @@ local TAB_ART = { "Left", "Right", "Middle", "LeftActive", "RightActive", "Middl
 
 local tabPlates = setmetatable({}, { __mode = "k" })
 
--- Toggle: inactive tabs are bare smoke text, the active one is the glowing plate.
+-- Inactive tabs are bare smoke text; the open one is a quiet field with a gold stroke under the text.
+local tabMarks = setmetatable({}, { __mode = "k" })
 local function paintTab(tab, selected)
     local plate = tabPlates[tab]
     if not plate then return end
     plate:SetShown(selected and true or false)
+    tabMarks[tab]:SetShown(selected and true or false)
     local fs = isWidget(tab.Text) and tab.Text or tab:GetFontString()
     if isWidget(fs) then
         Theme:SetRole(fs, selected and "labelBold" or "label", selected and C.lite or C.dim)
@@ -310,7 +312,14 @@ end
 function Skin.Tab(tab)
     if not Skin.Once(tab) then return end
     for _, key in ipairs(TAB_ART) do Skin.Hide(tab[key]) end
-    tabPlates[tab] = Theme:Plate(tab, { radius = R.nest, grad = Theme.grad.surfOn, ring = C.ctlEdge, inset = 2 })
+    tabPlates[tab] = Theme:Plate(tab, { radius = R.nest, fill = C.pitch, alpha = 0.42, ring = false, inset = 2 })
+    local mark = tab:CreateTexture(nil, "ARTWORK")
+    mark:SetTexture(Theme.bar)
+    mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+    mark:SetHeight(2)
+    mark:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 10, 5)
+    mark:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -10, 5)
+    tabMarks[tab] = mark
     if type(tab.SetTabSelected) == "function" then
         hooksecurefunc(tab, "SetTabSelected", paintTab)
         paintTab(tab, tab.isSelected)
@@ -320,6 +329,8 @@ function Skin.Tab(tab)
 end
 
 local panelHooks = false
+function Skin.TabMark(tab) return tabMarks[tab] end  -- tests
+
 function Skin.HookPanelTabs()
     if panelHooks then return end
     panelHooks = true

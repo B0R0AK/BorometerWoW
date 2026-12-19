@@ -1366,3 +1366,10 @@ Noch nicht im Spiel geprüft.
 Der Testlook „Schiefer“ ist wieder entfernt (Farbthema und Knopf): der graue Stil gefiel dem Eigentümer nicht. Ein gespeichertes Profil „Schiefer“ zeigt wieder Bronze.
 
 Die Nullzeilen im Charakterfenster (Trefferchance, Tempo, Waffenkunde bei 0) sind wieder entfernt: BoroUI gab der Werteliste dafür eine eigene Liste, und Blizzards Code, der sie beim Öffnen liest, lief danach als von BoroUI verunreinigt weiter. Im Kampf scheiterte er dann am geheimen Lebenswert des Spielerfensters (Fehler aus dem Spiel, 19.12.2026).
+
+## Bronze vereinheitlicht
+
+- Reiter der allgemeinen Fenster (Freunde, Berufe, Kalender und alle Fenster ohne eigenen Skin) sehen jetzt aus wie in Händler, Post, Bank und Auktionshaus: der offene Reiter ist ein ruhiges Feld mit Goldstrich unter dem Text statt einer leuchtenden Platte mit Rand.
+- Neuer Knopf „Testprofil anlegen und laden“ unter Aussehen → „HUD ohne Platten“: kopiert das aktuelle Profil nach „Ruhig“ und stellt darin ein HUD fast ohne Platten ein (Chat und Quest-Tracker ohne Fläche, Minimap „Eckig: Rahmenlos“, Aktionsknöpfe mit feiner Linie und Abstand 2, schmaler Erfahrungsbalken, Meter-Zahlen in der Textschrift). Farben bleiben Bronze. Das bisherige Profil bleibt unverändert.
+
+Noch nicht im Spiel geprüft.

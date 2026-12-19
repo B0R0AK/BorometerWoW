@@ -933,6 +933,8 @@ test("windows: templated window, tabs, controls by template keys", function()
     assert(f.NineSlice.alpha == 0 and f.Bg.alpha == 0 and f.Inset.NineSlice.alpha == 0)
     assert(f.TitleContainer.TitleText.font[1] == ns.Theme.display)
     assert(tab1.Text.font[1] == ns.Theme.bodyBold, "selected tab is semibold")
+    local mark = ns.Skin.TabMark(tab1)
+    assert(mark and mark.shown ~= false and mark.h == 2, "the open tab carries the gold stroke, as in the newer windows")
     assert(tab1.Left.alpha == 0, "left"); assert(tab1.LeftActive.alpha == 0, "la"); assert(tab1.Text.font, "font")
     assert(button.Left.alpha == 0 and edit.Middle.alpha == 0, "nested controls not found")
     assert(bar.Track.Begin.alpha == 0, "scroll bar not found")
@@ -2984,6 +2986,24 @@ test("look: text outline for all roles and Theme:Flags, slug falls back without 
     o.outline = "role"
     Theme.outline, Theme.outlineShadow = nil, nil
     for k, r in pairs(Theme.roles) do r[4] = saved[k] end
+end)
+
+test("look: the test profile Ruhig, a HUD without plates; the current profile stays as it is", function()
+    local Cfg = ns.Config
+    local data = ns.LookPage.TestData()
+    assert(data.look == nil and data.chatskin.surface == "none", "no colour theme, only the HUD")
+    assert(data.minimap and data.minimap.surface == "none" and data.minimap.fieldPos.fps == "off", "the minimap preset without a frame")
+    local cur = Cfg:ProfileName()
+    local before = Cfg:Get("chatskin").surface
+    assert(BorometerDB.profiles.Ruhig == nil)
+    assert(Cfg:ProfileWith(ns.LookPage.TEST_NAME, data), "made")
+    local made = BorometerDB.profiles.Ruhig
+    assert(made.chatskin.surface == "none" and made.actionbars.bars[3].spacing == 2 and made.actionbars.bars[3].size, "values on top of the copy")
+    assert(made.ownframes.frames and made.meter.numberFont == "body", "the rest of the copy stays")
+    assert(Cfg:Get("chatskin").surface == before and BorometerDB.profiles[cur].chatskin.surface == before, "the old profile is untouched")
+    assert(BorometerDB.profileKeys[ns.charKey] == "Ruhig", "this character uses it after the reload")
+    BorometerDB.profileKeys[ns.charKey] = cur
+    BorometerDB.profiles.Ruhig = nil
 end)
 
 test("look: the damage numbers take the font for numbers only with the switch", function()
