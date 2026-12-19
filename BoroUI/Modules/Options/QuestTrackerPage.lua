@@ -53,6 +53,10 @@ function P.Build()
     s.section("Größe", "Der Tracker wächst mit den Quests bis zur höchsten Höhe")
     s.row("Breite", UI.Stepper(f, g("width"), st("width"), 180, 420, 10, px, apply))
     s.row("Höchste Höhe", UI.Stepper(f, g("maxHeight"), st("maxHeight"), 200, 1000, 20, px, apply))
+    s.section("Aufbau", "Wie die Quests dastehen")
+    s.row("Aufbau", UI.Choice(f, { { "list", "Liste" }, { "focus", "Fokus" }, { "thread", "Faden" } }, g("style"), st("style"), apply))
+    s.note("Fokus: die nächste Quest steht ganz da, alle anderen je in einer Zeile mit ihrem Stand; ein Klick auf eine "
+        .. "Zeile macht sie zur nächsten. Faden: ohne Fläche, ein Punkt je Quest in ihrer Schwierigkeitsfarbe.")
     s.section("Zeilen", "Luft zwischen den Quests und was mit langen Texten geschieht")
     s.row("Dichte", UI.Choice(f, { { "airy", "Luftig" }, { "compact", "Kompakt" } }, g("density"), st("density"), apply))
     s.row("Lange Zeilen", UI.Choice(f, { { "wrap", "Umbrechen" }, { "trim", "Kürzen" } },

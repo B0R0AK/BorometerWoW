@@ -42,8 +42,14 @@ function R.Head(i, parent, sec, o, width, folded)
     end
     local d = R.Density(o)
     h.key = sec.key
-    R.Font(h.text, Theme.bodyBold, Theme.fs.micro, o.titleFont, o.titleEdge)
-    R.Font(h.note, Theme.bodyBold, Theme.fs.micro, o.titleFont, o.titleEdge)
+    -- Without a plate (look "Faden") the head is brighter and outlined.
+    local thread = o.style == "thread"
+    local edge = thread and o.titleEdge == "all" and "outlineshadow" or o.titleEdge
+    local ink = thread and C.text or C.dimmer
+    R.Font(h.text, Theme.bodyBold, Theme.fs.micro, o.titleFont, edge)
+    R.Font(h.note, Theme.bodyBold, Theme.fs.micro, o.titleFont, edge)
+    h.text:SetTextColor(ink[1], ink[2], ink[3])
+    h.note:SetTextColor(ink[1], ink[2], ink[3])
     h:SetSize(width, Theme.fs.micro + d.head)
     h.text:SetText(tostring(sec.head):upper())
     local note = sec.note

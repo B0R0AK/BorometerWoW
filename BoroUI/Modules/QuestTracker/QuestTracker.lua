@@ -29,6 +29,7 @@ ns.Config:Register("questtracker", {
     combat = "show",         -- show | fade | hide
     combatAlpha = 0.35,
     folded = {},             -- [questID] = true: only the title
+    style = "list",          -- list | focus (the next quest in full, the others one line each) | thread (no plate, a dot per quest)
     density = "airy",        -- airy | compact: line heights and the gap between quests
     wrap = true,             -- long titles and objectives wrap; false: shortened, in full in the tooltip
     keepBlizzardInScenario = true,  -- scenario, delve, Mythic+: Blizzard's tracker shows, BoroUI's steps aside
@@ -115,6 +116,36 @@ local function paint(r, q, o, hasItem)
     return h
 end
 
+-- Look "Fokus": picks the next quest (the one the game's arrow points to, else the first that is
+-- not ready to hand in) and puts it first, in a section of its own.
+local focusSec = { quests = {} }
+function M.Focus(o, sections)
+    ctx.focus = nil
+    if o.style ~= "focus" then return end
+    local si, qi
+    for s, sec in ipairs(sections) do
+        for i, q in ipairs(sec.quests) do
+            if not q.extra and q.kind == "quest" then
+                if q.id == ctx.tracked then si, qi = s, i end
+                -- A secret answer (hidden from addons in combat) counts as not ready.
+                local ready = C_QuestLog.ReadyForTurnIn and C_QuestLog.ReadyForTurnIn(q.id)
+                if not si and not (ns.IsPlain(ready) and ready) then si, qi = s, i end
+            end
+        end
+        if si and sections[si].quests[qi].id == ctx.tracked then break end
+    end
+    if not si then return end
+    local sec = sections[si]
+    local q = table.remove(sec.quests, qi)
+    if #sec.quests == 0 then table.remove(sections, si) end
+    ctx.focus = q.id
+    focusSec.quests[1] = q
+    -- After the sections that always stand on top (scenario and the like).
+    local at = 1
+    while sections[at] and sections[at].top do at = at + 1 end
+    table.insert(sections, at, focusSec)
+end
+
 -- Layout. Frozen in combat while an item button shows: rows are repainted in place, new quests wait.
 local function frozenLayout(o)
     for _, r in ipairs(Rows.rows) do
@@ -167,7 +198,8 @@ local function drawSection(si, sec)
             st.ruleSec = si
             r.sec = si
             local link, icon = itemOf(q, st.combat)
-            if link and not q.extra and o.folded[q.id] then link, icon = nil, nil end  -- a folded quest has no room for it
+            -- A folded quest and a one-line quest (look "Fokus") have no room for it.
+            if link and not q.extra and (o.folded[q.id] or (o.style == "focus" and ctx.focus ~= q.id)) then link, icon = nil, nil end
             local h = paint(r, q, o, link ~= nil)
             r:ClearAllPoints()
             r:SetPoint("TOPLEFT", content, "TOPLEFT", 2, y)
@@ -214,6 +246,7 @@ local function layout()
     local collapsed = Mode.Collapsed(o)
     local list = Data.Quests(o)
     local sections = M.Sections(list)
+    M.Focus(o, sections)
     local total = 0
     for _, sec in ipairs(sections) do total = total + #sec.quests end
     ui.count:SetText(("%d"):format(total))

@@ -26337,6 +26337,104 @@ test("quest tracker, calm look: bare level, no bullets, gold counters, a ready q
     QT:Apply()
 end)
 
+test("quest tracker looks: 'Fokus' shows the next quest in full and the others in one line, 'Faden' has dots and no plate", function()
+    local QT, R = ns.QuestTrackerModule, ns.QuestTrackerRows
+    local o = ns.Config:Get("questtracker")
+    local C = ns.Theme.color
+    assert(o.style == "list", "the list is the default")
+    local keep = { o.doneLast, o.group, o.progressBars, o.background, o.titleEdge, o.calm }
+    C_SuperTrack = C_SuperTrack or {}
+    local old = { C_QuestLog.GetNumQuestWatches, C_QuestLog.GetQuestIDForQuestWatchIndex, C_QuestLog.GetLogIndexForQuestID,
+        C_QuestLog.GetInfo, C_QuestLog.ReadyForTurnIn, C_QuestLog.GetQuestObjectives, GetQuestDifficultyColor,
+        C_SuperTrack.GetSuperTrackedQuestID, GetQuestLogSpecialItemInfo }
+    local secret = false
+    C_QuestLog.GetNumQuestWatches = function() return 3 end
+    C_QuestLog.GetQuestIDForQuestWatchIndex = function(i) return 900 + i end
+    C_QuestLog.GetLogIndexForQuestID = function(id) return id - 900 end
+    C_QuestLog.GetInfo = function(i) return { title = "Quest " .. i, level = 40 + i } end
+    C_QuestLog.ReadyForTurnIn = function(id) return id == 901 end
+    C_QuestLog.GetQuestObjectives = function(id)
+        if id == 903 then
+            return { { text = "Talk", finished = true }, { text = "Walk", finished = false }, { text = "Fight", finished = false } }
+        end
+        local have = secret and S.secret("questCount", "number") or 2
+        return { { text = "5/5 Wolves", finished = true }, { text = "2/8 Claws", finished = false, numFulfilled = have, numRequired = 8 } }
+    end
+    GetQuestLogSpecialItemInfo = function() return nil end
+    GetQuestDifficultyColor = function() return { r = 1, g = 0.5, b = 0.25 } end
+    C_SuperTrack.GetSuperTrackedQuestID = function() return 0 end
+    o.doneLast, o.group, o.progressBars, o.background, o.titleEdge, o.calm = false, "none", false, "card", "all", true
+    local function rows()
+        QT:Apply()
+        local list = {}
+        for _, r in ipairs(R.rows) do if r.shown and r.questID then list[#list + 1] = r end end
+        return list
+    end
+    local function lines(r)
+        local n, tracked = 0, false
+        for _, l in ipairs(r.objs) do
+            if l.text.shown then n = n + 1 tracked = tracked or l.spur.shown end
+        end
+        return n, tracked
+    end
+    local list = rows()
+    local plainH = list[2].h
+    assert(list[1].questID == 901 and not list[1].cap.shown and not list[1].dot.shown and not list[1].sumLane.shown, "list: as before")
+
+    -- Fokus: nothing is tracked, so the first quest that is not ready (902) is the next one.
+    o.style = "focus"
+    list = rows()
+    local f, ready, brief = list[1], list[2], list[3]
+    assert(f.questID == 902 and ready.questID == 901 and brief.questID == 903, "the next quest stands first")
+    assert(f.cap.shown and f.cap.text == ns.L("Nächste Quest") and f.edge.shown and f.selected, "caption, gold edge, wash")
+    local n, line = lines(f)
+    assert(n >= 1 and line, "its objectives in full, with a track although tracks are off")
+    assert(f.h > plainH and f.title.font[2] == o.titleSize + 2, "taller, the title two sizes up")
+    assert(not brief.cap.shown and lines(brief) == 0, "another quest: no objectives")
+    assert(brief.note.shown and brief.note.text == "1/3" and brief.note.tc[1] == C.gold[1], "its state in gold at the right")
+    assert(brief.sumLane.shown and brief.sumSpur.shown and math.abs(brief.sumSpur.w - brief.sumLane.w / 3) < 0.01, "one track for the whole quest")
+    assert(brief.h < plainH, "one line high")
+    assert(ready.done.shown and not ready.sumLane.shown and not ready.note.shown, "a ready quest keeps its check")
+    -- The quest the game's arrow points to wins.
+    C_SuperTrack.GetSuperTrackedQuestID = function() return 903 end
+    list = rows()
+    assert(list[1].questID == 903 and list[1].cap.shown and lines(list[1]) >= 2, "the tracked quest is the next one")
+    assert(list[3].questID == 902 and list[3].note.text == "2/8", "one open objective with numbers: its counter")
+    -- Hidden numbers (secret values in combat) are not counted with.
+    secret = true
+    list = rows()
+    assert(list[3].note.text == "1/2" and list[3].sumSpur.w == list[3].sumLane.w / 2, "only the finished share")
+    secret = false
+    C_SuperTrack.GetSuperTrackedQuestID = function() return 0 end
+
+    -- Faden: no plate, a dot per quest, the level at the right, one track under the objectives.
+    o.style = "thread"
+    list = rows()
+    local ui = QT.ui
+    assert(not ui.card:IsShown() and not ui.headOnly:IsShown() and o.background == "card", "no surface; the setting stays")
+    local r1, r2 = list[1], list[2]
+    assert(r1.questID == 901 and r2.questID == 902, "the order of the list")
+    assert(r2.dot.shown and r2.thread.shown and not r2.pill.shown, "dot and thread instead of the level plate")
+    assert(r2.dot.vcolor[2] == 0.5 and r1.dot.vcolor[1] == C.pos[1], "difficulty colour; green when ready")
+    assert(r2.note.shown and r2.note.text == "42", "the level at the right")
+    assert(r2.title.points[1][4] > r2.dot.points[1][4], "the title right of the dot")
+    n, line = lines(r2)
+    assert(n >= 1 and not line and r2.sumLane.shown, "no track per objective, one for the quest")
+    o.style = "list"
+    list = rows()
+    assert(not list[2].dot.shown and not list[2].thread.shown and not list[2].sumLane.shown and list[2].h == plainH, "back to the list")
+    assert(ui.card:IsShown(), "the surface is back")
+
+    o.doneLast, o.group, o.progressBars, o.background, o.titleEdge, o.calm = keep[1], keep[2], keep[3], keep[4], keep[5], keep[6]
+    C_QuestLog.GetNumQuestWatches, C_QuestLog.GetQuestIDForQuestWatchIndex, C_QuestLog.GetLogIndexForQuestID,
+        C_QuestLog.GetInfo, C_QuestLog.ReadyForTurnIn, C_QuestLog.GetQuestObjectives, GetQuestDifficultyColor,
+        C_SuperTrack.GetSuperTrackedQuestID, GetQuestLogSpecialItemInfo = old[1], old[2], old[3], old[4], old[5], old[6], old[7], old[8], old[9]
+    local page = pageCheck("questtracker", ns.QuestTrackerPage, "look", { "Layout" })
+    assert(hitOn("questtracker", ns.L("Aufbau")), "the choice is on the page")
+    BorometerSettings:Hide()
+    QT:Apply()
+end)
+
 test("quest tracker: a row text gets its font once, again only when face, size or outline change", function()
     local R = ns.QuestTrackerRows
     local fs = UIParent:CreateFontString()

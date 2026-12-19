@@ -1373,3 +1373,12 @@ Die Nullzeilen im Charakterfenster (Trefferchance, Tempo, Waffenkunde bei 0) sin
 - Neuer Knopf „Testprofil anlegen und laden“ unter Aussehen → „HUD ohne Platten“: kopiert das aktuelle Profil nach „Ruhig“ und stellt darin ein HUD fast ohne Platten ein (Chat und Quest-Tracker ohne Fläche, Minimap „Eckig: Rahmenlos“, Aktionsknöpfe mit feiner Linie und Abstand 2, schmaler Erfahrungsbalken, Meter-Zahlen in der Textschrift). Farben bleiben Bronze. Das bisherige Profil bleibt unverändert.
 
 Noch nicht im Spiel geprüft.
+
+## Quest-Tracker: Aufbau „Fokus“ und „Faden“
+
+- Neue Auswahl „Aufbau“ unter Quest-Tracker → Aussehen: Liste (wie bisher, Standard), Fokus, Faden.
+- Fokus: die nächste Quest (die, auf die der Pfeil des Spiels zeigt, sonst die erste noch nicht abgabebereite) steht oben ganz da, mit Goldkante, der Zeile „Nächste Quest“, Entfernung und einem Balken je Ziel. Alle anderen Quests brauchen je eine Zeile: Titel, rechts ihr Stand in Gold („7/10“ bei einem offenen Ziel mit Zahl, sonst erledigte von allen Zielen), darunter eine dünne Spur für die ganze Quest. Ein Klick auf eine Zeile macht sie zur nächsten.
+- Faden: ohne Fläche über der Welt. Je Quest ein Punkt in ihrer Schwierigkeitsfarbe (grün, wenn abgabebereit) auf einem Faden am linken Rand, die Stufe rechts, eine Spur für die ganze Quest unter den Zielen. Steht die Kontur auf „Wie alle“, bekommen die Texte Kontur mit Schatten.
+- Zahlen, die das Spiel im Kampf verbirgt, werden für Stand und Spur nicht verrechnet.
+
+Noch nicht im Spiel geprüft.
