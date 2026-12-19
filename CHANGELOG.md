@@ -1362,3 +1362,5 @@ Noch nicht im Spiel geprüft.
 - Knopf „Testprofil anlegen und laden“ auf derselben Seite: kopiert das aktuelle Profil nach „Schiefer“, stellt darin das Farbthema, eckige Ecken und ein HUD fast ohne Platten ein (Chat und Quest-Tracker ohne Fläche, Minimap „Eckig: Rahmenlos“, Aktionsknöpfe mit feiner Linie und engerem Abstand, schmaler Erfahrungsbalken, Meter-Zahlen in der Textschrift) und lädt neu. Das bisherige Profil bleibt unverändert.
 
 Noch nicht im Spiel geprüft.
+
+Der Testlook „Schiefer“ ist wieder entfernt (Farbthema und Knopf): der graue Stil gefiel dem Eigentümer nicht. Ein gespeichertes Profil „Schiefer“ zeigt wieder Bronze.

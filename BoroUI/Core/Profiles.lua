@@ -275,14 +275,6 @@ function Config:MergeIntoCurrent(text)
     return true
 end
 
--- A copy of the current profile with these values on top; this character then uses it (after a reload).
-function Config:ProfileWith(name, data)
-    if not validName(name) then return false end
-    db().profiles[name] = db().profiles[name] or copy(db().profiles[self:ProfileName()])
-    merge(db().profiles[name], data)
-    return self:UseProfile(name)
-end
-
 -- Imports into a new profile (or replaces the named one) and points this character at it.
 function Config:ImportProfile(text, name)
     if not validName(name) then return false, "name" end

@@ -2986,31 +2986,6 @@ test("look: text outline for all roles and Theme:Flags, slug falls back without 
     for k, r in pairs(Theme.roles) do r[4] = saved[k] end
 end)
 
-test("look: the surface Schiefer and its test profile; the current profile stays as it is", function()
-    local Theme, Look, Cfg = ns.Theme, ns.Look, ns.Config
-    local sf = Look.Surface("slate")
-    assert(sf and sf.color.text and sf.color.dimmer, "slate brings its own cool text colours")
-    for k in pairs(sf.color) do assert(Theme.color[k], "unknown colour " .. k) end
-    for k, g in pairs(sf.grad) do
-        assert(Theme.grad[k], "unknown gradient " .. k)
-        assert(g[1][1] == g[2][1] and g[1][3] == g[2][3], "flat: top and bottom alike")
-    end
-    local data = ns.LookPage.TestData()
-    assert(data.look.surface == "slate" and data.look.corners == "square" and data.chatskin.surface == "none")
-    assert(data.minimap and data.minimap.surface == "none" and data.minimap.fieldPos.fps == "off", "the minimap preset without a frame")
-    local cur = Cfg:ProfileName()
-    local before = Cfg:Get("look").surface
-    assert(BorometerDB.profiles.Schiefer == nil)
-    assert(Cfg:ProfileWith(ns.LookPage.TEST_NAME, data), "made")
-    local made = BorometerDB.profiles.Schiefer
-    assert(made.look.surface == "slate" and made.actionbars.bars[3].spacing == 2 and made.actionbars.bars[3].size, "values on top of the copy")
-    assert(made.ownframes.frames and made.meter.numberFont == "body", "the rest of the copy stays")
-    assert(Cfg:Get("look").surface == before and BorometerDB.profiles[cur].look.surface == before, "the old profile is untouched")
-    assert(BorometerDB.profileKeys[ns.charKey] == "Schiefer", "this character uses it after the reload")
-    BorometerDB.profileKeys[ns.charKey] = cur
-    BorometerDB.profiles.Schiefer = nil
-end)
-
 test("look: the damage numbers take the font for numbers only with the switch", function()
     local Theme, Look = ns.Theme, ns.Look
     local o = ns.Config:Get("look")
@@ -27139,8 +27114,8 @@ test("look: colour themes for the surfaces (bronze, velvet green, black); applie
     assert(Look.Surface("bronze") == nil and Look.Surface("nope") == nil, "bronze is Theme's own")
     local names = {}
     for _, e in ipairs(Look.SURFACES) do names[#names + 1] = e[1] end
-    assert(table.concat(names, ",") == "bronze,velvet,black,slate", "four themes")
-    for _, key in ipairs({ "velvet", "black", "slate" }) do
+    assert(table.concat(names, ",") == "bronze,velvet,black", "three themes")
+    for _, key in ipairs({ "velvet", "black" }) do
         local sf = Look.Surface(key)
         for k in pairs(sf.color) do assert(Theme.color[k], key .. ": colour " .. k .. " exists") end
         for k in pairs(sf.grad) do assert(Theme.grad[k] and k ~= "hot", key .. ": gradient " .. k .. " exists, never the hot button") end

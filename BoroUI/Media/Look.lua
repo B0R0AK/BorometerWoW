@@ -10,7 +10,7 @@ ns.Config:Register("look", {
     body = "borometer",     -- font for text: borometer (Source Sans 3) | ...
     scale = 1,              -- all Borometer font sizes (0.8 .. 1.4)
     accent = "glut",        -- glut | class | frost | jade | amethyst | crimson
-    surface = "bronze",     -- colour of the surfaces: bronze | velvet | black | slate
+    surface = "bronze",     -- colour of the surfaces: bronze | velvet | black
     alpha = 1,              -- opacity of surfaces (0.4 .. 1)
     corners = "round",      -- round | soft | square
     rings = true,           -- hairline rings around surfaces
@@ -130,14 +130,6 @@ Look.SURFACES = {
     }, {
         lift1 = { "141415", "0e0e0f" }, lift2 = { "1b1b1d", "121213" }, lift3 = { "252527", "18181a" },
         surfOn = { "2a2a2d", "1b1b1d" }, surfTip = { "161617", "08080a" }, bar = { "131314", "0b0b0c" },
-    } },
-    -- Neutral grey, flat (top and bottom alike); the text turns cool with it, so class and quality colours stand out.
-    { "slate", "Schiefer", {
-        pitch = "0b0c0e", comb = "141619", comb2 = "1a1c20", raise = "24272c", ridge = "3a3e46", ridgeSoft = "25282d",
-        thumb = "4a4f58", text = "eef0f2", inkSoft = "d5d9df", dim = "a4aab4", dimmer = "8f95a0",
-    }, {
-        lift1 = { "1b1d21", "1b1d21" }, lift2 = { "282b31", "282b31" }, lift3 = { "353940", "353940" },
-        surfOn = { "3a3e46", "3a3e46" }, surfTip = { "17191c", "17191c" }, bar = { "17191c", "17191c" },
     } },
 }
 -- The colours of a choice as { color = { key = rgb }, grad = { key = { top, bottom } } }; nil for bronze.
