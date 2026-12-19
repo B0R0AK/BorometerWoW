@@ -1413,5 +1413,6 @@ Noch nicht im Spiel geprüft.
 ## Einheitenfenster „Rund“: Balkenende ganz rund
 
 - Neue Auswahl „Balkenende“ (Einheitenfenster → Farben → Ränder, Design „Rund“): „Leicht rund“ wie bisher (Vorgabe) oder „Ganz rund“, ein voller Halbkreis am freien Ende der Balken. Gilt auch für die Zauberleiste, die an den Balken hängt.
+- Die Zauberleiste über dem Lebensbalken folgte einer Änderung an den Einheitenfenstern (Balkenende, Breite, Höhe) erst nach /reload und stand so lange über die Rundung hinaus. Sie wird jetzt mit den Einheitenfenstern neu ausgerichtet.
 
 Noch nicht im Spiel geprüft.

@@ -1404,6 +1404,9 @@ local function applyNow(scope)
     -- The dispel glow follows the frame size.
     if M.DispelGlow then M.DispelGlow.Apply(scope and function(f) return scopeOfFrame(f) == scope end or nil) end
     if M.ClassPower and (not scope or scope == "player") then M.ClassPower.Place() end
+    -- A cast bar over a health bar follows its size and its round end.
+    local CB = ns.CastBarModule
+    if CB and ns.Config:IsModuleEnabled("CastBar") then CB:Apply() end
 end
 
 -- Settings changed: layout and full update, out of combat.

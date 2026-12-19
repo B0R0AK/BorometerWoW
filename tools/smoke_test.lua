@@ -27963,9 +27963,14 @@ test("own frames, round: the bar's far end is soft by default and a full half ci
     OF:Apply()
     local body = BorometerUnit_player.roundParts.body
     assert(body.masks[2].texture:find("uf%-body%-right") and body.backMask.texture:find("uf%-body%-right"), "soft corners by default")
+    local CB = ns.CastBarModule
+    local n, apply = 0, CB.Apply
+    CB.Apply = function(...) n = n + 1 return apply(...) end
     c.barEnds = "full"
     OF:Apply()
     assert(body.masks[2].texture:find("uf%-cap%-right") and body.backMask.texture:find("uf%-cap%-right"), "a half circle, the edge behind it too")
+    assert(n >= 1, "the cast bars are laid out again: a bar over the health bar follows its end")
+    CB.Apply = apply
     c.style, c.barEnds = style, ends
     OF:Apply()
 end)
