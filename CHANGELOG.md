@@ -1401,3 +1401,10 @@ Noch nicht im Spiel geprüft.
 - Ein schmales Fenster (etwa Ziel des Ziels mit 70 px Breite und 44 px Lebensbalken) verlor im Design „Rund“ sein Porträt, auch wenn eine Porträtgröße eingestellt war. Ist eine Porträtgröße gesetzt, bleibt das Porträt jetzt, solange daneben noch ein kurzer Balken Platz hat. Steht die Größe auf „Automatisch“, gilt die alte Regel.
 
 Noch nicht im Spiel geprüft.
+
+## Ruhemodus mit Chat, doppelte Übersetzungen
+
+- Ruhemodus: Blizzards Chatfenster werden mitgedimmt (neuer Schalter „Auch Blizzards Chatfenster“, Vorgabe an).
+- Zehn doppelte Einträge in der englischen Übersetzung entfernt. Sichtbar ändert sich nur „Hell“: es heißt im englischen Client jetzt überall „Light“ statt „Bright“.
+
+Noch nicht im Spiel geprüft.

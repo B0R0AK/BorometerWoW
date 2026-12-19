@@ -11,6 +11,7 @@ ns.Config:Register("restmode", {
     delay = 3,        -- seconds without a reason to wake before the elements fade
     target = true,    -- a target keeps the elements awake
     mouse = true,     -- the mouse over an element wakes them
+    chat = true,      -- Blizzard's chat windows fade too
 })
 
 local STEPS, STEP_TIME = 5, 0.04
@@ -22,6 +23,17 @@ local fade = 0          -- counts fades; an older fade stops when a newer one st
 
 local function cfg() return ns.Config:Get("restmode") end
 
+-- Every frame that rests: BoroUI's elements and, if wanted, Blizzard's chat windows (they do
+-- not hang on BoroUI's frame for the chat, so they are named here).
+local function each(fn)
+    ns.Mover.Each(function(_, entry) fn(entry.frame) end)
+    if not cfg().chat then return end
+    for i = 1, (NUM_CHAT_WINDOWS or 10) do
+        local chat = rawget(_G, "ChatFrame" .. i)
+        if chat then fn(chat) end
+    end
+end
+
 -- Is there a reason to show everything now?
 local function busy()
     local o = cfg()
@@ -32,8 +44,8 @@ local function busy()
     if o.target and UnitExists("target") then return true end
     if o.mouse then
         local over = false
-        ns.Mover.Each(function(_, entry)
-            if not over and entry.frame:IsVisible() and entry.frame:IsMouseOver() then over = true end
+        each(function(frame)
+            if not over and frame:IsVisible() and frame:IsMouseOver() then over = true end
         end)
         if over then return true end
     end
@@ -58,8 +70,7 @@ local function rest()
     resting = true
     fade = fade + 1
     local mine, target = fade, cfg().alpha
-    ns.Mover.Each(function(_, entry)
-        local frame = entry.frame
+    each(function(frame)
         if frame:IsShown() and frame:GetAlpha() > 0.99 then dimmed[frame] = 1 end
     end)
     local function step(i)

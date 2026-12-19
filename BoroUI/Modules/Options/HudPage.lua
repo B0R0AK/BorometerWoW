@@ -91,6 +91,7 @@ function P.Build()
     s.row("Wartezeit", UI.Stepper(f, g("delay"), st("delay"), 0, 30, 1, sec, apply))
     s.check("Ein Ziel holt alles zurück", g("target"), st("target"), apply)
     s.check("Die Maus über einem Teil holt alles zurück", g("mouse"), st("mouse"), apply)
+    s.check("Auch Blizzards Chatfenster", g("chat"), st("chat"), apply)
     s.note("Der Kampf holt immer alles zurück. Teile, die schon selbst ausgeblendet oder durchscheinend sind, "
         .. "fasst der Ruhemodus nicht an.")
 

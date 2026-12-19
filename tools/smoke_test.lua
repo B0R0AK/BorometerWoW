@@ -28023,6 +28023,13 @@ test("rest mode: BoroUI's parts fade out of combat; combat, a target or the mous
     if quiet then quiet:SetAlpha(0.5) end
     local exists = UnitExists
     UnitExists = function(unit) return unit ~= "target" and exists(unit) end
+    local chat, hadChat = rawget(_G, "ChatFrame1"), rawget(_G, "ChatFrame1") ~= nil
+    if not chat then
+        chat = CreateFrame("Frame", "ChatFrame1", UIParent)
+    end
+    local chatShown = chat.shown
+    chat:Show()
+    chat:SetAlpha(1)
     -- The open settings window keeps everything awake.
     ns.Settings:Open("hud")
     o.enabled, o.delay = true, 3
@@ -28039,6 +28046,8 @@ test("rest mode: BoroUI's parts fade out of combat; combat, a target or the mous
     for _ = 1, 6 do S.runTimers() end
     assert(RM.Resting() and math.abs(frame:GetAlpha() - o.alpha) < 0.001, "faded after the delay")
     assert(not quiet or quiet:GetAlpha() == 0.5, "the see-through element kept its alpha")
+    -- Blizzard's chat window rests too, unless switched off.
+    assert(math.abs(chat:GetAlpha() - o.alpha) < 0.001, "the chat window faded")
     -- The mouse over an element wakes all.
     frame.mouseOver = true
     RM.Tick()
@@ -28068,6 +28077,17 @@ test("rest mode: BoroUI's parts fade out of combat; combat, a target or the mous
     o.enabled = false
     RM:Apply()
     assert(not RM.Resting() and frame:GetAlpha() == 1, "switched off: everything back")
+    assert(chat:GetAlpha() == 1, "the chat window is back")
+    o.enabled, o.chat = true, false
+    RM:Apply()
+    S.clock = S.clock + 10
+    RM.Tick()
+    for _ = 1, 6 do S.runTimers() end
+    assert(RM.Resting() and chat:GetAlpha() == 1, "switched off for the chat: it stays")
+    o.enabled, o.chat = false, true
+    RM:Apply()
+    chat:SetShown(chatShown)
+    if not hadChat then ChatFrame1 = nil end
     if quiet then quiet:SetAlpha(quietWas or 1) end
     UnitExists = exists
 end)
