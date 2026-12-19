@@ -51,11 +51,13 @@ local OWNERS = {
     { "^PlayerAuras_", "PlayerAuras", "playerauras" }, { "^ActionBar", "ActionBars" },
     { "^Minimap$", "Minimap" }, { "^XPBar$", "XPBar" }, { "^QuestTracker$", "QuestTracker", "questtracker" },
     { "^RaidControl$", "RaidControl" }, { "^Holder_", "Holders" },
+    -- No module of their own: only the section's switch counts.
+    { "^InfoBar$", nil, "infobar" }, { "^Feed$", nil, "feed" },
 }
 Mover.Unused = function(id)
     for _, o in ipairs(OWNERS) do
         if id:find(o[1]) then
-            if not ns.Config:IsModuleEnabled(o[2]) then return true end
+            if o[2] and not ns.Config:IsModuleEnabled(o[2]) then return true end
             local section = o[3] and ns.Config:Get(o[3])
             if type(section) == "table" and section.enabled == false then return true end
             if o[2] == "Holders" then

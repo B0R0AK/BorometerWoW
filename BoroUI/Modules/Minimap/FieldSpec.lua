@@ -95,9 +95,9 @@ F.Register({
         add(L("Beute"), loot and loot.name or L("Wie die aktive"))
     end,
     hint = "Klick: Spezialisierung oder Beute-Spezialisierung wechseln (nicht im Kampf)",
-    click = function(def)
+    click = function(def, _, owner)
         if ns.Spec.Known() then return end  -- Forever has no spec to switch to
-        local b = F.buttons[def.key]
+        local b = owner or F.buttons[def.key]
         if b then menu(def, b) end
     end,
 })

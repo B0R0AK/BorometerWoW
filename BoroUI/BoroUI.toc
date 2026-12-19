@@ -274,6 +274,10 @@ Modules\Minimap\Fields.lua
 Modules\Minimap\Difficulty.lua
 Modules\Minimap\FieldData.lua
 Modules\Minimap\FieldSpec.lua
+Modules\Hud\InfoBar.lua
+Modules\Hud\LayoutPresets.lua
+Modules\Hud\RestMode.lua
+Modules\Hud\Feed.lua
 Modules\Minimap\Zone.lua
 Modules\Minimap\Ping.lua
 Modules\Minimap\North.lua
@@ -307,6 +311,7 @@ Modules\Options\TooltipsPage.lua
 Modules\Options\CharacterSection.lua
 Modules\Options\NpcSection.lua
 Modules\Options\ComfortPage.lua
+Modules\Options\HudPage.lua
 Modules\Options\OverviewPage.lua
 Modules\Options\WindowsPage.lua
 Modules\Options\BlizzardPage.lua

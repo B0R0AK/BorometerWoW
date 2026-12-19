@@ -733,3 +733,12 @@ Wunsch: „Vehicle button skinnen und zu BoroUI hinzufügen“ (Bild: `MainMenuB
 - **Gewählt** (`Skins/VehicleLeave.lua`, `ns.VehicleLeaveSkin`, Schalter `VehicleLeave`): BoroUIs **eigener, ungeschützter** Knopf `BorometerVehicleLeave` (38 × 38, `Theme:Plate`, eigenes Zeichen aus flachen Blöcken, Gold mit Bernsteinkante als der eine glühende Knopf). Er hört dieselben Ereignisse plus `PLAYER_ENTERING_WORLD`, prüft Blizzards Bedingung, zeigt sich sofort und einmal einen Frame später (ein gebündelter Durchlauf), und ruft beim Klick dieselben zwei Funktionen. Weil er nicht geschützt ist, darf er sich im Kampf zeigen und verstecken; es gibt kein `OnUpdate` und keinen Timer, solange nichts passiert. Platz: `ns.Mover` unter `VehicleLeave` (Standard links neben Leiste 1), Gruppe „Aktionsleisten“, Rechtsklick führt zur Seite der Aktionsleisten.
 - **Was an Blizzards Knopf geschieht:** genau ein Widget-Aufruf außerhalb des Kampfes, `SetParent` in einen versteckten BoroUI-Rahmen (wie die überzähligen Aktionsknöpfe in `Modules/ActionBars`). Kein Feld, kein `SetScript`, kein `HookScript`, kein `hooksecurefunc`, keine seiner Lua-Methoden, kein `SetPoint`, keine Textur. Blizzard zeigt und versteckt ihn weiter unter dem versteckten Elternrahmen; seine Tastenbelegung (`VEHICLEEXIT`) und `/leavevehicle` bleiben. Ein verbotener Knopf (`IsForbidden`) wird nicht angefasst.
 - **Aus:** Der Skin baut nichts und parkt nichts (`V.Start` fragt den Schalter selbst noch einmal); nach `/reload` steht Blizzards Knopf wie bisher.
+
+## HUD-Extras (`Modules/Hud/`)
+
+Vier Teile ohne eigenes Modul, je mit einem Schalter `enabled` (Vorgabe aus) in der eigenen Konfiguration und einer gemeinsamen Seite `hud` (`Modules/Options/HudPage.lua`):
+
+- `InfoBar.lua` (`infobar`): die Infofelder der Minimap (`ns.MinimapFields.DEFS`) als eigene Leiste mit eigenen Knöpfen; Mover `InfoBar`.
+- `LayoutPresets.lua`: schreibt Plätze in `movers` (Flügel, Mitte, Bogen), nur für Elemente in Gebrauch, mit Rückgängig bis zum /reload.
+- `RestMode.lua` (`restmode`): setzt außerhalb des Kampfs die Deckkraft der Mover-Rahmen herab; fasst nur Rahmen mit voller Deckkraft an und stellt nur zurück, was es selbst geändert hat.
+- `Feed.lua` (`feed`): Chatzeilen zu Beute, Gold, Währung, Erfahrung und Ruf in einem eigenen `ScrollingMessageFrame`; der Text wird ungelesen weitergereicht (kann geheim sein). Mover `Feed`.

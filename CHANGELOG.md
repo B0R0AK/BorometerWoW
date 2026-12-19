@@ -1383,3 +1383,15 @@ Noch nicht im Spiel geprüft.
 - Die Auswahl „Aufbau“ steht auch in den Schnelleinstellungen (Rechtsklick auf den Quest-Tracker im Verschiebemodus), über „Dichte“.
 
 Noch nicht im Spiel geprüft.
+
+## HUD-Extras: Infoleiste, Layout-Vorlagen, Ruhemodus, Feed
+
+Neue Seite „HUD-Extras“ in den Einstellungen (Gruppe „Chat und Hilfen“). Alle vier Teile sind aus, bis man sie einschaltet; ein bestehendes Profil ändert sich nicht.
+
+- Infoleiste: die Infofelder der Minimap (Gold, Taschen, Haltbarkeit, Gilde, Freunde, fps, Latenz und die übrigen) als kurze Leiste, die frei verschoben werden kann. Felder einzeln wählbar, Klick und Tooltip wie an der Minimap.
+- Layout-Vorlagen: „Flügel“ (Chat und Damage Meter unten an den Rand der mittleren 16:9-Fläche), „Mitte“ (dazu Minimap, Buffs, Debuffs, Quest-Tracker) und „Bogen“ (Spieler und Ziel neben die Figur). Bewegt werden nur Teile, die BoroUI selbst platziert; „Rückgängig“ stellt die Plätze bis zum nächsten /reload wieder her.
+- Ruhemodus: außerhalb des Kampfs werden BoroUIs Teile durchscheinend (Vorgabe 35 %). Kampf, ein Ziel oder die Maus über einem Teil holen alles zurück.
+- Feed: Beute, Gold, Währungen, Erfahrung und Ruf als Zeilen in einem eigenen Fenster, darunter die Sitzungszeile mit Gold seit dem Einloggen und Erfahrung je Stunde. Anders als in der Skizze kein Reiter in Blizzards Chat: ein eigenes Fenster geht auch mit Chattynator und ändert die Chat-Einstellungen nicht.
+- Die Zeilen der Seitenleiste in den Einstellungen sind einen Pixel niedriger, damit die neue Seite hineinpasst.
+
+Noch nicht im Spiel geprüft.

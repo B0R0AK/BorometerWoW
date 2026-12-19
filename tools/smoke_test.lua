@@ -25850,7 +25850,7 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
     assert(names["Fenster und Leisten"] == "ownframes,groupframes,castbars,auras,actionbars,cooldowns,swing,meter,xpbar,unitframes",
         "Fenster und Leisten: " .. tostring(names["Fenster und Leisten"]))
     assert(names["Karte und Quests"] == "minimap,worldmap,questtracker", "Karte und Quests: " .. tostring(names["Karte und Quests"]))
-    assert(names["Chat und Hilfen"] == "chat,tooltips,comfort", "Chat und Hilfen: " .. tostring(names["Chat und Hilfen"]))
+    assert(names["Chat und Hilfen"] == "chat,tooltips,hud,comfort", "Chat und Hilfen: " .. tostring(names["Chat und Hilfen"]))
     assert(names.System == "general,move,tools", "System: " .. tostring(names.System))
     assert(not names.Kampf and not names["Oberfläche"], "the old groups are gone")
     -- Old links to the areas find the new pages.
@@ -27923,6 +27923,192 @@ test("cast bar: ticks on the player's channel, one a second or from the own list
     cast.tickSpells = {}
     UnitExists, UnitCastingInfo, UnitChannelInfo, UnitChannelDuration = oldExists, oldCast, oldChan, oldDur
     CB.Update(c)
+end)
+
+test("info bar: off by default; the chosen fields side by side with lines between, a click reads again, secrets stay out", function()
+    local IB = ns.InfoBar
+    local o = ns.Config:Get("infobar")
+    assert(o.enabled == false and IB.holder == nil, "off until switched on, no frame built")
+    assert(ns.Mover.Unused("InfoBar"), "no handle in the move mode while off")
+    local keep = ns.Copy(o.fields)
+    o.enabled = true
+    wipe(o.fields)
+    o.fields.gold, o.fields.fps, o.fields.bags = true, true, true
+    IB:Apply()
+    local h = IB.holder
+    assert(h.shown and h.h == o.height and not ns.Mover.Unused("InfoBar"), "the bar stands, with a handle")
+    assert(ns.Mover.PageOf("InfoBar") == "hud" and ns.HudPage.AreaOf("InfoBar") == "info", "its settings page")
+    -- The width follows the texts; a hidden number (secret value) empties its field instead of raising.
+    local wide = h.w
+    assert(wide > 60, "as wide as its fields")
+    local money = S.info.money
+    S.info.money = S.secret("money", "number")
+    IB.Refresh()
+    assert(h.w < wide, "the gold field left the bar")
+    S.info.money = money
+    IB.Refresh()
+    assert(h.w == wide, "and came back")
+    -- The tick reads the fields without an event.
+    local fps = S.info.fps
+    S.info.fps = 144
+    IB.Tick()
+    S.info.fps = fps
+    o.enabled = false
+    IB:Apply()
+    assert(not h.shown and ns.Mover.Unused("InfoBar"), "switched off: hidden")
+    wipe(o.fields)
+    for k, v in pairs(keep) do o.fields[k] = v end
+end)
+
+test("layout presets: Flügel and Mitte move BoroUI's parts to the middle 16:9 area, undo restores", function()
+    local LP = ns.LayoutPresets
+    local movers = ns.Config:Get("movers")
+    local before = ns.Copy(movers)
+    local w, h = UIParent.w, UIParent.h
+    UIParent.w, UIParent.h = 2400, 1000
+    assert(LP.Wide(), "a 21:9 screen is wide")
+    local plan = LP.Plan("center")
+    local half = 1000 * 16 / 9 / 2
+    local map = plan.Minimap
+    assert(map and map[1] == "TOPRIGHT" and map[2] == "CENTER", "the minimap by its top right corner")
+    assert(math.abs(map[3] - (half - 16)) < 0.01 and map[4] == 500 - 16, "at the corner of the middle area")
+    assert(plan.Unit_player == nil, "Mitte leaves the unit frames")
+    for id in pairs(plan) do
+        local used = false
+        ns.Mover.Each(function(other) if other == id then used = true end end)
+        assert(used, "only elements in use: " .. id)
+    end
+    local n = LP.Apply("center")
+    assert(n > 0 and movers.Minimap[3] == map[3] and LP.CanUndo(), "applied")
+    S.inCombat = true
+    assert(LP.Apply("wings") == 0 and LP.Undo() == false, "not in combat")
+    S.inCombat = false
+    assert(LP.Undo() and not LP.CanUndo(), "undone")
+    for id, pos in pairs(before) do assert(movers[id] and movers[id][3] == pos[3], "old place of " .. id) end
+    assert((movers.Minimap == nil) == (before.Minimap == nil), "the minimap is where it was")
+    UIParent.w, UIParent.h = 1600, 900
+    assert(not LP.Wide(), "16:9 is not wide")
+    UIParent.w, UIParent.h = w, h
+end)
+
+test("rest mode: BoroUI's parts fade out of combat; combat, a target or the mouse bring them back", function()
+    local RM = ns.RestMode
+    local o = ns.Config:Get("restmode")
+    assert(o.enabled == false and not RM.Resting(), "off by default")
+    local frame, quiet
+    ns.Mover.Each(function(_, entry)
+        if entry.frame:IsShown() and entry.frame:GetAlpha() == 1 then frame = frame or entry.frame end
+    end)
+    assert(frame, "an element to watch")
+    -- An element that is see-through on its own is left alone.
+    ns.Mover.Each(function(_, entry) if entry.frame ~= frame and entry.frame:IsShown() then quiet = quiet or entry.frame end end)
+    local quietWas = quiet and quiet.alpha
+    if quiet then quiet:SetAlpha(0.5) end
+    local exists = UnitExists
+    UnitExists = function(unit) return unit ~= "target" and exists(unit) end
+    -- The open settings window keeps everything awake.
+    ns.Settings:Open("hud")
+    o.enabled, o.delay = true, 3
+    RM:Apply()
+    S.clock = S.clock + 10
+    RM.Tick()
+    assert(not RM.Resting(), "awake while the settings are open")
+    BorometerSettings:Hide()
+    RM:Apply()
+    RM.Tick()
+    assert(not RM.Resting() and frame:GetAlpha() == 1, "awake during the delay")
+    S.clock = S.clock + 4
+    RM.Tick()
+    for _ = 1, 6 do S.runTimers() end
+    assert(RM.Resting() and math.abs(frame:GetAlpha() - o.alpha) < 0.001, "faded after the delay")
+    assert(not quiet or quiet:GetAlpha() == 0.5, "the see-through element kept its alpha")
+    -- The mouse over an element wakes all.
+    frame.mouseOver = true
+    RM.Tick()
+    assert(not RM.Resting() and frame:GetAlpha() == 1, "the mouse brings it back")
+    frame.mouseOver = nil
+    S.clock = S.clock + 4
+    RM.Tick()
+    for _ = 1, 6 do S.runTimers() end
+    assert(RM.Resting(), "resting again")
+    -- Combat wakes at once.
+    S.fire("PLAYER_REGEN_DISABLED")
+    assert(not RM.Resting() and frame:GetAlpha() == 1, "combat brings it back")
+    S.clock = S.clock + 10
+    RM.Tick()
+    assert(not RM.Resting(), "no rest in combat")
+    S.fire("PLAYER_REGEN_ENABLED")
+    -- A target keeps everything awake.
+    UnitExists = function(unit) return unit == "target" or exists(unit) end
+    S.clock = S.clock + 10
+    RM.Tick()
+    assert(not RM.Resting(), "a target keeps it awake")
+    UnitExists = function(unit) return unit ~= "target" and exists(unit) end
+    S.clock = S.clock + 10
+    RM.Tick()
+    for _ = 1, 6 do S.runTimers() end
+    assert(RM.Resting(), "rests without the target")
+    o.enabled = false
+    RM:Apply()
+    assert(not RM.Resting() and frame:GetAlpha() == 1, "switched off: everything back")
+    if quiet then quiet:SetAlpha(quietWas or 1) end
+    UnitExists = exists
+end)
+
+test("feed: loot and gains as lines handed on unread, other players' loot stays out, the session line counts money", function()
+    local FD = ns.Feed
+    local o = ns.Config:Get("feed")
+    assert(o.enabled == false and FD.holder == nil, "off until switched on")
+    o.enabled = true
+    FD:Apply()
+    assert(FD.holder.shown and FD.holder.w == o.width and FD.foot.shown, "window with the session line")
+    local lines = {}
+    FD.log.AddMessage = function(_, text, r) lines[#lines + 1] = { text, r } end
+    local oldGUID = rawget(_G, "UnitGUID")
+    UnitGUID = function() return "Player-1-ME" end
+    local me = UnitGUID("player")
+    local function loot(text, guid) S.fire("CHAT_MSG_LOOT", text, "", "", "", "", "", 0, 0, "", 0, 1, guid) end
+    loot("You receive loot: Dagger", me)
+    loot("Someone receives loot: Sword", "Player-1-OTHER")
+    assert(#lines == 1 and lines[1][1] == "You receive loot: Dagger", "own loot only")
+    -- A hidden line (secret value) is handed on as it is.
+    local secret = S.secret("lootText", "string")
+    loot(secret, S.secret("lootGuid", "string"))
+    assert(#lines == 2 and lines[2][1] == secret, "a secret line passes through unread")
+    S.fire("CHAT_MSG_MONEY", "You loot 5 Silver")
+    assert(#lines == 3 and lines[3][2] == ns.Theme.color.gold[1], "money in gold")
+    o.money = false
+    S.fire("CHAT_MSG_MONEY", "You loot 5 Silver")
+    assert(#lines == 3, "a switched-off kind stays out")
+    o.money = true
+    -- The session line: money since the feed first saw it.
+    local money = S.info.money
+    S.info.money = money + 31200
+    S.fire("PLAYER_MONEY")
+    assert(FD.foot.value.text:find("+3\194\160g 12\194\160s", 1, true), "gold won: " .. tostring(FD.foot.value.text))
+    S.info.money = S.secret("money", "number")
+    S.fire("PLAYER_MONEY")
+    S.info.money = money
+    o.sums = false
+    FD:Apply()
+    assert(not FD.foot.shown, "without the session line")
+    o.sums, o.enabled = true, false
+    FD:Apply()
+    assert(not FD.holder.shown and ns.Mover.Unused("Feed"), "switched off: hidden")
+    UnitGUID = oldGUID
+end)
+
+test("HUD extras: one page with an area for each of the four, switches and presets found by the search", function()
+    local St, P = ns.Settings, ns.HudPage
+    St:Open("hud")
+    local f = St.Page("hud")
+    assert(#f.chips.chips == 4 and #f.tiles == 2, "four areas, two move tiles")
+    for _, text in ipairs({ "Infoleiste zeigen", "Ruhemodus einschalten", "Feed zeigen", "Flügel", "Rückgängig" }) do
+        local hit
+        for _, e in ipairs(St.BuildIndex()) do if e.key == "hud" and e.text == ns.L(text) then hit = e end end
+        assert(hit, "found by the search: " .. text)
+    end
+    BorometerSettings:Hide()
 end)
 
 print(("OK %d tests"):format(passed))

@@ -485,6 +485,10 @@ PAGES = {
     { "tooltips", "Tooltips", "Fläche, Schrift, Lebensbalken, Platz an der Maus oder an fester Stelle",
         function() return ns.TooltipsPage and ns.TooltipsPage.Build() end, module = "Skins", toggle = "Tooltips", addons = {},
         areaOf = function(id) return ns.TooltipsPage and ns.TooltipsPage.AreaOf(id) end },
+    -- No module gate: each of the four has its own switch on the page.
+    { "hud", "HUD-Extras", "Infoleiste, Layout-Vorlagen für breite Bildschirme, Ruhemodus, Feed für Beute und Gold",
+        function() return ns.HudPage and ns.HudPage.Build() end,
+        areaOf = function(id) return ns.HudPage and ns.HudPage.AreaOf(id) end },
     -- No module gate: the helpers at merchants and NPCs have none.
     { "comfort", "Händler und Automatik", "Händler, Lehrer, Beute und Gespräch mit NPCs",
         function() return ns.ComfortPage and ns.ComfortPage.Build() end },
@@ -934,7 +938,7 @@ local function buildSearch(side)
 end
 
 -- Sidebar row of a page: quiet text, the open page on a gold field. icon: a group's symbol.
-local NAV_H, NAV_W = 20, RAIL - GAP * 2 - 12
+local NAV_H, NAV_W = 19, RAIL - GAP * 2 - 12
 local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
 local function navButton(parent, label, key, icon)
     local b = CreateFrame("Button", nil, parent)

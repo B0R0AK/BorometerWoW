@@ -100,8 +100,10 @@ local function leave(self)
     if GameTooltip and GameTooltip.Hide then GameTooltip:Hide() end
 end
 local function click(self, button)
-    if self.def.click then ns.Debug.Guard("Minimap:Field", self.def.click, self.def, button) end
+    if self.def.click then ns.Debug.Guard("Minimap:Field", self.def.click, self.def, button, self) end
 end
+-- The info bar (Modules/Hud/InfoBar.lua) shows the same fields with buttons of its own.
+F.OnEnter, F.OnLeave, F.OnClick, F.PaintInk = tooltip, leave, click, paintInk
 
 local function styleText(b)
     local o = cfg()
@@ -138,6 +140,7 @@ local function textWidth(fs, text)
     -- Steps of 4 px, so a changing digit does not shake the row.
     return math.ceil(w / 4) * 4
 end
+F.TextWidth = textWidth
 
 -- Redraws one field; true when width or visibility changed.
 local function draw(key)
