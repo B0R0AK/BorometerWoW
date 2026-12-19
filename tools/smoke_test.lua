@@ -28178,6 +28178,13 @@ test("HUD extras: one page with an area for each of the four, switches and prese
         for _, e in ipairs(St.BuildIndex()) do if e.key == "hud" and e.text == ns.L(text) then hit = e end end
         assert(hit, "found by the search: " .. text)
     end
+    -- A field switched off is saved as false: an empty place would come back with the defaults.
+    local fields = ns.Config:Get("infobar").fields
+    local was = fields.gold
+    ns.HudPage.SetField("gold", false)
+    assert(fields.gold == false, "off is kept as false")
+    fields.gold = was
+    ns.InfoBar:Apply()
     BorometerSettings:Hide()
 end)
 

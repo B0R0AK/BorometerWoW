@@ -15,6 +15,12 @@ function P.AreaOf(id)
     if id == "Feed" then return "feed" end
 end
 
+-- A field of the info bar on or off. false, not nil: an empty place would take the default
+-- again at the next login.
+function P.SetField(key, on)
+    ns.Config:Get("infobar").fields[key] = on and true or false
+end
+
 local px, pct, sec = ns.Theme.Px, ns.Theme.Pct, ns.Theme.Sec
 local function pt(v) return ("%s pt"):format(v) end
 
@@ -50,7 +56,7 @@ function P.Build()
     for _, key in ipairs(ns.InfoBar.Keys()) do
         local def = ns.MinimapFields.DEFS[key]
         s.check(def.label, function() return ns.Config:Get("infobar").fields[key] == true end,
-            function(v) ns.Config:Get("infobar").fields[key] = v or nil end, apply)
+            function(v) P.SetField(key, v) end, apply)
     end
     s.section("Aussehen")
     s.needs(on)

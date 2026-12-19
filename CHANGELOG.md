@@ -1416,3 +1416,9 @@ Noch nicht im Spiel geprüft.
 - Die Zauberleiste über dem Lebensbalken folgte einer Änderung an den Einheitenfenstern (Balkenende, Breite, Höhe) erst nach /reload und stand so lange über die Rundung hinaus. Sie wird jetzt mit den Einheitenfenstern neu ausgerichtet.
 
 Noch nicht im Spiel geprüft.
+
+## Infoleiste: abgeschaltete Felder bleiben aus
+
+- Ein in der Infoleiste abgeschaltetes Feld, das zur Vorgabe gehört (Gold, Taschen, Haltbarkeit, Gilde, Freunde, fps, Latenz), war nach dem nächsten Einloggen wieder an. Es wird jetzt als „aus“ gespeichert.
+
+Noch nicht im Spiel geprüft.
