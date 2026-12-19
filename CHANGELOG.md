@@ -1380,5 +1380,6 @@ Noch nicht im Spiel geprüft.
 - Fokus: die nächste Quest (die, auf die der Pfeil des Spiels zeigt, sonst die erste noch nicht abgabebereite) steht oben ganz da, mit Goldkante, der Zeile „Nächste Quest“, Entfernung und einem Balken je Ziel. Alle anderen Quests brauchen je eine Zeile: Titel, rechts ihr Stand in Gold („7/10“ bei einem offenen Ziel mit Zahl, sonst erledigte von allen Zielen), darunter eine dünne Spur für die ganze Quest. Ein Klick auf eine Zeile macht sie zur nächsten.
 - Faden: ohne Fläche über der Welt. Je Quest ein Punkt in ihrer Schwierigkeitsfarbe (grün, wenn abgabebereit) auf einem Faden am linken Rand, die Stufe rechts, eine Spur für die ganze Quest unter den Zielen. Steht die Kontur auf „Wie alle“, bekommen die Texte Kontur mit Schatten.
 - Zahlen, die das Spiel im Kampf verbirgt, werden für Stand und Spur nicht verrechnet.
+- Die Auswahl „Aufbau“ steht auch in den Schnelleinstellungen (Rechtsklick auf den Quest-Tracker im Verschiebemodus), über „Dichte“.
 
 Noch nicht im Spiel geprüft.

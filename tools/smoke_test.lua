@@ -11737,7 +11737,7 @@ test("edit mode companions: quick settings beside an element, Blizzard's grid an
     o:GetScript("OnMouseUp")(o, "RightButton")
     assert(ns.QuickSettings.IsOpen(), "quick settings open on right click")
     local rows = ns.QuickSettings.RowsFor("QuestTracker")
-    assert(#rows >= 2, "quest tracker rows")
+    assert(#rows == 5, "quest tracker rows: width, height, opacity, layout, density")
     assert(#ns.QuickSettings.RowsFor("ActionBar1") == 5, "action bar rows")
     local urows = ns.QuickSettings.RowsFor("Unit_player")
     assert(#urows == 5 and urows[5].kind == "button", "unit frame rows, the cast bar designer last")
