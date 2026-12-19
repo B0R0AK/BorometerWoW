@@ -606,6 +606,12 @@ function M.Geometry(key, o)
         local tab = hasPower and (math.max(powerH, 8, math.floor(o.health * 0.3)) + tuck) or 0
         local strip = hasPower and math.max(powerH, 5) or 0
         local narrow = o.width < o.health + (tab - (hasPower and tuck or 0)) + (small and 6 or 12) + 36
+        -- A portrait size set by the player asks for a portrait: it stays while a short bar still fits.
+        local wanted = tonumber(o.portraitSize) or 0
+        if narrow and wanted > 0 then
+            local bars = o.health + (hasPower and (strip + 1) or 0)
+            narrow = o.width < math.max(wanted, bars + 2) + 6 + 12
+        end
         local barsH = narrow and (o.health + (hasPower and (tab - tuck) or 0)) or (o.health + (hasPower and (strip + 1) or 0))
         -- The name stands above the health bar and may reach over the frame's top.
         local headH = size + (small and 4 or 6)

@@ -1395,3 +1395,9 @@ Neue Seite „HUD-Extras“ in den Einstellungen (Gruppe „Chat und Hilfen“).
 - Die Zeilen der Seitenleiste in den Einstellungen sind einen Pixel niedriger, damit die neue Seite hineinpasst.
 
 Noch nicht im Spiel geprüft.
+
+## Einheitenfenster „Rund“: Porträt an schmalen Fenstern
+
+- Ein schmales Fenster (etwa Ziel des Ziels mit 70 px Breite und 44 px Lebensbalken) verlor im Design „Rund“ sein Porträt, auch wenn eine Porträtgröße eingestellt war. Ist eine Porträtgröße gesetzt, bleibt das Porträt jetzt, solange daneben noch ein kurzer Balken Platz hat. Steht die Größe auf „Automatisch“, gilt die alte Regel.
+
+Noch nicht im Spiel geprüft.

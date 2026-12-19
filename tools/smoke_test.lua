@@ -27925,6 +27925,23 @@ test("cast bar: ticks on the player's channel, one a second or from the own list
     CB.Update(c)
 end)
 
+test("own frames, round: a narrow frame keeps its portrait when the player set a portrait size", function()
+    local OF = ns:GetModule("OwnFrames")
+    local c = ns.Config:Get("ownframes")
+    local was = c.style
+    c.style = "round"
+    -- Target of target, 70 wide with a 44 high bar: too narrow by the rule of thumb.
+    local o = { width = 70, health = 44, power = 0, portraitSize = 0 }
+    local g = OF.Geometry("tot", o)
+    assert(g.bare and g.portrait == 0, "no size set: the bar alone")
+    o.portraitSize = 32
+    g = OF.Geometry("tot", o)
+    assert(not g.bare and g.portrait > 0 and g.portraitSize == 46 and g.barW >= 12, "a set size keeps the portrait")
+    o.width = 50
+    assert(OF.Geometry("tot", o).bare, "no room at all: the bar alone")
+    c.style = was
+end)
+
 test("info bar: off by default; the chosen fields side by side with lines between, a click reads again, secrets stay out", function()
     local IB = ns.InfoBar
     local o = ns.Config:Get("infobar")
