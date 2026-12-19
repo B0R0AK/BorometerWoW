@@ -16862,59 +16862,6 @@ test("character window (Forever): card, title, rail, slots, model and stats; not
     end)
 end)
 
-test("character window (Forever): hit chance, haste and expertise show at 0; Blizzard's rows are not changed", function()
-    withCharacter(function(fx)
-        local CS = ns.CharacterSkin
-        local function provider(list)
-            return { list = list, Enumerate = function(self) return ipairs(self.list) end }
-        end
-        local crit = { isHeader = false, unit = "player", name = "CRITCHANCE", statIndex = 1, hideAt = 0 }
-        local power = { isHeader = false, unit = "player", name = "SPELLPOWER", statIndex = 2, hideAt = 0 }
-        local blizzard = { { isHeader = true, name = "Attributes" }, { isHeader = false, name = "STRENGTH", statIndex = 1 },
-            { isHeader = true, name = "Modifiers" }, crit, power, { isHeader = true, name = "Resistance" } }
-        local box = bzW(fx.stats.ScrollBox)
-        local sets = 0
-        box.provider = provider(blizzard)
-        function box:GetDataProvider() return self.provider end
-        function box:SetDataProvider(p) self.provider, sets = p, sets + 1 end
-        local old = { CreateDataProvider, STAT_CATEGORY_MODIFIERS, PaperDollFrame_UpdateStats }
-        CreateDataProvider, STAT_CATEGORY_MODIFIERS = provider, "Modifiers"
-        function PaperDollFrame_UpdateStats() box.provider = provider(blizzard) end
-        local ok, err = pcall(function()
-            CS.Paint()
-            local names = {}
-            for i, data in ipairs(box.provider.list) do names[i] = data.name .. ":" .. tostring(data.statIndex) end
-            assert(table.concat(names, " ") == "Attributes:nil STRENGTH:1 Modifiers:nil HITCHANCE:1 CRITCHANCE:2 HASTE:3 "
-                .. "EXPERTISE:4 SPELLPOWER:5 Resistance:nil", table.concat(names, " "))
-            assert(box.provider.list[4].hideAt == nil and box.provider.list[4].unit == "player", "the added row never hides")
-            assert(#blizzard == 6 and crit.statIndex == 1 and power.statIndex == 2, "Blizzard's rows stay as they were")
-            -- A second paint finds the rows and leaves the list alone.
-            sets = 0
-            CS.Paint()
-            assert(sets == 0, "no second list")
-            -- Blizzard builds its list again: the hook puts the rows back, but not in a fight.
-            S.inCombat = true
-            PaperDollFrame_UpdateStats()
-            assert(#box.provider.list == 6, "Blizzard's own list in a fight")
-            S.inCombat = false
-            S.fire("PLAYER_REGEN_ENABLED")
-            assert(#box.provider.list == 9, "the rows are back after the fight")
-            PaperDollFrame_UpdateStats()
-            assert(#box.provider.list == 9, "and after every rebuild")
-            -- Off: Blizzard's list stays.
-            ns.Config:Get("character").zeroStats = false
-            PaperDollFrame_UpdateStats()
-            assert(#box.provider.list == 6, "off leaves Blizzard's list")
-        end)
-        ns.Config:Get("character").zeroStats = true
-        S.inCombat = false
-        CreateDataProvider, STAT_CATEGORY_MODIFIERS, PaperDollFrame_UpdateStats = old[1], old[2], old[3]
-        box.GetDataProvider, box.SetDataProvider = nil, nil
-        if not ok then error(err, 0) end
-        bzClean("zero stats")
-    end)
-end)
-
 test("character window (Forever): all six tabs are styled; tabs a client lacks are skipped without an error", function()
     withCharacter(function(fx)
         local CS, T = ns.CharacterSkin, ns.Theme

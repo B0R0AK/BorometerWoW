@@ -57,8 +57,6 @@ function O.Build(s, f)
     s.row("Reiter des Fensters", UI.Choice(f, { { "bottom", "Unten als Text" }, { "side", "Seitlich als Bild" } },
         get("tabs"), set("tabs"), apply))
     s.check("Rollbalken der Werteliste zeigen", get("statsBar"), set("statsBar"), apply)
-    s.check("Trefferchance, Tempo und Waffenkunde auch bei 0 zeigen", get("zeroStats"), set("zeroStats"), apply)
-    s.note("Blizzard blendet diese Werte aus, solange sie 0 sind. Abschalten wirkt beim nächsten Öffnen des Fensters.")
     s.check("Gegenstandsstufe, Haltbarkeit und Reparaturkosten im Kopf des Charakter-Reiters", get("average"), set("average"), apply)
     s.check("Leiste der Ausrüstungssets unter den Waffen", get("setBar"), set("setBar"), apply)
     s.note("Ein Klick auf ein Set legt es an, das angelegte trägt den goldenen Rand. „+“ speichert die angelegte "

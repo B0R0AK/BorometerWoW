@@ -14,7 +14,6 @@ local once, isTexture, free = CS.Once, CS.IsTexture, CS.Free
 local headLines = setmetatable({}, { __mode = "k" })  -- category head -> its rule
 local glows = setmetatable({}, { __mode = "k" })     -- model scene -> the light behind the figure
 local sideTabs = setmetatable({}, { __mode = "k" })  -- side bar tab -> { plate, mark }
-local hookedStats = false
 
 -- Slot art without a key: background textures other than the icon. Done before BoroUI's plate is laid.
 local function bareSlot(button)
@@ -163,61 +162,6 @@ local function statsScroll(holder)
     CS.Rows(holder.ScrollBox, statRow)
 end
 
--- Blizzard leaves these rows out while their value is 0; BoroUI puts them back in Blizzard's order.
-local ZERO = { { "HITCHANCE", 1 }, { "HASTE", 3 }, { "EXPERTISE", 4 } }
-local RANK = { HITCHANCE = 1, CRITCHANCE = 2, HASTE = 3, EXPERTISE = 4 }
-
--- Gives the list a copy of Blizzard's rows plus the missing ones. Blizzard's own tables stay untouched.
-local function zeroStats()
-    if not SL.Config().zeroStats then return end
-    local holder = rawget(_G, "CharacterStatsPaneScrollBox")
-    local box = isWidget(holder) and holder.ScrollBox
-    local make, keep = rawget(_G, "CreateDataProvider"), rawget(_G, "ScrollBoxConstants")
-    if not isWidget(box) or not make or type(box.GetDataProvider) ~= "function" then return end
-    local provider = box:GetDataProvider()
-    if not provider then return end
-    local seen = {}
-    for _, data in provider:Enumerate() do
-        if data.name then seen[data.name] = true end
-    end
-    local out, inside, nextZero, index, added = {}, false, 1, 0, false
-    -- Adds the missing rows that belong before a row of this rank.
-    local function fill(rank)
-        while ZERO[nextZero] and ZERO[nextZero][2] < rank do
-            local name = ZERO[nextZero][1]
-            if not seen[name] then
-                index = index + 1
-                out[#out + 1] = { isHeader = false, unit = "player", name = name, statIndex = index }
-                added = true
-            end
-            nextZero = nextZero + 1
-        end
-    end
-    for _, data in provider:Enumerate() do
-        if inside and data.isHeader then
-            fill(9)
-            inside = false
-        end
-        if inside then
-            fill(RANK[data.name] or 5)
-            index = index + 1
-            -- statIndex decides the stripe of a row, so the rows of this group are counted again.
-            local copy = {}
-            for k, v in pairs(data) do copy[k] = v end
-            copy.statIndex = index
-            data = copy
-        elseif data.isHeader and data.name == rawget(_G, "STAT_CATEGORY_MODIFIERS") then
-            inside = true
-        end
-        out[#out + 1] = data
-    end
-    if inside then fill(9) end
-    if added then box:SetDataProvider(make(out), keep and keep.RetainScrollPosition) end
-end
-
--- In a fight the list stays Blizzard's own; the rows come back after it.
-function CS.ZeroStats() ns.Combat:Defer(zeroStats) end
-
 -- The older fixed pane (hidden in Forever).
 local CATEGORIES = { "ItemLevelCategory", "AttributesCategory", "EnhancementsCategory" }
 local function statsPane(pane)
@@ -345,13 +289,6 @@ CS.painters[#CS.painters + 1] = function(win)
         end
     end
     statsPane(rawget(_G, "CharacterStatsPane"))
-    -- Blizzard builds the list again on every change of a value; a hook runs BoroUI's function after it.
-    local update = "PaperDollFrame_UpdateStats"
-    if not hookedStats and type(rawget(_G, update)) == "function" then
-        hookedStats = true
-        hooksecurefunc(update, function() ns.Debug.Guard("Skin:ZeroStats", CS.ZeroStats) end)
-    end
-    CS.ZeroStats()
     statsScroll(rawget(_G, "CharacterStatsPaneScrollBox"))
     statsScroll(rawget(_G, "CharacterStatsPanePetScrollBox"))
     local bar = rawget(_G, "PaperDollSidebarTabs")

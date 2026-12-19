@@ -1364,3 +1364,5 @@ Noch nicht im Spiel geprüft.
 Noch nicht im Spiel geprüft.
 
 Der Testlook „Schiefer“ ist wieder entfernt (Farbthema und Knopf): der graue Stil gefiel dem Eigentümer nicht. Ein gespeichertes Profil „Schiefer“ zeigt wieder Bronze.
+
+Die Nullzeilen im Charakterfenster (Trefferchance, Tempo, Waffenkunde bei 0) sind wieder entfernt: BoroUI gab der Werteliste dafür eine eigene Liste, und Blizzards Code, der sie beim Öffnen liest, lief danach als von BoroUI verunreinigt weiter. Im Kampf scheiterte er dann am geheimen Lebenswert des Spielerfensters (Fehler aus dem Spiel, 19.12.2026).
