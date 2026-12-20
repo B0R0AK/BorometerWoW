@@ -277,7 +277,6 @@ Modules\Minimap\FieldSpec.lua
 Modules\Hud\InfoBar.lua
 Modules\Hud\LayoutPresets.lua
 Modules\Hud\RestMode.lua
-Modules\Hud\Feed.lua
 Modules\Minimap\Zone.lua
 Modules\Minimap\Ping.lua
 Modules\Minimap\North.lua

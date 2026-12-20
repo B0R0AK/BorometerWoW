@@ -741,4 +741,3 @@ Vier Teile ohne eigenes Modul, je mit einem Schalter `enabled` (Vorgabe aus) in 
 - `InfoBar.lua` (`infobar`): die Infofelder der Minimap (`ns.MinimapFields.DEFS`) als eigene Leiste mit eigenen Knöpfen; Mover `InfoBar`.
 - `LayoutPresets.lua`: schreibt Plätze in `movers` (Flügel, Mitte, Bogen), nur für Elemente in Gebrauch, mit Rückgängig bis zum /reload.
 - `RestMode.lua` (`restmode`): setzt außerhalb des Kampfs die Deckkraft der Mover-Rahmen herab; fasst nur Rahmen mit voller Deckkraft an und stellt nur zurück, was es selbst geändert hat.
-- `Feed.lua` (`feed`): Chatzeilen zu Beute, Gold, Währung, Erfahrung und Ruf in einem eigenen `ScrollingMessageFrame`; der Text wird ungelesen weitergereicht (kann geheim sein). Mover `Feed`.

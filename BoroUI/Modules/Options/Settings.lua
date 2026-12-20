@@ -486,7 +486,7 @@ PAGES = {
         function() return ns.TooltipsPage and ns.TooltipsPage.Build() end, module = "Skins", toggle = "Tooltips", addons = {},
         areaOf = function(id) return ns.TooltipsPage and ns.TooltipsPage.AreaOf(id) end },
     -- No module gate: each of the four has its own switch on the page.
-    { "hud", "HUD-Extras", "Infoleiste, Layout-Vorlagen für breite Bildschirme, Ruhemodus, Feed für Beute und Gold",
+    { "hud", "HUD-Extras", "Infoleiste, Layout-Vorlagen für breite Bildschirme, Ruhemodus",
         function() return ns.HudPage and ns.HudPage.Build() end,
         areaOf = function(id) return ns.HudPage and ns.HudPage.AreaOf(id) end },
     -- No module gate: the helpers at merchants and NPCs have none.

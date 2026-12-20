@@ -1436,3 +1436,6 @@ Noch nicht im Spiel geprüft.
 - Fuß: Fortschritt durch den Guide als dünner Balken und „34 / 212“.
 - RestedXPs Aufbau bleibt (die Karten stehen weiter über oder unter dem Fenster, wie in RestedXP eingestellt). Sein neues Beta-Fenster bleibt unberührt. Abschaltbar unter Skins → RestedXP; anderes Theme in RestedXP stellt dessen Aussehen wieder her.
 - Noch nicht im Spiel geprüft.
+
+## Feed entfernt
+- Der Feed (Beute, Gold, Erfahrung und Ruf in einem eigenen Fenster) ist auf Wunsch des Eigentümers wieder entfernt, samt Einstellungen und Verschiebe-Kachel. HUD-Extras hat noch drei Bereiche: Infoleiste, Layout-Vorlagen, Ruhemodus.

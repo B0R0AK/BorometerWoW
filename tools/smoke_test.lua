@@ -28154,55 +28154,12 @@ test("rest mode: BoroUI's parts fade out of combat; combat, a target or the mous
     UnitExists = exists
 end)
 
-test("feed: loot and gains as lines handed on unread, other players' loot stays out, the session line counts money", function()
-    local FD = ns.Feed
-    local o = ns.Config:Get("feed")
-    assert(o.enabled == false and FD.holder == nil, "off until switched on")
-    o.enabled = true
-    FD:Apply()
-    assert(FD.holder.shown and FD.holder.w == o.width and FD.foot.shown, "window with the session line")
-    local lines = {}
-    FD.log.AddMessage = function(_, text, r) lines[#lines + 1] = { text, r } end
-    local oldGUID = rawget(_G, "UnitGUID")
-    UnitGUID = function() return "Player-1-ME" end
-    local me = UnitGUID("player")
-    local function loot(text, guid) S.fire("CHAT_MSG_LOOT", text, "", "", "", "", "", 0, 0, "", 0, 1, guid) end
-    loot("You receive loot: Dagger", me)
-    loot("Someone receives loot: Sword", "Player-1-OTHER")
-    assert(#lines == 1 and lines[1][1] == "You receive loot: Dagger", "own loot only")
-    -- A hidden line (secret value) is handed on as it is.
-    local secret = S.secret("lootText", "string")
-    loot(secret, S.secret("lootGuid", "string"))
-    assert(#lines == 2 and lines[2][1] == secret, "a secret line passes through unread")
-    S.fire("CHAT_MSG_MONEY", "You loot 5 Silver")
-    assert(#lines == 3 and lines[3][2] == ns.Theme.color.gold[1], "money in gold")
-    o.money = false
-    S.fire("CHAT_MSG_MONEY", "You loot 5 Silver")
-    assert(#lines == 3, "a switched-off kind stays out")
-    o.money = true
-    -- The session line: money since the feed first saw it.
-    local money = S.info.money
-    S.info.money = money + 31200
-    S.fire("PLAYER_MONEY")
-    assert(FD.foot.value.text:find("+3\194\160g 12\194\160s", 1, true), "gold won: " .. tostring(FD.foot.value.text))
-    S.info.money = S.secret("money", "number")
-    S.fire("PLAYER_MONEY")
-    S.info.money = money
-    o.sums = false
-    FD:Apply()
-    assert(not FD.foot.shown, "without the session line")
-    o.sums, o.enabled = true, false
-    FD:Apply()
-    assert(not FD.holder.shown and ns.Mover.Unused("Feed"), "switched off: hidden")
-    UnitGUID = oldGUID
-end)
-
-test("HUD extras: one page with an area for each of the four, switches and presets found by the search", function()
+test("HUD extras: one page with an area for each of the three, switches and presets found by the search", function()
     local St, P = ns.Settings, ns.HudPage
     St:Open("hud")
     local f = St.Page("hud")
-    assert(#f.chips.chips == 4 and #f.tiles == 2, "four areas, two move tiles")
-    for _, text in ipairs({ "Infoleiste zeigen", "Ruhemodus einschalten", "Feed zeigen", "Flügel", "Rückgängig" }) do
+    assert(#f.chips.chips == 3 and #f.tiles == 1, "three areas, one move tile")
+    for _, text in ipairs({ "Infoleiste zeigen", "Ruhemodus einschalten", "Flügel", "Rückgängig" }) do
         local hit
         for _, e in ipairs(St.BuildIndex()) do if e.key == "hud" and e.text == ns.L(text) then hit = e end end
         assert(hit, "found by the search: " .. text)

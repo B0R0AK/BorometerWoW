@@ -52,7 +52,7 @@ local OWNERS = {
     { "^Minimap$", "Minimap" }, { "^XPBar$", "XPBar" }, { "^QuestTracker$", "QuestTracker", "questtracker" },
     { "^RaidControl$", "RaidControl" }, { "^Holder_", "Holders" },
     -- No module of their own: only the section's switch counts.
-    { "^InfoBar$", nil, "infobar" }, { "^Feed$", nil, "feed" },
+    { "^InfoBar$", nil, "infobar" },
 }
 Mover.Unused = function(id)
     for _, o in ipairs(OWNERS) do
