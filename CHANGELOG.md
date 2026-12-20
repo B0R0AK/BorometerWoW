@@ -1429,3 +1429,10 @@ Noch nicht im Spiel geprüft.
 - Knopf „Aussehen „Frei“ einstellen“: setzt Kante, 6 px Abstand, leere Plätze „Nur im Kampf“ und Glutrand in einem Klick. Ohne Klick ändert sich kein Profil.
 - Tasten je Leiste und Deckkraft außerhalb des Kampfs gab es schon (Aktionsleisten → Leiste → „Texte auf dieser Leiste“ und „Sichtbarkeit“).
 - Noch nicht im Spiel geprüft.
+
+## RestedXP: Guide-Fenster als Karte
+- Solange in RestedXP das Theme „BoroUI“ gewählt ist, legt BoroUI eigene Bronzeplatten unter Kopf, Liste, Fuß und die Karten der aktuellen Schritte; Banner, Logo und RestedXPs Ränder sind dann unsichtbar. Der Guide-Name steht links im Kopf.
+- Aktueller Schritt: goldener Strich links, Schritt-Titel in Gold, unter jeder gezählten Aufgabe („3/8“) ein dünner Fortschrittsbalken, der bei Erfüllung verschwindet.
+- Fuß: Fortschritt durch den Guide als dünner Balken und „34 / 212“.
+- RestedXPs Aufbau bleibt (die Karten stehen weiter über oder unter dem Fenster, wie in RestedXP eingestellt). Sein neues Beta-Fenster bleibt unberührt. Abschaltbar unter Skins → RestedXP; anderes Theme in RestedXP stellt dessen Aussehen wieder her.
+- Noch nicht im Spiel geprüft.

@@ -28217,4 +28217,63 @@ test("HUD extras: one page with an area for each of the four, switches and prese
     BorometerSettings:Hide()
 end)
 
+test("RestedXP: the guide window as a card while the theme BoroUI is picked", function()
+    local RX = ns.RestedXPSkin
+    assert(RX.Progress("Flusswolf: 3/8") == 3 and select(2, RX.Progress("a 1/2, b 2/4")) == 6, "progress read from the text")
+    assert(RX.Progress("Lauf zu 42, 65") == nil, "no progress without a count")
+    local function frame(parent) return CreateFrame("Frame", nil, parent, "BackdropTemplate") end
+    local F = CreateFrame("Frame", "RXPFrame")
+    F.BottomFrame, F.GuideName, F.Footer, F.CurrentStepFrame = frame(F), frame(F), frame(F), CreateFrame("Frame", nil, F)
+    local head = F.GuideName
+    head.bg, head.icon, head.classIcon, head.text = head:CreateTexture(), head:CreateTexture(), head:CreateTexture(), head:CreateFontString()
+    F.Footer.bg = F.Footer:CreateTexture()
+    local card = frame(F.CurrentStepFrame)
+    card.number = frame(card)
+    card.number.text = card.number:CreateFontString()
+    local function line(text)
+        local l = CreateFrame("Frame", nil, card)
+        l.text = l:CreateFontString()
+        l.text:SetFont(ns.Theme.bodyBold, 10, "")
+        l.text:SetText(text)
+        l:Show()
+        return l
+    end
+    card.elements = { line("Nimm an: Test"), line("Wolf: 3/8"), line("Pelz: 5/5") }
+    F.CurrentStepFrame.framePool = { card }
+    F.CurrentStepFrame.UpdateText = function() end
+    F.UpdateSubTheme = function() end
+    local other = { textColor = { 1, 1, 1 } }
+    RXP = { activeTheme = other, currentGuide = { steps = {} }, GetGuideProgress = function() return 34 end,
+        SetupGuideWindow = function() end, v2 = { IsEnabled = function() return false end } }
+    for i = 1, 212 do RXP.currentGuide.steps[i] = {} end
+    RX.Start()
+    assert(head.bg.alpha ~= 0 and head.plate == nil, "another theme: nothing touched")
+    RXP.activeTheme = RX.theme
+    F.CurrentStepFrame.UpdateText()
+    assert(head.bg.alpha == 0 and head.icon.alpha == 0 and F.Footer.bg.alpha == 0, "banner and logo quiet")
+    assert(head.text.points[1][1] == "LEFT" and head.text.points[1][4] == 12, "the name stands left")
+    local l2, l3 = card.elements[2], card.elements[3]
+    local bar2 = RX.Parts(l2)
+    assert(bar2 and bar2.max == 8 and bar2.value == 3 and bar2.shown, "a bar under the counted task")
+    assert(RX.Parts(l3) == nil and RX.Parts(card.elements[1]) == nil, "no bar on finished or uncounted tasks")
+    local count = RX.Parts(F.Footer).count
+    assert(count.text == "34 / 212" and count.shown ~= false and RX.Parts(F.Footer).bar.max == 212, "guide progress in the foot")
+    assert(card.number.text.tc[1] == ns.Theme.color.lite[1], "step title in gold")
+    -- The task is done: the bar goes.
+    l2.text:SetText("Wolf: 8/8")
+    F.CurrentStepFrame.UpdateText()
+    assert(bar2.shown == false, "bar hidden when the task is done")
+    -- Another theme: BoroUI's parts go, RestedXP's art is back.
+    RXP.activeTheme = other
+    F.UpdateSubTheme()
+    assert(head.bg.alpha == 1 and head.text.points[1][4] == 29 and count.shown == false, "back to RestedXP's look")
+    assert(card.number.text.tc[1] == 1, "step title in the theme's ink")
+    -- RestedXP's newer window is left alone.
+    RXP.activeTheme = RX.theme
+    RXP.v2.IsEnabled = function() return true end
+    F.UpdateSubTheme()
+    assert(head.bg.alpha == 1, "newer window: no card look")
+    RXP, RXPFrame = nil, nil
+end)
+
 print(("OK %d tests"):format(passed))

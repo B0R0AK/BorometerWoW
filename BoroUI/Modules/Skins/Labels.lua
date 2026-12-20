@@ -113,6 +113,7 @@ ns.SkinLabels = {
         ForeverWispArrow = { "ForeverWisp: Pfeil", "Addons", "Entfernung und Ziel unter dem Navigationspfeil" },
         LeatrixMaps = { "Leatrix Maps", "Addons", "Die Zusätze von Leatrix auf der Karte" },
         BugSack = { "BugSack", "Addons", "Die Fehlerliste" },
+        RestedXP = { "RestedXP", "Addons", "Das Guide-Fenster als Karte, solange in RestedXP das Theme „BoroUI“ gewählt ist" },
         OpenMap = { "OpenMap", "Addons", "Menü, Fenster und Leisten der nahtlosen Weltkarte" },
         BigWigs = { "BigWigs", "Addons", "Leistenstil „BoroUI“, in BigWigs unter Leisten wählen" },
         Chattynator = { "Chattynator", "Addons", "Die Chatfenster von Chattynator" },
