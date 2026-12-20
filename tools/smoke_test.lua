@@ -9899,6 +9899,51 @@ test("action buttons: range tint, own proc ring, cooldown numbers", function()
     ST.OnUsable({ { slot = 7, usable = false, noMana = false } })
     ST.OnUsable({ { slot = 7, usable = true, noMana = false } })
     assert(not s7.proc.shown, "out of combat: no ring")
+    -- Cooldown: grey symbol while it runs, a flash when a long one ends; the global cooldown is ignored.
+    local CD = ns.ActionCooldownSkin
+    local c7 = CD.Prepare(b7)
+    local cds = {}
+    local oldAB = C_ActionBar
+    C_ActionBar = setmetatable({ GetActionCooldown = function(slot) return cds[slot] or { isActive = false } end }, { __index = oldAB or {} })
+    b7:Show()
+    assert(o.cdDesaturate == false and o.cdFlash == false, "both off by default")
+    cds[7] = { isActive = true, isOnGCD = false }
+    CD.Scan()
+    assert(not c7.since and not CD.Ticking(), "off: nothing watched")
+    o.cdDesaturate, o.cdFlash, o.cdFlashMin = true, true, 8
+    cds[7] = { isActive = true, isOnGCD = true }
+    CD.Scan()
+    assert(not c7.since, "only the global cooldown: nothing")
+    cds[7] = { isActive = true, isOnGCD = false }
+    CD.Scan()
+    assert(c7.since and c7.grey == true and CD.Ticking(), "on cooldown: grey, watched")
+    S.clock = S.clock + 3
+    cds[7] = nil
+    CD.Tick()
+    assert(not c7.since and not c7.grey and not c7.flash.shown, "a short cooldown ends: colour back, no flash")
+    cds[7] = { isActive = true, isOnGCD = false }
+    CD.Scan()
+    S.clock = S.clock + 20
+    cds[7] = nil
+    CD.Tick()
+    assert(c7.flash.shown and c7.anim.playing, "a long cooldown ends: flash")
+    c7.flash:Hide()
+    -- The bar turned its page while a cooldown ran: no flash for the new slot.
+    cds[7] = { isActive = true, isOnGCD = false }
+    CD.Scan()
+    S.clock = S.clock + 20
+    b7.action = 9
+    CD.Tick()
+    assert(not c7.since and not c7.flash.shown, "another slot: quiet end")
+    b7.action = 7
+    -- A hidden value instead of the flag: treated as "no cooldown", no error.
+    cds[7] = { isActive = S.secret("active", "boolean"), isOnGCD = false }
+    CD.Scan()
+    assert(not c7.since, "secret flag: nothing")
+    cds[7] = nil
+    o.cdDesaturate, o.cdFlash = false, false
+    CD.Scan(true)
+    C_ActionBar = oldAB
     -- Cooldown numbers: on also switches Blizzard's option on, off only hides.
     local cv = { countdownForCooldowns = "0" }
     local oldG, oldS = GetCVar, SetCVar

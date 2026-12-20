@@ -1444,3 +1444,9 @@ Noch nicht im Spiel geprüft.
 - Aktionsleisten: Das Aussehen „Frei“ ist entfernt (wer es eingestellt hatte, bekommt „Scharf“). Neue Kante „Scharf“: ein schwarzer Pixel als Rand, kein Metall, kein Schatten über dem Symbol. Knopf „Aussehen „Scharf“ einstellen“ setzt dazu 3 px Abstand, keine Fläche hinter den Leisten, zugeschnittene Symbole und den Glutrand bei Procs. „Leere Plätze: Nur im Kampf“ bleibt als Wahl.
 - Infoleiste: Jedes Feld ist jetzt eine eigene kleine Marke statt eines Abschnitts einer durchgehenden Leiste; die Reihe steht nebeneinander oder untereinander (neue Zeile „Untereinander statt nebeneinander“, „Abstand der Marken“). Warnfarben an Rand und Text: hell bei Taschen mit einem Zehntel oder weniger frei, Rüstung unter 50 %, Latenz über 200 ms; rot bei vollen Taschen, Rüstung unter 25 %, Latenz über 400 ms.
 - Noch nicht im Spiel geprüft.
+
+## Aktionsleisten: Grau bei Abklingzeit, Blitz am Ende
+- Zwei neue Schalter unter Aktionsleisten → Knöpfe → „Abklingzeit“, beide standardmäßig aus: „Symbol grau, solange die Fähigkeit abklingt“ und „Goldener Blitz, wenn die Abklingzeit endet“ (mit „Blitz ab einer Abklingzeit von“, Vorgabe 8 s).
+- Die globale Abklingzeit zählt nicht. Ob eine Abklingzeit läuft, ist auch im Kampf kein geheimer Wert (`isActive`, `isOnGCD` in `C_ActionBar.GetActionCooldown`, laut Blizzards API-Beschreibung `NeverSecret`); die Dauer misst BoroUI mit der eigenen Uhr. Kein Blitz, wenn die Leiste nur die Seite wechselt.
+- Neue Datei `Skins/ActionCooldown.lua`; ein Takt von 0,2 s läuft nur, solange ein Knopf abklingt.
+- Noch nicht im Spiel geprüft.

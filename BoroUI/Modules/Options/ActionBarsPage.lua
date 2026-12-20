@@ -219,6 +219,13 @@ function P.Build()
     s.check("Goldener Rand, wenn eine Fähigkeit nutzbar wird", function() return ns.Config:Get("actionbars").readyGlow ~= false end,
         cfgSet("actionbars", "readyGlow"), function() ns.ActionStateSkin.SyncUsable() end)
     s.note("Etwa Rache nach einem Block oder Hinrichten unter 20 %: Der Rand pulsiert im Kampf ein paar Sekunden. Fehlt nur Wut oder Mana, bleibt er aus.")
+    s.section("Abklingzeit", "Was der Knopf zeigt, solange seine Fähigkeit nicht bereit ist")
+    local function cooldowns() ns.ActionCooldownSkin.Sync() end
+    s.check("Symbol grau, solange die Fähigkeit abklingt", cfgGet("actionbars", "cdDesaturate"), cfgSet("actionbars", "cdDesaturate"), cooldowns)
+    s.check("Goldener Blitz, wenn die Abklingzeit endet", cfgGet("actionbars", "cdFlash"), cfgSet("actionbars", "cdFlash"), cooldowns)
+    s.row("Blitz ab einer Abklingzeit von", UI.Stepper(f, cfgGet("actionbars", "cdFlashMin"), cfgSet("actionbars", "cdFlashMin"),
+        0, 60, 2, function(v) return ("%d\194\160s"):format(v) end, cooldowns))
+    s.note("Die globale Abklingzeit zählt nicht. Die Dauer misst BoroUI selbst, vom Beginn bis zum Ende; eine verkürzte Abklingzeit zählt mit ihrer wirklichen Länge.")
     s.note("Gedrückt zeigt einen goldenen Schein, aktiv (Haltung an, automatischer Angriff) einen goldenen Rand. "
         .. "Die Tönung bei fehlendem Mana, Abklingzeit und Ladungen bleiben Blizzards. Ausgeblendete leere Plätze erscheinen, solange ein Zauber am Zeiger hängt. "
         .. "Ob leere Knöpfe überhaupt da sind, stellt Blizzards Edit Mode ein („Immer Knöpfe zeigen“).")

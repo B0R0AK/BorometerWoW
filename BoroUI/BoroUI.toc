@@ -59,6 +59,7 @@ Skins\BagBar.lua
 Skins\ActionButton.lua
 Skins\ActionText.lua
 Skins\ActionState.lua
+Skins\ActionCooldown.lua
 Skins\ActionBars.lua
 Skins\Totems.lua
 Skins\VehicleLeave.lua

@@ -21,6 +21,7 @@ local function styleOne(b)
     AS.Style(b)
     Skin.ActionText(b)
     ns.ActionStateSkin.Prepare(b)
+    ns.ActionCooldownSkin.Prepare(b)
 end
 
 -- Extra action button and zone ability (Retail only); their frame art is hidden by alpha.
@@ -98,6 +99,7 @@ Skin:Register("ActionBars", "Blizzard_ActionBar", function()
     AB.on = true
     full()
     ns.ActionStateSkin.Start()
+    ns.ActionCooldownSkin.Start()
     local function slots() later() end
     local function everything() later("full") end
     for _, e in ipairs(SLOT_EVENTS) do ns.Events:Register(e, owner, slots) end
