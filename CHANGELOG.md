@@ -1439,3 +1439,8 @@ Noch nicht im Spiel geprüft.
 
 ## Feed entfernt
 - Der Feed (Beute, Gold, Erfahrung und Ruf in einem eigenen Fenster) ist auf Wunsch des Eigentümers wieder entfernt, samt Einstellungen und Verschiebe-Kachel. HUD-Extras hat noch drei Bereiche: Infoleiste, Layout-Vorlagen, Ruhemodus.
+
+## Aktionsleisten „Scharf“, Infoleiste als Marken
+- Aktionsleisten: Das Aussehen „Frei“ ist entfernt (wer es eingestellt hatte, bekommt „Scharf“). Neue Kante „Scharf“: ein schwarzer Pixel als Rand, kein Metall, kein Schatten über dem Symbol. Knopf „Aussehen „Scharf“ einstellen“ setzt dazu 3 px Abstand, keine Fläche hinter den Leisten, zugeschnittene Symbole und den Glutrand bei Procs. „Leere Plätze: Nur im Kampf“ bleibt als Wahl.
+- Infoleiste: Jedes Feld ist jetzt eine eigene kleine Marke statt eines Abschnitts einer durchgehenden Leiste; die Reihe steht nebeneinander oder untereinander (neue Zeile „Untereinander statt nebeneinander“, „Abstand der Marken“). Warnfarben an Rand und Text: hell bei Taschen mit einem Zehntel oder weniger frei, Rüstung unter 50 %, Latenz über 200 ms; rot bei vollen Taschen, Rüstung unter 25 %, Latenz über 400 ms.
+- Noch nicht im Spiel geprüft.

@@ -1,7 +1,8 @@
 local _, ns = ...
 
--- Info bar: the minimap's info fields (gold, bags, durability, ...) as one short bar that can
--- stand anywhere. Off until switched on. Updates by event or one slow tick; no OnUpdate.
+-- Info bar: the minimap's info fields (gold, bags, durability, ...) as a row or a column of
+-- small marks that can stand anywhere. A mark that needs attention gets a coloured edge.
+-- Off until switched on. Updates by event or one slow tick; no OnUpdate.
 local M = {}
 ns.InfoBar = M
 local Theme = ns.Theme
@@ -12,12 +13,12 @@ ns.Config:Register("infobar", {
     enabled = false,
     fields = { gold = true, bags = true, durability = true, guild = true, friends = true, fps = true, latency = true },
     plate = true, alpha = 0.85,
-    size = 12, height = 24, gap = 18,
+    size = 12, height = 24, space = 6, vertical = false,
 })
 
-local PAD = 12
-local holder, plate
-local buttons, lines = {}, {}   -- key -> button; separator lines between the fields
+local EDGE = 10                 -- from the edge of a mark to its text
+local holder
+local buttons = {}              -- key -> button
 local shown = {}                -- the keys in the bar, in order
 local ticker, ticks = nil, 0
 local pending = false
@@ -34,6 +35,7 @@ local function button(key)
     b.def = F.DEFS[key]
     b.text = b:CreateFontString(nil, "OVERLAY")
     b.text:SetPoint("CENTER", 0, 0)
+    b.plate = Theme:Plate(b, { radius = Theme.radius.control, grad = Theme.grad.lift2, ring = C.hairStrong, keepRing = true })
     b:RegisterForClicks("AnyUp")
     b:SetScript("OnEnter", F.OnEnter)
     b:SetScript("OnLeave", F.OnLeave)
@@ -59,43 +61,53 @@ local function draw(key)
         b.last = text
         b.text:SetText(text)
         local w = F.TextWidth(b.text, text)
-        if w ~= b.w then b.w, changed = w, true end
+        if w ~= b.wide then b.wide, changed = w, true end
     end
     F.PaintInk(b)
+    -- Attention: the edge and the text take the warning colour.
+    local okWarn, level = pcall(def.warn or tostring, def)
+    level = okWarn and (level == "bad" or level == "warn") and level or nil
+    local ink = level == "bad" and C.neg or level == "warn" and C.lite or nil
+    if ink then b.text:SetTextColor(ink[1], ink[2], ink[3]) end
+    if b.level ~= level then
+        b.level = level
+        b.plate:SetRing(ink or C.hairStrong, ink and 1 or nil)
+    end
     return changed
 end
+function M.Button(key) return buttons[key] end  -- tests
 
--- Places the fields side by side, a thin line between two.
+-- Places the marks side by side or one under the other (then all as wide as the widest).
 local function layout()
     local o = cfg()
-    local x, n = PAD, 0
+    local wide = 0
+    for _, key in ipairs(shown) do
+        local b = buttons[key]
+        if b.has then wide = math.max(wide, b.wide or 0) end
+    end
+    local at = 0
     for _, key in ipairs(shown) do
         local b = buttons[key]
         b:SetShown(b.has == true)
         if b.has then
-            if n > 0 then
-                local line = lines[n]
-                if not line then
-                    line = holder:CreateTexture(nil, "ARTWORK")
-                    line:SetTexture(Theme.bar)
-                    line:SetVertexColor(C.hairStrong[1], C.hairStrong[2], C.hairStrong[3], C.hairStrong[4])
-                    lines[n] = line
-                end
-                line:ClearAllPoints()
-                line:SetPoint("LEFT", holder, "LEFT", x + o.gap / 2, 0)
-                line:SetSize(1, o.height - 12)
-                line:Show()
-                x = x + o.gap
-            end
+            local w = (o.vertical and wide or (b.wide or 0)) + 2 * EDGE
             b:ClearAllPoints()
-            b:SetPoint("LEFT", holder, "LEFT", x, 0)
-            b:SetSize(b.w or 0, o.height)
-            x = x + (b.w or 0)
-            n = n + 1
+            b:SetSize(w, o.height)
+            if o.vertical then
+                b:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -at)
+                at = at + o.height + o.space
+            else
+                b:SetPoint("LEFT", holder, "LEFT", at, 0)
+                at = at + w + o.space
+            end
         end
     end
-    for i = math.max(n, 1), #lines do lines[i]:Hide() end
-    holder:SetSize(math.max(60, x + PAD), o.height)
+    local long = math.max(at - o.space, 0)
+    if o.vertical then
+        holder:SetSize(math.max(40, wide + 2 * EDGE), math.max(o.height, long))
+    else
+        holder:SetSize(math.max(40, long), o.height)
+    end
 end
 
 -- Reads every field again.
@@ -137,7 +149,6 @@ M.Tick = tick
 local function build()
     holder = CreateFrame("Frame", "BoroUIInfoBar", UIParent)
     holder:SetFrameStrata("LOW")
-    plate = Theme:Plate(holder, { radius = Theme.radius.control, fill = C.pitch, alpha = 0.85, ring = C.hair })
     ns.Mover:Register(holder, "InfoBar", { "BOTTOM", "BOTTOM", 0, 150 }, "Infoleiste")
     M.holder = holder
 end
@@ -154,8 +165,6 @@ function M:Apply()
         return
     end
     if not holder then build() end
-    plate:SetShown(o.plate)
-    plate:SetFill(C.pitch, o.alpha)
     for _, b in pairs(buttons) do
         b:Hide()
         b.has = false
@@ -167,7 +176,10 @@ function M:Apply()
             local b = button(key)
             local def = b.def
             Theme:SetRole(b.text, "label", C.inkSoft, o.size)
-            b.last, b.w = nil, nil  -- the font may have changed: measure again
+            b.plate:SetShown(o.plate)
+            b.plate:SetFill(Theme.grad.lift2, o.alpha)
+            b.level = false  -- paint the edge again
+            b.last, b.wide = nil, nil  -- the font may have changed: measure again
             shown[#shown + 1] = key
             for _, e in ipairs(def.events or {}) do ns.Events:Register(e, M, mark) end
             if def.start then def.start(def) end

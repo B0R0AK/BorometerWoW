@@ -59,6 +59,12 @@ end
 local KINDS = { "world", "home", "both" }
 F.Register({
     key = "latency", label = "Latenz", tick = "fast",
+    warn = function()
+        local home, world = latency()
+        local v = math.max(home or 0, world or 0)
+        if v > 400 then return "bad" end
+        if v > 200 then return "warn" end
+    end,
     available = function() return has("GetNetStats") end,
     text = function()
         local home, world = latency()
@@ -124,6 +130,12 @@ F.Register({
     available = function() return C_Container ~= nil and C_Container.GetContainerNumFreeSlots ~= nil end,
     text = function() return L("Taschen %d"):format((bags())) end,
     ink = function() return bags() == 0 and C.neg or nil end,
+    -- For the info bar: "bad" when full, "warn" with a tenth or less left.
+    warn = function()
+        local free, total = bags()
+        if free == 0 then return "bad" end
+        if total > 0 and free * 10 <= total then return "warn" end
+    end,
     tip = function(_, add)
         local free, total = bags()
         add(L("Frei"), total > 0 and ("%d / %d"):format(free, total) or ("%d"):format(free))
@@ -155,6 +167,11 @@ F.Register({
     ink = function()
         local p = durability()
         return p and p < 25 and C.neg or nil
+    end,
+    warn = function()
+        local p = durability()
+        if p and p < 25 then return "bad" end
+        if p and p < 50 then return "warn" end
     end,
     tip = function(_, add) add(L("Niedrigster Wert der angelegten Ausrüstung")) end,
     hint = "Klick: Charakter",

@@ -46,7 +46,7 @@ function P.Build()
     -- Infoleiste.
     local g, st, apply, on = kit("infobar", ns.InfoBar)
     s.area("info", "Infoleiste")
-    s.section("Infoleiste", "Gold, Taschen, Haltbarkeit und mehr als kurze Leiste an einem festen Platz")
+    s.section("Infoleiste", "Gold, Taschen, Haltbarkeit und mehr als kleine Marken an einem festen Platz")
     s.check("Infoleiste zeigen", g("enabled"), st("enabled"), apply)
     s.note("Die Felder sind dieselben wie an der Minimap: ein Klick auf ein Feld öffnet, was dazugehört.")
     s.section("Felder", "Was in der Leiste steht; die Reihenfolge ist die der Minimap-Felder")
@@ -60,9 +60,12 @@ function P.Build()
     s.needs(on)
     s.row("Schriftgröße", UI.Stepper(f, g("size"), st("size"), 9, 18, 1, pt, apply))
     s.row("Höhe", UI.Stepper(f, g("height"), st("height"), 16, 40, 2, px, apply))
-    s.row("Abstand der Felder", UI.Stepper(f, g("gap"), st("gap"), 8, 40, 2, px, apply))
-    s.check("Fläche unter der Leiste", g("plate"), st("plate"), apply)
+    s.row("Abstand der Marken", UI.Stepper(f, g("space"), st("space"), 0, 20, 1, px, apply))
+    s.check("Untereinander statt nebeneinander", g("vertical"), st("vertical"), apply)
+    s.check("Fläche unter den Marken", g("plate"), st("plate"), apply)
     s.row("Deckkraft", UI.Stepper(f, g("alpha"), st("alpha"), 0.1, 1, 0.05, pct, apply))
+    s.note("Warnfarben: Taschen fast voll, Rüstung unter 50 % oder Latenz über 200 ms färben Rand und Text hell, "
+        .. "volle Taschen, Rüstung unter 25 % oder Latenz über 400 ms rot.")
 
     -- Layout-Vorlagen.
     local LP = ns.LayoutPresets

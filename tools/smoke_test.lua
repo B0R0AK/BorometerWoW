@@ -23969,7 +23969,7 @@ do
             assert(r1.PushedTexture.texture == ns.Theme.bar and r1.HighlightTexture.texture == ns.Theme.bar, "pressed and hover are washes")
             assert(r1.CheckedTexture.texture == AS.RING and r1.CheckedTexture.vcolor[1] == ns.Theme.color.gold[1], "active is the gold ring")
             -- Every setting of the page, and Blizzard's own updates in between.
-            for _, frame in ipairs({ "hair", "none", "metal" }) do
+            for _, frame in ipairs({ "hair", "sharp", "none", "metal" }) do
                 o.frame = frame
                 SK.Apply()
                 assert(AS.Parts(b1).style == frame, "edge style " .. frame)
@@ -23995,23 +23995,22 @@ do
             assert(AS.Parts(fx.buttons[4]).wellOn == false, "and hidden again after combat")
             asBlizzard(function() fx.reals[4].icon:Show() end)
             o.empty = "well"
-            -- The look "free": round mask on the symbol, no metal plate, round ring, round swipe.
+            -- The look "sharp": one black pixel, no shade over the symbol.
+            o.frame = "sharp"
+            SK.Apply()
+            local ps = AS.Parts(b1)
+            assert(ps.style == "sharp" and ps.rimOn == true and ps.shadeOn == false, "black edge, no shade")
+            -- The look that is gone falls to the plain one.
             o.frame = "free"
             SK.Apply()
-            local pf = AS.Parts(b1)
-            local round = ns.Theme.minimapShape.rounded
-            assert(pf.style == "free" and pf.mask and r1.icon.masks[pf.mask], "symbol cut to round corners")
-            assert(pf.rimOn == false and pf.backOn == true and pf.back.shown and pf.drop.shown, "no plate, dark ground and shadow instead")
-            assert(r1.CheckedTexture.texture == round.ring, "active is the round ring")
-            assert(ns.ActionStateSkin.State(b1).proc.texture == round.ring, "the proc ring is round too")
+            assert(o.frame == "sharp", "the old look becomes sharp")
             o.frame = "metal"
             SK.Apply()
-            assert(pf.rimOn == true and pf.backOn == false and not pf.back.shown, "back to metal: plate on, free parts off")
-            assert(pf.cut[r1.icon] == false and r1.CheckedTexture.texture == AS.RING, "corners and square ring are back")
+            assert(ps.shadeOn == true, "back to metal: the shade is back")
             -- One click sets the whole look.
-            ns.ActionBarsPage.SetFree()
-            assert(o.frame == "free" and o.empty == "ooc" and o.procGlow == "ember" and o.bars[1].spacing == 6, "preset sets all parts")
-            o.frame, o.empty, o.procGlow = "metal", "well", "blizzard"
+            ns.ActionBarsPage.SetSharp()
+            assert(o.frame == "sharp" and o.procGlow == "ember" and o.bars[1].spacing == 3 and o.bars[1].plate == false, "preset sets all parts")
+            o.frame, o.procGlow = "metal", "blizzard"
             for _, bar in pairs(o.bars) do bar.spacing = 4 end
             SK.Apply()
             o.crop, o.hover, o.extraArt = false, false, false
@@ -28004,7 +28003,7 @@ test("own frames, round: the bar's far end is soft by default and a full half ci
     OF:Apply()
 end)
 
-test("info bar: off by default; the chosen fields side by side with lines between, a click reads again, secrets stay out", function()
+test("info bar: off by default; the chosen fields as marks side by side or stacked, warning colours, secrets stay out", function()
     local IB = ns.InfoBar
     local o = ns.Config:Get("infobar")
     assert(o.enabled == false and IB.holder == nil, "off until switched on, no frame built")
@@ -28012,7 +28011,9 @@ test("info bar: off by default; the chosen fields side by side with lines betwee
     local keep = ns.Copy(o.fields)
     o.enabled = true
     wipe(o.fields)
-    o.fields.gold, o.fields.fps, o.fields.bags = true, true, true
+    o.fields.gold, o.fields.fps, o.fields.bags, o.fields.durability = true, true, true, true
+    local dur = S.info.dur
+    S.info.dur = { [5] = { 90, 100 } }
     IB:Apply()
     local h = IB.holder
     assert(h.shown and h.h == o.height and not ns.Mover.Unused("InfoBar"), "the bar stands, with a handle")
@@ -28032,6 +28033,22 @@ test("info bar: off by default; the chosen fields side by side with lines betwee
     S.info.fps = 144
     IB.Tick()
     S.info.fps = fps
+    -- Every field is a mark of its own; low armour colours its edge and text.
+    local mark = IB.Button("durability")
+    assert(mark.plate and mark.level == nil and mark.w == mark.wide + 20, "a mark with a plate around its text, no warning at 90 %")
+    S.info.dur = { [5] = { 40, 100 } }
+    IB.Refresh()
+    assert(mark.level == "warn" and mark.text.tc[1] == ns.Theme.color.lite[1], "under 50 %: light")
+    S.info.dur = { [5] = { 10, 100 } }
+    IB.Refresh()
+    assert(mark.level == "bad" and mark.text.tc[1] == ns.Theme.color.neg[1], "under 25 %: red")
+    S.info.dur = dur
+    -- One under the other: as high as its marks, all the same width.
+    o.vertical = true
+    IB:Apply()
+    assert(IB.Button("gold").points[1][1] == "TOPLEFT" and IB.Button("gold").w == mark.w, "stacked, all the same width")
+    assert(h.h == 4 * o.height + 3 * o.space, "as high as its marks")
+    o.vertical = false
     o.enabled = false
     IB:Apply()
     assert(not h.shown and ns.Mover.Unused("InfoBar"), "switched off: hidden")

@@ -103,12 +103,12 @@ local function barRows(s, f, i)
     s.note("„Zusammen mit“ gilt bei „Maus darüber“: Die Maus über einer der beiden Leisten zeigt beide. Ausgeblendete Knöpfe bleiben klickbar.")
 end
 
--- The look "free" in one click: round buttons, more air, empty slots in combat only, own proc ring.
-function P.SetFree()
+-- The look "sharp" in one click: black edge, tight rows, no bar ground, own proc ring.
+function P.SetSharp()
     local o = ns.Config:Get("actionbars")
-    o.frame, o.empty, o.procGlow = "free", "ooc", "ember"
+    o.frame, o.crop, o.procGlow = "sharp", true, "ember"
     for _, bar in pairs(o.bars) do
-        if type(bar) == "table" then bar.spacing, bar.plate, bar.empty = 6, false, nil end
+        if type(bar) == "table" then bar.spacing, bar.plate = 3, false end
     end
     local AB = ns.ActionBarsModule
     if AB and ns.Config:IsModuleEnabled("ActionBars") then AB:Layout() end
@@ -206,11 +206,11 @@ function P.Build()
     s.row("Leere Plätze", UI.Choice(f, AS.EMPTY, cfgGet("actionbars", "empty"), cfgSet("actionbars", "empty"), look))
     s.check("Symbole eckig zuschneiden", cfgGet("actionbars", "crop"), cfgSet("actionbars", "crop"), look)
     s.check("Schimmer unter dem Zeiger", cfgGet("actionbars", "hover"), cfgSet("actionbars", "hover"), look)
-    s.action("Aussehen „Frei“ einstellen", 220, "Runde Knöpfe ohne Fläche, 6 px Abstand, leere Plätze nur im Kampf, Glutrand bei Procs", function()
-        P.SetFree()
+    s.action("Aussehen „Scharf“ einstellen", 220, "Eckige Knöpfe mit schwarzem Rand, 3 px Abstand, keine Fläche, Glutrand bei Procs", function()
+        P.SetSharp()
         s.refresh()
     end)
-    s.note("„Frei“: runde Ecken, kein Metall, ein weicher Schatten. Der Knopf oben stellt dazu Abstand, leere Plätze und Procs passend ein; jede Zeile lässt sich danach einzeln ändern.")
+    s.note("„Scharf“: ein schwarzer Pixel als Rand, kein Metall, kein Schatten. Der Knopf oben stellt dazu Abstand, Fläche und Procs passend ein; jede Zeile lässt sich danach einzeln ändern.")
     s.section("Reichweite und Procs", "Was der Knopf über seinen Zauber zeigt")
     local function states() ns.ActionStateSkin.Sync() end
     s.check("Knopf rot tönen, wenn das Ziel außer Reichweite ist", function() return ns.Config:Get("actionbars").rangeTint ~= false end,
