@@ -108,6 +108,8 @@ Skin:Register("ActionBars", "Blizzard_ActionBar", function()
     ns.Events:Register("UPDATE_BINDINGS", owner, function() later("text") end)
     ns.Events:Register("ACTIONBAR_SHOWGRID", owner, function() AS.SetGrid(true) end)
     ns.Events:Register("ACTIONBAR_HIDEGRID", owner, function() AS.SetGrid(false) end)
+    ns.Events:Register("PLAYER_REGEN_DISABLED", owner, function() AS.SetFight(true) end)
+    ns.Events:Register("PLAYER_REGEN_ENABLED", owner, function() AS.SetFight(false) end)
     if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
         EventRegistry:RegisterCallback("EditMode.Exit", everything, owner)
     end

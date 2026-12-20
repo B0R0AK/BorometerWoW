@@ -21,7 +21,11 @@ local function cfg() return ns.Config:Get("actionbars") end
 local forgetSlots
 function ST.Prepare(b)
     local p = AS.Parts(b)
-    if not p or state[b] then return state[b] end
+    if not p then return end
+    if state[b] then
+        AS.Ring(state[b].proc)  -- the edge style may have changed
+        return state[b]
+    end
     forgetSlots()
     local over = p.icon or b
     local s = {}
@@ -38,11 +42,7 @@ function ST.Prepare(b)
     s.glow:SetAllPoints(over)
     s.glow:Hide()
     s.proc = b:CreateTexture(nil, "OVERLAY", nil, 6)
-    s.proc:SetTexture(AS.RING)
-    if type(s.proc.SetTextureSliceMargins) == "function" then
-        s.proc:SetTextureSliceMargins(10, 10, 10, 10)
-        s.proc:SetTextureSliceMode(Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched or 0)
-    end
+    AS.Ring(s.proc)
     s.proc:SetVertexColor(C.lite[1], C.lite[2], C.lite[3], 1)
     s.proc:SetPoint("TOPLEFT", b, "TOPLEFT", -2, 2)
     s.proc:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)

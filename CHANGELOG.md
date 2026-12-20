@@ -1422,3 +1422,10 @@ Noch nicht im Spiel geprüft.
 - Ein in der Infoleiste abgeschaltetes Feld, das zur Vorgabe gehört (Gold, Taschen, Haltbarkeit, Gilde, Freunde, fps, Latenz), war nach dem nächsten Einloggen wieder an. Es wird jetzt als „aus“ gespeichert.
 
 Noch nicht im Spiel geprüft.
+
+## Aktionsleisten: Aussehen „Frei“
+- Neue Kante „Frei“ (Aktionsleisten → Knöpfe → Kante): runde Ecken, keine Metallplatte, weicher Schatten über der Welt. Abklingzeit, aktiver Ring und Glutrand folgen der runden Form.
+- Leere Plätze: neue Wahl „Nur im Kampf“ (für alle Leisten oder je Leiste). Beim Ziehen eines Zaubers erscheinen sie wie bisher.
+- Knopf „Aussehen „Frei“ einstellen“: setzt Kante, 6 px Abstand, leere Plätze „Nur im Kampf“ und Glutrand in einem Klick. Ohne Klick ändert sich kein Profil.
+- Tasten je Leiste und Deckkraft außerhalb des Kampfs gab es schon (Aktionsleisten → Leiste → „Texte auf dieser Leiste“ und „Sichtbarkeit“).
+- Noch nicht im Spiel geprüft.

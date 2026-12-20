@@ -10,15 +10,18 @@ local isWidget = Skin.IsWidget
 local AS = {}
 ns.ActionButtonSkin = AS
 AS.RING = "Interface\\AddOns\\BoroUI\\Media\\slotring.tga"
-AS.FRAMES = { { "metal", "Metallkante" }, { "hair", "Feine Linie" }, { "none", "Ohne" } }
-AS.EMPTY = { { "well", "Dunkles Feld" }, { "hidden", "Ausblenden" } }
--- Edge width in interface pixels, per frame style.
-local EDGE = { metal = 2, hair = 1, none = 0 }
+AS.FRAMES = { { "metal", "Metallkante" }, { "hair", "Feine Linie" }, { "none", "Ohne" }, { "free", "Frei" } }
+-- "ooc": empty slots show in combat only.
+AS.EMPTY = { { "well", "Dunkles Feld" }, { "hidden", "Ausblenden" }, { "ooc", "Nur im Kampf" } }
+-- Edge width in interface pixels, per frame style. "free": round corners, no plate, a soft shadow.
+local EDGE = { metal = 2, hair = 1, none = 0, free = 1 }
+local ROUND = Theme.minimapShape.rounded
 local CROP = 0.08
 
 local parts = setmetatable({}, { __mode = "k" })  -- button -> its BoroUI regions
 local list = {}                                   -- styled buttons, in order
 local grid = false                                -- a spell hangs on the pointer: every slot shows
+local fight = false                               -- in combat
 
 local function cfg() return ns.Config:Get("actionbars") end
 local function usable(f)
@@ -45,6 +48,41 @@ local function wash(b, setter, getter, color, alpha, anchor)
     t:ClearAllPoints()
     t:SetAllPoints(anchor)
     return t
+end
+
+-- A gold ring that fits the edge style: round corners for "free", else the square ring.
+function AS.Ring(t)
+    local free = cfg().frame == "free"
+    t:SetTexture(free and ROUND.ring or AS.RING)
+    if type(t.SetTextureSliceMargins) == "function" then
+        local m = free and 0 or 10
+        t:SetTextureSliceMargins(m, m, m, m)
+        t:SetTextureSliceMode(Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched or 0)
+    end
+end
+
+-- Cuts a region to round corners, or gives it its corners back.
+local function cut(p, region, on)
+    if not region or type(region.AddMaskTexture) ~= "function" then return end
+    p.cut = p.cut or {}
+    if p.cut[region] == on then return end
+    p.cut[region] = on
+    if on then region:AddMaskTexture(p.mask) else region:RemoveMaskTexture(p.mask) end
+end
+
+-- The parts only "free" needs: mask, dark ground and shadow. Built on first use.
+local function freeParts(b, p)
+    if p.mask then return end
+    p.mask = b:CreateMaskTexture()
+    p.mask:SetTexture(ROUND.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    p.mask:SetAllPoints(p.icon or b)
+    p.back = b:CreateTexture(nil, "BACKGROUND", nil, -5)
+    p.back:SetTexture(ROUND.fill)
+    p.back:SetVertexColor(C.pitch[1], C.pitch[2], C.pitch[3], 1)
+    p.back:SetAllPoints(b)
+    p.drop = b:CreateTexture(nil, "BACKGROUND", nil, -6)
+    p.drop:SetTexture(ROUND.fill)
+    p.drop:SetVertexColor(0, 0, 0, 0.45)
 end
 
 -- Button units for `px` interface pixels (the buttons are scaled).
@@ -107,6 +145,21 @@ local function apply(b, p)
         end
     end
     p.shade:SetHeight(units(b, 3))
+    local free = style == "free"
+    if free then
+        freeParts(b, p)
+        local d = units(b, 2)
+        p.drop:ClearAllPoints()
+        p.drop:SetPoint("TOPLEFT", b, "TOPLEFT", -d / 2, -d)
+        p.drop:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", d / 2, -d)
+    end
+    -- The swipe of the cooldown takes the round shape too; the plain one comes back with the corners.
+    local swipe = icon and (usable(b.cooldown) and b.cooldown or (usable(b.Cooldown) and b.Cooldown)) or nil
+    if swipe and type(swipe.SetSwipeTexture) == "function" and (free or p.swipe) then
+        swipe:SetSwipeTexture(free and ROUND.mask or Theme.bar)
+        swipe:SetSwipeColor(0, 0, 0, 0.64)
+        p.swipe = free
+    end
     if style == "metal" then
         p.rim:SetFill(Theme.grad.lift2)
         p.rim:SetRing(C.hairStrong)
@@ -122,15 +175,15 @@ local function apply(b, p)
     p.highlight = h
     -- Pressed: gold wash; Blizzard puts its atlas back, the next pass sets the wash again.
     p.pushed = wash(b, "SetPushedTexture", "GetPushedTexture", C.gold, 0.38, over)
+    if p.mask then
+        for _, r in ipairs({ icon or false, p.well, p.shade, h or false, p.pushed or false }) do cut(p, r or nil, free) end
+    end
     -- Active: the gold ring over the edge.
     if type(b.SetCheckedTexture) == "function" then
         b:SetCheckedTexture(AS.RING)
         local t = get(b, "GetCheckedTexture")
         if t then
-            if type(t.SetTextureSliceMargins) == "function" then
-                t:SetTextureSliceMargins(10, 10, 10, 10)
-                t:SetTextureSliceMode(Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched or 0)
-            end
+            AS.Ring(t)
             t:SetDesaturated(false)
             t:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
             t:SetAlpha(1)
@@ -147,8 +200,15 @@ local function showSlot(p)
     local o = cfg()
     local filled = p.icon == nil or p.icon:IsShown()
     -- A bar can have its own choice for empty slots.
-    local on = filled or (p.bar and p.bar.empty or o.empty) ~= "hidden" or grid
-    local rim = on and p.style ~= "none"
+    local mode = p.bar and p.bar.empty or o.empty
+    local on = filled or grid or (mode ~= "hidden" and (mode ~= "ooc" or fight))
+    local free = p.style == "free"
+    local rim = on and p.style ~= "none" and not free
+    if p.back and p.backOn ~= (on and free) then
+        p.backOn = on and free
+        p.back:SetShown(p.backOn)
+        p.drop:SetShown(p.backOn)
+    end
     if p.rimOn ~= rim then
         p.rimOn = rim
         p.rim:SetShown(rim)
@@ -194,6 +254,11 @@ function AS.Slots()
         local p = parts[list[i]]
         if p then showSlot(p) end
     end
+end
+-- Combat began or ended: slots set to "in combat only" follow.
+function AS.SetFight(on)
+    fight = on and true or false
+    AS.Slots()
 end
 function AS.SetGrid(on)
     grid = on and true or false

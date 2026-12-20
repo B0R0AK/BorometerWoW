@@ -23984,7 +23984,36 @@ do
             S.fire("ACTIONBAR_SLOT_CHANGED", 4)
             settle()
             assert(AS.Parts(fx.buttons[4]).wellOn == true, "slot follows the event one frame later")
+            -- "In combat only": empty slots hide until combat begins.
+            asBlizzard(function() fx.reals[4].icon:Hide() end)
+            o.empty = "ooc"
+            SK.Apply()
+            assert(AS.Parts(fx.buttons[4]).wellOn == false, "empty slot hidden out of combat")
+            S.fire("PLAYER_REGEN_DISABLED")
+            assert(AS.Parts(fx.buttons[4]).wellOn == true, "empty slot shown in combat")
+            S.fire("PLAYER_REGEN_ENABLED")
+            assert(AS.Parts(fx.buttons[4]).wellOn == false, "and hidden again after combat")
+            asBlizzard(function() fx.reals[4].icon:Show() end)
             o.empty = "well"
+            -- The look "free": round mask on the symbol, no metal plate, round ring, round swipe.
+            o.frame = "free"
+            SK.Apply()
+            local pf = AS.Parts(b1)
+            local round = ns.Theme.minimapShape.rounded
+            assert(pf.style == "free" and pf.mask and r1.icon.masks[pf.mask], "symbol cut to round corners")
+            assert(pf.rimOn == false and pf.backOn == true and pf.back.shown and pf.drop.shown, "no plate, dark ground and shadow instead")
+            assert(r1.CheckedTexture.texture == round.ring, "active is the round ring")
+            assert(ns.ActionStateSkin.State(b1).proc.texture == round.ring, "the proc ring is round too")
+            o.frame = "metal"
+            SK.Apply()
+            assert(pf.rimOn == true and pf.backOn == false and not pf.back.shown, "back to metal: plate on, free parts off")
+            assert(pf.cut[r1.icon] == false and r1.CheckedTexture.texture == AS.RING, "corners and square ring are back")
+            -- One click sets the whole look.
+            ns.ActionBarsPage.SetFree()
+            assert(o.frame == "free" and o.empty == "ooc" and o.procGlow == "ember" and o.bars[1].spacing == 6, "preset sets all parts")
+            o.frame, o.empty, o.procGlow = "metal", "well", "blizzard"
+            for _, bar in pairs(o.bars) do bar.spacing = 4 end
+            SK.Apply()
             o.crop, o.hover, o.extraArt = false, false, false
             SK.Apply()
             assert(r1.icon.texCoord[1] == 0 and r1.HighlightTexture.alpha == 0, "uncropped, no shimmer")

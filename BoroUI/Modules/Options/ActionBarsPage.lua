@@ -103,6 +103,19 @@ local function barRows(s, f, i)
     s.note("„Zusammen mit“ gilt bei „Maus darüber“: Die Maus über einer der beiden Leisten zeigt beide. Ausgeblendete Knöpfe bleiben klickbar.")
 end
 
+-- The look "free" in one click: round buttons, more air, empty slots in combat only, own proc ring.
+function P.SetFree()
+    local o = ns.Config:Get("actionbars")
+    o.frame, o.empty, o.procGlow = "free", "ooc", "ember"
+    for _, bar in pairs(o.bars) do
+        if type(bar) == "table" then bar.spacing, bar.plate, bar.empty = 6, false, nil end
+    end
+    local AB = ns.ActionBarsModule
+    if AB and ns.Config:IsModuleEnabled("ActionBars") then AB:Layout() end
+    if ns.ActionBarSkin then ns.ActionBarSkin.Apply() end
+    if ns.ActionStateSkin then ns.ActionStateSkin.Sync() end
+end
+
 -- Texts and empty slots of one bar: free under the gate, they belong to the look.
 local function barLook(s, f, i)
     local UI = ns.UI
@@ -117,7 +130,7 @@ local function barLook(s, f, i)
     s.check("Tastenbelegung", isOn("hotkey"), st("hotkey"), text)
     s.check("Makroname", isOn("macro"), st("macro"), text)
     s.check("Anzahl", isOn("counts"), st("counts"), text)
-    s.row("Leere Plätze", UI.Choice(f, { { "all", "Wie alle" }, { "well", "Dunkles Feld" }, { "hidden", "Ausblenden" } },
+    s.row("Leere Plätze", UI.Choice(f, { { "all", "Wie alle" }, { "well", "Dunkles Feld" }, { "hidden", "Ausblenden" }, { "ooc", "Nur im Kampf" } },
         function() return AB.BarConfig(i()).empty or "all" end,
         function(v) AB.BarConfig(i()).empty = v ~= "all" and v or nil end,
         function()
@@ -193,6 +206,11 @@ function P.Build()
     s.row("Leere Plätze", UI.Choice(f, AS.EMPTY, cfgGet("actionbars", "empty"), cfgSet("actionbars", "empty"), look))
     s.check("Symbole eckig zuschneiden", cfgGet("actionbars", "crop"), cfgSet("actionbars", "crop"), look)
     s.check("Schimmer unter dem Zeiger", cfgGet("actionbars", "hover"), cfgSet("actionbars", "hover"), look)
+    s.action("Aussehen „Frei“ einstellen", 220, "Runde Knöpfe ohne Fläche, 6 px Abstand, leere Plätze nur im Kampf, Glutrand bei Procs", function()
+        P.SetFree()
+        s.refresh()
+    end)
+    s.note("„Frei“: runde Ecken, kein Metall, ein weicher Schatten. Der Knopf oben stellt dazu Abstand, leere Plätze und Procs passend ein; jede Zeile lässt sich danach einzeln ändern.")
     s.section("Reichweite und Procs", "Was der Knopf über seinen Zauber zeigt")
     local function states() ns.ActionStateSkin.Sync() end
     s.check("Knopf rot tönen, wenn das Ziel außer Reichweite ist", function() return ns.Config:Get("actionbars").rangeTint ~= false end,
