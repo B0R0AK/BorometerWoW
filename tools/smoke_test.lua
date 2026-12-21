@@ -22527,6 +22527,21 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         assert(who == "Anna Bell" and what == "TASCHEN VON", "other languages: the player's own name is found")
         UnitName = nameWas
         assert(BG.Split("Bank") == nil, "a title without a name stays Baganator's")
+        -- A window that does not name its buttons: the name plate comes from the buttons' tags.
+        local t3 = bz("FontString")
+        bzW(t3).text = "Anna Bell's Bags"
+        local win3 = bz("Frame", { TitleText = t3 })
+        fx.report("ButtonFrame", win3, { "backpack" })
+        assert(BG.NamePlate(win3) == nil, "no buttons known yet: Baganator's title stays")
+        local viewB, gear = bzButton("Button"), bzButton("Button")
+        bzW(viewB).GetParent = function() return win3 end
+        bzW(gear).GetParent = function() return win3 end
+        fx.report("IconButton", viewB, { "allCharacters" })
+        fx.report("IconButton", gear, { "customise" })
+        local np3 = BG.NamePlate(win3)
+        assert(np3 and np3.name.text == "Anna Bell" and np3.holder.points[1][2] == viewB and bzW(t3).alpha == 0,
+            "name plate built once the tagged buttons arrive")
+        npcShow(win3, false)  -- closed again: later tests count the open windows
         local v1 = bzW(fx.views[1])
         -- The client replaces a point of the same name; the stub lists the new one after it.
         assert(v1.points[#v1.points][1] == "TOPLEFT" and v1.points[#v1.points][5] == y0 - 6,

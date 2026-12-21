@@ -1459,3 +1459,4 @@ Noch nicht im Spiel geprüft.
 - Alle Symbolknöpfe sind gleiche, erhabene Felder mit sichtbarem Rand; hell unter dem Zeiger.
 - Der Schalter „Baganator: im Titel nur den Vornamen zeigen“ wirkt jetzt auf das Namensschild.
 - Noch nicht im Spiel geprüft.
+- Baganator: Das Namensschild erschien im Spiel nicht, weil BoroUI die Kopfknöpfe unter Namen suchte, die das Fenster nicht trägt. Es findet sie jetzt über Baganators Markierungen an den Knöpfen. Noch nicht im Spiel geprüft.

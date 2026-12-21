@@ -70,7 +70,8 @@ end
 local levelling = false
 function BG.Level(frame)
     local head = heads[frame] or {}
-    local views, right = frame.TopButtons or head.views, frame.CustomiseButton or head.right
+    local views = type(frame.TopButtons) == "table" and frame.TopButtons or head.views
+    local right = usable(frame.CustomiseButton) and frame.CustomiseButton or head.right
     if type(views) ~= "table" or not usable(right) or InCombatLockdown() then return end
     levelling = true
     -- First the row on the right to the height of the close button, then the view buttons to that row.
@@ -139,9 +140,9 @@ function BG.Split(text)
 end
 
 -- The button of the head that stands furthest left on the right side: the name ends before it.
-local function rightEdge(frame, last, right)
+local function rightEdge(head, last, right)
     local from, level, best, bestLeft = last:GetRight(), middle(right), nil, nil
-    for _, b in ipairs((heads[frame] or {}).all or {}) do
+    for _, b in ipairs(head.all or {}) do
         local left, at = b:GetLeft(), middle(b)
         if type(left) == "number" and ns.IsPlain(left) and type(from) == "number" and ns.IsPlain(from) and at and level
             and left > from and math.abs(at - level) < 8 and (not bestLeft or left < bestLeft) then
@@ -155,12 +156,38 @@ end
 
 local plates = setmetatable({}, { __mode = "k" })  -- window -> { holder, name, label }
 function BG.NamePlate(frame) return plates[frame] end  -- tests
-local function namePlate(frame, title)
-    local views, right = frame.TopButtons, frame.CustomiseButton
-    local last = type(views) == "table" and views[#views]
-    if not (usable(last) and usable(right)) then return end
+local titles = setmetatable({}, { __mode = "k" })  -- window -> its title text
+-- The buttons of a window's head: from the window's own fields, or the ones remembered by their tags
+-- (their parent is the window or a frame inside it).
+local function headOf(frame)
+    if heads[frame] then return heads[frame] end
+    for parent, head in pairs(heads) do
+        local up = parent
+        for _ = 1, 3 do
+            up = isWidget(up) and type(up.GetParent) == "function" and up:GetParent()
+            if up == frame then return head end
+        end
+    end
+end
+-- Runs when the window is reported and again with every symbol button: whichever comes last builds it.
+local function namePlate(frame)
+    local title, head = titles[frame], headOf(frame) or {}
+    local views = type(frame.TopButtons) == "table" and frame.TopButtons or head.views
+    local right = usable(frame.CustomiseButton) and frame.CustomiseButton or head.right
+    if plates[frame] or not title or type(views) ~= "table" or not usable(views[1]) or not usable(right) then return end
     for _, view in ipairs(views) do
         if usable(view) then follow(frame, view, right) end
+    end
+    -- The view button that stands furthest right: the name starts after it.
+    local function lastView()
+        local best, bestRight = views[#views], nil
+        for _, view in ipairs(views) do
+            local edge = usable(view) and view:GetRight()
+            if type(edge) == "number" and ns.IsPlain(edge) and (not bestRight or edge > bestRight) then
+                best, bestRight = view, edge
+            end
+        end
+        return best
     end
     local holder = CreateFrame("Frame", nil, frame)
     holder:SetHeight(30)
@@ -184,7 +211,8 @@ local function namePlate(frame, title)
         holder:SetShown(who ~= nil)
         title:SetAlpha(who and 0 or 1)
         if not who then return end
-        local edge, pad = rightEdge(frame, last, right)
+        local last = lastView()
+        local edge, pad = rightEdge(head, last, right)
         holder:ClearAllPoints()
         holder:SetPoint("LEFT", last, "RIGHT", GAP, 0)
         holder:SetPoint("RIGHT", edge, "LEFT", -pad, 0)
@@ -226,8 +254,9 @@ local function window(frame, tags)
     for tag in pairs(tags) do name = name or WINDOW_NAME[tag] end
     CS.Window(frame, name)
     if first then
-        if isWidget(title) then namePlate(frame, title) end
+        if isWidget(title) then titles[frame] = title end
     end
+    namePlate(frame)
     if not watchers[frame] then
         local w = PS.Watcher("Baganator", paintTabs)
         watchers[frame] = w
@@ -310,6 +339,13 @@ local function iconButton(b, tags)
     end
     for _, view in ipairs(head.views) do follow(frame, view, head.right) end
     if head.right then relevel(frame) end
+    -- The window is the parent or stands a few steps above it.
+    local win = frame
+    for _ = 1, 4 do
+        if not isWidget(win) then break end
+        if titles[win] then namePlate(win) break end
+        win = type(win.GetParent) == "function" and win:GetParent()
+    end
 end
 
 local function editBox(box)
