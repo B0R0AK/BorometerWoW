@@ -160,6 +160,35 @@ local function placeTitle(frame, title, name)
     fit()
 end
 
+-- Option "first name only": "Anna Bell's Bags" becomes "Anna's Bags". Baganator writes the title
+-- again whenever it shows a character, so BoroUI shortens it on show and when the title's width changes.
+ns.Config:Register("baganator", { firstName = false })
+function BG.Short(text)
+    if type(text) ~= "string" or not ns.IsPlain(text) then return end
+    local first, rest = text:match("^(%S+)%s+%S-('s%s.*)$")
+    if first then return first .. rest end
+    -- Other languages: cut the player's own name where it stands.
+    local name = UnitName("player")
+    if type(name) ~= "string" or not ns.IsPlain(name) then return end
+    local given = name:match("^(%S+)%s")
+    local from, to = text:find(name, 1, true)
+    if given and from then return text:sub(1, from - 1) .. given .. text:sub(to + 1) end
+end
+local function shorten(title)
+    if not ns.Config:Get("baganator").firstName then return end
+    local short = BG.Short(title:GetText())
+    if short then title:SetText(short) end
+end
+local function watchTitle(frame, title)
+    local watch = CreateFrame("Frame", nil, frame)
+    watch:SetPoint("TOPLEFT", title, "TOPLEFT", 0, 0)
+    watch:SetPoint("BOTTOMRIGHT", title, "BOTTOMRIGHT", 0, 0)
+    local function later() C_Timer.After(0, function() ns.Debug.Guard("Skin:Baganator:Title", shorten, title) end) end
+    watch:SetScript("OnShow", later)
+    watch:SetScript("OnSizeChanged", later)
+    later()
+end
+
 -- One of Baganator's windows.
 local function window(frame, tags)
     local first = once(frame)
@@ -172,7 +201,10 @@ local function window(frame, tags)
     for tag in pairs(tags) do name = name or WINDOW_NAME[tag] end
     CS.Window(frame, name)
     if first then
-        if isWidget(title) then placeTitle(frame, title, name) end
+        if isWidget(title) then
+            placeTitle(frame, title, name)
+            watchTitle(frame, title)
+        end
     end
     if not watchers[frame] then
         local w = PS.Watcher("Baganator", paintTabs)
@@ -229,6 +261,36 @@ local function button(b)
     CS.Button(b)
 end
 
+-- The symbol buttons beside a search field get the field's box at the field's height, so the row
+-- reads as one. Baganator reports field and buttons in any order: both sides try.
+local rows = setmetatable({}, { __mode = "k" })  -- parent -> { box = search field, buttons = {...} }
+local function rowOf(region)
+    local parent = type(region.GetParent) == "function" and region:GetParent()
+    if not isWidget(parent) then return end
+    rows[parent] = rows[parent] or { buttons = {} }
+    return rows[parent]
+end
+local function rowBoxes(row)
+    local box = row.box
+    if not box then return end
+    local high = box:GetHeight()
+    if type(high) ~= "number" or not ns.IsPlain(high) or high <= 0 then high = 26 end
+    for _, b in ipairs(row.buttons) do
+        -- Only buttons that stand on the field's height: others with the same parent stay bare.
+        local at, top, bottom = middle(b), box:GetTop(), box:GetBottom()
+        local beside = not (at and type(top) == "number" and type(bottom) == "number" and ns.IsPlain(top)
+            and ns.IsPlain(bottom)) or (at <= top and at >= bottom)
+        if beside and not extras[b] then
+            local hold = CreateFrame("Frame", nil, b)
+            hold:SetPoint("LEFT", b, "LEFT", 1, 0)
+            hold:SetPoint("RIGHT", b, "RIGHT", -1, 0)
+            hold:SetHeight(high + 4)  -- the field's box stands 2 out on each side
+            extras[b] = Theme:Plate(b, { anchor = hold, radius = R.control, fill = C.wellDeep, ring = C.hairStrong,
+                keepRing = true })
+        end
+    end
+end
+
 -- Symbol buttons: no box, like the close button; the symbol in soft ink, a light field under the pointer.
 local VIEW = { bank = true, guildBank = true, allCharacters = true }
 local function iconButton(b, tags)
@@ -245,6 +307,13 @@ local function iconButton(b, tags)
     -- Remember the buttons of the head by Baganator's tags, for windows that do not name them.
     local frame = type(b.GetParent) == "function" and b:GetParent()
     if not isWidget(frame) or type(tags) ~= "table" then return end
+    local head = tags.customise or tags.sort
+    for tag in pairs(tags) do head = head or VIEW[tag] end
+    if not head then
+        local row = rowOf(b)
+        row.buttons[#row.buttons + 1] = b
+        rowBoxes(row)
+    end
     local head = heads[frame] or { views = {} }
     heads[frame] = head
     if tags.customise then head.right = b end
@@ -255,10 +324,15 @@ local function iconButton(b, tags)
     if head.right then relevel(frame) end
 end
 
-local function editBox(box)
+local function editBox(box, tags, kind)
     if not once(box) then return end
     Parts.EditBox(box)
     if CS.IsTexture(box.searchIcon) then Skin.Tint(box.searchIcon, C.dim, true) end
+    local row = kind == "SearchBox" and rowOf(box)
+    if row then
+        row.box = box
+        rowBoxes(row)
+    end
 end
 
 local function tab(t)
@@ -371,7 +445,7 @@ local function inksNow()
     ns.Debug.Guard("Skin:Baganator", Parts.PaintInks)
 end
 local function apply(kind, region, tags)
-    ns.Debug.Guard(LABEL[kind], HANDLERS[kind], region, tags)
+    ns.Debug.Guard(LABEL[kind], HANDLERS[kind], region, tags, kind)
     if not REGION_ONLY[kind] then return Parts.PaintInks() end
     if inksPending then return end
     inksPending = true

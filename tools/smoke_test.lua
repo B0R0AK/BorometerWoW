@@ -22531,6 +22531,22 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         fx.report("IconButton", fx.iconButton, { "sort" })
         assert(bzW(fx.iconButton.Left).alpha == 0 and bzW(fx.iconArt).vcolor[1] == T.color.inkSoft[1], "symbol button: quiet, symbol in soft ink")
         assert(BG.Extras[fx.iconButton] == nil, "symbol button: no box, like the close button")
+        -- Beside a search field the symbol buttons carry the field's box, whichever is reported first.
+        local bar, field, star = bz("Frame"), bz("EditBox"), bzButton("Button")
+        bzW(field).GetParent = function() return bar end
+        bzW(star).GetParent = function() return bar end
+        bzW(field).h = 22
+        fx.report("IconButton", star, {})
+        assert(BG.Extras[star] == nil, "no field yet: no box")
+        fx.report("SearchBox", field)
+        assert(BG.Extras[star], "symbol button beside the search field: the field's box")
+        -- Title with the first name only: off by default, then "Anna Bell's Bags" -> "Anna's Bags".
+        assert(BG.Short("Anna Bell's Bags") == "Anna's Bags" and BG.Short("Anna's Bags") == nil, "first name only")
+        local nameWas = UnitName
+        UnitName = function() return "Anna Bell" end
+        assert(BG.Short("Taschen von Anna Bell") == "Taschen von Anna", "other languages: the player's own name is cut")
+        UnitName = nameWas
+        assert(ns.Config:Get("baganator").firstName == false, "the title stays as it is until the option is set")
         -- Bag places above the window: one tray of BoroUI's own from the first place to the last.
         local slotA, slotB = bzButton("Button"), bzButton("Button")
         local row = bz("Frame")
