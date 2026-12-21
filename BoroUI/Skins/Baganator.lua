@@ -120,7 +120,7 @@ function BG.Probe(view) return probes[view] end  -- tests
 -- the buttons of the head, a small label ("BAGS") and below it the name alone. The name shrinks
 -- until it fits; Baganator's own title only turns invisible. A title that cannot be split stays.
 ns.Config:Register("baganator", { firstName = false })
-local NAME_MAX, NAME_MIN, GAP = 15, 10, 8
+local NAME_MAX, NAME_MIN, GAP = 13, 9, 8
 function BG.Split(text)
     if type(text) ~= "string" or not ns.IsPlain(text) then return end
     local name, label = text:match("^(.-)'s%s+(.+)$")
@@ -137,6 +137,38 @@ function BG.Split(text)
     -- Capitals only for plain letters: string.upper does not know umlauts.
     if not label:find("[\128-\255]") then label = label:upper() end
     return name, label
+end
+
+-- The room for the name: the widest gap between two neighbouring buttons of the head, whatever
+-- Baganator calls them. Answers the button left of the gap and the one right of it.
+local function within(frame, parent)
+    for _ = 1, 4 do
+        if parent == frame then return true end
+        parent = isWidget(parent) and type(parent.GetParent) == "function" and parent:GetParent()
+    end
+end
+local function widestGap(frame, right)
+    local level, row, all = middle(right), {}, {}
+    -- Every symbol button in the window, whichever frame inside it is the parent.
+    for parent, head in pairs(heads) do
+        if within(frame, parent) then
+            for _, b in ipairs(head.all) do all[#all + 1] = b end
+        end
+    end
+    for _, b in ipairs(all) do
+        local left, edge, at = b:GetLeft(), b:GetRight(), middle(b)
+        if level and at and math.abs(at - level) < 8 and type(left) == "number" and type(edge) == "number"
+            and ns.IsPlain(left) and ns.IsPlain(edge) then
+            row[#row + 1] = { b = b, left = left, right = edge }
+        end
+    end
+    table.sort(row, function(a, b) return a.left < b.left end)
+    local from, to, wide = nil, nil, 0
+    for i = 1, #row - 1 do
+        local gap = row[i + 1].left - row[i].right
+        if gap > wide then from, to, wide = row[i].b, row[i + 1].b, gap end
+    end
+    return from, to
 end
 
 -- The button of the head that stands furthest left on the right side: the name ends before it.
@@ -190,9 +222,9 @@ local function namePlate(frame)
         return best
     end
     local holder = CreateFrame("Frame", nil, frame)
-    holder:SetHeight(30)
+    holder:SetHeight(24)  -- two lines inside the head, which is about 30 high
     local label = holder:CreateFontString(nil, "OVERLAY")
-    label:SetFont(Theme.bodyBold, 9, "")
+    label:SetFont(Theme.bodyBold, 8, "")
     label:SetTextColor(C.dim[1], C.dim[2], C.dim[3], 1)
     label:SetPoint("TOP", holder, "TOP", 0, 0)
     local name = holder:CreateFontString(nil, "OVERLAY")
@@ -211,8 +243,13 @@ local function namePlate(frame)
         holder:SetShown(who ~= nil)
         title:SetAlpha(who and 0 or 1)
         if not who then return end
-        local last = lastView()
-        local edge, pad = rightEdge(head, last, right)
+        local last, edge = widestGap(frame, right)
+        local pad = GAP
+        -- Positions not known yet: the last view button and the settings button, as reported.
+        if not last then
+            last = lastView()
+            edge, pad = rightEdge(head, last, right)
+        end
         holder:ClearAllPoints()
         holder:SetPoint("LEFT", last, "RIGHT", GAP, 0)
         holder:SetPoint("RIGHT", edge, "LEFT", -pad, 0)

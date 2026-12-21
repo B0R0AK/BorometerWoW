@@ -1460,3 +1460,4 @@ Noch nicht im Spiel geprüft.
 - Der Schalter „Baganator: im Titel nur den Vornamen zeigen“ wirkt jetzt auf das Namensschild.
 - Noch nicht im Spiel geprüft.
 - Baganator: Das Namensschild erschien im Spiel nicht, weil BoroUI die Kopfknöpfe unter Namen suchte, die das Fenster nicht trägt. Es findet sie jetzt über Baganators Markierungen an den Knöpfen. Noch nicht im Spiel geprüft.
+- Baganator: Das Namensschild stand zu weit links (unter dem dritten Ansichtsknopf) und ragte in die Suchzeile. Der Name steht jetzt in der größten Lücke zwischen den Kopfknöpfen, gleich wie Baganator sie nennt; das Schild ist niedriger (Etikett 8, Name höchstens 13 Punkt). Noch nicht im Spiel geprüft.

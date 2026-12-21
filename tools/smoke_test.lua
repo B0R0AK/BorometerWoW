@@ -22506,19 +22506,19 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         fx.views[1]:SetPoint("TOPLEFT", fx.bags, "TOPLEFT", 2, y0)
         bzW(fx.views[1]).bottom, bzW(fx.views[1]).h = 106, 24
         bzW(fx.customise).bottom, bzW(fx.customise).h = 100, 24
-        -- The name plate: label and name of BoroUI's own between the buttons; 13 points fit the
-        -- room (400 - 70 - 100 - 8 = 222; a letter is 1.85 wide per point of size).
+        -- The name plate: label and name of BoroUI's own between the buttons; 11 points fit the
+        -- room (400 - 70 - 100 - 8 = 222; a letter is 2.1 wide per point of size).
         bzW(fx.bags.TitleContainer.TitleText).text = "Anna Bell's Bags"
-        S.stringWidth = function(w) return w.font and w.font[1] == T.display and w.text and #w.text * 1.85 * w.font[2] or nil end
+        S.stringWidth = function(w) return w.font and w.font[1] == T.display and w.text and #w.text * 2.1 * w.font[2] or nil end
         fx.report("ButtonFrame", fx.bags, { "backpack" })
         local np = BG.NamePlate(fx.bags)
         assert(np and np.name.text == "Anna Bell" and np.label.text == "BAGS", "title split into label and name")
-        assert(np.name.font[1] == T.display and np.name.font[2] == 13, "a long name shrinks until it fits, got " .. tostring(np.name.font[2]))
+        assert(np.name.font[1] == T.display and np.name.font[2] == 11, "a long name shrinks until it fits, got " .. tostring(np.name.font[2]))
         assert(bzW(fx.bags.TitleContainer.TitleText).alpha == 0, "Baganator's own title only turns invisible")
         assert(np.holder.points[1][2] == fx.views[3] and np.holder.points[2][2] == fx.customise, "between the view buttons and the buttons on the right")
         ns.Config:Get("baganator").firstName = true
         np.Update()
-        assert(np.name.text == "Anna" and np.name.font[2] == 15, "option: first name only, at full size")
+        assert(np.name.text == "Anna" and np.name.font[2] == 13, "option: first name only, at full size")
         ns.Config:Get("baganator").firstName = false
         S.stringWidth = nil
         local nameWas = UnitName
@@ -22541,6 +22541,16 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         local np3 = BG.NamePlate(win3)
         assert(np3 and np3.name.text == "Anna Bell" and np3.holder.points[1][2] == viewB and bzW(t3).alpha == 0,
             "name plate built once the tagged buttons arrive")
+        -- Positions known: the name stands in the widest gap of the row, whatever the buttons are called.
+        local lockB = bzButton("Button")
+        bzW(lockB).GetParent = function() return win3 end
+        fx.report("IconButton", lockB, {})
+        for b, at in pairs({ [viewB] = { 10, 40 }, [lockB] = { 300, 330 }, [gear] = { 334, 364 } }) do
+            bzW(b).left, bzW(b).w, bzW(b).bottom, bzW(b).h = at[1], at[2] - at[1], 100, 22
+        end
+        np3.Update()
+        local hp = np3.holder.points
+        assert(hp[#hp - 1][2] == viewB and hp[#hp][2] == lockB, "name between the last button on the left and the first on the right")
         npcShow(win3, false)  -- closed again: later tests count the open windows
         local v1 = bzW(fx.views[1])
         -- The client replaces a point of the same name; the stub lists the new one after it.
