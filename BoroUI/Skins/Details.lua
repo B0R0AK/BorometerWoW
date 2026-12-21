@@ -10,9 +10,9 @@ local D = {}
 ns.DetailsSkin = D
 D.NAME = "BoroUI"
 -- Raised with every change of the skin data: windows with the skin take it once (D.Migrate).
-D.VERSION = 4
+D.VERSION = 5
 -- The skin's version as Details shows it; windows keep their look until the player clicks.
-D.LOOK = 5
+D.LOOK = 6
 local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
 D.FILE = MEDIA .. "details-skin.tga"
 local HEAD_FILE = MEDIA .. "details-head.tga"
@@ -43,8 +43,8 @@ local NOT_LOOK = {
     posicao = true, libwindow = true, skin = true, skin_custom = true, hide_on_context = true, automation = true,
     auto_current = true, source_type = true, hide_out_of_combat = true, tooltip = true, line_no_tooltip = true,
     show_interrupt_casts = true, micro_displays_locked = true, menu_icons = true, auto_hide = true, scale = true,
-    following = true, bars_grow_direction = true, bars_sort_direction = true, auto_hide_menu = true, menu_alpha = true,
-    total_bar = true, strata = true, grab_on_top = true, ignore_mass_showhide = true, window_scale = true,
+    following = true, bars_grow_direction = true, bars_sort_direction = true, menu_alpha = true,
+    strata = true, grab_on_top = true, ignore_mass_showhide = true, window_scale = true,
 }
 local function isLook(k)
     return type(k) == "string" and not NOT_LOOK[k] and not k:find("^__") and not k:find("^switch_")
@@ -89,7 +89,7 @@ function D.SkinTable()
         author = "BoroUI",
         version = tostring(D.LOOK),
         site = "",
-        desc = L("BoroUI-Standard: flache Balken in Klassenfarbe, Zeilenhöhe 30, ohne Symbole, durchsichtig, Anton im Kopf."),
+        desc = L("BoroUI-Tafel: Rangliste mit Klassensymbol, Füllstand in einer Farbe, Summenzeile, Zeilenhöhe 22."),
         no_cache = true,
         can_change_alpha_head = true,
         -- Places Details reads from every skin (icons and corners of its frame pieces).

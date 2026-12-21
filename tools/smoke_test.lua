@@ -402,22 +402,25 @@ local function meterBefore()
     m.valueFont, m.textEdge = nil, nil
 end
 
-test("meter: new profiles start in the Details look, read from the Details profile template", function()
+test("meter: new profiles start in the Details look, with fixed values of its own", function()
     local d = ns.Config:Defaults("meter")
-    local w = ns.DetailsProfileData.instances[1]
-    local ri = w.row_info
-    assert(d.row.on and d.row.icon.show == false and ri.no_icon, "no symbols, as in Details")
-    assert(math.abs(d.fill - (1 - ri.overlay_color[4])) < 1e-9 and d.fill == 0.58, "fill share = Details' overlay")
-    assert(d.nameSize == ri.texts[1].font.size and d.valueSize == ri.texts[2].font.size and d.nameSize == 13, "type sizes")
+    assert(d.row.on and d.row.icon.show == false, "no symbols")
+    assert(d.fill == 0.58, "fill share")
+    assert(d.nameSize == 13 and d.valueSize == 13, "type sizes")
     assert(d.nameFont == "body" and d.valueFont == "display" and d.titleFont == "display", "text face and Anton")
-    assert(d.titleSize == w.attribute_text.text_size and d.headerAlpha == 0.97, "title as in Details")
-    assert(d.cardAlpha == w.bg_alpha and d.cardAlpha == 0 and d.chrome == "flat" and d.border == false, "clear ground, no border")
+    assert(d.titleSize == 13 and d.headerAlpha == 0.97, "title")
+    assert(d.cardAlpha == 0 and d.chrome == "flat" and d.border == false, "clear ground, no border")
     assert(d.edge == false and d.sheen == false and d.barRound == false and d.barTexture == "flat", "flat bars")
     assert(d.laneColor == "comb" and d.laneAlpha == 1 and d.colorMode == "class" and d.lightCap == 1, "lane and colours")
-    assert(d.row.name.x == ri.texts[1].anchor.x and d.row.value.x == ri.texts[4].anchor.x, "text places")
-    assert(d.textEdge == nil and d.outline == "shadow" and DMS.TextEdge(d) == "shadow", "thin shadow, as Details' texts")
+    assert(d.row.name.x == 3 and d.row.value.x == 0, "text places")
+    assert(d.textEdge == nil and d.outline == "shadow" and DMS.TextEdge(d) == "shadow", "thin shadow")
     local v = ns.MeterDetailsLook.Values()
-    assert(v.blizz.barHeight == 30 and v.blizz.barHeight == ri.height and v.blizz.padding == 4, "row height and spacing")
+    assert(v.blizz.barHeight == 30 and v.blizz.padding == 4, "row height and spacing")
+    -- The skin for Details! is a table since: rows 22 high with class symbols, one colour, a total row.
+    local w = ns.DetailsProfileData.instances[1]
+    assert(w.row_info.height == 22 and w.row_info.no_icon == false and w.row_info.texture_class_colors == false,
+        "Details skin: low rows, class symbols, fill in one colour")
+    assert(w.total_bar.enabled and w.attribute_text.show_timer, "Details skin: total row and the fight's time")
 end)
 
 test("meter: a profile takes the look 'Schmal' once; the template sets it again on click", function()
@@ -9222,7 +9225,8 @@ test("Details: the skin goes into Details' skin choice, nothing is applied by it
     assert(cp.attribute_text.text_face == "BoroUI Anton" and t.media["font:BoroUI Anton"] == ns.Theme.display, "title in Anton")
     local ri = cp.row_info
     assert(ri.texture == "BoroUI Flach" and t.media["statusbar:BoroUI Flach"] == ns.Theme.bar, "flat bar")
-    assert(ri.texture_class_colors and not ri.texture_background_class_color, "class colour on the fill, fixed lane")
+    assert(not ri.texture_class_colors and not ri.texture_background_class_color, "fill in one colour, fixed lane")
+    assert(ri.no_icon == false and ri.icon_file:find("classes_small$") and ri.height == 22, "class symbols, rows 22 high")
     assert(ri.texts[1].font.face == ns.Theme.bodyBold and ri.texts[2].font.face == ns.Theme.display, "name in the text face, numbers in Anton")
     -- One standard (02.12.2026, replaces the skin's own values: rows 20 px with spec icons, a ground of
     -- 0.92, a hairline): the skin's window settings are the template's look, value for value.
@@ -9244,9 +9248,12 @@ test("Details: the skin goes into Details' skin choice, nothing is applied by it
     assert(looks > 40, "the whole look: " .. looks)
     assert(cp.posicao == nil and cp.libwindow == nil and cp.__pos == nil and cp.hide_on_context == nil
         and cp.tooltip == nil and cp.switch_damager == nil and cp.clickthrough_rows == nil, "no place, no behaviour")
-    assert(ri.height == 30 and ri.no_icon == true and cp.bg_alpha == 0 and cp.titlebar_height == 20
-        and cp.fullborder_shown == false, "the owner's values: rows 30, no symbols, clear, no border")
-    assert(sk.version == "5", "the skin's version in Details")
+    assert(ri.height == 22 and ri.textL_show_number and cp.bg_alpha == 0.8 and cp.titlebar_height == 20
+        and cp.fullborder_shown == false, "the table: rows 22 with their rank, a dark ground, no border")
+    assert(cp.total_bar.enabled and cp.total_bar.only_in_group == false and cp.attribute_text.show_timer,
+        "a total row, alone too, and the fight's time in the head")
+    assert(cp.auto_hide_menu.left and cp.auto_hide_menu.right, "head buttons only under the mouse")
+    assert(sk.version == "6", "the skin's version in Details")
     -- Every colour of the template is a token of Theme.lua (the Glut rule holds in Details too).
     local C = ns.Theme.color
     local function tok(c, k, tol)
@@ -9255,14 +9262,21 @@ test("Details: the skin goes into Details' skin choice, nothing is applied by it
         return true
     end
     tok({ cp.bg_r, cp.bg_g, cp.bg_b }, "comb2")
-    tok(cp.attribute_text.text_color, "text")
+    -- The glow tokens follow the accent the player chose; the template holds the standard ones.
+    local function rgb(c, r, g, b)
+        assert(math.abs(c[1] - r / 255) < 1e-6 and math.abs(c[2] - g / 255) < 1e-6 and math.abs(c[3] - b / 255) < 1e-6, "glow colour")
+    end
+    rgb(cp.attribute_text.text_color, 0xef, 0xc0, 0x78)
     tok(ri.fixed_text_color, "text")
     tok(cp.color_buttons, "dimmer")
     tok(cp.fullborder_color, "hair")
     tok(ri.fixed_texture_background_color, "comb")
     tok(ri.overlay_color, "comb")
+    tok(ri.fixed_texture_color, "ridge")
+    rgb(cp.total_bar.color, 0x8a, 0x53, 0x14)
     tok(ri.texts[1].color.fixed, "text")
-    for i = 2, 4 do tok(ri.texts[i].color.fixed, "inkHi") end
+    tok(ri.texts[2].color.fixed, "inkHi")
+    for i = 3, 4 do tok(ri.texts[i].color.fixed, "dim") end
     -- The head: the grey head texture (body 40/255, tools/gen-details.py) tinted to pitch.
     local hc = cp.titlebar_texture_color
     tok({ hc[1] * 40 / 255, hc[2] * 40 / 255, hc[3] * 40 / 255 }, "pitch", 0.002)
@@ -9325,7 +9339,7 @@ test("Details: apply on click and after combat; the update takes windows that ca
     assert(s1.alpha == 0.5 and s2.alpha == nil, "only windows with the skin")
     assert(t.installed[D.NAME].instance_cprops.bg_alpha == 0.5, "the skin carries it for the next switch")
     cfg.bgAlpha = nil
-    assert(D.Ground() == tw.bg_alpha and D.SkinTable().instance_cprops.bg_alpha == 0, "unset: the template's clear ground")
+    assert(D.Ground() == tw.bg_alpha and D.SkinTable().instance_cprops.bg_alpha == 0.8, "unset: the template's dark ground")
     assert(t.writes() == 0 and #t.reads == 0, "public methods only: " .. table.concat(t.reads, ", "))
     -- Without Details nothing happens and nothing fails.
     Details = nil
@@ -9410,8 +9424,8 @@ test("Details profile: the template holds settings only, no personal data", func
     assert(data.profile.numerical_system == 1 and data.profile.segments_amount == 25, "number format and segments")
     -- The whole export, with its sizes: windows, rows, title bar, tooltip, the breakdown window.
     local w = data.instances[1]
-    assert(w.row_info.height == 30 and w.row_info.no_icon == true and w.titlebar_height == 20 and w.bg_alpha == 0,
-        "the rows and the title bar as exported")
+    assert(w.row_info.height == 22 and w.row_info.no_icon == false and w.titlebar_height == 20 and w.bg_alpha == 0.8,
+        "the rows of the table, the title bar as exported")
     assert(w.__pos.normal.w > 251 and w.__pos.normal.w < 252 and w.__pos.normal.h > 156, "the window's size as exported")
     assert(data.instances[2].__pos.normal.h > 90 and data.instances[2].__pos.normal.h < 91, "the second window's size")
     assert(type(data.profile.tooltip) == "table" and type(data.profile.player_details_window) == "table"
@@ -9486,9 +9500,9 @@ test("Details profile: created on the second click, through Details' profile API
     local w1 = prof.instances[1]
     local cp = ns.DetailsSkin.SkinTable().instance_cprops
     -- The owner's word (02.12.2026): his values hold, the skin only fills what the template leaves open.
-    assert(w1.skin == "BoroUI" and w1.row_info.height == 30 and w1.row_info.no_icon == true and w1.titlebar_height == 20,
-        "the template wins over the skin: row height 30, no symbols")
-    assert(w1.bg_alpha == 0 and w1.row_info.font_size == 12, "clear ground, the template's type size")
+    assert(w1.skin == "BoroUI" and w1.row_info.height == 22 and w1.row_info.no_icon == false and w1.titlebar_height == 20,
+        "the template wins over the skin: row height 22, class symbols")
+    assert(w1.bg_alpha == 0.8 and w1.row_info.font_size == 12, "dark ground, the template's type size")
     -- One standard (02.12.2026; replaces "the skin's own value differs"): the skin's look and the
     -- profile's windows are the same, key for key.
     for k, v in pairs(cp) do
@@ -9502,7 +9516,7 @@ test("Details profile: created on the second click, through Details' profile API
     end
     -- A ground the player set on the page goes into the skin, not into the profile: the template wins.
     ns.Config:Get("detailsskin").bgAlpha = 0.5
-    assert(ns.DetailsSkin.SkinTable().instance_cprops.bg_alpha == 0.5 and P.Windows()[1].bg_alpha == 0,
+    assert(ns.DetailsSkin.SkinTable().instance_cprops.bg_alpha == 0.5 and P.Windows()[1].bg_alpha == 0.8,
         "the profile keeps the template's clear ground")
     ns.Config:Get("detailsskin").bgAlpha = nil
     assert(w1.row_info.percent_type ~= nil and w1.__pos and w1.__pos.normal and w1.__snap, "the rest of the template stays (place, links)")
