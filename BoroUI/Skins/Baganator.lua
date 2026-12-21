@@ -115,7 +115,14 @@ local function follow(frame, view, right)
     local probe = CreateFrame("Frame", nil, frame)
     probe:SetPoint("TOPLEFT", view, "TOPLEFT", 0, 0)
     probe:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", 0, 0)
-    probe:SetScript("OnSizeChanged", function() relevel(frame) end)
+    -- At once, so the buttons are never drawn at Baganator's height; the timer catches what is
+    -- not laid out yet.
+    probe:SetScript("OnSizeChanged", function()
+        if levelling then return end
+        local plate = plates[frame]
+        ns.Debug.Guard("Skin:Baganator:Level", plate and plate.Update or BG.Level, frame)
+        relevel(frame)
+    end)
     probes[view] = probe
 end
 function BG.Probe(view) return probes[view] end  -- tests
@@ -254,8 +261,9 @@ local function namePlate(frame)
             edge, pad = rightEdge(head, last, right)
         end
         holder:ClearAllPoints()
-        holder:SetPoint("LEFT", last, "RIGHT", GAP, 0)
-        holder:SetPoint("RIGHT", edge, "LEFT", -pad, 0)
+        -- 2 up: the name's letters reach below its line and would touch the head's lower edge.
+        holder:SetPoint("LEFT", last, "RIGHT", GAP, 2)
+        holder:SetPoint("RIGHT", edge, "LEFT", -pad, 2)
         label:SetText(what)
         name:SetText(who)
         local from, to = last:GetRight(), edge:GetLeft()
