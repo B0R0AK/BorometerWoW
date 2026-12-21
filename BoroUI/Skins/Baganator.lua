@@ -56,10 +56,10 @@ local function paintTabs()
 end
 BG.Paint = paintTabs
 
--- Baganator hangs the buttons on the right on the close button, the view buttons on the window's
--- edge; BoroUI moves the close button, so the two rows stand at different heights. The view
--- buttons follow the right ones. Not in combat (combat lockdown: frames that carry protected
--- buttons must not be moved then).
+-- Baganator puts all buttons of the head back in place whenever a modifier key (Alt, Shift, Ctrl)
+-- goes down or up: the view buttons on the window's corner, the others on the close button. So
+-- BoroUI moves no button. It moves the close button to the height of the view buttons, and the
+-- buttons on the right follow it by Baganator's own anchor.
 local heads = setmetatable({}, { __mode = "k" })  -- window -> { views = {...}, all = {...}, right = button }
 local plates = setmetatable({}, { __mode = "k" })  -- window -> name plate { holder, name, label, Update }
 local function middle(b)
@@ -72,30 +72,17 @@ local levelling = false
 function BG.Level(frame)
     local head = heads[frame] or {}
     local views = type(frame.TopButtons) == "table" and frame.TopButtons or head.views
-    local right = usable(frame.CustomiseButton) and frame.CustomiseButton or head.right
-    if type(views) ~= "table" or not usable(right) or InCombatLockdown() then return end
-    levelling = true
-    -- First the row on the right to the height of the close button, then the view buttons to that row.
     local close = frame.CloseButton
-    local to, from = usable(close) and middle(close), middle(right)
-    if to and from and math.abs(to - from) >= 0.5 then
-        local point, rel, relPoint, x, y = right:GetPoint(1)
-        if point and type(y) == "number" then right:SetPoint(point, rel, relPoint, x, y + to - from) end
-    end
-    -- Twice: a button that hangs on its neighbour settles in the second round.
-    for _ = 1, 2 do
-        for _, view in ipairs(views) do
-            local to, from = middle(right), usable(view) and middle(view)
-            local point, rel, relPoint, x, y = nil, nil, nil, nil, nil
-            if to and from and math.abs(to - from) >= 0.5 then point, rel, relPoint, x, y = view:GetPoint(1) end
-            if point and type(y) == "number" then view:SetPoint(point, rel, relPoint, x, y + to - from) end
-        end
-    end
-    levelling = false
+    if type(views) ~= "table" or not usable(close) then return end
+    local to
+    for _, view in ipairs(views) do to = to or (usable(view) and middle(view)) end
+    local from = middle(close)
+    if not (to and from) or math.abs(to - from) < 0.5 then return end
+    local point, rel, relPoint, x, y = close:GetPoint(1)
+    if point and type(y) == "number" then close:SetPoint(point, rel, relPoint, x, y + to - from) end
 end
 
--- Baganator anchors all buttons of the head again whenever a modifier key (Alt, Shift, Ctrl) goes
--- down or up: level them once more after it.
+-- After Baganator arranged the buttons again, the name plate finds its room between them anew.
 local waiting = {}
 local function relevel(frame)
     if levelling or waiting[frame] then return end
@@ -261,9 +248,9 @@ local function namePlate(frame)
             edge, pad = rightEdge(head, last, right)
         end
         holder:ClearAllPoints()
-        -- 2 up: the name's letters reach below its line and would touch the head's lower edge.
-        holder:SetPoint("LEFT", last, "RIGHT", GAP, 2)
-        holder:SetPoint("RIGHT", edge, "LEFT", -pad, 2)
+        -- Baganator's buttons stand 2 above the window's edge: the plate hangs lower, inside the head.
+        holder:SetPoint("LEFT", last, "RIGHT", GAP, -5)
+        holder:SetPoint("RIGHT", edge, "LEFT", -pad, -5)
         label:SetText(what)
         name:SetText(who)
         local from, to = last:GetRight(), edge:GetLeft()

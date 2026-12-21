@@ -1773,7 +1773,7 @@ function S.baganator(mk, current)
     -- A bag window with Baganator's view buttons on the left and its settings button on the right.
     fx.views = { mk.button("Button"), mk.button("Button"), mk.button("Button") }
     fx.customise = mk.button("Button")
-    fx.bags = k.window({ TopButtons = fx.views, CustomiseButton = fx.customise })
+    fx.bags = k.window({ TopButtons = fx.views, CustomiseButton = fx.customise, CloseButton = fx.close })
     -- An item place: Blizzard's protected container button with Baganator's empty-slot art.
     fx.item = mk.button("ItemButton", { icon = mk.tex(), IconBorder = mk.tex(), SlotBackground = mk.tex() }, { "Normal" })
     mk.w(fx.item).protected = true

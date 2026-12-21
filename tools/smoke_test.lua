@@ -22506,6 +22506,7 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         fx.views[1]:SetPoint("TOPLEFT", fx.bags, "TOPLEFT", 2, y0)
         bzW(fx.views[1]).bottom, bzW(fx.views[1]).h = 106, 24
         bzW(fx.customise).bottom, bzW(fx.customise).h = 100, 24
+        bzW(fx.close).bottom, bzW(fx.close).h = 100, 24
         -- The name plate: label and name of BoroUI's own between the buttons; 11 points fit the
         -- room (400 - 70 - 100 - 8 = 222; a letter is 2.1 wide per point of size).
         bzW(fx.bags.TitleContainer.TitleText).text = "Anna Bell's Bags"
@@ -22552,10 +22553,10 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         local hp = np3.holder.points
         assert(hp[#hp - 1][2] == viewB and hp[#hp][2] == lockB, "name between the last button on the left and the first on the right")
         npcShow(win3, false)  -- closed again: later tests count the open windows
-        local v1 = bzW(fx.views[1])
-        -- The client replaces a point of the same name; the stub lists the new one after it.
-        assert(v1.points[#v1.points][1] == "TOPLEFT" and v1.points[#v1.points][5] == y0 - 6,
-            "the view buttons come down to the height of the buttons on the right")
+        -- No button is moved: the close button goes up 6 to the height of the view buttons.
+        assert(#bzW(fx.views[1]).points == 1 and bzW(fx.customise).points == nil, "Baganator's buttons stay where it puts them")
+        local cp = bzW(fx.close).points
+        assert(#cp > 1 and cp[#cp][5] == cp[1][5] + 6, "the close button moves to the height of the view buttons")
         assert(bzW(fx.close:GetNormalTexture()).alpha == 0, "close without the red art")
         -- Item place: one box, empty-slot art off, quality border and clicks untouched.
         fx.report("ItemButton", fx.item)
@@ -22576,13 +22577,6 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         local tray = BG.Tray(row)
         assert(tray and tray.points[1][2] == slotA and tray.points[#tray.points][2] == slotB, "tray spans the row of bag places")
         assert(bzW(slotA).points == nil and #bzBack[slotA].writes == 0, "the bag places are not anchored or written to")
-        -- Baganator anchors the first view button again: it comes back down a moment later.
-        -- BoroUI notices through a frame of its own, not through a hook.
-        fx.views[1]:SetPoint("TOPLEFT", fx.bags, "TOPLEFT", 2, y0)
-        BG.Probe(fx.views[1]):GetScript("OnSizeChanged")()
-        S.runTimers(true)
-        local v1b = bzW(fx.views[1])
-        assert(v1b.points[#v1b.points][5] == y0 - 6, "view buttons stay level after Baganator's layout")
         fx.report("SearchBox", fx.search)
         assert(bzW(fx.search.Left).alpha == 0 and bzW(fx.search).font[1] == T.body, "search field")
         fx.report("TrimScrollBar", fx.bar)
