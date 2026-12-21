@@ -3373,4 +3373,4 @@ T["Goldener Blitz, wenn die Abklingzeit endet"] = "Gold flash when the cooldown 
 T["Blitz ab einer Abklingzeit von"] = "Flash for cooldowns from"
 T["Die globale Abklingzeit zählt nicht. Die Dauer misst BoroUI selbst, vom Beginn bis zum Ende; eine verkürzte Abklingzeit zählt mit ihrer wirklichen Länge."] = "The global cooldown does not count. BoroUI measures the length itself, from start to end; a shortened cooldown counts with its real length."
 T["Baganator: im Titel nur den Vornamen zeigen"] = "Baganator: show only the first name in the title"
-T["Aus „Anna Bell's Bags“ wird „Anna's Bags“. Wirkt beim nächsten Öffnen der Taschen."] = "\"Anna Bell's Bags\" becomes \"Anna's Bags\". Takes effect the next time the bags open."
+T["Aus „Anna Bell“ wird „Anna“. Wirkt beim nächsten Öffnen der Taschen."] = "\"Anna Bell\" becomes \"Anna\". Takes effect the next time the bags open."

@@ -338,7 +338,7 @@ local function skinAreas(s, f)
     if C_AddOns.IsAddOnLoaded("Baganator") then
         s.check("Baganator: im Titel nur den Vornamen zeigen", function() return ns.Config:Get("baganator").firstName end,
             function(v) ns.Config:Get("baganator").firstName = v and true or false end)
-        s.note("Aus „Anna Bell's Bags“ wird „Anna's Bags“. Wirkt beim nächsten Öffnen der Taschen.")
+        s.note("Aus „Anna Bell“ wird „Anna“. Wirkt beim nächsten Öffnen der Taschen.")
     end
     if ns.ForeverWispTheme and C_AddOns.IsAddOnLoaded("ForeverWisp") then ns.ForeverWispTheme.Options(s, f) end
     s.section("Eigene Fenster", "Fenster anderer Addons, die BoroUI nicht kennt")

@@ -22506,17 +22506,27 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         fx.views[1]:SetPoint("TOPLEFT", fx.bags, "TOPLEFT", 2, y0)
         bzW(fx.views[1]).bottom, bzW(fx.views[1]).h = 106, 24
         bzW(fx.customise).bottom, bzW(fx.customise).h = 100, 24
-        local raw = bzW(fx.bags.TitleContainer.TitleText)
-        -- 14 points fit the room less its 4 of safety.
-        S.stringWidth = function(w) return w == raw and w.font[2] * 15 or nil end
+        -- The name plate: label and name of BoroUI's own between the buttons; 13 points fit the
+        -- room (400 - 70 - 100 - 8 = 222; a letter is 1.85 wide per point of size).
+        bzW(fx.bags.TitleContainer.TitleText).text = "Anna Bell's Bags"
+        S.stringWidth = function(w) return w.font and w.font[1] == T.display and w.text and #w.text * 1.85 * w.font[2] or nil end
         fx.report("ButtonFrame", fx.bags, { "backpack" })
+        local np = BG.NamePlate(fx.bags)
+        assert(np and np.name.text == "Anna Bell" and np.label.text == "BAGS", "title split into label and name")
+        assert(np.name.font[1] == T.display and np.name.font[2] == 13, "a long name shrinks until it fits, got " .. tostring(np.name.font[2]))
+        assert(bzW(fx.bags.TitleContainer.TitleText).alpha == 0, "Baganator's own title only turns invisible")
+        assert(np.holder.points[1][2] == fx.views[3] and np.holder.points[2][2] == fx.customise, "between the view buttons and the buttons on the right")
+        ns.Config:Get("baganator").firstName = true
+        np.Update()
+        assert(np.name.text == "Anna" and np.name.font[2] == 15, "option: first name only, at full size")
+        ns.Config:Get("baganator").firstName = false
         S.stringWidth = nil
-        local t2 = bzW(fx.bags.TitleContainer.TitleText)
-        assert(t2.font[2] == 14, "a long title shrinks until it fits between the buttons, got " .. tostring(t2.font[2]))
-        ns.Skin.TitleFont(fx.bags.TitleContainer.TitleText, nil)
-        assert(t2.font[2] == 14, "and a later repaint of the window keeps the smaller size")
-        assert(t2.points[1][1] == "LEFT" and t2.points[1][2] == fx.views[3] and t2.points[1][3] == "RIGHT", "title beside the last view button")
-        assert(#t2.points == 1, "one anchor: the text starts on the left whatever its alignment")
+        local nameWas = UnitName
+        UnitName = function() return "Anna Bell" end
+        local who, what = BG.Split("Taschen von Anna Bell")
+        assert(who == "Anna Bell" and what == "TASCHEN VON", "other languages: the player's own name is found")
+        UnitName = nameWas
+        assert(BG.Split("Bank") == nil, "a title without a name stays Baganator's")
         local v1 = bzW(fx.views[1])
         -- The client replaces a point of the same name; the stub lists the new one after it.
         assert(v1.points[#v1.points][1] == "TOPLEFT" and v1.points[#v1.points][5] == y0 - 6,
@@ -22530,23 +22540,7 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         -- Symbol button, search field, scroll bar, dropdown.
         fx.report("IconButton", fx.iconButton, { "sort" })
         assert(bzW(fx.iconButton.Left).alpha == 0 and bzW(fx.iconArt).vcolor[1] == T.color.inkSoft[1], "symbol button: quiet, symbol in soft ink")
-        assert(BG.Extras[fx.iconButton] == nil, "symbol button: no box, like the close button")
-        -- Beside a search field the symbol buttons carry the field's box, whichever is reported first.
-        local bar, field, star = bz("Frame"), bz("EditBox"), bzButton("Button")
-        bzW(field).GetParent = function() return bar end
-        bzW(star).GetParent = function() return bar end
-        bzW(field).h = 22
-        fx.report("IconButton", star, {})
-        assert(BG.Extras[star] == nil, "no field yet: no box")
-        fx.report("SearchBox", field)
-        assert(BG.Extras[star], "symbol button beside the search field: the field's box")
-        -- Title with the first name only: off by default, then "Anna Bell's Bags" -> "Anna's Bags".
-        assert(BG.Short("Anna Bell's Bags") == "Anna's Bags" and BG.Short("Anna's Bags") == nil, "first name only")
-        local nameWas = UnitName
-        UnitName = function() return "Anna Bell" end
-        assert(BG.Short("Taschen von Anna Bell") == "Taschen von Anna", "other languages: the player's own name is cut")
-        UnitName = nameWas
-        assert(ns.Config:Get("baganator").firstName == false, "the title stays as it is until the option is set")
+        assert(BG.Extras[fx.iconButton], "symbol button: a raised box with a clear edge")
         -- Bag places above the window: one tray of BoroUI's own from the first place to the last.
         local slotA, slotB = bzButton("Button"), bzButton("Button")
         local row = bz("Frame")

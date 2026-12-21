@@ -1453,3 +1453,9 @@ Noch nicht im Spiel geprüft.
 - Baganator: Die Symbolknöpfe (Kopf, neben der Suche, unten links) sind jetzt alle dasselbe flache Feld mit feinem Rand, ohne die helle Teilkante oben. Die Ansichtsknöpfe links bleiben auf der Höhe der Knöpfe rechts, auch nachdem Baganator das Fenster neu anordnet. Noch nicht im Spiel geprüft.
 - Baganator: Die Symbolknöpfe tragen kein Feld mehr (wie das X), nur das Symbol und ein helles Feld unter dem Zeiger; die Reihe rechts steht auf der Höhe des X, die Ansichtsknöpfe links folgen ihr. Die Taschenplätze über dem Fenster stehen auf einer eigenen Fläche. Noch nicht im Spiel geprüft.
 - Baganator: Die Symbolknöpfe neben dem Suchfeld tragen das Feld des Suchfelds in dessen Höhe. Neuer Schalter unter Fenster → Andere Addons: „Baganator: im Titel nur den Vornamen zeigen“ (Vorgabe aus). Noch nicht im Spiel geprüft.
+
+## Baganator: Entwurf „Namensschild“
+- Der Titel steht zweizeilig zwischen den Kopfknöpfen: klein das Etikett („BAGS“), darunter nur der Name. Ein langer Name wird schrittweise kleiner (15 bis 10 Punkt), bis er passt. Lässt sich der Titel nicht in Name und Etikett teilen (etwa „Bank“), bleibt Baganators eigener Titel.
+- Alle Symbolknöpfe sind gleiche, erhabene Felder mit sichtbarem Rand; hell unter dem Zeiger.
+- Der Schalter „Baganator: im Titel nur den Vornamen zeigen“ wirkt jetzt auf das Namensschild.
+- Noch nicht im Spiel geprüft.
