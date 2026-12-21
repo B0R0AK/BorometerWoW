@@ -10,7 +10,7 @@ local D = {}
 ns.DetailsSkin = D
 D.NAME = "BoroUI"
 -- Raised with every change of the skin data: windows with the skin take it once (D.Migrate).
-D.VERSION = 5
+D.VERSION = 6
 -- The skin's version as Details shows it; windows keep their look until the player clicks.
 D.LOOK = 6
 local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
@@ -139,11 +139,26 @@ local function ours(w)
 end
 D.Ours = ours
 
+-- Two settings Details never copies from a skin: head buttons only under the mouse, and the total
+-- row. The total row has no setter; Details' own options write the same fields.
+function D.Extras(w)
+    local tw = ns.DetailsProfileData and ns.DetailsProfileData.instances[1]
+    if type(tw) ~= "table" then return end
+    local hide = tw.auto_hide_menu
+    if type(hide) == "table" and type(w.SetAutoHideMenu) == "function" then pcall(w.SetAutoHideMenu, w, hide.left, hide.right) end
+    local total, own = tw.total_bar, w.total_bar
+    if type(total) ~= "table" or type(own) ~= "table" then return end
+    own.enabled, own.only_in_group, own.color = total.enabled, total.only_in_group, ns.Copy(total.color)
+    if type(w.InstanceRefreshRows) == "function" then pcall(w.InstanceRefreshRows, w) end
+    if type(w.InstanceReset) == "function" then pcall(w.InstanceReset, w) end
+end
+
 -- The window takes the skin; one that has it steps onto Details' default and back.
 local function take(w)
     if type(w.ChangeSkin) ~= "function" then return false end
     if ours(w) then w:ChangeSkin(STEP) end
     w:ChangeSkin(D.NAME)
+    D.Extras(w)
     return true
 end
 

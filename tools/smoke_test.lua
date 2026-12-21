@@ -9158,7 +9158,8 @@ local function detailsStubs()
     local D = ns.DetailsSkin
     local media = {}
     local writes, reads = 0, {}
-    local WIN_OK = { GetSkinTexture = true, ChangeSkin = true, IsStarted = true, IsEnabled = true, SetBackgroundAlpha = true }
+    local WIN_OK = { GetSkinTexture = true, ChangeSkin = true, IsStarted = true, IsEnabled = true, SetBackgroundAlpha = true,
+        SetAutoHideMenu = true, total_bar = true, InstanceRefreshRows = true, InstanceReset = true }
     local function window(file)
         local st = { file = file, log = {} }
         local m = {
@@ -9171,7 +9172,12 @@ local function detailsStubs()
             IsStarted = function() return true end,
             IsEnabled = function() return true end,
             SetBackgroundAlpha = function(_, a) assert(not S.inCombat, "never in combat") st.alpha = a end,
+            SetAutoHideMenu = function(_, left, right) st.autoHide = { left, right } end,
+            InstanceRefreshRows = function() st.refreshed = (st.refreshed or 0) + 1 end,
+            InstanceReset = function() end,
+            total_bar = { enabled = false, only_in_group = true, color = { 1, 1, 1 } },
         }
+        st.total = m.total_bar
         local w = setmetatable({}, { __index = function(_, k)
             if not WIN_OK[k] then reads[#reads + 1] = "window." .. tostring(k) end
             return m[k]
@@ -9314,6 +9320,10 @@ test("Details: apply on click and after combat; the update takes windows that ca
     S.fire("PLAYER_REGEN_ENABLED")
     assert(s1.log[1] == "Minimalistic" and s1.log[2] == D.NAME and #s1.log == 2, "the window with the skin takes the new version")
     assert(#s2.log == 0, "other skins stay")
+    -- What Details leaves out of a skin comes after the switch.
+    assert(s1.autoHide[1] == true and s1.total.enabled == true and s1.total.only_in_group == false and s1.refreshed == 1,
+        "head buttons under the mouse, the total row on")
+    assert(s2.autoHide == nil and s2.total.enabled == false, "not on windows with another skin")
     assert(cfg.version == D.VERSION, "once")
     D.Migrate()
     assert(#s1.log == 2, "not again")
