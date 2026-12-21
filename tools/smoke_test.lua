@@ -22530,7 +22530,17 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         -- Symbol button, search field, scroll bar, dropdown.
         fx.report("IconButton", fx.iconButton, { "sort" })
         assert(bzW(fx.iconButton.Left).alpha == 0 and bzW(fx.iconArt).vcolor[1] == T.color.inkSoft[1], "symbol button: quiet, symbol in soft ink")
-        assert(BG.Extras[fx.iconButton], "symbol button: its own flat box, the same on every one")
+        assert(BG.Extras[fx.iconButton] == nil, "symbol button: no box, like the close button")
+        -- Bag places above the window: one tray of BoroUI's own from the first place to the last.
+        local slotA, slotB = bzButton("Button"), bzButton("Button")
+        local row = bz("Frame")
+        bzW(slotA).GetParent = function() return row end
+        bzW(slotB).GetParent = function() return row end
+        fx.report("ItemButton", slotA, { "containerBag" })
+        fx.report("ItemButton", slotB, { "containerBag" })
+        local tray = BG.Tray(row)
+        assert(tray and tray.points[1][2] == slotA and tray.points[#tray.points][2] == slotB, "tray spans the row of bag places")
+        assert(bzW(slotA).points == nil and #bzBack[slotA].writes == 0, "the bag places are not anchored or written to")
         -- Baganator anchors the first view button again: it comes back down a moment later.
         -- BoroUI notices through a frame of its own, not through a hook.
         fx.views[1]:SetPoint("TOPLEFT", fx.bags, "TOPLEFT", 2, y0)

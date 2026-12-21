@@ -73,6 +73,13 @@ function BG.Level(frame)
     local views, right = frame.TopButtons or head.views, frame.CustomiseButton or head.right
     if type(views) ~= "table" or not usable(right) or InCombatLockdown() then return end
     levelling = true
+    -- First the row on the right to the height of the close button, then the view buttons to that row.
+    local close = frame.CloseButton
+    local to, from = usable(close) and middle(close), middle(right)
+    if to and from and math.abs(to - from) >= 0.5 then
+        local point, rel, relPoint, x, y = right:GetPoint(1)
+        if point and type(y) == "number" then right:SetPoint(point, rel, relPoint, x, y + to - from) end
+    end
     -- Twice: a button that hangs on its neighbour settles in the second round.
     for _ = 1, 2 do
         for _, view in ipairs(views) do
@@ -188,10 +195,32 @@ local function dialog(frame)
 end
 
 -- An item place: one quiet box; quality border and corner texts keep their colours.
-local function itemButton(button)
+-- The bag places above the window stand on one tray: a frame of our own behind the row, from the
+-- first place to the last. The places themselves are not touched.
+local trays = setmetatable({}, { __mode = "k" })  -- parent of the places -> tray
+function BG.Tray(parent) return trays[parent] end  -- tests
+local function bagPlace(button)
+    local parent = type(button.GetParent) == "function" and button:GetParent()
+    if not isWidget(parent) then return end
+    local tray = trays[parent]
+    if not tray then
+        tray = CreateFrame("Frame", nil, parent)
+        tray:SetFrameLevel(math.max(0, (parent:GetFrameLevel() or 1)))
+        tray:SetPoint("TOPLEFT", button, "TOPLEFT", -4, 4)
+        Theme:Plate(tray, { radius = R.control, grad = Theme.grad.lift1, ring = C.hairStrong })
+        trays[parent] = tray
+    end
+    tray:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 4, -2)
+end
+
+local function itemButton(button, tags)
     if not once(button) then return end
     Skin.Hide(button.SlotBackground)
     Skin.ItemSlot(button)
+    -- Baganator marks the bag places with a tag; items in the bags come without one.
+    for tag in pairs(tags or {}) do
+        if tag:lower():find("bag", 1, true) then return bagPlace(button) end
+    end
 end
 
 local function button(b)
@@ -200,7 +229,7 @@ local function button(b)
     CS.Button(b)
 end
 
--- Symbol buttons: every one the same flat box with a fine edge, symbol in soft ink.
+-- Symbol buttons: no box, like the close button; the symbol in soft ink, a light field under the pointer.
 local VIEW = { bank = true, guildBank = true, allCharacters = true }
 local function iconButton(b, tags)
     if seen[b] or not CS.Free(b) then return end
@@ -210,7 +239,6 @@ local function iconButton(b, tags)
         local t = type(b[get]) == "function" and b[get](b)
         if CS.IsTexture(t) then t:SetAlpha(0) end
     end
-    extras[b] = Theme:Plate(b, { radius = R.control, fill = C.pitch, alpha = 0.55, ring = C.hairStrong, inset = 1 })
     local h = type(b.GetHighlightTexture) == "function" and b:GetHighlightTexture()
     if CS.IsTexture(h) then Parts.Wash(h, 2) end
     if CS.IsTexture(b.Icon) then Skin.Tint(b.Icon, C.inkSoft, true) end

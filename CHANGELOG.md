@@ -1451,3 +1451,4 @@ Noch nicht im Spiel geprüft.
 - Neue Datei `Skins/ActionCooldown.lua`; ein Takt von 0,2 s läuft nur, solange ein Knopf abklingt.
 - Noch nicht im Spiel geprüft.
 - Baganator: Die Symbolknöpfe (Kopf, neben der Suche, unten links) sind jetzt alle dasselbe flache Feld mit feinem Rand, ohne die helle Teilkante oben. Die Ansichtsknöpfe links bleiben auf der Höhe der Knöpfe rechts, auch nachdem Baganator das Fenster neu anordnet. Noch nicht im Spiel geprüft.
+- Baganator: Die Symbolknöpfe tragen kein Feld mehr (wie das X), nur das Symbol und ein helles Feld unter dem Zeiger; die Reihe rechts steht auf der Höhe des X, die Ansichtsknöpfe links folgen ihr. Die Taschenplätze über dem Fenster stehen auf einer eigenen Fläche. Noch nicht im Spiel geprüft.
