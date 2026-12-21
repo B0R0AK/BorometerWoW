@@ -22530,6 +22530,14 @@ test("baganator: regions through the skin interface; card, boxes, tabs, heads; n
         -- Symbol button, search field, scroll bar, dropdown.
         fx.report("IconButton", fx.iconButton, { "sort" })
         assert(bzW(fx.iconButton.Left).alpha == 0 and bzW(fx.iconArt).vcolor[1] == T.color.inkSoft[1], "symbol button: quiet, symbol in soft ink")
+        assert(BG.Extras[fx.iconButton], "symbol button: its own flat box, the same on every one")
+        -- Baganator anchors the first view button again: it comes back down a moment later.
+        -- BoroUI notices through a frame of its own, not through a hook.
+        fx.views[1]:SetPoint("TOPLEFT", fx.bags, "TOPLEFT", 2, y0)
+        BG.Probe(fx.views[1]):GetScript("OnSizeChanged")()
+        S.runTimers(true)
+        local v1b = bzW(fx.views[1])
+        assert(v1b.points[#v1b.points][5] == y0 - 6, "view buttons stay level after Baganator's layout")
         fx.report("SearchBox", fx.search)
         assert(bzW(fx.search.Left).alpha == 0 and bzW(fx.search).font[1] == T.body, "search field")
         fx.report("TrimScrollBar", fx.bar)

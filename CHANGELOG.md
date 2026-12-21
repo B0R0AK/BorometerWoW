@@ -1450,3 +1450,4 @@ Noch nicht im Spiel geprüft.
 - Die globale Abklingzeit zählt nicht. Ob eine Abklingzeit läuft, ist auch im Kampf kein geheimer Wert (`isActive`, `isOnGCD` in `C_ActionBar.GetActionCooldown`, laut Blizzards API-Beschreibung `NeverSecret`); die Dauer misst BoroUI mit der eigenen Uhr. Kein Blitz, wenn die Leiste nur die Seite wechselt.
 - Neue Datei `Skins/ActionCooldown.lua`; ein Takt von 0,2 s läuft nur, solange ein Knopf abklingt.
 - Noch nicht im Spiel geprüft.
+- Baganator: Die Symbolknöpfe (Kopf, neben der Suche, unten links) sind jetzt alle dasselbe flache Feld mit feinem Rand, ohne die helle Teilkante oben. Die Ansichtsknöpfe links bleiben auf der Höhe der Knöpfe rechts, auch nachdem Baganator das Fenster neu anordnet. Noch nicht im Spiel geprüft.

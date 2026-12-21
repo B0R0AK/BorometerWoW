@@ -56,6 +56,58 @@ local function paintTabs()
 end
 BG.Paint = paintTabs
 
+-- Baganator hangs the buttons on the right on the close button, the view buttons on the window's
+-- edge; BoroUI moves the close button, so the two rows stand at different heights. The view
+-- buttons follow the right ones. Not in combat (combat lockdown: frames that carry protected
+-- buttons must not be moved then).
+local heads = setmetatable({}, { __mode = "k" })  -- window -> { views = {...}, right = button }
+local function middle(b)
+    local top, bottom = b:GetTop(), b:GetBottom()
+    if type(top) == "number" and type(bottom) == "number" and ns.IsPlain(top) and ns.IsPlain(bottom) then
+        return (top + bottom) / 2
+    end
+end
+local levelling = false
+function BG.Level(frame)
+    local head = heads[frame] or {}
+    local views, right = frame.TopButtons or head.views, frame.CustomiseButton or head.right
+    if type(views) ~= "table" or not usable(right) or InCombatLockdown() then return end
+    levelling = true
+    -- Twice: a button that hangs on its neighbour settles in the second round.
+    for _ = 1, 2 do
+        for _, view in ipairs(views) do
+            local to, from = middle(right), usable(view) and middle(view)
+            local point, rel, relPoint, x, y = nil, nil, nil, nil, nil
+            if to and from and math.abs(to - from) >= 0.5 then point, rel, relPoint, x, y = view:GetPoint(1) end
+            if point and type(y) == "number" then view:SetPoint(point, rel, relPoint, x, y + to - from) end
+        end
+    end
+    levelling = false
+end
+
+-- Baganator anchors the view buttons again when it lays the window out: level them once more after it.
+local waiting = {}
+local function relevel(frame)
+    if levelling or waiting[frame] then return end
+    waiting[frame] = true
+    C_Timer.After(0, function()
+        waiting[frame] = nil
+        ns.Debug.Guard("Skin:Baganator:Level", BG.Level, frame)
+    end)
+end
+-- No hook on Baganator's buttons: a frame of our own spans from the view button to the button on
+-- the right, so its size changes whenever one of them moves.
+local probes = setmetatable({}, { __mode = "k" })  -- view button -> our frame
+local function follow(frame, view, right)
+    if probes[view] or not usable(right) then return end
+    local probe = CreateFrame("Frame", nil, frame)
+    probe:SetPoint("TOPLEFT", view, "TOPLEFT", 0, 0)
+    probe:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", 0, 0)
+    probe:SetScript("OnSizeChanged", function() relevel(frame) end)
+    probes[view] = probe
+end
+function BG.Probe(view) return probes[view] end  -- tests
+
 -- The title moves out from under the symbol buttons: left, beside the last of the view buttons,
 -- and shrinks until it ends before the buttons on the right. Without those buttons it stays where
 -- Baganator puts it.
@@ -70,19 +122,8 @@ local function placeTitle(frame, title, name)
         title:SetPoint("LEFT", last, "RIGHT", 12, 0)
         if type(title.SetWordWrap) == "function" then title:SetWordWrap(false) end
     end
-    -- Baganator hangs the buttons on the right on the close button, the view buttons on the
-    -- window's edge; BoroUI moves the close button, so the two rows stand at different heights.
-    -- The view buttons follow the right ones. Not in combat (combat lockdown: frames that carry
-    -- protected buttons must not be moved then).
-    local function level()
-        local first = views[1]
-        if not usable(first) or InCombatLockdown() then return end
-        local t1, b1, t2, b2 = first:GetTop(), first:GetBottom(), right:GetTop(), right:GetBottom()
-        if not (ns.IsPlain(t1) and ns.IsPlain(b1) and ns.IsPlain(t2) and ns.IsPlain(b2)) then return end
-        local shift = (t2 + b2) / 2 - (t1 + b1) / 2
-        if math.abs(shift) < 0.5 then return end
-        local point, rel, relPoint, x, y = first:GetPoint(1)
-        if point and type(y) == "number" then first:SetPoint(point, rel, relPoint, x, y + shift) end
+    for _, view in ipairs(views) do
+        if usable(view) then follow(frame, view, right) end
     end
     place()
     -- A long title (a character's full name) takes a smaller size until it fits between the buttons.
@@ -92,7 +133,7 @@ local function placeTitle(frame, title, name)
     local measure = title.GetUnboundedStringWidth or title.GetStringWidth
     if type(file) ~= "string" or type(measure) ~= "function" then return end
     local function fit()
-        level()
+        BG.Level(frame)
         place()
         local from, to = last:GetRight(), right:GetLeft()
         if not (ns.IsPlain(from) and ns.IsPlain(to)) then return end
@@ -159,12 +200,31 @@ local function button(b)
     CS.Button(b)
 end
 
--- Symbol buttons of the head: quiet button, symbol in soft ink.
-local function iconButton(b)
-    if seen[b] then return end
-    button(b)
-    local icon = b.Icon
-    if CS.IsTexture(icon) then Skin.Tint(icon, C.inkSoft, true) end
+-- Symbol buttons: every one the same flat box with a fine edge, symbol in soft ink.
+local VIEW = { bank = true, guildBank = true, allCharacters = true }
+local function iconButton(b, tags)
+    if seen[b] or not CS.Free(b) then return end
+    seen[b] = true
+    for _, key in ipairs({ "Left", "Middle", "Right", "Center" }) do Skin.Hide(b[key]) end
+    for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
+        local t = type(b[get]) == "function" and b[get](b)
+        if CS.IsTexture(t) then t:SetAlpha(0) end
+    end
+    extras[b] = Theme:Plate(b, { radius = R.control, fill = C.pitch, alpha = 0.55, ring = C.hairStrong, inset = 1 })
+    local h = type(b.GetHighlightTexture) == "function" and b:GetHighlightTexture()
+    if CS.IsTexture(h) then Parts.Wash(h, 2) end
+    if CS.IsTexture(b.Icon) then Skin.Tint(b.Icon, C.inkSoft, true) end
+    -- Remember the buttons of the head by Baganator's tags, for windows that do not name them.
+    local frame = type(b.GetParent) == "function" and b:GetParent()
+    if not isWidget(frame) or type(tags) ~= "table" then return end
+    local head = heads[frame] or { views = {} }
+    heads[frame] = head
+    if tags.customise then head.right = b end
+    for tag in pairs(tags) do
+        if VIEW[tag] then head.views[#head.views + 1] = b break end
+    end
+    for _, view in ipairs(head.views) do follow(frame, view, head.right) end
+    if head.right then relevel(frame) end
 end
 
 local function editBox(box)
