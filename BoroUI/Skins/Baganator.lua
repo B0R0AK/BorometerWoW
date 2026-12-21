@@ -61,6 +61,7 @@ BG.Paint = paintTabs
 -- buttons follow the right ones. Not in combat (combat lockdown: frames that carry protected
 -- buttons must not be moved then).
 local heads = setmetatable({}, { __mode = "k" })  -- window -> { views = {...}, all = {...}, right = button }
+local plates = setmetatable({}, { __mode = "k" })  -- window -> name plate { holder, name, label, Update }
 local function middle(b)
     local top, bottom = b:GetTop(), b:GetBottom()
     if type(top) == "number" and type(bottom) == "number" and ns.IsPlain(top) and ns.IsPlain(bottom) then
@@ -93,14 +94,17 @@ function BG.Level(frame)
     levelling = false
 end
 
--- Baganator anchors the view buttons again when it lays the window out: level them once more after it.
+-- Baganator anchors all buttons of the head again whenever a modifier key (Alt, Shift, Ctrl) goes
+-- down or up: level them once more after it.
 local waiting = {}
 local function relevel(frame)
     if levelling or waiting[frame] then return end
     waiting[frame] = true
     C_Timer.After(0, function()
         waiting[frame] = nil
-        ns.Debug.Guard("Skin:Baganator:Level", BG.Level, frame)
+        -- The name plate hangs between the buttons: it follows them (its update levels the rows itself).
+        local plate = plates[frame]
+        ns.Debug.Guard("Skin:Baganator:Level", plate and plate.Update or BG.Level, frame)
     end)
 end
 -- No hook on Baganator's buttons: a frame of our own spans from the view button to the button on
@@ -186,7 +190,6 @@ local function rightEdge(head, last, right)
     return right, GAP + 62
 end
 
-local plates = setmetatable({}, { __mode = "k" })  -- window -> { holder, name, label }
 function BG.NamePlate(frame) return plates[frame] end  -- tests
 local titles = setmetatable({}, { __mode = "k" })  -- window -> its title text
 -- The buttons of a window's head: from the window's own fields, or the ones remembered by their tags
@@ -351,7 +354,7 @@ end
 
 -- Symbol buttons: every one the same raised box with a clear edge, the symbol in soft ink, a light
 -- field under the pointer.
-local VIEW = { bank = true, guildBank = true, allCharacters = true }
+local VIEW = { bank = true, guild = true, guildBank = true, allCharacters = true }
 local function iconButton(b, tags)
     if seen[b] or not CS.Free(b) then return end
     seen[b] = true

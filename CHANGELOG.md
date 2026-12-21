@@ -1461,3 +1461,4 @@ Noch nicht im Spiel geprüft.
 - Noch nicht im Spiel geprüft.
 - Baganator: Das Namensschild erschien im Spiel nicht, weil BoroUI die Kopfknöpfe unter Namen suchte, die das Fenster nicht trägt. Es findet sie jetzt über Baganators Markierungen an den Knöpfen. Noch nicht im Spiel geprüft.
 - Baganator: Das Namensschild stand zu weit links (unter dem dritten Ansichtsknopf) und ragte in die Suchzeile. Der Name steht jetzt in der größten Lücke zwischen den Kopfknöpfen, gleich wie Baganator sie nennt; das Schild ist niedriger (Etikett 8, Name höchstens 13 Punkt). Noch nicht im Spiel geprüft.
+- Baganator: Baganator ordnet die Kopfknöpfe bei jedem Druck auf Alt, Shift oder Strg neu an; das Namensschild und die Höhe der Knöpfe folgen dem jetzt. Noch nicht im Spiel geprüft.
