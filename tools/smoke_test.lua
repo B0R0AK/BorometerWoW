@@ -9259,7 +9259,7 @@ test("Details: the skin goes into Details' skin choice, nothing is applied by it
     assert(cp.total_bar.enabled and cp.total_bar.only_in_group == false and cp.attribute_text.show_timer,
         "a total row, alone too, and the fight's time in the head")
     assert(cp.auto_hide_menu.left and cp.auto_hide_menu.right, "head buttons only under the mouse")
-    assert(sk.version == "6", "the skin's version in Details")
+    assert(sk.version == "7", "the skin's version in Details")
     -- Every colour of the template is a token of Theme.lua (the Glut rule holds in Details too).
     local C = ns.Theme.color
     local function tok(c, k, tol)
@@ -9323,6 +9323,7 @@ test("Details: apply on click and after combat; the update takes windows that ca
     -- What Details leaves out of a skin comes after the switch.
     assert(s1.autoHide[1] == true and s1.total.enabled == true and s1.total.only_in_group == false and s1.refreshed == 1,
         "head buttons under the mouse, the total row on")
+    assert(s1.total.icon:find("BoroUI\\Media\\icon%.tga$"), "the total row carries BoroUI's sign")
     assert(s2.autoHide == nil and s2.total.enabled == false, "not on windows with another skin")
     assert(cfg.version == D.VERSION, "once")
     D.Migrate()

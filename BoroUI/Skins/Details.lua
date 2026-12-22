@@ -10,9 +10,9 @@ local D = {}
 ns.DetailsSkin = D
 D.NAME = "BoroUI"
 -- Raised with every change of the skin data: windows with the skin take it once (D.Migrate).
-D.VERSION = 6
+D.VERSION = 7
 -- The skin's version as Details shows it; windows keep their look until the player clicks.
-D.LOOK = 6
+D.LOOK = 7
 local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
 D.FILE = MEDIA .. "details-skin.tga"
 local HEAD_FILE = MEDIA .. "details-head.tga"
@@ -149,6 +149,7 @@ function D.Extras(w)
     local total, own = tw.total_bar, w.total_bar
     if type(total) ~= "table" or type(own) ~= "table" then return end
     own.enabled, own.only_in_group, own.color = total.enabled, total.only_in_group, ns.Copy(total.color)
+    own.icon = total.icon
     if type(w.InstanceRefreshRows) == "function" then pcall(w.InstanceRefreshRows, w) end
     if type(w.InstanceReset) == "function" then pcall(w.InstanceReset, w) end
 end

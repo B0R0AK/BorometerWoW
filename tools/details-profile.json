@@ -92,7 +92,7 @@
      1
     ]
    },
-   "fontstrings_text_limit_offset": -10,
+   "fontstrings_text_limit_offset": -40,
    "fullborder_color": [
     0.7764705882352941,
     0.8392156862745098,
@@ -583,7 +583,7 @@
      0.0784313725490196
     ],
     "enabled": true,
-    "icon": "Interface\\ICONS\\INV_Sigil_Thorim",
+    "icon": "Interface\\AddOns\\BoroUI\\Media\\icon.tga",
     "only_in_group": false
    },
    "use_auto_align_multi_fontstrings": true,
@@ -702,7 +702,7 @@
      1
     ]
    },
-   "fontstrings_text_limit_offset": -10,
+   "fontstrings_text_limit_offset": -40,
    "fullborder_color": [
     0.7764705882352941,
     0.8392156862745098,
@@ -1193,7 +1193,7 @@
      0.0784313725490196
     ],
     "enabled": true,
-    "icon": "Interface\\ICONS\\INV_Sigil_Thorim",
+    "icon": "Interface\\AddOns\\BoroUI\\Media\\icon.tga",
     "only_in_group": false
    },
    "use_auto_align_multi_fontstrings": true,
