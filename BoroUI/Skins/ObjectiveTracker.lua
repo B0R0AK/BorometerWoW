@@ -83,17 +83,23 @@ local function styleModule(module)
 end
 
 -- Blizzard swaps the font family on an Edit Mode text size change: re-apply after SetTextSize.
+local blizzard = {}  -- font object -> Blizzard's own size, read while the font is still Blizzard's
+local function ownSize(font, ours)
+    local file, size = font:GetFont()
+    if file ~= ours then blizzard[font] = size end
+    return blizzard[font] or size
+end
 local function styleFonts()
     local o = cfg()
     local line, head = ObjectiveTrackerLineFont, ObjectiveTrackerHeaderFont
     if line and line.GetFont then
-        local _, size = line:GetFont()
+        local size = ownSize(line, Theme.body)
         line:SetFont(Theme.body, o.lineSize > 0 and o.lineSize or (size or 12) + 0.5, Theme:Flags(""))
         line:SetShadowColor(0, 0, 0, 0.95)
         line:SetShadowOffset(1, -1)
     end
     if head and head.GetFont then
-        local _, size = head:GetFont()
+        local size = ownSize(head, Theme.bodyBold)
         head:SetFont(Theme.bodyBold, o.titleSize > 0 and o.titleSize or (size or 14), Theme:Flags(""))
         head:SetShadowColor(0, 0, 0, 0.95)
         head:SetShadowOffset(1, -1)

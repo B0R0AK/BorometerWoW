@@ -304,11 +304,13 @@ function W.GroupAuras(p, data)
 end
 
 -- This character uses the role's base profile; made from the preset when it does not exist yet.
-function W.UseRole(role)
+-- keep: a profile that exists stays as it is (the welcome window on a second character).
+function W.UseRole(role, keep)
     local p = W.PRESETS[role]
     if not p then return false end
     local name = W.ProfileName(role)
     local db = BorometerDB
+    if keep and db.profiles[name] then return ns.Config:UseProfile(name) end
     local data = copy(p.data)
     -- Places from the size of UIParent now (resolution and UI scale).
     local places = W.Places(role, UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080)
@@ -485,12 +487,13 @@ function W.MeterOn()
     pcall(C_CVar.SetCVar, "damageMeterEnabled", "1")
 end
 
-function W.Choose(role)
+-- again: the base profile gets the role's settings and places again (asked for on the profile page).
+function W.Choose(role, again)
     if InCombatLockdown() then
         ns.Debug.Print(L("Im Kampf geht das nicht; nach dem Kampf noch einmal."))
         return
     end
-    if not W.UseRole(role) then return end
+    if not W.UseRole(role, not again) then return end
     seen()[ns.charKey] = true
     -- Other addons now, in this session: they save their settings at the reload that follows.
     BorometerDB.placeAddons = BorometerDB.placeAddons or {}

@@ -646,16 +646,16 @@ local function showGate(p, reason, addon, free)
     if reason == "off" then
         gate.head:SetText(L("Modul aus"))
         gate.text:SetText(L("Das Modul „%s“ ist aus. BoroUI lässt diesen Teil in Ruhe; es gilt Blizzards Standard oder ein anderes Addon."):format(label))
-        gate.a:SetText(L("Modul einschalten und neu laden"))
+        gate.a.label:SetText(L("Modul einschalten und neu laden"))
         gate.onA = function() setModule(p.module, true) ns.UI.AskReload() end
     else
         gate.head:SetText(L("Ein anderes Addon übernimmt"))
         gate.text:SetText(L("%s ist geladen und übernimmt „%s“. BoroUIs Einstellungen dafür sind ausgeblendet; stell es in %s ein. Damit sich nichts doppelt, kannst du BoroUIs Modul ausschalten."):format(addonTitle(addon), label, addonTitle(addon)))
-        gate.a:SetText(L("BoroUI-Modul ausschalten und neu laden"))
+        gate.a.label:SetText(L("BoroUI-Modul ausschalten und neu laden"))
         gate.onA = function() setModule(p.module, false) ns.UI.AskReload() end
     end
     if free then gate.text:SetText(gate.text:GetText() .. " " .. L("Was auch ohne BoroUIs Modul wirkt, steht darunter.")) end
-    gate.b:SetText(L("Trotzdem anzeigen"))
+    gate.b.label:SetText(L("Trotzdem anzeigen"))
     gate.onB = function()
         shownAnyway[p[1]] = true
         -- A module that stood back takes its part up again.

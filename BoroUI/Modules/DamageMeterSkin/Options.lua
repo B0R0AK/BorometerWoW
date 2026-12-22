@@ -388,6 +388,8 @@ end
 function Options:Reset()
     wipe(cfg())
     ns.Config:Register("meter", ns.Config:Defaults("meter"))
+    -- Without it the next login would take the profile for an old one and lay a look over it.
+    cfg().lookVersion = ns.DamageMeterSkin.LOOK_VERSION
     self:Refresh()
     apply()
 end

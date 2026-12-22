@@ -328,7 +328,7 @@ local function skinSessionWindow(win)
             local w = windows[win]
             if not w or type(a) ~= "number" or ns.IsSecret(a) then return end
             w.bgAlpha = a
-            local o = DMS.Config()
+            local o = DMS.ConfigFor(win)
             if o.chrome == "card" then w.borderPlate:SetFill(Theme.grad.lift1, a * (o.cardAlpha or 1)) end
         end)
     end
@@ -397,6 +397,7 @@ local LEAN_LATER = {
     [3] = { "headLow", "nameColor", "textEdge", "headEdge" },
 }
 local LOOK_VERSION = 4
+DMS.LOOK_VERSION = LOOK_VERSION
 
 function DMS.ApplyLean(keys)
     local o = DMS.Config()

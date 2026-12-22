@@ -170,16 +170,18 @@ local function attach()
     done.container = container
     -- Over the game's frames.
     container:SetFrameStrata("DIALOG")
-    container:HookScript("OnShow", function()
+    -- Details builds its pages late: look again every second while the window is open.
+    local function shown()
         ns.Debug.Guard("Skin:DetailsOptions", skinAll)
         if not poll then
             poll = ns.Scheduler:Every(1, function() ns.Debug.Guard("Skin:DetailsOptions", skinAll) end, container)
         end
-    end)
+    end
+    container:HookScript("OnShow", shown)
     container:HookScript("OnHide", function()
         if poll then ns.Scheduler:Cancel(poll) poll = nil end
     end)
-    if container:IsShown() then skinAll() end
+    if container:IsShown() then shown() end
     return true
 end
 

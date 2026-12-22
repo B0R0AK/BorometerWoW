@@ -53,7 +53,7 @@ local function objective(fs)
             fs:SetText("✓ " .. text:sub(1, #text - #tail))
         end
         ink(fs, C.dimmer)
-    else
+    elseif text:sub(1, #"✓ ") ~= "✓ " then
         QL.GildText(fs)
     end
 end

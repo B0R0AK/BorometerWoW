@@ -252,7 +252,7 @@ local function baseArea(s, f)
         local tile
         tile = UI.ActionTile(row, tw, TH, p.title, p.points and p.points[1] or "", function()
             if tile.confirm.Click() then return end
-            tile.confirm.Arm(L("Wirklich %s?"):format(L(p.title)), function() W.Choose(role) end,
+            tile.confirm.Arm(L("Wirklich %s?"):format(L(p.title)), function() W.Choose(role, true) end,
                 L("Noch einmal klicken: „%s“ bekommt die Plätze und Einstellungen der Rolle neu, dieser Charakter wechselt dorthin."):format(W.ProfileName(role)))
             -- The question needs the tile's width.
             tile.state:SetText("")

@@ -283,9 +283,10 @@ function Config:ProfileWith(name, data)
     return self:UseProfile(name)
 end
 
--- Imports into a new profile (or replaces the named one) and points this character at it.
+-- Imports into a new profile and points this character at it.
 function Config:ImportProfile(text, name)
     if not validName(name) then return false, "name" end
+    if db().profiles[name] then return false, "exists" end
     local p, why = self:DecodeProfile(text)
     if not p then return false, why end
     db().profiles[name] = p

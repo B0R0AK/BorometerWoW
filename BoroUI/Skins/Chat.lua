@@ -208,10 +208,6 @@ local function skinAll()
         hooksecurefunc(q, "SetPoint", function() if not socialBusy then ns.Combat:Defer(placeSocial) end end)
     end
     ns.Combat:Defer(placeSocial)
-    -- Tabs measured again with BoroUI's type.
-    if GENERAL_CHAT_DOCK and type(FCFDock_UpdateTabs) == "function" and not InCombatLockdown() then
-        pcall(FCFDock_UpdateTabs, GENERAL_CHAT_DOCK, true)
-    end
 end
 
 -- The social button goes to the top of the button column, the channel button under it.

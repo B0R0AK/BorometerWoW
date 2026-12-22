@@ -157,8 +157,9 @@ function Skin.ApplyQuestFonts()
     for _, name in ipairs(QUEST_TEXTS) do
         local f = _G[name]
         if type(f) == "table" and f.SetFont then
-            local _, size = f:GetFont()
-            f:SetFont(Theme.body, math.max(12, (size or 13) + 0.5), "")
+            -- Only once: a font that is already BoroUI's would grow with every call.
+            local file, size = f:GetFont()
+            if file ~= Theme.body then f:SetFont(Theme.body, math.max(12, (size or 13) + 0.5), "") end
         end
     end
 end

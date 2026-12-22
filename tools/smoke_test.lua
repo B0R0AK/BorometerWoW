@@ -5357,11 +5357,12 @@ end)
 
 test("meter visibility: only in combat on Borometer's holder, poll only while needed", function()
     local V = ns.MeterVisibility
-    local h = BorometerHolder_meter or DamageMeter or CreateFrame("Frame", "DamageMeter")
+    -- The holder exists always; it carries the meter only when "BoroUI places the meter" is on.
+    local h = DamageMeter or CreateFrame("Frame", "DamageMeter")
+    assert(BorometerHolder_meter and not ns.Holder:IsHeld("meter"), "not held by default")
     local o = ns.Config:Get("meter")
     o.visibility = "combat"
     V:Apply()
-    h = BorometerHolder_meter or DamageMeter
     assert(h.alpha == 0, "hidden out of combat")
     S.inCombat = true
     V.Step()

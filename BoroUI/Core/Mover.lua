@@ -53,7 +53,8 @@ function Mover:SetScaleKeepingCenter(frame, id, scale)
     local entry = registered[id]
     local movers = ns.Config:Get("movers")
     local pos = movers[id]
-    if entry and not pos then
+    -- A place anchored elsewhere (TOP, LEFT ...) would slide: it becomes a centre place first.
+    if entry and not (pos and pos[1] == "CENTER" and pos[2] == "CENTER") then
         local cx, cy = frame:GetCenter()
         local ux, uy = UIParent:GetCenter()
         if cx and ux then

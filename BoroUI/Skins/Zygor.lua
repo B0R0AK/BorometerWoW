@@ -200,9 +200,13 @@ local function skinAll(onlyNew)
     skinOthers(onlyNew)
 end
 
+-- Zygor may build its window after the login: attach is tried again later, and runs once.
+local attached = false
+local menus = setmetatable({}, { __mode = "k" })  -- guide menus already watched
 local function attach()
     local v = _G.ZygorGuidesViewerFrame
-    if not skinViewer() then return end
+    if attached or not skinViewer() then return end
+    attached = true
     -- The guide menu and the drop-downs are made when first opened: skinned on later clicks.
     local function shown() skinAll() end
     v:HookScript("OnShow", function() ns.Debug.Guard("Skin:Zygor", shown) end)
@@ -227,8 +231,8 @@ local function attach()
     local poll
     local function watchMenu()
         local m = _G.ZygorGuidesViewer_GuideMenu
-        if not isWidget(m) or m.bmWatched then return end
-        m.bmWatched = true
+        if not isWidget(m) or menus[m] then return end
+        menus[m] = true
         m:HookScript("OnShow", function()
             if not poll then poll = ns.Scheduler:Every(1, function() ns.Debug.Guard("Skin:Zygor", skinMenu) end, m) end
         end)
@@ -253,6 +257,6 @@ Skin:Register("Zygor", nil, function()
     ns.Scheduler:Every(5, function() ns.Debug.Guard("Skin:Zygor", skinOthers, true) end, ns.Skin)
     -- The guide menu may be built later: one more pass after the world is in.
     if C_Timer and C_Timer.After then
-        C_Timer.After(3, function() ns.Debug.Guard("Skin:Zygor", function() skinAll() end) end)
+        C_Timer.After(3, function() ns.Debug.Guard("Skin:Zygor", function() attach() skinAll() end) end)
     end
 end)

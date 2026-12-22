@@ -165,10 +165,12 @@ end
 -- after a block. Only in combat, for READY_TIME seconds or until it locks again.
 local locked = {}  -- slot -> true while unusable although resources are there
 local function setReady(slot, on)
-    local list, stamp = AS.Buttons(), on and GetTime() or nil
+    local list, stamp = slotButtons(slot), on and GetTime() or nil
+    if not list then return end
     for i = 1, #list do
         local s = state[list[i]]
-        if s and slotOf(list[i]) == slot then
+        -- The button may have changed its slot since the list was built.
+        if s and slotOf(list[i]) == slot and s.ready ~= stamp then
             s.ready = stamp
             show(s)
         end

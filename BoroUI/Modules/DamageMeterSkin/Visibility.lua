@@ -9,8 +9,9 @@ local poll
 
 local function cfg() return ns.Config:Get("meter") end
 
+-- BoroUI's holder only while it carries the meter, else Blizzard's own frame.
 local function holder()
-    return _G.BorometerHolder_meter or DamageMeter
+    return ns.Holder:IsHeld("meter") and _G.BorometerHolder_meter or DamageMeter
 end
 
 local HEAD_KEYS = { "DamageMeterTypeDropdown", "SessionDropdown", "SessionTimer", "SettingsDropdown", "MinimizeButton" }
@@ -23,6 +24,7 @@ local function headAlpha(win, a)
     local regs = ns.DamageMeterSkin and ns.DamageMeterSkin.WindowRegions and ns.DamageMeterSkin.WindowRegions(win)
     if regs then
         if regs.headFill then regs.headFill:SetAlpha(a) end
+        if regs.headPlate and regs.headPlate.SetAlpha then regs.headPlate:SetAlpha(a) end
         if regs.hair then regs.hair:SetAlpha(a) end
     end
 end
