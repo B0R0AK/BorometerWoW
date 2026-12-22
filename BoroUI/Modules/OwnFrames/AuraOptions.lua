@@ -104,11 +104,26 @@ function OF.AuraFilterPicker(parent, width, kind, entry, apply, presets)
     return box
 end
 
+-- The settings with aura blocks: group, raid tiers, bosses.
+local function blockKeys()
+    local keys = { "party" }
+    for _, t in ipairs(OF.Raid and OF.Raid.Tiers() or {}) do keys[#keys + 1] = t.id end
+    keys[#keys + 1] = "boss"
+    return keys
+end
+
 -- Rows of one aura kind on a sheet. key: frame setting or a getter; opts: check, filters, sides.
 function OF.BuildAuraRows(s, f, key, kind, opts)
     local UI = ns.UI
     local value = OF.AuraValue
-    local function frameKey() return type(key) == "function" and key() or key end
+    local frameKey, peers = ns.ApplyAll.Peers(kind == "buffs" and "Buffs an Gruppe, Raid und Bossen"
+        or "Debuffs an Gruppe, Raid und Bossen", key, function()
+        local out = {}
+        for _, k in ipairs(OF.StoredFrames(blockKeys())) do
+            if OF.AuraEntry(k, kind) then out[#out + 1] = k end
+        end
+        return out
+    end)
     local function entry(make) return OF.AuraEntry(frameKey(), kind, make) end
     local function apply()
         OF:ApplyChanged()
@@ -131,6 +146,7 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
     for _, row in ipairs(pick.rows) do
         if s.search then s.search(row.german, row) end
     end
+    s.peers(peers)
     -- Icons per row and rows.
     s.row("Je Reihe", UI.Stepper(f, get("perRow"), function(v)
         local r = rows()
@@ -147,7 +163,11 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
         local e = entry()
         if not e then return nil end
         return e.x and "free" or e.side or "under"
-    end, function(v) OF.SetAuraSide(entry(true), kind, v) end, apply))
+    end, function(v)
+        -- Boss windows stand in a column: they only have the sides left and right.
+        if frameKey() == "boss" and v ~= "left" and v ~= "right" then return false end
+        OF.SetAuraSide(entry(true), kind, v)
+    end, apply))
     s.row("Wachsen nach", UI.Choice(f, OF.AURA_GROW_GRID, function()
         local e = entry()
         local x = value(e, kind, "grow") or "right"
@@ -156,6 +176,7 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
         local e = entry(true)
         e.grow, e.growY = (v:gsub("_up$", "")), v:find("_up$") and "up" or nil
     end, apply))
+    s.peers(nil)
     if kind == "buffs" then
         -- Longest buff duration.
         s.row("Buffs bis", UI.Stepper(f, function()
@@ -175,10 +196,7 @@ end
 
 -- Every aura block of the group, the raid tiers and the bosses: fn(entry, kind).
 local function eachBlock(fn)
-    local keys = { "party" }
-    for _, t in ipairs(OF.Raid and OF.Raid.Tiers() or {}) do keys[#keys + 1] = t.id end
-    keys[#keys + 1] = "boss"
-    for _, key in ipairs(keys) do
+    for _, key in ipairs(blockKeys()) do
         for _, el in ipairs(OF.AURA_ELEMENTS) do
             local e = OF.AuraEntry(key, el.key)
             if e then fn(e, el.key) end

@@ -165,6 +165,7 @@ function UI.Glyph(parent, text, onClick)
     b:SetScript("OnEnter", function() Theme:SetRole(fs, "label", C.inkHi, Theme.fs.lg) end)
     b:SetScript("OnLeave", function() Theme:SetRole(fs, "label", C.dim, Theme.fs.lg) end)
     b:SetScript("OnClick", onClick)
+    b.sign = fs
     return b
 end
 
@@ -217,6 +218,7 @@ function UI.Check(parent, width, label, get, set, onChange)
     t:SetScript("OnEnter", function() off:SetRing(C.ctlEdgeHi) end)
     t:SetScript("OnLeave", function() off:SetRing(t.checked and C.gold or C.ctlEdge, t.checked and 0.4 or nil) end)
     t.box, t.knob = box, knob  -- tests
+    t.get, t.set, t.onChange = function() return get() and true or false end, set, onChange  -- ApplyAll.lua
     return t
 end
 
@@ -280,6 +282,7 @@ function UI.Choice(parent, choices, get, set, onChange)
     row.well = Theme:Plate(row, { radius = R.nest, fill = C.well, ring = C.hair, keepRing = true })
     row.isChoice = true
     row.choices = choices  -- the settings search reads the values
+    row.get, row.set, row.onChange = get, set, onChange  -- ApplyAll.lua
     local x, items = 2, {}
     local function changed()
         if onChange then onChange() end
@@ -392,6 +395,7 @@ function UI.Stepper(parent, get, set, min, max, step, fmt, onChange, opts)
         end
     end
     row.Commit = commit  -- tests
+    row.get, row.set, row.onChange = get, set, onChange  -- ApplyAll.lua
     return row
 end
 

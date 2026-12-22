@@ -24,6 +24,12 @@ local function eachFrame(fn)
         if type(o) == "table" then fn(o) end
     end
 end
+-- Those of the keys that have a stored setting; reading one with FrameConfig would make it.
+function OF.StoredFrames(keys)
+    local frames, out = ns.Config:Get("ownframes").frames, {}
+    for _, k in ipairs(keys) do if type(frames[k]) == "table" then out[#out + 1] = k end end
+    return out
+end
 -- Picks a design: each frame's moved texts stay with the old design and come back with it.
 function OF.PickDesign(name)
     local c = ns.Config:Get("ownframes")

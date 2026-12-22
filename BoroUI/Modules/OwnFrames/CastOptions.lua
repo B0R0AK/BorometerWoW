@@ -23,16 +23,27 @@ end
 CL.PLACE_CHOICES = { { "below", "Unter dem Fenster" }, { "above", "Über dem Fenster" },
     { "veil", "Im Fenster (Lichtkante)" }, { "free", "Eigenständig" } }
 
+-- The windows with a stored cast bar.
+local function barKeys()
+    local c, out = CL.Config(), {}
+    for _, k in ipairs({ "player", "target", "focus", "pet", "boss" }) do
+        if c[k] ~= nil and c.place and c.place[k] then out[#out + 1] = k end
+    end
+    return out
+end
+
 -- Card for one window's bar; key: a bar key or a getter.
 function CL.BuildBarCard(s, f, key, opts)
     opts = opts or {}
     local UI = ns.UI
-    local function k() return type(key) == "function" and key() or key end
+    local k, peers = ns.ApplyAll.Peers("Zauberleisten", key, barKeys)
     local function cast() return CL.Config() end
     local function ap() apply(s) end
     s.section(opts.title or "Zauberleiste", opts.note or "Am Fenster oder eigenständig mit eigenem Platz")
     if opts.choose then s.row(opts.choose[1], opts.choose[2]) end
+    s.peers(peers)
     s.check("Zauberleiste zeigen", function() return cast()[k()] end, function(v) cast()[k()] = v end, ap)
+    s.peers(nil)
     if k() == "player" and not opts.choose then
         s.check("Blizzards Zauberleiste ausblenden", function() return cast().hideBlizzardPlayer end,
             function(v) cast().hideBlizzardPlayer = v end, ap)
@@ -43,6 +54,7 @@ function CL.BuildBarCard(s, f, key, opts)
         end
     end
     s.needs(function() return cast()[k()] and true or false end)
+    s.peers(peers)
     s.row("Platz", UI.Choice(f, CL.PLACE_CHOICES, function() return CL.PlaceChoice(k()) end,
         function(v) CL.SetPlaceChoice(k(), v) end, ap))
     s.action("Abstand und Breite …", 190, "Im Designer des Fensters, Element „Zauberleiste“", function()
