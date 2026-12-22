@@ -12,7 +12,7 @@ G.LIST = {
     { key = "bars", label = "Aktionsleisten", "^ActionBar", "^VehicleLeave$" },
     { key = "auras", label = "Buffs und Debuffs", "^PlayerAuras_" },
     { key = "map", label = "Karte und Tracker", "^Minimap$", "^QuestTracker$" },
-    { key = "holders", label = "Blizzard-Rahmen", "^Holder_" },
+    { key = "holders", label = "Blizzards Teile", "^Holder_" },
     { key = "other", label = "Sonstiges" },
 }
 

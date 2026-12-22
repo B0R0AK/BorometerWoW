@@ -92,7 +92,7 @@ local KINDS = {
             stepper("Breite", g("width"), s("width"), 40, 600, 1, px, apply),
             stepper("Lebensbalken", g("health"), s("health"), 6, 120, 1, px, apply),
             stepper("Kraftbalken", g("power"), s("power"), 0, 40, 1, px, apply),
-            stepper("Skalierung", function() return o.scale or 1 end, s("scale"), 0.5, 2, 0.05, pct, apply),
+            stepper("Größe dieses Fensters", function() return o.scale or 1 end, s("scale"), 0.5, 2, 0.05, pct, apply),
         }
         -- Frames with a cast bar: its designer.
         local CL = ns.CastLayout
@@ -197,7 +197,7 @@ local KINDS = {
         if not H or not H:Scales(key) then return end
         local o = H:Config(key)
         return {
-            stepper("Skalierung", function() return o.scale or 1 end, function(v) o.scale = v end, 0.4, 2.5, 0.05, pct,
+            stepper("Größe", function() return o.scale or 1 end, function(v) o.scale = v end, 0.4, 2.5, 0.05, pct,
                 function() H:Apply(key) end),
         }
     end },
