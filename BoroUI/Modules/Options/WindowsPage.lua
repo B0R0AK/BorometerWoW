@@ -1,8 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Settings page "Fenster": skins of Blizzard's and other addons' windows. Areas: Aussehen,
--- Blizzards Fenster, Andere Addons. Merchants and gossip moved to the page "Komfort".
+-- Settings page "Fenster und Skins": skins of Blizzard's and other addons' windows. Areas: Aussehen,
+-- Blizzards Fenster, Andere Addons. Merchants and gossip: ComfortPage.lua.
 local P = {}
 ns.WindowsPage = P
 
@@ -31,6 +31,9 @@ local function lookArea(s, f)
     s.row("Kontrast", UI.Choice(f, { { "normal", "Normal" }, { "high", "Hoch" } },
         cfgGet("skinLook", "contrast"), cfgSet("skinLook", "contrast"), applyLook))
     s.note("„Hoch“ legt die Fenster auf den dunkelsten Grund und zieht den feinen Rand kräftiger nach.")
+    s.check("Gegenstände: Qualität als Strich unter dem Symbol (statt farbigem Rand; wirkt nach /reload)",
+        cfgGet("skinLook", "qualityStroke"), cfgSet("skinLook", "qualityStroke"))
+    s.note("Gilt in Taschen, Bank, Händler, Post und Beute.")
 
     -- One window with values of its own.
     s.section("Ein Fenster eigens", "Deckkraft, Rand und Titel nur für ein Fenster")
@@ -85,10 +88,6 @@ local function lookArea(s, f)
         end
     end
     s.watch(state)
-
-    s.section("Gegenstände", "Taschen, Bank, Händler, Post, Beute")
-    s.check("Qualität als Strich unter dem Symbol (statt farbigem Rahmen; wirkt nach /reload)",
-        cfgGet("skinLook", "qualityStroke"), cfgSet("skinLook", "qualityStroke"))
 
     s.section("Quest- und Gesprächsfenster", "Questtext, Gespräche mit NPCs, Bücher und Briefe")
     s.check("Dunkel mit heller Schrift (statt Pergament)", cfgGet("skinLook", "questDark"), cfgSet("skinLook", "questDark"),

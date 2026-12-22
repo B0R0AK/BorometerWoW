@@ -1,12 +1,11 @@
 local _, ns = ...
 local L = ns.L
 
--- Settings page "HUD-Extras": info bar, layout presets and rest mode. All three are
--- off until the player switches them on.
+-- Settings page "Infoleiste und Ruhe": info bar and rest mode. Both are off until the player switches them on.
 local P = {}
 ns.HudPage = P
 
-P.AREAS = { { "info", "Infoleiste" }, { "layout", "Layout-Vorlagen" }, { "rest", "Ruhemodus" } }
+P.AREAS = { { "info", "Infoleiste" }, { "rest", "Ruhemodus" } }
 P.area = "info"
 
 -- Mover ids to areas.
@@ -49,13 +48,16 @@ function P.Build()
     s.section("Infoleiste", "Gold, Taschen, Haltbarkeit und mehr als kleine Marken an einem festen Platz")
     s.check("Infoleiste zeigen", g("enabled"), st("enabled"), apply)
     s.note("Die Felder sind dieselben wie an der Minimap: ein Klick auf ein Feld öffnet, was dazugehört.")
-    s.section("Felder", "Was in der Leiste steht; die Reihenfolge ist die der Minimap-Felder")
+    s.section("Felder", "Was in der Leiste steht")
     s.needs(on)
     for _, key in ipairs(ns.InfoBar.Keys()) do
         local def = ns.MinimapFields.DEFS[key]
         s.check(def.label, function() return ns.Config:Get("infobar").fields[key] == true end,
             function(v) P.SetField(key, v) end, apply)
     end
+    s.needs(nil)
+    s.action("Reihenfolge ändern …", 200, "Die Reihenfolge gilt für Infoleiste und Minimap und steht auf der Seite „Minimap“",
+        function() ns.Settings:Open("minimap", "fields") end)
     s.section("Aussehen")
     s.needs(on)
     s.row("Schriftgröße", UI.Stepper(f, g("size"), st("size"), 9, 18, 1, pt, apply))
@@ -67,34 +69,13 @@ function P.Build()
     s.note("Warnfarben: Taschen fast voll, Rüstung unter 50 % oder Latenz über 200 ms färben Rand und Text hell, "
         .. "volle Taschen, Rüstung unter 25 % oder Latenz über 400 ms rot.")
 
-    -- Layout-Vorlagen.
-    local LP = ns.LayoutPresets
-    s.area("layout", "Layout-Vorlagen")
-    s.section("Layout-Vorlagen", "Ein Klick rückt BoroUIs Teile an die mittlere 16:9-Fläche eines breiten Bildschirms")
-    local function preset(key, label, hint)
-        s.action(label, 200, hint, function()
-            LP.Apply(key)
-            s.refresh()
-        end)
-    end
-    preset("wings", "Flügel", "Chat unten links an den Rand der mittleren Fläche, das Damage Meter unten rechts")
-    preset("center", "Mitte", "Wie Flügel, dazu Minimap, Buffs, Debuffs und Quest-Tracker oben rechts in die mittlere Fläche")
-    preset("arc", "Bogen", "Spieler und Ziel links und rechts neben die Figur; Chat und Minimap bleiben")
-    s.note("Bewegt werden nur Teile, die BoroUI selbst platziert. Was Blizzards Edit Mode platziert, bleibt stehen. "
-        .. "Nicht im Kampf.")
-    s.action("Rückgängig", 200, "Stellt die Plätze vor der letzten Vorlage wieder her", function()
-        LP.Undo()
-        s.refresh()
-    end)
-    s.note("Rückgängig geht bis zum nächsten /reload. Auf einem 16:9-Bildschirm ändern Flügel und Mitte fast nichts.")
-
     -- Ruhemodus.
     g, st, apply, on = kit("restmode", ns.RestMode)
     s.area("rest", "Ruhemodus")
     s.section("Ruhemodus", "Außerhalb des Kampfs werden BoroUIs Teile durchscheinend; nichts verschiebt sich")
     s.check("Ruhemodus einschalten", g("enabled"), st("enabled"), apply)
     s.needs(on)
-    s.row("Sichtbarkeit in Ruhe", UI.Stepper(f, g("alpha"), st("alpha"), 0.1, 0.9, 0.05, pct, apply))
+    s.row("Deckkraft in Ruhe", UI.Stepper(f, g("alpha"), st("alpha"), 0.1, 0.9, 0.05, pct, apply))
     s.row("Wartezeit", UI.Stepper(f, g("delay"), st("delay"), 0, 30, 1, sec, apply))
     s.check("Ein Ziel holt alles zurück", g("target"), st("target"), apply)
     s.check("Die Maus über einem Teil holt alles zurück", g("mouse"), st("mouse"), apply)

@@ -24,6 +24,7 @@ function P.Pending()
 end
 
 -- The test profile "Ruhig": a HUD almost without plates, on top of a copy of the current profile.
+-- Its button stands on the page "Profile".
 P.TEST_NAME = "Ruhig"
 function P.TestData()
     local bars = {}
@@ -129,7 +130,7 @@ function P.Build()
     s.row("Farbe", UI.Choice(f, choices, cfgGet("accent"), cfgSet("accent"), onChange))
     s.note("„Klasse“ nimmt die Farbe deiner Klasse, auf jedem Charakter seine.")
 
-    s.section("Flächen und Rahmen", "Karten, Fenster und Knöpfe von BoroUI")
+    s.section("Flächen und Ränder", "Karten, Fenster und Knöpfe von BoroUI")
     local surfaces = {}
     for _, e in ipairs(Look.SURFACES) do surfaces[#surfaces + 1] = { e[1], e[2] } end
     s.row("Farbthema", UI.Choice(f, surfaces, cfgGet("surface"), cfgSet("surface"), onChange))
@@ -137,15 +138,11 @@ function P.Build()
     s.row("Deckkraft", UI.Stepper(f, cfgGet("alpha"), cfgSet("alpha"), 0.4, 1, 0.05, pct, onChange))
     s.row("Ecken", UI.Choice(f, { { "round", "Rund" }, { "soft", "Leicht rund" }, { "square", "Eckig" } },
         cfgGet("corners"), cfgSet("corners"), onChange))
-    s.check("Rahmenlinien um Flächen", cfgGet("rings"), cfgSet("rings"), onChange)
+    s.check("Scharfe Ecken (Test)", cfgGet("sharp"), cfgSet("sharp"), onChange)
+    s.note("Zeichnet die runden Ecken aller Flächen aus viermal größeren Bildern. Wirkt nach /reload. Sehen Ecken damit riesig oder verschoben aus: wieder ausschalten.")
+    s.check("Rand um Flächen", cfgGet("rings"), cfgSet("rings"), onChange)
     s.check("Metallkörnung auf Fenstern und Karten", cfgGet("grain"), cfgSet("grain"), onChange)
     s.note("Eine feine, gebürstete Körnung über den großen Flächen. Die Vorschau zeigt sie nicht.")
 
-    s.section("HUD ohne Platten", "Chat, Quest-Tracker und Minimap ohne Fläche, schmale Leisten, als eigenes Profil")
-    s.action("Testprofil anlegen und laden", 240, "Kopiert dein Profil nach „Ruhig“ und lädt die Oberfläche neu", function()
-        if InCombatLockdown() then return end
-        if ns.Config:ProfileWith(P.TEST_NAME, P.TestData()) then ReloadUI() end
-    end)
-    s.note("Dein jetziges Profil bleibt, wie es ist. Zurück geht es auf der Seite Profile: dort dein altes Profil wählen.")
     return Head.Finish(s, f, "look")
 end

@@ -4457,9 +4457,9 @@ test("Minimap: page on the sheet, head with switch and tiles, areas by part of t
     assert(hit, "tray columns found")
     St:GoTo(hit)
     assert(f.area == "buttons", "search opened the buttons area")
-    hit = hitOn("minimap", "Dimmed")
+    hit = hitOn("minimap", "Opacity while dimmed")
     St:GoTo(hit)
-    assert(f.area == "zoom", "search opened zoom and visibility")
+    assert(f.area == "behavior", "search opened the behaviour area")
     -- The card's surface and rim with the shape, the state edge and the outline with the header.
     for text, area in pairs({ Background = "shape", Border = "shape", ["Coloured line on the head"] = "head",
         ["Outline of the texts"] = "head" }) do
@@ -4476,13 +4476,13 @@ test("Minimap: page on the sheet, head with switch and tiles, areas by part of t
 end)
 
 test("Weltkarte: the module's switch, a tile that opens the map, areas on the map, own, look (Paket C)", function()
-    local f = pageCheck("worldmap", ns.WorldMapPage, "own", { "Own points", "Waypoints", "Notes", "Coordinates" })
+    local f = pageCheck("worldmap", ns.WorldMapPage, "own", { "Notes and own points", "Coordinates and waypoints" })
     assert(f.switch and f.switchHint, "main switch with its hint")
     insideCards(f, "worldmap")
     f.SetArea("look")
     local seen = {}
     for _, sec in ipairs(f.sections) do if sec.visible and sec.head then seen[sec.head.searchText] = true end end
-    for _, t in ipairs({ "Look of signs and symbols", "Size and transparency", "The map's window" }) do
+    for _, t in ipairs({ "Look of signs and symbols", "Size and opacity", "The map's window" }) do
         assert(seen[t], "look holds " .. t)
     end
     f.SetArea("map")
@@ -7726,7 +7726,7 @@ test("quest tracker: font and outline for titles and for objectives, 'Wie alle' 
     assert(r1.title.font[1] == Theme.bodyBold and r1.title.font[3] == Theme:Flags("") and obj.text.font[1] == Theme.body
         and obj.count.font[1] == Theme.display, "'Wie alle' again")
     -- The page: the shared pickers in the look area.
-    pageCheck("questtracker", ns.QuestTrackerPage, "look", { "Font of the titles", "Font of the objectives" })
+    pageCheck("questtracker", ns.QuestTrackerPage, "look", { "Font" })
     BorometerSettings:Hide()
     QT.Sections = sections
     questStubs()
@@ -9629,17 +9629,17 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     on("Kopfband mit den Reitern", "chat")
     on("Dungeoneingänge zeigen", "worldmap")
     on("Raideingänge zeigen", "worldmap")
-    on("Größe der BoroUI-Fenster", "general")
+    on("Größe der Einstellungen", "general")
     on("Quest- und Gesprächsfenster", "windows")
     -- Paket C (03.12.2026): the move mode's switches on "Werkzeuge", the tray's scale at the tray,
     -- merchants and gossip on "Komfort", debuff colouring under the unit frames' "Allgemein".
     for _, t in ipairs({ "Plätze je Layout", "Einrasten", "Raster", "Rastergröße" }) do on(t, "move") end
-    on("Skalierung der Tasche", "minimap")
+    on("Größe des ganzen Fensters", "minimap")
     on("Automatisch reparieren", "comfort")
     on("Färbung durch Debuffs", "groupframes")
     -- The tools page: cards of an area stacked 12 apart, the first open, the others just their head.
     local open = ns.Config:Get("settingsopen").open
-    for _, k in ipairs({ "move/Verschiebemodus", "move/Blizzards Edit Mode",
+    for _, k in ipairs({ "move/Verschiebemodus", "move/Layout-Vorlagen",
         "move/Blizzard-Fenster ziehen" }) do open[k] = nil end
     St:Open("tools", "move")
     local f = St.Page("move")
@@ -9656,7 +9656,7 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     assert(b.open and b.card.h > b.headH and f.h > h0, "unfolds, the page grows")
     b.btn.scripts.OnClick()
     assert(not b.open and f.h == h0, "folds again")
-    open["move/Blizzards Teile"] = nil
+    open["move/Layout-Vorlagen"] = nil
     BorometerSettings:Hide()
 end)
 
@@ -13817,7 +13817,7 @@ test("Allgemein: cards by the thing set, reload only after a change of language,
     local f = St.Page("general")
     assert(f ~= St.Page("look") and not f.chips, "language and scale are a page of their own")
     local heads = shownHeads(f)
-    for _, t in ipairs({ "Sprache", "Skalierung der Oberfläche" }) do
+    for _, t in ipairs({ "Sprache", "Skalierung der Oberfläche", "Dieses Fenster" }) do
         assert(heads[L(t)], "card " .. t)
     end
     insideCards(f, "general")
@@ -13871,7 +13871,7 @@ test("Aussehen: sample follows the chosen values, reload glows only while someth
     local f = St.Page("look")
     assert(not f.switch and f.area == "look", "no module switch; the area with fonts and surfaces")
     local heads = shownHeads(f)
-    for _, t in ipairs({ "Schrift", "Kontur der Schrift", "Akzentfarbe", "Flächen und Rahmen" }) do
+    for _, t in ipairs({ "Schrift", "Kontur der Schrift", "Akzentfarbe", "Flächen und Ränder" }) do
         assert(heads[L(t)], "card " .. t)
     end
     insideCards(f, "look")
@@ -26019,7 +26019,12 @@ test("Paket C: sidebar groups and pages, Komfort, /boro <page> [area], help in o
     local cf = St.Page("comfort")
     local heads = {}
     for _, sec in ipairs(cf.sections) do if sec.head then heads[sec.head.searchText] = true end end
-    for _, t in ipairs({ "Händler", "Lehrer", "Beute", "Gespräch" }) do assert(heads[ns.L(t)], "Komfort holds " .. t) end
+    for _, t in ipairs({ "Händler", "Lehrer, Beute und Gespräch" }) do assert(heads[ns.L(t)], "Komfort holds " .. t) end
+    for _, t in ipairs({ "Lehrer", "Beute", "Gespräch" }) do
+        local hit
+        for _, e in ipairs(St.BuildIndex()) do if e.key == "comfort" and e.text == ns.L(t) then hit = e end end
+        assert(hit, "a sub-head for " .. t)
+    end
     assert(not cf.switch and #cf.tiles == 0 and St.GateReason(St.PageEntry("comfort")) == nil, "no gate, no head")
     -- Every page key that is no command of its own opens its page, an area only if the page has it.
     SlashCmdList.BOROMETER("chat input")
@@ -26073,13 +26078,13 @@ test("Paket C: search finds area names and choice values, at most twelve hits; d
         assert(St.Page("ownframes").area == "general" and hit.obj:IsShown(), "it leads to the card: " .. term)
     end
     -- The tray's scale left "Allgemein" for the tray's card on the minimap page.
-    local general, minimap = hitOn("general", ns.L("Addon-Tasche")), hitOn("minimap", ns.L("Skalierung der Tasche"))
+    local general, minimap = hitOn("general", ns.L("Addon-Tasche")), hitOn("minimap", ns.L("Größe des ganzen Fensters"))
     assert(not general and minimap and minimap.page:find(ns.L("Knöpfe")), "tray scale at the tray")
     local o, was = ns.Config:Get("elementScale"), ns.Config:Get("elementScale").tray
     St:Open("minimap", "buttons")
     local row
     for i, it in ipairs(St.Page("minimap").items) do
-        if it.obj.text == ns.L("Skalierung der Tasche") then row = St.Page("minimap").items[i + 1].obj end
+        if it.obj.text == ns.L("Größe des ganzen Fensters") then row = St.Page("minimap").items[i + 1].obj end
     end
     assert(row and press(row, "+") and math.abs(o.tray - (was + 0.05)) < 1e-6, "the same saved key")
     o.tray = was
@@ -26596,7 +26601,7 @@ test("quest tracker looks: 'Fokus' shows the next quest in full and the others i
     C_QuestLog.GetNumQuestWatches, C_QuestLog.GetQuestIDForQuestWatchIndex, C_QuestLog.GetLogIndexForQuestID,
         C_QuestLog.GetInfo, C_QuestLog.ReadyForTurnIn, C_QuestLog.GetQuestObjectives, GetQuestDifficultyColor,
         C_SuperTrack.GetSuperTrackedQuestID, GetQuestLogSpecialItemInfo = old[1], old[2], old[3], old[4], old[5], old[6], old[7], old[8], old[9]
-    local page = pageCheck("questtracker", ns.QuestTrackerPage, "look", { "Layout" })
+    local page = pageCheck("questtracker", ns.QuestTrackerPage, "look", { "Layout and lines" })
     assert(hitOn("questtracker", ns.L("Aufbau")), "the choice is on the page")
     BorometerSettings:Hide()
     QT:Apply()
@@ -28297,14 +28302,15 @@ test("rest mode: BoroUI's parts fade out of combat; combat, a target or the mous
     UnitExists = exists
 end)
 
-test("HUD extras: one page with an area for each of the three, switches and presets found by the search", function()
+test("Info bar and rest: one page with an area for each, switches found by the search, the presets on 'Verschieben'", function()
     local St, P = ns.Settings, ns.HudPage
     St:Open("hud")
     local f = St.Page("hud")
-    assert(#f.chips.chips == 3 and #f.tiles == 1, "three areas, one move tile")
-    for _, text in ipairs({ "Infoleiste zeigen", "Ruhemodus einschalten", "Flügel", "Rückgängig" }) do
+    assert(#f.chips.chips == 2 and #f.tiles == 1, "two areas, one move tile")
+    for text, key in pairs({ ["Infoleiste zeigen"] = "hud", ["Ruhemodus einschalten"] = "hud", ["Flügel"] = "move",
+        ["Rückgängig"] = "move" }) do
         local hit
-        for _, e in ipairs(St.BuildIndex()) do if e.key == "hud" and e.text == ns.L(text) then hit = e end end
+        for _, e in ipairs(St.BuildIndex()) do if e.key == key and e.text == ns.L(text) then hit = e end end
         assert(hit, "found by the search: " .. text)
     end
     -- A field switched off is saved as false: an empty place would come back with the defaults.
@@ -28316,6 +28322,102 @@ test("HUD extras: one page with an area for each of the three, switches and pres
     ns.InfoBar:Apply()
     BorometerSettings:Hide()
 end)
+
+do
+local function find(key, german)
+    for _, e in ipairs(ns.Settings.BuildIndex()) do
+        if e.key == key and not e.isPage and e.text == ns.L(german) then return e end
+    end
+end
+-- The control in the row of a label.
+local function rowAt(key, german)
+    local items, fs = ns.Settings.Page(key).items, find(key, german).obj
+    for i, it in ipairs(items) do if it.obj == fs then return items[i + 1].obj end end
+end
+
+test("settings tidied up: moved cards are gone from the old page and found on the new one", function()
+    local St = ns.Settings
+    for _, m in ipairs({
+        { "Scharfe Ecken (Test)", "tools", "look" },
+        { "HUD ohne Platten", "look", "profiles" },
+        { "Layout-Vorlagen", "hud", "move" },
+    }) do
+        assert(not find(m[2], m[1]), m[1] .. " left " .. m[2])
+        local hit = find(m[3], m[1])
+        assert(hit, m[1] .. " on " .. m[3])
+        St:GoTo(hit)
+        assert(hit.obj:IsShown(), "the search opens it: " .. m[1])
+    end
+    -- The old command finds the new place.
+    SlashCmdList.BOROMETER("hud layout")
+    assert(St.Page("move"):IsShown() and St.Page("move").area == "move", "/boro hud layout opens Verschieben")
+    SlashCmdList.BOROMETER("minimap zoom")
+    assert(St.Page("minimap").area == "zoom", "the old area key stays")
+    SlashCmdList.BOROMETER("minimap behavior")
+    assert(St.Page("minimap").area == "behavior", "the new area")
+    -- The command list in English.
+    for _, r in ipairs(ns.ToolsPage.commandList.rows) do assert(not r.cmd.text:find("Seite", 1, true), r.cmd.text) end
+    BorometerSettings:Hide()
+end)
+
+test("minimap page: one row for the BoroUI button (always, under the pointer, never); 'all' dims the single choices", function()
+    local o = ns.Config:Get("minimap")
+    local button0, hover0, mode0 = o.button, o.buttonHover, o.buttonMode
+    o.buttonMode = {}
+    ns.Settings:Open("minimap", "buttons")
+    local f = ns.Settings.Page("minimap")
+    -- The card has the same name, so the row is looked up among the placed items.
+    local row
+    for i, it in ipairs(f.items) do
+        if it.obj.text == ns.L("BoroUI-Knopf") then row = f.items[i + 1].obj end
+    end
+    local function pick(v)
+        for _, ch in ipairs(S.frames) do
+            if ch.parent == row and ch.value == v and ch.scripts.OnClick then ch.scripts.OnClick(ch) return end
+        end
+        error("no choice " .. v)
+    end
+    local b = ns.MinimapButton
+    pick("never")
+    assert(o.button == false and o.buttonMode.boro == nil and not b:Frame():IsShown(), "never: button off")
+    pick("hover")
+    assert(o.button == true and o.buttonMode.boro == "hover" and b:Frame():IsShown(), "under the pointer")
+    pick("always")
+    assert(o.button == true and o.buttonMode.boro == nil and b:Frame():IsShown(), "always")
+    o.buttonHover = true
+    f:Refresh()
+    assert(row.disabled and rowAt("minimap", "Kalender").disabled, "all under the pointer: the single choices are dim")
+    o.buttonHover = false
+    f:Refresh()
+    assert(not row.disabled and not rowAt("minimap", "Kalender").disabled, "free again")
+    o.button, o.buttonHover, o.buttonMode = button0, hover0, mode0
+    f:Refresh()
+    BorometerSettings:Hide()
+end)
+
+test("settings: rows without an effect are dim, the ones after a sub-head are not", function()
+    local c, m, x = ns.Config:Get("chatskin"), ns.Config:Get("minimap"), ns.Config:Get("xpbar")
+    local mo = ns.Config:Get("moverOptions")
+    local keep = { c.surface, c.font, m.shape, m.north, x.text, mo.grid }
+    for _, k in ipairs({ "chat", "minimap", "xpbar", "move" }) do ns.Settings:Open(k) end
+    local function refresh() for _, k in ipairs({ "chat", "minimap", "xpbar", "move" }) do ns.Settings.Page(k):Refresh() end end
+    c.surface, c.font, m.shape, m.north, x.text, mo.grid = "none", false, "square", false, "off", false
+    refresh()
+    assert(rowAt("chat", "Deckkraft").disabled, "chat without a surface: no opacity")
+    assert(not rowAt("chat", "Text verblasst nach").disabled, "the fade needs no BoroUI font")
+    assert(rowAt("minimap", "Textfeld am Ring").disabled, "square map: no ring field")
+    assert(rowAt("minimap", "Nordmarke: Versatz X").disabled, "no north mark: no offset")
+    assert(rowAt("xpbar", "Kontur").disabled and rowAt("xpbar", "Prozent").disabled, "no text: no font, no colours")
+    assert(rowAt("move", "Rastergröße").disabled, "no grid: no size")
+    c.surface, c.font, m.north, x.text, mo.grid = "card", true, true, "always", true
+    refresh()
+    assert(not rowAt("chat", "Deckkraft").disabled and not rowAt("minimap", "Nordmarke: Versatz X").disabled
+        and not rowAt("xpbar", "Kontur").disabled and not rowAt("move", "Rastergröße").disabled, "all back")
+    c.surface, c.font, m.shape, m.north, x.text, mo.grid = unpack(keep)
+    refresh()
+    BorometerSettings:Hide()
+end)
+end
 
 test("RestedXP: the guide window as a card while the theme BoroUI is picked", function()
     local RX = ns.RestedXPSkin

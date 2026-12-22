@@ -21,16 +21,16 @@ local function merchant(s, f)
         .. "zuerst“ nimmt das Gold der Gilde, wenn sie es erlaubt und es für alles reicht, sonst dein eigenes.")
 end
 
-local function loot(s, f)
-    s.section("Beute", "Wo das Beutefenster aufgeht")
+local function loot(s)
+    s.sub("Beute")
     s.check("Beutefenster an der Maus öffnen", function() return ns.LootMouse.Get() end,
         function(v) ns.LootMouse.Set(v) end)
     s.note("Blizzards eigene Einstellung (auch unter Optionen → Steuerung). Ausgeschaltet öffnet das Fenster an "
         .. "seinem Platz aus dem Edit Mode. Im Kampf umgestellt, wirkt es nach dem Kampf.")
 end
 
-local function gossip(s, f)
-    s.section("Gespräch", "Optionen im Gesprächsfenster mit den Zifferntasten wählen")
+local function gossip(s)
+    s.sub("Gespräch")
     s.check("Optionen nummerieren und mit den Tasten 1 bis 9 und 0 wählen", get("gossipKeys"), set("gossipKeys"),
         function() ns.GossipKeys.Refresh() end)
     s.note("Solange das Gesprächsfenster offen ist, wählen die Zifferntasten die Option mit dieser Nummer statt der "
@@ -38,8 +38,8 @@ local function gossip(s, f)
         .. "Tasten bei der Aktionsleiste.")
 end
 
-local function trainer(s, f)
-    s.section("Lehrer", "Alles Lernbare auf einmal lernen")
+local function trainer(s)
+    s.sub("Lehrer")
     s.check("Knopf „Alles lernen“ mit den Gesamtkosten beim Klassenlehrer", get("trainAll"), set("trainAll"),
         function() ns.TrainAll.Paint() end)
     s.note("Der erste Klick fragt nach, der zweite lernt eines nach dem anderen und nennt die Summe im Chat. Reicht das "
@@ -49,7 +49,8 @@ end
 
 function O.Build(s, f)
     merchant(s, f)
-    trainer(s, f)
-    loot(s, f)
-    gossip(s, f)
+    s.section("Lehrer, Beute und Gespräch", "Hilfen an den Fenstern von NPCs und an der Beute")
+    trainer(s)
+    loot(s)
+    gossip(s)
 end

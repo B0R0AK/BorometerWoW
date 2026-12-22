@@ -44,8 +44,8 @@ P.COMMANDS = {
     { "/boro perf [start|stop|reset|combat]", "Leistung messen; ohne Zusatz der Bericht" },
     { "/boro welcome", "Das Willkommen-Fenster mit den Basisprofilen" },
     { "/boro version", "Build von BoroUI" },
-    { "/boro resetpos", "Alle Plätze zurücksetzen (ohne Rückfrage)" },
-    { "/boro reset", "Profil zurücksetzen, lädt neu (ohne Rückfrage)" },
+    { "/boro resetpos", "Alle Plätze zurücksetzen (zweimal eingeben)" },
+    { "/boro reset", "Profil zurücksetzen, lädt neu (zweimal eingeben)" },
 }
 
 -- Diagnosis buttons: label, command, hint.
@@ -88,7 +88,7 @@ local function commandList(s, f)
         row.cmd:SetPoint("LEFT", 0, 0)
         row.cmd:SetWidth(CMD_W)
         row.cmd:SetJustifyH("LEFT")
-        row.cmd:SetText(c[1])
+        row.cmd:SetText(L(c[1]))
         row.what = Theme:Text(row, nil, C.dim, "hint")
         row.what:SetPoint("LEFT", CMD_W + 12, 0)
         row.what:SetPoint("RIGHT", row, "RIGHT", 0, 0)
@@ -114,16 +114,38 @@ local function moveCards(s, f)
     P.snap = s.check("Einrasten", function() return mo().snap end, function(v) mo().snap = v end)
     P.grid = s.check("Raster", function() return mo().grid end, function(v) mo().grid = v end,
         function() ns.Mover.UpdateGrid() end)
+    s.needs(function() return mo().grid end)
     s.row("Rastergröße", UI.Stepper(f, function() return mo().gridSize or 16 end, function(v) mo().gridSize = v end,
         4, 64, 4, function(v) return ("%d\194\160px"):format(v) end, function() ns.Mover.UpdateGrid() end))
+    s.needs(nil)
 
     s.sub("BoroUIs Rahmen")
     P.resetPlaces = guarded(s, "Alle Plätze zurücksetzen", 200, "Jeder BoroUI-Rahmen geht an seinen Platz aus der Vorgabe",
         "Wirklich zurücksetzen?", "Noch einmal klicken: die Plätze aller BoroUI-Rahmen gehen verloren (im Profil bzw. Layout, das gerade gilt).",
         function() ns.Mover:ResetAll() end)
 
+    -- Ready arrangements of BoroUI's parts (LayoutPresets.lua).
+    local LP = ns.LayoutPresets
+    s.section("Layout-Vorlagen", "Ein Klick rückt BoroUIs Teile an die mittlere 16:9-Fläche eines breiten Bildschirms")
+    local function preset(key, label, hint)
+        s.action(label, 200, hint, function()
+            LP.Apply(key)
+            s.refresh()
+        end)
+    end
+    preset("wings", "Flügel", "Chat unten links an den Rand der mittleren Fläche, das Damage Meter unten rechts")
+    preset("center", "Mitte", "Wie Flügel, dazu Minimap, Buffs, Debuffs und Quest-Tracker oben rechts in die mittlere Fläche")
+    preset("arc", "Bogen", "Spieler und Ziel links und rechts neben die Figur; Chat und Minimap bleiben")
+    s.note("Bewegt werden nur Teile, die BoroUI selbst platziert. Was Blizzards Edit Mode platziert, bleibt stehen. "
+        .. "Nicht im Kampf.")
+    s.action("Rückgängig", 200, "Stellt die Plätze vor der letzten Vorlage wieder her", function()
+        LP.Undo()
+        s.refresh()
+    end)
+    s.note("Rückgängig geht bis zum nächsten /reload. Auf einem 16:9-Bildschirm ändern Flügel und Mitte fast nichts.")
+
     -- Every part of Blizzard's screen that BoroUI can place instead of the Edit Mode.
-    s.section("Blizzards Teile", "BoroUI platziert sie statt Blizzards Edit Mode; Ein- und Ausschalten wirkt nach /reload")
+    s.section("Blizzards Teile und Edit Mode", "BoroUI platziert sie statt Blizzards Edit Mode; Ein- und Ausschalten wirkt nach /reload")
     ns.ModulesPage.Switch(s, "Holders", "BoroUI darf Blizzards Teile platzieren")
     local parts, partsH = ns.BlizzardPage.PartsList(s, f)
     s.custom(parts, partsH)
@@ -133,7 +155,7 @@ local function moveCards(s, f)
         .. "platziert kamen im Kampf Fehler aus Blizzards Meter-Code.")
 
     -- The Edit Mode skin's switch.
-    s.section("Blizzards Edit Mode", "Blizzards Fenster zum Anordnen; BoroUI hängt sein Feld darunter")
+    s.sub("Blizzards Edit Mode")
     local emStart = ns.Skin:IsEnabled("EditMode")
     local em = s.check("Blizzards Edit Mode im BoroUI-Look", function() return ns.Skin:IsEnabled("EditMode") end,
         function(v) ns.Skin:SetEnabled("EditMode", v) end)
@@ -145,9 +167,11 @@ local function moveCards(s, f)
     -- Dragging Blizzard's windows.
     s.section("Blizzard-Fenster ziehen", "Charakter, Taschen, Weltkarte und andere Fenster mit der Maus verschieben")
     ns.ModulesPage.Switch(s, "WindowMover", "Blizzards Fenster lassen sich ziehen")
+    s.needs(function() return ns.ModulesPage.FeatureOn("WindowMover") end)
     s.row("Ziehen mit", UI.Choice(f, { { "none", "Maus allein" }, { "shift", "Umschalt" }, { "ctrl", "Strg" },
         { "alt", "Alt" } }, cfgGet("windows", "modifier"), cfgSet("windows", "modifier"), function() s.refresh() end))
     s.check("Platz der Fenster merken", cfgGet("windows", "remember"), cfgSet("windows", "remember"))
+    s.needs(nil)
     P.forgetPlaces = guarded(s, "Gemerkte Plätze löschen", 200, "Blizzards Fenster öffnen wieder an Blizzards Standardplatz",
         "Wirklich löschen?", "Noch einmal klicken: die gemerkten Plätze aller Blizzard-Fenster gehen verloren.",
         function()
@@ -175,15 +199,6 @@ local function helpArea(s, f)
         local cmd = d[2]
         P.diag[cmd] = s.action(d[1], 200, d[3], function() P.Run(cmd) end)
     end
-
-    -- Switches that are only here to try something out.
-    s.section("Experimente", "Zum Ausprobieren; kann wieder verschwinden")
-    local look = ns.Config:Get("look")
-    local start = look.sharp
-    local sharp = s.check("Scharfe Ecken (Test)", function() return look.sharp end, function(v) look.sharp = v end)
-    sharp.Refresh0 = sharp.Refresh
-    function sharp:Refresh() self:Refresh0(look.sharp ~= start and L("nach /reload") or nil) end
-    s.note("Zeichnet die runden Ecken aller Flächen aus viermal größeren Bildern. Wirkt nach /reload. Sehen Ecken damit riesig oder verschoben aus: wieder ausschalten.")
 end
 
 -- Page "Verschieben".

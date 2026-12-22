@@ -41,6 +41,8 @@ function P.Sections(s, f)
 
     -- One scale, set straight on the interface; quick picks for pixel perfect.
     s.section("Skalierung der Oberfläche", "Gilt für die ganze Benutzeroberfläche, auch für Blizzards Fenster")
+    ns.ModulesPage.Switch(s, "UIScale", "BoroUI darf die Skalierung setzen")
+    s.needs(function() return ns.ModulesPage.FeatureOn("UIScale") end)
     local function applyScale()
         if not ns.UIScale then return end
         if ns.Config:Get("uiscale").mode == "off" then ns.UIScale:Release() else ns.UIScale:Apply() end
@@ -86,6 +88,10 @@ function P.Sections(s, f)
         self.hint:SetText(one and (two and L("Linien ein bzw. zwei Bildschirmpixel breit: %.2f, %.2f"):format(one, two)
             or L("Linien genau ein Bildschirmpixel breit: %.2f"):format(one)) or "")
     end
+    function quick:SetEnabled(on)
+        self.one:SetEnabled(on)
+        self.two:SetEnabled(on)
+    end
     s.row("Schnell wählen", quick)
     P.quick = quick  -- tests
     s.action("Blizzards Regler verwenden", 220, "Die Skalierung kommt wieder aus Blizzards Optionen (Grafik)", function()
@@ -102,11 +108,10 @@ function P.Sections(s, f)
     end
     s.watch(now)
     P.now = now  -- tests
-    ns.ModulesPage.Switch(s, "UIScale", "BoroUI darf die Skalierung setzen")
 
-    s.sub("Größe der BoroUI-Fenster")
+    s.section("Dieses Fenster")
     local function sizes() if ns.UIScale then ns.UIScale:ApplyElements() end end
-    s.row("Einstellungsfenster", UI.Stepper(f, cfgGet("elementScale", "settings"), cfgSet("elementScale", "settings"),
+    s.row("Größe der Einstellungen", UI.Stepper(f, cfgGet("elementScale", "settings"), cfgSet("elementScale", "settings"),
         0.5, 2, 0.05, pct, sizes))
     s.note("Minimap und Addon-Tasche, Damage Meter, Einheitenfenster, Buffs und Leisten: auf ihren Seiten oder im Edit Mode")
 end

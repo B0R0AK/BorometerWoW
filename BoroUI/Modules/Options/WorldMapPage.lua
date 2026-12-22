@@ -101,13 +101,26 @@ function P.Build()
     s.check("Raideingänge zeigen", cfgGet("raids"), cfgSet("raids"), mapx)
     s.check("Angrenzende Gebiete an der Grenze beschriften (Klick öffnet sie)", cfgGet("neighbors"),
         cfgSet("neighbors"), mapx)
+    s.check("Flugpunkte, Schiffe, Zeppeline und Portale zeigen", cfgGet("travel"), cfgSet("travel"), mapx)
+    s.check("Geistheiler zeigen", cfgGet("spirits"), cfgSet("spirits"), mapx)
+    s.needs(function()
+        local o = ns.Config:Get("worldmap")
+        return o.dungeons or o.raids or o.points
+    end)
     s.check("Namen unter den Dungeoneingängen zeigen", cfgGet("entranceNames"), cfgSet("entranceNames"), mapx)
+    s.note("Eingänge kennt das Spiel aus seinem Dungeonführer. Für Übergänge kennt es keine Wege: das Schild sitzt in "
+        .. "der Mitte der gemeinsamen Grenze und zeigt die Richtung.")
+    s.note("Eingänge, Gebietsdurchgänge, Flugpunkte, Reiseverbindungen und Geistheiler der alten Welt bringt BoroUI "
+        .. "selbst mit, mit eigenen Symbolen. Klick auf einen Durchgang, ein Schiff oder ein Portal öffnet das Ziel "
+        .. "auf der Karte. Flugpunkte und Verbindungen der anderen Fraktion bleiben weg.")
+
+    -- Who else draws the same things.
+    s.section("Andere Quellen", "Wenn Blizzard oder Leatrix Maps dasselbe auf der Karte zeigen")
     s.check("Blizzards eigene Eingangssymbole (Einstellung des Spiels)",
         function() return GetCVar("showDungeonEntrancesOnMap") == "1" end,
         function(v) ns.Combat:Defer(SetCVar, "showDungeonEntrancesOnMap", v and "1" or "0") mapx() end)
-    s.note("Eingänge kennt das Spiel aus seinem Dungeonführer. Zeigt Blizzard die eigenen Symbole, tritt BoroUI "
-        .. "zurück; die Schalter für Dungeons und Raids gelten nur für BoroUIs Symbole. Für Übergänge kennt das Spiel "
-        .. "keine Wege: das Schild sitzt in der Mitte der gemeinsamen Grenze und zeigt die Richtung.")
+    s.note("Zeigt Blizzard die eigenen Symbole, tritt BoroUI zurück; die Schalter für Dungeons und Raids gelten nur "
+        .. "für BoroUIs Symbole.")
     s.check("Auch zeigen, wenn Leatrix Maps dasselbe zeigt", cfgGet("withLeatrix"), cfgSet("withLeatrix"), mapx)
     local leaNote = s.note("")
     function leaNote:Refresh()
@@ -121,49 +134,29 @@ function P.Build()
             word("raid"), word("crossing")))
     end
     s.watch(leaNote)
-    s.check("Flugpunkte, Schiffe, Zeppeline und Portale zeigen", cfgGet("travel"), cfgSet("travel"), mapx)
-    s.check("Geistheiler zeigen", cfgGet("spirits"), cfgSet("spirits"), mapx)
-    s.note("Eingänge, Gebietsdurchgänge, Flugpunkte, Reiseverbindungen und Geistheiler der alten Welt bringt BoroUI "
-        .. "selbst mit, mit eigenen Symbolen. Klick auf einen Durchgang, ein Schiff oder ein Portal öffnet das Ziel "
-        .. "auf der Karte. Flugpunkte und Verbindungen der anderen Fraktion bleiben weg.")
 
     -- Eigenes.
     s.area("own", "Eigenes")
-    -- Own points.
-    s.section("Eigene Punkte", "Eingänge und Übergänge, die du selbst an deinem Standort setzt")
-    s.check("Eigene Punkte auf der Karte zeigen", cfgGet("points"), cfgSet("points"), mapx)
-    s.note("/boro note dungeon <Name>, /boro note raid <Name> oder /boro note pass <Gebiet> setzt einen Punkt dort, "
-        .. "wo du stehst. Ein Übergang führt in das Gebiet seines Namens: Klick öffnet es auf der Karte, Rechtsklick "
-        .. "das Menü. /boro note export schreibt alle Notizen und Punkte als Textzeilen in den Chat (/boro copy macht "
-        .. "sie markierbar). Die Punkte stehen in der Liste unter „Notizen“.")
-
-    -- Waypoints by command.
-    s.section("Wegpunkte", "Blizzards Kartenmarkierung per Befehl setzen")
-    s.note("/boro way 45.2 61.8 setzt die Markierung im Gebiet, in dem du stehst. /boro way Elwynn 45 61 oder "
-        .. "/boro way 1429 45 61 nimmt ein Gebiet nach Name oder Karten-ID. /boro way clear entfernt sie.")
-    s.check("Kurzer Befehl /way (nur solange kein anderes Addon ihn hat)", cfgGet("wayShort"), cfgSet("wayShort"), mapx)
-    local wayNote = s.note("")
-    function wayNote:Refresh()
-        local state = ns.Waypoint and ns.Waypoint.ShortState() or "off"
-        self:SetText(ns.L(state == "on" and "/way gehört gerade BoroUI."
-            or state == "taken" and "/way gehört einem anderen Addon; BoroUI lässt ihn dort. /boro way geht immer."
-            or "/way ist aus; Ausschalten wirkt ganz erst nach /reload."))
-    end
-    s.watch(wayNote)
-
     -- Own notes, kept for the account.
-    s.section("Notizen", "Eigene Markierungen auf der Karte, für alle Charaktere")
+    s.section("Notizen und eigene Punkte", "Eigene Markierungen auf der Karte, für alle Charaktere")
     s.check("Eigene Notizen auf der Karte zeigen", cfgGet("notes"), cfgSet("notes"), mapx)
     s.needs(cfgGet("notes"))
     s.check("Alt+Klick auf die Karte setzt eine Notiz", cfgGet("noteAltClick"), cfgSet("noteAltClick"), mapx)
     s.note("Setzen: Knopf „Notiz hier“ unten an der Karte oder /boro note <Text> (an deinem Standort), Alt+Klick "
         .. "(an der Maus). Ein Klick auf eine Notiz öffnet ihr Menü: Wegpunkt hierher, Umbenennen, Löschen. "
         .. "Notizen gelten für das ganze Konto, nicht je Profil.")
+    s.needs(nil)
+    s.sub("Eigene Punkte")
+    s.check("Eigene Punkte auf der Karte zeigen", cfgGet("points"), cfgSet("points"), mapx)
+    s.note("/boro note dungeon <Name>, /boro note raid <Name> oder /boro note pass <Gebiet> setzt einen Punkt dort, "
+        .. "wo du stehst. Ein Übergang führt in das Gebiet seines Namens: Klick öffnet es auf der Karte, Rechtsklick "
+        .. "das Menü. /boro note export schreibt alle Notizen und Punkte als Textzeilen in den Chat (/boro copy macht "
+        .. "sie markierbar). Die Punkte stehen in der Liste darunter.")
     P.notes = notesList(s, f)
     s.custom(P.notes, ROW)
 
     -- Coordinates.
-    s.section("Koordinaten", "Wo du stehst und worauf die Maus zeigt, als leise Zeile unten an der Karte")
+    s.section("Koordinaten und Wegpunkte", "Wo du stehst und worauf die Maus zeigt, und Blizzards Kartenmarkierung per Befehl")
     s.check("Koordinaten von Spieler und Maus an der Karte zeigen", cfgGet("coords"), cfgSet("coords"), mapx)
     s.needs(cfgGet("coords"))
     s.row("Nachkommastellen", UI.Choice(f, { { 0, "0" }, { 1, "1" }, { 2, "2" } }, cfgGet("coordDecimals"),
@@ -177,7 +170,19 @@ function P.Build()
         end)
     s.note("In Instanzen und auf Karten, auf denen du nicht stehst, zeigt die Zeile für den Spieler einen Strich. "
         .. "Blizzards eigene Anzeige kennt höchstens eine Nachkommastelle; beide zugleich zeigen dasselbe doppelt.")
-
+    -- Waypoints by command.
+    s.sub("Wegpunkte")
+    s.note("/boro way 45.2 61.8 setzt die Markierung im Gebiet, in dem du stehst. /boro way Elwynn 45 61 oder "
+        .. "/boro way 1429 45 61 nimmt ein Gebiet nach Name oder Karten-ID. /boro way clear entfernt sie.")
+    s.check("Kurzer Befehl /way (nur solange kein anderes Addon ihn hat)", cfgGet("wayShort"), cfgSet("wayShort"), mapx)
+    local wayNote = s.note("")
+    function wayNote:Refresh()
+        local state = ns.Waypoint and ns.Waypoint.ShortState() or "off"
+        self:SetText(ns.L(state == "on" and "/way gehört gerade BoroUI."
+            or state == "taken" and "/way gehört einem anderen Addon; BoroUI lässt ihn dort. /boro way geht immer."
+            or "/way ist aus; Ausschalten wirkt ganz erst nach /reload."))
+    end
+    s.watch(wayNote)
 
     -- Aussehen.
     s.area("look", "Aussehen")
@@ -192,7 +197,7 @@ function P.Build()
         cfgGet("textEdge"), cfgSet("textEdge"), mapx))
 
     -- Size of the small map and Blizzard's fade while walking.
-    s.section("Größe und Durchsicht", "Die kleine Karte größer oder kleiner; durchsichtig beim Laufen")
+    s.section("Größe und Deckkraft", "Die kleine Karte größer oder kleiner; durchsichtig beim Laufen")
     local function window() local w = ns:GetModule("MapExtras").Window if w then w.Apply() end end
     s.row("Größe der kleinen Karte", UI.Stepper(f,
         function() return math.floor((ns.Config:Get("worldmap").smallScale or 1) * 100 + 0.5) end,

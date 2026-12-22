@@ -53,20 +53,18 @@ function P.Build()
     s.section("Größe", "Der Tracker wächst mit den Quests bis zur höchsten Höhe")
     s.row("Breite", UI.Stepper(f, g("width"), st("width"), 180, 420, 10, px, apply))
     s.row("Höchste Höhe", UI.Stepper(f, g("maxHeight"), st("maxHeight"), 200, 1000, 20, px, apply))
-    s.section("Aufbau", "Wie die Quests dastehen")
+    s.check("Lange Listen mit dem Mausrad scrollen", g("wheelScroll"), st("wheelScroll"), apply)
+    s.note("Eine schmale Spur am rechten Rand zeigt, dass es weitergeht. Ohne Scrollen endet die Liste an der "
+        .. "höchsten Höhe. Im Kampf mit sichtbarem Questgegenstand steht die Liste still.")
+    s.section("Aufbau und Zeilen", "Wie die Quests dastehen und was mit langen Texten geschieht")
     s.row("Aufbau", UI.Choice(f, { { "list", "Liste" }, { "focus", "Fokus" }, { "thread", "Faden" } }, g("style"), st("style"), apply))
     s.note("Fokus: die nächste Quest steht ganz da, alle anderen je in einer Zeile mit ihrem Stand; ein Klick auf eine "
         .. "Zeile macht sie zur nächsten. Faden: ohne Fläche, ein Punkt je Quest in ihrer Schwierigkeitsfarbe.")
-    s.section("Zeilen", "Luft zwischen den Quests und was mit langen Texten geschieht")
     s.row("Dichte", UI.Choice(f, { { "airy", "Luftig" }, { "compact", "Kompakt" } }, g("density"), st("density"), apply))
     s.row("Lange Zeilen", UI.Choice(f, { { "wrap", "Umbrechen" }, { "trim", "Kürzen" } },
         function() return ns.Config:Get("questtracker").wrap == false and "trim" or "wrap" end,
         function(v) ns.Config:Get("questtracker").wrap = v ~= "trim" end, apply))
     s.note("Gekürzte Titel und Ziele stehen ganz im Tooltip der Quest.")
-    s.section("Schriftgrößen")
-    s.row("Überschrift", UI.Stepper(f, g("headSize"), st("headSize"), 11, 22, 0.5, pt, apply))
-    s.row("Questtitel", UI.Stepper(f, g("titleSize"), st("titleSize"), 9, 18, 0.5, pt, apply))
-    s.row("Ziele", UI.Stepper(f, g("lineSize"), st("lineSize"), 9, 16, 0.5, pt, apply))
     -- Font and outline; "Wie alle" is stored as "all".
     local K = ns.DesignKit
     local function textGet(fontKey, edgeKey)
@@ -78,12 +76,20 @@ function P.Build()
     local function textSet(fontKey, edgeKey)
         return function(field, v) ns.Config:Get("questtracker")[field == "font" and fontKey or edgeKey] = v or "all" end
     end
-    s.section("Schrift der Titel", "Questtitel und Abschnittsköpfe; die Überschrift „Quests“ bleibt in Anton")
-    s.row("Schrift", K.FontPicker(f, 220, textGet("titleFont", "titleEdge"), textSet("titleFont", "titleEdge"), apply))
-    s.row("Kontur", K.OutlinePicker(f, 220, textGet("titleFont", "titleEdge"), textSet("titleFont", "titleEdge"), apply))
-    s.section("Schrift der Ziele", "Ziele, Zähler, Restzeit und Entfernung")
-    s.row("Schrift", K.FontPicker(f, 220, textGet("lineFont", "lineEdge"), textSet("lineFont", "lineEdge"), apply))
-    s.row("Kontur", K.OutlinePicker(f, 220, textGet("lineFont", "lineEdge"), textSet("lineFont", "lineEdge"), apply))
+    s.section("Schrift", "Schrift, Kontur und Größe; die Überschrift „Quests“ bleibt in Anton")
+    s.row("Größe der Überschrift", UI.Stepper(f, g("headSize"), st("headSize"), 11, 22, 0.5, pt, apply))
+    -- Font, outline and size of one kind of line.
+    local function textRows(name, font, edge, size, max)
+        s.sub(name)
+        local get, set = textGet(font, edge), textSet(font, edge)
+        s.row("Schrift", K.FontPicker(f, 220, get, set, apply))
+        s.row("Kontur", K.OutlinePicker(f, 220, get, set, apply))
+        s.row("Größe", UI.Stepper(f, g(size), st(size), 9, max, 0.5, pt, apply))
+    end
+    textRows("Questtitel", "titleFont", "titleEdge", "titleSize", 18)
+    s.note("Gilt auch für die Köpfe der Abschnitte.")
+    textRows("Ziele", "lineFont", "lineEdge", "lineSize", 16)
+    s.note("Gilt auch für Zähler, Restzeit und Entfernung.")
     s.section("Hintergrund", "Die Karte hinter den Quests, oder nur hinter dem Kopf")
     s.row("Hintergrund", UI.Choice(f, { { "card", "BoroUI-Karte" }, { "glass", "Dunkles Glas" }, { "head", "Nur Kopf" },
         { "none", "Ohne" } }, g("background"), st("background"), apply))
@@ -99,6 +105,7 @@ function P.Build()
     s.check("Stufe als Plakette vor dem Titel", g("showLevel"), st("showLevel"), apply)
     s.check("Stufe in Schwierigkeitsfarbe", g("difficultyColor"), st("difficultyColor"), apply)
     s.check("Questname in Schwierigkeitsfarbe", g("titleColor"), st("titleColor"), apply)
+    s.check("Entfernung rechts am Titel zeigen", g("showDistance"), st("showDistance"), apply)
     s.check("Symbol bei Dungeon- und Raidquests, „+“ an der Stufe bei Gruppenquests", g("tagIcon"), st("tagIcon"), apply)
     s.check("Feine Linie zwischen den Quests", g("dividers"), st("dividers"), apply)
     s.check("Fortschrittsspur unter Zielen mit Zähler", g("progressBars"), st("progressBars"), apply)
@@ -112,15 +119,14 @@ function P.Build()
     s.check("Rezepte (verfolgte, Reagenzien mit Besitz und Bedarf)", g("showRecipes"), st("showRecipes"), apply)
     s.check("Sammlungen (verfolgte Vorlagen, Reittiere, Einrichtung)", g("showCollections"), st("showCollections"), apply)
     s.check("Reiseprotokoll (verfolgte Aktivitäten)", g("showActivities"), st("showActivities"), apply)
-    s.row("Gruppieren", UI.Choice(f, { { "none", "Keine" }, { "campaign", "Kampagne zuerst" }, { "zone", "Nach Gebiet" } },
-        g("group"), st("group"), apply))
-    s.note("„Kampagne zuerst“ zeigt je Kampagne einen Abschnitt mit „Kapitel x/y“. Ein Klick auf einen "
-        .. "Abschnittskopf klappt den Abschnitt ein.")
     s.section("Auswahl und Reihenfolge")
     s.check("Nur Quests der aktuellen Zone", g("onlyZone"), st("onlyZone"), apply)
     s.row("Sortieren nach", UI.Choice(f, { { "watch", "Wie verfolgt" }, { "level", "Stufe" }, { "distance", "Nähe" } },
         g("sort"), st("sort"), apply))
-    s.check("Entfernung rechts am Titel zeigen", g("showDistance"), st("showDistance"), apply)
+    s.row("Gruppieren", UI.Choice(f, { { "none", "Keine" }, { "campaign", "Kampagne zuerst" }, { "zone", "Nach Gebiet" } },
+        g("group"), st("group"), apply))
+    s.note("„Kampagne zuerst“ zeigt je Kampagne einen Abschnitt mit „Kapitel x/y“. Ein Klick auf einen "
+        .. "Abschnittskopf klappt den Abschnitt ein.")
     s.section("Verfolgen", "Welche Quests von selbst in den Tracker kommen und ihn verlassen")
     -- The game's own CVar autoQuestWatch; BoroUI adds nothing of its own.
     s.check("Neue Quests automatisch verfolgen (Einstellung des Spiels)",
@@ -136,14 +142,10 @@ function P.Build()
     s.row("Zeigen", UI.Choice(f, { { "show", "Normal" }, { "fade", "Abdunkeln" }, { "hide", "Ausblenden" } },
         g("combat"), st("combat"), apply))
     s.needs(function() return ns.Config:Get("questtracker").combat == "fade" end)
-    s.row("Abgedunkelt", UI.Stepper(f, g("combatAlpha"), st("combatAlpha"), 0.1, 0.9, 0.05, pct, apply))
-    s.section("Lange Listen", "Wenn die Quests nicht in die höchste Höhe passen")
-    s.check("Mit dem Mausrad scrollen", g("wheelScroll"), st("wheelScroll"), apply)
-    s.note("Eine schmale Spur am rechten Rand zeigt, dass es weitergeht. Ohne Scrollen endet die Liste an der "
-        .. "höchsten Höhe. Im Kampf mit sichtbarem Questgegenstand steht die Liste still.")
+    s.row("Deckkraft, wenn abgedunkelt", UI.Stepper(f, g("combatAlpha"), st("combatAlpha"), 0.1, 0.9, 0.05, pct, apply))
     s.section("Automatisch einklappen", "Der Tracker klappt dort von selbst ein; der Knopf im Kopf öffnet ihn trotzdem")
     local function auto() if ns.QuestTrackerMode and QT and QT:IsActive() then ns.QuestTrackerMode.UpdateAuto() end apply() end
-    s.check("In Instanzen (Dungeon, Schlachtzug, Szenario)", g("collapseInstance"), st("collapseInstance"), auto)
+    s.check("In Instanzen (Dungeon, Raid, Szenario)", g("collapseInstance"), st("collapseInstance"), auto)
     s.check("In Arena und Schlachtfeld", g("collapsePvp"), st("collapsePvp"), auto)
     s.check("Im Bosskampf", g("collapseBoss"), st("collapseBoss"), auto)
     s.section("Andere Tracker", "Blizzards Tracker und Questie neben dem eigenen")

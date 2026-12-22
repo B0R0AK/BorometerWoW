@@ -287,6 +287,13 @@ local function baseArea(s, f)
         if W.Open then W.Open() end
     end)
     P.baseTiles, P.baseWarn = row.tiles, warn  -- tests
+
+    s.section("HUD ohne Platten", "Chat, Quest-Tracker und Minimap ohne Fläche, schmale Leisten, als eigenes Profil")
+    s.action("Testprofil anlegen und laden", 240, "Kopiert dein Profil nach „Ruhig“ und lädt die Oberfläche neu", function()
+        if InCombatLockdown() then return end
+        if ns.Config:ProfileWith(ns.LookPage.TEST_NAME, ns.LookPage.TestData()) then ReloadUI() end
+    end)
+    s.note("Dein jetziges Profil bleibt, wie es ist. Zurück geht es unter „Wechseln und kopieren“: dort dein altes Profil wählen.")
 end
 
 local function shareArea(s, f)

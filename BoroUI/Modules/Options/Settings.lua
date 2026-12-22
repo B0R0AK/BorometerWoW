@@ -419,7 +419,7 @@ PAGES = {
         function() return ns.ToolsPage and ns.ToolsPage.BuildModules() end },
     { header = "Aussehen", icon = "look" },
     -- moved: areas that became pages of their own; old links still find them.
-    { "look", "Schrift und Farben", "Schrift, Kontur, Akzentfarbe, Flächen und Rahmen",
+    { "look", "Schrift und Farben", "Schrift, Kontur, Akzentfarbe, Flächen und Ränder",
         function() return ns.LookPage and ns.LookPage.Build() end, moved = { general = { "general" } } },
     { "windows", "Fenster und Skins", "Blizzards Fenster und die anderer Addons im BoroUI-Look",
         function() return ns.WindowsPage and ns.WindowsPage.Build() end, module = "Skins", toggle = true, addons = {} },
@@ -458,7 +458,7 @@ PAGES = {
         function() return ns.MeterOptions and ns.MeterOptions:Frame() end ,
         module = "DamageMeterSkin", toggle = true, addons = {},
         areaOf = function(id) return ns.MeterOptions and ns.MeterOptions.AreaOf(id) end },
-    { "xpbar", "Erfahrungsbalken", "Balken, Text, Modi", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end,
+    { "xpbar", "Erfahrungsbalken", "Balken, Text, Inhalt und Verhalten", function() return ns.XPBarOptions and ns.XPBarOptions:Frame() end,
         module = "XPBar", toggle = true, addons = {}, areaOf = function(id) return ns.XPBarOptions and ns.XPBarOptions.AreaOf(id) end },
     -- Blizzard's own unit frames: no line in the sidebar, opened from the page "Einheitenfenster"
     -- (under). headSwitch: no gate when the module is off, the holders work anyway.
@@ -467,7 +467,7 @@ PAGES = {
         module = "UnitFrames", headSwitch = true, under = "ownframes", addons = { "ElvUI", "ShadowedUnitFrames", "PitBull4", "UnhaltedUnitFrames" },
         areaOf = function(id) return ns.UnitFrameOptions and ns.UnitFrameOptions.AreaOf(id) end },
     { header = "Karte und Quests", icon = "compass", screen = true },
-    { "minimap", "Minimap", "Form und Größe, Kopfleiste, Knöpfe, Infofelder, Zoom und Sichtbarkeit",
+    { "minimap", "Minimap", "Form und Größe, Kopfleiste, Knöpfe, Infofelder, Zoom, Verhalten",
         function() return ns.MinimapOptions and ns.MinimapOptions:Frame() end,
         module = "Minimap", toggle = true, addons = { "SexyMap", "BasicMinimap", "ElvUI" },
         -- The module stands back for these addons; "Trotzdem anzeigen" starts it.
@@ -487,9 +487,9 @@ PAGES = {
     { "tooltips", "Tooltips", "Fläche, Schrift, Lebensbalken, Platz an der Maus oder an fester Stelle",
         function() return ns.TooltipsPage and ns.TooltipsPage.Build() end, module = "Skins", toggle = "Tooltips", addons = {},
         areaOf = function(id) return ns.TooltipsPage and ns.TooltipsPage.AreaOf(id) end },
-    -- No module gate: each of the four has its own switch on the page.
-    { "hud", "HUD-Extras", "Infoleiste, Layout-Vorlagen für breite Bildschirme, Ruhemodus",
-        function() return ns.HudPage and ns.HudPage.Build() end,
+    -- No module gate: both parts have their own switch on the page.
+    { "hud", "Infoleiste und Ruhe", "Gold, Taschen und mehr in einer Leiste; Ruhemodus außerhalb des Kampfs",
+        function() return ns.HudPage and ns.HudPage.Build() end, moved = { layout = { "move", "move" } },
         areaOf = function(id) return ns.HudPage and ns.HudPage.AreaOf(id) end },
     -- No module gate: the helpers at merchants and NPCs have none.
     { "comfort", "Händler und Automatik", "Händler, Lehrer, Beute und Gespräch mit NPCs",
@@ -497,9 +497,9 @@ PAGES = {
     { header = "System", icon = "gear" },
     { "general", "Allgemein", "Sprache, Skalierung der Oberfläche, Größe dieses Fensters",
         function() return ns.GeneralPage and ns.GeneralPage.Build() end },
-    { "move", "Verschieben", "Rahmen verschieben, Blizzards Teile platzieren, Fenster ziehen",
+    { "move", "Verschieben", "Rahmen verschieben, Layout-Vorlagen, Blizzards Teile platzieren, Fenster ziehen",
         function() return ns.ToolsPage and ns.ToolsPage.BuildMove() end },
-    { "tools", "Befehle und Diagnose", "Zauber-IDs, Befehle, Diagnose, Experimente",
+    { "tools", "Befehle und Diagnose", "Zauber-IDs, Befehle, Diagnose",
         function() return ns.ToolsPage and ns.ToolsPage.Build() end, moved = { move = { "move" }, modules = { "modules" } } },
 }
 -- The group of each page.
