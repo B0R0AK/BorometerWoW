@@ -309,6 +309,7 @@ function R.Quest(r, q, o, ctx)
     local thread = o.style == "thread"
     local focus = o.style == "focus" and not extra and ctx.focus == id
     local brief = o.style == "focus" and not extra and not focus
+    r.brief = brief
     local lit = selected or focus
     -- Without a plate the text needs an outline, unless one is chosen.
     local tEdge = thread and o.titleEdge == "all" and "outlineshadow" or o.titleEdge
@@ -561,7 +562,6 @@ end
 
 -- Sets a row's note; true when the row needs a layout.
 function R.SetNote(r, text)
-    if text and r.capNote:IsShown() then r.capNote:SetText(text) end
     if r.noteOther then return false end
     if (text ~= nil) ~= r.note:IsShown() then return true end
     if text then r.note:SetText(text) end

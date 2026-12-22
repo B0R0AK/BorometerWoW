@@ -217,7 +217,7 @@ local function finish(c, state, word, castID)
     if state == "failed" and not (c.state == "live" or c.state == "done") then return end
     if state == "failed" and c.castID and plain(castID) and castID ~= c.castID then return end
     -- A channel has no cast ID: a failed key press of another spell must not end its bar.
-    if state == "failed" and c.channel and c.state == "live" and castID ~= nil then return end
+    if state == "failed" and c.channel and type(castID) ~= "nil" then return end
     c.state = state
     c.spark:Hide()
     c.latency:Hide()
@@ -530,6 +530,9 @@ function M:OnEnable()
         local overlay = rawget(_G, "OverlayPlayerCastingBarFrame")
         if (ns.Skin.IsWidget(overlay) and overlay:IsVisible()) or not UIParent:IsVisible() then return end
         local seen = b:IsVisible() and true or false
+        -- Edit Mode can hang Blizzard's bar on the player frame, which BoroUI hides: no other addon took it.
+        local own = rawget(_G, "PlayerFrame")
+        if own and b:GetParent() == own then seen = true end
         if hiddenInCast == not seen then return end
         hiddenInCast = not seen
         -- Remembered for the next login (outside the profiles), so BoroUI's bar does not

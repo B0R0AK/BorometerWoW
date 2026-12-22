@@ -880,7 +880,8 @@ local function build()
             local e = entry(picked, true)
             if not e.x and not e.side then e.x, e.y = placeOf(picked) end
             if e.show == nil then e.show = true end
-            e[field] = v
+            -- The one filter chosen here replaces further ones set on the settings page.
+            if field == "filter" then OF.SetAuraFilters(picked, e, { [v] = true }) else e[field] = v end
             apply()
         end
     end

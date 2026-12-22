@@ -347,7 +347,8 @@ function OF.LayoutAuraElements(f, o)
         local key = el.key
         local e = els[key]
         local h = f.auraEls and f.auraEls[key]
-        if type(e) == "table" then any = true end
+        -- An entry switched off does not take the auras over.
+        if type(e) == "table" and e.show ~= false then any = true end
         if wanted(f, e) then
             if not h then
                 h = holderOf(f, key, e)

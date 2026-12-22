@@ -217,6 +217,27 @@ end
 
 local requestLayout
 
+-- An invisible tracker takes no mouse: clicks and the wheel reach the world behind it.
+-- Item buttons hang on UIParent (Items.lua), so no child here is protected (locked in combat).
+local muted = setmetatable({}, { __mode = "k" })
+local function mouseOf(off, ...)
+    for i = 1, select("#", ...) do
+        local f = select(i, ...)
+        if off then
+            if f:IsMouseEnabled() then muted[f] = true f:EnableMouse(false) end
+        elseif muted[f] then
+            muted[f] = nil
+            f:EnableMouse(true)
+        end
+        mouseOf(off, f:GetChildren())
+    end
+end
+local function quiet(off)
+    if not frame then return end
+    mouseOf(off, frame)
+    Scroll.SetHidden(off)
+end
+
 local function layout()
     if not frame then return end
     local o = cfg()
@@ -279,10 +300,11 @@ local function layout()
     frame:SetShown(total > 0 or Data.watchCount > 0 or #popups > 0 or ns.QuestTrackerKeystone.shown)
     if Scroll.Finish(o, height, frame:IsShown() and not collapsed) then return layout() end
     frame:SetAlpha(combatAlpha())
+    quiet(combatAlpha() == 0)  -- also rows built during the fight
     pendingLayout = combat
     local open = frame:IsShown() and not collapsed
     Mode.TimeTick(Data.timed and open, requestLayout)
-    Mode.DistTick((o.sort == "distance" or o.showDistance) and open, Mode.DistanceTick)
+    Mode.DistTick((o.sort == "distance" or o.showDistance or o.style == "focus") and open, Mode.DistanceTick)
     -- Pin the place by the top edge once the height is known.
     if not combat and total > 0 then ns.Mover:PinTop("QuestTracker") end
 end
@@ -364,30 +386,13 @@ local EVENTS = { "QUEST_WATCH_LIST_CHANGED", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED
     -- Zone events for "only this zone".
     "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS" }
 
--- An invisible tracker takes no mouse: clicks and the wheel reach the world behind it.
--- Protected children (item buttons, locked in combat) are left alone.
-local muted, unwheeled = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
-local function mouse(f, off)
-    if InCombatLockdown() and f:IsProtected() then return end
-    if off then
-        if f:IsMouseEnabled() then muted[f] = true f:EnableMouse(false) end
-        if f:IsMouseWheelEnabled() then unwheeled[f] = true f:EnableMouseWheel(false) end
-    else
-        if muted[f] then muted[f] = nil f:EnableMouse(true) end
-        if unwheeled[f] then unwheeled[f] = nil f:EnableMouseWheel(true) end
-    end
-    for _, child in ipairs({ f:GetChildren() }) do
-        if not child:IsProtected() then mouse(child, off) end
-    end
-end
-
 -- Combat: fade or hide. Item buttons are hidden at PLAYER_REGEN_DISABLED, before the lockdown.
 local function setCombat(on)
     inCombat = on
     if not frame then return end
     local a = combatAlpha()
     frame:SetAlpha(a)
-    mouse(frame, a == 0)
+    quiet(a == 0)
     if on and cfg().combat == "hide" and not InCombatLockdown() then
         Items.HideFrom(1)
     else

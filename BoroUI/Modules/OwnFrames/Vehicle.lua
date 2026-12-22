@@ -14,6 +14,15 @@ local function inVehicle()
     return ns.IsPlain(v) and v == true
 end
 
+-- The aura containers of a frame follow its unit; in combat they skip that themselves.
+local function containers(f)
+    for _, fn in pairs({ OF.UpdateTint, OF.UpdateAuraElements, OF.UpdatePrivate,
+        OF.DispelGlow and OF.DispelGlow.Refresh }) do
+        ns.Debug.Guard("OwnFrames", fn, f)
+    end
+    if OF.UpdateBars then ns.Debug.Guard("OwnFrames", OF.UpdateBars, f, "other") end
+end
+
 -- Points the player and pet frame at the right units and redraws them when that changed.
 function OF.SyncVehicle()
     if OF.IsPreview and OF.IsPreview() then return end
@@ -25,12 +34,8 @@ function OF.SyncVehicle()
             f.unit = unit
             OF.WatchUnit(f, unit)
             OF.UpdateAll(f)
-            -- Containers follow the new unit out of combat (they guard that themselves).
-            for _, fn in pairs({ OF.UpdateTint, OF.UpdateAuraElements, OF.UpdatePrivate,
-                OF.DispelGlow and OF.DispelGlow.Refresh }) do
-                ns.Debug.Guard("OwnFrames", fn, f)
-            end
-            if OF.UpdateBars then ns.Debug.Guard("OwnFrames", OF.UpdateBars, f, "other") end
+            -- In combat they stay on the old unit: once more after it.
+            if InCombatLockdown() then ns.Combat:Defer(containers, f) else containers(f) end
         end
     end
 end

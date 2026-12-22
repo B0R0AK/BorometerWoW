@@ -205,8 +205,8 @@ function P.BuildGroup()
     s.skip(0)  -- the master alone on its line
     s.needs(og("party"))
     s.check("Mich in der Gruppe zeigen", og("partySelf"), os_("partySelf"))
-    s.check("Gruppenfenster immer zeigen, auch allein (mit mir)", og("partyAlways"), os_("partyAlways"))
-    s.check("Gruppe auch im Schlachtzug zeigen", og("partyInRaid"), os_("partyInRaid"))
+    s.check("Gruppenfenster immer zeigen, auch allein (mit mir)", og("partyAlways"), os_("partyAlways"), apply)
+    s.check("Gruppe auch im Schlachtzug zeigen", og("partyInRaid"), os_("partyInRaid"), apply)
     s.sub("Liste oder Kacheln")
     s.row("Gruppe als", UI.Choice(f, { { "list", "Liste" }, { "tiles", "Kacheln" } }, og("partyStyle"), os_("partyStyle"), apply))
     s.row("Kacheln", UI.Choice(f, { { "horizontal", "Nebeneinander" }, { "vertical", "Untereinander" } },

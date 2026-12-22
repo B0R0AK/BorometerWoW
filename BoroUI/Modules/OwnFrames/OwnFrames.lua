@@ -911,6 +911,9 @@ local function layout(f)
     if f.powerText then
         local showP = o.showPower and hasPower and powerH >= 8
         f.powerText:SetShown(showP and true or false)
+        -- Back to its home; a place set in the designer follows below.
+        f.powerText:ClearAllPoints()
+        f.powerText:SetPoint("RIGHT", f.power, "RIGHT", -4, 0)
         baseFont(f.powerText, els and els.power, Theme.bodyBold, math.max(8, math.min(12, powerH - 1)), Theme:Flags("OUTLINE"))
     end
     -- The elements' layouts, in their order.
@@ -930,11 +933,14 @@ El:Register({ name = "designerTexts", order = 15, layoutOrder = 30, layout = fun
     for key, fs in pairs(M.TextElements(f)) do
         local e = els[key]
         if type(e) == "table" then
-            fs:ClearAllPoints()
-            fs:SetPoint("TOPLEFT", f, "TOPLEFT", e.x or 0, e.y or 0)
+            -- Without a place of its own the text keeps the design's.
+            if e.x then
+                fs:ClearAllPoints()
+                fs:SetPoint("TOPLEFT", f, "TOPLEFT", e.x, e.y or 0)
+            end
             -- Size, font and outline of the text (Texts.lua).
             if M.StyleText then M.StyleText(fs, e) end
-            if key == "name" then
+            if key == "name" and e.x then
                 fs:SetWidth(e.w or math.max(20, g.w - 12))
                 fs:SetJustifyH(e.justify or "LEFT")
             end
@@ -984,17 +990,20 @@ function M.PlaceInGroup(f, u)
     -- Room for aura blocks above a party frame.
     local above = (u.group == "party" and M.AuraRoomAbove) and M.AuraRoomAbove(u.key) or 0
     f:ClearAllPoints()
+    -- Without "me in the party" the others start at the first place.
+    local slot = u.index - 1
+    if u.group == "party" and cfg().partySelf == false and slot > 0 then slot = slot - 1 end
     if u.group == "party" and cfg().partyStyle == "tiles" then
         -- Tiles in lines of partyPerRow.
         local per = math.max(1, cfg().partyPerRow or 5)
-        local i = u.index - 1
+        local i = slot
         local along, across = i % per, math.floor(i / per)
         local col, row = along, across
         if cfg().partyDir == "vertical" then col, row = across, along end
         f:SetPoint("TOPLEFT", a, "TOPLEFT", col * (w + gap), -row * (h + gap + above) - above)
         return
     end
-    f:SetPoint("TOPLEFT", a, "TOPLEFT", 0, -(u.index - 1) * (h + gap + above) - above)
+    f:SetPoint("TOPLEFT", a, "TOPLEFT", 0, -slot * (h + gap + above) - above)
 end
 
 -- Preset: tiles like Blizzard's raid frames.
@@ -1250,7 +1259,8 @@ local function disableBlizzard()
         if M.ClassPower and frames.player then M.ClassPower.Adopt(frames.player, hidden) end
     end
     -- Blizzard's party and boss frames.
-    if cfg().party and ns.Skin.IsWidget(PartyFrame) then
+    -- Also when BoroUI's raid tiles stand in for the party.
+    if (cfg().party or (M.Raid and M.Raid.TakesParty())) and ns.Skin.IsWidget(PartyFrame) then
         PartyFrame:SetParent(hidden)
         -- Edit Mode puts it back into its container.
         invisible(PartyFrame)

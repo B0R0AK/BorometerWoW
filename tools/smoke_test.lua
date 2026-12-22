@@ -27803,7 +27803,7 @@ test("unit frames: in a vehicle the player frame shows the vehicle, the pet fram
     S.fire("UNIT_ENTERED_VEHICLE", "player")
     assert(pl.unit == "vehicle" and pet.unit == "player", "swapped")
     assert(pl.unitEvents.UNIT_HEALTH[1] == "vehicle" and pet.unitEvents.UNIT_HEALTH[1] == "player", "events follow the shown unit")
-    assert(ns.Combat:Pending() == 0, "nothing waits for the end of combat")
+    assert(ns.Combat:Pending() == 2, "only the aura containers of both frames wait for the end of combat")
     S.vehicle = false
     S.fire("UNIT_EXITED_VEHICLE", "player")
     assert(pl.unit == "player" and pet.unit == "pet" and pl.unitEvents.UNIT_HEALTH[1] == "player", "back")

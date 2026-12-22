@@ -684,7 +684,7 @@ function M:Apply()
     applyCoords()
     MLook.Veil(M)
     ns.MinimapPing.Apply()
-    ns.MinimapNorth.Watch()
+    ns.MinimapNorth.Apply()  -- also the outline of the mark
     X.CoordsCVar()
     X.BlizzardHeader()
     X.HookClicks()

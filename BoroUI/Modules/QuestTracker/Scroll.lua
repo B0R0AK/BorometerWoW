@@ -37,10 +37,18 @@ function Scroll.Attach(f, changed)
     Scroll.thumb = thumb
 end
 
+-- The wheel is on while the list scrolls and the tracker is visible.
+local hidden = false
 local function setWheel(on)
     if on == wheelOn then return end
     wheelOn = on
-    frame:EnableMouseWheel(on)
+    frame:EnableMouseWheel(on and not hidden)
+end
+function Scroll.SetHidden(off)
+    off = off and true or false
+    if off == hidden or not frame then return end
+    hidden = off
+    frame:EnableMouseWheel(wheelOn and not hidden)
 end
 function Scroll.WheelOn() return wheelOn end
 

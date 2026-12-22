@@ -86,7 +86,8 @@ function Look.HideSlots(away, dimmed)
         end
     end
     local boro = ns.MinimapButton and ns.MinimapButton.Frame and ns.MinimapButton:Frame()
-    if boro and boro:GetParent() == Minimap then boro:SetAlpha(away and Look.ButtonMode("boro") == "hover" and 0 or 1) end
+    -- In the addon tray the button is never faded.
+    if boro then boro:SetAlpha(boro:GetParent() == Minimap and away and Look.ButtonMode("boro") == "hover" and 0 or 1) end
 end
 
 function Look.PaintSlot(s)

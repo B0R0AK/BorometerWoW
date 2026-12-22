@@ -66,7 +66,7 @@ local function sweep()
         quietTree(dig(main, "ManaBarArea", "ManaBar"), 0)
     end
     if frames.pet then quietTree(_G.PetFrame, 0) end
-    if cfg().party and next(frames) then quietTree(_G.PartyFrame, 0) end
+    if (cfg().party or (OF.Raid and OF.Raid.TakesParty())) and next(frames) then quietTree(_G.PartyFrame, 0) end
     if cfg().boss and next(frames) then quietTree(_G.BossTargetFrameContainer, 0) end
     if raidOff(_G.CompactRaidFrameContainer) then quietTree(_G.CompactRaidFrameContainer, 0) end
     if raidOff(_G.CompactPartyFrame) then quietTree(_G.CompactPartyFrame, 0) end
