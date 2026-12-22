@@ -4095,6 +4095,13 @@ test("settings search: finds rows, switches, sections and pages, opens and unfol
     for _, e in ipairs(St:Search("profiles")) do if e.isPage then page = e end end
     assert(page and page.key == "profiles", "page found")
     assert(#St:Search("x") == 0, "one letter: nothing")
+    -- Two words need not stand together: one may be the page's name.
+    local chatFont
+    for _, e in ipairs(St:Search("chat font")) do if e.key == "chat" then chatFont = e end end
+    assert(chatFont, "words are searched one by one, also in the page's name")
+    assert(#St:Search("chat qqqq") == 0, "every word must be found")
+    local some, total = St:Search("size")
+    assert(#some == St.MAX_HITS and total > #some, "the list is cut, the count of all hits comes with it")
     St.searchBox:SetText("minimap")
     St.searchBox.scripts.OnEnterPressed(St.searchBox)
     ns.Config:Get("settingsopen").open["general/Schilde und Heilung"] = nil

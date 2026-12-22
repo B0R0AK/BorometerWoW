@@ -266,7 +266,7 @@ local function build()
     s.needs(notBare)
     s.row("Hintergrund", UI.Choice(f, { { "theme", "Farbthema" }, { "dark", "Dunkel" }, { "clear", "Durchsichtig" } },
         winGet("header"), winSet("header"), onChange))
-    s.row("Deckkraft", UI.Stepper(f, winGet("headerAlpha"), winSet("headerAlpha"), 0.2, 1, 0.05, pct, onChange))
+    s.row("Deckkraft", UI.Stepper(f, winGet("headerAlpha"), winSet("headerAlpha"), 0, 1, 0.05, pct, onChange))
     s.needs(nil)
     s.row("Linie darunter", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
         winGet("headLine"), winSet("headLine"), onChange))
@@ -297,6 +297,7 @@ local function build()
     s.row("Hintergrund", UI.Choice(f, { { "comb", "Warm" }, { "pitch", "Schwarz" } },
         winGet("windowBg"), winSet("windowBg"), onChange))
     s.sub("Rahmen")
+    s.needs(notBare)  -- a sub-head ends the dependency: set again
     s.check("Rahmenlinie ums Fenster", winGet("border"), winSet("border"), onChange)
     s.row("Farbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" } },
         winGet("borderColor"), winSet("borderColor"), onChange))

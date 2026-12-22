@@ -86,7 +86,7 @@ ns.SkinLabels = {
         Durability = { "Haltbarkeit der Ausrüstung", "System", "Figur mit der Prozentzahl an jedem beschädigten Teil" },
         Totems = { "Totems", "Charakter", "Totemleiste (Forever) und die gestellten Totems am Spielerfenster" },
         PersonalResource = { "Persönliche Ressourcenanzeige", "System", "Lebens- und Ressourcenbalken unter dem Charakter" },
-        EditMode = { "Edit Mode", "System", "Ein und aus auf der Seite „Module“", page = "tools" },
+        EditMode = { "Edit Mode", "System", "Ein und aus auf der Seite „Verschieben“", page = "move" },
         CommunitiesDetails = { "Gilde & Communities: Liste, Reiter, Mitglied", "System",
             "Liste, Reiter und Mitglied im Gildenfenster" },
         Legacy = { "Vermächtnis (Legacy)", "System", "Das Vermächtnis-System in WoW Forever" },

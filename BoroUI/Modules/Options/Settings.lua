@@ -753,7 +753,8 @@ end
 local function buildIndex()
     index = {}
     for _, p in ipairs(PAGES) do
-        if not p.header then
+        -- Not a page this client does not have (the swing timer outside Forever).
+        if not p.header and not (p.hide and p.hide()) then
             index[#index + 1] = { key = p[1], page = L(p[2]), text = L(p[2]), hint = L(p[3]), isPage = true }
             local ok, f = pcall(ensurePage, p)
             if ok and f then
@@ -788,26 +789,41 @@ Settings.BuildIndex = buildIndex  -- tests
 -- Rows of the result list; 12 of 37 px still end above the window's foot.
 Settings.MAX_HITS = 12
 
+-- Lower case; Lua's own lower leaves the German capitals Ä, Ö, Ü as they are.
+local function low(text)
+    return (text:lower():gsub("Ä", "ä"):gsub("Ö", "ö"):gsub("Ü", "ü"))
+end
+
 -- Hits: whole words first, then starts of words, then anywhere; pages before items.
+-- Several words: each must stand in the label, its hint or the page's name ("chat schrift").
+-- Second return: how many entries matched in all.
 function Settings:Search(query)
-    query = (query or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
-    if #query < 2 then return {} end
+    query = low(query or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if #query < 2 then return {}, 0 end
     if not index then buildIndex() end
+    local words = {}
+    for w in query:gmatch("%S+") do words[#words + 1] = w end
     local hits = {}
     for _, e in ipairs(index) do
         -- Lower case once per entry.
+        if not e.low then
+            e.low = low(e.text)
+            e.hintLow = e.hint and low(e.hint) or ""
+            e.pageLow = low(e.page or "")
+        end
         local t = e.low
-        if not t then
-            t = e.text:lower()
-            e.low = t
-        end
+        -- The whole query in the label counts best; else every word somewhere.
         local pos = t:find(query, 1, true)
-        local inHint = false
-        if not pos and e.hint then
-            if not e.hintLow then e.hintLow = e.hint:lower() end
-            inHint = e.hintLow:find(query, 1, true)
+        local all = pos ~= nil
+        if not all then
+            all = true
+            for _, w in ipairs(words) do
+                local at = t:find(w, 1, true)
+                if at then pos = pos or at
+                elseif not (e.hintLow:find(w, 1, true) or e.pageLow:find(w, 1, true)) then all = false break end
+            end
         end
-        if pos or inHint then
+        if all then
             local score = pos and (pos == 1 and 0 or (t:sub(pos - 1, pos - 1):match("[%s%-/(„]") and 1 or 2)) or 3
             if e.isPage then score = score - 0.5 end
             hits[#hits + 1] = { entry = e, score = score }
@@ -819,7 +835,7 @@ function Settings:Search(query)
     end)
     local out = {}
     for i = 1, math.min(Settings.MAX_HITS, #hits) do out[i] = hits[i].entry end
-    return out
+    return out, #hits
 end
 
 local flash
@@ -879,6 +895,9 @@ local function buildSearch(side)
     local none = Theme:Text(results, nil, C.dim, "label")
     none:SetPoint("TOPLEFT", 12, -10)
     none:SetText(L("Nichts gefunden"))
+    -- Under the last row: how many more there are, so the player narrows the search.
+    local more = Theme:Text(results, nil, C.dim, "label")
+    more:SetPoint("BOTTOMLEFT", 12, 8)
     local hits = {}
     local function row(i)
         if rows[i] then return rows[i] end
@@ -906,7 +925,11 @@ local function buildSearch(side)
         return b
     end
     local function show()
-        hits = Settings:Search(box:GetText())
+        local total
+        hits, total = Settings:Search(box:GetText())
+        local rest = (total or 0) - #hits
+        more:SetShown(rest > 0)
+        if rest > 0 then more:SetText(L("%d weitere Treffer: genauer suchen, auch mit zwei Wörtern"):format(rest)) end
         local q = box:GetText() or ""
         if #q:gsub("%s", "") < 2 then results:Hide() return end
         for i, e in ipairs(hits) do
@@ -918,7 +941,7 @@ local function buildSearch(side)
         end
         for i = #hits + 1, #rows do rows[i]:Hide() end
         none:SetShown(#hits == 0)
-        results:SetHeight(math.max(36, #hits * 37 + 12))
+        results:SetHeight(math.max(36, #hits * 37 + 12 + (rest > 0 and 22 or 0)))
         results:Show()
     end
     box:HookScript("OnTextChanged", show)

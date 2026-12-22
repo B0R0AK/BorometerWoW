@@ -3379,3 +3379,5 @@ T["Plätze je Layout: Modus %s, Blizzards Layout %s, BoroUIs Stand %s, Ereigniss
 T["  activeLayout %s, gespeicherte Layouts %s, Presets %d"] = "  activeLayout %s, saved layouts %s, presets %d"
 T[" (gespeichert)"] = " (saved)"
 T["Die Werte sind übernommen. Damit sie wirken, muss die Oberfläche neu geladen werden."] = "The values are taken over. Reload the interface for them to take effect."
+T["%d weitere Treffer: genauer suchen, auch mit zwei Wörtern"] = "%d more hits: narrow the search, two words work too"
+T["Ein und aus auf der Seite „Verschieben“"] = "On and off on the page \"Move\""
