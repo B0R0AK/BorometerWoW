@@ -11,6 +11,7 @@ local unlocked = false
 local selected          -- overlay picked last (click or drag): the arrow keys move it
 local keys              -- keyboard catcher while the move mode is open
 local MIN_W, MIN_H = 60, 22
+-- Mover.picking: the handles only choose whose settings open (Hub:Pick); nothing moves.
 
 -- hidden: groups of handles switched off in Edit Mode (Core/MoverGroups.lua), per profile.
 ns.Config:Register("moverOptions", { snap = true, grid = false, gridSize = 16, hidden = {} })
@@ -292,6 +293,9 @@ local function keyCatcher()
         if a then
             local n = IsShiftKeyDown() and 10 or 1
             used = Mover.Nudge(a[1] * n, a[2] * n)
+        elseif key == "ESCAPE" and Mover.picking then
+            ns.Hub:EndPick()
+            used = true
         elseif key == "ESCAPE" and selected then
             -- Escape drops the selection first; the next one closes the move mode.
             Mover.Select(nil)
@@ -334,6 +338,11 @@ local function createOverlay(entry)
     o:SetScript("OnEnter", function(self)
         hot(true)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        if Mover.picking then
+            GameTooltip:SetText(ns.Hub.PickTitle(entry))
+            GameTooltip:Show()
+            return
+        end
         GameTooltip:SetText(L(entry.label))
         T:TipLine(GameTooltip, L("Ziehen: verschieben (Umschalt: ohne Einrasten)"))
         T:TipLine(GameTooltip, L("Klick: auswählen, Einstellungen daneben"))
@@ -345,6 +354,7 @@ local function createOverlay(entry)
     -- A press that becomes a drag is no click: OnMouseUp follows a drag too.
     o:SetScript("OnMouseDown", function(self) self.dragged = false end)
     o:SetScript("OnDragStart", function(self)
+        if Mover.picking then return end
         GameTooltip:Hide()
         self.dragged = true
         self.dragging = true
@@ -381,6 +391,10 @@ local function createOverlay(entry)
             return
         end
         if button ~= "LeftButton" and button ~= "RightButton" then return end
+        if Mover.picking then
+            ns.Hub:EndPick(entry.id)
+            return
+        end
         -- Left click: selects the element and opens its quick settings beside it.
         Mover.Select(self)
         if ns.QuickSettings then
@@ -403,6 +417,7 @@ function Mover:SetUnlocked(state)
         return
     end
     unlocked = state
+    if not state then Mover.picking = nil end
     overlays = overlays or {}
     local k = keyCatcher()
     k:EnableKeyboard(state and true or false)
@@ -431,7 +446,7 @@ end
 -- Which elements get a handle; a hidden handle takes no mouse and is no snap target.
 local function wanted(entry)
     if entry.inactive then return false end
-    if Mover.Hides and Mover.Hides(entry.id) then return false end
+    if not Mover.picking and Mover.Hides and Mover.Hides(entry.id) then return false end
     if Mover.Unused and Mover.Unused(entry.id) then return false end
     return true
 end

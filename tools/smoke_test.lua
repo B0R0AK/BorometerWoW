@@ -29277,6 +29277,134 @@ test("one text size for the quest tracker, one for Blizzard's; a button leads to
     ns.BlizzardPage.MoveOne = move
     BorometerSettings:Hide()
 end)
+
+test("pick mode: a click on a handle opens its page and area, nothing moves, Escape and combat end it", function()
+    local Mover, Hub, Settings = ns.Mover, ns.Hub, ns.Settings
+    local function click(h, button)
+        h:GetScript("OnMouseDown")(h, button or "LeftButton")
+        h:GetScript("OnMouseUp")(h, button or "LeftButton")
+    end
+    local function pick()
+        Settings.pick:GetScript("OnClick")(Settings.pick)
+        assert(Mover.picking and Mover:IsUnlocked() and BorometerPickBar:IsShown(), "pick mode is on")
+        assert(not BorometerSettings:IsShown(), "the menu is gone")
+        assert(not (BorometerMoveBar and BorometerMoveBar:IsShown()), "without the bar of the move mode")
+    end
+    local function ended()
+        assert(not Mover.picking and not Mover:IsUnlocked() and not BorometerPickBar:IsShown(), "pick mode is off")
+        for id, o in pairs(Mover.Overlays()) do assert(not o:IsShown(), "handle gone: " .. id) end
+    end
+    local function snapshot()
+        local out = {}
+        for id, pos in pairs(ns.Config:Get("movers")) do
+            out[#out + 1] = id .. "=" .. table.concat({ tostring(pos[1]), tostring(pos[2]), tostring(pos[3]), tostring(pos[4]) }, ",")
+        end
+        table.sort(out)
+        return table.concat(out, ";")
+    end
+    -- Handles exist here for every element in use; a module switched off by an earlier test is on for this one.
+    local unused, hides = Mover.Unused, Mover.Hides
+    Mover.Unused = function() return false end
+    local extra = {}
+    local function handle(id)
+        if not Mover._overlay(id) then
+            extra[#extra + 1] = id
+            Mover:Register(CreateFrame("Frame", nil, UIParent), id, { "CENTER", "CENTER", 0, 0 }, id)
+            Mover.RefreshHandles()
+        end
+        Mover:SetActive(id, true)
+        return Mover._overlay(id)
+    end
+    local before = snapshot()
+    Settings:Open("general")
+    assert(not Settings.pick.hot, "no gold button")
+    for i, e in ipairs({ { "Unit_player", "ownframes", "player" }, { "Unit_target", "ownframes", "target" },
+        { "Minimap", "minimap", "shape" }, { "ActionBar3", "actionbars", "bars" }, { "NoPageElement", "move" } }) do
+        pick()
+        click(handle(e[1]), i % 2 == 0 and "RightButton" or "LeftButton")
+        ended()
+        local f = Settings.Page(e[2])
+        assert(BorometerSettings:IsShown() and f and f:IsShown(), e[1] .. " opens " .. e[2])
+        if e[3] then assert(f.area == e[3], e[1] .. " opens the area " .. e[3] .. ", not " .. tostring(f.area)) end
+        assert(not ns.QuickSettings.IsOpen() and Mover.SelectedOverlay() == nil, "no quick settings, no selection")
+    end
+    assert(ns.ActionBarsPage.bar == 3, "the bar clicked is the one shown")
+    assert(Hub.PickTitle({ id = "Unit_target", label = "Ziel" }) == ns.L("Einheitenfenster") .. " › " .. ns.L("Ziel"), "name and page")
+
+    -- Dragging and arrow keys do nothing.
+    Settings:Open("chat")
+    pick()
+    local o, moved = handle("Minimap"), 0
+    o.StartMoving = function() moved = moved + 1 end
+    o:GetScript("OnMouseDown")(o, "LeftButton")
+    o:GetScript("OnDragStart")(o)
+    o:GetScript("OnDragStop")(o)
+    o.StartMoving = nil
+    local keys, propagated = Mover._keys(), nil
+    function keys:SetPropagateKeyboardInput(v) propagated = v end
+    keys:GetScript("OnKeyDown")(keys, "LEFT")
+    assert(propagated == true and moved == 0 and Mover.picking, "nothing dragged, the arrow reaches the game")
+    -- Escape: back to the page before.
+    keys:GetScript("OnKeyDown")(keys, "ESCAPE")
+    assert(propagated == false, "Escape is used up")
+    keys.SetPropagateKeyboardInput = nil
+    ended()
+    assert(BorometerSettings:IsShown() and Settings.Page("chat"):IsShown(), "the page before is back")
+    pick()
+    BorometerPickBar.cancel:GetScript("OnClick")(BorometerPickBar.cancel)
+    ended()
+    assert(BorometerSettings:IsShown() and Settings.Page("chat"):IsShown(), "so does the button")
+    assert(snapshot() == before, "no place was saved")
+
+    -- The move mode is on already: it becomes the pick mode; afterwards it works as before.
+    Mover:SetUnlocked(true)
+    local count = 0
+    for _ in pairs(Mover.Overlays()) do count = count + 1 end
+    pick()
+    for _ in pairs(Mover.Overlays()) do count = count - 1 end
+    assert(count == 0, "no second handles")
+    Hub:EndPick()
+    ended()
+    Mover:SetUnlocked(true)
+    assert(BorometerMoveBar:IsShown() and not BorometerPickBar:IsShown(), "the move mode has its own bar")
+    click(o)
+    assert(Mover.SelectedOverlay() == o and ns.QuickSettings.IsOpen(), "a click selects again")
+    Mover:SetUnlocked(false)
+
+    -- Edit Mode: groups hidden there can be picked too, and its handles stay afterwards.
+    EventRegistry:Trigger("EditMode.Enter")
+    Mover.Hides = function() return true end
+    Settings:Open("chat")
+    pick()
+    assert(o:IsShown(), "every element can be picked")
+    Mover.Hides = hides
+    click(o)
+    assert(not Mover.picking and Mover:IsUnlocked() and o:IsShown(), "Edit Mode keeps its handles")
+    EventRegistry:Trigger("EditMode.Exit")
+    ended()
+
+    -- Combat: ends it, and it does not start.
+    Settings:Open("chat")
+    pick()
+    S.inCombat = true
+    S.fire("PLAYER_REGEN_DISABLED")
+    ended()
+    Settings:Open("chat")
+    Settings.pick:GetScript("OnClick")(Settings.pick)
+    ended()
+    assert(BorometerSettings:IsShown(), "the menu stays in combat")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+
+    BorometerSettings:Hide()
+    SlashCmdList.BOROMETER("pick")
+    assert(Mover.picking, "/boro pick")
+    Hub:EndPick()
+    ended()
+    assert(not BorometerSettings:IsShown(), "a menu that was closed stays closed")
+    for _, id in ipairs(extra) do Mover:SetActive(id, false) end
+    Mover.Unused = unused
+end)
 end
 
 print(("OK %d tests"):format(passed))

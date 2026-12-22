@@ -12,6 +12,7 @@ SlashCmdList.BOROMETERRELOAD = function() ReloadUI() end
 
 local help = {
     "/boro unlock - BoroUIs Rahmen (XP-Balken, Minimap, Einheitenfenster) verschieben an/aus",
+    "/boro pick - ein Element im Spiel anklicken und seine Einstellungen öffnen",
     "/boro scale <0.3-1|auto|off> - UI-Skalierung, auto = pixelgenau, off = Blizzards Regler",
     "/boro - Einstellungen von BoroUI, /boro help - diese Liste, /rl - Oberfläche neu laden",
     "/boro meterlayout - Blizzards Meter-Einstellungen im aktiven Edit-Mode-Layout auflisten (Fehlersuche)",
@@ -43,7 +44,7 @@ local help = {
 }
 
 -- Words that are commands of their own; every other page key opens its page (/boro <page> [area]).
-local TAKEN = { unlock = true, skin = true, settings = true, version = true, wpicon = true, perf = true, xp = true,
+local TAKEN = { unlock = true, pick = true, skin = true, settings = true, version = true, wpicon = true, perf = true, xp = true,
     frames = true, blizzframes = true, welcome = true, ids = true, meterlayout = true, swinglayout = true,
     anchors = true, layouts = true, auras = true, bars = true, way = true, note = true, copy = true, map = true,
     tray = true, skins = true, scale = true, resetpos = true, reset = true, modules = true, module = true,
@@ -79,6 +80,8 @@ SlashCmdList.BOROMETER = function(msg)
         ns.Hub:Toggle()
     elseif cmd == "unlock" then
         ns.Mover:Toggle()
+    elseif cmd == "pick" and ns.Hub then
+        ns.Hub:Pick()
     elseif cmd == "skin" and a == "add" then
         ns.Skin.AddCustom()
     elseif cmd == "skin" and a == "remove" then

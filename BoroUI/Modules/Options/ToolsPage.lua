@@ -23,6 +23,7 @@ P.COMMANDS = {
     { "/boro <Seite> [Bereich]", "Eine Seite gleich öffnen, z. B. /boro chat input; /boro help nennt alle Seiten" },
     { "/boro frames · xp · skins", "Einheitenfenster, Erfahrungsbalken, Skins" },
     { "/boro unlock", "Rahmen verschieben an und aus" },
+    { "/boro pick", "Ein Element im Spiel anklicken und seine Einstellungen öffnen" },
     { "/boro scale <0.3–1|auto|off>", "Skalierung; auto pixelgenau, off Blizzards Regler" },
     { "/boro module <Name> on|off", "Ein Modul schalten; /boro modules listet sie" },
     { "/boro skin add", "Das Fenster unter der Maus bekommt den BoroUI-Skin" },
