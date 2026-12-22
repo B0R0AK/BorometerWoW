@@ -539,9 +539,7 @@ function D.BuildFramePanel(UI, inspector)
         local set = {}
         local fields = mode == "tier" and OF.SizeFields((OF.Raid and OF.Raid.Tiers()[1] or {}).id or "raid20")
             or OF.SizeFields("player")
-        local shown = {}
-        for _, field in ipairs(fields) do if not field.pageOnly then shown[#shown + 1] = field end end
-        for i, field in ipairs(shown) do
+        for i, field in ipairs(fields) do
             local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
             local lb = Theme:Text(inspector, nil, C.dim, "label")
             lb:SetPoint("TOPLEFT", col * 330, -64 - row * 36)
@@ -550,18 +548,19 @@ function D.BuildFramePanel(UI, inspector)
             st:SetPoint("TOPLEFT", col * 330 + 110, -60 - row * 36)
             set[#set + 1] = lb
             set[#set + 1] = st
+            if field[1] == "portraitSize" then set.portrait = st end
         end
         sizeSets[mode] = set
     end
     local designLabel = Theme:Text(inspector, nil, C.dim, "label")
-    designLabel:SetPoint("TOPLEFT", 0, -136)
+    designLabel:SetPoint("TOPLEFT", 0, -172)
     designLabel:SetText(L("Design"))
     local design = UI.Dropdown(inspector, 220, function() return OF.DesignChoices(current) end,
         function() return OF.DesignOf(current) end, function(v) OF.SetDesign(current, v) end,
         function() apply() D.redraw() end)
-    design:SetPoint("TOPLEFT", 110, -132)
+    design:SetPoint("TOPLEFT", 110, -168)
     local designHint = Theme:Text(inspector, nil, C.dimmer, "hint")
-    designHint:SetPoint("TOPLEFT", 340, -136)
+    designHint:SetPoint("TOPLEFT", 340, -172)
     designHint:SetWidth(CANVAS_W - 340)
     designHint:SetJustifyH("LEFT")
     designHint:SetWordWrap(true)
@@ -582,6 +581,8 @@ function D.BuildFramePanel(UI, inspector)
                 if on and part.Refresh then part:Refresh() end
             end
         end
+        -- The portrait's own size counts only in the design "Rund".
+        sizeSets.frame.portrait:SetEnabled(OF.StyleFor(current).round == true)
         for _, part in ipairs(frameParts) do part:SetShown(not has) end
         if not has then
             design:Refresh()
@@ -1109,7 +1110,7 @@ local function build()
         reset:SetShown(has)
         -- Nothing picked: the frame's own fields stand in the button's row, it moves below them.
         D._resetAll:ClearAllPoints()
-        D._resetAll:SetPoint("TOPLEFT", has and 190 or 0, has and -64 or -172)
+        D._resetAll:SetPoint("TOPLEFT", has and 190 or 0, has and -64 or -208)
         title:SetText(has and L(LABELS[picked] or picked) or L("Element"))
         if has then
             show:Refresh()
@@ -1207,7 +1208,7 @@ local function build()
         for _, part in ipairs(textParts) do part:SetShown(isText) end
         if isText then fontPick:Refresh() outlinePick:Refresh() end
         note:ClearAllPoints()
-        note:SetPoint("TOPLEFT", 0, (not has and -208) or (isAura and -244) or (isBuff and -200) or (isText and (ty - 38))
+        note:SetPoint("TOPLEFT", 0, (not has and -244) or (isAura and -244) or (isBuff and -200) or (isText and (ty - 38))
             or (anyStyle and -134 or -98))
     end
 

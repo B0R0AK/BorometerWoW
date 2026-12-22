@@ -59,15 +59,15 @@ function OF.ResetTextPlaces()
     end)
 end
 
--- Size fields: key, label, min, max, step, kind (px | pxOff | pxAuto | pct). pageOnly: not in the
--- designer, which has room for four. short: the label in the designer's narrow column.
+-- Size fields of the designer: key, label, min, max, step, kind (px | pxOff | pxAuto | pct).
+-- short: the label in its narrow column.
 local FRAME_SIZE = {
     { "scale", "Größe dieses Fensters", 0.5, 2, 0.05, "pct", short = "Größe" },
     { "width", "Breite", 40, 600, 1, "px" },
     { "health", "Lebensbalken", 6, 120, 1, "px" },
     { "power", "Kraftbalken", 0, 40, 1, "pxOff" },
     -- Design "Rund": 0 lets the portrait follow the height of the bars.
-    { "portraitSize", "Porträt (Design „Rund“)", 0, 160, 1, "pxAuto", pageOnly = true },
+    { "portraitSize", "Porträt (Design „Rund“)", 0, 160, 1, "pxAuto", short = "Porträt" },
 }
 local TIER_SIZE = {
     { "width", "Kachelbreite", 30, 300, 1, "px" },

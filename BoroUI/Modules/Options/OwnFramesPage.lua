@@ -125,6 +125,7 @@ function P.Build()
     s.area("general", "Allgemein")
     B.General(s, f)
     B.DispelGlow(s, f)
+    B.BuffTint(s, f)
     B.DesignerOnly(s, f, function() P.OpenDesigner(areaFrame(P.area)) end)
     blizzardLink(s)
 
@@ -148,14 +149,13 @@ function P.Build()
             { "row", "Reihe am Spieler" } }, og("comboAt"), os_("comboAt"), cpApply))
         s.note("Segmente und Punkte sitzen außen am Porträtring des Zielfensters (Design „Rund“). In einem anderen Design: eine Reihe an der Stelle der Klassenressourcen.")
     end
-    B.BuffTint(s, f, "player")
 
     -- Ziel und Fokus.
     s.area("target", "Ziel und Fokus")
     s.bare()
     s.row("Fenster", UI.Choice(f, { { "target", "Ziel" }, { "tot", "Ziel des Ziels" }, { "focus", "Fokus" } },
         function() return targetKey end, function(v) targetKey = v end, function() s.refresh() designerText() end))
-    local tfDesigner = s.action(OPEN.target, 250, "Größe, Texte und Färbung darunter gelten für das gewählte Fenster",
+    local tfDesigner = s.action(OPEN.target, 250, "Texte und Anordnung darunter gelten für das gewählte Fenster",
         function() P.OpenDesigner(targetKey) end)
     function tfDesigner:Refresh() self.label:SetText(L(OPEN[targetKey])) end
     s.watch(tfDesigner)
@@ -167,14 +167,12 @@ function P.Build()
     s.check("Am Fokus zeigen", ag("focus"), as("focus"), apply)
     s.needs(function() return ag("target")() or ag("focus")() end)
     s.row("Symbolgröße", UI.Stepper(f, ag("size"), as("size"), 14, 40, 1, px, apply))
-    B.BuffTint(s, f, function() return targetKey end)
 
     -- Begleiter.
     s.area("pet", "Begleiter")
     lead(s, "pet", "Texte, Symbole und Auren des Begleiterfensters frei anordnen")
     s.check("Begleiterfenster zeigen (wirkt nach /reload)", og("pet"), os_("pet"))
     B.FrameBlock(s, f, "pet")
-    B.BuffTint(s, f, "pet")
 
     -- Boss.
     s.area("boss", "Boss")
@@ -186,7 +184,6 @@ function P.Build()
     B.FrameBlock(s, f, "boss")
     -- Debuffs beside the boss frames.
     if OF.BuildBossAuraOptions then OF.BuildBossAuraOptions(s, f) end
-    B.BuffTint(s, f, "boss")
 
     -- With BoroUI's frames off the page is closed, and that is when Blizzard's frames show: this
     -- area without a chip keeps the link in reach then.
@@ -223,10 +220,15 @@ function P.BuildGroup()
     s.check("Gruppenfenster immer zeigen, auch allein (mit mir)", og("partyAlways"), os_("partyAlways"), apply)
     s.check("Gruppe auch im Raid zeigen", og("partyInRaid"), os_("partyInRaid"), apply)
     s.sub("Liste oder Kacheln")
-    s.row("Anordnung", UI.Choice(f, { { "list", "Liste" }, { "tiles", "Kacheln" } }, og("partyStyle"), os_("partyStyle"), apply))
+    -- One choice over style and direction.
+    s.row("Anordnung", UI.Choice(f, { { "list", "Liste" }, { "horizontal", "Kacheln nebeneinander" },
+        { "vertical", "Kacheln untereinander" } },
+        function() return og("partyStyle")() == "tiles" and og("partyDir")() or "list" end,
+        function(v)
+            os_("partyStyle")(v == "list" and "list" or "tiles")
+            if v ~= "list" then os_("partyDir")(v) end
+        end, apply))
     s.needs(function() return og("party")() and og("partyStyle")() == "tiles" end)
-    s.row("Richtung der Kacheln", UI.Choice(f, { { "horizontal", "Nebeneinander" }, { "vertical", "Untereinander" } },
-        og("partyDir"), os_("partyDir"), apply))
     s.row("Je Reihe", UI.Stepper(f, og("partyPerRow"), os_("partyPerRow"), 1, 5, 1, tostring, apply))
     s.needs(og("party"))
     s.row("Abstand", UI.Stepper(f, function() return ns.Config:Get("ownframes").partyGap or 8 end,
@@ -234,7 +236,6 @@ function P.BuildGroup()
     s.action("Kacheln wie Blizzards Raidfenster einrichten", 300, "Kacheln, Größe und Texte wie Blizzards Gruppenkacheln",
         function() OF.ApplyTilePreset() s.refresh() end)
     B.FrameBlock(s, f, "party")
-    B.BuffTint(s, f, "party")
     ns.BlizzardPage.GroupTab(s)
 
     -- Raid (Modules/OwnFrames/RaidOptions.lua).
@@ -243,7 +244,6 @@ function P.BuildGroup()
         s.bare()
         s.note("Größe, Design und Anordnung je Raidgröße. Den Designer einer Stufe öffnet ihr Knopf unter „Stufen nach Raidgröße“; Buffs, Debuffs und ihre Filter stehen im Bereich „Auren im Raid“.")
         raidTier, setTier = OF.Raid.BuildOptions(s, f)
-        if raidTier then B.BuffTint(s, f, raidTier) end
     end
 
     -- Buffs and debuffs of the party rows, then those of a raid tier.
