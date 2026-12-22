@@ -4269,8 +4269,7 @@ end
 
 test("Buffs und Debuffs: head with switch and tiles, an area per window, search and movers open the area", function()
     local St, P = ns.Settings, ns.AurasPage
-    local f = pageCheck("auras", P, "debuffs", { "Grid", "Time left", "Stack count", "Sorting and filters",
-        "Border and expiry", "Surface" })
+    local f = pageCheck("auras", P, "debuffs", { "Grid", "Time left", "Sorting and filters" })
     assert(f.tiles.move.title.text == "Move windows" and not f.tiles.move.hot)
     -- "Je Reihe" and "Reihen" keep the window's count together (as on the unit frames).
     local k = ns.PlayerAurasModule.KindConfig("debuffs")
@@ -4281,13 +4280,10 @@ test("Buffs und Debuffs: head with switch and tiles, an area per window, search 
     assert(press(control(f, "debuffs", "Per line"), "–"), "per row stepper")
     assert(k.perRow == 7 and k.max == 21, "rows stay: " .. k.max)
     k.perRow, k.max = keep[1], keep[2]
-    -- Font and outline from the shared lists; "Wie alle" is stored as "all".
-    local outline = control(f, "debuffs", "Outline")
-    assert(outline and outline.label, "outline picker")
     -- Search: the same label in three windows is three hits; a hit opens its area.
-    local rowsGap = 0
-    for _, e in ipairs(St:Search("gap between rows")) do if e.key == "auras" then rowsGap = rowsGap + 1 end end
-    assert(rowsGap == 3, "one hit per window: " .. rowsGap)
+    local ownOnly = 0
+    for _, e in ipairs(St:Search(ns.L("Dauerhafte ausblenden (ohne Ablaufzeit)"))) do if e.key == "auras" then ownOnly = ownOnly + 1 end end
+    assert(ownOnly == 3, "one hit per window: " .. ownOnly)
     f.SetArea("general")
     local hit
     for _, e in ipairs(St:Search("show highlighted buffs")) do if e.key == "auras" then hit = e end end
@@ -12192,7 +12188,9 @@ test("aura cards: the settings page and the designer edit the same entry", funct
         row = function(label, control) caps[sub .. "/" .. label] = last rowOf[sub .. "/" .. label] = control return control end,
         check = function(label, get, set, onChange) caps[sub .. "/" .. label] = { get = get, set = set, apply = onChange } end,
         custom = function(obj) rowOf[sub .. "/filters"] = obj return obj end }
+    local shared = OF.sharedAuraRow  -- the real page's row, kept for the links to it
     OF.BuildGroupAuraOptions(s, page)
+    OF.sharedAuraRow = shared
     UI.Stepper, UI.Choice = oldS, oldC
     for _, label in ipairs({ "Je Reihe", "Reihen", "Größe", "An der Seite", "Wachsen nach" }) do
         assert(caps["Debuffs/" .. label] and caps["Buffs/" .. label], "row " .. label .. " for both kinds")
@@ -14326,22 +14324,37 @@ test("own colours back: bar edge and portrait ring too", function()
     BorometerSettings:Hide()
 end)
 
-test("action bars: rows of one bar without effect are dimmed, its texts stay; flash length only with the flash", function()
+test("action bars: rows of one bar without effect are dimmed, its texts stay; one choice for the flash", function()
     local St, MP, o = ns.Settings, ns.ModulesPage, ns.Config:Get("actionbars")
     St:Open("actionbars", "bars")
     local f = St.Page("actionbars")
-    local on, flash = MP.FeatureOn("ActionBars"), o.cdFlash
+    local on, flash, least = MP.FeatureOn("ActionBars"), o.cdFlash, o.cdFlashMin
     MP.SetFeature("ActionBars", false)
     o.cdFlash = false
     f:Refresh()
     assert(rowOf(f, "bars", "Zeigen").disabled and not checkOf(f, "bars", "Makroname").disabled, "texts work without the arrangement")
-    local from = rowOf(f, "buttons", "Blitz ab einer Abklingzeit von")
-    assert(from.disabled, "no flash, no length")
-    o.cdFlash = true
+    -- The flash: switch and shortest cooldown in one choice.
+    local P, row = ns.ActionBarsPage, rowOf(f, "buttons", "Blitz am Ende")
+    local function pick(v) for _, seg in ipairs(row.items) do if seg.value == v then seg.scripts.OnClick(seg) end end end
+    assert(P.Flash() == "off")
+    pick("always")
+    assert(o.cdFlash == true and o.cdFlashMin == 0 and P.Flash() == "always", "always: no shortest length")
+    pick("long")
+    assert(o.cdFlash == true and o.cdFlashMin == 8 and P.Flash() == "long", "from 8 s")
+    o.cdFlashMin = 30
     f:Refresh()
-    assert(not from.disabled, "with the flash it counts")
+    assert(P.Flash() == "long" and o.cdFlashMin == 30, "a stored length stays and shows the nearest step")
+    pick("off")
+    assert(o.cdFlash == false and o.cdFlashMin == 30, "off keeps the length")
+    -- Places: four on offer, the macro name has none; a stored place outside the list stays.
+    assert(#ns.ActionTextSkin.PLACES == 4 and rowOf(f, "texts", "Platz"), "four places")
+    local places = 0
+    for _, it in ipairs(f.items) do
+        if it.sec and it.sec.area == "texts" and it.obj.text == ns.L("Platz") then places = places + 1 end
+    end
+    assert(places == 3, "key, count and cooldown: " .. places)
     MP.SetFeature("ActionBars", on)
-    o.cdFlash = flash
+    o.cdFlash, o.cdFlashMin = flash, least
     f:Refresh()
     BorometerSettings:Hide()
 end)
@@ -14374,6 +14387,119 @@ test("character page: the look \"Bühne\" dims the switches it replaces", functi
     f:Refresh()
     assert(ring.disabled and names.disabled and not level.disabled, "Bühne: ring and names dimmed, the level stays")
     o.stage = was
+end)
+
+test("character page: durability in one choice; a stored threshold stays until a click", function()
+    local o = ns.Config:Get("character")
+    local state, low = o.durability, o.durabilityLow
+    o.durability, o.durabilityLow = "low", 0.8
+    local f = ns.CharacterOptions.Page()
+    f:Refresh()
+    local row = rowOf(f, "character", "Haltbarkeit")
+    local function pick(v) for _, seg in ipairs(row.items) do if seg.value == v then seg.scripts.OnClick(seg) end end end
+    assert(#row.items == 3 and o.durabilityLow == 0.8 and ns.CharacterSlots.DurabilityState(0.7) == "show", "80 % still works")
+    pick("low")
+    assert(o.durability == "low" and o.durabilityLow == 0.5 and ns.CharacterSlots.DurabilityState(0.7) == nil, "below 50 %")
+    pick("always")
+    assert(o.durability == "always" and ns.CharacterSlots.DurabilityState(0.7) == "show", "always")
+    pick("off")
+    assert(o.durability == "off" and ns.CharacterSlots.DurabilityState(0.1) == nil, "off")
+    o.durability, o.durabilityLow = state, low
+end)
+
+test("Buffs und Debuffs: one card sets all three windows; opening the page changes nothing", function()
+    local St, P, PA = ns.Settings, ns.AurasPage, ns.PlayerAurasModule
+    local kinds, keep = { "buffs", "debuffs", "highlight" }, {}
+    local fields = { "timerFormat", "countSize", "bg", "bgAlpha", "dispel", "swipe", "expiry" }
+    for _, k in ipairs(kinds) do
+        keep[k] = {}
+        for _, field in ipairs(fields) do keep[k][field] = PA.KindConfig(k)[field] end
+    end
+    PA.KindConfig("buffs").swipe, PA.KindConfig("debuffs").swipe = false, true
+    St:Open("auras", "general")
+    local f = St.Page("auras")
+    f:Refresh()
+    assert(PA.KindConfig("debuffs").swipe == true and PA.KindConfig("buffs").swipe == false, "single values stay without a click")
+    local function all(field, v, why)
+        for _, k in ipairs(kinds) do assert(PA.KindConfig(k)[field] == v, why .. ": " .. k .. " " .. tostring(PA.KindConfig(k)[field])) end
+    end
+    local function pick(label, v)
+        for _, seg in ipairs(rowOf(f, "general", label).items) do if seg.value == v then seg.scripts.OnClick(seg) end end
+    end
+    pick("Format der Restzeit", "long")
+    all("timerFormat", "long", "format")
+    rowOf(f, "general", "Größe der Stapelzahl").Commit(15)
+    all("countSize", 15, "stack size")
+    for label, field in pairs({ ["Rand in Typfarbe"] = "dispel", ["Ablauf-Spirale"] = "swipe", ["Pulsieren vor Ablauf"] = "expiry" }) do
+        local c = checkOf(f, "general", label)
+        local want = not PA.KindConfig("buffs")[field]
+        c.scripts.OnClick(c)
+        all(field, want, label)
+    end
+    pick("Hintergrund der Fenster", "strong")
+    all("bg", true, "ground on")
+    all("bgAlpha", 0.8, "strong")
+    pick("Hintergrund der Fenster", "light")
+    all("bgAlpha", 0.4, "light")
+    PA.KindConfig("buffs").bgAlpha = 0.95
+    assert(P.Ground() == "strong", "nearest step of a stored opacity")
+    pick("Hintergrund der Fenster", "off")
+    all("bg", false, "ground off")
+    assert(P.Ground() == "off" and PA.KindConfig("buffs").bgAlpha == 0.95, "off keeps the opacity")
+    for _, k in ipairs(kinds) do for field, v in pairs(keep[k]) do PA.KindConfig(k)[field] = v end end
+    PA:Apply()
+    f:Refresh()
+    BorometerSettings:Hide()
+end)
+
+test("group auras: \"Für alle Auren\" sets group, raid tiers and bosses; raid and boss cards lead there", function()
+    local St, OF = ns.Settings, ns.OwnFramesModule
+    local blocks, keep = {}, {}
+    local function add(key, kind)
+        local e = OF.AuraEntry(key, kind, true)
+        blocks[#blocks + 1] = e
+        keep[#keep + 1] = { e.time, e.sort, e.mouse }
+    end
+    add("party", "debuffs")
+    add("party", "buffs")
+    for _, t in ipairs(OF.Raid.Tiers()) do
+        add(t.id, "debuffs")
+        add(t.id, "buffs")
+    end
+    add("boss", "debuffs")
+    local bossBuffs = OF.AuraEntry("boss", "buffs")
+    blocks[1].time, blocks[#blocks].time = false, true
+    St:Open("groupframes", "auras")
+    local f = St.Page("groupframes")
+    f:Refresh()
+    assert(#blocks >= 5 and blocks[#blocks].time == true, "single values stay without a click")
+    local function all(field, v) for i, e in ipairs(blocks) do assert(e[field] == v, field .. " of block " .. i) end end
+    local function pick(label, v)
+        local row = rowOf(f, "auras", label)
+        for _, seg in ipairs(row.items) do if seg.value == v then seg.scripts.OnClick(seg) end end
+    end
+    local time = checkOf(f, "auras", "Restzeit auf den Symbolen")
+    assert(time and not time.checked and not time.disabled, "shows the first block")
+    time.scripts.OnClick(time)
+    all("time", true)
+    pick("Reihenfolge der Auren", "name")
+    all("sort", "name")
+    pick("Maus auf den Symbolen", "tip")
+    all("mouse", "tip")
+    assert(OF.AuraEntry("boss", "buffs") == bossBuffs, "no block is made by it")
+    -- Each block keeps no row of its own for them; the links open the card.
+    for _, page in ipairs({ { "groupframes", "raidauras" }, { "ownframes", "boss" } }) do
+        St:Open(page[1], page[2])
+        local p = St.Page(page[1])
+        assert(not rowOf(p, page[2], "Maus auf den Symbolen") and not rowOf(p, page[2], "Höchstens"), "gone from " .. page[2])
+        local link = checkOf(p, page[2], "Für alle Auren …")
+        link.scripts.OnClick(link)
+        assert(St.Page("groupframes"):IsShown() and f.area == "auras" and time:IsShown(), "the card is open")
+    end
+    for i, e in ipairs(blocks) do e.time, e.sort, e.mouse = keep[i][1], keep[i][2], keep[i][3] end
+    OF:ApplyChanged()
+    f:Refresh()
+    BorometerSettings:Hide()
 end)
 
 test("controls: disabled look, hover without gold, pressed label, one ink for a check", function()
@@ -14469,7 +14595,7 @@ test("sheet: a master switch dims its rows at once; choices refresh their depend
     k.timer = true
     f:Refresh()
     local master = checkOf(f, "buffs", "Restzeit zeigen")
-    local place, label = rowOf(f, "buffs", "Format")
+    local place, label = rowOf(f, "buffs", "Platz")
     assert(master and place and not place.disabled, "timer on: rows enabled")
     master.scripts.OnClick(master)
     assert(k.timer == false and place.disabled and same(label.tc, ns.Theme.color.dimmer), "off: rows and labels dimmed")
@@ -17568,19 +17694,13 @@ test("Charakterfenster: the page names every switch, the search finds them", fun
     local f = St.Page("character")
     assert(f.tiles.open and St.navs.character, "a page of its own with the tile that opens the window")
     local rows = cardRows(f, "Character window")
-    assert(rows["Durability per slot"] and rows["Durability threshold"] and rows["Outline of the numbers"],
-        "rows of the card")
+    assert(rows["Durability"] and rows["Tabs of the window"], "rows of the card")
     for _, text in ipairs({ "Equipment border in quality colour", "Item level on equipment",
-        "Durability per slot", "Item level, durability and repair cost in the head of the character tab",
-        "Name and level beside the equipment slot", "Tabs of the window", "Show the scroll bar of the stats list",
+        "Durability", "Item level, durability and repair cost in the head of the character tab",
+        "Name and level beside the equipment slot", "Tabs of the window",
         "Bar of the equipment sets below the weapons", "Inspect window: quality border, level on each slot and the average" }) do
         assert(hitOn("character", text), "search finds: " .. text)
     end
-    local o = ns.Config:Get("character")
-    local was = o.durabilityLow
-    press(rows["Durability threshold"], "–")
-    assert(near(o.durabilityLow, was - 0.1), "the threshold in steps of 10 %")
-    o.durabilityLow = was
     BorometerSettings:Hide()
 end)
 

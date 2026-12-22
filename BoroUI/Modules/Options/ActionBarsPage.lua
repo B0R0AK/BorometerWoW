@@ -1,5 +1,4 @@
 local _, ns = ...
-local L = ns.L
 
 -- Settings page "Aktionsleisten": areas Knöpfe, Texte, Leisten, Mikromenü.
 local P = {}
@@ -76,7 +75,6 @@ local function barRows(s, f, i)
     row("count", n, relayout)
     row("columns", n, relayout)
     row("size", px, relayout)
-    row("spacing", px, relayout)
     s.row("Wachsen nach", UI.Choice(f, AB.GROWS, function() return AB.BarConfig(i()).grow or "right_down" end,
         st("grow"), relayout))
     s.sub("Sichtbarkeit")
@@ -89,8 +87,6 @@ local function barRows(s, f, i)
         local o = AB.BarConfig(i())
         return o.alphaOOC or o.alpha
     end, st("alphaOOC"), 0, 1, 0.05, pct, visible))
-    s.row("Dauer des Einblendens", UI.Stepper(f, function() return tonumber(AB.BarConfig(i()).fadeTime) or 0.2 end, st("fadeTime"),
-        0, 1, 0.05, function(v) return v <= 0 and L("Sofort") or ("%.2f\194\160s"):format(v) end, visible))
     -- Coupled bars show together under the pointer.
     local partners = { { 0, "Keiner" } }
     for _, b in ipairs(BARS) do partners[#partners + 1] = b end
@@ -98,8 +94,6 @@ local function barRows(s, f, i)
         AB.BarConfig(i()).with = (v ~= 0 and v ~= i()) and v or nil
     end, visible))
     s.check("Hintergrund hinter der Leiste", g("plate"), st("plate"), visible)
-    s.check("Zeigen, solange ein Zauber am Zeiger hängt", function() return AB.BarConfig(i()).gridShow ~= false end,
-        st("gridShow"), visible)
     s.note("„Mit dieser Leiste einblenden“ gilt bei „Maus darüber“: Die Maus über einer der beiden Leisten zeigt beide. Ausgeblendete Knöpfe bleiben klickbar.")
 end
 
@@ -116,7 +110,7 @@ function P.SetSharp()
     if ns.ActionStateSkin then ns.ActionStateSkin.Sync() end
 end
 
--- Texts and empty slots of one bar: free under the gate, they belong to the look.
+-- Texts of one bar: free under the gate, they belong to the look.
 local function barLook(s, f, i)
     local UI = ns.UI
     local AB = ns.ActionBarsModule
@@ -131,31 +125,34 @@ local function barLook(s, f, i)
     s.check("Tastenbelegung", isOn("hotkey"), st("hotkey"), text)
     s.check("Makroname", isOn("macro"), st("macro"), text)
     s.check("Anzahl", isOn("counts"), st("counts"), text)
-    s.row("Leere Plätze", UI.Choice(f, { { "all", "Wie alle" }, { "well", "Dunkles Feld" }, { "hidden", "Ausblenden" }, { "ooc", "Nur im Kampf" } },
-        function() return AB.BarConfig(i()).empty or "all" end,
-        function(v) AB.BarConfig(i()).empty = v ~= "all" and v or nil end,
-        function()
-            if ns.ActionBarSkin then ns.ActionBarSkin.Apply() end
-            s.refresh()
-        end))
-    s.note("Größe, Schrift und Platz der Texte gelten für alle Leisten (Bereich „Texte“). Ein Text, der dort aus ist, bleibt aus.")
+    s.note("Größe und Platz der Texte gelten für alle Leisten (Bereich „Texte“). Ein Text, der dort aus ist, bleibt aus.")
+end
+
+-- The golden flash at the end of a cooldown: one choice for its switch (cdFlash) and the
+-- shortest cooldown that flashes (cdFlashMin, seconds).
+P.FLASHES = { { "off", "Aus" }, { "long", "Ab 8 s" }, { "always", "Immer" } }
+function P.Flash()
+    local o = ns.Config:Get("actionbars")
+    if not o.cdFlash then return "off" end
+    return (tonumber(o.cdFlashMin) or 0) < 4 and "always" or "long"  -- the nearest step of a stored value
+end
+function P.SetFlash(v)
+    local o = ns.Config:Get("actionbars")
+    o.cdFlash = v ~= "off"
+    if v ~= "off" then o.cdFlashMin = v == "long" and 8 or 0 end
 end
 
 -- Rows of one text (key: hotkey | count | name | cd).
 local function textRows(s, f, key, apply)
-    local UI, K = ns.UI, ns.DesignKit
-    -- Size, place and font follow the text's switch.
+    local UI = ns.UI
+    -- Size and place follow the text's switch.
     local show = { hotkey = "showHotkey", count = "showCount", name = "showMacroName", cd = "showCooldown" }
     s.needs(function() return ns.Config:Get("actionbars")[show[key]] ~= false end)
-    local function get(field)
-        local v = ns.Config:Get("actionbars")[key .. (field == "font" and "Font" or "Edge")]
-        return v ~= "all" and v or nil
-    end
-    local function set(field, v) ns.Config:Get("actionbars")[key .. (field == "font" and "Font" or "Edge")] = v or "all" end
     s.row("Größe", UI.Stepper(f, cfgGet("actionbars", key .. "Size"), cfgSet("actionbars", key .. "Size"), 7, 26, 0.5, pt, apply))
-    s.row("Platz", UI.Choice(f, ns.ActionTextSkin.PLACES, cfgGet("actionbars", key .. "Pos"), cfgSet("actionbars", key .. "Pos"), apply))
-    s.row("Schrift", K.FontPicker(f, 220, get, set, apply))
-    s.row("Kontur", K.OutlinePicker(f, 220, get, set, apply))
+    -- The macro name stays at the foot of its button.
+    if key ~= "name" then
+        s.row("Platz", UI.Choice(f, ns.ActionTextSkin.PLACES, cfgGet("actionbars", key .. "Pos"), cfgSet("actionbars", key .. "Pos"), apply))
+    end
 end
 
 function P.Build()
@@ -205,8 +202,6 @@ function P.Build()
     preview()
     s.row("Rand", UI.Choice(f, AS.FRAMES, cfgGet("actionbars", "frame"), cfgSet("actionbars", "frame"), look))
     s.row("Leere Plätze", UI.Choice(f, AS.EMPTY, cfgGet("actionbars", "empty"), cfgSet("actionbars", "empty"), look))
-    s.check("Symbole eckig zuschneiden", cfgGet("actionbars", "crop"), cfgSet("actionbars", "crop"), look)
-    s.check("Schimmer unter dem Zeiger", cfgGet("actionbars", "hover"), cfgSet("actionbars", "hover"), look)
     s.action("Aussehen „Scharf“ einstellen", 220, "Eckige Knöpfe mit schwarzem Rand, 3 px Abstand, keine Fläche, Glutrand bei Procs", function()
         P.SetSharp()
         s.refresh()
@@ -223,11 +218,7 @@ function P.Build()
     s.section("Abklingzeit", "Was der Knopf zeigt, solange seine Fähigkeit nicht bereit ist")
     local function cooldowns() ns.ActionCooldownSkin.Sync() end
     s.check("Symbol grau, solange die Fähigkeit abklingt", cfgGet("actionbars", "cdDesaturate"), cfgSet("actionbars", "cdDesaturate"), cooldowns)
-    s.check("Goldener Blitz, wenn die Abklingzeit endet", cfgGet("actionbars", "cdFlash"), cfgSet("actionbars", "cdFlash"), cooldowns)
-    s.needs(cfgGet("actionbars", "cdFlash"))
-    s.row("Blitz ab einer Abklingzeit von", UI.Stepper(f, cfgGet("actionbars", "cdFlashMin"), cfgSet("actionbars", "cdFlashMin"),
-        0, 60, 2, function(v) return ("%d\194\160s"):format(v) end, cooldowns))
-    s.needs(nil)
+    s.row("Blitz am Ende", UI.Choice(f, P.FLASHES, P.Flash, P.SetFlash, cooldowns))
     s.note("Die globale Abklingzeit zählt nicht. Die Dauer misst BoroUI selbst, vom Beginn bis zum Ende; eine verkürzte Abklingzeit zählt mit ihrer wirklichen Länge.")
     s.note("Gedrückt zeigt einen goldenen Schein, aktiv (Haltung an, automatischer Angriff) einen goldenen Rand. "
         .. "Die Tönung bei fehlendem Mana, Abklingzeit und Ladungen bleiben Blizzards. Ausgeblendete leere Plätze erscheinen, solange ein Zauber am Zeiger hängt. "
@@ -299,7 +290,7 @@ function P.Build()
     s.note("Eine Vorlage setzt für die Leisten 1 bis 5 nur Knöpfe je Reihe und Platz; Größe und Abstand bleiben. "
         .. "„H“ ist die Haltungsleiste, „B“ die Begleiterleiste.")
     s.note("Platz, Größe und Abstand der Besitzleiste stellt Blizzards Edit Mode ein.")
-    s.section("Gewählte Leiste", "Raster, Sichtbarkeit und Texte der Leiste, die oben gewählt ist")
+    s.section("Gewählte Leiste", "Raster, Sichtbarkeit und Texte der oben gewählten Leiste; den Abstand stellst du beim Verschieben ein")
     barRows(s, f, bar)
     barLook(s, f, bar)
     s.sub("Übertragen")

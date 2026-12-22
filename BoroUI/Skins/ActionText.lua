@@ -10,9 +10,9 @@ local isWidget = Skin.IsWidget
 local AT = {}
 ns.ActionTextSkin = AT
 
-AT.PLACES = { { "TOPRIGHT", "Oben rechts" }, { "TOPLEFT", "Oben links" }, { "TOP", "Oben Mitte" },
-    { "CENTER", "Mitte" }, { "BOTTOMRIGHT", "Unten rechts" }, { "BOTTOMLEFT", "Unten links" },
-    { "BOTTOM", "Unten Mitte" } }
+-- The places on offer; a stored one of OFFSET that is not in this list still works.
+AT.PLACES = { { "TOPLEFT", "Oben links" }, { "TOPRIGHT", "Oben rechts" }, { "CENTER", "Mitte" },
+    { "BOTTOMRIGHT", "Unten rechts" } }
 local OFFSET = { TOPRIGHT = { -2, -3 }, TOPLEFT = { 2, -3 }, TOP = { 0, -3 }, CENTER = { 0, 0 },
     BOTTOMRIGHT = { -2, 2 }, BOTTOMLEFT = { 2, 2 }, BOTTOM = { 0, 2 } }
 local JUSTIFY = { TOPRIGHT = "RIGHT", BOTTOMRIGHT = "RIGHT", TOPLEFT = "LEFT", BOTTOMLEFT = "LEFT" }

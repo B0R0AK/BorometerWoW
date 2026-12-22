@@ -141,11 +141,7 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
         local e = entry(true)
         e.max = v * value(e, kind, "perRow")
     end, 1, 10, 1, tostring, apply))
-    -- The count on its own: the last row may stay partly empty.
-    s.row("Höchstens", UI.Stepper(f, get("max"), set("max"), 1, 200, 1, tostring, apply, { edit = true }))
     s.row("Größe", UI.Stepper(f, get("size"), set("size"), 8, 40, 1, px, apply))
-    s.row("Abstand der Symbole", UI.Stepper(f, function() return value(entry(), kind, "spacing") or 2 end, set("spacing"),
-        0, 12, 1, px, apply))
     -- A free designer place shows as no side.
     s.row("An der Seite", UI.Choice(f, opts.sides or OF.AURA_SIDES, function()
         local e = entry()
@@ -167,26 +163,62 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
             return e and tonumber(e.maxDur) or 0
         end, function(v) entry(true).maxDur = v > 0 and v or nil end, 0, 3600, 10, upTo, apply, { edit = true }))
     end
-    s.check(kind == "buffs" and "Restzeit auf den Buffs" or "Restzeit auf den Debuffs",
-        function() return value(entry(), kind, "time") and true or false end, set("time"), apply)
-    s.row("Reihenfolge", UI.Choice(f, OF.AURA_SORTS, function() return value(entry(), kind, "sort") or "auto" end,
-        set("sort"), apply))
-    s.check("Reihenfolge umkehren", function() return value(entry(), kind, "reverse") and true or false end,
-        set("reverse"), apply)
     if kind == "debuffs" then
         -- Own debuffs first and larger (0 = off).
         s.row("Eigene größer", UI.Stepper(f, function() return tonumber(value(entry(), kind, "ownSize")) or 0 end,
             function(v) entry(true).ownSize = v > 0 and v or nil end, 0, 60, 1, OF.AuraOwnText, apply, { edit = true }))
     end
-    local function isOn(field) return function() return value(entry(), kind, field) ~= false end end
-    s.check("Stapelzahl zeigen", isOn("count"), set("count"), apply)
-    s.check("Abklingwischer zeigen", isOn("swipe"), set("swipe"), apply)
-    s.check("Tooltip auch im Kampf", isOn("tipCombat"), set("tipCombat"), apply)
-    s.row("Maus auf den Symbolen", UI.Choice(f, OF.AURA_MOUSE, function() return value(entry(), kind, "mouse") or "full" end,
-        set("mouse"), apply))
     s.needs(nil)
     -- Follow changes made in the designer.
     OF.OnAuraChanged(f, function() if f:IsVisible() then s.refresh() end end)
+end
+
+-- Every aura block of the group, the raid tiers and the bosses: fn(entry, kind).
+local function eachBlock(fn)
+    local keys = { "party" }
+    for _, t in ipairs(OF.Raid and OF.Raid.Tiers() or {}) do keys[#keys + 1] = t.id end
+    keys[#keys + 1] = "boss"
+    for _, key in ipairs(keys) do
+        for _, el in ipairs(OF.AURA_ELEMENTS) do
+            local e = OF.AuraEntry(key, el.key)
+            if e then fn(e, el.key) end
+        end
+    end
+end
+-- Reads the first block, writes into all of them.
+function OF.SharedAura(field, default)
+    return function()
+        local v
+        eachBlock(function(e, kind) if v == nil then v = OF.AuraValue(e, kind, field) or default end end)
+        if v == nil then return default end
+        return v
+    end, function(v) eachBlock(function(e) e[field] = v end) end
+end
+
+-- Card "Für alle Auren": what is the same on every block. It stands once, on the group's area.
+local function sharedCard(s, f)
+    local UI = ns.UI
+    local function apply()
+        OF:ApplyChanged()
+        s.refresh()
+        OF.AuraChanged(f)
+    end
+    s.section("Für alle Auren", "Einmal für die Auren an Gruppe, Raid (alle Stufen) und Bossen")
+    local get, set = OF.SharedAura("time", false)
+    OF.sharedAuraRow = s.check("Restzeit auf den Symbolen", get, set, apply)
+    get, set = OF.SharedAura("sort", "auto")
+    s.row("Reihenfolge der Auren", UI.Choice(f, OF.AURA_SORTS, get, set, apply))
+    get, set = OF.SharedAura("mouse", "full")
+    s.row("Maus auf den Symbolen", UI.Choice(f, OF.AURA_MOUSE, get, set, apply))
+    s.note("Maus auf den Symbolen: „Nur Tooltip“ lässt Klicks auf das Fenster darunter durch. „Keine Maus“ lässt auch Mouseover-Makros durch, zeigt aber keinen Tooltip.")
+    s.note("Ein Klick hier setzt den Wert in allen Blöcken. Einen einzelnen Block stellst du im Designer anders ein.")
+end
+-- The way to that card, for the raid and boss cards.
+local function sharedLink(s)
+    s.action("Für alle Auren …", 190, "Restzeit, Reihenfolge und Maus: einmal für Gruppe, Raid und Bosse", function()
+        ns.Settings:Open("groupframes", "auras")
+        ns.Settings:GoTo({ key = "groupframes", area = "auras", obj = OF.sharedAuraRow })
+    end)
 end
 
 -- Card of the party rows.
@@ -196,9 +228,10 @@ function OF.BuildGroupAuraOptions(s, f)
     OF.BuildAuraRows(s, f, "party", "debuffs", { check = "Debuffs an der Gruppe zeigen" })
     s.sub("Buffs")
     OF.BuildAuraRows(s, f, "party", "buffs", { check = "Buffs an der Gruppe zeigen" })
-    s.note("Mehrere Filter zugleich stehen im selben Block hintereinander. „Höchstens“ gilt dann je Filter; überschneiden sich zwei Filter, kann ein Symbol doppelt stehen. Mit mehreren Filtern gibt es keine größeren eigenen Debuffs.")
+    s.note("Mehrere Filter zugleich stehen im selben Block hintereinander. Die Zahl der Symbole gilt dann je Filter; überschneiden sich zwei Filter, kann ein Symbol doppelt stehen. Mit mehreren Filtern gibt es keine größeren eigenen Debuffs.")
     s.note("„Buffs bis“ blendet längere Buffs aus, z. B. 60 s: HoTs und Schaden-Cooldowns bleiben, Mal der Wildnis oder Seelenstärke verschwinden. Aus = keine Grenze.")
     s.note("„Oben“ setzt den Block über das Gruppenfenster oder die Kachel; die Gruppe rückt dafür auseinander. „Innen“ füllt aus der Ecke, die „Wachsen nach“ vorgibt. Im Designer (Fenster „Gruppe“) lässt sich jeder Block frei ziehen und nach Zaubern filtern; „Seite“ setzt ihn wieder ans Fenster.")
+    sharedCard(s, f)
 end
 
 -- Card of a raid tier (tier: getter of the tier chosen on the page).
@@ -210,8 +243,8 @@ function OF.BuildRaidAuraOptions(s, f, tier, pick)
     OF.BuildAuraRows(s, f, tier, "debuffs", { check = "Debuffs an den Raidkacheln zeigen" })
     s.sub("Buffs")
     OF.BuildAuraRows(s, f, tier, "buffs", { check = "Buffs an den Raidkacheln zeigen" })
-    s.note("Mehrere Filter zugleich stehen im selben Block hintereinander. „Höchstens“ gilt dann je Filter; überschneiden sich zwei Filter, kann ein Symbol doppelt stehen.")
-    s.note("Maus auf den Symbolen: „Nur Tooltip“ lässt Klicks auf die Kachel darunter durch. „Keine Maus“ lässt auch Mouseover-Makros durch, zeigt aber keinen Tooltip.")
+    s.note("Mehrere Filter zugleich stehen im selben Block hintereinander. Die Zahl der Symbole gilt dann je Filter; überschneiden sich zwei Filter, kann ein Symbol doppelt stehen.")
+    sharedLink(s)
     s.note("Jede Stufe hat ihre eigenen Auren. Ausgeschaltete Auren kosten nichts: BoroUI baut ihre Anzeige erst, wenn sie an sind und die Kachel einen Spieler zeigt.")
 end
 
@@ -221,5 +254,6 @@ function OF.BuildBossAuraOptions(s, f)
     OF.BuildAuraRows(s, f, "boss", "debuffs", { check = "Debuffs an den Bossen zeigen",
         sides = { { "left", "Links" }, { "right", "Rechts" } },
         presets = { { "Nur meine", { "own" } }, { "Alles", { "all" } } } })
+    sharedLink(s)
     s.note("Blizzard zeigt die Auren der Bosse auch im Kampf, BoroUI gibt nur Form und Platz vor. Im Designer (Fenster „Boss“) lässt sich der Block frei ziehen und filtern; „Seite“ setzt ihn wieder neben das Fenster.")
 end

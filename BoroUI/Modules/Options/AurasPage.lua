@@ -25,16 +25,47 @@ local function cfgSet(section, key) return function(v) ns.Config:Get(section)[ke
 local px = ns.Theme.Px
 local function pt(v) return ("%s pt"):format(v) end
 local function n(v) return ("%d"):format(v) end
-local pct = ns.Theme.Pct
 
 -- Growth directions.
 local GROW = { { "right", "Nach rechts, unten" }, { "left", "Nach links, unten" },
     { "right_up", "Nach rechts, oben" }, { "left_up", "Nach links, oben" } }
 
+-- What is the same in all three windows: reads the first one, writes into all of them.
+local KINDS = { "buffs", "debuffs", "highlight" }
+local function sharedGet(k) return function() return ns.PlayerAurasModule.KindConfig(KINDS[1])[k] end end
+local function sharedSet(k)
+    return function(v) for _, kind in ipairs(KINDS) do ns.PlayerAurasModule.KindConfig(kind)[k] = v end end
+end
+-- The ground behind the windows: one choice for its switch (bg) and its opacity (bgAlpha).
+P.GROUNDS = { { "off", "Aus" }, { "light", "Leicht" }, { "strong", "Kräftig" } }
+local GROUND_ALPHA = { light = 0.4, strong = 0.8 }
+function P.Ground()
+    if not sharedGet("bg")() then return "off" end
+    return sharedGet("bgAlpha")() > 0.6 and "strong" or "light"  -- the nearest step of a stored value
+end
+function P.SetGround(v)
+    sharedSet("bg")(v ~= "off")
+    if GROUND_ALPHA[v] then sharedSet("bgAlpha")(GROUND_ALPHA[v]) end
+end
+
+local function sharedCard(s, f, apply)
+    local UI = ns.UI
+    s.section("Für alle Fenster", "Einmal für Buffs, Debuffs und hervorgehobene Buffs")
+    s.needs(function() return ns.ModulesPage.FeatureOn("PlayerAuras") end)
+    s.row("Format der Restzeit", UI.Choice(f, { { "short", "Kurz (45s, 2m)" }, { "long", "Lang (1 Min 30 Sek)" } },
+        sharedGet("timerFormat"), sharedSet("timerFormat"), apply))
+    s.row("Größe der Stapelzahl", UI.Stepper(f, sharedGet("countSize"), sharedSet("countSize"), 9, 24, 0.5, pt, apply))
+    s.row("Hintergrund der Fenster", UI.Choice(f, P.GROUNDS, P.Ground, P.SetGround, apply))
+    s.check("Rand in Typfarbe", sharedGet("dispel"), sharedSet("dispel"), apply)
+    s.check("Ablauf-Spirale", sharedGet("swipe"), sharedSet("swipe"), apply)
+    s.check("Pulsieren vor Ablauf", sharedGet("expiry"), sharedSet("expiry"), apply)
+    s.note("Gezeigt wird der Wert der Buffs; ein Klick setzt ihn in allen drei Fenstern. Typfarbe: Magie, Fluch, Gift und Krankheit haben je eine Farbe.")
+end
+
 -- All settings of one window (kind: buffs | debuffs | highlight). master: the window's own
 -- switch (highlight), the rows follow it.
 local function windowArea(s, f, kind, apply, master)
-    local UI, K = ns.UI, ns.DesignKit
+    local UI = ns.UI
     local PA = ns.PlayerAurasModule
     local function kc() return PA.KindConfig(kind) end
     local function g(k) return function() return kc()[k] end end
@@ -51,7 +82,7 @@ local function windowArea(s, f, kind, apply, master)
         s.needs(master)
     end
 
-    sec("Raster", "Wie viele Symbole, wie groß und in welche Richtung")
+    sec("Raster", "Wie viele Symbole, wie groß und in welche Richtung; den Abstand stellst du beim Verschieben ein")
     -- Icons per row and rows.
     s.row(P.PER_ROW[1], UI.Stepper(f, g("perRow"), function(v)
         local o = kc()
@@ -63,8 +94,6 @@ local function windowArea(s, f, kind, apply, master)
         o.max = v * o.perRow
     end, 1, 10, 1, n, apply))
     s.row(P.SIZE[1], UI.Stepper(f, g("size"), st("size"), P.SIZE[2], P.SIZE[3], P.SIZE[4], px, apply))
-    s.row(P.SPACING[1], UI.Stepper(f, g("spacing"), st("spacing"), P.SPACING[2], P.SPACING[3], P.SPACING[4], px, apply))
-    s.row("Abstand der Reihen", UI.Stepper(f, g("rowSpacing"), st("rowSpacing"), 0, 30, 1, px, apply))
     s.row("Wachsen nach", UI.Choice(f, GROW, function()
         local o = kc()
         return (o.growX or "left") .. (o.growY == "up" and "_up" or "")
@@ -73,45 +102,17 @@ local function windowArea(s, f, kind, apply, master)
         o.growX, o.growY = (v:gsub("_up$", "")), v:find("_up$") and "up" or "down"
     end, apply))
 
-    -- Font and outline of a text; "Wie alle" is stored as "all".
-    local function textGet(fontKey, edgeKey)
-        return function(field)
-            local v = kc()[field == "font" and fontKey or edgeKey]
-            return v ~= "all" and v or nil
-        end
-    end
-    local function textSet(fontKey, edgeKey)
-        return function(field, v) kc()[field == "font" and fontKey or edgeKey] = v or "all" end
-    end
-
-    sec("Restzeit", "Zahl unter oder auf dem Symbol, Schrift und ein Balken am Rand")
+    sec("Restzeit", "Zahl unter oder auf dem Symbol")
     s.check("Restzeit zeigen", g("timer"), st("timer"), apply)
     s.needs(on("timer"))
     s.row("Platz", UI.Choice(f, { { "below", "Unter dem Symbol" }, { "on", "Auf dem Symbol" } }, g("timerPos"),
         st("timerPos"), apply))
-    s.row("Format", UI.Choice(f, { { "short", "Kurz (45s, 2m)" }, { "long", "Lang (1 Min 30 Sek)" } },
-        g("timerFormat"), st("timerFormat"), apply))
     s.row("Größe", UI.Stepper(f, g("timerSize"), st("timerSize"), 8, 20, 0.5, pt, apply))
-    s.row("Schrift", K.FontPicker(f, 220, textGet("timerFont", "timerEdge"), textSet("timerFont", "timerEdge"), apply))
-    s.row("Kontur", K.OutlinePicker(f, 220, textGet("timerFont", "timerEdge"), textSet("timerFont", "timerEdge"), apply))
-    s.sub("Balken")
-    s.needs(master)
-    s.check("Restzeit-Balken am unteren Rand", g("bar"), st("bar"), apply)
-    s.needs(on("bar"))
-    s.row("Höhe", UI.Stepper(f, g("barHeight"), st("barHeight"), 1, 8, 1, px, apply))
-
-    sec("Stapelzahl", "Wie oft ein Buff oder Debuff gestapelt ist")
-    s.row("Platz", UI.Choice(f, { { "BOTTOMRIGHT", "Unten rechts" }, { "TOPRIGHT", "Oben rechts" },
-        { "CENTER", "Mitte" } }, g("countPos"), st("countPos"), apply))
-    s.row("Größe", UI.Stepper(f, g("countSize"), st("countSize"), 9, 24, 0.5, pt, apply))
-    s.row("Schrift", K.FontPicker(f, 220, textGet("countFont", "countEdge"), textSet("countFont", "countEdge"), apply))
-    s.row("Kontur", K.OutlinePicker(f, 220, textGet("countFont", "countEdge"), textSet("countFont", "countEdge"), apply))
 
     sec("Sortierung und Filter", kind == "highlight" and "Nur kurze eigene Buffs; welche und in welcher Reihenfolge"
         or "Welche zu sehen sind und in welcher Reihenfolge")
     s.row("Sortieren nach", UI.Choice(f, { { "time", "Restzeit" }, { "name", "Name" }, { "default", "Blizzard" } },
         g("sort"), st("sort"), apply))
-    s.check("Umgekehrt", g("reverse"), st("reverse"), apply)
     if kind == "highlight" then
         -- Blizzard's container has no "longer than" filter.
         s.row("Höchstens so lang", UI.Stepper(f, g("maxDur"), st("maxDur"), 5, 300, 5,
@@ -119,17 +120,6 @@ local function windowArea(s, f, kind, apply, master)
     end
     s.check("Nur eigene (von dir oder deinem Begleiter)", g("ownOnly"), st("ownOnly"), apply)
     s.check("Dauerhafte ausblenden (ohne Ablaufzeit)", g("hidePermanent"), st("hidePermanent"), apply)
-
-    sec("Rand und Ablauf")
-    s.check("Rand in der Farbe des Typs (Magie, Fluch, Gift, Krankheit)", g("dispel"), st("dispel"), apply)
-    s.check("Ablauf-Spirale", g("swipe"), st("swipe"), apply)
-    s.check("Kurz vor Ablauf golden pulsieren", g("expiry"), st("expiry"), apply)
-
-    sec("Fläche", "Eine dunkle Fläche hinter dem Fenster, Einblenden mit der Maus")
-    s.check("Hintergrund hinter dem Fenster", g("bg"), st("bg"), apply)
-    s.needs(on("bg"))
-    s.row("Deckkraft", UI.Stepper(f, g("bgAlpha"), st("bgAlpha"), 0.1, 1, 0.05, pct, apply))
-    s.needs(master)
     s.check("Erst bei Maus darüber zeigen", g("fade"), st("fade"), apply)
 end
 
@@ -168,13 +158,13 @@ function P.Build()
         cfgGet("auralook", "border"), cfgSet("auralook", "border"), applyAll))
     s.row("Farbe der Zeit", UI.Choice(f, { { "soft", "Hell" }, { "accent", "Akzent" }, { "white", "Weiß" } },
         cfgGet("auralook", "durationColor"), cfgSet("auralook", "durationColor"), applyAll))
-    s.check("Symbole eckig zuschneiden", cfgGet("auralook", "crop"), cfgSet("auralook", "crop"), applyAll)
     -- Look of the debuff type.
     s.row("Debuff-Typ als", UI.Choice(f, ns.DispelLook.STYLES, cfgGet("dispellook", "style"), cfgSet("dispellook", "style"),
         function() ns.DispelLook.RefreshAll() s.refresh() end))
     s.note("Rechtsklick auf einen Buff bricht ihn ab. Waffenverzauberungen stehen bei den Buffs. Änderungen am Aussehen "
-        .. "wirken außerhalb des Kampfes. Ohne eigene Fenster gelten Rand, Zeit und Zuschnitt für Blizzards Symbole, "
+        .. "wirken außerhalb des Kampfes. Ohne eigene Fenster gelten Rand und Farbe der Zeit für Blizzards Symbole, "
         .. "Größe und Reihen dann im Edit Mode.")
+    sharedCard(s, f, applyAll)
     ns.BlizzardPage.Buffs(s, f)
 
     s.area("buffs", "Buffs")
