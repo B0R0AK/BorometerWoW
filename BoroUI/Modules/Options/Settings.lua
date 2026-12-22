@@ -44,6 +44,8 @@ local function sheet(width, opts)
     local api = { inner = inner, labelW = LABEL_W }
     -- Fold-out sections: every placed object is remembered with its line and section.
     local items, sections, cur = {}, {}, nil
+    -- Fine rows: api.fine() puts the next rows behind a cogwheel at the row built last (master).
+    local fines, fine, master, indent = {}, nil, nil, 0
     local curArea, curAreaLabel, areaFirst = nil, nil, {}
     f.area = opts.area
     f.areas = {}
@@ -74,7 +76,7 @@ local function sheet(width, opts)
     function api.enable(obj, pred, label) depend(obj, label, pred) return obj end
     f.searchItems = {}  -- labels for the settings search (text, object, section)
     local function track(obj, x, yy)
-        items[#items + 1] = { obj = obj, x = x, y = yy, sec = cur }
+        items[#items + 1] = { obj = obj, x = x, y = yy, sec = cur, fine = fine }
         obj.undoSec = cur  -- Undo.lua names a step after its card
         return obj
     end
@@ -89,7 +91,7 @@ local function sheet(width, opts)
     -- Every second row of a card lies on a faint band, so the eye stays in its line.
     local stripes = {}
     local function stripe(yy, height)
-        if not cur or cur.bare then return end
+        if not cur or cur.bare or fine then return end
         cur.rows = (cur.rows or 0) + 1
         if cur.rows % 2 == 0 then return end
         local band = f:CreateTexture(nil, "BORDER")
@@ -105,7 +107,7 @@ local function sheet(width, opts)
         return o[sec.key]
     end
     local function search(text, obj, hint)
-        f.searchItems[#f.searchItems + 1] = { text = text, hint = hint, obj = obj, sec = cur,
+        f.searchItems[#f.searchItems + 1] = { text = text, hint = hint, obj = obj, sec = cur, fine = fine,
             areaLabel = cur and cur.areaLabel }
     end
     -- The values of a choice or a fixed dropdown, as words the search also finds ("16:9", "Rund").
@@ -120,7 +122,50 @@ local function sheet(width, opts)
     end
     api.search = function(text, obj, hint) search(L(text), obj, hint and L(hint)) end
     local relayout
+    -- The rows up to api.fineEnd() or the end of the card are details of the last row: closed at
+    -- first, one click on its cogwheel shows them below it. Open or closed is not saved.
+    function api.fine()
+        api.fineEnd()
+        pending = nil
+        local row = master
+        -- A switch in the right half has no free edge for the cogwheel: it gets a line of its own.
+        if row.x > 0 then
+            stripe(y + 2, 26)
+            for i = row.first, #items do
+                local it = items[i]
+                it.x, it.y = it.x - row.x, it.y + y + 1 - row.y
+            end
+            row.x, row.y = 0, y + 1
+            y = y - 26
+        end
+        local g = { sec = cur, y = y, names = {}, open = false }
+        g.button = ns.FineRows.Button(f, g, function()
+            g.open = not g.open
+            g.button:Paint()
+            relayout()
+        end)
+        track(g.button, row.x - ns.FineRows.W, row.y)
+        if row.needs then depend(g.button, nil, row.needs) end
+        fines[#fines + 1] = g
+        fine, indent = g, ns.FineRows.INDENT
+        -- One dark ground behind all of them.
+        g.ground = f:CreateTexture(nil, "BORDER")
+        g.ground:SetTexture(Theme.bar)
+        g.ground:SetVertexColor(C.well[1], C.well[2], C.well[3], C.well[4])
+        stripes[#stripes + 1] = { obj = g.ground, x = -8, y = y, sec = cur, fine = g }
+        y = y - 6
+    end
+    function api.fineEnd()
+        if not fine then return end
+        pending = nil
+        y = y - 2
+        fine.h = fine.y - y
+        fine.ground:SetSize(inner + 16, fine.h - 4)
+        fine, indent = nil, 0
+    end
     local function close()
+        api.fineEnd()
+        master = nil
         pending = nil
         needs = nil
         peers = nil
@@ -194,10 +239,15 @@ local function sheet(width, opts)
         if cur and y < cur.y0 - cur.headH - CARD_TOP then y = y - 6 end
         local fs = Theme:Text(f, nil, C.dim, "labelBold")
         fs:SetText(L(text))
-        track(fs, 0, y - 2)
+        track(fs, indent, y - 2)
         search(L(text), fs)
         y = y - 24
         return fs
+    end
+    -- Notes the row built last; a row behind a cogwheel gives its name to the tooltip there.
+    local function named(text, x, yy, first)
+        if fine then fine.names[#fine.names + 1] = text
+        else master = { x = x, y = yy, needs = needs, first = first } end
     end
     function api.row(label, control, height)
         pending = nil
@@ -213,10 +263,12 @@ local function sheet(width, opts)
         -- The label on the middle of a taller control (a choice's well).
         local ch = tonumber(control:GetHeight()) or 24
         stripe(y + 4, height or 32)
-        track(fs, 0, y - 5 - math.max(0, math.floor((ch - 24) / 2)))
+        local mid = y - math.floor((ch - 24) / 2)  -- a small button on the middle of the control
+        track(fs, indent, y - 5 - math.max(0, math.floor((ch - 24) / 2)))
         track(control, LABEL_W, y)
         control.undoName = L(label)
-        peerButton(control, inner, y - math.floor((ch - 24) / 2))
+        peerButton(control, inner, mid)
+        named(L(label), 0, mid)
         if control.Refresh then controls[#controls + 1] = control end
         depend(control, fs)
         y = y - (height or 32)
@@ -227,18 +279,21 @@ local function sheet(width, opts)
     local function short(label) return #L(label) <= 40 end
     function api.check(label, get, set, onChange)
         local pair = pending ~= nil and short(label)
-        local c = ns.UI.Check(f, short(label) and half - 16 or inner, label, get, set, function()
+        local c = ns.UI.Check(f, (short(label) and half - 16 or inner) - (pair and 0 or indent), label, get, set, function()
             api.refresh()
             if onChange then onChange() end
         end)
         if pair then
+            local first = #items + 1
             track(c, half, pending)
             peerButton(c, inner, pending + 1)
+            named(L(label), half, pending + 1, first)
             pending = nil
         else
             stripe(y + 2, 26)
-            track(c, 0, y)
+            track(c, indent, y)
             peerButton(c, short(label) and half - 16 or inner, y + 1)
+            named(L(label), 0, y + 1)
             pending = short(label) and y or nil
             y = y - 26
         end
@@ -252,7 +307,7 @@ local function sheet(width, opts)
         local b = ns.UI.Button(f, text, w, onClick)
         search(L(text), b)
         depend(b)
-        return track(b, x or 0, y)
+        return track(b, (x or 0) + indent, y)
     end
     -- A button with a short hint beside it.
     function api.action(text, w, hintText, onClick)
@@ -265,7 +320,7 @@ local function sheet(width, opts)
             h:SetWordWrap(true)
             h:SetText(L(hintText))
             b.hintText = h
-            items[#items + 1] = { obj = h, sec = cur, follow = true }
+            items[#items + 1] = { obj = h, sec = cur, fine = fine, follow = true }
         end
         y = y - 34
         return b
@@ -286,11 +341,11 @@ local function sheet(width, opts)
     function api.note(text)
         pending = nil
         local fs = Theme:Text(f, nil, C.dimmer, "hint")
-        fs:SetWidth(cur and cur.bare and width or inner)
+        fs:SetWidth((cur and cur.bare and width or inner) - indent)
         fs:SetJustifyH("LEFT")
         fs:SetWordWrap(true)
         fs:SetText(L(text))
-        track(fs, 0, y)
+        track(fs, indent, y)
         y = y - math.max(18, (fs:GetStringHeight() or 14) + 6)
         return fs
     end
@@ -310,6 +365,13 @@ local function sheet(width, opts)
                 local d = (it.obj:DynHeight() or it.dynH) - it.dynH
                 growOf[it.sec] = (growOf[it.sec] or 0) + d
                 dyns[#dyns + 1] = { it = it, d = d }
+            end
+        end
+        -- Closed fine rows are a list that shrank to nothing.
+        for _, g in ipairs(fines) do
+            if not g.open then
+                growOf[g.sec] = (growOf[g.sec] or 0) - g.h
+                dyns[#dyns + 1] = { it = g, d = -g.h }
             end
         end
         local function pushed(it)
@@ -343,7 +405,7 @@ local function sheet(width, opts)
         local function place(it)
             local sec = it.sec
             local obj = it.obj
-            if sec and not (sec.visible and sec.open) then
+            if sec and not (sec.visible and sec.open) or it.fine and not it.fine.open then
                 if not it.folded then it.wasShown = obj:IsShown() end
                 it.folded = true
                 obj:Hide()
@@ -389,15 +451,20 @@ local function sheet(width, opts)
         relayout()
     end
     function f.HasFree() return next(f.freeAreas) ~= nil end
-    -- Search: shows the area of an item and opens its section.
+    -- Search: shows the area of an item, opens its section and the fine rows it is one of.
     function f.RevealObj(obj)
-        local sec
-        for _, it in ipairs(f.searchItems) do if it.obj == obj then sec = it.sec break end end
+        local sec, g
+        for _, it in ipairs(f.searchItems) do if it.obj == obj then sec, g = it.sec, it.fine break end end
         if not sec then
-            for _, it in ipairs(items) do if it.obj == obj then sec = it.sec break end end
+            for _, it in ipairs(items) do if it.obj == obj then sec, g = it.sec, it.fine break end end
         end
         if not sec then return end
         local change = false
+        if g and not g.open then
+            g.open = true
+            g.button:Paint()
+            change = true
+        end
         if sec.area and sec.area ~= f.area then
             f.area = sec.area
             if f.onArea then f.onArea(sec.area) end
@@ -413,6 +480,7 @@ local function sheet(width, opts)
         close()
         f.Refresh = api.refresh
         f.sections, f.items, f.inner, f.cardPX, f.stripes = sections, items, inner, CARD_PX, stripes  -- tests
+        f.fines = fines  -- tests
         f.Relayout = relayout
         relayout()
         api.refresh()

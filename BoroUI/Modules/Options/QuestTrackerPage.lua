@@ -70,16 +70,20 @@ function P.Build()
     s.note("Fokus: die nächste Quest steht ganz da, alle anderen je in einer Zeile mit ihrem Stand; ein Klick auf eine "
         .. "Zeile macht sie zur nächsten. Faden: ohne Fläche, ein Punkt je Quest in ihrer Schwierigkeitsfarbe.")
     s.row("Dichte", UI.Choice(f, { { "airy", "Luftig" }, { "compact", "Kompakt" } }, g("density"), st("density"), apply))
+    s.fine()
     s.row("Lange Zeilen", UI.Choice(f, { { "wrap", "Umbrechen" }, { "trim", "Kürzen" } },
         function() return ns.Config:Get("questtracker").wrap == false and "trim" or "wrap" end,
         function(v) ns.Config:Get("questtracker").wrap = v ~= "trim" end, apply))
     s.note("Gekürzte Titel und Ziele stehen ganz im Tooltip der Quest.")
+    s.fineEnd()
     s.section("Hintergrund", "Die Karte hinter den Quests, oder nur hinter dem Kopf")
     s.row("Hintergrund", UI.Choice(f, { { "card", "BoroUI-Karte" }, { "glass", "Dunkles Glas" }, { "head", "Nur Kopf" },
         { "none", "Ohne" } }, g("background"), st("background"), apply))
     s.note("„Nur Kopf“: nur das Kopfband mit „Quests“ hat eine Fläche, die Quests stehen frei über der Spielwelt.")
     s.needs(function() return ns.Config:Get("questtracker").background ~= "none" end)
+    s.fine()
     s.row("Deckkraft", UI.Stepper(f, g("bgAlpha"), st("bgAlpha"), 0.1, 1, 0.05, pct, apply))
+    s.fineEnd()
 
     -- Quests.
     s.area("quests", "Quests")
@@ -97,9 +101,11 @@ function P.Build()
     end, apply))
     s.note("Ruhig: Stufe ohne Plakette, keine Punkte, eine fertige Quest als eine Zeile mit Haken. In Schwierigkeitsfarbe: "
         .. "wie Ruhig, der Questname trägt die Farbe der Schwierigkeit.")
+    s.fine()
+    s.check("Symbol bei Dungeon- und Raidquests, „+“ an der Stufe bei Gruppenquests", g("tagIcon"), st("tagIcon"), apply)
+    s.fineEnd()
     s.check("Abgabebereite Quests gesammelt am Ende („Abgeben“)", g("doneLast"), st("doneLast"), apply)
     s.check("Entfernung rechts am Titel zeigen", g("showDistance"), st("showDistance"), apply)
-    s.check("Symbol bei Dungeon- und Raidquests, „+“ an der Stufe bei Gruppenquests", g("tagIcon"), st("tagIcon"), apply)
     s.check("Fortschrittsspur unter Zielen mit Zähler", g("progressBars"), st("progressBars"), apply)
     s.check("Erledigte Ziele ausblenden", g("hideFinished"), st("hideFinished"), apply)
     s.section("Abschnitte", "Was außer den verfolgten Quests im Tracker steht")
@@ -131,8 +137,10 @@ function P.Build()
     s.section("Kampf und Instanzen", "Den Tracker abdunkeln, ausblenden oder einklappen")
     s.row("Im Kampf", UI.Choice(f, { { "show", "Normal" }, { "fade", "Abdunkeln" }, { "hide", "Ausblenden" } },
         g("combat"), st("combat"), apply))
+    s.fine()
     s.needs(function() return ns.Config:Get("questtracker").combat == "fade" end)
     s.row("Deckkraft, wenn abgedunkelt", UI.Stepper(f, g("combatAlpha"), st("combatAlpha"), 0.1, 0.9, 0.05, pct, apply))
+    s.fineEnd()
     s.needs(nil)
     local function auto() if ns.QuestTrackerMode and QT and QT:IsActive() then ns.QuestTrackerMode.UpdateAuto() end apply() end
     s.row("Automatisch einklappen", UI.Choice(f, { { "never", "Nie" }, { "instance", "In Instanzen und PvP" },
@@ -148,11 +156,13 @@ function P.Build()
     s.section("Andere Tracker", "Blizzards Tracker und Questie neben dem eigenen")
     s.check("Blizzards Tracker ausblenden (Einschalten wirkt nach /reload)", g("hideBlizzard"), st("hideBlizzard"))
     s.needs(g("hideBlizzard"))
+    s.fine()
     s.check("Blizzards Tracker in Szenarien behalten (Szenario, Tiefe, Dungeon mit Zielen, Mythisch+)",
         g("keepBlizzardInScenario"), st("keepBlizzardInScenario"), function()
             if ns.QuestTrackerMode and QT and QT:IsActive() then ns.QuestTrackerMode.Sync() end
             apply()
         end)
+    s.fineEnd()
     s.needs(nil)
     s.check("Eigener Block für Szenario, Tiefe und Mythisch+", g("ownScenario"), st("ownScenario"), function()
         if ns.QuestTrackerMode and QT and QT:IsActive() then ns.QuestTrackerMode.Sync() end

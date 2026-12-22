@@ -92,19 +92,16 @@ local function barRows(s, f, i)
     s.peers(peers)
     row("count", n, relayout)
     row("columns", n, relayout)
-    row("size", px, relayout)
+    s.fine()
     s.row("Wachsen nach", UI.Choice(f, AB.GROWS, function() return AB.BarConfig(i()).grow or "right_down" end,
         st("grow"), relayout))
+    s.fineEnd()
+    row("size", px, relayout)
     s.sub("Sichtbarkeit")
     s.needs(on)
     s.row("Zeigen", UI.Choice(f, V.MODES, function() return V.Mode(AB.BarConfig(i())) end,
         function(v) V.SetMode(AB.BarConfig(i()), v) end, visible))
-    row("alpha", pct, visible)
-    -- Out of combat: its own value once set, else the same as in combat.
-    s.row("Deckkraft außerhalb Kampf", UI.Stepper(f, function()
-        local o = AB.BarConfig(i())
-        return o.alphaOOC or o.alpha
-    end, st("alphaOOC"), 0, 1, 0.05, pct, visible))
+    s.fine()
     s.peers(nil)
     -- Coupled bars show together under the pointer.
     local partners = { { 0, "Keiner" } }
@@ -112,9 +109,18 @@ local function barRows(s, f, i)
     s.row("Mit dieser Leiste einblenden", UI.Dropdown(f, 160, partners, function() return AB.BarConfig(i()).with or 0 end, function(v)
         AB.BarConfig(i()).with = (v ~= 0 and v ~= i()) and v or nil
     end, visible))
-    s.peers(peers)
-    s.check("Hintergrund hinter der Leiste", g("plate"), st("plate"), visible)
     s.note("„Mit dieser Leiste einblenden“ gilt bei „Maus darüber“: Die Maus über einer der beiden Leisten zeigt beide. Ausgeblendete Knöpfe bleiben klickbar.")
+    s.peers(peers)
+    s.fineEnd()
+    row("alpha", pct, visible)
+    s.fine()
+    -- Out of combat: its own value once set, else the same as in combat.
+    s.row("Deckkraft außerhalb Kampf", UI.Stepper(f, function()
+        local o = AB.BarConfig(i())
+        return o.alphaOOC or o.alpha
+    end, st("alphaOOC"), 0, 1, 0.05, pct, visible))
+    s.fineEnd()
+    s.check("Hintergrund hinter der Leiste", g("plate"), st("plate"), visible)
 end
 
 -- The look "sharp" in one click: black edge, tight rows, no bar ground, own proc ring.
@@ -172,7 +178,9 @@ local function textRows(s, f, key, apply)
     -- Size and place follow the text's switch.
     local show = { hotkey = "showHotkey", count = "showCount", name = "showMacroName", cd = "showCooldown" }
     s.needs(function() return ns.Config:Get("actionbars")[show[key]] ~= false end)
+    s.fine()
     s.row("Größe", UI.Stepper(f, cfgGet("actionbars", key .. "Size"), cfgSet("actionbars", key .. "Size"), 7, 26, 0.5, pt, apply))
+    s.fineEnd()
     -- The macro name stays at the foot of its button.
     if key ~= "name" then
         s.row("Platz", UI.Choice(f, ns.ActionTextSkin.PLACES, cfgGet("actionbars", key .. "Pos"), cfgSet("actionbars", key .. "Pos"), apply))
@@ -259,8 +267,8 @@ function P.Build()
     preview()
     s.check("Tastenbelegung zeigen", cfgGet("actionbars", "showHotkey"), cfgSet("actionbars", "showHotkey"), text)
     s.needs(function() return ns.Config:Get("actionbars").showHotkey ~= false end)
-    s.check("Kurz schreiben (C1 statt c-1)", cfgGet("actionbars", "shortKeys"), cfgSet("actionbars", "shortKeys"), text)
     textRows(s, f, "hotkey", text)
+    s.check("Kurz schreiben (C1 statt c-1)", cfgGet("actionbars", "shortKeys"), cfgSet("actionbars", "shortKeys"), text)
     s.note("Kurz: C, S, A für Strg, Umschalt, Alt; M4 für Maustaste 4, MU und MD für das Mausrad, N7 für den Ziffernblock.")
     s.section("Anzahl und Ladungen", "Gegenstände im Stapel, Ladungen eines Zaubers")
     s.check("Anzahl zeigen", cfgGet("actionbars", "showCount"), cfgSet("actionbars", "showCount"), text)

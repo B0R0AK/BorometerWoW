@@ -69,13 +69,15 @@ local function build()
         getter("text"), setter("text"), apply))
     local function textOn() return cfg().text ~= "off" end
     s.needs(textOn)
-    s.row("Platz", UI.Choice(f, { { "inside", "Im Balken" }, { "above", "Oben" }, { "below", "Unten" } },
-        getter("textPos"), setter("textPos"), apply))
-    s.note("Im Balken ab 14\194\160px Höhe, sonst daneben.")
+    s.fine()
     s.row("Textgröße", UI.Stepper(f, getter("textSize"), setter("textSize"), 0, 20, 0.5,
         function(v) return v == 0 and L("Automatisch") or ("%s pt"):format(v) end, apply))
     s.row("Zahlen", UI.Choice(f, { { "full", "12.345" }, { "short", "12.3k" } }, getter("numberFormat"),
         setter("numberFormat"), apply))
+    s.fineEnd()
+    s.row("Platz", UI.Choice(f, { { "inside", "Im Balken" }, { "above", "Oben" }, { "below", "Unten" } },
+        getter("textPos"), setter("textPos"), apply))
+    s.note("Im Balken ab 14\194\160px Höhe, sonst daneben.")
     -- Text kit: a ready template or an own one.
     s.section("Vorlage", "Was im Text steht: fertige oder eigene Vorlage")
     s.needs(textOn)
@@ -103,9 +105,11 @@ local function build()
     s.section("Inhalt", "Was der Balken zeigt")
     s.row("Balken zeigt", UI.Choice(f, { { "auto", "Automatisch" }, { "xp", "Erfahrung" }, { "rep", "Ruf" },
         { "honor", "Ehre" } }, getter("mode"), setter("mode"), apply))
+    s.fine()
     s.row("Auf Höchststufe", UI.Choice(f, { { "rep", "Beobachteten Ruf" }, { "hide", "Nichts" } },
         getter("atMax"), setter("atMax"), apply))
     s.note("„Automatisch“ zeigt Erfahrung und auf Höchststufe, was darunter gewählt ist.")
+    s.fineEnd()
     s.row("Zweiter Balken", UI.Choice(f, { { "none", "Keiner" }, { "rep", "Ruf" }, { "honor", "Ehre" } },
         getter("secondBar"), setter("secondBar"), apply))
     s.note("Ein schmaler Balken unter (senkrecht: neben) dem ersten")

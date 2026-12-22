@@ -158,6 +158,15 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
         e.max = v * value(e, kind, "perRow")
     end, 1, 10, 1, tostring, apply))
     s.row("Größe", UI.Stepper(f, get("size"), set("size"), 8, 40, 1, px, apply))
+    if kind == "debuffs" then
+        s.fine()
+        s.peers(nil)
+        -- Own debuffs first and larger (0 = off).
+        s.row("Eigene größer", UI.Stepper(f, function() return tonumber(value(entry(), kind, "ownSize")) or 0 end,
+            function(v) entry(true).ownSize = v > 0 and v or nil end, 0, 60, 1, OF.AuraOwnText, apply, { edit = true }))
+        s.peers(peers)
+        s.fineEnd()
+    end
     -- A free designer place shows as no side.
     s.row("An der Seite", UI.Choice(f, opts.sides or OF.AURA_SIDES, function()
         local e = entry()
@@ -168,6 +177,7 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
         if frameKey() == "boss" and v ~= "left" and v ~= "right" then return false end
         OF.SetAuraSide(entry(true), kind, v)
     end, apply))
+    s.fine()
     s.row("Wachsen nach", UI.Choice(f, OF.AURA_GROW_GRID, function()
         local e = entry()
         local x = value(e, kind, "grow") or "right"
@@ -176,6 +186,7 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
         local e = entry(true)
         e.grow, e.growY = (v:gsub("_up$", "")), v:find("_up$") and "up" or nil
     end, apply))
+    s.fineEnd()
     s.peers(nil)
     if kind == "buffs" then
         -- Longest buff duration.
@@ -183,11 +194,6 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
             local e = entry()
             return e and tonumber(e.maxDur) or 0
         end, function(v) entry(true).maxDur = v > 0 and v or nil end, 0, 3600, 10, upTo, apply, { edit = true }))
-    end
-    if kind == "debuffs" then
-        -- Own debuffs first and larger (0 = off).
-        s.row("Eigene größer", UI.Stepper(f, function() return tonumber(value(entry(), kind, "ownSize")) or 0 end,
-            function(v) entry(true).ownSize = v > 0 and v or nil end, 0, 60, 1, OF.AuraOwnText, apply, { edit = true }))
     end
     s.needs(nil)
     -- Follow changes made in the designer.

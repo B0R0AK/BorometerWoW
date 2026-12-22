@@ -87,7 +87,9 @@ local function icons(s, f)
         function() return cd().shape end, function(v) cd().shape = v end, apply))
     P.numSize = s.row("Größe der Abklingzahlen", UI.Choice(f, { { "small", "Klein" }, { "medium", "Mittel" }, { "large", "Groß" } },
         numSizeGet, numSizeSet, apply))
+    s.fine()
     sizeRow(s, f, "Größe der Stapelzahl", cd, "stackSize", 8, 24, apply)
+    s.fineEnd()
     s.note("Blizzards Leuchten bei einem Proc, die rote Markierung außer Reichweite und der Debuff-Rand bleiben, "
         .. "wie sie sind: sie zeigen einen Zustand.")
 end

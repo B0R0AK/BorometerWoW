@@ -45,10 +45,12 @@ function CL.BuildBarCard(s, f, key, opts)
     s.check("Zauberleiste zeigen", function() return cast()[k()] end, function(v) cast()[k()] = v end, ap)
     s.peers(nil)
     if k() == "player" and not opts.choose then
+        s.fine()
         s.check("Blizzards Zauberleiste ausblenden", function() return cast().hideBlizzardPlayer end,
             function(v) cast().hideBlizzardPlayer = v end, ap)
         s.check("Weichen, wenn ein anderes Addon die Zauberleiste ersetzt", function() return cast().yield ~= false end,
             function(v) cast().yield = v end, ap)
+        s.fineEnd()
         if ns.CastBarModule.Replaced() then
             s.note("Gerade ersetzt ein anderes Addon Blizzards Zauberleiste. BoroUIs Leiste für den Spieler ist deshalb aus.")
         end
@@ -97,11 +99,13 @@ function CL.BuildSharedOptions(s, f)
     box:HookScript("OnEnterPressed", save)
     box:HookScript("OnEditFocusLost", save)
     function box:Refresh() if not self:HasFocus() then self:SetText(listText()) end end
+    s.fine()
     s.needs(function() return cast().ticks ~= false end)
     s.row("Ticks je Zauber", box)
     s.needs(nil)
-    f.tickBox = box  -- tests
     s.note("Ein Strich je Tick auf deiner Leiste, während du kanalisierst. Das Spiel verrät die Zahl der Ticks nicht: BoroUI nimmt einen Tick je Sekunde an. Stimmt das bei einem Zauber nicht, trag ihn hier ein: Zauber-ID, Gleichheitszeichen, Zahl der Ticks, mehrere mit Komma. Die ID steht im Tooltip des Zaubers (Seite „Tooltips“, „IDs in Tooltips zeigen“).")
+    s.fineEnd()
+    f.tickBox = box  -- tests
     s.action("Zauberleisten gestalten", 190, "Öffnet den Zauberleisten-Designer mit der Leiste des Spielers",
         function() if ns.CastDesigner then ns.CastDesigner.Open("player") end end)
 

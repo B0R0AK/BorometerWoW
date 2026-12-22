@@ -79,8 +79,11 @@ function P.Build()
     s.section("Ruhemodus", "Außerhalb des Kampfs werden BoroUIs Teile durchscheinend; nichts verschiebt sich")
     s.check("Ruhemodus einschalten", g("enabled"), st("enabled"), apply)
     s.needs(on)
-    s.row("Deckkraft in Ruhe", UI.Stepper(f, g("alpha"), st("alpha"), 0.1, 0.9, 0.05, pct, apply))
+    s.fine()
     s.row("Wartezeit", UI.Stepper(f, g("delay"), st("delay"), 0, 30, 1, sec, apply))
+    s.check("Auch Blizzards Chatfenster", g("chat"), st("chat"), apply)
+    s.fineEnd()
+    s.row("Deckkraft in Ruhe", UI.Stepper(f, g("alpha"), st("alpha"), 0.1, 0.9, 0.05, pct, apply))
     local function rest() return ns.Config:Get("restmode") end
     s.row("Zurückholen bei", UI.Choice(f, { { "combat", "Kampf" }, { "target", "Auch Ziel" },
         { "mouse", "Auch Ziel und Maus" } }, function()
@@ -88,7 +91,6 @@ function P.Build()
         if o.mouse then return o.target and "mouse" or nil end
         return o.target and "target" or "combat"
     end, function(v) rest().target, rest().mouse = v ~= "combat", v == "mouse" end, apply))
-    s.check("Auch Blizzards Chatfenster", g("chat"), st("chat"), apply)
     s.note("Der Kampf holt immer alles zurück. Teile, die schon selbst ausgeblendet oder durchscheinend sind, "
         .. "fasst der Ruhemodus nicht an.")
 

@@ -105,11 +105,13 @@ function P.Build()
     local function fontOf(key) return Look.FaceFile(key, "body") end
     s.row("Überschriften und Zahlen", UI.Dropdown(f, 240, function() return Look:FontChoices() end,
         cfgGet("display"), cfgSet("display"), onChange, function(k) return Look.FaceFile(k, "display") end))
-    s.row("Text", UI.Dropdown(f, 240, function() return Look:FontChoices() end, cfgGet("body"), cfgSet("body"),
-        onChange, fontOf))
+    s.fine()
     s.check("Schadenszahlen über Gegnern in der Schrift für Zahlen", cfgGet("damageFont"), cfgSet("damageFont"), onChange)
     s.note("Wirkt erst nach dem Ausloggen zur Charakterauswahl und neuem Einloggen; Neuladen reicht nicht. "
         .. "Farbe und Bewegung der Zahlen bestimmt das Spiel.")
+    s.fineEnd()
+    s.row("Text", UI.Dropdown(f, 240, function() return Look:FontChoices() end, cfgGet("body"), cfgSet("body"),
+        onChange, fontOf))
     s.row("Schriftgröße", UI.Stepper(f, cfgGet("scale"), cfgSet("scale"), 0.8, 1.4, 0.05, pct, onChange))
 
     -- Outline list.
@@ -121,8 +123,10 @@ function P.Build()
     end, cfgGet("outline"), cfgSet("outline"), onChange))
     s.note("„Wie im Design“: Zahlen mit Kontur, Überschriften und Text mit schmalem Schatten. Über heller Welt hilft "
         .. "eine Kontur oder ein dicker Schatten.")
+    s.fine()
     s.check("Auch Blizzards Schriften (Fenster, Tooltips, Chat)", cfgGet("outlineBlizzard"), cfgSet("outlineBlizzard"),
         onChange)
+    s.fineEnd()
 
     s.section("Akzentfarbe", "Gold auf Zahlen, Auswahl und dem heißen Knopf")
     local choices = {}
@@ -135,7 +139,9 @@ function P.Build()
     for _, e in ipairs(Look.SURFACES) do surfaces[#surfaces + 1] = { e[1], e[2] } end
     s.row("Farbthema", UI.Choice(f, surfaces, cfgGet("surface"), cfgSet("surface"), onChange))
     s.note("Die Grundfarbe aller Flächen. Schrift und Akzentfarbe bleiben.")
+    s.fine()
     s.row("Deckkraft", UI.Stepper(f, cfgGet("alpha"), cfgSet("alpha"), 0.4, 1, 0.05, pct, onChange))
+    s.fineEnd()
     s.row("Ecken", UI.Choice(f, { { "round", "Rund" }, { "soft", "Leicht rund" }, { "square", "Eckig" } },
         cfgGet("corners"), cfgSet("corners"), onChange))
     s.check("Rand um Flächen", cfgGet("rings"), cfgSet("rings"), onChange)

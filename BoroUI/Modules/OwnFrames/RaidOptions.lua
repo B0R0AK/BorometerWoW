@@ -31,10 +31,11 @@ function R.BuildOptions(s, f)
     local on = s.check("Eigene Raidfenster (Blizzards aus)", g("enabled"), st("enabled"))
     on.Refresh0 = on.Refresh
     function on:Refresh() self:Refresh0(cfg().enabled ~= start and L("nach /reload") or nil) end
-    s.skip(0)  -- the master alone on its line
     s.needs(g("enabled"))
-    s.check("Auch in der Gruppe, statt der Gruppenfenster", g("inParty"), st("inParty"), apply)
+    s.fine()
     s.check("Gleicher Platz für alle Stufen", g("samePlace"), st("samePlace"), apply)
+    s.fineEnd()
+    s.check("Auch in der Gruppe, statt der Gruppenfenster", g("inParty"), st("inParty"), apply)
     -- "1 bis n" over the eight stored switches; a stored list with gaps shows as it is.
     local upTo = { { 1, "Nur 1" } }
     for i = 2, R.GROUPS do upTo[i] = { i, L("1 bis %d"):format(i) } end
@@ -78,7 +79,9 @@ function R.BuildOptions(s, f)
         function(v) OF.SetDesign(tier(), v) end, apply))
     s.row("Raidgruppen", UI.Choice(f, { { "columns", "Nebeneinander" }, { "rows", "Untereinander" } },
         tg("orient"), ts("orient"), apply))
+    s.fine()
     s.row("Gruppen je Reihe", UI.Stepper(f, tg("perLine"), ts("perLine"), 1, R.GROUPS, 1, tostring, apply))
+    s.fineEnd()
     s.row("Sortierung", UI.Choice(f, { { "index", "Raidposition" }, { "role", "Rolle" }, { "name", "Name" } },
         tg("sort"), ts("sort"), apply))
     s.action("Abstände …", 150, "Kachel- und Gruppenabstand stehen beim Verschieben neben dem Raidfenster",

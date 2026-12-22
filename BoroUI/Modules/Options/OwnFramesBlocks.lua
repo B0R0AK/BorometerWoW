@@ -184,7 +184,9 @@ function B.BuffTint(s, f)
     s.row("Zauber", spellBox)
     s.needs(anyOn)
     s.row("Farbe", colorChoice(f, OF.BUFFBAR_COLORS or {}, get("color"), set("color"), get("rgb"), set("rgb"), apply))
+    s.fine()
     s.row("Farbe liegt auf", UI.Choice(f, OF.TINT_MODES or {}, get("mode"), set("mode"), apply))
+    s.fineEnd()
 end
 
 -- Debuffs and buffs of the party rows.
@@ -204,16 +206,20 @@ function B.DispelGlow(s, f)
     s.needs(dg("enabled"))
     s.row("Färben bei", UI.Choice(f, { { "mine", "Nur meine Klasse" }, { "dispellable", "Alle entfernbaren" } },
         dg("mode"), ds("mode"), apply))
+    s.fine()
     s.check("Auch Blizzards Raidfenster färben", dg("raid"), ds("raid"), apply)
+    s.fineEnd()
     local function look(want) return function() return dg("enabled")() and (ns.Config:Get("dispelglow").look == "blizzard") == want end end
     s.row("Stil", UI.Choice(f, { { "wash", "Tönung" }, { "blizzard", "Wie Blizzard" } }, dg("look"), ds("look"), apply))
     s.note("Wie Blizzard: Verlauf von oben, leuchtender Rand und feine Streifen über dem ganzen Fenster.")
+    s.fine()
     s.needs(look(true))
     s.check("Pulsieren", dg("pulse"), ds("pulse"), apply)
     s.needs(look(false))
     s.row("Farbe liegt auf", UI.Choice(f, { { "health", "Lebensbalken" }, { "frame", "Ganzes Fenster" } },
         dg("area"), ds("area"), apply))
     s.note("Auf dem Lebensbalken färbt sich nur das verbleibende Leben, seine Länge bleibt lesbar. In der Vorschau zeigen die Fenster eine Magie-Probe; Schilde liegen darüber. Die Fläche wirkt nach /reload.")
+    s.fineEnd()
     -- The look of the type on aura icons also styles the own buff windows: it stays on their page.
     s.needs(nil)
     s.action("Debuff-Typ an Symbolen …", 200, "Rand oder Blizzards Symbol: Seite „Buffs und Debuffs“, Bereich „Allgemein“",
@@ -281,18 +287,22 @@ function B.General(s, f)
     end, apply))
     s.row("Balkentextur", UI.Dropdown(f, 220, function() return ns.Look:BarChoices() end, og("barTexture"),
         os_("barTexture"), apply))
+    s.fine()
     s.row("Hintergrund", colorChoice(f, { { "comb", "Dunkel" }, { "pitch", "Schwarz" }, { "loss", "Verlust (rot)" } },
         og("lane"), os_("lane"), og("laneRGB"), os_("laneRGB"), apply))
+    s.fineEnd()
     -- Outlines of the designs with a round portrait: light, dark, or a picked colour.
     s.sub("Ränder (Design „Rund“)")
     s.needs(round)
     s.row("Balkenende", UI.Choice(f, { { "soft", "Leicht rund" }, { "full", "Ganz rund" } },
         function() return ns.Config:Get("ownframes").barEnds or "soft" end, os_("barEnds"), apply))
+    s.fine()
     for _, e in ipairs({ { "barEdge", "Rand der Balken" }, { "ringEdge", "Porträtring" } }) do
         local field = e[1]
         s.row(e[2], colorChoice(f, { { "light", "Hell" }, { "dark", "Dunkel" } },
             function() return og(field)() or "light" end, os_(field), og(field .. "RGB"), os_(field .. "RGB"), apply))
     end
+    s.fineEnd()
     s.needs(nil)
     s.sub("Kraft und Name")
     s.row("Kraftfarbe", UI.Choice(f, { { "type", "Nach Art" }, { "accent", "Akzent" } }, og("powerColor"), os_("powerColor"), apply))
@@ -305,12 +315,14 @@ function B.General(s, f)
     end
     s.check("Heilvorhersage: eingehende Heilung (eigene kräftiger) und Heilabsorption", og("healPrediction"),
         os_("healPrediction"), apply)
-    s.sub("Farben")
-    s.row("Schild", swatch("shieldRGB"))
+    s.fine()
     s.needs(function() return og("healPrediction")() ~= false end)
     s.row("Heilabsorption", swatch("healAbsorbRGB"))
     s.row("Eingehende Heilung", swatch("healRGB"))
+    s.fineEnd()
     s.needs(nil)
+    s.sub("Farben")
+    s.row("Schild", swatch("shieldRGB"))
     s.action("Eigene Farben zurücksetzen", 210, "Schild, Heilabsorption, Heilung, Hintergrund, Balkenrand und Porträtring wieder in BoroUIs Farben",
         function()
             local o = ns.Config:Get("ownframes")
@@ -329,11 +341,13 @@ function B.General(s, f)
     s.check("Aggro als farbiger Rand (gelb, orange, rot)", og("threat"), os_("threat"), apply)
     local function threat() return og("threat")() ~= false end
     s.needs(threat)
+    s.fine()
     s.check("Aggro auch an Ziel, Fokus und Boss zeigen", og("threatEnemy"), os_("threatEnemy"), apply)
     s.needs(function() return threat() and round() end)
     s.row("Aggro im Design „Rund“", UI.Choice(f, { { "ring", "Nur Porträtring" }, { "all", "Ring und Balkenrand" } },
         function() return ns.Config:Get("ownframes").threatRound or "ring" end,
         function(v) ns.Config:Get("ownframes").threatRound = v end, apply))
+    s.fineEnd()
     s.needs(nil)
     s.sub("Tooltip")
     s.check("Tooltip beim Überfahren", og("tooltip"), os_("tooltip"), apply)

@@ -214,11 +214,12 @@ function P.BuildGroup()
     lead(s, "party", "Texte, Symbole und Auren der Gruppenfenster frei anordnen; alle vier teilen sich eine Einstellung")
     s.section("Gruppenfenster", "Ein- und Ausschalten wirkt nach /reload")
     s.check("Gruppenfenster zeigen (ich und 1–4)", og("party"), os_("party"))
-    s.skip(0)  -- the master alone on its line
     s.needs(og("party"))
-    s.check("Mich in der Gruppe zeigen", og("partySelf"), os_("partySelf"))
+    s.fine()
     s.check("Gruppenfenster immer zeigen, auch allein (mit mir)", og("partyAlways"), os_("partyAlways"), apply)
     s.check("Gruppe auch im Raid zeigen", og("partyInRaid"), os_("partyInRaid"), apply)
+    s.fineEnd()
+    s.check("Mich in der Gruppe zeigen", og("partySelf"), os_("partySelf"))
     s.sub("Liste oder Kacheln")
     -- One choice over style and direction.
     s.row("Anordnung", UI.Choice(f, { { "list", "Liste" }, { "horizontal", "Kacheln nebeneinander" },
@@ -228,11 +229,13 @@ function P.BuildGroup()
             os_("partyStyle")(v == "list" and "list" or "tiles")
             if v ~= "list" then os_("partyDir")(v) end
         end, apply))
+    s.fine()
     s.needs(function() return og("party")() and og("partyStyle")() == "tiles" end)
     s.row("Je Reihe", UI.Stepper(f, og("partyPerRow"), os_("partyPerRow"), 1, 5, 1, tostring, apply))
     s.needs(og("party"))
     s.row("Abstand", UI.Stepper(f, function() return ns.Config:Get("ownframes").partyGap or 8 end,
         os_("partyGap"), 0, 60, 1, px, apply, { edit = true }))
+    s.fineEnd()
     s.action("Kacheln wie Blizzards Raidfenster einrichten", 300, "Kacheln, Größe und Texte wie Blizzards Gruppenkacheln",
         function() OF.ApplyTilePreset() s.refresh() end)
     B.FrameBlock(s, f, "party")

@@ -70,7 +70,9 @@ local function buildRows(s, f, onChange)
         return out
     end
     s.row("Textur", UI.Dropdown(f, 220, barChoices, getter("barTexture"), setter("barTexture"), onChange))
+    s.fine()
     s.row("Füllung", UI.Stepper(f, getter("fill"), setter("fill"), 0.3, 1, 0.05, pct, onChange))
+    s.fineEnd()
     s.row("Farbkante", UI.Choice(f, { { "off", "Aus" }, { "narrow", "Schmal" }, { "wide", "Breit" } },
         function()
             if not cfg().edge then return "off" end
@@ -209,8 +211,10 @@ local function build()
     local function vis() if ns.MeterVisibility then ns.MeterVisibility:Apply() end Options:Refresh() end
     s.row("Zeigen", UI.Choice(f, { { "always", "Immer" }, { "combat", "Im Kampf" }, { "group", "In Gruppe" },
         { "fade", "Abdunkeln" } }, getter("visibility"), setter("visibility"), vis))
+    s.fine()
     s.needs(function() return cfg().visibility == "fade" end)
     s.row("Abgedunkelt", UI.Stepper(f, getter("fadeAlpha"), setter("fadeAlpha"), 0.1, 0.9, 0.05, pct, vis))
+    s.fineEnd()
     s.bare()
     local reset
     reset = s.action("Alle Meter-Einstellungen zurücksetzen", 280, "Noch einmal klicken; Farben, Zeilen, Kopf und Fenster auf BoroUIs Vorgabe",
@@ -275,8 +279,10 @@ local function build()
     s.row("Stil", UI.Choice(f, { { "card", "BoroUI-Karte" }, { "bare", "Nur Kopf" }, { "flat", "Flach" } },
         winGet("chrome"), winSet("chrome"), onChange))
     s.needs(notBare)
+    s.fine()
     s.row("Deckkraft", UI.Stepper(f, winGet("cardAlpha"), winSet("cardAlpha"), 0, 1, 0.05,
         function(v) return v <= 0 and L("Durchsichtig") or pct(v) end, onChange))
+    s.fineEnd()
     s.row("Rand", UI.Choice(f, { { "none", "Kein" }, { "hair", "Fein" }, { "accent", "Akzent" } },
         function() return winGet("border")() and winGet("borderColor")() or "none" end,
         function(v)

@@ -3312,7 +3312,6 @@ T["Rund ist immer so hoch wie breit. Sonst ist die lange Seite höchstens 2,5-ma
 
 T["Versatz X (waagerecht)"] = "X offset (horizontal)"
 T["Versatz Y (senkrecht)"] = "Y offset (vertical)"
-T["Versatz der Knöpfe"] = "Offset of the buttons"
 T["Lupe: Versatz X"] = "Magnifier: X offset"
 T["Lupe: Versatz Y"] = "Magnifier: Y offset"
 T["Kalender: Versatz X"] = "Calendar: X offset"
@@ -3645,3 +3644,4 @@ T["Buffs, Debuffs und hervorgehobene Buffs"] = "Buffs, debuffs and highlighted b
 T["Raidstufen"] = "Raid tiers"
 T["Textausrichtung"] = "Text alignment"
 T["Auf alle anwenden"] = "Apply to all"
+T["Feinheiten"] = "Details"

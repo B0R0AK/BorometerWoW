@@ -151,6 +151,7 @@ Skins\QuestieJourney.lua
 Modules\Options\Widgets.lua
 Modules\Options\Undo.lua
 Modules\Options\ApplyAll.lua
+Modules\Options\FineRows.lua
 Modules\Options\Tiles.lua
 Modules\Options\DesignKit.lua
 Modules\Options\QuickSettings.lua

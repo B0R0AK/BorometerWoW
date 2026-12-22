@@ -12291,6 +12291,7 @@ test("aura cards: the settings page and the designer edit the same entry", funct
     local rowOf = {}
     local page = CreateFrame("Frame", nil, UIParent)
     local s = { section = function() end, note = function() end, needs = function() end, peers = function() end, sub = function(t) sub = t end,
+        fine = function() end, fineEnd = function() end,
         refresh = function() refreshed = refreshed + 1 end,
         row = function(label, control) caps[sub .. "/" .. label] = last rowOf[sub .. "/" .. label] = control return control end,
         check = function(label, get, set, onChange) caps[sub .. "/" .. label] = { get = get, set = set, apply = onChange } end,
@@ -30140,6 +30141,182 @@ undoTest("every control of every page", function()
     if os.getenv("UNDO_SIZE") then print("undo clicked", clicked) end
     assert(#bad == 0, #bad .. " controls:\n" .. table.concat(bad, "\n"))
     assert(clicked > 300, "clicked " .. clicked)
+end)
+end
+
+-- The cogwheel of a row (Options/FineRows.lua): seldom used rows fold out below it.
+do
+local St = ns.Settings
+local function same(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+    for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+end
+local function click(b) b.scripts.OnClick(b) end
+local function yOf(obj) return (select(5, obj:GetPoint(1))) end
+-- A small sheet: a switch with two rows behind it, one row after them, a second card.
+local function sample()
+    local v = { on = true, size = 3, mode = "a", last = 5 }
+    local s, f = St.Sheet(500)
+    local function g(k) return function() return v[k] end end
+    local function st(k) return function(x) v[k] = x end end
+    local r = { v = v, s = s, f = f }
+    s.section("Test A")
+    r.on = s.check("Test on", g("on"), st("on"))
+    s.needs(g("on"))
+    r.other = s.row("Test master", ns.UI.Stepper(f, g("last"), st("last"), 1, 9, 1, tostring))
+    s.fine()
+    r.size = s.row("Test size", ns.UI.Stepper(f, g("size"), st("size"), 1, 9, 1, tostring))
+    r.mode = s.check("Test inside", g("mode"), st("mode"))
+    s.fineEnd()
+    r.after = s.check("Test after", g("last"), st("last"))
+    s.section("Test B")
+    r.b = s.check("Test other card", g("last"), st("last"))
+    ns.Config:Get("settingsopen").open["Test B"] = true
+    s.finish()
+    return r
+end
+
+test("cogwheel: closed at first and out of the flow, a click opens and closes", function()
+    local r = sample()
+    local f, g = r.f, r.f.fines[1]
+    assert(#f.fines == 1 and not g.open and g.h > 32 + 26)
+    assert(not r.size:IsShown() and not r.mode:IsShown() and not g.ground:IsShown(), "hidden")
+    assert(r.other:IsShown() and r.after:IsShown() and g.button:IsShown())
+    local h, after, other, b = f:GetHeight(), yOf(r.after), yOf(r.other), yOf(r.b)
+    -- The row after the hidden ones stands right under the main row.
+    assert(math.abs(other - after - 32) < 0.01, "no gap: " .. (other - after))
+    click(g.button)
+    assert(g.open and r.size:IsShown() and r.mode:IsShown() and g.ground:IsShown(), "open")
+    assert(math.abs(f:GetHeight() - h - g.h) < 0.01, "the page grows by the rows")
+    assert(yOf(r.other) == other and yOf(r.size) < other and yOf(r.after) < yOf(r.mode), "in their order")
+    assert(math.abs(b - yOf(r.b) - g.h) < 0.01, "the next card moves too")
+    click(g.button)
+    assert(not r.size:IsShown() and f:GetHeight() == h and yOf(r.after) == after, "closed again")
+    -- It stands left of the row, inside the card, and takes nothing from the row.
+    local x = select(4, g.button:GetPoint(1))
+    assert(x >= 0 and x + ns.FineRows.W <= f.cardPX, "in the free edge: " .. x)
+    assert(table.concat(g.names, ",") == "Test size,Test inside", "names for the tooltip")
+    g.button.scripts.OnEnter(g.button)
+    g.button.scripts.OnLeave(g.button)
+    ns.Config:Get("settingsopen").open["Test B"] = nil
+end)
+
+test("cogwheel: a switch in the right half gets a line of its own", function()
+    local s, f = St.Sheet(500)
+    local function get() return true end
+    s.section("Test A")
+    local left = s.check("Test left", get, get)
+    local right = s.check("Test right", get, get)
+    s.fine()
+    local inside = s.check("Test inside", get, get)
+    s.finish()
+    assert(yOf(left) - yOf(right) == 26 and select(4, left:GetPoint(1)) == select(4, right:GetPoint(1)), "below, at the left")
+    local b = f.fines[1].button
+    assert(select(4, b:GetPoint(1)) < f.cardPX and yOf(b) == yOf(right) + 1, "the button beside it")
+    click(b)
+    assert(yOf(inside) < yOf(right) - 25, "its row below")
+end)
+
+test("cogwheel: needs work inside, the button is dim with its row and still opens", function()
+    local r = sample()
+    local g = r.f.fines[1]
+    r.v.on = false
+    r.s.refresh()
+    assert(r.other.disabled and r.size.disabled and r.mode.disabled and r.after.disabled, "dim")
+    assert(g.button.dimmed and g.button:GetAlpha() == ns.UI.DIM)
+    click(g.button)
+    assert(g.open)
+    r.v.on = true
+    r.s.refresh()
+    assert(not r.size.disabled and not g.button.dimmed and g.button:GetAlpha() == 1)
+    ns.Config:Get("settingsopen").open["Test B"] = nil
+end)
+
+local function pageKeys()
+    local keys = {}
+    for _, p in ipairs(St.PAGES) do if p[1] then keys[#keys + 1] = p[1] end end
+    return keys
+end
+
+test("cogwheel: on every page left of its row, nothing is stored by opening it", function()
+    local rows, wheels = 0, 0
+    for _, key in ipairs(pageKeys()) do
+        St:Open(key)
+        local f = St.Page(key)
+        if f and f.fines then
+            local before = ns.MenuUndo.Snapshot()
+            for _, g in ipairs(f.fines) do
+                wheels, rows = wheels + 1, rows + #g.names
+                -- A search in an earlier test may have opened it.
+                if g.open then if os.getenv("FINE_ROWS") then print("OPENED", key, g.names[1]) end click(g.button) end
+                assert(#g.names > 0 and g.h > 0, key .. ": rows behind it")
+                if os.getenv("FINE_ROWS") then
+                    local bi, main = nil, nil
+                    for i, it in ipairs(f.items) do if it.obj == g.button then bi = i break end end
+                    for i = bi - 1, 1, -1 do
+                        local o = f.items[i].obj
+                        if o.undoName and not o.control then main = o.undoName break end
+                        if o.searchText then main = o.searchText break end
+                    end
+                    print(("FINE %s|%s|%s|%s"):format(key, g.sec and g.sec.key or "-", main or "?", table.concat(g.names, "; ")))
+                end
+                -- No other button on its place.
+                local mine
+                for _, it in ipairs(f.items) do if it.obj == g.button then mine = it end end
+                assert(mine.x < 0, key .. ": the cogwheel needs a row that starts left: " .. g.names[1])
+                click(g.button)
+                assert(g.open)
+                click(g.button)
+            end
+            assert(same(before, ns.MenuUndo.Snapshot()), key .. ": nothing stored")
+        end
+    end
+    if os.getenv("FINE_ROWS") then print("FINE total", wheels, rows) end
+    assert(rows >= 60, "rows behind cogwheels: " .. rows)
+    BorometerSettings:Hide()
+end)
+
+test("cogwheel: a search hit opens the rows it is one of", function()
+    St:Open("minimap")
+    local g, found
+    for _, e in ipairs(St:Search(ns.L("Lupe: Versatz X"))) do if e.key == "minimap" and e.obj then found = found or e end end
+    assert(found, "in the index")
+    local f = St.Page("minimap")
+    for _, it in ipairs(f.items) do if it.obj == found.obj then g = it.fine end end
+    assert(g and not g.open and not found.obj:IsShown(), "closed")
+    St:GoTo(found)
+    assert(g.open and found.obj:IsShown() and f.area == g.sec.area and g.sec.open, "open and shown")
+    click(g.button)
+    BorometerSettings:Hide()
+end)
+
+test("cogwheel: apply to all and undo work on a row behind it", function()
+    local U = ns.MenuUndo
+    St:Open("actionbars", "actionbars")
+    local f = St.Page("actionbars")
+    f:Refresh()
+    U.Clear()
+    S.clock = S.clock + 5
+    local control, all
+    for _, it in ipairs(f.items) do
+        local g = it.fine
+        if g and g.names[1] == ns.L("Deckkraft außerhalb Kampf") then
+            if rawget(it.obj, "Commit") then control = it.obj end
+            if it.obj.control then all = it.obj end
+        end
+    end
+    f.RevealObj(control)
+    assert(control and all and all.control == control and all:IsShown(), "the row with its button")
+    local was = control.get()
+    control.Commit(was > 0.5 and 0.3 or 0.8)
+    assert(control.get() ~= was and U.Count() == 1, "one step")
+    assert(U.Undo() and control.get() == was, "back")
+    assert(select(2, U.Count()) == 1)
+    U.Clear()
+    for _, g in ipairs(f.fines) do if g.open then click(g.button) end end
+    BorometerSettings:Hide()
 end)
 end
 

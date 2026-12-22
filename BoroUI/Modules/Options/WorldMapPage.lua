@@ -105,17 +105,22 @@ function P.Build()
         local o = ns.Config:Get("worldmap")
         o.dungeons, o.raids = v ~= "none", v == "both"
     end, mapx))
-    s.check("Angrenzende Gebiete an der Grenze beschriften (Klick öffnet sie)", cfgGet("neighbors"),
-        cfgSet("neighbors"), mapx)
-    s.row("Schilder der Nachbargebiete", UI.Choice(f, { { "plate", "Dunkle Platte" }, { "text", "Nur Schrift" } },
-        cfgGet("signStyle"), cfgSet("signStyle"), mapx))
-    s.check("Flugpunkte, Schiffe, Zeppeline und Portale zeigen", cfgGet("travel"), cfgSet("travel"), mapx)
-    s.check("Geistheiler zeigen", cfgGet("spirits"), cfgSet("spirits"), mapx)
+    s.fine()
     s.needs(function()
         local o = ns.Config:Get("worldmap")
         return o.dungeons or o.raids or o.points
     end)
     s.check("Namen unter den Dungeoneingängen zeigen", cfgGet("entranceNames"), cfgSet("entranceNames"), mapx)
+    s.fineEnd()
+    s.needs(nil)
+    s.check("Angrenzende Gebiete an der Grenze beschriften (Klick öffnet sie)", cfgGet("neighbors"),
+        cfgSet("neighbors"), mapx)
+    s.fine()
+    s.row("Schilder der Nachbargebiete", UI.Choice(f, { { "plate", "Dunkle Platte" }, { "text", "Nur Schrift" } },
+        cfgGet("signStyle"), cfgSet("signStyle"), mapx))
+    s.fineEnd()
+    s.check("Flugpunkte, Schiffe, Zeppeline und Portale zeigen", cfgGet("travel"), cfgSet("travel"), mapx)
+    s.check("Geistheiler zeigen", cfgGet("spirits"), cfgSet("spirits"), mapx)
     s.note("Eingänge kennt das Spiel aus seinem Dungeonführer. Für Übergänge kennt es keine Wege: das Schild sitzt in "
         .. "der Mitte der gemeinsamen Grenze und zeigt die Richtung.")
     s.note("Eingänge, Gebietsdurchgänge, Flugpunkte, Reiseverbindungen und Geistheiler der alten Welt bringt BoroUI "
@@ -149,7 +154,9 @@ function P.Build()
     s.section("Notizen und eigene Punkte", "Eigene Markierungen auf der Karte, für alle Charaktere")
     s.check("Eigene Notizen auf der Karte zeigen", cfgGet("notes"), cfgSet("notes"), mapx)
     s.needs(cfgGet("notes"))
+    s.fine()
     s.check("Alt+Klick auf die Karte setzt eine Notiz", cfgGet("noteAltClick"), cfgSet("noteAltClick"), mapx)
+    s.fineEnd()
     s.note("Setzen: Knopf „Notiz hier“ unten an der Karte oder /boro note <Text> (an deinem Standort), Alt+Klick "
         .. "(an der Maus). Ein Klick auf eine Notiz öffnet ihr Menü: Wegpunkt hierher, Umbenennen, Löschen. "
         .. "Notizen gelten für das ganze Konto, nicht je Profil.")

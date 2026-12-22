@@ -59,6 +59,7 @@ function P.Build()
         { "none", "Ohne" } }, cfgGet("surface"), cfgSet("surface"), chat))
     s.note("„Verlauf“: dunkel unter den unteren Zeilen, nach oben auslaufend, ohne Kasten. „Nur Kopf“: nur die "
         .. "Reiterzeile hat eine Platte. „Ohne“: der Text steht frei über der Welt, die Kontur hält ihn lesbar.")
+    s.fine()
     -- ChatSpotlight's cards take the opacity without a surface too.
     s.needs(function()
         return ns.Config:Get("chatskin").surface ~= "none" or C_AddOns.IsAddOnLoaded("ChatSpotlight")
@@ -67,16 +68,19 @@ function P.Build()
     s.needs(nil)
     s.row("Hintergrund zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Maus darüber" } },
         cfgGet("surfaceShow"), cfgSet("surfaceShow"), chat))
+    s.fineEnd()
     s.check("Kopfband mit den Reitern", cfgGet("head"), cfgSet("head"), chat)
     s.note("Das Kopfband gilt für die BoroUI-Karte: die Reiterzeile als dunkleres Band oben in der Karte.")
     s.section("Schrift", "Größe der Nachrichten, und wann sie verblassen")
     s.check("BoroUI-Schrift (Ausschalten wirkt nach /reload)", cfgGet("font"), cfgSet("font"), chat)
+    s.fine()
     s.needs(function() return ns.Config:Get("chatskin").font ~= false end)
     s.row("Größe", UI.Stepper(f, cfgGet("size"), cfgSet("size"), 0, 24, 1, function(v)
         return v == 0 and ns.L("Wie im Reiter-Menü") or ("%d pt"):format(v)
     end, chat))
     s.note("Schriftart und Kontur kommen aus „Schrift und Farben“. Größe „Wie im Reiter-Menü“: Blizzards Größe je Fenster "
         .. "(Rechtsklick auf den Reiter → Schriftgröße).")
+    s.fineEnd()
     s.needs(nil)
     s.row("Text verblasst nach", UI.Choice(f, { { "30", "30 s" }, { "blizz", "2 min" }, { "never", "Nie" } },
         cfgGet("fadeText"), cfgSet("fadeText"), chat))

@@ -95,7 +95,7 @@ local function windowArea(s, f, kind, apply, master)
         local o = kc()
         o.max = v * o.perRow
     end, 1, 10, 1, n, apply))
-    s.row(P.SIZE[1], UI.Stepper(f, g("size"), st("size"), P.SIZE[2], P.SIZE[3], P.SIZE[4], px, apply))
+    s.fine()
     s.row("Wachsen nach", UI.Choice(f, GROW, function()
         local o = kc()
         return (o.growX or "left") .. (o.growY == "up" and "_up" or "")
@@ -103,13 +103,17 @@ local function windowArea(s, f, kind, apply, master)
         local o = kc()
         o.growX, o.growY = (v:gsub("_up$", "")), v:find("_up$") and "up" or "down"
     end, apply))
+    s.fineEnd()
+    s.row(P.SIZE[1], UI.Stepper(f, g("size"), st("size"), P.SIZE[2], P.SIZE[3], P.SIZE[4], px, apply))
 
     sec("Restzeit", "Zahl unter oder auf dem Symbol")
     s.check("Restzeit zeigen", g("timer"), st("timer"), apply)
     s.needs(on("timer"))
+    s.fine()
+    s.row("Größe", UI.Stepper(f, g("timerSize"), st("timerSize"), 8, 20, 0.5, pt, apply))
+    s.fineEnd()
     s.row("Platz", UI.Choice(f, { { "below", "Unter dem Symbol" }, { "on", "Auf dem Symbol" } }, g("timerPos"),
         st("timerPos"), apply))
-    s.row("Größe", UI.Stepper(f, g("timerSize"), st("timerSize"), 8, 20, 0.5, pt, apply))
 
     sec("Sortierung und Filter", kind == "highlight" and "Nur kurze eigene Buffs; welche und in welcher Reihenfolge"
         or "Welche zu sehen sind und in welcher Reihenfolge")

@@ -106,9 +106,11 @@ function Options.Build()
     s.row("Lebenstext", UI.Choice(f, { { "blizzard", "Blizzard" }, { "numeric", "Zahl" }, { "percent", "Prozent" },
         { "both", "Beides" }, { "none", "Aus" } }, getter("text"), setter("text"), onChange))
     s.note("Die Anzeige ist Blizzards Einstellung „Statustext“ und gilt auch für Gruppenfenster.")
+    s.fine()
     -- One size for the health text and the names; shows the health text's.
     s.row("Textgröße", UI.Stepper(f, getter("textSize"),
         function(v) cfg().textSize, cfg().nameSize = v, v end, 9, 16, 0.5, pt, onChange))
+    s.fineEnd()
     s.row("Farbe der Namen", UI.Choice(f, { { "text", "Hell" }, { "class", "Klasse" }, { "accent", "Akzent" } },
         getter("nameColor"), setter("nameColor"), onChange))
 
