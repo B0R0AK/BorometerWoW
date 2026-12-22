@@ -68,7 +68,7 @@ function P.HolderRows(s, f, key, o)
         s.note(o.replaced or "Diesen Rahmen ersetzt gerade BoroUI selbst; Platz und Größe stehen dort.")
         return
     end
-    local b = s.action("Platz und Skalierung …", 190, "", function() ns.Settings:Open("move") end)
+    local b = s.action("Platz und Größe …", 190, "", function() ns.Settings:Open("move") end)
     function b:Refresh()
         self.hintText:SetText(L(P.HolderOn(key) and "BoroUI platziert diesen Teil; umstellen auf der Seite „Verschieben“"
             or "Blizzards Edit Mode platziert diesen Teil; umstellen auf der Seite „Verschieben“"))
@@ -144,21 +144,15 @@ function P.Bags(s, f)
     P.HolderRows(s, f, "bagbar", { hold = "Taschenleiste von BoroUI platzieren", move = "Taschenleiste verschieben" })
 end
 
--- Section "Greifen" of the page "Aktionsleisten", beside the look of the bars.
+-- Row in the card "Verzierungen" of the page "Aktionsleisten".
 function P.EndCaps(s)
-    s.section("Greifen an der Aktionsleiste", "Die Wappentiere links und rechts der Hauptleiste")
     s.check("Greifen/Wyvern ausblenden", cfgGet("hide", "endCaps"), cfgSet("hide", "endCaps"), hidden(s))
-    s.note("Wirkt sofort; Haken raus holt sie zurück.")
 end
 
--- Section "Gruppen-Lasche" of the page "Einheitenfenster".
+-- Section "Gruppen-Lasche" of the page "Gruppe und Raid"; one state with the page "Module".
 function P.GroupTab(s)
     s.section("Gruppen-Lasche", "Blizzards Gruppenverwaltung am linken Bildschirmrand")
-    if P.started.raidcontrol == nil then P.started.raidcontrol = ns.Config:Get("raidcontrol").enabled end
-    local rc = s.check("Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“", cfgGet("raidcontrol", "enabled"),
-        cfgSet("raidcontrol", "enabled"))
-    rc.Refresh0 = rc.Refresh
-    function rc:Refresh() self:Refresh0(ns.Config:Get("raidcontrol").enabled ~= P.started.raidcontrol and L("nach /reload") or nil) end
+    ns.ModulesPage.Switch(s, "RaidControl", "Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“")
     s.note("Aus: Blizzards Lasche kommt nach /reload zurück.")
     s.action("Knopf verschieben", 190, "Öffnet den Verschiebemodus mit dem Knopf ausgewählt", function() P.MoveOne("RaidControl") end)
 end

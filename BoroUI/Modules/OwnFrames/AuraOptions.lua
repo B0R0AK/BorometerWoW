@@ -83,6 +83,10 @@ function OF.AuraFilterPicker(parent, width, kind, entry, apply, presets)
         y = y - ROW_H
     end
     box:SetSize(width, -y)
+    function box:SetEnabled(on)
+        for _, b in ipairs(self.presets) do b:SetEnabled(on) end
+        for _, row in ipairs(self.rows) do row:SetEnabled(on) end
+    end
     function box:Refresh()
         local set = OF.AuraFilterSet(kind, entry())
         for _, row in ipairs(self.rows) do
@@ -115,10 +119,12 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
     local function set(field) return function(v) entry(true)[field] = v end end
     local function rows() return OF.AuraRows(entry(), kind) end
 
-    s.check(opts.check, function()
+    local function shown()
         local e = entry()
         return e ~= nil and e.show ~= false
-    end, set("show"), apply)
+    end
+    s.check(opts.check, shown, set("show"), apply)
+    s.needs(shown)
     -- Which auras show: the list of filters, several at once.
     local pick = OF.AuraFilterPicker(f, s.inner or 560, kind, entry, apply, opts.presets)
     s.custom(pick, pick:GetHeight() + 8)
@@ -178,6 +184,7 @@ function OF.BuildAuraRows(s, f, key, kind, opts)
     s.check("Tooltip auch im Kampf", isOn("tipCombat"), set("tipCombat"), apply)
     s.row("Maus auf den Symbolen", UI.Choice(f, OF.AURA_MOUSE, function() return value(entry(), kind, "mouse") or "full" end,
         set("mouse"), apply))
+    s.needs(nil)
     -- Follow changes made in the designer.
     OF.OnAuraChanged(f, function() if f:IsVisible() then s.refresh() end end)
 end

@@ -5,7 +5,7 @@ local DL = {}
 ns.DispelLook = DL
 ns.Config:Register("dispellook", { style = "edges" })
 
-DL.STYLES = { { "edges", "BoroUI-Rand" }, { "border", "Blizzard-Rahmen" }, { "bordericon", "Rahmen mit Symbol" },
+DL.STYLES = { { "edges", "BoroUI-Rand" }, { "border", "Blizzard-Rand" }, { "bordericon", "Rand mit Symbol" },
     { "icon", "Nur Symbol" } }
 
 local buttons = setmetatable({}, { __mode = "k" })  -- button -> { top, edges, on }

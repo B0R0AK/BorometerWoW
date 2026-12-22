@@ -10,7 +10,7 @@ local isWidget = Skin.IsWidget
 local AS = {}
 ns.ActionButtonSkin = AS
 AS.RING = "Interface\\AddOns\\BoroUI\\Media\\slotring.tga"
-AS.FRAMES = { { "metal", "Metallkante" }, { "hair", "Feine Linie" }, { "sharp", "Scharf" }, { "none", "Ohne" } }
+AS.FRAMES = { { "metal", "Metall" }, { "hair", "Fein" }, { "sharp", "Scharf" }, { "none", "Ohne" } }
 -- "ooc": empty slots show in combat only.
 AS.EMPTY = { { "well", "Dunkles Feld" }, { "hidden", "Ausblenden" }, { "ooc", "Nur im Kampf" } }
 -- Edge width in interface pixels, per frame style. "sharp": one black pixel, nothing else.

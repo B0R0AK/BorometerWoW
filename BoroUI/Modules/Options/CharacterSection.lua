@@ -36,18 +36,21 @@ function O.Build(s, f)
     end
     s.section("Charakterfenster", "Ausrüstungsplätze, Kopf des Charakter-Reiters und das Betrachten-Fenster")
     s.check("Design „Bühne“", get("stage"), set("stage"), apply)
-    s.note("Die Figur ist die Hauptsache: Plätze ohne farbigen Rahmen, die Qualität als Strich unter dem Symbol, die "
+    s.note("Die Figur ist die Hauptsache: Plätze ohne farbigen Rand, die Qualität als Strich unter dem Symbol, die "
         .. "Stufe auf dem Symbol, der Name beim Überfahren. Werte als dunkle Kacheln, die Attribute mit einem Balken "
         .. "zum Vergleich. Aus: der bisherige Aufbau mit den Schaltern darunter.")
     -- The look "Bühne" replaces the ring and the names: their switches are dimmed while it is on.
     local function classic() return not get("stage")() end
-    s.enable(s.check("Rahmen der Ausrüstung in Qualitätsfarbe", get("qualityRing"), set("qualityRing"), apply), classic)
+    s.enable(s.check("Rand der Ausrüstung in Qualitätsfarbe", get("qualityRing"), set("qualityRing"), apply), classic)
     s.check("Gegenstandsstufe auf der Ausrüstung", get("itemLevel"), set("itemLevel"), apply)
     s.row("Haltbarkeit je Ausrüstungsplatz", UI.Choice(f, O.DURABILITY, get("durability"), set("durability"), apply))
+    -- "Immer" shows the track at every value, so the threshold counts only for "Unter Schwelle".
+    s.needs(function() return get("durability")() == "low" end)
     s.row("Schwelle der Haltbarkeit", UI.Stepper(f,
         function() return math.floor((ns.Config:Get("character").durabilityLow or 0.5) * 100 + 0.5) end,
         function(v) ns.Config:Get("character").durabilityLow = v / 100 end, 20, 100, 10,
         function(v) return ("%d\194\160%%"):format(v) end, apply))
+    s.needs(nil)
     s.note("Eine feine Spur am Fuß des Platzes zeigt, wie viel Haltbarkeit bleibt. „Unter Schwelle“ zeigt sie erst, "
         .. "wenn ein Teil darunter fällt. Unter 20 % wird sie rot und nennt die Zahl, auch über der Schwelle.")
     s.enable(s.check("Name und Stufe neben dem Ausrüstungsplatz", get("names"), set("names"), apply), classic)
@@ -61,7 +64,7 @@ function O.Build(s, f)
     s.check("Leiste der Ausrüstungssets unter den Waffen", get("setBar"), set("setBar"), apply)
     s.note("Ein Klick auf ein Set legt es an, das angelegte trägt den goldenen Rand. „+“ speichert die angelegte "
         .. "Ausrüstung als neues Set. Im Kampf wechselt BoroUI kein Set.")
-    s.check("Betrachten-Fenster: Qualitätsrahmen, Stufe je Platz und Durchschnitt", get("inspect"), set("inspect"), apply)
+    s.check("Betrachten-Fenster: Qualitätsrand, Stufe je Platz und Durchschnitt", get("inspect"), set("inspect"), apply)
     s.row("Kontur der Zahlen", UI.Dropdown(f, 200, function() return ns.Look:OutlineChoices(true) end,
         get("textEdge"), set("textEdge"), apply))
 end

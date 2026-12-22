@@ -4123,7 +4123,9 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     OF.SetPreview(false)
     assert(f.tiles.preview.state.text == "Off", "preview off")
     -- Areas by window: one chip each, only the chosen area's cards show.
-    assert(#f.chips.chips == #P.AREAS and #f.areas == #P.AREAS, "a chip per area")
+    -- One area more than chips: the link to Blizzard's frames, reachable while the page is closed.
+    assert(#f.chips.chips == #P.AREAS and #f.areas == #P.AREAS + 1 and f.areas[#f.areas].key == "blizzard"
+        and f.freeAreas.blizzard, "a chip per area")
     for _, a in ipairs(P.AREAS) do assert(a[1] ~= "party" and a[1] ~= "raid" and a[1] ~= "cast", "moved to pages of their own") end
     -- Group and raid: a page of their own with the same head; old links to the area lead there.
     St:Open("ownframes", "raid")
@@ -4131,7 +4133,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     f = St.Page("groupframes")
     assert(f and f:IsShown() and f.area == "raid" and not uf:IsShown(), "the old area opens the new page")
     assert(f.tiles.designer.hot and f.tiles.preview and f.tiles.move and not f.switch, "same tiles, no second main switch")
-    assert(#f.chips.chips == 3, "three areas: group, raid, auras and filters")
+    assert(#f.chips.chips == 4 and #f.areas == 4, "four areas: group, raid and the auras of each")
     OF.SetPreview(true)
     assert(f.tiles.preview.state.text == "On" and uf.tiles.preview.state.text == "On", "both preview tiles show one state")
     OF.SetPreview(false)
@@ -4152,19 +4154,21 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     for _, t in ipairs({ "Group frames", "Size, texts and colours", "Colour by a buff" }) do
         assert(titles[t], "group area holds " .. t)
     end
-    -- The auras of group and raid stand in an area of their own, easy to find.
-    local auras = {}
+    -- The auras of group and raid stand in an area each, easy to find.
+    local auras, raidAuras = {}, {}
     for _, sec in ipairs(f.sections) do
         if sec.area == "auras" and sec.head then auras[sec.head.searchText] = true end
+        if sec.area == "raidauras" and sec.head then raidAuras[sec.head.searchText] = true end
     end
-    assert(auras["Auras on the group"] and auras["Auras on the raid tiles"] and not titles["Auras on the group"], "aura cards in their area")
-    -- Debuff colouring stands with the auras of group and raid, where it is used most.
-    assert(not titles["Colour by debuffs"] and auras["Colour by debuffs"], "dispel colouring in the aura area")
+    assert(auras["Auras on the group"] and not auras["Auras on the raid tiles"] and raidAuras["Auras on the raid tiles"]
+        and not titles["Auras on the group"], "aura cards in their area")
+    assert(not titles["Colour by debuffs"] and not auras["Colour by debuffs"] and not raidAuras["Colour by debuffs"],
+        "debuff colouring holds for every window: not on this page")
     local general = {}
     for _, sec in ipairs(uf.sections) do
         if sec.area == "general" and sec.head then general[sec.head.searchText] = true end
     end
-    assert(not general["Colour by debuffs"] and general["Only in the designer"], "general holds Only in the designer, no debuff colouring")
+    assert(general["Colour by debuffs"] and general["Only in the designer"], "general holds Only in the designer and the debuff colouring")
     -- Every window area but general, raid and cast bars has its own size card and designer.
     for _, a in ipairs({ "player", "target", "pet", "party", "boss" }) do
         local size, lead = false, false
@@ -4795,7 +4799,7 @@ test("Blizzard's frames: every part stands on the page where one looks for it (0
     assert(hide.endCaps == was, "and back, at once")
     -- Who places a held frame, its scale and its move button: one list on the page "Verschieben"
     -- (13.12.2026); the part's own page keeps a line that leads there.
-    local link = hitOn("actionbars", "Place and scale …")
+    local link = hitOn("actionbars", "Place and size …")
     assert(link and link.obj.hintText.text:find("Move"), "the bag bar's page names who places it and where to change that")
     link.obj.scripts.OnClick(link.obj)
     local mv = St.Page("move")
@@ -4825,7 +4829,7 @@ test("Blizzard's frames: every part stands on the page where one looks for it (0
     assert(ns.Mover:IsUnlocked(), "move mode open")
     ns.Mover:SetUnlocked(false)
     ns.Holder:Config("bagbar").enabled = on
-    assert(hitOn("chat", "Place and scale …") and hitOn("move", "Chat"), "the chat's page leads to the list")
+    assert(hitOn("chat", "Place and size …") and hitOn("move", "Chat"), "the chat's page leads to the list")
     assert(St.Resolve("tools", "move") == "move", "the old area of Werkzeuge is the page now")
     -- Right click "Alle Einstellungen": page and area of the frame.
     local Q = ns.QuickSettings
@@ -4868,7 +4872,7 @@ test("Blizzard-Einheitenfenster: head names the own frames, a card per frame wit
     local seen = {}
     for _, sec in ipairs(f.sections) do if sec.head and sec.area == "frames" then seen[sec.head.searchText] = true end end
     for _, t in ipairs({ "All four frames", "Player", "Target", "Target of target", "Focus" }) do assert(seen[t], "card " .. t) end
-    local place = hitOn("unitframes", "Place and scale …")
+    local place = hitOn("unitframes", "Place and size …")
     local replaced = false
     for _, it in ipairs(f.items) do
         if it.obj.text == "BoroUI's own unit frames replace this frame; place and size are set there." then replaced = true end
@@ -9691,7 +9695,7 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     for _, t in ipairs({ "Plätze je Layout", "Einrasten", "Raster", "Rastergröße" }) do on(t, "move") end
     on("Skalierung der Tasche", "minimap")
     on("Automatisch reparieren", "comfort")
-    on("Färbung durch Debuffs", "groupframes")
+    on("Färbung durch Debuffs", "ownframes")
     -- The tools page: cards of an area stacked 12 apart, the first open, the others just their head.
     local open = ns.Config:Get("settingsopen").open
     for _, k in ipairs({ "move/Verschiebemodus", "move/Blizzards Edit Mode",
@@ -12157,7 +12161,7 @@ test("aura cards: the settings page and the designer edit the same entry", funct
     end
     local rowOf = {}
     local page = CreateFrame("Frame", nil, UIParent)
-    local s = { section = function() end, note = function() end, sub = function(t) sub = t end,
+    local s = { section = function() end, note = function() end, needs = function() end, sub = function(t) sub = t end,
         refresh = function() refreshed = refreshed + 1 end,
         row = function(label, control) caps[sub .. "/" .. label] = last rowOf[sub .. "/" .. label] = control return control end,
         check = function(label, get, set, onChange) caps[sub .. "/" .. label] = { get = get, set = set, apply = onChange } end,
@@ -14193,13 +14197,150 @@ local function checkOf(f, area, label)
     end
 end
 
+test("unit frames: debuff colouring under \"Allgemein\", the group page leads there", function()
+    local St, L = ns.Settings, ns.L
+    local open = ns.Config:Get("settingsopen").open
+    local was = open["general/Färbung durch Debuffs"]
+    open["general/Färbung durch Debuffs"] = nil
+    for _, area in ipairs({ "auras", "raidauras" }) do
+        St:Open("groupframes", area)
+        local link = checkOf(St.Page("groupframes"), area, "Färbung durch Debuffs …")
+        assert(link and link:IsShown(), area .. ": the line that leads to the card")
+        St.Page("ownframes").SetArea("boss")
+        link.scripts.OnClick(link)
+        local uf = St.Page("ownframes")
+        local switch = checkOf(uf, "general", "Fenster färben sich nach entfernbarem Debuff")
+        assert(uf:IsShown() and uf.area == "general" and switch and switch:IsShown(), area .. ": the card is open")
+        open["general/Färbung durch Debuffs"] = nil
+    end
+    open["general/Färbung durch Debuffs"] = was
+    BorometerSettings:Hide()
+end)
+
+test("unit frames off: the closed page keeps the link to Blizzard's frames, opened again it shows \"Allgemein\"", function()
+    local St, MP = ns.Settings, ns.ModulesPage
+    St:Open("ownframes", "general")
+    local f = St.Page("ownframes")
+    local was = MP.FeatureOn("OwnFrames")
+    MP.SetFeature("OwnFrames", false)
+    St:Open("ownframes")
+    local link = checkOf(f, "blizzard", "Blizzards Fenster einstellen")
+    assert(f.gated and f.area == "blizzard" and link and link:IsShown(), "closed: the link shows")
+    MP.SetFeature("OwnFrames", was)
+    St:Open("ownframes")
+    assert(not f.gated and f.area == "general", "open again: the first area")
+    BorometerSettings:Hide()
+end)
+
+test("unit frames: rows that have no effect are dimmed", function()
+    local St, o = ns.Settings, ns.Config:Get("ownframes")
+    St:Open("ownframes", "general")
+    local f = St.Page("ownframes")
+    local keys = { "style", "colorMode", "threat", "healPrediction", "party", "partyStyle" }
+    local was = {}
+    for _, k in ipairs(keys) do was[k] = o[k] end
+    local fc = ns.OwnFramesModule.FrameConfig("player")
+    local mode, own = fc.colorMode, fc.fixedColor
+    local fixed, crest = rowOf(f, "general", "Feste Farbe"), checkOf(f, "general", "Ruhe-Glühen am eigenen Porträt")
+    local enemy, ring = checkOf(f, "general", "Aggro auch an Ziel, Fokus und Boss zeigen"), rowOf(f, "general", "Aggro im Design „Rund“")
+    local ends, after = rowOf(f, "general", "Balkenende"), rowOf(f, "general", "Kraftfarbe")
+    local reset = checkOf(f, "general", "Eigene Farben zurücksetzen")
+    -- Everything on.
+    o.style, o.colorMode, o.threat, o.healPrediction = "round", "fixed", true, true
+    f:Refresh()
+    for i, c in ipairs({ fixed, crest, enemy, ring, ends, after, reset }) do assert(not c.disabled, "all count: " .. i) end
+    -- The masters off: only their own rows go dim.
+    o.style, o.colorMode, o.threat, o.healPrediction = "flat", "class", false, false
+    f:Refresh()
+    for i, c in ipairs({ fixed, crest, enemy, ring, ends }) do assert(c.disabled, "no effect: " .. i) end
+    assert(not after.disabled and not reset.disabled, "the rows behind them stay")
+    -- One window alone on "Fest" takes the colour for all.
+    fc.colorMode, fc.fixedColor = "fixed", nil
+    f:Refresh()
+    assert(not fixed.disabled, "a window uses the colour")
+    fc.colorMode, fc.fixedColor = mode, own
+    -- Aura rows follow the block's own switch; the next block has its own.
+    local g = St.Page("groupframes")
+    local e = ns.OwnFramesModule.AuraEntry("party", "debuffs", true)
+    local show = e.show
+    e.show = false
+    g:Refresh()
+    local size = rowOf(g, "auras", "Größe")
+    local head = checkOf(g, "auras", "Buffs an der Gruppe zeigen")
+    local pick
+    for _, it in ipairs(g.items) do if it.sec and it.sec.area == "auras" and it.obj.presets then pick = it.obj break end end
+    assert(size.disabled and pick.rows[1].disabled and pick.presets[1].disabled and not head.disabled, "debuffs off: their rows dim")
+    e.show = true
+    g:Refresh()
+    assert(not size.disabled and not pick.rows[1].disabled, "on again")
+    e.show = show
+    -- Tile rows only with tiles, the gap with a list too.
+    local dir, gap = rowOf(g, "party", "Richtung der Kacheln"), rowOf(g, "party", "Abstand")
+    o.party, o.partyStyle = true, "list"
+    g:Refresh()
+    assert(dir.disabled and not gap.disabled, "a list has no tile direction")
+    o.partyStyle = "tiles"
+    g:Refresh()
+    assert(not dir.disabled, "tiles do")
+    for _, k in ipairs(keys) do o[k] = was[k] end
+    f:Refresh()
+    g:Refresh()
+    BorometerSettings:Hide()
+end)
+
+test("own colours back: bar edge and portrait ring too", function()
+    local o = ns.Config:Get("ownframes")
+    local was = { o.barEdge, o.barEdgeRGB, o.ringEdge, o.ringEdgeRGB, o.lane, o.laneRGB, o.shieldRGB, o.healAbsorbRGB, o.healRGB }
+    o.barEdge, o.barEdgeRGB, o.ringEdge, o.ringEdgeRGB = "custom", { 1, 0, 0 }, "dark", { 0, 1, 0 }
+    ns.Settings:Open("ownframes", "general")
+    local reset = checkOf(ns.Settings.Page("ownframes"), "general", "Eigene Farben zurücksetzen")
+    reset.scripts.OnClick(reset)
+    assert(o.barEdge == nil and o.barEdgeRGB == nil and o.ringEdgeRGB == nil and o.ringEdge == "dark", "picked colours gone, a choice stays")
+    o.barEdge, o.barEdgeRGB, o.ringEdge, o.ringEdgeRGB, o.lane, o.laneRGB, o.shieldRGB, o.healAbsorbRGB, o.healRGB = unpack(was, 1, 9)
+    BorometerSettings:Hide()
+end)
+
+test("action bars: rows of one bar without effect are dimmed, its texts stay; flash length only with the flash", function()
+    local St, MP, o = ns.Settings, ns.ModulesPage, ns.Config:Get("actionbars")
+    St:Open("actionbars", "bars")
+    local f = St.Page("actionbars")
+    local on, flash = MP.FeatureOn("ActionBars"), o.cdFlash
+    MP.SetFeature("ActionBars", false)
+    o.cdFlash = false
+    f:Refresh()
+    assert(rowOf(f, "bars", "Zeigen").disabled and not checkOf(f, "bars", "Makroname").disabled, "texts work without the arrangement")
+    local from = rowOf(f, "buttons", "Blitz ab einer Abklingzeit von")
+    assert(from.disabled, "no flash, no length")
+    o.cdFlash = true
+    f:Refresh()
+    assert(not from.disabled, "with the flash it counts")
+    MP.SetFeature("ActionBars", on)
+    o.cdFlash = flash
+    f:Refresh()
+    BorometerSettings:Hide()
+end)
+
+test("group tab: its switch is off while the module is off", function()
+    local Cfg, MP = ns.Config, ns.ModulesPage
+    local f = ns.Settings.Page("groupframes")
+    local c = checkOf(f, "party", "Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“")
+    local was, key = Cfg:IsModuleEnabled("RaidControl"), Cfg:Get("raidcontrol").enabled
+    Cfg:Get("raidcontrol").enabled = true
+    Cfg:SetModuleEnabled("RaidControl", false)
+    c.scripts.OnClick(c)
+    assert(MP.FeatureOn("RaidControl"), "it was off, the click switches module and key on")
+    Cfg:SetModuleEnabled("RaidControl", was)
+    Cfg:Get("raidcontrol").enabled = key
+    f:Refresh()
+end)
+
 test("character page: the look \"Bühne\" dims the switches it replaces", function()
     local o = ns.Config:Get("character")
     local was = o.stage
     o.stage = false
     local f = ns.CharacterOptions.Page()
     f:Refresh()
-    local ring = checkOf(f, "character", "Rahmen der Ausrüstung in Qualitätsfarbe")
+    local ring = checkOf(f, "character", "Rand der Ausrüstung in Qualitätsfarbe")
     local names = checkOf(f, "character", "Name und Stufe neben dem Ausrüstungsplatz")
     local level = checkOf(f, "character", "Gegenstandsstufe auf der Ausrüstung")
     assert(ring and names and level and not ring.disabled and not names.disabled, "classic look: both switches work")

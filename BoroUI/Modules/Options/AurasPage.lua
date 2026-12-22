@@ -163,7 +163,7 @@ function P.Build()
 
     -- Allgemein: also styles Blizzard's icons, so free under the gate.
     s.area("general", "Allgemein", { free = true })
-    s.section("Rahmen und Zeit", "Für alle Fenster; ohne eigene Fenster auch für Blizzards Symbole")
+    s.section("Rand und Zeit", "Für alle Fenster; ohne eigene Fenster auch für Blizzards Symbole")
     s.row("Rand", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
         cfgGet("auralook", "border"), cfgSet("auralook", "border"), applyAll))
     s.row("Farbe der Zeit", UI.Choice(f, { { "soft", "Hell" }, { "accent", "Akzent" }, { "white", "Weiß" } },
@@ -173,7 +173,7 @@ function P.Build()
     s.row("Debuff-Typ als", UI.Choice(f, ns.DispelLook.STYLES, cfgGet("dispellook", "style"), cfgSet("dispellook", "style"),
         function() ns.DispelLook.RefreshAll() s.refresh() end))
     s.note("Rechtsklick auf einen Buff bricht ihn ab. Waffenverzauberungen stehen bei den Buffs. Änderungen am Aussehen "
-        .. "wirken außerhalb des Kampfes. Ohne eigene Fenster gelten Rahmen, Zeit und Zuschnitt für Blizzards Symbole, "
+        .. "wirken außerhalb des Kampfes. Ohne eigene Fenster gelten Rand, Zeit und Zuschnitt für Blizzards Symbole, "
         .. "Größe und Reihen dann im Edit Mode.")
     ns.BlizzardPage.Buffs(s, f)
 
