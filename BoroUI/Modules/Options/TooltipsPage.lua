@@ -41,18 +41,17 @@ function P.Units(s, f)
         infoGet("faction"), infoSet("faction"), tips))
     s.note("BoroUI erkennt diese Zeilen nur, wenn ihr Text frei lesbar ist und genau dem entspricht, was das Spiel "
         .. "als Gilde, Fraktion oder „PvP“ meldet. In Instanzen und im Kampf bleiben sie Blizzards.")
-    s.section("Ziel", "Wen die Einheit gerade anvisiert")
+end
+
+function P.More(s)
+    s.section("Ziel, Reittier und Gruppe", "Zusätzliche Zeilen im Tooltip eines Spielers oder Gegners")
     s.check("Ziel der Einheit zeigen", infoGet("target"), infoSet("target"), tips)
     s.note("Eine Zeile „Ziel: Name“ in Klassen- oder Reaktionsfarbe; zielt die Einheit auf dich, steht dort „DICH“. "
         .. "Solange der Tooltip offen ist, fragt BoroUI viermal je Sekunde nach. Gibt das Spiel einen Namen nicht frei "
         .. "(in Instanzen, im Kampf), fehlt die Zeile.")
-end
-
-function P.More(s)
-    s.section("Reittier und Gruppe", "Zusätzliche Zeilen im Tooltip eines Spielers oder Gegners")
     s.check("Reittier aufgesessener Spieler zeigen", infoGet("mount"), infoSet("mount"), tips)
     s.check("Zeigen, wer aus der Gruppe die Einheit im Ziel hat", infoGet("targetedBy"), infoSet("targetedBy"), tips)
-    s.note("Beides wird einmal beim Aufbau des Tooltips ermittelt. Das Reittier steht nur da, wenn das Spiel die "
+    s.note("Reittier und Gruppe werden einmal beim Aufbau des Tooltips ermittelt. Das Reittier steht nur da, wenn das Spiel die "
         .. "Auren freigibt (nicht im Kampf); „Im Ziel von“ fehlt in Instanzen, wo das Spiel den Vergleich sperrt. "
         .. "Mehr als zehn Namen werden als „+N“ gezählt.")
 end
@@ -104,14 +103,14 @@ function P.Build()
     })
 
     s.area("look", "Aussehen")
-    s.section("Hintergrund", "Die Platte hinter dem Text; Blizzards Rahmen ist unsichtbar")
+    s.section("Hintergrund", "Die Platte hinter dem Text; Blizzards Rand ist unsichtbar")
     s.row("Deckkraft", UI.Stepper(f, cfgGet("alpha"), cfgSet("alpha"), 0.4, 1, 0.05, pct, apply))
     s.row("Größe der Tooltips", UI.Stepper(f, cfgGet("scale"), cfgSet("scale"), 0.6, 1.6, 0.05, pct, apply))
-    s.row("Farbe am Rand", UI.Choice(f, { { "quiet", "Leise Kante" }, { "off", "Aus" } },
+    s.row("Farbe am Rand", UI.Choice(f, { { "quiet", "Leiser Rand" }, { "off", "Aus" } },
         cfgGet("edge"), cfgSet("edge"), apply))
-    s.note("„Leise Kante“ färbt den Ring bei Gegenständen in ihrer Qualität (ab Ungewöhnlich) und bei Einheiten in "
+    s.note("„Leiser Rand“ färbt den Rand bei Gegenständen in ihrer Qualität (ab Ungewöhnlich) und bei Einheiten in "
         .. "Klassen- oder Reaktionsfarbe. Gibt das Spiel den Wert gerade nicht frei (im Kampf, in Instanzen), bleibt "
-        .. "der Ring neutral. Die Größe gilt für den Tooltip, die Vergleichs-Tooltips und angeklickte Links.")
+        .. "der Rand neutral. Die Größe gilt für den Tooltip, die Vergleichs-Tooltips und angeklickte Links.")
     s.section("Schrift", "Textschrift für alle Zeilen, die Kopfzeile etwas größer und halbfett")
     s.check("BoroUI-Schrift in Tooltips (Ausschalten wirkt nach /reload)", cfgGet("font"), cfgSet("font"), apply)
     s.needs(cfgGet("font"))

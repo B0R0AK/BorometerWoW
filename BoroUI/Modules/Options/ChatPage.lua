@@ -60,12 +60,17 @@ function P.Build()
         { "none", "Ohne" } }, cfgGet("surface"), cfgSet("surface"), chat))
     s.note("„Verlauf“: dunkel unter den unteren Zeilen, nach oben auslaufend, ohne Kasten. „Nur Kopf“: nur die "
         .. "Reiterzeile hat eine Platte. „Ohne“: der Text steht frei über der Welt, die Kontur hält ihn lesbar.")
+    -- ChatSpotlight's cards take the opacity without a surface too.
+    s.needs(function()
+        return ns.Config:Get("chatskin").surface ~= "none" or C_AddOns.IsAddOnLoaded("ChatSpotlight")
+    end)
     s.row("Deckkraft", UI.Stepper(f, cfgGet("alpha"), cfgSet("alpha"), 0, 1, 0.05, pct, chat))
+    s.needs(nil)
     s.row("Hintergrund zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Maus darüber" } },
         cfgGet("surfaceShow"), cfgSet("surfaceShow"), chat))
     s.check("Kopfband mit den Reitern", cfgGet("head"), cfgSet("head"), chat)
     s.note("Das Kopfband gilt für die BoroUI-Karte: die Reiterzeile als dunkleres Band oben in der Karte.")
-    s.section("Schrift", "Schriftart, Kontur und Größe der Nachrichten")
+    s.section("Schrift", "Schriftart, Kontur und Größe der Nachrichten, und wann sie verblassen")
     s.check("BoroUI-Schrift (Ausschalten wirkt nach /reload)", cfgGet("font"), cfgSet("font"), chat)
     s.needs(function() return ns.Config:Get("chatskin").font ~= false end)
     local function textGet(field)
@@ -81,7 +86,9 @@ function P.Build()
     s.note("„Wie alle“ nimmt BoroUIs Textschrift und die Kontur aus „Schrift und Farben“. Über heller Welt hilft eine "
         .. "Kontur oder ein dicker Schatten. Größe „Wie im Reiter-Menü“: Blizzards Größe je Fenster (Rechtsklick "
         .. "auf den Reiter → Schriftgröße).")
-
+    s.needs(nil)
+    s.row("Text verblasst nach", UI.Choice(f, { { "blizz", "2 min (Blizzard)" }, { "30", "30 s" }, { "60", "1 min" },
+        { "300", "5 min" }, { "never", "Nie" } }, cfgGet("fadeText"), cfgSet("fadeText"), chat))
     ns.BlizzardPage.Chat(s, f)
 
     -- Teile.
@@ -101,6 +108,8 @@ function P.Build()
         .. "auf einen Reiter → Einstellungen → Kanäle. Text-zu-Sprache: /tts und Blizzards Einstellungen "
         .. "(Barrierefreiheit). Chat-Menü: Chatarten über ihre Kürzel (/s, /p, /g …), Emotes über ihre Befehle; die "
         .. "Sprache wählt nur das Menü.")
+    s.note("Teile mit „Maus darüber“ folgen Blizzards eigener Erkennung: sie kommen, wenn der Zeiger kurz auf dem Chat "
+        .. "ruht oder man tippt, und gehen eine Sekunde, nachdem er ihn verlassen hat.")
     s.section("Scrollen", "Leiste rechts neben den Nachrichten")
     row("Scroll-Pfeile", "arrows")
     row("„Zum Ende“-Knopf", "bottom")
@@ -118,17 +127,9 @@ function P.Build()
         cfgGet("inputPos"), cfgSet("inputPos"), chat))
     s.check("Kanal vor dem Text zeigen (z. B. „Sagen:“)", cfgGet("inputHeader"), cfgSet("inputHeader"), chat)
     s.note("Ohne Kanal bleibt sein Platz frei: Blizzard rückt den Text weiter ein. Mit dem Fokus wird Rand oder Linie gold.")
-    s.section("Blizzards Eingabe", "Einstellung des Spiels; BoroUI schaltet sie nur um")
-    s.row("Eingabe zeigen", UI.Choice(f, { { "im", "Nur beim Tippen" }, { "classic", "Immer (klassisch)" } },
-        cvar("chatStyle"), setCvar("chatStyle"), chat))
 
     -- Verhalten.
     s.area("behavior", "Verhalten")
-    s.section("Ruhe", "Wann der Chat leiser wird")
-    s.row("Text verblasst nach", UI.Choice(f, { { "blizz", "2 min (Blizzard)" }, { "30", "30 s" }, { "60", "1 min" },
-        { "300", "5 min" }, { "never", "Nie" } }, cfgGet("fadeText"), cfgSet("fadeText"), chat))
-    s.note("Teile mit „Maus darüber“ folgen Blizzards eigener Erkennung: sie kommen, wenn der Zeiger kurz auf dem Chat "
-        .. "ruht oder man tippt, und gehen eine Sekunde, nachdem er ihn verlassen hat.")
     -- Copying from the chat.
     s.section("Aus dem Chat kopieren", "Die letzten Zeilen als markierbarer Text in einem eigenen Fenster")
     row("Kopieren-Knopf am Chat", "copy")
@@ -140,7 +141,9 @@ function P.Build()
         .. "Spiel im Kampf oder in Instanzen schützt, stehen als „[geschützte Zeile]“ da; nach Ende der Sperre holt "
         .. "„Aktualisieren“ ihren Text nach, ohne Kanal und Zeitstempel. BoroUI liest den Chat nur, es ändert und "
         .. "filtert keine Nachricht.")
-    s.section("Blizzards Schalter", "Einstellungen des Spiels; BoroUI schaltet sie nur um, außerhalb des Kampfes")
+    s.section("Blizzards Chat", "Einstellungen des Spiels; BoroUI schaltet sie nur um, außerhalb des Kampfes")
+    s.row("Eingabe zeigen", UI.Choice(f, { { "im", "Nur beim Tippen" }, { "classic", "Immer (klassisch)" } },
+        cvar("chatStyle"), setCvar("chatStyle"), chat))
     s.row("Zeitstempel", UI.Choice(f, { { "none", "Keine" },
         { stamp("TIMESTAMP_FORMAT_HHMM_24HR", "%H:%M "), "15:27" },
         { stamp("TIMESTAMP_FORMAT_HHMMSS_24HR", "%H:%M:%S "), "15:27:32" },

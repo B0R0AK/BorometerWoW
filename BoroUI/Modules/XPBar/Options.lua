@@ -4,7 +4,7 @@ local _, ns = ...
 local Options = {}
 ns.XPBarOptions = Options
 
-Options.AREAS = { { "bar", "Balken" }, { "text", "Text" }, { "modes", "Modi" } }
+Options.AREAS = { { "bar", "Balken" }, { "text", "Text" }, { "modes", "Inhalt und Verhalten" } }
 -- Label and limits shared with the quick settings (QuickSettings.lua): label, min, max, step.
 Options.WIDTH = { "Breite", 200, 1600, 20 }
 Options.HEIGHT = { "Höhe", 6, 30, 2 }
@@ -47,7 +47,7 @@ local function build()
     s.row(H[1], UI.Stepper(f, getter("height"), setter("height"), H[2], H[3], H[4], px, apply))
     s.row("Ausrichtung", UI.Choice(f, { { "horizontal", "Waagerecht" }, { "vertical", "Senkrecht" } },
         getter("orientation"), setter("orientation"), apply))
-    s.section("Aussehen", "Füllung, Fläche und Rahmen des Balkens")
+    s.section("Aussehen", "Füllung, Fläche und Rand des Balkens")
     s.row("Farbe", UI.Choice(f, { { "glut", "Glut" }, { "class", "Klasse" }, { "classic", "Klassisch" } },
         getter("color"), setter("color"), apply))
     s.row("Textur", UI.Dropdown(f, 220, function()
@@ -57,7 +57,7 @@ local function build()
     end, getter("texture"), setter("texture"), apply))
     s.row("Teilstriche", UI.Choice(f, { { 0, "Keine" }, { 10, "10" }, { 20, "20" } }, getter("ticks"), setter("ticks"), apply))
     s.check("Glühen am Ende der Füllung", getter("glow"), setter("glow"), apply)
-    s.sub("Hintergrund und Rahmen")
+    s.sub("Hintergrund und Rand")
     s.row("Deckkraft", UI.Stepper(f, getter("plateAlpha"), setter("plateAlpha"), 0.2, 1, 0.05, pct, apply))
     s.row("Rand", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
         getter("borderColor"), setter("borderColor"), apply))
@@ -79,13 +79,15 @@ local function build()
     s.section("Anzeige", "Wann und wo der Text steht")
     s.row("Zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Maus darüber" }, { "off", "Aus" } },
         getter("text"), setter("text"), apply))
-    s.needs(function() return cfg().text ~= "off" end)
+    local function textOn() return cfg().text ~= "off" end
+    s.needs(textOn)
     s.row("Platz", UI.Dropdown(f, 220, { { "inside", "Im Balken" }, { "outside", "Daneben (zur Bildschirmmitte)" },
         { "above", "Oben" }, { "below", "Unten" }, { "left", "Links" }, { "right", "Rechts" } },
         getter("textPos"), setter("textPos"), apply))
     s.note("Im Balken ab 14\194\160px Höhe, sonst daneben.")
     -- Text kit: a ready template, the parts below, or an own template.
     s.section("Vorlage", "Was im Text steht: fertige Vorlage, Teile oder eigene Vorlage")
+    s.needs(textOn)
     local XT = ns.XPText
     s.row("Vorlage", UI.Dropdown(f, 240, XT.Choices(), getter("textPreset"), setter("textPreset"), apply))
     local box = UI.Input(f, 300, "z. B. {prozent} · {quest}")
@@ -106,7 +108,7 @@ local function build()
     s.row("Eigene Vorlage", box)
     s.note("Platzhalter: {aktuell} {max} {fehlend} {prozent} {stufe} {quest} {questprozent} {alle} {erholt} {erholtprozent} {nachabgabe} {sitzung} {prostunde} {zeit}")
     s.sub("Teile")
-    s.needs(function() return cfg().textPreset == "parts" end)
+    s.needs(function() return textOn() and cfg().textPreset == "parts" end)
     for _, sw in ipairs({ { "level", "Stufe" }, { "numbers", "Zahlen" }, { "percent", "Prozent" },
         { "quest", "Quest-Erfahrung" }, { "rested", "Erholt" } }) do
         local key = sw[1]
@@ -115,6 +117,7 @@ local function build()
     s.note("Die Teile gelten mit der Vorlage „Teile wie gewählt“.")
     -- Font and outline from the lists of the designers (Look:TextFontChoices, Look.OUTLINE_LIST).
     s.section("Schrift")
+    s.needs(textOn)
     s.row("Schrift", UI.Dropdown(f, 220, function() return ns.Look:TextFontChoices() end, getter("textFont"),
         setter("textFont"), apply, function(k) return ns.Look:FontPath(k) end))
     s.row("Größe", UI.Stepper(f, getter("textSize"), setter("textSize"), 0, 20, 0.5,
@@ -122,6 +125,7 @@ local function build()
     s.row("Kontur", UI.Dropdown(f, 240, function() return ns.Look:OutlineChoices() end,
         function() return cfg().textEdge or "shadow" end, setter("textEdge"), apply))
     s.section("Farben und Zahlen")
+    s.needs(textOn)
     s.row("Stufe", UI.Choice(f, { { "text", "Hell" }, { "accent", "Akzent" } }, getter("levelColor"),
         setter("levelColor"), apply))
     s.row("Prozent", UI.Choice(f, { { "accent", "Akzent" }, { "text", "Hell" } }, getter("percentColor"),
@@ -129,8 +133,8 @@ local function build()
     s.row("Zahlen", UI.Choice(f, { { "full", "12.345" }, { "short", "12.3k" } }, getter("numberFormat"),
         setter("numberFormat"), apply))
 
-    -- Modi: what the bar shows and when.
-    s.area("modes", "Modi")
+    -- What the bar shows and when.
+    s.area("modes", "Inhalt und Verhalten")
     s.section("Inhalt", "Was der Balken zeigt")
     s.row("Balken zeigt", UI.Choice(f, { { "auto", "Automatisch" }, { "xp", "Erfahrung" }, { "rep", "Ruf" },
         { "honor", "Ehre" } }, getter("mode"), setter("mode"), apply))

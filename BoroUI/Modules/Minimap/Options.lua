@@ -6,7 +6,7 @@ local Options = {}
 ns.MinimapOptions = Options
 
 Options.AREAS = { { "shape", "Form und Größe" }, { "head", "Kopfleiste" }, { "buttons", "Knöpfe" },
-    { "fields", "Infofelder" }, { "zoom", "Zoom und Sichtbarkeit" } }
+    { "fields", "Infofelder" }, { "zoom", "Zoom und Drehung" }, { "behavior", "Verhalten" } }
 Options.area = "shape"
 local page
 
@@ -15,7 +15,7 @@ Options.SHAPES = { { "square", "Eckig" }, { "rounded", "Abgerundet" }, { "round"
 Options.ICON_SCALE = { "Größe der Kartensymbole", 0.5, 2, 0.05 }
 Options.MAP_SIZE = { "Breite", 120, 480, 10 }  -- short, like the other cards of the page
 Options.MAP_HEIGHT = { "Höhe", 120, 480, 10 }
-Options.MAP_SCALE = { "Skalierung", 0.5, 2, 0.05 }
+Options.MAP_SCALE = { "Größe der ganzen Karte", 0.5, 2, 0.05 }
 
 local function cfg() return ns.Config:Get("minimap") end
 local function apply()
@@ -128,30 +128,36 @@ local function build()
     local IS, MS, SC = Options.ICON_SCALE, Options.MAP_SIZE, Options.MAP_SCALE
     s.row(IS[1], UI.Stepper(f, getter("iconScale"), setter("iconScale"), IS[2], IS[3], IS[4], pct, apply))
     s.note("Bei 100\194\160% gilt Blizzards Wert aus dem Edit Mode (Minimap, Symbolgröße); jeder andere Wert ist BoroUIs und wird nach dem Edit Mode wieder gesetzt.")
-    s.section("Eigener Rahmen", "Größe und Platz unabhängig von Blizzards Edit Mode")
+    s.section("Größe und Platz", "Ein eigener Rahmen für die Karte, unabhängig von Blizzards Edit Mode")
     reloadCheck(s, "takeover", "Minimap in BoroUIs Rahmen")
     s.needs(getter("takeover"))
     s.row(MS[1], UI.Stepper(f, getter("mapSize"), setter("mapSize"), MS[2], MS[3], MS[4], px, apply))
     -- The height follows the width until it is set; the round map has no height of its own.
     local MH = Options.MAP_HEIGHT
-    local function free() return cfg().shape ~= "round" end
-    s.enable(s.row(MH[1], UI.Stepper(f, function() return select(2, ns.MinimapTakeover.Size()) end, setter("mapHeight"),
-        MH[2], MH[3], MH[4], px, apply)), free)
-    s.enable(s.action("Höhe wie Breite", 190, "Die Karte wird wieder so hoch wie breit", function()
+    s.needs(function() return cfg().takeover and cfg().shape ~= "round" end)
+    s.row(MH[1], UI.Stepper(f, function() return select(2, ns.MinimapTakeover.Size()) end, setter("mapHeight"),
+        MH[2], MH[3], MH[4], px, apply))
+    s.action("Höhe wie Breite", 190, "Die Karte wird wieder so hoch wie breit", function()
         cfg().mapHeight = nil
         apply()
         Options:Refresh()
-    end), free)
+    end)
+    s.needs(getter("takeover"))
     s.note("Rund ist immer so hoch wie breit. Sonst ist die lange Seite höchstens 2,5-mal so lang wie die kurze; mit runden Ecken gibt es fünf feste Seitenverhältnisse.")
     s.row(SC[1], UI.Stepper(f, getter("mapScale"), setter("mapScale"), SC[2], SC[3], SC[4], pct, apply))
     s.note("Ohne eigenen Rahmen bestimmt Blizzards Edit Mode Größe und Platz der Karte.")
     -- Zone map at the card.
-    s.section("Zonenkarte", "Blizzards kleine Zonenkarte an der Minimap, gleich breit und im selben Stil")
+    s.needs(nil)
+    s.sub("Zonenkarte")
     s.row("Zonenkarte andocken", UI.Choice(f, { { "off", "Aus" }, { "below", "Unter der Karte" },
         { "beside", "Neben der Karte" } }, function() return cfg().zoneDock or "off" end, setter("zoneDock"),
         function() if ns.MinimapZoneDock then ns.MinimapZoneDock.Apply() end end))
     s.note("Die Zonenkarte öffnet Blizzard mit der Taste „Zonenkarte“ (Tastaturbelegung, Oberfläche); BoroUI hängt sie dann an und setzt sie beim Abschalten an ihren alten Platz zurück. Im Kampf wartet die Änderung bis nach dem Kampf.")
     s.note("Frei verschieben: Rechtsklick auf den Reiter über der Zonenkarte, „Zonenkarte sperren“ abwählen, dann am Reiter ziehen. BoroUI ändert Blizzards Sperre nicht selbst.")
+    -- Other minimap addons.
+    s.sub("Andere Minimap-Addons")
+    reloadCheck(s, "beside", "Trotzdem BoroUIs Minimap verwenden")
+    s.note("Ist SexyMap, BasicMinimap oder ElvUIs Minimap geladen, lässt BoroUI die Karte in Ruhe.")
     -- Surface and rim.
     s.section("Hintergrund und Rand", "Karte und Kopfleiste als eine Fläche, wie Quest-Tracker und Chat")
     s.row("Hintergrund", UI.Choice(f, { { "card", "Ganz" }, { "head", "Nur Kopf" }, { "glass", "Glas" },
@@ -159,7 +165,7 @@ local function build()
     s.row("Deckkraft", UI.Stepper(f, getter("cardAlpha"), setter("cardAlpha"), 0.2, 1, 0.05, pct, apply))
     s.row("Rand", UI.Stepper(f, getter("rim"), setter("rim"), 0, 12, 1, px, apply))
     s.check("Schleier auf der Karte (nicht bei Rund): dunkelt den oberen und unteren Rand ab", getter("veil"), setter("veil"), apply)
-    s.row("Linie", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
+    s.row("Randfarbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
         getter("borderColor"), setter("borderColor"), apply))
     s.note("Ab 3\194\160px Rand runden sich die Ecken wie beim Quest-Tracker, darunter werden sie eckig. Bei der runden Karte ist der Rand die Breite des Rings.")
 
@@ -188,6 +194,8 @@ local function build()
         { "over", "Auf der Karte" }, { "ring", "Am Ring (runde Karte)" } },
         getter("headPos"), setter("headPos"), apply))
     s.note("Runde Karte: „Auf der Karte“ wirkt wie „Am Ring“, weil ein Band am oberen Rand nicht in den Kreis passt.")
+    -- These do something only while the round map has its ring.
+    s.needs(function() return cfg().head and ns.MinimapLook.Ring() end)
     s.note("Das Textfeld trägt Zonenname, Uhr und Infofelder an der runden Karte.")
     s.row("Textfeld am Ring", UI.Choice(f, { { "plate", "Plakette" }, { "free", "Frei" } },
         function() return cfg().ringField or "plate" end, setter("ringField"), apply))
@@ -196,9 +204,11 @@ local function build()
     s.row("Textfeld: Breite", UI.Stepper(f, function() return cfg().ringFieldWidth or 0.68 end, setter("ringFieldWidth"),
         0.5, 0.9, 0.02, pct, apply))
     s.check("Textfeld: zweite Zeile für Uhr und Infofelder", function() return cfg().ringRow2 ~= false end, setter("ringRow2"), apply)
-    s.row("Farbige Linie am Ring", UI.Choice(f, { { "gold", "Gold" }, { "class", "Klasse" }, { "fine", "Fein" }, { "off", "Aus" } },
+    s.needs(function() return cfg().head and ns.MinimapLook.RingPlate() end)
+    s.row("Farbiger Rand am Ring", UI.Choice(f, { { "gold", "Gold" }, { "class", "Klasse" }, { "fine", "Fein" }, { "off", "Aus" } },
         function() return cfg().ringLine or "gold" end, setter("ringLine"), apply))
     s.check("Striche am Ring (West und Ost)", function() return cfg().ringTicks ~= false end, setter("ringTicks"), apply)
+    s.needs(getter("head"))
     s.check("Gespiegelt (Zone rechts, Uhr und Kalender links)", getter("headMirror"), setter("headMirror"), apply)
     s.row("Höhe", UI.Stepper(f, getter("headHeight"), setter("headHeight"), 18, 40, 1, px, apply))
     s.row("Hintergrund des Kopfs", UI.Choice(f, { { "band", "Dunkles Band" }, { "dark", "Dunkel" }, { "flat", "Ohne" } },
@@ -238,36 +248,38 @@ local function build()
     -- Knöpfe.
     s.area("buttons", "Knöpfe")
     s.section("Knöpfe in der Kopfleiste", "Welche von Blizzards Knöpfen die Leiste zeigt")
-    -- Always, only under the pointer, or never.
+    -- Always, only under the pointer, or never. isOn, setOn: where the button keeps on and off.
     local WHEN = { { "always", "Immer" }, { "hover", "Unter der Maus" }, { "never", "Nie" } }
-    local function when(key, label)
+    local function when(key, label, isOn, setOn, changed)
         s.row(label, UI.Choice(f, WHEN, function()
-            if cfg().show[key] == false then return "never" end
+            if not isOn() then return "never" end
             return type(cfg().buttonMode) == "table" and cfg().buttonMode[key] == "hover" and "hover" or "always"
         end, function(v)
             local o = cfg()
             if type(o.buttonMode) ~= "table" then o.buttonMode = {} end
-            o.show[key] = v ~= "never"
+            setOn(v ~= "never")
             o.buttonMode[key] = v == "hover" and "hover" or nil
-        end, apply))
+        end, changed or apply))
     end
-    when("tracking", "Lupe (Verfolgung)")
-    when("calendar", "Kalender")
-    when("compartment", "Addon-Fach (Zahl)")
-    s.row("BoroUI-Knopf", UI.Choice(f, { WHEN[1], WHEN[2] }, function()
-        return type(cfg().buttonMode) == "table" and cfg().buttonMode.boro == "hover" and "hover" or "always"
-    end, function(v)
-        local o = cfg()
-        if type(o.buttonMode) ~= "table" then o.buttonMode = {} end
-        o.buttonMode.boro = v == "hover" and "hover" or nil
-    end, apply))
+    local function whenHead(key, label)
+        when(key, label, shown(key), function(on) cfg().show[key] = on end)
+    end
+    -- "All only under the pointer" wins over the single choices.
+    s.check("Alle Knöpfe nur zeigen, wenn die Maus auf der Karte ist", getter("buttonHover"), setter("buttonHover"), apply)
+    s.note("Ist er an, gilt „Unter der Maus“ für jeden Knopf, auch für den BoroUI-Knopf; was auf „Nie“ steht, bleibt weg.")
+    local function single() return not cfg().buttonHover end
+    s.needs(single)
+    whenHead("tracking", "Lupe (Verfolgung)")
+    whenHead("calendar", "Kalender")
+    whenHead("compartment", "Addon-Fach (Zahl)")
+    s.needs(nil)
     showCheck(s, "zoom", "Zoom-Knöpfe (+ / –)")
     showCheck(s, "diel", "Tag / Nacht (Sonne, Mond)")
     s.row("Hintergrund", UI.Choice(f, { { "plates", "Kästen" }, { "plain", "Nur unter der Maus" } },
         getter("headButtons"), setter("headButtons"), apply))
     s.row("Platz", UI.Choice(f, { { "head", "Kopfleiste" }, { "foot", "Fußleiste" } },
         function() return cfg().buttonsPos or "head" end, setter("buttonsPos"), apply))
-    s.check("Alle Knöpfe nur zeigen, wenn die Maus auf der Karte ist", getter("buttonHover"), setter("buttonHover"), apply)
+    s.row("Größe", UI.Stepper(f, getter("headItemScale"), setter("headItemScale"), 0.6, 1.6, 0.05, pct, apply))
     s.sub("Versatz der Knöpfe")
     offsetRows("tracking", "Lupe: Versatz X", "Lupe: Versatz Y")
     offsetRows("calendar", "Kalender: Versatz X", "Kalender: Versatz Y")
@@ -275,13 +287,13 @@ local function build()
     offsetRows("zoom", "Zoom-Knöpfe: Versatz X", "Zoom-Knöpfe: Versatz Y")
     s.note("X verschiebt waagerecht (negativ nach links), Y senkrecht (negativ nach unten). Knöpfe am Ring der runden Karte folgen dem Versatz nicht.")
     s.section("Knöpfe auf dem Ring", "Runde Karte mit Platz „Am Ring“: wo die Knöpfe auf dem Ring stehen")
+    s.needs(ns.MinimapLook.Ring)
     s.row("Seite", UI.Choice(f, { { "right", "Rechts" }, { "left", "Links" } },
         function() return cfg().ringSide or "right" end, setter("ringSide"), apply))
     s.row("Erster Knopf", UI.Stepper(f, function() return cfg().ringStart or 52 end, setter("ringStart"), 10, 80, 2,
         function(v) return ("%d\194\176"):format(v) end, apply))
     s.row("Abstand", UI.Stepper(f, function() return cfg().ringGap or 4 end, setter("ringGap"), 0, 16, 1, px, apply))
     s.note("Zoom und BoroUI-Knopf sitzen beim breiten Ring (Feld „Plakette“) ebenfalls auf dem Ring; der Zoom erscheint wie bei Blizzard erst unter der Maus.")
-    s.row("Größe", UI.Stepper(f, getter("headItemScale"), setter("headItemScale"), 0.6, 1.6, 0.05, pct, apply))
     s.section("Post und Handwerk", "Das Symbol für neue Post und Handwerksaufträge")
     s.row("Ecke", UI.Choice(f, { CORNERS[1], CORNERS[2], CORNERS[3], CORNERS[4], { "head", "Kopfleiste" } },
         getter("indicatorPos"), setter("indicatorPos"), apply))
@@ -295,8 +307,13 @@ local function build()
     s.needs(function() return shown("landing")() or shown("event")() end)
     s.row("Ecke", UI.Choice(f, CORNERS, getter("extraPos"), setter("extraPos"), apply))
     s.section("BoroUI-Knopf", "Öffnet die Einstellungen; ziehen verschiebt ihn am Rand der Karte")
-    s.check("BoroUI-Knopf auf der Karte", function() return cfg().button ~= false end,
-        function(v) cfg().button = v end, function() if ns.MinimapButton then ns.MinimapButton:Apply() end end)
+    s.needs(single)
+    when("boro", "BoroUI-Knopf", function() return cfg().button ~= false end, function(on) cfg().button = on end,
+        function()
+            apply()
+            if ns.MinimapButton then ns.MinimapButton:Apply() end
+        end)
+    s.needs(function() return cfg().button ~= false end)
     s.action("Knopf zurücksetzen", 170, "Setzt den Knopf an seinen Platz am Rand der Karte",
         function() if ns.MinimapButton then ns.MinimapButton:Reset() end end)
     s.section("Addon-Tasche", "Knöpfe anderer Addons gesammelt; Rechtsklick auf die Karte öffnet sie")
@@ -304,10 +321,10 @@ local function build()
     s.needs(getter("tray"))
     s.row("Je Reihe", UI.Stepper(f, getter("trayColumns"), setter("trayColumns"), 2, 10, 1,
         function(v) return ("%d"):format(v) end, apply))
-    s.row("Größe", UI.Stepper(f, getter("traySize"), setter("traySize"), 20, 44, 2, px, apply))
+    s.row("Knopfgröße", UI.Stepper(f, getter("traySize"), setter("traySize"), 20, 44, 2, px, apply))
     -- The tray's scale lives in "elementScale" (one table for BoroUI's windows); only shown here.
     local function es() return ns.Config:Get("elementScale") end
-    s.row("Skalierung der Tasche", UI.Stepper(f, function() return es().tray end, function(v) es().tray = v end, 0.5, 2, 0.05,
+    s.row("Größe des ganzen Fensters", UI.Stepper(f, function() return es().tray end, function(v) es().tray = v end, 0.5, 2, 0.05,
         pct, function() if ns.UIScale then ns.UIScale:ApplyElements() end end))
     -- Addon tray.
     local function trayModes() if ns.MinimapTray and ns.MinimapTray:Ready() then ns.MinimapTray:ApplyModes() end end
@@ -340,18 +357,28 @@ local function build()
     s.section("Reihenfolge", "Von links nach rechts, in Kopf- und Fußleiste")
     Options.order = s.custom(orderList(f, apply), #F.KEYS * 28 + 4)
     s.section("Einzelne Felder")
+    -- The info bar shows the same fields.
+    local function placed(key)
+        return function()
+            local bar = ns.Config:Get("infobar")
+            return F.Place(key) ~= "off" or bar.enabled and bar.fields[key]
+        end
+    end
+    s.needs(placed("latency"))
     s.row("Latenz", UI.Choice(f, { { "world", "Welt" }, { "home", "Heim" }, { "both", "Beide" } },
         getter("latencyKind"), setter("latencyKind"), apply))
+    s.needs(placed("reset"))
     s.row("Reset", UI.Choice(f, { { "daily", "Täglich" }, { "weekly", "Wöchentlich" } },
         getter("resetKind"), setter("resetKind"), apply))
+    s.needs(function() return F.Place("difficulty") == "badge" end)
     s.row("Marke der Schwierigkeit", UI.Choice(f, { { "TOPLEFT", "Oben links" }, { "TOP", "Oben Mitte" },
         { "TOPRIGHT", "Oben rechts" }, { "BOTTOMLEFT", "Unten links" }, { "BOTTOMRIGHT", "Unten rechts" } },
         getter("difficultyPos"), setter("difficultyPos"), apply))
 
-    -- Zoom und Sichtbarkeit.
-    s.area("zoom", "Zoom und Sichtbarkeit")
+    -- Zoom und Drehung.
+    s.area("zoom", "Zoom und Drehung")
     s.section("Zoom und Koordinaten")
-    s.row("Maßstab", UI.Stepper(f, getter("mapZoom"), setter("mapZoom"), 0, 5, 1,
+    s.row("Zoomstufe", UI.Stepper(f, getter("mapZoom"), setter("mapZoom"), 0, 5, 1,
         function(v) return v == 0 and L("Weit") or ("%s %d"):format(L("Zoom"), v) end, function()
             if Minimap and Minimap.SetZoom then Minimap:SetZoom(cfg().mapZoom or 0) end
         end))
@@ -361,29 +388,19 @@ local function build()
     s.check("Koordinaten unten auf der Karte", getter("coords"), setter("coords"), apply)
     s.needs(getter("coords"))
     offsetRows("coords", "Koordinaten: Versatz X", "Koordinaten: Versatz Y")
-    s.needs(nil)
     -- Turning map and north mark.
     s.section("Drehung", "Die Karte mit dem Blick drehen oder Norden oben halten")
     local function north() if ns.MinimapNorth then ns.MinimapNorth.Apply() end end
     s.row("Karte drehen", UI.Choice(f, { { "edit", "Wie im Edit Mode" }, { "on", "Drehen" }, { "off", "Norden oben" } },
         function() return cfg().rotate or "edit" end, setter("rotate"), north))
     s.check("Nordmarke am Rand", function() return cfg().north ~= false end, setter("north"), north)
+    s.needs(function() return cfg().north ~= false end)
     s.check("Nordmarke auch zeigen, wenn die Karte sich nicht dreht", getter("northAlways"), setter("northAlways"), north)
     offsetRows("north", "Nordmarke: Versatz X", "Nordmarke: Versatz Y", north)
     s.note("„Drehen“ und „Norden oben“ setzt BoroUI außerhalb des Kampfes und nach jedem Edit Mode wieder; „Wie im Edit Mode“ lässt Blizzards Einstellung gelten. Die Nordmarke wandert mit, solange die Karte sich dreht; in Instanzen nennt das Spiel keine Blickrichtung, dann fehlt sie.")
-    -- Who pinged.
-    s.section("Pings", "Wer auf die Karte gepingt hat")
-    s.check("Zeigen, wer gepingt hat", getter("pingName"), setter("pingName"), apply)
-    s.needs(getter("pingName"))
-    s.check("Auch eigene Pings", function() return cfg().pingOwn ~= false end, setter("pingOwn"), apply)
-    s.needs(nil)
-    s.note("Der Name steht kurz unten auf der Karte. In Instanzen kann das Spiel den Namen verbergen; eigene Pings lassen sich nur ausnehmen, wo das Spiel den Pingenden offen nennt.")
-    s.section("Klicks auf die Karte", "Rechtsklick öffnet die Addon-Tasche; der Mittelklick öffnet das Mikromenü mit BoroUI oder ist frei wählbar")
-    s.row("Mittelklick", UI.Choice(f, { { "micro", "Mikromenü" }, { "ping", "Ping" }, { "tracking", "Verfolgung" }, { "calendar", "Kalender" },
-        { "map", "Weltkarte" }, { "none", "Nichts" } }, getter("middleClick"), setter("middleClick"), apply))
-    s.row("Rechtsklick", UI.Choice(f, { { "tray", "Addon-Tasche" }, { "tracking", "Verfolgung" }, { "micro", "Mikromenü" },
-        { "calendar", "Kalender" }, { "map", "Weltkarte" }, { "none", "Nichts" } },
-        function() return cfg().rightClick or "tray" end, setter("rightClick"), apply))
+
+    -- Verhalten.
+    s.area("behavior", "Verhalten")
     s.section("Kampf und Instanzen", "Die Karte abdunkeln oder ausblenden; ausgeblendet nimmt sie auch keine Klicks an")
     local function situ() if mm.SituationAlpha then mm.SituationAlpha() end end
     local MODES = { { "none", "Normal" }, { "fade", "Abdunkeln" }, { "hide", "Ausblenden" } }
@@ -395,14 +412,25 @@ local function build()
         local o = cfg()
         return o.combatMode == "fade" or o.instanceMode == "fade" or o.pvpMode == "fade" or o.scenarioMode == "fade"
     end)
-    s.row("Abgedunkelt", UI.Stepper(f, getter("combatAlpha"), setter("combatAlpha"), 0.1, 0.9, 0.05, pct, situ))
-    s.section("Unter der Maus", "Die Karte oder nur ihre Leisten erst zeigen, wenn der Mauszeiger darauf steht")
+    s.row("Deckkraft, wenn abgedunkelt", UI.Stepper(f, getter("combatAlpha"), setter("combatAlpha"), 0.1, 0.9, 0.05, pct, situ))
+    s.needs(nil)
+    s.sub("Unter der Maus")
     s.row("Einblenden", UI.Choice(f, { { "off", "Immer sichtbar" }, { "all", "Ganze Karte" }, { "bars", "Nur Leisten" } },
         getter("hover"), setter("hover"), situ))
+    s.note("„Ganze Karte“ und „Nur Leisten“ zeigen sie erst, wenn der Mauszeiger darauf steht.")
     s.note("Tastenbelegung „Minimap ein/aus“: im Spielmenü unter Optionen, Tastaturbelegung, Addons (BoroUI), oder /boro minimap toggle.")
-    -- Other minimap addons.
-    s.section("Andere Minimap-Addons", "Ist SexyMap, BasicMinimap oder ElvUIs Minimap geladen, lässt BoroUI die Karte in Ruhe")
-    reloadCheck(s, "beside", "Trotzdem BoroUIs Minimap verwenden")
+    s.section("Klicks auf die Karte", "Rechtsklick öffnet die Addon-Tasche; der Mittelklick öffnet das Mikromenü mit BoroUI oder ist frei wählbar")
+    s.row("Mittelklick", UI.Choice(f, { { "micro", "Mikromenü" }, { "ping", "Ping" }, { "tracking", "Verfolgung" }, { "calendar", "Kalender" },
+        { "map", "Weltkarte" }, { "none", "Nichts" } }, getter("middleClick"), setter("middleClick"), apply))
+    s.row("Rechtsklick", UI.Choice(f, { { "tray", "Addon-Tasche" }, { "tracking", "Verfolgung" }, { "micro", "Mikromenü" },
+        { "calendar", "Kalender" }, { "map", "Weltkarte" }, { "none", "Nichts" } },
+        function() return cfg().rightClick or "tray" end, setter("rightClick"), apply))
+    -- Who pinged.
+    s.section("Pings", "Wer auf die Karte gepingt hat")
+    s.check("Zeigen, wer gepingt hat", getter("pingName"), setter("pingName"), apply)
+    s.needs(getter("pingName"))
+    s.check("Auch eigene Pings", function() return cfg().pingOwn ~= false end, setter("pingOwn"), apply)
+    s.note("Der Name steht kurz unten auf der Karte. In Instanzen kann das Spiel den Namen verbergen; eigene Pings lassen sich nur ausnehmen, wo das Spiel den Pingenden offen nennt.")
 
     return Head.Finish(s, f, Options.area)
 end
