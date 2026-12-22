@@ -4151,7 +4151,7 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
         end
     end
     -- Everything of the group in one area.
-    for _, t in ipairs({ "Group frames", "Size, texts and colours", "Colour by a buff" }) do
+    for _, t in ipairs({ "Group frames", "Texts and arrangement" }) do
         assert(titles[t], "group area holds " .. t)
     end
     -- The auras of group and raid stand in an area each, easy to find.
@@ -4169,14 +4169,15 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
         if sec.area == "general" and sec.head then general[sec.head.searchText] = true end
     end
     assert(general["Colour by debuffs"] and general["Only in the designer"], "general holds Only in the designer and the debuff colouring")
+    assert(general["Colour by a buff"] and not titles["Colour by a buff"], "one card for the buff colouring, for all frames")
     -- Every window area but general, raid and cast bars has its own size card and designer.
     for _, a in ipairs({ "player", "target", "pet", "party", "boss" }) do
         local size, lead = false, false
         for _, sec in ipairs(a == "party" and f.sections or uf.sections) do
-            if sec.area == a and sec.key == a .. "/Größe, Texte und Farben" then size = true end
+            if sec.area == a and sec.key == a .. "/Texte und Anordnung" then size = true end
             if sec.area == a and sec.bare then lead = true end
         end
-        assert(size and lead, a .. ": size card and designer line")
+        assert(size and lead, a .. ": text card and designer line")
         assert(P.AreaFrame(a) ~= nil, a .. ": designer frame")
     end
     -- The designer opens with the area's window, also the shared party setting.
@@ -4199,9 +4200,9 @@ test("Boro Frames: head with action tiles, areas by window, chips, search opens 
     St:GoTo(hit)
     assert(f.area == "pet", "pet area")
     -- The same label in two areas: one hit each.
-    local widths = 0
-    for _, e in ipairs(St:Search("width")) do if e.key == "ownframes" and e.text == "Width" then widths = widths + 1 end end
-    assert(widths >= 2, "width found in several areas")
+    local names = 0
+    for _, e in ipairs(St:Search("name")) do if e.key == "ownframes" and e.text == "Name" then names = names + 1 end end
+    assert(names >= 2, "the name's switch found in several areas")
     -- Opening the page for a mover: its area.
     St:Open("ownframes", "boss")
     assert(f.area == "boss", "opened on the boss area")
@@ -12649,6 +12650,19 @@ test("designer: copy the layout between any frames, elements or all, asks first,
     local st = ff.sets.frame[4]
     assert(st.shown and not ff.sets.tier[2].shown and ff.design.shown, "frame fields shown, tier fields not")
     assert(ff.sets.frame[3].text == ns.L("Breite"), "width field")
+    -- The portrait's own size: only in the design "Rund".
+    local all = ns.Config:Get("ownframes")
+    local style, size, pcfg = all.style, OF.FrameConfig(D.Current()).portraitSize, OF.FrameConfig(D.Current())
+    local ps = ff.sets.frame.portrait
+    all.style = "flat"
+    D.Pick(nil)
+    assert(ps.shown and ps.disabled, "flat: no portrait size")
+    all.style = "round"
+    D.Pick(nil)
+    assert(not ps.disabled, "round: it counts")
+    ps.Commit(60)
+    assert(pcfg.portraitSize == 60, "stored where the page stored it")
+    all.style, pcfg.portraitSize = style, size
     -- Tab walks through the elements on the frame, Shift+Tab back.
     local key = win:GetScript("OnKeyDown")
     key(win, "TAB")
@@ -14262,29 +14276,23 @@ test("unit frames: rows that have no effect are dimmed", function()
     local St, o = ns.Settings, ns.Config:Get("ownframes")
     St:Open("ownframes", "general")
     local f = St.Page("ownframes")
-    local keys = { "style", "colorMode", "threat", "healPrediction", "party", "partyStyle" }
+    local keys = { "style", "threat", "healPrediction", "party", "partyStyle" }
     local was = {}
     for _, k in ipairs(keys) do was[k] = o[k] end
-    local fc = ns.OwnFramesModule.FrameConfig("player")
-    local mode, own = fc.colorMode, fc.fixedColor
-    local fixed, crest = rowOf(f, "general", "Feste Farbe"), checkOf(f, "general", "Ruhe-Glühen am eigenen Porträt")
     local enemy, ring = checkOf(f, "general", "Aggro auch an Ziel, Fokus und Boss zeigen"), rowOf(f, "general", "Aggro im Design „Rund“")
     local ends, after = rowOf(f, "general", "Balkenende"), rowOf(f, "general", "Kraftfarbe")
     local reset = checkOf(f, "general", "Eigene Farben zurücksetzen")
     -- Everything on.
-    o.style, o.colorMode, o.threat, o.healPrediction = "round", "fixed", true, true
+    local heal = rowOf(f, "general", "Heilabsorption")
+    local barrier = rowOf(f, "general", "Schild")
+    o.style, o.threat, o.healPrediction = "round", true, true
     f:Refresh()
-    for i, c in ipairs({ fixed, crest, enemy, ring, ends, after, reset }) do assert(not c.disabled, "all count: " .. i) end
+    for i, c in ipairs({ enemy, ring, ends, heal, barrier, after, reset }) do assert(not c.disabled, "all count: " .. i) end
     -- The masters off: only their own rows go dim.
-    o.style, o.colorMode, o.threat, o.healPrediction = "flat", "class", false, false
+    o.style, o.threat, o.healPrediction = "flat", false, false
     f:Refresh()
-    for i, c in ipairs({ fixed, crest, enemy, ring, ends }) do assert(c.disabled, "no effect: " .. i) end
-    assert(not after.disabled and not reset.disabled, "the rows behind them stay")
-    -- One window alone on "Fest" takes the colour for all.
-    fc.colorMode, fc.fixedColor = "fixed", nil
-    f:Refresh()
-    assert(not fixed.disabled, "a window uses the colour")
-    fc.colorMode, fc.fixedColor = mode, own
+    for i, c in ipairs({ enemy, ring, ends, heal }) do assert(c.disabled, "no effect: " .. i) end
+    assert(not after.disabled and not reset.disabled and not barrier.disabled, "the rows behind them stay")
     -- Aura rows follow the block's own switch; the next block has its own.
     local g = St.Page("groupframes")
     local e = ns.OwnFramesModule.AuraEntry("party", "debuffs", true)
@@ -14301,16 +14309,187 @@ test("unit frames: rows that have no effect are dimmed", function()
     assert(not size.disabled and not pick.rows[1].disabled, "on again")
     e.show = show
     -- Tile rows only with tiles, the gap with a list too.
-    local dir, gap = rowOf(g, "party", "Richtung der Kacheln"), rowOf(g, "party", "Abstand")
+    local per, gap = rowOf(g, "party", "Je Reihe"), rowOf(g, "party", "Abstand")
     o.party, o.partyStyle = true, "list"
     g:Refresh()
-    assert(dir.disabled and not gap.disabled, "a list has no tile direction")
+    assert(per.disabled and not gap.disabled, "a list has no tiles per row")
     o.partyStyle = "tiles"
     g:Refresh()
-    assert(not dir.disabled, "tiles do")
+    assert(not per.disabled, "tiles do")
     for _, k in ipairs(keys) do o[k] = was[k] end
     f:Refresh()
     g:Refresh()
+    BorometerSettings:Hide()
+end)
+
+-- Clicks the value of a choice; one too wide for its row is a dropdown and opens its list first.
+local function pick(row, value)
+    if row.dropdown or not row.items then
+        local dd = row.dropdown or row
+        dd.scripts.OnClick(dd)
+        for i, c in ipairs(row.choices) do
+            if c[1] == value then
+                local line = BorometerDropdownList.rows[i]
+                return line.scripts.OnClick(line)
+            end
+        end
+    else
+        for _, b in ipairs(row.items) do if b.value == value then return b.scripts.OnClick(b) end end
+    end
+    error("no such step: " .. tostring(value))
+end
+-- The value a choice shows as chosen.
+local function chosen(row)
+    for _, b in ipairs(row.items) do if b.active then return b.value end end
+end
+
+test("unit frames: joined choices read and write the old keys", function()
+    local St, OF, L = ns.Settings, ns.OwnFramesModule, ns.L
+    local o = ns.Config:Get("ownframes")
+    local was = ns.Copy(o)
+    St:Open("ownframes", "general")
+    local f = St.Page("ownframes")
+    -- Health colour: a colour's name is mode "fixed" with that colour.
+    local life = rowOf(f, "general", "Lebensfarbe")
+    pick(life, "frost")
+    assert(o.colorMode == "fixed" and o.fixedColor == "frost" and life.label.text == L("Frost"), "a fixed colour is one step")
+    pick(life, "gradient")
+    assert(o.colorMode == "gradient" and o.fixedColor == "frost" and life.label.text == L("Nach Leben"), "a rule is another")
+    -- Background and outlines: the swatch stands on the same line and sets "custom".
+    for _, e in ipairs({ { "Hintergrund", "lane", "pitch" }, { "Rand der Balken", "barEdge", "dark" }, { "Porträtring", "ringEdge", "dark" } }) do
+        local row, field = rowOf(f, "general", e[1]), e[2]
+        o[field .. "RGB"] = { 0.1, 0.2, 0.3 }
+        o[field] = "custom"
+        f:Refresh()
+        assert(chosen(row) == nil and row.swatch, e[1] .. ": own colour, no other step lit")
+        pick(row, e[3])
+        assert(o[field] == e[3] and chosen(row) == e[3], e[1] .. ": a step of the choice")
+        local old = ColorPickerFrame
+        ColorPickerFrame = { SetupColorPickerAndShow = function(_, i) i.swatchFunc() end, GetColorRGB = function() return 0.5, 0.6, 0.7 end,
+            SetFrameStrata = function() end, SetToplevel = function() end, Raise = function() end }
+        row.swatch.scripts.OnClick(row.swatch)
+        ColorPickerFrame = old
+        assert(o[field] == "custom" and o[field .. "RGB"][3] == 0.7 and chosen(row) == nil, e[1] .. ": picked colour")
+    end
+    -- State instead of health.
+    local state = rowOf(f, "general", "Zustand statt Leben")
+    for _, e in ipairs({ { "off", false, false }, { "dead", true, false }, { "away", true, true } }) do
+        pick(state, e[1])
+        assert(o.statusText == e[2] and o.statusAway == e[3] and chosen(state) == e[1], "state: " .. e[1])
+    end
+    o.statusText = false
+    f:Refresh()
+    assert(chosen(state) == nil and o.statusAway, "only AFK and DND: kept, no step lit")
+    -- Health text of one window: the old switch reads as "Aus".
+    local text, pet = rowOf(f, "pet", "Lebenstext"), OF.FrameConfig("pet")
+    pet.showHealth, pet.text = false, nil
+    f:Refresh()
+    assert(chosen(text) == "none" and pet.showHealth == false, "switched off reads as Aus")
+    pick(text, "both")
+    assert(pet.showHealth and pet.text == "both", "a text switches it on")
+    pick(text, "none")
+    assert(pet.text == "none" and chosen(text) == "none")
+    pick(text, "all")
+    assert(pet.showHealth and pet.text == nil and chosen(text) == "all")
+    -- Party: list or tiles with a direction.
+    local g = St.Page("groupframes")
+    local style = rowOf(g, "party", "Anordnung")
+    pick(style, "vertical")
+    assert(o.partyStyle == "tiles" and o.partyDir == "vertical")
+    pick(style, "horizontal")
+    assert(o.partyStyle == "tiles" and o.partyDir == "horizontal")
+    pick(style, "list")
+    assert(o.partyStyle == "list" and o.partyDir == "horizontal", "the direction is kept")
+    -- Raid groups: a stored list with gaps works on until another step is chosen.
+    local shown = rowOf(g, "raid", "Gezeigte Raidgruppen")
+    o.raid.groups = { true, true, false, false, true, false, false, false }
+    g:Refresh()
+    assert(shown.label.text == "1, 2, 5" and #OF.Raid.Block("raid20").shown == 3, "the gaps stay")
+    pick(shown, 4)
+    for i = 1, 8 do assert(o.raid.groups[i] == (i <= 4), "group " .. i) end
+    assert(shown.label.text == L("1 bis %d"):format(4), shown.label.text)
+    for k in pairs(o) do o[k] = was[k] end
+    for k, v in pairs(was) do o[k] = v end
+    OF:Apply()
+    f:Refresh()
+    g:Refresh()
+    BorometerSettings:Hide()
+end)
+
+test("unit frames: one card colours all windows by a buff", function()
+    local St, OF = ns.Settings, ns.OwnFramesModule
+    local o = ns.Config:Get("ownframes")
+    local was = ns.Copy(o.frames)
+    local function tint(k) return OF.FrameConfig(k).bufftint end
+    for _, fr in pairs(o.frames) do fr.bufftint = nil end
+    OF.FrameConfig("target").bufftint = { enabled = true, spell = 774, kind = "buff", mine = false, color = "jade", mode = "wash", alpha = 0.3 }
+    OF.FrameConfig("party").bufftint = { enabled = false, spell = 17, color = "gold" }
+    St:Open("ownframes", "general")
+    local f = St.Page("ownframes")
+    f:Refresh()
+    local trig, color = rowOf(f, "general", "Auslöser"), rowOf(f, "general", "Farbe")
+    -- The debuff card has a row of the same name; this card's comes later.
+    local area
+    for i, it in ipairs(f.items) do if it.obj.text == ns.L("Farbe liegt auf") then area = f.items[i + 1].obj end end
+    local spell = rowOf(f, "general", "Zauber")
+    local on = {}
+    for _, g in ipairs(ns.OwnFramesBlocks.TINT_GROUPS) do on[g[1]] = checkOf(f, "general", g[1]) end
+    assert(on["Ziel und Fokus"].checked and not on["Gruppe"].checked and not on["Raid"].checked, "one window in use lights its group")
+    assert(trig.choices[2][1] == "anyBuff" and spell.text == "774" and tint("player") == nil, "showing the card stores nothing")
+    -- A group switched on takes what the card shows; windows of another group stay.
+    on["Raid"].scripts.OnClick(on["Raid"])
+    for _, t in ipairs(OF.Raid.Tiers()) do assert(tint(t.id).enabled and tint(t.id).spell == 774 and tint(t.id).mine == false, t.id) end
+    assert(tint("focus") == nil and tint("party").spell == 17, "others untouched")
+    -- A value goes to every window in use, as a table of its own.
+    pick(area, "fill")
+    pick(color, "crimson")
+    assert(tint("target").mode == "fill" and tint("raid40").mode == "fill" and tint("raid20").color == "crimson"
+        and tint("party").color == "gold", "written to all in use only")
+    pick(trig, "debuff")
+    assert(tint("target").kind == "debuff" and tint("target").mine and not tint("target").anyOwn and tint("raid30").kind == "debuff")
+    spell.text = "139"
+    spell.scripts.OnEnterPressed(spell)
+    assert(tint("target").spell == 139 and tint("raid20").spell == 139 and tint("party").spell == 17, "the spell too")
+    pick(trig, "anyDebuff")
+    assert(tint("raid20").anyOwn and tint("raid20").spell == nil and spell:GetAlpha() < 1, "any debuff needs no spell")
+    pick(trig, "anyBuff")
+    assert(tint("raid20").kind == "buff" and tint("raid20").mine == false and not tint("raid20").anyOwn and spell:GetAlpha() == 1)
+    pick(trig, "buff")
+    assert(tint("target").mine == true)
+    -- Off again: the values stay, the rows dim.
+    on["Raid"].scripts.OnClick(on["Raid"])
+    on["Ziel und Fokus"].scripts.OnClick(on["Ziel und Fokus"])
+    assert(not tint("raid20").enabled and not tint("target").enabled and tint("target").color == "crimson" and color.disabled
+        and color.swatch.disabled and not on["Raid"].disabled, "off")
+    for k, fr in pairs(o.frames) do fr.bufftint = was[k] and was[k].bufftint end
+    OF:Apply()
+    f:Refresh()
+    BorometerSettings:Hide()
+end)
+
+test("unit frames and cast bars: sizes left the pages, a button leads to each", function()
+    local St, OF = ns.Settings, ns.OwnFramesModule
+    St:Open("ownframes", "general")
+    local f, g, c = St.Page("ownframes"), St.Page("groupframes"), St.Page("castbars")
+    for _, a in ipairs({ "player", "target", "pet", "boss" }) do
+        assert(not rowOf(f, a, "Breite") and not rowOf(f, a, "Lebensfarbe") and checkOf(f, a, "Größe im Designer …"), a)
+    end
+    local open = checkOf(f, "boss", "Größe im Designer …")
+    open.scripts.OnClick(open)
+    assert(OF.Designer.Current() == "boss", "the designer opens with that window")
+    OF.Designer._state():Hide()
+    assert(not rowOf(g, "raid", "Kachelbreite") and checkOf(g, "raid", "Abstände …") and checkOf(g, "raid", "Designer für diese Stufe öffnen"))
+    -- The gaps' button starts the move mode with the raid's quick settings.
+    local move, was, id = checkOf(g, "raid", "Abstände …"), ns.BlizzardPage.MoveOne, nil
+    ns.BlizzardPage.MoveOne = function(i) id = i end
+    move.scripts.OnClick(move)
+    ns.BlizzardPage.MoveOne = was
+    assert(id == "Unit_" .. OF.Raid.Tiers()[1].id, "the tier's block: " .. tostring(id))
+    assert(not rowOf(c, nil, "Abstand zum Fenster") and rowOf(c, nil, "Platz") and checkOf(c, nil, "Zauberleiste gestalten"))
+    local place = checkOf(c, nil, "Abstand und Breite …")
+    place.scripts.OnClick(place)
+    assert(OF.Designer.Current() == "player" and OF.Designer.Cast.picked, "the designer opens on the cast bar")
+    OF.Designer._state():Hide()
     BorometerSettings:Hide()
 end)
 
@@ -28257,7 +28436,7 @@ test("designer windows follow the settings' look: title in capitals, no line, li
     assert(card and card.ring == nil, "the element list is a card without an edge")
     -- Nothing picked: the reset button stands below the frame's fields, not on them.
     D.Pick(nil)
-    assert(D._resetAll.points[1][2] == 0 and D._resetAll.points[1][3] == -172, "reset below the frame's fields")
+    assert(D._resetAll.points[1][2] == 0 and D._resetAll.points[1][3] == -208, "reset below the frame's fields")
     D.Pick("name")
     assert(D._resetAll.points[1][2] == 190 and D._resetAll.points[1][3] == -64, "an element picked: beside its own reset")
     D.Pick(nil)

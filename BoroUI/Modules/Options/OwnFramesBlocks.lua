@@ -5,111 +5,165 @@ local L = ns.L
 -- the frame `f` and, per window, `key` (a frame key or a function giving one).
 local B = {}
 ns.OwnFramesBlocks = B
-local Theme = ns.Theme
-local C = Theme.color
 
 local function cfgGet(section, key) return function() return ns.Config:Get(section)[key] end end
 local function cfgSet(section, key) return function(v) ns.Config:Get(section)[key] = v end end
-local px = ns.Theme.Px
 local pct = ns.Theme.Pct
 local function keyOf(key) return type(key) == "function" and key() or key end
+
+-- A choice of colours with the swatch for an own colour beside it, on one line. The own colour
+-- is the choice "custom"; getRGB and setRGB read and store it.
+local function colorChoice(f, choices, get, set, getRGB, setRGB, apply)
+    local UI = ns.UI
+    -- Too narrow a room makes the choice a dropdown: then it names the own colour.
+    local function shown() return get() == "custom" and L("Eigene Farbe") or get() end
+    local row = UI.Choice(f, choices, shown, set, apply)
+    local swatch = UI.ColorSwatch(row, getRGB, function(rgb)
+        setRGB(rgb)
+        set("custom")
+        row:Refresh()
+    end, function() apply() end, function() return get() == "custom" end)
+    swatch:SetPoint("LEFT", row, "RIGHT", 8, 0)
+    row.swatch = swatch
+    local refresh, enable, fit = row.Refresh, row.SetEnabled, row.FitTo
+    function row:Refresh() refresh(self) swatch:Refresh() end
+    function row:SetEnabled(on)
+        enable(self, on)
+        swatch:SetEnabled(on, true)
+    end
+    function row:FitTo(maxW) return fit(self, maxW - swatch:GetWidth() - 8) end
+    return row
+end
 
 -- Designs with a short sentence each.
 B.DESIGNS = ns.OwnFramesModule.DESIGNS
 
--- Size and texts of one window.
+-- Texts of one window. Its sizes, the power text and the font size are set in the designer.
 function B.FrameBlock(s, f, key)
     local UI, OF = ns.UI, ns.OwnFramesModule
     local function fc() return OF.FrameConfig(keyOf(key)) end
     local function apply() OF:ApplyChanged() s.refresh() end
     local function fg(k) return function() return fc()[k] end end
     local function fs_(k) return function(v) fc()[k] = v end end
-    local typed = { edit = true }
-    s.section("Größe, Texte und Farben", "Gilt nur für dieses Fenster")
-    s.sub("Größe")
-    -- Scale and sizes, the same fields as in the designer.
-    for _, field in ipairs(OF.SizeFields(keyOf(key))) do
-        -- The portrait's own size counts only in the design "Rund".
-        s.needs(field[1] == "portraitSize" and function() return OF.StyleFor(keyOf(key)).round end or nil)
-        s.row(field[2], OF.SizeStepper(UI, f, function() return keyOf(key) end, field, apply))
-    end
-    s.needs(nil)
-    -- Two sizes multiply; the line says what comes out.
-    local result = s.note(" ")
-    function result:Refresh() self:SetText(OF.SizeResult(keyOf(key)) or "") end
-    s.watch(result)
-    result:Refresh()
-    s.sub("Texte")
+    s.section("Texte und Anordnung", "Gilt nur für dieses Fenster")
     s.check("Name", fg("showName"), fs_("showName"), apply)
-    s.check("Leben als Text", fg("showHealth"), fs_("showHealth"), apply)
     s.check("Stufe", fg("showLevel"), fs_("showLevel"), apply)
-    s.check("Kraft als Text (ab 8 px Kraftbalken)", fg("showPower"), fs_("showPower"), apply)
-    -- Health text: own or as all.
+    -- A window with the text switched off (showHealth) reads as "Aus"; any other choice switches it on.
     s.row("Lebenstext", UI.Choice(f, { { "all", "Wie alle" }, { "percent", "Prozent" }, { "value", "Zahl" },
-        { "both", "Beides" }, { "none", "Aus" } }, function() return fc().text or "all" end,
-        function(v) fc().text = v ~= "all" and v or nil end, apply))
-    s.sub("Farben und Anordnung")
-    -- Health colour: own or as all.
-    s.row("Lebensfarbe", UI.Dropdown(f, 220, function()
-        return { { "all", L("Wie alle") }, { "class", L("Klasse") }, { "reaction", L("Reaktion") }, { "fixed", L("Fest") },
-            { "gradient", L("Nach Leben") } }
-    end, function() return fc().colorMode or "all" end, function(v) fc().colorMode = v ~= "all" and v or nil end, apply))
-    s.needs(function() return OF.FrameColorMode(keyOf(key)) == "fixed" end)
-    s.row("Feste Farbe", UI.Dropdown(f, 220, function()
-        return { { "all", L("Wie alle") }, { "jade", L("Jade") }, { "gold", L("Gold") }, { "frost", L("Frost") },
-            { "crimson", L("Karmin") }, { "smoke", L("Rauch") }, { "dark", L("Dunkel") } }
-    end, function() return fc().fixedColor or "all" end, function(v) fc().fixedColor = v ~= "all" and v or nil end, apply))
-    s.needs(nil)
-    -- Lane (missing health): own or as all.
-    s.row("Hintergrund", UI.Dropdown(f, 220, function()
-        return { { "all", L("Wie alle") }, { "comb", L("Dunkel") }, { "pitch", L("Schwarz") }, { "loss", L("Verlust (rot)") },
-            { "custom", L("Eigene Farbe") } }
-    end, function() return fc().lane or "all" end, function(v) fc().lane = v ~= "all" and v or nil end, apply))
-    s.row("", UI.ColorSwatch(f, function() return fc().laneRGB end, function(rgb) fc().laneRGB, fc().lane = rgb, "custom" end,
-        function() apply() end, function() return fc().lane == "custom" and fc().laneRGB ~= nil end))
+        { "both", "Beides" }, { "none", "Aus" } },
+        function() return fc().showHealth == false and "none" or fc().text or "all" end,
+        function(v)
+            fc().text = v ~= "all" and v or nil
+            if v ~= "none" then fc().showHealth = true end
+        end, apply))
     s.row("Anordnung", UI.Choice(f, { { "split", "Name links" }, { "reverse", "Name rechts" }, { "center", "Mitte" },
         { "tile", "Kachel" } }, fg("layout"), fs_("layout"), apply))
-    s.row("Schriftgröße", UI.Stepper(f, fg("textSize"), fs_("textSize"), 0, 20, 0.5,
-        function(v) return v == 0 and L("Auto") or ("%s pt"):format(v) end, apply))
+    s.action("Größe im Designer …", 200, "Breite, Balken, Porträt, Kraft-Text und Schriftgröße dieses Fensters",
+        function() ns.OwnFramesPage.OpenDesigner(keyOf(key)) end)
 end
 
--- Colour by a buff.
-function B.BuffTint(s, f, key)
+-- Colouring by a buff: one card for all windows. Each window keeps its own table `bufftint`;
+-- the card shows the first one in use and writes to every window that is switched on.
+B.TINT_GROUPS = { { "Spieler", { "player" } }, { "Ziel und Fokus", { "target", "tot", "focus" } }, { "Begleiter", { "pet" } },
+    { "Boss", { "boss" } }, { "Gruppe", { "party" } }, { "Raid" } }
+local TINT_NEW = { enabled = false, mine = true, color = "gold", mode = "fill", alpha = 0.3 }
+
+-- The windows of one group; the raid has one setting per tier.
+local function tintKeys(group)
+    if group[2] then return group[2] end
+    local keys, R = {}, ns.OwnFramesModule.Raid
+    for _, t in ipairs(R and R.Tiers() or {}) do keys[#keys + 1] = t.id end
+    return keys
+end
+-- Calls fn(table) for the stored colouring of every window in use.
+local function eachTint(fn)
+    for _, g in ipairs(B.TINT_GROUPS) do
+        for _, k in ipairs(tintKeys(g)) do
+            local t = ns.OwnFramesModule.FrameConfig(k).bufftint
+            if t and t.enabled then fn(t) end
+        end
+    end
+end
+-- What the card shows: the first window in use, else one with a spell, else any stored one.
+local function shownTint()
+    local spare
+    for _, g in ipairs(B.TINT_GROUPS) do
+        for _, k in ipairs(tintKeys(g)) do
+            local t = ns.OwnFramesModule.FrameConfig(k).bufftint
+            if t and t.enabled then return t end
+            if t and (not spare or (t.spell and not spare.spell)) then spare = t end
+        end
+    end
+    return spare or TINT_NEW
+end
+local function tintOn(group)
+    for _, k in ipairs(tintKeys(group)) do
+        local t = ns.OwnFramesModule.FrameConfig(k).bufftint
+        if t and t.enabled then return true end
+    end
+    return false
+end
+-- A group switched on takes over what the card shows.
+local function setTintOn(group, on)
+    local now = shownTint()
+    for _, k in ipairs(tintKeys(group)) do
+        local o = ns.OwnFramesModule.FrameConfig(k)
+        if on then
+            o.bufftint = ns.Copy(now)
+            o.bufftint.enabled = true
+        elseif o.bufftint then
+            o.bufftint.enabled = false
+        end
+    end
+end
+
+-- The trigger as one choice over kind, mine and anyOwn.
+local function trigger()
+    local t = shownTint()
+    if t.kind ~= "debuff" then return t.mine ~= false and "buff" or "anyBuff" end
+    if t.anyOwn then return "anyDebuff" end
+    return t.mine ~= false and "debuff" or nil
+end
+local function setTrigger(v)
+    eachTint(function(t)
+        t.kind = (v == "debuff" or v == "anyDebuff") and "debuff" or "buff"
+        t.mine = v ~= "anyBuff"
+        t.anyOwn = v == "anyDebuff"
+        -- A stored spell would still filter the debuffs on enemies.
+        if t.anyOwn then t.spell, t.spells, t.spellsOf = nil, nil, nil end
+    end)
+end
+
+function B.BuffTint(s, f)
     local UI, OF = ns.UI, ns.OwnFramesModule
     local function apply() OF:ApplyChanged() s.refresh() end
-    local function tint()
-        local o = OF.FrameConfig(keyOf(key))
-        o.bufftint = o.bufftint or { enabled = false, mine = true, color = "gold", mode = "fill", alpha = 0.3 }
-        return o.bufftint
-    end
-    local function tg(k) return function() return tint()[k] end end
-    local function ts(k) return function(v) tint()[k] = v end end
+    local function get(k) return function() return shownTint()[k] end end
+    local function set(k) return function(v) eachTint(function(t) t[k] = ns.Copy(v) end) end end
     s.section("Färbung durch einen Buff", "Das Fenster nimmt eine Farbe an, solange der Buff liegt; Debuffs färben darüber")
-    s.check("Färben durch einen Buff oder eigenen Debuff (Entfernbares färbt darüber)", tg("enabled"), ts("enabled"), apply)
-    s.needs(tg("enabled"))
-    s.row("Auslöser", UI.Choice(f, OF.BUFFBAR_KINDS or {}, function() return tint().kind or "buff" end, ts("kind"), apply))
+    s.sub("Gilt für")
+    for _, g in ipairs(B.TINT_GROUPS) do
+        s.check(g[1], function() return tintOn(g) end, function(v) setTintOn(g, v) end, apply)
+    end
+    local function anyOn() return shownTint().enabled end
+    s.sub("Auslöser und Farbe")
+    s.needs(anyOn)
+    s.row("Auslöser", UI.Choice(f, { { "buff", "Mein Buff" }, { "anyBuff", "Jeder Buff" }, { "debuff", "Mein Debuff" },
+        { "anyDebuff", "Jeder eigene Debuff" } }, trigger, setTrigger, apply))
+    s.note("„Mein Debuff“ wirkt nur an Ziel, Fokus und Boss. An dir, deinem Begleiter, der Gruppe und im Raid erlaubt das Spiel nur „Jeder eigene Debuff“.")
+    s.needs(function() return anyOn() and trigger() ~= "anyDebuff" end)
     local spellBox = UI.Input(f, 220, "Zauber-ID oder Name, Enter")
-    local spellNote = Theme:Text(spellBox, nil, C.dimmer, "hint")
+    local spellNote = ns.Theme:Text(spellBox, nil, ns.Theme.color.dimmer, "hint")
     spellNote:SetPoint("LEFT", spellBox, "RIGHT", 10, 0)
     function spellBox:Refresh()
-        local id = tint().spell
+        local id = shownTint().spell
         if not self:HasFocus() then self:SetText(id and tostring(id) or "") end
-        local note = id and OF.SpellLabel and OF.SpellLabel(id) or ""
-        local k = keyOf(key)
-        if tint().kind == "debuff" and (k == "player" or k == "pet" or OF.IsGroupKey(k)) then
-            note = L("Hier zählt kein Zauber, nur „jeder eigene Debuff“")
-        end
-        spellNote:SetText(note)
+        spellNote:SetText(id and OF.SpellLabel and OF.SpellLabel(id) or "")
     end
     spellBox:SetScript("OnEnterPressed", function(self)
         local text = self:GetText() or ""
         local id = OF.ResolveSpell and OF.ResolveSpell(text)
-        if not id and not text:find("%S") then
-            tint().spell, tint().spells, tint().spellsOf = nil, nil, nil
-            apply()
-        elseif id then
-            tint().spell = id
-            tint().enabled = true
+        if id or not text:find("%S") then
+            eachTint(function(t) t.spell, t.spells, t.spellsOf = id, nil, nil end)
             apply()
         else
             spellNote:SetText(L("Unbekannt: ID eingeben"))
@@ -117,12 +171,9 @@ function B.BuffTint(s, f, key)
         self:ClearFocus()
     end)
     s.row("Zauber", spellBox)
-    s.check("Nur meiner", function() return tint().mine ~= false end, ts("mine"), apply)
-    s.check("Bei Debuff: jeder eigene Debuff (auf dir und der Gruppe der einzige Weg)", tg("anyOwn"), ts("anyOwn"), apply)
-    s.row("Farbe", UI.Choice(f, OF.BUFFBAR_COLORS or {}, tg("color"), ts("color"), apply))
-    s.row("", UI.ColorSwatch(f, function() return tint().rgb end, function(rgb) tint().rgb, tint().color = rgb, "custom" end,
-        function() apply() end, function() return tint().color == "custom" end))
-    s.row("Farbe liegt auf", UI.Choice(f, OF.TINT_MODES or {}, tg("mode"), ts("mode"), apply))
+    s.needs(anyOn)
+    s.row("Farbe", colorChoice(f, OF.BUFFBAR_COLORS or {}, get("color"), set("color"), get("rgb"), set("rgb"), apply))
+    s.row("Farbe liegt auf", UI.Choice(f, OF.TINT_MODES or {}, get("mode"), set("mode"), apply))
 end
 
 -- Debuffs and buffs of the party rows.
@@ -143,8 +194,6 @@ function B.DispelGlow(s, f)
     s.row("Färben bei", UI.Choice(f, { { "mine", "Nur meine Klasse" }, { "dispellable", "Alle entfernbaren" } },
         dg("mode"), ds("mode"), apply))
     s.check("Auch Blizzards Raidfenster färben", dg("raid"), ds("raid"), apply)
-    s.row("Randstärke", UI.Stepper(f, function() return ns.Config:Get("dispelglow").edge or 2 end, ds("edge"), 1, 4, 1, px,
-        apply))
     local function look(want) return function() return dg("enabled")() and (ns.Config:Get("dispelglow").look == "blizzard") == want end end
     s.row("Stil", UI.Choice(f, { { "wash", "Tönung" }, { "blizzard", "Wie Blizzard" } }, dg("look"), ds("look"), apply))
     s.note("Wie Blizzard: Verlauf von oben, leuchtender Rand und feine Streifen über dem ganzen Fenster.")
@@ -153,13 +202,7 @@ function B.DispelGlow(s, f)
     s.needs(look(false))
     s.row("Farbe liegt auf", UI.Choice(f, { { "health", "Lebensbalken" }, { "frame", "Ganzes Fenster" } },
         dg("area"), ds("area"), apply))
-    -- The strength belongs to the area.
-    local function washKey() return ns.Config:Get("dispelglow").area == "frame" and "wash" or "healthWash" end
-    s.row("Deckkraft der Farbe", UI.Stepper(f, function()
-        local o = ns.Config:Get("dispelglow")
-        return o[washKey()] or (washKey() == "wash" and 0.22 or 0.4)
-    end, function(v) ns.Config:Get("dispelglow")[washKey()] = v end, 0, 1, 0.02, pct, apply))
-    s.note("Auf dem Lebensbalken färbt sich nur das verbleibende Leben, seine Länge bleibt lesbar. In der Vorschau zeigen die Fenster eine Magie-Probe; Schilde liegen darüber. Fläche und Deckkraft wirken nach /reload.")
+    s.note("Auf dem Lebensbalken färbt sich nur das verbleibende Leben, seine Länge bleibt lesbar. In der Vorschau zeigen die Fenster eine Magie-Probe; Schilde liegen darüber. Die Fläche wirkt nach /reload.")
     -- The look of the type on aura icons also styles the own buff windows: it stays on their page.
     s.needs(nil)
     s.action("Debuff-Typ an Symbolen …", 200, "Rand oder Blizzards Symbol: Seite „Buffs und Debuffs“, Bereich „Allgemein“",
@@ -209,45 +252,26 @@ function B.General(s, f)
         apply()
     end)
     s.row("Größe aller Fenster", UI.Stepper(f, function() return ns.Config:Get("ownframes").allScale or 0.85 end, os_("allScale"), 0.5, 1.5, 0.05, pct, apply))
-    s.needs(round)
-    s.check("Kennzeichen am Porträtring bei Elite, Selten und Boss", function() return ns.Config:Get("ownframes").crest ~= false end, os_("crest"), apply)
-    s.check("Ruhe-Glühen am eigenen Porträt", function() return ns.Config:Get("ownframes").restGlow ~= false end, os_("restGlow"), apply)
-    s.needs(nil)
-    s.note("Elite trägt einen zweiten Ring, Selten einen Stern, der Boss glüht. Nur im Design „Rund“.")
     s.row("Lebenstext", UI.Choice(f, { { "percent", "Prozent" }, { "value", "Zahl" }, { "both", "Beides" },
         { "none", "Aus" } }, og("text"), os_("text"), apply))
-    s.note("Der Lebenstext gilt für alle Fenster, die unter „Größe, Texte und Farben“ „Wie alle“ haben.")
+    s.note("Der Lebenstext gilt für alle Fenster, die unter „Texte und Anordnung“ „Wie alle“ haben.")
 
     s.section("Farben", "Gilt für alle Fenster")
-    local function swatch(field, onPick)
-        return UI.ColorSwatch(f, function() return ns.Config:Get("ownframes")[field] end, function(rgb)
-            ns.Config:Get("ownframes")[field] = rgb
-            if onPick then onPick() end
-        end, function() apply() end, function() return ns.Config:Get("ownframes")[field] ~= nil end)
-    end
     s.sub("Leben")
-    s.row("Lebensfarbe", UI.Choice(f, { { "class", "Klasse" }, { "reaction", "Reaktion" }, { "fixed", "Fest" },
-        { "gradient", "Nach Leben" } }, function() return OF.ColorMode() end, os_("colorMode"), apply))
-    s.check("Helle Klassenfarben dämpfen", og("classMuted"), os_("classMuted"), apply)
-    -- Also for a single window that is "Fest" and takes its colour from here.
-    s.needs(function()
-        if OF.ColorMode() == "fixed" then return true end
-        for _, o in pairs(ns.Config:Get("ownframes").frames) do
-            if type(o) == "table" and o.colorMode == "fixed" and not o.fixedColor then return true end
-        end
-        return false
-    end)
-    s.row("Feste Farbe", UI.Choice(f, { { "jade", "Jade" }, { "gold", "Gold" }, { "frost", "Frost" }, { "crimson", "Karmin" },
-        { "smoke", "Rauch" }, { "dark", "Dunkel" } }, og("fixedColor"), os_("fixedColor"), apply))
-    s.needs(nil)
+    -- One list over colour mode and fixed colour: a colour's name means mode "fixed".
+    s.row("Lebensfarbe", UI.Dropdown(f, 220, { { "class", "Klasse" }, { "reaction", "Reaktion" }, { "gradient", "Nach Leben" },
+        { "jade", "Jade" }, { "gold", "Gold" }, { "frost", "Frost" }, { "crimson", "Karmin" }, { "smoke", "Rauch" },
+        { "dark", "Dunkel" } }, function()
+        local mode = OF.ColorMode()
+        return mode == "fixed" and og("fixedColor")() or mode
+    end, function(v)
+        local o = ns.Config:Get("ownframes")
+        if OF.FIXED[v] then o.colorMode, o.fixedColor = "fixed", v else o.colorMode = v end
+    end, apply))
     s.row("Balkentextur", UI.Dropdown(f, 220, function() return ns.Look:BarChoices() end, og("barTexture"),
         os_("barTexture"), apply))
-    s.sub("Hintergrund")
-    s.row("Hintergrund", UI.Choice(f, { { "comb", "Dunkel" }, { "pitch", "Schwarz" }, { "loss", "Verlust (rot)" } },
-        og("lane"), os_("lane"), apply))
-    s.row("", swatch("laneRGB", function() ns.Config:Get("ownframes").lane = "custom" end))
-    s.row("Hintergrundtextur", UI.Dropdown(f, 220, function() return ns.Look:BarChoices() end, og("laneTexture"),
-        os_("laneTexture"), apply))
+    s.row("Hintergrund", colorChoice(f, { { "comb", "Dunkel" }, { "pitch", "Schwarz" }, { "loss", "Verlust (rot)" } },
+        og("lane"), os_("lane"), og("laneRGB"), os_("laneRGB"), apply))
     -- Outlines of the designs with a round portrait: light, dark, or a picked colour.
     s.sub("Ränder (Design „Rund“)")
     s.needs(round)
@@ -255,12 +279,8 @@ function B.General(s, f)
         function() return ns.Config:Get("ownframes").barEnds or "soft" end, os_("barEnds"), apply))
     for _, e in ipairs({ { "barEdge", "Rand der Balken" }, { "ringEdge", "Porträtring" } }) do
         local field = e[1]
-        s.row(e[2], UI.Choice(f, { { "light", "Hell" }, { "dark", "Dunkel" } },
-            function() return ns.Config:Get("ownframes")[field] or "light" end, os_(field), apply))
-        local function o() return ns.Config:Get("ownframes") end
-        s.row("", UI.ColorSwatch(f, function() return o()[field .. "RGB"] end, function(rgb)
-            o()[field .. "RGB"], o()[field] = rgb, "custom"
-        end, function() apply() end, function() return o()[field] == "custom" end))
+        s.row(e[2], colorChoice(f, { { "light", "Hell" }, { "dark", "Dunkel" } },
+            function() return og(field)() or "light" end, os_(field), og(field .. "RGB"), os_(field .. "RGB"), apply))
     end
     s.needs(nil)
     s.sub("Kraft und Name")
@@ -269,22 +289,16 @@ function B.General(s, f)
 
     -- Shields and healing.
     s.section("Schilde und Heilung", "Absorbschild, Heilabsorption und eingehende Heilung; gilt für alle Fenster")
-    local bars = function() return ns.Look:BarChoices() end
+    local function swatch(field)
+        return UI.ColorSwatch(f, og(field), os_(field), function() apply() end, function() return og(field)() ~= nil end)
+    end
     s.check("Heilvorhersage: eingehende Heilung (eigene kräftiger) und Heilabsorption", og("healPrediction"),
         os_("healPrediction"), apply)
-    s.sub("Schild")
-    s.row("Textur", UI.Dropdown(f, 220, bars, og("shieldTexture"), os_("shieldTexture"), apply))
-    s.check("Schild gestreift (wie Blizzards Raidfenster)", og("shieldStripes"), os_("shieldStripes"), apply)
-    s.row("Deckkraft", UI.Stepper(f, function() return ns.Config:Get("ownframes").shieldAlpha or 0.7 end,
-        os_("shieldAlpha"), 0.2, 1, 0.05, pct, apply))
-    s.row("Farbe", swatch("shieldRGB"))
-    s.sub("Heilabsorption")
+    s.sub("Farben")
+    s.row("Schild", swatch("shieldRGB"))
     s.needs(function() return og("healPrediction")() ~= false end)
-    s.row("Textur", UI.Dropdown(f, 220, bars, og("healAbsorbTexture"), os_("healAbsorbTexture"), apply))
-    s.row("Farbe", swatch("healAbsorbRGB"))
-    s.sub("Eingehende Heilung")
-    s.row("Textur", UI.Dropdown(f, 220, bars, og("healTexture"), os_("healTexture"), apply))
-    s.row("Farbe", swatch("healRGB"))
+    s.row("Heilabsorption", swatch("healAbsorbRGB"))
+    s.row("Eingehende Heilung", swatch("healRGB"))
     s.needs(nil)
     s.action("Eigene Farben zurücksetzen", 210, "Schild, Heilabsorption, Heilung, Hintergrund, Balkenrand und Porträtring wieder in BoroUIs Farben",
         function()
@@ -315,11 +329,18 @@ function B.General(s, f)
     s.action("Tooltips im Kampf …", 190, "Steht auf der Seite „Tooltips“ unter „Platz“",
         function() ns.Settings:Open("tooltips", "place") end)
     s.sub("Zustand")
-    s.check("„Tot“ und „Geist“ statt Leben", og("statusText"), os_("statusText"), apply)
-    s.check("AFK, DND und „Unbewusst“ statt Leben", og("statusAway"), os_("statusAway"), apply)
+    -- One choice over statusText and statusAway; only AFK and DND without "Tot" is no step of it.
+    s.row("Zustand statt Leben", UI.Choice(f, { { "off", "Aus" }, { "dead", "Tot und Geist" }, { "away", "Auch AFK und DND" } },
+        function()
+            local dead, away = og("statusText")() ~= false, og("statusAway")() == true
+            if dead then return away and "away" or "dead" end
+            return not away and "off" or nil
+        end, function(v)
+            os_("statusText")(v ~= "off")
+            os_("statusAway")(v == "away")
+        end, apply))
     s.check("Symbole für Wiederbelebung, Beschwörung und andere Phase (Gruppe, Ziel, Fokus)", og("statusIcons"),
         os_("statusIcons"), apply)
     s.check("Aktuelles Ziel in Gruppe und Boss hell umranden", og("targetBorder"), os_("targetBorder"), apply)
-    s.check("Gruppe und Boss beim Überfahren hervorheben", og("hover"), os_("hover"), apply)
     s.note("Linksklick wählt das Ziel, Rechtsklick öffnet Blizzards Menü. Größe und Platz ändern sich nur außerhalb des Kampfes.")
 end

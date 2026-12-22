@@ -1,5 +1,4 @@
 local _, ns = ...
-local L = ns.L
 
 -- Cast bar cards of the unit frame page.
 local CL = ns.CastLayout
@@ -30,7 +29,6 @@ function CL.BuildBarCard(s, f, key, opts)
     local UI = ns.UI
     local function k() return type(key) == "function" and key() or key end
     local function cast() return CL.Config() end
-    local px = ns.Theme.Px
     local function ap() apply(s) end
     s.section(opts.title or "Zauberleiste", opts.note or "Am Fenster oder eigenständig mit eigenem Platz")
     if opts.choose then s.row(opts.choose[1], opts.choose[2]) end
@@ -44,17 +42,14 @@ function CL.BuildBarCard(s, f, key, opts)
             s.note("Gerade ersetzt ein anderes Addon Blizzards Zauberleiste. BoroUIs Leiste für den Spieler ist deshalb aus.")
         end
     end
-    -- Place, gap and width follow "zeigen" and the chosen place.
-    local function shown() return cast()[k()] and true or false end
-    s.needs(shown)
+    s.needs(function() return cast()[k()] and true or false end)
     s.row("Platz", UI.Choice(f, CL.PLACE_CHOICES, function() return CL.PlaceChoice(k()) end,
         function(v) CL.SetPlaceChoice(k(), v) end, ap))
-    s.needs(function() return shown() and CL.PlaceChoice(k()) ~= "free" and CL.PlaceChoice(k()) ~= "veil" end)
-    s.row("Abstand zum Fenster", UI.Stepper(f, function() return CL.Place(k()).gap end,
-        function(v) CL.Place(k()).gap = v end, -20, 60, 1, px, ap, { edit = true }))
-    s.needs(function() return shown() and CL.PlaceChoice(k()) == "free" end)
-    s.row("Breite, wenn eigenständig", UI.Stepper(f, function() return CL.Place(k()).width end,
-        function(v) CL.Place(k()).width = v end, 40, 800, 1, px, ap, { edit = true }))
+    s.action("Abstand und Breite …", 190, "Im Designer des Fensters, Element „Zauberleiste“", function()
+        local D = ns.OwnFramesModule.Designer
+        D.Open(k())
+        D.Cast.Pick()
+    end)
     s.needs(nil)
     s.action("Zauberleiste gestalten", 190, "Höhe, Symbol, Name, Restzeit, Funke und Latenz im Zauberleisten-Designer",
         function() if ns.CastDesigner then ns.CastDesigner.Open(k()) end end)
@@ -69,7 +64,6 @@ function CL.BuildSharedOptions(s, f)
     local function ap() apply(s) end
     s.section("Für alle Zauberleisten", "Zauber anderer laufen über Blizzards Zeitobjekte, auch im Kampf")
     s.check("Alle Zauberleisten sehen aus wie die des Spielers", function() return cast().shared ~= false end, cs("shared"), ap)
-    s.check("Kurz aufleuchten, wenn ein Zauber gelingt", function() return cast().flash ~= false end, cs("flash"), ap)
     s.check("Ticks bei kanalisierten Zaubern (nur deine Leiste)", function() return cast().ticks ~= false end, cs("ticks"), ap)
     -- The player's own list: "spell ID = ticks", separated by commas.
     local function listText()

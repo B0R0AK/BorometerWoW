@@ -5,8 +5,6 @@ local L = ns.L
 local OF = ns.OwnFramesModule
 local R = OF.Raid
 
-local px = ns.Theme.Px
-
 function R.BuildOptions(s, f)
     local UI = ns.UI
     local cfg = R.Config
@@ -31,11 +29,17 @@ function R.BuildOptions(s, f)
     s.needs(g("enabled"))
     s.check("Auch in der Gruppe, statt der Gruppenfenster", g("inParty"), st("inParty"), apply)
     s.check("Gleicher Platz für alle Stufen", g("samePlace"), st("samePlace"), apply)
-    s.sub("Gezeigte Raidgruppen")
-    for i = 1, R.GROUPS do
-        s.check("Raidgruppe " .. i, function() return cfg().groups[i] ~= false end,
-            function(v) cfg().groups[i] = v and true or false end, apply)
-    end
+    -- "1 bis n" over the eight stored switches; a stored list with gaps shows as it is.
+    local upTo = { { 1, "Nur 1" } }
+    for i = 2, R.GROUPS do upTo[i] = { i, L("1 bis %d"):format(i) } end
+    s.row("Gezeigte Raidgruppen", UI.Dropdown(f, 220, upTo, function()
+        local list = {}
+        for i = 1, R.GROUPS do if cfg().groups[i] ~= false then list[#list + 1] = i end end
+        if #list == 0 then return L("Keine") end
+        return list[#list] == #list and #list or table.concat(list, ", ")
+    end, function(n)
+        for i = 1, R.GROUPS do cfg().groups[i] = i <= n end
+    end, apply))
     s.note("Blizzards Raidfenster sind aus, solange BoroUIs an sind; die Raid-Steuerung bleibt. Größe, Anordnung und Stufe ändern sich nur außerhalb des Kampfes, im Kampf erst danach.")
 
     s.section("Stufen nach Raidgröße", "Je Raidgröße ein eigenes Layout: Größe, Design, Anordnung, Texte und Elemente")
@@ -62,25 +66,17 @@ function R.BuildOptions(s, f)
         apply()
     end, 336)
     s.skip(34)
-    s.sub("Aussehen der Stufe")
-    -- Design and size (FrameCopy.lua).
+    s.sub("Design und Anordnung")
     s.row("Design", UI.Choice(f, OF.TIER_DESIGNS, function() return OF.DesignOf(sel()) end,
         function(v) OF.SetDesign(sel(), v) end, apply))
-    for _, field in ipairs(OF.SizeFields(sel())) do
-        s.row(field[2], OF.SizeStepper(UI, f, sel, field, apply))
-    end
-    local typed = { edit = true }
-    s.sub("Anordnung")
     s.row("Raidgruppen", UI.Choice(f, { { "columns", "Nebeneinander" }, { "rows", "Untereinander" } },
         tg("orient"), ts("orient"), apply))
     s.row("Gruppen je Reihe", UI.Stepper(f, tg("perLine"), ts("perLine"), 1, R.GROUPS, 1, tostring, apply))
-    s.row("Abstand der Kacheln", UI.Stepper(f, tg("gap"), ts("gap"), 0, 30, 1, px, apply, typed))
-    s.row("Abstand der Raidgruppen", UI.Stepper(f, tg("groupGap"), ts("groupGap"), 0, 80, 1, px, apply, typed))
     s.row("Sortierung", UI.Choice(f, { { "index", "Raidposition" }, { "role", "Rolle" }, { "name", "Name" } },
         tg("sort"), ts("sort"), apply))
+    s.action("Abstände …", 150, "Kachel- und Gruppenabstand stehen beim Verschieben neben dem Raidfenster",
+        function() ns.BlizzardPage.MoveOne("Unit_" .. (cfg().samePlace and "raid" or sel())) end)
     s.sub("Vorschau und Designer")
-    s.row("Kacheln in der Vorschau", UI.Stepper(f, g("previewCount"), st("previewCount"), 0, R.GROUPS * R.PER_GROUP, 5,
-        function(v) return v == 0 and L("Wie die Stufe") or tostring(v) end, apply))
     s.button("Vorschau dieser Stufe zeigen", 220, function()
         local show = not (OF.IsPreview and OF.IsPreview())
         if OF.SetPreview and OF.SetPreview(show) and show then R.PreviewTier(sel()) end
@@ -89,6 +85,6 @@ function R.BuildOptions(s, f)
         if OF.Designer then OF.Designer.Open(sel()) end
     end, 228)
     s.skip(34)
-    s.note("Die Stufe richtet sich nach der Zahl der Spieler im Raid. Texte, Symbole, Auren und Färbung jeder Stufe setzt der Designer; dort lässt sich auch das Layout einer anderen Stufe übernehmen. Jede Stufe hat ihren eigenen Platz im Verschiebemodus, außer bei „Gleicher Platz“.")
+    s.note("Die Stufe richtet sich nach der Zahl der Spieler im Raid. Größe, Texte, Symbole und Auren jeder Stufe setzt der Designer; dort lässt sich auch das Layout einer anderen Stufe übernehmen. Jede Stufe hat ihren eigenen Platz im Verschiebemodus, außer bei „Gleicher Platz“.")
     return sel, function(v) selected = v end
 end
