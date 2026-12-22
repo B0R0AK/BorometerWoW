@@ -67,7 +67,8 @@ end
 local function windowArea(s, f, kind, apply, master)
     local UI = ns.UI
     local PA = ns.PlayerAurasModule
-    local function kc() return PA.KindConfig(kind) end
+    local window, peers = ns.ApplyAll.Peers("Buffs, Debuffs und hervorgehobene Buffs", kind, function() return KINDS end)
+    local function kc() return PA.KindConfig(window()) end
     local function g(k) return function() return kc()[k] end end
     local function st(k) return function(v) kc()[k] = v end end
     local function rows(o) return math.max(1, math.ceil((o.max or 1) / math.max(1, o.perRow or 1))) end
@@ -80,6 +81,7 @@ local function windowArea(s, f, kind, apply, master)
     local function sec(text, note)
         section(text, note)
         s.needs(master)
+        s.peers(peers)
     end
 
     sec("Raster", "Wie viele Symbole, wie groß und in welche Richtung; den Abstand stellst du beim Verschieben ein")
@@ -113,6 +115,8 @@ local function windowArea(s, f, kind, apply, master)
         or "Welche zu sehen sind und in welcher Reihenfolge")
     s.row("Sortieren nach", UI.Choice(f, { { "time", "Restzeit" }, { "name", "Name" }, { "default", "Blizzard" } },
         g("sort"), st("sort"), apply))
+    -- What a window filters is its own.
+    s.peers(nil)
     if kind == "highlight" then
         -- Blizzard's container has no "longer than" filter.
         s.row("Höchstens so lang", UI.Stepper(f, g("maxDur"), st("maxDur"), 5, 300, 5,
@@ -120,6 +124,7 @@ local function windowArea(s, f, kind, apply, master)
     end
     s.check("Nur eigene (von dir oder deinem Begleiter)", g("ownOnly"), st("ownOnly"), apply)
     s.check("Dauerhafte ausblenden (ohne Ablaufzeit)", g("hidePermanent"), st("hidePermanent"), apply)
+    s.peers(peers)
     s.check("Erst bei Maus darüber zeigen", g("fade"), st("fade"), apply)
 end
 

@@ -12290,7 +12290,7 @@ test("aura cards: the settings page and the designer edit the same entry", funct
     end
     local rowOf = {}
     local page = CreateFrame("Frame", nil, UIParent)
-    local s = { section = function() end, note = function() end, needs = function() end, sub = function(t) sub = t end,
+    local s = { section = function() end, note = function() end, needs = function() end, peers = function() end, sub = function(t) sub = t end,
         refresh = function() refreshed = refreshed + 1 end,
         row = function(label, control) caps[sub .. "/" .. label] = last rowOf[sub .. "/" .. label] = control return control end,
         check = function(label, get, set, onChange) caps[sub .. "/" .. label] = { get = get, set = set, apply = onChange } end,
@@ -29404,6 +29404,333 @@ test("pick mode: a click on a handle opens its page and area, nothing moves, Esc
     assert(not BorometerSettings:IsShown(), "a menu that was closed stays closed")
     for _, id in ipairs(extra) do Mover:SetActive(id, false) end
     Mover.Unused = unused
+end)
+end
+
+-- "Apply to all" (ApplyAll.lua): one value of a row to its siblings.
+do
+local function snap(v)
+    if type(v) ~= "table" then return v end
+    local t = {}
+    for k, x in pairs(v) do t[k] = snap(x) end
+    return t
+end
+-- Every value that differs between two copies, as "path" -> new value.
+local function diff(a, b, path, out)
+    out = out or {}
+    local keys = {}
+    for k in pairs(a) do keys[k] = true end
+    for k in pairs(b) do keys[k] = true end
+    for k in pairs(keys) do
+        local p = (path and path .. "." or "") .. tostring(k)
+        if type(a[k]) == "table" and type(b[k]) == "table" then diff(a[k], b[k], p, out)
+        elseif a[k] ~= b[k] then out[p] = b[k] == nil and "nil" or b[k] end
+    end
+    return out
+end
+-- Puts the stored values back into the same tables.
+local function restore(now, old)
+    for k in pairs(now) do if old[k] == nil then now[k] = nil end end
+    for k, v in pairs(old) do
+        if type(v) == "table" and type(now[k]) == "table" then restore(now[k], v) else now[k] = v end
+    end
+end
+-- The button beside a row or a switch of a card.
+local function button(key, card, label, nth)
+    local f = ns.Settings.Page(key)
+    for i, it in ipairs(f.items) do
+        local text = it.obj.text or it.obj.label and it.obj.label.text
+        if it.sec and it.sec.key == card and text == ns.L(label) then
+            nth = (nth or 1) - 1
+            if nth == 0 then
+                local at = it.obj.text and i + 1 or i
+                local control, b = f.items[at].obj, f.items[at + 1] and f.items[at + 1].obj
+                return b and b.control == control and b or nil, control
+            end
+        end
+    end
+    error(label .. " not in " .. key .. "/" .. card)
+end
+local function same(got, want, why)
+    for k, v in pairs(want) do assert(got[k] == v, why .. ": " .. k .. " is " .. tostring(got[k])) end
+    for k, v in pairs(got) do assert(want[k] ~= nil, why .. ": also changed " .. k .. " to " .. tostring(v)) end
+end
+-- One click changes just the wanted paths of a section.
+local function click(section, key, card, label, want, nth)
+    local o = ns.Config:Get(section)
+    ns.Settings.Page(key):Refresh()
+    local before = snap(o)
+    local b = assert(button(key, card, label, nth), "no button at " .. label)
+    assert(not b.disabled, label .. " is on")
+    b.scripts.OnClick(b)
+    same(diff(before, o), want, label)
+    assert(b.sign.text == "✓", "the sign answers")
+    fireHooks(b, "OnLeave")
+    assert(b.sign.text == "»", "and comes back")
+    return b
+end
+local function without(key, card, label, nth)
+    assert(button(key, card, label, nth) == nil, label .. " has no button")
+end
+-- Opens a page twice: the first time may fill in defaults, the second stores nothing.
+local function open(section, key, area)
+    ns.Settings:Open(key, area)
+    local before = snap(ns.Config:Get(section))
+    ns.Settings:Open("general")
+    ns.Settings:Open(key, area)
+    ns.Settings.Page(key):Refresh()
+    same(diff(before, ns.Config:Get(section)), {}, "opening " .. key)
+end
+local function kept(section, fn)
+    local o = ns.Config:Get(section)
+    local before = snap(o)
+    fn(o)
+    restore(o, before)
+end
+
+test("apply to all: a freshly built page stores nothing", function()
+    for _, p in ipairs({ { "OwnFramesPage", "Build", "ownframes" }, { "OwnFramesPage", "BuildGroup", "ownframes" },
+        { "OwnFramesPage", "BuildCast", "ownframes" }, { "ActionBarsPage", "Build", "actionbars" }, { "AurasPage", "Build", "playerauras" } }) do
+        local before = snap(ns.Config:Get(p[3]))
+        ns[p[1]][p[2]]()
+        same(diff(before, ns.Config:Get(p[3])), {}, p[1] .. "." .. p[2])
+    end
+end)
+
+test("apply to all: texts of a unit frame go to the other single windows", function()
+    kept("ownframes", function(o)
+        local OF, card = ns.OwnFramesModule, "player/Texte und Anordnung"
+        local others = { "target", "tot", "focus", "pet", "boss" }
+        open("ownframes", "ownframes", "player")
+        local mine = OF.FrameConfig("player")
+        mine.text, mine.showHealth, mine.showLevel, mine.layout = "value", true, false, "center"
+        for _, k in ipairs(others) do
+            local t = OF.FrameConfig(k)
+            t.text, t.showHealth, t.showLevel, t.layout = "both", true, true, "split"
+        end
+        local function want(field, v)
+            local w = {}
+            for _, k in ipairs(others) do w["frames." .. k .. "." .. field] = v end
+            return w
+        end
+        click("ownframes", "ownframes", card, "Lebenstext", want("text", "value"))
+        click("ownframes", "ownframes", card, "Stufe", want("showLevel", false))
+        click("ownframes", "ownframes", card, "Anordnung", want("layout", "center"))
+        -- "Wie alle" is stored as nothing.
+        mine.text = nil
+        click("ownframes", "ownframes", card, "Lebenstext", want("text", "nil"))
+        -- A window without a stored setting is not made up.
+        local pet = o.frames.pet
+        mine.layout, o.frames.pet = "reverse", nil
+        local b = button("ownframes", card, "Anordnung")
+        b.scripts.OnClick(b)
+        assert(o.frames.pet == nil or o.frames.pet.layout ~= "reverse", "not written to a missing window")
+        assert(o.frames.boss.layout == "reverse", "the others are")
+        o.frames.pet = pet
+        -- Rows of the page itself and the group's card have none.
+        without("ownframes", "player/Texte und Anordnung", "Kosten des Zaubers am Kraftbalken des Spielers zeigen")
+        open("ownframes", "groupframes", "party")
+        for _, it in ipairs(ns.Settings.Page("groupframes").items) do
+            assert(not (it.obj.control and it.sec.title == ns.L("Texte und Anordnung")), "none on the group's texts")
+        end
+    end)
+end)
+
+test("apply to all: aura blocks give a value to the blocks of their kind", function()
+    kept("ownframes", function(o)
+        local OF, card = ns.OwnFramesModule, "auras/Auren an der Gruppe"
+        open("ownframes", "groupframes", "auras")
+        local keys = {}
+        for _, t in ipairs(OF.Raid.Tiers()) do keys[#keys + 1] = t.id end
+        keys[#keys + 1] = "boss"
+        local mine = OF.AuraEntry("party", "debuffs", true)
+        mine.show, mine.size, mine.perRow, mine.max, mine.x = true, 31, 5, 15, nil
+        OF.SetAuraSide(mine, "debuffs", "above")
+        for _, k in ipairs(keys) do
+            local e = OF.AuraEntry(k, "debuffs", true)
+            e.size, e.perRow, e.max, e.side, e.grow, e.growY, e.x, e.y = 20, 4, 8, "right", "right", nil, nil, nil
+        end
+        o.frames.boss.elements.buffs = nil
+        local function want(fields, skip)
+            local w = {}
+            for _, k in ipairs(keys) do
+                if k ~= skip then for f, v in pairs(fields) do w["frames." .. k .. ".elements.debuffs." .. f] = v end end
+            end
+            return w
+        end
+        click("ownframes", "groupframes", card, "Größe", want({ size = 31 }))
+        click("ownframes", "groupframes", card, "Je Reihe", want({ perRow = 5, max = 10 }))
+        click("ownframes", "groupframes", card, "Reihen", want({ max = 15 }))
+        click("ownframes", "groupframes", card, "An der Seite", want({ side = "above", growY = "up" }, "boss"))
+        mine.grow, mine.growY = "left", nil
+        for _, k in ipairs(keys) do OF.AuraEntry(k, "debuffs").growY = "up" end
+        click("ownframes", "groupframes", card, "Wachsen nach", want({ grow = "left", growY = "nil" }))
+        -- A free place of the designer is no side: nothing to hand on.
+        mine.x = 12
+        ns.Settings.Page("groupframes"):Refresh()
+        assert(button("groupframes", card, "An der Seite").disabled, "a free place has no side to give")
+        mine.x = nil
+        -- Buffs: the bosses have no block, none is made.
+        local buffs = OF.AuraEntry("party", "buffs", true)
+        buffs.show, buffs.size = true, 33
+        local w = {}
+        for _, k in ipairs(keys) do
+            if k ~= "boss" then
+                OF.AuraEntry(k, "buffs", true).size = 11
+                w["frames." .. k .. ".elements.buffs.size"] = 33
+            end
+        end
+        click("ownframes", "groupframes", card, "Größe", w, 2)
+        assert(o.frames.boss.elements.buffs == nil, "no block made up")
+        -- Switched off: the rows and their buttons are dim.
+        mine.show = false
+        ns.Settings.Page("groupframes"):Refresh()
+        local b, row = button("groupframes", card, "Größe")
+        assert(b.disabled and row.disabled, "a dim row has a dim button")
+        local before = snap(o)
+        b.scripts.OnClick(b)
+        same(diff(before, o), {}, "a dim button")
+        for _, label in ipairs({ "Debuffs an der Gruppe zeigen", "Eigene größer", "Buffs bis" }) do
+            without("groupframes", card, label)
+        end
+    end)
+end)
+
+test("apply to all: cast bars, raid tiers", function()
+    kept("ownframes", function(o)
+        local OF, CL = ns.OwnFramesModule, ns.CastLayout
+        local castPage = "castbars"
+        open("ownframes", castPage)
+        local card
+        for _, sec in ipairs(ns.Settings.Page(castPage).sections) do
+            if sec.title == ns.L("Zauberleiste des Spielers") then card = sec.key end
+        end
+        o.cast.player = true
+        CL.SetPlaceChoice("player", "above")
+        local w = {}
+        for _, k in ipairs({ "target", "focus", "pet", "boss" }) do
+            CL.SetPlaceChoice(k, "below")
+            w["cast.place." .. k .. ".side"] = "above"
+        end
+        click("ownframes", castPage, card, "Platz", w)
+        o.cast.target, o.cast.focus, o.cast.pet, o.cast.boss = false, false, false, true
+        click("ownframes", castPage, card, "Zauberleiste zeigen", { ["cast.target"] = true, ["cast.focus"] = true, ["cast.pet"] = true })
+        o.cast.place.pet = nil
+        CL.SetPlaceChoice("player", "veil")
+        local b = button(castPage, card, "Platz")
+        b.scripts.OnClick(b)
+        assert(CL.PlaceChoice("target") == "veil", "the others are")
+        -- Drawing the bars may fill in the default place; the value was not written.
+        assert(CL.PlaceChoice("pet") == "below", "a missing place is not written")
+        without(castPage, card, "Blizzards Zauberleiste ausblenden")
+        without(castPage, card, "Weichen, wenn ein anderes Addon die Zauberleiste ersetzt")
+
+        -- Raid tiers.
+        o.raid.enabled = true
+        open("ownframes", "groupframes", "raid")
+        for _, sec in ipairs(ns.Settings.Page("groupframes").sections) do
+            if sec.title == ns.L("Stufen nach Raidgröße") then card = sec.key end
+        end
+        local tiers = OF.Raid.Tiers()
+        assert(#tiers > 1, "several tiers")
+        local _, choice = button("groupframes", card, "Stufe bearbeiten")
+        choice.scripts.OnClick(choice)
+        BorometerDropdownList.rows[2].scripts.OnClick(BorometerDropdownList.rows[2])
+        local mine = OF.FrameConfig(tiers[2].id)
+        mine.orient, mine.perLine, mine.sort, mine.style = "rows", 3, "name", "flat"
+        local function want(field, v)
+            local out = {}
+            for i, t in ipairs(tiers) do if i ~= 2 then out["frames." .. t.id .. "." .. field] = v end end
+            return out
+        end
+        for i, t in ipairs(tiers) do
+            local c = OF.FrameConfig(t.id)
+            if i ~= 2 then c.orient, c.perLine, c.sort, c.style = "columns", 5, "index", nil end
+        end
+        click("ownframes", "groupframes", card, "Raidgruppen", want("orient", "rows"))
+        click("ownframes", "groupframes", card, "Gruppen je Reihe", want("perLine", 3))
+        click("ownframes", "groupframes", card, "Sortierung", want("sort", "name"))
+        click("ownframes", "groupframes", card, "Design", want("style", "flat"))
+        without("groupframes", card, "Stufe bearbeiten")
+        without("groupframes", card, "Gilt bis Spielerzahl")
+    end)
+end)
+
+test("apply to all: action bars, with the smaller limit of stance and pet bar", function()
+    kept("actionbars", function(o)
+        local AB, P, card = ns.ActionBarsModule, ns.ActionBarsPage, "bars/Gewählte Leiste"
+        local bar, on, layout, laid = P.bar, ns.ModulesPage.FeatureOn, AB.Layout, 0
+        ns.ModulesPage.FeatureOn = function(k) return k == "ActionBars" or on(k) end
+        P.bar = 2
+        open("actionbars", "actionbars", "bars")
+        local function fill(field, mine, theirs)
+            for i = 1, 10 do AB.BarConfig(i)[field] = theirs end
+            AB.BarConfig(2)[field] = mine
+        end
+        local function want(field, v, small)
+            local w = {}
+            for i = 1, 10 do if i ~= 2 then w["bars." .. i .. "." .. field] = i > 8 and small or v end end
+            return w
+        end
+        AB.BarConfig(2).enabled = true
+        fill("count", 12, 6)
+        fill("columns", 11, 3)
+        fill("size", 44, 30)
+        fill("hotkey", false, true)
+        fill("plate", true, false)
+        AB.Layout = function(self, i) if i == nil then laid = laid + 1 end return layout(self, i) end
+        click("actionbars", "actionbars", card, "Knöpfe", want("count", 12, 10))
+        assert(laid > 0, "every bar is laid out")
+        AB.Layout = layout
+        click("actionbars", "actionbars", card, "Je Reihe", want("columns", 11, 10))
+        click("actionbars", "actionbars", card, "Größe", want("size", 44))
+        click("actionbars", "actionbars", card, "Tastenbelegung", want("hotkey", false))
+        click("actionbars", "actionbars", card, "Hintergrund hinter der Leiste", want("plate", true))
+        local gone = o.bars[7]
+        o.bars[7] = nil
+        AB.BarConfig(2).size = 45
+        local b = button("actionbars", card, "Größe")
+        b.scripts.OnClick(b)
+        assert(o.bars[8].size == 45 and (o.bars[7] == nil or o.bars[7].size ~= 45), "a missing bar is not written")
+        o.bars[7] = gone
+        without("actionbars", card, "Mit dieser Leiste einblenden")
+        without("actionbars", card, "Diese Leiste anordnen (aus: Blizzards Platz nach /reload)")
+        without("actionbars", card, "Übertragen auf")
+        without("actionbars", "buttons/Aussehen der Knöpfe", "Rand")
+        P.bar, ns.ModulesPage.FeatureOn = bar, on
+    end)
+end)
+
+test("apply to all: the three buff windows; the button takes no width from a row", function()
+    kept("playerauras", function()
+        local PA = ns.PlayerAurasModule
+        open("playerauras", "auras", "debuffs")
+        for _, k in ipairs({ "buffs", "highlight" }) do
+            local c = PA.KindConfig(k)
+            c.size, c.perRow, c.max, c.timer, c.sort, c.fade = 30, 5, 10, true, "time", false
+        end
+        local mine = PA.KindConfig("debuffs")
+        mine.size, mine.perRow, mine.max, mine.timer, mine.sort, mine.fade = 41, 7, 7, false, "name", true
+        local function want(fields)
+            local w = {}
+            for f, v in pairs(fields) do w["buffs." .. f], w["highlight." .. f] = v, v end
+            return w
+        end
+        click("playerauras", "auras", "debuffs/Raster", "Größe", want({ size = 41 }))
+        click("playerauras", "auras", "debuffs/Raster", "Je Reihe", want({ perRow = 7, max = 14 }))
+        click("playerauras", "auras", "debuffs/Restzeit", "Restzeit zeigen", want({ timer = false }))
+        assert(button("auras", "debuffs/Restzeit", "Größe").disabled, "the size of a hidden time is dim")
+        click("playerauras", "auras", "debuffs/Sortierung und Filter", "Sortieren nach", want({ sort = "name" }))
+        click("playerauras", "auras", "debuffs/Sortierung und Filter", "Erst bei Maus darüber zeigen", want({ fade = true }))
+        without("auras", "debuffs/Sortierung und Filter", "Nur eigene (von dir oder deinem Begleiter)")
+        without("auras", "debuffs/Sortierung und Filter", "Dauerhafte ausblenden (ohne Ablaufzeit)")
+        without("auras", "general/Für alle Fenster", "Größe der Stapelzahl")
+        local f = ns.Settings.Page("auras")
+        for _, it in ipairs(f.items) do
+            if it.obj.control then assert(it.x + ns.ApplyAll.W <= f.inner + f.cardPX, "inside the card") end
+        end
+    end)
+    BorometerSettings:Hide()
 end)
 end
 

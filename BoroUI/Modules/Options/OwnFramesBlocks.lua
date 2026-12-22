@@ -38,14 +38,22 @@ end
 -- Designs with a short sentence each.
 B.DESIGNS = ns.OwnFramesModule.DESIGNS
 
+-- The windows whose texts may be set together. Group and raid are arranged in another way.
+B.SINGLES = { "player", "target", "tot", "focus", "pet", "boss" }
+
 -- Texts of one window. Its sizes, the power text and the font size are set in the designer.
 function B.FrameBlock(s, f, key)
     local UI, OF = ns.UI, ns.OwnFramesModule
+    local peers
+    if key ~= "party" then
+        key, peers = ns.ApplyAll.Peers("Einheitenfenster", key, function() return OF.StoredFrames(B.SINGLES) end)
+    end
     local function fc() return OF.FrameConfig(keyOf(key)) end
     local function apply() OF:ApplyChanged() s.refresh() end
     local function fg(k) return function() return fc()[k] end end
     local function fs_(k) return function(v) fc()[k] = v end end
     s.section("Texte und Anordnung", "Gilt nur für dieses Fenster")
+    s.peers(peers)
     s.check("Name", fg("showName"), fs_("showName"), apply)
     s.check("Stufe", fg("showLevel"), fs_("showLevel"), apply)
     -- A window with the text switched off (showHealth) reads as "Aus"; any other choice switches it on.
@@ -58,6 +66,7 @@ function B.FrameBlock(s, f, key)
         end, apply))
     s.row("Anordnung", UI.Choice(f, { { "split", "Name links" }, { "reverse", "Name rechts" }, { "center", "Mitte" },
         { "tile", "Kachel" } }, fg("layout"), fs_("layout"), apply))
+    s.peers(nil)
     s.action("Größe im Designer …", 200, "Breite, Balken, Porträt, Kraft-Text und Schriftgröße dieses Fensters",
         function() ns.OwnFramesPage.OpenDesigner(keyOf(key)) end)
 end

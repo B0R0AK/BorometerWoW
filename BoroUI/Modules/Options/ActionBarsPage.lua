@@ -47,10 +47,27 @@ end
 -- Bars are arranged only with "Leisten anordnen" on.
 local function arranging() return ns.ModulesPage.FeatureOn("ActionBars") end
 
+-- The bar the rows write to, and the button for all bars of the page (ApplyAll.lua).
+local function barPeers(i)
+    return ns.ApplyAll.Peers("Aktionsleisten", i, function()
+        local stored, out = ns.Config:Get("actionbars").bars, {}
+        for _, b in ipairs(BARS) do if stored[b[1]] then out[#out + 1] = b[1] end end
+        return out
+    end)
+end
+
 -- The rows of one bar (index: a function giving the bar's number).
 local function barRows(s, f, i)
     local UI = ns.UI
     local AB, V = ns.ActionBarsModule, ns.ActionBarVisibility
+    local peers
+    i, peers = barPeers(i)
+    -- The rows lay out their own bar only: after "apply to all" every bar follows.
+    local each = peers.each
+    function peers.each(run)
+        each(run)
+        AB:Layout()
+    end
     local function g(k) return function() return AB.BarConfig(i())[k] end end
     local function st(k) return function(v) AB.BarConfig(i())[k] = v end end
     local function relayout() AB:Layout(i()) s.refresh() end
@@ -72,6 +89,7 @@ local function barRows(s, f, i)
     s.check("Diese Leiste anordnen (aus: Blizzards Platz nach /reload)", g("enabled"), st("enabled"), relayout)
     s.sub("Raster")
     s.needs(on)
+    s.peers(peers)
     row("count", n, relayout)
     row("columns", n, relayout)
     row("size", px, relayout)
@@ -87,12 +105,14 @@ local function barRows(s, f, i)
         local o = AB.BarConfig(i())
         return o.alphaOOC or o.alpha
     end, st("alphaOOC"), 0, 1, 0.05, pct, visible))
+    s.peers(nil)
     -- Coupled bars show together under the pointer.
     local partners = { { 0, "Keiner" } }
     for _, b in ipairs(BARS) do partners[#partners + 1] = b end
     s.row("Mit dieser Leiste einblenden", UI.Dropdown(f, 160, partners, function() return AB.BarConfig(i()).with or 0 end, function(v)
         AB.BarConfig(i()).with = (v ~= 0 and v ~= i()) and v or nil
     end, visible))
+    s.peers(peers)
     s.check("Hintergrund hinter der Leiste", g("plate"), st("plate"), visible)
     s.note("„Mit dieser Leiste einblenden“ gilt bei „Maus darüber“: Die Maus über einer der beiden Leisten zeigt beide. Ausgeblendete Knöpfe bleiben klickbar.")
 end
@@ -122,9 +142,13 @@ local function barLook(s, f, i)
     end
     s.needs(nil)
     s.sub("Texte auf dieser Leiste")
+    local peers
+    i, peers = barPeers(i)
+    s.peers(peers)
     s.check("Tastenbelegung", isOn("hotkey"), st("hotkey"), text)
     s.check("Makroname", isOn("macro"), st("macro"), text)
     s.check("Anzahl", isOn("counts"), st("counts"), text)
+    s.peers(nil)
     s.note("Größe und Platz der Texte gelten für alle Leisten (Bereich „Texte“). Ein Text, der dort aus ist, bleibt aus.")
 end
 

@@ -67,11 +67,22 @@ local function sheet(width, opts)
         if obj.changed == nil then obj.changed = refreshDeps end
     end
     function api.needs(pred) needs = pred end
+    -- api.peers(spec): the next rows get a button that gives their value to their siblings
+    -- (ApplyAll.lua), until the card ends or api.peers(nil).
+    local peers
+    function api.peers(spec) peers = spec end
     function api.enable(obj, pred, label) depend(obj, label, pred) return obj end
     f.searchItems = {}  -- labels for the settings search (text, object, section)
     local function track(obj, x, yy)
         items[#items + 1] = { obj = obj, x = x, y = yy, sec = cur }
         return obj
+    end
+    -- The button stands in the free edge right of the row, so the row keeps its width.
+    local function peerButton(control, x, yy)
+        if not (peers and control.get and control.set) then return end
+        local b, pred = ns.ApplyAll.Button(f, control, peers, api.refresh), needs
+        track(b, x, yy)
+        depend(b, nil, function() return (not pred or pred()) and b.Known() end)
     end
     -- Every second row of a card lies on a faint band, so the eye stays in its line.
     local stripes = {}
@@ -110,6 +121,7 @@ local function sheet(width, opts)
     local function close()
         pending = nil
         needs = nil
+        peers = nil
         if cur then
             cur.y1 = y
             cardTop = y - (cur.bare and 0 or CARD_BOTTOM) - CARD_GAP
@@ -201,6 +213,7 @@ local function sheet(width, opts)
         stripe(y + 4, height or 32)
         track(fs, 0, y - 5 - math.max(0, math.floor((ch - 24) / 2)))
         track(control, LABEL_W, y)
+        peerButton(control, inner, y - math.floor((ch - 24) / 2))
         if control.Refresh then controls[#controls + 1] = control end
         depend(control, fs)
         y = y - (height or 32)
@@ -217,10 +230,12 @@ local function sheet(width, opts)
         end)
         if pair then
             track(c, half, pending)
+            peerButton(c, inner, pending + 1)
             pending = nil
         else
             stripe(y + 2, 26)
             track(c, 0, y)
+            peerButton(c, short(label) and half - 16 or inner, y + 1)
             pending = short(label) and y or nil
             y = y - 26
         end

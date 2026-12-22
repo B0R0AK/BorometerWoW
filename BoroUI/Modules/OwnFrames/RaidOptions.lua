@@ -13,7 +13,13 @@ function R.BuildOptions(s, f)
         if not R.IsTier(selected) then selected = R.Tiers()[1].id end
         return selected
     end
-    local function o() return OF.FrameConfig(sel()) end
+    -- The tier the rows write to: the chosen one, or its siblings one by one.
+    local tier, peers = ns.ApplyAll.Peers("Raidstufen", sel, function()
+        local keys = {}
+        for i, t in ipairs(R.Tiers()) do keys[i] = t.id end
+        return OF.StoredFrames(keys)
+    end)
+    local function o() return OF.FrameConfig(tier()) end
     local function apply() OF:ApplyChanged() s.refresh() end
     local function g(k) return function() return cfg()[k] end end
     local function st(k) return function(v) cfg()[k] = v end end
@@ -67,8 +73,9 @@ function R.BuildOptions(s, f)
     end, 336)
     s.skip(34)
     s.sub("Design und Anordnung")
-    s.row("Design", UI.Choice(f, OF.TIER_DESIGNS, function() return OF.DesignOf(sel()) end,
-        function(v) OF.SetDesign(sel(), v) end, apply))
+    s.peers(peers)
+    s.row("Design", UI.Choice(f, OF.TIER_DESIGNS, function() return OF.DesignOf(tier()) end,
+        function(v) OF.SetDesign(tier(), v) end, apply))
     s.row("Raidgruppen", UI.Choice(f, { { "columns", "Nebeneinander" }, { "rows", "Untereinander" } },
         tg("orient"), ts("orient"), apply))
     s.row("Gruppen je Reihe", UI.Stepper(f, tg("perLine"), ts("perLine"), 1, R.GROUPS, 1, tostring, apply))
