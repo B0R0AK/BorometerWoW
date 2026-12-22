@@ -19,7 +19,7 @@ function P.SetField(key, on)
     ns.Config:Get("infobar").fields[key] = on and true or false
 end
 
-local px, pct, sec = ns.Theme.Px, ns.Theme.Pct, ns.Theme.Sec
+local pct, sec = ns.Theme.Pct, ns.Theme.Sec
 local function pt(v) return ("%s pt"):format(v) end
 
 function P.Build()
@@ -61,11 +61,15 @@ function P.Build()
     s.section("Aussehen")
     s.needs(on)
     s.row("Schriftgröße", UI.Stepper(f, g("size"), st("size"), 9, 18, 1, pt, apply))
-    s.row("Höhe", UI.Stepper(f, g("height"), st("height"), 16, 40, 2, px, apply))
-    s.row("Abstand der Marken", UI.Stepper(f, g("space"), st("space"), 0, 20, 1, px, apply))
     s.check("Untereinander statt nebeneinander", g("vertical"), st("vertical"), apply)
-    s.check("Fläche unter den Marken", g("plate"), st("plate"), apply)
-    s.row("Deckkraft", UI.Stepper(f, g("alpha"), st("alpha"), 0.1, 1, 0.05, pct, apply))
+    local function bar() return ns.Config:Get("infobar") end
+    s.row("Hintergrund", UI.Choice(f, { { "off", "Aus" }, { "light", "Leicht" }, { "strong", "Kräftig" } }, function()
+        if not bar().plate then return "off" end
+        return bar().alpha < 0.65 and "light" or "strong"
+    end, function(v)
+        bar().plate = v ~= "off"
+        if v ~= "off" then bar().alpha = v == "light" and 0.45 or 0.85 end
+    end, apply))
     s.note("Warnfarben: Taschen fast voll, Rüstung unter 50 % oder Latenz über 200 ms färben Rand und Text hell, "
         .. "volle Taschen, Rüstung unter 25 % oder Latenz über 400 ms rot.")
 
@@ -77,8 +81,13 @@ function P.Build()
     s.needs(on)
     s.row("Deckkraft in Ruhe", UI.Stepper(f, g("alpha"), st("alpha"), 0.1, 0.9, 0.05, pct, apply))
     s.row("Wartezeit", UI.Stepper(f, g("delay"), st("delay"), 0, 30, 1, sec, apply))
-    s.check("Ein Ziel holt alles zurück", g("target"), st("target"), apply)
-    s.check("Die Maus über einem Teil holt alles zurück", g("mouse"), st("mouse"), apply)
+    local function rest() return ns.Config:Get("restmode") end
+    s.row("Zurückholen bei", UI.Choice(f, { { "combat", "Kampf" }, { "target", "Auch Ziel" },
+        { "mouse", "Auch Ziel und Maus" } }, function()
+        local o = rest()
+        if o.mouse then return o.target and "mouse" or nil end
+        return o.target and "target" or "combat"
+    end, function(v) rest().target, rest().mouse = v ~= "combat", v == "mouse" end, apply))
     s.check("Auch Blizzards Chatfenster", g("chat"), st("chat"), apply)
     s.note("Der Kampf holt immer alles zurück. Teile, die schon selbst ausgeblendet oder durchscheinend sind, "
         .. "fasst der Ruhemodus nicht an.")

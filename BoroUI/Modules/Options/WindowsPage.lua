@@ -8,13 +8,12 @@ ns.WindowsPage = P
 
 P.AREAS = { { "look", "Aussehen" }, { "blizzard", "Blizzards Fenster" }, { "addons", "Andere Addons" } }
 P.area = "look"
-P.window = nil  -- the window shown in "Ein Fenster eigens"
 P.filter = ""    -- the filter of the skin lists (lower case)
 
 local function cfgGet(section, key) return function() return ns.Config:Get(section)[key] end end
 local function cfgSet(section, key) return function(v) ns.Config:Get(section)[key] = v end end
 local pct = ns.Theme.Pct
-local function pt(v) return ("%s pt"):format(v) end
+
 
 local BORDER = { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } }
 
@@ -26,68 +25,18 @@ local function lookArea(s, f)
     s.section("Alle Blizzard-Fenster", "Fläche, Rand und Titel jedes Fensters mit BoroUI-Skin")
     s.row("Deckkraft", UI.Stepper(f, cfgGet("skinLook", "alpha"), cfgSet("skinLook", "alpha"), 0.3, 1, 0.05, pct, applyLook))
     s.row("Rand", UI.Choice(f, BORDER, cfgGet("skinLook", "border"), cfgSet("skinLook", "border"), applyLook))
-    s.row("Titelgröße", UI.Stepper(f, cfgGet("skinLook", "titleSize"), cfgSet("skinLook", "titleSize"), 12, 24, 0.5, pt,
-        applyLook))
-    s.row("Kontrast", UI.Choice(f, { { "normal", "Normal" }, { "high", "Hoch" } },
-        cfgGet("skinLook", "contrast"), cfgSet("skinLook", "contrast"), applyLook))
-    s.note("„Hoch“ legt die Fenster auf den dunkelsten Grund und zieht den feinen Rand kräftiger nach.")
     s.check("Gegenstände: Qualität als Strich unter dem Symbol (statt farbigem Rand; wirkt nach /reload)",
         cfgGet("skinLook", "qualityStroke"), cfgSet("skinLook", "qualityStroke"))
     s.note("Gilt in Taschen, Bank, Händler, Post und Beute.")
 
-    -- One window with values of its own.
-    s.section("Ein Fenster eigens", "Deckkraft, Rand und Titel nur für ein Fenster")
-    local function names() return Skin.WindowNames() end
-    local function current()
-        local list = names()
-        for _, n in ipairs(list) do if n == P.window then return n end end
-        P.window = list[1]
-        return P.window
-    end
-    local function own(create)
-        local n = current()
-        if not n then return nil end
-        local per = ns.Config:Get("skinLook").per
-        if create and not per[n] then per[n] = {} end
-        return per[n]
-    end
-    local function get(key)
-        return function()
-            local n = current()
-            if n then return Skin.LookValue(n, key) end
-            return ns.Config:Get("skinLook")[key]
-        end
-    end
-    local function set(key) return function(v) local o = own(true) if o then o[key] = v end end end
-    s.row("Fenster", UI.Dropdown(f, 240, function()
-        local out = {}
-        for _, n in ipairs(names()) do
-            out[#out + 1] = { n, ns.SkinLabels and ns.SkinLabels:Get(n) or n }
-        end
-        if #out == 0 then out[1] = { "-", "(noch kein Fenster offen gewesen)" } end
-        return out
-    end, function() return current() or "-" end, function(v) if v ~= "-" then P.window = v end end,
-        function() s.refresh() end))
-    s.row("Deckkraft", UI.Stepper(f, get("alpha"), set("alpha"), 0.3, 1, 0.05, pct, applyLook))
-    s.row("Rand", UI.Choice(f, BORDER, get("border"), set("border"), applyLook))
-    s.row("Titelgröße", UI.Stepper(f, get("titleSize"), set("titleSize"), 12, 24, 0.5, pt, applyLook))
-    s.action("Eigene Werte löschen", 170, "Das Fenster folgt wieder „Alle Blizzard-Fenster“", function()
-        local n = current()
-        if n then ns.Config:Get("skinLook").per[n] = nil end
-        applyLook()
-    end)
-    local state = s.note("")
-    function state:Refresh()
-        local n = current()
-        if not n then
-            self:SetText(L("Die Liste zeigt die Fenster, die seit dem Laden einmal offen waren."))
-        elseif own(false) then
-            self:SetText(L("Dieses Fenster hat eigene Werte."))
-        else
-            self:SetText(L("Dieses Fenster folgt „Alle Blizzard-Fenster“; eine Änderung hier gibt ihm eigene Werte."))
-        end
-    end
-    s.watch(state)
+    -- Windows with values of their own do not follow this card until they are cleared.
+    local function per() return ns.Config:Get("skinLook").per end
+    s.needs(function() return next(per()) ~= nil end)
+    s.action("Eigene Werte löschen", 170, "Fenster mit eigener Deckkraft, eigenem Rand oder Titel folgen wieder dieser Karte",
+        function()
+            wipe(per())
+            applyLook()
+        end)
 
     s.section("Quest- und Gesprächsfenster", "Questtext, Gespräche mit NPCs, Bücher und Briefe")
     s.check("Dunkel mit heller Schrift (statt Pergament)", cfgGet("skinLook", "questDark"), cfgSet("skinLook", "questDark"),

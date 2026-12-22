@@ -31,7 +31,6 @@ function P.Build()
     local UI = ns.UI
     local Head = ns.PageHead
     local Skin = ns.Skin
-    local K = ns.DesignKit
     local s, f
     local function chat()
         if Skin.ApplyChat then Skin.ApplyChat() end
@@ -70,25 +69,17 @@ function P.Build()
         cfgGet("surfaceShow"), cfgSet("surfaceShow"), chat))
     s.check("Kopfband mit den Reitern", cfgGet("head"), cfgSet("head"), chat)
     s.note("Das Kopfband gilt für die BoroUI-Karte: die Reiterzeile als dunkleres Band oben in der Karte.")
-    s.section("Schrift", "Schriftart, Kontur und Größe der Nachrichten, und wann sie verblassen")
+    s.section("Schrift", "Größe der Nachrichten, und wann sie verblassen")
     s.check("BoroUI-Schrift (Ausschalten wirkt nach /reload)", cfgGet("font"), cfgSet("font"), chat)
     s.needs(function() return ns.Config:Get("chatskin").font ~= false end)
-    local function textGet(field)
-        local v = ns.Config:Get("chatskin")[field == "font" and "face" or "edge"]
-        return v ~= "all" and v or nil
-    end
-    local function textSet(field, v) ns.Config:Get("chatskin")[field == "font" and "face" or "edge"] = v or "all" end
-    s.row("Schrift", K.FontPicker(f, 220, textGet, textSet, chat))
-    s.row("Kontur", K.OutlinePicker(f, 220, textGet, textSet, chat))
     s.row("Größe", UI.Stepper(f, cfgGet("size"), cfgSet("size"), 0, 24, 1, function(v)
         return v == 0 and ns.L("Wie im Reiter-Menü") or ("%d pt"):format(v)
     end, chat))
-    s.note("„Wie alle“ nimmt BoroUIs Textschrift und die Kontur aus „Schrift und Farben“. Über heller Welt hilft eine "
-        .. "Kontur oder ein dicker Schatten. Größe „Wie im Reiter-Menü“: Blizzards Größe je Fenster (Rechtsklick "
-        .. "auf den Reiter → Schriftgröße).")
+    s.note("Schriftart und Kontur kommen aus „Schrift und Farben“. Größe „Wie im Reiter-Menü“: Blizzards Größe je Fenster "
+        .. "(Rechtsklick auf den Reiter → Schriftgröße).")
     s.needs(nil)
-    s.row("Text verblasst nach", UI.Choice(f, { { "blizz", "2 min (Blizzard)" }, { "30", "30 s" }, { "60", "1 min" },
-        { "300", "5 min" }, { "never", "Nie" } }, cfgGet("fadeText"), cfgSet("fadeText"), chat))
+    s.row("Text verblasst nach", UI.Choice(f, { { "30", "30 s" }, { "blizz", "2 min" }, { "never", "Nie" } },
+        cfgGet("fadeText"), cfgSet("fadeText"), chat))
     ns.BlizzardPage.Chat(s, f)
 
     -- Teile.
@@ -96,13 +87,25 @@ function P.Build()
     local function part(key) return function() return ns.Config:Get("chatskin").parts[key] end end
     local function setPart(key) return function(v) ns.Config:Get("chatskin").parts[key] = v end end
     local function row(label, key) s.row(label, UI.Choice(f, SHOW, part(key), setPart(key), chat)) end
+    -- One choice for several parts: it shows a step only when all of them agree.
+    local function group(label, keys, set)
+        s.row(label, UI.Choice(f, SHOW, function()
+            local parts = ns.Config:Get("chatskin").parts
+            for _, k in ipairs(keys) do if parts[k] ~= parts[keys[1]] then return nil end end
+            return parts[keys[1]]
+        end, function(v)
+            local parts = ns.Config:Get("chatskin").parts
+            for _, k in ipairs(keys) do parts[k] = v end
+            if set then set(parts, v) end
+        end, chat))
+    end
     s.section("Reiter und Knöpfe", "„Maus darüber“ blendet weich ein, wenn der Zeiger auf dem Chat ruht, und wieder aus, wenn er geht")
     row("Reiter", "tabs")
-    row("Soziales (Schnellbeitritt)", "social")
-    row("Sprachchat und Kanäle", "channel")
-    row("Text-zu-Sprache", "tts")
-    row("Chat-Menü", "menu")
-    row("Minimieren (abgerissene Fenster)", "minimize")
+    group("Chat-Knöpfe", { "social", "channel", "tts", "menu", "minimize", "resize" })
+    -- The arrows come only with "Immer": BoroUI's default is thumb and "Zum Ende" without them.
+    group("Scroll-Leiste", { "thumb", "bottom" }, function(parts, v) parts.arrows = v == "always" and v or "never" end)
+    s.note("Chat-Knöpfe: Soziales, Sprachchat und Kanäle, Text-zu-Sprache, Chat-Menü, dazu Minimieren und Größen-Griff "
+        .. "abgerissener Fenster. Scroll-Leiste: Daumen und „Zum Ende“, bei „Immer“ auch die Pfeile.")
     s.note("„Nie“ blendet den Teil aus und nimmt ihm die Mausfläche; Blizzards Funktion bleibt: Fenster wechseln und "
         .. "einstellen nur mit sichtbaren Reitern (Rechtsklick auf einen Reiter). Soziales: Taste O. Kanäle: Rechtsklick "
         .. "auf einen Reiter → Einstellungen → Kanäle. Text-zu-Sprache: /tts und Blizzards Einstellungen "
@@ -110,11 +113,6 @@ function P.Build()
         .. "Sprache wählt nur das Menü.")
     s.note("Teile mit „Maus darüber“ folgen Blizzards eigener Erkennung: sie kommen, wenn der Zeiger kurz auf dem Chat "
         .. "ruht oder man tippt, und gehen eine Sekunde, nachdem er ihn verlassen hat.")
-    s.section("Scrollen", "Leiste rechts neben den Nachrichten")
-    row("Scroll-Pfeile", "arrows")
-    row("„Zum Ende“-Knopf", "bottom")
-    row("Scroll-Daumen", "thumb")
-    row("Größen-Griff (abgerissene Fenster)", "resize")
     s.note("Bei „Maus darüber“ zeigt sich „Zum Ende“ auch, solange der Chat hochgescrollt ist. Ohne Pfeile und Daumen "
         .. "scrollt das Mausrad weiter.")
 
@@ -125,16 +123,13 @@ function P.Build()
         cfgGet("input"), cfgSet("input"), chat))
     s.row("Platz", UI.Choice(f, { { "below", "Unter dem Chat" }, { "above", "Über dem Chat" } },
         cfgGet("inputPos"), cfgSet("inputPos"), chat))
-    s.check("Kanal vor dem Text zeigen (z. B. „Sagen:“)", cfgGet("inputHeader"), cfgSet("inputHeader"), chat)
-    s.note("Ohne Kanal bleibt sein Platz frei: Blizzard rückt den Text weiter ein. Mit dem Fokus wird Rand oder Linie gold.")
+    s.note("Mit dem Fokus wird Rand oder Linie gold.")
 
     -- Verhalten.
     s.area("behavior", "Verhalten")
     -- Copying from the chat.
     s.section("Aus dem Chat kopieren", "Die letzten Zeilen als markierbarer Text in einem eigenen Fenster")
     row("Kopieren-Knopf am Chat", "copy")
-    s.row("Zeilen im Kopierfenster", UI.Stepper(f, cfgGet("copyLines"), cfgSet("copyLines"), 50, 1000, 50,
-        function(v) return ("%d"):format(v) end, chat))
     P.openCopy = s.action("Kopierfenster öffnen", 200, "Auch mit /boro copy; Strg+A markiert alles, Strg+C kopiert",
         function() if ns.ChatCopy then ns.ChatCopy.Open() end end)
     s.note("Der Knopf sitzt oben rechts im Chatfenster und gehört zum Chat-Skin; /boro copy geht immer. Zeilen, die das "

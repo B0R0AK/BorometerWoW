@@ -138,11 +138,7 @@ function P.Build()
     s.row("Deckkraft", UI.Stepper(f, cfgGet("alpha"), cfgSet("alpha"), 0.4, 1, 0.05, pct, onChange))
     s.row("Ecken", UI.Choice(f, { { "round", "Rund" }, { "soft", "Leicht rund" }, { "square", "Eckig" } },
         cfgGet("corners"), cfgSet("corners"), onChange))
-    s.check("Scharfe Ecken (Test)", cfgGet("sharp"), cfgSet("sharp"), onChange)
-    s.note("Zeichnet die runden Ecken aller Flächen aus viermal größeren Bildern. Wirkt nach /reload. Sehen Ecken damit riesig oder verschoben aus: wieder ausschalten.")
     s.check("Rand um Flächen", cfgGet("rings"), cfgSet("rings"), onChange)
-    s.check("Metallkörnung auf Fenstern und Karten", cfgGet("grain"), cfgSet("grain"), onChange)
-    s.note("Eine feine, gebürstete Körnung über den großen Flächen. Die Vorschau zeigt sie nicht.")
 
     return Head.Finish(s, f, "look")
 end

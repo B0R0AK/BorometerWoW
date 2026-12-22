@@ -642,12 +642,12 @@ test("minimap: free width and height; rounded corners take the mask of the neare
     assert(Th:MapShape("square", 300, 150).mask:find("crop%-w50%.tga$") and Th:MapShape("square", 150, 240).mask:find("crop%-h62%.tga$"),
         "eckig: a band over the middle")
     assert(Th:MapShape("square", 300, 300) == Th.minimapShape.square and Th:MapShape("round", 300, 300).round, "square and round keep theirs")
-    -- The page: height row and the button back to a square.
+    -- The page: the way to the sizes beside the map and the button back to a square.
     local St = ns.Settings
     St:Open("minimap", "shape")
     local found = {}
     for _, e in ipairs(St.BuildIndex()) do if e.key == "minimap" then found[e.text] = true end end
-    assert(found["Height"] and found["Width"] and found["Height like width"], "width, height and the reset on the page")
+    assert(found["Place and size …"] and found["Height like width"], "the way to the sizes and the reset on the page")
     BorometerSettings:Hide()
     o.shape, o.mapSize, o.mapHeight = shape, w, h
 end)
@@ -694,7 +694,7 @@ test("unit frames: the size line multiplies both sizes; the combat tooltip switc
     local St = ns.Settings
     St:Open("tooltips", "place")
     local check
-    for _, e in ipairs(St:Search("BoroUI's unit frames")) do if e.key == "tooltips" then check = e.obj end end
+    for _, e in ipairs(St:Search(ns.L("Im Kampf ausblenden"))) do if e.key == "tooltips" then check = e.obj end end
     assert(check, "switch found on the page Tooltips")
     c.tooltipCombat = false
     -- Hiding unit tooltips in the world does not reach a unit frame's tooltip.
@@ -4262,6 +4262,16 @@ local function control(f, area, label)
         if it.sec and it.sec.area == area and it.obj.text == label and f.items[i + 1] then return f.items[i + 1].obj end
     end
 end
+-- A choice row of a page: the option with value `v` clicked (also when the row is a dropdown).
+local function choose(row, v)
+    for _, ch in ipairs(S.frames) do
+        if ch.parent == row and ch.value == v and ch.scripts.OnClick then ch.scripts.OnClick(ch) return true end
+    end
+end
+-- The option a choice row shows as active, nil when none.
+local function shows(row)
+    for _, b in ipairs(row.items) do if b.active then return b.value end end
+end
 local function press(stepper, sign)
     for _, ch in ipairs(S.frames) do
         if ch.parent == stepper and ch.label and ch.label.text == sign then ch.scripts.OnClick(ch) return true end
@@ -4458,10 +4468,14 @@ test("Damage Meter: templates stand once, Blizzard's values only in their own ar
 end)
 
 -- Clicks a value of a choice; the active value (nil: none).
+local chooseOption = choose
 local function choose(c, value)
-    c:Refresh()
-    for _, b in ipairs(c.items) do if b.value == value then return b.scripts.OnClick(b) end end
-    error("no value " .. tostring(value))
+    if c.Refresh then c:Refresh() end
+    for _, b in ipairs(c.items or {}) do
+        if b.value == value and b.scripts.OnClick then b.scripts.OnClick(b) return true end
+    end
+    -- A dropdown keeps its options elsewhere.
+    return chooseOption(c, value) or error("no value " .. tostring(value))
 end
 local function chosen(c)
     c:Refresh()
@@ -4571,12 +4585,6 @@ test("Minimap: page on the sheet, head with switch and tiles, areas by part of t
         "move tile, not hot, no tray tile")
     insideCards(f, "minimap")
     local o = ns.Config:Get("minimap")
-    -- Short labels: "Größe" in the card of the zone name, the own frame and the tray.
-    f.SetArea("shape")
-    local size0 = o.mapSize
-    assert(press(control(f, "shape", "Width"), "+"), "map size stepper")
-    assert(o.mapSize == size0 + 10, "map size changed")
-    o.mapSize = size0
     -- A switch of Blizzard's head items.
     local hit = hitOn("minimap", "Show zone name")
     assert(hit and hit.page:find("Header"), "hit names its area: " .. tostring(hit and hit.page))
@@ -4595,8 +4603,7 @@ test("Minimap: page on the sheet, head with switch and tiles, areas by part of t
     St:GoTo(hit)
     assert(f.area == "behavior", "search opened the behaviour area")
     -- The card's surface and rim with the shape, the state edge and the outline with the header.
-    for text, area in pairs({ Background = "shape", Border = "shape", ["Coloured line on the head"] = "head",
-        ["Outline of the texts"] = "head" }) do
+    for text, area in pairs({ Background = "shape", Border = "shape", ["Coloured line"] = "head" }) do
         hit = hitOn("minimap", text)
         assert(hit, "found: " .. text)
         St:GoTo(hit)
@@ -4616,7 +4623,7 @@ test("Weltkarte: the module's switch, a tile that opens the map, areas on the ma
     f.SetArea("look")
     local seen = {}
     for _, sec in ipairs(f.sections) do if sec.visible and sec.head then seen[sec.head.searchText] = true end end
-    for _, t in ipairs({ "Look of signs and symbols", "Size and opacity", "The map's window" }) do
+    for _, t in ipairs({ "Size and opacity", "The map's window" }) do
         assert(seen[t], "look holds " .. t)
     end
     f.SetArea("map")
@@ -4629,19 +4636,22 @@ test("Weltkarte: the module's switch, a tile that opens the map, areas on the ma
     assert(opened and not tainting and not BorometerSettings:IsShown(),
         "tile closes the settings and asks the client for the map; Blizzard's toggle is never called from addon code")
     ToggleWorldMap, C_Map.OpenWorldMap = toggle, ask
-    local hit = hitOn("worldmap", ns.L("Dungeoneingänge zeigen"))
-    assert(hit, "search finds the entrances")
-    local raids = hitOn("worldmap", ns.L("Raideingänge zeigen"))
-    assert(raids and hitOn("worldmap", ns.L("Eigene Punkte auf der Karte zeigen"))
-        and hitOn("worldmap", ns.L("Auch zeigen, wenn Leatrix Maps dasselbe zeigt")), "raids, own points, Leatrix: own switches")
+    assert(hitOn("worldmap", ns.L("Eigene Punkte auf der Karte zeigen"))
+        and hitOn("worldmap", ns.L("Auch zeigen, wenn Leatrix Maps dasselbe zeigt")), "own points, Leatrix: own switches")
     local o = ns.Config:Get("worldmap")
     -- Blizzard's map hands out an iterator over its pins (the test frame has none).
     local map = rawget(_G, "WorldMapFrame")
     if map then map.EnumeratePinsByTemplate = function() return function() end end end
-    hit.obj.scripts.OnClick(hit.obj)
-    assert(o.dungeons == false, "entrances off")
-    hit.obj.scripts.OnClick(hit.obj)
-    assert(o.dungeons == true, "entrances on again")
+    -- One row for dungeon and raid entrances.
+    local row = control(f, "map", ns.L("Eingänge"))
+    for v, want in pairs({ none = { false, false }, dungeons = { true, false }, both = { true, true } }) do
+        assert(choose(row, v) and o.dungeons == want[1] and o.raids == want[2], "entrances: " .. v)
+        assert(shows(row) == v, "shown: " .. v)
+    end
+    o.dungeons, o.raids = false, true
+    row:Refresh()
+    assert(shows(row) == nil, "raids alone: no step fits, nothing is changed")
+    o.dungeons, o.raids = true, true
 end)
 
 test("Quest-Tracker: head with switch and tiles, areas for look, quests, behaviour and Blizzard's tracker", function()
@@ -4657,9 +4667,9 @@ test("Quest-Tracker: head with switch and tiles, areas for look, quests, behavio
     -- The same labels in two areas (own tracker, Blizzard's) are two hits; each opens its area.
     local titles = {}
     for _, e in ipairs(St.BuildIndex()) do
-        if e.key == "questtracker" and e.text == "Quest titles" then titles[#titles + 1] = e end
+        if e.key == "questtracker" and e.text == "Font size" then titles[#titles + 1] = e end
     end
-    assert(#titles == 2, "quest titles in two areas: " .. #titles)
+    assert(#titles == 2, "font size in two areas: " .. #titles)
     for _, e in ipairs(titles) do
         St:GoTo(e)
         assert(e.obj:IsShown() and (f.area == "look" or f.area == "blizzard"), "search opened " .. tostring(f.area))
@@ -4673,16 +4683,9 @@ test("Quest-Tracker: head with switch and tiles, areas for look, quests, behavio
     BorometerSettings:Hide()
 end)
 
--- A choice row of a page: the option with value `v` clicked (also when the row is a dropdown).
-local function choose(row, v)
-    for _, ch in ipairs(S.frames) do
-        if ch.parent == row and ch.value == v and ch.scripts.OnClick then ch.scripts.OnClick(ch) return true end
-    end
-end
-
 test("Chat: head with the skin's switch and the move tile, areas look, parts, input and behaviour", function()
     local St, P = ns.Settings, ns.ChatPage
-    local f = pageCheck("chat", P, "parts", { "Tabs and buttons", "Scrolling" })
+    local f = pageCheck("chat", P, "parts", { "Tabs and buttons" })
     insideCards(f, "chat")
     assert(f.tiles.move and not f.tiles.move.hot, "move tile, not hot")
     local enabled = ns.Config:Get("skins").enabled
@@ -4692,17 +4695,23 @@ test("Chat: head with the skin's switch and the move tile, areas look, parts, in
     f.switch.scripts.OnClick(f.switch)
     assert((enabled.Chat ~= false) == (was ~= false), "back again")
     enabled.Chat = was
-    -- Every part has its row with always / on hover / never; a choice writes the setting.
+    -- One row for the tabs, one for the small buttons, one for the scroll bar.
     local o = ns.Config:Get("chatskin")
-    for _, label in ipairs({ "Tabs", "Social (Quick Join)", "Voice chat and channels", "Text to speech", "Chat menu",
-        "Minimize (undocked windows)", "Scroll arrows", "\"To the end\" button", "Scroll thumb",
-        "Size grip (undocked windows)" }) do
-        assert(control(f, "parts", label), "row for " .. label)
-    end
-    local menu = o.parts.menu
-    assert(choose(control(f, "parts", "Chat menu"), "never") and o.parts.menu == "never", "menu off")
-    assert(choose(control(f, "parts", "Chat menu"), "hover") and o.parts.menu == "hover", "menu on hover")
-    o.parts.menu = menu
+    local keep = {}
+    for k, v in pairs(o.parts) do keep[k] = v end
+    local buttons, bar = control(f, "parts", ns.L("Chat-Knöpfe")), control(f, "parts", ns.L("Scroll-Leiste"))
+    assert(control(f, "parts", "Tabs") and buttons and bar, "three rows")
+    assert(choose(buttons, "never"), "buttons off")
+    for _, k in ipairs({ "social", "channel", "tts", "menu", "minimize", "resize" }) do assert(o.parts[k] == "never", k) end
+    assert(o.parts.tabs == keep.tabs and o.parts.thumb == keep.thumb and o.parts.copy == keep.copy, "the others stay")
+    o.parts.tts = "always"
+    buttons:Refresh()
+    assert(shows(buttons) == nil and o.parts.menu == "never", "parts that differ: no step shown, nothing changed")
+    assert(choose(bar, "always") and o.parts.thumb == "always" and o.parts.bottom == "always" and o.parts.arrows == "always",
+        "always: with the arrows")
+    assert(choose(bar, "hover") and o.parts.thumb == "hover" and o.parts.bottom == "hover" and o.parts.arrows == "never"
+        and shows(bar) == "hover", "on hover: BoroUI's default without arrows")
+    for k, v in pairs(keep) do o.parts[k] = v end
     -- The surface and the input by their rows.
     f.SetArea("look")
     local surface = o.surface
@@ -4744,7 +4753,7 @@ local function cardRows(f, head)
     return out, sec
 end
 
-test("Fenster und Skins: head with the skins' switch and a tile, look of all windows and of one", function()
+test("Fenster und Skins: head with the skins' switch and a tile, look of all windows, own values cleared", function()
     local St, P = ns.Settings, ns.WindowsPage
     St:Open("windows")
     local f = St.Page("windows")
@@ -4760,23 +4769,25 @@ test("Fenster und Skins: head with the skins' switch and a tile, look of all win
     insideCards(f, "windows")
     local seen = {}
     for _, sec in ipairs(f.sections) do if sec.head and sec.area == "look" then seen[sec.head.searchText] = true end end
-    for _, t in ipairs({ "All Blizzard windows", "One window on its own", "Quest and gossip windows" }) do
+    for _, t in ipairs({ "All Blizzard windows", "Quest and gossip windows" }) do
         assert(seen[t], "card " .. t)
     end
-    -- One window on its own: a change gives it values of its own, "Clear own values" takes them away.
-    local plate = { SetFill = function() end, SetRing = function() end }
-    ns.Skin.RegisterWindow("WindowsPageTest", CreateFrame("Frame"), plate)
-    P.window = "WindowsPageTest"
+    -- A window with values of its own keeps them until "Clear own values" makes it follow the others.
     local o = ns.Config:Get("skinLook")
-    local rows = cardRows(f, "One window on its own")
-    assert(rows.Opacity and rows["Border"] and rows["Title size"], "rows of the one window")
-    press(rows.Opacity, "–")
-    assert(o.per.WindowsPageTest and math.abs(o.per.WindowsPageTest.alpha - (o.alpha - 0.05)) < 1e-6, "own opacity, the others unchanged")
+    local filled = {}
+    ns.Skin.RegisterWindow("WindowsPageTest", CreateFrame("Frame"),
+        { SetFill = function(_, _, a) filled[#filled + 1] = a end, SetRing = function() end })
     local clear
     for _, it in ipairs(f.items) do if it.obj.label and it.obj.label.text == "Clear own values" then clear = it.obj end end
-    assert(clear and clear.hintText, "button with its hint")
+    f:Refresh()
+    assert(clear and clear.hintText and clear.disabled, "nothing to clear: greyed out")
+    o.per.WindowsPageTest = { alpha = 0.5 }
+    ns.Skin.ApplyAllLooks()
+    assert(filled[#filled] == 0.5, "the window's own opacity still counts")
+    f:Refresh()
+    assert(not clear.disabled, "there is something to clear")
     clear.scripts.OnClick(clear)
-    assert(o.per.WindowsPageTest == nil, "follows all windows again")
+    assert(next(o.per) == nil and filled[#filled] == o.alpha and clear.disabled, "follows all windows again")
     -- All windows: the shared value.
     local all = cardRows(f, "All Blizzard windows")
     local a0 = o.alpha
@@ -7890,9 +7901,6 @@ test("quest tracker: font and outline for titles and for objectives, 'Wie alle' 
     QT:Apply()
     assert(r1.title.font[1] == Theme.bodyBold and r1.title.font[3] == Theme:Flags("") and obj.text.font[1] == Theme.body
         and obj.count.font[1] == Theme.display, "'Wie alle' again")
-    -- The page: the shared pickers in the look area.
-    pageCheck("questtracker", ns.QuestTrackerPage, "look", { "Font" })
-    BorometerSettings:Hide()
     QT.Sections = sections
     questStubs()
     QT:Apply()
@@ -8487,9 +8495,6 @@ test("quest tracker: an objective that made progress glows once (animation, no O
     have[1] = 7
     QT:Apply()
     assert(not playing(l1), "a new quest of the same id only remembers")
-    pageCheck("questtracker", ns.QuestTrackerPage, "quests", { "Per quest" })
-    assert(hitOn("questtracker", ns.L("Aufleuchten, wenn ein Ziel Fortschritt macht")))
-    BorometerSettings:Hide()
     questStubs()
     QT:Apply()
 end)
@@ -8546,9 +8551,6 @@ test("quest tracker: rewards in the quest tooltip, filled again after QUEST_LOG_
     assert(not has(ns.L("Belohnungen")), "setting off")
     r1.scripts.OnLeave(r1)
     o.rewardTooltip = true
-    pageCheck("questtracker", ns.QuestTrackerPage, "quests", { "Per quest" })
-    assert(hitOn("questtracker", ns.L("Belohnungen im Tooltip (Erfahrung, Gold, Gegenstände, Währungen)")))
-    BorometerSettings:Hide()
     GameTooltip.AddLine = addLine
     HaveQuestRewardData, GetQuestLogRewardXP, GetQuestLogRewardMoney, GetNumQuestLogRewards = nil, nil, nil, nil
     GetQuestLogRewardInfo, GetNumQuestLogChoices, C_QuestLog.GetQuestRewardCurrencies = nil, nil, nil
@@ -9099,16 +9101,12 @@ test("chat copy: the button is a part of the chat (always, on hover, never); pag
     assert(win:IsShown() and win.source == cf and win.area.box.text == "eins", "a click opens this window's lines")
     win:Hide()
     o.parts.copy = keep
-    -- The page: the part, the count, a button; the search finds them.
+    -- The page: the part and a button; the search finds them.
     local f = pageCheck("chat", ns.ChatPage, "behavior", { "Copy from the chat" })
     assert(choose(control(f, "behavior", "Copy button at the chat"), "never") and o.parts.copy == "never", "part from the page")
     o.parts.copy = keep
-    local st = control(f, "behavior", "Lines in the copy window")
-    assert(press(st, "+") and o.copyLines == 250, "more lines: " .. tostring(o.copyLines))
-    assert(press(st, "–") and o.copyLines == 200, "and back")
-    assert(hitOn("chat", "Lines in the copy window") and hitOn("chat", "Copy button at the chat"), "search finds the settings")
     f.SetArea("look")
-    local e = hitOn("chat", "Lines in the copy window")
+    local e = hitOn("chat", "Copy button at the chat")
     ns.Settings:GoTo(e)
     assert(f.area == "behavior" and e.obj:IsShown(), "the hit opens the area")
     local keepSel = rawget(_G, "SELECTED_CHAT_FRAME")
@@ -9818,14 +9816,13 @@ test("settings overhaul: groups, moved settings on their new pages, section card
     on("Greifen/Wyvern ausblenden", "actionbars")
     on("Gruppen-Lasche am Rand als Knopf „Gruppe/Raid“", "groupframes")
     on("Kopfband mit den Reitern", "chat")
-    on("Dungeoneingänge zeigen", "worldmap")
-    on("Raideingänge zeigen", "worldmap")
+    on("Eingänge", "worldmap")
     on("Größe der Einstellungen", "general")
     on("Quest- und Gesprächsfenster", "windows")
-    -- Paket C (03.12.2026): the move mode's switches on "Werkzeuge", the tray's scale at the tray,
+    -- Paket C (03.12.2026): the move mode's switches on "Werkzeuge", the tray at the minimap,
     -- merchants and gossip on "Komfort", debuff colouring under the unit frames' "Allgemein".
     for _, t in ipairs({ "Plätze je Layout", "Einrasten", "Raster", "Rastergröße" }) do on(t, "move") end
-    on("Größe des ganzen Fensters", "minimap")
+    on("Je Reihe", "minimap")
     on("Automatisch reparieren", "comfort")
     on("Färbung durch Debuffs", "ownframes")
     -- The tools page: cards of an area stacked 12 apart, the first open, the others just their head.
@@ -14053,11 +14050,15 @@ test("Allgemein: cards by the thing set, reload only after a change of language,
     assert(P.quick.one:IsShown() and not P.quick.two:IsShown(), "1080p: twice would pass 1")
     P.quick.one.scripts.OnClick(P.quick.one)
     assert(math.abs(u.value - 768 / 1080) < 1e-6, "pixel perfect")
+    -- The picks stand beside the number, inside the card.
+    local num
+    for _, it in ipairs(f.items) do if it.obj == P.quick.parent then num = it end end
+    assert(num and num.x + num.obj:GetWidth() + 12 + P.quick:GetWidth() <= f.inner, "beside the stepper, inside the card")
     assert(P.now.text:find("BoroUI"), "the state line names who decides")
     S.screenHeight = h0
     u.mode, u.value = mode, value
     -- The search finds a row and opens its card.
-    local hit = hitOn("general", L("Schnell wählen"))
+    local hit = hitOn("general", L("Pixelgenau"))
     assert(hit, "search finds the quick picks")
     St:GoTo(hit)
     assert(hit.obj:IsShown(), "shown after the search")
@@ -14890,19 +14891,20 @@ test("sheet: a master switch dims its rows at once; choices refresh their depend
     master.scripts.OnClick(master)
     assert(k.timer == true and not place.disabled, "on again")
     k.timer = was
-    -- Tooltips: the gap to the mouse only for "An der Maus".
-    St:Open("tooltips", "place")
-    local tf = St.Page("tooltips")
-    local o = ns.Config:Get("tooltips")
-    local anchor0 = o.anchor
-    local where = rowOf(tf, "place", "Platz")
-    local gap = rowOf(tf, "place", "Abstand zur Maus")
-    for _, seg in ipairs(where.items) do if seg.value == "mouse" then seg.scripts.OnClick(seg) end end
-    assert(o.anchor == "mouse" and not gap.disabled, "at the mouse: the gap counts")
-    for _, seg in ipairs(where.items) do if seg.value == "fixed" then seg.scripts.OnClick(seg) end end
-    assert(gap.disabled, "a choice refreshes its dependents at once")
-    o.anchor = anchor0
-    tf:Refresh()
+    -- Quest tracker: the dimmed opacity only while the tracker dims in combat.
+    St:Open("questtracker", "behavior")
+    local qf = St.Page("questtracker")
+    local o = ns.Config:Get("questtracker")
+    local combat0 = o.combat
+    local where = rowOf(qf, "behavior", "Im Kampf")
+    local dim = rowOf(qf, "behavior", "Deckkraft, wenn abgedunkelt")
+    for _, seg in ipairs(where.items) do if seg.value == "fade" then seg.scripts.OnClick(seg) end end
+    assert(o.combat == "fade" and not dim.disabled, "dimmed: the opacity counts")
+    for _, seg in ipairs(where.items) do if seg.value == "show" then seg.scripts.OnClick(seg) end end
+    assert(dim.disabled, "a choice refreshes its dependents at once")
+    assert(not rowOf(qf, "behavior", "Automatisch einklappen").disabled, "the next row does not depend on it")
+    o.combat = combat0
+    qf:Refresh()
     BorometerSettings:Hide()
 end)
 
@@ -16499,7 +16501,7 @@ test("minimap comfort d and e: middle click of choice without a ping, icon size 
     local hit = hitOn("minimap", "Size of the map icons")
     assert(hit and hit.page:find("Shape"), "icon size with the shape")
     assert(hitOn("minimap", "Middle click") and hitOn("minimap", "Sub zone") and hitOn("minimap", "Show")
-        and hitOn("minimap", "In battlegrounds and arenas"), "new settings are found by the search")
+        and hitOn("minimap", ns.L("In Instanzen")), "new settings are found by the search")
     BorometerSettings:Hide()
 end)
 
@@ -16700,7 +16702,7 @@ test("minimap paket 3, 2: who pinged, a quiet line with the name, secret names u
     assert(text.points[1][5] == 22, "above the coordinates")
     o.coords = false
     P.Layout()
-    assert(hitOn("minimap", "Show who pinged") and hitOn("minimap", "Own pings too"), "settings found")
+    assert(hitOn("minimap", "Pings"), "setting found")
 end)
 
 test("minimap paket 3, 3: turning map by choice, north mark on the visible edge, tick only while turning", function()
@@ -16778,7 +16780,7 @@ test("minimap paket 3, 3: turning map by choice, north mark on the visible edge,
     GetPlayerFacing = nil
     o.mapSize, o.mapHeight = oldSize, oldHigh
     Minimap.GetWidth, Minimap.GetHeight, Minimap.IsVisible = oldW, oldH, oldV
-    assert(hitOn("minimap", "Rotate map") and hitOn("minimap", "North mark on the edge"), "settings found")
+    assert(hitOn("minimap", "Rotate map") and hitOn("minimap", ns.L("Nordmarke")), "settings found")
 end)
 
 test("minimap paket 3, 4: round map, masks, edge, round card with bands, corners, pins", function()
@@ -17473,11 +17475,10 @@ test("map extras: signs on BoroUI's overlay, kept in place by anchors, a click a
     end)
 end)
 
-test("Weltkarte page: look of the signs, size, outline and the way to the skin's switch", function()
+test("Weltkarte page: look of the signs and the way to the skin's switch", function()
     local o = ns.Config:Get("worldmap")
     assert(o.signStyle == "plate" and o.pinScale == 1 and o.entranceNames == true and o.textEdge == "all", "defaults")
-    assert(hitOn("worldmap", "Signs of neighbouring zones") and hitOn("worldmap", "Size of signs and symbols")
-        and hitOn("worldmap", "Outline of the text on the map"), "look of the signs on the page")
+    assert(hitOn("worldmap", "Signs of neighbouring zones"), "look of the signs on the page")
     local names = hitOn("worldmap", "Show names under the dungeon entrances")
     assert(names, "names under the entrances")
     names.obj.scripts.OnClick(names.obj)
@@ -18907,7 +18908,7 @@ test("map coordinates: player and pointer on BoroUI's overlay, refreshed only wh
         assert(childrenOf(fx.canvas) == 1 and childrenOf(fx.scroll) == 0, "nothing new in Blizzard's canvas")
         bzClean("after the coordinates")
     end)
-    assert(hitOn("worldmap", "Show coordinates of player and pointer at the map") and hitOn("worldmap", "Decimals")
+    assert(hitOn("worldmap", "Show coordinates of player and pointer at the map")
         and hitOn("worldmap", "Show Blizzard's own coordinates at the map (game setting)"), "settings on the page")
 end)
 
@@ -20115,10 +20116,10 @@ test("tooltips: comparison and clicked-link tooltips in the same plate; scale; t
     assert(group and ns.L(group.label or group.header or group[1] or "") ~= nil)
     local where = {}
     for _, e in ipairs(St.BuildIndex()) do if not e.isPage then where[e.text] = where[e.text] or e.key end end
-    for _, german in ipairs({ "Farbe am Rand", "Größe der Tooltips", "Abstand zur Maus", "Tooltips im BoroUI-Look",
-        "Einheiten in der Welt", "Einheitenfenstern von BoroUI", "Tooltip-Platz setzen" }) do
+    for _, german in ipairs({ "Größe der Tooltips", "Tooltips im BoroUI-Look", "Tooltip-Platz setzen" }) do
         assert(where[ns.L(german)] == "tooltips", german .. " found on " .. tostring(where[ns.L(german)]))
     end
+    assert(hitOn("tooltips", ns.L("Im Kampf ausblenden")), "hiding in combat on the page")
     -- One switch per feature: the list on "Fenster und Skins" links to this page instead.
     assert(ns.SkinLabels.skins.Tooltips and ns.SkinLabels.skins.Tooltips.page == "tooltips", "the skins list links here")
     BorometerSettings:Hide()
@@ -20851,7 +20852,7 @@ test("tooltip contents: who in the group targets the unit, once per build, +N fr
 end)
 
 tipCase.labels = { "Spielernamen in Klassenfarbe", "Ziel der Einheit zeigen", "Gegenstände immer vergleichen (ohne Umschalt)",
-    "Welt-Objekten (Briefkasten, Kisten, Erze)", "IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)",
+    "IDs in Tooltips zeigen (Auren, Zauber, Gegenstände, NPCs)",
     "Titel im Namen zeigen", "Realm im Namen", "Eigene Gilde hervorheben", "Gildenrang zeigen", "Fraktions- und PvP-Zeile",
     "Anzahl in Taschen und Bank zeigen", "Quelle einer Aura zeigen („Von: Name“)", "Leben in Prozent unter dem Tooltip",
     "Reittier aufgesessener Spieler zeigen", "Zeigen, wer aus der Gruppe die Einheit im Ziel hat" }
@@ -26730,17 +26731,15 @@ test("Paket C: search finds area names and choice values, at most twelve hits; d
         St:GoTo(hit)
         assert(St.Page("ownframes").area == "general" and hit.obj:IsShown(), "it leads to the card: " .. term)
     end
-    -- The tray's scale left "Allgemein" for the tray's card on the minimap page.
-    local general, minimap = hitOn("general", ns.L("Addon-Tasche")), hitOn("minimap", ns.L("Größe des ganzen Fensters"))
-    assert(not general and minimap and minimap.page:find(ns.L("Knöpfe")), "tray scale at the tray")
-    local o, was = ns.Config:Get("elementScale"), ns.Config:Get("elementScale").tray
-    St:Open("minimap", "buttons")
-    local row
-    for i, it in ipairs(St.Page("minimap").items) do
-        if it.obj.text == ns.L("Größe des ganzen Fensters") then row = St.Page("minimap").items[i + 1].obj end
-    end
-    assert(row and press(row, "+") and math.abs(o.tray - (was + 0.05)) < 1e-6, "the same saved key")
+    -- The tray's scale has no row any more; a saved value still counts.
+    assert(not hitOn("general", ns.L("Addon-Tasche")) and not hitOn("minimap", ns.L("Größe des ganzen Fensters")), "no row")
+    local o, tray = ns.Config:Get("elementScale"), BorometerAddonTray
+    local was = o.tray
+    o.tray = 1.3
+    ns.UIScale:ApplyElements()
+    assert(tray.scale == 1.3, "the saved scale counts: " .. tostring(tray.scale))
     o.tray = was
+    ns.UIScale:ApplyElements()
     BorometerSettings:Hide()
 end)
 
@@ -26764,7 +26763,7 @@ test("Paket C: move mode card on Werkzeuge shares the move bar's state; renamed 
     St:Open("minimap", "zoom")
     local mm = {}
     for _, sec in ipairs(St.Page("minimap").sections) do if sec.head then mm[sec.head.searchText] = sec end end
-    assert(mm[ns.L("Zoom und Koordinaten")] and mm[ns.L("Drehung")] and mm[ns.L("Pings")], "zoom, rotation, pings")
+    assert(mm[ns.L("Zoom und Koordinaten")] and mm[ns.L("Drehung")] and mm[ns.L("Klicks auf die Karte")], "zoom, rotation, clicks")
     assert(mm[ns.L("Form und Symbolgröße")] and not mm[ns.L("Form")], "shape card names the symbol size")
     St:Open("cooldowns", "swing")
     local cdf, first = St.Page("swing"), nil
@@ -28991,7 +28990,6 @@ end
 test("settings tidied up: moved cards are gone from the old page and found on the new one", function()
     local St = ns.Settings
     for _, m in ipairs({
-        { "Scharfe Ecken (Test)", "tools", "look" },
         { "HUD ohne Platten", "look", "profiles" },
         { "Layout-Vorlagen", "hud", "move" },
     }) do
@@ -29131,5 +29129,154 @@ test("RestedXP: the guide window as a card while the theme BoroUI is picked", fu
     assert(head.bg.alpha == 1, "newer window: no card look")
     RXP, RXPFrame = nil, nil
 end)
+
+do
+-- The control in the row of a label.
+local function rowOf(key, area, german)
+    ns.Settings:Open(key, area)
+    local f = ns.Settings.Page(key)
+    for i, it in ipairs(f.items) do
+        if it.sec and it.sec.area == area and it.obj.text == ns.L(german) then return f.items[i + 1].obj, f end
+    end
+    error(german .. " not on " .. key .. "/" .. area)
+end
+local function active(row)
+    for _, b in ipairs(row.items) do if b.active then return b.value end end
+    return nil
+end
+local function pick(row, v)
+    for _, b in ipairs(row.items) do if b.value == v then b.scripts.OnClick(b) return end end
+    error("no step " .. tostring(v))
+end
+local function step(row, sign)
+    for _, ch in ipairs(S.frames) do
+        if ch.parent == row and ch.label and ch.label.text == sign then ch.scripts.OnClick(ch) return end
+    end
+    error("no button " .. sign)
+end
+-- cases: { row value, { key = stored value } }; every step writes the old keys and is shown again.
+-- odd: a stored state no step stands for; it shows `oddShows` and stays.
+local function steps(o, key, area, german, cases, odd, oddShows)
+    local row, f = rowOf(key, area, german)
+    local keep, keys = {}, {}
+    for _, c in ipairs(cases) do for k in pairs(c[2]) do keys[k] = true end end
+    for k in pairs(odd or {}) do keys[k] = true end
+    for k in pairs(keys) do keep[k] = o[k] end
+    for _, c in ipairs(cases) do
+        pick(row, c[1])
+        for k, v in pairs(c[2]) do
+            assert(o[k] == v, ("%s = %s: %s is %s"):format(german, c[1], k, tostring(o[k])))
+        end
+        f:Refresh()
+        if not row.dropdown then assert(active(row) == c[1], german .. " shows " .. c[1]) end
+    end
+    if odd then
+        for k, v in pairs(odd) do o[k] = v end
+        f:Refresh()
+        if not row.dropdown then assert(active(row) == oddShows, german .. ": saved state shows " .. tostring(active(row))) end
+        for k, v in pairs(odd) do assert(o[k] == v, german .. ": showing changes nothing") end
+    end
+    for k in pairs(keys) do o[k] = keep[k] end
+    f:Refresh()
+end
+
+test("one row for several settings: every step writes the old keys, a saved state without a step stays", function()
+    local mm, qt = ns.Config:Get("minimap"), ns.Config:Get("questtracker")
+    -- Minimap. The border keeps a width the player has; after "Kein" it starts at the default.
+    local rim, color, shape, headPos = mm.rim, mm.borderColor, mm.shape, mm.headPos
+    mm.shape, mm.rim = "square", 7
+    steps(mm, "minimap", "shape", "Rand", { { "accent", { rim = 7, borderColor = "accent" } },
+        { "none", { rim = 0, borderColor = "hair" } }, { "class", { rim = 3, borderColor = "class" } },
+        { "hair", { rim = 3, borderColor = "hair" } } })
+    -- The wide ring starts again at its own width.
+    mm.shape, mm.headPos, mm.rim = "round", "ring", 0
+    pick(rowOf("minimap", "shape", "Rand"), "hair")
+    assert(mm.rim == 10, "ring width: " .. mm.rim)
+    steps(mm, "minimap", "head", "Textfeld am Ring", { { "top", { ringField = "plate", ringFieldPos = "top" } },
+        { "free", { ringField = "free", ringFieldPos = "top" } }, { "bottom", { ringField = "plate", ringFieldPos = "bottom" } } })
+    mm.shape, mm.headPos, mm.rim, mm.borderColor = shape, headPos, rim, color
+    steps(mm, "minimap", "head", "Farbige Linie", { { "class", { accentLine = "class", ringLine = "class" } },
+        { "gold", { accentLine = "gold", ringLine = "gold" } }, { "none", { accentLine = "none", ringLine = "off" } },
+        { "zone", { accentLine = "zone", ringLine = "gold" } } }, { accentLine = "zone", ringLine = "fine" }, "zone")
+    steps(mm, "minimap", "zoom", "Nordmarke", { { "off", { north = false, northAlways = false } },
+        { "turn", { north = true, northAlways = false } }, { "always", { north = true, northAlways = true } } })
+    steps(mm, "minimap", "behavior", "In Instanzen", { { "fade", { instanceMode = "fade", pvpMode = "fade", scenarioMode = "fade" } },
+        { "hide", { instanceMode = "hide", pvpMode = "hide", scenarioMode = "hide" } },
+        { "none", { instanceMode = "none", pvpMode = "none", scenarioMode = "none" } } },
+        { instanceMode = "fade", pvpMode = "none", scenarioMode = "none" }, nil)
+    steps(mm, "minimap", "behavior", "Pings", { { "others", { pingName = true, pingOwn = false } },
+        { "all", { pingName = true, pingOwn = true } }, { "off", { pingName = false } } })
+    -- Quest tracker.
+    steps(qt, "questtracker", "quests", "Stufe und Titel", {
+        { "plate", { calm = false, showLevel = true, titleColor = false } },
+        { "color", { calm = true, showLevel = true, titleColor = true, difficultyColor = true } },
+        { "calm", { calm = true, showLevel = true, titleColor = false } } }, { showLevel = false, titleColor = false }, nil)
+    steps(qt, "questtracker", "behavior", "Automatisch einklappen", {
+        { "instance", { collapseInstance = true, collapsePvp = true, collapseBoss = false } },
+        { "boss", { collapseInstance = false, collapsePvp = false, collapseBoss = true } },
+        { "never", { collapseInstance = false, collapsePvp = false, collapseBoss = false } } },
+        { collapseInstance = false, collapsePvp = true, collapseBoss = false }, nil)
+    -- Tooltips: one key lives with the unit frames.
+    local tip, own = ns.Config:Get("tooltips"), ns.Config:Get("ownframes")
+    local hide, objects, frames = tip.combatHide, tip.combatHideObjects, own.tooltipCombat
+    local row, f = rowOf("tooltips", "place", "Im Kampf ausblenden")
+    for v, want in pairs({ none = { false, false, true }, units = { true, false, false }, all = { true, true, false } }) do
+        pick(row, v)
+        assert(tip.combatHide == want[1] and tip.combatHideObjects == want[2] and own.tooltipCombat == want[3], v)
+        assert(active(row) == v, "shows " .. v)
+    end
+    tip.combatHide, tip.combatHideObjects, own.tooltipCombat = true, false, true
+    f:Refresh()
+    assert(active(row) == nil and tip.combatHide and own.tooltipCombat, "only the world: no step, nothing changed")
+    tip.combatHide, tip.combatHideObjects, own.tooltipCombat = hide, objects, frames
+    -- Info bar and rest mode.
+    steps(ns.Config:Get("infobar"), "hud", "info", "Hintergrund", { { "off", { plate = false } },
+        { "light", { plate = true, alpha = 0.45 } }, { "strong", { plate = true, alpha = 0.85 } } },
+        { plate = true, alpha = 0.3 }, "light")
+    steps(ns.Config:Get("restmode"), "hud", "rest", "Zurückholen bei", { { "combat", { target = false, mouse = false } },
+        { "target", { target = true, mouse = false } }, { "mouse", { target = true, mouse = true } } },
+        { target = false, mouse = true }, nil)
+    -- The chat's fade: a saved time without a step stays.
+    steps(ns.Config:Get("chatskin"), "chat", "look", "Text verblasst nach", { { "30", { fadeText = "30" } },
+        { "never", { fadeText = "never" } }, { "blizz", { fadeText = "blizz" } } }, { fadeText = "300" }, nil)
+    BorometerSettings:Hide()
+end)
+
+test("one text size for the quest tracker, one for Blizzard's; a button leads to the sizes beside the element", function()
+    local qt, bt = ns.Config:Get("questtracker"), ns.Config:Get("tracker")
+    local h, t, l = qt.headSize, qt.titleSize, qt.lineSize
+    qt.headSize, qt.titleSize, qt.lineSize = 15, 13, 12
+    step(rowOf("questtracker", "look", "Schriftgröße"), "+")
+    assert(qt.headSize == 15.5 and qt.titleSize == 13.5 and qt.lineSize == 12.5, "all three grow together")
+    qt.headSize, qt.titleSize, qt.lineSize = h, t, l
+    local bh, bti, bl = bt.headSize, bt.titleSize, bt.lineSize
+    bt.headSize, bt.titleSize, bt.lineSize = 15, 0, 0
+    local row = rowOf("questtracker", "blizzard", "Schriftgröße")
+    step(row, "+")
+    assert(bt.headSize == 12 and bt.titleSize == 10 and bt.lineSize == 9, "from automatic to the smallest size")
+    step(row, "+")
+    assert(bt.headSize == 13 and bt.titleSize == 11 and bt.lineSize == 10, "one more")
+    step(row, "–")
+    step(row, "–")
+    assert(bt.headSize == 15 and bt.titleSize == 0 and bt.lineSize == 0, "back to automatic: the defaults")
+    bt.headSize, bt.titleSize, bt.lineSize = bh, bti, bl
+    -- "Platz und Größe …" opens the move mode with the element selected.
+    local asked, move = {}, ns.BlizzardPage.MoveOne
+    ns.BlizzardPage.MoveOne = function(id) asked[#asked + 1] = id end
+    for _, p in ipairs({ { "minimap", "shape", "Minimap" }, { "questtracker", "look", "QuestTracker" } }) do
+        ns.Settings:Open(p[1], p[2])
+        for _, it in ipairs(ns.Settings.Page(p[1]).items) do
+            if it.obj.label and it.obj.label.text == ns.L("Platz und Größe …") then it.obj.scripts.OnClick(it.obj) end
+        end
+        assert(asked[#asked] == p[3], "the button moves " .. p[3])
+        -- What left the page stands in the quick settings.
+        local has = {}
+        for _, r in ipairs(ns.QuickSettings.RowsFor(p[3])) do has[r.label] = true end
+        assert(has.Breite and (has["Höhe"] and has["Größe der ganzen Karte"] or has["Höchste Höhe"]), "sizes beside " .. p[3])
+    end
+    ns.BlizzardPage.MoveOne = move
+    BorometerSettings:Hide()
+end)
+end
 
 print(("OK %d tests"):format(passed))

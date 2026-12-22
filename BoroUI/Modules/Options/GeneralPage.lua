@@ -53,7 +53,7 @@ function P.Sections(s, f)
         applyScale()
         s.refresh()
     end
-    s.row("Skalierung", UI.Stepper(f, function()
+    local scale = s.row("Skalierung", UI.Stepper(f, function()
         local o = ns.Config:Get("uiscale")
         if o.mode == "fixed" then return o.value end
         return math.floor(UIParent:GetScale() * 100 + 0.5) / 100
@@ -64,23 +64,26 @@ function P.Sections(s, f)
         s.refresh()
         applyScale()
     end, { edit = true }))
-    -- Quick picks.
-    local quick = CreateFrame("Frame", nil, f)
-    quick:SetSize(s.inner - s.labelW, 26)
-    quick.one = UI.Button(quick, "Pixelgenau", 110, function()
-        local v = P.PixelScale(1)
-        if v then setFixed(v) end
-    end)
+    -- Quick picks beside the number; as its child they fold and fade with it.
+    local quick = CreateFrame("Frame", nil, scale)
+    quick:SetSize(208, 26)
+    quick:SetPoint("LEFT", scale, "RIGHT", 12, 0)
+    local function pick(label, w, factor)
+        return UI.Button(quick, label, w, function()
+            local v = P.PixelScale(factor)
+            if v then setFixed(v) end
+        end)
+    end
+    quick.one, quick.two = pick("Pixelgenau", 110, 1), pick("Doppelt", 90, 2)
     quick.one:SetPoint("LEFT", 0, 0)
-    quick.two = UI.Button(quick, "Doppelt", 90, function()
-        local v = P.PixelScale(2)
-        if v then setFixed(v) end
-    end)
     quick.two:SetPoint("LEFT", quick.one, "RIGHT", 8, 0)
-    quick.hint = ns.Theme:Text(quick, nil, ns.Theme.color.dimmer, "hint")
-    quick.hint:SetPoint("LEFT", quick.two, "RIGHT", 12, 0)
-    quick.hint:SetPoint("RIGHT", quick, "RIGHT", 0, 0)
-    quick.hint:SetJustifyH("LEFT")
+    function quick:SetEnabled(on)
+        self.one:SetEnabled(on, true)
+        self.two:SetEnabled(on, true)
+    end
+    s.enable(quick)
+    s.search("Pixelgenau", scale)
+    quick.hint = s.note("")
     function quick:Refresh()
         local one, two = P.PixelScale(1), P.PixelScale(2)
         self.one:SetShown(one ~= nil)
@@ -88,11 +91,7 @@ function P.Sections(s, f)
         self.hint:SetText(one and (two and L("Linien ein bzw. zwei Bildschirmpixel breit: %.2f, %.2f"):format(one, two)
             or L("Linien genau ein Bildschirmpixel breit: %.2f"):format(one)) or "")
     end
-    function quick:SetEnabled(on)
-        self.one:SetEnabled(on)
-        self.two:SetEnabled(on)
-    end
-    s.row("Schnell wählen", quick)
+    s.watch(quick)
     P.quick = quick  -- tests
     s.action("Blizzards Regler verwenden", 220, "Die Skalierung kommt wieder aus Blizzards Optionen (Grafik)", function()
         ns.Config:Get("uiscale").mode = "off"
