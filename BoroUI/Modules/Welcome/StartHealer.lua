@@ -147,7 +147,7 @@ ns.StartProfile.healer.data = {
                         y = -34,
                     },
                     health = { show = false },
-                    name = { outline = "slugthick", show = true, size = 12, x = 97, y = -21 },
+                    name = { centerWidth = 36, justify = "CENTER", outline = "slugthick", show = true, size = 12, x = 97, y = -21 },
                 },
                 groupAuras = true,
                 health = 52,

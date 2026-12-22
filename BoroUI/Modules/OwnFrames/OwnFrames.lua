@@ -934,15 +934,22 @@ El:Register({ name = "designerTexts", order = 15, layoutOrder = 30, layout = fun
         local e = els[key]
         if type(e) == "table" then
             -- Without a place of its own the text keeps the design's.
+            -- A centred name hangs by the middle of its sample (centerWidth), so names of any
+            -- length stay centred on the spot it was dropped.
+            local centred = key == "name" and e.justify == "CENTER"
             if e.x then
                 fs:ClearAllPoints()
-                fs:SetPoint("TOPLEFT", f, "TOPLEFT", e.x, e.y or 0)
+                if centred then
+                    fs:SetPoint("TOP", f, "TOPLEFT", e.x + (e.centerWidth or 0) / 2, e.y or 0)
+                else
+                    fs:SetPoint("TOPLEFT", f, "TOPLEFT", e.x, e.y or 0)
+                end
             end
             -- Size, font and outline of the text (Texts.lua).
             if M.StyleText then M.StyleText(fs, e) end
             if key == "name" and e.x then
                 fs:SetWidth(e.w or math.max(20, g.w - 12))
-                fs:SetJustifyH(e.justify or "LEFT")
+                fs:SetJustifyH(centred and "CENTER" or "LEFT")
             end
             if e.show ~= nil then fs:SetShown(e.show and true or false) end
         end

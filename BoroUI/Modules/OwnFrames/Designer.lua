@@ -1058,8 +1058,20 @@ local function build()
     local outlineLabel = Theme:Text(inspector, nil, C.dim, "label")
     outlineLabel:SetText(L("Kontur"))
     local outlinePick = K.OutlinePicker(inspector, 200, textGet, textSet, redraw)
+    -- The name only: left from its spot, or centred on it (the sample's middle).
+    local alignLabel = Theme:Text(inspector, nil, C.dim, "label")
+    alignLabel:SetText(L("Textausrichtung"))
+    local alignPick = UI.Choice(inspector, { { "LEFT", "Links" }, { "CENTER", "Mitte" } },
+        function() return textGet("justify") == "CENTER" and "CENTER" or "LEFT" end,
+        function(v)
+            textSet("justify", v == "CENTER" and "CENTER" or nil)
+            local e, b = entry(picked), boxes[picked]
+            if e then e.centerWidth = v == "CENTER" and b and (b:GetWidth() or 0) / scale or nil end
+            apply()
+        end, redraw)
     local textParts = { fontLabel, fontPick, outlineLabel, outlinePick }
-    D._textStyle = { font = fontPick, outline = outlinePick }  -- tests
+    textParts.align = { alignLabel, alignPick }  -- shown for the name only
+    D._textStyle = { font = fontPick, outline = outlinePick, align = alignPick }  -- tests
     local reset = UI.Button(inspector, "Element zurücksetzen", 180, function()
         if picked then D.ResetElement(picked) end
     end)
@@ -1207,8 +1219,15 @@ local function build()
         outlinePick:SetPoint("TOPLEFT", 345, ty)
         for _, part in ipairs(textParts) do part:SetShown(isText) end
         if isText then fontPick:Refresh() outlinePick:Refresh() end
+        local isName = picked == "name"
+        for i, part in ipairs(textParts.align) do
+            part:ClearAllPoints()
+            part:SetPoint("TOPLEFT", i == 1 and 0 or 110, ty - (i == 1 and 40 or 36))
+            part:SetShown(isName)
+        end
+        if isName then textParts.align[2]:Refresh() end
         note:ClearAllPoints()
-        note:SetPoint("TOPLEFT", 0, (not has and -244) or (isAura and -244) or (isBuff and -200) or (isText and (ty - 38))
+        note:SetPoint("TOPLEFT", 0, (not has and -244) or (isAura and -244) or (isBuff and -200) or (isText and (ty - (isName and 74 or 38)))
             or (anyStyle and -134 or -98))
     end
 

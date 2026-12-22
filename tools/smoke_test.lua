@@ -12673,6 +12673,27 @@ test("texts: font and outline per text on the unit frames, cast bars and meter r
     ts.font:GetScript("OnClick")(ts.font)
     local items = Look:TextFontChoices(true)
     assert(items[1][1] == "all", "Wie alle first in the designer")
+    assert(not ts.align.shown, "alignment is for the name only")
+    -- A moved name: left from its spot, or centred on the middle of its sample.
+    setPicked("name")
+    D.redraw()
+    assert(ts.align.shown, "alignment shown for the name")
+    o.elements.name = { x = 40, y = -10 }
+    local function clickAlign(v)
+        for _, b in ipairs(ts.align.items) do if b.value == v then b.scripts.OnClick(b) end end
+    end
+    clickAlign("CENTER")
+    local e = o.elements.name
+    assert(e.justify == "CENTER" and type(e.centerWidth) == "number" and e.x == 40, "centred: the spot stays")
+    OF:Apply()
+    local pt = f.name.points[#f.name.points]
+    assert(pt[1] == "TOP" and pt[3] == "TOPLEFT" and pt[4] == 40 + e.centerWidth / 2 and pt[5] == -10,
+        "hangs by its middle")
+    clickAlign("LEFT")
+    assert(e.justify == nil and e.centerWidth == nil, "left stores nothing")
+    OF:Apply()
+    pt = f.name.points[#f.name.points]
+    assert(pt[1] == "TOPLEFT" and pt[4] == 40, "left from its spot again")
     setPicked("role")
     D.redraw()
     assert(not ts.font.shown, "no font picker on a symbol")
