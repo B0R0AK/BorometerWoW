@@ -39,6 +39,7 @@ function R.BuildOptions(s, f)
     s.note("Blizzards Raidfenster sind aus, solange BoroUIs an sind; die Raid-Steuerung bleibt. Größe, Anordnung und Stufe ändern sich nur außerhalb des Kampfes, im Kampf erst danach.")
 
     s.section("Stufen nach Raidgröße", "Je Raidgröße ein eigenes Layout: Größe, Design, Anordnung, Texte und Elemente")
+    s.needs(g("enabled"))
     s.row("Stufe bearbeiten", UI.Dropdown(f, 220, R.Choices, sel, function(v) selected = v end, function()
         R.PreviewTier(sel())
         s.refresh()

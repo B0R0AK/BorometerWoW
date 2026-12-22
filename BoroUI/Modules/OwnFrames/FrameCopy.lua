@@ -73,7 +73,7 @@ local TIER_SIZE = {
     { "width", "Kachelbreite", 30, 300, 1, "px" },
     { "health", "Kachelhöhe", 12, 120, 1, "px" },
     { "power", "Kraftbalken", 0, 20, 1, "pxOff" },
-    { "scale", "Skalierung", 0.5, 2, 0.05, "pct" },
+    { "scale", "Größe dieser Stufe", 0.5, 2, 0.05, "pct", short = "Größe" },
 }
 function OF.SizeFields(key) return isTier(key) and TIER_SIZE or FRAME_SIZE end
 

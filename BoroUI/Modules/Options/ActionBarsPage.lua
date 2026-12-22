@@ -1,11 +1,11 @@
 local _, ns = ...
 local L = ns.L
 
--- Settings page "Aktionsleisten": areas Knöpfe, Texte, Leisten, Sonderleisten, Mikromenü.
+-- Settings page "Aktionsleisten": areas Knöpfe, Texte, Leisten, Mikromenü.
 local P = {}
 ns.ActionBarsPage = P
 
-P.AREAS = { { "buttons", "Knöpfe" }, { "texts", "Texte" }, { "bars", "Leisten" }, { "special", "Sonderleisten" },
+P.AREAS = { { "buttons", "Knöpfe" }, { "texts", "Texte" }, { "bars", "Leisten" },
     { "micro", "Mikromenü und Taschen" } }
 P.area = "buttons"
 P.bar = 1   -- the bar shown in "Leisten"
@@ -89,18 +89,18 @@ local function barRows(s, f, i)
         local o = AB.BarConfig(i())
         return o.alphaOOC or o.alpha
     end, st("alphaOOC"), 0, 1, 0.05, pct, visible))
-    s.row("Einblenden", UI.Stepper(f, function() return tonumber(AB.BarConfig(i()).fadeTime) or 0.2 end, st("fadeTime"),
+    s.row("Dauer des Einblendens", UI.Stepper(f, function() return tonumber(AB.BarConfig(i()).fadeTime) or 0.2 end, st("fadeTime"),
         0, 1, 0.05, function(v) return v <= 0 and L("Sofort") or ("%.2f\194\160s"):format(v) end, visible))
     -- Coupled bars show together under the pointer.
     local partners = { { 0, "Keiner" } }
     for _, b in ipairs(BARS) do partners[#partners + 1] = b end
-    s.row("Zusammen mit", UI.Dropdown(f, 160, partners, function() return AB.BarConfig(i()).with or 0 end, function(v)
+    s.row("Mit dieser Leiste einblenden", UI.Dropdown(f, 160, partners, function() return AB.BarConfig(i()).with or 0 end, function(v)
         AB.BarConfig(i()).with = (v ~= 0 and v ~= i()) and v or nil
     end, visible))
     s.check("Hintergrund hinter der Leiste", g("plate"), st("plate"), visible)
     s.check("Zeigen, solange ein Zauber am Zeiger hängt", function() return AB.BarConfig(i()).gridShow ~= false end,
         st("gridShow"), visible)
-    s.note("„Zusammen mit“ gilt bei „Maus darüber“: Die Maus über einer der beiden Leisten zeigt beide. Ausgeblendete Knöpfe bleiben klickbar.")
+    s.note("„Mit dieser Leiste einblenden“ gilt bei „Maus darüber“: Die Maus über einer der beiden Leisten zeigt beide. Ausgeblendete Knöpfe bleiben klickbar.")
 end
 
 -- The look "sharp" in one click: black edge, tight rows, no bar ground, own proc ring.
@@ -126,6 +126,7 @@ local function barLook(s, f, i)
         if ns.Skin.ApplyActionText then ns.Skin.ApplyActionText() end
         s.refresh()
     end
+    s.needs(nil)
     s.sub("Texte auf dieser Leiste")
     s.check("Tastenbelegung", isOn("hotkey"), st("hotkey"), text)
     s.check("Makroname", isOn("macro"), st("macro"), text)
@@ -202,7 +203,7 @@ function P.Build()
     s.area("buttons", "Knöpfe", { free = true })
     s.section("Aussehen der Knöpfe", "Für alle Leisten, auch Haltungs-, Begleiter- und Besitzleiste")
     preview()
-    s.row("Kante", UI.Choice(f, AS.FRAMES, cfgGet("actionbars", "frame"), cfgSet("actionbars", "frame"), look))
+    s.row("Rand", UI.Choice(f, AS.FRAMES, cfgGet("actionbars", "frame"), cfgSet("actionbars", "frame"), look))
     s.row("Leere Plätze", UI.Choice(f, AS.EMPTY, cfgGet("actionbars", "empty"), cfgSet("actionbars", "empty"), look))
     s.check("Symbole eckig zuschneiden", cfgGet("actionbars", "crop"), cfgSet("actionbars", "crop"), look)
     s.check("Schimmer unter dem Zeiger", cfgGet("actionbars", "hover"), cfgSet("actionbars", "hover"), look)
@@ -223,16 +224,21 @@ function P.Build()
     local function cooldowns() ns.ActionCooldownSkin.Sync() end
     s.check("Symbol grau, solange die Fähigkeit abklingt", cfgGet("actionbars", "cdDesaturate"), cfgSet("actionbars", "cdDesaturate"), cooldowns)
     s.check("Goldener Blitz, wenn die Abklingzeit endet", cfgGet("actionbars", "cdFlash"), cfgSet("actionbars", "cdFlash"), cooldowns)
+    s.needs(cfgGet("actionbars", "cdFlash"))
     s.row("Blitz ab einer Abklingzeit von", UI.Stepper(f, cfgGet("actionbars", "cdFlashMin"), cfgSet("actionbars", "cdFlashMin"),
         0, 60, 2, function(v) return ("%d\194\160s"):format(v) end, cooldowns))
+    s.needs(nil)
     s.note("Die globale Abklingzeit zählt nicht. Die Dauer misst BoroUI selbst, vom Beginn bis zum Ende; eine verkürzte Abklingzeit zählt mit ihrer wirklichen Länge.")
     s.note("Gedrückt zeigt einen goldenen Schein, aktiv (Haltung an, automatischer Angriff) einen goldenen Rand. "
         .. "Die Tönung bei fehlendem Mana, Abklingzeit und Ladungen bleiben Blizzards. Ausgeblendete leere Plätze erscheinen, solange ein Zauber am Zeiger hängt. "
         .. "Ob leere Knöpfe überhaupt da sind, stellt Blizzards Edit Mode ein („Immer Knöpfe zeigen“).")
 
-    -- Texte.
+    s.section("Verzierungen", "Blizzards Schmuck an der Hauptleiste und an den einzelnen Knöpfen")
     ns.BlizzardPage.EndCaps(s)
+    s.check("Verzierung um Extra-Aktionsknopf und Zonenfähigkeit zeigen", cfgGet("actionbars", "extraArt"),
+        cfgSet("actionbars", "extraArt"), look)
 
+    -- Texte.
     s.area("texts", "Texte", { free = true })
     s.section("Tastenbelegung", "Oben rechts auf dem Knopf; rot außer Reichweite")
     preview()
@@ -292,6 +298,7 @@ function P.Build()
     s.skip(32)
     s.note("Eine Vorlage setzt für die Leisten 1 bis 5 nur Knöpfe je Reihe und Platz; Größe und Abstand bleiben. "
         .. "„H“ ist die Haltungsleiste, „B“ die Begleiterleiste.")
+    s.note("Platz, Größe und Abstand der Besitzleiste stellt Blizzards Edit Mode ein.")
     s.section("Gewählte Leiste", "Raster, Sichtbarkeit und Texte der Leiste, die oben gewählt ist")
     barRows(s, f, bar)
     barLook(s, f, bar)
@@ -314,14 +321,6 @@ function P.Build()
         .. "Leiste 1 ist die Hauptleiste mit Seitenwechsel. Leisten 2–8 erscheinen nur, wenn sie in Blizzards Edit Mode "
         .. "eingeschaltet sind. Die Begleiterleiste ordnet BoroUI erst an, wenn sie hier eingeschaltet wird. "
         .. "Anordnen geht außerhalb des Kampfes.")
-
-    -- Sonderleisten.
-    s.area("special", "Sonderleisten")
-    s.section("Weitere Leisten und Knöpfe", "Im selben Bild wie die Knöpfe der Leisten")
-    s.sub("Besitzleiste")
-    s.note("Platz, Größe und Abstand der Besitzleiste stellt Blizzards Edit Mode ein. Haltungs- und Begleiterleiste stehen unter „Leisten“.")
-    s.sub("Extra-Aktionsknopf und Zonenfähigkeit")
-    s.check("Rahmenkunst um den Knopf zeigen", cfgGet("actionbars", "extraArt"), cfgSet("actionbars", "extraArt"), look)
 
     -- Mikromenü.
     s.area("micro", "Mikromenü und Taschen", { free = true })

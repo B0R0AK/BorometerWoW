@@ -9,9 +9,9 @@ local C = Theme.color
 
 P.AREAS = {
     { "general", "Allgemein" }, { "player", "Spieler" }, { "target", "Ziel und Fokus" }, { "pet", "Begleiter" },
-    { "boss", "Boss" }, { "blizzard", "Blizzards Einheitenfenster" },
+    { "boss", "Boss" },
 }
-P.GROUP_AREAS = { { "party", "Gruppe" }, { "raid", "Raid" }, { "auras", "Auren und Filter" } }
+P.GROUP_AREAS = { { "party", "Gruppe" }, { "raid", "Raid" }, { "auras", "Auren der Gruppe" }, { "raidauras", "Auren im Raid" } }
 P.area, P.groupArea = "general", "party"
 local targetKey = "target"   -- the window shown in "Ziel und Fokus"
 local castKey = "target"     -- its cast bar (the target of target has none)
@@ -104,6 +104,13 @@ local function sheet(page, areas, get, set, switch)
     return s, f, designerText
 end
 
+-- The way to the page with the look of Blizzard's own unit frames.
+local function blizzardLink(s)
+    s.bare()
+    s.action("Blizzards Fenster einstellen", 220, "Rand, Balken, Texte und Platz von Blizzards Fenstern; zu sehen, solange BoroUIs eigene aus sind",
+        function() ns.Settings:Open("unitframes") end)
+end
+
 function P.Build()
     local UI = ns.UI
     local OF = ns.OwnFramesModule
@@ -117,13 +124,15 @@ function P.Build()
     -- Allgemein.
     s.area("general", "Allgemein")
     B.General(s, f)
+    B.DispelGlow(s, f)
     B.DesignerOnly(s, f, function() P.OpenDesigner(areaFrame(P.area)) end)
+    blizzardLink(s)
 
     -- Spieler.
     s.area("player", "Spieler")
     lead(s, "player", "Texte, Symbole und Auren des Spielerfensters frei anordnen")
     B.FrameBlock(s, f, "player")
-    s.section("Kraftbalken", "Nur am Spielerfenster")
+    s.sub("Kraftbalken")
     s.check("Kosten des Zaubers am Kraftbalken des Spielers zeigen", og("manaCost"), os_("manaCost"), apply)
     -- Class resources and totems under the player frame.
     s.section("Klassenressourcen", "Blizzards Leisten (Combopunkte, Runen, Heilige Kraft, Totems …) am Spielerfenster")
@@ -179,13 +188,19 @@ function P.Build()
     if OF.BuildBossAuraOptions then OF.BuildBossAuraOptions(s, f) end
     B.BuffTint(s, f, "boss")
 
-    -- Blizzards Fenster: their skin has a page of its own, opened from here.
-    s.area("blizzard", "Blizzards Einheitenfenster", { free = true })
-    s.section("Aussehen und Platz", "Spieler, Ziel und Fokus von Blizzard, wenn BoroUIs eigene aus sind")
-    s.note("Blizzards Fenster sind nur zu sehen, solange BoroUIs eigene Einheitenfenster aus sind. Ihr Aussehen "
-        .. "im BoroUI-Look und ihr Platz stehen auf einer eigenen Seite.")
-    s.action("Blizzards Fenster einstellen", 220, "Rahmen, Balken, Texte und Platz von Blizzards Fenstern",
-        function() ns.Settings:Open("unitframes") end)
+    -- With BoroUI's frames off the page is closed, and that is when Blizzard's frames show: this
+    -- area without a chip keeps the link in reach then.
+    s.area("blizzard", nil, { free = true })
+    blizzardLink(s)
+    f.searchItems[#f.searchItems] = nil  -- the search has the same line under "Allgemein"
+    local onGate = f.onGate
+    f.onGate = function(gated)
+        if not gated and f.area == "blizzard" then
+            f.area = "general"
+            f.onArea("general")
+        end
+        onGate(gated)
+    end
     return ns.PageHead.Finish(s, f, P.area)
 end
 
@@ -206,12 +221,14 @@ function P.BuildGroup()
     s.needs(og("party"))
     s.check("Mich in der Gruppe zeigen", og("partySelf"), os_("partySelf"))
     s.check("Gruppenfenster immer zeigen, auch allein (mit mir)", og("partyAlways"), os_("partyAlways"), apply)
-    s.check("Gruppe auch im Schlachtzug zeigen", og("partyInRaid"), os_("partyInRaid"), apply)
+    s.check("Gruppe auch im Raid zeigen", og("partyInRaid"), os_("partyInRaid"), apply)
     s.sub("Liste oder Kacheln")
-    s.row("Gruppe als", UI.Choice(f, { { "list", "Liste" }, { "tiles", "Kacheln" } }, og("partyStyle"), os_("partyStyle"), apply))
-    s.row("Kacheln", UI.Choice(f, { { "horizontal", "Nebeneinander" }, { "vertical", "Untereinander" } },
+    s.row("Anordnung", UI.Choice(f, { { "list", "Liste" }, { "tiles", "Kacheln" } }, og("partyStyle"), os_("partyStyle"), apply))
+    s.needs(function() return og("party")() and og("partyStyle")() == "tiles" end)
+    s.row("Richtung der Kacheln", UI.Choice(f, { { "horizontal", "Nebeneinander" }, { "vertical", "Untereinander" } },
         og("partyDir"), os_("partyDir"), apply))
     s.row("Je Reihe", UI.Stepper(f, og("partyPerRow"), os_("partyPerRow"), 1, 5, 1, tostring, apply))
+    s.needs(og("party"))
     s.row("Abstand", UI.Stepper(f, function() return ns.Config:Get("ownframes").partyGap or 8 end,
         os_("partyGap"), 0, 60, 1, px, apply, { edit = true }))
     s.action("Kacheln wie Blizzards Raidfenster einrichten", 300, "Kacheln, Größe und Texte wie Blizzards Gruppenkacheln",
@@ -224,15 +241,17 @@ function P.BuildGroup()
     s.area("raid", "Raid")
     if OF.Raid and OF.Raid.BuildOptions then
         s.bare()
-        s.note("Größe, Design und Anordnung je Raidgröße. Den Designer einer Stufe öffnet ihr Knopf unter „Stufen nach Raidgröße“; Buffs, Debuffs, ihre Filter und die Färbung durch Debuffs stehen im Bereich „Auren und Filter“.")
+        s.note("Größe, Design und Anordnung je Raidgröße. Den Designer einer Stufe öffnet ihr Knopf unter „Stufen nach Raidgröße“; Buffs, Debuffs und ihre Filter stehen im Bereich „Auren im Raid“.")
         raidTier, setTier = OF.Raid.BuildOptions(s, f)
         if raidTier then B.BuffTint(s, f, raidTier) end
     end
 
-    -- Auren und Filter: the buffs and debuffs of the party rows and of a raid tier.
-    s.area("auras", "Auren und Filter")
-    B.DispelGlow(s, f)
+    -- Buffs and debuffs of the party rows, then those of a raid tier.
+    s.area("auras", "Auren der Gruppe")
+    B.DispelLink(s)
     B.GroupAuras(s, f)
+    s.area("raidauras", "Auren im Raid")
+    B.DispelLink(s)
     if raidTier and OF.BuildRaidAuraOptions then
         OF.BuildRaidAuraOptions(s, f, raidTier, function()
             s.row("Stufe bearbeiten", UI.Dropdown(f, 220, OF.Raid.Choices, raidTier, setTier, function() s.refresh() end))
