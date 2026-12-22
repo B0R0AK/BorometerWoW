@@ -4369,8 +4369,7 @@ test("Damage Meter: page on the sheet, head with the row designer as the hot til
     assert(not f.embedded, "built on the sheet, not embedded")
     -- Outline from the shared list: slug reaches Blizzard's name string, the old values look as before.
     local o = ns.Config:Get("meter")
-    local outline = control(f, "rows", "Outline")
-    assert(outline and outline.label, "outline dropdown")
+    assert(not control(f, "rows", "Outline"), "font and outline stand on their own page and in the row designer")
     local row = newEntry()
     dmWin:InitEntry(row, secretSource())
     local name, flags = row.StatusBar.Name, nil
@@ -4400,7 +4399,7 @@ test("Damage Meter: page on the sheet, head with the row designer as the hot til
     -- Search opens the area of a hit; a mover opens the window area.
     f.SetArea("general")
     local hit
-    for _, e in ipairs(St:Search(ns.L("Feld um die Sitzung (Aktuell, Gesamt)"))) do if e.key == "meter" then hit = e end end
+    for _, e in ipairs(St:Search(ns.L("Knöpfe im Kopf"))) do if e.key == "meter" then hit = e end end
     assert(hit and hit.page:find("Head"), "hit names its area: " .. tostring(hit and hit.page))
     St:GoTo(hit)
     assert(f.area == "head" and hit.obj:IsShown(), "search opened the head area")
@@ -4437,7 +4436,7 @@ test("Damage Meter: templates stand once, Blizzard's values only in their own ar
     assert(control(f, "blizzard", "Opacity") == f.blizz.transparency, "Blizzard's transparency is an opacity")
     -- A row that has no effect right now is dimmed.
     local o, own = ns.Config:Get("meter"), {}
-    for _, k in ipairs({ "visibility", "edge", "header", "chrome", "border" }) do own[k] = o[k] end
+    for _, k in ipairs({ "visibility", "chrome" }) do own[k] = o[k] end
     local function on(area, label)
         f:Refresh()
         return not control(f, area, label).disabled
@@ -4446,21 +4445,100 @@ test("Damage Meter: templates stand once, Blizzard's values only in their own ar
     assert(not on("general", "Dimmed"), "dimmed value only in the mode dim")
     o.visibility = "fade"
     assert(on("general", "Dimmed"))
-    o.edge = false
-    assert(not on("rows", "Width"), "edge width needs the edge")
-    o.edge = true
-    assert(on("rows", "Width"))
-    o.chrome, o.header = "flat", "clear"
-    assert(not on("head", "Opacity") and not on("head", "Line below") and on("head", "Buttons: opacity"), "clear head")
-    o.header = "dark"
-    assert(on("head", "Opacity") and on("head", "Line below"))
-    o.border = false
-    assert(not on("window", "Colour") and on("window", "Opacity"), "border colour needs the border")
-    o.border = true
-    assert(on("window", "Colour"))
+    o.chrome = "flat"
+    assert(on("window", "Border") and on("window", "Opacity") and on("head", "Head background"))
     o.chrome = "bare"
-    assert(not on("window", "Colour") and not on("head", "Opacity"), "only the head: no surface")
-    for _, k in ipairs({ "visibility", "edge", "header", "chrome", "border" }) do o[k] = own[k] end
+    assert(not on("window", "Border") and not on("head", "Head background"), "only the head: no surface")
+    assert(on("head", "Head buttons") and on("head", "Title: size"), "the rest of the head stays")
+    for _, k in ipairs({ "visibility", "chrome" }) do o[k] = own[k] end
+    f:Refresh()
+    f.SetArea("general")
+    BorometerSettings:Hide()
+end)
+
+-- Clicks a value of a choice; the active value (nil: none).
+local function choose(c, value)
+    c:Refresh()
+    for _, b in ipairs(c.items) do if b.value == value then return b.scripts.OnClick(b) end end
+    error("no value " .. tostring(value))
+end
+local function chosen(c)
+    c:Refresh()
+    for _, b in ipairs(c.items) do if b.active then return b.value end end
+end
+
+test("Damage Meter: joined rows read and write the old keys, the window choice shows in two areas", function()
+    local P, o = ns.MeterOptions, ns.Config:Get("meter")
+    ns.Settings:Open("meter", "rows")
+    local f = ns.Settings.Page("meter")
+    local keep = ns.Copy(o)
+    -- Colour edge.
+    local edge = control(f, "rows", "Colour edge")
+    o.edge, o.edgeWidth = false, 3
+    assert(chosen(edge) == "off")
+    choose(edge, "wide")
+    assert(o.edge == true and o.edgeWidth == 6 and chosen(edge) == "wide")
+    choose(edge, "narrow")
+    assert(o.edge == true and o.edgeWidth == 3)
+    choose(edge, "off")
+    assert(o.edge == false and o.edgeWidth == 3, "the width stays stored")
+    o.edge, o.edgeWidth = true, 8
+    assert(chosen(edge) == "wide" and o.edgeWidth == 8, "a width between the steps stays, the nearest shows")
+    -- Own row: the dropped value still works, no step shows it.
+    o.self = "both"
+    assert(chosen(control(f, "rows", "Own row")) == nil and o.self == "both")
+    -- One text size.
+    o.nameSize, o.valueSize = 12, 15
+    local size = control(f, "rows", "Text size of the rows")
+    size:Refresh()
+    assert(press(size, "+") and o.nameSize == 12.5 and o.valueSize == 12.5, "both sizes")
+    -- Head: ground and buttons.
+    f.SetArea("head")
+    local ground = control(f, "head", "Head background")
+    o.header, o.headerAlpha = "theme", 0
+    assert(chosen(ground) == "clear", "opacity 0 is clear")
+    choose(ground, "dark")
+    assert(o.header == "dark" and o.headerAlpha == 0.96 and chosen(ground) == "dark", "a colour is visible again")
+    o.headerAlpha = 0.4
+    choose(ground, "theme")
+    assert(o.header == "theme" and o.headerAlpha == 0.4, "a stored opacity stays")
+    choose(ground, "clear")
+    assert(o.headerAlpha == 0 and chosen(ground) == "clear")
+    o.header, o.headerAlpha = "clear", 0.5
+    assert(chosen(ground) == "clear", "the old value clear")
+    local buttons = control(f, "head", "Head buttons")
+    for value, want in pairs({ all = { true, true, true }, gear = { false, true, false }, none = { false, false, false },
+        noarrow = { false, true, true } }) do
+        choose(buttons, value)
+        assert(o.showArrow == want[1] and o.showGear == want[2] and o.showMinimize == want[3] and chosen(buttons) == value, value)
+    end
+    o.showArrow, o.showGear, o.showMinimize = false, true, true
+    assert(chosen(buttons) == "noarrow", "the look's own mix is a stage of its own")
+    o.showArrow, o.showGear, o.showMinimize = true, false, true
+    assert(chosen(buttons) == nil, "a saved mix outside the stages stays and marks none")
+    -- The window choice: one row for both areas; a joined row writes to the chosen window only.
+    local which = control(f, "head", "Applies to")
+    local n = 0
+    for _, it in ipairs(f.items) do if it.obj.text == "Applies to" then n = n + 1 end end
+    assert(n == 1 and which:IsShown(), "one row, in the head area")
+    f.SetArea("rows")
+    assert(not which:IsShown(), "not elsewhere")
+    f.SetArea("window")
+    assert(which:IsShown(), "and in the window area")
+    o.win, o.border, o.borderColor = {}, false, "hair"
+    local rim = control(f, "window", "Border")
+    assert(chosen(rim) == "none")
+    choose(which, 2)
+    choose(rim, "accent")
+    assert(o.border == false and o.win[2].border == true and o.win[2].borderColor == "accent" and chosen(rim) == "accent")
+    choose(which, 1)
+    assert(chosen(rim) == "none")
+    choose(rim, "hair")
+    choose(rim, "none")
+    assert(o.border == false and o.borderColor == "hair")
+    wipe(o)
+    for k, v in pairs(keep) do o[k] = v end
+    ns.DamageMeterSkin.ApplyAll()
     f:Refresh()
     f.SetArea("general")
     BorometerSettings:Hide()
@@ -4841,7 +4919,7 @@ end)
 
 test("Blizzard-Einheitenfenster: head names the own frames, a card per frame with its place, look with the shared pickers", function()
     local St, P = ns.Settings, ns.UnitFrameOptions
-    local f = pageCheck("unitframes", P, "look", { "Bars", "Health text", "Names", "Background, border and level" })
+    local f = pageCheck("unitframes", P, "look", { "Bars and border", "Health text and names" })
     insideCards(f, "unitframes")
     -- Own unit frames on (the default): the head says the page waits and leads to them.
     assert(f.ownOn == P.OwnOn(), "built with the own frames' state")
@@ -4853,8 +4931,7 @@ test("Blizzard-Einheitenfenster: head names the own frames, a card per frame wit
     end
     -- Health text outline: the shared list; the frames take it through ApplyOutline.
     local o = ns.Config:Get("unitframes")
-    local edge = control(f, "look", "Outline")
-    assert(edge and edge.label, "outline picker")
+    assert(not control(f, "look", "Outline"), "outline: page Schrift und Farben")
     local had = false
     for _, c in ipairs(ns.Look:OutlineChoices(true)) do if c[1] == "slug" then had = true end end
     assert(had, "the shared list")
@@ -4863,6 +4940,13 @@ test("Blizzard-Einheitenfenster: head names the own frames, a card per frame wit
     ns.UnitFrames:Apply()
     o.textEdge = e0
     ns.UnitFrames:Apply()
+    -- One text size for the health text and the names.
+    local t0, n0 = o.textSize, o.nameSize
+    o.textSize, o.nameSize = 10, 12.5
+    local size = control(f, "look", "Text size")
+    size:Refresh()
+    assert(press(size, "+") and o.textSize == 10.5 and o.nameSize == 10.5, "both sizes")
+    o.textSize, o.nameSize = t0, n0
     -- A card per frame; player, target and focus with place and scale.
     f.SetArea("frames")
     local seen = {}
@@ -4883,7 +4967,7 @@ test("Blizzard-Einheitenfenster: head names the own frames, a card per frame wit
         "no gate while the module is off")
     ns.Config:SetModuleEnabled("UnitFrames", was)
     -- The search opens the area of a hit.
-    local hit = hitOn("unitframes", ns.L("Stufe als Abzeichen"))
+    local hit = hitOn("unitframes", ns.L("Farbe der Namen"))
     f.SetArea("frames")
     St:GoTo(hit)
     assert(f.area == "look" and hit.obj:IsShown(), "search opened the look")
@@ -4904,12 +4988,11 @@ test("Erfahrungsbalken: page on the sheet, areas bar, text and modes, outline fr
         if sec.area == "text" and sec.head then seen[sec.head.searchText] = sec.visible end
         if sec.area ~= "text" then assert(not sec.visible, "other areas hidden") end
     end
-    assert(seen["Display"] ~= nil and seen["Font"] and seen["Colours and numbers"], "text area cards")
+    assert(seen["Display"] ~= nil and seen["Template"] ~= nil, "text area cards")
     insideCards(f, "xpbar")
     -- Outline: a key of Look.OUTLINE_LIST reaches the bar's texts (slug), the old ones look as before.
     local o = ns.Config:Get("xpbar")
-    local outline = control(f, "text", "Outline")
-    assert(outline and outline.label, "outline dropdown")
+    assert(not control(f, "text", "Outline"), "outline: page Schrift und Farben")
     local text = ns:GetModule("XPBar")._text
     local flags
     local setFont = text.SetFont
@@ -4921,6 +5004,32 @@ test("Erfahrungsbalken: page on the sheet, areas bar, text and modes, outline fr
     ns.XPBar:Apply()
     assert(flags == "" and text.shadow and text.shadow[1] == 1, "shadow as before")
     text.SetFont = setFont
+    -- Joined rows: quest experience and the plate.
+    local quest, plate = control(f, "bar", "Quest experience"), control(f, "bar", "Background and border")
+    local q0, a0 = o.questBar, o.questAll
+    for value, want in pairs({ off = { false, false }, done = { true, false }, all = { true, true } }) do
+        choose(quest, value)
+        assert(o.questBar == want[1] and o.questAll == want[2] and chosen(quest) == value, value)
+    end
+    o.questBar, o.questAll = false, true
+    assert(chosen(quest) == "off", "every quest needs the first switch")
+    o.questBar, o.questAll = q0, a0
+    local alpha
+    local bar = ns:GetModule("XPBar").plate
+    local setFill = bar.SetFill
+    function bar:SetFill(fill, a) alpha = a return setFill(self, fill, a) end
+    o.plateAlpha = 0.6
+    choose(plate, "none")
+    assert(o.borderColor == "none" and o.plateAlpha == 0.6 and alpha == 0, "neither ground nor border")
+    choose(plate, "hair")
+    assert(o.borderColor == "hair" and alpha == 0.6, "the stored opacity again")
+    bar.SetFill, o.plateAlpha = nil, 1
+    ns.XPBar:Apply()
+    -- A dropped place still counts, no step shows it.
+    local p0 = o.textPos
+    o.textPos = "left"
+    assert(chosen(control(f, "text", "Place")) == nil and o.textPos == "left")
+    o.textPos = p0
     -- Search and mover open the right area.
     local hit = hitOn("xpbar", "Hide in combat")
     St:GoTo(hit)
@@ -18154,6 +18263,30 @@ test("cooldowns page: looks, own label and Blizzard's swing timer rows", functio
     box:SetText("")
     S.fireHooks(box, "OnTextChanged", true)
     assert(own.shown == false and bzW(swingFx.ranged.StatusBar.TypeLabel).alpha == 1)
+    -- Page "Abklingzeiten": one size for the three kinds of symbols, the free colour beside its list.
+    St:Open("cooldowns", "icons")
+    local cf, co = St.Page("cooldowns"), ns.Config:Get("cooldowns")
+    assert(#cf.areas == 2, "both areas built")
+    local function active()
+        P.numSize:Refresh()
+        for _, b in ipairs(P.numSize.items) do if b.active then return b end end
+    end
+    assert(active().value == "medium", "the defaults are the middle size")
+    P.numSize.items[3].scripts.OnClick(P.numSize.items[3])
+    assert(co.numSize.essential == 24 and co.numSize.utility == 16 and co.numSize.buffIcons == 19 and active().value == "large")
+    co.numSize.utility = 9
+    assert(active() == nil and co.numSize.utility == 9, "own sizes stay, no step shows them")
+    P.numSize.items[2].scripts.OnClick(P.numSize.items[2])
+    assert(co.numSize.essential == 20 and co.numSize.utility == 13 and co.numSize.buffIcons == 16)
+    local list = P.barColor
+    list:Refresh()
+    assert(not list.swatch:IsShown(), "no field for a theme colour")
+    co.barColor = "custom"
+    list:Refresh()
+    assert(list.swatch.shown, "the field for the own colour")
+    co.barColor = "amber"
+    list:Refresh()
+    assert(f.swing.colors.main.swatch and f.swing.colors.ranged.swatch, "the same on the swing timer")
     -- Defaults.
     local d = ns.Config:Defaults("cooldowns")
     assert(d.shape == "square" and d.border == true and d.show.buffBars == true and d.barTexture == "flat")
@@ -28748,12 +28881,13 @@ test("settings: rows without an effect are dim, the ones after a sub-head are no
     assert(not rowAt("chat", "Text verblasst nach").disabled, "the fade needs no BoroUI font")
     assert(rowAt("minimap", "Textfeld am Ring").disabled, "square map: no ring field")
     assert(rowAt("minimap", "Nordmarke: Versatz X").disabled, "no north mark: no offset")
-    assert(rowAt("xpbar", "Kontur").disabled and rowAt("xpbar", "Prozent").disabled, "no text: no font, no colours")
+    assert(rowAt("xpbar", "Textgröße").disabled and rowAt("xpbar", "Zahlen").disabled, "no text: no size, no number format")
+    assert(not rowAt("xpbar", "Zweiter Balken").disabled, "the next area is free")
     assert(rowAt("move", "Rastergröße").disabled, "no grid: no size")
     c.surface, c.font, m.north, x.text, mo.grid = "card", true, true, "always", true
     refresh()
     assert(not rowAt("chat", "Deckkraft").disabled and not rowAt("minimap", "Nordmarke: Versatz X").disabled
-        and not rowAt("xpbar", "Kontur").disabled and not rowAt("move", "Rastergröße").disabled, "all back")
+        and not rowAt("xpbar", "Textgröße").disabled and not rowAt("move", "Rastergröße").disabled, "all back")
     c.surface, c.font, m.shape, m.north, x.text, mo.grid = unpack(keep)
     refresh()
     BorometerSettings:Hide()

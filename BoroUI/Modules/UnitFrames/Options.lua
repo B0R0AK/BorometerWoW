@@ -16,7 +16,6 @@ end
 local function cfg() return ns.Config:Get("unitframes") end
 local function apply() if ns.UnitFrames then ns.UnitFrames:Apply() end end
 local function pt(v) return ("%s pt"):format((v % 1 == 0) and ("%d"):format(v) or ("%.1f"):format(v)) end
-local pct = ns.Theme.Pct
 
 -- BoroUI's own unit frames run (then Blizzard's frames are off and this page waits).
 function Options.OwnOn()
@@ -37,7 +36,7 @@ local FRAMES = {
 }
 
 function Options.Build()
-    local UI, K = ns.UI, ns.DesignKit
+    local UI = ns.UI
     local Head = ns.PageHead
     local s, f
     local function onChange() apply() if s then s.refresh() end end
@@ -91,45 +90,27 @@ function Options.Build()
     s.area("look", "Aussehen")
     local function getter(k) return function() return cfg()[k] end end
     local function setter(k) return function(v) cfg()[k] = v end end
-    -- Font and outline: the shared pickers of the designers; "Wie alle" is stored as "all".
-    local function textGet(fontKey, edgeKey)
-        return function(field)
-            local v = cfg()[field == "font" and fontKey or edgeKey]
-            return v ~= "all" and v or nil
-        end
-    end
-    local function textSet(fontKey, edgeKey)
-        return function(field, v) cfg()[field == "font" and fontKey or edgeKey] = v or "all" end
-    end
-    s.section("Balken", "Textur und Farben von Leben und Kraft")
+    s.section("Balken und Rand", "Textur und Farben von Leben und Kraft, Rand der Platte dahinter")
     s.row("Textur", UI.Dropdown(f, 220, function() return ns.Look:BarChoices() end,
         getter("barTexture"), setter("barTexture"), onChange))
     s.row("Gegner und NPCs", UI.Choice(f, { { "reaction", "Reaktion" }, { "accent", "Akzent" },
         { "blizzard", "Blizzard" } }, getter("npcColor"), setter("npcColor"), onChange))
     s.row("Kraft (Mana, Wut …)", UI.Choice(f, { { "borometer", "Ruhig" }, { "blizzard", "Blizzard" } },
         getter("powerColor"), setter("powerColor"), onChange))
-    s.note("Klassenfarbe nur bei Spielern; ist die Klasse im Kampf geheim, bleibt Blizzards Grün.")
-
-    s.section("Lebenstext", "Zahl oder Prozent auf den Balken")
-    s.row("Anzeige", UI.Choice(f, { { "blizzard", "Blizzard" }, { "numeric", "Zahl" }, { "percent", "Prozent" },
-        { "both", "Beides" }, { "none", "Aus" } }, getter("text"), setter("text"), onChange))
-    s.row("Schrift", K.FontPicker(f, 220, textGet("textFont", "textEdge"), textSet("textFont", "textEdge"), onChange))
-    s.row("Kontur", K.OutlinePicker(f, 220, textGet("textFont", "textEdge"), textSet("textFont", "textEdge"), onChange))
-    s.row("Größe", UI.Stepper(f, getter("textSize"), setter("textSize"), 8, 16, 0.5, pt, onChange))
-    s.note("Die Anzeige ist Blizzards Einstellung „Statustext“ und gilt auch für Gruppenfenster.")
-
-    s.section("Namen", "Schrift und Farbe der Namen")
-    s.row("Schrift", K.FontPicker(f, 220, textGet("nameFont", "nameEdge"), textSet("nameFont", "nameEdge"), onChange))
-    s.row("Größe", UI.Stepper(f, getter("nameSize"), setter("nameSize"), 9, 18, 0.5, pt, onChange))
-    s.row("Farbe", UI.Choice(f, { { "text", "Hell" }, { "class", "Klasse" }, { "accent", "Akzent" } },
-        getter("nameColor"), setter("nameColor"), onChange))
-
-    s.section("Hintergrund, Rand und Stufe", "Die Platte hinter den Balken (mit dem BoroUI-Rahmen)")
-    s.row("Deckkraft", UI.Stepper(f, getter("plateAlpha"), setter("plateAlpha"), 0.2, 1, 0.05, pct, onChange))
     s.row("Rand", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "class", "Klasse" } },
         getter("borderColor"), setter("borderColor"), onChange))
-    s.check("Stufe als Abzeichen", getter("badge"), setter("badge"), onChange)
+    s.note("Klassenfarbe nur bei Spielern; ist die Klasse im Kampf geheim, bleibt Blizzards Grün.")
     s.note("Textur, Farben, Schriften und Rahmen gelten mit dem BoroUI-Rahmen.")
+
+    s.section("Lebenstext und Namen", "Zahl oder Prozent auf den Balken, Größe und Farbe der Texte")
+    s.row("Lebenstext", UI.Choice(f, { { "blizzard", "Blizzard" }, { "numeric", "Zahl" }, { "percent", "Prozent" },
+        { "both", "Beides" }, { "none", "Aus" } }, getter("text"), setter("text"), onChange))
+    s.note("Die Anzeige ist Blizzards Einstellung „Statustext“ und gilt auch für Gruppenfenster.")
+    -- One size for the health text and the names; shows the health text's.
+    s.row("Textgröße", UI.Stepper(f, getter("textSize"),
+        function(v) cfg().textSize, cfg().nameSize = v, v end, 9, 16, 0.5, pt, onChange))
+    s.row("Farbe der Namen", UI.Choice(f, { { "text", "Hell" }, { "class", "Klasse" }, { "accent", "Akzent" } },
+        getter("nameColor"), setter("nameColor"), onChange))
 
     return Head.Finish(s, f, Options.area)
 end

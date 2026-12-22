@@ -21,7 +21,7 @@ ns.Config:Register("xpbar", {
     levelColor = "text", percentColor = "accent",           -- text | accent
     numberFormat = "full",  -- full (12,345) | short (12.3k)
     restedBar = true, glow = true,
-    plateAlpha = 1, borderColor = "hair",                   -- hair | accent | class
+    plateAlpha = 1, borderColor = "hair",                   -- hair | accent | class | none (neither ground nor border)
     mode = "auto",          -- auto (XP, at max level as atMax says) | xp | rep | honor
     orientation = "horizontal", -- horizontal | vertical
     secondBar = "none",     -- none | rep | honor: a thin second bar under (beside) the main bar
@@ -30,7 +30,7 @@ ns.Config:Register("xpbar", {
     -- Quest XP behind the fill, the text kit, the note on a gain.
     questBar = true,        -- XP of quests ready to turn in, as its own part of the bar
     questAll = false,       -- also every other quest of the log, fainter
-    textPreset = "parts",   -- parts (the switches under "Teile") | a key of XPText.PRESETS | custom
+    textPreset = "parts",   -- parts (what `show` names) | a key of XPText.PRESETS | custom
     textCustom = "{prozent}  ·  {quest}",
     gainText = true,        -- "+1,250" rising from the bar on a gain
 })

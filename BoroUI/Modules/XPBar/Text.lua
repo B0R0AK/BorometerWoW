@@ -47,7 +47,7 @@ end
 
 -- Ready templates (German source, translated through L like every text).
 X.PRESETS = {
-    { "parts", "Teile wie gewählt" },
+    { "parts", "Standard" },
     { "numbers", "Zahlen und Prozent", "{aktuell} / {max}  ·  {prozent}" },
     { "missing", "Was fehlt", "Stufe {stufe}  ·  noch {fehlend}  ·  {prozent}" },
     { "quest", "Mit Quests", "{prozent}  ·  Quests {questprozent}  ·  nach Abgabe {nachabgabe}" },
