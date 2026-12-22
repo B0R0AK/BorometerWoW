@@ -138,6 +138,7 @@ local function paint(timer, index)
     if sample then
         s.name:SetText(L(sample[2]))
         s.bar:SetMinMaxValues(0, 1)
+        s.lo, s.hi = nil, nil  -- the next real timer sets its range again
         s.bar:SetValue(sample[3])
         s.sec, s.lit = nil, true
         s.glow:SetShown(true)

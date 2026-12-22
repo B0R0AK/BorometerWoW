@@ -52,8 +52,10 @@ end
 local function styleHeader(header, main)
     if not Skin.Once(header) then return end
     clearArt(header.Background)
-    Skin.Hide(header.Glow)
-    Skin.Hide(header.Shine)
+    -- Their animation runs the alpha up again: without a texture nothing flashes.
+    for _, art in ipairs({ header.Glow, header.Shine }) do
+        if Skin.IsWidget(art) and type(art.SetTexture) == "function" then art:SetTexture(nil) end
+    end
     local h = { main = main }
     if Skin.IsWidget(header.Text) then
         h.text = header.Text
@@ -144,7 +146,14 @@ Skin:Register("ObjectiveTracker", "Blizzard_ObjectiveTracker", function()
     if type(tracker.AddModule) == "function" then
         hooksecurefunc(tracker, "AddModule", function(_, module) styleModule(module) end)
     end
-    if Skin.IsWidget(tracker.NineSlice) then tracker.NineSlice:SetAlpha(0) end
+    local function noGround()
+        if Skin.IsWidget(tracker.NineSlice) then tracker.NineSlice:SetAlpha(0) end
+    end
+    noGround()
+    -- Edit Mode's opacity setting brings Blizzard's ground back each time a layout is applied.
+    if ObjectiveTrackerManager and type(ObjectiveTrackerManager.SetOpacity) == "function" then
+        hooksecurefunc(ObjectiveTrackerManager, "SetOpacity", noGround)
+    end
     styleFonts()
     applyGlass()
     if ObjectiveTrackerManager and type(ObjectiveTrackerManager.SetTextSize) == "function" then

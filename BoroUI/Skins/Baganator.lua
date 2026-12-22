@@ -68,7 +68,6 @@ local function middle(b)
         return (top + bottom) / 2
     end
 end
-local levelling = false
 function BG.Level(frame)
     local head = heads[frame] or {}
     local views = type(frame.TopButtons) == "table" and frame.TopButtons or head.views
@@ -85,7 +84,7 @@ end
 -- After Baganator arranged the buttons again, the name plate finds its room between them anew.
 local waiting = {}
 local function relevel(frame)
-    if levelling or waiting[frame] then return end
+    if waiting[frame] then return end
     waiting[frame] = true
     C_Timer.After(0, function()
         waiting[frame] = nil
@@ -105,7 +104,6 @@ local function follow(frame, view, right)
     -- At once, so the buttons are never drawn at Baganator's height; the timer catches what is
     -- not laid out yet.
     probe:SetScript("OnSizeChanged", function()
-        if levelling then return end
         local plate = plates[frame]
         ns.Debug.Guard("Skin:Baganator:Level", plate and plate.Update or BG.Level, frame)
         relevel(frame)

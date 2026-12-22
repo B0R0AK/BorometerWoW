@@ -48,6 +48,8 @@ end
 
 local function skinTab(tab, cf)
     if not isWidget(tab) or tabParts[tab] then return end
+    -- Read before the art is hidden: it tells which tab is the open one.
+    local open = isWidget(tab.ActiveMiddle) and tab.ActiveMiddle:IsShown() and true or false
     for _, k in ipairs(TAB_ART) do hide(tab[k]) end
     local p = {}
     p.top = CreateFrame("Frame", nil, tab)
@@ -80,7 +82,7 @@ local function skinTab(tab, cf)
     tab:HookScript("OnEnter", function(self) p.over = true paintTab(self, p.selected) end)
     tab:HookScript("OnLeave", function(self) p.over = false paintTab(self, p.selected) end)
     syncLabel(tab)
-    paintTab(tab)
+    paintTab(tab, open)
     -- The name fades with the part "tabs"; the tab keeps Blizzard's alpha unless tabs are off.
     Parts.Add(cf, "tabs", p.top)
     Parts.Add(cf, "tabs", tab, { free = true, pin = true, mouse = { tab } })

@@ -2,7 +2,8 @@ local _, ns = ...
 local L = ns.L
 
 -- BoroUI's skin for Details!, through Details' public skin interface only.
--- No hook, no field in Details' tables; combat data are never read.
+-- No hook; combat data are never read. Only the total row is written into a window's own table,
+-- because Details leaves it out of skins.
 local Theme = ns.Theme
 local C = Theme.color
 
@@ -61,6 +62,9 @@ function D.Template()
     for k, v in pairs(w) do
         if isLook(k) then out[k] = type(v) == "table" and ns.Copy(v) or v end
     end
+    -- The template holds bronze; another colour theme recolours it (DetailsProfile.lua).
+    local P = ns.DetailsProfile
+    if P and P.Recolor then P.Recolor(out, P.Theme()) end
     return out
 end
 
@@ -149,6 +153,8 @@ function D.Extras(w)
     local total, own = tw.total_bar, w.total_bar
     if type(total) ~= "table" or type(own) ~= "table" then return end
     own.enabled, own.only_in_group, own.color = total.enabled, total.only_in_group, ns.Copy(total.color)
+    -- The total row's fill in the colour theme (the template holds bronze).
+    own.color[1], own.color[2], own.color[3] = C.thumb[1], C.thumb[2], C.thumb[3]
     own.icon = total.icon
     if type(w.InstanceRefreshRows) == "function" then pcall(w.InstanceRefreshRows, w) end
     if type(w.InstanceReset) == "function" then pcall(w.InstanceReset, w) end
@@ -204,11 +210,14 @@ function D.Migrate()
     if #list == 0 then return end
     ns.Combat:Defer(function()
         if (cfg().version or 0) >= D.VERSION then return end
-        local n = 0
+        local n, missed = 0, false
         for _, w in ipairs(list) do
-            if ours(w) and pcall(take, w) then n = n + 1 end
+            if ours(w) then
+                -- A window Details has not built yet cannot take it: tried again at the next login.
+                if started(w) and pcall(take, w) then n = n + 1 else missed = true end
+            end
         end
-        cfg().version = D.VERSION
+        if not missed then cfg().version = D.VERSION end
         if n > 0 then ns.Debug.Print(L("Details: BoroUI-Skin in neuer Fassung auf %d Fenster übernommen."):format(n)) end
     end)
 end

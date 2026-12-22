@@ -8,7 +8,10 @@ local C = Theme.color
 local isWidget = Skin.IsWidget
 
 local function style(tip)
-    if not isWidget(tip) or not Skin.Once(tip) then return end
+    if not isWidget(tip) then return end
+    -- Blizzard sets the text colour again each time a tip from the pool is shown.
+    if isWidget(tip.Text) then Skin.Font(tip.Text, "label", C.text) end
+    if not Skin.Once(tip) then return end
     Skin.StripTextures(tip)
     if isWidget(tip.BG) then tip.BG:SetAlpha(0) end
     Theme:Plate(tip, { radius = Theme.radius.popover, grad = Theme.grad.surfTip, ring = C.gold, lit = true })
@@ -28,7 +31,6 @@ local function style(tip)
         Skin.CloseButton(close)
     end
     if isWidget(tip.OkayButton) then Skin.Button(tip.OkayButton) end
-    if isWidget(tip.Text) then Skin.Font(tip.Text, "label", C.text) end
 end
 
 local function styleActive()

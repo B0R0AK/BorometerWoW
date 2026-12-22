@@ -35,7 +35,7 @@ end
 function Skin.AddCustom()
     local f = windowUnderMouse()
     local name = f and f:GetName()
-    if not name or name:find("^Borometer") then
+    if not name or name:find("^Borometer") or name:find("^BoroUI") then
         ns.Debug.Print(L("Kein benanntes Fenster unter der Maus. Maus über das Fenster halten und /boro skin add eingeben."))
         return
     end

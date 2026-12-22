@@ -135,10 +135,14 @@ function Skin.ApplyQuestDark()
             o.prevContrast = now
             SetCVar("QuestTextContrast", "4")
         end
-    elseif now == "4" and o.prevContrast then
-        SetCVar("QuestTextContrast", o.prevContrast)
-        o.prevContrast = nil
+    else
+        -- The parchment comes back, and is found again when the switch goes on once more.
         for tex in pairs(hiddenBg) do tex:SetAlpha(1) end
+        wipe(hiddenBg)
+        if now == "4" and o.prevContrast then
+            SetCVar("QuestTextContrast", o.prevContrast)
+            o.prevContrast = nil
+        end
     end
 end
 

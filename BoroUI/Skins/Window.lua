@@ -178,6 +178,12 @@ function Skin.Window(frame, opts)
         or (has(frame, "TitleContainer") and frame.TitleContainer.TitleText)
         or frame.TitleText
         or (type(name) == "string" and _G[name .. "TitleText"])
+    -- Blizzard's settings window keeps its title inside the border art, which is invisible now.
+    local border = frame.NineSlice
+    if not isWidget(title) and isWidget(border) and isWidget(border.Text) then
+        title = border.Text
+        if type(title.SetIgnoreParentAlpha) == "function" then title:SetIgnoreParentAlpha(true) end
+    end
     local entry = Skin.RegisterWindow and Skin.RegisterWindow(Skin.current or name, frame, plate,
         isWidget(title) and title or nil, opts.fillAlpha == 0)
     if entry and opts.titleRole then entry.titleRole = opts.titleRole end

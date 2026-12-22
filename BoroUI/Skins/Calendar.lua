@@ -94,4 +94,7 @@ Skin:Register("CalendarDetails", "Blizzard_Calendar", function()
         local w = _G[name]
         if isWidget(w) then Skin.Window(w, { noTitle = true, strip = true }) end
     end
+    -- The event's symbol is a texture of the window itself: content, not art.
+    local icon = rawget(_G, "CalendarCreateEventIcon")
+    if isWidget(icon) then icon:SetAlpha(1) end
 end)

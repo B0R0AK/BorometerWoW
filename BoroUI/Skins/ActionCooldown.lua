@@ -36,7 +36,8 @@ local function onCooldown(slot)
     local ok, info = pcall(C_ActionBar.GetActionCooldown, slot)
     if not ok or type(info) ~= "table" then return false end
     local active, global = info.isActive, info.isOnGCD
-    if not (ns.IsPlain(active) and ns.IsPlain(global)) then return false end
+    -- isOnGCD may be missing (nil): that reads as "not the global cooldown", like Blizzard does.
+    if not ns.IsPlain(active) or not (type(global) == "nil" or ns.IsPlain(global)) then return false end
     return active == true and global ~= true
 end
 

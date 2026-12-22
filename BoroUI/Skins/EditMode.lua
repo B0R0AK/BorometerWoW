@@ -322,7 +322,8 @@ local function layoutDialog(d)
     button(d.CancelButton)
 end
 
-local LAYOUT_DIALOGS = { "EditModeLayoutDialog", "EditModeImportLayoutDialog", "EditModeUnsavedChangesDialog" }
+local LAYOUT_DIALOGS = { "EditModeLayoutDialog", "EditModeImportLayoutDialog", "EditModeUnsavedChangesDialog",
+    "EditModeImportLayoutLinkDialog" }
 
 function EM.Paint()
     local m = rawget(_G, "EditModeManagerFrame")

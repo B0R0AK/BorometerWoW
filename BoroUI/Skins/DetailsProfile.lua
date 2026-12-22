@@ -50,8 +50,10 @@ local function recolor(win, theme)
     local row = type(win.row_info) == "table" and win.row_info or {}
     set(row.fixed_texture_background_color, sf.color.comb, 1)
     set(row.overlay_color, sf.color.comb, 1)
+    set(row.fixed_texture_color, sf.color.ridge, 1)  -- the rows' fill
     set(win.titlebar_texture_color, sf.color.ridge, 1.25)
 end
+P.Recolor = recolor
 
 -- The template's windows; the skin's values only fill keys the template leaves open.
 function P.Windows(theme)

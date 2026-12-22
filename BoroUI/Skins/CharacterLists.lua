@@ -224,11 +224,17 @@ local function list(win, name, paneKey)
         -- The two rules above and below the list: childless art frames without a key.
         local known = {}
         for _, key in ipairs(KNOWN) do if isWidget(f[key]) then known[f[key]] = true end end
-        for _, child in ipairs(Parts.Children(f)) do
-            if not known[child] and type(child.GetNumChildren) == "function" and child:GetNumChildren() == 0 then
-                CS.Strip(child)
+        local function rules(parent, skip)
+            for _, child in ipairs(Parts.Children(parent)) do
+                if not known[child] and child ~= skip and type(child.GetNumChildren) == "function"
+                    and child:GetNumChildren() == 0 then
+                    CS.Strip(child)
+                end
             end
         end
+        rules(f)
+        -- Forever keeps them inside the scroll box, beside the rows' own frame.
+        if isWidget(f.ScrollBox) then rules(f.ScrollBox, f.ScrollBox.ScrollTarget) end
     end
     Parts.ScrollBar(f.ScrollBar)
     if isWidget(f.filterDropdown) and free(f.filterDropdown) then Parts.Dropdown(f.filterDropdown) end

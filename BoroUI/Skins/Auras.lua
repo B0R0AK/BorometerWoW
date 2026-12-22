@@ -86,4 +86,8 @@ Skin:Register("Auras", "Blizzard_BuffFrame", function()
             hooksecurefunc(f, "UpdateAuraButtons", function(self) styleFrame(self) end)
         end
     end
+    -- Edit Mode gives every aura's time Blizzard's font again: BoroUI's comes back when it closes.
+    if EventRegistry and EventRegistry.RegisterCallback then
+        EventRegistry:RegisterCallback("EditMode.Exit", function() Skin.ApplyAuras() end, Skin.ApplyAuras)
+    end
 end)

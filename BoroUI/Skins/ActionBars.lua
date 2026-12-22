@@ -108,6 +108,8 @@ Skin:Register("ActionBars", "Blizzard_ActionBar", function()
         for _, e in ipairs(EXTRA_EVENTS) do ns.Events:Register(e, owner, function() later("extras") end) end
     end
     ns.Events:Register("UPDATE_BINDINGS", owner, function() later("text") end)
+    -- Blizzard writes the key texts anew when a gamepad comes or goes. pcall: an older client may not know the event.
+    pcall(ns.Events.Register, ns.Events, "GAME_PAD_ACTIVE_CHANGED", owner, function() later("text") end)
     ns.Events:Register("ACTIONBAR_SHOWGRID", owner, function() AS.SetGrid(true) end)
     ns.Events:Register("ACTIONBAR_HIDEGRID", owner, function() AS.SetGrid(false) end)
     ns.Events:Register("PLAYER_REGEN_DISABLED", owner, function() AS.SetFight(true) end)

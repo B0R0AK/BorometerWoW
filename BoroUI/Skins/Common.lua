@@ -516,48 +516,6 @@ function Skin.CheckButton(cb)
     if isWidget(text) then Skin.Font(text, "label", C.text) end
 end
 
--- NavBar (breadcrumb): the bar a well, crumbs bare text with "›"; a global post-hook styles new crumbs.
-local navBars = setmetatable({}, { __mode = "k" })
-
-local function styleCrumb(button)
-    if not Skin.Once(button) then return end
-    Skin.StripTextures(button)
-    Skin.Hide(button:GetNormalTexture())
-    Skin.Hide(button:GetPushedTexture())
-    Skin.Hide(button:GetHighlightTexture())
-    local fs = button:GetFontString()
-    if isWidget(fs) then Skin.Font(fs, "label", C.inkSoft) end
-    local sep = Theme:Text(button, nil, C.dimmer, "label")
-    sep:SetPoint("RIGHT", button, "RIGHT", -2, 0)
-    sep:SetText("›")
-    local arrow = button.MenuArrowButton
-    if isWidget(arrow) then Skin.Tint(arrow.Art, C.dim, true) end
-    button:HookScript("OnEnter", function() if isWidget(fs) then Theme:SetRole(fs, "label", C.inkHi) end end)
-    button:HookScript("OnLeave", function() if isWidget(fs) then Theme:SetRole(fs, "label", C.inkSoft) end end)
-end
-
-local function styleCrumbs(bar)
-    if not navBars[bar] then return end
-    if isWidget(bar.home) then styleCrumb(bar.home) end
-    for _, b in ipairs(type(bar.navList) == "table" and bar.navList or {}) do styleCrumb(b) end
-end
-
-local navHook = false
-function Skin.NavBar(bar)
-    if not Skin.Once(bar) then return end
-    navBars[bar] = true
-    Skin.StripTextures(bar)
-    if isWidget(bar.overlay) then Skin.StripTextures(bar.overlay) end
-    Theme:Plate(bar, { radius = R.nest, fill = C.well, ring = C.hair })
-    if isWidget(bar.overflow) then Skin.Tint(bar.overflow:GetNormalTexture(), C.dim, true) end
-    styleCrumbs(bar)
-    if not navHook and type(NavBar_AddButton) == "function" then
-        navHook = true
-        hooksecurefunc("NavBar_AddButton", styleCrumbs)
-    end
-end
-
-
 -- Addon windows built on first open: no poll; after clicks, key bindings and slash commands the global is looked up once it exists.
 local awaiting = {}
 local sendHooked = false

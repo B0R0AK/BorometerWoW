@@ -82,7 +82,10 @@ Skin:Register("SettingsDetails", "Blizzard_Settings_Shared", function()
     local marks = {}
     local function paintTabs()
         for tab, mark in pairs(marks) do
-            mark:SetShown(type(tab.IsSelected) == "function" and tab:IsSelected() and true or false)
+            local open = type(tab.IsSelected) == "function" and tab:IsSelected() and true or false
+            mark:SetShown(open)
+            -- Blizzard gives the text its own font and gold again on every hover and selection.
+            if isWidget(tab.Text) then Skin.Font(tab.Text, open and "labelBold" or "label", open and C.lite or C.dim) end
         end
     end
     for _, key in ipairs({ "GameTab", "AddOnsTab" }) do
@@ -98,9 +101,15 @@ Skin:Register("SettingsDetails", "Blizzard_Settings_Shared", function()
             marks[tab] = mark
             -- A frame later: Blizzard switches the selection after the click.
             tab:HookScript("OnClick", function() C_Timer.After(0, paintTabs) end)
+            tab:HookScript("OnEnter", paintTabs)
+            tab:HookScript("OnLeave", paintTabs)
         end
     end
     panel:HookScript("OnShow", paintTabs)
+    -- An addon that opens its own category switches the tab without a click.
+    if EventRegistry and EventRegistry.RegisterCallback then
+        EventRegistry:RegisterCallback("Settings.CategoryChanged", function() paintTabs() end, marks)
+    end
     paintTabs()
     if type(SettingsCategoryListButtonMixin) == "table" and type(SettingsCategoryListButtonMixin.UpdateStateInternal) == "function" then
         hooksecurefunc(SettingsCategoryListButtonMixin, "UpdateStateInternal", function(self, selected)

@@ -11,7 +11,9 @@ local cards = setmetatable({}, { __mode = "k" })
 local function entry(e)
     if not isWidget(e) then return end
     local art = e.BackgroundArtFrame
-    if isWidget(art) then
+    -- Headers and spacers between the entries have no art: they get no card.
+    if not isWidget(art) then return end
+    do
         if isWidget(art.NameFrame) then art.NameFrame:SetAlpha(0) end
         if isWidget(art.BorderFrame) then art.BorderFrame:SetAlpha(0) end
     end

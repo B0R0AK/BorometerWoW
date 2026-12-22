@@ -254,7 +254,10 @@ Skin:Register("Zygor", nil, function()
     if not (loaded and (loaded("ZygorGuidesViewerForever") or loaded("ZygorGuidesViewer"))) then return end
     attach()
     -- A light look for new Zygor windows every 5 s.
-    ns.Scheduler:Every(5, function() ns.Debug.Guard("Skin:Zygor", skinOthers, true) end, ns.Skin)
+    ns.Scheduler:Every(5, function()
+        ns.Debug.Guard("Skin:Zygor", attach)  -- the viewer may be built late; attaching twice does nothing
+        ns.Debug.Guard("Skin:Zygor", skinOthers, true)
+    end, ns.Skin)
     -- The guide menu may be built later: one more pass after the world is in.
     if C_Timer and C_Timer.After then
         C_Timer.After(3, function() ns.Debug.Guard("Skin:Zygor", function() attach() skinAll() end) end)
