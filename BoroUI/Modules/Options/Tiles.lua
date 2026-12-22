@@ -79,7 +79,7 @@ function UI.ActionTile(parent, width, height, title, text, onClick, opts)
     if opts.macro then
         if onClick then b:HookScript("OnClick", function() onClick(b) end) end
     else
-        b:SetScript("OnClick", function() if onClick and not b.blocked then onClick(b) end end)
+        b:SetScript("OnClick", function() if onClick and not b.blocked then UI.Edit(b, function() onClick(b) end) end end)
     end
     b.macro = opts.macro
     paint(false)
@@ -115,9 +115,11 @@ function UI.ChoiceTiles(parent, width, cols, choices, get, set, onChange)
         b:SetScript("OnLeave", function(self) self.wash:SetShown(false) end)
         b:SetScript("OnClick", function(self)
             self.wash:SetShown(false)
-            set(c[1])
-            grid:Refresh()
-            if onChange then onChange() end
+            UI.Edit(grid, function()
+                set(c[1])
+                grid:Refresh()
+                if onChange then onChange() end
+            end)
         end)
         tiles[i] = b
     end

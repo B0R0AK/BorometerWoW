@@ -183,7 +183,7 @@ local function newSwitch(parent, get, set)
         knob:SetVertexColor(c[1], c[2], c[3], 1)
         self.on = on
     end
-    t:SetScript("OnClick", function() set(not get()) end)
+    t:SetScript("OnClick", function() ns.UI.Edit(t, function() set(not get()) end) end)
     return t
 end
 
@@ -377,6 +377,7 @@ function P.Build()
     sel.switch = newSwitch(sel, function() local p = selPage() return p and Settings.ToggleOn(p) end,
         function(on) if selPage() then flip(selPage(), on) end end)
     sel.switch:SetPoint("TOPRIGHT", -12, -12)
+    sel.switch.undoLabel = function() return selPage() and L(selPage()[2]) end
     -- A click on the picked element closes its card again.
     local function pick(r)
         local id = r and r.id or nil

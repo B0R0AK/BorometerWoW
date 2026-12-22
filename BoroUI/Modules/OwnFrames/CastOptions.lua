@@ -93,8 +93,9 @@ function CL.BuildSharedOptions(s, f)
         box:SetText(listText())
         ap()
     end
-    box:HookScript("OnEnterPressed", read)
-    box:HookScript("OnEditFocusLost", read)
+    local function save() UI.Edit(box, read) end
+    box:HookScript("OnEnterPressed", save)
+    box:HookScript("OnEditFocusLost", save)
     function box:Refresh() if not self:HasFocus() then self:SetText(listText()) end end
     s.needs(function() return cast().ticks ~= false end)
     s.row("Ticks je Zauber", box)

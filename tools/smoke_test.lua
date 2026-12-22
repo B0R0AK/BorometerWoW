@@ -29734,4 +29734,392 @@ test("apply to all: the three buff windows; the button takes no width from a row
 end)
 end
 
+-- Undo and redo of the settings window (Undo.lua).
+do
+local U, St = ns.MenuUndo, ns.Settings
+local function snap(v)
+    if type(v) ~= "table" then return v end
+    local t = {}
+    for k, x in pairs(v) do t[k] = snap(x) end
+    return t
+end
+-- The first path that differs between two copies, nil when they are the same.
+local function differs(a, b, path)
+    if type(a) ~= "table" or type(b) ~= "table" then return a ~= b and path or nil end
+    for k, v in pairs(a) do
+        local at = differs(v, b[k], path .. "." .. tostring(k))
+        if at then return at end
+    end
+    for k in pairs(b) do if a[k] == nil then return path .. "." .. tostring(k) end end
+    return nil
+end
+local function click(b) b.scripts.OnClick(b) end
+local function wait() S.clock = S.clock + 5 end
+local function steps(u, r, why)
+    local a, b = U.Count()
+    assert(a == u and b == r, ("%s: %d and %d steps"):format(why, a, b))
+end
+local function fresh(key, area)
+    St:Open(key, area)
+    St.Page(key):Refresh()
+    U.Clear()
+    wait()
+end
+-- The body with a clean stack; errors of the redraw calls count as failures.
+local function undoTest(name, fn)
+    test("undo in the menu: " .. name, function()
+        local errors, print1 = {}, ns.Debug.Print
+        ns.Debug.Print = function(...)
+            local line = table.concat({ tostring((...)), tostring((select(2, ...))) }, " ")
+            if line:find("Error|r in Undo", 1, true) then errors[#errors + 1] = line end
+        end
+        GetCurrentKeyBoardFocus = GetCurrentKeyBoardFocus or function() end
+        local ok, err = pcall(fn)
+        ns.Debug.Print = print1
+        BorometerSettings:Hide()
+        U.Clear()
+        assert(ok, err)
+        assert(#errors == 0, table.concat(errors, "\n"))
+    end)
+end
+
+undoTest("every section of the profile is redrawn or known to wait", function()
+    for name in pairs(ns.Config._defaults()) do
+        if name ~= "settingsopen" and name ~= "skinspanel" and name ~= "moverLayouts" and name ~= "modules" and name ~= "movers" then
+            assert((U.REDRAW[name] ~= nil) ~= (U.QUIET[name] ~= nil), "section " .. name .. " in exactly one list of Undo.lua")
+        end
+    end
+    -- And every redraw runs.
+    for name, fn in pairs(U.REDRAW) do
+        local ok, err = pcall(fn)
+        assert(ok, name .. ": " .. tostring(err))
+    end
+end)
+
+undoTest("how much one copy holds", function()
+    local n = 0
+    local function count(t) for _, v in pairs(t) do n = n + 1 if type(v) == "table" then count(v) end end end
+    count(U.Snapshot())
+    local t0 = os.clock()
+    for _ = 1, 20 do U.Snapshot() end
+    if os.getenv("UNDO_SIZE") then print("undo copy: " .. n .. " values, ms " .. (os.clock() - t0) / 20 * 1000) end
+    assert(n < 20000, "a copy per click stays cheap: " .. n)
+end)
+
+undoTest("a switch, a choice, a stepper", function()
+    fresh("xpbar")
+    local o = ns.Config:Get("xpbar")
+    local start, found = snap(o), {}
+    for _, it in ipairs(St.Page("xpbar").items) do
+        local c = it.obj
+        if not c.disabled then
+            if c.isChoice and not c.dropdown then found.choice = found.choice or c
+            elseif rawget(c, "Commit") then found.stepper = found.stepper or c
+            elseif c.get and c.searchText and c.scripts.OnClick then found.check = found.check or c end
+        end
+    end
+    -- Choice.
+    local c = found.choice
+    local was = c.get()
+    for _, b in ipairs(c.items) do if b.value ~= was then click(b) break end end
+    assert(c.get() ~= was)
+    steps(1, 0, "choice")
+    assert(U.Undo() and c.get() == was, "the choice is back")
+    steps(0, 1, "undone")
+    assert(U.Redo() and c.get() ~= was, "and again")
+    U.Undo()
+    -- Stepper: quick clicks are one step, a later one is another.
+    local s = found.stepper
+    was = s.get()
+    U.Clear()
+    s.Commit(was) steps(0, 0, "nothing changed, no step")
+    for i = 1, 3 do
+        S.clock = S.clock + 0.3
+        s.Commit(was + i)
+    end
+    assert(s.get() ~= was)
+    steps(1, 0, "quick clicks")
+    local first = s.get()
+    wait()
+    s.Commit(was)
+    steps(2, 0, "a later click")
+    U.Undo() assert(s.get() == first)
+    U.Undo() assert(s.get() == was)
+    steps(0, 2, "both undone")
+    -- Switch.
+    local k = found.check
+    if k then
+        was = k.get() and true or false
+        click(k)
+        steps(1, 0, "a new change drops the redo steps")
+        U.Undo()
+        assert((k.get() and true or false) == was)
+    end
+    assert(ns.Config:Get("xpbar") == o, "the same table")
+    assert(not differs(start, o, "xpbar"), "as before: " .. tostring(differs(start, o, "xpbar")))
+end)
+
+undoTest("back to the value within a moment leaves no step", function()
+    fresh("general")
+    local k = CreateFrame("Button", nil, BorometerSettings)
+    local o = ns.Config:Get("xpbar")
+    local h = o.height
+    ns.UI.Edit(k, function() o.height = 99 end)
+    steps(1, 0, "changed")
+    ns.UI.Edit(k, function() o.height = h end)
+    steps(0, 0, "and back")
+    local out = CreateFrame("Button")
+    ns.UI.Edit(out, function() o.height = 99 end)
+    steps(0, 0, "a control outside the window")
+    o.height = h
+end)
+
+undoTest("tables stay the same, lists come back whole, twenty steps", function()
+    fresh("general")
+    local o = ns.Config:Get("xpbar")
+    local k = CreateFrame("Button", nil, BorometerSettings)
+    o.testList, o.testMap = { 1, 2, 3 }, { a = { b = 1 } }
+    local list, map = o.testList, o.testMap.a
+    ns.UI.Edit(k, function() o.testList[2], o.testList[3], o.testMap.a.b, o.testMap.a.c = 9, nil, 2, { 1 } end)
+    U.Undo()
+    assert(o.testList == list and o.testMap.a == map and #list == 3 and list[2] == 2 and map.b == 1 and map.c == nil, "undo in place")
+    U.Redo()
+    assert(o.testList == list and #list == 2 and list[2] == 9 and map.b == 2 and map.c[1] == 1, "redo in place")
+    U.Clear()
+    for i = 1, 25 do wait() ns.UI.Edit(k, function() map.b = 100 + i end) end
+    steps(U.LIMIT, 0, "the limit")
+    while U.Undo() do end
+    assert(map.b == 105, "the oldest steps are gone, not the newest: " .. map.b)
+    steps(0, U.LIMIT, "all undone")
+    -- An error in a change does not stop later steps from being kept.
+    pcall(ns.UI.Edit, k, function() error("broken") end)
+    wait()
+    ns.UI.Edit(k, function() map.b = 1 end)
+    steps(1, 0, "after an error")
+    o.testList, o.testMap = nil, nil
+end)
+
+undoTest("a colour picker opening is one step", function()
+    fresh("general")
+    local o = ns.Config:Get("xpbar")
+    local color, spec = { 1, 0, 0 }, nil
+    o.testColor = color
+    local picker = ColorPickerFrame
+    ColorPickerFrame = { SetFrameStrata = function() end, SetToplevel = function() end, Raise = function() end,
+        SetupColorPickerAndShow = function(_, s) spec = s end, GetPreviousValues = function() return 1, 0, 0 end }
+    local r = 0
+    function ColorPickerFrame:GetColorRGB() r = r + 0.1 return r, 0, 1 end
+    local b = ns.UI.ColorSwatch(BorometerSettings, function() return o.testColor end, function(c) o.testColor = c end)
+    click(b)
+    for _ = 1, 4 do wait() spec.swatchFunc() end
+    steps(1, 0, "dragging")
+    U.Undo()
+    assert(o.testColor[1] == 1 and o.testColor[3] == 0, "the first colour")
+    click(b)
+    spec.swatchFunc() wait() spec.cancelFunc()
+    steps(0, 0, "cancelled")
+    ColorPickerFrame, o.testColor = picker, nil
+end)
+
+undoTest("apply to all is one step", function()
+    ns.PlayerAurasModule.KindConfig("buffs")
+    fresh("auras", "debuffs")
+    local PA = ns.PlayerAurasModule
+    local o = ns.Config:Get("playerauras")
+    for i, kind in ipairs({ "buffs", "debuffs", "highlight" }) do PA.KindConfig(kind).size = 30 + i end
+    St.Page("auras"):Refresh()
+    local before, b = snap(o), nil
+    for i, it in ipairs(St.Page("auras").items) do
+        if it.sec and it.sec.key == "debuffs/Raster" and it.obj.control and it.obj.control.undoName == ns.L("Größe") then b = it.obj end
+    end
+    click(assert(b, "the button"))
+    assert(PA.KindConfig("buffs").size == 32 and PA.KindConfig("highlight").size == 32)
+    steps(1, 0, "one step")
+    local tip
+    local tips = GameTooltip.SetText
+    GameTooltip.SetText = function(_, text) tip = text end
+    fireHooks(U.buttons[1], "OnEnter")
+    GameTooltip.SetText = tips
+    assert(tip:find(ns.L("Rückgängig") .. ": ", 1, true) == 1 and tip:find(ns.L("Auf alle anwenden") .. ": " .. ns.L("Größe"), 1, true),
+        "the tooltip names the step: " .. tip)
+    U.Undo()
+    assert(not differs(before, o, "playerauras"), "all siblings back")
+end)
+
+undoTest("a profile change clears the steps", function()
+    fresh("general")
+    local o = ns.Config:Get("xpbar")
+    local k = CreateFrame("Button", nil, BorometerSettings)
+    local name, height = ns.Config:ProfileName(), o.height
+    ns.UI.Edit(k, function() o.height = 77 end)
+    steps(1, 0, "a step")
+    ns.Config:UseProfile(name)
+    steps(0, 0, "cleared")
+    wait()
+    ns.UI.Edit(k, function() o.height = height ns.Config:UseProfile(name) end)
+    steps(0, 0, "the switch itself is no step")
+    o.height = height
+end)
+
+undoTest("a place moved since then stays", function()
+    fresh("general")
+    local m = ns.Config:Get("movers")
+    local k = CreateFrame("Button", nil, BorometerSettings)
+    m.testPlace = { "CENTER", 1, 1 }
+    ns.UI.Edit(k, function() m.testPlace = { "CENTER", 2, 2 } end)
+    U.Undo()
+    assert(m.testPlace[2] == 1, "the place is back")
+    U.Redo()
+    m.testPlace = { "CENTER", 9, 9 }  -- dragged in the move mode
+    U.Undo()
+    assert(m.testPlace[2] == 9, "the dragged place stays")
+    m.testPlace = nil
+end)
+
+undoTest("combat and keys", function()
+    fresh("general")
+    local f, o = BorometerSettings, ns.Config:Get("xpbar")
+    local height, passed1, focus, ctrl = o.height, nil, nil, true
+    local control, getFocus = IsControlKeyDown, GetCurrentKeyBoardFocus
+    IsControlKeyDown = function() return ctrl end
+    GetCurrentKeyBoardFocus = function() return focus end
+    f.SetPropagateKeyboardInput = function(_, v)
+        assert(not S.inCombat, "not allowed in combat")
+        passed1 = v
+    end
+    local function key(k) passed1 = nil f.scripts.OnKeyDown(f, k) return passed1 end
+    assert(U.buttons[1].disabled and U.buttons[2].disabled, "nothing to undo")
+    assert(key("Z") == true, "nothing to undo: the key reaches the game")
+    ns.UI.Edit(CreateFrame("Button", nil, f), function() o.height = 88 end)
+    assert(not U.buttons[1].disabled and U.buttons[2].disabled, "undo is on")
+    ctrl = false assert(key("Z") == true and o.height == 88, "Z alone")
+    ctrl = true focus = {} assert(key("Z") == true and o.height == 88, "while typing")
+    focus = nil assert(key("W") == true, "other keys")
+    -- Combat: grey, no key taken; a change made there can be undone afterwards.
+    S.fire("PLAYER_REGEN_DISABLED")
+    S.inCombat = true
+    assert(U.buttons[1].disabled and key("Z") == nil and o.height == 88 and not U.Undo(), "in combat")
+    wait()
+    ns.UI.Edit(CreateFrame("Button", nil, f), function() o.height = 89 end)
+    assert(U.buttons[1].disabled, "still grey")
+    S.inCombat = false
+    S.fire("PLAYER_REGEN_ENABLED")
+    assert(not U.buttons[1].disabled, "on again")
+    assert(key("Z") == false and o.height == 88, "Ctrl+Z")
+    click(U.buttons[1])
+    assert(o.height == height, "the button")
+    steps(0, 2, "no step of its own")
+    assert(key("Y") == false and o.height == 88, "Ctrl+Y")
+    U.Undo()
+    f.SetPropagateKeyboardInput = nil
+    IsControlKeyDown, GetCurrentKeyBoardFocus = control, getFocus
+end)
+
+undoTest("the frames follow, and a module's switch in the sidebar", function()
+    fresh("ownframes")
+    local OF = ns.OwnFramesModule
+    local o, frame = OF.FrameConfig("player"), OF.GetFrame("player")
+    local was, width = o.width, frame:GetWidth()
+    ns.UI.Edit(CreateFrame("Button", nil, BorometerSettings), function()
+        o.width = was + 30
+        OF:Apply("player")
+    end)
+    assert(frame:GetWidth() ~= width, "wider")
+    U.Undo()
+    assert(OF.FrameConfig("player") == o and o.width == was and frame:GetWidth() == width, "the frame is back")
+    local on = ns.Config:IsModuleEnabled("XPBar")
+    wait()
+    U.Clear()
+    local toggle = St.navs.xpbar.toggle
+    toggle.scripts.OnClick(toggle)
+    assert(ns.Config:IsModuleEnabled("XPBar") ~= on)
+    steps(1, 0, "the sidebar")
+    U.Undo()
+    assert(ns.Config:IsModuleEnabled("XPBar") == on, "the module is back")
+end)
+
+undoTest("a raid tier that is taken back", function()
+    fresh("groupframes", "raid")
+    local R = ns.OwnFramesModule.Raid
+    local n, id = #R.Tiers(), nil
+    ns.UI.Edit(CreateFrame("Button", nil, BorometerSettings), function() id = assert(R.AddTier()) end)
+    assert(#R.Tiers() == n + 1)
+    U.Undo()
+    assert(#R.Tiers() == n and not R.IsTier(id) and R.Tier(R.Active()), "the tier in use exists")
+end)
+
+-- Every switch, choice, number and button of every page: undo puts the whole profile back, redo repeats it, and the
+-- control still works afterwards (nothing holds a table that is no longer part of the profile).
+undoTest("every control of every page", function()
+    local clicked, bad = 0, {}
+    local function try(key, c, act)
+        if c.disabled then return end
+        U.Clear()
+        wait()
+        local before = U.Snapshot()
+        act()
+        local u = U.Count()
+        local after = U.Snapshot()
+        local name = key .. "/" .. tostring(c.undoName or c.searchText or c.undoText)
+        local changed = differs(before, after, "")
+        if u == 0 then
+            if changed and not changed:find("moverLayouts") and not changed:find("^%.holders%.[%w_]+$") then bad[#bad + 1] = name .. ": no step for " .. changed end
+            return
+        end
+        clicked = clicked + 1
+        U.Undo()
+        local left = differs(before, U.Snapshot(), "")
+        if left then bad[#bad + 1] = name .. ": undo leaves " .. left end
+        U.Redo()
+        left = differs(after, U.Snapshot(), "")
+        if left then bad[#bad + 1] = name .. ": redo differs at " .. left end
+        U.Undo()
+        wait()
+        act()
+        left = differs(after, U.Snapshot(), "")
+        -- "Remove this tier" goes on to the next tier.
+        if left and c.undoText ~= ns.L("Diese Stufe entfernen") then bad[#bad + 1] = name .. ": the control is dead at " .. left end
+        U.Undo()
+    end
+    for _, p in ipairs(St.PAGES) do
+        if p[1] ~= "profiles" then
+            St:Open(p[1])
+            local f = St.Page(p[1])
+            if f and f.Refresh then f:Refresh() end  -- nil: the window the page is about is not there
+            for _, it in ipairs(f and f.items or {}) do
+                local c = it.obj
+                if c.isChoice then
+                    try(p[1], c, function()
+                        for i, b in ipairs(c.items) do
+                            if b.value ~= c.get() or i == #c.items then
+                                if c.dropdown then ns.UI.Edit(c.dropdown, function() c.set(b.value) c:Refresh() if c.onChange then c.onChange() end end) else click(b) end
+                                return
+                            end
+                        end
+                    end)
+                elseif rawget(c, "Commit") then
+                    try(p[1], c, function()
+                        local v = c.get()
+                        c.Commit(v + 1)
+                        if c.get() == v then c.Commit(v - 1) end
+                    end)
+                elseif c.get and c.searchText and c.scripts.OnClick then
+                    try(p[1], c, function() click(c) end)
+                -- Buttons; the tools only print, and the move page works on places of the move mode.
+                elseif c.undoText and not c.isChoice and c.scripts.OnClick and p[1] ~= "tools" and p[1] ~= "move" then
+                    try(p[1], c, function()
+                        click(c)
+                        if U.Count() == 0 and not c.disabled then click(c) end  -- one that asks first
+                    end)
+                    if not BorometerSettings:IsShown() then St:Open(p[1]) end
+                end
+            end
+        end
+    end
+    if os.getenv("UNDO_SIZE") then print("undo clicked", clicked) end
+    assert(#bad == 0, #bad .. " controls:\n" .. table.concat(bad, "\n"))
+    assert(clicked > 300, "clicked " .. clicked)
+end)
+end
+
 print(("OK %d tests"):format(passed))

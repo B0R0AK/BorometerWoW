@@ -172,8 +172,10 @@ function B.BuffTint(s, f)
         local text = self:GetText() or ""
         local id = OF.ResolveSpell and OF.ResolveSpell(text)
         if id or not text:find("%S") then
-            eachTint(function(t) t.spell, t.spells, t.spellsOf = id, nil, nil end)
-            apply()
+            UI.Edit(self, function()
+                eachTint(function(t) t.spell, t.spells, t.spellsOf = id, nil, nil end)
+                apply()
+            end)
         else
             spellNote:SetText(L("Unbekannt: ID eingeben"))
         end

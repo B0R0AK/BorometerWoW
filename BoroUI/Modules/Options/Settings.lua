@@ -75,12 +75,14 @@ local function sheet(width, opts)
     f.searchItems = {}  -- labels for the settings search (text, object, section)
     local function track(obj, x, yy)
         items[#items + 1] = { obj = obj, x = x, y = yy, sec = cur }
+        obj.undoSec = cur  -- Undo.lua names a step after its card
         return obj
     end
     -- The button stands in the free edge right of the row, so the row keeps its width.
     local function peerButton(control, x, yy)
         if not (peers and control.get and control.set) then return end
         local b, pred = ns.ApplyAll.Button(f, control, peers, api.refresh), needs
+        b.undoName = L("Auf alle anwenden") .. ": " .. (control.undoName or control.searchText or "")
         track(b, x, yy)
         depend(b, nil, function() return (not pred or pred()) and b.Known() end)
     end
@@ -213,6 +215,7 @@ local function sheet(width, opts)
         stripe(y + 4, height or 32)
         track(fs, 0, y - 5 - math.max(0, math.floor((ch - 24) / 2)))
         track(control, LABEL_W, y)
+        control.undoName = L(label)
         peerButton(control, inner, y - math.floor((ch - 24) / 2))
         if control.Refresh then controls[#controls + 1] = control end
         depend(control, fs)
@@ -752,6 +755,18 @@ local function showPage(key)
     scroll:SetVerticalScroll(0)
 end
 
+-- The open page's entry in PAGES.
+function Settings.Current() return current and page(current) end
+
+-- Values changed from outside the open page (Undo.lua): it shows them, or its gate.
+function Settings.Follow()
+    if not (frame and current) then return end
+    refreshNav()
+    local f = built[current]
+    if (gateReason(page(current)) ~= nil) ~= (gate ~= nil and gate:IsShown()) then showPage(current)
+    elseif f and f.Refresh then f:Refresh() end
+end
+
 -- Search: the index is built once, on the first search (every page built hidden, labels
 -- collected). A hit opens page and section, scrolls and lights the item.
 local index
@@ -1046,10 +1061,13 @@ local function navToggle(b, p)
         self.on = on
     end
     t:SetScript("OnClick", function()
-        setToggle(p, not toggleOn(p))
-        -- The open page shows its gate or its settings anew.
-        showPage(current)
+        ns.UI.Edit(t, function()
+            setToggle(p, not toggleOn(p))
+            -- The open page shows its gate or its settings anew.
+            showPage(current)
+        end)
     end)
+    t.undoLabel = L(p[2])
     toggleStart[p[1]] = toggleOn(p)
     t:Paint()
     b.toggle = t
@@ -1135,7 +1153,7 @@ local function build()
     over:SetAllPoints(frame)
     over:SetFrameLevel(frame:GetFrameLevel() + 3)
 
-    -- Title bar: word mark, search, pick, reload, Edit Mode, close.
+    -- Title bar: word mark, undo, redo, search, pick, reload, Edit Mode, close.
     local side = CreateFrame("Frame", nil, frame)
     side:SetAllPoints(frame)
     side:SetFrameLevel(frame:GetFrameLevel() + 3)
@@ -1144,6 +1162,9 @@ local function build()
     word:SetText("BoroUI")
     local search = buildSearch(side)
     search:SetPoint("TOP", frame, "TOP", -40, -(TITLE - 24) / 2)
+    local undoButton, redoButton = ns.MenuUndo.Build(frame, over)
+    redoButton:SetPoint("RIGHT", search, "LEFT", -8, 0)
+    undoButton:SetPoint("RIGHT", redoButton, "LEFT", -6, 0)
     local pick = UI.Button(over, "Im Spiel anklicken …", 132, function() ns.Hub:Pick() end)
     pick:SetPoint("LEFT", search, "RIGHT", 8, 0)
     pick:HookScript("OnEnter", function(self)
