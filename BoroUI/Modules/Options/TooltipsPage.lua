@@ -83,7 +83,7 @@ function P.Auras(s)
 end
 
 function P.Build()
-    local UI, Head, K = ns.UI, ns.PageHead, ns.DesignKit
+    local UI, Head = ns.UI, ns.PageHead
     local s, f
     local function apply()
         if ns.TooltipSkin then ns.TooltipSkin.Apply() end
@@ -106,21 +106,16 @@ function P.Build()
     s.section("Hintergrund", "Die Platte hinter dem Text; Blizzards Rand ist unsichtbar")
     s.row("Deckkraft", UI.Stepper(f, cfgGet("alpha"), cfgSet("alpha"), 0.4, 1, 0.05, pct, apply))
     s.row("Größe der Tooltips", UI.Stepper(f, cfgGet("scale"), cfgSet("scale"), 0.6, 1.6, 0.05, pct, apply))
-    s.row("Farbe am Rand", UI.Choice(f, { { "quiet", "Leiser Rand" }, { "off", "Aus" } },
-        cfgGet("edge"), cfgSet("edge"), apply))
-    s.note("„Leiser Rand“ färbt den Rand bei Gegenständen in ihrer Qualität (ab Ungewöhnlich) und bei Einheiten in "
-        .. "Klassen- oder Reaktionsfarbe. Gibt das Spiel den Wert gerade nicht frei (im Kampf, in Instanzen), bleibt "
+    s.note("Der Rand zeigt bei Gegenständen ihre Qualität (ab Ungewöhnlich) und bei Einheiten die Klassen- oder "
+        .. "Reaktionsfarbe. Gibt das Spiel den Wert gerade nicht frei (im Kampf, in Instanzen), bleibt "
         .. "der Rand neutral. Die Größe gilt für den Tooltip, die Vergleichs-Tooltips und angeklickte Links.")
     s.section("Schrift", "Textschrift für alle Zeilen, die Kopfzeile etwas größer und halbfett")
     s.check("BoroUI-Schrift in Tooltips (Ausschalten wirkt nach /reload)", cfgGet("font"), cfgSet("font"), apply)
     s.needs(cfgGet("font"))
     s.row("Schriftgröße", UI.Stepper(f, cfgGet("size"), cfgSet("size"), 10, 18, 1,
         function(v) return ("%d pt"):format(v) end, apply))
-    local function textGet() local v = ns.Config:Get("tooltips").outline return v ~= "all" and v or nil end
-    local function textSet(_, v) ns.Config:Get("tooltips").outline = v or "all" end
-    s.row("Kontur", K.OutlinePicker(f, 220, textGet, textSet, apply))
-    s.note("Die Größe gilt für die Fließzeilen; die Kopfzeile ist 2 pt größer, Kleingedrucktes 2 pt kleiner. „Wie alle“ "
-        .. "nimmt die Kontur aus „Schrift und Farben“. Die Farben der Zeilen bleiben Blizzards: sie tragen Bedeutung "
+    s.note("Die Größe gilt für die Fließzeilen; die Kopfzeile ist 2 pt größer, Kleingedrucktes 2 pt kleiner. Die Kontur "
+        .. "kommt aus „Schrift und Farben“. Die Farben der Zeilen bleiben Blizzards: sie tragen Bedeutung "
         .. "(Qualität, Werte, Voraussetzungen).")
     s.section("Lebensbalken", "Der Balken am Tooltip einer Einheit")
     s.row("Lebensbalken", UI.Choice(f, { { "track", "Spur in der Platte" }, { "below", "Unter dem Tooltip" },
@@ -135,21 +130,24 @@ function P.Build()
     s.section("Wo der Tooltip erscheint", "Gilt für Tooltips ohne eigenen Platz: Einheiten in der Welt, Einheitenfenster, Aktionsleisten")
     s.row("Platz", UI.Choice(f, { { "blizzard", "Wie Blizzard" }, { "mouse", "An der Maus" },
         { "fixed", "An fester Stelle" } }, cfgGet("anchor"), cfgSet("anchor"), apply))
-    s.needs(function() return ns.Config:Get("tooltips").anchor == "mouse" end)
-    s.row("Abstand zur Maus", UI.Stepper(f, cfgGet("mouseGap"), cfgSet("mouseGap"), 0, 60, 2,
-        ns.Theme.Px, apply))
     s.note("„Wie Blizzard“: unten rechts, verschiebbar in Blizzards Edit Mode. „An fester Stelle“: der Griff "
         .. "„Tooltip“ im Verschiebemodus; der Tooltip wächst von dort in den Schirm hinein. Tooltips, die an "
         .. "ihrem Knopf hängen (Taschen, Menüs, Minimap), bleiben dort.")
-    s.section("Im Kampf", "Umschalt zeigt sie trotzdem")
-    s.sub("Im Kampf ausblenden bei")
-    s.check("Einheiten in der Welt", cfgGet("combatHide"), cfgSet("combatHide"), apply)
-    -- Stored with BoroUI's unit frames, as "show in combat".
-    s.check("Einheitenfenstern von BoroUI", function() return ns.Config:Get("ownframes").tooltipCombat == false end,
-        function(v) ns.Config:Get("ownframes").tooltipCombat = not v end, apply)
-    s.check("Welt-Objekten (Briefkasten, Kisten, Erze)", cfgGet("combatHideObjects"), cfgSet("combatHideObjects"), apply)
-    s.note("Jeder Schalter gilt nur für seine Sache. Zauber und Gegenstände bleiben: ihr Tooltip lässt sich nicht "
-        .. "sauber von dem im Zauberbuch oder in der Tasche unterscheiden.")
+    -- The unit frames' part is stored with BoroUI's unit frames, as "show in combat".
+    s.row("Im Kampf ausblenden", UI.Choice(f, { { "none", "Nichts" }, { "units", "Einheiten" }, { "all", "Alles" } }, function()
+        local o = ns.Config:Get("tooltips")
+        local world, frames = o.combatHide == true, ns.Config:Get("ownframes").tooltipCombat == false
+        if world ~= frames then return nil end  -- the two differ: no step fits
+        if o.combatHideObjects then return world and "all" or nil end
+        return world and "units" or "none"
+    end, function(v)
+        local o = ns.Config:Get("tooltips")
+        o.combatHide, o.combatHideObjects = v ~= "none", v == "all"
+        ns.Config:Get("ownframes").tooltipCombat = v == "none"
+    end, apply))
+    s.note("„Einheiten“: Spieler und Gegner in der Welt und BoroUIs Einheitenfenster. „Alles“ nimmt Welt-Objekte dazu "
+        .. "(Briefkasten, Kisten, Erze). Umschalt zeigt sie trotzdem. Zauber und Gegenstände bleiben: ihr Tooltip lässt "
+        .. "sich nicht sauber von dem im Zauberbuch oder in der Tasche unterscheiden.")
 
     P.Units(s, f)
     P.More(s)

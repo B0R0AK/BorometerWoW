@@ -97,10 +97,18 @@ function P.Build()
     local UI = ns.UI
     s.area("map", "Auf der Karte")
     s.section("Auf der Karte", "Was BoroUI auf Blizzards Weltkarte zeichnet, aus den Daten des Spiels")
-    s.check("Dungeoneingänge zeigen", cfgGet("dungeons"), cfgSet("dungeons"), mapx)
-    s.check("Raideingänge zeigen", cfgGet("raids"), cfgSet("raids"), mapx)
+    s.row("Eingänge", UI.Choice(f, { { "none", "Aus" }, { "dungeons", "Dungeons" }, { "both", "Dungeons und Raids" } }, function()
+        local o = ns.Config:Get("worldmap")
+        if o.raids then return o.dungeons and "both" or nil end  -- raids alone: no step fits
+        return o.dungeons and "dungeons" or "none"
+    end, function(v)
+        local o = ns.Config:Get("worldmap")
+        o.dungeons, o.raids = v ~= "none", v == "both"
+    end, mapx))
     s.check("Angrenzende Gebiete an der Grenze beschriften (Klick öffnet sie)", cfgGet("neighbors"),
         cfgSet("neighbors"), mapx)
+    s.row("Schilder der Nachbargebiete", UI.Choice(f, { { "plate", "Dunkle Platte" }, { "text", "Nur Schrift" } },
+        cfgGet("signStyle"), cfgSet("signStyle"), mapx))
     s.check("Flugpunkte, Schiffe, Zeppeline und Portale zeigen", cfgGet("travel"), cfgSet("travel"), mapx)
     s.check("Geistheiler zeigen", cfgGet("spirits"), cfgSet("spirits"), mapx)
     s.needs(function()
@@ -158,10 +166,6 @@ function P.Build()
     -- Coordinates.
     s.section("Koordinaten und Wegpunkte", "Wo du stehst und worauf die Maus zeigt, und Blizzards Kartenmarkierung per Befehl")
     s.check("Koordinaten von Spieler und Maus an der Karte zeigen", cfgGet("coords"), cfgSet("coords"), mapx)
-    s.needs(cfgGet("coords"))
-    s.row("Nachkommastellen", UI.Choice(f, { { 0, "0" }, { 1, "1" }, { 2, "2" } }, cfgGet("coordDecimals"),
-        cfgSet("coordDecimals"), mapx))
-    s.needs(nil)
     s.check("Blizzards eigene Koordinaten an der Karte zeigen (Einstellung des Spiels)",
         function() return GetCVar("worldMapShowPlayerCoords") == "1" end,
         function(v)
@@ -186,16 +190,6 @@ function P.Build()
 
     -- Aussehen.
     s.area("look", "Aussehen")
-    s.section("Aussehen der Schilder und Symbole", "Gilt für BoroUIs Schilder der Nachbargebiete und die Eingangssymbole")
-    s.row("Schilder der Nachbargebiete", UI.Choice(f, { { "plate", "Dunkle Platte" }, { "text", "Nur Schrift" } },
-        cfgGet("signStyle"), cfgSet("signStyle"), mapx))
-    s.row("Größe der Schilder", UI.Stepper(f,
-        function() return math.floor((ns.Config:Get("worldmap").pinScale or 1) * 100 + 0.5) end,
-        function(v) ns.Config:Get("worldmap").pinScale = v / 100 end, 70, 160, 10,
-        function(v) return ns.Theme.Pct(v / 100) end, mapx))
-    s.row("Kontur der Schrift auf der Karte", UI.Dropdown(f, 200, function() return ns.Look:OutlineChoices(true) end,
-        cfgGet("textEdge"), cfgSet("textEdge"), mapx))
-
     -- Size of the small map and Blizzard's fade while walking.
     s.section("Größe und Deckkraft", "Die kleine Karte größer oder kleiner; durchsichtig beim Laufen")
     local function window() local w = ns:GetModule("MapExtras").Window if w then w.Apply() end end
