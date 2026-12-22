@@ -358,6 +358,7 @@ local function createOverlay(entry)
         end
     end)
     o:SetScript("OnDragStop", function(self)
+        if not self.dragging then return end  -- already ended when the mover was locked
         self.dragging = nil
         self:StopMovingOrSizing()
         if snapOn() and not IsShiftKeyDown() then

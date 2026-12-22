@@ -23,12 +23,15 @@ local attached = setmetatable({}, { __mode = "k" })
 
 -- "Free" again: the window stays where it is, anchored to the screen instead of the neighbour.
 local function release(w)
+    -- In combat the window may not be moved: tried again after it.
+    if InCombatLockdown() then ns.Combat:Defer(function() Link:Apply() end) return end
     attached[w] = nil
-    if InCombatLockdown() then return end
-    local left, top = w:GetLeft(), w:GetTop()
-    if not (ns.IsPlain(left) and ns.IsPlain(top) and left and top) then return end
+    local left, top, width, height = w:GetLeft(), w:GetTop(), w:GetWidth(), w:GetHeight()
+    if not (ns.IsPlain(left) and ns.IsPlain(top) and ns.IsPlain(width) and ns.IsPlain(height) and left and top) then return end
     w:ClearAllPoints()
     w:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+    -- The two anchors gave the size until now.
+    w:SetSize(width, height)
 end
 
 function Link:Place(i)

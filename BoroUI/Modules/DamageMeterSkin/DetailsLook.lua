@@ -63,7 +63,9 @@ function Look.Apply()
     local DMS = ns.DamageMeterSkin
     -- What only the look "Schmal" sets goes back to its default first, else the two looks would mix.
     local defaults = ns.Config:Defaults("meter")
-    for k in pairs(DMS and DMS.LEAN or {}) do
+    local lean = ns.Copy(DMS and DMS.LEAN or {})
+    lean.iconStyle = true  -- set by the start profiles and the look "Streifen"
+    for k in pairs(lean) do
         if v.meter[k] == nil then o[k] = type(defaults[k]) == "table" and ns.Copy(defaults[k]) or defaults[k] end
     end
     for k, val in pairs(v.meter) do o[k] = type(val) == "table" and ns.Copy(val) or val end

@@ -71,7 +71,8 @@ local function watch(button, nameFs)
     if layer.SetMouseClickEnabled then layer:SetMouseClickEnabled(false) end
     if layer.SetMouseMotionEnabled then layer:SetMouseMotionEnabled(not InCombatLockdown()) end
     layer:SetScript("OnEnter", function(self)
-        if not (ns.Config.ready and cfg().tooltips) or InCombatLockdown() then return end
+        -- Also with the IDs switched off: the layer covers the button, so it must show the tooltip itself.
+        if not ns.Config.ready or InCombatLockdown() then return end
         local okT, name = pcall(fs.GetText, fs)
         if not okT or not plain(name) or type(name) ~= "string" or name == "" then return end
         local unit = unitOf(button)

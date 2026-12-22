@@ -40,6 +40,11 @@ local function step(force)
     if not ns.Skin.IsWidget(h) then return end
     -- The frame's own IsMouseOver; the global MouseIsOver is gone in 12.x.
     local over = h:IsMouseOver(6, -6, -6, 6)
+    -- Windows 2 and 3 stand free of the first: the pointer over any of them counts.
+    for i = 2, 3 do
+        local win = _G[WINDOWS[i]]
+        if not over and ns.Skin.IsWidget(win) and win:IsShown() and win:IsMouseOver(6, -6, -6, 6) then over = true end
+    end
     local combat = InCombatLockdown() or (UnitAffectingCombat and UnitAffectingCombat("player"))
     local alpha = 1
     local mode = o.visibility or "always"

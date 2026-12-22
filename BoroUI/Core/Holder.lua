@@ -80,7 +80,8 @@ function H:Apply(key)
     for _, k in ipairs(order) do
         local e = entries[k]
         if (not key or key == k) and e.holder then
-            local s = math.max(0.4, math.min(2.5, H:Config(k).scale or 1))
+            -- A frame that is not the holder's child is not scaled by it: the scale would only shift it.
+            local s = H:Scales(k) and math.max(0.4, math.min(2.5, H:Config(k).scale or 1)) or 1
             if locked(e) then
                 ns.Combat:Defer(function() H:Apply(k) end)
             else

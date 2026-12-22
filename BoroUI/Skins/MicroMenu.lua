@@ -49,7 +49,7 @@ end
 
 -- Fading until the pointer is over the menu: alpha on the container's holder (ours) or the menu.
 local function fadeStep()
-    local box = _G.BorometerHolder_micromenu or MicroMenuContainer
+    local box = ns.Holder:IsHeld("micromenu") and _G.BorometerHolder_micromenu or MicroMenuContainer
     if not isWidget(box) then return end
     -- The frame's own IsMouseOver (the global MouseIsOver is gone in 12.x); written only on a change.
     local want = box:IsMouseOver(6, -6, -6, 6) and 1 or 0
@@ -65,7 +65,7 @@ function Skin.ApplyMicroMenu()
     elseif not cfg().fade and poll then
         ns.Scheduler:Cancel(poll)
         poll = nil
-        local box = _G.BorometerHolder_micromenu or MicroMenuContainer
+        local box = ns.Holder:IsHeld("micromenu") and _G.BorometerHolder_micromenu or MicroMenuContainer
         if isWidget(box) then box:SetAlpha(1) end
     end
 end

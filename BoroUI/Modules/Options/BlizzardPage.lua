@@ -46,8 +46,9 @@ function P.MoveTile(title, text, id, holder, reason)
     end, blocked = holder and blocked or nil }
 end
 
--- Every part of Blizzard's screen that BoroUI can place: holder key, name, has a scale.
-P.PARTS = { { "micromenu", "Mikromenü", true }, { "bagbar", "Taschenleiste", true }, { "chat", "Chat", true },
+-- Every part of Blizzard's screen that BoroUI can place: holder key, name, has a scale
+-- (not the chat: it is not its holder's child, a scale would only shift it).
+P.PARTS = { { "micromenu", "Mikromenü", true }, { "bagbar", "Taschenleiste", true }, { "chat", "Chat" },
     { "buffs", "Blizzards Buffs", true }, { "debuffs", "Blizzards Debuffs", true },
     { "player", "Blizzards Spielerfenster", true }, { "target", "Blizzards Zielfenster", true },
     { "focus", "Blizzards Fokusfenster", true }, { "petbar", "Begleiterleiste" }, { "possessbar", "Besessenheitsleiste" },

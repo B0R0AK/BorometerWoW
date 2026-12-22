@@ -256,13 +256,18 @@ local function build()
     local WINDOWS = { { 1, "Alle Fenster" }, { 2, "Nur Fenster 2" }, { 3, "Nur Fenster 3" } }
     s.area("head", "Kopf")
     s.section("Kopf", "Die Leiste mit Art, Sitzung und Knöpfen über den Zeilen")
-    s.row("Gilt für", UI.Choice(f, WINDOWS, function() return target end, function(v) target = v end,
-        function() Options:Refresh() end))
+    -- Above "applies to": this one always counts for all windows.
     s.row("Zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Maus darüber" } },
         getter("headMode"), setter("headMode"), vis))
+    s.row("Gilt für", UI.Choice(f, WINDOWS, function() return target end, function(v) target = v end,
+        function() Options:Refresh() end))
+    -- Style "only head" has no fill and no frame: their rows are greyed out.
+    local function notBare() return winGet("chrome")() ~= "bare" end
+    s.needs(notBare)
     s.row("Hintergrund", UI.Choice(f, { { "theme", "Farbthema" }, { "dark", "Dunkel" }, { "clear", "Durchsichtig" } },
         winGet("header"), winSet("header"), onChange))
     s.row("Deckkraft", UI.Stepper(f, winGet("headerAlpha"), winSet("headerAlpha"), 0.2, 1, 0.05, pct, onChange))
+    s.needs(nil)
     s.row("Linie darunter", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
         winGet("headLine"), winSet("headLine"), onChange))
     s.check("Feld um die Sitzung (Aktuell, Gesamt)", winGet("sessionPill"), winSet("sessionPill"), onChange)
@@ -286,6 +291,7 @@ local function build()
         function() Options:Refresh() end))
     s.row("Stil", UI.Choice(f, { { "card", "BoroUI-Karte" }, { "bare", "Nur Kopf" }, { "flat", "Flach" } },
         winGet("chrome"), winSet("chrome"), onChange))
+    s.needs(notBare)
     s.row("Deckkraft", UI.Stepper(f, winGet("cardAlpha"), winSet("cardAlpha"), 0, 1, 0.05,
         function(v) return v <= 0 and L("Durchsichtig") or pct(v) end, onChange))
     s.row("Hintergrund", UI.Choice(f, { { "comb", "Warm" }, { "pitch", "Schwarz" } },
@@ -294,6 +300,7 @@ local function build()
     s.check("Rahmenlinie ums Fenster", winGet("border"), winSet("border"), onChange)
     s.row("Farbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" } },
         winGet("borderColor"), winSet("borderColor"), onChange))
+    s.needs(nil)
 
     s.action("Fenster 2 und 3 wieder wie alle", 240, "Löscht die eigenen Kopf- und Fenstereinstellungen von Fenster 2 und 3",
         function()
@@ -392,6 +399,10 @@ function Options:Reset()
     cfg().lookVersion = ns.DamageMeterSkin.LOOK_VERSION
     self:Refresh()
     apply()
+    -- Linked windows, visibility and the corner have their own appliers.
+    if ns.MeterLink then ns.MeterLink:Apply() end
+    if ns.MeterVisibility then ns.MeterVisibility:Apply() end
+    ns.Mover:Reapply()
 end
 
 -- The page frame for the settings window.

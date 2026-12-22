@@ -322,7 +322,7 @@ local function shareArea(s, f)
             return L("Noch einmal klicken: was der Text enthält, ersetzt die Werte in „%s“."):format(Cfg:ProfileName() or "")
         end, function()
             local ok, why = Cfg:MergeIntoCurrent(inp.box:GetText())
-            if ok then UI.AskReload(SWITCHED) else inMsg:SetText(L(REASONS[why] or why or "")) end
+            if ok then UI.AskReload("Die Werte sind übernommen. Damit sie wirken, muss die Oberfläche neu geladen werden.") else inMsg:SetText(L(REASONS[why] or why or "")) end
         end)
     inMsg = s.note("")
     P.exportArea, P.importArea, P.exportMsg, P.importMsg = out, inp, outMsg, inMsg  -- tests

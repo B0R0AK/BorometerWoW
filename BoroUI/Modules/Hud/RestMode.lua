@@ -111,6 +111,7 @@ function M:Apply()
         ticker = nil
     end
     wake()
+    M.inCombat = InCombatLockdown() and true or false
     if not cfg().enabled then return end
     lastAwake = GetTime()
     -- PLAYER_REGEN_DISABLED comes just before combat starts: everything is back in time.
