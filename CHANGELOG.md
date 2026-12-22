@@ -1486,3 +1486,4 @@ Noch nicht im Spiel geprüft.
   - Verschiebemodus: Beginnt ein Kampf mitten im Ziehen, wird das Ziehen beendet und der Platz gespeichert.
   - Minimap: Bei „Leisten nur unter dem Mauszeiger“ ohne eigenen Rahmen blieben Knöpfe stehen.
   - Sonst: `/boro perf combat` zerstört keine laufende Aufzeichnung mehr. `/boro layouts` spricht auf dem englischen Client Englisch. Toter Code entfernt (`Scheduler:CancelAll`, `Theme:Backdrop`, `Look.OUTLINES`).
+  - Einstellungsfenster: Der offene Reiter („Game“ oder „AddOns“) trägt wieder eine Marke, einen goldenen Strich.

@@ -78,9 +78,30 @@ Skin:Register("SettingsDetails", "Blizzard_Settings_Shared", function()
             r:SetAlpha(0)
         end
     end
-    for _, key in ipairs({ "GameTab", "AddOnsTab" }) do
-        if isWidget(panel[key]) then Skin.Button(panel[key]) end
+    -- The open tab ("Game" or "AddOns") carries a gold stroke; Blizzard's own mark went with its art.
+    local marks = {}
+    local function paintTabs()
+        for tab, mark in pairs(marks) do
+            mark:SetShown(type(tab.IsSelected) == "function" and tab:IsSelected() and true or false)
+        end
     end
+    for _, key in ipairs({ "GameTab", "AddOnsTab" }) do
+        local tab = panel[key]
+        if isWidget(tab) then
+            Skin.Button(tab)
+            local mark = tab:CreateTexture(nil, "OVERLAY")
+            mark:SetTexture(Theme.bar)
+            mark:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+            mark:SetHeight(2)
+            mark:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 8, 2)
+            mark:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -8, 2)
+            marks[tab] = mark
+            -- A frame later: Blizzard switches the selection after the click.
+            tab:HookScript("OnClick", function() C_Timer.After(0, paintTabs) end)
+        end
+    end
+    panel:HookScript("OnShow", paintTabs)
+    paintTabs()
     if type(SettingsCategoryListButtonMixin) == "table" and type(SettingsCategoryListButtonMixin.UpdateStateInternal) == "function" then
         hooksecurefunc(SettingsCategoryListButtonMixin, "UpdateStateInternal", function(self, selected)
             ns.Debug.Guard("Skin:SettingsDetails", categoryState, self, selected)
