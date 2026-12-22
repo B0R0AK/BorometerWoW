@@ -334,7 +334,10 @@ end
 function DMS.PaintLane(entry)
     if not deco[entry] then return end
     local lane = DMS.Mix(pick(entry, entry.statusBarColor), 0.22)
-    entry.StatusBar.Background:SetColorTexture(lane[1], lane[2], lane[3], cfg().laneAlpha or 1)
+    local bg = entry.StatusBar.Background
+    -- A round bar keeps its texture: only the tint changes.
+    if cfg().barRound then bg:SetVertexColor(lane[1], lane[2], lane[3], cfg().laneAlpha or 1)
+    else bg:SetColorTexture(lane[1], lane[2], lane[3], cfg().laneAlpha or 1) end
 end
 
 -- After Init: repaint only when colour, own row, place (series) or settings changed.

@@ -60,8 +60,13 @@ function Look.Apply()
     local v = Look.Values()
     if not v then return false, "none" end
     local o = ns.Config:Get("meter")
-    for k, val in pairs(v.meter) do o[k] = type(val) == "table" and ns.Copy(val) or val end
     local DMS = ns.DamageMeterSkin
+    -- What only the look "Schmal" sets goes back to its default first, else the two looks would mix.
+    local defaults = ns.Config:Defaults("meter")
+    for k in pairs(DMS and DMS.LEAN or {}) do
+        if v.meter[k] == nil then o[k] = type(defaults[k]) == "table" and ns.Copy(defaults[k]) or defaults[k] end
+    end
+    for k, val in pairs(v.meter) do o[k] = type(val) == "table" and ns.Copy(val) or val end
     if DMS and DMS.ApplyAll then DMS.ApplyAll() end
     local BL = ns.MeterLayout
     local why = "none"

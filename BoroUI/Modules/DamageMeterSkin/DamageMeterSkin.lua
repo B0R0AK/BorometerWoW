@@ -42,7 +42,8 @@ local function skinSourceWindow(sw)
     if Skin.IsWidget(sw.ResizeButton) then
         for _, r in ipairs({ sw.ResizeButton:GetRegions() }) do DMS.Tint(r, C.dim, true) end
     end
-    skinEntries(sw)
+    -- Rows that are already there are spell rows.
+    for _, frame in sw:EnumerateEntryFrames() do DMS.SkinSpellEntry(frame) end
 end
 
 -- Applies the breakdown card's settings.
@@ -159,7 +160,8 @@ local function applyWindow(win)
     Theme:SetRole(w.title, "headline", ink, o.titleSize)
     if o.titleFont == "body" then w.title:SetFont(Theme.bodyBold, o.titleSize, Theme:Flags("")) end
     -- An own outline for the head's texts (title, session letter, time).
-    if o.headEdge then
+    -- Also without one: a text that had an outline takes the standard edge again.
+    if o.headEdge or ns.Look.Touched(w.session) then
         Theme:ApplyOutline(w.title, o.titleFont == "body" and Theme.bodyBold or Theme.display, o.titleSize, o.headEdge)
         Theme:ApplyOutline(w.session, Theme.bodyBold, 12, o.headEdge)
         Theme:ApplyOutline(w.timer, Theme.body, 11, o.headEdge)

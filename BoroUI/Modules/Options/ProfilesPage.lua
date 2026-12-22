@@ -168,7 +168,8 @@ local function othersArea(s, f)
                 pickedOther() or "")
         end, function()
             local n = pickedOther()
-            if n and Cfg:CopyProfile(n) then UI.AskReload(SWITCHED) else msg:SetText(L(REASONS.missing)) end
+            -- At once, without "later": the session still writes into the table that was just replaced.
+            if n and Cfg:CopyProfile(n) then ReloadUI() else msg:SetText(L(REASONS.missing)) end
         end)
     local bar = nameBar(s, f, "Neuer Name", {
         { "Umbenennen", 110, function(input)

@@ -18,12 +18,27 @@ local function window(i) return _G["DamageMeterSessionWindow" .. i] end
 local hooked = {}
 local placing = false
 
+-- Windows BoroUI hangs on their neighbour right now.
+local attached = setmetatable({}, { __mode = "k" })
+
+-- "Free" again: the window stays where it is, anchored to the screen instead of the neighbour.
+local function release(w)
+    attached[w] = nil
+    if InCombatLockdown() then return end
+    local left, top = w:GetLeft(), w:GetTop()
+    if not (ns.IsPlain(left) and ns.IsPlain(top) and left and top) then return end
+    w:ClearAllPoints()
+    w:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+end
+
 function Link:Place(i)
     local w, prev = window(i), window(i - 1)
     local side = cfg().link and cfg().link[i]
+    if ns.Skin.IsWidget(w) and not SIDES[side] and attached[w] then release(w) end
     if placing or not ns.Skin.IsWidget(w) or not ns.Skin.IsWidget(prev) or not SIDES[side] then return end
     local s, gap = SIDES[side], cfg().linkGap or 0
     placing = true
+    attached[w] = true
     local h, wd = w:GetHeight(), w:GetWidth()
     -- A secret size (hidden from addons in combat) cannot be compared: treat it as unknown.
     if not ns.IsPlain(h) then h = nil end
