@@ -170,3 +170,11 @@ r = np.hypot(xx - 64, yy - 64) / 64
 fall = np.clip((1 - r) / (1 - SHADOW_EDGE), 0, 1)
 write_shape("uf-shadow.tga", (fall * fall * (3 - 2 * fall)) * 0.8)
 print("wrote uf-cap-*.tga, uf-arc-*.tga, uf-shadow.tga")
+
+# Debuff colour "like Blizzard" (OwnFrames/DispelGlow.lua): a fade that is full at the top and
+# gone at the bottom, and thin diagonal stripes that repeat without a seam.
+gy, gx = np.mgrid[0:SIZE, 0:SIZE]
+write_tga("fade.tga", dithered((1.0 - gy / (SIZE - 1.0)) ** 1.6))
+stripe = ((gx + gy) % 16) / 16.0
+write_tga("hatch.tga", smooth(1.5 - np.abs(stripe - 0.5) * 12.0))
+print("wrote fade.tga, hatch.tga")

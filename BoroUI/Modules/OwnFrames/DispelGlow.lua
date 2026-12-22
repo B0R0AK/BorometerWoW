@@ -10,7 +10,9 @@ local Theme = ns.Theme
 
 ns.Config:Register("dispelglow", { enabled = true, mode = "mine", wash = 0.22, raid = true, edge = 2,
     -- area: colour on the health fill (health) or the whole frame (frame).
-    area = "health", healthWash = 0.4 })
+    area = "health", healthWash = 0.4,
+    -- look: an even tint (wash) or fade, glow and stripes like Blizzard's raid frames (blizzard).
+    look = "wash", pulse = false })
 
 local function cfg() return ns.Config:Get("dispelglow") end
 local SLOT = "dispel"
@@ -60,6 +62,52 @@ local function healthFill(f)
     return nil
 end
 
+local function blizzardLook() return cfg().look == "blizzard" end
+-- The inner glow: side, texture corners (fade.tga turned so its bright end sits on that side).
+local GLOW = {
+    { "BOTTOMLEFT", "BOTTOMRIGHT", false, { 0, 1, 0, 0, 1, 1, 1, 0 } },
+    { "TOPLEFT", "BOTTOMLEFT", true, { 0, 0, 1, 0, 0, 1, 1, 1 } },
+    { "TOPRIGHT", "BOTTOMRIGHT", true, { 0, 1, 1, 1, 0, 0, 1, 0 } },
+}
+-- The parts of the look "like Blizzard" on a frame-sized owner. paint(texture, alpha) colours one.
+local function blizzardParts(owner, h, paint)
+    local parts = {}
+    local function part(sub, alpha, ...)
+        local t = owner:CreateTexture(nil, "OVERLAY", nil, sub)
+        t:SetTexture(...)
+        paint(t, alpha)
+        parts[#parts + 1] = t
+        return t
+    end
+    local hatch = part(4, 0.2, Theme.hatch, "REPEAT", "REPEAT")
+    hatch:SetAllPoints(owner)
+    hatch:SetHorizTile(true)
+    hatch:SetVertTile(true)
+    -- The fade covers the upper part of the frame; its height follows the frame (resize).
+    local fade = part(5, 0.8, Theme.fade)
+    fade:SetPoint("TOPLEFT", owner, "TOPLEFT", 0, 0)
+    fade:SetPoint("TOPRIGHT", owner, "TOPRIGHT", 0, 0)
+    fade:SetHeight(h * 0.62)
+    parts.fade = fade
+    for _, g in ipairs(GLOW) do
+        local t = part(5, 0.7, Theme.fade)
+        t:SetPoint(g[1], owner, g[1], 0, 0)
+        t:SetPoint(g[2], owner, g[2], 0, 0)
+        if g[3] then t:SetWidth(9) else t:SetHeight(9) end
+        t:SetTexCoord(unpack(g[4]))
+    end
+    return parts
+end
+-- Shows the parts of the chosen look; alpha, because Blizzard owns the colour of the textures.
+local function setLook(edges)
+    local on = blizzardLook()
+    if edges.wash then edges.wash:SetAlpha(on and 0 or 1) end
+    for _, t in ipairs(edges.parts or {}) do t:SetAlpha(on and 1 or 0) end
+    if edges.pulse then
+        if on and cfg().pulse then edges.pulse:Play() else edges.pulse:Stop() end
+    end
+end
+
 local function build(b, w, h, fill, holder)
     b:SetSize(w, h)
     b:EnableMouse(false)
@@ -87,6 +135,17 @@ local function build(b, w, h, fill, holder)
         edges[#edges + 1] = t
         b:AddDispelTypeTexture(t, { style = S.PreserveAsset })
     end
+    edges.parts = blizzardParts(b, h, function(t, alpha)
+        b:AddDispelTypeTexture(t, { style = S.PreserveAsset, customDispelColorMap = Theme:DispelColorMap(alpha) or {} })
+    end)
+    -- The pulse: the whole button fades to half and back, run by the engine.
+    edges.pulse = b:CreateAnimationGroup()
+    edges.pulse:SetLooping("BOUNCE")
+    local a = edges.pulse:CreateAnimation("Alpha")
+    a:SetFromAlpha(1)
+    a:SetToAlpha(0.5)
+    a:SetDuration(0.5)
+    setLook(edges)
 end
 
 -- Size and edge thickness from the settings (Blizzard does not size the button).
@@ -97,6 +156,8 @@ local function resize(holder, w, h)
         for _, t in ipairs(edges) do
             if t.vertical then t:SetWidth(edgeSize(holder)) else t:SetHeight(edgeSize(holder)) end
         end
+        if edges.parts then edges.parts.fade:SetHeight(h * 0.62) end
+        setLook(edges)
     end
 end
 
@@ -246,7 +307,10 @@ M.Color = dispelColor  -- tests
 function M.Washes(f)
     local holder = holders[f.key]
     local out = { holder and holder.sample }
-    for _, edges in pairs(holder and holder.buttons or {}) do out[#out + 1] = edges.wash end
+    for _, edges in pairs(holder and holder.buttons or {}) do
+        out[#out + 1] = edges.wash
+        for _, t in ipairs(edges.parts or {}) do out[#out + 1] = t end
+    end
     return out
 end
 M.WashColors = washColors  -- tests
@@ -351,11 +415,14 @@ function M.Preview(on)
                     t.vertical = e[3]
                     s.edges[#s.edges + 1] = t
                 end
+                local _, h = sizeOf(holder:GetParent())
+                s.parts = blizzardParts(s, h, function(t, alpha) t:SetVertexColor(col.r, col.g, col.b, alpha) end)
                 samples[key] = s
                 holder.sample = s.wash
                 if holder.frame and OF.CutHealth then OF.CutHealth(holder.frame) end
             end
-            s.wash:SetAlpha(washAlpha())
+            s.wash:SetAlpha(blizzardLook() and 0 or washAlpha())
+            for _, t in ipairs(s.parts) do t:SetAlpha(blizzardLook() and 1 or 0) end
             for _, t in ipairs(s.edges) do
                 if t.vertical then t:SetWidth(edgeSize(holder)) else t:SetHeight(edgeSize(holder)) end
             end

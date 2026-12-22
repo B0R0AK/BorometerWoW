@@ -102,6 +102,9 @@ Theme.bar = "Interface\\Buttons\\WHITE8X8"
 Theme.edge = "Interface\\Buttons\\WHITE8X8"
 Theme.ring = "Interface\\AddOns\\BoroUI\\Media\\ring.tga"
 Theme.glow = "Interface\\AddOns\\BoroUI\\Media\\glow.tga"
+-- A fade from the top edge down, and thin stripes that repeat (debuff colour "like Blizzard").
+Theme.fade = "Interface\\AddOns\\BoroUI\\Media\\fade.tga"
+Theme.hatch = "Interface\\AddOns\\BoroUI\\Media\\hatch.tga"
 Theme.pad = 2
 
 -- Corner radii (DESIGN.md, Shapes) and their nine-slice textures (tools/gen-media.py).

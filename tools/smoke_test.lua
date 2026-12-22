@@ -9184,6 +9184,32 @@ test("dispel type look: Blizzard's border with icon on the group debuffs", funct
         "edges in BoroUI's type colours")
 end)
 
+test("dispel colour like Blizzard: fade, glow and stripes replace the tint, the pulse is a switch", function()
+    local DG = ns.OwnFramesModule.DispelGlow
+    local o = ns.Config:Get("dispelglow")
+    assert(o.look == "wash" and o.pulse == false, "saved profiles keep the tint until the player picks the look")
+    local holder = DG._holders.player
+    local edges
+    for _, e in pairs(holder.buttons) do edges = e end
+    assert(edges and #edges.parts == 5, "stripes, fade and three glow sides")
+    assert(edges.wash.alpha ~= 0 and edges.parts[1].alpha == 0, "tint: the new parts are invisible")
+    o.look = "blizzard"
+    DG.Apply()
+    assert(edges.wash.alpha == 0, "like Blizzard: no even tint")
+    for _, t in ipairs(edges.parts) do assert(t.alpha == 1, "every part shows") end
+    local played, stopped = 0, 0
+    edges.pulse.Play = function() played = played + 1 end
+    edges.pulse.Stop = function() stopped = stopped + 1 end
+    DG.Apply()
+    assert(played == 0 and stopped == 1, "no pulse unless switched on")
+    o.pulse = true
+    DG.Apply()
+    assert(played == 1, "pulse on")
+    o.look, o.pulse = "wash", false
+    DG.Apply()
+    assert(edges.wash.alpha ~= 0 and edges.parts[1].alpha == 0 and stopped == 2, "back to the tint, pulse stopped")
+end)
+
 test("dispel border on every unit frame, edge width, preview sample", function()
     local DG = ns.OwnFramesModule.DispelGlow
     assert(DG._holders.target and DG._holders.focus and DG._holders.boss1, "target, focus and bosses too")
