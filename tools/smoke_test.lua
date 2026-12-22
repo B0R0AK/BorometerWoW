@@ -9192,11 +9192,11 @@ test("dispel colour like Blizzard: fade, glow and stripes replace the tint, the 
     local edges
     for _, e in pairs(holder.buttons) do edges = e end
     assert(edges and #edges.parts == 5, "stripes, fade and three glow sides")
-    assert(edges.wash.alpha ~= 0 and edges.parts[1].alpha == 0, "tint: the new parts are invisible")
+    assert(edges.wash.texture and not edges.parts[1].texture, "tint: the new parts have no image")
     o.look = "blizzard"
     DG.Apply()
-    assert(edges.wash.alpha == 0, "like Blizzard: no even tint")
-    for _, t in ipairs(edges.parts) do assert(t.alpha == 1, "every part shows") end
+    assert(not edges.wash.texture, "like Blizzard: no even tint (alpha would not hide it: Blizzard sets it)")
+    for _, t in ipairs(edges.parts) do assert(t.texture, "every part shows") end
     local played, stopped = 0, 0
     edges.pulse.Play = function() played = played + 1 end
     edges.pulse.Stop = function() stopped = stopped + 1 end
@@ -9207,7 +9207,7 @@ test("dispel colour like Blizzard: fade, glow and stripes replace the tint, the 
     assert(played == 1, "pulse on")
     o.look, o.pulse = "wash", false
     DG.Apply()
-    assert(edges.wash.alpha ~= 0 and edges.parts[1].alpha == 0 and stopped == 2, "back to the tint, pulse stopped")
+    assert(edges.wash.texture and not edges.parts[1].texture and stopped == 2, "back to the tint, pulse stopped")
 end)
 
 test("dispel border on every unit frame, edge width, preview sample", function()

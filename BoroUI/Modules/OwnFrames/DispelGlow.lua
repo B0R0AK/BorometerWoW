@@ -69,40 +69,43 @@ local GLOW = {
     { "TOPLEFT", "BOTTOMLEFT", true, { 0, 0, 1, 0, 0, 1, 1, 1 } },
     { "TOPRIGHT", "BOTTOMRIGHT", true, { 0, 1, 1, 1, 0, 0, 1, 0 } },
 }
--- The parts of the look "like Blizzard" on a frame-sized owner. paint(texture, alpha) colours one.
-local function blizzardParts(owner, h, paint)
+-- The parts of the look "like Blizzard": textures of owner laid over box.
+-- paint(texture, alpha) colours one.
+local function blizzardParts(owner, box, paint)
     local parts = {}
     local function part(sub, alpha, ...)
         local t = owner:CreateTexture(nil, "OVERLAY", nil, sub)
-        t:SetTexture(...)
+        t.file = { ... }
         paint(t, alpha)
         parts[#parts + 1] = t
         return t
     end
     local hatch = part(4, 0.2, Theme.hatch, "REPEAT", "REPEAT")
-    hatch:SetAllPoints(owner)
+    hatch:SetAllPoints(box)
     hatch:SetHorizTile(true)
     hatch:SetVertTile(true)
-    -- The fade covers the upper part of the frame; its height follows the frame (resize).
+    -- The fade covers the upper half.
     local fade = part(5, 0.8, Theme.fade)
-    fade:SetPoint("TOPLEFT", owner, "TOPLEFT", 0, 0)
-    fade:SetPoint("TOPRIGHT", owner, "TOPRIGHT", 0, 0)
-    fade:SetHeight(h * 0.62)
-    parts.fade = fade
+    fade:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+    fade:SetPoint("BOTTOMRIGHT", box, "RIGHT", 0, 0)
     for _, g in ipairs(GLOW) do
         local t = part(5, 0.7, Theme.fade)
-        t:SetPoint(g[1], owner, g[1], 0, 0)
-        t:SetPoint(g[2], owner, g[2], 0, 0)
+        t:SetPoint(g[1], box, g[1], 0, 0)
+        t:SetPoint(g[2], box, g[2], 0, 0)
         if g[3] then t:SetWidth(9) else t:SetHeight(9) end
         t:SetTexCoord(unpack(g[4]))
     end
     return parts
 end
--- Shows the parts of the chosen look; alpha, because Blizzard owns the colour of the textures.
+-- Shows the parts of the chosen look. A hidden part has no image: Blizzard sets colour and
+-- alpha of these textures on every aura update, so alpha cannot hide them.
+local function showPart(t, on)
+    if on then t:SetTexture(unpack(t.file)) else t:SetTexture(nil) end
+end
 local function setLook(edges)
     local on = blizzardLook()
-    if edges.wash then edges.wash:SetAlpha(on and 0 or 1) end
-    for _, t in ipairs(edges.parts or {}) do t:SetAlpha(on and 1 or 0) end
+    if edges.wash then showPart(edges.wash, not on) end
+    for _, t in ipairs(edges.parts or {}) do showPart(t, on) end
     if edges.pulse then
         if on and cfg().pulse then edges.pulse:Play() else edges.pulse:Stop() end
     end
@@ -118,7 +121,7 @@ local function build(b, w, h, fill, holder)
     -- The wash: anchored, never measured (the fill's size follows secret values).
     local wash = b:CreateTexture(nil, "OVERLAY", nil, 6)
     if cfg().area ~= "frame" and fill then wash:SetAllPoints(fill) else wash:SetAllPoints(b) end
-    wash:SetTexture(Theme.bar)
+    wash.file = { Theme.bar }
     b:AddDispelTypeTexture(wash, { style = S.PreserveAsset, customDispelColorMap = washColors() })
     -- Round bar ends cut the wash too (Styles.lua).
     edges.wash = wash
@@ -135,7 +138,9 @@ local function build(b, w, h, fill, holder)
         edges[#edges + 1] = t
         b:AddDispelTypeTexture(t, { style = S.PreserveAsset })
     end
-    edges.parts = blizzardParts(b, h, function(t, alpha)
+    -- Round bar ends: the look lies on the health bar only and is cut like it (Styles.lua).
+    local cut, bar = holder.frame and holder.frame.healthCut, holder.frame and (holder.frame.health or holder.frame.healthBar)
+    edges.parts = blizzardParts(b, cut and cut.on and bar or b, function(t, alpha)
         b:AddDispelTypeTexture(t, { style = S.PreserveAsset, customDispelColorMap = Theme:DispelColorMap(alpha) or {} })
     end)
     -- The pulse: the whole button fades to half and back, run by the engine.
@@ -156,7 +161,6 @@ local function resize(holder, w, h)
         for _, t in ipairs(edges) do
             if t.vertical then t:SetWidth(edgeSize(holder)) else t:SetHeight(edgeSize(holder)) end
         end
-        if edges.parts then edges.parts.fade:SetHeight(h * 0.62) end
         setLook(edges)
     end
 end
@@ -415,14 +419,15 @@ function M.Preview(on)
                     t.vertical = e[3]
                     s.edges[#s.edges + 1] = t
                 end
-                local _, h = sizeOf(holder:GetParent())
-                s.parts = blizzardParts(s, h, function(t, alpha) t:SetVertexColor(col.r, col.g, col.b, alpha) end)
+                local pf = holder:GetParent()
+                local cut, bar = pf.healthCut, pf.health or pf.healthBar
+                s.parts = blizzardParts(s, cut and cut.on and bar or s, function(t, alpha) t:SetVertexColor(col.r, col.g, col.b, alpha) end)
                 samples[key] = s
                 holder.sample = s.wash
                 if holder.frame and OF.CutHealth then OF.CutHealth(holder.frame) end
             end
             s.wash:SetAlpha(blizzardLook() and 0 or washAlpha())
-            for _, t in ipairs(s.parts) do t:SetAlpha(blizzardLook() and 1 or 0) end
+            for _, t in ipairs(s.parts) do showPart(t, blizzardLook()) end
             for _, t in ipairs(s.edges) do
                 if t.vertical then t:SetWidth(edgeSize(holder)) else t:SetHeight(edgeSize(holder)) end
             end
