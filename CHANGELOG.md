@@ -1504,3 +1504,4 @@ Noch nicht im Spiel geprüft.
   - Ein Wort je Sache: Deckkraft, Größe, Rand, Raid. Zusammengelegte oder umbenannte Karten vergessen einmalig, ob sie auf- oder zugeklappt waren.
 - Färbung durch Debuffs: neuer Stil „Wie Blizzard“ (Verlauf von oben, leuchtender Rand, feine Streifen über dem ganzen Fenster) und Schalter „Pulsieren“. Einheitenfenster → Allgemein → Färbung durch Debuffs → Stil. Vorgabe bleibt „Tönung“, gespeicherte Profile ändern sich nicht. Texturen selbst gezeichnet (`fade.tga`, `hatch.tga`). Nicht im Spiel geprüft.
 - Namen angeglichen: In den Schnelleinstellungen heißt „Skalierung“ jetzt „Größe dieses Fensters“ (Einheitenfenster) und „Größe“ (Blizzards Teile); die Griffgruppe „Blizzard-Rahmen“ im Verschiebemodus heißt „Blizzards Teile“. Nicht im Spiel geprüft.
+- Behoben: „Stil“ und „Pulsieren“ der Debuff-Färbung standen doppelt auf der Seite.

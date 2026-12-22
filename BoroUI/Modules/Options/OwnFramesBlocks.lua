@@ -151,12 +151,6 @@ function B.DispelGlow(s, f)
     s.needs(look(true))
     s.check("Pulsieren", dg("pulse"), ds("pulse"), apply)
     s.needs(look(false))
-    local function look(want) return function() return dg("enabled")() and (ns.Config:Get("dispelglow").look == "blizzard") == want end end
-    s.row("Stil", UI.Choice(f, { { "wash", "Tönung" }, { "blizzard", "Wie Blizzard" } }, dg("look"), ds("look"), apply))
-    s.note("Wie Blizzard: Verlauf von oben, leuchtender Rand und feine Streifen über dem ganzen Fenster.")
-    s.needs(look(true))
-    s.check("Pulsieren", dg("pulse"), ds("pulse"), apply)
-    s.needs(look(false))
     s.row("Farbe liegt auf", UI.Choice(f, { { "health", "Lebensbalken" }, { "frame", "Ganzes Fenster" } },
         dg("area"), ds("area"), apply))
     -- The strength belongs to the area.
