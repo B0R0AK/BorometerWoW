@@ -31,24 +31,44 @@ local function colorChoices()
     return out
 end
 
--- Colour of a bar: a Theme colour or a free one.
-local function colorRows(s, f, label, get, set, getRGB, setRGB, apply)
+-- Colour of a bar: a Theme colour or a free one; the field for the free one stands beside the
+-- list while it is chosen.
+local function colorRow(s, f, label, get, set, getRGB, setRGB, apply)
     local UI = ns.UI
-    s.row(label, UI.Dropdown(f, 180, colorChoices, get, set, function() apply() s.refresh() end))
-    return s.row("", UI.ColorSwatch(f, getRGB, function(rgb) setRGB(rgb) set("custom") end,
-        function() apply() s.refresh() end, function() return get() == "custom" end))
+    local list = UI.Dropdown(f, 180, colorChoices, get, set, function() apply() s.refresh() end)
+    local swatch = UI.ColorSwatch(list, getRGB, setRGB, apply)
+    swatch:SetPoint("LEFT", list, "RIGHT", 8, 0)
+    local refresh = list.Refresh
+    function list:Refresh()
+        refresh(self)
+        swatch:Refresh()
+        swatch:SetShown(get() == "custom")
+    end
+    list.swatch = swatch  -- tests
+    return s.row(label, list)
 end
 
-local function fontRows(s, f, o, font, size, edgeKey, apply, min, max)
-    local UI = ns.UI
-    s.row("Schrift", UI.Dropdown(f, 200, function() return ns.Look:TextFontChoices(false) end,
-        function() return o()[font] end, function(v) o()[font] = v end, apply))
-    if size then
-        s.row("Größe", UI.Stepper(f, function() return o()[size] end, function(v) o()[size] = v end,
-            min or 8, max or 24, 0.5, pt, apply))
+local function sizeRow(s, f, label, o, key, min, max, apply)
+    s.row(label, ns.UI.Stepper(f, function() return o()[key] end, function(v) o()[key] = v end, min, max, 0.5, pt, apply))
+end
+
+-- One choice for the seconds on all three kinds of symbols; other stored sizes keep working and
+-- show no choice.
+local NUM_SIZES = {
+    small = { essential = 16, utility = 11, buffIcons = 13 },
+    medium = { essential = 20, utility = 13, buffIcons = 16 },
+    large = { essential = 24, utility = 16, buffIcons = 19 },
+}
+local function numSizeGet()
+    local now = cd().numSize
+    for name, sizes in pairs(NUM_SIZES) do
+        local same = true
+        for key, size in pairs(sizes) do same = same and now[key] == size end
+        if same then return name end
     end
-    s.row("Kontur", UI.Dropdown(f, 200, function() return ns.Look:OutlineChoices(true) end,
-        function() return o()[edgeKey] end, function(v) o()[edgeKey] = v end, apply))
+end
+local function numSizeSet(name)
+    for key, size in pairs(NUM_SIZES[name]) do cd().numSize[key] = size end
 end
 
 local function icons(s, f)
@@ -65,21 +85,11 @@ local function icons(s, f)
     s.section("Symbole", "Wichtige und nützliche Abklingzeiten, verfolgte Buffs, das Symbol der Buff-Balken")
     s.row("Form", UI.Choice(f, { { "square", "Eckig" }, { "round", "Rund" } },
         function() return cd().shape end, function(v) cd().shape = v end, apply))
-    s.check("Feiner Rand um die Symbole", function() return cd().border end, function(v) cd().border = v end, apply)
+    P.numSize = s.row("Größe der Abklingzahlen", UI.Choice(f, { { "small", "Klein" }, { "medium", "Mittel" }, { "large", "Groß" } },
+        numSizeGet, numSizeSet, apply))
+    sizeRow(s, f, "Größe der Stapelzahl", cd, "stackSize", 8, 24, apply)
     s.note("Blizzards Leuchten bei einem Proc, die rote Markierung außer Reichweite und der Debuff-Rand bleiben, "
         .. "wie sie sind: sie zeigen einen Zustand.")
-
-    s.section("Zahl der Abklingzeit", "Die Sekunden auf dem Symbol")
-    fontRows(s, f, cd, "numFont", nil, "numEdge", apply)
-    s.sub("Größe je Anzeige")
-    for _, v in ipairs(CD.VIEWERS) do
-        if not v.bars then
-            s.row(v.label, UI.Stepper(f, function() return cd().numSize[v.key] or v.num end,
-                function(x) cd().numSize[v.key] = x end, 8, 32, 1, pt, apply))
-        end
-    end
-    s.section("Stapel und Aufladungen", "Die kleine Zahl unten rechts")
-    fontRows(s, f, cd, "stackFont", "stackSize", "stackEdge", apply)
 end
 
 local function bars(s, f)
@@ -89,10 +99,9 @@ local function bars(s, f)
     s.section("Balken", "Blizzards Balken der verfolgten Buffs")
     s.row("Textur", UI.Dropdown(f, 200, function() return ns.Look:BarChoices() end,
         function() return cd().barTexture end, function(v) cd().barTexture = v end, apply))
-    P.barColor = colorRows(s, f, "Farbe", function() return cd().barColor end, function(v) cd().barColor = v end,
+    P.barColor = colorRow(s, f, "Farbe", function() return cd().barColor end, function(v) cd().barColor = v end,
         function() return cd().barRGB end, function(rgb) cd().barRGB = rgb end, apply)
-    s.section("Name und Zeit", "Der Name steht leise links, die Zeit rechts")
-    fontRows(s, f, cd, "barFont", "barSize", "barEdge", apply)
+    sizeRow(s, f, "Textgröße", cd, "barSize", 8, 24, apply)
     s.note("Ob die Balken Symbol, Name oder beides zeigen und wie breit sie sind, stellst du im Edit Mode ein.")
 end
 
@@ -118,7 +127,7 @@ local function swing(s, f)
     for _, b in ipairs(SW.BARS) do
         local key = b.key
         s.sub(b.label)
-        f.swing.colors[key] = colorRows(s, f, "Farbe", function() return sw().colors[key] end,
+        f.swing.colors[key] = colorRow(s, f, "Farbe", function() return sw().colors[key] end,
             function(v) sw().colors[key] = v end, function() return sw().rgb[key] end,
             function(rgb) sw().rgb[key] = rgb end, apply)
         local box = s.row("Eigene Beschriftung", UI.Input(f, 200, "leer = Blizzards Text"))
@@ -137,7 +146,7 @@ local function swing(s, f)
         .. "Die Zeit rechts schreibt Blizzard in jedem Bild neu, BoroUI liest sie nicht: Platzhalter wie {zeit} gibt es deshalb nicht.")
 
     s.section("Schrift", "Beschriftung links und Zeit rechts")
-    fontRows(s, f, sw, "font", "size", "edge", apply, 8, 28)
+    sizeRow(s, f, "Größe", sw, "size", 8, 28, apply)
     s.check("Beschriftung zeigen", function() return sw().showLabel end, function(v) sw().showLabel = v end, apply)
     s.check("Zeit zeigen", function() return sw().showTime end, function(v) sw().showTime = v end, apply)
 

@@ -43,7 +43,6 @@ end
 Options._target, Options._winSet = function(n) target = n end, winSet  -- tests
 local pct = ns.Theme.Pct
 local function pt(v) return ("%s pt"):format((v % 1 == 0) and ("%d"):format(v) or ("%.1f"):format(v)) end
-local px = ns.Theme.Px
 
 -- Is Details loaded?
 local function D_LOADED()
@@ -55,6 +54,9 @@ Options.DetailsLoaded = D_LOADED
 function Options.AreaOf(id)
     if id == "Holder_meter" then return D_LOADED() and "details" or "window" end
 end
+
+-- Widths of the colour edge.
+local EDGE = { narrow = 3, wide = 6 }
 
 -- Area "Zeilen".
 local function buildRows(s, f, onChange)
@@ -69,46 +71,33 @@ local function buildRows(s, f, onChange)
     end
     s.row("Textur", UI.Dropdown(f, 220, barChoices, getter("barTexture"), setter("barTexture"), onChange))
     s.row("Füllung", UI.Stepper(f, getter("fill"), setter("fill"), 0.3, 1, 0.05, pct, onChange))
-    s.row("Helle Farben dämpfen", UI.Stepper(f, getter("lightCap"), setter("lightCap"), 0.2, 1, 0.05,
-        function(v) return v >= 1 and L("Aus") or pct(v) end, onChange))
-    s.check("Metallglanz auf der Füllung", getter("sheen"), setter("sheen"), onChange)
-    s.check("Runde Balken", getter("barRound"), setter("barRound"), onChange)
-    s.sub("Bahn unter dem Balken")
-    s.row("Deckkraft", UI.Stepper(f, getter("laneAlpha"), setter("laneAlpha"), 0, 1, 0.05, pct, onChange))
-    s.row("Farbe", UI.Choice(f, { { "comb", "Warm" }, { "pitch", "Schwarz" }, { "row", "Zeilenfarbe" } },
-        getter("laneColor"), setter("laneColor"), onChange))
-    s.sub("Farbkante")
-    s.check("Farbkante links zeigen", getter("edge"), setter("edge"), onChange)
-    s.needs(getter("edge"))
-    s.row("Breite", UI.Stepper(f, getter("edgeWidth"), setter("edgeWidth"), 1, 8, 1, px, onChange))
+    s.row("Farbkante", UI.Choice(f, { { "off", "Aus" }, { "narrow", "Schmal" }, { "wide", "Breit" } },
+        function()
+            if not cfg().edge then return "off" end
+            return (cfg().edgeWidth or EDGE.narrow) < 5 and "narrow" or "wide"
+        end,
+        function(v)
+            cfg().edge = v ~= "off"
+            if EDGE[v] then cfg().edgeWidth = EDGE[v] end
+        end, onChange))
 
     s.section("Symbole und eigene Zeile")
     s.row("Symbole", UI.Choice(f, { { "frame", "Mit Rand" }, { "round", "Rund" }, { "plain", "Ohne Rand" },
         { "hide", "Aus" } }, getter("iconStyle"), setter("iconStyle"), onChange))
-    s.row("Eigene Zeile", UI.Choice(f, { { "off", "Aus" }, { "edge", "Goldkante" }, { "wash", "Schimmer" },
-        { "both", "Beides" } }, getter("self"), setter("self"), onChange))
-    s.check("Zeile unter der Maus aufhellen", getter("hover"), setter("hover"), onChange)
+    s.row("Eigene Zeile", UI.Choice(f, { { "off", "Aus" }, { "edge", "Goldkante" }, { "wash", "Schimmer" } },
+        getter("self"), setter("self"), onChange))
     s.check("Rang vor dem Namen zeigen (1., 2., 3.)", getter("rank"), setter("rank"), onChange)
 
-    -- Fonts and outlines of names and numbers.
-    s.section("Namen und Zahlen", "Schrift, Größe und Farbe; Schrift und Kontur je Text auch im Zeilen-Designer")
-    local function fonts() return ns.Look:TextFontChoices() end
-    local function fontPreview(key) return ns.Look:FontPath(key) end
+    s.section("Namen und Zahlen", "Größe und Farbe; Schrift, Kontur und Größe je Text im Zeilen-Designer")
+    -- One size for both texts of a row; shows the names' size.
+    s.row("Textgröße der Zeilen", UI.Stepper(f, getter("nameSize"),
+        function(v) cfg().nameSize, cfg().valueSize = v, v end, 9, 20, 0.5, pt, onChange))
     s.sub("Namen")
-    s.row("Schrift", UI.Dropdown(f, 220, fonts, getter("nameFont"), setter("nameFont"), onChange, fontPreview))
-    s.row("Größe", UI.Stepper(f, getter("nameSize"), setter("nameSize"), 9, 20, 0.5, pt, onChange))
     s.row("Farbe", UI.Choice(f, { { "text", "Hell" }, { "row", "Zeilenfarbe" } },
         getter("nameColor"), setter("nameColor"), onChange))
     s.sub("Zahlen")
-    s.row("Schrift", UI.Dropdown(f, 220, fonts,
-        function() return cfg().valueFont or (cfg().numberFont == "body" and "body" or "display") end,
-        setter("valueFont"), onChange, fontPreview))
-    s.row("Größe", UI.Stepper(f, getter("valueSize"), setter("valueSize"), 9, 24, 1, pt, onChange))
     s.row("Farbe", UI.Choice(f, { { "white", "Weiß" }, { "gold", "Akzent" }, { "row", "Zeilenfarbe" } },
         getter("valueColor"), setter("valueColor"), onChange))
-    s.sub("Beide")
-    s.row("Kontur", UI.Dropdown(f, 240, function() return ns.Look:OutlineChoices() end,
-        function() return DMS.TextEdge(cfg()) end, setter("textEdge"), onChange))
 end
 
 local function buildDetails(s, f)
@@ -234,59 +223,64 @@ local function build()
     s.area("rows", "Zeilen")
     buildRows(s, f, onChange)
 
-    -- "Only window 2/3" stores just what differs; the rest follows all windows.
-    local WINDOWS = { { 1, "Alle Fenster" }, { 2, "Nur Fenster 2" }, { 3, "Nur Fenster 3" } }
     s.area("head", "Kopf")
+    -- "Fenster 2" and "Fenster 3" store just what differs; the rest follows all windows.
+    -- The row stands once and shows in both areas it counts for, "Kopf" and "Fenster".
+    local both = s.bare()
+    s.row("Gilt für", UI.Choice(f, { { 1, "Alle Fenster" }, { 2, "Fenster 2" }, { 3, "Fenster 3" } },
+        function() return target end, function(v) target = v end, function() Options:Refresh() end))
+    local onArea = f.onArea
+    f.onArea = function(k)
+        both.area = k == "window" and "window" or "head"
+        onArea(k)
+    end
     s.section("Kopf", "Die Leiste mit Art, Sitzung und Knöpfen über den Zeilen")
-    -- Above "applies to": this one always counts for all windows.
     s.row("Zeigen", UI.Choice(f, { { "always", "Immer" }, { "hover", "Maus darüber" } },
         getter("headMode"), setter("headMode"), vis))
-    s.row("Gilt für", UI.Choice(f, WINDOWS, function() return target end, function(v) target = v end,
-        function() Options:Refresh() end))
+    s.note("„Zeigen“ gilt immer für alle Fenster.")
     -- Style "only head" has no fill and no frame: their rows are greyed out.
     local function notBare() return winGet("chrome")() ~= "bare" end
     s.needs(notBare)
-    s.row("Hintergrund", UI.Choice(f, { { "theme", "Farbthema" }, { "dark", "Dunkel" }, { "clear", "Durchsichtig" } },
-        winGet("header"), winSet("header"), onChange))
-    -- A clear head has no fill and no line.
-    local function filled() return winGet("header")() ~= "clear" end
-    s.needs(function() return notBare() and filled() end)
-    s.row("Deckkraft", UI.Stepper(f, winGet("headerAlpha"), winSet("headerAlpha"), 0, 1, 0.05, pct, onChange))
-    s.needs(filled)
-    s.row("Linie darunter", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
-        winGet("headLine"), winSet("headLine"), onChange))
+    -- "Durchsichtig" is an opacity of 0; a colour chosen after it needs a visible one again.
+    s.row("Kopf-Hintergrund", UI.Choice(f, { { "theme", "Farbthema" }, { "dark", "Dunkel" }, { "clear", "Durchsichtig" } },
+        function()
+            local bg = winGet("header")()
+            return (winGet("headerAlpha")() or 1) <= 0 and "clear" or bg
+        end,
+        function(v)
+            if v == "clear" then winSet("headerAlpha")(0) return end
+            winSet("header")(v)
+            if (winGet("headerAlpha")() or 1) <= 0 then winSet("headerAlpha")(0.96) end
+        end, onChange))
     s.needs(nil)
-    s.check("Feld um die Sitzung (Aktuell, Gesamt)", winGet("sessionPill"), winSet("sessionPill"), onChange)
-    s.row("Knöpfe: Deckkraft", UI.Stepper(f, winGet("headButtons"), winSet("headButtons"), 0.2, 1, 0.05, pct, onChange))
-    s.row("Knöpfe: Zeichen", UI.Choice(f, { { "blizzard", "Blizzard" }, { "own", "Schlicht" } },
-        function() return winGet("headIcons")() or "blizzard" end, winSet("headIcons"), onChange))
     s.check("Kampfzeit zeigen", winGet("timer"), winSet("timer"), onChange)
-    s.check("Pfeil vor dem Titel zeigen (unsichtbar bleibt er klickbar)", winGet("showArrow"), winSet("showArrow"), onChange)
-    s.check("Zahnrad zeigen (unsichtbar bleibt es klickbar)", winGet("showGear"), winSet("showGear"), onChange)
-    s.check("Minimieren-Knopf zeigen (unsichtbar bleibt er klickbar)", winGet("showMinimize"), winSet("showMinimize"), onChange)
-    s.sub("Titel")
-    s.row("Schrift", UI.Choice(f, { { "display", "Anton" }, { "body", "Textschrift" } },
-        winGet("titleFont"), winSet("titleFont"), onChange))
-    s.row("Farbe", UI.Choice(f, { { "text", "Hell" }, { "dim", "Gedämpft" }, { "accent", "Akzent" } },
-        winGet("titleColor"), winSet("titleColor"), onChange))
-    s.row("Größe", UI.Stepper(f, winGet("titleSize"), winSet("titleSize"), 11, 21, 0.5, pt, onChange))
+    s.row("Knöpfe im Kopf", UI.Choice(f, { { "all", "Alle" }, { "gear", "Nur Zahnrad" }, { "none", "Keine" } },
+        function()
+            local arrow, gear, mini = winGet("showArrow")(), winGet("showGear")(), winGet("showMinimize")()
+            if arrow and gear and mini then return "all" end
+            if not arrow and not mini then return gear and "gear" or "none" end
+        end,
+        function(v)
+            winSet("showArrow")(v == "all")
+            winSet("showGear")(v ~= "none")
+            winSet("showMinimize")(v == "all")
+        end, onChange))
+    s.note("Pfeil vor dem Titel, Zahnrad und Minimieren; unsichtbar bleiben sie klickbar.")
+    s.row("Titel: Größe", UI.Stepper(f, winGet("titleSize"), winSet("titleSize"), 11, 21, 0.5, pt, onChange))
 
     s.area("window", "Fenster")
     s.section("Fenster", "Fläche und Rand um die Zeilen")
-    s.row("Gilt für", UI.Choice(f, WINDOWS, function() return target end, function(v) target = v end,
-        function() Options:Refresh() end))
     s.row("Stil", UI.Choice(f, { { "card", "BoroUI-Karte" }, { "bare", "Nur Kopf" }, { "flat", "Flach" } },
         winGet("chrome"), winSet("chrome"), onChange))
     s.needs(notBare)
     s.row("Deckkraft", UI.Stepper(f, winGet("cardAlpha"), winSet("cardAlpha"), 0, 1, 0.05,
         function(v) return v <= 0 and L("Durchsichtig") or pct(v) end, onChange))
-    s.row("Hintergrund", UI.Choice(f, { { "comb", "Warm" }, { "pitch", "Schwarz" } },
-        winGet("windowBg"), winSet("windowBg"), onChange))
-    s.sub("Rand")
-    s.check("Rand ums Fenster zeigen", winGet("border"), winSet("border"), onChange)
-    s.needs(function() return notBare() and winGet("border")() end)
-    s.row("Farbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" } },
-        winGet("borderColor"), winSet("borderColor"), onChange))
+    s.row("Rand", UI.Choice(f, { { "none", "Kein" }, { "hair", "Fein" }, { "accent", "Akzent" } },
+        function() return winGet("border")() and winGet("borderColor")() or "none" end,
+        function(v)
+            winSet("border")(v ~= "none")
+            if v ~= "none" then winSet("borderColor")(v) end
+        end, onChange))
     s.needs(nil)
 
     s.action("Fenster 2 und 3 wieder wie alle", 240, "Löscht die eigenen Kopf- und Fenstereinstellungen von Fenster 2 und 3",
@@ -298,38 +292,9 @@ local function build()
 
     ns.BlizzardPage.Meter(s, f)
 
-    -- Breakdown: own card and rows; nil follows the meter.
     s.area("breakdown", "Aufschlüsselung")
     s.section("Aufschlüsselung", "Die Zauber eines Spielers neben dem Meter")
-    local function opt(key, meterKey)
-        return function() local v = cfg()[key] if v == nil then return meterKey and cfg()[meterKey] or "meter" end return v end,
-            function(v) cfg()[key] = (v ~= "meter") and v or nil end
-    end
-    s.row("Hintergrund", UI.Choice(f, { { "card", "Metall" }, { "comb", "Warm" }, { "pitch", "Schwarz" } },
-        getter("bdBg"), setter("bdBg"), onChange))
     s.row("Deckkraft", UI.Stepper(f, getter("breakdownAlpha"), setter("breakdownAlpha"), 0.3, 1, 0.05, pct, onChange))
-    s.row("Rand", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
-        getter("bdBorder"), setter("bdBorder"), onChange))
-    s.check("Schatten", getter("bdShadow"), setter("bdShadow"), onChange)
-    s.sub("Zeilen")
-    local g, st = opt("bdColorMode")
-    s.row("Balkenfarbe", UI.Choice(f, { { "meter", "Wie Meter" }, { "class", "Klasse" }, { "amber", "Akzent" },
-        { "series", "Reihenfarben" } }, g, st, onChange))
-    local function bdBars()
-        local out = { { "meter", "Wie Meter" } }
-        for _, c in ipairs(ns.Look:BarChoices()) do out[#out + 1] = c end
-        table.insert(out, 4, { "fade", "Auslaufend" })
-        return out
-    end
-    g, st = opt("bdBarTexture")
-    s.row("Textur", UI.Dropdown(f, 220, bdBars, g, st, onChange))
-    g, st = opt("bdIconStyle")
-    s.row("Symbole", UI.Choice(f, { { "meter", "Wie Meter" }, { "frame", "Mit Rand" }, { "plain", "Ohne Rand" },
-        { "hide", "Aus" } }, g, st, onChange))
-    g, st = opt("bdNameSize", "nameSize")
-    s.row("Namen: Größe", UI.Stepper(f, g, st, 9, 20, 0.5, pt, onChange))
-    g, st = opt("bdValueSize", "valueSize")
-    s.row("Zahlen: Größe", UI.Stepper(f, g, st, 9, 24, 1, pt, onChange))
     s.action("Zeilen wie das Meter", 200, "Farbe, Textur, Symbole und Schriftgrößen wieder vom Meter", function()
         local o = cfg()
         o.bdColorMode, o.bdBarTexture, o.bdIconStyle, o.bdNameSize, o.bdValueSize = nil, nil, nil, nil, nil
@@ -353,8 +318,6 @@ local function build()
                 cfg().link[i] = v ~= "free" and v or nil
             end, link))
     end
-    s.row("Abstand", UI.Stepper(f, function() return cfg().linkGap or 0 end,
-        function(v) cfg().linkGap = v end, 0, 12, 1, px, link))
 
     s.area("details", "Details")
     s.bare()

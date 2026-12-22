@@ -141,6 +141,7 @@ function M.Build()
         keepRing = true })
     holder:SetSize(cfg().width, cfg().height)
     local lip = holder:CreateTexture(nil, "BORDER")
+    W.lip = lip
     lip:SetTexture(Theme.bar)
     lip:SetVertexColor(0, 0, 0, 0.35)
     lip:SetPoint("TOPLEFT", 2, -2)
@@ -276,7 +277,8 @@ function M:Apply()
     Theme:ApplyOutline(W.line, face, math.max(9, font - 1), edge)
     if M.StyleGain then M.StyleGain(numFace, font, edge) end
     if M.plate then
-        M.plate:SetFill(Theme.grad.bar, o.plateAlpha or 1)
+        local bare = o.borderColor == "none"
+        M.plate:SetFill(Theme.grad.bar, bare and 0 or o.plateAlpha or 1)
         local ring = C.hairStrong
         if o.borderColor == "accent" then ring = C.gold
         elseif o.borderColor == "class" then
@@ -284,7 +286,8 @@ function M:Apply()
             local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
             if c then ring = { c.r, c.g, c.b, 1 } end
         end
-        M.plate:SetRing(ring)
+        M.plate:SetRing(ring, bare and 0 or nil)
+        W.lip:SetShown(not bare)
     end
     paintFill()
     if vert then
