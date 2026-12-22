@@ -102,6 +102,7 @@ function UI.Button(parent, text, width, onClick)
     fs:SetPoint("CENTER", 0, 0)
     fs:SetText(L(text))
     b.label, b.plate, b.wash = fs, plate, wash
+    b.undoText = L(text)  -- Undo.lua
     b.hot = false
     function b:SetHot(hot)
         self.hot = hot
@@ -124,7 +125,13 @@ function UI.Button(parent, text, width, onClick)
         self.hover = false
         paintButton(self)
     end)
-    b:SetScript("OnClick", onClick)
+    -- UI.Edit (Undo.lua): what the click changes is one step of the settings window's undo.
+    if onClick then
+        b:SetScript("OnClick", function(self, ...)
+            local mouse, down = ...
+            UI.Edit(self, function() onClick(self, mouse, down) end)
+        end)
+    end
     return b
 end
 
@@ -211,9 +218,11 @@ function UI.Check(parent, width, label, get, set, onChange)
         Theme:SetRole(fs, "label", t.disabled and C.dimmer or C.inkSoft)
     end
     t:SetScript("OnClick", function()
-        set(not get())
-        if onChange then onChange() end
-        if t.changed then t.changed() end
+        UI.Edit(t, function()
+            set(not get())
+            if onChange then onChange() end
+            if t.changed then t.changed() end
+        end)
     end)
     t:SetScript("OnEnter", function() off:SetRing(C.ctlEdgeHi) end)
     t:SetScript("OnLeave", function() off:SetRing(t.checked and C.gold or C.ctlEdge, t.checked and 0.4 or nil) end)
@@ -293,9 +302,11 @@ function UI.Choice(parent, choices, get, set, onChange)
         b:SetPoint("LEFT", x, 0)
         b.value = c[1]
         b:SetScript("OnClick", function()
-            set(c[1])
-            row:Refresh()
-            changed()
+            UI.Edit(row, function()
+                set(c[1])
+                row:Refresh()
+                changed()
+            end)
         end)
         items[#items + 1] = b
         x = x + b.natural + 2
@@ -339,16 +350,19 @@ function UI.Stepper(parent, get, set, min, max, step, fmt, onChange, opts)
     local value
     local function commit(v)
         v = math.floor(v / step + 0.5) * step
-        set(math.min(max, math.max(min, v)))
-        row:Refresh()
-        if onChange then onChange() end
-        if row.changed then row.changed() end
+        UI.Edit(row, function()
+            set(math.min(max, math.max(min, v)))
+            row:Refresh()
+            if onChange then onChange() end
+            if row.changed then row.changed() end
+        end)
     end
     local function change(d) commit(get() + d) end
     local minus = UI.Button(row, "–", 24, function() change(-step) end)
     minus:SetPoint("LEFT")
     local plus = UI.Button(row, "+", 24, function() change(step) end)
     plus:SetPoint("RIGHT")
+    minus.undoOf, plus.undoOf = row, row
     if opts and opts.edit then
         local toShown = opts.toShown or function(v) return v end
         local fromShown = opts.fromShown or function(v) return v end
@@ -535,10 +549,13 @@ function UI.ColorSwatch(parent, get, set, onChange, active)
             b.plate:SetRing((active and active()) and C.gold or C.ctlEdge)
         end
     end
+    local session  -- one per opening of the picker: dragging in it is one step to undo
     local function take(r, g, bl)
-        set({ r, g, bl })
-        b:Refresh()
-        if onChange then onChange() end
+        UI.Edit(b, function()
+            set({ r, g, bl })
+            b:Refresh()
+            if onChange then onChange() end
+        end, session)
     end
     -- The hover paints the ring: the gold ring of the active swatch comes back.
     b:HookScript("OnLeave", function() b:Refresh() end)
@@ -546,6 +563,7 @@ function UI.ColorSwatch(parent, get, set, onChange, active)
         local P = ColorPickerFrame
         if not (P and P.SetupColorPickerAndShow) then return end
         local c = current()
+        session = {}
         P:SetupColorPickerAndShow({
             r = c[1], g = c[2], b = c[3], hasOpacity = false,
             swatchFunc = function() take(P:GetColorRGB()) end,
@@ -663,11 +681,13 @@ function UI.Dropdown(parent, width, choices, get, set, onChange, font)
                     if path then row.fs:SetFont(path, Theme.fs.sm, Theme:Flags("")) end
                     row.fs:SetText(L(item[2]))
                     row:SetScript("OnClick", function()
-                        set(item[1])
-                        p:Hide()
-                        b:Refresh()
-                        if onChange then onChange() end
-                        if b.changed then b.changed() end
+                        UI.Edit(b, function()
+                            set(item[1])
+                            p:Hide()
+                            b:Refresh()
+                            if onChange then onChange() end
+                            if b.changed then b.changed() end
+                        end)
                     end)
                 end
             end

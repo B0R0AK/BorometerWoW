@@ -133,8 +133,10 @@ local function swing(s, f)
         local box = s.row("Eigene Beschriftung", UI.Input(f, 200, "leer = Blizzards Text"))
         box:HookScript("OnTextChanged", function(self, user)
             if not user then return end
-            sw().labels[key] = self:GetText() or ""
-            apply()
+            UI.Edit(box, function()
+                sw().labels[key] = self:GetText() or ""
+                apply()
+            end, box)
         end)
         function box:Refresh()
             if not self:HasFocus() then self:SetText(sw().labels[key] or "") end

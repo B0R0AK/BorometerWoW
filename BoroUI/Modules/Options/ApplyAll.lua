@@ -46,9 +46,11 @@ function A.Button(parent, control, spec, refresh)
     b = ns.UI.Glyph(parent, A.SIGN, function(self)
         if self.disabled or not known(control) then return end
         local v, n = control.get(), 0
-        spec.each(function() if control.set(v) ~= false then n = n + 1 end end)
-        if control.onChange then control.onChange() end
-        refresh()
+        ns.UI.Edit(self, function()
+            spec.each(function() if control.set(v) ~= false then n = n + 1 end end)
+            if control.onChange then control.onChange() end
+            refresh()
+        end)
         self.sign:SetText(A.DONE)
         tip(L("Auf %d weitere angewendet: %s"):format(n, L(spec.label)))
     end)

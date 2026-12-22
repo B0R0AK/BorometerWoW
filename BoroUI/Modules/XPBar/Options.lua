@@ -93,7 +93,7 @@ local function build()
         end
         apply()
     end
-    box:HookScript("OnTextChanged", function(_, user) if user then save() end end)
+    box:HookScript("OnTextChanged", function(_, user) if user then UI.Edit(box, save, box) end end)
     box.Refresh = function() if not box:HasFocus() then box:SetText(cfg().textCustom or "") end end
     Options.templateBox = box  -- tests
     s.row("Eigene Vorlage", box)
