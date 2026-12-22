@@ -94,6 +94,9 @@ local function step(i, force)
     local o = M.BarConfig(i)
     if not o.enabled then
         if plates[i] then plates[i]:SetShown(false) end
+        -- A bar faded out by a rule comes back when BoroUI lets go of it.
+        if goal[i] and goal[i] < 1 then paint(i, 1) end
+        goal[i] = nil
         return
     end
     local a = target(o, hovered(i, o))

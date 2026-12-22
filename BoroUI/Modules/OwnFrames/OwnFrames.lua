@@ -1561,6 +1561,8 @@ function M:OnEnable()
         tot:HookScript("OnHide", function(self)
             if self.poll then ns.Scheduler:Cancel(self.poll) self.poll = nil end
         end)
+        -- Already shown (after a reload with a target): OnShow does not come again.
+        if tot:IsShown() and UnitExists("targettarget") and not tot.poll then tot.poll = ns.Scheduler:Every(0.25, function() totTick(tot) end, M) end
     end
     for _, f in pairs(frames) do updateAll(f) end
 end

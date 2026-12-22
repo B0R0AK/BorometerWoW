@@ -17,7 +17,7 @@ local function headEnter(self)
     self.text:SetTextColor(c[1], c[2], c[3])
 end
 local function headLeave(self)
-    local c = C.dimmer
+    local c = self.ink or C.dimmer
     self.text:SetTextColor(c[1], c[2], c[3])
 end
 
@@ -48,6 +48,7 @@ function R.Head(i, parent, sec, o, width, folded)
     local ink = thread and C.text or C.dimmer
     R.Font(h.text, Theme.bodyBold, Theme.fs.micro, o.titleFont, edge)
     R.Font(h.note, Theme.bodyBold, Theme.fs.micro, o.titleFont, edge)
+    h.ink = ink
     h.text:SetTextColor(ink[1], ink[2], ink[3])
     h.note:SetTextColor(ink[1], ink[2], ink[3])
     h:SetSize(width, Theme.fs.micro + d.head)

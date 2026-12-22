@@ -172,6 +172,7 @@ local function update(c)
     end
     if not name then return hide(c) end
     c.castID = plain(castID) and castID or nil
+    c.channel = channel
     if c.fade then c.fade:Stop() end
     c.state = "live"
     c:SetAlpha(1)
@@ -215,6 +216,8 @@ local function finish(c, state, word, castID)
     if state == "done" and c.state ~= "live" then return end
     if state == "failed" and not (c.state == "live" or c.state == "done") then return end
     if state == "failed" and c.castID and plain(castID) and castID ~= c.castID then return end
+    -- A channel has no cast ID: a failed key press of another spell must not end its bar.
+    if state == "failed" and c.channel and c.state == "live" and castID ~= nil then return end
     c.state = state
     c.spark:Hide()
     c.latency:Hide()

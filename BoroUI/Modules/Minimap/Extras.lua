@@ -114,6 +114,8 @@ function X.MicroMenu(owner)
         for _, e in ipairs(X.MicroEntries()) do
             root:CreateButton(e.label, function()
                 if InCombatLockdown() then return ns.Debug.Print("Im Kampf nicht möglich.") end
+                -- The quest log is the world map: opened the safe way, not through Blizzard's button.
+                if e.button == rawget(_G, "QuestLogMicroButton") then return ns.OpenMap() end
                 e.button:Click()
             end)
         end

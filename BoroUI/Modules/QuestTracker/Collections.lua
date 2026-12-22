@@ -47,8 +47,10 @@ local function open(row)
         ShowAchievementFrameForAchievement(targetID)
         return
     end
-    local U = rawget(_G, "ContentTrackingUtil")
-    if type(U) == "table" and type(U.OpenMapToTrackable) == "function" then U.OpenMapToTrackable(row.sub, row.questID) end
+    -- Blizzard's own helper would open the map from addon code and taint it (taint: the game stops
+    -- trusting what an addon touched); ns.OpenMap takes the safe way.
+    local _, mapID = CT.GetBestMapForTrackable(row.sub, row.questID)
+    ns.OpenMap(mapID)
 end
 
 X.Kind("collection", {

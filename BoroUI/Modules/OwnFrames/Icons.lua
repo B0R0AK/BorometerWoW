@@ -233,12 +233,15 @@ end
 
 local function setRaidTarget(t, u)
     local i = GetRaidTargetIndex and GetRaidTargetIndex(u)
-    if plain(i) and i and SetRaidTargetIconTexture then
-        t:SetTexCoord(0, 1, 0, 1)
-        t:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+    if type(i) == "nil" then return end
+    t:SetTexCoord(0, 1, 0, 1)
+    t:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+    if plain(i) and SetRaidTargetIconTexture then
         SetRaidTargetIconTexture(t, i)
         return true
     end
+    -- The marker's number is a secret value (hidden from addons): the texture picks its cell itself.
+    return t.SetSpriteSheetCell and pcall(t.SetSpriteSheetCell, t, i, 4, 4) or false
 end
 
 local function setReady(t, u, f)

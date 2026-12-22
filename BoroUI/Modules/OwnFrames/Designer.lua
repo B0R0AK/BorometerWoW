@@ -126,6 +126,7 @@ local function resetHistory()
     history.created = nil
 end
 local afterChange  -- set in build
+local grid  -- the canvas' grid lines, set in build
 local selectFrame  -- set in build
 
 -- The real frames are rebuilt at most once per engine frame.
@@ -1389,7 +1390,7 @@ end
 -- Element list, tool bar and position bar -------------------------------------------------------
 local gridOn, snapOn = true, true
 local listRows, hoverKey = {}, nil
-local posBar, posX, posY, undoBtn, redoBtn, tag, grid = nil, nil, nil, nil, nil, nil, nil
+local posBar, posX, posY, undoBtn, redoBtn, tag = nil, nil, nil, nil, nil, nil
 
 local function isOptional(el) return el.slot or el.bar or el.aura end
 

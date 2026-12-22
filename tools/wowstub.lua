@@ -827,6 +827,8 @@ Enum.ContentTrackingType = { Appearance = 0, Mount = 1, Achievement = 2, Decor =
 Enum.ContentTrackingStopType = { Invalidated = 0, Collected = 1, Manual = 2 }
 Enum.ContentTrackingTargetType = { JournalEncounter = 0, Vendor = 1, Achievement = 2, Profession = 3, Quest = 4 }
 C_ContentTracking = {
+    -- Asked for the map of a trackable: the test reads who was asked.
+    GetBestMapForTrackable = function(t, id) S.q.mapOpened[#S.q.mapOpened + 1] = { t, id } return 0, 947 end,
     GetTrackedIDs = function(t) return S.q.tracked[t] or {} end,
     StopTracking = function(t, id, stop)
         S.q.stopped[#S.q.stopped + 1] = { t, id, stop }
@@ -894,7 +896,8 @@ C_ContentTracking.GetObjectiveText = function(tt, tid, links)
     end
 end
 C_ContentTracking.GetWaypointText = function(t, id) local c = S.q.content[t] and S.q.content[t][id] return c and c.way end
-ContentTrackingUtil = { OpenMapToTrackable = function(t, id) S.q.mapOpened[#S.q.mapOpened + 1] = { t, id } end }
+-- Blizzard's helper opens the map from addon code; BoroUI must not call it.
+ContentTrackingUtil = { OpenMapToTrackable = function() error("OpenMapToTrackable called from addon code") end }
 C_PerksActivities = {
     GetTrackedPerksActivities = function() return { trackedIDs = S.q.perksTracked } end,
     GetPerksActivityInfo = function(id) return S.q.perks[id] end,

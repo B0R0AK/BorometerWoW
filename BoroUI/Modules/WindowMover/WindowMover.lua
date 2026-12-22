@@ -32,6 +32,8 @@ end
 local function restore(frame, name)
     local pos = cfg().remember and cfg().pos[name]
     if not pos or not canTouch(frame) then return end
+    -- A maximised window (world map) keeps Blizzard's place.
+    if type(frame.IsMaximized) == "function" and frame:IsMaximized() then return end
     frame:ClearAllPoints()
     frame:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
 end

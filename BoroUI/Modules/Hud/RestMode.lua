@@ -58,7 +58,8 @@ local function wake()
     fade = fade + 1
     resting = false
     for frame, alpha in pairs(dimmed) do
-        if math.abs(frame:GetAlpha() - alpha) < 0.01 then frame:SetAlpha(1) end
+        local a = frame:GetAlpha()
+        if ns.IsPlain(a) and math.abs(a - alpha) < 0.01 then frame:SetAlpha(1) end
         dimmed[frame] = nil
     end
 end
@@ -71,13 +72,16 @@ local function rest()
     fade = fade + 1
     local mine, target = fade, cfg().alpha
     each(function(frame)
-        if frame:IsShown() and frame:GetAlpha() > 0.99 then dimmed[frame] = 1 end
+        -- A frame faded by range carries a secret alpha (hidden from addons): left alone.
+        local a = frame:IsShown() and frame:GetAlpha()
+        if a and ns.IsPlain(a) and a > 0.99 then dimmed[frame] = 1 end
     end)
     local function step(i)
         if fade ~= mine then return end
         local alpha = 1 - (1 - target) * i / STEPS
         for frame, was in pairs(dimmed) do
-            if math.abs(frame:GetAlpha() - was) < 0.01 then
+            local a = frame:GetAlpha()
+            if ns.IsPlain(a) and math.abs(a - was) < 0.01 then
                 frame:SetAlpha(alpha)
                 dimmed[frame] = alpha
             else

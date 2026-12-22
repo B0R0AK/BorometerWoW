@@ -136,7 +136,7 @@ end
 local function rankCache()
     local db = BorometerDB
     if type(db) ~= "table" then return nil end
-    local build = select(4, GetBuildInfo and GetBuildInfo() or 0) or 0
+    local build = GetBuildInfo and select(4, GetBuildInfo()) or 0
     if type(db.rankCache) ~= "table" or db.rankCache.build ~= build then db.rankCache = { build = build, ids = {} } end
     return db.rankCache.ids
 end
