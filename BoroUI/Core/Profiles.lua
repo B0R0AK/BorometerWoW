@@ -144,11 +144,20 @@ local function encoder()
     return E
 end
 
+-- Does a mover's name fit the scope? One pattern or a list of them.
+local function matches(id, pattern)
+    if type(pattern) == "string" then return id:find(pattern) ~= nil end
+    for _, one in ipairs(pattern) do
+        if id:find(one) then return true end
+    end
+    return false
+end
+
 -- Short export: only values that differ from the defaults, no view state.
 local VIEW_STATE = { settingsopen = true, skinspanel = true, moverLayouts = true }
 local SCOPES = {
     unitframes = { sections = { ownframes = true, groupbuffs = true, groupdebuffs = true, dispelglow = true,
-        unitframes = true }, movers = "^Unit_" },
+        unitframes = true }, movers = { "^Unit_", "^CastBar_" } },
     meter = { sections = { meter = true }, movers = "^Holder_meter" },
     look = { sections = { look = true, skinLook = true, skins = true, customSkins = true, windows = true,
         character = true, micromenu = true } },
@@ -210,7 +219,7 @@ function Config:ExportProfile(scope)
                 if not sc or pattern then
                     local m
                     for id, pos in pairs(v) do
-                        if type(id) == "string" and (not pattern or id:find(pattern)) then
+                        if type(id) == "string" and (not pattern or matches(id, pattern)) then
                             m = m or {}
                             m[id] = rounded(pos)
                         end
@@ -222,7 +231,8 @@ function Config:ExportProfile(scope)
             end
         end
     end
-    local data = { v = 2, s = scope ~= "all" and scope or nil, p = p }
+    -- db: the data's version, so a later BoroUI can bring this text up to date on import.
+    local data = { v = 2, s = scope ~= "all" and scope or nil, p = p, db = Config.DB_VERSION }
     local ok, out = pcall(function() return E.EncodeBase64(E.CompressString(E.SerializeCBOR(data))) end)
     if not ok or type(out) ~= "string" then return nil, "encode" end
     return PREFIX2 .. out
@@ -256,7 +266,10 @@ function Config:DecodeProfile(text)
     if not ok or type(data) ~= "table" then return nil, "broken" end
     local p = (head == PREFIX2) and data.p or data.profile
     if type(p) ~= "table" then return nil, "broken" end
-    return clean(p), data.s
+    p = clean(p)
+    -- Texts from before the version mark cannot be told apart from current ones: taken as they are.
+    if type(data.db) == "number" and data.db < Config.DB_VERSION then self:MigrateProfile(p, data.db) end
+    return p, data.s
 end
 
 -- Deep merge: the values of src win, everything else in dst stays.

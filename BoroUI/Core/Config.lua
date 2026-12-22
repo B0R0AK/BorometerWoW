@@ -44,6 +44,16 @@ local migrations = {
     end,
 }
 
+Config.DB_VERSION = DB_VERSION
+
+-- Runs the migrations after `from` on one profile (an imported text from an older BoroUI).
+function Config:MigrateProfile(p, from)
+    local one = { profiles = { p } }
+    for v = from + 1, DB_VERSION do
+        if migrations[v] then migrations[v](one) end
+    end
+end
+
 function Config:Register(section, sectionDefaults)
     defaults[section] = sectionDefaults
     if profile then

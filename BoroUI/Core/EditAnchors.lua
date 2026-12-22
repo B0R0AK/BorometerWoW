@@ -123,9 +123,7 @@ function EA.Report()
     end
 end
 
--- `given`: the table of Blizzard's event, read only.
-local function check(given)
-    if type(given) == "table" and type(given.layouts) == "table" and EA.Scan(given) == 0 then return end
+local function check()
     if InCombatLockdown and InCombatLockdown() then
         if not EA.waiting then
             EA.waiting = true
@@ -139,17 +137,17 @@ end
 ns.Events:Register("EDIT_MODE_LAYOUTS_UPDATED", EA, function(_, _, info)
     -- Not inside Blizzard's event: the save answers with the same event.
     if type(info) == "table" and type(info.layouts) == "table" and EA.Scan(info) == 0 then return end
-    C_Timer.After(0, function() check(nil) end)
+    C_Timer.After(0, function() check() end)
 end)
 local listening = false
 ns.Events:Register("PLAYER_LOGIN", EA, function()
-    check(nil)
+    check()
     local reg = rawget(_G, "EventRegistry")
     if listening or type(reg) ~= "table" or type(reg.RegisterCallback) ~= "function" then return end
     listening = true
     reg:RegisterCallback("EditMode.Enter", function() editing = true end, EA)
     reg:RegisterCallback("EditMode.Exit", function()
         editing = false
-        check(nil)
+        check()
     end, EA)
 end)

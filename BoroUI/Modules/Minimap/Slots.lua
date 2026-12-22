@@ -70,12 +70,13 @@ local function addGlyph(M, s, kind)
 end
 
 -- Buttons set to "under the pointer" hide while the pointer is away from the card (Visibility.lua).
-function Look.HideSlots(away)
+-- dimmed: the bars are faded out ("only under the pointer"), their buttons with them.
+function Look.HideSlots(away, dimmed)
     away = away and true or false
     Look.slotsHidden = away and cfg().buttonHover == true
     for b, s in pairs(slots) do
         local hide = away and Look.ButtonMode(s.key) == "hover"
-        if Skin.IsWidget(b) then b:SetAlpha(hide and 0 or 1) end
+        if Skin.IsWidget(b) then b:SetAlpha((hide or dimmed) and 0 or 1) end
     end
     for b, s in pairs(slots) do
         local hide = away and Look.ButtonMode(s.key) == "hover"

@@ -7,15 +7,17 @@ local SP = {}
 ns.SpecProfile = SP
 local Config = ns.Config
 
-local loaded  -- the profile this session runs on
+local loaded  -- the profile (its table) this session runs on
 local ask     -- the reload window, while one was shown
 
 function SP.Follow()
-    loaded = loaded or Config:ProfileName()
+    -- The table, not the name: a renamed profile is still the one that runs.
+    local all = BorometerDB.profiles
+    loaded = loaded or all[Config:ProfileName()]
     local want = Config:SpecWants()
     if not want or want == Config:ProfileName() then return end
     Config:UseProfile(want)
-    if want == loaded then
+    if all[want] == loaded then
         -- Switched back before reloading: the right profile is already running.
         if ask then ask:Hide() end
     elseif ns.UI and ns.UI.AskReload then

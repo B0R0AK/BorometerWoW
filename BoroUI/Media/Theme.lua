@@ -229,17 +229,6 @@ function Theme:Display(parent, role, color)
     return fs
 end
 
-local backdropInfo = { bgFile = Theme.bar, edgeFile = Theme.edge, edgeSize = 1 }
-
--- Flat panel with a 1px edge, for small helper frames (mover overlays).
-function Theme:Backdrop(frame, edge, edgeAlpha)
-    edge = edge or self.color.hairStrong
-    frame:SetBackdrop(backdropInfo)
-    local bg = self.color.comb
-    frame:SetBackdropColor(bg[1], bg[2], bg[3], 0.94)
-    frame:SetBackdropBorderColor(edge[1], edge[2], edge[3], edgeAlpha or edge[4] or 1)
-end
-
 -- Short numbers: 466 · 466.8k · 1.37M. Only for plain numbers, never secrets.
 -- The bracket is decided after rounding: 999.6 gives 1.0k, 999960 gives 1.00M.
 function Theme.Short(n)

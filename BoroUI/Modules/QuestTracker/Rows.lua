@@ -426,6 +426,8 @@ function R.Quest(r, q, o, ctx)
         note = level .. (tag == "group" and "+" or "")
         if o.difficultyColor and diff then noteInk = { diff.r, diff.g, diff.b } end
     end
+    -- The right text shows progress or level here, not the distance: the distance tick leaves it alone.
+    r.noteOther = note ~= nil and note ~= q.note
     if note then
         r.note:SetTextColor(noteInk[1], noteInk[2], noteInk[3])
         R.Font(r.note, Theme.body, o.lineSize, o.lineFont, lEdge)
@@ -559,6 +561,8 @@ end
 
 -- Sets a row's note; true when the row needs a layout.
 function R.SetNote(r, text)
+    if text and r.capNote:IsShown() then r.capNote:SetText(text) end
+    if r.noteOther then return false end
     if (text ~= nil) ~= r.note:IsShown() then return true end
     if text then r.note:SetText(text) end
     return false

@@ -148,7 +148,7 @@ function V.Apply(combat)
         barAlpha(dim and 0 or 1)
     end
     -- The boxed buttons only under the pointer.
-    ns.MinimapLook.HideSlots(not hidden and not V.over)
+    ns.MinimapLook.HideSlots(not hidden and not V.over, barsDimmed)
     V.Watch()
 end
 

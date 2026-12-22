@@ -90,12 +90,6 @@ function Scheduler:Cancel(handle)
     end
 end
 
-function Scheduler:CancelAll(owner)
-    for i = 1, count do
-        if tasks[i].owner == owner then self:Cancel(tasks[i]) end
-    end
-end
-
 function Scheduler:After(seconds, fn, ...)
     local n = select("#", ...)
     if n == 0 then return C_Timer.After(seconds, fn) end

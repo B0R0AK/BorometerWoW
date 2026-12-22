@@ -364,12 +364,30 @@ local EVENTS = { "QUEST_WATCH_LIST_CHANGED", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED
     -- Zone events for "only this zone".
     "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS" }
 
+-- An invisible tracker takes no mouse: clicks and the wheel reach the world behind it.
+-- Protected children (item buttons, locked in combat) are left alone.
+local muted, unwheeled = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+local function mouse(f, off)
+    if InCombatLockdown() and f:IsProtected() then return end
+    if off then
+        if f:IsMouseEnabled() then muted[f] = true f:EnableMouse(false) end
+        if f:IsMouseWheelEnabled() then unwheeled[f] = true f:EnableMouseWheel(false) end
+    else
+        if muted[f] then muted[f] = nil f:EnableMouse(true) end
+        if unwheeled[f] then unwheeled[f] = nil f:EnableMouseWheel(true) end
+    end
+    for _, child in ipairs({ f:GetChildren() }) do
+        if not child:IsProtected() then mouse(child, off) end
+    end
+end
+
 -- Combat: fade or hide. Item buttons are hidden at PLAYER_REGEN_DISABLED, before the lockdown.
 local function setCombat(on)
     inCombat = on
     if not frame then return end
     local a = combatAlpha()
     frame:SetAlpha(a)
+    mouse(frame, a == 0)
     if on and cfg().combat == "hide" and not InCombatLockdown() then
         Items.HideFrom(1)
     else

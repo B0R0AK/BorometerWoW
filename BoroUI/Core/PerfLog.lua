@@ -58,6 +58,8 @@ end
 
 local function begin()
     live = { samples = {}, combat = 0, fpsSum = 0, n = 0 }
+    -- The per-fight measuring would reset the numbers of this recording after every fight.
+    Perf.SetCombat(false)
     if not Perf.on then Perf.Start() else Perf.Reset() end
     if not task then task = ns.Scheduler:Every(SAMPLE, sample, Log) end
 end

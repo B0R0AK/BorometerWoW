@@ -347,6 +347,7 @@ local function createOverlay(entry)
     o:SetScript("OnDragStart", function(self)
         GameTooltip:Hide()
         self.dragged = true
+        self.dragging = true
         Mover.Select(self)
         self:StartMoving()
         ns.MoverSnap.Begin(self)  -- snap targets once, guide lines while it is dragged
@@ -357,6 +358,7 @@ local function createOverlay(entry)
         end
     end)
     o:SetScript("OnDragStop", function(self)
+        self.dragging = nil
         self:StopMovingOrSizing()
         if snapOn() and not IsShiftKeyDown() then
             local dx, dy = Mover.SnapShift(self)
@@ -408,6 +410,10 @@ function Mover:SetUnlocked(state)
         ns.Events:Register("GLOBAL_MOUSE_DOWN", keys, onGlobalMouseDown)
         ns.MoverSnap.Collect()  -- Blizzard's frames to snap to, once per visit
     else
+        -- A drag cut short (combat begins): ended and saved now, while the frames may still be moved.
+        for _, o in pairs(overlays) do
+            if o.dragging then o:GetScript("OnDragStop")(o) end
+        end
         k:Hide()
         ns.Events:Unregister("GLOBAL_MOUSE_DOWN", keys)
         ns.MoverSnap.End()  -- a drag cut short (combat) leaves no guide line and no OnUpdate

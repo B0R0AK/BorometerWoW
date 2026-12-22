@@ -525,6 +525,10 @@ function M:OnEnable()
         local casting = (UnitCastingInfo and type((UnitCastingInfo("player"))) ~= "nil")
             or (UnitChannelInfo and type((UnitChannelInfo("player"))) ~= "nil")
         if not casting then return end
+        -- Blizzard hides its bar itself while its overlay bar stands in (crafting, talent changes)
+        -- or the interface is hidden (Alt+Z): no other addon took it then.
+        local overlay = rawget(_G, "OverlayPlayerCastingBarFrame")
+        if (ns.Skin.IsWidget(overlay) and overlay:IsVisible()) or not UIParent:IsVisible() then return end
         local seen = b:IsVisible() and true or false
         if hiddenInCast == not seen then return end
         hiddenInCast = not seen

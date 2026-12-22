@@ -39,10 +39,8 @@ Look.OUTLINE_LIST = {
     { "monooutline", "Monochrom mit Kontur", "OUTLINE, MONOCHROME", 0 },
 }
 local OUTLINE = {}
-Look.OUTLINES = {}  -- key -> flags (older callers)
 for _, e in ipairs(Look.OUTLINE_LIST) do
     OUTLINE[e[1]] = { flags = e[3], shadow = e[4] }
-    Look.OUTLINES[e[1]] = e[3]
 end
 -- Older stored values ("none", "outline", "thick") kept the text shadow.
 local LEGACY = { none = "shadow", outline = "outlineshadow", thick = "thickshadow" }

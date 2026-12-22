@@ -143,15 +143,15 @@ function ML.Report()
     local s = store()
     local key, all = read()
     local p = ns.Debug.Print
-    p(("Plätze je Layout: Modus %s, Blizzards Layout %s, BoroUIs Stand %s, Ereignisse %d"):format(
+    p(ns.L("Plätze je Layout: Modus %s, Blizzards Layout %s, BoroUIs Stand %s, Ereignisse %d"):format(
         tostring(s.mode), tostring(key), tostring(s.active), ML.events or 0))
     local names = {}
-    for k in pairs(all or {}) do names[#names + 1] = k .. (type(s.layouts) == "table" and s.layouts[k] and " (gespeichert)" or "") end
+    for k in pairs(all or {}) do names[#names + 1] = k .. (type(s.layouts) == "table" and s.layouts[k] and ns.L(" (gespeichert)") or "") end
     table.sort(names)
     p("  Layouts: " .. table.concat(names, ", "))
     local api = rawget(_G, "C_EditMode")
     local ok, info = pcall(function() return api.GetLayouts() end)
-    p(("  activeLayout %s, gespeicherte Layouts %s, Presets %d"):format(tostring(ok and info and info.activeLayout),
+    p(ns.L("  activeLayout %s, gespeicherte Layouts %s, Presets %d"):format(tostring(ok and info and info.activeLayout),
         tostring(ok and info and info.layouts and #info.layouts), presetCount()))
 end
 ns.Events:Register("PLAYER_SPECIALIZATION_CHANGED", ML, function(_, _, unit)

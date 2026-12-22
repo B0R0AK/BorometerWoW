@@ -3375,3 +3375,6 @@ T["Die globale Abklingzeit zählt nicht. Die Dauer misst BoroUI selbst, vom Begi
 T["Baganator: im Titel nur den Vornamen zeigen"] = "Baganator: show only the first name in the title"
 T["Aus „Anna Bell“ wird „Anna“. Wirkt beim nächsten Öffnen der Taschen."] = "\"Anna Bell\" becomes \"Anna\". Takes effect the next time the bags open."
 T["Abklingzeit"] = "Cooldown"
+T["Plätze je Layout: Modus %s, Blizzards Layout %s, BoroUIs Stand %s, Ereignisse %d"] = "Places per layout: mode %s, Blizzard's layout %s, BoroUI's state %s, events %d"
+T["  activeLayout %s, gespeicherte Layouts %s, Presets %d"] = "  activeLayout %s, saved layouts %s, presets %d"
+T[" (gespeichert)"] = " (saved)"
