@@ -278,7 +278,7 @@ ns.DetailsProfileData = {
             toolbar_side = 1,
             tooltip = { n_abilities = 3, n_enemies = 3 },
             total_bar = {
-                color = { 0.5411764705882353, 0.3254901960784314, 0.0784313725490196 },
+                color = { 0.30980392156862746, 0.22745098039215686, 0.10980392156862745 },
                 enabled = true,
                 icon = "Interface\\AddOns\\BoroUI\\Media\\icon.tga",
                 only_in_group = false,
@@ -570,7 +570,7 @@ ns.DetailsProfileData = {
             toolbar_side = 1,
             tooltip = { n_abilities = 3, n_enemies = 3 },
             total_bar = {
-                color = { 0.5411764705882353, 0.3254901960784314, 0.0784313725490196 },
+                color = { 0.30980392156862746, 0.22745098039215686, 0.10980392156862745 },
                 enabled = true,
                 icon = "Interface\\AddOns\\BoroUI\\Media\\icon.tga",
                 only_in_group = false,

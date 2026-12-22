@@ -10,9 +10,9 @@ local D = {}
 ns.DetailsSkin = D
 D.NAME = "BoroUI"
 -- Raised with every change of the skin data: windows with the skin take it once (D.Migrate).
-D.VERSION = 7
+D.VERSION = 8
 -- The skin's version as Details shows it; windows keep their look until the player clicks.
-D.LOOK = 7
+D.LOOK = 8
 local MEDIA = "Interface\\AddOns\\BoroUI\\Media\\"
 D.FILE = MEDIA .. "details-skin.tga"
 local HEAD_FILE = MEDIA .. "details-head.tga"

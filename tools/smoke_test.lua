@@ -9259,7 +9259,7 @@ test("Details: the skin goes into Details' skin choice, nothing is applied by it
     assert(cp.total_bar.enabled and cp.total_bar.only_in_group == false and cp.attribute_text.show_timer,
         "a total row, alone too, and the fight's time in the head")
     assert(cp.auto_hide_menu.left and cp.auto_hide_menu.right, "head buttons only under the mouse")
-    assert(sk.version == "7", "the skin's version in Details")
+    assert(sk.version == "8", "the skin's version in Details")
     -- Every colour of the template is a token of Theme.lua (the Glut rule holds in Details too).
     local C = ns.Theme.color
     local function tok(c, k, tol)
@@ -9279,7 +9279,7 @@ test("Details: the skin goes into Details' skin choice, nothing is applied by it
     tok(ri.fixed_texture_background_color, "comb")
     tok(ri.overlay_color, "comb")
     tok(ri.fixed_texture_color, "ridge")
-    rgb(cp.total_bar.color, 0x8a, 0x53, 0x14)
+    tok(cp.total_bar.color, "thumb")
     tok(ri.texts[1].color.fixed, "text")
     tok(ri.texts[2].color.fixed, "inkHi")
     for i = 3, 4 do tok(ri.texts[i].color.fixed, "dim") end
