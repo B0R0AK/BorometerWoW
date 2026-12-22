@@ -1173,6 +1173,12 @@ end
 M.UpdateAll = function(f) updateAll(f) end
 function M.Frames() return frames end
 
+-- Click-cast addons (Clique: a spell on a mouse click at a unit frame) look frames up in this shared list.
+function M.ClickCast(f)
+    ClickCastFrames = ClickCastFrames or {}
+    ClickCastFrames[f] = true
+end
+
 local function build(u)
     local f = CreateFrame("Button", "BorometerUnit_" .. u.key, UIParent, "SecureUnitButtonTemplate")
     f:SetAttribute("unit", u.unit)
@@ -1181,6 +1187,7 @@ local function build(u)
     -- In a vehicle the click targets the vehicle (player frame) or the player (pet frame).
     if u.key == "player" or u.key == "pet" then f:SetAttribute("toggleForVehicle", true) end
     f:RegisterForClicks("AnyUp")
+    M.ClickCast(f)
     decorate(f, u)
     layout(f)
     if u.group == "party" or u.group == "boss" then

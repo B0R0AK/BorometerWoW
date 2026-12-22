@@ -222,6 +222,7 @@ local function adopt(child)
     child:SetAttribute("*type1", "target")
     child:SetAttribute("*type2", "togglemenu")
     child:RegisterForClicks("AnyUp")
+    OF.ClickCast(child)
     local unit = child:GetAttribute("unit")
     OF.Adopt(child, { key = key, unit = unit or "none", label = "Raid", group = "raid", index = members })
     if OF.DispelGlow then OF.DispelGlow.Attach(child) end

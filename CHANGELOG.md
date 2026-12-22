@@ -1468,3 +1468,4 @@ Noch nicht im Spiel geprüft.
 - Details!: Summenzeile und „Kopfsymbole nur unter dem Mauszeiger“ kamen mit dem Skin nicht an, weil Details diese beiden Einstellungen aus keinem Skin übernimmt. BoroUI setzt sie jetzt selbst, gleich nach dem Wechsel auf den Skin. Noch nicht im Spiel geprüft.
 - Details!: Lange Namen liefen in die erste Zahlenspalte; sie werden jetzt früher gekürzt. Die Summenzeile trägt BoroUIs Zeichen statt des Blitzsymbols. Noch nicht im Spiel geprüft.
 - Details!: Die Summenzeile war in vollem Bronze zu laut und ihre Zahl darauf schwer zu lesen; sie ist jetzt ein ruhiges, etwas helleres Braun als der Füllstand der Zeilen. Noch nicht im Spiel geprüft.
+- Einheiten- und Raidfenster: Klick-Zauber-Addons wie Clique finden BoroUIs Fenster und Raid-Kacheln jetzt (Eintrag in der gemeinsamen Liste `ClickCastFrames`). Blizzards eigene Klick-Zauber brauchen das nicht. Noch nicht im Spiel geprüft.

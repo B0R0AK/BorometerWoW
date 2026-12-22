@@ -11868,6 +11868,7 @@ test("raid frames: a secure header per raid group, five members each with the pa
     end
     local c = BorometerRaidGroup1UnitButton1
     assert(c and c.managed and OF.IsRaidMember(c.key) and OF.GetFrame(c.key) == c, "member adopted as a unit frame")
+    assert(ClickCastFrames[c] and ClickCastFrames[OF.GetFrame("player")], "raid tiles and unit frames are in the click-cast list")
     assert(c.health and c.power and c.name and c.hpText and c.absorb and c.myHeal, "bars, texts, shield, heal prediction")
     assert(c.icons and c.icons.role and c.statusIcon and c.targetRing and c.hoverRing and c.threatEdge, "symbols and edges")
     assert(c:GetAttribute("*type1") == "target" and c:GetAttribute("*type2") == "togglemenu", "click attributes")
