@@ -4411,6 +4411,61 @@ test("Damage Meter: page on the sheet, head with the row designer as the hot til
     BorometerSettings:Hide()
 end)
 
+test("Damage Meter: templates stand once, Blizzard's values only in their own area, idle rows are dimmed", function()
+    local St, P = ns.Settings, ns.MeterOptions
+    local f = pageCheck("meter", P, "blizzard", { "Blizzard's layout" })
+    local last = P.AREAS[#P.AREAS]
+    assert(last[1] == "blizzard" and f.areas[#f.areas].key == "blizzard", "the last tab")
+    -- Each template has one button, all in the first area.
+    local count = {}
+    for _, it in ipairs(f.items) do
+        local text = it.obj.label and it.obj.label.GetText and it.obj.label:GetText()
+        for _, name in ipairs({ "Streifen", "Schmal", "Details" }) do
+            if text == ns.L("Vorlage „" .. name .. "“ anwenden") then
+                count[name] = (count[name] or 0) + 1
+                assert(it.sec.area == "general", name .. " in the first area")
+            end
+        end
+    end
+    assert(count.Streifen == 1 and count.Schmal == 1 and count.Details == 1, "every template once")
+    -- All of Blizzard's controls and the switch lie in the area "blizzard".
+    local areaOf = {}
+    for _, it in ipairs(f.items) do areaOf[it.obj] = it.sec and it.sec.area end
+    for _, d in ipairs(ns.MeterLayout.SETTINGS) do assert(areaOf[f.blizz[d.key]] == "blizzard", d.key .. " in its area") end
+    assert(areaOf[f.blizz.write] == "blizzard" and areaOf[f.blizz.own] == "blizzard", "switch and own layout too")
+    assert(areaOf[f.placeSwitch] == "window", "the place switch stands with the window")
+    assert(control(f, "blizzard", "Opacity") == f.blizz.transparency, "Blizzard's transparency is an opacity")
+    -- A row that has no effect right now is dimmed.
+    local o, own = ns.Config:Get("meter"), {}
+    for _, k in ipairs({ "visibility", "edge", "header", "chrome", "border" }) do own[k] = o[k] end
+    local function on(area, label)
+        f:Refresh()
+        return not control(f, area, label).disabled
+    end
+    o.visibility = "always"
+    assert(not on("general", "Dimmed"), "dimmed value only in the mode dim")
+    o.visibility = "fade"
+    assert(on("general", "Dimmed"))
+    o.edge = false
+    assert(not on("rows", "Width"), "edge width needs the edge")
+    o.edge = true
+    assert(on("rows", "Width"))
+    o.chrome, o.header = "flat", "clear"
+    assert(not on("head", "Opacity") and not on("head", "Line below") and on("head", "Buttons: opacity"), "clear head")
+    o.header = "dark"
+    assert(on("head", "Opacity") and on("head", "Line below"))
+    o.border = false
+    assert(not on("window", "Colour") and on("window", "Opacity"), "border colour needs the border")
+    o.border = true
+    assert(on("window", "Colour"))
+    o.chrome = "bare"
+    assert(not on("window", "Colour") and not on("head", "Opacity"), "only the head: no surface")
+    for _, k in ipairs({ "visibility", "edge", "header", "chrome", "border" }) do o[k] = own[k] end
+    f:Refresh()
+    f.SetArea("general")
+    BorometerSettings:Hide()
+end)
+
 -- No choice or dropdown of a sheet page runs past its card.
 local function insideCards(f, key)
     for _, it in ipairs(f.items) do
@@ -13597,12 +13652,11 @@ test("meter layout: the page shows the twelve values of Blizzard's active layout
     -- Out of range and odd values are shown clamped, as Blizzard's dialog does; secrets not at all.
     assert(BL.ToShown(BL.SETTINGS[1], 900) == 600 and BL.ToShown(BL.SETTINGS[5], 3) == 2, "clamped")
     assert(BL.ToShown(BL.SETTINGS[1], S.secret("w")) == nil and BL.ToRaw(BL.SETTINGS[1], S.secret("w")) == nil)
-    St:Open("meter", "window")
+    St:Open("meter", "blizzard")
     local f = St.Page("meter")
     assert(f.blizz.width.input.text == "350\194\160px" and f.blizz.transparency.input.text == "100\194\160%", "window rows")
-    assert(f.blizz.windowStatus.text:find("Raid") and f.blizz.windowStatus.text:find("Locked"),
-        "the card names the layout and the lock: " .. tostring(f.blizz.windowStatus.text))
-    f.SetArea("rows")
+    assert(f.blizz.status.text:find("Raid") and f.blizz.status.text:find("Locked"),
+        "the card names the layout and the lock: " .. tostring(f.blizz.status.text))
     assert(f.blizz.barHeight.input.text == "16\194\160px" and f.blizz.textSize.input.text == "100\194\160%", "row rows")
     assert(f.blizz.specIcon.checked == true and f.blizz.classColor.checked == false, "switches")
     -- Switch off (default): rows shown, dimmed.
@@ -13616,12 +13670,12 @@ test("meter layout: the page shows the twelve values of Blizzard's active layout
     f.SetArea("general")
     local hit
     for _, e in ipairs(St:Search("Bar height")) do if e.key == "meter" then hit = e end end
-    assert(hit and hit.page:find("Rows"), "search finds the row")
+    assert(hit and hit.page:find("Blizzard's layout"), "search finds the row")
     St:GoTo(hit)
-    assert(f.area == "rows" and hit.obj:IsShown(), "and opens it")
+    assert(f.area == "blizzard" and hit.obj:IsShown(), "and opens it")
     hit = nil
-    for _, e in ipairs(St:Search("Values: BoroUI writes into Blizzard's layout")) do if e.key == "meter" then hit = e end end
-    assert(hit and hit.page:find("General"), "the switch is found")
+    for _, e in ipairs(St:Search("BoroUI writes into Blizzard's layout")) do if e.key == "meter" then hit = e end end
+    assert(hit and hit.page:find("Blizzard's layout"), "the switch is found")
     assert(#E.saved == 0 and #E.setActive == 0 and #E.added == 0, "reading never writes")
     SlashCmdList.BOROMETER("meterlayout")
     f.SetArea("general")
@@ -13632,7 +13686,7 @@ end)
 test("meter layout: switch off, preset, combat and open Edit Mode never write", function()
     local BL, St = ns.MeterLayout, ns.Settings
     local E = meterLayouts()
-    St:Open("meter", "rows")
+    St:Open("meter", "blizzard")
     local f = St.Page("meter")
     local o = ns.Config:Get("meter")
     -- Switch off.
@@ -13654,7 +13708,7 @@ test("meter layout: switch off, preset, combat and open Edit Mode never write", 
     press(f.blizz.barHeight, "+")
     S.runTimers()
     assert(#E.saved == 0 and f.blizz.barHeight.alpha == 0.45, "preset: nothing saved, rows dimmed")
-    assert(f.blizz.generalStatus.text:find("preset"), "and the page says why")
+    assert(f.blizz.status.text:find("preset"), "and the page says why")
     E.active = 3
     BL.Refresh()
     -- Combat: locked; a change made just before the fight is dropped, not kept for later.
@@ -13695,7 +13749,7 @@ test("meter layout: switch on writes once through C_EditMode.SaveLayouts, only t
     local E = meterLayouts()
     local before = S.deep(E.layouts)
     ns.Config:Get("meter").blizzWrite = true
-    St:Open("meter", "rows")
+    St:Open("meter", "blizzard")
     local f = St.Page("meter")
     f.Refresh()
     local done = watchBlizzard()

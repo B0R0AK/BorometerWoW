@@ -66,7 +66,7 @@ local function icons(s, f)
     s.row("Form", UI.Choice(f, { { "square", "Eckig" }, { "round", "Rund" } },
         function() return cd().shape end, function(v) cd().shape = v end, apply))
     s.check("Feiner Rand um die Symbole", function() return cd().border end, function(v) cd().border = v end, apply)
-    s.note("Blizzards Leuchten bei einem Proc, die rote Markierung außer Reichweite und der Debuff-Rahmen bleiben, "
+    s.note("Blizzards Leuchten bei einem Proc, die rote Markierung außer Reichweite und der Debuff-Rand bleiben, "
         .. "wie sie sind: sie zeigen einen Zustand.")
 
     s.section("Zahl der Abklingzeit", "Die Sekunden auf dem Symbol")
@@ -141,33 +141,19 @@ local function swing(s, f)
     s.check("Beschriftung zeigen", function() return sw().showLabel end, function(v) sw().showLabel = v end, apply)
     s.check("Zeit zeigen", function() return sw().showTime end, function(v) sw().showTime = v end, apply)
 
-    s.section("Größe und Sichtbarkeit", "Blizzards eigene Einstellungen je Balken, aus dem Edit-Mode-Layout")
+    s.section("Blizzards Layout", "Was Blizzards Edit Mode je Balken speichert")
     local bars = {}
     for i, b in ipairs(SW.BARS) do bars[i] = { b.key, b.label } end
-    f.swing.write = s.check("Blizzards Swingtimer-Einstellungen von BoroUI aus ändern",
+    f.swing.write = s.check("BoroUI schreibt in Blizzards Layout",
         function() return sw().blizzWrite == true end, function(v) sw().blizzWrite = v and true or false end)
     s.row("Balken", UI.Choice(f, bars, function() return P.bar end, function(v) P.bar = v end, function() s.refresh() end))
     f.swing.status = LO.Status(s, layout)
     LO.Rows(s, f, layout, "swing", f.swing)
+    s.note("Beschriftung und Zeit gibt es zweimal: Sie erscheinen nur, wenn sie hier und in der Karte „Schrift“ an sind.")
     s.note("Vorgabe aus: dann ändert sie nur der Edit Mode. Eingeschaltet schreibt BoroUI die Werte in Blizzards aktives "
         .. "Layout, Blizzard wendet es selbst an. Nur außerhalb des Kampfes, nicht bei offenem Edit Mode, ohne Rückgängig. "
         .. "/boro swinglayout zeigt, was BoroUI liest.")
-    local own
-    own = s.action("Eigenes Layout anlegen", 220,
-        "Nur wenn eine Vorlage von Blizzard aktiv ist: kopiert sie als Konto-Layout „BoroUI“ und wählt es aus",
-        function()
-            local ok, why = layout().CreateOwn()
-            local p = ns.Debug.Print
-            if ok then p(L("Layout „%s“ angelegt."):format(why))
-            elseif why == "own" then p("Das aktive Layout ist schon ein eigenes.")
-            elseif why == "full" then p("Blizzard erlaubt keine weiteren Konto-Layouts. Lösche eines im Edit Mode.")
-            elseif why == "name" or why == "none" then p("Das ging nicht. Lege das Layout im Edit Mode an.")
-            else p(layout().ReasonText(why)) end
-            s.refresh()
-        end)
-    function own:Refresh() self:SetAlpha(layout().Locked() == "preset" and 1 or 0.45) end
-    s.watch(own)
-    f.swing.own = own
+    f.swing.own = LO.OwnButton(s, layout)
 end
 
 function P.Build()

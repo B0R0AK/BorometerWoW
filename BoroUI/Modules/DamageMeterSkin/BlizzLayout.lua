@@ -4,14 +4,15 @@ local _, ns = ...
 -- through Core/EditLayout.lua.
 
 -- Per setting: key, enum name, fallback value, page area, label; sliders with min, max, step;
--- choices in Blizzard's order.
+-- choices in Blizzard's order; own = our label.
+-- Blizzard's "Transparency" is an opacity: 100 % is solid.
 local SETTINGS = {
     { key = "width", enum = "FrameWidth", id = 3, area = "window", kind = "slider", global = "FRAME_WIDTH",
         de = "Breite", min = 200, max = 600, step = 1, conv = "diff", unit = "px" },
     { key = "height", enum = "FrameHeight", id = 4, area = "window", kind = "slider", global = "FRAME_HEIGHT",
         de = "Höhe", min = 120, max = 400, step = 1, conv = "diff", unit = "px" },
     { key = "transparency", enum = "Transparency", id = 6, area = "window", kind = "slider", global = "TRANSPARENCY",
-        de = "Transparenz", min = 50, max = 100, step = 1, conv = "scale", unit = "pct" },
+        de = "Transparenz", own = "Deckkraft", min = 50, max = 100, step = 1, conv = "scale", unit = "pct" },
     { key = "background", enum = "BackgroundTransparency", id = 12, area = "window", kind = "slider",
         global = "BACKGROUND", de = "Hintergrund", min = 0, max = 100, step = 1, conv = "scale", unit = "pct" },
     { key = "style", enum = "Style", id = 1, area = "window", kind = "choice", global = "STYLE", de = "Stil",
@@ -42,5 +43,9 @@ ns.MeterLayout = ns.EditLayout.New({
     settingEnum = "EditModeDamageMeterSetting",
     prefix = "HUD_EDIT_MODE_SETTING_DAMAGE_METER_",
     settings = SETTINGS, presetRaw = PRESET_RAW, title = "Meter-Layout",
+    reasons = {
+        off = "Gesperrt. Im Edit Mode ändern oder darüber das Ändern einschalten.",
+        preset = "Vorlage von Blizzard, nicht änderbar. Lege darunter ein eigenes Layout an.",
+    },
     writeOn = function() return ns.Config:Get("meter").blizzWrite end,
 })

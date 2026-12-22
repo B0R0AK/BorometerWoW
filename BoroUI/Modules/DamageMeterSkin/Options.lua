@@ -9,7 +9,8 @@ local DMS = ns.DamageMeterSkin
 
 -- Without Details its chip is greyed and the area says the addon is not loaded.
 Options.AREAS = { { "general", "Allgemein" }, { "rows", "Zeilen" }, { "head", "Kopf" }, { "window", "Fenster" },
-    { "breakdown", "Aufschlüsselung" }, { "link", "Mehrere Fenster" }, { "details", "Details" } }
+    { "breakdown", "Aufschlüsselung" }, { "link", "Mehrere Fenster" }, { "details", "Details" },
+    { "blizzard", "Blizzards Layout" } }
 Options.area = "general"
 local page
 
@@ -58,26 +59,6 @@ end
 -- Area "Zeilen".
 local function buildRows(s, f, onChange)
     local UI = ns.UI
-    s.bare()
-    s.action("Vorlage „Streifen“ anwenden", 240, "Runde Symbole, Name und Zahl über einem schmalen Balken, das Fenster ohne Karte",
-        function()
-            DMS.RowDesigner.Preset("strip")
-            Options:Refresh()
-        end)
-    s.action("Vorlage „Schmal“ anwenden", 240,
-        "Kein Kopfblock, gedämpfte Balken mit Farbkante, goldene Zahlen, durchsichtig; ersetzt Zeilen, Kopf und Fenster",
-        function()
-            DMS.RowDesigner.Preset("lean")
-            Options:Refresh()
-        end)
-    -- Details look as a template on click.
-    s.action("Vorlage „Details“ anwenden", 240,
-        "Wie BoroUIs Vorgabe für Details: ohne Symbole, flache Balken, durchsichtig, Kopf und Schriften wie in Details; ersetzt Zeilen, Kopf und Fenster",
-        function()
-            DMS.RowDesigner.Preset("details")
-            Options:Refresh()
-        end)
-
     s.section("Balken", "Farbe, Füllung und Form der Balken")
     s.row("Farbe", UI.Choice(f, { { "class", "Klasse" }, { "amber", "Akzent" }, { "series", "Reihenfarben" } },
         getter("colorMode"), setter("colorMode"), onChange))
@@ -98,15 +79,16 @@ local function buildRows(s, f, onChange)
         getter("laneColor"), setter("laneColor"), onChange))
     s.sub("Farbkante")
     s.check("Farbkante links zeigen", getter("edge"), setter("edge"), onChange)
+    s.needs(getter("edge"))
     s.row("Breite", UI.Stepper(f, getter("edgeWidth"), setter("edgeWidth"), 1, 8, 1, px, onChange))
 
     s.section("Symbole und eigene Zeile")
-    s.row("Symbole", UI.Choice(f, { { "frame", "Mit Rahmen" }, { "round", "Rund" }, { "plain", "Ohne Rahmen" },
+    s.row("Symbole", UI.Choice(f, { { "frame", "Mit Rand" }, { "round", "Rund" }, { "plain", "Ohne Rand" },
         { "hide", "Aus" } }, getter("iconStyle"), setter("iconStyle"), onChange))
     s.row("Eigene Zeile", UI.Choice(f, { { "off", "Aus" }, { "edge", "Goldkante" }, { "wash", "Schimmer" },
         { "both", "Beides" } }, getter("self"), setter("self"), onChange))
     s.check("Zeile unter der Maus aufhellen", getter("hover"), setter("hover"), onChange)
-    s.check("Platz vor dem Namen zeigen (1., 2., 3.)", getter("rank"), setter("rank"), onChange)
+    s.check("Rang vor dem Namen zeigen (1., 2., 3.)", getter("rank"), setter("rank"), onChange)
 
     -- Fonts and outlines of names and numbers.
     s.section("Namen und Zahlen", "Schrift, Größe und Farbe; Schrift und Kontur je Text auch im Zeilen-Designer")
@@ -193,7 +175,7 @@ local function build()
             { "editmode", "Edit Mode öffnen", "Blizzards eigene Einstellungen des Meters in Blizzards Fenster ändern",
                 function() Head.CloseSettings() end, macro = _G.SLASH_EDITMODE1 or "/editmode" },
             ns.BlizzardPage.MoveTile("Fenster verschieben", "Das Meter mit BoroUIs Rahmen an seinen Platz ziehen",
-                "Holder_meter", "meter", "Geht nur, wenn BoroUI das Damage Meter platziert (Seite „Verschieben“)"),
+                "Holder_meter", "meter", "Geht nur mit „BoroUI platziert das Meter (riskant)“ (Bereich „Fenster“)"),
         }
     end
     local areas = details and { { "details", "Details" } } or Options.AREAS
@@ -220,25 +202,27 @@ local function build()
     -- Area "Allgemein".
     s.area("general", "Allgemein")
     -- The whole look in one click, at the top where it is found.
-    s.section("Design", "Ein fertiges Aussehen für Zeilen, Kopf und Fenster; danach lässt sich alles einzeln ändern")
-    s.action("Design „Details“ anwenden", 240,
-        "Wie BoroUIs Details-Profil: Zeilen ohne Symbole, flache Balken in Klassenfarbe, durchsichtiger Grund, Zahlen in Anton",
-        function()
-            DMS.RowDesigner.Preset("details")
+    s.section("Vorlage", "Ein Klick setzt Zeilen, Kopf und Fenster zusammen; danach lässt sich alles einzeln ändern")
+    for _, t in ipairs({
+        { "strip", "Vorlage „Streifen“ anwenden",
+            "Runde Symbole, Name und Zahl über einem schmalen Balken, das Fenster ohne Karte; der Kopf behält seine Einstellungen" },
+        { "lean", "Vorlage „Schmal“ anwenden",
+            "Kein Kopfblock, gedämpfte Balken mit Farbkante, goldene Zahlen, durchsichtig" },
+        { "details", "Vorlage „Details“ anwenden",
+            "Wie BoroUIs Vorgabe für Details: ohne Symbole, flache Balken, durchsichtig, Kopf und Schriften wie in Details" },
+    }) do
+        s.action(t[2], 240, t[3], function()
+            DMS.RowDesigner.Preset(t[1])
             Options:Refresh()
         end)
-    s.action("Design „Streifen“ anwenden", 240, "Runde Symbole, Name und Zahl über einem schmalen Balken, das Fenster ohne Karte",
-        function()
-            DMS.RowDesigner.Preset("strip")
-            Options:Refresh()
-        end)
+    end
     s.section("Sichtbarkeit", "Wann das Meter zu sehen ist; mit der Maus darüber immer ganz")
     local function vis() if ns.MeterVisibility then ns.MeterVisibility:Apply() end Options:Refresh() end
     s.row("Zeigen", UI.Choice(f, { { "always", "Immer" }, { "combat", "Im Kampf" }, { "group", "In Gruppe" },
         { "fade", "Abdunkeln" } }, getter("visibility"), setter("visibility"), vis))
+    s.needs(function() return cfg().visibility == "fade" end)
     s.row("Abgedunkelt", UI.Stepper(f, getter("fadeAlpha"), setter("fadeAlpha"), 0.1, 0.9, 0.05, pct, vis))
     s.bare()
-    ns.MeterLayoutOptions.General(s, f)
     local reset
     reset = s.action("Alle Meter-Einstellungen zurücksetzen", 280, "Noch einmal klicken; Farben, Zeilen, Kopf und Fenster auf BoroUIs Vorgabe",
         function()
@@ -249,8 +233,6 @@ local function build()
 
     s.area("rows", "Zeilen")
     buildRows(s, f, onChange)
-
-    ns.MeterLayoutOptions.Card(s, f, "rows")
 
     -- "Only window 2/3" stores just what differs; the rest follows all windows.
     local WINDOWS = { { 1, "Alle Fenster" }, { 2, "Nur Fenster 2" }, { 3, "Nur Fenster 3" } }
@@ -266,10 +248,14 @@ local function build()
     s.needs(notBare)
     s.row("Hintergrund", UI.Choice(f, { { "theme", "Farbthema" }, { "dark", "Dunkel" }, { "clear", "Durchsichtig" } },
         winGet("header"), winSet("header"), onChange))
+    -- A clear head has no fill and no line.
+    local function filled() return winGet("header")() ~= "clear" end
+    s.needs(function() return notBare() and filled() end)
     s.row("Deckkraft", UI.Stepper(f, winGet("headerAlpha"), winSet("headerAlpha"), 0, 1, 0.05, pct, onChange))
-    s.needs(nil)
+    s.needs(filled)
     s.row("Linie darunter", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" }, { "none", "Ohne" } },
         winGet("headLine"), winSet("headLine"), onChange))
+    s.needs(nil)
     s.check("Feld um die Sitzung (Aktuell, Gesamt)", winGet("sessionPill"), winSet("sessionPill"), onChange)
     s.row("Knöpfe: Deckkraft", UI.Stepper(f, winGet("headButtons"), winSet("headButtons"), 0.2, 1, 0.05, pct, onChange))
     s.row("Knöpfe: Zeichen", UI.Choice(f, { { "blizzard", "Blizzard" }, { "own", "Schlicht" } },
@@ -286,7 +272,7 @@ local function build()
     s.row("Größe", UI.Stepper(f, winGet("titleSize"), winSet("titleSize"), 11, 21, 0.5, pt, onChange))
 
     s.area("window", "Fenster")
-    s.section("Fenster", "Fläche und Rahmen um die Zeilen")
+    s.section("Fenster", "Fläche und Rand um die Zeilen")
     s.row("Gilt für", UI.Choice(f, WINDOWS, function() return target end, function(v) target = v end,
         function() Options:Refresh() end))
     s.row("Stil", UI.Choice(f, { { "card", "BoroUI-Karte" }, { "bare", "Nur Kopf" }, { "flat", "Flach" } },
@@ -296,9 +282,9 @@ local function build()
         function(v) return v <= 0 and L("Durchsichtig") or pct(v) end, onChange))
     s.row("Hintergrund", UI.Choice(f, { { "comb", "Warm" }, { "pitch", "Schwarz" } },
         winGet("windowBg"), winSet("windowBg"), onChange))
-    s.sub("Rahmen")
-    s.needs(notBare)  -- a sub-head ends the dependency: set again
-    s.check("Rahmenlinie ums Fenster", winGet("border"), winSet("border"), onChange)
+    s.sub("Rand")
+    s.check("Rand ums Fenster zeigen", winGet("border"), winSet("border"), onChange)
+    s.needs(function() return notBare() and winGet("border")() end)
     s.row("Farbe", UI.Choice(f, { { "hair", "Fein" }, { "accent", "Akzent" } },
         winGet("borderColor"), winSet("borderColor"), onChange))
     s.needs(nil)
@@ -310,7 +296,6 @@ local function build()
             onChange()
         end)
 
-    ns.MeterLayoutOptions.Card(s, f, "window")
     ns.BlizzardPage.Meter(s, f)
 
     -- Breakdown: own card and rows; nil follows the meter.
@@ -339,12 +324,12 @@ local function build()
     g, st = opt("bdBarTexture")
     s.row("Textur", UI.Dropdown(f, 220, bdBars, g, st, onChange))
     g, st = opt("bdIconStyle")
-    s.row("Symbole", UI.Choice(f, { { "meter", "Wie Meter" }, { "frame", "Mit Rahmen" }, { "plain", "Ohne Rahmen" },
+    s.row("Symbole", UI.Choice(f, { { "meter", "Wie Meter" }, { "frame", "Mit Rand" }, { "plain", "Ohne Rand" },
         { "hide", "Aus" } }, g, st, onChange))
     g, st = opt("bdNameSize", "nameSize")
-    s.row("Namen", UI.Stepper(f, g, st, 9, 20, 0.5, pt, onChange))
+    s.row("Namen: Größe", UI.Stepper(f, g, st, 9, 20, 0.5, pt, onChange))
     g, st = opt("bdValueSize", "valueSize")
-    s.row("Zahlen", UI.Stepper(f, g, st, 9, 24, 1, pt, onChange))
+    s.row("Zahlen: Größe", UI.Stepper(f, g, st, 9, 24, 1, pt, onChange))
     s.action("Zeilen wie das Meter", 200, "Farbe, Textur, Symbole und Schriftgrößen wieder vom Meter", function()
         local o = cfg()
         o.bdColorMode, o.bdBarTexture, o.bdIconStyle, o.bdNameSize, o.bdValueSize = nil, nil, nil, nil, nil
@@ -356,7 +341,7 @@ local function build()
     s.section("Fenster koppeln", "Fenster 2 und 3 hängen an ihrem Vorgänger und ziehen mit")
     local function link() if ns.MeterLink then ns.MeterLink:Apply() end end
     -- Works only while BoroUI places the meter: dimmed otherwise.
-    s.enable(s.check("Fenster 1 unten rechts über dem Mikromenü (nur mit „Damage Meter von BoroUI platzieren“)",
+    s.enable(s.check("Fenster 1 unten rechts über dem Mikromenü (nur mit „BoroUI platziert das Meter (riskant)“)",
         getter("corner"), setter("corner"), onChange), function() return ns.BlizzardPage.HolderOn("meter") end)
     local SIDE = { { "free", "Frei" }, { "below", "Darunter" }, { "above", "Darüber" }, { "right", "Rechts" },
         { "left", "Links" } }
@@ -384,6 +369,9 @@ local function build()
             f.detailsChip = c  -- tests
         end
     end
+
+    s.area("blizzard", "Blizzards Layout")
+    ns.MeterLayoutOptions.Card(s, f)
 
     return Head.Finish(s, f, Options.area)
 end

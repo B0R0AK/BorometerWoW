@@ -26,7 +26,6 @@ end
 
 -- Status line: which layout, why locked.
 local function status(s, bl)
-    bl = bl or meter
     local fs = s.note(" ")  -- the text is set by Refresh (already translated)
     s.skip(14)  -- room for a second line
     function fs:Refresh() self:SetText(bl().StatusText()) end
@@ -41,73 +40,73 @@ function LO.Rows(s, f, bl, area, into)
     for _, d in ipairs(bl().SETTINGS) do
         if d.area == area then
             local key = d.key
+            -- d.own: our word where Blizzard's misleads; its name follows as a note.
+            local name = d.own and L(d.own) or bl().Label(d)
             local function set(v) bl().Set(key, v) end
             local control
             if d.kind == "slider" then
                 -- `off` keeps the stepper on Blizzard's grid, which counts from its minimum.
                 local off = d.min % d.step
                 local fmt = d.unit == "pct" and pct or px
-                control = s.row(bl().Label(d), dim(UI.Stepper(f, function() return (bl().Value(key) or d.min) - off end,
+                control = s.row(name, dim(UI.Stepper(f, function() return (bl().Value(key) or d.min) - off end,
                     function(v) set(v + off) end, d.min - off, d.max - off, d.step, function(v) return fmt(v + off) end, nil,
                     { edit = true, toShown = function(v) return v + off end, fromShown = function(v) return v - off end }), bl))
             elseif d.kind == "choice" then
                 local choices = bl().Choices(d)
-                control = s.row(bl().Label(d), dim(UI.Choice(f, choices, function()
+                control = s.row(name, dim(UI.Choice(f, choices, function()
                     local v = bl().Value(key)
                     if v == nil then return choices[1][1] end
                     return v
                 end, set), bl))
             else
-                control = dim(s.check(bl().Label(d), function() return bl().Value(key) == true end, set), bl)
+                control = dim(s.check(name, function() return bl().Value(key) == true end, set), bl)
             end
             into[key] = control
+            if d.own then
+                s.search(bl().Label(d), control)
+                s.note(L("Im Edit Mode heißt dieser Wert „%s“."):format(bl().Label(d)))
+            end
         end
     end
 end
 
--- Card of one area ("window" or "rows").
-function LO.Card(s, f, area)
-    if area == "window" then
-        s.section("Blizzards Fenster-Einstellungen", "Aus Blizzards Edit-Mode-Layout: Größe, Transparenz, Stil, Sichtbarkeit")
-    else
-        s.section("Blizzards Zeilen-Einstellungen", "Aus Blizzards Edit-Mode-Layout: Balkenhöhe, Abstand, Text, Zahlen")
-    end
-    f.blizz = f.blizz or {}
-    f.blizz[area .. "Status"] = status(s)
-    LO.Rows(s, f, meter, area, f.blizz)
-end
-
--- "Allgemein": switch, active layout, own layout.
-function LO.General(s, f)
-    s.note("Blizzards eigene Einstellungen des Meters (Größe, Balkenhöhe, Abstand, Zahlen, Transparenz, Textgröße, "
-        .. "Sichtbarkeit, Spec-Symbol, Klassenfarbe) stehen unter „Fenster“ und „Zeilen“. BoroUI zeigt dort immer, was "
-        .. "Blizzards aktives Edit-Mode-Layout enthält.")
-    f.blizz = f.blizz or {}
-    s.sub("Zum Ausprobieren (beide aus ist die Vorgabe)")
-    f.blizz.place = ns.BlizzardPage.MeterSwitch(s)
-    f.blizz.write = s.check("Werte: BoroUI schreibt in Blizzards Layout",
-        function() return BL.WriteOn() end,
-        function(v) ns.Config:Get("meter").blizzWrite = v and true or false end)
-    s.note("Wofür: Balkenhöhe, Abstand und Zahlen hier statt im Edit Mode ändern. Nur außerhalb des Kampfes, ohne Rückgängig.")
-    s.note("Beides greift in Blizzards eigenen Code ein. Meldet das Meter im Kampf einen Fehler: /reload und den "
-        .. "Schalter wieder ausschalten. /boro meterlayout zeigt, was BoroUI liest.")
-    f.blizz.generalStatus = status(s)
+-- Button that copies Blizzard's preset into a layout of the player's own.
+function LO.OwnButton(s, bl)
     local own
     own = s.action("Eigenes Layout anlegen", 220,
         "Nur wenn eine Vorlage von Blizzard aktiv ist: kopiert sie als Konto-Layout „BoroUI“ und wählt es aus",
         function()
-            local ok, why = BL.CreateOwn()
+            local ok, why = bl().CreateOwn()
             local p = ns.Debug.Print
             if ok then p(L("Layout „%s“ angelegt."):format(why))
             elseif why == "own" then p("Das aktive Layout ist schon ein eigenes.")
             elseif why == "full" then p("Blizzard erlaubt keine weiteren Konto-Layouts. Lösche eines im Edit Mode.")
             elseif why == "name" or why == "none" then p("Das ging nicht. Lege das Layout im Edit Mode an.")
-            else p(BL.ReasonText(why)) end
+            else p(bl().ReasonText(why)) end
             s.refresh()
         end)
-    function own:Refresh() self:SetAlpha(BL.Locked() == "preset" and 1 or LOCKED_ALPHA) end
+    function own:Refresh() self:SetAlpha(bl().Locked() == "preset" and 1 or LOCKED_ALPHA) end
     s.watch(own)
-    f.blizz.own = own
+    return own
+end
+
+-- The meter page's area "Blizzards Layout": switch, state, own layout, then all values.
+function LO.Card(s, f)
+    f.blizz = {}
+    s.section("Blizzards Layout", "Was Blizzards Edit Mode für das Meter speichert")
+    f.blizz.write = s.check("BoroUI schreibt in Blizzards Layout",
+        function() return BL.WriteOn() end,
+        function(v) ns.Config:Get("meter").blizzWrite = v and true or false end)
+    s.note("Aus (Vorgabe): die Werte stehen hier nur zum Lesen, ändern geht im Edit Mode (Kachel oben). An: ändern geht "
+        .. "auch hier, nur außerhalb des Kampfes und ohne Rückgängig.")
+    s.note("Der Schalter greift in Blizzards eigenen Code ein. Meldet das Meter im Kampf einen Fehler: ausschalten und "
+        .. "/reload. /boro meterlayout zeigt, was BoroUI liest.")
+    f.blizz.status = status(s, meter)
+    f.blizz.own = LO.OwnButton(s, meter)
+    s.sub("Zeilen")
+    LO.Rows(s, f, meter, "rows", f.blizz)
+    s.sub("Fenster")
+    LO.Rows(s, f, meter, "window", f.blizz)
 end
 
 BL.Changed = function() if ns.MeterOptions then ns.MeterOptions:Refresh() end end
