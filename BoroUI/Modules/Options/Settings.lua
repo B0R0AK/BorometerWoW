@@ -139,6 +139,7 @@ local function sheet(width, opts)
     end
     function api.section(text, note)
         close()
+        needs = nil
         local headH = note and 46 or 30
         local card = ns.UI.SectionCard(f, headH)
         local h = ns.UI.FieldHead(card.inner, text, note)
@@ -146,7 +147,8 @@ local function sheet(width, opts)
         local first = not areaFirst[curArea or false]
         areaFirst[curArea or false] = true
         local sec = { card = card, head = h, y0 = cardTop, headH = headH, index = #sections + 1,
-            key = curArea and (curArea .. "/" .. text) or text, first = first, area = curArea, areaLabel = curAreaLabel }
+            key = curArea and (curArea .. "/" .. text) or text, first = first, area = curArea, areaLabel = curAreaLabel,
+            title = L(text) }
         cur = sec
         search(L(text), h, note and L(note))
         sections[#sections + 1] = sec
@@ -174,7 +176,7 @@ local function sheet(width, opts)
     -- A subhead inside a card.
     function api.sub(text)
         pending = nil
-        needs = nil
+        -- The dependency set by api.needs stays over a sub-head; only a new card ends it.
         if cur and y < cur.y0 - cur.headH - CARD_TOP then y = y - 6 end
         local fs = Theme:Text(f, nil, C.dim, "labelBold")
         fs:SetText(L(text))
@@ -767,7 +769,10 @@ local function buildIndex()
                 local seen, areaHit = {}, {}
                 for _, it in ipairs(list) do
                     local t = type(it.text) == "string" and it.text or nil
-                    local where = it.areaLabel and (L(p[2]) .. " · " .. it.areaLabel) or L(p[2])
+                    -- The full path: page › area › card, so labels of the same name can be told apart.
+                    local where = it.areaLabel and (L(p[2]) .. " › " .. it.areaLabel) or L(p[2])
+                    local card = it.sec and it.sec.title
+                    if card and card ~= t and card ~= it.areaLabel then where = where .. " › " .. card end
                     local id = t and (t .. "\0" .. where .. "\0" .. (it.sec and it.sec.key or ""))
                     local same = t and areaHit[t .. "\0" .. where]
                     if same and not same.obj then
