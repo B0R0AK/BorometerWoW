@@ -694,6 +694,25 @@ C_EncounterTimeline = {
 -- simulated in the dedicated tests.
 function UnitExists(unit) return unit == "player" or S.unitExists and S.unitExists[unit] or false end
 function AbbreviateLargeNumbers(n) return tostring(n) end
+-- Blizzard's check of an aura filter string, as read in Blizzard_FrameXMLUtil/AuraUtil.lua (Forever):
+-- words split on "|" and spaces, a leading "!" negates a word, a bare "!" and unknown words are invalid.
+-- Not a global by default (older tests run without it); a test installs S.AuraUtil() as AuraUtil.
+function S.AuraUtil()
+    local U = { AuraFilterNegationPrefix = "!", AuraFilters = {} }
+    for _, w in ipairs({ "HELPFUL", "HARMFUL", "PLAYER", "RAID", "CANCELABLE", "INCLUDE_NAME_PLATE_ONLY", "MAW",
+        "EXTERNAL_DEFENSIVE", "CROWD_CONTROL", "RAID_IN_COMBAT", "RAID_PLAYER_DISPELLABLE", "BIG_DEFENSIVE",
+        "IMPORTANT", "DISPELLABLE" }) do U.AuraFilters[w] = w end
+    function U.IsValidFilterString(filterString)
+        for component in (filterString .. "|"):gmatch("([^| ]*)[| ]") do
+            local negated = component:sub(1, 1) == U.AuraFilterNegationPrefix
+            if negated then component = component:sub(2) end
+            if negated and component == "" then return false end
+            if component ~= "" and not U.AuraFilters[component] then return false end
+        end
+        return true
+    end
+    return U
+end
 S.clock = S.clock or 1000
 function GetTime() return S.clock end
 GameTooltip = GameTooltip or S.newWidget()

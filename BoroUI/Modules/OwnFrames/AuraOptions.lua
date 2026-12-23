@@ -21,15 +21,38 @@ end
 
 -- The filters of one aura kind as a list: a switch and a plain sentence per filter, suggestions
 -- on top, and a line that says what shows now. entry(make): the aura entry; presets: false = none.
-local ROW_H = 40
+-- Beside each filter a second switch "Ausblenden": its auras stay out of the whole block.
+local ROW_H, HIDE_W = 40, 120
+OF.AURA_HIDE_HELP = "„Ausblenden“ nimmt die Auren eines Filters aus dem ganzen Block, egal was sonst gezeigt wird."
+local NO_HIDE = "Blizzard kann diesen Filter nicht umkehren, deshalb lässt er sich nicht ausblenden."
+
+-- Stores one filter as hidden or not; a hidden filter is not shown as well.
+function OF.SetAuraHidden(kind, e, name, on)
+    local set, hide = OF.AuraFilterSet(kind, e), OF.AuraHiddenSet(e)
+    set[name], hide[name] = nil, on or nil
+    if not next(set) then set = { all = true } end
+    OF.SetAuraFilters(kind, e, set, hide)
+end
+-- "A + B without C": what an entry shows, in the words of the list.
+function OF.AuraShownText(kind, e)
+    local labelOf, names, out = {}, {}, {}
+    for _, choice in ipairs(OF.AURA_FILTERS[kind]) do labelOf[choice[1]] = L(choice[2]) end
+    for _, name in ipairs(OF.AuraFilterList(kind, e)) do names[#names + 1] = labelOf[name] end
+    for _, name in ipairs(OF.AuraHiddenList(kind, e)) do
+        if OF.AuraCanHide(kind, name) then out[#out + 1] = labelOf[name] end
+    end
+    local text = table.concat(names, " + ")
+    if #out > 0 then text = L("%s ohne %s"):format(text, table.concat(out, ", ")) end
+    return text
+end
 function OF.AuraFilterPicker(parent, width, kind, entry, apply, presets)
     local UI, Theme, C = ns.UI, ns.Theme, ns.Theme.color
     local filters, help = OF.AURA_FILTERS[kind], OF.AURA_FILTER_HELP[kind]
     local labelOf = {}
     for _, choice in ipairs(filters) do labelOf[choice[1]] = L(choice[2]) end
     local box = CreateFrame("Frame", nil, parent)
-    local function store(set)
-        OF.SetAuraFilters(kind, entry(true), set)
+    local function store(set, hide)
+        OF.SetAuraFilters(kind, entry(true), set, hide)
         apply()
     end
     local y = 0
@@ -43,7 +66,8 @@ function OF.AuraFilterPicker(parent, width, kind, entry, apply, presets)
             local b = UI.Button(box, p[1], 124, function()
                 local set = {}
                 for _, name in ipairs(p[2]) do set[name] = true end
-                store(set)
+                -- A suggestion is a whole choice: nothing stays hidden.
+                store(set, {})
             end)
             b:SetPoint("TOPLEFT", x, 0)
             box.presets[#box.presets + 1] = b
@@ -62,7 +86,7 @@ function OF.AuraFilterPicker(parent, width, kind, entry, apply, presets)
     box.rows = {}
     for _, choice in ipairs(filters) do
         local name = choice[1]
-        local row = UI.Check(box, width, choice[2], function() return OF.AuraFilterSet(kind, entry())[name] == true end,
+        local row = UI.Check(box, name == "all" and width or width - HIDE_W - 8, choice[2], function() return OF.AuraFilterSet(kind, entry())[name] == true end,
             function(on)
                 -- "Alle" stands alone; the last filter switched off leaves "Alle".
                 local set = name == "all" and {} or OF.AuraFilterSet(kind, entry())
@@ -80,12 +104,50 @@ function OF.AuraFilterPicker(parent, width, kind, entry, apply, presets)
         hint:SetText(L(help[name]))
         row.hint, row.key, row.german = hint, name, choice[2]
         box.rows[#box.rows + 1] = row
+        if name ~= "all" then
+            local hide = UI.Check(box, HIDE_W, "Ausblenden", function() return OF.AuraHiddenSet(entry())[name] == true end,
+                function(on)
+                    if OF.AuraCanHide(kind, name) then OF.SetAuraHidden(kind, entry(true), name, on) end
+                end, apply)
+            hide:SetPoint("TOPLEFT", width - HIDE_W, y)
+            hide.undoLabel = function() return L(choice[2]) .. ": " .. L("Ausblenden") end
+            -- A filter the game cannot turn around: dimmed, the reason on hover.
+            hide:HookScript("OnEnter", function(self)
+                if OF.AuraCanHide(kind, name) then return end
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetText(L("Ausblenden"))
+                Theme:TipLine(GameTooltip, L(NO_HIDE), true)
+                GameTooltip:Show()
+            end)
+            hide:HookScript("OnLeave", function() GameTooltip:Hide() end)
+            row.hide = hide
+            hint:SetWidth(width - 34 - HIDE_W - 8)
+        end
         y = y - ROW_H
     end
+    local hideHelp = Theme:Text(box, nil, C.dimmer, "hint")
+    hideHelp:SetPoint("TOPLEFT", 0, y - 2)
+    hideHelp:SetWidth(width)
+    hideHelp:SetJustifyH("LEFT")
+    hideHelp:SetWordWrap(false)
+    hideHelp:SetText(L(OF.AURA_HIDE_HELP))
+    y = y - 22
     box:SetSize(width, -y)
+    -- The mouse stays on a dimmed "Ausblenden": its tooltip says why.
+    local function paintHide(row, on)
+        if not row.hide then return end
+        local can = OF.AuraCanHide(kind, row.key)
+        row.hide:SetEnabled(on and can)
+        if on and not can then row.hide:EnableMouse(true) end
+    end
+    local enabled = true
     function box:SetEnabled(on)
+        enabled = on ~= false
         for _, b in ipairs(self.presets) do b:SetEnabled(on) end
-        for _, row in ipairs(self.rows) do row:SetEnabled(on) end
+        for _, row in ipairs(self.rows) do
+            row:SetEnabled(on)
+            paintHide(row, enabled)
+        end
     end
     function box:Refresh()
         local set = OF.AuraFilterSet(kind, entry())
@@ -96,10 +158,12 @@ function OF.AuraFilterPicker(parent, width, kind, entry, apply, presets)
                 if set[big] and set[row.key] and small[row.key] then inside = labelOf[big] end
             end
             row:Refresh(inside and L("steckt schon in „%s“"):format(inside) or nil)
+            if row.hide then
+                row.hide:Refresh()
+                paintHide(row, enabled)
+            end
         end
-        local names = {}
-        for _, name in ipairs(OF.AuraFilterList(kind, entry())) do names[#names + 1] = labelOf[name] end
-        now:SetText(L("Gezeigt wird: %s"):format(table.concat(names, " + ")))
+        now:SetText(L("Gezeigt wird: %s"):format(OF.AuraShownText(kind, entry())))
     end
     return box
 end
@@ -252,7 +316,7 @@ function OF.BuildGroupAuraOptions(s, f)
     OF.BuildAuraRows(s, f, "party", "debuffs", { check = "Debuffs an der Gruppe zeigen" })
     s.sub("Buffs")
     OF.BuildAuraRows(s, f, "party", "buffs", { check = "Buffs an der Gruppe zeigen" })
-    s.note("Mehrere Filter zugleich stehen im selben Block hintereinander. Die Zahl der Symbole gilt dann je Filter; überschneiden sich zwei Filter, kann ein Symbol doppelt stehen. Mit mehreren Filtern gibt es keine größeren eigenen Debuffs.")
+    s.note("Mehrere Filter zugleich stehen im selben Block hintereinander. Die Zahl der Symbole gilt dann je Filter; ein Symbol steht nur beim ersten Filter, der es zeigt. „Ausblenden“ nimmt die Auren eines Filters ganz aus dem Block. Mit mehreren Filtern gibt es keine größeren eigenen Debuffs.")
     s.note("„Buffs bis“ blendet längere Buffs aus, z. B. 60 s: HoTs und Schaden-Cooldowns bleiben, Mal der Wildnis oder Seelenstärke verschwinden. Aus = keine Grenze.")
     s.note("„Oben“ setzt den Block über das Gruppenfenster oder die Kachel; die Gruppe rückt dafür auseinander. „Innen“ füllt aus der Ecke, die „Wachsen nach“ vorgibt. Im Designer (Fenster „Gruppe“) lässt sich jeder Block frei ziehen und nach Zaubern filtern; „Seite“ setzt ihn wieder ans Fenster.")
     sharedCard(s, f)
@@ -267,7 +331,7 @@ function OF.BuildRaidAuraOptions(s, f, tier, pick)
     OF.BuildAuraRows(s, f, tier, "debuffs", { check = "Debuffs an den Raidkacheln zeigen" })
     s.sub("Buffs")
     OF.BuildAuraRows(s, f, tier, "buffs", { check = "Buffs an den Raidkacheln zeigen" })
-    s.note("Mehrere Filter zugleich stehen im selben Block hintereinander. Die Zahl der Symbole gilt dann je Filter; überschneiden sich zwei Filter, kann ein Symbol doppelt stehen.")
+    s.note("Mehrere Filter zugleich stehen im selben Block hintereinander. Die Zahl der Symbole gilt dann je Filter; ein Symbol steht nur beim ersten Filter, der es zeigt. „Ausblenden“ nimmt die Auren eines Filters ganz aus dem Block.")
     sharedLink(s)
     s.note("Jede Stufe hat ihre eigenen Auren. Ausgeschaltete Auren kosten nichts: BoroUI baut ihre Anzeige erst, wenn sie an sind und die Kachel einen Spieler zeigt.")
 end

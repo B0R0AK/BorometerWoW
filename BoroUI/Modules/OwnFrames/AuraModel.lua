@@ -3,7 +3,7 @@ local _, ns = ...
 -- Model of the aura entries (ownframes.frames[<setting>].elements.debuffs / .buffs).
 -- Pure functions on plain settings: no frames, no aura data.
 --   show, size, spacing, perRow, max, filter, maxDur, grow, growY, side, align, x, y, time,
---   more (further filters shown as well, { name = true }), only, without, sort, reverse, ownSize, count, swipe, tipCombat, cancel, mouse
+--   more (further filters shown as well, { name = true }), hide (filters taken out of the block, { name = true }), only, without, sort, reverse, ownSize, count, swipe, tipCombat, cancel, mouse
 local OF = ns.OwnFramesModule
 
 OF.AURA_ELEMENTS = {
@@ -91,19 +91,58 @@ local HOLDS = {
     buffs = { timed = { own = true, hots = true }, own = { hots = true } },
 }
 OF.AURA_HOLDS = HOLDS
+-- Filters the entry takes out of its block (e.hide) as a set.
+local function hiddenSet(e)
+    local out = {}
+    local hide = type(e) == "table" and type(e.hide) == "table" and e.hide or nil
+    for name, yes in pairs(hide or {}) do if yes and name ~= "all" then out[name] = true end end
+    return out
+end
+OF.AuraHiddenSet = hiddenSet
+-- The same in the order of the list.
+function OF.AuraHiddenList(key, e)
+    local set, list = hiddenSet(e), {}
+    for _, choice in ipairs(OF.AURA_FILTERS[key]) do
+        if set[choice[1]] then list[#list + 1] = choice[1] end
+    end
+    return list
+end
+-- Main filter and further filters of an entry; a hidden filter does not show.
+local function shown(key, e)
+    local main, hide = value(e, key, "filter"), hiddenSet(e)
+    local more = type(e) == "table" and type(e.more) == "table" and e.more or nil
+    if not next(hide) then return main, more end
+    local rest
+    for name, yes in pairs(more or {}) do
+        if yes and not hide[name] then
+            rest = rest or {}
+            rest[name] = true
+        end
+    end
+    -- A hidden main filter hands over to the next shown one, else to "all".
+    if hide[main] then
+        main = "all"
+        for _, choice in ipairs(OF.AURA_FILTERS[key]) do
+            if rest and rest[choice[1]] and main == "all" then main = choice[1] end
+        end
+    end
+    return main, rest
+end
 -- Every ticked filter of an entry as a set, also the ones another filter holds.
 function OF.AuraFilterSet(key, e)
-    local main = value(e, key, "filter")
-    local more = type(e) == "table" and type(e.more) == "table" and e.more or {}
+    local main, more = shown(key, e)
+    more = more or {}
     if main == "all" or more.all then return { all = true } end
     local set = { [main] = true }
     for name, yes in pairs(more) do if yes then set[name] = true end end
     return set
 end
 -- Stores a set of filters: the first of the list is the main filter, the others go to "more".
-function OF.SetAuraFilters(key, e, set)
+-- hide: the set of hidden filters; without it the stored one stays. A shown filter is never hidden.
+function OF.SetAuraFilters(key, e, set, hide)
     local main
-    e.more = nil
+    hide = hide or hiddenSet(e)
+    e.more, e.hide = nil, nil
     for _, choice in ipairs(OF.AURA_FILTERS[key]) do
         local name = choice[1]
         if set[name] and name ~= "all" and not set.all then
@@ -113,14 +152,16 @@ function OF.SetAuraFilters(key, e, set)
             else
                 main = name
             end
+        elseif hide[name] and name ~= "all" then
+            e.hide = e.hide or {}
+            e.hide[name] = true
         end
     end
     e.filter = main or "all"
 end
 -- Filters of an entry in the order of the list: its main filter and the ones in "more".
 function OF.AuraFilterList(key, e)
-    local main = value(e, key, "filter")
-    local more = type(e) == "table" and type(e.more) == "table" and e.more or nil
+    local main, more = shown(key, e)
     if main == "all" or not more or more.all then return { more and more.all and "all" or main } end
     local on = { [main] = true }
     for name, yes in pairs(more) do if yes then on[name] = true end end

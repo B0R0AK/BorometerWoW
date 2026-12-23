@@ -89,16 +89,47 @@ local function build()
     label("Maus", 340, -138)
     local mouse = UI.Dropdown(panel, 250, OF.AURA_MOUSE, function() return get("mouse")() or "full" end, set("mouse"), apply)
     mouse:SetPoint("TOPLEFT", 400, -138)
+    -- Filters taken out of the block: a click in the list hides one or brings it back.
+    label("Ausblenden", 0, -174)
+    local function hideChoices()
+        local k, list = kind(), {}
+        local set = OF.AuraHiddenSet(entry())
+        for _, c in ipairs(k and OF.AURA_FILTERS[k] or {}) do
+            if OF.AuraCanHide(k, c[1]) then
+                list[#list + 1] = { c[1], set[c[1]] and L("%s (ausgeblendet)"):format(L(c[2])) or c[2] }
+            end
+        end
+        return list
+    end
+    local hide = UI.Dropdown(panel, 250, hideChoices, function()
+        local k, names = kind(), {}
+        if not k then return "" end
+        local labelOf = {}
+        for _, c in ipairs(OF.AURA_FILTERS[k]) do labelOf[c[1]] = L(c[2]) end
+        for _, name in ipairs(OF.AuraHiddenList(k, entry())) do names[#names + 1] = labelOf[name] end
+        return #names > 0 and table.concat(names, ", ") or L("Nichts")
+    end, function(name)
+        local e = entry(true)
+        OF.SetAuraHidden(kind(), e, name, not OF.AuraHiddenSet(e)[name])
+    end, apply)
+    hide:SetPoint("TOPLEFT", 100, -174)
+    local hideHelp = Theme:Text(panel, nil, C.dimmer, "hint")
+    hideHelp:SetPoint("TOPLEFT", 360, -170)
+    hideHelp:SetWidth(inspector:GetWidth() - 360)
+    hideHelp:SetJustifyH("LEFT")
+    hideHelp:SetWordWrap(true)
+    hideHelp:SetText(L(OF.AURA_HIDE_HELP))
     local note = Theme:Text(panel, nil, C.dim, "label")
-    note:SetPoint("TOPLEFT", 0, -174)
+    note:SetPoint("TOPLEFT", 0, -210)
     note:SetWidth(inspector:GetWidth())
     note:SetJustifyH("LEFT")
     note:SetWordWrap(true)
     note:SetText(L("„Eigene größer“ zeigt deine Debuffs zuerst und in dieser Größe; greift erst über der normalen Größe und nicht beim Filter „Von mir“. Die Höchstzahl gilt dann für beide Teile einzeln. Maus: „Nur Tooltip“ lässt Klicks auf das Fenster darunter durch; „Keine Maus“ auch Mouseover-Makros."))
     parts = { head = head, debuffs = { ownLabel, own }, cancel = cancel,
-        all = { sort, reverse, max, own, count, swipe, tip, cancel, mouse } }
+        all = { sort, reverse, max, own, count, swipe, tip, cancel, mouse, hide } }
     A.more, A.panel, A.back, A.fields = more, panel, back, parts  -- tests
     A.sort, A.reverse, A.max, A.own, A.count, A.swipe, A.tip, A.cancel, A.mouse = sort, reverse, max, own, count, swipe, tip, cancel, mouse
+    A.hide = hide
 end
 
 -- The designer redraws: follow.

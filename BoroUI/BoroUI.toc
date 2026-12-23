@@ -208,6 +208,7 @@ Modules\OwnFrames\Bars.lua
 Modules\OwnFrames\AltPower.lua
 Modules\OwnFrames\ManaCost.lua
 Modules\OwnFrames\BuffTint.lua
+Modules\OwnFrames\AuraFilters.lua
 Modules\OwnFrames\AuraElements.lua
 Modules\OwnFrames\BossAuras.lua
 Modules\OwnFrames\PrivateAuras.lua

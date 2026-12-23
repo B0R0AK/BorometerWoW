@@ -30320,4 +30320,315 @@ test("cogwheel: apply to all and undo work on a row behind it", function()
 end)
 end
 
+-- Aura filters: no icon twice with word filters, and the third state "hide" (AuraFilters.lua).
+do
+local OF, St, U = ns.OwnFramesModule, ns.Settings, ns.MenuUndo
+-- Runs fn with Blizzard's filter check as the client has it (util = nil: the stub's copy of it).
+local function withUtil(util, fn)
+    local old = AuraUtil
+    AuraUtil = util or S.AuraUtil()
+    local ok, err = pcall(fn)
+    AuraUtil = old
+    if not ok then error(err, 0) end
+end
+local function flat(list)
+    local out = {}
+    for i, p in ipairs(list) do
+        local keys = {}
+        for k, v in pairs(p.cand or {}) do keys[#keys + 1] = k .. "=" .. (type(v) == "table" and "types" or tostring(v)) end
+        table.sort(keys)
+        out[i] = p.filter .. " {" .. table.concat(keys, ",") .. "}"
+    end
+    return table.concat(out, " ; ")
+end
+local plans = OF.AuraPlans
+
+test("aura filters: the stub checks filter strings like Blizzard's source", function()
+    local V = S.AuraUtil().IsValidFilterString
+    assert(V("HELPFUL|PLAYER") and V("HARMFUL|!CROWD_CONTROL") and V("HELPFUL | !RAID") and V("HELPFUL||RAID"), "words, negated words, spaces")
+    assert(not V("HELPFUL|!") and not V("HELPFUL|NOPE") and not V("HELPFUL|!NOPE") and not V("HELPFUL|!!RAID"), "bare prefix and unknown words")
+end)
+
+test("aura filters: a later word group leaves out what an earlier one shows", function()
+    withUtil(nil, function()
+        local pl = plans("debuffs", { filter = "mine", more = { cc = true } }, "party")
+        assert(flat(pl) == "HARMFUL|RAID {} ; HARMFUL|CROWD_CONTROL|!RAID {}", flat(pl))
+        pl = plans("buffs", { filter = "defensive", more = { external = true, important = true } }, "party")
+        assert(flat(pl) == "HELPFUL|BIG_DEFENSIVE {} ; HELPFUL|EXTERNAL_DEFENSIVE|!BIG_DEFENSIVE {} ; HELPFUL|IMPORTANT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE {}", flat(pl))
+        -- Marks first, then words; the word group still leaves the marked ones out.
+        pl = plans("debuffs", { filter = "cc", more = { boss = true, mine = true } }, "party")
+        assert(flat(pl) == "HARMFUL {isBossAura=true} ; HARMFUL|RAID {isBossAura=false} ; HARMFUL|CROWD_CONTROL|!RAID {isBossAura=false}", flat(pl))
+        -- A filter of two words has no opposite: it goes last and leaves the others out.
+        pl = plans("buffs", { filter = "hots", more = { defensive = true, external = true } }, "party")
+        assert(flat(pl) == "HELPFUL|BIG_DEFENSIVE {} ; HELPFUL|EXTERNAL_DEFENSIVE|!BIG_DEFENSIVE {} ; HELPFUL|PLAYER|RAID_IN_COMBAT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE {}", flat(pl))
+        for _, p in ipairs(pl) do assert(AuraUtil.IsValidFilterString(p.filter), p.filter) end
+    end)
+end)
+
+test("aura filters: an invalid negation falls back to the groups as before", function()
+    local before = "HARMFUL|RAID {} ; HARMFUL|CROWD_CONTROL {}"
+    local e = { filter = "mine", more = { cc = true } }
+    -- No check at all (the stub's default).
+    assert(AuraUtil == nil and flat(plans("debuffs", e, "party")) == before, flat(plans("debuffs", e, "party")))
+    -- A client whose check does not know the prefix.
+    local old = S.AuraUtil()
+    old.AuraFilterNegationPrefix = nil
+    withUtil(old, function() assert(flat(plans("debuffs", e, "party")) == before, "no prefix") end)
+    -- A client that names the prefix but refuses negated strings.
+    local strict, valid = S.AuraUtil(), nil
+    valid = strict.IsValidFilterString
+    strict.IsValidFilterString = function(s) return valid(s) and not s:find("!", 1, true) end
+    withUtil(strict, function()
+        assert(flat(plans("debuffs", e, "party")) == before, "refused")
+        assert(not OF.AuraCanHide("debuffs", "cc") and OF.AuraCanHide("debuffs", "boss"), "words cannot hide there, marks can")
+        assert(flat(plans("debuffs", { filter = "all", hide = { cc = true } }, "party")) == "HARMFUL {}", "a hide that cannot be said changes nothing")
+    end)
+    -- Only the joined string is refused: the group keeps its plain string.
+    local long = S.AuraUtil()
+    valid = long.IsValidFilterString
+    long.IsValidFilterString = function(s) return valid(s) and select(2, s:gsub("|", "")) < 2 end
+    withUtil(long, function() assert(flat(plans("debuffs", e, "party")) == before, "joined string refused") end)
+    -- The hot path of the old test: order of the healer suggestion without a check stays.
+    assert(flat(plans("buffs", { filter = "hots", more = { defensive = true, external = true } }, "party"))
+        == "HELPFUL|PLAYER|RAID_IN_COMBAT {} ; HELPFUL|BIG_DEFENSIVE {} ; HELPFUL|EXTERNAL_DEFENSIVE {}", "as before")
+end)
+
+test("aura filters: hide takes a filter out of every group", function()
+    withUtil(nil, function()
+        -- A word filter.
+        local pl = plans("debuffs", { filter = "dispellable", more = { boss = true }, hide = { cc = true } }, "party")
+        assert(flat(pl) == "HARMFUL|!CROWD_CONTROL {includeDispelTypes=types} ; HARMFUL|!CROWD_CONTROL {excludeDispelTypes=types,isBossAura=true}", flat(pl))
+        -- A filter with marks.
+        pl = plans("buffs", { filter = "defensive", more = { external = true }, hide = { own = true } }, "party")
+        assert(flat(pl) == "HELPFUL|BIG_DEFENSIVE {isFromPlayerOrPlayerPet=false} ; HELPFUL|EXTERNAL_DEFENSIVE|!BIG_DEFENSIVE {isFromPlayerOrPlayerPet=false}", flat(pl))
+        -- Only hidden filters: all without them.
+        pl = plans("debuffs", { filter = "all", hide = { cc = true, boss = true } }, "party")
+        assert(flat(pl) == "HARMFUL|!CROWD_CONTROL {isBossAura=false}", flat(pl))
+        pl = plans("buffs", { hide = { own = true } }, "party")
+        assert(#pl == 1 and pl[1].filter == "HELPFUL" and pl[1].cand.isFromPlayerOrPlayerPet == false, "all buffs but not mine: " .. flat(pl))
+        -- The usual group and larger own debuffs get the marks too.
+        local rest, mine = OF.AuraGroupFilters("debuffs", { filter = "all", ownSize = 30, hide = { boss = true } }, "party")
+        assert(rest.isBossAura == false and mine.isBossAura == false and mine.isFromPlayerOrPlayerPet == true, "both parts")
+        rest, mine = OF.AuraGroupFilters("debuffs", { filter = "all", ownSize = 30, hide = { own = true } }, "party")
+        assert(rest.isFromPlayerOrPlayerPet == false and mine == nil, "my debuffs hidden: no larger own ones")
+        -- A filter both shown and hidden (edited by hand) is hidden.
+        pl = plans("debuffs", { filter = "cc", more = { boss = true }, hide = { cc = true } }, "party")
+        assert(flat(pl) == "HARMFUL|!CROWD_CONTROL {isBossAura=true}", flat(pl))
+        -- What can hide: marks and single words; not "all", not two words, not a duration.
+        local can = OF.AuraCanHide
+        assert(can("debuffs", "dispellable") and can("debuffs", "mine") and can("debuffs", "own") and can("debuffs", "groupdispel")
+            and can("debuffs", "cc") and can("debuffs", "boss"), "every debuff filter")
+        assert(can("buffs", "own") and can("buffs", "defensive") and can("buffs", "external") and can("buffs", "important")
+            and can("buffs", "stealable") and can("buffs", "canapply"), "buff filters")
+        assert(not can("buffs", "hots") and not can("buffs", "timed") and not can("buffs", "all") and not can("debuffs", "all"), "no opposite")
+        assert(flat(plans("buffs", { filter = "all", hide = { hots = true, timed = true } }, "party")) == "HELPFUL {}", "these change nothing")
+    end)
+    -- Without the check only marks hide.
+    assert(OF.AuraCanHide("debuffs", "boss") and not OF.AuraCanHide("debuffs", "cc"), "stub default")
+end)
+
+test("aura filters: a profile without hide gives the plans it gave before", function()
+    -- Written down from the code before this change (no filter check, as in the older tests).
+    local want = {
+        { "debuffs", {}, "HARMFUL {}" },
+        { "buffs", {}, "HELPFUL {isFromPlayerOrPlayerPet=true,maxDuration=86400}" },
+        { "debuffs", { filter = "mine" }, "HARMFUL|RAID {}" },
+        { "debuffs", { filter = "cc" }, "HARMFUL|CROWD_CONTROL {}" },
+        { "debuffs", { filter = "dispellable" }, "HARMFUL {includeDispelTypes=types}" },
+        { "buffs", { filter = "hots" }, "HELPFUL|PLAYER|RAID_IN_COMBAT {}" },
+        { "buffs", { filter = "timed", maxDur = 60 }, "HELPFUL {maxDuration=60}" },
+        { "debuffs", { filter = "mine", more = { boss = true } }, "HARMFUL {isBossAura=true} ; HARMFUL|RAID {isBossAura=false}" },
+        { "debuffs", { filter = "cc", more = { boss = true, dispellable = true } },
+            "HARMFUL {includeDispelTypes=types} ; HARMFUL {excludeDispelTypes=types,isBossAura=true} ; HARMFUL|CROWD_CONTROL {excludeDispelTypes=types,isBossAura=false}" },
+        { "debuffs", { filter = "dispellable", more = { own = true, boss = true } },
+            "HARMFUL {includeDispelTypes=types} ; HARMFUL {excludeDispelTypes=types,isFromPlayerOrPlayerPet=true} ; HARMFUL {excludeDispelTypes=types,isBossAura=true,isFromPlayerOrPlayerPet=false}" },
+        { "buffs", { filter = "hots", more = { defensive = true, external = true } },
+            "HELPFUL|PLAYER|RAID_IN_COMBAT {} ; HELPFUL|BIG_DEFENSIVE {} ; HELPFUL|EXTERNAL_DEFENSIVE {}" },
+        { "buffs", { filter = "own", more = { stealable = true } },
+            "HELPFUL {isFromPlayerOrPlayerPet=true,maxDuration=86400} ; HELPFUL {isFromPlayerOrPlayerPet=false,isStealable=true}" },
+    }
+    for i, w in ipairs(want) do
+        local got = flat(plans(w[1], w[2], "party"))
+        assert(got == w[3], ("profile %d: %s"):format(i, got))
+        assert(w[2].hide == nil, "reading stores nothing")
+    end
+    -- With the client's check: one filter alone and filters with marks stay the same too.
+    withUtil(nil, function()
+        for i, w in ipairs(want) do
+            -- Profiles 8 and 11 have a word filter before another group: those change on purpose.
+            if i ~= 8 and i ~= 11 then
+                local got = flat(plans(w[1], w[2], "party"))
+                assert(got == w[3], ("profile %d with the check: %s"):format(i, got))
+            end
+        end
+    end)
+end)
+
+test("aura filters: the model stores hide beside filter and more", function()
+    local e = { filter = "dispellable", more = { boss = true } }
+    OF.SetAuraFilters("debuffs", e, { dispellable = true, boss = true })
+    assert(e.filter == "dispellable" and e.more.boss and e.hide == nil, "nothing hidden: no field")
+    OF.SetAuraHidden("debuffs", e, "cc", true)
+    assert(e.filter == "dispellable" and e.more.boss and e.hide.cc == true, "hidden beside the shown ones")
+    OF.SetAuraHidden("debuffs", e, "boss", true)
+    assert(e.filter == "dispellable" and e.more == nil and e.hide.boss and e.hide.cc, "a hidden filter is not shown as well")
+    OF.SetAuraHidden("debuffs", e, "dispellable", true)
+    assert(e.filter == "all" and e.more == nil and e.hide.dispellable, "nothing shown: all")
+    assert(table.concat(OF.AuraHiddenList("debuffs", e), ",") == "dispellable,cc,boss" and OF.AuraFilterSet("debuffs", e).all, "list order")
+    OF.SetAuraFilters("debuffs", e, { cc = true })
+    assert(e.filter == "cc" and e.hide.boss and e.hide.dispellable and not e.hide.cc, "shown again: no longer hidden")
+    OF.SetAuraHidden("debuffs", e, "boss", false)
+    OF.SetAuraHidden("debuffs", e, "dispellable", false)
+    assert(e.filter == "cc" and e.hide == nil, "nothing hidden: the field goes")
+end)
+
+test("aura filters: the picker writes hide and the line names it", function()
+    local e = { show = true, filter = "dispellable", more = { boss = true } }
+    local applied = 0
+    local parent = CreateFrame("Frame")
+    withUtil(nil, function()
+        local pick = OF.AuraFilterPicker(parent, 560, "debuffs", function() return e end, function() applied = applied + 1 end)
+        pick:Refresh()
+        local sw = {}
+        for _, r in ipairs(pick.rows) do sw[r.key] = r end
+        assert(sw.all.hide == nil and sw.cc.hide and sw.boss.hide, "a hide switch beside every filter but all")
+        assert(pick.now.text == "Shown: Dispellable + Boss auras", tostring(pick.now.text))
+        sw.cc.hide.scripts.OnClick(sw.cc.hide)
+        pick:Refresh()
+        assert(e.hide and e.hide.cc == true and e.filter == "dispellable" and e.more.boss and applied == 1, "hide stored, the rest untouched")
+        assert(sw.cc.hide.checked and not sw.cc.checked, "the switch shows it")
+        assert(pick.now.text == "Shown: Dispellable + Boss auras without Loss of control", tostring(pick.now.text))
+        -- Hiding a shown filter takes it out of the shown ones; showing a hidden one ends the hiding.
+        sw.boss.hide.scripts.OnClick(sw.boss.hide)
+        pick:Refresh()
+        assert(e.more == nil and e.hide.boss and not sw.boss.checked and sw.boss.hide.checked, "boss auras hidden, not shown")
+        sw.boss.scripts.OnClick(sw.boss)
+        pick:Refresh()
+        assert(e.more.boss and not e.hide.boss and e.hide.cc and sw.boss.checked and not sw.boss.hide.checked, "shown again")
+        -- Only hidden filters: all without them.
+        sw.all.scripts.OnClick(sw.all)
+        pick:Refresh()
+        assert(e.filter == "all" and e.more == nil and e.hide.cc and pick.now.text == "Shown: All without Loss of control", tostring(pick.now.text))
+        assert(flat(plans("debuffs", e, "party")) == "HARMFUL|!CROWD_CONTROL {}", flat(plans("debuffs", e, "party")))
+        -- A suggestion is a whole choice.
+        pick.presets[1].scripts.OnClick(pick.presets[1])
+        assert(e.filter == "mine" and e.more.boss and e.hide == nil, "a suggestion hides nothing")
+        -- Switched off again: the field goes.
+        sw.cc.hide.scripts.OnClick(sw.cc.hide)
+        sw.cc.hide.scripts.OnClick(sw.cc.hide)
+        assert(e.hide == nil, "no hide left")
+    end)
+    -- A filter the game cannot turn around: dimmed, a click stores nothing, the tooltip says why.
+    local b = { show = true, filter = "all" }
+    withUtil(nil, function()
+        local pick = OF.AuraFilterPicker(parent, 560, "buffs", function() return b end, function() end)
+        pick:Refresh()
+        local sw = {}
+        for _, r in ipairs(pick.rows) do sw[r.key] = r end
+        assert(sw.hots.hide.disabled and sw.timed.hide.disabled and not sw.defensive.hide.disabled and not sw.own.hide.disabled, "two words and a duration have no opposite")
+        sw.hots.hide.scripts.OnClick(sw.hots.hide)
+        assert(b.hide == nil and b.filter == "all", "the click stores nothing")
+        local said
+        local setText, addLine = GameTooltip.SetText, GameTooltip.AddLine
+        GameTooltip.AddLine = function(_, text) said = text end
+        for _, h in ipairs(sw.hots.hide.hooks) do if h[1] == "OnEnter" then h[2](sw.hots.hide) end end
+        GameTooltip.SetText, GameTooltip.AddLine = setText, addLine
+        assert(said and said:find("Blizzard", 1, true), "the reason on hover: " .. tostring(said))
+        said = nil
+        GameTooltip.AddLine = function(_, text) said = text end
+        for _, h in ipairs(sw.defensive.hide.hooks) do if h[1] == "OnEnter" then h[2](sw.defensive.hide) end end
+        GameTooltip.AddLine = addLine
+        assert(said == nil, "no reason where it works")
+        sw.own.hide.scripts.OnClick(sw.own.hide)
+        pick:Refresh()
+        assert(b.hide.own and pick.now.text == "Shown: All without Mine, with a duration", tostring(pick.now.text))
+        -- The whole list off and on: the dimmed ones stay dimmed.
+        pick:SetEnabled(false)
+        pick:SetEnabled(true)
+        assert(sw.hots.hide.disabled and not sw.defensive.hide.disabled, "enabled again")
+    end)
+    -- A hidden filter this client cannot hide is not named.
+    assert(OF.AuraShownText("debuffs", { filter = "all", hide = { cc = true, boss = true } }) == "All without Boss auras", OF.AuraShownText("debuffs", { filter = "all", hide = { cc = true, boss = true } }))
+end)
+
+test("aura filters: the container gets the hidden filter in every group", function()
+    local pf = OF.Frames().party1 or OF.Frames().player
+    local pe = OF.AuraEntry(pf.key, "debuffs", true)
+    local keep = { pe.show, pe.filter, pe.more, pe.hide }
+    withUtil(nil, function()
+        pe.show, pe.filter, pe.more, pe.hide = true, "mine", { cc = true }, { boss = true, groupdispel = true }
+        OF:Apply()
+        local g = pf.auraEls.debuffs.container.groups
+        assert(g.debuffs.filter == "HARMFUL|RAID|!RAID_PLAYER_DISPELLABLE" and g.debuffs.options.candidateFilters.isBossAura == false, tostring(g.debuffs.filter))
+        assert(g.debuffs2.filter == "HARMFUL|CROWD_CONTROL|!RAID_PLAYER_DISPELLABLE|!RAID" and g.debuffs2.enabled == true, tostring(g.debuffs2.filter))
+        pe.more, pe.hide = nil, nil
+        OF:Apply()
+        assert(g.debuffs.filter == "HARMFUL|RAID" and g.debuffs2.enabled == false, "back to one plain group")
+    end)
+    pe.show, pe.filter, pe.more, pe.hide = keep[1], keep[2], keep[3], keep[4]
+    OF:Apply()
+end)
+
+test("aura filters: hide in the settings window is one undo step", function()
+    withUtil(nil, function()
+        local e = OF.AuraEntry("party", "debuffs", true)
+        local keep = { e.show, e.filter, e.more, e.hide }
+        e.show, e.filter, e.more, e.hide = true, "dispellable", { boss = true }, nil
+        St:Open("groupframes", "auras")
+        local f = St.Page("groupframes")
+        f:Refresh()
+        local hide
+        for _, it in ipairs(f.items) do
+            local o = it.obj
+            if type(o) == "table" and rawget(o, "rows") and rawget(o, "now") and not hide then
+                for _, r in ipairs(o.rows) do if r.key == "boss" then hide = r.hide end end
+            end
+        end
+        assert(hide, "the picker of the group's debuffs")
+        U.Clear()
+        S.clock = S.clock + 5
+        hide.scripts.OnClick(hide)
+        assert(e.hide and e.hide.boss and e.more == nil and U.Count() == 1, "one step for filter, more and hide")
+        assert(U.Undo() and e.hide == nil and e.more and e.more.boss and e.filter == "dispellable", "back in one step")
+        assert(U.Redo() and e.hide and e.hide.boss and e.more == nil, "and forth")
+        U.Undo()
+        U.Clear()
+        e.show, e.filter, e.more, e.hide = keep[1], keep[2], keep[3], keep[4]
+        BorometerSettings:Hide()
+    end)
+end)
+
+test("aura filters: the designer's panel hides a filter from a list", function()
+    local D = OF.Designer
+    withUtil(nil, function()
+        D.Open("player")
+        local o = OF.FrameConfig("player")
+        local old = o.elements
+        o.elements = { debuffs = { show = true, filter = "dispellable" } }
+        D.Pick("debuffs")
+        local A = D.Auras
+        A.more.scripts.OnClick(A.more)
+        assert(A.hide and A.hide.shown and A.hide.label.text == "Nothing", "the list in the panel: " .. tostring(A.hide.label.text))
+        A.hide.scripts.OnClick(A.hide)
+        local p = BorometerDropdownList
+        assert(p and p.shown and p.owner == A.hide, "the list opens")
+        local names = {}
+        for _, row in ipairs(p.rows) do if row.shown then names[#names + 1] = row.fs.text end end
+        assert(#names == 6 and names[5] == "Loss of control", "every debuff filter but all: " .. table.concat(names, ","))
+        p.rows[5].scripts.OnClick(p.rows[5])
+        local e = o.elements.debuffs
+        assert(e.hide and e.hide.cc and e.filter == "dispellable" and A.hide.label.text == "Loss of control", "hidden by a click")
+        A.hide.scripts.OnClick(A.hide)
+        assert(p.rows[5].fs.text == "Loss of control (hidden)", tostring(p.rows[5].fs.text))
+        p.rows[5].scripts.OnClick(p.rows[5])
+        assert(e.hide == nil and A.hide.label.text == "Nothing", "and back")
+        A.back.scripts.OnClick(A.back)
+        o.elements = old
+        OF:Apply()
+        D.Open("player")
+        D._state():Hide()
+    end)
+end)
+end
+
 print(("OK %d tests"):format(passed))
