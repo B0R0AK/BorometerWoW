@@ -26731,8 +26731,8 @@ end)
 
 -- Blizzard's HUD pieces in BoroUI's look (02.12.2026): equipment durability, totems, personal
 -- resource display, the placeholders of the timer bars, tooltip-like frames ---------------------------
-test("durability skin: a block figure with the percent on a line at every damaged piece, no list, no background; Blizzard's pieces lose their picture only; off untouched; hidden nothing listens; nothing written, no hook", function()
-    local D, T = ns.DurabilitySkin, ns.Theme
+test("durability skin: a figure in fields with the worst percent, its slot and the count beside it, no background; Blizzard's pieces lose their picture only; off untouched; hidden nothing listens; nothing written, no hook", function()
+    local D, T, L = ns.DurabilitySkin, ns.Theme, ns.L
     local skin = ns.Skin._byName("Durability")
     assert(skin and skin.addon == "Blizzard_DurabilityFrame" and ns.Skin:IsEnabled("Durability")
         and not ns.Skin:IsApplied("Durability"), "the switch stays, lazy with Blizzard's addon")
@@ -26741,7 +26741,8 @@ test("durability skin: a block figure with the percent on a line at every damage
     local frame = bz("Frame")
     bzW(frame).shown = false
     local pieces, alerts = {}, {}
-    local globals = { DurabilityFrame = frame, GetInventoryAlertStatus = function(i) return alerts[i] or 0 end }
+    local globals = { DurabilityFrame = frame, GetInventoryAlertStatus = function(i) return alerts[i] or 0 end,
+        HEADSLOT = "Head", CHESTSLOT = "Chest", FEETSLOT = "Feet", MAINHANDSLOT = "Main Hand" }
     local FILE = "Interface\\Durability\\UI-Durability-Icons"
     for _, name in ipairs({ "Head", "Shoulders", "Chest", "Waist", "Legs", "Feet", "Wrists", "Hands", "Weapon", "Shield",
         "OffWeapon", "Ranged" }) do
@@ -26759,9 +26760,14 @@ test("durability skin: a block figure with the percent on a line at every damage
         assert(not ns.Skin:IsApplied("Durability") and D.Parts() == nil and bzW(pieces.Head).texture == FILE, "off: untouched")
         ns.Skin:SetEnabled("Durability", true)
         S.fire("ADDON_LOADED", "Blizzard_DurabilityFrame")
-        local card, blocks, marks = D.Parts()
-        assert(ns.Skin:IsApplied("Durability") and card and card.parent == frame and marks.Head and marks.Ranged,
-            "BoroUI's own frame in the durability frame, with a mark for every slot")
+        local card, fields, txt = D.Parts()
+        local lead, name, more = txt.lead, txt.name, txt.more
+        assert(ns.Skin:IsApplied("Durability") and card and card.parent == frame, "BoroUI's own frame in the durability frame")
+        -- The fill of a field has this colour.
+        local function is(slot, c, i)
+            local plate = fields[slot][i or 1]
+            return plate.fill.gradient[2].r == c[1] and plate.fill.gradient[2].g == c[2]
+        end
         for name, t in pairs(pieces) do
             local w = bzW(t)
             assert(w.texture == nil and w.alpha == nil and w.vcolor == nil and w.shown ~= false and w.points == nil,
@@ -26769,56 +26775,75 @@ test("durability skin: a block figure with the percent on a line at every damage
         end
         local fw = bzW(frame)
         assert(fw.points == nil and fw.w == nil and fw.h == nil and fw.scale == nil and fw.alpha == nil, "frame: no size, place, scale")
-        for _, slot in ipairs(D.SLOTS) do assert(#blocks[slot] >= 1 and blocks[slot][1].texture == T.bar, slot .. " has its blocks") end
+        local pitch, amber, danger, gold = T.color.pitch, T.color.amber, T.color.danger, T.color.gold
+        for _, slot in ipairs(D.SLOTS) do
+            assert(#fields[slot] >= 1 and is(slot, pitch) and fields[slot][1].ring[1].vcolor[1] == T.color.dim[1],
+                slot .. " has its fields: dark with a hairline")
+        end
         -- Hidden: nothing listens, nothing is painted.
         alerts[3] = 1
         S.fire("UPDATE_INVENTORY_ALERTS")
         S.runTimers(true)
-        assert(blocks.Chest[1].vcolor == nil and not marks.Chest.text.shown, "hidden: nothing runs")
+        assert(is("Chest", pitch) and not lead.text, "hidden: nothing runs")
         -- Blizzard shows the frame: BoroUI's own child reports it.
         fw.shown = true
         card.scripts.OnShow(card)
         S.runTimers(true)
-        local dim, amber, danger, gold = T.color.pitch, T.color.amber, T.color.danger, T.color.gold
-        assert(blocks.Head[1].vcolor[1] == dim[1] and blocks.Chest[1].vcolor[1] == amber[1], "at rest dark, damaged in amber")
-        -- Only the damaged piece (chest, 90 of 100) carries a number, not the worn head the game does not flag.
-        local chest = marks.Chest
-        assert(chest.text.shown and chest.text.text == "90\194\160%" and chest.line.shown and chest.shade.shown
-            and not marks.Head.text.shown and not marks.Head.line.shown, "one damaged piece, one number")
-        assert(chest.text.tc[1] == gold[1] and chest.line.vcolor[1] == T.color.dim[1], "gold number, quiet line")
-        -- The number stands left of the figure, its line ends at the chest block (13 * 2 from the left).
-        assert(chest.text.points[1][1] == "RIGHT" and chest.text.points[1][4] == -9
-            and chest.line.points[1][4] == 26 and chest.line.w == 26 + 6, "the line from the block to the number")
-        assert(marks.Shield.text.points[1][1] == "LEFT" and marks.Shield.line.points[1][4] == 0, "right side: from the block's right edge")
-        -- No two numbers on one side closer than 10.
-        local seen = {}
-        for _, slot in ipairs(D.SLOTS) do
-            local pt = marks[slot].text.points[1]
-            for _, o in ipairs(seen) do
-                assert(o[1] ~= pt[1] or math.abs(o[5] - pt[5]) >= 10, slot .. " touches another number")
-            end
-            seen[#seen + 1] = pt
-        end
-        -- A weapon breaks, the head wears down: one frame after Blizzard's own handler.
+        assert(is("Head", pitch) and is("Chest", amber) and fields.Chest[1].ring[1].vcolor[1] == amber[1],
+            "at rest dark, damaged in amber")
+        -- Only the damaged piece (chest, 90 of 100) counts, not the worn head the game does not flag.
+        assert(lead.shown and lead.text == "90\194\160%" and name.shown and name.text == "Chest" and not more.shown,
+            "one damaged piece: its number and name, no count")
+        assert(lead.tc[1] == gold[1] and lead.font[1] == T.display and name.tc[1] == T.color.text[1]
+            and more.tc[1] == T.color.dim[1], "gold number, quiet lines under it")
+        -- A weapon breaks: one frame after Blizzard's own handler.
         alerts[9] = 2
+        S.fire("UPDATE_INVENTORY_ALERTS")
+        assert(is("Weapon", pitch), "nothing in the same frame")
+        S.runTimers(true)
+        assert(is("Weapon", danger) and is("Legs", pitch, 2), "broken in red")
+        assert(lead.text == "0\194\160%" and name.text == "Main Hand" and more.shown and more.text == L("1 weiteres beschädigt"),
+            "broken without a number reads 0 and leads; one more")
+        S.info.dur[16] = { 60, 100 }
         S.info.dur[1] = { 20, 100 }
-        S.fire("UPDATE_INVENTORY_ALERTS")
-        assert(blocks.Weapon[1].vcolor[1] == dim[1], "nothing in the same frame")
-        S.runTimers(true)
-        assert(blocks.Weapon[1].vcolor[1] == danger[1] and blocks.Legs[2].vcolor[1] == dim[1], "broken in red")
-        assert(marks.Weapon.text.text == "0\194\160%" and chest.text.shown and not marks.Head.text.shown,
-            "the broken one reads 0, the unflagged head stays without a number")
-        -- Repaired: the number and its line go.
-        alerts[3] = nil
+        alerts[1], alerts[9] = 1, 1
         D.Paint()
-        assert(not chest.text.shown and not chest.line.shown and not chest.shade.shown, "repaired: no number")
-        alerts[3] = 1
+        assert(is("Weapon", amber) and lead.text == "20\194\160%" and name.text == "Head"
+            and more.text == L("%d weitere beschädigt"):format(2), "the lowest value leads, two more")
+        -- A secret number: the colours stay, no value, no error.
+        S.info.dur[1] = { S.secret("cur", "number"), S.secret("max", "number") }
         D.Paint()
+        assert(is("Head", amber) and is("Chest", amber) and not lead.shown and not name.shown and not more.shown,
+            "secret durability: only the figure")
+        S.info.dur[1] = { 20, 100 }
+        D.Paint()
+        assert(lead.shown and lead.text == "20\194\160%", "plain again: the value is back")
+        -- Nothing damaged (Edit Mode shows the frame then): a dark figure without text.
+        wipe(alerts)
+        D.Paint()
+        assert(is("Head", pitch) and is("Chest", pitch) and is("Weapon", pitch) and not lead.shown and not name.shown
+            and not more.shown, "repaired: dark, no text")
+        -- The text stands left of the figure in the right half of the screen, right of it in the left half.
+        local function sides() return lead.points[1][1], lead.points[1][3], txt.figure.points[1][1] end
+        local center = rawget(UIParent, "GetCenter")
+        UIParent.GetCenter = function() return 960, 540 end
+        card.GetCenter = function() return 1800, 500 end
+        D.Paint()
+        local own, at, fig = sides()
+        assert(own == "TOPRIGHT" and at == "TOPLEFT" and fig == "TOPRIGHT", "right half: text to the left")
+        card.GetCenter = function() return 100, 500 end
+        D.Paint()
+        own, at, fig = sides()
+        assert(own == "TOPLEFT" and at == "TOPRIGHT" and fig == "TOPLEFT", "left half: text to the right")
+        card.GetCenter = function() return S.secret("x", "number"), 500 end
+        D.Paint()
+        assert(sides() == "TOPRIGHT", "secret place: the usual side, no error")
+        card.GetCenter, UIParent.GetCenter = nil, center
         -- A status that is not plain counts as fine; no comparison with it.
-        alerts[1] = S.secret("status", "number")
+        alerts[1], alerts[3] = S.secret("status", "number"), 1
         S.fire("UPDATE_INVENTORY_ALERTS")
         S.runTimers(true)
-        assert(blocks.Head[1].vcolor[1] == dim[1], "secret status: fine")
+        assert(is("Head", pitch) and name.text == "Chest", "secret status: fine")
         -- Hidden again: nothing listens.
         fw.shown = false
         card.scripts.OnHide(card)
@@ -26826,7 +26851,7 @@ test("durability skin: a block figure with the percent on a line at every damage
         S.fire("UPDATE_INVENTORY_ALERTS")
         S.fire("UPDATE_INVENTORY_DURABILITY")
         S.runTimers(true)
-        assert(blocks.Feet[1].vcolor[1] == dim[1], "hidden: no event reaches the card")
+        assert(is("Feet", pitch), "hidden: no event reaches the card")
         assert(bzW(pieces.Chest).vcolor == nil and fw.points == nil, "to the end: Blizzard's pieces and frame as they were")
         bzClean("durability skin")
     end)
