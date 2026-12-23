@@ -177,7 +177,8 @@ end
 
 -- One physical pixel in UIParent units (pixel-perfect nudging).
 local function pixel()
-    local _, h = GetPhysicalScreenSize and GetPhysicalScreenSize()
+    if not GetPhysicalScreenSize then return 1 end
+    local _, h = GetPhysicalScreenSize()
     local s = UIParent:GetEffectiveScale()
     if not h or h == 0 or not s or s == 0 then return 1 end
     return 768 / h / s
