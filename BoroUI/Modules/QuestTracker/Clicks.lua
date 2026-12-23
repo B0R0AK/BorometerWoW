@@ -116,9 +116,6 @@ function R.onClick(self, button)
     elseif isTask(self) then
         -- No quest log page for world quests and bonus objectives: the arrow follows them.
         superTrack(id)
-    elseif self.brief then
-        -- Look "Fokus": a click on a one-line quest makes it the next one.
-        superTrack(id)
     elseif self.auto and type(ShowQuestComplete) == "function" then
         Data.DropPopup(id)
         ShowQuestComplete(id)

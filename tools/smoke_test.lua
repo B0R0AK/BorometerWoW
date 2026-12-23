@@ -27188,7 +27188,7 @@ test("quest tracker, calm look: bare level, no bullets, gold counters, a ready q
     QT:Apply()
 end)
 
-test("quest tracker looks: 'Fokus' shows the next quest in full and the others in one line, 'Faden' has dots and no plate", function()
+test("quest tracker looks: 'Faden' has dots and no plate, a saved 'focus' (removed) draws as the list", function()
     local QT, R = ns.QuestTrackerModule, ns.QuestTrackerRows
     local o = ns.Config:Get("questtracker")
     local C = ns.Theme.color
@@ -27230,31 +27230,30 @@ test("quest tracker looks: 'Fokus' shows the next quest in full and the others i
     end
     local list = rows()
     local plainH = list[2].h
-    assert(list[1].questID == 901 and not list[1].cap.shown and not list[1].dot.shown and not list[1].sumLane.shown, "list: as before")
+    assert(list[1].questID == 901 and not list[1].dot.shown and not list[1].sumLane.shown, "list: as before")
 
-    -- Fokus: nothing is tracked, so the first quest that is not ready (902) is the next one.
+    -- A profile that still holds the removed look: drawn like the list, the saved value stays.
+    local function drawn()
+        local t = {}
+        for _, r in ipairs(rows()) do
+            t[#t + 1] = ("%d %s %s %s %s %d"):format(r.questID, r.h, tostring(r.pill.shown), tostring(r.note.shown),
+                tostring(r.title.font[2]), (lines(r)))
+        end
+        return table.concat(t, "\n")
+    end
+    local asList = drawn()
     o.style = "focus"
-    list = rows()
-    local f, ready, brief = list[1], list[2], list[3]
-    assert(f.questID == 902 and ready.questID == 901 and brief.questID == 903, "the next quest stands first")
-    assert(f.cap.shown and f.cap.text == ns.L("Nächste Quest") and f.edge.shown and f.selected, "caption, gold edge, wash")
-    local n, line = lines(f)
-    assert(n >= 1 and line, "its objectives in full, with a track although tracks are off")
-    assert(f.h > plainH and f.title.font[2] == o.titleSize + 2, "taller, the title two sizes up")
-    assert(not brief.cap.shown and lines(brief) == 0, "another quest: no objectives")
-    assert(brief.note.shown and brief.note.text == "1/3" and brief.note.tc[1] == C.gold[1], "its state in gold at the right")
-    assert(brief.sumLane.shown and brief.sumSpur.shown and math.abs(brief.sumSpur.w - brief.sumLane.w / 3) < 0.01, "one track for the whole quest")
-    assert(brief.h < plainH, "one line high")
-    assert(ready.done.shown and not ready.sumLane.shown and not ready.note.shown, "a ready quest keeps its check")
-    -- The quest the game's arrow points to wins.
-    C_SuperTrack.GetSuperTrackedQuestID = function() return 903 end
-    list = rows()
-    assert(list[1].questID == 903 and list[1].cap.shown and lines(list[1]) >= 2, "the tracked quest is the next one")
-    assert(list[3].questID == 902 and list[3].note.text == "2/8", "one open objective with numbers: its counter")
+    QT.Migrate()
+    assert(drawn() == asList and QT.ui.card:IsShown(), "drawn like the list")
+    assert(R.Style(o) == "list" and o.style == "focus", "read as the list, not rewritten")
+
     -- Hidden numbers (secret values in combat) are not counted with.
+    o.style = "thread"
     secret = true
     list = rows()
-    assert(list[3].note.text == "1/2" and list[3].sumSpur.w == list[3].sumLane.w / 2, "only the finished share")
+    assert(list[2].questID == 902 and list[2].sumSpur.w == list[2].sumLane.w / 2, "only the finished share")
+    C_SuperTrack.GetSuperTrackedQuestID = function() return 903 end
+    rows()
     -- The arrow set again on the same quest asks for no new layout; a new quest does.
     local function first()
         for _, r in ipairs(R.rows) do if r.shown and r.questID then return r end end
@@ -27267,12 +27266,11 @@ test("quest tracker looks: 'Fokus' shows the next quest in full and the others i
     C_SuperTrack.GetSuperTrackedQuestID = function() return 902 end
     S.fire("SUPER_TRACKING_CHANGED")
     S.runTimers()
-    assert(first().questID == 902 and first().title.text ~= "MARK", "a new quest under the arrow: drawn again")
+    assert(first().title.text ~= "MARK", "a new quest under the arrow: drawn again")
     secret = false
     C_SuperTrack.GetSuperTrackedQuestID = function() return 0 end
 
     -- Faden: no plate, a dot per quest, the level at the right, one track under the objectives.
-    o.style = "thread"
     list = rows()
     local ui = QT.ui
     assert(not ui.card:IsShown() and not ui.headOnly:IsShown() and o.background == "card", "no surface; the setting stays")
@@ -27282,7 +27280,7 @@ test("quest tracker looks: 'Fokus' shows the next quest in full and the others i
     assert(r2.dot.vcolor[2] == 0.5 and r1.dot.vcolor[1] == C.pos[1], "difficulty colour; green when ready")
     assert(r2.note.shown and r2.note.text == "42", "the level at the right")
     assert(r2.title.points[1][4] > r2.dot.points[1][4], "the title right of the dot")
-    n, line = lines(r2)
+    local n, line = lines(r2)
     assert(n >= 1 and not line and r2.sumLane.shown, "no track per objective, one for the quest")
     o.style = "list"
     list = rows()
@@ -29194,6 +29192,19 @@ local function step(row, sign)
     end
     error("no button " .. sign)
 end
+
+test("quest tracker: the page offers two looks; a saved 'focus' (removed) marks the list and stays", function()
+    local o = ns.Config:Get("questtracker")
+    o.style = "focus"
+    local row = rowOf("questtracker", "look", "Aufbau")
+    row:Refresh()
+    assert(#row.items == 2 and row.items[1].value == "list" and row.items[2].value == "thread", "two looks")
+    assert(active(row) == "list" and o.style == "focus", "the list is marked, nothing written")
+    pick(row, "thread")
+    assert(o.style == "thread" and active(row) == "thread", "a click still writes")
+    pick(row, "list")
+    BorometerSettings:Hide()
+end)
 -- cases: { row value, { key = stored value } }; every step writes the old keys and is shown again.
 -- odd: a stored state no step stands for; it shows `oddShows` and stays.
 local function steps(o, key, area, german, cases, odd, oddShows)

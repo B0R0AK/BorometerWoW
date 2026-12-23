@@ -163,7 +163,8 @@ local KINDS = {
             stepper("Breite", g("width"), s("width"), 180, 420, 10, px, apply),
             stepper("Höchste Höhe", g("maxHeight"), s("maxHeight"), 200, 1000, 20, px, apply),
             stepper("Deckkraft", g("bgAlpha"), s("bgAlpha"), 0.1, 1, 0.05, pct, apply),
-            choice("Aufbau", { { "list", "Liste" }, { "focus", "Fokus" }, { "thread", "Faden" } }, g("style"), s("style"), apply),
+            choice("Aufbau", { { "list", "Liste" }, { "thread", "Faden" } },
+                function() return ns.QuestTrackerRows.Style(o) end, s("style"), apply),
             choice("Dichte", { { "airy", "Luftig" }, { "compact", "Kompakt" } }, g("density"), s("density"), apply),
         }
     end },

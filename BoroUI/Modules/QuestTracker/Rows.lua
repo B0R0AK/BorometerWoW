@@ -28,6 +28,9 @@ R.DENSITY = {
 }
 function R.Density(o) return R.DENSITY[o.density] or R.DENSITY.airy end
 
+-- The look to draw. Old profiles may still hold the removed "focus": it shows as the list.
+function R.Style(o) return o.style == "thread" and "thread" or "list" end
+
 -- Sets font and outline of a text, only when they changed (SetFont re-flows the text).
 local fontOf = setmetatable({}, { __mode = "k" })
 function R.Font(fs, base, size, fontKey, edgeKey)
@@ -114,13 +117,6 @@ function R.Row(i, parent)
         r.done:SetText("✓")
         r.done:SetJustifyH("RIGHT")
         r.done:Hide()
-        -- Look "Fokus": a caption over the next quest and its distance.
-        r.cap = Theme:Text(r, Theme.fs.micro, C.gold, "labelBold")
-        r.cap:SetJustifyH("LEFT")
-        r.cap:Hide()
-        r.capNote = Theme:Text(r, Theme.fs.micro, C.lite, "labelBold")
-        r.capNote:SetJustifyH("RIGHT")
-        r.capNote:Hide()
         -- Look "Faden": a thread down the left side and a dot per quest.
         r.thread = r:CreateTexture(nil, "BACKGROUND")
         r.thread:SetTexture(Theme.bar)
@@ -134,7 +130,7 @@ function R.Row(i, parent)
         r.dot:SetTexture(R.DISC)
         r.dot:SetSize(9, 9)
         r.dot:Hide()
-        -- One track for the whole quest (both looks).
+        -- Look "Faden": one track for the whole quest.
         r.sumLane = r:CreateTexture(nil, "BORDER")
         r.sumLane:SetTexture(Theme.bar)
         r.sumLane:Hide()
@@ -265,35 +261,23 @@ local function line(markText, markInk, text, textInk, bold, count, countInk, hav
     P.y = y
 end
 
--- How far a quest is: the share of its objectives that is done (0 to 1) and a short text for it.
+-- How far a quest is: the share of its objectives that is done (0 to 1); nil without objectives.
 local function progress(objs)
-    local sum, n, done, open, have1, need1 = 0, 0, 0, 0
+    local sum, n = 0, 0
     for _, obj in ipairs(objs or EMPTY) do
         n = n + 1
         local have, need = num(obj.numFulfilled), num(obj.numRequired)
+        local pct = obj.type == "progressbar" and num(obj.percent)
         if obj.finished then
-            sum, done = sum + 1, done + 1
-        else
-            open = open + 1
-            have1, need1 = have, need
-            local pct = obj.type == "progressbar" and num(obj.percent)
-            if pct then
-                sum = sum + math.min(1, math.max(0, pct / 100))
-            elseif have and need and need > 0 then
-                sum = sum + math.min(1, math.max(0, have / need))
-            end
+            sum = sum + 1
+        elseif pct then
+            sum = sum + math.min(1, math.max(0, pct / 100))
+        elseif have and need and need > 0 then
+            sum = sum + math.min(1, math.max(0, have / need))
         end
     end
-    if n == 0 then return nil end
-    local text
-    if open == 1 and have1 and need1 and need1 > 1 then
-        text = have1 .. "/" .. need1
-    elseif n > 1 then
-        text = done .. "/" .. n
-    end
-    return sum / n, text
+    return n > 0 and sum / n or nil
 end
-R.Progress = progress
 
 -- Paints quest `q` into row `r` by ctx (width, tracked, ready, auto, item, objectives); returns the
 -- row's height.
@@ -305,23 +289,18 @@ function R.Quest(r, q, o, ctx)
     local extra = q.extra
     local selected = not extra and ctx.tracked == id
     local folded = not extra and o.folded[id]
-    -- Looks: "focus" shows the next quest in full and the others as one line; "thread" has no plate.
-    local thread = o.style == "thread"
-    local focus = o.style == "focus" and not extra and ctx.focus == id
-    local brief = o.style == "focus" and not extra and not focus
-    r.brief = brief
-    local lit = selected or focus
+    local thread = R.Style(o) == "thread"
     -- Without a plate the text needs an outline, unless one is chosen.
     local tEdge = thread and o.titleEdge == "all" and "outlineshadow" or o.titleEdge
     local lEdge = thread and o.lineEdge == "all" and "outlineshadow" or o.lineEdge
-    r.questID, r.selected, r.trimmed = id, lit, not wrap
+    r.questID, r.selected, r.trimmed = id, selected, not wrap
     r.kind, r.hasItem, r.auto = q.kind or "quest", ctx.item or false, ctx.auto or false
     r.sub, r.objList = q.sub, extra and q.objectives or nil
     for _, l in ipairs(r.objs) do hideObjective(l) end
 
     local calm = o.calm ~= false
     -- State edge colour; the calm look marks a ready quest with a check instead.
-    local edge = lit and C.gold or (ctx.ready and not calm and C.amber) or nil
+    local edge = selected and C.gold or (ctx.ready and not calm and C.amber) or nil
     if edge then
         r.edge:SetVertexColor(edge[1], edge[2], edge[3], 1)
         r.edge:Show()
@@ -342,26 +321,8 @@ function R.Quest(r, q, o, ctx)
     local level = num(info.level)
     local pad = R.PAD
     local x = pad
-    -- The next quest: a caption and the distance over the title.
-    local dist = focus and ns.QuestTrackerData.DistText(ns.QuestTrackerData.Distance(id)) or nil
-    r.cap:SetShown(focus)
-    r.capNote:SetShown(dist ~= nil)
-    if focus then
-        local size = Theme.fs.micro
-        R.Font(r.cap, Theme.bodyBold, size, o.lineFont, lEdge)
-        r.cap:SetText(L("Nächste Quest"))
-        r.cap:ClearAllPoints()
-        r.cap:SetPoint("TOPLEFT", r, "TOPLEFT", pad, y - 2)
-        if dist then
-            R.Font(r.capNote, Theme.bodyBold, size, o.lineFont, lEdge)
-            r.capNote:SetText(dist)
-            r.capNote:ClearAllPoints()
-            r.capNote:SetPoint("TOPRIGHT", r, "TOPRIGHT", -pad, y - 2)
-        end
-        y = y - size - 6
-    end
     local showPill = not thread and o.showLevel ~= false and level and level > 0
-    local tSize = o.titleSize + (focus and 2 or 0)
+    local tSize = o.titleSize
     local tag = o.tagIcon ~= false and q.tag or nil
     local diff = level and level > 0 and type(GetQuestDifficultyColor) == "function" and GetQuestDifficultyColor(level) or nil
     if diff and not (ns.IsPlain(diff.r) and type(diff.r) == "number") then diff = nil end
@@ -416,18 +377,15 @@ function R.Quest(r, q, o, ctx)
     r.done:SetShown(check and true or false)
     local right = pad + itemW + (folded and 14 or 0) + (check and 16 or 0)
     local note = q.note
-    -- The quest's state as one number: on a brief line, and as its track under the thread look.
-    local frac, sum
-    if (brief or thread) and not ctx.ready and not folded then frac, sum = progress(ctx.objectives) end
+    -- Thread: the quest's state as one track.
+    local frac = thread and not ctx.ready and not folded and progress(ctx.objectives) or nil
     local noteInk = C.dim
-    if brief and sum then
-        note, noteInk = sum, C.gold
-    elseif thread and not note and level and level > 0 and o.showLevel ~= false then
+    if thread and not note and level and level > 0 and o.showLevel ~= false then
         -- The level stands at the right, where the plate has no place.
         note = level .. (tag == "group" and "+" or "")
         if o.difficultyColor and diff then noteInk = { diff.r, diff.g, diff.b } end
     end
-    -- The right text shows progress or level here, not the distance: the distance tick leaves it alone.
+    -- The right text shows the level here, not the distance: the distance tick leaves it alone.
     r.noteOther = note ~= nil and note ~= q.note
     if note then
         r.note:SetTextColor(noteInk[1], noteInk[2], noteInk[3])
@@ -484,10 +442,10 @@ function R.Quest(r, q, o, ctx)
     r.titleLine = tLine
     y = y - (textHeight(t, tSize, wrap) + d.title)
 
-    -- Objectives (not when folded, not on a brief line).
-    local bars = focus or (o.progressBars ~= false and not thread)
-    if not folded and not brief then
-        P.r, P.d, P.w, P.lSize, P.wrap, P.selected = r, d, w, o.lineSize, wrap, lit
+    -- Objectives (not when folded).
+    local bars = o.progressBars ~= false and not thread
+    if not folded then
+        P.r, P.d, P.w, P.lSize, P.wrap, P.selected = r, d, w, o.lineSize, wrap, selected
         P.font, P.edge = o.lineFont, lEdge
         -- With an item button and no level plate, the objectives step aside for it.
         local ox = (showPill or calm) and x or (x + 12)
@@ -539,11 +497,11 @@ function R.Quest(r, q, o, ctx)
     -- One track for the whole quest.
     if frac then
         local lane, spur, tw = r.sumLane, r.sumSpur, w - x - pad
-        local c, f = C.wellDeep, thread and C.gold or C.amber
+        local c, f = C.wellDeep, C.gold
         lane:ClearAllPoints()
         lane:SetPoint("TOPLEFT", r, "TOPLEFT", x, y - 1)
         lane:SetSize(tw, 2)
-        lane:SetVertexColor(c[1], c[2], c[3], thread and 0.85 or c[4])
+        lane:SetVertexColor(c[1], c[2], c[3], 0.85)
         spur:ClearAllPoints()
         spur:SetPoint("TOPLEFT", lane, "TOPLEFT")
         spur:SetSize(math.max(1, tw * frac), 2)

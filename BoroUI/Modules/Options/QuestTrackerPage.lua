@@ -66,9 +66,9 @@ function P.Build()
     s.note("Eine längere Liste scrollt mit dem Mausrad; eine schmale Spur am rechten Rand zeigt, dass es weitergeht. "
         .. "Im Kampf mit sichtbarem Questgegenstand steht die Liste still.")
     s.section("Aufbau und Zeilen", "Wie die Quests dastehen und was mit langen Texten geschieht")
-    s.row("Aufbau", UI.Choice(f, { { "list", "Liste" }, { "focus", "Fokus" }, { "thread", "Faden" } }, g("style"), st("style"), apply))
-    s.note("Fokus: die nächste Quest steht ganz da, alle anderen je in einer Zeile mit ihrem Stand; ein Klick auf eine "
-        .. "Zeile macht sie zur nächsten. Faden: ohne Fläche, ein Punkt je Quest in ihrer Schwierigkeitsfarbe.")
+    s.row("Aufbau", UI.Choice(f, { { "list", "Liste" }, { "thread", "Faden" } },
+        function() return ns.QuestTrackerRows.Style(ns.Config:Get("questtracker")) end, st("style"), apply))
+    s.note("Faden: ohne Fläche, ein Punkt je Quest in ihrer Schwierigkeitsfarbe.")
     s.row("Dichte", UI.Choice(f, { { "airy", "Luftig" }, { "compact", "Kompakt" } }, g("density"), st("density"), apply))
     s.fine()
     s.row("Lange Zeilen", UI.Choice(f, { { "wrap", "Umbrechen" }, { "trim", "Kürzen" } },

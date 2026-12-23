@@ -141,8 +141,6 @@ function Mode.DistanceTick()
         if r:IsShown() and r.kind == "quest" then
             local dist = Data.Distance(r.questID)
             local text = Data.DistText(dist)
-            -- The distance over the next quest (look "Fokus") stands without the switch too.
-            if text and r.capNote:IsShown() then r.capNote:SetText(text) end
             if show and Rows.SetNote(r, text) then dirty = true end
             if byDistance then
                 if r.sec ~= sec then sec, last = r.sec, nil end

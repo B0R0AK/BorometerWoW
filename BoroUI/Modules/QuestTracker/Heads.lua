@@ -43,7 +43,7 @@ function R.Head(i, parent, sec, o, width, folded)
     local d = R.Density(o)
     h.key = sec.key
     -- Without a plate (look "Faden") the head is brighter and outlined.
-    local thread = o.style == "thread"
+    local thread = R.Style(o) == "thread"
     local edge = thread and o.titleEdge == "all" and "outlineshadow" or o.titleEdge
     local ink = thread and C.text or C.dimmer
     R.Font(h.text, Theme.bodyBold, Theme.fs.micro, o.titleFont, edge)

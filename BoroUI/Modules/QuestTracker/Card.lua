@@ -82,7 +82,7 @@ end
 -- Paints the surface by `background` (card | glass | head | none) and its opacity.
 function Card.Paint(ui, o)
     -- The look "Faden" stands free over the world.
-    local bg = o.style == "thread" and "none" or o.background or "card"
+    local bg = ns.QuestTrackerRows.Style(o) == "thread" and "none" or o.background or "card"
     local alpha = o.bgAlpha or 0.85
     local whole = bg == "card" or bg == "glass"
     local plate = ui.cardPlate
