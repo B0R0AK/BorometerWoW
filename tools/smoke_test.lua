@@ -29360,11 +29360,11 @@ do
             for _, t in ipairs(look.dark) do assert((t.h == 3 or t.w == 3) and t.vcolor[1] == C.pitch[1], "a dark seam under them") end
             assert(#look.light == 4 and #look.dark == 4 and a._mouse == true, "and the whole area still takes the mouse")
             -- Rest.
-            assert(look.state == "rest" and look.light[1].vcolor[1] == C.ctlEdge[1] and look.light[1].vcolor[4] == C.ctlEdge[4], "rest: a pale line")
-            assert(look.plate.fill.shown == false and a.tagLabel.font[3] == "OUTLINE" and a.tagLabel.tc[4] < 1, "rest: the name as free pale text with an outline")
+            assert(look.state == "rest" and look.light[1].vcolor[1] == C.inkSoft[1] and look.light[1].vcolor[4] < 1, "rest: a quiet line")
+            assert(look.plate.fill.shown == false and a.tagLabel.font[3] == "OUTLINE" and a.tagLabel.tc[1] == C.text[1], "rest: the name as free text with an outline")
             -- Mouse over it.
             a:GetScript("OnEnter")(a)
-            assert(look.state == "hover" and look.light[1].vcolor[1] == C.text[1] and look.light[1].vcolor[4] == 1, "hover: a bright line")
+            assert(look.state == "hover" and look.light[1].vcolor[1] == C.inkHi[1] and look.light[1].vcolor[4] == 1, "hover: a bright line")
             assert(look.plate.fill.shown and a.tagLabel.font[3] == "" and a.tagLabel.tc[1] == C.inkHi[1], "hover: the name on its tag")
             assert(look.plate.ring[1].vcolor[1] == C.ctlEdgeHi[1] and b.look.state == "rest", "a cool edge; the others stay pale")
             a:GetScript("OnLeave")(a)
@@ -29501,7 +29501,7 @@ do
             assert(hints and hints.shown and #hints.lines == 4, "four lines of keys")
             assert(hints.lines[1].text == ns.L("Ziehen: verschieben (Umschalt: ohne Einrasten)")
                 and hints.lines[4].text == ns.L("H: diesen Griff ausblenden, Umschalt+H: alle wieder zeigen"), "the texts the tooltips had")
-            assert(hints.points[1][1] == "BOTTOM" and hints.points[1][2] == UIParent and hints._mouse == nil, "at the bottom of the screen, taking no mouse")
+            assert(hints.points[1][1] == "BOTTOMLEFT" and hints.points[1][2] == UIParent and hints._mouse == nil, "in a screen corner, taking no mouse")
             local title, lines = nil, 0
             local setText, addLine = GameTooltip.SetText, GameTooltip.AddLine
             GameTooltip.SetText = function(_, t) title = t end
@@ -29524,7 +29524,7 @@ do
         EditModeManagerFrame = nil
         EventRegistry:Trigger("EditMode.Enter")
         local hints, dock = Look.Hints(), ns.EditDock.Frame()
-        assert(hints.shown and hints.points[1][1] == "TOPLEFT" and hints.points[1][2] == dock and hints.points[1][3] == "BOTTOMLEFT", "under the panel")
+        assert(hints.shown and hints.points[1][1] == "BOTTOMLEFT" and hints.points[1][2] == UIParent and dock, "in the corner with the panel open too")
         assert(dock:GetFrameLevel() > ns.Mover._overlay("XPBar"):GetFrameLevel(), "the panel stays above the handles")
         EventRegistry:Trigger("EditMode.Exit")
         assert(not hints.shown)

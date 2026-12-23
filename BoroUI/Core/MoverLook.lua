@@ -81,21 +81,22 @@ function Look.Dress(o, text)
     o.tag, o.tagLabel, o.count = tag, label, count
     o.look = { dark = dark, light = light, plate = plate }
 
-    -- Rest: pale. Mouse over it: bright, name on a tag. Selected: gold (Glut rule).
+    -- Rest: quiet but readable. Mouse over it: bright, name on a tag. Selected: gold (Glut rule).
+    local REST_ALPHA = 0.75
     local function paint(on)
         local sel = Mover.SelectedOverlay() == o
         local px = T.PixelSize(o)
         local thick = (sel and 2 or 1) * px
-        local c = sel and C.gold or (on and C.text or C.ctlEdge)
-        box(dark, o, 0, thick + 2 * px, C.pitch, (sel or on) and 0.7 or 0.4)
-        box(light, o, px, thick, c, c[4] or 1)
+        local c = sel and C.gold or (on and C.inkHi or C.inkSoft)
+        box(dark, o, 0, thick + 2 * px, C.pitch, (sel or on) and 0.8 or 0.6)
+        box(light, o, px, thick, c, (sel or on) and 1 or REST_ALPHA)
         local shield = sel or on or false
         o.look.state = sel and "selected" or (on and "hover" or "rest")
         plate:SetShown(shield)
         plate:SetRing(sel and C.gold or C.ctlEdgeHi)
-        local ink = sel and C.lite or (on and C.inkHi or C.inkSoft)
+        local ink = sel and C.lite or (on and C.inkHi or C.text)
         label:SetFont(T.bodyBold, T.fs.sm, shield and "" or "OUTLINE")
-        label:SetTextColor(ink[1], ink[2], ink[3], shield and 1 or 0.8)
+        label:SetTextColor(ink[1], ink[2], ink[3], 1)
         local stacked = sel and counted == o and countOf > 1
         if stacked then count.text:SetText(countAt .. " / " .. countOf) end
         count:SetShown(stacked)
@@ -267,8 +268,8 @@ local function placeHints()
         hints:SetSize(wide + 24, #HINTS * 16 + 16)
     end
     hints:ClearAllPoints()
-    if at == "dock" then hints:SetPoint("TOPLEFT", dock, "BOTTOMLEFT", 0, -2)
-    else hints:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 10) end
+    -- A screen corner: the middle belongs to the elements that are being placed.
+    hints:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 16, 16)
     hints:Show()
 end
 
