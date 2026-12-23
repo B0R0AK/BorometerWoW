@@ -413,6 +413,8 @@ drawBox = function(el)
             local file = e and e.font and ns.Look:FontPath(e.font) or Theme.bodyBold
             local px = sizeOf(el.key) * scale
             Theme:ApplyOutline(b.text, file, px, e and e.outline, "", 1)
+            local ink = OF.SampleColor(e)
+            b.text:SetTextColor(ink[1], ink[2], ink[3])
             local th = b.text:GetStringHeight()
             b:SetSize(math.max(8, b.text:GetStringWidth() or 30), (th and th > 0) and th or px)
         end
@@ -1083,6 +1085,38 @@ local function build()
     local textParts = { fontLabel, fontPick, outlineLabel, outlinePick }
     textParts.align = { alignLabel, alignPick }  -- shown for the name only
     D._textStyle = { font = fontPick, outline = outlinePick, align = alignPick }  -- tests
+    -- Colour of the text; "Standard" stores nothing.
+    do
+        local label = Theme:Text(inspector, nil, C.dim, "label")
+        label:SetText(L("Farbe"))
+        local function set(v, rgb)
+            if not picked then return end
+            local e = entry(picked, true)
+            -- "Eigene Farbe" from the list starts with the colour shown now.
+            if v == "custom" and not rgb then rgb = copy(OF.SampleColor(e)) end
+            e.color, e.rgb = v, rgb
+            apply()
+        end
+        local parts
+        local function changed()
+            redraw()
+            parts[2]:Refresh()
+            parts[3]:Refresh()
+        end
+        local list = UI.Dropdown(inspector, 200, function()
+            local out = { { "default", "Standard" }, { "class", "Klassenfarbe" } }
+            -- The power's colour for texts that can show power.
+            if picked == "power" or SLOT_INDEX[picked] then out[3] = { "power", "Kraftfarbe" } end
+            out[#out + 1] = { "custom", "Eigene Farbe" }
+            return out
+        end, function() return textGet("color") or "default" end,
+            function(v) set(v ~= "default" and v or nil) end, function() changed() end)
+        local swatch = UI.ColorSwatch(inspector, function() return OF.SampleColor(picked and entry(picked)) end,
+            function(rgb) set("custom", rgb) end, function() changed() end,
+            function() return textGet("color") == "custom" end)
+        parts = { label, list, swatch }
+        textParts.color, D._textStyle.color, D._textStyle.swatch = parts, list, swatch
+    end
     local reset = UI.Button(inspector, "Element zurücksetzen", 180, function()
         if picked then D.ResetElement(picked) end
     end)
@@ -1235,15 +1269,21 @@ local function build()
         outlinePick:SetPoint("TOPLEFT", 345, ty)
         for _, part in ipairs(textParts) do part:SetShown(isText) end
         if isText then fontPick:Refresh() outlinePick:Refresh() end
+        for i, part in ipairs(textParts.color) do
+            part:ClearAllPoints()
+            part:SetPoint("TOPLEFT", i == 1 and 0 or i == 2 and 70 or 285, ty - (i == 1 and 40 or 36))
+            part:SetShown(isText)
+            if isText and i > 1 then part:Refresh() end
+        end
         local isName = picked == "name"
         for i, part in ipairs(textParts.align) do
             part:ClearAllPoints()
-            part:SetPoint("TOPLEFT", i == 1 and 0 or 110, ty - (i == 1 and 40 or 36))
+            part:SetPoint("TOPLEFT", i == 1 and 0 or 110, ty - (i == 1 and 76 or 72))
             part:SetShown(isName)
         end
         if isName then textParts.align[2]:Refresh() end
         note:ClearAllPoints()
-        note:SetPoint("TOPLEFT", 0, (not has and -244) or (isAura and -244) or (isBuff and -200) or (isText and (ty - (isName and 74 or 38)))
+        note:SetPoint("TOPLEFT", 0, (not has and -244) or (isAura and -244) or (isBuff and -200) or (isText and (ty - (isName and 110 or 74)))
             or (anyStyle and -134 or -98))
     end
 
