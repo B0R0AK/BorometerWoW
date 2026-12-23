@@ -214,6 +214,38 @@ local function protect(f)
 end
 S.protect = protect  -- tests: a secure button of a module, guarded like in the client
 
+-- Secure handler frames (SecureHandlerClickTemplate and relatives): frame references, and
+-- S.secure(frame, "_onclick") runs a snippet the way the client's secure code does: Show and Hide
+-- are not blocked in combat, and a shown or hidden frame runs its own _onshow / _onhide.
+function widget:SetFrameRef(label, f) self:SetAttribute("frameref-" .. label, f) end
+local function handle(f)
+    return setmetatable({}, { __index = function(_, k)
+        if k == "GetFrameRef" then return function(_, label) return handle(f.attr["frameref-" .. label]) end end
+        if k == "SetBindingClick" then
+            return function(_, _, key, name) f.bindings = f.bindings or {}; f.bindings[key] = name end
+        end
+        if k == "ClearBindings" then return function() f.bindings = {} end end
+        if k == "Show" or k == "Hide" then
+            return function()
+                local was = f.shown
+                widget[k](f)
+                local snippet = f.attr[k == "Show" and "_onshow" or "_onhide"]
+                if snippet and was ~= f.shown then S.secure(f, k == "Show" and "_onshow" or "_onhide") end
+            end
+        end
+        return function(_, ...) return widget[k](f, ...) end
+    end })
+end
+function S.secure(f, attr, ...)
+    return assert(loadstring("local self = ...\n" .. f.attr[attr]))(handle(f), ...)
+end
+function SetRaidTargetIconTexture(t, i) t.raidIcon = i end
+function HasLFGRestrictions() return false end
+function UnitInBattleground() return nil end
+function InitiateRolePoll() end
+C_PartyInfo = { DoReadyCheck = function() end, DoCountdown = function() end, ConvertToRaid = function() end,
+    ConvertToParty = function() end }
+
 -- Visible like in the client: shown, and every parent shown too.
 local function reallyVisible(f)
     while f do

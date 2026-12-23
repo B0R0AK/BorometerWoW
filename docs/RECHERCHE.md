@@ -289,7 +289,7 @@ Quelle: Baganator-Code (Kopie in `MiliUIPackage/MiliUI`, `AddOns/Baganator`), Sk
 | D46 | Eigene Buff-/Debuff-Fenster (CustomAuraContainerTemplate): entstehen in Forever ohne Fehler; Auren im Kampf und in Instanzen (geheim) aktualisieren sich; Restzeit, Stapel, Spirale, Typfarbe der Debuffs, goldenes Pulsieren im Ablauffenster; Sortieren (Restzeit/Name), Nur eigene, Dauerhafte aus; Rechtsklick bricht Buff ab, Tooltip; Waffenverzauberungen; Wachsen links/rechts, oben/unten; Änderungen nach dem Kampf; Blizzards Leisten bleiben aus (Edit Mode) | PlayerAuras |
 | D47 | Designs der eigenen Einheitenfenster: Flach, Porträt (SetPortraitTexture, Zielwechsel), Glühendes Metall, Glas, Kompakt; Wechsel außerhalb des Kampfes ohne Fehler, Texte lesbar, Ziel des Ziels ohne Porträt | OwnFrames |
 | D48 | Skin-Überarbeitung: Listenzeilen (Freunde, Ruf, Berufe, Gruppensuche, Post, Sammlungen) ohne Blizzard-Grafik, Haarlinie, Hover, gewählte Zeile golden; keine doppelte Fläche bei Ruf; goldene Beschriftungen hell; Regler und Balken; Kontrast „Hoch“; keine Fehler beim Öffnen aller Fenster | Lists, Window, Look |
-| D49 | Gruppen-Steuerung als Knopf: Knopf nur in Gruppe/Raid, Klick öffnet/schließt Blizzards Manager unter dem Knopf, Lasche am Rand unsichtbar und nicht klickbar, Markierungen/Bereitschaftscheck funktionieren, kein Taint und kein ADDON_ACTION_BLOCKED (auch im Kampf), Edit Mode mit erzwungenen Gruppenfenstern | RaidControl |
+| D49 | Gruppen-Steuerung als Pille und eigene Karte (23.12.2026): Pille nur in Gruppe/Raid mit Größe und Rollen, Klick und Escape öffnen/schließen die Karte auch im Kampf, Aktionen und Weltmarkierungen funktionieren, Blizzards Lasche unsichtbar, kein Taint und kein ADDON_ACTION_BLOCKED; Einzelheiten im Abschnitt „Gruppen-Steuerung, Pille und Karte“ | RaidControl |
 | D50 | Skin-Revision: Dauer-Farbe der Blizzard-Buffs hält (SetVertexColor-Hook auf Duration ersetzt die Textfarbe nicht?), Charakterfenster beim ersten Öffnen ohne ScrollBox-Fehler, Tastenbelegung bleibt nach Aktionswechsel ausgeblendet/oben rechts, Dungeon Journal wird ohne Poll gefunden | Skins |
 
 ## `/boro perf` und Performance der Einheitenfenster (02.12.2026): geprüft und offen
@@ -911,27 +911,28 @@ Quelle: `Jods-GH/AbilityTimeline`, Tag v1.0.3 (Commit 523055e vom 02.12.2026), i
 17. Kampf: Fenster im Kampf öffnen und einen Testlauf starten („Show Test Timers“); kein Fehler, die Anzeigen im Spiel sehen aus wie ohne Skin.
 18. Annahme `Font:GetFont()`: gibt den Pfad der gesetzten Schrift zurück (BoroUI vergleicht ohne Groß-/Kleinschreibung und Schrägstrich-Richtung). Gäbe der Client etwas anderes zurück, hielte BoroUI seine Schriften für überschrieben und liefe bei offenem Fenster viermal je Sekunde durch das ganze Fenster: mit `/boro perf` (Eintrag Skins) bei offenem Fenster prüfen.
 
-## Raid-Steuerung (02.12.2026): belegt und im Spiel prüfen
+## Gruppen-Steuerung, Pille und Karte (23.12.2026): belegt und im Spiel prüfen
 
-**Belegt aus Quelltext** (Forever 1.60.1, `Blizzard_CompactRaidFrames/Mainline`)
-- `CompactRaidFrameManager` hat keine sichere Vorlage; Markierungsknöpfe (`CRFManagerRaidIconButtonTemplate`) sind gewöhnliche Knöpfe, `OnClick` ruft `SetRaidTarget`, `RemoveRaidTargets`, `PlaceRaidMarker`, `ClearRaidMarker`. `backgroundTexture` wechselt nur den Atlas (`GM-button-marker-available/hover/pressed/selected/applied/appliedSelected/disabled`).
-- `…_Expand`/`…_Collapse` schreiben `collapsed`, setzen `SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0 bzw. -200, -140)` ohne `ClearAllPoints`, zeigen/verstecken `displayFrame`, `toggleButtonBack/Forward`, `BottomButtons`. Aufrufer: `OnLoad` (Collapse) und `RaidFrameToggleButtonMixin:OnClick` (beide Umschaltknöpfe rufen `…_Toggle`), dazu Gamepad.
-- `…_UpdateOptionsFlowContainer` baut die Zeilen bei jeder Aktualisierung neu (`FlowContainer_RemoveAllObjects`, `AddObject`), setzt den Hintergrund-Atlas und die Höhe des Managers; `editMode` ist immer sichtbar, die übrigen Werkzeuge nur für Leitung/Raid.
-- `CRFRaidMarkersMixin:SetTab` schreibt `activeTab`, setzt Atlas und Schriftobjekt der Reiter und deren Breite aus der Textbreite.
+**Belegt aus Quelltext** (Forever, `.refs/wow-ui-forever`)
+- Forever lädt `Blizzard_CompactRaidFrames/Mainline` (`[Family]` im TOC). `CompactRaidFrameManager` hat keine sichere Vorlage; `OnLoad` klappt ihn ein, nur seine beiden Umschaltknöpfe (und das Gamepad) öffnen ihn.
+- Blizzards Knöpfe rufen: `C_PartyInfo.DoReadyCheck()`, `InitiateRolePoll()`, `C_PartyInfo.DoCountdown(10)`, im Modus-Dropdown `C_PartyInfo.ConvertToRaid()`/`ConvertToParty()`. Frei: Bereitschaftscheck und Countdown für Leitung oder Assistenz in einer Gruppe, Rollenabfrage zusätzlich `not HasLFGRestrictions() and not UnitInBattleground("player")`, das Dropdown nur für die Leitung. Markierungen sichtbar für alle in einer Gruppe, im Raid nur für Leitung/Assistenz.
+- API-Doku: `DoReadyCheck`, `DoCountdown`, `ConvertToRaid`, `PlaceRaidMarker`, `ClearRaidMarker` tragen `HasRestrictions = true`, keine `IsProtectedFunction`; `InitiateRolePoll` trägt nichts. Was `HasRestrictions` für Addon-Aufrufe heißt, steht nicht im Quelltext. BigWigs ruft `C_PartyInfo.DoCountdown` und `ConvertToRaid` aus Addon-Code (`Plugins/Pull.lua`, `Tools/AutoInvite.lua`).
+- `SecureTemplates.lua`: `SECURE_ACTIONS.worldmarker` liest `marker` und `action` (`set` → `PlaceRaidMarker(marker or 1)`, `clear` → `ClearRaidMarker(marker)`, sonst umschalten). `WORLD_RAID_MARKER_ORDER = { 8, 4, 1, 7, 2, 3, 6, 5 }` (Reihenfolge Totenkopf … Stern); daraus je Zielsymbol 1–8 die Weltmarkierung 5, 6, 3, 2, 7, 1, 4, 8.
+- Die Filter (Tank/Heiler/Schaden, Gruppen) und „verbergen“ (`raidOptionIsShown`) wirken auf Blizzards Raidfenster; BoroUIs eigene Fenster lesen sie nicht.
 
 **Offen / im Spiel prüfen** (Annahmen)
-1. Sicherer Klick: `type = "click"` mit `clickbutton = CompactRaidFrameManagerToggleButtonForward` öffnet und schließt, auch wenn dieser Knopf gerade versteckt ist (offen versteckt Blizzard ihn) und BoroUI ihm die Maus genommen hat (`Button:Click()` auf versteckten Knöpfen). Schließt die Karte nicht: melden, dann braucht es je Zustand den sichtbaren Knopf.
-2. Dasselbe im Kampf: öffnen, schließen, Markierung setzen, Weltmarkierung setzen; kein „Aktion blockiert“, kein Taint-Fehler (`/console taintLog 1`).
-3. Mit „Tastendruck beim Drücken“ an und aus (CVar `ActionButtonUseKeyDown`): ein Klick schaltet genau einmal um.
-4. Der Manager ist in Forever nicht geschützt (`/dump CompactRaidFrameManager:IsProtected()`); Setzen unter die geschützte Kachel im Kampf ohne Fehler.
-5. Zustandstreiber `[group]`: Kachel erscheint mit der Gruppe (auch im Kampf) und verschwindet danach; verträgt sich mit dem Verschiebemodus (Griff der Kachel außerhalb einer Gruppe).
-6. Kachel: Symbol, Wort und goldener Zähler passen in die Breite; Zähler im Raid sinnvoll (Größe der Instanz, sonst 40).
-7. Karte: Kopfband (40 px) liegt hinter Titel und Zähler und endet über der ersten Zeile; als Leitung liegt das Modus-Dropdown sauber im Kopf.
-8. Werkzeuge: Symbole in weicher Tinte lesbar, Hover-Schimmer sichtbar, gesperrte bleiben blass (Blizzards Alpha 0,5); „alle Assistent“ an ist golden.
-9. Segmentschalter: gewählt hell, der andere leise; nach Klick auf den anderen Reiter folgt die Farbe ein Bild später; Reiterbreite unverändert.
-10. Markierungen: dunkle Kästen ohne Goldrahmen, Symbole farbig; goldener Ring am Zeichen des Ziels (Reiter „Unit“) bzw. an gesetzten Weltmarkierungen; folgt Zielwechsel und Setzen innerhalb eines Bildes nach Klick oder Ereignis.
-11. Raid: Rollen- und Gruppenfilter grau statt gold, die Auswahl bleibt erkennbar.
-12. Verlassen-Knöpfe ruhig, Schrift lesbar, Hover sichtbar.
+1. Klick auf die Pille öffnet und schließt die Karte, auch im Kampf (`SecureHandlerClickTemplate`, `_onclick`, `SetFrameRef`; die Karte als Kind mit `SecureHandlerShowHideTemplate` gilt dem sicheren Schnipsel als geschützter Rahmen). Kein „Aktion blockiert“, kein Taint (`/console taintLog 1`).
+2. Escape schließt die offene Karte, auch im Kampf (`_onshow`: `SetBindingClick(true, "ESCAPE", "BorometerRaidControl")`, `_onhide`: `ClearBindings`), und ist danach wieder frei (Spielmenü, Ziel lösen). Solange die Karte offen ist, geht Escape zuerst an sie.
+3. Klick neben die Karte schließt sie außerhalb des Kampfes; im Kampf bleibt sie offen, ohne Fehler.
+4. Bereitschaftscheck, Rollenabfrage, Countdown (10 s), In Raid/Gruppe umwandeln aus Addon-Code (`HasRestrictions`): wirken außerhalb des Kampfes; im Kampf und in einer Begegnung prüfen, ob der Client sie verweigert (dann still oder mit „Aktion blockiert“? Falls blockiert: melden, dann werden es sichere Knöpfe mit `/readycheck` usw.).
+5. Weltmarkierungen: Linksklick setzt (auf eine gesetzte: versetzt), Rechtsklick entfernt, das Kreuz entfernt alle; auch im Kampf; mit `ActionButtonUseKeyDown` an und aus je genau eine Aktion. Die Symbole passen zur gesetzten Markierung (Zuordnung 5, 6, 3, 2, 7, 1, 4, 8).
+6. Globale Texte vorhanden: `READY_CHECK`, `ROLE_POLL`, `CONVERT_TO_RAID`, `CONVERT_TO_PARTY`, `WORLD_MARKER1…8`, `REMOVE_WORLD_MARKERS` (sonst stehen BoroUIs eigene Texte da; Tooltip der Markierung fehlt dann).
+7. Rollen in der Pille: `UnitGroupRolesAssigned` für `player`, `partyN`, `raidN` ist nicht geheim, auch im Kampf und in Instanzen; sonst zeigt die Pille dort nur die Größe (kein Fehler). In einer Gruppe ohne zugewiesene Rollen nur die Größe.
+8. `UnitIsGroupLeader("player")`/`UnitIsGroupAssistant("player")` nicht geheim; sonst bleiben die Aktionen aus.
+9. Pille: Form (Radius 11 auf 24 px) wirkt als Pille, auch mit „weichen“ oder eckigen Ecken (dort bewusst nicht); Breite passt zu Größe und Rollen; ändert sich der Text im Kampf, steht er bis zum Kampfende über oder unter der alten Breite.
+10. Zustandstreiber `[group]`: Pille erscheint mit der Gruppe (auch im Kampf); löst sich die Gruppe mit offener Karte auf, verschwindet beides, und Escape ist frei.
+11. Blizzards Manager: Lasche am Rand bleibt unsichtbar und nicht klickbar, auch nach Gruppenwechseln; Edit Mode mit erzwungenen Gruppenfenstern unverändert.
+12. Karte im Rand des Bildschirms (Pille unten oder rechts): `SetClampedToScreen` hält sie sichtbar.
 
 ## Berufefenster (02.12.2026): belegt und im Spiel prüfen
 

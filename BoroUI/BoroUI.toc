@@ -247,7 +247,7 @@ Modules\OwnFrames\CastOptions.lua
 Modules\OwnFrames\DesignerCast.lua
 Modules\OwnFrames\DesignerAuras.lua
 Modules\Auras\PlayerAuras.lua
-Modules\RaidControl\Manager.lua
+Modules\RaidControl\Card.lua
 Modules\RaidControl\RaidControl.lua
 Modules\WorldMap\MapData.lua
 Modules\WorldMap\LeatrixRead.lua
