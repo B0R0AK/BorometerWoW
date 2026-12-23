@@ -9,7 +9,7 @@ local Theme = ns.Theme
 local C = Theme.color
 
 Card.HEAD = 28   -- height of the head band
-Card.PAD = 10    -- inner side padding
+Card.PAD = 12    -- inner side padding: flush with the titles and counters (Rows.INSET + Rows.PAD)
 local HEAD, PAD = Card.HEAD, Card.PAD
 
 -- Builds the tracker; returns its parts. onToggle: a click on the fold button.
@@ -24,20 +24,15 @@ function Card.Build(o, onToggle)
     card:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1))
     ui.cardPlate = Theme:Plate(card, { radius = Theme.radius.popover, grad = Theme.grad.lift1, ring = C.hair,
         keepRing = true, lit = true })
-    -- Head band, clipped to its height, with a hairline under it.
+    -- Head band: only a hairline under it, the card is one surface.
     local band = CreateFrame("Frame", nil, card)
     band:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
     band:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
     band:SetHeight(HEAD)
-    band:SetClipsChildren(true)
-    local inner = CreateFrame("Frame", nil, band)
-    inner:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    inner:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    Theme:Plate(inner, { radius = Theme.radius.popover, fill = C.pitch, alpha = 0.45, ring = false, keepRing = true })
-    local bandLine = Theme:Hairline(band, band, "bottom", C.hair)
-    bandLine:ClearAllPoints()
-    bandLine:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT", 1, 0)
-    bandLine:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT", -1, 0)
+    ui.bandLine = Theme:Hairline(band, band, "bottom", C.hairStrong)
+    ui.bandLine:ClearAllPoints()
+    ui.bandLine:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT", PAD, 0)
+    ui.bandLine:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT", -PAD, 0)
     -- "Nur Kopf": the head band as a plate of its own; the quests stand free.
     local headOnly = CreateFrame("Frame", nil, frame)
     headOnly:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
@@ -53,7 +48,7 @@ function Card.Build(o, onToggle)
     content:SetSize(o.width, HEAD)
     local head = Theme:Display(frame, "headline", C.text)
     head:SetPoint("LEFT", frame, "TOPLEFT", PAD, -HEAD / 2)
-    head:SetText(L("Quests"))
+    head:SetText(Theme.Upper(L("Quests")))
     -- Count beside the title (not gold).
     local count = Theme:Display(frame, "headline", C.dim)
     count:SetPoint("LEFT", head, "RIGHT", 7, 0)
@@ -80,9 +75,12 @@ function Card.Build(o, onToggle)
 end
 
 -- Paints the surface by `background` (card | glass | head | none) and its opacity.
-function Card.Paint(ui, o)
-    -- The look "Faden" stands free over the world.
-    local bg = ns.QuestTrackerRows.Style(o) == "thread" and "none" or o.background or "card"
+function Card.Paint(ui, o, collapsed)
+    local R = ns.QuestTrackerRows
+    -- The look "Faden" stands free over the world, its head flush with the titles.
+    local bg = R.Style(o) == "thread" and "none" or o.background or "card"
+    ui.head:SetPoint("LEFT", ui.frame, "TOPLEFT", R.INSET + R.TextX(o), -HEAD / 2)
+    ui.bandLine:SetShown(not collapsed)
     local alpha = o.bgAlpha or 0.85
     local whole = bg == "card" or bg == "glass"
     local plate = ui.cardPlate
@@ -100,8 +98,13 @@ function Card.Paint(ui, o)
     end
 end
 
--- Fonts of the head band.
+-- Fonts of the head band; free over the world with an outline.
 function Card.Fonts(ui, o)
+    local small = math.max(Theme.fs.micro, o.headSize - 2)
     Theme:SetRole(ui.head, "headline", C.text, o.headSize)
-    Theme:SetRole(ui.count, "headline", C.dim, math.max(Theme.fs.micro, o.headSize - 2))
+    Theme:SetRole(ui.count, "headline", C.dim, small)
+    local edge = ns.QuestTrackerRows.Style(o) == "thread" and "outlineshadow" or nil
+    Theme:ApplyOutline(ui.head, Theme.display, o.headSize, edge)
+    Theme:ApplyOutline(ui.count, Theme.display, small, edge)
+    Theme:ApplyOutline(ui.glyph, Theme.body, Theme.fs.lg, edge)
 end

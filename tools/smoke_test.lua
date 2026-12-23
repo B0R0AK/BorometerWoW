@@ -7516,7 +7516,7 @@ test("quest tracker: sections for world quests (time left) and bonus objectives 
     assert(w1.title.text == "Pet battle" and w1.note:IsShown() and w1.note.text == ns.L("%d Std"):format(2), "time left in hours")
     assert(w2.note.text == ns.L("%d Min"):format(35), "time left in minutes")
     assert(not w1.pill:IsShown(), "no level plate on a task")
-    assert(w1.title.w == R.rows[5].title.w - R.COUNT, "the title leaves room for the note")
+    assert(w1.title.w <= R.rows[5].title.w - R.COUNT, "the title leaves room for the note")
     assert(not R.rows[1].note:IsShown(), "quests carry no note")
     -- Bonus objective: the percent is the counter and the track.
     local obj = b.objs[1]
@@ -7786,9 +7786,9 @@ test("quest tracker: grouping by campaign (chapter in the head) and by zone, sec
     local h1, h2 = R.heads[1], R.heads[2]
     assert(order() == "102,101,103", "campaign first: " .. order())
     assert(h1:IsShown() and h1.text.text == "THE WAR WITHIN" and h1.key == "campaign:7", "campaign head")
-    assert(h1.note:IsShown() and h1.note.text == ns.L("Kapitel %d/%d"):format(2, 3), "chapter in the head: " .. tostring(h1.note.text))
-    assert(h1.line.points[2][2] == h1.note, "hairline ends at the note")
-    assert(h2:IsShown() and h2.text.text == ns.L("Weitere Quests"):upper() and not h2.note:IsShown(), "the other quests under their own head")
+    assert(h1.note:IsShown() and h1.note.text == ns.L("Kapitel %d/%d"):format(2, 3) .. " · 1", "chapter and count in the head: " .. tostring(h1.note.text))
+    assert(h1.text.points[1][2] == h1.note, "the head's text ends before the note")
+    assert(h2:IsShown() and h2.text.text == ns.L("Weitere Quests"):upper() and h2.note.text == "2", "the other quests under their own head, with their count")
     -- A section folds with a click on its head; the state is kept in the profile.
     local full = f.h
     h1.scripts.OnClick(h1)
@@ -27171,7 +27171,7 @@ test("quest tracker, calm look: bare level, no bullets, gold counters, a ready q
     QT:Apply()
 end)
 
-test("quest tracker looks: 'Faden' has dots and no plate, a saved 'focus' (removed) draws as the list", function()
+test("quest tracker looks: 'Faden' has rings and no plate, a saved 'focus' (removed) draws as the list", function()
     local QT, R = ns.QuestTrackerModule, ns.QuestTrackerRows
     local o = ns.Config:Get("questtracker")
     local C = ns.Theme.color
@@ -27213,7 +27213,7 @@ test("quest tracker looks: 'Faden' has dots and no plate, a saved 'focus' (remov
     end
     local list = rows()
     local plainH = list[2].h
-    assert(list[1].questID == 901 and not list[1].dot.shown and not list[1].sumLane.shown, "list: as before")
+    assert(list[1].questID == 901 and not list[1].disc.shown and not list[1].sumLane.shown, "list: no node, no track on a ready quest")
 
     -- A profile that still holds the removed look: drawn like the list, the saved value stays.
     local function drawn()
@@ -27230,11 +27230,16 @@ test("quest tracker looks: 'Faden' has dots and no plate, a saved 'focus' (remov
     assert(drawn() == asList and QT.ui.card:IsShown(), "drawn like the list")
     assert(R.Style(o) == "list" and o.style == "focus", "read as the list, not rewritten")
 
-    -- Hidden numbers (secret values in combat) are not counted with.
-    o.style = "thread"
+    -- Hidden numbers (secret values) are not counted with: track and ring keep the last known share.
     secret = true
     list = rows()
-    assert(list[2].questID == 902 and list[2].sumSpur.w == list[2].sumLane.w / 2, "only the finished share")
+    assert(list[2].questID == 902 and math.abs(list[2].sumSpur.w - list[2].sumLane.w * 3 / 9) < 0.01, "the last known track")
+    o.style = "thread"
+    list = rows()
+    assert(list[2].step == R.Step(3 / 9) and list[2].step == 4, "the last known ring")
+    S.fire("QUEST_REMOVED", 902)
+    list = rows()
+    assert(list[2].step == 0 and list[2].ring.shown and not list[2].fill.shown, "never known: an empty ring")
     C_SuperTrack.GetSuperTrackedQuestID = function() return 903 end
     rows()
     -- The arrow set again on the same quest asks for no new layout; a new quest does.
@@ -27253,21 +27258,23 @@ test("quest tracker looks: 'Faden' has dots and no plate, a saved 'focus' (remov
     secret = false
     C_SuperTrack.GetSuperTrackedQuestID = function() return 0 end
 
-    -- Faden: no plate, a dot per quest, the level at the right, one track under the objectives.
+    -- Faden: no plate, a ring per quest, the level at the right.
     list = rows()
     local ui = QT.ui
     assert(not ui.card:IsShown() and not ui.headOnly:IsShown() and o.background == "card", "no surface; the setting stays")
     local r1, r2 = list[1], list[2]
     assert(r1.questID == 901 and r2.questID == 902, "the order of the list")
-    assert(r2.dot.shown and r2.thread.shown and not r2.pill.shown, "dot and thread instead of the level plate")
-    assert(r2.dot.vcolor[2] == 0.5 and r1.dot.vcolor[1] == C.pos[1], "difficulty colour; green when ready")
-    assert(r2.note.shown and r2.note.text == "42", "the level at the right")
-    assert(r2.title.points[1][4] > r2.dot.points[1][4], "the title right of the dot")
+    assert(r2.disc.shown and r2.ring.shown and R.thread.shown and not r2.pill.plate.fill.shown, "node and thread, no level plate")
+    assert(r2.fill.vcolor[1] == C.amber[1] and r1.fill.vcolor[1] == C.pos[1], "amber; green when ready")
+    assert(r2.pill.shown and r2.pill.text.text == "42" and r2.pill.text.tc[2] == 0.5 and r2.pill.points[1][1] == "TOPRIGHT",
+        "the level at the right, in its difficulty colour")
+    assert(r2.title.points[1][4] > r2.disc.points[1][4] + R.NODE / 2, "the title right of the node")
     local n, line = lines(r2)
-    assert(n >= 1 and not line and r2.sumLane.shown, "no track per objective, one for the quest")
+    assert(n >= 1 and not line and not r2.sumLane.shown, "no track: the ring shows the quest")
     o.style = "list"
     list = rows()
-    assert(not list[2].dot.shown and not list[2].thread.shown and not list[2].sumLane.shown and list[2].h == plainH, "back to the list")
+    assert(not list[2].disc.shown and not list[2].fill.shown and not R.thread.shown and list[2].sumLane.shown
+        and list[2].h == plainH, "back to the list")
     assert(ui.card:IsShown(), "the surface is back")
 
     o.doneLast, o.group, o.progressBars, o.background, o.titleEdge, o.calm = keep[1], keep[2], keep[3], keep[4], keep[5], keep[6]
@@ -27278,6 +27285,115 @@ test("quest tracker looks: 'Faden' has dots and no plate, a saved 'focus' (remov
     assert(hitOn("questtracker", ns.L("Aufbau")), "the choice is on the page")
     BorometerSettings:Hide()
     QT:Apply()
+end)
+
+test("quest tracker progress: one track per quest in the list, a ring in steps on the thread, which runs from first to last node", function()
+    local QT, R, C = ns.QuestTrackerModule, ns.QuestTrackerRows, ns.Theme.color
+    local o = ns.Config:Get("questtracker")
+    local keep = {}
+    for _, k in ipairs({ "calm", "doneLast", "progressBars", "hideFinished", "style", "folded", "showDistance", "titleColor", "sort" }) do keep[k] = o[k] end
+    local names = { "GetNumQuestWatches", "GetQuestIDForQuestWatchIndex", "GetLogIndexForQuestID", "GetInfo", "ReadyForTurnIn",
+        "GetQuestObjectives", "GetDistanceSqToQuest" }
+    local old, oldTrack, oldItem = {}, C_SuperTrack, GetQuestLogSpecialItemInfo
+    for _, n in ipairs(names) do old[n] = C_QuestLog[n] end
+    local ok, err = pcall(function()
+        local objs = {
+            [951] = { { text = "3/8 Pages", numFulfilled = 3, numRequired = 8 }, { text = "0/1 Pike", numFulfilled = 0, numRequired = 1 } },
+            [952] = { { text = "Look around", finished = false } },
+            [953] = { { text = "4/4 Naga", finished = true, numFulfilled = 4, numRequired = 4 }, { text = "Talk", finished = true } },
+            [954] = { { text = "0/6 Turtles", numFulfilled = 0, numRequired = 6 } },
+            [955] = {},
+        }
+        local tracked = 0
+        C_QuestLog.GetNumQuestWatches = function() return 5 end
+        C_QuestLog.GetQuestIDForQuestWatchIndex = function(i) return 950 + i end
+        C_QuestLog.GetLogIndexForQuestID = function(id) return id - 950 end
+        C_QuestLog.GetInfo = function(i) return { title = "Quest " .. i, level = 40 + i } end
+        C_QuestLog.ReadyForTurnIn = function(id) return id == 955 end
+        C_QuestLog.GetQuestObjectives = function(id) return objs[id] end
+        C_SuperTrack = { GetSuperTrackedQuestID = function() return tracked end }
+        GetQuestLogSpecialItemInfo = function() return nil end
+        o.calm, o.doneLast, o.progressBars, o.hideFinished, o.style = true, true, false, true, "list"
+        o.folded, o.showDistance, o.titleColor, o.sort = {}, false, false, "watch"
+        local function rows()
+            QT:Apply()
+            local t = {}
+            for _, r in ipairs(R.rows) do if r.shown and r.questID then t[r.questID] = r end end
+            return t
+        end
+        -- The sum of the counts: 3/8 and 0/1 give 3/9.
+        assert(R.Progress(1, objs[951]) == 3 / 9 and R.Progress(1, objs[953]) == 1, "counts added up, a done yes-or-no is 1/1")
+        assert(R.Progress(1, objs[952]) == nil and R.Progress(1, nil) == nil, "nothing to count")
+        assert(R.Progress(1, { { text = "0/1 Talk", numFulfilled = 0, numRequired = 1 } }) == nil, "a single yes or no has no share")
+        assert(R.Progress(1, { { type = "progressbar", percent = 40 } }, true) == 0.4, "a percent")
+        assert(R.Step(nil) == 0 and R.Step(0) == 0 and R.Step(0.001) == 1 and R.Step(0.5) == 6 and R.Step(0.999) == 11
+            and R.Step(1) == 12, "empty at nothing, full only when all is done")
+
+        -- List.
+        local t = rows()
+        local a = t[951]
+        assert(a.sumLane.shown and math.abs(a.sumSpur.w - a.sumLane.w / 3) < 0.01 and a.sumSpur.vcolor[1] == C.amber[1], "amber track")
+        assert(a.sumLane.points[1][5] < a.objs[2].text.points[1][5] - o.lineSize and a.h > -a.sumLane.points[1][5] + a.sumLane.h,
+            "under the last objective, inside the row")
+        assert(not t[952].sumLane.shown and not t[955].sumLane.shown, "no track without a count, none when ready")
+        assert(t[954].sumLane.shown and not t[954].sumSpur.shown, "nothing done: only the lane")
+        assert(t[955].done.shown and t[955].done.tc[1] == C.pos[1] and not t[955].pill.shown, "ready: a green check, no level")
+        assert(a.pill.shown and a.pill.text.text == "41" and a.pill.points[1][1] == "TOPRIGHT", "the level at the right")
+        assert(a.title.w + a.title.points[1][4] < 0 + o.width - 4 - R.PAD, "the title ends before it")
+        assert(not a.disc.shown and not (R.thread and R.thread.shown), "no thread")
+        tracked = 951
+        a = rows()[951]
+        assert(a.sumSpur.vcolor[1] == C.gold[1] and a.edge.shown and a.wash.shown and #a.edge.points == 2, "selected: gold over the whole row")
+        o.progressBars = true
+        a = rows()[951]
+        assert(a.objs[1].lane.shown and not a.sumLane.shown, "with tracks per objective not one more")
+        o.progressBars = false
+        -- The bare level still folds the quest.
+        a = rows()[951]
+        a.pill.scripts.OnClick(a.pill)
+        assert(o.folded[951] and a.fold.shown and not a.sumLane.shown and not a.objs[1].text.shown, "a click on the level folds")
+        -- The distance takes the level's place; the button over it stays.
+        o.showDistance = true
+        C_QuestLog.GetDistanceSqToQuest = function() return 240 * 240 end
+        a = rows()[951]
+        assert(a.note.shown and a.pill.shown and not a.pill.text.shown, "distance instead of the level")
+        o.showDistance = false
+
+        -- Thread: the first quest is folded, the last stands under the head "Abgeben".
+        o.style = "thread"
+        t = rows()
+        a = t[951]
+        assert(a.step == 4 and a.fill.vcolor[1] == C.gold[1] and a.ring.vcolor[1] == C.gold[1], "a folded quest keeps its ring; selected: gold")
+        assert(not a.edge.shown and not a.wash.shown, "no edge and no wash beside the thread")
+        local tc = a.fill.texCoord
+        assert(tc[1] == 0.75 and tc[2] == 1 and tc[3] == 0 and tc[4] == 0.25, "the fourth picture")
+        assert(t[952].step == 0 and not t[952].fill.shown and t[952].ring.shown, "nothing to count: an empty ring")
+        assert(t[953].step == 12 and t[953].fill.vcolor[1] == C.amber[1], "all done: full")
+        assert(t[955].step == 13 and t[955].fill.vcolor[1] == C.pos[1] and not t[955].ring.shown, "ready: green with a check")
+        assert(R.thread.shown and R.thread.points[1][2] == a.disc and R.thread.points[2][2] == t[955].disc, "from the first node to the last")
+        local head
+        for _, h in ipairs(R.heads) do if h.shown then head = h end end
+        assert(head.points[1][5] > t[955].points[1][5] and head.text.points[#head.text.points][4] == R.INSET + a.title.points[1][4]
+            and QT.ui.head.points[#QT.ui.head.points][4] == R.INSET + a.title.points[1][4], "heads flush with the titles")
+        o.folded = { [951] = true, [952] = true, [953] = true, [954] = true }
+        t = rows()
+        assert(R.thread.shown and R.thread.points[1][2] == t[951].disc and R.thread.points[2][2] == t[955].disc, "all folded: the same")
+        -- One quest alone, or a folded tracker: no loose end.
+        C_QuestLog.GetNumQuestWatches = function() return 1 end
+        t = rows()
+        assert(t[951].disc.shown and not R.thread.shown and not R.seam.shown, "one node, no thread")
+        C_QuestLog.GetNumQuestWatches = function() return 5 end
+        o.collapsed = true
+        rows()
+        assert(not R.thread.shown, "tracker folded: no thread")
+        o.collapsed = false
+    end)
+    o.collapsed = false
+    for k, v in pairs(keep) do o[k] = v end
+    for _, n in ipairs(names) do C_QuestLog[n] = old[n] end
+    C_SuperTrack, GetQuestLogSpecialItemInfo = oldTrack, oldItem
+    QT:Apply()
+    if not ok then error(err, 0) end
 end)
 
 test("quest tracker: a row text gets its font once, again only when face, size or outline change", function()

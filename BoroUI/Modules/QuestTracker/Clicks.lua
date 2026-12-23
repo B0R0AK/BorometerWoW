@@ -125,7 +125,7 @@ function R.onClick(self, button)
 end
 
 function R.onEnter(self)
-    local c = C.tint
+    local c = self.selected and C.pickWash or C.tint
     self.wash:SetVertexColor(c[1], c[2], c[3], c[4])
     self.wash:Show()
     R.tipRow = self
@@ -152,7 +152,7 @@ function R.onEnter(self)
         ns.Theme:TipLine(GameTooltip, self.auto and L("Klick: Quest abgeben · Umschalt+Klick: Pfeil folgt ihr · Rechtsklick: Menü")
             or L("Klick: Quest öffnen · Umschalt+Klick: Pfeil folgt ihr · Rechtsklick: Menü"), true)
         ns.Theme:TipLine(GameTooltip, L("Umschalt+Klick bei offener Chat-Eingabe: Quest-Link in den Chat"), true)
-        ns.Theme:TipLine(GameTooltip, L("Klick auf die Stufe: einklappen"), true)
+        ns.Theme:TipLine(GameTooltip, L("Klick auf Stufe oder Entfernung: einklappen"), true)
     end
     GameTooltip:Show()
 end

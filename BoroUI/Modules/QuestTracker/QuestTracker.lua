@@ -14,22 +14,22 @@ ns.Config:Register("questtracker", {
     glass = true, glassAlpha = 0.5,          -- kept for old profiles; `background` decides now
     headSize = 15, titleSize = 13, lineSize = 12,
     difficultyColor = true, collapsed = false, yieldToQuestie = true,
-    calm = true,             -- calm look: level without plate, no bullets, a finished quest is one line with a check
+    calm = true,             -- calm look: bare level at the right, no bullets, a finished quest is one line with a check
     doneLast = true,         -- quests ready to hand in stand together at the end ("Abgeben")
     titleColor = false,      -- the quest's title in its difficulty colour
     tagIcon = true,          -- symbol before the title of dungeon and raid quests, "+" at the level of group quests
     dividers = false,        -- hairline between the quests of a section
     background = "card",     -- card | glass | head (only the head band has a plate) | none
     bgAlpha = 0.85,
-    showLevel = true,        -- the level plate before the title
-    progressBars = false,    -- thin tracks under objectives with a count (3/8)
+    showLevel = true,        -- the level: at the right, or on a plate before the title (calm = false)
+    progressBars = false,    -- thin tracks under objectives with a count (3/8), instead of one per quest
     hideFinished = true,     -- finished objectives left out
     onlyZone = false,        -- only quests on the current map
     sort = "watch",          -- watch (Blizzard's order) | level | distance
     combat = "show",         -- show | fade | hide
     combatAlpha = 0.35,
     folded = {},             -- [questID] = true: only the title
-    style = "list",          -- list | thread (no plate, a dot per quest); read it with Rows.Style
+    style = "list",          -- list | thread (no plate, a ring per quest on a line); read it with Rows.Style
     density = "airy",        -- airy | compact: line heights and the gap between quests
     wrap = true,             -- long titles and objectives wrap; false: shortened, in full in the tooltip
     keepBlizzardInScenario = true,  -- scenario, delve, Mythic+: Blizzard's tracker shows, BoroUI's steps aside
@@ -105,14 +105,17 @@ local function paint(r, q, o, hasItem)
     ctx.auto = Data.AutoComplete(q)
     ctx.ready = ctx.auto or (q.kind == "quest" and C_QuestLog.ReadyForTurnIn and C_QuestLog.ReadyForTurnIn(q.id)) or false
     ctx.item = hasItem
+    local folded = not q.extra and o.folded[q.id]
     if q.extra then
         ctx.objectives = q.objectives
     else
-        ctx.objectives = (not ctx.ready and not o.folded[q.id]) and C_QuestLog.GetQuestObjectives(q.id) or nil
+        -- The ring on the thread shows the progress of a folded quest too.
+        local want = not ctx.ready and (not folded or Rows.Style(o) == "thread")
+        ctx.objectives = want and C_QuestLog.GetQuestObjectives(q.id) or nil
     end
     local h = Rows.Quest(r, q, o, ctx)
     -- Glow on progress.
-    if ctx.objectives and not q.extra then ns.QuestTrackerGlow.Check(r, q.id, ctx.objectives, o.flashProgress ~= false) end
+    if ctx.objectives and not q.extra and not folded then ns.QuestTrackerGlow.Check(r, q.id, ctx.objectives, o.flashProgress ~= false) end
     return h
 end
 
@@ -131,6 +134,7 @@ local function frozenLayout(o)
             end
         end
     end
+    Rows.Thread(content, Rows.Style(o) == "thread")
 end
 
 -- Running state of one layout.
@@ -141,7 +145,7 @@ local function drawPopups(popups)
     for i, p in ipairs(popups) do
         local b, bh = Rows.Popup(i, content, p, st.o, st.width)
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", content, "TOPLEFT", Rows.PAD, st.y)
+        b:SetPoint("TOPLEFT", content, "TOPLEFT", Rows.INSET + Rows.TextX(st.o), st.y)
         st.y = st.y - bh - st.d.questGap
     end
     return true
@@ -152,6 +156,7 @@ local function drawSection(si, sec)
     local o, maxH = st.o, st.maxH
     local folded = sec.key and o.sectionFolded[sec.key] or false
     if sec.head and Scroll.Next(-st.y >= maxH) == "draw" then
+        if st.nh > 0 then st.y = st.y - math.ceil(st.d.questGap / 2) end  -- air between sections
         st.nh = st.nh + 1
         local h, hh = Rows.Head(st.nh, content, sec, o, st.width, folded)
         h:ClearAllPoints()
@@ -172,12 +177,12 @@ local function drawSection(si, sec)
             if link and not q.extra and o.folded[q.id] then link, icon = nil, nil end
             local h = paint(r, q, o, link ~= nil)
             r:ClearAllPoints()
-            r:SetPoint("TOPLEFT", content, "TOPLEFT", 2, y)
-            r:SetPoint("RIGHT", content, "RIGHT", -2, 0)
+            r:SetPoint("TOPLEFT", content, "TOPLEFT", Rows.INSET, y)
+            r:SetPoint("RIGHT", content, "RIGHT", -Rows.INSET, 0)
             r:SetHeight(h)
             if link then
                 local iy = y + r.titleTop - r.titleLine - Rows.ITEM_GAP  -- under the title line
-                if Items.Place(st.ni + 1, frame, q, link, icon, 2 + Rows.PAD, iy, combatAlpha()) then st.ni = st.ni + 1 end
+                if Items.Place(st.ni + 1, frame, q, link, icon, Rows.INSET + r.itemX, iy, combatAlpha()) then st.ni = st.ni + 1 end
             end
             -- Quests are further apart than objectives.
             st.y = y - h - st.d.questGap
@@ -222,7 +227,7 @@ local function layout()
     end
     local width = o.width
     ctx.tracked = superTracked()
-    ctx.width = width - 4
+    ctx.width = width - 2 * Rows.INSET
     if combat and Items.AnyShown() then
         Scroll.Freeze()
         frozenLayout(o)
@@ -241,7 +246,7 @@ local function layout()
     for _, sec in ipairs(sections) do total = total + #sec.quests end
     ui.count:SetText(("%d"):format(total))
     ui.glyph:SetText(collapsed and "+" or "–")
-    Card.Paint(ui, o)
+    Card.Paint(ui, o, collapsed)
 
     local d = Rows.Density(o)
     st.o, st.d, st.width, st.combat, st.maxH = o, d, width, combat, o.maxHeight
@@ -261,6 +266,7 @@ local function layout()
     else
         ns.QuestTrackerKeystone.Hide()
     end
+    Rows.Thread(content, not collapsed and Rows.Style(o) == "thread")
     local y, ni = st.y, st.ni
     if not combat then Items.HideFrom(ni + 1) end
     local height = math.max(HEAD, -y + 2)

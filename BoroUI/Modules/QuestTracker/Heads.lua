@@ -27,14 +27,10 @@ function R.Head(i, parent, sec, o, width, folded)
     if not h then
         h = CreateFrame("Button", nil, parent)
         h.text = Theme:Text(h, Theme.fs.micro, C.dimmer, "labelBold")
-        h.text:SetPoint("LEFT", h, "LEFT", R.PAD, 0)
         h.note = Theme:Text(h, Theme.fs.micro, C.dimmer, "labelBold")
-        h.note:SetPoint("RIGHT", h, "RIGHT", -R.PAD, 0)
-        h.line = h:CreateTexture(nil, "BORDER")
-        h.line:SetTexture(Theme.bar)
-        local c = C.hair
-        h.line:SetVertexColor(c[1], c[2], c[3], c[4])
-        Theme:PixelLine(h.line, true)
+        h.note:SetPoint("RIGHT", h, "RIGHT", -(R.INSET + R.PAD), 0)
+        h.text:SetPoint("RIGHT", h.note, "LEFT", -8, 0)
+        h.text:SetJustifyH("LEFT")
         h:SetScript("OnClick", headClick)
         h:SetScript("OnEnter", headEnter)
         h:SetScript("OnLeave", headLeave)
@@ -43,28 +39,23 @@ function R.Head(i, parent, sec, o, width, folded)
     local d = R.Density(o)
     h.key = sec.key
     -- Without a plate (look "Faden") the head is brighter and outlined.
-    local thread = R.Style(o) == "thread"
-    local edge = thread and o.titleEdge == "all" and "outlineshadow" or o.titleEdge
-    local ink = thread and C.text or C.dimmer
+    local edge = R.Edges(o)
+    local ink = R.Style(o) == "thread" and C.text or C.dimmer
     R.Font(h.text, Theme.bodyBold, Theme.fs.micro, o.titleFont, edge)
     R.Font(h.note, Theme.bodyBold, Theme.fs.micro, o.titleFont, edge)
     h.ink = ink
     h.text:SetTextColor(ink[1], ink[2], ink[3])
     h.note:SetTextColor(ink[1], ink[2], ink[3])
     h:SetSize(width, Theme.fs.micro + d.head)
-    h.text:SetText(tostring(sec.head):upper())
+    h.text:SetPoint("LEFT", h, "LEFT", R.INSET + R.TextX(o), 0)  -- replaces the LEFT point from before
+    h.text:SetText(Theme.Upper(sec.head))
+    -- At the right how many quests the section holds ("+3" when folded), behind a chapter; a
+    -- scenario is one entry and shows its stage alone.
     local note = sec.note
-    if folded then note = (note and (note .. "  ") or "") .. ("+%d"):format(#sec.quests) end
-    h.note:SetText(note or "")
-    h.note:SetShown(note ~= nil)
-    -- Hairline from the text to the note or the right edge.
-    h.line:ClearAllPoints()
-    h.line:SetPoint("LEFT", h.text, "RIGHT", 8, 0)
-    if note then
-        h.line:SetPoint("RIGHT", h.note, "LEFT", -8, 0)
-    else
-        h.line:SetPoint("RIGHT", h, "RIGHT", -R.PAD, 0)
+    if not sec.top or folded then
+        note = (note and note .. " · " or "") .. (folded and "+%d" or "%d"):format(#sec.quests)
     end
+    h.note:SetText(note or "")
     h:Show()
     return h, Theme.fs.micro + d.head
 end
@@ -80,7 +71,7 @@ function R.Note(i, parent, text, o, width)
     end
     local d = R.Density(o)
     local h = o.lineSize + d.line
-    R.Font(n.text, Theme.body, o.lineSize, o.lineFont, o.lineEdge)
+    R.Font(n.text, Theme.body, o.lineSize, o.lineFont, (select(2, R.Edges(o))))
     n.text:SetText(text)
     n:SetSize(width, h)
     n:Show()
@@ -121,7 +112,7 @@ function R.Popup(i, parent, p, o, width)
     b.top:SetText(p.offer and L("Quest entdeckt – klicken zum Ansehen") or L("Quest fertig – klicken zum Abgeben"))
     R.Font(b.title, Theme.bodyBold, o.titleSize, o.titleFont, o.titleEdge)
     b.title:SetText(p.title)
-    b:SetSize(width - 2 * R.PAD, h)
+    b:SetSize(width - 2 * R.INSET - R.TextX(o) - R.PAD, h)
     b:Show()
     return b, h
 end
