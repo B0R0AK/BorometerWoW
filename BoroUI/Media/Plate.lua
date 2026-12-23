@@ -106,7 +106,7 @@ function Theme:Plate(owner, opts)
     if opts.round and radius > 0 then shape = self.shape.round end
     -- Offsets of a scaled texture count in its own, smaller units: k makes up for that.
     local k = (shape and shape.margin and look and look.sharp) and SHARP or 1
-    local p = setmetatable({ owner = owner, quiet = quiet, ringOn = true, k = k }, Plate)
+    local p = setmetatable({ owner = owner, quiet = quiet, ringOn = true, k = k, radius = radius }, Plate)
 
     if opts.shadow then
         local s = owner:CreateTexture(nil, layer, nil, SUB.shadow + base)
