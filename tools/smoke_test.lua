@@ -12443,7 +12443,8 @@ test("raid layout: groups on and off, arrangement and sorting as header attribut
     assert(h1:GetAttribute("groupBy") == "ASSIGNEDROLE" and h1:GetAttribute("sortMethod") == "NAME", "by role")
     assert(b.pos[2][1] == 0 and b.pos[2][2] == -(b.gh + o.groupGap), "second group under the first")
     assert(b.pos[5][1] == b.gw + o.groupGap and b.pos[5][2] == 0, "fourth shown group starts the next column")
-    assert(b.bw == 3 * (b.gw + o.groupGap) - o.groupGap, "block width for three columns")
+    assert(b.aw == 3 * (b.gw + o.groupGap) - o.groupGap, "area of all seven groups: three columns")
+    assert(b.used == 4 and b.bw == 2 * (b.gw + o.groupGap) - o.groupGap, "the tier's own four groups: two columns")
     -- In combat a changed setting waits (ns.Combat:Defer); a protected call would raise here.
     S.inCombat = true
     c.groups[3] = true
@@ -12512,6 +12513,156 @@ test("raid: a place per tier or one for all, quick settings, mover label", funct
     assert(OF.FrameConfig("raid30").width == 77 and OF.FrameConfig("raid20").width ~= 77, "the tier of that place")
     OF.FrameConfig("raid30").width = 80
     assert(ns.QuickSettings.RowsFor("Unit_raid")[3].get() == OF.FrameConfig("raid20").perLine, "shared place: the tier in use")
+end)
+
+test("raid: the handle is as large as the tier's groups, the top left corner never moves", function()
+    local OF = ns.OwnFramesModule
+    local R, Mover = OF.Raid, ns.Mover
+    local c, movers = ns.Config:Get("ownframes").raid, ns.Config:Get("movers")
+    local keep = { movers.Unit_raid20, movers.Unit_raid30, movers.Unit_raid40, movers.Unit_raid }
+    local o20, o30 = OF.FrameConfig("raid20"), OF.FrameConfig("raid30")
+    local was = { o20.orient, o20.perLine, o20.width, o20.scale, o30.perLine }
+    local a20, a30, a40 = BorometerUnitGroup_raid20, BorometerUnitGroup_raid30, BorometerUnitGroup_raid40
+    local function near(a, b) return math.abs(a - b) < 0.001 end
+    -- Size of n groups, lined up `per` in a line, worked out apart from R.Block.
+    local function extent(id, n)
+        local o = OF.FrameConfig(id)
+        local w, h = R.TileSize(id)
+        local gap, gg, per = o.gap or 3, o.groupGap or 8, o.perLine or 8
+        local rows = o.orient == "rows"
+        local gw, gh = rows and (5 * w + 4 * gap) or w, rows and h or (5 * h + 4 * gap)
+        local along, across = math.min(n, per), math.ceil(n / per)
+        local cols, lines = rows and across or along, rows and along or across
+        return cols * (gw + gg) - gg, lines * (gh + gg) - gg, gw, gh, gg
+    end
+    local function sized(a, id, n, what)
+        local w, h = extent(id, n)
+        assert(near(a.w, w) and near(a.h, h), ("%s: %s is %sx%s, not %sx%s"):format(what, id, tostring(a.w), tostring(a.h), w, h))
+    end
+    -- Where the anchor's top left corner is: the saved place minus half the old, full block.
+    local function corner(a) local p = a.points[1] return p[1], p[3], p[4], p[5] end
+    local function cornerIs(a, rel, x, y, what)
+        local p, r, px, py = corner(a)
+        assert(#a.points == 1 and p == "TOPLEFT" and r == rel and near(px, x) and near(py, y),
+            ("%s: %s %s %s,%s instead of %s %s,%s"):format(what, tostring(p), tostring(r), tostring(px), tostring(py), rel, x, y))
+    end
+
+    o20.orient, o20.perLine, o30.perLine = "columns", 8, 8
+    OF:Apply()
+    sized(a20, "raid20", 4, "columns") sized(a30, "raid30", 6, "columns") sized(a40, "raid40", 8, "columns")
+    assert(a20.w < a30.w and R.Block("raid20").used == 4 and R.Block("raid40").used == 8, "three handles of three sizes")
+    -- Two groups off: the largest tier has six left, the smaller ones keep theirs.
+    c.groups[7], c.groups[8] = false, false
+    OF:Apply()
+    sized(a20, "raid20", 4, "groups off") sized(a30, "raid30", 6, "groups off") sized(a40, "raid40", 6, "groups off")
+    c.groups[7], c.groups[8] = true, true
+    -- Groups under each other, three per column.
+    o20.orient, o20.perLine = "rows", 3
+    OF:Apply()
+    sized(a20, "raid20", 4, "rows")
+    local fw, fh = extent("raid20", 8)
+    assert(near(R.Block("raid20").aw, fw) and near(R.Block("raid20").ah, fh) and a20.w < fw, "the area is the block of all eight groups")
+    o20.orient, o20.perLine = "columns", 8
+    OF:Apply()
+
+    -- A place saved before the handle shrank is the centre of all eight groups: the corner stays there.
+    fw, fh = extent("raid20", 8)
+    movers.Unit_raid20 = { "CENTER", "CENTER", 100, 50, 2 }
+    Mover:Reapply()
+    cornerIs(a20, "CENTER", 100 - fw / 2, 50 + fh / 2, "saved centre")
+    -- The same for places that come with another layout, and for the owner's start profile.
+    movers.Unit_raid20 = { "CENTER", "BOTTOMLEFT", 367, 299 }
+    Mover:Reapply()
+    cornerIs(a20, "BOTTOMLEFT", 367 - fw / 2, 299 + fh / 2, "start profile")
+    movers.Unit_raid20 = { "CENTER", "CENTER", 100, 50, 2 }
+    Mover:Reapply()
+
+    -- Players in groups 7 and 8 of a raid of 20: their groups hang where they did, outside the handle.
+    raidRoster(20)
+    local b = R.Block("raid20")
+    local _, _, gw, _, gg = extent("raid20", 8)
+    for g = 1, 8 do
+        local p = R.Header(g).points[1]
+        assert(p[1] == "TOPLEFT" and p[2] == a20 and p[3] == "TOPLEFT" and near(p[4], (g - 1) * (gw + gg)) and p[5] == 0,
+            "group " .. g .. " at its old place from the corner")
+        assert(R.Header(g).shown, "group " .. g .. " shows")
+    end
+    assert(R.Header(7).points[1][4] >= a20.w, "group 7 lies outside the handle")
+
+    -- Settings that change a size: the corner stays, here and in the places kept for other layouts.
+    local store = ns.Config:Get("moverLayouts")
+    local hadLayouts, hadMode, hadActive, hadProfile = store.layouts, store.mode, store.active, store.profile
+    store.layouts = { ["1:Other"] = { Unit_raid20 = { "CENTER", "CENTER", -300, 0, 2 } } }
+    store.mode, store.active, store.profile = "layout", "1:Now", { Unit_raid20 = { "CENTER", "CENTER", 5, 5, 2 } }
+    local _, _, x0, y0 = corner(a20)
+    local function steady(what)
+        OF:Apply()
+        local w, h = extent("raid20", 8)
+        cornerIs(a20, "CENTER", x0, y0, what)
+        local other = store.layouts["1:Other"].Unit_raid20
+        assert(near(other[3] - w / 2, -300 - fw / 2) and near(other[4] + h / 2, fh / 2), what .. ": the other layout's corner")
+    end
+    o20.width = o20.width + 10
+    steady("wider tiles")
+    assert(movers.Unit_raid20[3] == 100 + 40, "the saved centre moved by half the growth of the area")
+    assert(store.profile.Unit_raid20[3] == 5 + 40, "and the place kept for the mode without layouts")
+    o20.perLine = 2
+    steady("two groups per line")
+    c.groups[5] = false
+    steady("a group off")
+    c.groups[5] = true
+    o20.perLine = 8
+    steady("back")
+    local saved = { movers.Unit_raid20[3], movers.Unit_raid20[4] }
+    assert(R.SetMax("raid20", 25))
+    OF:Apply()
+    sized(a20, "raid20", 5, "limit 25")
+    cornerIs(a20, "CENTER", x0, y0, "another limit")
+    assert(movers.Unit_raid20[3] == saved[1] and movers.Unit_raid20[4] == saved[2], "a new limit writes no place")
+    assert(R.SetMax("raid20", 20))
+    OF:Apply()
+    store.layouts, store.mode, store.active, store.profile = hadLayouts, hadMode, hadActive, hadProfile
+
+    -- A new scale: the handle's centre stays on screen (places count in the anchor's own units).
+    local s0 = a20.scale or 1
+    local _, _, x1, y1 = corner(a20)
+    local cx, cy = s0 * (x1 + a20.w / 2), s0 * (y1 - a20.h / 2)
+    o20.scale = 0.5
+    OF:Apply()
+    assert(a20.scale == 0.5, "scaled")
+    local _, _, x2, y2 = corner(a20)
+    assert(near(0.5 * (x2 + a20.w / 2), cx) and near(0.5 * (y2 - a20.h / 2), cy), "same centre at half the size")
+    o20.scale = was[4]
+    OF:Apply()
+    cornerIs(a20, "CENTER", x1, y1, "scale back")
+
+    -- Dragged: the handle covers the tier's groups, and the anchor lands where the handle is dropped.
+    Mover:SetUnlocked(true)
+    local o = Mover._overlay("Unit_raid20")
+    local oldUC = UIParent.GetCenter
+    function UIParent:GetCenter() return 960, 540 end
+    function a20:GetCenter() return 700, 600 end
+    Mover.RefreshHandles(true)
+    assert(near(o.w, a20.w * (a20.scale or 1)) and near(o.h, a20.h * (a20.scale or 1)), "handle as large as the tier's groups")
+    function o:GetCenter() return 1000, 500 end
+    o:GetScript("OnMouseDown")(o, "LeftButton")
+    o:GetScript("OnDragStart")(o)
+    o:GetScript("OnDragStop")(o)
+    cornerIs(a20, "CENTER", 40 - a20.w / 2, -40 + a20.h / 2, "dropped")
+    o.GetCenter, a20.GetCenter, UIParent.GetCenter = nil, nil, oldUC
+    Mover:SetUnlocked(false)
+
+    -- Mover:SetArea alone: unknown ids are ignored, the same area anchors nothing again.
+    Mover:SetArea("Unit_none", 10, 10)
+    local points = a20.points
+    Mover:SetArea("Unit_raid20", R.Block("raid20").aw, R.Block("raid20").ah)
+    assert(a20.points == points, "unchanged area: no new anchoring")
+
+    o20.orient, o20.perLine, o20.width, o20.scale, o30.perLine = was[1], was[2], was[3], was[4], was[5]
+    movers.Unit_raid20, movers.Unit_raid30, movers.Unit_raid40, movers.Unit_raid = keep[1], keep[2], keep[3], keep[4]
+    raidRoster(0)
+    OF:Apply()
+    Mover:Reapply()
 end)
 
 -- Sample tiles of the raid preview that a player sees.

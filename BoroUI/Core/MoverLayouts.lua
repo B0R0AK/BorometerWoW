@@ -59,6 +59,15 @@ local function read(given)
 end
 
 function ML.ActiveKey() return (read()) end
+
+-- Every set of places kept beside the working one: fn(places).
+function ML.EachStored(fn)
+    local s = store()
+    if type(s.layouts) == "table" then
+        for key, places in pairs(s.layouts) do if key ~= s.active then fn(places) end end
+    end
+    if s.mode == "layout" then fn(s.profile) end
+end
 function ML.Mode() return store().mode == "layout" and "layout" or "profile" end
 
 local function replace(movers, places)

@@ -38,11 +38,28 @@ local function relScale(frame)
     return fs / us
 end
 
+-- Where a point lies in a rectangle: 0 left or top, 0.5 middle, 1 right or bottom.
+local function fractions(point)
+    return point:find("LEFT") and 0 or (point:find("RIGHT") and 1 or 0.5),
+        point:find("TOP") and 0 or (point:find("BOTTOM") and 1 or 0.5)
+end
+
+-- From the element's centre to the centre of its area (Mover:SetArea), in the element's units.
+local function areaShift(entry)
+    if not (entry and entry.areaW) then return 0, 0 end
+    local f = entry.frame
+    return (entry.areaW - (f:GetWidth() or 0)) / 2, ((f:GetHeight() or 0) - entry.areaH) / 2
+end
+
 local function apply(entry)
     local pos = ns.Config:Get("movers")[entry.id]
     local frame = entry.frame
     frame:ClearAllPoints()
-    if pos then
+    if pos and entry.areaW then
+        -- The place is the area's; the element hangs in the area's top left corner.
+        local fx, fy = fractions(pos[1])
+        frame:SetPoint("TOPLEFT", UIParent, pos[2], pos[3] - fx * entry.areaW, pos[4] + fy * entry.areaH)
+    elseif pos then
         frame:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
     else
         frame:SetPoint(unpack(entry.default))
@@ -54,6 +71,7 @@ function Mover:SetScaleKeepingCenter(frame, id, scale)
     local old = frame:GetScale() or 1
     if math.abs(old - scale) < 0.001 then return end
     local entry = registered[id]
+    local ax, ay = areaShift(entry)
     local movers = ns.Config:Get("movers")
     local pos = movers[id]
     -- A place anchored elsewhere (TOP, LEFT ...) would slide: it becomes a centre place first.
@@ -62,15 +80,24 @@ function Mover:SetScaleKeepingCenter(frame, id, scale)
         local ux, uy = UIParent:GetCenter()
         if cx and ux then
             local s = relScale(frame)
-            pos = { "CENTER", "CENTER", (cx * s - ux) / s, (cy * s - uy) / s, 2 }
+            pos = { "CENTER", "CENTER", (cx * s - ux) / s + ax, (cy * s - uy) / s + ay, 2 }
             movers[id] = pos
         end
     end
     frame:SetScale(scale)
     if pos and pos[1] == "CENTER" and pos[2] == "CENTER" then
-        pos[3], pos[4] = pos[3] * old / scale, pos[4] * old / scale
+        pos[3], pos[4] = (pos[3] - ax) * old / scale + ax, (pos[4] - ay) * old / scale + ay
     end
     if entry then apply(entry) end
+end
+
+-- The saved place of `id` is that of an area w x h (in the element's units). The element sits in
+-- the area's top left corner and may be smaller. Out of combat for protected elements.
+function Mover:SetArea(id, w, h)
+    local entry = registered[id]
+    if not entry or (entry.areaW == w and entry.areaH == h) then return end
+    entry.areaW, entry.areaH = w, h
+    ns.Combat:Defer(apply, entry)
 end
 
 -- SetActive for an element that is not registered yet is kept until it registers.
@@ -139,7 +166,8 @@ local function save(entry, o)
             (cy - uy) / s + (entry.frame:GetHeight() or 0) / 2, 2 }
         return
     end
-    ns.Config:Get("movers")[entry.id] = { "CENTER", "CENTER", (cx - ux) / s, (cy - uy) / s, 2 }
+    local ax, ay = areaShift(entry)
+    ns.Config:Get("movers")[entry.id] = { "CENTER", "CENTER", (cx - ux) / s + ax, (cy - uy) / s + ay, 2 }
 end
 
 -- KeepTop/PinTop: an element whose height changes is saved by its top edge.
@@ -537,15 +565,20 @@ function Mover:Reapply(retake)
 end
 
 -- An element changed its size while it stands (aura windows: icon size, icons per row).
+-- corner: that corner stays on screen, in every stored set of places of the profile.
 function Mover:Resized(id, dw, dh, corner)
     local entry = registered[id]
     if not entry then return end
-    local pos = ns.Config:Get("movers")[id]
-    if corner and pos and pos[1] == "CENTER" and pos[2] == "CENTER"
-        and type(pos[3]) == "number" and type(pos[4]) == "number" and (dw ~= 0 or dh ~= 0) then
-        local sx = corner:find("LEFT") and 1 or (corner:find("RIGHT") and -1 or 0)
-        local sy = corner:find("TOP") and -1 or (corner:find("BOTTOM") and 1 or 0)
-        pos[3], pos[4] = pos[3] + sx * dw / 2, pos[4] + sy * dh / 2
+    if corner and (dw ~= 0 or dh ~= 0) then
+        local cx, cy = fractions(corner)
+        -- Only a place saved by its centre moves; one saved by a corner is left alone.
+        local function shift(places)
+            local pos = type(places) == "table" and places[id]
+            if type(pos) ~= "table" or pos[1] ~= "CENTER" or type(pos[3]) ~= "number" or type(pos[4]) ~= "number" then return end
+            pos[3], pos[4] = pos[3] + (0.5 - cx) * dw, pos[4] + (cy - 0.5) * dh
+        end
+        shift(ns.Config:Get("movers"))
+        if ns.MoverLayouts then ns.MoverLayouts.EachStored(shift) end
     end
     ns.Combat:Defer(function()
         apply(entry)

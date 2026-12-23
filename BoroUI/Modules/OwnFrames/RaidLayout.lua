@@ -19,6 +19,7 @@ function R.TileSize(id)
 end
 
 -- Geometry of a tier's block: tile, group and block sizes, place of every shown group.
+-- bw, bh: the groups the tier's players fill (handle and anchor). aw, ah: every shown group.
 function R.Block(id)
     local o = OF.FrameConfig(id)
     local w, h = R.TileSize(id)
@@ -37,10 +38,17 @@ function R.Block(id)
             pos[g] = { along * (gw + gg), -across * (gh + gg) }
         end
     end
-    local a, b = math.max(1, math.min(#shown, per)), math.max(1, math.ceil(#shown / per))
-    local cols, lines = rows and b or a, rows and a or b
-    return { w = w, h = h, gap = gap, rows = rows, gw = gw, gh = gh, pos = pos, shown = shown,
-        bw = cols * (gw + gg) - gg, bh = lines * (gh + gg) - gg, scale = clamp(o.scale or 1, 0.5, 2), sort = o.sort }
+    local function extent(n)
+        local a, b = math.max(1, math.min(n, per)), math.max(1, math.ceil(n / per))
+        local cols, lines = rows and b or a, rows and a or b
+        return cols * (gw + gg) - gg, lines * (gh + gg) - gg
+    end
+    local t = R.Tier(id)
+    local used = math.min(#shown, math.ceil((t and t.max or GROUPS * PER) / PER))
+    local bw, bh = extent(used)
+    local aw, ah = extent(#shown)
+    return { id = id, w = w, h = h, gap = gap, rows = rows, gw = gw, gh = gh, pos = pos, shown = shown, used = used,
+        bw = bw, bh = bh, aw = aw, ah = ah, scale = clamp(o.scale or 1, 0.5, 2), sort = o.sort }
 end
 
 -- One anchor per tier ("Unit_<tier>") and one for all ("Unit_raid").
@@ -56,9 +64,19 @@ function R.EnsureAnchor(id)
 end
 function R.Anchor() return anchors[cfg().samePlace and "raid" or R.Active()] end
 
+-- The anchor is as large as the tier's own block. Its saved place is that of the area of all
+-- shown groups (Mover:SetArea), so the groups hang where they always did.
 local function sizeAnchor(a, id, b)
+    a.areas = a.areas or {}
+    local old = a.areas[b.id]
+    a.areas[b.id] = { b.aw, b.ah }
     a:SetSize(b.bw, b.bh)
-    -- A new scale keeps the block's centre on screen.
+    ns.Mover:SetArea("Unit_" .. id, b.aw, b.ah)
+    -- A setting changed the area: the top left corner stays on screen.
+    if old and (old[1] ~= b.aw or old[2] ~= b.ah) then
+        ns.Mover:Resized("Unit_" .. id, b.aw - old[1], b.ah - old[2], "TOPLEFT")
+    end
+    -- A new scale keeps the anchor's centre on screen.
     if math.abs((a:GetScale() or 1) - b.scale) > 0.001 then
         if a.scaleSet then ns.Mover:SetScaleKeepingCenter(a, "Unit_" .. id, b.scale) else a:SetScale(b.scale) end
     end
@@ -197,7 +215,7 @@ local function arrangement(id, b)
     end
     for _, t in ipairs(R.Tiers()) do
         local tb = R.Block(t.id)
-        parts[#parts + 1] = t.id .. ":" .. tb.bw .. "x" .. tb.bh .. "@" .. tb.scale
+        parts[#parts + 1] = t.id .. ":" .. tb.bw .. "x" .. tb.bh .. "/" .. tb.aw .. "x" .. tb.ah .. "@" .. tb.scale
     end
     return table.concat(parts, "|")
 end
